@@ -934,7 +934,8 @@ export function PresentationView({
       if (el === null || el === undefined) continue;
       const place = one.places.get(one.home);
       /* Ein wandernder Baustein und einer mit eigener Höhe bleiben, wie sie sind. */
-      if (place === undefined || one.travel || place.h !== null) { el.style.maxHeight = ''; el.classList.remove('is-scroll'); continue; }
+      if (place === undefined || one.travel) { el.style.maxHeight = ''; el.classList.remove('is-scroll'); continue; }
+      /* 2026-11-29 — auch mit eigener Höhe: nie über den Bühnenrand, und was nicht hineinpasst (ein Formular auf dem Telefon), rollt in sich statt über den Rand. */
       el.style.maxHeight = `${roomOf(place.y, ORIGIN_AT[one.piece.origin].y)}%`;
       el.classList.toggle('is-scroll', el.scrollHeight > el.clientHeight + 2);
       watch?.observe(el);
