@@ -9,7 +9,8 @@
     "reveal": "Aufdecken — die vorige fährt nach oben und gibt diese frei",
     "side": "Seitlich — diese fährt von rechts herein, die vorige weicht nach links",
     "cut": "Schnitt — ohne Übergang",
-    "dissolve": "Auflösen — die vorige verblasst, verschwimmt und sinkt, diese wird scharf und hebt sich (wie die Cogita-Vorführung)"
+    "dissolve": "Auflösen — die vorige verblasst, verschwimmt und sinkt, diese wird scharf und hebt sich (wie die Cogita-Vorführung)",
+    "travel": "Weiterfahren (Kamera durch den Raum)"
   },
   "arrival": {
     "none": "Sofort da",

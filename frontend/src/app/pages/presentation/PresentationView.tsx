@@ -56,6 +56,7 @@ import { usePrefersDark, usePrefersReducedMotion } from '../slides/SlideDeck';
 import { addressWithSlide, anchorOf, sceneInAddress, slideInAddress } from '../slides/slides';
 import { imageUrl, resolveTheme, type Layer, type Theme } from '../slides/slideLook';
 import { usePresentationDrive, type DriveControl } from './usePresentationDrive';
+import { boxFor, cameraZ, focusFor, gateClip, gateInBox, gateOf, gateOnStage, planeAt, travelOf, type Plane } from './space';
 
 export interface ShowPiece {
   readonly key: string;
@@ -231,6 +232,12 @@ export function PresentationView({
   const zones: Zone[] = useMemo(() => zonesOf(scenes.map((sc) => sc.steps)), [scenes]);
   const changes = useMemo(() => scenes.map((sc) => sc.change), [scenes]);
   const keeps = useMemo(() => scenes.map((sc) => sc.keep), [scenes]);
+  /* 2026-11-28 — DIE RÄUME (`space.ts`): welche Szene ein Tor hat, wie weit die eine Kamera in jeder fährt. */
+  const gates = useMemo(() => scenes.map((sc, i) => gateOf(sc.space) !== null && scenes[i + 1]?.change === 'travel' && scenes[i + 1]?.space != null), [scenes]);
+  const roomTravel = useMemo(() => scenes.map((sc) => travelOf(sc.space)), [scenes]);
+  /* Das Seitenverhältnis jedes Bildes eines Raumes, sobald es geladen ist (die Öffnung eines deckenden Tores sitzt nach dem Ausschnitt). */
+  const [aspects, setAspects] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const spaceEls = useRef<({ root: HTMLDivElement | null; far: HTMLDivElement | null; planes: (HTMLElement | null)[] } | undefined)[]>([]);
 
   /* -- Die Grösse der Bühne ------------------------------------------------------- */
 
@@ -454,7 +461,8 @@ export function PresentationView({
     const walk = walkOf(s);
     const between = betweenOf(zones, s);
     const pan = reduced ? { x: 0, y: 0 } : panAt(zones, stepped, walk);
-    const states = scenes.map((_, i) => sceneState(zones, i, s, changes, reduced, keeps));
+    const states = scenes.map((_, i) => sceneState(zones, i, s, changes, reduced, keeps, reduced ? [] : gates));
+    const cz = reduced ? scenes.map(() => 0) : cameraZ(zones.map((z) => z.at), roomTravel, s);
     const cams = scenes.map((sc, i) => (states[i].flown && !reduced ? sc.depth.travel * flightCurve(states[i].pOut, sc.depth.linger) : 0));
 
     /*
@@ -494,7 +502,7 @@ export function PresentationView({
       const filter = [st.dim > 0 ? `brightness(${1 - st.dim})` : '', st.blur > 0.01 ? `blur(${st.blur.toFixed(2)}px)` : ''].filter((f) => f !== '').join(' ');
       for (const one of both) {
         one.style.visibility = 'visible';
-        one.style.opacity = String(st.opacity);
+        one.style.opacity = String(one === el ? st.opacity : st.ground);
         one.style.transform = transform;
         one.style.filter = filter;
       }
@@ -505,6 +513,8 @@ export function PresentationView({
        */
       const level = 10 * (i + 1) + (st.above ? ABOVE : 0);
       if (back !== null) back.style.zIndex = String(level);
+      const room = spaceEls.current[i]?.root;
+      if (room !== null && room !== undefined) { room.style.zIndex = String(level + 1); room.style.transform = transform; }
       el.style.zIndex = String(level + 5);
 
       const content = contentEls.current[i];
@@ -526,6 +536,61 @@ export function PresentationView({
 
       const hint = hintEls.current[i];
       if (hint !== null && hint !== undefined) hint.style.opacity = String((1 - clamp01((st.pOut - 0.05) / 0.4)) * st.pIn);
+    });
+
+    /*
+     * 2026-11-28 — DIE RÄUME: jede Ebene nach der einen Kamera. Hinter einem Tor
+     * ist die nächste Szene schon zu sehen (ohne ihre Texte), solange die mit dem
+     * Tor zu sehen ist; was in dieser hinter dem Tor steht, spart die Öffnung aus.
+     */
+    const ratio = size.h > 0 ? size.w / size.h : 16 / 9;
+    scenes.forEach((sc, i) => {
+      const els = spaceEls.current[i];
+      const space = sc.space;
+      if (els === undefined || els.root === null || space === null || space === undefined) return;
+      const st = states[i];
+      /*
+       * Durch das Tor gesehen — erst, wenn die Szene mit dem Tor ganz da ist (sonst schiene
+       * diese durch die noch durchsichtige hindurch), und dann sanft über eine halbe Einheit.
+       */
+      const peek = !st.visible && i > 0 && !reduced && gates[i - 1] && states[i - 1].visible && states[i - 1].ground >= 0.999;
+      const peekIn = peek ? clamp01((s - zones[i - 1].at) / 0.5) : 1;
+      /* `display`, nicht `visibility`: eine Ebene mit eigenem `visibility: visible` schiene sonst durch. */
+      if (!st.visible && !peek) { els.root.style.display = 'none'; return; }
+      els.root.style.display = '';
+      els.root.style.visibility = 'visible';
+      els.root.style.opacity = String(peek ? peekIn : st.ground);
+      /* Durch das Tor gesehen: unter der Szene mit dem Tor (deren Ebene 10·i). */
+      if (peek) els.root.style.zIndex = String(10 * i - 2);
+      const gate = gateOf(space);
+      const gateBox = gate === null ? null : gateInBox(gate, boxFor(gate, tall), aspects.get(gate.image) ?? null, size);
+      const focus = focusFor(space, tall, gateBox);
+      let hole: string | null = null;
+      space.planes.forEach((plane, n) => {
+        const node = els.planes[n];
+        if (node === null || node === undefined) return;
+        const at = planeAt(plane, cz[i], focus, tall, ratio, plane.cover ? null : aspects.get(plane.image) ?? null);
+        node.style.visibility = at.visible ? 'visible' : 'hidden';
+        node.style.objectPosition = boxFor(plane, tall).crop;
+        if (!at.visible) return;
+        node.style.left = `${at.x}%`;
+        node.style.top = `${at.y}%`;
+        node.style.width = `${at.w}%`;
+        node.style.height = `${at.h}%`;
+        node.style.opacity = String(at.opacity);
+        node.dataset.k = at.k.toFixed(3);
+        /* Die Öffnung erst, wenn die Szene ganz da ist (dann ist auch die nächste dahinter zu sehen). */
+        const open = plane === gate && gateBox !== null && gates[i] && !peek && st.ground >= 0.999;
+        if (plane === gate) node.style.clipPath = '';
+        if (open) {
+          node.style.clipPath = gateClip(gateBox, (at.w * ratio) / at.h);
+          hole = gateClip(gateOnStage(at, gateBox), ratio);
+        }
+      });
+      if (els.far !== null) els.far.style.clipPath = hole ?? '';
+      /* Der eigene Grund der Szene mit dem Tor liegt über der nächsten — auch er lässt die Öffnung frei. */
+      const ownBack = backEls.current[i];
+      if (ownBack !== null && ownBack !== undefined) ownBack.style.clipPath = hole ?? '';
     });
 
     for (const one of placed) {
@@ -1032,6 +1097,43 @@ export function PresentationView({
   /* Die Farben jeder Szene — für die Wandernden in ihrer Ebene. */
   const planes = scenes.map((sc) => sceneVars(sc) as Record<string, string>);
 
+  /*
+   * 2026-11-28 — EIN RAUM: die Ebenen von fern nach nah; was hinter dem Tor
+   * steht, in einer eigenen Hülle (die Öffnung wird aus ihr ausgespart).
+   */
+  const spaceView = (space: NonNullable<Scene['space']>, i: number) => {
+    const els = (spaceEls.current[i] ??= { root: null, far: null, planes: [] });
+    const gate = gateOf(space);
+    const order = space.planes.map((plane, n) => ({ plane, n })).sort((a, b) => b.plane.depth - a.plane.depth);
+    const planeEl = ({ plane, n }: { plane: Plane; n: number }) => (
+      <img
+        key={n}
+        ref={(el) => { els.planes[n] = el; }}
+        className={`pz-plane is-${plane.role}${plane.cover ? ' is-cover' : ''}`}
+        src={imageUrl(plane.image)}
+        alt=""
+        draggable={false}
+        data-plane={n + 1}
+        data-role={plane.role}
+        onLoad={(e) => {
+          const img = e.currentTarget;
+          if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+            const aspect = img.naturalWidth / img.naturalHeight;
+            setAspects((was) => (was.get(plane.image) === aspect ? was : new Map(was).set(plane.image, aspect)));
+          }
+        }}
+      />
+    );
+    const far = gate === null ? [] : order.filter((o) => o.plane !== gate && o.plane.depth > gate.depth);
+    const rest = order.filter((o) => !far.includes(o));
+    return (
+      <div className="pz-spatial" aria-hidden="true" data-space={i + 1} ref={(el) => { els.root = el; }}>
+        {far.length > 0 && <div className="pz-spatial-far" ref={(el) => { els.far = el; }}>{far.map(planeEl)}</div>}
+        {rest.map(planeEl)}
+      </div>
+    );
+  };
+
   const pieceView = (one: Placed) => {
     const p = one.piece;
     /* 0089 — ein Knopf (auf einer seiner Szenen ein Ausgang): fokussierbar, mit Eingabe und Leertaste zu drücken. */
@@ -1197,6 +1299,7 @@ export function PresentationView({
                     {sc.layers.map((layer, n) => layerView(layer, n))}
                   </div>
                 )}
+                {sc.space != null && spaceView(sc.space, i)}
                 <section
                   ref={(el) => { sceneEls.current[i] = el; }}
                   className={`pz-scene${active === i ? ' is-active' : ''}${shared ? ' is-clear' : ''}`}

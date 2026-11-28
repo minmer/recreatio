@@ -9,7 +9,8 @@
     "reveal": "Odsłonięcie — poprzednia odjeżdża w górę i odsłania tę",
     "side": "Z boku — ta wjeżdża z prawej, poprzednia odsuwa się w lewo",
     "cut": "Cięcie — bez przejścia",
-    "dissolve": "Rozmycie — poprzednia gaśnie, rozmywa się i opada, ta wyostrza się, unosząc (jak pokaz Cogita)"
+    "dissolve": "Rozmycie — poprzednia gaśnie, rozmywa się i opada, ta wyostrza się, unosząc (jak pokaz Cogita)",
+    "travel": "Jazda dalej (kamera przez przestrzeń)"
   },
   "arrival": {
     "none": "Jest od razu",

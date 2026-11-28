@@ -28,6 +28,7 @@ import {
   ORIGIN_AT, type Arrival, type Between, type Ease, type Frame, type FrameValues, type Mask, type Origin, type Place, type Progress,
   type SceneChange, type Words
 } from './presentation';
+import { textIn, textOut } from './space';
 
 export const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -117,6 +118,11 @@ export interface SceneState {
   /** 0108 — senkrecht in Pixeln und Unschärfe (beim Rozmycie: die gehende sinkt, die kommende steigt). */
   readonly lift: number;
   readonly blur: number;
+  /**
+   * 2026-11-28 — die Deckkraft ihres Grundes und Raumes, wenn sie anders ist als
+   * die ihrer Texte (`travel`: der Raum bleibt, die Texte gehen vorher und kommen danach).
+   */
+  readonly ground: number;
 }
 
 /** 0108 — der Wechsel des Pokaz von Cogita: 12 px Weg, 2 px Unschärfe. */
@@ -133,13 +139,14 @@ export const calmerChange = (change: SceneChange, reduced: boolean): SceneChange
  * vorige ablöst; er gilt für das KOMMEN von i und das GEHEN von i − 1.
  */
 export function sceneState(
-  zones: readonly Zone[], i: number, s: number, changes: readonly SceneChange[], reduced = false, keeps: readonly boolean[] = []
+  zones: readonly Zone[], i: number, s: number, changes: readonly SceneChange[], reduced = false, keeps: readonly boolean[] = [],
+  gates: readonly boolean[] = []
 ): SceneState {
   const zone = zones[i];
   const pIn = i === 0 ? 1 : enteredOf(zone, s);
   const pOut = i === zones.length - 1 ? 0 : leftOf(zone, s);
   const visible = pIn > 0 && pOut < 1;
-  let opacity = 1, x = 0, y = 0, scale = 1, dim = 0, above = false, lift = 0, blur = 0;
+  let opacity = 1, x = 0, y = 0, scale = 1, dim = 0, above = false, lift = 0, blur = 0, ground: number | null = null;
   const flown = calmerChange(changes[i + 1] ?? 'fade', reduced) === 'fly';
 
   /* Kommen — nach der eigenen Art. */
@@ -157,6 +164,8 @@ export function sceneState(
       case 'reveal': break;
       case 'side': x = (1 - e) * 100; break;
       case 'dissolve': opacity = pIn; lift = (1 - e) * DISSOLVE_SCENE.lift; blur = (1 - e) * DISSOLVE_SCENE.blur; break;
+      /* 2026-11-28 — hinter einem Tor ist der Raum schon da; sonst blendet er über dem fahrenden ein. Die Texte erst danach. */
+      case 'travel': ground = gates[i - 1] === true ? 1 : e; opacity = textIn(pIn); break;
     }
   }
 
@@ -177,10 +186,12 @@ export function sceneState(
       case 'side': x -= e * 30; dim = 0.25 * e; break;
       /* Beide zugleich: die eine blendet aus, sinkt und verschwimmt, während die andere aufsteigt. */
       case 'dissolve': opacity *= 1 - pOut; lift += e * DISSOLVE_SCENE.lift; blur += e * DISSOLVE_SCENE.blur; break;
+      /* 2026-11-28 — der Raum bleibt ganz (die Kamera fährt weiter); mit einem Tor liegt er oben und das Tor zieht vorbei. */
+      case 'travel': ground ??= opacity; opacity *= textOut(pOut); above = gates[i] === true; break;
     }
   }
 
-  return { visible, pIn, pOut, opacity, x, y, scale, dim, above, flown, lift, blur };
+  return { visible, pIn, pOut, opacity, x, y, scale, dim, above, flown, lift, blur, ground: ground ?? opacity };
 }
 
 /**

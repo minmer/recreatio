@@ -23,6 +23,7 @@
  * erkannt und wie bisher übernommen.
  */
 
+import { MAX_PLANES, PLANE_ROLES, spaceProblems } from './presentation/space';
 import { asArray, asRecord, asText } from './event/kit';
 import { type FormContent } from '../forms/formJson';
 import type { VirtualAreaDoc } from '../forms/virtualAreasJson';
@@ -350,7 +351,24 @@ function showWarnings(value: unknown): string[] {
       out.push(t('pagesJson.w.allowed', { where: sceneAt(i), what: '"thread"', value: asText(scene.thread), list: THREADS.join(', '), fallback: 'none' }));
     }
     out.push(...layerWarnings(scene.layers, `${sceneAt(i)}: "layers"`));
+    /* 2026-11-28 — der Raum (`space.ts`): Ebenen ohne Bild fallen fort, unbekannte Rollen werden "subject". */
+    if (has(scene, 'space') && scene.space !== null) {
+      const planes = asArray(asRecord(scene.space).planes);
+      if (planes.length === 0) out.push(t('pagesJson.w.space.noPlanes', { where: sceneAt(i) }));
+      if (planes.length > MAX_PLANES) out.push(t('pagesJson.w.space.tooMany', { where: sceneAt(i), max: MAX_PLANES }));
+      planes.forEach((one, n) => {
+        const plane = asRecord(one);
+        if (mediaUrl(plane.image) === null) out.push(t('pagesJson.w.space.badImage', { where: sceneAt(i), n: n + 1, value: asText(plane.image) }));
+        if (has(plane, 'role') && !(PLANE_ROLES as readonly string[]).includes(asText(plane.role))) out.push(t('pagesJson.w.allowed', { where: `${sceneAt(i)}: "space.planes[${n}]"`, what: '"role"', value: asText(plane.role), list: PLANE_ROLES.join(', '), fallback: 'subject' }));
+        if (!has(plane, 'depth')) out.push(t('pagesJson.w.space.noDepth', { where: sceneAt(i), n: n + 1 }));
+      });
+    }
   });
+  const scenes = readShow(value).scenes;
+  for (const problem of spaceProblems(scenes)) {
+    const i = scenes.findIndex((sc) => sc.key === problem.scene);
+    out.push(t(`pagesJson.w.space.${problem.key}`, { where: sceneAt(i), n: problem.plane ?? 0 }));
+  }
   return out;
 }
 

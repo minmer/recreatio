@@ -509,3 +509,16 @@ body.has-pz { overflow: hidden; }
 /* 2026-10-21 — eine Frage auf der Bühne (Przebieg, `parts/question.tsx`): ihre Karte, darunter das Wyjaśnienie. */
 .pz-question { display: grid; gap: var(--wk-space-2); text-align: start; }
 .pz-question-explain { margin: 0; font-size: var(--wk-text-sm); color: var(--wk-muted); }
+
+/* -- 2026-11-28: der Raum einer Szene (`space.ts`) ---------------------------------- */
+/* Ebenen in der Tiefe; jede steht mit ihrer Mitte auf left/top und wächst um den Fluchtpunkt (das rechnet `planeAt`). */
+.pz-spatial, .pz-spatial-far { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.pz-spatial, .pz-plane { visibility: hidden; }
+.pz-spatial-far { overflow: visible; }
+.pz-plane {
+  position: absolute; display: block; max-width: none; transform: translate(-50%, -50%);
+  user-select: none; will-change: left, top, width, height, opacity;
+}
+.pz-plane.is-cover { object-fit: cover; }
+.pz-plane:not(.is-cover) { object-fit: fill; }
+.pz-plane, .pz-spatial, .pz-spatial-far { transition: none; }

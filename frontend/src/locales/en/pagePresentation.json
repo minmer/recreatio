@@ -9,7 +9,8 @@
     "reveal": "Reveal — the previous one slides up and reveals this one",
     "side": "From the side — this one slides in from the right, the previous one moves left",
     "cut": "Cut — no transition",
-    "dissolve": "Dissolve — the previous one fades, blurs and sinks, this one sharpens while rising (like the Cogita show)"
+    "dissolve": "Dissolve — the previous one fades, blurs and sinks, this one sharpens while rising (like the Cogita show)",
+    "travel": "Travel on (camera through space)"
   },
   "arrival": {
     "none": "There at once",

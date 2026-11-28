@@ -39,6 +39,7 @@
  * der Umgebung (`sound`, nur auf Wunsch) und je Szene seine Lautstärke.
  */
 
+import { readSpace, spaceJson, type Space } from './space';
 import { texts } from '../../core/i18n';
 import { safeHref } from '../../library/libraryMarkup';
 import type { Layout } from '../layout';
@@ -57,7 +58,7 @@ import { readStory, storyJson, type Story } from './story';
  * (deren Bausteine mit Tiefe und Wortwolke vorbeiziehen), während diese darunter
  * aufgeht.
  */
-export const SCENE_CHANGES = ['fade', 'build', 'fly', 'rise', 'zoom', 'cover', 'reveal', 'side', 'cut', 'dissolve'] as const;
+export const SCENE_CHANGES = ['fade', 'build', 'fly', 'rise', 'zoom', 'cover', 'reveal', 'side', 'cut', 'dissolve', 'travel'] as const;
 export type SceneChange = (typeof SCENE_CHANGES)[number];
 
 export const SCENE_CHANGE_LABEL: Record<SceneChange, string> = texts({
@@ -71,7 +72,9 @@ export const SCENE_CHANGE_LABEL: Record<SceneChange, string> = texts({
   side: 'pagePresentation.sceneChange.side',
   cut: 'pagePresentation.sceneChange.cut',
   /* 0108 — der Wechsel des Pokaz von Cogita (.cogita-intro-slide: 480 ms, 12 px, Unschärfe 2 px). */
-  dissolve: 'pagePresentation.sceneChange.dissolve'
+  dissolve: 'pagePresentation.sceneChange.dissolve',
+  /* 2026-11-28 — die Kamera fährt weiter in den nächsten Raum (`space.ts`). */
+  travel: 'pagePresentation.sceneChange.travel'
 });
 
 /** Wie ein Baustein erscheint, wenn seine Szene kommt (oder er seine erste erreicht). */
@@ -496,6 +499,8 @@ export interface Scene {
    * ohne eigene Frage auf der Karte.
    */
   readonly about?: readonly string[];
+  /** 2026-11-28 — DER RAUM der Szene: Ebenen in der Tiefe, durch die EINE Kamera fährt (`space.ts`). */
+  readonly space?: Space | null;
 }
 
 export const SCENE: Omit<Scene, 'key'> = {
@@ -937,7 +942,7 @@ export function readScene(value: unknown, index: number): Scene {
     steps: Math.round(within(one.steps, [1, 50], SCENE.steps)),
     change,
     keep: one.keep === true,
-    duration: Math.round(within(one.duration, [0, 5000], change === 'fly' ? 1700 : SCENE.duration)),
+    duration: Math.round(within(one.duration, [0, 5000], change === 'fly' || change === 'travel' ? 1700 : SCENE.duration)),
     colors: readColors(one.colors),
     layers: readLayers(one.layers),
     grow: typeof one.grow === 'object' && one.grow !== null
@@ -958,6 +963,7 @@ export function readScene(value: unknown, index: number): Scene {
     },
     next: typeof one.next === 'string' && one.next.trim() !== '' ? one.next.trim().slice(0, 80) : null,
     volume: typeof one.volume === 'number' && Number.isFinite(one.volume) ? within(one.volume, [0, 1], 1) : null,
+    ...(() => { const space = readSpace(one.space, mediaUrl); return space === null ? {} : { space }; })(),
     ...(Array.isArray(one.about) && one.about.some((x) => typeof x === 'string' && x.trim() !== '')
       ? { about: one.about.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim().slice(0, 160)).slice(0, 12) }
       : {})
@@ -1046,7 +1052,7 @@ export function sceneJson(scene: Scene): Record<string, unknown> {
   if (scene.steps !== 1) out.steps = scene.steps;
   if (scene.change !== SCENE.change) out.change = scene.change;
   if (scene.keep) out.keep = true;
-  if (scene.duration !== (scene.change === 'fly' ? 1700 : SCENE.duration)) out.duration = scene.duration;
+  if (scene.duration !== (scene.change === 'fly' || scene.change === 'travel' ? 1700 : SCENE.duration)) out.duration = scene.duration;
   if (scene.colors !== null) {
     out.colors = Object.fromEntries(COLOR_KEYS.filter((k) => scene.colors![k] !== null).map((k) => [k, scene.colors![k]]));
   }
@@ -1077,6 +1083,7 @@ export function sceneJson(scene: Scene): Record<string, unknown> {
   if (scene.next !== null) out.next = scene.next;
   if (scene.volume !== null) out.volume = roundTo(scene.volume, 3);
   if (scene.about !== undefined && scene.about.length > 0) out.about = [...scene.about];
+  if (scene.space !== null && scene.space !== undefined) out.space = spaceJson(scene.space);
   return out;
 }
 

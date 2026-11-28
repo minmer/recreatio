@@ -83,7 +83,7 @@ public sealed partial class AiMcpTools
     {
         var f = format.Trim().ToLowerInvariant();
         return f is "knowledge-base" or "knowledge-forms" || f.StartsWith("scheme-", StringComparison.Ordinal)
-            || (f.StartsWith("example-", StringComparison.Ordinal) && !f.StartsWith("example-community-", StringComparison.Ordinal) && f is not ("example-world-page" or "example-story-page" or "example-liturgy"));
+            || (f.StartsWith("example-", StringComparison.Ordinal) && !f.StartsWith("example-community-", StringComparison.Ordinal) && f is not ("example-world-page" or "example-story-page" or "example-space-page" or "example-liturgy"));
     }
 
     [McpServerTool(Name = "check_import", Title = "Sprawdź import JSON", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]

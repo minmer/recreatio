@@ -306,6 +306,20 @@ export async function formats() {
     text: await file('przyklad-opowiesc-strona.json'),
     whole: true
   });
+  /* 2026-11-28 — der Raum einer Szene: Ebenen in der Tiefe, eine Kamera, Tore (`presentation/space.ts`). */
+  list.push({
+    id: 'guide-space', group: 'Przewodniki dla AI', title: 'Przewodnik: przestrzeń w prezentacji (jedna kamera, płaszczyzny w głębi, brama)',
+    what: 'Jak zbudować prezentację, w której widz jedzie przez przestrzeń: "space" sceny z płaszczyznami "back" / "subject" / "near" w odległości "depth", jedna kamera sterowana przewijaniem (k = depth / (depth − kamera), wszystko wokół punktu zbiegu "focus"), spoczynek sceny i droga "travel", przejście "change": "travel" — przez bramę ("gate": otwór w % obrazu, następna scena za nim) albo przenikanie w ruchu, teksty jako warstwa interfejsu (nigdy dwa naraz), telefon ("crop", "tall"), mniej ruchu, przygotowanie obrazów (czyste płyty, PNG pierwszego planu wychodzące poza ekran, brama), kontrole importu i podglądu, ograniczenia, minimalny przykład; pełny przykład: „example-space-page”.',
+    where: 'Plik templates/cogita/przestrzen-AI.md; import jako „page”; podgląd: MCP recreatio-preview → preview_motion (klatki pośrednie i „Spatial planes per frame”).',
+    text: await file('przestrzen-AI.md')
+  });
+  list.push({
+    id: 'example-space-page', group: 'Przykłady', title: 'Przykład strony: droga do kościoła (przestrzeń, przenikanie w ruchu, brama do nawy)',
+    what: 'Prezentacja z trzema przestrzeniami i spokojną sceną końcową: krajobraz (czysta płyta "clean", wycięty kościół "subject", gałęzie "near"), "travel" bez bramy do fasady (przenikanie w ruchu), fasada z bramą "gate" w kształcie łuku, "travel" przez portal do nawy (ołtarz, filary), "dissolve" do zapisów; "tall" dla telefonu; obrazy jako "page-image:@klucz" z opisami w "images".',
+    where: 'Plik templates/cogita/przyklad-przestrzen-strona.json; import w Strony → strona → „Edytuj” → „JSON strony — eksport i import” (format „page”).',
+    text: await file('przyklad-przestrzen-strona.json'),
+    whole: true
+  });
   const contextual = [
     { title: 'Tekst konkretnego dzieła', where: 'Biblioteka → dzieło → „Tekst źródła” → „Dodaj tekst (JSON)”.', why: 'Polecenie zawiera klucz i sposób liczenia miejsc tego dzieła; ogólny format to „source-text”.' },
     { title: 'Wygłoszenie z nagrania albo zapisu (Skryptorium)', where: 'Skryptorium → wygłoszenie → „Z nagrania albo zapisu — przez AI we własnym czacie”.', why: 'Polecenie zawiera plan wygłoszonego tekstu z identyfikatorami jego punktów; zwracany dokument ma format „scriptorium”.' },

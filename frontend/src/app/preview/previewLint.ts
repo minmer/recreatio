@@ -20,6 +20,7 @@
  * Rein, ohne Browser — `scripts/app-preview-check.mjs` prüft es.
  */
 
+import { PREVIEW_REF, readImageNeeds, resolveImageNeeds } from '../pages/pageImageNeeds';
 import { asArray, asRecord, asText } from '../pages/event/kit';
 import { BREAKPOINTS, COLUMNS, snapColSpan, snapRowSpan } from '../pages/layout';
 import { documentKind } from '../pages/pageJson';
@@ -250,7 +251,12 @@ export function lintDocument(doc: unknown): LintItem[] {
   if (kind === 'page') {
     for (const key of Object.keys(root)) if (!ROOT_KEYS.has(key)) out.push({ path: key, kind: 'unknown', detail: t('preview.lint.unknownPageKey', { list: [...ROOT_KEYS].join(', ') }) });
     if (has(root, 'theme')) themeNotes(root.theme, out);
-    if (has(root, 'show') && root.show !== null) compare(root.show, showJson(readShow(root.show)), 'show', out);
+    /* 2026-11-28 — Platzhalter ("page-image:@schlüssel") wie in der Vorschau eingesetzt: ein Bild des Raumes fällt sonst als ungültig fort. */
+    if (has(root, 'show') && root.show !== null) {
+      const needs = readImageNeeds(doc);
+      const show = needs === undefined ? root.show : asRecord(resolveImageNeeds(doc, new Map(needs.needs.map((n) => [n.key, PREVIEW_REF] as const))).doc).show;
+      compare(show, showJson(readShow(show)), 'show', out);
+    }
     if (has(root, 'deck') && root.deck !== null) compare(root.deck, deckJson(readDeck(root.deck)) ?? {}, 'deck', out);
     if (has(root, 'cover')) compare(root.cover, layersJson(readLayers(root.cover)), 'cover', out);
     if (Array.isArray(root.menu)) menuNotes(root.menu, 'menu', out);

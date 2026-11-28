@@ -608,16 +608,42 @@ export class Previewer {
           const next = zones[i + 1];
           if (next !== undefined) changes.push({ from: z.to, to: next.at, label: `${z.key} → ${next.key} (${sceneOf.get(next.key)?.change ?? 'fade'})` });
         });
+        const spaceLines = [];
         for (const change of changes) {
           if (rows.length >= 14 || !wanted(change.label)) continue;
           const shots = [];
+          const layerNotes = [];
           for (const f of fractions) {
             await page.call(async (at) => window.recreatioPreview.goShow(at), change.from + f * (change.to - change.from));
             await sleep(60);
             shots.push({ png: await page.screenshot(), f });
+            /* 2026-11-28 — die Ebenen der Räume (`space`) in diesem Bild: Vergrösserung, Lage, und was dabei schief ist. */
+            const probe = await page.call(() => {
+              const vw = window.innerWidth, vh = window.innerHeight;
+              const visible = (el) => { const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && Number(cs.opacity) > 0.02; };
+              const planes = [...document.querySelectorAll('.pz-spatial')].filter(visible).flatMap((room) => [...room.querySelectorAll('.pz-plane')].filter(visible).map((el) => {
+                const r = el.getBoundingClientRect();
+                return { space: room.dataset.space, n: el.dataset.plane, role: el.dataset.role, cover: el.classList.contains('is-cover'), k: Number(el.dataset.k ?? 1), l: r.left, t: r.top, r: r.right, b: r.bottom, op: Number(getComputedStyle(el).opacity) * Number(getComputedStyle(room).opacity), loaded: el.complete && el.naturalWidth > 0 };
+              }));
+              const texts = [...document.querySelectorAll('.pz-scene')].filter((el) => visible(el) && el.querySelector('.pz-content > *') !== null).map((el) => el.getAttribute('aria-label') ?? el.id);
+              return { vw, vh, planes, texts };
+            });
+            const at = `${Math.round(f * 100)}%`;
+            const notes = [];
+            const covers = probe.planes.filter((q) => q.cover && q.op > 0.98);
+            if (probe.planes.length > 0 && !covers.some((q) => q.l <= 1 && q.t <= 1 && q.r >= probe.vw - 1 && q.b >= probe.vh - 1)) notes.push('no opaque full-screen back plane — the page background shows');
+            for (const q of probe.planes) {
+              if (!q.loaded) notes.push(`space ${q.space} plane ${q.n} (${q.role}) image not loaded`);
+              if (q.role === 'near' && !q.cover && q.l > 1 && q.r < probe.vw - 1 && q.t > 1 && q.b < probe.vh - 1) notes.push(`space ${q.space} plane ${q.n} (near) ends inside the screen on every side — its edges show`);
+            }
+            if (probe.texts.length > 1) notes.push(`texts of two scenes at once: ${probe.texts.join(' + ')}`);
+            const list = probe.planes.map((q) => `${q.space}.${q.n} ${q.role} ×${q.k.toFixed(2)}${q.op < 0.98 ? ` α${q.op.toFixed(2)}` : ''}`).join(', ');
+            if (list !== '' || notes.length > 0) layerNotes.push(`  - ${at}: ${list || '—'}${notes.length > 0 ? ` ⚠ ${notes.join('; ')}` : ''}`);
           }
           rows.push({ label: change.label, shots });
+          if (layerNotes.length > 0) spaceLines.push(`- ${change.label} (space.plane role ×scale):`, ...layerNotes);
         }
+        if (spaceLines.length > 0) lines.push('', '## Spatial planes per frame', ...spaceLines);
       } else {
         /* Eine Seite: was sich nach der Uhr bewegt, Baustein für Baustein. */
         const animated = await page.call(() => window.recreatioPreview.animated());

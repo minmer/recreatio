@@ -181,7 +181,7 @@ function buildServer() {
 
   server.registerTool('preview_motion', {
     title: 'Preview transitions and animations',
-    description: 'Show how the page moves, as filmstrips (each row one change, left to right, frames at exact in-between positions): between slides (transition, entering content, modules travelling on the stage), between presentation scenes and between the steps of a scene (camera change, travelling pieces, arrivals), and the clock-driven animations of modules on a page with modules (paused and sampled over their duration).',
+    description: 'Show how the page moves, as filmstrips (each row one change, left to right, frames at exact in-between positions): between slides (transition, entering content, modules travelling on the stage), between presentation scenes and between the steps of a scene (camera change, travelling pieces, arrivals), and the clock-driven animations of modules on a page with modules (paused and sampled over their duration). For presentations with spatial scenes ("space": depth planes and one camera, format guide "guide-space" of the Recreatio MCP) the report also lists, per frame, every visible plane (scene.plane role ×scale, opacity) and spatial problems: no opaque full-screen back plane, images not loaded, near planes whose edges show inside the screen, texts of two scenes at once.',
     inputSchema: {
       ...docArgs,
       viewport: z.string().optional().describe('One screen size (see preview_page); default "desktop".'),

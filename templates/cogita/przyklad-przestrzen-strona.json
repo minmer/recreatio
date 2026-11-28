@@ -1,0 +1,269 @@
+{
+  "format": "recreatio/page",
+  "version": 1,
+  "path": "przyklad/przestrzen",
+  "title": "Droga do kościoła (przykład przestrzeni)",
+  "mode": "presentation",
+  "theme": {
+    "mode": "dark",
+    "accent": "#d9b26a",
+    "ink": "#f4f1ea",
+    "ground": "#101318",
+    "muted": "#a7a39a"
+  },
+  "images": [
+    {
+      "key": "krajobraz",
+      "label": "Krajobraz zimowy",
+      "description": "Daleki plan, czysty — bez kościoła"
+    },
+    {
+      "key": "kosciol-cel",
+      "label": "Kościół (wycięty)",
+      "description": "Kościół na przezroczystym tle"
+    },
+    {
+      "key": "galezie-przod",
+      "label": "Gałęzie",
+      "description": "Gałęzie przy krawędziach, przezroczyste"
+    },
+    {
+      "key": "fasada",
+      "label": "Fasada z portalem",
+      "description": "Fasada na cały kadr; portal w środku"
+    },
+    {
+      "key": "nawa",
+      "label": "Nawa",
+      "description": "Wnętrze, punkt zbiegu na ołtarzu"
+    },
+    {
+      "key": "oltarz-cel",
+      "label": "Ołtarz (wycięty)",
+      "description": "Ołtarz na przezroczystym tle"
+    },
+    {
+      "key": "filary-przod",
+      "label": "Filary",
+      "description": "Filary i ławki przy krawędziach, przezroczyste"
+    }
+  ],
+  "show": {
+    "format": "screen",
+    "fonts": "cormorant",
+    "nav": "dots",
+    "scenes": [
+      {
+        "key": "krajobraz",
+        "label": "Krajobraz",
+        "steps": 2,
+        "hint": "Przewiń",
+        "space": {
+          "planes": [
+            {
+              "image": "page-image:@krajobraz",
+              "role": "back",
+              "depth": 6000,
+              "clean": true
+            },
+            {
+              "image": "page-image:@kosciol-cel",
+              "role": "subject",
+              "depth": 1500,
+              "x": 50,
+              "y": 57,
+              "w": 12,
+              "tall": {
+                "w": 26,
+                "y": 58
+              }
+            },
+            {
+              "image": "page-image:@galezie-przod",
+              "role": "near",
+              "depth": 260,
+              "x": 50,
+              "y": 50,
+              "w": 130,
+              "h": 125,
+              "tall": {
+                "w": 260,
+                "h": 120
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "fasada",
+        "label": "Kościół",
+        "steps": 2,
+        "change": "travel",
+        "space": {
+          "planes": [
+            {
+              "image": "page-image:@fasada",
+              "role": "back",
+              "depth": 1200,
+              "crop": "50% 60%",
+              "gate": {
+                "shape": "arch",
+                "x": 50,
+                "y": 64,
+                "w": 16,
+                "h": 36
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "nawa",
+        "label": "Nawa",
+        "steps": 2,
+        "change": "travel",
+        "space": {
+          "planes": [
+            {
+              "image": "page-image:@nawa",
+              "role": "back",
+              "depth": 5000,
+              "clean": true
+            },
+            {
+              "image": "page-image:@oltarz-cel",
+              "role": "subject",
+              "depth": 2000,
+              "x": 50,
+              "y": 56,
+              "w": 14,
+              "tall": {
+                "w": 34
+              }
+            },
+            {
+              "image": "page-image:@filary-przod",
+              "role": "near",
+              "depth": 320,
+              "x": 50,
+              "y": 50,
+              "w": 130,
+              "h": 130,
+              "tall": {
+                "w": 300
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "zapisy",
+        "label": "Zapisy",
+        "change": "dissolve",
+        "colors": {
+          "ground": "#16130f"
+        }
+      }
+    ]
+  },
+  "modules": [
+    {
+      "id": "t1",
+      "kind": "text",
+      "size": {
+        "colSpan": 3,
+        "rowSpan": 1
+      },
+      "show": {
+        "places": {
+          "krajobraz": {
+            "x": 50,
+            "y": 20,
+            "w": 50,
+            "max": 36
+          }
+        },
+        "skin": "plain",
+        "type": "display",
+        "align": "center"
+      },
+      "config": {
+        "title": "Traditio viva"
+      }
+    },
+    {
+      "id": "t2",
+      "kind": "text",
+      "size": {
+        "colSpan": 3,
+        "rowSpan": 1
+      },
+      "show": {
+        "places": {
+          "fasada": {
+            "x": 50,
+            "y": 18,
+            "w": 50,
+            "max": 36
+          }
+        },
+        "skin": "plain",
+        "type": "title",
+        "align": "center"
+      },
+      "config": {
+        "title": "Przed kościołem"
+      }
+    },
+    {
+      "id": "t3",
+      "kind": "text",
+      "size": {
+        "colSpan": 3,
+        "rowSpan": 1
+      },
+      "show": {
+        "places": {
+          "nawa": {
+            "x": 50,
+            "y": 16,
+            "w": 50,
+            "max": 36
+          }
+        },
+        "skin": "plain",
+        "type": "title",
+        "align": "center"
+      },
+      "config": {
+        "title": "W nawie"
+      }
+    },
+    {
+      "id": "t4",
+      "kind": "text",
+      "size": {
+        "colSpan": 3,
+        "rowSpan": 3
+      },
+      "show": {
+        "places": {
+          "zapisy": {
+            "x": 50,
+            "y": 50,
+            "w": 60,
+            "max": 34
+          }
+        },
+        "skin": "panel",
+        "type": "heading"
+      },
+      "config": {
+        "title": "Zapisy",
+        "body": [
+          "Cztery dni warsztatów."
+        ]
+      }
+    }
+  ]
+}
