@@ -68,6 +68,14 @@ export interface DriveOptions {
   readonly zones: readonly Zone[];
   /** Wie lange der Sprung IN Szene i dauert (ms) — Index wie die Szenen. */
   readonly durations: readonly number[];
+  /**
+   * 2026-11-29 — Sprünge IN Szene i, die gleichmässig in der Zeit laufen (keine
+   * Hermite-Kurve mit dem Schwung der Hand): die Kurve trägt dort die Kamera
+   * selbst (`travel`) — sonst finge die Fahrt mit dem Schwung abrupt an.
+   */
+  readonly even?: readonly boolean[];
+  /** 2026-11-29 — eine Geste, ein ganzer Schritt oder Wechsel, der von selbst ankommt (`navigate: "scenes"`). */
+  readonly discrete?: boolean;
   /** Wo Rad und Finger abgefangen werden: das ganze Fenster (die Seite) oder nur dieser Kasten. */
   readonly scope: 'window' | 'box';
   /** Tasten: im ganzen Fenster, nur wenn der Kasten den Fokus hat, oder gar nicht. */
@@ -101,6 +109,7 @@ export function usePresentationDrive(box: MutableRefObject<HTMLElement | null>, 
   const here = useRef<number>(options.start ?? 0);
 
   const { scope, keys, presenter = false, reduced } = options;
+  const discrete = options.discrete === true;
   const frozen = options.frozen ?? null;
   const shape = options.zones.map((z) => `${z.at}-${z.to}`).join(',');
 
@@ -126,7 +135,7 @@ export function usePresentationDrive(box: MutableRefObject<HTMLElement | null>, 
     let frame = 0;
     let target = Math.min(last(), Math.max(0, here.current));
     let fromS = target, toS = target, startedAt = 0, span = 0, lead = 0;
-    let gliding = false, snapping = false;
+    let gliding = false, snapping = false, even = false, armed = true;
     let coasting = false, vel = 0, coastAt = 0, coastDir = 1;
     let lastEvent = 0, touchAt = 0, touchTime = 0, speed = 0, push = 0;
     let stepPx = 400;
@@ -138,6 +147,7 @@ export function usePresentationDrive(box: MutableRefObject<HTMLElement | null>, 
 
     /** Wie lange der Sprung zwischen Szene i und i + 1 dauert. */
     const durationBetween = (i: number, j: number) => opts.current.durations[Math.max(i, j)] ?? 700;
+    const evenBetween = (i: number, j: number) => opts.current.even?.[Math.max(i, j)] === true;
 
     const tick = () => {
       frame = 0;
@@ -145,7 +155,7 @@ export function usePresentationDrive(box: MutableRefObject<HTMLElement | null>, 
 
       if (gliding) {
         const k = span <= 0 ? 1 : Math.min(1, (now - startedAt) / span);
-        paintAt(fromS + (toS - fromS) * glide(k, lead));
+        paintAt(fromS + (toS - fromS) * (even ? k : glide(k, lead)));
         if (k < 1) { frame = requestAnimationFrame(tick); return; }
         gliding = false;
         /* War die Hand beim Ende noch dran, rollt es aus — nur nach einem freien Lauf. */
@@ -186,7 +196,7 @@ export function usePresentationDrive(box: MutableRefObject<HTMLElement | null>, 
     };
 
     /** Auf eine Stelle zufahren — als Fortsetzung dessen, was die Hand tut (`hand` in px/ms). */
-    const go = (to: number, hand: number, ms: number, snap: boolean) => {
+    const go = (to: number, hand: number, ms: number, snap: boolean, flat = false) => {
       const next = Math.min(last(), Math.max(0, to));
       const now = performance.now();
       const running = gliding && span > 0
@@ -202,19 +212,20 @@ export function usePresentationDrive(box: MutableRefObject<HTMLElement | null>, 
       span = opts.current.reduced ? 0 : ms;
       startedAt = now;
       gliding = true;
+      even = flat;
 
       if (span <= 0) { gliding = false; paintAt(toS); return; }
 
       /* Gezählt wird nur, was in die Richtung der Fahrt zeigt. */
       const reach = toS - fromS;
       const v = reach >= 0 ? Math.max(hand / stepPx, running, 0) : Math.min(hand / stepPx, running, 0);
-      lead = glideLead(v, span, reach);
+      lead = flat ? 0 : glideLead(v, span, reach);
       if (frame === 0) frame = requestAnimationFrame(tick);
     };
 
     /** Den laufenden Sprung an die Hand heranziehen — ohne einen weiteren auszulösen. */
     const steer = (hand: number) => {
-      if (!gliding || span <= 0) return;
+      if (!gliding || span <= 0 || even) return;
       const now = performance.now();
       const k = Math.min(1, (now - startedAt) / span);
       const left = span * (1 - k);
@@ -240,6 +251,22 @@ export function usePresentationDrive(box: MutableRefObject<HTMLElement | null>, 
 
       const v = px / Math.max(4, dt);
       speed = fresh ? v : speed * 0.55 + v * 0.45;
+
+      /*
+       * 2026-11-29 — IN GANZEN SCHRITTEN: eine frische Geste (nach einer Pause, ein
+       * neuer Finger) löst genau einen Schritt aus; was danach noch nachrollt (der
+       * Schwung eines Trackpads), wird geschluckt, bis die Hand ruht.
+       */
+      if (discrete) {
+        if (fresh && !gliding) { armed = true; push = 0; }
+        if (!armed || gliding) return;
+        push += px;
+        if (Math.abs(push) < STEP_PUSH / 3) return;
+        armed = false;
+        stepBy(push > 0 ? 1 : -1);
+        push = 0;
+        return;
+      }
 
       if (gliding && snapping) { steer(speed); return; }
 
@@ -269,7 +296,7 @@ export function usePresentationDrive(box: MutableRefObject<HTMLElement | null>, 
       const next = list[index + dir];
       if (next === undefined) { opts.current.onBeyond?.(dir, 'gesture'); return; }
       /* Rückwärts landet man am ENDE der vorigen — dort, wo man sie verlassen hat. */
-      go(dir > 0 ? next.at : next.to, speed, durationBetween(index, index + dir), true);
+      go(dir > 0 ? next.at : next.to, speed, durationBetween(index, index + dir), true, evenBetween(index, index + dir));
     };
 
     const stepBy = (dir: 1 | -1) => {
@@ -280,7 +307,7 @@ export function usePresentationDrive(box: MutableRefObject<HTMLElement | null>, 
       if (want >= zone.at && want <= zone.to) { go(want, 0, 700, true); return; }
       const next = list[index + dir];
       if (next === undefined) { opts.current.onBeyond?.(dir, 'key'); return; }
-      go(dir > 0 ? next.at : next.to, 0, durationBetween(index, index + dir), true);
+      go(dir > 0 ? next.at : next.to, 0, durationBetween(index, index + dir), true, evenBetween(index, index + dir));
     };
 
     /* -- Eingaben ----------------------------------------------------------------- */
@@ -331,6 +358,7 @@ export function usePresentationDrive(box: MutableRefObject<HTMLElement | null>, 
       touchAt = event.touches[0]?.clientY ?? 0;
       touchTime = performance.now();
       lastEvent = 0;
+      if (!gliding) armed = true;
       speed = 0;
       push = 0;
     };
@@ -391,7 +419,7 @@ export function usePresentationDrive(box: MutableRefObject<HTMLElement | null>, 
         const zone = list[Math.max(0, Math.min(list.length - 1, i))];
         if (zone === undefined) return;
         const from = zoneIndexOf(list, target);
-        go(zone.at, 0, Math.abs(from - i) <= 1 ? durationBetween(from, i) : 900, true);
+        go(zone.at, 0, Math.abs(from - i) <= 1 ? durationBetween(from, i) : 900, true, Math.abs(from - i) === 1 && evenBetween(from, i));
       },
       stepBy,
       at: () => here.current
@@ -421,7 +449,7 @@ export function usePresentationDrive(box: MutableRefObject<HTMLElement | null>, 
       window.removeEventListener('orientationchange', relayout);
       watch?.disconnect();
     };
-  }, [box, scope, keys, presenter, reduced, frozen, shape]);
+  }, [box, scope, keys, presenter, reduced, frozen, shape, discrete]);
 
   return control;
 }

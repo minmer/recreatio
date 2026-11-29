@@ -1,6 +1,6 @@
 # Przewodnik: przestrzeń w prezentacji — jedna kamera przez płaszczyzny w głębi
 
-Stan: 28 listopada 2026. Dotyczy stron w trybie `"mode": "presentation"` (format „page”). Renderer: `presentation/space.ts` i `PresentationView.tsx`; import i podgląd czytają dokładnie to, co opisane niżej.
+Stan: 29 listopada 2026. Dotyczy stron w trybie `"mode": "presentation"` (format „page”). Renderer: `presentation/space.ts` i `PresentationView.tsx`; import i podgląd czytają dokładnie to, co opisane niżej.
 
 ## 1. Model w jednym zdaniu
 
@@ -16,8 +16,8 @@ Bliska płaszczyzna (mała `depth`) rośnie szybko i ucieka za krawędzie ekranu
 ## 2. Oś czasu: spoczynek i jazda
 
 - Każda scena ma `"steps"` kroków; między scenami jest jedna jednostka przejścia (jak w każdej prezentacji).
-- Scena **spoczywa** na swoim pierwszym kroku: tam kamera stoi w punkcie 0 tej sceny i płaszczyzny są dokładnie tam, gdzie je opisano (`x`, `y`, `w` = kompozycja „w spoczynku”). Tu pojawia się jej tekst.
-- Od spoczynku sceny do spoczynku następnej kamera przejeżdża równomiernie odległość `"travel"` tej sceny (domyślnie: do bramy, inaczej 60 % drogi do głównego obiektu). Więcej kroków = dłuższe przewijanie tej samej drogi.
+- Scena **spoczywa** przez wszystkie swoje kroki: kamera stoi w punkcie 0 tej sceny i płaszczyzny są dokładnie tam, gdzie je opisano (`x`, `y`, `w` = kompozycja „w spoczynku”). Kroki zmieniają tylko teksty — nikt nie zostaje zawieszony w połowie jazdy.
+- Kamera jedzie **tylko w zmianie** do następnej sceny: odległość `"travel"` tej sceny (domyślnie: do bramy, inaczej 60 % drogi do głównego obiektu), po krzywej `move.ease` następnej sceny (§4a), w czasie `duration` następnej sceny.
 - Następna scena zaczyna się dokładnie tam, gdzie kamera wtedy jest — dlatego ruch jest ciągły przez granice scen.
 - Klawisze, gesty, kropki nawigacji i „#scena” w adresie skaczą na tę samą oś (to ta sama nawigacja co zawsze — nie ma drugiego systemu).
 
@@ -63,6 +63,26 @@ Teksty (moduły z `"show"`) to **warstwa interfejsu**, nie część przestrzeni:
 
 Po ostatniej scenie przestrzeni (np. przed zapisami) użyj zwykłego przejścia (`"fade"`, `"dissolve"`): kamera dojeżdża swoją drogę, a spokojna scena bez `space` przenika nad nią. Brama nie jest wtedy otwierana (tabernakulum zostaje zamknięte — po prostu nie dawaj mu `gate`).
 
+## 4a. Jazda: krzywa, wzrost, przenikanie, nawigacja
+
+Jak biegnie jazda DO sceny z `"change": "travel"` — w `space.move` TEJ (nadchodzącej) sceny; bez `move` obowiązują wartości domyślne:
+
+```json
+"space": { "planes": [ … ], "move": { "ease": "smoother", "grow": 0.1, "blend": { "from": 0.25, "to": 0.85 } } }
+```
+
+| klucz | znaczenie |
+|---|---|
+| `ease` | krzywa kamery: `smoother` (domyślnie — najłagodniejszy start i dojazd: zerowa prędkość i zerowe przyspieszenie na obu końcach), `smooth`, `sine`, `linear`. Jest symetryczna — w przód i w tył wygląda tak samo. |
+| `grow` | cała nadchodząca przestrzeń (wszystkie jej płaszczyzny jako jedna grupa, nigdy teksty ani przyciski) rośnie w czasie jazdy o tyle wokół swojego punktu zbiegu (0–0,4, domyślnie 0,1 = 10 %) i **tak zostaje** — bez cofnięcia na końcu; następna jazda zaczyna się z tego stanu. Nigdy nie jest mniejsza niż 1, więc ekran zostaje pokryty. Działa tylko bez bramy (za bramą przestrzeń już jedzie razem z kamerą). Kompozycję w spoczynku pisz więc z myślą, że po przyjeździe jest o `grow` większa wokół `focus`. |
+| `blend` | między którymi częściami jazdy (0–1) nowa przestrzeń przenika nad starą (domyślnie 0,25–0,85): najpierw widać głębię odchodzącej, potem nowa staje się dominująca, a dojeżdża już cała. |
+
+**Czas** jazdy to `"duration"` nadchodzącej sceny (ms, domyślnie 2200 przy `travel`). Jazda biegnie w czasie równo, a kształt nadaje jej tylko `ease` — nie przenosi szarpnięcia ręki.
+
+**Równo dla oka:** wielkość płaszczyzny to depth / (depth − kamera), więc przy równym ruchu kamery obraz rósłby pod koniec coraz szybciej. Krzywa działa więc na logarytmie wielkości płaszczyzny odniesienia (`subject`, inaczej najdalszej): obraz rośnie równo, a `ease` sam decyduje o łagodnym starcie i dojeździe. Wszystkie płaszczyzny dalej wynikają z tej jednej kamery.
+
+**Nawigacja** — w `show`: `"navigate": "scenes"` — jeden gest (kółko, trackpad, palec, klawisz, kropka) wykonuje cały krok albo całą zmianę sceny, która dojeżdża sama do spoczynku; dalszy rozpęd trackpada jest połykany, aż ręka się zatrzyma. `"scroll"` (domyślnie) — swobodnie przez kroki, między scenami i tak skok. Dla prezentacji z przestrzenią zalecane `"scenes"`.
+
 ## 5. Brama
 
 ```json
@@ -85,7 +105,7 @@ Po ostatniej scenie przestrzeni (np. przed zapisami) użyj zwykłego przejścia 
 
 ## 7. Mniej ruchu (prefers-reduced-motion)
 
-Kamera stoi w spoczynku każdej sceny (kompozycja z `x`, `y`, `w`), `travel` zamienia się w przenikanie, bramy się nie otwierają. Treść i nawigacja są te same.
+Kamera stoi w spoczynku każdej sceny (kompozycja z `x`, `y`, `w`), `travel` zamienia się w przenikanie, bramy się nie otwierają, `grow` nie działa. Treść i nawigacja są te same.
 
 ## 8. Przygotowanie obrazów
 
@@ -115,7 +135,7 @@ Z obecnych plików: `01–05-cel.png` dają sens tylko przy czystych płytach (0
 
 ## 9. Kontrole (import, podgląd, MCP)
 
-Import i `check_page` mówią: brak dalekiego planu kryjącego ekran; dwie bramy w scenie; `travel` krótsze niż brama; brama bez następnej przestrzeni z `travel`; scena z przestrzenią po scenie z przestrzenią bez `travel` (informacja); kamera jedzie ≥ 90 % do celu bez bramy; `near` kończy się wewnątrz ekranu (szeroko albo `tall`); `near` dalej niż cel; wycięty cel na zdjęciu, które nie jest `clean`; płaszczyzna bez obrazu albo bez `depth`.
+Import i `check_page` mówią: brak dalekiego planu kryjącego ekran; dwie bramy w scenie; `travel` krótsze niż brama; brama bez następnej przestrzeni z `travel`; scena z przestrzenią po scenie z przestrzenią bez `travel` (informacja); kamera jedzie ≥ 90 % do celu bez bramy; `near` kończy się wewnątrz ekranu (szeroko albo `tall`); `near` dalej niż cel; wycięty cel na zdjęciu, które nie jest `clean`; płaszczyzna bez obrazu albo bez `depth`; `move` w scenie bez `travel`; `grow` poza 0–0,4; `blend.from` po `blend.to`; nieznane `ease` albo `navigate`.
 
 `preview_motion` (MCP recreatio-preview) pokazuje klatki pośrednie każdego przejścia i każdego kroku, a w części „Spatial planes per frame” — dla każdej klatki każdą widoczną płaszczyznę (`scena.płaszczyzna rola ×powiększenie`) i problemy: brak kryjącego tła, nie wczytany obraz, `near` z widocznymi krawędziami, teksty dwóch scen naraz. Używaj go z `imagesDir` (pliki o nazwach kluczy) na `desktop` i `phone`.
 

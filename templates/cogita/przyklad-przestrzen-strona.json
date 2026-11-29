@@ -52,6 +52,7 @@
     "format": "screen",
     "fonts": "cormorant",
     "nav": "dots",
+    "navigate": "scenes",
     "scenes": [
       {
         "key": "krajobraz",
@@ -114,8 +115,17 @@
                 "h": 36
               }
             }
-          ]
-        }
+          ],
+          "move": {
+            "ease": "smoother",
+            "grow": 0.1,
+            "blend": {
+              "from": 0.25,
+              "to": 0.85
+            }
+          }
+        },
+        "duration": 2400
       },
       {
         "key": "nawa",
@@ -153,7 +163,10 @@
                 "w": 300
               }
             }
-          ]
+          ],
+          "move": {
+            "ease": "smoother"
+          }
         }
       },
       {

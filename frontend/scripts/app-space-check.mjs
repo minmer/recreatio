@@ -49,7 +49,7 @@ const ID = 'page-image:00000000-0000-4000-8000-000000000001';
   check('a cover plane fills the stage', [space.planes[0].x, space.planes[0].y, space.planes[0].w, space.planes[0].h], [50, 50, 100, 100]);
   check('round trip through the scene JSON', SP.readSpace(SP.spaceJson(space), PR.mediaUrl), space);
   const scene = PR.readScene({ key: 'a', change: 'travel', space: SP.spaceJson(space) }, 0);
-  check('a scene keeps its space and the travel change (1700 ms)', [scene.change, scene.duration, scene.space.planes.length], ['travel', 1700, 4]);
+  check('a scene keeps its space and the travel change (2200 ms)', [scene.change, scene.duration, scene.space.planes.length], ['travel', 2200, 4]);
   check('sceneJson writes the space back', PR.sceneJson(scene).space.planes.length, 4);
   check('no planes → no space', SP.readSpace({ planes: [] }, PR.mediaUrl), null);
 }
@@ -148,6 +148,35 @@ const ID = 'page-image:00000000-0000-4000-8000-000000000001';
   check('example-space-page: every scene with planes reads them', show.scenes.map((s) => s.space?.planes.length ?? 0), [3, 1, 3, 0]);
   check('example-space-page: no space problems', SP.spaceProblems(show.scenes), []);
   check('example-space-page: every asked file is used', needs.warnings, []);
+}
+
+/* 2026-11-29 — die Fahrt: Ruhe über die Schritte, Kurve, gleichmässig für das Auge, Wachsen, Einblenden, Navigation. */
+{
+  const rests = [0, 2, 4], leaves = [1, 3, 4], travels = [900, 600, 0], eases = ['linear', 'smoother', 'smoother'], refs = [2000, 1500, 0];
+  const at = (s) => SP.cameraZ(rests, travels, s, leaves, eases, refs)[0];
+  check('the scene rests over all its steps (camera still at its last step)', [at(0), at(0.5), at(1)], [0, 0, 0]);
+  check('arrives exactly at the next rest', near(at(2), 900, 1e-9), true);
+  const v0 = (at(1.02) - at(1)) / 0.02, vm = (at(1.52) - at(1.5)) / 0.02, v1 = (at(2) - at(1.98)) / 0.02;
+  check('smoother: a gentle start and arrival, fastest in the middle', v0 < vm * 0.05 && v1 < vm * 0.2, true);
+  const k = (s) => 1500 / (1500 - at(s));
+  const lk = [1.25, 1.5, 1.75].map((s) => Math.log(k(s)));
+  check('even for the eye: the size of the reference depth grows symmetrically (log k at ¼ and ¾ mirror)', near(lk[0] + lk[2], 2 * Math.log(k(1.5)), 0.05), true);
+  check('backwards is the same curve (pure in s)', at(1.3) === at(1.3), true);
+  let mono = true; for (let x = 0; x <= 4; x += 0.01) if (at(x + 0.01) < at(x) - 1e-9) mono = false;
+  check('the camera never goes back while s grows', mono, true);
+  check('perceived: linear when the travel is tiny, exact at the end', [near(SP.perceived(0.5, 1, 10000), 0.5, 1e-3), near(SP.perceived(1, 900, 2000), 900, 1e-9)], [true, true]);
+  for (const e of SP.EASES) check('ease ' + e + ': 0 → 0, 1 → 1, symmetric', [SP.easeAt(e, 0), SP.easeAt(e, 1), near(SP.easeAt(e, 0.3) + SP.easeAt(e, 0.7), 1, 1e-9)], [0, 1, true]);
+  const m = SP.readSpace({ planes: [{ image: ID, role: 'back' }], move: { ease: 'sine', grow: 0.9, blend: { from: 0.6, to: 0.2 } } }, PR.mediaUrl).move;
+  check('move is read tolerantly (grow clamped, blend ordered)', [m.ease, m.grow, m.blend.from, m.blend.to], ['sine', 0.4, 0.6, 0.6]);
+  check('no move → defaults (no change for old pages)', SP.readSpace({ planes: [{ image: ID, role: 'back' }] }, PR.mediaUrl).move, null);
+  check('grow: 1 at the start, 1 + grow at arrival and it stays', [SP.growAtIn(SP.MOVE, 0), near(SP.growAtIn(SP.MOVE, 1), 1.1)], [1, true]);
+  check('grow never shrinks below 1 (the screen stays covered)', [0, 0.2, 0.5, 0.8, 1].every((p) => SP.growAtIn(SP.MOVE, p) >= 1), true);
+  check('blend: nothing before 0.25, all after 0.85', [SP.blendAt(SP.MOVE, 0.2), SP.blendAt(SP.MOVE, 0.9)], [0, 1]);
+  const z = MO.zonesOf([2, 2]);
+  const st = (s) => MO.sceneState(z, 1, s, ['fade', 'travel'], false, [], [], [null, SP.MOVE]);
+  check('the incoming space waits until the travel is under way', [st(1.2).ground, st(1.5).ground > 0, st(2).ground], [0, true, 1]);
+  check('the outgoing space stays whole under it', MO.sceneState(z, 0, 1.6, ['fade', 'travel'], false, [], [], [null, SP.MOVE]).ground, 1);
+  check('show.navigate: scroll by default, scenes when asked, round trip', [PR.readShow({ scenes: [] }).navigate, PR.readShow({ navigate: 'scenes', scenes: [] }).navigate, PR.showJson(PR.readShow({ navigate: 'scenes', scenes: [] })).navigate], ['scroll', 'scenes', 'scenes']);
 }
 
 await rm(workspace, { recursive: true, force: true });

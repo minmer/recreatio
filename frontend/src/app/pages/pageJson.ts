@@ -23,7 +23,7 @@
  * erkannt und wie bisher übernommen.
  */
 
-import { MAX_PLANES, PLANE_ROLES, spaceProblems } from './presentation/space';
+import { EASES as SPACE_EASES, GROW_RANGE, MAX_PLANES, MOVE, PLANE_ROLES, spaceProblems } from './presentation/space';
 import { asArray, asRecord, asText } from './event/kit';
 import { type FormContent } from '../forms/formJson';
 import type { VirtualAreaDoc } from '../forms/virtualAreasJson';
@@ -43,7 +43,7 @@ import { needsOut } from '../forms/needsJson';
 import { carriesForm, formOnlyKeys, formPartOf, formWishLine, readModuleWish, type ModuleWish } from '../modules/moduleWish';
 import { partOf } from './parts/registry';
 import {
-  ARRIVALS, BETWEENS, EASES, FONT_PAIRS, FORMATS, MASK_SHAPES, MAX_FRAMES, mediaUrl, NAVS, ORIGINS, pieceJson, PROGRESS, readCrop, readPiece, readPieceValue,
+  ARRIVALS, BETWEENS, EASES, FONT_PAIRS, FORMATS, MASK_SHAPES, MAX_FRAMES, mediaUrl, NAVIGATES, NAVS, ORIGINS, pieceJson, PROGRESS, readCrop, readPiece, readPieceValue,
   readShow, SCENE_CHANGES, showJson, SKINS, TEXT_TYPES, THREADS, withPiece, type Piece
 } from './presentation/presentation';
 import { unknownMotions } from './motion/motion';
@@ -336,6 +336,7 @@ function showWarnings(value: unknown): string[] {
   if (has(root, 'format') && !(FORMATS as readonly string[]).includes(asText(root.format))) out.push(t('pagesJson.w.allowedTop', { what: '"show.format"', value: asText(root.format), list: FORMATS.join(', '), fallback: 'screen' }));
   if (has(root, 'fonts') && !(FONT_PAIRS as readonly string[]).includes(asText(root.fonts))) out.push(t('pagesJson.w.allowedTop', { what: '"show.fonts"', value: asText(root.fonts), list: FONT_PAIRS.join(', '), fallback: 'app' }));
   if (has(root, 'nav') && !(NAVS as readonly string[]).includes(asText(root.nav))) out.push(t('pagesJson.w.allowedTop', { what: '"show.nav"', value: asText(root.nav), list: NAVS.join(', '), fallback: 'labels' }));
+  if (has(root, 'navigate') && !(NAVIGATES as readonly string[]).includes(asText(root.navigate))) out.push(t('pagesJson.w.allowedTop', { what: '"show.navigate"', value: asText(root.navigate), list: NAVIGATES.join(', '), fallback: 'scroll' }));
   out.push(...layerWarnings(root.backdrop, '"show.backdrop"'));
   /* 2026-10-19 — ein Klang ohne Adresse, die er sein darf, klingt nicht. */
   if (has(root, 'sound') && root.sound !== null && mediaUrl(asRecord(root.sound).url) === null) {
@@ -362,6 +363,16 @@ function showWarnings(value: unknown): string[] {
         if (has(plane, 'role') && !(PLANE_ROLES as readonly string[]).includes(asText(plane.role))) out.push(t('pagesJson.w.allowed', { where: `${sceneAt(i)}: "space.planes[${n}]"`, what: '"role"', value: asText(plane.role), list: PLANE_ROLES.join(', '), fallback: 'subject' }));
         if (!has(plane, 'depth')) out.push(t('pagesJson.w.space.noDepth', { where: sceneAt(i), n: n + 1 }));
       });
+      /* 2026-11-29 — die Fahrt in diese Szene. */
+      const move = asRecord(scene.space).move;
+      if (move !== undefined && move !== null) {
+        const m = asRecord(move);
+        if (asText(scene.change) !== 'travel') out.push(t('pagesJson.w.space.moveNoTravel', { where: sceneAt(i) }));
+        if (has(m, 'ease') && !(SPACE_EASES as readonly string[]).includes(asText(m.ease))) out.push(t('pagesJson.w.allowed', { where: `${sceneAt(i)}: "space.move"`, what: '"ease"', value: asText(m.ease), list: SPACE_EASES.join(', '), fallback: MOVE.ease }));
+        if (has(m, 'grow') && (typeof m.grow !== 'number' || m.grow < GROW_RANGE[0] || m.grow > GROW_RANGE[1])) out.push(t('pagesJson.w.space.growRange', { where: sceneAt(i), min: GROW_RANGE[0], max: GROW_RANGE[1] }));
+        const b = asRecord(m.blend);
+        if (typeof b.from === 'number' && typeof b.to === 'number' && b.from > b.to) out.push(t('pagesJson.w.space.blendOrder', { where: sceneAt(i) }));
+      }
     }
   });
   const scenes = readShow(value).scenes;

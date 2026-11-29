@@ -78,7 +78,47 @@ export interface Space {
   /** Wie weit die Kamera von dieser Ruhestelle bis zur nächsten fährt — `null`: bis ins Tor, sonst 60 % zur Hauptsache. */
   readonly travel: number | null;
   readonly tall: { readonly focus?: { readonly x: number; readonly y: number } } | null;
+  /** 2026-11-29 — wie die Fahrt IN diese Szene läuft (`change: "travel"`) — `null`: die Vorgaben (`MOVE`). */
+  readonly move: Move | null;
 }
+
+/* 2026-11-29 — DIE FAHRT: Kurve der Kamera, gemeinsames Wachsen des kommenden Raumes, wann er einblendet. */
+export const EASES = ['smoother', 'smooth', 'sine', 'linear'] as const;
+export type Ease = (typeof EASES)[number];
+
+export interface Move {
+  readonly ease: Ease;
+  /** Um wie viel der kommende Raum als Ganzes wächst (0,1 = 10 %), um seinen Fluchtpunkt — und so bleibt. */
+  readonly grow: number;
+  /** Von wo bis wo der Fahrt (0–1) der kommende Raum einblendet. */
+  readonly blend: { readonly from: number; readonly to: number };
+}
+
+export const MOVE: Move = { ease: 'smoother', grow: 0.1, blend: { from: 0.25, to: 0.85 } };
+export const GROW_RANGE = [0, 0.4] as const;
+
+/** Die Kurven: alle sanft an beiden Enden ausser `linear`; `smoother` beginnt am sanftesten (auch die Beschleunigung ist dort null). */
+export function easeAt(ease: Ease, t: number): number {
+  const x = t < 0 ? 0 : t > 1 ? 1 : t;
+  switch (ease) {
+    case 'linear': return x;
+    case 'smooth': return x * x * (3 - 2 * x);
+    case 'sine': return 0.5 - 0.5 * Math.cos(Math.PI * x);
+    default: return x * x * x * (x * (x * 6 - 15) + 10);
+  }
+}
+
+export const moveOf = (space: Space | null | undefined): Move => space?.move ?? MOVE;
+
+/** Wie weit der kommende Raum bei `pIn` eingeblendet ist. */
+export function blendAt(move: Move, pIn: number): number {
+  const { from, to } = move.blend;
+  const t = to <= from ? (pIn >= from ? 1 : 0) : (pIn - from) / (to - from);
+  return easeAt('smooth', t);
+}
+
+/** Das gemeinsame Wachsen des kommenden Raumes bei `pIn` (danach bleibt es: kein Sprung am Ende, keiner beim Gehen). */
+export const growAtIn = (move: Move, pIn: number): number => 1 + move.grow * easeAt(move.ease, pIn);
 
 export const MAX_PLANES = 8;
 export const DEPTH_RANGE = [10, 100000] as const;
@@ -154,7 +194,21 @@ export function readSpace(value: unknown, url: (v: unknown) => string | null): S
     planes,
     focus: focusOf(one.focus),
     travel: num(one.travel) === null ? null : within(one.travel, [0, 100000], 0),
-    tall: tallFocus === null ? null : { focus: tallFocus }
+    tall: tallFocus === null ? null : { focus: tallFocus },
+    move: readMove(one.move)
+  };
+}
+
+function readMove(v: unknown): Move | null {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+  const m = record(v);
+  const b = record(m.blend);
+  const from = within(b.from, [0, 1], MOVE.blend.from);
+  const to = Math.max(from, within(b.to, [0, 1], MOVE.blend.to));
+  return {
+    ease: (EASES as readonly string[]).includes(String(m.ease)) ? m.ease as Ease : MOVE.ease,
+    grow: within(m.grow, GROW_RANGE, MOVE.grow),
+    blend: { from, to }
   };
 }
 
@@ -173,7 +227,8 @@ export function spaceJson(space: Space): Record<string, unknown> {
     }),
     ...(space.focus !== null ? { focus: { ...space.focus } } : {}),
     ...(space.travel !== null ? { travel: space.travel } : {}),
-    ...(space.tall !== null ? { tall: space.tall } : {})
+    ...(space.tall !== null ? { tall: space.tall } : {}),
+    ...(space.move !== null ? { move: { ease: space.move.ease, grow: space.move.grow, blend: { ...space.move.blend } } } : {})
   };
 }
 
@@ -192,25 +247,55 @@ export function travelOf(space: Space | null | undefined): number {
   return subject !== null ? subject.depth * 0.6 : Math.min(...space.planes.map((p) => p.depth)) * 0.4;
 }
 
+/** Die Tiefe, an der sich die Fahrt einer Szene misst: die Hauptsache, sonst die tiefste Ebene — immer jenseits der Fahrt. */
+export function depthRefOf(space: Space | null | undefined, travel: number): number {
+  if (space === null || space === undefined) return 0;
+  const subject = subjectOf(space);
+  const deepest = Math.max(...space.planes.map((p) => p.depth));
+  return Math.max(travel * 1.15, subject?.depth ?? deepest);
+}
+
+/**
+ * 2026-11-29 — GLEICHMÄSSIG FÜR DAS AUGE: die Grösse einer Ebene ist
+ * depth / (depth − z) — bei gleichmässigem z wüchse sie am Ende immer
+ * schneller. Die Kurve läuft darum im Logarithmus der Grösse der Bezugstiefe
+ * (`ref`): z = ref · (1 − (1 − T/ref)^e) — dann wächst das Bild gleichmässig,
+ * und die Kurve `e` allein bestimmt Anfahren und Ankommen, vorwärts wie rückwärts.
+ */
+export function perceived(e: number, travel: number, ref: number): number {
+  if (travel <= 0) return 0;
+  const r = ref > 0 ? travel / ref : 0;
+  if (r <= 0.001 || r >= 0.999) return travel * e;
+  return ref * (1 - Math.pow(1 - r, e));
+}
+
 /**
  * DIE KAMERA JEDER SZENE an der Stelle `s`: wie weit sie von deren Ruhestelle
- * gefahren ist (vorher negativ, danach mehr als `travel`). `rests[i]` — wo die
- * Szene ruht (der Anfang ihrer Strecke); dazwischen gleichmässig.
+ * gefahren ist (vorher negativ, danach mehr als `travel`).
+ * 2026-11-29 — die Szene RUHT über alle ihre Schritte (`leaves[i]`: ihr letzter
+ * Schritt); gefahren wird nur im Übergang bis zur Ruhestelle der nächsten
+ * (`rests[i + 1]`), mit der Kurve der kommenden (`eases[i + 1]`) und gleichmässig
+ * für das Auge (`refs[i]`, `perceived`). Kein Halt auf halbem Weg.
  */
-export function cameraZ(rests: readonly number[], travels: readonly number[], s: number): number[] {
+export function cameraZ(
+  rests: readonly number[], travels: readonly number[], s: number,
+  leaves: readonly number[] = rests, eases: readonly Ease[] = [], refs: readonly number[] = []
+): number[] {
   const n = rests.length;
+  if (n === 0) return [];
   const origin: number[] = [];
   let sum = 0;
   for (let i = 0; i < n; i += 1) { origin.push(sum); sum += travels[i] ?? 0; }
-  let z: number;
-  if (n === 0) return [];
-  if (s <= rests[0]) z = 0;
-  else {
-    let i = 0;
-    while (i < n - 1 && s > rests[i + 1]) i += 1;
-    const len = i < n - 1 ? rests[i + 1] - rests[i] : 1;
-    const t = i < n - 1 ? clamp01((s - rests[i]) / Math.max(1e-6, len)) : clamp01(s - rests[i]);
-    z = origin[i] + (travels[i] ?? 0) * t;
+  let z = 0;
+  for (let i = 0; i < n; i += 1) {
+    const travel = travels[i] ?? 0;
+    const from = leaves[i] ?? rests[i];
+    const to = i < n - 1 ? rests[i + 1] : from + 1;
+    if (s <= from) break;
+    const t = clamp01((s - from) / Math.max(1e-6, to - from));
+    const e = easeAt(eases[i + 1] ?? 'linear', t);
+    z = origin[i] + perceived(e, travel, refs[i] ?? 0);
+    if (s < to) break;
   }
   return origin.map((o) => z - o);
 }

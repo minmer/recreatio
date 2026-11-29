@@ -56,7 +56,7 @@ import { usePrefersDark, usePrefersReducedMotion } from '../slides/SlideDeck';
 import { addressWithSlide, anchorOf, sceneInAddress, slideInAddress } from '../slides/slides';
 import { imageUrl, resolveTheme, type Layer, type Theme } from '../slides/slideLook';
 import { usePresentationDrive, type DriveControl } from './usePresentationDrive';
-import { boxFor, cameraZ, focusFor, gateClip, gateInBox, gateOf, gateOnStage, planeAt, travelOf, type Plane } from './space';
+import { boxFor, cameraZ, depthRefOf, focusFor, gateClip, gateInBox, gateOf, gateOnStage, growAtIn, moveOf, planeAt, travelOf, type Ease, type Plane } from './space';
 
 export interface ShowPiece {
   readonly key: string;
@@ -235,6 +235,11 @@ export function PresentationView({
   /* 2026-11-28 — DIE RÄUME (`space.ts`): welche Szene ein Tor hat, wie weit die eine Kamera in jeder fährt. */
   const gates = useMemo(() => scenes.map((sc, i) => gateOf(sc.space) !== null && scenes[i + 1]?.change === 'travel' && scenes[i + 1]?.space != null), [scenes]);
   const roomTravel = useMemo(() => scenes.map((sc) => travelOf(sc.space)), [scenes]);
+  /* 2026-11-29 — die Fahrt: Kurve der kommenden Szene, Bezugstiefe für das Auge, wer als Ganzes wächst. */
+  const moves = useMemo(() => scenes.map((sc) => (sc.change === 'travel' ? moveOf(sc.space) : null)), [scenes]);
+  const roomEase = useMemo(() => scenes.map((_, i): Ease => moves[i]?.ease ?? 'smooth'), [scenes, moves]);
+  const roomRef = useMemo(() => scenes.map((sc, i) => depthRefOf(sc.space, roomTravel[i])), [scenes, roomTravel]);
+  const grows = useMemo(() => scenes.map((sc, i) => sc.change === 'travel' && i > 0 && sc.space != null && !gates[i - 1]), [scenes, gates]);
   /* Das Seitenverhältnis jedes Bildes eines Raumes, sobald es geladen ist (die Öffnung eines deckenden Tores sitzt nach dem Ausschnitt). */
   const [aspects, setAspects] = useState<ReadonlyMap<string, number>>(() => new Map());
   const spaceEls = useRef<({ root: HTMLDivElement | null; far: HTMLDivElement | null; planes: (HTMLElement | null)[] } | undefined)[]>([]);
@@ -461,8 +466,8 @@ export function PresentationView({
     const walk = walkOf(s);
     const between = betweenOf(zones, s);
     const pan = reduced ? { x: 0, y: 0 } : panAt(zones, stepped, walk);
-    const states = scenes.map((_, i) => sceneState(zones, i, s, changes, reduced, keeps, reduced ? [] : gates));
-    const cz = reduced ? scenes.map(() => 0) : cameraZ(zones.map((z) => z.at), roomTravel, s);
+    const states = scenes.map((_, i) => sceneState(zones, i, s, changes, reduced, keeps, reduced ? [] : gates, moves));
+    const cz = reduced ? scenes.map(() => 0) : cameraZ(zones.map((z) => z.at), roomTravel, s, zones.map((z) => z.to), roomEase, roomRef);
     const cams = scenes.map((sc, i) => (states[i].flown && !reduced ? sc.depth.travel * flightCurve(states[i].pOut, sc.depth.linger) : 0));
 
     /*
@@ -480,6 +485,7 @@ export function PresentationView({
       return one.inside ? keepInside(p, one.piece.origin, narrowW) : p;
     };
 
+    const roomT: string[] = [];
     scenes.forEach((sc, i) => {
       const el = sceneEls.current[i];
       if (el === null || el === undefined) return;
@@ -515,6 +521,7 @@ export function PresentationView({
       if (back !== null) back.style.zIndex = String(level);
       const room = spaceEls.current[i]?.root;
       if (room !== null && room !== undefined) { room.style.zIndex = String(level + 1); room.style.transform = transform; }
+      roomT[i] = transform;
       el.style.zIndex = String(level + 5);
 
       const content = contentEls.current[i];
@@ -565,7 +572,16 @@ export function PresentationView({
       const gate = gateOf(space);
       const gateBox = gate === null ? null : gateInBox(gate, boxFor(gate, tall), aspects.get(gate.image) ?? null, size);
       const focus = focusFor(space, tall, gateBox);
-      let hole: string | null = null;
+      /*
+       * 2026-11-29 — DER KOMMENDE RAUM WÄCHST ALS GANZES (ohne Tor): alle Ebenen
+       * zusammen um den Fluchtpunkt, nie kleiner als 1 (der Schirm bleibt gedeckt),
+       * und er BLEIBT so — keine Rückkehr am Ende, die nächste Fahrt beginnt dort.
+       */
+      const g = grows[i] && !reduced ? growAtIn(moves[i]!, st.pIn) : 1;
+      els.root.style.transformOrigin = `${focus.x}% ${focus.y}%`;
+      if (st.visible) els.root.style.transform = `${roomT[i] ?? ''}${g === 1 ? '' : ` scale(${g.toFixed(5)})`}`.trim();
+      els.root.dataset.grow = g.toFixed(3);
+      let hole: string | null = null, backHole: string | null = null;
       space.planes.forEach((plane, n) => {
         const node = els.planes[n];
         if (node === null || node === undefined) return;
@@ -584,13 +600,16 @@ export function PresentationView({
         if (plane === gate) node.style.clipPath = '';
         if (open) {
           node.style.clipPath = gateClip(gateBox, (at.w * ratio) / at.h);
-          hole = gateClip(gateOnStage(at, gateBox), ratio);
+          const on = gateOnStage(at, gateBox);
+          /* Der eigene Grund wächst nicht mit — die Öffnung dort, wo das gewachsene Tor steht. */
+          hole = gateClip(on, ratio);
+          backHole = gateClip(g === 1 ? on : { ...on, x: focus.x + (on.x - focus.x) * g, y: focus.y + (on.y - focus.y) * g, w: on.w * g, h: on.h * g }, ratio);
         }
       });
       if (els.far !== null) els.far.style.clipPath = hole ?? '';
       /* Der eigene Grund der Szene mit dem Tor liegt über der nächsten — auch er lässt die Öffnung frei. */
       const ownBack = backEls.current[i];
-      if (ownBack !== null && ownBack !== undefined) ownBack.style.clipPath = hole ?? '';
+      if (ownBack !== null && ownBack !== undefined) ownBack.style.clipPath = backHole ?? '';
     });
 
     for (const one of placed) {
@@ -768,6 +787,8 @@ export function PresentationView({
   const drive = usePresentationDrive(stage, {
     zones,
     durations: scenes.map((sc) => sc.duration),
+    even: scenes.map((sc) => sc.change === 'travel'),
+    discrete: show.navigate === 'scenes',
     scope: mode === 'page' ? 'window' : 'box',
     keys: mode === 'box' ? 'focus' : 'window',
     presenter: mode === 'present',

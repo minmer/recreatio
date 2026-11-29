@@ -211,6 +211,11 @@ export const THREAD_LABEL: Record<Thread, string> = texts({ none: 'pagePresentat
 /** Die Leiste der Szenen oben. */
 export const NAVS = ['labels', 'dots', 'none'] as const;
 export type Nav = (typeof NAVS)[number];
+/** 2026-11-29 — wie man sich bewegt: "scroll" frei durch die Schritte, "scenes" eine Geste = ein ganzer Schritt oder Wechsel, der von selbst zu Ende läuft. */
+/** 2026-11-29 — eine ruhige Fahrt: lang genug, dass das Auge die Tiefe sieht. */
+export const TRAVEL_MS = 2200;
+export const NAVIGATES = ['scroll', 'scenes'] as const;
+export type Navigate = (typeof NAVIGATES)[number];
 
 export const NAV_LABEL: Record<Nav, string> = texts({ labels: 'pagePresentation.nav.labels', dots: 'pagePresentation.nav.dots', none: 'pagePresentation.nav.none' });
 
@@ -531,6 +536,7 @@ export interface Show {
   readonly format: Format;
   readonly fonts: FontPair;
   readonly nav: Nav;
+  readonly navigate: Navigate;
   readonly scenes: readonly Scene[];
   /** 0089 — die Wege hinaus. */
   readonly links: readonly ShowLink[];
@@ -555,7 +561,7 @@ export interface Show {
   readonly story: Story | null;
 }
 
-export const NO_SHOW: Show = { format: 'screen', fonts: 'app', nav: 'labels', scenes: [], links: [], map: {}, backdrop: [], width: null, sound: null, story: null };
+export const NO_SHOW: Show = { format: 'screen', fonts: 'app', nav: 'labels', navigate: 'scroll', scenes: [], links: [], map: {}, backdrop: [], width: null, sound: null, story: null };
 
 /* -- Duldsame Leser ------------------------------------------------------------------- */
 
@@ -942,7 +948,7 @@ export function readScene(value: unknown, index: number): Scene {
     steps: Math.round(within(one.steps, [1, 50], SCENE.steps)),
     change,
     keep: one.keep === true,
-    duration: Math.round(within(one.duration, [0, 5000], change === 'fly' || change === 'travel' ? 1700 : SCENE.duration)),
+    duration: Math.round(within(one.duration, [0, 5000], change === 'fly' ? 1700 : change === 'travel' ? TRAVEL_MS : SCENE.duration)),
     colors: readColors(one.colors),
     layers: readLayers(one.layers),
     grow: typeof one.grow === 'object' && one.grow !== null
@@ -1036,6 +1042,7 @@ export function readShow(value: unknown): Show {
     format: oneOf(one.format, FORMATS, NO_SHOW.format),
     fonts: oneOf(one.fonts, FONT_PAIRS, NO_SHOW.fonts),
     nav: oneOf(one.nav, NAVS, NO_SHOW.nav),
+    navigate: oneOf(one.navigate, NAVIGATES, NO_SHOW.navigate),
     scenes,
     links: readLinks(one.links),
     map: readMap(one.map),
@@ -1052,7 +1059,7 @@ export function sceneJson(scene: Scene): Record<string, unknown> {
   if (scene.steps !== 1) out.steps = scene.steps;
   if (scene.change !== SCENE.change) out.change = scene.change;
   if (scene.keep) out.keep = true;
-  if (scene.duration !== (scene.change === 'fly' || scene.change === 'travel' ? 1700 : SCENE.duration)) out.duration = scene.duration;
+  if (scene.duration !== (scene.change === 'fly' ? 1700 : scene.change === 'travel' ? TRAVEL_MS : SCENE.duration)) out.duration = scene.duration;
   if (scene.colors !== null) {
     out.colors = Object.fromEntries(COLOR_KEYS.filter((k) => scene.colors![k] !== null).map((k) => [k, scene.colors![k]]));
   }
@@ -1092,6 +1099,7 @@ export function showJson(show: Show): Record<string, unknown> {
     format: show.format,
     ...(show.fonts !== NO_SHOW.fonts ? { fonts: show.fonts } : {}),
     ...(show.nav !== NO_SHOW.nav ? { nav: show.nav } : {}),
+    ...(show.navigate !== NO_SHOW.navigate ? { navigate: show.navigate } : {}),
     scenes: show.scenes.map(sceneJson),
     ...(show.links.length > 0 ? { links: show.links.map((l) => ({ id: l.id, label: l.label, href: l.href })) } : {}),
     ...(Object.keys(show.map).length > 0 ? { map: show.map } : {}),

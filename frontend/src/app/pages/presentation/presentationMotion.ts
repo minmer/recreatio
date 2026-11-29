@@ -28,7 +28,7 @@ import {
   ORIGIN_AT, type Arrival, type Between, type Ease, type Frame, type FrameValues, type Mask, type Origin, type Place, type Progress,
   type SceneChange, type Words
 } from './presentation';
-import { textIn, textOut } from './space';
+import { blendAt, MOVE, textIn, textOut, type Move } from './space';
 
 export const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -140,7 +140,7 @@ export const calmerChange = (change: SceneChange, reduced: boolean): SceneChange
  */
 export function sceneState(
   zones: readonly Zone[], i: number, s: number, changes: readonly SceneChange[], reduced = false, keeps: readonly boolean[] = [],
-  gates: readonly boolean[] = []
+  gates: readonly boolean[] = [], moves: readonly (Move | null)[] = []
 ): SceneState {
   const zone = zones[i];
   const pIn = i === 0 ? 1 : enteredOf(zone, s);
@@ -165,7 +165,8 @@ export function sceneState(
       case 'side': x = (1 - e) * 100; break;
       case 'dissolve': opacity = pIn; lift = (1 - e) * DISSOLVE_SCENE.lift; blur = (1 - e) * DISSOLVE_SCENE.blur; break;
       /* 2026-11-28 — hinter einem Tor ist der Raum schon da; sonst blendet er über dem fahrenden ein. Die Texte erst danach. */
-      case 'travel': ground = gates[i - 1] === true ? 1 : e; opacity = textIn(pIn); break;
+      /* 2026-11-29 — erst wenn die Fahrt in Gang ist (`move.blend`), damit die Tiefe des gehenden Raumes zu sehen ist. */
+      case 'travel': ground = gates[i - 1] === true ? 1 : blendAt(moves[i] ?? MOVE, pIn); opacity = textIn(pIn); break;
     }
   }
 
