@@ -229,7 +229,9 @@
     "offering": "Gabe",
     "offeringPlaceholder": "z. B. 50 zł",
     "saved": "Gespeichert.",
-    "sealedHint": "Verschlüsselt — nicht im Schaukasten und nicht auf dem Ausdruck."
+    "sealedHint": "Verschlüsselt — nicht im Schaukasten und nicht auf dem Ausdruck.",
+    "add": "Hinzufügen",
+    "addNext": "Hinzufügen und nächste Messe"
   },
   "office": {
     "loadFailed": "Der Plan ließ sich nicht laden.",

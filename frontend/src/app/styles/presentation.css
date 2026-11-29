@@ -40,7 +40,8 @@ body.has-pz { overflow: hidden; }
   position: relative;
   overflow: hidden;
   container: pz / size;
-  touch-action: pinch-zoom;
+  /* 2026-11-29 — pan-y erlaubt: touch-action schneidet sich mit den Vorfahren, sonst rollt kein Baustein in sich (ein Formular auf dem Telefon). Die Bühne selbst rollt nie — touchmove hält die Präsentation an (usePresentationDrive). */
+  touch-action: pan-y pinch-zoom;
   overscroll-behavior: none;
   background: var(--pz-ground);
 }

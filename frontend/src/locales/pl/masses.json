@@ -237,7 +237,9 @@
     "offering": "Ofiara",
     "offeringPlaceholder": "np. 50 zł",
     "saved": "Zapisano.",
-    "sealedHint": "Zaszyfrowane — w gablocie i na wydruku ich nie ma."
+    "sealedHint": "Zaszyfrowane — w gablocie i na wydruku ich nie ma.",
+    "add": "Dodaj",
+    "addNext": "Dodaj i następna msza"
   },
   "office": {
     "loadFailed": "Nie udało się wczytać planu.",

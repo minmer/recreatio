@@ -229,7 +229,9 @@
     "offering": "Offering",
     "offeringPlaceholder": "e.g. 50 zł",
     "saved": "Saved.",
-    "sealedHint": "Encrypted — not on the notice board or the print."
+    "sealedHint": "Encrypted — not on the notice board or the print.",
+    "add": "Add",
+    "addNext": "Add and next mass"
   },
   "office": {
     "loadFailed": "Could not load the plan.",

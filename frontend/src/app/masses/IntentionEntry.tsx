@@ -214,6 +214,11 @@ export function MassEntry({ me, mass, masses, candidates: people, names, positio
           <option value="collective">{KIND_LABEL.collective}</option>
         </select>
       </div>
+      {/* 2026-11-29 — auf einem Touchschirm gibt es weder Enter noch Strg+Enter: dieselben zwei Wege als Knöpfe. */}
+      <div className="wk-mo-entry-actions">
+        <button type="button" className="wk-btn" disabled={busy || text.trim() === ''} onClick={() => void save(false)}>{t('masses.entry.add')}</button>
+        <button type="button" className="wk-btn wk-btn-quiet" disabled={busy || !hasNext} onClick={() => void save(true)}>{t('masses.entry.addNext')}</button>
+      </div>
     </article>
   );
 }
