@@ -32,7 +32,6 @@ export const minorFormSample = (age: 'birth' | 'ask'): Record<string, unknown> =
   name: t(`${F}sample.name`),
   config: { title: t(`${F}sample.name`), sentTitle: t(`${F}sample.sentTitle`) },
   questions: [
-    { id: 'q1', kind: 'email', label: t(`${F}sample.email`), help: null, options: [], required: true, halfWidth: true, identity: 'email', selfEdit: true },
     { id: 'q2', kind: 'phone', label: t(`${F}sample.phone`), help: null, options: [], required: false, halfWidth: true, identity: 'phone', selfEdit: true }
   ],
   needs: [{ id: 'minor', age, ways: ['parent', 'adult', 'consent'] }, 'health', 'rules']
@@ -81,6 +80,7 @@ export const FORM_FORMAT: JsonNode = {
   key: 'form',
   get title() { return t(`${F}form.title`); },
   text: () => `${t(`${F}form.intro`)}
+${t(`${F}form.avoid`)}
 ${keyLines(QUESTION_KEYS)}
 ${formModuleLines()}
 ${t(`${F}example`)}

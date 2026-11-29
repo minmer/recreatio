@@ -88,8 +88,6 @@ export interface Q {
 const Q_GIVEN: Q = tx({ id: 'given', kind: 'line', identity: 'given_name', required: true, half: true }, { label: 'q.given' });
 const Q_SURNAME: Q = tx({ id: 'surname', kind: 'line', identity: 'surname', required: true, half: true }, { label: 'q.surname' });
 const Q_BORN: Q = tx({ id: 'born', kind: 'date', identity: 'born', required: true, half: true }, { label: 'q.born' });
-const Q_PESEL: Q = tx({ id: 'pesel', kind: 'pesel', label: 'PESEL', half: true }, { help: 'q.peselHelp' });
-const Q_ADDRESS: Q = tx({ id: 'address', kind: 'line', identity: 'address', required: true }, { label: 'q.address' });
 /*
  * WAS DIE LOGIK VERBERGEN KANN, VERLANGT DIE LOGIK (Knoten „Wymagane"), nicht
  * die Frage selbst: der Dienst prüft „wymagane" ohne die Logik zu sehen (sie
@@ -392,8 +390,9 @@ const HEALTH = (): NeedShape => {
 };
 
 const INSURANCE = (): NeedShape => plain({
-  questions: [Q_GIVEN, Q_SURNAME, Q_BORN, Q_PESEL, Q_ADDRESS, C_INSURANCE],
-  layout: [group('gInsurance', t(`${N}g.insurance`), ['given', 'surname', 'born', 'pesel', 'address', 'consentInsurance'].map(field))]
+  /* 2026-11-29 — ohne PESEL und Wohnadresse: Name und Geburtsdatum genügen; nichts brauchte sie. */
+  questions: [Q_GIVEN, Q_SURNAME, Q_BORN, C_INSURANCE],
+  layout: [group('gInsurance', t(`${N}g.insurance`), ['given', 'surname', 'born', 'consentInsurance'].map(field))]
 });
 
 const RULES = (): NeedShape => plain({

@@ -84,8 +84,7 @@ export const slugOf = (name: string): string => name.toLowerCase()
 export const SIGNUP_QUESTIONS = [
   { id: 'q1', kind: 'line', get label() { return tApp('areasKind.signup.given'); }, required: true, halfWidth: true, identity: 'given_name' },
   { id: 'q2', kind: 'line', get label() { return tApp('areasKind.signup.surname'); }, required: true, halfWidth: true, identity: 'surname' },
-  { id: 'q3', kind: 'phone', get label() { return tApp('areasKind.signup.phone'); }, required: true, halfWidth: true, identity: 'phone' },
-  { id: 'q4', kind: 'email', get label() { return tApp('areasKind.signup.email'); }, required: false, halfWidth: true, identity: 'email' }
+  { id: 'q3', kind: 'phone', get label() { return tApp('areasKind.signup.phone'); }, required: true, halfWidth: true, identity: 'phone' }
 ] as const;
 
 /** Ein Baustein, der auf eine Seite kommt — unter alles, was dort steht. */

@@ -14,8 +14,7 @@ import { AREA_FORMAT } from './areaJson';
 const SIGNUP = [
   { id: 'imie', kind: 'line', label: 'Imię', required: true, halfWidth: true, identity: 'given_name' },
   { id: 'nazwisko', kind: 'line', label: 'Nazwisko', required: true, halfWidth: true, identity: 'surname' },
-  { id: 'telefon', kind: 'phone', label: 'Telefon', required: true, halfWidth: true, identity: 'phone' },
-  { id: 'email', kind: 'email', label: 'E-mail', required: false, halfWidth: true, identity: 'email' }
+  { id: 'telefon', kind: 'phone', label: 'Telefon', required: true, halfWidth: true, identity: 'phone' }
 ];
 
 /** Ein Wydarzenie: Rekolekcje mit Zapisy, Programm, Seite danach mit Materialien nur für Teilnehmer. */
