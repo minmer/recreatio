@@ -26,7 +26,7 @@ export function ModuleSettings({ row, areas, busy, onAct, reseal }: {
   row: ModuleRow;
   areas: readonly AreaRow[];
   busy: boolean;
-  onAct: (what: string, todo: () => Promise<unknown>) => Promise<void>;
+  onAct: (what: string, todo: () => Promise<unknown>) => Promise<boolean>;
 
   /**
    * Die Fragen und der Aufbau, unter dem Schlüssel des NEUEN Bereichs
@@ -139,7 +139,7 @@ export function ModuleSettings({ row, areas, busy, onAct, reseal }: {
           <button
             type="button" className="wk-link-btn" disabled={busy}
             onClick={() => void onAct(t('account.keeping.removingOne'), () => removeModule(row.moduleId))
-              .then(() => { window.location.hash = modulePath(row.kind); })}
+              .then((ok) => { if (ok) window.location.hash = modulePath(row.kind); })}
           >
             {t('modules.settings.delete')}
           </button>
@@ -149,4 +149,3 @@ export function ModuleSettings({ row, areas, busy, onAct, reseal }: {
   );
 }
 
-export default ModuleSettings;

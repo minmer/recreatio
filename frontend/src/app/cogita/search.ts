@@ -9,6 +9,7 @@
  * Przebiegi, Szablony, Rodzaje, Widoki).
  */
 
+import { t } from '../core/i18n';
 import { containerPath, openedLibraryKind, openedLibraryNames } from '../library/library';
 import { kindOf } from '../library/libraryKinds';
 import { loadedStores } from '../library/libraryStore';
@@ -41,7 +42,7 @@ export function libraryHits(): SearchEntry[] {
   const names = openedLibraryNames();
   const isBase = (libraryId: string) => openedLibraryKind(libraryId) === 'knowledge';
   /* 2026-10-23 — drei Teile: Bibliothek, Skryptorium, Baza wiedzy. */
-  const partName = (libraryId: string) => (isBase(libraryId) ? 'Baza wiedzy' : openedLibraryKind(libraryId) === 'writing' ? 'Skryptorium' : 'Biblioteka');
+  const partName = (libraryId: string) => t(isBase(libraryId) ? 'aiAccess.part.knowledge' : openedLibraryKind(libraryId) === 'writing' ? 'aiAccess.part.writing' : 'aiAccess.part.books');
   const out: SearchEntry[] = [...names].map(([libraryId, name]) => ({
     id: `library:${libraryId}`, label: name,
     kind: partName(libraryId),
@@ -55,12 +56,14 @@ export function libraryHits(): SearchEntry[] {
     for (const entity of lib.entities()) {
       if (count++ >= MAX_PER_LIBRARY) break;
       const builtIn = kindOf(entity.kinds[0] ?? '');
+      const label = lib.label(entity);
+      const display = lib.labelTex(entity);
       out.push({
         id: `entry:${entity.id}`,
-        label: lib.label(entity),
+        label,
         /* 2026-11-01 — mit Wzory (gesetzt in der Suche); gesucht wird in der Zeile ohne LaTeX. */
-        ...(lib.labelTex(entity) === lib.label(entity) ? {} : { display: lib.labelTex(entity) }),
-        kind: lib.kind(entity.kinds[0] ?? '')?.name ?? builtIn?.label ?? 'Wpis',
+        ...(display === label ? {} : { display }),
+        kind: lib.kind(entity.kinds[0] ?? '')?.name ?? builtIn?.label ?? t('cogitaData.value.entry'),
         href: base ? cogitaPath(store.libraryId, 'wpisy', entity.id) : containerPath(store.libraryId, entity.id),
         hint: where
       });

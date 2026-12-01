@@ -27,7 +27,7 @@ import { loadPerson, openMine, PERSON_FIELDS, type PersonField } from '../accoun
 import { personsOf, type RoleGraphData } from '../roles/roles';
 
 /** Wovon ein Baustein handeln kann. Dieselben vier wie `ck_module_for_kind`. */
-export type ForKind = 'none' | 'person' | 'group' | 'role';
+type ForKind = 'none' | 'person' | 'group' | 'role';
 
 /** Einer, für den man den Bogen ausfüllen kann. */
 export interface Subject {

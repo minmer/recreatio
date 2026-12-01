@@ -15,7 +15,7 @@ import { useMemo } from 'react';
 
 import { useT } from '../../core/i18n';
 
-import type { PartContext } from '../part';
+import { isTall, type PartContext } from '../part';
 import { scopeOf, useScope } from '../partQuery';
 import { answersArea } from '../../cogita/answersTo';
 import { useEntitySubject } from '../../cogita/entitySubject';
@@ -33,7 +33,6 @@ import { EntryCard } from './viewViews';
 
 const LandscapeView = later(() => import('../../cogita/LandscapeView').then((m) => m.LandscapeView));
 
-const isTall = (ctx: PartContext): boolean => ctx.whole === true || ctx.size.height === 'tall';
 
 export function LandscapeModuleView({ config, ctx }: { config: LandscapeConfig; ctx: PartContext }) {
   const t = useT();
@@ -43,7 +42,8 @@ export function LandscapeModuleView({ config, ctx }: { config: LandscapeConfig; 
   /* Wählt die Seite oben einen Eintrag dieser Baza, wählt ein Klick dort — sonst öffnet er sich hier. */
   const subject = useEntitySubject();
   /* 2026-11-05 — mehrere Widoki zur Wahl: der gewählte steht in der Adresse (`w`), sonst der erste; keiner — die ganze Baza. */
-  const viewId = config.views.includes(state.w ?? '') ? state.w! : config.views[0] ?? '';
+  const picked = state.w ?? '';
+  const viewId = config.views.includes(picked) ? picked : config.views[0] ?? '';
   const doc = lib == null || viewId === '' ? undefined : lib.docs('view').find((e) => e.id === viewId);
   const saved = useMemo(() => readView(doc?.data), [doc]);
   /* Gelernt wird als die Person der Seite (angemeldet man selbst, ein Platz, sonst dieser Browser); Antworten wie „Powtórka". */

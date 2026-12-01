@@ -19,7 +19,7 @@ import type { MapMode } from '../mapMode';
 /** Der Spieler der Lehrerin meldet jeden Schritt an die Klasse (die Antwort nimmt er von ihr selbst). */
 const FOLLOW_LINK: LessonLink = { onStep: reportStep, decide: null };
 
-export interface FollowHost {
+interface FollowHost {
   readonly mode: MapMode;
   readonly leading: boolean;
   /** Über einer laufenden Erzählung (auch dort: wie viele geantwortet haben, „Pokaż wyniki"). */

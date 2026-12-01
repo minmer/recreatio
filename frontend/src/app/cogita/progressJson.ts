@@ -15,11 +15,12 @@
 import { describe, keyLines, pretty, type JsonNode } from '../core/jsonTree';
 import { newId } from '../core/ids';
 import { t } from '../core/i18n';
-import { readParams, readSeed } from './cardBasics';
+import { readParams, readSeed, clip } from './cardBasics';
 import type { AnswerRecord } from './learn';
+import { isObject, lazy } from '../core/jsonKit';
 
 export const PROGRESS_FORMAT = 'recreatio/learn-progress';
-export const PROGRESS_VERSION = 1;
+const PROGRESS_VERSION = 1;
 
 /** Höchstens so viele Antworten je Import — und so viele je Stapel (ein Stapel darf versiegelt 512 KB haben). */
 export const MAX_ANSWERS = 5000;
@@ -34,12 +35,6 @@ const EARLIEST = Date.UTC(2020, 0, 1);
 
 /* -- Die Sätze ----------------------------------------------------------------------------------------- */
 
-/* 2026-11-05 — die Sätze werden erst beim Lesen geholt (in der Sprache der Anwendung): Getter statt Werte. */
-const lazy = (said: Readonly<Record<string, () => string>>): Readonly<Record<string, string>> => {
-  const out: Record<string, string> = {};
-  for (const [k, get] of Object.entries(said)) Object.defineProperty(out, k, { get, enumerable: true });
-  return out;
-};
 const P = 'cogitaDataFormat.progress';
 
 const TOP_KEYS: Readonly<Record<string, string>> = lazy({
@@ -73,9 +68,9 @@ const ANSWER_KEYS: Readonly<Record<string, string>> = lazy({
 
 /** Jeder Schlüssel als Pfad (`answers[].key`) mit seinem Satz — für die Prüfung. */
 export const PROGRESS_KEYS: Readonly<Record<string, string>> = lazy({
-  ...Object.fromEntries(Object.keys(TOP_KEYS).map((k) => [k, () => TOP_KEYS[k]!])),
-  ...Object.fromEntries(Object.keys(LIBRARY_KEYS).map((k) => [`library.${k}`, () => LIBRARY_KEYS[k]!])),
-  ...Object.fromEntries(Object.keys(ANSWER_KEYS).map((k) => [`answers[].${k}`, () => ANSWER_KEYS[k]!]))
+  ...Object.fromEntries(Object.keys(TOP_KEYS).map((k) => [k, () => TOP_KEYS[k]])),
+  ...Object.fromEntries(Object.keys(LIBRARY_KEYS).map((k) => [`library.${k}`, () => LIBRARY_KEYS[k]])),
+  ...Object.fromEntries(Object.keys(ANSWER_KEYS).map((k) => [`answers[].${k}`, () => ANSWER_KEYS[k]]))
 });
 
 const SAMPLE_LIBRARY = '0190a0a0-0000-7000-8000-0000000000c1';
@@ -130,7 +125,7 @@ export const learnProgressDescription = (): string => describe(PROGRESS_JSON);
 
 /* -- Export -------------------------------------------------------------------------------------------- */
 
-export interface ProgressSource {
+interface ProgressSource {
   readonly libraryId: string;
   readonly name: string;
   readonly answers: Iterable<AnswerRecord>;
@@ -176,15 +171,13 @@ export interface ProgressContext {
   readonly makeId?: () => string;
 }
 
-export interface ProgressPlan {
+interface ProgressPlan {
   readonly answers: readonly AnswerRecord[];
   readonly lines: readonly string[];
   readonly warnings: readonly string[];
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const described = (keys: Readonly<Record<string, string>>, key: string): boolean => Object.prototype.hasOwnProperty.call(keys, key);
-const clip = (text: string, n: number) => (text.length <= n ? text : `${text.slice(0, n - 1)}…`); // i18n-ignore
 
 /**
  * Tausende Antworten, und jede könnte dasselbe falsch haben: die Warnungen werden GEZÄHLT, nicht wiederholt —
@@ -192,10 +185,10 @@ const clip = (text: string, n: number) => (text.length <= n ? text : `${text.sli
  */
 class Tally {
   private readonly said = new Map<string, number[]>();
-  add(text: string, at: number): void { this.said.set(text, [...(this.said.get(text) ?? []), at]); }
+  add(text: string, at: number): void { const list = this.said.get(text); if (list === undefined) this.said.set(text, [at]); else list.push(at); }
   lines(): string[] {
     return [...this.said.entries()].map(([text, at]) =>
-      at.length === 1 ? t('cogitaData.progress.tallyOne', { n: at[0]!, text }) : t('cogitaData.progress.tallyMany', { count: at.length, list: at.slice(0, 3).join(', '), text }));
+      at.length === 1 ? t('cogitaData.progress.tallyOne', { n: at[0], text }) : t('cogitaData.progress.tallyMany', { count: at.length, list: at.slice(0, 3).join(', '), text }));
   }
 }
 
@@ -262,6 +255,8 @@ export function planProgress(doc: unknown, ctx: ProgressContext): ProgressPlan |
     if (raw.given !== undefined && raw.given !== null && typeof raw.given !== 'string') tally.add(t('cogitaData.progress.answer.badGiven'), n);
     if (raw.via !== undefined && raw.via !== null && typeof raw.via !== 'string') tally.add(t('cogitaData.progress.answer.badVia'), n);
 
+    const params = readParams(raw.params);
+    const seed = readSeed(raw.seed);
     const answer: AnswerRecord = {
       id: given ?? makeId(), key, question, direction,
       fingerprint: typeof raw.fingerprint === 'string' ? raw.fingerprint.trim().slice(0, 200) : '',
@@ -270,8 +265,8 @@ export function planProgress(doc: unknown, ctx: ProgressContext): ProgressPlan |
       ...(ms === undefined ? {} : { ms }),
       ...(typeof raw.via === 'string' && raw.via.trim() !== '' ? { via: raw.via.trim().slice(0, 200) } : {}),
       ...(typeof raw.hints === 'number' && Number.isFinite(raw.hints) && raw.hints >= 1 ? { hints: Math.min(20, Math.floor(raw.hints)) } : {}),
-      ...(readParams(raw.params) === undefined ? {} : { params: readParams(raw.params)! }),
-      ...(readSeed(raw.seed) === undefined ? {} : { seed: readSeed(raw.seed)! })
+      ...(params === undefined ? {} : { params }),
+      ...(seed === undefined ? {} : { seed })
     };
     if (ctx.cardKeys !== null && !ctx.cardKeys.has(ctx.rename?.(key) ?? key)) strange += 1;
     out.push(answer);
@@ -296,7 +291,7 @@ export function planProgress(doc: unknown, ctx: ProgressContext): ProgressPlan |
 /* -- Ausführen ------------------------------------------------------------------------------------------ */
 
 /** Der Lernende, wie `applyProgress` ihn braucht (`Learner` in `learn.ts`). */
-export interface Adopter {
+interface Adopter {
   adopt(answers: readonly AnswerRecord[]): Promise<void>;
   readonly waiting: number;
 }

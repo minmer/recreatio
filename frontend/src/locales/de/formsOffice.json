@@ -110,7 +110,8 @@
     "blind": {
       "one": "Eine Person sieht die korrigierten Antworten in ihrem Link nicht — für ihren Platz gibt es hier keinen Schlüssel.",
       "other": "{count} Personen sehen die korrigierten Antworten in ihrem Link nicht — für ihren Platz gibt es hier keinen Schlüssel."
-    }
+    },
+    "noAreaKey": "Du hast den Schlüssel des Bereichs „{name}“ nicht."
   },
   "people": {
     "smsFailed": "Die Nachricht konnte nicht vorbereitet werden.",

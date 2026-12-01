@@ -199,7 +199,7 @@ function People({ doc, stored, ring, onChange, onRenew }: { doc: CommunityDoc; s
               <div className="wk-cm-person-head">
                 <input className="wk-cm-person-name" value={p.name} aria-label={t('communities.people.fullName')} onChange={(e) => onChange(upsertPerson(doc, { ...p, name: e.target.value }))} />
                 <span className="wk-cm-meta">{row === undefined ? (mark === undefined ? t('communities.people.linkAfterSave') : t('communities.people.linkNotYours')) : row.revokedAt ? t('communities.people.linkRevoked') : t('communities.people.linkUntil', { date: row.expiresAt.slice(0, 10) })}</span>
-                {row !== undefined && row.revokedAt === null && <button type="button" className="wk-btn wk-btn-line wk-btn-small" onClick={() => void copy(row)}>{copied === row.invitationId ? t('common.copied') : t('communities.people.copyLink')}</button>}
+                {row !== undefined && row.revokedAt === null && <button type="button" className="wk-btn wk-btn-line wk-btn-small" onClick={() => void copy(row).catch(() => undefined)}>{copied === row.invitationId ? t('common.copied') : t('communities.people.copyLink')}</button>}
                 {mark !== undefined && !p.remove && <button type="button" className="wk-link-btn" onClick={() => onRenew(p.key)}>{t('communities.people.newLink')}</button>}
                 <button type="button" className="wk-link-btn" onClick={() => onChange(removePerson(doc, p.key, p.remove !== true))}>{p.remove ? t('communities.people.restore') : t('common.remove')}</button>
               </div>

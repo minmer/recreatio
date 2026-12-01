@@ -52,15 +52,6 @@ const read = (raw: RawConfig): Config => ({
 /** Steht im Text ein Verweis oder eine Fussnote? Dann zeichnet ihn der Leser mit der Bibliothek. */
 const REFERENCES = /\[@|\|@[^\]]*\]\]|\^\[/;
 
-/**
- * Eine Zeile des Textes: Zwischenüberschrift, Absatz — und seit 0085 eine
- * grosse Zeile (`# `), eine leise (`> `), Verweise (`[Napis](adres)`) und eine
- * Zeile nur aus Verweisen als Reihe (`richText.tsx`).
- */
-function Line({ line }: { line: string }) {
-  return <RichLine line={line} />;
-}
-
 function TextView({ config, strip, prefix }: { config: Config; strip: boolean; prefix: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -75,7 +66,7 @@ function TextView({ config, strip, prefix }: { config: Config; strip: boolean; p
       {config.title !== '' && <h2 className="wk-card-title">{config.title}</h2>}
       {shown.some((line) => REFERENCES.test(line))
         ? <LibraryLines library={config.library} lines={shown} prefix={prefix} />
-        : shown.map((line, i) => <Line key={i} line={line} />)}
+        : shown.map((line, i) => <RichLine key={i} line={line} />)}
       {teaser && (
         <button type="button" className="wk-link-btn wk-card-more" onClick={() => setOpen(true)}>
           {t('moduleContent.text.more')}

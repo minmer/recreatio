@@ -19,7 +19,7 @@ const SPRING_CAP = 3;
 export const GAP = 2.1 * R;
 export const HOME_R = 0.85 * R;
 
-export interface LayoutNode {
+interface LayoutNode {
   readonly id: string;
   /** Der volle Radius (eine Säule R, ein Block seine Scheibe, das Haus 0,85 R). */
   readonly r: number;
@@ -36,7 +36,7 @@ export interface LayoutNode {
 export const JUNCTION_R = 6;
 export const JUNCTION_GAP = 1.1 * R;
 
-export interface LayoutInput {
+interface LayoutInput {
   readonly nodes: readonly LayoutNode[];
   /** Paare mit mindestens einem Abschnitt (ungerichtet). */
   readonly tracks: readonly (readonly [string, string])[];
@@ -48,7 +48,7 @@ export interface LayoutInput {
   readonly mode?: 'stable' | 'full';
 }
 
-export interface LayoutResult {
+interface LayoutResult {
   readonly positions: Map<string, [number, number]>;
   /** Die Orte, die neu gesetzt wurden. */
   readonly placed: readonly string[];
@@ -57,12 +57,34 @@ export interface LayoutResult {
   readonly residual: number;
 }
 
-/** FNV-1a → [0, 1). */
-export function hash01(text: string): number {
+/** FNV-1a (32 Bit, ohne Vorzeichen). */
+export function fnv1a(text: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i += 1) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-  return h / 4294967296;
+  return h;
 }
+
+/** FNV-1a → [0, 1). */
+export const hash01 = (text: string): number => fnv1a(text) / 4294967296;
+
+/**
+ * `Math.hypot(dx, dy) < limit` — genau dasselbe Ergebnis, aber schneller: `Math.hypot` ist langsam, das Quadrat entscheidet
+ * fast immer; nur wo es knapp ist (relativ 1e-9, weit über dem Rundungsfehler), rechnet `Math.hypot` wie zuvor.
+ */
+export function closer(dx: number, dy: number, limit: number): boolean {
+  if (limit > 0 && limit < 1e150) {
+    const d2 = dx * dx + dy * dy, l2 = limit * limit;
+    if (d2 < l2 * (1 - 1e-9)) return true;
+    if (d2 > l2 * (1 + 1e-9)) return false;
+  }
+  return Math.hypot(dx, dy) < limit;
+}
+
+/**
+ * Ein Zahlenschlüssel für eine Gitterzelle (schneller als Text); eindeutig für |gx|, |gy| < 2^24, sonst der Text wie zuvor.
+ */
+export const cellKey = (gx: number, gy: number): number | string =>
+  (Math.abs(gx) < 16777216 && Math.abs(gy) < 16777216 ? gx * 33554432 + gy : `${gx},${gy}`);
 
 /* -- Blöcke: Teile dicht gepackt ------------------------------------------------------------------------------------------ */
 
@@ -180,27 +202,34 @@ export function layout(input: LayoutInput): LayoutResult {
   let maxR = 0;
   for (let i = 0; i < n; i += 1) maxR = Math.max(maxR, rad[i]);
   const cellSize = 2 * maxR + GAP;
-  const occupied = new Map<string, number[]>();
-  const cellKey = (x: number, y: number) => `${Math.floor(x / cellSize)},${Math.floor(y / cellSize)}`;
-  const occupy = (i: number) => { const k = cellKey(xs[i], ys[i]); const l = occupied.get(k); if (l === undefined) occupied.set(k, [i]); else l.push(i); };
+  const occupied = new Map<number | string, number[]>();
+  const cellAt = (x: number, y: number) => cellKey(Math.floor(x / cellSize), Math.floor(y / cellSize));
+  const occupy = (i: number) => { const k = cellAt(xs[i], ys[i]); const l = occupied.get(k); if (l === undefined) occupied.set(k, [i]); else l.push(i); };
   for (let i = 0; i < n; i += 1) if (has[i] === 1) occupy(i);
-  const free = (i: number, x: number, y: number): boolean => {
-    const gx = Math.floor(x / cellSize), gy = Math.floor(y / cellSize);
-    for (let oy = -1; oy <= 1; oy += 1) for (let ox = -1; ox <= 1; ox += 1) {
-      for (const j of occupied.get(`${gx + ox},${gy + oy}`) ?? []) if (Math.hypot(xs[j] - x, ys[j] - y) < rad[i] + rad[j] + gapOf(i, j) + 0.5) return false;
-    }
-    return true;
-  };
   const put = (i: number, x: number, y: number) => { xs[i] = x; ys[i] = y; has[i] = 1; placed.push(nodes[i].id); occupy(i); };
   /** Der nächste freie Platz um (cx, cy), zuerst in Richtung `a`, im Abstand `d` und weiter draussen. */
   const nearestFree = (i: number, cx: number, cy: number, a: number, d: number): [number, number] => {
+    /* Die Orte der Nachbarzellen je Zelle einmal gesammelt — während der Suche ändert sich die Belegung nicht. */
+    const around = new Map<number | string, number[]>();
+    const free = (x: number, y: number): boolean => {
+      const gx = Math.floor(x / cellSize), gy = Math.floor(y / cellSize);
+      const key = cellKey(gx, gy);
+      let near = around.get(key);
+      if (near === undefined) {
+        near = [];
+        for (let oy = -1; oy <= 1; oy += 1) for (let ox = -1; ox <= 1; ox += 1) for (const j of occupied.get(cellKey(gx + ox, gy + oy)) ?? []) near.push(j);
+        around.set(key, near);
+      }
+      for (const j of near) if (closer(xs[j] - x, ys[j] - y, rad[i] + rad[j] + gapOf(i, j) + 0.5)) return false;
+      return true;
+    };
     for (let ring = 0; ring < 60; ring += 1) {
       const dist = d + ring * 0.5 * R;
       const steps = 12 + ring * 2;
       for (let k = 0; k < steps; k += 1) {
         const turn = (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * ((2 * Math.PI) / steps);
         const x = cx + Math.cos(a + turn) * dist, y = cy + Math.sin(a + turn) * dist;
-        if (free(i, x, y)) return [x, y];
+        if (free(x, y)) return [x, y];
       }
     }
     return [cx + Math.cos(a) * (d + 30 * R), cy + Math.sin(a) * (d + 30 * R)];
@@ -294,7 +323,7 @@ export function layout(input: LayoutInput): LayoutResult {
             const d = Math.sqrt(d2);
             const f = (KREP * q.mass) / d2;
             fx[i] -= (dx / d) * f; fy[i] -= (dy / d) * f;
-          } else for (const kid of q.kids) if (kid !== null) stack.push(kid);
+          } else for (let c = 0; c < 4; c += 1) { const kid = q.kids[c]; if (kid !== null) stack.push(kid); }
         }
       }
     }
@@ -341,11 +370,11 @@ export function layout(input: LayoutInput): LayoutResult {
   if (residual > 0) {
     occupied.clear();
     for (let i = 0; i < n; i += 1) if (has[i] === 1) occupy(i);
-    const unoccupy = (i: number) => { const l = occupied.get(cellKey(xs[i], ys[i])); if (l !== undefined) { const at = l.indexOf(i); if (at >= 0) l.splice(at, 1); } };
+    const unoccupy = (i: number) => { const l = occupied.get(cellAt(xs[i], ys[i])); if (l !== undefined) { const at = l.indexOf(i); if (at >= 0) l.splice(at, 1); } };
     const crowded = (i: number) => {
       const gx = Math.floor(xs[i] / cellSize), gy = Math.floor(ys[i] / cellSize);
       for (let oy = -1; oy <= 1; oy += 1) for (let ox = -1; ox <= 1; ox += 1) {
-        for (const j of occupied.get(`${gx + ox},${gy + oy}`) ?? []) if (j !== i && Math.hypot(xs[j] - xs[i], ys[j] - ys[i]) < rad[i] + rad[j] + gapOf(i, j) - 0.01) return true;
+        for (const j of occupied.get(cellKey(gx + ox, gy + oy)) ?? []) if (j !== i && closer(xs[j] - xs[i], ys[j] - ys[i], rad[i] + rad[j] + gapOf(i, j) - 0.01)) return true;
       }
       return false;
     };
@@ -380,7 +409,7 @@ export function layout(input: LayoutInput): LayoutResult {
         const d = ext.radius + rad[i] + GAP + Math.floor(tries / 24) * (2 * R + GAP) + (ring % 3) * 0.3 * R;
         const x = ext.cx + Math.cos(a) * d, y = ext.cy + Math.sin(a) * d;
         let ok = true;
-        for (let j = 0; j < n && ok; j += 1) if (has[j] === 1 && Math.hypot(xs[j] - x, ys[j] - y) < rad[i] + rad[j] + GAP) ok = false;
+        for (let j = 0; j < n && ok; j += 1) if (has[j] === 1 && closer(xs[j] - x, ys[j] - y, rad[i] + rad[j] + GAP)) ok = false;
         if (ok) { put(i, x, y); break; }
       }
       if (has[i] === 0) put(i, ext.cx + Math.cos(base) * (ext.radius + 6 * R), ext.cy + Math.sin(base) * (ext.radius + 6 * R));
@@ -424,9 +453,11 @@ function collide(xs: Float64Array, ys: Float64Array, rad: Float64Array, idx: rea
       for (const j of l) {
         if (j <= i) continue;
         let dx = xs[j] - xs[i], dy = ys[j] - ys[i];
+        const min = rad[i] + rad[j] + gapOf(i, j) + slack;
+        /* Sicher weit genug (das Quadrat mit Spielraum, siehe `closer`): ohne das langsame `Math.hypot`. */
+        if (dx * dx + dy * dy > min * min * (1 + 1e-9)) continue;
         let d = Math.hypot(dx, dy);
         if (d < 0.01) { dx = Math.cos(i * 7 + j); dy = Math.sin(i * 7 + j); d = 0.01; }
-        const min = rad[i] + rad[j] + gapOf(i, j) + slack;
         if (d >= min) continue;
         hit(i, j, (min - d) * factor, dx / d, dy / d);
       }

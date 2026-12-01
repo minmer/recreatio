@@ -34,7 +34,7 @@ import {
 } from '../library/library';
 import { audienceWords } from '../library/LibraryAreaBox';
 import { PickBar, PickBox, usePicked } from '../library/EntryPick';
-import { ids, isWritingKind, kindOf, num, str, TEXT_STATUS, textTypeName, wordCount, WRITING_KINDS, type LibEntry } from '../library/libraryKinds';
+import { ids, isWritingKind, kindOf, num, presetFrom, str, TEXT_STATUS, textTypeName, wordCount, WRITING_KINDS, type LibEntry } from '../library/libraryKinds';
 import { storeOf, useLibraryStore, type Entry, type LibraryStore } from '../library/libraryStore';
 import { OldEntries, oldEntriesOf } from '../library/OldEntries';
 import { SettleBox } from '../library/LibraryView';
@@ -240,17 +240,6 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
       </div>
     </>
   );
-}
-
-/** `nowy/text/project=<id>&textType=<id>` — ein neuer Eintrag mit schon gewählten Feldern. */
-function presetFrom(part: string | undefined): Record<string, unknown> {
-  if (part === undefined) return {};
-  const out: Record<string, unknown> = {};
-  for (const pair of part.split('&')) {
-    const [k, v] = pair.split('=');
-    if (k !== undefined && v !== undefined && /^[a-z]+$/i.test(k)) out[k] = decodeURIComponent(v);
-  }
-  return out;
 }
 
 /** Was in einer Liste unter dem Titel steht. */

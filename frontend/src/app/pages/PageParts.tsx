@@ -199,7 +199,6 @@ export function PageParts({ parts, gap: gapRem = 1 }: {
         return (
           <InLang key={part.id} lang={langOfLayout(part.layout)}>
           <article
-            key={part.id}
             id={`part-${part.id}`}
             ref={(el) => { if (el === null) cards.current.delete(part.id); else cards.current.set(part.id, el); }}
             data-anchor={anchorOf(slideLabelOf(part))}
@@ -322,4 +321,3 @@ export function Folded({ def, raw, moduleId, size, onOpen }: {
   );
 }
 
-export default PageParts;

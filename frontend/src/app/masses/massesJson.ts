@@ -39,36 +39,36 @@ import { describe, keyLines, pretty, textNode, type JsonNode } from '../core/jso
 import type { Duty, RepeatKind } from '../calendar/calendar';
 import { dutyOf } from '../calendar/eventWords';
 import { CONFESSION, DEVOTION, INTENTION_STATUS_LABEL, KIND_LABEL, MASS, SERVICE_LABEL, type IntentionKind } from './mass';
+import { isObject } from '../core/jsonKit';
 
-export const MASSES_FORMAT = 'recreatio/masses';
-export const MASSES_VERSION = 1;
+const MASSES_FORMAT = 'recreatio/masses';
+const MASSES_VERSION = 1;
 
 /* Grenzen: ein Dokument ist ein Monat der Księga (höchstens ein Jahr), keine Sicherung. */
-export const MAX_MASSES = 100;
-export const MAX_OCCURRENCES = 1500;
-export const MAX_INTENTIONS = 40;
+const MAX_MASSES = 100;
+const MAX_OCCURRENCES = 1500;
+const MAX_INTENTIONS = 40;
 export const MAX_DAYS = 366;
 /** Wie `Mass.MaxText` am Dienst. */
-export const TEXT_MAX = 400;
+const TEXT_MAX = 400;
 /** Wie die Felder „Kto zamówił" und „Ofiara" in der Kanzlei. */
-export const GIVER_MAX = 200;
-export const OFFERING_MAX = 100;
+const GIVER_MAX = 200;
+const OFFERING_MAX = 100;
 /** Wie `Calendar.MaxTitle`. */
-export const TITLE_MAX = 200;
-export const PLACE_MAX = 200;
+const TITLE_MAX = 200;
+const PLACE_MAX = 200;
 /** Wie am Dienst: höchstens 20 Personen an einem Termin. */
-export const MAX_PEOPLE = 20;
+const MAX_PEOPLE = 20;
 
-export type ServiceKind = typeof MASS | typeof DEVOTION | typeof CONFESSION;
+type ServiceKind = typeof MASS | typeof DEVOTION | typeof CONFESSION;
 export type IntentionStatus = 'accepted' | 'celebrated' | 'cancelled';
-export type SeriesRepeat = RepeatKind;
+type SeriesRepeat = RepeatKind;
 
 /** Wie lange, wenn niemand es sagt — wie „Nowy wpis" (`ServiceForm.tsx`). */
-export const DEFAULT_MINUTES: Readonly<Record<ServiceKind, number>> = { mass: 45, confession: 60, devotion: 30 };
+const DEFAULT_MINUTES: Readonly<Record<ServiceKind, number>> = { mass: 45, confession: 60, devotion: 30 };
 
 /* -- Kleine Helfer ------------------------------------------------------------------------------ */
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const has = (o: Record<string, unknown>, key: string): boolean => Object.prototype.hasOwnProperty.call(o, key);
 
 /** Ohne Akzente, klein, „ł" als „l" — zum Vergleichen, nicht zum Anzeigen. */
@@ -76,7 +76,7 @@ const fold = (s: string): string =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[łŁ]/g, 'l').toLowerCase().trim(); // i18n-ignore
 
 /** Ein Text als Schlüssel: dieselbe Intention, auch anders geschrieben („Za śp. Jana" — „za sp jana"). */
-export const textKey = (s: string): string => fold(s).replace(/[^a-z0-9]+/g, ' ').trim();
+const textKey = (s: string): string => fold(s).replace(/[^a-z0-9]+/g, ' ').trim();
 
 const quote = (s: string): string => `„${s}”`;
 const two = (n: number): string => String(n).padStart(2, '0');
@@ -123,7 +123,7 @@ export function readDay(value: unknown): string | null {
 }
 
 /** „7:00", „07:00", „7.00" → „07:00". */
-export function readClock(value: unknown): string | null {
+function readClock(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const m = CLOCK.exec(value.trim());
   if (m === null) return null;
@@ -138,7 +138,7 @@ const clockShort = (time: string): string => time.replace(/^0(\d)/, '$1');
 const WD_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 
 /** „pn 2.11 7:00" — so steht ein Vorkommen in der Vorschau. */
-export const whenLabel = (day: string, time: string | null): string => {
+const whenLabel = (day: string, time: string | null): string => {
   const d = dateOf(day);
   return `${t(`massesJson.wd.${WD_KEYS[d.getDay()]}`)} ${d.getDate()}.${d.getMonth() + 1}${time === null ? '' : ` ${clockShort(time)}`}`;
 };
@@ -153,7 +153,7 @@ const dateWords = (day: string): string => {
  * Wie im JSON der Termine (`calendar/appointmentsJson.ts`): „so" für Samstag.
  * Gelesen wird duldsam — „sb" wie im Formular der Kanzlei, ganze Namen, 1–7.
  */
-export const WEEKDAY_WORDS = ['pn', 'wt', 'śr', 'cz', 'pt', 'so', 'nd'] as const; // i18n-ignore — Werte des Formats
+const WEEKDAY_WORDS = ['pn', 'wt', 'śr', 'cz', 'pt', 'so', 'nd'] as const; // i18n-ignore — Werte des Formats
 
 const WEEKDAY_OF: Readonly<Record<string, number>> = (() => {
   const out: Record<string, number> = {};
@@ -168,7 +168,7 @@ const WEEKDAY_OF: Readonly<Record<string, number>> = (() => {
   return out;
 })();
 
-export const weekdayWords = (bits: number): string[] => WEEKDAY_WORDS.filter((_, i) => (bits & (1 << i)) !== 0);
+const weekdayWords = (bits: number): string[] => WEEKDAY_WORDS.filter((_, i) => (bits & (1 << i)) !== 0);
 
 /* -- Was im Kalender ist (gefüllt von `massesImport.ts`) ---------------------------------------- */
 
@@ -431,7 +431,7 @@ export function massesPrompt(exported: unknown): string {
 
 /* -- Das Dokument lesen ---------------------------------------------------------------------------- */
 
-export interface IntentionDoc {
+interface IntentionDoc {
   readonly id: string | null;
   readonly text: string;
   readonly kind: IntentionKind | undefined;
@@ -442,7 +442,7 @@ export interface IntentionDoc {
   readonly celebrant: string | null | undefined;
 }
 
-export interface MassDoc {
+interface MassDoc {
   /** Wie die Messe in Warnungen heisst: „Msza 2 (Różaniec 17:30)". */
   readonly label: string;
   readonly id: string | null;
@@ -463,7 +463,7 @@ export interface MassDoc {
   readonly changeFrom: string | undefined;
 }
 
-export interface OccurrenceDoc {
+interface OccurrenceDoc {
   readonly label: string;
   readonly date: string;
   readonly time: string | undefined;
@@ -476,7 +476,7 @@ export interface OccurrenceDoc {
   readonly intentions: readonly IntentionDoc[];
 }
 
-export interface MassesDoc {
+interface MassesDoc {
   readonly calendar: string | null;
   readonly from: string | null;
   readonly to: string | null;
@@ -734,10 +734,10 @@ export function readMassesDocument(value: unknown): { doc: MassesDoc; warnings: 
 
 /* -- Kalender und Menschen finden --------------------------------------------------------------- */
 
-export const calendarName = (c: CalendarNow): string => (c.title !== '' && c.title !== c.areaName ? `${c.areaName} (${c.title})` : c.areaName || c.title);
+const calendarName = (c: CalendarNow): string => (c.title !== '' && c.title !== c.areaName ? `${c.areaName} (${c.title})` : c.areaName || c.title);
 
 /** Ein Kalender nach seinem "id" — oder seinem Namen (der Gruppe oder dem eigenen), wenn er eindeutig ist. */
-export function findCalendar(ref: string, calendars: readonly CalendarNow[]): CalendarNow | null {
+function findCalendar(ref: string, calendars: readonly CalendarNow[]): CalendarNow | null {
   const id = ref.trim().toLowerCase();
   const exact = calendars.find((c) => c.calendarId.toLowerCase() === id);
   if (exact !== undefined) return exact;
@@ -911,12 +911,12 @@ export interface MassesOptions {
   readonly conflicts: 'skip' | 'add';
 }
 
-export const DEFAULT_OPTIONS: MassesOptions = { conflicts: 'skip' };
+const DEFAULT_OPTIONS: MassesOptions = { conflicts: 'skip' };
 
 /** Eine Messe des Plans: eine, die es gibt — oder die n-te, die der Import anlegt. */
-export type MassRef = { readonly existing: string } | { readonly fresh: number };
+type MassRef = { readonly existing: string } | { readonly fresh: number };
 
-export interface MassCreate {
+interface MassCreate {
   readonly fresh: number;
   readonly calendarId: string;
   readonly def: SeriesDef;
@@ -927,7 +927,7 @@ export interface MassCreate {
   readonly label: string;
 }
 
-export interface MassUpdate {
+interface MassUpdate {
   readonly itemId: string;
   readonly calendarId: string;
   /** Nur, was sich ändert. */
@@ -937,7 +937,7 @@ export interface MassUpdate {
   readonly label: string;
 }
 
-export interface IntentionAdd {
+interface IntentionAdd {
   readonly text: string;
   readonly kind: IntentionKind;
   readonly status: IntentionStatus;
@@ -951,7 +951,7 @@ export interface IntentionAdd {
 /** Was sich an einer Intention ändert — ohne ihre Kennung (zum Zusammensetzen). */
 type ChangeFields = { -readonly [K in Exclude<keyof IntentionChange, 'id'>]?: IntentionChange[K] };
 
-export interface IntentionChange {
+interface IntentionChange {
   readonly id: string;
   readonly text?: string;
   readonly kind?: IntentionKind;

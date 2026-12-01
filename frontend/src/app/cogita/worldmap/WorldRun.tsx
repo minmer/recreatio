@@ -20,7 +20,7 @@ import { effectiveWorldFor, reportDueFor } from './wmReview';
 import { finishRun, levelOf, runAnswer, runCard, runDone, factsOfCard, startRun, type RunRecord, type RunSession } from './wmRuns';
 import './worldmap.css';
 
-export interface RunOutcome {
+interface RunOutcome {
   readonly run: RunRecord;
   readonly before: number;
   readonly after: number;

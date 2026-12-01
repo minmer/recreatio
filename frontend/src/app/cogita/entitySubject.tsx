@@ -28,13 +28,13 @@ const said = (decl: SubjectDecl, key: string): string => {
   return typeof v === 'string' ? v.trim() : '';
 };
 
-export interface EntityChoice {
+interface EntityChoice {
   readonly id: string;
   readonly label: string;
   readonly kinds: readonly string[];
 }
 
-export interface EntitySubject {
+interface EntitySubject {
   readonly library: string;
   /** `null`: wird geholt. */
   readonly list: readonly EntityChoice[] | null;

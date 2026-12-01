@@ -92,7 +92,7 @@ export const STEP_TITLES = texts({
   1: 'communities.steps.s1', 2: 'communities.steps.s2', 3: 'communities.steps.s3', 4: 'communities.steps.s4', 5: 'communities.steps.s5'
 }) as Readonly<Record<Step, string>>;
 
-export interface Choice { readonly value: string; readonly label: string; readonly example?: string }
+interface Choice { readonly value: string; readonly label: string; readonly example?: string }
 
 export interface SettingDef {
   readonly path: string;
@@ -111,8 +111,8 @@ export interface SettingDef {
 }
 
 /** Die Werte bleiben die polnischen Kürzel des Formats; die Bezeichnung kommt aus der Sprache. */
-const DAY_VALUES = ['pn', 'wt', 'śr', 'cz', 'pt', 'so', 'nd'] as const; // i18n-ignore
-const DAY_NAMES = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+export const DAY_VALUES = ['pn', 'wt', 'śr', 'cz', 'pt', 'so', 'nd'] as const; // i18n-ignore
+export const DAY_NAMES = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 const WEEKDAYS: readonly Choice[] = DAY_VALUES.map((value, i) => ({ value, get label() { return t(`communities.weekday.${DAY_NAMES[i]}`); } }));
 
 /** Eine Einstellung ohne Text: Bezeichnung, Hinweis und Wahl kommen beim Lesen aus `communities.settings.<pfad>`. */
@@ -203,7 +203,7 @@ export const settingDef = (path: string): SettingDef | undefined => SETTINGS.fin
 /** Einstellungen der Einheit, wie im JSON: { "life": { "duration": "limited" }, "tools": { … } }. */
 export type Settings = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 
-export function getSetting(settings: Settings | undefined, path: string): unknown {
+function getSetting(settings: Settings | undefined, path: string): unknown {
   if (settings === undefined) return undefined;
   const [group, key] = path.split('.');
   const g = settings[group];
@@ -353,13 +353,13 @@ export function pagesOwner(doc: CommunityDoc, unitKey: string, said: string): { 
 
 /* -- Erben ----------------------------------------------------------------------------- */
 
-export type Source =
+type Source =
   | { readonly kind: 'own' }
   | { readonly kind: 'blueprint'; readonly key: string; readonly name: string }
   | { readonly kind: 'unit'; readonly key: string; readonly name: string }
   | { readonly kind: 'default' };
 
-export interface Resolved { readonly value: unknown; readonly source: Source }
+interface Resolved { readonly value: unknown; readonly source: Source }
 
 /** Wert der Einstellung in der Einheit und woher er stammt. */
 export function resolveSetting(doc: CommunityDoc, unitKey: string, path: string): Resolved {
@@ -427,7 +427,7 @@ export function withSuggestions(settings: Settings | undefined, suggested: Setti
 
 /* -- Besetzung------------------------------------------------------------------------------- */
 
-export interface Staffing {
+interface Staffing {
   readonly unit: string;
   readonly unitName: string;
   readonly position: string;

@@ -41,7 +41,7 @@ import { STAGES } from './stages';
 import { ORIGIN_AIR, ORIGIN_OP, ORIGIN_WALL, SLOTS, Store } from './store';
 import { GAS, LIQUID, SOLID, type PhaseId } from './units';
 
-export interface Heater {
+interface Heater {
   readonly group: number;
   mode: HeaterMode;
   /** Leistung je Scheibentiefe (W). */
@@ -96,7 +96,7 @@ export interface EngineStats {
   readonly box: { readonly w: number; readonly h: number };
 }
 
-export interface EngineOptions {
+interface EngineOptions {
   /** Wer die Kerne rechnet (ohne: ein Faden). */
   readonly runner?: Runner;
   /** Die Felder auf gemeinsamem Speicher anlegen (für Helfer). */
@@ -107,7 +107,7 @@ export interface EngineOptions {
 
 /* -- Zahlen des Lösers (Modell, SIMPLIFICATIONS.md) --------------------------------------------------------------- */
 
-export const TUNE = {
+const TUNE = {
   /** Teilschritte je Schritt (kleine Schritte, je eine Iteration): mindestens KMIN bei 2 mm (gröber anteilig weniger, der Dichtefehler hängt an dt/s); bewegt sich eine Partikel schneller als CFL·h je Teilschritt, mehr — bis KMAX. */
   KMIN: 8,
   KMAX: 16,

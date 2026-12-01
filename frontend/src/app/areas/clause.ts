@@ -25,7 +25,7 @@ export interface ClauseController {
 /** Wo die Klausel steht: wo Daten gesammelt werden, oder unter einer Seite (wer für ihren Inhalt geradesteht). */
 export type ClauseContext = 'collect' | 'page';
 
-export interface ClauseLines {
+interface ClauseLines {
   /** „Administrator danych: Parafia …, ul. …, e-mail …" — oder `null`, wenn niemand. */
   readonly who: string | null;
   readonly dpo: string | null;

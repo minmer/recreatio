@@ -25,7 +25,7 @@ import { peselDigits, peselValid } from './pesel';
 import { Phones } from './Phones';
 import { PostalInput } from '../registry/PostalInput';
 
-export interface FlowProps {
+interface FlowProps {
   readonly items: readonly LayoutItem[];
   readonly fields: ReadonlyMap<string, OpenField>;
   readonly answers: Readonly<Record<string, string>>;
@@ -37,12 +37,8 @@ export interface FlowProps {
 export const isRequired = (fields: ReadonlyMap<string, OpenField>, outcome: Outcome) =>
   (fieldId: string): boolean => fields.get(fieldId)?.isRequired === true || outcome.required.has(fieldId);
 
-export function FormFlow(props: FlowProps) {
-  return <Items {...props} />;
-}
-
 /** Eine Liste — und darin die Läufe von Seiten und Reitern zusammengefasst. */
-function Items(props: FlowProps) {
+export function FormFlow(props: FlowProps) {
   const { items, outcome } = props;
   const t = useT();
   const visible = items.filter((item) => !outcome.hidden.has(item.id));
@@ -85,7 +81,7 @@ function Items(props: FlowProps) {
         return (
           <fieldset className="wk-form-group" key={one.id}>
             {one.title.trim() !== '' && <legend>{one.title}</legend>}
-            <Items {...props} items={one.items} />
+            <FormFlow {...props} items={one.items} />
           </fieldset>
         );
       })}
@@ -131,7 +127,7 @@ function Pager(props: FlowProps & { pages: readonly GroupItem[] }) {
         ))}
       </ol>
 
-      <Items {...props} items={page.items} />
+      <FormFlow {...props} items={page.items} />
 
       <div className="wk-actions">
         {now > 0 && (
@@ -182,7 +178,7 @@ function Tabs(props: FlowProps & { tabs: readonly GroupItem[] }) {
         ))}
       </div>
 
-      <Items {...props} items={tabs[now].items} />
+      <FormFlow {...props} items={tabs[now].items} />
     </section>
   );
 }
@@ -197,6 +193,7 @@ function FieldRow({ fieldId, fields, answers, outcome, onAnswer }: FlowProps & {
   const label = outcome.labels.get(fieldId) ?? f.label ?? t('forms.card.sealed');
   const required = f.isRequired || outcome.required.has(fieldId);
   const set = (next: string) => onAnswer(fieldId, next);
+  const messages = (outcome.messages.get(fieldId) ?? []).map((text, i) => <span className="wk-form-msg" key={i}>{text}</span>);
 
   /*
    * 0071 — EINE ADRESSE in Teilen, mit Vorschlägen. Gespeichert wird die
@@ -208,7 +205,7 @@ function FieldRow({ fieldId, fields, answers, outcome, onAnswer }: FlowProps & {
         <span>{label}{required && ' *'}</span>
         <PostalInput value={value} onChange={set} />
         {f.help !== null && <span className="wk-hint">{f.help}</span>}
-        {(outcome.messages.get(fieldId) ?? []).map((text, i) => <span className="wk-form-msg" key={i}>{text}</span>)}
+        {messages}
       </div>
     );
   }
@@ -231,7 +228,7 @@ function FieldRow({ fieldId, fields, answers, outcome, onAnswer }: FlowProps & {
             {f.help !== null && <span className="wk-consent-text">{f.help}</span>}
           </span>
         </label>
-        {(outcome.messages.get(fieldId) ?? []).map((text, i) => <span className="wk-form-msg" key={i}>{text}</span>)}
+        {messages}
       </div>
     );
   }
@@ -250,7 +247,7 @@ function FieldRow({ fieldId, fields, answers, outcome, onAnswer }: FlowProps & {
           <span>{label}{required && ' *'}</span>
         </label>
         {f.help !== null && <span className="wk-hint">{f.help}</span>}
-        {(outcome.messages.get(fieldId) ?? []).map((text, i) => <span className="wk-form-msg" key={i}>{text}</span>)}
+        {messages}
       </div>
     );
   }
@@ -299,11 +296,8 @@ function FieldRow({ fieldId, fields, answers, outcome, onAnswer }: FlowProps & {
 
       {f.help !== null && <span className="wk-hint">{f.help}</span>}
 
-      {(outcome.messages.get(fieldId) ?? []).map((text, i) => (
-        <span className="wk-form-msg" key={i}>{text}</span>
-      ))}
+      {messages}
     </label>
   );
 }
 
-export default FormFlow;

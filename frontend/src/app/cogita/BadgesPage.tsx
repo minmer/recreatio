@@ -46,8 +46,6 @@ export interface BadgesPageProps {
   readonly values?: Readonly<Record<string, number>>;
   /** Die Masse der Karte, soweit bekannt (`mapMeasures.ts`). */
   readonly extra?: ExtraMeasures;
-  /** Fester Zeitpunkt (sonst jetzt, jede Minute neu). */
-  readonly now?: number;
   /** Für die Lehrerin: dieselbe Seite, ohne Handlungen. */
   readonly readOnly?: boolean;
   readonly lang?: Lang;
@@ -76,31 +74,30 @@ function Meter({ value, label, text }: { value: number; label: string; text: str
   );
 }
 
-/** Die Zeit, zu der gerechnet wird: fest, oder jetzt — jede Minute neu (ein neuer Tag, eine Serie in Gefahr). */
-function useClock(fixed: number | undefined): number {
+/** Die Zeit, zu der gerechnet wird: jetzt — jede Minute neu (ein neuer Tag, eine Serie in Gefahr). */
+function useClock(): number {
   const [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
-    if (fixed !== undefined) return undefined;
     const t = setInterval(() => setClock(Date.now()), 60_000);
     return () => clearInterval(t);
-  }, [fixed]);
-  return fixed ?? clock;
+  }, []);
+  return clock;
 }
 
-export function BadgesPage({ rules, answers, rename, keys, values, extra, now, readOnly = false, lang = 'pl', title, onAwards }: BadgesPageProps) {
+export function BadgesPage({ rules, answers, rename, keys, values, extra, readOnly = false, lang = 'pl', title, onAwards }: BadgesPageProps) {
   /* 2026-11-12 — neu, sobald das Wörterbuch der Sprache geladen ist (sonst blieben die Schlüssel stehen). */
   const loaded = useT();
   const W = useMemo(() => rewardWords(lang), [lang, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
-  const clock = useClock(now);
+  const clock = useClock();
   const awarded = useMemo(() => awardsOf(values), [values]);
   const view = useMemo(() => {
-    /* Eine Antwort von eben (ein anderer Tab) fiele sonst aus der Rechnung, die nur Antworten bis eine Minute nach `now` nimmt. */
-    const at = now ?? Math.max(clock, Date.now());
+    /* Eine Antwort von eben (ein anderer Tab) fiele sonst aus der Rechnung, die nur Antworten bis eine Minute nach `clock` nimmt. */
+    const at = Math.max(clock, Date.now());
     const state = rewardState(answers.values(), rules, at, {
       ...(keys === undefined ? {} : { keys }), ...(rename === undefined ? {} : { rename }), ...(extra === undefined ? {} : { extra }), awarded
     });
     return { at, state };
-  }, [answers, rules, now, clock, keys, rename, extra, awarded]);
+  }, [answers, rules, clock, keys, rename, extra, awarded]);
   const { state } = view;
   const cats = useMemo(() => badgeCategories(state.badges), [state]);
 

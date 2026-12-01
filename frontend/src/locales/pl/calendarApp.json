@@ -451,8 +451,6 @@
         "other": "miesiąca"
       }
     },
-    "periodEarlier": "o {span} wcześniej",
-    "periodLater": "o {span} później",
     "undone": "Cofnięto.",
     "undoFailed": "Nie udało się cofnąć.",
     "skippedAllDay": " Całodniowe przesuwają się tylko o pełne dni — bez zmian: {terms}.",

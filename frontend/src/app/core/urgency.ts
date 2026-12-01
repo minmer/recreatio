@@ -26,7 +26,7 @@
  * Teilung unendlich. Eine Minute ist auch sonst das Kleinste, was die Liste
  * unterscheidet (siehe `windowState`).
  */
-export const MIN_SPAN_MS = 60 * 1000;
+const MIN_SPAN_MS = 60 * 1000;
 
 /** Ab hier ist etwas fällig; darunter liegt es noch in seinem Fenster. */
 export const DUE = 1;

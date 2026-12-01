@@ -23,7 +23,7 @@ import { useRunRewards } from './RewardsEditor';
 import { fieldsOf, valuesOf } from './schema';
 import { useCtx } from './ui';
 import { cardsAbout } from './prerequisites';
-import { TexText } from '../ui/tex/Tex';
+import { FogMap } from './FogMap';
 import { useT } from '../core/i18n';
 
 export function ExploreMap({ learner, cards }: { learner: Learner | null; cards: readonly Card[] }) {
@@ -86,6 +86,7 @@ export function ExploreMap({ learner, cards }: { learner: Learner | null; cards:
   }
 
   const entity = chosen === null ? undefined : lib.entity(chosen);
+  const entityCards = entity === undefined ? [] : cardsAbout(cards, entity.id);
   return (
     <div className="cg">
       <p className="wk-hint">{t('cogitaLearnPath.explore.legend')}</p>
@@ -97,32 +98,17 @@ export function ExploreMap({ learner, cards }: { learner: Learner | null; cards:
           </select>
         </label>
       )}
-      <div className="cg-explore">
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-          {edges.map((e, i) => {
-            const a = place.get(e.from);
-            const b = place.get(e.to);
-            return a === undefined || b === undefined ? null : <line key={i} x1={a.x * 100} y1={a.y * 100} x2={b.x * 100} y2={b.y * 100} />;
-          })}
-        </svg>
-        {nodes.map((n) => {
-          const at = place.get(n.id) ?? { x: 0.5, y: 0.5 };
+      <FogMap tall edges={edges} place={place} onOpen={setChosen}
+        nodes={nodes.map((n) => {
           const state = fog.get(n.id) ?? 'fog';
           const e = lib.entity(n.id)!;
-          return (
-            <button key={n.id} type="button" className={`cg-explore-node is-${state}`} style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }}
-              disabled={state === 'fog'} title={state === 'fog' ? t('cogitaLearnPath.explore.fog') : `${lib.label(e)} · ${Math.round(shareOf(knowness(n.id)) * 100)}%`}
-              onClick={() => setChosen(n.id)}>
-              {/* 2026-11-01 — der Name mit seinen Wzory; im Titel (Hinweis) bleibt er eine Zeile ohne LaTeX. */}
-              <TexText text={lib.labelTex(e)} />
-            </button>
-          );
-        })}
-      </div>
+          /* 2026-11-01 — der Name mit seinen Wzory; im Titel (Hinweis) bleibt er eine Zeile ohne LaTeX. */
+          return { id: n.id, label: lib.labelTex(e), state, title: state === 'fog' ? t('cogitaLearnPath.explore.fog') : `${lib.label(e)} · ${Math.round(shareOf(knowness(n.id)) * 100)}%` };
+        })} />
       {entity !== undefined && (
         <div className="cg-card">
           <EntityGlance lib={lib} entity={entity} onEntity={setChosen} />
-          {cardsAbout(cards, entity.id).length > 0 && <button type="button" className="wk-btn" onClick={() => setLearning(entity.id)}>{t('cogitaLearnPath.explore.learn', { cards: t('cogitaLearn.count.cards', { count: cardsAbout(cards, entity.id).length }) })}</button>}
+          {entityCards.length > 0 && <button type="button" className="wk-btn" onClick={() => setLearning(entity.id)}>{t('cogitaLearnPath.explore.learn', { cards: t('cogitaLearn.count.cards', { count: entityCards.length }) })}</button>}
         </div>
       )}
     </div>

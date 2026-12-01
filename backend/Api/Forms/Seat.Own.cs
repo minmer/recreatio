@@ -10,10 +10,6 @@ public static partial class Seat
     public sealed record OwnStepRequest(string RegistrationId, string StepId, bool Done);
 
     /// <summary>
-    /// „ZROBIONE" — ein Schritt, den der Mensch selbst abhakt (0047). Nur einer,
-    /// der dafuer angelegt ist, und nur an einer Einsendung seines Platzes.
-    /// </summary>
-    /// <summary>
     /// 0098 — was der Mensch zu einer Aufgabe sagt (przyjmuję, pomijam, odmawiam)
     /// und an welchen Tagen er sie getan hat — über seinen Link.
     /// </summary>
@@ -86,6 +82,10 @@ public static partial class Seat
         await ctx.Response.WriteAsJsonAsync(new { stepId = Ids.ToText(stepId), saved = true });
     }
 
+    /// <summary>
+    /// „ZROBIONE" — ein Schritt, den der Mensch selbst abhakt (0047). Nur einer,
+    /// der dafuer angelegt ist, und nur an einer Einsendung seines Platzes.
+    /// </summary>
     private static async Task OwnStepAsync(HttpContext ctx, Db db, string token, OwnStepRequest body)
     {
         if (!Guid.TryParse(body.RegistrationId, out var registrationId) || !Guid.TryParse(body.StepId, out var stepId))

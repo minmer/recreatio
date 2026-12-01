@@ -30,7 +30,7 @@ function fresh(kind: DateRule['r'], was: DateRule): DateRule {
 const clampDay = (n: number) => Math.max(1, Math.min(31, Math.round(n) || 1));
 
 /** Tag und Monat — zwei Felder nebeneinander. */
-function DayMonth({ day, month, disabled, label, onChange }: {
+export function DayMonth({ day, month, disabled, label, onChange }: {
   day: number; month: number; disabled?: boolean; label: string; onChange: (day: number, month: number) => void;
 }) {
   const t = useT();
@@ -124,4 +124,3 @@ export function EditDateRule({ rule, onChange, disabled = false, label: own }: {
   );
 }
 
-export default EditDateRule;

@@ -57,7 +57,7 @@
   --ev-ink-l: 20%;
 }
 
-:root[data-mode="dark"]{
+:root[data-mode="dark"] {
   color-scheme: dark;
 
   --wk-ground: #16140f;
@@ -113,61 +113,28 @@ body {
 
 /* Die Anmeldung: eine Karte in der Mitte. */
 .wk-signin {
-  display: grid; gap: var(--wk-space-4); width: min(100%, 26rem); box-sizing: border-box;
-  margin: var(--wk-space-5) auto 0; padding: var(--wk-space-6);
-  background: var(--wk-surface); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-lg); box-shadow: var(--wk-shadow-pop);
+  display: grid;
+  gap: var(--wk-space-4);
+  width: min(100%, 26rem);
+  box-sizing: border-box;
+  margin: var(--wk-space-5) auto 0;
+  padding: var(--wk-space-6);
+  background: var(--wk-surface);
+  border: 1px solid var(--wk-line);
+  border-radius: var(--wk-radius-lg);
+  box-shadow: var(--wk-shadow-pop);
 }
 .wk-signin .wk-h1 { font-size: var(--wk-text-xl); }
 .wk-signin .wk-actions { margin-top: var(--wk-space-1); }
 .wk-signin-go { width: 100%; min-height: 2.75rem; font-size: var(--wk-text-md); }
 .wk-signin .wk-swap { text-align: center; }
-@media (max-width: 40rem) { .wk-signin { margin-top: var(--wk-space-2); padding: var(--wk-space-5) var(--wk-space-4); box-shadow: none; } }
+@media (max-width: 40rem) {
+  .wk-signin { margin-top: var(--wk-space-2); padding: var(--wk-space-5) var(--wk-space-4); box-shadow: none; }
+}
 /* Steht ein Hinweis zum Link darüber, gehört er zur Karte. */
 .wk-plain .wk-main > .wk-note + .wk-signin { margin-top: 0; }
 
-
-/* -- Die Kacheln ----------------------------------------------------------
-   Zwei Spalten, auf schmalem Geraet eine. Der Umbruch haengt an der Breite
-   der KACHEL und nicht am Geraet: zwei Kacheln nebeneinander sind unter
-   ~46rem zwei halbe Zeilen Text, und das liest niemand.
-   ------------------------------------------------------------------------ */
-
-.wk-tiles {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: 0.5rem;
-}
-
-@media (max-width: 46rem) {
-  .wk-tiles { grid-template-columns: 1fr; }
-}
-
-/* Auf der breiten Spalte waeren zwei Kacheln je gut 40rem — eine Kachel, die
-   eine halbe Zeile traegt, muss das nicht sein. Ab 70rem also drei. */
-@media (min-width: 70rem) {
-  .wk-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-
-.wk-tile {
-  display: grid;
-  gap: 0.5rem;
-  align-content: start;
-  min-height: 8rem;
-  padding: 1rem 1rem;
-  border: 1px solid var(--wk-line);
-  border-radius: 4px;
-  background: var(--wk-surface);
-  color: inherit;
-  text-decoration: none;
-}
-
-.wk-tile:hover { border-color: var(--wk-accent); }
-.wk-tile:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
-
-.wk-tile-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
-.wk-tile-name { font-weight: 600; }
-.wk-tile-count { color: var(--wk-muted); font-variant-numeric: tabular-nums; }
+/* -- Die Zeilen einer Karte ------------------------------------------------ */
 
 .wk-tile-lines {
   margin: 0;
@@ -191,7 +158,7 @@ body {
   gap: 0.5rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--wk-line);
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   background: var(--wk-surface);
 }
 
@@ -270,8 +237,6 @@ body {
 .wk-node-name { font-weight: 600; }
 .wk-node-kind { color: var(--wk-muted); font-size: var(--wk-text-xs); }
 
-.wk-handle { width: 8px; height: 8px; background: var(--wk-accent); border: 0; }
-
 /*
     DIE DREI PUNKTE je Seite eines Knotens — führen, schreiben, lesen.
 
@@ -313,7 +278,7 @@ body {
   align-content: start;
   padding: 1rem 1rem;
   border: 1px solid var(--wk-line);
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   background: var(--wk-surface);
 }
 
@@ -342,7 +307,7 @@ body {
   width: 7rem;
   padding: 0.5rem 0.5rem;
   border: 1px solid var(--wk-line);
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   background: var(--wk-surface);
   color: var(--wk-ink);
 }

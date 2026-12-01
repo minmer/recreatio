@@ -15,7 +15,7 @@ import { entityNameTex } from './ui';
 import './lessons.css';
 
 /** Was eine Karte fragt, als eine Zeile mit ihren Wzory (`$…$`) — für die Liste am Ende. */
-export function cardTexOf(card: Card, lib: CogitaLibrary | null): string {
+function cardTexOf(card: Card, lib: CogitaLibrary | null): string {
   const prompt = (card.answer.form === 'gap' ? card.answer.shown : card.prompt.map((p) => p.text).join(' ')).replace(/\s+/g, ' ').trim();
   const base = prompt !== '' ? prompt : card.entity !== undefined && lib !== null ? entityNameTex(lib, card.entity) : t('cogitaLearnRun.lesson.card');
   return card.label === undefined ? base : `${base}: ${card.label}`;

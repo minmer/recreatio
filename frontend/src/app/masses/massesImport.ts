@@ -28,13 +28,13 @@ import { fromBase64Url, openText, sealText, toBase64Url } from '../core/crypto';
 import { t } from '../core/i18n';
 import type { Me } from '../core/me';
 import { WorkspaceError } from '../core/session';
-import { addIntention, loadOffice, type OfficeIntention, type OfficeMass, updateIntention } from './mass';
+import { addIntention, loadOffice, type OfficeIntention, type OfficeMass, SERVICE_KINDS, updateIntention } from './mass';
 import {
   addDays, dateOf, dayOfDate, type CalendarNow, type IntentionNow, type IntentionStatus, type MassesPlan, type MassesState,
   type OccurrenceNow, type OccurrencePlan, type Person, type PinnedNow, type SeriesDef, type SeriesNow, timeOfDate, untilOf
 } from './massesJson';
 
-const SERVICES = ['mass', 'confession', 'devotion'];
+const SERVICES: readonly string[] = SERVICE_KINDS;
 
 export interface LoadedMasses {
   readonly state: MassesState;

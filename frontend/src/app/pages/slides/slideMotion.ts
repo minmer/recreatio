@@ -81,6 +81,10 @@ export interface Motion {
 
 export const STILL: Motion = { pin: false, opacity: 1, scale: 1, shift: 0, dim: 0, above: false, lift: 0, blur: 0 };
 
+/** Abdunkeln und Unschärfe als `filter` (leer: keines) — für einen Slajd und eine Szene der Präsentation gleich. */
+export const dimBlurFilter = (m: { readonly dim: number; readonly blur: number }): string =>
+  [m.dim > 0 ? `brightness(${1 - m.dim})` : '', m.blur > 0.01 ? `blur(${m.blur.toFixed(2)}px)` : ''].filter((f) => f !== '').join(' ');
+
 /** 0107 — der Wechsel des Altbestands von Cogita: 12 px Weg, 2 px Unschärfe. */
 export const DISSOLVE = { lift: 12, blur: 2 } as const;
 
@@ -251,7 +255,7 @@ export function mixColor(a: string, b: string, t: number): string {
   return '#' + x.map((c, i) => Math.round(lerp(c, y[i], t)).toString(16).padStart(2, '0')).join('');
 }
 
-export interface DeckColors {
+interface DeckColors {
   readonly accent: string;
   readonly ink: string;
   readonly ground: string;

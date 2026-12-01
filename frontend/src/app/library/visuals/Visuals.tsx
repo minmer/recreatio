@@ -14,33 +14,18 @@
  * passt, rollt in seinem Kasten seitwärts, nie die Seite.
  */
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 
 import { useT } from '../../core/i18n';
 import { texPlain } from '../../core/tex';
 import { compile, isExprError, toNum } from '../../pages/motion/expr';
 import { readVisual, type ChartVisual, type DiagramVisual, type PlotVisual, type TimelineVisual } from '../visual';
 import './visuals.css';
+import { useWidth } from '../../ui/useWidth';
 
 export type LabelOf = (text: string) => ReactNode;
 
 /* -- Bausteine ---------------------------------------------------------------------------------------------- */
-
-/** Die Breite eines Elements — gemessen in einem Effekt, beim Drehen und Ziehen neu. */
-function useWidth() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (el === null) return undefined;
-    const measure = () => setWidth(Math.floor(el.clientWidth));
-    measure();
-    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-    watch?.observe(el);
-    return () => watch?.disconnect();
-  }, []);
-  return [ref, width] as const;
-}
 
 /** Eine Zeile ohne Zapis — für Text im SVG (dort gibt es keine Wzory): `$x^2$` wird „x²"-artig lesbar. */
 const plain = (text: string): string => text.replace(/\$\$?([^$]+)\$\$?/g, (_m, tex: string) => texPlain(tex)).replace(/\*\*?|\[\[(?:[^|\]]*\|)?|\|@[^\]]*\]\]|\]\]/g, '');
@@ -415,13 +400,13 @@ function Plot({ v, label }: { v: PlotVisual; label: LabelOf }) {
   return (
     <Figure kind="plot" title={v.title} source={v.source} label={label} table={v.functions.length === 0 ? undefined : (
       <table className="lib-table vz-table">
-        <thead><tr><th>{label(v.x)}</th>{v.functions.map((f, i) => <th key={i}>{<span className="vz-fn">{f.label}</span>}</th>)}</tr></thead>
+        <thead><tr><th>{label(v.x)}</th>{v.functions.map((f, i) => <th key={i}><span className="vz-fn">{f.label}</span></th>)}</tr></thead>
         <tbody>{tableXs.map((x) => <tr key={x}><th scope="row">{fmt(x)}</th>{v.functions.map((_f, i) => { const yv = valueAt(i, x); return <td key={i} className="vz-num">{yv === null ? '–' : fmt(yv)}</td>; })}</tr>)}</tbody>
       </table>
     )}>
       {v.functions.length > 1 && (
         <ul className="vz-legend" data-visual-legend={v.functions.length}>
-          {v.functions.map((f, i) => <li key={i}><Swatch slot={(i % 8) + 1} line /><span>{<span className="vz-fn">{f.label}</span>}</span></li>)}
+          {v.functions.map((f, i) => <li key={i}><Swatch slot={(i % 8) + 1} line /><span><span className="vz-fn">{f.label}</span></span></li>)}
         </ul>
       )}
       {v.y !== '' && <p className="vz-yname">{label(v.y)}</p>}

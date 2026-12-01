@@ -63,8 +63,6 @@ public static partial class Library
     public static bool IsKind(string? kind) =>
         kind is { Length: >= 2 and <= 32 } && kind.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '-');
 
-    public static bool IsPublishedAs(string? value) => value is "explicit" or "implicit";
-
     private static async Task<(Guid AreaId, int CurrentEpoch)?> LibraryAsync(SqlConnection connection, Guid id, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
@@ -212,7 +210,7 @@ public static partial class Library
 
         if (!Guid.TryParse(body.LibraryId, out var id) || !Guid.TryParse(body.AreaId, out var areaId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Biblioteka musi przyjść z własną kennung i obszarem.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Biblioteka musi przyjść z własnym identyfikatorem i obszarem.");
             return;
         }
 
@@ -390,7 +388,7 @@ public static partial class Library
     }
 
     /// <summary>`since` gelesen — zwei Sekunden früher, damit Gleichzeitiges nicht durchfällt; leer: alles.</summary>
-    private static bool SinceOf(string? since, out DateTimeOffset? from)
+    internal static bool SinceOf(string? since, out DateTimeOffset? from)
     {
         from = null;
         if (string.IsNullOrWhiteSpace(since)) return true;
@@ -582,6 +580,28 @@ public static partial class Library
     }
 
     /// <summary>
+    /// Einen Eintrag (<c>@entry</c> in <c>@library</c>) zum Grabstein machen. 0109 — die letzte Hülle bleibt als Fassung:
+    /// ein gelöschter Eintrag lässt sich wiederholen. Das UPDATE steht zuletzt (<c>@@ROWCOUNT</c> in <see cref="RemoveManyAsync"/>).
+    /// 2026-11-30 — auch die offenen Verweise nur, wenn der Eintrag in <c>@library</c> liegt (vorher jede Kennung, auch fremde).
+    /// </summary>
+    private const string TombstoneSql = """
+        INSERT INTO app.library_entry_version (entry_id, version, kind, epoch, sealed, written_at, written_by_account_id)
+        SELECT id, version, kind, epoch, sealed, updated_at, written_by_account_id
+          FROM app.library_entry
+         WHERE id = @entry AND library_id = @library AND sealed IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM app.library_entry_version v WHERE v.entry_id = @entry AND v.version = app.library_entry.version);
+        DELETE FROM app.library_public_ref
+         WHERE (entry_id = @entry OR ref_id = @entry)
+           AND EXISTS (SELECT 1 FROM app.library_entry WHERE id = @entry AND library_id = @library);
+        UPDATE app.library_entry
+           SET sealed = NULL, deleted_at = @now, updated_at = @now, version = version + 1,
+               published_at = NULL, published_as = NULL, public_key = NULL, public_sort = NULL,
+               public_summary = NULL, public_json = NULL
+         WHERE id = @entry AND library_id = @library AND deleted_at IS NULL;
+
+        """;
+
+    /// <summary>
     /// Löschen: der Eintrag wird zum Grabstein — ohne Hülle und ohne offene
     /// Fassung —, damit andere Browser beim Abgleich davon erfahren.
     /// </summary>
@@ -595,20 +615,7 @@ public static partial class Library
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
         int changed;
-        await using (var drop = new SqlCommand("""
-            /* 0109 — die letzte Hülle bleibt als Fassung: ein gelöschter Eintrag lässt sich wiederholen. */
-            INSERT INTO app.library_entry_version (entry_id, version, kind, epoch, sealed, written_at, written_by_account_id)
-            SELECT id, version, kind, epoch, sealed, updated_at, written_by_account_id
-              FROM app.library_entry
-             WHERE id = @entry AND library_id = @library AND sealed IS NOT NULL
-               AND NOT EXISTS (SELECT 1 FROM app.library_entry_version v WHERE v.entry_id = @entry AND v.version = app.library_entry.version);
-            DELETE FROM app.library_public_ref WHERE entry_id = @entry OR ref_id = @entry;
-            UPDATE app.library_entry
-               SET sealed = NULL, deleted_at = @now, updated_at = @now, version = version + 1,
-                   published_at = NULL, published_as = NULL, public_key = NULL, public_sort = NULL,
-                   public_summary = NULL, public_json = NULL
-             WHERE id = @entry AND library_id = @library AND deleted_at IS NULL;
-            """, connection, tx))
+        await using (var drop = new SqlCommand(TombstoneSql, connection, tx))
         {
             drop.Parameters.AddWithValue("@entry", entryId);
             drop.Parameters.AddWithValue("@library", id);
@@ -636,7 +643,7 @@ public static partial class Library
         var ids = new List<Guid>();
         foreach (var text in body.Ids ?? [])
         {
-            if (!Guid.TryParse(text, out var one)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung wpisu."); return; }
+            if (!Guid.TryParse(text, out var one)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator wpisu."); return; }
             if (!ids.Contains(one)) ids.Add(one);
         }
         if (ids.Count == 0 || ids.Count > MaxRemove)
@@ -653,20 +660,7 @@ public static partial class Library
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
         foreach (var entryId in ids)
         {
-            await using var drop = new SqlCommand("""
-                INSERT INTO app.library_entry_version (entry_id, version, kind, epoch, sealed, written_at, written_by_account_id)
-                SELECT id, version, kind, epoch, sealed, updated_at, written_by_account_id
-                  FROM app.library_entry
-                 WHERE id = @entry AND library_id = @library AND sealed IS NOT NULL
-                   AND NOT EXISTS (SELECT 1 FROM app.library_entry_version v WHERE v.entry_id = @entry AND v.version = app.library_entry.version);
-                DELETE FROM app.library_public_ref WHERE entry_id = @entry OR ref_id = @entry;
-                UPDATE app.library_entry
-                   SET sealed = NULL, deleted_at = @now, updated_at = @now, version = version + 1,
-                       published_at = NULL, published_as = NULL, public_key = NULL, public_sort = NULL,
-                       public_summary = NULL, public_json = NULL
-                 WHERE id = @entry AND library_id = @library AND deleted_at IS NULL;
-                SELECT @@ROWCOUNT;
-                """, connection, tx);
+            await using var drop = new SqlCommand(TombstoneSql + "SELECT @@ROWCOUNT;", connection, tx);
             drop.Parameters.AddWithValue("@entry", entryId);
             drop.Parameters.AddWithValue("@library", id);
             drop.Parameters.AddWithValue("@now", now);

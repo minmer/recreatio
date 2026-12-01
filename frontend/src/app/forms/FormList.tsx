@@ -36,7 +36,7 @@ export function FormList({ modules, groups, areas, fresh, busy, onAct }: {
   /** Neue Einsendungen je Formular (aus der Glocke). */
   fresh: ReadonlyMap<string, number>;
   busy: boolean;
-  onAct: (what: string, todo: () => Promise<unknown>) => Promise<void>;
+  onAct: (what: string, todo: () => Promise<unknown>) => Promise<unknown>;
 }) {
   const [naming, setNaming] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -196,4 +196,3 @@ export function FormList({ modules, groups, areas, fresh, busy, onAct }: {
   );
 }
 
-export default FormList;

@@ -190,19 +190,18 @@ public static partial class Form
 
     /// <summary>Die Erweiterungen eines Formulars — Name, wer sie ausfuellt, ob sie offen sind.</summary>
     private static async Task<List<object>> ExtensionModulesAsync(
-        SqlConnection connection, Guid moduleId, string? audience, CancellationToken ct)
+        SqlConnection connection, Guid moduleId, CancellationToken ct)
     {
         var out_ = new List<object>();
 
-        await using var cmd = new SqlCommand($"""
+        await using var cmd = new SqlCommand("""
             SELECT id, audience, closed_at, created_at, repeat_kind, area_id, name_sealed, name_epoch,
                    (SELECT COUNT(*) FROM app.slug_field f WHERE f.part_id = module.id AND f.removed_at IS NULL)
             FROM app.module
-            WHERE extends_id = @m {(audience is null ? "" : "AND audience = @audience")}
+            WHERE extends_id = @m
             ORDER BY created_at;
             """, connection);
         cmd.Parameters.AddWithValue("@m", moduleId);
-        if (audience is not null) cmd.Parameters.AddWithValue("@audience", audience);
 
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -247,14 +246,14 @@ public static partial class Form
             return;
         }
 
-        if (!await MaySeeSheetAsync(connection, who.Value.AccountId, sheet, ctx.RequestAborted))
+        if (!await MayOfficeAsync(connection, who.Value.AccountId, sheet, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status403Forbidden, NotYours);
             return;
         }
 
         var steps = await ReadStepsAsync(connection, sheet.ModuleId, personOnly: false, ctx.RequestAborted);
-        var extensions = await ExtensionModulesAsync(connection, sheet.ModuleId, null, ctx.RequestAborted);
+        var extensions = await ExtensionModulesAsync(connection, sheet.ModuleId, ctx.RequestAborted);
 
         await ctx.Response.WriteAsJsonAsync(new
         {

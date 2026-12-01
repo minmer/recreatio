@@ -29,12 +29,12 @@ import type { FieldDef } from './schema';
 import type { CogitaLibrary } from './store';
 import { TexText } from '../ui/tex/Tex';
 import { useT } from '../core/i18n';
+import { str } from './cardBasics';
 
 type Put = (key: string, value: unknown) => void;
 /** Ein gewöhnliches Feld des Rodzaj (mit dem Editor des Eintrags), auf Wunsch mit anderer Beschriftung. */
 type Field = (key: string, over?: Partial<FieldDef>) => ReactNode;
 
-const str = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
 /* Leer ist keine Null (`Number('')` wäre 0 — die erste Möglichkeit plötzlich richtig). */
 const numbers = (v: unknown): number[] => (Array.isArray(v) ? v : [v]).map((x) => (typeof x === 'number' ? x : str(x).trim() === '' ? Number.NaN : Number(str(x)))).filter((n) => Number.isInteger(n) && n >= 0);
 

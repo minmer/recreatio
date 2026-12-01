@@ -22,11 +22,11 @@ import type { Lines, World } from './worldmap/wmTypes';
 /** Ab so vielen Türmen wird die Form einer Welt beurteilt (darunter ist jede Welt ein kurzer Weg). */
 export const DIMENSIONS_FROM = 6;
 /** So viele Türme direkt auf einem aufbauen: ein Überblick, unter dem Szenen stehen. */
-export const OVERVIEW_BUILDS = 3;
+const OVERVIEW_BUILDS = 3;
 /** Ab diesem Anteil von Türmen mit höchstens einem davor und einem danach ist die Welt eine Linie. */
-export const LINEAR_SHARE = 0.9;
+const LINEAR_SHARE = 0.9;
 
-export interface WorldDimensions {
+interface WorldDimensions {
   readonly towers: number;
   /** Türme mit höchstens einem direkt davor und einem direkt danach — Glieder einer Kette. */
   readonly inChain: number;

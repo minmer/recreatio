@@ -32,7 +32,7 @@ export interface Answer {
   readonly value: string;
 }
 
-export interface SubmitTo {
+interface SubmitTo {
   /** Öffentliche Annahmehälfte je Bereich — aus `loadForm`. */
   readonly areas: readonly FormArea[];
   readonly fields: readonly SealedField[];
@@ -136,7 +136,7 @@ export async function submitForm(
     const publicKey = areaId === undefined ? undefined : publicKeys.get(areaId);
 
     if (publicKey === undefined) {
-      throw new Error(`Pole ${one.fieldId} nie ma klucza przyjmowania.`);
+      throw new Error(t('forms.errors.fieldNoIntake', { id: one.fieldId }));
     }
 
     // Je Wert ein eigener Schlüssel.
@@ -291,7 +291,7 @@ export interface OwnAnswer {
 
 /* -- Was die Kanzlei sieht -------------------------------------------------- */
 
-export interface SealedAnswer {
+interface SealedAnswer {
   readonly fieldId: string;
   readonly sealed: string;
   /** Der alte RSA-Umschlag der Annahme. `null`, sobald er abgelöst ist (0037). */
@@ -435,7 +435,7 @@ export async function openSubmission(
  * Wer nur lesen will — das Portal, die Prüfungen — bekommt weiterhin eine Map
  * und merkt von der Umstellung nichts.
  */
-export async function openAndRewrap(
+async function openAndRewrap(
   submission: Submission,
   intakePrivate: Uint8Array,
   officeKey?: Uint8Array

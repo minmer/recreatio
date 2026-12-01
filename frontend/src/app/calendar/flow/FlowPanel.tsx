@@ -25,7 +25,7 @@ function Placeholders({ onPick, disabled }: { onPick: (token: string) => void; d
   return (
     <div className="wk-flow-tokens" role="group" aria-label={t('calendarApp.panel.insert')}>
       {PLACEHOLDERS.map((p) => (
-        <button key={p.token} type="button" className="wk-flow-token" disabled={disabled} title={t(`calendarApp.flowUi.placeholder.${p.token.slice(1, -1)}`)} onClick={() => onPick(p.token)}>
+        <button key={p.token} type="button" className="wk-flow-token" disabled={disabled} title={p.says} onClick={() => onPick(p.token)}>
           {p.token}
         </button>
       ))}
@@ -179,4 +179,3 @@ export function FlowPanel({ node, kind, onData, onRemove, fields = [], lists = [
   );
 }
 
-export default FlowPanel;

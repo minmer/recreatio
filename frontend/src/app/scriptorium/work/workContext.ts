@@ -13,14 +13,14 @@ import type { MarkLook, Register } from './workMarks';
 import { rulesAt, type WorkRule } from './workRules';
 import { ancestors, levelOf, roleOf, targetOf, wordsOf, type Placed, type WorkModel, type WorkNode, type WorkPath } from './workModel';
 
-export interface Neighbour {
+interface Neighbour {
   readonly node: string;
   readonly title: string;
   readonly synopsis: string;
   readonly number?: string;
 }
 
-export interface Introduced {
+interface Introduced {
   readonly entity: string;
   readonly label: string;
   readonly kind: string;
@@ -29,7 +29,7 @@ export interface Introduced {
   readonly defined: boolean;
 }
 
-export interface ValidPhase {
+interface ValidPhase {
   readonly entity: string;
   readonly label: string;
   readonly phase: string;
@@ -37,7 +37,7 @@ export interface ValidPhase {
   readonly description: string;
 }
 
-export interface NodeContext {
+interface NodeContext {
   readonly path: WorkPath;
   readonly node: WorkNode;
   readonly placed: Placed | null;
@@ -99,7 +99,7 @@ export function contextAt(model: WorkModel, register: Register, node: WorkNode, 
     const relevant = new Set([...here.map((o) => o.entity), ...introduced.map((i) => i.entity)]);
     for (const entity of relevant) {
       for (const ph of knowledge.phasesOf(entity)) {
-        const range = rangeOf(model, register, ph.from, ph.until, look);
+        const range = rangeOf(model, register, ph.from, ph.until);
         if (range !== null && pos >= range[0] && pos <= range[1]) {
           phases.push({ entity, label: label(entity), phase: ph.id, phaseLabel: ph.label, description: ph.description });
         }

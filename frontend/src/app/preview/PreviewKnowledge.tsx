@@ -37,7 +37,7 @@ export interface KnowledgeInput {
   readonly author?: boolean | null;
 }
 
-export interface ViewSummary {
+interface ViewSummary {
   readonly id: string;
   readonly ref: string | null;
   readonly name: string;
@@ -97,7 +97,7 @@ const MODE_WORDS: Readonly<Record<string, string>> = {
 };
 
 /** Die Gestalten, die dieser Bau kennt (was `readView` nicht kennt, wird Tabela). */
-export const knownModes = (): string[] => Object.keys(LIST_MODE_LABEL);
+const knownModes = (): string[] => Object.keys(LIST_MODE_LABEL);
 
 const refOf = (base: MemoryBase, id: string): string | null => {
   const r = base.lib.entry(id)?.data._ref;
@@ -149,10 +149,11 @@ async function pickView(base: MemoryBase, copies: Map<string, string>, said: str
   if (!knows(chosen.mode)) notes.push(t('preview.knowledge.unknownSaved', { mode: chosen.mode }));
   if (mode === null || !knows(mode) || mode === chosen.mode) return { id: chosen.id, summary: chosen, asked, note: notes.join(' ') || null };
   /* Eine andere Gestalt: eine Abschrift des Widoku, nur in diesem Speicher. */
-  const key = `${chosen.id}:${mode}`;
+  const chosenId = chosen.id;
+  const key = `${chosenId}:${mode}`;
   let id = copies.get(key);
   if (id === undefined) {
-    const data = base.lib.docs('view').find((e) => e.id === chosen!.id)?.data ?? {};
+    const data = base.lib.docs('view').find((e) => e.id === chosenId)?.data ?? {};
     id = (await base.writer.saveDoc('view', { ...data, mode, _previewCopy: true })).id;
     copies.set(key, id);
   }
@@ -266,9 +267,9 @@ const MOOD_WORD: Readonly<Record<CardMood, string>> = { known: 'preview.knowledg
 export async function knowledgeSamples(input: KnowledgeInput & { readonly count?: number | null }): Promise<SamplesResult | { error: string }> {
   const built = await baseFor(input.doc);
   if ('error' in built) return built;
-  const lib = built.base.lib;
-  const refOf = (id: string): string | null => { const r = lib.entry(id)?.data._ref; return typeof r === 'string' && r !== '' ? `@${r}` : null; };
-  return { name: built.base.name, generators: await generatorReport(lib, input.count ?? 10), drawings: drawingSamples(lib.entities(), refOf) };
+  const { base } = built;
+  const lib = base.lib;
+  return { name: base.name, generators: await generatorReport(lib, input.count ?? 10), drawings: drawingSamples(lib.entities(), (id) => refOf(base, id)) };
 }
 
 /** Was die Baza ist — ohne zu zeichnen (schnell, für den Bericht ohne Bilder). */

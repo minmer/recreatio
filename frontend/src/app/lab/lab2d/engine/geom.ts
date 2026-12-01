@@ -131,7 +131,7 @@ export type Rect4 = readonly [number, number, number, number];
 export interface Slab { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number; readonly move: number }
 
 /** Neu zusammengesetzt: die Rechtecke und die Zellen des Koordinatengitters, die genommen oder dazugekommen sind (je fünf Zahlen: x0, y0, x1, y1, Zug). */
-export interface Recomposed { rects: [number, number, number, number][]; taken: number[]; added: number[] }
+interface Recomposed { rects: [number, number, number, number][]; taken: number[]; added: number[] }
 
 /**
  * Die alten Rechtecke ohne die Schmelzscheiben, dazu die Wachsscheiben — als

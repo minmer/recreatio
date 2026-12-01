@@ -115,8 +115,8 @@ function settle(run: StoryRun, flows: (id: string) => Flow | undefined, ctx: Pla
 /**
  * EIN SCHRITT WEITER (wie `advance`, über einen Ausgang) — an den Grenzen der Erzählungen mit ihren eigenen besuchten
  * Schritten: in einen Unterablauf hinein beginnt er leer (die rufende wartet), aus ihm heraus gilt wieder der rufende.
+ * 2026-11-20 — `answer`: die Antwort auf einen Schritt „question" (der Ausgang folgt aus ihr, `answerStep`).
  */
-/** 2026-11-20 — `answer`: die Antwort auf einen Schritt „question" (der Ausgang folgt aus ihr, `answerStep`). */
 export function stepRun(run: StoryRun, flows: (id: string) => Flow | undefined, exit: string | undefined, ctx: PlayContext, answer?: AnswerInput): RunStep {
   const s = run.state;
   const flow = flows(s.flow);
@@ -156,7 +156,7 @@ export function runningOf(run: StoryRun, flows: (id: string) => Flow | undefined
 /* -- Abstecher (2026-11-04, Prompt 13) ------------------------------------------------------------------------------- */
 
 /** Ein Rahmen eines offenen Abstechers, wie er an der Stelle der äusseren Erzählung steht: die Erzählung und ihr Schritt. */
-export interface InsideFrame {
+interface InsideFrame {
   readonly flow: string;
   readonly step: string;
 }

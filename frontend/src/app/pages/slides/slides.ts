@@ -18,8 +18,9 @@
 
 import type { Layout } from '../layout';
 import { motionsJson, readMotions, type MotionUse } from '../motion/motion';
-import { type Layer, layersJson, num, readLayers, record, str, within } from './slideLook';
+import { type Layer, layersJson, readLayers, str, within } from './slideLook';
 import { texts } from '../../core/i18n';
+import { record } from '../../core/jsonKit';
 
 /* -- Wie ein Slajd kommt (0084) ------------------------------------------------- */
 
@@ -88,7 +89,7 @@ export interface StageFrame {
 }
 
 /** 0107 — ein Platz auf einem hohen Schirm: was dort anders ist. Mit eigener Breite gilt auf dem Telefon genau sie. */
-export interface TallFrame {
+interface TallFrame {
   readonly x?: number;
   readonly y?: number;
   readonly w?: number;
@@ -113,7 +114,7 @@ export const COVER_KEY = 'cover';
  * zwischen zwei Plätzen gleitet er, vor dem ersten und nach dem letzten bleibt
  * er stehen. `bare` — ohne Tafel (ein Logo, ein Bild, ein grosser Knopf).
  */
-export interface Stage {
+interface Stage {
   readonly frames: Readonly<Record<string, StageFrame>>;
   readonly bare: boolean;
 }
@@ -228,34 +229,31 @@ export interface SlideLook {
   readonly with: SlideCompanion | null;
 }
 
-const between = (value: unknown, min: number, max: number, fallback: number): number =>
-  Math.min(max, Math.max(min, num(value, fallback)));
-
 function readTallFrame(value: unknown): TallFrame | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
   const one = record(value);
   const out: { -readonly [K in keyof TallFrame]: TallFrame[K] } = {};
-  if (typeof one.x === 'number') out.x = between(one.x, -50, 150, STAGE_FRAME.x);
-  if (typeof one.y === 'number') out.y = between(one.y, -50, 150, STAGE_FRAME.y);
-  if (typeof one.w === 'number') out.w = between(one.w, 4, 100, STAGE_FRAME.w);
-  if (typeof one.scale === 'number') out.scale = between(one.scale, 0.1, 4, STAGE_FRAME.scale);
-  if (typeof one.rotate === 'number') out.rotate = between(one.rotate, -360, 360, STAGE_FRAME.rotate);
-  if (typeof one.opacity === 'number') out.opacity = between(one.opacity, 0, 1, STAGE_FRAME.opacity);
+  if (typeof one.x === 'number') out.x = within(one.x, -50, 150, STAGE_FRAME.x);
+  if (typeof one.y === 'number') out.y = within(one.y, -50, 150, STAGE_FRAME.y);
+  if (typeof one.w === 'number') out.w = within(one.w, 4, 100, STAGE_FRAME.w);
+  if (typeof one.scale === 'number') out.scale = within(one.scale, 0.1, 4, STAGE_FRAME.scale);
+  if (typeof one.rotate === 'number') out.rotate = within(one.rotate, -360, 360, STAGE_FRAME.rotate);
+  if (typeof one.opacity === 'number') out.opacity = within(one.opacity, 0, 1, STAGE_FRAME.opacity);
   return Object.keys(out).length === 0 ? null : out;
 }
 
 function readFrame(value: unknown): StageFrame | null {
   if (typeof value !== 'object' || value === null) return null;
   const one = record(value);
-  const max = typeof one.max === 'number' && Number.isFinite(one.max) ? between(one.max, 1, 200, 30) : null;
+  const max = typeof one.max === 'number' && Number.isFinite(one.max) ? within(one.max, 1, 200, 30) : null;
   const tall = readTallFrame(one.tall);
   return {
-    x: between(one.x, -50, 150, STAGE_FRAME.x),
-    y: between(one.y, -50, 150, STAGE_FRAME.y),
-    w: between(one.w, 4, 100, STAGE_FRAME.w),
-    scale: between(one.scale, 0.1, 4, STAGE_FRAME.scale),
-    rotate: between(one.rotate, -360, 360, STAGE_FRAME.rotate),
-    opacity: between(one.opacity, 0, 1, STAGE_FRAME.opacity),
+    x: within(one.x, -50, 150, STAGE_FRAME.x),
+    y: within(one.y, -50, 150, STAGE_FRAME.y),
+    w: within(one.w, 4, 100, STAGE_FRAME.w),
+    scale: within(one.scale, 0.1, 4, STAGE_FRAME.scale),
+    rotate: within(one.rotate, -360, 360, STAGE_FRAME.rotate),
+    opacity: within(one.opacity, 0, 1, STAGE_FRAME.opacity),
     ...(max === null ? {} : { max }),
     ...(tall === null ? {} : { tall })
   };

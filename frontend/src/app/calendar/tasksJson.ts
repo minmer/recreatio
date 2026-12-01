@@ -27,37 +27,32 @@ import { t, texts } from '../core/i18n';
 import { describe, keyLines, pretty, type JsonNode, type JsonSample } from '../core/jsonTree';
 import { fold } from '../shell/search';
 import type { RepeatKind } from './agenda';
+import { lazy, isObject } from '../core/jsonKit';
 import type { OpenTask, ReminderKind, TaskDraft, TaskKind } from './tasks';
+import { keyOf } from '../core/dayMath';
 
 export const TASKS_FORMAT = 'recreatio/tasks';
-export const TASKS_VERSION = 1;
+const TASKS_VERSION = 1;
 
 /** So viele Aufgaben liest ein Import höchstens — jede ist ein eigener Aufruf mit eigenem Siegel. */
 export const MAX_TASKS = 500;
 /** Wie das Feld „Co" im Fenster einer Aufgabe. */
-export const MAX_TITLE = 200;
+const MAX_TITLE = 200;
 /** Weit unter dem, was der Dienst nimmt (64 KiB versiegelt). */
-export const MAX_NOTES = 20_000;
+const MAX_NOTES = 20_000;
 /** 366 Tage: so lange steht ein Fenster oder Zeitraum höchstens offen, so selten kehrt eine Aufgabe höchstens wieder (der Dienst: `MaxWindowMinutes`, `MaxEveryMinutes`). */
 export const MAX_SPAN_MINUTES = 366 * 1440;
 
 /** Was das Fenster einer Aufgabe vorschlägt, wenn nichts gesagt ist (`TaskDialog`). */
-export const TASK_DEFAULTS = { windowMinutes: 15, lasts: 3 * 1440, periodEvery: 14 * 1440, afterEvery: 3 * 1440 } as const;
+const TASK_DEFAULTS = { windowMinutes: 15, lasts: 3 * 1440, periodEvery: 14 * 1440, afterEvery: 3 * 1440 } as const;
 
-export const TASK_KINDS: readonly TaskKind[] = ['window', 'period', 'after'];
+const TASK_KINDS: readonly TaskKind[] = ['window', 'period', 'after'];
 
 export const KIND_WORD: Readonly<Record<TaskKind, string>> = texts({
   window: 'calendarDataTasks.kind.window',
   period: 'calendarDataTasks.kind.period',
   after: 'calendarDataTasks.kind.after'
 });
-
-/** Eine Tabelle, deren Texte erst beim Lesen geholt werden (mit Werten darin). */
-function lazy(table: Readonly<Record<string, () => string>>): Readonly<Record<string, string>> {
-  const out: Record<string, string> = {};
-  for (const [key, text] of Object.entries(table)) Object.defineProperty(out, key, { get: text, enumerable: true });
-  return out;
-}
 
 const REPEATS: readonly RepeatKind[] = ['none', 'daily', 'weekly', 'monthly', 'yearly'];
 
@@ -76,7 +71,7 @@ const REMIND_READ = new Map<string, ReminderKind>([
 ]);
 
 /** Die Tage wie im JSON der Termine (`appointmentsJson.ts`): pn = 1 … nd = 64. */
-export const WEEKDAY_WORDS = ['pn', 'wt', 'śr', 'cz', 'pt', 'so', 'nd'] as const; // i18n-ignore
+const WEEKDAY_WORDS = ['pn', 'wt', 'śr', 'cz', 'pt', 'so', 'nd'] as const; // i18n-ignore
 /** Gelesen wird auch, wie die Knöpfe heissen („czw", „sob"), und ohne Zeichen („sr"). */
 const WEEKDAY_READ = new Map<string, number>([['pn', 0], ['wt', 1], ['sr', 2], ['cz', 3], ['czw', 3], ['pt', 4], ['so', 5], ['sob', 5], ['nd', 6], ['ndz', 6]]);
 
@@ -142,11 +137,11 @@ export interface TaskGroup {
 }
 
 /** Was Export und Plan von einer gespeicherten Aufgabe brauchen. */
-export type TaskSource = Pick<OpenTask,
+type TaskSource = Pick<OpenTask,
   'taskId' | 'areaId' | 'kind' | 'startsAt' | 'windowMinutes' | 'everyMinutes' | 'repeatKind' | 'repeatWeekdays' | 'remind' | 'title' | 'notes' | 'locked'>;
 
 /** Was eine Aufgabe IST — ohne das, was an ihr erledigt wurde. So vergleicht der Plan, so speichert das Fenster. */
-export interface TaskSpec {
+interface TaskSpec {
   readonly title: string;
   readonly notes: string;
   readonly kind: TaskKind;
@@ -162,7 +157,7 @@ export interface TaskSpec {
   readonly remind: number;
 }
 
-export interface PlannedTask {
+interface PlannedTask {
   readonly action: 'new' | 'change' | 'remove';
   /** Die Kennung einer bestehenden Aufgabe — `null` bei einer neuen. */
   readonly taskId: string | null;
@@ -173,7 +168,7 @@ export interface PlannedTask {
   readonly what: readonly string[];
 }
 
-export interface TasksPlan {
+interface TasksPlan {
   readonly changes: readonly PlannedTask[];
   readonly created: number;
   readonly updated: number;
@@ -183,7 +178,7 @@ export interface TasksPlan {
   readonly warnings: readonly string[];
 }
 
-export interface TasksBase {
+interface TasksBase {
   /** Die Aufgaben, die ich sehe (`openTasks`). */
   readonly tasks: readonly TaskSource[];
   /** Meine Gruppen — mit „Tylko ja", sobald es ihn gibt. */
@@ -196,7 +191,6 @@ export interface TasksBase {
 
 type Json = Record<string, unknown>;
 
-const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value);
 const has = (keys: Readonly<Record<string, string>>, key: string): boolean => Object.prototype.hasOwnProperty.call(keys, key);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY = /^[a-z0-9][a-z0-9_-]{0,40}$/i;
@@ -214,7 +208,6 @@ function unknownKeys(value: Json, keys: Readonly<Record<string, string>>): strin
 /* -- Ortszeit ------------------------------------------------------------------------------------- */
 
 const two = (n: number): string => String(n).padStart(2, '0');
-const dayOf = (at: Date): string => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
 const clockOf = (at: Date): string => `${two(at.getHours())}:${two(at.getMinutes())}`;
 
 /** „2026-11-02" und „21:00" in Ortszeit — als Augenblick (wie `fromLocal` im Fenster). */
@@ -227,7 +220,7 @@ function localAt(date: string, time: string): Date {
 const nextDay = (date: string): string => {
   const at = localAt(date, '00:00');
   at.setDate(at.getDate() + 1);
-  return dayOf(at);
+  return keyOf(at);
 };
 
 const AT = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?)?$/;
@@ -242,7 +235,7 @@ function readMoment(value: unknown): { date: string; time: string | null } | nul
   if (typeof value !== 'string') return null;
   if (ZONED.test(value.trim())) {
     const at = new Date(value.trim());
-    return Number.isNaN(at.getTime()) ? null : { date: dayOf(at), time: clockOf(at) };
+    return Number.isNaN(at.getTime()) ? null : { date: keyOf(at), time: clockOf(at) };
   }
   const m = AT.exec(value.trim());
   if (m === null) return null;
@@ -299,7 +292,7 @@ function readSpan(value: unknown): number | string {
 }
 
 /** Eine Dauer, wie der Export sie schreibt — in der grössten Einheit, die sie glatt teilt. */
-export function spanOut(minutes: number): Record<string, number> {
+function spanOut(minutes: number): Record<string, number> {
   const [unit, size] = SPAN_UNITS.find(([, one]) => minutes > 0 && minutes % one === 0) ?? ['minutes', 1];
   return { [unit]: minutes / size };
 }
@@ -378,7 +371,7 @@ function specOf(task: TaskSource, groups: readonly TaskGroup[]): TaskSpec {
     notes: task.notes ?? '',
     kind: task.kind,
     areaId: personal ? null : task.areaId,
-    date: dayOf(start),
+    date: keyOf(start),
     time: clockOf(start),
     windowMinutes: task.windowMinutes,
     everyMinutes: task.everyMinutes,
@@ -391,7 +384,7 @@ function specOf(task: TaskSource, groups: readonly TaskGroup[]): TaskSpec {
 /** Das Ende des ersten Fensters, wie der Export es schreibt: „21:15" am selben Tag, sonst mit Tag. */
 function endOut(spec: Pick<TaskSpec, 'date' | 'time' | 'windowMinutes'>): string {
   const end = new Date(localAt(spec.date, spec.time).getTime() + spec.windowMinutes * 60_000);
-  return dayOf(end) === spec.date ? clockOf(end) : `${dayOf(end)}T${clockOf(end)}`;
+  return keyOf(end) === spec.date ? clockOf(end) : `${keyOf(end)}T${clockOf(end)}`;
 }
 
 const repeatWords = (spec: TaskSpec): string =>
@@ -867,8 +860,8 @@ function nextWeekday(now: Date, weekday: number): Date {
 const plusDays = (at: Date, days: number): Date => new Date(at.getFullYear(), at.getMonth(), at.getDate() + days);
 
 /** Eigene Aufgaben: ein Gebet jeden Abend, Blumen alle drei Tage, freitags ein Rachunek sumienia. */
-export function ownTasksSample(now: Date = new Date()): Json {
-  const tomorrow = dayOf(plusDays(now, 1));
+function ownTasksSample(now: Date = new Date()): Json {
+  const tomorrow = keyOf(plusDays(now, 1));
   return {
     format: TASKS_FORMAT,
     version: TASKS_VERSION,
@@ -876,7 +869,7 @@ export function ownTasksSample(now: Date = new Date()): Json {
       { title: t('calendarDataTasks.sample.prayer'), kind: 'window', who: 'me', start: `${tomorrow}T21:00`, end: '21:15', repeat: 'daily', remind: ['start'] },
       { title: t('calendarDataTasks.sample.flowers'), kind: 'after', who: 'me', start: `${tomorrow}T18:00`, every: { days: 3 }, remind: ['start'] },
       {
-        title: t('calendarDataTasks.sample.examen'), kind: 'window', who: 'me', start: `${dayOf(nextWeekday(now, 4))}T20:00`, end: '20:30',
+        title: t('calendarDataTasks.sample.examen'), kind: 'window', who: 'me', start: `${keyOf(nextWeekday(now, 4))}T20:00`, end: '20:30',
         repeat: 'weekly', weekdays: ['pt'], notes: t('calendarDataTasks.sample.silence')
       }
     ]
@@ -884,7 +877,7 @@ export function ownTasksSample(now: Date = new Date()): Json {
 }
 
 /** Aufgaben einer Gruppe: aufräumen alle zwei Wochen (drei Tage Zeit), Noten von Donnerstag bis Samstag. */
-export function groupTasksSample(now: Date = new Date()): Json {
+function groupTasksSample(now: Date = new Date()): Json {
   const thursday = nextWeekday(now, 3);
   return {
     format: TASKS_FORMAT,
@@ -892,12 +885,12 @@ export function groupTasksSample(now: Date = new Date()): Json {
     groups: [{ key: 'schola', name: t('calendarDataTasks.sample.schola') }],
     tasks: [
       {
-        title: t('calendarDataTasks.sample.cleanHall'), kind: 'period', who: '@schola', start: `${dayOf(nextWeekday(now, 0))}T09:00`,
+        title: t('calendarDataTasks.sample.cleanHall'), kind: 'period', who: '@schola', start: `${keyOf(nextWeekday(now, 0))}T09:00`,
         lasts: { days: 3 }, every: { weeks: 2 }, remind: ['start', 'end'], notes: t('calendarDataTasks.sample.keys')
       },
       {
-        title: t('calendarDataTasks.sample.music'), kind: 'window', who: '@schola', start: `${dayOf(thursday)}T19:00`,
-        end: `${dayOf(plusDays(thursday, 2))}T20:00`, repeat: 'weekly', weekdays: ['cz'], remind: ['end']
+        title: t('calendarDataTasks.sample.music'), kind: 'window', who: '@schola', start: `${keyOf(thursday)}T19:00`,
+        end: `${keyOf(plusDays(thursday, 2))}T20:00`, repeat: 'weekly', weekdays: ['cz'], remind: ['end']
       }
     ]
   };
@@ -918,7 +911,7 @@ const GROUPS_TEXT = (): string => `${t('calendarDataTasks.node.groupsLead')}
 ${keyLines(TASK_GROUP_KEYS)}
 ${t('calendarDataTasks.node.groupsTail')}`;
 
-export const TASK_JSON: JsonNode = {
+const TASK_JSON: JsonNode = {
   key: 'tasks.task',
   get title() { return t('calendarDataTasks.node.task.title'); },
   get short() { return t('calendarDataTasks.node.task.short'); },
@@ -926,14 +919,14 @@ export const TASK_JSON: JsonNode = {
 ${keyLines(TASK_KEYS)}`
 };
 
-export const TASK_KINDS_JSON: JsonNode = {
+const TASK_KINDS_JSON: JsonNode = {
   key: 'tasks.kinds',
   get title() { return t('calendarDataTasks.node.kindsNode.title'); },
   get short() { return t('calendarDataTasks.node.kindsNode.short'); },
   text: KINDS_TEXT
 };
 
-export const TASK_GROUPS_JSON: JsonNode = {
+const TASK_GROUPS_JSON: JsonNode = {
   key: 'tasks.groups',
   get title() { return t('calendarDataTasks.node.groupsNode.title'); },
   get short() { return t('calendarDataTasks.node.groupsNode.short'); },
@@ -947,13 +940,13 @@ export const TASK_GROUPS_JSON: JsonNode = {
  * `pk_task_done`); Erinnerungen plant das Gerät (`notifyRich.remindersFor`, `platform.ts`, `Reminders.java`), der
  * Dienst schickt keine (`Push.cs`); Aufgaben aus Rozmowy (`TopicBar.tsx`) und die anderen der Schritte (`Form.Tasks.cs`).
  */
-export const TASKS_USAGE_JSON: JsonNode = {
+const TASKS_USAGE_JSON: JsonNode = {
   key: 'tasks.usage',
   get title() { return t('calendarDataTasks.node.usage.title'); },
   text: () => t('calendarDataTasks.node.usage.text')
 };
 
-export const TASKS_EXAMPLE_JSON: JsonNode = {
+const TASKS_EXAMPLE_JSON: JsonNode = {
   key: 'tasks.example',
   get title() { return t('calendarDataTasks.node.example.title'); },
   text: () => `${t('calendarDataTasks.node.example.lead')}

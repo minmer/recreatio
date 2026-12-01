@@ -106,14 +106,14 @@ export const isMine = (message: SealedMessage, holds: (roleId: string) => boolea
 
 /* -- Wie ein Verfasser heisst ------------------------------------------------------------- */
 
-export interface AuthorLook {
+interface AuthorLook {
   /** Der Name, unter dem eine Rolle oder Person hier bekannt ist (Namen des Bereichs, eigene). */
   readonly name: (id: string) => string | null | undefined;
   /** Ein Platz (Mensch mit Link): sein Name und, bei einer Person aus einem Link, dessen Name. */
   readonly seat?: (seatId: string) => { readonly name: string | null; readonly via?: string | null } | undefined;
 }
 
-export interface Author {
+interface Author {
   readonly name: string;
   /** Die Rolle in Klammern — oder `null`, wenn die Person als sie selbst spricht. */
   readonly via: string | null;

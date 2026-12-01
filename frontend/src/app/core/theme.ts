@@ -171,7 +171,8 @@ export function startTheme(): void {
   started = true;
   mine = load();
   apply();
-  media()?.addEventListener('change', apply);
+  /* Safari < 14 kennt am MediaQueryList kein `addEventListener` (wie `ui/motion.ts`). */
+  media()?.addEventListener?.('change', apply);
   /* Eine andere Karte hat gewählt: hier auch. */
   window.addEventListener('storage', (e) => { if (e.key === KEY) { mine = load(); apply(); } });
 }
@@ -193,8 +194,3 @@ const serverDark = () => false;
 /** Hell oder dunkel, und es bleibt dabei, wenn es wechselt. */
 export const useDark = (): boolean => useSyncExternalStore(onTheme, isDark, serverDark);
 
-let version = 0;
-onTheme(() => { version++; });
-
-/** Ändert sich bei jeder Änderung des Aussehens — für Ansichten, die Farben aus dem Stil lesen. */
-export const useThemeVersion = (): number => useSyncExternalStore(onTheme, () => version, () => 0);

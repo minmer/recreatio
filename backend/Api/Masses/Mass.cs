@@ -56,7 +56,7 @@ public static partial class Mass
         app.MapPost("/workspace/intention/{id:guid}/delete", DeleteIntentionAsync);
     }
 
-/* -- Gemeinsames --------------------------------------------------------- */
+    /* -- Gemeinsames --------------------------------------------------------- */
 
     private sealed record Sealing(string Field, Guid AreaId, int Epoch, byte[] Blob);
 
@@ -170,14 +170,6 @@ public static partial class Mass
         }
     }
 
-    /// <summary>
-    /// Findet diese Messe an diesem Vorkommen statt — gehört der Zeitpunkt zur
-    /// Reihe, und ist er nicht abgesagt? (Verlegt ist in Ordnung: die Adresse
-    /// bleibt der ursprüngliche Beginn.)
-    /// </summary>
-    private static Task<bool> TakesPlaceAsync(SqlConnection connection, Guid itemId, DateTimeOffset at, CancellationToken ct) =>
-        Calendar.TakesPlaceAsync(connection, itemId, at, ct);
-
     /// <summary>Der Kalendereintrag hinter einer Messe: welcher Bereich, welche Art.</summary>
     private static async Task<(Guid AreaId, string Kind)?> ItemAsync(
         SqlConnection connection, Guid itemId, CancellationToken ct)
@@ -195,30 +187,6 @@ public static partial class Mass
         if (!await reader.ReadAsync(ct)) return null;
 
         return (reader.GetGuid(0), reader.GetString(1));
-    }
-
-    private static async Task<Dictionary<(Guid, DateTimeOffset), (bool Cancelled, DateTimeOffset? MovedTo)>>
-        ExceptionsAsync(SqlConnection connection, List<Guid> itemIds, CancellationToken ct)
-    {
-        var map = new Dictionary<(Guid, DateTimeOffset), (bool, DateTimeOffset?)>();
-        if (itemIds.Count == 0) return map;
-
-        var names = string.Join(", ", itemIds.Select((_, i) => $"@i{i}"));
-
-        await using var cmd = new SqlCommand(
-            $"SELECT item_id, original_start, cancelled, moved_to FROM app.calendar_exception "
-            + $"WHERE item_id IN ({names});", connection);
-
-        for (var i = 0; i < itemIds.Count; i++) cmd.Parameters.AddWithValue($"@i{i}", itemIds[i]);
-
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-        {
-            map[(reader.GetGuid(0), reader.GetDateTimeOffset(1))] =
-                (reader.GetBoolean(2), reader.IsDBNull(3) ? null : reader.GetDateTimeOffset(3));
-        }
-
-        return map;
     }
 
     private sealed record Held(

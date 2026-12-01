@@ -33,7 +33,6 @@
     "pillarSays": "{pct} % der vollen Breite",
     "mayChange": "Lernende dürfen das für sich ändern",
     "save": "Speichern",
-    "saved": "Gespeichert",
     "clear": "Zurück zur Vorgabe (keine Stufen)",
     "recommended": "Die Empfehlung nehmen: 2 Stufen (75 %, dann 90 % mit einer Korrektur; Pfade ab Stufe 1)",
     "recommendedSays": "Die empfohlene Einstellung für jede Welt des Wissens — neue Bazy beginnen damit.",
@@ -42,10 +41,6 @@
       "other": "Mit dieser Einstellung verlassen {count} Karten die regulären Wiederholungen, bis ihre Orte erobert sind."
     },
     "leavingNone": "Mit dieser Einstellung verlässt keine Karte die Wiederholungen.",
-    "leavingYou": {
-      "one": "Für dich: {count} Karte.",
-      "other": "Für dich: {count} Karten."
-    },
     "fromArea": "vom Kurs festgelegt",
     "fromDefault": "Vorgabe",
     "own": "Meine Weltkarte",
@@ -63,29 +58,17 @@
   },
   "run": {
     "title": "Durchgang · {name}",
-    "forLevel": "Durchgang für Stufe {level}",
     "rule": "{pct} % · {attempts}",
-    "intro": {
-      "one": "{count} Karte in zufälliger Reihenfolge. Eine falsche Antwort kommt am Ende wieder, bis sie sitzt. Alles beim ersten Mal richtig: alle Stufen auf einmal.",
-      "other": "{count} Karten in zufälliger Reihenfolge. Eine falsche Antwort kommt am Ende wieder, bis sie sitzt. Alles beim ersten Mal richtig: alle Stufen auf einmal."
-    },
     "start": "Durchgang starten",
     "of": "Karte {n} von {all}",
     "again": "Noch einmal",
-    "result": "{first} von {all} beim ersten Mal richtig, {after} nach einer Korrektur",
-    "reached": "Stufe {level} erreicht",
-    "notReached": "Stufe {level} diesmal nicht erreicht — {pct} % nötig",
-    "conquered": "Ort erobert",
     "close": "Zurück",
     "serverOld": "Durchgänge sind möglich, sobald der Server aktualisiert ist.",
     "locked": "Lass zuerst jede Karte einmal erscheinen und erobere die Orte davor.",
     "saving": "Der Durchgang wird gespeichert…",
     "perfect": "Meisterhaft",
-    "perfectSays": "jede Karte beim ersten Mal richtig. Die höchste Auszeichnung.",
-    "reachedMany": "Stufen {from}–{level} auf einmal erreicht",
     "restart": "Von vorn beginnen",
     "restartSays": "Fehler gemacht? Du kannst den Durchgang von vorn beginnen — um ihn ganz ohne Fehler zu schaffen.",
-    "tryAgain": "Noch einmal durchgehen",
     "lostTitle": "Dieser Durchgang erreicht keine höhere Stufe mehr",
     "lostLevel": "Stufe {level} verlangt {pct} % ({attempts}). In diesem Durchgang sind schon {failed} Karten falsch gewesen, erlaubt waren {allowed}.",
     "lostStar": "Der Stern („Meisterhaft\") verlangt jede Karte beim ersten Mal richtig — in diesem Durchgang gab es schon einen Fehler.",
@@ -99,11 +82,7 @@
       "one": "Weltkarte mit {count} Ort",
       "other": "Weltkarte mit {count} Orten"
     },
-    "zoomIn": "Vergrößern",
-    "zoomOut": "Verkleinern",
     "whole": "Ganze Welt",
-    "rotate": "Drehen",
-    "tilt": "Neigen",
     "height": "Höhe {pct} %",
     "cardsToGo": {
       "one": "noch {count} Karte",
@@ -112,32 +91,16 @@
     "conquered": "Erobert",
     "conqueredNow": "Erobert: {names}",
     "noRoute": "Noch führt kein Pfad vom Start hierher",
-    "fromHome": "Unterwegs:",
-    "sections": {
-      "one": "{count} Etappe",
-      "other": "{count} Etappen"
-    },
-    "fresh": {
-      "one": "{count} neue Karte für den Eintritt",
-      "other": "{count} neue Karten für den Eintritt"
-    },
-    "review": {
-      "one": "{count} zu wiederholen",
-      "other": "{count} zu wiederholen"
-    },
     "empty": "Noch keine Orte: ein Ort ist ein Thema, das Fragen in „about” nennen.",
     "computing": "Die Karte wird gelegt…",
     "relay": "Die ganze Karte neu legen",
     "places": "Alle Orte ({count})",
-    "leadHint": "Doppelklick: führ mich hin",
-    "turnHint": "Strg + Ziehen: drehen und neigen · zwei Finger: drehen, zoomen, neigen",
     "fullOn": "Vollbild",
     "fullOff": "Vollbild beenden",
     "fullMap": "Karte",
     "fullPath": "Weg",
     "fullPoints": "Punkte",
     "fullRun": "Folie / Fragen",
-    "fullNext": "Weiter",
     "pageOn": "Ganze Seite",
     "fullSays": "Der ganze Bildschirm — Esc führt zurück zur ganzen Seite",
     "pageSays": "Die Karte füllt das Fenster des Browsers; Esc schliesst sie",
@@ -162,10 +125,6 @@
     "reqOpen": {
       "one": "{count} jetzt offen",
       "other": "{count} jetzt offen"
-    },
-    "reqDone": {
-      "one": "{count} erobert",
-      "other": "{count} erobert"
     },
     "trail": "Zurück auf dem Weg",
     "trailClose": "Weg zurück schliessen",
@@ -203,13 +162,8 @@
       "orange": "Wiederholung fällig"
     },
     "review": "Wiederholen",
-    "roads": {
-      "one": "1 Weg führt weiter",
-      "other": "{count} Wege führen weiter"
-    },
     "reviewN": "Wiederholen ({count})",
     "conquer": "Erobern",
-    "startRun": "Durchgang für Stufe {level} starten",
     "conquerFirst": "Zuerst erobern",
     "orderTotal": {
       "one": "{count} Karte insgesamt",
@@ -225,7 +179,6 @@
     "openNow": "jetzt offen",
     "needs": "braucht: {what}",
     "learnDirectlyN": "Direkt lernen ({count})",
-    "learnN": "Lernen ({count})",
     "linesHere": "Pfade hier",
     "station": "Kreuzung",
     "noLines": "Hier führt kein Pfad vorbei — die Karten direkt lernen.",
@@ -257,7 +210,6 @@
     "backToMap": "Zurück zur Karte",
     "mapShort": "Karte",
     "nothing": "Hier gibt es gerade nichts zu lernen.",
-    "next": "Dein nächster Schritt",
     "more": "Mehr zu diesem Ort",
     "conquerStart": "Dieser Pfad beginnt bei {name}: erst diesen Turm erobern.",
     "showPlace": "Zeigen",
@@ -265,7 +217,6 @@
     "reachStart": "Dieser Pfad beginnt bei {name}: erst Stufe {level} dieses Turms erreichen.",
     "towerFirstLevel": "erst Stufe {level} des Startturms erreichen",
     "prepareN": "Erst wiederholen, was ich nicht kann ({count})",
-    "prepareSays": "Nur die Karten, die noch nicht sitzen — eine gute Vorbereitung auf den Durchgang.",
     "conquerSays": "Alle {count} Karten beantworten — das erobert den Turm",
     "requiresFirst": {
       "one": "Erst {count} Turm erobern:",
@@ -280,15 +231,6 @@
     "conquerUnseen": {
       "one": "Alle {all} Karten werden gefragt — {count} davon wurde dir nie gestellt.",
       "other": "Alle {all} Karten werden gefragt — {count} davon wurden dir nie gestellt."
-    },
-    "exploreFirst": "Erst den Weg erkunden",
-    "exploreSays": {
-      "one": "Eine Erzählung erklärt {count} Karte, die du noch nicht kennst.",
-      "other": "Eine Erzählung erklärt {count} Karten, die du noch nicht kennst."
-    },
-    "noStory": {
-      "one": "{count} Karte erklärt keine Erzählung — sie wird direkt gelernt.",
-      "other": "{count} Karten erklärt keine Erzählung — sie werden direkt gelernt."
     },
     "questionsN": {
       "one": "{count} Frage",
@@ -436,19 +378,12 @@
     "run": "Durchgang beendet",
     "story": "Erzählung gelesen",
     "cards": "Runde beendet",
-    "answers": "Antworten",
     "right": "richtig",
     "steps": "Schritte gelesen",
-    "met": "neue Karten",
     "known": "jetzt gewusst",
     "levels": "Stufen",
     "points": "Punkte",
-    "time": "Zeit {time}",
     "showWay": "Weg zeigen",
-    "parts": {
-      "one": "{count} Teil des Weges geschafft",
-      "other": "{count} Teile des Weges geschafft"
-    },
     "cheer": {
       "top": "Hervorragend!",
       "good": "Gut gemacht!",
@@ -553,7 +488,6 @@
     "stay": "Als Teil der Seite lassen"
   },
   "paths": {
-    "homeTitle": "Was möchtest du herausfinden?",
     "hereTitle": "Fragen hier",
     "status": {
       "new": "nicht begonnen",

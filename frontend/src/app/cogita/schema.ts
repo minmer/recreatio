@@ -31,6 +31,8 @@ import { texPieces, texSource } from '../core/tex';
 import { blocksIn, blocksTitle, type CommentBlock } from '../library/blocks';
 import { formatBible, parseBible } from '../library/bible';
 import { findUnit, fromSI, guessKind, kindById, measures, quantityText, siUnitOf, toSI, unitById, type Unit } from '../core/quantities';
+import { isObject } from '../core/jsonKit';
+import { str } from './cardBasics';
 
 /* -- Wörterbücher ------------------------------------------------------------------ */
 
@@ -93,7 +95,7 @@ export const MEDIA_TYPES = ['image', 'audio', 'video', 'document'] as const;
 export type MediaType = (typeof MEDIA_TYPES)[number];
 
 export const RANGE_OF = ['number', 'date', 'text'] as const;
-export type RangeOf = (typeof RANGE_OF)[number];
+type RangeOf = (typeof RANGE_OF)[number];
 
 /**
  * DIE ROLLEN EINES FELDES — woran die eingebauten Werkzeuge es erkennen [B1].
@@ -114,7 +116,7 @@ export const FIELD_ROLES: readonly { readonly role: string; readonly label: stri
 
 /* -- Das Modell ---------------------------------------------------------------------- */
 
-export interface ChoiceOption {
+interface ChoiceOption {
   readonly value: string;
   readonly label: string;
 }
@@ -214,7 +216,7 @@ export interface FieldDef {
 }
 
 /** 2026-10-27 — wann ein Feld gilt: das Wahlfeld (`field`) hat einen dieser Werte. */
-export interface FieldWhen {
+interface FieldWhen {
   readonly field: string;
   readonly values: readonly string[];
 }
@@ -232,8 +234,8 @@ export function fieldShown(field: Pick<FieldDef, 'when'>, data: Readonly<Record<
  * man ihnen trotzdem hinzufügen.
  */
 /* 2026-10-23 (Schritt 5) — ohne `topic`: Themen gibt es nicht mehr. */
-export const SYSTEM_KINDS = ['text', 'question'] as const;
-export type SystemKind = (typeof SYSTEM_KINDS)[number];
+const SYSTEM_KINDS = ['text', 'question'] as const;
+type SystemKind = (typeof SYSTEM_KINDS)[number];
 
 export interface KindDef {
   /** Die Kennung des Eintrags, der die Art beschreibt. */
@@ -268,7 +270,7 @@ export interface Entity {
 }
 
 /** Die Quelle eines Wertes: ein Werk der Bibliothek und die Stelle darin [B4]. */
-export interface SourceRef {
+interface SourceRef {
   readonly work: string;
   readonly locator?: string;
 }
@@ -288,7 +290,7 @@ export interface GeoPoint {
   readonly lon: number;
 }
 
-export interface Segment {
+interface Segment {
   readonly from: number | string;
   /** Fehlt: ein einzelner Punkt — oder, mit `toState: 'open'`, kein bekanntes Ende. */
   readonly to?: number | string;
@@ -300,12 +302,12 @@ export interface RangeValue {
   readonly segments: readonly Segment[];
 }
 
-export type OutlineItem = { readonly heading: string } | { readonly text: string };
+type OutlineItem = { readonly heading: string } | { readonly text: string };
 
 /** `bool` kennt drei Antworten [B2]; „nie wiadomo" ist eine davon, kein leeres Feld. */
-export type BoolValue = boolean | 'unknown';
+type BoolValue = boolean | 'unknown';
 
-export type FieldValue = string | number | BoolValue | MediaRef | GeoPoint | RangeValue | readonly string[] | readonly OutlineItem[] | readonly CommentBlock[];
+type FieldValue = string | number | BoolValue | MediaRef | GeoPoint | RangeValue | readonly string[] | readonly OutlineItem[] | readonly CommentBlock[];
 
 /** Ein Wert, wie ihn alles Weitere sieht — gleich, wie er gespeichert ist. */
 export interface Value {
@@ -339,8 +341,6 @@ export function lookupOf(kinds: readonly KindDef[], entities: readonly Entity[])
 
 /* -- Duldsame Leser ------------------------------------------------------------------- */
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
 const clip = (v: string, n: number): string => (v.length <= n ? v : v.slice(0, n));
 
 /** Ein Schlüssel muss in JSON, in Mustern und in Pfaden ohne Umschreibung stehen können. */
@@ -763,16 +763,8 @@ export function jsonText(raw: unknown): string {
   }
 }
 
-/** 2026-11-01 — ein Wert eines Feldes `json` als Daten: ein JSON-Text wird gelesen, Daten bleiben; unlesbar — `undefined`. */
-export function jsonValue(raw: unknown): unknown {
-  if (typeof raw !== 'string') return raw ?? undefined;
-  const text = raw.trim();
-  if (text === '') return undefined;
-  try { return JSON.parse(text) as unknown; } catch { return undefined; }
-}
-
 /** Ein gespeicherter Wert ist entweder der Wert selbst oder seine Hülle mit Stand, Quelle und Notiz. */
-const isEnvelope = (raw: unknown): raw is Record<string, unknown> =>
+export const isEnvelope = (raw: unknown): raw is Record<string, unknown> =>
   isObject(raw) && ('state' in raw || 'value' in raw) && !('segments' in raw) && !('file' in raw) && !('lat' in raw);
 
 function readSource(raw: unknown): SourceRef | undefined {
@@ -890,12 +882,7 @@ export function fieldOf(entity: Entity, look: Pick<Lookup, 'kind'>, key: string)
   return fieldsOf(entity, look).find((f) => f.key === key);
 }
 
-/** Das Feld einer Rolle — wonach die eingebauten Werkzeuge fragen [B1]. */
-export function roleField(entity: Entity, look: Pick<Lookup, 'kind'>, role: string): FieldDef | undefined {
-  return fieldsOf(entity, look).find((f) => (f.role ?? f.key) === role);
-}
-
-export interface Outside {
+interface Outside {
   readonly key: string;
   readonly raw: unknown;
   /** `removed`: das Feld gibt es nicht mehr · `retyped`: der Wert passt nicht zu seinem Typ. */
@@ -978,7 +965,6 @@ export function valueText(field: FieldDef, value: FieldValue | null, look: Looku
   }
 }
 
-/** Alle Werte eines Feldes in Worten, mit Komma getrennt; unsichere tragen ihren Stand. */
 /**
  * 2026-10-22 (Schritt 11) — ein Verweis mit Stelle in Worten: auf eine Bibel
  * die Stelle selbst (gelesen und einheitlich geschrieben: „Ps 110,1-7") mit
@@ -993,6 +979,7 @@ export function placeText(target: Entity | undefined, locator: string, label: st
   return label === '' || label === '…' ? locator : `${label}, ${locator}`;
 }
 
+/** Alle Werte eines Feldes in Worten, mit Komma getrennt; unsichere tragen ihren Stand. */
 export function fieldText(entity: Entity, field: FieldDef, look: Lookup, depth = 0, whole = false, tex = false): string {
   return valuesOf(entity, field)
     .map((v) => {
@@ -1064,7 +1051,7 @@ export function labelOf(entity: Entity, look: Lookup, depth = 0, whole = false, 
     if (text !== '') return text;
   }
   /* Das ENDE der Kennung: der Anfang einer UUIDv7 ist die Zeit und bei Einträgen derselben Stunde gleich. */
-  return `${kinds[0]?.name ?? 'Wpis'} ${entity.id.slice(-4)}`;
+  return `${kinds[0]?.name ?? t('cogitaData.value.entry')} ${entity.id.slice(-4)}`;
 }
 
 /** Was Gleichnamige unterscheidet: „Dawid · król Izraela" [F4]. */

@@ -16,7 +16,7 @@ import { t, useT } from '../core/i18n';
 import { newId } from '../core/ids';
 import type { Ring } from '../core/keys';
 import { WorkspaceError, type Who } from '../core/session';
-import { ImageNeeds, type ImageChoice } from '../pages/ImageNeeds';
+import { ImageNeeds, type ImageChoice, dropPreviews } from '../pages/ImageNeeds';
 import { readImageNeeds, type NeedsPlan } from '../pages/pageImageNeeds';
 import { JsonPanel, type JsonPreview } from '../ui/JsonPanel';
 import type { AreaRow } from './area';
@@ -48,11 +48,6 @@ interface Analysis {
   readonly base: string;
   readonly views: readonly PageView[];
   readonly preview: JsonPreview;
-}
-
-/** Die Vorschaubilder vom Gerät freigeben: sie halten die Datei im Speicher. */
-function dropPreviews(choices: readonly ImageChoice[]): void {
-  for (const one of choices) if (one.from === 'device' && one.preview !== null) URL.revokeObjectURL(one.preview);
 }
 
 function needsLine(needs: NeedsPlan, chosen: Readonly<Record<string, ImageChoice>>): string {

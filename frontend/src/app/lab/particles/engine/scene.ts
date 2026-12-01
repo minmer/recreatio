@@ -47,7 +47,7 @@ export interface Scene {
   readonly ops: readonly Op[];
 }
 
-export const DEFAULT_AIR: Readonly<Record<string, number>> = { N2: 0.7676, O2: 0.2324 };
+const DEFAULT_AIR: Readonly<Record<string, number>> = { N2: 0.7676, O2: 0.2324 };
 
 export const EMPTY_SCENE: Scene = {
   seed: 1,
@@ -65,7 +65,7 @@ const num = (v: unknown, fallback: number, lo = -Infinity, hi = Infinity): numbe
 const pair = (v: unknown): readonly [number, number] | null => (Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'number' && Number.isFinite(x)) ? [v[0] as number, v[1] as number] : null);
 const quad = (v: unknown): readonly [number, number, number, number] | null => (Array.isArray(v) && v.length === 4 && v.every((x) => typeof x === 'number' && Number.isFinite(x)) ? [v[0], v[1], v[2], v[3]] as [number, number, number, number] : null);
 
-export function readRegion(v: unknown): Region | null {
+function readRegion(v: unknown): Region | null {
   if (!isObj(v)) return null;
   const rect = quad(v.rect);
   if (rect !== null) return { rect };

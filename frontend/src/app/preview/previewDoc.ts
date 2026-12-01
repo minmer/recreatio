@@ -18,7 +18,7 @@
  * Rein, ohne Browser — `scripts/app-preview-check.mjs` prüft es.
  */
 
-import { asArray, asRecord, asText } from '../pages/event/kit';
+import { asRecord, asText } from '../pages/event/kit';
 import { BREAKPOINTS, COLUMNS, frameFor, snapColSpan, snapRowSpan, type Breakpoint } from '../pages/layout';
 import { pageModeOf, toDraft, type DraftPart, type PageContent, type PagePart } from '../pages/page';
 import { DEFAULT_IMPORT, documentKind, planImport, type ImportOptions, type PageNow, type PagePlan } from '../pages/pageJson';
@@ -89,7 +89,7 @@ export function cleanPath(path: string): string {
 }
 
 /** Die Seite, wie sie gerade ist — so, wie der Editor sie dem Import gibt (ohne Menü, Namen und Fragen). */
-export function nowOf(base: PageContent | null, path: string): PageNow {
+function nowOf(base: PageContent | null, path: string): PageNow {
   if (base === null) return { path, title: '', lead: '', mode: 'page', look: NO_LOOK, parts: [], logic: null, subject: null, menu: null };
   return {
     path,
@@ -116,7 +116,7 @@ const storedPart = (part: DraftPart, config: Record<string, string>): PagePart =
 });
 
 /** WAS `GET /page/<pfad>` NACH DEM IMPORT LIEFERN WÜRDE — in den Schritten von `runPageImport`. */
-export function contentOf(plan: PagePlan, now: PageNow, base: PageContent | null, path: string): { content: PageContent; menuFrom: string | null } {
+function contentOf(plan: PagePlan, now: PageNow, base: PageContent | null, path: string): { content: PageContent; menuFrom: string | null } {
   /* Titel und Vorspann gehen nur mit einem Titel hinaus (`savePage`). */
   const title = (plan.title ?? now.title).trim();
   const saving = (plan.title !== undefined || plan.lead !== undefined) && title !== '';
@@ -197,7 +197,7 @@ export function planPreview(input: PreviewInput): PreviewPlan | { error: string 
 
 /* -- Was auf der Seite steht, Baustein für Baustein ------------------------------------ */
 
-export interface SizeAt {
+interface SizeAt {
   readonly colSpan: number;
   readonly rowSpan: number;
   readonly col: number;
@@ -349,7 +349,7 @@ export function deckPlanOf(pp: PreviewPlan): DeckPlan {
   return { slides, stage: stage.map((part) => part.id) };
 }
 
-export interface ShowPlan {
+interface ShowPlan {
   readonly show: Show;
   /** Der Weg, den ein Besucher ohne Knöpfe geht (die Kennungen der Szenen). */
   readonly route: readonly string[];
@@ -409,11 +409,3 @@ export function pickModule(pp: PreviewPlan, which: string | number | null | unde
   return parts.find((part) => part.id === said || part.moduleId === said) ?? parts.find((part) => part.kind === said) ?? null;
 }
 
-/** Die Einträge von "modules", die das Dokument nennt — für die Prüfung der Schlüssel. */
-export const entriesOf = (doc: unknown): readonly Record<string, unknown>[] => {
-  const kind = documentKind(doc);
-  const root = asRecord(doc);
-  if (kind === 'page') return asArray(root.modules ?? root.parts).map(asRecord);
-  if (kind === 'module' || kind === 'part') return [root];
-  return [];
-};

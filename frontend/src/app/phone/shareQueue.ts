@@ -44,7 +44,7 @@ interface Item extends Sending {
   readonly ctx: PhoneCtx;
 }
 
-export interface ShareQueue {
+interface ShareQueue {
   readonly queue: readonly Sending[];
   readonly made: readonly Made[];
 }

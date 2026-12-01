@@ -70,4 +70,3 @@ export function Unlock({ who, onDone, why }: {
   );
 }
 
-export default Unlock;

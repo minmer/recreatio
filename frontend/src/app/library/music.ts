@@ -16,9 +16,11 @@
 
 import { ids, itemsOf, str, type EntryData, type LibEntry, type Lookup } from './libraryKinds';
 import type { MediaRef } from '../cogita/schema';
+import { isObject } from '../core/jsonKit';
+import { fold } from '../shell/search';
 
 /** Eine Datei der Musik: eine Spur eines Nagrania oder eine Datei der Nuty. */
-export interface MusicFile {
+interface MusicFile {
   /** Fest in der Liste (die Prüfung des Imports vergibt sie, die App beim Hinzufügen). */
   readonly id: string;
   readonly label: string;
@@ -26,8 +28,6 @@ export interface MusicFile {
   readonly role: 'part' | 'whole';
   readonly file: MediaRef | null;
 }
-
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export const mediaOf = (value: unknown): MediaRef | null =>
   isObject(value) && typeof value.file === 'string' && value.file !== '' ? value as unknown as MediaRef : null;
@@ -106,8 +106,6 @@ export const VOICES: readonly string[] = [
 
 /** Wonach eine Datei der Nuty heisst. */
 export const SCORE_LABELS: readonly string[] = ['Partytura', 'Głosy', 'Sopran', 'Alt', 'Tenor', 'Bas', 'Organy', 'Tekst', 'MusicXML', 'MIDI']; // i18n-ignore
-
-const fold = (text: string): string => text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l'); // i18n-ignore
 
 /* Längere zuerst: „kontrabas" vor „bas", „mezzosopran" vor „sopran", „altowka" vor „alt", „bassoon" vor „bass". */
 const VOICE_WORDS: readonly [RegExp, string][] = [

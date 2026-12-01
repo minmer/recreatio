@@ -25,15 +25,15 @@ const StoryPreview = lazy(() => import('./StoryPreview'));
 const RevisionRunLazy = lazy(() => import('./RevisionRun').then((m) => ({ default: m.RevisionRun })));
 
 /** Der Text einer Folie, wie ihn der Spieler zeigt (ohne Titel — den setzt, wer sie zeigt). */
-export function SlideBody({ lib, entity, onEntity }: { lib: CogitaLibrary; entity: Entity; onEntity?: (id: string) => void }) {
+export function SlideBody({ lib, entity }: { lib: CogitaLibrary; entity: Entity }) {
   const pe = publicEntity(lib, entity);
   const text = pe.fields.find((f) => f.type === 'blocks');
   if (text === undefined) return null;
-  return <div className="cg-slide-body" data-slide-body={entity.id}><Markup text={text.text} lib={lib} {...(onEntity === undefined ? {} : { onEntity })} /></div>;
+  return <div className="cg-slide-body" data-slide-body={entity.id}><Markup text={text.text} lib={lib} /></div>;
 }
 
 /** Wo eine Folie (oder die Einheit einer Erzählung) zu sehen ist: Erzählung, Schritt, Leiter — mit der begonnenen zuerst. */
-export function useStoryAt(lib: CogitaLibrary, id: string, unitFlow: string | null): { readonly flow: string; readonly step: string | null; readonly ladder: readonly string[] } | null {
+function useStoryAt(lib: CogitaLibrary, id: string, unitFlow: string | null): { readonly flow: string; readonly step: string | null; readonly ladder: readonly string[] } | null {
   const learner = useContext(CogitaContext)?.learner ?? null;
   const positions = learner?.progress.positions;
   return useMemo(() => {
@@ -67,13 +67,13 @@ export function SlideActions({ lib, entity, unitFlow = null, questions = true }:
 }
 
 /** „Pytania do tego slajdu (N)“: die Fragen, deren Erklärung die Folie nennt — aufgeklappt mit „Ćwicz“ (eine kurze Powtórka). */
-export function SlideQuestions({ lib, slide, name, compact = false }: { lib: CogitaLibrary; slide: string; name: string; compact?: boolean }) {
+function SlideQuestions({ lib, slide, name }: { lib: CogitaLibrary; slide: string; name: string }) {
   const W = slideWords(baseLang(lib));
   const ctx = useContext(CogitaContext);
   const ids = useMemo(() => slideQuestionIds(lib, slide), [lib, lib.revision, slide]); // eslint-disable-line react-hooks/exhaustive-deps
   const [run, setRun] = useState<{ readonly key: string; readonly plan: ReturnType<typeof readPlan>; readonly cards: Awaited<ReturnType<CogitaLibrary['cards']>>['cards'] } | null>(null);
   const [busy, setBusy] = useState(false);
-  if (ids.length === 0) return compact ? null : <p className="cg-muted" data-slide-questions="0">{W.noQuestions}</p>;
+  if (ids.length === 0) return <p className="cg-muted" data-slide-questions="0">{W.noQuestions}</p>;
   const practise = () => {
     setBusy(true);
     void lib.cards('flow').then(({ cards }) => {

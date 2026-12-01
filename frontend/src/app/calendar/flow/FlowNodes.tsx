@@ -34,7 +34,7 @@ export const WEEKDAYS: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 7];
 /** Die Monate im Nominativ („styczeń") — aus `Intl`, in der Sprache des Editors. */
 export const monthNames = (lang?: Lang): string[] =>
   Array.from({ length: 12 }, (_, i) => fmtDate(new Date(2000, i, 15), { month: 'long' }, lang));
-export const MONTH_ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const MONTH_ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 
 /**
  * Die Ränge — die Tabelle der liturgischen Tage (Normy roku liturgicznego,
@@ -59,12 +59,6 @@ export const SPECIAL_LABEL: Record<'gaudete' | 'laetare' | 'palm' | 'goodFriday'
 
 export const COMPARE_LABEL: Record<Compare, string> = { '<': '<', '<=': '≤', '=': '=', '>=': '≥', '>': '>', '!=': '≠' };
 export const COMPARES: readonly Compare[] = ['<', '<=', '=', '>=', '>', '!='];
-
-export { PLAN_TESTS, RULE_TESTS } from './flowModel';
-
-const TESTS: readonly Test['t'][] = ['weekday', 'slot', 'time', 'season', 'week', 'rank', 'celebration', 'festive', 'sunday', 'date', 'between', 'var', 'mode', 'count', 'actor', 'field'];
-export const TEST_LABEL: Record<Test['t'], string> =
-  texts(Object.fromEntries(TESTS.map((k) => [k, `calendarApp.flowUi.testLabel.${k}`]))) as unknown as Record<Test['t'], string>;
 
 /** Was in Texten stehen darf und von selbst ersetzt wird (`says`: `calendarApp.flowUi.placeholder.<name>`). */
 export const PLACEHOLDERS: readonly { readonly token: string; readonly says: string }[] =
@@ -108,7 +102,7 @@ export function ruleSummary(rule: DateRule): string {
 }
 
 /** „MM-DD" → „17 XII". */
-export function monthDay(text: string): string {
+function monthDay(text: string): string {
   const m = /^(\d{1,2})-(\d{1,2})$/.exec(text.trim());
   if (m === null) return text || '?';
   return `${Number(m[2])} ${MONTH_ROMAN[Number(m[1]) - 1] ?? '?'}`;
@@ -117,7 +111,7 @@ export function monthDay(text: string): string {
 const listOf = (items: readonly string[], max = 4) =>
   items.length <= max ? items.join(', ') : `${items.slice(0, max).join(', ')} … (+${items.length - max})`;
 
-export function testSummary(test: Test, modes?: readonly SchemeChoice[]): string {
+function testSummary(test: Test, modes?: readonly SchemeChoice[]): string {
   const S = 'calendarApp.flowUi.summary.';
   const pick = t(`${S}pick`);
   const modeWord = (m?: string) => (m === undefined || m === '' ? t(`${S}anyMode`) : modes?.find((x) => x.value === m)?.label ?? m);
@@ -205,7 +199,7 @@ export function defaultData(type: FlowNodeType, kind: 'plan' | 'rule', lists?: r
 }
 
 /** Die Rolle eines Knotens — für Form und Farbe auf der Karte. */
-export function roleOf(type: FlowNodeType): 'entry' | 'test' | 'act' | 'end' {
+function roleOf(type: FlowNodeType): 'entry' | 'test' | 'act' | 'end' {
   if (NODE_INFO[type].entry === true) return 'entry';
   if (type === 'if') return 'test';
   return NODE_INFO[type].outs.length === 0 ? 'end' : 'act';
@@ -220,7 +214,7 @@ export interface FaceData {
   readonly problem: string | null;
 }
 
-export function FlowNodeFace({ data, selected }: NodeProps<FaceData>) {
+function FlowNodeFace({ data, selected }: NodeProps<FaceData>) {
   const t = useT();
   const { node, summary, problem } = data;
   const info = NODE_INFO[node.type];

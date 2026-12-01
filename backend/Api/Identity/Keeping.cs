@@ -71,7 +71,7 @@ public static class Keeping
 
         if (!Guid.TryParse(body.DeviceId, out var deviceId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung urządzenia.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator urządzenia.");
             return;
         }
 
@@ -141,7 +141,7 @@ public static class Keeping
 
         if (!Guid.TryParse(device, out var deviceId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung urządzenia.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator urządzenia.");
             return;
         }
 
@@ -196,7 +196,7 @@ public static class Keeping
         {
             if (!Guid.TryParse(device, out var one))
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung urządzenia.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator urządzenia.");
                 return;
             }
             only = one;

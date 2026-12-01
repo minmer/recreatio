@@ -57,7 +57,7 @@ public static partial class Calendar
     }
 
     /// <summary>Der Platz zu einem Token — nur einer, der gilt und (wo verlangt) bestätigt ist.</summary>
-    private static async Task<Guid?> SeatOfAsync(SqlConnection connection, string? seat, CancellationToken ct)
+    internal static async Task<Guid?> SeatOfAsync(SqlConnection connection, string? seat, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(seat)) return null;
 
@@ -394,7 +394,35 @@ public static partial class Calendar
         var mask = weekdays ?? 0;
         var made = 0;
 
-        for (var i = 0; i < MaxOccurrences; i++)
+        /*
+         * 2026-11-30 — DIE REIHE WIRD NICHT VON IHREM ANFANG AN ABGESCHRITTEN. Bisher lief die Schleife
+         * immer ab dem ersten Termin und höchstens `MaxOccurrences` Schritte: eine wöchentliche oder
+         * tägliche Reihe (ein Schritt je Tag) war damit fünfeinhalb Jahre nach ihrem Anfang lautlos
+         * verschwunden — und bis dahin kostete jede Abfrage so viele Schritte, wie die Reihe alt war.
+         * Ohne `count` kann vor dem Fenster nichts liegen, was zählt: die Schleife beginnt kurz davor
+         * (ein Tag Luft für die Zonen). Mit `count` muss von vorn gezählt werden (siehe unten) — dann
+         * reicht der Deckel für ein Jahrhundert in Tagen.
+         */
+        var start = 0;
+        if (count is null && from > first)
+        {
+            /* Ein Fenster am Anfang der Zeitrechnung (ein erfundenes `from`) hat keinen Tag davor. */
+            var fromDay = TimeZoneInfo.ConvertTime(from, zone).DateTime.Date;
+            var before = fromDay > DateTime.MinValue.AddDays(1) ? fromDay.AddDays(-1) : fromDay;
+            var days = (int)Math.Min(int.MaxValue / 2, Math.Max(0, (before - wall.Date).TotalDays));
+            var months = Math.Max(0, (before.Year - wall.Year) * 12 + before.Month - wall.Month);
+            start = repeatKind switch
+            {
+                "daily" => days / step,
+                "weekly" => days,
+                "monthly" => Math.Max(0, months / step - 1),
+                "yearly" => Math.Max(0, (before.Year - wall.Year) / step - 1),
+                _ => 0
+            };
+        }
+        var end = count is null ? start + MaxOccurrences : MaxCountedSteps;
+
+        for (var i = start; i < end; i++)
         {
             DateTime day;
 

@@ -53,6 +53,12 @@ function viaWorker(input: GeometryInput): Promise<Geometry> {
 }
 
 const MEMORY = new Map<string, Geometry>();
+/** So viele Fassungen bleiben im Gedächtnis (die älteste geht zuerst; im Browser bleibt sie gemerkt). */
+const MEMORY_MAX = 8;
+const remember = (version: string, g: Geometry): void => {
+  MEMORY.set(version, g);
+  if (MEMORY.size > MEMORY_MAX) MEMORY.delete(MEMORY.keys().next().value as string);
+};
 
 /** Die Gestalt dieser Fassung: aus dem Gedächtnis, aus diesem Browser, sonst gerechnet (und gemerkt). */
 export async function geometryFor(input: GeometryInput): Promise<Geometry> {
@@ -60,9 +66,9 @@ export async function geometryFor(input: GeometryInput): Promise<Geometry> {
   const had = MEMORY.get(version);
   if (had !== undefined) return had;
   const kept = await idbGet<Geometry>('library', `wm-geo:${version}`).catch(() => null);
-  if (kept !== null && kept.version === version) { MEMORY.set(version, kept); return kept; }
+  if (kept !== null && kept.version === version) { remember(version, kept); return kept; }
   const made = await viaWorker(input);
-  MEMORY.set(version, made);
+  remember(version, made);
   void idbPut('library', `wm-geo:${version}`, made).catch(() => false);
   return made;
 }

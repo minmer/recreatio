@@ -206,7 +206,7 @@ public static partial class Area
         Guid? parent = null;
         if (!string.IsNullOrEmpty(body.ParentAreaId))
         {
-            if (!Guid.TryParse(body.ParentAreaId, out var p)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung obszaru nadrzędnego."); return; }
+            if (!Guid.TryParse(body.ParentAreaId, out var p)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator obszaru nadrzędnego."); return; }
             parent = p;
         }
         if (parent == id) { await Fail(ctx, StatusCodes.Status409Conflict, "Obszar nie może leżeć w sobie."); return; }

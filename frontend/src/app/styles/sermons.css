@@ -110,7 +110,9 @@ span.lib-mark-time { cursor: default; color: var(--wk-muted); }
 }
 
 .lib-tree-layout { display: grid; gap: var(--wk-space-4); align-items: start; }
-@container (min-width: 44rem) { .lib-tree-layout { grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr); } }
+@container (min-width: 44rem) {
+  .lib-tree-layout { grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr); }
+}
 .lib-tree { display: grid; gap: var(--wk-space-2); font-family: var(--wk-font); font-size: var(--wk-text-sm); }
 .lib-tree-tabs { display: flex; flex-wrap: wrap; gap: var(--wk-space-1); }
 .lib-tree-tabs .lib-chip { cursor: pointer; }
@@ -141,7 +143,6 @@ span.lib-twist { cursor: default; }
 .lib-plan-text { box-sizing: border-box; font: inherit; width: 100%; resize: none; overflow: hidden; padding: 0.375rem 0.5rem; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-xs); background: var(--wk-surface); color: var(--wk-ink); line-height: 1.5; }
 .lib-plan-edit-row.is-d0 .lib-plan-text { font-weight: 600; }
 .lib-plan-text:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 1px; }
-.lib-plan-comments { display: flex; flex-wrap: wrap; gap: var(--wk-space-1) var(--wk-space-3); margin: 0; font-size: var(--wk-text-xs); color: var(--wk-muted); }
 .lib-plan-keys { font-size: var(--wk-text-xs); color: var(--wk-muted); }
 .lib-plan-paste { box-sizing: border-box; font: inherit; width: 100%; padding: 0.5rem; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-xs); background: var(--wk-surface); color: var(--wk-ink); }
 @container (max-width: 34rem) {
@@ -188,10 +189,4 @@ span.lib-twist { cursor: default; }
 
 /* -- Themen Achse für Achse; der Baum der Themen in der Bibliothek -- */
 
-.lib-aspect-pick { display: grid; gap: var(--wk-space-2); }
-.lib-aspect-row { display: grid; gap: 0.125rem; }
-.lib-aspect-name { font-size: var(--wk-text-xs); font-weight: 600; letter-spacing: 0.04em; color: var(--wk-muted); }
-.lib-topic-row.is-d1 .lib-row { padding-left: 1.5rem; }
-.lib-topic-row.is-d2 .lib-row { padding-left: 2.75rem; }
-.lib-topic-row.is-d3 .lib-row, .lib-topic-row.is-d4 .lib-row { padding-left: 4rem; }
 .lib-badge.is-aspect { background: var(--wk-accent-soft); color: var(--wk-accent); box-shadow: inset 0 0 0 1px var(--wk-accent); }

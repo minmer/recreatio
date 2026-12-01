@@ -51,7 +51,7 @@ function showNext(): void {
 }
 
 /** Die stehende Meldung schliessen (die nächste kommt kurz danach). */
-export function dismissToast(): void {
+function dismissToast(): void {
   if (timer !== null) { clearTimeout(timer); timer = null; }
   if (current === null) return;
   current = null;
@@ -78,11 +78,6 @@ export function pushToasts(list: readonly RewardToast[]): void {
   queue.push(...[...rest, ...merged].sort((a, b) => rank[a.kind] - rank[b.kind]));
   ensureHost();
   if (current === null) showNext();
-}
-
-/** Für Prüfungen: was gerade steht und wartet. */
-export function toastState(): { readonly current: RewardToast | null; readonly waiting: number } {
-  return { current, waiting: queue.length };
 }
 
 /* -- Der Ort am Rand ---------------------------------------------------------------------------------------------------- */

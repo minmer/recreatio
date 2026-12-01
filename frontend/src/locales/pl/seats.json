@@ -12,7 +12,6 @@
     "blocked": "Ten link jest zablokowany",
     "blockedText": "Było za dużo nieudanych prób potwierdzenia. Jeśli to Twój link, poproś kancelarię o nowy — ten już się nie otworzy.",
     "title": "Potwierdź, że to Ty",
-    "titleWho": "Potwierdź, że to Ty — {who}",
     "lead": "Ten link otwierasz po raz pierwszy. Żeby nikt przypadkowy — na przykład ktoś, do kogo SMS trafił pomyłkowo — nie zobaczył Twoich danych, podaj:",
     "hint": "Tak, jak w zgłoszeniu — wielkość liter i polskie znaki nie mają znaczenia. Wystarczy raz: potem ten link nie będzie już pytał.",
     "confirm": "Potwierdź",

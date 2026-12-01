@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { areaReader, type AreaReader } from '../areas/areaRead';
+import { t } from '../core/i18n';
 import { libraryNameWith, loadSeatEntries, loadSeatLibrary, type LibraryRow } from '../library/library';
 import { readOnlyStore, type LibraryStore } from '../library/libraryStore';
 import type { SeatView } from '../seats/seatContext';
@@ -25,7 +26,7 @@ import { useSources, type OpenSource, type SourceState } from './sources';
 import { CogitaLibrary } from './store';
 import type { CogitaCtx } from './ui';
 
-export interface SeatLibrary {
+interface SeatLibrary {
   /** `undefined`: wird geöffnet; `null`: dieser Platz liest sie nicht. */
   readonly lib: CogitaLibrary | null | undefined;
   readonly name: string;
@@ -36,7 +37,7 @@ export interface SeatLibrary {
 }
 
 /** Was ein Platz von einer Bibliothek liest: ihre Zeile (Bereich, Name) und ihre Hüllen — `null`: nicht lesbar. */
-export async function seatStore(token: string, libraryId: string, reader: AreaReader): Promise<{ row: LibraryRow; store: LibraryStore } | null> {
+async function seatStore(token: string, libraryId: string, reader: AreaReader): Promise<{ row: LibraryRow; store: LibraryStore } | null> {
   const row = await loadSeatLibrary(token, libraryId).catch(() => null);
   if (row === null) return null;
   const keys = async (area: string, epochs: readonly number[]) => {
@@ -56,7 +57,7 @@ export async function seatStore(token: string, libraryId: string, reader: AreaRe
 export function useSeatLibrary(seat: SeatView, libraryId: string): SeatLibrary {
   const reader = useMemo(() => areaReader(null), []);
   const [lib, setLib] = useState<CogitaLibrary | null | undefined>(undefined);
-  const [name, setName] = useState('Baza wiedzy');
+  const [name, setName] = useState(t('aiAccess.part.knowledge'));
   const [areaId, setAreaId] = useState<string | null>(null);
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -68,12 +69,14 @@ export function useSeatLibrary(seat: SeatView, libraryId: string): SeatLibrary {
       try {
         const opened = await seatStore(seat.token, libraryId, reader);
         if (opened === null) { if (alive) setLib(null); return; }
+        /* Schon aufgeräumt: kein Abonnement mehr, das niemand beendet. */
+        if (!alive) return;
         const { row, store } = opened;
         off = store.subscribe(() => setTick((n) => n + 1));
         const nameKey = await reader.key(row.areaId, row.epoch);
         const made = new CogitaLibrary(store, false);
         made.python = runPython;
-        const named = nameKey === undefined ? 'Baza wiedzy' : await libraryNameWith(nameKey, row);
+        const named = nameKey === undefined ? t('aiAccess.part.knowledge') : await libraryNameWith(nameKey, row);
         if (!alive) return;
         setName(named);
         setAreaId(row.areaId);

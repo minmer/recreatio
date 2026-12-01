@@ -17,7 +17,7 @@
   height: 1.9rem;
   padding: 0;
   border: 1px solid var(--wk-line);
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   background: var(--wk-surface);
   color: var(--wk-muted);
   cursor: pointer;
@@ -28,8 +28,12 @@
 .wk-card-full:focus-visible { opacity: 1; }
 .wk-card-full:hover { color: var(--wk-accent); border-color: var(--wk-accent); }
 .wk-card-full:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
-@media (hover: none) { .wk-card-full { opacity: 0.9; } }
-@media (prefers-reduced-motion: reduce) { .wk-card-full { transition: none; } }
+@media (hover: none) {
+  .wk-card-full { opacity: 0.9; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk-card-full { transition: none; }
+}
 .wk-card.has-full > .wk-card-title { padding-right: 2rem; }
 /* 2026-10-17 — auch ohne Überschrift: die erste Zeile läuft nicht unter den Knopf (die Klausel eines Formulars stand darunter). */
 .wk-card.has-full > :first-child:not(.wk-card-title):not(.wk-card-full) { padding-right: 2rem; }
@@ -84,7 +88,7 @@
   padding: 0.125rem 0.375rem;
   border: 0;
   border-left: 3px solid hsl(var(--ev-h, 30) var(--ev-s) var(--ev-line-l));
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   background: hsl(var(--ev-h, 30) var(--ev-s) var(--ev-bg-l));
   color: hsl(var(--ev-h, 30) 35% var(--ev-ink-l));
   cursor: pointer;
@@ -146,7 +150,9 @@
 }
 .wk-cal2-pickcount { flex: 1 1 12rem; font-weight: 600; font-size: var(--wk-text-sm); }
 .wk-cal2-pickbar[aria-busy="true"] { opacity: 0.7; }
-@media (min-width: 64rem) { .wk-cal2-pickbar { bottom: var(--wk-space-3); } }
+@media (min-width: 64rem) {
+  .wk-cal2-pickbar { bottom: var(--wk-space-3); }
+}
 .wk-cal2-pickrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); }
 .wk-cal2-pickrow.is-clip { color: var(--wk-accent); }
 .wk-cal2-pickrow + .wk-cal2-pickrow { padding-top: var(--wk-space-2); border-top: 1px solid var(--wk-line); }
@@ -247,7 +253,9 @@
 }
 .wk-cal2-side:hover { color: var(--wk-accent); border-color: var(--wk-accent); background: var(--wk-accent-soft); }
 .wk-cal2-side:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 1px; }
-@media (max-width: 40rem) { .wk-cal2-side { width: 1.125rem; } }
+@media (max-width: 40rem) {
+  .wk-cal2-side { width: 1.125rem; }
+}
 
 /* Der Kopf eines Tages: wo Platz ist, „czwartek / 5 / listopada" statt „czw / 5". */
 .wk-cal2-dayhead { container-type: inline-size; }
@@ -277,7 +285,7 @@
 /* Tag und Woche: Kopf, Ganztägiges, und das Stundenraster, das in sich rollt. */
 .wk-cal2-grid {
   border: 1px solid var(--wk-line);
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   background: var(--wk-surface);
   overflow: hidden;
 }
@@ -359,7 +367,7 @@
 .wk-rail-bar {
   position: absolute;
   width: 3px;
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   background: hsl(var(--ev-h, 30) var(--ev-s) var(--ev-line-l));
   opacity: 0.45;
 }
@@ -483,8 +491,13 @@
 .wk-tb-skip:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 1px; }
 .wk-tb-skip-mark { display: none; }
 /* Schmal (sieben Tage nebeneinander): „pomiń" wird ein Zeichen, ganz schmal weicht auch der Stand dem Namen. */
-@container (max-width: 12rem) { .wk-tb-skip-word { display: none; } .wk-tb-skip-mark { display: inline; } }
-@container (max-width: 7rem) { .wk-tb-state { display: none; } }
+@container (max-width: 12rem) {
+  .wk-tb-skip-word { display: none; }
+  .wk-tb-skip-mark { display: inline; }
+}
+@container (max-width: 7rem) {
+  .wk-tb-state { display: none; }
+}
 @container (max-width: 9rem) {
   .wk-tb:not(.is-short) .wk-tb-in {
     grid-template-columns: auto auto;
@@ -588,7 +601,7 @@ button.wk-taskpill:hover { border-color: var(--wk-accent); color: var(--wk-ink);
   min-width: 0;
   padding: 0.25rem;
   border: 1px solid var(--wk-line);
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   background: var(--wk-surface);
   cursor: pointer;
 }
@@ -671,7 +684,7 @@ button.wk-cal2-listhead:hover { background: var(--wk-soft); color: var(--wk-ink)
 button.wk-cal2-listhead:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: -2px; }
 .wk-cal2-listhead .wk-taskpill { font-variant: normal; letter-spacing: normal; }
 
-@media (max-width: 640px) {
+@media (max-width: 40rem) {
   .wk-cal2-head, .wk-cal2-allday, .wk-cal2-body { grid-template-columns: 2.4rem repeat(var(--days), minmax(0, 1fr)); }
   .wk-cal2-cell { min-height: 3.6rem; }
   .wk-cal2-cell .wk-ev .wk-ev-time { display: none; }
@@ -680,8 +693,8 @@ button.wk-cal2-listhead:focus-visible { outline: 2px solid var(--wk-accent); out
 
 /* Das Formular eines Termins oder einer Aufgabe. */
 .wk-ev-form { display: grid; gap: 0.5rem; }
-.wk-ev-when-row, .wk-ev-repeat { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: flex-end; }
-.wk-ev-when-row .wk-field, .wk-ev-repeat .wk-field { margin: 0; }
+.wk-ev-when-row { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: flex-end; }
+.wk-ev-when-row .wk-field { margin: 0; }
 .wk-ev-every input { width: 5rem; }
 .wk-ev-scope { justify-self: start; }
 .wk-ev-delete { margin-left: auto; }
@@ -755,8 +768,7 @@ button.wk-cal2-listhead:focus-visible { outline: 2px solid var(--wk-accent); out
   /* Auf dem Telefon: der Tag in einer Zeile, darunter von–bis. */
   .wk-ev-times > input[type="date"]:first-child { flex-basis: 100%; }
   .wk-ev-adds { padding-left: 0; }
-  .wk-ev-add { min-height: 2.25rem; }
-  .wk-ev-cal { min-height: 2.25rem; }
+  .wk-ev-add, .wk-ev-cal { min-height: 2.25rem; }
 }
 .wk-days { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .wk-day-chip {
@@ -787,7 +799,7 @@ button.wk-cal2-listhead:focus-visible { outline: 2px solid var(--wk-accent); out
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--wk-line);
   border-left: 4px solid hsl(var(--ev-h, 30) var(--ev-s) var(--ev-line-l));
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   background: var(--wk-surface);
 }
 .wk-task.is-open { box-shadow: inset 0 0 0 1px var(--wk-accent); }
@@ -802,7 +814,7 @@ button.wk-cal2-listhead:focus-visible { outline: 2px solid var(--wk-accent); out
   font-size: var(--wk-text-md);
   font-weight: 700;
   border: 2px solid hsl(var(--ev-h, 30) var(--ev-s) var(--ev-line-l));
-  border-radius: 6px;
+  border-radius: var(--wk-radius-sm);
   background: var(--wk-surface);
   color: var(--wk-on-accent);
   cursor: pointer;
@@ -851,30 +863,10 @@ button.wk-cal2-listhead:focus-visible { outline: 2px solid var(--wk-accent); out
 .wk-task.is-urge-overdue { border-left-color: var(--wk-danger); }
 .wk-task.is-late .wk-task-fill { background: var(--wk-danger); }
 
-@media (max-width: 640px) {
+@media (max-width: 40rem) {
   .wk-task { flex-wrap: wrap; }
   .wk-task-badge { order: 3; margin-left: 2.5rem; }
 }
-
-/* -- „Ostatnio" ----------------------------------------------------------------------- */
-
-.wk-recent { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin: 0.25rem 0 0.75rem; }
-.wk-recent-label { font-size: var(--wk-text-xs); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--wk-muted); }
-.wk-recent-chip {
-  font-size: var(--wk-text-sm);
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--wk-line);
-  border-radius: 999px;
-  background: var(--wk-surface);
-  color: var(--wk-ink);
-  text-decoration: none;
-  max-width: 22rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.wk-recent-chip:hover { border-color: var(--wk-accent); color: var(--wk-accent); }
-.wk-recent-chip:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
 
 /* -- Das Menü über der Seite --------------------------------------------------------- */
 
@@ -899,7 +891,7 @@ button.wk-cal2-listhead:focus-visible { outline: 2px solid var(--wk-accent); out
   font-weight: 600;
   padding: 0.375rem 0.75rem;
   border: 1px solid var(--wk-line);
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   background: var(--wk-surface);
   color: var(--wk-ink);
   cursor: pointer;
@@ -908,7 +900,7 @@ button.wk-cal2-listhead:focus-visible { outline: 2px solid var(--wk-accent); out
 .wk-sitemenu > .wk-sitemenu-list {
   padding: 0.25rem;
   border: 1px solid var(--wk-line);
-  border-radius: 6px;
+  border-radius: var(--wk-radius-sm);
   background: var(--wk-surface);
 }
 .wk-sitemenu-item { position: relative; }
@@ -921,7 +913,7 @@ button.wk-cal2-listhead:focus-visible { outline: 2px solid var(--wk-accent); out
   font-weight: 600;
   padding: 0.5rem 0.75rem;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   background: none;
   color: var(--wk-ink);
   text-decoration: none;
@@ -946,7 +938,7 @@ button.wk-cal2-listhead:focus-visible { outline: 2px solid var(--wk-accent); out
   font-size: var(--wk-text-xs);
   padding: 0.5rem 0.375rem;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   background: none;
   color: var(--wk-muted);
   cursor: pointer;
@@ -961,14 +953,14 @@ button.wk-cal2-listhead:focus-visible { outline: 2px solid var(--wk-accent); out
   min-width: 13rem;
   padding: 0.25rem;
   border: 1px solid var(--wk-line);
-  border-radius: 6px;
+  border-radius: var(--wk-radius-sm);
   background: var(--wk-surface);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
 }
 .wk-sitemenu-list.is-sub .wk-sitemenu-item.is-expanded > .wk-sitemenu-list.is-sub { top: 0; left: 100%; }
 .wk-sitemenu-list.is-sub .wk-sitemenu-link { width: 100%; font-weight: 500; }
 
-@media (max-width: 640px) {
+@media (max-width: 40rem) {
   .wk-sitemenu-toggle { display: inline-flex; gap: 0.375rem; }
   .wk-sitemenu > .wk-sitemenu-list { display: none; margin-top: 0.375rem; }
   .wk-sitemenu.is-open > .wk-sitemenu-list { display: grid; }
@@ -998,7 +990,7 @@ button.wk-cal2-listhead:focus-visible { outline: 2px solid var(--wk-accent); out
   padding: 0.5rem 0.75rem;
   border-left: 3px solid var(--wk-line);
   background: var(--wk-soft);
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
 }
 .wk-menued-source > .wk-note, .wk-menued-source > .wk-hint { margin: 0; }
 .wk-menued-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
@@ -1011,7 +1003,7 @@ button.wk-cal2-listhead:focus-visible { outline: 2px solid var(--wk-accent); out
   width: 1.9rem;
   height: 1.9rem;
   border: 1px solid var(--wk-line);
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   background: var(--wk-surface);
   color: var(--wk-ink);
   cursor: pointer;

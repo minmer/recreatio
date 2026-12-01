@@ -19,7 +19,7 @@ export interface ReplyTarget {
   readonly author: string;
 }
 
-export interface EditTarget {
+interface EditTarget {
   readonly id: string;
   readonly text: string;
 }
@@ -142,7 +142,7 @@ function useRecorder(onOverflow: (file: File) => void) {
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-function FileChip({ file, busy, onRemove }: { file: File; busy: boolean; onRemove: () => void }) {
+function FileChip({ file, onRemove }: { file: File; onRemove: () => void }) {
   const t = useT();
   const [thumb, setThumb] = useState<string | null>(null);
   useEffect(() => {
@@ -156,7 +156,7 @@ function FileChip({ file, busy, onRemove }: { file: File; busy: boolean; onRemov
     <span className="ch-file-chip">
       {thumb !== null ? <img src={thumb} alt="" /> : <span className="ch-file-ic"><Icon name={file.type.startsWith('audio/') ? 'music' : 'file'} /></span>}
       <span className="ch-file-text"><span className="ch-file-name">{name}</span><small>{sizeOf(file.size)}</small></span>
-      <button type="button" className="ch-icon-btn is-small" aria-label={t('chat.compose.removeFile', { name })} disabled={busy} onClick={onRemove}><Icon name="x" /></button>
+      <button type="button" className="ch-icon-btn is-small" aria-label={t('chat.compose.removeFile', { name })} onClick={onRemove}><Icon name="x" /></button>
     </span>
   );
 }
@@ -247,6 +247,7 @@ export const Composer = forwardRef<ComposerHandle, {
   const lastTyping = useRef(0);
   const hold = useRef<number | undefined>(undefined);
   const held = useRef(false);
+  useEffect(() => () => window.clearTimeout(hold.current), []);
 
   /* Wie viele Fotos gerade verkleinert werden — so lange wartet „Wyślij". */
   const [preparing, setPreparing] = useState(0);
@@ -495,7 +496,7 @@ export const Composer = forwardRef<ComposerHandle, {
       {files.length > 0 && editing === null && (
         <div className="ch-files">
           {files.map((file, i) => (
-            <FileChip key={`${file.name}-${i}`} file={file} busy={false} onRemove={() => setFiles((was) => was.filter((_, j) => j !== i))} />
+            <FileChip key={`${file.name}-${i}`} file={file} onRemove={() => setFiles((was) => was.filter((_, j) => j !== i))} />
           ))}
         </div>
       )}

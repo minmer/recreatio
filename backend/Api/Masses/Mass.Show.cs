@@ -108,7 +108,7 @@ public static partial class Mass
         {
             if (!Guid.TryParse(calendar, out var wanted))
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung kalendarza.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator kalendarza.");
                 return;
             }
             only = wanted;
@@ -180,7 +180,7 @@ public static partial class Mass
         }
 
         var itemIds = rows.Select(r => r.Id).ToList();
-        var exceptions = await ExceptionsAsync(connection, itemIds, ctx.RequestAborted);
+        var exceptions = await Calendar.ExceptionsAsync(connection, itemIds, ctx.RequestAborted);
         var intentions = await IntentionsAsync(
             connection, itemIds, since, till, office, ctx.RequestAborted);
 

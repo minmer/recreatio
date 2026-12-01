@@ -18,9 +18,10 @@ import type { Me } from '../core/me';
 import { WorkspaceError } from '../core/session';
 import { JsonPanel, type JsonPreview } from '../ui/JsonPanel';
 import type { CalendarRow } from './calendar';
-import { CALENDAR_FORMAT, CALENDAR_JSON, dayOf, docNeeds, docProblem, infoOf, planCalendar, type CalendarState } from './calendarJson';
+import { CALENDAR_FORMAT, CALENDAR_JSON, docNeeds, docProblem, infoOf, planCalendar, type CalendarState } from './calendarJson';
 import { exportCalendarRange, loadDocState, runCalendarImport, type ExportChoice } from './calendarJsonRun';
 import { MessageList } from '../ui/MessageList';
+import { keyOf } from '../core/dayMath';
 
 type Choice = ExportChoice['kind'];
 
@@ -38,7 +39,7 @@ const slug = (text: string, fallback: string): string => text.toLowerCase().norm
 
 const inYear = (): string => {
   const now = new Date();
-  return dayOf(new Date(now.getFullYear() + 1, now.getMonth(), now.getDate()));
+  return keyOf(new Date(now.getFullYear() + 1, now.getMonth(), now.getDate()));
 };
 
 export function CalendarJsonSection({ me, areas, calendar, writer, onChanged, open = false }: {
@@ -55,7 +56,7 @@ export function CalendarJsonSection({ me, areas, calendar, writer, onChanged, op
   const personal = areas.find((a) => a.personal === true)?.areaId ?? null;
   const info = useMemo(() => infoOf(calendar, personal), [calendar, personal]);
   const [choice, setChoice] = useState<Choice>('year');
-  const [from, setFrom] = useState(() => dayOf(new Date()));
+  const [from, setFrom] = useState(() => keyOf(new Date()));
   const [to, setTo] = useState(inYear);
   const [notes, setNotes] = useState<readonly string[]>([]);
   /* Der Kalender, wie ihn die Vorschau eines Dokuments braucht — je Bedarf (`docNeeds`) einmal geholt. */

@@ -19,7 +19,9 @@
  * </code>
  */
 
+import { isObject } from '../../core/jsonKit';
 import { register, type LearnerContext } from './wmConditions';
+import { fnv1a } from './wmLayout';
 import type { WmCondition, World } from './wmTypes';
 
 export const DAY = 24 * 60 * 60 * 1000;
@@ -52,7 +54,7 @@ export interface LevelsSetup {
 }
 
 /** Die Vorgabe der Stufen (spec §7.1: 75 % beliebig; 85 % eine Korrektur; 95 % erster Versuch …) — ohne Abstand zwischen ihnen. */
-export const RULE_TABLE: readonly LevelRule[] = [
+const RULE_TABLE: readonly LevelRule[] = [
   { pct: 75, attempts: 'any' },
   { pct: 85, attempts: 'one' },
   { pct: 95, attempts: 'first' },
@@ -61,7 +63,7 @@ export const RULE_TABLE: readonly LevelRule[] = [
 ];
 export const defaultRules = (levels: number): LevelRule[] => RULE_TABLE.slice(0, Math.max(0, Math.min(MAX_LEVELS, levels)));
 
-export const DEFAULT_PILLAR = 1;
+const DEFAULT_PILLAR = 1;
 export const PILLAR_MIN = 0.4;
 
 export const DEFAULT_SETUP: LevelsSetup = { levels: 0, rules: [], knownShare: 1, pillarWidth: DEFAULT_PILLAR, locked: false };
@@ -73,7 +75,6 @@ export const DEFAULT_SETUP: LevelsSetup = { levels: 0, rules: [], knownShare: 1,
  */
 export const RECOMMENDED_LEVELS = { levels: 2, rules: [{ pct: 75, attempts: 'any' }, { pct: 90, attempts: 'one' }], knownShare: 1, openAt: 1 } as const;
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
@@ -109,11 +110,11 @@ export const levelsSetupDoc = (s: LevelsSetup): Record<string, unknown> => ({
 
 /* -- Die eigene Einstellung des Lernenden, in seinen Werten (nur Zahlen) ---------------------------------------------- */
 
-export const OWN_LEVELS = '~world.levels';
-export const OWN_PILLAR = '~world.pillar';
+const OWN_LEVELS = '~world.levels';
+const OWN_PILLAR = '~world.pillar';
 const ownKey = (i: number, what: 'pct' | 'attempts') => `~world.l${i + 1}.${what}`;
 
-export interface OwnWorld {
+interface OwnWorld {
   readonly levels?: number;
   readonly rules?: readonly LevelRule[];
   readonly pillarWidth?: number;
@@ -280,7 +281,7 @@ export function runUnlock(world: World, place: string): WmCondition {
   return { type: 'and', items: needs.map((n) => ({ type: 'conquered', of: n })) };
 }
 
-export type RunGate =
+type RunGate =
   | { readonly kind: 'none' }
   | { readonly kind: 'conquered' }
   | { readonly kind: 'ready'; readonly level: number }
@@ -325,9 +326,7 @@ export interface RunSession {
 
 /** Gemischt mit Samen (dieselbe Kennung, dieselbe Reihenfolge — nach Neuladen geht es gleich weiter). */
 export function shuffled<T>(list: readonly T[], seed: string): T[] {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < seed.length; i += 1) { h ^= seed.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-  let a = h >>> 0;
+  let a = fnv1a(seed);
   const rnd = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const out = list.slice();
   for (let i = out.length - 1; i > 0; i -= 1) { const j = Math.floor(rnd() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }

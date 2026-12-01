@@ -10,22 +10,24 @@
 .lib-scan-btn { white-space: nowrap; display: inline-flex; align-items: center; gap: 0.5rem; }
 /* Ein kleiner Strichcode aus Streifen — kein Bild, folgt der Farbe des Knopfes. */
 .lib-scan-icon {
-  display: inline-block; width: 1.05rem; height: 0.8rem;
+  display: inline-block;
+  width: 1.05rem;
+  height: 0.8rem;
   background: repeating-linear-gradient(90deg, currentColor 0 1.5px, transparent 1.5px 3px, currentColor 3px 4px, transparent 4px 6px);
 }
 
-.lib-found { position: relative; display: grid; gap: 0.5rem; margin-top: 0.5rem; padding: 0.75rem 1rem; border: 1px solid var(--wk-line); border-radius: 6px; background: var(--wk-surface); }
+.lib-found { position: relative; display: grid; gap: 0.5rem; margin-top: 0.5rem; padding: 0.75rem 1rem; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); }
 .lib-found p { margin: 0; }
 .lib-found-x { justify-self: end; }
 
 .lib-catalog { display: grid; gap: 0.5rem; }
 .lib-catalog p { margin: 0; }
 .lib-catalog-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.375rem; }
-.lib-catalog-list label { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.5rem 0.75rem; border: 1px solid var(--wk-line); border-radius: 6px; cursor: pointer; }
+.lib-catalog-list label { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.5rem 0.75rem; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); cursor: pointer; }
 .lib-catalog-list label.is-on { border-color: var(--wk-accent); background: var(--wk-soft); }
 .lib-catalog-list input[type="radio"] { flex: none; width: auto; margin: 0.25rem 0 0; padding: 0; }
 .lib-catalog-book { display: grid; gap: 0.125rem; min-width: 0; overflow-wrap: anywhere; }
-.lib-catalog-plan { display: grid; gap: 0.25rem; padding: 0.5rem 0.75rem; border-radius: 4px; background: var(--wk-soft); }
+.lib-catalog-plan { display: grid; gap: 0.25rem; padding: 0.5rem 0.75rem; border-radius: var(--wk-radius-xs); background: var(--wk-soft); }
 
 /* Ein Feld mit Knöpfen darunter macht seine Zeile höher — die Nachbarn bleiben oben und so hoch wie sonst. */
 .lib-fields { align-items: start; }
@@ -47,8 +49,13 @@
 .scan-view::after { content: ""; position: absolute; inset: 30% 8%; border: 2px solid rgba(255, 255, 255, 0.75); border-radius: 6px; pointer-events: none; }
 .scan-view.is-denied::after, .scan-view.is-none::after, .scan-view.is-starting::after { display: none; }
 .scan-line { position: absolute; left: 10%; right: 10%; top: 50%; height: 2px; background: #e5484d; box-shadow: 0 0 8px #e5484d; animation: scan-sweep 1.6s ease-in-out infinite alternate; }
-@keyframes scan-sweep { from { transform: translateY(-1.6rem); } to { transform: translateY(1.6rem); } }
-@media (prefers-reduced-motion: reduce) { .scan-line { animation: none; } }
+@keyframes scan-sweep {
+  from { transform: translateY(-1.6rem); }
+  to { transform: translateY(1.6rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan-line { animation: none; }
+}
 .scan-say { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; text-align: center; color: #f3efe7; }
 .scan-view.is-denied .scan-say, .scan-view.is-none .scan-say { position: static; }
 .scan-photo { cursor: pointer; }
@@ -70,13 +77,12 @@
 .lib-quick-quote textarea { font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif; }
 .lib-quick-quote .wk-actions, .lib-quick-quote .wk-error { grid-column: 1 / -1; margin: 0; }
 
-.lib-intake { display: grid; gap: 1rem; padding: 1rem; border: 1px solid var(--wk-line); border-radius: 6px; background: var(--wk-surface); min-width: 0; }
+.lib-intake { display: grid; gap: 1rem; padding: 1rem; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); min-width: 0; }
 .lib-intake p { margin: 0; }
 .lib-intake-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
 .lib-intake-head .wk-h3 { margin: 0; font-size: var(--wk-text-md); }
 .lib-intake-step { display: grid; gap: 0.5rem; padding-top: 0.75rem; border-top: 1px dashed var(--wk-line); min-width: 0; }
 .lib-intake-step .wk-json-h { margin: 0; }
-
 
 .lib-mode { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
 .lib-mode legend { padding: 0; margin-bottom: 0.25rem; font-size: var(--wk-text-sm); color: var(--wk-muted); }
@@ -84,14 +90,21 @@
 .lib-prompt { max-height: 18rem; }
 
 .lib-review { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
-.lib-review > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.5rem; align-items: start; padding: 0.75rem; border: 1px solid var(--wk-line); border-radius: 6px; background: var(--wk-surface); }
+.lib-review > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.5rem; align-items: start; padding: 0.75rem; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); }
 .lib-review > li.is-off { opacity: 0.55; }
 .lib-review > li.is-unsure { border-left: 3px solid var(--wk-accent); }
 .lib-review-keep { padding-top: 0.25rem; }
 .lib-review-keep input { width: 1.05rem; height: 1.05rem; }
 .lib-review-body { display: grid; gap: 0.375rem; min-width: 0; }
 .lib-review-body textarea, .lib-review-body input {
-  font: inherit; width: 100%; box-sizing: border-box; padding: 0.375rem 0.5rem; border: 1px solid var(--wk-line); border-radius: 4px; background: var(--wk-surface); color: var(--wk-ink);
+  font: inherit;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--wk-line);
+  border-radius: var(--wk-radius-xs);
+  background: var(--wk-surface);
+  color: var(--wk-ink);
 }
 .lib-review-body textarea { font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif; line-height: 1.5; resize: vertical; }
 .lib-review-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; }

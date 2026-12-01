@@ -65,16 +65,13 @@ export function followPlan(prev: Timetable | null, plan: Plan, replanned = false
   return { target: plan.target, done: [...prev.done, ...newly], upcoming: plan.steps, cards: plan.cards, route: plan.route };
 }
 
-/** Wie viele kommende Schritte das Fenster zeigt (der jetzige und 4 danach). */
-export const WINDOW_NEXT = 5;
-
 /** Wo ein Schritt beginnt: eine Fahrt am Anfang ihres Abschnitts, alles andere an seinem Ort. */
 export function stepPlace(step: PlanStep, lines: Lines): string {
   if (step.kind === 'travel') return lines.sections.get(step.section)?.from ?? HOME;
   return step.place;
 }
 
-export interface NavMarks {
+interface NavMarks {
   /** Die Fahrten im Fenster (kräftig). */
   readonly next: readonly string[];
   /** Spätere Fahrten (blass). */

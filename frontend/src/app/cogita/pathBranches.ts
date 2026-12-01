@@ -36,14 +36,15 @@ export interface BranchContext {
 const slidesOf = (f: Flow): readonly string[] => f.graph.nodes.filter((n) => n.type === 'show' || n.type === 'line' || n.type === 'expand' || n.type === 'opening' || n.type === 'scene').map((n) => n.id);
 
 /** Wie eine andere Erzählung als Zweig dasteht (ohne ihren Ort auf der Linie). */
-export function storyBranch(inner: Flow, ctx: BranchContext, passed: boolean): Omit<PathBranch, 'where'> {
+function storyBranch(inner: Flow, ctx: BranchContext, passed: boolean): Omit<PathBranch, 'where'> {
   const pos = ctx.position(inner.id);
   const slides = slidesOf(inner);
   const seen = new Set(pos?.visited ?? []);
   const started = pos !== undefined && ((pos.visited?.length ?? 0) > 1 || (pos.inside?.length ?? 0) > 0 || (pos.step !== '' && pos.step !== inner.start));
   const state: PathBranch['state'] = ctx.done(inner.id) ? 'done' : started ? 'progress' : passed ? 'skipped' : 'new';
   const cards = cardsInFlow(inner, ctx.card);
-  const known = ctx.marks === null ? 0 : cards.filter((c) => isKnown(c, ctx.marks!)).length;
+  const marks = ctx.marks;
+  const known = marks === null ? 0 : cards.filter((c) => isKnown(c, marks)).length;
   const sub = detoursIn(inner).flatMap((d) => {
     const f = d.flow === '' ? undefined : ctx.flowOf(d.flow);
     if (f === undefined || f.id === inner.id) return [];

@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import type { Ring } from '../core/keys';
 import { openDocs, type OpenedDoc, type PlanDef, type SchemeDef } from './scheme';
 
-export interface CalendarDocs {
+interface CalendarDocs {
   readonly schemes: readonly OpenedDoc<SchemeDef>[];
   readonly plans: readonly OpenedDoc<PlanDef>[];
 }

@@ -37,9 +37,9 @@ const named = (id: string, def: Omit<PlanDef, 'name' | 'says'>): PlanDef => Obje
   says: { get: () => t(`calendarApp.tpl.plan.${id}.says`), enumerable: true, configurable: true }
 }) as PlanDef;
 
-const node = (id: string, type: FlowNodeType, x: number, y: number, data: Record<string, unknown> = {}): FlowNode => ({ id, type, x, y, data });
-const edge = (from: string, to: string, out: FlowOut = 'out'): FlowEdge => ({ id: `${from}-${out}-${to}`, from, to, ...(out === 'out' ? {} : { out }) });
-const when = (test: Test) => ({ test });
+export const node = (id: string, type: FlowNodeType, x: number, y: number, data: Record<string, unknown> = {}): FlowNode => ({ id, type, x, y, data });
+export const edge = (from: string, to: string, out: FlowOut = 'out'): FlowEdge => ({ id: `${from}-${out}-${to}`, from, to, ...(out === 'out' ? {} : { out }) });
+export const when = (test: Test) => ({ test });
 
 const fixed = (month: number, day: number): DateRule => ({ r: 'fixed', month, day });
 const easter = (offset: number): DateRule => ({ r: 'easter', offset });
@@ -367,4 +367,3 @@ export const PLAN_TEMPLATES: readonly { readonly id: string; readonly def: PlanD
   }
 ];
 
-export const planTemplate = (id: string) => PLAN_TEMPLATES.find((t) => t.id === id);

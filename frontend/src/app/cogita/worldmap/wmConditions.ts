@@ -14,6 +14,7 @@
  * der Durchschnitt eines Themas.
  */
 
+import { isObject } from '../../core/jsonKit';
 import { compare, CONDITION_TYPES, holds, inBand, readCondition, KNOWNESS_BANDS, type CompareOp, type Condition, type Facts, type KnownessBand } from '../logic';
 import type { Lines, WmCondition, World } from './wmTypes';
 
@@ -64,7 +65,7 @@ export interface ConditionView {
   readonly action?: 'learn' | 'review' | 'story' | 'none';
 }
 
-export interface ConditionEvaluator {
+interface ConditionEvaluator {
   readonly type: string;
   readonly symbol: LockSymbol;
   /** Aus dem JSON lesen (sonst bleibt das Objekt, wie es ist). */
@@ -76,11 +77,10 @@ export interface ConditionEvaluator {
 }
 
 /** Die Kosten (§6.3). */
-export const COST_NEW = 4;
-export const COST_REVIEW = 1.5;
+const COST_NEW = 4;
+const COST_REVIEW = 1.5;
 
 const GATES = new Set(['and', 'or', 'not', 'xor']);
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const asCondition = (c: WmCondition): Condition => c as unknown as Condition;
 const sv = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
 
@@ -99,7 +99,7 @@ export function bandOf(knowness: number): CardBand {
 }
 
 /** Die Karten, auf die eine Kennung zeigt: ein Ort, ein Block, eine Frage, eine Karte, eine Einheit mit Linie, sonst was über sie fragt. */
-export function cardsOfId(id: string, world: World, lines: Lines): string[] {
+function cardsOfId(id: string, world: World, lines: Lines): string[] {
   const block = world.blocks.get(id);
   if (block !== undefined) return [...new Set(block.parts.flatMap((p) => world.places.get(p)?.cards ?? []))];
   const place = world.places.get(id);
@@ -112,7 +112,7 @@ export function cardsOfId(id: string, world: World, lines: Lines): string[] {
 }
 
 /** Was eine Linie einführt (alle ihre Abschnitte). */
-export function lineCards(line: string, lines: Lines): string[] {
+function lineCards(line: string, lines: Lines): string[] {
   const l = lines.lines.get(line);
   if (l === undefined) return [];
   const out = new Set<string>();
@@ -311,7 +311,7 @@ const REGISTRY = new Map<string, ConditionEvaluator>();
 /** Einen Typ anmelden (ein neuer überschreibt einen gleichnamigen). */
 export function register(ev: ConditionEvaluator): void { REGISTRY.set(ev.type, ev); }
 export function unregister(type: string): void { if (!BUILT_IN.has(type)) REGISTRY.delete(type); }
-export const evaluatorOf = (type: string): ConditionEvaluator => REGISTRY.get(type) ?? UNKNOWN;
+const evaluatorOf = (type: string): ConditionEvaluator => REGISTRY.get(type) ?? UNKNOWN;
 export const knownType = (type: string): boolean => REGISTRY.has(type) && type !== 'unknown';
 
 for (const ev of [KNOWNESS, STORY, FLOW, UNKNOWN, gate('and'), gate('or'), gate('not'), gate('xor'),

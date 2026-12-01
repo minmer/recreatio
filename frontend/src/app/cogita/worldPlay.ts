@@ -155,7 +155,7 @@ export function waveDelays(cells: readonly { readonly q: number; readonly r: num
  * 2026-11-05 (Prompt 17) — DIE PUNKTE IN DER LUFT, als kleiner Speicher: der Zähler oben liest ihn (`useSyncExternalStore`),
  * nur er zeichnet neu, wenn eine Zahl ankommt — nicht die ganze Landschaft (bei 5 000 Themen ein spürbarer Ruck).
  */
-export interface HoldStore {
+interface HoldStore {
   readonly get: () => number;
   readonly subscribe: (f: () => void) => () => void;
   /** Vor dem ersten Zeichnen setzen (ohne Meldung): der Zähler beginnt gleich beim alten Stand. */

@@ -22,7 +22,7 @@ import { cls, coarsePointer } from '../chat/ChatKit';
 import { useCrumbs } from '../shell/crumbTrail';
 import { viewPath } from '../routes';
 import { useRemembered } from '../core/prefs';
-import { fmtDate, useT } from '../core/i18n';
+import { useT } from '../core/i18n';
 import { WorkspaceError, type Who } from '../core/session';
 import { ask, toast } from '../ui/dialogs';
 import { Icon } from '../ui/icons';
@@ -32,13 +32,11 @@ import { DropVeil, usePageDrop } from './fileDrop';
 import { phoneHere } from './here';
 import { phoneShown } from './numbers';
 import { openPhone, type PhoneCtx } from './phoneContext';
-import { daysLabel, loadShares, unshare, type ShareEntry } from './share';
+import { daysLabel, loadShares, shareDay as day, shareDays, unshare, type ShareEntry } from './share';
 import { ShareConnections } from './ShareConnections';
 import { addFiles, copyText, dropSending, linesOf, retrySending, useShareQueue, watchShares, type Made, type Sending } from './shareQueue';
 import { SHARE_DAYS, SHARE_BIG_MAX, shareLink, sizeText } from './shareSeal';
 import './phone.css';
-
-const day = (at: string) => fmtDate(new Date(at), { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** Wie lange ein neuer Link gilt — dieselbe Wahl wie beim Anhang einer SMS. */
 const DAYS_PREF = 'sms.linkDays';
@@ -49,7 +47,7 @@ export function SharesView({ who }: { who: Who }) {
   const [list, setList] = useState<readonly ShareEntry[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [daysText, setDaysText] = useRemembered(DAYS_PREF, '30');
-  const days = (SHARE_DAYS as readonly number[]).includes(Number(daysText)) ? Number(daysText) : 30;
+  const days = shareDays(daysText);
   const { queue, made } = useShareQueue();
   useCrumbs([{ label: t('phoneShare.view.title'), href: null }]);
   useEffect(() => watchShares(), []);
@@ -144,8 +142,6 @@ export function SharesView({ who }: { who: Who }) {
     </>
   );
 }
-
-export default SharesView;
 
 /** Ein Link der Liste — ein neuer zeigt ihn ganz (zum Ansehen und Markieren). */
 function ShareRow({ entry: s, fresh, onRemove }: { entry: ShareEntry; fresh: boolean; onRemove: () => void }) {

@@ -118,36 +118,39 @@ function GpxLoader({ config, onChange }: { config: MapConfig; onChange: (next: M
     setFailed(null);
     setSummary(null);
 
-    const added: MapTrack[] = [];
-    const pins = [...config.points];
-    const failures: string[] = [];
+    /* Auch wenn beim Einlesen etwas wirft: der Knopf bleibt nicht gesperrt. */
+    try {
+      const added: MapTrack[] = [];
+      const pins = [...config.points];
+      const failures: string[] = [];
 
-    for (const file of Array.from(files)) {
-      try {
-        const parsed = parseGpx(await file.text());
-        if (parsed.track.length >= 2) added.push({ name: parsed.name ?? file.name.replace(/\.gpx$/i, ''), color: null, points: parsed.track });
-        for (const waypoint of parsed.waypoints) pins.push({ label: waypoint.label, lat: waypoint.lat, lon: waypoint.lon, detail: null, isStop: false });
-      } catch (e) {
-        failures.push(`${file.name}: ${e instanceof Error ? e.message : t('moduleContent.map.loadFailed')}`);
+      for (const file of Array.from(files)) {
+        try {
+          const parsed = parseGpx(await file.text());
+          if (parsed.track.length >= 2) added.push({ name: parsed.name ?? file.name.replace(/\.gpx$/i, ''), color: null, points: parsed.track });
+          for (const waypoint of parsed.waypoints) pins.push({ label: waypoint.label, lat: waypoint.lat, lon: waypoint.lon, detail: null, isStop: false });
+        } catch (e) {
+          failures.push(`${file.name}: ${e instanceof Error ? e.message : t('moduleContent.map.loadFailed')}`);
+        }
       }
-    }
 
-    if (added.length > 0 || pins.length !== config.points.length) {
-      /* Alle Strecken teilen sich ein Budget an Punkten — mit jeder neuen werden alle etwas gröber. */
-      const tracks = [...config.tracks, ...added];
-      const each = Math.max(60, Math.min(600, Math.floor(POINT_BUDGET / Math.max(1, tracks.length))));
-      onChange({ ...config, tracks: tracks.map((track) => ({ ...track, points: simplifyTrack(track.points, each) })), points: pins, showTrack: true });
-    }
+      if (added.length > 0 || pins.length !== config.points.length) {
+        /* Alle Strecken teilen sich ein Budget an Punkten — mit jeder neuen werden alle etwas gröber. */
+        const tracks = [...config.tracks, ...added];
+        const each = Math.max(60, Math.min(600, Math.floor(POINT_BUDGET / Math.max(1, tracks.length))));
+        onChange({ ...config, tracks: tracks.map((track) => ({ ...track, points: simplifyTrack(track.points, each) })), points: pins, showTrack: true });
+      }
 
-    const newPins = pins.length - config.points.length;
-    if (added.length > 0 || newPins > 0) {
-      const tracks = t('moduleContent.map.n.tracksAcc', { count: added.length });
-      setSummary(newPins > 0 ? t('moduleContent.map.addedWithPoints', { tracks, points: t('moduleContent.map.n.points', { count: newPins }) }) : t('moduleContent.map.added', { tracks }));
+      const newPins = pins.length - config.points.length;
+      if (added.length > 0 || newPins > 0) {
+        const tracks = t('moduleContent.map.n.tracksAcc', { count: added.length });
+        setSummary(newPins > 0 ? t('moduleContent.map.addedWithPoints', { tracks, points: t('moduleContent.map.n.points', { count: newPins }) }) : t('moduleContent.map.added', { tracks }));
+      }
+      if (failures.length > 0) setFailed(failures.join(' · '));
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = '';
     }
-    if (failures.length > 0) setFailed(failures.join(' · '));
-
-    setBusy(false);
-    if (input.current) input.current.value = '';
   };
 
   const move = (index: number, direction: -1 | 1) => {

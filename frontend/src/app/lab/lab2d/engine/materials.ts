@@ -35,7 +35,7 @@ interface LiquidEntry {
 }
 
 /** Die Gestalt von materials.json (die Stoffe mit allem, was die Engine liest; H₂O, N₂, O₂ zuerst, dann weitere Flüssigkeiten). */
-export interface MaterialsFile {
+interface MaterialsFile {
   readonly sources: Readonly<Record<string, string>>;
   readonly ambient: { readonly p: V; readonly T: V; readonly rh: V; readonly air: { readonly N2: V; readonly O2: V }; readonly hExt: V };
   readonly species: readonly [
@@ -76,7 +76,7 @@ export interface MaterialsFile {
  * Debye–Hückel-Steigung, Dichte und c_p der Lösung nach Laliberté,
  * Löslichkeit, Lösungsenthalpie und der Kristall.
  */
-export interface SoluteEntry {
+interface SoluteEntry {
   readonly id: string; readonly solvent: string;
   readonly molarMass: V; readonly ions: V;
   readonly pitzer: { readonly b0: { readonly a: readonly number[] }; readonly b1: { readonly a: readonly number[] }; readonly c: { readonly a: readonly number[] }; readonly b: V; readonly alpha: V };
@@ -113,15 +113,12 @@ MOLAR[N2] = nitrogen.molarMass.v;
 MOLAR[O2] = oxygen.molarMass.v;
 MOLAR[H2O] = water.molarMass.v;
 
-/* Die Namen der Gase stehen in den Sprachdateien (lab2d.species.<id>), nicht hier. */
-export const GAS_FORMULA: readonly string[] = ['N₂', 'O₂', 'H₂O'];
-
 const CP_N2 = nitrogen.gas.cp.v;
 const CP_O2 = oxygen.gas.cp.v;
 const [CPV0, CPV1, CPV_T] = water.vapour.cp.linear;
 
 /** c_p der Gasart k bei T (J/(kg·K)): N₂, O₂ konstant (Incropera A.4, 300 K), Dampf linear (JANAF). */
-export function cpGas(k: number, T: number): number {
+function cpGas(k: number, T: number): number {
   if (k === H2O) return CPV0 + CPV1 * (T - CPV_T);
   return k === N2 ? CP_N2 : k === O2 ? CP_O2 : 0;
 }
@@ -186,15 +183,6 @@ export function rhoL(T: number): number {
   return (KELL[0] + t * (KELL[1] + t * (KELL[2] + t * (KELL[3] + t * (KELL[4] + t * KELL[5]))))) / (1 + KELL[6] * t);
 }
 
-/** dρ_l/dT (kg/(m³·K)) — die Ableitung der Kell-Formel. */
-export function dRhoLdT(T: number): number {
-  const t = T - T0;
-  const num = KELL[0] + t * (KELL[1] + t * (KELL[2] + t * (KELL[3] + t * (KELL[4] + t * KELL[5]))));
-  const dnum = KELL[1] + t * (2 * KELL[2] + t * (3 * KELL[3] + t * (4 * KELL[4] + t * 5 * KELL[5])));
-  const den = 1 + KELL[6] * t;
-  return (dnum * den - num * KELL[6]) / (den * den);
-}
-
 const KL = water.liquid.k.poly;
 /** Wärmeleitfähigkeit des flüssigen Wassers (W/(m·K)) — IAPWS R15-11, gesättigt, quadratisch in °C (0–150 °C). */
 export function kL(T: number): number {
@@ -219,7 +207,7 @@ export function sigma(T: number): number {
 /* -- Wasserdampf und Phasenwechsel --------------------------------------------------------------- */
 
 /** h_lv bei 100 °C (J/kg) — NIST (IAPWS-95). Anker der Schliessung. */
-export const HLV100 = water.saturation.hlv100.v;
+const HLV100 = water.saturation.hlv100.v;
 const T100 = T0 + 100;
 const HV100 = hL(T100) + HLV100;
 const KV = water.vapour.k.v;
@@ -230,13 +218,6 @@ export function hV(T: number): number {
   const a = T - CPV_T;
   const b = T100 - CPV_T;
   return HV100 + CPV0 * (T - T100) + 0.5 * CPV1 * (a * a - b * b);
-}
-
-/** Die Umkehrung von hV (Newton; c_p,v ändert sich kaum). */
-export function tFromHV(h: number): number {
-  let T = T100 + (h - HV100) / CPV0;
-  for (let k = 0; k < 3; k += 1) T -= (hV(T) - h) / cpGas(H2O, T);
-  return T;
 }
 
 /** Verdampfungswärme h_v(T) − h_l(T) (J/kg) — Kirchhoff aus der Schliessung. */
@@ -282,20 +263,6 @@ const MU_N2 = table((T) => sutherland(MN, T));
 const MU_O2 = table((T) => sutherland(MO, T));
 const D_V = table((T) => DV.D0.v * Math.pow(T / DV.T0.v, DV.exponent.v));
 
-/** Wärmeleitfähigkeit der Gasart k (W/(m·K)): N₂, O₂ als Potenzgesetz (Incropera A.4), Dampf konstant (NIST, 100 °C). */
-export function kGas(k: number, T: number): number {
-  if (k === N2) return look(K_N2, T);
-  if (k === O2) return look(K_O2, T);
-  return k === H2O ? KV : 0;
-}
-
-/** Dynamische Viskosität der Gasart k (Pa·s): Sutherland (White, Tab. 1-2), Dampf konstant (NIST, 100 °C). */
-export function muGas(k: number, T: number): number {
-  if (k === N2) return look(MU_N2, T);
-  if (k === O2) return look(MU_O2, T);
-  return k === H2O ? MUV : 0;
-}
-
 /** Wärmeleitfähigkeit eines Gasgemischs (massengewichtet; SIMPLIFICATIONS.md #12). */
 export function kMix(mN2: number, mO2: number, mV: number, T: number): number {
   const m = mN2 + mO2 + mV;
@@ -339,14 +306,12 @@ export function gasHeatCapacity(mN2: number, mO2: number, mV: number, mFog: numb
 /** Trockene Luft (Massenanteile N₂, O₂) — Incropera; Argon ist N₂ zugeschlagen (SIMPLIFICATIONS.md #12). */
 export const AIR_N2 = data.ambient.air.N2.v;
 export const AIR_O2 = data.ambient.air.O2.v;
-export const AMBIENT_T = data.ambient.T.v;
-export const AMBIENT_RH = data.ambient.rh.v;
 /** Wärmeübergang der Kistenwände an den Raum (W/(m²·K)) — Modellparameter. */
 export const H_EXT = data.ambient.hExt.v;
 
 /* -- Feststoffe ---------------------------------------------------------------------------------- */
 
-export interface SolidMaterial {
+interface SolidMaterial {
   readonly id: string;
   readonly rho: number;
   readonly cp: number;
@@ -392,7 +357,7 @@ export function solidIndex(id: string): number {
 /** Index des Wassers unter den Flüssigkeiten. */
 export const WATER = 0;
 
-export interface LiquidInfo {
+interface LiquidInfo {
   readonly id: string;
   readonly color: string;
   /** Verdampft sie (hat sie eine Sättigungslinie)? */
@@ -489,12 +454,3 @@ export function sigmaLiq(m: number, T: number): number {
   return gen(m).sigma;
 }
 
-/** Die Quellen der Datenbank (Schlüssel → Zitat), für die Tafel „O modelu”. */
-export const SOURCES: Readonly<Record<string, string>> = data.sources;
-
-/** Standardbildungsenthalpie und -entropie (für M2 gespeichert, in M1 ungenutzt). */
-export const THERMO = {
-  H2O: water.thermo,
-  N2: nitrogen.thermo,
-  O2: oxygen.thermo
-} as const;

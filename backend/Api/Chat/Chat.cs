@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Kernel;
 using Microsoft.Data.SqlClient;
 
@@ -83,7 +82,7 @@ public static partial class Chat
         /* 0053 — den Plaetzen des Bereichs den Chatschluessel weitergeben. */
         app.MapPost("/workspace/chat/{id:guid}/seats", GrantSeatsAsync);
 
-/*
+        /*
          * 0053 — DER MENSCH MIT DEM LINK. Ohne Konto; der Link (sein Token)
          * ist der Ausweis, wie bei allem anderen unter `/seat/`.
          */
@@ -190,7 +189,7 @@ public static partial class Chat
         return (chat, mine, who.Value.AccountId);
     }
 
-private static Task Fail(HttpContext ctx, int status, string message)
+    private static Task Fail(HttpContext ctx, int status, string message)
     {
         ctx.Response.StatusCode = status;
         return ctx.Response.WriteAsJsonAsync(new { error = message });

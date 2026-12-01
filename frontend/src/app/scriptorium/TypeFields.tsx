@@ -30,7 +30,7 @@ export function typeFieldDefs(type: Pick<LibEntry, 'id' | 'data'>): FieldDef[] {
 }
 
 /** Wohin ein gewählter Eintrag führt — in die Wiedza oder in seinen Teil. */
-export function lensHref(lens: ScriptoriumLens, id: string): string | null {
+function lensHref(lens: ScriptoriumLens, id: string): string | null {
   const from = lens.origin(id);
   if (from === undefined) return null;
   return from.kind === 'knowledge' ? viewPath('knowledge', from.libraryId, 'wpisy', id) : containerPath(from.libraryId, id);

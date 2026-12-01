@@ -12,7 +12,6 @@
     "blocked": "Dieser Link ist gesperrt",
     "blockedText": "Es gab zu viele fehlgeschlagene Versuche der Bestätigung. Wenn das dein Link ist, bitte die Kanzlei um einen neuen — dieser öffnet sich nicht mehr.",
     "title": "Bestätige, dass du es bist",
-    "titleWho": "Bestätige, dass du es bist — {who}",
     "lead": "Du öffnest diesen Link zum ersten Mal. Damit niemand zufällig — zum Beispiel jemand, dem die SMS irrtümlich zuging — deine Angaben sieht, gib an:",
     "hint": "Wie in der Anmeldung — Gross-/Kleinschreibung und polnische Zeichen spielen keine Rolle. Einmal genügt: danach fragt dieser Link nicht mehr.",
     "confirm": "Bestätigen",

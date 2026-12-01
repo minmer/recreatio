@@ -20,15 +20,16 @@
 
 import { describe, keyLines, pretty, textNode, type JsonNode } from '../core/jsonTree';
 import { t } from '../core/i18n';
+import { lazy, validDay, wall, isObject } from '../core/jsonKit';
 import type { EventDraft, RepeatKind } from '../calendar/agenda';
-import { KIND_LABEL, type Kind, type Mode, type OfficeClaim, type ResourceChange, type ResourceRow } from './resource';
+import { KIND_LABEL, minutesToTime, type Kind, type Mode, type OfficeClaim, type ResourceChange, type ResourceRow } from './resource';
 
 export const BOOKINGS_FORMAT = 'recreatio/bookings';
-export const BOOKINGS_VERSION = 1;
+const BOOKINGS_VERSION = 1;
 
 /** Höchstens so viele Dinge und Termine je Dokument — mehr ist ein Umzug, kein Import zum Durchsehen. */
-export const MAX_RESOURCES = 200;
-export const MAX_SLOTS = 1000;
+const MAX_RESOURCES = 200;
+const MAX_SLOTS = 1000;
 
 /** So weit reicht der Export: so weit, wie der Dienst Angebote zeigt (`OffersAsync`, 400 Tage). */
 export const EXPORT_DAYS = 400;
@@ -62,7 +63,7 @@ export interface SlotState {
   readonly readable?: boolean;
 }
 
-export interface ResourceState {
+interface ResourceState {
   readonly row: ResourceRow;
   /** Nur "offered": die Treffen seines Kalenders, deren Reihe ab gestern noch ein Vorkommen hat. */
   readonly slots: readonly SlotState[];
@@ -70,13 +71,13 @@ export interface ResourceState {
   readonly claims: readonly OfficeClaim[];
 }
 
-export interface AreaState {
+interface AreaState {
   readonly areaId: string;
   readonly name: string;
   readonly mayWrite: boolean;
 }
 
-export interface CalendarState {
+interface CalendarState {
   readonly calendarId: string;
   readonly areaId: string;
   readonly title: string;
@@ -96,7 +97,7 @@ export interface BookingsOptions {
 }
 
 /** Ein Termin, wie er nach dem Import ist — vollständig, über dem gespeicherten. */
-export interface SlotFields {
+interface SlotFields {
   readonly title: string;
   readonly location: string;
   readonly notes: string;
@@ -118,7 +119,7 @@ export interface SlotFields {
   readonly reserveAreaId: string | null;
 }
 
-export interface PlannedSlot {
+interface PlannedSlot {
   /** `null`: neu im Kalender des Dings. */
   readonly itemId: string | null;
   /** Der gespeicherte Termin, über den sich die Änderung legt (`null` bei einem neuen). */
@@ -127,7 +128,7 @@ export interface PlannedSlot {
   readonly label: string;
 }
 
-export interface PlannedResource {
+interface PlannedResource {
   /** Die Stelle im Dokument — ein neues Ding wird über sie zum Vater eines anderen. */
   readonly index: number;
   /** `null`: neu. */
@@ -145,7 +146,7 @@ export interface PlannedResource {
   readonly slots: readonly PlannedSlot[];
 }
 
-export interface BookingsPlan {
+interface BookingsPlan {
   /** Nur, was etwas zu tun hat — in der Reihenfolge des Dokuments. */
   readonly resources: readonly PlannedResource[];
   readonly lines: readonly string[];
@@ -156,7 +157,6 @@ export interface BookingsPlan {
 
 /* -- Kleinkram -------------------------------------------------------------------------------------- */
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY = /^[a-z0-9][a-z0-9_-]{0,31}$/i;
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -165,15 +165,8 @@ const CLOCK = /^(\d{1,2}):(\d{2})$/;
 
 const two = (n: number): string => String(n).padStart(2, '0');
 const dayText = (d: Date): string => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-const clock = (minutes: number): string => `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
 /** Ein Augenblick in Ortszeit — „2026-11-03T17:00". */
-const localAt = (at: Date): string => `${dayText(at)}T${clock(at.getHours() * 60 + at.getMinutes())}`;
-
-/** Ein Tag, den es gibt („2026-02-30" gibt es nicht). */
-function validDay(y: number, m: number, d: number): Date | null {
-  const at = new Date(y, m - 1, d);
-  return at.getFullYear() === y && at.getMonth() === m - 1 && at.getDate() === d ? at : null;
-}
+const localAt = (at: Date): string => `${dayText(at)}T${minutesToTime(at.getHours() * 60 + at.getMinutes())}`;
 
 const dayOf = (text: string): Date | null => {
   const m = DAY.exec(text);
@@ -184,10 +177,6 @@ const minuteOf = (time: string): number => {
   const m = CLOCK.exec(time);
   return m === null ? 0 : Number(m[1]) * 60 + Number(m[2]);
 };
-
-/** Die Wanduhr eines Tages — auch an den Tagen der Zeitumstellung die Stunde, die man liest. */
-const wall = (day: Date, minute: number): Date =>
-  new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(minute / 60), minute % 60);
 
 const plusDays = (day: Date, n: number): Date => new Date(day.getFullYear(), day.getMonth(), day.getDate() + n);
 const daysBetween = (a: Date, b: Date): number => Math.round((b.getTime() - a.getTime()) / 86_400_000);
@@ -225,19 +214,18 @@ function intOf(value: unknown): number | null {
 }
 
 const lower = (text: string): string => text.trim().toLowerCase();
+/** „reserveArea" eines Dings oder Termins: leer/null = niemand eingeschränkt (`null`), sonst ein bekannter Bereich; `undefined`: geht nicht. */
+function readReserveArea(value: unknown, areaOf: ReadonlyMap<string, AreaState>): string | null | undefined {
+  const wanted = typeof value === 'string' ? lower(value) : value === null ? '' : '?';
+  if (wanted === '') return null;
+  return UUID.test(wanted) && areaOf.has(wanted) ? wanted : undefined;
+}
 const quote = (text: string): string => t('bookings.plan.quote', { text });
-
-/** Sätze, die erst beim Lesen übersetzt werden (Sprache der Anwendung zu diesem Zeitpunkt). */
-const lazy = (entries: Readonly<Record<string, () => string>>): Readonly<Record<string, string>> => {
-  const out: Record<string, string> = {};
-  for (const [k, read] of Object.entries(entries)) Object.defineProperty(out, k, { get: read, enumerable: true });
-  return out;
-};
 
 /* -- Die Gestalt eines Termins ---------------------------------------------------------------------- */
 
 /** Ein gespeicherter Termin, wie der Plan ihn vergleicht — jede Grösse an genau einer Stelle. */
-export function slotFieldsOf(d: EventDraft): SlotFields {
+function slotFieldsOf(d: EventDraft): SlotFields {
   return normalise({
     title: d.title, location: d.location, notes: d.notes, link: d.link ?? '', linkLabel: d.linkLabel ?? '',
     date: d.date, time: d.time, minutes: d.minutes, allDay: d.allDay,
@@ -278,11 +266,11 @@ function endText(f: SlotFields): string | null {
     return days <= 1 ? null : dayText(plusDays(day, days - 1));
   }
   const end = new Date(wall(day, minuteOf(f.time)).getTime() + f.minutes * 60_000);
-  return dayText(end) === f.date ? clock(end.getHours() * 60 + end.getMinutes()) : localAt(end);
+  return dayText(end) === f.date ? minutesToTime(end.getHours() * 60 + end.getMinutes()) : localAt(end);
 }
 
 /** „2026-11-03 (wt) 17:00–17:40, co tydzień (wt) do 2026-12-15" — ohne Sprache des Browsers, überall gleich. */
-export function slotWhen(f: SlotFields): string {
+function slotWhen(f: SlotFields): string {
   const day = dayOf(f.date);
   if (day === null) return f.date;
   const end = endText(f);
@@ -367,7 +355,7 @@ function exportResource(r: ResourceState, areas: ReadonlyMap<string, AreaState>)
       ? { inviteHours: row.inviteHours, minPersons: row.minPersons, bookableDefault: row.bookableDefault ?? true }
       : {
         byNight: row.byNight,
-        ...(row.byNight ? { checkIn: clock(row.checkInMin), checkOut: clock(row.checkOutMin) } : {}),
+        ...(row.byNight ? { checkIn: minutesToTime(row.checkInMin), checkOut: minutesToTime(row.checkOutMin) } : {}),
         bufferBefore: row.bufferBefore, bufferAfter: row.bufferAfter, leadDays: row.leadDays
       }),
     reserveArea: row.reserveAreaId ?? null,
@@ -517,9 +505,9 @@ export function houseSample(): Record<string, unknown> {
  */
 const USAGE_TEXT = (): string => t('bookings.format.usage');
 
-export const BOOKINGS_RESOURCE_JSON: JsonNode = { key: 'bookings.resource', get title() { return t('bookings.format.node.resource'); }, get short() { return t('bookings.format.node.resourceShort'); }, text: RESOURCE_TEXT };
-export const BOOKINGS_SLOT_JSON: JsonNode = { key: 'bookings.slot', get title() { return t('bookings.format.node.slot'); }, get short() { return t('bookings.format.node.slotShort'); }, text: SLOT_TEXT };
-export const BOOKINGS_CLAIM_JSON: JsonNode = { key: 'bookings.claim', get title() { return t('bookings.format.node.claim'); }, get short() { return t('bookings.format.node.claimShort'); }, text: CLAIM_TEXT };
+const BOOKINGS_RESOURCE_JSON: JsonNode = { key: 'bookings.resource', get title() { return t('bookings.format.node.resource'); }, get short() { return t('bookings.format.node.resourceShort'); }, text: RESOURCE_TEXT };
+const BOOKINGS_SLOT_JSON: JsonNode = { key: 'bookings.slot', get title() { return t('bookings.format.node.slot'); }, get short() { return t('bookings.format.node.slotShort'); }, text: SLOT_TEXT };
+const BOOKINGS_CLAIM_JSON: JsonNode = { key: 'bookings.claim', get title() { return t('bookings.format.node.claim'); }, get short() { return t('bookings.format.node.claimShort'); }, text: CLAIM_TEXT };
 
 /** 2026-10-29 — DIE REZERWACJE ALS JSON: der Baum ihrer Beschreibung und die Beispiele zum Einsetzen. Ohne Ort aufrufbar. */
 export const BOOKINGS_JSON: JsonNode = {
@@ -765,7 +753,7 @@ export function planBookingsImport(doc: unknown, state: BookingsState, options: 
       if (value === undefined) return was;
       const m = typeof value === 'string' ? CLOCK.exec(value.trim()) : null;
       if (m !== null && Number(m[1]) <= 23 && Number(m[2]) <= 59) return Number(m[1]) * 60 + Number(m[2]);
-      warnings.push(t('bookings.plan.warn.time', { where, key, was: clock(was) }));
+      warnings.push(t('bookings.plan.warn.time', { where, key, was: minutesToTime(was) }));
       return was;
     };
 
@@ -798,10 +786,9 @@ export function planBookingsImport(doc: unknown, state: BookingsState, options: 
     }
 
     if (raw.reserveArea !== undefined) {
-      const wanted = typeof raw.reserveArea === 'string' ? lower(raw.reserveArea) : raw.reserveArea === null ? '' : '?';
-      if (wanted === '') r.reserveAreaId = null;
-      else if (UUID.test(wanted) && areaOf.has(wanted)) r.reserveAreaId = wanted;
-      else warnings.push(t('bookings.plan.warn.reserveArea', { where }));
+      const reserve = readReserveArea(raw.reserveArea, areaOf);
+      if (reserve === undefined) warnings.push(t('bookings.plan.warn.reserveArea', { where }));
+      else r.reserveAreaId = reserve;
     }
 
     /* Der Vater — ein Ding desselben Bereichs, aus dem Dokument ("@key") oder schon da. */
@@ -973,8 +960,8 @@ export function planBookingsImport(doc: unknown, state: BookingsState, options: 
     if (before === null || before.inviteHours !== after.inviteHours) put('inviteHours', after.inviteHours, t('bookings.plan.word.inviteHours'), String(before?.inviteHours), String(after.inviteHours));
     if (before === null || before.minPersons !== after.minPersons) put('minPersons', after.minPersons, t('bookings.plan.word.minPersons'), String(before?.minPersons), String(after.minPersons));
     if (before === null || before.byNight !== after.byNight) put('byNight', after.byNight, t('bookings.plan.word.byNight'), yesNo(before?.byNight === true, t('bookings.plan.word.nights'), t('bookings.plan.word.hours')), yesNo(after.byNight, t('bookings.plan.word.nights'), t('bookings.plan.word.hours')));
-    if (before === null || before.checkInMin !== after.checkInMin) put('checkInMin', after.checkInMin, t('bookings.plan.word.checkIn'), clock(before?.checkInMin ?? 0), clock(after.checkInMin));
-    if (before === null || before.checkOutMin !== after.checkOutMin) put('checkOutMin', after.checkOutMin, t('bookings.plan.word.checkOut'), clock(before?.checkOutMin ?? 0), clock(after.checkOutMin));
+    if (before === null || before.checkInMin !== after.checkInMin) put('checkInMin', after.checkInMin, t('bookings.plan.word.checkIn'), minutesToTime(before?.checkInMin ?? 0), minutesToTime(after.checkInMin));
+    if (before === null || before.checkOutMin !== after.checkOutMin) put('checkOutMin', after.checkOutMin, t('bookings.plan.word.checkOut'), minutesToTime(before?.checkOutMin ?? 0), minutesToTime(after.checkOutMin));
     if (before === null || before.bufferBefore !== after.bufferBefore) put('bufferBefore', after.bufferBefore, t('bookings.plan.word.bufferBefore'), String(before?.bufferBefore), String(after.bufferBefore));
     if (before === null || before.bufferAfter !== after.bufferAfter) put('bufferAfter', after.bufferAfter, t('bookings.plan.word.bufferAfter'), String(before?.bufferAfter), String(after.bufferAfter));
     if (before === null || before.leadDays !== after.leadDays) put('leadDays', after.leadDays, t('bookings.plan.word.leadDays'), String(before?.leadDays), String(after.leadDays));
@@ -1106,7 +1093,7 @@ function readSlot(raw: Record<string, unknown>, where: string, was: SlotFields |
     } else {
       f.date = dayText(start.day);
       f.allDay = start.minute === null || allDayGiven === true;
-      f.time = f.allDay ? '00:00' : clock(start.minute!);
+      f.time = f.allDay ? '00:00' : minutesToTime(start.minute!);
     }
   } else if (was === null) {
     warnings.push(t('bookings.plan.warn.needStart', { where }));
@@ -1206,10 +1193,9 @@ function readSlot(raw: Record<string, unknown>, where: string, was: SlotFields |
     else warnings.push(t('bookings.plan.warn.bookable', { where }));
   }
   if (raw.reserveArea !== undefined) {
-    const wanted = typeof raw.reserveArea === 'string' ? lower(raw.reserveArea) : raw.reserveArea === null ? '' : '?';
-    if (wanted === '') f.reserveAreaId = null;
-    else if (UUID.test(wanted) && areaOf.has(wanted)) f.reserveAreaId = wanted;
-    else warnings.push(t('bookings.plan.warn.reserveArea', { where }));
+    const reserve = readReserveArea(raw.reserveArea, areaOf);
+    if (reserve === undefined) warnings.push(t('bookings.plan.warn.reserveArea', { where }));
+    else f.reserveAreaId = reserve;
   }
 
   /* Was die Zeit einer Reihe betrifft, sagt nur, wer sie anlegt oder ändert — nicht jeder unveränderte Export. */
@@ -1245,7 +1231,7 @@ function slotDiff(a: SlotFields, b: SlotFields, areaName: (id: string) => string
 const claimWhen = (c: OfficeClaim): string => {
   const s = new Date(c.startsAt);
   const e = new Date(c.endsAt);
-  return `${dayText(s)} ${clock(s.getHours() * 60 + s.getMinutes())}–${dayText(e) === dayText(s) ? '' : `${dayText(e)} `}${clock(e.getHours() * 60 + e.getMinutes())}`;
+  return `${dayText(s)} ${minutesToTime(s.getHours() * 60 + s.getMinutes())}–${dayText(e) === dayText(s) ? '' : `${dayText(e)} `}${minutesToTime(e.getHours() * 60 + e.getMinutes())}`;
 };
 
 /**

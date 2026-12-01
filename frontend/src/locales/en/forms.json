@@ -125,7 +125,8 @@
     "csvName": "entries",
     "csv": "Download CSV ({range})",
     "history": "History — {range}",
-    "lastly": "Last — {list}"
+    "lastly": "Last — {list}",
+    "noName": "— no name —"
   },
   "links": {
     "noRoleReads": "None of your roles reads this area.",

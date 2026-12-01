@@ -150,7 +150,7 @@ export class Loop {
 
 /* -- Gesten ----------------------------------------------------------------------------------- */
 
-export interface Gestures {
+interface Gestures {
   /** Ein Finger (oder die Maus) setzt auf — `true`: diese Geste gehört dem Labor (ein Ding), sonst wird verschoben. */
   readonly down: (sx: number, sy: number, event: PointerEvent) => boolean;
   readonly move: (sx: number, sy: number, event: PointerEvent) => void;

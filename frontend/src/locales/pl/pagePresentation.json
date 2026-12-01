@@ -80,20 +80,6 @@
     "dots": "Kropki",
     "none": "Bez paska"
   },
-  "progress": {
-    "scene": "Wnętrze sceny — od pierwszego do ostatniego kroku",
-    "enter": "Wejście sceny — przejście z poprzedniej",
-    "leave": "Wyjście sceny — przejście do następnej"
-  },
-  "mask": {
-    "circle": "Koło",
-    "ellipse": "Owal",
-    "inset": "Prostokąt (wcięty od brzegów)"
-  },
-  "between": {
-    "glide": "Sunie przez sceny pomiędzy",
-    "leave": "Odchodzi ze swoją sceną i wraca z następną"
-  },
   "arrangement": {
     "ring": "W kręgu",
     "row": "W rzędzie",

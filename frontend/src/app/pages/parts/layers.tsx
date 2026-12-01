@@ -43,7 +43,7 @@ interface Config {
 /** Ein Schatten wie im Altbestand: „0 26px 60px rgba(8, 20, 38, 0.6)" — Zahlen, Pixel und eine Farbe, sonst nichts. */
 const SHADOW = /^-?\d+(\.\d+)?(px)?\s+-?\d+(\.\d+)?(px)?\s+\d+(\.\d+)?(px)?\s+(#[0-9a-f]{3,8}|rgba?\(\s*[\d.\s,%]+\))$/i;
 
-export const readPlies = (value: unknown): Ply[] => {
+const readPlies = (value: unknown): Ply[] => {
   const list = Array.isArray(value) ? value : [];
   const out: Ply[] = [];
   for (const raw of list.slice(0, 40)) {

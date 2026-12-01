@@ -453,4 +453,3 @@ export function RoleGraph({ who }: { who: Who }) {
   );
 }
 
-export default RoleGraph;

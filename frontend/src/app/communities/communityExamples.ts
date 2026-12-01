@@ -310,7 +310,7 @@ const learning = () => doc({
   persons: []
 });
 
-export interface Example { readonly key: string; readonly label: string; readonly doc: () => Record<string, unknown> }
+interface Example { readonly key: string; readonly label: string; readonly doc: () => Record<string, unknown> }
 
 /** Die Bezeichnung kommt beim Lesen aus `communities.examples.<name>`. */
 const example = (key: string, name: string, doc: () => Record<string, unknown>): Example =>

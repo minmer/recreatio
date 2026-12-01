@@ -28,7 +28,7 @@
  * (`seatChat.ts`) — unter dem Bereichsschlüssel liegt mehr als der Chat.
  */
 
-import { createArea, joinArea, myEpochKeys, type Member } from '../areas/area';
+import { createArea, joinArea, myEpochKeys } from '../areas/area';
 import { I, O, S, type Canon } from '../core/canonical';
 import {
   aad, derive, Field, fromBase64Url, KEY_SIZE, openText, sealText, sha256Bytes, signCanonical, toBase64Url,
@@ -281,7 +281,8 @@ export function areaKeys(ring: Ring, areaId: string, fresh = false): Promise<Map
   if (found === undefined) {
     found = myEpochKeys(ring, areaId);
     keyCache.set(areaId, found);
-    found.catch(() => keyCache.delete(areaId));
+    const mine = found;
+    mine.catch(() => { if (keyCache.get(areaId) === mine) keyCache.delete(areaId); });
   }
   return found;
 }
@@ -710,8 +711,7 @@ export async function startOwnChat(ring: Ring, me: { role: SealedRole; name: str
   keyCache.set(area.areaId, Promise.resolve(keys));
 
   for (const one of what.invitees) {
-    const member: Member = { roleId: one.roleId, kind: one.kind, wrapPublicKey: one.wrapPublicKey, capabilities: [] };
-    await joinArea(ring, area.areaId, { id: member.roleId, kind: member.kind, wrapPublicKey: member.wrapPublicKey },
+    await joinArea(ring, area.areaId, { id: one.roleId, kind: one.kind, wrapPublicKey: one.wrapPublicKey },
       me.role.id, what.channel ? 'read' : 'write');
   }
 

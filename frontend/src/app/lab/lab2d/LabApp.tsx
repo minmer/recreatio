@@ -36,7 +36,8 @@ import { newObjectOp } from './objectKinds';
 import { BubblePanel, Charts, forcesOf, Hud, Inspector, Legend, type Level } from './panels';
 import type { Overlay } from './render/frame';
 import type { Walls } from './render/glRenderer';
-import type { View } from './render/view';
+import type { View } from '../labViewBox';
+import { withQuality } from '../labShellBits';
 import { BakeDialog, ExtremeDialog, InfoSheet } from './shell/Dialogs';
 import { SettingsSheet, type Ambient } from './shell/SettingsSheet';
 import { SidePanel, type SideTab } from './shell/SidePanel';
@@ -68,9 +69,6 @@ function savedBake(): { fps: number; keyEvery: number; engine: ClipEngine } {
     const v = JSON.parse(load(BAKE_KEY) ?? '{}') as { fps?: unknown; keyEvery?: unknown; engine?: unknown };
     return { fps: typeof v.fps === 'number' ? v.fps : 30, keyEvery: typeof v.keyEvery === 'number' ? v.keyEvery : 5, engine: v.engine === 'cpu' ? 'cpu' : 'gpu' };
   } catch { return { fps: 30, keyEvery: 5, engine: 'gpu' }; }
-}
-function withQuality(raw: unknown, q: Quality): unknown {
-  return raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? { ...(raw as Record<string, unknown>), quality: q } : { quality: q };
 }
 function ambientOf(scene: unknown): Ambient {
   const a = readScene(scene).scene.ambient;

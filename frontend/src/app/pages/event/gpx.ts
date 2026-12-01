@@ -18,7 +18,7 @@ export type MapTrack = {
   points: TrackPoint[];
 };
 
-export type GpxContents = {
+type GpxContents = {
   /** Name from the file's own <trk><name>, when it has one. */
   name: string | null;
   track: TrackPoint[];

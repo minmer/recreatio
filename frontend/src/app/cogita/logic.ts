@@ -26,6 +26,7 @@
 import { levelOfKnowness } from './knowness';
 import { readMode, type PlayMode } from './modeWords';
 import { t, texts } from '../core/i18n';
+import { isObject } from '../core/jsonKit';
 
 /* -- Werte, Vergleich, Tore — für alle ------------------------------------------- */
 
@@ -329,7 +330,6 @@ export interface Condition {
   readonly is?: PlayMode;
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined);
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v.replace(',', '.'))) ? Number(v.replace(',', '.')) : undefined);
 
@@ -449,7 +449,7 @@ function holdsSession(c: Condition, facts: Facts): boolean {
   return true;
 }
 
-function metres(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+export function metres(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
   const R = 6_371_000;
   const rad = (d: number) => (d * Math.PI) / 180;
   const dLat = rad(b.lat - a.lat);
@@ -463,8 +463,10 @@ const minutesOf = (hhmm: string | undefined): number | null => {
   return m === null ? null : Number(m[1]) * 60 + Number(m[2]);
 };
 
-/** Ein Wert in Worten: was die Bedingung prüft — für den Editor und die Beschreibung. */
-/** `field`: der Name eines Feldes einer Beziehung (2026-10-30) — sonst steht sein Schlüssel da. */
+/**
+ * Ein Wert in Worten: was die Bedingung prüft — für den Editor und die Beschreibung.
+ * `field`: der Name eines Feldes einer Beziehung (2026-10-30) — sonst steht sein Schlüssel da.
+ */
 export function conditionText(c: Condition, name: (id: string) => string = (id) => id, field: (key: string) => string = (key) => key): string {
   const op = c.op === undefined ? '≥' : COMPARE_LABEL[c.op];
   switch (c.type) {

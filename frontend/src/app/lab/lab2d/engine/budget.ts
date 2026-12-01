@@ -20,7 +20,7 @@ import type { Regions } from './regions';
 import { WATER } from './materials';
 import { H2O, N2, O2, SOLID, SPECIES_SLOTS } from './units';
 
-export interface WaterByState {
+interface WaterByState {
   liquid: number;
   /** Eis: die Masse der schmelzbaren Körper (M3b). */
   ice: number;
@@ -33,14 +33,14 @@ export interface WaterByState {
 }
 
 /** Flüssigkeiten ausser Wasser (Öl): sie verdampfen nicht — in der Kiste und entwichen (kg). */
-export interface OtherLiquids {
+interface OtherLiquids {
   liquid: number;
   escaped: number;
   total: number;
 }
 
 /** Kochsalz (M2b): gelöst in den Teilchen, als Kruste auf Feststoffen, am Boden der Kiste, entwichen (kg). */
-export interface SaltByState {
+interface SaltByState {
   liquid: number;
   crust: number;
   /** In Körnern (M3c). */
@@ -51,7 +51,7 @@ export interface SaltByState {
 }
 
 /** Salz am Boden der Kiste (salt.ts): Masse und Enthalpie. */
-export interface FloorSalt {
+interface FloorSalt {
   readonly mass: number;
   readonly energy: number;
 }

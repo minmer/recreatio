@@ -42,7 +42,7 @@ import { byDay, hour, massesOnly, type PublicMass } from './mass';
  * ein anderer ist als beim zweiten — „1 – 6 września" liest sich besser als
  * „1 września – 6 września", und genau so steht es auf der Vorlage.
  */
-export function sheetRange(from: Date, to: Date, lang: Lang = appLang()): string {
+function sheetRange(from: Date, to: Date, lang: Lang = appLang()): string {
   if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return '';
 
   const sameMonth = from.getFullYear() === to.getFullYear()
@@ -59,7 +59,7 @@ export function sheetRange(from: Date, to: Date, lang: Lang = appLang()): string
 }
 
 /** Der Name des Wochentags, wie auf der Vorlage. */
-export function sheetDay(iso: string, lang: Lang = appLang()): string {
+function sheetDay(iso: string, lang: Lang = appLang()): string {
   const at = new Date(iso);
   return Number.isNaN(at.getTime()) ? '' : fmtDate(at, { weekday: 'long' }, lang);
 }

@@ -40,4 +40,6 @@
 .cg-goal-week li.is-today { outline: 2px solid var(--wk-accent); outline-offset: 1px; }
 .cg-goal-wd { font-size: var(--wk-text-xs); color: inherit; }
 .cg-goal-mark { font-weight: 700; line-height: 1; }
-@media (max-width: 40rem) { .cg-goal-week { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+@media (max-width: 40rem) {
+  .cg-goal-week { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}

@@ -181,6 +181,15 @@ const normMd = (md: string): string | null => {
   return m === null ? null : `${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
 };
 
+/** Liegt der Tag zwischen „MM-DD" und „MM-DD" (einschliesslich)? Auch über den Jahreswechsel: „17.12–6.01". */
+const isBetween = (fromMd: string, toMd: string, date: string): boolean => {
+  const from = normMd(fromMd);
+  const to = normMd(toMd);
+  if (from === null || to === null) return false;
+  const here = mmdd(date);
+  return from <= to ? here >= from && here <= to : here >= from || here <= to;
+};
+
 /** Eine Bedingung des PLANS. Was nur in einer Regel gilt, ist hier falsch; was nur an einer Messe gilt, am Tag. */
 export function testPlan(test: Test, ctx: PlanCtx, slot?: SlotRow): boolean {
   switch (test.t) {
@@ -200,14 +209,7 @@ export function testPlan(test: Test, ctx: PlanCtx, slot?: SlotRow): boolean {
     case 'festive': return ctx.festive;
     case 'sunday': return ctx.sunday;
     case 'date': return matches(test.rule, ctx.date);
-    case 'between': {
-      const from = normMd(test.from);
-      const to = normMd(test.to);
-      if (from === null || to === null) return false;
-      const here = mmdd(ctx.date);
-      /* Über den Jahreswechsel: „17.12–6.01". */
-      return from <= to ? here >= from && here <= to : here >= from || here <= to;
-    }
+    case 'between': return isBetween(test.from, test.to, ctx.date);
     case 'var': {
       const value = test.name === 'colour' ? ctx.colour : ctx.vars[test.name] ?? '';
       if (test.op === 'contains') return value.toLowerCase().includes(test.value.toLowerCase());
@@ -247,13 +249,7 @@ export function testRule(test: Test, ctx: RuleCtx): boolean {
     }
     case 'weekday': return test.days.includes(ctx.weekday);
     case 'date': return matches(test.rule, ctx.date);
-    case 'between': {
-      const from = normMd(test.from);
-      const to = normMd(test.to);
-      if (from === null || to === null) return false;
-      const here = mmdd(ctx.date);
-      return from <= to ? here >= from && here <= to : here >= from || here <= to;
-    }
+    case 'between': return isBetween(test.from, test.to, ctx.date);
     default:
       return false;
   }

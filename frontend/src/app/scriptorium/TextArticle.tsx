@@ -16,7 +16,7 @@
 
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 
-import { fmtDate, useT, type Lang } from '../core/i18n';
+import { useT } from '../core/i18n';
 
 import { bibliography } from '../library/libraryCite';
 import { ids, ownTitle, str, textTypeName, type LibEntry, type Lookup } from '../library/libraryKinds';
@@ -25,15 +25,9 @@ import { parseMarkup } from '../library/libraryMarkup';
 import { QuoteFigure } from '../library/LibraryText';
 import { blocksKeyOf } from '../library/blocks';
 import { Blocks, countNotes, MarkupLinks, NoteList, Segs, StatementCard } from '../library/markupView';
-import { deliveriesOf, mediaFile, planOf, timeLink } from './sermon';
+import { dateWords, deliveriesOf, mediaFile, planOf, timeLink } from './sermon';
 import { DeliveriesSection, MediaPlayer, PlanSection } from './SermonParts';
 import { typeLines } from './textTypes';
-
-export function dateWords(iso: string, lang?: Lang): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-  if (m === null) return iso;
-  return fmtDate(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])), { day: 'numeric', month: 'long', year: 'numeric' }, lang);
-}
 
 export function TextArticle({ entry, look, prefix = '', heading = 'h2', hrefOf, compact = false, delivery = null, onDelivery }: {
   entry: LibEntry;

@@ -21,7 +21,8 @@ import { isBaseKind, DOC_KINDS } from '../cogita/kinds';
 import { MemoryStore } from '../cogita/memoryBase';
 import { CogitaLibrary, type BatchItem } from '../cogita/store';
 import { t } from '../core/i18n';
-import type { RawCheck } from './check';
+import { thrown, type RawCheck } from './check';
+import { isObject, trimmed as str } from '../core/jsonKit';
 
 /** Die Abschrift einer Baza wiedzy, wie der Dienst sie hat (Format 1, `aiSnapshot.ts`) — nur, was die Prüfung braucht. */
 export interface KnowledgeSnapshot {
@@ -34,8 +35,6 @@ export interface KnowledgeSnapshot {
   readonly setup?: { readonly course?: Readonly<Record<string, unknown>>; readonly feedback?: readonly unknown[] } | null;
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const refOf = (v: unknown): string => str(v).replace(/^@/, '');
 
@@ -47,7 +46,7 @@ const DOC_LISTS: readonly (readonly [string, string])[] = [
 ];
 
 /** Eine leere Baza im Speicher. */
-export function emptyBase(libraryId = 'sprawdzenie-importu'): CogitaLibrary {
+function emptyBase(libraryId = 'sprawdzenie-importu'): CogitaLibrary {
   return new CogitaLibrary(new MemoryStore(libraryId, 'sprawdzenie-obszaru'), true);
 }
 
@@ -145,7 +144,7 @@ export async function restoreBase(snap: KnowledgeSnapshot): Promise<{ lib: Cogit
 /** Ein Dokument als Wert (auch als Text gekommen, mit BOM). */
 export function readDoc(doc: unknown): { value: unknown } | { error: string } {
   if (typeof doc !== 'string') return { value: doc };
-  try { return { value: JSON.parse(doc.replace(/^﻿/, '')) as unknown }; } catch (e) { return { error: t('importCheck.notJson', { error: e instanceof Error ? e.message : String(e) }) }; }
+  try { return { value: JSON.parse(doc.replace(/^﻿/, '')) as unknown }; } catch (e) { return { error: t('importCheck.notJson', { error: thrown(e) }) }; }
 }
 
 /** Was eine Änderung an Bestehendem sagt — eine Zeile. */

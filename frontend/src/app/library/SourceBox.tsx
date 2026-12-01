@@ -20,7 +20,7 @@ import { useMemo, useState } from 'react';
 
 import { WorkspaceError } from '../core/session';
 import { t as tApp, useT } from '../core/i18n';
-import { ask } from '../ui/dialogs';
+import { ask, toast } from '../ui/dialogs';
 import { JsonPanel, type JsonPreview } from '../ui/JsonPanel';
 import { Modal } from '../ui/Modal';
 import { useTexApi } from '../ui/tex/Tex';
@@ -32,14 +32,13 @@ import { workScheme } from './locations';
 import { finderOf } from './sourceFind';
 import { planWorkWithText, previewPortions, WORK_WITH_TEXT_EXAMPLE, workWithTextPrompt, writePortions } from './sourceImport';
 import { exportSourceText, portionDocs, readManifest, readPart, SOURCE_EXAMPLES, sourceTextPrompt, textsOfWork, type TextManifest } from './sourceText';
+import { isObject } from '../core/jsonKit';
 
 /** Wohin ein Text gehen kann: Bibliotheken (keine Bazy wiedzy, keine Skryptoria), in die man schreibt. */
 export interface SourceTargets {
   readonly libraries: readonly OpenLibrary[];
   readonly storeFor: (row: OpenLibrary) => LibraryStore;
 }
-
-
 
 export function SourceBox({ store, library, work, targets }: { store: LibraryStore; library: OpenLibrary; work: Entry; targets?: SourceTargets }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -74,7 +73,7 @@ export function SourceBox({ store, library, work, targets }: { store: LibrarySto
                   {homeOf(lib) !== null && (
                     <label className="lib-row-meta src-ai" title={t('librarySource.box.aiSays')}>
                       <input type="checkbox" checked={manifest.ai !== false} data-source-ai={entry.id}
-                        onChange={(e) => { const home = homeOf(lib)!; const on = e.currentTarget.checked; const { ai: _ai, ...rest } = entry.data as Record<string, unknown>; void home.save({ id: entry.id, kind: entry.kind, data: on ? rest : { ...rest, ai: false } }); }} />
+                        onChange={(e) => { const home = homeOf(lib)!; const on = e.currentTarget.checked; const { ai: _ai, ...rest } = entry.data as Record<string, unknown>; void home.save({ id: entry.id, kind: entry.kind, data: on ? rest : { ...rest, ai: false } }).catch(() => toast(t('common.failed'))); }} />
                       {' '}{t('librarySource.box.ai')}
                     </label>
                   )}
@@ -119,7 +118,6 @@ const publicOk = async (target: OpenLibrary): Promise<boolean> => target.areaPub
   confirm: tApp('librarySource.box.publicConfirm')
 });
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Dane dzieła w dokumencie dla TEGO dzieła: jego klucz musi się zgadzać; pola zostają (zmienia się je na stronie dzieła). */
 function metaOf(doc: unknown, work: Entry): { error?: string; warning?: string } {
@@ -199,7 +197,7 @@ function SourceImport({ store, library, work, writable, storeFor }: {
       />
       {manifest !== undefined && (
         <section className="lib-danger">
-          <button type="button" className="wk-btn lib-btn-danger" onClick={() => void remove()}>{t('librarySource.box.removeFrom', { name: target.name })}</button>
+          <button type="button" className="wk-btn lib-btn-danger" onClick={() => void remove().catch((e: unknown) => toast(e instanceof WorkspaceError ? e.message : t('common.failed')))}>{t('librarySource.box.removeFrom', { name: target.name })}</button>
         </section>
       )}
     </div>

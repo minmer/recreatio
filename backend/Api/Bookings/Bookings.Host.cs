@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Kernel;
 using Microsoft.Data.SqlClient;
 
@@ -63,12 +61,7 @@ public static partial class Bookings
 
         try
         {
-            await using (var hold = new SqlCommand(
-                "SELECT id FROM app.resource WITH (UPDLOCK, HOLDLOCK) WHERE id = @root;", connection, tx))
-            {
-                hold.Parameters.AddWithValue("@root", tree.Root);
-                await hold.ExecuteScalarAsync(ctx.RequestAborted);
-            }
+            await LockTreeAsync(connection, tx, tree.Root, ctx.RequestAborted);
 
             var claims = await OfferClaimsAsync(connection, tx, resource.Id, ask.ItemId.Value,
                 ask.OccurrenceAt!.Value, ctx.RequestAborted);
@@ -159,12 +152,7 @@ public static partial class Bookings
 
         try
         {
-            await using (var hold = new SqlCommand(
-                "SELECT id FROM app.resource WITH (UPDLOCK, HOLDLOCK) WHERE id = @root;", connection, tx))
-            {
-                hold.Parameters.AddWithValue("@root", tree.Root);
-                await hold.ExecuteScalarAsync(ctx.RequestAborted);
-            }
+            await LockTreeAsync(connection, tx, tree.Root, ctx.RequestAborted);
 
             await using (var drop = new SqlCommand("""
                 UPDATE app.claim
@@ -310,12 +298,7 @@ public static partial class Bookings
 
         try
         {
-            await using (var hold = new SqlCommand(
-                "SELECT id FROM app.resource WITH (UPDLOCK, HOLDLOCK) WHERE id = @root;", connection, tx))
-            {
-                hold.Parameters.AddWithValue("@root", tree.Root);
-                await hold.ExecuteScalarAsync(ct);
-            }
+            await LockTreeAsync(connection, tx, tree.Root, ct);
 
             var claims = await OfferClaimsAsync(connection, tx, resource.Id, itemId, at, ct);
             var asks = claims.Where(c => c.Status == "pending" && c.Awaits == "host").OrderBy(c => c.Id).ToList();

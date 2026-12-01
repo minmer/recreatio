@@ -28,10 +28,10 @@ import { renamer, type Learner } from './learn';
 import { spacingFor } from './spacing';
 import { KNOWN } from './knowness';
 import type { Card } from './cardBasics';
-import type { CogitaLibrary } from './store';
+import type { CogitaLibrary, WorldRef } from './store';
 import {
   crossOf, crossRefsIn, crossText, openWorld, readableBases, refOfTarget, resolveCross, summaryOf, withWorld, handleOfLib,
-  type CrossFound, type CrossRef, type CrossTarget, type WorldRef, type WorldStatus
+  type CrossFound, type CrossRef, type CrossTarget, type WorldStatus
 } from './worlds';
 
 /* -- Welten öffnen --------------------------------------------------------------------------------------------------- */
@@ -63,7 +63,7 @@ export function useWorlds(handles: readonly string[]): ReadonlyMap<string, World
       const world = known.worlds.find((w) => w.handle === h) ?? null;
       if (world === null) return [h, { status: 'unknown', world: null, lib: null }];
       const opened = await openWorld(me, world.id);
-      return [h, opened === null ? { status: 'unreadable', world, lib: null } : { status: 'ok', world: { ...world, name: world.name }, lib: opened }];
+      return [h, opened === null ? { status: 'unreadable', world, lib: null } : { status: 'ok', world, lib: opened }];
     })).then((pairs) => { if (alive) setMap(new Map(pairs)); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps

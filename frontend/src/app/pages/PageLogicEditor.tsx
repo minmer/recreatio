@@ -217,19 +217,19 @@ export function PageLogicEditor({ path, parts, logic: saved, who, onSaved }: {
 
   const summary = (n: PageNode): string => {
     switch (n.kind) {
-      case 'part': return partName(n.partId) + ((n.message ?? '').trim() === '' ? '' : t('${K}withMessage'));
-      case 'step': return `${(n.label ?? '').trim() || t('${K}unnamed')}${n.dueAt ? t('${K}dueTag', { date: n.dueAt }) : ''}`;
+      case 'part': return partName(n.partId) + ((n.message ?? '').trim() === '' ? '' : t('pages.logicEd.withMessage'));
+      case 'step': return `${(n.label ?? '').trim() || t('pages.logicEd.unnamed')}${n.dueAt ? t('pages.logicEd.dueTag', { date: n.dueAt }) : ''}`;
       case 'registered':
       case 'confirmed': return formName(n.formId);
       case 'answer': {
         const q = questions.get(n.formId ?? '')?.find((f) => f.fieldId === n.fieldId);
-        return `${q?.label ?? (n.fieldId === undefined ? t('${K}chooseQuestion') : t('${K}question'))} · ${ANSWER_OP_LABEL[n.op ?? 'filled']}${n.op === 'eq' || n.op === 'ne' ? (n.valueHash ? ' ●●●' : t('${K}noValue')) : ''}`;
+        return `${q?.label ?? (n.fieldId === undefined ? t('pages.logicEd.chooseQuestion') : t('pages.logicEd.question'))} · ${ANSWER_OP_LABEL[n.op ?? 'filled']}${n.op === 'eq' || n.op === 'ne' ? (n.valueHash ? ' ●●●' : t('pages.logicEd.noValue')) : ''}`;
       }
       case 'mark': {
         const m = marks.get(n.formId ?? '')?.find((one) => one.stepId === n.stepId);
-        return m === undefined ? (n.stepId === undefined ? t('${K}chooseMark') : t('${K}markWord')) : `${m.label} · ${markWord(m, t)}`;
+        return m === undefined ? (n.stepId === undefined ? t('pages.logicEd.chooseMark') : t('pages.logicEd.markWord')) : `${m.label} · ${markWord(m, t)}`;
       }
-      case 'date': return n.date ? t(n.when === 'before' ? '${K}before' : '${K}from', { date: n.date }) : t('${K}chooseDate');
+      case 'date': return n.date ? t(n.when === 'before' ? 'pages.logicEd.before' : 'pages.logicEd.from', { date: n.date }) : t('pages.logicEd.chooseDate');
       default: return '';
     }
   };
@@ -422,7 +422,7 @@ export function PageLogicEditor({ path, parts, logic: saved, who, onSaved }: {
 
         <ul className="wk-card-lines">
           {parts.filter((p) => outcome.hidden.has(p.id)).map((p) => (
-            <li key={p.id}>{outcome.messages.has(p.id) ? t('${K}hiddenWith', { name: partName(p.id), message: outcome.messages.get(p.id) ?? '' }) : t('${K}hiddenLine', { name: partName(p.id) })}</li>
+            <li key={p.id}>{outcome.messages.has(p.id) ? t('pages.logicEd.hiddenWith', { name: partName(p.id), message: outcome.messages.get(p.id) ?? '' }) : t('pages.logicEd.hiddenLine', { name: partName(p.id) })}</li>
           ))}
           {outcome.steps.map((s) => (
             <li key={s.nodeId}>{s.status === 'done' ? '✓' : s.status === 'overdue' ? '!' : '○'} {s.label}</li>
@@ -665,4 +665,3 @@ function AnswerSettings({ node, questions, onPatch }: {
   );
 }
 
-export default PageLogicEditor;

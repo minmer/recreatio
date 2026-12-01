@@ -291,7 +291,7 @@ export function FormLogic({ design, layout, fields, busy, onSave, locked }: {
     };
     walk(layout, false);
     return out;
-  }, [nodes, layout, byField]);
+  }, [nodes, layout, byField, t]);
 
   return (
     <section className="wk-logic">
@@ -513,4 +513,3 @@ function Inspector({ node, fields, targets, lockedBy, onPatch, onDrop }: {
   );
 }
 
-export default FormLogic;

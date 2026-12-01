@@ -14,7 +14,7 @@ import { effectiveEntities } from './defaults';
 import { calendarRange, isDate, PRECEDENCE, resolveLiturgicalDay, todayIn } from './calendar';
 import { composeAllHours, composeOffice, type Composition } from './compose';
 import { LiturgyJsonPanel } from './LiturgyJsonPanel';
-import { download, offlineDocument, openPrint, printDocument } from './export';
+import { download, offlineDocument, openPrint, printDocument, slotTitle } from './export';
 import { docEntity, LITURGY_FORMAT, LITURGY_VERSION } from './liturgyJson';
 import { commitImport } from './persistence';
 import './liturgy.css';
@@ -160,10 +160,11 @@ export function CalendarReader({ entities, libraryId }: { entities: readonly Lit
   const [paper, setPaper] = useState<'A4' | 'A5'>('A4'), [details, setDetails] = useState(false), [error, setError] = useState(''), [view, setView] = useState<View>('liturgical');
   const profiles = entities.filter(e => e.entity_type === 'calendar_profile');
   const chosen = profiles.find(e => e.id === profile);
-  const context: CalendarContext = { ...(chosen?.entity_type === 'calendar_profile' ? chosen : DEFAULT_CONTEXT), ...(optional ? { optional_observance: optional } : {}) };
+  const context = useMemo<CalendarContext>(() => ({ ...(chosen?.entity_type === 'calendar_profile' ? chosen : DEFAULT_CONTEXT), ...(optional ? { optional_observance: optional } : {}) }), [chosen, optional]);
   const valid = isDate(date) && Number(date.slice(0, 4)) >= 1583 && Number(date.slice(0, 4)) <= 4099;
-  const day = valid ? resolveLiturgicalDay(date, context, entities) : null;
-  const compositions = valid ? hour === 'all' ? composeAllHours(date, context, entities) : [composeOffice(date, hour, context, entities, { psalmody })] : [];
+  /* Die Rechnung nur, wenn sich Tag, Hore, Wahl oder Bestand ändern — nicht bei jedem Haken in der Ansicht. */
+  const day = useMemo(() => (valid ? resolveLiturgicalDay(date, context, entities) : null), [valid, date, context, entities]);
+  const compositions = useMemo(() => (valid ? hour === 'all' ? composeAllHours(date, context, entities) : [composeOffice(date, hour, context, entities, { psalmody })] : []), [valid, date, hour, psalmody, context, entities]);
   return <>
     <div className="lit-controls">
       <label className="wk-field"><span>{t('liturgy.date')}</span><input type="date" value={date} min="1583-01-01" max="4099-12-31" onChange={e => { setDate(e.target.value); setUntil(e.target.value); setOptional(''); }} /></label>
@@ -209,7 +210,7 @@ export function CompositionView({ composition: c, libraryId, details, view }: { 
     {c.day.date !== c.requestedDate && <p>{c.day.date} · {c.day.selected.title}</p>}
     {!c.complete && <p className="wk-note">{t('liturgy.incomplete')}</p>}
     {c.slots.map(s => s.status === 'omitted' && !details || !s.required && s.status === 'missing' && !details ? null : <section key={s.name} className={`lit-slot is-${s.status}`}>
-      <h3>{t(`liturgy.slots.${s.label.replace(/\./g, '_')}`) === `liturgy.slots.${s.label.replace(/\./g, '_')}` ? s.label : t(`liturgy.slots.${s.label.replace(/\./g, '_')}`)}</h3>
+      <h3>{slotTitle(s.label, t)}</h3>
       {s.status !== 'ready' && <p className="lit-status">{t(`liturgy.status.${s.status}`)}</p>}
       {s.parts.map((p, i) => <div key={i} className={`lit-part is-${p.kind}`} data-lit-part={p.kind}>
         {view === 'liturgical' && (p.kind === 'antiphon' || p.kind === 'antiphon_repeat') && <span className="lit-ant-label">{t('liturgy.view.ant')} </span>}

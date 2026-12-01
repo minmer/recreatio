@@ -177,7 +177,7 @@ export function routeOf(word: string): Route | null {
  * WELCHER Platz gemeint ist; `key` geht nie hinaus und öffnet ihn. Beide stehen
  * hinter der Raute — der Server einer statischen Seite sieht davon nichts.
  */
-export interface Seat {
+interface Seat {
   readonly token: string;
   /** `null`, wenn der Link ohne zweiten Teil ankam — dann bleibt der Inhalt zu. */
   readonly key: string | null;
@@ -225,6 +225,13 @@ const HOME: Address = { route: 'workspace', slug: null, tail: [], page: '', seat
  * lautlos, denn beide Adressen sähen gleich aus.
  */
 const PORTAL = 'portal';
+
+/** Die Schlüssel hinter `?` in der Raute dieses Fensters (`?do=…&tekst=…`) — der Weg davor zählt nicht. */
+export function hashQuery(): URLSearchParams {
+  const hash = window.location.hash;
+  const at = hash.indexOf('?');
+  return new URLSearchParams(at < 0 ? '' : hash.slice(at + 1));
+}
 
 /** Die Adresse zerlegen. Nimmt die Raute mitsamt allem davor. */
 export function parsePath(hash: string): Address {

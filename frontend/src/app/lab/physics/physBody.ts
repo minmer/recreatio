@@ -43,7 +43,7 @@ export const MATERIALS: Readonly<Record<string, Material>> = {
   egg: mat({ key: 'egg', density: 1035, friction: 0.4, bounce: 0.1, color: '#f1e3c8', look: 'plain' })
 };
 
-export type BodyType = 'dynamic' | 'static';
+type BodyType = 'dynamic' | 'static';
 
 export class Body {
   label: string;

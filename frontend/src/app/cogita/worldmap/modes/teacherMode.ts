@@ -13,7 +13,7 @@ import type { MapMode } from '../mapMode';
 import type { Lines } from '../wmTypes';
 
 /** Was die Klasse an einem Ding lernt: der Turm, Pfad oder die Gabelung mit den Erzählungen, die dorthin führen. */
-export function classTargetOf(lib: CogitaLibrary, lines: Lines, nameOf: (id: string) => string, kind: string, id: string): MapTarget | null {
+function classTargetOf(lib: CogitaLibrary, lines: Lines, nameOf: (id: string) => string, kind: string, id: string): MapTarget | null {
   const flowOf = (line: string, start?: { readonly step: string; readonly exit?: string }) => ({
     flow: line, name: lines.lines.get(line)?.name ?? line, lesson: lib.docs('flow').some((e) => e.id === line && e.data.lesson === true), ...(start === undefined ? {} : { start })
   });

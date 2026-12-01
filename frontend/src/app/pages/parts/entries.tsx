@@ -62,7 +62,6 @@ interface ListConfig {
   readonly columns: string;
 }
 
-
 function EntryListView({ config, ctx }: { config: ListConfig; ctx: PartContext }) {
   const t = useT();
   const { who, ring, retry } = useOfficeRing();
@@ -93,6 +92,7 @@ function EntryListView({ config, ctx }: { config: ListConfig; ctx: PartContext }
   const wide = ctx.whole === true || ctx.size.width === 'wide' || ctx.size.width === 'full';
   const link = (row: DeskRow) => (page === '' ? null : entryHref(page, row.s.registrationId, query.filter, from, config.form));
   const mark = (row: DeskRow) => (row.s.registrationId === query.id ? (el: HTMLElement | null) => { here.current = el; } : undefined);
+  const rowClass = (row: DeskRow) => [row.s.registrationId === query.id ? 'is-here' : '', row.s.hidden || row.s.withdrawnAt !== null ? 'is-muted' : ''].join(' ').trim() || undefined;
   const name = (row: DeskRow) => {
     const href = link(row);
     return href === null ? <strong>{row.name}</strong> : <a className="wk-link wk-entry-open" href={href}>{row.name}</a>;
@@ -130,7 +130,7 @@ function EntryListView({ config, ctx }: { config: ListConfig; ctx: PartContext }
             <tbody>
               {shown.map((row) => (
                 <tr key={row.s.registrationId} ref={mark(row)}
-                  className={[row.s.registrationId === query.id ? 'is-here' : '', row.s.hidden || row.s.withdrawnAt !== null ? 'is-muted' : ''].join(' ').trim() || undefined}>
+                  className={rowClass(row)}>
                   <th scope="row">{name(row)}</th>
                   <td>{row.phones.map((p) => <a key={p.dial} className="wk-entry-phone" href={`tel:${p.dial}`}>{p.shown}</a>)}</td>
                   {columns.map((c) => {
@@ -148,7 +148,7 @@ function EntryListView({ config, ctx }: { config: ListConfig; ctx: PartContext }
         <ul className="wk-entry-picks">
           {shown.map((row) => (
             <li key={row.s.registrationId} ref={mark(row)}
-              className={[row.s.registrationId === query.id ? 'is-here' : '', row.s.hidden || row.s.withdrawnAt !== null ? 'is-muted' : ''].join(' ').trim() || undefined}>
+              className={rowClass(row)}>
               {name(row)}
               <RowTags row={row} />
             </li>

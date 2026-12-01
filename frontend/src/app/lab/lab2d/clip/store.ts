@@ -26,7 +26,7 @@ const MAX_CLIPS = 16;
 const MAX_BYTES = 600e6;
 
 /** Ein Speicher im Arbeiter (ohne IndexedDB; im Prüfstand). */
-export function memoryStore(): ClipStore {
+function memoryStore(): ClipStore {
   const heads = new Map<string, ClipHeader>();
   const data = new Map<string, Uint8Array>();
   return {

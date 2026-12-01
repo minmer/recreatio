@@ -362,7 +362,7 @@ public static partial class AiAccess
     {
         if (!Guid.TryParse(body.Id, out var id) || id == Guid.Empty)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung dostępu.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator dostępu.");
             return;
         }
         var whole = body.WholeArea == true;

@@ -258,7 +258,6 @@ export function NewFieldForm({
         {formAreaId !== null
           ? t('formsEdit.field.areaHintForm')
           : t('formsEdit.field.areaHint')}
-        
       </p>
 
       {stage !== null && <p className="wk-working">{stage}</p>}
@@ -426,14 +425,9 @@ export function FieldEditor({ field, areas, taken, busy, onCancel, onSave, optio
 }
 
 /**
- * DARF ER DAS SPÄTER SELBST ÄNDERN? (0044)
- *
- * Eine Eigenschaft der Frage, nicht der Seite, auf der die Antwort erscheint —
- * und der Dienst prüft sie bei jeder Berichtigung über den Link. Die Kanzlei
- * selbst ändert weiter alles.
- */
-/**
- * KTO ZMIENIA ODPOWIEDŹ — eine Wahl statt eines Hakens (0044, 0093). Die
+ * KTO ZMIENIA ODPOWIEDŹ — eine Wahl statt eines Hakens (0044, 0093). Eine
+ * Eigenschaft der Frage, nicht der Seite, auf der die Antwort erscheint; der
+ * Dienst prüft sie bei jeder Berichtigung über den Link. Die
  * dritte Möglichkeit ist die für die eigenen Worte eines Menschen (seine
  * Ziele, ein Zeugnis): die Kanzlei liest, ändert aber nie; der Dienst lehnt
  * es ab, nicht nur die Oberfläche.

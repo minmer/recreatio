@@ -42,7 +42,7 @@ public static partial class Tasks
 
         if (!Guid.TryParse(body.ByRoleId, out var by))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
             return;
         }
 

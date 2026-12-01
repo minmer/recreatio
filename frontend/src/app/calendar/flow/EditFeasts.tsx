@@ -136,4 +136,3 @@ export function EditFeasts({ data, onChange, disabled = false }: {
   );
 }
 
-export default EditFeasts;

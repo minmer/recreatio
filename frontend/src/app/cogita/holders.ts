@@ -188,6 +188,8 @@ export function useLearner(lib: CogitaLibrary | null, holder: Holder | null, ove
     void (async () => {
       try {
         const { target, fallback } = await targetFor(lib, holder, override);
+        /* Schon aufgeräumt (der Halter wechselte): nicht mehr anmelden — `off` liefe sonst nie. */
+        if (!alive) return;
         const made = new Learner(lib.libraryId, holder, target, fallback);
         let last = 0;
         made.onLoad = (done, total) => { const now = Date.now(); if (!alive || (now - last < 120 && done !== total)) return; last = now; setLoading({ done, total }); };

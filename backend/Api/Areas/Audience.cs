@@ -259,7 +259,7 @@ public static class Audience
 
         if (!Subjects.ContainsKey(kind) || !Guid.TryParse(body.ModuleId, out var moduleId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
             return;
         }
 

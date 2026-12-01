@@ -12,9 +12,10 @@
  * Alles hier ist ein Vorschlag: die Pfarrei ändert Felder, Arten und Regel.
  */
 
-import type { FlowDoc, FlowEdge, FlowNode, FlowNodeType, FlowOut, Test } from '../flow/flowModel';
+import type { FlowDoc } from '../flow/flowModel';
 import { INTENTION_MODES, LITURGICAL_COLOURS, UNIVERSAL, type SchemeDef, type SchemeField } from '../scheme';
 import { t } from '../../core/i18n';
+import { edge, node, when } from './planTemplates';
 
 /*
  * Die Wörter einer Vorlage werden beim Lesen geholt (`calendarApp.tpl.*`) — in der Sprache, in der
@@ -27,10 +28,6 @@ function worded<T extends object, K extends string>(base: T, keys: Readonly<Reco
   return base as T & Readonly<Record<K, string>>;
 }
 const msg = (key: string) => worded({}, { message: key });
-
-const node = (id: string, type: FlowNodeType, x: number, y: number, data: Record<string, unknown> = {}): FlowNode => ({ id, type, x, y, data });
-const edge = (from: string, to: string, out: FlowOut = 'out'): FlowEdge => ({ id: `${from}-${out}-${to}`, from, to, ...(out === 'out' ? {} : { out }) });
-const when = (test: Test) => ({ test });
 
 /**
  * Die Regel der Intentionen (bearbeitbar):
@@ -161,4 +158,3 @@ export const SCHEME_TEMPLATES: readonly { readonly id: string; readonly def: Sch
   }
 ];
 
-export const schemeTemplate = (id: string) => SCHEME_TEMPLATES.find((t) => t.id === id);

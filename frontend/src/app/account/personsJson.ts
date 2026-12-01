@@ -17,23 +17,17 @@
 import { describe, keyLines, pretty, type JsonNode } from '../core/jsonTree';
 import { t } from '../core/i18n';
 import { FIELD_LABEL, PERSON_FIELDS, type PersonField } from './person';
+import { isObject, lazy } from '../core/jsonKit';
 
 export const PERSONS_FORMAT = 'recreatio/persons';
-export const PERSONS_VERSION = 1;
+const PERSONS_VERSION = 1;
 
 /** Wie lang ein Wert höchstens sein darf — je Feld (die Anschrift ist eine Zeile, aber eine lange). */
-export const MAX_LENGTH: Readonly<Record<PersonField, number>> = {
+const MAX_LENGTH: Readonly<Record<PersonField, number>> = {
   given_name: 100, surname: 100, nickname: 100, phone: 40, born: 10, address: 300, email: 200
 };
 
 /* -- Die Sätze ----------------------------------------------------------------------------------------- */
-
-/** Sätze, die erst beim Lesen übersetzt werden (Sprache der Anwendung zu diesem Zeitpunkt). */
-const lazy = (entries: Readonly<Record<string, () => string>>): Readonly<Record<string, string>> => {
-  const out: Record<string, string> = {};
-  for (const [k, read] of Object.entries(entries)) Object.defineProperty(out, k, { get: read, enumerable: true });
-  return out;
-};
 
 const TOP_KEYS: Readonly<Record<string, string>> = lazy({
   format: () => `"${PERSONS_FORMAT}"`,
@@ -82,7 +76,7 @@ const SAMPLE = {
  * Vor- und Nachname, sonst dem Rufnamen (`calledFrom`) — in den eigenen Rollen und unter neuen Nachrichten; ein
  * Bereich liest nur seine Abschrift (`namesInArea`); ein Bogen schreibt die genormten Fragen ab (`useFormCard`).
  */
-export const PERSONS_USAGE_JSON: JsonNode = {
+const PERSONS_USAGE_JSON: JsonNode = {
   key: 'persons.usage',
   get title() { return t('account.json.usageTitle'); },
   text: () => t('account.json.usage')
@@ -129,7 +123,7 @@ export function exportPersons(persons: readonly PersonState[]): Record<string, u
 
 /* -- Plan ---------------------------------------------------------------------------------------------- */
 
-export interface PersonChange {
+interface PersonChange {
   readonly roleId: string;
   readonly person: string;
   readonly field: PersonField;
@@ -137,13 +131,12 @@ export interface PersonChange {
   readonly was: string | null;
 }
 
-export interface PersonsPlan {
+interface PersonsPlan {
   readonly changes: readonly PersonChange[];
   readonly lines: readonly string[];
   readonly warnings: readonly string[];
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const described = (keys: Readonly<Record<string, string>>, key: string): boolean => Object.prototype.hasOwnProperty.call(keys, key);
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -240,7 +233,7 @@ export function planPersons(doc: unknown, persons: readonly PersonState[], today
 /* -- Ausführen ------------------------------------------------------------------------------------------ */
 
 /** `setValue` aus `person.ts` — versiegelt und zieht die Abschriften nach; hereingereicht, damit der Plan prüfbar bleibt. */
-export type SetPersonValue = (roleId: string, field: PersonField, value: string) => Promise<{ readonly refreshed: readonly string[]; readonly couldNot: readonly string[] }>;
+type SetPersonValue = (roleId: string, field: PersonField, value: string) => Promise<{ readonly refreshed: readonly string[]; readonly couldNot: readonly string[] }>;
 
 export async function applyPersons(plan: PersonsPlan, set: SetPersonValue, stage: (what: string) => void): Promise<{ lines: string[]; warnings: string[] }> {
   const warnings: string[] = [];

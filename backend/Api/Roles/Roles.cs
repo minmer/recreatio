@@ -1,6 +1,4 @@
-using System.Security.Cryptography;
 using Kernel;
-using Microsoft.Data.SqlClient;
 
 namespace Api;
 

@@ -1,5 +1,5 @@
 /**
- * 2026-11-22 (Part B) — WAS DER SPIELER DER STUNDE SAGT UND WAS ER VON IHR NIMMT (nur Typen; `FlowPlayer` → `lesson`).
+ * 2026-11-22 (Part B) — WAS DER SPIELER DER STUNDE SAGT UND WAS ER VON IHR NIMMT (Typen; `FlowPlayer` → `lesson`; dazu `smallEntity`).
  *
  * Der Leiter spielt die Erzählung mit demselben Spieler wie ein Lernender (ohne eigenen Fortschritt). Der Spieler meldet
  * jeden Schritt (`onStep`) — die Stunde schickt ihn an die Klasse und an die Leinwand —, und er nimmt die Antwort der
@@ -39,3 +39,9 @@ export interface LessonLink {
   readonly onStep: (step: LessonStep) => void;
   readonly decide: LessonDecision | null;
 }
+
+/** Eine Folie geht nur mit, solange sie klein ist (ein Ereignis trägt höchstens 64 KB). */
+export const smallEntity = (e: PublicEntity | null): PublicEntity | null => {
+  if (e === null) return null;
+  try { return JSON.stringify(e).length <= 40_000 ? e : null; } catch { return null; }
+};

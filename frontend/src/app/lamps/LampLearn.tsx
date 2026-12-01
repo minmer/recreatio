@@ -137,6 +137,7 @@ export function LampLearn({ ctx, lamps, native, support, refresh, onSaved }: {
   const source = (chosen === null ? null : sources.find((s) => s.address === chosen)) ?? sources[0] ?? null;
   const runs = useMemo(() => (source === null ? [] : runsOf(capture.packetsOf(source.address))), [capture, source, tick]);
   const pattern = useMemo(() => patternOf(runs), [runs]);
+  const patternWords = patternText(pattern, runs, t);
   const selected = picked ?? new Set(pattern.at);
   const chosenRuns = runs.filter((_, i) => selected.has(i));
 
@@ -159,7 +160,7 @@ export function LampLearn({ ctx, lamps, native, support, refresh, onSaved }: {
           <div className="wk-box-body">
             <div className="lp-listen-row">
               {listening
-                ? <button type="button" className="wk-btn wk-btn-danger" onClick={() => void LampRadio.stopScan()}><Icon name="pause" />{t('lamps.learn.stop')}</button>
+                ? <button type="button" className="wk-btn wk-btn-danger" onClick={() => void LampRadio.stopScan().catch(() => undefined)}><Icon name="pause" />{t('lamps.learn.stop')}</button>
                 : <button type="button" className="wk-btn" onClick={() => void listen()}><Icon name="radio" />{t('lamps.learn.start')}</button>}
               <label className="lp-inline">
                 <span>{t('lamps.learn.range')}</span>
@@ -228,7 +229,7 @@ export function LampLearn({ ctx, lamps, native, support, refresh, onSaved }: {
           <section className="wk-box lp-runs" aria-label={t('lamps.learn.pattern')}>
             <div className="wk-box-head"><h2 className="wk-box-title">{t('lamps.learn.patternTitle')}</h2></div>
             <div className="wk-box-body">
-              {patternText(pattern, runs, t) !== null && <p className="lp-said">{patternText(pattern, runs, t)}</p>}
+              {patternWords !== null && <p className="lp-said">{patternWords}</p>}
               <p className="wk-working">{t('lamps.learn.picked')}</p>
               <ol className="lp-run-list">
                 {runs.slice(0, SHOWN_RUNS).map((r, i) => (
@@ -263,8 +264,6 @@ export function LampLearn({ ctx, lamps, native, support, refresh, onSaved }: {
     </>
   );
 }
-
-export default LampLearn;
 
 /* -- Ein Mitschnitt aus nRF Connect ------------------------------------------------------------ */
 

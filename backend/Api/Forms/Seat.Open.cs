@@ -426,7 +426,7 @@ public static partial class Seat
 
         if (!Guid.TryParse(body.RoleId, out var roleId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung roli.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator roli.");
             return;
         }
 

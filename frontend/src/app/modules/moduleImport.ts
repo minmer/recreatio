@@ -24,12 +24,10 @@ import { keepOwn } from '../pages/part';
 import { partOf } from '../pages/parts/registry';
 import { setMemberRoles } from '../roles/memberRole';
 import { createFormGroup, loadModules, readConfig, updateModule, type ModuleRow } from './module';
-import type { ModuleWish } from './moduleWish';
+import { audienceWord, sameRoles, type ModuleWish } from './moduleWish';
 import { t } from '../core/i18n';
 
-const audienceWord = (audience: 'person' | 'office'): string => t(audience === 'office' ? 'modules.wish.officeOnly' : 'modules.wish.personLink');
-
-export interface ModuleImportOptions {
+interface ModuleImportOptions {
   /** Fragen und Wymagania, die nicht im Dokument stehen, nehmen („Usuń pozostałe"). */
   readonly replace: boolean;
   /** Wohin die Antworten neuer Fragen gehen — `null`: wie im Dokument, sonst der Bereich des Formulars. */
@@ -39,8 +37,6 @@ export interface ModuleImportOptions {
   readonly known?: ReadonlyMap<string, string>;
   readonly byLabel?: boolean;
 }
-
-const sameRoles = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** Die Tafel aus einem Dokument — die eigenen Schlüssel des Moduls (`needs`) bleiben, wie sie sind. */
 export function wantedConfig(kind: string, have: Readonly<Record<string, string>>, value: unknown): Record<string, string> {

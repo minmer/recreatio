@@ -141,6 +141,13 @@ export function editedValue(change: ImportChange, text: string): { value: unknow
   try { return { value: JSON.parse(text) as unknown }; } catch { return { error: t('cogitaData.review.notJson') }; }
 }
 
+/** Die Dokumente der Baza nach Kennung — einmal gesucht statt je Dokument des Plans (bei einer ganzen Welt sind es Tausende); die erste Art gewinnt. */
+function docsOf(lib: CogitaLibrary): Map<string, { readonly id: string; readonly data: Readonly<Record<string, unknown>> }> {
+  const out = new Map<string, { readonly id: string; readonly data: Readonly<Record<string, unknown>> }>();
+  for (const k of DOC_KINDS) for (const x of lib.docs(k)) if (!out.has(x.id)) out.set(x.id, x);
+  return out;
+}
+
 /* -- Die Liste ----------------------------------------------------------------------------------- */
 
 /** Wie die geplanten Einträge und Rodzaje gelesen werden — die neue Fassung vor der alten. */
@@ -222,10 +229,11 @@ export function changesOf(lib: CogitaLibrary, plan: ImportPlan): ImportChange[] 
     }
   }
 
+  const docsById = docsOf(lib);
   for (const d of plan.docs) {
     const title = d.kind === 'feedback' ? feedbackTitle(d.data) : t('cogitaData.import.docTitle', { doc: DOC_LABEL[d.kind], name: typeof d.data.name === 'string' && d.data.name !== '' ? d.data.name : '—' });
     if (d.isNew) { out.push({ id: `d:${d.id}`, target: 'doc', targetId: d.id, isNew: true, title, beforeText: '', afterText: '', edit: null }); continue; }
-    const before = DOC_KINDS.flatMap((k) => lib.docs(k)).find((x) => x.id === d.id);
+    const before = docsById.get(d.id);
     if (before === undefined) continue;
     for (const key of [...new Set([...plainKeys(before.data), ...plainKeys(d.data)])]) {
       const was = before.data[key];
@@ -319,9 +327,10 @@ export function decidedPlan(lib: CogitaLibrary, plan: ImportPlan, changes: reado
   }
 
   const docs: ImportPlan['docs'] = [];
+  const docsById = docsOf(lib);
   for (const d of plan.docs) {
     if (d.isNew) { if (ok(`d:${d.id}`)) docs.push(d); continue; }
-    const before = DOC_KINDS.flatMap((k) => lib.docs(k)).find((x) => x.id === d.id);
+    const before = docsById.get(d.id);
     if (before === undefined) continue;
     const mine = (byTarget.get(d.id) ?? []).filter((c) => ok(c.id));
     if (mine.length === 0) {
@@ -341,13 +350,11 @@ export function decidedPlan(lib: CogitaLibrary, plan: ImportPlan, changes: reado
     docs.push({ ...d, data });
   }
 
-  const cleanEntities = entities;
-  const cleanDocs = docs;
   const lines = [
     kinds.length === 0 ? '' : t('cogitaData.import.summaryKinds', { fresh: kinds.filter((k) => k.isNew).length, changed: kinds.filter((k) => !k.isNew).length }),
-    cleanEntities.length === 0 ? '' : t('cogitaData.import.summaryEntries', { fresh: cleanEntities.filter((e) => e.isNew).length, changed: cleanEntities.filter((e) => !e.isNew).length }),
+    entities.length === 0 ? '' : t('cogitaData.import.summaryEntries', { fresh: entities.filter((e) => e.isNew).length, changed: entities.filter((e) => !e.isNew).length }),
     ...DOC_KINDS.map((k) => {
-      const n = cleanDocs.filter((d) => d.kind === k);
+      const n = docs.filter((d) => d.kind === k);
       return n.length === 0 ? '' : t('cogitaData.import.summaryDocs', { doc: DOC_LABEL[k], fresh: n.filter((d) => d.isNew).length, changed: n.filter((d) => !d.isNew).length });
     })
   ].filter(Boolean);
@@ -355,7 +362,7 @@ export function decidedPlan(lib: CogitaLibrary, plan: ImportPlan, changes: reado
   /* 2026-11-03 — nur die angenommenen Löschungen; was darauf zeigt, schreibt derselbe Zapis mit (`withRemovals`). */
   const removals = (plan.removals ?? []).filter((r) => ok(`x:${r.id}`));
   if (removals.length > 0) lines.push(t('cogitaData.import.summaryRemove', { count: removals.length }));
-  const raw: ImportPlan = { kinds, entities: cleanEntities, docs: cleanDocs, lines: lines.length === 0 ? [t('cogitaData.review.nothingToSave')] : lines, warnings: plan.warnings, unsaved, titles, ...(removals.length === 0 ? {} : { removals }) };
+  const raw: ImportPlan = { kinds, entities, docs, lines: lines.length === 0 ? [t('cogitaData.review.nothingToSave')] : lines, warnings: plan.warnings, unsaved, titles, ...(removals.length === 0 ? {} : { removals }) };
   const withGone = withRemovals(lib, raw);
   const decided = withGone.plan;
   const { blocked, kept } = importProblems(lib, decided);

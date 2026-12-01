@@ -30,19 +30,19 @@ import { serialize, type Canon } from './canonical';
 import { t } from './i18n';
 
 export const KEY_SIZE = 32;
-export const NONCE_SIZE = 12;
-export const TAG_SIZE = 16;
-export const HEADER_SIZE = 20;
-export const FORMAT_VERSION = 0x01;
+const NONCE_SIZE = 12;
+const TAG_SIZE = 16;
+const HEADER_SIZE = 20;
+const FORMAT_VERSION = 0x01;
 
 /** 21.6 — Zwei Paare, und beide 4096 Bit. Der Kernel legt das fest. */
-export const RSA_BITS = 4096;
+const RSA_BITS = 4096;
 
 /** 21.1 — RSA-PSS mit SHA-256, MGF1-SHA-256, Salzlänge 32. */
-export const PSS_SALT_BYTES = 32;
+const PSS_SALT_BYTES = 32;
 
-export const Alg = { AesGcm256: 0x01, RsaOaep4096: 0x02 } as const;
-export type AlgId = (typeof Alg)[keyof typeof Alg];
+const Alg = { AesGcm256: 0x01, RsaOaep4096: 0x02 } as const;
+type AlgId = (typeof Alg)[keyof typeof Alg];
 
 /**
  * 3.13 — Die feste Aufzählung. Dieselben Zeichenketten wie `Aad.FieldName` im
@@ -126,8 +126,6 @@ export const Field = {
    * anderen schieben, ohne dass die Prüfung anschlüge.
    */
   OfficeValueKey: 'office_value_key',
-  OfficeSeatKey: 'office_seat_key',
-  HeldGrant: 'held_grant',
   EventFieldLabel: 'field_label',
   EventFieldHelp: 'field_help',
   EventFieldOptions: 'field_options',
@@ -354,7 +352,7 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
 }
 
 /** Was beim Öffnen schiefgehen kann — mit Grund, nicht als ein „ging nicht". */
-export class SealedError extends Error {}
+class SealedError extends Error {}
 
 /* -- Ableitung (21.7) ------------------------------------------------------- */
 
@@ -377,18 +375,18 @@ export async function derive(ikm: Uint8Array, info: string, lengthBytes: number)
 export const deriveRoleReadKey = (masterKey: Uint8Array, roleId: string) =>
   derive(masterKey, `recreatio:v1:role-read:${roleId}`, KEY_SIZE);
 
-export const keyId = (symmetricKey: Uint8Array) =>
+const keyId = (symmetricKey: Uint8Array) =>
   derive(symmetricKey, 'recreatio:v1:keyid', 16);
 
 /** 21.5 — Erste 16 Byte von SHA-256 über die SPKI-Form. */
-export async function keyIdFromPublicKey(spki: Uint8Array): Promise<Uint8Array> {
+async function keyIdFromPublicKey(spki: Uint8Array): Promise<Uint8Array> {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', view(spki)));
   return digest.slice(0, 16);
 }
 
 /* -- Kopf (21.3) ------------------------------------------------------------ */
 
-export function buildHeader(alg: AlgId, kid: Uint8Array): Uint8Array {
+function buildHeader(alg: AlgId, kid: Uint8Array): Uint8Array {
   if (kid.length !== 16) throw new Error(t('core.crypto.keyIdSize'));
 
   const h = new Uint8Array(HEADER_SIZE);
@@ -400,10 +398,10 @@ export function buildHeader(alg: AlgId, kid: Uint8Array): Uint8Array {
   return h;
 }
 
-export interface Header { readonly alg: AlgId; readonly keyId: Uint8Array }
+interface Header { readonly alg: AlgId; readonly keyId: Uint8Array }
 
 /** Magic und Formatversion werden geprüft, BEVOR irgendetwas anderes geschieht. */
-export function readHeader(blob: Uint8Array): Header {
+function readHeader(blob: Uint8Array): Header {
   if (blob.length < HEADER_SIZE) throw new SealedError(t('core.crypto.shorterThanHeader'));
   if (blob[0] !== 0x52 || blob[1] !== 0x43) throw new SealedError(t('core.crypto.notBlob'));
   if (blob[2] !== FORMAT_VERSION) throw new SealedError(t('core.crypto.unknownVersion', { version: blob[2] }));
@@ -544,7 +542,7 @@ export async function unwrapKey(pkcs8: Uint8Array, a: Aad, blob: Uint8Array): Pr
 
 /* -- Schlüssel einer neuen Rolle (21.6) ------------------------------------- */
 
-export interface RolePair {
+interface RolePair {
   readonly signPublicKey: Uint8Array;
   readonly signPrivateKey: Uint8Array;
   readonly wrapPublicKey: Uint8Array;
@@ -585,7 +583,7 @@ export async function newRolePair(): Promise<RolePair> {
   };
 }
 
-export interface WrapPair {
+interface WrapPair {
   readonly publicKey: Uint8Array;
   readonly privateKey: Uint8Array;
 }
@@ -669,7 +667,7 @@ export async function hmacSha256(key: Uint8Array, message: Uint8Array): Promise<
  * müssen sofort da sein. P-256 kann WebCrypto ohne Wartezeit, und der Dienst
  * prüft es mit Bordmitteln.
  */
-export interface SeatPairs {
+interface SeatPairs {
   readonly wrapPublicKey: Uint8Array;
   readonly wrapPrivateKey: Uint8Array;
   readonly signPublicKey: Uint8Array;

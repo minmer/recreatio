@@ -9,17 +9,6 @@
     "elaboration": "Vertieft",
     "context": "Gibt Hintergrund"
   },
-  "band": {
-    "known": "kann ich",
-    "due": "zu wiederholen",
-    "ring": "bereit zum Lernen",
-    "mountain": "noch hinter den Bergen"
-  },
-  "landscape": {
-    "noOrder": "Diese Basis hat keine Lernreihenfolge („Zuerst muss man kennen“) — alles, was du noch nicht kannst, steht in der Ebene.",
-    "cycles": "In der Lernreihenfolge gibt es Kreise ({n}) — jeder zählt als ein Schritt; korrigiere sie unter „Zu erledigen“.",
-    "noArea": "ohne Gebiet"
-  },
   "detour": {
     "crossOptional": "Ein Abstecher in eine andere Welt („{flow}“) ist immer freiwillig — \"optional\": false gilt nicht.",
     "noFlow": "Der Abstecher zeigt auf keine Geschichte (\"flow\") — Lernende sehen nur „Weiter“.",
@@ -79,7 +68,10 @@
     "noEntryWhere": "„{name}“: kein Eintrag der Art „{kind}“ passt zu „{where}“.",
     "tooFew": "„{name}“: {want} verschiedene Einträge nötig, {n} passen.",
     "overrun": "„{name}“: zu viel Rechnen (Listen länger als erlaubt oder zu viele Schritte).",
-    "unmet": "Die Bedingung „{source}“ ließ sich in {total} Ziehungen nicht erfüllen — erweitere die Bereiche oder lockere die Bedingungen."
+    "unmet": "Die Bedingung „{source}“ ließ sich in {total} Ziehungen nicht erfüllen — erweitere die Bereiche oder lockere die Bedingungen.",
+    "whereError": "„{name}“, Bedingung „{where}“: {error}.",
+    "noBase": "„{name}“: zieht Einträge aus der Wissensbasis — hier gibt es keine.",
+    "noKind": "„{name}“: in dieser Wissensbasis gibt es keine Art „{kind}“."
   },
   "samples": {
     "noCardWhy": "Die Karte ist nicht entstanden — es fehlt eine Antwort oder Möglichkeiten.",

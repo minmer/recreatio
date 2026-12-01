@@ -25,14 +25,12 @@ import { pagePath, pageSteps, viewPath } from '../routes';
 import { ask, toast } from '../ui/dialogs';
 import { Loading } from '../ui/Loading';
 import {
-  ACTION_WORDS, actionsFor, checkLedger, DECISION_REASONS, decideReport, KIND_WORDS, loadLedger, loadMyTakedowns, loadQueue,
+  ACTION_WORDS, actionsFor, checkLedger, DECISION_REASONS, decideReport, KIND_WORDS, loadLedger, loadMyTakedowns, loadQueue, said,
   openLetter, openObjection, operatorKey, REASONS, sendObjection, STATE_WORDS,
   type ChainHead, type DecisionReason, type MyTakedown, type OperatorKey, type QueueRow, type ReportLetter
 } from './reports';
 import type { ReportKind } from './reportPath';
 import { appLang, localeOf, rich, useT } from '../core/i18n';
-
-const said = (e: unknown, fallback: string) => (e instanceof WorkspaceError || (e instanceof Error && e.message !== '') ? e.message : fallback);
 
 const day = (iso: string) => new Date(iso).toLocaleString(localeOf(appLang()), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const date = (iso: string) => new Date(iso).toLocaleDateString(localeOf(appLang()), { day: 'numeric', month: 'long', year: 'numeric' });

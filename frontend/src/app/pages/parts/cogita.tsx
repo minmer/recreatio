@@ -32,7 +32,8 @@
 import { createElement, lazy, Suspense, type ComponentType } from 'react';
 
 import { t } from '../../core/i18n';
-import { text, type FieldDef, type PartContext, type RawConfig } from '../part';
+import { hiddenOf } from '../HideField';
+import { idsOf, text, type FieldDef, type PartContext, type RawConfig } from '../part';
 import { Loading } from '../../ui/Loading';
 import { defineTextPart, field, option, texts, withTexts } from './partTexts';
 
@@ -216,7 +217,7 @@ export const entityTablePart = defineTextPart<TableConfig>({
   ],
   read: (raw: RawConfig): TableConfig => ({
     title: text(raw, 'title'), library: text(raw, 'library'), kind: text(raw, 'kind'),
-    columns: text(raw, 'columns').split(',').map((c) => c.trim()).filter((c) => c !== '')
+    columns: idsOf(text(raw, 'columns'))
   }),
   hasContent: (c) => c.library !== '',
   missing: (c) => (c.library === '' ? pickBase() : null),
@@ -376,7 +377,7 @@ export const cogitaClassPart = defineTextPart<ClassConfig>({
 
 /* == 2026-11-02: Nagrody — punkty, seria, cel dnia, poziomy, odznaki ============================= */
 
-/** „Co pokazuje" — was die Tafel weglassen darf (dieselben Wörter wie `REWARD_PIECES` in `cogita/RewardViews.tsx`). */
+/** „Co pokazuje" — was die Tafel weglassen darf (dieselben Teile wie `RewardPiece` in `cogita/RewardViews.tsx`). */
 const REWARD_BITS = [
   option('points', texts({ label: 'moduleDataCogita.rewards.bitPoints' })), option('level', texts({ label: 'moduleDataCogita.rewards.bitLevel' })),
   option('streak', texts({ label: 'moduleDataCogita.rewards.bitStreak' })), option('goal', texts({ label: 'moduleDataCogita.rewards.bitGoal' })),
@@ -393,7 +394,7 @@ export interface RewardsConfig {
   readonly hidden: ReadonlySet<string>;
 }
 
-const hiddenSet = (raw: RawConfig): ReadonlySet<string> => new Set(text(raw, 'hide').split(',').map((one) => one.trim()).filter((one) => one !== ''));
+const hiddenSet = (raw: RawConfig): ReadonlySet<string> => hiddenOf(text(raw, 'hide'));
 
 export const cogitaRewardsPart = defineTextPart<RewardsConfig>({
   kind: 'cogita-rewards',
@@ -458,7 +459,6 @@ const LANDSCAPE_BITS = [
 export interface LandscapeConfig {
   readonly title: string;
   readonly library: string;
-  /** Ein gespeicherter Widok (leer: die ganze Baza — wie der Krajobraz in „Wpisy"). */
   /** 2026-11-05 — ein oder mehrere gespeicherte Widoki (Feld `view`, mit Komma); mehrere: der Besucher wählt oben. Leer: die ganze Baza. */
   readonly views: readonly string[];
   readonly answers: string;
@@ -479,7 +479,7 @@ export const cogitaLandscapePart = defineTextPart<LandscapeConfig>({
     field({ key: 'hide', kind: 'hide', options: LANDSCAPE_BITS }, WHAT_SHOWS)
   ],
   read: (raw: RawConfig): LandscapeConfig => ({
-    title: text(raw, 'title'), library: text(raw, 'library'), views: text(raw, 'view').split(',').map((x) => x.trim()).filter((x) => x !== ''), answers: text(raw, 'answers'), rewards: text(raw, 'rewards'), hidden: hiddenSet(raw)
+    title: text(raw, 'title'), library: text(raw, 'library'), views: idsOf(text(raw, 'view')), answers: text(raw, 'answers'), rewards: text(raw, 'rewards'), hidden: hiddenSet(raw)
   }),
   hasContent: (c) => c.library !== '',
   missing: (c) => (c.library === '' ? pickBase() : null),

@@ -31,7 +31,7 @@ export const A = (...items: readonly Canon[]): Canon => ({ k: 'arr', v: items })
 export const O = (fields: Readonly<Record<string, Canon>>): Canon => ({ k: 'obj', v: fields });
 
 /** 2^53-1 — darüber führt 22.3 Zahlen als Zeichenketten. */
-export const MAX_SAFE_INTEGER = 9007199254740991;
+const MAX_SAFE_INTEGER = 9007199254740991;
 
 export function I(v: number): Canon {
   if (!Number.isInteger(v)) throw new Error(`Nur Ganzzahlen: ${v} ist keine.`);

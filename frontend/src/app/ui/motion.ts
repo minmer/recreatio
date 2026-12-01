@@ -16,7 +16,7 @@ const listeners = new Set<() => void>();
 const osReduced = (): boolean => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Was gewählt ist (`auto`: das Betriebssystem entscheidet). */
-export function motionChoice(): MotionChoice {
+function motionChoice(): MotionChoice {
   try {
     const v = localStorage.getItem(KEY);
     if (v === 'full' || v === 'reduced' || v === 'off') return v;
@@ -39,7 +39,7 @@ export function setMotionChoice(c: MotionChoice): void {
 }
 
 /** `data-motion` an <html> setzen (beim Laden und bei jeder Änderung). */
-export function applyMotion(): void {
+function applyMotion(): void {
   if (typeof document === 'undefined') return;
   document.documentElement.dataset.motion = motionLevel();
 }

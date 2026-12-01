@@ -12,7 +12,7 @@ import { myEpochKeys } from '../areas/area';
 import { heldAreaKey } from '../links/linkAccess';
 import type { Stored } from './communityJson';
 
-export const setupAad = (areaId: string) => aad('area', 'setup', areaId, Field.AreaSetup, 1);
+const setupAad = (areaId: string) => aad('area', 'setup', areaId, Field.AreaSetup, 1);
 
 interface SealedSetup { readonly epoch: number; readonly sealed: string; readonly version: number; readonly updatedAt: string }
 

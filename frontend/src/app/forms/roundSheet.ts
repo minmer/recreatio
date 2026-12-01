@@ -27,7 +27,7 @@ export interface RoundRecord {
 }
 
 /** Mehr Plättchen passen nicht in eine Zeile am Telefon. */
-export const MAX_QUICK = 6;
+const MAX_QUICK = 6;
 
 /** Die Fragen, die sich in der Zeile antippen lassen: „Tak / nie", lesbar — und von der Kanzlei zu schreiben (0093: nicht, was nur der Mensch schreibt). */
 export const quickFields = (fields: readonly OpenField[]): OpenField[] =>
@@ -54,7 +54,7 @@ export function byPerson(records: readonly RoundRecord[]): Map<string, Map<strin
   return out;
 }
 
-export interface Tally {
+interface Tally {
   /** Wie viele Einsendungen (in denen etwas steht). */
   readonly records: number;
   /** Je „Tak / nie"-Frage: wie oft „tak". */

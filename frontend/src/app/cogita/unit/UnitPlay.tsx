@@ -300,7 +300,7 @@ function Homework({ core, flex, r, done, markDone, report, prompt }: {
   const [open, setOpen] = useState<string | null>(null);
   const stage = [...core, ...flex].find((s) => s.id === open);
   if (stage !== undefined) {
-    return <StageRun key={stage.id} stage={{ ...stage, order: stage.order }} r={r} done={done} markDone={markDone} report={report} prompt={prompt} onLeave={() => setOpen(null)} />;
+    return <StageRun key={stage.id} stage={stage} r={r} done={done} markDone={markDone} report={report} prompt={prompt} onLeave={() => setOpen(null)} />;
   }
   return (
     <div className="cg-unit-homework" data-unit-homework={core.length}>

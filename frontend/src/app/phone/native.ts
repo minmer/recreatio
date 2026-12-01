@@ -40,7 +40,7 @@ export interface NativePart {
   readonly size: number;
 }
 
-export type MessageBox = 'in' | 'out' | 'outbox' | 'failed' | 'queued' | 'draft';
+type MessageBox = 'in' | 'out' | 'outbox' | 'failed' | 'queued' | 'draft';
 
 export interface NativeMessage {
   /** `sms:123` oder `mms:45` — so heisst sie im Speicher des Telefons. */
@@ -71,7 +71,7 @@ export interface NativeMessage {
   readonly pending: boolean;
 }
 
-export interface Sim {
+interface Sim {
   readonly subId: number;
   readonly slot: number;
   readonly name: string;
@@ -127,7 +127,7 @@ export interface ScheduledEntry {
   readonly outboxId?: string;
 }
 
-export interface ScheduleRequest {
+interface ScheduleRequest {
   readonly id?: string;
   readonly to: readonly string[];
   readonly body: string;
@@ -177,7 +177,7 @@ export interface WrittenContact {
   readonly birthday: string | null;
 }
 
-export interface ExportPage {
+interface ExportPage {
   readonly messages: readonly NativeMessage[];
   readonly nextSms: number;
   readonly nextMms: number;
@@ -187,14 +187,14 @@ export interface ExportPage {
 }
 
 /** Was `exportMessages` bekommt: ein Gespräch (`threadId`) oder das ganze Telefon, ab den Marken. */
-export interface ExportRequest {
+interface ExportRequest {
   readonly threadId?: string;
   readonly afterSms: number;
   readonly afterMms: number;
   readonly limit: number;
 }
 
-export interface SendRequest {
+interface SendRequest {
   readonly to: readonly string[];
   readonly body: string;
   readonly subId?: number | null;
@@ -261,9 +261,6 @@ interface PhonePluginApi {
 }
 
 export const Phone = registerPlugin<PhonePluginApi>('Phone');
-
-/** Läuft hier die Ausgabe „sms" der App? (in `here.ts`, damit der Arbeitsplatz es fragen kann, ohne dieses Bündel zu laden) */
-export { phoneHere } from './here';
 
 /* -- Für Archiv und Adressbuch: ein Weg, ob App oder Läufer ------------------------------------ */
 

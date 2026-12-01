@@ -25,7 +25,7 @@ import type { WorldState } from '../wmState';
 import { HOME, type Lines, type World } from '../wmTypes';
 import type { Timetable } from '../wmNav';
 
-export interface LearnerButtons {
+interface LearnerButtons {
   readonly tower: (id: string) => TowerButton[];
   readonly lane: (id: string) => TowerButton[];
   readonly fork: (id: string) => TowerButton[];
@@ -149,7 +149,7 @@ export function learnerButtons(c: {
 }
 
 /** Was der Lernende gewählt hat (auch ein Weg zu einer Frage, `qpath`). */
-export interface LearnerChosen { readonly kind: 'place' | 'section' | 'home' | 'junction' | 'sign' | 'qpath'; readonly id: string }
+interface LearnerChosen { readonly kind: 'place' | 'section' | 'home' | 'junction' | 'sign' | 'qpath'; readonly id: string }
 
 export function learnerMode(v: {
   readonly hasLearner: boolean;

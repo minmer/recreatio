@@ -69,7 +69,7 @@ import { useRemembered } from '../core/prefs';
 import { ReservationDialog, WaitingDialog } from '../bookings/ReservationDialog';
 import type { Who } from '../core/session';
 import { WorkspaceError } from '../core/session';
-import { mayTick, maySkip, stateOf, TaskDay, TaskPill, TaskTally, taskWords, toggleMark, whenOf } from './TaskDay';
+import { mayTick, maySkip, stateOf, TaskDay, TaskPill, TaskTally, taskWords, time, toggleMark, whenOf } from './TaskDay';
 /* 2026-10-17 — die Dialoge erst, wenn einer aufgeht: ein Kalender auf einer öffentlichen Seite lud beide mit. */
 const EventDialog = lazy(() => import('./EventDialog').then((m) => ({ default: m.EventDialog })));
 const TaskDialog = lazy(() => import('./TaskDialog').then((m) => ({ default: m.TaskDialog })));
@@ -126,8 +126,6 @@ const SCROLL_GAP = 12;
 
 /** Wie breit die Striche der Termine nebeneinander stehen dürfen. */
 const RAIL_SPAN = EVENT_RAIL - SCROLL_GAP - 4;
-
-const time = (at: Date) => fmtDate(at, { hour: '2-digit', minute: '2-digit' });
 
 /**
  * `trail`: 0079 — `#/workspace/calendar/2026-10-05` schlägt den Kalender an diesem
@@ -382,7 +380,7 @@ export function Calendar({ me, scope, startNew, at, planFor }: {
       if (fromClip && from.mode === 'cut') setClip(null);
       tellPasted(result, from.mode, reload);
       reload();
-    });
+    }, () => setPasting(false));
   };
 
   /* Ein Klick ins Leere (eine Stunde, ein Tag): einfügen, was im Schoss liegt — sonst hebt er eine Auswahl auf. */
@@ -452,8 +450,9 @@ export function Calendar({ me, scope, startNew, at, planFor }: {
     if (view === 'day') paste({ day: anchor });
     else toast(t('calendarApp.app.clickWhere'));
   };
-  const keys = useRef({ step, stopPicking, quiet, picking, hasClip: clip !== null, toClip, pasteHere, remove: pickActions.removeThese });
-  keys.current = { step, stopPicking, quiet, picking, hasClip: clip !== null, toClip, pasteHere, remove: pickActions.removeThese };
+  const keysNow = { step, stopPicking, quiet, picking, hasClip: clip !== null, toClip, pasteHere, remove: pickActions.removeThese };
+  const keys = useRef(keysNow);
+  keys.current = keysNow;
   useEffect(() => {
     if (scoped) return undefined;
     const onKey = (e: KeyboardEvent) => {
@@ -744,7 +743,7 @@ function hint(event: CalEvent, areas: readonly AreaRow[]): string {
 /* -- Tag und Woche: das Stundenraster ----------------------------------------------------- */
 
 /** Was eine Aufgabe im Raster tut, wenn die Aufgaben die Breite haben. */
-export interface TaskActs {
+interface TaskActs {
   /** Die Marke, an der gerade etwas geschieht — dann ruhen alle Handgriffe. */
   readonly busy: string | null;
   /** `tick`: abhaken oder zurücknehmen; `skip`: „pomiń". */
@@ -1377,4 +1376,3 @@ function CalendarsList({ areas, calendars, onClose, onNew, onEdit, onJson }: {
   );
 }
 
-export default CalendarApp;

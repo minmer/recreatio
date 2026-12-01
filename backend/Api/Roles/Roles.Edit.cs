@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Kernel;
 using Microsoft.Data.SqlClient;
 
@@ -30,9 +29,9 @@ public static partial class Roles
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
         if (!Guid.TryParse(body.Id, out var roleId) || !Guid.TryParse(body.HolderRoleId, out var holderId)
-            || !Guid.TryParse(body.Edge.Id, out var edgeId))
+            || body.Edge is null || !Guid.TryParse(body.Edge.Id, out var edgeId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
             return;
         }
 
@@ -170,9 +169,9 @@ public static partial class Roles
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
-        if (!Guid.TryParse(body.HolderRoleId, out var holderId) || !Guid.TryParse(body.Edge.Id, out var edgeId))
+        if (!Guid.TryParse(body.HolderRoleId, out var holderId) || body.Edge is null || !Guid.TryParse(body.Edge.Id, out var edgeId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
             return;
         }
 

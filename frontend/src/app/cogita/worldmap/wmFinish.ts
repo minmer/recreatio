@@ -16,7 +16,7 @@
 
 import type { CardBand } from './wmConditions';
 
-export type FinishKind = 'arrive' | 'perfect' | 'conquer' | 'tower' | 'story' | 'cards';
+type FinishKind = 'arrive' | 'perfect' | 'conquer' | 'tower' | 'story' | 'cards';
 
 export interface FinishSnap {
   readonly key: string;
@@ -36,7 +36,7 @@ export interface FinishSnap {
   readonly ways?: ReadonlyMap<string, { readonly open: boolean; readonly met: boolean }>;
 }
 
-export interface FinishNow {
+interface FinishNow {
   readonly band: (card: string) => CardBand;
   readonly level: (place: string) => number;
   readonly conquered: (place: string) => boolean;

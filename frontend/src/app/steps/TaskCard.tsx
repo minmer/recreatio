@@ -26,13 +26,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
-  answerOpen, ATTENDANCE_WORD, attendanceOn, chipText, datesOf, dateOf, dayText, dutyRoom, hoursOf, isoDay,
+  answerOpen, ATTENDANCE_WORD, attendanceOn, chipText, datesOf, dateOf, dayText, dutyRoom, hoursOf,
   neededText, nextDay, planText, PRESENCE_THEY, PRESENCE_WORD, presenceOn, reportsUntil, taskDays, timeText, WEEKDAYS
 } from './candidateTasks';
 import { WorkspaceError } from '../core/session';
 import { fmtDate, rich, useT } from '../core/i18n';
 import { takenKey, type TakenMap } from './taskTaken';
-import type { PresenceAnswer, PresenceChange, StepState, TaskChange, TaskDate, TaskDuty } from './steps';
+import type { PresenceAnswer, PresenceChange, StepState, TaskDate, TaskDuty } from './steps';
+import { keyOf } from '../core/dayMath';
 
 type Task = NonNullable<StepState['task']>;
 
@@ -50,14 +51,12 @@ export function TaskCard({ label, help, task, office = false, taken, onPresence 
   office?: boolean;
   /** 0099 — wie voll die Funktionen sind (beim Menschen vom Dienst gezählt). */
   taken?: TakenMap;
-  /** 0098 — die Entscheidung für das Ganze; seit 0100 nicht mehr angeboten (bleibt für Aufrufer). */
-  onChange?: (change: TaskChange) => Promise<void>;
   /** Zu einem Tag: Antwort, Funktion, Liste. */
   onPresence?: (change: PresenceChange) => Promise<void>;
 }) {
   const t = useT();
   const { plan, phase, state } = task;
-  const today = isoDay(new Date());
+  const today = keyOf(new Date());
   const days = useMemo(() => taskDays(plan), [plan]);
   const item = plan.schedule === 'item';
   const asked = plan.presence === true;
@@ -143,7 +142,7 @@ export function TaskCard({ label, help, task, office = false, taken, onPresence 
         </p>
         {onPresence !== undefined && (rows
           /* Bei der Kanzlei, für Termine mit Fragen vorher: je Termin eine Zeile, mit der Liste. */
-          ? <PresenceDates plan={plan} task={task} taken={taken} onPresence={onPresence} />
+          ? <PresenceDates task={task} taken={taken} onPresence={onPresence} />
           : <TaskCalendar task={task} days={days} office={office} taken={taken} onPresence={onPresence} />)}
       </div>
     </div>
@@ -157,8 +156,8 @@ export function TaskCard({ label, help, task, office = false, taken, onPresence 
 function monthsOf(first: string, last: string): string[] {
   const out: string[] = [];
   const d = new Date(`${first.slice(0, 7)}-01T12:00:00`);
-  while (isoDay(d).slice(0, 7) <= last.slice(0, 7)) {
-    out.push(isoDay(d).slice(0, 7));
+  while (keyOf(d).slice(0, 7) <= last.slice(0, 7)) {
+    out.push(keyOf(d).slice(0, 7));
     d.setMonth(d.getMonth() + 1);
   }
   return out;
@@ -173,7 +172,7 @@ function TaskCalendar({ task, days, office, taken, onPresence }: {
 }) {
   const t = useT();
   const { plan, phase, state } = task;
-  const today = isoDay(new Date());
+  const today = keyOf(new Date());
   const inPlan = useMemo(() => new Set(days), [days]);
   const dates = useMemo(() => new Map(datesOf(plan).map((d) => [d.day, d] as const)), [plan]);
   const months = useMemo(() => (days.length === 0 ? [] : monthsOf(days[0], days[days.length - 1])), [days]);
@@ -210,7 +209,22 @@ function TaskCalendar({ task, days, office, taken, onPresence }: {
     });
   }, [state]);
 
-  useEffect(() => () => { for (const tm of timers.current.values()) window.clearTimeout(tm); }, []);
+  /*
+   * Wer die Karte verlässt, während eine Wahl noch wartet, soll sie nicht
+   * verlieren: beim Abbau wird sie sofort gespeichert (ohne Anzeige — die
+   * Karte ist dann weg).
+   */
+  const pending = useRef(new Map<string, PresenceAnswer | 'none'>());
+  const presenceNow = useRef(onPresence);
+  presenceNow.current = onPresence;
+  useEffect(() => () => {
+    for (const [day, tm] of timers.current) {
+      window.clearTimeout(tm);
+      const answer = pending.current.get(day);
+      /* In der Reihe der Speicherungen: eine ältere Wahl desselben Tages, die noch unterwegs ist, darf diese nicht überholen. */
+      if (answer !== undefined) chain.current = chain.current.then(() => presenceNow.current({ day, answer })).then(() => undefined, () => undefined);
+    }
+  }, []);
 
   /* Wer hier noch etwas sagen darf: die Kanzlei immer; der Mensch bis zum Beginn (Termine mit Fragen vorher) bzw. bis „zaznaczać do". */
   const locked = (day: string): boolean => {
@@ -229,8 +243,10 @@ function TaskCalendar({ task, days, office, taken, onPresence }: {
 
     const before = timers.current.get(day);
     if (before !== undefined) window.clearTimeout(before);
+    pending.current.set(day, value ?? 'none');
     timers.current.set(day, window.setTimeout(() => {
       timers.current.delete(day);
+      pending.current.delete(day);
       setSaving((n) => n + 1);
       chain.current = chain.current
         .then(() => onPresence({ day, answer: value ?? 'none' }))
@@ -358,8 +374,7 @@ function DutyChips({ day, task, taken, onPresence, onFailed }: {
 
 /* -- 0099: bei der Kanzlei je Termin eine Zeile (Termine mit Fragen vorher) ------------------------- */
 
-function PresenceDates({ plan, task, taken, onPresence }: {
-  plan: Task['plan'];
+function PresenceDates({ task, taken, onPresence }: {
   task: Task;
   taken?: TakenMap;
   onPresence: (change: PresenceChange) => Promise<void>;
@@ -367,7 +382,7 @@ function PresenceDates({ plan, task, taken, onPresence }: {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  const dates = datesOf(plan);
+  const dates = datesOf(task.plan);
   const now = new Date();
   const ahead = dates.filter((d) => answerOpen(d, now));
   const behind = dates.filter((d) => !answerOpen(d, now)).reverse();
@@ -403,7 +418,7 @@ function DateRow({ date, task, taken, busy, onPresence }: {
   const t = useT();
   const said = presenceOn(task.state, date.day);
   const answer = said?.answer ?? null;
-  const markable = date.day <= isoDay(new Date());
+  const markable = date.day <= keyOf(new Date());
   const attendance = attendanceOn(task.state, date.day);
 
   return (

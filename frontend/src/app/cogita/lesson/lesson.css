@@ -2,7 +2,9 @@
 
 .cg-lesson { display: grid; gap: var(--wk-space-3); align-items: start; }
 .cg-lesson.has-panel { grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); }
-@media (max-width: 52rem) { .cg-lesson.has-panel { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 52rem) {
+  .cg-lesson.has-panel { grid-template-columns: minmax(0, 1fr); }
+}
 .cg-lesson-main { min-width: 0; position: relative; }
 .cg-lesson-showpanel { position: sticky; top: var(--wk-space-2); z-index: 2; float: right; }
 .cg-lesson-side { position: sticky; top: var(--wk-space-2); display: grid; gap: var(--wk-space-2); padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); }
@@ -37,16 +39,13 @@
 .cg-lesson-student .cg-option.is-on { outline: 3px solid var(--wk-accent); }
 
 /* Das Menü der Karte (⚙), der Dialog einer Stunde oder Zadanie, die Liste der Zadania. */
-.cg-class-menu { position: relative; }
-.cg-class-pop { position: absolute; right: 0; top: calc(100% + 0.3rem); z-index: 8; display: grid; gap: var(--wk-space-2); width: min(22rem, 80vw); padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); }
-.cg-class-pop > p { margin: 0; }
 .cg-class-mode { display: grid; gap: var(--wk-space-1); margin: 0; border: 0; padding: 0; }
 .cg-class-mode > legend { font-weight: 700; padding: 0; }
 .cg-class-dialog { position: relative; z-index: 6; display: grid; gap: var(--wk-space-2); margin: var(--wk-space-2) 0; padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-left: 4px solid var(--wk-accent); border-radius: var(--wk-radius); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); }
 .cg-class-dialog > h3, .cg-class-dialog > p { margin: 0; }
 .cg-class-dialog fieldset { display: grid; gap: var(--wk-space-1); margin: 0; border: 0; padding: 0; }
 .cg-class-dialog legend { font-weight: 700; padding: 0; }
-.cg-class-tasks { display: grid; gap: var(--wk-space-1); margin: var(--wk-space-2) 0; padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-left: 4px solid var(--wk-goal, var(--wk-accent)); border-radius: var(--wk-radius); background: var(--wk-surface); }
+.cg-class-tasks { display: grid; gap: var(--wk-space-1); margin: var(--wk-space-2) 0; padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-left: 4px solid var(--wk-accent); border-radius: var(--wk-radius); background: var(--wk-surface); }
 .cg-class-tasks > p { margin: 0; }
 .cg-class-tasks ul { display: grid; gap: var(--wk-space-1); margin: 0; padding: 0; list-style: none; }
 .cg-class-tasks li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1); }
@@ -104,4 +103,7 @@
 .cg-fit .cg-lesson-slide.cg-face { max-width: min(60em, 100%); text-align: left; font-size: inherit; line-height: 1.5; }
 .cg-fit .cg-lesson-correct { margin: 0; }
 .cg-fit .cg-flow-predict { margin: 0; font-size: calc(var(--cg-fit-size) * 0.9); }
-@media (max-width: 40rem) { .cg-live-screen.cg-lesson-student { padding: var(--wk-space-2); } .cg-fit .cg-face { padding: 0.75em; } }
+@media (max-width: 40rem) {
+  .cg-live-screen.cg-lesson-student { padding: var(--wk-space-2); }
+  .cg-fit .cg-face { padding: 0.75em; }
+}

@@ -23,7 +23,7 @@ import { storyNext, type StoryNext } from './storyNext';
 import { reviewScopeFor } from './worldmap/wmReview';
 import { reviewable, type ReviewScope } from './worldmap/wmState';
 
-export interface StoryLock {
+interface StoryLock {
   /** Was vor der Einheit noch nicht gelernt ist, in der Reihenfolge des Weges (die Grundlagen zuerst). */
   readonly missing: readonly string[];
   /** Fehlt nichts: die schwachen, schon gefragten Karten der Kette (dieselbe Sperre wie „Najpierw powtórz" im Krajobraz). */
@@ -99,14 +99,6 @@ export function storyRoute(lib: CogitaLibrary, cards: readonly Card[], learner: 
     .sort((a, b) => (c.graph.level.get(a) ?? 0) - (c.graph.level.get(b) ?? 0) || c.order(a, b));
   return [...before, target]
     .map((id) => ({ id, story: c.stories.get(id), learned: c.learned(id), lock: lockWith(c, id) }));
-}
-
-/**
- * 2026-11-04 (Prompt 11) — WAS NACH DIESER ERZÄHLUNG KOMMT, für diesen Lernenden: ihre Nachfolger in der Reihenfolge des
- * Lernens mit ihrer Sperre, sonst das nächste lernbare Feld (`storyNext.ts`). `taught`: was die Erzählung zeigt und fragt.
- */
-export function nextForStory(lib: CogitaLibrary, cards: readonly Card[], learner: Learner, flow: Pick<Flow, 'unit'>, taught: readonly string[]): StoryNext & { readonly stories: ReadonlyMap<string, Flow> } {
-  return nextWith(lockContext(lib, cards, learner), flow, taught);
 }
 
 /**

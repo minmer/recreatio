@@ -21,7 +21,7 @@
  */
 
 import { t, useT, type T } from '../../core/i18n';
-import { definePart, lines, maybeNumber, text, type RawConfig } from '../part';
+import { definePart, jsonOrNull, lines, maybeNumber, text, type RawConfig } from '../part';
 import { later } from '../../ui/later';
 import { LabEditor, type LabChoice } from '../../lab/LabEditor';
 
@@ -34,17 +34,11 @@ interface Scenario {
 interface Config {
   readonly title: string;
   readonly text: readonly string[];
-  readonly mode: 'sandbox' | 'experiment';
   readonly scene: unknown;
   readonly start: 'button' | 'bake';
   readonly seconds: number;
   readonly scenarios: readonly Scenario[];
-  readonly raw: RawConfig;
 }
-
-const parse = (value: string): unknown => {
-  try { return value.trim() === '' ? null : JSON.parse(value) as unknown; } catch { return null; }
-};
 
 /** Die Szenariusze: eine Liste von { title, text, scene } — Unbrauchbares fällt weg. */
 function scenariosOf(value: unknown): Scenario[] {
@@ -63,12 +57,10 @@ const BAKE_SECONDS = [10, 30, 60, 120, 300];
 const read = (raw: RawConfig): Config => ({
   title: text(raw, 'title'),
   text: lines(raw, 'text'),
-  mode: text(raw, 'mode') === 'experiment' ? 'experiment' : 'sandbox',
-  scene: parse(raw.scene ?? ''),
+  scene: jsonOrNull(raw.scene ?? ''),
   start: text(raw, 'start') === 'bake' ? 'bake' : 'button',
   seconds: Math.max(5, Math.min(600, maybeNumber(raw, 'seconds') ?? 30)),
-  scenarios: scenariosOf(parse(raw.scenarios ?? '')),
-  raw
+  scenarios: scenariosOf(jsonOrNull(raw.scenarios ?? ''))
 });
 
 /** Die Auswahlfelder im Editor: wie das Labor beim Öffnen startet, wie lange ein Nachweis wird. */

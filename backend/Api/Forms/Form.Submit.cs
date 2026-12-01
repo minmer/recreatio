@@ -236,7 +236,7 @@ public static partial class Form
         {
             if (!Guid.TryParse(body.RoleId, out var wanted))
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung roli.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator roli.");
                 return;
             }
 
@@ -535,7 +535,6 @@ public static partial class Form
         });
     }
 
-    /// <summary>Ein geprueufter Selbstplatz, fertig zum Einfuegen.</summary>
     /// <summary>
     /// Ein Base64Url-Feld, das FEHLEN darf. Unlesbar wird wie fehlend
     /// behandelt: es haengt nichts daran ausser einer Zugabe, und eine
@@ -547,6 +546,7 @@ public static partial class Form
         try { return Base64Url.Decode(text); } catch (FormatException) { return null; }
     }
 
+    /// <summary>Ein geprueufter Selbstplatz, fertig zum Einfuegen.</summary>
     private readonly record struct SelfSeatRow(
         Guid Id, Guid AreaId, byte[] TokenHash, byte[] ForLink, byte[] ForIntake,
         int Epoch, IReadOnlyList<Guid> SlugIds, string? UnderPath,
@@ -578,7 +578,7 @@ public static partial class Form
         if (!Guid.TryParse(body.SeatId, out var seatId) || seatId == Guid.Empty
             || !Guid.TryParse(body.AreaId, out var areaId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung miejsca.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator miejsca.");
             return null;
         }
 

@@ -174,7 +174,7 @@
   transition: padding 260ms ease;
 }
 
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 32.5rem) {
   .ev-viewer[data-reserve='true'][data-chrome='true'] .ev-viewer-stage {
     padding-top: 2.5rem;
     padding-bottom: 4rem;
@@ -391,7 +391,7 @@
   pointer-events: none;
 }
 
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 32.5rem) {
   .ev-viewer-strip {
     display: none;
   }
@@ -406,7 +406,7 @@
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 40rem) {
   .ev-carousel-slot {
     width: min(78%, 22rem);
   }

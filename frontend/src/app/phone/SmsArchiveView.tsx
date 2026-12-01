@@ -40,8 +40,8 @@ import { ARCHIVE_PREF, archiveArea, readSettings, saveSettings, type ArchiveSett
 import { nameIndex } from './contactStore';
 import { contactsOf, ruledNumber, useContactIndex, useLineRules, whyIcon, whyText, type LineWhy } from './lines';
 import { OwnLines } from './LinesView';
-import { Phone, phoneHere, pluginSource, type NativeThread, type PhoneStatus } from './native';
-import { phoneKey, phoneShown, smsParts } from './numbers';
+import { Phone, pluginSource, type NativeThread, type PhoneStatus } from './native';
+import { avatarIcon, phoneKey, phoneShown, smsParts } from './numbers';
 import { cancelReply, loadOutbox, pendingOf, queueReply, type OutboxEntry } from './outbox';
 import { archiveNow, archiveRunning, MEDIA_PREF } from './phoneJobs';
 import { openArea, openPhone, type PhoneCtx } from './phoneContext';
@@ -50,12 +50,13 @@ import {
   type ArchivedConversation, type ArchivedMessage, type ArchivedPart, type ArchiveProgress, type ArchiveSummary
 } from './smsArchive';
 import { DropVeil, usePageDrop } from './fileDrop';
-import { daysLabel, shareFile } from './share';
-import { SHARE_DAYS, SHARE_BIG_MAX, shareLink, sizeText } from './shareSeal';
+import { daysLabel, LINK_SAMPLE, linkedText, shareDays, shareFilesAsLinks } from './share';
+import { SHARE_DAYS, SHARE_BIG_MAX, sizeText } from './shareSeal';
 import { ForwardButton, PlanDialog, PlannedRow, SmsHeader, SmsLog, useRoomFrame, type SmsItem } from './smsChat';
 import { draftOf, keepDraft } from './smsDrafts';
 import { aheadWhen, around, barStyle, conversationMatches, isMode, SEARCH, timeOf, type SearchMode } from './smsShared';
 import './phone.css';
+import { phoneHere } from './here';
 
 const mb = (bytes: number) => `${fmtNumber(bytes / 1024 / 1024, { maximumFractionDigits: 1 })} MB`;
 const meterStyle = (s: ArchiveSummary) => ({ width: `${Math.min(100, (100 * s.bytes) / Math.max(1, s.limit)).toFixed(1)}%` });
@@ -161,8 +162,6 @@ export function SmsArchiveView({ who, trail }: { who: Who; trail: readonly strin
       onView={setViewText} onArchived={() => { setTick((n) => n + 1); if (ctx !== null) void reload(ctx); }} areas={areas} />
   );
 }
-
-export default SmsArchiveView;
 
 /** Namen zu Nummern: auf dem Telefon aus seinem Adressbuch, im Browser aus den Kontakten in recreatio. */
 function useNames(who: Who, native: boolean, conversations: readonly ArchivedConversation[]): ReadonlyMap<string, string> {
@@ -295,7 +294,7 @@ function ArchiveList({ who, native, settings, archives, areaId, ctx, index, fail
                   return (
                     <li key={m.key}>
                       <a className="ch-item" href={conversationHref(key)}>
-                        <Avatar seed={key || '?'} name={title} icon={m.peers.length > 1 ? 'users' : /\p{L}/u.test(title) ? undefined : 'user'} /> // i18n-ignore
+                        <Avatar seed={key || '?'} name={title} icon={avatarIcon(title, m.peers.length)} />
                         <span className="ch-item-main">
                           <span className="ch-item-top">
                             <strong className="ch-item-title">{title}</strong>
@@ -319,7 +318,7 @@ function ArchiveList({ who, native, settings, archives, areaId, ctx, index, fail
                     return (
                       <li key={c.key}>
                         <a className={cls('ch-item', c.lastBox === 'in' && 'ph-last-in')} href={conversationHref(c.key)}>
-                          <Avatar seed={c.key || '?'} name={title} icon={c.peers.length > 1 ? 'users' : /\p{L}/u.test(title) ? undefined : 'user'} /> // i18n-ignore
+                          <Avatar seed={c.key || '?'} name={title} icon={avatarIcon(title, c.peers.length)} />
                           <span className="ch-item-main">
                             <span className="ch-item-top">
                               <strong className="ch-item-title">{title}</strong>
@@ -451,7 +450,7 @@ function ArchiveSetup({ who, settings, conversations, ownName, onArchived }: {
             {rich(t('phoneArchive.setup.noRead'), { b: (s) => <strong>{s}</strong> })}
           </p>
           <div className="wk-actions">
-            <button type="button" className="wk-btn" onClick={() => void Phone.requestSmsRead().then(refresh)}>{t('phoneArchive.setup.allowRead')}</button>
+            <button type="button" className="wk-btn" onClick={() => void Phone.requestSmsRead().then(refresh).catch(() => undefined)}>{t('phoneArchive.setup.allowRead')}</button>
           </div>
         </div>
       )}
@@ -788,7 +787,7 @@ function ReplyBox({ who, ctx, conversation, line, mayWrite, dropped, onQueued, o
   const [progress, setProgress] = useState<number | null>(null);
   const uploaded = useRef(new Map<File, string>());
   const picker = useRef<HTMLInputElement | null>(null);
-  const days = (SHARE_DAYS as readonly number[]).includes(Number(daysText)) ? Number(daysText) : 30;
+  const days = shareDays(daysText);
 
   /** Dateien für die Antwort — gewählt, hineingezogen oder eingefügt; sie kommen zu den schon gewählten dazu. */
   const take = (more: readonly File[]) => {
@@ -812,8 +811,7 @@ function ReplyBox({ who, ctx, conversation, line, mayWrite, dropped, onQueued, o
   if (conversation.peers.length !== 1) return <p className="ch-compose is-readonly">{t('phoneArchive.reply.onePerson')}</p>;
 
   const content = text.trim() !== '' || files.length > 0;
-  const withLinks = (links: readonly string[]) => (text.trim() === '' ? links.join('\n') : `${text.trimEnd()}\n${links.join('\n')}`);
-  const count = smsParts(files.length === 0 ? text : withLinks(files.map(() => shareLink('x'.repeat(22)))));
+  const count = smsParts(files.length === 0 ? text : linkedText(text, files.map(() => LINK_SAMPLE)));
   const pick = (e: ChangeEvent<HTMLInputElement>) => {
     const chosen = Array.from(e.target.files ?? []);
     e.target.value = '';
@@ -827,23 +825,7 @@ function ReplyBox({ who, ctx, conversation, line, mayWrite, dropped, onQueued, o
       let body = text;
       if (files.length > 0) {
         /* Eine nach der anderen hinauf — schon oben gewesene (ein zweiter Versuch) nicht noch einmal. */
-        const links: string[] = [];
-        for (const [i, file] of files.entries()) {
-          let link = uploaded.current.get(file) ?? null;
-          if (link === null) {
-            setProgress(i / files.length);
-            try {
-              link = (await shareFile(await openPhone(who), file, {
-                days, to: conversation.peers, onProgress: (done, total) => setProgress((i + (total > 0 ? done / total : 0)) / files.length)
-              })).link;
-              uploaded.current.set(file, link);
-            } finally {
-              setProgress(null);
-            }
-          }
-          links.push(link);
-        }
-        body = withLinks(links);
+        body = linkedText(text, await shareFilesAsLinks(() => openPhone(who), files, { days, to: conversation.peers, uploaded: uploaded.current, onProgress: setProgress }));
       }
       await queueReply(ctx, { to: conversation.peers, body, line, sendAt: at, conversation: conversation.key });
       setText('');

@@ -63,9 +63,8 @@ public static partial class Page
 
     public sealed record SaveRequest(string Title, string? Lead);
 
-    /// <summary>Ein Baustein, wie ihn die Oberfläche schickt.</summary>
     /// <summary>
-    /// <c>ModuleId</c> fehlt bei aelteren Aufrufern und beim Entwerfen im
+    /// Ein Baustein, wie ihn die Oberfläche schickt. <c>ModuleId</c> fehlt bei aelteren Aufrufern und beim Entwerfen im
     /// Raster — dann entsteht ein Baustein unter derselben Kennung (0036).
     /// Wer einen NENNT, stellt einen bestehenden hin: dieselben Daten an zwei
     /// Stellen.

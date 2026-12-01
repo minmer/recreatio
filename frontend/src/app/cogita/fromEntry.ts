@@ -17,8 +17,8 @@ import type { Ring } from '../core/keys';
 import { graphJson } from './graph';
 import { CogitaLibrary } from './store';
 import { t } from '../core/i18n';
+import { isObject } from '../core/jsonKit';
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const sourcesOf = (store: LibraryStore): Record<string, unknown>[] => {
   const settings = store.all().find((e) => e.kind === 'settings');
   return Array.isArray(settings?.data.sources) ? settings!.data.sources.filter(isObject) : [];

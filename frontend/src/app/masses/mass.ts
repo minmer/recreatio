@@ -66,7 +66,7 @@ export const devotionNames = (): readonly string[] => DEVOTION_KEYS.map((k) => t
  * einen Priester" nicht mehr beantworten — und genau dafür gibt es die
  * Unterscheidung.
  */
-export const INTENTION_KINDS = ['single', 'collective'] as const;
+const INTENTION_KINDS = ['single', 'collective'] as const;
 export type IntentionKind = (typeof INTENTION_KINDS)[number];
 
 /** „1 intencja", „3 intencje", „5 intencji". */
@@ -100,7 +100,7 @@ export const WEEKDAY_BITS: readonly { readonly bit: number; readonly label: stri
   dayBit(1, 'mon'), dayBit(2, 'tue'), dayBit(4, 'wed'), dayBit(8, 'thu'), dayBit(16, 'fri'), dayBit(32, 'sat'), dayBit(64, 'sun')
 ];
 
-export interface PublicIntention {
+interface PublicIntention {
   readonly ordinal: number;
   readonly text: string;
   readonly kind: string;
@@ -163,7 +163,7 @@ export interface OfficeMass extends Omit<PublicMass, 'intentions'> {
   readonly people?: readonly { readonly roleId: string; readonly duty: string }[] | null;
 }
 
-export interface OfficePlan extends Omit<Plan, 'masses'> {
+interface OfficePlan extends Omit<Plan, 'masses'> {
   readonly masses: readonly OfficeMass[];
 }
 

@@ -86,8 +86,7 @@ export function Appointments({ calendar, from }: { calendar: CalendarRow; from: 
       : t('masses.terms.removeAskPeople', { when, names: names.join(', ') });
     if (!(await askText(ask))) return;
 
-    const key = `${one.itemId}|${one.occurrenceAt}`;
-    setRemoving(key);
+    setRemoving(termKey(one.itemId, one.occurrenceAt));
     setFailed(null);
     setRemoved(null);
 
@@ -283,7 +282,7 @@ export function Appointments({ calendar, from }: { calendar: CalendarRow; from: 
                   title={here.length > 0 ? t('masses.terms.removeTitlePeople') : t('masses.terms.removeTitle')}
                   onClick={() => void remove(one, here.map((c) => c.name ?? t('masses.terms.noName')))}
                 >
-                  {removing === `${one.itemId}|${one.occurrenceAt}` ? t('masses.terms.removing') : t('common.remove')}
+                  {removing === termKey(one.itemId, one.occurrenceAt) ? t('masses.terms.removing') : t('common.remove')}
                 </button>
               </li>
             );

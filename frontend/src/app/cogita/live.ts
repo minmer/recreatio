@@ -27,7 +27,7 @@ import { stripInteractive } from './interactive';
 
 /* 2026-11-22 (Part B) — `lesson`: eine Erzählung, die die Klasse zusammen geht (der Leiter führt, alle stimmen ab); `task`: eine Zadanie (Ziel + Klasse + Frist). */
 export type SessionKind = 'live' | 'async' | 'sync' | 'story' | 'game' | 'shared' | 'lesson' | 'task';
-export type SessionState = 'lobby' | 'running' | 'paused' | 'finished' | 'closed';
+type SessionState = 'lobby' | 'running' | 'paused' | 'finished' | 'closed';
 
 export const SESSION_KIND_LABEL: Readonly<Record<SessionKind, string>> = texts({
   live: 'cogitaViewsRewards.session.kind.live',
@@ -128,7 +128,7 @@ export function stripCard(card: Card): Card {
 export const sessionKeyOf = (areaKey: Uint8Array, sessionId: string, epoch: number): Promise<Uint8Array> =>
   derive(areaKey, `recreatio:v1:cogita-session:${sessionId}:${epoch}`, KEY_SIZE);
 
-export async function sealTitle(key: Uint8Array, sessionId: string, title: string): Promise<string> {
+async function sealTitle(key: Uint8Array, sessionId: string, title: string): Promise<string> {
   return toBase64Url(await sealText(key, titleAad(sessionId), title));
 }
 
@@ -138,7 +138,7 @@ export async function openTitle(key: Uint8Array, row: SessionRow): Promise<strin
 }
 
 /** Den Sitzungsschlüssel einem Platz geben — verpackt für seine P-256-Identität. */
-export async function wrapForSeat(sessionId: string, seatId: string, epoch: number, wrapPublicKey: string, key: Uint8Array): Promise<string> {
+async function wrapForSeat(sessionId: string, seatId: string, epoch: number, wrapPublicKey: string, key: Uint8Array): Promise<string> {
   return toBase64Url(await wrapKeyP256(fromBase64Url(wrapPublicKey), seatKeyAad(sessionId, seatId, epoch), key));
 }
 
@@ -200,7 +200,7 @@ export async function openEvent(event: SessionEvent, keys: { readonly session: (
 
 /* -- Der Weg zum Dienst ------------------------------------------------------------------- */
 
-export interface NewSession {
+interface NewSession {
   readonly areaId: string;
   readonly libraryId: string | null;
   readonly kind: SessionKind;
@@ -249,7 +249,7 @@ export interface Pulse {
 export const loadEvents = (id: string, after: number, cred: Credentials = {}): Promise<{ session: SessionRow; events: readonly SessionEvent[]; last: number; pulse?: Pulse }> =>
   call(`/cogita/session/${encodeURIComponent(id)}/events?after=${after}`, {}, headersOf(cred));
 
-export interface EventOut {
+interface EventOut {
   readonly eventId: string;
   readonly kind: string;
   readonly epoch: number;
@@ -334,7 +334,7 @@ export function ticketFromAddress(hash: string): Ticket | null {
   return ticket;
 }
 
-export function keepTicket(ticket: Ticket): void {
+function keepTicket(ticket: Ticket): void {
   try {
     const all = JSON.parse(sessionStorage.getItem(TICKETS) ?? '{}') as Record<string, unknown>;
     all[ticket.sessionId] = { join: ticket.join, key: ticket.key === null ? null : toBase64Url(ticket.key), epoch: ticket.epoch };

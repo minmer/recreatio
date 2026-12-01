@@ -31,7 +31,7 @@ public static partial class Library
         var unpublish = body.Unpublish ?? [];
         if (unpublish.Count is 0 or > MaxBatch || unpublish.Any(u => !Guid.TryParse(u, out _)))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, $"Od jednego do {MaxBatch} czytelnych kennung naraz.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, $"Od jednego do {MaxBatch} czytelnych identyfikatorów naraz.");
             return;
         }
 
@@ -43,8 +43,10 @@ public static partial class Library
         var withdrawn = 0;
         foreach (var gone in unpublish.Select(Guid.Parse).Distinct())
         {
+            /* 2026-11-30 — nur Verweise eines Eintrags DIESER Bibliothek (vorher jeder Kennung, auch aus fremden Bereichen). */
             await using var drop = new SqlCommand("""
-                DELETE FROM app.library_public_ref WHERE entry_id = @entry;
+                DELETE FROM app.library_public_ref
+                 WHERE entry_id = @entry AND EXISTS (SELECT 1 FROM app.library_entry WHERE id = @entry AND library_id = @library);
                 UPDATE app.library_entry
                    SET published_at = NULL, published_as = NULL, public_key = NULL, public_sort = NULL,
                        public_summary = NULL, public_json = NULL, updated_at = @now

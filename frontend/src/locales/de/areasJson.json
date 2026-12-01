@@ -313,6 +313,7 @@
     "form": "Formular „{name}“: Fragen {at}, Antworten in diesem Bereich.",
     "formNew": "Formular „{name}“ (neu): Fragen {at}, Antworten in diesem Bereich.",
     "onlyLeader": "Das Dokument eines Bereichs importiert, wer den Bereich leitet.",
-    "itemLabel": "Termin „{title}“"
+    "itemLabel": "Termin „{title}“",
+    "noKind": "Gib „kind“ an — die Art des Bereichs: \"event\", \"group\", \"organisation\" oder \"course\"."
   }
 }

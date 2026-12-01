@@ -59,4 +59,3 @@ export function ProgressJsonPanel({ learner, cards }: { learner: Learner; cards:
   );
 }
 
-export default ProgressJsonPanel;

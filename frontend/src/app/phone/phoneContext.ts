@@ -72,7 +72,3 @@ export function openArea(who: Who, areaId: string): Promise<PhoneCtx> {
   });
 }
 
-/** Bei der Abmeldung oder wenn sich die Schlüssel ändern. */
-export function forgetPhone(): void {
-  opened.clear();
-}

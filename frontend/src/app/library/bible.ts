@@ -15,7 +15,7 @@
  * gelesen — andere Werke behalten freie Stellen („s. 23").
  */
 
-export interface Book {
+interface Book {
   /** Kennung wie in OSIS: `Gen`, `Acts`, `1Cor`. */
   readonly id: string;
   /** Die Ordnung des Kanons (Biblia Tysiąclecia), ab 1. */
@@ -27,7 +27,7 @@ export interface Book {
 }
 
 /** Ein Vers; `v: null` — das ganze Kapitel. */
-export interface Verse {
+interface Verse {
   readonly c: number;
   readonly v: number | null;
 }

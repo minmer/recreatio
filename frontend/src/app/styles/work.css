@@ -22,7 +22,9 @@
 
 /* -- Der Baum ------------------------------------------------------------------------------------- */
 .work-split { display: grid; gap: var(--wk-space-4); align-items: start; }
-@media (min-width: 64rem) { .work-split.has-panel { grid-template-columns: minmax(0, 1fr) minmax(22rem, 28rem); } }
+@media (min-width: 64rem) {
+  .work-split.has-panel { grid-template-columns: minmax(0, 1fr) minmax(22rem, 28rem); }
+}
 .work-tree { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--wk-line); }
 .work-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--wk-space-1) var(--wk-space-3); padding: var(--wk-space-2) var(--wk-space-2); border-bottom: 1px solid var(--wk-line); }
 .work-row.is-on { background: var(--wk-accent-soft); }
@@ -142,7 +144,9 @@
 .course-follow-word { font-weight: 600; }
 
 .course-split { display: grid; gap: var(--wk-space-4); align-items: start; }
-@media (min-width: 64rem) { .course-split { grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); } }
+@media (min-width: 64rem) {
+  .course-split { grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); }
+}
 .course-main { min-width: 0; }
 .course-hint { margin-top: var(--wk-space-3); }
 
@@ -197,8 +201,13 @@ button.course-word:hover { border-color: var(--wk-line-strong); }
 .course-word.is-early .course-word-role { color: inherit; }
 
 .course-head.is-flash, .course-unit.is-flash { animation: course-flash 1.6s ease-out; }
-@keyframes course-flash { from { background: var(--wk-accent-soft); } to { background: transparent; } }
-@media (prefers-reduced-motion: reduce) { .course-head.is-flash, .course-unit.is-flash { animation: none; outline: 2px solid var(--wk-accent); } }
+@keyframes course-flash {
+  from { background: var(--wk-accent-soft); }
+  to { background: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .course-head.is-flash, .course-unit.is-flash { animation: none; outline: 2px solid var(--wk-accent); }
+}
 
 /* Der Wortschatz daneben. */
 .course-vocab { position: sticky; top: var(--wk-sticky-top); display: grid; gap: var(--wk-space-2); max-height: calc(100vh - var(--wk-sticky-top) - var(--wk-space-4)); overflow: auto; padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); }

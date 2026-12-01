@@ -13,10 +13,10 @@ import { CogitaContext } from '../ui';
 import { readPassage, type ReadingForm } from './readingSpec';
 import { usePassage } from './PassageLines';
 import './reading.css';
+import { str } from '../cardBasics';
 
 type Put = (key: string, value: unknown) => void;
 
-const str = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
 const textOf = (v: unknown): string => (Array.isArray(v) ? v.map((x) => (typeof x === 'object' && x !== null ? `${str((x as { lines?: unknown }).lines)}: ${str((x as { role?: unknown; tag?: unknown }).role ?? (x as { tag?: unknown }).tag)}` : str(x))).join('\n') : str(v));
 const linesOfText = (text: string): string[] => text.split('\n');
 

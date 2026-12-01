@@ -127,4 +127,3 @@ export function AreaPickMany({ areas, only, value, onChange, label }: {
 export const answerAreas = (areas: readonly AreaRow[]): readonly AreaRow[] =>
   areas.filter((a) => a.personal !== true && a.ownChat == null && (a.myLevel === 'admin' || a.myLevel === 'write'));
 
-export default AreaPick;

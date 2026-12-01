@@ -105,14 +105,13 @@ function TopicTools({ topic, onChanged }: { topic: Topic; onChanged?: () => void
     <div className="ch-topic-tools">
       <span className="wk-hint">{t('chat.topic.writingIn', { title: topic.title })}</span>
       <button type="button" className="wk-link-btn" disabled={busy}
-        onClick={() => { setBusy(true); void closeTopic(topic.topicId, topic.closedAt === null).then(() => onChanged?.()).finally(() => setBusy(false)); }}>
+        onClick={() => { setBusy(true); void closeTopic(topic.topicId, topic.closedAt === null).then(() => onChanged?.()).catch(() => undefined).finally(() => setBusy(false)); }}>
         {topic.closedAt === null ? t('chat.topic.close') : t('chat.topic.reopen')}
       </button>
     </div>
   );
 }
 
-/** Wohin eine Nachricht gehört — ein Thema oder keines. */
 /**
  * 0101 — IN EIN THEMA ZUSAMMENTRAGEN: ein neues Thema (gleich mit den
  * markierten Nachrichten darin) oder ein bestehendes — oder heraus aus jedem.

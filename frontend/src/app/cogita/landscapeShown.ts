@@ -29,7 +29,7 @@ const codeOf = (b: LsBand | null): number => { const i = BANDS.indexOf(b); retur
 const isLand = (b: LsBand | null): boolean => b === 'known' || b === 'due';
 
 /** Was von einem Thema gemerkt wird (in der Reihenfolge der Karte). */
-export interface ShownTopicIn {
+interface ShownTopicIn {
   readonly id: string;
   readonly band: LsBand | null;
   readonly due: boolean;
@@ -87,7 +87,7 @@ export function shownOf(topics: readonly ShownTopicIn[], pieces: readonly { read
   return { v: 1, at, topics: out, pieces: pieces.map((p) => [p.kind === 'goal' ? 1 : 0, p.id] as const) };
 }
 
-export interface ShownDiff {
+interface ShownDiff {
   /** Je Thema der Karte, wie es vorher aussah (`null`: vorher nicht auf der Karte). */
   readonly before: readonly (WorldBefore | null)[];
   readonly learned: readonly number[];

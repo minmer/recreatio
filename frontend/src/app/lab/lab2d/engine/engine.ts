@@ -55,7 +55,7 @@ import { GridSolver } from './solver';
 import { STAGE_COUNT } from './stages';
 import { GAS, GAS_SPECIES, H2O, LIQUID, N2, O2, R_GAS, SPECIES_SLOTS } from './units';
 
-export interface EngineOptions extends ReadOptions {
+interface EngineOptions extends ReadOptions {
   /** Relatives Residuum der Druckprojektionen (Prompt v2: 1e-5 in Echtzeit, 1e-8 in Tests). */
   readonly tol?: number;
   readonly maxIter?: number;
@@ -65,7 +65,7 @@ export interface EngineOptions extends ReadOptions {
   readonly dtMax?: number;
 }
 
-export interface SolverInfo {
+interface SolverInfo {
   iterations: number;
   residual: number;
   capped: boolean;

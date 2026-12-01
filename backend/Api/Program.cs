@@ -78,12 +78,12 @@ builder.Services.AddHostedService<ProfileSweep>();
  */
 const string BrowserOrigins = "browser";
 
+var origins = (builder.Configuration["Api:Origins"] ?? "https://recreatio.pl")
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
 builder.Services.AddCors(options =>
     options.AddPolicy(BrowserOrigins, policy =>
     {
-        var origins = (builder.Configuration["Api:Origins"] ?? "https://recreatio.pl")
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
         /*
          * 2026-10-17 — `X-Epoch` sagt, unter welchem Schlüssel eine versiegelte
          * Datei liegt (Library.Cogita, Phone.Files). Über Herkünfte hinweg sieht
@@ -101,6 +101,8 @@ if (fileLogging.GetValue<bool>("Enabled"))
 
 app.UseCors(BrowserOrigins);
 app.UseMiddleware<ApiErrorMiddleware>();
+/* Schreibende Aufrufe mit dem Sitzungskeks nur von den eigenen Seiten (Infrastructure/OriginGuard.cs). */
+app.UseOriginGuard(origins);
 
 /*
  * Lebt der Dienst — und rechnet er richtig? Die zweite Hälfte ist die

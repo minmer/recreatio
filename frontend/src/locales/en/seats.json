@@ -12,7 +12,6 @@
     "blocked": "This link is blocked",
     "blockedText": "There were too many failed confirmation attempts. If this is your link, ask the office for a new one — this one won't open any more.",
     "title": "Confirm it's you",
-    "titleWho": "Confirm it's you — {who}",
     "lead": "You're opening this link for the first time. So that nobody by chance — for example someone who got the text message by mistake — sees your details, enter:",
     "hint": "As in the submission — letter case and Polish characters don't matter. Once is enough: after that this link won't ask again.",
     "confirm": "Confirm",

@@ -36,7 +36,7 @@ const THEME_TOKENS = [
 ];
 
 /** Reads the live palette off the reader so the portal can carry it. */
-export function readThemeTokens(): CSSProperties {
+function readThemeTokens(): CSSProperties {
   const host = document.querySelector('.wk-evp');
   if (!host) return {};
 
@@ -71,6 +71,7 @@ export function Fullscreen({
   // and an element that appears already at its end state simply pops.
   const [entered, setEntered] = useState(false);
   const leavingRef = useRef(false);
+  const closeTimerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => setEntered(true));
@@ -87,8 +88,11 @@ export function Fullscreen({
     if (leavingRef.current) return;
     leavingRef.current = true;
     setEntered(false);
-    window.setTimeout(onClose, EXIT_MS);
+    closeTimerRef.current = window.setTimeout(onClose, EXIT_MS);
   }, [onClose]);
+
+  // Wird die Schicht von aussen entfernt, soll der Abschluss-Timer nicht mehr feuern.
+  useEffect(() => () => window.clearTimeout(closeTimerRef.current), []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

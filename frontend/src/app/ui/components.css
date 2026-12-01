@@ -181,9 +181,20 @@ fieldset.wk-field { border: 0; padding: 0; margin: 0; }
 .wk-password input { width: 100%; padding-right: 2.75rem; }
 .wk-password input::-ms-reveal, .wk-password input::-ms-clear { display: none; }
 .wk-password-eye {
-  position: absolute; top: 50%; right: 0.25rem; transform: translateY(-50%);
-  display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0;
-  border: 0; border-radius: var(--wk-radius-sm); background: transparent; color: var(--wk-muted); cursor: pointer;
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--wk-radius-sm);
+  background: transparent;
+  color: var(--wk-muted);
+  cursor: pointer;
 }
 .wk-password-eye:hover:not(:disabled), .wk-password-eye[aria-pressed="true"] { color: var(--wk-ink); }
 .wk-password-eye:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 1px; }
@@ -622,8 +633,14 @@ a.wk-line:hover { background: var(--wk-sunk); color: inherit; }
 .wk-full-body { overflow-y: auto; padding: var(--wk-space-4) clamp(1rem, 3vw, 2.5rem) var(--wk-space-6); }
 .wk-full-body > .wk-card.is-whole { max-width: 90rem; margin: 0 auto; }
 
-@keyframes wk-fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes wk-rise { from { opacity: 0; transform: translateY(6px) scale(0.99); } to { opacity: 1; transform: none; } }
+@keyframes wk-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes wk-rise {
+  from { opacity: 0; transform: translateY(6px) scale(0.99); }
+  to { opacity: 1; transform: none; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .wk-modal-back, .wk-modal, .ui-toast { animation: none; }

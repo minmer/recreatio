@@ -27,19 +27,13 @@ import { InLang } from './pageLang';
 import { langOfLayout } from './layout';
 import { readLook } from './slides/slideLook';
 import { holdPage } from '../core/theme';
+import { hashQuery } from '../routes';
 
 const WIDTHS: Record<string, number> = { narrow: 2, medium: 3, wide: 4, full: 6 };
 const HEIGHTS: Record<string, number> = { strip: 1, block: 3, tall: 5 };
 
-/** Die Einstellungen hinter `?` in der Raute — der Weg dorthin zählt nicht zum Pfad. */
-function options(): URLSearchParams {
-  const hash = window.location.hash;
-  const at = hash.indexOf('?');
-  return new URLSearchParams(at < 0 ? '' : hash.slice(at + 1));
-}
-
 /** Wo die Seite auf recreatio.pl steht — hier, wo das Widget herkommt. */
-export const pageUrlOf = (path: string, partId?: string): string =>
+const pageUrlOf = (path: string, partId?: string): string =>
   `${window.location.origin}${window.location.pathname}#/${path.split('/').map(encodeURIComponent).join('/')}`
   + (partId === undefined ? '' : `?part=${encodeURIComponent(partId)}`);
 
@@ -61,7 +55,7 @@ export function Widget({ partId, pagePath }: { partId: string | null; pagePath: 
   /* 2026-11-05 — die Sprache der Seite (`look.lang`), wie auf ihr selbst. */
   const [pageLang, setPageLang] = useState<Lang | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  const opts = useMemo(options, []);
+  const opts = useMemo(hashQuery, []);
 
   const size: PartSize = partSize({
     colSpan: WIDTHS[opts.get('w') ?? ''] ?? 4,
@@ -179,4 +173,3 @@ export function Widget({ partId, pagePath }: { partId: string | null; pagePath: 
   );
 }
 
-export default Widget;

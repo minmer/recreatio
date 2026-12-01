@@ -39,7 +39,7 @@ function wrap(text: string, width: number, max: number): string[] {
 const WORD: Record<string, string> = { image: 'preview.files.image', video: 'preview.files.video', sound: 'preview.files.sound', file: 'preview.files.file', any: 'preview.files.file' };
 
 /** Ein Platzhalter als SVG: was hierher gehört. */
-export function placeholderUrl(need: Pick<ImageNeed, 'key' | 'label' | 'description' | 'kind'>, w = 1200, h = 800): string {
+function placeholderUrl(need: Pick<ImageNeed, 'key' | 'label' | 'description' | 'kind'>, w = 1200, h = 800): string {
   const title = wrap(need.label, 28, 2);
   const about = wrap(need.description, 46, 4);
   const lines = [

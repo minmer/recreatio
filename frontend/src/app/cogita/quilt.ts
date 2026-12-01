@@ -221,7 +221,7 @@ export function questionClassStats(
       if (list.length === 0) continue;
       people += 1;
       answers += list.length;
-      if (isRight(list[0]!)) firstRight += 1;
+      if (isRight(list[0])) firstRight += 1;
       for (const a of list) {
         if (isRight(a)) right += 1;
         if ((a.hints ?? 0) > 0) { hints += a.hints ?? 0; hinted += 1; }

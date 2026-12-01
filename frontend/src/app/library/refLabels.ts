@@ -35,7 +35,7 @@ export function entryLine(entry: LibEntry, store: LibraryStore): string {
 }
 
 /** Die Dokumente einer Baza wiedzy — mit Namen und Weg. */
-export const DOC_LABEL: Readonly<Record<string, string>> = texts({
+const DOC_LABEL: Readonly<Record<string, string>> = texts({
   template: 'library.doc.template', revision: 'library.doc.revision', flow: 'library.doc.flow', view: 'library.doc.view', collection: 'library.doc.collection',
   addform: 'library.doc.addform', kind: 'library.doc.kind', rules: 'library.doc.rules', values: 'library.doc.values', look: 'library.doc.look', contribution: 'library.doc.contribution',
   anchor: 'library.doc.anchor', reward: 'library.doc.reward'

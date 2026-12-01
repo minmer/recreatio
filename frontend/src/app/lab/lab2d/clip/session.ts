@@ -29,9 +29,9 @@ import type { GpuBaker } from './gpuBake';
 import { layoutOf, restoreSnapshot } from './snapshot';
 import { browserStore, type ClipStore } from './store';
 
-export type ClipMode = 'live' | 'baking' | 'playback';
+type ClipMode = 'live' | 'baking' | 'playback';
 
-export interface SessionHost {
+interface SessionHost {
   readonly engine: () => Engine;
   readonly charts: () => Charts;
   readonly setCharts: (c: Charts) => void;

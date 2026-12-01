@@ -104,7 +104,8 @@ public static partial class Roles
         }
 
         await ctx.Response.WriteAsJsonAsync(new { roles });
-
-        static int Rank(string c) => c switch { "admin" => 3, "write" => 2, "read" => 1, _ => 0 };
     }
+
+    /// <summary>Die Stufe eines Zertifikats als Zahl — je Bereich gilt die stärkste.</summary>
+    private static int Rank(string capability) => capability switch { "admin" => 3, "write" => 2, "read" => 1, _ => 0 };
 }

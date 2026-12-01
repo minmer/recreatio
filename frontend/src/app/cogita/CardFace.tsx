@@ -66,7 +66,7 @@ export function CardPrompt({ parts }: { parts: readonly PromptPart[] }) {
  * 2026-11-03 — EINE GERECHNETE ZAHL, WIE MAN SIE SAGT: so genau, wie die Toleranz es verlangt (1 % → drei gültige
  * Ziffern, ± 0,01 → zwei Stellen), ohne Toleranz höchstens sechs gültige Ziffern — nie „8,0487804878" (Generatoren).
  */
-export function shownNumber(v: number, tolerance: number, relative: boolean): string {
+function shownNumber(v: number, tolerance: number, relative: boolean): string {
   if (!Number.isFinite(v)) return String(v);
   let out: number;
   if (tolerance > 0 && relative) out = Number(v.toPrecision(Math.max(2, Math.min(12, Math.ceil(-Math.log10(tolerance)) + 1))));
@@ -547,7 +547,7 @@ function CountPercent({ value, delay }: { value: number; delay: number }) {
 /** Formen, deren Antwort nach der Prüfung mit ihren Marken stehen bleibt — dort steht das Ergebnis, nicht in einem langen Satz. */
 const MARKED_FORMS: ReadonlySet<string> = new Set(['one', 'many', 'truefalse', 'order', 'match', 'build', 'code', 'lines', 'label', 'span']);
 
-export function Verdict({ card, outcome, given, lib, onEntity, extra, showGiven = true, marked = false }: {
+export function Verdict({ card, outcome, given, lib, extra, showGiven = true, marked = false }: {
   card: Card;
   outcome: Outcome;
   given: unknown;
@@ -556,7 +556,6 @@ export function Verdict({ card, outcome, given, lib, onEntity, extra, showGiven 
   /** 2026-10-31 — die eigene Antwort steht mit ✓/✗ darüber: Wahl, Reihenfolge und Paare brauchen dann keinen Satz „Poprawnie: …”. */
   marked?: boolean;
   lib?: CogitaLibrary;
-  onEntity?: (id: string) => void;
   extra?: ReactNode;
 }) {
   const t = useT();
@@ -598,7 +597,7 @@ export function Verdict({ card, outcome, given, lib, onEntity, extra, showGiven 
           {spansOf(expected, outcome.mask).map((s, i) => <span key={i} className={`is-${s.level}`}>{s.text}</span>)}
         </span>
       )}
-      {card.answer.form === 'code' && <CodeResult card={card} given={given} />}
+      {card.answer.form === 'code' && <CodeResult given={given} />}
       {card.answer.form === 'interactive' && <InteractiveReplay card={card} given={given} />}
       {extra}
     </div>
@@ -606,14 +605,14 @@ export function Verdict({ card, outcome, given, lib, onEntity, extra, showGiven 
   /* 2026-11-01 — das Wyjaśnienie der Frage zuerst, aufgeklappt; dann die Einträge (zugeklappt). */
   const explanation = card.explanation === undefined || card.explanation.trim() === '' ? null : (
     <section className="cg-explanation" data-explanation="" aria-label={t('cogitaLearnRun.card.explanation')}>
-      <Markup text={card.explanation} lib={lib} onEntity={onEntity} />
+      <Markup text={card.explanation} lib={lib} />
     </section>
   );
-  return <>{box}{explanation}{lib !== undefined && <ExplainList lib={lib} ids={explainIds} onEntity={onEntity} />}</>;
+  return <>{box}{explanation}{lib !== undefined && <ExplainList lib={lib} ids={explainIds} />}</>;
 }
 
 /** Ein Eintrag in Kürze: sein Etikett und, was er sagt — eine Aussage ganz, andere Felder in Worten. */
-export function EntityGlance({ lib, entity, onEntity }: { lib: CogitaLibrary; entity: Entity; onEntity?: (id: string) => void }) {
+export function EntityGlance({ lib, entity, onEntity }: { lib: CogitaLibrary; entity: Entity; onEntity: (id: string) => void }) {
   const look = lib.look;
   const fields = fieldsOf(entity, look).filter((f) => f.type !== 'ref' && f.type !== 'media' && f.type !== 'blocks').slice(0, 4);
   /* 2026-10-22 — eine Aussage erklärt mit ihren Bausteinen (dieselbe Zeichnung wie im Skryptorium); 2026-10-23: jeder Eintrag mit Feld blocks. */
@@ -622,7 +621,7 @@ export function EntityGlance({ lib, entity, onEntity }: { lib: CogitaLibrary; en
   return (
     <div className="cg-card">
       {/* 2026-11-01 — der Name mit seinen Wzory gesetzt. */}
-      <strong>{onEntity === undefined ? <TexText text={labelOf(entity, look, 0, false, true)} /> : <button type="button" className="cg-ref" aria-label={labelOf(entity, look)} onClick={() => onEntity(entity.id)}><TexText text={labelOf(entity, look, 0, false, true)} /></button>}</strong>
+      <strong><button type="button" className="cg-ref" aria-label={labelOf(entity, look)} onClick={() => onEntity(entity.id)}><TexText text={labelOf(entity, look, 0, false, true)} /></button></strong>
       {fields.map((f) => {
         const text = fieldText(entity, f, look);
         return text === '' ? null : <span key={f.key} className="cg-muted">{f.label}: {f.type === 'markup' ? <Markup text={String(entity.data[f.key] ?? '')} lib={lib} /> : text}</span>;
@@ -634,7 +633,7 @@ export function EntityGlance({ lib, entity, onEntity }: { lib: CogitaLibrary; en
 
 /* -- Frage, Antwort, Urteil ------------------------------------------------------------------- */
 
-export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head, foot, onEntity, autoFocus = true, lang, stats }: {
+export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head, foot, autoFocus = true, lang, stats }: {
   card: Card;
   /**
    * 2026-11-10 (Eigentümer: „jede Kartenansicht bietet ‚Statistik dieser Karte‘, immer an derselben Stelle mit demselben Zeichen") —
@@ -651,7 +650,6 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
   nextLabel?: string;
   head?: ReactNode;
   foot?: ReactNode;
-  onEntity?: (id: string) => void;
   /** 2026-10-21 — das Antwortfeld gleich fokussieren (nicht auf einer Szene, die gerade nicht dran ist). */
   autoFocus?: boolean;
 }) {
@@ -728,7 +726,7 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
       }} />
       </div>
       <div className="cg-face-after">
-      {done !== null && <Verdict card={card} outcome={done.outcome} given={done.given} lib={lib} onEntity={onEntity} showGiven={false} marked />}
+      {done !== null && <Verdict card={card} outcome={done.outcome} given={done.given} lib={lib} showGiven={false} marked />}
       {foot}
       </div>
     </section>

@@ -254,7 +254,8 @@
     "show": "show in text{other}",
     "reader": "reader",
     "failed": "This passage cannot be opened right now.",
-    "notInPart": "This place cannot be seen in this part of the text."
+    "notInPart": "This place cannot be seen in this part of the text.",
+    "more": { "one": "… and more ({count} block) — in the reader.", "other": "… and more ({count} blocks) — in the reader." }
   },
   "scheme": {
     "pages": {

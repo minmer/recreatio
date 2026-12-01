@@ -289,7 +289,7 @@ export function Areas({ who, trail, desk }: { who: Who; trail: readonly string[]
  * andere Seite).
  */
 /** Was das Anlegen in der Liste braucht — fehlt es, steht nichts zum Anlegen da. */
-export interface AreaCreate {
+interface AreaCreate {
   readonly busy: boolean;
   /** Warum gerade nichts angelegt werden kann (kein Passwort, keine Person) — sonst `null`. */
   readonly blocked: string | null;
@@ -303,7 +303,7 @@ export interface AreaCreate {
  * den ich prowadzę, legt „+" einen Bereich DARIN an (eine Zeile mit dem
  * Namen, direkt darunter); unter allen steht „Nowy obszar" — ein äusserster.
  */
-export function AreaList({ who, areas, create }: { who: Who; areas: readonly AreaRow[]; create?: AreaCreate }) {
+function AreaList({ who, areas, create }: { who: Who; areas: readonly AreaRow[]; create?: AreaCreate }) {
   const t = useT();
   const [openText, setOpenText] = useRemembered('areas.open', '');
   const open = new Set(openText.split(',').filter((id) => id !== ''));

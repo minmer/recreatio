@@ -34,6 +34,7 @@
     "other": "{count} osoby"
   },
   "defaultNumber": "Numer domyślny",
+  "unknownNumber": "numer nieznany",
   "edit": {
     "nameIt": "Nazwij grupę.",
     "noComma": "Nazwa grupy nie może zawierać przecinka.",

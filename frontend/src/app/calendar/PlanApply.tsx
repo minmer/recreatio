@@ -26,9 +26,9 @@ import { addRecord } from './records';
 import { colourClass, schemeOf, shownFields } from './scheme';
 import { draftValues, saveDayValues } from './schemeValues';
 import { areaKeys, newestKey } from '../chat/chat';
+import { keyOf } from '../core/dayMath';
 
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const plusDays = (key: string, n: number) => { const d = new Date(`${key}T12:00:00`); d.setDate(d.getDate() + n); return iso(d); };
+const plusDays = (key: string, n: number) => { const d = new Date(`${key}T12:00:00`); d.setDate(d.getDate() + n); return keyOf(d); };
 const dayName = (key: string, lang: Lang) => fmtDate(new Date(`${key}T12:00:00`), { weekday: 'short', day: 'numeric', month: 'long' }, lang);
 
 export function PlanApply({ me, areas, calendars, calendarId: firstCalendar, planId: firstPlan, onClose, onDone }: {
@@ -47,7 +47,7 @@ export function PlanApply({ me, areas, calendars, calendarId: firstCalendar, pla
   const docs = useCalendarDocs(me.ring, calendarId || null);
   const [planId, setPlanId] = useState(firstPlan ?? '');
   const plan = docs?.plans.find((p) => p.docId === planId) ?? (firstPlan === undefined ? docs?.plans[0] : undefined);
-  const tomorrow = plusDays(iso(new Date()), 1);
+  const tomorrow = plusDays(keyOf(new Date()), 1);
   const [from, setFrom] = useState(tomorrow);
   const [to, setTo] = useState('');
   const until = to !== '' ? to : plusDays(from, (plan?.def.weeks ?? 8) * 7 - 1);

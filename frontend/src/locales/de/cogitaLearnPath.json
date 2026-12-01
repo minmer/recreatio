@@ -18,6 +18,8 @@
       "one": "{count} Ebene",
       "other": "{count} Ebenen"
     },
+    "level": "Stufe {n}",
+    "levelBasics": "Stufe {n} — Grundlagen",
     "entries": {
       "one": "{count} Eintrag",
       "other": "{count} Einträge"
@@ -62,7 +64,8 @@
     "character": "Figur",
     "remedial": "Eine kleine Hilfe dazu",
     "remedialCheck": "Eine kurze Prüfung",
-    "retry": "Versuch es noch einmal"
+    "retry": "Versuch es noch einmal",
+    "entryMissing": "(diesen Eintrag gibt es hier nicht)"
   },
   "explore": {
     "legend": "Hell — kannst du; blass — verblasst; gestrichelter Rand — eine Grenze, die du überschreiten kannst; Nebel — noch unentdeckt.",

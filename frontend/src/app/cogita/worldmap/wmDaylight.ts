@@ -15,16 +15,16 @@
 
 import { mix, type Rgb } from './wmColors';
 
-export type DayPhase = 'night' | 'dawn' | 'morning' | 'noon' | 'afternoon' | 'evening' | 'dusk';
+type DayPhase = 'night' | 'dawn' | 'morning' | 'noon' | 'afternoon' | 'evening' | 'dusk';
 /**
  * 2026-11-12 (Eigentümer: „im Modus Tageszeit auch von Hand eine Tageszeit wählen") — 'day' folgt der Uhr; eine Phase
  * ('morning', 'evening', …) hält das Licht dieser Tageszeit fest (ihre Stunde: PHASE_HOUR); 'light'/'dark' wie bisher.
  */
 export type MapLight = 'day' | DayPhase | 'light' | 'dark';
-export const DAY_PHASES: readonly DayPhase[] = ['dawn', 'morning', 'noon', 'afternoon', 'evening', 'dusk', 'night'];
+const DAY_PHASES: readonly DayPhase[] = ['dawn', 'morning', 'noon', 'afternoon', 'evening', 'dusk', 'night'];
 export const MAP_LIGHTS: readonly MapLight[] = ['day', ...DAY_PHASES, 'light', 'dark'];
 /** Die Stunde, deren Licht eine festgehaltene Phase zeigt (die Mitte ihres Bildes). */
-export const PHASE_HOUR: Readonly<Record<DayPhase, number>> = { night: 1, dawn: 6.25, morning: 8.5, noon: 13, afternoon: 16, evening: 18.75, dusk: 20.25 };
+const PHASE_HOUR: Readonly<Record<DayPhase, number>> = { night: 1, dawn: 6.25, morning: 8.5, noon: 13, afternoon: 16, evening: 18.75, dusk: 20.25 };
 const isPhase = (l: MapLight): l is DayPhase => (DAY_PHASES as readonly string[]).includes(l);
 
 export interface MapPalette {
@@ -107,7 +107,7 @@ const lerp = (a: number, b: number, u: number): number => a + (b - a) * u;
 export const hourOf = (d: Date): number => d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
 
 /** Das Licht um `hour` (0…24): zwischen zwei Stationen stetig gleitend, über Mitternacht im Kreis. */
-export function skyAt(hour: number): { d: number; tint: Rgb; k: number; sky: Rgb; phase: DayPhase } {
+function skyAt(hour: number): { d: number; tint: Rgb; k: number; sky: Rgb; phase: DayPhase } {
   const h = ((hour % 24) + 24) % 24;
   let i = KEYS.length - 1;
   for (let j = 0; j < KEYS.length; j += 1) if (KEYS[j].h <= h) i = j;
@@ -120,7 +120,7 @@ export function skyAt(hour: number): { d: number; tint: Rgb; k: number; sky: Rgb
 }
 
 /** Die Sonne: 6–20 Uhr über dem Horizont (x von links nach rechts), sonst der Mond (von rechts nach links). */
-export function sunAt(hour: number): { x: number; alt: number; moon: boolean } {
+function sunAt(hour: number): { x: number; alt: number; moon: boolean } {
   const h = ((hour % 24) + 24) % 24;
   if (h >= 6 && h <= 20) { const u = (h - 6) / 14; return { x: u, alt: Math.sin(Math.PI * u), moon: false }; }
   const u = ((h < 6 ? h + 24 : h) - 20) / 10;

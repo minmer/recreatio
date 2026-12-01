@@ -13,34 +13,19 @@ import { wordsT, type Lang } from './lang';
 
 export function landscapeWords(lang: Lang) {
   const t = wordsT(lang);
-  const stufen = (n: number) => t('cogitaLearn.landscape.count.levels', { count: n });
   const themen = (n: number) => t('cogitaLearn.count.topics', { count: n });
-  const gebiete = (n: number) => t('cogitaLearn.landscape.count.regions', { count: n });
   /* 2026-11-05 (Weg) — die Schritte des Weges zu einem Thema (je Schritt eine Stufe höher). */
   const kroki = (n: number) => t('cogitaLearn.count.steps', { count: n });
   return {
-    stufen,
-    themen,
-    gebiete,
-    /** „6 Stufen · 10 Themen" — die beiden Zahlen eines Feldes. */
-    numbers: (s: number, t: number) => `${stufen(s)} · ${themen(t)}`,
     toGoal: (n: number) => t('cogitaLearn.landscape.toGoal', { topics: themen(n) }),
-    toHere: (n: number) => t('cogitaLearn.landscape.toHere', { topics: themen(n) }),
-    inRegion: (n: number) => t('cogitaLearn.landscape.inRegion', { topics: themen(n) }),
     inSection: (n: number) => t('cogitaLearn.landscape.inSection', { topics: themen(n) }),
-    openOf: (open: number, all: number) => t('cogitaLearn.landscape.openOf', { open, all }),
     more: (n: number) => t('cogitaLearn.landscape.more', { n }),
     region: t('cogitaLearn.landscape.region'),
-    topic: t('cogitaLearn.landscape.topic'),
-    regionOf: (n: number) => t('cogitaLearn.landscape.regionOf', { topics: themen(n) }),
     /* Der eine Satz über der Karte (8e) */
-    nextIs: t('cogitaLearn.landscape.nextIs'),
     nextReady: t('cogitaLearn.landscape.nextReady'),
     nextFirst: t('cogitaLearn.landscape.nextFirst'),
-    nextAway: (n: number) => t('cogitaLearn.landscape.nextAway', { levels: stufen(n) }),
     dueCards: (n: number) => t('cogitaLearn.landscape.dueCards', { count: n }),
     nothingNext: t('cogitaLearn.landscape.nothingNext'),
-    goIn: t('cogitaLearn.landscape.goIn'),
     learnIt: (name: string) => t('cogitaLearn.landscape.learnIt', { name }),
     reviewDue: (n: number) => t('cogitaLearn.landscape.reviewDue', { n }),
     /* Die Knöpfe der Karte */
@@ -48,14 +33,11 @@ export function landscapeWords(lang: Lang) {
     wholeMap: t('cogitaLearn.landscape.wholeMap'),
     zoomIn: t('cogitaLearn.landscape.zoomIn'),
     zoomOut: t('cogitaLearn.landscape.zoomOut'),
-    up: t('cogitaLearn.landscape.up'),
     rotate: t('cogitaLearn.landscape.rotate'),
     /* 2026-11-04 (Prompt 12) — was ein Klick tut (Hinweis beim Zeigen), was als Nächstes geht */
     hintZoom: t('cogitaLearn.landscape.hintZoom'),
     hintSelect: t('cogitaLearn.landscape.hintSelect'),
     hintStart: t('cogitaLearn.landscape.hintStart'),
-    nextHere: t('cogitaLearn.landscape.nextHere'),
-    nextList: (n: number) => t('cogitaLearn.landscape.nextList', { topics: themen(n) }),
     /* 2026-11-04 (Prompt 13) — die eine Landschaft: das eigene Land, die Kamera, das kurze Panel eines Themas */
     summary: (land: number, won: number, regions: number, ready: number, due: number) => t('cogitaLearn.landscape.summary', { topics: themen(land), won, count: regions, ready, due }),
     stReady: t('cogitaLearn.landscape.stReady'),
@@ -64,7 +46,6 @@ export function landscapeWords(lang: Lang) {
     stDue: (n: number) => t('cogitaLearn.landscape.stDue', { count: n }),
     stKnown: t('cogitaLearn.landscape.stKnown'),
     rowReady: t('cogitaLearn.landscape.rowReady'),
-    rowLocked: t('cogitaLearn.landscape.rowLocked'),
     rowMissing: (n: number) => t('cogitaLearn.landscape.rowMissing', { n }),
     needFirst: t('cogitaLearn.landscape.needFirst'),
     learnNow: t('cogitaLearn.landscape.learnNow'),
@@ -79,7 +60,6 @@ export function landscapeWords(lang: Lang) {
     ownerTools: t('cogitaLearn.landscape.ownerTools'),
     viewAngle: (rot: number, tilt: number) => t('cogitaLearn.landscape.viewAngle', { rot, tilt }),
     tilt: t('cogitaLearn.landscape.tilt'),
-    tiltHint: t('cogitaLearn.landscape.tiltHint'),
     resetView: t('cogitaLearn.landscape.resetView'),
     /* 2026-11-04 (Prompt 15) — Neigung mit Zeichen, drei Ansichten der Karte, der Ring in der Kachel */
     tiltSide: t('cogitaLearn.landscape.tiltSide'),
@@ -93,13 +73,11 @@ export function landscapeWords(lang: Lang) {
     modeDiscover: t('cogitaLearn.landscape.modeDiscover'),
     nothingDue: t('cogitaLearn.landscape.nothingDue'),
     nothingReady: t('cogitaLearn.landscape.nothingReady'),
-    homeLabel: (name: string) => t('cogitaLearn.landscape.homeLabel', { name }),
     heightLabel: t('cogitaLearn.landscape.heightLabel'),
     heightLow: t('cogitaLearn.landscape.heightLow'),
     heightMid: t('cogitaLearn.landscape.heightMid'),
     heightHigh: t('cogitaLearn.landscape.heightHigh'),
     legendTileRing: t('cogitaLearn.landscape.legendTileRing'),
-    legendLand: t('cogitaLearn.landscape.legendLand'),
     legendRegion: t('cogitaLearn.landscape.legendRegion'),
     legendNeeds: t('cogitaLearn.landscape.legendNeeds'),
     /* 2026-11-05 (Weg) — die springenden Punkte: der Weg zum gewählten Thema in Schritten (`worldWay.ts`). */
@@ -129,31 +107,18 @@ export function landscapeWords(lang: Lang) {
     todoDue: (n: number) => t('cogitaLearn.landscape.todoDue', { n }),
     todoReady: t('cogitaLearn.landscape.todoReady'),
     todoKnown: t('cogitaLearn.landscape.todoKnown'),
-    cardsLine: (k: number, n: number) => t('cogitaLearn.landscape.cardsLine', { k, n }),
-    legendArea: t('cogitaLearn.landscape.legendArea'),
     legend: t('cogitaLearn.landscape.legend'),
     mapLabel: t('cogitaLearn.landscape.mapLabel'),
     /* Legende */
     legendColour: t('cogitaLearn.landscape.legendColour'),
     legendHeight: t('cogitaLearn.landscape.legendHeight'),
-    legendGlow: t('cogitaLearn.landscape.legendGlow'),
-    legendHaze: t('cogitaLearn.landscape.legendHaze'),
     legendDue: t('cogitaLearn.landscape.legendDue'),
     legendFirst: t('cogitaLearn.landscape.legendFirst'),
-    legendRoute: t('cogitaLearn.landscape.legendRoute'),
-    legendBadge: t('cogitaLearn.landscape.legendBadge'),
-    legendRing: t('cogitaLearn.landscape.legendRing'),
     legendFlag: t('cogitaLearn.landscape.legendFlag'),
-    legendGate: t('cogitaLearn.landscape.legendGate'),
-    legendHome: t('cogitaLearn.landscape.legendHome'),
-    legendCut: t('cogitaLearn.landscape.legendCut'),
     /* Gebiete */
     conquered: (name: string) => t('cogitaLearn.landscape.conquered', { name }),
-    tally: (k: number, n: number) => t('cogitaLearn.landscape.tally', { k, count: n }),
     opens: t('cogitaLearn.landscape.opens'),
-    comesFrom: t('cogitaLearn.landscape.comesFrom'),
     home: t('cogitaLearn.landscape.home'),
-    gate: (name: string) => t('cogitaLearn.landscape.gate', { name }),
     rename: t('cogitaLearn.landscape.rename'),
     moveTo: t('cogitaLearn.landscape.moveTo'),
     save: t('cogitaLearn.landscape.save'),
@@ -161,13 +126,7 @@ export function landscapeWords(lang: Lang) {
     around: (label: string) => t('cogitaLearn.landscape.around', { label }),
     otherTopics: (name: string) => t('cogitaLearn.landscape.otherTopics', { name }),
     /* Der Weg */
-    showRoute: t('cogitaLearn.landscape.showRoute'),
-    hideRoute: t('cogitaLearn.landscape.hideRoute'),
-    routeHead: (n: number) => t('cogitaLearn.landscape.routeHead', { topics: themen(n) }),
-    routeHere: (n: number) => t('cogitaLearn.landscape.routeHere', { topics: themen(n) }),
-    questionsIn: t('cogitaLearn.landscape.questionsIn'),
     storyHere: t('cogitaLearn.landscape.storyHere'),
-    routeTitle: t('cogitaLearn.landscape.routeTitle'),
     /* Erzählungen und was sonst noch gesagt wird */
     storyStage: (stage: 'new' | 'started' | 'review' | 'passed') => ({
       new: '', started: t('cogitaLearn.landscape.storyStage.started'), review: t('cogitaLearn.landscape.storyStage.review'), passed: t('cogitaLearn.landscape.storyStage.passed')
@@ -182,7 +141,6 @@ export function landscapeWords(lang: Lang) {
     nothingFound: t('cogitaLearn.landscape.nothingFound'),
     hits: t('cogitaLearn.landscape.hits'),
     failed: t('cogitaLearn.landscape.failed'),
-    knownOf: (k: number, n: number) => t('cogitaLearn.landscape.knownOf', { k, n }),
     sectionTitle: t('cogitaLearn.landscape.sectionTitle')
   };
 }

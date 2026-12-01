@@ -21,20 +21,20 @@
 import { t } from '../core/i18n';
 import { readAddForm } from './addForm';
 import type { GraphNode } from './graph';
-import { fieldsOf, refIndex, valuesOf, type Entity, type KindDef, type Lookup } from './schema';
+import { fieldsOf, refIndex, type Entity, type KindDef, type Lookup } from './schema';
 
-export interface DocEntry {
+interface DocEntry {
   readonly id: string;
   readonly data: Readonly<Record<string, unknown>>;
 }
 
-export interface EntityChange {
+interface EntityChange {
   readonly id: string;
   readonly kinds: readonly string[];
   readonly data: Readonly<Record<string, unknown>>;
 }
 
-export interface DocChange {
+interface DocChange {
   readonly id: string;
   /** `null`: das Dokument wird gelöscht. */
   readonly data: Readonly<Record<string, unknown>> | null;
@@ -65,7 +65,7 @@ const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is
 const isEnvelope = (v: unknown): v is { value: unknown } => typeof v === 'object' && v !== null && !Array.isArray(v) && 'value' in v;
 
 /** Die Daten ohne Verweise auf `gone` — `null`: es gab keine. */
-export function withoutRefs(entity: Entity, look: Pick<Lookup, 'kind'>, gone: ReadonlySet<string>): Record<string, unknown> | null {
+function withoutRefs(entity: Entity, look: Pick<Lookup, 'kind'>, gone: ReadonlySet<string>): Record<string, unknown> | null {
   const data: Record<string, unknown> = { ...entity.data };
   let changed = false;
   for (const field of fieldsOf(entity, look)) {
@@ -193,6 +193,3 @@ export function planKindRemoval(input: {
   return { kind, blocked: null, remove, narrow: narrowed, foreign, unlink, kinds, templates, forms, collections, lines };
 }
 
-/** Wie viele Verweise ein Eintrag auf einen der gegebenen hat — für Tests und Anzeigen. */
-export const refsTo = (entity: Entity, look: Pick<Lookup, 'kind'>, ids: ReadonlySet<string>): number =>
-  fieldsOf(entity, look).filter((f) => f.type === 'ref').reduce((n, f) => n + valuesOf(entity, f).filter((v) => typeof v.value === 'string' && ids.has(v.value)).length, 0);

@@ -1,5 +1,5 @@
 /** Date resolution is independent of texts and rendering. Particular norms are explicit imported rules. */
-import { addDays, adventStart, datesOf, dayInfo, diffDays, easter, isDate, weekdayOf, yearOf, ymd } from '../../calendar/flow/liturgy';
+import { addDays, adventStart, datesOf, dayInfo, diffDays, easter, isDate, weekdayOf, yearOf } from '../../calendar/flow/liturgy';
 import type { DateRule as ExistingDateRule } from '../../calendar/flow/flowModel';
 import type { CalendarContext, Conditions, DateRule, Hour, LitEntity, OfType, Season } from './schema';
 
@@ -7,7 +7,7 @@ export const NORMS = 'https://kkbids-old.episkopat.pl/index.php?id=301';
 export const GILH = 'https://liturgyoffice.org.uk/Resources/Rites/GILH.pdf';
 /** Full precedence classes; labels are localized by the presentation, not used to decide priority. */
 export const PRECEDENCE = Array.from({ length: 13 }, (_, i) => ({ level: i + 1, label: `liturgy.precedence.${i + 1}`, authority: `${NORMS}#59` })); // i18n-ignore — translation key or imported title and a date.
-export interface Candidate {
+interface Candidate {
   id: string; title: string; precedence: number; rank: string; color: string; firstVespers: boolean;
   scope: string; common?: string; from?: string; rule?: string; status: string;
 }
@@ -17,7 +17,7 @@ export interface LiturgicalDay {
   selected: Candidate; candidates: Candidate[]; optional: Candidate[]; commemorations: Candidate[];
   commemoration?: Candidate; omitted: Candidate[]; transferred: Candidate[]; diagnostics: string[];
 }
-export const datesFor = (rule: DateRule, year: number): string[] => rule.r === 'date' ? (yearOf(rule.date) === year ? [rule.date] : []) : datesOf(rule as ExistingDateRule, year);
+const datesFor = (rule: DateRule, year: number): string[] => rule.r === 'date' ? (yearOf(rule.date) === year ? [rule.date] : []) : datesOf(rule as ExistingDateRule, year);
 export function temporal(date: string): Omit<LiturgicalDay, 'selected' | 'candidates' | 'optional' | 'omitted' | 'transferred' | 'diagnostics' | 'commemorations'> & { base: Candidate } {
   if (!isDate(date) || yearOf(date) < 1583 || yearOf(date) > 4099) throw new Error('liturgy.errors.invalid_date');
   const y = yearOf(date), info = dayInfo(date), offset = diffDays(date, easter(y));
@@ -150,4 +150,4 @@ export const todayIn = (timeZone: string, now = new Date()): string => {
   return `${part('year')}-${part('month')}-${part('day')}`;
 };
 // Re-export date helpers for consumers without exposing scheduling internals.
-export { addDays, isDate, ymd, weekdayOf };
+export { addDays, isDate, weekdayOf };

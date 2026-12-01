@@ -22,19 +22,21 @@ import { keyLines, pretty, type JsonNode, type JsonSample } from '../core/jsonTr
 import { ITEM_KINDS, ITEM_LABEL, REPEAT_KINDS, REPEAT_LABEL, safeLink, type CalendarRow, type ItemKind, type RepeatKind } from './calendar';
 import { LITURGICAL_COLOURS, shownFields, UNIVERSAL, UNIVERSAL_ID, type SchemeDef, type SchemeField } from './scheme';
 import { SCHEME_FIELD_JSON } from './schemeJson';
+import { isObject, lazy, validDay, wall } from '../core/jsonKit';
 import { draftValues, editText, type DraftValue, type OpenValue } from './schemeValues';
+import { keyOf } from '../core/dayMath';
 
 export const CALENDAR_FORMAT = 'recreatio/calendar';
-export const CALENDAR_VERSION = 1;
+const CALENDAR_VERSION = 1;
 
 /** Höchstens so viele Termine samt Punkten je Dokument — ein Jahr Messen aus einem Plan passt hinein. */
-export const MAX_ENTRIES = 3000;
+const MAX_ENTRIES = 3000;
 /** So tief steckt ein Programm höchstens (Termin → Punkt → …) — wie am Dienst (`MaxProgramDepth`). */
-export const MAX_DEPTH = 8;
+const MAX_DEPTH = 8;
 /** Höchstens so viele Tage einer Reihe in "occurrences". */
-export const MAX_OCCURRENCES = 500;
+const MAX_OCCURRENCES = 500;
 /** Die Grenzen des Editors — dieselben hier. */
-export const LIMITS = { title: 200, location: 300, notes: 10_000, link: 1000, linkLabel: 60 } as const;
+const LIMITS = { title: 200, location: 300, notes: 10_000, link: 1000, linkLabel: 60 } as const;
 const MAX_EVERY = 52;
 const MAX_COUNT = 999;
 const MAX_CAPACITY = 10_000;
@@ -58,13 +60,6 @@ const KIND_WORD: Readonly<Record<string, string>> = {
   appointment: 'calendarDataJson.kind.appointment', task: 'calendarDataJson.kind.task', mass: 'calendarDataJson.kind.mass',
   confession: 'calendarDataJson.kind.confession', visit: 'calendarDataJson.kind.visit', devotion: 'calendarDataJson.kind.devotion'
 };
-
-/** Eine Tabelle, deren Texte erst beim Lesen geholt werden (in der Sprache der Anwendung). */
-function lazy(table: Readonly<Record<string, () => string>>): Readonly<Record<string, string>> {
-  const out: Record<string, string> = {};
-  for (const [key, text] of Object.entries(table)) Object.defineProperty(out, key, { get: text, enumerable: true });
-  return out;
-}
 
 /* -- Was der Plan vom Kalender weiss (geladen in `calendarJsonRun.ts`) --------------------------------- */
 
@@ -161,27 +156,17 @@ export function infoOf(calendar: CalendarRow, personalAreaId: string | null): Ca
 
 /* -- Kleinigkeiten ------------------------------------------------------------------------------------- */
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
 const two = (n: number) => String(n).padStart(2, '0');
-/** Ein Tag in Ortszeit — „2026-11-05". */
-export const dayOf = (at: Date): string => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
 /** Eine Uhrzeit in Ortszeit — „19:00". */
-export const clockOf = (at: Date): string => `${two(at.getHours())}:${two(at.getMinutes())}`;
-const stampOf = (at: Date): string => `${dayOf(at)}T${clockOf(at)}`;
+const clockOf = (at: Date): string => `${two(at.getHours())}:${two(at.getMinutes())}`;
+const stampOf = (at: Date): string => `${keyOf(at)}T${clockOf(at)}`;
 /** Kennungen kommen mal gross, mal klein geschrieben — dieselbe ist dieselbe. */
-const sameId = (a: string | null | undefined, b: string | null | undefined): boolean => (a ?? '').toLowerCase() === (b ?? '').toLowerCase();
+export const sameId = (a: string | null | undefined, b: string | null | undefined): boolean => (a ?? '').toLowerCase() === (b ?? '').toLowerCase();
 
 const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const AT_RE = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::\d{2})?$/;
 const CLOCK_RE = /^(\d{1,2}):(\d{2})$/;
 const KEY_RE = /^[a-z0-9][a-z0-9_-]{0,40}$/i;
-
-/** Ein Tag, den es gibt („2026-02-30" gibt es nicht). */
-function validDay(y: number, m: number, d: number): Date | null {
-  const at = new Date(y, m - 1, d);
-  return at.getFullYear() === y && at.getMonth() === m - 1 && at.getDate() === d ? at : null;
-}
 
 /** „RRRR-MM-DD" → lokale Mitternacht, sonst `null`. */
 export function readDay(value: unknown): Date | null {
@@ -213,8 +198,7 @@ function readWhen(value: unknown, sameDay: Date | null): When | null {
   return null;
 }
 
-const atOf = (day: Date, minute: number): Date => new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(minute / 60), minute % 60);
-const plusDays = (day: Date, n: number): Date => new Date(day.getFullYear(), day.getMonth(), day.getDate() + n);
+export const plusDays = (day: Date, n: number): Date => new Date(day.getFullYear(), day.getMonth(), day.getDate() + n);
 /** Kalendertage zwischen zwei Tagen — nicht 24-Stunden-Schritte (die Umstellung der Uhr). */
 const daysBetween = (a: Date, b: Date): number =>
   Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86_400_000);
@@ -222,8 +206,8 @@ const minuteOf = (clock: string): number => Number(clock.slice(0, 2)) * 60 + Num
 const clockText = (minute: number): string => `${two(Math.floor(minute / 60))}:${two(minute % 60)}`;
 /** Der Tag der Woche als Bit — pn=1 … nd=64, wie `Zones.BitOf` am Dienst. */
 const bitOf = (day: Date): number => 1 << ((day.getDay() + 6) % 7);
-const startOfDay = (at: Date): Date => new Date(at.getFullYear(), at.getMonth(), at.getDate());
-const tenYears = (day: Date): string => dayOf(new Date(day.getFullYear() + 10, day.getMonth(), day.getDate()));
+export const startOfDay = (at: Date): Date => new Date(at.getFullYear(), at.getMonth(), at.getDate());
+const tenYears = (day: Date): string => keyOf(new Date(day.getFullYear() + 10, day.getMonth(), day.getDate()));
 
 /** Wie ein Eintrag ohne eigenen Namen heisst: „Msza", „Nabożeństwo". */
 export const kindWord = (kind: string): string => t(KIND_WORD[kind] ?? KIND_WORD.appointment);
@@ -278,7 +262,7 @@ interface Core {
 function coreOf(item: StateItem): Core {
   const start = new Date(item.startsAt);
   const repeat = item.repeat;
-  const until = repeat === 'none' || item.until === null ? null : dayOf(new Date(item.until));
+  const until = repeat === 'none' || item.until === null ? null : keyOf(new Date(item.until));
   const count = repeat === 'none' ? null : item.count;
   return {
     kind: item.kind,
@@ -287,7 +271,7 @@ function coreOf(item: StateItem): Core {
     notes: item.notes ?? '',
     link: item.link ?? '',
     linkLabel: item.linkLabel ?? '',
-    day: dayOf(start),
+    day: keyOf(start),
     clock: item.allDay ? '00:00' : clockOf(start),
     minutes: Math.round((Date.parse(item.endsAt) - Date.parse(item.startsAt)) / 60_000),
     allDay: item.allDay,
@@ -371,11 +355,11 @@ export function exportCalendar(state: CalendarState): CalendarExport {
     if (item.allDay) {
       const days = Math.max(1, Math.round(core.minutes / 1440));
       out.start = core.day;
-      out.end = dayOf(plusDays(readDay(core.day)!, days - 1));
+      out.end = keyOf(plusDays(readDay(core.day)!, days - 1));
     } else {
       const end = new Date(item.endsAt);
       out.start = stampOf(new Date(item.startsAt));
-      out.end = dayOf(end) === core.day ? clockOf(end) : stampOf(end);
+      out.end = keyOf(end) === core.day ? clockOf(end) : stampOf(end);
     }
     if (core.location !== '') out.location = core.location;
     if (core.notes !== '') out.notes = core.notes;
@@ -402,7 +386,7 @@ export function exportCalendar(state: CalendarState): CalendarExport {
     const dayFields = def === null ? [] : shownFields(def, item.kind, 'day');
     const days: Record<string, unknown>[] = [];
     for (const one of [...item.occurrences].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
-      const entry: Record<string, unknown> = { date: dayOf(new Date(one.at)) };
+      const entry: Record<string, unknown> = { date: keyOf(new Date(one.at)) };
       if (one.cancelled) entry.cancelled = true;
       else if (one.moved) entry.start = stampOf(new Date(one.startsAt));
       const values = textsOf(def, dayFields, one.values);
@@ -451,14 +435,14 @@ export function exportCalendar(state: CalendarState): CalendarExport {
 /** Der Name eines anderen Kalenders, wenn das Dokument aus ihm stammt — sonst `null`. */
 function foreignTitle(value: Record<string, unknown>, calendarId: string): string | null {
   const calendar = value.calendar;
-  if (!isRecord(calendar) || typeof calendar.id !== 'string' || calendar.id.trim() === '') return null;
+  if (!isObject(calendar) || typeof calendar.id !== 'string' || calendar.id.trim() === '') return null;
   if (sameId(calendar.id.trim(), calendarId)) return null;
   return typeof calendar.title === 'string' ? calendar.title.trim() : '';
 }
 
 /** Ein Dokument, das sich gar nicht lesen lässt — sofort, ohne den Kalender zu laden. */
 export function docProblem(value: unknown): string | null {
-  if (!isRecord(value)) return t('calendarDataJson.doc.notObject');
+  if (!isObject(value)) return t('calendarDataJson.doc.notObject');
   if (value.format !== undefined && value.format !== CALENDAR_FORMAT) {
     return t('calendarDataJson.doc.otherFormat', { format: String(value.format), expected: CALENDAR_FORMAT });
   }
@@ -466,7 +450,7 @@ export function docProblem(value: unknown): string | null {
   return null;
 }
 
-export interface DocNeeds {
+interface DocNeeds {
   /** Termine mit "id" und Ganze ausserhalb des Dokuments ("parent") — die muss der Plan kennen. */
   readonly ids: readonly string[];
   /** Die Tage, an denen sie stehen, und "range" — dort wird zuerst gesucht. */
@@ -480,29 +464,29 @@ export interface DocNeeds {
  * sie reicht). Ein Dokument ohne "id" braucht keinen Termin des Kalenders.
  */
 export function docNeeds(value: unknown, calendarId: string): DocNeeds {
-  if (docProblem(value) !== null || !isRecord(value) || foreignTitle(value, calendarId) !== null) return { ids: [], from: null, to: null };
+  if (docProblem(value) !== null || !isObject(value) || foreignTitle(value, calendarId) !== null) return { ids: [], from: null, to: null };
   const ids = new Set<string>();
   const days: string[] = [];
-  const range = isRecord(value.range) ? value.range : {};
+  const range = isObject(value.range) ? value.range : {};
   for (const one of [range.from, range.to]) {
     const day = readDay(one);
-    if (day !== null) days.push(dayOf(day));
+    if (day !== null) days.push(keyOf(day));
   }
   let seen = 0;
   const walk = (list: readonly unknown[], depth: number) => {
     for (const one of list) {
-      if (!isRecord(one) || seen >= MAX_ENTRIES) continue;
+      if (!isObject(one) || seen >= MAX_ENTRIES) continue;
       seen += 1;
       const id = typeof one.id === 'string' ? one.id.trim() : '';
       if (id !== '') {
         ids.add(id.toLowerCase());
         if (one.repeat === undefined || one.repeat === 'none') {
           const when = readWhen(one.start, null);
-          if (when !== null) days.push(dayOf(when.day));
+          if (when !== null) days.push(keyOf(when.day));
         }
         for (const day of Array.isArray(one.occurrences) ? one.occurrences : []) {
-          const at = isRecord(day) ? readDay(day.date) : null;
-          if (at !== null) days.push(dayOf(at));
+          const at = isObject(day) ? readDay(day.date) : null;
+          if (at !== null) days.push(keyOf(at));
         }
       }
       if (typeof one.parent === 'string' && one.parent.trim() !== '' && !one.parent.trim().startsWith('@')) ids.add(one.parent.trim().toLowerCase());
@@ -517,7 +501,7 @@ export function docNeeds(value: unknown, calendarId: string): DocNeeds {
 /* -- Der Plan ------------------------------------------------------------------------------------------ */
 
 /** Was ein Termin am Dienst wird — so, wie `saveEvent` es nimmt (ohne Bereich, Person, Kalender). */
-export interface ItemSave {
+interface ItemSave {
   readonly kind: string;
   readonly title: string;
   readonly location: string;
@@ -545,10 +529,10 @@ export interface ItemSave {
 }
 
 /** Unter welchem Ganzen: einem Termin des Dokuments (seine Stelle im Plan) oder einem bestehenden. */
-export type ParentRef = { readonly ref: number } | { readonly itemId: string };
+type ParentRef = { readonly ref: number } | { readonly itemId: string };
 
 /** Was an einem Tag einer Reihe geschieht. */
-export interface OccurrenceOp {
+interface OccurrenceOp {
   /** Der Tag (Ortszeit) — daran wird das Vorkommen beim Schreiben gefunden. */
   readonly day: string;
   /** Sein Name am Dienst, wenn schon bekannt (die Zeit der Reihe ändert sich nicht). */
@@ -561,7 +545,7 @@ export interface OccurrenceOp {
   readonly values?: readonly DraftValue[];
 }
 
-export interface PlannedItem {
+interface PlannedItem {
   /** Die Stelle im Dokument (für Verweise der Punkte). */
   readonly ref: number;
   readonly label: string;
@@ -583,7 +567,7 @@ export interface PlannedItem {
   readonly changes: readonly string[];
 }
 
-export interface PlannedRemoval {
+interface PlannedRemoval {
   readonly itemId: string;
   readonly label: string;
   /** Wie viele Punkte darunter (soweit geladen) mitgehen. */
@@ -700,7 +684,7 @@ function whenWords(save: ItemSave): string {
   const day = readDay(save.date)!;
   const days = Math.max(1, Math.round(save.minutes / 1440));
   const at = !save.allDay ? `${save.date} ${save.time}`
-    : days > 1 ? t('calendarDataJson.when.allDays', { from: save.date, to: dayOf(plusDays(day, days - 1)) })
+    : days > 1 ? t('calendarDataJson.when.allDays', { from: save.date, to: keyOf(plusDays(day, days - 1)) })
     : t('calendarDataJson.when.allDay', { day: save.date });
   if (save.repeat === 'none') return at;
   const weekdays = save.repeat === 'weekly' ? ` (${WEEKDAY_WORDS.filter((_, i) => (save.weekdays & (1 << i)) !== 0).join(', ')})` : '';
@@ -717,7 +701,7 @@ function whenWords(save: ItemSave): string {
  */
 export function planCalendar(value: unknown, state: CalendarState): CalendarPlan | { error: string } {
   const problem = docProblem(value);
-  if (problem !== null || !isRecord(value)) return { error: problem ?? t('calendarDataJson.doc.notCalendar') };
+  if (problem !== null || !isObject(value)) return { error: problem ?? t('calendarDataJson.doc.notCalendar') };
   const calendar = state.calendar;
   const warnings: string[] = [];
 
@@ -725,7 +709,7 @@ export function planCalendar(value: unknown, state: CalendarState): CalendarPlan
   if (value.version !== undefined && value.version !== CALENDAR_VERSION) {
     warnings.push(t('calendarDataJson.doc.version', { given: JSON.stringify(value.version), version: CALENDAR_VERSION }));
   }
-  if (value.calendar !== undefined && !isRecord(value.calendar)) warnings.push(t('calendarDataJson.doc.calendarObject'));
+  if (value.calendar !== undefined && !isObject(value.calendar)) warnings.push(t('calendarDataJson.doc.calendarObject'));
   const foreign = foreignTitle(value, calendar.calendarId);
   if (foreign !== null) {
     warnings.push(foreign === '' ? t('calendarDataJson.doc.foreign') : t('calendarDataJson.doc.foreignNamed', { title: foreign }));
@@ -737,7 +721,7 @@ export function planCalendar(value: unknown, state: CalendarState): CalendarPlan
   const flatten = (list: readonly unknown[], where: string, enclosing: number | null, depth: number) => {
     list.forEach((one, i) => {
       const at = `${where}[${i}]`;
-      if (!isRecord(one)) { warnings.push(t('calendarDataJson.plan.notObject', { at })); return; }
+      if (!isObject(one)) { warnings.push(t('calendarDataJson.plan.notObject', { at })); return; }
       if (raws.length >= MAX_ENTRIES) { overflow += 1; return; }
       const ref = raws.length;
       raws.push({ ref, where: at, row: one, enclosing });
@@ -1046,10 +1030,10 @@ export function planCalendar(value: unknown, state: CalendarState): CalendarPlan
       minutes = was !== null && !was.allDay ? was.minutes : calendar.durationMinutes;
       if (row.end !== undefined && row.end !== null) {
         const end = readWhen(row.end, start.day);
-        const begin = atOf(start.day, startMinute).getTime();
+        const begin = wall(start.day, startMinute).getTime();
         if (end === null) warn(t('calendarDataJson.item.endUnreadable'));
         else {
-          const finish = atOf(end.day, end.minute ?? 0).getTime();
+          const finish = wall(end.day, end.minute ?? 0).getTime();
           if (finish <= begin) warn(t('calendarDataJson.item.endNotAfter'));
           else minutes = Math.round((finish - begin) / 60_000);
         }
@@ -1094,7 +1078,7 @@ export function planCalendar(value: unknown, state: CalendarState): CalendarPlan
         const last = readDay(row.until);
         if (last === null) warn(t('calendarDataJson.item.untilBad'));
         else if (last < start.day) warn(t('calendarDataJson.item.untilBeforeStart'));
-        else { until = dayOf(last); count = null; endless = false; untilSaid = true; }
+        else { until = keyOf(last); count = null; endless = false; untilSaid = true; }
       }
     }
     if (row.count !== undefined) {
@@ -1135,7 +1119,7 @@ export function planCalendar(value: unknown, state: CalendarState): CalendarPlan
     const texts: Record<string, string> = { ...baseValues };
     let touched = false;
     if (row.values !== undefined) {
-      if (!isRecord(row.values)) warn(t('calendarDataJson.item.valuesBad'));
+      if (!isObject(row.values)) warn(t('calendarDataJson.item.valuesBad'));
       else if (def === null) warn(t('calendarDataJson.item.valuesNoScheme'));
       else {
         for (const [key, given] of Object.entries(row.values)) {
@@ -1181,7 +1165,7 @@ export function planCalendar(value: unknown, state: CalendarState): CalendarPlan
 
     const save: ItemSave = {
       kind, title, location, notes, link, linkLabel,
-      date: dayOf(start.day), time: allDay ? '00:00' : clockText(startMinute), minutes, allDay,
+      date: keyOf(start.day), time: allDay ? '00:00' : clockText(startMinute), minutes, allDay,
       repeat, every, weekdays: repeat === 'weekly' ? weekdays : 0,
       until: repeat === 'none' || count !== null ? null : until,
       count: repeat === 'none' ? null : count,
@@ -1231,25 +1215,25 @@ export function planCalendar(value: unknown, state: CalendarState): CalendarPlan
     const ops: OccurrenceOp[] = [];
     const dayFields = def === null ? [] : shownFields(def, kind, 'day');
     const seenDays = new Set<string>();
-    const firstDay = dayOf(start.day);
+    const firstDay = keyOf(start.day);
     const lastDay = repeat === 'none' ? firstDay : count === null && until !== null ? until : null;
     if (row.occurrences !== undefined && !Array.isArray(row.occurrences)) warn(t('calendarDataJson.day.notList'));
     const entries = Array.isArray(row.occurrences) ? row.occurrences : [];
     if (entries.length > MAX_OCCURRENCES) warn(t('calendarDataJson.day.tooMany', { max: MAX_OCCURRENCES }));
     entries.slice(0, MAX_OCCURRENCES).forEach((one, i) => {
       const at = `occurrences[${i}]`;
-      if (!isRecord(one)) { warn(t('calendarDataJson.plan.notObject', { at })); return; }
+      if (!isObject(one)) { warn(t('calendarDataJson.plan.notObject', { at })); return; }
       for (const key of Object.keys(one)) if (!(key in OCCURRENCE_KEYS)) warn(t('calendarDataJson.plan.unknownKey', { at, key }));
       const date = readDay(one.date);
       if (date === null) { warn(t('calendarDataJson.day.dateBad', { at })); return; }
-      const day = dayOf(date);
+      const day = keyOf(date);
       if (seenDays.has(day)) { warn(t('calendarDataJson.day.twice', { at, day })); return; }
       seenDays.add(day);
       if (day < firstDay || (lastDay !== null && day > lastDay)) {
         warn(repeat === 'none' ? t('calendarDataJson.day.notRepeating', { at, day, first: firstDay }) : t('calendarDataJson.day.outside', { at, day }));
         return;
       }
-      const old = s === null ? null : s.occurrences.find((o) => dayOf(new Date(o.at)) === day) ?? null;
+      const old = s === null ? null : s.occurrences.find((o) => keyOf(new Date(o.at)) === day) ?? null;
       /* Was der Dienst schon hat, gilt nur, solange die Zeit der Reihe bleibt — sonst fallen die Ausnahmen. */
       const known = retimed ? null : old;
       if (s !== null && !retimed && old === null && covered(day)) { warn(t('calendarDataJson.day.notInSeries', { at, day })); return; }
@@ -1264,10 +1248,10 @@ export function planCalendar(value: unknown, state: CalendarState): CalendarPlan
         const when = readWhen(one.start, date);
         if (when === null || (when.minute === null && !allDay)) warn(t('calendarDataJson.day.startBad', { at }));
         else if (cancelled === true) warn(t('calendarDataJson.day.cancelledStart', { at }));
-        else moveTo = atOf(when.day, when.minute ?? 0);
+        else moveTo = wall(when.day, when.minute ?? 0);
       }
       const op: { cancel?: true; restore?: true; moveTo?: string; values?: DraftValue[] } = {};
-      const seriesAt = atOf(date, startMinute).getTime();
+      const seriesAt = wall(date, startMinute).getTime();
       if (cancelled === true) {
         if (known === null || !known.cancelled) op.cancel = true;
       } else if (moveTo !== null && moveTo.getTime() !== seriesAt) {
@@ -1280,7 +1264,7 @@ export function planCalendar(value: unknown, state: CalendarState): CalendarPlan
       const dayTexts: Record<string, string> = { ...baseDay };
       let dayTouched = false;
       if (one.values !== undefined) {
-        if (!isRecord(one.values)) warn(`${at}: ${t('calendarDataJson.item.valuesBad')}`);
+        if (!isObject(one.values)) warn(`${at}: ${t('calendarDataJson.item.valuesBad')}`);
         else if (def === null) warn(`${at}: ${t('calendarDataJson.item.valuesNoScheme')}`);
         else {
           for (const [key, given] of Object.entries(one.values)) {
@@ -1309,7 +1293,7 @@ export function planCalendar(value: unknown, state: CalendarState): CalendarPlan
     /* Eine neue Zeit: auch die Werte der übrigen geladenen Tage neu versiegeln (der Dienst trägt sie zum neuen Beginn). */
     if (retimed && s !== null && def !== null) {
       for (const one of s.occurrences) {
-        const day = dayOf(new Date(one.at));
+        const day = keyOf(new Date(one.at));
         if (seenDays.has(day) || !one.valuesComplete || one.values.size === 0) continue;
         const dayTexts = textsOf(def, dayFields, one.values);
         if (Object.keys(dayTexts).length > 0) ops.push({ day, at: null, values: draftValues(dayFields, dayTexts) });
@@ -1570,14 +1554,14 @@ const updateExample = () => ({
   ]
 });
 
-export const CALENDAR_SAMPLES: readonly JsonSample[] = [
+const CALENDAR_SAMPLES: readonly JsonSample[] = [
   { get label() { return t('calendarDataJson.node.samples.lessons'); }, doc: sampleLessons },
   { get label() { return t('calendarDataJson.node.samples.program'); }, doc: sampleProgram },
   { get label() { return t('calendarDataJson.node.samples.masses'); }, doc: sampleMasses }
 ];
 
 /** Ein Tag einer Reihe. */
-export const OCCURRENCE_JSON: JsonNode = {
+const OCCURRENCE_JSON: JsonNode = {
   key: 'calendar.occurrence',
   get title() { return t('calendarDataJson.node.occurrence.title'); },
   get short() { return t('calendarDataJson.node.occurrence.short'); },
@@ -1587,7 +1571,7 @@ ${t('calendarDataJson.node.occurrence.tail')}`
 };
 
 /** Ein Termin — oben in "appointments" und als Punkt in "points". */
-export const APPOINTMENT_JSON: JsonNode = {
+const APPOINTMENT_JSON: JsonNode = {
   key: 'calendar.appointment',
   get title() { return t('calendarDataJson.node.appointment.title'); },
   get short() { return t('calendarDataJson.node.appointment.short'); },
@@ -1605,7 +1589,7 @@ ${t('calendarDataJson.node.appointment.values', { max: PUBLIC_VALUE })}`,
  * der offene Plan der Gottesdienste und der Bogen (`Mass.Show.cs`, `MassParts.tsx`, `sheet.ts`); Angebote
  * (`calendarModel.ts`); Erinnerungen gibt es nur für Aufgaben (`notifyRich.remindersFor`), Push nicht (`Push.cs`).
  */
-export const CALENDAR_USAGE_JSON: JsonNode = {
+const CALENDAR_USAGE_JSON: JsonNode = {
   key: 'calendar.usage',
   get title() { return t('calendarDataJson.node.usage.title'); },
   text: () => t('calendarDataJson.node.usage.text')

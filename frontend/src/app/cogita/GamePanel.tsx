@@ -13,6 +13,9 @@ import { fmtDate, useT } from '../core/i18n';
 import { useBusy } from './ui';
 import { Loading } from '../ui/Loading';
 
+/** Die Zonen als Kreise auf der Karte (beim Bauen, Führen und Mitspielen dieselben). */
+const zoneCircles = (zones: readonly Zone[]) => zones.map((z) => ({ lat: z.lat, lon: z.lon, radius: z.radius, label: z.id }));
+
 /* -- Die Regeln bauen ---------------------------------------------------------------------- */
 
 export function GameRulesEditor({ rules, steps, writes, onChange }: { rules: GameRules; steps: readonly { id: string; label: string }[]; writes: boolean; onChange: (r: GameRules) => void }) {
@@ -30,7 +33,7 @@ export function GameRulesEditor({ rules, steps, writes, onChange }: { rules: Gam
         <span className="cg-muted">{t('cogitaViewsRewards.panel.clickMap')}</span>
         <input type="number" value={zoneRadius} min={5} max={5000} onChange={(e) => setZoneRadius(Number(e.target.value))} aria-label={t('cogitaViewsRewards.panel.radius')} /> m
       </div>
-      <GeoMap circles={rules.zones.map((z) => ({ lat: z.lat, lon: z.lon, radius: z.radius, label: z.id }))}
+      <GeoMap circles={zoneCircles(rules.zones)}
         marks={rules.zones.map((z) => ({ lat: z.lat, lon: z.lon, kind: 'dot' as const, label: z.id }))}
         onPick={writes ? (at) => set({ zones: [...rules.zones, { id: `strefa${rules.zones.length + 1}`, lat: Number(at.lat.toFixed(6)), lon: Number(at.lon.toFixed(6)), radius: zoneRadius }] }) : undefined} />
       <table className="cg-table">
@@ -156,7 +159,7 @@ export function GameHost({ sessionId, cred, events }: { sessionId: string; cred:
   const values = view.state?.values ?? {};
   return (
     <div className="cg">
-      <GeoMap circles={zones.map((z) => ({ lat: z.lat, lon: z.lon, radius: z.radius, label: z.id }))}
+      <GeoMap circles={zoneCircles(zones)}
         marks={(view.positions ?? []).map((p) => ({ lat: p.lat, lon: p.lon, kind: 'dot' as const, label: `${p.player}${p.team ? ` (${p.team})` : ''}` }))} height="24rem" /> {/* i18n-ignore */}
       {odd.length > 0 && <p className="wk-warn">{t('cogitaViewsRewards.panel.suspicious', { list: odd.map((s) => `${s.player} — ${s.why}`).join('; ') })}</p>}
       <div className="cg-grid">
@@ -227,7 +230,7 @@ export function GamePlay({ sessionId, cred, player, team, events, onOpen }: {
   const mine = view?.values ?? {};
   return (
     <div className="cg">
-      <GeoMap center={me ?? undefined} zoom={16} circles={zones.map((z) => ({ lat: z.lat, lon: z.lon, radius: z.radius, label: z.id }))}
+      <GeoMap center={me ?? undefined} zoom={16} circles={zoneCircles(zones)}
         marks={me === null ? [] : [{ ...me, kind: 'dot' }]} height="18rem" />
       {problem !== null && <p className="wk-warn">{problem}</p>}
       <div className="cg-row">

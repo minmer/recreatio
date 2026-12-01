@@ -35,8 +35,8 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { AreaRow } from '../areas/area';
 import { AreaPick } from '../areas/AreaPick';
-import { PRIVATE, Weekdays, bitOf, fromLocal, groupName, localDate, localTime } from '../areas/WhoSees';
-import { addDays, monthOfName } from '../core/dayMath';
+import { PRIVATE, Weekdays, bitOf, fromLocal, groupName, localTime } from '../areas/WhoSees';
+import { addDays, monthOfName, keyOf } from '../core/dayMath';
 import type { Ring } from '../core/keys';
 import type { Me } from '../core/me';
 import { rich, useT } from '../core/i18n';
@@ -52,7 +52,7 @@ import { calendarLabel } from './calendarLabel';
 import type { CalEvent } from './calendarModel';
 import { ProgramOf } from './EventDetails';
 import type { EventTarget } from './EventDialog';
-import { dutyOf, peopleWord } from './eventWords';
+import { dutyOf, peopleWord, capital } from './eventWords';
 import { PeoplePicker, type Pinned, useAreaPeople } from './PeoplePicker';
 import { areaKeys, newestKey } from '../chat/chat';
 import { useCalendarDocs } from './calendarDocs';
@@ -81,8 +81,6 @@ const CHIP_CALENDARS = 5;
 
 /** Wie ein neuer Eintrag heisst, nach seiner Art (`calendarApp.editor.newTitle.<kind>`). */
 const NEW_TITLE: ReadonlySet<ItemKind> = new Set<ItemKind>(['mass', 'confession', 'devotion', 'visit']);
-
-const capital = (text: string) => text.replace(/^./, (c) => c.toUpperCase());
 
 /** Welche Arten ein Eintrag in diesem Kalender haben kann. Nur eine: es gibt nichts zu wählen. */
 function kindsFor(calendarKind: ItemKind | undefined, now: ItemKind): readonly ItemKind[] {
@@ -192,9 +190,9 @@ export function Editor({ me, areas, calendars, scope: allowed, target, events, o
   const followStart = occurrence !== undefined ? new Date(occurrence.occurrenceAt) : start;
   const followEnd = new Date(followStart.getTime() + (seriesEnd.getTime() - seriesStart.getTime()));
   const opening = scope === 'following' ? { s: followStart, e: followEnd } : repeating ? { s: seriesStart, e: initialEnd } : { s: start, e: initialEnd };
-  const [date, setDate] = useState(localDate(opening.s));
+  const [date, setDate] = useState(keyOf(opening.s));
   const [from, setFrom] = useState(localTime(opening.s));
-  const [endDate, setEndDate] = useState(localDate(new Date(opening.e.getTime() - (allDay ? 1 : 0))));
+  const [endDate, setEndDate] = useState(keyOf(new Date(opening.e.getTime() - (allDay ? 1 : 0))));
   const [to, setTo] = useState(localTime(opening.e));
   const [endTouched, setEndTouched] = useState(target.at !== 'new');
   /* 2026-10-24 — der Tag des Endes steht nur da, wenn er ein anderer ist — oder wenn man ihn will. */
@@ -210,7 +208,7 @@ export function Editor({ me, areas, calendars, scope: allowed, target, events, o
   const weekdays = ownWeekdays ?? (date === '' ? bitOf(start) : bitOf(fromLocal(date, '12:00')));
   const [ends, setEnds] = useState<'never' | 'date' | 'count'>(
     series?.repeatCount != null ? 'count' : series?.repeatUntil != null && new Date(series.repeatUntil).getFullYear() - seriesStart.getFullYear() < 9 ? 'date' : 'never');
-  const [until, setUntil] = useState(series?.repeatUntil != null ? localDate(new Date(series.repeatUntil)) : localDate(new Date(start.getTime() + 90 * 86400_000)));
+  const [until, setUntil] = useState(series?.repeatUntil != null ? keyOf(new Date(series.repeatUntil)) : keyOf(new Date(start.getTime() + 90 * 86400_000)));
   const [count, setCount] = useState(series?.repeatCount ?? 10);
 
   /* 0058 — fürs Reservieren: `null` heisst „wie der Kalender". */
@@ -308,8 +306,8 @@ export function Editor({ me, areas, calendars, scope: allowed, target, events, o
   const pickScope = (next: Scope) => {
     setScope(next);
     const base = next === 'one' ? { s: start, e: end } : next === 'following' ? { s: followStart, e: followEnd } : { s: seriesStart, e: seriesEnd };
-    setDate(localDate(base.s)); setFrom(localTime(base.s));
-    setEndDate(localDate(new Date(base.e.getTime() - (allDay ? 1 : 0)))); setTo(localTime(base.e));
+    setDate(keyOf(base.s)); setFrom(localTime(base.s));
+    setEndDate(keyOf(new Date(base.e.getTime() - (allDay ? 1 : 0)))); setTo(localTime(base.e));
   };
 
   /* Ein anderer Tag: das Ende rückt mit — ein mehrtägiger Termin bleibt so lang. */
@@ -317,7 +315,7 @@ export function Editor({ me, areas, calendars, scope: allowed, target, events, o
     if (next === '' || date === '' || endDate === '') { setDate(next); return; }
     const shift = Math.round((fromLocal(next, '12:00').getTime() - fromLocal(date, '12:00').getTime()) / 86400_000);
     setDate(next);
-    setEndDate(localDate(addDays(fromLocal(endDate, '12:00'), shift)));
+    setEndDate(keyOf(addDays(fromLocal(endDate, '12:00'), shift)));
   };
 
   /* Ein anderer Beginn nimmt das Ende mit — die Dauer bleibt, wie in jedem Kalender. */
@@ -328,7 +326,7 @@ export function Editor({ me, areas, calendars, scope: allowed, target, events, o
     setFrom(next);
     if (length <= 0) return;
     const endAt = new Date(fromLocal(date, next).getTime() + length);
-    setEndDate(localDate(endAt));
+    setEndDate(keyOf(endAt));
     setTo(localTime(endAt));
   };
 
@@ -348,7 +346,7 @@ export function Editor({ me, areas, calendars, scope: allowed, target, events, o
     const at = fromLocal(date, from !== '' && from !== '00:00' ? from : '09:00');
     const endAt = new Date(at.getTime() + (calendar?.durationMinutes ?? 60) * 60_000);
     setFrom(localTime(at));
-    setEndDate(localDate(endAt));
+    setEndDate(keyOf(endAt));
     setTo(localTime(endAt));
   };
 
@@ -364,7 +362,7 @@ export function Editor({ me, areas, calendars, scope: allowed, target, events, o
     if (item === undefined) setKind(chosen?.itemKind ?? 'appointment');
     if (!endTouched && !allDay && chosen?.durationMinutes !== undefined && date !== '' && from !== '') {
       const endAt = new Date(fromLocal(date, from).getTime() + chosen.durationMinutes * 60_000);
-      setEndDate(localDate(endAt)); setTo(localTime(endAt));
+      setEndDate(keyOf(endAt)); setTo(localTime(endAt));
     }
     setVisibility(null);
   };
@@ -804,7 +802,7 @@ export function Editor({ me, areas, calendars, scope: allowed, target, events, o
             <Icon name="list" />
             <ProgramOf
               itemId={item.occurrence.itemId}
-              start={fromLocal(date || localDate(start), allDay || from === '' ? '00:00' : from)}
+              start={fromLocal(date || keyOf(start), allDay || from === '' ? '00:00' : from)}
               end={allDay || to === '' || endDate === '' ? undefined : fromLocal(endDate, to)}
               events={events}
               parentId={parentItemId === undefined ? item.occurrence.parentItemId ?? null : parentItemId}
@@ -812,7 +810,7 @@ export function Editor({ me, areas, calendars, scope: allowed, target, events, o
                 /* Der Punkt teilt alles mit dem Ganzen, wie es gespeichert ist — nur Name und Zeit sind seine. */
                 const id = await saveEvent(me.ring, {
                   ...draftOf(item), kind: 'appointment', title: partTitle, notes: '', schemeId: null, values: undefined, publicTitle: undefined,
-                  date: localDate(at), time: localTime(at), minutes, allDay: false,
+                  date: keyOf(at), time: localTime(at), minutes, allDay: false,
                   repeat: 'none', every: 1, weekdays: 0, until: null, count: null,
                   parentItemId: item.occurrence.itemId
                 });
@@ -926,7 +924,7 @@ async function followParent(ring: Ring, before: OpenedItem, parts: readonly Open
     };
     if (now.shift !== 0 && part.occurrence.series.repeatKind === 'none') {
       const at = new Date(new Date(part.occurrence.series.startsAt).getTime() + now.shift);
-      next.date = localDate(at);
+      next.date = keyOf(at);
       next.time = localTime(at);
     }
 

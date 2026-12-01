@@ -31,7 +31,7 @@ export interface Packet {
   readonly name: string | null;
 }
 
-export interface Source {
+interface Source {
   readonly address: string;
   readonly name: string | null;
   readonly count: number;
@@ -54,7 +54,7 @@ export interface Run {
   readonly peakRssi: number;
 }
 
-export type PatternKind = 'single' | 'cycle' | 'dominant' | 'none';
+type PatternKind = 'single' | 'cycle' | 'dominant' | 'none';
 
 export interface Pattern {
   readonly kind: PatternKind;

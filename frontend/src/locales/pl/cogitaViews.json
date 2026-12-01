@@ -149,6 +149,7 @@
     "outlineHint": "Struktura pokazuje też to, co leży pod wpisami — dodaj w „Wybór” krok „Idź po strukturze” (po polach, które rodzaj oznacza jako połączenie w strukturze) albo „Idź po odwołaniu”.",
     "aboveStep": "Nad każdym krokiem",
     "nothing": "— nic —",
+    "nothingShown": "(nic)",
     "firstShow": "Na początek",
     "readerChooses": "jak wybierze czytelnik (artykuł Tomasza: tekst)",
     "orderTree": "wywód (drzewo)",
@@ -499,7 +500,8 @@
     "collapse": "Zwiń tekst",
     "readMore": "Czytaj dalej",
     "readText": "Czytaj tekst",
-    "hideText": "Ukryj tekst"
+    "hideText": "Ukryj tekst",
+    "items": { "one": "{count} pozycja", "few": "{count} pozycje", "many": "{count} pozycji", "other": "{count} pozycji" }
   },
   "cards": {
     "noCard": "Szablon nie ma kroku „Karta\".",

@@ -9,7 +9,7 @@
  */
 
 /** Was die Karte zeigt. */
-export interface LabPayload {
+interface LabPayload {
   readonly title: string;
   readonly text: readonly string[];
   readonly scene: unknown;
@@ -49,7 +49,7 @@ async function pipe(bytes: Uint8Array, stream: CompressionStream | Decompression
 }
 
 /** Die Adresse der Karte: `z=` komprimiert (deflate-raw), `j=` ohne, wo der Browser nicht komprimieren kann. */
-export async function encodeLab(payload: LabPayload): Promise<string> {
+async function encodeLab(payload: LabPayload): Promise<string> {
   const bytes = new TextEncoder().encode(JSON.stringify(payload));
   if (typeof CompressionStream === 'function') return `z=${toBase64Url(await pipe(bytes, new CompressionStream('deflate-raw')))}`;
   return `j=${toBase64Url(bytes)}`;

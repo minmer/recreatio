@@ -61,4 +61,3 @@ export function PickResource({ value, busy, onPick }: {
   );
 }
 
-export default PickResource;

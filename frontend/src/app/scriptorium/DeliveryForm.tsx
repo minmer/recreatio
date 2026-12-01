@@ -35,15 +35,13 @@ import type { LibraryStore } from '../library/libraryStore';
 import { FieldList } from '../library/LibraryFields';
 import { MediaPlayer } from './SermonParts';
 import {
-  addedData, countsLine, coverageCounts, coverageData, coverageIndex, coverageOf, deliveryPlan, deliveryPrompt,
+  addedData, countsLine, COVERAGE_SIGN, coverageCounts, coverageData, coverageIndex, coverageOf, deliveryPlan, deliveryPrompt,
   deliveriesOf, mediaFile, orphanCoverage, planOf, pointLine, pointNumbers, timeText,
   type AddedItem, type CoverageItem, type CoverageState
 } from './sermon';
 import { WritingArea } from './WritingTools';
 /* 0134 — die Lekcja in einer Klasse hat ihre Gestalt dort, wo auch die Schule sie zeigt. */
 import '../areas/school.css';
-
-const SIGN: Record<string, string> = { said: '✓', short: '◐', skipped: '✕' };
 
 /** „Co doszło", wie es im Formular steht — auch eine Zeile ohne Text (man hat sie gerade angelegt). */
 const addedRows = (data: EntryData): AddedItem[] =>
@@ -122,7 +120,7 @@ function CoverageEditor({ store, library, entry, data, set, readOnly, now }: {
                           <button key={s.value} type="button" disabled={readOnly} aria-pressed={state === s.value}
                             className={state === s.value ? `wk-seg-opt wk-seg-on is-${s.value}` : 'wk-seg-opt'}
                             onClick={() => change(p.id, { state: state === s.value ? '' : s.value })}>
-                            <span aria-hidden="true">{SIGN[s.value]}</span> {s.label}
+                            <span aria-hidden="true">{COVERAGE_SIGN[s.value]}</span> {s.label}
                           </button>
                         ))}
                       </span>

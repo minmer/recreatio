@@ -258,6 +258,18 @@ public static partial class Calendar
 
     private sealed record RecordValueRow(string Field, Guid? AreaId, int? Epoch, byte[]? Blob, string? Value);
 
+    /// <summary>Wo ein Termin sichtbar ist und in welchem Bereich sein Kalender liegt — oder <c>null</c>, wenn es ihn nicht gibt.</summary>
+    private static async Task<(Guid Visibility, Guid CalendarArea)?> ItemAreasAsync(SqlConnection connection, Guid id, CancellationToken ct)
+    {
+        await using var find = new SqlCommand("""
+            SELECT i.visibility_area_id, c.area_id FROM app.calendar_item i JOIN app.calendar c ON c.id = i.calendar_id WHERE i.id = @id;
+            """, connection);
+        find.Parameters.AddWithValue("@id", id);
+        await using var reader = await find.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return null;
+        return (reader.GetGuid(0), reader.GetGuid(1));
+    }
+
     /// <summary>Die Einträge eines Termins im Fenster.</summary>
     private static async Task ItemRecordsAsync(HttpContext ctx, Db db, Guid id, string? from, string? to)
     {
@@ -272,21 +284,12 @@ public static partial class Calendar
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
-        Guid visibility, calendarArea;
-        await using (var find = new SqlCommand("""
-            SELECT i.visibility_area_id, c.area_id FROM app.calendar_item i JOIN app.calendar c ON c.id = i.calendar_id WHERE i.id = @id;
-            """, connection))
+        if (await ItemAreasAsync(connection, id, ctx.RequestAborted) is not { } itemAreas)
         {
-            find.Parameters.AddWithValue("@id", id);
-            await using var reader = await find.ExecuteReaderAsync(ctx.RequestAborted);
-            if (!await reader.ReadAsync(ctx.RequestAborted))
-            {
-                await Fail(ctx, StatusCodes.Status404NotFound, "Takiego terminu nie ma.");
-                return;
-            }
-            visibility = reader.GetGuid(0);
-            calendarArea = reader.GetGuid(1);
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego terminu nie ma.");
+            return;
         }
+        var (visibility, calendarArea) = itemAreas;
 
         var writer = await Area.MayAsync(connection, caller, calendarArea, Capability.Write, ctx.RequestAborted);
         if (!writer && !await Area.MayAsync(connection, caller, visibility, Capability.Read, ctx.RequestAborted))
@@ -489,7 +492,7 @@ public static partial class Calendar
 
         if (!Guid.TryParse(body.RecordId, out var recordId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Wpis musi przyjść z własną kennung.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Wpis musi przyjść z własnym identyfikatorem.");
             return;
         }
 
@@ -526,7 +529,7 @@ public static partial class Calendar
         {
             if (!Guid.TryParse(body.RoleId, out var parsedRole))
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung osoby.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator osoby.");
                 return;
             }
             role = parsedRole;
@@ -534,21 +537,12 @@ public static partial class Calendar
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
-        Guid visibility, calendarArea;
-        await using (var find = new SqlCommand("""
-            SELECT i.visibility_area_id, c.area_id FROM app.calendar_item i JOIN app.calendar c ON c.id = i.calendar_id WHERE i.id = @id;
-            """, connection))
+        if (await ItemAreasAsync(connection, id, ctx.RequestAborted) is not { } itemAreas)
         {
-            find.Parameters.AddWithValue("@id", id);
-            await using var reader = await find.ExecuteReaderAsync(ctx.RequestAborted);
-            if (!await reader.ReadAsync(ctx.RequestAborted))
-            {
-                await Fail(ctx, StatusCodes.Status404NotFound, "Takiego terminu nie ma.");
-                return;
-            }
-            visibility = reader.GetGuid(0);
-            calendarArea = reader.GetGuid(1);
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego terminu nie ma.");
+            return;
         }
+        var (visibility, calendarArea) = itemAreas;
 
         var writer = await Area.MayAsync(connection, caller, calendarArea, Capability.Write, ctx.RequestAborted);
         if (!writer && !await Area.MayAsync(connection, caller, visibility, Capability.Read, ctx.RequestAborted))
@@ -740,7 +734,7 @@ public static partial class Calendar
         {
             if (!Guid.TryParse(body.RoleId, out var parsedRole))
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung osoby.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator osoby.");
                 return;
             }
             role = parsedRole;

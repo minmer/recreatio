@@ -87,7 +87,7 @@ function CitationSource({ entry, look }: { entry: LibEntry; look: Lookup }) {
  * das Ziel nicht lesen, steht der eigene Wortlaut ohne Link da, sonst
  * „[odwołanie niedostępne]" — nie etwas über das Ziel.
  */
-export function OwnRef({ token, locator = '', label, look }: { token: string; locator?: string; label?: readonly Inline[]; look?: Lookup }) {
+function OwnRef({ token, locator = '', label, look }: { token: string; locator?: string; label?: readonly Inline[]; look?: Lookup }) {
   const to = useContext(MarkupLinks);
   const entry = look === undefined ? undefined : refTarget(look, token);
   const said = label !== undefined && label.length > 0 ? <Inlines list={label} notes={null} look={look} /> : null;
@@ -157,9 +157,7 @@ export function countNotes(parts: readonly (readonly Block[])[], look: Lookup): 
         sources.forEach((item, i) => {
           const target = refTarget(look, item.key);
           const work = workBehind(target, look);
-          if (work !== undefined) {
-            works.push(work);
-          }
+          if (work !== undefined) works.push(work);
           if (target !== undefined) jumps.push({ entry: work ?? target, workId: work?.id, locator: target.kind === 'quote' ? (item.locator || str(target.data, 'locator')) : item.locator });
           if (i > 0) segs.push({ text: '; ' });
           segs.push(...citeSegs(target, item.locator, look, state));
@@ -232,7 +230,7 @@ function Runs({ runs, look, notes, prefix }: { runs: readonly ParsedRun[]; look:
 }
 
 /** Die Bausteine einer Aussage: Absätze, Listen, eine Tabelle. `path`: wer schon eingebettet ist (gegen Kreise). */
-export function StatementBody({ entry, look, notes, prefix, path = new Set() }: {
+function StatementBody({ entry, look, notes, prefix, path = new Set() }: {
   entry: LibEntry; look: Lookup; notes: Notes | null; prefix: string; path?: ReadonlySet<string>;
 }) {
   const key = blocksKeyOf(entry, look);
@@ -316,8 +314,13 @@ export function jump(e: MouseEvent, id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
+/** Die hochgestellte Nummer einer Fussnote im Text, mit dem Sprung zur Fussnote. */
+function FnRef({ n, prefix }: { n: number; prefix: string }) {
+  return <sup className="lib-fnref" id={`${prefix}fnref-${n}`}><a href={`#${prefix}fn-${n}`} onClick={(e) => jump(e, `${prefix}fn-${n}`)}>{n}</a></sup>;
+}
+
 /** 2026-11-01 — Satzzeichen nach einem Wzór im Satz bleiben bei ihm (`glue`, ui/tex/Tex.tsx). */
-export const gluedInlines = (list: readonly Inline[]) =>
+const gluedInlines = (list: readonly Inline[]) =>
   glue(list, (x) => x.t === 'math' && !x.display, (x) => (x.t === 'text' ? x.v : null), (_x, v): Inline => ({ t: 'text', v }));
 
 export function Inlines({ list, notes, prefix = '', look }: { list: readonly Inline[]; notes: Notes | null; prefix?: string; look?: Lookup }) {
@@ -350,14 +353,14 @@ export function Inlines({ list, notes, prefix = '', look }: { list: readonly Inl
             return (
               <Fragment key={i}>
                 {own.length > 0 && <> (zob. {own.map((item, j) => <Fragment key={j}>{j > 0 && '; '}<OwnRef token={item.key} locator={item.locator} look={look} /></Fragment>)})</>}
-                {n !== undefined && <sup className="lib-fnref" id={`${prefix}fnref-${n}`}><a href={`#${prefix}fn-${n}`} onClick={(e) => jump(e, `${prefix}fn-${n}`)}>{n}</a></sup>}
+                {n !== undefined && <FnRef n={n} prefix={prefix} />}
               </Fragment>
             );
           }
           case 'note': {
             const n = notes?.numbers.get(one);
             if (n === undefined) return null;
-            return <sup key={i} className="lib-fnref" id={`${prefix}fnref-${n}`}><a href={`#${prefix}fn-${n}`} onClick={(e) => jump(e, `${prefix}fn-${n}`)}>{n}</a></sup>;
+            return <FnRef key={i} n={n} prefix={prefix} />;
           }
           default: return null;
         }
@@ -447,9 +450,9 @@ export function Blocks({ blocks, look, notes, prefix, path = new Set() }: { bloc
             }
             /* 2026-10-22 (Schritt 11) — ein Widok einer Baza wiedzy: was er jetzt wählt („wszystkie psalmy jutrzni niedzielnej"). */
             if (quote.kind === 'view') return <LiveView key={i} viewId={quote.id} libraryId={(quote as { libraryId?: string }).libraryId ?? ''} />;
-            if (quote.kind !== 'quote') return <p key={i} className="lib-missing">„{b.key}” to nie cytat, wypowiedź (treść w blokach) ani widok.</p>;
+            if (quote.kind !== 'quote') return <p key={i} className="lib-missing">{t('library.markup.notQuote', { key: b.key })}</p>;
             const origin = originOf(quote, look);
-            const where = b.locator !== '' ? b.locator : '';
+            const where = b.locator;
             return (
               <figure key={i} className="lib-embed">
                 <blockquote><QuoteBody text={str(quote.data, 'text')} /></blockquote>

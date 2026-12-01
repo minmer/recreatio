@@ -30,7 +30,7 @@ import { useEntryDraft } from './entryDraft';
 import { SourceBox, type SourceTargets } from './SourceBox';
 
 /** Die Liste, zu der eine Art gehört (`#/workspace/library/<id>/<reiter>`). */
-export const LIBRARY_TAB: Readonly<Record<string, string>> = { work: 'zrodla', quote: 'cytaty', person: 'osoby' };
+const LIBRARY_TAB: Readonly<Record<string, string>> = { work: 'zrodla', quote: 'cytaty', person: 'osoby' };
 
 function defaults(kind: string, preset: Record<string, unknown>): EntryData {
   const base: EntryData = kind === 'work' ? { workType: 'book' } : kind === 'person' ? { personType: 'person' } : {};
@@ -38,7 +38,7 @@ function defaults(kind: string, preset: Record<string, unknown>): EntryData {
 }
 
 /** Wie die Bibliothek ihre Einträge als JSON nimmt und gibt. */
-export const libraryFormat = (store: LibraryStore, name: string): EntryFormat => ({
+const libraryFormat = (store: LibraryStore, name: string): EntryFormat => ({
   plan: (doc) => planLibraryImport(doc, store),
   exportDoc: (entries) => exportLibrary(name, entries, store),
   describe: libraryDescription

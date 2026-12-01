@@ -22,8 +22,9 @@ import { blockMarkups, blockRefs, blocksKeyOf, blocksOf, isQuestion, thesisOf, t
 import { citedKeys } from './libraryMarkup';
 import { refLabel } from './libraryCite';
 import { refTarget, SOURCE_KINDS, type LibEntry, type Lookup } from './libraryKinds';
+import { isObject } from '../core/jsonKit';
 
-export interface Statement {
+interface Statement {
   /** Der Schlüssel seines Feldes `blocks`. */
   readonly key: string;
   readonly blocks: readonly CommentBlock[];
@@ -32,9 +33,7 @@ export interface Statement {
   readonly problem: 'missing' | 'long' | null;
 }
 
-export type StatementRole = 'information' | 'interpretation';
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+type StatementRole = 'information' | 'interpretation';
 
 /** Die Aussage eines Eintrags — \`null\`, wenn sein Rodzaj kein Feld \`blocks\` hat. */
 export function statementOf(entry: LibEntry, look: Pick<Lookup, 'get'>): Statement | null {
@@ -45,7 +44,7 @@ export function statementOf(entry: LibEntry, look: Pick<Lookup, 'get'>): Stateme
 }
 
 /** 2026-10-25 (Wywód) — ein Verweisfeld, das der Besitzer als Verbindung in einer Struktur erklärt hat (`structure`: `up`/`down`). */
-export type StructureLink = 'up' | 'down';
+type StructureLink = 'up' | 'down';
 
 /**
  * Die Verweisfelder seines Rodzaj — ihre Werte mit Stelle (\`{ value, locator }\`, eine Kennung, eine Liste).

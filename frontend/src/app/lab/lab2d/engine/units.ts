@@ -17,8 +17,6 @@ export const K_B = 1.380649e-23;
 export const N_A = 6.02214076e23;
 export const EPS0 = 8.8541878128e-12;
 
-export const kelvin = (celsius: number): number => celsius + T0;
-export const celsius = (kelvinValue: number): number => kelvinValue - T0;
 
 /** Arten einer Zelle (je Schritt aus φ + α_b bestimmt; fest ist fest). */
 export const GAS = 0;

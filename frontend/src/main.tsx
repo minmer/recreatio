@@ -38,8 +38,10 @@ const inShell = (): boolean =>
 
 async function mount(): Promise<void> {
   if (inShell()) {
-    const { startShell } = await import('./shell');
-    await startShell();
+    try {
+      const { startShell } = await import('./shell');
+      await startShell();
+    } catch { /* ohne Hülle weiter — besser als ein leerer Bildschirm */ }
   }
 
   /* 2026-11-05 — die Sprache vor dem ersten Bild (core/i18n.tsx, src/locales/). */

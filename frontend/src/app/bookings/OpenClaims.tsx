@@ -69,7 +69,7 @@ export function OpenAsk({ busyTimes, rules, holder, atLimit, busy, onAct }: {
   holder: Holder | null;
   atLimit: boolean;
   busy: boolean;
-  onAct: (what: string, todo: () => Promise<unknown>) => Promise<void>;
+  onAct: Act;
 }) {
   const t = useT();
   const [from, setFrom] = useState('');

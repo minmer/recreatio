@@ -12,13 +12,13 @@
 
 import { IDENTITY_LABEL, type IdentityRole } from './form';
 import { appLang, localeOf, t } from '../core/i18n';
-
-const M = 'formsEdit.fmap.';
 import type { FormGroup } from '../modules/module';
 import type { PageLogic } from '../pages/pageLogic';
 
+const M = 'formsEdit.fmap.';
+
 /** Was die Karte und die Liste von einem Formular brauchen (ein Ausschnitt von `ModuleRow`). */
-export interface FormLike {
+interface FormLike {
   readonly moduleId: string;
   readonly name: string;
   readonly kind: string;
@@ -42,7 +42,7 @@ export interface FormItem<F extends FormLike = FormLike> {
   readonly subs: readonly F[];
 }
 
-export interface FormSection<F extends FormLike = FormLike> {
+interface FormSection<F extends FormLike = FormLike> {
   /** `null`: die Formulare ohne Gruppe. */
   readonly group: FormGroup | null;
   readonly items: readonly FormItem<F>[];
@@ -103,7 +103,7 @@ export interface LogicPage {
   readonly logic: PageLogic | null;
 }
 
-export interface LogicNeed {
+interface LogicNeed {
   readonly page: string;
   /** Das Formular, dessen Zustand gefragt ist. */
   readonly from: string;
@@ -165,7 +165,7 @@ export function logicDependencies(pages: readonly LogicPage[]): LogicNeed[] {
 
 /* -- Die Karte ------------------------------------------------------------------------------------- */
 
-export type MapNodeKind = 'group' | 'main' | 'sub' | 'page' | 'role';
+type MapNodeKind = 'group' | 'main' | 'sub' | 'page' | 'role';
 
 export interface MapNode {
   readonly id: string;
@@ -187,7 +187,7 @@ export interface MapNode {
 
 export type MapEdgeKind = 'stands' | 'extends' | 'link' | 'role' | 'logic' | 'filled';
 
-export interface MapEdge {
+interface MapEdge {
   readonly id: string;
   readonly from: string;
   readonly to: string;
@@ -195,7 +195,7 @@ export interface MapEdge {
   readonly label: string;
 }
 
-export interface MapInput<F extends FormLike = FormLike> {
+interface MapInput<F extends FormLike = FormLike> {
   readonly sections: readonly FormSection<F>[];
   /** Die Rollen der Fragen je Formular (Imię, Nazwisko, Telefon …) — ohne Inhalt, nur wozu sie dienen. */
   readonly identity: ReadonlyMap<string, readonly IdentityRole[]>;

@@ -38,7 +38,6 @@ public static class AiMcpConnections
     public const string Prefix = "rcm~";
     public const int MaxLinks = 20;
     public static readonly TimeSpan Life = TimeSpan.FromDays(365);
-    private static readonly TimeSpan UnclaimedFor = TimeSpan.FromHours(1);
     internal const string ConnectionKey = "ai.mcp.connection";
 
     public static void Map(WebApplication app)

@@ -62,7 +62,7 @@ import { rich, t, useT } from '../core/i18n';
 
 /* -- Was der Treiber bekommt --------------------------------------------------------- */
 
-export interface LoadInput extends PreviewInput {
+interface LoadInput extends PreviewInput {
   /** Schlüssel einer Bitte aus "images" → eine `data:`-Adresse (die Datei, die der Assistent mitgibt). */
   readonly files?: GivenFiles | null;
   /** Öffentliche Daten vom Dienst holen (Kalender, Messen …) — sonst bleiben solche Bausteine leer. */
@@ -75,7 +75,7 @@ export interface LoadInput extends PreviewInput {
   readonly basePath?: string | null;
 }
 
-export interface CheckResult {
+interface CheckResult {
   readonly kind: string;
   readonly path: string;
   readonly mode: string;
@@ -107,13 +107,13 @@ export interface CheckResult {
   readonly menu: { readonly items: number; readonly from: string | null } | null;
 }
 
-export interface LoadResult {
+interface LoadResult {
   readonly check: CheckResult;
   readonly view: ViewKind;
   readonly settled: Settled;
 }
 
-export interface PreviewApi {
+interface PreviewApi {
   /** Was zeichnet: die Quellen (Entwicklung) oder ein Bau, und von wo. */
   readonly renderer: { readonly dev: boolean; readonly origin: string; readonly api: string };
   readonly check: (input: LoadInput) => Promise<CheckResult | { error: string }>;
@@ -368,7 +368,8 @@ async function knowledgeInto(state: State, input: KnowledgeInput): Promise<(Know
   while (document.querySelector('[data-pv-knowledge] [data-landscape-wait], [data-pv-knowledge] [aria-busy="true"]') !== null && performance.now() - start < 20000) {
     await new Promise((wake) => window.setTimeout(wake, 150));
   }
-  if (performance.now() - start > 0) settled = await settle(state.fetches);
+  /* Danach noch einmal zur Ruhe kommen — immer: was der Krajobraz oder ein spätes Laden nachholt, gehört ins Bild. */
+  settled = await settle(state.fetches);
   return { ...done.result, settled };
 }
 
@@ -398,11 +399,11 @@ function PasteForm({ onShow, problem }: { onShow: (text: string, live: boolean) 
   );
 }
 
-function Bar({ onBack, problem }: { onBack: () => void; problem: string | null }) {
+function Bar({ onBack }: { onBack: () => void }) {
   const t = useT();
   return (
     <div className="pv-bar" role="status">
-      <span>{t('preview.app.bar')}{problem === null ? '' : ` · ${problem}`}</span>
+      <span>{t('preview.app.bar')}</span>
       <button type="button" className="wk-link-btn" onClick={onBack}>{t('preview.app.change')}</button>
     </div>
   );
@@ -416,7 +417,7 @@ function showForm(state: State, problem: string | null = null): void {
     <StrictMode>
       <PasteForm problem={problem} onShow={(text, live) => {
         try { sessionStorage.setItem(KEEP, text); } catch { /* ohne Speicher */ }
-        void loadInto(state, { doc: text, live }, <Bar onBack={() => showForm(state)} problem={null} />).then((done) => {
+        void loadInto(state, { doc: text, live }, <Bar onBack={() => showForm(state)} />).then((done) => {
           if ('error' in done) showForm(state, done.error);
         });
       }} />
@@ -480,7 +481,7 @@ export function startPreview(node: HTMLElement): void {
     if (event.origin !== window.location.origin) return;
     const data = event.data as { recreatioPreview?: LoadInput } | null;
     if (data?.recreatioPreview === undefined) return;
-    void loadInto(state, data.recreatioPreview, <Bar onBack={() => showForm(state)} problem={null} />);
+    void loadInto(state, data.recreatioPreview, <Bar onBack={() => showForm(state)} />);
   });
 
   /*
@@ -502,7 +503,7 @@ export function startPreview(node: HTMLElement): void {
   } else if (docId !== null) {
     void fetch(`/__preview/doc/${encodeURIComponent(docId)}`)
       .then((response) => (response.ok ? response.json() as Promise<LoadInput> : Promise.reject(new Error('gone'))))
-      .then((input) => loadInto(state, input, <Bar onBack={() => showForm(state)} problem={null} />))
+      .then((input) => loadInto(state, input, <Bar onBack={() => showForm(state)} />))
       .then((done) => { if ('error' in done) showForm(state, done.error); })
       .catch(() => showForm(state, t('preview.app.gonePaste')));
   } else if (!params.has('driver')) showForm(state);

@@ -39,7 +39,7 @@ export interface RouteFocus {
  * — DIE WEGE WEITER von einem Turm: jede Spur hinaus (ohne Rückwege), über Gabelungen und Tore hindurch bis zum nächsten Turm.
  * Ein Weg ist die Folge seiner Spuren; gegangen ist er, wenn jede gegangen ist.
  */
-export interface Road {
+interface Road {
   readonly sections: readonly string[];
   /** Der Turm am Ende. */
   readonly to: string;

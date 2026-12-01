@@ -13,14 +13,14 @@ import type { ReactNode } from 'react';
 import { useT } from '../core/i18n';
 
 /** `2026-10-26` → Mitternacht dieses Tages (Ortszeit), ms — `null`, wenn es kein Tag ist. */
-export function dayStart(value: string): number | null {
+function dayStart(value: string): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (m === null) return null;
   return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
 }
 
 /** ms → `2026-10-26` (Ortszeit). */
-export function dayValue(ms: number): string {
+function dayValue(ms: number): string {
   const d = new Date(ms);
   const two = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;

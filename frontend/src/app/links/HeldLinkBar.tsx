@@ -102,18 +102,18 @@ function Unjoined({ who }: { who: Who }) {
 
   return (
     <>
-      {shown.map((one) => (
-        <aside key={one.token} className="wk-heldlink" role="status" aria-label={t('links.bar.unjoinedLabel')}>
+      {shown.map(({ token, info }) => info !== null && (
+        <aside key={token} className="wk-heldlink" role="status" aria-label={t('links.bar.unjoinedLabel')}>
           <p>
-            {rich(one.info!.label !== null
-              ? t('links.bar.unjoinedNamed', { label: one.info!.label, access: describeLink(one.info!) })
-              : t('links.bar.unjoined', { access: describeLink(one.info!) }), { b: (s) => <strong>{s}</strong> })}
+            {rich(info.label !== null
+              ? t('links.bar.unjoinedNamed', { label: info.label, access: describeLink(info) })
+              : t('links.bar.unjoined', { access: describeLink(info) }), { b: (s) => <strong>{s}</strong> })}
           </p>
           <div className="wk-actions">
-            <a className="wk-btn wk-btn-line" href={`#/dolacz/${one.token}`}>{t('links.held.addToAccount')}</a>
-            <button type="button" className="wk-link-btn" onClick={() => notNow(one.token)}>{t('links.bar.notNow')}</button>
+            <a className="wk-btn wk-btn-line" href={`#/dolacz/${token}`}>{t('links.held.addToAccount')}</a>
+            <button type="button" className="wk-link-btn" onClick={() => notNow(token)}>{t('links.bar.notNow')}</button>
           </div>
-          <button type="button" className="wk-heldlink-x" aria-label={t('common.close')} onClick={() => notNow(one.token)}>×</button>
+          <button type="button" className="wk-heldlink-x" aria-label={t('common.close')} onClick={() => notNow(token)}>×</button>
         </aside>
       ))}
     </>

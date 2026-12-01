@@ -1,8 +1,3 @@
-using System.Security.Cryptography;
-using System.Text.RegularExpressions;
-using Kernel;
-using Microsoft.Data.SqlClient;
-
 namespace Api;
 
 /// <summary>

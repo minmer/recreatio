@@ -15,7 +15,7 @@
 import { LIQUIDS } from '../engine/materials';
 import type { FrameBuffers } from './frame';
 import { hex, viridis } from './palette';
-import type { View } from './view';
+import type { View } from '../../labViewBox';
 
 /** Farbe der zweiten Flüssigkeit (Öl) aus materials.json, 0–1. */
 const OIL = (LIQUIDS[1] ? hex(LIQUIDS[1].color) : [227, 180, 55]).map((v) => v / 255);

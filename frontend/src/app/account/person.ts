@@ -64,12 +64,12 @@ const LABELS: Record<PersonField, FieldName> = {
 export const valueAad = (roleId: string, field: PersonField) =>
   aad('person', 'value', roleId, LABELS[field], 1);
 
-export const releaseAad = (roleId: string, field: PersonField) =>
+const releaseAad = (roleId: string, field: PersonField) =>
   aad('person', 'release', roleId, LABELS[field], 1);
 
 /* -- Lesen ------------------------------------------------------------------ */
 
-export interface SealedValue {
+interface SealedValue {
   readonly field: PersonField;
   readonly sealed: string;
   readonly updatedAt: string;
@@ -83,7 +83,7 @@ export interface Release {
   readonly releasedAt: string;
 }
 
-export interface Mine {
+interface Mine {
   readonly roleId: string;
   readonly values: readonly SealedValue[];
   readonly releases: readonly Release[];
@@ -118,7 +118,7 @@ export async function openMine(
 /* -- Schreiben -------------------------------------------------------------- */
 
 /** Wohin die Berichtigung ging — und wohin nicht. */
-export interface Refreshed {
+interface Refreshed {
   /** Bereiche, deren Abschrift jetzt wieder stimmt. */
   readonly refreshed: readonly string[];
 

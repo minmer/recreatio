@@ -74,4 +74,3 @@ export function MonthPicker({ value, week, today, onPick }: {
   );
 }
 
-export default MonthPicker;

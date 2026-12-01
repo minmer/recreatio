@@ -14,7 +14,7 @@ import { TexText } from '../ui/tex/Tex';
 import './selfCheck.css';
 
 /** Die Fragen über ein Thema (Pytania, die es in „O czym“ nennen), die Kernfragen zuerst, sonst in der Folge der Karten. */
-export function topicQuestionCards(cards: readonly Card[], topic: string): Card[] {
+function topicQuestionCards(cards: readonly Card[], topic: string): Card[] {
   const seen = new Set<string>();
   const out = cards.filter((c) => (c.about ?? []).includes(topic) && !seen.has(c.question) && seen.add(c.question) !== undefined);
   return out.map((c, i) => ({ c, i })).sort((a, b) => Number(b.c.core === true) - Number(a.c.core === true) || a.i - b.i).map((x) => x.c);

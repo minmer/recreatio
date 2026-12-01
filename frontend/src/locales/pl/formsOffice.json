@@ -122,7 +122,8 @@
       "few": "{count} osób nie zobaczy poprawionych odpowiedzi w swoim linku — do jej miejsca nie ma tu klucza.",
       "many": "{count} osób nie zobaczy poprawionych odpowiedzi w swoim linku — do jej miejsca nie ma tu klucza.",
       "other": "{count} osób nie zobaczy poprawionych odpowiedzi w swoim linku — do jej miejsca nie ma tu klucza."
-    }
+    },
+    "noAreaKey": "Nie masz klucza obszaru „{name}\"."
   },
   "people": {
     "smsFailed": "Nie udało się przygotować wiadomości.",

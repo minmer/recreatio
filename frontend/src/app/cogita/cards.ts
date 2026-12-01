@@ -34,8 +34,8 @@
 import { checkBuild, checkCode, checkDate, checkFlash, checkGaps, checkMany, checkMatch, checkNumber, checkOne, checkOrder, checkPoint, checkText, checkTrueFalse, GAP_RULE, readDateAnswer, readRule, TEXT_RULE, type AnswerForm, type FlashGrade, type Outcome, type PointGiven, type TextRule } from './check';
 import { ancestors, evaluate, readGraph, upstreamFailed, type Graph, type RunOutput } from './graph';
 import { dateKey, fieldsOf, plainOf, readNumber, valuesOf, type DatePrecision, type Entity, type Lookup } from './schema';
-import { type AnswerSpec, type Card, type CardTest, type CodeTest, type Fragment, type GapSlot, type Item, type ParamValue, type PromptPart, type TemplateContext, cardKey, hashOf, isObject, lines, num, readParams, rngOf, shuffle, shuffleAway, shuffledPairs, stable, str } from './cardBasics';
-import { type Draft, type GeneratorRun, TEMPLATE_PALETTE } from './cardPalette';
+import { type AnswerSpec, type Card, type CardTest, type CodeTest, type Fragment, type GapSlot, type Item, type ParamValue, type PromptPart, type TemplateContext, cardKey, hashOf, lines, num, readParams, rngOf, shuffle, shuffleAway, shuffledPairs, stable, str } from './cardBasics';
+import { type Draft, gapPiece, type GeneratorRun, TEMPLATE_PALETTE } from './cardPalette';
 import { checkInteractive, interactiveExpected, interactiveSpec } from './interactive';
 import { convert, findUnit, guessKind, kindById, measures, parseQuantity } from '../core/quantities';
 import { t } from '../core/i18n';
@@ -43,6 +43,7 @@ import { hasTex, plainWithTex } from '../core/tex';
 import { choicesOf, GAP, pairsOf, rawList, showOf } from './questionTypes';
 import { checkReading, readingExpected, readingSpecOf } from './reading/readingSpec';
 import { drawInstance, drawsEntries, readParamsSpec, storedValues, withParams, type GenWorld } from './generator';
+import { isObject } from '../core/jsonKit';
 
 /** Was als richtig gilt, ohne die Reihenfolge, in der es gezeigt wird — gemischte Wahlmöglichkeiten ändern nichts. */
 function expectedOf(answer: AnswerSpec): unknown {
@@ -153,6 +154,13 @@ function drawnOf(graph: Graph, outputs: ReadonlyMap<string, RunOutput>): Record<
   }
   return readParams(out);
 }
+
+/** Eine Fassung, die schon vorkam, bekommt ihre Nummer dazu (`.1`, `.2` …). */
+const numbered = (seen: Map<string, number>, variant: string): string => {
+  const n = seen.get(variant) ?? 0;
+  seen.set(variant, n + 1);
+  return n > 0 ? `${variant}.${n}` : variant;
+};
 
 /** Was eine Vorlage TUT — ohne die Plätze im Bild: wer einen Knoten verschiebt, ändert keine Frage. */
 const definitionOf = (graph: Graph) => ({
@@ -319,10 +327,7 @@ export async function cardsOf(template: Template, ctx: TemplateContext): Promise
     const seen = new Map<string, number>();
     runs = items.map((item) => {
       const fragment = isObject(item.value) && isObject(item.value.fragment) ? (item.value.fragment as unknown as Fragment) : null;
-      let variant = fragment ? fragment.id : hashOf(item.text);
-      const n = seen.get(variant) ?? 0;
-      seen.set(variant, n + 1);
-      if (n > 0) variant = `${variant}.${n}`;
+      const variant = numbered(seen, fragment ? fragment.id : hashOf(item.text));
       return { variant, item, requires: fragment ? fragment.parts : [] };
     });
   }
@@ -448,13 +453,6 @@ export function readCodeTests(raw: unknown): CodeTest[] {
   return out;
 }
 
-/** Ein Stück Text zwischen Lücken, als eine Zeile mit Wzory — ein Leerzeichen am Rand bleibt (sonst klebt das Wort an der Lücke). */
-function pieceOf(raw: string): string {
-  const inner = plainOf(raw, 'keep');
-  if (inner === '') return /\s/.test(raw) ? ' ' : '';
-  return `${/^\s/.test(raw) ? ' ' : ''}${inner}${/\s$/.test(raw) ? ' ' : ''}`;
-}
-
 /** Die Podpowiedzi einer Frage — höchstens fünf, in ihrer Folge. */
 const hintsOf = (d: Readonly<Record<string, unknown>>): string[] => rawList(d.hints).map((x) => x.trim()).filter((x) => x !== '').slice(0, 5);
 
@@ -513,7 +511,7 @@ function matchAnswer(pairs: readonly { left: string; right: string }[], heads: r
 export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card | null {
   const rng = rngOf(`${seed}:${entity.id}`);
   /*
-   * 2026-11-01 — EINE FRAGE MIT PARAMETERN (`questionParams.ts`): je Versuch neue Werte, eingesetzt in jeden Text der
+   * 2026-11-01 — EINE FRAGE MIT PARAMETERN (`generator.ts`): je Versuch neue Werte, eingesetzt in jeden Text der
    * Frage; die Karte trägt sie (`params`), und die Antwort nimmt sie mit. Der Fingerabdruck ist der der Frage, wie sie
    * geschrieben ist — die Geschichte endet nicht bei jedem Würfeln.
    * 2026-11-03 — DER EINE GENERATOR (`generator.ts`): auch Einträge aus der Baza (`world`), Listen, Texte. Gelingt
@@ -554,7 +552,7 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
       const words = raw.split(GAP);
       if (answers.length === 0 && gaps.length > 0 && (gaps.length >= 2 || choices.some((c) => c.length > 0)) && words.length === gaps.length * 2 + 1) {
         const slots: GapSlot[] = gaps.map((word, i) => (choices[i] !== undefined && choices[i]!.length > 0 ? { accepted: [word], choices: choices[i]! } : { accepted: [word] }));
-        const pieces = words.filter((_w, i) => i % 2 === 0).map(pieceOf);
+        const pieces = words.filter((_w, i) => i % 2 === 0).map(gapPiece);
         answer = { form, shown, accepted, rule, pieces, gaps: slots };
         /* Ohne Wahl bleibt der Fingerabdruck der alte (dieselben Wörter, derselbe Text) — mit Wahl gehören die Möglichkeiten dazu. */
         if (choices.some((c) => c.length > 0)) print = { f: 'gap', a: accepted.map((a) => a.toLowerCase()).sort(), s: plain, g: slots.map((g) => g.choices ?? []) };
@@ -718,8 +716,7 @@ export const sentenceSet = (d: Readonly<Record<string, unknown>>, questionId: st
   (typeof d.share === 'string' && d.share.trim() !== '' ? `share:${d.share.trim()}` : questionId);
 
 /** Der Fakt eines Teils, der nur sich selbst hat: ein benannter (`fact`) — gemeinsam mit `share`, sonst in der ganzen Baza. */
-export const namedFact = (d: Readonly<Record<string, unknown>>, name: string): string =>
-  `${typeof d.share === 'string' && d.share.trim() !== '' ? `share:${d.share.trim()}` : 'fact'}#fact:${hashOf(name.trim())}`;
+export const namedFact = (d: Readonly<Record<string, unknown>>, name: string): string => `${sentenceSet(d, 'fact')}#fact:${hashOf(name.trim())}`;
 
 /**
  * 2026-11-01 — EIN FAKT EINES EINTRAGS: `"fact": "#data"` heisst „die Seite data des Eintrags aus about“ — derselbe Fakt
@@ -848,10 +845,7 @@ export function questionCards(entity: Entity, seed = '', world?: GenWorld): Card
   const heads = headsOf(d);
   const seen = new Map<string, number>();
   return pairs.map((pair, i) => {
-    let variant = `p${hashOf(pair.left)}`;
-    const n = seen.get(variant) ?? 0;
-    seen.set(variant, n + 1);
-    if (n > 0) variant = `${variant}.${n}`;
+    const variant = numbered(seen, `p${hashOf(pair.left)}`);
     const rng = rngOf(`${seed}:${entity.id}:${variant}`);
     /* Daneben andere Paare — keines mit derselben linken oder rechten Seite (sonst wäre es nicht zu unterscheiden). */
     const others: { left: string; right: string }[] = [];
@@ -889,10 +883,7 @@ function sentenceCards(entity: Entity, whole: Card, seed: string): Card[] {
   const good = new Set(correct);
   const seen = new Map<string, number>();
   return options.map((text, i) => {
-    let variant = `s${hashOf(text.trim())}`;
-    const n = seen.get(variant) ?? 0;
-    seen.set(variant, n + 1);
-    if (n > 0) variant = `${variant}.${n}`;
+    const variant = numbered(seen, `s${hashOf(text.trim())}`);
     const rng = rngOf(`${seed}:${entity.id}:${variant}`);
     const rest = shuffle(options.map((_o, j) => j).filter((j) => j !== i && options[j]!.trim() !== text.trim()), rng);
     const picked: number[] = [i];

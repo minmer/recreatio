@@ -32,13 +32,13 @@ export const BAND_SAYS: Readonly<Record<Band, string>> = texts({
 });
 
 /** Wo eine Kenntnis steht (ohne Antwort: `unseen`). */
-export function bandAt(state: CardState | null, now: number): Band {
+function bandAt(state: CardState | null, now: number): Band {
   if (state === null) return 'unseen';
   const k = knownessAt(state, now);
   return k < FORGOTTEN ? 'weak' : k < KNOWN ? 'fading' : k < 2 ? 'known' : 'solid';
 }
 
-export interface DayStat {
+interface DayStat {
   /** Beginn des Tages (Ortszeit), ms. */
   readonly day: number;
   readonly answers: number;
@@ -226,7 +226,7 @@ export function knowStats(cards: readonly Card[], answers: (card: Card) => reado
 
 /* -- Für die Lehrerin: alle Uczący się zusammen ----------------------------------------------------------------- */
 
-export interface ClassStats {
+interface ClassStats {
   readonly learners: number;
   /** In den letzten 7 Tagen geantwortet. */
   readonly active: number;
@@ -296,7 +296,7 @@ export function classStats(cards: readonly Card[], learners: readonly { readonly
 export const HISTORY_FLOOR = 0.01;
 
 /** Eine Antwort im Verlauf: wie richtig, und die Kenntnis gleich davor und gleich danach. */
-export interface HistoryAnswer {
+interface HistoryAnswer {
   readonly at: number;
   readonly correctness: number;
   readonly grade: Grade;
@@ -305,7 +305,7 @@ export interface HistoryAnswer {
   readonly after: number;
 }
 
-export interface CardHistory {
+interface CardHistory {
   /**
    * Die Kurve bis jetzt als Punkte. Zwischen zwei Antworten fällt die Kenntnis immer langsamer (`knownessAt`), darum
    * je Stück `PIECE_POINTS` Punkte. Eine Antwort ist ein senkrechter Sprung: zwei Punkte zur selben Zeit.

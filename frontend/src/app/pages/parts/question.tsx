@@ -22,14 +22,14 @@
 import { createElement, lazy, Suspense } from 'react';
 
 import { t, useT } from '../../core/i18n';
-import { text, type EditorProps, type PartContext, type RawConfig } from '../part';
+import { lines, text, type EditorProps, type PartContext, type RawConfig } from '../part';
 import { Loading } from '../../ui/Loading';
 import { defineTextPart, texts, withTexts } from './partTexts';
 
-export const QUESTION_FORMS = ['one', 'many', 'truefalse', 'text', 'number', 'flash'] as const;
-export type QuestionForm = (typeof QUESTION_FORMS)[number];
+const QUESTION_FORMS = ['one', 'many', 'truefalse', 'text', 'number', 'flash'] as const;
+type QuestionForm = (typeof QUESTION_FORMS)[number];
 
-export const QUESTION_FORM_LABEL: Readonly<Record<QuestionForm, string>> = texts({
+const QUESTION_FORM_LABEL: Readonly<Record<QuestionForm, string>> = texts({
   one: 'moduleDataLearn.question.form.one', many: 'moduleDataLearn.question.form.many', truefalse: 'moduleDataLearn.question.form.truefalse', text: 'moduleDataLearn.question.form.text', number: 'moduleDataLearn.question.form.number', flash: 'moduleDataLearn.question.form.flash'
 });
 
@@ -56,10 +56,7 @@ export interface QuestionConfig {
   readonly about: readonly string[];
 }
 
-const lines = (raw: RawConfig, key: string): string[] =>
-  (raw[key] ?? '').split('\n').map((one) => one.trim()).filter((one) => one !== '');
-
-export function readQuestion(raw: RawConfig): QuestionConfig {
+function readQuestion(raw: RawConfig): QuestionConfig {
   const form = (QUESTION_FORMS as readonly string[]).includes(raw.form ?? '') ? raw.form as QuestionForm : 'one';
   const options = lines(raw, 'options');
   return {
@@ -80,7 +77,7 @@ export function readQuestion(raw: RawConfig): QuestionConfig {
 }
 
 /** Was noch fehlt, damit sich die Frage beantworten lässt — oder `null`. */
-export function questionMissing(c: QuestionConfig): string | null {
+function questionMissing(c: QuestionConfig): string | null {
   /* 2026-11-03 (G) — eine echte Frage der Baza bringt alles mit. */
   if (c.question !== '') return null;
   if (c.prompt === '' && c.form !== 'flash') return t('moduleDataLearn.question.missPrompt');

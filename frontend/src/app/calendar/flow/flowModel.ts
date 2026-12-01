@@ -249,7 +249,7 @@ export interface PlannedDay {
   readonly problems: readonly string[];
 }
 
-export type RuleVerdict = 'allow' | 'wait' | 'refuse';
+type RuleVerdict = 'allow' | 'wait' | 'refuse';
 
 export interface RuleCtx {
   readonly actor: 'office' | 'outside';

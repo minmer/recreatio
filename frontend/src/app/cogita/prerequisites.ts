@@ -24,19 +24,18 @@
  * etwas, das sie selbst prüft</b> (ein Pytanie über Atom UND Orbital wartet nicht auf Atom).
  */
 
+import { t } from '../core/i18n';
 import type { Card } from './cardBasics';
 import { acyclic, type Dependency } from './knowness';
-import { fieldsOf, valuesOf, type Entity, type FieldDef, type Lookup } from './schema';
+import { fieldsOf, type Entity, type FieldDef, type Lookup } from './schema';
+import { targets } from './structure';
 
 /** Wie viel von der Kenntnis des Späteren an das Frühere geht (A.3) — wie bei einer neuen Kante in den Ustawienia. */
-export const PREREQUISITE_IMPACT = 0.5;
+const PREREQUISITE_IMPACT = 0.5;
 
 /** Die Felder der Reihenfolge eines Eintrags — streng nach der Erklärung im Rodzaj, nie nach dem Schlüssel. */
-export const prerequisiteFields = (entity: Entity, look: Pick<Lookup, 'kind'>): FieldDef[] =>
+const prerequisiteFields = (entity: Entity, look: Pick<Lookup, 'kind'>): FieldDef[] =>
   fieldsOf(entity, look).filter((f) => f.type === 'ref' && (f.prerequisite === 'up' || f.prerequisite === 'down'));
-
-const targets = (entity: Entity, field: FieldDef): string[] =>
-  valuesOf(entity, field).map((v) => v.value).filter((v): v is string => typeof v === 'string' && v !== '' && v !== entity.id);
 
 /** Die Kanten aus den Feldern: `parent` kommt zuerst, `child` baut darauf auf. */
 export function fieldDependencies(entities: Iterable<Entity>, look: Pick<Lookup, 'kind'>): Dependency[] {
@@ -69,10 +68,10 @@ export interface PrerequisiteGraph {
   readonly level: ReadonlyMap<string, number>;
 }
 
-export const EMPTY_GRAPH: PrerequisiteGraph = { edges: [], circles: [], needs: new Map(), builds: new Map(), level: new Map() };
+const EMPTY_GRAPH: PrerequisiteGraph = { edges: [], circles: [], needs: new Map(), builds: new Map(), level: new Map() };
 
 /** Wie eine Ebene heisst — in der Ścieżka, in einem Widok, im Eintrag. */
-export const levelLabel = (level: number): string => `Poziom ${level + 1}${level === 0 ? ' — podstawy' : ''}`;
+export const levelLabel = (level: number): string => t(level === 0 ? 'cogitaLearnPath.path.levelBasics' : 'cogitaLearnPath.path.level', { n: level + 1 });
 
 const push = (map: Map<string, string[]>, key: string, value: string) => {
   const list = map.get(key);

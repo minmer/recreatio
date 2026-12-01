@@ -331,7 +331,7 @@ public static partial class Area
             || !Guid.TryParse(body.IssuerRoleId, out var issuerId)
             || !Guid.TryParse(body.Certificate?.Id ?? string.Empty, out var certificateId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
             return;
         }
 

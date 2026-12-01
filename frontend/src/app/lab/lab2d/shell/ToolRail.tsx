@@ -13,6 +13,7 @@ import { Icon } from '../../../ui/icons';
 import { GRAIN_MATS } from '../engine/grains';
 import { LIQUIDS } from '../engine/materials';
 import { num, type TextKey } from '../i18n';
+import { Swatch } from '../../labShellBits';
 import { KindIcon, OBJECT_KINDS, type ObjectKind } from '../objectKinds';
 
 export type Tool = 'select' | 'add' | 'paint' | 'erase' | 'wall' | 'inspect';
@@ -20,7 +21,7 @@ export type Tool = 'select' | 'add' | 'paint' | 'erase' | 'wall' | 'inspect';
 /** Werkzeuge, die die Szene ändern (nur in der Pause). */
 export const EDIT_TOOLS: readonly Tool[] = ['add', 'paint', 'erase', 'wall'];
 
-export interface Material {
+interface Material {
   readonly key: string;
   readonly label: TextKey;
   readonly solid: string | null;
@@ -94,10 +95,6 @@ export function ToolRail({ tool, onTool, locked, off }: {
       })}
     </nav>
   );
-}
-
-function Swatch({ color }: { color: string }) {
-  return <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill={color} stroke="currentColor" strokeOpacity="0.35" /></svg>;
 }
 
 /** Ein Regler mit Wert. */

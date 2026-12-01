@@ -28,7 +28,7 @@ import type { GpuEngine } from './engine';
 import { F } from './slots';
 
 /** Wo im Platz eines Bildes welche Ebene beginnt (Wörter), und sein Umfang; rect: die Umrisse (nur mit genauen Anteilen, fünf u16 je Rechteck). */
-export interface SlotLayout {
+interface SlotLayout {
   readonly sw: number;
   readonly flags: number; readonly crust: number; readonly glow: number; readonly temp: number; readonly pres: number;
   readonly speed: number; readonly hum: number; readonly vap: number; readonly fog: number; readonly liq: number;
@@ -41,7 +41,7 @@ export interface SlotLayout {
  * nq Vierecke: ohne genaue Anteile (die Treppe, Körper liegen still) ein Wort je Viereck (Temperatur, Glühen, Kruste — die Lage steht fest);
  * mit genauen Anteilen (body) das ganze Viereck (vier Wörter) und nr Umrisse — Körper bewegen sich, Eis schmilzt (seit 2026-10-26).
  */
-export function slotLayout(nx: number, ny: number, dx: number, bcap: number, nq: number, nr = 0, body = false): SlotLayout {
+function slotLayout(nx: number, ny: number, dx: number, bcap: number, nq: number, nr = 0, body = false): SlotLayout {
   const n = nx * ny;
   const q4 = Math.ceil(n / 4);
   const astep = arrowStep(dx);
@@ -60,7 +60,7 @@ export function slotLayout(nx: number, ny: number, dx: number, bcap: number, nq:
 }
 
 /** Was ein Bündel nach dem Zurücklesen sagt. */
-export interface BatchRead {
+interface BatchRead {
   /** Bilder in diesem Bündel, verlorene Bilder (kein Platz frei — sollte 0 bleiben), aufgenommene Bilder insgesamt (die Nummer des nächsten). */
   readonly count: number;
   readonly lost: number;

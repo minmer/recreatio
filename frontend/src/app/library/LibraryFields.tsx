@@ -35,7 +35,7 @@ export function FieldList({ store, kind, data, set, readOnly, skip = [], only, e
   );
 }
 
-export function FieldInput({ store, field, data, set, readOnly, extra }: {
+function FieldInput({ store, field, data, set, readOnly, extra }: {
   store: LibraryStore;
   field: LibField;
   data: EntryData;

@@ -55,12 +55,11 @@ export function WritingArea({ store, value, readOnly, placeholder, onChange }: {
     const text = `${b.slice(0, start)}${prefix}${b.slice(start)}${s}${a}`;
     return { text, caret: [b.length + prefix.length, b.length + prefix.length + s.length] };
   });
-  const insert = (text: string, block = false) => edit((b, s, a) => {
+  const insert = (text: string, block = false) => edit((b, _s, a) => {
     const lead = block && b !== '' && !b.endsWith('\n\n') ? (b.endsWith('\n') ? '\n' : '\n\n') : '';
     const tail = block && !a.startsWith('\n') ? '\n\n' : '';
     const out = `${b}${lead}${text}${tail}${a}`;
     const caret = b.length + lead.length + text.length + tail.length;
-    void s;
     return { text: out, caret: [caret, caret] };
   });
 

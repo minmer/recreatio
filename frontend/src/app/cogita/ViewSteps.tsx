@@ -39,7 +39,7 @@ export function refFieldKeys(lib: CogitaLibrary): FieldKey[] {
 }
 
 /** Alle kurzen Felder, mit Rodzaj — wonach gruppiert werden kann, was eine Spalte sein kann. */
-export function shortFieldKeys(lib: CogitaLibrary): FieldKey[] {
+function shortFieldKeys(lib: CogitaLibrary): FieldKey[] {
   const out: FieldKey[] = [];
   const seen = new Set<string>();
   for (const kind of lib.materialKinds) {

@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Kernel;
 using Microsoft.Data.SqlClient;
 
@@ -253,7 +252,7 @@ public static partial class Area
 
         if (!Guid.TryParse(body.RoleId, out var subjectId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung roli.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator roli.");
             return;
         }
 

@@ -67,7 +67,7 @@ export function WidgetEmbed({ path, partId, title }: {
       </label>
       <div className="wk-actions">
         <button type="button" className="wk-btn" onClick={() => {
-          void navigator.clipboard?.writeText(code).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2000); });
+          void navigator.clipboard?.writeText(code).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2000); }, () => undefined);
         }}>{copied ? t('pages.embed.copied') : t('pages.embed.copy')}</button>
         <a className="wk-link-btn" href={code.match(/src="([^"]+)"/)?.[1] ?? '#'} target="_blank" rel="noopener">{t('pages.embed.preview')}</a>
         <button type="button" className="wk-link-btn" onClick={() => setOpen(false)}>{t('common.close')}</button>
@@ -77,4 +77,3 @@ export function WidgetEmbed({ path, partId, title }: {
   );
 }
 
-export default WidgetEmbed;

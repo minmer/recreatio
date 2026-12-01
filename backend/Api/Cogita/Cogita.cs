@@ -223,7 +223,7 @@ public static partial class Cogita
     }
 
     /// <summary>Einen Stapel ablegen. Ein zweites Mal dieselbe Kennung ist kein Fehler: ein Browser, der ohne Netz war, schickt nach.</summary>
-    private static async Task<bool> StoreAsync(SqlConnection connection, Batch batch, Guid? role, Guid? seat, CancellationToken ct)
+    private static async Task StoreAsync(SqlConnection connection, Batch batch, Guid? role, Guid? seat, CancellationToken ct)
     {
         var epoch = await Schema.LearnEpochAsync(connection, ct);
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
@@ -251,7 +251,6 @@ public static partial class Cogita
             await cmd.ExecuteNonQueryAsync(ct);
         }
         await tx.CommitAsync(ct);
-        return true;
     }
 
     /* -- Für ein Konto --------------------------------------------------------------------------- */
@@ -379,15 +378,6 @@ public static partial class Cogita
         });
     }
 
-    private static bool SinceOf(string? since, out DateTimeOffset? from)
-    {
-        from = null;
-        if (string.IsNullOrWhiteSpace(since)) return true;
-        if (!DateTimeOffset.TryParse(since, out var parsed)) return false;
-        from = parsed.AddSeconds(-2);
-        return true;
-    }
-
     /// <summary>
     /// 2026-11-05 (Durchsicht) — WO EINE SEITE BEGINNT: nach diesem Stapel, Zeit UND Kennung — Stapel mit derselben Zeit an
     /// der Grenze gehen so weder verloren noch kommen sie zweimal. Der Browser gibt <c>next</c> unverändert zurück.
@@ -425,7 +415,7 @@ public static partial class Cogita
     {
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
-        if (!SinceOf(since, out var from) || !AfterOf(after, out var cursor)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny stan."); return; }
+        if (!Library.SinceOf(since, out var from) || !AfterOf(after, out var cursor)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny stan."); return; }
         Guid? library = Guid.TryParse(libraryId, out var l) ? l : null;
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
@@ -477,7 +467,7 @@ public static partial class Cogita
     {
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
-        if (!SinceOf(since, out var from) || !AfterOf(after, out var cursor)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny stan."); return; }
+        if (!Library.SinceOf(since, out var from) || !AfterOf(after, out var cursor)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny stan."); return; }
         Guid? library = Guid.TryParse(libraryId, out var l) ? l : null;
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
@@ -747,7 +737,7 @@ public static partial class Cogita
     {
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
-        if (!SinceOf(since, out var from) || !AfterOf(after, out var cursor)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny stan."); return; }
+        if (!Library.SinceOf(since, out var from) || !AfterOf(after, out var cursor)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny stan."); return; }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var area = await LibraryAreaAsync(connection, id, ctx.RequestAborted);
@@ -836,7 +826,7 @@ public static partial class Cogita
     /// <summary>Die eigenen Stapel eines Platzes. 2026-11-05 (Durchsicht): seitenweise (<c>after</c>).</summary>
     private static async Task SeatBatchesAsync(HttpContext ctx, Db db, string token, string? libraryId, string? since, string? after)
     {
-        if (!SinceOf(since, out var from) || !AfterOf(after, out var cursor)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny stan."); return; }
+        if (!Library.SinceOf(since, out var from) || !AfterOf(after, out var cursor)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny stan."); return; }
         Guid? library = Guid.TryParse(libraryId, out var l) ? l : null;
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);

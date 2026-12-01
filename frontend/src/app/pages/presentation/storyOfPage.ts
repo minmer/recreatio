@@ -15,7 +15,7 @@ import { loadPage, toDraft, type DraftPart, type PageContent } from '../page';
 import { text } from '../part';
 import { readLook, type Look } from '../slides/slideLook';
 import { readPiece, readShow, type Show } from './presentation';
-import { NO_STORY } from './story';
+import { withQuestionStory } from './story';
 import { storyToFlow, type StoryFlow, type StoryPiece } from './storyFlow';
 
 export interface LoadedStory {
@@ -49,9 +49,8 @@ export async function loadStory(path: string): Promise<LoadedStory> {
   if (page.mode !== 'presentation') throw new Error(t('pagePresentation.storyPage.notPresentation', { path }));
   const parts = page.parts.map(toDraft);
   const look = readLook(page.theme ?? null);
-  const read = readShow(look.show);
   /* Wie auf der Seite: Fragen ohne eingestellten Przebieg haben einen (im Browser). */
-  const show = read.story === null && parts.some((part) => part.kind === 'question') ? { ...read, story: NO_STORY } : read;
+  const show = withQuestionStory(readShow(look.show), parts);
   const pieces: StoryPiece[] = parts
     .map((part) => ({ key: part.id, kind: part.kind, label: labelOf(part), piece: readPiece(part.layout) }))
     .filter((one) => Object.keys(one.piece.places).length > 0);

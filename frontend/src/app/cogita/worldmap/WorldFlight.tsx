@@ -18,7 +18,7 @@ import { useMotion } from '../../ui/motion';
 import type { WorldPlayback } from './wmViews';
 import './worldmap.css';
 
-export type FlightKind = 'flag' | 'level' | 'card' | 'way';
+type FlightKind = 'flag' | 'level' | 'card' | 'way';
 export interface Flight {
   readonly kind: FlightKind;
   readonly from: { readonly x: number; readonly y: number };
@@ -32,7 +32,7 @@ export interface Flight {
 }
 
 /** Wie lange ein Zeichen fliegt; der Abstand zwischen zwei Zeichen; wie viele höchstens. */
-export const FLY_MS = 680;
+const FLY_MS = 680;
 const STAGGER_MS = 45;
 const MAX_FLIGHTS = 28;
 /** Je Turm höchstens so viele Karten (sonst wird es ein Schwarm). */

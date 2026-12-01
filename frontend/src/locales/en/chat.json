@@ -432,7 +432,8 @@
     "createCollect": "Create topic and collect",
     "orExisting": "Or to an existing topic:",
     "toTopic": "To topic:",
-    "none": "No topic"
+    "none": "No topic",
+    "untitled": "Topic"
   },
   "taskState": {
     "overdue": "overdue",
@@ -447,7 +448,8 @@
     "empty": "Nothing has come out of this chat yet. In a message's menu choose “Create task” or “Add to calendar”.",
     "task": "Task: {title}",
     "item": "Appointment: {title}",
-    "cancelled": "cancelled"
+    "cancelled": "cancelled",
+    "untitled": "Appointment"
   },
   "you": "You",
   "log": {

@@ -36,6 +36,10 @@ export function initialsOf(name: string): string {
   return (words.length === 1 ? words[0].slice(0, 2) : `${words[0][0]}${words[words.length - 1][0]}`).toUpperCase();
 }
 
+/** Das Bild in einer Liste: eine Gruppe, eine Nummer ohne Namen (ein Mensch) — sonst die Anfangsbuchstaben (`undefined`). */
+export const avatarIcon = (title: string, people: number): 'users' | 'user' | undefined =>
+  people > 1 ? 'users' : /\p{L}/u.test(title) ? undefined : 'user'; // i18n-ignore
+
 /**
  * Wie viele SMS ein Text braucht: 160 Zeichen in GSM-7, 70 mit einem polnischen
  * Buchstaben (UCS-2); geteilt 153 bzw. 67 je Stück.

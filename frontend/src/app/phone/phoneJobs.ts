@@ -20,8 +20,8 @@ import { remembered, setValue } from '../core/prefs';
 import { whoIsThere, WorkspaceError, type Who } from '../core/session';
 import { archiveArea, archiveSettings } from './archiveSettings';
 import { toPhone } from './contactStore';
-import { PHONE_PREF } from './here';
-import { bridgeSource, Phone, phoneHere, pluginSource, type PhoneSource } from './native';
+import { PHONE_PREF, phoneHere } from './here';
+import { bridgeSource, Phone, pluginSource, type PhoneSource } from './native';
 import { runOutbox } from './outbox';
 import { LOCKED, openArea, openPhone, type PhoneCtx } from './phoneContext';
 import { archivePhone, type ArchiveProgress } from './smsArchive';
@@ -91,6 +91,7 @@ export function outboxNow(who: Who, source: PhoneSource): ReturnType<typeof runO
   return sending;
 }
 
+/** Einmal je Leben der App — darum bleiben Zeitgeber und Zuhörer unten bis zum Ende stehen (kein Leck). */
 let started = false;
 
 /**

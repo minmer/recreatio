@@ -37,7 +37,7 @@ import { onTheme } from '../../core/theme';
  * Seite leeren.
  */
 
-export function parseJson(raw: string | null | undefined): unknown {
+function parseJson(raw: string | null | undefined): unknown {
   if (raw === null || raw === undefined || raw.trim() === '') return null;
   try {
     return JSON.parse(raw) as unknown;
@@ -102,7 +102,7 @@ export function mapEntries<T>(value: unknown, read: (record: Record<string, unkn
  * dunkel?" — die Vorschau der Mapa etwa kehrt die Karte im Dunkeln um. Die
  * Antwort steht in der Schriftfarbe: helle Schrift heisst dunkler Grund.
  */
-export function useTone(ref: RefObject<HTMLElement | null>): 'light' | 'dark' {
+function useTone(ref: RefObject<HTMLElement | null>): 'light' | 'dark' {
   const [tone, setTone] = useState<'light' | 'dark'>('light');
 
   useLayoutEffect(() => {
@@ -121,7 +121,7 @@ export function useTone(ref: RefObject<HTMLElement | null>): 'light' | 'dark' {
 }
 
 /** Die Wurzel jedes Bausteins von hier: die Zeichen des Altbestands (`--ev-*`), aus denen des Themas. */
-export function EvRoot({ className, children }: { className?: string; children: ReactNode }) {
+function EvRoot({ className, children }: { className?: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const tone = useTone(ref);
   return <div ref={ref} className={`wk-evp${className === undefined ? '' : ` ${className}`}${tone === 'light' ? ' is-light' : ''}`}>{children}</div>;
@@ -253,7 +253,7 @@ export function LinesRow({ label, values, onChange, rows = 4, hint }: {
   hint?: string;
 }) {
   return (
-    <AreaRow label={label} rows={rows} hint={hint ?? 'Jedna pozycja w wierszu.'} value={values.join('\n')}
+    <AreaRow label={label} rows={rows} hint={hint ?? t('pagesEvent.list.oneLine')} value={values.join('\n')}
       onChange={(next) => onChange(next.split('\n').map((entry) => entry.trim()).filter((entry) => entry.length > 0))} />
   );
 }
@@ -361,7 +361,7 @@ export function FileRow({ value, onChange, onPicked, ctx, busy }: {
 
 /* -- Ein Baustein aus dem Altbestand ------------------------------------------------------- */
 
-export interface EventConfig<C> {
+interface EventConfig<C> {
   readonly title: string;
   readonly intro: string;
   readonly config: C;

@@ -121,7 +121,9 @@ export function GapAnswer({ pieces, gaps, locked, autoFocus = true, given, marks
   const shown = checked ? given : values;
 
   useEffect(() => {
-    if (autoFocus && !locked) window.setTimeout(() => root.current?.querySelector<HTMLElement>('input, button')?.focus({ preventScroll: true }), 40);
+    if (!autoFocus || locked) return undefined;
+    const timer = window.setTimeout(() => root.current?.querySelector<HTMLElement>('input, button')?.focus({ preventScroll: true }), 40);
+    return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -144,13 +146,14 @@ export function GapAnswer({ pieces, gaps, locked, autoFocus = true, given, marks
           const m = checked ? marks?.[i] ?? false : null;
           const state = m === null ? '' : m ? ' is-right' : ' is-wrong';
           const label = t('cogitaLearnRun.gap.label', { k: i + 1, n: gaps.length });
+          const choices = options[i];
           return (
             <span key={i}>
               {piece !== '' && <TexText text={piece} />}
               {slot !== undefined && (
                 <span className="cg-gap" data-gap={i + 1} data-gap-state={m === null ? '' : m ? 'right' : 'wrong'}>
-                  {options[i] !== null && options[i] !== undefined
-                    ? <GapChoice options={options[i]!} value={shown[i] ?? ''} onChange={(v) => set(i, v)} locked={locked || checked} label={label} state={state} onEnter={() => next(i)} />
+                  {choices != null
+                    ? <GapChoice options={choices}value={shown[i] ?? ''} onChange={(v) => set(i, v)} locked={locked || checked} label={label} state={state} onEnter={() => next(i)} />
                     : (
                       <input type="text" className={`cg-gap-input${state}`} value={shown[i] ?? ''} disabled={locked || checked} aria-label={label}
                         size={Math.max(4, Math.min(24, (slot.accepted[0] ?? '').length + 2))} autoComplete="off" autoCapitalize="off" spellCheck={false}

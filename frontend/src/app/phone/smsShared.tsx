@@ -10,7 +10,7 @@ import { fold } from '../shell/search';
 import { initialsOf } from './numbers';
 
 /** Der Farbton eines Menschen — aus seiner Nummer, auf jedem Gerät derselbe. */
-export const hueOf = (key: string): number => {
+const hueOf = (key: string): number => {
   let h = 0x811c9dc5;
   for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return (h >>> 0) % 360;
@@ -34,9 +34,6 @@ export function shortWhen(at: number): string {
   if (d.getFullYear() === now.getFullYear()) return fmtDate(d, { day: 'numeric', month: 'short' });
   return fmtDate(d, { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
-
-export const dayLabel = (at: number): string =>
-  fmtDate(new Date(at), { weekday: 'long', day: 'numeric', month: 'long', year: new Date(at).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 
 export const timeOf = (at: number): string => fmtDate(new Date(at), { hour: '2-digit', minute: '2-digit' });
 

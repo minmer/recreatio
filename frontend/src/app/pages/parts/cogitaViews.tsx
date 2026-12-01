@@ -14,7 +14,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { useT } from '../../core/i18n';
 
-import type { PartContext } from '../part';
+import { isTall, type PartContext } from '../part';
 import type { SeatView } from '../../seats/seatContext';
 import type { Card } from '../../cogita/cardBasics';
 import { LOOK_LABEL } from '../../cogita/flow';
@@ -77,10 +77,13 @@ function useScope(lib: CogitaLibrary | null | undefined, revision: string, renam
   return { keys, cards: planned ?? null, loading: revision !== '' && planned === undefined };
 }
 
-/** Hoch oder im ganzen Fenster: das Ganze. */
-const isTall = (ctx: PartContext): boolean => ctx.whole === true || ctx.size.height === 'tall';
+/** Die Umbenennung zusammengeführter Karten (`renamer`) — dieselbe Funktion, solange sich die Baza nicht ändert. */
+function useRename(lib: CogitaLibrary | null | undefined): ((key: string) => string) | undefined {
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `lib.revision`: neu, wenn sich die Baza ändert
+  return useMemo(() => (lib == null ? undefined : renamer(lib.merges())), [lib, lib?.revision]);
+}
 
-const Head = ({ title }: { title: string }) => <h2 className="wk-card-title">{title}</h2>;
+const Head =({ title }: { title: string }) => <h2 className="wk-card-title">{title}</h2>;
 
 /*
  * 2026-11-01 — DIE EIGENE STATISTIK IM BAUSTEIN (`cogita/ModuleStats.tsx`): dieselben Diagramme wie in Nauka → Postępy
@@ -150,8 +153,7 @@ export function RevisionView({ config, ctx }: { config: RevisionConfig; ctx: Par
   const planned = useAsync(lib == null || doc === undefined ? null : () => planFor(lib, doc.id, null, 'page'), [lib, lib?.revision, doc?.id]);
   /* 2026-11-02 — Punkte und Serie im Lauf: die genannte Regel, sonst die eines Bausteins „Punkty i seria" der Seite. */
   const rewards = useRunRules(lib, config.rewards);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const rename = useMemo(() => (lib == null ? undefined : renamer(lib.merges())), [lib, lib?.revision]);
+  const rename = useRename(lib);
   if (lib == null || cg === null) return <Closed title={title} lib={lib} />;
   if (doc === undefined) return <><Head title={title} /><p className="wk-card-muted">{t('moduleDataCogita.v.noRevision')}</p></>;
 
@@ -570,8 +572,7 @@ function SeatLearn({ seat, config, tall }: { seat: SeatView; config: SeatLearnCo
   const ctx = useMemo<CogitaCtx | null>(() => (lib == null ? null : seatCtx(lib, opened, seat.token)), [lib, opened, seat.token]);
   /* 2026-11-02 — Punkte und Serie: die genannte Regel, sonst die eines Bausteins „Punkty i seria" der Seite. */
   const rewards = useRunRules(lib, config.rewards);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const rename = useMemo(() => (lib == null ? undefined : renamer(lib.merges())), [lib, lib?.revision]);
+  const rename = useRename(lib);
 
   if (lib === undefined) return <p className="wk-card-muted">{t('moduleDataCogita.v.baseOpening')}</p>;
   if (lib === null || ctx === null) return <p className="wk-card-muted">{t('moduleDataCogita.v.baseNotFromLink')}</p>;
@@ -651,6 +652,17 @@ export function SeatLearnView({ config, ctx }: { config: SeatLearnConfig; ctx: P
 
 const NO_FEED: ReadonlySet<string> = new Set(['feed']);
 
+/** Was die Bausteine „Punkty i seria" und „Statystyki na żywo" teilen: Baza, Lernender, Regel des Ortes (der Seite gemeldet), Umfang. */
+function usePlace(config: RewardsConfig) {
+  const { lib, ctx: cg } = usePageBase(config.library);
+  const who = usePageLearner(lib);
+  const rules = usePlaceRules(lib, config.rewards);
+  usePlaceRewards(lib?.libraryId ?? null, lib == null ? null : rules);
+  const rename = useRename(lib);
+  const scope = useScope(lib, config.revision, rename);
+  return { lib, cg, who, rules, rename, scope };
+}
+
 /**
  * PUNKTY I SERIA — die Tafel der Nagrody der Person, die hier lernt (dieselbe Wahl wie die Lernbausteine der Seite:
  * `usePageLearner`). Live: jede Antwort, die ein Baustein derselben Person festhält, kommt sofort an (`learn.ts`). Der
@@ -658,13 +670,7 @@ const NO_FEED: ReadonlySet<string> = new Set(['feed']);
  */
 export function RewardsView({ config, ctx }: { config: RewardsConfig; ctx: PartContext }) {
   const t = useT();
-  const { lib, ctx: cg } = usePageBase(config.library);
-  const who = usePageLearner(lib);
-  const rules = usePlaceRules(lib, config.rewards);
-  usePlaceRewards(lib?.libraryId ?? null, lib == null ? null : rules);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const rename = useMemo(() => (lib == null ? undefined : renamer(lib.merges())), [lib, lib?.revision]);
-  const scope = useScope(lib, config.revision, rename);
+  const { lib, cg, who, rules, rename, scope } = usePlace(config);
   const title = config.title || t('moduleDataCogita.rewards.exTitle');
   if (lib == null || cg === null) return <Closed title={title} lib={lib} />;
   const strip = ctx.size.height === 'strip' && ctx.whole !== true;
@@ -683,13 +689,7 @@ export function RewardsView({ config, ctx }: { config: RewardsConfig; ctx: PartC
 /** STATYSTYKI NA ŻYWO — Zahlen und Diagramme des Lernens dieser Person, die mit jeder Antwort wachsen (`LiveStats.tsx`). */
 export function LiveStatsView({ config, ctx }: { config: LiveStatsConfig; ctx: PartContext }) {
   const t = useT();
-  const { lib, ctx: cg } = usePageBase(config.library);
-  const who = usePageLearner(lib);
-  const rules = usePlaceRules(lib, config.rewards);
-  usePlaceRewards(lib?.libraryId ?? null, lib == null ? null : rules);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const rename = useMemo(() => (lib == null ? undefined : renamer(lib.merges())), [lib, lib?.revision]);
-  const scope = useScope(lib, config.revision, rename);
+  const { lib, cg, who, rules, rename, scope } = usePlace(config);
   const tall = isTall(ctx);
   /* „Gdzie są karty" nur im Ganzen — die Karten der ganzen Baza erst dann. */
   const all = useAsync(lib == null || !tall || config.revision !== '' || config.hidden.has('knowledge') ? null : () => lib.cards('learn').then((r) => r.cards), [lib, lib?.revision, tall, config.revision, config.hidden.has('knowledge')]);

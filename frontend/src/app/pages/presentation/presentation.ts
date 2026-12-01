@@ -45,8 +45,9 @@ import { safeHref } from '../../library/libraryMarkup';
 import type { Layout } from '../layout';
 import { motionsJson, readMotions, type MotionUse } from '../motion/motion';
 import { COLOR_KEYS, type SlideColors } from '../slides/slides';
-import { layersJson, readLayers, type Layer } from '../slides/slideLook';
+import { layersJson, num, readLayers, str, type Layer } from '../slides/slideLook';
 import { readStory, storyJson, type Story } from './story';
+import { record } from '../../core/jsonKit';
 
 /* -- Wörterbücher ------------------------------------------------------------------ */
 
@@ -97,7 +98,7 @@ export const ARRIVAL_LABEL: Record<Arrival, string> = texts({
 
 /** Wie der Baustein auf der Szene aussieht — die Hülle, nicht der Inhalt. */
 export const SKINS = ['plain', 'card', 'bubble', 'pill', 'panel'] as const;
-export type Skin = (typeof SKINS)[number];
+type Skin = (typeof SKINS)[number];
 
 export const SKIN_LABEL: Record<Skin, string> = texts({
   plain: 'pagePresentation.skin.plain',
@@ -171,7 +172,7 @@ export const ASPECT: Record<Format, number | null> = { screen: null, wide: 16 / 
 
 /** Schriftpaare — von Google Fonts, erst geladen, wenn eine Präsentation sie nimmt. */
 export const FONT_PAIRS = ['app', 'spectral', 'cormorant', 'plex'] as const;
-export type FontPair = (typeof FONT_PAIRS)[number];
+type FontPair = (typeof FONT_PAIRS)[number];
 
 export const FONT_LABEL: Record<FontPair, string> = texts({
   app: 'pagePresentation.font.app',
@@ -204,18 +205,18 @@ export const FONT_FACES: Record<FontPair, { readonly display: string; readonly t
 };
 
 export const THREADS = ['none', 'line', 'dots'] as const;
-export type Thread = (typeof THREADS)[number];
+type Thread = (typeof THREADS)[number];
 
 export const THREAD_LABEL: Record<Thread, string> = texts({ none: 'pagePresentation.thread.none', line: 'pagePresentation.thread.line', dots: 'pagePresentation.thread.dots' });
 
 /** Die Leiste der Szenen oben. */
 export const NAVS = ['labels', 'dots', 'none'] as const;
-export type Nav = (typeof NAVS)[number];
-/** 2026-11-29 — wie man sich bewegt: "scroll" frei durch die Schritte, "scenes" eine Geste = ein ganzer Schritt oder Wechsel, der von selbst zu Ende läuft. */
+type Nav = (typeof NAVS)[number];
 /** 2026-11-29 — eine ruhige Fahrt: lang genug, dass das Auge die Tiefe sieht. */
-export const TRAVEL_MS = 2200;
+const TRAVEL_MS = 2200;
+/** 2026-11-29 — wie man sich bewegt: "scroll" frei durch die Schritte, "scenes" eine Geste = ein ganzer Schritt oder Wechsel, der von selbst zu Ende läuft. */
 export const NAVIGATES = ['scroll', 'scenes'] as const;
-export type Navigate = (typeof NAVIGATES)[number];
+type Navigate = (typeof NAVIGATES)[number];
 
 export const NAV_LABEL: Record<Nav, string> = texts({ labels: 'pagePresentation.nav.labels', dots: 'pagePresentation.nav.dots', none: 'pagePresentation.nav.none' });
 
@@ -232,19 +233,9 @@ export const NAV_LABEL: Record<Nav, string> = texts({ labels: 'pagePresentation.
 export const PROGRESS = ['scene', 'enter', 'leave'] as const;
 export type Progress = (typeof PROGRESS)[number];
 
-export const PROGRESS_LABEL: Record<Progress, string> = texts({
-  scene: 'pagePresentation.progress.scene',
-  enter: 'pagePresentation.progress.enter',
-  leave: 'pagePresentation.progress.leave'
-});
-
 /** 2026-10-19 — die Form einer Maske: was vom Baustein zu sehen ist. */
 export const MASK_SHAPES = ['circle', 'ellipse', 'inset'] as const;
-export type MaskShape = (typeof MASK_SHAPES)[number];
-
-export const MASK_LABEL: Record<MaskShape, string> = texts({
-  circle: 'pagePresentation.mask.circle', ellipse: 'pagePresentation.mask.ellipse', inset: 'pagePresentation.mask.inset'
-});
+type MaskShape = (typeof MASK_SHAPES)[number];
 
 /**
  * 2026-10-19 — WIE EIN BAUSTEIN MIT PLÄTZEN AUF NICHT BENACHBARTEN SZENEN
@@ -254,11 +245,6 @@ export const MASK_LABEL: Record<MaskShape, string> = texts({
  */
 export const BETWEENS = ['glide', 'leave'] as const;
 export type Between = (typeof BETWEENS)[number];
-
-export const BETWEEN_LABEL: Record<Between, string> = texts({
-  glide: 'pagePresentation.between.glide',
-  leave: 'pagePresentation.between.leave'
-});
 
 /* -- Ein Platz ------------------------------------------------------------------------ */
 
@@ -367,7 +353,7 @@ export const PLACE: Place = {
 };
 
 /** Grenzen — weit genug für einen Kreis, der zum Grund wächst (×26), eng genug, dass nichts ins Unendliche geht. */
-export const LIMITS = {
+const LIMITS = {
   x: [-100, 200], y: [-100, 200], w: [1, 300], h: [1, 300], max: [1, 200], rotate: [-360, 360], scale: [0, 40], opacity: [0, 1], z: [-5000, 900], step: [0, 49]
 } as const;
 
@@ -454,7 +440,7 @@ export interface Words {
 export const WORDS: Words = { list: [], prefix: '', count: 30, seed: 7, color: null };
 
 /** Die Kamera einer Szene: wie tief der Raum ist und wie weit sie beim Flug hindurch fährt. */
-export interface Depth {
+interface Depth {
   readonly perspective: number;
   readonly travel: number;
   /** Unterwegs innehalten, dort, wo der tiefste Baustein allein und gross steht. */
@@ -508,17 +494,20 @@ export interface Scene {
   readonly space?: Space | null;
 }
 
-export const SCENE: Omit<Scene, 'key'> = {
+const SCENE: Omit<Scene, 'key'> = {
   label: '', steps: 1, change: 'fade', keep: false, duration: 700, colors: null, layers: [], grow: null,
   follow: { wide: 0.45, tall: 1 }, emphasis: true, thread: 'none', hint: '', words: null, depth: DEPTH, next: null, volume: null
 };
+
+/** Wie lange der Sprung in eine Szene ohne eigene Angabe dauert — je nach Wechsel (ms); eine Stelle für Lesen, Schreiben und die Einstellungen. */
+export const durationOf = (change: SceneChange): number => (change === 'fly' ? 1700 : change === 'travel' ? TRAVEL_MS : SCENE.duration);
 
 /**
  * 2026-10-19 — DER KLANG DER UMGEBUNG: eine Aufnahme (ein Feuer, Blätter), die
  * in Schleife läuft — aber erst, wenn der Zuschauer es will (ein Knopf). Die
  * Szenen sagen, wie laut (`volume`); dazwischen geht es fliessend über.
  */
-export interface Sound {
+interface Sound {
   readonly url: string;
   readonly label: string;
   readonly volume: number;
@@ -565,14 +554,6 @@ export const NO_SHOW: Show = { format: 'screen', fonts: 'app', nav: 'labels', na
 
 /* -- Duldsame Leser ------------------------------------------------------------------- */
 
-const record = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
-
-const str = (value: unknown, fallback = ''): string => (typeof value === 'string' ? value : fallback);
-
-const num = (value: unknown, fallback: number): number =>
-  typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-
 const within = (value: unknown, [min, max]: readonly [number, number], fallback: number): number =>
   Math.min(max, Math.max(min, num(value, fallback)));
 
@@ -580,7 +561,7 @@ const oneOf = <T extends string>(value: unknown, list: readonly T[], fallback: T
   (list as readonly string[]).includes(str(value)) ? str(value) as T : fallback;
 
 /** Eine Farbe: `#rrggbb`, ein Name, `hell|dunkel`, oder einer der vier Namen des Themas. Leer: keine. */
-export const colorOrNull = (value: unknown): string | null => {
+const colorOrNull = (value: unknown): string | null => {
   const text = typeof value === 'string' ? value.trim() : '';
   return text === '' || text.length > 80 ? null : text;
 };
@@ -754,7 +735,7 @@ function tallJson(tall: TallPlace): Record<string, unknown> {
   return out;
 }
 
-export function readPlace(value: unknown): Place | null {
+function readPlace(value: unknown): Place | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
   const one = record(value);
   const step = typeof one.step === 'number' && Number.isFinite(one.step) ? Math.round(within(one.step, LIMITS.step, 0)) : null;
@@ -844,7 +825,7 @@ const roundTo = (value: number, digits = 2): number => {
 };
 
 /** Ein Platz KNAPP: was der Vorgabe entspricht, fehlt. */
-export function placeJson(place: Place): Record<string, unknown> {
+function placeJson(place: Place): Record<string, unknown> {
   const out: Record<string, unknown> = { x: roundTo(place.x), y: roundTo(place.y), w: roundTo(place.w) };
   if (place.h !== null) out.h = roundTo(place.h);
   if (place.max !== null) out.max = roundTo(place.max);
@@ -948,7 +929,7 @@ export function readScene(value: unknown, index: number): Scene {
     steps: Math.round(within(one.steps, [1, 50], SCENE.steps)),
     change,
     keep: one.keep === true,
-    duration: Math.round(within(one.duration, [0, 5000], change === 'fly' ? 1700 : change === 'travel' ? TRAVEL_MS : SCENE.duration)),
+    duration: Math.round(within(one.duration, [0, 5000], durationOf(change))),
     colors: readColors(one.colors),
     layers: readLayers(one.layers),
     grow: typeof one.grow === 'object' && one.grow !== null
@@ -1059,7 +1040,7 @@ export function sceneJson(scene: Scene): Record<string, unknown> {
   if (scene.steps !== 1) out.steps = scene.steps;
   if (scene.change !== SCENE.change) out.change = scene.change;
   if (scene.keep) out.keep = true;
-  if (scene.duration !== (scene.change === 'fly' ? 1700 : scene.change === 'travel' ? TRAVEL_MS : SCENE.duration)) out.duration = scene.duration;
+  if (scene.duration !== durationOf(scene.change)) out.duration = scene.duration;
   if (scene.colors !== null) {
     out.colors = Object.fromEntries(COLOR_KEYS.filter((k) => scene.colors![k] !== null).map((k) => [k, scene.colors![k]]));
   }

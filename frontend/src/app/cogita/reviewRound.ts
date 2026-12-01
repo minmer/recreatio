@@ -28,7 +28,7 @@ export function reviewCards(flow: Flow, rc: Pick<ReviewConfig, 'of'>, cardOf: (i
   return cardsInFlow({ ...target, graph: { ...target.graph, nodes: target.graph.nodes.filter((n) => n.type !== 'question' || counted.has(n.id)) } }, cardOf);
 }
 
-export interface ReviewPlan {
+interface ReviewPlan {
   readonly total: number;
   readonly knownBefore: number;
   /** Was gefragt wird (noch nicht gekonnt). */
@@ -40,7 +40,7 @@ export function reviewPlan(cards: readonly Card[], known: (card: Card) => boolea
   return { total: cards.length, knownBefore: cards.length - pending.length, pending };
 }
 
-export interface ReviewResult {
+interface ReviewResult {
   readonly share: number;
   readonly passed: boolean;
   /** Wie viele jetzt sitzen (vorher gekonnt + richtig beantwortet). */

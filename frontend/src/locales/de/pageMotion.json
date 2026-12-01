@@ -426,7 +426,8 @@
     "run": "Start",
     "pause": "Pause",
     "toggle": "Start / Pause",
-    "reset": "Von vorn"
+    "reset": "Von vorn",
+    "resume": "Weiter"
   },
   "model": {
     "newTask": "Neue Aufgabe",

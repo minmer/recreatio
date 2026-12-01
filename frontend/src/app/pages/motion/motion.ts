@@ -49,18 +49,19 @@
  */
 
 import { t } from '../../core/i18n';
+import { record } from '../../core/jsonKit';
 
-export type MotionKind = 'enter' | 'loop';
-export type Repeat = 'once' | 'loop' | 'alternate' | number;
+type MotionKind = 'enter' | 'loop';
+type Repeat = 'once' | 'loop' | 'alternate' | number;
 
 /**
  * EIN WERT IN EINEM BILD einer Vorlage: eine Zahl, oder eine kleine Summe aus
  * Zahlen und Reglern: `'y'`, `'-shift'`, `'x0 + 0.6*x'`, `'1 - 0.7*stretch'`.
  */
-export type Amount = number | string;
+type Amount = number | string;
 
 /** Ein Bild einer Vorlage (mit Reglern). */
-export interface MotionFrame {
+interface MotionFrame {
   readonly at: number;
   readonly opacity?: Amount;
   readonly x?: Amount;
@@ -81,7 +82,7 @@ export interface MotionFrame {
  * sehen ist (`reveal` 0–1), ein Ausschnitt (`clip` — „inset(…)"), und wie es
  * zum nächsten Bild geht (`ease`).
  */
-export interface Key {
+interface Key {
   readonly at: number;
   readonly x?: number;
   readonly y?: number;
@@ -100,7 +101,7 @@ export interface Key {
   readonly ease?: string;
 }
 
-export interface MotionParam {
+interface MotionParam {
   readonly label: string;
   readonly value: number;
   readonly min: number;
@@ -108,7 +109,7 @@ export interface MotionParam {
 }
 
 /** Ein Wort des Wörterbuchs: ein Grundwort (`verb`) oder eine Vorlage aus dem Altbestand. */
-export interface MotionDef {
+interface MotionDef {
   readonly name: string;
   readonly verb: boolean;
   /** Ohne `repeat`: einmal (`enter`) oder fortlaufend (`loop`). */
@@ -270,7 +271,7 @@ const BY_NAME = new Map(MOTIONS.map((one) => [one.name, one]));
  * ganz — sie wird vor dem Ende fertig, wie im Altbestand ein Strich, der länger
  * war als die Linie —, unter 0 (bis −2) ist noch nichts zu sehen.
  */
-export const DRAW_DASH = 10;
+const DRAW_DASH = 10;
 const DRAW_GAP = 4;
 
 export const motionDef = (name: string): MotionDef | undefined => BY_NAME.get(name);
@@ -301,9 +302,9 @@ export function amount(value: Amount | undefined, params: Readonly<Record<string
 
 /* -- Eine Bewegung, so wie sie an einem Ding hängt ------------------------------------ */
 
-export type Point = readonly [number, number];
+type Point = readonly [number, number];
 /** `from` / `to`: eine Zahl (Grösse, Drehung, Deckkraft …), ein Punkt (`move`, `size` [sx, sy]) oder eine Farbe (`color`). */
-export type MotionValue = number | Point | string;
+type MotionValue = number | Point | string;
 
 export interface MotionUse {
   readonly name: string;
@@ -323,20 +324,17 @@ export interface MotionUse {
 }
 
 /** 2026-10-19 — welchem Fortschritt einer Szene eine Bewegung folgt (sonst der Uhr). */
-export const MOTION_BY = ['scene', 'enter', 'leave'] as const;
-export type MotionBy = (typeof MOTION_BY)[number];
+const MOTION_BY = ['scene', 'enter', 'leave'] as const;
+type MotionBy = (typeof MOTION_BY)[number];
 
 /** Höchstens so viele Bewegungen an einem Ding — eine im Auftritt, eine in der Schleife, eine dazu. */
 export const MAX_MOTIONS = 3;
 const MAX_KEYS = 400;
 const MAX_PATH = 400;
 
-const record = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
-
 const finite = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
-const clamp = (value: number, min: number, max: number): number => (value < min ? min : value > max ? max : value);
+export const clamp = (value: number, min: number, max: number): number => (value < min ? min : value > max ? max : value);
 
 /**
  * Eine Farbe, wie sie in einer Bewegung (und einer Zeichnung) stehen darf:
@@ -536,7 +534,7 @@ export function motionsJson(list: readonly MotionUse[]): unknown {
 }
 
 /** Die Regler einer Bewegung: die gegebenen, sonst die Vorgaben. */
-export function paramsOf(use: MotionUse): Record<string, number> {
+function paramsOf(use: MotionUse): Record<string, number> {
   const def = motionDef(use.name);
   const out: Record<string, number> = {};
   for (const [key, spec] of Object.entries(def?.params ?? {})) out[key] = use.params[key] ?? spec.value;
@@ -608,7 +606,7 @@ export function touchesPaint(use: MotionUse): boolean {
   return keysOf(use).some((k) => k.color !== undefined || k.stroke !== undefined || k.draw !== undefined);
 }
 
-export type MotionTarget = 'html' | 'svg';
+type MotionTarget = 'html' | 'svg';
 
 const round = (value: number, digits = 4): number => {
   const f = 10 ** digits;
@@ -708,7 +706,7 @@ export function keyframesOf(use: MotionUse, target: MotionTarget = 'html'): Keyf
 }
 
 /** Ein Schein mit einer Farbe des Themas. */
-function paintGlow(glow: string): string {
+export function paintGlow(glow: string): string {
   const m = /^(\S+\s+\S+\s+\S+)\s+(.+)$/.exec(glow);
   return m === null ? glow : `${m[1]} ${paint(m[2])}`;
 }

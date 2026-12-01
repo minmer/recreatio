@@ -29,16 +29,6 @@
  * den Server ein Aufruf der Startseite.
  */
 
-/**
- * Wo die Plattform hängt. EINE Stelle — wird aus `#/new` später `#`, ändert
- * sich diese Zeile und sonst nichts.
- *
- * DOMAENENWECHSEL — mit einer eigenen Domäne je Mandant wird daraus womöglich
- * `/`. Die vollständige Liste dessen, was dann zusammengehört, steht in
- * `rcOrigins.ts`.
- */
-export const RC_HASH_BASE = '#/new';
-
 interface RcPartDef {
   /**
    * Ob dieser Teil einzelne Dinge benennt.
@@ -70,7 +60,7 @@ interface RcPartDef {
  * Link, der in drei Sprachen drei Adressen hätte, wäre in dem Augenblick
  * kaputt, in dem ihn jemand weitergibt.
  */
-export const RC_PARTS = {
+const RC_PARTS = {
   // -- Das Haus: die Stiftung. Ohne Rückfrage zu malen. ---------------------
   home: { slugged: false, needsIdentity: false },
   foundation: { slugged: false, needsIdentity: false },
@@ -169,105 +159,3 @@ export const RC_PARTS = {
 
 export type RcPart = keyof typeof RC_PARTS;
 
-/** Der Teil zu einem Wort, oder `null`, wenn das Wort keiner ist. */
-export function rcPartOf(word: string): RcPart | null {
-  return Object.prototype.hasOwnProperty.call(RC_PARTS, word) ? (word as RcPart) : null;
-}
-
-export interface RcAddress {
-  readonly part: RcPart;
-  /** Das einzelne Ding — `jan`, `kazimierz`. `null`, wenn keines benannt ist. */
-  readonly slug: string | null;
-  /** Was danach kommt: `#/new/parish/jan/intentions` ergibt `['intentions']`. */
-  readonly tail: readonly string[];
-  /**
-   * Ein erstes Segment, das kein Teil ist — also eine Adresse, der genau das
-   * fehlt, was die Regel verlangt: `#/new/jan`.
-   *
-   * Sie wird NICHT stillschweigend zur Startseite. Wer so einen Link bekommen
-   * hat, soll erfahren, dass ihm der Teil fehlt, statt auf einer Seite zu
-   * landen, die er nicht gesucht hat.
-   */
-  readonly stray: string | null;
-}
-
-const HOME: RcAddress = { part: 'home', slug: null, tail: [], stray: null };
-
-/**
- * Die Adresse zerlegen.
- *
- * Nimmt die Raute mitsamt allem davor — ein ganzer Link tut es also auch, und
- * genau so kommt er aus `rcInviteLink` zurück.
- */
-export function rcParsePath(hash: string): RcAddress {
-  const marker = hash.indexOf('#');
-  const afterHash = marker >= 0 ? hash.slice(marker + 1) : hash;
-
-  // Alles ab `?` oder `&` gehört nicht mehr zum Pfad. Ein Geheimnis im
-  // Fragment darf davon nichts abbekommen.
-  const path = afterHash.split(/[?&]/)[0];
-
-  const base = RC_HASH_BASE.slice(1);
-  let rest: string;
-  if (path === base || path === base + '/') rest = '';
-  else if (path.startsWith(base + '/')) rest = path.slice(base.length + 1);
-  else return HOME;
-
-  const segments: string[] = [];
-  for (const raw of rest.split('/')) {
-    if (raw.length === 0) continue;
-    try {
-      segments.push(decodeURIComponent(raw));
-    } catch {
-      // Eine kaputte Kodierung (`%zz`) darf nicht die ganze Adresse werfen.
-      // Das Segment bleibt dann, wie es dasteht.
-      segments.push(raw);
-    }
-  }
-
-  const first = segments[0];
-  if (first === undefined) return HOME;
-
-  const part = rcPartOf(first);
-  if (part === null) return { part: 'home', slug: null, tail: [], stray: first };
-
-  const slugged = RC_PARTS[part].slugged;
-  return {
-    part,
-    slug: slugged ? segments[1] ?? null : null,
-    tail: slugged ? segments.slice(2) : segments.slice(1),
-    stray: null
-  };
-}
-
-/**
- * Die Adresse bauen. Der EINZIGE Weg, eine zusammenzusetzen — von Hand
- * geschriebene Adressen sind genau die, die beim nächsten Umbau zurückbleiben.
- *
- * Wirft, wenn ein Teil einen Namen bekommt, der keinen benennt. Das ist ein
- * Fehler im Aufruf und keiner des Benutzers, und eine stillschweigend falsche
- * Adresse ist genau das, wogegen die Regel oben steht.
- */
-export function rcPath(part: RcPart, slug?: string | null, ...tail: readonly string[]): string {
-  if (slug !== undefined && slug !== null && slug !== '' && !RC_PARTS[part].slugged) {
-    throw new Error(
-      `Der Teil "${part}" benennt keine einzelnen Dinge — "${slug}" gehört nicht dahinter.`
-    );
-  }
-
-  const words = [part === 'home' ? '' : part, slug ?? '', ...tail]
-    .filter((word) => word.length > 0)
-    .map(encodeURIComponent);
-
-  return words.length === 0 ? RC_HASH_BASE : `${RC_HASH_BASE}/${words.join('/')}`;
-}
-
-/**
- * Muss vor dem ersten Bild bekannt sein, wer hier ist?
- *
- * Die Antwort hängt allein am Teil und steht damit in der Adresse selbst —
- * ohne Rückfrage beim Dienst. Genau davon lebt `rcBoot.ts`.
- */
-export function rcNeedsIdentity(address: RcAddress): boolean {
-  return RC_PARTS[address.part].needsIdentity;
-}

@@ -19,11 +19,12 @@
 
 import type { CodeTest } from './cardBasics';
 import { t } from '../core/i18n';
+import { str } from '../core/jsonKit';
 
-export type Reply = { id: string; ok: true; result: unknown } | { id: string; ok: false; error: string; timeout?: boolean };
+type Reply = { id: string; ok: true; result: unknown } | { id: string; ok: false; error: string; timeout?: boolean };
 
 /** Wie eine Frage zu Python kommt — der Arbeiter; in Prüfungen ohne Browser eine Attrappe. */
-export interface PythonLine {
+interface PythonLine {
   ask(message: Record<string, unknown>, timeoutMs: number): Promise<Reply>;
 }
 
@@ -71,9 +72,8 @@ function ask(message: Record<string, unknown>, timeoutMs: number): Promise<Reply
 }
 
 /** Der Arbeiter dieses Tabs. */
-export const WORKER: PythonLine = { ask };
+const WORKER: PythonLine = { ask };
 
-/** Der Baustein „Python" einer Vorlage: `run(*wejścia)`. Wirft mit der Meldung des Codes. */
 /*
  * 2026-11-05 — DIE WORTE AUS PYTHON: der Worker und der Python-Code kennen keine Wörterbücher; sie sagen Schlüssel
  * („cogitaLearnLogic.python.…“), hier werden sie zu Worten (auch mitten in einer Meldung mit Traceback).
@@ -88,6 +88,7 @@ function spoken(reply: Reply): Reply {
 }
 const said = (line: PythonLine) => async (message: Record<string, unknown>, timeoutMs: number): Promise<Reply> => spoken(await line.ask(message, timeoutMs));
 
+/** Der Baustein „Python" einer Vorlage: `run(*wejścia)`. Wirft mit der Meldung des Codes. */
 export async function runPython(code: string, args: readonly unknown[]): Promise<unknown> {
   const reply = spoken(await ask({ type: 'run', code, args }, 20_000));
   if (!reply.ok) throw new Error(reply.error);
@@ -105,11 +106,11 @@ const START_MS = 90_000;
 /** Den Code ausführen (Definitionen, und was sonst oben im Code steht). */
 const LOAD_MS = 3000;
 /** Nach so vielen hängenden Fällen laufen die übrigen nicht mehr. */
-export const MAX_TIMEOUTS = 2;
+const MAX_TIMEOUTS = 2;
 /** Höchstens so viele verdeckte Fälle. */
 const MAX_CASES = 200;
 
-export type CodeStatus = 'passed' | 'wrong' | 'runtime' | 'invalid' | 'sandbox' | 'timeout' | 'unavailable';
+type CodeStatus = 'passed' | 'wrong' | 'runtime' | 'invalid' | 'sandbox' | 'timeout' | 'unavailable';
 
 /** Ein geprüfter Fall: ein sichtbares Beispiel (`example`) oder ein verdeckter Fall (`hidden`), je mit Nummer ab 1. */
 export interface CodeCase {
@@ -133,7 +134,7 @@ export interface CodeCase {
   readonly note?: string;
 }
 
-export interface CodeRun {
+interface CodeRun {
   readonly status: CodeStatus;
   readonly passed: number;
   readonly total: number;
@@ -142,7 +143,7 @@ export interface CodeRun {
   readonly results: readonly CodeCase[];
 }
 
-export interface CodeJob {
+interface CodeJob {
   readonly createInput: string;
   readonly reference: string;
   readonly learner: string;
@@ -194,7 +195,6 @@ export function compactJson(value: unknown, limit = 400): string {
   return text.length <= limit ? text : `${text.slice(0, limit - 1)}…`; // i18n-ignore
 }
 
-const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const strOrNull = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
 
 /** Was ein Fall vom Arbeiter zurückbrachte. */
@@ -282,7 +282,7 @@ export async function runCode(job: CodeJob, onStep?: (step: CodeStep) => void, l
   };
 
   for (let at = 0; at < plan.length; at += 1) {
-    const one = plan[at]!;
+    const one = plan[at];
     const base = one.kind === 'example'
       ? { kind: one.kind, n: one.n, input: compactJson(one.test.input), expected: compactJson(one.test.output), ...(one.test.note === undefined ? {} : { note: one.test.note }) }
       : { kind: one.kind, n: one.n, input: '—', expected: '—' };
@@ -330,29 +330,4 @@ export async function runCode(job: CodeJob, onStep?: (step: CodeStep) => void, l
 
   onStep?.({ phase: 'case', done: total, total });
   return { status: codeStatus(results), passed: results.filter((r) => r.ok).length, total, error: null, results };
-}
-
-/* -- Wie bisher -------------------------------------------------------------------------------------------------- */
-
-export interface CodeVerdict {
-  readonly status: CodeStatus;
-  readonly passed: number;
-  readonly total: number;
-  readonly failingInput?: string | null;
-  readonly output?: string | null;
-  readonly error?: string | null;
-}
-
-/** Eine Antwort in Code prüfen — nur verdeckte Fälle, die Zahl und der erste falsche Fall (die frühere Gestalt). */
-export async function evaluateCode(input: { createInput: string; reference: string; learner: string; cases: number; seed: number }): Promise<CodeVerdict> {
-  const run = await runCode(input);
-  const bad = run.results.find((r) => !r.ok);
-  return {
-    status: run.status,
-    passed: run.passed,
-    total: run.total,
-    failingInput: bad?.input ?? null,
-    output: bad?.got ?? null,
-    error: run.error ?? bad?.error ?? null
-  };
 }

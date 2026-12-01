@@ -125,7 +125,7 @@ const Q_DIET_D: Q = tx({ id: 'dietDetail', kind: 'text' }, { label: 'q.dietDetai
 const INFO = (): string => t(`${N}info`);
 
 /** Wer auf dem Blatt unterschreibt — in der Sprache der App. */
-export const needSigner = (): string => t(`${N}signer`);
+const needSigner = (): string => t(`${N}signer`);
 
 /** Steht noch der vorgeschlagene Unterzeichner da — in irgendeiner Sprache? */
 export const isNeedSigner = (text: string): boolean => inAnyLang(`${N}signer`, text);
@@ -141,7 +141,7 @@ const APPROVAL_STEP = (): string => t(`${N}approvalStep`);
 export type NeedId = 'minor' | 'health' | 'insurance' | 'rules';
 
 /** Eine Möglichkeit einer Einstellung — `label` in der Einstellung, `says` dahinter (und im JSON). */
-export interface NeedSettingChoice {
+interface NeedSettingChoice {
   readonly value: string;
   readonly label: string;
   readonly says: string;
@@ -198,7 +198,7 @@ const plain = (shape: Omit<NeedShape, 'nodes' | 'edges'> & Partial<Pick<NeedShap
 
 /* -- Udział niepełnoletnich --------------------------------------------------------------- */
 
-export type MinorWay = 'parent' | 'adult' | 'consent';
+type MinorWay = 'parent' | 'adult' | 'consent';
 const WAY_ORDER: readonly MinorWay[] = ['parent', 'adult', 'consent'];
 
 /** Wie eine Möglichkeit in der Frage „Jak … weźmie udział?" steht — daran erkennt die Logik die Antwort. */

@@ -14,7 +14,7 @@ use the same engine.
 | Piece | Where | Reused |
 | --- | --- | --- |
 | lists `[a, b]`, `xs[i]`, records `it.field`, list functions, logic, math, text | `expr.ts` | parser, safety limits, `fmt` |
-| entry draws, seed, redraws, skip with warning | `generator.ts` | `questionParams.ts` (kept as re-export), `selection.ts` rules |
+| entry draws, seed, redraws, skip with warning | `generator.ts` | `selection.ts` rules |
 | template node `generate` | `cardPalette.ts` | ports, `Item`, `entries` pools |
 | per-show instance, seed and values in the answer | `cards.ts`, `RevisionRun.tsx`, `learn.ts` | `redrawCard`, `AnswerRecord.params` |
 | text normalisation (`spaces`, `scripts`) | `check.ts` `TextRule` | `rule` of form `text` |
@@ -58,7 +58,7 @@ large bases and shares the data layer (`gauge`, bands, the prerequisite graph).
 
 | Piece | Where | Reused |
 | --- | --- | --- |
-| heights, closure counts, routes, lock, layout, budget/focus (pure) | `landscape.ts` + `landscape.worker.ts` | `prerequisiteGraph`, `gauge`, bands, `axisMembers`, `structure` |
+| heights, closure counts, routes, lock, layout, budget/focus (pure) | `landscape.ts` + `landscape.worker.ts` | `prerequisiteGraph`, `gauge`, bands, `axisMembersOf`, `structure` |
 | drawing (isometric hex amphitheatre), panel, keyboard/list alternative | `LandscapeView.tsx` | entry panel of the quilt, `RevisionRun`, Nowy temat |
 | lock as a condition | `knowing.ts` relation `chain` | `filter.when`, bands |
 | goal pin | learner progress (sealed, synced) | `Learner.keepPosition` |

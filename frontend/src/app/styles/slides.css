@@ -43,10 +43,19 @@
   color-scheme: dark;
   --wk-danger: #f0876a;
   --wk-ok: #7fc68d;
-  --wk-free-bg: #13261a; --wk-free-line: #3fb468; --wk-free-ink: #86efac;
-  --wk-held-bg: #2c2312; --wk-held-line: #d99a2b; --wk-held-ink: #fcd34d;
-  --wk-shut-bg: #2c1616; --wk-shut-line: #e05252; --wk-shut-ink: #fca5a5;
-  --ev-s: 38%; --ev-bg-l: 23%; --ev-line-l: 62%; --ev-ink-l: 90%;
+  --wk-free-bg: #13261a;
+  --wk-free-line: #3fb468;
+  --wk-free-ink: #86efac;
+  --wk-held-bg: #2c2312;
+  --wk-held-line: #d99a2b;
+  --wk-held-ink: #fcd34d;
+  --wk-shut-bg: #2c1616;
+  --wk-shut-line: #e05252;
+  --wk-shut-ink: #fca5a5;
+  --ev-s: 38%;
+  --ev-bg-l: 23%;
+  --ev-line-l: 62%;
+  --ev-ink-l: 90%;
 }
 
 .wk-deck.is-light {
@@ -245,12 +254,13 @@ body.has-deck { overflow: hidden; }
   will-change: transform, left, top, opacity;
   transform-origin: 50% 50%;
 }
-@media (max-width: 640px) { .wk-deck-actor { width: var(--actor-w-narrow); } }
+@media (max-width: 40rem) {
+  .wk-deck-actor { width: var(--actor-w-narrow); }
+}
 .wk-deck-actor > .wk-deck-card { box-shadow: 0 18px 46px rgba(0, 0, 0, 0.28); }
 .wk-deck-actor-bare { color: var(--deck-ink); }
 .wk-deck-actor-bare .wk-card-title { margin: 0; font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif; font-size: clamp(1.5rem, 3.4vw, 2.4rem); }
 .wk-deck-actor-bare img { display: block; max-width: 100%; height: auto; }
-
 
 /* -- Der Editor der Slajdy (0062): links die Folge, rechts die Vorschau ----- */
 .se {
@@ -259,7 +269,7 @@ body.has-deck { overflow: hidden; }
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
-@media (min-width: 1100px) {
+@media (min-width: 68.75rem) {
   .se { grid-template-columns: minmax(22rem, 0.9fr) minmax(0, 1.1fr); }
   .se-preview { position: sticky; top: var(--wk-sticky-top); }
 }
@@ -279,19 +289,42 @@ body.has-deck { overflow: hidden; }
 .se-item.is-open { border-color: var(--wk-accent); }
 .se-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.5rem; }
 .se-num {
-  flex-shrink: 0; width: 1.8rem; height: 1.8rem; border-radius: 999px; border: 1px solid var(--wk-line);
-  background: var(--wk-soft); color: var(--wk-ink); font: inherit; font-size: var(--wk-text-sm); font-variant-numeric: tabular-nums; cursor: pointer;
+  flex-shrink: 0;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--wk-line);
+  background: var(--wk-soft);
+  color: var(--wk-ink);
+  font: inherit;
+  font-size: var(--wk-text-sm);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
 }
 .se-name {
-  flex: 1; min-width: 0; display: grid; text-align: left; border: 0; background: none; color: var(--wk-ink);
-  font: inherit; cursor: pointer; padding: 0.125rem 0.25rem;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  text-align: left;
+  border: 0;
+  background: none;
+  color: var(--wk-ink);
+  font: inherit;
+  cursor: pointer;
+  padding: 0.125rem 0.25rem;
 }
 .se-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .se-kind { font-size: var(--wk-text-sm); color: var(--wk-muted); }
 .se-tools { display: inline-flex; gap: 0.25rem; margin-left: auto; }
 .se-tools button {
-  width: 1.8rem; height: 1.8rem; border: 1px solid var(--wk-line); border-radius: 4px; background: none;
-  color: var(--wk-ink); font: inherit; cursor: pointer;
+  width: 1.8rem;
+  height: 1.8rem;
+  border: 1px solid var(--wk-line);
+  border-radius: 4px;
+  background: none;
+  color: var(--wk-ink);
+  font: inherit;
+  cursor: pointer;
 }
 .se-tools button:disabled { opacity: 0.35; cursor: default; }
 .se-tools .se-drop { color: var(--wk-danger); }
@@ -320,17 +353,40 @@ body.has-deck { overflow: hidden; }
 .se-thumbs { display: flex; flex-wrap: wrap; gap: 0.375rem; }
 .se-thumb { position: relative; width: 5.2rem; height: 3.4rem; }
 .se-thumb > button:first-child {
-  width: 100%; height: 100%; border: 2px solid transparent; border-radius: 6px;
-  background-color: var(--wk-soft); background-size: cover; background-position: center; cursor: pointer;
+  width: 100%;
+  height: 100%;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background-color: var(--wk-soft);
+  background-size: cover;
+  background-position: center;
+  cursor: pointer;
 }
 .se-thumb.is-on > button:first-child { border-color: var(--wk-accent); }
 .se-thumb-x {
-  position: absolute; top: -0.4rem; right: -0.4rem; width: 1.3rem; height: 1.3rem; border-radius: 999px;
-  border: 1px solid var(--wk-line); background: var(--wk-surface); color: var(--wk-danger); font-size: var(--wk-text-sm); line-height: 1; cursor: pointer;
+  position: absolute;
+  top: -0.4rem;
+  right: -0.4rem;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 999px;
+  border: 1px solid var(--wk-line);
+  background: var(--wk-surface);
+  color: var(--wk-danger);
+  font-size: var(--wk-text-sm);
+  line-height: 1;
+  cursor: pointer;
 }
 .se-thumb-add {
-  width: 5.2rem; height: 3.4rem; border: 1px dashed var(--wk-line); border-radius: 6px; background: none;
-  color: var(--wk-muted); font: inherit; font-size: var(--wk-text-xs); cursor: pointer;
+  width: 5.2rem;
+  height: 3.4rem;
+  border: 1px dashed var(--wk-line);
+  border-radius: 6px;
+  background: none;
+  color: var(--wk-muted);
+  font: inherit;
+  font-size: var(--wk-text-xs);
+  cursor: pointer;
 }
 .se-add { display: grid; gap: 0.375rem; }
 .se-add .pb-palette { display: flex; flex-wrap: wrap; gap: 0.375rem; }

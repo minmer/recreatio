@@ -23,10 +23,10 @@ const MAX = 50 * 1024 * 1024;
 
 const fileAad = (fileId: string) => aad('library', 'file', fileId, Field.LibraryFile, 1);
 
-export const mediaTypeOf = (mime: string): MediaType =>
+const mediaTypeOf = (mime: string): MediaType =>
   mime.startsWith('image/') ? 'image' : mime.startsWith('audio/') ? 'audio' : mime.startsWith('video/') ? 'video' : 'document';
 
-export interface FileRow {
+interface FileRow {
   readonly fileId: string;
   readonly epoch: number;
   readonly size: number;

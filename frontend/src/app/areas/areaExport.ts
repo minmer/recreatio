@@ -17,6 +17,7 @@
 import { loadAgenda, type Series } from '../calendar/agenda';
 import { loadProgram, openProgram, type ProgramNode } from '../calendar/program';
 import { areaKeys, loadAreaNames, loadChats, openNames } from '../chat/chat';
+import { keyOf } from '../core/dayMath';
 import { t } from '../core/i18n';
 import { keysFor } from '../core/ringOf';
 import type { Who } from '../core/session';
@@ -31,28 +32,26 @@ import { loadRoleReach } from '../roles/commonRole';
 import { loadDesk, type PageCard } from '../workspace/desk';
 import { loadAudienceForms } from './audience';
 import { loadMembers } from './area';
-import { loadPageState } from './areaImport';
+import { loadPageState, withoutAnswersTo } from './areaImport';
 import {
   AREA_FORMAT, ASK_KIND, entryRef, freeKey, keyBook, keyFrom, PAGE_KEY, relativePath, tokenizeCalendarFields, tokenizePaths, tokenizeValues,
   type ExportIds, type KeyBook, type RoleLevel
 } from './areaJson';
 import { loadImportKeys, loadProfile, openCard, saveImportKeys, type ImportKeyKind } from './profile';
+import { isObject } from '../core/jsonKit';
 
 const two = (n: number) => String(n).padStart(2, '0');
-const dayOf = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 const clockOf = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}`;
 const WEEKDAY_WORDS = ['pn', 'wt', 'śr', 'cz', 'pt', 'so', 'nd'] as const; // i18n-ignore — Werte des Formats
-
-const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** Beginn und Ende, wie das Dokument sie schreibt (Ortszeit; ganztägig: der letzte Tag einschliesslich). */
 function whenOf(node: Pick<ProgramNode, 'start' | 'end' | 'allDay'>): { start: string; end: string; allDay?: true } {
   if (node.allDay) {
     const last = new Date(node.end.getTime() - 1);
-    return { start: dayOf(node.start), end: dayOf(last) };
+    return { start: keyOf(node.start), end: keyOf(last) };
   }
-  const sameDay = dayOf(node.start) === dayOf(node.end);
-  return { start: `${dayOf(node.start)}T${clockOf(node.start)}`, end: sameDay ? clockOf(node.end) : `${dayOf(node.end)}T${clockOf(node.end)}` };
+  const sameDay = keyOf(node.start) === keyOf(node.end);
+  return { start: `${keyOf(node.start)}T${clockOf(node.start)}`, end: sameDay ? clockOf(node.end) : `${keyOf(node.end)}T${clockOf(node.end)}` };
 }
 
 /** Die Wiederholung einer Reihe (sonst nichts). */
@@ -175,6 +174,7 @@ export async function exportArea(input: {
   const areaForms = modules.filter((m) => m.kind === 'form' && m.areaId === areaId);
   const loadedPages: { path: string; key: string; doc: Record<string, unknown>; parts: Map<string, string> }[] = [];
   const pageDrafts = new Map<string, readonly DraftPart[]>();
+  const names = new Map(modules.map((m) => [m.moduleId, m.name] as const));
   for (const path of paths) {
     const loaded = await loadPageState(path);
     if (loaded.state !== 'page') { warnings.push(t('areasJson.export.pageUnread', { path })); continue; }
@@ -182,7 +182,6 @@ export async function exportArea(input: {
     pageDrafts.set(path, now.parts);
     const pageKey = pageKeys.get(path)!;
     const menu = await loadMenu(path).catch(() => null);
-    const names = new Map(modules.map((m) => [m.moduleId, m.name] as const));
     const forms = new Map<string, FormContent>();
     for (const part of now.parts.filter((p) => p.kind === 'form')) {
       const moduleId = part.moduleId ?? part.id;
@@ -299,14 +298,14 @@ export async function exportArea(input: {
     const referenced = new Set<string>();
     for (const page of loadedPages) {
       for (const m of Array.isArray(page.doc.modules) ? page.doc.modules : []) {
-        if (!isRecord(m) || !isRecord(m.config)) continue;
+        if (!isObject(m) || !isObject(m.config)) continue;
         for (const v of Object.values(m.config)) if (typeof v === 'string') for (const t of v.split(',')) referenced.add(t.trim());
       }
     }
     const nameAt = (list: unknown, prefix: string) => {
       if (!Array.isArray(list)) return;
       list.forEach((p, i) => {
-        if (!isRecord(p)) return;
+        if (!isObject(p)) return;
         const importKey = `${prefix}/${i + 1}`;
         const id = [...keyRows, ...fresh].find((k) => k.kind === 'appointment' && k.key === importKey)?.refId ?? null;
         if (id !== null && referenced.has(id) && !itemKeys.has(id)) {
@@ -337,7 +336,7 @@ export async function exportArea(input: {
     const { format: _format, version: _version, path: _path, ...rest } = page.doc;
     const partIds = page.parts;
     const modulesOut = (Array.isArray(rest.modules) ? rest.modules : []).map((raw) => {
-      if (!isRecord(raw)) return raw;
+      if (!isObject(raw)) return raw;
       const partId = typeof raw.id === 'string' ? raw.id : '';
       const draft = (pageDrafts.get(page.path) ?? []).find((p) => p.id === partId);
       const { module: _module, id: _id, ...entry } = raw;
@@ -349,11 +348,7 @@ export async function exportArea(input: {
         const moduleId = draft?.moduleId ?? partId;
         const row = modules.find((m) => m.moduleId === moduleId);
         if (Array.isArray(out.questions)) {
-          out.questions = out.questions.map((q) => {
-            if (!isRecord(q)) return q;
-            const { answersTo: _answers, ...question } = q;
-            return question;
-          });
+          out.questions = out.questions.map(withoutAnswersTo);
         }
         if (row !== undefined) {
           const memberRoles = memberRolesOf(row);
@@ -361,20 +356,20 @@ export async function exportArea(input: {
           out = { ...out, ...publishOf(questionsAreaOf(row)) };
         }
       }
-      if (isRecord(out.slide)) {
+      if (isObject(out.slide)) {
         const slide: Record<string, unknown> = { ...out.slide };
-        if (isRecord(slide.stage) && isRecord(slide.stage.frames)) {
+        if (isObject(slide.stage) && isObject(slide.stage.frames)) {
           slide.stage = { ...slide.stage, frames: Object.fromEntries(Object.entries(slide.stage.frames).map(([k, v]) => [partIds.get(k) ?? k, v])) };
         }
-        if (isRecord(slide.with) && typeof slide.with.slide === 'string') slide.with = { ...slide.with, slide: partIds.get(slide.with.slide) ?? slide.with.slide };
+        if (isObject(slide.with) && typeof slide.with.slide === 'string') slide.with = { ...slide.with, slide: partIds.get(slide.with.slide) ?? slide.with.slide };
         out.slide = slide;
       }
       return tokenizeCalendarFields(out, ids);
     });
     let doc: Record<string, unknown> = { ...rest, modules: modulesOut };
-    if (isRecord(doc.logic)) {
+    if (isObject(doc.logic)) {
       const swap = (v: unknown) => (typeof v === 'string' ? partIds.get(v) ?? v : v);
-      doc.logic = { ...doc.logic, nodes: (Array.isArray(doc.logic.nodes) ? doc.logic.nodes : []).map((n) => (isRecord(n) ? { ...n, partId: swap(n.partId), goto: swap(n.goto) } : n)) };
+      doc.logic = { ...doc.logic, nodes: (Array.isArray(doc.logic.nodes) ? doc.logic.nodes : []).map((n) => (isObject(n) ? { ...n, partId: swap(n.partId), goto: swap(n.goto) } : n)) };
     }
     doc = tokenizePaths(doc, ids);
     doc = tokenizeValues(doc, ids) as Record<string, unknown>;
@@ -399,13 +394,7 @@ export async function exportArea(input: {
     let form: FormContent | undefined;
     try { form = await readFormContent(who, sub.moduleId); } catch { warnings.push(t('areasJson.export.subformUnread', { name: sub.name })); }
     const out = exportModule({ ...sub, config: readConfig(sub.config), memberRoles: memberRolesOf(sub) }, form);
-    const questions = Array.isArray(out.questions)
-      ? out.questions.map((q) => {
-        if (!isRecord(q)) return q;
-        const { answersTo: _answers, ...question } = q;
-        return question;
-      })
-      : undefined;
+    const questions = Array.isArray(out.questions) ? out.questions.map(withoutAnswersTo) : undefined;
     subforms.push({
       key, of: `@form:${formRefs.get(sub.extendsId!)}`, name: sub.name, audience: sub.audience === 'office' ? 'office' : 'person',
       ...(sub.repeat === undefined || sub.repeat === 'once' ? {} : { repeat: sub.repeat }),

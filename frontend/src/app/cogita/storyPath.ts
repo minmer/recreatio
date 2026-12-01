@@ -26,9 +26,10 @@ import { isAnswerExit, isRemedialExit, remedialSteps } from './adaptive';
 import { countedGraph, type PlayMode, type UseOf } from './modes';
 import type { GraphNode } from './graph';
 import { countsAsStep, pathModel, type PartKind, type PathFork, type PathMarks, type PathModel, type PathState } from './pathLayout';
+import { trimmed as str } from '../core/jsonKit';
 
 /** Was ein Schritt an Arbeit bringt: Bilder zum Lesen, Fragen zum Beantworten — und die Einträge dahinter. */
-export interface StepWork {
+interface StepWork {
   readonly slides: number;
   readonly questions: number;
   /** Was gezeigt wird (Lesen) oder worüber gefragt wird (Fragen) — für den Stand. */
@@ -37,7 +38,7 @@ export interface StepWork {
 }
 export type WorkOfStep = (node: GraphNode) => StepWork;
 
-export interface StoryBranch {
+interface StoryBranch {
   readonly exit: string;
   readonly label: string;
   /** Der erste Teil dahinter (Index in `parts`). */
@@ -47,14 +48,14 @@ export interface StoryBranch {
 }
 
 /** 2026-11-04 (Prompt 11) — ein automatischer Teil: der Warunek und seine beiden Wege (Schritte mit Inhalt, je „tak" / „nie"). */
-export interface AutoPart {
+interface AutoPart {
   readonly step: string;
   readonly branches: readonly [readonly string[], readonly string[]];
   /** Wie die beiden Wege heissen (leer: der Weg zeigt nichts — er wird übersprungen). */
   readonly names: readonly [string, string];
 }
 
-export interface StoryPart {
+interface StoryPart {
   readonly kind: PartKind;
   readonly label: string;
   /** Die Schritte des Teils, in der Reihenfolge des Ablaufs. */
@@ -92,7 +93,7 @@ export interface StoryPath {
 }
 
 /** 2026-11-04 (Prompt 11) — die Namen der Teile in der Sprache der Baza (`lang.ts` → `partNames`). */
-export interface StoryWords {
+interface StoryWords {
   readonly start: string;
   readonly end: string;
   readonly review: string;
@@ -106,7 +107,7 @@ export interface StoryWords {
 }
 
 /** 2026-11-05 — die Worte der Ścieżka in der Sprache der Anwendung (`words(lang).partNames` für eine Baza). */
-export const STORY_WORDS: StoryWords = {
+const STORY_WORDS: StoryWords = {
   get start() { return t('cogitaLearn.words.partNames.start'); },
   get end() { return t('cogitaLearn.words.partNames.end'); },
   get review() { return t('cogitaLearn.words.partNames.review'); },
@@ -142,8 +143,6 @@ const INNER = new Set(['subflow', 'each', 'detour']);
 /** Ausgänge, die die Antwort wählt, nicht der Lernende. */
 /* 2026-11-20 — auch partial, rightOnRetry, wrong:<tag>, pick:<i> (`adaptive.ts`): die Antwort wählt sie, sie sind keine Gabel. */
 const ANSWER = { has: isAnswerExit };
-
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
 /** Ein Ausgang, der fehlen darf: „dalej" einer Szene, die anders weitergeht (eine Frage auf ihr, ihre Knöpfe). */
 /* 2026-11-05 (Prompt 23, D4) — „notyet" eines Przegląd ohne Weg: die Erzählung endet mit noch nicht bestandenem Przegląd („Powtórz przegląd" am Ende). */
@@ -536,14 +535,14 @@ export function storyPath(given: Flow, work: WorkOfStep, label: (id: string) => 
     remedialOf.set(at, seen);
   }
   const remedialCount = (i: number): number => [...(remedialOf.get(i) ?? [])].filter((id) => { const w = workOf(id); return w.slides + w.questions > 0; }).length;
-  const finished: StoryPart[] = parts.map((d, i) => ({
+  const finished: StoryPart[] = parts.map((d, i) => { const extra = remedialCount(i); return {
     kind: d.kind, label: d.label, steps: d.steps, first: d.steps[0] ?? (d.kind === 'start' ? start : null), slides: d.slides, questions: d.questions, shown: d.shown, asked: d.asked, questionSteps: d.qsteps ?? [],
     ...(d.qweights === undefined ? {} : { questionWeights: d.qweights }),
     ...(d.fork === undefined ? {} : { fork: { mode: d.fork.mode, step: d.fork.step, branches: d.fork.exits.map((x) => ({ exit: x.exit, label: x.label, to: firstPartAt(x.to), ...(x.to === null ? {} : { step: x.to }) })) } }),
     ...(d.needsAll === true ? { needsAll: true } : {}),
     ...(d.auto === undefined ? {} : { auto: d.auto }),
-    ...(remedialCount(i) > 0 ? { remedial: remedialCount(i) } : {})
-  }));
+    ...(extra > 0 ? { remedial: extra } : {})
+  }; });
   const items = finished.map((p, i) => ({ id: `p${i}`, label: p.label }));
   const model = pathModel(items, needs.map((s) => [...s]), {
     source: 'story', reduced: true, loops,
@@ -554,7 +553,7 @@ export function storyPath(given: Flow, work: WorkOfStep, label: (id: string) => 
 
 /* -- Der Stand ------------------------------------------------------------------------------------------------------- */
 
-export interface StoryProgress {
+interface StoryProgress {
   /** Die besuchten Schritte, in der Reihenfolge des Besuchs. */
   readonly visited: readonly string[];
   readonly ended?: boolean;

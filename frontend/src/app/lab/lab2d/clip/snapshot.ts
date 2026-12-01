@@ -24,7 +24,7 @@
  */
 
 /** Pfade (ab der Wurzel), die nur Arbeitsspeicher halten — siehe oben und MILESTONES.md §B. */
-export const SCRATCH: ReadonlySet<string> = new Set<string>([
+const SCRATCH: ReadonlySet<string> = new Set<string>([
   '.e.bubbleModel.Fm', '.e.bubbleModel.alphaTarget', '.e.bubbleModel.budget', '.e.bubbleModel.cells',
   '.e.bubbleModel.dTb', '.e.bubbleModel.head', '.e.bubbleModel.next', '.e.bubbleModel.tsatCell',
   '.e.bubbleModel.wts',
@@ -236,11 +236,6 @@ function readHead(bytes: Uint8Array): { head: Head; at: number } {
   const n = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0, true);
   const head = decode(new TextDecoder().decode(bytes.subarray(4, 4 + n))) as Head;
   return { head, at: 4 + n + ((8 - ((4 + n) % 8)) % 8) };
-}
-
-/** Der Bau eines Schlüsselbilds, ohne zurückzuschreiben. */
-export function snapshotLayout(bytes: Uint8Array): string {
-  return readHead(bytes).head.layout;
 }
 
 /**

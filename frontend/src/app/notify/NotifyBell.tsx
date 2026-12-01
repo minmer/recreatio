@@ -221,7 +221,7 @@ export function NotifySettingsPanel({ who, settings, onClose }: { who: Who; sett
 
   const look = () => {
     void loadDevices().then(setListed).catch(() => undefined);
-    if (native) void background.status().then(setPhone);
+    if (native) void background.status().then(setPhone).catch(() => undefined);
   };
   useEffect(look, []);
 
@@ -299,7 +299,8 @@ export function NotifySettingsPanel({ who, settings, onClose }: { who: Who; sett
                   {dv.push === true && ` · ${t('notify.settings.push')}`}
                 </span>
                 <button type="button" className="wk-link-btn" onClick={() => void dropDevice(dv.deviceId)
-                  .then(() => setListed((was) => was === null ? was : { ...was, devices: was.devices.filter((x) => x.deviceId !== dv.deviceId) }))}>{t('notify.settings.drop')}</button>
+                  .then(() => setListed((was) => was === null ? was : { ...was, devices: was.devices.filter((x) => x.deviceId !== dv.deviceId) }))
+                  .catch(() => undefined)}>{t('notify.settings.drop')}</button>
               </li>
             ))}
           </ul>
@@ -312,4 +313,3 @@ export function NotifySettingsPanel({ who, settings, onClose }: { who: Who; sett
   );
 }
 
-export default NotifyBell;

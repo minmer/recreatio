@@ -53,14 +53,14 @@ import { askText } from '../ui/dialogs';
 import { Icon } from '../ui/icons';
 
 /** Wie ein Mensch in einer Liste heisst — sein voller Name, sonst die erste Antwort. */
-export function nameIn(values: ReadonlyMap<string, string> | undefined, fields: readonly OpenField[]): string {
+function nameIn(values: ReadonlyMap<string, string> | undefined, fields: readonly OpenField[]): string {
   if (values === undefined) return t('forms.ext.sealedName');
 
   const full = fullNameOf(fields, (fieldId) => values.get(fieldId));
   if (full !== null) return full;
 
   const first = fields.find((f) => f.kind === 'line' && (values.get(f.fieldId)?.trim() ?? '') !== '');
-  return first === undefined ? '— bez imienia —' : values.get(first.fieldId)!.trim();
+  return first === undefined ? t('forms.ext.noName') : values.get(first.fieldId)!.trim();
 }
 
 /* -- Was EIN Mensch ergänzt hat -------------------------------------------------- */
@@ -321,12 +321,7 @@ interface Row {
   readonly record: RoundRecord | undefined;
 }
 
-/**
- * DIE LISTE ZUM DRUCKEN — der Weg des Tages auf Papier: wer, wo, Telefon, und
- * je „Tak / nie"-Frage ein Kästchen (angekreuzt, wo schon eingetragen). In
- * einem eigenen Fenster; `false`, wenn der Browser keines gab.
- */
-const PRINT_CSS = `body { font: 11pt/1.35 Georgia, 'Times New Roman', serif; color: #000; margin: 1.2cm; }
+const PRINT_CSS =`body { font: 11pt/1.35 Georgia, 'Times New Roman', serif; color: #000; margin: 1.2cm; }
   h1 { font-size: 14pt; margin: 0 0 0.5cm; }
   table { width: 100%; border-collapse: collapse; }
   th, td { border: 1px solid #555; padding: 0.12cm 0.18cm; text-align: left; vertical-align: top; }
@@ -339,7 +334,12 @@ const PRINT_CSS = `body { font: 11pt/1.35 Georgia, 'Times New Roman', serif; col
   @media print { body { margin: 0.8cm; } }
 `;
 
-function printSheet(t: T,title: string, rows: readonly Row[], quick: readonly OpenField[], withAddress: boolean, withPhone: boolean): boolean {
+/**
+ * DIE LISTE ZUM DRUCKEN — der Weg des Tages auf Papier: wer, wo, Telefon, und
+ * je „Tak / nie"-Frage ein Kästchen (angekreuzt, wo schon eingetragen). In
+ * einem eigenen Fenster; `false`, wenn der Browser keines gab.
+ */
+function printSheet(t: T, title: string, rows: readonly Row[], quick: readonly OpenField[], withAddress: boolean, withPhone: boolean): boolean {
   const opened = globalThis.open('about:blank', '_blank');
   if (opened === null) return false;
 

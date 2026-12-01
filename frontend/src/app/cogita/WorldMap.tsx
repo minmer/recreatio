@@ -32,7 +32,7 @@ import { onTheme } from '../core/theme';
 export type WorldMode = 'all' | 'known' | 'discover' | 'due' | 'gaps';
 
 /** 2026-11-05 (Prompt 23, C5) — „Sprawdź, co wiesz" neben den Ansichten, danach der Filter „Luki" mit „Uzupełnij luki". */
-export interface WorldSelfCheck {
+interface WorldSelfCheck {
   /** Der Knopf (für das Gebiet im Bild oder die ganze Karte). */
   readonly label: string;
   readonly onCheck: () => void;
@@ -44,7 +44,7 @@ export interface WorldSelfCheck {
   readonly words: { readonly gaps: string; readonly gapsNone: string; readonly gapsFirst: string; readonly fill: string };
 }
 /** 2026-11-04 (Prompt 16, 4) — die Höhe der Säulen: ein Faktor auf die Stufe der Baza (die Verhältnisse bleiben). */
-export type WorldHeight = 'low' | 'mid' | 'high';
+type WorldHeight = 'low' | 'mid' | 'high';
 const HEIGHT_FACTOR: Readonly<Record<WorldHeight, number>> = { low: 0.5, mid: 1, high: 2 };
 
 /** Was jedes Thema auf der Karte zeigt (in der Reihenfolge von `WorldLayout.cells`). */
@@ -55,7 +55,6 @@ export interface WorldTopic {
   readonly band: LsBand;
   /** Die Farbe seines obersten Gebiets (0–7; −1 grau). */
   readonly subject: number;
-  readonly glow: boolean;
   /** 2026-11-04 (Prompt 15) — die mittlere Kenntnis seiner Karten (0–1, der Ring am Rand) und ein Wort zum Stand („umiesz"). */
   readonly share: number;
   readonly todo: string;
@@ -91,7 +90,7 @@ export function FlagIcon({ size = 12 }: { size?: number }) {
 
 /* -- Farben aus dem Stil (hell und dunkel) -------------------------------------------------------------------------- */
 
-interface Palette { readonly c: readonly number[][]; readonly cx: number[]; readonly light: number[]; readonly haze: number[]; readonly floor: number[]; readonly warm: number[]; readonly glow: number[]; readonly ink: number[]; readonly accent: number[]; readonly surface: number[]; readonly land: number[]; readonly ready: number[]; readonly goal: number[] }
+interface Palette { readonly c: readonly number[][]; readonly cx: number[]; readonly light: number[]; readonly haze: number[]; readonly floor: number[]; readonly warm: number[]; readonly ink: number[]; readonly accent: number[]; readonly surface: number[]; readonly land: number[]; readonly ready: number[]; readonly goal: number[] }
 function parseColour(v: string): number[] {
   const s = v.trim();
   if (s.startsWith('#')) {
@@ -115,7 +114,7 @@ function readPalette(el: Element): Palette {
   };
   const out: Palette = {
     c: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => get(`--cg-ls-c${i}`, '#8899aa')), cx: get('--cg-ls-cx', '#999999'), light: get('--cg-ls-light', '#ffffff'),
-    haze: get('--cg-ls-haze', '#f6f4ef'), floor: get('--cg-ls-floor', '#f3f0ea'), warm: get('--cg-ls-warm', '#f0a020'), glow: get('--cg-ls-glow', '#fff6c2'),
+    haze: get('--cg-ls-haze', '#f6f4ef'), floor: get('--cg-ls-floor', '#f3f0ea'), warm: get('--cg-ls-warm', '#f0a020'),
     ink: get('--wk-ink', '#222222'), accent: get('--wk-accent', '#7a5a2f'), surface: get('--wk-surface', '#ffffff'),
     land: get('--cg-ls-land', '#e0482a'), ready: get('--cg-ls-ready', '#ffe46b'),
     /* 2026-11-05 (Weg) — die Farbe des Ziels (Figur, Fahne): auch die springenden Punkte und der gezeichnete Weg. */
@@ -413,7 +412,6 @@ export function WorldMap({ world, topics, regionName, conquered, chosen, flash, 
     wenn sich Zoom, Winkel oder Daten ändern oder der Rand erreicht ist. So bleibt eine Baza mit 5 000 Themen flüssig.
   */
   const cache = useRef<{ canvas: HTMLCanvasElement; cam: WorldCam; sig: string; margin: number } | null>(null);
-  const lastChange = useRef(0);
   const idleRepaint = useRef(0);
   /* 2026-11-05 (Durchsicht) — das grosse Bild nur neu, wenn die Kamera ruht (nicht schon beim ersten Schritt einer Bewegung). */
   const rebuild = useRef(false);
@@ -438,14 +436,12 @@ export function WorldMap({ world, topics, regionName, conquered, chosen, flash, 
       grosse mit Rand neu zu zeichnen kostete je Schritt das Vierfache); ruht die Kamera, wird das grosse wieder gebaut.
     */
     if (c !== null && c.sig !== sig && !rebuild.current) {
-      lastChange.current = performance.now();
       draw(ctx, dpr);
       if (idleRepaint.current !== 0) window.clearTimeout(idleRepaint.current);
-      idleRepaint.current = window.setTimeout(() => { idleRepaint.current = 0; lastChange.current = 0; rebuild.current = true; paintRef.current(); }, 280);
+      idleRepaint.current = window.setTimeout(() => { idleRepaint.current = 0; rebuild.current = true; paintRef.current(); }, 280);
       return;
     }
     rebuild.current = false;
-    if (c === null || c.sig !== sig) lastChange.current = performance.now();
     if (c !== null && c.sig === sig) {
       const [ox, oy] = toScreen(proj, c.cam.cx, c.cam.cy);
       dx = ox - width / 2; dy = oy - height / 2;
@@ -482,10 +478,11 @@ export function WorldMap({ world, topics, regionName, conquered, chosen, flash, 
     2026-11-04 (Prompt 15, 4/4c) — WAS IN DEN KACHELN STEHT, gezeichnet mit ihrer Säule (`draw`): eine Säule davor deckt es zu.
     Gemessen wird einmal je Thema, Grösse und Ebene.
   */
-  const fontFamily = useRef('');
-  const fontCap = useRef(16);
+  /* Die Schrift der Seite (Grösse), einmal gelesen, sobald zum ersten Mal Namen in den Kacheln stehen; 0: noch nicht. */
+  const fontCap = useRef(0);
   const fitCache = useRef(new Map<string, ReturnType<typeof fitInfo>>());
-  useEffect(() => { fitCache.current.clear(); }, [topics]);
+  /* Vor dem Zeichnen (`paint` unten ist auch ein Layout-Effekt) — sonst stünde ein umbenanntes Thema ein Bild lang mit altem Namen da. */
+  useLayoutEffect(() => { fitCache.current.clear(); }, [topics]);
   /* Die Farbe jedes Themas: der Ton seines obersten Gebiets; im Gebiet, das das Bild füllt, je Teilgebiet ein benachbarter Ton. */
   const colourOf = useMemo((): number[][] => {
     if (palette === null) return [];
@@ -527,6 +524,9 @@ export function WorldMap({ world, topics, regionName, conquered, chosen, flash, 
     playRef.current = null;
     if (A !== null) { cancelAnimationFrame(A.raf); A.finishFlights?.(); }
     skipOff.current?.();
+    /* Zeitgeber, die nach dem Gehen nichts mehr zu zeichnen oder zu messen haben. */
+    if (idleRepaint.current !== 0) window.clearTimeout(idleRepaint.current);
+    if (measureSoon.current !== 0) window.clearTimeout(measureSoon.current);
   }, []);
 
   /** Die Schirm-Lage jeder Säule (Mitte der Oberseite) — für Klicks und Namen. */
@@ -1253,11 +1253,11 @@ export function WorldMap({ world, topics, regionName, conquered, chosen, flash, 
     const textOn = palette !== null && px >= NAME_PX && cam.fore >= INFO_FORE && !far;
     const deep = textOn && px >= detailPx(width, height, cam.fore) * 0.98;
     /* Die normale serifenlose Schrift (nicht die der Überschriften), nie grösser als die Schrift der Seite. */
-    if (textOn && fontFamily.current === '') { fontFamily.current = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'; try { fontCap.current = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; } catch { fontCap.current = 16; } }
+    if (textOn && fontCap.current === 0) { try { fontCap.current = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; } catch { fontCap.current = 16; } }
     const ang = (infoAngle(cam.rot) * Math.PI) / 180;
     const ca = Math.cos(ang); const sa = Math.sin(ang);
     const textR = p.s * 0.42;
-    const measure = (text: string, size: number, bold: boolean) => { ctx.font = `${bold ? '600 ' : ''}${size}px ${fontFamily.current}`; return ctx.measureText(text).width; };
+    const measure = (text: string, size: number, bold: boolean) => { ctx.font = `${bold ? '600 ' : ''}${size}px ${INFO_FONT}`; return ctx.measureText(text).width; };
     let drawnText = 0; let insideText = 0; let hiddenText = 0; let rings = 0; let portalSigns = 0;
     /*
       2026-11-04 (Prompt 16, 1; vom Nutzer) — DAS HAUS hat ein eigenes Feld in der Mitte (kein Thema darauf): eine flache helle
@@ -1383,7 +1383,7 @@ export function WorldMap({ world, topics, regionName, conquered, chosen, flash, 
         ctx.setTransform(dpr * ca, dpr * sa * cam.fore, -dpr * sa, dpr * ca * cam.fore, x * dpr, top * dpr);
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         for (const l of fit.lines) {
-          ctx.font = `${l.bold ? '600 ' : ''}${l.size}px ${fontFamily.current}`;
+          ctx.font = `${l.bold ? '600 ' : ''}${l.size}px ${INFO_FONT}`;
           ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.strokeStyle = css(P.surface, 0.42); ctx.strokeText(l.text, 0, l.y);
           ctx.fillStyle = css(P.ink); ctx.fillText(l.text, 0, l.y);
         }
@@ -1500,7 +1500,7 @@ export function WorldMap({ world, topics, regionName, conquered, chosen, flash, 
   const homeTap = useRef<number | null>(null);
   const tapOverlay = (x: number, y: number): boolean => {
     for (const p of [...shownPieces].reverse()) {
-      const [px0, py0] = p.region !== null ? (() => { const r = world.regions.get(p.region!); return r === undefined ? placeOf(p.t) : toScreen(proj, r.x, r.y); })() : placeOf(p.t);
+      const [px0, py0] = pieceAt(p);
       /* 2026-11-05 (Durchsicht) — eine Figur hinter einer Säule (nur ein Punkt zu sehen) fängt keinen Tipp. */
       if (p.region === null && coverAt(p.t, px0, py0, proj, screen) !== null) continue;
       if (Math.abs(x - px0) <= pieceH * 0.42 && y >= py0 - pieceH * 1.05 && y <= py0 + pieceH * 0.2) {
@@ -1555,13 +1555,16 @@ export function WorldMap({ world, topics, regionName, conquered, chosen, flash, 
     }
     setCam(cam2);
   };
+  /* Der Hörer bleibt derselbe (sonst käme er bei jedem Bild ab und wieder an); er ruft den neuesten Körper. */
+  const onWheel = useRef<(e: WheelEvent) => void>();
+  onWheel.current = (e) => { e.preventDefault(); stop(); const [x, y] = local(e); zoomAt(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0016)), x, y); };
   useEffect(() => {
     const el = canvas.current;
     if (el === null) return undefined;
-    const wheel = (e: WheelEvent) => { e.preventDefault(); stop(); const [x, y] = local(e); zoomAt(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0016)), x, y); };
+    const wheel = (e: WheelEvent) => onWheel.current?.(e);
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
-  });
+  }, []);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const drag = useRef<{ x: number; y: number; cam: WorldCam; moved: boolean; orbit: boolean; turned: number; vx: number; vy: number; t: number; two: { d: number; mx: number; my: number; s: number; fore: number; ang: number; rot: number } | null } | null>(null);
   const down = (e: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -1586,8 +1589,6 @@ export function WorldMap({ world, topics, regionName, conquered, chosen, flash, 
       const t = hit(x, y);
       setHoverTopic(px >= PICK_PX ? t : null);
       setHoverRegion(t === null || px >= PICK_PX ? null : regionOfTopicNow(t));
-      pointerAt.current = [x, y];
-      if (tip.current !== null) { tip.current.style.left = `${Math.round(x)}px`; tip.current.style.top = `${Math.round(y - 16)}px`; }
       return;
     }
     if (!pointers.current.has(e.pointerId) || drag.current === null) return;
@@ -1737,10 +1738,8 @@ export function WorldMap({ world, topics, regionName, conquered, chosen, flash, 
     const list: LabelCandidate[] = [];
     /* Nah steht alles in den Kacheln: dann keine Namen der Gebiete darüber. */
     for (const r of px >= NAME_PX && !far ? [] : world.regions.values()) {
-      const d = 2 * r.radius * cam.s;
       const parent = r.parent === null ? null : world.regions.get(r.parent) ?? null;
       const alpha = (depthOfRegion.get(r.key) ?? 0) === levelNow ? 1 : 0;
-      void d;
       if (alpha <= 0.02) continue;
       const [x, y] = toScreen(proj, r.x, r.y);
       const text = regionName(r.key);
@@ -1783,7 +1782,7 @@ export function WorldMap({ world, topics, regionName, conquered, chosen, flash, 
   const walks = useRef(new Map<number, { readonly from: number; readonly at: number; readonly ms: number }>());
   const goalNow = pieces.find((p) => p.kind === 'goal')?.t ?? null;
   const goalSeen = useRef<number | null>(goalNow);
-  const [walkTick, setWalkTick] = useState(0);
+  const [, setWalkTick] = useState(0);
   useEffect(() => {
     const was = goalSeen.current;
     goalSeen.current = goalNow;
@@ -1808,6 +1807,11 @@ export function WorldMap({ world, topics, regionName, conquered, chosen, flash, 
     }
     return [screen[t * 3], screen[t * 3 + 1]];
   };
+  /* Wo eine Figur steht: fern mehrere in einem Gebiet auf dessen Mitte, sonst auf ihrem Feld. */
+  const pieceAt = (p: { readonly t: number; readonly region: string | null }): [number, number] => {
+    const r = p.region === null ? undefined : world.regions.get(p.region);
+    return r === undefined ? placeOf(p.t) : toScreen(proj, r.x, r.y);
+  };
   const pieceH = Math.max(14, Math.min(34, px * 0.45));
   const shownPieces = useMemo(() => {
     if (px >= 18) return pieces.map((p) => ({ key: `${p.kind}:${p.t}`, kind: p.kind, t: p.t, region: null as string | null, count: 1 }));
@@ -1822,7 +1826,6 @@ export function WorldMap({ world, topics, regionName, conquered, chosen, flash, 
     return [...groups.entries()].map(([k, g]) => ({ key: k, kind: g.kind, t: g.t, region: g.count > 1 ? (world.chain[g.t]?.[0] ?? null) : null, count: g.count }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pieces, px >= 18, world]);
-  void walkTick;
   const tip = useRef<HTMLDivElement | null>(null);
   /* Wo der Zeiger zuletzt war (der Hinweis erscheint dort, auch wenn er erst nach dem Zeigen entsteht). */
   const pointerAt = useRef<[number, number]>([0, 0]);
@@ -1888,13 +1891,13 @@ export function WorldMap({ world, topics, regionName, conquered, chosen, flash, 
           })}
           {shownPieces.map((p) => {
             if (p.t < 0 || p.t >= n) return null;
-            const [x, y] = p.region !== null ? (() => { const r = world.regions.get(p.region!); return r === undefined ? placeOf(p.t) : toScreen(proj, r.x, r.y); })() : placeOf(p.t);
+            const [x, y] = pieceAt(p);
             if (x < -40 || x > width + 40 || y < -40 || y > height + 60) return null;
             /* 2026-11-04 (Prompt 15, 4c) — eine Säule davor verdeckt die Figur: nur ein kleines Zeichen an ihrer Oberkante. */
             const hidden = p.region === null ? coverAt(p.t, x, y, proj, screen) : null;
             if (hidden !== null) return <circle key={p.key} className="cg-wm-piece-behind" cx={x} cy={hidden} r={3.2} data-wm-piece-behind={p.t} />;
             return (
-              <g key={p.key} transform={`translate(${x.toFixed(1)},${(y + (p.kind === 'goal' && goalFlag === p.t ? 0 : 0)).toFixed(1)})`} className="cg-wm-hit" data-wm-piece={p.kind} data-wm-piece-t={p.t} data-wm-piece-count={p.count}
+              <g key={p.key} transform={`translate(${x.toFixed(1)},${y.toFixed(1)})`} className="cg-wm-hit" data-wm-piece={p.kind} data-wm-piece-t={p.t} data-wm-piece-count={p.count}
                 aria-label={p.region !== null ? T.piecesHere(p.count, regionName(p.region)) : T.pieceLabel(topics[p.t]?.label ?? '')}
                 >
                 <PieceIcon kind={p.kind} h={pieceH} count={p.count} />
@@ -2137,7 +2140,9 @@ function houseIcon(ctx: CanvasRenderingContext2D, hs: number, P: Palette): void 
   ctx.strokeStyle = css(P.ink, 0.8); ctx.stroke();
 }
 
+/** Die normale serifenlose Schrift der Namen in den Kacheln (nicht die der Überschriften). */
+const INFO_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+
 /** Die Teilgebiete eines Gebiets, in das man hineinzoomt: je Farbklasse ein benachbarter Ton (15–25° auseinander). */
 const SHADE_SHIFT: readonly number[] = [0, 20, -20, 40];
 
-export type { Projection };

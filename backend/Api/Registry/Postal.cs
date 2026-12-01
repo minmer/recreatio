@@ -379,7 +379,7 @@ public static partial class Postal
             if (wrong is not null) { await Fail(ctx, StatusCodes.Status400BadRequest, $"Adres {i + 1}: {wrong}"); return; }
             if (places[i].PlaceId is not null && !Guid.TryParse(places[i].PlaceId, out _))
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, $"Adres {i + 1}: nieczytelna kennung.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, $"Adres {i + 1}: nieczytelny identyfikator.");
                 return;
             }
         }
@@ -518,7 +518,7 @@ public static partial class Postal
 
         if (!Guid.TryParse(body.AreaId, out var areaId) || (body.PlaceId is not null && body.PlaceId.Length > 0 && !Guid.TryParse(body.PlaceId, out _)))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
             return;
         }
 

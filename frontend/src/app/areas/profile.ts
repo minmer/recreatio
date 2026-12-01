@@ -116,7 +116,7 @@ export interface CardText {
 }
 
 /** Das Etikett nennt den Bereich des PROFILS — gleich, unter welchem Schlüssel sie liegt: umziehen ändert es nicht. */
-export const cardAad = (profileAreaId: string) => aad('area', 'profile', profileAreaId, Field.AreaProfileCard, 1);
+const cardAad = (profileAreaId: string) => aad('area', 'profile', profileAreaId, Field.AreaProfileCard, 1);
 
 /** Die Wizytówka versiegeln — unter dem neuesten Schlüssel des Bereichs, in dem sie veröffentlicht wird. */
 export async function sealCard(ring: Ring, profileAreaId: string, cardAreaId: string, text: CardText): Promise<SealedCard> {
@@ -202,7 +202,7 @@ export const saveImportKeys = (
 
 /* -- Öffentlich ------------------------------------------------------------------- */
 
-export interface PublicProfile {
+interface PublicProfile {
   readonly areaId: string;
   readonly kind: ProfileKind;
   readonly category: string | null;

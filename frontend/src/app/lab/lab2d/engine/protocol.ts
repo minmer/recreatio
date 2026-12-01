@@ -10,7 +10,7 @@
 import type { ClipEngine, ClipInfo } from '../clip/clip';
 import type { FrameBuffers, Overlay } from '../render/frame';
 import type { Walls } from '../render/glRenderer';
-import type { View } from '../render/view';
+import type { View } from '../../labViewBox';
 import type { EngineStats, ProbeInfo } from './engine';
 import type { ExtremeEvent } from './extremes';
 import type { ObjectPatch, ObjectView } from './objects';
@@ -119,7 +119,7 @@ export interface ChartSample {
 
 /** Die gewählte Blase für die Ansicht „Blase“: Zustand und Kräfte (N). */
 /** Was aus der gewählten Blase wurde: lebt (null), geplatzt, vergangen (kondensiert), in eine andere aufgegangen (die gezeigte ist die vereinigte). */
-export type BubbleFate = 'burst' | 'collapsed' | 'merged' | null;
+type BubbleFate = 'burst' | 'collapsed' | 'merged' | null;
 
 export type BubbleView = NonNullable<ProbeInfo['bubble']> & { readonly x: number; readonly y: number; readonly Tl: number; readonly fate: BubbleFate };
 

@@ -81,4 +81,3 @@ export function EditSeason({ data, onChange, disabled = false }: {
   );
 }
 
-export default EditSeason;

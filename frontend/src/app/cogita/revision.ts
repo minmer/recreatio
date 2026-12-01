@@ -42,13 +42,14 @@ import { pick, runSteps, STEP_WORDS, type SelectContext, type Step } from './sel
 import { t, texts } from '../core/i18n';
 import { orderByPlace } from './structure';
 import { reviewable, type ReviewScope } from './worldmap/wmState';
+import { isObject, str } from '../core/jsonKit';
 
 /* -- Was durch den Auswahlgraphen fliesst ----------------------------------------- */
 
 /** Bedingungen einer Karte: Alternativen (LUB — mehrere Wege), je eine Liste (I). Fehlt eine Karte: keine. */
 type Alternatives = readonly (readonly Condition[])[];
 
-export interface CardFlow {
+interface CardFlow {
   readonly cards: readonly Card[];
   /** 2026-10-30 — was „Filtr znajomości" den Karten mitgibt; es gilt im Lauf, Karte für Karte. */
   readonly when: ReadonlyMap<string, Alternatives>;
@@ -77,8 +78,6 @@ export interface RevisionContext {
   readonly spacing?: Spacing;
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const num = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 const lines = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => str(x).trim()).filter((x) => x !== '') : typeof v === 'string' ? v.split('\n').map((x) => x.trim()).filter((x) => x !== '') : []);
 
@@ -315,7 +314,7 @@ const UNION: Kind = {
 };
 
 export const MODES = ['random', 'once', 'levels', 'temporal'] as const;
-export type Mode = (typeof MODES)[number];
+type Mode = (typeof MODES)[number];
 
 export const MODE_LABEL: Record<Mode, string> = texts({
   random: 'cogitaEditRevision.modeLabel.random',
@@ -326,7 +325,7 @@ export const MODE_LABEL: Record<Mode, string> = texts({
 
 /** 2026-10-30 — w jakiej kolejności: stała lista, każda do wyjaśnienia uczącemu się. */
 export const ORDERS = ['general', 'text', 'date', 'random', 'given', 'due'] as const;
-export type Order = (typeof ORDERS)[number];
+type Order = (typeof ORDERS)[number];
 
 export const ORDER_LABEL: Record<Order, string> = texts({
   general: 'cogitaEditRevision.orderLabel.general',
@@ -343,7 +342,7 @@ export const ORDER_LABEL: Record<Order, string> = texts({
  * prüft so auch Themen, deren Kernfrage richtig war), dann streng die nächste.
  */
 export const PICKS = ['next', 'weighted', 'sample'] as const;
-export type PickMode = (typeof PICKS)[number];
+type PickMode = (typeof PICKS)[number];
 
 export const PICK_LABEL: Record<PickMode, string> = texts({
   next: 'cogitaEditRevision.pickLabel.next',
@@ -582,7 +581,7 @@ export async function planOf(raw: Graph, ctx: RevisionContext): Promise<{ plan: 
 /* -- Der Lauf ---------------------------------------------------------------------- */
 
 /** 2026-10-30 — WARUM DIESE KARTE: was der Lernende darüber lesen kann (`whyText`). */
-export interface Why {
+interface Why {
   /**
    * queue — die nächste der festen Folge; fresh — neu; again — in diesem Lauf eben falsch; 2026-11-01 nach den Bändern:
    * weak — do powtórki (ihre Zeit ist da); missed — zuletzt (in einem früheren Lauf) falsch; forgotten — vergessen;
@@ -777,12 +776,6 @@ function weightOf(s: Internal, key: string, now: number): number {
 }
 
 /**
- * Die nächste Karte aus dem Stapel — nicht dieselbe wie eben, wenn es eine andere gibt. Bei „najpierw ogólne" kommen
- * NEUE Karten nur aus der niedrigsten Ebene, auf der im Stapel noch neue liegen; schon gefragte (was falsch war, was
- * sich verwischt) stehen daneben — sonst hielte eine allgemeine Karte, die nicht sitzen will, alles Freigegebene
- * dahinter für immer auf. Dann streng die nächste nach der Kolejność — oder zufällig, gewogen.
- */
-/**
  * 2026-11-04 (Prompt 10) — EIN PRZERYWNIK: bliebe nur die eben gefragte Karte, kommt zuerst eine gekonnte dazwischen —
  * vom selben Thema, sonst aus dem Plan, sonst irgendeine gekonnte. `null`: es gibt keine (dann eben dieselbe).
  */
@@ -798,6 +791,12 @@ function spacerFor(s: Internal, previous: string, now: number): string | null {
     ?? null;
 }
 
+/**
+ * Die nächste Karte aus dem Stapel — nicht dieselbe wie eben, wenn es eine andere gibt. Bei „najpierw ogólne" kommen
+ * NEUE Karten nur aus der niedrigsten Ebene, auf der im Stapel noch neue liegen; schon gefragte (was falsch war, was
+ * sich verwischt) stehen daneben — sonst hielte eine allgemeine Karte, die nicht sitzen will, alles Freigegebene
+ * dahinter für immer auf. Dann streng die nächste nach der Kolejność — oder zufällig, gewogen.
+ */
 function pickFrom(s: Internal, active: readonly string[], previous: string | null, now: number, rng: () => number): { key: string | null; among: number; spacer?: true } {
   if (active.length === 0) return { key: null, among: 0 };
   const others = active.filter((k) => k !== previous);
@@ -868,7 +867,10 @@ const seal = (s: Internal): Session => s;
 
 export function start(input: Start): Session {
   const graph = prerequisiteGraph(input.deps);
-  const all0 = input.plan.cards.filter((c, i, all) => all.findIndex((o) => o.key === c.key) === i);
+  /* Ohne doppelte Karten (die erste gilt) — mit einer Menge, nicht quadratisch: ein Plan kann Tausende Karten haben. */
+  const all0: Card[] = [];
+  const seen = new Set<string>();
+  for (const c of input.plan.cards) if (!seen.has(c.key)) { seen.add(c.key); all0.push(c); }
   /* 2026-11-05 (Prompt 23, C2) — eine Stichprobe je Thema (`pick: "sample"`), gezogen mit dem Zufall dieses Laufs. */
   const unique = input.plan.pick === 'sample' ? sampleByTopic(all0, input.plan.perTopic ?? 2, input.seed) : all0;
   const byKey = new Map<string, Card>();
@@ -913,14 +915,14 @@ export function start(input: Start): Session {
   return seal({ ...base, active, current: next.key, why: whyOf(base, next.key, next.among, input.now, false) });
 }
 
-export interface Answered {
+interface Answered {
   readonly session: Session;
   /** Was für die beantwortete Karte gespeichert wird (COGITA.md §7). */
   readonly snapshot: Snapshot | null;
 }
 
 /** 2026-11-01 — eine Antwort, die auf derselben Karte für eine andere Karte mitgegeben wurde (ein Paar einer langen Liste). */
-export interface AlsoAnswered {
+interface AlsoAnswered {
   readonly key: string;
   readonly correctness: number;
 }

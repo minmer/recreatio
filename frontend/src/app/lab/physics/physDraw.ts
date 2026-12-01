@@ -68,7 +68,7 @@ export class Trail {
   clear(): void { this.n = 0; this.last = -1; }
 }
 
-export interface DrawState {
+interface DrawState {
   readonly world: World;
   readonly cam: Camera;
   readonly dpr: number;
@@ -536,7 +536,7 @@ const fmt = (v: number, d: number) => v.toFixed(d).replace('.', ',');
 const pseudo = (x: number) => { const s = Math.sin(x * 12.9898) * 43758.5453; return s - Math.floor(s); };
 
 /** Eine Farbe (#rrggbb) heller (+) oder dunkler (−). */
-export function shade(hex: string, f: number): string {
+function shade(hex: string, f: number): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (m === null) return hex;
   const n = Number.parseInt(m[1], 16);
@@ -545,7 +545,7 @@ export function shade(hex: string, f: number): string {
   return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
 }
 
-export function withAlpha(hex: string, a: number): string {
+function withAlpha(hex: string, a: number): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (m === null) return hex;
   const n = Number.parseInt(m[1], 16);

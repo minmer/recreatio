@@ -154,20 +154,20 @@ export function runJob(job: number, V: Views, P: Float64Array, from: number, to:
 /* -- Stoffzahlen der Kräfte (aus der Datenbank, in jedem Faden gleich berechnet) ------------------------------ */
 
 /** Form des Kohäsionskerns (Akinci et al. 2013), ohne Normierung (m⁶); kurz abstossend, dann anziehend. */
-export function cohesionShape(r: number, h: number): number {
+function cohesionShape(r: number, h: number): number {
   if (r >= h || r <= 0) return 0;
   const a = (h - r) * (h - r) * (h - r) * r * r * r;
   return 2 * r > h ? a : 2 * a - (h * h * h * h * h * h) / 64;
 }
 
 /** Form des Adhäsionskerns (Akinci et al. 2013), ohne Normierung; nur zwischen h/2 und h. */
-export function adhesionShape(r: number, h: number): number {
+function adhesionShape(r: number, h: number): number {
   if (r >= h || 2 * r <= h) return 0;
   return Math.pow(Math.max(0, (-4 * r * r) / h + 6 * r - 2 * h), 0.25);
 }
 
 /** ∫₀ʰ f(r)·r³ dr (Simpson) — aus ihm folgen die Beiwerte aus Oberflächenspannung und Randwinkel. */
-export function moment3(f: (r: number, h: number) => number, h: number): number {
+function moment3(f: (r: number, h: number) => number, h: number): number {
   const n = 2000;
   const d = h / n;
   let sum = 0;
@@ -180,8 +180,8 @@ export function moment3(f: (r: number, h: number) => number, h: number): number 
 }
 
 /** Oberflächenspannung je Stoff (N/m, 0: keine) und Randwinkel je Werkstoff (rad, −1: keiner). */
-export const SIGMA = Float64Array.from(SPECIES, (s) => s.surfaceTension?.v ?? 0);
-export const CONTACT = Float64Array.from(SPECIES, (s) => (s.surface !== undefined ? (s.surface.contactAngle.v * Math.PI) / 180 : -1));
+const SIGMA = Float64Array.from(SPECIES, (s) => s.surfaceTension?.v ?? 0);
+const CONTACT = Float64Array.from(SPECIES, (s) => (s.surface !== undefined ? (s.surface.contactAngle.v * Math.PI) / 180 : -1));
 
 /* -- Kerne --------------------------------------------------------------------------------------------------- */
 

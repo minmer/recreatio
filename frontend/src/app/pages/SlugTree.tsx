@@ -272,9 +272,9 @@ function Row({ node, depth, desk, names, ring, areas, editing, dragging, over, a
         {page !== null && (
           <span className="wk-badge">
             {(page.accessAreaIds ?? []).length > 0
-              ? t('${K}accessOnly', { areas: (page.accessAreaIds ?? []).map((id) => areas.some((a) => a.areaId === id) ? areaPath(areas, id).short : t('${K}area')).join(', ') })
-              : t('${K}public')}
-            {page.seal != null ? t('${K}sealedTag') : ''}
+              ? t('pagesAddresses.tree.accessOnly', { areas: (page.accessAreaIds ?? []).map((id) => areas.some((a) => a.areaId === id) ? areaPath(areas, id).short : t('pagesAddresses.tree.area')).join(', ') })
+              : t('pagesAddresses.tree.public')}
+            {page.seal != null ? t('pagesAddresses.tree.sealedTag') : ''}
           </span>
         )}
       </span>
@@ -303,8 +303,6 @@ function Row({ node, depth, desk, names, ring, areas, editing, dragging, over, a
     </div>
   );
 }
-
-/* -- Namen ----------------------------------------------------------------- */
 
 /* -- Wer die Seite öffnen darf ----------------------------------------------- */
 
@@ -339,6 +337,7 @@ function Visibility({ page, areas, ring, busy, onAct }: {
 
   /* Ein Bereich, der gebunden ist, den ich aber nicht (mehr) sehe, bleibt stehen. */
   const unseen = now.filter((id) => !areas.some((a) => a.areaId === id));
+  const seenChosen = chosen.filter((id) => areas.some((a) => a.areaId === id));
 
   return (
     <fieldset className="wk-field wk-access-pick">
@@ -358,11 +357,11 @@ function Visibility({ page, areas, ring, busy, onAct }: {
       {restricted && (
         <div className="wk-access-areas">
           {/* DER GANZE BAUM (AreaPickMany): „Kandydaci" gibt es in der Firmung und in der Erstkommunion — eingerückt, wie sie ineinander liegen. */}
-          <AreaPickMany label={t('pagesAddresses.tree.areasLabel')} areas={areas} only={areas.filter((a) => a.personal !== true)} value={chosen.filter((id) => areas.some((a) => a.areaId === id))}
+          <AreaPickMany label={t('pagesAddresses.tree.areasLabel')} areas={areas} only={areas.filter((a) => a.personal !== true)} value={seenChosen}
             onChange={(next) => { if (!busy) setChosen([...next, ...chosen.filter((id) => !areas.some((a) => a.areaId === id))]); }} />
-          {chosen.filter((id) => areas.some((a) => a.areaId === id)).length > 0 && (
+          {seenChosen.length > 0 && (
             <span className="wk-hint">
-              {t('pagesAddresses.tree.chosen', { areas: chosen.filter((id) => areas.some((a) => a.areaId === id)).map((id) => areaPath(areas, id).full).join(' · ') })}
+              {t('pagesAddresses.tree.chosen', { areas: seenChosen.map((id) => areaPath(areas, id).full).join(' · ') })}
             </span>
           )}
           {unseen.map((id) => (
@@ -614,4 +613,3 @@ function AddChild({ parent, desk, names, busy, onAct }: {
   );
 }
 
-export default SlugTree;

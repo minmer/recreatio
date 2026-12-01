@@ -84,7 +84,7 @@ export async function bundle() {
       jsx: 'automatic', minify: true, legalComments: 'none', charset: 'utf8',
       loader: { '.svg': 'empty', '.png': 'empty', '.woff2': 'empty' },
       /* Gestalt braucht die Prüfung nicht: jede .css ist leer — auch eine, die (noch) fehlt. */
-      plugins: [{ name: 'no-css', setup(b) { b.onResolve({ filter: /.css$/ }, (a) => ({ path: a.path, namespace: 'no-css' })); b.onLoad({ filter: /.*/, namespace: 'no-css' }, () => ({ contents: '', loader: 'js' })); } }],
+      plugins: [{ name: 'no-css', setup(b) { b.onResolve({ filter: /\.css$/ }, (a) => ({ path: a.path, namespace: 'no-css' })); b.onLoad({ filter: /.*/, namespace: 'no-css' }, () => ({ contents: '', loader: 'js' })); } }],
       define: { 'import.meta.env': JSON.stringify({ DEV: false, PROD: true, VITE_APP_API: '' }), 'process.env.NODE_ENV': '"production"' }
     });
     const js = `/* 2026-11-22 — erzeugt von frontend/scripts/import-check-bundle.mjs aus src/app/importCheck/server.ts; nicht von Hand ändern. */\n${result.outputFiles[0].text}`;

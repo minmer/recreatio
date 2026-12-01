@@ -18,7 +18,7 @@ import { t } from '../core/i18n';
 
 /* -- Die nächste Lektion ------------------------------------------------------------------------------------------- */
 
-export interface DocLike {
+interface DocLike {
   readonly id: string;
   readonly data: Readonly<Record<string, unknown>>;
 }
@@ -122,7 +122,7 @@ export function dayAdd(start: number, n: number): number {
   return d.getTime();
 }
 
-export interface DayGoal {
+interface DayGoal {
   /** Beginn des Tages (Ortszeit). */
   readonly day: number;
   /** Wie viele verschiedene Karten an dem Tag beantwortet wurden. */
@@ -130,7 +130,7 @@ export interface DayGoal {
   readonly met: boolean;
 }
 
-export interface GoalState {
+interface GoalState {
   readonly goal: number;
   readonly today: number;
   /** Tage hintereinander mit erreichtem Ziel, bis heute — ist heute noch nicht so weit, bis gestern. */

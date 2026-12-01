@@ -42,7 +42,7 @@ function nativeDetector(): Promise<NativeDetector | null> {
 }
 
 /** Grauwerte eines Bildes, ein Byte je Punkt — was ZXing liest. */
-export function grayOf(rgba: Uint8ClampedArray, width: number, height: number): Uint8ClampedArray {
+function grayOf(rgba: Uint8ClampedArray, width: number, height: number): Uint8ClampedArray {
   const out = new Uint8ClampedArray(width * height);
   for (let i = 0, j = 0; j < out.length; i += 4, j += 1) out[j] = (rgba[i]! * 299 + rgba[i + 1]! * 587 + rgba[i + 2]! * 114) / 1000;
   return out;

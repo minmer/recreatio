@@ -60,10 +60,10 @@ import { hSaltIn, NACL, saltDiffusivity } from './solution';
 import { GAS, LIQUID } from './units';
 
 /** Dehnung der Strömung, ab der sie als Rühren zählt (1/s): darunter liegt das Rauschen einer ruhenden Flüssigkeit. */
-export const STIR_FLOOR = 0.02;
+const STIR_FLOOR = 0.02;
 
 /** Die Lambertsche W-Funktion (Hauptzweig) für x ≥ 0: w e^w = x — Halley ab einer Näherung, vier Schritte. */
-export function lambertW(x: number): number {
+function lambertW(x: number): number {
   if (!(x > 1e-8)) return x > 0 ? x : 0;
   const l = Math.log(1 + x);
   let w = x < 1 ? x * (1 - x / (1 + x)) : l * (1 - Math.log(1 + l) / (2 + l));
@@ -86,7 +86,7 @@ export function stirFactor(lambda: number, tau: number): number {
 }
 
 /** Die Dehnung λ der Flüssigkeit in Zelle (i, j): der positive Eigenwert des spurfreien Verzerrungstensors aus den Flächengeschwindigkeiten (1/s). */
-export function strainAt(g: Grid, i: number, j: number): number {
+function strainAt(g: Grid, i: number, j: number): number {
   const { nx, ny, dx, ul, vl } = g;
   const nu = nx + 1;
   const uc = (a: number, b: number): number => 0.5 * (ul[a + b * nu] + ul[a + 1 + b * nu]);

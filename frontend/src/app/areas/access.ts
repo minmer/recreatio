@@ -15,7 +15,7 @@
 import { I, O, S, type Canon } from '../core/canonical';
 import { call } from '../core/session';
 
-export type Capability = 'read' | 'write' | 'admin' | 'certify';
+type Capability = 'read' | 'write' | 'admin' | 'certify';
 
 /**
  * Worauf ein Zertifikat gilt — dieselben Wörter wie `Capabilities.ScopeText`
@@ -26,7 +26,7 @@ export type Capability = 'read' | 'write' | 'admin' | 'certify';
  * sondern beim Prüfen — mit „Podpis się nie zgadza" und ohne jeden Hinweis
  * darauf, dass ein Wort schuld ist.
  */
-export type ScopeKind = 'area' | 'body' | 'slug';
+type ScopeKind = 'area' | 'body' | 'slug';
 
 /**
  * Die kanonische Form eines Zertifikats — Feld für Feld wie
@@ -65,6 +65,10 @@ export const certificateValue = (c: {
   subjectRoleId: S(c.subjectRoleId)
 });
 
+/** 2026-11-05 — eine Adresse, die ich führe, einer anderen eigenen Rolle geben (`POST /workspace/slug/owner`). */
+export const giveAddress = (path: string, roleId: string): Promise<{ path: string; roleId: string }> =>
+  call<{ path: string; roleId: string }>('/workspace/slug/owner', { method: 'POST', body: JSON.stringify({ path, roleId }) });
+
 /**
  * Eine Unterseite öffnen.
  *
@@ -72,10 +76,6 @@ export const certificateValue = (c: {
  * Geheimnis, das man sich selbst schickt, ist Umstand ohne Gewinn. Die Rolle
  * muss eine eigene sein; fremden Rollen gibt man Zugang mit einem Zertifikat.
  */
-/** 2026-11-05 — eine Adresse, die ich führe, einer anderen eigenen Rolle geben (`POST /workspace/slug/owner`). */
-export const giveAddress = (path: string, roleId: string): Promise<{ path: string; roleId: string }> =>
-  call<{ path: string; roleId: string }>('/workspace/slug/owner', { method: 'POST', body: JSON.stringify({ path, roleId }) });
-
 export const openSubpage = (
   path: string, roleId: string, note?: string
 ): Promise<{ path: string; roleId: string; claimedAt: string }> =>

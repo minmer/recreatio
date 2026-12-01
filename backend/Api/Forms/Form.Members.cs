@@ -298,9 +298,9 @@ public static partial class Form
             return;
         }
 
+        var mine = await Workspace.RolesOfAsync(connection, who.Value.AccountId, ctx.RequestAborted);
         if (roles.Count > 0)
         {
-            var mine = await Workspace.RolesOfAsync(connection, who.Value.AccountId, ctx.RequestAborted);
             foreach (var role in roles)
             {
                 var found = mine.FirstOrDefault(r => r.Id == role);
@@ -327,8 +327,7 @@ public static partial class Form
             return;
         }
 
-        var by = (await Workspace.RolesOfAsync(connection, who.Value.AccountId, ctx.RequestAborted))
-            .Where(r => r.Kind == "person").Select(r => (Guid?)r.Id).FirstOrDefault();
+        var by = mine.Where(r => r.Kind == "person").Select(r => (Guid?)r.Id).FirstOrDefault();
         var now = DateTimeOffset.UtcNow;
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);

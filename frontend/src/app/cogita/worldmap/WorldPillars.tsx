@@ -18,12 +18,13 @@ import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
 
 import type { T } from '../../core/i18n';
 import { useMotion } from '../../ui/motion';
-import { placeLabels, type LabelCandidate, type WorldCam } from '../worldView';
+import type { WorldCam } from '../worldView';
 import { mix, rgbCss, type Rgb } from './wmColors';
 import type { LockSymbol } from './wmConditions';
-import { nameCovered, pickAt, pickGrid, type DrawnPillar, type PickGrid } from './wmPick';
+import { pickAt, pickGrid, type DrawnPillar, type PickGrid } from './wmPick';
 import { depth, fitView, FORE_HIGH, FORE_LOW, maxZoom, stageHeightFor, toGrd, toScr, viewOf, zoomAnchor, type View } from './wmCamera';
 import { BEACH, islandOf } from './wmIsland';
+import { fnv1a } from './wmLayout';
 import { greyPlace, type RouteFocus } from './wmFocus';
 import { dueLevel, laneOn, laneStroke, nameOnTop, type LaneStroke, type Scene, type ScenePlace, type SceneLane } from './wmScene';
 import { pillarHeight } from './wmState';
@@ -32,16 +33,14 @@ import { hourOf, keepLight, keptLight, mapPalette, MAP_LIGHTS, type MapLight, ty
 import { clamp01, DOT_OF, easeInOut, FLASH_MS, PTS_MS, scheduleOf, type PlaySchedule, type WorldPlayback } from './wmViews';
 import { zoomFor, type SharedCam } from '../follow/followModel';
 
-export { FORE_HIGH, FORE_LOW } from './wmCamera';
 const FORE_FIRST = Math.sin((50 * Math.PI) / 180);
 /** Ab diesem Zoom (Bildpunkte je Einheit) sind Vertiefungen zu sehen. */
 const DEEP_FROM = 0.32;
 /** Die Namen: Schrift und grösste Breite (Bildpunkte; länger: gekürzt mit „…"). */
 const NAME_FONT = '600 12px system-ui, sans-serif';
-export const NAME_MAX = 200;
 
 /** Ein Text, gekürzt auf eine Breite (gemessen). */
-export function fitText(ctx: Pick<CanvasRenderingContext2D, 'measureText'>, text: string, max: number): string {
+function fitText(ctx: Pick<CanvasRenderingContext2D, 'measureText'>, text: string, max: number): string {
   if (ctx.measureText(text).width <= max) return text;
   let lo = 0, hi = text.length;
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (ctx.measureText(`${text.slice(0, mid).trimEnd()}…`).width <= max) lo = mid; else hi = mid - 1; }
@@ -63,7 +62,7 @@ const LOCKS_FROM = 0.9;
  * 2026-11-10 — DIE SCHEIBEN unter einem Turm: jede gleich hoch (Einheiten); höchstens so viele gezeichnet. Streifen ab so vielen
  * Bildpunkten je Scheibe, ihre Namen ab so vielen.
  */
-export const DISC_H = 7;
+const DISC_H = 7;
 const DISC_MAX = 40;
 const DISC_STRIPE_PX = 3;
 const DISC_NAME_PX = 11;
@@ -188,7 +187,7 @@ export type PlayEvent =
   | { readonly kind: 'conquered'; readonly id: number; readonly places: readonly string[] }
   | { readonly kind: 'end'; readonly id: number; readonly skipped: boolean };
 
-export interface PillarsProps {
+interface PillarsProps {
   readonly scene: Scene;
   /** Breite der gezeichneten Säulen (0,4–1 des vollen Radius) — nur neu zeichnen. */
   readonly pillarWidth: number;
@@ -218,14 +217,14 @@ export interface PillarsProps {
   /** 2026-11-10 — direkt unter dem Bild der Karte (der Weg Schritt für Schritt): die Karte bleibt ganz zu sehen. */
   readonly under?: React.ReactNode;
   /**
-   * 2026-11-14 (Eigentümer: „über dem Turm fliegt ein Knopf: Start") — ein Knopf über dem Ort des jetzigen Schrittes (`marks.start`,
-   * sonst das Ziel); er folgt der Kamera (in jedem Bild gesetzt, ohne React). null: keiner.
-   */
-  /**
    * 2026-11-14 (Eigentümer: „einfacher — nur die zwei Möglichkeiten als Knöpfe über dem Turm") — Knöpfe über einem Turm (folgen der
    * Kamera wie `startAction`); `line`: umrandet.
    */
   readonly towerActions?: { readonly place: string; readonly kind?: 'place' | 'section' | 'sign'; readonly buttons: readonly TowerButton[] } | null;
+  /**
+   * 2026-11-14 (Eigentümer: „über dem Turm fliegt ein Knopf: Start") — ein Knopf über dem Ort des jetzigen Schrittes (`marks.start`,
+   * sonst das Ziel); er folgt der Kamera (in jedem Bild gesetzt, ohne React). null: keiner.
+   */
   readonly startAction?: { readonly label: string; readonly onClick: () => void; /** 2026-11-14 (Eigentümer) — wo der nächste Schritt liegt: sein Turm oder die Mitte seiner Spur (nicht das Ziel). */ readonly at: { readonly kind: 'place' | 'section'; readonly id: string } } | null;
   readonly compact?: boolean;
   /** Vollbild: die Bühne nimmt das ganze Fenster (keine eigene Höhe). */
@@ -276,7 +275,7 @@ export interface PillarsProps {
   readonly following?: boolean;
 }
 
-export interface MapSign {
+interface MapSign {
   readonly key: string; readonly x: number; readonly y: number; readonly paths: readonly string[]; readonly status: 'new' | 'going' | 'done';
   /** 2026-11-12 (Prompt 27) — ein Weg hier wartet auf die Wahl (alle Schritte gegangen, der Abschluss offen): kräftiger Strich in der Akzentfarbe. */
   readonly ready?: boolean;
@@ -456,7 +455,6 @@ function drawFlag(ctx: CanvasRenderingContext2D, x: number, y: number, pal: Pale
   ctx.restore();
 }
 
-/** Das Gabelzeichen an einem Umsteigeort, an dem man abbiegen kann (§8.3). */
 /** Ein fünfzackiger Stern (Schirmpunkte, deckend). */
 function drawStar(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string, edge: string): void {
   ctx.beginPath();
@@ -470,6 +468,7 @@ function drawStar(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
   ctx.strokeStyle = edge; ctx.lineWidth = 1; ctx.stroke();
 }
 
+/** Das Gabelzeichen an einem Umsteigeort, an dem man abbiegen kann (§8.3). */
 function drawFork(ctx: CanvasRenderingContext2D, x: number, y: number, pal: Palette): void {
   ctx.save();
   ctx.fillStyle = rgbCss(pal.surface);
@@ -640,18 +639,12 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   /* Der Boden: einmal je Stand, Breite, Farben und Ausschnitt gerastert. */
   const focusKey = useMemo(() => {
     if (focus === null) return '';
-    const text = [...focus.remaining, '|', ...focus.done, '|', ...focus.gates, '|', focus.current ?? ''].join(',');
-    let h = 0x811c9dc5;
-    for (let i = 0; i < text.length; i += 1) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-    return h.toString(36);
+    return fnv1a([...focus.remaining, '|', ...focus.done, '|', ...focus.gates, '|', focus.current ?? ''].join(',')).toString(36);
   }, [focus]);
   /* 2026-11-24 — die ausgeblendeten Abschnitte (beim Wählen für eine Klasse) zeichnet der Boden mit. */
   const hiddenKey = useMemo(() => {
     if (hiddenLanes == null || hiddenLanes.size === 0) return '';
-    const text = [...hiddenLanes].sort().join(',');
-    let h = 0x811c9dc5;
-    for (let i = 0; i < text.length; i += 1) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-    return h.toString(36);
+    return fnv1a([...hiddenLanes].sort().join(',')).toString(36);
   }, [hiddenLanes]);
   const stampOf = useMemo(() => `${scene.lanes.length}:${scene.places.length}:${pillarWidth.toFixed(3)}:${focusKey}:${hiddenKey}`, [scene, pillarWidth, focusKey, hiddenKey]);
   const strokeOf = (l: SceneLane, f: LaneFocus, shown?: ReadonlySet<string>): LaneStroke =>
@@ -900,7 +893,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     const drawn: DrawnPillar[] = [];
     /* 2026-11-12 (Eigentümer: „die Texte richtig verdeckt von dem, was davor steht") — je gezeichnete Säule ihre Tiefe (für Zeichen am Boden). */
     const drawnDepth: number[] = [];
-    const labels: (LabelCandidate & { readonly own: number })[] = [];
     /*
       Das Abspielen (`wmViews.ts`): je geändertem Ort Höhe, Sättigung, Stufe und Punkt zwischen vorher und jetzt; neue Stufen
       leuchten auf, ein eroberter Ort schickt einen Ring über den Boden. „ograniczone": nur ein kurzes Aufleuchten des Randes.
@@ -1179,7 +1171,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     canvas.dataset.wmDiscNames = String(discNames);
     canvas.dataset.wmDue = String(dueFlags);
     canvas.dataset.wmPlaced = String(placedRings);
-    /* Das Raster der gezeichneten Säulen (Treffen, verdeckte Namen; `wmPick.ts`). */
+    /* Das Raster der gezeichneten Säulen (Treffen; `wmPick.ts`). */
     const grid = pickGrid(drawn);
     gridRef.current = grid;
     /* Das Haus: ein Zeichen auf seiner Platte, „Start". */
@@ -1242,15 +1234,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         ctx.fillStyle = rgbCss(pal.lit); ctx.fillText(`+${n}`, d.x, y);
       }
     }
-    /* Namen: nie übereinander (die niedrigere Säule gewinnt) und nie hinter einer näheren Säule. */
-    const visible = labels.filter((l) => !nameCovered(grid, l.own, l.x, l.y, l.w));
-    const placed = placeLabels(visible, size.w, size.h);
+    /* Die Namen der Türme stehen in ihrer Oberseite (oben); die Schrift bleibt für das Folgende gesetzt. */
     ctx.font = NAME_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (const l of placed) {
-      if (!l.shown) continue;
-      ctx.lineWidth = 3; ctx.strokeStyle = rgbCss(pal.surface); ctx.strokeText(l.text, l.x, l.y);
-      ctx.fillStyle = rgbCss(pal.ink); ctx.fillText(l.text, l.x, l.y);
-    }
     /*
       2026-11-10 (Eigentümer: „die Beschreibung des Pfades gehört an den Pfad") — DER NAME AM PFAD: bei jedem Pfad, der Neues
       bringt (kräftig), und bei den gezeigten (Hover, gewählt, Fahrplan); entlang seiner Mitte, aufrecht lesbar, in der Farbe
@@ -1258,8 +1243,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     */
     {
       const shown = new Set(route ?? []);
-      const boxes: { x0: number; y0: number; x1: number; y1: number }[] = drawn.map((d) => ({ x0: d.x - d.rx - 2, y0: d.top - d.ry - 2, x1: d.x + d.rx + 2, y1: d.bottom + 2 }));
-      for (const l of placed) if (l.shown) boxes.push({ x0: l.x - l.w / 2, y0: l.y - 9, x1: l.x + l.w / 2, y1: l.y + 9 });
       const deepNow = v.s >= DEEP_FROM;
       /* Die gezeigten zuerst (sie gewinnen), dann die längsten. */
       const lenOf = (pts: readonly number[]) => { let s = 0; for (let i = 2; i < pts.length; i += 2) s += Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]); return s; };
@@ -1422,7 +1405,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
           if (loud) { ctx.strokeStyle = rgbCss(mix(col, pal.ink, 0.3)); ctx.lineWidth = 1.5; ctx.lineCap = 'round'; ctx.beginPath(); glyph(); ctx.stroke(); }
           else { haloStroke(ctx, pal.land, col, 1.5, glyph); stateMark(ctx, pal.land, col, x, y, r, st); }
         });
-        boxes.push({ x0: x - r - 2, y0: y - r - 2, x1: x + r + 2, y1: y + r + 2 });
         junctionCount += 1;
       }
       canvas.dataset.wmJunctions = String(junctionCount);
@@ -1557,7 +1539,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     canvas.dataset.wmFaint = (faint ?? []).join(' ');
     canvas.dataset.wmPlaying = play === null || play.t0 === Infinity ? '' : String(play.pb.id);
     canvas.dataset.wmHeld = play !== null && play.t0 === Infinity ? String(play.pb.id) : '';
-    canvas.dataset.wmCovered = String(labels.length - visible.length);
+    canvas.dataset.wmCovered = '0';
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [palette, size, scene, pillarWidth, heightScale, route, faint, chosen, marks, stampOf, t, lit, portals, goal, tasks, focus, hoverLane, signs, chosenSign, hoverMark, markStates, hiddenLanes]);
 
@@ -2028,7 +2010,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
 /** Der Rahmen einer Linie auf dem Schirm (mit Rand). */
 function boxOf(pts: readonly number[], pad: number): { x0: number; y0: number; x1: number; y1: number } {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (let i = 0; i < pts.length; i += 2) { x0 = Math.min(x0, pts[i]!); x1 = Math.max(x1, pts[i]!); y0 = Math.min(y0, pts[i + 1]!); y1 = Math.max(y1, pts[i + 1]!); }
+  for (let i = 0; i < pts.length; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); y0 = Math.min(y0, pts[i + 1]); y1 = Math.max(y1, pts[i + 1]); }
   return { x0: x0 - pad, y0: y0 - pad, x1: x1 + pad, y1: y1 + pad };
 }
 

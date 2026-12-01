@@ -234,7 +234,7 @@ export function pageLink(under: string, token: string, keyText: string, at?: str
  * wenn er nicht aufgeht. Ein behaltener Platz, der nicht aufgeht, bleibt still;
  * einer, den jemand gerade angeklickt hat, darf das nicht.
  */
-export interface FreshSeat {
+interface FreshSeat {
   readonly token: string;
   readonly under: string | null;
 

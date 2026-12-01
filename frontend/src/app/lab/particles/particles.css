@@ -9,15 +9,29 @@
 .pl-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .pl-wall-preview { stroke: var(--wk-accent); stroke-width: 3; stroke-dasharray: 6 4; stroke-linecap: round; }
 .pl-hud {
-  position: absolute; top: var(--wk-space-2); left: var(--wk-space-2); max-width: calc(100% - 2 * var(--wk-space-2));
-  padding: var(--wk-space-1) var(--wk-space-2); border-radius: var(--wk-radius-sm);
-  background: color-mix(in srgb, var(--wk-surface) 86%, transparent); color: var(--wk-ink);
-  font-family: var(--wk-mono); font-size: var(--wk-text-xs); line-height: 1.35; white-space: pre; overflow: hidden; pointer-events: none;
+  position: absolute;
+  top: var(--wk-space-2);
+  left: var(--wk-space-2);
+  max-width: calc(100% - 2 * var(--wk-space-2));
+  padding: var(--wk-space-1) var(--wk-space-2);
+  border-radius: var(--wk-radius-sm);
+  background: color-mix(in srgb, var(--wk-surface) 86%, transparent);
+  color: var(--wk-ink);
+  font-family: var(--wk-mono);
+  font-size: var(--wk-text-xs);
+  line-height: 1.35;
+  white-space: pre;
+  overflow: hidden;
+  pointer-events: none;
 }
 /* Der Rechner kommt nicht nach: ein Hinweis in der Bedienung, mit dem Knopf für die nächstniedrigere Stufe. */
 .pl-slow {
-  display: grid; gap: var(--wk-space-1); padding: var(--wk-space-2); border-left: 3px solid var(--wk-accent);
-  background: color-mix(in srgb, var(--wk-accent) 8%, transparent); font-size: var(--wk-text-sm);
+  display: grid;
+  gap: var(--wk-space-1);
+  padding: var(--wk-space-2);
+  border-left: 3px solid var(--wk-accent);
+  background: color-mix(in srgb, var(--wk-accent) 8%, transparent);
+  font-size: var(--wk-text-sm);
 }
 .pl-slow p { margin: 0; }
 .pl-slow .lab-tool { justify-self: start; }
@@ -28,7 +42,15 @@
 .pl-page .lab-side { max-height: none; overflow-y: auto; }
 
 .pl-status {
-  position: absolute; left: 50%; bottom: var(--wk-space-3); transform: translateX(-50%); max-width: calc(100% - 2 * var(--wk-space-3));
-  padding: var(--wk-space-1) var(--wk-space-3); border-radius: var(--wk-radius-sm);
-  background: color-mix(in srgb, var(--wk-surface) 90%, transparent); box-shadow: var(--wk-shadow-pop); font-size: var(--wk-text-sm); pointer-events: none;
+  position: absolute;
+  left: 50%;
+  bottom: var(--wk-space-3);
+  transform: translateX(-50%);
+  max-width: calc(100% - 2 * var(--wk-space-3));
+  padding: var(--wk-space-1) var(--wk-space-3);
+  border-radius: var(--wk-radius-sm);
+  background: color-mix(in srgb, var(--wk-surface) 90%, transparent);
+  box-shadow: var(--wk-shadow-pop);
+  font-size: var(--wk-text-sm);
+  pointer-events: none;
 }

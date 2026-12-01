@@ -341,7 +341,8 @@
     "items": {
       "one": "{count} item",
       "other": "{count} items"
-    }
+    },
+    "entry": "Entry"
   },
   "question": {
     "label": {
@@ -714,7 +715,6 @@
     "editsNeedAccept": "Changes to what already exists are saved only once accepted — each can also be corrected.",
     "allOrNothing": "Everything is saved in one save — or nothing.",
     "blocked": "Selected like this, it will not save — it would point to something that will not exist:",
-    "more": "… and {count} more",
     "edits": "Changes to what already exists",
     "editsHead": "Changes to what already exists ({count})",
     "acceptAll": "Accept all",
@@ -789,7 +789,8 @@
     "moreErrors": "{name}: and {count} more errors in expressions.",
     "notSolved": "{name}: the solution (\"solution\") does not reach the goal — computed to the end with these values the goal is not met; after a wrong answer the learner would see a wrong solution.",
     "goalReached": "the drawing’s goal reached",
-    "more": "… ({count} more)"
+    "more": "… ({count} more)",
+    "emptyDrawing": "the drawing is empty or not valid JSON with \"elements\" — the card will not be made"
   },
   "json": {
     "courseSummary": "Course as JSON — export and import",
@@ -1101,7 +1102,8 @@
     "noAxisValue": "no value on this axis",
     "noKind": "no kind",
     "noValue": "no value",
-    "refUnavailable": "[reference unavailable]"
+    "refUnavailable": "[reference unavailable]",
+    "noCollection": "There is no such collection."
   },
   "step": {
     "sourceAll": {
@@ -1165,7 +1167,10 @@
     "noKind": "This view has no single kind — choose a kind under “Selection and groups”.",
     "noScriptorium": "This base uses no Scriptorium — add one in Settings (Sources).",
     "noLibrary": "This base uses no library — add one in Settings (Sources).",
-    "newText": "New text"
+    "newText": "New text",
+    "notYet": "not yet",
+    "known": "I know it",
+    "noText": "There is no such text in the scriptoria of this base."
   },
   "visibility": {
     "wholeBase": "the whole base: entries, questions together with their answers, drafts, revisions and flows",
@@ -1200,7 +1205,10 @@
     "point": "point",
     "drawingGoal": "the drawing’s goal",
     "noCardIn": "In {failed} of {tries} attempts no card was created — conditions (\"require\") not met or no answer.",
-    "templateNoCard": "The template produced no card — does any entry have its kind?"
+    "templateNoCard": "The template produced no card — does any entry have its kind?",
+    "notJson": "This is not valid JSON: {error}",
+    "notCourse": "A knowledge-base document is expected — an object {\"format\": \"recreatio.cogita.course\", …}.",
+    "question": "Question"
   },
   "anchor": {
     "chooseWork": "Choose a work.",
@@ -1238,7 +1246,9 @@
     "fromSource": "This comes from “{name}” — change it there.",
     "fixingRefs": "Fixing references… ({count})",
     "notSaved": "{count} entries were not saved: {error}",
-    "removing": "Deleting entries… {n} of {total}"
+    "removing": "Deleting entries… {n} of {total}",
+    "oldKindChange": "Kind (change to a built-in one): {label}",
+    "thisBase": "this knowledge base"
   },
   "files": {
     "tooBig": "A file may be at most {mb} MB."

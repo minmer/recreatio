@@ -18,19 +18,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { newId } from '../core/ids';
 import { WorkspaceError } from '../core/session';
 import { texts, t } from '../core/i18n';
-import { kindOf, shownMarkup, type EntryData, type LibEntry } from './libraryKinds';
+import { shownMarkup, type EntryData, type LibEntry } from './libraryKinds';
 import type { Entry, LibraryStore } from './libraryStore';
 
-export type SaveState = 'new' | 'saved' | 'dirty' | 'saving' | 'failed' | 'stale';
+type SaveState = 'new' | 'saved' | 'dirty' | 'saving' | 'failed' | 'stale';
 
-export interface EntryDraft {
+interface EntryDraft {
   readonly id: string;
   readonly kind: string;
   readonly data: EntryData;
   readonly key: string;
   readonly state: SaveState;
   readonly failed: string | null;
-  /** Wie er gespeichert liegt — \`undefined\`, solange er neu ist. */
+  /** Wie er gespeichert liegt — `undefined`, solange er neu ist. */
   readonly saved: Entry | undefined;
   /** Wie er gerade im Formular steht. */
   readonly live: LibEntry;
@@ -47,7 +47,7 @@ export interface EntryDraft {
    * den Verweis und lässt die Datei verwaist zurück). `null`: nicht gespeichert.
    */
   readonly commit: (patch: EntryData) => Promise<Entry | null>;
-  /** Einen neuen Eintrag anlegen und dann dorthin (\`go\`). */
+  /** Einen neuen Eintrag anlegen und dann dorthin (`go`). */
   readonly create: (go: (id: string) => void) => Promise<void>;
   /** Die neuere Fassung eines anderen übernehmen. */
   readonly reloadTheirs: () => void;
@@ -144,5 +144,3 @@ export function useEntryDraft(store: LibraryStore, existing: Entry | undefined, 
   };
 }
 
-/** Der Titel eines Eintrags, wie er im Formular steht. */
-export const draftTitle = (draft: EntryDraft, store: LibraryStore): string => kindOf(draft.kind)?.title(draft.data, store) ?? '';

@@ -5,22 +5,52 @@
  * Farbtöne, für die dunkle Fläche gestuft (eigene Werte, kein Umdrehen). Text trägt nie eine Reihenfarbe.
  */
 .vz {
-  --vz-1: #2a78d6; --vz-2: #eb6834; --vz-3: #1baf7a; --vz-4: #eda100;
-  --vz-5: #e87ba4; --vz-6: #008300; --vz-7: #6250d6; --vz-8: #e34948;
-  margin: var(--wk-space-3) 0; display: grid; gap: var(--wk-space-2); min-width: 0;
-  padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface);
+  --vz-1: #2a78d6;
+  --vz-2: #eb6834;
+  --vz-3: #1baf7a;
+  --vz-4: #eda100;
+  --vz-5: #e87ba4;
+  --vz-6: #008300;
+  --vz-7: #6250d6;
+  --vz-8: #e34948;
+  margin: var(--wk-space-3) 0;
+  display: grid;
+  gap: var(--wk-space-2);
+  min-width: 0;
+  padding: var(--wk-space-3);
+  border: 1px solid var(--wk-line);
+  border-radius: var(--wk-radius-sm);
+  background: var(--wk-surface);
 }
 :root[data-mode="dark"] .vz {
-  --vz-1: #3987e5; --vz-2: #d95926; --vz-3: #199e70; --vz-4: #c98500;
-  --vz-5: #d55181; --vz-6: #0ca30c; --vz-7: #9085e9; --vz-8: #e66767;
+  --vz-1: #3987e5;
+  --vz-2: #d95926;
+  --vz-3: #199e70;
+  --vz-4: #c98500;
+  --vz-5: #d55181;
+  --vz-6: #0ca30c;
+  --vz-7: #9085e9;
+  --vz-8: #e66767;
 }
 .vz-host { min-width: 0; }
 .vz-title { font-weight: 600; color: var(--wk-ink); }
 .vz-source { margin: 0; font-size: var(--wk-text-xs); color: var(--wk-muted); }
-.vz-fill-1 { fill: var(--vz-1); } .vz-fill-2 { fill: var(--vz-2); } .vz-fill-3 { fill: var(--vz-3); } .vz-fill-4 { fill: var(--vz-4); }
-.vz-fill-5 { fill: var(--vz-5); } .vz-fill-6 { fill: var(--vz-6); } .vz-fill-7 { fill: var(--vz-7); } .vz-fill-8 { fill: var(--vz-8); }
-.vz-stroke-1 { stroke: var(--vz-1); } .vz-stroke-2 { stroke: var(--vz-2); } .vz-stroke-3 { stroke: var(--vz-3); } .vz-stroke-4 { stroke: var(--vz-4); }
-.vz-stroke-5 { stroke: var(--vz-5); } .vz-stroke-6 { stroke: var(--vz-6); } .vz-stroke-7 { stroke: var(--vz-7); } .vz-stroke-8 { stroke: var(--vz-8); }
+.vz-fill-1 { fill: var(--vz-1); }
+.vz-fill-2 { fill: var(--vz-2); }
+.vz-fill-3 { fill: var(--vz-3); }
+.vz-fill-4 { fill: var(--vz-4); }
+.vz-fill-5 { fill: var(--vz-5); }
+.vz-fill-6 { fill: var(--vz-6); }
+.vz-fill-7 { fill: var(--vz-7); }
+.vz-fill-8 { fill: var(--vz-8); }
+.vz-stroke-1 { stroke: var(--vz-1); }
+.vz-stroke-2 { stroke: var(--vz-2); }
+.vz-stroke-3 { stroke: var(--vz-3); }
+.vz-stroke-4 { stroke: var(--vz-4); }
+.vz-stroke-5 { stroke: var(--vz-5); }
+.vz-stroke-6 { stroke: var(--vz-6); }
+.vz-stroke-7 { stroke: var(--vz-7); }
+.vz-stroke-8 { stroke: var(--vz-8); }
 
 /* Achsen und Gitter leise, die Daten laut. */
 .vz-plot { position: relative; min-width: 0; }
@@ -43,10 +73,23 @@
 
 /* Der Hinweis. */
 .vz-tip {
-  position: absolute; left: var(--tip-x, 0); top: var(--tip-y, 0); z-index: 2; pointer-events: none;
-  transform: translate(-50%, calc(-100% - 0.625rem)); display: grid; gap: 0.125rem; min-width: 8rem; max-width: 16rem;
-  padding: var(--wk-space-1) var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-xs);
-  background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); font-size: var(--wk-text-xs); color: var(--wk-ink);
+  position: absolute;
+  left: var(--tip-x, 0);
+  top: var(--tip-y, 0);
+  z-index: 2;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 0.625rem));
+  display: grid;
+  gap: 0.125rem;
+  min-width: 8rem;
+  max-width: 16rem;
+  padding: var(--wk-space-1) var(--wk-space-2);
+  border: 1px solid var(--wk-line);
+  border-radius: var(--wk-radius-xs);
+  background: var(--wk-surface);
+  box-shadow: var(--wk-shadow-pop);
+  font-size: var(--wk-text-xs);
+  color: var(--wk-ink);
 }
 .vz-tip.is-left { transform: translate(-0.75rem, calc(-100% - 0.625rem)); }
 .vz-tip.is-right { transform: translate(calc(-100% + 0.75rem), calc(-100% - 0.625rem)); }
@@ -75,7 +118,9 @@
 .vz-hbar-one { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--wk-space-2); align-items: center; }
 .vz-hbar-track { display: block; overflow: visible; }
 .vz-hbar-value { font-variant-numeric: tabular-nums; color: var(--wk-ink-2); white-space: nowrap; }
-@media (max-width: 36rem) { .vz-hbar { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 36rem) {
+  .vz-hbar { grid-template-columns: minmax(0, 1fr); }
+}
 
 .vz-shares { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); }
 .vz-share { display: grid; gap: var(--wk-space-1); font-size: var(--wk-text-sm); }
@@ -87,8 +132,16 @@
 .vz-layer { position: relative; z-index: 1; display: flex; flex-wrap: nowrap; justify-content: safe center; gap: var(--wk-space-3); }
 .vz-diagram.is-right .vz-layer { flex-direction: column; align-items: flex-start; }
 .vz-node {
-  max-width: 14rem; padding: var(--wk-space-1) var(--wk-space-3); border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-sm);
-  flex: none; background: var(--wk-surface); color: var(--wk-ink); font-size: var(--wk-text-sm); text-align: center; overflow-wrap: break-word;
+  max-width: 14rem;
+  padding: var(--wk-space-1) var(--wk-space-3);
+  border: 1px solid var(--wk-line-strong);
+  border-radius: var(--wk-radius-sm);
+  flex: none;
+  background: var(--wk-surface);
+  color: var(--wk-ink);
+  font-size: var(--wk-text-sm);
+  text-align: center;
+  overflow-wrap: break-word;
 }
 .vz-is-tree .vz-node { background: var(--wk-soft); }
 .vz-edges { position: absolute; left: 0; top: 0; z-index: 0; overflow: visible; pointer-events: none; }
@@ -106,5 +159,7 @@
 .vz-moment::after { content: ''; position: absolute; left: 0; top: 0.35rem; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--vz-1); box-shadow: 0 0 0 2px var(--wk-surface); }
 .vz-when { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--wk-ink); }
 .vz-what { color: var(--wk-ink-2); }
-@media (max-width: 30rem) { .vz-moment { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+@media (max-width: 30rem) {
+  .vz-moment { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
 .vz-yname { margin: 0 0 calc(-1 * var(--wk-space-1)); font-size: var(--wk-text-xs); color: var(--wk-muted); }

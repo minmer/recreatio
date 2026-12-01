@@ -18,6 +18,8 @@
       "one": "{count} level",
       "other": "{count} levels"
     },
+    "level": "Level {n}",
+    "levelBasics": "Level {n} — basics",
     "entries": {
       "one": "{count} entry",
       "other": "{count} entries"
@@ -62,7 +64,8 @@
     "character": "Character",
     "remedial": "A little help with this",
     "remedialCheck": "A quick check",
-    "retry": "Try it once more"
+    "retry": "Try it once more",
+    "entryMissing": "(this entry is not here)"
   },
   "explore": {
     "legend": "Bright — you know it; pale — fading; dashed outline — a border you can cross; fog — not discovered yet.",

@@ -28,12 +28,13 @@ import { t } from '../core/i18n';
 import { isUuid } from '../library/library';
 import { itemsOf, slug, WRITING_KINDS, type LibEntry, type Lookup } from '../library/libraryKinds';
 import { CORE_KEYS, TEXT_TYPE_FIELD_TYPES, typeFieldsOf, type TypeField } from './textTypes';
+import { isObject } from '../core/jsonKit';
 
 export { SCRIPTORIUM_FORMAT };
 export const SCRIPTORIUM_VERSION = 1;
 
 /** Was der Import über Nauka wissen kann — ohne sie bleiben Namen Namen (mit einer Warnung). */
-export interface ScriptoriumContext {
+interface ScriptoriumContext {
   /** Ein Rodzaj in Nauka: Kennung oder Name → seine Kennung. */
   readonly kindRef?: (token: string) => string | null;
   /** Ein Eintrag in Nauka beim Namen, unter den Einträgen dieser Rodzaje → seine Kennung. */
@@ -42,7 +43,6 @@ export interface ScriptoriumContext {
   readonly entryRef?: (token: string) => LibEntry | undefined;
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const FIELD_KEY = /^[A-Za-z][A-Za-z0-9_]{0,40}$/;
 /** Ziele eines Verweisfeldes, die keine Rodzaje in Nauka sind: die Quellen der Bibliothek und ein anderer Text. */
 const PLAIN_TARGETS: ReadonlySet<string> = new Set(['work', 'quote', 'person', 'text']);

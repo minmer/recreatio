@@ -33,7 +33,7 @@ import { GAS, GAS_SPECIES, H2O, LIQUID, R_GAS, SOLID } from './units';
 /** Untergrenze der Dichte in Druck- und Auftriebskoeffizienten (kg/m³): heisser Dampf bei 1 atm hat 0,4; das hier ist nur eine Sicherung für fast leere Zellen. */
 const RHO_MIN = 0.05;
 
-export interface GasStats {
+interface GasStats {
   solve: SolveResult;
   substeps: number;
   cells: number;

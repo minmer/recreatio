@@ -60,7 +60,7 @@ public static partial class Module
 
         if (!Guid.TryParse(body.ModuleId, out var moduleId) || moduleId == Guid.Empty)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
             return;
         }
 
@@ -120,7 +120,7 @@ public static partial class Module
         {
             if (!Guid.TryParse(body.AreaId, out var wanted))
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung obszaru.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator obszaru.");
                 return;
             }
 
@@ -169,7 +169,7 @@ public static partial class Module
                 return;
             }
 
-            if (!await MayTendAsync(ctx, db, connection, based.Value, who.Value.AccountId))
+            if (!await MayTendAsync(ctx, connection, based.Value, who.Value.AccountId))
             {
                 await Fail(ctx, StatusCodes.Status403Forbidden, "Tego formularza nie prowadzisz.");
                 return;

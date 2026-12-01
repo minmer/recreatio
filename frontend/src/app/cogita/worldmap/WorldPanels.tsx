@@ -232,7 +232,7 @@ export function SectionPanel({ id, ctx, onClose }: { id: string; ctx: PanelCtx; 
 /* -- 2026-11-10: was ein gesperrter Turm verlangt; eine Gabelung, ein Tor ----------------------------------------------------- */
 
 /** Ein verlangter Turm: erobert, jetzt zu erobern (seine eigenen Voraussetzungen sitzen) oder selbst noch gesperrt. */
-export type RequiredState = 'done' | 'open' | 'locked';
+type RequiredState = 'done' | 'open' | 'locked';
 
 /** Jeder Turm, den ein Turm verlangt — auch mittelbar —, mit seinem Stand; die Grundlage zuerst. */
 export function requiredTowers(state: WorldState, place: string): { readonly id: string; readonly state: RequiredState }[] {
@@ -247,7 +247,7 @@ export function requiredTowers(state: WorldState, place: string): { readonly id:
 }
 
 /** Kann eine Erzählung diese Karte erklären (führt ein Abschnitt sie ein)? Sonst — und nur dann — wird sie direkt gelernt. */
-export const storyReaches = (state: WorldState, card: string): boolean => (state.lines.introducedBy.get(card) ?? []).length > 0;
+const storyReaches = (state: WorldState, card: string): boolean => (state.lines.introducedBy.get(card) ?? []).length > 0;
 
 /**
  * 2026-11-10 (Eigentümer: „ein gesperrter Turm erklärt sich selbst") — JEDER FEHLENDE TURM, auch mittelbar: ob er offen ist (jetzt
@@ -350,7 +350,6 @@ export function PlacePanel({ id, ctx, levels, onClose, settings, onSettings, goa
   id: string;
   ctx: PanelCtx;
   levels: ReadonlyMap<string, LevelProgress>;
-  rules: readonly LevelRule[];
   onClose: () => void;
   /** „Moje ustawienia" (offen) und der Schalter dazu. */
   settings: ReactNode;

@@ -14,7 +14,7 @@ import { basinOf, bodyOf, jointOf } from './physScene';
 import type { PaletteKey } from './physScene';
 import type { World } from './physWorld';
 
-export interface PaletteItem {
+interface PaletteItem {
   readonly key: PaletteKey;
   readonly label: string;
 }

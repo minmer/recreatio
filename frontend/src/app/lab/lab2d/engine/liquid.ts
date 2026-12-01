@@ -41,12 +41,12 @@ import { GridSolver, type SolveResult } from './solver';
 import { GAS, LIQUID, SOLID } from './units';
 
 /** Driftausgleich: Anteil des Volumenfehlers, der je Schritt behoben wird (Modellparameter). */
-export const DRIFT_GAIN = 0.1;
+const DRIFT_GAIN = 0.1;
 /**
  * …aber nie schneller als über DRIFT_DT (s): sonst wächst die Korrektur mit 1/Δt, die Geschwindigkeit mit ihr, der
  * nächste Schritt wird kürzer — auf der heissen Platte lief das in 15 Schritten auf 5000 m/s (extremes.ts).
  */
-export const DRIFT_DT = 5e-4;
+const DRIFT_DT = 5e-4;
 /** Unterhalb dieser Masse (Anteil der Nennmasse) zählt eine Fläche als leer. */
 const EMPTY = 1e-9;
 /** Die Oberfläche rückt höchstens so nah an die Mitte einer Flüssigkeitszelle (Anteil des Abstands der Mitten) — sonst würde das System steif und das Rauschen von φ verstärkt. */
@@ -59,7 +59,7 @@ function flux(u: Float32Array, us: Float32Array, f: number, a: number, known: Ui
 }
 
 /** Gewichte des quadratischen B-Splines für eine Koordinate s (in Zellen, Knoten bei ganzen Zahlen): Basis i0 und drei Gewichte. */
-function bspline(s: number, w: Float64Array, o: number): number {
+export function bspline(s: number, w: Float64Array, o: number): number {
   const i0 = Math.floor(s - 0.5);
   const f = s - i0;
   const a = 1.5 - f;
@@ -70,7 +70,7 @@ function bspline(s: number, w: Float64Array, o: number): number {
   return i0;
 }
 
-export interface LiquidStats {
+interface LiquidStats {
   solve: SolveResult;
   cells: number;
   uMax: number;

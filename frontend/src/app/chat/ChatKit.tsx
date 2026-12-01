@@ -63,7 +63,7 @@ export const hueOf = (seed: string): number => {
   return h;
 };
 
-export const initialsOf = (name: string): string => {
+const initialsOf = (name: string): string => {
   const words = name.replace(/\(.*?\)/g, ' ').trim().split(/\s+/).filter((w) => /\p{L}|\p{N}/u.test(w));
   if (words.length === 0) return '?';
   const first = (w: string) => Array.from(w.replace(/^[^\p{L}\p{N}]+/u, ''))[0] ?? '';

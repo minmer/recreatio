@@ -14,10 +14,10 @@ import type { PlanLine } from './communityCompile';
 import type { StoredCommunity } from './communityJson';
 import { runCommunityImport, type RunResult } from './communityImport';
 
-export function ResultView({ result }: { result: RunResult }) {
+function ResultView({ result }: { result: RunResult }) {
   const t = useT();
   const [copied, setCopied] = useState<string | null>(null);
-  const copy = (url: string) => { void navigator.clipboard?.writeText(url).then(() => setCopied(url)); };
+  const copy = (url: string) => { void navigator.clipboard?.writeText(url).then(() => setCopied(url), () => undefined); };
   return (
     <div className="wk-cm-result" data-cm-result="">
       {result.lines.map((l) => <p key={l} className="wk-note">{l}</p>)}
@@ -45,7 +45,7 @@ export function ResultView({ result }: { result: RunResult }) {
   );
 }
 
-export function PlanLines({ lines }: { lines: readonly PlanLine[] }) {
+function PlanLines({ lines }: { lines: readonly PlanLine[] }) {
   const t = useT();
   if (lines.length === 0) return <p className="wk-note">{t('communities.result.nothing')}</p>;
   return (

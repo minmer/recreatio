@@ -102,20 +102,7 @@ public static partial class Phone
         var temp = path + ".tmp";
         try
         {
-            await using (var file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
-            {
-                var buffer = new byte[81920];
-                long total = 0;
-                int read;
-                while ((read = await ctx.Request.Body.ReadAsync(buffer, ctx.RequestAborted)) > 0)
-                {
-                    total += read;
-                    if (total > size) throw new BadHttpRequestException("Part too large", 413);
-                    await file.WriteAsync(buffer.AsMemory(0, read), ctx.RequestAborted);
-                }
-                if (total != size) throw new BadHttpRequestException("Incomplete part", 400);
-                await file.FlushAsync(ctx.RequestAborted);
-            }
+            await WriteBodyAsync(ctx, temp, size, "Part");
             File.Move(temp, path, overwrite: true);
         }
         catch

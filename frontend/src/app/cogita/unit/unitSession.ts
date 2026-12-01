@@ -57,9 +57,6 @@ export function unitConfigOf(opened: readonly Opened[]): UnitConfig | null {
   return unit.stages.length === 0 ? null : { title: typeof last.title === 'string' ? last.title : unit.name, unitId, unit };
 }
 
-/** Ist diese Einstellung die einer Einheit (ohne sie ganz zu lesen)? */
-export const isUnitConfig = (config: unknown): boolean => typeof config === 'object' && config !== null && typeof (config as { unit?: unknown }).unit === 'object';
-
 const kindOf: Readonly<Record<string, HostEvent['kind']>> = {
   'unit-stage': 'stage', 'unit-look': 'look', 'unit-results': 'results', 'unit-end': 'end', 'unit-pause': 'pause', 'unit-resume': 'resume', 'unit-plan': 'plan'
 };
@@ -73,11 +70,11 @@ export function hostEvents(opened: readonly Opened[]): HostEvent[] {
   });
 }
 
-export interface ItemNow { readonly stage: string; readonly index: number; readonly at: number }
+interface ItemNow { readonly stage: string; readonly index: number; readonly at: number }
 export const itemNow = (opened: readonly Opened[]): ItemNow | null => bodies<ItemNow>(opened, HOST_KINDS.item).pop()?.body ?? null;
 
-export interface WallEvent { readonly stage: string; readonly item: string; readonly texts: readonly string[] }
-export interface PollEvent { readonly stage: string; readonly item: string; readonly counts: readonly number[]; readonly votes: number; readonly before?: { readonly counts: readonly number[]; readonly votes: number } }
+interface WallEvent { readonly stage: string; readonly item: string; readonly texts: readonly string[] }
+interface PollEvent { readonly stage: string; readonly item: string; readonly counts: readonly number[]; readonly votes: number; readonly before?: { readonly counts: readonly number[]; readonly votes: number } }
 
 export const wallOf = (opened: readonly Opened[], stage: string, item: string): WallEvent | null =>
   bodies<WallEvent>(opened, HOST_KINDS.wall).map((x) => x.body).filter((w) => w.stage === stage && w.item === item).pop() ?? null;

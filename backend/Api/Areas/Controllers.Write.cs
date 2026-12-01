@@ -86,11 +86,11 @@ public static partial class Controllers
 
     private sealed record Record(Guid Id, Guid Home, bool Closed, int Version);
 
-    private static async Task<Record?> RecordAsync(SqlConnection connection, Guid id, CancellationToken ct, SqlTransaction? tx = null)
+    private static async Task<Record?> RecordAsync(SqlConnection connection, Guid id, CancellationToken ct)
     {
         await using var cmd = new SqlCommand(
             "SELECT id, home_area_id, CASE WHEN closed_at IS NULL THEN 0 ELSE 1 END, current_version FROM app.data_controller WHERE id = @id;",
-            connection, tx);
+            connection);
         cmd.Parameters.AddWithValue("@id", id);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         return await reader.ReadAsync(ct) ? new Record(reader.GetGuid(0), reader.GetGuid(1), reader.GetInt32(2) == 1, reader.GetInt32(3)) : null;

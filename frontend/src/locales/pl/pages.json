@@ -381,6 +381,7 @@
     "nameFailed": "Nazwa „{name}”: {why}.",
     "formLine": "Formularz: nowe pytania — {added}, zmienione — {changed}.",
     "formLineDesign": "Formularz: nowe pytania — {added}, zmienione — {changed}; układ zapisany.",
+    "formOf": "Formularz {name}: {line}",
     "formSkipped": "Wymagania, role i obszary osób tego formularza pominięte — zaimportuj je w jego module.",
     "formFailed": "Formularz {name}: {why}.",
     "savingLook": "Zapisywanie wyglądu…",

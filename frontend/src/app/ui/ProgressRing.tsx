@@ -24,4 +24,3 @@ export function ProgressRing({ done, total, label, detail }: { done: number; tot
   );
 }
 
-export default ProgressRing;

@@ -23,15 +23,15 @@
 const SLOT = 'recreatio:link:v1';
 
 /** Wie viele Links ein Browser behält — wie `HeldLinks.Max` im Dienst. */
-export const KEEP_LINKS = 20;
+const KEEP_LINKS = 20;
 
 /** Das Wort in der Adresse. */
-export const LINK_PARAM = 'dostep';
+const LINK_PARAM = 'dostep';
 
 /** Ein Geheimnis: 32 Bytes in Base64URL. */
 const TOKEN = /^[A-Za-z0-9_-]{42,44}$/;
 
-export interface HeldLink {
+interface HeldLink {
   readonly token: string;
   /** Wo er aufging (der Weg hinter `#/`) — `null`: über `#/dolacz`. */
   readonly aim: string | null;
@@ -66,7 +66,7 @@ function write(held: readonly HeldLink[]): void {
 }
 
 /** Behalten — oder auffrischen. Ein bekanntes Ziel oder ein bekannter Name wird nicht mit `null` überschrieben. */
-export function rememberLink(token: string, aim: string | null, label?: string | null): void {
+function rememberLink(token: string, aim: string | null, label?: string | null): void {
   if (!TOKEN.test(token)) return;
   const held = read();
   const was = held.find((one) => one.token === token);

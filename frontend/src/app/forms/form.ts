@@ -127,7 +127,7 @@ export function fullNameOf(
 }
 
 export const labelAad = (fieldId: string) => aad('form', 'field', fieldId, Field.EventFieldLabel, 1);
-const helpAad = (fieldId: string) => aad('form', 'field', fieldId, Field.EventFieldHelp, 1);
+export const helpAad = (fieldId: string) => aad('form', 'field', fieldId, Field.EventFieldHelp, 1);
 export const optionsAad = (fieldId: string) => aad('form', 'field', fieldId, Field.EventFieldOptions, 1);
 
 /*
@@ -138,7 +138,7 @@ export const valueAad = (fieldId: string) => aad('form', 'value', fieldId, Field
 
 /* -- Felder pflegen --------------------------------------------------------- */
 
-export interface NewField {
+interface NewField {
   /** Wohin die Antworten gehen. */
   readonly areaId: string;
   /** Der Epochenschlüssel dieses Bereichs — ohne `labelArea` liegt die Frage darunter. */
@@ -218,7 +218,7 @@ export async function sealQuestion(
 
 /* -- Eine Frage ändern (0042) ------------------------------------------------ */
 
-export interface FieldEdit {
+interface FieldEdit {
   /** Der Schlüssel, unter dem die Frage NEU versiegelt wird — der des Formulars. */
   readonly key: Uint8Array;
   readonly labelArea: { readonly areaId: string; readonly epoch: number } | null;

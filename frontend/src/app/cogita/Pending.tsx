@@ -29,8 +29,7 @@ import { baseLang } from './lang';
 import { cogitaPath } from './parts';
 import { useT } from '../core/i18n';
 import { WorldChecksPanel } from './WorldChecksPanel';
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+import { isObject } from '../core/jsonKit';
 
 export function Pending({ onOpen }: { onOpen: (id: string) => void }) {
   const { lib, me, writes } = useCtx();

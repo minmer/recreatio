@@ -41,7 +41,7 @@ import { FASTEST, pacedDuration, pacedGap, packetInterval, type Pace } from './p
 
 export type AttemptState = 'queued' | 'sending' | 'sent' | 'failed' | 'stopped';
 
-export interface AttemptFrame {
+interface AttemptFrame {
   /** Das Paket, wie es in der Luft stehen soll (ohne Füllsel). */
   readonly hex: string;
   readonly size: number;
@@ -82,7 +82,7 @@ export const stateOf = (code: LampCode): AttemptState =>
   code === 'ok' ? 'sent' : code === 'stopped' || code === 'paused' ? 'stopped' : 'failed';
 
 /** Was das Senden am Telefon verhindert, bevor es versucht wird — `null`: es geht. */
-export function supportProblem(s: LampSupport): LampCode | null {
+function supportProblem(s: LampSupport): LampCode | null {
   if (!s.bluetooth) return 'no-bluetooth';
   if (!s.enabled) return 'bluetooth-off';
   if (!s.advertiser) return 'no-advertiser';
@@ -91,7 +91,7 @@ export function supportProblem(s: LampSupport): LampCode | null {
 
 /* -- Ramki für Android ------------------------------------------------------------------------ */
 
-export interface Prepared {
+interface Prepared {
   readonly frames: readonly NativeFrame[];
   readonly shown: readonly AttemptFrame[];
   readonly problem: string | null;
@@ -127,7 +127,7 @@ export function prepareSignal(signal: LampSignal, pace: Pace = FASTEST): Prepare
 }
 
 /** Wo die Zeiten anders waren als gewünscht (ab 100 ms Unterschied) — Android hält sie nur ungefähr. */
-export function timingNotes(shown: readonly AttemptFrame[], result: NativeSendResult): string[] {
+function timingNotes(shown: readonly AttemptFrame[], result: NativeSendResult): string[] {
   const out: string[] = [];
   const many = shown.length > 1;
   const name = (i: number, text: string) => (many ? t('lamps.timing.frame', { n: i + 1, text }) : text);
@@ -151,7 +151,7 @@ export function timingNotes(shown: readonly AttemptFrame[], result: NativeSendRe
 /** Kürzer gedrückt: der ganze Sygnał, wie gespeichert. Länger: so lange, wie gedrückt. */
 export const TAP_MS = 300;
 /** Länger wird nie gesendet — wie im Telefon (`LampRadio.Press.MAX_MS`). */
-export const HOLD_MAX_MS = DURATION_MAX;
+const HOLD_MAX_MS = DURATION_MAX;
 
 /**
  * EIN GEHALTENER KNOPF — ab {@link TAP_MS} gedrückt, sendet er, bis er losgelassen wird.
@@ -248,7 +248,6 @@ const sleepers = new Set<() => void>();
 
 /** Das Tempo der Regler — gilt für jeden Druck, der ab jetzt dran ist. */
 export const setPace = (next: Pace): void => { pace = next; };
-export const paceNow = (): Pace => pace;
 
 /** Warten, bis die Pause seit der letzten Sendung um ist — oder bis „Stop". */
 function pauseBeforeNext(p: Pace): Promise<void> {

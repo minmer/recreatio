@@ -25,7 +25,7 @@ import { bounds, type Region } from './shapes';
 /** Dünner als das (Anteil der Zellkante) bleibt von einem geschnittenen Rechteck nichts. */
 const SLIVER = 0.05;
 
-export interface Removed { energy: number; film: number; crust: number }
+interface Removed { energy: number; film: number; crust: number }
 
 /** Ein Rechteck im eigenen Rahmen: x0, y0, x1, y1. */
 export type RectLocal = [number, number, number, number];
@@ -36,7 +36,7 @@ export type RectLocal = [number, number, number, number];
  * keinem neuen Rechteck mehr liegt (Energie J, Film und Kruste kg); Masse,
  * Schwerpunkt, Seiten neu (derive). Dünner als SLIVER bleibt nichts.
  */
-export function reshape(b: Body2D, rects: readonly RectLocal[]): Removed {
+function reshape(b: Body2D, rects: readonly RectLocal[]): Removed {
   const latent0 = b.latentOffset();
   const out = regrid(b, rects.filter(([x0, y0, x1, y1]) => x1 - x0 > SLIVER * b.dx && y1 - y0 > SLIVER * b.dx));
   b.derive();

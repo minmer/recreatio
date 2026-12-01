@@ -37,21 +37,14 @@ import type { PageCard } from '../workspace/desk';
 import { t, texts } from '../core/i18n';
 import type { AreaRow } from './area';
 import { defaultPublishArea, kindLabel, PROFILE_KINDS, type ImportKey, type ImportKeyKind, type ProfileKind, type ProfileState } from './profile';
+import { isObject, record, trimmed as text } from '../core/jsonKit';
 
 export const AREA_FORMAT = 'recreatio/area';
 
 /* -- Kleine Leser --------------------------------------------------------------- */
 
-const record = (value: unknown): Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
-const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
-const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 const has = (row: Record<string, unknown>, key: string): boolean => Object.prototype.hasOwnProperty.call(row, key);
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-
-/** Polnische Mehrzahl mit der Zahl davor: „1 rola", „3 role", „5 ról". */
-export const many = (n: number, one: string, few: string, lots: string): string =>
-  `${n} ${n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : lots}`;
 
 /* -- Schlüssel ------------------------------------------------------------------ */
 
@@ -59,6 +52,10 @@ export const many = (n: number, one: string, few: string, lots: string): string 
 export const KEY = /^[a-z0-9][a-z0-9_-]{0,31}$/i;
 /** Eine Seite — kürzer, weil ihre Bausteine „seite/baustein" heissen (der Dienst nimmt höchstens 60 Zeichen). */
 export const PAGE_KEY = /^[a-z0-9][a-z0-9_-]{0,23}$/i;
+/** Ein Formular im Bereich: „seite/baustein". */
+const FORM_REF = /^[a-z0-9][a-z0-9_-]{0,23}\/[a-z0-9][a-z0-9_-]{0,31}$/i;
+/** Der Schlüssel eines Termins. */
+const ITEM_KEY = /^[a-z0-9][a-z0-9_-]{0,40}$/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (value: string): boolean => UUID.test(value);
 
@@ -114,7 +111,7 @@ export function freeKey(wanted: string, taken: ReadonlySet<string>, max = 32): s
 
 const SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const RESERVED_ROOTS = new Set(['workspace', 'seat', 'verify', 'dolacz', 'widget', 'plik', 'polacz-ai', 'zglos', 'moje']);
-export const MAX_PATH = 200;
+const MAX_PATH = 200;
 
 /** „/Parafia/Rekolekcje/" → „parafia/rekolekcje". */
 export const normalisePath = (value: string): string => value.trim().replace(/^\/+|\/+$/g, '').toLowerCase();
@@ -160,7 +157,7 @@ export const parentOf = (path: string): string => path.split('/').slice(0, -1).j
 export type PublishSay = 'area' | 'auto' | { readonly areaId: string };
 
 /** `undefined`: nicht gesagt; `null`: unleserlich. */
-export function readPublish(value: unknown): PublishSay | undefined | null {
+function readPublish(value: unknown): PublishSay | undefined | null {
   if (value === undefined) return undefined;
   const said = text(value).replace(/^@/, '').toLowerCase();
   if (said === 'area' || said === 'self') return 'area';
@@ -168,8 +165,6 @@ export function readPublish(value: unknown): PublishSay | undefined | null {
   if (isUuid(said)) return { areaId: said };
   return null;
 }
-
-export const publishJson = (say: PublishSay): string => (typeof say === 'string' ? say : say.areaId);
 
 /** Der Bereich, in den es geht — `fallback`, wenn das Stück selbst nichts sagt. */
 export function publishTarget(say: PublishSay | undefined, fallback: string, areas: readonly AreaRow[], areaId: string): string {
@@ -182,10 +177,10 @@ export function publishTarget(say: PublishSay | undefined, fallback: string, are
 /* -- Das Dokument --------------------------------------------------------------- */
 
 export type RoleLevel = 'read' | 'write' | 'admin';
-export const ROLE_LEVELS: readonly RoleLevel[] = ['read', 'write', 'admin'];
+const ROLE_LEVELS: readonly RoleLevel[] = ['read', 'write', 'admin'];
 export const LEVEL_WORD: Readonly<Record<RoleLevel, string>> = texts({ read: 'areas.otherLevel.read', write: 'areas.otherLevel.write', admin: 'areas.otherLevel.admin' });
 
-export interface AreaLinkDoc {
+interface AreaLinkDoc {
   /** Wie viele Tage er gilt. */
   readonly days: number;
   /** Nach dem ersten Einlösen nicht mehr. */
@@ -195,14 +190,14 @@ export interface AreaLinkDoc {
   readonly label: string | null;
 }
 
-export interface AreaRoleDoc {
+interface AreaRoleDoc {
   readonly key: string;
   readonly name: string;
   readonly level: RoleLevel;
   readonly link: AreaLinkDoc | null;
 }
 
-export interface AreaCardDoc {
+interface AreaCardDoc {
   readonly title: string;
   readonly lead: string;
   /** "page-image:@schlüssel" (eine Datei aus "images" einer Seite), "page-image:<id>", `null` — ohne; fehlt — bleibt. */
@@ -210,7 +205,7 @@ export interface AreaCardDoc {
   readonly publish?: PublishSay;
 }
 
-export interface AreaPageDoc {
+interface AreaPageDoc {
   readonly key: string;
   /** Wie geschrieben: "" (die Adresse strony głównej), "zapisy", "/inna/adresa". */
   readonly path: string;
@@ -228,7 +223,7 @@ export interface AreaPageDoc {
   readonly page: Record<string, unknown>;
 }
 
-export interface AreaSubformDoc {
+interface AreaSubformDoc {
   readonly key: string;
   /** Das Formular, das es erweitert: „seite/baustein". */
   readonly of: string;
@@ -241,13 +236,13 @@ export interface AreaSubformDoc {
 }
 
 /** "area" — die Rozmowa aller Menschen des Bereichs; "channel" — Ogłoszenia (schreiben die Prowadzący). */
-export interface AreaChatDoc {
+interface AreaChatDoc {
   readonly kind: 'area' | 'channel';
   /** Formulare, deren Menschen (mit ihrem Link) dabei sind: „seite/baustein". */
   readonly forms: readonly string[];
 }
 
-export interface AreaItemExtra {
+interface AreaItemExtra {
   readonly main: boolean;
   readonly publish?: PublishSay;
 }
@@ -280,7 +275,7 @@ const PAGE_ENTRY_KEYS = new Set(['key', 'path', 'main', 'after', 'access', 'owne
 
 /** DULDSAM LESEN — was nicht passt, fällt weg, mit einem Wort dazu. Ein Fehler nur, wenn es gar kein Dokument eines Bereichs ist. */
 export function readAreaDocument(value: unknown): { doc: AreaDocument; warnings: string[] } | { error: string } {
-  if (!isRecord(value)) return { error: t('areasJson.read.notObject') };
+  if (!isObject(value)) return { error: t('areasJson.read.notObject') };
   const root = value;
   const format = text(root.format);
   if (format === PAGE_FORMAT || (format === '' && Array.isArray(root.modules))) {
@@ -321,7 +316,7 @@ export function readAreaDocument(value: unknown): { doc: AreaDocument; warnings:
   let card: AreaCardDoc | null | undefined;
   if (has(root, 'card')) {
     if (root.card === null) card = null;
-    else if (!isRecord(root.card)) warnings.push(t('areasJson.read.card'));
+    else if (!isObject(root.card)) warnings.push(t('areasJson.read.card'));
     else {
       const c = root.card;
       let title = text(c.title);
@@ -364,7 +359,7 @@ export function readAreaDocument(value: unknown): { doc: AreaDocument; warnings:
     if (level !== levelSaid) warnings.push(t('areasJson.read.roleLevel', { key }));
     let link: AreaLinkDoc | null = null;
     if (one.link === true) link = { days: 30, once: false, lead: false, label: null };
-    else if (isRecord(one.link)) {
+    else if (isObject(one.link)) {
       const days = typeof one.link.days === 'number' && Number.isInteger(one.link.days) ? Math.min(365, Math.max(1, one.link.days)) : 30;
       link = { days, once: one.link.once === true, lead: one.link.lead === true, label: text(one.link.label).slice(0, 80) || null };
     } else if (one.link !== undefined && one.link !== false && one.link !== null) warnings.push(t('areasJson.read.roleLink', { key }));
@@ -377,14 +372,14 @@ export function readAreaDocument(value: unknown): { doc: AreaDocument; warnings:
   if (has(root, 'appointments')) {
     if (!Array.isArray(root.appointments)) warnings.push(t('areasJson.read.appointments'));
     else {
-      const taken = new Set(root.appointments.map((one) => text(record(one).key)).filter((k) => /^[a-z0-9][a-z0-9_-]{0,40}$/i.test(k)));
+      const taken = new Set(root.appointments.map((one) => text(record(one).key)).filter((k) => ITEM_KEY.test(k)));
       let strippedCalendar = false;
       const prepared = root.appointments.map((raw, i) => {
-        if (!isRecord(raw)) return raw;
+        if (!isObject(raw)) return raw;
         const { calendar, main: _main, publish: _publish, ...rest } = raw;
         if (calendar !== undefined) strippedCalendar = true;
         const said = text(raw.key);
-        if (/^[a-z0-9][a-z0-9_-]{0,40}$/i.test(said)) return rest;
+        if (ITEM_KEY.test(said)) return rest;
         const key = freeKey(`termin-${i + 1}`, taken, 41);
         taken.add(key);
         warnings.push(t('areasJson.read.itemKey', { title: text(raw.title) || i + 1, key }));
@@ -430,7 +425,7 @@ export function readAreaDocument(value: unknown): { doc: AreaDocument; warnings:
     if (pages.some((p) => p.key === key)) { warnings.push(t('areasJson.read.pageTwice', { key })); continue; }
     if (pages.length >= MAX_PAGES) { warnings.push(t('areasJson.read.pagesMax', { max: MAX_PAGES })); break; }
     let page: Record<string, unknown> | null = null;
-    if (isRecord(one.page)) page = one.page;
+    if (isObject(one.page)) page = one.page;
     else if (has(one, 'modules') || has(one, 'title')) {
       /* Duldsam: die Seite gleich im Eintrag. */
       page = Object.fromEntries(Object.entries(one).filter(([k]) => !PAGE_ENTRY_KEYS.has(k)));
@@ -481,7 +476,7 @@ export function readAreaDocument(value: unknown): { doc: AreaDocument; warnings:
     const name = text(one.name);
     if (!KEY.test(key)) { warnings.push(t('areasJson.read.subformKey', { i })); continue; }
     if (subforms.some((s) => s.key === key)) { warnings.push(t('areasJson.read.subformTwice', { key })); continue; }
-    if (!/^[a-z0-9][a-z0-9_-]{0,23}\/[a-z0-9][a-z0-9_-]{0,31}$/i.test(of)) { warnings.push(t('areasJson.read.subformOf', { key })); continue; }
+    if (!FORM_REF.test(of)) { warnings.push(t('areasJson.read.subformOf', { key })); continue; }
     if (name === '') { warnings.push(t('areasJson.read.subformNoName', { key })); continue; }
     if (subforms.length >= MAX_SUBFORMS) { warnings.push(t('areasJson.read.subformsMax', { max: MAX_SUBFORMS })); break; }
     const subPublish = readPublish(one.publish);
@@ -502,14 +497,14 @@ export function readAreaDocument(value: unknown): { doc: AreaDocument; warnings:
     else {
       chats = [];
       for (const raw of root.chats) {
-        const one: Record<string, unknown> = isRecord(raw) ? raw : { kind: raw };
+        const one: Record<string, unknown> = isObject(raw) ? raw : { kind: raw };
         const kindSaid = text(one.kind);
         if (kindSaid !== 'area' && kindSaid !== 'channel') { warnings.push(t('areasJson.read.chatKind', { kind: kindSaid })); continue; }
         if (chats.some((c) => c.kind === kindSaid)) { warnings.push(t('areasJson.read.chatTwice', { kind: kindSaid })); continue; }
         const forms: string[] = [];
         for (const f of list(one.forms)) {
           const ref = text(f).replace(/^@form:/, '');
-          if (/^[a-z0-9][a-z0-9_-]{0,23}\/[a-z0-9][a-z0-9_-]{0,31}$/i.test(ref) || KEY.test(ref)) { if (!forms.includes(ref)) forms.push(ref); }
+          if (FORM_REF.test(ref) || KEY.test(ref)) { if (!forms.includes(ref)) forms.push(ref); }
           else warnings.push(t('areasJson.read.chatForm', { kind: kindSaid, form: text(f) }));
         }
         chats.push({ kind: kindSaid, forms });
@@ -601,7 +596,7 @@ export function resolveTokens(value: unknown, ids: RefIds, missing: Set<string>,
 export function resolveCalendarFields(entry: Record<string, unknown>, ids: RefIds, missing: Set<string>): Record<string, unknown> {
   const kind = text(entry.kind);
   const fields = kind === '' ? [] : referenceFieldsOf(kind);
-  if (fields.length === 0 || !isRecord(entry.config)) return entry;
+  if (fields.length === 0 || !isObject(entry.config)) return entry;
   const config: Record<string, unknown> = { ...entry.config };
   let itemFound = false;
   for (const field of fields) {
@@ -638,8 +633,8 @@ export function resolveRoleRefs(entry: Record<string, unknown>, ids: RefIds, mis
   if (Array.isArray(entry.virtualAreas)) {
     out = {
       ...out,
-      virtualAreas: entry.virtualAreas.map((va) => (isRecord(va) && Array.isArray(va.roles)
-        ? { ...va, roles: va.roles.map((r) => (isRecord(r) ? { ...r, role: swap(r.role) } : r)) }
+      virtualAreas: entry.virtualAreas.map((va) => (isObject(va) && Array.isArray(va.roles)
+        ? { ...va, roles: va.roles.map((r) => (isObject(r) ? { ...r, role: swap(r.role) } : r)) }
         : va))
     };
   }
@@ -691,7 +686,7 @@ export function tokenizeValues(value: unknown, ids: ExportIds, depth = 0): unkno
 export function tokenizeCalendarFields(entry: Record<string, unknown>, ids: ExportIds): Record<string, unknown> {
   const kind = text(entry.kind);
   const fields = kind === '' ? [] : referenceFieldsOf(kind);
-  if (fields.length === 0 || !isRecord(entry.config)) return entry;
+  if (fields.length === 0 || !isObject(entry.config)) return entry;
   const config: Record<string, unknown> = { ...entry.config };
   for (const field of fields) {
     const value = config[field];
@@ -717,18 +712,18 @@ export function tokenizePaths(page: Record<string, unknown>, ids: ExportIds): Re
   };
   const menuItems = (items: unknown): unknown => Array.isArray(items)
     ? items.map((item) => {
-      if (!isRecord(item)) return item;
+      if (!isObject(item)) return item;
       return { ...item, ...(item.kind === 'abs' ? { target: swap(item.target) } : {}), ...(Array.isArray(item.children) ? { children: menuItems(item.children) } : {}) };
     })
     : items;
   let out = page;
   if (Array.isArray(page.menu)) out = { ...out, menu: menuItems(page.menu) };
-  else if (isRecord(page.menu) && typeof page.menu.from === 'string') out = { ...out, menu: { ...page.menu, from: swap(page.menu.from) } };
+  else if (isObject(page.menu) && typeof page.menu.from === 'string') out = { ...out, menu: { ...page.menu, from: swap(page.menu.from) } };
   if (Array.isArray(page.modules)) {
     out = {
       ...out,
       modules: page.modules.map((raw) => {
-        if (!isRecord(raw) || !isRecord(raw.config)) return raw;
+        if (!isObject(raw) || !isObject(raw.config)) return raw;
         const pathFields = (partOf(text(raw.kind))?.fields ?? []).filter((f) => f.kind === 'page').map((f) => f.key);
         if (pathFields.length === 0) return raw;
         const config = { ...raw.config };
@@ -743,7 +738,7 @@ export function tokenizePaths(page: Record<string, unknown>, ids: ExportIds): Re
 /* -- Eine Seite des Dokuments vorbereiten ------------------------------------------------- */
 
 /** Ein Baustein der Seite, wie der Import ihn sieht. */
-export interface PrepEntry {
+interface PrepEntry {
   /** Sein Name auf der Seite („formularz"). */
   readonly key: string;
   /** „zapisy/formularz". */
@@ -788,14 +783,14 @@ export function readAsk(value: Record<string, unknown>, where: string, warnings:
     if (!Array.isArray(value.forms)) warnings.push(t('areasJson.read.askForms', { where }));
     for (const raw of list(value.forms)) {
       const ref = text(raw).replace(/^@form:/, '');
-      if (/^[a-z0-9][a-z0-9_-]{0,23}\/[a-z0-9][a-z0-9_-]{0,31}$/i.test(ref) || KEY.test(ref)) { if (!forms.includes(ref)) forms.push(ref); }
+      if (FORM_REF.test(ref) || KEY.test(ref)) { if (!forms.includes(ref)) forms.push(ref); }
       else warnings.push(t('areasJson.read.askForm', { where, said: text(raw) }));
     }
   }
   return { answer, forms };
 }
 
-export interface PagePrep {
+interface PagePrep {
   /** Das Dokument der Seite, wie es in den Import der Seite geht. */
   readonly doc: Record<string, unknown>;
   /** Die Seite mit den Plätzen der neuen Bausteine (damit ihre Stellen feste Kennungen bekommen). */
@@ -808,7 +803,7 @@ export interface PagePrep {
 }
 
 /** Ein Formular dieser Seite: sein Name, sein Schlüssel, wohin seine Fragen gehen. */
-export interface FormWant {
+interface FormWant {
   readonly ref: string;
   readonly key: string;
   readonly name: string;
@@ -881,20 +876,20 @@ function remapPartRefs(doc: Record<string, unknown>, ids: ReadonlyMap<string, st
   if (has(doc, 'logic') && doc.logic !== null) {
     let logic: unknown = doc.logic;
     if (typeof logic === 'string') { try { logic = JSON.parse(logic) as unknown; } catch { logic = null; } }
-    if (isRecord(logic)) {
-      out = { ...out, logic: { ...logic, nodes: list(logic.nodes).map((n) => (isRecord(n) ? { ...n, partId: swap(n.partId), goto: swap(n.goto) } : n)) } };
+    if (isObject(logic)) {
+      out = { ...out, logic: { ...logic, nodes: list(logic.nodes).map((n) => (isObject(n) ? { ...n, partId: swap(n.partId), goto: swap(n.goto) } : n)) } };
     }
   }
   if (Array.isArray(out.modules)) {
     out = {
       ...out,
       modules: out.modules.map((raw) => {
-        if (!isRecord(raw) || !isRecord(raw.slide)) return raw;
+        if (!isObject(raw) || !isObject(raw.slide)) return raw;
         let slide: Record<string, unknown> = raw.slide;
-        if (isRecord(slide.stage) && isRecord(slide.stage.frames)) {
+        if (isObject(slide.stage) && isObject(slide.stage.frames)) {
           slide = { ...slide, stage: { ...slide.stage, frames: Object.fromEntries(Object.entries(slide.stage.frames).map(([k, v]) => [ids.get(k) ?? k, v])) } };
         }
-        if (isRecord(slide.with)) slide = { ...slide, with: { ...slide.with, slide: swap(slide.with.slide) } };
+        if (isObject(slide.with)) slide = { ...slide, with: { ...slide.with, slide: swap(slide.with.slide) } };
         return { ...raw, slide };
       })
     };
@@ -941,7 +936,7 @@ export function preparePage(input: {
   let droppedAnswers = 0;
 
   const modules = entries.map((value, i) => {
-    if (!isRecord(value)) return value;
+    if (!isObject(value)) return value;
     const key = keys[i];
     if (key === null) return value;
     const ref = entryRef(page.key, key);
@@ -995,7 +990,7 @@ export function preparePage(input: {
         entry = {
           ...entry,
           questions: entry.questions.map((q) => {
-            if (!isRecord(q) || !has(q, 'answersTo')) return q;
+            if (!isObject(q) || !has(q, 'answersTo')) return q;
             if (text(q.answersTo) !== '' && text(q.answersTo) !== '@area' && text(q.answersTo).toLowerCase() !== ids.areaId.toLowerCase()) droppedAnswers += 1;
             const { answersTo: _gone, ...question } = q;
             return question;
@@ -1133,7 +1128,7 @@ export interface PlannedPage {
 }
 
 /** Ein Termin oder Punkt des Programms, in der Reihenfolge, in der sie entstehen (das Ganze vor seinen Teilen). */
-export interface PlannedItem {
+interface PlannedItem {
   /** Sein Schlüssel im Bereich: „main", „main/2", „main/2/1". */
   readonly importKey: string;
   readonly doc: AppointmentDoc;
@@ -1148,7 +1143,7 @@ export interface PlannedItem {
   readonly adopted?: boolean;
 }
 
-export interface PlannedRole {
+interface PlannedRole {
   readonly doc: AreaRoleDoc;
   /** Vorhanden (und ich halte sie noch). */
   readonly roleId: string | null;
@@ -1158,12 +1153,11 @@ export interface PlannedRole {
   readonly linkMade: boolean;
 }
 
-export interface PlannedSubform {
+interface PlannedSubform {
   readonly doc: AreaSubformDoc;
   readonly moduleId: string | null;
   /** Das Formular, das es erweitert (vorhanden), oder `null`: entsteht mit seiner Seite. */
   readonly parentModuleId: string | null;
-  readonly questionsAreaId: string;
 }
 
 export interface PlanStep {
@@ -1174,7 +1168,6 @@ export interface PlanStep {
 
 export interface AreaPlan {
   readonly doc: AreaDocument;
-  readonly base: string;
   readonly publishAreaId: string;
   readonly roles: readonly PlannedRole[];
   readonly items: readonly PlannedItem[];
@@ -1202,7 +1195,7 @@ export function pagePaths(doc: AreaDocument, base: string): string[] {
 }
 
 /** Eine Seite ohne Bausteine (eben geholt) — sie darf ein Import füllen, auch wenn sie noch keinem Bereich gehört. */
-export const isEmptyPage = (load: PageLoad | undefined): boolean => load?.state === 'page' && load.editable && load.now.parts.length === 0;
+const isEmptyPage = (load: PageLoad | undefined): boolean => load?.state === 'page' && load.editable && load.now.parts.length === 0;
 
 /** Die Adresse strony głównej, wenn niemand eine wählt: die bisherige, sonst der Vorschlag (oder neben ihm, nach dem Namen des Bereichs). */
 export function suggestBase(doc: AreaDocument, state: Pick<AreaState, 'book' | 'profile' | 'desk' | 'areaName'> & { readonly pages?: ReadonlyMap<string, PageLoad> }): string {
@@ -1240,7 +1233,7 @@ export function planArea(doc: AreaDocument, state: AreaState, options: AreaImpor
 
   if (!state.profile.admin) blocked = t('areasJson.plan.onlyLeader');
   const kind = doc.kind ?? profile?.kind;
-  if (kind === undefined && blocked === null) blocked = 'Podaj "kind" — rodzaj obszaru: "event", "group", "organisation" albo "course".';
+  if (kind === undefined && blocked === null) blocked = t('areasJson.plan.noKind');
 
   /* Wohin veröffentlicht wird. */
   const sayDefault = profile?.publishAreaId ?? defaultPublishArea(state.areas, state.areaId);
@@ -1393,10 +1386,11 @@ export function planArea(doc: AreaDocument, state: AreaState, options: AreaImpor
     const known = state.book.get('form', s.key)?.refId ?? null;
     const exists = known !== null && state.modules.some((m) => m.moduleId === known);
     const parent = state.book.get('form', s.of)?.refId ?? null;
+    /* Nur wegen der Warnung, wenn der Bereich, in den es gehen soll, nicht geführt wird — den Bereich nimmt der Import selbst. */
+    target(s.publish, t('areasJson.import.subformLabel', { name: s.name }));
     return {
       doc: s, moduleId: exists ? known : null,
-      parentModuleId: parent !== null && state.modules.some((m) => m.moduleId === parent) ? parent : null,
-      questionsAreaId: target(s.publish, t('areasJson.import.subformLabel', { name: s.name }))
+      parentModuleId: parent !== null && state.modules.some((m) => m.moduleId === parent) ? parent : null
     };
   });
   {
@@ -1448,7 +1442,7 @@ export function planArea(doc: AreaDocument, state: AreaState, options: AreaImpor
     steps.push({ key: 'listings', title: t('areasJson.step.listings'), lines: [t('areasJson.plan.listings', { list: doc.listings.map((p) => (p === 'events' ? t('areasJson.plan.catalogue') : p)).join(', ') })] });
   }
 
-  return { doc, base, publishAreaId: publishTo, roles, items, dropItems, pages, subforms, steps, warnings, blocked };
+  return { doc, publishAreaId: publishTo, roles, items, dropItems, pages, subforms, steps, warnings, blocked };
 }
 
 /** Die Zeilen eines Plans für die Vorschau: „1. Profil — …". */

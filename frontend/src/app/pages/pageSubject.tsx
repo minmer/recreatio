@@ -57,7 +57,7 @@ export interface SubjectKind {
   readonly Settings: ComponentType<{ decl: SubjectDecl; busy: boolean; onChange: (next: SubjectDecl) => void }>;
 }
 
-export const SUBJECT_KINDS: readonly SubjectKind[] = [entrySubjectKind, entitySubjectKind];
+const SUBJECT_KINDS: readonly SubjectKind[] = [entrySubjectKind, entitySubjectKind];
 
 export const subjectKindOf = (kind: string): SubjectKind | undefined => SUBJECT_KINDS.find((one) => one.kind === kind);
 

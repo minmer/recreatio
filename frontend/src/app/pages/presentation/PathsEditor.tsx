@@ -212,6 +212,14 @@ export function PathsEditor({ show, parts, path, title, busy, onShow, onParts, o
   const setOutcome = (sceneKey: string, partId: string, outcome: Outcome, target: string | undefined) =>
     onParts(parts.map((part) => (part.id === partId ? { ...part, layout: withPiece(part.layout, withGo(readPiece(part.layout), outcomeKey(sceneKey, outcome), target)) } : part)));
 
+  /** Die Bausteine ohne Ausgang nach `ref` (ein gelöschtes Tor, ein gelöschter Weg hinaus): ihr Knopf bleibt, führt aber nirgends hin. */
+  const partsWithout = (ref: string): readonly DraftPart[] => parts.map((part) => {
+    const piece = readPiece(part.layout);
+    if (!Object.values(piece.go).includes(ref)) return part;
+    const go = Object.fromEntries(Object.entries(piece.go).map(([k, t]) => [k, t === ref ? '' : t]));
+    return { ...part, layout: withPiece(part.layout, { ...piece, go }) };
+  });
+
   /** 2026-10-21 — ein Tor ändern (oder weg damit, samt allem, was auf es zeigt). */
   const setGate = (key: string, next: Gate | null) => {
     const ref = `${GATE}${key}`;
@@ -227,12 +235,7 @@ export function PathsEditor({ show, parts, path, title, busy, onShow, onParts, o
       }
     });
     if (next === null) {
-      onParts(parts.map((part) => {
-        const piece = readPiece(part.layout);
-        if (!Object.values(piece.go).includes(ref)) return part;
-        const go = Object.fromEntries(Object.entries(piece.go).map(([k, t]) => [k, t === ref ? '' : t]));
-        return { ...part, layout: withPiece(part.layout, { ...piece, go }) };
-      }));
+      onParts(partsWithout(ref));
       setChosen(null);
     }
   };
@@ -305,12 +308,7 @@ export function PathsEditor({ show, parts, path, title, busy, onShow, onParts, o
       links: show.links.filter((one) => one.id !== id),
       scenes: show.scenes.map((sc) => (sc.next === ref ? withNext(sc, null) : sc))
     });
-    onParts(parts.map((part) => {
-      const piece = readPiece(part.layout);
-      if (!Object.values(piece.go).includes(ref)) return part;
-      const go = Object.fromEntries(Object.entries(piece.go).map(([k, t]) => [k, t === ref ? '' : t]));
-      return { ...part, layout: withPiece(part.layout, { ...piece, go }) };
-    }));
+    onParts(partsWithout(ref));
     setChosen(null);
   };
 
@@ -322,6 +320,7 @@ export function PathsEditor({ show, parts, path, title, busy, onShow, onParts, o
   const options = targetOptions(show);
   const scene = show.scenes.find((sc) => sc.key === chosen);
   const sceneIndex = scene === undefined ? -1 : show.scenes.indexOf(scene);
+  const onScene = scene === undefined ? [] : pieces.filter((p) => p.piece.places[scene.key] !== undefined);
   const link = show.links.find((one) => `${LINK}${one.id}` === chosen);
   const gate = chosen !== null && chosen.startsWith(GATE) ? story.gates.find((g) => g.key === chosen.slice(GATE.length)) : undefined;
 
@@ -363,9 +362,9 @@ export function PathsEditor({ show, parts, path, title, busy, onShow, onParts, o
             </label>
 
             <h4 className="pb-h">{t('pagePresentation.map.buttons')}</h4>
-            {pieces.filter((p) => p.piece.places[scene.key] !== undefined).length === 0 && <p className="wk-hint">{t('pagePresentation.map.noModules')}</p>}
+            {onScene.length === 0 && <p className="wk-hint">{t('pagePresentation.map.noModules')}</p>}
             <ul className="pm-buttons">
-              {pieces.filter((p) => p.piece.places[scene.key] !== undefined).map((p) => {
+              {onScene.map((p) => {
                 const on = p.piece.go[scene.key] !== undefined;
                 return (
                   <li key={p.part.id}>
@@ -469,4 +468,3 @@ export function PathsEditor({ show, parts, path, title, busy, onShow, onParts, o
   );
 }
 
-export default PathsEditor;

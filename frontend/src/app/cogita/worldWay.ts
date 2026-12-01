@@ -44,7 +44,7 @@ export interface WayPlan {
   readonly joins: readonly number[];
 }
 
-export interface WayInput {
+interface WayInput {
   readonly target: number;
   /** Je Thema die Themen, die es direkt braucht (`TopicGraph.needs`). */
   readonly needs: readonly (readonly number[])[];
@@ -187,9 +187,9 @@ export interface WayTimes {
   readonly end: number;
 }
 
-export const WAY_POP_MS = 420;
-export const WAY_ARRIVE_MS = 700;
-export const WAY_FADE_MS = 420;
+const WAY_POP_MS = 420;
+const WAY_ARRIVE_MS = 700;
+const WAY_FADE_MS = 420;
 
 /** Wann was läuft: je Schritt 280–600 ms, alle Schritte zusammen höchstens etwa 4,8 s (bei sehr vielen kürzer je Schritt). */
 export function wayTimes(beats: number, motion: MotionLevel): WayTimes {

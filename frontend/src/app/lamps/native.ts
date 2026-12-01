@@ -24,7 +24,7 @@
 
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
-export type PermissionWord = 'granted' | 'denied' | 'prompt' | 'prompt-with-rationale';
+type PermissionWord = 'granted' | 'denied' | 'prompt' | 'prompt-with-rationale';
 
 /** Wie ein Senden ausging — dieselben Wörter wie in `LampPlugin.java`. */
 export type LampCode =
@@ -89,7 +89,7 @@ export interface NativeFrame {
   readonly intervalMs: number;
 }
 
-export interface NativeFrameResult {
+interface NativeFrameResult {
   readonly index: number;
   readonly code: LampCode;
   readonly requestedMs: number;
@@ -126,7 +126,7 @@ export interface NativeTimer {
 }
 
 /** Ein Lauf eines Timers im Telefon. */
-export interface TimerRun {
+interface TimerRun {
   /** Die geplante Zeit (ms) und wann er wirklich lief. */
   readonly at: number;
   readonly ranAt: number;

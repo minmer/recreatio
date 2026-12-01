@@ -31,7 +31,7 @@ export class ScriptoriumLens extends CogitaLibrary {
   }
 }
 
-/** Die Linse eines Skryptorium — alle lesbaren Bazy wiedzy und Bibliotheken als Quellen; \`null\`, solange sie lädt. */
+/** Die Linse eines Skryptorium — alle lesbaren Bazy wiedzy und Bibliotheken als Quellen; `null`, solange sie lädt. */
 export function useLens(me: Me, store: LibraryStore): ScriptoriumLens | null {
   const [lens, setLens] = useState<ScriptoriumLens | null>(null);
   const [, setTick] = useState(0);
@@ -50,7 +50,8 @@ export function useLens(me: Me, store: LibraryStore): ScriptoriumLens | null {
         sources.push({ store: one, kind, name: row.name });
         offs.push(one.subscribe(() => setTick((n) => n + 1)));
       }
-      if (!alive) return;
+      /* Wurde der Effekt während des Ladens beendet, hat sein Aufräumen die späteren Abos noch nicht gesehen. */
+      if (!alive) { offs.forEach((off) => off()); return; }
       const made = new ScriptoriumLens(store, false);
       made.setSources(sources);
       setLens(made);

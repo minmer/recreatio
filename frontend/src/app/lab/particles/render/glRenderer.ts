@@ -5,7 +5,7 @@
  * Leinwand auf der Seite — und kennt keine Engine, nur Puffer.
  */
 
-import type { View } from '../engine/protocol';
+import type { View } from '../../labViewBox';
 
 const VS = `#version 300 es
 layout(location = 0) in vec2 corner;

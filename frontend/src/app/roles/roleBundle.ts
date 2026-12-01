@@ -20,7 +20,7 @@
 import { epochAad } from '../areas/area';
 import { aad, Field, fromBase64Url, open, unwrapKey } from '../core/crypto';
 
-export interface BundleRole {
+interface BundleRole {
   readonly roleId: string;
   readonly kind: string;
   readonly wrapPrivateSealed: string | null;
@@ -28,7 +28,7 @@ export interface BundleRole {
   readonly rights?: readonly { readonly areaId: string; readonly capability: string }[];
 }
 
-export interface BundleArea {
+interface BundleArea {
   readonly areaId: string;
   readonly name: string;
   readonly calendars: readonly { readonly calendarId: string; readonly title: string; readonly timeZone: string }[];
@@ -41,7 +41,7 @@ export interface RoleBundle {
   readonly areas: readonly BundleArea[];
 }
 
-export interface Walked {
+interface Walked {
   /** Jede Rolle, deren Schlüssel aufging — die Ausgangsrollen eingeschlossen. */
   readonly roleKeys: ReadonlyMap<string, Uint8Array>;
   /** Bereich → Epoche → Schlüssel. */

@@ -133,4 +133,3 @@ function Beside({ label, beside }: {
   );
 }
 
-export default Crumbs;

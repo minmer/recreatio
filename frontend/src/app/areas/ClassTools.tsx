@@ -27,7 +27,9 @@ import { createModule, type ModuleRow } from '../modules/module';
 import { formPath, PEOPLE_TAB, viewPath } from '../routes';
 import { Loading } from '../ui/Loading';
 import { modulesNow } from '../workspace/viewData';
-import { BasesTool, ChatTool, MainPageTool, RolesTool, STUDENTS, Tool, type Ctx, type RoleDef } from './AreaKindPanel';
+import { ChatTool, MainPageTool, RolesTool } from './AreaKindPanel';
+import { BasesTool } from './KindBases';
+import { STUDENTS, Tool, type Ctx, type RoleDef } from './kindBase';
 import { ClassJournal, type JournalLesson } from './ClassJournal';
 import { loadImportKeys, saveImportKeys, type ImportKey } from './profile';
 import {

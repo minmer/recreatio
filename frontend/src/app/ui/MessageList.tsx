@@ -3,20 +3,16 @@
  * „×N", und die einzelnen zum Aufklappen. Eine Meldung, die nur einmal kommt, steht wie bisher als Zeile da.
  */
 
-import type { ReactNode } from 'react';
-
 import { groupMessages } from '../core/messageGroups';
 import { useT } from '../core/i18n';
 
-export function MessageList({ lines, className, render }: {
+export function MessageList({ lines, className }: {
   lines: readonly string[];
   /** Die Klasse der Liste (`wk-json-warn`, nichts für Fehler in `wk-error`). */
   className?: string;
-  /** Wie eine Meldung gezeichnet wird (Formeln: `TexText`) — ohne: als Text. */
-  render?: (line: string) => ReactNode;
 }) {
   const t = useT();
-  const show = render ?? ((line: string) => line);
+  const show = (line: string) => line;
   const groups = groupMessages(lines);
   if (groups.length === 0) return null;
   return (

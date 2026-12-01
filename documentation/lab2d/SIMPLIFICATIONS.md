@@ -1,7 +1,7 @@
 # 2D lab engine (v2) — simplifications
 
 Every approximation of the model, with why it is there and what it changes. The "About this model" panel shows the
-same list to students (Polish first, two levels of wording, `i18n.ts` → `SIMPLIFICATIONS_PL`) — that models simplify
+same list to students (Polish first, two levels of wording, in the lab2d locale files) — that models simplify
 reality is itself a lesson. When a milestone adds or removes an approximation, this file changes with the code.
 Architecture: [ARCHITECTURE.md](ARCHITECTURE.md). Numbers: [MILESTONES.md](MILESTONES.md).
 

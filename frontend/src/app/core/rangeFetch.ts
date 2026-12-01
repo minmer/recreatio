@@ -8,7 +8,7 @@
  */
 
 /** Wie gross ein Stück beim Holen ist. */
-export const RANGE_PIECE = 4 * 1024 * 1024;
+const RANGE_PIECE = 4 * 1024 * 1024;
 
 const TRIES = 6;
 

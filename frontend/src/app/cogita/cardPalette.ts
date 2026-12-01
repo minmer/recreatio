@@ -2,7 +2,7 @@
  * Die Bausteine einer Vorlage (COGITA.md §5): Daten, Text, Wahl, Zahlen, Karte — und die Palette, aus der der Editor sie anbietet.
  */
 
-import { type AnswerSpec, type Fragment, type GapSlot, type Item, type PromptPart, type TemplateContext, fragmentTree, hashOf, isObject, lines, num, rngOf, shuffle, shuffleAway, shuffledPairs, str } from './cardBasics';
+import { type AnswerSpec, type Fragment, type GapSlot, type Item, type PromptPart, type TemplateContext, fragmentTree, hashOf, lines, num, rngOf, shuffle, shuffleAway, shuffledPairs, str } from './cardBasics';
 import { GAP_RULE, TEXT_RULE, readDateAnswer, readRule } from './check';
 import { type NodeKind, type Port, paletteOf } from './graph';
 import { type DatePrecision, type Entity, type GeoPoint, type MediaRef, dateKey, fieldOf, labelOf, plainOf, readDate, readNumber, valueText, valuesOf } from './schema';
@@ -13,6 +13,7 @@ import { hasTex } from '../core/tex';
 import { compile, isExprError, isList, isRecord, newEnv, recordId, takeOverrun, truth as isTrue, valueText as exprText, withRng, type Val } from '../pages/motion/expr';
 import { drawInstance, readParamsSpec, recordOf, storedValues, type GenWorld, type Stored } from './generator';
 import { t } from '../core/i18n';
+import { isObject } from '../core/jsonKit';
 
 /** Was an einem Eingang ankam — alle Kanten, alle Stücke, in einer Liste. */
 const itemsAt = (inputs: Readonly<Record<string, readonly unknown[]>>, port: string): Item[] =>
@@ -362,7 +363,7 @@ const MASK: Kind = {
  * Die Antwort „Odpowiedź: luka" macht daraus die Lücken; die Karten einer Vorlage teilen je Lücke einen Fakt (`gapSet`):
  * wer die Karte mit allen Lücken beantwortet, zählt für jede Karte einer einzelnen Lücke mit — und umgekehrt.
  */
-export interface GapText {
+interface GapText {
   /** Der Text zwischen den Lücken (eins mehr als `words`), Wzory als `$…$`. */
   readonly pieces: readonly string[];
   readonly words: readonly string[];
@@ -372,13 +373,13 @@ export interface GapText {
   readonly full: string;
 }
 const GAP_MARK = /\[\[([^\]|]+)\]\]/;
-/** Ein Stück Zapis zwischen Lücken als Text (Wzory bleiben), mit seinen Rändern. */
-const gapPiece = (raw: string): string => {
+/** Ein Stück Zapis zwischen Lücken als Text (Wzory bleiben), mit seinen Rändern — ein Leerzeichen am Rand bleibt (sonst klebt das Wort an der Lücke). */
+export const gapPiece = (raw: string): string => {
   const inner = plainOf(raw, 'keep');
   if (inner === '') return /\s/.test(raw) ? ' ' : '';
   return `${/^\s/.test(raw) ? ' ' : ''}${inner}${/\s$/.test(raw) ? ' ' : ''}`;
 };
-export function gapTextOf(raw: string): Omit<GapText, 'hide'> | null {
+function gapTextOf(raw: string): Omit<GapText, 'hide'> | null {
   const parts = raw.split(new RegExp(GAP_MARK.source, 'g'));
   if (parts.length < 3) return null;
   const words = parts.filter((_p, i) => i % 2 === 1).map((w) => plainOf(w, 'keep').trim());
@@ -607,6 +608,9 @@ const MANY_OPS: ReadonlySet<Op> = new Set<Op>(['add', 'mul', 'min', 'max']);
 
 const ONE_OPS: ReadonlySet<Op> = new Set<Op>(['exp', 'log', 'abs', 'floor', 'ceil', 'round']);
 
+/** Die Rechenart einer Einstellung — unbekannt: Addition. */
+const opOf = (config: Readonly<Record<string, unknown>>): Op => ((OPS as readonly string[]).includes(str(config.op)) ? (str(config.op) as Op) : 'add');
+
 const numbersOf = (items: readonly Item[]): number[] =>
   items.map((i) => (typeof i.value === 'number' ? i.value : readNumber(i.text))).filter((n): n is number => n !== null);
 
@@ -614,13 +618,13 @@ const MATH: Kind = {
   type: 'math', get label() { return t('cogitaEditCard.kind.math.label'); }, get group() { return t('cogitaEditCard.group.numbers'); },
   get says() { return t('cogitaEditCard.kind.math.says'); },
   ports: (config) => {
-    const op = (OPS as readonly string[]).includes(str(config.op)) ? (str(config.op) as Op) : 'add';
+    const op = opOf(config);
     if (MANY_OPS.has(op)) return { inputs: [port('a', t('cogitaEditCard.port.numbers'), 'items', true)], outputs: [port('value', t('cogitaEditCard.port.result'))] };
     if (ONE_OPS.has(op)) return { inputs: [port('a', t('cogitaEditCard.port.number'))], outputs: [port('value', t('cogitaEditCard.port.result'))] };
     return { inputs: [port('a', 'a'), port('b', 'b')], outputs: [port('value', t('cogitaEditCard.port.result'))] };
   },
   run: ({ config, inputs }) => {
-    const op = (OPS as readonly string[]).includes(str(config.op)) ? (str(config.op) as Op) : 'add';
+    const op = opOf(config);
     const a = numbersOf(itemsAt(inputs, 'a'));
     const b = numbersOf(itemsAt(inputs, 'b'));
     const x = a[0];
@@ -678,11 +682,11 @@ const decimalsOf = (config: Readonly<Record<string, unknown>>): number | null =>
   (typeof config.decimals === 'number' && Number.isFinite(config.decimals) ? Math.max(0, Math.min(10, Math.round(config.decimals))) : null);
 
 /** Wie viele Eingänge „Oblicz" hat: 1–8. */
-export const CALC_INPUTS = 8;
+const CALC_INPUTS = 8;
 const calcInputs = (config: Readonly<Record<string, unknown>>): number => Math.max(1, Math.min(CALC_INPUTS, Math.round(num(config.inputs, 1))));
 
 /** Die Ausdrücke einer Einstellung — einer je Zeile oder nach „;". */
-export const calcExpressions = (config: Readonly<Record<string, unknown>>): string[] =>
+const calcExpressions = (config: Readonly<Record<string, unknown>>): string[] =>
   str(config.expr).split(/[;\n]/).map((x) => x.trim()).filter((x) => x !== '').slice(0, 20);
 
 /**
@@ -799,7 +803,7 @@ const GENERATE: Kind = {
   }
 };
 
-export const AGGREGATE_OPS = ['sum', 'count', 'min', 'max', 'avg'] as const;
+const AGGREGATE_OPS = ['sum', 'count', 'min', 'max', 'avg'] as const;
 type AggregateOp = (typeof AGGREGATE_OPS)[number];
 
 const AGGREGATE: Kind = {
@@ -856,16 +860,19 @@ const WHEN: Kind = {
   }
 };
 
+/** Wie viele Eingänge „Python" hat: 0–6. */
+const pythonInputs = (config: Readonly<Record<string, unknown>>): number => Math.max(0, Math.min(6, Math.round(num(config.inputs, 1))));
+
 const PYTHON: Kind = {
   type: 'python', get label() { return t('cogitaEditCard.kind.python.label'); }, get group() { return t('cogitaEditCard.group.numbers'); },
   get says() { return t('cogitaEditCard.kind.python.says'); },
   ports: (config) => {
-    const count = Math.max(0, Math.min(6, Math.round(num(config.inputs, 1))));
+    const count = pythonInputs(config);
     return { inputs: Array.from({ length: count }, (_, i) => port(`p${i}`, t('cogitaEditCard.port.inputN', { n: i + 1 }), 'items', true)), outputs: [port('value', t('cogitaEditCard.port.result'))] };
   },
   run: async ({ config, inputs, ctx }) => {
     if (ctx.python === undefined) throw new Error(t('cogitaEditCard.error.noPython'));
-    const count = Math.max(0, Math.min(6, Math.round(num(config.inputs, 1))));
+    const count = pythonInputs(config);
     const args = Array.from({ length: count }, (_, i) => itemsAt(inputs, `p${i}`).map((it) => it.value ?? it.text));
     const result = await ctx.python(str(config.code), args.map((a) => (a.length === 1 ? a[0] : a)));
     const list = Array.isArray(result) ? result : [result];

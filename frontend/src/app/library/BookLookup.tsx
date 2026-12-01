@@ -17,19 +17,18 @@ import { useEffect, useState } from 'react';
 import { isbn13, isbnDisplay, isbnProblem, isbnsIn } from './isbn';
 import type { OpenLibrary } from './library';
 import {
-  bookLine, lookupIsbn, nextLibraryNumber, peopleLine, planBook, sameNumber, SOURCE_NAME, type BookPlan, type CatalogBook
+  bookLine, fold, lookupIsbn, nextLibraryNumber, peopleLine, planBook, sameNumber, SOURCE_NAME, type BookPlan, type CatalogBook
 } from './libraryCatalog';
-import { slug, str, type EntryData } from './libraryKinds';
+import { str, type EntryData } from './libraryKinds';
 import type { Entry, LibraryStore } from './libraryStore';
 import { viewPath } from '../routes';
 import { Scanner } from '../ui/Scanner';
 import { WorkspaceError } from '../core/session';
 import { rich, useT } from '../core/i18n';
 
-const fold = (text: string): string => slug(text).replace(/-/g, ' ').trim();
 
 /** Werke mit dieser ISBN. */
-export const worksByIsbn = (store: LibraryStore, isbn: string): Entry[] =>
+const worksByIsbn = (store: LibraryStore, isbn: string): Entry[] =>
   store.ofKind('work').filter((w) => isbnsIn(str(w.data, 'isbn')).includes(isbn));
 
 /** Die Personen eines Plans anlegen — vor dem Werk, das auf sie zeigt. */
@@ -136,7 +135,7 @@ export function ScanBook({ store, library, onSearch }: { store: LibraryStore; li
  * übernehmen. `existing`: die Daten des Werks, das gefüllt wird (dann nur
  * die leeren Felder).
  */
-export function CatalogPick({ isbn, people, existing, applyLabel, onApply, onCancel, manual }: {
+function CatalogPick({ isbn, people, existing, applyLabel, onApply, onCancel, manual }: {
   isbn: string;
   people: readonly Entry[];
   existing?: EntryData;

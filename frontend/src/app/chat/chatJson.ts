@@ -28,6 +28,7 @@ import type { Attachment, ChatKind, Opened, SealedMessage } from './chat';
 import { authorText, messageAuthor } from './chatAuthor';
 import type { Mark } from './chatFeatures';
 import type { Topic } from './chatTopics';
+import { isObject } from '../core/jsonKit';
 
 export const CHAT_FORMAT = 'recreatio/chat';
 export const CHAT_VERSION = 1;
@@ -36,19 +37,19 @@ export const CHAT_VERSION = 1;
 export const MAX_EXPORT = 5000;
 /** Höchstens so viele neue Nachrichten je Import — ein Import ist kein Massenversand. */
 export const MAX_POSTS = 30;
-export const MAX_NEW_TOPICS = 50;
+const MAX_NEW_TOPICS = 50;
 /** Der Dienst nimmt 24 000 Bytes versiegelt — mit Hülle, Namen und Siegel bleibt das für den Text. */
 export const MAX_TEXT_BYTES = 16_000;
-export const MAX_TITLE = 200;
+const MAX_TITLE = 200;
 /** Zwischen Vorschau und „Importuj" vergehen Minuten — näher als das wäre beim Senden schon vorbei. */
-export const SEND_AT_MIN_MINUTES = 5;
+const SEND_AT_MIN_MINUTES = 5;
 /** Der Dienst plant bis knapp unter ein Jahr. */
-export const SEND_AT_MAX_DAYS = 360;
+const SEND_AT_MAX_DAYS = 360;
 
 const MINUTE = 60_000;
 const DAY = 86_400_000;
 
-export const KIND_WORDS: Readonly<Record<ChatKind, string>> = texts({
+const KIND_WORDS: Readonly<Record<ChatKind, string>> = texts({
   area: 'chatJson.kind.area',
   channel: 'chatJson.kind.channel',
   group: 'chatJson.kind.group',
@@ -105,8 +106,6 @@ export const CHAT_PATHS: Readonly<Record<string, string>> = (() => {
 })();
 
 /* -- Kleinkram ------------------------------------------------------------------------------------------ */
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Ein eigener Schlüssel — `in` sähe auch „constructor" und „toString" als bekannt. */
 const own = (keys: Readonly<Record<string, unknown>>, key: string): boolean => Object.prototype.hasOwnProperty.call(keys, key);
@@ -187,7 +186,7 @@ export interface ExportItem {
 }
 
 /** Wie die Rozmowa Verfasser nennt (ohne „Ty" — der Name, wie ihn die anderen sehen) und welche meine sind. */
-export interface ExportLook {
+interface ExportLook {
   readonly author: (message: SealedMessage, opened: Opened | null) => string;
   readonly mine: (message: SealedMessage) => boolean;
 }
@@ -203,7 +202,7 @@ export interface LinkedEntry {
   readonly state: string;
 }
 
-export interface ChatExportInput {
+interface ChatExportInput {
   readonly chat: { readonly chatId: string; readonly kind: ChatKind; readonly title: string };
   readonly me: { readonly name: string | null; readonly writes: boolean; readonly moderates: boolean };
   /** Die Zeit des Exports. */
@@ -308,7 +307,7 @@ export function exportChat(input: ChatExportInput): Record<string, unknown> {
 
 /* -- Was der Import über die Rozmowa weiss ---------------------------------------------------------------- */
 
-export interface ContextTopic {
+interface ContextTopic {
   readonly topicId: string;
   readonly title: string;
   readonly closed: boolean;
@@ -316,7 +315,7 @@ export interface ContextTopic {
   readonly mayChange: boolean;
 }
 
-export interface ContextMessage {
+interface ContextMessage {
   readonly id: string;
   readonly at: string;
   /** Wie der Export sie schreibt — daran misst der Import, was ein Dokument anders sagt. */
@@ -334,7 +333,7 @@ export interface ContextMessage {
   readonly files: number;
 }
 
-export interface ChatImportContext {
+interface ChatImportContext {
   readonly chatId: string;
   readonly kind: ChatKind;
   readonly now: Date;
@@ -352,7 +351,7 @@ export interface ChatImportContext {
   readonly scheduled: readonly { readonly text: string; readonly sendAt: string }[];
 }
 
-export interface ContextInput {
+interface ContextInput {
   readonly chatId: string;
   readonly kind: ChatKind;
   readonly now: Date;
@@ -430,10 +429,10 @@ export type TopicTarget =
   | { readonly kind: 'topic'; readonly topicId: string }
   | { readonly kind: 'new'; readonly ref: string };
 
-export interface NewTopic { readonly ref: string; readonly title: string; readonly closed: boolean }
-export interface TopicChange { readonly topicId: string; readonly was: string; readonly title?: string; readonly closed?: boolean }
+interface NewTopic { readonly ref: string; readonly title: string; readonly closed: boolean }
+interface TopicChange { readonly topicId: string; readonly was: string; readonly title?: string; readonly closed?: boolean }
 export interface Move { readonly messageId: string; readonly to: TopicTarget }
-export interface MarkChange { readonly messageId: string; readonly kind: 'pin' | 'star'; readonly on: boolean }
+interface MarkChange { readonly messageId: string; readonly kind: 'pin' | 'star'; readonly on: boolean }
 export interface Post {
   readonly text: string;
   readonly to: TopicTarget;
@@ -924,18 +923,18 @@ ${keyLines(LINKED_KEYS)}`;
  */
 const USAGE_TEXT = (): string => t('chatJson.desc.usage');
 
-export const CHAT_USAGE_JSON: JsonNode = { key: 'chat.usage', get title() { return t('chatJson.node.usage'); }, text: USAGE_TEXT };
-export const CHAT_TOPIC_JSON: JsonNode = { key: 'chat.topic', get title() { return t('chatJson.node.topic'); }, text: TOPIC_TEXT };
-export const CHAT_MESSAGE_JSON: JsonNode = {
+const CHAT_USAGE_JSON: JsonNode = { key: 'chat.usage', get title() { return t('chatJson.node.usage'); }, text: USAGE_TEXT };
+const CHAT_TOPIC_JSON: JsonNode = { key: 'chat.topic', get title() { return t('chatJson.node.topic'); }, text: TOPIC_TEXT };
+const CHAT_MESSAGE_JSON: JsonNode = {
   key: 'chat.message', get title() { return t('chatJson.node.message'); }, get short() { return t('chatJson.node.messageShort'); }, text: MESSAGE_TEXT
 };
-export const CHAT_NEW_MESSAGE_JSON: JsonNode = {
+const CHAT_NEW_MESSAGE_JSON: JsonNode = {
   key: 'chat.new', get title() { return t('chatJson.node.new'); }, get short() { return t('chatJson.node.newShort'); }, text: NEW_MESSAGE_TEXT
 };
-export const CHAT_LINKED_JSON: JsonNode = {
+const CHAT_LINKED_JSON: JsonNode = {
   key: 'chat.linked', get title() { return t('chatJson.node.linked'); }, get short() { return t('chatJson.node.linkedShort'); }, text: LINKED_TEXT
 };
-export const CHAT_EXAMPLE_JSON: JsonNode = { key: 'chat.example', get title() { return t('chatJson.node.example'); }, text: () => pretty(chatExample()) };
+const CHAT_EXAMPLE_JSON: JsonNode = { key: 'chat.example', get title() { return t('chatJson.node.example'); }, text: () => pretty(chatExample()) };
 
 /** 2026-10-29 — DIE ROZMOWA ALS JSON: der Baum, aus dem ihre Beschreibung entsteht (und die Beispiele zum Einsetzen). */
 export const CHAT_JSON: JsonNode = {

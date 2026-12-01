@@ -87,7 +87,7 @@ const K_LB = (E_CHARGE * E_CHARGE) / (4 * Math.PI * EPS0 * K_B);
 const SOL = S.solubility.table;
 const LD = S.density.laliberte;
 
-export const SALT_WGSL = `
+const SALT_WGSL = `
 const S_TR: f32 = ${f(TR)};
 const S_MS: f32 = ${f(M_S)};
 const S_MW: f32 = ${f(M_W)};

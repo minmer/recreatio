@@ -16,7 +16,7 @@ export const structKids = (n: OutlineNode): OutlineNode[] => n.groups.filter((g)
 /** Wie tief der Baum unter einer Wurzel reicht: 1 — nur äussere Schritte, 0 — keine. */
 export const depthOf = (n: OutlineNode): number => structKids(n).reduce((d, k) => Math.max(d, k.again === true ? 1 : 1 + depthOf(k)), 0);
 
-export interface ShownStep {
+interface ShownStep {
   readonly path: string;
   /** 1 — ein äusserer Schritt. */
   readonly depth: number;

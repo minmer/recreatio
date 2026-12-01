@@ -129,7 +129,8 @@
     "longThesis": "Thesis longer than {n} characters",
     "selfEmbed": "[the statement embeds itself]",
     "notes": "Footnotes",
-    "back": "Back to the text"
+    "back": "Back to the text",
+    "notQuote": "“{key}” is not a quote, a statement (text in blocks) or a view."
   },
   "doc": {
     "template": "Card template",
@@ -385,7 +386,11 @@
     "saved": "Saved."
   },
   "map": {
-    "noField": "{from} does not refer to: {to}. (You insert a quote in a text in its content: [@{key}].)"
+    "noField": "{from} does not refer to: {to}. (You insert a quote in a text in its content: [@{key}].)",
+    "outline": "in outline",
+    "citesPlan": "cites (plan)",
+    "cites": "cites",
+    "hint": "Drag a line to set a reference (quote → source, source → author, text → project, delivery → text). Select a line and press Delete to remove it. Grey lines (“cites”, “in outline”) come from the texts themselves. Double-click opens the entry."
   },
   "old": {
     "title": "Old entries ({n})",

@@ -10,7 +10,7 @@
  */
 
 import { t } from '../../core/i18n';
-import { text, type RawConfig } from '../part';
+import { idsOf, text, type RawConfig } from '../part';
 import { field, texts, textPart } from './partTexts';
 import { later } from '../../ui/later';
 
@@ -21,8 +21,6 @@ interface CalendarConfig {
   readonly title: string;
   readonly calendars: string;
 }
-
-const idsOf = (value: string) => value.split(',').map((one) => one.trim()).filter((one) => one !== '');
 
 export const calendarPart = textPart<CalendarConfig>(texts({ label: 'moduleData.calendar.label', use: 'moduleData.calendar.use' }), {
   kind: 'calendar',

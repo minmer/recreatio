@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const workspace = await mkdtemp(join(tmpdir(), 'app-lemma-'));
-const cogita = ['schema', 'cards', 'check', 'cardBasics', 'questionTypes', 'questionParams', 'learn', 'kinds'];
+const cogita = ['schema', 'cards', 'check', 'cardBasics', 'questionTypes', 'generator', 'learn', 'kinds'];
 const others = { libraryMarkup: 'src/app/library/libraryMarkup.ts', tex: 'src/app/core/tex.ts' };
 await build({
   entryPoints: Object.fromEntries([...cogita.map((n) => [n, `src/app/cogita/${n}.ts`]), ...Object.entries(others)]),

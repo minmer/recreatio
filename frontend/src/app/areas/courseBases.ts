@@ -16,9 +16,9 @@
  * Rein, ohne Netz — geprüft in `scripts/app-duty-check.mjs`.
  */
 
-export interface LibLike { readonly libraryId: string; readonly areaId: string }
-export interface KeyLike { readonly kind: string; readonly key: string; readonly refId: string | null }
-export interface PartLike { readonly id: string; readonly kind: string; readonly config: Readonly<Record<string, string | undefined>> }
+interface LibLike { readonly libraryId: string; readonly areaId: string }
+interface KeyLike { readonly kind: string; readonly key: string; readonly refId: string | null }
+interface PartLike { readonly id: string; readonly kind: string; readonly config: Readonly<Record<string, string | undefined>> }
 
 /** Unter diesem Schlüssel (Art `library`) merkt sich ein Kurs eine Baza; das eine `base` von 0135 zählt auch. */
 export const baseKey = (libraryId: string): string => `base-${libraryId.toLowerCase()}`;

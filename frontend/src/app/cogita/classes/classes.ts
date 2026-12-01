@@ -8,7 +8,7 @@
  *     leiten darf (`MapClassTools.tsx`), und die Nauka, wohin die Antworten eines Schülers gehen (`classOfBase`);
  *   - Przyjęcia (eine Intake), die die Lehrerin öffnet — so sieht sie die Fortschritte;
  *   - einem Link, der die Rolle der Uczniowie gibt (Schlüssel `link` `class-join`) und auf `#/workspace/klasa/<id>` aufgeht:
- *     das ist der QR-Code. Wer ihn öffnet, legt ein Konto an, meldet sich an oder stellt sich ohne Konto vor (`ClassJoin.tsx`).
+ *     das ist der QR-Code. Wer ihn öffnet, legt ein Konto an, meldet sich an oder stellt sich ohne Konto vor (`ClassPage.tsx`).
  *
  * Wer eine Klasse anlegen kann: wer andere in den Bereich der Baza hineinlassen darf (sonst könnten die Schüler sie nicht
  * lesen) — oder die Baza ist öffentlich lesbar.
@@ -28,11 +28,8 @@ import { createLink, issuerIn, linkUrlOf, loadLinks, revokeLink, type LinkRow } 
 import { createCommonRole } from '../../roles/commonRole';
 import { classAim, CLASS_JOIN, CLASS_STUDENTS, classesIn, type ClassOf } from './classModel';
 
-export { classAim, CLASS_JOIN, CLASS_STUDENTS } from './classModel';
-export type { ClassOf } from './classModel';
-
 /** Die Baza, für die eine Klasse entsteht. */
-export interface ClassBase {
+interface ClassBase {
   readonly libraryId: string;
   readonly areaId: string;
   readonly name: string;
@@ -160,7 +157,7 @@ async function joinLink(ring: Me['ring'], me: Me, areaId: string, libraryId: str
 
 /* -- Der QR-Code einer Klasse --------------------------------------------------------------------------------------- */
 
-export interface ClassJoinLink {
+interface ClassJoinLink {
   readonly row: LinkRow;
   /** `null`: der Link lässt sich hier nicht mehr zeigen (eine andere Person hat ihn angelegt). */
   readonly url: string | null;

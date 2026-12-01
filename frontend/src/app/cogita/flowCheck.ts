@@ -17,7 +17,7 @@ import { t } from '../core/i18n';
 import { exitsOf, follow, type Flow } from './flow';
 import { optionalExit, stepName } from './storyPath';
 
-export interface FlowProblem {
+interface FlowProblem {
   readonly level: 'error' | 'warning';
   readonly text: string;
   /** Der Schritt, um den es geht. */
@@ -27,7 +27,7 @@ export interface FlowProblem {
 const STOPS = new Set(['end', 'return', 'handoff']);
 
 /** Der Schritt, an dem ein Ablauf beginnt, wenn "start" fehlt: der eine, zu dem nichts führt — sonst keiner. */
-export function entryStep(graph: Flow['graph']): string | null {
+function entryStep(graph: Flow['graph']): string | null {
   const ids = new Set(graph.nodes.map((n) => n.id));
   const reached = new Set(graph.edges.filter((e) => e.from !== e.to && ids.has(e.from)).map((e) => e.to));
   const free = graph.nodes.filter((n) => !reached.has(n.id));

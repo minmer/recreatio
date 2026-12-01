@@ -33,8 +33,7 @@
  * mehreren Gruppen stehen. Themen (`source.topic`, Achsen von Tematy) gibt es
  * nicht mehr; ein alter Schritt „Temat" wird zu einer leeren Liste mit Hinweis.
  *
- * Die Regel der Zbiory (`RuleGroup`) steht jetzt hier; `store.ts` gibt sie
- * weiter, damit alte Importe gelten. Bedingungen über Menschen (`logic.ts`)
+ * Die Regel der Zbiory (`RuleGroup`) steht jetzt hier. Bedingungen über Menschen (`logic.ts`)
  * sind etwas anderes und bleiben dort.
  */
 
@@ -45,6 +44,8 @@ import { allBuilds, allNeeds, levelLabel, type PrerequisiteGraph } from './prere
 import { readCondition } from './logic';
 import { t, texts } from '../core/i18n';
 import { EMPTY_GAUGE, itemHolds, relSourceOf, type Gauge } from './knowing';
+import { isObject, str } from '../core/jsonKit';
+import { fold } from '../shell/search';
 
 /** 2026-10-25 — wie viele Einträge „Idź po strukturze" höchstens erreicht (ein Kreis endet ohnehin). */
 const STRUCTURE_CAP = 5000;
@@ -64,10 +65,7 @@ function ruleNumber(field: FieldDef | undefined, want: string): number | null {
   return convert(read.value, read.unit, own);
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const lines = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => str(x).trim()).filter((x) => x !== '') : typeof v === 'string' ? v.split('\n').map((x) => x.trim()).filter((x) => x !== '') : []);
-const fold = (text: string): string => text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l'); // i18n-ignore
 
 /* -- Die Regel (aus den Zbiory) -------------------------------------------------------------- */
 
@@ -178,7 +176,7 @@ export interface SelectContext {
 /* -- Die Schritte ------------------------------------------------------------------------------ */
 
 export const SOURCE_TYPES = ['source.all', 'source.kind', 'source.collection', 'source.list', 'source.from'] as const;
-export type SourceType = (typeof SOURCE_TYPES)[number];
+type SourceType = (typeof SOURCE_TYPES)[number];
 /** 2026-10-25 (Wywód) — `structure`: entlang der Felder, die der Rodzaj als Verbindung einer Struktur erklärt (`structure.ts`). */
 export type StepType = SourceType | 'follow' | 'structure' | 'filter.rule' | 'filter.when' | 'learning';
 
@@ -332,7 +330,7 @@ export function runSteps(ctx: SelectContext, steps: readonly Step[]): { ids: str
   let now: Set<string> | null = steps.length > 0 && isSource(steps[0].type) ? null : pick(ctx, { type: 'source.all', config: {} }, null);
   let leading = true;
   for (const step of steps) {
-    if (step.type === 'source.collection' && ctx.collection(str(step.config.collection)) === undefined) problems.push('Nie ma takiego zbioru.');
+    if (step.type === 'source.collection' && ctx.collection(str(step.config.collection)) === undefined) problems.push(t('cogitaData.selection.noCollection'));
     if (step.config[RETIRED_STEP] === 'source.topic') problems.push(retiredTopic());
     const got = pick(ctx, step, now);
     if (leading && isSource(step.type) && now !== null) { for (const id of got) now.add(id); continue; }
@@ -351,7 +349,7 @@ export function runSteps(ctx: SelectContext, steps: readonly Step[]): { ids: str
  * Eintrag sie in einem Verweisfeld nennt (`list` + `field`: „Różaniec" →
  * „Tajemnice"). Ohne: nach dem Namen.
  */
-export interface AxisSort {
+interface AxisSort {
   readonly field: string;
   readonly list?: string;
 }
@@ -475,15 +473,10 @@ export function axisValues(ctx: SelectContext, axis: Axis): { value: Entity; hea
  * ZU WELCHEN WERTEN EINER ACHSE EIN EINTRAG GEHÖRT: er zeigt über `via` auf
  * sie — oder (mit `through`) über ein Feld auf einen anderen Eintrag, der über
  * `via` auf sie zeigt. Ein Wert gehört zu sich selbst.
- */
-export function axisMembers(ctx: SelectContext, entity: Entity, axis: Axis, values: ReadonlySet<string>): string[] {
-  return axisMembersOf(ctx, axis, values)(entity);
-}
-
-/**
- * 2026-11-03 — DIE ZUGEHÖRIGKEIT FÜR VIELE EINTRÄGE auf einmal (Gruppen, Krajobraz): einmal gebaut, je Eintrag
+ *
+ * 2026-11-03 — FÜR VIELE EINTRÄGE auf einmal (Gruppen, Krajobraz): einmal gebaut, je Eintrag
  * gefragt; mit `depth` über die Stufen, gemerkt (jeder Eintrag einmal), ohne Rekursion (lange Ketten), ein Kreis
- * bricht ab. Ohne `depth`: genau `axisMembers` von früher (ein Schritt).
+ * bricht ab. Ohne `depth`: ein Schritt, eigene und geerbte Werte zusammen.
  */
 export function axisMembersOf(ctx: SelectContext, axis: Axis, values: ReadonlySet<string>): (entity: Entity) => string[] {
   const look = ctx.look;
@@ -571,11 +564,11 @@ export function axisMembersOf(ctx: SelectContext, axis: Axis, values: ReadonlySe
  */
 export function groupsOf(ctx: SelectContext, ids: readonly string[], grouping: Grouping, options: { readonly all?: boolean } = {}): Group[] {
   const look = ctx.look;
-  const groups = new Map<string, { label: string; ids: string[] }>();
+  const groups = new Map<string, { label: string; ids: string[]; has: Set<string> }>();
   const rest: string[] = [];
   const put = (key: string, label: string, id: string) => {
-    const g = groups.get(key) ?? { label, ids: [] };
-    if (!g.ids.includes(id)) g.ids.push(id);
+    const g = groups.get(key) ?? { label, ids: [], has: new Set<string>() };
+    if (!g.has.has(id)) { g.has.add(id); g.ids.push(id); }
     groups.set(key, g);
   };
   /* 2026-10-27 — die Ebenen der Reihenfolge des Lernens, von den Grundlagen her; wer in keiner Voraussetzung steht, zuletzt. */
@@ -585,7 +578,8 @@ export function groupsOf(ctx: SelectContext, ids: readonly string[], grouping: G
     for (const id of ids) {
       const at = graph?.level.get(id);
       if (at === undefined) { rest.push(id); continue; }
-      levels.set(at, [...(levels.get(at) ?? []), id]);
+      const list = levels.get(at);
+      if (list === undefined) levels.set(at, [id]); else list.push(id);
     }
     return [
       ...[...levels.keys()].sort((a, b) => a - b).map((at) => ({ key: `level:${at}`, label: levelLabel(at), ids: levels.get(at)! })),

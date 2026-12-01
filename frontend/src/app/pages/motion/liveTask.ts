@@ -39,7 +39,7 @@ export function seeded(seed: string): () => number {
 }
 
 /** Was das Programm einer Aufgabe gibt (`liveRun.ts`). */
-export interface TaskHost {
+interface TaskHost {
   readonly env: Env;
   readonly vars: readonly VarSpec[];
   readonly world: World | null;

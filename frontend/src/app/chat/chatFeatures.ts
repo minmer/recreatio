@@ -31,16 +31,15 @@ const attachmentAad = () => aad('chat', 'attachment', 'file', Field.ChatMessage,
  * `path`: `/workspace/online` für ein Konto, `…/chat/<id>/online` für einen Platz.
  */
 export function startOnlineBeat(path: string): () => void {
-  let timer: number | undefined;
   const beat = () => {
     if (document.visibilityState !== 'visible') return;
     void call(path, { method: 'POST' }).catch(() => undefined);
   };
   const onVisible = () => { if (document.visibilityState === 'visible') beat(); };
   beat();
-  timer = window.setInterval(beat, 45_000);
+  const timer = window.setInterval(beat, 45_000);
   document.addEventListener('visibilitychange', onVisible);
-  return () => { window.clearInterval(timer); timer = undefined; document.removeEventListener('visibilitychange', onVisible); };
+  return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
 }
 
 /* Je Adresse EIN Takt, so viele Stellen ihn auch wollen (die Arbeitsfläche, die offene Rozmowa, ein Baustein der Seite). */
@@ -169,9 +168,15 @@ const seenThrough = new Map<string, number>();
 export function reportChatSeen(endpoint: string, through: string | null): void {
   if (document.visibilityState !== 'visible' || through === null) return;
   const at = new Date(through).getTime();
-  const moved = at > (seenThrough.get(endpoint) ?? -Infinity);
+  const before = seenThrough.get(endpoint);
+  const moved = at > (before ?? -Infinity);
   if (moved) seenThrough.set(endpoint, at);
   void call(`${endpoint}/seen`, { method: 'POST', body: JSON.stringify({ through }) })
     .then(() => { if (moved) window.dispatchEvent(new CustomEvent(CHAT_SEEN, { detail: { endpoint } })); })
-    .catch(() => undefined);
+    .catch(() => {
+      /* Fehlgeschlagen: der Stand geht zurück — sonst meldet der nächste Versuch mit demselben Wert nichts mehr. */
+      if (moved && seenThrough.get(endpoint) === at) {
+        if (before === undefined) seenThrough.delete(endpoint); else seenThrough.set(endpoint, before);
+      }
+    });
 }

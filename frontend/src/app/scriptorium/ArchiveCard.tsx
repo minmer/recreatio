@@ -38,7 +38,7 @@ import {
 import { usePageLibrary } from '../library/libraryOpen';
 import type { LibraryStore } from '../library/libraryStore';
 import { WritingCard } from './WritingCard';
-import { dateWords } from './TextArticle';
+import { dateWords } from './sermon';
 import { str } from '../library/libraryKinds';
 
 const PAGE = 30;
@@ -205,7 +205,7 @@ function Browser({ store, revision, title, project, initial, onOpen }: {
   }, [layout, query, chosen, order, initial]);
 
   const pick = (id: string) => setChosen((was) => choose(was, id, keyOf, false));
-  const countOf = (facet: string, id: string): number | null => found.counts.get(facet)?.get(id) ?? 0;
+  const countOf = (facet: string, id: string): number => found.counts.get(facet)?.get(id) ?? 0;
   const nameOf = (id: string): string => facets.flatMap((f) => f.values).find((v) => v.id === id)?.name ?? '…';
   const facetName = (id: string): string => facets.find((f) => f.id === keyOf(id))?.name ?? '';
 
@@ -257,10 +257,9 @@ function Browser({ store, revision, title, project, initial, onOpen }: {
                   setChosen((was) => (next === '' ? was.filter((id) => keyOf(id) !== facet.id) : choose(was.filter((id) => keyOf(id) !== facet.id), next, keyOf, false)));
                 }}>
                   <option value="">{t('scriptorium.archive.allValues')}</option>
-                  {facet.values.filter((v) => { const n = countOf(facet.id, v.id); return n === null || n > 0 || v.id === value; }).map((v) => {
-                    const n = countOf(facet.id, v.id);
-                    return <option key={v.id} value={v.id}>{v.name}{n === null ? '' : ` (${n})`}</option>;
-                  })}
+                  {facet.values.filter((v) => countOf(facet.id, v.id) > 0 || v.id === value).map((v) => (
+                    <option key={v.id} value={v.id}>{v.name} ({countOf(facet.id, v.id)})</option>
+                  ))}
                 </select>
               </label>
             );
@@ -382,7 +381,7 @@ function TreeNav({ facets, chosen, keyOf, countOf, onPick }: {
   facets: readonly Facet[];
   chosen: readonly string[];
   keyOf: (id: string) => string;
-  countOf: (facet: string, id: string) => number | null;
+  countOf: (facet: string, id: string) => number;
   onPick: (id: string) => void;
 }) {
   const t = useT();
@@ -399,7 +398,7 @@ function TreeNav({ facets, chosen, keyOf, countOf, onPick }: {
         <span className={`lib-node${on ? ' is-on' : ''}`}>
           <span className="lib-twist" aria-hidden="true" />
           <button type="button" className="lib-node-name" aria-pressed={on} onClick={() => onPick(v.id)}>{v.name}</button>
-          {count !== null && <span className="lib-node-count">{count}</span>}
+          <span className="lib-node-count">{count}</span>
         </span>
       </li>
     );

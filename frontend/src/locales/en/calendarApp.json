@@ -409,8 +409,6 @@
         "other": "months"
       }
     },
-    "periodEarlier": "{span} earlier",
-    "periodLater": "{span} later",
     "undone": "Undone.",
     "undoFailed": "Could not undo.",
     "skippedAllDay": " All-day ones move only by whole days — unchanged: {terms}.",

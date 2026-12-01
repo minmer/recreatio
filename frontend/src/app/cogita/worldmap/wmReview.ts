@@ -35,7 +35,7 @@ export function effectiveWorldFor(lib: Pick<CogitaLibrary, 'settings'> | null | 
 }
 
 /** Die Ortsarten jedes Weltkarten-Widoku der Baza (`placeKindsOf`; leer: abgeleitet) — eine Liste je Widok, keine ohne Weltkarte. */
-export function worldViewKinds(lib: Pick<CogitaLibrary, 'docs'>): string[][] {
+function worldViewKinds(lib: Pick<CogitaLibrary, 'docs'>): string[][] {
   const out: string[][] = [];
   for (const doc of lib.docs('view')) {
     const view = readView(doc.data);
@@ -45,7 +45,7 @@ export function worldViewKinds(lib: Pick<CogitaLibrary, 'docs'>): string[][] {
 }
 
 /** Wozu eine Karte für die Wiederholungen gehört: die Orte, die eine Weltkarte der Baza zeigt (alle Weltkarten zusammen). */
-export interface ReviewWorld {
+interface ReviewWorld {
   readonly cardPlaces: ReadonlyMap<string, readonly string[]>;
   readonly places: readonly string[];
 }

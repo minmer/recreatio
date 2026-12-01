@@ -20,7 +20,7 @@ import { ChatStep, chatStepStatus } from './ChatStep';
 import { useSeatChatRows } from '../seats/seatUnread';
 import { FormCard } from '../forms/FormCard';
 import type { SeatView } from '../seats/seatContext';
-import { answerPresence, answerPresenceAsOffice, answerTask, answerTaskAsOffice, dueText, filledNow, markOwnStep, markStep, progressOf, stepsFor, chatTargetText, type StepState } from './steps';
+import { answerPresence, answerPresenceAsOffice, dueText, filledNow, markOwnStep, markStep, progressOf, stepsFor, chatTargetText, type StepState } from './steps';
 import { OwnSubmissions } from '../forms/Submission';
 import { TaskCard } from './TaskCard';
 import { takenOf } from './taskTaken';
@@ -127,9 +127,7 @@ export function SeatSteps({ seat, formId }: { seat: SeatView; formId: string | n
                 if (s.task !== undefined && s.stepId !== null) {
                   return (
                     <li key={s.key} className={stepClass}>
-                      <TaskCard label={s.label} help={s.help} task={s.task} taken={takenOf(form.taken, s.stepId!)}
-                        onChange={async (change) => { await answerTask(seat.token, form.registrationId, s.stepId!, change); seat.reload(); }}
-                        onPresence={async (change) => { await answerPresence(seat.token, form.registrationId, s.stepId!, change); seat.reload(); }} />
+                      <TaskCard label={s.label} help={s.help} task={s.task} taken={takenOf(form.taken, s.stepId!)} onPresence={async (change) => { await answerPresence(seat.token, form.registrationId, s.stepId!, change); seat.reload(); }} />
                     </li>
                   );
                 }
@@ -263,9 +261,7 @@ export function PersonSteps({ registrationId, states, onChanged, onError }: {
         {states.map((s) => s.task !== undefined && s.stepId !== null ? (
           /* 0098 — eine Aufgabe: die Kanzlei trägt für den Menschen ein (er hat es gesagt, sie hat ihn gesehen). */
           <li key={s.key} className={`wk-step is-${s.status}`}>
-            <TaskCard label={s.label} help={s.help} task={s.task} office
-              onChange={async (change) => { await answerTaskAsOffice(registrationId, s.stepId!, change); await onChanged(); }}
-              onPresence={async (change) => { await answerPresenceAsOffice(registrationId, s.stepId!, change); await onChanged(); }} />
+            <TaskCard label={s.label} help={s.help} task={s.task} office onPresence={async (change) => { await answerPresenceAsOffice(registrationId, s.stepId!, change); await onChanged(); }} />
           </li>
         ) : (
           <li key={s.key} className={`wk-step is-${s.status}`}>

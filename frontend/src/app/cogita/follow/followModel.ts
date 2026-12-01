@@ -32,7 +32,7 @@ export interface SharedCam {
   readonly spanH: number;
 }
 
-export interface FollowChosen { readonly kind: string; readonly id: string }
+interface FollowChosen { readonly kind: string; readonly id: string }
 
 export interface FollowMapState {
   readonly view: string;
@@ -54,9 +54,9 @@ export const isFollowConfig = (c: unknown): c is FollowConfig =>
   typeof c === 'object' && c !== null && (c as { follow?: unknown }).follow === true;
 
 /** Was die Schüler gerade sehen. */
-export type FollowContent = 'none' | 'map' | 'slide' | 'question' | 'choice';
+type FollowContent = 'none' | 'map' | 'slide' | 'question' | 'choice';
 
-export interface FollowNow {
+interface FollowNow {
   readonly config: FollowConfig | null;
   readonly map: FollowMapState | null;
   readonly content: FollowContent;
@@ -91,7 +91,7 @@ export function readMapState(v: unknown): FollowMapState | null {
 export const zoomFor = (cam: SharedCam, w: number, h: number): number => Math.max(0.01, Math.min(w / cam.spanW, h / cam.spanH));
 
 /** Zwei Kameras gleich (für „nur bei Änderung")? */
-export function sameCam(a: SharedCam | null, b: SharedCam | null): boolean {
+function sameCam(a: SharedCam | null, b: SharedCam | null): boolean {
   if (a === null || b === null) return a === b;
   const near = (x: number, y: number, eps: number) => Math.abs(x - y) <= eps;
   const span = Math.max(a.spanW, a.spanH);
@@ -100,7 +100,7 @@ export function sameCam(a: SharedCam | null, b: SharedCam | null): boolean {
 }
 
 /** Zwei Zustände der Karte gleich (die Zeit zählt nicht)? */
-export const sameMap = (a: FollowMapState | null, b: FollowMapState | null): boolean =>
+const sameMap = (a: FollowMapState | null, b: FollowMapState | null): boolean =>
   a === null || b === null ? a === b
     : a.view === b.view && a.mode === b.mode && a.slice.join('|') === b.slice.join('|')
       && (a.chosen?.kind ?? '') === (b.chosen?.kind ?? '') && (a.chosen?.id ?? '') === (b.chosen?.id ?? '') && sameCam(a.cam, b.cam);
@@ -136,7 +136,7 @@ export function followNow(opened: readonly Opened[], closed = false): FollowNow 
  * DAS VERÖFFENTLICHEN der Lehrerin (rein): was sie gerade zeigt (`current`) und was die Klasse zuletzt bekam (`sent`). Ist das Bild
  * angehalten, geht nichts hinaus; „Pokaż uczniom" (`force`) schickt trotzdem. Nur Änderungen gehen hinaus.
  */
-export interface PublishState {
+interface PublishState {
   readonly frozen: boolean;
   readonly currentMap: FollowMapState | null;
   readonly sentMap: FollowMapState | null;

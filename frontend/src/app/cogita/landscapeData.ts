@@ -14,7 +14,7 @@ import { fieldsOf, labelOf, type Entity } from './schema';
 import { axisMembersOf, axisValues, groupsOf, type Axis, type Grouping, type SelectContext } from './selection';
 import { parentsOf } from './structure';
 
-export interface LandscapeSource {
+interface LandscapeSource {
   readonly select: SelectContext;
   /** Alle Abhängigkeiten der Baza (`CogitaLibrary.dependencies()`) — roh, auch die einen Kreis schliessen. */
   readonly deps: readonly Dependency[];

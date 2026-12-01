@@ -337,7 +337,7 @@ function Unbind({ path, onDone }: { path: string; onDone: () => void }) {
         setBusy(true);
         // Scheitert es, sagt es die Liste beim nächsten Laden: die Domain steht
         // dann noch da. Eine eigene Fehlerzeile pro Zeile wäre mehr Lärm als Hilfe.
-        void bindDomain(path, null).then(onDone).finally(() => setBusy(false));
+        void bindDomain(path, null).then(onDone).catch(() => undefined).finally(() => setBusy(false));
       }}
     >
       {busy ? t('pagesAddresses.domain.unbinding') : t('pagesAddresses.domain.unbind')}
@@ -385,4 +385,3 @@ function OutsideThePlatform() {
   );
 }
 
-export default Addresses;

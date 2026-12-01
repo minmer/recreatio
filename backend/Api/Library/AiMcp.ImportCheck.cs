@@ -39,11 +39,15 @@ public sealed partial class AiMcpTools
     private const int UploadMaxParts = 500;
     private const int UploadsPerCaller = 4;
 
-    /// <summary>Wer ruft (die Geheimnisse seiner Verbindung, gehasht) — Teile verschiedener Verbindungen treffen sich nie.</summary>
+    /// <summary>
+    /// Wer ruft (die Geheimnisse seiner Verbindung, gehasht) — Teile verschiedener Verbindungen treffen sich nie. 2026-11-30 —
+    /// dazu die Kennung einer Verbindung (0138): zwei Verbindungen ohne geltenden Bereich hätten sonst denselben (leeren) Schlüssel.
+    /// </summary>
     private static string CallerKey(IHttpContextAccessor http)
     {
         var secrets = http.HttpContext?.Items[AiMcp.SecretsKey] as List<string> ?? [];
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("|", secrets.Order(StringComparer.Ordinal)))))[..32];
+        var connection = http.HttpContext?.Items[AiMcpConnections.ConnectionKey] is AiMcpConnections.Opened opened ? Ids.ToText(opened.Id) + "#" : "";
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(connection + string.Join("|", secrets.Order(StringComparer.Ordinal)))))[..32];
     }
 
     /// <summary>

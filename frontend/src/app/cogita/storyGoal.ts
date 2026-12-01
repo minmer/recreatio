@@ -6,7 +6,7 @@ import { storyRoute, type StoryRouteStep } from './storyLock';
 import type { CogitaLibrary } from './store';
 import { readView } from './views';
 
-export type StoryGoalStep =
+type StoryGoalStep =
   | { readonly id: string; readonly kind: 'story'; readonly story: Flow }
   | { readonly id: string; readonly kind: 'review' | 'topic'; readonly cards: readonly Card[] };
 

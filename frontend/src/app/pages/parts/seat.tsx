@@ -29,7 +29,7 @@ import { usePageLogic } from '../pageLogic';
 import { SeatChatPeek, useShownSeats } from '../../chat/ChatPeek';
 import { ChatStep, chatStepStatus } from '../../steps/ChatStep';
 import { useSeatChatRows } from '../../seats/seatUnread';
-import { answerPresence, answerTask, stepsFor, type StepState } from '../../steps/steps';
+import { answerPresence, stepsFor, type StepState } from '../../steps/steps';
 import { takenOf } from '../../steps/taskTaken';
 import { EntryDeskPanel, WriteToSeat } from '../../forms/officeLazy';
 import { deskChanged, formAreasOf, type DeskRow } from '../../forms/entryDesk';
@@ -457,7 +457,6 @@ function SeatTasks({ seat, formId }: { seat: SeatView; formId: string | null }) 
   const card = ({ form, s }: (typeof rows)[number]) => (
     <li key={`${form.registrationId}:${s.stepId}`} className="wk-task-item">
       <TaskCard label={s.label} help={s.help} task={s.task!} taken={takenOf(form.taken, s.stepId!)}
-        onChange={async (change) => { await answerTask(seat.token, form.registrationId, s.stepId!, change); seat.reload(); }}
         onPresence={async (change) => { await answerPresence(seat.token, form.registrationId, s.stepId!, change); seat.reload(); }} />
     </li>
   );

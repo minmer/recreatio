@@ -33,9 +33,9 @@ function readParticipantCount(value: unknown): number | null {
 const DEFAULT_CURRENCY = 'PLN';
 
 function readCurrency(value: unknown): string {
-  const candidate = asText(value, 'PLN').trim().toUpperCase();
+  const candidate = asText(value, DEFAULT_CURRENCY).trim().toUpperCase();
   /* Ein halb getippter Code bleibt stehen; Intl.NumberFormat ist unten abgesichert. */
-  return /^[A-Z]{1,3}$/.test(candidate) ? candidate : 'PLN';
+  return /^[A-Z]{1,3}$/.test(candidate) ? candidate : DEFAULT_CURRENCY;
 }
 
 function sumDefined(values: Array<number | null>): { total: number | null; count: number } {
@@ -43,7 +43,7 @@ function sumDefined(values: Array<number | null>): { total: number | null; count
   return { total: defined.length > 0 ? defined.reduce((sum, value) => sum + value, 0) : null, count: defined.length };
 }
 
-export function formatMoney(value: number | null, currency: string, lang: Lang = appLang()): string {
+function formatMoney(value: number | null, currency: string, lang: Lang = appLang()): string {
   if (value === null) return tIn(lang, 'moduleData.costs.missing');
   try {
     return new Intl.NumberFormat(localeOf(lang), { style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
@@ -155,9 +155,9 @@ export const costsPart = lazyPart(() => defineEventPart<CostsConfig>({
   box: { colSpan: 6, rowSpan: 3 },
   fullscreen: true,
 
-  blank: () => ({ currency: 'PLN', participantCount: null, costItems: [], donations: [], note: null }),
+  blank: () => ({ currency: DEFAULT_CURRENCY, participantCount: null, costItems: [], donations: [], note: null }),
   example: () => ({
-    currency: 'PLN',
+    currency: DEFAULT_CURRENCY,
     participantCount: 24,
     costItems: [
       { label: t('moduleData.costs.ex.lodging'), suggested: 2400, actual: 2280 },
@@ -213,7 +213,7 @@ export const costsPart = lazyPart(() => defineEventPart<CostsConfig>({
     <>
       <Fieldset legend={t('moduleData.costs.basis')}>
         <TextRow label={t('moduleData.costs.currency')} value={config.currency} placeholder={DEFAULT_CURRENCY} hint={t('moduleData.costs.currencyHint')}
-          onChange={(currency) => onChange({ ...config, currency: currency.trim().toUpperCase().slice(0, 3) || 'PLN' })} />
+          onChange={(currency) => onChange({ ...config, currency: currency.trim().toUpperCase().slice(0, 3) || DEFAULT_CURRENCY })} />
         <NumberRow label={t('moduleData.costs.participants')} value={config.participantCount} step={1} min={1} placeholder={t('moduleData.costs.missing')}
           hint={t('moduleData.costs.participantsHint')} onChange={(next) => onChange({ ...config, participantCount: readParticipantCount(next) })} />
       </Fieldset>

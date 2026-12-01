@@ -10,8 +10,9 @@
  */
 
 import { t } from '../core/i18n';
+import { fold } from '../shell/search';
 
-export interface StatementKind {
+interface StatementKind {
   readonly id: string;
   /** Wie es im Buch heisst — so steht es, wenn das Label fehlt. */
   readonly label: string;
@@ -49,8 +50,6 @@ export const statementKind = (id: string | undefined): StatementKind =>
 
 /** Was kein Ziel eines Verweises ist: ein Beweis, eine Lösung gehören zu dem, was sie beweisen. */
 export const NOT_A_TARGET: ReadonlySet<string> = new Set(['proof', 'solution', 'answer']);
-
-const fold = (text: string): string => text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l'); // i18n-ignore
 
 /** Wortanfänge (gefaltet) → Art; längere zuerst. Polnisch, dazu das Englische, das in Büchern steht. */
 const STEMS: readonly (readonly [string, string])[] = ([

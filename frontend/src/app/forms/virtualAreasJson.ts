@@ -19,13 +19,14 @@ import { keysFor } from '../core/ringOf';
 import type { Ring, SealedRole } from '../core/keys';
 import type { Who } from '../core/session';
 import { appLang, localeOf, t } from '../core/i18n';
-
-const V = 'formsData.vaJson.';
 import {
   applyVirtualArea, changeVirtualArea, createVirtualArea, loadVirtualAreas, loadVirtualPlan, SUBMITTER_LEVELS, type SubmitterLevel
 } from './virtualAreas';
+import { record, trimmed as text } from '../core/jsonKit';
 
-export type VirtualRoleLevel = 'read' | 'write' | 'admin';
+const V = 'formsData.vaJson.';
+
+type VirtualRoleLevel = 'read' | 'write' | 'admin';
 
 export interface VirtualAreaDoc {
   readonly name: string;
@@ -42,11 +43,6 @@ export function levelOf(capabilities: readonly string[]): VirtualRoleLevel | nul
   if (capabilities.includes('read')) return 'read';
   return null;
 }
-
-const record = (value: unknown): Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
-
-const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
 /**
  * Duldsam lesen: was keine Regel ist, fällt weg (mit Warnung). `undefined`:

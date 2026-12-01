@@ -22,17 +22,19 @@
  * (`cards.ts` questionCards), so dass gerade die Paare wiederkommen, die noch nicht sitzen.
  */
 
+import { str } from './cardBasics';
 import type { AnswerForm } from './check';
 import { appLang, t } from '../core/i18n';
 import { readingProblems } from './reading/readingSpec';
+import { isObject } from '../core/jsonKit';
 
-export type QuestionGroup = 'write' | 'choose' | 'connect' | 'read' | 'other';
+type QuestionGroup = 'write' | 'choose' | 'connect' | 'read' | 'other';
 
 /* 2026-11-22 (Homer-Einheit) — die Gruppe „Lektüre“: Aufgaben an einem Abschnitt eines Textes der Bibliothek. */
 export const QUESTION_GROUPS: readonly { readonly id: QuestionGroup; readonly label: string }[] = (['write', 'choose', 'connect', 'read', 'other'] as const)
   .map((id) => ({ id, get label() { return t(`cogitaData.questionGroup.${id}`); } }));
 
-export interface QuestionType {
+interface QuestionType {
   readonly form: AnswerForm;
   readonly label: string;
   readonly group: QuestionGroup;
@@ -93,15 +95,12 @@ export const SHOW_MAX = 12;
 
 /* -- Lesen, robust gegen halb Getipptes --------------------------------------------------------- */
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
-
 /** Eine Liste, wie sie steht — mit leeren Stellen (der Editor tippt gerade), aus einem Feld oder aus Zeilen. */
 export const rawList = (v: unknown): string[] =>
   Array.isArray(v) ? v.map((x) => str(isObject(x) ? x.value : x)) : typeof v === 'string' ? v.split('\n') : [];
 
 /** Nicht leere Einträge einer Liste. */
-export const filledList = (v: unknown): string[] => rawList(v).map((x) => x.trim()).filter((x) => x !== '');
+const filledList = (v: unknown): string[] => rawList(v).map((x) => x.trim()).filter((x) => x !== '');
 
 /**
  * DIE MÖGLICHKEITEN einer Wahl, mit den richtigen — leere fallen weg und die Nummern der

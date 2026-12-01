@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Kernel;
 using Microsoft.Data.SqlClient;
 
@@ -25,7 +24,7 @@ public static partial class Chat
 
         if (!Guid.TryParse(body.RoleId, out var roleId) || !Guid.TryParse(body.ByRoleId, out var byRole))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
             return;
         }
 

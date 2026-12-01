@@ -14,11 +14,11 @@ import { givenText } from './CardFace';
 import { renamer, type AnswerRecord, type Progress } from './learn';
 import { spanText } from './measures';
 import { fmtDate, t, useT } from '../core/i18n';
-import { hasTex, plainWithTex } from '../core/tex';
+import { hasTex } from '../core/tex';
 import { TexText } from '../ui/tex/Tex';
 import { plainOf } from './schema';
 import { clipTex } from './texClip';
-import { entityName, entityNameTex, useCtx } from './ui';
+import { entityNameTex, useCtx } from './ui';
 
 /** Gespeichert ist, was die Karte bekam (bei einer Auswahl die Nummer) — hier steht es in Worten. Nur die Karten von `shown`. */
 export function AnswerLog({ progress, cards, shown }: { progress: Progress; cards: readonly Card[]; shown: readonly Card[] }) {
@@ -90,14 +90,6 @@ export function shownGiven(card: Card | undefined, raw: string | undefined): str
   }
 }
 
-/** Was eine Karte fragt, in Worten — für die Listen (eine Zeile ohne LaTeX: Titel, Suche, Hinweise). */
-export function cardText(card: Card, name: (id: string) => string): string {
-  /* 2026-11-01 — eine Lücke fragt mit ihrem Text („…" statt [[Wort]]), nicht mit dem Namen der Frage (der verriete das Wort). */
-  const prompt = card.answer.form === 'gap' ? plainWithTex(card.answer.shown) : card.prompt.map((p) => p.text).join(' ').trim();
-  const base = prompt !== '' ? prompt : card.entity !== undefined ? name(card.entity) : card.question;
-  return card.label === undefined ? base : `${base}: ${card.label}`;
-}
-
 /**
  * 2026-11-01 — WAS EINE KARTE FRAGT, als eine Zeile MIT Wzory (für `TexText`): die Frage eines Pytania trägt ihre
  * Wzory als `$…$` (ein Wzór für sich wird einer im Satz), `name` gibt den Namen eines Eintrags ebenso. Höchstens
@@ -110,5 +102,3 @@ export function cardLine(card: Card, name: (id: string) => string, limit = 140):
   return clipTex(card.label === undefined ? base : `${base}: ${card.label}`, limit);
 }
 
-/** 2026-11-01 — dieselbe Zeile für einen Namen ohne LaTeX (wo nur Text geht: `title`, Optionen). */
-export const cardTitle = (card: Card, lib: Parameters<typeof entityName>[0]): string => cardText(card, (id) => entityName(lib, id));

@@ -98,9 +98,7 @@
     "progress": "Progress of the learners"
   },
   "menu": {
-    "open": "Settings of the map",
     "leading": "Leading",
-    "title": "Map settings",
     "textSize": "Text size and appearance",
     "mode": "Mode",
     "learn": "I am learning",

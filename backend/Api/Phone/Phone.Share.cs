@@ -184,20 +184,7 @@ public static partial class Phone
             {
                 /* 2026-11-21 — aus Stücken (`Phone.ShareParts.cs`): sie werden hier zusammengesetzt. */
                 if (write is not null) await write(path, ctx.RequestAborted);
-                else await using (var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
-                {
-                    var buffer = new byte[81920];
-                    long total = 0;
-                    int read;
-                    while ((read = await ctx.Request.Body.ReadAsync(buffer, ctx.RequestAborted)) > 0)
-                    {
-                        total += read;
-                        if (total > size) throw new BadHttpRequestException("File too large", 413);
-                        await file.WriteAsync(buffer.AsMemory(0, read), ctx.RequestAborted);
-                    }
-                    if (total != size) throw new BadHttpRequestException("Incomplete file", 400);
-                    await file.FlushAsync(ctx.RequestAborted);
-                }
+                else await WriteBodyAsync(ctx, path, size, "File");
 
                 await using var insert = new SqlCommand("""
                     INSERT INTO app.phone_share (id, area_id, epoch, label, byte_length, created_at, expires_at, device_id)

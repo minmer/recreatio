@@ -49,7 +49,7 @@ const NU = S.ions.v;
 /** Kennung des Kochsalzes im Stoffplatz der Teilchen (0: kein gelöster Stoff). */
 export const NACL = 1;
 
-export interface SoluteInfo {
+interface SoluteInfo {
   readonly id: string;
   /** Farbe des Kristalls (Kruste). */
   readonly color: string;
@@ -95,13 +95,13 @@ function pitzerT(a: readonly number[], T: number): number {
 const EPS = S.dielectric.c;
 
 /** Dielektrizitätszahl des Wassers — Malmberg & Maryott (1956), t in °C (0–100 °C gemessen). */
-export function dielectric(T: number): number {
+function dielectric(T: number): number {
   const t = T - T0;
   return EPS[0] + t * (EPS[1] + t * (EPS[2] + t * EPS[3]));
 }
 
 /** Debye–Hückel-Steigung des osmotischen Koeffizienten A_φ = ⅓ (2π N_A ρ_w)^½ (e²/(4π ε₀ ε k T))^{3/2} ((kg/mol)^½). */
-export function aPhi(T: number): number {
+function aPhi(T: number): number {
   const lb = (E_CHARGE * E_CHARGE) / (4 * Math.PI * EPS0 * dielectric(T) * K_B * T);
   return (Math.sqrt(2 * Math.PI * N_A * rhoL(T)) * lb * Math.sqrt(lb)) / 3;
 }
@@ -180,8 +180,7 @@ const FUS = W.fusion;
 /** Schmelzpunkt des Eises bei Normaldruck (K), Schmelzenthalpie (J/kg), c_p und Dichte des Eises. */
 export const T_MELT = FUS.T.v;
 export const H_MELT = FUS.h.v;
-export const CP_ICE = FUS.cpIce.v;
-export const RHO_ICE = FUS.rhoIce.v;
+const CP_ICE = FUS.cpIce.v;
 
 /** ln a_w des Wassers im Gleichgewicht mit Eis bei T: (M_w/R)[(Δh − Δc_p T_m)(1/T_m − 1/T) + Δc_p ln(T/T_m)]. */
 function iceLnA(T: number): number {

@@ -341,7 +341,7 @@ export function MenuEditor({ path }: { path: string }) {
         </button>
         {own && (
           <button type="button" className="wk-link-btn wk-danger" disabled={busy}
-            onClick={async () => { if (await askText(t('pagesMenu.removeAsk'))) { setItems([]); setDirty(true); void saveMenu(path, []).then(look); } }}>
+            onClick={async () => { if (await askText(t('pagesMenu.removeAsk'))) { setItems([]); setDirty(true); void saveMenu(path, []).then(look).catch((e: unknown) => setFailed(e instanceof WorkspaceError ? e.message : t('pagesMenu.saveFailed'))); } }}>
             {t('pagesMenu.remove')}
           </button>
         )}
@@ -350,4 +350,3 @@ export function MenuEditor({ path }: { path: string }) {
   );
 }
 
-export default MenuEditor;

@@ -10,17 +10,17 @@
  */
 
 import type { SchemeChoice, SchemeField } from '../scheme';
-import { EditDateRule } from './EditDateRule';
-import { SEASONS, type Compare, type Season, type Test, type Weekday } from './flowModel';
+import { DayMonth, EditDateRule } from './EditDateRule';
+import { PLAN_TESTS, RULE_TESTS, SEASONS, type Compare, type Season, type Test, type Weekday } from './flowModel';
 import {
-  COMPARE_LABEL, COMPARES, monthNames, PLAN_TESTS, RANK_LABEL, RULE_TESTS, WEEKDAY_NAME, WEEKDAY_SHORT, WEEKDAYS
+  COMPARE_LABEL, COMPARES, RANK_LABEL, WEEKDAY_NAME, WEEKDAY_SHORT, WEEKDAYS
 } from './FlowNodes';
 import { useT } from '../../core/i18n';
 
 /* -- Plättchen ------------------------------------------------------------------------------ */
 
 /** Mehrere aus wenigen — als Plättchen, die man an- und abschaltet. */
-export function ChipSet<T extends string | number>({ options, value, onChange, disabled = false, label }: {
+function ChipSet<T extends string | number>({ options, value, onChange, disabled = false, label }: {
   options: readonly { readonly value: T; readonly label: string; readonly title?: string }[];
   value: readonly T[];
   onChange: (next: readonly T[]) => void;
@@ -75,17 +75,9 @@ function MonthDayInput({ value, onChange, disabled, label }: { value: string; on
   const m = /^(\d{1,2})-(\d{1,2})$/.exec(value);
   const month = m === null ? 1 : Number(m[1]);
   const day = m === null ? 1 : Number(m[2]);
-  const t = useT();
-  const put = (d: number, mo: number) => onChange(`${String(mo).padStart(2, '0')}-${String(Math.max(1, Math.min(31, d))).padStart(2, '0')}`);
-  return (
-    <span className="wk-flow-inline">
-      <input type="number" min={1} max={31} value={day} disabled={disabled} aria-label={t('calendarApp.test.dayOf', { label })} className="wk-flow-num"
-        onChange={(e) => put(Math.round(Number(e.target.value)) || 1, month)} />
-      <select value={month} disabled={disabled} aria-label={t('calendarApp.test.monthOf', { label })} onChange={(e) => put(day, Number(e.target.value))}>
-        {monthNames(t.lang).map((name, i) => <option key={name} value={i + 1}>{name}</option>)}
-      </select>
-    </span>
-  );
+  const pad = (n: number) => String(n).padStart(2, '0');
+  /* Der Tag bleibt in 1…31, auch wenn nur der Monat gewählt wird (ein eingeführter Wert kann daneben liegen). */
+  return <DayMonth day={day} month={month} disabled={disabled} label={label} onChange={(d, mo) => onChange(`${pad(mo)}-${pad(Math.max(1, Math.min(31, d)))}`)} />;
 }
 
 /* -- Der Warunek ----------------------------------------------------------------------------- */
@@ -300,4 +292,3 @@ export function EditTest({ test, kind, onChange, modes, fields, slotKeys = [], d
   );
 }
 
-export default EditTest;

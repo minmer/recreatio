@@ -60,6 +60,36 @@ public static partial class Calendar
         string? SchemeId = null, IReadOnlyList<ValueIn>? Values = null, string? PlanOrigin = null);
 
     /// <summary>
+    /// Die versiegelten Felder eines Eintrags prüfen, wie sie hereinkommen (anlegen wie ändern: <c>Agenda.Parse</c>) —
+    /// erlaubter Name, lesbarer Bereich und Epoche, nicht leer, jedes Feld nur einmal.
+    /// </summary>
+    internal static bool ParseSealedFields(
+        IReadOnlyList<SealedField>? given, out List<(string Field, Guid AreaId, int Epoch, byte[] Blob)> fields, out string error)
+    {
+        fields = [];
+        error = string.Empty;
+
+        foreach (var one in given ?? [])
+        {
+            var name = (one.Field ?? string.Empty).Trim().ToLowerInvariant();
+
+            if (!SealableFields.Contains(name)) { error = "Zapieczętować można tytuł, miejsce, notatkę albo link."; return false; }
+            if (!Guid.TryParse(one.AreaId, out var area) || one.Epoch < 1) { error = "Nieczytelny obszar albo epoka pola."; return false; }
+
+            byte[] blob;
+            try { blob = Base64Url.Decode(one.Sealed ?? string.Empty); }
+            catch (FormatException) { error = "Nieczytelna zapieczętowana treść."; return false; }
+            if (blob.Length == 0) { error = "Puste pole nie jest zapieczętowane."; return false; }
+
+            fields.Add((name, area, one.Epoch, blob));
+        }
+
+        if (fields.Select(f => f.Field).Distinct().Count() != fields.Count) { error = "To samo pole dwa razy."; return false; }
+
+        return true;
+    }
+
+    /// <summary>
     /// Einen Eintrag anlegen.
     ///
     /// <para>
@@ -120,7 +150,7 @@ public static partial class Calendar
         if (!Guid.TryParse(body.OwnerRoleId, out var ownerRoleId)
             || !Guid.TryParse(body.VisibilityAreaId, out var visibilityAreaId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
             return;
         }
 
@@ -130,46 +160,9 @@ public static partial class Calendar
             return;
         }
 
-        var fields = body.Fields ?? [];
-        var sealedFields = new List<(string Field, Guid AreaId, int Epoch, byte[] Blob)>();
-
-        foreach (var one in fields)
+        if (!ParseSealedFields(body.Fields, out var sealedFields, out var fieldError))
         {
-            var name = (one.Field ?? string.Empty).Trim().ToLowerInvariant();
-
-            if (!SealableFields.Contains(name))
-            {
-                await Fail(ctx, StatusCodes.Status400BadRequest,
-                    "Zapieczętować można tytuł, miejsce, notatkę albo link.");
-                return;
-            }
-
-            if (!Guid.TryParse(one.AreaId, out var fieldArea) || one.Epoch < 1)
-            {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny obszar albo epoka pola.");
-                return;
-            }
-
-            byte[] blob;
-            try { blob = Base64Url.Decode(one.Sealed ?? string.Empty); }
-            catch (FormatException)
-            {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna zapieczętowana treść.");
-                return;
-            }
-
-            if (blob.Length == 0)
-            {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Puste pole nie jest zapieczętowane.");
-                return;
-            }
-
-            sealedFields.Add((name, fieldArea, one.Epoch, blob));
-        }
-
-        if (sealedFields.Select(f => f.Field).Distinct().Count() != sealedFields.Count)
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "To samo pole dwa razy.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, fieldError);
             return;
         }
 
@@ -303,7 +296,7 @@ public static partial class Calendar
             if (sealedFields.Count > 0)
             {
                 await Fail(ctx, StatusCodes.Status400BadRequest,
-                    "Wpis z zapieczętowanym polem musi przyjść z własną kennung — "
+                    "Wpis z zapieczętowanym polem musi przyjść z własnym identyfikatorem — "
                     + "inaczej etykieta wskazuje na co innego niż zapis.");
                 return;
             }
@@ -312,7 +305,7 @@ public static partial class Calendar
         }
         else if (!Guid.TryParse(body.ItemId, out itemId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung wpisu.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator wpisu.");
             return;
         }
 

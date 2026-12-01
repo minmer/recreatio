@@ -22,13 +22,11 @@
 import type { Graph, GraphEdge, GraphNode } from './graph';
 import { readCondition, type Condition } from './logic';
 import { readMode, readUse, type PlayMode, type StepUse } from './modeWords';
+import { isObject, trimmed as str } from '../core/jsonKit';
 
 export { readMode, readUse, type PlayMode, type StepUse } from './modeWords';
 export const PLAY_MODES: readonly PlayMode[] = ['self', 'lesson'];
 export const STEP_USES: readonly StepUse[] = ['both', 'self', 'lesson'];
-
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Spielt der Modus etwas mit diesem "use"? */
 export const fitsMode = (use: StepUse, mode: PlayMode): boolean => use === 'both' || use === mode;
@@ -100,7 +98,7 @@ export function modeSkips(node: Pick<GraphNode, 'type' | 'config'>, mode: PlayMo
  * KANN EINE BEDINGUNG IN DIESEM MODUS GELTEN? Drei Werte: eine Bedingung „mode" ist wahr oder falsch, alles andere
  * (Kenntnis, Werte, der Lauf …) unbekannt — `false` nur, wenn sie im Modus sicher nie gilt.
  */
-export function modePossible(c: Condition | null, mode: PlayMode): boolean {
+function modePossible(c: Condition | null, mode: PlayMode): boolean {
   const v = (x: Condition): boolean | null => {
     switch (x.type) {
       case 'mode': return x.is === undefined ? null : x.is === mode;
@@ -115,7 +113,7 @@ export function modePossible(c: Condition | null, mode: PlayMode): boolean {
 }
 
 /** Steht eine Bedingung „mode" darin (dann entscheidet der Modus mit)? */
-export function usesMode(c: Condition | null): boolean {
+function usesMode(c: Condition | null): boolean {
   if (c === null) return false;
   return c.type === 'mode' || (c.items ?? []).some(usesMode);
 }
@@ -123,7 +121,7 @@ export function usesMode(c: Condition | null): boolean {
 const forkExit = (type: string, exit: string): boolean => (type === 'choice' && /^o\d+$/.test(exit)) || (type === 'chapters' && /^c\d+$/.test(exit));
 
 /** Die Bedingung einer Möglichkeit einer Wahl (`o<i>`) — `null`: keine. */
-export function optionCondition(node: Pick<GraphNode, 'type' | 'config'>, exit: string): Condition | null {
+function optionCondition(node: Pick<GraphNode, 'type' | 'config'>, exit: string): Condition | null {
   if (node.type !== 'choice' || !/^o\d+$/.test(exit)) return null;
   const option = (Array.isArray(node.config.options) ? node.config.options : [])[Number(exit.slice(1))];
   return isObject(option) ? readCondition(option.condition) : null;
@@ -138,7 +136,7 @@ export function branchFits(node: Pick<GraphNode, 'type' | 'config'>, exit: strin
   return first === undefined || !modeSkips(first, mode, useOf);
 }
 
-export interface ModeView {
+interface ModeView {
   readonly mode: PlayMode;
   readonly useOf?: UseOf;
   /** Vorhersagen: `bypass` (Vorgabe — zum Zählen: sie zählen nie) oder `keep` (was der Modus spielt). */
@@ -232,7 +230,7 @@ export function countedGraph(graph: Graph, start: string | null, view: ModeView)
 
 /* -- Prüfung für den Import ---------------------------------------------------------------------------------------- */
 
-export interface ModeProblem {
+interface ModeProblem {
   /** `useUnknown`: ein Wert "use", den es nicht gibt · `modeUnknown`: eine Bedingung „mode" ohne gültiges "is" · `branchNever`: ein Zweig, in den kein Modus je kommt · `emptyIn`: im Modus bleibt von der Erzählung nichts. */
   readonly key: 'useUnknown' | 'modeUnknown' | 'branchNever' | 'emptyIn';
   readonly step?: string;
@@ -264,7 +262,7 @@ const hasContent = (g: Graph, start: string | null): boolean => {
 /**
  * WAS AN DEN MODI EINER ERZÄHLUNG NICHT STIMMT (Warnungen): ein unbekannter Wert "use" (Schritt oder Eintrag), eine Bedingung
  * „mode" ohne gültiges "is", ein Zweig, in den kein Modus je kommt, und ein Modus, in dem von der Erzählung nichts bleibt.
- * `rawEntryUse`: der rohe Wert "use" eines Eintrags (für die Warnung über unbekannte Werte).
+ * `useOf`: der rohe Wert "use" eines Eintrags (für die Warnung über unbekannte Werte).
  */
 export function modeProblems(graph: Graph, start: string | null, useOf?: UseOf): ModeProblem[] {
   const out: ModeProblem[] = [];

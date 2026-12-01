@@ -23,12 +23,12 @@ import {
 } from './parts';
 
 /** Was eine Prüfung ausser dem Dokument bekommen kann. */
-export interface CheckContext {
+interface CheckContext {
   /** Die Abschrift der Baza wiedzy, in die importiert würde (nur `knowledge-base`, `knowledge-forms`). */
   readonly base?: KnowledgeSnapshot;
 }
 
-export type Checker = (doc: unknown, ctx: CheckContext) => RawCheck | Promise<RawCheck>;
+type Checker = (doc: unknown, ctx: CheckContext) => RawCheck | Promise<RawCheck>;
 
 /** Format → Adapter. Die Kennungen sind die von `list_import_formats` (ohne Leitfäden und Beispiele). */
 export const CHECKERS: Readonly<Record<string, Checker>> = {

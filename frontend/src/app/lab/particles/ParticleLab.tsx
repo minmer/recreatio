@@ -14,6 +14,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { useT } from '../../core/i18n';
 import { Icon, type IconName } from '../../ui/icons';
 import { LabFrame, labQuantity } from '../LabFrame';
+import { Swatch, withQuality } from '../labShellBits';
 import type { ParticleInfo } from './engine/engine';
 import type { HostStats } from './engine/protocol';
 import { QUALITIES, SPACING, isQuality, readScene, writeScene, type Op, type Quality } from './engine/scene';
@@ -73,10 +74,6 @@ function savedQuality(): Quality | null {
 function saveQuality(q: Quality): void {
   try { window.localStorage.setItem(QUALITY_KEY, q); } catch { /* ohne Speicher gilt die Wahl nur jetzt */ }
 }
-/** Die Szene in der Stufe dieses Geräts (sonst unverändert — geprüft wird im Arbeiter). */
-function withQuality(raw: unknown, q: Quality): unknown {
-  return raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? { ...(raw as Record<string, unknown>), quality: q } : { quality: q };
-}
 
 /** Ein Gerät an der Stelle (x, y): Mitte und Unterkante; dicht über dem Boden steht es auf ihm. */
 function apparatusOp(kind: ApparatusKey, x: number, y: number): Op {
@@ -84,10 +81,6 @@ function apparatusOp(kind: ApparatusKey, x: number, y: number): Op {
   return kind === 'beaker'
     ? { op: 'beaker', x, y: yy, w: 0.07, h: 0.09, wall: 0.0025, material: 'glass', T: T0 + 20 }
     : { op: 'hotplate', x, y: yy, w: 0.16, h: 0.012, material: 'steel', T: T0 + 20, mode: 'power', power: 50, target: T0 + 150, on: true };
-}
-
-function Swatch({ color }: { color: string }) {
-  return <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill={color} stroke="currentColor" strokeOpacity="0.35" /></svg>;
 }
 
 function ApparatusIcon({ kind }: { kind: ApparatusKey }) {

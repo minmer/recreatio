@@ -21,9 +21,9 @@ import { useAsync } from './ui';
 import { t, useT } from '../core/i18n';
 
 /** So viele Proben zeigt der Editor. */
-export const SAMPLE_COUNT = 10;
+const SAMPLE_COUNT = 10;
 
-export interface Sample {
+interface Sample {
   readonly seed: string;
   readonly card: Card | null;
   readonly problem: string | null;
@@ -32,7 +32,7 @@ export interface Sample {
 const seedsOf = (round: number): string[] => Array.from({ length: SAMPLE_COUNT }, (_v, i) => `probka:${round}:${i + 1}`);
 
 /** Die Proben eines Pytanie: je Same seine Karte (die ganze Frage), sonst der Grund. */
-export function questionSamples(entity: { readonly id: string; readonly kinds: readonly string[]; readonly data: Readonly<Record<string, unknown>> }, seeds: readonly string[], world?: GenWorld): Sample[] {
+function questionSamples(entity: { readonly id: string; readonly kinds: readonly string[]; readonly data: Readonly<Record<string, unknown>> }, seeds: readonly string[], world?: GenWorld): Sample[] {
   return seeds.map((seed) => {
     const card = questionCards(entity, seed, world)[0] ?? null;
     return { seed, card, problem: card === null ? generatorProblem(entity, seed, world) ?? t('cogitaLearnLogic.samples.noCardWhy') : null };
@@ -53,13 +53,17 @@ function SampleList({ samples, tries, lib }: { samples: readonly Sample[]; tries
       </p>
       {failed.length > 0 && <p className="wk-warn" data-generator-problem="">{failed[0]!.problem}</p>}
       <ol className="cg-gen-samples" data-generator-samples={made}>
-        {samples.filter((s) => s.card !== null).map((s) => (
-          <li key={s.seed} data-generator-sample={s.seed}>
-            <span className="cg-gen-q"><TexText text={s.card!.prompt.map((p) => p.text).join(' ') || (s.card!.answer.form === 'gap' ? s.card!.answer.shown : '—')} /></span>
-            <span className="cg-gen-a">→ <TexText text={answerText(s.card!)} /></span>
-            {s.card!.params !== undefined && <span className="cg-muted cg-gen-v">{paramsText(s.card!.params, name)}</span>}
-          </li>
-        ))}
+        {samples.map((s) => {
+          const card = s.card;
+          if (card === null) return null;
+          return (
+            <li key={s.seed} data-generator-sample={s.seed}>
+              <span className="cg-gen-q"><TexText text={card.prompt.map((p) => p.text).join(' ') || (card.answer.form === 'gap' ? card.answer.shown : '—')} /></span>
+              <span className="cg-gen-a">→ <TexText text={answerText(card)} /></span>
+              {card.params !== undefined && <span className="cg-muted cg-gen-v">{paramsText(card.params, name)}</span>}
+            </li>
+          );
+        })}
       </ol>
     </>
   );

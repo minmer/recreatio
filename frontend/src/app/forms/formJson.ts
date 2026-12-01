@@ -34,6 +34,7 @@ import { keysFor } from '../core/ringOf';
 import { selfOf } from '../roles/roles';
 import { WorkspaceError, type Who } from '../core/session';
 import { t } from '../core/i18n';
+import { str } from '../core/jsonKit';
 
 const K = 'formsFormat.keys.';
 
@@ -174,7 +175,7 @@ const asQuestion = (f: OpenField): QuestionJson => ({
 export async function readFormContent(who: Who, moduleId: string): Promise<FormContent> {
   const loaded = await loadFields(moduleId);
   /* 0086 — was vom Formular genommen ist, gehört nicht mehr zu seinem Inhalt (es steht daneben, in `removed`). */
-  const under = loaded.fields.flatMap((f) => [f.labelAreaId ?? f.areaId]);
+  const under = loaded.fields.map((f) => f.labelAreaId ?? f.areaId);
   const keys = await keysOf(who, [...under, ...(loaded.design === null ? [] : [loaded.design.areaId])]);
   const every = [...await openFields(loaded.fields, keys.open)].sort((a, b) => a.position - b.position);
   const fields = asked(every);
@@ -200,7 +201,7 @@ export async function readFormContent(who: Who, moduleId: string): Promise<FormC
 
 /* -- Schreiben -------------------------------------------------------------------- */
 
-export interface FormWrite {
+interface FormWrite {
   readonly added: number;
   readonly changed: number;
   readonly removed: number;
@@ -212,7 +213,6 @@ export interface FormWrite {
 }
 
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
-const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 interface Wanted {
   readonly id: string;
@@ -328,8 +328,8 @@ export async function writeFormContent(
     const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase();
     for (const q of wanted) {
       if (matchOf.has(q.id)) continue;
-      const same = every.find((f) => !claimed.has(f.fieldId) && f.removedAt == null && f.label !== null && f.kind === q.kind && norm(f.label) === norm(q.label));
-      if (same !== undefined) { matchOf.set(q.id, same.fieldId); claimed.add(same.fieldId); }
+      const twin = every.find((f) => !claimed.has(f.fieldId) && f.removedAt == null && f.label !== null && f.kind === q.kind && norm(f.label) === norm(q.label));
+      if (twin !== undefined) { matchOf.set(q.id, twin.fieldId); claimed.add(twin.fieldId); }
     }
   }
 

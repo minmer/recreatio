@@ -348,7 +348,7 @@ for (const [name, G, limit] of graphs) {
   const repeats = [];
   for (const r of T.regions.values()) {
     const plainName = `Rund um ${labelOrId(G, r.central)}`;
-    if (r.named === 'central' && r.name !== plainName && !/^ (d+)$/.test(r.name.slice(plainName.length))) badNames.push(r.key);
+    if (r.named === 'central' && r.name !== plainName && !/^ (\d+)$/.test(r.name.slice(plainName.length))) badNames.push(r.key);
     if (namesAround(T, r).some((x) => x.toLowerCase() === r.name.toLowerCase())) repeats.push(`${r.key} „${r.name}"`);
     if (r.named === 'base') {
       const share = r.topics.filter((t) => G.names[t].includes(r.name) || G.labels[t] === r.name).length / r.topics.length;

@@ -12,7 +12,7 @@
  * (`PublicPage`). Ein Platz, zwei Orte, ein Weg ihn aufzumachen.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { areaReader } from '../areas/areaRead';
 import { loadPublic, type Occurrence } from '../calendar/calendar';
@@ -76,9 +76,18 @@ export function useSeat(token: string, keyText: string | null): Opened {
   /* 0097 — wie er heisst: aus seiner eigenen Kopie (unter dem Platzschlüssel), sonst der des Bereichs. */
   const [ownName, setOwnName] = useState<string | null>(null);
 
+  /*
+   * Jedes Laden hat seine Nummer: eine späte Antwort für einen alten Link
+   * (oder ein überholtes Neuladen) schreibt nichts mehr in den Zustand.
+   */
+  const turn = useRef(0);
+
   const look = useCallback(async () => {
+    const mine = ++turn.current;
+    const stale = () => turn.current !== mine;
     try {
       const reply = await loadPortal(token);
+      if (stale()) return;
 
       /*
        * ERST BESTÄTIGEN (0046). Der Dienst hat nur die Fragen geschickt — die
@@ -115,11 +124,13 @@ export function useSeat(token: string, keyText: string | null): Opened {
       let key: Uint8Array;
       try {
         key = await openPortal(found, held);
+        if (stale()) return;
         setSeatKey(key);
 
         /* Er geht auf — also ist er der richtige, und er darf bleiben. */
         remember(token, held);
       } catch {
+        if (stale()) return;
         setSeatKey(null);
         setOwnName(null);
         return;
@@ -144,6 +155,7 @@ export function useSeat(token: string, keyText: string | null): Opened {
         const areaKey = await reader.key(found.areaId, found.nameEpoch);
         if (areaKey !== undefined) own = await openWith(areaKey, seatNameAad(found.seatId), found.nameSealed);
       }
+      if (stale()) return;
       setOwnName(own);
 
       if (found.submitted.length > 0) {
@@ -157,7 +169,9 @@ export function useSeat(token: string, keyText: string | null): Opened {
           if (labelKey !== undefined) epochs.set(areaId, labelKey);
         }
 
-        setMine(await openSubmitted(found.submitted, key, epochs));
+        const submitted = await openSubmitted(found.submitted, key, epochs);
+        if (stale()) return;
+        setMine(submitted);
       }
 
       /*
@@ -189,6 +203,7 @@ export function useSeat(token: string, keyText: string | null): Opened {
           steps: await openSteps(form.steps, (areaId, epoch) => stepKeys.get(`${areaId}:${epoch}`))
         });
       }
+      if (stale()) return;
       setForms(opened);
 
       /*
@@ -213,6 +228,7 @@ export function useSeat(token: string, keyText: string | null): Opened {
        */
       const viaRoles = await openSeatRoles(found.seatId, key, found.roles).catch(() => null);
       const fromRoles = (viaRoles?.areas ?? []).filter((a) => !found.grants.some((g) => g.areaId === a.areaId));
+      if (stale()) return;
       if (fromRoles.length > 0) {
         setSharedNames([...found.grants.map((g) => g.areaName), ...fromRoles.map((a) => a.name)]);
         setSharedAreas([...found.grants.map((g) => ({ areaId: g.areaId, name: g.areaName })), ...fromRoles.map((a) => ({ areaId: a.areaId, name: a.name }))]);
@@ -260,15 +276,17 @@ export function useSeat(token: string, keyText: string | null): Opened {
       }
 
       rows.sort((a, b) => a.when.localeCompare(b.when));
+      if (stale()) return;
       setShared(rows);
     } catch (e) {
+      if (stale()) return;
       setChallenge(null);
       setPortal(null);
       setFailed(e instanceof WorkspaceError ? e.message : t('seats.openFailed'));
     }
   }, [token, keyText]);
 
-  useEffect(() => { void look(); }, [look]);
+  useEffect(() => { void look(); return () => { turn.current += 1; }; }, [look]);
 
   /* Stabil — wer es in eine Abhängigkeitsliste schreibt, soll nicht bei jedem Zeichnen neu rechnen. */
   const reload = useCallback(() => { void look(); }, [look]);

@@ -23,11 +23,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Avatar, cls, Icon, listTime, PopMenu, useButtonMenu, type MenuItem } from '../chat/ChatKit';
 import { useCrumbs } from '../shell/crumbTrail';
-import { viewPath } from '../routes';
+import { viewPath, hashQuery } from '../routes';
 import { rich, t, useT } from '../core/i18n';
 import { useRemembered } from '../core/prefs';
 import type { Who } from '../core/session';
-import { saveBlob } from '../core/platform';
 import { ask, toast } from '../ui/dialogs';
 import { Loading } from '../ui/Loading';
 import { Modal } from '../ui/Modal';
@@ -36,10 +35,10 @@ import { useBarHeight } from '../ui/useBarHeight';
 import { ARCHIVE_PREF, readSettings, saveSettings, type ArchiveSettings } from './archiveSettings';
 import { Composer } from './Composer';
 import { contactMatches, phoneLabelText, type Contact } from './contactStore';
-import { chooseLine, contactsOf, lineKeyOf, lineName, lineText, useContactIndex, useLineRules, usePhoneLines, whyIcon, whyText, type LineChoice } from './lines';
+import { chooseLine, contactsOf, lineKeyOf, lineName, useContactIndex, useLineRules, usePhoneLines, whyIcon, whyText, type LineChoice } from './lines';
 import { LinesView } from './LinesView';
-import { Phone, phoneHere, pluginSource, type Line, type NativeMessage, type NativePart, type NativeThread, type PhoneStatus, type ScheduledEntry, type ThreadPage } from './native';
-import { phoneKey, phoneShown, samePhone } from './numbers';
+import { Phone, pluginSource, type NativeThread, type PhoneStatus, type ScheduledEntry, type ThreadPage } from './native';
+import { avatarIcon, phoneKey, phoneShown } from './numbers';
 import { openArea } from './phoneContext';
 import { archiveNow } from './phoneJobs';
 import { SharesView } from './Shares';
@@ -47,8 +46,10 @@ import { conversationKey, dropConversation } from './smsArchive';
 import { SmsArchiveView } from './SmsArchiveView';
 import { ArchiveMark, BlockDialog, ForwardButton, LineChip, MuteDialog, PlannedRow, SmsHeader, SmsLog, useRoomFrame, type SmsItem } from './smsChat';
 import { draftOf } from './smsDrafts';
+import { itemOf, nameOf } from './smsItems';
 import { aheadWhen, around, barStyle, conversationMatches, isMode, SEARCH, type SearchMode } from './smsShared';
 import './phone.css';
+import { phoneHere } from './here';
 
 /**
  * `who === null`: ohne Konto — kein Netz, keine Anmeldung (2026-10-26). Auf dem Telefon gehen die
@@ -105,8 +106,6 @@ function useNames(numbers: readonly string[]): ReadonlyMap<string, string> {
   }, [key]);
   return names;
 }
-
-const nameOf = (names: ReadonlyMap<string, string>, address: string): string => names.get(address) ?? phoneShown(address);
 
 /** Der Stand des Telefons — und neu gefragt, wenn sich etwas tut. */
 function useStatus(): [PhoneStatus | null, () => void] {
@@ -204,7 +203,7 @@ function Setup({ status, onChanged }: { status: PhoneStatus; onChanged: () => vo
         <>
           <p>{t('phoneSms.setup.noContacts')}</p>
           <div className="wk-actions">
-            <button type="button" className="wk-btn wk-btn-quiet" onClick={() => void Phone.requestContacts().then(onChanged)}>{t('phoneSms.setup.allowContacts')}</button>
+            <button type="button" className="wk-btn wk-btn-quiet" onClick={() => void Phone.requestContacts().then(onChanged).catch(() => undefined)}>{t('phoneSms.setup.allowContacts')}</button>
           </div>
         </>
       )}
@@ -220,10 +219,6 @@ function Setup({ status, onChanged }: { status: PhoneStatus; onChanged: () => vo
  */
 let threadsSeen: readonly NativeThread[] | null = null;
 const pagesSeen = new Map<string, ThreadPage>();
-
-/** Das Bild in der Liste: eine Gruppe, eine Nummer ohne Namen (ein Mensch) — sonst die Anfangsbuchstaben. */
-const avatarIcon = (title: string, people: number): 'users' | 'user' | undefined =>
-  people > 1 ? 'users' : /\p{L}/u.test(title) ? undefined : 'user'; // i18n-ignore
 
 /** Wie ein Gespräch heisst: die Namen aus dem Adressbuch, sonst die Nummern. */
 const titleOf = (th: NativeThread): string =>
@@ -754,159 +749,7 @@ function Thread({ threadId, who }: { threadId: string; who: Who | null }) {
   );
 }
 
-/**
- * Mit zwei Karten: das kleine Zeichen an einer Nachricht — die Nummer des Steckplatzes (1, 2);
- * dazu, über welche eigene Nummer sie hinausging oder ankam.
- */
-function simOf(m: NativeMessage, lines: readonly Line[]): { sim?: string; simTitle?: string } {
-  if (lines.length < 2 || m.subId === null) return {};
-  const line = lines.find((l) => l.subId === m.subId);
-  if (line === undefined) return {};
-  return { sim: String(line.slot + 1), simTitle: t(m.box === 'in' ? 'phoneSms.sim.in' : 'phoneSms.sim.out', { line: lineText(line) }) };
-}
-
-/** Eine Nachricht des Telefons für den Verlauf. */
-function itemOf(m: NativeMessage, names: ReadonlyMap<string, string>, group: boolean, lines: readonly Line[], onChanged: () => void): SmsItem {
-  const failed = m.box === 'failed' || m.status === 'failed';
-  const sending = m.box === 'outbox' || m.box === 'queued' || m.status === 'pending';
-  /* Noch einmal senden (über dieselbe Karte) ersetzt die nicht gesendete. */
-  /* Eine Gruppen-MMS: wer sie noch bekam — ohne die eigenen Nummern der Karten. */
-  const also = m.box === 'in' ? (m.also ?? []).filter((a) => !lines.some((l) => l.number !== null && l.number !== '' && samePhone(l.number, a))) : [];
-  const resend = () => { void Phone.send({ to: m.peers, body: m.body, subId: m.subId }).then(() => Phone.remove({ id: m.id })).then(onChanged); };
-  return {
-    ...simOf(m, lines),
-    key: m.id,
-    mine: m.box !== 'in',
-    at: m.date,
-    body: m.pending ? '' : m.body,
-    subject: m.subject,
-    author: group && m.box === 'in' && m.address !== null ? nameOf(names, m.address) : null,
-    authorSeed: m.address ?? undefined,
-    state: failed ? 'failed' : sending ? 'sending' : null,
-    media: !m.pending && m.parts.length > 0 ? m.parts.map((p) => <MediaPart key={p.partId} part={p} />) : undefined,
-    note: m.pending ? (
-      <div className="ph-note">
-        {t('phoneSms.mms.pending')}{' '}
-        <button type="button" className="wk-link-btn" onClick={(e) => { e.stopPropagation(); void Phone.retryMms({ id: m.id }).then(() => toast(t('phoneSms.mms.downloading'))); }}>{t('common.download')}</button>
-      </div>
-    ) : undefined,
-    tools: failed && m.kind === 'sms'
-      ? <button type="button" className="wk-link-btn" onClick={(e) => { e.stopPropagation(); resend(); }}>{t('phoneSms.mms.resend')}</button>
-      : also.length > 0 ? <GroupNote also={also} names={names} /> : undefined
-  };
-}
-
-const parts = new Map<string, Promise<string | null>>();
-
-/** Ein Bild (Film, Ton) einer MMS — erst, wenn es zu sehen ist. */
-function MediaPart({ part }: { part: NativePart }) {
-  const t = useT();
-  const [url, setUrl] = useState<string | null>(null);
-  const box = useRef<HTMLDivElement | null>(null);
-  const visual = part.type.startsWith('image/') || part.type.startsWith('video/') || part.type.startsWith('audio/');
-  useEffect(() => {
-    if (!visual) return undefined;
-    let alive = true;
-    const el = box.current;
-    const load = () => {
-      let found = parts.get(part.partId);
-      if (found === undefined) {
-        found = Phone.part({ partId: part.partId, maxBytes: 25 * 1024 * 1024 })
-          .then((r) => `data:${r.type};base64,${r.data}`)
-          .catch(() => null);
-        parts.set(part.partId, found);
-      }
-      void found.then((u) => { if (alive) setUrl(u); });
-    };
-    if (el === null || typeof IntersectionObserver === 'undefined') { load(); return () => { alive = false; }; }
-    const seen = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) { seen.disconnect(); load(); } });
-    seen.observe(el);
-    return () => { alive = false; seen.disconnect(); };
-  }, [part.partId, visual]);
-
-  /* 2026-11-24 — ZAPISZ: das Bild (den Film, die Datei) einer MMS auf das Gerät. */
-  const [saving, setSaving] = useState(false);
-  const save = async () => {
-    setSaving(true);
-    try {
-      let found = parts.get(part.partId);
-      if (found === undefined) {
-        found = Phone.part({ partId: part.partId, maxBytes: 25 * 1024 * 1024 }).then((r) => `data:${r.type};base64,${r.data}`).catch(() => null);
-        parts.set(part.partId, found);
-      }
-      const data = await found;
-      if (data === null) throw new Error('unreadable');
-      const blob = await (await fetch(data)).blob();
-      const said = await saveBlob(blob, mediaName(part));
-      if (said === 'saved') toast(t('phoneSms.mms.saved'));
-    } catch {
-      toast(t('phoneSms.mms.saveFailed'));
-    } finally {
-      setSaving(false);
-    }
-  };
-  const saveButton = (
-    <button type="button" className="wk-link-btn ph-media-save" disabled={saving}
-      onClick={(e) => { e.stopPropagation(); void save(); }}>
-      <Icon name="download" />{part.type.startsWith('image/') ? t('phoneSms.mms.savePhoto') : t('phoneSms.mms.save')}
-    </button>
-  );
-
-  if (!visual) return <span className="ph-media-file">📎 {part.name ?? part.type} {saveButton}</span>;
-  return (
-    <div ref={box} className="ph-media">
-      {url === null ? <span className="ph-media-file">{part.type.startsWith('image/') ? t('phoneSms.mms.photoLoading') : '🎞 …'}</span>
-        : part.type.startsWith('image/') ? <img src={url} alt={part.name ?? t('phoneSms.mms.photo')} loading="lazy" />
-        : part.type.startsWith('video/') ? <video src={url} controls preload="metadata" />
-        : <audio src={url} controls preload="metadata" />}
-      {url !== null && saveButton}
-    </div>
-  );
-}
-
-/** Wie die gespeicherte Datei heisst: ihr Name aus der MMS, sonst „mms-<Datum>.<Endung>". */
-function mediaName(part: NativePart): string {
-  const named = (part.name ?? '').trim();
-  if (named !== '' && /\.[a-z0-9]{2,5}$/i.test(named)) return named;
-  const sub = part.type.split('/')[1]?.split(';')[0]?.trim() ?? '';
-  const ext = sub === 'jpeg' ? 'jpg' : sub === 'quicktime' ? 'mov' : sub === '3gpp' ? '3gp' : /^[a-z0-9]{2,5}$/.test(sub) ? sub : 'bin';
-  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
-  return `${named !== '' ? named : `mms-${stamp}`}.${ext}`;
-}
-
-/**
- * 2026-11-24 — EINE GRUPPEN-MMS steht nur beim Absender; dass sie auch an andere ging, sagt
- * diese Zeile unter der Blase — aufgeklappt mit wem (Namen aus dem Adressbuch, wo es sie gibt).
- */
-function GroupNote({ also, names }: { also: readonly string[]; names: ReadonlyMap<string, string> }) {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  const [found, setFound] = useState<Readonly<Record<string, string>>>({});
-  useEffect(() => {
-    if (!open) return undefined;
-    let alive = true;
-    void Phone.lookup({ numbers: also }).then((r) => { if (alive) setFound(r.names); }).catch(() => undefined);
-    return () => { alive = false; };
-  }, [open, also]);
-  const who = also.map((a) => found[a] ?? names.get(a) ?? phoneShown(a)).join(', ');
-  return (
-    <div className="ph-group-note">
-      <button type="button" className="wk-link-btn" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}>
-        <Icon name="users" />{t('phoneSms.mms.group')}
-      </button>
-      {open && <span className="ph-group-who">{t('phoneSms.mms.groupAlso', { who })}</span>}
-    </div>
-  );
-}
-
 /* -- Eine neue Nachricht ------------------------------------------------------------------------ */
-
-/** `?do=…&tekst=…` hinter der Raute — von „Napisz SMS", aus anderen Apps (sms:). */
-function hashQuery(): URLSearchParams {
-  const hash = window.location.hash;
-  const at = hash.indexOf('?');
-  return new URLSearchParams(at < 0 ? '' : hash.slice(at + 1));
-}
 
 function Compose({ who }: { who: Who | null }) {
   const t = useT();

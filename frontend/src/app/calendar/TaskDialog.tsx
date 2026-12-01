@@ -24,9 +24,10 @@ import {
   archiveTask, everyWords, REMIND, saveTask,
   type OpenTask, type ReminderKind, type TaskKind, type TaskOrigin
 } from './tasks';
-import { bitOf, fromLocal, localDate, localTime, PRIVATE, Weekdays, WhoSees } from '../areas/WhoSees';
+import { bitOf, fromLocal, localTime, PRIVATE, Weekdays, WhoSees } from '../areas/WhoSees';
 import { askText } from '../ui/dialogs';
 import { fmtDate, useT } from '../core/i18n';
+import { keyOf } from '../core/dayMath';
 
 /** Das Ende eines Fensters, aus Anfang und Länge — nur für das erste Anzeigen. */
 const endOf = (from: Date, minutes: number): Date => new Date(from.getTime() + Math.max(0, minutes) * 60_000);
@@ -95,7 +96,7 @@ export function TaskDialog({ me, areas, task, at, origin, initialTitle, initialA
   const [title, setTitle] = useState(task?.title ?? initialTitle ?? '');
   const [notes, setNotes] = useState(task?.notes ?? '');
   const [who, setWho] = useState(task?.areaId ?? initialArea ?? personal?.areaId ?? PRIVATE);
-  const [date, setDate] = useState(localDate(start));
+  const [date, setDate] = useState(keyOf(start));
   const [time, setTime] = useState(localTime(start));
   /*
      Anfang UND Ende, beide frei wählbar.
@@ -106,7 +107,7 @@ export function TaskDialog({ me, areas, task, at, origin, initialTitle, initialA
      nicht sagen. Aus zwei Zeitpunkten ergibt sich die Länge von selbst, und
      die Dringlichkeit weiss damit, worüber sie steigen soll.
   */
-  const [endDate, setEndDate] = useState(localDate(endOf(start, task?.windowMinutes ?? 15)));
+  const [endDate, setEndDate] = useState(keyOf(endOf(start, task?.windowMinutes ?? 15)));
   const [endTime, setEndTime] = useState(localTime(endOf(start, task?.windowMinutes ?? 15)));
   const [repeat, setRepeat] = useState<RepeatKind>(task?.repeatKind ?? 'daily');
   const [weekdays, setWeekdays] = useState(task?.repeatWeekdays ?? bitOf(start));
@@ -149,7 +150,7 @@ export function TaskDialog({ me, areas, task, at, origin, initialTitle, initialA
     const shifted = new Date(fromLocal(nextDate, nextTime).getTime() + span);
     setDate(nextDate);
     setTime(nextTime);
-    setEndDate(localDate(shifted));
+    setEndDate(keyOf(shifted));
     setEndTime(localTime(shifted));
   };
 

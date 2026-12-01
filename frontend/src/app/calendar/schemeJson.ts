@@ -27,6 +27,7 @@ import {
 } from './scheme';
 import { PLAN_TEMPLATES } from './templates/planTemplates';
 import { SCHEME_TEMPLATES } from './templates/schemeTemplates';
+import { isObject } from '../core/jsonKit';
 
 export const SCHEME_FORMAT = 'recreatio/scheme';
 export const PLAN_FORMAT = 'recreatio/plan';
@@ -34,7 +35,6 @@ export const PLAN_FORMAT = 'recreatio/plan';
 export const exportScheme = (def: SchemeDef) => ({ format: SCHEME_FORMAT, version: 1, ...def });
 export const exportPlan = (def: PlanDef) => ({ format: PLAN_FORMAT, version: 1, ...def });
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const text = (v: unknown, max = 400): string | undefined => (typeof v === 'string' && v.trim() !== '' ? v.trim().slice(0, max) : undefined);
 
 function readChoices(value: unknown, where: string, warnings: string[]): SchemeChoice[] | undefined {
@@ -63,14 +63,16 @@ function readFields(value: unknown, where: string, warnings: string[]): SchemeFi
     if (one.type !== undefined && type !== one.type) warnings.push(t('calendarDataScheme.read.fieldType', { where, label, type: String(one.type) }));
     let key = typeof one.key === 'string' && KEY_PATTERN.test(one.key) ? one.key : keyOf(label, out.map((f) => f.key));
     if (out.some((f) => f.key === key)) key = keyOf(label, out.map((f) => f.key));
+    const options = readChoices(one.options, `${where} „${label}”`, warnings);
+    const onlyKinds = readKinds(one.onlyKinds);
     out.push({
       key, label, type,
       ...(one.level === 'day' ? { level: 'day' as const } : {}),
       ...(one.public === true ? { public: true } : {}),
       ...(one.required === true ? { required: true } : {}),
-      ...(readChoices(one.options, `${where} „${label}”`, warnings) !== undefined ? { options: readChoices(one.options, '', []) } : {}),
+      ...(options !== undefined ? { options } : {}),
       ...(text(one.unit, 20) !== undefined ? { unit: text(one.unit, 20) } : {}),
-      ...(readKinds(one.onlyKinds) !== undefined ? { onlyKinds: readKinds(one.onlyKinds) } : {}),
+      ...(onlyKinds !== undefined ? { onlyKinds } : {}),
       ...(text(one.says) !== undefined ? { says: text(one.says) } : {})
     });
   }
@@ -114,15 +116,17 @@ function readLists(value: unknown, warnings: string[]): RecordList[] {
     const key = typeof one.key === 'string' && KEY_PATTERN.test(one.key) && !out.some((l) => l.key === one.key) ? one.key : keyOf(label, out.map((l) => l.key));
     const where = t('calendarDataScheme.read.listWhere', { label });
     const rule = readFlow(one.rule, 'rule', where, warnings);
+    const modes = readChoices(one.modes, where, warnings);
+    const onlyKinds = readKinds(one.onlyKinds);
     out.push({
       key, label,
       ...(text(one.itemLabel, 60) !== undefined ? { itemLabel: text(one.itemLabel, 60) } : {}),
-      ...(readChoices(one.modes, where, warnings) !== undefined ? { modes: readChoices(one.modes, '', []) } : {}),
+      ...(modes !== undefined ? { modes } : {}),
       ...(text(one.textLabel, 120) !== undefined ? { textLabel: text(one.textLabel, 120) } : {}),
       ...(text(one.person, 120) !== undefined ? { person: text(one.person, 120) } : {}),
       fields: readFields(one.fields, where, warnings),
       ...(one.outside === true ? { outside: true } : {}),
-      ...(readKinds(one.onlyKinds) !== undefined ? { onlyKinds: readKinds(one.onlyKinds) } : {}),
+      ...(onlyKinds !== undefined ? { onlyKinds } : {}),
       ...(rule !== null ? { rule } : {}),
       ...(text(one.says) !== undefined ? { says: text(one.says) } : {})
     });
@@ -233,7 +237,7 @@ ${rows(said(RULE_TESTS.map((test) => TEST_ROWS[test])))}`,
 };
 
 /** Wie ein Ablauf gespeichert ist — Knoten und Kanten, gleich in Plan und Regel. */
-export const FLOW_JSON: JsonNode = {
+const FLOW_JSON: JsonNode = {
   key: 'flow',
   get title() { return t('calendarDataScheme.node.flow.title'); },
   text: () => `${t('calendarDataScheme.node.flow.lead')}
@@ -245,7 +249,7 @@ ${t('calendarDataScheme.node.flow.tail')}`
 };
 
 /** Die Regel einer Liste: wer etwas einträgt, kommt durch sie. */
-export const RULE_FLOW_JSON: JsonNode = {
+const RULE_FLOW_JSON: JsonNode = {
   key: 'flow.rule',
   get title() { return t('calendarDataScheme.node.rule.title'); },
   text: () => `${t('calendarDataScheme.node.rule.lead')}
@@ -256,7 +260,7 @@ ${t('calendarDataScheme.node.rule.data')}`,
 };
 
 /** Der Ablauf eines Plans: Tage, ihre Messen, was jede ist. */
-export const PLAN_FLOW_JSON: JsonNode = {
+const PLAN_FLOW_JSON: JsonNode = {
   key: 'flow.plan',
   get title() { return t('calendarDataScheme.node.plan.title'); },
   text: () => `${t('calendarDataScheme.node.plan.lead')}
@@ -295,7 +299,7 @@ ${t('calendarDataScheme.node.field.tail', { colours: LITURGICAL_COLOURS.map((c) 
 };
 
 /** Eine Liste von Einträgen am Termin. */
-export const RECORD_LIST_JSON: JsonNode = {
+const RECORD_LIST_JSON: JsonNode = {
   key: 'scheme.list',
   get title() { return t('calendarDataScheme.node.list.title'); },
   text: () => `${t('calendarDataScheme.node.list.lead')}
@@ -322,7 +326,7 @@ ${keyLines({
  * Listen mit Regel im Browser (`records.ts`, `RecordsPanel.tsx`), wer welche Einträge sieht (`Calendar.Records.cs`),
  * Wartendes an die Kanzlei (`Notify.cs`, `alerts.ts`); die Liste `intencje` (`Mass.cs`); Pläne (`PlanApply.tsx`).
  */
-export const SCHEME_USAGE_JSON: JsonNode = {
+const SCHEME_USAGE_JSON: JsonNode = {
   key: 'scheme.usage',
   get title() { return t('calendarDataScheme.node.usageTitle'); },
   text: () => t('calendarDataScheme.node.schemeUsage')
@@ -333,7 +337,7 @@ export const SCHEME_USAGE_JSON: JsonNode = {
  * Art, Schema, Titel, Werte, feste Einträge „z reguły", `planOrigin`); „już jest" und „Plany do przedłużenia"
  * (`Notify.cs`, `alerts.ts`); versiegelt unter dem eigenen Bereich des Kalenders (`scheme.docAreaOf`).
  */
-export const PLAN_USAGE_JSON: JsonNode = {
+const PLAN_USAGE_JSON: JsonNode = {
   key: 'plan.usage',
   get title() { return t('calendarDataScheme.node.usageTitle'); },
   text: () => t('calendarDataScheme.node.planUsage')

@@ -19,7 +19,7 @@ export const QUANTITY_OPTIONS: readonly { value: string; label: string }[] = [
   ...QUANTITY_KINDS.map((k) => ({ value: k.id, get label() { return k.label; } }))
 ];
 
-export type ConfigType =
+type ConfigType =
   | 'text' | 'longtext' | 'code' | 'number' | 'bool' | 'select' | 'lines'
   | 'field' | 'kind' | 'kinds' | 'entity' | 'collection' | 'template' | 'templates' | 'flow' | 'rule'
   | 'condition' | 'actions' | 'options' | 'chapters' | 'media' | 'forms' | 'levels'

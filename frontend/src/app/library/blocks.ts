@@ -37,7 +37,7 @@
  * auf einer Seite wie im Arbeitsbereich, ohne das Schema von Nauka zu laden.
  */
 
-import { citedKeys, plainText } from './libraryMarkup';
+import { plainText } from './libraryMarkup';
 import { t } from '../core/i18n';
 
 export type Run = { readonly text: string } | { readonly ref: string; readonly locator?: string };
@@ -122,9 +122,9 @@ export function blocksIn(value: unknown, keep = false): CommentBlock[] {
 export const blocksOf = (data: Readonly<Record<string, unknown>>, key: string, keep = false): CommentBlock[] => blocksIn(data[key], keep);
 
 /** Wie ein Stück, eine Zelle, ein Baustein gespeichert wird — ohne Leeres. */
-export const runData = (run: Run): Record<string, unknown> =>
+const runData = (run: Run): Record<string, unknown> =>
   'ref' in run ? { ref: run.ref, ...(run.locator === undefined || run.locator === '' ? {} : { locator: run.locator }) } : { text: run.text };
-export const cellData = (cell: Cell): Record<string, unknown>[] => cell.map(runData);
+const cellData = (cell: Cell): Record<string, unknown>[] => cell.map(runData);
 export function blockData(block: CommentBlock): Record<string, unknown> {
   if (block.type === 'paragraph') return { type: block.type, text: block.text };
   if (block.type === 'table') return { type: block.type, columns: [...block.columns], rows: block.rows.map((row) => row.map(cellData)) };
@@ -165,7 +165,7 @@ export function statementBlocks(entry: Seen, look: { get(id: string): Seen | und
 
 /* -- Was sie nennt ------------------------------------------------------------------------- */
 
-export function cellsOf(block: CommentBlock): Cell[] {
+function cellsOf(block: CommentBlock): Cell[] {
   if (block.type === 'paragraph') return [];
   if (block.type === 'table') return block.rows.flat();
   return [...block.items];
@@ -187,10 +187,6 @@ export function blockMarkups(blocks: readonly CommentBlock[]): string[] {
   }
   return out;
 }
-
-/** Was die Bausteine nennen: Kennungen der Zellen und Schlüssel/Kennungen im Zapis. */
-export const blockTokens = (blocks: readonly CommentBlock[]): string[] =>
-  [...new Set([...blockRefs(blocks).map((r) => r.ref), ...citedKeys(...blockMarkups(blocks))])];
 
 /* -- Die Teza (Entscheidung 1) und die Frage (Entscheidung 2) --------------------------------------- */
 
@@ -232,11 +228,6 @@ export function thesisProblem(blocks: readonly CommentBlock[]): 'missing' | 'lon
 
 /** Entscheidung 2: eine Frage ist eine Aussage, deren Teza mit „?" endet. */
 export const isQuestion = (blocks: readonly CommentBlock[]): boolean => /\?["”»)]*$/.test(thesisOf(blocks));
-
-/** Die Absätze als Zapis (für Suche, Karten, Lesen ohne Tabellen). */
-export function blocksText(blocks: readonly CommentBlock[]): string {
-  return blocks.filter((b): b is Extract<CommentBlock, { type: 'paragraph' }> => b.type === 'paragraph').map((b) => b.text).join('\n\n');
-}
 
 /**
  * Der Name einer Aussage in Listen: ihr Anfang (die Teza, sonst das erste Wort einer Liste oder Tabelle),

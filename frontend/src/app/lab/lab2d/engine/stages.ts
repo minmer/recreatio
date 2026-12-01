@@ -5,5 +5,4 @@
  */
 
 export const STAGES = ['inputs', 'liquid', 'gas', 'bubbles', 'interface', 'heat', 'chemistry', 'diagnostics', 'bodies'] as const;
-export type StageName = (typeof STAGES)[number];
 export const STAGE_COUNT = STAGES.length;

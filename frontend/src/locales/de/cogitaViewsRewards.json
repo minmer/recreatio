@@ -159,14 +159,6 @@
     "badgeMaterial": "Abzeichen: {name} · {material}"
   },
   "board": {
-    "piece": {
-      "points": "Punkte",
-      "level": "Stufe",
-      "streak": "Tagesserie",
-      "goal": "Tagesziel",
-      "badges": "Abzeichen",
-      "feed": "Letzte Belohnungen"
-    },
     "days": {
       "one": "{count} Tag",
       "other": "{count} Tage"

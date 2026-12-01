@@ -48,8 +48,6 @@ import { containerPath } from '../library/library';
 import { ask, toast } from '../ui/dialogs';
 import { Icon } from '../ui/icons';
 
-export type { ListMode } from './views';
-
 /**
  * 2026-11-03 — WAS MAN AN EINEM WIDOK GEÄNDERT, ABER NICHT GESPEICHERT HAT (Modus, Budget und Anteile des Krajobraz,
  * Filter …), je Baza und Widok: ein anderer Reiter und zurück — oder ein Neuladen — findet es wieder. Gilt nur, solange
@@ -412,10 +410,10 @@ function Table({ list, picked, onPick, columns, sort, onSort, onOpen, onColumns,
   sort: { key: string; dir: 1 | -1 } | null;
   onSort: (key: string) => void;
   onOpen: (id: string) => void;
-  onColumns?: (cols: string[]) => void;
+  onColumns: (cols: string[]) => void;
   kindFields: readonly { key: string; label: string }[];
   /** 2026-10-22 (Schritt 10) — der Name einer Spalte, die kein Feld ist (eine Achse). */
-  label?: (key: string) => string | undefined;
+  label: (key: string) => string | undefined;
   /** 2026-10-30 — die Baza mit der Kenntnis des Betrachters (Spalten „Znajomość", „Kiedy powtórzyć"). */
   vlib: ViewLib;
 }) {
@@ -464,25 +462,24 @@ function Table({ list, picked, onPick, columns, sort, onSort, onOpen, onColumns,
     else if (k.key === 'Enter') { if (choosing) mark([id], !picked.has(id)); else onOpen(id); }
   };
   const stopHold = () => { if (holding.current !== null) { window.clearTimeout(holding.current); holding.current = null; } };
-  const pageIds = list.slice(page * per, page * per + per).map((e) => e.id);
+  const pageRows = list.slice(page * per, page * per + per);
+  const pageIds = pageRows.map((e) => e.id);
   const allOnPage = pageIds.length > 0 && pageIds.every((id) => picked.has(id));
 
   return (
     <div className="cg">
       <p className="cg-muted cg-select-hint">{t('cogitaViews.list.selectHint')}</p>
-      {onColumns !== undefined && (
-        <details>
-          <summary>{t('cogitaViews.list.columns')}</summary>
-          <div className="cg-row">
-            {kindFields.map((f) => (
-              <label key={f.key} className="pe-check">
-                <input type="checkbox" checked={columns.includes(f.key)} onChange={(e) => onColumns(e.target.checked ? [...columns, f.key] : columns.filter((c) => c !== f.key))} />
-                <span>{f.label}</span>
-              </label>
-            ))}
-          </div>
-        </details>
-      )}
+      <details>
+        <summary>{t('cogitaViews.list.columns')}</summary>
+        <div className="cg-row">
+          {kindFields.map((f) => (
+            <label key={f.key} className="pe-check">
+              <input type="checkbox" checked={columns.includes(f.key)} onChange={(e) => onColumns(e.target.checked ? [...columns, f.key] : columns.filter((c) => c !== f.key))} />
+              <span>{f.label}</span>
+            </label>
+          ))}
+        </div>
+      </details>
       <div className="cg-table-wrap">
         <table className="cg-table">
           <thead>
@@ -490,11 +487,11 @@ function Table({ list, picked, onPick, columns, sort, onSort, onOpen, onColumns,
               <th className="cg-pick-cell"><input type="checkbox" checked={allOnPage} aria-label={t('cogitaViews.list.selectPage')} onChange={() => mark(pageIds, !allOnPage)} /></th>
               <th><button type="button" onClick={() => onSort('_label')}>{t('cogitaViews.list.entry')}{arrow('_label')}</button></th>
               <th>{t('cogitaViews.list.kind')}</th>
-              {columns.map((c) => <th key={c}><button type="button" onClick={() => onSort(c)}>{label?.(c) ?? kindFields.find((f) => f.key === c)?.label ?? c}{arrow(c)}</button></th>)}
+              {columns.map((c) => <th key={c}><button type="button" onClick={() => onSort(c)}>{label(c) ?? kindFields.find((f) => f.key === c)?.label ?? c}{arrow(c)}</button></th>)}
             </tr>
           </thead>
           <tbody>
-            {list.slice(page * per, page * per + per).map((e) => (
+            {pageRows.map((e) => (
               <tr key={e.id} className={`is-link${picked.has(e.id) ? ' is-picked' : ''}`} aria-selected={picked.has(e.id)} tabIndex={0}
                 onClick={(ev) => rowClick(ev, e.id)} onKeyDown={(k) => rowKey(k, e.id)}
                 onMouseDown={(ev) => { if (ev.shiftKey) ev.preventDefault(); }}

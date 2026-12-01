@@ -26,7 +26,7 @@ import { phoneKey, samePhone } from './numbers';
 import { openArea, type PhoneCtx } from './phoneContext';
 
 /** Was das Telefon senden soll — versiegelt. */
-export interface OutboxMessage {
+interface OutboxMessage {
   readonly to: readonly string[];
   readonly body: string;
   /** Die eigene Nummer, von der es hinausgeht (nach `phoneKey`) — nur ein Telefon mit ihr nimmt es. */
@@ -38,7 +38,7 @@ export interface OutboxMessage {
   readonly createdAt: number;
 }
 
-export type OutboxState = 'waiting' | 'taken' | 'sent' | 'failed' | 'cancelled';
+type OutboxState = 'waiting' | 'taken' | 'sent' | 'failed' | 'cancelled';
 
 export interface OutboxEntry {
   readonly id: string;

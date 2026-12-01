@@ -5,4 +5,3 @@
  */
 
 export const STAGES = ['forces', 'grid', 'constraints', 'velocity', 'heat', 'phaseChange', 'chemistry', 'boundary', 'diagnostics'] as const;
-export type StageName = (typeof STAGES)[number];

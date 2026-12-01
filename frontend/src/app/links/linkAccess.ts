@@ -317,7 +317,7 @@ export async function redeemLink(ring: Ring, person: SealedRole, token: string, 
 }
 
 /** Der Zustand eines Links (2026-11-05: als Kennung; das Wort dazu gibt `linkStateWord`). */
-export type LinkStateCode = 'revoked' | 'expired' | 'used' | 'active';
+type LinkStateCode = 'revoked' | 'expired' | 'used' | 'active';
 
 export function linkState(row: Pick<LinkRow, 'revokedAt' | 'expiresAt' | 'maxUses' | 'used'>, now: number = Date.now()): LinkStateCode {
   if (row.revokedAt !== null) return 'revoked';
@@ -329,11 +329,11 @@ export function linkState(row: Pick<LinkRow, 'revokedAt' | 'expiresAt' | 'maxUse
 /** Wie der Zustand in einem Wort heisst. */
 export const linkStateWord = (state: LinkStateCode, lang?: Lang): string => (lang === undefined ? t(`links.state.${state}`) : tIn(lang, `links.state.${state}`));
 
-export const LEVEL_WORD: Record<string, string> = texts({ read: 'links.levelWord.read', write: 'links.levelWord.write', admin: 'links.levelWord.admin' });
+const LEVEL_WORD: Record<string, string> = texts({ read: 'links.levelWord.read', write: 'links.levelWord.write', admin: 'links.levelWord.admin' });
 
 const RANK: Record<LinkLevel, number> = { read: 1, write: 2, admin: 3 };
 
-export const highestLevel = (levels: readonly LinkLevel[]): LinkLevel =>
+const highestLevel = (levels: readonly LinkLevel[]): LinkLevel =>
   levels.reduce<LinkLevel>((best, one) => (RANK[one] > RANK[best] ? one : best), 'read');
 
 /** 0074 — was ein Link gibt, je Bereich: „Oaza — pisze · Rada — czyta". */

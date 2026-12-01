@@ -190,8 +190,8 @@ export function keepLabels<T extends PlacedLabel>(placed: readonly T[], must: (l
  * ist (sonst trägt jenes den Namen). Fern: nur die obersten; näher: die Teilgebiete im Bild; nah: keine (die Themen selbst).
  * `alpha` blendet an den Grenzen weich ein und aus.
  */
-export const MIN_D = 64;
-export const MAX_D = 820;
+const MIN_D = 64;
+const MAX_D = 820;
 export function regionLabelAlpha(diameter: number, parentDiameter: number | null, leaf: boolean): number {
   const up = Math.max(0, Math.min(1, (diameter - MIN_D) / 30));
   const down = Math.max(0, Math.min(1, (MAX_D * (leaf ? 1.6 : 1) - diameter) / 220));
@@ -219,7 +219,7 @@ export const deepestS = (width: number, height: number, fore = 1): number => Mat
 export const INFO_FORE = 0.5;
 /** Ab dieser Grösse (Bildpunkte je Kachel) läuft der Ring am Rand (ohne Text). */
 export const RING_PX = 14;
-export interface InfoLine { readonly text: string; readonly y: number; readonly size: number; readonly bold: boolean }
+interface InfoLine { readonly text: string; readonly y: number; readonly size: number; readonly bold: boolean }
 /**
  * Die Zeilen in einem Kreis vom Halbmesser `r` (Bildpunkte, Mitte 0): der Name (höchstens zwei Zeilen), tief (`deep`)
  * darunter das eine Wort zum Stand. `cap`: die grösste Schrift (die der Seite). `measure`: Breite eines Textes.
@@ -267,4 +267,3 @@ export const infoAngle = (rot: number): number => { const a = (((-rot % 60) + 60
 export const cellPx = (cam: WorldCam): number => 2 * HEX_CORNER * cam.s;
 /** Ab wann ein Klick ein Thema wählt (sonst zoomt er in das Gebiet), Zeichen und Namen der Themen erscheinen. */
 export const PICK_PX = 44;
-export const SIGN_PX = 14;

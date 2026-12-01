@@ -65,29 +65,11 @@ public static partial class Form
 
         id = sheet.ModuleId;
 
-        var mayWrite = await MayWriteSheetAsync(connection, who.Value.AccountId, sheet, ctx.RequestAborted);
-
-        if (!mayWrite)
+        if (!await MayOfficeAsync(connection, who.Value.AccountId, sheet, ctx.RequestAborted))
         {
-            var fields = await ReadFieldsAsync(connection, id, ctx.RequestAborted, withRemoved: true);
-            var any = false;
-
-            foreach (var areaId in fields.Select(f => f.AreaId).Distinct())
-            {
-                if (await Area.MayAsync(connection, who.Value.AccountId, areaId,
-                        Capability.Read, ctx.RequestAborted))
-                {
-                    any = true;
-                    break;
-                }
-            }
-
-            if (!any)
-            {
-                await Fail(ctx, StatusCodes.Status403Forbidden,
-                    "Ani tego adresu nie prowadzisz, ani nie czytasz obszaru tego formularza.");
-                return;
-            }
+            await Fail(ctx, StatusCodes.Status403Forbidden,
+                "Ani tego adresu nie prowadzisz, ani nie czytasz obszaru tego formularza.");
+            return;
         }
 
         var values = body.Values ?? [];
@@ -111,7 +93,7 @@ public static partial class Form
                     || !Guid.TryParse(one.FieldId, out var fieldId))
                 {
                     await tx.RollbackAsync(ctx.RequestAborted);
-                    await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung.");
+                    await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
                     return;
                 }
 
@@ -145,7 +127,7 @@ public static partial class Form
                 if (!Guid.TryParse(one.SeatId, out var seatId))
                 {
                     await tx.RollbackAsync(ctx.RequestAborted);
-                    await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung miejsca.");
+                    await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator miejsca.");
                     return;
                 }
 

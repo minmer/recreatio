@@ -8,10 +8,9 @@
 
 import { useRef, useState } from 'react';
 
-import { WorkspaceError } from '../core/session';
 import { operatorLine } from '../operator';
 import { reportStatusPath, type ReportKind } from './reportPath';
-import { KIND_WORDS, REASONS, sendReport, type ReportReason, type Sent } from './reports';
+import { KIND_WORDS, REASONS, said, sendReport, type ReportReason, type Sent } from './reports';
 import { t as tApp, useT } from '../core/i18n';
 
 
@@ -34,8 +33,6 @@ export function whatText(what: Pick<ReportWhat, 'itemKind' | 'title' | 'path'>):
   const named = title === '' ? kind : tApp('reports.what.titled', { kind, title });
   return path === '' ? named : tApp('reports.what.at', { what: named, path });
 }
-
-const say = (e: unknown, fallback: string) => (e instanceof WorkspaceError || (e instanceof Error && e.message !== '') ? e.message : fallback);
 
 export function ReportForm({ what, onDone }: {
   what: ReportWhat;
@@ -66,7 +63,7 @@ export function ReportForm({ what, onDone }: {
         reason, text, contact, quote
       }));
     } catch (e) {
-      setFailed(say(e, t('reports.form.sendFailed')));
+      setFailed(said(e, t('reports.form.sendFailed')));
     } finally {
       setBusy(false);
     }
@@ -133,7 +130,7 @@ export function ReportForm({ what, onDone }: {
 }
 
 /** Die Quittung — gross, zum Kopieren, mit dem Weg zum Stand der Meldung. */
-export function Receipt({ sent, onDone }: { sent: Sent; onDone?: () => void }) {
+function Receipt({ sent, onDone }: { sent: Sent; onDone?: () => void }) {
   const code = useRef<HTMLElement | null>(null);
   const [copied, setCopied] = useState<'yes' | 'select' | null>(null);
   const t = useT();
@@ -174,4 +171,3 @@ export function Receipt({ sent, onDone }: { sent: Sent; onDone?: () => void }) {
   );
 }
 
-export default ReportForm;

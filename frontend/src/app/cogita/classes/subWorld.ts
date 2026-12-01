@@ -24,7 +24,7 @@ import { linesOf } from '../worldmap/wmLines';
 import type { Lines, Section, World, WorldInput } from '../worldmap/wmTypes';
 
 /** Unter diesem Feld nennt ein Widok die Klasse, deren Teilwelt er ist. */
-export const CLASS_VIEW_FIELD = 'forClass';
+const CLASS_VIEW_FIELD = 'forClass';
 
 /**
  * DIE TÜRME DER TEILWELT: die der Tags (mit Untertags), die genannten, und mit `withBase` ihre Voraussetzungen — `null`: keine
@@ -315,15 +315,21 @@ export function worldPresets(lib: CogitaLibrary): readonly WorldPreset[] {
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Einen Zestaw anlegen (oder einen gleichnamigen ersetzen). */
-export async function savePreset(lib: CogitaLibrary, name: string, only: LandscapeOnly, title: string, fromView: string | null): Promise<string> {
-  const clean = name.trim().slice(0, 120);
-  const had = worldPresets(lib).find((p) => p.name.toLowerCase() === clean.toLowerCase()) ?? null;
+/** Die Abschrift einer Weltkarte der Baza (die gewählte, sonst die Weltkarte der Baza) mit `only` — Grundlage einer Teilwelt und eines Zestaws. */
+function worldViewCopy(lib: CogitaLibrary, fromView: string | null, only: LandscapeOnly): { from: Record<string, unknown>; landscape: Record<string, unknown> } {
   const chosen = fromView === null ? null : lib.docs('view').find((d) => d.id === fromView && !isClassView(d.data)) ?? null;
   const baseId = chosen?.id ?? baseWorldViewOf(lib);
   const base = baseId === null ? null : lib.docs('view').find((d) => d.id === baseId) ?? null;
   const from = (base?.data ?? { mode: 'landscape', steps: [] }) as Record<string, unknown>;
   const landscape = { ...((from.landscape ?? {}) as Record<string, unknown>), style: 'world', only: onlyJson(only) };
+  return { from, landscape };
+}
+
+/** Einen Zestaw anlegen (oder einen gleichnamigen ersetzen). */
+export async function savePreset(lib: CogitaLibrary, name: string, only: LandscapeOnly, title: string, fromView: string | null): Promise<string> {
+  const clean = name.trim().slice(0, 120);
+  const had = worldPresets(lib).find((p) => p.name.toLowerCase() === clean.toLowerCase()) ?? null;
+  const { from, landscape } = worldViewCopy(lib, fromView, only);
   const saved = await lib.saveDoc('view', { ...from, name: title, mode: 'landscape', landscape, [PRESET_FIELD]: clean }, had?.id);
   return saved.id;
 }
@@ -347,11 +353,7 @@ export async function setClassView(lib: CogitaLibrary, klass: { readonly areaId:
     if (had !== null) await lib.remove(had.id);
     return baseWorldViewOf(lib);
   }
-  const chosen = fromView === null ? null : lib.docs('view').find((d) => d.id === fromView && !isClassView(d.data)) ?? null;
-  const baseId = chosen?.id ?? baseWorldViewOf(lib);
-  const base = baseId === null ? null : lib.docs('view').find((d) => d.id === baseId) ?? null;
-  const from = (base?.data ?? { mode: 'landscape', steps: [] }) as Record<string, unknown>;
-  const landscape = { ...((from.landscape ?? {}) as Record<string, unknown>), style: 'world', only: onlyJson(only) };
+  const { from, landscape } = worldViewCopy(lib, fromView, only);
   const saved = await lib.saveDoc('view', { ...from, name, mode: 'landscape', landscape, [CLASS_VIEW_FIELD]: klass.areaId.toLowerCase() }, had?.id);
   return saved.id;
 }

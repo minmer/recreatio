@@ -36,8 +36,9 @@
 import { t } from '../core/i18n';
 import { reviewOf, type Flow } from './flow';
 import type { Condition } from './logic';
+import { isObject, trimmed as str } from '../core/jsonKit';
 
-export interface MountainProblem {
+interface MountainProblem {
   readonly level: 'error' | 'warning';
   readonly text: string;
   readonly step?: string;
@@ -54,8 +55,6 @@ export interface MountainContext {
   /** Der Name eines Eintrags (für die Meldungen). */
   readonly label: (id: string) => string;
 }
-
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
 /** Ein Ablauf, wie die Wege ihn brauchen: sein Graph und sein Anfang. */
 type FlowShape = Pick<Flow, 'graph'> & { readonly start?: string | null };
@@ -75,7 +74,7 @@ function exitsMap(flow: Pick<Flow, 'graph'>): Map<string, Exit[]> {
   return m;
 }
 
-export const hasChoice = (flow: Pick<Flow, 'graph'>): boolean => flow.graph.nodes.some((n) => n.type === 'choice');
+const hasChoice = (flow: Pick<Flow, 'graph'>): boolean => flow.graph.nodes.some((n) => n.type === 'choice');
 
 /**
  * 2026-11-12 — EINE MÖGLICHKEIT, DIE ZUR WAHL ZURÜCKKEHRT („Sprawdź, ile już umiesz" → Einstufung → zurück zur Wahl): von ihrem
@@ -159,7 +158,7 @@ function everyRoute(flow: FlowShape): (q: string, picks?: Readonly<Record<string
  * Die Schritte, an denen kein Weg vorbeiführt (vom Anfang aus). Für jeden Schritt q: rückwärts von q — eine Wahl gilt als
  * „führt zu q", wenn jede ihrer Möglichkeiten dahin führt, jeder andere Schritt, wenn einer seiner Ausgänge es tut.
  */
-export function stepsOnEveryRoute(flow: FlowShape): Set<string> {
+function stepsOnEveryRoute(flow: FlowShape): Set<string> {
   const on = everyRoute(flow);
   return new Set(flow.graph.nodes.map((n) => n.id).filter((id) => on(id)));
 }
@@ -279,7 +278,7 @@ export function forkChoices(flow: FlowShape): Set<string> {
 }
 
 /** 2026-11-10 — Ein Zweig: ein Weg durch die Gabelungen eines Ablaufs. */
-export interface ForkRoute {
+interface ForkRoute {
   /** Die Möglichkeit an jeder Gabelung, die er erreicht (`{}`: ein Ablauf ohne Gabelung). */
   readonly picks: Readonly<Record<string, string>>;
   /** Die Schritte, die er erreicht (an den übrigen Wahlen jede Möglichkeit; ein Ablauf ohne „choice": alle). */
@@ -368,7 +367,7 @@ export function reviewQuestionSteps(flow: FlowShape, step?: string): Set<string>
  * 2026-11-10 — DIE ZWEIGE EINES LAUFS (`visited`, die Schritte seines letzten Laufs): unter den Zweigen, die ein besuchtes Ende
  * ("end", "return") erreichen — sonst unter allen —, die mit den meisten besuchten Schritten. `null`: ohne Gabelung oder ohne Besuchtes.
  */
-export function runRoutes(flow: FlowShape, visited: readonly string[]): { readonly routes: readonly ForkRoute[]; readonly ended: boolean } | null {
+function runRoutes(flow: FlowShape, visited: readonly string[]): { readonly routes: readonly ForkRoute[]; readonly ended: boolean } | null {
   if (visited.length === 0) return null;
   const routes = forkRoutes(flow);
   if (!routes.some((r) => Object.keys(r.picks).length > 0)) return null;
@@ -380,8 +379,6 @@ export function runRoutes(flow: FlowShape, visited: readonly string[]): { readon
   const best = Math.max(...pool.map(score));
   return { routes: pool.filter((r) => score(r) === best), ended: ended.length > 0 };
 }
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /**
  * 2026-11-10 — WO EIN ZIEL ERREICHT WIRD: ein Ziel „Wartość" (`{"type": "value", "value": v, …}`, auch das Ziel „Przegląd zdany")
@@ -395,7 +392,7 @@ export function goalSteps(flow: Pick<Flow, 'id' | 'ref' | 'graph'>, goal: { read
     const v = (c.value ?? '').trim();
     for (const n of flow.graph.nodes) {
       if (n.type === 'review' && reviewOf(flow, n)?.value === v) out.add(n.id);
-      if (n.type === 'set' && Array.isArray(n.config.actions) && n.config.actions.some((a) => isRecord(a) && (a.type === 'set' || a.type === 'add') && str(a.value) === v)) out.add(n.id);
+      if (n.type === 'set' && Array.isArray(n.config.actions) && n.config.actions.some((a) => isObject(a) && (a.type === 'set' || a.type === 'add') && str(a.value) === v)) out.add(n.id);
     }
   } else if (c?.type === 'visited' && flow.graph.nodes.some((n) => n.id === c.of)) out.add(c.of!);
   return out.size === 0 ? null : out;
@@ -509,7 +506,7 @@ function routeName(flow: Flow, picks: Readonly<Record<string, string>>): string 
 }
 
 /** Ein Ablauf, den diese Prüfung betrifft: ein Sechseck (`unit`) mit Wahlen oder Abschnitten. */
-export const isMountain = (flow: Flow): boolean => flow.unit !== undefined && flow.graph.nodes.some((n) => n.type === 'choice' || n.type === 'subflow');
+const isMountain = (flow: Flow): boolean => flow.unit !== undefined && flow.graph.nodes.some((n) => n.type === 'choice' || n.type === 'subflow');
 
 /** Was an einem Sechseck mit inneren Wegen nicht stimmt — nur Warnungen. */
 export function mountainProblems(flow: Flow, ctx: MountainContext): MountainProblem[] {

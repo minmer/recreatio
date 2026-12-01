@@ -30,13 +30,14 @@ import type { BubbleView, ChartSample, HostMessage, HostStats, WorkerMessage } f
 import type { Op } from './engine/scene';
 import { objectViewGpu } from './gpu/bodies';
 import { GpuCharts } from './gpu/charts';
-import { GpuEngine, type Readout } from './gpu/engine';
+import { GpuEngine } from './gpu/engine';
+import type { Readout } from './gpu/readout';
 import { seedFromMirror } from './gpu/handoff';
 import { GpuRenderer } from './gpu/render';
 import { SALT_FULL, type Overlay } from './render/frame';
 import type { Walls } from './render/glRenderer';
 import { T_SCALE } from './render/palette';
-import { fitView, type View } from './render/view';
+import { fitView, type View } from '../labViewBox';
 
 const scope = self as unknown as {
   postMessage(message: WorkerMessage, options?: StructuredSerializeOptions): void;

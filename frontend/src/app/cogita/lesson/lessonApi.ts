@@ -46,7 +46,7 @@ export async function newSession(lib: CogitaLibrary, me: Me, input: { areaId: st
   return made.session;
 }
 
-export interface NewLesson {
+interface NewLesson {
   readonly areaId: string;
   readonly title: string;
   readonly parts: readonly LessonPart[];
@@ -125,7 +125,7 @@ export async function loadPlans(lib: CogitaLibrary, me: Me, areaId: string): Pro
 /** Eine Planung löschen (die Stunden, die aus ihr entstanden, bleiben). */
 export const deletePlan = (sessionId: string): Promise<unknown> => deleteSession(sessionId);
 
-export interface NewAssignment {
+interface NewAssignment {
   readonly areaId: string;
   readonly title: string;
   readonly target: AssignTarget;

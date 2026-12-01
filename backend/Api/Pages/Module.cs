@@ -313,7 +313,7 @@ public static partial class Module
     /// </para>
     /// </summary>
     private static async Task<bool> MayTendAsync(
-        HttpContext ctx, Db db, SqlConnection connection, Row row, Guid accountId)
+        HttpContext ctx, SqlConnection connection, Row row, Guid accountId)
     {
         if (row.AreaId is not null)
         {

@@ -12,10 +12,11 @@
 
 import type { Entry } from '../library/libraryStore';
 import { oldKindLabel } from '../library/oldKinds';
+import { t } from '../core/i18n';
 import { ENTITY, entityOf, LEGACY_KNOWLEDGE } from './kinds';
 
 /** Die Rodzaje, die es in Nauka nicht mehr gibt. */
-export const RETIRED_KINDS: ReadonlySet<string> = new Set([LEGACY_KNOWLEDGE, 'comment', 'topic']);
+const RETIRED_KINDS: ReadonlySet<string> = new Set([LEGACY_KNOWLEDGE, 'comment', 'topic']);
 
 /** Ist dieser Eintrag der Baza alt? `kindOf`: der Rodzaj, wie die Baza ihn heute kennt. */
 export function isOldInBase(entry: Entry, kindOf: (id: string) => unknown): boolean {
@@ -27,6 +28,6 @@ export function isOldInBase(entry: Entry, kindOf: (id: string) => unknown): bool
 
 /** Wie der alte Eintrag in der Liste heisst. */
 export function oldInBaseLabel(entry: Entry): string {
-  if (entry.kind === 'kind') return `Rodzaj (zmiana wbudowanego): ${oldKindLabel(String(entry.data.builtin))}`;
+  if (entry.kind === 'kind') return t('cogitaData.store.oldKindChange', { label: oldKindLabel(String(entry.data.builtin)) });
   return (entityOf(entry)?.kinds ?? []).map(oldKindLabel).join(', ');
 }

@@ -207,7 +207,7 @@ export function logicWithout(
 
 /* -- Der Plan: ein Wymaganie hinein (oder umgestellt) ----------------------------------- */
 
-export interface NeedPlan {
+interface NeedPlan {
   readonly shape: NeedShape;
   /** Neue Fragen (Kennung aus `makeId`) und vorhandene Wahlen, deren Möglichkeiten das Wymaganie festhält. */
   readonly questions: readonly QuestionJson[];
@@ -288,7 +288,6 @@ export function planNeed(input: {
   const taken = new Set<string>();
   let reused = 0;
 
-  const sameWords = (f: QuestionJson, q: Q) => sameWordsAnyLang(f, q);
   /* Wortlaut von heute → Wortlaut im Formular — die Logik vergleicht Antworten mit genau diesem Text. */
   const words = new Map<string, string>();
   const sameIdentity = (f: QuestionJson, q: Q) => (q.identity ?? 'none') !== 'none' && f.identity === q.identity;
@@ -302,11 +301,11 @@ export function planNeed(input: {
     }
     if (id === undefined) {
       const there = content.questions.find((f) => !taken.has(f.id) && sameIdentity(f, q))
-        ?? content.questions.find((f) => !taken.has(f.id) && (q.identity ?? 'none') === 'none' && sameWords(f, q));
+        ?? content.questions.find((f) => !taken.has(f.id) && (q.identity ?? 'none') === 'none' && sameWordsAnyLang(f, q));
       if (there !== undefined) { id = there.id; reused += 1; }
     }
     if (id === undefined) {
-      const back = removed.find((f) => !taken.has(f.id) && (sameIdentity(f, q) || sameWords(f, q)));
+      const back = removed.find((f) => !taken.has(f.id) && (sameIdentity(f, q) || sameWordsAnyLang(f, q)));
       if (back !== undefined) { id = back.id; restore.push(back.id); added.add(back.id); }
     }
     if (id === undefined) {

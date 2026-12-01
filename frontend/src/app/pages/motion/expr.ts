@@ -43,7 +43,7 @@ export interface ValRecord {
   readonly fields: Readonly<Record<string, Val>>;
 }
 /** 2026-11-03 — eine Liste von Werten (unveränderlich: Funktionen geben neue zurück). */
-export type ValList = readonly Val[];
+type ValList = readonly Val[];
 export type Val = number | string | ValList | ValRecord;
 export type Env = Record<string, Val>;
 type Run = (env: Env) => Val;
@@ -82,7 +82,7 @@ export interface Expr {
   readonly links: readonly string[];
 }
 
-export interface ExprError {
+interface ExprError {
   readonly error: string;
   /** Wo im Text (Zeichen). */
   readonly at: number;
@@ -111,7 +111,7 @@ export interface WorldLinks {
 }
 
 /** Das Verzeichnis einer Welt: alle Dinge (Eltern vor Kindern), die Wurzeln, je Art, je Kennung — und wer gerade zusammenfasst (`outer`). */
-export interface WorldIndex {
+interface WorldIndex {
   readonly all: readonly Env[];
   readonly roots: readonly Env[];
   readonly byKind: ReadonlyMap<string, readonly Env[]>;
@@ -171,14 +171,14 @@ function hop(env: Env, step: string): Env | undefined {
 }
 
 /** Wie lang ein Ausdruck höchstens ist, und wie tief geschachtelt. 2026-11-03: `items` — Stellen einer Liste im Text. */
-export const EXPR_LIMITS = { length: 1200, depth: 60, args: 16, items: 200 } as const;
+const EXPR_LIMITS = { length: 1200, depth: 60, args: 16, items: 200 } as const;
 
 /**
  * 2026-11-03 — DIE OBERGRENZE DER ARBEIT einer Rechnung mit Listen: so viele Elemente dürfen Funktionen über Listen
  * zusammen anfassen, und so lang darf eine Liste werden. Darüber ist das Ergebnis NaN (`takeOverrun` sagt es).
  */
-export const WORK_LIMIT = 200_000;
-export const LIST_LIMIT = 2000;
+const WORK_LIMIT = 200_000;
+const LIST_LIMIT = 2000;
 let work = 0;
 let overran = false;
 class Overrun extends Error {}
@@ -238,7 +238,7 @@ const textOfField = (v: Val): string => (typeof v === 'string' ? v : typeof v ==
 export const valueText = (v: Val): string => text(v);
 
 /** 2026-11-03 — eine Zahl mit bis zu zwölf gültigen Stellen, mit Komma, einfachem Minus und ohne Exponent — `str(x)`. */
-export function numberWords(n: number): string {
+function numberWords(n: number): string {
   if (!Number.isFinite(n)) return fmt(n);
   const r = Number(n.toPrecision(12));
   let s = String(r);
@@ -254,9 +254,9 @@ const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾';
 const PLAIN = '0123456789+-=()';
 const mapChars = (s: string, from: string, to: string): string => Array.from(s).map((c) => { const i = from.indexOf(c); return i < 0 ? c : to[i]!; }).join('');
 /** Ziffern und + − = ( ) tiefgestellt. */
-export const subscript = (s: string): string => mapChars(s.replace(/−/g, '-'), PLAIN, SUB);
+const subscript = (s: string): string => mapChars(s.replace(/−/g, '-'), PLAIN, SUB);
 /** Ziffern und + − = ( ) hochgestellt. */
-export const superscript = (s: string): string => mapChars(s.replace(/−/g, '-'), PLAIN, SUP);
+const superscript = (s: string): string => mapChars(s.replace(/−/g, '-'), PLAIN, SUP);
 /** Hoch- und Tiefgestelltes wieder normal: „Al₂(SO₄)₃" → „Al2(SO4)3", „Al³⁺" → „Al3+". */
 export const plainScripts = (s: string): string => mapChars(mapChars(s, SUB, PLAIN), SUP, PLAIN);
 
@@ -457,7 +457,7 @@ export function itemAt(v: Val, at: Val): Val {
 }
 
 /** Die Funktionen, die Werte bekommen, wie sie sind (Listen, Texte, Datensätze). */
-export const VALUE_FUNCTIONS: Readonly<Record<string, ValueFun>> = {
+const VALUE_FUNCTIONS: Readonly<Record<string, ValueFun>> = {
   len: vfun(1, 1, ([x]) => (isList(x!) ? x.length : typeof x === 'string' ? Array.from(x).length : 0), 'len'),
   first: vfun(1, 1, ([x]) => asList(x!)[0] ?? '', 'first'),
   last: vfun(1, 1, ([x]) => { const l = asList(x!); return l[l.length - 1] ?? ''; }, 'last'),
@@ -545,7 +545,7 @@ function extremeBy(args: readonly Node[], env: Env, sign: 1 | -1): Val {
 }
 
 /** Die Funktionen, deren Argumente erst in ihnen gerechnet werden: `if` und die über Listen mit einem Ausdruck je Element. */
-export const LAZY_FUNCTIONS: Readonly<Record<string, LazyFun>> = {
+const LAZY_FUNCTIONS: Readonly<Record<string, LazyFun>> = {
   if: lfun(3, 3, Infinity, (a, env) => (truth(a[0]!.run(env)) ? a[1]!.run(env) : a[2]!.run(env)), 'if'),
   filter: lfun(2, 2, 1, (a, env) => asList(a[0]!.run(env)).filter((item, i) => truth(perItem(env, a[1]!, item, i))), 'filter'),
   map: lfun(2, 2, 1, (a, env) => capped(asList(a[0]!.run(env)).map((item, i) => perItem(env, a[1]!, item, i))), 'map'),
@@ -567,7 +567,7 @@ export const LAZY_FUNCTIONS: Readonly<Record<string, LazyFun>> = {
   maxby: lfun(2, 2, 1, (a, env) => extremeBy(a, env, -1), 'maxby')
 };
 
-export const CONSTANTS: Readonly<Record<string, number>> = { pi: Math.PI, tau: 2 * Math.PI, e: Math.E, true: 1, false: 0 };
+const CONSTANTS: Readonly<Record<string, number>> = { pi: Math.PI, tau: 2 * Math.PI, e: Math.E, true: 1, false: 0 };
 
 /* -- Lesen ----------------------------------------------------------------------- */
 

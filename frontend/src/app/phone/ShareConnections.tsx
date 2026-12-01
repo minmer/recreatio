@@ -9,17 +9,15 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-import { fmtDate, rich, useT } from '../core/i18n';
+import { rich, useT } from '../core/i18n';
 import { WorkspaceError } from '../core/session';
 import { ask, toast } from '../ui/dialogs';
 import { Icon } from '../ui/icons';
 import { Loading } from '../ui/Loading';
 import { Modal } from '../ui/Modal';
 import type { PhoneCtx } from './phoneContext';
-import { connectDevice, disconnectDevice, loadDevices, type ShareDevice } from './share';
+import { connectDevice, disconnectDevice, loadDevices, shareDay as day, type ShareDevice } from './share';
 import { sizeText } from './shareSeal';
-
-const day = (at: string) => fmtDate(new Date(at), { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** Wo die Seite den Dodatek anbietet (`npm run thunderbird:xpi` legt ihn nach public/). */
 const ADDON = '/thunderbird/recreatio-filelink.xpi';
@@ -157,4 +155,3 @@ function ConnectDialog({ ctx, onClose }: { ctx: PhoneCtx; onClose: () => void })
   );
 }
 
-export default ShareConnections;

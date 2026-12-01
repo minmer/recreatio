@@ -39,19 +39,9 @@ export const LIQUIDS: Readonly<Record<string, Liquid>> = {
 /** Normaler Luftdruck (Pa). */
 export const P_ATM = 101325;
 
-/** Druck in einer Tiefe (Pa) unter einer Säule aus Schichten `[Dichte, Dicke]` — von oben nach unten. */
-export function pressureUnder(layers: readonly (readonly [number, number])[], g: number, surface = P_ATM): number {
-  return layers.reduce((p, [rho, h]) => p + rho * g * Math.max(0, h), surface);
-}
-
 /** Wie schnell eine Flüssigkeit aus einem Loch schiesst, über dem der Überdruck `dp` (Pa) steht (Torricelli, Bernoulli). */
 export function jetSpeed(dp: number, rho: number): number {
   return dp <= 0 || rho <= 0 ? 0 : Math.sqrt((2 * dp) / rho);
-}
-
-/** Der Höhenunterschied in einem U-Rohr-Manometer (m) bei einem Überdruck `dp` (Pa). */
-export function manometerHead(dp: number, rho: number, g: number): number {
-  return rho <= 0 || g <= 0 ? 0 : dp / (rho * g);
 }
 
 /** Pascal als Kilopascal — „101,3 kPa”. */

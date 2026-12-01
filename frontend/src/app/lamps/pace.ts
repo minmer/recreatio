@@ -44,9 +44,9 @@ export const PAUSE_STEPS: readonly number[] = [0, 50, 100, 150, 200, 300, 400, 5
 export const LIMIT_STEPS: readonly number[] = [100, 150, 200, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 5000];
 
 /** Ein Paket alle 100 ms — schneller wiederholt Android eine Werbung nicht. */
-export const PACKET_MS = 100;
+const PACKET_MS = 100;
 /** So weit reicht das Intervall (100 ms + die längste Pause) — `LampFrame.MAX_INTERVAL_MS` im Telefon. */
-export const PACKET_MAX_MS = PACKET_MS + 10_000;
+const PACKET_MAX_MS = PACKET_MS + 10_000;
 
 /** Wie oft das Paket einer Ramka hinausgeht: so schnell wie möglich und die Pause dazu. */
 export const packetInterval = (p: Pace): number => Math.min(PACKET_MAX_MS, PACKET_MS + p.pauseMs);

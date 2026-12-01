@@ -33,7 +33,7 @@ import { typeFieldDefs } from './TypeFields';
 import { scriptoriumFormat, SCRIPTORIUM_TAB } from './format';
 
 /** Ein Rodzaj zum Speichern: Name, Beschreibung, Felder — in der Gestalt, in der Nauka einen Rodzaj schreibt. */
-export function textTypeData(name: string, description: string, kind: KindDef): EntryData {
+function textTypeData(name: string, description: string, kind: KindDef): EntryData {
   const doc = kindDoc({ ...kind, id: '', label: '{title}', fields: kind.fields.map((f) => ({ ...f, uncertain: false })) });
   return { name: name.trim() || tApp('scriptorium.type.name'), ...(description.trim() === '' ? {} : { description: description.trim() }), fields: doc.fields };
 }

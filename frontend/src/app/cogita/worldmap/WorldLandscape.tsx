@@ -130,13 +130,13 @@ export interface WorldLandscapeProps {
 export type MapPick = { readonly kind: 'tower'; readonly id: string } | { readonly kind: 'path'; readonly flow: string } | { readonly kind: 'qpath'; readonly id: string };
 
 /** 2026-11-12 (Einstufung) — so viele nie gefragte Karten gutgeschriebener Türme kommen höchstens in eine Wiederholung. */
-export const PLACED_PER_RUN = 20;
+const PLACED_PER_RUN = 20;
 
 /** Wie oft „jetzt" neu gilt, solange die Karte offen ist. */
 const CLOCK_MS = 10 * 60 * 1000;
 
 export function WorldLandscape({ view, cards, learner, onOpen, compact = false, viewKey, more, rewards = null, selectFor = null, onPick = null, hosting = false }: WorldLandscapeProps) {
-  const { lib, writes, name: baseName, me } = useCtx();
+  const { lib, writes, name: baseName, me, href } = useCtx();
   /* 2026-11-24 (Tryb prowadzony) — auf einer Seite ohne Person im Zusammenhang (die Klassenseite der Lehrerin): das eigene Konto. */
   const ownMe = useMe(useWho());
   /* 2026-11-25 — als Schüler über dessen eigenen Link (auch im Browser der Lehrerin): nie führen — sonst schickte diese Seite ihre Kamera an die Klasse. */
@@ -544,9 +544,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     ...(onOpen === undefined ? {} : { open: onOpen })
   };
   /* 2026-11-22 (Part B) — die Klasse: ⚙, „Prowadzę / Uczę się", „Prowadź tutaj" / „Zadaj", die Zadania (`lesson/MapClassTools.tsx`). */
-  const classCtx = useCtx();
   const teacher = useTeacherMode({
-    lib, me: classCtx.me, learner, lead: hosting && leadMe !== null, lines, nameOf, href: classCtx.href, onShow: (kind, id) => act.show(kind, id),
+    lib, me, learner, lead: hosting && leadMe !== null, lines, nameOf, href, onShow: (kind, id) => act.show(kind, id),
     facts: {
       conquered: (id) => state.places.get(id)?.conquered === true,
       flowDone: (f) => learnerInput.progress(f)?.done === true,
@@ -1325,7 +1324,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
         <div className="cg-wm-side" data-world-side="">
           {note !== null && <p className="wk-note" role="status" data-world-note="">{note}</p>}
           {chosen?.kind === 'place' && (
-            <PlacePanel id={chosen.id} ctx={panel} levels={levels} rules={rules} onClose={() => setChosen(null)} onSettings={() => setMine((v) => !v)}
+            <PlacePanel id={chosen.id} ctx={panel} levels={levels} onClose={() => setChosen(null)} onSettings={() => setMine((v) => !v)}
               settings={mine ? <OwnWorldSettings lib={lib} learner={learner} onPillarLive={setPillarLive} /> : null}
               goal={{ isGoal: goal === chosen.id, set: () => setGoal(chosen.id), clear: () => setGoal(null) }}
               worlds={<WorldsSection data={lib.entry(chosen.id)?.data} compact />} />

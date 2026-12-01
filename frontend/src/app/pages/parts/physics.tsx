@@ -16,7 +16,7 @@
  */
 
 import { t, useT } from '../../core/i18n';
-import { definePart, lines, text, type RawConfig } from '../part';
+import { definePart, jsonOrNull, lines, text, type RawConfig } from '../part';
 import { later } from '../../ui/later';
 import { LabEditor } from '../../lab/LabEditor';
 import type { PhysConfig } from '../../lab/physics/PhysicsLab';
@@ -30,15 +30,12 @@ interface Config {
   readonly raw: RawConfig;
 }
 
-const parse = (value: string): unknown => {
-  try { return value.trim() === '' ? null : JSON.parse(value) as unknown; } catch { return null; }
-};
 
 const read = (raw: RawConfig): Config => ({
   title: text(raw, 'title'),
   text: lines(raw, 'text'),
   mode: text(raw, 'mode') === 'sandbox' ? 'sandbox' : 'experiment',
-  scene: parse(raw.scene ?? ''),
+  scene: jsonOrNull(raw.scene ?? ''),
   raw
 });
 

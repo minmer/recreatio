@@ -43,7 +43,7 @@ function RefLink({ label }: { label: string }) {
 }
 
 /** Ein Text mit seinen Zeichen ({{page}}, {{note}}, {{?}}, {{gap}}, {{ref}}) und seinen Wzory. */
-export function TextPieces({ text, prefix }: { text: string; prefix: string }) {
+function TextPieces({ text, prefix }: { text: string; prefix: string }) {
   const t = useT();
   /* Satzzeichen nach einem Wzór im Satz bleiben bei ihm (`glue`). */
   const parts = glue(pieces(text), (p) => p.t === 'math' && !p.display, (p) => (p.t === 'text' ? p.v : null), (p, v) => ({ ...p, v }) as Piece);

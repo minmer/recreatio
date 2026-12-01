@@ -96,10 +96,16 @@ export function useFormCard(props: FormCardProps) {
   const whom = pageDecides ? (pageRole?.id ?? null) : chosen;
   const whomRing = pageDecides ? (pageRole?.ring ?? null) : ring;
 
+  /* Ein neuer Baustein (`partId`) überholt das Laden des alten: dessen späte Antwort schreibt nichts mehr. */
+  const turn = useRef(0);
+
   const look = useCallback(async () => {
+    const mine = ++turn.current;
+    const stale = () => turn.current !== mine;
     try {
       /* 0083 — dasselbe Aufmachen wie für den Ausdruck (`SignSheet.openPublicForm`) — und der Ausdruck nimmt genau dieses (2026-10-24). */
       const opened = await openPublicForm(partId);
+      if (stale()) return;
       keepOpenedForm(partId, opened);
       const found = opened.form;
       setForm(found);
@@ -139,6 +145,7 @@ export function useFormCard(props: FormCardProps) {
 
             if (keyring.ring !== null) {
               const found2 = await subjectsFor(found.forKind, keyring.graph, keyring.ring);
+              if (stale()) return;
               setRing(keyring.ring);
               setSubjects(found2);
             }
@@ -148,6 +155,7 @@ export function useFormCard(props: FormCardProps) {
         }
       }
     } catch (e) {
+      if (stale()) return;
       setForm(null);
       setFailed(e instanceof WorkspaceError ? e.message : t('forms.errors.loadFailed'));
     }

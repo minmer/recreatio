@@ -30,9 +30,7 @@ namespace Api;
 /// </summary>
 public static partial class Agenda
 {
-    private static readonly string[] SealableFields = ["title", "location", "notes", "link", "link_label"];
-
-public static void Map(WebApplication app)
+    public static void Map(WebApplication app)
     {
         app.MapGet("/workspace/agenda", AgendaAsync);
         app.MapPost("/workspace/area/{id:guid}/item", AddToAreaAsync);
@@ -390,7 +388,7 @@ public static void Map(WebApplication app)
         await ctx.Response.WriteAsJsonAsync(new { fromUtc = since, toUtc = till, occurrences, claims });
     }
 
-private static Task Fail(HttpContext ctx, int status, string message)
+    private static Task Fail(HttpContext ctx, int status, string message)
     {
         ctx.Response.StatusCode = status;
         return ctx.Response.WriteAsJsonAsync(new { error = message });

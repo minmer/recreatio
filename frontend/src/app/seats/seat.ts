@@ -87,7 +87,7 @@ export const seatPath = (link: Link, under?: string | null, at?: string | null):
 
 /* -- Was ein Platz AUSSERDEM aufschliesst ---------------------------------- */
 
-export interface SeatGrant {
+interface SeatGrant {
   readonly areaId: string;
   readonly areaName: string;
   readonly epoch: number;

@@ -369,6 +369,7 @@
     "nameFailed": "Name „{name}“: {why}.",
     "formLine": "Formular: neue Fragen — {added}, geändert — {changed}.",
     "formLineDesign": "Formular: neue Fragen — {added}, geändert — {changed}; Aufbau gespeichert.",
+    "formOf": "Formular {name}: {line}",
     "formSkipped": "Anforderungen, Rollen und Personenbereiche dieses Formulars übersprungen — importiere sie in seinem Modul.",
     "formFailed": "Formular {name}: {why}.",
     "savingLook": "Aussehen wird gespeichert…",

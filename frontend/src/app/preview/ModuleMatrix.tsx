@@ -80,4 +80,3 @@ export function ModuleMatrix({ part, n }: { part: DraftPart; n: number }) {
   );
 }
 
-export default ModuleMatrix;

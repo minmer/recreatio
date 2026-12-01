@@ -80,20 +80,6 @@
     "dots": "Dots",
     "none": "No bar"
   },
-  "progress": {
-    "scene": "Inside the scene — from the first to the last step",
-    "enter": "Scene entrance — the transition from the previous one",
-    "leave": "Scene exit — the transition to the next one"
-  },
-  "mask": {
-    "circle": "Circle",
-    "ellipse": "Oval",
-    "inset": "Rectangle (inset from the edges)"
-  },
-  "between": {
-    "glide": "Glides through the scenes in between",
-    "leave": "Leaves with its scene and returns with the next"
-  },
   "arrangement": {
     "ring": "In a ring",
     "row": "In a row",

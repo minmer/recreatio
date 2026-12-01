@@ -47,7 +47,6 @@
   "console": {
     "start": "Die Klasse live führen",
     "stop": "Führen beenden",
-    "live": "Du führst diese Klasse live",
     "startSays": "Auf allen Geräten der Klasse ist zu sehen, was du zeigst: die Karte, eine Folie oder eine Frage. Deine eigenen Werkzeuge (der QR-Code, diese Konsole) werden nicht gezeigt."
   },
   "panel": {

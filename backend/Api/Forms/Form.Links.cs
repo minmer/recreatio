@@ -27,7 +27,7 @@ public static partial class Form
     {
         if (!Guid.TryParse(body.FieldId, out var fieldId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung pola.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator pola.");
             return;
         }
 

@@ -65,7 +65,7 @@ export interface ScenePlace {
  * 2026-11-10 — offen heisst auch: er beginnt am Haus oder an einem eroberten Turm. Ein Weg von einem nicht eroberten Turm ist
  * `locked` (Zeichen: der Ort), auch wenn die Kenntnis für ihn reicht.
  */
-export type LaneState = 'grow' | 'travelled' | 'idle' | 'locked';
+type LaneState = 'grow' | 'travelled' | 'idle' | 'locked';
 
 export interface SceneLane {
   readonly section: string;
@@ -159,7 +159,7 @@ export function laneStroke(l: SceneLane, focus: { readonly remaining: ReadonlySe
 }
 
 /** 2026-11-10 — ein Knoten zwischen Türmen auf der Karte: eine Gabelung (k Wege) oder ein Tor (wo verlangte Türme zusammenkommen). */
-export interface SceneJunction {
+interface SceneJunction {
   readonly id: string;
   readonly kind: 'fork' | 'gate';
   readonly line: string;
@@ -179,7 +179,7 @@ export interface SceneJunction {
  * 2026-11-10 (Eigentümer: „Tore werden gezeichnet") — EINE SPUR VON EINEM VERLANGTEN TURM ZU SEINEM TOR: zu einer Gabelung, einem
  * Tor-Knoten oder zum gesperrten Turm selbst. `met`: der verlangte Turm ist erobert.
  */
-export interface SceneLink {
+interface SceneLink {
   readonly id: string;
   readonly from: string;
   readonly to: string;
@@ -192,7 +192,7 @@ export interface SceneLink {
 }
 
 /** 2026-11-10 — ein Abstecher als Schleife an seiner Stelle eines Pfades (Anteil `at` seiner Länge), mit den Schritten der gerufenen Erzählung. */
-export interface SceneLoop {
+interface SceneLoop {
   readonly section: string;
   readonly target: string;
   readonly at: number;
@@ -237,7 +237,7 @@ function groundOf(world: World, g: Geometry): IslandInput {
 const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
 /** 2026-11-10 (Eigentümer) — der Name steht AUF der Säule, in der Mitte ihrer Oberseite (wie auf den Sechsecken), sobald dort Platz ist. */
-export const NAME_MIN = 30;
+const NAME_MIN = 30;
 export const nameOnTop = (radiusPx: number, topHalfPx: number): boolean => radiusPx * 1.8 >= NAME_MIN && topHalfPx >= 5;
 
 export function sceneOf(world: World, lines: Lines, state: WorldState, g: Geometry, opts: {

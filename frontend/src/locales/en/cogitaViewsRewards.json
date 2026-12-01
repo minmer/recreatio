@@ -159,14 +159,6 @@
     "badgeMaterial": "badge: {name} · {material}"
   },
   "board": {
-    "piece": {
-      "points": "Points",
-      "level": "Level",
-      "streak": "Day streak",
-      "goal": "Daily goal",
-      "badges": "Badges",
-      "feed": "Latest rewards"
-    },
     "days": {
       "one": "{count} day",
       "other": "{count} days"

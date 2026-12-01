@@ -17,7 +17,7 @@
  */
 
 import type { Card } from './cardBasics';
-import { follow, type Flow } from './flow';
+import { type Flow } from './flow';
 import type { GraphNode } from './graph';
 import { isPredict } from './modes';
 import { average, knownessOf, levelOfKnowness, type Mark, type Spacing } from './knowness';
@@ -104,5 +104,3 @@ export const cardsInFlow = (flow: Flow, cardOf: (id: string) => Card | null): Ca
   return [...out.values()];
 };
 
-/** Wohin ein übersprungener Schritt führt: sein Ausgang „dobrze". */
-export const skipTarget = (flow: Flow, node: GraphNode): string | null => follow(flow, node.id, 'right');

@@ -23,7 +23,7 @@
 import { t } from './i18n';
 
 /** Die Exponenten der sieben Basisdimensionen: L, M, T, I, Θ, N, J. */
-export type Dim = readonly [number, number, number, number, number, number, number];
+type Dim = readonly [number, number, number, number, number, number, number];
 
 export interface QuantityKind {
   /** Der lokale Name in QUDT (`quantitykind:Torque`). */
@@ -265,7 +265,7 @@ export const unitById = (id: string | null | undefined): Unit | undefined => (id
 const SUPER: Record<string, string> = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
 
 /** Eine Schreibweise auf eine Form gebracht: `N*m`, `N m`, `N.m` → `N·m`; `m/s^2`, `m/s2` → `m/s²`; `μ` → `µ`. */
-export function normUnit(text: string): string {
+function normUnit(text: string): string {
   return text
     .normalize('NFC')
     .replace(/[  ]/g, ' ')
@@ -322,7 +322,7 @@ export function guessKind(unitText: string | null | undefined): string | undefin
 
 export const measures = (one: Unit, kind: string): boolean => one.kinds.includes(kind);
 
-export const unitsOfKind = (kind: string): readonly Unit[] => UNITS.filter((one) => one.kinds.includes(kind));
+const unitsOfKind = (kind: string): readonly Unit[] => UNITS.filter((one) => one.kinds.includes(kind));
 
 /** Die Einheit, in der eine Art ohne weitere Angabe steht: ihre SI-Einheit. */
 export const siUnitOf = (kind: string): Unit | undefined => unitById(kindById(kind)?.si);

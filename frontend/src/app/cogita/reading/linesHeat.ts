@@ -12,6 +12,3 @@ export function linesHeat(card: Card, givens: readonly unknown[]): number[] {
   if (a.form !== 'lines' && a.form !== 'span') return [];
   return heatOf(a as ReadingSpec, givens);
 }
-
-/* Die Ansicht dazu (eine eigene Datei: „LinesHeat.tsx“ neben „linesHeat.ts“ wäre auf Windows derselbe Name). Nur von hier importieren. */
-export { LinesHeat } from './LinesHeatView';

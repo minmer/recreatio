@@ -77,7 +77,7 @@ export interface AgendaOffer {
   readonly claims: readonly HeldClaim[];
 }
 
-export interface ResourceClaim {
+interface ResourceClaim {
   readonly resourceId: string;
   readonly claim: HeldClaim;
 }

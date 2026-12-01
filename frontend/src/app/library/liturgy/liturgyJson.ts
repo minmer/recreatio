@@ -25,6 +25,7 @@ import { canonicalJson, indexOf, passageSource, placeText, validateEntities, typ
 import { ANTIPHON_REPEATS, EntitySchema, ENDS, HOURS, KIND, LAYERS, MAX_IMPORT_CHANGES, NOTE_TYPES, RESOURCE_TYPES, ROLES, SEASONS, UNIT_KINDS, type EntityType, type LitEntity, type TextResource } from './schema';
 import { normalizeWording, placeUnits, unitPieces } from './text';
 import { upgradeText } from './migrate';
+import { isObject } from '../../core/jsonKit';
 
 export const LITURGY_FORMAT = 'recreatio/liturgy';
 export const LITURGY_VERSION = 2;
@@ -41,8 +42,6 @@ const INFERRED = ['verses_inferred', 'lines_inferred', 'roles_inferred', 'incipi
 /** Was die App an einem Text selbst feststellt — bei jedem Import neu. */
 const STRUCTURAL = ['verses', 'work', 'lines', 'origin', 'reference', 'roles', 'response', 'petitions', 'conclusion'];
 const MAX_REVISION = 1000000;
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /* -- Hinaus ---------------------------------------------------------------------------------------- */
 
@@ -70,7 +69,7 @@ export function exportLiturgy(name: string, entities: readonly LitEntity[]): Rec
 interface Read { readonly items: readonly unknown[]; readonly provenance: string; readonly warnings: readonly string[] }
 
 /** Das Dokument: unser Umschlag (Fassung 2 oder 1), eine blosse Liste, eine einzelne Encja — oder das erste Format. */
-export function readLiturgyDoc(doc: unknown): Read | { error: string } {
+function readLiturgyDoc(doc: unknown): Read | { error: string } {
   if (Array.isArray(doc)) return { items: doc, provenance: '', warnings: [] };
   if (!isObject(doc)) return { error: t('liturgy.json.err.notFormat', { format: LITURGY_FORMAT }) };
   const provenance = typeof doc.provenance === 'string' ? doc.provenance.trim() : '';
@@ -132,7 +131,7 @@ function unsafeKey(value: unknown): string | null {
 }
 
 /** Was einem Text strukturell fehlt — je nach Art (die Codes übersetzt `liturgy.missing.*`). */
-export function structuralMissing(e: TextResource): string[] {
+function structuralMissing(e: TextResource): string[] {
   const units = e.layout?.units ?? [];
   const out: string[] = [];
   const roles = units.some((u) => u.role !== undefined) || (e.performance ?? []).some((s) => s.role !== undefined);
@@ -490,7 +489,7 @@ function facts(prop: Prop, required: boolean): string {
 }
 
 /** Die eigenen Felder eines Rodzaj (ohne die gemeinsamen), mit ihren Sätzen. */
-export function typeFields(type: EntityType): Record<string, string> {
+function typeFields(type: EntityType): Record<string, string> {
   const schema = EntitySchema.options.find((o) => o.shape.entity_type.value === type)!;
   /* Wie ein Dokument es schreibt (`io: input`): ein Feld mit Vorgabe ist keine Pflicht. */
   const json = z.toJSONSchema(schema, { io: 'input' }) as { properties?: Record<string, Prop>; required?: readonly string[] };
@@ -529,7 +528,7 @@ const quoted = (list: readonly string[]): string => list.map((x) => `"${x}"`).jo
  * Antyfona mit Teilung (und einer bezeugten anderen), eine Doxologie, ein Gebet mit Schluss, Amen und kurzem Schluss, ein
  * Przypisanie (Antyfona davor und danach, Doxologie danach) und ein Fest.
  */
-export const liturgySample = () => {
+const liturgySample = () => {
   const s = (key: string, params?: Record<string, string | number>) => t(`liturgy.json.sample.${key}`, params);
   const halves = [s('half', { v: 1, h: 1 }), s('half', { v: 1, h: 2 }), s('half', { v: 2, h: 1 }), s('half', { v: 2, h: 2 })];
   const ant = [s('antiphonA'), s('antiphonB')];

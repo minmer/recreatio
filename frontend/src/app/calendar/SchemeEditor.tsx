@@ -27,10 +27,9 @@ import {
   SCHEME_FIELD_TYPES, type SchemeChoice, type SchemeDef, type SchemeField, type SchemeFieldType
 } from './scheme';
 import { exportScheme, readScheme, SCHEME_JSON } from './schemeJson';
+import { capital } from './eventWords';
 
 const FlowEditor = lazy(() => import('./flow/FlowEditor'));
-
-const capital = (text: string) => text.replace(/^./, (c) => c.toUpperCase());
 
 /** Wahlmöglichkeiten als Zeilen: „wartość: nazwa" oder nur „nazwa". */
 const choicesText = (options: readonly SchemeChoice[] | undefined) =>

@@ -57,7 +57,7 @@ export type Inline =
  * Hintergrund). Mehrere Klassen: die erste bekannte zählt. Eine unbekannte: der Text ohne Farbe (der Import warnt, `colorWarnings`).
  */
 export const TEXT_COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'gray', 'mark'] as const;
-export type TextColor = (typeof TEXT_COLORS)[number];
+type TextColor = (typeof TEXT_COLORS)[number];
 export const isTextColor = (c: string): c is TextColor => (TEXT_COLORS as readonly string[]).includes(c);
 const SPAN_ATTR = /^\{((?:\s*\.[A-Za-z][A-Za-z0-9_-]*)+)\s*\}/;
 
@@ -100,9 +100,8 @@ export function safeHref(href: string): string | null {
 /**
  * Was an Stelle eines Verweises steht, den dieser Leser nicht öffnen kann —
  * nie etwas über das Ziel (2026-10-22 aus `comment.ts` hierher: jeder Text,
- * der Verweise zeigt, sagt dasselbe).
+ * der Verweise zeigt, sagt dasselbe). 2026-11-09 — in der Sprache der App.
  */
-/** 2026-11-09 — dasselbe in der Sprache der App. */
 export const unreadable = (): string => t('library.markup.unreadable');
 
 /* -- Inline ------------------------------------------------------------------------------- */
@@ -459,9 +458,9 @@ export function markupRefs(source: string): { readonly key: string; readonly loc
 
 const TOKEN_ONLY = new RegExp(`^${KEY}$`);
 /** 2026-11-15 — die Rollen eines Vorkommens im Werk, als Anhang an einen Link: `[[Anna|@anna|intro]]`. */
-export const MARK_WORDS: readonly string[] = ['intro', 'def', 'ex', 'use', 'recall'];
+const MARK_WORDS: readonly string[] = ['intro', 'def', 'ex', 'use', 'recall'];
 /** Ein Ziel mit oder ohne Rolle: "anna" → { token }, "anna|intro" → { token, mark }; sonst `null`. */
-export function splitMark(raw: string): { token: string; mark?: string } | null {
+function splitMark(raw: string): { token: string; mark?: string } | null {
   const bar = raw.indexOf('|');
   const token = bar < 0 ? raw : raw.slice(0, bar);
   const mark = bar < 0 ? undefined : raw.slice(bar + 1);

@@ -9,6 +9,7 @@
 
 import { useEffect } from 'react';
 
+import { t } from '../core/i18n';
 import { loadedStores } from '../library/libraryStore';
 import { unreadable } from '../library/libraryMarkup';
 import { usePageBase } from './pageBase';
@@ -33,7 +34,7 @@ export function ViewEmbed({ viewId, libraryId }: { viewId: string; libraryId: st
   return (
     <figure className="lib-embed lib-view-embed">
       <figcaption>{view.name} <span className="cg-muted">({list.length})</span></figcaption>
-      {list.length === 0 ? <p className="cg-muted">(nic)</p> : (
+      {list.length === 0 ? <p className="cg-muted">{t('cogitaViews.list.nothingShown')}</p> : (
         <ul>{list.slice(0, 80).map((e) => <li key={e.id}><TexText text={lib.labelTex(e)} /></li>)}</ul>
       )}
     </figure>

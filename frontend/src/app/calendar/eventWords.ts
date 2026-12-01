@@ -7,6 +7,9 @@ import { appLang, localeOf, t } from '../core/i18n';
 
 export const time = (at: Date) => at.toLocaleTimeString(localeOf(appLang()), { hour: '2-digit', minute: '2-digit' });
 
+/** Der erste Buchstabe gross. */
+export const capital = (text: string) => text.replace(/^./, (c) => c.toUpperCase());
+
 /**
  * 0079 — WIE „wer da sein muss" heisst, nach der Art: wer die Messe feiert,
  * wer Beichte hört, wer das Nabożeństwo leitet. Und mit welcher Pflicht ein

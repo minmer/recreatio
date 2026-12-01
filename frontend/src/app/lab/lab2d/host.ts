@@ -17,9 +17,9 @@ import type { ExtremeMode, HeaterMode, Op, Quality, Side, SideName } from './eng
 import type { Region } from './engine/shapes';
 import { frameTransfer, type Overlay } from './render/frame';
 import { LabRenderer, type Walls } from './render/glRenderer';
-import { toScreen, toWorld, type View } from './render/view';
+import { toScreen, toWorld, type View } from '../labViewBox';
 
-export interface HostEvents {
+interface HostEvents {
   readonly onReady: (info: { readonly offscreen: boolean; readonly warnings: readonly string[]; readonly quality: Quality }) => void;
   readonly onStats: (stats: HostStats) => void;
   readonly onView: (view: View, walls: Walls) => void;

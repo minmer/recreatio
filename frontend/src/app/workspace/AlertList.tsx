@@ -86,4 +86,3 @@ export function AlertSettingsEditor() {
   );
 }
 
-export default AlertRows;

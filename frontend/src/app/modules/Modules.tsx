@@ -173,15 +173,18 @@ export function Modules({ who, trail, forms = false }: { who: Who; trail: readon
 
   useCrumbs(crumbs);
 
-  const act = async (what: string, todo: () => Promise<unknown>) => {
+  /* Sagt, ob es geklappt hat — wer danach weiterspringt, tut es nur dann (sonst ginge der Fehler verloren). */
+  const act = async (what: string, todo: () => Promise<unknown>): Promise<boolean> => {
     setBusy(what);
     setFailed(null);
 
     try {
       await todo();
       await look();
+      return true;
     } catch (e) {
       setFailed(e instanceof WorkspaceError ? e.message : t('common.failed'));
+      return false;
     } finally {
       setBusy(null);
     }
@@ -373,7 +376,7 @@ function ModulePage({ module: row, areas, who, busy, onAct, onReload, onList }: 
   areas: readonly AreaRow[];
   who: Who;
   busy: boolean;
-  onAct: (what: string, todo: () => Promise<unknown>) => Promise<void>;
+  onAct: (what: string, todo: () => Promise<unknown>) => Promise<boolean>;
   onReload: () => Promise<void>;
 
   /** Ein Formular auf seiner Liste aufschlagen — so verlangt es die Adresse. */
@@ -609,7 +612,7 @@ function Content({ module: row, busy }: { module: ModuleRow; busy: boolean }) {
 function Unused({ modules, busy, onAct }: {
   modules: readonly ModuleRow[];
   busy: boolean;
-  onAct: (what: string, todo: () => Promise<unknown>) => Promise<void>;
+  onAct: (what: string, todo: () => Promise<unknown>) => Promise<boolean>;
 }) {
   const [asking, setAsking] = useState(false);
   const t = useT();
@@ -673,7 +676,7 @@ function NewModule({ kind, areas, busy, onAct, onDone }: {
   kind: string;
   areas: readonly AreaRow[];
   busy: boolean;
-  onAct: (what: string, todo: () => Promise<unknown>) => Promise<void>;
+  onAct: (what: string, todo: () => Promise<unknown>) => Promise<boolean>;
   onDone: (moduleId: string) => void;
 }) {
   const [name, setName] = useState('');
@@ -699,7 +702,7 @@ function NewModule({ kind, areas, busy, onAct, onDone }: {
         void onAct(t('seats.portal.making'), () => createModule(
           moduleId, kind, name.trim(), areaId === '' ? null : areaId,
           takesEntries(kind) ? forKind : 'none'
-        )).then(() => onDone(moduleId));
+        )).then((ok) => { if (ok) onDone(moduleId); });
       }}
     >
       <h1 className="wk-h1">{t('modules.new.title', { kind: partLabel(kind) })}</h1>

@@ -51,12 +51,11 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 
 import { loadAgenda, openAgenda, restoreOne } from '../calendar/agenda';
-import { loadCalendars, type CalendarRow } from '../calendar/calendar';
+import { loadCalendars, setOccurrence, type CalendarRow } from '../calendar/calendar';
 import { NO_BOOKINGS, sameInstant } from '../calendar/calendarBookings';
 import { buildEvents, type CalEvent } from '../calendar/calendarModel';
 import { EventDialog } from '../calendar/EventDialog';
 import { isMass, SERVICE_LABEL, dayKey, dayLabel, firstOnOrAfter, hour, loadOffice, positionInDay, type OfficeMass } from './mass';
-import { loadCalendars as loadAllCalendars, setOccurrence } from '../calendar/calendar';
 import { loadAreas, type AreaRow } from '../areas/area';
 import { rich, useT, type T } from '../core/i18n';
 import { useMe, type Me } from '../core/me';
@@ -127,13 +126,14 @@ export function MassOffice({ who, trail = [], heading = false }: {
   /* Einmal zur Messe aus der Adresse gesprungen — danach bewegt man sich selbst. */
   const jumped = useRef(false);
 
+  /* Alle Kalender für den Termin-Dialog, die nicht archivierten für die Auswahl. */
+  const takeCalendars = (found: { calendars: readonly CalendarRow[] }) => {
+    setAllCalendars(found.calendars);
+    setCalendars(found.calendars.filter((c) => c.archived !== true));
+  };
+
   useEffect(() => {
-    loadCalendars()
-      .then((found) => {
-        setAllCalendars(found.calendars);
-        setCalendars(found.calendars.filter((c) => c.archived !== true));
-      })
-      .catch(() => setCalendars([]));
+    loadCalendars().then(takeCalendars).catch(() => setCalendars([]));
 
     loadAreas().then((found) => setAreas(found.areas)).catch(() => setAreas([]));
   }, []);
@@ -182,9 +182,7 @@ export function MassOffice({ who, trail = [], heading = false }: {
 
     try {
       await todo();
-      const found = await loadAllCalendars();
-      setAllCalendars(found.calendars);
-      setCalendars(found.calendars.filter((c) => c.archived !== true));
+      takeCalendars(await loadCalendars());
       await load();
     } catch (e) {
       setError(e instanceof WorkspaceError ? e.message : t('masses.office.failedWhat', { what }));
@@ -456,4 +454,3 @@ function usePeople(me: Me | null, areaId: string | null): readonly Candidate[] |
 /* Für den Fall ohne Bund: `useAreaPeople` liest ihn dann nie (ohne Bereich fragt es nicht). */
 const NO_ME = null as unknown;
 
-export default MassOffice;

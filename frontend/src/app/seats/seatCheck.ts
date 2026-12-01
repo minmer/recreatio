@@ -109,7 +109,7 @@ export async function checkFor(
 /* -- Beim Dienst ---------------------------------------------------------------- */
 
 /** Eine Frage, die der Link beim ersten Öffnen stellt — ihre Beschriftung liegt unter dem Schlüssel des Formulars. */
-export interface CheckQuestion {
+interface CheckQuestion {
   readonly fieldId: string;
   readonly kind: string;
   readonly labelSealed: string;

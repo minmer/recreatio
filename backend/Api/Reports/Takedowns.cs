@@ -13,7 +13,7 @@ internal static class Takedowns
 
     /// <summary>Die gesperrten oder gelöschten unter diesen Kennungen einer Art (ganze Sachen, ohne Zeitpunkt).</summary>
     internal static async Task<HashSet<Guid>> BlockedAsync(
-        SqlConnection connection, string kind, IReadOnlyCollection<Guid> ids, CancellationToken ct, SqlTransaction? tx = null)
+        SqlConnection connection, string kind, IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
         var found = new HashSet<Guid>();
         if (ids.Count == 0) return found;
@@ -22,7 +22,7 @@ internal static class Takedowns
         {
             var names = string.Join(", ", chunk.Select((_, i) => $"@i{i}"));
             await using var cmd = new SqlCommand(
-                $"SELECT item_id FROM app.takedown WHERE item_kind = @kind AND item_at IS NULL AND item_id IN ({names});", connection, tx);
+                $"SELECT item_id FROM app.takedown WHERE item_kind = @kind AND item_at IS NULL AND item_id IN ({names});", connection);
             cmd.Parameters.AddWithValue("@kind", kind);
             for (var i = 0; i < chunk.Length; i++) cmd.Parameters.AddWithValue($"@i{i}", chunk[i]);
             await using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -31,8 +31,8 @@ internal static class Takedowns
         return found;
     }
 
-    internal static async Task<bool> IsBlockedAsync(SqlConnection connection, string kind, Guid id, CancellationToken ct, SqlTransaction? tx = null) =>
-        (await BlockedAsync(connection, kind, [id], ct, tx)).Count > 0;
+    internal static async Task<bool> IsBlockedAsync(SqlConnection connection, string kind, Guid id, CancellationToken ct) =>
+        (await BlockedAsync(connection, kind, [id], ct)).Count > 0;
 
     /// <summary>SQL: gibt es eine Sperre auf <paramref name="column"/> in dieser Art? (für Abfragen, die selbst filtern)</summary>
     internal static string Exists(string kind, string column) =>

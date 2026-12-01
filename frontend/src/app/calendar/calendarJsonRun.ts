@@ -16,7 +16,7 @@ import { deleteEvent, loadAgenda, saveEvent, type AgendaOccurrence, type EventDr
 import { emptyTexts, ITEM_KINDS, itemFieldAad, putText, setOccurrence, setProgramParent, type ItemKind } from './calendar';
 import { docsOf } from './calendarDocs';
 import {
-  dayOf, docNeeds, exportCalendar, readDay, type CalendarExport, type CalendarInfo, type CalendarPlan, type CalendarState,
+  docNeeds, exportCalendar, plusDays, readDay, sameId, startOfDay, type CalendarExport, type CalendarInfo, type CalendarPlan, type CalendarState,
   type StateItem, type StateOccurrence, type StateScheme
 } from './calendarJson';
 import { loadProgram } from './program';
@@ -27,6 +27,7 @@ import type { Ring } from '../core/keys';
 import { t } from '../core/i18n';
 import { WorkspaceError } from '../core/session';
 import { loadOffice, type OfficeMass } from '../masses/mass';
+import { keyOf } from '../core/dayMath';
 
 /** So viele Tage holt eine Anfrage — der Dienst gibt höchstens 400 her. */
 const WINDOW_DAYS = 366;
@@ -35,16 +36,13 @@ const MAX_WINDOWS = 15;
 /** So viele Termine mit "id" ausserhalb der Tage des Dokuments sucht der Import einzeln (an ihrem Beginn). */
 const MAX_LOOKUPS = 40;
 
-export interface Span {
+interface Span {
   readonly from: Date;
   /** Ausschliesslich: Mitternacht nach dem letzten Tag. */
   readonly to: Date;
 }
 
-const startOfDay = (at: Date): Date => new Date(at.getFullYear(), at.getMonth(), at.getDate());
-const plusDays = (at: Date, n: number): Date => new Date(at.getFullYear(), at.getMonth(), at.getDate() + n);
 const plusYears = (at: Date, n: number): Date => new Date(at.getFullYear() + n, at.getMonth(), at.getDate());
-const sameId = (a: string | null | undefined, b: string | null | undefined): boolean => (a ?? '').toLowerCase() === (b ?? '').toLowerCase();
 const reason = (e: unknown): string => (e instanceof WorkspaceError || e instanceof Error ? e.message : t('calendarDataJson.run.failed'));
 
 /** Ein Zeitraum in Stücken, die der Dienst nimmt. */
@@ -100,7 +98,7 @@ async function gather(info: CalendarInfo, spans: readonly Span[], into: Gathered
     }
     if (office !== null) {
       for (const one of office.masses) if (one.skipped === true) { into.cancelled.push(one); seen += 1; }
-      into.spans.push({ from: dayOf(span.from), to: dayOf(plusDays(span.to, -1)) });
+      into.spans.push({ from: keyOf(span.from), to: keyOf(plusDays(span.to, -1)) });
     }
   }
   return seen;
@@ -190,7 +188,7 @@ async function stateOf(ring: Ring, info: CalendarInfo, gathered: Gathered): Prom
  * Die Termine eines Kalenders in diesen Zeiträumen — und die Termine `ids`, die darin nicht vorkamen, einzeln
  * gesucht (ihr Programm nennt Kalender und Beginn; dort wird ein Jahr geholt).
  */
-export async function loadCalendarState(ring: Ring, info: CalendarInfo, spans: readonly Span[], ids: readonly string[] = []): Promise<CalendarState> {
+async function loadCalendarState(ring: Ring, info: CalendarInfo, spans: readonly Span[], ids: readonly string[] = []): Promise<CalendarState> {
   const gathered = fresh();
   await gather(info, spans, gathered);
   const missing = ids.filter((id) => !gathered.items.has(id.toLowerCase())).slice(0, MAX_LOOKUPS);
@@ -367,9 +365,9 @@ export async function runCalendarImport(input: {
       for (const span of spans) {
         try {
           const office = await loadOffice(calendar.calendarId, span.from, span.to, ITEM_KINDS);
-          for (const one of office.masses) found.set(`${one.itemId.toLowerCase()}|${dayOf(new Date(one.occurrenceAt))}`, one.occurrenceAt);
+          for (const one of office.masses) found.set(`${one.itemId.toLowerCase()}|${keyOf(new Date(one.occurrenceAt))}`, one.occurrenceAt);
         } catch (e) {
-          failed.push(t('calendarDataJson.run.daysFrom', { day: dayOf(span.from), reason: reason(e) }));
+          failed.push(t('calendarDataJson.run.daysFrom', { day: keyOf(span.from), reason: reason(e) }));
         }
       }
     }

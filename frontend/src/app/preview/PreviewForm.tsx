@@ -84,4 +84,3 @@ export function PreviewForm({ title, questions, design }: { title: string; quest
   );
 }
 
-export default PreviewForm;

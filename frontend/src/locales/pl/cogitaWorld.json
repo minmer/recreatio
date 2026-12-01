@@ -33,7 +33,6 @@
     "pillarSays": "{pct} % pełnej szerokości",
     "mayChange": "Uczący się mogą to zmienić dla siebie",
     "save": "Zapisz",
-    "saved": "Zapisano",
     "clear": "Wróć do domyślnych (bez poziomów)",
     "recommended": "Użyj zalecanych: 2 poziomy (75 %, potem 90 % z jedną poprawką; ścieżki od poziomu 1)",
     "recommendedSays": "Zalecane ustawienie każdego świata wiedzy — nowe bazy zaczynają od niego.",
@@ -44,12 +43,6 @@
       "other": "Przy tym ustawieniu {count} karty wypada z regularnych powtórek, dopóki ich miejsca nie zostaną zdobyte."
     },
     "leavingNone": "Przy tym ustawieniu żadna karta nie wypada z powtórek.",
-    "leavingYou": {
-      "one": "U ciebie: {count} karta.",
-      "few": "U ciebie: {count} karty.",
-      "many": "U ciebie: {count} kart.",
-      "other": "U ciebie: {count} karty."
-    },
     "fromArea": "ustawione przez kurs",
     "fromDefault": "domyślne",
     "own": "Moja mapa świata",
@@ -67,31 +60,17 @@
   },
   "run": {
     "title": "Przebieg · {name}",
-    "forLevel": "Przebieg na poziom {level}",
     "rule": "{pct} % · {attempts}",
-    "intro": {
-      "one": "{count} karta w losowej kolejności. Błędna odpowiedź wraca na końcu, aż będzie dobrze. Wszystko dobrze za pierwszym razem: wszystkie poziomy naraz.",
-      "few": "{count} karty w losowej kolejności. Błędna odpowiedź wraca na końcu, aż będzie dobrze. Wszystko dobrze za pierwszym razem: wszystkie poziomy naraz.",
-      "many": "{count} kart w losowej kolejności. Błędna odpowiedź wraca na końcu, aż będzie dobrze. Wszystko dobrze za pierwszym razem: wszystkie poziomy naraz.",
-      "other": "{count} karty w losowej kolejności. Błędna odpowiedź wraca na końcu, aż będzie dobrze. Wszystko dobrze za pierwszym razem: wszystkie poziomy naraz."
-    },
     "start": "Rozpocznij przebieg",
     "of": "Karta {n} z {all}",
     "again": "Jeszcze raz",
-    "result": "{first} z {all} dobrze za pierwszym razem, {after} po jednej poprawce",
-    "reached": "Osiągnięto poziom {level}",
-    "notReached": "Poziom {level} tym razem nieosiągnięty — potrzeba {pct} %",
-    "conquered": "Miejsce zdobyte",
     "close": "Wróć",
     "serverOld": "Przebiegi będą możliwe po aktualizacji serwera.",
     "locked": "Najpierw niech każda karta pojawi się raz i zdobądź miejsca przed tym.",
     "saving": "Zapisywanie przebiegu…",
     "perfect": "Mistrzowsko",
-    "perfectSays": "każda karta dobrze za pierwszym razem. Najwyższe wyróżnienie.",
-    "reachedMany": "Poziomy {from}–{level} osiągnięte za jednym razem",
     "restart": "Zacznij od nowa",
     "restartSays": "Pomyłka? Możesz zacząć przebieg od nowa — aby zdobyć go bez żadnego błędu.",
-    "tryAgain": "Przejdź jeszcze raz",
     "lostTitle": "Ten przebieg nie da już wyższego poziomu",
     "lostLevel": "Poziom {level} wymaga {pct} % ({attempts}). W tym przebiegu źle wypadło już {failed} kart, a dopuszczalne było {allowed}.",
     "lostStar": "Gwiazdka („Mistrzowsko”) wymaga, żeby każda karta była dobrze za pierwszym razem — w tym przebiegu była już pomyłka.",
@@ -107,11 +86,7 @@
       "many": "Mapa świata z {count} miejscami",
       "other": "Mapa świata z {count} miejscami"
     },
-    "zoomIn": "Przybliż",
-    "zoomOut": "Oddal",
     "whole": "Cały świat",
-    "rotate": "Obróć",
-    "tilt": "Nachyl",
     "height": "Wysokość {pct} %",
     "cardsToGo": {
       "one": "jeszcze {count} karta",
@@ -122,38 +97,16 @@
     "conquered": "Zdobyte",
     "conqueredNow": "Zdobyte: {names}",
     "noRoute": "Żadna ścieżka nie prowadzi tu jeszcze ze startu",
-    "fromHome": "Po drodze:",
-    "sections": {
-      "one": "{count} etap",
-      "few": "{count} etapy",
-      "many": "{count} etapów",
-      "other": "{count} etapu"
-    },
-    "fresh": {
-      "one": "{count} nowa karta na wstęp",
-      "few": "{count} nowe karty na wstęp",
-      "many": "{count} nowych kart na wstęp",
-      "other": "{count} nowej karty na wstęp"
-    },
-    "review": {
-      "one": "{count} do powtórki",
-      "few": "{count} do powtórki",
-      "many": "{count} do powtórki",
-      "other": "{count} do powtórki"
-    },
     "empty": "Jeszcze brak miejsc: miejsce to temat, który pytania wskazują w „about”.",
     "computing": "Układanie mapy…",
     "relay": "Ułóż mapę od nowa",
     "places": "Wszystkie miejsca ({count})",
-    "leadHint": "Dwuklik: prowadź mnie tutaj",
-    "turnHint": "Ctrl + przeciągnij: obróć i pochyl · dwa palce: obróć, przybliż, pochyl",
     "fullOn": "Pełny ekran",
     "fullOff": "Zamknij pełny ekran",
     "fullMap": "Mapa",
     "fullPath": "Droga",
     "fullPoints": "Punkty",
     "fullRun": "Slajd / pytania",
-    "fullNext": "Dalej",
     "pageOn": "Cała strona",
     "fullSays": "Cały ekran — Esc wraca do całej strony",
     "pageSays": "Mapa wypełnia okno przeglądarki; Esc ją zamyka",
@@ -188,12 +141,6 @@
       "few": "{count} otwarte teraz",
       "many": "{count} otwartych teraz",
       "other": "{count} otwartej teraz"
-    },
-    "reqDone": {
-      "one": "{count} zdobyta",
-      "few": "{count} zdobyte",
-      "many": "{count} zdobytych",
-      "other": "{count} zdobytej"
     },
     "trail": "Droga powrotna",
     "trailClose": "Zamknij drogę powrotną",
@@ -233,15 +180,8 @@
       "orange": "czas na powtórkę"
     },
     "review": "Powtórz",
-    "roads": {
-      "one": "1 droga prowadzi dalej",
-      "few": "{count} drogi prowadzą dalej",
-      "many": "{count} dróg prowadzi dalej",
-      "other": "{count} drogi prowadzą dalej"
-    },
     "reviewN": "Powtórz ({count})",
     "conquer": "Zdobywanie",
-    "startRun": "Rozpocznij przebieg na poziom {level}",
     "conquerFirst": "Najpierw zdobądź",
     "orderTotal": {
       "one": "razem {count} karta",
@@ -261,7 +201,6 @@
     "openNow": "otwarte teraz",
     "needs": "wymaga: {what}",
     "learnDirectlyN": "Ucz się bezpośrednio ({count})",
-    "learnN": "Ucz się ({count})",
     "linesHere": "Ścieżki tutaj",
     "station": "Rozdroże",
     "noLines": "Żadna ścieżka tędy nie prowadzi — ucz się kart bezpośrednio.",
@@ -297,7 +236,6 @@
     "backToMap": "Wróć do mapy",
     "mapShort": "Mapa",
     "nothing": "Tu nie ma teraz nic do nauki.",
-    "next": "Twój następny krok",
     "more": "Więcej o tym miejscu",
     "conquerStart": "Ta ścieżka zaczyna się w: {name} — najpierw zdobądź tę wieżę.",
     "showPlace": "Pokaż",
@@ -305,7 +243,6 @@
     "reachStart": "Ta ścieżka zaczyna się w: {name} — najpierw osiągnij poziom {level} tej wieży.",
     "towerFirstLevel": "najpierw poziom {level} wieży startowej",
     "prepareN": "Najpierw powtórz, czego nie znam ({count})",
-    "prepareSays": "Tylko karty, które jeszcze nie siedzą — dobre przygotowanie do przebiegu.",
     "conquerSays": "Odpowiedz na wszystkie karty ({count}) — to zdobywa wieżę",
     "requiresFirst": {
       "one": "Najpierw zdobądź {count} wieżę:",
@@ -324,19 +261,6 @@
       "few": "Padnie każde z {all} pytań — {count} z nich nie zadano ci jeszcze nigdy.",
       "many": "Padnie każde z {all} pytań — {count} z nich nie zadano ci jeszcze nigdy.",
       "other": "Padnie każde z {all} pytań — {count} z nich nie zadano ci jeszcze nigdy."
-    },
-    "exploreFirst": "Najpierw odkryj drogę",
-    "exploreSays": {
-      "one": "Opowieść wyjaśnia {count} kartę, której jeszcze nie znasz.",
-      "few": "Opowieść wyjaśnia {count} karty, których jeszcze nie znasz.",
-      "many": "Opowieść wyjaśnia {count} kart, których jeszcze nie znasz.",
-      "other": "Opowieść wyjaśnia {count} karty, których jeszcze nie znasz."
-    },
-    "noStory": {
-      "one": "Żadna opowieść nie wyjaśnia {count} karty — uczysz się jej bezpośrednio.",
-      "few": "Żadna opowieść nie wyjaśnia {count} kart — uczysz się ich bezpośrednio.",
-      "many": "Żadna opowieść nie wyjaśnia {count} kart — uczysz się ich bezpośrednio.",
-      "other": "Żadna opowieść nie wyjaśnia {count} karty — uczysz się ich bezpośrednio."
     },
     "questionsN": {
       "one": "{count} pytanie",
@@ -508,21 +432,12 @@
     "run": "Przebieg zakończony",
     "story": "Opowieść przeczytana",
     "cards": "Runda zakończona",
-    "answers": "odpowiedzi",
     "right": "trafność",
     "steps": "przeczytane kroki",
-    "met": "nowe karty",
     "known": "teraz opanowane",
     "levels": "poziomy",
     "points": "punkty",
-    "time": "czas {time}",
     "showWay": "Pokaż drogę",
-    "parts": {
-      "one": "{count} część drogi za tobą",
-      "few": "{count} części drogi za tobą",
-      "many": "{count} części drogi za tobą",
-      "other": "{count} części drogi za tobą"
-    },
     "cheer": {
       "top": "Znakomicie!",
       "good": "Dobra robota!",
@@ -641,7 +556,6 @@
     "stay": "Zostaw jako część strony"
   },
   "paths": {
-    "homeTitle": "Czego chcesz się dowiedzieć?",
     "hereTitle": "Pytania tutaj",
     "status": {
       "new": "nie zaczęte",

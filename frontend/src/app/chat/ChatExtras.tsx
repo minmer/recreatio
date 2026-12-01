@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { areaKeys, chatKeysOf, loadChat, loadChats, openNames, sendMessage, type ChatDetail, type ChatRow, type Attachment, type Opened } from './chat';
-import { availableNow, defaultPreferences, downloadAttachment, uploadAttachment, type Features, type Preferences } from './chatFeatures';
+import { availableNow, chatEndpoint, defaultPreferences, downloadAttachment, uploadAttachment, type Features, type Preferences } from './chatFeatures';
 import { Modal } from '../ui/Modal';
 import { notices } from '../core/platform';
 import { call, whoIsThere } from '../core/session';
@@ -8,7 +8,6 @@ import type { Ring } from '../core/keys';
 import { speakerKey, speakersOf, speakerText, throughRole, type GraphLike, type Speaker } from './chatAuthor';
 import { keysFor } from '../core/ringOf';
 import { myRoleNames } from '../roles/roleNames';
-import { chatEndpoint } from './chatFeatures';
 import { fmtDate, useT } from '../core/i18n';
 
 /**
@@ -72,21 +71,22 @@ export function PreferencesEditor({ value, inherited, onSave }: { value: Prefere
   const t = useT();
   const [p, setP] = useState(value);
   const [status, setStatus] = useState('');
+  const windows = p.windows ?? [];
   const save = async (next: Preferences | null) => { try { await onSave(next); setStatus(t('chat.prefs.saved')); } catch (e) { setStatus(e instanceof Error ? e.message : t('chat.prefs.saveFailed')); } };
   return <div className="wk-chat-preferences">
     {inherited !== undefined && <p>{inherited ? t('chat.prefs.inherited') : t('chat.prefs.own')}</p>}
     <label><input type="checkbox" checked={p.useAvailability} onChange={e => setP({ ...p, useAvailability: e.target.checked })} /> {t('chat.prefs.useAvailability')}</label>
     <label>{t('chat.prefs.timeZone')} <input value={p.timeZone} onChange={e => setP({ ...p, timeZone: e.target.value })} /></label>
     {p.useAvailability && <><p className="wk-hint">{t('chat.prefs.windowsHint')}</p>
-      {(p.windows ?? []).map((w, i) => <div className="wk-actions" key={i}>
-        <select aria-label={t('chat.prefs.weekday')} value={w.day} onChange={e => setP({ ...p, windows: p.windows!.map((v, j) => j === i ? { ...v, day: Number(e.target.value) } : v) })}>
+      {windows.map((w, i) => <div className="wk-actions" key={i}>
+        <select aria-label={t('chat.prefs.weekday')} value={w.day} onChange={e => setP({ ...p, windows: windows.map((v, j) => j === i ? { ...v, day: Number(e.target.value) } : v) })}>
           {[0, 1, 2, 3, 4, 5, 6].map((n) => { const d = fmtDate(new Date(2023, 0, 1 + n), { weekday: 'long' }, t.lang); return <option key={n} value={n}>{d.charAt(0).toLocaleUpperCase(t.locale) + d.slice(1)}</option>; })}
         </select>
-        <input type="time" aria-label={t('common.from')} value={clock(w.start)} onChange={e => setP({ ...p, windows: p.windows!.map((v, j) => j === i ? { ...v, start: minutes(e.target.value) } : v) })} />
-        <input type="time" aria-label={t('common.to')} value={clock(w.end === 1440 ? 1439 : w.end)} onChange={e => setP({ ...p, windows: p.windows!.map((v, j) => j === i ? { ...v, end: minutes(e.target.value) } : v) })} />
-        <button type="button" onClick={() => setP({ ...p, windows: p.windows!.filter((_, j) => j !== i) })}>{t('common.remove')}</button>
+        <input type="time" aria-label={t('common.from')} value={clock(w.start)} onChange={e => setP({ ...p, windows: windows.map((v, j) => j === i ? { ...v, start: minutes(e.target.value) } : v) })} />
+        <input type="time" aria-label={t('common.to')} value={clock(w.end === 1440 ? 1439 : w.end)} onChange={e => setP({ ...p, windows: windows.map((v, j) => j === i ? { ...v, end: minutes(e.target.value) } : v) })} />
+        <button type="button" onClick={() => setP({ ...p, windows: windows.filter((_, j) => j !== i) })}>{t('common.remove')}</button>
       </div>)}
-      <button type="button" onClick={() => setP({ ...p, windows: [...(p.windows ?? []), { day: 1, start: 540, end: 1020 }] })}>{t('chat.prefs.addHours')}</button></>}
+      <button type="button" onClick={() => setP({ ...p, windows: [...windows, { day: 1, start: 540, end: 1020 }] })}>{t('chat.prefs.addHours')}</button></>}
     <label><input type="checkbox" checked={p.muted} onChange={e => setP({ ...p, muted: e.target.checked })} /> {t('chat.prefs.mute')}</label>
     {inherited !== undefined && <label><input type="checkbox" checked={p.archived} onChange={e => setP({ ...p, archived: e.target.checked })} /> {t('chat.prefs.archive')}</label>}
     <label><input type="checkbox" checked={p.readReceipts} onChange={e => setP({ ...p, readReceipts: e.target.checked })} /> {t('chat.prefs.readReceipts')}</label>

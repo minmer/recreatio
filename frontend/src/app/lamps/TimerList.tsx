@@ -54,6 +54,7 @@ export function TimerList({ lamps, timers, native, status, busy, onEnabled, onPh
             <ul className="lp-timer-list">
               {timers.map((one) => {
                 const next = nextRun(one, now);
+                const paceWords = paceSummary(one.pace);
                 return (
                   <li key={one.id} className="lp-timer">
                     <input type="checkbox" aria-label={t('lamps.timers.enabledFor', { name: timerTitle(one) })} checked={one.enabled} disabled={busy}
@@ -63,7 +64,7 @@ export function TimerList({ lamps, timers, native, status, busy, onEnabled, onPh
                       <span className="lp-timer-text">
                         <span className="lp-timer-name">{one.name.trim() || t('lamps.timers.timer')} · {daysText(one.days)}</span>
                         <span className="lp-facts">{actionsText(one, lamps) || t('lamps.timers.noActions')}</span>
-                        {paceSummary(one.pace) !== null && <span className="lp-facts">{t('lamps.timers.pace', { pace: paceSummary(one.pace) ?? '' })}</span>}
+                        {paceWords !== null && <span className="lp-facts">{t('lamps.timers.pace', { pace: paceWords })}</span>}
                         <span className="lp-facts">{one.enabled ? (next !== null ? t('lamps.timers.then', { when: whenText(next, now) }) : '') : t('lamps.timers.off')}</span>
                       </span>
                       <Icon name="next" />

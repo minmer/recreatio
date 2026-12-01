@@ -78,7 +78,7 @@
     "noName": "\"virtualAreas\"[{at}] bez nazwy — pominięte.",
     "repeated": "Obszar osoby „{name}” powtarza się — liczy się pierwszy.",
     "badSubmitter": "„{name}”: nieznane \"submitter\" — przyjęto \"write\".",
-    "badRole": "„{name}”: rola bez kennungi albo stopnia — pominięta.",
+    "badRole": "„{name}”: rola bez identyfikatora albo stopnia — pominięta.",
     "describeNone": "Obszary osób: w dokumencie żadnych (istniejące zostają).",
     "describe": "Obszary osób: {list} — brakujące zostaną założone, role dodane, jeśli je masz.",
     "skipPassword": "Obszary osób pominięte: najpierw podaj hasło.",

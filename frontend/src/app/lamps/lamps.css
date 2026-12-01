@@ -124,8 +124,12 @@
 .lp-queue.is-busy { border-color: var(--wk-line-strong); background: var(--wk-info-soft); color: var(--wk-ink); }
 .lp-queue-dot { flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--wk-line-strong); }
 .lp-queue.is-busy .lp-queue-dot { background: var(--wk-accent); animation: lp-queue-pulse 1s ease-in-out infinite; }
-@keyframes lp-queue-pulse { 50% { opacity: 0.3; } }
-@media (prefers-reduced-motion: reduce) { .lp-queue.is-busy .lp-queue-dot { animation: none; } }
+@keyframes lp-queue-pulse {
+  50% { opacity: 0.3; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-queue.is-busy .lp-queue-dot { animation: none; }
+}
 .lp-queue-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Nichts zu stoppen: der Knopf behält seinen Platz, ist aber nicht zu sehen. */
 .lp-queue-stop { flex: none; min-height: 1.75rem; padding-block: 0; }

@@ -21,7 +21,7 @@ export interface PathItem {
   readonly label: string;
 }
 
-export interface PathNode {
+interface PathNode {
   readonly id: string;
   readonly label: string;
   /** Die Stufe von unten (0: ein Anfang). */
@@ -48,7 +48,7 @@ export interface PathNode {
 }
 
 /** Woher die Reihenfolge kam: die des Lernens; die der Erzählung (wo das Lernen nichts sagt); eine Kette in der gegebenen Reihenfolge. */
-export type PathSource = 'learning' | 'story' | 'chain' | 'none';
+type PathSource = 'learning' | 'story' | 'chain' | 'none';
 
 export interface PathModel {
   readonly nodes: readonly PathNode[];
@@ -285,7 +285,7 @@ function layered(n: number, level: Int32Array, edges: readonly (readonly [number
 export type PartKind = 'start' | 'read' | 'learn' | 'mixed' | 'review' | 'fork' | 'end' | 'detour';
 
 /** Was ein Knoten über sich weiss (bei einer Erzählung: seine Art und was darin ist). */
-export interface PathNodeInfo {
+interface PathNodeInfo {
   readonly kind?: PartKind;
   readonly slides?: number;
   readonly questions?: number;

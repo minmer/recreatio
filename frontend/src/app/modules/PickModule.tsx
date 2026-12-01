@@ -158,4 +158,3 @@ export function PickModule({ kind, chosen, busy, onPick, onMade }: {
   );
 }
 
-export default PickModule;

@@ -24,8 +24,7 @@ import { t } from '../core/i18n';
 import type { EntryData, LibEntry } from '../library/libraryKinds';
 import type { LibraryStore } from '../library/libraryStore';
 import { loadFiles, unpublishFile } from './files';
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+import { isObject } from '../core/jsonKit';
 
 /** Trägt der Eintrag noch eine Abschrift aus der Zeit des Veröffentlichens? */
 export const oldCopyOf = (entry: Pick<LibEntry, 'data'>): Record<string, unknown> | null => (isObject(entry.data.public) ? entry.data.public : null);
@@ -61,7 +60,7 @@ export function withoutCopy(data: EntryData): EntryData {
 }
 
 /** Was „Wycofaj stare kopie" getan hat — und was blieb. */
-export interface OldCopiesReport {
+interface OldCopiesReport {
   readonly withdrawn: number;
   readonly stripped: number;
   readonly files: number;

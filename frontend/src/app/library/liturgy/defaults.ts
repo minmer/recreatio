@@ -31,7 +31,7 @@ const obs = (id: string, title: string, precedence: number, rule: unknown, color
 });
 const fixed = (month: number, day: number) => ({ r: 'fixed', month, day });
 const relative = (offset: number) => ({ r: 'easter', offset });
-export const CORE_OBSERVANCES: LitEntity[] = [
+const CORE_OBSERVANCES: LitEntity[] = [
   obs('roman.christmas', 'Narodzenie Pańskie', 2, fixed(12, 25)),
   obs('roman.mary-mother', 'Świętej Bożej Rodzicielki Maryi', 3, fixed(1, 1)),
   obs('roman.epiphany', 'Objawienie Pańskie', 2, fixed(1, 6)),
@@ -54,7 +54,7 @@ export const CORE_OBSERVANCES: LitEntity[] = [
 const rule = (id: string, action: unknown, scope = 'roman', authority = `${NORMS}#60`, priority = 0, conditions = {}): LitEntity => EntitySchema.parse({
   schema_version: '2.0', entity_type: 'liturgical_rule', id, title: id, status: 'approved', applicable_calendar: scope, authority_reference: authority, priority, conditions, action
 });
-export const CORE_RULES: LitEntity[] = [
+const CORE_RULES: LitEntity[] = [
   rule('PL.ascension.sunday', { type: 'date_override', observance_id: 'roman.ascension', date_rule: relative(42) }, 'PL', 'https://kkbids-old.episkopat.pl/index.php?id=300#25'),
   rule('PL.queen-mary.2026', { type: 'date_override', observance_id: 'PL.queen-mary', year: 2026, date_rule: fixed(5, 2) }, 'PL', 'https://episkopat.pl/doc/229149.Uroczystosc-NMP-Krolowej-Polski-w-roku-2026-2-maja', 100),
   ...['roman.immaculate-conception', 'roman.annunciation', 'roman.joseph', 'PL.queen-mary'].map(id => rule(`${id}.transfer`, { type: 'transfer', observance_id: id, strategy: 'next_free', max_days: 30 }, id.startsWith('PL.') ? 'PL' : 'roman')),

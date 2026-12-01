@@ -88,7 +88,7 @@ export const selfOf = (graph: RoleGraphData): SealedRole | null => personsOf(gra
 export const EDGE_KINDS = ['holds', 'write', 'read'] as const;
 export type EdgeKind = (typeof EDGE_KINDS)[number];
 
-export const edgeValue = (edge: {
+const edgeValue = (edge: {
   id: string;
   fromRoleId: string;
   toRoleId: string;
@@ -109,7 +109,7 @@ export const edgeValue = (edge: {
 /** Sekunden, nicht Millisekunden: der Kernel unterschreibt Unix-Sekunden. */
 const nowSeconds = (): number => Math.floor(Date.now() / 1000);
 
-export interface SignedEdge {
+interface SignedEdge {
   readonly id: string;
   readonly createdAt: number;
   readonly signature: string;

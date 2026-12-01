@@ -10,13 +10,12 @@
 
 import { useEffect, useState } from 'react';
 
-import type { AreaRow } from '../areas/area';
 import { AreaPick } from '../areas/AreaPick';
 import { setPageController, type PageResponsible as Responsible } from '../areas/controllers';
 import { WorkspaceError } from '../core/session';
 import { viewPath } from '../routes';
 import { toast } from '../ui/dialogs';
-import { areasNow } from '../workspace/viewData';
+import { useSeenAreas } from './PartAudience';
 import { rich, useT } from '../core/i18n';
 
 export function PageResponsible({ path, isPublic, responsible }: {
@@ -28,17 +27,12 @@ export function PageResponsible({ path, isPublic, responsible }: {
 }) {
   const t = useT();
   const [current, setCurrent] = useState<Responsible | null | undefined>(responsible);
-  const [areas, setAreas] = useState<readonly AreaRow[]>([]);
+  const areas = useSeenAreas();
   const [picked, setPicked] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => { setCurrent(responsible); }, [responsible]);
-  useEffect(() => {
-    let alive = true;
-    void areasNow().then((list) => { if (alive) setAreas(list); }, () => undefined);
-    return () => { alive = false; };
-  }, []);
 
   const mine = areas.filter((a) => a.myLevel === 'admin' && a.personal !== true && a.ownChat == null);
   const areaName = (id: string) => areas.find((a) => a.areaId === id)?.name ?? t('pages.responsible.area');

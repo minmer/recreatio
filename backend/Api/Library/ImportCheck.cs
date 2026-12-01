@@ -158,7 +158,7 @@ public static class ImportCheck
                 GiveBack();
                 if (MemoryTight()) throw new BusyException("busy: the server is short of memory right now — try again in a minute.");
             }
-            return await Task.Run(() =>
+            return await OnLargeStackAsync(() =>
             {
                 var watch = Stopwatch.StartNew();
                 try
@@ -186,6 +186,29 @@ public static class ImportCheck
             Interlocked.Decrement(ref waiting);
             GiveBack();
         }
+    }
+
+    /// <summary>So viel Stack bekommt der Faden einer Maschine.</summary>
+    private const int EngineStack = 64 * 1024 * 1024;
+
+    /// <summary>
+    /// 2026-11-30 — die Maschine auf einem eigenen Faden mit grossem Stack. Auf einem Faden des Pools (1,5 MB) lief ein
+    /// Skript schon nach etwa 750 verschachtelten Aufrufen in einen StackOverflow — der beendet den ganzen Dienst und lässt
+    /// sich nicht fangen; <c>LimitRecursion(4000)</c> griff nie. Gemessen mit Jint 4.18: mit 16 MB greift die Grenze sauber
+    /// (RecursionDepthOverflowException), 64 MB lassen Rand für Aufrufe über eingebaute Funktionen. Reserviert, nicht belegt.
+    /// </summary>
+    private static Task<T> OnLargeStackAsync<T>(Func<T> work, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try { done.SetResult(work()); }
+            catch (OperationCanceledException e) when (e.CancellationToken == ct) { done.SetCanceled(ct); }
+            catch (Exception e) { done.SetException(e); }
+        }, EngineStack) { IsBackground = true, Name = "ImportCheck" };
+        thread.Start();
+        return done.Task;
     }
 
     /// <summary>

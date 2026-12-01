@@ -24,11 +24,9 @@ import {
   mathAsk, nextManifest, overlapsWith, PART_KIND, pageRangeLabel, partData, planSourceImport, portionDocs, readManifest, readPart, samePart,
   SOURCE_FORMAT, sourceTextUse, SOURCE_VERSION, sourceTextDescription, TEXT_KIND, type TexCheck, type TextManifest
 } from './sourceText';
+import { isObject } from '../core/jsonKit';
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-
-
-export interface ImportSay {
+interface ImportSay {
   readonly lines: string[];
   readonly warnings: string[];
 }
@@ -134,7 +132,7 @@ export async function writePortions(opts: {
 
 /* -- Ein Werk mit seinem Text ------------------------------------------------------------------ */
 
-export interface WorkWithTextPlan {
+interface WorkWithTextPlan {
   /** Werk, Autoren, Zeitschrift … — wie der Import der Bibliothek sie schreiben würde. */
   readonly library: LibraryImportPlan;
   /** Das Werk, an das der Text kommt (neu, ergänzt oder unverändert). */

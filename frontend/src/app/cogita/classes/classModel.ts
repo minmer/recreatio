@@ -12,7 +12,7 @@ export const classAim = (areaId: string, libraryId: string): string => `workspac
 
 const BASE_PREFIX = 'base-';
 
-export interface KeyLike {
+interface KeyLike {
   readonly kind: string;
   readonly key: string;
   readonly refId: string | null;

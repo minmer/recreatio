@@ -14,19 +14,19 @@
 
 import { t } from '../../core/i18n';
 import type { ParticleInfo } from './engine/engine';
-import type { HostMessage, HostStats, View, WorkerMessage } from './engine/protocol';
+import type { HostMessage, HostStats, WorkerMessage } from './engine/protocol';
 import type { HeaterMode, Op, Quality } from './engine/scene';
 import { ParticleRenderer } from './render/glRenderer';
-import { toWorld } from './render/view';
+import { toWorld, type View } from '../labViewBox';
 
-export interface HostEvents {
+interface HostEvents {
   readonly onReady: (info: { readonly offscreen: boolean; readonly warnings: readonly string[]; readonly quality: Quality }) => void;
   readonly onStats: (stats: HostStats) => void;
   readonly onError: (message: string) => void;
 }
 
 /** Wie viele Helfer: Kerne weniger zwei (der Faden der Seite, der des Arbeiters), höchstens sieben; ohne Isolation keine. */
-export function helperCount(): number {
+function helperCount(): number {
   const isolated = typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined';
   if (!isolated) return 0;
   const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 2 : 2;

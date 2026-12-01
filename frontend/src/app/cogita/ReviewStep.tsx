@@ -36,14 +36,12 @@ export function ReviewStep({ cards, known, threshold, W, onAnswer, onDone, stats
   const [answered, setAnswered] = useState(false);
   const pct = Math.round(threshold * 100);
   const done = at >= plan.pending.length;
-  const result = reviewResult(plan, right, threshold);
+  const r = reviewResult(plan, plan.pending.length === 0 ? 0 : right, threshold);
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
   const over = plan.pending.length === 0 || done;
-  const passed = (plan.pending.length === 0 ? reviewResult(plan, 0, threshold) : result).passed;
-  useEffect(() => { if (over) onDoneRef.current(passed); }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (plan.pending.length === 0 || done) {
-    const r = plan.pending.length === 0 ? reviewResult(plan, 0, threshold) : result;
+  useEffect(() => { if (over) onDoneRef.current(r.passed); }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (over) {
     return (
       <div className="cg-review-step" data-flow-review-step="result" data-flow-review-passed={r.passed ? '1' : '0'} data-flow-review-share={r.share.toFixed(3)}>
         <p className="cg-run-closing-h">{W.reviewStepHead}</p>

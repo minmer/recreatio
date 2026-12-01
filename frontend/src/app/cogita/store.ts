@@ -45,6 +45,8 @@ import { labelOf, lookupOf, plainOf, refIndex, replaceRef, tellOf, valuesOf, fie
 import { readRule, ruleMatches, type RuleGroup, type SelectContext } from './selection';
 import { readView } from './views';
 import { t, texts } from '../core/i18n';
+import { isObject, str } from '../core/jsonKit';
+import { fold } from '../shell/search';
 
 /* -- Einstellungen einer Bibliothek als Kurs -------------------------------------------- */
 
@@ -152,8 +154,6 @@ export function readWorlds(raw: unknown): WorldRef[] {
   return out;
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim()) : []);
 
 export function readSettings(raw: unknown): CogitaSettings {
@@ -168,11 +168,16 @@ export function readSettings(raw: unknown): CogitaSettings {
     if (parent === '' || child === '' || parent === child) continue;
     dependencies.push({ parent, child, kind, impact, ...(one.proposed === true ? { proposed: true } : {}) });
   }
+  const dailyGoal = readDailyGoal(d.dailyGoal);
+  const spacing = readAreaSpacing(d.spacing);
+  const stack = readAreaStack(d.stack);
+  const levelsSetup = readLevelsSetup(d.levelsSetup);
+  const handle = readHandle(d.handle);
   return {
     storageAreaId: str(d.storageAreaId) || undefined,
     contributionLibraryId: str(d.contributionLibraryId) || undefined,
     motivation: (MOTIVATIONS as readonly string[]).includes(str(d.motivation)) ? (d.motivation as Motivation) : 'progress',
-    ...(readDailyGoal(d.dailyGoal) === undefined ? {} : { dailyGoal: readDailyGoal(d.dailyGoal) }),
+    ...(dailyGoal === undefined ? {} : { dailyGoal }),
     ...(str(d.rewards).trim() === '' ? {} : { rewards: str(d.rewards).trim() }),
     tags: strings(d.tags),
     dependencies,
@@ -180,10 +185,10 @@ export function readSettings(raw: unknown): CogitaSettings {
     ...(str(d.joinPage).trim() === '' ? {} : { joinPage: str(d.joinPage).trim().replace(/^#?\/+/, '') }),
     sources: readSources(d.sources),
     ...(d.language === 'pl' || d.language === 'de' || d.language === 'en' ? { language: d.language } : {}),
-    ...(readAreaSpacing(d.spacing) === undefined ? {} : { spacing: readAreaSpacing(d.spacing)! }),
-    ...(readAreaStack(d.stack) === undefined ? {} : { stack: readAreaStack(d.stack)! }),
-    ...(readLevelsSetup(d.levelsSetup) === undefined ? {} : { levelsSetup: readLevelsSetup(d.levelsSetup)! }),
-    ...(readHandle(d.handle) === undefined ? {} : { handle: readHandle(d.handle)! }),
+    ...(spacing === undefined ? {} : { spacing }),
+    ...(stack === undefined ? {} : { stack }),
+    ...(levelsSetup === undefined ? {} : { levelsSetup }),
+    ...(handle === undefined ? {} : { handle }),
     worlds: readWorlds(d.worlds),
     ...(d.purpose === 'work' ? { purpose: 'work' as const } : {})
   };
@@ -244,8 +249,7 @@ const SHARED_DOCS: ReadonlySet<string> = new Set<DocKind>(['template', 'revision
 
 /* -- Zbiory: gespeicherte Filter und Listen [F1, F19] -------------------------------------- */
 
-/* 2026-10-22 (Schritt 9) — die Regel gehört zur Auswahl, die Widoki und Powtórki teilen (`selection.ts`); alte Importe gelten weiter. */
-export { COMPARE_LABEL, matches, readRule, ruleMatches, type Compare, type Condition, type RuleGroup } from './selection';
+/* 2026-10-22 (Schritt 9) — die Regel gehört zur Auswahl, die Widoki und Powtórki teilen (`selection.ts`). */
 
 export interface Collection {
   readonly id: string;
@@ -258,8 +262,6 @@ export const readCollection = (id: string, raw: unknown): Collection => {
   const d = isObject(raw) ? raw : {};
   return { id, name: str(d.name).trim() || t('cogitaData.docKind.collection'), rule: readRule(d.rule), list: strings(d.list) };
 };
-
-const fold = (text: string): string => text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l'); // i18n-ignore
 
 /**
  * 2026-11-03 — GERECHNETE KARTEN JE SPEICHER (über Bilder hinweg: eine `CogitaLibrary` lebt mit ihrem Bild, der Speicher
@@ -375,7 +377,7 @@ export class CogitaLibrary {
     const refs = books.map(entityOf).filter((e): e is Entity => e !== null);
     const added = new Set([...theirs, ...own].flatMap((e) => (e.kind === 'kind' && typeof e.data.builtin === 'string' ? [e.data.builtin] : [])));
     const byKind = new Map<string, Entity[]>();
-    for (const e of entities) for (const k of e.kinds) byKind.set(k, [...(byKind.get(k) ?? []), e]);
+    for (const e of entities) for (const k of e.kinds) { const list = byKind.get(k); if (list === undefined) byKind.set(k, [e]); else list.push(e); }
     const docs = new Map<DocKind, Entry[]>(DOC_KINDS.map((k) => [k, []]));
     for (const e of own) if (docs.has(e.kind as DocKind)) docs.get(e.kind as DocKind)!.push(e);
     for (const e of theirs) if (SHARED_DOCS.has(e.kind)) docs.get(e.kind as DocKind)!.push(e);
@@ -384,7 +386,7 @@ export class CogitaLibrary {
       const from: Origin = { libraryId: store.libraryId, areaId: store.areaId, name, own: mine, kind };
       for (const e of store.all()) if (!origin.has(e.id)) origin.set(e.id, from);
     };
-    mark(this.store, 'ta baza wiedzy', 'knowledge', true);
+    mark(this.store, t('cogitaData.store.thisBase'), 'knowledge', true);
     for (const s of this.sources) mark(s.store, s.name, s.kind, false);
     this.memo = {
       /*
@@ -807,12 +809,8 @@ export class CogitaLibrary {
     list: readonly { readonly id: string; readonly kinds: readonly string[]; readonly data: Readonly<Record<string, unknown>>; readonly marks?: Readonly<Record<string, unknown>> }[],
     progress?: (done: number, total: number) => void
   ): Promise<{ saved: number; failed: { id: string; error: string }[] }> {
-    for (const one of list) { this.ownOnly(one.id); sameSort(this.store.own(one.id), 'entity'); }
-    const inputs = list.map((one) => {
-      const before = this.store.own(one.id);
-      const plain = before?.kind ?? plainKindOf(one.kinds);
-      return { id: one.id, kind: plain, ...(before?.key === undefined ? {} : { key: before.key }), data: entryData({ kinds: one.kinds, data: one.data }, plain, { ...(before?.data ?? {}), ...(one.marks ?? {}) }) };
-    });
+    /* Alle werden geprüft (`entityInput`), bevor einer gesendet wird. */
+    const inputs = list.map((one) => this.entityInput(one));
     const done = await this.store.saveMany(inputs, progress);
     return { saved: done.saved.length, failed: done.failed };
   }

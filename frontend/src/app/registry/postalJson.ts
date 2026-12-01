@@ -11,20 +11,20 @@
 
 import { t } from '../core/i18n';
 import {
-  complete, EMPTY_ADDRESS, formatAddress, isEmpty, keyOf, parseAddress, readHousehold, VISIT_LABEL,
+  complete, EMPTY_ADDRESS, formatAddress, householdByPlace, isEmpty, keyOf, parseAddress, readHousehold, VISIT_LABEL,
   type Address, type Household, type HouseholdDoc, type Place
 } from './postal';
 
-export const REGISTRY_FORMAT = 'recreatio/registry';
+const REGISTRY_FORMAT = 'recreatio/registry';
 
 const ADDRESS_KEYS: readonly (keyof Address)[] = ['street', 'house', 'unit', 'locality', 'district', 'postcode', 'post'];
 
-export interface RegistryRow {
+interface RegistryRow {
   readonly address: Address;
   readonly household: Partial<HouseholdDoc> | null;
 }
 
-export interface PlannedRow extends RegistryRow {
+interface PlannedRow extends RegistryRow {
   readonly placeId: string | null;
   readonly existing: Household | null;
 }
@@ -53,7 +53,7 @@ function partialHousehold(value: unknown): Partial<HouseholdDoc> | null {
 }
 
 export function exportRegistry(areaName: string, places: readonly Place[], households: readonly Household[]): unknown {
-  const byPlace = new Map(households.filter((h) => h.placeId !== null).map((h) => [h.placeId!, h]));
+  const byPlace = householdByPlace(households);
   return {
     format: REGISTRY_FORMAT,
     version: 1,
@@ -106,7 +106,7 @@ export function planRegistryImport(doc: unknown, places: readonly Place[], house
   if (list === null) return { error: t('registry.json.plan.noList') };
 
   const byKey = new Map(places.map((p) => [keyOf(p), p]));
-  const householdOf = new Map(households.filter((h) => h.placeId !== null).map((h) => [h.placeId!, h]));
+  const householdOf = householdByPlace(households);
   const rows: PlannedRow[] = [];
   const warnings: string[] = [];
   const seen = new Set<string>();

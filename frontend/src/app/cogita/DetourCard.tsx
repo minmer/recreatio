@@ -10,7 +10,7 @@ import type { ReactNode } from 'react';
 import { TexText } from '../ui/tex/Tex';
 import type { Words } from './lang';
 
-export interface DetourCardProps {
+interface DetourCardProps {
   readonly name: string;
   /** Wie der Abstecher angeboten wird (leer: „Chcesz wiedzieć więcej? → …"). */
   readonly label: string;

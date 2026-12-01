@@ -469,7 +469,7 @@ function ClassProgress({ klass }: { klass: ClassOf }) {
  * DER QR-CODE FÜR DIE KLASSE — gross, zum Zeigen am Beamer: der Name, der Code, ein Satz, was zu tun ist, und wie viele schon
  * drin sind (alle paar Sekunden neu gezählt). Esc schliesst.
  */
-export function ClassQr({ klass, url, onClose }: { klass: ClassOf; url: string; onClose: () => void }) {
+function ClassQr({ klass, url, onClose }: { klass: ClassOf; url: string; onClose: () => void }) {
   const t = useT();
   const { me } = useCtx();
   const [count, setCount] = useState<number | null>(null);
@@ -481,14 +481,17 @@ export function ClassQr({ klass, url, onClose }: { klass: ClassOf; url: string; 
       setCount(await studentsIn(klass, link?.row.redeemed.filter((r) => r.active).length ?? 0));
     }, () => undefined);
   }, [me, klass]);
+  /* `onClose` kommt als frischer Pfeil bei jedem Bild der Konsole — er soll weder den Takt noch den Fokus neu setzen. */
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     look();
     const timer = window.setInterval(look, 5000);
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
     window.addEventListener('keydown', key);
     box.current?.focus();
     return () => { window.clearInterval(timer); window.removeEventListener('keydown', key); };
-  }, [look, onClose]);
+  }, [look]);
   const host = window.location.host;
   return (
     <div className="cl-qr-screen" role="dialog" aria-modal="true" aria-label={t('cogitaClass.qr.label', { name: klass.name })} ref={box} tabIndex={-1} data-class-qr-screen="" data-class-url={url}>
@@ -502,7 +505,7 @@ export function ClassQr({ klass, url, onClose }: { klass: ClassOf; url: string; 
       <p className="cl-qr-count" role="status" data-class-count={count ?? ''}>{count === null ? '' : t('cogitaClass.qr.joined', { count })}</p>
       <div className="cl-qr-foot">
         <span>{t('cogitaClass.qr.orOpen', { host })}</span>
-        <button type="button" className="wk-link-btn" onClick={() => { void navigator.clipboard?.writeText(url).then(() => setCopied(true)); }}>{copied ? t('common.copied') : t('cogitaClass.qr.copy')}</button>
+        <button type="button" className="wk-link-btn" onClick={() => { void navigator.clipboard?.writeText(url).then(() => setCopied(true), () => undefined); }}>{copied ? t('common.copied') : t('cogitaClass.qr.copy')}</button>
       </div>
     </div>
   );

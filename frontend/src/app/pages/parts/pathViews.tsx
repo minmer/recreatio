@@ -8,7 +8,7 @@ import { useMemo, useState } from 'react';
 
 import { useT } from '../../core/i18n';
 
-import type { PartContext } from '../part';
+import { isTall, type PartContext } from '../part';
 import { answersArea } from '../../cogita/answersTo';
 import { contentOfLibrary, FlowPlayer, storyPathOf } from '../../cogita/FlowPlayer';
 import { learnerFlows, reviewStart, storyStage, storyUnitsOf } from '../../cogita/flowFacts';
@@ -34,7 +34,6 @@ import { loadStory } from '../presentation/storyOfPage';
 import { Loading } from '../../ui/Loading';
 import type { PathConfig } from './path';
 
-const isTall = (ctx: PartContext): boolean => ctx.whole === true || ctx.size.height === 'tall';
 
 /** Ein Eintrag aus dem Baustein: seine Kennung oder sein bleibender Name (`@kurs/lekcja-1`). */
 function entryOf(lib: CogitaLibrary, said: string): string | null {
@@ -68,8 +67,8 @@ export function PathView({ config, ctx }: { config: PathConfig; ctx: PartContext
   const shown = useAsync(shownFlow?.presentation === undefined ? null : () => loadStory(shownFlow.presentation!).catch(() => null), [shownFlow?.presentation]);
 
   /* Welche Einträge, in welcher Reihenfolge — und wo der Besucher ist. */
-  const made = useMemo((): { model: PathModel; current: string | null; note: string | null; sp?: StoryPath; marks?: PathMarks } => {
-    if (lib == null || cards == null || gauge === null) return { model: EMPTY_PATH, current: null, note: null };
+  const made = useMemo((): { model: PathModel; note: string | null; sp?: StoryPath; marks?: PathMarks } => {
+    if (lib == null || cards == null || gauge === null) return { model: EMPTY_PATH, note: null };
     const graph = lib.prerequisites();
     /* Ein Eintrag ohne Karten ist durch, sobald die Erzählung ihn gezeigt hat (der Teil zählt dann, was besucht ist). */
     const known = gaugeKnow(gauge);
@@ -81,17 +80,17 @@ export function PathView({ config, ctx }: { config: PathConfig; ctx: PartContext
     if (config.flow !== '') {
       const content = contentOfLibrary(lib, cards);
       const flow = content.flow(config.flow);
-      if (flow === undefined) return { model: EMPTY_PATH, current: null, note: t('moduleDataLearn.pathView.noStory') };
+      if (flow === undefined) return { model: EMPTY_PATH, note: t('moduleDataLearn.pathView.noStory') };
       if (flow.presentation !== undefined) {
         /* Die Szenen der Präsentation: je Szene, wofür ihre Fragen zählen; jetzt dran ist die Szene, an der er war. */
-        if (shown === undefined) return { model: EMPTY_PATH, current: null, note: null };
-        if (shown === null) return { model: EMPTY_PATH, current: null, note: t('moduleDataLearn.pathView.noPresentation') };
+        if (shown === undefined) return { model: EMPTY_PATH, note: null };
+        if (shown === null) return { model: EMPTY_PATH, note: t('moduleDataLearn.pathView.noPresentation') };
         const refs = { resolve: content.resolve!, aboutOf: (id: string) => content.card(id)?.about ?? [], label, needsOf: (id: string) => graph.needs.get(id) ?? [] };
         const told = presentationPath(shown.flow, shown.show, shown.parts, refs, `page:${shown.page.id ?? ''}`, flow.unit ?? null, { words: T.partNames });
         const kept = shown.page.id === undefined ? undefined : learner?.progress.positions.get(`page:${shown.page.id}`);
         const visited = (kept?.visited ?? []).map((k) => `s:${k}`);
         const marks = storyMarks(told.sp, { visited, step: kept === undefined ? null : `s:${kept.step}`, ...(learner === null ? {} : { know: storyKnowOf(content.cardsOf) }) });
-        return { model: told.model, current: null, note: null, sp: told.sp, marks };
+        return { model: told.model, note: null, sp: told.sp, marks };
       }
       /*
         2026-11-04 — die Teile der Erzählung (Lesen, Fragen, Przegląd, Gabeln) und ihr Stand aus der gemerkten Stelle.
@@ -105,15 +104,15 @@ export function PathView({ config, ctx }: { config: PathConfig; ctx: PartContext
       const nodeOf = new Map(flow.graph.nodes.map((n) => [n.id, n] as const));
       const knownStep = learner === null ? undefined : (s: string) => { const n = nodeOf.get(s); return n !== undefined && skipStep(n, content.card, (c) => learner.marks(c.key, c.fingerprint, content.rename)); };
       const marks = storyMarks(sp, { visited: kept?.visited ?? [], step: kept?.step ?? null, ...(kept?.done === true && ['end', 'return', 'handoff'].includes(nodeOf.get(kept.step)?.type ?? '') ? { ended: true } : {}), ...(learner === null ? {} : { know: storyKnowOf(content.cardsOf), knownStep }) });
-      return { model: sp.model, current: null, note: null, sp, marks };
+      return { model: sp.model, note: null, sp, marks };
     }
     const unit = config.entry === '' ? null : entryOf(lib, config.entry);
-    if (config.entry !== '' && unit === null) return { model: EMPTY_PATH, current: null, note: t('moduleDataCogita.v.noEntry') };
+    if (config.entry !== '' && unit === null) return { model: EMPTY_PATH, note: t('moduleDataCogita.v.noEntry') };
     let ids: string[];
     if (unit !== null) ids = unitMembers(lib, unit, cards, askable);
     else if (config.view !== '') {
       const doc = lib.docs('view').find((v) => v.id === config.view);
-      if (doc === undefined) return { model: EMPTY_PATH, current: null, note: t('moduleDataLearn.noView') };
+      if (doc === undefined) return { model: EMPTY_PATH, note: t('moduleDataLearn.noView') };
       ids = viewList(lib, readView(doc.data)).map((e) => e.id).filter(askable);
     } else {
       /* Die ganze Baza: was Karten hat, von den Grundlagen her. */
@@ -121,7 +120,7 @@ export function PathView({ config, ctx }: { config: PathConfig; ctx: PartContext
       const asks = questionIds(cards);
       ids = [...graph.level.entries()].filter(([id]) => lib.entity(id) !== undefined && askable(id) && !asks.has(id)).sort((a, b) => a[1] - b[1] || byAuthor(a[0], b[0])).map(([id]) => id);
     }
-    return { model: pathOfEntries(ids.map((id) => ({ id, label: label(id) })), graph, unit !== null || config.view !== ''), current: null, note: ids.length === 0 ? t('moduleDataLearn.pathView.noSteps') : null };
+    return { model: pathOfEntries(ids.map((id) => ({ id, label: label(id) })), graph, unit !== null || config.view !== ''), note: ids.length === 0 ? t('moduleDataLearn.pathView.noSteps') : null };
   }, [lib, lib?.revision, cards, gauge, config.flow, config.entry, config.view, learner, live, shown, t]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = usePathRun(lib ?? null, learner, cards ?? null);
@@ -160,7 +159,7 @@ export function PathView({ config, ctx }: { config: PathConfig; ctx: PartContext
     );
   }
   const baseKnow = gaugeKnow(gauge);
-  const marks = made.marks ?? pathMarks(made.model, (id) => { const st = stageOf(id); return st === null ? baseKnow(id) : { learned: st === 'passed', due: false }; }, made.current);
+  const marks = made.marks ?? pathMarks(made.model, (id) => { const st = stageOf(id); return st === null ? baseKnow(id) : { learned: st === 'passed', due: false }; });
   /* Ein Teil einer Erzählung: was er fragt (zum Lernen); ein Eintrag: er selbst. */
   const idsOf = (id: string): string[] => { const part = made.sp?.parts[made.model.index.get(id) ?? -1]; return part === undefined ? [id] : part.asked.filter((x) => cardsAbout(cards, x).length > 0); };
   const tall = isTall(ctx);

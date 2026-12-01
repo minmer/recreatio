@@ -82,4 +82,3 @@ export function PersonsJsonPanel({ who, onImported }: { who: Who; onImported: ()
   );
 }
 
-export default PersonsJsonPanel;

@@ -18,9 +18,9 @@
  */
 
 export type StageWork = 'together' | 'alone' | 'groups';
-export const GROUP_MIN = 2;
-export const GROUP_MAX = 6;
-export const GROUP_DEFAULT = 3;
+const GROUP_MIN = 2;
+const GROUP_MAX = 6;
+const GROUP_DEFAULT = 3;
 
 export const clampGroupSize = (n: unknown): number =>
   typeof n === 'number' && Number.isFinite(n) ? Math.max(GROUP_MIN, Math.min(GROUP_MAX, Math.round(n))) : GROUP_DEFAULT;
@@ -135,7 +135,7 @@ export function groupAnswersOf(bodies: readonly unknown[]): GroupAnswer[] {
 
 export type GroupStatus = 'thinking' | 'disagree' | 'agreed' | 'closed';
 
-export interface GroupQuestion {
+interface GroupQuestion {
   readonly status: GroupStatus;
   /** Je Mitglied die letzte Antwort (Wort) — `undefined`: noch keine. */
   readonly answers: Readonly<Record<string, string>>;

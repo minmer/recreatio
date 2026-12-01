@@ -28,7 +28,7 @@ import { newId } from '../core/ids';
 import type { Ring } from '../core/keys';
 import type { RepeatKind } from './agenda';
 import { call, WorkspaceError } from '../core/session';
-import { t, texts } from '../core/i18n';
+import { t } from '../core/i18n';
 import { levelOf, urgency, type UrgencyLevel } from '../core/urgency';
 
 export type TaskKind = 'window' | 'after' | 'period';
@@ -36,12 +36,6 @@ export type TaskKind = 'window' | 'after' | 'period';
 /** 0066 — wann erinnert wird: 1 am Anfang, 2 in der Mitte, 4 gegen Ende. */
 export const REMIND = { start: 1, middle: 2, end: 4 } as const;
 export type ReminderKind = keyof typeof REMIND;
-
-export const REMIND_WORD: Record<ReminderKind, string> = texts({
-  start: 'calendarApp.remind.start',
-  middle: 'calendarApp.remind.middle',
-  end: 'calendarApp.remind.end'
-});
 
 export interface TaskOccurrence {
   readonly at: string;
@@ -55,7 +49,7 @@ export interface TaskOccurrence {
   readonly reminders?: readonly { kind: ReminderKind; at: string }[];
 }
 
-export interface TaskRow {
+interface TaskRow {
   readonly taskId: string;
   readonly areaId: string;
   readonly ownerRoleId: string;

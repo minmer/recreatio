@@ -139,4 +139,3 @@ export function PersonAreas({ registrationId, ring, onError }: {
   );
 }
 
-export default PersonAreas;

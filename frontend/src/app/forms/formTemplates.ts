@@ -22,8 +22,6 @@ import { loadModules, type ModuleRow } from '../modules/module';
 import { keysFor } from '../core/ringOf';
 import { WorkspaceError, type Who } from '../core/session';
 import { t } from '../core/i18n';
-
-const P = 'formsNeeds.apply.';
 import { openStepInfo } from './entryDesk';
 import { saveSteps, type StepDraft } from '../steps/steps';
 import { choiceWords, isNeedSigner, isNeedStep, needOf, sameChoice, type FormNeed, type NeedChoice } from './needs';
@@ -32,10 +30,12 @@ import {
 } from './needPlan';
 import type { NeedWish } from './needsJson';
 
+const P = 'formsNeeds.apply.';
+
 /** Das Modul, an dem es geschieht — so viel braucht es davon. */
 type FormModule = Pick<ModuleRow, 'moduleId' | 'areaId' | 'extendsId'>;
 
-export interface NeedResult {
+interface NeedResult {
   /** Neu angelegte Fragen. */
   readonly added: number;
   /** Vorhandene Fragen, die es zum ersten Mal mitbenutzt. */
@@ -175,7 +175,7 @@ export async function reshapeNeed(
 
 /* -- Ausschalten --------------------------------------------------------------------- */
 
-export interface NeedDropped {
+interface NeedDropped {
   /** Ganz gelöscht (ohne Antworten). */
   readonly removed: number;
   /** Vom Formular genommen — ihre Antworten bleiben in den Zgłoszenia. */
@@ -236,7 +236,7 @@ export async function dropNeed(
 
 /* -- Aus einem Dokument (JSON, 2026-10-24) --------------------------------------------- */
 
-export interface NeedsImported {
+interface NeedsImported {
   readonly lines: readonly string[];
   readonly warnings: readonly string[];
   readonly config: Record<string, string>;

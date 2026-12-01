@@ -95,7 +95,7 @@ export const vault = {
 
 /* -- Benachrichtigungen --------------------------------------------------- */
 
-export interface Notice {
+interface Notice {
   readonly title: string;
   readonly body: string;
   /** Dieselbe Marke ersetzt die vorige, statt eine zweite daneben zu legen. */
@@ -270,11 +270,14 @@ export const notices = {
       return;
     }
 
-    const shown = new Notification(notice.title, { body: notice.body, tag: notice.tag });
-    const open = notice.open;
-    if (open !== undefined) {
-      shown.onclick = () => { window.focus(); window.location.hash = open; shown.close(); };
-    }
+    /* Chrome auf Android kennt `new Notification` nicht („Illegal constructor") — dann eben keine Meldung. */
+    try {
+      const shown = new Notification(notice.title, { body: notice.body, tag: notice.tag });
+      const open = notice.open;
+      if (open !== undefined) {
+        shown.onclick = () => { window.focus(); window.location.hash = open; shown.close(); };
+      }
+    } catch { return; }
   }
 };
 
@@ -294,7 +297,7 @@ export interface BackgroundStatus {
 }
 
 /** 0076 — eine Erinnerung für den Wecker des Telefons (Reminders.java). */
-export interface NativeReminder {
+interface NativeReminder {
   readonly tag: string;
   readonly title: string;
   readonly body: string;

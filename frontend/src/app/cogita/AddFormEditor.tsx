@@ -700,7 +700,7 @@ function RefSource({ form, node, field, readOnly, onGraph, wire, onChoose, sourc
   onChoose: (id: string) => void;
   /** 2026-10-24 — bei einem Verweis mit Stelle: ob die Stelle in jeder Zeile getippt wird. */
   source?: FieldSource;
-  onSource?: (s: FieldSource | undefined) => void;
+  onSource: (s: FieldSource | undefined) => void;
 }) {
   const t = useT();
   const { lib } = useCtx();
@@ -744,7 +744,7 @@ function RefSource({ form, node, field, readOnly, onGraph, wire, onChoose, sourc
           </span>
         );
       })}
-      {field.locator === true && incoming.length > 0 && onSource !== undefined && (
+      {field.locator === true && incoming.length > 0 && (
         <label className="pe-check">
           <input type="checkbox" checked={source?.from === 'type'} disabled={readOnly} onChange={(e) => onSource(e.target.checked ? { from: 'type' } : undefined)} />
           <span>{t('cogitaEditForm.editor.locatorTyped')}</span>

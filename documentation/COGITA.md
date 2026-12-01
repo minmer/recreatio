@@ -326,7 +326,7 @@ There are no spoken answers.
 (`questionCards`, key `<question>:p<hash of the left side>`, fingerprint of its own pair): the pair with `n − 1`
 others drawn per attempt, so a revision brings back exactly the pairs not yet known, and a list of forty years is
 never shown whole. A flow and the page module ask the whole question as one card with `n` pairs drawn per attempt.
-Since 2026-11-01 an answer counts for **every pair shown** (`pairEvidence`): each pair goes to its own card — matched
+Since 2026-11-01 an answer counts for **every pair shown**: each pair goes to its own card — matched
 right, it sits; matched wrong or left out, it comes back — and the card asked is scored by its own pair. Before, only
 the asked pair counted, so the other pairs just matched stayed new and came straight back on the next card of the same
 list, in almost the same set, once per pair.
@@ -385,7 +385,7 @@ finish with a short test, see the progress on a map. All of it is data of the ex
   score), **gaps with choices** (`choices` per `[[…]]` gap: a listbox that can show formulas, the others typed; each
   gap scores on its own — `GapAnswer.tsx`), `order` with `preview`, **code** `tests` (examples first, then hidden
   cases, 2 s each, a table per case — `CodeAnswer.tsx`, `python.ts`), **parameters** `params` / `let` / `require`
-  (`questionParams.ts`: drawn per showing with the drawings' expression language, `{a}` placeholders in every text,
+  (`generator.ts`: drawn per showing with the drawings' expression language, `{a}` placeholders in every text,
   numbers with a comma, `{,}` inside a formula; the card's fingerprint is the written question, so the history stays;
   the answer records the drawn values).
 - **Templates compute**: nodes „Oblicz” (`calc`, expressions over `p0…`), „Zbierz” (`aggregate`: sum, count, min,
@@ -861,16 +861,6 @@ Phones stay awake.
   field free, the one covering the fewest route numbers and dots, then the fewest route line points; it follows scrolling,
   hides while its field is off screen. Below 640 px of window a bottom sheet (max 70 vh) — the page gets room under it
   and scrolls the field above it once per selection.
-- **Routes** (Prompt 3, `landscapeDraw.ts`): ONE graph on the hex grid — every edge between two fields once, routed from
-  cell centre to neighbouring cell centre (A*: own cells 1, ground 1.25, foreign fields 3.5, out of the zoom's camera +8;
-  a piece already laid costs half, so shared stretches lie on each other and are drawn once). A selected mountain shows
-  only its route (its steps and the goal); hover shows all connections. On route fields the step number REPLACES the
-  height label; only the next three steps and the goal (step n+1) carry a number, the rest a dot; a number whose cell is
-  taken moves to a corner of it (with a short leader).
-- **Labels**: one collision pass over the whole map (`placeLabels`): chosen field and the goal of the route, the route
-  numbers, goal and next-step marks, area names, route dots, "+N" fields, ring, valley, mountains (near ones first) — a
-  label that would overlap one already standing is hidden; then entry names where they cover no mark (never shortened
-  below twelve characters). "Ty" and the learner stay free.
 - **Test hooks**: `data-ls-cell`, `data-ls-ci`, `data-ls-owner`, `data-ls-field/-band/-q/-r/-area/-count`, `data-ls-paths`,
   `data-ls-segs/-seg-keys/-route`, `data-ls-step/-step-cell`, `data-ls-stepdot`, `data-ls-progress`, `data-landscape-quest`
   (`data-side`: above/below/right/left/sheet), `data-landscape-quest-head/-close/-state/-unlocks/-inside/-next-item/-route-step`,
@@ -887,9 +877,6 @@ Phones stay awake.
 - **Groups come from the data.** A view with `"landscape": {"nest": "<ref field>"}` (`nestSort`, default `nr`) reads map
   nodes: entries of any kind with a name, an order and a `structure: "up"` field to the parent node, any depth per
   branch. A content entry names its node in the ref field; without one it stands at the top (`landscapeNest.readNest`).
-- **One level per screen** (`nestLayout`): the overview shows only the top nodes and top entries; a zoom shows one
-  node's child nodes and its own entries; breadcrumbs = `nestPath`. The engine stays flat (heights, bands, locks per
-  entry) and the level is derived from it.
 - **A node is a field.** Its ring is known / all cards of the subtree. Its band is `known`/`due` when everything
   inside is learned, `ring` when anything is ready, else `mountain` as high as the nearest thing inside. It is
   locked when every ring entry inside is locked. Its colour depth comes from the subtree share (`is-k1..4`).
@@ -1066,26 +1053,10 @@ Phones stay awake.
   topics next to sub-nodes go into "Weiteres in …", so no map mixes topics and regions.
 - **Owner edits** (`view.landscape.regions`): a rename keeps the region's topics, so the name finds its region again
   after a recomputation (best overlap ≥ 50 %); a moved topic is applied by `buildRegions` when it keeps every level acyclic.
-- **One level** (`levelMap.ts` layoutLevel): a fan in front of the learner; ring = depth in the level's own prerequisite
-  graph; in a ring each field takes the free place closest to the mean angle of its prerequisites (and of the gates it
-  connects to), same sections side by side; two or three sweeps swap neighbours when edges get shorter. Gates: the
-  connected regions, at the border in the direction they lie on the map above. `routeOrder` orders a route region by
-  region (ring, then angle at every level) — still a valid learning order, and the line runs outward on every map.
-- **Heights** (`viewScale`): orthographic; one step for the whole view, the largest (≤ 0.3 ground units) at which every
-  top face is at least half visible; otherwise tilt more from above (0.52 → 1), then shorten the columns in front of a
-  hidden field (actionable ones first; hatched cut edge), never below 6 px per step at "Ganze Karte". Recomputed per
-  rotation and level. Valley 0, learnable 1, else the field's Stufen; a region stands as high as the nearest thing it
-  can start.
 - **Two numbers** (`landscapeWords.ts`): Stufen = longest chain of missing topics up to here, this one included (= the
   height); Themen = topics still to learn up to here, this one included (= the length of the step list). Panel "6 Stufen
   · 10 Themen", list "10 Themen bis zum Ziel", the goal's badge = Themen. "Teile" is gone; a section entry offers "N Themen
   in diesem Abschnitt" (its own topics as a path).
-- **The map** (`RegionMap.tsx`): drag with inertia, wheel and pinch around the pointer, "+"/"−" (below the whole level
-  "−" goes up), 60° rotation, kept per learner, base and level. Opens at the level of the next step and follows it until
-  the learner moves. Haze by Stufen, a light rim on what can be started now, at most one sign per field (review first >
-  due; light disc, thin line, lying on the face, hidden when the field is small unless chosen or next), names on the faces
-  only when zoomed in, a faint preview of the level below on regions, a ring (share known) and, when everything inside is
-  learned, a warm colour and a flag ("Gebiet erobert: …" once). The legend folds into "Legende" and lists what is in view.
 - **Around the map** (`LandscapeView.tsx`): breadcrumb, "Zu mir", "Ganze Karte", one sentence "Als Nächstes: X (bereit) ·
   N Karten zu wiederholen" with two buttons, the tally "k von n Gebieten erobert", a region panel (needs before, opens
   next, due cards), a topic panel (state, numbers, one main button, "Weg zeigen", step list, "Was danach kommt",
@@ -1506,18 +1477,6 @@ Replaces how Prompts 11 and 12 showed the regions (the regions themselves stay).
 
 Replaces the parts of "Regions within regions" about how a level is laid out, how a region is drawn and what a click does.
 
-- **A region is an area, not a column** (`levelMap.ts` unitsOf, `RegionMap.tsx`): on a map of regions every region is a
-  slightly raised area with its topics standing on it as their own small columns (own height = Stufen, own colour = how
-  well known — as on the level below). How much fits is a budget of columns per map, by the container width (600 from
-  900 px, 380, 220 on a phone): all topics fit → every topic its column (sub-regions as parts with a faint dashed outline);
-  else each region gets its share — with sub-regions, each part its own relief (all its topics, or a sketch); otherwise one
-  sketch for the region. A sketch (`sketchOf`) is a few real topics standing for the lowest, the highest and what is
-  learnable now (up to a third), the rest spread by height. Never fewer than 3 columns, never one block.
-- **Border, progress, name**: the region's outline runs along the tops of its outer columns in its colour (`boundaryOf`:
-  the loop of outer edges, per cell which edges); the first part of the loop, as long as the known share, is lit in the
-  accent colour; a conquered region's border is warm, its label carries a flag. The name sits in full on a label beside
-  (above, below) the area — wrapped to two lines, wider rather than cut, labels placed without overlapping; the label
-  is the region's button (keyboard, screen readers) and carries the one sign (review first > due).
 - **Clicks** (`LandscapeView.tsx` choose): a region (anything with more than one thing inside) — zoom in smoothly
   (the new level glides in from further away; going up the other way), no popover; a double-click does the same (the
   second click is ignored for 450 ms); the side panel shows the region's name, counts and "Als Nächstes hier" — EVERY
@@ -1526,20 +1485,6 @@ Replaces the parts of "Regions within regions" about how a level is laid out, ho
   topic starts it when it can (learn, review first, its story, review). Breadcrumb, "Hinauf", Escape and pinching out go
   one level up. Hovering shows what a click will do ("hineinzoomen" / "auswählen" / "starten"), the cursor is zoom-in on
   regions.
-- **Layout** (`layoutLevel`): structure only; start at the learner (front middle of the fan). Items in a valid learning
-  order (depth, then the author), each region as one or more pieces. Round by round (same depth): every piece first
-  takes its start cell — next to what it builds on (a weighted distance), on the lowest free ring, never further in than
-  its prerequisites, only where the whole region has room, a further piece of the same region touching its siblings —
-  then the pieces of the round grow in turns, compact around their start cell. Branches get sectors of the fan by size
-  (a radial tree on each item's strongest prerequisite), so they spread in different directions; a chain has one
-  sector and winds around the start (a serpentine), so it stays compact and round and neighbours along the chain touch.
-  A piece boxed in before it is full is placed again alone; if it can no longer touch its siblings, its whole region is.
-  `routeOrder` now follows the order in which the map was laid out (valid learning order; the line goes neighbour to
-  neighbour).
-- **Heights** (`stepRange`): topic maps as before (never below 6 px per step). Maps of regions are overviews: the tallest
-  column about a third of the map's depth (one step for all, heights in proportion), so nothing at the back hides behind
-  towers. Visibility is measured against near columns only (sorted by x), and bisected when there are many columns.
-- **Speed**: the relief is drawn in world units inside one group that is only translated and scaled while dragging.
 - **Checks** (`app-levels-check`, graphs `kette8`/`zweige8` in `testGraphs.mjs`): every region ≥ 3 columns on one
   connected area (600 and 220 columns), no cell twice; kette8 winds (≥ 180° of turning along its 8 regions), every
   region touches one it builds on, no empty pocket wider than one row inside the map's outline; zweige8's four branches
@@ -1804,7 +1749,7 @@ ARCHITECTURE.md → Keys → AI access).
 | Schema connections (step 11) | `schema.ts` (`locator`, `placeText`), the template files `templates/cogita/*.json` (since 2026-10-23; before: `schemaStarts.ts`), `fromEntry.ts` (a revision from a sermon), `ViewEmbed.tsx` (a live view inside a text or plan point); `library/BasePicker.tsx` and the cross-store lookup in `libraryStore.ts` |
 | Statements (2026-10-23) | `library/blocks.ts` (the block model, thesis, question), `library/statement.ts` (role, answers, what it is about), `cogita/statements.ts` (statement kinds, `@blocks`), `library/BlocksEditor.tsx` (in the entity editor), `library/markupView.tsx` (`StatementCard`, `StatementMarks`), the nodes in `cardPalette.ts`, the presets in `presets.ts`; old kinds in `oldInBase.ts` |
 | Quantities (step 13) | `core/quantities.ts` (kinds, units, parsing, SI); in `schema.ts` `fieldKind`, `fieldUnit`, `quantityEnvelope`; in `check.ts` `checkQuantity`; the field input in `EntityEditor.tsx`, the kind choice in `SchemaEditor.tsx`; rows in `addForm.ts`, filters in `selection.ts`; lab readouts `lab/LabFrame.tsx` `labQuantity` |
-| Views | `selection.ts` (the steps shared with revisions, the collections' rule, groups, kind axes — `Axis`, `axisValues`, `axisMembers`), `views.ts` (the view document, its list, groups, columns, matrix; view ↔ revision), `viewActions.ts` (create here, add to plan, learn), `ViewSteps.tsx` (with `AxisSettings`), `RuleEditor.tsx` and `MatrixGrid.tsx` (headings); on pages `pages/parts/view.tsx` with `viewViews.tsx` (inner views, map), and `pages/partQuery.ts` (state per module in the address) |
+| Views | `selection.ts` (the steps shared with revisions, the collections' rule, groups, kind axes — `Axis`, `axisValues`, `axisMembersOf`), `views.ts` (the view document, its list, groups, columns, matrix; view ↔ revision), `viewActions.ts` (create here, add to plan, learn), `ViewSteps.tsx` (with `AxisSettings`), `RuleEditor.tsx` and `MatrixGrid.tsx` (headings); on pages `pages/parts/view.tsx` with `viewViews.tsx` (inner views, map), and `pages/partQuery.ts` (state per module in the address) |
 | Forms | `LearnStep.tsx`; the step kind `learn` in `steps.ts` and `StepList.tsx` |
 | Service | `backend/Api/`: `Library.Cogita.cs` (versions, files, seat reading), `Cogita.cs` (batches, due, reports, the `c/` addresses), `Cogita.Session.cs`, `CogitaHub.cs` (`/cogita/hub`), `Cogita.Game.cs` (triggers, `CogitaClock`) |
 

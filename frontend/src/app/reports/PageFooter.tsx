@@ -43,4 +43,3 @@ export function PageFooter({ pageId, responsible, restricted }: {
   );
 }
 
-export default PageFooter;

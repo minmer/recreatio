@@ -55,7 +55,7 @@ export const CLOSED_FREE = 0.9;
  * die ein Körper zu mindestens SQUEEZE bedeckt und die an Festes grenzt, ist
  * fest (das Wasser darin geht hinaus wie aus jeder Zelle, die fest wird).
  */
-export const SQUEEZE = 0.5;
+const SQUEEZE = 0.5;
 /** Abstand, mit dem hinausgeschobene Punkte vor einer Seite liegen (Anteil der Zellkante). */
 const MARGIN = 0.02;
 

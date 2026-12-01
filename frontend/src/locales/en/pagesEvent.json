@@ -9,7 +9,8 @@
   },
   "list": {
     "up": "Up",
-    "down": "Down"
+    "down": "Down",
+    "oneLine": "One item per line."
   },
   "media": {
     "imageHint": "Image address. You can upload an image in the editor of the page this module stands on.",

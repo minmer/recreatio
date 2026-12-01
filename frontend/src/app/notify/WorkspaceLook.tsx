@@ -47,4 +47,3 @@ export function WorkspaceLook({ who }: { who: Who }) {
   );
 }
 
-export default WorkspaceLook;

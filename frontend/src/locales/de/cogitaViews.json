@@ -143,6 +143,7 @@
     "outlineHint": "Die Struktur zeigt auch, was unter den Einträgen liegt — füge unter „Auswahl“ den Schritt „Der Struktur folgen“ (über Felder, die die Art als Strukturverbindung markiert) oder „Einem Verweis folgen“ hinzu.",
     "aboveStep": "Über jedem Schritt",
     "nothing": "— nichts —",
+    "nothingShown": "(nichts)",
     "firstShow": "Zu Beginn",
     "readerChooses": "wie der Leser wählt (Artikel des Thomas: Text)",
     "orderTree": "Argumentation (Baum)",
@@ -471,7 +472,8 @@
     "collapse": "Text zuklappen",
     "readMore": "Weiterlesen",
     "readText": "Text lesen",
-    "hideText": "Text verbergen"
+    "hideText": "Text verbergen",
+    "items": { "one": "{count} Eintrag", "other": "{count} Einträge" }
   },
   "cards": {
     "noCard": "Die Vorlage hat keinen Schritt „Karte“.",

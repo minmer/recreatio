@@ -23,7 +23,7 @@ export function answersArea(...said: readonly unknown[]): string | null {
   return null;
 }
 
-export interface AnswersPlace {
+interface AnswersPlace {
   readonly areaId: string;
   /** Der eigene private Bereich: dort liest niemand sonst. */
   readonly own: boolean;

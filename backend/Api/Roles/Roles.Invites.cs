@@ -73,7 +73,7 @@ public static partial class Roles
     /// <summary>Was an einem Antrag auf einen Link nicht stimmt — oder <c>null</c>.</summary>
     public static string? CheckInvite(InviteRequest body)
     {
-        if (!Guid.TryParse(body.InvitationId, out _) || !Guid.TryParse(body.RoleId, out _)) return "Nieczytelna kennung.";
+        if (!Guid.TryParse(body.InvitationId, out _) || !Guid.TryParse(body.RoleId, out _)) return "Nieczytelny identyfikator.";
         if (!Base64Url.TryDecode(body.TokenSha256, out var token) || token.Length != 32) return "Odcisk linku musi mieć 32 bajty.";
         if (!Base64Url.TryDecode(body.SealedRoleKey, out var sealedKey) || sealedKey.Length is < 48 or > 8192) return "Zapieczętowane klucze linku są nieczytelne.";
         if ((body.Label?.Length ?? 0) > 200) return "Opis linku: najwyżej 200 znaków.";
@@ -106,18 +106,20 @@ public static partial class Roles
         var roleId = Guid.Parse(body.RoleId!);
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var led = await LedAsync(connection, who.Value.AccountId, ctx.RequestAborted);
-        if (!led.Contains(roleId))
+
+        /* Wie LedAsync — aber der Graph wird nur einmal geladen: unten braucht es seine Kanten noch einmal. */
+        var person = await PersonRoleAsync(connection, null, who.Value.AccountId, ctx.RequestAborted);
+        var (_, edges) = await GraphAsync(connection, null, ctx.RequestAborted);
+        var led = person is null ? [] : RoleGraph.Reachable(person.Value, Held(edges));
+        if (person is null || !led.Contains(roleId))
         {
             await Fail(ctx, StatusCodes.Status403Forbidden, "Link może dawać tylko rolę, którą prowadzisz.");
             return;
         }
 
         /* Wer ihn anlegt — die Person, die die Linkrolle hält (die erste, die sie erreicht). */
-        var person = await PersonRoleAsync(connection, null, who.Value.AccountId, ctx.RequestAborted);
-        var (_, edges) = await GraphAsync(connection, null, ctx.RequestAborted);
         var creator = edges.Where(e => e.To == roleId && e.Kind == HoldsEdge && led.Contains(e.From)).Select(e => e.From).FirstOrDefault();
-        if (creator == Guid.Empty) creator = person!.Value;
+        if (creator == Guid.Empty) creator = person.Value;
 
         await using var insert = new SqlCommand("""
             INSERT INTO app.invitation
@@ -195,8 +197,6 @@ public static partial class Roles
             });
         }
         return list;
-
-        static int Rank(string c) => c switch { "admin" => 3, "write" => 2, "read" => 1, _ => 0 };
     }
 
     /// <summary>0091 — die Rollen, die eine (Link-)Rolle unmittelbar hält: das, was der Link gibt.</summary>

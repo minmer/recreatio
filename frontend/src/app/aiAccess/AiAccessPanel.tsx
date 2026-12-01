@@ -14,14 +14,14 @@ import type { Ring } from '../core/keys';
 
 import { WorkspaceError } from '../core/session';
 import { libraryKindOf, loadLibraries, openLibraries, type LibraryKind } from '../library/library';
-import { appLang, hasKey, localeOf, t as tApp, useT, type T } from '../core/i18n';
-import { viewPath } from '../routes';
+import { hasKey, useT, type T } from '../core/i18n';
 import { ask } from '../ui/dialogs';
 import { Loading } from '../ui/Loading';
 import {
   aiLinkOf, createAiAccess, deleteAiAccess, extendAiAccess, failedWords, forgetAiWatch, loadAiAccess, mcpUrl, refreshAiAccess, setAiParts,
   type AiAccessList, type AiAccessRow, type AiPart
 } from './aiAccess';
+import { day, ManageLink, said } from './aiView';
 
 /* Der Name eines Teils: `aiAccess.part.<kind>`; die Dauer: `aiAccess.panel.days.d<n>`, sonst „n Tage". */
 const PART_ORDER: Readonly<Record<LibraryKind, number>> = { books: 0, writing: 1, knowledge: 2, liturgy: 3 };
@@ -32,9 +32,6 @@ interface Container {
   readonly kind: LibraryKind;
   readonly name: string;
 }
-
-const day = (iso: string): string => new Date(iso).toLocaleDateString(localeOf(appLang()), { day: 'numeric', month: 'short', year: 'numeric' });
-const said = (e: unknown): string => (e instanceof WorkspaceError || e instanceof Error) && e.message !== '' ? e.message : tApp('common.failed');
 
 /** 2026-11-23 — der Stand und, was gerade geschieht („Prywatny księgozbiór: wysyłam fragmenty 120/480"). */
 const withDetail = (head: string, detail?: string): string => (detail === undefined || detail === '' ? head : `${head} — ${detail}`);
@@ -129,7 +126,7 @@ export function AiAccessPanel({ area, ring }: { area: AreaRow; ring: Ring | null
         {t('aiAccess.panel.mcpBefore')} <code>{mcpUrl()}</code> {t('aiAccess.panel.mcpAfter')}
       </p>
       {/* 0138 — einen Bereich einer schon bestehenden Verbindung hinzufügen: ohne neue Anmeldung, auf der Seite der Verbindungen. */}
-      <ManageLink />
+      <ManageLink hint={t('aiAccess.manageHint')} manage={t('aiAccess.manage')} />
 
       {list === null ? (
         unavailable ? <p className="wk-empty">{t('aiAccess.panel.unavailable')}</p> : error === null ? <Loading lines={2} /> : null
@@ -390,10 +387,5 @@ function PartsForm({ containers, chosen, whole: wholeAtStart = false, busy, labe
   );
 }
 
-/** 0138 — zur Seite der MCP-Verbindungen (im Konto), wo Bereiche ohne neue Anmeldung dazukommen. */
-function ManageLink() {
-  const t = useT();
-  return <p className="wk-hint">{t('aiAccess.manageHint')} <a href={viewPath('account', 'dostep-ai')}>{t('aiAccess.manage')}</a></p>;
-}
 
 export default AiAccessPanel;

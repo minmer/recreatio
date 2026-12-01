@@ -47,7 +47,11 @@ public static partial class Calendar
     /// <summary>Ohne Deckel bestellte ein Aufruf mit `from=2020&amp;to=2100` hunderttausend Vorkommen.</summary>
     public static readonly TimeSpan MaxWindow = TimeSpan.FromDays(400);
 
+    /// <summary>Schritte je Abfrage ab dem Fenster (ein Schritt ist bei „wöchentlich" ein Tag): weit mehr als <see cref="MaxWindow"/>.</summary>
     private const int MaxOccurrences = 2000;
+
+    /// <summary>Eine Reihe mit Anzahl wird von ihrem Anfang an gezählt — höchstens so viele Schritte (hundert Jahre in Tagen).</summary>
+    private const int MaxCountedSteps = 36600;
 
     /// <summary>
     /// Die Arten eines Eintrags — wie `ck_item_kind` (0079: dazu `devotion`, das Nabożeństwo).
@@ -133,7 +137,7 @@ public static partial class Calendar
 
         if (!Guid.TryParse(body.AreaId, out var areaId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator obszaru.");
             return;
         }
 
@@ -306,7 +310,7 @@ public static partial class Calendar
         await ctx.Response.WriteAsJsonAsync(new { calendars });
     }
 
-/* -- Gemeinsames -------------------------------------------------------- */
+    /* -- Gemeinsames -------------------------------------------------------- */
 
     /* `internal`: die Buchungen (`Bookings`) pruefen ein Vorkommen gegen DIESELBEN
        Ausnahmen — eine zweite Fassung liefe auseinander, und dann liesse sich ein

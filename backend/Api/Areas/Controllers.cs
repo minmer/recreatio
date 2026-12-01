@@ -96,7 +96,7 @@ public static partial class Controllers
 
     /// <summary>Der Datensatz, der für einen Bereich gilt — jetzt oder zu <paramref name="at"/>.</summary>
     internal static async Task<Info?> OfAreaAsync(
-        SqlConnection connection, Guid areaId, CancellationToken ct, DateTimeOffset? at = null, SqlTransaction? tx = null)
+        SqlConnection connection, Guid areaId, CancellationToken ct, DateTimeOffset? at = null)
     {
         await using var cmd = new SqlCommand(ChainSql + """
             SELECT TOP 1 ch.id, x.id, d.id, d.home_area_id,
@@ -110,7 +110,7 @@ public static partial class Controllers
                           ORDER BY vv.version DESC) v
             ORDER BY ch.depth
             OPTION (MAXRECURSION 20);
-            """, connection, tx);
+            """, connection);
         cmd.Parameters.AddWithValue("@area", areaId);
         cmd.Parameters.AddWithValue("@at", at ?? DateTimeOffset.UtcNow);
 
@@ -138,9 +138,9 @@ public static partial class Controllers
     };
 
     /// <summary>Der Name eines Bereichs (Klartext, 0019) — oder <c>null</c>.</summary>
-    internal static async Task<string?> AreaNameAsync(SqlConnection connection, Guid areaId, CancellationToken ct, SqlTransaction? tx = null)
+    internal static async Task<string?> AreaNameAsync(SqlConnection connection, Guid areaId, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT name FROM app.area WHERE id = @id;", connection, tx);
+        await using var cmd = new SqlCommand("SELECT name FROM app.area WHERE id = @id;", connection);
         cmd.Parameters.AddWithValue("@id", areaId);
         return await cmd.ExecuteScalarAsync(ct) as string;
     }

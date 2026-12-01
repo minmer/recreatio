@@ -26,7 +26,7 @@ export const attemptsText = (a: Attempts, t: T): string => t(ATTEMPT_KEY[a]);
 const rulesFor = (n: number, had: readonly LevelRule[]): LevelRule[] => defaultRules(n).map((d, i) => had[i] ?? d);
 
 /** Wie viele Stufen, und je Stufe ihre Regel. */
-export function LevelsEditor({ levels, rules, onChange, disabled = false, t }: {
+function LevelsEditor({ levels, rules, onChange, disabled = false, t }: {
   levels: number;
   rules: readonly LevelRule[];
   onChange: (next: { readonly levels: number; readonly rules: readonly LevelRule[] }) => void;

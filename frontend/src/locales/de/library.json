@@ -129,7 +129,8 @@
     "longThesis": "These länger als {n} Zeichen",
     "selfEmbed": "[die Aussage bettet sich selbst ein]",
     "notes": "Fußnoten",
-    "back": "Zurück zum Text"
+    "back": "Zurück zum Text",
+    "notQuote": "„{key}“ ist kein Zitat, keine Aussage (Text in Blöcken) und keine Ansicht."
   },
   "doc": {
     "template": "Kartenvorlage",
@@ -385,7 +386,11 @@
     "saved": "Gespeichert."
   },
   "map": {
-    "noField": "{from} verweist nicht auf: {to}. (Ein Zitat im Text fügst du im Inhalt ein: [@{key}].)"
+    "noField": "{from} verweist nicht auf: {to}. (Ein Zitat im Text fügst du im Inhalt ein: [@{key}].)",
+    "outline": "im Umriss",
+    "citesPlan": "zitiert (Plan)",
+    "cites": "zitiert",
+    "hint": "Zieh eine Linie, um einen Verweis zu setzen (Zitat → Quelle, Quelle → Autor, Text → Projekt, Vortrag → Text). Markiere eine Linie und drücke Entf, um sie zu entfernen. Graue Linien („zitiert“, „im Umriss“) stammen aus den Texten. Doppelklick öffnet den Eintrag."
   },
   "old": {
     "title": "Alte Einträge ({n})",

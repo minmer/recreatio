@@ -267,7 +267,7 @@ export function houseOrder(a: string, b: string): number {
 type Named = Pick<Address, 'postcode' | 'post' | 'locality' | 'district' | 'street'>;
 
 /** Die Teile in ihrer Schreibweise — ohne das Verzeichnis zu fragen. */
-export const tidyParts = (a: Address): Address => ({
+const tidyParts = (a: Address): Address => ({
   postcode: display('postcode', a.postcode), post: display('post', a.post), locality: display('locality', a.locality),
   district: display('district', a.district), street: display('street', a.street), house: display('house', a.house), unit: display('unit', a.unit)
 });
@@ -277,11 +277,11 @@ export const tidyParts = (a: Address): Address => ({
  * Nur Teile, keine Hausnummern. `register`: was fehlt, kommt hinein — das darf
  * nur, wer angemeldet ist; sonst wird nur nachgeschlagen.
  */
-export const canonicalParts = (addresses: readonly Named[], register = false): Promise<{ addresses: readonly Named[] }> =>
+const canonicalParts = (addresses: readonly Named[], register = false): Promise<{ addresses: readonly Named[] }> =>
   call('/addresses/normalize', { method: 'POST', body: JSON.stringify({ addresses, register }) });
 
 /** Eine Adresse vorher und nachher — `doubt`: der Zerleger war sich nicht sicher, also nicht ohne Blick übernehmen. */
-export interface Tidied {
+interface Tidied {
   readonly line: string;
   readonly tidy: string;
   readonly doubt: boolean;
@@ -348,10 +348,10 @@ export interface PartRow {
 }
 
 /** Vorschläge — ohne Konto; Namen, keine Menschen. */
-export const suggestParts = (kind: PartKind, q: string, parent?: string | null): Promise<{ parts: readonly PartRow[] }> =>
-  call(`/addresses/parts?kind=${kind}&q=${encodeURIComponent(q)}${parent ? `&parent=${encodeURIComponent(parent)}` : ''}&limit=10`);
+export const suggestParts = (kind: PartKind, q: string): Promise<{ parts: readonly PartRow[] }> =>
+  call(`/addresses/parts?kind=${kind}&q=${encodeURIComponent(q)}&limit=10`);
 
-export interface PlaceRow {
+interface PlaceRow {
   readonly placeId: string;
   readonly postcodeId: string | null;
   readonly postId: string | null;
@@ -365,7 +365,7 @@ export interface PlaceRow {
   readonly deleted: boolean;
 }
 
-export interface HouseholdRow {
+interface HouseholdRow {
   readonly householdId: string;
   readonly placeId: string | null;
   readonly epoch: number;
@@ -375,7 +375,7 @@ export interface HouseholdRow {
   readonly deleted: boolean;
 }
 
-export interface Registry {
+interface Registry {
   readonly areaId: string;
   readonly asOf: string;
   readonly mayWrite: boolean;
@@ -384,8 +384,8 @@ export interface Registry {
   readonly households: readonly HouseholdRow[];
 }
 
-export const loadRegistry = (areaId: string, since?: string): Promise<Registry> =>
-  call(`/workspace/area/${encodeURIComponent(areaId)}/addresses${since === undefined ? '' : `?since=${encodeURIComponent(since)}`}`);
+export const loadRegistry = (areaId: string): Promise<Registry> =>
+  call(`/workspace/area/${encodeURIComponent(areaId)}/addresses`);
 
 export const savePlaces = (areaId: string, places: readonly (Address & { placeId?: string })[]): Promise<{ places: readonly { placeId: string; key: string; merged: boolean }[] }> =>
   call(`/workspace/area/${encodeURIComponent(areaId)}/addresses`, {
@@ -407,7 +407,7 @@ export const VISIT_LABEL: Record<VisitStatus, string> = texts({
   absent: 'registry.visit.absent'
 });
 
-export interface Visit {
+interface Visit {
   readonly status: VisitStatus;
   readonly date?: string;
   readonly priest?: string;
@@ -470,16 +470,23 @@ export function readHousehold(value: unknown): HouseholdDoc {
 
 export async function openHouseholds(ring: Ring, areaId: string, rows: readonly HouseholdRow[]): Promise<Household[]> {
   const keys = await areaKeys(ring, areaId);
-  const out: Household[] = [];
-  for (const row of rows) {
-    if (row.deleted || row.docSealed === null) continue;
-    const key = keys.get(row.epoch);
-    let doc = EMPTY_HOUSEHOLD;
-    if (key !== undefined) {
-      try { doc = readHousehold(JSON.parse(await openText(key, householdAad(row.householdId), fromBase64Url(row.docSealed)))); } catch { /* unlesbar: leer */ }
-    }
-    out.push({ ...doc, householdId: row.householdId, placeId: row.placeId, version: row.version });
+  /* Eine Gemeinde hat tausende Haushalte: die Dokumente werden zugleich geöffnet, die Reihenfolge bleibt die der Zeilen. */
+  return Promise.all(rows.flatMap((row) => (row.deleted || row.docSealed === null ? [] : [openHousehold(keys, row, row.docSealed)])));
+}
+
+async function openHousehold(keys: Awaited<ReturnType<typeof areaKeys>>, row: HouseholdRow, docSealed: string): Promise<Household> {
+  const key = keys.get(row.epoch);
+  let doc = EMPTY_HOUSEHOLD;
+  if (key !== undefined) {
+    try { doc = readHousehold(JSON.parse(await openText(key, householdAad(row.householdId), fromBase64Url(docSealed)))); } catch { /* unlesbar: leer */ }
   }
+  return { ...doc, householdId: row.householdId, placeId: row.placeId, version: row.version };
+}
+
+/** Die Haushalte nach ihrem Ort — Haushalte ohne Ort gibt es hier nicht. */
+export function householdByPlace(households: readonly Household[]): Map<string, Household> {
+  const out = new Map<string, Household>();
+  for (const h of households) if (h.placeId !== null) out.set(h.placeId, h);
   return out;
 }
 
@@ -491,11 +498,10 @@ export async function saveHousehold(
   if (newest === null) throw new WorkspaceError(t('registry.noAreaKey'));
   const id = existing?.householdId ?? newId();
   const sealed = await sealText(newest.key, householdAad(id), JSON.stringify(readHousehold(doc)));
-  const done = await call<{ householdId: string; version: number }>(`/workspace/household/${encodeURIComponent(id)}`, {
+  return call<{ householdId: string; version: number }>(`/workspace/household/${encodeURIComponent(id)}`, {
     method: 'PUT',
     body: JSON.stringify({ areaId, placeId, epoch: newest.epoch, docSealed: toBase64Url(sealed), version: existing?.version ?? null })
   });
-  return done;
 }
 
 export const deleteHousehold = (householdId: string): Promise<{ deleted: boolean }> =>

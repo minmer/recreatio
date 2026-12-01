@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Kernel;
 using Microsoft.Data.SqlClient;
 
@@ -298,12 +296,7 @@ public static partial class Bookings
              * jeder andere, der in diesem Baum etwas nimmt — und zaehlt danach
              * mit, was hier geschrieben wurde.
              */
-            await using (var hold = new SqlCommand(
-                "SELECT id FROM app.resource WITH (UPDLOCK, HOLDLOCK) WHERE id = @root;", connection, tx))
-            {
-                hold.Parameters.AddWithValue("@root", tree.Root);
-                await hold.ExecuteScalarAsync(ctx.RequestAborted);
-            }
+            await LockTreeAsync(connection, tx, tree.Root, ctx.RequestAborted);
 
             /* Eine genannte Gruppe muss DIESEM Menschen gehoeren. */
             if (group is not null)

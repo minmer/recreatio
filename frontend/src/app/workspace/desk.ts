@@ -77,7 +77,7 @@ export interface PageCard {
  * `area` — nur mit Zugang, für einen Bereich, den es liest (die Seite der
  * Animatoren); `seat` — die Seite seines eigenen Links (der Kandydat mit Konto).
  */
-export interface OpenPageCard {
+interface OpenPageCard {
   readonly path: string;
   readonly title: string | null;
   readonly why: 'area' | 'seat';
@@ -141,7 +141,7 @@ export async function loadDesk(): Promise<Desk> {
  * gefunden würde es erst auf dem Bild. Wer die ganze Zeile braucht, lädt den
  * Arbeitsplatz neu — dort kommt sie vollständig.
  */
-export interface Claimed {
+interface Claimed {
   readonly path: string;
   readonly roleId: string;
   readonly claimedAt: string;

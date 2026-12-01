@@ -33,7 +33,6 @@
     "pillarSays": "{pct} % of the full width",
     "mayChange": "Learners may change this for themselves",
     "save": "Save",
-    "saved": "Saved",
     "clear": "Back to the default (no levels)",
     "recommended": "Use the recommendation: 2 levels (75 %, then 90 % with one correction; paths open at level 1)",
     "recommendedSays": "The recommended setting for every knowledge world — new bases start with it.",
@@ -42,10 +41,6 @@
       "other": "With this setting {count} cards leave the regular reviews until their places are conquered."
     },
     "leavingNone": "With this setting no card leaves the reviews.",
-    "leavingYou": {
-      "one": "For you: {count} card.",
-      "other": "For you: {count} cards."
-    },
     "fromArea": "set by the course",
     "fromDefault": "default",
     "own": "My world map",
@@ -63,29 +58,17 @@
   },
   "run": {
     "title": "Run · {name}",
-    "forLevel": "Run for level {level}",
     "rule": "{pct} % · {attempts}",
-    "intro": {
-      "one": "{count} card in random order. A wrong answer comes back at the end until it is right. All right the first time: every level at once.",
-      "other": "{count} cards in random order. A wrong answer comes back at the end until it is right. All right the first time: every level at once."
-    },
     "start": "Start the run",
     "of": "Card {n} of {all}",
     "again": "Once more",
-    "result": "{first} of {all} right the first time, {after} after one correction",
-    "reached": "Level {level} reached",
-    "notReached": "Level {level} not reached this time — {pct} % needed",
-    "conquered": "Place conquered",
     "close": "Back",
     "serverOld": "Runs will be possible once the server is updated.",
     "locked": "First let every card appear once and conquer the places before this one.",
     "saving": "Saving the run…",
     "perfect": "Masterly",
-    "perfectSays": "every card right the first time. The highest award.",
-    "reachedMany": "Levels {from}–{level} reached at once",
     "restart": "Start over",
     "restartSays": "Made a mistake? You can start the run over — to conquer it without a single slip.",
-    "tryAgain": "Run again",
     "lostTitle": "This run can no longer reach a higher level",
     "lostLevel": "Level {level} needs {pct} % ({attempts}). In this run {failed} cards have already gone wrong, and {allowed} were allowed.",
     "lostStar": "The star (\"Masterly\") needs every card right the first time — this run already had a mistake.",
@@ -99,11 +82,7 @@
       "one": "World map with {count} place",
       "other": "World map with {count} places"
     },
-    "zoomIn": "Zoom in",
-    "zoomOut": "Zoom out",
     "whole": "Whole world",
-    "rotate": "Turn",
-    "tilt": "Tilt",
     "height": "Height {pct} %",
     "cardsToGo": {
       "one": "{count} card to go",
@@ -112,32 +91,16 @@
     "conquered": "Conquered",
     "conqueredNow": "Conquered: {names}",
     "noRoute": "No path leads here from the start yet",
-    "fromHome": "On the way:",
-    "sections": {
-      "one": "{count} stage",
-      "other": "{count} stages"
-    },
-    "fresh": {
-      "one": "{count} new card for the entry",
-      "other": "{count} new cards for the entry"
-    },
-    "review": {
-      "one": "{count} to review",
-      "other": "{count} to review"
-    },
     "empty": "No places yet: a place is a topic that questions name in „about”.",
     "computing": "Laying out the map…",
     "relay": "Re-lay the whole map",
     "places": "All places ({count})",
-    "leadHint": "Double-click: take me there",
-    "turnHint": "Ctrl + drag: turn and tilt · two fingers: turn, zoom, tilt",
     "fullOn": "Full screen",
     "fullOff": "Close full screen",
     "fullMap": "Map",
     "fullPath": "Path",
     "fullPoints": "Points",
     "fullRun": "Slide / questions",
-    "fullNext": "Next",
     "pageOn": "Full page",
     "fullSays": "The whole screen — Esc goes back to the full page",
     "pageSays": "The map fills the browser window; Esc closes it",
@@ -162,10 +125,6 @@
     "reqOpen": {
       "one": "{count} open now",
       "other": "{count} open now"
-    },
-    "reqDone": {
-      "one": "{count} conquered",
-      "other": "{count} conquered"
     },
     "trail": "Back along the way",
     "trailClose": "Close the way back",
@@ -203,13 +162,8 @@
       "orange": "review due"
     },
     "review": "Review",
-    "roads": {
-      "one": "1 road leads on",
-      "other": "{count} roads lead on"
-    },
     "reviewN": "Review ({count})",
     "conquer": "Conquer",
-    "startRun": "Start run for level {level}",
     "conquerFirst": "Conquer first",
     "orderTotal": {
       "one": "{count} card in total",
@@ -225,7 +179,6 @@
     "openNow": "open now",
     "needs": "needs: {what}",
     "learnDirectlyN": "Learn directly ({count})",
-    "learnN": "Learn ({count})",
     "linesHere": "Paths here",
     "station": "Junction",
     "noLines": "No path leads through here — learn its cards directly.",
@@ -257,7 +210,6 @@
     "backToMap": "Back to the map",
     "mapShort": "Map",
     "nothing": "Nothing to learn here right now.",
-    "next": "Your next step",
     "more": "More about this place",
     "conquerStart": "This path starts at {name}: conquer that tower first.",
     "showPlace": "Show",
@@ -265,7 +217,6 @@
     "reachStart": "This path starts at {name}: reach level {level} of that tower first.",
     "towerFirstLevel": "reach level {level} of the start tower first",
     "prepareN": "First review what I don't know ({count})",
-    "prepareSays": "Only the cards that do not stick yet — a good preparation before the run.",
     "conquerSays": "Answer all {count} cards — this conquers the tower",
     "requiresFirst": {
       "one": "First conquer {count} tower:",
@@ -280,15 +231,6 @@
     "conquerUnseen": {
       "one": "All {all} cards are asked — {count} of them was never asked to you.",
       "other": "All {all} cards are asked — {count} of them were never asked to you."
-    },
-    "exploreFirst": "Explore the way first",
-    "exploreSays": {
-      "one": "A story explains {count} card you have not met yet.",
-      "other": "A story explains {count} cards you have not met yet."
-    },
-    "noStory": {
-      "one": "{count} card is explained by no story — it is learned directly.",
-      "other": "{count} cards are explained by no story — they are learned directly."
     },
     "questionsN": {
       "one": "{count} question",
@@ -436,19 +378,12 @@
     "run": "Run finished",
     "story": "Story read",
     "cards": "Round finished",
-    "answers": "answers",
     "right": "right",
     "steps": "steps read",
-    "met": "new cards",
     "known": "now known",
     "levels": "levels",
     "points": "points",
-    "time": "time {time}",
     "showWay": "Show the way",
-    "parts": {
-      "one": "{count} part of the way done",
-      "other": "{count} parts of the way done"
-    },
     "cheer": {
       "top": "Excellent!",
       "good": "Well done!",
@@ -553,7 +488,6 @@
     "stay": "Keep it as a part of the page"
   },
   "paths": {
-    "homeTitle": "What do you want to find out?",
     "hereTitle": "Questions here",
     "status": {
       "new": "not started",

@@ -6,6 +6,7 @@ import type { PointExpected, TextRule } from './check';
 import type { InteractiveSpec } from './interactive';
 import type { ReadingSpec } from './reading/readingSpec';
 import type { DatePrecision, Entity, Lookup, MediaRef, ValueState } from './schema';
+import { isObject } from '../core/jsonKit';
 
 /* -- Was auf den Leitungen fliesst ------------------------------------------------- */
 
@@ -265,9 +266,10 @@ export const cardKey = (question: string, direction: string): string => (directi
 
 /* -- Bausteine --------------------------------------------------------------------- */
 
-export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-
 export const str = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
+
+/** Ein Text, höchstens `n` Zeichen lang — gekürzt mit „…" am Ende. */
+export const clip = (text: string, n: number): string => (text.length <= n ? text : `${text.slice(0, n - 1)}…`); // i18n-ignore
 
 export const num = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 

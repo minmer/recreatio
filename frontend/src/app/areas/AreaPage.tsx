@@ -37,20 +37,6 @@ const AiAccessPanel = later(() => import('../aiAccess/AiAccessPanel').then((m) =
 /* 0133 — der ganze Bereich als JSON (für eine KI): auch für einen Bereich, der noch keinen Rodzaj hat. */
 const AreaJsonPanel = later(() => import('./AreaJsonPanel').then((m) => m.AreaJsonPanel));
 
-/** Welcher Abschnitt offen ist. Einer ist es immer. */
-
-/**
- * Ein Bereich mit allem, was an ihm hängt — aber jeweils nur EIN Abschnitt.
- *
- * <b>Warum nicht alles untereinander.</b> Die drei Abschnitte beantworten drei
- * verschiedene Fragen, und wer eine davon stellt, stellt die anderen gerade
- * nicht.
- *
- * <b>Und einer steht offen.</b> Vorher war beim Ankommen keiner offen, und die
- * Seite zeigte einen Namen, vier Angaben und drei Knöpfe — man musste erst
- * etwas tun, um überhaupt etwas zu sehen. „Wer ist hier" ist die Frage, mit der
- * fast jeder kommt.
- */
 /** 2026-10-22 — bis wann eine Mitgliedschaft gilt; erneuert wird von selbst, ein Jahr vorher. */
 function Until({ iso }: { iso: string | null }) {
   const t = useT();
@@ -64,6 +50,18 @@ function Until({ iso }: { iso: string | null }) {
   );
 }
 
+/**
+ * Ein Bereich mit allem, was an ihm hängt — aber jeweils nur EIN Abschnitt.
+ *
+ * <b>Warum nicht alles untereinander.</b> Die drei Abschnitte beantworten drei
+ * verschiedene Fragen, und wer eine davon stellt, stellt die anderen gerade
+ * nicht.
+ *
+ * <b>Und einer steht offen.</b> Vorher war beim Ankommen keiner offen, und die
+ * Seite zeigte einen Namen, vier Angaben und drei Knöpfe — man musste erst
+ * etwas tun, um überhaupt etwas zu sehen. „Wer ist hier" ist die Frage, mit der
+ * fast jeder kommt.
+ */
 export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy, onAct }: {
   who: Who;
   desk: Desk;
@@ -189,7 +187,7 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
       }
 
       if (!dropped) setNames(read);
-    })();
+    })().catch(() => undefined); // Ohne lesbare Namen bleibt die Kennung.
 
     return () => { dropped = true; };
   }, [tab, area.areaId, ring, graph]);

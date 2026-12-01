@@ -73,7 +73,7 @@
 
 /* Die Leiste: ‹ Dziś ›, wo man ist, die Ansichten, der Kalender. */
 .wk-mass-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
-.wk-mass-nav { display: inline-flex; border: 1px solid var(--wk-line); border-radius: 4px; overflow: hidden; }
+.wk-mass-nav { display: inline-flex; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-xs); overflow: hidden; }
 .wk-mass-nav button {
   font: inherit;
   font-size: var(--wk-text-sm);
@@ -101,7 +101,7 @@
   font-size: var(--wk-text-sm);
   padding: 0.25rem 0.75rem;
   border: 1px solid var(--wk-line);
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   background: var(--wk-surface);
   color: var(--wk-ink);
   cursor: pointer;
@@ -112,7 +112,9 @@
 .wk-mass-pop { max-width: 17rem; }
 .wk-mass-body { min-width: 0; display: grid; gap: 0.5rem; }
 .wk-mass-body.is-loading { opacity: 0.55; transition: opacity 0.2s; }
-@media (prefers-reduced-motion: reduce) { .wk-mass-body.is-loading { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .wk-mass-body.is-loading { transition: none; }
+}
 
 /* Der Tag: die Woche als Leiste, darunter die Messen — breit in Spalten. */
 .wk-mass-weekstrip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; }
@@ -123,7 +125,7 @@
   padding: 0.25rem 0;
   font: inherit;
   border: 1px solid var(--wk-line);
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   background: var(--wk-surface);
   color: var(--wk-ink);
   cursor: pointer;
@@ -153,7 +155,7 @@
   font: inherit;
   text-align: left;
   border: 1px solid var(--wk-line);
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   background: var(--wk-surface);
   color: var(--wk-ink);
   cursor: pointer;
@@ -188,7 +190,7 @@
   width: 2rem;
   height: 2rem;
   border: 1px solid var(--wk-line);
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   background: var(--wk-surface);
   color: var(--wk-ink);
   cursor: pointer;
@@ -203,7 +205,7 @@
   font-variant-numeric: tabular-nums;
   aspect-ratio: 1;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   background: none;
   color: var(--wk-ink);
   cursor: pointer;
@@ -263,8 +265,7 @@
 /* Uhrzeiten hintereinander: vorbei blass, die nächste betont, abgesagt durchgestrichen. */
 .wk-mass-strip { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; }
 .wk-mass-hours { margin: 0; font-variant-numeric: tabular-nums; }
-.wk-mass-sep { color: var(--wk-muted); }
-.wk-mass-t.is-past { color: var(--wk-muted); }
+.wk-mass-sep, .wk-mass-t.is-past { color: var(--wk-muted); }
 .wk-mass-t.is-next { font-weight: 700; color: var(--wk-accent); }
 .wk-mass-t.is-cancelled { color: var(--wk-muted); text-decoration: line-through; }
 
@@ -279,7 +280,7 @@
   gap: 0.25rem;
   padding: 0.5rem 0.75rem;
   border-left: 3px solid var(--wk-accent);
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 var(--wk-radius-xs) var(--wk-radius-xs) 0;
   background: var(--wk-soft);
 }
 .wk-mass-then { display: grid; gap: 0.25rem; margin-top: 0.25rem; }
@@ -290,7 +291,7 @@
 .wk-mass-after { margin: 0.25rem 0 0; padding-top: 0.5rem; border-top: 1px solid var(--wk-line); font-variant-numeric: tabular-nums; }
 
 /* Eine Messe im Tag: die nächste markiert, vorbei blass, abgesagt gestrichen, Beichte leise. */
-.wk-mass-row { padding: 0.125rem 0.375rem 0.125rem 0; border-radius: 4px; }
+.wk-mass-row { padding: 0.125rem 0.375rem 0.125rem 0; border-radius: var(--wk-radius-xs); }
 .wk-mass-row.is-next { background: var(--wk-soft); box-shadow: inset 3px 0 0 var(--wk-accent); }
 .wk-mass-row.is-past { color: var(--wk-muted); }
 .wk-mass-row.is-cancelled .wk-mass-hour { text-decoration: line-through; color: var(--wk-muted); }
@@ -327,7 +328,7 @@
 .wk-mo-keys kbd {
   font: inherit;
   border: 1px solid var(--wk-line, rgba(0, 0, 0, 0.18));
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   padding: 0 0.25rem;
 }
 .wk-card-unknown { margin: 0; font-size: var(--wk-text-sm); color: var(--wk-muted); }
@@ -352,13 +353,11 @@
    hat, soll auch getrennt dastehen. */
 .wk-page-lead { white-space: pre-line; }
 
-.wk-page-form { margin-top: 1rem; max-width: 34rem; }
-
 .wk-field textarea {
   font: inherit;
   padding: 0.5rem 0.5rem;
   border: 1px solid var(--wk-line);
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   background: var(--wk-surface);
   color: var(--wk-ink);
   resize: vertical;
@@ -370,7 +369,7 @@
   font: inherit;
   padding: 0.5rem 0.5rem;
   border: 1px solid var(--wk-line);
-  border-radius: 4px;
+  border-radius: var(--wk-radius-xs);
   background: var(--wk-surface);
   color: var(--wk-ink);
 }

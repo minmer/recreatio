@@ -350,7 +350,6 @@ public static partial class AiAccess
         return found.Count > 0 || terms.Count == 1 ? (found, true) : (Rank(false), false);
     }
 
-    /// <summary>Ein Wort im gefalteten Text: kurze (1–2 Zeichen) nur als ganzes Wort, längere auch als Teil.</summary>
     /// <summary>
     /// Kommt der Begriff vor? Kurze Wörter nur als ganze Wörter („j" nicht in „jan"); 2026-11-01 — ein Zeichen ohne
     /// Buchstaben und Ziffern (∑, ≤, ∫) überall: in einem Wzór hängt an ihm, was folgt (∑ⱼ).
@@ -926,13 +925,13 @@ public static partial class AiAccess
         return output.ToArray();
     }
 
-    /// <summary>
-    /// DEN LINK EINLÖSEN — <c>null</c>: die Antwort ist schon gegeben (404, 429).
-    /// Der Schlüssel aus dem Link und C leben nur in dieser Methode.
-    /// </summary>
     /// <summary>Warum ein Link nichts öffnete.</summary>
     internal enum LinkProblem { None, Gone, TooManyMisses, TooManyRequests }
 
+    /// <summary>
+    /// DEN LINK EINLÖSEN — <c>null</c>: die Antwort ist schon gegeben (404, 429).
+    /// Der Schlüssel aus dem Link und C leben nur in <see cref="OpenLinkAsync"/>.
+    /// </summary>
     private static async Task<Opened?> OpenAsync(HttpContext ctx, Db db, string token)
     {
         var ip = ctx.Connection.RemoteIpAddress?.ToString() ?? "?";
@@ -959,7 +958,7 @@ public static partial class AiAccess
 
     /// <summary>
     /// Gilt dieser Link gerade (fertig, nicht abgelaufen, sein Urheber prowadzi den Bereich)? Ohne
-    /// etwas zu öffnen — für die Anmeldung am MCP. Zählt Fehlversuche wie das Öffnen.
+    /// etwas zu öffnen — für die Anmeldung am MCP. Zählt (anders als das Öffnen) keine Fehlversuche.
     /// </summary>
     internal static async Task<bool> LinkWorksAsync(Db db, string token, CancellationToken ct)
     {

@@ -28,7 +28,7 @@ fn thetaAt(c: u32, n: u32) -> f32 {
 }`;
 
 /** Arbeitsgruppe der Teilchenkerne (indirekt aufgerufen: pargs). */
-export const WG_P = 128;
+const WG_P = 128;
 const WG = 128;
 
 const MAIN = '@compute @workgroup_size(WG) fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invocation_id) lid3: vec3<u32>, @builtin(workgroup_id) wid3: vec3<u32>)';
@@ -61,7 +61,7 @@ fn wmax(v: f32, lid: u32) -> f32 {
 `;
 
 /** Gespiegelte Knoten der u- und v-Flächen (wie Liquid.mirrorU/mirrorV): (i, j, Vorzeichen). */
-export const MIRROR = `
+const MIRROR = `
 fn mirrorU(iIn: i32, jIn: i32) -> vec3<i32> {
   var i = iIn;
   var j = jIn;

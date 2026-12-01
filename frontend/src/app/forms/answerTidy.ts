@@ -24,7 +24,7 @@ import { fromBase64Url } from '../core/crypto';
 import { t } from '../core/i18n';
 import { WorkspaceError } from '../core/session';
 
-export type TidyKind = 'phone' | 'address';
+type TidyKind = 'phone' | 'address';
 
 /** Eine Antwort, die anders dastünde. `doubt`: nicht ohne Blick übernehmen (der Zerleger war unsicher). */
 export interface Crooked {

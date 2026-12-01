@@ -28,10 +28,8 @@ import { viewPath } from '../routes';
 import { Loading } from '../ui/Loading';
 import { areasNow } from '../workspace/viewData';
 import { createArea, joinArea, loadMembers } from './area';
-import {
-  failure, Fix, MainPageTool, roleFor, RolesTool, Tool,
-  type Ctx, type Held, type RoleDef, type RoleSeen
-} from './AreaKindPanel';
+import { Fix, MainPageTool, RolesTool } from './AreaKindPanel';
+import { failure, roleFor, Tool, type Ctx, type Held, type RoleDef, type RoleSeen } from './kindBase';
 import { loadChildren, saveProfile, type ChildProfile } from './profile';
 import {
   addLessons, classesOf, createProgram, dayOf, ensureScriptorium, lessonsOf, parseClassNames, parseLessonList, programsIn,

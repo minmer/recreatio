@@ -60,9 +60,6 @@ export function WhoSees({ areas, recent, value, onChange, disabled = false }: {
 
 /* -- Datum und Uhrzeit, wie ein Formular sie will ---------------------------------- */
 
-export const localDate = (at: Date) =>
-  `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
-
 export const localTime = (at: Date) =>
   `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
 
@@ -74,7 +71,7 @@ export const fromLocal = (date: string, time: string): Date => {
 };
 
 /** Die Tage der Woche als Knöpfe — pn=1 … nd=64, wie am Dienst. */
-export const WEEK_BITS: readonly { readonly bit: number; readonly label: string }[] = [
+const WEEK_BITS: readonly { readonly bit: number; readonly label: string }[] = [
   { bit: 1, get label() { return t('areas.week.mon'); } }, { bit: 2, get label() { return t('areas.week.tue'); } },
   { bit: 4, get label() { return t('areas.week.wed'); } }, { bit: 8, get label() { return t('areas.week.thu'); } },
   { bit: 16, get label() { return t('areas.week.fri'); } }, { bit: 32, get label() { return t('areas.week.sat'); } },

@@ -16,6 +16,8 @@
  * (`wmPlan.ts`, Bekanntes fällt weg) — die Navigation, die Kette und der Blick auf den Weg nehmen ihn wie jeden Plan.
  */
 
+import { trimmed as str } from '../../core/jsonKit';
+import { stepKey } from './wmNav';
 import { plan as planRoute, type Plan, type PlanStep } from './wmPlan';
 import type { Scene } from './wmScene';
 import type { WorldState } from './wmState';
@@ -28,11 +30,11 @@ export const pathOfTarget = (id: string): string => id.slice(PATH_TARGET.length)
 /** Der Wert beim Lernenden: der Abschluss bestanden (Zeitpunkt). */
 export const PATH_DONE = '~qpath.';
 
-export type QStep =
+type QStep =
   | { readonly kind: 'place'; readonly place: string; readonly level?: number; readonly why?: string }
   | { readonly kind: 'flow'; readonly flow: string; readonly from?: string; readonly why?: string };
 export type QAnchor = { readonly kind: 'home' } | { readonly kind: 'place'; readonly place: string } | { readonly kind: 'track'; readonly flow: string; readonly step: string };
-export type QCheck = { readonly kind: 'questions'; readonly questions: readonly string[] } | { readonly kind: 'slide'; readonly slide: string };
+type QCheck = { readonly kind: 'questions'; readonly questions: readonly string[] } | { readonly kind: 'slide'; readonly slide: string };
 
 export interface QPath {
   readonly id: string;
@@ -45,10 +47,9 @@ export interface QPath {
   readonly deeper: string | null;
 }
 
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const obj = (v: unknown): v is Readonly<Record<string, unknown>> => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** Höchstens so viele Fragen im Abschluss. */
-export const CHECK_MAX = 3;
+const CHECK_MAX = 3;
 
 /** Ein Weg aus seinem Dokument (fehlerhafte Teile fallen weg; `pathProblems` nennt sie). */
 export function readPath(id: string, data: Readonly<Record<string, unknown>>): QPath {
@@ -98,7 +99,7 @@ export interface PathCtx {
   readonly checkPassed: (path: string) => boolean;
 }
 
-export type StepState = 'done' | 'open' | 'locked';
+type StepState = 'done' | 'open' | 'locked';
 
 /** Ist ein Ort-Schritt erreicht? Mit `level`: die Stufe (ohne Stufen: erobert); sonst passierbar (die Stufe, die weiterführt). */
 const placeDone = (state: WorldState, step: Extract<QStep, { kind: 'place' }>): boolean => {
@@ -136,9 +137,6 @@ export function pathStatus(ctx: PathCtx, path: QPath): PathStatus {
 /** Alle Schritte erledigt — jetzt der Abschluss (oder, ohne ihn, erledigt). */
 export const stepsDone = (ctx: PathCtx, path: QPath): boolean => path.steps.every((s) => stepState(ctx, s) === 'done');
 
-const keyOf = (s: PlanStep): string =>
-  s.kind === 'travel' ? `travel:${s.section}` : s.kind === 'review' ? `review:${s.section}` : s.kind === 'run' ? `run:${s.place}:${s.level}` : `${s.kind}:${s.place}`;
-
 /**
  * DER GEFÜHRTE WEG: je offener Schritt sein Plan (der Weg dorthin, Bekanntes fällt weg), aneinandergereiht; ein Schritt, den ein
  * früherer schon enthält, kommt nicht zweimal. Eine Erzählung: der Weg zu ihrem Anfang, dann ihre noch nicht befahrenen Abschnitte.
@@ -152,7 +150,7 @@ export function pathPlan(ctx: PathCtx, path: QPath, choices?: ReadonlyMap<string
   const seen = new Set<string>();
   let cards = 0;
   const take = (p: Plan) => {
-    for (const s of p.steps) { const k = keyOf(s); if (seen.has(k)) continue; seen.add(k); steps.push(s); }
+    for (const s of p.steps) { const k = stepKey(s); if (seen.has(k)) continue; seen.add(k); steps.push(s); }
     for (const x of p.places) if (!places.includes(x)) places.push(x);
     for (const r of p.route) if (!route.includes(r)) route.push(r);
     cards += p.cards;
@@ -167,7 +165,7 @@ export function pathPlan(ctx: PathCtx, path: QPath, choices?: ReadonlyMap<string
       /* Die zweite Runde: der Ort ist schon passierbar, die verlangte Stufe fehlt — ein Durchgang an ihm. */
       const ps = state.places.get(step.place)!;
       const run: PlanStep = { kind: 'run', place: step.place, level: ps.level, upTo: step.level ?? state.settings.levels, cards: ps.cards.length, unseen: ps.cards.filter((k) => state.band(k) === 'unseen'), prepare: [] };
-      const k = keyOf(run);
+      const k = stepKey(run);
       if (!seen.has(k)) { seen.add(k); steps.push(run); if (!places.includes(step.place)) places.push(step.place); }
       continue;
     }
@@ -179,7 +177,7 @@ export function pathPlan(ctx: PathCtx, path: QPath, choices?: ReadonlyMap<string
       /* Zum Anfang des Abschnitts (ein Turm, der noch nicht passierbar ist, wird vorher genommen). */
       if (s.from !== HOME && state.places.has(s.from) && state.places.get(s.from)?.passable !== true) take(planRoute(state, s.from, opts));
       const travel: PlanStep = { kind: 'travel', place: s.to, section: id, cards: s.introduces, locked: !st.open, alternatives: [] };
-      const k = keyOf(travel);
+      const k = stepKey(travel);
       if (seen.has(k)) continue;
       seen.add(k);
       steps.push(travel);
@@ -224,7 +222,7 @@ export function pathCards(state: WorldState, lines: Lines, path: QPath): string[
 }
 
 /** Ein Wegweiser auf der Karte: wo (Boden), welche Wege dort hängen. */
-export interface Sign {
+interface Sign {
   readonly key: string;
   readonly x: number;
   readonly y: number;
@@ -260,7 +258,7 @@ export function signsOf(paths: readonly QPath[], scene: Scene, lines: Lines): Si
 }
 
 /** Was an einem Weg nicht stimmt (für den Import und die Liste der Schreibenden): ein Schlüssel der Übersetzung und seine Werte. */
-export interface PathProblem { readonly path: string; readonly key: string; readonly params: Readonly<Record<string, string | number>> }
+interface PathProblem { readonly path: string; readonly key: string; readonly params: Readonly<Record<string, string | number>> }
 
 export interface PathCheckCtx {
   /** Gibt es diesen Eintrag (einen Ort)? */

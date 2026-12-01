@@ -29,7 +29,7 @@ import { t } from '../core/i18n';
 import { call, WorkspaceError } from '../core/session';
 import type { Controller } from '../forms/intake';
 
-export interface SeatIdentitySealed {
+interface SeatIdentitySealed {
   readonly wrapPublicKey: string;
   readonly signPublicKey: string;
   readonly privateSealed: string;

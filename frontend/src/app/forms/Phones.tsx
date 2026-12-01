@@ -148,4 +148,3 @@ export function Phones({ value, disabled, onChange }: {
   );
 }
 
-export default Phones;

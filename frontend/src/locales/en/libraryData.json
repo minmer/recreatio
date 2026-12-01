@@ -175,7 +175,10 @@
     "otherBook": "The document was written for “{meant}” — the quotes will go to this book (“{title}”).",
     "noText": "Quote {n}: no text — skipped.",
     "dropped": "“{field}” ({count}×) is no longer saved — {why}.",
-    "doubled": "{n} of them are already in this book — unticked (you can tick them anyway)."
+    "doubled": "{n} of them are already in this book — unticked (you can tick them anyway).",
+    "unknownId": "Quote {n}: unknown “id” — a new one will be created.",
+    "notSaved": "(will not be saved)",
+    "saving": "Saving {n} of {total}…"
   },
   "quotesDoc": {
     "extra": {

@@ -16,7 +16,7 @@
 import { holderKey, type Holder } from './learn';
 import type { ExtraMeasures } from './rewards';
 
-export interface MapMeasures {
+interface MapMeasures {
   readonly regions: number;
   readonly map: number;
   readonly clean: number;

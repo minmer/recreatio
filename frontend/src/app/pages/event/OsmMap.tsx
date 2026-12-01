@@ -68,6 +68,7 @@ export function OsmMap(props: SurfaceProps) {
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const [theme, setTheme] = useState<CSSProperties>({});
+  const closeTimerRef = useRef<number | undefined>(undefined);
 
   /**
    * Tearing the portal down on the spot would cut the closing animation off
@@ -75,15 +76,17 @@ export function OsmMap(props: SurfaceProps) {
    * only then unmounts.
    */
   const requestClose = useCallback(() => {
-    setClosing((already) => {
-      if (already) return already;
-      window.setTimeout(() => {
-        setOpen(false);
-        setClosing(false);
-      }, OVERLAY_EXIT_MS);
-      return true;
-    });
+    if (closeTimerRef.current !== undefined) return;
+    setClosing(true);
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = undefined;
+      setOpen(false);
+      setClosing(false);
+    }, OVERLAY_EXIT_MS);
   }, []);
+
+  // Wird die Karte samt Seite entfernt, darf der Timer nicht mehr in den toten Zustand schreiben.
+  useEffect(() => () => window.clearTimeout(closeTimerRef.current), []);
 
   // Escape, and the browser/Android back button, both close the map. Pushing a
   // history entry is what makes back close the overlay instead of leaving the

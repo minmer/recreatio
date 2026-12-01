@@ -23,7 +23,7 @@ import { personName, slug, str, type EntryData, type LibEntry } from './libraryK
 import { call } from '../core/session';
 import { fmtNumber, t, texts } from '../core/i18n';
 
-export interface CatalogName {
+interface CatalogName {
   readonly given?: string;
   readonly surname?: string;
   readonly name?: string;
@@ -64,7 +64,7 @@ export const SOURCE_NAME: Record<CatalogBook['source'], string> = {
 
 /* -- Kleine Leser ------------------------------------------------------------------------ */
 
-const fold = (text: string): string => slug(text).replace(/-/g, ' ').trim();
+export const fold = (text: string): string => slug(text).replace(/-/g, ' ').trim();
 
 /** ISBD-Satzzeichen am Ende weg: „Poznań :", „Wydawnictwo M,", „Tytuł /", „2015." — Abkürzungen („s.", „ks.") behalten ihren Punkt. */
 export function tidy(text: string | undefined): string {
@@ -105,7 +105,7 @@ const BINDING_WORDS: readonly [RegExp, string][] = [
   [/zintegr/i, 'integrated'], [/p[lł][oó]cien|cloth/i, 'cloth'], [/sk[oó]r/i, 'leather'], [/spiral/i, 'spiral'] // i18n-ignore
 ];
 
-export function bindingOf(text: string | undefined): string | undefined {
+function bindingOf(text: string | undefined): string | undefined {
   if (text === undefined || text.trim() === '') return undefined;
   return BINDING_WORDS.find(([pattern]) => pattern.test(text))?.[1];
 }
@@ -164,7 +164,7 @@ function dataFields(fields: readonly MarcField[]): DataField[] {
 const sub = (field: DataField | undefined, code: string): string | undefined => field?.subs.find(([c]) => c === code)?.[1];
 const subs = (field: DataField, code: string): string[] => field.subs.filter(([c]) => c === code).map(([, v]) => v);
 
-export function fromMarc(fields: readonly MarcField[], isbn: string, ref: string): CatalogBook | null {
+function fromMarc(fields: readonly MarcField[], isbn: string, ref: string): CatalogBook | null {
   const all = dataFields(fields);
   const first = (tag: string) => all.find((f) => f.tag === tag);
   const t245 = first('245');
@@ -256,7 +256,7 @@ const text = (xml: string | undefined, tag: string): string | undefined => {
   return found === undefined ? undefined : entity(found.replace(/<[^>]+>/g, '')).trim() || undefined;
 };
 
-export function fromOnix(xml: string, isbn: string): CatalogBook | null {
+function fromOnix(xml: string, isbn: string): CatalogBook | null {
   const product = blocks(xml, 'Product')[0];
   if (product === undefined) return null;
   const detail = blocks(product, 'DescriptiveDetail')[0] ?? product;
@@ -347,7 +347,7 @@ export function fromOpenLibrary(book: OpenLibraryBook, isbn: string): CatalogBoo
 
 /* -- Fragen ------------------------------------------------------------------------------------ */
 
-export interface CatalogAnswer {
+interface CatalogAnswer {
   readonly isbn: string;
   readonly sources: readonly (
     | { readonly source: 'bn'; readonly records: readonly { readonly id?: number | string; readonly fields: readonly MarcField[] }[] }

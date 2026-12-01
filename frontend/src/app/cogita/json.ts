@@ -57,11 +57,12 @@ import { isCross } from './worlds';
 import { quantitiesDescription } from '../core/quantities';
 import { generatorExprDescription } from '../pages/motion/expr';
 import { THESIS_LIMIT } from '../library/blocks';
+import { isObject, trimmed as str } from '../core/jsonKit';
 
 export const COURSE_FORMAT = 'recreatio.cogita.course';
-export const SCHEMA_FORMAT = 'recreatio.cogita.schema';
-export const ENTITIES_FORMAT = 'recreatio.cogita.entities';
-export const FLOW_FORMAT = 'recreatio.cogita.flow';
+const SCHEMA_FORMAT = 'recreatio.cogita.schema';
+const ENTITIES_FORMAT = 'recreatio.cogita.entities';
+const FLOW_FORMAT = 'recreatio.cogita.flow';
 
 /** Unter welchem Namen eine Art Dokumente im JSON steht. */
 const LIST_OF: Record<DocKind, string> = {
@@ -82,8 +83,13 @@ const LIST_OF: Record<DocKind, string> = {
   graphic: 'graphics'
 };
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+/** Wie ein Dokument in Meldungen heisst: seine Art und sein Name. */
+const docTitle = (kind: DocKind, data: Readonly<Record<string, unknown>>): string => t('cogitaData.import.docTitle', { doc: DOC_LABEL[kind], name: str(data.name) || '—' });
+/** Höchstens fünf Namen in Anführungszeichen, dazu, wie viele noch fehlen. */
+const listedNames = (names: readonly string[]): string => {
+  const list = names.slice(0, 5).map((l) => t('cogitaData.import.quoted', { name: l.slice(0, 60) })).join(', ');
+  return names.length > 5 ? t('cogitaData.import.listedMore', { list, count: names.length - 5 }) : list;
+};
 
 /* -- Hinaus ---------------------------------------------------------------------------- */
 
@@ -217,7 +223,7 @@ export function exportCourse(lib: CogitaLibrary, name: string, only?: { entities
 }
 
 /** 2026-10-30 — wie viele Karten eine Vorlage tatsächlich gibt (für MCP: `get_knowledge_setup`). */
-export interface TemplateCards {
+interface TemplateCards {
   readonly ref: string;
   readonly name: string;
   readonly kinds: readonly string[];
@@ -242,7 +248,7 @@ export interface KnowledgeSetup {
  * hineingerät. Derselbe Filter im Dienst (`AiMcpTools.Private`). Werte wie die Spalte „#knowness" eines Widoku bleiben:
  * sie sind Bau, kein Stand.
  */
-export const PRIVATE_KEYS: ReadonlySet<string> = new Set(['marks', 'correctness', 'knowness', 'dueAt', 'progress', 'learners', 'accountId', 'answeredAt']);
+const PRIVATE_KEYS: ReadonlySet<string> = new Set(['marks', 'correctness', 'knowness', 'dueAt', 'progress', 'learners', 'accountId', 'answeredAt']);
 
 /** Die Einstellungen einer Baza, die zu ihrem Bau gehören (nicht: wohin Antworten gehen, wohin Vorschläge). */
 /* 2026-11-05 (Prompt 24) — dazu der bleibende Name der Baza ("handle") und die anderen Welten, auf die sie verweist ("worlds"). */
@@ -399,7 +405,7 @@ export interface ImportPlan {
 }
 
 /** 2026-11-03 — eine Löschung eines Imports. */
-export interface ImportRemoval {
+interface ImportRemoval {
   readonly id: string;
   readonly target: 'entity' | 'doc';
   /** Bei einem Dokument: seine Art. */
@@ -552,15 +558,12 @@ function wholeWorldOf(
   for (const kind of WHOLE_WORLD_DOCS) {
     for (const d of lib.docs(kind)) {
       if (!lib.isOwn(d.id) || named.has(d.id) || !belongs(d.data)) continue;
-      const title = t('cogitaData.import.docTitle', { doc: DOC_LABEL[kind], name: str(d.data.name) || '—' });
+      const title = docTitle(kind, d.data);
       if (pointed.has(d.id)) { kept.push(title); continue; }
       out.push({ id: d.id, target: 'doc', kind, title });
     }
   }
-  if (kept.length > 0) {
-    const list = kept.slice(0, 5).map((l) => t('cogitaData.import.quoted', { name: l.slice(0, 60) })).join(', ');
-    warnings.push(t('cogitaData.import.wholeWorldKept', { count: kept.length, list: kept.length > 5 ? t('cogitaData.import.listedMore', { list, count: kept.length - 5 }) : list }));
-  }
+  if (kept.length > 0) warnings.push(t('cogitaData.import.wholeWorldKept', { count: kept.length, list: listedNames(kept) }));
   if (loose > 0) warnings.push(t('cogitaData.import.partLoose', { count: loose, part }));
   const entries = out.filter((r) => r.target === 'entity').length;
   const structures = out.length - entries;
@@ -955,7 +958,7 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     const id = d.id!;
     const isNew = d.isNew!;
     const { ref: _ref, id: _id, ...rest } = raw;
-    const label = t('cogitaData.import.docTitle', { doc: DOC_LABEL[kind], name: str(rest.name) || '—' });
+    const label = docTitle(kind, rest);
     let data: Record<string, unknown>;
     if (kind === 'anchor') {
       /* Ein Wejście löst seinen Eintrag, seinen Widok und sein Werk selbst auf — jedes in seinem eigenen Raum. */
@@ -965,7 +968,7 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
         planned: docs
       }, warnings);
     } else {
-      data = refsIn(rest, resolveDocRef, (missing, path) => warnings.push(t('cogitaData.import.docFieldMissing', { label, path: path.filter((p) => !/^d+$/.test(p)).join('.') || '—', why: missingWhy(missing) })), docModeAt);
+      data = refsIn(rest, resolveDocRef, (missing, path) => warnings.push(t('cogitaData.import.docFieldMissing', { label, path: path.filter((p) => !/^\d+$/.test(p)).join('.') || '—', why: missingWhy(missing) })), docModeAt);
     }
     if (kind === 'template') {
       const t = readTemplate(id, data);
@@ -1034,7 +1037,7 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     if (!lib.isOwn(hit.id)) { warnings.push(t('cogitaData.import.removeForeignDoc', { doc: DOC_LABEL[kind], name: str(hit.data.name) || hit.id })); continue; }
     if (removing.has(hit.id)) continue;
     removing.add(hit.id);
-    removals.push({ id: hit.id, target: 'doc', kind, title: t('cogitaData.import.docTitle', { doc: DOC_LABEL[kind], name: str(hit.data.name) || '—' }) });
+    removals.push({ id: hit.id, target: 'doc', kind, title: docTitle(kind, hit.data) });
   }
   for (const list of [entities, docs] as const) {
     for (let at = list.length - 1; at >= 0; at -= 1) {
@@ -1065,15 +1068,11 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
 
   /* 2026-10-25 (Wywód) — Einträge einer Struktur, die kein Baum zeigt: in einem Kreis — oder nach oben auf sich selbst oder ins Leere. */
   const loose = unrootedOf(lib, { kinds, entities });
-  const listed = (names: readonly string[]) => {
-    const list = names.slice(0, 5).map((l) => t('cogitaData.import.quoted', { name: l.slice(0, 60) })).join(', ');
-    return names.length > 5 ? t('cogitaData.import.listedMore', { list, count: names.length - 5 }) : list;
-  };
   if (loose.circle.length > 0) {
-    warnings.push(t('cogitaData.import.circle', { list: listed(loose.circle) }));
+    warnings.push(t('cogitaData.import.circle', { list: listedNames(loose.circle) }));
   }
   if (loose.dangling.length > 0) {
-    warnings.push(t('cogitaData.import.dangling', { list: listed(loose.dangling) }));
+    warnings.push(t('cogitaData.import.dangling', { list: listedNames(loose.dangling) }));
   }
   /* 2026-11-04 — die Ścieżka jedes Ablaufs: ein Anfang, ein Ende, keine Sackgassen (`flowCheck.ts`; ohne Anfang oder Ende geht der Zapis nicht). */
   warnings.push(...flowWarnings(lib, docs, entities));
@@ -1317,7 +1316,6 @@ export class ImportBlocked extends Error {
   }
 }
 
-/** 2026-11-04 — die Probleme der Ścieżka jedes Ablaufs eines Plans, beim Namen des Ablaufs und des Schrittes. */
 /**
  * 2026-11-11 — wie lang der Hinweis einer Möglichkeit sein darf, bevor der Import warnt. 2026-11-22 (guide-good-world §1.6): 100
  * Zeichen (vorher 120), und der Name einer Möglichkeit — der Name der Linie auf der Weltkarte — höchstens 32.
@@ -1485,6 +1483,7 @@ export function unitIssues(lib: CogitaLibrary, docs: ImportPlan['docs'], entitie
   return planned.flatMap((d) => unitProblems(d.data, has).map((p) => ({ error: p.error, text: t('cogitaData.import.unitIssue', { name: str(d.data.name) || '—', text: t(`cogitaData.import.unit.${p.key}`, p.vars) }) })));
 }
 
+/** 2026-11-04 — die Probleme der Ścieżka jedes Ablaufs eines Plans, beim Namen des Ablaufs und des Schrittes. */
 const flowWarnings = (lib: CogitaLibrary, docs: ImportPlan['docs'], entities: ImportPlan['entities'] = []): string[] => flowIssues(lib, docs, entities).map((p) => (p.level === 'error' ? t('cogitaData.import.flowError', { text: p.text }) : p.text));
 
 /** Was ein Widok an Rodzajen nennt — nur, was dort sicher ein Rodzaj ist (Quelle, Gruppe, Achse). */
@@ -1566,12 +1565,12 @@ export function importProblems(lib: CogitaLibrary, plan: ImportPlan): { blocked:
     }
   }
   /* 2026-11-04 — ein Ablauf ohne Anfang oder ohne Ende: kein Zapis (die Warnungen nennen die Schritte). */
-  for (const p of flowIssues(lib, plan.docs)) if (p.level === 'error') blocked.push(p.text);
+  for (const p of flowIssues(lib, plan.docs, plan.entities)) if (p.level === 'error') blocked.push(p.text);
   /* 2026-11-22 (Homer) — eine Einheit, deren Etap ins Leere zeigt oder unlesbar ist: kein Zapis. */
   for (const p of unitIssues(lib, plan.docs, plan.entities)) if (p.error) blocked.push(p.text);
   for (const d of plan.docs) {
     if (d.kind !== 'view') continue;
-    const title = t('cogitaData.import.docTitle', { doc: DOC_LABEL[d.kind], name: str(d.data.name) || '—' });
+    const title = docTitle(d.kind, d.data);
     const before = lib.docs('view').find((x) => x.id === d.id);
     const had = new Set(before === undefined ? [] : viewKindRefs(before.data).map((r) => r.id));
     for (const r of viewKindRefs(d.data)) check(d.id, r.id, 'rodzaj', kindKnown(r.id), `${title}, ${r.where}`, had.has(r.id));
@@ -1589,7 +1588,7 @@ export function importProblems(lib: CogitaLibrary, plan: ImportPlan): { blocked:
       if (Array.isArray(value)) { for (const x of value) scan(owner, x, where); return; }
       if (isObject(value)) for (const [key, x] of Object.entries(value)) if (!key.startsWith('_')) scan(owner, x, where);
     };
-    for (const d of plan.docs) for (const [key, value] of Object.entries(d.data)) if (!key.startsWith('_')) scan(d.id, value, t('cogitaData.import.titleKey', { title: t('cogitaData.import.docTitle', { doc: DOC_LABEL[d.kind], name: str(d.data.name) || '—' }), key }));
+    for (const d of plan.docs) for (const [key, value] of Object.entries(d.data)) if (!key.startsWith('_')) scan(d.id, value, t('cogitaData.import.titleKey', { title: docTitle(d.kind, d.data), key }));
     for (const e of plan.entities) {
       const entity = planned.get(e.id)!;
       const fields = fieldsOf(entity, look);
@@ -1675,7 +1674,7 @@ export function removalEffects(lib: CogitaLibrary, plan: Pick<ImportPlan, 'kinds
   }
   for (const d of plan.docs) if (!gone.has(d.id)) afterDocs.set(d.id, { kind: d.kind, data: d.data });
   for (const [id, d] of afterDocs) {
-    const title = t('cogitaData.import.docTitle', { doc: DOC_LABEL[d.kind], name: str(d.data.name) || '—' });
+    const title = docTitle(d.kind, d.data);
     if (d.kind === 'collection' && Array.isArray(d.data.list)) {
       const kept = d.data.list.filter((x) => !(typeof x === 'string' && gone.has(x)));
       if (kept.length !== d.data.list.length) {
@@ -1763,7 +1762,7 @@ export async function applyImport(lib: CogitaLibrary, planIn: ImportPlan, stage:
     const e = entityLook.get(id);
     if (e !== undefined) return t('cogitaData.import.entryTitle', { name: labelOf(e, look) || id });
     const d = plan.docs.find((x) => x.id === id);
-    if (d !== undefined) return t('cogitaData.import.docTitle', { doc: DOC_LABEL[d.kind], name: str(d.data.name) || '—' });
+    if (d !== undefined) return docTitle(d.kind, d.data);
     const r = plan.removals?.find((x) => x.id === id);
     return r === undefined ? id : t('cogitaData.import.toBeRemoved', { title: r.title });
   };
@@ -1829,7 +1828,7 @@ const questionExample = (key: string): string | undefined => {
  * 2026-10-27 — DAS SCHEMA DER FRAGE im JSON: ein Rodzaj, die Rodzaje pytań aus `questionTypes.ts`
  * (was der Lernende tut, welche Felder dazugehören) — erzeugt, nie abgeschrieben.
  */
-export function questionSection(): string {
+function questionSection(): string {
   /* Im Deutschen bleibt das Hauptwort gross. */
   const small = (text: string) => (appLang() === 'de' ? text : text.charAt(0).toLowerCase() + text.slice(1));
   const label = (key: string) => small(QUESTION.fields.find((f) => f.key === key)?.label ?? key);
@@ -2039,7 +2038,7 @@ ${t('cogitaDataFormat.rewards.s05Badges')}
 ${t('cogitaDataFormat.rewards.s06')}`;
 
 /** 2026-11-12 (Prompt 25) — DROGI DO PYTAŃ ("paths", `worldmap/wmPaths.ts`). */
-const pathsSection = (): string => [1, 2, 3, 4, 5, 6, 7].map((i) => t(`cogitaDataFormat.paths.${['s01Paths', 's02Shape', 's03Steps', 's04Anchors', 's05Check', 's06Checks', 's07Example'][i - 1]}`)).join('\n');
+const pathsSection = (): string => ['s01Paths', 's02Shape', 's03Steps', 's04Anchors', 's05Check', 's06Checks', 's07Example'].map((key) => t(`cogitaDataFormat.paths.${key}`)).join('\n');
 
 /**
  * 2026-10-30 — WAS AUS DEM IMPORTIERTEN WIRD, im ganzen System (der Wunsch des Besitzers: neben jedem Import, wie die

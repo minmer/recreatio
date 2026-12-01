@@ -30,6 +30,7 @@ import { blockData, blockOf, type CommentBlock, type Run } from './blocks';
 import { isUuid } from './library';
 import { mapRefTokens } from './libraryMarkup';
 import { kindOf, LIBRARY_KINDS, outline, slug, type EntryData, type LibEntry, type LibField, type LibKind, ALIASES, aliasesOf, mapMarkups, shownMarkup, type Lookup } from './libraryKinds';
+import { record } from '../core/jsonKit';
 
 export const LIBRARY_FORMAT = 'recreatio/library';
 
@@ -96,16 +97,15 @@ export function readAmount(value: unknown): number | null {
   return m === null ? null : Number(m[1]!.replace(',', '.'));
 }
 
-export interface ExportEntry {
+interface ExportEntry {
   readonly id: string;
   readonly kind: string;
   readonly key?: string;
   readonly data: EntryData;
 }
 
-/** Was eine Bibliothek (oder ein Ausschnitt) als Dokument ist. */
 /**
- * Hinaus — mit `look` stehen im Zapis die Schlüssel (`[@ratzinger2007]`), wie
+ * Was eine Bibliothek (oder ein Ausschnitt) als Dokument ist. Hinaus — mit `look` stehen im Zapis die Schlüssel (`[@ratzinger2007]`), wie
  * man sie tippt und wie eine KI sie schreibt; gespeichert sind Kennungen
  * (2026-10-22). Wo ein Schlüssel von hier aus nicht eindeutig ist, bleibt die
  * Kennung stehen; der Import nimmt beides.
@@ -126,7 +126,7 @@ export function exportLibrary(name: string, entries: readonly LibEntry[], look?:
 
 /* -- Herein ----------------------------------------------------------------------------------- */
 
-export interface ImportDraft {
+interface ImportDraft {
   readonly id: string;
   readonly kind: string;
   readonly key?: string;
@@ -157,11 +157,8 @@ function itemId(taken: Set<string>): string {
   }
 }
 
-const asRecord = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
-
 export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSpec = LIBRARY_SPEC): LibraryImportPlan | { error: string } {
-  const root = asRecord(doc);
+  const root = record(doc);
   const list: unknown[] = Array.isArray(doc) ? doc
     : Array.isArray(root.entries) ? root.entries
     : typeof root.kind === 'string' && typeof root.data === 'object' ? [root]
@@ -182,7 +179,7 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
   /* 2026-10-23 — Arten, die dieses Format nicht nimmt, aber ein anderer Teil: die Datei gehört dorthin. */
   const foreign = new Map<string, number>();
   for (const one of list) {
-    const kind = typeof asRecord(one).kind === 'string' ? String(asRecord(one).kind) : '';
+    const kind = typeof record(one).kind === 'string' ? String(record(one).kind) : '';
     if (!allowed.has(kind) && spec.elsewhere(kind) !== null) foreign.set(kind, (foreign.get(kind) ?? 0) + 1);
   }
   if (foreign.size > 0) {
@@ -197,7 +194,7 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
   const usedIds = new Set<string>();
 
   list.forEach((one, index) => {
-    const raw = asRecord(one);
+    const raw = record(one);
     const kind = typeof raw.kind === 'string' ? raw.kind : '';
     if (kindOf(kind) === undefined || !allowed.has(kind)) { warnings.push(t('libraryData.import.unknownKind', { n: index + 1, kind })); return; }
     const givenId = typeof raw.id === 'string' ? raw.id.trim() : '';
@@ -238,7 +235,7 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
         return (Array.isArray(value) ? value : [value]).map((one) => resolve(one, where)).filter((id): id is string => id !== null);
       case 'outline':
         return (Array.isArray(value) ? value : []).map((item) => {
-          const o = asRecord(item);
+          const o = record(item);
           if (typeof o.heading === 'string') return { heading: o.heading };
           const id = resolve(o.text, where);
           return id === null ? null : { text: id };
@@ -258,7 +255,7 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
         const out: Record<string, unknown>[] = [];
         const unknown = new Set<string>();
         for (const raw of Array.isArray(value) ? value : []) {
-          const given = typeof raw === 'string' ? { [subs.find((s) => s.type === 'markup')?.key ?? 'text']: raw } : asRecord(raw);
+          const given = typeof raw === 'string' ? { [subs.find((s) => s.type === 'markup')?.key ?? 'text']: raw } : record(raw);
           const item: Record<string, unknown> = {};
           for (const [name, one] of Object.entries(given)) {
             const sub = subs.find((s) => s.key === name);
@@ -304,7 +301,7 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
          * der App; ein Dokument trägt nur den Verweis auf eine Datei, die schon liegt — in derselben Reihenfolge
          * der Felder wie gespeichert, damit ein Rücklauf nichts ändert.
          */
-        const o = asRecord(value);
+        const o = record(value);
         if (typeof o.file !== 'string' || !isUuid(o.file)) {
           warnings.push(t('libraryData.import.notFile', { where }));
           return null;
@@ -339,7 +336,7 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
 
   for (const one of placed) {
     const def = kindOf(one.kind)!;
-    const given = { ...asRecord(one.raw.data) };
+    const given = { ...record(one.raw.data) };
     const data: EntryData = { ...(one.existing?.data ?? {}) };
 
     /* 2026-10-23 — die Felder der Art und (im Skryptorium) die ihres Rodzaj tekstu. */
@@ -408,14 +405,14 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
  */
 export function patchFromDoc(doc: unknown, target: { readonly id: string; readonly kind: string }, base: ImportBase, spec: FormatSpec = LIBRARY_SPEC):
   { patch: EntryData; lines: readonly string[]; warnings: readonly string[] } | { error: string } {
-  const root = asRecord(doc);
+  const root = record(doc);
   const list: unknown[] = Array.isArray(doc) ? doc : Array.isArray(root.entries) ? root.entries : typeof root.kind === 'string' || typeof root.data === 'object' ? [root] : [];
   if (root.format !== undefined && root.format !== spec.format) return { error: t('libraryData.patch.otherFormat', { given: String(root.format), format: spec.format }) };
-  const records = list.map(asRecord);
+  const records = list.map(record);
   const mine = records.find((one) => one.id === target.id) ?? (records.filter((one) => one.kind === target.kind || one.kind === undefined).length === 1
     ? records.find((one) => one.kind === target.kind || one.kind === undefined) : undefined);
   if (mine === undefined) return { error: records.length === 0 ? t('libraryData.patch.noEntry') : t('libraryData.patch.notForForm') };
-  const given = asRecord(mine.data);
+  const given = record(mine.data);
   if (Object.keys(given).length === 0) return { error: t('libraryData.patch.noData') };
   const planned = planLibraryImport({ format: spec.format, entries: [{ id: target.id, kind: target.kind, data: given }] }, base, spec);
   if ('error' in planned) return planned;

@@ -31,7 +31,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const YEAR = 365 * DAY;
 
-export type SpacingPreset = 'often' | 'standard' | 'lighter' | 'once';
+type SpacingPreset = 'often' | 'standard' | 'lighter' | 'once';
 /** 2026-11-05 — „Częściej" (5 Min. × 2) davor: kürzere Abstände für wer schnell festigen will (Baustein „Krajobraz"). */
 export const SPACING_PRESETS: readonly SpacingPreset[] = ['often', 'standard', 'lighter', 'once'];
 export const PRESET_SPACING: Readonly<Record<SpacingPreset, Spacing>> = {
@@ -85,7 +85,7 @@ export function withOwnSpacing(values: Readonly<Record<string, number>>, sp: Spa
 
 /* -- Was gilt ------------------------------------------------------------------------------------------ */
 
-export interface EffectiveSpacing {
+interface EffectiveSpacing {
   readonly spacing: Spacing;
   /** Woher: die eigene, die des Bereichs, die Vorgabe. */
   readonly from: 'own' | 'area' | 'default';
@@ -102,9 +102,9 @@ export function effectiveSpacing(area: AreaSpacing | undefined, own: Spacing | u
 }
 
 /** Was eine Baza und ein Lernender brauchen, um zu wissen, was gilt. */
-export interface SpacingLib { settings(): { readonly spacing?: AreaSpacing } }
+interface SpacingLib { settings(): { readonly spacing?: AreaSpacing } }
 /** 2026-11-05 (Durchsicht) — `areaSpacing`: was der Bereich einstellt, wenn keine Baza da ist (offline: aus der Kopie). */
-export interface SpacingLearner { readonly progress: { readonly values: Readonly<Record<string, number>> }; readonly areaSpacing?: AreaSpacing | undefined }
+interface SpacingLearner { readonly progress: { readonly values: Readonly<Record<string, number>> }; readonly areaSpacing?: AreaSpacing | undefined }
 
 export const effectiveFor = (lib: SpacingLib | null | undefined, learner: SpacingLearner | null | undefined): EffectiveSpacing =>
   effectiveSpacing(lib == null ? learner?.areaSpacing : lib.settings().spacing, ownSpacing(learner?.progress.values));
@@ -165,7 +165,7 @@ export function readAreaStack(raw: unknown): AreaStack | undefined {
   return finite(size) ? { size: clampStack(size), locked: locked === true } : undefined;
 }
 
-export const ownStack = (values: Readonly<Record<string, number>> | undefined): number | undefined =>
+const ownStack = (values: Readonly<Record<string, number>> | undefined): number | undefined =>
   values === undefined || !finite(values[OWN_STACK]) ? undefined : clampStack(values[OWN_STACK]);
 
 /** Die Werte mit (oder, `null`, ohne) eigener Grösse des Stapels. */
@@ -174,16 +174,16 @@ export function withOwnStack(values: Readonly<Record<string, number>>, size: num
   return size === null ? rest : { ...rest, [OWN_STACK]: clampStack(size) };
 }
 
-export interface EffectiveStack { readonly size: number; readonly from: 'own' | 'area' | 'default'; readonly changeable: boolean }
+interface EffectiveStack { readonly size: number; readonly from: 'own' | 'area' | 'default'; readonly changeable: boolean }
 
-export function effectiveStack(area: AreaStack | undefined, own: number | undefined): EffectiveStack {
+function effectiveStack(area: AreaStack | undefined, own: number | undefined): EffectiveStack {
   if (area?.locked === true) return { size: area.size, from: 'area', changeable: false };
   if (own !== undefined) return { size: own, from: 'own', changeable: true };
   if (area !== undefined) return { size: area.size, from: 'area', changeable: true };
   return { size: DEFAULT_STACK, from: 'default', changeable: true };
 }
 
-export interface StackLib { settings(): { readonly stack?: AreaStack } }
+interface StackLib { settings(): { readonly stack?: AreaStack } }
 
 export const effectiveStackFor = (lib: StackLib | null | undefined, learner: SpacingLearner | null | undefined): EffectiveStack =>
   effectiveStack(lib?.settings().stack, ownStack(learner?.progress.values));

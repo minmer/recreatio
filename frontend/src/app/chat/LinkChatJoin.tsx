@@ -36,7 +36,7 @@ import { Loading } from '../ui/Loading';
 import { rich, useT } from '../core/i18n';
 
 /** Imię, nazwisko — und „Dołącz". */
-export function IntroduceToChat({ chat, under, onJoined }: {
+function IntroduceToChat({ chat, under, onJoined }: {
   chat: LinkChat;
   under: string | null;
   onJoined: (person: HeldPerson) => void;
@@ -358,4 +358,3 @@ export function LinkChatsSection({ invitationId }: { invitationId: string }) {
   );
 }
 
-export default VisitorChat;

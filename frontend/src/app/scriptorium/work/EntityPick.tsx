@@ -20,12 +20,10 @@ export function entityLabel(id: string, knowledge: WorkKnowledge, lens: Scriptor
   return entity === undefined || lens === null ? null : lens.label(entity);
 }
 
-export function EntityPick({ lens, knowledge, onPick, disabled = false, exclude = [] }: {
+export function EntityPick({ lens, knowledge, onPick }: {
   lens: ScriptoriumLens | null;
   knowledge: WorkKnowledge;
   onPick: (id: string) => void;
-  disabled?: boolean;
-  exclude?: readonly string[];
 }) {
   const t = useT();
   const [query, setQuery] = useState('');
@@ -34,14 +32,14 @@ export function EntityPick({ lens, knowledge, onPick, disabled = false, exclude 
   if (words !== '') {
     if (lens !== null) {
       for (const e of lens.search(words, undefined, true)) {
-        if (FOREIGN.has(e.kinds[0] ?? '') || exclude.includes(e.id)) continue;
+        if (FOREIGN.has(e.kinds[0] ?? '')) continue;
         hits.push({ id: e.id, label: lens.label(e), kind: lens.kind(e.kinds[0] ?? '')?.name ?? '' });
         if (hits.length >= 12) break;
       }
     } else {
       const low = words.toLowerCase();
       for (const e of knowledge.all()) {
-        if (!e.label.toLowerCase().includes(low) || exclude.includes(e.id)) continue;
+        if (!e.label.toLowerCase().includes(low)) continue;
         hits.push({ id: e.id, label: e.label, kind: e.kind });
         if (hits.length >= 12) break;
       }
@@ -49,7 +47,7 @@ export function EntityPick({ lens, knowledge, onPick, disabled = false, exclude 
   }
   return (
     <div className="work-pick">
-      <input type="search" value={query} disabled={disabled} placeholder={t('workUi.pick.placeholder')} aria-label={t('workUi.pick.placeholder')} onChange={(e) => setQuery(e.target.value)} />
+      <input type="search" value={query} placeholder={t('workUi.pick.placeholder')} aria-label={t('workUi.pick.placeholder')} onChange={(e) => setQuery(e.target.value)} />
       {words !== '' && (hits.length === 0 ? <p className="wk-empty">{lens === null ? t('workUi.pick.loading') : t('workUi.pick.none')}</p> : (
         <ul className="work-pick-list">
           {hits.map((h) => (

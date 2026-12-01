@@ -14,18 +14,16 @@ import { t } from '../core/i18n';
 import { FEEDBACK_LABEL, FEEDBACK_TEXT_MAX, readFeedback } from './feedback';
 import type { ImportPlan } from './json';
 import type { CogitaLibrary } from './store';
+import { isObject, trimmed as str } from '../core/jsonKit';
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
-
-export interface FeedbackPlan {
+interface FeedbackPlan {
   readonly docs: ImportPlan['docs'];
   readonly warnings: readonly string[];
   /** Eine Zeile der Vorschau (leer: nichts zu erledigen). */
   readonly line: string;
 }
 
-export const EMPTY_FEEDBACK_PLAN: FeedbackPlan = { docs: [], warnings: [], line: '' };
+const EMPTY_FEEDBACK_PLAN: FeedbackPlan = { docs: [], warnings: [], line: '' };
 
 /** Was ein Dokument an Uwagi erledigt — als geänderte Dokumente `feedback` des Plans. `now`: der Zeitpunkt (ISO). */
 export function feedbackResolutions(lib: CogitaLibrary, doc: Readonly<Record<string, unknown>>, course: boolean, now: string = new Date().toISOString()): FeedbackPlan {

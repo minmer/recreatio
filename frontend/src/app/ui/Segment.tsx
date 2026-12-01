@@ -34,4 +34,3 @@ export function Segment<T extends string>({ now, options, busy, onPick }: {
   );
 }
 
-export default Segment;

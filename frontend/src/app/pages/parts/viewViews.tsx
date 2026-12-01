@@ -18,7 +18,7 @@ import { useMemo, useState } from 'react';
 
 import { useT } from '../../core/i18n';
 
-import type { PartContext } from '../part';
+import { isTall, type PartContext } from '../part';
 import { scopeOf, useScope } from '../partQuery';
 import type { Card } from '../../cogita/cardBasics';
 import { useEntitySubject } from '../../cogita/entitySubject';
@@ -58,14 +58,13 @@ import type { ViewConfig } from './view';
 
 const WritingCard = later(() => import('../../scriptorium/WritingCard').then((m) => m.WritingCard));
 
-const isTall = (ctx: PartContext): boolean => ctx.whole === true || ctx.size.height === 'tall';
 const fold = (s: string): string => s.toLocaleLowerCase('pl-PL').normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 /* 2026-10-24 — die Struktura (outline) zeigt eine Seite als Tabela, wie das Płótno. */
 type PageMode = Exclude<ListMode, 'canvas' | 'outline'>;
 
 /** Wie der Baustein zeigt — was die Seite sagt (oder der Besucher wählt), sonst was der Widok gespeichert hat; eine Płótno als Tabela. */
-export function modeOf(asked: string, saved: string): PageMode {
+function modeOf(asked: string, saved: string): PageMode {
   const word = asked.trim().toLowerCase();
   if (word === 'drzewo' || word === 'tree') return 'tree';
   if (word === 'tabela' || word === 'table') return 'table';
@@ -116,7 +115,7 @@ function LearnThis({ lib, ids, title, onClose }: { lib: CogitaLibrary; ids: read
 }
 
 /** Die Mapa (aus „Mapa wiedzy"): die Einträge des Widoku, verbunden durch Voraussetzungen, im Nebel des Lernens. */
-function MapOf({ lib, list, tall, onOpen, onLearn }: { lib: CogitaLibrary; list: readonly Entity[]; tall: boolean; onOpen: (id: string) => void; onLearn: (ids: readonly string[], title: string) => void }) {
+function MapOf({ lib, list, onOpen, onLearn }: { lib: CogitaLibrary; list: readonly Entity[]; onOpen: (id: string) => void; onLearn: (ids: readonly string[], title: string) => void }) {
   const t = useT();
   const learner = useLocalLearner(lib.libraryId);
   const all = useAsync(() => lib.cards('page').then((r) => r.cards), [lib, lib.revision]);
@@ -138,7 +137,7 @@ function MapOf({ lib, list, tall, onOpen, onLearn }: { lib: CogitaLibrary; list:
     <>
       <p className="wk-card-muted">{t('moduleDataCogita.v.mapLegend', { x: known, y: graph.ids.length })}</p>
       <Bar value={known / Math.max(1, graph.ids.length)} label={t('moduleDataCogita.v.howMuchKnown')} />
-      <FogMap tall={tall} edges={graph.edges} place={graph.place} onOpen={onOpen}
+      <FogMap tall edges={graph.edges} place={graph.place} onOpen={onOpen}
         nodes={graph.ids.map((id) => {
           const state = fog.get(id) ?? 'fog';
           const e = lib.entity(id);
@@ -169,7 +168,7 @@ export function ViewView({ config, ctx }: { config: ViewConfig; ctx: PartContext
   /* 2026-11-01 — die Mapa postępów braucht die Kenntnis des Besuchers immer (und seine Antworten je Karte). */
   /* 2026-11-05 (Durchsicht) — eine im Modul feste Art gewinnt über `u` der Adresse (dort gibt es keine Reiter zurück). */
   /* 2026-11-05 (Prompt 17, §5) — ohne die Erlaubnis des Besitzers gilt nur seine Wahl (auch gegen `u`/`q` einer alten Adresse). */
-  const mode = modeOf(config.mode !== undefined && config.mode !== '' ? config.mode : config.switching ? state.u ?? config.mode : config.mode, saved.mode);
+  const mode = modeOf(config.mode === '' && config.switching ? state.u ?? '' : config.mode, saved.mode);
   const query = config.switching ? state.q ?? '' : '';
   const learns = wants || mode === 'quilt' || mode === 'landscape';
   /* 2026-11-03 — wohin die Antworten gehen (wie in „Powtórka"): der Bereich, den der Baustein nennt, sonst die Baza. */
@@ -357,7 +356,7 @@ export function ViewView({ config, ctx }: { config: ViewConfig; ctx: PartContext
           )}
         </>
       )}
-      {mode === 'map' && <MapOf lib={lib} list={sorted} tall={isTall(ctx)} onOpen={open} onLearn={(ids, named) => setLearning({ ids, title: named })} />}
+      {mode === 'map' && <MapOf lib={lib} list={sorted} onOpen={open} onLearn={(ids, named) => setLearning({ ids, title: named })} />}
       {/* 2026-11-01 — die Mapa postępów: wie gut der Besucher jeden Eintrag kann; eine Kachel zeigt, was zu lesen ist, die Fragen und „Ćwicz to". */}
       {mode === 'quilt' && (knowCards == null ? <Loading /> : (
         <>

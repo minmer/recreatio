@@ -28,7 +28,7 @@ import { lockedOf, readNeeds } from './needPlan';
 import { createIntake, loadIntake, loadPublicIntake, openIntakeKey } from './intake';
 import { addOfficeEntry, reviseAcrossAsOffice } from './revisions';
 import { repeatOf } from './rounds';
-import { intakeKeyOf } from './rewrap';
+import { spareIntakeKeys } from './rewrap';
 import { type Answer, type IntakeKey, type Submission, loadRegistrations, readAcross, rewrapToOffice } from './submissions';
 
 /** Die Reiter eines Formulars: einrichten (vier) — lesen — handeln. */
@@ -367,19 +367,23 @@ export function useFormOffice(props: FormOfficeProps) {
 
   useEffect(() => { void look(); }, [look]);
 
-  const act = async (what: string, todo: () => Promise<unknown>) => {
+  /* Sagt, ob es geklappt hat (`ModuleSettings` springt nach dem Löschen nur dann weg). */
+  const attempt = async (what: string, todo: () => Promise<unknown>): Promise<boolean> => {
     setBusy(what);
     setFailed(null);
 
     try {
       await todo();
       await look();
+      return true;
     } catch (e) {
       setFailed(e instanceof WorkspaceError ? e.message : t('common.failed'));
+      return false;
     } finally {
       setBusy(null);
     }
   };
+  const act = async (what: string, todo: () => Promise<unknown>): Promise<void> => { await attempt(what, todo); };
 
   /**
    * Die Einsendungen aufmachen.
@@ -460,15 +464,7 @@ export function useFormOffice(props: FormOfficeProps) {
      * unter dem Schlüssel der Kanzlei abgelegt (unten, `pending`).
      */
     let spare: Promise<IntakeKey[]> | null = null;
-    const spareKeys = () => (spare ??= (async () => {
-      const found: IntakeKey[] = [];
-      for (const area of (await loadAreas().catch(() => ({ areas: [] as readonly AreaRow[] }))).areas) {
-        if (areasHere.includes(area.areaId)) continue;
-        const key = await intakeKeyOf(area.areaId, ring);
-        if (key !== null) found.push(key);
-      }
-      return found;
-    })());
+    const spareKeys = () => (spare ??= spareIntakeKeys(ring, areasHere));
 
     try {
       for (let at = 0; at < registrations.length; at += CHUNK) {
@@ -653,8 +649,9 @@ export function useFormOffice(props: FormOfficeProps) {
    * Eine Änderung am Baustein — hier ausgeführt (damit ein Fehler hier steht,
    * wo er passiert ist), und danach holt der Aufrufer den Baustein neu.
    */
-  const moduleAct = (what: string, todo: () => Promise<unknown>) =>
-    act(what, async () => { await todo(); await onModuleChanged?.(); });
+  const moduleAttempt = (what: string, todo: () => Promise<unknown>) =>
+    attempt(what, async () => { await todo(); await onModuleChanged?.(); });
+  const moduleAct = async (what: string, todo: () => Promise<unknown>): Promise<void> => { await moduleAttempt(what, todo); };
 
   /*
    * 0133 — DER BEREICH DER FRAGEN: der des Formulars — oder der, in dem es veröffentlicht
@@ -674,7 +671,7 @@ export function useFormOffice(props: FormOfficeProps) {
     const area = areas.find((a) => a.areaId === areaId);
     const key = area === undefined ? undefined : (await myEpochKeys(ring, areaId)).get(area.currentEpoch);
     if (area === undefined || key === undefined) {
-      throw new WorkspaceError(`Nie masz klucza obszaru „${areaLabel(areaId)}".`);
+      throw new WorkspaceError(t('formsOffice.msg.noAreaKey', { name: areaLabel(areaId) }));
     }
     return { key, epoch: area.currentEpoch };
   };
@@ -895,7 +892,7 @@ export function useFormOffice(props: FormOfficeProps) {
   return {
     act, allFields, areaLabel, areas, areasHere, busy, byId, conf, crooked, crookedKey, current, design, designLocked,
     editing, extData, failed, fields, hiddenNotice, intakes, isExtension, keyOf, layout, loadStepInfo, locks, look,
-    moduleAct, newSince, note, openAll, opened, person, readAreas, reading, readsHere, removedFields, removedNote,
+    moduleAct, moduleAttempt, newSince, note, openAll, opened, person, readAreas, reading, readsHere, removedFields, removedNote,
     reread, resealFor, ring, saveDesignNow, saveField, saveTable, setEditing, setFailed, setRemovedNote, setSaved,
     setShowHidden, setSkipped, setTab, setTidyOpen, showHidden, shutAreas, skipped, staleNotice, stepInfo, straighten,
     submissions, tab, tableToo, tidyFields, tidyOpen

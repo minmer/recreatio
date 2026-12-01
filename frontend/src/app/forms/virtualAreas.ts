@@ -96,24 +96,24 @@ export const releaseVirtualArea = (areaId: string): Promise<{ released: boolean 
 
 /* -- Der Plan ----------------------------------------------------------------------------------- */
 
-export interface PlanMember {
+interface PlanMember {
   readonly roleId: string;
   readonly kind: string;
   readonly wrapPublicKey: string;
   readonly capabilities: readonly string[];
 }
 
-export interface PlanSeat extends SeatEnvelope {
+interface PlanSeat extends SeatEnvelope {
   /** Kann einer meiner Rollen den Platz öffnen? Sonst fehlen die Hüllen. */
   readonly opens: boolean;
 }
 
-export interface PlanMissing {
+interface PlanMissing {
   readonly registrationId: string;
   readonly seat: PlanSeat | null;
 }
 
-export interface PlanBehind {
+interface PlanBehind {
   readonly areaId: string;
   readonly registrationId: string;
   readonly epoch: number;
@@ -125,7 +125,7 @@ export interface PlanBehind {
   readonly seat: PlanSeat | null;
 }
 
-export interface VirtualPlan {
+interface VirtualPlan {
   readonly areaId: string;
   readonly name: string;
   readonly moduleId: string;
@@ -166,7 +166,7 @@ export function planWork(plan: Pick<VirtualPlan, 'missing' | 'behind'>): { reado
 
 /* -- Die Regel anwenden ----------------------------------------------------------------------- */
 
-export interface ApplyResult {
+interface ApplyResult {
   readonly created: number;
   readonly mirrored: number;
   /** Einsendungen, deren Platz dieser Bund nicht öffnet — ihr Kleinbereich entsteht ohne Hülle für den Platz. */

@@ -22,7 +22,7 @@ const WIDE_MIN_H = 460;
 /** Unten frei (CSS-Pixel im gezoomten Teil). */
 const BOTTOM = 20;
 
-export function runFit(w: number, h: number): { zoom: number; wide: boolean } {
+function runFit(w: number, h: number): { zoom: number; wide: boolean } {
   const zoom = Math.max(1, Math.min(MAX_ZOOM, w / BASE_W, h / BASE_H));
   return { zoom, wide: w / zoom >= WIDE_MIN && h / zoom >= WIDE_MIN_H };
 }

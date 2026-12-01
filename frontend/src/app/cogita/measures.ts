@@ -57,7 +57,7 @@ export interface CardStat {
   readonly seen: boolean;
 }
 
-export interface StatSummary {
+interface StatSummary {
   readonly cards: number;
   readonly known: number;
   readonly learning: number;
@@ -151,7 +151,7 @@ export function spanText(ms: number): string {
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60);
   if (h < 48) return `${h} h${min % 60 === 0 ? '' : ` ${min % 60} min`}`;
-  return `${Math.round(h / 24)} dni`;
+  return t('common.days', { count: Math.round(h / 24) });
 }
 
 /** Wie lange es hält (Trwałość, Stunden) — in Worten. */

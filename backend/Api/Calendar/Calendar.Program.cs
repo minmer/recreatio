@@ -87,7 +87,7 @@ public static partial class Calendar
             if (!Guid.TryParse(body.ChatId, out var c)
                 || (!string.IsNullOrWhiteSpace(body.TopicId) && !Guid.TryParse(body.TopicId, out _)))
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung rozmowy albo tematu.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator rozmowy albo tematu.");
                 return null;
             }
 
@@ -117,7 +117,7 @@ public static partial class Calendar
     {
         if (!Guid.TryParse(text, out var wanted))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung terminu nadrzędnego.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator terminu nadrzędnego.");
             return null;
         }
 

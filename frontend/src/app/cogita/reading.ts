@@ -112,7 +112,7 @@ export function leadAt(blocks: readonly Block[]): number {
   return blocks.findIndex((b) => b.t === 'p' && headingOf(b) === null);
 }
 
-export type ReadingPart =
+type ReadingPart =
   | { readonly t: 'block'; readonly block: Block }
   /** Zugeklappt: der Zwischentitel ist der Knopf, darunter (ein einleitender Satz und) die Listen; `items` Punkte. */
   | { readonly t: 'fold'; readonly head: readonly Inline[]; readonly body: readonly Block[]; readonly items: number };
@@ -123,7 +123,7 @@ const endsWithColon = (block: Block): boolean => block.t === 'p' && plainInlines
 export function readingParts(blocks: readonly Block[]): ReadingPart[] {
   const out: ReadingPart[] = [];
   for (let i = 0; i < blocks.length; i += 1) {
-    const block = blocks[i]!;
+    const block = blocks[i];
     const head = headingOf(block);
     if (head !== null) {
       let at = i + 1;

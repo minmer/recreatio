@@ -29,8 +29,6 @@ import { GpuSolver, SOLVE_DIFF, SOLVE_GAS, SOLVE_HEAT, SOLVE_LIQUID } from './so
 import { C, CNT_SIZE, G, GLOB_SIZE, H, HEAT_STRIDE, INTERVAL_END, INTERVAL_FIRST, R, REG_STRIDE } from './slots';
 import { GpuState, MEAS_K } from './state';
 
-export type { Readout, Totals } from './readout';
-
 type Variant = '' | 'A' | 'B' | 'S1' | 'S2';
 /** Jacobi-Schritte der Zähigkeit je Schritt (gerade; das System ist stark diagonal dominant, ρ_ref Δx²/Δt ≫ η). */
 const VISC_SWEEPS = 24;

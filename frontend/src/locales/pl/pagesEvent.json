@@ -11,7 +11,8 @@
   },
   "list": {
     "up": "Wyżej",
-    "down": "Niżej"
+    "down": "Niżej",
+    "oneLine": "Jedna pozycja w wierszu."
   },
   "media": {
     "imageHint": "Adres obrazu. Wgrać obraz możesz w edytorze strony, na której stoi ten moduł.",

@@ -15,7 +15,7 @@ import { pathStatus, stepsDone, type PathCtx, type PathStatus, type QPath } from
 import './worldmap.css';
 
 /** Das Zeichen des Standes (auch auf dem Wegweiser): leer · halb · Haken. */
-export function StatusMark({ status, t }: { status: PathStatus; t: T }) {
+function StatusMark({ status, t }: { status: PathStatus; t: T }) {
   return <span className={`cg-wm-qmark is-${status}`} title={t(`cogitaWorld.paths.status.${status}`)} aria-label={t(`cogitaWorld.paths.status.${status}`)} data-world-path-status={status} />;
 }
 

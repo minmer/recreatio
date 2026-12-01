@@ -10,4 +10,3 @@ export const KIND = {
   liturgical_rule: 'lit_rule', calendar_profile: 'lit_calendar'
 } as const;
 
-export const isLiturgyKind = (kind: string): boolean => Object.values<string>(KIND).includes(kind);

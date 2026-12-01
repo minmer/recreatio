@@ -28,16 +28,17 @@ import type { RoleReach } from './commonRole';
 import {
   addHolder, createRoleWithKeys, EDGE_KINDS, renameRole, retypeRole, selfOf, type EdgeKind, type RoleGraphData
 } from './roles';
+import { isObject, lazy, freeKey } from '../core/jsonKit';
 
-export const ROLES_FORMAT = 'recreatio/roles';
-export const ROLES_VERSION = 1;
+const ROLES_FORMAT = 'recreatio/roles';
+const ROLES_VERSION = 1;
 
 /** Höchstens so viele neue Rollen je Import — jede sind zwei RSA-4096-Paare, Sekunden im Browser. */
-export const MAX_NEW_ROLES = 50;
+const MAX_NEW_ROLES = 50;
 /** Höchstens so viele Einträge je Dokument. */
-export const MAX_ENTRIES = 1000;
+const MAX_ENTRIES = 1000;
 /** So lang darf ein Name sein. */
-export const MAX_NAME = 200;
+const MAX_NAME = 200;
 
 /** Zwei feste Verweise: die Wurzel des Kontos und seine erste Person (`selfOf`). */
 const ACCOUNT_REF = '@konto';
@@ -62,12 +63,6 @@ const LEVELS = new Map<string, EdgeKind>([
 /** Die Schlüssel des Exports ohne Namen („rola-2") — Wörter des Formats, nicht der Oberfläche. */
 const KIND_WORD: Readonly<Record<Kind, string>> = { account: 'konto', person: 'osoba', role: 'rola', group: 'grupa' }; // i18n-ignore
 
-/** Sätze, die erst beim Lesen übersetzt werden (Sprache der Anwendung zu diesem Zeitpunkt). */
-const lazy = (entries: Readonly<Record<string, () => string>>): Readonly<Record<string, string>> => {
-  const out: Record<string, string> = {};
-  for (const [k, read] of Object.entries(entries)) Object.defineProperty(out, k, { get: read, enumerable: true });
-  return out;
-};
 const quote = (text: string): string => t('roles.json.quote', { text });
 const LEVEL_ORDER: Readonly<Record<EdgeKind, number>> = { holds: 0, write: 1, read: 2 };
 
@@ -116,14 +111,14 @@ const HOLDER_SET = new Set(Object.keys(HOLDER_KEYS));
 
 /* -- Was das Konto weiss — vor dem Planen geladen ------------------------------------------------- */
 
-export interface RoleArea {
+interface RoleArea {
   readonly name: string;
   /** Die Stufe im Bereich: `read`, `write`, `admin`. */
   readonly level: string;
 }
 
 /** Eine Rolle des Graphen, so weit dieser Bund sie kennt. */
-export interface RoleFacts {
+interface RoleFacts {
   readonly id: string;
   readonly kind: Kind;
   /** Der geöffnete Name — `null`: keiner gesetzt, oder verschlossen. */
@@ -141,7 +136,7 @@ export interface RoleFacts {
 }
 
 /** Eine Kante: `from` hält `to`. */
-export interface RoleHolding {
+interface RoleHolding {
   readonly from: string;
   readonly to: string;
   readonly level: EdgeKind;
@@ -150,7 +145,7 @@ export interface RoleHolding {
   readonly createdAt: string;
 }
 
-export interface RolesState {
+interface RolesState {
   /** Die Wurzel des Kontos (0040) — hält nur Personen, wird nie gehalten. */
   readonly accountId: string | null;
   /** Unterschreibt der Bund als Konto (eine Person an das Konto hängen)? */
@@ -163,7 +158,7 @@ export interface RolesState {
 }
 
 /** Was vom Bund gebraucht wird — so lässt er sich in der Prüfung nachbilden. */
-export type RingView = Pick<Ring, 'has' | 'maySign' | 'signKeyOf'>;
+type RingView = Pick<Ring, 'has' | 'maySign' | 'signKeyOf'>;
 
 /**
  * Der Stand aus dem Graphen (`loadRoles`), dem Bund, den geöffneten Namen (`Ring.names`) und — wenn der Dienst
@@ -215,13 +210,6 @@ export function rolesStateOf(
 function slugOf(text: string): string {
   return text.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/\p{M}/gu, '')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32).replace(/-+$/, '');
-}
-
-function freeKey(base: string, taken: Set<string>): string {
-  let key = base;
-  for (let n = 2; taken.has(key); n += 1) key = `${base}-${n}`;
-  taken.add(key);
-  return key;
 }
 
 /**
@@ -284,9 +272,9 @@ export function exportRoles(state: RolesState): Record<string, unknown> {
 /* -- Lesen und planen ----------------------------------------------------------------------------- */
 
 /** Eine Rolle, die es gibt (`id`), oder eine, die dieser Import anlegt (ihr Schlüssel im Plan). */
-export type RoleRef = { readonly id: string } | { readonly key: string };
+type RoleRef = { readonly id: string } | { readonly key: string };
 
-export interface PlannedCreate {
+interface PlannedCreate {
   readonly key: string;
   readonly kind: 'role' | 'group';
   readonly name: string;
@@ -295,10 +283,10 @@ export interface PlannedCreate {
   readonly holderName: string;
 }
 
-export interface PlannedRename { readonly roleId: string; readonly from: string | null; readonly to: string }
-export interface PlannedRetype { readonly roleId: string; readonly name: string; readonly to: 'role' | 'group' }
+interface PlannedRename { readonly roleId: string; readonly from: string | null; readonly to: string }
+interface PlannedRetype { readonly roleId: string; readonly name: string; readonly to: 'role' | 'group' }
 
-export interface PlannedHolding {
+interface PlannedHolding {
   readonly role: RoleRef;
   readonly holder: RoleRef;
   readonly level: EdgeKind;
@@ -308,7 +296,7 @@ export interface PlannedHolding {
   readonly label: string;
 }
 
-export interface RolesPlan {
+interface RolesPlan {
   /** In der Reihenfolge, in der sie entstehen — wer unter einer neuen Rolle entsteht, nach ihr. */
   readonly creates: readonly PlannedCreate[];
   readonly renames: readonly PlannedRename[];
@@ -344,11 +332,10 @@ type Target =
   | { readonly kind: 'role'; readonly fact: RoleFacts }
   | { readonly kind: 'new'; readonly entry: Entry };
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const cut = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
 /** „prowadzi, z podpisem" — wie die Punkte im Graphen heissen (`RoleNode.DOTS`). */
-export function levelWords(level: EdgeKind, sign: boolean): string {
+function levelWords(level: EdgeKind, sign: boolean): string {
   if (level === 'holds') return sign ? t('roles.json.level.holdsSign') : t('roles.json.level.holdsNoSign');
   return level === 'write' ? t('roles.json.level.write') : t('roles.json.level.read');
 }
@@ -665,7 +652,7 @@ export function planRolesImport(doc: unknown, state: RolesState): RolesPlan | { 
 /* -- Ausführen ----------------------------------------------------------------------------------- */
 
 /** Die Schritte des Imports — `liveRolesOps` gegen den Dienst, in der Prüfung nachgebildet. */
-export interface RolesOps {
+interface RolesOps {
   /** Legt an und gibt die neue Kennung zurück. */
   create(holderId: string, kind: 'role' | 'group', name: string): Promise<string>;
   rename(roleId: string, name: string): Promise<void>;

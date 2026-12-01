@@ -118,7 +118,7 @@ function filaments(seedBase: number, amplitude: number): Filament[] {
 }
 
 /** Eine Leinwand zeichnen (`drawMesh` des Altbestands — Staub, Fäden, und der Glanz auf dem Kamm). */
-export function drawMesh(ctx: CanvasRenderingContext2D, width: number, height: number, layer: MeshLayer, seedBase: number, paint: { line: string; glow: string; dust: string }): void {
+function drawMesh(ctx: CanvasRenderingContext2D, width: number, height: number, layer: MeshLayer, seedBase: number, paint: { line: string; glow: string; dust: string }): void {
   ctx.clearRect(0, 0, width, height);
   const baseY = height * layer.center;
   const band = 120;

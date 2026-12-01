@@ -24,7 +24,7 @@ import { Icon } from './icons';
 
 /* -- Rückfrage ---------------------------------------------------------------------- */
 
-export interface Ask {
+interface Ask {
   readonly title: string;
   readonly body?: ReactNode;
   /** Was mit verschwindet — als Liste unter dem Satz. */
@@ -42,11 +42,12 @@ let showAsk: ((ask: Pending) => void) | null = null;
 
 /** Fragt nach — `true`, wenn bestätigt. */
 export function ask(question: Ask): Promise<boolean> {
-  if (showAsk === null) {
+  const show = showAsk;
+  if (show === null) {
     const text = typeof question.body === 'string' ? `${question.title}\n\n${question.body}` : question.title;
     return Promise.resolve(window.confirm(text));
   }
-  return new Promise((resolve) => showAsk!({ ...question, done: resolve }));
+  return new Promise((resolve) => show({ ...question, done: resolve }));
 }
 
 /*
@@ -124,7 +125,7 @@ function AskHost() {
 
 /* -- Meldung ------------------------------------------------------------------------ */
 
-export interface ToastOptions {
+interface ToastOptions {
   readonly kind?: 'ok' | 'error';
   /** Ein Handgriff in der Meldung: „Cofnij". */
   readonly action?: { readonly label: string; readonly run: () => void };

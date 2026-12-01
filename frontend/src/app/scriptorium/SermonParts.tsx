@@ -18,26 +18,20 @@
 
 import { Fragment, useMemo, type MutableRefObject } from 'react';
 
-import { fmtDate, useT, type Lang } from '../core/i18n';
+import { useT } from '../core/i18n';
 import { str, type LibEntry, type Lookup } from '../library/libraryKinds';
 import { parseMarkup, type Block } from '../library/libraryMarkup';
 import { Blocks, countNotes, NoteList, type Notes } from '../library/markupView';
 import {
-  addedOf, countsLine, coverageCounts, coverageIndex, coverageOf, mediaFile, pointKindLabel, pointLine, pointNumbers,
+  addedOf, countsLine, COVERAGE_SIGN, coverageCounts, coverageIndex, coverageOf, dateWords, mediaFile, pointKindLabel, pointLine, pointNumbers,
   secondsOf, stateLabel, timeText, type AddedItem, type CoverageItem, type PlanPoint
 } from './sermon';
 
-export interface ParsedPoint {
+interface ParsedPoint {
   readonly point: PlanPoint;
   /** Gelesen in `TextArticle` — die Fussnoten hängen an genau diesen Bäumen. */
   readonly blocks: readonly Block[];
 }
-
-const dateWords = (iso: string, lang: Lang): string => {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-  if (m === null) return iso;
-  return fmtDate(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])), { day: 'numeric', month: 'long', year: 'numeric' }, lang);
-};
 
 /* -- Die Stelle im Nagranie --------------------------------------------------------------------- */
 
@@ -51,15 +45,13 @@ export function MediaPlayer({ url, kind, media }: { url: string; kind: 'audio' |
   return <a className="lib-recording" href={url} target="_blank" rel="noreferrer noopener">{kind === 'audio' ? t('scriptorium.sermon.audio') : t('scriptorium.sermon.video')} ↗</a>;
 }
 
-const STATE_SIGN: Record<string, string> = { said: '✓', short: '◐', skipped: '✕' };
-
 function Mark({ item, onSeek }: { item: CoverageItem | undefined; onSeek?: (seconds: number) => void }) {
   const t = useT();
   if (item === undefined || item.state === '') return null;
   const seconds = item.at === '' ? null : secondsOf(item.at);
   return (
     <p className={`lib-mark is-${item.state}`}>
-      <span className="lib-mark-state"><span aria-hidden="true">{STATE_SIGN[item.state]}</span> {stateLabel(item.state)}</span>
+      <span className="lib-mark-state"><span aria-hidden="true">{COVERAGE_SIGN[item.state]}</span> {stateLabel(item.state)}</span>
       {seconds !== null && (onSeek === undefined
         ? <span className="lib-mark-time">{timeText(seconds)}</span>
         : <button type="button" className="lib-mark-time" onClick={() => onSeek(seconds)} aria-label={t('scriptorium.sermon.playFrom', { time: timeText(seconds) })}>▶ {timeText(seconds)}</button>)}

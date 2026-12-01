@@ -44,7 +44,6 @@ export function WorkTree({ ctx, selected }: { ctx: WorkCtx; selected: string | n
     try { await todo(); } catch (e) { toast(e instanceof WorkspaceError ? e.message : t('workUi.tree.saveFailed'), { kind: 'error' }); } finally { setBusy(false); }
   };
   const go = (id: string) => { window.location.hash = ctx.href('struktura', id); };
-  const saveAll = (inputs: readonly SaveInput[]) => store.saveAll(inputs);
   const parentOf = (n: WorkNode) => (n.parent === null ? null : model.nodes.get(n.parent) ?? null);
   const siblingsOf = (n: WorkNode) => { const p = parentOf(n); return p === null ? model.roots : p.children; };
 
@@ -75,7 +74,7 @@ export function WorkTree({ ctx, selected }: { ctx: WorkCtx; selected: string | n
     if (parent === null) return;
     const i = parent.children.findIndex((c) => c.id === chosen.id);
     const made = splitNode(model, parent, i + 1, `${parent.title} (${t('workUi.tree.continued')})`, entryOf);
-    await saveAll(made);
+    await store.saveAll(made);
     go(made[0].id!);
   });
   const merge = () => void run(async () => {
@@ -87,7 +86,7 @@ export function WorkTree({ ctx, selected }: { ctx: WorkCtx; selected: string | n
     if (!yes) return;
     const plan = mergeNodes(chosen, next, entryOf);
     if (plan === null) return;
-    await saveAll(plan.save);
+    await store.saveAll(plan.save);
     await store.remove(plan.remove);
   });
   const remove = () => void run(async () => {
@@ -104,7 +103,7 @@ export function WorkTree({ ctx, selected }: { ctx: WorkCtx; selected: string | n
     window.location.hash = ctx.href('struktura');
   });
   const convert = () => void run(async () => {
-    await saveAll(outlineToNodes(ctx.project, store));
+    await store.saveAll(outlineToNodes(ctx.project, store));
     toast(t('workUi.tree.converted'));
   });
 

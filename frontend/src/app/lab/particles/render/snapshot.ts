@@ -10,7 +10,7 @@ import type { Store } from '../engine/store';
 import { GAS, LIQUID, type PhaseId } from '../engine/units';
 
 /** RGBA je Stoff × Phase (Stoff·3 + Phase). Luft (N₂, O₂) fast durchsichtig, Dampf halb, Flüssigkeiten fast deckend. */
-export const PALETTE: Uint8Array = (() => {
+const PALETTE: Uint8Array = (() => {
   const out = new Uint8Array(SPECIES_COUNT * 3 * 4);
   const air = new Set([spIndex('N2'), spIndex('O2')]);
   for (let sp = 0; sp < SPECIES_COUNT; sp += 1) {

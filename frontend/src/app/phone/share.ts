@@ -14,14 +14,14 @@
 
 import { fromBase64Url, toBase64Url } from '../core/crypto';
 import { newId } from '../core/ids';
-import { t } from '../core/i18n';
+import { fmtDate, t } from '../core/i18n';
 import { API, call, Unreachable, WorkspaceError } from '../core/session';
 import { fetchRange, RangeOffline, RangeRefused } from '../core/rangeFetch';
 import type { PhoneCtx } from './phoneContext';
 import {
   cleanName, deviceName, isPieced, newDeviceKey, newSecret, openDevice, openLabel, openPiece, openPiecedHead, openShare, pairingCode, piecedHeadEnd,
   piecesFor, pieceSpan, sealDevice, sealLabel, sealPiece, sealPiecedHead, sealShare, SHARE_BIG_MAX, SHARE_MAX, SHARE_PIECE, shareHeadOf, shareKeys,
-  shareLink, withoutPlace, type DeviceDoc, type ShareHead, type ShareLabel
+  shareLink, SHARE_DAYS, withoutPlace, type DeviceDoc, type ShareHead, type ShareLabel
 } from './shareSeal';
 
 /** 2026-11-21 — bis hierher in einem Stück (geht auch an einen Dienst von vorher); darüber in Stücken. */
@@ -29,6 +29,21 @@ const ONE_PIECE_UP_TO = 8 * 1024 * 1024;
 
 /** Wie lange ein Link gilt, zum Lesen (`shareSeal.ts` bleibt ohne Texte — der Dodatek bündelt es allein). */
 export const daysLabel = (days: number): string => (days === 365 ? t('phoneShare.oneYear') : t('phoneShare.days', { count: days }));
+
+/** Wie viele Tage ein neuer Link gilt: die gemerkte Wahl, wenn sie eine der angebotenen ist, sonst 30. */
+export const shareDays = (text: string): number => ((SHARE_DAYS as readonly number[]).includes(Number(text)) ? Number(text) : 30);
+
+/** Ein Tag der Liste „Pliki przez link" und der Połączenia. */
+export const shareDay = (at: string): string => fmtDate(new Date(at), { day: 'numeric', month: 'short', year: 'numeric' });
+
+/** So lang wird ein Link — zum Zählen der SMS. */
+export const LINK_SAMPLE = shareLink('x'.repeat(22));
+
+/** Der Text mit den Links (je einer in einer Zeile) darunter. */
+export const linkedText = (text: string, links: readonly string[]): string => {
+  const lines = links.join('\n');
+  return text.trim() === '' ? lines : `${text.trimEnd()}\n${lines}`;
+};
 
 export interface ShareEntry {
   readonly id: string;
@@ -89,17 +104,16 @@ function put(
   });
 }
 
+interface ShareOptions {
+  readonly days: number;
+  readonly to?: readonly string[];
+  readonly onProgress?: (done: number, total: number) => void;
+  /** Anhalten — auch schon beim Lesen und Versiegeln (dann geht gar nichts hinaus). */
+  readonly signal?: AbortSignal;
+}
+
 /** EINE DATEI TEILEN: versiegeln, hinauf, den Link zurück. */
-export async function shareFile(
-  ctx: PhoneCtx, file: File,
-  options: {
-    readonly days: number;
-    readonly to?: readonly string[];
-    readonly onProgress?: (done: number, total: number) => void;
-    /** Anhalten — auch schon beim Lesen und Versiegeln (dann geht gar nichts hinaus). */
-    readonly signal?: AbortSignal;
-  }
-): Promise<{ id: string; link: string; expiresAt: string }> {
+export async function shareFile(ctx: PhoneCtx, file: File, options: ShareOptions): Promise<{ id: string; link: string; expiresAt: string }> {
   if (file.size > SHARE_BIG_MAX) throw new WorkspaceError(t('phoneShare.err.tooBig'));
   if (file.size > ONE_PIECE_UP_TO) {
     try {
@@ -117,10 +131,7 @@ export async function shareFile(
 class NoPieces extends Error {}
 
 /** In EINER Hülle (Fassung 1) — bis 8 MB immer, bis 25 MB, wo der Dienst keine Stücke kennt. */
-async function shareWhole(
-  ctx: PhoneCtx, file: File,
-  options: { readonly days: number; readonly to?: readonly string[]; readonly onProgress?: (done: number, total: number) => void; readonly signal?: AbortSignal }
-): Promise<{ id: string; link: string; expiresAt: string }> {
+async function shareWhole(ctx: PhoneCtx, file: File, options: ShareOptions): Promise<{ id: string; link: string; expiresAt: string }> {
   const halt = () => { if (options.signal?.aborted === true) throw new ShareStopped(); };
   let raw: Uint8Array;
   try {
@@ -185,10 +196,7 @@ async function putPatiently(
  * jedes geht für sich hinauf und wird bei einem Aussetzer allein wiederholt. Am
  * Ende setzt der Dienst sie zusammen (`finish`).
  */
-async function sharePieced(
-  ctx: PhoneCtx, file: File,
-  options: { readonly days: number; readonly to?: readonly string[]; readonly onProgress?: (done: number, total: number) => void; readonly signal?: AbortSignal }
-): Promise<{ id: string; link: string; expiresAt: string }> {
+async function sharePieced(ctx: PhoneCtx, file: File, options: ShareOptions): Promise<{ id: string; link: string; expiresAt: string }> {
   const halt = () => { if (options.signal?.aborted === true) throw new ShareStopped(); };
   const type = file.type === '' ? 'application/octet-stream' : file.type;
 
@@ -237,6 +245,34 @@ async function sharePieced(
   return { id: keys.id, link: shareLink(secret), expiresAt: said?.expiresAt ?? '' };
 }
 
+/**
+ * MEHRERE DATEIEN ALS LINKS für eine SMS: eine nach der anderen hinauf, schon oben gewesene (ein zweiter
+ * Versuch, `uploaded`) nicht noch einmal. `onProgress`: 0…1 über alle Dateien, `null`, wenn eine fertig (oder
+ * gescheitert) ist.
+ */
+export async function shareFilesAsLinks(
+  open: () => Promise<PhoneCtx>, files: readonly File[],
+  options: { readonly days: number; readonly to: readonly string[]; readonly uploaded: Map<File, string>; readonly onProgress: (fraction: number | null) => void }
+): Promise<string[]> {
+  const links: string[] = [];
+  for (const [i, file] of files.entries()) {
+    let link = options.uploaded.get(file) ?? null;
+    if (link === null) {
+      options.onProgress(i / files.length);
+      try {
+        link = (await shareFile(await open(), file, {
+          days: options.days, to: options.to, onProgress: (done, total) => options.onProgress((i + (total > 0 ? done / total : 0)) / files.length)
+        })).link;
+        options.uploaded.set(file, link);
+      } finally {
+        options.onProgress(null);
+      }
+    }
+    links.push(link);
+  }
+  return links;
+}
+
 /** Zusammensetzen lassen — auch das darf einmal am Netz scheitern; ein zweites Mal sagt der Dienst „schon da". */
 async function finishPatiently(path: string, label: string, signal?: AbortSignal): Promise<{ expiresAt?: string } | null> {
   for (let attempt = 0; ; attempt++) {
@@ -275,17 +311,16 @@ export async function loadShares(ctx: PhoneCtx): Promise<ShareEntry[]> {
   const docs = new Map<string, DeviceDoc | null>();
   for (const d of devices ?? []) docs.set(d.id, await deviceDoc(ctx, d));
 
-  const out: ShareEntry[] = [];
-  for (const s of shares) {
+  /* Jedes Etikett für sich — die Liste kann lang sein, die Reihenfolge bleibt. */
+  return Promise.all(shares.map(async (s): Promise<ShareEntry> => {
     const deviceId = s.device ?? null;
     const key = deviceId === null ? ctx.keys.get(s.epoch) : docs.get(deviceId)?.key;
     const label = key === undefined ? null : await openLabel(key, s.id, fromBase64Url(s.label));
-    out.push({
+    return {
       id: s.id, size: s.size, createdAt: s.createdAt, expiresAt: s.expiresAt, downloads: s.downloads, lastDownloadAt: s.lastDownloadAt, label,
       device: deviceId === null ? null : { id: deviceId, name: docs.get(deviceId)?.name ?? null }
-    });
-  }
-  return out;
+    };
+  }));
 }
 
 /** Zurückziehen: die Datei ist sofort fort. */

@@ -287,4 +287,3 @@ export function WaitingDialog({ reservations, onClose, onChanged, onShow }: {
   );
 }
 
-export default ReservationDialog;

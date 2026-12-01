@@ -37,7 +37,7 @@ import { PAGE_MODES, type DraftPart, type MenuItem, type PageMode } from './page
 import { menuImageOf } from './menuPath';
 import { readLogic, type PageLogic } from './pageLogic';
 import { readSubject, subjectKindOf, writeSubject } from './pageSubject';
-import { keepOwn, type RawConfig } from './part';
+import { jsonOrNull, keepOwn, type RawConfig } from './part';
 import { readNeeds } from '../forms/needPlan';
 import { needsOut } from '../forms/needsJson';
 import { carriesForm, formOnlyKeys, formPartOf, formWishLine, readModuleWish, type ModuleWish } from '../modules/moduleWish';
@@ -429,7 +429,6 @@ export interface PagePlan {
   readonly configs: ReadonlyMap<string, RawConfig>;
   /** Stelle → gewünschter Name des Moduls. */
   readonly names: ReadonlyMap<string, string>;
-  /** Stelle → Fragen und Aufbau eines Formulars. */
   /** Stelle → was ein Formular über Name und Inhalt hinaus bekommt (Fragen, Aufbau, Wymagania, Rollen …) — `moduleImport.ts`. */
   readonly forms: ReadonlyMap<string, ModuleWish>;
   /** 2026-10-24 — Termine (mit Programm), die der Import in die gewählten Kalender einträgt (`appointmentsJson.ts`). */
@@ -458,9 +457,6 @@ export function documentKind(doc: unknown): 'page' | 'module' | 'part' | 'legacy
   if (has(root, 'title') || has(root, 'menu') || has(root, 'theme') || has(root, 'mode')) return 'page';
   return 'unknown';
 }
-
-/** Die Seiten eines Dokuments des Altbestands — für die Auswahl. */
-export const legacyPagesOf = (doc: unknown) => legacyPages(doc);
 
 function planLegacy(doc: unknown, now: PageNow, options: ImportOptions): PagePlan {
   const pages = legacyPages(doc);
@@ -687,10 +683,8 @@ export function planImport(doc: unknown, now: PageNow, options: ImportOptions): 
       };
       if (JSON.stringify(look) !== JSON.stringify(now.look)) plan.look = look;
       if (plan.look !== undefined) {
-        {
-          const colors = t(plan.look.theme === null ? 'pagesJson.l.colorsAuto' : plan.look.theme.night != null ? 'pagesJson.l.colorsNight' : plan.look.theme.mode === 'dark' ? 'pagesJson.l.colorsDark' : 'pagesJson.l.colorsLight');
-          lines.push(has(root, 'cover') ? t('pagesJson.l.colorsCover', { colors, count: plan.look.cover.length }) : t('pagesJson.l.colors', { colors }));
-        }
+        const colors = t(plan.look.theme === null ? 'pagesJson.l.colorsAuto' : plan.look.theme.night != null ? 'pagesJson.l.colorsNight' : plan.look.theme.mode === 'dark' ? 'pagesJson.l.colorsDark' : 'pagesJson.l.colorsLight');
+        lines.push(has(root, 'cover') ? t('pagesJson.l.colorsCover', { colors, count: plan.look.cover.length }) : t('pagesJson.l.colors', { colors }));
         if (has(root, 'style')) lines.push(plan.look.style === undefined ? t('appearance.page.importNone') : t('appearance.page.importLine'));
         if (has(root, 'show') && plan.look.show !== undefined) lines.push(t('pagesJson.l.scenes', { count: readShow(plan.look.show).scenes.length }));
         if (has(root, 'deck') && plan.look.deck !== undefined) {
@@ -731,7 +725,7 @@ export function planImport(doc: unknown, now: PageNow, options: ImportOptions): 
       if (root.logic === null) { plan.logic = null; lines.push(t('pagesJson.l.logicRemoved')); }
       else {
         const swap = (id: unknown) => (typeof id === 'string' ? ids.get(id) ?? id : id);
-        const given = asRecord(typeof root.logic === 'string' ? safeJson(root.logic) : root.logic);
+        const given = asRecord(typeof root.logic === 'string' ? jsonOrNull(root.logic) : root.logic);
         const swapped = { ...given, nodes: asArray(given.nodes).map((n) => ({ ...asRecord(n), partId: swap(asRecord(n).partId), goto: swap(asRecord(n).goto) })) };
         const logic: PageLogic | null = readLogic(JSON.stringify(swapped));
         if (logic === null) warnings.push(t('pagesJson.w.logic'));
@@ -819,7 +813,3 @@ const stripSlide = (layout: Layout): Layout => {
   const { slide: _slide, show: _show, ...frames } = layout;
   return frames;
 };
-
-function safeJson(text: string): unknown {
-  try { return JSON.parse(text) as unknown; } catch { return null; }
-}

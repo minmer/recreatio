@@ -143,7 +143,8 @@
     "longThesis": "Teza dłuższa niż {n} znaków",
     "selfEmbed": "[wypowiedź osadza samą siebie]",
     "notes": "Przypisy",
-    "back": "Wróć do tekstu"
+    "back": "Wróć do tekstu",
+    "notQuote": "„{key}” to nie cytat, wypowiedź (treść w blokach) ani widok."
   },
   "doc": {
     "template": "Szablon karty",
@@ -178,7 +179,7 @@
     "create": "+ Utwórz {kind}: „{name}”",
     "knowledge": {
       "loading": "Wczytywanie baz wiedzy…",
-      "id": "kennung bazy wiedzy",
+      "id": "identyfikator bazy wiedzy",
       "choose": "— wybierz bazę wiedzy —",
       "none": "Nie masz jeszcze bazy wiedzy —",
       "create": "załóż ją w Wiedzy",
@@ -187,14 +188,14 @@
     },
     "writing": {
       "loading": "Wczytywanie skryptoriów…",
-      "id": "kennung skryptorium",
+      "id": "identyfikator skryptorium",
       "choose": "— wybierz skryptorium —",
       "none": "Nie masz jeszcze skryptorium —",
       "create": "załóż je"
     },
     "books": {
       "loading": "Wczytywanie bibliotek…",
-      "id": "kennung biblioteki",
+      "id": "identyfikator biblioteki",
       "choose": "— wybierz bibliotekę —",
       "none": "Nie masz jeszcze biblioteki —",
       "create": "załóż ją",
@@ -262,8 +263,8 @@
     "seenLibrary": "Biblioteka „{name}”: {who}.",
     "moveScriptorium": "Przenieś do innego skryptorium",
     "moveLibrary": "Przenieś do innego biblioteki",
-    "moveLedeScriptorium": "Wpis zachowuje swoją kennung — odwołania i osadzenia dalej działają. Zobaczą go ci, którzy widzą tamto skryptorium. Tak tekst staje się publiczny: w skryptorium obszaru publicznego.",
-    "moveLedeLibrary": "Wpis zachowuje swoją kennung — odwołania i osadzenia dalej działają. Zobaczą go ci, którzy widzą tamto miejsce.",
+    "moveLedeScriptorium": "Wpis zachowuje swój identyfikator — odwołania i osadzenia dalej działają. Zobaczą go ci, którzy widzą tamto skryptorium. Tak tekst staje się publiczny: w skryptorium obszaru publicznego.",
+    "moveLedeLibrary": "Wpis zachowuje swój identyfikator — odwołania i osadzenia dalej działają. Zobaczą go ci, którzy widzą tamto miejsce.",
     "targetScriptorium": "Skryptorium docelowe",
     "targetLibrary": "Biblioteka docelowa",
     "public": "publiczna",
@@ -393,7 +394,7 @@
     "down": "W dół",
     "remove": "Usuń blok",
     "lede": "Forma coś znaczy: lista numerowana — kolejność (tok myśli), lista punktów — rzeczy równorzędne, tabela — porównanie (każdy wiersz porównuje to samo).",
-    "prose": "Proza — **pogrubienie**, *kursywa*, przypis [@klucz, s. 3], wypowiedź osadzona: ![@kennung]",
+    "prose": "Proza — **pogrubienie**, *kursywa*, przypis [@klucz, s. 3], wypowiedź osadzona: ![@identyfikator]",
     "column": "Kolumna {n}",
     "columnName": "Nazwa kolumny {n}",
     "removeColumn": "Usuń kolumnę {n}",
@@ -417,7 +418,11 @@
     "saved": "Zapisane."
   },
   "map": {
-    "noField": "{from} nie odwołuje się do: {to}. (Cytat w tekście wstawiasz w treści: [@{key}].)"
+    "noField": "{from} nie odwołuje się do: {to}. (Cytat w tekście wstawiasz w treści: [@{key}].)",
+    "outline": "w zarysie",
+    "citesPlan": "cytuje (plan)",
+    "cites": "cytuje",
+    "hint": "Przeciągnij linię, żeby ustawić odwołanie (cytat → źródło, źródło → autor, tekst → projekt, wygłoszenie → tekst). Zaznacz linię i naciśnij Delete, żeby je usunąć. Szare linie („cytuje”, „w zarysie”) pochodzą z treści tekstów. Dwuklik otwiera wpis."
   },
   "old": {
     "title": "Stare wpisy ({n})",

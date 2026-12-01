@@ -31,12 +31,6 @@ export const AUTHORITY_NAME: Readonly<Record<Authority, string>> = texts({
   kiod: 'areas.authority.kiod'
 });
 
-/** „do kogo" — für den Satz über die Beschwerde. */
-export const AUTHORITY_TO: Readonly<Record<Authority, string>> = texts({
-  uodo: 'areas.authorityTo.uodo',
-  kiod: 'areas.authorityTo.kiod'
-});
-
 /** Was für einen Bereich gilt — der Datensatz in seiner Fassung, und aus welchem Bereich. */
 export interface ControllerInfo {
   readonly id: string;
@@ -78,7 +72,7 @@ const bodyOf = (f: ControllerFields) => ({
 });
 
 /** Ein eigener oder offener Anschluss dieses Bereichs. */
-export interface Attachment {
+interface Attachment {
   readonly attachmentId: string;
   readonly controllerId: string;
   readonly state: 'live' | 'asked' | 'offered';
@@ -166,10 +160,10 @@ export function signerOf(state: Pick<AreaControllerState, 'signerRoleId' | 'sign
   return all.find((one) => ring.maySign(one)) ?? null;
 }
 
-export interface Signed { readonly signerRoleId: string; readonly signedAt: number; readonly signature: string }
+interface Signed { readonly signerRoleId: string; readonly signedAt: number; readonly signature: string }
 
 /** Die Zusage unterschreiben — mit dem Signierschlüssel einer Rolle, die den Heimatbereich führt. */
-export async function signAttachment(ring: Ring, facts: Omit<AttachmentFacts, 'signedAt'>): Promise<Signed> {
+async function signAttachment(ring: Ring, facts: Omit<AttachmentFacts, 'signedAt'>): Promise<Signed> {
   const signedAt = nowSeconds();
   const signature = await signCanonical(await ring.signKey(facts.signerRoleId), attachmentCanon({ ...facts, signedAt }));
   return { signerRoleId: facts.signerRoleId, signedAt, signature: toBase64Url(signature) };
@@ -294,31 +288,3 @@ export const setPageController = (path: string, areaId: string | null): Promise<
 export const publicAreaController = (areaId: string): Promise<{ areaId: string; controller: ControllerInfo | null }> =>
   call(`/area/${encodeURIComponent(areaId)}/controller`);
 
-export interface ControllerProof {
-  readonly id: string;
-  readonly homeAreaId: string;
-  readonly homeAreaName: string | null;
-  readonly closedAt: string | null;
-  readonly closedReason: string | null;
-  readonly versions: readonly {
-    readonly version: number; readonly name: string; readonly address: string | null; readonly email: string | null;
-    readonly phone: string | null; readonly dpo: { name: string | null; contact: string | null } | null;
-    readonly authority: Authority | null; readonly writtenAt: string;
-  }[];
-  readonly proof: null | {
-    readonly attachmentId: string; readonly areaId: string; readonly areaName: string | null; readonly controllerId: string;
-    readonly homeAreaId: string; readonly liveFrom: string | null;
-    readonly signed: null | {
-      readonly signerRoleId: string; readonly signedAt: number | null; readonly signature: string | null; readonly signerPublicKey: string | null;
-      readonly certificate: null | {
-        readonly id: string; readonly subjectRoleId: string; readonly scopeKind: string; readonly scopeId: string; readonly capability: string;
-        readonly issuedByRoleId: string; readonly issuedAt: number; readonly expiresAt: number; readonly signature: string | null;
-        readonly issuerPublicKey: string | null;
-      };
-    };
-  };
-}
-
-/** Der Datensatz mit allen Fassungen — und für einen Bereich die Unterschrift, die ihn dort gelten lässt. */
-export const controllerProof = (id: string, areaId?: string): Promise<ControllerProof> =>
-  call(`/controller/${encodeURIComponent(id)}${areaId === undefined ? '' : `?area=${encodeURIComponent(areaId)}`}`);

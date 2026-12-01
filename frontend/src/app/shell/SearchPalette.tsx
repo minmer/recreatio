@@ -152,4 +152,3 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-export default SearchPalette;

@@ -28,7 +28,13 @@
 /* -- Poziomy: die Medaillen in einer Zeile, die Linie golden bis hierher -- */
 .cg-bp-track { position: relative; list-style: none; margin: 0; padding: 0.35rem 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center; justify-items: center; }
 .cg-bp-track::before, .cg-bp-track::after {
-  content: ""; position: absolute; top: 50%; left: calc(50% / var(--cg-bp-n, 8)); height: 0.2rem; margin-top: -0.1rem; border-radius: var(--wk-radius-pill);
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: calc(50% / var(--cg-bp-n, 8));
+  height: 0.2rem;
+  margin-top: -0.1rem;
+  border-radius: var(--wk-radius-pill);
 }
 .cg-bp-track::before { right: calc(50% / var(--cg-bp-n, 8)); background: var(--wk-line); }
 .cg-bp-track::after { width: calc((100% - 100% / var(--cg-bp-n, 8)) * var(--cg-bp-done, 0)); background: var(--cg-rw-gold); }
@@ -49,10 +55,21 @@
 .cg-bp-cats { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); }
 .cg-bp-cats > li { display: grid; min-width: 0; }
 .cg-bp-cat {
-  appearance: none; font: inherit; color: var(--wk-ink); cursor: pointer; position: relative;
-  display: grid; justify-items: center; align-content: start; gap: 0.35rem; min-width: 0;
-  padding: var(--wk-space-3) var(--wk-space-2) var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm);
-  background: var(--wk-surface); text-align: center;
+  appearance: none;
+  font: inherit;
+  color: var(--wk-ink);
+  cursor: pointer;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: var(--wk-space-3) var(--wk-space-2) var(--wk-space-2);
+  border: 1px solid var(--wk-line);
+  border-radius: var(--wk-radius-sm);
+  background: var(--wk-surface);
+  text-align: center;
 }
 .cg-bp-cat:hover { border-color: var(--wk-line-strong); background: var(--wk-sunk); }
 .cg-bp-cat:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }

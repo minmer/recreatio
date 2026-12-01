@@ -34,8 +34,8 @@ import { toast } from '../ui/dialogs';
 import { Phone, type PhoneStatus } from './native';
 import { smsParts } from './numbers';
 import { openPhone } from './phoneContext';
-import { daysLabel, shareFile } from './share';
-import { SHARE_DAYS, SHARE_BIG_MAX, shareLink, sizeText } from './shareSeal';
+import { daysLabel, LINK_SAMPLE, linkedText, shareDays, shareFilesAsLinks } from './share';
+import { SHARE_DAYS, SHARE_BIG_MAX, sizeText } from './shareSeal';
 import { PlanDialog } from './smsChat';
 import { keepDraft, startText } from './smsDrafts';
 import { aheadWhen } from './smsShared';
@@ -63,16 +63,7 @@ const base64Of = (file: File, failed: string): Promise<string> => new Promise((r
   reader.readAsDataURL(file);
 });
 
-/** So lang wird ein Link — zum Zählen der SMS. */
-const LINK_SAMPLE = shareLink('x'.repeat(22));
-
 const NO_QUEUE: readonly string[] = [];
-
-/** Der Text mit dem Link (den Links, je einer in einer Zeile) darunter. */
-export const withLinkText = (text: string, link: string | readonly string[]): string => {
-  const links = typeof link === 'string' ? link : link.join('\n');
-  return text.trim() === '' ? links : `${text.trimEnd()}\n${links}`;
-};
 
 export function Composer({ to, sub, sims, disabled, onSent, onScheduled, initial = '', separate = false, media = true, who, onWrite, draft, draftTo, queue = NO_QUEUE, onQueueSent }: {
   to: readonly string[];
@@ -128,7 +119,7 @@ export function Composer({ to, sub, sims, disabled, onSent, onScheduled, initial
   useEffect(() => () => { for (const a of previews.current) if (a.preview) URL.revokeObjectURL(a.preview); }, []);
 
   const linkable = who !== undefined;
-  const days = (SHARE_DAYS as readonly number[]).includes(Number(daysText)) ? Number(daysText) : 30;
+  const days = shareDays(daysText);
   const attached = attachments.length > 0;
   const allMms = attachments.every((a) => mmsAble(a.type));
   const how: 'mms' | 'link' = !attached || !linkable ? 'mms'
@@ -137,7 +128,7 @@ export function Composer({ to, sub, sims, disabled, onSent, onScheduled, initial
   const viaLink = attached && how === 'link';
   const group = to.length > 1 && !separate;
   const mms = (attached && !viaLink) || group;
-  const count = smsParts(viaLink ? withLinkText(text, attachments.map(() => LINK_SAMPLE)) : text);
+  const count = smsParts(viaLink ? linkedText(text, attachments.map(() => LINK_SAMPLE)) : text);
   const mmsMax = sims.find((s) => s.subId === sub)?.mmsMax ?? sims[0]?.mmsMax ?? 300 * 1024;
   const own = text.trim() !== '' || attached;
   const content = own || queue.length > 0;
@@ -175,23 +166,11 @@ export function Composer({ to, sub, sims, disabled, onSent, onScheduled, initial
 
   /** Die Dateien hinauf (jede einmal, eine nach der anderen) und ihre Links unter den Text. */
   const linked = async (list: readonly Attachment[]): Promise<string> => {
-    const links: string[] = [];
-    for (const [i, a] of list.entries()) {
-      let link = uploaded.current.get(a.file) ?? null;
-      if (link === null) {
-        if (who === undefined) throw new Error(t('phoneSms.compose.noLink'));
-        setProgress(i / list.length);
-        try {
-          const ctx = await openPhone(who);
-          link = (await shareFile(ctx, a.file, { days, to, onProgress: (done, total) => setProgress((i + (total > 0 ? done / total : 0)) / list.length) })).link;
-          uploaded.current.set(a.file, link);
-        } finally {
-          setProgress(null);
-        }
-      }
-      links.push(link);
-    }
-    return withLinkText(text, links);
+    const links = await shareFilesAsLinks(async () => {
+      if (who === undefined) throw new Error(t('phoneSms.compose.noLink'));
+      return openPhone(who);
+    }, list.map((a) => a.file), { days, to, uploaded: uploaded.current, onProgress: setProgress });
+    return linkedText(text, links);
   };
 
   const send = async () => {

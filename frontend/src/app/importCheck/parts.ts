@@ -8,8 +8,7 @@
 
 import { t } from '../core/i18n';
 import { readDoc } from './knowledge';
-import type { RawCheck } from './check';
-import { thrown } from './check';
+import { thrown, type RawCheck } from './check';
 
 import { PAGE_FORMAT } from '../pages/pageJson';
 import { planPreview } from '../preview/previewDoc';
@@ -42,10 +41,10 @@ import { planView } from '../workspace/viewJson';
 import { DEFAULT_ALERTS } from '../workspace/alerts';
 import { planProgress } from '../cogita/progressJson';
 import type { LibEntry } from '../library/libraryKinds';
+import { isObject } from '../core/jsonKit';
 
 type Planned = { readonly lines: readonly string[]; readonly warnings: readonly string[] } | { readonly error: string };
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** Ein fester Zeitpunkt? Nein: „jetzt" — was in der Vergangenheit beginnt, sagt der Planer selbst. */
 const now = (): Date => new Date();
 const today = (): string => { const d = now(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -103,7 +102,7 @@ export function checkForm(doc: unknown): RawCheck {
   if ('error' in read) return { errors: [read.error] };
   if (!isObject(read.value)) return { errors: [t('importCheck.notObject')] };
   const wish = readModuleWish(read.value);
-  const page = isObject(read.value) && Array.isArray(read.value.modules) ? read.value : { format: PAGE_FORMAT, version: 1, title: '—', modules: [{ ...read.value, kind: 'form' }] };
+  const page = Array.isArray(read.value.modules) ? read.value : { format: PAGE_FORMAT, version: 1, title: '—', modules: [{ ...read.value, kind: 'form' }] };
   const asPage = checkPage(page);
   return { ...asPage, warnings: [...(wish.warnings ?? []), ...(asPage.warnings ?? [])], note: t('importCheck.formAsPage') };
 }

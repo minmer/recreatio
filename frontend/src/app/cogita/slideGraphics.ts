@@ -30,15 +30,13 @@
  */
 
 import { readMotions, timingOf } from '../pages/motion/motion';
+import { isObject, trimmed as str } from '../core/jsonKit';
 
 export { readTransition, SLIDE_TRANSITIONS, type SlideTransition } from './slideTransition';
 
 type Raw = Record<string, unknown>;
 
-const isObject = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
-
-export const MORPH_MS = 700;
+const MORPH_MS = 700;
 /** Die Grafik einer Folie: welche geteilte Grafik (null: ein eigenes Bild) und das ganze Bild als JSON. */
 export interface SlideGraphic {
   readonly graphic: string | null;

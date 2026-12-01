@@ -19,7 +19,7 @@
  */
 
 import { t, useT } from '../../core/i18n';
-import { definePart, lines, text, type RawConfig } from '../part';
+import { definePart, jsonOrNull, lines, text, type RawConfig } from '../part';
 import { later } from '../../ui/later';
 import { LabEditor } from '../../lab/LabEditor';
 import { openFullLab } from '../../lab/particles/fullLab';
@@ -27,21 +27,13 @@ import { openFullLab } from '../../lab/particles/fullLab';
 interface Config {
   readonly title: string;
   readonly text: readonly string[];
-  readonly mode: 'sandbox' | 'experiment';
   readonly scene: unknown;
-  readonly raw: RawConfig;
 }
-
-const parse = (value: string): unknown => {
-  try { return value.trim() === '' ? null : JSON.parse(value) as unknown; } catch { return null; }
-};
 
 const read = (raw: RawConfig): Config => ({
   title: text(raw, 'title'),
   text: lines(raw, 'text'),
-  mode: text(raw, 'mode') === 'experiment' ? 'experiment' : 'sandbox',
-  scene: parse(raw.scene ?? ''),
-  raw
+  scene: jsonOrNull(raw.scene ?? '')
 });
 
 /** Das Labor — erst geladen, wenn es gezeigt wird (eine öffentliche Seite lädt die Engine nicht mit). */

@@ -69,11 +69,11 @@ export function Account({ who, trail = [] }: { who: Who; trail?: readonly string
 }
 
 /** 0138 — Dostęp dla AI: die MCP-Verbindungen und ihre Bereiche (`aiAccess/AiConnections.tsx`). */
-export const AI_ACCESS = 'dostep-ai';
+const AI_ACCESS = 'dostep-ai';
 const AiConnectionsPage = lazy(() => import('../aiAccess/AiConnections').then((m) => ({ default: m.AiConnectionsPage })));
 
 /** Die Adresse der Seite über Schlüssel und Geräte (Menü des Kontos, Suche). */
-export const SECURITY = 'bezpieczenstwo';
+const SECURITY = 'bezpieczenstwo';
 
 function LookPage({ who }: { who: Who }) {
   const t = useT();
@@ -575,4 +575,3 @@ function when(iso: string, t: T): string {
   return at.toLocaleDateString(t.locale, { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-export default Account;

@@ -28,7 +28,7 @@ import { partLabel, partOf } from '../parts/registry';
 import { readPiece, readShow, type TextType } from './presentation';
 import { PresentationView, type ShowPiece } from './PresentationView';
 import { StoryContext } from './showContext';
-import { NO_STORY } from './story';
+import { withQuestionStory } from './story';
 import { useStoryRun } from './storyRun';
 import { Loading } from '../../ui/Loading';
 import { inline, RichLine } from '../../ui/richText';
@@ -120,12 +120,8 @@ export function PagePresentation({
   /* 2026-10-27 — in der Vorschau für Assistenten stellt sie die Bühne (`previewControl.ts`); sonst null. */
   const preview = useContext(PreviewControlContext);
   const ctl = control ?? preview?.show ?? own;
-  const read = readShow(look.show);
-  /*
-   * 2026-10-21 — eine Präsentation mit Fragen hat einen Przebieg, auch wenn
-   * der Editor keinen eingestellt hat: die Antworten bleiben im Browser.
-   */
-  const show = read.story === null && parts.some((part) => part.kind === 'question') ? { ...read, story: NO_STORY } : read;
+  /* 2026-10-21 — eine Präsentation mit Fragen hat einen Przebieg (`withQuestionStory`). */
+  const show = withQuestionStory(readShow(look.show), parts);
   const editing = onPick !== undefined;
   /* 2026-10-21 — der Przebieg im Lauf: im Browser, oder in Cogita (`storyRun.tsx`). */
   const { run: story, ready } = useStoryRun(show, editing ? null : pageId, learner, pagePath);

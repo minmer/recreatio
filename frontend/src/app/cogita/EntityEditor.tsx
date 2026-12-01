@@ -19,6 +19,7 @@ import {
 import { QUESTION } from './kinds';
 import { TexText } from '../ui/tex/Tex';
 import { useT } from '../core/i18n';
+import { WorkspaceError } from '../core/session';
 import { QuestionFields, QuestionPreview } from './QuestionFields';
 import { tidyQuestion } from './questionTypes';
 import { kindById, parseQuantity, unitById } from '../core/quantities';
@@ -41,10 +42,8 @@ import { isSlideEntity } from './slideLib';
 import { SlideActions } from './SlideView';
 import { CrossRefEditor, WorldsSection } from './WorldLinks';
 import { incomingLinksFor, incomingText } from './worldsImport';
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const isEnvelope = (raw: unknown): raw is Record<string, unknown> =>
-  isObject(raw) && ('state' in raw || 'value' in raw) && !('segments' in raw) && !('file' in raw) && !('lat' in raw);
+import { isObject } from '../core/jsonKit';
+import { isEnvelope } from './schema';
 
 export function EntityEditor({ entityId, newKinds, onDone, onOpen }: {
   /** `null`: ein neuer Eintrag (mit `newKinds`). */
@@ -377,6 +376,7 @@ function PlainValue({ field, value, writes, onChange, onOpen }: { field: FieldDe
   const { lib, me } = useCtx();
   const text = typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '';
   const [busy, setBusy] = useState(false);
+  const [uploadFailed, setUploadFailed] = useState<string | null>(null);
   const [rangeDraft, setRangeDraft] = useState<string | null>(null);
   switch (field.type) {
     case 'line':
@@ -434,15 +434,20 @@ function PlainValue({ field, value, writes, onChange, onOpen }: { field: FieldDe
               const file = e.target.files?.[0];
               if (file === undefined) return;
               setBusy(true);
+              setUploadFailed(null);
               void (async () => {
                 try {
                   const newest = newestKey(await areaKeys(me.ring, lib.areaId, true));
-                  if (newest !== null) onChange(await uploadFile(lib.libraryId, newest, file));
+                  if (newest === null) setUploadFailed(t('common.failed'));
+                  else onChange(await uploadFile(lib.libraryId, newest, file));
+                } catch (e) {
+                  setUploadFailed(e instanceof WorkspaceError ? e.message : t('common.failed'));
                 } finally { setBusy(false); }
               })();
             }} />
           )}
           {busy && <span className="wk-hint">{t('cogitaEdit.entity.uploading')}</span>}
+          {uploadFailed !== null && <span className="wk-error">{uploadFailed}</span>}
         </span>
       );
     }

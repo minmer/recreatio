@@ -97,7 +97,7 @@ function shape(nodes: readonly TreeNode[]): Shaped {
 }
 
 /** Der Weg von oben bis zu diesem Knoten. */
-export function pathOf(nodes: readonly TreeNode[] | ReadonlyMap<string, TreeNode>, id: string): readonly TreeNode[] {
+function pathOf(nodes: readonly TreeNode[] | ReadonlyMap<string, TreeNode>, id: string): readonly TreeNode[] {
   const byId = nodes instanceof Map ? nodes : new Map((nodes as readonly TreeNode[]).map((n) => [n.id, n]));
   const out: TreeNode[] = [];
   const seen = new Set<string>();
@@ -124,7 +124,7 @@ interface Row {
 
 /* -- Die Liste ------------------------------------------------------------------------ */
 
-export function TreeList({ nodes, selected, onPick, multiple = false, extras = [], recent = [], search, autoFocusSearch = false, onClose, label, emptyText, inline = false }: {
+export function TreeList({ nodes, selected, onPick, multiple = false, extras = [], recent = [], autoFocusSearch = false, onClose, label, emptyText, inline = false }: {
   nodes: readonly TreeNode[];
   /** Was gewählt ist — bei `multiple` mehrere. */
   selected: readonly string[];
@@ -133,8 +133,6 @@ export function TreeList({ nodes, selected, onPick, multiple = false, extras = [
   extras?: readonly TreeExtra[];
   /** Zuletzt gewählte (ihre Kennungen) — als eigene Zeilen über dem Baum. */
   recent?: readonly string[];
-  /** Mit Suche? Von selbst ab etwa zwölf Zeilen. */
-  search?: boolean;
   autoFocusSearch?: boolean;
   /** Esc und Tab — nur im Fenster von `TreePick`. */
   onClose?: () => void;
@@ -164,7 +162,8 @@ export function TreeList({ nodes, selected, onPick, multiple = false, extras = [
   const [active, setActive] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
-  const withSearch = search ?? visibleCount + extras.length > 12;
+  /* Mit Suche ab etwa zwölf Zeilen. */
+  const withSearch = visibleCount + extras.length > 12;
 
   /* Erst im nächsten Takt: das Fenster hängt sein Portal erst nach diesem Effekt ein, und etwas Abgehängtes nimmt keinen Fokus. */
   useEffect(() => {
@@ -536,21 +535,24 @@ function TreePop({ anchor, from, onClose, label, children }: { anchor: DOMRect; 
     });
   }, [anchor, sheet]);
 
+  /* Der neueste Aufruf, ohne dass die Hörer bei jedem Zeichnen ab- und wieder angehängt werden. */
+  const closeNow = useRef(onClose);
+  closeNow.current = onClose;
   useEffect(() => {
     const down = (e: PointerEvent) => {
       const target = e.target as Node;
       if (box.current?.contains(target) || from?.contains(target)) return;
-      onClose(false);
+      closeNow.current(false);
     };
     const wide = window.innerWidth;
-    const resized = () => { if (window.innerWidth !== wide) onClose(false); };
+    const resized = () => { if (window.innerWidth !== wide) closeNow.current(false); };
     document.addEventListener('pointerdown', down, true);
     window.addEventListener('resize', resized);
     return () => {
       document.removeEventListener('pointerdown', down, true);
       window.removeEventListener('resize', resized);
     };
-  }, [from, onClose]);
+  }, [from]);
 
   if (host === null) return null;
 
@@ -583,4 +585,3 @@ function TreePop({ anchor, from, onClose, label, children }: { anchor: DOMRect; 
   );
 }
 
-export default TreePick;

@@ -26,11 +26,12 @@ import { setSessionState, stripCard, type SessionRow } from '../live';
 import type { PublicEntity } from '../publish';
 import { bodies, lastOf, type Opened } from '../sessionEvents';
 import { useAsync, useBusy, useCtx } from '../ui';
-import type { LessonDecision, LessonLink, LessonOption, LessonStep } from './lessonStep';
+import { smallEntity, type LessonDecision, type LessonLink, type LessonOption, type LessonStep } from './lessonStep';
 import {
   adviceOf, isFlowPart, readLessonConfig, tallyPoll, tallyQuestion, type Bar, type LessonConfig, type LessonPart, type LessonQuestionsPart, type ShowVotes, type Thresholds, type Vote
 } from './lessonTally';
-import { LinesHeat, linesHeat } from '../reading/linesHeat';
+import { linesHeat } from '../reading/linesHeat';
+import { LinesHeat } from '../reading/LinesHeatView';
 import { LessonFit } from './LessonFit';
 import './lesson.css';
 
@@ -39,7 +40,7 @@ const heatForm = (card: Card): boolean => card.answer.form === 'lines' || card.a
 
 /* -- Die Ereignisse einer Stunde (dieselben Arten wie im Quiz, wo es geht: `question`, `answer`, `reveal`) --------------- */
 
-export interface LessonQuestionEvent {
+interface LessonQuestionEvent {
   readonly index: number;
   readonly total: number;
   readonly card: Card;
@@ -52,7 +53,7 @@ export interface LessonQuestionEvent {
   readonly predict?: true;
 }
 
-export interface LessonPollEvent {
+interface LessonPollEvent {
   readonly index: number;
   readonly round: number;
   readonly step: string;
@@ -61,7 +62,7 @@ export interface LessonPollEvent {
   readonly options: readonly LessonOption[];
 }
 
-export interface LessonStepEvent {
+interface LessonStepEvent {
   readonly at: number;
   readonly flow: string;
   readonly step: string;
@@ -91,7 +92,7 @@ export interface LessonRevealEvent {
   readonly tally?: TallyLite;
 }
 
-export interface PollEndEvent {
+interface PollEndEvent {
   readonly index: number;
   readonly winner: number | null;
   readonly order: readonly number[];
@@ -99,7 +100,7 @@ export interface PollEndEvent {
   readonly votes: number;
 }
 
-export interface TallyEvent {
+interface TallyEvent {
   readonly index: number;
   readonly votes: number;
   readonly counts: readonly number[];
@@ -110,12 +111,6 @@ export interface TallyEvent {
 interface AnswerEvent { readonly participant: string; readonly index: number; readonly given: unknown; readonly at: number }
 
 export type Send = (kind: string, body: unknown, plain?: { readonly kind: string; readonly body: unknown }) => Promise<void>;
-
-/** Eine Folie geht nur mit, solange sie klein ist (ein Ereignis trägt höchstens 64 KB). */
-const smallEntity = (e: PublicEntity | null): PublicEntity | null => {
-  if (e === null) return null;
-  try { return JSON.stringify(e).length <= 40_000 ? e : null; } catch { return null; }
-};
 
 const THRESHOLDS = 'recreatio:cogita:lesson-thresholds';
 const keptThresholds = (fallback: Thresholds): Thresholds => {
@@ -161,14 +156,14 @@ export function TallyBars({ bars, votes, form, reveal, tags }: {
 }
 
 /** Die Balken einer Abstimmung über Wege oder Themen. */
-export function PollBars({ options, counts, votes, winner }: { options: readonly LessonOption[]; counts: readonly number[]; votes: number; winner: number | null }) {
+function PollBars({ options, counts, votes, winner }: { options: readonly LessonOption[]; counts: readonly number[]; votes: number; winner: number | null }) {
   const bars: Bar[] = options.map((o, i) => ({ key: o.exit, label: o.label, count: counts[i] ?? 0, correct: winner === i }));
   return <TallyBars bars={bars} votes={votes} reveal={winner !== null} />;
 }
 
 /* -- Was gerade dran ist, aus den Ereignissen ------------------------------------------------------------------------ */
 
-export interface LessonNow {
+interface LessonNow {
   readonly config: LessonConfig | null;
   readonly step: LessonStepEvent | null;
   /** Die laufende (oder zuletzt geschlossene) Abstimmung — die mit dem grössten Index. */
@@ -483,8 +478,10 @@ export function LessonScreen({ opened, title }: { opened: readonly Opened[]; tit
   const step = now.step;
   useEffect(() => {
     let lock: { release: () => Promise<void> } | null = null;
-    void (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen').then((l) => { lock = l; }).catch(() => undefined);
-    return () => { void lock?.release(); };
+    let gone = false;
+    /* Kam die Sperre erst nach dem Aufräumen an, wird sie gleich wieder gelöst. */
+    void (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen').then((l) => { lock = l; if (gone) void l.release().catch(() => undefined); }).catch(() => undefined);
+    return () => { gone = true; void lock?.release().catch(() => undefined); };
   }, []);
   const onStepVote = v !== null && step !== null && (v.kind === 'question' ? v.q.step : v.p.step) === step.step;
   /* 2026-11-25 — ohne Zwischenstand (die geführte Klasse schickt keinen): die Stimmen selbst gezählt, je Teilnehmer eine. */
@@ -563,10 +560,6 @@ export function LessonScreen({ opened, title }: { opened: readonly Opened[]; tit
     </LessonFit>
   );
 }
-
-/** Für die Stunde im Gastgeber: `config` gelesen — sonst `null` (dann ist es keine Stunde). */
-export const lessonConfigOf = (opened: readonly Opened[]): LessonConfig | null => readLessonConfig(lastOf(bodies<unknown>(opened, 'config'))?.body ?? null);
-
 
 /* -- Die Klasse: jede und jeder auf dem eigenen Gerät ---------------------------------------------------------------- */
 

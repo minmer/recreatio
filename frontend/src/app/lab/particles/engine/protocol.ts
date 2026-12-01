@@ -8,8 +8,7 @@
 
 import type { EngineStats, ParticleInfo } from './engine';
 import type { HeaterMode, Op, Quality, Side } from './scene';
-
-export interface View { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }
+import type { View } from '../../labViewBox';
 
 export type HostMessage =
   | { readonly type: 'probe' }

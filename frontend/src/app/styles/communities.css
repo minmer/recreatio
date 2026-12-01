@@ -5,16 +5,32 @@
 .wk-cm-inline > .wk-cm-narrow { flex: 0 0 6rem; }
 .wk-cm-box { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); }
 .wk-cm-savebar {
-  position: sticky; top: var(--wk-sticky-top); z-index: var(--wk-z-header); display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem;
-  padding: 0.5rem 0.75rem; border: 1px solid var(--wk-warn); border-radius: var(--wk-radius); background: var(--wk-warn-soft);
+  position: sticky;
+  top: var(--wk-sticky-top);
+  z-index: var(--wk-z-header);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--wk-warn);
+  border-radius: var(--wk-radius);
+  background: var(--wk-warn-soft);
 }
 .wk-cm-unit { display: grid; gap: 0.75rem; }
 .wk-cm-step { border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); padding: 0.5rem 0.75rem; }
 .wk-cm-step > summary { cursor: pointer; font-weight: 600; padding: 0.25rem 0; }
 .wk-cm-step.is-open, .wk-cm-step[open] { display: grid; gap: 0.75rem; }
 .wk-cm-step-no {
-  display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; margin-right: 0.25rem; border-radius: var(--wk-radius-pill);
-  background: var(--wk-accent-soft); color: var(--wk-accent-hover); font-size: var(--wk-text-sm);
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-right: 0.25rem;
+  border-radius: var(--wk-radius-pill);
+  background: var(--wk-accent-soft);
+  color: var(--wk-accent-hover);
+  font-size: var(--wk-text-sm);
 }
 .wk-cm-setting { display: grid; gap: 0.25rem; min-width: 0; }
 .wk-cm-setting.is-bool { grid-template-columns: auto 1fr; align-items: center; column-gap: 0.5rem; }
@@ -61,8 +77,17 @@
 .wk-cm-tree-row.depth-5, .wk-cm-tree-row.depth-6 { margin-left: 5rem; }
 .wk-cm-canvas { height: min(78vh, 52rem); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); }
 .wk-cm-node {
-  display: grid; gap: 0.125rem; width: 15.5rem; padding: 0.5rem; border: 1px solid var(--wk-line); border-left: 4px solid var(--wk-accent);
-  border-radius: var(--wk-radius-sm); background: var(--wk-surface); color: var(--wk-ink); font-size: var(--wk-text-sm); cursor: pointer;
+  display: grid;
+  gap: 0.125rem;
+  width: 15.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--wk-line);
+  border-left: 4px solid var(--wk-accent);
+  border-radius: var(--wk-radius-sm);
+  background: var(--wk-surface);
+  color: var(--wk-ink);
+  font-size: var(--wk-text-sm);
+  cursor: pointer;
 }
 .wk-cm-node.is-on { box-shadow: 0 0 0 3px var(--wk-ring); }
 .wk-cm-node.is-removed { border-left-color: var(--wk-muted); opacity: 0.55; }

@@ -23,8 +23,8 @@ import type { CSSProperties, ReactNode } from 'react';
 import { appLang, tIn } from '../../core/i18n';
 import { fmt, toNum, truth, type Env, type Expr } from './expr';
 import { DRAWING_LIMITS, radialOf, type Bindable, type Drawing, type Shape } from './drawing';
-import { colorValue, dashArray, dashOf, paint, touchesPaint, type MotionUse } from './motion';
-import { filterOf, originStyle } from './DrawingView';
+import { colorValue, dashArray, dashOf, paint, touchesPaint } from './motion';
+import { filterOf, originStyle, type Planned } from './DrawingView';
 import type { Program } from './liveRun';
 import type { Num } from './liveModel';
 import type { Thing } from './liveThings';
@@ -34,7 +34,7 @@ import { imageUrl } from '../slides/slideLook';
 
 export type View = readonly [number, number, number, number];
 
-export interface Place {
+interface Place {
   readonly world: boolean;
   readonly reads: readonly string[];
   readonly at: (env: Env, x: number, y: number) => readonly [number, number];
@@ -67,7 +67,7 @@ function offsetPlace(parent: Place, dx: (env: Env) => number, dy: (env: Env) => 
   };
 }
 
-export interface Rect {
+interface Rect {
   readonly x: number;
   readonly y: number;
   readonly w: number;
@@ -97,20 +97,14 @@ export interface Handle {
   readonly anchor: (env: Env) => readonly [number, number];
 }
 
-export interface TapTarget {
+interface TapTarget {
   readonly set: readonly { readonly name: string; readonly expr: Expr }[];
   readonly shape: Shape;
   readonly scope: readonly [number, number] | null;
 }
 
-interface Planned {
-  readonly id: number;
-  readonly use: MotionUse;
-  readonly shift: number;
-}
-
 /** Eine Spur: ihre Punkte (Welt), wann sie den nächsten nimmt, und wie. */
-export interface Trace {
+interface Trace {
   readonly k: number;
   readonly points: number[];
   next: number;
@@ -132,7 +126,7 @@ export interface Camera {
   shown: View | null;
 }
 
-export interface Built {
+interface Built {
   readonly nodes: ReactNode[];
   readonly defs: ReactNode[];
   readonly insts: Inst[];
@@ -177,7 +171,7 @@ class Pen {
 
 /* Je Element sein Stift — damit nur geschrieben wird, was sich geändert hat. */
 const PENS = new WeakMap<Element, Pen>();
-export function penOf(el: Element): Pen {
+function penOf(el: Element): Pen {
   let pen = PENS.get(el);
   if (pen === undefined) { pen = new Pen(); PENS.set(el, pen); }
   return pen;
@@ -194,7 +188,7 @@ interface Values {
   readonly keyReads: (key: Bindable) => readonly string[];
 }
 
-export class Builder {
+class Builder {
   readonly insts: Inst[] = [];
   readonly handles: Handle[] = [];
   readonly taps: TapTarget[] = [];

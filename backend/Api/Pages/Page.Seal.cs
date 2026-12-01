@@ -170,10 +170,12 @@ public static partial class Page
     public static string WriteSeal(SealHeader seal) => JsonSerializer.Serialize(new
     {
         v = seal.Version,
-        w = seal.Wraps.Select(one => one.Area is not null
-            ? (object)new { a = Ids.ToText(one.Area.Value), e = one.Epoch ?? 1, k = one.Key }
-            : new { r = Ids.ToText(one.Role!.Value), k = one.Key })
+        w = WrapsOut(seal)
     });
+
+    private static IEnumerable<object> WrapsOut(SealHeader seal) => seal.Wraps.Select(one => one.Area is not null
+        ? (object)new { a = Ids.ToText(one.Area.Value), e = one.Epoch ?? 1, k = one.Key }
+        : new { r = Ids.ToText(one.Role!.Value), k = one.Key });
 
     /// <summary>Was der Browser zum Öffnen braucht: die Kennung der Seite (sie steht in jedem Etikett), die Fassung, die Hüllen.</summary>
     internal static object? SealOut(Guid slugId, string? json)
@@ -185,9 +187,7 @@ public static partial class Page
         {
             id = Ids.ToText(slugId),
             v = seal.Version,
-            w = seal.Wraps.Select(one => one.Area is not null
-                ? (object)new { a = Ids.ToText(one.Area.Value), e = one.Epoch ?? 1, k = one.Key }
-                : new { r = Ids.ToText(one.Role!.Value), k = one.Key })
+            w = WrapsOut(seal)
         };
     }
 
@@ -286,6 +286,8 @@ public static partial class Page
     }
 
     /* -- Versiegeln und Öffnen in einem Zug ---------------------------------------------------------- */
+
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
 
     public sealed record SealPart(string Id, string? Layout, string? Config);
 
@@ -526,7 +528,7 @@ public static partial class Page
             else
             {
                 List<Menu.Item>? items = null;
-                try { items = given is null ? null : JsonSerializer.Deserialize<List<Menu.Item>>(given, new JsonSerializerOptions(JsonSerializerDefaults.Web)); }
+                try { items = given is null ? null : JsonSerializer.Deserialize<List<Menu.Item>>(given, WebJson); }
                 catch (JsonException) { items = null; }
 
                 var count = 0;
@@ -536,7 +538,7 @@ public static partial class Page
                     await Fail(ctx, StatusCodes.Status400BadRequest, "Menu strony nie pasuje do tego, co ma być zapisane.");
                     return;
                 }
-                menu = JsonSerializer.Serialize(clean, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                menu = JsonSerializer.Serialize(clean, WebJson);
             }
         }
         else if (!string.IsNullOrWhiteSpace(body.Menu))

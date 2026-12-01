@@ -95,7 +95,7 @@ export interface PlaceState {
   readonly share: number;
 }
 
-export interface TicketState {
+interface TicketState {
   readonly met: boolean;
   /** Nichts Neues fehlt, nur Wiederholungen. */
   readonly reviewOnly: boolean;
@@ -125,14 +125,14 @@ export interface SectionState {
   readonly seen: readonly boolean[];
 }
 
-export interface RouteSummary {
+interface RouteSummary {
   readonly sections: number;
   readonly fresh: number;
   readonly review: number;
   readonly slides: number;
 }
 
-export interface CardSource {
+interface CardSource {
   readonly section: string;
   readonly met: boolean;
   readonly travelled: boolean;

@@ -82,9 +82,9 @@ public static class Profiles
         r.GetDateTimeOffset(19), r.IsDBNull(20) ? null : r.GetString(20),
         r.IsDBNull(21) ? null : r.GetGuid(21), r.IsDBNull(22) ? null : r.GetGuid(22));
 
-    internal static async Task<Profile?> OfAsync(SqlConnection connection, Guid areaId, CancellationToken ct, SqlTransaction? tx = null)
+    internal static async Task<Profile?> OfAsync(SqlConnection connection, Guid areaId, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand($"{ProfileSql} WHERE p.area_id = @area;", connection, tx);
+        await using var cmd = new SqlCommand($"{ProfileSql} WHERE p.area_id = @area;", connection);
         cmd.Parameters.AddWithValue("@area", areaId);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         return await reader.ReadAsync(ct) ? Read(reader) : null;
@@ -100,12 +100,12 @@ public static class Profiles
     }
 
     /// <summary>Ist der Bereich jawny — sein Schlüssel offengelegt?</summary>
-    internal static async Task<bool> PublicAreaAsync(SqlConnection connection, Guid areaId, CancellationToken ct, SqlTransaction? tx = null)
+    internal static async Task<bool> PublicAreaAsync(SqlConnection connection, Guid areaId, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
             SELECT CASE WHEN EXISTS (SELECT 1 FROM app.area a WHERE a.id = @area AND a.public_level <> N'none'
                 AND EXISTS (SELECT 1 FROM app.area_epoch e WHERE e.area_id = a.id AND e.key_public IS NOT NULL)) THEN 1 ELSE 0 END;
-            """, connection, tx);
+            """, connection);
         cmd.Parameters.AddWithValue("@area", areaId);
         return (int)(await cmd.ExecuteScalarAsync(ct))! == 1;
     }

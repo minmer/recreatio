@@ -1312,7 +1312,7 @@ and an estimate of frames, resume points and size (1.9 B per cell and frame, 44 
 bar starts and pauses.
 
 Texts: `i18n.ts` (Polish first, German and English beside it — the overlays, environment, charts and inspector now in
-all three) and `i18nShell.ts` for the surface.
+all three) and the locale files (`lab2d.json`) for the surface.
 
 ## 21. Grains (M3c, since 2026-10-24)
 

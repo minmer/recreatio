@@ -194,6 +194,9 @@ export function FormCard(props: FormCardProps) {
   /* Für einen neuen Menschen hängt nichts am Platz aus dem Link. */
   const toSeat = another ? null : pageSeat;
 
+  /* Was auf das Blatt zum Unterschreiben kommt: die sichtbaren Fragen mit ihren Antworten. */
+  const signValues = () => new Map(fields.filter((f) => !outcome.hidden.has(f.fieldId)).map((f) => [f.fieldId, answers[f.fieldId] ?? '']));
+
   const startAnother = () => {
     setAnswers({});
     setSent(false);
@@ -244,7 +247,7 @@ export function FormCard(props: FormCardProps) {
             </p>
             <SignSheetButton
               formId={partId}
-              values={new Map(fields.filter((f) => !outcome.hidden.has(f.fieldId)).map((f) => [f.fieldId, answers[f.fieldId] ?? '']))}
+              values={signValues()}
               submittedAt={sentAt}
             />
           </div>
@@ -607,7 +610,7 @@ export function FormCard(props: FormCardProps) {
               )}
               <SignSheetButton
                 formId={partId}
-                values={new Map(fields.filter((f) => !outcome.hidden.has(f.fieldId)).map((f) => [f.fieldId, answers[f.fieldId] ?? '']))}
+                values={signValues()}
                 submittedAt={null}
                 className="wk-btn wk-btn-quiet"
                 label={t('forms.card.printConsent')}

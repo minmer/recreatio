@@ -95,7 +95,7 @@ const HX: readonly (readonly [string, string, readonly string[]])[] = [
 ];
 const PARTS: readonly (readonly [string, string])[] = [['s1859a', '18.12.1859: spotkanie założycielskie'], ['s1859b', 'Pierwsi członkowie Towarzystwa'], ['s1859c', 'Rua dyrektorem duchownym']];
 
-export interface BoskoFixture {
+interface BoskoFixture {
   readonly input: WorldInput;
   /** Die Linien (Ablauf-Kennungen). */
   readonly lines: { readonly L1: string; readonly L2: string; readonly L3: string; readonly L4: string; readonly sny: string; readonly misje: string };
@@ -209,7 +209,7 @@ function rng(seed: number): () => number {
   };
 }
 
-export interface GeneratedOptions {
+interface GeneratedOptions {
   readonly places: number;
   readonly stories: number;
   readonly seed?: number;
@@ -318,7 +318,7 @@ export function generatedWorld(o: GeneratedOptions): WorldInput {
 
 /* -- 3a. 2026-11-22 (C2) — Tags: ein Netz über eine Welt gelegt ------------------------------------------------------------------- */
 
-export interface TagPlan {
+interface TagPlan {
   /** Die Tags mit ihren oberen Tags (ein Untertag darf mehrere haben). */
   readonly tags: readonly { readonly id: string; readonly label: string; readonly parents?: readonly string[] }[];
   /** Je Eintrag (Turm oder Block) seine Tags. */
@@ -445,7 +445,7 @@ export function brokenWorld(): WorldInput {
 
 /* -- Lernende ohne Datenbank ---------------------------------------------------------------------------------------------------------- */
 
-export interface FakeLearner {
+interface FakeLearner {
   /** Kenntnis je Karte (fehlt: 0, nie gefragt). */
   readonly knowness?: Readonly<Record<string, number>>;
   /** Je Ablauf: besuchte Schritte und ob er zu Ende ist. */

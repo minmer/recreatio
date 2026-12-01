@@ -7,17 +7,6 @@ namespace Api;
 /// <summary>Angaben berichtigen — durch den Menschen (0044) und die Selbstprüfung; den Link neu binden oder zurückziehen.</summary>
 public static partial class Seat
 {
-    /// <summary>
-    /// Den Link zurueckziehen.
-    ///
-    /// <para>
-    /// <b>Die Halter bleiben.</b> Wer den Platz an sein Konto gebunden hat,
-    /// kommt weiter heran — er haelt den Platzschluessel unter seinem
-    /// Rollenschluessel. Zurueckgezogen wird der LINK, und das ist die Absicht:
-    /// ein Zettel, der herumliegt, soll aufhoeren zu gelten, ohne dass der
-    /// Mensch dahinter ausgesperrt wird.
-    /// </para>
-    /// </summary>
     public sealed record ReviseValue(string FieldId, string Sealed, string WrappedKey, string SeatKeySealed);
 
     public sealed record ReviseRequest(string RegistrationId, IReadOnlyList<ReviseValue> Values);
@@ -464,6 +453,17 @@ public static partial class Seat
         await ctx.Response.WriteAsJsonAsync(new { seatId = Ids.ToText(id), relinked = true });
     }
 
+    /// <summary>
+    /// Den Link zurueckziehen.
+    ///
+    /// <para>
+    /// <b>Die Halter bleiben.</b> Wer den Platz an sein Konto gebunden hat,
+    /// kommt weiter heran — er haelt den Platzschluessel unter seinem
+    /// Rollenschluessel. Zurueckgezogen wird der LINK, und das ist die Absicht:
+    /// ein Zettel, der herumliegt, soll aufhoeren zu gelten, ohne dass der
+    /// Mensch dahinter ausgesperrt wird.
+    /// </para>
+    /// </summary>
     private static async Task RevokeAsync(HttpContext ctx, Db db, Guid id)
     {
         var who = await Auth.WhoAsync(ctx, db);

@@ -263,7 +263,7 @@ function normalizeWheelDelta(event: WheelEvent): number {
   return clamp(delta, -WHEEL_CLAMP, WHEEL_CLAMP) * WHEEL_GAIN;
 }
 
-export type SlideGeometry = {
+type SlideGeometry = {
   height: number;
   start: number;
   travel: number;

@@ -27,7 +27,7 @@ import { stateOf, type WorldState } from '../wmState';
 import { HOME, type Lines, type World } from '../wmTypes';
 import { stepKey } from '../wmNav';
 
-export interface Tour {
+interface Tour {
   readonly on: boolean;
   readonly at: number | null;
   readonly list: readonly TourStep[];

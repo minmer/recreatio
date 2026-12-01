@@ -60,8 +60,6 @@ export function PickCalendar({ value, busy, onPick, allowAll = true }: {
   );
 }
 
-export default PickCalendar;
-
 /**
  * MEHRERE KALENDER WÄHLEN (0058) — für den Baustein „Kalendarz": welche
  * Termine er zeigt. Gespeichert als Kennungen mit Komma.
@@ -107,6 +105,8 @@ export function PickCalendars({ value, busy, onPick }: {
   );
 }
 
+interface ItemRow { itemId: string; title: string; start: Date; last: Date; count: number; parts: number }
+
 /**
  * 0070 — EINEN TERMIN WÄHLEN: für den Baustein „Program" — welches Ganze er
  * zeigt. Angeboten werden die Termine des gewählten Kalenders vom letzten
@@ -122,7 +122,7 @@ export function PickCalendarItem({ calendarId, value, busy, onPick, withParts = 
   withParts?: boolean;
 }) {
   const t = useT();
-  const [rows, setRows] = useState<readonly { itemId: string; title: string; start: Date; last: Date; count: number; parts: number }[] | null>(null);
+  const [rows, setRows] = useState<readonly ItemRow[] | null>(null);
 
   useEffect(() => {
     if (calendarId === '') { setRows([]); return undefined; }
@@ -146,7 +146,7 @@ export function PickCalendarItem({ calendarId, value, busy, onPick, withParts = 
           const parent = o.parentItemId;
           if (parent != null) parts.set(parent, (parts.get(parent) ?? 0) + 1);
         }
-        const out: { itemId: string; title: string; start: Date; last: Date; count: number; parts: number }[] = [];
+        const out: ItemRow[] = [];
         for (const o of firsts.values()) {
           let title = o.titlePublic ?? t('calendarApp.kindWord.appointment');
           const sealedTitle = o.fields.find((f) => f.field === 'title');

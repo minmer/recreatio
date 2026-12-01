@@ -38,18 +38,13 @@ import { PartsEditor } from './work/TemplatesPanel';
 import { TextWorkBox } from './work/UnitContext';
 import { WorkView } from './work/WorkView';
 import { EMPTY_KNOWLEDGE } from './work/workKnowledge';
-
-/** Heute, als RRRR-MM-DD — der Tag eines neuen Wygłoszenia. */
-const today = (): string => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-};
+import { keyOf } from '../core/dayMath';
 
 function defaults(kind: string, preset: Record<string, unknown>): EntryData {
   const base: EntryData = kind === 'text' ? { status: 'draft' }
     : kind === 'project' ? { projectType: 'book', status: 'writing' }
     /* 2026-10-21 — ein Wygłoszenie: heute, und der Text, von dem man kommt (`nowy/delivery/texts=<id>`). */
-    : kind === 'delivery' ? { date: today() }
+    : kind === 'delivery' ? { date: keyOf(new Date()) /* heute: der Tag eines neuen Wygłoszenia */ }
     : {};
   const out: EntryData = { ...base, ...preset };
   if (kind === 'delivery' && typeof out.texts === 'string') out.texts = out.texts.split(',').filter(Boolean);

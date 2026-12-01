@@ -64,7 +64,7 @@ export function keepMode(key: string, mode: WorldMode): void {
 /* -- Was zuletzt zu sehen war ----------------------------------------------------------------------------------------------- */
 
 /** Wie ein Ort aussah: Höhe (fehlende Karten bis hierher), Stufe, Sättigung (0 nie, 1 teils, 2 voll), erobert, Punkt (0 keiner, 1 grün, 2 gelb, 3 orange). */
-export interface PlaceShown {
+interface PlaceShown {
   readonly missing: number;
   readonly level: number;
   readonly sat: 0 | 1 | 2;
@@ -75,7 +75,6 @@ export interface PlaceShown {
 const SAT: Readonly<Record<PlaceState['saturation'], 0 | 1 | 2>> = { never: 0, partly: 1, full: 2 };
 const DOT_CODE = { green: 1, yellow: 2, orange: 3 } as const;
 export const DOT_OF: readonly ('green' | 'yellow' | 'orange' | null)[] = [null, 'green', 'yellow', 'orange'];
-export const SAT_OF: readonly PlaceState['saturation'][] = ['never', 'partly', 'full'];
 
 export const shownOfPlace = (ps: PlaceState): PlaceShown => ({
   missing: ps.height, level: ps.level, sat: SAT[ps.saturation], conquered: ps.conquered, dot: ps.dot === null ? 0 : DOT_CODE[ps.dot]
@@ -96,7 +95,7 @@ export function unpackPlace(n: number): PlaceShown {
   return { missing, level, sat, conquered, dot: (r - 4 * sat) as 0 | 1 | 2 | 3 };
 }
 
-export interface PlacesDiff {
+interface PlacesDiff {
   /** Wie die geänderten Orte vorher aussahen. */
   readonly before: ReadonlyMap<string, PlaceShown>;
   readonly conquered: readonly string[];

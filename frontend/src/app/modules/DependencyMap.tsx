@@ -340,4 +340,3 @@ export function DependencyMap() {
   );
 }
 
-export default DependencyMap;

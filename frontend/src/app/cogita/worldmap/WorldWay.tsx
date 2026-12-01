@@ -40,7 +40,7 @@ function PartMark({ state }: { state: PartState }) {
   return state === 'done' || state === 'just' ? <span className="cg-wm-wcheck" aria-hidden="true">✓</span> : null;
 }
 
-export function WayChain({ parts, ctx, target, big = false, more = 0, centre = false, drag = false, onPick, onStart }: {
+function WayChain({ parts, ctx, target, big = false, centre = false, drag = false, onPick, onStart }: {
   parts: readonly { readonly step: PlanStep; readonly state: PartState }[];
   ctx: PanelCtx;
   target: string;
@@ -55,8 +55,6 @@ export function WayChain({ parts, ctx, target, big = false, more = 0, centre = f
   drag?: boolean;
   /** 2026-11-11 — Doppelklick auf einen Schritt: ihn beginnen (nicht schon erledigte). */
   onStart?: (step: PlanStep) => void;
-  /** Weitere Teile, die nicht gezeigt sind (vor der Fahne). */
-  more?: number;
 }) {
   const { t, nameOf } = ctx;
   /* Ein langer Weg rollt zum jetzigen Teil (ein eben erledigter bleibt links daneben sichtbar). */
@@ -99,7 +97,7 @@ export function WayChain({ parts, ctx, target, big = false, more = 0, centre = f
     if (typeof ol.scrollTo === 'function') ol.scrollTo({ left, behavior: 'smooth' }); else ol.scrollLeft = left;
   }, [at, parts.length]);
   return (
-    <ol ref={box} className={`cg-wm-parts${big ? ' is-big' : ''}${centre ? ' is-centre' : ''}${drag ? ' is-drag' : ''}`} data-world-way={parts.length + more} {...dragProps}>
+    <ol ref={box} className={`cg-wm-parts${big ? ' is-big' : ''}${centre ? ' is-centre' : ''}${drag ? ' is-drag' : ''}`} data-world-way={parts.length} {...dragProps}>
       {parts.map(({ step, state }, i) => {
         const w = partWords(step, ctx);
         return (
@@ -119,7 +117,6 @@ export function WayChain({ parts, ctx, target, big = false, more = 0, centre = f
           </li>
         );
       })}
-      {more > 0 && <li className="cg-wm-wpart is-more" data-world-way-more={more}><span className="cg-wm-wdot">+{more}</span></li>}
       <li className="cg-wm-wpart is-target" data-world-way-target={target}>
         <span className="cg-wm-wdot"><PartIcon kind="target" /></span>
         <span className="cg-wm-wtext"><span className="cg-wm-wkind">{t('cogitaWorld.way.kind.target')}</span><span className="cg-wm-wwhere">{nameOf(target)}</span></span>
@@ -129,13 +126,13 @@ export function WayChain({ parts, ctx, target, big = false, more = 0, centre = f
 }
 
 /** Wie lange der Weg nach einem Teil wartet, bevor der nächste von selbst beginnt (Sekunden). */
-export const NEXT_AUTO_S = 6;
+const NEXT_AUTO_S = 6;
 
 /**
  * 2026-11-10 (Eigentümer: „Prowadź mnie tutaj ist ein geführter Ablauf: nach jedem Teil geht es von selbst mit dem nächsten
  * weiter") — DER NÄCHSTE TEIL VON SELBST: nach `seconds` Sekunden, ausser man berührt etwas (eine Taste, ein Rad).
  */
-export function useAutoGo(on: boolean, seconds: number, go: () => void): number | null {
+function useAutoGo(on: boolean, seconds: number, go: () => void): number | null {
   const [left, setLeft] = useState<number | null>(on ? seconds : null);
   const goRef = useRef(go);
   goRef.current = go;

@@ -23,7 +23,7 @@ import { Fullscreen } from '../ui/Modal';
 import { MotionChoice } from '../ui/MotionChoice';
 import { motionWords } from './motionWords';
 
-export interface HomeNumbers {
+interface HomeNumbers {
   readonly land: number;
   readonly won: number;
   readonly regions: number;

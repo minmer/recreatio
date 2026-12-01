@@ -38,4 +38,3 @@ export function ViewJsonPanel() {
   );
 }
 
-export default ViewJsonPanel;

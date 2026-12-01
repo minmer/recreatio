@@ -79,7 +79,7 @@ public static partial class Mass
          * jeden Zeitpunkt an; eine Intention an einer Uhrzeit, zu der es keine
          * Messe gibt, stünde in keinem Plan — angenommen und nie gelesen.
          */
-        if (!await TakesPlaceAsync(connection, id, at, ctx.RequestAborted))
+        if (!await Calendar.TakesPlaceAsync(connection, id, at, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status409Conflict, "Tej mszy nie ma w planie w tym dniu — albo jest odwołana.");
             return;
@@ -206,7 +206,7 @@ public static partial class Mass
         {
             if (!Guid.TryParse(body.CelebrantRoleId, out var found))
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung roli.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator roli.");
                 return;
             }
             celebrant = found;
@@ -294,7 +294,7 @@ public static partial class Mass
                 return;
             }
 
-            if (!await TakesPlaceAsync(connection, moveTo.Value, moveAt!.Value, ctx.RequestAborted))
+            if (!await Calendar.TakesPlaceAsync(connection, moveTo.Value, moveAt!.Value, ctx.RequestAborted))
             {
                 await Fail(ctx, StatusCodes.Status409Conflict, "Tej mszy nie ma w planie w tym dniu — albo jest odwołana.");
                 return;

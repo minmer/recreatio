@@ -223,7 +223,6 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
         Zapisy": oben auf der Seite steht dann die Auswahl (◀ ▶), und die
         Bausteine „Panel osoby" zeigen den Gewählten.
       */}
-      {(
       <details className="wk-fold" open={subject !== null || subjectDirty}>
         <summary>{subject === null ? t('pages.editor.subject') : t('pages.editor.subjectSet')}</summary>
         <SubjectSettings value={subject} busy={busy !== null} onChange={(next) => { setSubject(next); setSubjectDirty(true); }} />
@@ -234,7 +233,6 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
           </button>
         </div>
       </details>
-      )}
 
       <h3 className="wk-h2">{t('pages.editor.modules')}</h3>
 
@@ -364,22 +362,18 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
         daneben die Beschreibung, wie das Dokument aussieht. Nimmt auch ein
         Ereignis des Altbestands an (vorher `SlidesImport`).
       */}
-      {(
-        <PageJson
-          now={{ path, title, lead, mode, look: pageLook, parts, logic, subject: writeSubject(subject) }}
-          who={who}
-          unsaved={dirty || lookDirty}
-          onDone={async () => { await look(true); setMenuKey((n) => n + 1); }}
-        />
-      )}
+      <PageJson
+        now={{ path, title, lead, mode, look: pageLook, parts, logic, subject: writeSubject(subject) }}
+        who={who}
+        unsaved={dirty || lookDirty}
+        onDone={async () => { await look(true); setMenuKey((n) => n + 1); }}
+      />
 
       {/*
         DIE KARTE DER SEITE (0048): wann welcher Baustein zu sehen ist, und
         die Schritte, aus denen „Kroki osoby" seine Liste zeichnet. Zugeklappt
         — sie ist gross, und nicht jede Seite braucht sie.
       */}
-      {(
-      <>
       <h3 className="wk-h2">
         {t('pages.editor.logicMap')}{' '}
         <button type="button" className="wk-link-btn" aria-expanded={mapOpen} onClick={() => setMapOpen(!mapOpen)}>
@@ -400,8 +394,6 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
             onSaved={setLogic}
           />
         )
-      )}
-      </>
       )}
 
       {/*

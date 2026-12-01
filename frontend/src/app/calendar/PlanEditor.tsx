@@ -23,10 +23,9 @@ import {
   colourClass, deleteDoc, keyOf, type OpenedDoc, type PlanDef, saveDoc, type SchemeDef, schemeOf, UNIVERSAL_ID
 } from './scheme';
 import { exportPlan, PLAN_JSON, readPlan } from './schemeJson';
+import { capital } from './eventWords';
 
 const FlowEditor = lazy(() => import('./flow/FlowEditor'));
-
-const capital = (text: string) => text.replace(/^./, (c) => c.toUpperCase());
 
 /** Der nächste Sonntag (oder heute, wenn Sonntag ist) — der Tag, an dem man einen Plan zuerst prüft. */
 function nextSunday(): string {

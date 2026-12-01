@@ -213,9 +213,9 @@ export function shownValue(field: SchemeField, text: string): string {
 
 /* -- Gespeichert: versiegelt je Kalender (`app.calendar_doc`) -------------------------------- */
 
-export type DocKind = 'scheme' | 'plan';
+type DocKind = 'scheme' | 'plan';
 
-export interface DocRow {
+interface DocRow {
   readonly docId: string;
   readonly kind: DocKind;
   readonly areaId: string;
@@ -236,10 +236,10 @@ export interface OpenedDoc<T> {
 const docAad = (docId: string) => aad('calendar', 'doc', docId, Field.CalendarDoc, 1);
 
 /** Unter welchem Bereich: ein Schema unter dem, der die Termine sieht; ein Plan unter dem eigenen des Kalenders. */
-export const docAreaOf = (calendar: CalendarRow, kind: DocKind): string =>
+const docAreaOf = (calendar: CalendarRow, kind: DocKind): string =>
   kind === 'scheme' ? calendar.visibilityAreaId ?? calendar.areaId : calendar.areaId;
 
-export const loadDocs = (calendarId: string): Promise<{ docs: readonly DocRow[] }> =>
+const loadDocs = (calendarId: string): Promise<{ docs: readonly DocRow[] }> =>
   call(`/workspace/calendar/${encodeURIComponent(calendarId)}/docs`);
 
 /** Die Schemata und Pläne eines Kalenders, geöffnet — was nicht aufgeht, fehlt. */

@@ -25,13 +25,14 @@
 
 import { t } from '../core/i18n';
 import { ids, kindOf, str, type EntryData, type LibEntry, type Lookup } from '../library/libraryKinds';
+import { isObject } from '../core/jsonKit';
 
 /**
  * Was ein Rodzaj tekstu anbietet: die Typen von Nauka ohne Medien, Karte und
  * Bereich — und ohne Zapis, den hat der Text selbst (Plan, Treść, Dalsze).
  */
 export const TEXT_TYPE_FIELD_TYPES = ['line', 'text', 'number', 'date', 'bool', 'choice', 'ref', 'url', 'list'] as const;
-export type TypeFieldType = (typeof TEXT_TYPE_FIELD_TYPES)[number];
+type TypeFieldType = (typeof TEXT_TYPE_FIELD_TYPES)[number];
 
 /** Die Schlüssel der festen Felder eines Textes — mit ihrem Namen (für die Warnung im Editor). */
 class CoreKeys extends Map<string, string> {
@@ -56,7 +57,7 @@ export interface TypeField {
   readonly says?: string;
 }
 
-export interface TextType {
+interface TextType {
   readonly id: string;
   readonly key?: string;
   readonly name: string;
@@ -64,7 +65,6 @@ export interface TextType {
   readonly fields: readonly TypeField[];
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const FIELD_KEY = /^[A-Za-z][A-Za-z0-9_]{0,40}$/;
 
 /** Die Felder, wie sie im Eintrag stehen — nur die, die ein Rodzaj tekstu haben darf. */
@@ -94,7 +94,7 @@ export function typeFieldsOf(raw: unknown): TypeField[] {
 }
 
 /** Ein Rodzaj tekstu aus seinem Eintrag. */
-export function readTextType(entry: Pick<LibEntry, 'id' | 'key' | 'data'>): TextType {
+function readTextType(entry: Pick<LibEntry, 'id' | 'key' | 'data'>): TextType {
   return {
     id: entry.id,
     ...(entry.key === undefined ? {} : { key: entry.key }),
@@ -104,7 +104,7 @@ export function readTextType(entry: Pick<LibEntry, 'id' | 'key' | 'data'>): Text
   };
 }
 
-/** Der Rodzaj eines Textes — \`null\`: ein einfacher Text (oder sein Rodzaj ist hier nicht lesbar). */
+/** Der Rodzaj eines Textes — `null`: ein einfacher Text (oder sein Rodzaj ist hier nicht lesbar). */
 export function textTypeOf(data: EntryData, look: Pick<Lookup, 'get'>): TextType | null {
   const entry = look.get(ids(data, 'textType')[0] ?? '');
   return entry !== undefined && entry.kind === 'texttype' ? readTextType(entry) : null;

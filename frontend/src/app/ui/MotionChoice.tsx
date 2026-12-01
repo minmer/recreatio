@@ -6,7 +6,7 @@
 
 import { setMotionChoice, useMotionChoice, type MotionChoice as Choice } from './motion';
 
-export interface MotionChoiceWords {
+interface MotionChoiceWords {
   readonly motion: string;
   readonly motionAuto: string;
   readonly motionFull: string;

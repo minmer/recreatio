@@ -110,7 +110,8 @@
     "blind": {
       "one": "One person will not see the corrected answers in their link — there is no key to their place here.",
       "other": "{count} people will not see the corrected answers in their link — there is no key to their place here."
-    }
+    },
+    "noAreaKey": "You don't have the key of the area “{name}”."
   },
   "people": {
     "smsFailed": "Could not prepare the message.",

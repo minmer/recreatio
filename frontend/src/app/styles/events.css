@@ -41,7 +41,6 @@
 .wk-event-one.is-side { grid-template-columns: minmax(8rem, 2fr) minmax(0, 3fr); align-items: start; }
 .wk-event-one.is-side .wk-event-image { aspect-ratio: 4 / 3; }
 .wk-event-one.is-tall .wk-event-title { font-size: var(--wk-text-xl); }
-.wk-event-go { justify-self: start; margin-top: var(--wk-space-2); }
 
 @media (max-width: 40rem) {
   .wk-event-one.is-side { grid-template-columns: minmax(0, 1fr); }
@@ -60,7 +59,9 @@
 /* -- „Nowe wydarzenie": Beginn und Ende nebeneinander ---------------------------------------- */
 
 .wk-starter-when { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--wk-space-2) var(--wk-space-3); }
-@media (max-width: 40rem) { .wk-starter-when { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 40rem) {
+  .wk-starter-when { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* -- 0133: „Po wydarzeniu", nur für die Menschen eines Bereichs, die Fragen anderswo -------------- */
 

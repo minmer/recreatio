@@ -19,7 +19,7 @@ import { HOME, type Lines, type World } from './wmTypes';
 import './worldmap.css';
 
 /** Ein erfundener Stand: je Turm die Kenntnis seiner Karten, Stufen, „Mistrzowsko", gegangene und halb gegangene Pfade. */
-export interface TourSim {
+interface TourSim {
   readonly cards?: ReadonlyMap<string, number>;
   /** Türme, deren Karten zur Hälfte gesehen sind. */
   readonly half?: ReadonlySet<string>;

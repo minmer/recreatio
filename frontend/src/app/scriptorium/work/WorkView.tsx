@@ -33,8 +33,8 @@ import { TemplatesPanel } from './TemplatesPanel';
 import { WorkTree } from './WorkTree';
 import { CourseView } from './CourseView';
 
-export const WORK_TABS = ['przebieg', 'struktura', 'tabela', 'pojecia', 'reguly', 'kontrola', 'szablony', 'druk', 'ustawienia', 'dane'] as const;
-export type WorkTab = (typeof WORK_TABS)[number];
+const WORK_TABS = ['przebieg', 'struktura', 'tabela', 'pojecia', 'reguly', 'kontrola', 'szablony', 'druk', 'ustawienia', 'dane'] as const;
+type WorkTab = (typeof WORK_TABS)[number];
 
 /** Was jeder Reiter des Werks bekommt. */
 export interface WorkCtx {

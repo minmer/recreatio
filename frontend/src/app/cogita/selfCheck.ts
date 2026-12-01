@@ -42,7 +42,7 @@ export function selfCheckCards(cards: readonly Card[], within?: ReadonlySet<stri
 }
 
 /** Ist eine Karte jetzt eine Lücke? Beantwortet und nicht gewusst (zuletzt falsch, vergessen); nie beantwortet: nein. */
-export const cardGap = (state: CardState | null, now: number): boolean => state !== null && !(knownessAt(state, now) >= FORGOTTEN);
+const cardGap = (state: CardState | null, now: number): boolean => state !== null && !(knownessAt(state, now) >= FORGOTTEN);
 
 /**
  * DIE LÜCKEN: Themen, deren Kernkarte schon beantwortet und jetzt nicht gewusst ist — `checked`: Themen mit mindestens einer
@@ -80,7 +80,7 @@ export function fillCards(cards: readonly Card[], gaps: ReadonlySet<string>, che
   return out;
 }
 
-export interface TopicVerdict {
+interface TopicVerdict {
   readonly topic: string;
   /** Die in diesem Lauf gefragten Karten des Themas. */
   readonly keys: readonly string[];

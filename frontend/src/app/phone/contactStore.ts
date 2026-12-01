@@ -33,7 +33,7 @@ export interface ContactEmail {
 }
 
 /** Woher ein Kontakt kam — `key`: der Schlüssel des Telefons (Lookup-Key), damit ein zweites Einlesen ihn wiederfindet. */
-export interface ContactSource {
+interface ContactSource {
   readonly kind: 'phone' | 'vcard' | 'web';
   readonly key: string | null;
 }
@@ -71,7 +71,8 @@ export const phoneLabelText = (label: string): string => {
   return at < 0 ? label : t(`phoneContacts.label.l${at}`);
 };
 
-const text = (v: unknown): string | null => {
+/** Getrimmter Text oder null, wenn leer — auch von den Lampen genutzt. */
+export const text = (v: unknown): string | null => {
   if (typeof v !== 'string') return null;
   const t = v.trim();
   return t === '' ? null : t;
@@ -225,7 +226,7 @@ function merged(had: ContactData, incoming: ContactData): ContactData {
   });
 }
 
-export interface ImportPlan {
+interface ImportPlan {
   readonly work: readonly { readonly id: string | null; readonly data: ContactData; readonly version: number }[];
   readonly added: number;
   readonly updated: number;
@@ -308,7 +309,7 @@ export function planImport(incoming: readonly ContactData[], existing: readonly 
 
 /* -- Ins Telefon ----------------------------------------------------------------------------- */
 
-export const toWritten = (c: Contact): WrittenContact => ({
+const toWritten = (c: Contact): WrittenContact => ({
   id: c.id, version: c.version, name: c.name, given: c.given, family: c.family, org: c.org, title: c.title,
   phones: c.phones, emails: c.emails, note: c.note, birthday: c.birthday
 });

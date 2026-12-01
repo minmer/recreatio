@@ -156,7 +156,6 @@ public static partial class Tasks
                        OR d.occurrence_at = (SELECT MAX(x.occurrence_at) FROM app.task_done x WHERE x.task_id = d.task_id))
                 ORDER BY d.task_id, d.occurrence_at;
                 """, connection);
-            cmd.Parameters.AddWithValue("@from", since.AddDays(-1));
             cmd.Parameters.AddWithValue("@to", till);
             for (var i = 0; i < tasks.Count; i++) cmd.Parameters.AddWithValue($"@t{i}", tasks[i].Id);
 

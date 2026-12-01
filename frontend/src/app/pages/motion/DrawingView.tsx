@@ -21,12 +21,12 @@
 import { lazy, Suspense, useContext, useEffect, useId, useMemo, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
 
 import { needsLive, radialOf, type Drawing, type Shape } from './drawing';
-import { dashArray, dashOf, keyframesOf, paint, timingOf, touchesPaint, type MotionUse } from './motion';
+import { dashArray, dashOf, keyframesOf, paint, paintGlow, timingOf, touchesPaint, type MotionUse } from './motion';
 import { usePhase, useReducedMotion, type Phase } from './MotionBox';
 import { imageUrl } from '../slides/slideLook';
 import { ShowClock } from '../presentation/showContext';
 
-interface Planned {
+export interface Planned {
   readonly id: number;
   readonly use: MotionUse;
   readonly shift: number;
@@ -66,14 +66,9 @@ function fillOf(value: string | null, ctx: Ctx): string | undefined {
 }
 
 export function filterOf(s: Shape): string | undefined {
-  const parts = [s.blur > 0 ? `blur(${s.blur}px)` : '', s.glow === null ? '' : `drop-shadow(${glowPaint(s.glow)})`].filter((p) => p !== '');
+  const parts = [s.blur > 0 ? `blur(${s.blur}px)` : '', s.glow === null ? '' : `drop-shadow(${paintGlow(s.glow)})`].filter((p) => p !== '');
   return parts.length === 0 ? undefined : parts.join(' ');
 }
-
-const glowPaint = (glow: string): string => {
-  const m = /^(\S+\s+\S+\s+\S+)\s+(.+)$/.exec(glow);
-  return m === null ? glow : `${m[1]} ${paint(m[2])}`;
-};
 
 /** Eine Bewegung vormerken — sie bekommt ihre Nummer; der Rahmen (oder die Fläche) trägt sie. */
 function plan(ctx: Ctx, use: MotionUse): number {
@@ -166,7 +161,7 @@ function renderShape(s: Shape, ctx: Ctx, key: string): ReactNode {
  * folgt nicht der Uhr, sondern dem Fortschritt der Szene: eine Linie, die sich
  * beim Rollen zeichnet, und zurückrollend wieder verschwindet.
  */
-export function useMotionPlan(svg: RefObject<SVGSVGElement | null>, plan: readonly { readonly id: number; readonly use: MotionUse; readonly shift: number }[], quiet: boolean, phase: Phase): void { // i18n-ignore
+export function useMotionPlan(svg: RefObject<SVGSVGElement | null>, plan: readonly Planned[], quiet: boolean, phase: Phase): void { // i18n-ignore
   const anims = useRef<Animation[]>([]);
   const armed = useRef(true);
   const clock = useContext(ShowClock);

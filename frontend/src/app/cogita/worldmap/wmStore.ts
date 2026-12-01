@@ -8,7 +8,7 @@
 import type { CogitaLibrary } from '../store';
 import { GEOMETRY_PARAMS, type Geometry } from './wmGeometry';
 
-export interface StoredLayout {
+interface StoredLayout {
   readonly id: string;
   readonly params: string;
   readonly positions: Readonly<Record<string, readonly [number, number]>>;
@@ -31,7 +31,7 @@ export function storedLayout(lib: Pick<CogitaLibrary, 'docs'>): StoredLayout | n
 }
 
 /** Hat sich die Lage der Knoten gegenüber der gespeicherten geändert (neue, verschobene oder entfallene)? */
-export function layoutChanged(stored: StoredLayout | null, g: Pick<Geometry, 'nodes'>): boolean {
+function layoutChanged(stored: StoredLayout | null, g: Pick<Geometry, 'nodes'>): boolean {
   if (stored === null) return Object.keys(g.nodes).length > 0;
   const now = Object.keys(g.nodes);
   if (now.length !== Object.keys(stored.positions).length) return true;

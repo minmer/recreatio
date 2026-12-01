@@ -22,7 +22,7 @@ import type { WmCardInput, WmEntry, WmRef, WorldInput } from './wmTypes';
 export const placeKindsOf = (view: Pick<ViewDoc, 'steps'>): string[] =>
   (view.steps ?? []).filter((s) => s.type === 'source.kind').map((s) => String((s.config as Record<string, unknown>).kind ?? '')).filter((k) => k !== '');
 
-export interface InputOptions {
+interface InputOptions {
   /** Die Arten der Orte, wenn der Widok sie nennt (`source.kind`). */
   readonly placeKinds?: readonly string[];
   /** Aufgelöste Präsentationen (Ablauf-Kennung → Ablauf mit Graph). */

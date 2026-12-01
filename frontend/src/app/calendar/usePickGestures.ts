@@ -38,7 +38,7 @@ const LONG_PRESS = 450;
 /** So nah am Rand des Rasters rollt es beim Ziehen mit (px). */
 const EDGE = 36;
 
-export interface PickGestures {
+interface PickGestures {
   /** Ist etwas gewählt? (Dann wählt auch der Finger ohne langen Druck dazu — das macht `onOpen`.) */
   readonly isPicked: (key: string) => boolean;
   /** Die gewählten Schlüssel — gezogen wird die ganze Auswahl, wenn der gezogene Termin dazugehört. */
@@ -60,7 +60,7 @@ type Mode = 'idle' | 'touch-wait' | 'lasso-wait' | 'drag-wait' | 'lasso' | 'drag
 const BLOCKERS = 'button, a, input, select, textarea, label, summary, [role="checkbox"], [contenteditable="true"]';
 
 /** Wohin ein Punkt zeigt: ein Tag, und in einer Spalte mit Stunden auch die Zeit (auf Viertelstunden). */
-export function targetAt(container: HTMLElement, x: number, y: number): PasteAt | null {
+function targetAt(container: HTMLElement, x: number, y: number): PasteAt | null {
   const hit = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-day]');
   if (hit == null || !container.contains(hit) || hit.dataset.day === undefined) return null;
   const day = fromKey(hit.dataset.day);

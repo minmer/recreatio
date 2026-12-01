@@ -74,7 +74,7 @@ export const ISSUE_CODES = [
   'flowStartsLate', 'membersNotDetoured', 'requiresSiblingPrerequisite', 'placesWithoutLine', 'cardsWithoutSlide',
   'lineStartsMid', 'noRoute', 'mislabelledRegion', 'unitMissing'
 ] as const;
-export type IssueCode = (typeof ISSUE_CODES)[number];
+type IssueCode = (typeof ISSUE_CODES)[number];
 
 export interface WmIssue {
   readonly code: IssueCode;
@@ -141,7 +141,7 @@ export interface World {
 /* -- Linien --------------------------------------------------------------------------------------------------------------- */
 
 /** Woher ein Teil der Fahrkarte stammt (§5 des Berichts): (a) „Wymaga" der Einheit, (b) die Bedingung einer Möglichkeit, (c) ein Tor. */
-export type TicketSource = 'unit' | 'option' | 'gate';
+type TicketSource = 'unit' | 'option' | 'gate';
 
 /** Eine Bedingung der Fahrkarte — dieselbe Sprache wie in den Abläufen (`logic.ts`), dazu die Typen der Weltkarte. */
 export interface WmCondition {

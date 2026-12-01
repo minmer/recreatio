@@ -24,7 +24,7 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 const bare = (raw: unknown): unknown => (typeof raw === 'object' && raw !== null && !Array.isArray(raw) && 'value' in raw ? (raw as { value: unknown }).value : raw);
 
 /** Die Daten eines Eintrags nach der Änderung eines Feldes — `null`: nichts ändert sich. */
-export function changedData(entity: Entity, field: FieldDef, mode: FieldMode, values: readonly unknown[]): Record<string, unknown> | null {
+function changedData(entity: Entity, field: FieldDef, mode: FieldMode, values: readonly unknown[]): Record<string, unknown> | null {
   const data: Record<string, unknown> = { ...entity.data };
   const raw = data[field.key];
   const now: unknown[] = raw === undefined || raw === null ? [] : field.multi && Array.isArray(raw) ? [...raw] : [raw];
@@ -86,12 +86,15 @@ export function SelectionBar({ ids, total, onAll, onClear, onKept }: {
     ].filter(Boolean).join(' ');
     if (own.length === 0 || !(await askText(asked))) return;
     let done = 0;
-    for (const e of own) {
-      await lib.remove(e.id);
-      done += 1;
-      setProgress(t('cogitaViews.sel.removing', { done, total: own.length }));
+    try {
+      for (const e of own) {
+        await lib.remove(e.id);
+        done += 1;
+        setProgress(t('cogitaViews.sel.removing', { done, total: own.length }));
+      }
+    } finally {
+      setProgress(null);
     }
-    setProgress(null);
     toast(t('cogitaViews.sel.removed', { count: done }));
     onKept(new Set([...ids].filter((id) => !gone.has(id))));
   });

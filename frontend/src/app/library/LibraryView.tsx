@@ -40,7 +40,7 @@ import { LibraryEditor } from './LibraryEditor';
 import { PassageList } from './LibraryRelations';
 import { parseBible } from './bible';
 import { exportLibrary, libraryDescription, planLibraryImport } from './libraryJson';
-import { ids, isLibraryKind, isMusic, kindOf, LIBRARY_KINDS, MUSIC_GROUP, quoteOrder, str, WORK_TYPES, type LibEntry } from './libraryKinds';
+import { ids, isLibraryKind, isMusic, kindOf, LIBRARY_KINDS, MUSIC_GROUP, presetFrom, quoteOrder, str, WORK_TYPES, type LibEntry } from './libraryKinds';
 import { filesOf, musicPeople, tracksOf } from './music';
 import { storeOf, useLibraryStore, type Entry, type LibraryStore } from './libraryStore';
 import { saveImport } from './importSave';
@@ -81,8 +81,6 @@ const inTab = (tab: Tab) => (entry: LibEntry): boolean => tab.only === undefined
 
 /** Was man unter „Muzyka" anlegt — ein neues Werk mit seinem Rodzaj. */
 const MUSIC_NEW = WORK_TYPES.filter((t) => t.group === MUSIC_GROUP);
-
-const tabOfKind = (kind: string) => TABS.find((t) => t.kind === kind)?.slug ?? 'zrodla';
 
 export function LibraryView({ who, trail }: { who: Who; trail: readonly string[] }) {
   const me = useMe(who);
@@ -293,17 +291,6 @@ function LibraryHome({ me, library, libraries, areas, trail, onChanged }: {
       </div>
     </>
   );
-}
-
-/** `nowy/quote/work=<id>` — ein neues Zitat mit schon gewähltem Werk. */
-function presetFrom(part: string | undefined): Record<string, unknown> {
-  if (part === undefined) return {};
-  const out: Record<string, unknown> = {};
-  for (const pair of part.split('&')) {
-    const [k, v] = pair.split('=');
-    if (k !== undefined && v !== undefined && /^[a-z]+$/i.test(k)) out[k] = decodeURIComponent(v);
-  }
-  return out;
 }
 
 /** Suchen über alles — Ergebnisse unter dem Feld, gleich welcher Art. */
@@ -586,4 +573,3 @@ function LibraryJson({ store, library, only, filter, label }: {
     </>
   );
 }
-export { tabOfKind };

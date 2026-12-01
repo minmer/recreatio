@@ -211,11 +211,13 @@ export function PlanEditor({ store, text, data, set, readOnly }: {
   };
 
   /* … und ein Widok als eigener Punkt darunter: er zeigt, was er jetzt wählt. */
-  const embedView = (id: string) => {
+  const embedBelow = (key: string, kind: PlanPoint['kind']) => {
     const p = index < 0 ? undefined : points[index];
     const depth = p === undefined ? 0 : (Math.min(2, p.depth + (p.depth === 0 ? 1 : 0)) as 0 | 1 | 2);
-    insertAt(p === undefined ? points.length : index + 1, [{ text: `![@${id}]`, depth, kind: 'thought', note: '' }]);
+    insertAt(p === undefined ? points.length : index + 1, [{ text: `![@${key}]`, depth, kind, note: '' }]);
   };
+
+  const embedView = (id: string) => embedBelow(id, 'thought');
 
   const embed = (key: string, replaceSelection: boolean) => {
     const p = index < 0 ? undefined : points[index];
@@ -223,8 +225,7 @@ export function PlanEditor({ store, text, data, set, readOnly }: {
       update(p.id, { text: `![@${key}]`, kind: 'quote' });
       return;
     }
-    const depth = p === undefined ? 0 : (Math.min(2, p.depth + (p.depth === 0 ? 1 : 0)) as 0 | 1 | 2);
-    insertAt(p === undefined ? points.length : index + 1, [{ text: `![@${key}]`, depth, kind: 'quote', note: '' }]);
+    embedBelow(key, 'quote');
   };
 
   const pasted = planFromText(paste);
@@ -288,7 +289,7 @@ export function PlanEditor({ store, text, data, set, readOnly }: {
                     onChange={(value) => update(p.id, { text: value })}
                     onKey={(e) => onKey(e, at)}
                   />
-                  {quoteEntry !== undefined && quoteEntry.kind === 'quote' && <QuoteFigure entry={quoteEntry} look={store} full={false} />}
+                  {quoteEntry !== undefined && quoteEntry.kind === 'quote' && <QuoteFigure entry={quoteEntry} look={store} />}
                   {quote !== null && quoteEntry === undefined && <p className="lib-missing">{t('scriptorium.plan.missingQuote', { key: quote })}</p>}
                 </div>
               </li>

@@ -27,7 +27,7 @@
   touch-action: auto;
 }
 
-@media (min-width: 700px) {
+@media (min-width: 43.75rem) {
   .ev-map-canvas.is-preview {
     aspect-ratio: 16 / 9;
   }
@@ -385,7 +385,7 @@
   text-decoration: underline;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 56.25rem) {
   .ev-plan-rows li {
     grid-template-columns: 1fr;
     gap: 0.125rem;

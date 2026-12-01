@@ -66,7 +66,7 @@ public static partial class Chat
 
         if (!Guid.TryParse(topicText, out var topic))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung tematu.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator tematu.");
             return (false, null);
         }
 
@@ -130,7 +130,7 @@ public static partial class Chat
     {
         if (!Guid.TryParse(body.TopicId, out var topicId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Temat musi przyjść z własną kennung — jej nazwa jest w pieczęci.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Temat musi przyjść z własnym identyfikatorem — jego nazwa jest w pieczęci.");
             return;
         }
 
@@ -257,7 +257,7 @@ public static partial class Chat
         var wanted = new HashSet<Guid>();
         foreach (var text in body.MessageIds ?? [])
         {
-            if (!Guid.TryParse(text, out var one)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung wiadomości."); return; }
+            if (!Guid.TryParse(text, out var one)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator wiadomości."); return; }
             wanted.Add(one);
         }
         if (wanted.Count == 0 || wanted.Count > MaxCollect)

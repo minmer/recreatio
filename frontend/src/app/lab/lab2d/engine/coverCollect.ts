@@ -23,7 +23,7 @@
 import type { Body2D } from './body';
 import type { Grid } from './grid';
 
-export interface CollectSync {
+interface CollectSync {
   readonly esSync: Float64Array;
   readonly filmSync: Float64Array;
   readonly crustSync: Float64Array;

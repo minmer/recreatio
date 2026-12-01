@@ -128,6 +128,17 @@ public static partial class Chat
         var json = await cmd.ExecuteScalarAsync(ct) as string;
         return json is null ? null : JsonSerializer.Deserialize<Preferences>(json);
     }
+    /// <summary>Alle gespeicherten Einstellungen eines Kontos, nach Rozmowa (<c>Guid.Empty</c>: die gemeinsamen) — für die Liste.</summary>
+    private static async Task<Dictionary<Guid, Preferences?>> PreferencesOfAllAsync(SqlConnection c, Guid principal, CancellationToken ct)
+    {
+        var all = new Dictionary<Guid, Preferences?>();
+        await using var cmd = new SqlCommand("SELECT scope_id, settings FROM app.chat_preference WHERE principal_id = @p;", c);
+        cmd.Parameters.AddWithValue("@p", principal);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            all[reader.GetGuid(0)] = reader.IsDBNull(1) ? null : JsonSerializer.Deserialize<Preferences>(reader.GetString(1));
+        return all;
+    }
     private static async Task SavePreferencesAsync(HttpContext ctx, SqlConnection c, Guid principal, Guid scope, Preferences? prefs)
     {
         if (prefs is not null)

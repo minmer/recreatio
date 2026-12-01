@@ -11,7 +11,7 @@
  * statt sich still zu verschieben. Gespeichertes 1.0 (`structured_content`) liest `migrate.ts` beim Laden um.
  */
 import { z } from 'zod';
-import { isLiturgyKind, KIND as KIND_NAMES } from './names';
+import { KIND as KIND_NAMES } from './names';
 
 export const HOURS = ['invitatory', 'readings', 'lauds', 'terce', 'sext', 'none', 'vespers', 'compline', 'mass'] as const;
 export const LAYERS = ['psalter', 'time', 'saints', 'common', 'ordinary', 'lectionary', 'local'] as const;
@@ -49,7 +49,7 @@ const conditions = z.strictObject({
   edition_id: id.optional(), language: z.string().max(80).optional(), office_cycle: z.string().max(40).optional(),
   from: date.optional(), until: date.optional()
 });
-export const DateRuleSchema = z.discriminatedUnion('r', [
+const DateRuleSchema = z.discriminatedUnion('r', [
   z.strictObject({ r: z.literal('fixed'), month: integer(1, 12), day: integer(1, 31) }),
   z.strictObject({ r: z.literal('easter'), offset: integer(-100, 200) }),
   z.strictObject({ r: z.literal('advent'), offset: integer(-100, 50) }),
@@ -58,14 +58,8 @@ export const DateRuleSchema = z.discriminatedUnion('r', [
   z.strictObject({ r: z.literal('sunday-after'), month: integer(1, 12), day: integer(1, 31) }),
   z.strictObject({ r: z.literal('date'), date })
 ]);
-/** 1.0: ein Text in Blöcken — nur noch beim Lesen alter Daten (`migrate.ts`). */
-export const BlockSchema = z.strictObject({
-  type: z.enum(['verse', 'paragraph', 'stanza', 'response', 'rubric', 'heading']), text,
-  verse: integer(1, 100000).optional(), speaker: z.string().max(120).optional(),
-  emphasis: z.enum(['italic', 'bold']).optional()
-});
 /** Eine Einheit: Zeichen [at, to) des Brzmienie, und was sie im Vortrag ist. */
-export const UnitSchema = z.strictObject({
+const UnitSchema = z.strictObject({
   at: integer(0, 5000000), to: integer(1, 5000000), id: id.optional(),
   /** Innere Nummer (stabil, für Verweise und Bereiche); `label`: wie die Ausgabe zählt („2a", „116"). */
   verse: integer(1, 100000).optional(), label: z.string().min(1).max(40).optional(),
@@ -157,7 +151,6 @@ export const MAX_IMPORT_CHANGES = 4999;
 export type LitEntity = z.infer<typeof EntitySchema>;
 export type EntityType = LitEntity['entity_type'];
 export type OfType<T extends EntityType> = Extract<LitEntity, { entity_type: T }>;
-export type TextBlock = z.infer<typeof BlockSchema>;
 export type Unit = z.infer<typeof UnitSchema>;
 export type Step = z.infer<typeof StepSchema>;
 export type Note = z.infer<typeof NoteSchema>;
@@ -175,4 +168,3 @@ export type CalendarContext = { scopes: readonly string[]; country: 'PL' | 'roma
 export const DEFAULT_CONTEXT: CalendarContext = { scopes: ['roman', 'PL'], country: 'PL', time_zone: 'Europe/Warsaw', language: 'pl-PL' };
 /* Die Arten stehen in `names.ts` (ohne zod); fehlt dort ein Rodzaj des Schemas, scheitert schon diese Zuweisung. */
 export const KIND: Readonly<Record<EntityType, string>> = KIND_NAMES;
-export { isLiturgyKind };

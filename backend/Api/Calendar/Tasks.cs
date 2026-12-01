@@ -97,7 +97,7 @@ public static partial class Tasks
 
         if (!Guid.TryParse(body.AreaId, out var area) || !Guid.TryParse(body.OwnerRoleId, out var owner))
         {
-            error = "Nieczytelna kennung."; return null;
+            error = "Nieczytelny identyfikator."; return null;
         }
 
         var zoneName = string.IsNullOrWhiteSpace(body.TimeZone) || Zones.Find(body.TimeZone.Trim()) is null
@@ -148,16 +148,16 @@ public static partial class Tasks
         Guid? chatId = null, topicId = null, messageId = null;
         if (!string.IsNullOrWhiteSpace(body.ChatId))
         {
-            if (!Guid.TryParse(body.ChatId, out var c)) { error = "Nieczytelna kennung rozmowy."; return null; }
+            if (!Guid.TryParse(body.ChatId, out var c)) { error = "Nieczytelny identyfikator rozmowy."; return null; }
             chatId = c;
             if (!string.IsNullOrWhiteSpace(body.TopicId))
             {
-                if (!Guid.TryParse(body.TopicId, out var t)) { error = "Nieczytelna kennung tematu."; return null; }
+                if (!Guid.TryParse(body.TopicId, out var t)) { error = "Nieczytelny identyfikator tematu."; return null; }
                 topicId = t;
             }
             if (!string.IsNullOrWhiteSpace(body.MessageId))
             {
-                if (!Guid.TryParse(body.MessageId, out var m)) { error = "Nieczytelna kennung wiadomości."; return null; }
+                if (!Guid.TryParse(body.MessageId, out var m)) { error = "Nieczytelny identyfikator wiadomości."; return null; }
                 messageId = m;
             }
         }
@@ -247,7 +247,7 @@ public static partial class Tasks
 
         if (!Guid.TryParse(body.TaskId, out var id))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Zadanie musi przyjść z własną kennung — jej nazwa jest w pieczęci.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Zadanie musi przyjść z własnym identyfikatorem — jego nazwa jest w pieczęci.");
             return;
         }
 
@@ -351,7 +351,7 @@ public static partial class Tasks
         await ctx.Response.WriteAsJsonAsync(new { taskId = Ids.ToText(id), archived = true });
     }
 
-private static async Task<Guid?> AreaOfAsync(SqlConnection connection, Guid id, CancellationToken ct)
+    private static async Task<Guid?> AreaOfAsync(SqlConnection connection, Guid id, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("SELECT area_id FROM app.task WHERE id = @id AND archived_at IS NULL;", connection);
         cmd.Parameters.AddWithValue("@id", id);

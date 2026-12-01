@@ -20,7 +20,7 @@ import { Modal } from '../ui/Modal';
 import type { Line } from './native';
 import { lineName, lineText, whyIcon, whyText, type LineChoice } from './lines';
 import { copyReadable, MessageReader, usePress, type Readable } from './reading';
-import { Linked } from './smsShared';
+import { Linked, localInput } from './smsShared';
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -836,10 +836,9 @@ export function BlockDialog({ title, archived, onBlock, onClose }: {
 }
 
 /** Wann eine geplante hinausgeht — schnell gewählt oder genau (wie „Zaplanuj wysłanie" im Chat). */
-export function PlanDialog({ onPlan, onClose, note }: { onPlan: (at: number) => void; onClose: () => void; note?: string }) {
+export function PlanDialog({ onPlan, onClose, note }: { onPlan: (at: number) => void; onClose: () => void; note: string }) {
   const t = useT();
-  const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-  const [value, setValue] = useState(() => local(new Date(Date.now() + 3_600_000)));
+  const [value, setValue] = useState(() => localInput(Date.now() + 3_600_000));
   const [failed, setFailed] = useState<string | null>(null);
   const now = new Date();
   const atHour = (days: number, hour: number) => { const d = new Date(now); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return d; };
@@ -870,7 +869,7 @@ export function PlanDialog({ onPlan, onClose, note }: { onPlan: (at: number) => 
         <button type="button" className="wk-btn" onClick={() => plan(new Date(value))}><Icon name="clock" />{t('phoneChat.plan.plan')}</button>
         <button type="button" className="wk-link-btn" onClick={onClose}>{t('common.cancel')}</button>
       </div>
-      {note !== undefined && <p className="ch-compose-line">{note}</p>}
+      <p className="ch-compose-line">{note}</p>
     </Modal>
   );
 }

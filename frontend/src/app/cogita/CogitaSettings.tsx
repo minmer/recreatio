@@ -8,7 +8,7 @@
  */
 
 import { worldWords } from './worldWords';
-import { handleFrom, readHandle, WORLD_HANDLE, type WorldRef } from './worlds';
+import { handleFrom } from './worlds';
 import { useEffect, useState } from 'react';
 
 import { loadAreas, type AreaRow } from '../areas/area';
@@ -26,19 +26,18 @@ import { DEFAULT_DAILY_GOAL, readDailyGoal } from './lessons';
 import { baseLang, LANG_LABEL, LANGS } from './lang';
 import { LOOK_LABEL, LOOK_TYPES, type LookType } from './flow';
 import { DEFAULT_RULES, describeRules, PRESETS, readRules, type LiveRules } from './rules';
-import { MOTIVATION_LABEL, MOTIVATIONS, type DependencyEdge, type Motivation, type SourceRef } from './store';
+import { MOTIVATION_LABEL, MOTIVATIONS, readHandle, WORLD_HANDLE, type DependencyEdge, type Motivation, type SourceRef, type WorldRef } from './store';
 import { EntityPicker, entityNameTex, OriginTag, useAsync, useBusy, useCtx } from './ui';
 import { TexText } from '../ui/tex/Tex';
 import { rich, useT } from '../core/i18n';
 
 export function CogitaSettings() {
   const t = useT();
-  const { lib, writes, href } = useCtx();
+  const { lib, writes, href, me } = useCtx();
   const settings = lib.settings();
   const { busy, failed, run } = useBusy();
   const [areas, setAreas] = useState<readonly AreaRow[]>([]);
   const [libraries, setLibraries] = useState<readonly OpenLibrary[]>([]);
-  const { me } = useCtx();
   const [round, setRound] = useState(0);
   useEffect(() => {
     void loadAreas().then((r) => setAreas(r.areas)).catch(() => undefined);

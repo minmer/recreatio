@@ -127,5 +127,5 @@ export function addPeople(doc: CommunityDoc, unitKey: string, positionKey: strin
   return out;
 }
 
-/** Wie viele Änderungen ein Entwurf gegenüber dem Gespeicherten hat (für den Knopf). */
+/** Ob ein Entwurf gegenüber dem Gespeicherten Änderungen hat (für den Knopf). */
 export const changed = (a: CommunityDoc | null, b: CommunityDoc): boolean => a === null || JSON.stringify(a) !== JSON.stringify(b);

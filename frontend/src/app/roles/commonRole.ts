@@ -55,7 +55,7 @@ export async function givableRoles(ring: Ring): Promise<GivableRole[]> {
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export const LEVEL_SHORT: Record<string, string> = texts({ read: 'roles.common.level.read', write: 'roles.common.level.write', admin: 'roles.common.level.admin' });
+const LEVEL_SHORT: Record<string, string> = texts({ read: 'roles.common.level.read', write: 'roles.common.level.write', admin: 'roles.common.level.admin' });
 
 /** „Rada — pisze · Ogłoszenia — czyta" — oder dass sie (noch) nirgendwohin führt. */
 export const reachWords = (areas: readonly LinkArea[]): string =>

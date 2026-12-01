@@ -76,7 +76,7 @@ export interface Rules {
  *   closed         geschlossen — von der Kanzlei oder vom Gastgeber (0049)
  * </code>
  */
-export type OfferState = 'open' | 'inviteneeded' | 'locked' | 'full' | 'mine' | 'closed';
+type OfferState = 'open' | 'inviteneeded' | 'locked' | 'full' | 'mine' | 'closed';
 
 export interface Offer {
   readonly itemId: string;
@@ -183,7 +183,7 @@ export function loadOffers(resource: string, holder?: Holder | null,
   return call<Offers>(`/resource/offers?${q.toString()}`);
 }
 
-export interface Taken {
+interface Taken {
   readonly claimId: string;
   readonly status: Status;
   readonly awaits: 'office' | 'host' | null;
@@ -207,7 +207,7 @@ const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const inviteAad = (claimId: string) => aad('claim', 'invite', claimId, Field.ClaimInvite, 1);
 
 /** Sechs Zeichen, gleich verteilt — ohne Modulo-Schieflage. */
-export function newInviteCode(): string {
+function newInviteCode(): string {
   let out = '';
   while (out.length < 6) {
     const [byte] = crypto.getRandomValues(new Uint8Array(1));
@@ -217,7 +217,7 @@ export function newInviteCode(): string {
 }
 
 /** Derselbe Abdruck wie im Dienst: SHA-256 über den Code in Grossbuchstaben. */
-export const inviteHash = (code: string) => sha256(code.trim().toUpperCase());
+const inviteHash = (code: string) => sha256(code.trim().toUpperCase());
 
 /**
  * Den eigenen Code wieder lesen — mit dem Schlüssel des Halters.
@@ -270,17 +270,16 @@ export async function takeOffer(thing: Thing, offer: Pick<Offer, 'itemId' | 'occ
 /**
  * Eine frei gewählte Zeit erfragen.
  *
- * `groupId` bündelt mehrere zu EINER Anfrage — das Haus für drei Nächte und
- * die Kapelle für einen Nachmittag. Die Kanzlei sagt zu allen auf einmal ja.
+ * Jede Anfrage steht für sich (`groupId: null`, kein Bündeln mehrerer Teile aus dem Browser).
  */
 export async function takeSpan(thing: Thing, startsAt: Date, endsAt: Date,
-  holder: Holder, groupId?: string): Promise<Taken> {
+  holder: Holder): Promise<Taken> {
   const claimId = newId();
   return call('/resource/claim', {
     method: 'POST',
     body: JSON.stringify({
       resourceId: thing.resourceId, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(),
-      ...who(holder), ...await officeName(claimId, thing, holder), claimId, groupId: groupId ?? null
+      ...who(holder), ...await officeName(claimId, thing, holder), claimId, groupId: null
     })
   });
 }
@@ -304,11 +303,6 @@ export async function askToJoin(thing: Thing, offer: Pick<Offer, 'itemId' | 'occ
 }
 
 /**
- * DAS VORRECHT ABGEBEN — „ich lade niemanden ein". Die freien Plätze gehören
- * sofort allen; wer schon um Mitnahme gebeten hat, wird der Reihe nach
- * aufgenommen, solange Platz ist.
- */
-/**
  * „TAK — ZAPRASZAM ZNAJOMYCH" (0050): der Erste will Gastgeber sein. Sein
  * Fenster beginnt jetzt. Das Nein ist `resignHost`.
  */
@@ -317,6 +311,11 @@ export const confirmHost = (claimId: string, holder: Holder) =>
     method: 'POST', body: JSON.stringify({ claimId, ...who(holder) })
   });
 
+/**
+ * DAS VORRECHT ABGEBEN — „ich lade niemanden ein". Die freien Plätze gehören
+ * sofort allen; wer schon um Mitnahme gebeten hat, wird der Reihe nach
+ * aufgenommen, solange Platz ist.
+ */
 export const resignHost = (claimId: string, holder: Holder) =>
   call<{ hosting: false; accepted: number; declined: number }>('/resource/unhost', {
     method: 'POST', body: JSON.stringify({ claimId, ...who(holder) })
@@ -426,7 +425,7 @@ export interface OfficeClaim {
 }
 
 /** Ein geschlossener Termin (0049) — und wer ihn geschlossen hat. */
-export interface ClosedTerm {
+interface ClosedTerm {
   readonly itemId: string;
   readonly occurrenceAt: string;
   readonly closedBy: 'office' | 'host';

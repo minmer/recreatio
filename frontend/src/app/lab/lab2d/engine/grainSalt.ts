@@ -53,7 +53,7 @@ const NUC_EVERY = 0.025;
 const GONE = 1e-4;
 
 /** Sherwood- (oder Nusselt-)Zahl einer Kugel nach Clift: 1 + (1 + Re Sc)^⅓ f(Re). */
-export function sherwood(Re: number, Sc: number): number {
+function sherwood(Re: number, Sc: number): number {
   const f = Re <= 1 ? 1 : Math.pow(Math.min(Re, 400), 0.077);
   return 1 + Math.cbrt(1 + Re * Sc) * f;
 }

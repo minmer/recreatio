@@ -103,9 +103,11 @@ public static partial class Form
                 return;
             }
 
+            var stepKind = (one.Kind ?? "mark").Trim().ToLowerInvariant();
+
             /* 0098 — eine Aufgabe: der Mensch sagt, was er damit macht; sie hat einen Zeitraum statt einer Frist. */
             TaskPlan? plan = null;
-            if ((one.Kind ?? "mark").Trim().ToLowerInvariant() == "task")
+            if (stepKind == "task")
             {
                 var t = one.Task;
                 var (read, problem) = ReadTaskPlan(t?.StartsOn, t?.EndsOn, t?.Schedule, t?.Weekdays, t?.AtMinute, t?.Minutes, t?.Needed,
@@ -170,7 +172,7 @@ public static partial class Form
              * 0100 — „WYBIERZ TERMIN": erledigt sich, wenn der Mensch bei diesem Zasób
              * einen Termin nimmt. Wer ihn anlegt, muss den Zasób sehen dürfen.
              */
-            if ((one.Kind ?? "mark").Trim().ToLowerInvariant() == "booking")
+            if (stepKind == "booking")
             {
                 Guid? resourceArea = null;
                 if (Guid.TryParse(one.ResourceId, out var resource))
@@ -193,7 +195,7 @@ public static partial class Form
              * Rozmowy seines Platzes nichts Ungelesenes liegt. Ein Bereich, wenn
              * genannt, muss einer sein, den der Anlegende lesen darf.
              */
-            if ((one.Kind ?? "mark").Trim().ToLowerInvariant() == "chat")
+            if (stepKind == "chat")
             {
                 var chatKind = (one.ChatKind ?? "all").Trim().ToLowerInvariant();
                 if (chatKind is not ("all" or "seat" or "area" or "channel"))
@@ -223,7 +225,7 @@ public static partial class Form
              * liest die Antworten im Bereich, in den sie gehen. Wer den Schritt anlegt,
              * muss die Bibliothek lesen dürfen.
              */
-            if ((one.Kind ?? "mark").Trim().ToLowerInvariant() == "learn")
+            if (stepKind == "learn")
             {
                 Guid? libraryArea = null;
                 if (Guid.TryParse(one.LearnLibraryId, out var learnLibrary))
@@ -279,7 +281,7 @@ public static partial class Form
 
         if (parsed.Select(p => p.Id).Distinct().Count() != parsed.Count)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Dwa kroki o tej samej kennung.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Dwa kroki o tym samym identyfikatorze.");
             return;
         }
 

@@ -47,13 +47,13 @@ export const hostWrapAad = (claimId: string): Aad => aad('claim', 'host_wrap', c
 /* -- Was über die Leitung kommt ------------------------------------------------------------------ */
 
 /** Ein versiegelter Name mit seiner Epoche. */
-export interface SealedName {
+interface SealedName {
   readonly nameSealed?: string | null;
   readonly nameEpoch?: number | null;
 }
 
 /** Ein versiegelter Name, bereit für den Dienst. */
-export interface NameOut {
+interface NameOut {
   readonly nameSealed: string;
   readonly nameEpoch: number;
 }
@@ -257,7 +257,7 @@ export const openFormNames = <T extends FormNameIn>(forms: readonly T[], fallbac
 /* -- Ein Mensch an einem Platz, wie er von irgendwoher kommt ------------------------------------------ */
 
 /** Was ein Dienst über einen Platz schickt: der Name versiegelt unter dem Schlüssel seines Bereichs. */
-export interface SeatNameIn extends SealedName {
+interface SeatNameIn extends SealedName {
   readonly seatId: string;
   /** Der Bereich des Platzes — unter seinem Schlüssel liegt die Kopie für die Kanzlei. */
   readonly areaId?: string | null;

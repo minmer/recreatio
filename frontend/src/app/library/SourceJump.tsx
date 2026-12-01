@@ -84,7 +84,7 @@ export function Passage({ look, link }: { look: Lookup | undefined; link: TextLi
       <TexMacrosContext.Provider value={manifest.edition.macros ?? NO_MACROS}>
         <SourceFlow blocks={blocks} shown={shown} prefix={prefix} />
       </TexMacrosContext.Provider>
-      {hit.length > SHOWN && <p className="src-more">… i dalej ({hit.length - SHOWN} bloków) — w czytniku.</p>}
+      {hit.length > SHOWN && <p className="src-more">{t('librarySource.jump.more', { count: hit.length - SHOWN })}</p>}
     </div>
   );
 }

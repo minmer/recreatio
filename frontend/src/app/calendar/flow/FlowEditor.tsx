@@ -134,7 +134,7 @@ export function FlowEditor({ kind, doc, onChange, fields, lists, modes, preview,
     const d = n.data as unknown as SlotsData;
     return [...(d.festive ?? []).map((r) => ({ key: r.key, label: t('calendarApp.flowEditor.slotFestive', { time: r.time }) })),
       ...(d.weekdays ?? []).map((r) => ({ key: r.key, label: t('calendarApp.flowEditor.slotWeekday', { time: r.time }) }))];
-  }).filter((s, i, all) => s.key !== '' && all.findIndex((x) => x.key === s.key) === i), [doc.nodes]);
+  }).filter((s, i, all) => s.key !== '' && all.findIndex((x) => x.key === s.key) === i), [doc.nodes, t]);
 
   const ctx = { fields, lists, modes };
   const rfNodes: Node<FaceData>[] = doc.nodes.map((n) => ({

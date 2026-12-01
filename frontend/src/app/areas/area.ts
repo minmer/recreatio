@@ -46,7 +46,7 @@ export type PublicLevel = (typeof PUBLIC_LEVELS)[number];
 
 /** Was jemand sieht, der über ein FORMULAR hereinkommt (0035). */
 export const SEAT_LEVELS = ['own', 'read', 'write'] as const;
-export type SeatLevel = (typeof SEAT_LEVELS)[number];
+type SeatLevel = (typeof SEAT_LEVELS)[number];
 
 export interface AreaRow {
   readonly areaId: string;
@@ -116,18 +116,6 @@ export interface Member {
    ------------------------------------------------------------------------ */
 
 /**
- * Die Bereiche in der Ordnung, in der sie liegen — `Parafia > Msza > Ofiary`.
- *
- * <b>Flach gezeichnet, mit Einzug.</b> Verschachtelte Listen wären hier eine
- * zweite Struktur neben `parent_area_id`, und zwei Strukturen laufen
- * auseinander. Die Tiefe steht deshalb an der Zeile, nicht im Markup.
- *
- * <b>Wessen Vater nicht dabei ist, steht ganz aussen.</b> Das ist kein Fehler,
- * sondern der Normalfall für jemanden, der den inneren Bereich lesen darf und
- * den äusseren nicht: der äussere kommt in seiner Liste gar nicht vor. Ihn als
- * „fehlt" zu zeigen verriete, dass es ihn gibt.
- */
-/**
  * Der Vater, SOWEIT ER ZU SEHEN IST — sonst keiner.
  *
  * <b>Die eine Stelle, an der das entschieden wird.</b> Wer den inneren Bereich
@@ -156,6 +144,18 @@ export const besideIt = (
     other.areaId !== area.areaId && parentInSight(areas, other) === mine);
 };
 
+/**
+ * Die Bereiche in der Ordnung, in der sie liegen — `Parafia > Msza > Ofiary`.
+ *
+ * <b>Flach gezeichnet, mit Einzug.</b> Verschachtelte Listen wären hier eine
+ * zweite Struktur neben `parent_area_id`, und zwei Strukturen laufen
+ * auseinander. Die Tiefe steht deshalb an der Zeile, nicht im Markup.
+ *
+ * <b>Wessen Vater nicht dabei ist, steht ganz aussen.</b> Das ist kein Fehler,
+ * sondern der Normalfall für jemanden, der den inneren Bereich lesen darf und
+ * den äusseren nicht: der äussere kommt in seiner Liste gar nicht vor. Ihn als
+ * „fehlt" zu zeigen verriete, dass es ihn gibt.
+ */
 export function inOrder(areas: readonly AreaRow[]): readonly { area: AreaRow; depth: number }[] {
   const out: { area: AreaRow; depth: number }[] = [];
 
@@ -387,7 +387,7 @@ export async function myEpochKeys(ring: Ring, areaId: string): Promise<Map<numbe
  * Schlüssel („darf, kann nicht") oder ein Schlüssel ohne Recht („kann, darf
  * nicht"), und beides sieht von aussen wie ein Fehler der Plattform aus.
  */
-export async function grantTo(
+async function grantTo(
   ring: Ring,
   areaId: string,
   epoch: number,
@@ -481,6 +481,10 @@ export const setSeatLevel = (
     body: JSON.stringify({ level })
   });
 
+/** 0081 — einen Bereich umbenennen (wer ihn führt). Der Name steht offen da — bei „Napisz do nas" liest ihn die Person mit dem Link. */
+export const renameArea = (areaId: string, name: string): Promise<{ areaId: string; name: string }> =>
+  call(`/workspace/area/${encodeURIComponent(areaId)}/name`, { method: 'POST', body: JSON.stringify({ name }) });
+
 /**
  * Eine Rolle wieder hinausnehmen.
  *
@@ -488,10 +492,6 @@ export const setSeatLevel = (
  * Bereich hat seine eigenen Rollen. Was die Rolle schon gelesen hat, bleibt
  * bei ihr; `note` sagt das.
  */
-/** 0081 — einen Bereich umbenennen (wer ihn führt). Der Name steht offen da — bei „Napisz do nas" liest ihn die Person mit dem Link. */
-export const renameArea = (areaId: string, name: string): Promise<{ areaId: string; name: string }> =>
-  call(`/workspace/area/${encodeURIComponent(areaId)}/name`, { method: 'POST', body: JSON.stringify({ name }) });
-
 export const dropFromArea = (
   areaId: string, roleId: string
 ): Promise<{ areaId: string; roleId: string; dropped: boolean; note: string }> =>

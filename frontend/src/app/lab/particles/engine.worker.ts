@@ -20,12 +20,12 @@
  */
 
 import { Engine } from './engine/engine';
-import type { HostMessage, HostStats, View, WorkerMessage } from './engine/protocol';
+import type { HostMessage, HostStats, WorkerMessage } from './engine/protocol';
 import { SharedRunner } from './engine/runner';
 import { readScene } from './engine/scene';
 import { ParticleRenderer } from './render/glRenderer';
 import { snapshot } from './render/snapshot';
-import { fitView } from './render/view';
+import { fitView, type View } from '../labViewBox';
 
 const scope = self as unknown as {
   postMessage(message: WorkerMessage, options?: StructuredSerializeOptions): void;

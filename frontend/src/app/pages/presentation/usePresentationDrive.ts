@@ -64,7 +64,7 @@ export interface DriveControl {
   readonly jump?: (sceneKey: string) => void;
 }
 
-export interface DriveOptions {
+interface DriveOptions {
   readonly zones: readonly Zone[];
   /** Wie lange der Sprung IN Szene i dauert (ms) — Index wie die Szenen. */
   readonly durations: readonly number[];

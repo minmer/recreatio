@@ -33,7 +33,7 @@ const isSpace = (c: string | undefined) => c !== undefined && /\s/.test(c);
 /* -- Stücke ↔ Stellen ---------------------------------------------------------------------------- */
 
 export interface PieceUnit extends Omit<Unit, 'at' | 'to'> { readonly text?: string; readonly at?: number; readonly to?: number }
-export type LayoutError = { readonly unit: number; readonly at: number; readonly expected: string; readonly found: string };
+type LayoutError = { readonly unit: number; readonly at: number; readonly expected: string; readonly found: string };
 
 /** Ab `pos` (nach Leerraum) steht `piece` im Text? Leerraum zählt als gleich, egal wie viel. Ende oder -1. */
 function matchAt(text: string, pos: number, piece: string): number {
@@ -123,11 +123,11 @@ export const sliceOf = (text: string, u: Unit): string => text.slice(u.at, u.to)
 
 /* -- Zwei Ansichten ------------------------------------------------------------------------------ */
 
-export type Mode = 'verse' | 'stanza' | 'prose';
+type Mode = 'verse' | 'stanza' | 'prose';
 /** Psalmen, Cantica und die Doxologie stehen in Verszeilen; Hymnen in Strophen; alles andere als Prosa mit Zeichen. */
 export const modeOf = (type: ResourceType): Mode => (type === 'psalm' || type === 'canticle' || type === 'doxology' ? 'verse' : type === 'hymn' ? 'stanza' : 'prose');
 
-export interface Seg { readonly text: string; readonly mark?: '*' | '†' | '/'; readonly cross?: boolean; readonly style?: 'italic' | 'bold' }
+interface Seg { readonly text: string; readonly mark?: '*' | '†' | '/'; readonly cross?: boolean; readonly style?: 'italic' | 'bold' }
 export interface Line {
   readonly kind: 'text' | 'heading' | 'subtitle' | 'sentence' | 'rubric' | 'source' | 'part';
   readonly segs: readonly Seg[];
@@ -161,7 +161,8 @@ export function unitLines(text: string, units: readonly Unit[], mode: Mode, opts
   units.forEach((u, k) => {
     if (u.id !== undefined) { const before = notesAt(u.id); if (before.length > 0) { flush(); lines.push(...before); } }
     const role = opts.role ?? u.role;
-    const seg: Seg = { text: sliceOf(text, u), ...(markOf(u.end, opts.repeat === true) === undefined ? {} : { mark: markOf(u.end, opts.repeat === true) }), ...(u.cross ? { cross: true } : {}), ...(u.style === undefined ? {} : { style: u.style }) };
+    const mark = markOf(u.end, opts.repeat === true);
+    const seg: Seg = { text: sliceOf(text, u), ...(mark === undefined ? {} : { mark }), ...(u.cross ? { cross: true } : {}), ...(u.style === undefined ? {} : { style: u.style }) };
     const newVerse = u.verse !== undefined && u.verse !== lastVerse;
     const startLine = mode !== 'prose' || current.length === 0 || role !== currentRole || (u.kind !== undefined && u.kind !== units[k - 1]?.kind);
     if (startLine) flush();

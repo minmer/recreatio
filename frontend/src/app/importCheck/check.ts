@@ -6,9 +6,9 @@
 
 import { groupMessages, type MessageGroup } from '../core/messageGroups';
 
-export type CheckLevel = 'error' | 'warning';
+type CheckLevel = 'error' | 'warning';
 
-export interface CheckMessage {
+interface CheckMessage {
   readonly level: CheckLevel;
   readonly text: string;
 }
@@ -25,7 +25,7 @@ export interface RawCheck {
   readonly note?: string;
 }
 
-export interface CheckGroup extends MessageGroup {
+interface CheckGroup extends MessageGroup {
   readonly level: CheckLevel;
 }
 

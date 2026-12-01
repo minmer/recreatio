@@ -13,7 +13,7 @@ import type { Work } from './useWork';
 import type { WorkCtx } from './WorkView';
 
 /** Wo eine Regel gilt — in Worten. */
-export function scopeWords(rule: WorkRule, work: Work, t: T, entity: (id: string) => string | null): string[] {
+function scopeWords(rule: WorkRule, work: Work, t: T, entity: (id: string) => string | null): string[] {
   const { model, templates } = work;
   const out: string[] = [];
   if (rule.node !== null) out.push(t('workUi.rules.inNode', { node: model.nodes.get(rule.node)?.title || t('work.check.someNode') }));

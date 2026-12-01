@@ -9,17 +9,6 @@
     "elaboration": "Pogłębia",
     "context": "Daje tło"
   },
-  "band": {
-    "known": "umiem",
-    "due": "do powtórki",
-    "ring": "gotowe do nauki",
-    "mountain": "jeszcze za górami"
-  },
-  "landscape": {
-    "noOrder": "Ta baza nie ma kolejności nauki („Najpierw trzeba znać”) — wszystko, czego jeszcze nie umiesz, stoi na równinie.",
-    "cycles": "W kolejności nauki są koła ({n}) — każde liczy się jako jeden krok; popraw je w „Do zrobienia”.",
-    "noArea": "bez obszaru"
-  },
   "detour": {
     "crossOptional": "Zagłębienie w innym świecie („{flow}”) jest zawsze nieobowiązkowe — \"optional\": false nie obowiązuje.",
     "noFlow": "Zagłębienie nie wskazuje opowieści (\"flow\") — uczący się zobaczy tylko „Dalej”.",
@@ -79,7 +68,10 @@
     "noEntryWhere": "„{name}”: żaden wpis rodzaju „{kind}” nie pasuje do „{where}”.",
     "tooFew": "„{name}”: potrzeba {want} różnych wpisów, pasuje {n}.",
     "overrun": "„{name}”: za dużo obliczeń (listy dłuższe niż pozwala język albo zbyt wiele kroków).",
-    "unmet": "Warunek „{source}” nie dał się spełnić w {total} losowaniach — poszerz zakresy albo złagodź warunki."
+    "unmet": "Warunek „{source}” nie dał się spełnić w {total} losowaniach — poszerz zakresy albo złagodź warunki.",
+    "whereError": "„{name}”, warunek „{where}”: {error}.",
+    "noBase": "„{name}”: losuje wpisy z bazy wiedzy — tutaj bazy nie ma.",
+    "noKind": "„{name}”: nie ma rodzaju „{kind}” w tej bazie wiedzy."
   },
   "samples": {
     "noCardWhy": "Karta nie powstała — brakuje odpowiedzi albo możliwości.",

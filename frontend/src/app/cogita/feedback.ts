@@ -13,6 +13,7 @@
 import { texts } from '../core/i18n';
 import type { Card } from './cardBasics';
 import type { CogitaLibrary } from './store';
+import { str } from '../core/jsonKit';
 
 export const FEEDBACK_KINDS = ['good', 'wrong', 'answer', 'language', 'unclear', 'hard', 'easy', 'display', 'other'] as const;
 export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
@@ -22,7 +23,7 @@ export const FEEDBACK_LABEL: Readonly<Record<FeedbackKind, string>> = texts({
   unclear: 'cogitaFeedback.kind.unclear', hard: 'cogitaFeedback.kind.hard', easy: 'cogitaFeedback.kind.easy', display: 'cogitaFeedback.kind.display', other: 'cogitaFeedback.kind.other'
 });
 /** Was die Art für die KI heisst (englisch, fest — nicht übersetzt: ein Schlüssel, den eine KI liest). */
-export const FEEDBACK_MEANS: Readonly<Record<FeedbackKind, string>> = {
+const FEEDBACK_MEANS: Readonly<Record<FeedbackKind, string>> = {
   good: 'works well — keep it as it is',
   wrong: 'content is wrong (fact, answer key or explanation)',
   answer: 'the answer check is unfair (a right answer counted wrong, or a wrong one right)',
@@ -33,9 +34,9 @@ export const FEEDBACK_MEANS: Readonly<Record<FeedbackKind, string>> = {
   display: 'display problem (layout, formula, picture, graphic)',
   other: 'other'
 };
-export const isFeedbackKind = (v: unknown): v is FeedbackKind => typeof v === 'string' && (FEEDBACK_KINDS as readonly string[]).includes(v);
+const isFeedbackKind = (v: unknown): v is FeedbackKind => typeof v === 'string' && (FEEDBACK_KINDS as readonly string[]).includes(v);
 
-export type FeedbackTargetKind = 'card' | 'question' | 'slide' | 'entry';
+type FeedbackTargetKind = 'card' | 'question' | 'slide' | 'entry';
 
 /** Worauf eine Rückmeldung zeigt: die Kennungen, die die Baza kennt, und wie es hiess (zum Lesen, falls es sich ändert). */
 export interface FeedbackTarget {
@@ -63,7 +64,6 @@ export interface Feedback {
   readonly doneAt?: string;
 }
 
-const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 export const FEEDBACK_TEXT_MAX = 4000;
 
 export function readFeedback(id: string, data: Readonly<Record<string, unknown>>): Feedback | null {
@@ -133,5 +133,3 @@ export function feedbackForAi(lib: CogitaLibrary, named: (id: string) => string)
   }));
 }
 
-/** Kurz, für eine Zeile: „Język · 2026-11-20". */
-export const feedbackLine = (f: Feedback): string => `${FEEDBACK_LABEL[f.category]}${f.at === '' ? '' : ` · ${f.at.slice(0, 10)}`}`;

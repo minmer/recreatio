@@ -28,6 +28,7 @@
  * nennt die Dinge so, wie ihre Art sagt (`brief`: „Ciężarek 2 kg").
  */
 
+import { clamp } from './motion';
 import { compile, compileText, isExprError, toNum, truth, type CompileOptions, type Env, type Expr, type Val, type WorldLinks } from './expr';
 import { THING_BUILTINS, type Mood, type PropSpec, type WorldSpec } from './liveModel';
 import { classify, compileKind, sortLets, type KindRun, type Step, type Thing, type ThingShot, type WorldProblem, type WorldShot } from './liveThings';
@@ -35,8 +36,6 @@ import { classify, compileKind, sortLets, type KindRun, type Step, type Thing, t
 const UNDO_DEPTH = 60;
 
 const links = (env: Env): { -readonly [K in keyof WorldLinks]: WorldLinks[K] } => env as unknown as { -readonly [K in keyof WorldLinks]: WorldLinks[K] };
-
-const clamp = (value: number, min: number, max: number): number => (value < min ? min : value > max ? max : value);
 
 export class World {
   readonly kinds = new Map<string, KindRun>();

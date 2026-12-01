@@ -36,10 +36,9 @@ import { Icon } from '../../ui/icons';
 import { Loading } from '../../ui/Loading';
 import { PasswordInput } from '../../ui/PasswordInput';
 import { usePageBase } from '../pageBase';
-import type { CogitaLibrary } from '../store';
 import { loadSessions, type SessionRow } from '../live';
 import { classAim, classIdOf } from './classModel';
-import { baseWorldViewOf, classViewOf } from './subWorld';
+import { classViewOf } from './subWorld';
 import { forgetClasses, myClasses } from './classes';
 import { chooseShell } from './shellChoice';
 import './classes.css';
@@ -457,7 +456,7 @@ function KeepLink({ url, onStart }: { url: string; onStart: () => void }) {
       <p className="wk-lede">{t('cogitaClass.keep.lede')}</p>
       <input className="wk-link-url" readOnly value={url} onFocus={(e) => e.currentTarget.select()} data-class-own-link="" />
       <div className="wk-actions">
-        <button type="button" className="wk-btn wk-btn-line" onClick={() => { void navigator.clipboard?.writeText(url).then(() => { setCopied(true); setKept(true); }); }}>{copied ? t('common.copied') : t('common.copy')}</button>
+        <button type="button" className="wk-btn wk-btn-line" onClick={() => { void navigator.clipboard?.writeText(url).then(() => { setCopied(true); setKept(true); }, () => undefined); }}>{copied ? t('common.copied') : t('common.copy')}</button>
         {typeof navigator.share === 'function' && (
           <button type="button" className="wk-btn wk-btn-line" onClick={() => void navigator.share({ url, title: t('cogitaClass.keep.shareTitle') }).then(() => setKept(true)).catch(() => undefined)}>{t('cogitaClass.keep.sendToMe')}</button>
         )}
@@ -476,9 +475,6 @@ function KeepLink({ url, onStart }: { url: string; onStart: () => void }) {
 }
 
 /* -- Lernen in der Klasse ----------------------------------------------------------------------------------------- */
-
-/** Der Widok, den die Klasse zeigt: die Weltkarte der Baza, sonst ein Krajobraz, sonst der erste Widok. */
-export const worldViewOf = (lib: CogitaLibrary): string | null => baseWorldViewOf(lib);
 
 function ClassLearn({ where, title, who, asSeat = false, onAsMe }: { where: Where; title: string | null; who: Who | null; asSeat?: boolean; onAsMe?: () => void }) {
   const aim = classAim(where.areaId, where.libraryId);

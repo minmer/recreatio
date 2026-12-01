@@ -49,6 +49,14 @@ import {
 import { linkAudienceForm } from './audience';
 import { setPageController } from './controllers';
 import { loadImportKeys, loadProfile, saveImportKeys, saveProfile, sealCard, type ImportKey, type ImportKeyKind, type ProfilePatch } from './profile';
+import { isObject } from '../core/jsonKit';
+
+/** Eine Frage ohne `answersTo` (wohin Antworten gehen, ist Sache des Dienstes, nicht des Dokuments). */
+export const withoutAnswersTo = (q: unknown): unknown => {
+  if (!isObject(q)) return q;
+  const { answersTo: _answers, ...question } = q;
+  return question;
+};
 
 const failure = (e: unknown, fallback = t('areasJson.import.failedWord')): string =>
   (e instanceof WorkspaceError ? e.message : e instanceof Error ? e.message : fallback).replace(/[.\s]+$/, '');
@@ -77,7 +85,7 @@ export async function loadPageState(path: string): Promise<PageLoad> {
  * Die Rollen des Bereichs mit ihrem Namen — die Namen, die die Prowadzący im Bereich lesen,
  * sonst der eigene der Rolle (wenn ich sie halte). Rollen eines Links zählen nicht.
  */
-export async function loadRoleNames(ring: Ring | null, areaId: string): Promise<Map<string, string>> {
+async function loadRoleNames(ring: Ring | null, areaId: string): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   if (ring === null) return out;
   const [members, sealed] = await Promise.all([
@@ -149,7 +157,7 @@ async function myWriter(ring: Ring, areaId: string): Promise<string> {
 
 export type StepState = 'running' | 'done' | 'failed';
 
-export interface AreaRunHooks {
+interface AreaRunHooks {
   readonly stage: (what: string) => void;
   /** Ein Schritt des Plans beginnt, ist fertig — oder brach ab. */
   readonly step: (key: PlanStep['key'], state: StepState) => void;
@@ -158,7 +166,7 @@ export interface AreaRunHooks {
   readonly uploaded?: (pageKey: string, needKey: string, choice: ImageChoice) => void;
 }
 
-export interface AreaRunResult {
+interface AreaRunResult {
   readonly lines: string[];
   readonly warnings: string[];
   /** Links, die eben entstanden — nur jetzt zu sehen. */
@@ -679,11 +687,7 @@ export async function runAreaImport(input: {
         const resolved = resolveRoleRefs(resolveTokens(s.doc.raw, ids, said) as Record<string, unknown>, ids, said);
         for (const token of said) missing.add(`${t('areasJson.import.subformLabel', { name: s.doc.name })}\u0000${token}`);
         const questions = Array.isArray(resolved.questions)
-          ? resolved.questions.map((q) => {
-            if (q === null || typeof q !== 'object' || Array.isArray(q)) return q;
-            const { answersTo: _gone, ...rest } = q as Record<string, unknown>;
-            return rest;
-          })
+          ? resolved.questions.map(withoutAnswersTo)
           : resolved.questions;
         const { config: _config, ...wish } = readModuleWish({ ...resolved, questions, name: s.doc.name });
         try {

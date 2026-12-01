@@ -162,4 +162,3 @@ export function ListJsonPanel({ who, formId, formName, extensions, onDone }: {
   );
 }
 
-export default ListJsonPanel;

@@ -13,7 +13,7 @@
 
 import { fromBase64Url, toBase64Url } from './crypto';
 import { announceForget, borrow, serve, type Held } from './keyring';
-import { device, knownDevice, openKept, sealKept } from './kept';
+import { device, knownDevice, openKept, sealKept, type Device } from './kept';
 import { t } from './i18n';
 
 /**
@@ -378,11 +378,7 @@ export async function keepHeldKey(who: Who): Promise<boolean> {
   const on = await device();
   if (on === null) return false;
 
-  await call('/workspace/key', {
-    method: 'POST',
-    body: JSON.stringify({ deviceId: on.id, sealed: await sealKept(who.accountId, on, held.key) })
-  });
-
+  await sendKept(who, on, held.key);
   return true;
 }
 
@@ -393,6 +389,11 @@ async function keepIfWanted(who: Who, key: Uint8Array): Promise<void> {
   const on = await device();
   if (on === null) return; // Der Browser lässt nichts ablegen. Dann eben nicht.
 
+  await sendKept(who, on, key);
+}
+
+/** Unter dem Geräteschlüssel versiegelt an den Dienst — die eine Stelle für beide Wege oben. */
+async function sendKept(who: Who, on: Device, key: Uint8Array): Promise<void> {
   await call('/workspace/key', {
     method: 'POST',
     body: JSON.stringify({ deviceId: on.id, sealed: await sealKept(who.accountId, on, key) })

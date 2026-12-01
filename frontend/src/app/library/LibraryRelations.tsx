@@ -28,8 +28,6 @@ import { pagesUsing, type PageUse } from './pageUses';
 import { hitHref, hitTitle, isBooksStore, whereText } from './refLabels';
 import { passageHits, referenceIndex, type Hit } from './refIndex';
 
-const isBooks = isBooksStore;
-
 interface Row { readonly entry: Entry; readonly store: LibraryStore; readonly places: string[] }
 
 /** Ein Zeigender einmal, mit allen Stellen, an denen er zeigt. */
@@ -75,14 +73,14 @@ function RowList({ rows }: { rows: readonly Row[] }) {
 function Reach({ store }: { store: LibraryStore }) {
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
   const stores = loadedStores();
-  const bases = stores.filter((s) => !isBooks(s)).length;
+  const bases = stores.filter((s) => !isBooksStore(s)).length;
   const t = useT();
   return (
     <p className="lib-rel-where">
       {t('library.rel.searched', { libraries: t('library.rel.libraries', { count: stores.length - bases }), bases: t('library.rel.bases', { count: bases }) })}{' '}
       {state !== 'done' && (
         <button type="button" className="wk-link-btn" disabled={state === 'busy'}
-          onClick={() => { setState('busy'); void store.openEverything().finally(() => setState('done')); }}>
+          onClick={() => { setState('busy'); void store.openEverything().catch(() => undefined).finally(() => setState('done')); }}>
           {state === 'busy' ? t('library.rel.opening') : t('library.rel.searchAll')}
         </button>
       )}
@@ -123,11 +121,11 @@ function UsedOnPages({ store, entry }: { store: LibraryStore; entry: Entry }) {
 const KIND_ORDER = ['quote', 'text', 'delivery', 'project', 'work', 'person'];
 
 export function Relations({ store, library, entry }: { store: LibraryStore; library: OpenLibrary; entry: Entry }) {
-  const index = referenceIndex(loadedStores(), isBooks);
+  const index = referenceIndex(loadedStores(), isBooksStore);
   /* 2026-10-25 (Wywód) — ein Wejście z Biblioteki steht als Knopf im Kasten „W Wiedzy", nicht noch einmal hier. */
   const hits = index.to(entry.id).filter((h) => h.from.id !== entry.id && h.from.kind !== 'anchor');
-  const fromBooks = hits.filter((h) => isBooks(h.store));
-  const fromBases = hits.filter((h) => !isBooks(h.store));
+  const fromBooks = hits.filter((h) => isBooksStore(h.store));
+  const fromBases = hits.filter((h) => !isBooksStore(h.store));
   const quotes = fromBooks.filter((h) => h.from.kind === 'quote');
   const byKind = KIND_ORDER.map((kind) => ({ kind, rows: rowsOf(fromBooks.filter((h) => h.from.kind === kind)) }))
     .filter((g) => g.rows.length > 0 && !(entry.kind === 'work' && g.kind === 'quote'));
@@ -197,7 +195,7 @@ export function PassageBox({ store, work }: { store: LibraryStore; work: Entry }
  */
 export function PassageList({ store, spans, work }: { store: LibraryStore; spans: readonly BibleSpan[]; work?: Entry }) {
   const t = useT();
-  const found = passageHits(referenceIndex(loadedStores(), isBooks), spans);
+  const found = passageHits(referenceIndex(loadedStores(), isBooksStore), spans);
   const rows = new Map<string, { entry: Entry; store: LibraryStore; places: string[] }>();
   for (const one of found) {
     const row = rows.get(one.hit.from.id) ?? { entry: one.hit.from, store: one.hit.store, places: [] };
@@ -214,7 +212,7 @@ export function PassageList({ store, spans, work }: { store: LibraryStore; spans
         <ul className="lib-rel">
           {[...rows.values()].map((row) => (
             <li key={row.entry.id}>
-              <span className="lib-rel-kind">{isBooks(row.store) ? kindOf(row.entry.kind)?.label ?? row.entry.kind : t('library.rel.base')}</span>{' '}
+              <span className="lib-rel-kind">{isBooksStore(row.store) ? kindOf(row.entry.kind)?.label ?? row.entry.kind : t('library.rel.base')}</span>{' '}
               <a href={hitHref(row.entry, row.store)}>{hitTitle(row.entry, row.store)}</a>
               <span className="lib-rel-where"> — {row.places.join('; ')}</span>
             </li>

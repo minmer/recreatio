@@ -16,7 +16,7 @@
  */
 
 import { createArea, loadAreas, type AreaRow } from '../areas/area';
-import { localDate, localTime } from '../areas/WhoSees';
+import { localTime } from '../areas/WhoSees';
 import { emptyTexts, itemFieldAad, putText, setOccurrence, type ItemField, type ItemKind, type ItemTexts, type SealedField } from './calendar';
 import { areaKeys, newestKey } from '../chat/chat';
 import { type DraftValue, type OpenValue, openValues, sealValues, valuesAsDraft, type ValueRow } from './schemeValues';
@@ -25,6 +25,7 @@ import { newId } from '../core/ids';
 import type { Ring, SealedRole } from '../core/keys';
 import { call, WorkspaceError } from '../core/session';
 import { t } from '../core/i18n';
+import { keyOf } from '../core/dayMath';
 
 export interface Series {
   readonly startsAt: string;
@@ -414,7 +415,7 @@ export async function endSeriesBefore(ring: Ring, item: OpenedItem): Promise<voi
 
   const last = new Date(occurrence.occurrenceAt);
   last.setDate(last.getDate() - 1);
-  await saveEvent(ring, { ...draftOf(item), until: localDate(last) }, occurrence.itemId);
+  await saveEvent(ring, { ...draftOf(item), until: keyOf(last) }, occurrence.itemId);
 }
 
 /**
@@ -432,10 +433,10 @@ export function draftOf(item: OpenedItem): EventDraft {
     title: item.named ? item.title : '', location: item.location ?? '', notes: item.notes ?? '',
     link: item.link ?? '', linkLabel: item.linkLabel ?? '',
     areaId: occurrence.visibilityAreaId, ownerRoleId: occurrence.ownerRoleId,
-    date: localDate(seriesStart), time: localTime(seriesStart),
+    date: keyOf(seriesStart), time: localTime(seriesStart),
     minutes: Math.round((seriesEnd.getTime() - seriesStart.getTime()) / 60_000), allDay: occurrence.allDay,
     repeat: series.repeatKind, every: series.repeatEvery, weekdays: series.repeatWeekdays ?? 0,
-    until: series.repeatKind === 'none' ? null : series.repeatUntil != null ? localDate(new Date(series.repeatUntil)) : null,
+    until: series.repeatKind === 'none' ? null : series.repeatUntil != null ? keyOf(new Date(series.repeatUntil)) : null,
     count: series.repeatCount ?? null,
     calendarId: occurrence.calendarId,
     bookable: occurrence.bookable ?? null, capacity: occurrence.capacity ?? null,

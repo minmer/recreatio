@@ -360,7 +360,7 @@ public static partial class Form
 
         if (!Guid.TryParse(body.AreaId, out var areaId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator obszaru.");
             return;
         }
 
@@ -1251,7 +1251,7 @@ public static partial class Form
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
-        Guid registrationId = id, moduleId;
+        Guid registrationId, moduleId;
         Guid? seatId;
         await using (var find = new SqlCommand("""
             SELECT COALESCE(b.id, g.id), COALESCE(b.part_id, g.part_id), CASE WHEN b.id IS NULL THEN g.access_id ELSE b.access_id END

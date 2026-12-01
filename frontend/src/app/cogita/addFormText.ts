@@ -16,7 +16,7 @@ import { t } from '../core/i18n';
 
 /* -- Eine eingefügte Liste ------------------------------------------------------------------ */
 
-export interface PastedList {
+interface PastedList {
   readonly rows: readonly RowInput[];
   /** Woran getrennt wurde (erkannt oder gewählt) — `''`: eine Spalte. */
   readonly separator: string;
@@ -27,7 +27,7 @@ export interface PastedList {
 const SPLIT_CANDIDATES = ['\t', ' – ', ' — ', ' - ', ';', '=', '|', ','];
 
 /** Woran die Spalten getrennt sind: das erste Zeichen, das in den meisten Zeilen steht. */
-export function detectSeparator(lines: readonly string[]): string {
+function detectSeparator(lines: readonly string[]): string {
   for (const sep of SPLIT_CANDIDATES) {
     if (lines.length > 0 && lines.filter((l) => l.includes(sep)).length >= Math.ceil(lines.length * 0.6)) return sep;
   }
@@ -166,11 +166,12 @@ export function describeForm(form: AddForm, look: Pick<Lookup, 'kind'>): string[
     const pairs = refFields(kind).filter((f) => !f.multi && form.graph.edges.some((e) => e.to === id && e.in === f.key && entryConfig(byId.get(e.from)?.config).many && byId.get(e.from)?.type === 'entry'));
     const needs = [...new Set(form.graph.edges.filter((e) => e.to === id && byId.get(e.from)?.type === 'entry' && entryConfig(byId.get(e.from)!.config).optional !== true).map((e) => quote(nodeLabel(byId.get(e.from)!, look, form.graph))))];
     const identity = c.reuse === 'never' ? [] : identityOf(form, node, kind);
+    const choices = choicesOf(c, look);
     const sentence = [
       t('cogitaEditForm.describe.node', { node: quote(nodeLabel(node, look, form.graph)), kind: kind.name, parts: parts.join('; ') || t('cogitaEditForm.describe.noFields') }),
       c.many ? t('cogitaEditForm.describe.many') : '',
       c.optional === true ? t('cogitaEditForm.describe.optional') : '',
-      choicesOf(c, look).length > 1 ? t('cogitaEditForm.describe.choices', { list: choicesOf(c, look).map((ch) => `${ch.kind.name} (${ch.field.label})`).join(t('cogitaEditForm.describe.or')), example: choicesOf(c, look)[1].kind.name }) : '',
+      choices.length > 1 ? t('cogitaEditForm.describe.choices', { list: choices.map((ch) => `${ch.kind.name} (${ch.field.label})`).join(t('cogitaEditForm.describe.or')), example: choices[1].kind.name }) : '',
       pairs.length > 0 ? t('cogitaEditForm.describe.pairs', { fields: pairs.map((f) => f.label).join(', ') }) : '',
       needs.length > 0 ? t('cogitaEditForm.describe.needs', { list: needs.join(t('cogitaEditForm.describe.and')) }) : '',
       identity.length > 0 ? t('cogitaEditForm.describe.reuse', { fields: identity.map((f) => f.label).join(', ') }) : t('cogitaEditForm.describe.alwaysNew')

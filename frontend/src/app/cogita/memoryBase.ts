@@ -30,6 +30,7 @@ import { newId } from '../core/ids';
 import { cleanData, LibraryStore, type Entry, type SaveInput } from '../library/libraryStore';
 import { WorkspaceError } from '../core/session';
 import { t, texts } from '../core/i18n';
+import { isObject } from '../core/jsonKit';
 
 /* -- Der Speicher ------------------------------------------------------------------------------------------------- */
 
@@ -140,15 +141,13 @@ export interface MemoryBase {
   readonly warnings: readonly string[];
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-
 /** Ein Dokument als Wert — auch als Text gekommen (mit BOM). */
-export function readKnowledgeDoc(doc: unknown): { value: Record<string, unknown> } | { error: string } {
+function readKnowledgeDoc(doc: unknown): { value: Record<string, unknown> } | { error: string } {
   let value = doc;
   if (typeof doc === 'string') {
-    try { value = JSON.parse(doc.replace(/^﻿/, '')) as unknown; } catch (e) { return { error: `To nie jest poprawny JSON: ${e instanceof Error ? e.message : String(e)}` }; }
+    try { value = JSON.parse(doc.replace(/^﻿/, '')) as unknown; } catch (e) { return { error: t('cogitaData.memory.notJson', { error: e instanceof Error ? e.message : String(e) }) }; }
   }
-  return isObject(value) ? { value } : { error: 'Oczekiwany jest dokument bazy wiedzy — obiekt {"format": "recreatio.cogita.course", …}.' };
+  return isObject(value) ? { value } : { error: t('cogitaData.memory.notCourse') };
 }
 
 /**
@@ -169,7 +168,7 @@ export async function memoryBase(doc: unknown, { libraryId = 'podglad-bazy-wiedz
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }
-  const name = typeof read.value.name === 'string' && read.value.name.trim() !== '' ? read.value.name.trim() : 'Baza wiedzy';
+  const name = typeof read.value.name === 'string' && read.value.name.trim() !== '' ? read.value.name.trim() : t('aiAccess.part.knowledge');
   return { lib: new CogitaLibrary(store, false), writer, name, lines: applied.lines, warnings: applied.warnings };
 }
 
@@ -223,19 +222,19 @@ function moodOf(progress: PreviewProgress, level: number, rank: number, levels: 
   if (levels <= 1) {
     const at = rank / Math.max(1, size);
     if (at < 0.3) return rank % 5 === 4 ? 'due' : 'known';
-    if (at < 0.5) return (['known', 'due', 'wrong', 'new'] as const)[rank % 4]!;
+    if (at < 0.5) return (['known', 'due', 'wrong', 'new'] as const)[rank % 4];
     if (at < 0.55) return 'forgotten';
     return 'new';
   }
   const known = Math.max(1, Math.round(levels * 0.3));
   const mixed = known + Math.max(1, Math.round(levels * 0.15));
   if (level < known) return rank % 5 === 4 ? 'due' : 'known';
-  if (level < mixed) return (['known', 'due', 'wrong', 'new'] as const)[rank % 4]!;
+  if (level < mixed) return (['known', 'due', 'wrong', 'new'] as const)[rank % 4];
   if (level === mixed) return rank % 6 === 0 ? 'forgotten' : 'new';
   return 'new';
 }
 
-export interface PreviewLearner {
+interface PreviewLearner {
   readonly learner: Learner;
   /** Wie viele Karten in welchem Zustand. */
   readonly counts: Readonly<Record<CardMood, number>>;
@@ -305,7 +304,7 @@ export async function previewLearner(lib: CogitaLibrary, progress: PreviewProgre
 
 /* -- Proben der Generatoren --------------------------------------------------------------------------------------- */
 
-export interface GeneratorSample {
+interface GeneratorSample {
   /** Was die Karte fragt (eine Zeile). */
   readonly prompt: string;
   /** Was als richtig gilt (eine Zeile). */
@@ -345,7 +344,7 @@ const oneLine = (text: string, n = 220): string => {
 };
 
 /** Was als richtig gilt — eine Zeile (wie `answerText` der Karte, ohne die Oberfläche). */
-export function expectedText(a: AnswerSpec): string {
+function expectedText(a: AnswerSpec): string {
   switch (a.form) {
     case 'text': return a.accepted.join(' | ');
     case 'gap': return a.gaps !== undefined ? a.gaps.map((g) => g.accepted[0] ?? '').join(' · ') : a.accepted[0] ?? '';
@@ -402,7 +401,7 @@ function drawsOf(lib: CogitaLibrary, data: Readonly<Record<string, unknown>>, se
 
 /** Der Name einer Pytanie für Listen: ihr Anfang. */
 const questionName = (data: Readonly<Record<string, unknown>>): string =>
-  oneLine(typeof data.prompt === 'string' ? data.prompt : typeof data.task === 'string' ? data.task : 'Pytanie', 90);
+  oneLine(typeof data.prompt === 'string' ? data.prompt : typeof data.task === 'string' ? data.task : t('cogitaData.memory.question'), 90);
 
 /**
  * PROBEN ALLER GENERATOREN dieser Baza: je Versuch eine Runde Karten, wie die Nauka sie rechnet (`lib.cards`), daraus
@@ -442,7 +441,7 @@ export async function generatorReport(lib: CogitaLibrary, count = 10): Promise<G
       const of = run.cards.filter((c) => c.template === tpl.id);
       if (of.length === 0) return;
       made += 1;
-      const card = of[i % of.length]!;
+      const card = of[i % of.length];
       const entity = card.entity === undefined ? undefined : lib.entity(card.entity);
       samples.push(sampleOf(card, stable, entity === undefined ? undefined : oneLine(lib.label(entity), 80)));
     });

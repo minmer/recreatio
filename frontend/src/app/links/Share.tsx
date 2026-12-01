@@ -26,7 +26,7 @@ import { WorkspaceError, type Who } from '../core/session';
 import { areasNow, invalidate } from '../workspace/viewData';
 import { Icon } from '../ui/icons';
 
-export interface ShareTarget {
+interface ShareTarget {
   /** Wie es heisst — auch der Name des Links. */
   readonly title: string;
   /** Wohin der Link führt (der Weg hinter `#/`); `null`: auf die Seite „Dołącz". */
@@ -58,7 +58,7 @@ export function ShareButton({ who, target, label, className = 'wk-btn wk-btn-qui
   );
 }
 
-export function ShareDialog({ who, target, onClose }: { who: Who; target: ShareTarget; onClose: () => void }) {
+function ShareDialog({ who, target, onClose }: { who: Who; target: ShareTarget; onClose: () => void }) {
   const t = useT();
   const [keys, setKeys] = useState<{ ring: Ring | null; self: SealedRole | null } | null>(null);
   const [areas, setAreas] = useState<readonly AreaRow[]>([]);
@@ -174,4 +174,3 @@ export function ShareDialog({ who, target, onClose }: { who: Who; target: ShareT
   );
 }
 
-export default ShareButton;

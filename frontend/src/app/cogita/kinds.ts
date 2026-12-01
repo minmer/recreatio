@@ -146,13 +146,12 @@ function builtin(id: string): KindDef {
   const lib = LIBRARY_KINDS.find((k) => k.kind === id)!;
   /* 2026-10-26 — ohne Listen von Objekten (die Dateien der Musik): Nauka liest sie aus den Daten, nicht als Feld. */
   const fields = lib.fields.filter((f) => f.type !== 'items').map(fromLibrary);
-  const more: readonly FieldDef[] = [];
   return {
     id,
     get name() { return lib.label; },
     label: PATTERNS[id]?.label ?? `{${fields[0]?.key ?? 'title'}}`,
     tells: PATTERNS[id]?.tells,
-    fields: [...fields, ...more.filter((m) => !fields.some((f) => f.key === m.key))],
+    fields,
     ...(id === 'text' ? { system: 'text' as const } : {})
   };
 }
@@ -261,7 +260,7 @@ const BASE: readonly KindDef[] = [
 const BASE_BY_ID = new Map(BASE.map((k) => [k.id, k]));
 
 /** Die eingebauten Arten der Bibliothek (mit ihrem Klartext im Dienst). */
-export const LIBRARY_KIND_IDS: ReadonlySet<string> = new Set(LIBRARY_KINDS.map((k) => k.kind));
+const LIBRARY_KIND_IDS: ReadonlySet<string> = new Set(LIBRARY_KINDS.map((k) => k.kind));
 
 export const isBaseKind = (id: string): boolean => BASE_BY_ID.has(id);
 

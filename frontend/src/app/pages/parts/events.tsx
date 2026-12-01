@@ -33,7 +33,7 @@ import { pagePath, parsePath } from '../../routes';
 import { FadeImg } from '../../ui/fadeImage';
 import { Loading } from '../../ui/Loading';
 import { areasNow } from '../../workspace/viewData';
-import { flag, maybeNumber, text, type EditorProps, type PartContext, type PartSize, type RawConfig } from '../part';
+import { flag, idsOf, maybeNumber, text, type EditorProps, type PartContext, type PartSize, type RawConfig } from '../part';
 import { texts, textPart, withTexts } from './partTexts';
 
 /* -- Gemeinsam ------------------------------------------------------------------------ */
@@ -151,8 +151,6 @@ interface ListConfig {
   readonly when: EventWhen;
   readonly limit: number | null;
 }
-
-const idsOf = (value: string): readonly string[] => value.split(',').map((one) => one.trim()).filter((one) => one !== '');
 
 const readList = (raw: RawConfig): ListConfig => {
   const limit = maybeNumber(raw, 'limit');

@@ -9,7 +9,8 @@
   },
   "list": {
     "up": "Nach oben",
-    "down": "Nach unten"
+    "down": "Nach unten",
+    "oneLine": "Ein Eintrag pro Zeile."
   },
   "media": {
     "imageHint": "Adresse des Bildes. Ein Bild hochladen kannst du im Editor der Seite, auf der dieses Modul steht.",

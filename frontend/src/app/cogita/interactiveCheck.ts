@@ -16,7 +16,7 @@ import { problemsOf } from '../pages/motion/liveLint';
 import { Program } from '../pages/motion/liveRun';
 import { checkInteractive, drawingOfText, interactiveSpec, liveWithGoals, solutionValues, solutionWorld, type InteractiveSpec } from './interactive';
 
-export interface DrawingReport {
+interface DrawingReport {
   /** Was nicht stimmt (in Worten, mit der Stelle). */
   readonly problems: readonly string[];
   /** Die Lösung erreicht das Ziel (`null`: keine Lösung oder kein Ziel). */
@@ -30,17 +30,21 @@ function seeded(seed: number): () => number {
   return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 }
 
+/** Ein Problem der Zeichnung in Worten: wo, was, und der Ausdruck, an dem es liegt. */
+const problemText = (p: { readonly where: string; readonly error: string; readonly source: string }): string =>
+  `${p.where}: ${p.error}${p.source === '' ? '' : ` (${t('cogitaData.import.quoted', { name: p.source })})`}`;
+
 /** Der Bericht über die Daten einer Frage der Form "interactive" (oder `null`: keine solche). */
 export function drawingReport(data: Readonly<Record<string, unknown>>, seed = 7): DrawingReport | null {
   if (data.form !== 'interactive') return null;
   const spec = interactiveSpec(data, seeded(seed));
-  if (spec === null) return { problems: ['rysunek jest pusty albo nie jest poprawnym JSON z "elements" — karta nie powstanie'], solved: null, spec: null };
+  if (spec === null) return { problems: [t('cogitaData.interactive.emptyDrawing')], solved: null, spec: null };
   const drawing = drawingOfText(spec.drawing)!;
   const problems: string[] = [];
-  for (const p of problemsOf(drawing)) problems.push(`${p.where}: ${p.error}${p.source === '' ? '' : ` (${t('cogitaData.import.quoted', { name: p.source })})`}`);
+  for (const p of problemsOf(drawing)) problems.push(problemText(p));
   /* Das Ziel und die Lösung mit denselben Namen wie die Zeichnung. */
   const program = new Program(liveWithGoals(drawing.live, spec), { fixed: spec.fixed });
-  for (const p of program.problems) problems.push(`${p.where}: ${p.error}${p.source === '' ? '' : ` (${t('cogitaData.import.quoted', { name: p.source })})`}`);
+  for (const p of program.problems) problems.push(problemText(p));
   for (const [name, source] of Object.entries(spec.solution ?? {})) {
     const e = program.compile(source, `solution ${t('cogitaData.import.quoted', { name })}`);
     if (e === null) { const p = program.problems[program.problems.length - 1]; problems.push(p === undefined ? t('cogitaData.interactive.cannotCompute', { name, source }) : `${p.where}: ${p.error}`); }

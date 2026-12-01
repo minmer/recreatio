@@ -19,7 +19,7 @@ export interface Block {
 const BYTES: Readonly<Record<Kind, number>> = { f64: 8, f32: 4, i32: 4, u32: 4, u16: 2, u8: 1 };
 
 /** Ob dieser Ort gemeinsamen Speicher anlegen darf (im Browser nur isoliert, in Node immer). */
-export const canShare = (): boolean =>
+const canShare = (): boolean =>
   typeof SharedArrayBuffer !== 'undefined' && (typeof crossOriginIsolated === 'undefined' || crossOriginIsolated);
 
 export class Mem {

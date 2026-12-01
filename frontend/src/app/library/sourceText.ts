@@ -26,10 +26,12 @@
  */
 
 import { macroWords, mathAt, readMacros, repairTexText, TEX_FIX_SAYS, texPlain, texSource, texTags, type TexFix, type TexMacros } from '../core/tex';
-import { contains, formatPlace, overlap, pagesOverlap, parsePlace, placeSortKey, rememberSeries, SCHEMES, schemeOf, seriesKeyOf, TEXT_SCHEMES, workScheme, type PageSpan, type Place, type PlaceOptions, type SchemeId, type Span } from './locations';
+import { contains, formatPlace, overlap, pagesOverlap, parsePlace, placeSortKey, rememberSeries, SCHEMES, schemeOf, seriesKeyOf, TEXT_SCHEMES, workScheme, type Place, type PlaceOptions, type SchemeId, type Span } from './locations';
 import { ids, type EntryData, type LibEntry, type Lookup } from './libraryKinds';
 import { t } from '../core/i18n';
 import { keyText, kindOfWord, labelKey, labelMatches, looksLikeLabel, NOT_A_TARGET, readKeyText, STATEMENT_KINDS, statementKind, type LabelKey } from './textLabels';
+import { isObject } from '../core/jsonKit';
+import { fold } from '../shell/search';
 
 export const SOURCE_FORMAT = 'recreatio/source-text';
 export const SOURCE_VERSION = 1;
@@ -41,7 +43,7 @@ export const HEAVY_KINDS: ReadonlySet<string> = new Set([PART_KIND]);
 export const TEXT_KINDS: ReadonlySet<string> = new Set([TEXT_KIND, PART_KIND]);
 
 /** Wie gross ein Teil höchstens sein darf (die Blöcke als JSON in UTF-8) — eine Hülle fasst 4 MB, mit Rand für ihre Hülle. */
-export const MAX_PART_BYTES = 3_500_000;
+const MAX_PART_BYTES = 3_500_000;
 
 /*
  * 2026-11-01 — WZORY UND AUSSAGEN (Lehrbücher der Mathematik und der Naturwissenschaften): jeder Text kann
@@ -52,8 +54,8 @@ export const MAX_PART_BYTES = 3_500_000;
  *   code        Kod oder Pseudokod, Zeichen für Zeichen
  * und einen Verweis im Text: `{{ref twierdzenia 2.3}}`, `{{ref (2.4)}}` (`textLabels.ts`).
  */
-export type BlockType = 'heading' | 'paragraph' | 'quote' | 'list' | 'table' | 'note' | 'page' | 'statement' | 'figure' | 'code';
-export const BLOCK_TYPES: readonly BlockType[] = ['heading', 'paragraph', 'quote', 'list', 'table', 'note', 'page', 'statement', 'figure', 'code'];
+type BlockType = 'heading' | 'paragraph' | 'quote' | 'list' | 'table' | 'note' | 'page' | 'statement' | 'figure' | 'code';
+const BLOCK_TYPES: readonly BlockType[] = ['heading', 'paragraph', 'quote', 'list', 'table', 'note', 'page', 'statement', 'figure', 'code'];
 
 export interface SourceBlock {
   /** Bei `statement`: was für eine Aussage (`textLabels.ts`: theorem, definition, proof …). */
@@ -86,7 +88,7 @@ export interface SourceBlock {
   readonly uncertain?: boolean;
 }
 
-export interface Edition {
+interface Edition {
   /** Gedruckte Seite = PDF-Seite − dieser Abstand (wo er überall gilt). */
   readonly pdfPageOffset?: number;
   readonly language?: string;
@@ -133,7 +135,6 @@ export interface PartData {
   readonly blocks: readonly SourceBlock[];
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const s = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
 /** `{ macros }`, wenn es welche gibt — sonst nichts (ein Text ohne Wzory bleibt, wie er war). */
 const macrosOf = (raw: unknown): { macros?: TexMacros } => {
@@ -276,7 +277,7 @@ export function boxesOf(blocks: readonly SourceBlock[]): string[][] {
 }
 
 /** Die Blöcke einer Aussage: ihr Kopf und alles, was in ihr steht (auch tiefer). */
-export function boxBlocks(blocks: readonly SourceBlock[], head: number): number[] {
+function boxBlocks(blocks: readonly SourceBlock[], head: number): number[] {
   const id = blocks[head]?.id;
   if (id === undefined || blocks[head]!.type !== 'statement') return [head];
   const chains = boxesOf(blocks);
@@ -307,7 +308,7 @@ export function blockLabels(b: SourceBlock): { label: string; key: LabelKey }[] 
 }
 
 /** Die Schlüssel der Labels eines Teils, in der Reihenfolge des Textes (fürs Verzeichnis). */
-export const partLabels = (blocks: readonly SourceBlock[]): string[] =>
+const partLabels = (blocks: readonly SourceBlock[]): string[] =>
   [...new Set(blocks.flatMap((b) => blockLabels(b).map((l) => keyText(l.key))))];
 
 /**
@@ -352,7 +353,7 @@ export function blockPages(blocks: readonly SourceBlock[]): ({ from: number; to:
 
 /* -- Stellen eines Teils ------------------------------------------------------------------------ */
 
-export interface Located {
+interface Located {
   readonly index: number;
   readonly spans: readonly Span[];
 }
@@ -424,7 +425,7 @@ export function pageSeriesIn(blocks: readonly SourceBlock[]): string[] {
 }
 
 /** Wie viele Wzory ein Teil trägt. */
-export const formulaCount = (blocks: readonly SourceBlock[]): number =>
+const formulaCount = (blocks: readonly SourceBlock[]): number =>
   blocks.reduce((n, b) => n + blockTexts(b).reduce((m, t) => m + (t.includes('$') ? pieces(t).filter((p) => p.t === 'math').length : 0), 0), 0);
 
 /** Erste und letzte Stelle, Seiten, Blöcke, Wörter, Wzory und Labels eines Teils — für das Verzeichnis. */
@@ -448,9 +449,9 @@ export function partSummary(blocks: readonly SourceBlock[]): { first?: string; l
 
 /* -- Von der Fussnote zum Absatz ------------------------------------------------------------------- */
 
-export type PlaceStatus = 'found' | 'ambiguous' | 'none';
+type PlaceStatus = 'found' | 'ambiguous' | 'none';
 
-export interface TextPlace {
+interface TextPlace {
   readonly status: PlaceStatus;
   /** Welcher Teil (bei `found`). */
   readonly part?: ManifestPart;
@@ -495,7 +496,7 @@ export function placeInManifest(manifest: TextManifest, locator: string): TextPl
 
 /* -- JSON hinein ---------------------------------------------------------------------------------- */
 
-export interface ImportContext {
+interface ImportContext {
   /** Das Werk, an das der Text kommt (der Eintrag dieser Ausgabe). */
   readonly work: LibEntry;
   /** Was es schon gibt — ein Teil mit demselben Schlüssel wird ersetzt. */
@@ -507,7 +508,7 @@ export interface ImportContext {
 /** Lässt sich der Wzór setzen? Die Meldung, wenn nicht. */
 export type TexCheck = (tex: string, display: boolean, macros: TexMacros) => string | null;
 
-export interface SourcePlan {
+interface SourcePlan {
   readonly portion: { readonly key: string; readonly label: string; readonly order: number };
   readonly scheme: SchemeId;
   /** Die Regel des Werks soll so gesetzt werden (es hatte noch keine ausdrückliche). */
@@ -812,9 +813,6 @@ export function planSourceImport(raw: unknown, ctx: ImportContext): SourcePlan |
   };
 }
 
-/** Ein Dokument oder eine Liste von Dokumenten (Export „wszystko") — als Liste. */
-export const documentsOf = (raw: unknown): unknown[] => portionDocs(raw);
-
 /**
  * 2026-10-24 — DER GANZE TEXT IN EINEM DOKUMENT. Ein Dokument trägt eine Part (`portion` +
  * `blocks`) oder viele (`portions: [{ portion, blocks }, …]`); eine Liste von Dokumenten geht
@@ -841,7 +839,7 @@ export function portionDocs(raw: unknown): unknown[] {
  * 2026-11-01 — DIE AUSSAGEN WIEDER VERSCHACHTELT, wie man sie schreibt: der Kopf mit `blocks`, darin, was
  * `in` ihm stand. Ihre Kennungen fallen weg — der Import vergibt sie in derselben Reihenfolge wieder.
  */
-export function nestBlocks(blocks: readonly SourceBlock[]): Record<string, unknown>[] {
+function nestBlocks(blocks: readonly SourceBlock[]): Record<string, unknown>[] {
   const top: Record<string, unknown>[] = [];
   const open = new Map<string, Record<string, unknown>[]>();
   for (const b of blocks) {
@@ -952,7 +950,7 @@ export const SOURCE_EXAMPLES: Readonly<Record<Exclude<SchemeId, 'time'>, Record<
  * Seitenwechsel, Macierze, Fallunterscheidung, Makra des Buches, Verweise, Rysunek, Tabela, Pseudokod. Wird in
  * der Prüfung mit KaTeX importiert (`app-library-check.mjs`) — muss ohne Hinweis durchgehen.
  */
-export const SOURCE_MATH_EXAMPLE: Readonly<Record<string, unknown>> = {
+const SOURCE_MATH_EXAMPLE: Readonly<Record<string, unknown>> = {
   format: SOURCE_FORMAT, version: SOURCE_VERSION, work: '@analiza1', scheme: 'pages',
   edition: { language: 'pl', pdfPageOffset: 10, macros: { '\\R': '\\mathbb{R}', '\\norm': '\\left\\lVert #1 \\right\\rVert' } },
   portion: { key: 'rozdz-2', label: 'Rozdział 2. Ciągi liczbowe', order: 2 }, // i18n-ignore
@@ -1199,7 +1197,7 @@ export function selectionLocator(blocks: readonly SourceBlock[], first: number, 
 
 /* -- Zwei Ausgaben nebeneinander ------------------------------------------------------------------ */
 
-export interface AlignedRow {
+interface AlignedRow {
   readonly mine: number[];
   readonly theirs: number[];
 }
@@ -1254,8 +1252,6 @@ export function alignEditions(
 
 /* -- Suchen im Text --------------------------------------------------------------------------- */
 
-const fold = (text: string): string => text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l'); // i18n-ignore
-
 export interface TextHit {
   readonly part: ManifestPart;
   readonly index: number;
@@ -1302,4 +1298,3 @@ export function searchParts(parts: readonly { part: ManifestPart; data: PartData
 export const exportSourceText = (work: LibEntry, manifest: TextManifest, parts: readonly PartData[]): unknown =>
   parts.length === 1 ? exportSourcePart(work, manifest, parts[0]!) : parts.map((p) => exportSourcePart(work, manifest, p));
 
-export type { PageSpan, Place, SchemeId };

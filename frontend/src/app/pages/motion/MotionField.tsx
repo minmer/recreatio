@@ -162,4 +162,3 @@ export function MotionField({ value, busy, onChange, kinds = 'all', label }: {
   );
 }
 
-export default MotionField;

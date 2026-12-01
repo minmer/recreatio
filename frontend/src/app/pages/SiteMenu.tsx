@@ -153,4 +153,3 @@ function Entry({ item, from, spot, depth, path, open, onOpen }: {
   );
 }
 
-export default SiteMenu;

@@ -31,9 +31,9 @@ export const WT_W = 11;
 /** bcon: Zahl der Einträge des Warmstarts, dann die Einträge, dann der Arbeitsspeicher der Berührungen. */
 export const BCON_WT = 4;
 export const BCON_LIVE = BCON_WT + WT_W * MAXC;
-export const BCON_WORDS = BCON_LIVE + CW * MAXC;
+const BCON_WORDS = BCON_LIVE + CW * MAXC;
 /** Höchstens so viele freie Körper rechnet die GPU (Engine.needsCpu). */
-export const MAX_FREE = 8;
+const MAX_FREE = 8;
 /** Die Seiten der Kiste als Stoff (wie bodyContacts.ts). */
 const WALL = { friction: 0.5, bounce: 0.1 } as const;
 

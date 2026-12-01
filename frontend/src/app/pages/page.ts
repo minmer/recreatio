@@ -9,6 +9,7 @@
  */
 
 import type { Layout } from './layout';
+import { encodePath } from './pageImages';
 import { readConfig } from '../modules/module';
 import { call, WorkspaceError } from '../core/session';
 import { t } from '../core/i18n';
@@ -161,12 +162,6 @@ export interface PageAccess {
   /** 0073 — die Linkrollen der Links in diesem Browser, die hier Zugang geben. */
   readonly links?: readonly string[];
 }
-
-/* Jeder Teil für sich kodiert: ein Schrägstrich TRENNT die Teile und darf
-   nicht in einem stehen. `encodeURIComponent` über den ganzen Pfad machte
-   daraus `%2F` — der Dienst sähe eine Adresse, die es nicht gibt. */
-const encodePath = (path: string): string =>
-  path.split('/').map(encodeURIComponent).join('/');
 
 /* -- 0121: der Schlüssel einer versiegelten Seite, solange sie offen ist ------------------------------ */
 

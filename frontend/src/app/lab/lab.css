@@ -6,19 +6,34 @@
 
 .lab {
   container: lab / inline-size;
-  display: grid; grid-template-rows: auto auto; min-width: 0;
-  border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface);
-  overflow: hidden; color: var(--wk-ink);
+  display: grid;
+  grid-template-rows: auto auto;
+  min-width: 0;
+  border: 1px solid var(--wk-line);
+  border-radius: var(--wk-radius);
+  background: var(--wk-surface);
+  overflow: hidden;
+  color: var(--wk-ink);
 }
 .lab-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1) var(--wk-space-2); padding: var(--wk-space-2) var(--wk-space-3); border-bottom: 1px solid var(--wk-line); }
 .lab-title { margin-right: auto; font-size: var(--wk-text-md); }
 .lab-chip { display: inline-flex; align-items: center; min-height: 1.6rem; padding: 0 var(--wk-space-2); border-radius: var(--wk-radius-pill); background: color-mix(in srgb, var(--wk-accent) 12%, transparent); color: var(--wk-accent); font-size: var(--wk-text-xs); font-weight: 600; }
 .lab-bar-tools { display: inline-flex; flex-wrap: wrap; gap: var(--wk-space-1); }
 .lab-tool {
-  display: inline-flex; align-items: center; justify-content: center; gap: var(--wk-space-1);
-  min-width: var(--wk-control-h); height: var(--wk-control-h); padding: 0 var(--wk-space-2);
-  border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: transparent; color: var(--wk-ink);
-  font: inherit; font-size: var(--wk-text-sm); cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-1);
+  min-width: var(--wk-control-h);
+  height: var(--wk-control-h);
+  padding: 0 var(--wk-space-2);
+  border: 1px solid var(--wk-line);
+  border-radius: var(--wk-radius-sm);
+  background: transparent;
+  color: var(--wk-ink);
+  font: inherit;
+  font-size: var(--wk-text-sm);
+  cursor: pointer;
 }
 .lab-tool.is-on { border-color: var(--wk-accent); background: var(--wk-accent); color: var(--wk-surface); }
 .lab-tool:disabled { opacity: 0.4; cursor: default; }

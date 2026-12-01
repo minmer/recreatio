@@ -56,11 +56,9 @@ export function isSlideEntity(lib: CogitaLibrary, id: string): boolean {
 }
 
 export const libStoryIndex = (lib: CogitaLibrary): StoryIndex => memoOf(lib).index;
-export const libQuestions = (lib: CogitaLibrary): readonly QuestionLike[] => memoOf(lib).questions;
 
 /** Die Fragen zu einer Folie (ihre Erklärung nennt sie). */
-export const slideQuestionIds = (lib: CogitaLibrary, slide: string): string[] => questionsOf(lib, slide);
-const questionsOf = (lib: CogitaLibrary, slide: string) => questionsOfSlide(memoOf(lib).questions, slide);
+export const slideQuestionIds = (lib: CogitaLibrary, slide: string): string[] => questionsOfSlide(memoOf(lib).questions, slide);
 
 /** Die Gruppen der Landschaft „Pytania“ (einmal je Stand der Baza). */
 export function libQuestionGroups(lib: CogitaLibrary): QuestionGroup[] {

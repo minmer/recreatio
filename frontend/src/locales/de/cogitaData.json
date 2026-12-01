@@ -341,7 +341,8 @@
     "items": {
       "one": "{count} Pos.",
       "other": "{count} Pos."
-    }
+    },
+    "entry": "Eintrag"
   },
   "question": {
     "label": {
@@ -714,7 +715,6 @@
     "editsNeedAccept": "Änderungen an Bestehendem werden erst nach dem Annehmen gespeichert — jede lässt sich auch korrigieren.",
     "allOrNothing": "Alles wird in einem Speichervorgang gespeichert — oder nichts.",
     "blocked": "So ausgewählt wird nicht gespeichert — es würde auf etwas zeigen, das es nicht geben wird:",
-    "more": "… und {count} weitere",
     "edits": "Änderungen an Bestehendem",
     "editsHead": "Änderungen an Bestehendem ({count})",
     "acceptAll": "Alle annehmen",
@@ -789,7 +789,8 @@
     "moreErrors": "{name}: und {count} weitere Fehler in Ausdrücken.",
     "notSolved": "{name}: die Lösung (\"solution\") erreicht das Ziel nicht — bis zum Ende mit diesen Werten gerechnet ist das Ziel nicht erfüllt; Lernende sähen nach einer falschen Antwort eine falsche Lösung.",
     "goalReached": "Ziel der Zeichnung erreicht",
-    "more": "… ({count} weitere)"
+    "more": "… ({count} weitere)",
+    "emptyDrawing": "die Zeichnung ist leer oder kein gültiges JSON mit \"elements\" — die Karte entsteht nicht"
   },
   "json": {
     "courseSummary": "Kurs als JSON — Export und Import",
@@ -1101,7 +1102,8 @@
     "noAxisValue": "ohne Wert auf dieser Achse",
     "noKind": "ohne Art",
     "noValue": "ohne Wert",
-    "refUnavailable": "[Verweis nicht verfügbar]"
+    "refUnavailable": "[Verweis nicht verfügbar]",
+    "noCollection": "Diese Sammlung gibt es nicht."
   },
   "step": {
     "sourceAll": {
@@ -1165,7 +1167,10 @@
     "noKind": "Diese Ansicht hat keine einzelne Art — wähle eine Art unter „Auswahl und Gruppen“.",
     "noScriptorium": "Diese Basis nutzt kein Scriptorium — füge eines in den Einstellungen hinzu (Quellen).",
     "noLibrary": "Diese Basis nutzt keine Bibliothek — füge eine in den Einstellungen hinzu (Quellen).",
-    "newText": "Neuer Text"
+    "newText": "Neuer Text",
+    "notYet": "noch nicht",
+    "known": "kann ich",
+    "noText": "Diesen Text gibt es in den Skriptorien dieser Basis nicht."
   },
   "visibility": {
     "wholeBase": "die ganze Basis: Einträge, Fragen samt Antworten, Entwürfe, Wiederholungen und Abläufe",
@@ -1200,7 +1205,10 @@
     "point": "Punkt",
     "drawingGoal": "Ziel der Zeichnung",
     "noCardIn": "In {failed} von {tries} Versuchen entstand keine Karte — Bedingungen (\"require\") nicht erfüllt oder keine Antwort.",
-    "templateNoCard": "Die Vorlage ergab keine Karte — hat irgendein Eintrag ihre Art?"
+    "templateNoCard": "Die Vorlage ergab keine Karte — hat irgendein Eintrag ihre Art?",
+    "notJson": "Das ist kein gültiges JSON: {error}",
+    "notCourse": "Erwartet wird ein Dokument einer Wissensbasis — ein Objekt {\"format\": \"recreatio.cogita.course\", …}.",
+    "question": "Frage"
   },
   "anchor": {
     "chooseWork": "Wähle ein Werk.",
@@ -1238,7 +1246,9 @@
     "fromSource": "Das stammt aus „{name}“ — ändere es dort.",
     "fixingRefs": "Verweise werden korrigiert… ({count})",
     "notSaved": "{count} Einträge wurden nicht gespeichert: {error}",
-    "removing": "Einträge werden gelöscht… {n} von {total}"
+    "removing": "Einträge werden gelöscht… {n} von {total}",
+    "oldKindChange": "Art (Änderung einer eingebauten): {label}",
+    "thisBase": "diese Wissensbasis"
   },
   "files": {
     "tooBig": "Eine Datei darf höchstens {mb} MB groß sein."

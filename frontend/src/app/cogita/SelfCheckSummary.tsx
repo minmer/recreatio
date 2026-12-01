@@ -17,7 +17,7 @@ import { entityNameTex, originPath } from './ui';
 import { TexText } from '../ui/tex/Tex';
 import './selfCheck.css';
 
-export function SelfCheckSummary({ lib, cards, asked, missed, seed, onTopic, onSlide, onFill }: {
+export function SelfCheckSummary({ lib, cards, asked, missed, seed, onTopic, onFill }: {
   lib: CogitaLibrary;
   cards: readonly Card[];
   asked: readonly string[];
@@ -26,8 +26,6 @@ export function SelfCheckSummary({ lib, cards, asked, missed, seed, onTopic, onS
   seed: string;
   /** Ein Thema zeigen (der Krajobraz: auf der Karte); fehlt es: zum Eintrag. */
   onTopic?: (id: string) => void;
-  /** Eine Folie in ihrer Erzählung zeigen (Vorschau); fehlt es: zum Eintrag der Folie. */
-  onSlide?: (id: string) => void;
   onFill: (cards: readonly Card[]) => void;
 }) {
   const S = selfCheckWords(baseLang(lib));
@@ -54,7 +52,7 @@ export function SelfCheckSummary({ lib, cards, asked, missed, seed, onTopic, onS
               <span className="cg-selfcheck-links">
                 {link(v.topic, S.openTopic, onTopic, { 'data-selfcheck-open': v.topic })}
                 {/* 2026-11-05 (Prompt 23, C6/A2) — ohne Gastgeber: die Vorschau der Folie in ihrer Erzählung selbst (`SlideActions`). */}
-                {v.explain !== null && isSlideEntity(lib, v.explain) && (onSlide !== undefined ? link(v.explain, S.seeInStory, onSlide, { 'data-selfcheck-slide': v.explain }) : (() => { const e = lib.entity(v.explain!); return e === undefined ? null : <span data-selfcheck-slide={v.explain}><SlideActions lib={lib} entity={e} questions={false} /></span>; })())}
+                {v.explain !== null && isSlideEntity(lib, v.explain) && (() => { const e = lib.entity(v.explain!); return e === undefined ? null : <span data-selfcheck-slide={v.explain}><SlideActions lib={lib} entity={e} questions={false} /></span>; })()}
               </span>
             )}
           </li>

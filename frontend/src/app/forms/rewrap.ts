@@ -12,14 +12,14 @@
  * frühe Berichtigungen über den Link liegen unter der Annahme des Platzes.
  */
 
-import { loadAreas } from '../areas/area';
+import { type AreaRow, loadAreas } from '../areas/area';
 import type { Ring } from '../core/keys';
 import { loadFields } from './form';
 import { loadIntake, openIntakeKey } from './intake';
 import { type IntakeKey, loadRegistrations, readAcross, rewrapToOffice } from './submissions';
 
 /** Der Annahmeschlüssel eines Bereichs, wenn dieser Bund ihn öffnet — sonst `null`. */
-export const intakeKeyOf = async (areaId: string, ring: Ring): Promise<IntakeKey | null> => {
+const intakeKeyOf = async (areaId: string, ring: Ring): Promise<IntakeKey | null> => {
   try {
     const intake = await loadIntake(areaId);
     if (!ring.has(intake.sealedForRoleId)) return null;
@@ -28,6 +28,17 @@ export const intakeKeyOf = async (areaId: string, ring: Ring): Promise<IntakeKey
     return null;
   }
 };
+
+/** Die Annahmen aller ANDEREN Bereiche, die dieser Bund öffnet — für Einsendungen, die mit dem Schlüssel ihres Bereichs nicht aufgehen. */
+export async function spareIntakeKeys(ring: Ring, own: readonly string[]): Promise<IntakeKey[]> {
+  const found: IntakeKey[] = [];
+  for (const area of (await loadAreas().catch(() => ({ areas: [] as readonly AreaRow[] }))).areas) {
+    if (own.includes(area.areaId)) continue;
+    const key = await intakeKeyOf(area.areaId, ring);
+    if (key !== null) found.push(key);
+  }
+  return found;
+}
 
 export async function rewrapForm(partId: string, ring: Ring): Promise<{ rewrapped: number; closedAreas: number }> {
   const { fields } = await loadFields(partId);
@@ -45,12 +56,7 @@ export async function rewrapForm(partId: string, ring: Ring): Promise<{ rewrappe
   const pending = registrations.filter((one) => one.values.some((v) => v.wrappedKey != null && v.officeKeySealed == null));
   if (pending.length === 0) return { rewrapped: 0, closedAreas };
 
-  const spare: IntakeKey[] = [];
-  for (const area of (await loadAreas().catch(() => ({ areas: [] }))).areas) {
-    if (own.has(area.areaId)) continue;
-    const key = await intakeKeyOf(area.areaId, ring);
-    if (key !== null) spare.push(key);
-  }
+  const spare = await spareIntakeKeys(ring, [...own]);
 
   let rewrapped = 0;
   for (const one of pending) {

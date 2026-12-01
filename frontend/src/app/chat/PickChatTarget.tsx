@@ -17,7 +17,7 @@ import { loadChats, type ChatRow } from './chat';
 import type { ChatTargetKind } from '../steps/steps';
 import { useT } from '../core/i18n';
 
-export interface ChatTargetDraft {
+interface ChatTargetDraft {
   readonly kind: ChatTargetKind;
   /** Leer: an jedem Bereich. */
   readonly areaId: string;

@@ -12,7 +12,7 @@ import 'katex/contrib/mhchem';
 
 import { BASE_MACROS, prepareTex, type TexMacros } from '../../core/tex';
 
-export type TexOut = { readonly html: string } | { readonly error: string };
+type TexOut = { readonly html: string } | { readonly error: string };
 
 const cache = new Map<string, TexOut>();
 const macroKeys = new WeakMap<object, string>();

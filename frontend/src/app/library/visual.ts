@@ -31,7 +31,7 @@ import { t } from '../core/i18n';
 
 export const VISUAL_KINDS = ['chart', 'plot', 'diagram', 'tree', 'timeline'] as const;
 export type VisualKind = (typeof VISUAL_KINDS)[number];
-export const isVisualKind = (lang: string): lang is VisualKind => (VISUAL_KINDS as readonly string[]).includes(lang);
+const isVisualKind = (lang: string): lang is VisualKind => (VISUAL_KINDS as readonly string[]).includes(lang);
 
 /** Polnische und deutsche Namen der Zäune — wer „wykres" schreibt, meint „chart". */
 const KIND_ALIASES: Readonly<Record<string, VisualKind>> = {
@@ -46,7 +46,7 @@ export const visualKindOf = (lang: string): VisualKind | null => {
   return isVisualKind(l) ? l : KIND_ALIASES[l] ?? KIND_ALIASES[l.replace(/[\s_]/g, '')] ?? null;
 };
 
-export type ChartType = 'bar' | 'hbar' | 'line' | 'stacked' | 'share' | 'scatter';
+type ChartType = 'bar' | 'hbar' | 'line' | 'stacked' | 'share' | 'scatter';
 const CHART_TYPES: Readonly<Record<string, ChartType>> = {
   bar: 'bar', bars: 'bar', column: 'bar', columns: 'bar', słupki: 'bar', kolumny: 'bar', säulen: 'bar', // i18n-ignore (Schreibweisen, keine Anzeige)
   hbar: 'hbar', horizontal: 'hbar', poziome: 'hbar', balken: 'hbar',
@@ -59,10 +59,10 @@ const CHART_TYPES: Readonly<Record<string, ChartType>> = {
 /** So viele Reihen hat ein Diagramm höchstens (die geprüfte Palette); Punkte nur drei (alle Paare müssen unterscheidbar sein). */
 export const MAX_SERIES = 8;
 export const MAX_SCATTER_SERIES = 3;
-export const MAX_ROWS = 200;
-export const MAX_FUNCTIONS = 6;
-export const MAX_NODES = 80;
-export const MAX_ITEMS = 120;
+const MAX_ROWS = 200;
+const MAX_FUNCTIONS = 6;
+const MAX_NODES = 80;
+const MAX_ITEMS = 120;
 
 export interface ChartVisual {
   readonly kind: 'chart';
@@ -78,8 +78,8 @@ export interface ChartVisual {
   readonly rows: readonly { readonly label: string; readonly at: number | null; readonly values: readonly (number | null)[] }[];
 }
 
-export interface PlotFunction { readonly label: string; readonly expr: string }
-export interface PlotPoint { readonly x: number; readonly y: number; readonly label: string }
+interface PlotFunction { readonly label: string; readonly expr: string }
+interface PlotPoint { readonly x: number; readonly y: number; readonly label: string }
 export interface PlotVisual {
   readonly kind: 'plot';
   readonly title: string;
@@ -92,9 +92,9 @@ export interface PlotVisual {
   readonly yRange: readonly [number, number] | null;
 }
 
-export type EdgeStyle = 'arrow' | 'line' | 'dashed' | 'both';
-export interface DiagramNode { readonly id: string; readonly label: string }
-export interface DiagramEdge { readonly from: string; readonly to: string; readonly label: string; readonly style: EdgeStyle }
+type EdgeStyle = 'arrow' | 'line' | 'dashed' | 'both';
+interface DiagramNode { readonly id: string; readonly label: string }
+interface DiagramEdge { readonly from: string; readonly to: string; readonly label: string; readonly style: EdgeStyle }
 export interface DiagramVisual {
   readonly kind: 'diagram';
   readonly tree: boolean;
@@ -113,7 +113,7 @@ export interface TimelineVisual {
 }
 
 export type Visual = ChartVisual | PlotVisual | DiagramVisual | TimelineVisual;
-export interface ReadVisual { readonly visual: Visual | null; readonly warnings: readonly string[] }
+interface ReadVisual { readonly visual: Visual | null; readonly warnings: readonly string[] }
 
 /* -- Kleine Leser ----------------------------------------------------------------------------------------- */
 
@@ -304,10 +304,10 @@ function readDiagram(info: string, lines: readonly string[], warnings: string[],
       const text = raw.trim().replace(/^[-*•]\s+/, '');
       seen += 1;
       /* Gleicher Wortlaut zweimal im Baum: zwei Knoten (ein Baum hat keine Kreise). */
-      const label = text;
-      const id = nodes.has(unquote(text)) ? `${unquote(text)}#${seen}` : unquote(text);
+      const label = unquote(text);
+      const id = nodes.has(label) ? `${label}#${seen}` : label;
       if (nodes.size >= MAX_NODES) { warnings.push(t('visuals.warn.tooManyNodes', { count: MAX_NODES })); break; }
-      nodes.set(id, { id, label: unquote(label) });
+      nodes.set(id, { id, label });
       while (stack.length > 0 && stack[stack.length - 1].depth >= depth) stack.pop();
       if (stack.length > 0) edges.push({ from: stack[stack.length - 1].id, to: id, label: '', style: 'line' });
       stack.push({ depth, id });

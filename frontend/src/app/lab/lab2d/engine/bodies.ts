@@ -62,7 +62,7 @@ const BUOYANT = 1.02;
 /** Höchstens so weit (in Zellkanten) bewegt sich ein Punkt eines Körpers in einem Schritt. */
 const CFL = 0.5;
 
-export interface BodiesWorld extends CoverWorld, ForceWorld {
+interface BodiesWorld extends CoverWorld, ForceWorld {
   readonly bubbleModel: BubbleModel;
   readonly flows: Flows;
   readonly ledger: EditLedger;

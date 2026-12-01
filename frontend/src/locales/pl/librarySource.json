@@ -274,7 +274,8 @@
     "show": "pokaż w tekście{other}",
     "reader": "czytnik",
     "failed": "Tego fragmentu nie da się teraz otworzyć.",
-    "notInPart": "W tej części tekstu nie widać tego miejsca."
+    "notInPart": "W tej części tekstu nie widać tego miejsca.",
+    "more": { "one": "… i dalej ({count} blok) — w czytniku.", "few": "… i dalej ({count} bloki) — w czytniku.", "many": "… i dalej ({count} bloków) — w czytniku.", "other": "… i dalej ({count} bloku) — w czytniku." }
   },
   "scheme": {
     "pages": {

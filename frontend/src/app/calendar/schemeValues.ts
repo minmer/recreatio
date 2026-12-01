@@ -41,7 +41,7 @@ export interface DraftValue {
 }
 
 /** Wie ein Wert gespeichert wird (an den Dienst). */
-export interface ValueInput {
+interface ValueInput {
   readonly field: string;
   readonly areaId?: string;
   readonly epoch?: number;

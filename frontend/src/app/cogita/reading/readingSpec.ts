@@ -23,6 +23,8 @@
  */
 
 import { plainOfText, type SourceBlock } from '../../library/sourceText';
+import { isObject } from '../../core/jsonKit';
+import { str } from '../cardBasics';
 
 export interface PassageRef {
   /** Das Werk: eine Kennung, ein Schlüssel der Bibliothek oder ein bleibender Name („@iliada-dmochowski"). */
@@ -31,7 +33,6 @@ export interface PassageRef {
 }
 
 export type ReadingForm = 'lines' | 'label' | 'span';
-export const READING_FORMS: readonly ReadingForm[] = ['lines', 'label', 'span'];
 export const isReadingForm = (f: unknown): f is ReadingForm => f === 'lines' || f === 'label' || f === 'span';
 
 export type ReadingSpec =
@@ -42,13 +43,10 @@ export type ReadingSpec =
 /** So viele Zeilen hat ein Abschnitt höchstens (eine Stelle, die ein ganzes Buch meint, wird abgeschnitten). */
 export const MAX_LINES = 400;
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
-
 /* -- Bereiche ------------------------------------------------------------------------------------------------------ */
 
 /** Ein Bereich „3-5" / „3–5" / „9" → [von, bis]; `null`: keiner. */
-export function readRange(raw: string): [number, number] | null {
+function readRange(raw: string): [number, number] | null {
   const m = /^\s*(\d{1,4})\s*(?:[-–—]\s*(\d{1,4}))?\s*$/.exec(raw);
   if (m === null) return null;
   const a = Number(m[1]);
@@ -166,7 +164,7 @@ export function readingProblems(form: ReadingForm, d: Readonly<Record<string, un
 
 /* -- Prüfen ------------------------------------------------------------------------------------------------------- */
 
-export interface ReadingOutcome {
+interface ReadingOutcome {
   readonly correct: boolean;
   readonly correctness: number;
   readonly answered: boolean;
@@ -180,7 +178,7 @@ export const givenLines = (given: unknown): number[] =>
   Array.isArray(given) ? [...new Set(given.filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1))].sort((a, b) => a - b) : [];
 
 /** Zeilen wählen: richtig nur genau die richtigen; sonst (Treffer − Fehlgriffe) / richtige, nie unter 0. */
-export function checkLines(correct: readonly number[], given: unknown): ReadingOutcome {
+function checkLines(correct: readonly number[], given: unknown): ReadingOutcome {
   const got = givenLines(given);
   if (got.length === 0) return NOTHING;
   const want = new Set(correct);
@@ -215,7 +213,7 @@ export function spanOverlap(a: readonly [number, number], b: readonly [number, n
 }
 
 /** Anfang und Ende finden: richtig, wenn der Bereich genau einer der richtigen ist; sonst die beste Überlappung. */
-export function checkSpan(spans: readonly (readonly [number, number])[], given: unknown): ReadingOutcome {
+function checkSpan(spans: readonly (readonly [number, number])[], given: unknown): ReadingOutcome {
   const g = givenSpan(given);
   if (g === null) return NOTHING;
   const best = Math.max(0, ...spans.map((s) => spanOverlap(s, g)));
@@ -333,9 +331,6 @@ export function passageLinesOf(blocks: readonly SourceBlock[], hit: readonly num
 
 /* -- Słowniczek -------------------------------------------------------------------------------------------------- */
 
-export type GlossaryRole = 'word' | 'forms' | 'meaning' | 'work';
-export const GLOSSARY_ROLES: readonly GlossaryRole[] = ['word', 'forms', 'meaning', 'work'];
-
 export interface GlossaryEntry {
   readonly id: string;
   /** Das Wort und seine Formen, klein. */
@@ -361,7 +356,7 @@ export function glossaryEntry(id: string, values: { readonly word?: unknown; rea
 }
 
 /** Ein Stück einer Zeile: Text oder ein Wort des Słowniczek. */
-export type LinePiece = { readonly text: string; readonly entry?: GlossaryEntry };
+type LinePiece = { readonly text: string; readonly entry?: GlossaryEntry };
 
 const WORD = /[\p{L}\p{M}'’]+/gu;
 

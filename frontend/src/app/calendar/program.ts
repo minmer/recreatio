@@ -15,7 +15,7 @@ import type { Ring } from '../core/keys';
 import { call } from '../core/session';
 import { t } from '../core/i18n';
 
-export interface ProgramRow {
+interface ProgramRow {
   readonly itemId: string;
   readonly parentItemId: string | null;
   readonly position: number | null;

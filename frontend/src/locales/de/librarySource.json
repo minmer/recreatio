@@ -254,7 +254,8 @@
     "show": "im Text zeigen{other}",
     "reader": "Leser",
     "failed": "Dieser Abschnitt lässt sich gerade nicht öffnen.",
-    "notInPart": "In diesem Teil des Textes ist diese Stelle nicht zu sehen."
+    "notInPart": "In diesem Teil des Textes ist diese Stelle nicht zu sehen.",
+    "more": { "one": "… und weiter ({count} Block) — im Leser.", "other": "… und weiter ({count} Blöcke) — im Leser." }
   },
   "scheme": {
     "pages": {

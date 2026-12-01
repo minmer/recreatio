@@ -55,7 +55,7 @@ async function peekOf(row: SessionRow): Promise<{ peek: Peek; hostAgo: number | 
   return { peek, hostAgo: r.pulse?.hostAgo ?? null, present: r.pulse?.present?.length ?? null };
 }
 
-export interface LiveSeen {
+interface LiveSeen {
   readonly row: SessionRow;
   readonly follow: boolean;
   readonly className: string;
@@ -67,7 +67,7 @@ export interface LiveSeen {
 }
 
 /** Die laufenden Stunden dieser Baza, laufend nachgesehen. */
-export function useLiveSessions(lib: CogitaLibrary, me: Me | null): { readonly seen: readonly LiveSeen[] | null; readonly again: () => void } {
+function useLiveSessions(lib: CogitaLibrary, me: Me | null): { readonly seen: readonly LiveSeen[] | null; readonly again: () => void } {
   const [seen, setSeen] = useState<readonly LiveSeen[] | null>(null);
   const [tick, setTick] = useState(0);
   const again = useCallback(() => setTick((n) => n + 1), []);

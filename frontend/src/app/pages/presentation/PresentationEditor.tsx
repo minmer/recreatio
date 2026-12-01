@@ -22,10 +22,10 @@ import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, typ
 
 import { useT } from '../../core/i18n';
 import { newId } from '../../core/ids';
-import { BREAKPOINTS, COLUMNS, firstFreeCell, snapColSpan, snapRowSpan, type Layout } from '../layout';
 import type { DraftPart } from '../page';
 import { PagePresentation, pieceLabelOf } from './PagePresentation';
-import { palette, partLabel, partOf } from '../parts/registry';
+import { palette, partLabel } from '../parts/registry';
+import { gridLayout } from '../slides/SlidesImport';
 import { ASPECT, blankScene, ORIGIN_AT, PIECE, PLACE, placeFor, readPiece, readShow, SCENE_CHANGE_LABEL, showJson, stepsNeeded, withPiece, type Piece, type Place, type Scene, type Show, type TallPlace } from './presentation';
 import { ARRANGEMENT_LABEL, ARRANGEMENTS, arrange, depthScale, zonesOf, type Arrangement } from './presentationMotion';
 import { PathsEditor } from './PathsEditor';
@@ -51,18 +51,6 @@ function freshPiece(kind: string, key: string, at: { x: number; y: number }): Pi
     type: text ? 'body' : 'auto',
     places: { [key]: { ...PLACE, x: at.x, y: at.y, w: kind === 'shape' ? 14 : bare ? 22 : text ? 28 : 46 } }
   };
-}
-
-/** Eine Stelle im Raster für jede Grösse — falls die Seite wieder eine Seite mit Modulen wird. */
-function gridLayout(parts: readonly DraftPart[], kind: string): Layout {
-  const def = partOf(kind);
-  const layout: Record<string, unknown> = {};
-  for (const bp of BREAKPOINTS) {
-    const cols = COLUMNS[bp];
-    const size = { colSpan: snapColSpan(def?.box.colSpan ?? 6, cols), rowSpan: snapRowSpan(def?.box.rowSpan ?? 3) };
-    layout[bp] = { position: firstFreeCell(parts, size, cols, bp), size };
-  }
-  return layout as Layout;
 }
 
 export function PresentationEditor({ path, parts, look, title, busy, onChange, onLook, onOpenModule }: {
@@ -644,7 +632,7 @@ export function PresentationEditor({ path, parts, look, title, busy, onChange, o
             <div className="pe-frame" style={{ left: frame.left, top: frame.top, width: frame.width, height: frame.height } as CSSProperties}
               onPointerDown={(e) => startDrag(e, 'move')}>
               <span className="pe-grip is-w" onPointerDown={(e) => startDrag(e, 'w')} title={t('pagePresentation.editor.width')} />
-              {chosenPlace?.h !== null && chosenPlace !== null && effective(chosenPlace).h !== null && (
+              {chosenPlace !== null && effective(chosenPlace).h !== null && (
                 <>
                   <span className="pe-grip is-h" onPointerDown={(e) => startDrag(e, 'h')} title={t('pagePresentation.editor.height')} />
                   <span className="pe-grip is-wh" onPointerDown={(e) => startDrag(e, 'wh')} title={t('pagePresentation.editor.widthHeight')} />
@@ -671,4 +659,3 @@ export function PresentationEditor({ path, parts, look, title, busy, onChange, o
   );
 }
 
-export default PresentationEditor;

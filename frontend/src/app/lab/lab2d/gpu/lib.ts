@@ -64,7 +64,7 @@ export const NONE = 0xffffffff;
  * mit genauen Anteilen rechnen (eine Szene mit freien Körpern; 0: die Treppe),
  * nbody die Zahl der Körper, ext die Lagen der Druckfortsetzung (gerade).
  */
-export const PARAMS_WGSL = `
+const PARAMS_WGSL = `
 struct Params {
   nx: u32, ny: u32, n: u32, nu: u32,
   nv: u32, nf: u32, pcap: u32, bcap: u32,
@@ -83,7 +83,7 @@ struct Params {
 export const PARAMS_WORDS = 52;
 
 /** Ein Teilchen (Feld eines Speicherpuffers; 27 Wörter): s ist sein gelöstes Salz (kg; 0: keines, M2b). */
-export const PARTICLE_WGSL = `
+const PARTICLE_WGSL = `
 struct Particle {
   x: f32, y: f32, vx: f32, vy: f32,
   c00: f32, c01: f32, c10: f32, c11: f32,
@@ -96,7 +96,7 @@ struct Particle {
 export const PARTICLE_WORDS = 27;
 
 /** Eine Blase (29 Wörter). */
-export const BUBBLE_WGSL = `
+const BUBBLE_WGSL = `
 struct Bubble {
   x: f32, y: f32, z: f32, vx: f32,
   vy: f32, mN: f32, mO: f32, mV: f32,
@@ -109,7 +109,7 @@ struct Bubble {
 export const BUBBLE_WORDS = 29;
 
 /** Eine Kavität (8 Wörter). */
-export const SITE_WGSL = `
+const SITE_WGSL = `
 struct Site {
   cell: u32, fluid: u32, dir: u32, bubble: u32,
   r: f32, s: f32, z: f32, pad: f32,
@@ -117,7 +117,7 @@ struct Site {
 export const SITE_WORDS = 8;
 
 /** Eine Stufe des Mehrgitters: Grösse, Zellkante in feinsten Zellen (h) und die Anfänge ihrer Felder in den grossen Puffern (mgF: f32, mgU: u32). */
-export const LEVEL_WGSL = `
+const LEVEL_WGSL = `
 struct Level {
   nx: u32, ny: u32, stride: u32, size: u32,
   ax: u32, ay: u32, dH: u32, dDx: u32,
@@ -132,7 +132,6 @@ struct LevelPair { F: Level, C: Level }
 struct Iter { k: u32, p0: u32, p1: u32, p2: u32 }
 struct SolveCfg { tolsq: f32, it: u32, cap: u32, res: u32 }
 struct Sub { s: u32, p0: u32, p1: u32, p2: u32 }`;
-export const LEVEL_WORDS = 32;
 
 /** Konstanten und Stoffwerte. */
 const CONSTANTS = `

@@ -27,15 +27,15 @@
 import type { PreviewFetch } from './previewFetch';
 import { t } from '../core/i18n';
 
-export interface Rect { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
-export interface Finding { readonly kind: string; readonly detail: string }
+interface Rect { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
+interface Finding { readonly kind: string; readonly detail: string }
 
 /**
  * Ein Text und seine Farbe, für den Kontrast. Gemessen wird er am fertigen
  * Bild (der Treiber, `frontend/mcp/`): der Grund unter einem Text ist oft eine
  * Schicht daneben, ein Verlauf, ein Foto — das weiss nur das Bild.
  */
-export interface TextSample {
+interface TextSample {
   readonly rect: Rect;
   /** sRGB 0–255. */
   readonly color: readonly [number, number, number];
@@ -44,7 +44,7 @@ export interface TextSample {
   readonly text: string;
 }
 
-export interface ItemMeasure {
+interface ItemMeasure {
   /** Die Stelle auf der Seite (Kennung des Bausteins). */
   readonly id: string;
   readonly kind: string;
@@ -223,7 +223,7 @@ function paints(el: HTMLElement): boolean {
 }
 
 /** EIN BAUSTEIN, gemessen: was er zeigt und was daran nicht stimmt. */
-export function inspect(el: HTMLElement, id: string, kind: string, fixed: boolean): ItemMeasure {
+function inspect(el: HTMLElement, id: string, kind: string, fixed: boolean): ItemMeasure {
   const box = el.getBoundingClientRect();
   const findings: Finding[] = [];
   const text = (el.innerText ?? '').replace(/\s+/g, ' ').trim();

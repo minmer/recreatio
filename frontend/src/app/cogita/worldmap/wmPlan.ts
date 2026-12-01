@@ -23,7 +23,7 @@
 import type { WorldState } from './wmState';
 import { HOME, isJunction, type Section, type WmCondition } from './wmTypes';
 
-export interface Alternative {
+interface Alternative {
   readonly section: string;
   readonly slides: number;
   /** Wie viele der Karten des Ortes er einführt. */
@@ -61,7 +61,7 @@ export interface Plan {
   readonly route: readonly string[];
 }
 
-export interface PlanOptions {
+interface PlanOptions {
   /** Gewählte Abzweigungen dieser Sitzung: Ort → Abschnitt. */
   readonly choices?: ReadonlyMap<string, string>;
   /**

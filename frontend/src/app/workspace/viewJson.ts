@@ -18,20 +18,14 @@
 import { describe, keyLines, pretty, type JsonNode } from '../core/jsonTree';
 import { ALERT_KINDS, alertLabel, type AlertKind, type AlertSettings } from './alerts';
 import { t } from '../core/i18n';
+import { isObject, lazy } from '../core/jsonKit';
 
 export const VIEW_FORMAT = 'recreatio/workspace-view';
-export const VIEW_VERSION = 1;
+const VIEW_VERSION = 1;
 
 const KNOWN = new Set<string>(ALERT_KINDS.map((one) => one.kind));
 
 /* -- Die Sätze ----------------------------------------------------------------------------------------- */
-
-/** Sätze, die erst beim Lesen übersetzt werden (Sprache der Anwendung zu diesem Zeitpunkt). */
-const lazy = (entries: Readonly<Record<string, () => string>>): Readonly<Record<string, string>> => {
-  const out: Record<string, string> = {};
-  for (const [k, read] of Object.entries(entries)) Object.defineProperty(out, k, { get: read, enumerable: true });
-  return out;
-};
 
 const TOP_KEYS: Readonly<Record<string, string>> = lazy({
   format: () => `"${VIEW_FORMAT}"`,
@@ -70,7 +64,7 @@ const sample = () => ({
  * „Czeka na Ciebie" (`ViewParts.tsx` auf Teraz und im Überblick eines Bereichs, dort nur seine Bereiche);
  * die Zahlen aus einer Frage (`notify.ts`); was das Gerät meldet, stellt jedes Gerät selbst ein (`NotifySettings`).
  */
-export const VIEW_USAGE_JSON: JsonNode = {
+const VIEW_USAGE_JSON: JsonNode = {
   key: 'workspace-view.usage',
   get title() { return t('workspace.viewJson.usageTitle'); },
   text: () => t('workspace.viewJson.usage')
@@ -105,14 +99,13 @@ export function exportView(settings: AlertSettings): Record<string, unknown> {
 
 /* -- Plan ---------------------------------------------------------------------------------------------- */
 
-export interface ViewPlan {
+interface ViewPlan {
   readonly next: AlertSettings;
   readonly changed: boolean;
   readonly lines: readonly string[];
   readonly warnings: readonly string[];
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const described = (keys: Readonly<Record<string, string>>, key: string): boolean => Object.prototype.hasOwnProperty.call(keys, key);
 
 /** Die genannten Arten oben, in ihrer Reihenfolge; die anderen dahinter, wie sie bisher standen. */

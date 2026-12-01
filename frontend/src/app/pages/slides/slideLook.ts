@@ -6,6 +6,7 @@ import { API } from '../../core/session';
 import { isLang, type Lang } from '../../core/i18n';
 import { type MotionUse, motionsJson, readMotions } from '../motion/motion';
 import { pageStyleJson, readPageStyle, type PageStyle } from '../pageStyle';
+import { record } from '../../core/jsonKit';
 
 /* -- Schichten ---------------------------------------------------------------- */
 
@@ -15,7 +16,7 @@ import { pageStyleJson, readPageStyle, type PageStyle } from '../pageStyle';
  * Inhalt. Beim grossen Schriftzug ist es die Länge seines Wegs über den
  * Bildschirm (1 = ganze Höhe).
  */
-export interface GradientLayer {
+interface GradientLayer {
   readonly kind: 'gradient';
   readonly speed: number;
   readonly angle: number;
@@ -24,7 +25,7 @@ export interface GradientLayer {
   readonly to: string;
 }
 
-export interface ImageLayer {
+interface ImageLayer {
   readonly kind: 'image';
   readonly speed: number;
   /** Eine Adresse — oder `page-image:<id>`, ein Bild dieser Seite (PageImage.cs). */
@@ -34,7 +35,7 @@ export interface ImageLayer {
   readonly position: string;
 }
 
-export interface BigTextLayer {
+interface BigTextLayer {
   readonly kind: 'bigtext';
   readonly speed: number;
   readonly lines: readonly string[];
@@ -51,7 +52,7 @@ export interface BigTextLayer {
  */
 
 /** Ein Schein — ein weicher Lichtfleck (der „bloom" hinter dem Zeichen). */
-export interface GlowLayer {
+interface GlowLayer {
   readonly kind: 'glow';
   readonly speed: number;
   readonly color: string;
@@ -65,7 +66,7 @@ export interface GlowLayer {
 }
 
 /** Abgedunkelte Ecken: zur Mitte hin klar, zu den Ecken dunkler. */
-export interface VignetteLayer {
+interface VignetteLayer {
   readonly kind: 'vignette';
   readonly speed: number;
   /** Wie dunkel die Ecken werden (0–1). */
@@ -76,7 +77,7 @@ export interface VignetteLayer {
 }
 
 /** Dunst: zwei dunkle und ein heller Fleck, stark verwischt, der langsam treibt (`drift`). */
-export interface HazeLayer {
+interface HazeLayer {
   readonly kind: 'haze';
   readonly speed: number;
   readonly color: string;
@@ -131,12 +132,12 @@ export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'soft-light';
 export const BLENDS: readonly Blend[] = ['normal', 'multiply', 'screen', 'overlay', 'soft-light'];
 
 /** Je weiter hinten, desto langsamer — ausser beim Schriftzug, dort ist es die Weglänge. */
-export const DEFAULT_SPEED: Record<LayerKind, number> = {
+const DEFAULT_SPEED: Record<LayerKind, number> = {
   gradient: 0.12, image: 0.34, bigtext: 0.95, glow: 0.12, vignette: 0, haze: 0.08, mesh: 0.05, waves: 0.05
 };
 
 /** 0107 — die Vorgaben der neuen Schichten: die Werte des Altbestands. */
-export const LEGACY_AIR = {
+const LEGACY_AIR = {
   glow: { color: 'rgba(120, 170, 220, 0.18)', x: 58, y: 42, size: 60, opacity: 1 },
   vignette: { strength: 0.35, reach: 55, color: '#000000' },
   haze: { color: 'rgba(120, 170, 220, 0.08)', depth: 'rgba(30, 60, 100, 0.1)', blur: 60, opacity: 0.35 },
@@ -145,9 +146,6 @@ export const LEGACY_AIR = {
 } as const;
 
 const clamp01 = (value: number): number => (value < 0 ? 0 : value > 1 ? 1 : value);
-
-export const record = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
 
 export const str = (value: unknown, fallback = ''): string => (typeof value === 'string' ? value : fallback);
 
@@ -351,7 +349,7 @@ export const DEFAULT_THEMES: Record<ThemeMode, Theme> = {
 };
 
 /** „Automatisch": die Farben des Arbeitsplatzes, hell oder dunkel wie das Gerät. */
-export const APP_THEMES: Record<ThemeMode, Theme> = {
+const APP_THEMES: Record<ThemeMode, Theme> = {
   light: { mode: 'light', accent: '#7a5a2e', ink: '#1a1815', ground: '#f7f5f1', muted: '#5b554c' },
   dark: { mode: 'dark', accent: '#d3a25e', ink: '#f0ebe0', ground: '#16140f', muted: '#b0a695' }
 };

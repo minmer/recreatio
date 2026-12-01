@@ -30,16 +30,17 @@
  */
 
 import { readGraph, type Graph } from './graph';
-import { t, texts } from '../core/i18n';
+import { fmtDate, t, texts } from '../core/i18n';
 import { itemDue, itemKnowness, type Gauge } from './knowing';
 import { KNOWN, shareOf } from './knowness';
 import { levelLabel } from './prerequisites';
 import { fieldsOf, fieldText, labelOf, valuesOf, type Entity, type FieldDef, type KindDef, type Lookup } from './schema';
 import {
-  axisMembers, groupsOf, readGrouping, readRule, readSteps, runSteps, isSource, wasTopicGrouping, RETIRED_STEP, retiredTopic,
+  axisMembersOf, groupsOf, readGrouping, readRule, readSteps, runSteps, isSource, wasTopicGrouping, RETIRED_STEP, retiredTopic,
   type Group, type Grouping, type RuleGroup, type SelectContext, type Step
 } from './selection';
 import { childrenOf, orderByPlace, parentsOf, placeOf } from './structure';
+import { isObject } from '../core/jsonKit';
 
 /**
  * 2026-10-24 — `outline` (Struktura): die Einträge mit dem, wohin ihre „Idź po odwołaniu"-Schritte führen, als ein lesbares Ganzes (`viewOutline`).
@@ -57,7 +58,7 @@ export const LIST_MODE_LABEL: Readonly<Record<ListMode, string>> = texts({
 });
 
 /** Zeilen und Spalten einer Macierz. */
-export interface MatrixDef {
+interface MatrixDef {
   readonly rows: Grouping;
   readonly cols: Grouping;
 }
@@ -90,7 +91,7 @@ export const isClassView = (data: unknown): boolean => isObject(data) && ((typeo
  * die Bänder teilen (`bands`, Anteile 0–1: `ring` höchstens, `due` und `known` mindestens, die Berge den Rest; fehlt
  * ein Anteil: 0,5 / 0,2 / 0,1).
  */
-export interface LandscapeDisplay {
+interface LandscapeDisplay {
   readonly budget: number;
   readonly bands?: Partial<Record<'ring' | 'due' | 'known', number>>;
   /**
@@ -201,8 +202,7 @@ function readRegionEdits(raw: unknown): LandscapeRegionEdits | null {
   return { ...(Object.keys(names).length > 0 ? { names } : {}), ...(Object.keys(moves).length > 0 ? { moves } : {}) };
 }
 
-export const LANDSCAPE_BUDGET = 60;
-export const LANDSCAPE_BANDS = { ring: 0.5, due: 0.2, known: 0.1 } as const;
+const LANDSCAPE_BUDGET = 60;
 
 export function readLandscape(raw: unknown): LandscapeDisplay | null {
   if (!isObject(raw)) return null;
@@ -245,13 +245,11 @@ export interface OutlineDisplay {
   readonly tie: string;
 }
 
-export function readOutlineDisplay(raw: unknown): OutlineDisplay | null {
+function readOutlineDisplay(raw: unknown): OutlineDisplay | null {
   if (!isObject(raw)) return null;
   const s = (v: unknown) => (typeof v === 'string' ? v : '');
   return { chip: s(raw.chip), ...(raw.order === 'text' || raw.order === 'tree' ? { order: raw.order } : {}), ...(s(raw.by) === '' ? {} : { by: s(raw.by) }), tie: s(raw.tie) };
 }
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Ein Widok aus seinem Dokument — auch aus der alten Gestalt (Art und Filter). */
 export function readView(raw: unknown): ViewDoc {
@@ -406,11 +404,11 @@ function knowingValue(lib: ViewLib, e: Entity, key: string): { n: number; text: 
     if (g === undefined) return { n: 0, text: '' };
     const k = itemKnowness(g, e.id);
     const asked = (g.testing.get(e.id) ?? []).some((t) => g.states.has(t.key));
-    return { n: k, text: !asked && k === 0 ? (g.testing.has(e.id) ? 'jeszcze nie' : '') : `${Math.round(shareOf(k) * 100)} %${k >= KNOWN ? ' · umiem' : ''}` };
+    return { n: k, text: !asked && k === 0 ? (g.testing.has(e.id) ? t('cogitaData.view.notYet') : '') : `${Math.round(shareOf(k) * 100)} %${k >= KNOWN ? ` · ${t('cogitaData.view.known')}` : ''}` };
   }
   if (key === '#due') {
     const due = g === undefined ? null : itemDue(g, e.id);
-    return due === null ? { n: Number.MAX_SAFE_INTEGER, text: '' } : { n: due, text: new Date(due).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' }) };
+    return due === null ? { n: Number.MAX_SAFE_INTEGER, text: '' } : { n: due, text: fmtDate(new Date(due), { dateStyle: 'short', timeStyle: 'short' }) };
   }
   return null;
 }
@@ -458,7 +456,7 @@ export function viewGroups(lib: ViewLib, view: ViewDoc, list: readonly Entity[])
   return groupsOf(lib.selectContext(), list.map((e) => e.id), view.group ?? { by: 'kind' });
 }
 
-export interface ViewColumn {
+interface ViewColumn {
   readonly key: string;
   readonly label: string;
 }
@@ -476,7 +474,7 @@ export function cellText(lib: ViewLib, e: Entity, key: string, tex = false): str
     const ctx = lib.selectContext();
     const kind = key.slice(AXIS_COLUMN.length);
     const values = new Set(lib.material(kind).map((v) => v.id));
-    return axisMembers(ctx, e, { kind, via: [] }, values).map((id) => { const v = ctx.entity(id); return v === undefined ? '' : labelOf(v, lib.look, 0, false, tex); }).filter(Boolean).join(', ');
+    return axisMembersOf(ctx, { kind, via: [] }, values)(e).map((id) => { const v = ctx.entity(id); return v === undefined ? '' : labelOf(v, lib.look, 0, false, tex); }).filter(Boolean).join(', ');
   }
   const f = fieldsOf(e, lib.look).find((x) => x.key === key);
   return f === undefined ? '' : fieldText(e, f, lib.look, 0, false, tex);

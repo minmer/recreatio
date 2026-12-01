@@ -38,7 +38,7 @@ export interface NestTree {
 }
 
 /** Was eine Baza dafür hergibt (ein kleiner Ausschnitt von \`CogitaLibrary\`). */
-export interface NestSource {
+interface NestSource {
   entity(id: string): { readonly id: string; readonly kinds: readonly string[]; readonly data: Readonly<Record<string, unknown>> } | undefined;
   kind(id: string): { readonly fields: readonly { readonly key: string; readonly type?: string; readonly structure?: string }[] } | undefined;
   label(e: { readonly id: string; readonly kinds: readonly string[]; readonly data: Readonly<Record<string, unknown>> }): string;

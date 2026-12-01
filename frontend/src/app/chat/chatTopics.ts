@@ -16,7 +16,7 @@ import type { SealedField } from '../calendar/calendar';
 import { call, WorkspaceError } from '../core/session';
 import { t } from '../core/i18n';
 
-export interface TopicRow {
+interface TopicRow {
   readonly topicId: string;
   readonly titleSealed: string;
   readonly epoch: number;
@@ -42,7 +42,7 @@ export const loadTopics = (endpoint: string): Promise<{ topics: readonly TopicRo
 export async function openTopics(keys: ReadonlyMap<number, Uint8Array>, rows: readonly TopicRow[]): Promise<Topic[]> {
   const out: Topic[] = [];
   for (const row of rows) {
-    let title = 'Temat';
+    let title = t('chat.topic.untitled');
     const key = keys.get(row.epoch);
     if (key !== undefined) {
       try { title = await openText(key, topicAad(row.topicId), fromBase64Url(row.titleSealed)); } catch { /* bleibt „Temat" */ }
@@ -127,7 +127,7 @@ const itemTitleAad = (itemId: string) => aad('calendar', 'item', itemId, Field.C
  */
 export async function openLinked(ring: Ring, rows: readonly LinkedItem[]): Promise<(LinkedItem & { readonly title: string })[]> {
   return Promise.all(rows.map(async (row) => {
-    let title = row.titlePublic ?? 'Termin';
+    let title = row.titlePublic ?? t('chat.linked.untitled');
     const sealed = row.fields.find((f) => f.field === 'title');
     if (sealed !== undefined) {
       try {

@@ -38,12 +38,12 @@ const DURATIONS: readonly number[] = [15, 20, 30, 40, 45, 60, 90, 120, 180, 240]
 
 type BookingMode = 'none' | 'all' | 'marked';
 
-export function CalendarSettings({ me, areas, calendar, calendars = [], onClose, onSaved }: {
+export function CalendarSettings({ me, areas, calendar, calendars, onClose, onSaved }: {
   me: Me;
   areas: readonly AreaRow[];
   /** 0132 — die Kalender, in denen ich schreibe (für „Zastosuj…" eines Plans). */
-  calendars?: readonly CalendarRow[];
-  /** Ein bestehender — oder \`null\` für einen neuen. */
+  calendars: readonly CalendarRow[];
+  /** Ein bestehender — oder `null` für einen neuen. */
   calendar: CalendarRow | null;
   onClose: () => void;
   onSaved: (calendarId: string) => void;
@@ -250,4 +250,3 @@ export function CalendarSettings({ me, areas, calendar, calendars = [], onClose,
   );
 }
 
-export default CalendarSettings;

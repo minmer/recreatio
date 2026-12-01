@@ -367,7 +367,8 @@
       "few": "{count} poz.",
       "many": "{count} poz.",
       "other": "{count} poz."
-    }
+    },
+    "entry": "Wpis"
   },
   "question": {
     "label": {
@@ -754,7 +755,6 @@
     "editsNeedAccept": "Zmiany w tym, co już jest, zapisują się dopiero po przyjęciu — każdą można też poprawić.",
     "allOrNothing": "Wszystko zapisze się w jednym zapisie — albo nic.",
     "blocked": "Tak zaznaczone nie zapisze się — wskazywałoby na coś, czego nie będzie:",
-    "more": "… i {count} innych",
     "edits": "Zmiany w tym, co już jest",
     "editsHead": "Zmiany w tym, co już jest ({count})",
     "acceptAll": "Przyjmij wszystkie",
@@ -833,7 +833,8 @@
     "moreErrors": "{name}: i {count} innych błędów w wyrażeniach.",
     "notSolved": "{name}: rozwiązanie (\"solution\") nie osiąga celu — policzone do końca z tymi wartościami cel nie jest spełniony; uczący się po złej odpowiedzi zobaczy złe rozwiązanie.",
     "goalReached": "cel rysunku osiągnięty",
-    "more": "… ({count} więcej)"
+    "more": "… ({count} więcej)",
+    "emptyDrawing": "rysunek jest pusty albo nie jest poprawnym JSON z \"elements\" — karta nie powstanie"
   },
   "json": {
     "courseSummary": "Kurs jako JSON — eksport i import",
@@ -1155,7 +1156,8 @@
     "noAxisValue": "bez wartości na tej osi",
     "noKind": "bez rodzaju",
     "noValue": "bez wartości",
-    "refUnavailable": "[odwołanie niedostępne]"
+    "refUnavailable": "[odwołanie niedostępne]",
+    "noCollection": "Nie ma takiego zbioru."
   },
   "step": {
     "sourceAll": {
@@ -1219,7 +1221,10 @@
     "noKind": "Ten widok nie ma jednego rodzaju — wybierz rodzaj w „Wybór i grupy\".",
     "noScriptorium": "Ta baza nie korzysta z żadnego skryptorium — dodaj je w Ustawieniach (Źródła).",
     "noLibrary": "Ta baza nie korzysta z żadnej biblioteki — dodaj ją w Ustawieniach (Źródła).",
-    "newText": "Nowy tekst"
+    "newText": "Nowy tekst",
+    "notYet": "jeszcze nie",
+    "known": "umiem",
+    "noText": "Nie ma takiego tekstu w skryptoriach tej bazy."
   },
   "visibility": {
     "wholeBase": "całą bazę: wpisy, pytania razem z odpowiedziami, szkice, powtórki i przebiegi",
@@ -1254,7 +1259,10 @@
     "point": "punkt",
     "drawingGoal": "cel rysunku",
     "noCardIn": "W {failed} z {tries} prób nie powstała żadna karta — warunki (\"require\") niespełnione albo brak odpowiedzi.",
-    "templateNoCard": "Szablon nie dał żadnej karty — czy jakiś wpis ma jego rodzaj?"
+    "templateNoCard": "Szablon nie dał żadnej karty — czy jakiś wpis ma jego rodzaj?",
+    "notJson": "To nie jest poprawny JSON: {error}",
+    "notCourse": "Oczekiwany jest dokument bazy wiedzy — obiekt {\"format\": \"recreatio.cogita.course\", …}.",
+    "question": "Pytanie"
   },
   "anchor": {
     "chooseWork": "Wybierz dzieło.",
@@ -1292,7 +1300,9 @@
     "fromSource": "To pochodzi z „{name}\" — zmień to tam.",
     "fixingRefs": "Poprawianie odwołań… ({count})",
     "notSaved": "Nie zapisano {count} wpisów: {error}",
-    "removing": "Usuwanie wpisów… {n} z {total}"
+    "removing": "Usuwanie wpisów… {n} z {total}",
+    "oldKindChange": "Rodzaj (zmiana wbudowanego): {label}",
+    "thisBase": "ta baza wiedzy"
   },
   "files": {
     "tooBig": "Plik może mieć najwyżej {mb} MB."

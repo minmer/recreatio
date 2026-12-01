@@ -32,13 +32,13 @@ import type { Layer } from './slideLook';
 import type { Transition } from './slides';
 
 /** Was ein anderer Slajd von diesem bedeckt: oben und unten in px, rechts in Prozent seiner Breite — in seinen eigenen, ungeschrumpften Massen. */
-export interface Cut {
+interface Cut {
   readonly top: number;
   readonly bottom: number;
   readonly right: number;
 }
 
-export interface Sheet {
+interface Sheet {
   readonly motion: Motion;
   /** Die Stelle der Bahn, an der er steht — festgehalten, sonst die Bahn selbst. */
   readonly pinned: number;
@@ -144,7 +144,7 @@ export function sheetsAt(
  *   below        Rand unten: ein hoher Slajd, den das Kommen verkleinert (Przybliżenie), zeigt mehr von unten
  * </code>
  */
-export interface LayerRoom {
+interface LayerRoom {
   readonly entryPinned: boolean;
   readonly exitPinned: boolean;
   readonly above: number;

@@ -43,7 +43,7 @@ export interface Thresholds {
 
 export const DEFAULT_THRESHOLDS: Thresholds = { high: 0.7, low: 0.3 };
 
-export type Advice = 'move-on' | 'discuss' | 'back';
+type Advice = 'move-on' | 'discuss' | 'back';
 
 /** Die Schwellen gelesen (0–1, low ≤ high); Unlesbares fällt auf 70 % / 30 % zurück. */
 export function readThresholds(raw: unknown): Thresholds {
@@ -62,7 +62,7 @@ export function adviceOf(share: number, th: Thresholds = DEFAULT_THRESHOLDS): Ad
 }
 
 /** Die letzte Stimme je Teilnehmer, in der Reihenfolge der ersten Stimme. */
-export function lastVotes(votes: readonly Vote[]): Vote[] {
+function lastVotes(votes: readonly Vote[]): Vote[] {
   const order: string[] = [];
   const last = new Map<string, Vote>();
   for (const v of [...votes].sort((a, b) => a.at - b.at)) {
@@ -83,7 +83,7 @@ export interface Bar {
   readonly tag?: string;
 }
 
-export interface Tally {
+interface Tally {
   /** Wie viele Teilnehmer gestimmt haben (je einer, die letzte Stimme). */
   readonly votes: number;
   readonly correct: number;
@@ -188,7 +188,7 @@ export function classAnswer(card: Card, votes: readonly Vote[]): { readonly give
   return { given: pick!.given, correct: majority };
 }
 
-export interface PollTally {
+interface PollTally {
   readonly votes: number;
   readonly counts: readonly number[];
   /** Die Möglichkeit mit den meisten Stimmen (bei Gleichstand die erste) — `null` ohne Stimmen. */
@@ -252,7 +252,7 @@ export function sortAssignments<T extends { readonly state: AssignState; readonl
 /** Wer die Verteilung sieht: nur der Leiter, die Klasse nach dem Schliessen (Standard), oder die Klasse schon live. */
 export type ShowVotes = 'never' | 'after' | 'live';
 
-export const readShowVotes = (v: unknown): ShowVotes => (v === 'never' || v === 'live' ? v : 'after');
+const readShowVotes = (v: unknown): ShowVotes => (v === 'never' || v === 'live' ? v : 'after');
 
 /** Eine Erzählung der Stunde: ihr Ablauf und, wenn nicht am Anfang, wo sie beginnt (ein Schritt, an einer Wahl ihr Ausgang). */
 export interface LessonFlowPart {
@@ -311,7 +311,7 @@ export function readLessonConfig(raw: unknown): LessonConfig | null {
 }
 
 /** Die Einstellung einer Zadanie gelesen. */
-export interface AssignConfig {
+interface AssignConfig {
   readonly title: string;
   readonly target: AssignTarget;
   /** Der Name des Ziels, wie der Leiter ihn sah (die Karte nennt es neu, wenn sie es kennt). */

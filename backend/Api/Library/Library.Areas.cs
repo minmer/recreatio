@@ -44,9 +44,9 @@ public static partial class Library
     }
 
     /// <summary>Ob 0122 schon da ist (die Spalte <c>area_rule_at</c>).</summary>
-    internal static async Task<bool> HasAreaRuleAsync(SqlConnection connection, CancellationToken ct, SqlTransaction? tx = null)
+    internal static async Task<bool> HasAreaRuleAsync(SqlConnection connection, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT CASE WHEN COL_LENGTH('app.library', 'area_rule_at') IS NULL THEN 0 ELSE 1 END;", connection, tx);
+        await using var cmd = new SqlCommand("SELECT CASE WHEN COL_LENGTH('app.library', 'area_rule_at') IS NULL THEN 0 ELSE 1 END;", connection);
         return (int)(await cmd.ExecuteScalarAsync(ct) ?? 0) == 1;
     }
 
@@ -87,9 +87,9 @@ public static partial class Library
     }
 
     /// <summary>Was eine Bibliothek ist (<c>books</c>, <c>knowledge</c>) — <c>null</c>: keine.</summary>
-    private static async Task<string?> KindOfLibraryAsync(SqlConnection connection, Guid id, CancellationToken ct, SqlTransaction? tx = null)
+    private static async Task<string?> KindOfLibraryAsync(SqlConnection connection, Guid id, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT kind FROM app.library WHERE id = @id;", connection, tx);
+        await using var cmd = new SqlCommand("SELECT kind FROM app.library WHERE id = @id;", connection);
         cmd.Parameters.AddWithValue("@id", id);
         return await cmd.ExecuteScalarAsync(ct) as string;
     }
@@ -250,7 +250,7 @@ public static partial class Library
     private static async Task WhereAsync(HttpContext ctx, Db db, string? ids)
     {
         var wanted = ParseIds(ids);
-        if (wanted is null) { await Fail(ctx, StatusCodes.Status400BadRequest, $"Od jednej do {MaxWhere} kennung."); return; }
+        if (wanted is null) { await Fail(ctx, StatusCodes.Status400BadRequest, $"Od jednego do {MaxWhere} identyfikatorów."); return; }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var caller = await Callers.OfAsync(ctx, db, connection);

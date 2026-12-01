@@ -80,20 +80,6 @@
     "dots": "Punkte",
     "none": "Ohne Leiste"
   },
-  "progress": {
-    "scene": "Innere der Szene — vom ersten bis zum letzten Schritt",
-    "enter": "Eintritt der Szene — Übergang von der vorigen",
-    "leave": "Austritt der Szene — Übergang zur nächsten"
-  },
-  "mask": {
-    "circle": "Kreis",
-    "ellipse": "Oval",
-    "inset": "Rechteck (von den Rändern eingerückt)"
-  },
-  "between": {
-    "glide": "Gleitet durch die Szenen dazwischen",
-    "leave": "Geht mit seiner Szene und kommt mit der nächsten wieder"
-  },
   "arrangement": {
     "ring": "Im Kreis",
     "row": "In einer Reihe",

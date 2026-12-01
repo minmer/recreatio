@@ -38,7 +38,7 @@ const TEXT_ESC: Readonly<Record<string, string>> = { '\\': '\\textbackslash{}', 
 const asText = (text: string): string => (text.trim() === '' ? '' : `\\text{${text.replace(/[\\{}$&#^_%~]/g, (c) => TEXT_ESC[c] ?? c)}}`);
 
 /** 2026-11-14 — der wirksame CSS-`zoom` eines Elements (im Vollbild der Weltkarte ≠ 1). */
-function zoomOf(el: Element | null): number {
+export function zoomOf(el: Element | null): number {
   const z = (el as (Element & { currentCSSZoom?: number }) | null)?.currentCSSZoom;
   return typeof z === 'number' && z > 0 ? z : 1;
 }
@@ -52,18 +52,18 @@ function tileTex(tile: string): string {
  * 2026-11-01 — WAS GEBAUT IST, gesetzt: `math` — alle Kacheln als EIN Wzór (so liest man „∃a∈A : ¬P(a)", nicht drei
  * Wzory nebeneinander); `text` — die Kacheln mit `join` verbunden, ihre Wzory einzeln gesetzt.
  */
-export function previewTex(tiles: readonly string[], preview: 'math' | 'text', join: string): string {
+function previewTex(tiles: readonly string[], preview: 'math' | 'text', join: string): string {
   if (preview === 'text') return tiles.join(join);
   const glue = join.trim() === '' ? (join === '' ? '' : ' ') : tileTex(join);
   return tiles.map(tileTex).join(glue);
 }
 
-export function BuildPreview({ tiles, preview, join, empty }: { tiles: readonly string[]; preview: 'math' | 'text'; join: string; empty?: string }) {
+export function BuildPreview({ tiles, preview, join }: { tiles: readonly string[]; preview: 'math' | 'text'; join: string }) {
   const t = useT();
   const shown = previewTex(tiles, preview, join);
   return (
     <div className="cg-build-preview" data-build-preview={shown} aria-label={t('cogitaLearnRun.build.preview')}>
-      {tiles.length === 0 ? <span className="cg-muted">{empty ?? t('cogitaLearnRun.build.empty')}</span>
+      {tiles.length === 0 ? <span className="cg-muted">{t('cogitaLearnRun.build.empty')}</span>
         : preview === 'math' ? <Tex tex={shown} display /> : <TexText text={shown} />}
     </div>
   );

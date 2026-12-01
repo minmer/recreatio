@@ -284,4 +284,3 @@ export function VirtualAreasSettings({ partId, ring, person }: {
   );
 }
 
-export default VirtualAreasSettings;

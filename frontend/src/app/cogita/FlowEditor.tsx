@@ -416,7 +416,7 @@ function PageWithFlow({ id, name, onSaid }: { id: string; name: string; onSaid: 
 }
 
 /** 2026-11-04 — was an der Ścieżka eines Ablaufs nicht stimmt (`flowCheck.ts`): Fehler zuerst, jeder Schritt beim Namen. */
-function FlowProblems({ flow, authored, label, others, resolve }: { flow: Flow; authored?: Graph; label: (id: string) => string; others: readonly Flow[]; resolve: (ref: string) => string | null }) {
+function FlowProblems({ flow, authored, label, others, resolve }: { flow: Flow; authored: Graph; label: (id: string) => string; others: readonly Flow[]; resolve: (ref: string) => string | null }) {
   const t = useT();
   /* 2026-11-04 (Prompt 13) — dazu die Abstecher: eine Erzählung, die es nicht gibt; ein Kreis A → B → A (beide beim Namen); zu tief. */
   const { lib } = useCtx();
@@ -431,7 +431,7 @@ function FlowProblems({ flow, authored, label, others, resolve }: { flow: Flow; 
   };
   /* 2026-11-20 — die Nachhilfe: Tags ohne Weg, Wege zu Tags, die es nicht gibt, kein Rückweg, mehr als zwei Versuche, Folien neben dem Thema. */
   const stepName = (id: string) => { const n = flow.graph.nodes.find((x) => x.id === id); const of = typeof n?.config.of === 'string' ? n.config.of : ''; return typeof n?.config.title === 'string' && n.config.title !== '' ? n.config.title : of !== '' ? label(of) : id; };
-  const adaptive = adaptiveProblems(authored ?? flow.graph, flow.graph, checkContext((id) => lib.entity(id)?.data ?? null, (id) => lib.entity(id)?.kinds.includes('question') === true))
+  const adaptive = adaptiveProblems(authored, flow.graph, checkContext((id) => lib.entity(id)?.data ?? null, (id) => lib.entity(id)?.kinds.includes('question') === true))
     .map((p) => ({ level: 'warning' as const, text: t(`cogitaData.adaptive.${p.key}`, { ...p.params, step: stepName(p.step), ...(p.params.slide === undefined ? {} : { slide: label(String(p.params.slide)) }) }) }));
   const list = [...flowProblems(flow, label), ...detourProblems(flow, others, resolve), ...mountainProblems(flow, mountain), ...adaptive];
   if (list.length === 0) return <p className="cg-muted" data-flow-problems="0">{t('cogitaEditFlow.editor.pathOk')}</p>;

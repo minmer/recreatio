@@ -26,7 +26,7 @@ import { LampRadio } from './native';
 import { SendKey } from './SendKey';
 import { transmit } from './transmit';
 
-export type AfterSave = 'list' | 'open' | 'stay';
+type AfterSave = 'list' | 'open' | 'stay';
 
 const HEX_SAMPLE = '0x1EFF0000…'; // i18n-ignore
 const numberOf = (text: string): number => (text.trim() === '' ? NaN : Number(text));

@@ -191,7 +191,7 @@ type RawRow = Omit<ModuleRow, 'name'> & { readonly name: string | null };
 type RawGroup = Omit<FormGroup, 'name'> & { readonly name?: string | null };
 
 /** 0097 — wie ein Formular heisst, das (noch) keinen lesbaren Namen hat: nach seiner Seite. */
-export const unnamedForm = (row: Pick<ModuleRow, 'pages'>): string =>
+const unnamedForm = (row: Pick<ModuleRow, 'pages'>): string =>
   row.pages.length > 0 ? `Formularz na /${row.pages[0]}` : 'Formularz bez nazwy';
 
 /**

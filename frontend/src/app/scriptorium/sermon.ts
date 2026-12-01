@@ -27,11 +27,11 @@ import {
   COVERAGE_STATES, ids, isSource, itemsOf, kindOf, num, ownTitle, POINT_KINDS, refTarget, str,
   type EntryData, type LibEntry, type Lookup
 } from '../library/libraryKinds';
-import { t } from '../core/i18n';
+import { fmtDate, t, type Lang } from '../core/i18n';
 import { texPlain } from '../core/tex';
 import { parseMarkup, plainText, type Inline } from '../library/libraryMarkup';
 
-export type PointKind = (typeof POINT_KINDS)[number]['value'];
+type PointKind = (typeof POINT_KINDS)[number]['value'];
 export type CoverageState = (typeof COVERAGE_STATES)[number]['value'];
 
 export interface PlanPoint {
@@ -53,6 +53,15 @@ const STATE_SET: ReadonlySet<string> = new Set(COVERAGE_STATES.map((s) => s.valu
 
 export const pointKindLabel = (kind: string): string => POINT_KINDS.find((k) => k.value === kind)?.label ?? t('scriptorium.sermon.pointKindDefault');
 export const stateLabel = (state: string): string => COVERAGE_STATES.find((s) => s.value === state)?.label ?? t('scriptorium.sermon.unmarked');
+
+/** Das Zeichen vor „powiedziane / krótko / pominięte" — im Formular und auf dem Plan dasselbe. */
+export const COVERAGE_SIGN: Readonly<Record<string, string>> = { said: '✓', short: '◐', skipped: '✕' };
+
+export function dateWords(iso: string, lang?: Lang): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (m === null) return iso;
+  return fmtDate(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])), { day: 'numeric', month: 'long', year: 'numeric' }, lang);
+}
 
 /* -- Der Plan --------------------------------------------------------------------------------- */
 
@@ -245,7 +254,7 @@ export function coverageIndex(coverage: readonly CoverageItem[]): Map<string, Co
   return new Map(coverage.map((item) => [item.point, item]));
 }
 
-export interface CoverageCounts {
+interface CoverageCounts {
   readonly points: number;
   readonly said: number;
   readonly short: number;
@@ -346,7 +355,7 @@ export function deliveriesOf(text: LibEntry, look: Lookup): LibEntry[] {
 }
 
 /** Die Texte eines Wygłoszenia, die es (noch) gibt. */
-export function textsOf(delivery: LibEntry, look: Lookup): LibEntry[] {
+function textsOf(delivery: LibEntry, look: Lookup): LibEntry[] {
   return ids(delivery.data, 'texts').map((id) => look.get(id)).filter((one): one is LibEntry => one !== undefined && one.kind === 'text');
 }
 

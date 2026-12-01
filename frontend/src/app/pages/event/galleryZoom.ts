@@ -11,7 +11,7 @@
 export type View = { scale: number; x: number; y: number };
 
 export const FIT: View = { scale: 1, x: 0, y: 0 };
-export const MAX_SCALE = 5;
+const MAX_SCALE = 5;
 
 /** Keeps a zoomed picture from being dragged off the screen entirely. */
 export function clampView(view: View, frame: { width: number; height: number }): View {

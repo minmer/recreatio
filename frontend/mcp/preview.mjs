@@ -613,6 +613,7 @@ export class Previewer {
           if (rows.length >= 14 || !wanted(change.label)) continue;
           const shots = [];
           const layerNotes = [];
+          const lastGrow = new Map();
           for (const f of fractions) {
             await page.call(async (at) => window.recreatioPreview.goShow(at), change.from + f * (change.to - change.from));
             await sleep(60);
@@ -626,7 +627,9 @@ export class Previewer {
                 return { space: room.dataset.space, n: el.dataset.plane, role: el.dataset.role, cover: el.classList.contains('is-cover'), k: Number(el.dataset.k ?? 1), l: r.left, t: r.top, r: r.right, b: r.bottom, op: Number(getComputedStyle(el).opacity) * Number(getComputedStyle(room).opacity), loaded: el.complete && el.naturalWidth > 0 };
               }));
               const texts = [...document.querySelectorAll('.pz-scene')].filter((el) => visible(el) && el.querySelector('.pz-content > *') !== null).map((el) => el.getAttribute('aria-label') ?? el.id);
-              return { vw, vh, planes, texts };
+              /* 2026-11-29 — das gemeinsame Wachsen jedes Raumes (move.grow) und seine Deckkraft. */
+              const rooms = [...document.querySelectorAll('.pz-spatial')].filter(visible).map((room) => ({ space: room.dataset.space, grow: Number(room.dataset.grow ?? 1), op: Number(getComputedStyle(room).opacity) }));
+              return { vw, vh, planes, texts, rooms };
             });
             const at = `${Math.round(f * 100)}%`;
             const notes = [];
@@ -638,7 +641,13 @@ export class Previewer {
             }
             if (probe.texts.length > 1) notes.push(`texts of two scenes at once: ${probe.texts.join(' + ')}`);
             const list = probe.planes.map((q) => `${q.space}.${q.n} ${q.role} ×${q.k.toFixed(2)}${q.op < 0.98 ? ` α${q.op.toFixed(2)}` : ''}`).join(', ');
-            if (list !== '' || notes.length > 0) layerNotes.push(`  - ${at}: ${list || '—'}${notes.length > 0 ? ` ⚠ ${notes.join('; ')}` : ''}`);
+            for (const r of probe.rooms) {
+              const was = lastGrow.get(r.space);
+              if (was !== undefined && Math.abs(r.grow - was) > 0.06) notes.push(`space ${r.space} group scale jumps ${was.toFixed(3)} → ${r.grow.toFixed(3)}`);
+              lastGrow.set(r.space, r.grow);
+            }
+            const rooms = probe.rooms.filter((r) => r.grow !== 1 || r.op < 0.98).map((r) => `space ${r.space} group ×${r.grow.toFixed(3)} α${r.op.toFixed(2)}`).join(', ');
+            if (list !== '' || notes.length > 0) layerNotes.push(`  - ${at}: ${list || '—'}${rooms !== '' ? ` | ${rooms}` : ''}${notes.length > 0 ? ` ⚠ ${notes.join('; ')}` : ''}`);
           }
           rows.push({ label: change.label, shots });
           if (layerNotes.length > 0) spaceLines.push(`- ${change.label} (space.plane role ×scale):`, ...layerNotes);

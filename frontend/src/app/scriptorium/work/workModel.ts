@@ -40,15 +40,19 @@ export interface ThreadNote {
   readonly done: boolean;
 }
 
-export interface NodeMark {
+interface NodeMark {
   readonly entry: string;
   readonly role: MarkRole;
+  /** Die Notiz an der Marke. Kein Code liest sie aus dem Modell — aber `mergeNodes` speichert die Marken des aufgelösten Knotens aus dem Modell zurück, und dabei darf sie nicht verloren gehen. */
   readonly note?: string;
 }
 
 export type MarkRole = 'intro' | 'def' | 'ex' | 'use' | 'recall';
 export const MARK_ORDER: readonly MarkRole[] = ['intro', 'def', 'ex', 'use', 'recall'];
 export const isMarkRole = (v: unknown): v is MarkRole => typeof v === 'string' && (MARK_ORDER as readonly string[]).includes(v);
+
+/** Eine Zahl aus einem Eingabefeld (Komma wie Punkt) — leer bleibt leer. */
+export const numberOr = (v: string): number | '' => (v.trim() === '' ? '' : Number(v.replace(',', '.')));
 
 export interface WorkNode {
   readonly id: string;
@@ -79,11 +83,11 @@ export interface WorkNode {
   readonly virtual: boolean;
 }
 
-export interface DimValue { readonly key: string; readonly name: string }
+interface DimValue { readonly key: string; readonly name: string }
 export interface Dimension { readonly key: string; readonly name: string; readonly ordered: boolean; readonly values: readonly DimValue[] }
 export interface WorkPath { readonly key: string; readonly name: string; readonly choose: Readonly<Record<string, string>> }
-export interface WorkLevel { readonly name: string; readonly latex: string }
-export interface WorkRole { readonly value: string; readonly label: string; readonly brings: 'new' | 'nothing' | 'any'; readonly own: boolean }
+interface WorkLevel { readonly name: string; readonly latex: string }
+interface WorkRole { readonly value: string; readonly label: string; readonly brings: 'new' | 'nothing' | 'any'; readonly own: boolean }
 
 export interface WorkModel {
   readonly project: LibEntry;
@@ -108,7 +112,6 @@ export interface WorkLook {
 
 /* -- Lesen ----------------------------------------------------------------------------------------- */
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const KEY_WORD = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
 
 function readMarks(data: EntryData): NodeMark[] {
@@ -117,17 +120,18 @@ function readMarks(data: EntryData): NodeMark[] {
     const entry = str(item, 'entry').trim();
     const role = str(item, 'role');
     if (entry === '') continue;
-    out.push({ entry, role: isMarkRole(role) ? role : 'use', ...(str(item, 'note').trim() === '' ? {} : { note: str(item, 'note').trim() }) });
+    const note = str(item, 'note').trim();
+    out.push({ entry, role: isMarkRole(role) ? role : 'use', ...(note === '' ? {} : { note }) });
   }
   return out;
 }
 
-export function readReview(data: EntryData): ReviewState {
+function readReview(data: EntryData): ReviewState {
   const v = str(data, 'review');
   return v === 'accepted' || v === 'revise' || v === 'remove' ? v : '';
 }
 
-export function readThread(data: EntryData): ThreadNote[] {
+function readThread(data: EntryData): ThreadNote[] {
   const out: ThreadNote[] = [];
   for (const item of itemsOf(data, 'thread')) {
     const id = str(item, 'id').trim();
@@ -147,7 +151,7 @@ export function readThread(data: EntryData): ThreadNote[] {
 /** Offene Notizen: noch nicht erledigt. */
 export const openNotes = (node: WorkNode): ThreadNote[] => node.thread.filter((n) => !n.done);
 
-export function readDimensions(data: EntryData): Dimension[] {
+function readDimensions(data: EntryData): Dimension[] {
   const out: Dimension[] = [];
   for (const item of itemsOf(data, 'dimensions')) {
     const key = str(item, 'key').trim();
@@ -163,7 +167,7 @@ export function readDimensions(data: EntryData): Dimension[] {
   return out;
 }
 
-export function readPaths(data: EntryData, dims: readonly Dimension[]): WorkPath[] {
+function readPaths(data: EntryData, dims: readonly Dimension[]): WorkPath[] {
   const out: WorkPath[] = [];
   for (const item of itemsOf(data, 'paths')) {
     const key = str(item, 'key').trim();
@@ -179,7 +183,7 @@ export function readPaths(data: EntryData, dims: readonly Dimension[]): WorkPath
   return out;
 }
 
-export function readRoles(data: EntryData): WorkRole[] {
+function readRoles(data: EntryData): WorkRole[] {
   const out: WorkRole[] = NODE_ROLES.map((r) => ({ value: r.value, get label() { return r.label; }, brings: r.brings, own: false }));
   for (const item of itemsOf(data, 'roles')) {
     const value = str(item, 'value').trim();
@@ -197,20 +201,22 @@ const LATEX_DEFAULT: Readonly<Record<string, readonly string[]>> = {
   handout: ['section', 'subsection', 'subsubsection', 'paragraph']
 };
 
-export function readLevels(data: EntryData): WorkLevel[] {
-  const cls = str(data, 'latexClass') || 'book';
-  const defaults = LATEX_DEFAULT[cls] ?? LATEX_DEFAULT.book;
-  return itemsOf(data, 'levels').map((item, i) => ({ name: str(item, 'name').trim(), latex: str(item, 'latex') || defaults[Math.min(i, defaults.length - 1)] }));
+/** Wie die Ebene `depth` gedruckt wird, solange das Projekt nichts anderes sagt (nach der Klasse). */
+function defaultLatex(data: EntryData, depth: number): string {
+  const defaults = LATEX_DEFAULT[str(data, 'latexClass') || 'book'] ?? LATEX_DEFAULT.book;
+  return defaults[Math.min(depth, defaults.length - 1)];
+}
+
+function readLevels(data: EntryData): WorkLevel[] {
+  return itemsOf(data, 'levels').map((item, i) => ({ name: str(item, 'name').trim(), latex: str(item, 'latex') || defaultLatex(data, i) }));
 }
 
 /** Der Name der Ebene `depth` (oder leer) und wie sie gedruckt wird. */
 export function levelOf(model: WorkModel, depth: number): WorkLevel {
-  const cls = str(model.project.data, 'latexClass') || 'book';
-  const defaults = LATEX_DEFAULT[cls] ?? LATEX_DEFAULT.book;
-  return model.levels[depth] ?? { name: '', latex: defaults[Math.min(depth, defaults.length - 1)] };
+  return model.levels[depth] ?? { name: '', latex: defaultLatex(model.project.data, depth) };
 }
 
-export function readNode(entry: LibEntry, depth = 0, children: readonly WorkNode[] = []): WorkNode {
+function readNode(entry: LibEntry, depth = 0, children: readonly WorkNode[] = []): WorkNode {
   const d = entry.data;
   const skip = itemsOf(d, 'skip').map((s) => ({ value: str(s, 'value').trim(), note: str(s, 'note').trim() })).filter((s) => s.value !== '');
   return {
@@ -243,7 +249,7 @@ export function readNode(entry: LibEntry, depth = 0, children: readonly WorkNode
 }
 
 /** Die Knoten eines Projekts aus den Einträgen. */
-export const nodesOf = (project: LibEntry, look: WorkLook): LibEntry[] =>
+const nodesOf = (project: LibEntry, look: WorkLook): LibEntry[] =>
   look.all().filter((e) => e.kind === 'node' && ids(e.data, 'project').includes(project.id));
 
 /**
@@ -371,7 +377,7 @@ export function chosenValue(model: WorkModel, path: WorkPath, dim: string): stri
 }
 
 /** Liegt dieses Kind eines geteilten Knotens auf dem Weg? Kern (leer) immer, sonst nur der gewählte Wert. */
-export function childOnPath(model: WorkModel, path: WorkPath, parent: WorkNode, child: WorkNode): boolean {
+function childOnPath(model: WorkModel, path: WorkPath, parent: WorkNode, child: WorkNode): boolean {
   if (parent.split === '' || child.variant === '') return true;
   return child.variant === chosenValue(model, path, parent.split);
 }
@@ -443,7 +449,7 @@ export const roleOf = (model: WorkModel, value: string): WorkRole | undefined =>
 /* -- Wörter und Ziele -------------------------------------------------------------------------------- */
 
 /** Gesprochen: etwa 130 Wörter in der Minute (ein Fünf-Minuten-Kazanie hat ~650). */
-export const WORDS_PER_MINUTE = 130;
+const WORDS_PER_MINUTE = 130;
 
 /** Das Ziel in Wörtern: eigenes, sonst aus Minuten. */
 export function targetOf(node: WorkNode): number | null {
@@ -458,16 +464,9 @@ export function wordsOf(node: WorkNode, look: WorkLook): number {
   return text === undefined || text.kind !== 'text' ? 0 : wordCount(str(text.data, 'body'));
 }
 
-/** Die Wörter eines Teilbaums entlang eines Weges. */
-export function wordsBelow(model: WorkModel, path: WorkPath, node: WorkNode, look: WorkLook): number {
-  let sum = wordsOf(node, look);
-  for (const c of node.children) if (childOnPath(model, path, node, c)) sum += wordsBelow(model, path, c, look);
-  return sum;
-}
-
 /* -- Wie weit das Konzept ist ------------------------------------------------------------------------ */
 
-export interface LevelProgress {
+interface LevelProgress {
   readonly depth: number;
   readonly name: string;
   readonly nodes: number;
@@ -504,7 +503,7 @@ export function progressOf(model: WorkModel, look: WorkLook): LevelProgress[] {
 
 /* -- Die Tabelle der Dimensionen --------------------------------------------------------------------- */
 
-export interface Cell {
+interface Cell {
   /** Die Knoten, die nur für diesen Wert stehen (unter einer Teilung nach der Dimension). */
   readonly specific: readonly WorkNode[];
   /** Absichtlich nicht nötig (`skip`), mit Notiz. */
@@ -513,7 +512,7 @@ export interface Cell {
   readonly gap: boolean;
 }
 
-export interface TableRow {
+interface TableRow {
   readonly node: WorkNode | null;
   /** Bei Zeilen nach einer Dimension: ihr Wert. */
   readonly value?: DimValue;
@@ -524,7 +523,7 @@ export interface TableRow {
   readonly cells: Readonly<Record<string, Cell>>;
 }
 
-export interface TableSpec {
+interface TableSpec {
   /** Zeilen: die Knoten einer Ebene des Baums (`level`) — oder die Werte einer Dimension (`rows`). */
   readonly level?: number;
   readonly rows?: string;
@@ -690,6 +689,3 @@ export function patchNode(entry: LibEntry, patch: EntryData): SaveInput {
   }
   return { id: entry.id, kind: entry.kind, ...(entry.key === undefined ? {} : { key: entry.key }), data };
 }
-
-/** Ein Wert, der ein Objekt aus Feldern ist — für die Editoren der Dimensionen und Wege. */
-export const asRecord = (v: unknown): Record<string, unknown> => (isObject(v) ? v : {});

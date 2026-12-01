@@ -24,7 +24,7 @@ import { QuoteBody } from './markupView';
 import { TextJump } from './SourceJump';
 
 /** Ein Zitat mit Herkunft — in der Sammlung, in der Bibliothek. (2026-10-23: Komentarze über ein Zitat stehen in Nauka; „Powiązania" nennt sie.) */
-export function QuoteFigure({ entry, look }: { entry: LibEntry; look: Lookup; full?: boolean }) {
+export function QuoteFigure({ entry, look }: { entry: LibEntry; look: Lookup }) {
   const d = entry.data;
   return (
     <figure className="lib-quote">

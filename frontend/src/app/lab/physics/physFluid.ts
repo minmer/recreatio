@@ -25,7 +25,7 @@
 import { LIQUIDS, P_ATM, jetSpeed, type Liquid } from '../fluid';
 import type { Body } from './physBody';
 
-export interface Layer {
+interface Layer {
   readonly liquid: Liquid;
   /** Wie viel (Querschnitt, m²). */
   amount: number;
@@ -33,7 +33,7 @@ export interface Layer {
   top: number;
 }
 
-export interface Hole {
+interface Hole {
   readonly side: 'left' | 'right' | 'bottom';
   /** Höhe über dem Boden (Seitenwand) oder Abstand von der linken Wand (Boden). */
   readonly at: number;

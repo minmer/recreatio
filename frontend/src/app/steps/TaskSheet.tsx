@@ -18,12 +18,13 @@
 import { useMemo, useState } from 'react';
 
 import {
-  attendanceOn, chipText, datesOf, hoursOf, isoDay, planText, PRESENCE_THEY, presenceOn
+  attendanceOn, chipText, datesOf, hoursOf, planText, PRESENCE_THEY, presenceOn
 } from './candidateTasks';
 import type { DeskRow } from '../forms/entryDesk';
 import { WorkspaceError } from '../core/session';
 import { answerPresenceAsOffice, type OpenStep, type PresenceAnswer, type PresenceChange } from './steps';
 import { useT } from '../core/i18n';
+import { keyOf } from '../core/dayMath';
 
 export function TaskSheets({ steps, rows, onChanged }: {
   steps: readonly OpenStep[];
@@ -49,7 +50,7 @@ function TaskSheet({ step, rows, onChanged }: { step: OpenStep; rows: readonly D
   const t = useT();
   const plan = step.task!;
   const dates = datesOf(plan);
-  const today = isoDay(new Date());
+  const today = keyOf(new Date());
   const [day, setDay] = useState<string | null>(() => (dates.find((d) => d.day >= today) ?? dates[dates.length - 1])?.day ?? null);
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);

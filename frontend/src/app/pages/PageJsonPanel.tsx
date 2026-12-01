@@ -21,22 +21,18 @@ import { loadMenu } from './menu';
 import { loadModules } from '../modules/module';
 import { QuestionOptions } from '../modules/ModuleJson';
 import { type DraftPart } from './page';
-import { configFromJson, DEFAULT_IMPORT, documentKind, exportPage, legacyPagesOf, PART_FORMAT, replacing, type ImportOptions, type PageNow } from './pageJson';
+import { configFromJson, DEFAULT_IMPORT, documentKind, exportPage, PART_FORMAT, replacing, type ImportOptions, type PageNow } from './pageJson';
 import { AppointmentOptions } from '../calendar/AppointmentOptions';
 import { PAGE_JSON, partFormat } from './pageJsonText';
 import { keepOwn } from './part';
 import { partOf } from './parts/registry';
 import { asRecord, asText } from './event/kit';
 import { t, useT } from '../core/i18n';
-import { ImageNeeds, type ImageChoice } from './ImageNeeds';
+import { ImageNeeds, type ImageChoice, dropPreviews } from './ImageNeeds';
 import { readImageNeeds, type NeedsPlan } from './pageImageNeeds';
 import { planShownPage, runPageImport } from './pageImportRun';
 import { type Who } from '../core/session';
-
-/** 2026-10-24 — die Vorschaubilder vom Gerät freigeben: sie halten die Datei im Speicher. */
-function dropPreviews(choices: readonly ImageChoice[]): void {
-  for (const one of choices) if (one.from === 'device' && one.preview !== null) URL.revokeObjectURL(one.preview);
-}
+import { legacyPages } from './slides/SlidesImport';
 
 /** 2026-10-24 — eine Zeile zum Plan: wie viele Dateien das Dokument erbittet und wie viele schon da sind. */
 function needsLine(needs: NeedsPlan, chosen: Readonly<Record<string, ImageChoice>>): string {
@@ -166,7 +162,7 @@ export function PageJson({ now, who, unsaved, onDone }: {
           const module = asText(one.module);
           return module !== '' && !now.parts.some((p) => p.id === asText(one.id) || (p.moduleId ?? p.id) === module);
         });
-        const pages = kind === 'legacy' ? legacyPagesOf(doc) : [];
+        const pages = kind === 'legacy' ? legacyPages(doc) : [];
         return (
           <div className="wk-json-options">
             {/* 2026-10-24 — die Dateien, um die das Dokument bittet: vor dem Import hinzufügen. */}

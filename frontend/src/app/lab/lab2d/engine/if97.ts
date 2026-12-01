@@ -19,10 +19,10 @@ const n = sat.if97.n;
 const N1 = n[0], N2 = n[1], N3 = n[2], N4 = n[3], N5 = n[4], N6 = n[5], N7 = n[6], N8 = n[7], N9 = n[8], N10 = n[9];
 
 /** Kritische Temperatur (K) und Dichte (kg/m³) — IAPWS SR1-86. */
-export const T_CRIT = sat.Tc.v;
-export const RHO_CRIT = sat.rhoc.v;
+const T_CRIT = sat.Tc.v;
+const RHO_CRIT = sat.rhoc.v;
 /** Gültigkeitsbereich von Region 4 (K): Tripelpunkt-nah bis kritisch. */
-export const T_MIN = 273.15;
+const T_MIN = 273.15;
 
 const C = sat.vapourDensity.c;
 const B = sat.liquidDensity.b;
@@ -48,12 +48,6 @@ export function tSat(p: number): number {
   const d = (2 * g) / (-f - Math.sqrt(f * f - 4 * e * g));
   const s = N10 + d;
   return (s - Math.sqrt(s * s - 4 * (N9 + N10 * d))) / 2;
-}
-
-/** dT_sat/dp (K/Pa) bei p, als zentraler Differenzenquotient (für Anzeigen und die Kalibrierung der Kavitäten). */
-export function dTsatDp(p: number): number {
-  const h = Math.max(1, p * 1e-4);
-  return (tSat(p + h) - tSat(p - h)) / (2 * h);
 }
 
 /** Dichte des gesättigten Dampfes ρ''(T) (kg/m³) — SR1-86 Gl. 2.5. */
@@ -110,10 +104,3 @@ export function rhoVapourSatFast(T: number): number {
   return RV_TAB[i] + (x - i) * (RV_TAB[i + 1] - RV_TAB[i]);
 }
 
-/** dp_sat/dT (Pa/K) aus der Tafel. */
-export function dPsatDT(T: number): number {
-  const x = (T - TAB_LO) / TAB_STEP;
-  if (!(x >= 0) || x >= TAB_N - 1) return (pSat(T + 0.01) - pSat(T - 0.01)) / 0.02;
-  const i = x | 0;
-  return (P_TAB[i + 1] - P_TAB[i]) / TAB_STEP;
-}

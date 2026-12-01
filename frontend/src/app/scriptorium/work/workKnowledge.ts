@@ -23,7 +23,6 @@ export interface WorkEntity {
   readonly label: string;
   /** Der Name seines Rodzaj (Osoba, Miejsce, Termin …). */
   readonly kind: string;
-  readonly kindId: string;
   /** Die Baza, in der er liegt. */
   readonly base?: string;
   readonly forms: readonly string[];
@@ -51,7 +50,7 @@ export interface WorkKnowledge {
   phasesOf(id: string): readonly WorkEntity[];
 }
 
-export const WORK_FIELD_ROLES = ['forms', 'forbidden', 'preferred', 'definition', 'usage', 'phaseOf', 'validFrom', 'validUntil', 'storyFrom', 'storyUntil'] as const;
+const WORK_FIELD_ROLES = ['forms', 'forbidden', 'preferred', 'definition', 'usage', 'phaseOf', 'validFrom', 'validUntil', 'storyFrom', 'storyUntil'] as const;
 
 /** Eine Sicht aus einer Liste — für Prüfungen ohne Cogita (die Prüfskripte, die Abschrift). */
 export function knowledgeOf(list: readonly WorkEntity[]): WorkKnowledge {
@@ -93,7 +92,7 @@ function refs(entity: Entity, field: FieldDef): string[] {
 }
 
 /** Ein Eintrag als Teil des Wissens eines Werks. */
-export function workEntityOf(entity: Entity, look: Lookup, base?: string): WorkEntity {
+function workEntityOf(entity: Entity, look: Lookup, base?: string): WorkEntity {
   const fields = fieldsOf(entity, look);
   const byRole = (role: string) => fields.find((f) => (f.role ?? f.key) === role) ?? fields.find((f) => f.key === role);
   const kindId = entity.kinds[0] ?? '';
@@ -113,7 +112,6 @@ export function workEntityOf(entity: Entity, look: Lookup, base?: string): WorkE
     id: entity.id,
     label: labelOf(entity, look),
     kind: look.kind(kindId)?.name ?? kindId,
-    kindId,
     ...(base === undefined ? {} : { base }),
     forms: words(entity, byRole('forms')),
     forbidden: words(entity, byRole('forbidden')),

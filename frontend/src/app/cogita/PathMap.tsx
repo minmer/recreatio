@@ -23,7 +23,6 @@ import { createPortal } from 'react-dom';
 import { texPlain } from '../core/tex';
 import { TexText } from '../ui/tex/Tex';
 import { words as wordsIn, type Words } from './lang';
-import { texts } from '../core/i18n';
 import type { PartKind, PathMarks, PathModel, PathState } from './pathLayout';
 import './pathMap.css';
 
@@ -74,7 +73,7 @@ export interface PathBranch {
   readonly sub?: readonly { readonly id: string; readonly name: string; readonly state: PathBranch['state'] }[];
 }
 
-export interface PathMapProps {
+interface PathMapProps {
   /** 2026-11-05 (Prompt 23, B) — je Abstecher, was sein Zweig zeigt (ohne: ein schlichter Zweig). */
   readonly branches?: (id: string) => PathBranch | null;
   /** 2026-11-05 (Prompt 23, B6) — im Abstecher: der Knoten, zu dem der Lernende zurückkehrt („tu wrócisz"). */
@@ -103,8 +102,6 @@ export interface PathMapProps {
   readonly noun?: 'parts' | 'topics';
   /** 2026-11-04 (Prompt 11) — was nach dem Ende kommt (eine Reihe über ihm). */
   readonly next?: readonly PathNext[];
-  /** 2026-11-04 (Prompt 11) — Knöpfe des Gastgebers im Kopf (breiter / schmaler neben einer Erzählung). */
-  readonly tools?: ReactNode;
   /** 2026-11-10 — schon im Vollbild (der Plan einer Erzählung): kein eigener Knopf „Vollbild". */
   readonly noWhole?: boolean;
 }
@@ -138,12 +135,10 @@ function kindIcon(kind: PartKind | 'auto' | 'map' | undefined, r: number): strin
 /** Was jede Karte zuletzt zeigte (gelernt, leuchtend) — für das Aufleuchten nach der Rückkehr. */
 const SEEN = new Map<string, { readonly lit: ReadonlySet<string>; readonly done: ReadonlySet<string>; readonly glow?: { readonly lit: ReadonlySet<string>; readonly done: ReadonlySet<string>; readonly until: number } }>();
 
-export const PATH_STATE_WORDS: Readonly<Record<PathState, string>> = texts({ done: 'cogitaLearn.words.done', available: 'cogitaLearn.words.open', locked: 'cogitaLearn.words.locked' });
-
 /** Eine Seite des Fensters über einem Knoten (eine Kennung der Karte oder ein Knoten der Reihe danach). */
 const NEXT = 'next:';
 
-export function PathMap({ model, marks, highlight = null, actions, onPick, name, detail, size = 'full', title: titleIn, collapsible = false, open: openIn, onOpen, words: wordsGiven, noun = 'parts', next, tools, branches, returnAt = null, noWhole = false }: PathMapProps) {
+export function PathMap({ model, marks, highlight = null, actions, onPick, name, detail, size = 'full', title: titleIn, collapsible = false, open: openIn, onOpen, words: wordsGiven, noun = 'parts', next, branches, returnAt = null, noWhole = false }: PathMapProps) {
   const T = wordsGiven ?? wordsIn('pl');
   const title = titleIn ?? (wordsGiven === undefined ? undefined : T.pathTitle);
   const stateWords: Readonly<Record<PathState, string>> = { done: T.done, available: T.open, locked: T.locked };
@@ -443,7 +438,6 @@ export function PathMap({ model, marks, highlight = null, actions, onPick, name,
       <span className="cg-muted" data-path-summary={`${marks.done} z ${marks.total}`} data-path-summary-text={summary}>
         {summary}{currentLabel !== null && !open ? <> · {T.now}: {currentLabel}</> : null}
       </span>
-      {open && !whole && tools}
       {open && zoomBar}
     </div>
   );

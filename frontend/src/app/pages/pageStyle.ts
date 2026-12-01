@@ -13,6 +13,7 @@
 
 import { MODES, SCHEMES, schemeVars, type ModeChoice, type PageHold, type SchemeId, type Vars } from '../core/theme';
 import { imageUrl } from './slides/slideLook';
+import { record } from '../core/jsonKit';
 
 export const FONTS = ['system', 'serif', 'humanist', 'rounded', 'slab', 'didone', 'mono', 'hand'] as const;
 export type FontId = (typeof FONTS)[number];
@@ -30,10 +31,10 @@ const FONT_STACK: Record<FontId, string> = {
 };
 
 export const CARD_LOOKS = ['card', 'flat', 'outline', 'shadow'] as const;
-export type CardLook = (typeof CARD_LOOKS)[number];
+type CardLook = (typeof CARD_LOOKS)[number];
 
 export const ALIGNS = ['start', 'center', 'end'] as const;
-export type Align = (typeof ALIGNS)[number];
+type Align = (typeof ALIGNS)[number];
 
 export const COLOR_KEYS = ['ground', 'surface', 'ink', 'muted', 'accent', 'line'] as const;
 export type ColorKey = (typeof COLOR_KEYS)[number];
@@ -100,9 +101,6 @@ export interface PageStyle {
 
 /* -- Lesen (duldsam) ------------------------------------------------------------------------------ */
 
-const rec = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
-
 const oneOf = <T extends string>(list: readonly T[], value: unknown): T | undefined =>
   list.includes(value as T) ? value as T : undefined;
 
@@ -110,11 +108,11 @@ const numIn = (value: unknown, min: number, max: number): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : undefined;
 
 /** Eine Farbe: nur `#rgb` / `#rrggbb` — sie landet in einem Stil. */
-export const isHex = (value: unknown): value is string => typeof value === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value.trim());
+const isHex = (value: unknown): value is string => typeof value === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value.trim());
 const hex = (value: unknown): string | undefined => (isHex(value) ? value.trim().toLowerCase() : undefined);
 
 /** Ein Bild: eine Adresse (https, /…) oder ein Bild der Seite; nichts, was einen Stil beenden könnte. */
-export const isImage = (value: unknown): value is string =>
+const isImage = (value: unknown): value is string =>
   typeof value === 'string' && value.length <= 2000 && /^(https?:\/\/|\/|page-image:)/i.test(value.trim()) && !/["'()\\\s<>]/.test(value.trim());
 const image = (value: unknown): string | undefined => (isImage(value) ? value.trim() : undefined);
 
@@ -125,15 +123,15 @@ function compact<T extends object>(value: T): T | undefined {
 }
 
 function readColors(value: unknown): PageColors | undefined {
-  const one = rec(value);
+  const one = record(value);
   return compact(Object.fromEntries(COLOR_KEYS.map((key) => [key, hex(one[key])])) as PageColors);
 }
 
 const WEIGHTS = [300, 400, 500, 600, 700, 800, 900];
 
 export function readPageStyle(value: unknown): PageStyle | undefined {
-  const one = rec(value);
-  const title = rec(one.title), band = rec(one.band), moduleTitle = rec(one.moduleTitle);
+  const one = record(value);
+  const title = record(one.title), band = record(one.band), moduleTitle = record(one.moduleTitle);
   const weight = typeof title.weight === 'number' ? WEIGHTS.reduce((a, b) => (Math.abs(b - (title.weight as number)) < Math.abs(a - (title.weight as number)) ? b : a)) : undefined;
   return compact<PageStyle>({
     mode: oneOf(MODES, one.mode),
@@ -177,14 +175,14 @@ const SAID_DEFAULT: Readonly<Record<string, unknown>> = { 'title.upper': false, 
 
 /** Was im Dokument stand, aber nicht gilt — für die Warnungen des Imports. */
 export function pageStyleDropped(value: unknown): string[] {
-  const said = rec(value);
-  const kept = rec(JSON.parse(JSON.stringify(readPageStyle(value) ?? {})));
+  const said = record(value);
+  const kept = record(JSON.parse(JSON.stringify(readPageStyle(value) ?? {})));
   const out: string[] = [];
   for (const [key, one] of Object.entries(said)) {
     const group = typeof one === 'object' && one !== null && !Array.isArray(one) && Object.keys(one).length > 0;
     if (!group) { if (!(key in kept) && one !== null) out.push(key); continue; }
     /* Eine Gruppe ("title", "band" …): die Schlüssel darin einzeln nennen. */
-    const inner = rec(kept[key]);
+    const inner = record(kept[key]);
     for (const [sub, value] of Object.entries(one)) {
       /* Die Vorgabe ausdrücklich gesagt ("upper": false, "full": true) ist gültig — sie wird nur nicht gespeichert. */
       if (sub in inner || SAID_DEFAULT[`${key}.${sub}`] === value || value === null) continue;
@@ -292,7 +290,7 @@ export function layoutVars(style: PageStyle): Vars {
 }
 
 /** Welche eigenen Farben im hellen und im dunklen Modus gelten (Kopf der Datei). */
-export function colorsFor(style: PageStyle): { light: PageColors | undefined; dark: PageColors | undefined } {
+function colorsFor(style: PageStyle): { light: PageColors | undefined; dark: PageColors | undefined } {
   if (style.mode === 'dark') return { light: undefined, dark: style.colors };
   if (style.mode === 'light') return { light: style.colors, dark: undefined };
   return { light: style.colors, dark: style.night };

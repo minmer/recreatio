@@ -247,7 +247,7 @@ function LearnTab({ trail, learner, cards, go }: { trail: readonly string[]; lea
     /* 2026-10-31 — der eigene Lernende dieser Powtórka lädt erst: solange warten, sonst finge der Lauf ohne ihn an. */
     if (storage !== null && holder !== null && own.learner === null && own.failed === null) return <Loading label={t('cogitaViews.home.loadingProgress')} />;
     /* Ob das Konto den Schlüssel hier behält, prüft der Lauf selbst — und sagt es, statt still nichts abzulegen. */
-    return <RevisionRun lib={lib} learner={storage === null ? learner : own.learner} source={source} keep={who !== null && lib.settings().offline.includes(source.revisionId!)} onClose={() => go('nauka')}
+    return <RevisionRun lib={lib} learner={storage === null ? learner : own.learner} source={source} keep={who !== null && lib.settings().offline.includes(source.revisionId)} onClose={() => go('nauka')}
       onOpenRevision={(id) => go('nauka', id)} rewards={rewards.on ? rewards.rules : null} />;
   }
   const now = Date.now();

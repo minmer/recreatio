@@ -452,7 +452,8 @@
     "createCollect": "Utwórz temat i zbierz",
     "orExisting": "Albo do istniejącego tematu:",
     "toTopic": "Do tematu:",
-    "none": "Bez tematu"
+    "none": "Bez tematu",
+    "untitled": "Temat"
   },
   "taskState": {
     "overdue": "zaległe",
@@ -467,7 +468,8 @@
     "empty": "Nic jeszcze nie powstało z tej rozmowy. W menu wiadomości wybierz „Utwórz zadanie\" albo „Dodaj do kalendarza\".",
     "task": "Zadanie: {title}",
     "item": "Termin: {title}",
-    "cancelled": "odwołany"
+    "cancelled": "odwołany",
+    "untitled": "Termin"
   },
   "you": "Ty",
   "log": {

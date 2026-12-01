@@ -30,6 +30,7 @@
 import { coarsen, dateKey, dateText, precisionOf, readDate, readNumber, type DatePrecision, type DateValue } from './schema';
 import { findUnit, kindById, kindsText, measures, parseQuantity, siUnitOf, toSI, type QuantityKind } from '../core/quantities';
 import { t, texts } from '../core/i18n';
+import { isObject } from '../core/jsonKit';
 
 /* -- Formen ------------------------------------------------------------------------ */
 
@@ -56,7 +57,7 @@ export const ANSWER_FORM_LABEL: Readonly<Record<AnswerForm, string>> = texts({
   span: 'cogitaData.answerForm.span'
 });
 
-export type CompareAlgorithm = 'anchors' | 'bidirectional' | 'prefix';
+type CompareAlgorithm = 'anchors' | 'bidirectional' | 'prefix';
 
 export interface TextRule {
   readonly algorithm: CompareAlgorithm;
@@ -83,7 +84,6 @@ const unscript = (s: string): string => Array.from(s).map((c) => { const i = SCR
 /** Die Lücke im Zitat: wie im Altbestand ohne Satzzeichen und mit 90 %. */
 export const GAP_RULE: TextRule = { ...TEXT_RULE, ignorePunctuation: true, threshold: 0.9 };
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const clamp01 = (n: number): number => (Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0);
 
 /** Eine Regel aus der Einstellung einer Vorlage; was fehlt, kommt aus `base`. */
@@ -247,7 +247,7 @@ const surplus = (expected: number, given: number): number => (given > expected &
 const COMPARABLE = /[\p{L}\p{N}]/u;
 
 /** Der Anteil der Maske, mit ähnlichen Zeichen als getroffen, wenn die Regel es so will. */
-export function maskShare(mask: Uint8Array, similar: boolean): number {
+function maskShare(mask: Uint8Array, similar: boolean): number {
   if (mask.length === 0) return 1;
   let sum = 0;
   for (const v of mask) sum += similar && v === 127 ? 255 : v;
@@ -259,7 +259,7 @@ export function maskShare(mask: Uint8Array, similar: boolean): number {
  * Text, wie er dasteht — auch wenn Satzzeichen nicht zählten (sie gelten dann
  * als getroffen), damit die Karte ihn Zeichen für Zeichen einfärben kann.
  */
-export function compareText(expected: string, given: string, rule: TextRule = TEXT_RULE): { mask: Uint8Array; share: number } {
+function compareText(expected: string, given: string, rule: TextRule = TEXT_RULE): { mask: Uint8Array; share: number } {
   /* 2026-11-03 — `scripts`: Al₂ = Al2; `spaces`: ohne Leerzeichen. */
   const shape = (s: string) => {
     const plain = rule.scripts === true ? unscript(s) : s;
@@ -320,7 +320,7 @@ export function spansOf(expected: string, mask: Uint8Array): { text: string; lev
 
 /* -- Zahl und Datum --------------------------------------------------------------- */
 
-export interface NumberExpected {
+interface NumberExpected {
   readonly values: readonly number[];
   /** Erlaubte Abweichung — absolut, oder mit `relative` als Anteil (0,05 = 5 %). */
   readonly tolerance: number;
@@ -467,7 +467,7 @@ function distance(a: DateValue, b: DateValue, precision: DatePrecision): number 
   return Math.abs(day(a) - day(b));
 }
 
-export interface DateExpected {
+interface DateExpected {
   readonly values: readonly string[];
   readonly precision: DatePrecision;
   /** Erlaubte Abweichung in Einheiten der Genauigkeit (±1 Jahr). */
@@ -477,7 +477,7 @@ export interface DateExpected {
 const RANK: Record<DatePrecision, number> = { year: 0, month: 1, day: 2 };
 
 /** 2026-11-01 — die Teile, die eine Frage nach dieser Genauigkeit prüft, in der Folge, in der man ein Datum liest. */
-export const DATE_PARTS: Readonly<Record<DatePrecision, readonly DatePrecision[]>> = { year: ['year'], month: ['month', 'year'], day: ['day', 'month', 'year'] };
+const DATE_PARTS: Readonly<Record<DatePrecision, readonly DatePrecision[]>> = { year: ['year'], month: ['month', 'year'], day: ['day', 'month', 'year'] };
 
 /** Was jeder Teil wert ist: das Jahr die Hälfte (gefragt nur das Jahr: alles), Monat und Tag teilen sich den Rest. */
 const PART_WEIGHT: Readonly<Record<DatePrecision, Readonly<Partial<Record<DatePrecision, number>>>>> = {
@@ -487,7 +487,7 @@ const PART_WEIGHT: Readonly<Record<DatePrecision, Readonly<Partial<Record<DatePr
 };
 
 /** Ein Teil um eins daneben (ein Jahr, ein Monat, ein Tag) ist nah: die Hälfte. */
-export const DATE_NEAR = 0.5;
+const DATE_NEAR = 0.5;
 
 /** Ein Teil eines Datums nach der Prüfung: was gegeben war (`null`: fehlt), was richtig ist, wie viel es wert ist (1, ½, 0). */
 export interface DatePartMark {

@@ -21,12 +21,9 @@ import { recall } from './seatKeep';
 import { WorkspaceError } from '../core/session';
 import { hasKey, useT } from '../core/i18n';
 
-export function FirstOpen({ token, challenge, who, onPassed }: {
+export function FirstOpen({ token, challenge, onPassed }: {
   token: string;
   challenge: SeatChallenge;
-
-  /** Wessen Link — wenn es mehrere gibt, soll man sehen, wofür man antwortet. */
-  who?: string | null;
   onPassed: () => void;
 }) {
   const questions = challenge.verify.fields;
@@ -101,7 +98,7 @@ export function FirstOpen({ token, challenge, who, onPassed }: {
   return (
     <section className="wk-review" aria-labelledby={`check-${challenge.seatId}`}>
       <h2 className="wk-h2" id={`check-${challenge.seatId}`}>
-        {who === null || who === undefined ? t('seats.first.title') : t('seats.first.titleWho', { who })}
+        {t('seats.first.title')}
       </h2>
 
       <p className="wk-card-text">{t('seats.first.lead')}</p>

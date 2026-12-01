@@ -31,7 +31,7 @@ import { useT } from '../core/i18n';
 import { dayKey, hour, massesOnly, type PublicMass } from './mass';
 import { MODE_WORD, nextOf, rangeOf, stepAnchor, type MassMode, type MassView } from './massShape';
 import { Glance, NextBox } from './MassGlance';
-import { DayBlock, everyDay, placeOf, Row, usePlan, type Ctx } from './MassParts';
+import { DayBlock, everyDay, massKey, placeOf, Row, usePlan, type Ctx } from './MassParts';
 import { MonthPicker } from '../ui/MonthPicker';
 import { Loading } from '../ui/Loading';
 
@@ -229,7 +229,7 @@ function DayView({ ctx, date, services, onPick }: {
 
       {list.length === 0
         ? <p className="wk-mass-none">{t('masses.browser.noneThisDay')}</p>
-        : <div className="wk-mass-dayview">{list.map((m) => <Row key={`${m.itemId}-${m.occurrenceAt}`} ctx={ctx} mass={m} />)}</div>}
+        : <div className="wk-mass-dayview">{list.map((m) => <Row key={massKey(m)} ctx={ctx} mass={m} />)}</div>}
     </>
   );
 }
@@ -293,7 +293,7 @@ function MonthView({ ctx, from, services, onOpen }: {
               <>
                 <span className="wk-mass-cell-times">
                   {one.masses.map((m) => (
-                    <span key={`${m.itemId}-${m.occurrenceAt}`} className={m.status === 'cancelled' ? 'is-cancelled' : undefined}>
+                    <span key={massKey(m)} className={m.status === 'cancelled' ? 'is-cancelled' : undefined}>
                       {hour(m.startsAt)}
                     </span>
                   ))}
@@ -318,4 +318,3 @@ function CalendarIcon() {
   );
 }
 
-export default MassBrowser;

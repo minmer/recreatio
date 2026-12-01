@@ -61,7 +61,7 @@ function fetchPlan(calendar: string, from: Date, to: Date): Promise<readonly Pub
   return value;
 }
 
-export interface Loaded {
+interface Loaded {
   /** Was angefragt war — der Aufrufer liest daraus, WELCHE Ansicht diese Daten zeichnen. */
   readonly tag: string;
   readonly from: Date;
@@ -268,7 +268,7 @@ export function Row({ ctx, mass }: { ctx: Ctx; mass: PublicMass }) {
  * 0132 — WAS DAS SCHEMA OFFEN SAGT: der Obchód als Text, eine liturgische Farbe
  * als Plättchen (das Wort steht im Hinweis und für Vorleser im Etikett).
  */
-export function PublicValues({ mass }: { mass: PublicMass }) {
+function PublicValues({ mass }: { mass: PublicMass }) {
   const values = mass.values ?? [];
   if (values.length === 0) return null;
   const colours = values.filter((v) => colourClass(v.value) !== null);

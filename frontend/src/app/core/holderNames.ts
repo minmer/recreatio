@@ -21,7 +21,7 @@ import {
 } from './names';
 
 /** Was der Dienst über einen Anspruch an Namen schickt. */
-export interface HolderNameIn {
+interface HolderNameIn {
   readonly claimId: string;
   readonly seatId?: string | null;
   readonly seatNameSealed?: string | null;

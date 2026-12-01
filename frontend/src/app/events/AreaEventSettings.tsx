@@ -19,7 +19,7 @@ import { useT } from '../core/i18n';
 const failure = (e: unknown, fallback: string): string => (e instanceof WorkspaceError ? e.message : fallback);
 
 /** Eine Adresse, wie man sie kopiert („recreatio.pl/#/parafia/wydarzenia?x"), als Pfad. */
-export const listPathOf = (address: string): string => {
+const listPathOf = (address: string): string => {
   const raw = address.trim();
   const at = raw.indexOf('#/');
   return (at >= 0 ? raw.slice(at + 2) : raw).split(/[?#]/)[0].replace(/^\/+|\/+$/g, '').toLowerCase();

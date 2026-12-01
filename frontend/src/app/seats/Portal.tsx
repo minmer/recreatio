@@ -35,7 +35,7 @@ import { openSubpage } from '../areas/access';
 import { loadDesk, type PageCard } from '../workspace/desk';
 import { setPartConfig } from '../forms/form';
 import { newId } from '../core/ids';
-import { COLUMNS, type Breakpoint, type Frame, type Layout } from '../pages/layout';
+import { fullWidth } from '../pages/layout';
 import { loadPage, saveParts, type DraftPart } from '../pages/page';
 import { placesOf, type PagePlace } from '../pages/slides/pagePlaces';
 import { pageSteps, PATH_SHAPE, viewPath } from '../routes';
@@ -136,20 +136,6 @@ export function atProblem(at: string): string | null {
   return null;
 }
 
-/** Dieselbe Anordnung in jeder Grösse — volle Breite, der Reihe nach. */
-function fullWidth(row: number, rowSpan: number): Layout {
-  const out: Partial<Record<Breakpoint, Frame>> = {};
-
-  for (const [breakpoint, columns] of Object.entries(COLUMNS)) {
-    out[breakpoint as Breakpoint] = {
-      position: { row, col: 1 },
-      size: { colSpan: columns, rowSpan }
-    };
-  }
-
-  return out;
-}
-
 export function Portal({ moduleId, standsOn, portalUnder, portalAt = '', ownerRoleId, onSet }: {
   moduleId: string;
 
@@ -241,6 +227,15 @@ export function Portal({ moduleId, standsOn, portalUnder, portalAt = '', ownerRo
 
   const said = (e: unknown, what: string) =>
     setFailed(e instanceof WorkspaceError ? e.message : what);
+
+  /** Nur den Zusatz der Adresse setzen (`''`: weg). */
+  const setAt = async (at: string) => {
+    setBusy(true);
+    setFailed(null);
+    try { await setPartConfig(moduleId, { portalAt: at }); onSet(portalUnder, at); }
+    catch (e) { said(e, t('seats.portal.saveFailed')); }
+    finally { setBusy(false); }
+  };
 
   /** Auf eine Seite zeigen, die es schon gibt. Eine andere Seite: der Zusatz der alten passt nicht mehr (0086). */
   const point = async (where: string) => {
@@ -396,13 +391,7 @@ export function Portal({ moduleId, standsOn, portalUnder, portalAt = '', ownerRo
           under={portalUnder}
           at={portalAt}
           busy={busy}
-          onPick={(at) => void (async () => {
-            setBusy(true);
-            setFailed(null);
-            try { await setPartConfig(moduleId, { portalAt: at }); onSet(portalUnder, at); }
-            catch (e) { said(e, t('seats.portal.saveFailed')); }
-            finally { setBusy(false); }
-          })()}
+          onPick={(at) => void setAt(at)}
         />
       )}
 
@@ -435,13 +424,7 @@ export function Portal({ moduleId, standsOn, portalUnder, portalAt = '', ownerRo
           {portalAt !== '' && (
             <button
               type="button" className="wk-link-btn" disabled={busy}
-              onClick={() => void (async () => {
-                setBusy(true);
-                setFailed(null);
-                try { await setPartConfig(moduleId, { portalAt: '' }); onSet(portalUnder, ''); }
-                catch (e) { said(e, t('seats.portal.saveFailed')); }
-                finally { setBusy(false); }
-              })()}
+              onClick={() => void setAt('')}
             >
               {t('seats.portal.noSuffix')}
             </button>
@@ -489,13 +472,6 @@ export function Portal({ moduleId, standsOn, portalUnder, portalAt = '', ownerRo
 }
 
 /**
- * Eine Seite, die es schon gibt.
- *
- * <b>Sie steht NEBEN dem Anlegen und nicht statt seiner.</b> Die Übersicht
- * darüber ist manchmal genau die richtige Seite — und manchmal soll das Portal
- * seine eigene sein.
- */
-/**
  * 2026-11-20 — WELCHER TEIL DER SEITE: ihre Slajdy mit Nummer, im Raster ihre
  * Bausteine. Gewählt wird hier, gespeichert als Zusatz (`portalAt`) — derselbe,
  * den man unter „Własny adres" auch abtippen kann.
@@ -531,6 +507,13 @@ function PlacePick({ under, at, busy, onPick }: {
   );
 }
 
+/**
+ * Eine Seite, die es schon gibt.
+ *
+ * <b>Sie steht NEBEN dem Anlegen und nicht statt seiner.</b> Die Übersicht
+ * darüber ist manchmal genau die richtige Seite — und manchmal soll das Portal
+ * seine eigene sein.
+ */
 function Choose({ now, choices, busy, onPick }: {
   now: string;
   choices: readonly PageCard[];

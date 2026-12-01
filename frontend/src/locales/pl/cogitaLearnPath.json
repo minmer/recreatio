@@ -20,6 +20,8 @@
       "many": "{count} poziomów",
       "other": "{count} poziomów"
     },
+    "level": "Poziom {n}",
+    "levelBasics": "Poziom {n} — podstawy",
     "entries": {
       "one": "{count} wpis",
       "few": "{count} wpisów",
@@ -70,7 +72,8 @@
     "character": "Postać",
     "remedial": "Mała pomoc do tego",
     "remedialCheck": "Krótkie sprawdzenie",
-    "retry": "Spróbuj jeszcze raz"
+    "retry": "Spróbuj jeszcze raz",
+    "entryMissing": "(tego wpisu tu nie ma)"
   },
   "explore": {
     "legend": "Jasne — umiesz; bladnie — zaciera się; przerywana obwódka — granica, którą możesz przekroczyć; mgła — jeszcze nieodkryte.",

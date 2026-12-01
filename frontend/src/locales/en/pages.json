@@ -369,6 +369,7 @@
     "nameFailed": "Name “{name}”: {why}.",
     "formLine": "Form: new questions — {added}, changed — {changed}.",
     "formLineDesign": "Form: new questions — {added}, changed — {changed}; layout saved.",
+    "formOf": "Form {name}: {line}",
     "formSkipped": "Requirements, roles and person areas of this form skipped — import them in its module.",
     "formFailed": "Form {name}: {why}.",
     "savingLook": "Saving the look…",

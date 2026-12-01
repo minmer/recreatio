@@ -167,10 +167,10 @@ export interface KeySource {
 }
 
 /** Den Seitenschlüssel öffnen — auf jedem Weg, den dieser Browser hat. `null`: keiner passt. */
-export function openPageKey(info: PageSealInfo, options: { readonly retry?: boolean; readonly keys?: KeySource } = {}): Promise<PageKey | null> {
+export function openPageKey(info: PageSealInfo, options: { readonly keys?: KeySource } = {}): Promise<PageKey | null> {
   const id = `${info.id}:${info.v}:${info.w.map((one) => one.k.slice(0, 12)).join(',')}`;
   const known = options.keys === undefined ? opened.get(id) : undefined;
-  if (known !== undefined && options.retry !== true) return known;
+  if (known !== undefined) return known;
 
   const areaKeyOf = options.keys?.areaKey ?? nameKey;
 
@@ -261,7 +261,7 @@ export interface RawPage extends PageContent {
  * nicht auf, kommt die Seite LEER zurück und mit `locked` — die Oberfläche
  * sagt dann, dass sie versiegelt ist, statt Hüllen anzuzeigen.
  */
-export async function openPageContent(raw: RawPage, options: { readonly retry?: boolean; readonly keys?: KeySource } = {}): Promise<{ readonly content: PageContent; readonly key: PageKey | null }> {
+export async function openPageContent(raw: RawPage, options: { readonly keys?: KeySource } = {}): Promise<{ readonly content: PageContent; readonly key: PageKey | null }> {
   const info = raw.seal;
   if (info == null) return { content: raw, key: null };
 

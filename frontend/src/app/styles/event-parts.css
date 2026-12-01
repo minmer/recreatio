@@ -29,8 +29,6 @@
   --ev-on-accent: var(--wk-on-accent);
   --ev-halo: var(--wk-surface);
   --ev-shade: rgba(0, 0, 0, 0.45);
-  --ev-bad: var(--wk-danger);
-  --ev-good: var(--wk-ok);
 
   display: grid;
   gap: 0.75rem;
@@ -342,7 +340,7 @@
   text-align: right;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 43.75rem) {
   .ev-costs-summary {
     grid-template-columns: 1fr;
   }

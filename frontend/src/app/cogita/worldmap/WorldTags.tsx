@@ -13,7 +13,7 @@ import { useState } from 'react';
 import type { T } from '../../core/i18n';
 import type { TagNetwork } from '../tags';
 
-export interface TagSlicePickerProps {
+interface TagSlicePickerProps {
   readonly net: TagNetwork;
   /** Der Weg vom oberen Tag zum gewählten (leer: alles). */
   readonly path: readonly string[];

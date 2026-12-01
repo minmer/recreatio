@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Kernel;
 using Microsoft.Data.SqlClient;
 
@@ -185,12 +184,8 @@ public static partial class Chat
     /// </summary>
     private static async Task LinkChatsAsync(HttpContext ctx, Db db, LinkChatsRequest body)
     {
-        var proofs = (body.Proofs ?? [])
-            .Select(p => Base64Url.TryDecode(p, out var bytes) && bytes.Length == 32 ? bytes : null)
-            .Where(p => p is not null).Select(p => p!).Take(HeldLinks.Max).ToList();
-
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var held = await HeldLinks.ValidAsync(connection, proofs, ctx.RequestAborted);
+        var held = await HeldLinks.ValidAsync(connection, ProofsOf(body.Proofs), ctx.RequestAborted);
 
         var via = new Dictionary<Guid, HeldLinks.Held>();
         foreach (var link in held)

@@ -63,7 +63,7 @@ export interface Heater {
   cells: number;
 }
 
-export interface HeatStats {
+interface HeatStats {
   solve: SolveResult;
   /** Energie dieses Schritts (J): Heizung, Verluste durch Wände, Leitung durch offene Seiten. */
   heater: number;

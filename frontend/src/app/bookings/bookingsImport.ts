@@ -94,7 +94,7 @@ export async function loadBookings(me: Pick<BookingKeys, 'ring'>): Promise<Loade
 }
 
 const failure = (e: unknown): string =>
-  (e instanceof WorkspaceError ? e.message : e instanceof Error ? e.message : t('bookings.import.failed')).replace(/[.\s]+$/, '');
+  (e instanceof Error ? e.message : t('bookings.import.failed')).replace(/[.\s]+$/, '');
 
 /** DER IMPORT — noch einmal geplant mit frischem Stand, dann Dinge, Väter, Termine. */
 export async function runBookingsImport(input: {

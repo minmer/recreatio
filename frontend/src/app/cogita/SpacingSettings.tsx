@@ -15,20 +15,26 @@ import {
 } from './spacing';
 import type { CogitaLibrary } from './store';
 
+/** Eine Änderung beim Lernenden ablegen: solange sie läuft, ist die Wahl gesperrt; ein Fehler bleibt still. */
+function useKeeper(): { busy: boolean; keeping: (job: Promise<unknown>) => void } {
+  const [busy, setBusy] = useState(false);
+  return { busy, keeping: (job) => { setBusy(true); void job.catch(() => undefined).finally(() => setBusy(false)); } };
+}
+
 /** Ein Abstand in Worten: „15 minut", „1 rok". */
-export function durationText(ms: number, W: SpacingWords): string {
+function durationText(ms: number, W: SpacingWords): string {
   const { amount, unit } = unitOf(ms);
   return `${amount} ${amount === 1 ? W.unitOne[unit] : W.unit[unit]}`;
 }
 
 /** Der Name einer Einstellung — ein Preset oder „własne" mit den Werten. */
-export function spacingName(sp: Spacing, W: SpacingWords): string {
+function spacingName(sp: Spacing, W: SpacingWords): string {
   const p = presetOf(sp);
   return p === null ? `${W.custom} (${W.summary(durationText(sp.first, W), sp.growth)})` : W.preset[p];
 }
 
 /** Die Wahl: Namen, und darunter „Zaawansowane". */
-export function SpacingPicker({ value, onChange, disabled = false, W }: { value: Spacing; onChange: (sp: Spacing) => void; disabled?: boolean; W: SpacingWords }) {
+function SpacingPicker({ value, onChange, disabled = false, W }: { value: Spacing; onChange: (sp: Spacing) => void; disabled?: boolean; W: SpacingWords }) {
   const name = useId();
   const chosen = presetOf(value);
   const start = unitOf(value.first);
@@ -84,14 +90,13 @@ export function SpacingPicker({ value, onChange, disabled = false, W }: { value:
 export function SpacingLine({ lib, learner }: { lib: CogitaLibrary; learner: Learner | null }) {
   const W = spacingWords(baseLang(lib));
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, keeping } = useKeeper();
   const eff = effectiveFor(lib, learner);
   const area = lib.settings().spacing;
   const from = eff.from === 'own' ? W.fromOwn : eff.from === 'area' ? W.fromArea : W.fromDefault;
   const keep = (sp: Spacing | null) => {
     if (learner === null) return;
-    setBusy(true);
-    void learner.keepSpacing(sp).catch(() => undefined).finally(() => setBusy(false));
+    keeping(learner.keepSpacing(sp));
   };
   return (
     <div className="cg" data-spacing-line={presetOf(eff.spacing) ?? 'custom'} data-spacing-from={eff.from}>
@@ -127,7 +132,7 @@ export function SpacingLine({ lib, learner }: { lib: CogitaLibrary; learner: Lea
 export function SpacingChoice({ lib, learner }: { lib: CogitaLibrary; learner: Learner | null }) {
   const W = spacingWords(baseLang(lib));
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, keeping } = useKeeper();
   if (learner === null) return null;
   const eff = effectiveFor(lib, learner);
   const chosen = presetOf(eff.spacing);
@@ -137,8 +142,7 @@ export function SpacingChoice({ lib, learner }: { lib: CogitaLibrary; learner: L
   const area = lib.settings().spacing;
   const from = eff.from === 'own' ? null : eff.from === 'area' ? W.fromArea : W.fromDefault;
   const keep = (sp: Spacing | null) => {
-    setBusy(true);
-    void learner.keepSpacing(sp).catch(() => undefined).finally(() => setBusy(false));
+    keeping(learner.keepSpacing(sp));
   };
   return (
     <div className="cg-spacing-choice" data-spacing-choice={chosen ?? 'custom'} data-spacing-from={eff.from}>
@@ -214,13 +218,12 @@ function StackNumber({ value, disabled, apply, onApply }: { value: number; disab
 export function StackChoice({ lib, learner }: { lib: CogitaLibrary; learner: Learner | null }) {
   const W = spacingWords(baseLang(lib));
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, keeping } = useKeeper();
   if (learner === null) return null;
   const eff = effectiveStackFor(lib, learner);
   if (!eff.changeable) return <p className="cg-muted" data-stack-choice="locked">{W.stackAsk}: {eff.size} <span>({W.fromArea})</span></p>;
   const keep = (n: number | null) => {
-    setBusy(true);
-    void learner.keepStack(n).catch(() => undefined).finally(() => setBusy(false));
+    keeping(learner.keepStack(n));
   };
   const preset = STACK_PRESETS.includes(eff.size);
   const from = eff.from === 'own' ? null : eff.from === 'area' ? W.fromArea : W.fromDefault;

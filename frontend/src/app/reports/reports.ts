@@ -18,9 +18,12 @@ import { aad, Field, fromBase64Url, open, seal, sha256Bytes, signCanonical, toBa
 import { serialize } from '../core/canonical';
 import { GENESIS_HASH, nowSeconds, takedownCanon, takedownHash, type TakedownAction, type TakedownFacts } from '../core/dutyRecords';
 import type { Ring } from '../core/keys';
-import { call } from '../core/session';
+import { call, WorkspaceError } from '../core/session';
 import type { ReportKind } from './reportPath';
 import { t, texts } from '../core/i18n';
+
+/** Der Text eines Fehlers des Dienstes oder des Browsers, sonst der Ersatz. */
+export const said = (e: unknown, fallback: string) => (e instanceof WorkspaceError || (e instanceof Error && e.message !== '') ? e.message : fallback);
 
 /* -- Worte ---------------------------------------------------------------------- */
 
@@ -42,7 +45,7 @@ export const KIND_WORDS: Record<ReportKind, string> = texts({
   entry: 'reports.kind.entry', item: 'reports.kind.item', share: 'reports.kind.share', link: 'reports.kind.link', event: 'reports.kind.event'
 });
 
-export type ReportState = 'received' | 'blocked' | 'objected' | 'deleted' | 'restored' | 'rejected';
+type ReportState = 'received' | 'blocked' | 'objected' | 'deleted' | 'restored' | 'rejected';
 
 export const STATE_WORDS: Record<ReportState, string> = texts({
   received: 'reports.state.received', blocked: 'reports.state.blocked', objected: 'reports.state.objected',
@@ -58,7 +61,7 @@ export const DECISION_REASONS: Record<DecisionReason, string> = texts({
 
 /* -- Was gemeldet werden kann ------------------------------------------------------ */
 
-export interface TargetPart {
+interface TargetPart {
   readonly itemKind: 'part' | 'file';
   readonly itemId: string;
   readonly kind: string;
@@ -92,16 +95,16 @@ export interface OperatorKey {
 
 export const operatorKey = (): Promise<OperatorKey> => call('/report/operator');
 
-export const reportTextAad = (reportId: string) => aad('report', 'report', reportId, Field.ReportText, 1);
-export const reportKeyAad = (reportId: string) => aad('report', 'report', reportId, Field.ReportKey, 1);
-export const objectionTextAad = (reportId: string) => aad('report', 'report', reportId, Field.ReportObjection, 1);
-export const objectionKeyAad = (reportId: string) => aad('report', 'report', reportId, Field.ReportObjectionKey, 1);
+const reportTextAad = (reportId: string) => aad('report', 'report', reportId, Field.ReportText, 1);
+const reportKeyAad = (reportId: string) => aad('report', 'report', reportId, Field.ReportKey, 1);
+const objectionTextAad = (reportId: string) => aad('report', 'report', reportId, Field.ReportObjection, 1);
+const objectionKeyAad = (reportId: string) => aad('report', 'report', reportId, Field.ReportObjectionKey, 1);
 
 const utf8 = new TextEncoder();
 const random = (n: number): Uint8Array => crypto.getRandomValues(new Uint8Array(n));
 
 /** Was versiegelt wird: die Meldung selbst, oder der Widerspruch des Verfassers — jedes mit eigenen Etiketten. */
-export type SealedKind = 'report' | 'objection';
+type SealedKind = 'report' | 'objection';
 
 const aadsOf = (kind: SealedKind, reportId: string) => kind === 'report'
   ? { text: reportTextAad(reportId), key: reportKeyAad(reportId) }
@@ -154,7 +157,7 @@ export interface ReportLetter {
   readonly sentAt: string;
 }
 
-export interface ReportInput {
+interface ReportInput {
   readonly itemKind: ReportKind;
   readonly itemId: string;
   readonly itemAt?: number | null;
@@ -179,25 +182,29 @@ export async function sendReport(input: ReportInput): Promise<Sent> {
   const secret = random(32);
   const receipt = random(32);
 
-  const letter: ReportLetter = {
-    v: 1, reportId: id, itemKind: input.itemKind, itemId: input.itemId, itemAt: input.itemAt ?? null,
-    path: input.path ?? null, title: input.title ?? null, reason: input.reason, text: input.text.trim(),
-    contact: input.contact?.trim() || null, quote: input.quote?.trim() || null,
-    secret: toBase64Url(secret), sentAt: new Date().toISOString()
-  };
-  const { sealed, sealedKey } = await sealForOperator(op.wrapPublicKey, 'report', id, letter);
+  try {
+    const letter: ReportLetter = {
+      v: 1, reportId: id, itemKind: input.itemKind, itemId: input.itemId, itemAt: input.itemAt ?? null,
+      path: input.path ?? null, title: input.title ?? null, reason: input.reason, text: input.text.trim(),
+      contact: input.contact?.trim() || null, quote: input.quote?.trim() || null,
+      secret: toBase64Url(secret), sentAt: new Date().toISOString()
+    };
+    const { sealed, sealedKey } = await sealForOperator(op.wrapPublicKey, 'report', id, letter);
 
-  const out = await call<{ id: string; receivedAt: string }>('/report', {
-    method: 'POST',
-    body: JSON.stringify({
-      id, itemKind: input.itemKind, itemId: input.itemId, itemAt: input.itemAt ?? null, path: input.path ?? null,
-      reason: input.reason, operatorRoleId: op.roleId, sealed, sealedKey,
-      decisionSha256: toBase64Url(await sha256Bytes(secret)),
-      receiptSha256: toBase64Url(await sha256Bytes(receipt))
-    })
-  });
-  secret.fill(0);
-  return { id: out.id, receipt: toBase64Url(receipt), receivedAt: out.receivedAt };
+    const out = await call<{ id: string; receivedAt: string }>('/report', {
+      method: 'POST',
+      body: JSON.stringify({
+        id, itemKind: input.itemKind, itemId: input.itemId, itemAt: input.itemAt ?? null, path: input.path ?? null,
+        reason: input.reason, operatorRoleId: op.roleId, sealed, sealedKey,
+        decisionSha256: toBase64Url(await sha256Bytes(secret)),
+        receiptSha256: toBase64Url(await sha256Bytes(receipt))
+      })
+    });
+    return { id: out.id, receipt: toBase64Url(receipt), receivedAt: out.receivedAt };
+  } finally {
+    /* Auch wenn der Dienst die Meldung ablehnt: das Entscheidungsgeheimnis bleibt nicht im Speicher. */
+    secret.fill(0);
+  }
 }
 
 export interface ReportStatus {
@@ -306,7 +313,7 @@ export async function decideReport(ring: Ring, operatorRoleId: string, row: Queu
 
 /* -- Die Kette nachprüfen ------------------------------------------------------------ */
 
-export interface LedgerRow {
+interface LedgerRow {
   readonly sequence: number;
   readonly entryId: string;
   readonly previousHash: string;
@@ -324,7 +331,7 @@ export interface LedgerRow {
 
 export const loadLedger = (): Promise<{ entries: readonly LedgerRow[]; head: ChainHead }> => call('/workspace/reports/ledger');
 
-export interface LedgerCheck {
+interface LedgerCheck {
   readonly checked: number;
   /** `null`: alles hält. Sonst die erste Stelle, an der es bricht, in Worten. */
   readonly broken: string | null;

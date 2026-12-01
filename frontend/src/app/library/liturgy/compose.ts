@@ -12,7 +12,7 @@ import { indexOf, resolveText } from './resources';
 import type { CalendarContext, Hour, LitEntity, OfType, SourceLayer, TextResource, Unit } from './schema';
 import { layoutOf, modeOf, paragraphs, performanceLines, plainOfLines, unitLines, type Line } from './text';
 
-export interface ShownPart {
+interface ShownPart {
   readonly kind: 'main' | 'antiphon' | 'antiphon_repeat' | 'doxology';
   readonly resourceId: string;
   /** Liturgische Ansicht. */
@@ -20,7 +20,7 @@ export interface ShownPart {
   /** Fortlaufende Ansicht: Absätze, wie gelesen. */
   readonly plain: readonly string[];
 }
-export interface ResolvedSlot {
+interface ResolvedSlot {
   name: string; label: string; required: boolean; resourceId?: string; canonicalResourceId?: string; editionId?: string;
   parts: ShownPart[]; units: Unit[]; antiphon?: { id: string; editionId: string; layout?: string; repeat: string };
   status: 'ready' | 'missing' | 'unreviewed' | 'omitted';
@@ -33,7 +33,7 @@ export interface Composition {
   requestedDate: string; hour: Hour; day: LiturgicalDay; vespers?: 'first' | 'second'; templateId?: string;
   slots: ResolvedSlot[]; diagnostics: string[]; complete: boolean;
 }
-export interface ComposeOptions { psalmody?: 'current' | 'complementary'; afterInvitatory?: boolean; templateId?: string }
+interface ComposeOptions { psalmody?: 'current' | 'complementary'; afterInvitatory?: boolean; templateId?: string }
 
 /** Ein Schluss oder eine andere bezeugte Variante ersetzt die Folge von Einheiten ab `replaces` (dieselbe Art) — als eigener
  *  Text. Eine Variante über mehrere Zeilen (eine andere Doxologie-Strophe) behält ihre Zeilen. */
@@ -159,9 +159,10 @@ export function composeOffice(date: string, hour: Hour, context: CalendarContext
     if (wants && main.doxology === 'none') slot.doxology = 'omitted';
     else if (assignment?.doxology === false && (s.doxology ?? false)) slot.doxology = 'omitted';
     else if (wants) {
+      const every = [...new Set(index.values())];
       const dox = (main.doxology_ref ? look(main.doxology_ref) : undefined)
-        ?? [...new Set(index.values())].find((e): e is TextResource => e.entity_type === 'text_resource' && e.resource_type === 'doxology' && e.edition_id === main.edition_id)
-        ?? [...new Set(index.values())].find((e): e is TextResource => e.entity_type === 'text_resource' && e.resource_type === 'doxology' && e.language === main.language);
+        ?? every.find((e): e is TextResource => e.entity_type === 'text_resource' && e.resource_type === 'doxology' && e.edition_id === main.edition_id)
+        ?? every.find((e): e is TextResource => e.entity_type === 'text_resource' && e.resource_type === 'doxology' && e.language === main.language);
       if (dox === undefined) { slot.doxology = 'missing'; result.diagnostics.push(`missing_doxology:${s.name}`); }
       else { slot.doxology = 'appended'; doxologyPart = { kind: 'doxology', resourceId: dox.id, lines: unitLines(dox.text, layoutOf(dox), 'verse'), plain: paragraphs(dox.text) }; }
     }

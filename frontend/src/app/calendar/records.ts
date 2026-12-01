@@ -23,11 +23,12 @@ import { call, WorkspaceError } from '../core/session';
 import type { RuleCtx, RuleResult, Weekday } from './flow/flowModel';
 import type { RecordList } from './scheme';
 import type { DraftValue, OpenValue } from './schemeValues';
+import { keyOf } from '../core/dayMath';
 
 export type RecordStatus = 'waiting' | 'accepted' | 'declined' | 'cancelled' | 'celebrated';
-export type RecordOrigin = 'office' | 'outside' | 'rule' | 'legacy';
+type RecordOrigin = 'office' | 'outside' | 'rule' | 'legacy';
 
-export const STATUS_LABEL: Readonly<Record<RecordStatus, string>> = texts({
+const STATUS_LABEL: Readonly<Record<RecordStatus, string>> = texts({
   waiting: 'calendarDataScheme.status.waiting', accepted: 'calendarDataScheme.status.accepted', declined: 'calendarDataScheme.status.declined', cancelled: 'calendarDataScheme.status.cancelled', celebrated: 'calendarDataScheme.status.celebrated'
 });
 
@@ -35,7 +36,7 @@ export const STATUS_LABEL: Readonly<Record<RecordStatus, string>> = texts({
 export const statusWord = (list: string, status: RecordStatus): string =>
   list === 'intencje' ? t(`calendarDataScheme.intentionStatus.${status}`) : STATUS_LABEL[status];
 
-export interface RecordValueRow {
+interface RecordValueRow {
   readonly field: string;
   readonly areaId: string | null;
   readonly epoch: number | null;
@@ -43,7 +44,7 @@ export interface RecordValueRow {
   readonly value: string | null;
 }
 
-export interface RecordRow {
+interface RecordRow {
   readonly recordId: string;
   readonly itemId: string;
   readonly occurrenceAt: string;
@@ -74,10 +75,10 @@ export function recordAad(listKey: string, recordId: string, field: string) {
 
 const window_ = (from: Date, to: Date) => `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
 
-export const loadRecords = (itemId: string, from: Date, to: Date): Promise<{ records: readonly RecordRow[] }> =>
+const loadRecords = (itemId: string, from: Date, to: Date): Promise<{ records: readonly RecordRow[] }> =>
   call(`/workspace/item/${encodeURIComponent(itemId)}/records?${window_(from, to)}`);
 
-export const loadCalendarRecords = (calendarId: string, from: Date, to: Date, list?: string): Promise<{ records: readonly RecordRow[] }> =>
+const loadCalendarRecords = (calendarId: string, from: Date, to: Date, list?: string): Promise<{ records: readonly RecordRow[] }> =>
   call(`/workspace/calendar/${encodeURIComponent(calendarId)}/records?${window_(from, to)}${list ? `&list=${encodeURIComponent(list)}` : ''}`);
 
 /** Die Einträge EINES Vorkommens, geöffnet. */
@@ -87,7 +88,7 @@ export async function recordsAt(ring: Ring, itemId: string, occurrenceAt: string
   return openRecords(ring, records.filter((r) => Date.parse(r.occurrenceAt) === at.getTime()));
 }
 
-export async function openRecords(ring: Ring, rows: readonly RecordRow[]): Promise<OpenRecord[]> {
+async function openRecords(ring: Ring, rows: readonly RecordRow[]): Promise<OpenRecord[]> {
   const out: OpenRecord[] = [];
   for (const row of rows) {
     const values = new Map<string, OpenValue>();
@@ -137,7 +138,7 @@ async function sealRecordValues(
   return out;
 }
 
-export interface RecordInput {
+interface RecordInput {
   readonly occurrenceAt: string;
   readonly listKey: string;
   readonly mode?: string | null;
@@ -167,7 +168,7 @@ export async function addRecord(ring: Ring, itemId: string, sealArea: string | n
   });
 }
 
-export interface RecordPatch {
+interface RecordPatch {
   readonly status?: RecordStatus;
   readonly mode?: string | null;
   readonly ordinal?: number;
@@ -196,7 +197,6 @@ export const deleteRecord = (recordId: string): Promise<{ recordId: string; dele
 /* -- Die Regel einer Liste ------------------------------------------------------------------- */
 
 const weekdayOf = (d: Date): Weekday => (((d.getDay() + 6) % 7) + 1) as Weekday;
-const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** Montag 0:00 der Woche eines Tages, und der Montag danach. */
 export function weekOf(at: Date): { from: Date; to: Date } {
@@ -235,7 +235,7 @@ export async function checkRule(
   const others = rows.filter((r) => r.recordId !== args.except && r.listKey === list.key);
   const ctx: RuleCtx = {
     actor: args.actor,
-    date: dayKey(args.start),
+    date: keyOf(args.start),
     weekday: weekdayOf(args.start),
     record: { mode: args.mode ?? undefined, values: args.values },
     occurrence: others.filter((r) => `${r.itemId}|${Date.parse(r.occurrenceAt)}` === here).map((r) => ({ mode: r.mode ?? undefined, status: r.status })),

@@ -56,7 +56,7 @@ import { t, texts } from '../core/i18n';
 import type { PartSize } from '../pages/part';
 
 /** Wie die Kachel zeichnet. */
-export type MassForm =
+type MassForm =
   /** Die eine nächste Messe und wann: „dziś 18:00 · za 40 min". */
   | 'next'
   /** Die Uhrzeiten eines Tages (oder zweier) nebeneinander; die vergangenen blass. */
@@ -257,7 +257,7 @@ export function stepAnchor(mode: MassMode, anchor: Date | null, shown: MassView,
 /* -- Jetzt ------------------------------------------------------------------ */
 
 /** Was eine Messe für die Frage „wann" braucht. */
-export interface Timed {
+interface Timed {
   readonly startsAt: string;
   readonly endsAt: string;
   readonly status: string;

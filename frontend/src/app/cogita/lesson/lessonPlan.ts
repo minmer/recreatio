@@ -26,6 +26,7 @@ import { flowSections, pathPlan, type QPath } from '../worldmap/wmPaths';
 import { stateOf, type WorldSettings, type WorldState } from '../worldmap/wmState';
 import { tourInput } from '../worldmap/WorldTour';
 import type { LessonPart } from './lessonTally';
+import { str } from '../../core/jsonKit';
 
 /* -- Was ein Plan ist ------------------------------------------------------------------------------------------------ */
 
@@ -50,14 +51,14 @@ export interface LessonPlanDoc {
 /** Höchstens so viele Fragen je Turm in einer Stunde (eine Stunde ist kein Durchgang; das Ereignis bleibt klein). */
 export const TOWER_QUESTIONS_MAX = 12;
 /** Höchstens so viele Teile in einem Plan. */
-export const PLAN_ITEMS_MAX = 80;
+const PLAN_ITEMS_MAX = 80;
 
 const pathKey = (flow: string, start?: { readonly step: string; readonly exit?: string }) => `p:${flow}:${start?.step ?? ''}:${start?.exit ?? ''}`;
 
 export const pathItem = (flow: string, start: { readonly step: string; readonly exit?: string } | undefined, to: string | null, added = false): PlanItem =>
   ({ kind: 'path', key: pathKey(flow, start), flow, ...(start === undefined ? {} : { start }), to, skip: false, added });
 export const towerItem = (place: string, ask = false, added = false): PlanItem => ({ kind: 'tower', key: `t:${place}`, place, ask, skip: false, added });
-export const checkItem = (path: string, cards: readonly string[], added = false): PlanItem => ({ kind: 'check', key: `c:${path}`, path, cards: [...cards], skip: false, added });
+const checkItem = (path: string, cards: readonly string[], added = false): PlanItem => ({ kind: 'check', key: `c:${path}`, path, cards: [...cards], skip: false, added });
 
 /* -- Der Stand einer Klasse am Anfang --------------------------------------------------------------------------------- */
 
@@ -65,7 +66,7 @@ export const checkItem = (path: string, cards: readonly string[], added = false)
 const KNOWN = 3;
 
 /** Der Turm, an dem der Abschnitt eines Schritts beginnt (`null`: am Haus oder an einer Gabelung). */
-export function stepStartPlace(lines: Lines, flow: string, step: string): string | null {
+function stepStartPlace(lines: Lines, flow: string, step: string): string | null {
   const first = flowSections(lines, flow, step)[0];
   const sec = first === undefined ? undefined : lines.sections.get(first);
   return sec === undefined || sec.from === HOME || isJunction(sec.from) ? null : sec.from;
@@ -95,7 +96,7 @@ export function classState(world: World, lines: Lines, settings: WorldSettings, 
  * bis zu ihrem Ende, durch ihre Gabelungen), jede Eroberung (Durchgang, Lernen, Können) ein Turm. Wiederholungen fallen weg: die
  * Klasse fängt bei Null an.
  */
-export function itemsOfSteps(lines: Lines, steps: readonly PlanStep[], had: readonly PlanItem[] = [], added = false): PlanItem[] {
+function itemsOfSteps(lines: Lines, steps: readonly PlanStep[], had: readonly PlanItem[] = [], added = false): PlanItem[] {
   const out: PlanItem[] = [];
   const flows = new Set(had.filter((i): i is Extract<PlanItem, { kind: 'path' }> => i.kind === 'path').map((i) => i.flow));
   const towers = new Set(had.filter((i): i is Extract<PlanItem, { kind: 'tower' }> => i.kind === 'tower').map((i) => i.place));
@@ -168,7 +169,7 @@ export const removeItem = (items: readonly PlanItem[], key: string): PlanItem[] 
 
 /* -- Warnungen ------------------------------------------------------------------------------------------------------- */
 
-export interface PlanWarning {
+interface PlanWarning {
   /** Der Teil, der zu früh steht. */
   readonly key: string;
   /** Der Turm, den er braucht. */
@@ -223,7 +224,6 @@ export function lessonPartsOf(items: readonly PlanItem[], cardsOf: (place: strin
 
 /* -- Gespeichert und wieder gelesen ------------------------------------------------------------------------------------ */
 
-const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const isObj = (v: unknown): v is Readonly<Record<string, unknown>> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 function readStart(v: unknown): PlanStart {

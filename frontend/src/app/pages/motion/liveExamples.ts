@@ -94,7 +94,7 @@ const PENDULUM = lazyExample('wahadlo', () => ({
     vars: [
       { name: 'L', value: 1.6, min: 0.3, max: 2.4, step: 0.05, unit: 'm', label: t('pageMotionExamples.ui.length') },
       { name: 'th0', value: 30, min: -75, max: 75, step: 1, unit: '°', label: t('pageMotionExamples.ui.deflection') },
-      { ...g() },
+      g(),
       { name: 'tl', value: 0.05, min: 0, max: 1, step: 0.05, unit: '1/s', label: t('pageMotionExamples.pendulum.drag') }
     ],
     let: [
@@ -404,13 +404,13 @@ const WAVES = lazyExample('fale', () => ({
       { name: 'l1', value: 5, min: 1, max: 10, step: 0.1, unit: 'm', label: t('pageMotionExamples.waves.l1') },
       { name: 'l2', value: 5.5, min: 1, max: 10, step: 0.1, unit: 'm', label: t('pageMotionExamples.waves.l2') },
       { name: 'faza', value: 0, min: 0, max: 360, step: 5, unit: '°', label: t('pageMotionExamples.waves.phase') },
-      { name: t('pageMotionExamples.waves.sum'), value: 0, min: 0, max: 1, step: 1, label: t('pageMotionExamples.waves.showSum') }
+      { name: 'suma', value: 0, min: 0, max: 1, step: 1, label: t('pageMotionExamples.waves.showSum') }
     ],
     controls: [
       { type: 'slider', var: 'l2' },
       { type: 'slider', var: 'faza' },
       { type: 'slider', var: 'A2' },
-      { type: 'toggle', var: t('pageMotionExamples.waves.sum') }
+      { type: 'toggle', var: 'suma' }
     ],
     elements: [
       {

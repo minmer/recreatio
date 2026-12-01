@@ -129,5 +129,3 @@ function BookingsJson({ only, onImported }: { only: ResourceRow | null; onImport
     />
   );
 }
-
-export default BookingsJsonDialog;

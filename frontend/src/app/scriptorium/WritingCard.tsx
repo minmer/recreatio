@@ -22,8 +22,8 @@ import { saveBlob } from '../core/platform';
 import type { PartSize } from '../pages/part';
 import { Loading } from '../ui/Loading';
 import { latexFileName, planToLatex, textToLatex } from './latex';
-import { deliveriesOf, planOf, pointLine } from './sermon';
-import { dateWords, OpenedEntry, TextArticle } from './TextArticle';
+import { dateWords, deliveriesOf, planOf, pointLine } from './sermon';
+import { OpenedEntry, TextArticle } from './TextArticle';
 
 /** `delivery`: kam man über ein Wygłoszenie, ist es auf dem Plan gewählt. */
 type Loaded = { readonly entry: LibEntry; readonly look: Lookup; readonly delivery: string | null } | 'missing' | null;

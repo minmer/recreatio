@@ -35,6 +35,7 @@
 import { t, texts } from '../core/i18n';
 import { DEFAULT_SPACING, gradeOf, step, type CardState, type Spacing } from './knowness';
 import { dayAdd, dayStart } from './lessons';
+import { isObject, trimmed as str } from '../core/jsonKit';
 
 /* -- Die Regel ------------------------------------------------------------------------------------------------------ */
 
@@ -81,8 +82,8 @@ export const MEASURE_LABEL: Readonly<Record<RewardMeasure, string>> = texts({
  * Karte; `mapMeasures.ts` merkt sich die letzten in diesem Browser) — ganz gekonnte Gebiete der obersten Ebene, Prozent
  * (0–100) der gekonnten Themen, Tage hintereinander ohne Überfälliges (`cleanDays`).
  */
-export const EXTRA_MEASURES = ['regions', 'map', 'clean'] as const;
-export type ExtraMeasure = (typeof EXTRA_MEASURES)[number];
+const EXTRA_MEASURES = ['regions', 'map', 'clean'] as const;
+type ExtraMeasure = (typeof EXTRA_MEASURES)[number];
 export type ExtraMeasures = Partial<Record<ExtraMeasure, number>>;
 export const isExtraMeasure = (m: string): m is ExtraMeasure => (EXTRA_MEASURES as readonly string[]).includes(m);
 
@@ -100,12 +101,12 @@ export type BadgeKind = (typeof BADGE_KINDS)[number];
 export const BADGE_MATERIALS = ['wood', 'bronze', 'silver', 'gold', 'diamond'] as const;
 export type BadgeMaterial = 0 | 1 | 2 | 3 | 4;
 /** Die Stoffe in Worten (`eventText`; die Lernoberfläche hat ihre Worte in `lang.ts`) — übersetzt beim Lesen. */
-export const MATERIAL_LABEL: readonly string[] = Object.defineProperties([] as string[], Object.fromEntries(BADGE_MATERIALS.map((m, i) => [i, { get: () => t(`cogitaViewsRewards.material.${m}`), enumerable: true }])));
+const MATERIAL_LABEL: readonly string[] = Object.defineProperties([] as string[], Object.fromEntries(BADGE_MATERIALS.map((m, i) => [i, { get: () => t(`cogitaViewsRewards.material.${m}`), enumerable: true }])));
 
 /** 2026-11-05 (Odznaki) — das Zeichen einer Kategorie (auf ihrer Kachel; jede Stufe trägt ihr eigenes). */
-export const KIND_ICON: Readonly<Record<BadgeKind, BadgeIcon>> = { start: 'star', consistency: 'flame', accuracy: 'bolt', volume: 'book', goals: 'target', exploration: 'rocket' };
+const KIND_ICON: Readonly<Record<BadgeKind, BadgeIcon>> = { start: 'star', consistency: 'flame', accuracy: 'bolt', volume: 'book', goals: 'target', exploration: 'rocket' };
 
-export interface RewardLevel {
+interface RewardLevel {
   /** Ab wie vielen Punkten. */
   readonly at: number;
   readonly name: string;
@@ -159,8 +160,6 @@ export interface RewardRules {
   readonly badges: readonly RewardBadge[];
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const num = (v: unknown, fallback: number, min: number, max: number): number => {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : Number.NaN;
   return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
@@ -277,7 +276,7 @@ export const DEFAULT_REWARDS: RewardRules = {
   ]
 };
 
-export interface RewardPreset {
+interface RewardPreset {
   readonly id: string;
   readonly label: string;
   readonly says: string;
@@ -337,7 +336,7 @@ export function readRewards(raw: unknown): RewardRules {
   const levels = Array.isArray(d.levels)
     ? d.levels.flatMap((l): RewardLevel[] => (isObject(l) && str(l.name) !== '' ? [{ at: int(l.at, 0, 0, 100_000_000), name: str(l.name).slice(0, 60) }] : []))
       .sort((x, y) => x.at - y.at)
-      .filter((l, i, all) => i === 0 || l.at !== all[i - 1]!.at)
+      .filter((l, i, all) => i === 0 || l.at !== all[i - 1].at)
     : base.levels;
   const used = new Set<string>();
   const badges = Array.isArray(d.badges)
@@ -407,7 +406,7 @@ export function describeRewards(rules: RewardRules): string {
 
 /* -- Welche Regel an einem Ort gilt ---------------------------------------------------------------------------------- */
 
-export interface RewardDoc {
+interface RewardDoc {
   readonly id: string;
   readonly data: Readonly<Record<string, unknown>>;
 }
@@ -439,7 +438,7 @@ export interface RewardAnswer {
   readonly lead?: string;
 }
 
-export type RewardEventKind = 'answer' | 'first' | 'fast' | 'combo' | 'known' | 'goal' | 'streak' | 'level' | 'badge';
+type RewardEventKind = 'answer' | 'first' | 'fast' | 'combo' | 'known' | 'goal' | 'streak' | 'level' | 'badge';
 
 export interface RewardEvent {
   /** Fest: dieselbe Antwort, derselbe Tag, dieselbe Karte geben dieselbe Kennung. */
@@ -469,7 +468,7 @@ export interface RewardDay {
   readonly counted: boolean;
 }
 
-export interface RewardLevelNow {
+interface RewardLevelNow {
   /** -1: noch unter der ersten Stufe (oder keine Stufen). */
   readonly index: number;
   readonly name: string | null;
@@ -506,7 +505,7 @@ export interface RewardState {
 }
 
 /** Was `rewardState` ausser den Antworten nimmt. */
-export interface RewardOptions {
+interface RewardOptions {
   /** Nur Karten dieses Ortes zählen (eine Powtórka). */
   readonly keys?: ReadonlySet<string>;
   /** Zusammengeführte Einträge zählen als einer. */
@@ -520,7 +519,7 @@ export interface RewardOptions {
 const MINUTE = 60_000;
 const DAY = 86_400_000;
 /** Länger als das ohne Antwort: eine neue Sitzung — die Serie guter Antworten beginnt neu. */
-export const SITTING_GAP = 30 * MINUTE;
+const SITTING_GAP = 30 * MINUTE;
 /** Mehr zählt eine Antwort nicht als Lernzeit (wer weg war, hat nicht gelernt). */
 const MS_CAP = 5 * MINUTE;
 
@@ -532,8 +531,8 @@ const daysBetween = (from: number, to: number): number => Math.round((to - from)
 /** Die Stufe zu einer Punktzahl. */
 export function levelAt(levels: readonly RewardLevel[], total: number): RewardLevelNow {
   let index = -1;
-  for (let i = 0; i < levels.length; i += 1) if (levels[i]!.at <= total) index = i;
-  const now = index < 0 ? null : levels[index]!;
+  for (let i = 0; i < levels.length; i += 1) if (levels[i].at <= total) index = i;
+  const now = index < 0 ? null : levels[index];
   const next = levels[index + 1] ?? null;
   const from = now?.at ?? 0;
   const share = next === null ? 1 : Math.max(0, Math.min(1, (total - from) / Math.max(1, next.at - from)));
@@ -606,10 +605,10 @@ export function rewardState(answers: Iterable<RewardAnswer>, rules: RewardRules,
   const settle = (at: number): void => {
     for (let guard = 0; guard < 1000; guard += 1) {
       let changed = false;
-      while (levelIdx + 1 < rules.levels.length && rules.levels[levelIdx + 1]!.at <= total) {
+      while (levelIdx + 1 < rules.levels.length && rules.levels[levelIdx + 1].at <= total) {
         levelIdx += 1;
         /* Die erste Stufe ab 0 ist der Anfang, kein Aufstieg. */
-        if (rules.levels[levelIdx]!.at > 0) emit({ id: `l:${levelIdx}`, kind: 'level', at, points: 0, value: levelIdx + 1 });
+        if (rules.levels[levelIdx].at > 0) emit({ id: `l:${levelIdx}`, kind: 'level', at, points: 0, value: levelIdx + 1 });
         changed = true;
       }
       for (const badge of rules.badges) {
@@ -654,8 +653,8 @@ export function rewardState(answers: Iterable<RewardAnswer>, rules: RewardRules,
   let nextAward = 0;
   /** Die Abzeichen der Karte vor `before` (dieselbe Zeit wie eine Antwort: nach ihr). */
   const award = (before: number): void => {
-    while (nextAward < pending.length && pending[nextAward]!.at < before) {
-      const { badge, at } = pending[nextAward]!;
+    while (nextAward < pending.length && pending[nextAward].at < before) {
+      const { badge, at } = pending[nextAward];
       nextAward += 1;
       earned.set(badge.id, at);
       emit({ id: `b:${badge.id}`, kind: 'badge', at, points: badge.points, badge: badge.id });
@@ -778,18 +777,18 @@ export function cleanDays(cards: readonly { key: string }[], marksOf: (key: stri
   for (const card of cards) {
     const marks = marksOf(card.key).filter((m) => Number.isFinite(m.at) && m.at <= now).sort((x, y) => x.at - y.at);
     if (marks.length === 0) continue;
-    first = Math.min(first, marks[0]!.at);
+    first = Math.min(first, marks[0].at);
     const states: CardState[] = [];
     let state: CardState | null = null;
     for (const m of marks) { state = step(state, m, spacing); states.push(state); }
     let j = states.length - 1;
     for (let d = 0; d < ends.length; d += 1) {
-      const end = ends[d]!;
+      const end = ends[d];
       /* Was am Ende des Tages galt: die Antworten davor (heute: alle bis jetzt). */
-      if (d > 0) while (j >= 0 && marks[j]!.at >= end) j -= 1;
+      if (d > 0) while (j >= 0 && marks[j].at >= end) j -= 1;
       /* Vor ihrer ersten Antwort ist eine Karte nie überfällig — an keinem früheren Tag. */
       if (j < 0) break;
-      const s = states[j]!;
+      const s = states[j];
       if (s.at + s.interval < end) overdue[d] = true;
     }
   }
@@ -797,7 +796,7 @@ export function cleanDays(cards: readonly { key: string }[], marksOf: (key: stri
   let n = 0;
   for (let d = 0; d < ends.length; d += 1) {
     /* Ein Tag, der vor der ersten Antwort endete, zählt nicht mehr (heute zählt immer, wenn nichts überfällig ist). */
-    if (overdue[d] || (d > 0 && ends[d]! <= first)) break;
+    if (overdue[d] || (d > 0 && ends[d] <= first)) break;
     n += 1;
   }
   return n;
@@ -844,11 +843,11 @@ export function freshAwards(rules: RewardRules, extra: ExtraMeasures | undefined
 }
 
 /** Der Rahmen einer Stufe: 0 Holz (2026-11-05, Odznaki: vorher „schlicht"), 1 Bronze, 2 Silber, 3 Gold, 4 Diamant — die Stoffe der Abzeichen. */
-export type LevelFrame = BadgeMaterial;
+type LevelFrame = BadgeMaterial;
 
 /**
  * DIE RAHMEN DER STUFEN, je Rang: die erste aus Holz, die oberste (ab drei Stufen) Diamant, dazwischen gleich verteilt
- * Bronze, Silber, Gold — bei den acht eingebauten 0 1 1 2 2 3 3 4.
+ * Bronze, Silber, Gold — bei den zwölf eingebauten 0 1 1 1 1 2 2 2 3 3 3 4.
  */
 export function levelFrame(index: number, count: number): LevelFrame {
   if (index <= 0 || count < 2) return 0;
@@ -871,7 +870,7 @@ export interface BadgeStep {
 }
 
 /** Eine Leiter: die Abzeichen einer Art mit demselben Mass, nach der Schwelle. */
-export interface BadgeLadder {
+interface BadgeLadder {
   readonly kind: BadgeKind;
   readonly measure: RewardMeasure;
   readonly steps: readonly BadgeStep[];
@@ -916,7 +915,7 @@ function laddersOf<T extends { readonly badge: RewardBadge }>(rows: readonly T[]
       /* Stabil: gleiche Schwellen in der Folge der Regel. */
       const sorted = list.map((x, i) => ({ x, i })).sort((a, b) => a.x.badge.atLeast - b.x.badge.atLeast || a.i - b.i).map((e) => e.x);
       const mats = sorted.map((x, rank) => materialAt(x.badge, rank, sorted.length));
-      out.push({ kind, measure: sorted[0]!.badge.measure, rows: sorted.map((x, rank) => ({ ...x, material: mats[rank], grade: mats.slice(0, rank + 1).filter((m) => m === mats[rank]).length, grades: mats.filter((m) => m === mats[rank]).length })) });
+      out.push({ kind, measure: sorted[0].badge.measure, rows: sorted.map((x, rank) => ({ ...x, material: mats[rank], grade: mats.slice(0, rank + 1).filter((m) => m === mats[rank]).length, grades: mats.filter((m) => m === mats[rank]).length })) });
     }
   }
   return out;

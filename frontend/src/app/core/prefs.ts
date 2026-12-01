@@ -43,6 +43,8 @@ let state: Stored = EMPTY;
 let loaded: Promise<void> | null = null;
 let sealer: { key: Uint8Array; accountId: string } | null = null;
 let timer: number | null = null;
+/* Zählt die Abmeldungen (`forget`): ein Laden, das davor begann, legt danach nichts mehr ab. */
+let era = 0;
 const listeners = new Set<() => void>();
 
 const notify = () => { for (const one of listeners) one(); };
@@ -51,23 +53,27 @@ const notify = () => { for (const one of listeners) one(); };
 function load(): Promise<void> {
   if (loaded !== null) return loaded;
 
+  const mine = era;
   loaded = (async () => {
     try {
       const who = await whoIsThere();
+      if (mine !== era) return;
       /*
        * Noch niemand (SMS ohne Konto, 2026-10-26): beim nächsten Mal wieder fragen. Sonst bliebe der
        * Stand nach der Anmeldung leer — und, weil ohne Schlüssel nichts hinausgeht, auch ungemerkt.
        */
       if (who === null) { loaded = null; return; }
       const { ring, graph } = await keysFor(who);
-      if (ring === null || graph.personRoleId === null) return;
+      if (ring === null || graph.personRoleId === null || mine !== era) return;
 
-      sealer = { key: ring.keyOf(graph.personRoleId), accountId: who.accountId };
+      const own = { key: ring.keyOf(graph.personRoleId), accountId: who.accountId };
+      sealer = own;
 
       const found = await call<{ stateSealed: string | null }>('/workspace/state');
-      if (found.stateSealed === null) return;
+      if (found.stateSealed === null || mine !== era) return;
 
-      const opened = JSON.parse(await openText(sealer.key, stateAad(sealer.accountId), fromBase64Url(found.stateSealed))) as Partial<Stored>;
+      const opened = JSON.parse(await openText(own.key, stateAad(own.accountId), fromBase64Url(found.stateSealed))) as Partial<Stored>;
+      if (mine !== era) return;
       state = {
         v: 1,
         /* Was in dieser Karte schon vor dem Laden gewählt wurde, gewinnt. */
@@ -163,6 +169,7 @@ export function forget(): void {
   timer = null;
   ready = null;
   sealing++;
+  era++;
   state = EMPTY;
   loaded = null;
   sealer = null;

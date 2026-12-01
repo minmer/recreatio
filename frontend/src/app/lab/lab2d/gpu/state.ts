@@ -26,7 +26,7 @@ import {
   A, BACC_STRIDE, C, CGS_STRIDE, CNT_SIZE, F, FF, G, GLOB_SIZE, H, HACC_STRIDE, HEAT_STRIDE, NA, NAF, NF, NFF, NFU, NU, R, RACC_STRIDE, REG_STRIDE, U
 } from './slots';
 
-export interface Dims {
+interface Dims {
   readonly nx: number;
   readonly ny: number;
   readonly n: number;

@@ -23,6 +23,11 @@ export type ImageChoice =
   | { readonly from: 'device'; readonly file: File; readonly type: string; readonly preview: string | null }
   | { readonly from: 'page'; readonly id: string; readonly name: string | null; readonly type: string };
 
+/** Die Vorschaubilder vom Gerät freigeben: sie halten die Datei im Speicher. */
+export function dropPreviews(choices: readonly ImageChoice[]): void {
+  for (const one of choices) if (one.from === 'device' && one.preview !== null) URL.revokeObjectURL(one.preview);
+}
+
 const typeIcon = (type: string): IconName => (isImageType(type) ? 'image' : isVideoType(type) ? 'play' : isAudioType(type) ? 'music' : 'file');
 const needIcon = (kind: NeedFit): IconName => (kind === 'video' ? 'play' : kind === 'sound' ? 'music' : kind === 'file' ? 'file' : 'image');
 

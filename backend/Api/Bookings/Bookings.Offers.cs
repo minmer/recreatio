@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 using Kernel;
 using Microsoft.Data.SqlClient;
 

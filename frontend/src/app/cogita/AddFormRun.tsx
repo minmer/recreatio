@@ -22,7 +22,7 @@ import {
   planForm, readAddForm, rowIsEmpty, topOf, VALUE_SEPARATOR_LABEL, VALUE_SEPARATORS,
   type AddForm, type FormGroup, type FormPlan, type Instance, type KeyAction, type PasteRule, type RowInput, type TopChoice, type TopItem
 } from './addForm';
-import { EditRows, planCtx } from './AddFormRows';
+import { EditRows, FieldOptions, planCtx } from './AddFormRows';
 import { describeForm, parsePaste } from './addFormText';
 import type { FieldDef } from './schema';
 import type { CogitaLibrary } from './store';
@@ -40,19 +40,10 @@ export function ValueInput({ field, value, onChange, disabled = false, placehold
   placeholder?: string;
   label?: string;
 }) {
-  const t = useT();
-  if (field.type === 'choice') {
+  if (field.type === 'choice' || field.type === 'bool') {
     return (
       <select value={value} disabled={disabled} aria-label={label} onChange={(e) => onChange(e.target.value)}>
-        <option value="">—</option>
-        {(field.options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
-    );
-  }
-  if (field.type === 'bool') {
-    return (
-      <select value={value} disabled={disabled} aria-label={label} onChange={(e) => onChange(e.target.value)}>
-        <option value="">—</option><option value="tak">{t('common.yes')}</option><option value="nie">{t('common.no')}</option><option value="nie wiadomo">{t('cogitaEditForm.rows.unknown')}</option>
+        <FieldOptions field={field} />
       </select>
     );
   }
@@ -137,8 +128,8 @@ function Runner({ entryId, version, data, onClose, onOpen, onEdit }: {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const form = useMemo(() => readAddForm(entryId, data), [entryId, version]);
   const look = lib.look;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   /* 2026-10-24 — mit den Stellen der Verweise (ein Fragment Pisma: „Łk 1,35"). */
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const groups = useMemo(() => groupsOf(form, look, true), [form, lib.revision]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const top = useMemo(() => topOf(form, look), [form, lib.revision]);
@@ -497,14 +488,10 @@ function RowField({ field, value, label, placeholder, last, register, onChange, 
   onChange: (v: string) => void;
   onKey: (e: KeyboardEvent<HTMLElement>) => void;
 }) {
-  const t = useT();
   if (field.type === 'choice' || field.type === 'bool') {
     return (
       <select ref={register} value={value} aria-label={label} onChange={(e) => onChange(e.target.value)} onKeyDown={onKey}>
-        <option value="">—</option>
-        {field.type === 'choice'
-          ? (field.options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)
-          : (['tak', 'nie', 'nie wiadomo'] as const).map((o, i) => <option key={o} value={o}>{t(['common.yes', 'common.no', 'cogitaEditForm.rows.unknown'][i]!)}</option>) /* i18n-ignore: die Werte liest readBool (schema.ts) */}
+        <FieldOptions field={field} />
       </select>
     );
   }

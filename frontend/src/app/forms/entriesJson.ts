@@ -40,7 +40,7 @@ export const ENTRIES_FORMAT = 'recreatio/entries';
 /** Wie eine einmalige Erweiterung im Dokument heisst — sie hat keinen Zeitraum. */
 export const ONCE_KEY = 'once';
 
-export interface EntriesExtension {
+interface EntriesExtension {
   readonly moduleId: string;
   readonly name: string;
   readonly audience: 'person' | 'office';
@@ -53,7 +53,7 @@ export interface ExistingRecord {
   readonly values: ReadonlyMap<string, string>;
 }
 
-export interface ExistingEntry {
+interface ExistingEntry {
   readonly registrationId: string;
   /** Hat der Mensch einen eigenen Link? Dann gehören seine Antworten ihm. */
   readonly hasSeat: boolean;
@@ -161,9 +161,9 @@ export function exportEntries(ctx: EntriesContext): Record<string, unknown> {
 /* -- Der Plan --------------------------------------------------------------------------- */
 
 /** Wem eine Einsendung einer Erweiterung gilt: einem Menschen, den es gibt — oder einem, der eben angelegt wird. */
-export type BaseRef = { readonly registrationId: string } | { readonly ref: number };
+type BaseRef = { readonly registrationId: string } | { readonly ref: number };
 
-export interface EntriesPlan {
+interface EntriesPlan {
   readonly add: readonly { readonly ref: number; readonly name: string; readonly answers: readonly Answer[] }[];
   readonly change: readonly { readonly registrationId: string; readonly answers: readonly Answer[] }[];
   readonly recordsNew: readonly { readonly extensionId: string; readonly base: BaseRef; readonly round: string; readonly answers: readonly Answer[] }[];

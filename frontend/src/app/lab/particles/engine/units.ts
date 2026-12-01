@@ -21,5 +21,3 @@ export const LIQUID = 1;
 export const GAS = 2;
 export type PhaseId = 0 | 1 | 2;
 
-export const kelvin = (celsius: number): number => celsius + T0;
-export const celsius = (kelvinValue: number): number => kelvinValue - T0;

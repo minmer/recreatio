@@ -26,14 +26,14 @@ import { hexCenter, hexDistance } from './landscape';
 import { globalDepth, type TopicGraph } from './levelMap';
 import type { RegionTree } from './regions';
 
-export interface WorldCell {
+interface WorldCell {
   readonly q: number;
   readonly r: number;
   readonly x: number;
   readonly y: number;
 }
 
-export interface WorldRegion {
+interface WorldRegion {
   readonly key: string;
   readonly name: string;
   /** 1: die Gebiete direkt über den Themen; die obersten am höchsten. */

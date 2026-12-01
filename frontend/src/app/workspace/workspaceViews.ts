@@ -16,7 +16,7 @@ import { t } from '../core/i18n';
 
 export type PartKind = 'mypages' | 'alerts' | 'agenda' | 'tasks' | 'chats' | 'forms' | 'pages' | 'access' | 'people' | 'learn';
 
-export interface PartDef {
+interface PartDef {
   readonly kind: PartKind;
   readonly label: string;
   readonly says: string;
@@ -49,12 +49,12 @@ const KNOWN_PART = new Map(PART_DEFS.map((one) => [one.kind, one]));
 
 export const partDef = (kind: PartKind): PartDef => KNOWN_PART.get(kind)!;
 
-export interface PartConfig {
+interface PartConfig {
   readonly kind: PartKind;
   readonly mode: string;
 }
 
-export type ViewKind = 'mine' | 'area';
+type ViewKind = 'mine' | 'area';
 
 /** Was ein Teil über die Seite wissen muss, auf der er steht. */
 export interface ViewConfig {
@@ -82,7 +82,7 @@ export const AREA_PARTS: readonly PartConfig[] = [
 export const areaViewId = (areaId: string) => `area:${areaId}`;
 
 /** Ein Bereich, wie ihn die Teile brauchen. */
-export interface ViewArea {
+interface ViewArea {
   readonly areaId: string;
   readonly name: string;
   readonly parentAreaId: string | null;

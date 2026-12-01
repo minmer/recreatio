@@ -27,21 +27,21 @@ import { markupRefs } from './libraryMarkup';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Ein Eintrag, wie das Verzeichnis ihn braucht. */
-export interface IndexedEntry {
+interface IndexedEntry {
   readonly id: string;
   readonly kind: string;
   readonly data: Readonly<Record<string, unknown>>;
 }
 
 /** Ein Speicher, wie das Verzeichnis ihn braucht (`LibraryStore` ist einer). */
-export interface IndexedStore {
+interface IndexedStore {
   readonly libraryId: string;
   readonly revision: number;
   all(): readonly IndexedEntry[];
   ownByKey(key: string): IndexedEntry | undefined;
 }
 
-export interface Ref {
+interface Ref {
   /** Die Kennung des Ziels. */
   readonly target: string;
   /** Die Stelle im Ziel („Dz 1,14", „s. 23") — oder leer. */
@@ -122,7 +122,7 @@ export interface Hit<S extends IndexedStore> {
   readonly ref: Ref;
 }
 
-export class ReferenceIndex<S extends IndexedStore> {
+class ReferenceIndex<S extends IndexedStore> {
   private readonly byTarget = new Map<string, Hit<S>[]>();
 
   /** `books`: welche Speicher Bibliotheken sind — ein Schlüssel gilt zuerst im eigenen Speicher, dann in den Bibliotheken. */
@@ -177,7 +177,7 @@ export function referenceIndex<S extends IndexedStore>(stores: readonly S[], boo
 
 const isBible = (entry: IndexedEntry): boolean => entry.kind === 'work' && entry.data.workType === 'bible';
 
-export interface PassageHit<S extends IndexedStore> {
+interface PassageHit<S extends IndexedStore> {
   readonly hit: Hit<S>;
   /** Die Ausgabe der Schrift, auf die verwiesen wird (Biblia Tysiąclecia, Vulgata …). */
   readonly work: EntryOf<S>;

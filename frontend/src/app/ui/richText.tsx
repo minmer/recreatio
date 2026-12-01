@@ -68,7 +68,7 @@ export function inline(text: string): ReactNode[] {
   return inlines(parseInline(text));
 }
 
-export type LineKind = 'gap' | 'sub' | 'lead' | 'quiet' | 'links' | 'text';
+type LineKind = 'gap' | 'sub' | 'lead' | 'quiet' | 'links' | 'text';
 
 /** Was eine Zeile ist — und ihr Text ohne das Zeichen davor. */
 export function lineKind(line: string): { readonly kind: LineKind; readonly text: string } {

@@ -12,14 +12,16 @@
 
 import { t } from '../../core/i18n';
 import { LIQUIDS } from '../fluid';
-import { drawVars, num, readVars, seeded, str, type Drawn, type LabVar } from '../labRandom';
+import { drawVars, finite, num, readVars, str, type Drawn, type LabVar } from '../labRandom';
 import { Body, MATERIALS, type Material } from './physBody';
 import { PinJoint, PulleyJoint, RodJoint, SpringJoint, type Joint } from './physJoints';
 import { Basin, levels, liquidOf, type Pipe } from './physFluid';
 import { boxPoints, polyOf, type Pt, type Shape } from './physShapes';
 import { World } from './physWorld';
+import { record } from '../../core/jsonKit';
+import { seeded } from '../../pages/motion/liveTask';
 
-export const PHYS_LIMITS = { bodies: 160, joints: 80, basins: 8, pipes: 8, holes: 6, steps: 20, label: 60, say: 300 } as const;
+const PHYS_LIMITS = { bodies: 160, joints: 80, basins: 8, pipes: 8, holes: 6, steps: 20, label: 60, say: 300 } as const;
 
 export type VectorKind = 'v' | 'g' | 'lift' | 'net';
 export const VECTOR_KINDS: readonly VectorKind[] = ['v', 'g', 'lift', 'net'];
@@ -40,7 +42,7 @@ export interface StepSpec {
   readonly wait: number;
 }
 
-export interface GoalSpec {
+interface GoalSpec {
   readonly body: string;
   /** Das Rechteck [x0, y0, x1, y1] — Zahlen oder Rechnungen mit den gezogenen Werten (`goalArea`). */
   readonly area: readonly unknown[];
@@ -70,10 +72,7 @@ export interface PhysScene {
   readonly raw: Readonly<Record<string, unknown>>;
 }
 
-const record = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-const finite = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 const line = (value: unknown, max: number): string => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const ID = /^[\p{L}_][\p{L}\p{N}_-]{0,31}$/u;

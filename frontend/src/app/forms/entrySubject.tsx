@@ -183,7 +183,7 @@ export function EntryFilterBar({ filter, kinds, onChange }: {
 }
 
 /** Je Schritt eine Gruppe im Filter — zrobione / brakuje, bei „Wybierz termin" nach Terminen. */
-export function StepOptions({ kinds }: { kinds: readonly StepKind[] }) {
+function StepOptions({ kinds }: { kinds: readonly StepKind[] }) {
   return (
     <>
       {kinds.map((k) => (

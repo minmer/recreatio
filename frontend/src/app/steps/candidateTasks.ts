@@ -31,6 +31,7 @@
 
 import type { Absence, PresenceAnswer, PresenceState, TaskAnswer, TaskDate, TaskPlan, TaskState } from './steps';
 import { appLang, fmtDate, localeOf, t, texts } from '../core/i18n';
+import { keyOf } from '../core/dayMath';
 
 export type TaskPhase = 'hidden' | 'upcoming' | 'active' | 'reporting' | 'over';
 
@@ -44,17 +45,13 @@ export const WEEKDAYS = [
   weekday(1, 'mon'), weekday(2, 'tue'), weekday(4, 'wed'), weekday(8, 'thu'), weekday(16, 'fri'), weekday(32, 'sat'), weekday(64, 'sun')
 ] as const;
 
-/** Ein Tag als `YYYY-MM-DD` — in der Zeit des Geräts. */
-export const isoDay = (d: Date): string =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
 /** Mittags, damit keine Zeitumstellung den Tag verschiebt. */
 export const dateOf = (day: string): Date => new Date(`${day}T12:00:00`);
 
 const plusDays = (day: string, n: number): string => {
   const d = dateOf(day);
   d.setDate(d.getDate() + n);
-  return isoDay(d);
+  return keyOf(d);
 };
 
 /** Das Bit des Wochentags (pn 1 … ndz 64). */
@@ -95,7 +92,7 @@ export function phaseOf(plan: TaskPlan, today: string): TaskPhase {
  * erledigt, sobald der Mensch sich dazu GESTELLT hat (`respondedTo`): darum
  * geht es meist (Wunsch der Kanzlei, 2026-10-11) — nicht, wie oft er da war.
  */
-export const neededOf = (plan: TaskPlan): number | null => (plan.needed == null ? null : Math.max(1, plan.needed));
+const neededOf = (plan: TaskPlan): number | null => (plan.needed == null ? null : Math.max(1, plan.needed));
 
 /**
  * HAT ER SICH DAZU GESTELLT? Ohne Fragen vorher: przyjmuję, pomijam oder
@@ -103,7 +100,7 @@ export const neededOf = (plan: TaskPlan): number | null => (plan.needed == null 
  * JEDEM Termin będę oder nie będę („jeszcze nie wiem" ist noch keine
  * Antwort) — oder es steht schon fest, ob er da war.
  */
-export function respondedTo(plan: TaskPlan, state: TaskState | undefined, today: string = isoDay(new Date())): boolean {
+export function respondedTo(plan: TaskPlan, state: TaskState | undefined, today: string = keyOf(new Date())): boolean {
   const settled = (day: string) => {
     if ((state?.days ?? []).includes(day)) return true;
     const said = presenceOn(state, day);
@@ -135,7 +132,7 @@ export function respondedTo(plan: TaskPlan, state: TaskState | undefined, today:
  * Tag, der vorbei ist. Bei Terminen mit Fragen vorher nur die Liste — dort
  * heisst „tak" „będę", nicht „byłem".
  */
-export function doneDays(plan: TaskPlan, state: TaskState | undefined, today: string = isoDay(new Date())): string[] {
+export function doneDays(plan: TaskPlan, state: TaskState | undefined, today: string = keyOf(new Date())): string[] {
   const days = new Set((state?.days ?? []).filter((day) => taskDay(plan, day)));
   if (plan.presence !== true) {
     for (const p of state?.presence ?? []) if (p.answer === 'yes' && p.day <= today && taskDay(plan, p.day)) days.add(p.day);
@@ -150,7 +147,7 @@ export const perPeriod = (plan: Pick<TaskPlan, 'schedule'>): plan is Pick<TaskPl
   plan.schedule === 'week' || plan.schedule === 'month';
 
 /** Eine Woche (ein Monat) des Zeitraums — am Rand nur mit ihren Tagen darin. */
-export interface PeriodUnit {
+interface PeriodUnit {
   readonly first: string;
   readonly last: string;
   /** Wie viele Tage sie im Zeitraum hat. */
@@ -173,7 +170,7 @@ export function unitsOf(plan: TaskPlan): PeriodUnit[] {
 }
 
 /** Wie oft es je Woche (Monat) braucht — fehlt die Zahl: einmal. */
-export const perUnitOf = (plan: TaskPlan): number => Math.max(1, plan.needed ?? 1);
+const perUnitOf = (plan: TaskPlan): number => Math.max(1, plan.needed ?? 1);
 
 /**
  * 0141 — WIE WEIT, JE WOCHE (MONAT): eine Woche ist geschafft mit so vielen
@@ -196,7 +193,7 @@ export interface PeriodProgress {
   readonly current: { readonly first: string; readonly last: string; readonly done: number; readonly need: number } | null;
 }
 
-export function periodProgress(plan: TaskPlan, state: TaskState | undefined, today: string = isoDay(new Date())): PeriodProgress | null {
+function periodProgress(plan: TaskPlan, state: TaskState | undefined, today: string = keyOf(new Date())): PeriodProgress | null {
   if (!perPeriod(plan)) return null;
   const per = perUnitOf(plan);
   const days = doneDays(plan, state, today);
@@ -225,7 +222,7 @@ export function periodProgress(plan: TaskPlan, state: TaskState | undefined, tod
  * ist — die laufende hält es nicht auf (es ist noch Zeit: „na bieżąco"). Nach dem Zeitraum also: jede geschafft.
  * `needed` bleibt dann `null` (gezählt wird je Woche, in `units`).
  */
-export function progressOf(plan: TaskPlan, state: TaskState | undefined, today: string = isoDay(new Date())): {
+export function progressOf(plan: TaskPlan, state: TaskState | undefined, today: string = keyOf(new Date())): {
   answer: TaskAnswer | null; done: number; needed: number | null; fulfilled: boolean; units: PeriodProgress | null;
 } {
   const done = doneDays(plan, state, today).length;
@@ -261,7 +258,7 @@ export function periodText(plan: TaskPlan): string {
 }
 
 /** 0099 — „18:00" eines Termins (in der Zeit des Geräts). */
-export const clockOf = (at: string): string => {
+const clockOf = (at: string): string => {
   const d = new Date(at);
   return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
@@ -286,7 +283,7 @@ export function timeText(plan: TaskPlan): string | null {
 export const termsText = (n: number): string => t('steps.terms', { count: n });
 
 /** „codziennie", „w piątki", „w poniedziałki i środy", „w dowolnym dniu"; 0099 — „12 terminów". */
-export function scheduleWord(plan: TaskPlan): string {
+function scheduleWord(plan: TaskPlan): string {
   if (plan.schedule === 'item') {
     const n = datesOf(plan).length;
     return n === 0 ? t('steps.schedule.noDates') : termsText(n);
@@ -319,7 +316,7 @@ export function planText(plan: TaskPlan): string {
 }
 
 /** „sobota, 18 października". */
-export const longDay = (day: string): string => fmtDate(dateOf(day), { weekday: 'long', day: 'numeric', month: 'long' });
+const longDay = (day: string): string => fmtDate(dateOf(day), { weekday: 'long', day: 'numeric', month: 'long' });
 
 /* -- 0099: zu einem Termin ------------------------------------------------------------------------- */
 
@@ -330,7 +327,7 @@ export const PRESENCE_WORD: Record<PresenceAnswer, string> = texts({ yes: 'steps
 export const PRESENCE_THEY: Record<PresenceAnswer, string> = texts({ yes: 'steps.presenceThey.yes', maybe: 'steps.presenceThey.maybe', no: 'steps.presenceThey.no' });
 
 /** Nach dem Termin: da gewesen, nicht da, entschuldigt — oder noch nicht eingetragen. */
-export type Attendance = 'present' | Absence | null;
+type Attendance = 'present' | Absence | null;
 
 export const ATTENDANCE_WORD: Record<Exclude<Attendance, null>, string> = texts({
   present: 'steps.attendance.present', absent: 'steps.attendance.absent', excused: 'steps.attendance.excused'

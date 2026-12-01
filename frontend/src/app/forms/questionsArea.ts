@@ -14,17 +14,16 @@
  * Schlüssel. Verlegen darf, wer beide Bereiche führt (der Dienst prüft es).
  */
 
-import { aad, Field, fromBase64Url, openText } from '../core/crypto';
+import { fromBase64Url, openText } from '../core/crypto';
 import type { Ring } from '../core/keys';
 import { call, WorkspaceError } from '../core/session';
 import { t } from '../core/i18n';
 import { areaKeys, newestKey } from '../chat/chat';
 import { loadModules } from '../modules/module';
-import { labelAad, loadFields, optionsAad, sealQuestion, type SealedField } from './form';
+import { helpAad, labelAad, loadFields, optionsAad, sealQuestion, type SealedField } from './form';
 import { openDesign, sealDesign } from './formDesign';
 
 /* Dieselbe AAD wie `form.ts` (dort nicht ausgeführt). */
-const helpAad = (fieldId: string) => aad('form', 'field', fieldId, Field.EventFieldHelp, 1);
 
 /** Der offengelegte Schlüssel einer Epoche — wenn der Bund ihn nicht hält. */
 async function publishedKey(areaId: string, epoch: number): Promise<Uint8Array | null> {

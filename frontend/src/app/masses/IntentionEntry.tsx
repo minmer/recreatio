@@ -121,6 +121,7 @@ export function MassEntry({ me, mass, masses, candidates: people, names, positio
     const b = ordered[index + by];
     if (a === undefined || b === undefined) return;
     setBusy(true);
+    onError(null);
     try {
       /* Gleiche Stellen (alte Einträge) bekommen erst eigene. */
       const ordA = a.ordinal === b.ordinal ? index : a.ordinal;

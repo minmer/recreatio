@@ -19,9 +19,10 @@ import { describe, keyLines, pretty, type JsonNode } from '../core/jsonTree';
 import { t } from '../core/i18n';
 import { PATH_SHAPE } from '../routes';
 import type { PageCard } from '../workspace/desk';
+import { isObject, lazy } from '../core/jsonKit';
 
 export const ADDRESSES_FORMAT = 'recreatio/addresses';
-export const ADDRESSES_VERSION = 1;
+const ADDRESSES_VERSION = 1;
 
 /**
  * Wohin eine eigene Domain zeigen muss — abgelesen von recreatio.pl selbst: die Adressen von GitHub Pages, wo
@@ -36,17 +37,10 @@ export const PAGES_CNAME = 'minmer.github.io';
 export const HOST_SHAPE = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)+$/;
 
 /** Höchstens so viele je Dokument — mehr ist kein Import zum Durchsehen. */
-export const MAX_ALIASES = 200;
-export const MAX_DOMAINS = 50;
+const MAX_ALIASES = 200;
+const MAX_DOMAINS = 50;
 
 /* -- Die Sätze — eine Stelle für Beschreibung und Prüfung ------------------------------------------------- */
-
-/** Sätze, die erst beim Lesen entstehen — in der Sprache von dann (Getter, keine Übersetzung beim Laden). */
-function lazy(said: Readonly<Record<string, () => string>>): Readonly<Record<string, string>> {
-  const out: Record<string, string> = {};
-  for (const [key, text] of Object.entries(said)) Object.defineProperty(out, key, { get: text, enumerable: true });
-  return out;
-}
 
 const TOP_KEYS = lazy({
   format: () => `"${ADDRESSES_FORMAT}"`,
@@ -104,7 +98,7 @@ const outside = (): string[] => [
  * (`Page.Write.cs`: Inhalt, Aussehen, Zugang, Sperre); unter der eigenen Domain sind die Unterwege lokal
  * (`Page.Show.cs`); Rechte gibt er keine (`Slug.cs`); in der Wahl einer Seite stehen Aliase nicht (`aliasOf`).
  */
-export const ADDRESSES_USAGE_JSON: JsonNode = {
+const ADDRESSES_USAGE_JSON: JsonNode = {
   key: 'addresses.usage',
   get title() { return t('pagesAddresses.json.usageTitle'); },
   text: () => t('pagesAddresses.json.usage')
@@ -160,14 +154,14 @@ export function exportAddresses(state: AddressState): Record<string, unknown> {
 
 /* -- Plan ------------------------------------------------------------------------------------------------- */
 
-export interface PlannedAlias {
+interface PlannedAlias {
   readonly path: string;
   readonly target: string;
   readonly roleId: string;
   readonly roleName: string;
 }
 
-export interface PlannedDomain {
+interface PlannedDomain {
   readonly path: string;
   /** Der neue Name — `null`: abnehmen. */
   readonly host: string | null;
@@ -175,15 +169,13 @@ export interface PlannedDomain {
   readonly was: string | null;
 }
 
-export interface AddressPlan {
+interface AddressPlan {
   readonly aliases: readonly PlannedAlias[];
   /** In der Reihenfolge, in der sie gehen: erst abnehmen, dann anhängen — ein Name wird frei, bevor er wandert. */
   readonly domains: readonly PlannedDomain[];
   readonly lines: readonly string[];
   readonly warnings: readonly string[];
 }
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Ein beschriebener Schlüssel — eigener, nicht geerbter (sonst wäre „toString" bekannt). */
 const described = (keys: Readonly<Record<string, string>>, key: string): boolean => Object.prototype.hasOwnProperty.call(keys, key);
@@ -368,7 +360,7 @@ export function planAddresses(doc: unknown, state: AddressState): AddressPlan | 
 }
 
 /** Was nach dem Import noch fehlt — je neuer Domain, ausserhalb der App. */
-export function outsideLines(domains: readonly PlannedDomain[]): string[] {
+function outsideLines(domains: readonly PlannedDomain[]): string[] {
   const fresh = domains.filter((d) => d.host !== null).map((d) => d.host!);
   if (fresh.length === 0) return [];
   return [
@@ -380,7 +372,7 @@ export function outsideLines(domains: readonly PlannedDomain[]): string[] {
 /* -- Ausführen --------------------------------------------------------------------------------------------- */
 
 /** Die zwei Aufrufe, die die Ansicht auch benutzt (`desk.ts`) — hereingereicht, damit die Reihenfolge prüfbar bleibt. */
-export interface AddressCalls {
+interface AddressCalls {
   readonly declareAlias: (path: string, target: string, roleId: string) => Promise<unknown>;
   readonly bindDomain: (path: string, host: string | null) => Promise<unknown>;
 }

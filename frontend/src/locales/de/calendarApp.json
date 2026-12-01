@@ -409,8 +409,6 @@
         "other": "Monate"
       }
     },
-    "periodEarlier": "um {span} früher",
-    "periodLater": "um {span} später",
     "undone": "Rückgängig gemacht.",
     "undoFailed": "Rückgängig machen hat nicht geklappt.",
     "skippedAllDay": " Ganztägige rücken nur um ganze Tage — unverändert: {terms}.",

@@ -41,6 +41,7 @@
 import type { Engine } from './engine';
 import { gridVelocityAt } from './extend';
 import { GRAIN_MATS } from './grains';
+import { bspline } from './liquid';
 import { muL } from './materials';
 import { LIQUID } from './units';
 
@@ -58,26 +59,14 @@ const R_FAC = 0.2687;
  * μ_s 0,23 → 31,0°, 0,245 → 34,6° (vier Haufen streuen 32,3–36,1°), 0,26 → 37,6°
  * (Scheiben ohne Drehung: der Winkel ist nicht arctan μ).
  */
-export const MU_STATIC = 0.245;
-export const MU_KINETIC = 0.2;
+const MU_STATIC = 0.245;
+const MU_KINETIC = 0.2;
 
 /** Sinkgeschwindigkeit nach Ferguson & Church (m/s): w = R g d²/(C₁ ν + √(0,75 C₂ R g d³)), R = (ρ_s − ρ_l)/ρ_l. */
 export function settlingVelocity(d: number, rhoS: number, rhoL: number, mu: number, g: number): number {
   const R = Math.abs(rhoS - rhoL) / rhoL;
   const nu = mu / rhoL;
   return (R * g * d * d) / (FC_C1 * nu + Math.sqrt(0.75 * FC_C2 * R * g * d * d * d));
-}
-
-/** Gewichte des quadratischen B-Splines für s (in Zellen): Basis i0, drei Gewichte nach w[o..o+2]. */
-function bspline(s: number, w: Float64Array, o: number): number {
-  const i0 = Math.floor(s - 0.5);
-  const f = s - i0;
-  const a = 1.5 - f;
-  const c = f - 0.5;
-  w[o] = 0.5 * a * a;
-  w[o + 1] = 0.75 - (f - 1) * (f - 1);
-  w[o + 2] = 0.5 * c * c;
-  return i0;
 }
 
 export class GrainFlow {

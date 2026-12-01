@@ -31,12 +31,11 @@ import { WorkspaceError } from '../core/session';
 import { useT } from '../core/i18n';
 
 /** Die Arten der Karte, von links nach rechts (2026-10-21: die Wygłoszenia links neben ihren Texten). */
-export const LIBRARY_MAP = ['quote', 'work', 'person'] as const;
-export const WRITING_MAP = ['delivery', 'project', 'text'] as const;
+const LIBRARY_MAP = ['quote', 'work', 'person'] as const;
 const COLUMN: Record<string, number> = { delivery: 0, project: 0, text: 1, quote: 0, work: 1, person: 2 };
 
 /** Wie eine graue Linie heisst — nach dem Ort im Zeigenden. */
-const FIXED_LABEL: Record<string, string> = { outline: 'w zarysie', plan: 'cytuje (plan)' };
+const FIXED_LABEL: Record<string, string> = { outline: 'library.map.outline', plan: 'library.map.citesPlan' };
 
 interface Data { readonly label: string; readonly kind: string; readonly id: string }
 
@@ -99,7 +98,7 @@ export function LibraryMap({ store, libraryId, mapKinds = LIBRARY_MAP, hrefOf }:
         for (const ref of refsOf(e, (token) => refTarget(store, token)?.id)) {
           if (fields.has(ref.field) || !shown.has(ref.target) || drawn.has(ref.target)) continue;
           drawn.add(ref.target);
-          lines.push({ id: `c:${e.id}:${ref.target}`, source: e.id, target: ref.target, label: FIXED_LABEL[ref.field] ?? 'cytuje', deletable: false, className: 'is-fixed', animated: false });
+          lines.push({ id: `c:${e.id}:${ref.target}`, source: e.id, target: ref.target, label: t(FIXED_LABEL[ref.field] ?? 'library.map.cites'), deletable: false, className: 'is-fixed', animated: false });
         }
       }
     }
@@ -143,10 +142,7 @@ export function LibraryMap({ store, libraryId, mapKinds = LIBRARY_MAP, hrefOf }:
 
   return (
     <div className="wk-dep">
-      <p className="wk-hint">
-        Przeciągnij linię, żeby ustawić odwołanie (cytat → źródło, źródło → autor, tekst → projekt, wygłoszenie → tekst). Zaznacz linię i naciśnij Delete,
-        żeby je usunąć. Szare linie („cytuje”, „w zarysie”) pochodzą z treści tekstów. Dwuklik otwiera wpis.
-      </p>
+      <p className="wk-hint">{t('library.map.hint')}</p>
       <div className="lib-map-kinds">
         {mapKinds.map((k) => (
           <label key={k} className="wk-check">
@@ -171,4 +167,3 @@ export function LibraryMap({ store, libraryId, mapKinds = LIBRARY_MAP, hrefOf }:
   );
 }
 
-export default LibraryMap;

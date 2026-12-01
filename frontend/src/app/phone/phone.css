@@ -60,15 +60,6 @@
 .ph-row-snippet { color: var(--wk-muted); font-size: var(--wk-text-sm); }
 .ph-row.is-unread .ph-row-name, .ph-row.is-unread .ph-row-snippet { color: var(--wk-ink); font-weight: 700; }
 .ph-row-end { display: grid; justify-items: end; gap: var(--wk-space-1); font-size: var(--wk-text-xs); color: var(--wk-muted); }
-.ph-unread {
-  min-width: 1.25rem;
-  padding: 0 var(--wk-space-1);
-  border-radius: var(--wk-radius-pill);
-  background: var(--wk-accent);
-  color: var(--wk-on-accent);
-  font-weight: 700;
-  text-align: center;
-}
 .ph-avatar {
   display: grid;
   place-items: center;
@@ -81,7 +72,7 @@
   font-size: var(--wk-text-sm);
   flex: none;
 }
-:root[data-mode="dark"] .ph-avatar{ background: hsl(var(--ph-h, 30) 30% 26%); color: hsl(var(--ph-h, 30) 45% 86%); }
+:root[data-mode="dark"] .ph-avatar { background: hsl(var(--ph-h, 30) 30% 26%); color: hsl(var(--ph-h, 30) 45% 86%); }
 :root[data-theme="dark"] .ph-avatar { background: hsl(var(--ph-h, 30) 30% 26%); color: hsl(var(--ph-h, 30) 45% 86%); }
 
 /* -- Bilder einer MMS (in der Blase) ---------------------------------------- */
@@ -177,7 +168,10 @@
 .ph-shared-busy .ph-shared-bar { margin: 0; height: 0.625rem; }
 .ph-shared-wait { position: relative; height: 0.625rem; border-radius: var(--wk-radius-pill); background: var(--wk-sunk); overflow: hidden; }
 .ph-shared-wait > span { position: absolute; inset: 0 auto 0 0; width: 35%; border-radius: inherit; background: var(--wk-accent); animation: ph-shared-wait 1.4s ease-in-out infinite; }
-@keyframes ph-shared-wait { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+@keyframes ph-shared-wait {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(290%); }
+}
 @media (prefers-reduced-motion: reduce) {
   .ph-shared-wait > span { width: 100%; animation: none; opacity: 0.45; }
 }
@@ -348,7 +342,7 @@
 @supports not (color: color-mix(in srgb, red 50%, blue)) {
   .ph-room .ch-row.is-mine .ch-bubble { background: var(--wk-accent-soft); }
   .ph-room .ch-pickbar { background: var(--wk-surface); }
-  .ph-room .ch-wall, .ph-room .ch-log { background-color: var(--wk-ground); }
+  .ph-room .ch-log { background-color: var(--wk-ground); }
 }
 
 /* Das Feld: wie im Chat; darüber, wie ein Anhang hinausgeht. */

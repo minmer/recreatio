@@ -25,7 +25,7 @@ import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 're
 import { Passage, readerPath, TextJump } from '../library/SourceJump';
 import { blocksIn, blocksMarkup, blocksTitle, firstSentence, thesisOf } from '../library/blocks';
 import { workBehind } from '../library/libraryCite';
-import { isSource, refTarget, str, type LibEntry, type Lookup } from '../library/libraryKinds';
+import { isSource, refTarget, str, type Lookup } from '../library/libraryKinds';
 import { parseMarkup, type Inline } from '../library/libraryMarkup';
 import { Blocks, countNotes, Inlines, MarkupLinks, NoteList, type MarkupLinkTo } from '../library/markupView';
 import { placeFor, workLook } from '../library/sourceFind';
@@ -162,6 +162,9 @@ function openFoldsTo(id: string): void {
   for (let d = document.getElementById(id)?.closest('details') ?? null; d !== null; d = d.parentElement?.closest('details') ?? null) d.open = true;
 }
 
+/** Verweise im Text: nur die in andere Welten (`crossLink`) führen anders als sonst. */
+const LINKS: MarkupLinkTo = { cross: crossLink };
+
 const smooth = (): ScrollBehavior => (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 
 /**
@@ -169,13 +172,13 @@ const smooth = (): ScrollBehavior => (window.matchMedia?.('(prefers-reduced-moti
  * unter ihrem Zwischentitel zugeklappt. `short`: nur der Anriss (der erste Absatz), ohne die Fussnoten darunter — ihre
  * Nummern sind schon die des ganzen Textes.
  */
-function ReadingMarkup({ lib, text, onEntity, short }: { lib: CogitaLibrary; text: string; onEntity?: (id: string) => void; short: boolean }) {
+function ReadingMarkup({ lib, text, short }: { lib: CogitaLibrary; text: string; short: boolean }) {
+  const t = useT();
   const look = lib.markupLook;
   const prefix = `cg${useId().replace(/[^A-Za-z0-9]/g, '')}-`;
   const blocks = useMemo(() => parseMarkup(readingSource(text)), [text]);
   const notes = useMemo(() => countNotes([blocks], look), [blocks, look]);
   const parts = useMemo(() => readingParts(blocks), [blocks]);
-  const links = useMemo<MarkupLinkTo>(() => (onEntity === undefined ? { cross: crossLink } : { open: (e: LibEntry) => onEntity(e.id), cross: crossLink }), [onEntity]);
   const at = short ? leadAt(blocks) : -1;
   const lead = at < 0 ? undefined : blocks[at];
   /* Zurück aus den Fussnoten in eine zugeklappte Liste: die Klappe geht auf, bevor gesprungen wird. */
@@ -184,7 +187,7 @@ function ReadingMarkup({ lib, text, onEntity, short }: { lib: CogitaLibrary; tex
     if (href.startsWith(`#${prefix}`)) openFoldsTo(href.slice(1));
   };
   return (
-    <MarkupLinks.Provider value={links}>
+    <MarkupLinks.Provider value={LINKS}>
       <div className="cg-markup" onClickCapture={onClickCapture}>
         {short
           ? lead !== undefined && <Blocks blocks={[lead]} look={look} notes={notes} prefix={prefix} />
@@ -194,7 +197,7 @@ function ReadingMarkup({ lib, text, onEntity, short }: { lib: CogitaLibrary; tex
               <details key={i} className="cg-fold" data-fold={part.items}>
                 <summary>
                   <span className="cg-fold-title"><Inlines list={part.head} notes={notes} prefix={prefix} look={look} /></span>
-                  <span className="cg-fold-count" aria-label={`${part.items} pozycji`}>{part.items}</span>
+                  <span className="cg-fold-count" aria-label={t('cogitaViews.read.items', { count: part.items })}>{part.items}</span>
                 </summary>
                 <Blocks blocks={part.body} look={look} notes={notes} prefix={prefix} />
               </details>
@@ -206,14 +209,14 @@ function ReadingMarkup({ lib, text, onEntity, short }: { lib: CogitaLibrary; tex
 }
 
 /** Ein Feld mit Text: Zapis und Bausteine wie oben, schlichter Text in Absätzen. */
-function ReadingField({ lib, entity, field, onEntity, short = false }: { lib: CogitaLibrary; entity: Entity; field: FieldDef; onEntity?: (id: string) => void; short?: boolean }) {
+function ReadingField({ lib, entity, field, short = false }: { lib: CogitaLibrary; entity: Entity; field: FieldDef; short?: boolean }) {
   const text = proseText(entity, field);
   if (field.type === 'text') {
     const paragraphs = paragraphsOf(text);
     /* 2026-11-01 — auch schlichter Text setzt seine Wzory. */
     return <div className="cg-reading-text">{(short ? paragraphs.slice(0, 1) : paragraphs).map((p, i) => <p key={i}><TexText text={p} /></p>)}</div>;
   }
-  return <ReadingMarkup lib={lib} text={text} onEntity={onEntity} short={short} />;
+  return <ReadingMarkup lib={lib} text={text} short={short} />;
 }
 
 /** Daten als kleine Zeile, Verweise mit Stelle (Werk, Seite, „pokaż w tekście"). */
@@ -244,7 +247,7 @@ function openHref(lib: CogitaLibrary, id: string): string | undefined {
 
 /* -- „Czytaj tekst": die Stelle im Buch ----------------------------------------------------------------------- */
 
-export interface SourceLink {
+interface SourceLink {
   readonly link: TextLink;
   readonly look: Lookup | undefined;
   /** Im Arbeitsbereich: der Czytnik an dieser Stelle. Sonst klappt der Abschnitt hier auf. */
@@ -286,7 +289,7 @@ function sourceOf(lib: CogitaLibrary, entity: Entity, r: Reading): SourceLink | 
  * 2026-11-01 — WO MAN EINEN EINTRAG IM BUCH LIEST (die Tafel einer Kachel, „Otwórz w źródle"): sein Feld mit Stelle,
  * sonst die erste Quelle seines Textes, deren Text dieser Leser hat — dieselbe Regel wie „Czytaj tekst". `null`: keine.
  */
-export const entitySource = (lib: CogitaLibrary, entity: Entity): SourceLink | null => sourceOf(lib, entity, readingOf(lib, entity));
+const entitySource = (lib: CogitaLibrary, entity: Entity): SourceLink | null => sourceOf(lib, entity, readingOf(lib, entity));
 
 /** „Otwórz w źródle": im Arbeitsbereich der Czytnik an der Stelle, sonst klappt der Abschnitt darunter auf. Ohne Quelle nichts. */
 export function SourceOpen({ lib, entity, label: given }: { lib: CogitaLibrary; entity: Entity; label?: string }) {
@@ -310,17 +313,16 @@ export function SourceOpen({ lib, entity, label: given }: { lib: CogitaLibrary; 
  * EIN EINTRAG IN DER ERKLÄRUNG. `line` — eine Zeile (Titel und erster Satz); `preview` — der erste Eintrag: Titel und
  * zwei, drei Zeilen. Aufgeklappt der ganze Text.
  */
-export function EntityReading({ lib, entity, onEntity, variant = 'line' }: {
+export function EntityReading({ lib, entity, variant = 'line' }: {
   lib: CogitaLibrary;
   entity: Entity;
-  onEntity?: (id: string) => void;
   variant?: 'line' | 'preview';
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const bodyId = `cg-read-${useId().replace(/[^A-Za-z0-9]/g, '')}`;
   const r = readingOf(lib, entity);
-  const href = onEntity === undefined ? openHref(lib, entity.id) : undefined;
+  const href = openHref(lib, entity.id);
   const lead = variant === 'line' ? firstSentence(r.lead) : r.lead;
   /* 2026-11-05 (Prompt 23, A1/A5) — eine Folie einer Erzählung: wie im Spieler gezeichnet, mit „Zobacz w opowieści“; die Einheit einer Erzählung („Część opowieści“): die Erzählung von Anfang an. */
   const slide = isSlideEntity(lib, entity.id);
@@ -341,13 +343,13 @@ export function EntityReading({ lib, entity, onEntity, variant = 'line' }: {
       </button>
       {open && (
         <div className="cg-reading-body" id={bodyId}>
-          {slide ? <SlideBody lib={lib} entity={entity} {...(onEntity === undefined ? {} : { onEntity })} /> : r.shown !== undefined ? <ReadingMarkup lib={lib} text={r.shown} onEntity={onEntity} short={false} /> : (
+          {slide ? <SlideBody lib={lib} entity={entity} /> : r.shown !== undefined ? <ReadingMarkup lib={lib} text={r.shown} short={false} /> : (
             <>
-              {r.summary !== undefined && <section className="cg-reading-part"><ReadingField lib={lib} entity={entity} field={r.summary} onEntity={onEntity} /></section>}
+              {r.summary !== undefined && <section className="cg-reading-part"><ReadingField lib={lib} entity={entity} field={r.summary} /></section>}
               {r.prose.map((f, i) => (
                 <section key={f.key} className="cg-reading-part">
                   {(i > 0 || r.summary !== undefined) && <h4 className="cg-reading-label">{f.label}</h4>}
-                  <ReadingField lib={lib} entity={entity} field={f} onEntity={onEntity} />
+                  <ReadingField lib={lib} entity={entity} field={f} />
                 </section>
               ))}
               <ReadingMeta lib={lib} r={r} />
@@ -356,9 +358,7 @@ export function EntityReading({ lib, entity, onEntity, variant = 'line' }: {
           {/* 2026-11-05 (Prompt 24) — Angebote aus anderen Welten (nur was der Leser dort lesen kann). */}
           <WorldsSection data={entity.data} compact />
           {(slide || unitFlow !== null) && <SlideActions lib={lib} entity={entity} unitFlow={unitFlow} questions={slide} />}
-          {onEntity !== undefined
-            ? <button type="button" className="wk-link-btn cg-reading-open" onClick={() => onEntity(entity.id)}>{t('cogitaViews.read.openEntry')}</button>
-            : href !== undefined && <a className="wk-link-btn cg-reading-open" href={href}>{t('cogitaViews.read.openEntry')}</a>}
+          {href !== undefined && <a className="wk-link-btn cg-reading-open" href={href}>{t('cogitaViews.read.openEntry')}</a>}
         </div>
       )}
     </div>
@@ -369,12 +369,12 @@ export function EntityReading({ lib, entity, onEntity, variant = 'line' }: {
  * DIE ERKLÄRUNG NACH EINER ANTWORT: zuerst das Thema der Frage („O czym"), dann, was sie zur Erklärung nennt — jedes
  * einmal, alle zugeklappt; der erste mit zwei, drei Zeilen.
  */
-export function ExplainList({ lib, ids, onEntity }: { lib: CogitaLibrary; ids: readonly string[]; onEntity?: (id: string) => void }) {
+export function ExplainList({ lib, ids }: { lib: CogitaLibrary; ids: readonly string[] }) {
   const entities = [...new Set(ids)].map((id) => lib.entity(id)).filter((e): e is Entity => e !== undefined);
   if (entities.length === 0) return null;
   return (
     <div className="cg-explain" data-explain={entities.length}>
-      {entities.map((e, i) => <EntityReading key={e.id} lib={lib} entity={e} onEntity={onEntity} variant={i === 0 ? 'preview' : 'line'} />)}
+      {entities.map((e, i) => <EntityReading key={e.id} lib={lib} entity={e} variant={i === 0 ? 'preview' : 'line'} />)}
     </div>
   );
 }

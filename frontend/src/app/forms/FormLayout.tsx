@@ -292,4 +292,3 @@ function Level({ items, parent, fields, onDraft, onAdd }: {
   );
 }
 
-export default FormLayout;

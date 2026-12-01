@@ -53,7 +53,7 @@ export function personShort(person: LibEntry | undefined): string {
 }
 
 /** „Ratzinger J." — so steht er in der Bibliografie. */
-export function personSorted(person: LibEntry | undefined): string {
+function personSorted(person: LibEntry | undefined): string {
   if (person === undefined) return '';
   const surname = str(person.data, 'surname').trim();
   if (surname === '' || str(person.data, 'personType') === 'organization') return personName(person.data);
@@ -283,7 +283,7 @@ export function workBehind(target: LibEntry | undefined, look: Lookup): LibEntry
 export function bibliography(works: readonly LibEntry[], look: Lookup): { work: LibEntry; segs: Seg[] }[] {
   const unique = [...new Map(works.map((w) => [w.id, w])).values()];
   return unique
-    .map((work) => ({ work, segs: workSegs(work, look, 'bib'), sort: `${segText(workSegs(work, look, 'bib'))}`.toLowerCase() }))
+    .map((work) => { const segs = workSegs(work, look, 'bib'); return { work, segs, sort: segText(segs).toLowerCase() }; })
     .sort((a, b) => a.sort.localeCompare(b.sort, 'pl'))
     .map(({ work, segs }) => ({ work, segs }));
 }
@@ -298,8 +298,3 @@ export function originOf(quote: LibEntry, look: Lookup): string {
   return [authors, workTitle(work.data), str(quote.data, 'locator')].filter((s) => s.trim() !== '').join(', ');
 }
 
-/** Wer hinter einem Zitat steht — für Filter und Sortierung. */
-export function authorOf(quote: LibEntry, look: Lookup): LibEntry | undefined {
-  const work = look.get(ids(quote.data, 'work')[0] ?? '');
-  return work === undefined ? undefined : look.get(ids(work.data, 'authors')[0] ?? '');
-}

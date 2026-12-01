@@ -48,6 +48,7 @@ import {
 } from './schema';
 import { parseQuantity } from '../core/quantities';
 import { t, texts } from '../core/i18n';
+import { isObject, str } from '../core/jsonKit';
 
 /* -- Wörterbücher ------------------------------------------------------------------- */
 
@@ -67,7 +68,7 @@ export const KEY_ACTION_SHORT: Record<KeyAction, string> = texts({
   next: 'cogitaEditForm.keyShort.next', more: 'cogitaEditForm.keyShort.more', save: 'cogitaEditForm.keyShort.save', newline: 'cogitaEditForm.keyShort.newline', none: 'cogitaEditForm.keyShort.none'
 });
 
-export interface KeyMap {
+interface KeyMap {
   readonly enter: KeyAction;
   readonly ctrlEnter: KeyAction;
   readonly shiftEnter: KeyAction;
@@ -83,7 +84,7 @@ export const DEFAULT_KEYS: KeyMap = { enter: 'next', ctrlEnter: 'more', shiftEnt
 
 /** Woran die Spalten einer eingefügten Liste getrennt sind. `auto`: am häufigsten Zeichen erkannt. */
 export const COLUMN_SEPARATORS = ['auto', 'tab', ';', '=', ' - ', '|', ','] as const;
-export type ColumnSeparator = (typeof COLUMN_SEPARATORS)[number];
+type ColumnSeparator = (typeof COLUMN_SEPARATORS)[number];
 
 export const COLUMN_SEPARATOR_LABEL: Record<ColumnSeparator, string> = texts({
   auto: 'cogitaEditForm.sep.auto', tab: 'cogitaEditForm.sep.tab', ';': 'cogitaEditForm.sep.semicolon', '=': 'cogitaEditForm.sep.equals',
@@ -92,7 +93,7 @@ export const COLUMN_SEPARATOR_LABEL: Record<ColumnSeparator, string> = texts({
 
 /** Woran mehrere Werte in einer Zelle getrennt sind („car, automobile"). */
 export const VALUE_SEPARATORS = [',', ';', '/', '|'] as const;
-export type ValueSeparator = (typeof VALUE_SEPARATORS)[number];
+type ValueSeparator = (typeof VALUE_SEPARATORS)[number];
 
 export const VALUE_SEPARATOR_LABEL: Record<ValueSeparator, string> = texts({ ',': 'cogitaEditForm.sep.comma', ';': 'cogitaEditForm.sep.semicolon', '/': 'cogitaEditForm.sep.slash', '|': 'cogitaEditForm.sep.bar' });
 
@@ -119,9 +120,9 @@ export interface FieldSource {
   readonly value?: string;
 }
 
-export type Reuse = 'same' | 'never';
+type Reuse = 'same' | 'never';
 
-export interface EntryConfig {
+interface EntryConfig {
   readonly kind: string;
   /** Wie der Knoten im Formular heisst („angielski") — sonst der Name des Rodzaj. */
   readonly label?: string;
@@ -147,7 +148,7 @@ export interface EntryConfig {
   readonly optional?: boolean;
 }
 
-export interface PickConfig {
+interface PickConfig {
   readonly label?: string;
   /** Welche Rodzaje wählbar sind — leer: jeder. */
   readonly kinds: readonly string[];
@@ -180,8 +181,6 @@ export const isLong = (field: FieldDef): boolean => field.type === 'text' || fie
 
 /* -- Lesen und Schreiben ---------------------------------------------------------------- */
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim()) : []);
 const pickOf = <T extends string>(allowed: readonly T[], v: unknown, fallback: T): T =>
   typeof v === 'string' && (allowed as readonly string[]).includes(v) ? (v as T) : fallback;
@@ -198,14 +197,16 @@ export function entryConfig(raw: unknown): EntryConfig {
     }
   }
   const identity = strings(c.identity);
+  const kind = str(c.kind).trim();
+  const also = [...new Set(strings(c.also).filter((k) => k !== kind))];
   return {
-    kind: str(c.kind).trim(),
+    kind,
     ...(str(c.label).trim() === '' ? {} : { label: str(c.label).trim().slice(0, 80) }),
     many: c.many === true,
     fields,
     reuse: c.reuse === 'never' ? 'never' : 'same',
     ...(Array.isArray(c.identity) ? { identity } : {}),
-    ...(strings(c.also).filter((k) => k !== str(c.kind).trim()).length > 0 ? { also: [...new Set(strings(c.also).filter((k) => k !== str(c.kind).trim()))] } : {}),
+    ...(also.length > 0 ? { also } : {}),
     ...(c.optional === true ? { optional: true } : {})
   };
 }
@@ -241,7 +242,7 @@ export function pickConfig(raw: unknown): PickConfig {
   };
 }
 
-export function readKeys(raw: unknown): KeyMap {
+function readKeys(raw: unknown): KeyMap {
   const k = isObject(raw) ? raw : {};
   return {
     enter: pickOf(KEY_ACTIONS, k.enter, DEFAULT_KEYS.enter),
@@ -250,7 +251,7 @@ export function readKeys(raw: unknown): KeyMap {
   };
 }
 
-export function readPaste(raw: unknown): PasteRule {
+function readPaste(raw: unknown): PasteRule {
   const p = isObject(raw) ? raw : {};
   return {
     columns: pickOf(COLUMN_SEPARATORS, p.columns, DEFAULT_PASTE.columns),
@@ -378,9 +379,9 @@ export function typedFields(kind: KindDef | undefined, c: EntryConfig): FieldDef
  * Pismo Święte) und seine Stelle aus der Zeile („Łk 1,35") — gespeichert als `{ value, locator }`.
  * In der Zeile steht dafür ein eigenes Feld unter `@loc:<feld>`; im Rodzaj gibt es kein solches.
  */
-export const LOCATOR = '@loc:';
+const LOCATOR = '@loc:';
 
-export function locatorFields(kind: KindDef | undefined, c: EntryConfig): FieldDef[] {
+function locatorFields(kind: KindDef | undefined, c: EntryConfig): FieldDef[] {
   return (kind?.fields ?? []).filter((f) => f.type === 'ref' && f.locator === true && c.fields[f.key]?.from === 'type')
     .map((f): FieldDef => ({ key: `${LOCATOR}${f.key}`, label: t('cogitaEditForm.locator.label', { field: f.label }), type: 'line', multi: false, uncertain: false, says: t('cogitaEditForm.locator.says') }));
 }
@@ -536,7 +537,8 @@ export function typedValue(field: FieldDef, text: string): { value: unknown } | 
 
 /* -- Erkennen ---------------------------------------------------------------------------- */
 
-const norm = (v: unknown): string =>
+/** Ein Wert zum Vergleichen: Text ohne doppelte Leerzeichen, sonst als JSON. */
+export const norm = (v: unknown): string =>
   typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : typeof v === 'number' || typeof v === 'boolean' ? String(v) : JSON.stringify(v);
 
 /** Die Werte eines geplanten Feldes, gleich ob einer oder mehrere. */
@@ -587,7 +589,7 @@ export interface PlannedEntry {
   readonly depth: number;
 }
 
-export interface Made {
+interface Made {
   readonly node: string;
   readonly id: string;
   /** In diesem Plan neu angelegt. */
@@ -596,7 +598,7 @@ export interface Made {
   readonly changed: boolean;
 }
 
-export interface RowPlan {
+interface RowPlan {
   readonly made: readonly Made[];
   /** Knoten, die in dieser Zeile nichts machen — und warum. */
   readonly skipped: readonly { readonly node: string; readonly why: string }[];
@@ -614,7 +616,7 @@ export interface FormPlan {
 }
 
 /** Mehr Einträge eines Knotens in einer Zeile gelten als Versehen (z. B. 20 × 20 Paarungen). */
-export const MAX_PER_NODE = 100;
+const MAX_PER_NODE = 100;
 
 /** Wie tief ein Knoten liegt: eine Wahl 0, ein Eintrag 1 + der tiefste, auf den er zeigt. */
 function depths(graph: Graph, sequence: readonly string[]): Map<string, number> {
@@ -661,6 +663,7 @@ export function planForm(form: AddForm, ctx: PlanCtx, rows: readonly RowInput[],
   if (sequence === null) return { saves: [], rows: rows.map(() => ({ made: [], skipped: [], problems: [], empty: true })), problems: [t('cogitaEditForm.plan.cycle')] };
   const depth = depths(form.graph, sequence);
   const position = new Map(form.graph.nodes.map((n, i) => [n.id, { x: n.x, y: n.y, i }]));
+  const sourceOrder = rowOrder(form);
 
   /* Oben: die Wahlen, die einmal gesetzten Felder, die festen Werte. */
   const picked = new Map<string, string[]>();
@@ -816,7 +819,6 @@ export function planForm(form: AddForm, ctx: PlanCtx, rows: readonly RowInput[],
       let missing: string | null = null;
       for (const field of refFields(kind)) {
         /* 2026-10-20 — die Werte eines Feldes, das mehrere nimmt, stehen in der Reihenfolge der Zeile („Kolejność pól w wierszu") — Psalm, Psalm, Pieśń. */
-        const sourceOrder = rowOrder(form);
         const edges = form.graph.edges.filter((e) => e.to === id && e.in === field.key).sort((a, b) => {
           const pa = position.get(a.from)!;
           const pb = position.get(b.from)!;

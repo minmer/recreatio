@@ -28,7 +28,7 @@ const DAY = 86_400_000;
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** „YYYY-MM-DD" aus Jahr, Monat (1–12), Tag. */
-export const ymd = (year: number, month: number, day: number): string => `${String(year).padStart(4, '0')}-${pad(month)}-${pad(day)}`;
+const ymd = (year: number, month: number, day: number): string => `${String(year).padStart(4, '0')}-${pad(month)}-${pad(day)}`;
 
 const parts = (date: string): [number, number, number] => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
@@ -63,10 +63,10 @@ export const weekdayOf = (date: string): Weekday => (((new Date(toUtc(date)).get
 export const yearOf = (date: string): number => parts(date)[0];
 
 /** Der Sonntag an oder vor diesem Tag. */
-export const sundayOnOrBefore = (date: string): string => addDays(date, -(weekdayOf(date) % 7));
+const sundayOnOrBefore = (date: string): string => addDays(date, -(weekdayOf(date) % 7));
 
 /** Der erste Sonntag NACH diesem Tag (nie er selbst). */
-export const sundayAfter = (date: string): string => addDays(date, 7 - (weekdayOf(date) % 7));
+const sundayAfter = (date: string): string => addDays(date, 7 - (weekdayOf(date) % 7));
 
 /* -- Die beweglichen Tage --------------------------------------------------------------- */
 
@@ -117,9 +117,9 @@ export function holyFamily(year: number): string {
 
 /* -- Der Tag im Kirchenjahr --------------------------------------------------------------- */
 
-export type SpecialDay = 'gaudete' | 'laetare' | 'palm' | 'goodFriday' | 'pentecost';
+type SpecialDay = 'gaudete' | 'laetare' | 'palm' | 'goodFriday' | 'pentecost';
 
-export interface DayInfo {
+interface DayInfo {
   readonly season: Season;
   readonly week: number;
   readonly sunday: boolean;

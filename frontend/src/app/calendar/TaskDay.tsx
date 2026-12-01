@@ -31,7 +31,7 @@ import { everyWords, howLong, markDone, markSkipped, markUndone, spanWord, type 
 import { groupName } from '../areas/WhoSees';
 import { fmtDate, t, useT } from '../core/i18n';
 
-const time = (at: Date) => fmtDate(at, { hour: '2-digit', minute: '2-digit' });
+export const time = (at: Date) => fmtDate(at, { hour: '2-digit', minute: '2-digit' });
 
 const shortDate = (at: Date) => fmtDate(at, { weekday: 'short', day: 'numeric', month: 'numeric' });
 
@@ -246,4 +246,3 @@ export function TaskDay({ me, day, marks, areas, now, onClose, onChanged, onOpen
   );
 }
 
-export default TaskDay;

@@ -3,7 +3,7 @@
   Violett von „Co dalej"), ein Link im Text mit dem Portal ◎, der Weg über die Welten über einem Abstecher, die Auswahl der Autoren.
 */
 :root { --cg-world: #1f7a8c; --cg-world-soft: rgb(31 122 140 / 0.1); }
-:root[data-mode="dark"]{ --cg-world: #6cc5d6; --cg-world-soft: rgb(108 197 214 / 0.14); }
+:root[data-mode="dark"] { --cg-world: #6cc5d6; --cg-world-soft: rgb(108 197 214 / 0.14); }
 :root[data-theme='dark'] { --cg-world: #6cc5d6; --cg-world-soft: rgb(108 197 214 / 0.14); }
 
 .cg-worlds { display: grid; gap: var(--wk-space-2); margin-top: var(--wk-space-3); min-width: 0; }
@@ -13,8 +13,16 @@
 .cg-worlds-cards { display: grid; gap: var(--wk-space-2); grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
 
 .cg-world-card {
-  display: grid; gap: var(--wk-space-1); align-content: start; padding: var(--wk-space-2) var(--wk-space-3); min-width: 0;
-  border: 1px solid var(--cg-world); border-left-width: 4px; border-radius: var(--wk-radius); background: var(--cg-world-soft); color: var(--wk-ink);
+  display: grid;
+  gap: var(--wk-space-1);
+  align-content: start;
+  padding: var(--wk-space-2) var(--wk-space-3);
+  min-width: 0;
+  border: 1px solid var(--cg-world);
+  border-left-width: 4px;
+  border-radius: var(--wk-radius);
+  background: var(--cg-world-soft);
+  color: var(--wk-ink);
 }
 .cg-world-card > p { margin: 0; overflow-wrap: anywhere; }
 .cg-world-card.is-done { border-style: dashed; }
@@ -41,8 +49,15 @@ a.lib-own-ref.is-cross { color: var(--cg-world); }
 .cg-detour.is-off { border-style: dashed; }
 .cg-cross-run { display: grid; gap: var(--wk-space-2); min-width: 0; }
 .cg-cross-crumbs {
-  display: flex; flex-wrap: wrap; gap: var(--wk-space-1) var(--wk-space-2); align-items: center; padding: var(--wk-space-1) var(--wk-space-2);
-  border-left: 4px solid var(--cg-world); background: var(--cg-world-soft); border-radius: var(--wk-radius-sm); font-size: var(--wk-text-sm);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wk-space-1) var(--wk-space-2);
+  align-items: center;
+  padding: var(--wk-space-1) var(--wk-space-2);
+  border-left: 4px solid var(--cg-world);
+  background: var(--cg-world-soft);
+  border-radius: var(--wk-radius-sm);
+  font-size: var(--wk-text-sm);
 }
 .cg-cross-trail { color: var(--wk-muted); overflow-wrap: anywhere; }
 .cg-cross-trail .is-here { color: var(--cg-world); font-weight: 600; }

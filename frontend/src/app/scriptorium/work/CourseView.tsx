@@ -53,7 +53,6 @@ export function CourseView({ ctx }: { ctx: WorkCtx }) {
 
   /* Ein Sprung: erst aufklappen, dann (nach dem Zeichnen) hinscrollen. */
   useEffect(() => {
-    void unitsOpen;
     if (focus === null) return;
     const el = document.getElementById(focus);
     if (el !== null) {

@@ -69,7 +69,7 @@ export interface ArchivedMessage {
 }
 
 /** Ein Stapel, wie der Dienst ihn kennt — die Übersicht noch versiegelt. */
-export interface ArchiveBatch {
+interface ArchiveBatch {
   readonly batchId: string;
   readonly count: number;
   readonly size: number;
@@ -87,7 +87,7 @@ export interface ArchiveSummary {
 }
 
 /** Die geöffnete Übersicht eines Stapels: welches Gespräch, wie viele, von wann bis wann, das Letzte. */
-export interface BatchOutline {
+interface BatchOutline {
   readonly conversation: string;
   readonly count: number;
   readonly first: number;
@@ -139,7 +139,7 @@ export interface ArchiveChoice {
 }
 
 /** Eine Datei aus einer MMS geht höchstens bis zu dieser Grösse mit. */
-export const MAX_MEDIA = 10 * 1024 * 1024;
+const MAX_MEDIA = 10 * 1024 * 1024;
 const BATCH_MESSAGES = 400;
 const BATCH_TEXT = 1_500_000;
 /** Mehr Stapel hat ein Gespräch nicht, ohne dass ein Telefon sie zusammenlegt. */
@@ -273,7 +273,7 @@ export function conversationsOf(outlines: readonly { readonly batchId: string; r
 /* -- Was der Dienst hat ------------------------------------------------------------------------ */
 
 /** `withKeys`: auch die Abdrücke (das Telefon, um nichts doppelt zu schicken) — wer nur liest, braucht sie nicht. */
-export async function archiveSummary(ctx: PhoneCtx, withKeys = true): Promise<ArchiveSummary> {
+async function archiveSummary(ctx: PhoneCtx, withKeys = true): Promise<ArchiveSummary> {
   const found = await call<{ batches: readonly ArchiveBatch[]; messages: number; bytes: number; limit: number; keys: string }>(
     `${base(ctx)}/sms${withKeys ? '' : '?keys=false'}`);
   const raw = found.keys === '' ? new Uint8Array(0) : fromBase64Url(found.keys);
@@ -564,7 +564,7 @@ async function compactSome(ctx: PhoneCtx, conversations: ReadonlySet<string>): P
 /* -- Die Gespräche, gezählt ------------------------------------------------------------------- */
 
 /** Die Gespräche des Archivs — je Kreis von Gesprächspartnern eines, das jüngste zuerst (aus Nachrichten). */
-export interface ArchiveThread {
+interface ArchiveThread {
   readonly key: string;
   readonly peers: readonly string[];
   readonly messages: readonly ArchivedMessage[];
@@ -585,7 +585,7 @@ export function archiveThreads(messages: readonly ArchivedMessage[]): ArchiveThr
 
 /* -- Welche Archive ich lese ------------------------------------------------------------------- */
 
-export interface ReadableArchive {
+interface ReadableArchive {
   readonly areaId: string;
   readonly batches: number;
   readonly messages: number;
@@ -620,6 +620,8 @@ export function archivedFileUrl(ctx: PhoneCtx, fileId: string, type: string, epo
       return URL.createObjectURL(new Blob([plain as BlobPart], { type }));
     })().catch(() => null);
     files.set(fileId, found);
+    /* Was nicht kam, wird beim nächsten Ansehen neu versucht (nicht für die Lebenszeit der Seite gemerkt). */
+    void found.then((url) => { if (url === null) files.delete(fileId); });
   }
   return found;
 }

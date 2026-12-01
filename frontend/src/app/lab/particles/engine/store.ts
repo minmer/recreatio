@@ -24,7 +24,7 @@ export const ORIGIN_OP = 1;
 export const ORIGIN_AIR = 2;
 
 /** Kein Stoff (in `dom`). */
-export const NO_SPECIES = 255;
+const NO_SPECIES = 255;
 
 export class Store {
   readonly cap: number;

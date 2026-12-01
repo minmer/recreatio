@@ -47,10 +47,10 @@ export const GEO_RECTS = 8;
 export const GR = { X0: 0, Y0: 1, X1: 2, Y1: 3, NI: 4, NJ: 5, XO: 6, YO: 7, KO: 8, BODY: 9 } as const;
 export const RS = 12;
 /** Ein freies Seitenstück: Rechteck (Nummer), Seite (0 links, 1 rechts, 2 unten, 3 oben), Lage t0…t1 längs der Seite, Körper. */
-export const GS = { RECT: 0, SIDE: 1, T0: 2, T1: 3, BODY: 4 } as const;
+const GS = { RECT: 0, SIDE: 1, T0: 2, T1: 3, BODY: 4 } as const;
 export const SS = 8;
 /** Ein festes Teil der Berührungen (Wand der Kiste, gemalter Feststoff): Rechteck in der Welt, Kennung, Reibung, Rückprall. */
-export const GP = { X0: 0, Y0: 1, X1: 2, Y1: 3, ID: 4, FRIC: 5, BOUNCE: 6 } as const;
+const GP = { X0: 0, Y0: 1, X1: 2, Y1: 3, ID: 4, FRIC: 5, BOUNCE: 6 } as const;
 export const PS = 8;
 /** bcell: je innere Zelle Energie (J), Film, Kruste (kg) und ihr Rechteck. */
 export const BC = 4;
@@ -66,17 +66,17 @@ export const BRD = {
 export const BR = 24;
 
 /** Ab diesem bedeckten Anteil schliesst eine Zelle (wie bodyCover.ts: CLOSED, CLOSED_FREE, SQUEEZE). */
-export const CLOSED_GPU = 0.99;
-export const CLOSED_FREE_GPU = 0.9;
+const CLOSED_GPU = 0.99;
+const CLOSED_FREE_GPU = 0.9;
 /**
  * Eine schon geschlossene Zelle eines freien Körpers öffnet erst unter diesem Anteil wieder (nur die GPU: ihre Flächen sind binär —
  * eine offene Zelle hat ganz offene Flächen, wo die CPU deren offenen Teil nimmt; ein Klotz, der um 0,05° schaukelt, schob die
  * Zellen seiner Seite mit fs 0,895–0,92 jeden zweiten Schritt auf und zu, und jedes Mal stiess das Wasser an der Wasserlinie.)
  */
-export const REOPEN_FREE_GPU = 0.88;
-export const SQUEEZE_GPU = 0.5;
+const REOPEN_FREE_GPU = 0.88;
+const SQUEEZE_GPU = 0.5;
 /** Eine Fläche gilt als ganz bedeckt (f32: die CPU nimmt 1 − 1e-9, das ist in f32 genau 1). */
-export const COVERED = 1e-5;
+const COVERED = 1e-5;
 
 const wgslConsts = (prefix: string, o: Readonly<Record<string, number>>): string =>
   Object.entries(o).map(([k, v]) => `const ${prefix}${k}: u32 = ${v}u;`).join('\n');

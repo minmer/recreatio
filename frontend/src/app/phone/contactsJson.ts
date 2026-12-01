@@ -16,19 +16,13 @@
 import { t } from '../core/i18n';
 import { keyLines, pretty, type JsonNode } from '../core/jsonTree';
 import { planImport, sameContact, tidyContact, type Contact, type ContactData, type ContactEmail, type ContactPhone } from './contactStore';
+import { isObject, lazy } from '../core/jsonKit';
 
-export const CONTACTS_FORMAT = 'recreatio/contacts';
-export const CONTACTS_VERSION = 1;
+const CONTACTS_FORMAT = 'recreatio/contacts';
+const CONTACTS_VERSION = 1;
 
 /** Höchstens so viele Kontakte je Dokument — mehr ist eine Sicherung, kein Import zum Durchsehen. */
 const MAX_CONTACTS = 5000;
-
-/** Eine Tabelle, deren Sätze erst beim Lesen geholt werden (in der Sprache der Anwendung) — die Schlüssel bleiben. */
-function lazy(table: Readonly<Record<string, () => string>>): Readonly<Record<string, string>> {
-  const out: Record<string, string> = {};
-  for (const [key, text] of Object.entries(table)) Object.defineProperty(out, key, { get: text, enumerable: true });
-  return out;
-}
 
 const TOP_KEYS: Readonly<Record<string, string>> = lazy({
   format: () => `"${CONTACTS_FORMAT}"`,
@@ -64,7 +58,7 @@ const sample = () => ({
  * „Numery i grupy"); im Telefon die Abschrift im Konto „REcreatio" (`PhoneContacts.java`), deren Name gewinnt
  * (`ContactIndex.java`); eine Gruppe trägt ihre Nummer über ihren Namen (`lines.ts`, `sms.groupLines`).
  */
-export const CONTACTS_USAGE_JSON: JsonNode = {
+const CONTACTS_USAGE_JSON: JsonNode = {
   key: 'contacts.usage',
   get title() { return t('phoneContacts.json.usage.title'); },
   text: () => t('phoneContacts.json.usage.text')
@@ -111,7 +105,6 @@ export function exportContactsJson(list: readonly Contact[]): Record<string, unk
 
 /* -- Lesen und planen ---------------------------------------------------------------------------- */
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const textOf = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
 const BIRTHDAY = /^(?:\d{4}|-)-\d{2}-\d{2}$/;
 
@@ -177,7 +170,7 @@ const whole = (g: Partial<ContactData>): ContactData => tidyContact({
   phones: g.phones ?? [], emails: g.emails ?? [], note: g.note ?? null, birthday: g.birthday ?? null, groups: g.groups ?? [], source: null
 });
 
-export interface ContactsJsonPlan {
+interface ContactsJsonPlan {
   readonly lines: readonly string[];
   readonly warnings: readonly string[];
   /** Was zu speichern ist — wie `planImport` es liefert (`saveContactsMany`). */

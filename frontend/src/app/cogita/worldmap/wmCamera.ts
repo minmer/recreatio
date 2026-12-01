@@ -28,10 +28,10 @@ export const toGrd = (v: View, sx: number, sy: number): [number, number] => {
 };
 export const depth = (v: View, x: number, y: number) => -(x * v.sa + y * v.ca);
 
-export interface Disk { readonly x: number; readonly y: number; readonly r: number }
+interface Disk { readonly x: number; readonly y: number; readonly r: number }
 
 /** Wie gross die Welt gedreht und geneigt bei Zoom 1 auf dem Schirm ist (mit Platz für die Säulen nach oben). */
-export function projectedBox(disks: readonly Disk[], rot: number, fore: number, up = 60): { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number } {
+function projectedBox(disks: readonly Disk[], rot: number, fore: number, up = 60): { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number } {
   const v = viewOf({ s: 1, cx: 0, cy: 0, rot, fore }, 0, 0);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const d of disks) {

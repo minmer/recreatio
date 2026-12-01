@@ -47,7 +47,7 @@ type View =
   | { readonly at: 'new' }
   | { readonly at: 'one'; readonly resourceId: string };
 
-export function viewOf(trail: readonly string[]): View {
+function viewOf(trail: readonly string[]): View {
   const first = trail[0];
   if (first === undefined) return { at: 'list' };
   if (first === NEW) return { at: NEW };
@@ -348,19 +348,10 @@ function when(c: { startsAt: string; endsAt: string }, row: ResourceRow, t: T): 
 /* -- Die Regeln ------------------------------------------------------------ */
 
 /**
- * Die Regeln eines Dings — ein Formular für beide Fälle.
- *
- * <b>Die Felder folgen dem, was man gewählt hat.</b> Wer „kancelaria podaje
- * terminy" wählt, bekommt den Kalender und das Einladungsfenster; wer
- * „pytający wybiera" wählt, bekommt Nächte oder Stunden und die Puffer. Beides
- * gleichzeitig hinzustellen hiesse, die Hälfte der Felder für nichts
- * auszufüllen — und nicht zu wissen, welche Hälfte.
- */
-/**
  * WIE VIELE TERMINE EINER HALTEN DARF (0045) — 0 heisst: keine Grenze.
  * Gezählt wird, was noch steht oder wartet und nicht vorbei ist.
  */
-export function PerPersonField({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+function PerPersonField({ value, onChange }: { value: string; onChange: (next: string) => void }) {
   const t = useT();
   return (
     <label className="wk-field">
@@ -371,6 +362,15 @@ export function PerPersonField({ value, onChange }: { value: string; onChange: (
   );
 }
 
+/**
+ * Die Regeln eines Dings — ein Formular für beide Fälle.
+ *
+ * <b>Die Felder folgen dem, was man gewählt hat.</b> Wer „kancelaria podaje
+ * terminy" wählt, bekommt den Kalender und das Einladungsfenster; wer
+ * „pytający wybiera" wählt, bekommt Nächte oder Stunden und die Puffer. Beides
+ * gleichzeitig hinzustellen hiesse, die Hälfte der Felder für nichts
+ * auszufüllen — und nicht zu wissen, welche Hälfte.
+ */
 function Editor({ was, all, areas, calendars, onSaved }: {
   was: ResourceRow | null;
   all: readonly ResourceRow[];
@@ -581,4 +581,3 @@ function Editor({ was, all, areas, calendars, onSaved }: {
   );
 }
 
-export default Reservations;

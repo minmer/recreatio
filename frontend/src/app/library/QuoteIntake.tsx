@@ -198,7 +198,8 @@ function JsonIntake({ store, work, onClose }: { store: LibraryStore; work: Entry
         {showPrompt && <pre className="wk-json-pre lib-prompt">{prompt}</pre>}
       </section>
 
-      <section className="lib-intake-step" aria-label="JSON"> // i18n-ignore
+      <section className="lib-intake-step" aria-label="JSON" // i18n-ignore
+      >
         <h4 className="wk-json-h">{t('libraryData.quotes.step2')}</h4>
         <textarea className="wk-json-text" rows={6} spellCheck={false} value={pasted} aria-label={t('libraryData.quotes.answer')}
           placeholder='{"format": "recreatio/quotes", "quotes": [ … ] }' onChange={(e) => readPasted(e.target.value)} />

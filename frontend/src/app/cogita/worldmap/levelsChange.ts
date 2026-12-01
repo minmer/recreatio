@@ -19,14 +19,14 @@ const STRICT: Readonly<Record<Attempts, number>> = { any: 0, one: 1, first: 2 };
 /** Gibt ein Durchgang, der Regel `a` erfüllt, sicher auch Regel `b`? */
 export const carries = (a: LevelRule, b: LevelRule): boolean => a.pct >= b.pct && STRICT[a.attempts] >= STRICT[b.attempts];
 
-export interface LevelsShape {
+interface LevelsShape {
   readonly levels: number;
   readonly rules: readonly LevelRule[];
   /** Ab welcher Stufe sich die Pfade öffnen — `null`: erst bei der Eroberung. */
   readonly openAt: number | null;
 }
 
-export interface LevelsChange {
+interface LevelsChange {
   readonly before: LevelsShape;
   readonly after: LevelsShape;
   /** Je neue Stufe (Index 0 = Stufe 1): die niedrigste alte Stufe, die sie sicher gibt — `null`: sicher erst mit einem neuen Durchgang. */
@@ -65,7 +65,7 @@ export const isRecommendedLevels = (s: LevelsSetup | undefined): boolean => leve
 type Tr = (key: string, params?: Record<string, string | number>) => string;
 
 /** Eine Einstellung in Worten: „2 Stufen (75 % bei beliebig vielen Versuchen, 90 % mit einer Korrektur; Pfade ab Stufe 1)". */
-export function levelsWords(s: LevelsShape, t: Tr): string {
+function levelsWords(s: LevelsShape, t: Tr): string {
   if (s.levels === 0) return t('cogitaData.import.levels.none');
   const rules = s.rules.map((r) => t('cogitaData.import.levels.rule', { pct: r.pct, attempts: t(`cogitaData.import.levels.${r.attempts}`) })).join(', ');
   const open = s.openAt === null ? t('cogitaData.import.levels.openConquered') : s.openAt === 0 ? t('cogitaData.import.levels.openNow') : t('cogitaData.import.levels.openAt', { level: s.openAt });

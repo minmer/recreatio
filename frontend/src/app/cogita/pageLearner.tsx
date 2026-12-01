@@ -36,14 +36,14 @@ import type { CogitaLibrary } from './store';
 import './lesson/lesson.css';
 
 /** Ein Link dieses Browsers, der den Bereich der Baza öffnet — mit ihm stellt man sich vor. */
-export interface LearnLink {
+interface LearnLink {
   readonly areaId: string;
   readonly invitationId: string;
   readonly linkRoleId: string;
   readonly label: string;
 }
 
-export interface PageLearner {
+interface PageLearner {
   /** `null`: wird noch bestimmt. */
   readonly learner: Learner | null;
   /** Als wer gelernt wird. */
@@ -151,7 +151,7 @@ export function IntroduceToLearn({ link, onDone }: { link: LearnLink; onDone: (t
     setFailed(null);
     try {
       const person = await createLinkPerson(link, given, surname, parsePath(window.location.hash).page ?? null, { group, school });
-      const base = typeof window === 'undefined' ? '' : `${window.location.origin}${window.location.pathname}`;
+      const base = `${window.location.origin}${window.location.pathname}`;
       keepOwnLink(`${base}${portalOf(person)}`);
       onDone(person.token);
     } catch (e) {

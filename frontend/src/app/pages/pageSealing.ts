@@ -14,12 +14,11 @@
 
 import { forgetLoadedPageKeys, loadPage, pageKeyOf, type PageContent } from './page';
 import { loadMenu } from './menu';
+import { encodePath } from './pageImages';
 import { newPageKey, openAreasAmong, sealAad, sealPiece, type PageKey, type SealWrap } from './pageSeal';
 import type { Ring } from '../core/keys';
 import { call, WorkspaceError } from '../core/session';
 import { t } from '../core/i18n';
-
-const encodePath = (path: string): string => path.split('/').map(encodeURIComponent).join('/');
 
 export interface SealOutcome {
   /** Versiegelt (mit dieser Fassung) — oder wieder offen. */

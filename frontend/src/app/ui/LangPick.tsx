@@ -29,4 +29,3 @@ export function LangPick({ value, onChange, follow, label, disabled = false, cla
   );
 }
 
-export default LangPick;

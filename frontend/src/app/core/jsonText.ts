@@ -16,7 +16,7 @@
 import { JSON_ESCAPE_WORDS } from './tex';
 import { t } from './i18n';
 
-export type JsonRead = { readonly value: unknown; readonly repaired: number } | { readonly error: string } | null;
+type JsonRead = { readonly value: unknown; readonly repaired: number } | { readonly error: string } | null;
 
 /** Ein Dokument lesen — erst streng, dann ausgebessert. `null`: leer. */
 export function readJsonText(text: string): JsonRead {
@@ -65,7 +65,7 @@ function unescaped(text: string): boolean {
  * und Tabulatoren in einer Zeichenkette werden zu `\n`, `\t`. Hat die KI gar nicht entwertet, bleibt
  * `\\` der Zeilenumbruch von LaTeX.
  */
-export function repairJsonText(text: string): { text: string; count: number } {
+function repairJsonText(text: string): { text: string; count: number } {
   const raw = unescaped(text);
   let out = '';
   let count = 0;

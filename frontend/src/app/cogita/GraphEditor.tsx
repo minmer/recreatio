@@ -96,7 +96,7 @@ export function Remeasure() {
   an, und da hatten noch nicht alle Knoten ihre Grösse: eine breite Vorlage
   („Słowa między językami", elf Schritte) stand an beiden Rändern abgeschnitten.
 */
-export function FitWhenMeasured({ padding = 0.08 }: { padding?: number }) {
+export function FitWhenMeasured() {
   const { fitView } = useReactFlow();
   const measured = useStore((s) => {
     const all = [...s.nodeInternals.values()];
@@ -104,9 +104,9 @@ export function FitWhenMeasured({ padding = 0.08 }: { padding?: number }) {
   });
   useEffect(() => {
     if (measured === 0) return undefined;
-    const later = window.setTimeout(() => fitView({ padding, duration: 200 }), 30);
+    const later = window.setTimeout(() => fitView({ padding: 0.08, duration: 200 }), 30);
     return () => window.clearTimeout(later);
-  }, [measured, fitView, padding]);
+  }, [measured, fitView]);
   return null;
 }
 
@@ -116,13 +116,12 @@ export interface FieldKey {
   readonly group?: string;
 }
 
-export interface GraphEditorProps<C> {
+interface GraphEditorProps<C> {
   readonly graph: Graph;
   readonly palette: Palette<C>;
   readonly onChange: (next: Graph) => void;
   /** Ein Ablauf darf zurückführen. */
   readonly cycles?: boolean;
-  /** Die Felder, die ein Knoten „Pole" anbieten kann (aus den Arten der Vorlage). */
   /** Die Felder zur Wahl — ohne `group` die des eigenen Rodzaj, sonst unter dem Namen ihres Rodzaj. */
   readonly fieldKeys?: readonly FieldKey[];
   /** Fehler je Knoten aus der letzten Auswertung. */
@@ -185,6 +184,9 @@ export function GraphEditor<C>({ graph, palette, onChange, cycles = false, field
     onChange(done.graph);
   };
 
+  /** Der Graph ohne diesen Knoten und ohne seine Kanten. */
+  const withoutNode = (id: string): Graph => ({ nodes: graph.nodes.filter((n) => n.id !== id), edges: graph.edges.filter((e) => e.from !== id && e.to !== id) });
+
   const nodeChanges = (changes: NodeChange[]) => {
     for (const ch of changes) {
       if (ch.type === 'position' && ch.position !== undefined) {
@@ -192,7 +194,7 @@ export function GraphEditor<C>({ graph, palette, onChange, cycles = false, field
         setMoving((was) => ({ ...was, [id]: { x: Math.round(position.x), y: Math.round(position.y) } }));
       }
       if (ch.type === 'select') setChosen((was) => (ch.selected ? ch.id : was === ch.id ? null : was));
-      if (ch.type === 'remove' && !readOnly) onChange({ nodes: graph.nodes.filter((n) => n.id !== ch.id), edges: graph.edges.filter((e) => e.from !== ch.id && e.to !== ch.id) });
+      if (ch.type === 'remove' && !readOnly) onChange(withoutNode(ch.id));
     }
   };
 
@@ -252,7 +254,7 @@ export function GraphEditor<C>({ graph, palette, onChange, cycles = false, field
             node={node} palette={palette} fieldKeys={fieldKeys} readOnly={readOnly} graph={graph} cycles={cycles}
             onConfig={setConfig}
             onLink={link}
-            onRemove={() => { onChange({ nodes: graph.nodes.filter((n) => n.id !== node.id), edges: graph.edges.filter((e) => e.from !== node.id && e.to !== node.id) }); setChosen(null); }}
+            onRemove={() => { onChange(withoutNode(node.id)); setChosen(null); }}
             onStart={onStart === undefined ? undefined : () => onStart(node.id)}
             isStart={start === node.id}
           />
@@ -406,7 +408,7 @@ export function ConfigInput({ field, value, fieldKeys, readOnly, onSet }: {
         </label>
       );
     case 'kind':
-      return <label className="wk-field">{label}<KindSelect lib={lib} material value={typeof value === 'string' ? value : ''} empty="—" onChange={(v) => onSet(v)} /></label>;
+      return <label className="wk-field">{label}<KindSelect lib={lib} value={typeof value === 'string' ? value : ''} disabled={readOnly} onChange={(v) => onSet(v)} /></label>;
     case 'source':
       return (
         <label className="wk-field">{label}

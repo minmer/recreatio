@@ -10,7 +10,7 @@
 
 import type { WorkKnowledge } from './workKnowledge';
 import { beforeIntro, unitsOf, type MarkLook, type Placement, type Register, type UnitKind } from './workMarks';
-import { levelOf, MARK_ORDER, type MarkRole, type WorkModel, type WorkNode } from './workModel';
+import { levelOf, type MarkRole, type WorkModel, type WorkNode } from './workModel';
 
 /** Eine Stelle: ein Knoten (mit Nummer) und vielleicht sein Akapit. */
 export interface Anchor {
@@ -43,7 +43,7 @@ export interface CourseUnit {
   readonly mentions: readonly Mention[];
 }
 
-export interface Tally {
+interface Tally {
   /** Was eingeführt wird, in Lesereihenfolge, jedes einmal. */
   readonly introduces: readonly string[];
   /** Was gebraucht wird (ohne Einführungen), jedes einmal. */
@@ -104,7 +104,7 @@ export interface Course {
 const STRENGTH: Readonly<Record<MarkRole, number>> = { intro: 0, def: 1, ex: 2, recall: 3, use: 4 };
 
 /** Der Anfang eines Akapit, an einer Wortgrenze. */
-export function excerptOf(plain: string, length = 180): string {
+function excerptOf(plain: string, length = 180): string {
   if (plain.length <= length) return plain;
   const cut = plain.slice(0, length);
   const space = cut.lastIndexOf(' ');
@@ -231,5 +231,3 @@ function unique(list: readonly string[]): string[] {
   return [...new Set(list)];
 }
 
-/** Die Rollen in ihrer Reihenfolge — für Legenden. */
-export const COURSE_ROLES: readonly MarkRole[] = MARK_ORDER;

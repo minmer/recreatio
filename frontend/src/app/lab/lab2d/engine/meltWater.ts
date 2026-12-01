@@ -34,7 +34,7 @@ export const SPAWN = 0.25;
 export const SPAWN_MAX = 4;
 
 /** Schmelzwasser, das noch kein Teilchen ist (je Körper und Seite): Masse samt Salz (kg), Enthalpie (J), Salz (kg), Ort und Normale der Stelle, an der es hervorkommt. */
-export interface Pending { m: number; H: number; s: number; x: number; y: number; nx: number; ny: number }
+interface Pending { m: number; H: number; s: number; x: number; y: number; nx: number; ny: number }
 
 export class MeltWater {
   /** Je Körper und Seite (Schlüssel 4 · Index + Seite) das Wasser, das noch kein Teilchen ist. */

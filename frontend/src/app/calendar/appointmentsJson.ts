@@ -26,6 +26,7 @@
 
 import { t } from '../core/i18n';
 import type { RepeatKind } from './agenda';
+import { validDay, record, trimmed as str } from '../core/jsonKit';
 
 /** Der Eingang eines Termins ohne eigenen. */
 export const DEFAULT_ENTRY = 'kalendarz';
@@ -79,10 +80,6 @@ export interface AppointmentsPlan {
   readonly keys: ReadonlySet<string>;
 }
 
-const record = (value: unknown): Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
-const str = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
-
 const KEY = /^[a-z0-9][a-z0-9_-]{0,40}$/i;
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const AT = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})$/;
@@ -90,12 +87,6 @@ const CLOCK = /^(\d{2}):(\d{2})$/;
 
 const two = (n: number) => String(n).padStart(2, '0');
 const dayText = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-
-/** Ein Tag, den es gibt („2026-02-30" gibt es nicht). */
-function validDay(y: number, m: number, d: number): Date | null {
-  const at = new Date(y, m - 1, d);
-  return at.getFullYear() === y && at.getMonth() === m - 1 && at.getDate() === d ? at : null;
-}
 
 interface When { readonly day: Date; readonly minute: number | null }
 

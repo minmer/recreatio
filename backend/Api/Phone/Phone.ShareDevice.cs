@@ -79,7 +79,7 @@ public static partial class Phone
     {
         if (!IdOf(body.Id, out var id))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung połączenia.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator połączenia.");
             return;
         }
         if (!DeviceSealed(body.Sealed, out var sealedBytes))

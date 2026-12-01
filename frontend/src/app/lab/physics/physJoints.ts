@@ -18,7 +18,7 @@ import type { Body } from './physBody';
 
 const BETA = 0.2;
 
-export type JointKind = 'pin' | 'rod' | 'rope' | 'spring' | 'pulley' | 'mouse';
+type JointKind = 'pin' | 'rod' | 'rope' | 'spring' | 'pulley' | 'mouse';
 
 /** Was alle Verbindungen gemeinsam haben — und was zum Zeichnen gebraucht wird. */
 export abstract class Joint {

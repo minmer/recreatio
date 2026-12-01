@@ -66,7 +66,7 @@ export const C_VERSION = 3;
 export const C_QUIT = 4;
 /** Ab hier je Helfer die Fassung der Felder, die er hat. */
 export const C_ACK = 8;
-export const CTRL = 64;
+const CTRL = 64;
 
 /** Aktives Warten, bevor ein Faden schläft (Schleifendurchläufe; etwa eine halbe Millisekunde — länger als das Einordnen zwischen zwei Aufgaben, kürzer als die Pause zwischen zwei Schritten). */
 export const SPIN = 300000;

@@ -175,7 +175,7 @@ const weight = () => ({
   ]
 });
 
-export interface BalanceLevel {
+interface BalanceLevel {
   readonly alt: string;
   /** Die Dinge: `{ id, kind: 'belka' | 'ciezarek', parent, lock, … Eigenschaften }`. */
   readonly things: readonly Readonly<Record<string, unknown>>[];

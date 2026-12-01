@@ -16,7 +16,7 @@
 
 import { useSyncExternalStore } from 'react';
 
-export interface Track {
+interface Track {
   /** Wiedererkennbar — dieselbe Nachricht, derselbe Anhang. */
   readonly key: string;
   readonly title: string;
@@ -24,7 +24,7 @@ export interface Track {
   readonly blob: Blob;
 }
 
-export interface NowPlaying {
+interface NowPlaying {
   readonly key: string;
   readonly title: string;
   readonly subtitle: string | null;
@@ -94,10 +94,6 @@ export function play(track: Track): void {
 
   void el.play().catch(() => publish());
   publish();
-}
-
-export function pause(): void {
-  audio?.pause();
 }
 
 /** Spielt es gerade: anhalten; sonst weiter. */

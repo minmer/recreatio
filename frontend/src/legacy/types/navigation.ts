@@ -13,4 +13,3 @@ export type RouteKey =
   | 'legal'
   | 'login'
   | 'account';
-export type Mode = 'login' | 'register';

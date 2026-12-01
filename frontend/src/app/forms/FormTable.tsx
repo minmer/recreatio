@@ -545,4 +545,3 @@ function download(
   void saveBlob(blob, `${base}-${new Date().toISOString().slice(0, 10)}.csv`).catch(() => undefined);
 }
 
-export default FormTable;

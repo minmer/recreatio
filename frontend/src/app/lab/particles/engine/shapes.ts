@@ -69,7 +69,7 @@ export function regionBounds(r: Region): [number, number, number, number] {
 }
 
 /** Ein Teil eines Gerätes: ein Gebiet aus einem Werkstoff (`role` 1: Heizelement). */
-export interface SolidPart {
+interface SolidPart {
   readonly region: Region;
   readonly material: string;
   readonly role: number;

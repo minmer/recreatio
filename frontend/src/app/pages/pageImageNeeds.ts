@@ -24,6 +24,7 @@
 
 import { FILE_ACCEPT, FILE_TYPES, IMAGE_TYPES, isAudioType, isImageType, isMediaType, isVideoType, MAX_FILE_BYTES, MAX_IMAGE_BYTES, MAX_MEDIA_BYTES, mediaAccept } from './pageImages';
 import { t } from '../core/i18n';
+import { record, str as text } from '../core/jsonKit';
 
 /** So beginnt ein Platzhalter; dahinter steht der Schlüssel. */
 export const NEED_PREFIX = 'page-image:@';
@@ -35,8 +36,8 @@ const KEY = /^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$/;
 export const MAX_NEEDS = 60;
 
 /** Was für eine Datei: ein Bild (gewöhnlich), ein Film, ein Klang, ein Dokument. */
-export type NeedKind = 'image' | 'video' | 'sound' | 'file';
-export const NEED_KINDS: readonly NeedKind[] = ['image', 'video', 'sound', 'file'];
+type NeedKind = 'image' | 'video' | 'sound' | 'file';
+const NEED_KINDS: readonly NeedKind[] = ['image', 'video', 'sound', 'file'];
 
 /** Ein Platzhalter ohne Beschreibung: welche Art, weiss niemand — jede Datei der Seite passt. */
 export type NeedFit = NeedKind | 'any';
@@ -67,11 +68,6 @@ export interface NeedsPlan {
  * sie nie.
  */
 export const PREVIEW_REF = 'page-image:00000000-0000-4000-8000-000000000000';
-
-const record = (value: unknown): Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
-
-const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 /** Die Platzhalter in allem, was das Dokument trägt — ausser den Beschreibungen selbst. */
 function countUses(value: unknown, into: Map<string, number>, depth: number): void {

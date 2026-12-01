@@ -43,8 +43,8 @@
 
 import { useState } from 'react';
 
-import { localDate, localTime } from '../areas/WhoSees';
-import { startOfDay } from '../core/dayMath';
+import { localTime } from '../areas/WhoSees';
+import { startOfDay, keyOf } from '../core/dayMath';
 import { fmtDate, t, useT } from '../core/i18n';
 import type { Ring } from '../core/keys';
 import type { Me } from '../core/me';
@@ -89,8 +89,8 @@ const dayDiff = (from: Date, to: Date): number => Math.round((startOfDay(to).get
 
 /* -- 2026-10-20: um einen Zeitraum ------------------------------------------------------- */
 
-export const PERIOD_UNITS = ['minute', 'hour', 'day', 'week', 'month'] as const;
-export type PeriodUnit = (typeof PERIOD_UNITS)[number];
+const PERIOD_UNITS = ['minute', 'hour', 'day', 'week', 'month'] as const;
+type PeriodUnit = (typeof PERIOD_UNITS)[number];
 
 /** Um wie viel: `amount` mit Vorzeichen (weniger als null — früher). */
 export interface Period {
@@ -106,7 +106,7 @@ const shiftMonths = (at: Date, months: number): Date => {
 };
 
 /** Tage, Wochen, Monate: ganze Kalendertage (die Uhrzeit bleibt); Minuten und Stunden: die Zeit selbst. */
-export function shiftBy(at: Date, period: Period): Date {
+function shiftBy(at: Date, period: Period): Date {
   switch (period.unit) {
     case 'minute': return new Date(at.getTime() + period.amount * 60_000);
     case 'hour': return new Date(at.getTime() + period.amount * HOUR);
@@ -117,20 +117,10 @@ export function shiftBy(at: Date, period: Period): Date {
 }
 
 /** Ganztägiges rückt nur um ganze Tage. */
-export const wholeDays = (unit: PeriodUnit): boolean => unit === 'day' || unit === 'week' || unit === 'month';
-
-/** Das Wort nach „o": 1 godzinę, 2 godziny, 5 godzin … */
-export const unitWord = (unit: PeriodUnit, n: number): string => t(`calendarApp.pickBar.unit.${unit}`, { count: n });
-
-/** „o 2 godziny później", „o tydzień wcześniej". */
-export function periodText(period: Period): string {
-  const n = Math.abs(period.amount);
-  const span = n === 1 ? unitWord(period.unit, n) : `${n} ${unitWord(period.unit, n)}`;
-  return t(period.amount < 0 ? 'calendarApp.pickBar.periodEarlier' : 'calendarApp.pickBar.periodLater', { span });
-}
+const wholeDays = (unit: PeriodUnit): boolean => unit === 'day' || unit === 'week' || unit === 'month';
 
 /** Jeder um denselben Zeitraum — Ganztägiges nur um ganze Tage (die übrigen bleiben, wo sie sind). */
-export function planShift(events: readonly CalEvent[], period: Period): { placed: { event: CalEvent; start: Date }[]; skipped: number } {
+function planShift(events: readonly CalEvent[], period: Period): { placed: { event: CalEvent; start: Date }[]; skipped: number } {
   const moving = events.filter((e) => wholeDays(period.unit) || !e.allDay);
   return { placed: moving.map((event) => ({ event, start: shiftBy(event.start, period) })), skipped: events.length - moving.length };
 }
@@ -145,7 +135,7 @@ const whenShort = (at: Date, allDay: boolean): string =>
  * Die Punkte des Programms gehen mit: zu jedem Termin die Punkte (beliebig
  * tief), die in SEINER Zeit liegen — bei einer Reihe die dieses Vorkommens.
  */
-export function withParts(events: readonly CalEvent[], all: readonly CalEvent[]): CalEvent[] {
+function withParts(events: readonly CalEvent[], all: readonly CalEvent[]): CalEvent[] {
   const out = new Map(events.map((e) => [e.key, e]));
   for (let depth = 0; depth < 8; depth++) {
     let added = false;
@@ -198,7 +188,7 @@ async function moveTo(ring: Ring, event: CalEvent, start: Date): Promise<Undo> {
       /* Erst zurück (die Reservierungen folgen der Zeit), dann die Ausnahme fort. */
       : async () => { await moveOne(o.itemId, o.occurrenceAt, event.start); await restoreOne(o.itemId, o.occurrenceAt); };
   }
-  await saveEvent(ring, { ...draftOf(item), date: localDate(start), time: localTime(start) }, o.itemId);
+  await saveEvent(ring, { ...draftOf(item), date: keyOf(start), time: localTime(start) }, o.itemId);
   return () => saveEvent(ring, draftOf(item), o.itemId);
 }
 
@@ -208,7 +198,7 @@ async function copyTo(ring: Ring, event: CalEvent, start: Date, parentItemId: st
   const minutes = Math.max(1, Math.round((event.end.getTime() - event.start.getTime()) / 60_000));
   const id = await saveEvent(ring, {
     ...draftOf(item),
-    date: localDate(start), time: localTime(start), minutes,
+    date: keyOf(start), time: localTime(start), minutes,
     repeat: 'none', every: 1, weekdays: 0, until: null, count: null,
     parentItemId
   });
@@ -217,7 +207,7 @@ async function copyTo(ring: Ring, event: CalEvent, start: Date, parentItemId: st
   return id;
 }
 
-export interface PasteResult {
+interface PasteResult {
   readonly done: number;
   readonly failed: number;
   readonly why: string | null;
@@ -233,8 +223,7 @@ export interface PasteResult {
  */
 export async function pasteClip(ring: Ring, clip: Clip, target: PasteAt | Period, all: readonly CalEvent[]): Promise<PasteResult> {
   const events = withParts(clip.events.filter(pickable), all);
-  const shifted = isPeriod(target) ? planShift(events, target) : null;
-  const placed = shifted?.placed ?? plan(events, target as PasteAt);
+  const { placed, skipped } = isPeriod(target) ? planShift(events, target) : { placed: plan(events, target), skipped: 0 };
   const undos: Undo[] = [];
   let done = 0;
   let failed = 0;
@@ -272,7 +261,7 @@ export async function pasteClip(ring: Ring, clip: Clip, target: PasteAt | Period
   }
 
   return {
-    done, failed, why, skipped: shifted?.skipped ?? 0,
+    done, failed, why, skipped,
     undo: undos.length === 0 ? null : async () => { for (const one of [...undos].reverse()) await one(); }
   };
 }
@@ -358,7 +347,7 @@ export function usePickActions(me: Me, picked: readonly CalEvent[], onDone: () =
   return { busy, anySeries, removeThese, endFollowing, removeSeries };
 }
 
-export type PickActions = ReturnType<typeof usePickActions>;
+type PickActions = ReturnType<typeof usePickActions>;
 
 /**
  * DIE LEISTE: was gewählt ist und was damit geht — und, solange etwas im
@@ -452,4 +441,3 @@ export function PickBar({ picked, clip, actions, onCut, onCopy, onShift, onClear
   );
 }
 
-export default PickBar;

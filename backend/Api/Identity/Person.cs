@@ -411,7 +411,7 @@ public static class Person
 
         if (!Guid.TryParse(body.AreaId, out var areaId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator obszaru.");
             return;
         }
 

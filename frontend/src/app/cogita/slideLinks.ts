@@ -15,20 +15,22 @@
  * </code>
  */
 
-export interface StoryNodeLike {
+import { trimmed as str } from '../core/jsonKit';
+
+interface StoryNodeLike {
   readonly id: string;
   readonly type: string;
   readonly config: Readonly<Record<string, unknown>>;
 }
 
-export interface StoryFlowLike {
+interface StoryFlowLike {
   readonly id: string;
   readonly name: string;
   readonly unit?: string;
   readonly graph: { readonly nodes: readonly StoryNodeLike[] };
 }
 
-export interface SlideAt {
+interface SlideAt {
   readonly flow: string;
   readonly step: string;
   /** Die wievielte Folie dieser Erzählung (0 zuerst). */
@@ -48,8 +50,6 @@ export interface StoryIndex {
   /** Erzählung → ihre Folien in der Folge ihrer Schritte. */
   readonly slidesOf: ReadonlyMap<string, readonly string[]>;
 }
-
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
 /**
  * Der Index aller Erzählungen: welche Folie wo steht, wer in wen abbiegt, welche Einheit wem gehört. `entry` und `flow`
@@ -179,9 +179,9 @@ export function questionGroups(questions: readonly QuestionLike[], ix: StoryInde
   return [...groups.values()].sort((a, b) => rank(a.flow) - rank(b.flow) || a.order - b.order || a.key.localeCompare(b.key));
 }
 
-export type GroupBand = 'known' | 'due' | 'ring' | 'mountain';
+type GroupBand = 'known' | 'due' | 'ring' | 'mountain';
 
-export interface GroupStand {
+interface GroupStand {
   readonly band: GroupBand;
   /** Die Höhe in Stufen (Tal 0, lernbar 1, ein Berg 1 + offene Gruppen davor). */
   readonly steps: number;

@@ -24,7 +24,7 @@ interface Planned extends SealedMessage {
 }
 
 /** Die eigenen geplanten Nachrichten — mit dem Text, den nur der Absender öffnen kann. */
-export function useScheduled(endpoint: string, keys: ReadonlyMap<number, Uint8Array>) {
+function useScheduled(endpoint: string, keys: ReadonlyMap<number, Uint8Array>) {
   const t = useT();
   const [list, setList] = useState<readonly Planned[]>([]);
   const [round, setRound] = useState(0);
@@ -153,7 +153,7 @@ function ScheduledDialog({ endpoint, scheduled, onClose, onSent }: {
   scheduled: ReturnType<typeof useScheduled>;
   onClose: () => void;
   /** 0111 — eine ging gerade hinaus („Wyślij teraz"). */
-  onSent?: () => void;
+  onSent: () => void;
 }) {
   const t = useT();
   const [said, setSaid] = useState<string | null>(null);
@@ -178,7 +178,7 @@ function ScheduledDialog({ endpoint, scheduled, onClose, onSent }: {
                 {m.state === 'pending' && (
                   <button type="button" className="wk-link-btn" onClick={() => {
                     void call(`${endpoint}/scheduled/${m.messageId}/now`, { method: 'POST' })
-                      .then(() => { scheduled.drop(m.messageId); setSaid(t('chat.chrome.sent')); onSent?.(); })
+                      .then(() => { scheduled.drop(m.messageId); setSaid(t('chat.chrome.sent')); onSent(); })
                       .catch((e: unknown) => setSaid(failure(e, t('chat.chrome.sendFailed'))));
                   }}>{t('chat.chrome.sendNow')}</button>
                 )}

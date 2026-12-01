@@ -216,7 +216,7 @@ export function startTag(net: TagNetwork, reachable: ReadonlySet<string>, starte
 }
 
 /** Für die Abschrift (MCP): je Tag Name, obere Tags, Ebene, eigene Türme und alle Türme unter ihm. */
-export interface TagListRow {
+interface TagListRow {
   readonly id: string;
   readonly name: string;
   readonly parents: readonly string[];

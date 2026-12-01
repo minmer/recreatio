@@ -14,7 +14,7 @@ import { LIQUIDS, SOLIDS } from '../engine/materials';
 import { RHO_CRYSTAL } from '../engine/solution';
 import { SALT_FULL, type Overlay } from '../render/frame';
 import { hex, T_SCALE } from '../render/palette';
-import type { View } from '../render/view';
+import type { View } from '../../labViewBox';
 import type { Walls } from '../render/glRenderer';
 import type { GpuEngine } from './engine';
 import type { KernelDef, Resource } from './kernel';
@@ -30,7 +30,7 @@ const MAIN = '@compute @workgroup_size(WG) fn main(@builtin(global_invocation_id
 /** Abstand der Pfeile (m) wie frame.ts. */
 const ARROW_SPACING = 0.006;
 /* „Stężenie soli“ färbt die Flüssigkeit (R.tint = 2); in den Zellen zeigt es nichts. */
-export const OVERLAY_CODE: Readonly<Record<Overlay, number>> = { none: 0, temperature: 1, pressure: 2, velocity: 3, humidity: 4, vapour: 5, salt: 0, phase: 6 };
+const OVERLAY_CODE: Readonly<Record<Overlay, number>> = { none: 0, temperature: 1, pressure: 2, velocity: 3, humidity: 4, vapour: 5, salt: 0, phase: 6 };
 /* Deckkraft des Nebels nach Beer–Lambert (frame.ts): LWC_ref. */
 const FOG_REF = (4 * 1000 * 1.5e-6) / (3 * 2 * 0.07);
 
@@ -411,7 +411,7 @@ const RP_SLOT = 256;
 /** Uniform-Plätze je Zeichnung (Rechtecke und Farben brauchen je einen eigenen). */
 const RP_SLOTS = 12;
 
-export interface Theme {
+interface Theme {
   ground: readonly [number, number, number];
   outside: readonly [number, number, number];
   wall: readonly [number, number, number];

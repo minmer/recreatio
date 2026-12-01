@@ -29,7 +29,7 @@ import { buildRegions, type RegionTree } from './regions';
 import type { CogitaLibrary } from './store';
 import { readView, viewList } from './views';
 
-export interface LandscapeRegionDoc {
+interface LandscapeRegionDoc {
   readonly key: string;
   readonly name: string;
   readonly parent: string | null;

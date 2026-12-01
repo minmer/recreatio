@@ -38,4 +38,3 @@ export function selfCheckWords(lang: Lang) {
   };
 }
 
-export type SelfCheckWords = ReturnType<typeof selfCheckWords>;

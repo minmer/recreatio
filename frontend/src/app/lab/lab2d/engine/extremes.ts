@@ -64,9 +64,6 @@ export interface ExtremeStats {
   readonly slowed: number;
 }
 
-/** Ab welchem Blasenradius (m) und welcher Geschwindigkeit (m/s) „ask“ fragt — auch der beschleunigte Weg. */
-export const ASK_LIMITS = { r: ASK_R, v: ASK_V } as const;
-
 /**
  * Was die Kerne des beschleunigten Wegs (gpu/) von der Art der Rechnung brauchen: die Wärmestromdichte der Wände an
  * Blasen (W/m²), die höchste Überhitzung zum Keimen (K), die höchste Geschwindigkeit der Teilchen (m/s), der grösste

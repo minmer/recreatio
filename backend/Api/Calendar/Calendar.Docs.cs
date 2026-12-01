@@ -96,7 +96,7 @@ public static partial class Calendar
         if (!Guid.TryParse(body.DocId, out var docId) || kind is not ("scheme" or "plan")
             || !Guid.TryParse(body.AreaId, out var areaId) || body.Epoch is null or < 1)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny dokument: kennung, rodzaj, obszar albo epoka.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny dokument: identyfikator, rodzaj, obszar albo epoka.");
             return;
         }
 

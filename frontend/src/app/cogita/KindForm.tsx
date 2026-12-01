@@ -44,13 +44,13 @@ const rowKey = (field: FieldDef): number => {
 };
 
 /** Ein Ziel eines Verweises: ein Rodzaj, mit dem Namen, unter dem er in der Liste steht. */
-export interface KindTarget {
+interface KindTarget {
   readonly id: string;
   readonly name: string;
 }
 
 /** Was dieser Editor anbietet — die Vorgaben sind die einer Baza wiedzy. */
-export interface KindFormOptions {
+interface KindFormOptions {
   /** Welche Typen zur Wahl stehen. */
   readonly types?: readonly FieldType[];
   /** „Niepewne": Stand, Quelle und Notiz je Wert. */
@@ -65,8 +65,6 @@ export interface KindFormOptions {
   readonly saveLabel?: string;
   /** Die Rolle eines Feldes für die eingebauten Werkzeuge (nur Nauka). */
   readonly roles?: boolean;
-  /** Ein Satz unter dem Namen. */
-  readonly hint?: ReactNode;
 }
 
 export function KindForm({ draft, writes, busy, targets, fixedKeys = new Set(), base = false, problems = [], extra, readingPreview, options = {}, onChange, onSave, onRemove }: {
@@ -141,7 +139,6 @@ export function KindForm({ draft, writes, busy, targets, fixedKeys = new Set(), 
           </label>
         )}
       </div>
-      {options.hint}
       {pattern && <p className="wk-hint">{t('cogitaEdit.kind.inLabel')} {draft.fields.map((f) => `{${f.key}}`).join(' ')} {patternKeys(draft.label).length === 0 && t('cogitaEdit.kind.noFieldUsed')}</p>}
       {base && <p className="wk-hint">{t('cogitaEdit.kind.baseHint')}</p>}
       {/* 2026-10-31 — wie ein Eintrag zum Lesen aussieht („Nowy temat", die Erklärung): ein Zapis mit Feldern in Klammern (`reading.ts`). */}
@@ -252,7 +249,8 @@ function QuantityPick({ field, disabled, onSet }: { field: FieldDef; disabled: b
  */
 function WhenPick({ field, choices, disabled, onSet }: { field: FieldDef; choices: readonly FieldDef[]; disabled: boolean; onSet: (patch: Partial<FieldDef>) => void }) {
   const t = useT();
-  const by = field.when === undefined ? undefined : choices.find((c) => c.key === field.when!.field);
+  const when = field.when;
+  const by = when === undefined ? undefined : choices.find((c) => c.key === when.field);
   return (
     <div className="cg" data-field-when={field.key}>
       <label className="wk-field"><span>{t('cogitaEdit.kind.showWhen')}</span>
@@ -264,12 +262,12 @@ function WhenPick({ field, choices, disabled, onSet }: { field: FieldDef; choice
           {choices.map((c) => <option key={c.key} value={c.key}>{t('cogitaEdit.kind.hasValue', { field: c.label })}</option>)}
         </select>
       </label>
-      {by !== undefined && field.when !== undefined && (
+      {by !== undefined && when !== undefined && (
         <fieldset className="cg-row"><legend>{t('cogitaEdit.kind.oneOf')}</legend>
           {(by.options ?? []).map((o) => (
             <label key={o.value} className="pe-check">
-              <input type="checkbox" checked={field.when!.values.includes(o.value)} disabled={disabled} onChange={(e) => {
-                const values = e.target.checked ? [...field.when!.values, o.value] : field.when!.values.filter((v) => v !== o.value);
+              <input type="checkbox" checked={when.values.includes(o.value)} disabled={disabled} onChange={(e) => {
+                const values = e.target.checked ? [...when.values, o.value] : when.values.filter((v) => v !== o.value);
                 onSet({ when: values.length === 0 ? undefined : { field: by.key, values } });
               }} />
               <span>{o.label}</span>

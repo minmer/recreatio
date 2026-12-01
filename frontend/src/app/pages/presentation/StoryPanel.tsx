@@ -36,7 +36,7 @@ type Kind = (typeof KINDS)[number];
 const OPS: readonly CompareOp[] = ['ge', 'gt', 'eq', 'ne', 'le', 'lt'];
 
 /** Die Fragen dieser Präsentation — mit der Kennung, unter der sie antworten (`question.tsx`: ihr Baustein). */
-export const questionsOf = (parts: readonly DraftPart[]): { readonly id: string; readonly label: string }[] =>
+const questionsOf = (parts: readonly DraftPart[]): { readonly id: string; readonly label: string }[] =>
   parts.filter((part) => part.kind === 'question').map((part) => ({ id: part.moduleId ?? part.id, label: pieceLabelOf(part) }));
 
 /* -- Eine Bedingung ---------------------------------------------------------------------------------------- */

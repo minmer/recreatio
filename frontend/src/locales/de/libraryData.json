@@ -175,7 +175,10 @@
     "otherBook": "Das Dokument wurde für „{meant}“ geschrieben — die Zitate kommen in dieses Buch („{title}“).",
     "noText": "Zitat {n}: ohne Text — übergangen.",
     "dropped": "„{field}“ ({count}×) wird nicht mehr gespeichert — {why}.",
-    "doubled": "{n} davon sind schon in diesem Buch — abgewählt (man kann sie trotzdem wählen)."
+    "doubled": "{n} davon sind schon in diesem Buch — abgewählt (man kann sie trotzdem wählen).",
+    "unknownId": "Zitat {n}: unbekannte „id“ — es entsteht ein neues.",
+    "notSaved": "(wird nicht gespeichert)",
+    "saving": "Speichere {n} von {total}…"
   },
   "quotesDoc": {
     "extra": {

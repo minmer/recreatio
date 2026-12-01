@@ -137,6 +137,11 @@ function KnowledgeBase({ me, who, base, trail, part }: { me: Me; who: Who; base:
   );
 }
 
+/** Wie der Bereich einer Baza in der Zeile heisst: „nur du" für den persönlichen. */
+function areaNameOf(areas: readonly AreaRow[], t: ReturnType<typeof useT>): (id: string) => string {
+  return (id) => areas.find((a) => a.areaId === id)?.personal === true ? t('cogitaLearnRun.learnView.onlyYou') : areas.find((a) => a.areaId === id)?.name ?? t('cogitaLearnRun.learnView.area');
+}
+
 /**
  * 2026-10-24 — WIEDZA: die Bazy wiedzy, und eine neue anlegen. Wissen ist auch ohne Lernen
  * etwas wert: wer forscht, baut hier und braucht nie eine Powtórka.
@@ -144,7 +149,7 @@ function KnowledgeBase({ me, who, base, trail, part }: { me: Me; who: Who; base:
 function KnowledgeOverview({ me, bases, areas, onCreated }: { me: Me; bases: readonly OpenLibrary[] | null; areas: readonly AreaRow[]; onCreated: () => void }) {
   const [adding, setAdding] = useState(false);
   const t = useT();
-  const areaName = (id: string) => areas.find((a) => a.areaId === id)?.personal === true ? t('cogitaLearnRun.learnView.onlyYou') : areas.find((a) => a.areaId === id)?.name ?? t('cogitaLearnRun.learnView.area');
+  const areaName = areaNameOf(areas, t);
   return (
     <div className="cg cg-overview wk-narrow">
       <PageHeader title={t('cogitaLearnRun.learnView.knowledge')} actions={<button type="button" className="wk-btn" onClick={() => setAdding(true)}><Icon name="plus" />{t('cogitaLearnRun.learnView.newBase')}</button>} />
@@ -220,7 +225,7 @@ function Overview({ me, bases, areas }: { me: Me; bases: readonly OpenLibrary[] 
   const now = Date.now();
   const waiting = (due ?? []).filter((d) => d.dueAt !== null && new Date(d.dueAt).getTime() <= now && d.dueCount > 0);
   const later = (due ?? []).filter((d) => d.dueAt !== null && new Date(d.dueAt).getTime() > now);
-  const areaName = (id: string) => areas.find((a) => a.areaId === id)?.personal === true ? t('cogitaLearnRun.learnView.onlyYou') : areas.find((a) => a.areaId === id)?.name ?? t('cogitaLearnRun.learnView.area');
+  const areaName = areaNameOf(areas, t);
   return (
     <div className="cg cg-overview wk-narrow">
       <PageHeader

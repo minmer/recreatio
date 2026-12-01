@@ -28,6 +28,7 @@ import { openFormNames, type FormNameIn } from '../core/names';
 import { repeatOf, roundLabel, roundOf, type Repeat } from '../forms/rounds';
 import { call } from '../core/session';
 import { fmtDate, t } from '../core/i18n';
+import { keyOf } from '../core/dayMath';
 
 export type DoneBy = 'office' | 'person';
 
@@ -426,30 +427,6 @@ export const markOwnStep = (
   });
 
 /**
- * 0098 — WAS JEMAND ZU EINER AUFGABE SAGT: `answer` (accepted, passed, refused;
- * `none` nimmt es zurück) und/oder ALLE Tage, an denen er sie getan hat. Wer
- * Tage einträgt, hat sie angenommen.
- */
-export interface TaskChange {
-  readonly answer?: TaskAnswer | 'none';
-  readonly days?: readonly string[];
-}
-
-/** Der Mensch selbst, über seinen Link. */
-export const answerTask = (token: string, registrationId: string, stepId: string, change: TaskChange): Promise<{ saved: boolean }> =>
-  call(`/seat/${encodeURIComponent(token)}/task`, {
-    method: 'POST',
-    body: JSON.stringify({ registrationId, stepId, answer: change.answer ?? null, days: change.days ?? null })
-  });
-
-/** Die Kanzlei für ihn — er hat es ihr gesagt, oder sie hat ihn gesehen. */
-export const answerTaskAsOffice = (registrationId: string, stepId: string, change: TaskChange): Promise<{ tasks: readonly TaskState[] }> =>
-  call(`/workspace/registration/${encodeURIComponent(registrationId)}/task`, {
-    method: 'POST',
-    body: JSON.stringify({ stepId, answer: change.answer ?? null, days: change.days ?? null })
-  });
-
-/**
  * 0099 — ZU EINEM TERMIN: `answer` (yes, maybe, no; `none` nimmt es zurück),
  * `dutyId` (eine Funktion; `''`: keine) und `attendance` (present; die
  * Kanzlei auch absent, excused; `none`: nichts). Was fehlt, bleibt.
@@ -639,7 +616,7 @@ export function stepsFor(input: {
     });
   }
 
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const today = keyOf(now);
 
   for (const one of input.steps) {
     /*

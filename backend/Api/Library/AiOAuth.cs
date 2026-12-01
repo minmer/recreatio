@@ -33,6 +33,8 @@ public static class AiOAuth
 
     private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(5) };
     private static readonly ConcurrentDictionary<string, (DateTime At, (string Name, string[] Redirects)? Client)> Documents = new();
+    private static readonly TimeSpan DocumentLife = TimeSpan.FromMinutes(10);
+    private const int MaxDocuments = 1000;
 
     public static void Map(WebApplication app)
     {
@@ -140,7 +142,7 @@ public static class AiOAuth
         if (clientId.StartsWith("https://", StringComparison.Ordinal))
         {
             if (!Uri.TryCreate(clientId, UriKind.Absolute, out var url) || !TrustedHost(config, url.Host)) return null;
-            if (Documents.TryGetValue(clientId, out var cached) && DateTime.UtcNow - cached.At < TimeSpan.FromMinutes(10)) return cached.Client;
+            if (Documents.TryGetValue(clientId, out var cached) && DateTime.UtcNow - cached.At < DocumentLife) return cached.Client;
             (string, string[])? found = null;
             try
             {
@@ -160,6 +162,9 @@ public static class AiOAuth
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException) { found = null; }
             Documents[clientId] = (DateTime.UtcNow, found);
+            /* 2026-11-30 — jede Adresse unter einem bekannten Anbieter ist ein eigener Schlüssel: was abgelaufen ist (nie mehr gelesen), fort. */
+            if (Documents.Count > MaxDocuments)
+                foreach (var old in Documents.Where(p => DateTime.UtcNow - p.Value.At >= DocumentLife).Select(p => p.Key).ToList()) Documents.TryRemove(old, out _);
             return found;
         }
 

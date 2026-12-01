@@ -1,0 +1,1 @@
+import{r}from"./vendor-Za3KE53c.js";function f(){const n=r.useRef(null),[o,u]=r.useState(0);return r.useEffect(()=>{const t=n.current;if(t===null)return;const s=()=>u(Math.floor(t.clientWidth));s();const e=typeof ResizeObserver>"u"?null:new ResizeObserver(s);return e==null||e.observe(t),()=>e==null?void 0:e.disconnect()},[]),[n,o]}export{f as u};

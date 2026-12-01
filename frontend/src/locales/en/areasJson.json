@@ -313,6 +313,7 @@
     "form": "Form “{name}”: questions {at}, answers in this area.",
     "formNew": "Form “{name}” (new): questions {at}, answers in this area.",
     "onlyLeader": "An area document is imported by whoever leads the area.",
-    "itemLabel": "Date “{title}”"
+    "itemLabel": "Date “{title}”",
+    "noKind": "Give \"kind\" — the kind of area: \"event\", \"group\", \"organisation\" or \"course\"."
   }
 }

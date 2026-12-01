@@ -21,7 +21,8 @@
 import { useRef, useState } from 'react';
 
 import { newId } from '../../core/ids';
-import { BREAKPOINTS, COLUMNS, firstFreeCell, snapColSpan, snapRowSpan, withLang, type Layout } from '../layout';
+import { withLang } from '../layout';
+import { gridLayout } from './SlidesImport';
 import { type DraftPart } from '../page';
 import { PartSettings } from '../PageBuilder';
 import { deckParts, PageSlides, slideLabelOf } from './PageSlides';
@@ -65,7 +66,7 @@ export function SlidesEditor({ path, parts, look, title, lead, busy, onChange, o
    */
   const own = deckParts(parts).own;
   const deck: { key: string; label: string }[] = [
-    ...(hasCover ? [{ key: COVER_KEY, label: title.trim() || 'Start' }] : []),
+    ...(hasCover ? [{ key: COVER_KEY, label: title.trim() || t('pagesSlides.deck.start') }] : []),
     ...own.map((p) => ({ key: p.id, label: slideLabelOf(p) }))
   ];
   const deckIndex = (key: string) => deck.findIndex((one) => one.key === key);
@@ -95,14 +96,7 @@ export function SlidesEditor({ path, parts, look, title, lead, busy, onChange, o
 
   /** Ein neuer Slajd am Ende — mit einer Stelle im Raster für jede Grösse, falls die Seite wieder eine wird. */
   const add = (kind: string) => {
-    const def = partOf(kind);
-    const layout: Record<string, unknown> = {};
-    for (const bp of BREAKPOINTS) {
-      const cols = COLUMNS[bp];
-      const size = { colSpan: snapColSpan(def?.box.colSpan ?? 6, cols), rowSpan: snapRowSpan(def?.box.rowSpan ?? 3) };
-      layout[bp] = { position: firstFreeCell(parts, size, cols, bp), size };
-    }
-    const made: DraftPart = { id: newId(), moduleId: null, kind, layout: layout as Layout, config: {} };
+    const made: DraftPart = { id: newId(), moduleId: null, kind, layout: gridLayout(parts, kind), config: {} };
     onChange([...parts, made]);
     setOpen(made.id);
     window.setTimeout(() => control.current?.go(deck.length), 80);
@@ -296,4 +290,3 @@ export function SlidesEditor({ path, parts, look, title, lead, busy, onChange, o
   );
 }
 
-export default SlidesEditor;

@@ -55,7 +55,7 @@ export function FormOffice(props: FormOfficeProps) {
   const {
     act, allFields, areaLabel, areas, areasHere, busy, byId, conf, crooked, crookedKey, current, design, designLocked,
     editing, extData, failed, fields, hiddenNotice, intakes, isExtension, keyOf, layout, loadStepInfo, locks, look,
-    moduleAct, newSince, note, openAll, opened, person, readAreas, reading, readsHere, removedFields, removedNote,
+    moduleAct, moduleAttempt, newSince, note, openAll, opened, person, readAreas, reading, readsHere, removedFields, removedNote,
     reread, resealFor, ring, saveDesignNow, saveField, saveTable, setEditing, setFailed, setRemovedNote, setSaved,
     setShowHidden, setSkipped, setTab, setTidyOpen, showHidden, shutAreas, skipped, staleNotice, stepInfo, straighten,
     submissions, tab, tableToo, tidyFields, tidyOpen
@@ -114,7 +114,7 @@ export function FormOffice(props: FormOfficeProps) {
             row={module}
             areas={areas}
             busy={busy !== null}
-            onAct={moduleAct}
+            onAct={moduleAttempt}
             reseal={resealFor}
           />
 
@@ -183,9 +183,9 @@ export function FormOffice(props: FormOfficeProps) {
              * denselben Link.
              */
             <ExtensionOf
-              row={module!}
+              row={module}
               busy={busy !== null}
-              onRepeat={(repeat) => moduleAct(t('common.saving'), () => updateModule(module!.moduleId, { repeat }))}
+              onRepeat={(repeat) => moduleAct(t('common.saving'), () => updateModule(module.moduleId, { repeat }))}
             />
           ) : (
             <>
@@ -225,7 +225,7 @@ export function FormOffice(props: FormOfficeProps) {
 
               {/* WAS DIESES FORMULAR ERWEITERT (0047) — für die Kanzlei, und für den Menschen später. */}
               <Extensions
-                base={module!}
+                base={module}
                 extensions={stepInfo?.extensions ?? []}
                 busy={busy !== null}
                 onCreated={() => act(t('formsOffice.creatingExt'), async () => { await onModuleChanged?.(); })}
@@ -673,4 +673,3 @@ function FormTab({ now, mine, onPick, children }: {
   );
 }
 
-export default FormOffice;

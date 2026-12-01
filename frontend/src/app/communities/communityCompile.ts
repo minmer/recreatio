@@ -9,7 +9,7 @@ import { AREA_FORMAT } from '../areas/areaJson';
 import { DEFAULT_ENTRY } from '../calendar/appointmentsJson';
 import { t } from '../core/i18n';
 import {
-  councilOf, flatten, kindOf, levelOf, pagesByOf, pagesOwner, positionsOf, rankOf, slug, unitsOf, valueOf,
+  councilOf, DAY_NAMES, DAY_VALUES, flatten, kindOf, levelOf, pagesByOf, pagesOwner, positionsOf, rankOf, slug, unitsOf, valueOf,
   type CommunityDoc, type FlatUnit, type Level, type Position, type Unit
 } from './community';
 import type { CommunityState, Stored, UnitView } from './communityJson';
@@ -35,12 +35,11 @@ export function addressOf(doc: CommunityDoc, unitKey: string): string {
   return `${addressOf(doc, here.parent)}/${here.unit.key.replace(/_/g, '-')}`.slice(0, 180);
 }
 
-const WEEKDAYS = ['pn', 'wt', 'śr', 'cz', 'pt', 'so', 'nd']; // i18n-ignore
-const DAY_NAMES = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const WEEKDAYS: readonly string[] = DAY_VALUES;
 const two = (n: number) => String(n).padStart(2, '0');
 
 /** Der nächste Tag dieser Woche ab heute: „cz" → „2026-11-05". */
-export function nextWeekday(day: string, from: Date = new Date()): string {
+function nextWeekday(day: string, from: Date = new Date()): string {
   const want = WEEKDAYS.indexOf(day);
   const d = new Date(from.getFullYear(), from.getMonth(), from.getDate());
   const now = (d.getDay() + 6) % 7;
@@ -71,7 +70,7 @@ const signupQuestions = () => [
 const QUESTION_KIND: Record<string, string> = { line: 'line', text: 'text', choice: 'choice', date: 'date', checkbox: 'checkbox', number: 'line' };
 
 /** Pages and modules a unit gets from its settings. */
-export interface Compiled {
+interface Compiled {
   readonly doc: Record<string, unknown>;
   /** Was daraus wird, in Worten — für den Plan. */
   readonly says: readonly string[];
@@ -233,7 +232,7 @@ export function compileCouncil(name: string): Record<string, unknown> {
 /* -- Zugänge aus dem Baum ------------------------------------------------------------------ */
 
 export interface Join { readonly areaId: string; readonly roleId: string; readonly level: Level; readonly why: string }
-export interface Hold { readonly holder: string; readonly held: string }
+interface Hold { readonly holder: string; readonly held: string }
 
 /**
  * Was der Baum an Zugängen verlangt — ÜBER die eigenen Rollen jeder Einheit hinaus (die legt das

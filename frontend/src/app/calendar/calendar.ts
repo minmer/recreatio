@@ -339,10 +339,14 @@ export const addItem = (
     body: JSON.stringify({ ...body, itemId: body.itemId ?? newId() })
   });
 
-const window_ = (from?: Date, to?: Date): string => {
+/** Die Anfrage an die Termine: Zeitraum, Art, Platz, Links mit Zugang (0073: ihre Beweise — was ihre Rollen lesen, kommt mit). */
+const itemsQuery = (from?: Date, to?: Date, kind?: ItemKind, seat?: string, links: readonly string[] = []): string => {
   const query = new URLSearchParams();
   if (from !== undefined) query.set('from', from.toISOString());
   if (to !== undefined) query.set('to', to.toISOString());
+  if (kind !== undefined) query.set('kind', kind);
+  if (seat !== undefined && seat !== '') query.set('seat', seat);
+  if (links.length > 0) query.set('links', links.join(','));
   return query.toString();
 };
 
@@ -354,14 +358,8 @@ const window_ = (from?: Date, to?: Date): string => {
  */
 export const loadItems = (
   calendarId: string, from?: Date, to?: Date, kind?: ItemKind, seat?: string, links: readonly string[] = []
-): Promise<Days> => {
-  const query = new URLSearchParams(window_(from, to));
-  if (kind !== undefined) query.set('kind', kind);
-  if (seat !== undefined && seat !== '') query.set('seat', seat);
-  if (links.length > 0) query.set('links', links.join(','));
-
-  return call<Days>(`/workspace/calendar/${encodeURIComponent(calendarId)}/items?${query}`);
-};
+): Promise<Days> =>
+  call<Days>(`/workspace/calendar/${encodeURIComponent(calendarId)}/items?${itemsQuery(from, to, kind, seat, links)}`);
 
 /**
  * Ohne Konto: was unter einem offengelegten Bereich liegt — und, mit `seat`,
@@ -372,17 +370,17 @@ export const loadItems = (
  */
 export const loadPublic = (
   calendarId: string, from?: Date, to?: Date, kind?: ItemKind, seat?: string, links: readonly string[] = []
-): Promise<Days> => {
-  const query = new URLSearchParams(window_(from, to));
-  if (kind !== undefined) query.set('kind', kind);
-  if (seat !== undefined && seat !== '') query.set('seat', seat);
-  /* 0073 — die Beweise der Links mit Zugang in diesem Browser: was ihre Rollen lesen, kommt mit. */
-  if (links.length > 0) query.set('links', links.join(','));
-
-  return call<Days>(`/calendar/${encodeURIComponent(calendarId)}/public?${query}`);
-};
+): Promise<Days> =>
+  call<Days>(`/calendar/${encodeURIComponent(calendarId)}/public?${itemsQuery(from, to, kind, seat, links)}`);
 
 /* -- Ein einzelnes Vorkommen ----------------------------------------------- */
+
+/**
+ * 0074 — einen bestehenden Termin in ein Programm hängen (oder lösen, `null`).
+ * Nur Ganzes und Stelle — seine Felder bleiben, wie sie sind.
+ */
+export const setProgramParent = (itemId: string, parentItemId: string | null, position: number | null = null): Promise<{ itemId: string; parentItemId: string | null }> =>
+  call(`/workspace/item/${encodeURIComponent(itemId)}/program`, { method: 'POST', body: JSON.stringify({ parentItemId, position }) });
 
 /**
  * Ein Vorkommen absagen oder verschieben.
@@ -391,13 +389,6 @@ export const loadPublic = (
  * nicht seinen (womöglich schon verschobenen) Beginn. Ein zweiter Aufruf zu
  * demselben Vorkommen ersetzt den ersten.
  */
-/**
- * 0074 — einen bestehenden Termin in ein Programm hängen (oder lösen, `null`).
- * Nur Ganzes und Stelle — seine Felder bleiben, wie sie sind.
- */
-export const setProgramParent = (itemId: string, parentItemId: string | null, position: number | null = null): Promise<{ itemId: string; parentItemId: string | null }> =>
-  call(`/workspace/item/${encodeURIComponent(itemId)}/program`, { method: 'POST', body: JSON.stringify({ parentItemId, position }) });
-
 export const setOccurrence = (
   itemId: string,
   originalStart: string,

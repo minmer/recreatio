@@ -19,8 +19,8 @@ import { cellOf, lessonsOf, progressOf, realizationsOf, STATE_SIGN, STATE_WORD, 
 const shortDay = (date: string): string => (/^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date.slice(8, 10)}.${date.slice(5, 7)}` : date);
 
 /** Eine neue Realizacja dieser Lekcja in dieser Klasse — im Formularz Wygłoszenia, schon ausgefüllt. */
-export const newRealizationPath = (libraryId: string, textId: string, classAreaId: string, date: string, state = 'done'): string =>
-  viewPath('scriptorium', libraryId, 'nowy', 'delivery', `texts=${textId}&classArea=${classAreaId}&state=${state}&date=${date}`);
+const newRealizationPath = (libraryId: string, textId: string, classAreaId: string, date: string): string =>
+  viewPath('scriptorium', libraryId, 'nowy', 'delivery', `texts=${textId}&classArea=${classAreaId}&state=done&date=${date}`);
 
 export function SchoolMatrix({ store, library, program, classes, names, programTexts, today }: {
   store: LibraryStore;

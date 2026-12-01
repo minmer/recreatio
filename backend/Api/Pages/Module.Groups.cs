@@ -314,10 +314,11 @@ public static partial class Module
 
     /// <summary>
     /// Ein Formular in eine Gruppe legen (ans Ende) — oder aus ihr nehmen. Der
-    /// Aufrufer hat geprüft, dass ich das Formular pflege.
+    /// Aufrufer hat geprüft, dass ich das Formular pflege, dass es ein Formular ist
+    /// und dass ich die Gruppe sehe.
     /// </summary>
-    private static async Task<(int Status, string? Error)> PlaceInGroupAsync(
-        SqlConnection connection, SqlTransaction tx, Row row, Guid? groupId, IReadOnlyList<Workspace.RoleRow> mine, CancellationToken ct)
+    private static async Task PlaceInGroupAsync(
+        SqlConnection connection, SqlTransaction tx, Row row, Guid? groupId, CancellationToken ct)
     {
         if (groupId is null)
         {
@@ -325,10 +326,8 @@ public static partial class Module
                 "UPDATE app.module SET form_group_id = NULL, group_position = NULL WHERE id = @id;", connection, tx);
             clear.Parameters.AddWithValue("@id", row.Id);
             await clear.ExecuteNonQueryAsync(ct);
-            return (200, null);
+            return;
         }
-
-        if (row.Kind != "form") return (409, "Do grupy formularzy trafiają tylko formularze.");
 
         await using var cmd = new SqlCommand("""
             UPDATE app.module
@@ -340,6 +339,5 @@ public static partial class Module
         cmd.Parameters.AddWithValue("@g", groupId.Value);
         cmd.Parameters.AddWithValue("@id", row.Id);
         await cmd.ExecuteNonQueryAsync(ct);
-        return (200, null);
     }
 }

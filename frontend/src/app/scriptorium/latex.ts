@@ -106,7 +106,7 @@ function authorYear(target: LibEntry | undefined, work: LibEntry | undefined, lo
 }
 
 /** Die Ebenen des Zapis (## / ###) — unter einem Kapitel eine Stufe tiefer. */
-const SECTION = { article: ['\\section*', '\\subsection*', '\\subsubsection*'], book: ['\\section*', '\\subsection*', '\\subsubsection*'] } as const;
+const SECTION = ['\\section*', '\\subsection*', '\\subsubsection*'] as const;
 
 export function blocks(list: readonly Block[], ctx: Ctx, depth: 0 | 1): string {
   const out: string[] = [];
@@ -115,7 +115,7 @@ export function blocks(list: readonly Block[], ctx: Ctx, depth: 0 | 1): string {
       case 'p': out.push(inlines(b.c, ctx)); break;
       case 'h': {
         const level = Math.min(2, (b.level === 2 ? 0 : 1) + depth);
-        out.push(`${SECTION.article[level]}{${inlines(b.c, ctx, true)}}`);
+        out.push(`${SECTION[level]}{${inlines(b.c, ctx, true)}}`);
         break;
       }
       case 'quote': out.push(`\\begin{quotation}\n${blocks(b.c, ctx, depth)}\n\\end{quotation}`); break;
@@ -208,7 +208,7 @@ export const PREAMBLE = (kind: 'article' | 'book') => [
 
 
 /** Was über einem Text steht: Art, Datum, Anlass, Ort, Lesungen. */
-export function metaLine(d: LibEntry['data'], look: Lookup): string {
+function metaLine(d: LibEntry['data'], look: Lookup): string {
   const meta = [textTypeName(d, look), str(d, 'date'), str(d, 'occasion'), str(d, 'place')].filter((s) => s.trim() !== '');
   const readings = str(d, 'readings');
   /* 2026-10-23 — die eigenen Felder seines Rodzaj tekstu. */
@@ -241,7 +241,7 @@ export function planLatex(points: readonly PlanPoint[], ctx: Ctx): string {
 }
 
 /** Ein Text im Körper — für einen eigenen Artikel oder als Kapitel eines Buches. */
-export function textBody(entry: LibEntry, ctx: Ctx, depth: 0 | 1): string {
+function textBody(entry: LibEntry, ctx: Ctx, depth: 0 | 1): string {
   const d = entry.data;
   const points = planOf(d);
   const plan = points.length === 0 ? '' : `${depth === 0 ? '\\section*' : '\\subsection*'}{${latexEscape(t('scriptorium.sermon.plan'))}}\n${planLatex(points, ctx)}\n\n`;
@@ -387,5 +387,3 @@ export function missingKeys(entry: LibEntry, look: Lookup): string[] {
 /** 2026-11-15 — ein neuer Zustand für einen Druck (Fussnoten zählen über das ganze Dokument). */
 export const newLatexCtx = (look: Lookup, style: 'notes' | 'authorYear' = 'notes'): Ctx => ({ look, state: newCiteState(), works: [], style });
 
-/** 2026-11-15 — ein Zapis als LaTeX (Absätze, Listen, Zitate, Fussnoten). */
-export const markupLatex = (source: string, ctx: Ctx, depth: 0 | 1 = 1): string => blocks(parseMarkup(source), ctx, depth);

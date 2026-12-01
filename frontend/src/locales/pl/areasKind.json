@@ -2,8 +2,7 @@
   "signup": {
     "given": "Imię",
     "surname": "Nazwisko",
-    "phone": "Telefon",
-    "email": "E-mail"
+    "phone": "Telefon"
   },
   "pageSealed": "Ta strona jest zapieczętowana, a ta karta nie ma jej klucza.",
   "pageNoController": "Strona powstała, ale nie podaje jeszcze administratora danych tego obszaru: {error}",

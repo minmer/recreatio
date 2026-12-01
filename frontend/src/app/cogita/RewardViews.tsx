@@ -16,7 +16,7 @@
 
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
-import { fmtDate, fmtNumber, rich, t, useT, type Lang, type T } from '../core/i18n';
+import { fmtDate, fmtNumber, rich, useT, type Lang, type T } from '../core/i18n';
 import { viewPath } from '../routes';
 import { later } from '../ui/later';
 import { motionLevel } from '../ui/motion';
@@ -33,17 +33,9 @@ import './rewards.css';
 
 /* -- Was eine Tafel zeigt --------------------------------------------------------------------------------------------- */
 
-/* Die Namen werden beim Lesen übersetzt (Getter). */
-export const REWARD_PIECES = [
-  { value: 'points' as const, get label() { return t('cogitaViewsRewards.board.piece.points'); } },
-  { value: 'level' as const, get label() { return t('cogitaViewsRewards.board.piece.level'); } },
-  { value: 'streak' as const, get label() { return t('cogitaViewsRewards.board.piece.streak'); } },
-  { value: 'goal' as const, get label() { return t('cogitaViewsRewards.board.piece.goal'); } },
-  { value: 'badges' as const, get label() { return t('cogitaViewsRewards.board.piece.badges'); } },
-  { value: 'feed' as const, get label() { return t('cogitaViewsRewards.board.piece.feed'); } }
-] as const;
-export type RewardPiece = (typeof REWARD_PIECES)[number]['value'];
-export type RewardShape = 'strip' | 'compact' | 'block' | 'full';
+/* Was eine Tafel zeigt (die Häkchen „Co pokazuje“ eines Bausteins: pages/parts/cogita.tsx). */
+type RewardPiece = 'points' | 'level' | 'streak' | 'goal' | 'badges' | 'feed';
+type RewardShape = 'strip' | 'compact' | 'block' | 'full';
 
 /* Zahlen und Tage in der Sprache der Stelle. */
 const num = (n: number, lang: Lang): string => fmtNumber(n, undefined, lang);
@@ -60,7 +52,7 @@ const pointsWord = (n: number, tr: T) => tr('cogitaViewsRewards.board.pointsWord
 
 /* -- Der Stand, live --------------------------------------------------------------------------------------------------- */
 
-export interface Fresh {
+interface Fresh {
   /** Zählt bei jeder neuen Gruppe hoch — Animationen starten neu. */
   readonly seq: number;
   readonly events: readonly RewardEvent[];
@@ -120,7 +112,7 @@ function useExtra(libId: string | null, learner: Learner | null, values: unknown
 }
 
 /** 2026-11-05 (Prompt 17) — was `hold` jetzt sagt: eine Zahl, oder der Wert eines Speichers (nur diese Tafel zeichnet dann neu). */
-export interface HoldSource { readonly get: () => number; readonly subscribe: (f: () => void) => () => void }
+interface HoldSource { readonly get: () => number; readonly subscribe: (f: () => void) => () => void }
 const NO_HOLD: HoldSource = { get: () => 0, subscribe: () => () => undefined };
 function useHeld(hold: number | HoldSource): number {
   const source = typeof hold === 'number' ? NO_HOLD : hold;
@@ -443,7 +435,7 @@ function BadgesPart({ state, fresh, onOpen, RW }: { state: RewardState; fresh: F
 }
 
 /** 2026-11-05 (Prompt 17) — was als Meldung kam, steht auch hier: Ziel, Serie, Stufe, Abzeichen (auch ohne Punkte). */
-export const FEED_KINDS: ReadonlySet<RewardEvent['kind']> = new Set(['level', 'badge', 'goal', 'streak']);
+const FEED_KINDS: ReadonlySet<RewardEvent['kind']> = new Set(['level', 'badge', 'goal', 'streak']);
 
 function FeedPart({ state, n }: { state: RewardState; n: number }) {
   const t = useT();
@@ -509,7 +501,7 @@ function toastsOf(fresh: Fresh, state: RewardState, MW: MotionWords, RW: RewardW
   return out;
 }
 
-export function RewardBoard({ learner, rules, keys, rename, hidden, shape, live = true, onBadges, inline, hold = 0 }: {
+export function RewardBoard({ learner, rules, keys, rename, hidden, shape, live = true, hold = 0 }: {
   learner: Learner | null;
   rules: RewardRules;
   keys?: ReadonlySet<string>;
@@ -518,10 +510,6 @@ export function RewardBoard({ learner, rules, keys, rename, hidden, shape, live 
   shape: RewardShape;
   /** Mit Konto oder Platz: alle 30 s holen, was andere Geräte sandten. */
   live?: boolean;
-  /** 2026-11-05 (Prompt 17) — „Odznaki i poziomy" öffnen; fehlt es: im Arbeitsbereich die Adresse in der Nauka, sonst hier darunter. */
-  onBadges?: () => void;
-  /** Die Seite der Abzeichen hier darunter (wo es keine Adresse dafür gibt — eine Seite, ein Link); fehlt es: „Odznaki i poziomy" dieses Lernenden. */
-  inline?: (close: () => void) => ReactNode;
   /** 2026-11-05 (Prompt 17) — so viele Punkte sind noch unterwegs (die Karte spielt ab): der Zähler steht so viel tiefer. Eine Zahl oder ein Speicher (`worldPlay.ts` `holdStore`). */
   hold?: number | HoldSource;
 }) {
@@ -539,7 +527,7 @@ export function RewardBoard({ learner, rules, keys, rename, hidden, shape, live 
   const inWorkspace = cg !== null && cg.me !== null && typeof window !== 'undefined' && window.location.hash.startsWith('#/workspace');
   /* 2026-11-05 (Prompt 17) — ohne eigene Seite: „Odznaki i poziomy" desselben Lernenden hier darunter (die Daten der Karte mit). */
   const extra = useExtra(cg?.lib.libraryId ?? null, learner, learner?.progress.values);
-  const inlineNow = inline ?? (learner === null ? undefined : (close: () => void) => (
+  const inlineNow = (learner === null ? undefined : (close: () => void) => (
     <div className="cg-rw-inline-page" data-rw-inline-page="">
       <div className="cg-row-between">
         <strong>{MW.openBadges}</strong>
@@ -550,7 +538,7 @@ export function RewardBoard({ learner, rules, keys, rename, hidden, shape, live 
         onAwards={(add) => { void learner.keepAwards(add).catch(() => undefined); }} />
     </div>
   ));
-  const openBadges = onBadges ?? (inWorkspace ? () => { window.location.hash = viewPath('learn', cg.lib.libraryId, 'nagrody', 'odznaki'); } : inlineNow !== undefined ? () => setOpen(true) : undefined);
+  const openBadges = (inWorkspace ? () => { window.location.hash = viewPath('learn', cg.lib.libraryId, 'nagrody', 'odznaki'); } : inlineNow !== undefined ? () => setOpen(true) : undefined);
   /*
     2026-11-05 (Prompt 17) — DIE PUNKTE DER EBEN GEGEBENEN ANTWORT fliegen von ihr zum Zähler: solange sie fliegen, steht er
     noch auf dem alten Stand, dann zählt er hoch. Nur, wenn die Antwort eben war und der Zähler zu sehen ist.

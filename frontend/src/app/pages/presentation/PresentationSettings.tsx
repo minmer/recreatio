@@ -18,7 +18,7 @@ import { ColorField, ThemeEditor } from '../slides/SlideSettings';
 import { LayerEditor } from '../slides/LayerEditor';
 import { pieceLabelOf } from './PagePresentation';
 import {
-  ALIGNS, ARRIVALS, ARRIVAL_LABEL, type Align, DEPTH, EASES, EASE_LABEL, FONT_LABEL, FONT_PAIRS, FORMATS, FORMAT_LABEL, framesJson, MASK, type Mask,
+  ALIGNS, ARRIVALS, ARRIVAL_LABEL, type Align, DEPTH, durationOf, EASES, EASE_LABEL, FONT_LABEL, FONT_PAIRS, FORMATS, FORMAT_LABEL, framesJson, MASK, type Mask,
   MASK_SHAPES, MEDIA, type Media, NAVS, NAV_LABEL, ORIGINS, ORIGIN_LABEL, type Piece, type Place, PROGRESS, readCrop, readFrames, SCENE_CHANGES,
   SCENE_CHANGE_LABEL, SKINS, SKIN_LABEL, type Scene, type Show, TEXT_TYPES, TEXT_TYPE_LABEL, THREADS, THREAD_LABEL, WORDS, placeFor, readPiece
 } from './presentation';
@@ -112,7 +112,7 @@ export function ShowSettings({ look, show, path, theme, busy, onLook, onShow }: 
           </label>
           {night !== null && look.theme !== null && (
             <div className="se-colors">
-              {(['accent', 'ink', 'ground', 'muted'] as const).map((key) => (
+              {COLOR_KEYS.map((key) => (
                 <ColorField key={key} label={t('pagePresentation.settings.nightColor', { name: COLOR_LABEL[key] })} value={night[key]} busy={busy}
                   onChange={(v) => onLook({ ...look, theme: { ...look.theme!, night: { ...night, [key]: v } } })} />
               ))}
@@ -167,7 +167,8 @@ export function SceneSettings({ scene, show, first, next, path, theme, need, bus
         <select value={scene.change} disabled={busy}
           onChange={(e) => {
             const change = e.target.value as Scene['change'];
-            const duration = scene.duration === (scene.change === 'fly' ? 1700 : 700) ? (change === 'fly' ? 1700 : 700) : scene.duration;
+            /* Wer die Dauer nie angefasst hat, bekommt die des neuen Wechsels (auch die längere der Fahrt). */
+            const duration = scene.duration === durationOf(scene.change) ? durationOf(change) : scene.duration;
             onChange({ ...scene, change, duration });
           }}>
           {SCENE_CHANGES.map((one) => <option key={one} value={one}>{SCENE_CHANGE_LABEL[one]}</option>)}

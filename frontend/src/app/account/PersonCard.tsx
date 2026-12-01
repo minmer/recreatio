@@ -265,4 +265,3 @@ function ValueRow({ field, value, releases, areas, ring, busy, onAct, onSaid, ro
   );
 }
 
-export default PersonCard;

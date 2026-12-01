@@ -143,6 +143,7 @@
     "outlineHint": "The structure also shows what lies beneath the entries — in “Selection” add the step “Follow the structure” (along fields the kind marks as a structure link) or “Follow a reference”.",
     "aboveStep": "Above each step",
     "nothing": "— nothing —",
+    "nothingShown": "(nothing)",
     "firstShow": "At first",
     "readerChooses": "as the reader chooses (Thomas’s article: text)",
     "orderTree": "argument (tree)",
@@ -471,7 +472,8 @@
     "collapse": "Collapse text",
     "readMore": "Read more",
     "readText": "Read the text",
-    "hideText": "Hide the text"
+    "hideText": "Hide the text",
+    "items": { "one": "{count} item", "other": "{count} items" }
   },
   "cards": {
     "noCard": "The template has no “Card” step.",

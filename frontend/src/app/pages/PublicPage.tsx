@@ -338,7 +338,7 @@ function SealedPage({ onRetry }: { onRetry: () => void }) {
  * einem geteilten Telefon) — mit Namen, Geburtsdatum und Adresse, obwohl
  * gerade niemand gezeigt hatte, wer er ist.
  */
-export function UntilConfirmed({ path, children }: { path: string; children: React.ReactNode }) {
+function UntilConfirmed({ path, children }: { path: string; children: React.ReactNode }) {
   const states = useSeatStates();
   const fresh = freshSeat();
   const hereToken = fresh !== null && fresh.under === path ? fresh.token : null;
@@ -424,4 +424,3 @@ function ShowBody({ path, parts, theme, title, pageId }: {
   );
 }
 
-export default PublicPage;

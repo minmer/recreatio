@@ -13,8 +13,7 @@ import { rawList } from './questionTypes';
 import type { CogitaLibrary } from './store';
 import { EntityPicker } from './ui';
 import { useT } from '../core/i18n';
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+import { isObject } from '../core/jsonKit';
 
 export function AdaptiveEditor({ graph, lib, writes, onChange }: { graph: Graph; lib: CogitaLibrary; writes: boolean; onChange: (g: Graph) => void }) {
   const t = useT();

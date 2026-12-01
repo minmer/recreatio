@@ -66,7 +66,7 @@ export function rulesOf(model: WorkModel, look: WorkLook): WorkRule[] {
 /**
  * Gilt die Regel an dieser Stelle des Weges? `entities`: was an der Stelle vorkommt (für Regeln zu einem Eintrag).
  */
-export function ruleApplies(model: WorkModel, rule: WorkRule, at: Placed, path: WorkPath, entities: ReadonlySet<string>): boolean {
+function ruleApplies(model: WorkModel, rule: WorkRule, at: Placed, path: WorkPath, entities: ReadonlySet<string>): boolean {
   const chain = [at.node, ...ancestors(model, at.node)];
   if (rule.node !== null && !chain.some((n) => n.id === rule.node)) return false;
   if (rule.role !== '' && at.node.role !== rule.role) return false;
@@ -94,11 +94,11 @@ export function sentencesOf(plain: string): string[] {
 /** Wörter oder Wendungen aus dem Parameter („a, b; c"). */
 export const phrasesOf = (param: string): string[] => param.split(/[,;\n]/).map((s) => s.trim()).filter((s) => s !== '');
 
-const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const escapeRegex = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Steht die Wendung als ganzes Wort (Gross/klein egal) im Text? */
 export function hasPhrase(plain: string, phrase: string): boolean {
-  return new RegExp(`(?<![\\p{L}\\p{N}])${escape(phrase)}(?![\\p{L}\\p{N}])`, 'iu').test(plain);
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegex(phrase)}(?![\\p{L}\\p{N}])`, 'iu').test(plain);
 }
 
 /** Die Zahl im Parameter, oder `null`. */

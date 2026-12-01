@@ -14,29 +14,23 @@
 import type { RcPart } from '../../rc/lib/rcRoute';
 
 /** Eine Tatsache, die noch niemand entschieden hat. Wird sichtbar dargestellt. */
-export interface FactNeeded {
+interface FactNeeded {
   readonly missing: string;
 }
 
 /** Ein Absatz, der noch aus dem Quelltext kommen muss. */
-export interface SourceText {
+interface SourceText {
   readonly source: string;
 }
 
 export type Text = string | FactNeeded | SourceText;
 
-export const isFactNeeded = (t: Text): t is FactNeeded =>
-  typeof t === 'object' && 'missing' in t;
-
-export const isSourceText = (t: Text): t is SourceText =>
-  typeof t === 'object' && 'source' in t;
-
-export interface Area {
+interface Area {
   readonly name: string;
   readonly body: Text;
 }
 
-export interface PlaceholderCopy {
+interface PlaceholderCopy {
   readonly title: string;
   readonly body: string;
   readonly preparing: string;
@@ -55,7 +49,7 @@ export interface PlaceholderCopy {
  * `null` heisst: es gibt das Werkzeug, aber es hat keine eigene Adresse — es
  * wird in einer fremden Seite eingesetzt, so wie das Obłożenie hier im Ośrodek.
  */
-export interface ToolCopy {
+interface ToolCopy {
   readonly name: string;
   readonly body: string;
   readonly part: RcPart | null;
@@ -80,9 +74,9 @@ export interface ToolCopy {
  *   `note`   ein Nachklang, klein
  *   `image`  Platz für ein Bild, mit der Zeile darüber
  */
-export type BubbleKind = 'title' | 'body' | 'close' | 'note' | 'image';
+type BubbleKind = 'title' | 'body' | 'close' | 'note' | 'image';
 
-export interface SceneBubble {
+interface SceneBubble {
   readonly kind: BubbleKind;
   /** Absätze bei `body`, Zeilen bei `close` und `image`, ein Satz sonst. */
   readonly lines: readonly string[];
@@ -90,32 +84,16 @@ export interface SceneBubble {
   readonly image?: Text;
 }
 
-export interface Scene {
+interface Scene {
   /** Für Vorleseprogramme — worum es in der Szene geht. */
   readonly label: string;
   readonly bubbles: readonly SceneBubble[];
 }
 
 /** Eine Zahl, die für sich steht. Nur echte Zahlen — keine geschätzten. */
-export interface Fact {
+interface Fact {
   readonly value: string;
   readonly label: string;
-}
-
-/**
- * Ein Schritt des Stufenplans.
- *
- * <b>Der Zustand ist der Punkt.</b> Eine Liste von acht Vorhaben ohne Angabe,
- * was davon läuft, liest sich als Wunschzettel. Mit dem Zustand wird sie zu
- * einer Auskunft: das hier steht schon, das hier wird gerade gebaut, das hier
- * ist Absicht. Nur drei Zustände, und keiner davon heisst „fast fertig".
- */
-export type StepState = 'live' | 'building' | 'planned';
-
-export interface RoadStep {
-  readonly title: string;
-  readonly note: string;
-  readonly state: StepState;
 }
 
 /** Eine Folie der Startseite. */
@@ -129,7 +107,7 @@ export interface Slide {
 }
 
 /** Ein Abschnitt der Sicherheitsseite: eine Frage, eine Antwort. */
-export interface Point {
+interface Point {
   readonly q: string;
   readonly a: string;
 }

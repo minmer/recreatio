@@ -20,12 +20,10 @@ import { fieldsOf, labelOf, type Entity, type FieldDef, type KindDef, type Looku
 import { readSettings, type CogitaLibrary, type WorldRef } from './store';
 import type { DocKind } from './kinds';
 import { crossOf, crossRefsIn, crossText, findWorld, openWorld, readableBases, resolveCross, withWorld, type CrossRef } from './worlds';
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+import { isObject, trimmed as str } from '../core/jsonKit';
 
 /** Ein Verweis in eine andere Baza, wo er im Dokument steht. */
-export interface CrossUse {
+interface CrossUse {
   readonly ref: CrossRef;
   /** „Wpis „Prawa Newtona”, pole „W innych światach”" — für die Hinweise. */
   readonly where: string;
@@ -36,7 +34,7 @@ export interface CrossUse {
 }
 
 /** Was ein Plan an Einträgen und Dokumenten schreibt (die Gestalt von `ImportPlan`). */
-export interface CrossPlan {
+interface CrossPlan {
   readonly kinds: readonly { readonly id: string; readonly def: KindDef }[];
   readonly entities: readonly { readonly id: string; readonly kinds: readonly string[]; readonly data: Readonly<Record<string, unknown>> }[];
   readonly docs: readonly { readonly id: string; readonly kind: DocKind; readonly data: Readonly<Record<string, unknown>> }[];
@@ -93,7 +91,7 @@ export function settingsAfter(lib: Pick<CogitaLibrary, 'settingsEntry'>, plan: P
 }
 
 /** Wie `crossCheck` andere Bazy öffnet — im Browser mit dem Konto (`crossCheckFor`), in der Prüfung aus dem Speicher. */
-export interface WorldOpener {
+interface WorldOpener {
   /** Die Baza unter dieser Kennung — `null`: nicht lesbar. */
   readonly open: (libraryId: string) => Promise<CogitaLibrary | null>;
   /** Eine lesbare Baza, die sich selbst so nennt (ihre Ustawienia "handle"). */
@@ -187,7 +185,7 @@ export function crossCheckFor(me: Me, lib: CogitaLibrary, plan: CrossPlan): Prom
 
 /* -- Löschen: was andere Bazy darauf zeigen lassen ------------------------------------------------------------------- */
 
-export interface IncomingLink {
+interface IncomingLink {
   /** Der Name der anderen Baza. */
   readonly base: string;
   /** Wo dort: ein Eintrag oder ein Dokument. */

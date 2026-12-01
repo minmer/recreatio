@@ -44,11 +44,12 @@ import { linesOf } from './worldmap/wmLines';
 import { worldTags } from './worldmap/wmTags';
 import { RECOMMENDED_LEVELS } from './worldmap/wmRuns';
 import type { Lines, World, WmIssue } from './worldmap/wmTypes';
+import { trimmed as str } from '../core/jsonKit';
 
 export type CheckWeight = 'must' | 'should' | 'info';
 
 /** Ein Ding der Baza in einem Befund: seine Kennung, sein bleibender Name (`@…`, sonst die Kennung) und wie es heisst. */
-export interface CheckRef {
+interface CheckRef {
   readonly id: string;
   readonly name: string;
   readonly label: string;
@@ -85,17 +86,17 @@ export interface WorldCheckReport {
 /* -- Grenzen des Leitfadens ------------------------------------------------------------------------------------------------ */
 
 /** Höchstens so viele Wörter auf einer Folie (1.5: „usually 1–4 sentences, never more than about 130 words"). */
-export const SLIDE_WORDS = 130;
+const SLIDE_WORDS = 130;
 /** Höchstens so viele Folien und Fragen hintereinander (ausser im Abschluss), der Abschluss 2–4 Fragen (1.5, 1.6). */
-export const SLIDES_IN_ROW = 3;
-export const QUESTIONS_IN_ROW = 2;
-export const CLOSING_MAX = 4;
+const SLIDES_IN_ROW = 3;
+const QUESTIONS_IN_ROW = 2;
+const CLOSING_MAX = 4;
 /** Die richtige Möglichkeit ist die längste in höchstens 3 von 10 Wahlfragen (1.4); erst ab so vielen Fragen beurteilt. */
-export const LONGEST_SHARE = 0.3;
-export const JUDGE_FROM = 4;
+const LONGEST_SHARE = 0.3;
+const JUDGE_FROM = 4;
 /** Name einer Möglichkeit an einer Gabelung, ihr Hinweis (1.6) — dieselben Grenzen wie die Vorschau des Imports. */
-export const FORK_LABEL_MAX = OPTION_LABEL_MAX;
-export const FORK_HINT_MAX = HINT_MAX;
+const FORK_LABEL_MAX = OPTION_LABEL_MAX;
+const FORK_HINT_MAX = HINT_MAX;
 /** Die empfohlenen Stufen jeder Welt (1.3, I7) — dieselben wie für eine neue Baza (`RECOMMENDED_LEVELS`). */
 const STANDARD_LEVELS = RECOMMENDED_LEVELS;
 
@@ -103,7 +104,6 @@ const WEIGHT_ORDER: Readonly<Record<CheckWeight, number>> = { must: 0, should: 1
 
 /* -- Hilfen ------------------------------------------------------------------------------------------------------------------ */
 
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v])
   .map((x) => (typeof x === 'string' ? x : typeof x === 'object' && x !== null && typeof (x as { value?: unknown }).value === 'string' ? (x as { value: string }).value : ''))
   .map((x) => x.trim()).filter((x) => x !== '');
@@ -166,7 +166,7 @@ const readName = (data: Readonly<Record<string, unknown>>, fallback: string): st
 
 /* -- Die Kontrolle ------------------------------------------------------------------------------------------------------------ */
 
-export interface WorldCheckInput {
+interface WorldCheckInput {
   /** Die Karten der Baza (`lib.cards()`): woraus die Karte Türme und ihre Fragen liest. */
   readonly cards: readonly Card[];
 }
@@ -562,6 +562,3 @@ function checkRuns(flow: Flow, path: CheckRef, workOf: WorkOfStep, label: (id: s
   }
 }
 
-/** Die Befunde, die zu einem Eintrag gehören (für die Marke an einem Eintrag): als Ding, als Turm oder als Pfad. */
-export const findingsOf = (report: WorldCheckReport, id: string): WorldFinding[] =>
-  report.findings.filter((f) => f.entity?.id === id || f.tower?.id === id || f.path?.id === id);

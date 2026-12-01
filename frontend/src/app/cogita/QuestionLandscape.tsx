@@ -29,7 +29,7 @@ import { stepFor } from './worldView';
 import { TexText } from '../ui/tex/Tex';
 import './slides.css';
 
-export interface QuestionLandscapeProps {
+interface QuestionLandscapeProps {
   readonly lib: CogitaLibrary;
   readonly cards: readonly Card[];
   /** Wie eine Karte steht (Kenntnis, schon beantwortet) — aus derselben Rechnung wie die Karte der Erzählungen. */
@@ -115,7 +115,7 @@ export function QuestionLandscape({ lib, cards, stand, units, width, compact, me
     const chain = made?.world.chain[i] ?? [];
     const key = (made?.world.top.length ?? 0) <= 1 ? chain[1] ?? chain[0] : chain[0];
     const topIndex = key === undefined ? -1 : tones.indexOf(key);
-    return { id: g.key, label: labelOf(g), steps: s.steps, band: s.band, subject: topIndex < 0 ? -1 : topIndex % 8, glow: s.band === 'ring', share: s.share, todo: W.groupState(s.band), due: s.band === 'due' };
+    return { id: g.key, label: labelOf(g), steps: s.steps, band: s.band, subject: topIndex < 0 ? -1 : topIndex % 8, share: s.share, todo: W.groupState(s.band), due: s.band === 'due' };
   }), [groups, stands, made, tones]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [chosen, setChosen] = useState<number | null>(null);

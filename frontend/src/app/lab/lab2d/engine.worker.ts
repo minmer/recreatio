@@ -33,7 +33,7 @@ import type { BubbleView, ChartSample, HostMessage, HostStats, WorkerMessage } f
 import { allocFrame, buildFrame, frameFits, frameFitsLayers, frameFromLayers, frameTransfer, type FrameBuffers, type Overlay } from './render/frame';
 import type { Layers } from './render/layers';
 import { LabRenderer, type Walls } from './render/glRenderer';
-import { fitView, type View } from './render/view';
+import { fitView, type View } from '../labViewBox';
 
 const scope = self as unknown as {
   postMessage(message: WorkerMessage, options?: StructuredSerializeOptions): void;

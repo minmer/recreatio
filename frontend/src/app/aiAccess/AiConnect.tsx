@@ -19,11 +19,12 @@ import { libraryKindOf, loadLibraries, openLibraries, type LibraryKind } from '.
 import { viewPath } from '../routes';
 import { Unlock } from '../shell/Unlock';
 import { Loading } from '../ui/Loading';
-import { appLang, localeOf, rich, t as tApp, useT } from '../core/i18n';
+import { rich, useT } from '../core/i18n';
 import {
   aiSecretOf, approveConnect, createAiAccess, denyConnect, loadAiAccess, loadConnectRequest,
   type AiAccessRow, type ConnectRequest
 } from './aiAccess';
+import { day, ManageLink, said } from './aiView';
 
 /* Der Name eines Teils: `aiAccess.part.<kind>`. */
 
@@ -33,9 +34,6 @@ interface AreaLinks {
   /** Die Behälter des Bereichs (für die Namen und für einen neuen Link). */
   readonly containers: readonly { readonly libraryId: string; readonly kind: LibraryKind; readonly name: string }[];
 }
-
-const said = (e: unknown): string => (e instanceof WorkspaceError || e instanceof Error) && e.message !== '' ? e.message : tApp('common.failed');
-const day = (iso: string): string => new Date(iso).toLocaleDateString(localeOf(appLang()), { day: 'numeric', month: 'short', year: 'numeric' });
 
 export function AiConnect({ grantId, who }: { grantId: string | null; who: Who }) {
   const t = useT();
@@ -156,7 +154,7 @@ export function AiConnect({ grantId, who }: { grantId: string | null; who: Who }
       </p>
       <p className="wk-note">{t('aiAccess.connect.note')}</p>
       {/* 0138 — die Verbindung bekommt später weitere Bereiche, ohne neue Anmeldung. */}
-      <p className="wk-hint">{t('aiAccess.connectLater')} <a href={viewPath('account', 'dostep-ai')}>{t('aiAccess.manage')}</a></p>
+      <ManageLink hint={t('aiAccess.connectLater')} manage={t('aiAccess.manage')} />
 
       {ring === undefined ? (
         <Loading lines={2} />

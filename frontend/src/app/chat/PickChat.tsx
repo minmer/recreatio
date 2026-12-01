@@ -66,4 +66,3 @@ export function PickChat({ value, busy, onPick }: {
   );
 }
 
-export default PickChat;

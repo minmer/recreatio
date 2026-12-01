@@ -8,7 +8,7 @@
 import { TexText } from '../ui/tex/Tex';
 import { clipTex } from './texClip';
 
-export interface FogNode {
+interface FogNode {
   readonly id: string;
   readonly label: string;
   readonly state: string;

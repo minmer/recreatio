@@ -11,13 +11,13 @@
 
 import type { GpuCtx, Resource } from './kernel';
 import { COARSE_CELLS, MAX_LEVELS, TAIL_SH } from './ksolver';
-import { C, CGS_STRIDE } from './slots';
+import { C } from './slots';
 
 /* xp: x nach dem Vorglätten — getrennt von x, weil das Nachglätten einer Kachel x schreibt, während die Nachbarkacheln im selben Aufruf ihren Rand lesen. */
 const F_FIELDS = ['ax', 'ay', 'dH', 'dDx', 'dDy', 'diag', 'inv', 'x', 'xp', 'b', 'gx', 'gy', 'gDx', 'gDy', 'eDx', 'eDy', 'area', 'ox', 'oy'] as const;
 type FField = (typeof F_FIELDS)[number];
 
-export interface LevelPlan {
+interface LevelPlan {
   readonly nx: number;
   readonly ny: number;
   readonly stride: number;
@@ -94,7 +94,7 @@ function levelWords(L: LevelPlan | null, lv: number, out: Uint32Array, o: number
 }
 
 /** Die Einstellungen eines Lösers: Toleranz und die Plätze seiner Kennzahlen in `cnt`. */
-export interface SolveKind {
+interface SolveKind {
   readonly tol: number;
   readonly it: number;
   readonly cap: number;
@@ -108,7 +108,7 @@ export const SOLVE_DIFF: SolveKind = { tol: 1e-5, it: C.IT_D, cap: C.CAP_D, res:
 /** Die Lösungen der mitbewegten Masse eines Körpers (wie bodies.probe: 1e-4). */
 export const SOLVE_PROBE: SolveKind = { tol: 1e-4, it: C.IT_P, cap: C.CAP_P, res: C.RES_P };
 
-export interface SolverBuffers {
+interface SolverBuffers {
   readonly params: GPUBuffer;
   readonly mgF: GPUBuffer;
   readonly mgU: GPUBuffer;
@@ -122,7 +122,7 @@ export interface SolverBuffers {
 }
 
 /** Höchstzahl der Iterationen eines Laufs (Uniform-Plätze). */
-export const MAX_ITER = 200;
+const MAX_ITER = 200;
 const SLOT = 256;
 
 export class GpuSolver {
@@ -301,5 +301,3 @@ export class GpuSolver {
   }
 }
 
-/** Grösse des Puffers der CG-Skalare (Wörter). */
-export const CGS_WORDS = CGS_STRIDE;

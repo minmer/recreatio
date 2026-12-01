@@ -10,8 +10,6 @@
 import { appLang, tOr, type Lang } from '../../core/i18n';
 import type EN from '../../../locales/en/lab2d.json';
 
-export type { Lang };
-
 /** Die Schlüssel der Texte des Labors (ohne `lab2d.` davor); `t(\`lab2d.${key}\`)`. */
 export type TextKey = Exclude<keyof typeof EN, 'ai' | 'simpl' | 'solid' | 'liquid' | 'species' | 'vapour' | 'solute' | 'soluteShort'>;
 

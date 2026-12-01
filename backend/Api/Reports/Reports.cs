@@ -112,8 +112,13 @@ public static partial class Reports
     {
         var now = DateTimeOffset.UtcNow;
         var key = $"{bucket}:{ctx.Connection.RemoteIpAddress}";
-        foreach (var stale in Recent.Where(p => p.Value.Count == 0 || p.Value[^1] < now.AddHours(-1)).Select(p => p.Key).ToList())
-            Recent.TryRemove(stale, out _);
+        /* Unter der Sperre der Liste gelesen: ein gleichzeitiges RemoveAll liesse sonst [^1] ins Leere greifen. */
+        foreach (var (stale, list) in Recent)
+        {
+            bool old;
+            lock (list) old = list.Count == 0 || list[^1] < now.AddHours(-1);
+            if (old) Recent.TryRemove(stale, out _);
+        }
 
         var times = Recent.GetOrAdd(key, _ => []);
         lock (times)

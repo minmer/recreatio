@@ -30,9 +30,8 @@ import type { Graph, GraphEdge, GraphNode } from './graph';
 import { choicesOf, rawList } from './questionTypes';
 import { readingTags } from './reading/readingSpec';
 import { t as tr } from '../core/i18n';
+import { isObject, trimmed as str } from '../core/jsonKit';
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const refs = (v: unknown): string[] => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]).map((x) => (isObject(x) ? str(x.value) : str(x))).filter((x) => x !== '').slice(0, 12);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const share = (v: unknown, fallback: number | null): number | null => { const n = num(v); return n === null ? fallback : Math.max(0, Math.min(1, n > 1 ? n / 100 : n)); };
@@ -43,7 +42,7 @@ export const isAnswerExit = (exit: string): boolean =>
 /** Ausgänge, die nur die Nachhilfe nimmt (nie der Hauptweg). */
 export const isRemedialExit = (exit: string): boolean => exit === 'partial' || exit === 'rightOnRetry' || exit === 'retry' || exit.startsWith('wrong:') || exit.startsWith('retry:');
 
-export interface Remediation {
+interface Remediation {
   readonly show: readonly string[];
   readonly byTag: Readonly<Record<string, readonly string[]>>;
   readonly check: string | null;
@@ -51,7 +50,7 @@ export interface Remediation {
   readonly max: number | null;
 }
 
-export interface AdaptiveConfig {
+interface AdaptiveConfig {
   /** Ab diesem Anteil „richtig" (0–1). */
   readonly rightAt: number;
   /** Ab diesem Anteil „teilweise" — `null`: kein Ausgang „partial". */
@@ -121,14 +120,14 @@ export function declareExits(graph: Graph): Graph {
 /* -- Kurzformen aufklappen ---------------------------------------------------------------------------------------- */
 
 /** Was ein aufgeklappter Schritt „question" über seinen zweiten Versuch weiss. */
-export interface RetryPlan {
+interface RetryPlan {
   /** Wohin es nach einer falschen Antwort geht, solange Versuche übrig sind (ohne Folien: die Frage selbst). */
   readonly to: string;
   readonly byTag: Readonly<Record<string, string>>;
   readonly max: number;
 }
 
-export const retryPlanOf = (node: Pick<GraphNode, 'id' | 'config'>): RetryPlan | null => {
+const retryPlanOf = (node: Pick<GraphNode, 'id' | 'config'>): RetryPlan | null => {
   const c = node.config._retry;
   if (isObject(c) && typeof c.to === 'string') return { to: c.to, byTag: isObject(c.byTag) ? (c.byTag as Record<string, string>) : {}, max: num(c.max) ?? 1 };
   const a = adaptiveOf(node.config);
@@ -216,7 +215,7 @@ export function expandAdaptive(graph: Graph): Graph {
 
 /* -- Was eine Antwort sagt ---------------------------------------------------------------------------------------- */
 
-export interface AnswerSignals {
+interface AnswerSignals {
   /** Fehler-Tags der falschen Teile (je Teil einer, in der Folge der Teile, ohne doppelte). */
   readonly tags: readonly string[];
   /** Die gewählten Möglichkeiten (one, many) in der Zählung von „options" (ohne leere). */
@@ -310,7 +309,7 @@ export function decideAnswer(node: Pick<GraphNode, 'id' | 'config'>, input: Answ
 
 /* -- Prüfen und beschreiben --------------------------------------------------------------------------------------- */
 
-export interface AdaptiveCheckContext {
+interface AdaptiveCheckContext {
   /** Die Fehler-Tags der Frage (`null`: die Frage ist unbekannt). */
   readonly tagsOf: (question: string) => readonly string[] | null;
   /** Die Themen einer Frage („about"). */
@@ -319,7 +318,7 @@ export interface AdaptiveCheckContext {
   readonly linksOf: (entry: string) => readonly string[];
 }
 
-export interface AdaptiveProblem {
+interface AdaptiveProblem {
   readonly key: 'tagNoEdge' | 'edgeNoTag' | 'noExit' | 'retryMax' | 'offTopic' | 'repeatsMain';
   readonly step: string;
   readonly params: Readonly<Record<string, string | number>>;
@@ -351,13 +350,13 @@ export function adaptiveProblems(authored: Graph, expanded: Graph, ctx: Adaptive
     }
     const max = Math.max(a.retry?.max ?? 0, a.onWrong?.then === 'retry' ? (a.onWrong.max ?? a.retry?.max ?? 1) : 0);
     if (max > 2) out.push({ key: 'retryMax', step: q.id, params: { max } });
-    for (const s of new Set([...(a.retry?.after ?? []), ...(a.onWrong?.show ?? []), ...Object.values(a.onWrong?.byTag ?? {}).flat()])) {
+    const slides = new Set([...(a.retry?.after ?? []), ...(a.onWrong?.show ?? []), ...Object.values(a.onWrong?.byTag ?? {}).flat()]);
+    for (const s of slides) {
       if (mainSlides.has(s)) out.push({ key: 'repeatsMain', step: q.id, params: { slide: s } });
     }
     const topics = of === '' ? [] : ctx.topicsOf(of);
     if (topics.length > 0) {
-      const slides = [...(a.retry?.after ?? []), ...(a.onWrong?.show ?? []), ...Object.values(a.onWrong?.byTag ?? {}).flat()];
-      for (const s of new Set(slides)) {
+      for (const s of slides) {
         const links = new Set([s, ...ctx.linksOf(s)]);
         if (!topics.some((x) => links.has(x))) out.push({ key: 'offTopic', step: q.id, params: { slide: s } });
       }
@@ -415,7 +414,7 @@ export function remedialSteps(graph: Graph, start?: string | null): Set<string> 
 }
 
 /** Je Frage, was sie verzweigt — für die Vorschau des Imports (Wörter macht der Aufrufer). */
-export interface BranchSummary {
+interface BranchSummary {
   readonly step: string;
   readonly tags: readonly string[];
   readonly partial: number | null;
@@ -446,7 +445,7 @@ export function branchSummaries(authored: Graph): BranchSummary[] {
 /* -- Für Autoren: was die Wege taten (nur zusammengezählt) ---------------------------------------------------------- */
 
 /** Was eine gespeicherte Antwort über ihren Weg trägt (`learn.ts` AnswerRecord). */
-export interface BranchMark {
+interface BranchMark {
   readonly at: number;
   readonly correctness: number;
   readonly via?: string;
@@ -455,7 +454,7 @@ export interface BranchMark {
   readonly tags?: readonly string[];
 }
 
-export interface BranchStat {
+interface BranchStat {
   readonly flow: string;
   readonly step: string;
   readonly exit: string;
@@ -495,7 +494,7 @@ export function branchInsight(learners: readonly (readonly BranchMark[])[]): { r
 /* -- Wörter und Zusammenhang der Prüfung (Editor und Import) --------------------------------------------------------- */
 
 /** Alle Verweise in den Feldern eines Eintrags (Kennungen und `@name`) — für „ist die Folie beim Thema der Frage?". */
-export function linksIn(data: Readonly<Record<string, unknown>> | null | undefined): string[] {
+function linksIn(data: Readonly<Record<string, unknown>> | null | undefined): string[] {
   const out = new Set<string>();
   const walk = (v: unknown, depth: number) => {
     if (depth > 4) return;

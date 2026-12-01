@@ -278,7 +278,7 @@ public static class AreaEvent
     /// Der Fingerabdruck einer Karte: was der Betreiber gesehen hat, als er sie freigab. Ändert
     /// sich etwas davon, ist die Freigabe dahin.
     /// </summary>
-    private static async Task<byte[]> PrintAsync(SqlConnection connection, Card c, CancellationToken ct, SqlTransaction? tx = null)
+    private static async Task<byte[]> PrintAsync(SqlConnection connection, Card c, CancellationToken ct)
     {
         var text = new StringBuilder();
         text.Append(c.AreaName).Append('\n').Append(c.Organiser).Append('\n').Append(c.Path).Append('\n')
@@ -290,7 +290,7 @@ public static class AreaEvent
         {
             await using var cmd = new SqlCommand(
                 "SELECT field, epoch, sealed_blob FROM app.calendar_field WHERE item_id = @item AND field IN (N'title', N'location') ORDER BY field;",
-                connection, tx);
+                connection);
             cmd.Parameters.AddWithValue("@item", c.Item.Value);
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
@@ -299,12 +299,12 @@ public static class AreaEvent
         return SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString()));
     }
 
-    private static async Task<bool> IsCatalogueAsync(SqlConnection connection, Guid module, CancellationToken ct, SqlTransaction? tx = null)
+    private static async Task<bool> IsCatalogueAsync(SqlConnection connection, Guid module, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
             SELECT TOP 1 1 FROM app.slug_part p JOIN app.slug s ON s.id = p.slug_id
             WHERE p.module_id = @module AND (s.path = @catalogue OR s.path LIKE @below);
-            """, connection, tx);
+            """, connection);
         cmd.Parameters.AddWithValue("@module", module);
         cmd.Parameters.AddWithValue("@catalogue", CataloguePath);
         cmd.Parameters.AddWithValue("@below", CataloguePath + "/%");
@@ -437,10 +437,10 @@ public static class AreaEvent
 
     /* -- In fremden Listen ---------------------------------------------------------- */
 
-    private static async Task<bool> TendsAsync(SqlConnection connection, Guid account, Guid module, CancellationToken ct, SqlTransaction? tx = null)
+    private static async Task<bool> TendsAsync(SqlConnection connection, Guid account, Guid module, CancellationToken ct)
     {
         Guid? area;
-        await using (var cmd = new SqlCommand("SELECT area_id FROM app.module WHERE id = @id;", connection, tx))
+        await using (var cmd = new SqlCommand("SELECT area_id FROM app.module WHERE id = @id;", connection))
         {
             cmd.Parameters.AddWithValue("@id", module);
             area = await cmd.ExecuteScalarAsync(ct) as Guid?;
@@ -453,7 +453,7 @@ public static class AreaEvent
         await using var check = new SqlCommand($"""
             SELECT TOP 1 1 FROM app.slug_part p JOIN app.slug s ON s.id = p.slug_id
             WHERE p.module_id = @id AND s.claimed_by_role_id IN ({names});
-            """, connection, tx);
+            """, connection);
         check.Parameters.AddWithValue("@id", module);
         for (var i = 0; i < mine.Count; i++) check.Parameters.AddWithValue($"@r{i}", mine[i].Id);
         return await check.ExecuteScalarAsync(ct) is not null;
@@ -496,7 +496,7 @@ public static class AreaEvent
     /// oder die Adresse ihrer Seite). Wer die Liste selbst pflegt, nimmt gleich an — ausser im
     /// Katalog, dort entscheidet immer der Betreiber.
     /// </summary>
-    private static async Task AskAsync(HttpContext ctx, Db db, IConfiguration config, Guid id, AskRequest body)
+    private static async Task AskAsync(HttpContext ctx, Db db, Guid id, AskRequest body)
     {
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }

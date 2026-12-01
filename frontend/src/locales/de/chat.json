@@ -432,7 +432,8 @@
     "createCollect": "Thema anlegen und sammeln",
     "orExisting": "Oder in ein bestehendes Thema:",
     "toTopic": "In das Thema:",
-    "none": "Ohne Thema"
+    "none": "Ohne Thema",
+    "untitled": "Thema"
   },
   "taskState": {
     "overdue": "überfällig",
@@ -447,7 +448,8 @@
     "empty": "Aus diesem Chat ist noch nichts entstanden. Wähle im Menü einer Nachricht „Aufgabe erstellen“ oder „Zum Kalender hinzufügen“.",
     "task": "Aufgabe: {title}",
     "item": "Termin: {title}",
-    "cancelled": "abgesagt"
+    "cancelled": "abgesagt",
+    "untitled": "Termin"
   },
   "you": "Du",
   "log": {

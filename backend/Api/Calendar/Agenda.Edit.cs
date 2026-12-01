@@ -35,7 +35,7 @@ public static partial class Agenda
 
         if (!Guid.TryParse(body.OwnerRoleId, out var owner) || !Guid.TryParse(body.VisibilityAreaId, out var visibility))
         {
-            error = "Nieczytelna kennung."; return null;
+            error = "Nieczytelny identyfikator."; return null;
         }
 
         if (!DateOnly.TryParse(body.Date, out var day) || !TimeOnly.TryParse(body.Time, out var hour))
@@ -43,22 +43,7 @@ public static partial class Agenda
             error = "Nie ma takiej daty albo godziny."; return null;
         }
 
-        var fields = new List<(string, Guid, int, byte[])>();
-        foreach (var one in body.Fields ?? [])
-        {
-            var name = (one.Field ?? string.Empty).Trim().ToLowerInvariant();
-            if (!SealableFields.Contains(name)) { error = "Zapieczętować można tytuł, miejsce, notatkę albo link."; return null; }
-            if (!Guid.TryParse(one.AreaId, out var area) || one.Epoch < 1) { error = "Nieczytelny obszar albo epoka pola."; return null; }
-
-            byte[] blob;
-            try { blob = Base64Url.Decode(one.Sealed ?? string.Empty); }
-            catch (FormatException) { error = "Nieczytelna zapieczętowana treść."; return null; }
-            if (blob.Length == 0) { error = "Puste pole nie jest zapieczętowane."; return null; }
-
-            fields.Add((name, area, one.Epoch, blob));
-        }
-
-        if (fields.Select(f => f.Item1).Distinct().Count() != fields.Count) { error = "To samo pole dwa razy."; return null; }
+        if (!Calendar.ParseSealedFields(body.Fields, out var fields, out error)) return null;
 
         return new Parsed(kind, status, repeat, owner, visibility, day, hour, fields);
     }

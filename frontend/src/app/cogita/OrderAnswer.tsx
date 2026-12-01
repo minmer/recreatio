@@ -20,7 +20,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 
 import { orderMarks, type OrderMark } from './check';
-import { BuildPreview } from './BuildAnswer';
+import { BuildPreview, zoomOf } from './BuildAnswer';
 import { TexText } from '../ui/tex/Tex';
 import { useT } from '../core/i18n';
 
@@ -77,15 +77,6 @@ function edgeOf(scroller: Element, y: number): number {
  * FLIP: wo die Stücke vorher standen (`before`), dorthin werden sie verschoben — und gleiten dann an ihren neuen Platz.
  * Ohne `before` (das erste Zeichnen) geschieht nichts.
  */
-/**
- * 2026-11-14 (Eigentümer: „das Ziehen ist verschoben“) — in einem Teil mit CSS-`zoom` (das Vollbild der Weltkarte) messen Zeiger und
- * `getBoundingClientRect` in Bildschirm-Pixeln, `translateY` aber in den Pixeln des Elements: geteilt durch seinen Zoom.
- */
-function zoomOf(el: Element | null): number {
-  const z = (el as (Element & { currentCSSZoom?: number }) | null)?.currentCSSZoom;
-  return typeof z === 'number' && z > 0 ? z : 1;
-}
-
 function flip(list: HTMLElement | null, before: ReadonlyMap<number, number> | null) {
   if (list === null || before === null) return;
   const items = [...list.querySelectorAll<HTMLElement>('[data-order-id]')];

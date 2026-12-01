@@ -5,8 +5,8 @@
 import { useState } from 'react';
 
 import type { AreaRow } from '../areas/area';
-import { fromLocal, groupName, localDate, localTime } from '../areas/WhoSees';
-import { longDate, sameDay } from '../core/dayMath';
+import { fromLocal, groupName, localTime } from '../areas/WhoSees';
+import { longDate, sameDay, keyOf } from '../core/dayMath';
 import type { Me } from '../core/me';
 import { WorkspaceError } from '../core/session';
 import { Modal } from '../ui/Modal';
@@ -96,17 +96,17 @@ export function ProgramOf({ itemId, start, end, events, parentId, onQuickAdd, on
   /* Ein anderer Beginn nimmt das Ende mit — die Dauer bleibt. */
   const moveStart = (time: string) => {
     if (draft === null) return;
-    const was = fromLocal(localDate(start), draft.time).getTime();
-    const length = fromLocal(localDate(start), draft.until).getTime() - was;
-    const now = fromLocal(localDate(start), time);
+    const was = fromLocal(keyOf(start), draft.time).getTime();
+    const length = fromLocal(keyOf(start), draft.until).getTime() - was;
+    const now = fromLocal(keyOf(start), time);
     setDraft({ ...draft, time, until: time === '' || length <= 0 ? draft.until : localTime(new Date(now.getTime() + length)) });
   };
   const draftMinutes = draft === null || draft.time === '' || draft.until === '' ? 0
-    : Math.round((fromLocal(localDate(start), draft.until).getTime() - fromLocal(localDate(start), draft.time).getTime()) / 60_000);
+    : Math.round((fromLocal(keyOf(start), draft.until).getTime() - fromLocal(keyOf(start), draft.time).getTime()) / 60_000);
 
   const addPart = () => {
     if (draft === null || onQuickAdd === undefined || draft.title.trim() === '' || draftMinutes <= 0) return;
-    const at = fromLocal(localDate(start), draft.time);
+    const at = fromLocal(keyOf(start), draft.time);
     const minutes = draftMinutes;
     setAdding(true);
     setAddFailed(null);

@@ -217,7 +217,7 @@ export function AccessLinks({ ring, self, areas, focusAreaId, busy, onAct }: {
 }
 
 /** Was ein neuer Link gibt (0091): Rollen — und vielleicht eine neue, die erst beim Absenden entsteht. */
-export interface NewLinkWhat {
+interface NewLinkWhat {
   label: string;
   roles: { roleId: string; lead: boolean }[];
   draft: { role: NewRoleDraft; lead: boolean } | null;
@@ -547,4 +547,3 @@ export function LinkShare({ url }: { url: string }) {
   );
 }
 
-export default AccessLinks;

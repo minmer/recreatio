@@ -31,15 +31,15 @@ import { createContext, useContext } from 'react';
 import { gate } from '../cogita/logic';
 import { sha256, toBase64Url } from '../core/crypto';
 import type { SeatView } from '../seats/seatContext';
-import { texts } from '../core/i18n';
+import { t, texts } from '../core/i18n';
 
 /* -- Das Modell ------------------------------------------------------------------ */
 
 export const INPUT_KINDS = ['chosen', 'link', 'loggedIn', 'registered', 'confirmed', 'answer', 'mark', 'date'] as const;
 export const GATE_KINDS = ['and', 'or', 'not'] as const;
 
-export type InputKind = (typeof INPUT_KINDS)[number];
-export type GateKind = (typeof GATE_KINDS)[number];
+type InputKind = (typeof INPUT_KINDS)[number];
+type GateKind = (typeof GATE_KINDS)[number];
 export type PageNodeKind = InputKind | GateKind | 'part' | 'step';
 
 export const PAGE_NODE_LABEL: Readonly<Record<PageNodeKind, string>> = texts({
@@ -262,7 +262,7 @@ export async function factsOfSeat(
 
 /* -- Die EINE Auswertung ----------------------------------------------------------- */
 
-export type StepStatus = 'done' | 'todo' | 'overdue';
+type StepStatus = 'done' | 'todo' | 'overdue';
 
 export interface PageStep {
   readonly nodeId: string;
@@ -276,7 +276,7 @@ export interface PageStep {
   readonly ownMark: { readonly formId: string; readonly stepId: string } | null;
 }
 
-export interface PageOutcome {
+interface PageOutcome {
   /** Bausteine, die nicht zu sehen sind. */
   readonly hidden: ReadonlySet<string>;
 
@@ -393,7 +393,7 @@ export function evaluatePage(
 
     steps.push({
       nodeId: node.id,
-      label: (node.label ?? '').trim() || 'Krok',
+      label: (node.label ?? '').trim() || t('pages.logic.node.step'),
       help: (node.help ?? '').trim() || null,
       dueAt: due === null ? null : due.toISOString(),
       goto: node.goto ?? null,
@@ -411,7 +411,7 @@ export function evaluatePage(
 
 /* -- Auf der Seite ---------------------------------------------------------------- */
 
-export interface PageLogicState {
+interface PageLogicState {
   readonly logic: PageLogic;
   readonly outcome: PageOutcome;
 }

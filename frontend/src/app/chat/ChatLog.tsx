@@ -328,10 +328,7 @@ export function ChatLog({ endpoint, items, features, matches, rules, on, more, o
     const row = el?.querySelector<HTMLElement>(`#message-${CSS.escape(id)}`);
     if (el == null || row == null) { say(t('chat.log.earlierMessage')); return; }
     el.scrollTo({ top: row.offsetTop - el.clientHeight / 2 + row.offsetHeight / 2, behavior: 'smooth' });
-    row.classList.remove('is-flash');
-    void row.offsetWidth;
-    row.classList.add('is-flash');
-    window.setTimeout(() => row.classList.remove('is-flash'), 1700);
+    flashRow(row);
   };
 
   const copy = async (text: string) => {

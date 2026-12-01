@@ -37,7 +37,7 @@ import type { PartKind, ViewConfig } from './workspaceViews';
 import { Loading } from '../ui/Loading';
 import { LearnPart } from '../cogita/LearnPart';
 
-export interface PartProps {
+interface PartProps {
   readonly mode: string;
   readonly scope: ReadonlySet<string> | null;
   readonly view: ViewConfig;

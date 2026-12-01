@@ -9,8 +9,6 @@ import { appLang, tOr, type Lang } from '../../core/i18n';
 import type EN from '../../../locales/en/labParticles.json';
 import type { PhaseId } from './engine/units';
 
-export type { Lang };
-
 /** Die Schlüssel der Texte (ohne `labParticles.` davor); `t(\`labParticles.${key}\`)`. */
 export type TextKey = Exclude<keyof typeof EN, 'ai' | 'species' | 'preset'>;
 

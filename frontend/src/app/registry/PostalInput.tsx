@@ -125,10 +125,11 @@ function PartField({ kind, value, parentHint, onChange }: {
   /* Vorschläge — erst ab zwei Zeichen, und nicht bei jedem Tastendruck. */
   useEffect(() => {
     if (!suggests || draft.trim().length < 2 || draft === value) { setHints([]); return undefined; }
+    let alive = true;
     const timer = window.setTimeout(() => {
-      void suggestParts(kind as PartKind, draft).then((r) => setHints(r.parts)).catch(() => setHints([]));
+      void suggestParts(kind as PartKind, draft).then((r) => { if (alive) setHints(r.parts); }).catch(() => { if (alive) setHints([]); });
     }, 250);
-    return () => window.clearTimeout(timer);
+    return () => { alive = false; window.clearTimeout(timer); };
   }, [draft, kind, suggests, value]);
 
   const options = useMemo(() => [...new Set(hints.map((h) => h.name))].slice(0, 10), [hints]);
@@ -146,4 +147,3 @@ function PartField({ kind, value, parentHint, onChange }: {
   );
 }
 
-export default PostalInput;

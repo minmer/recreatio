@@ -33,11 +33,11 @@ import { OriginTag, useBusy, useCtx } from './ui';
 import { useT } from '../core/i18n';
 
 /** 2026-11-05 (Prompt 17) — das Wort der Seite „Odznaki i poziomy" in der Adresse (`nagrody/odznaki`) — keine Kennung eines Dokuments. */
-export const BADGES_SLUG = 'odznaki';
+const BADGES_SLUG = 'odznaki';
 
 /* -- Welche Regel in der Nauka gilt ----------------------------------------------------------------------------------- */
 
-export interface BaseRewards {
+interface BaseRewards {
   /** Die Nauka zählt Punkte (Motywacja „Punkty i nagrody"). */
   readonly on: boolean;
   /** Welches Dokument gilt — `null`: die eingebaute Regel. */
@@ -46,7 +46,7 @@ export interface BaseRewards {
 }
 
 /** Die Regel der Nauka dieser Baza — dasselbe Objekt, solange sich die Baza nicht ändert (die Tafel merkt sich daran, was neu ist). */
-export function baseRewards(lib: CogitaLibrary): BaseRewards {
+function baseRewards(lib: CogitaLibrary): BaseRewards {
   const settings = lib.settings();
   const { id, rules } = rewardsFor(lib.docs('reward'), null, settings.rewards ?? null);
   return { on: settings.motivation === 'rewards', id, rules };

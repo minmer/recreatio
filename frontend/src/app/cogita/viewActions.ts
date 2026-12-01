@@ -26,7 +26,7 @@ import { BOOK_KINDS, type CogitaLibrary } from './store';
 import { viewToRevision, type ViewDoc } from './views';
 
 /** Was ein Feld (eine Gruppe) über einen neuen Eintrag sagt. */
-export interface HereContext {
+interface HereContext {
   /** 2026-10-23 (Schritt 5) — die Werte der Achsen: der Wert und die Felder, über die man zu ihm gehört (leer: irgendeines). */
   readonly links: readonly { readonly id: string; readonly via: readonly string[] }[];
   readonly fields: Readonly<Record<string, unknown>>;
@@ -53,7 +53,7 @@ export function contextOf(pairs: readonly { readonly grouping: Grouping; readonl
 }
 
 /** Die Art, die ein Widok wählt (seine erste Quelle „Rodzaj") — `null`: keine eindeutige. */
-export function kindOfView(view: ViewDoc): string | null {
+function kindOfView(view: ViewDoc): string | null {
   const first = view.steps.find((s) => s.type === 'source.kind');
   return first !== undefined && typeof first.config.kind === 'string' && first.config.kind !== '' ? first.config.kind : null;
 }
@@ -67,7 +67,7 @@ const storeIn = (lib: CogitaLibrary, libraryId: string | undefined): LibraryStor
  * Feld (`via`), sonst eines, das auf den Rodzaj des Wertes zeigt, sonst eines,
  * das auf jeden zeigt („O czym"); ein Feld für mehrere nimmt alle.
  */
-export function placeLinks(lib: CogitaLibrary, fields: readonly FieldDef[], links: HereContext['links']): Record<string, unknown> {
+function placeLinks(lib: CogitaLibrary, fields: readonly FieldDef[], links: HereContext['links']): Record<string, unknown> {
   const data: Record<string, unknown> = {};
   for (const link of links) {
     const kinds = lib.entity(link.id)?.kinds ?? [];
@@ -123,7 +123,7 @@ export function pointFor(kind: string | undefined, id: string, label: string): {
 export async function addToPlan(lib: CogitaLibrary, textId: string, ids: readonly string[]): Promise<number> {
   const store = storeIn(lib, lib.origin(textId)?.libraryId);
   const text = store?.get(textId);
-  if (store === undefined || text === undefined || text.kind !== 'text') throw new Error('Nie ma takiego tekstu w skryptoriach tej bazy.');
+  if (store === undefined || text === undefined || text.kind !== 'text') throw new Error(t('cogitaData.view.noText'));
   const plan = itemsOf(text.data, 'plan');
   const taken = new Set(plan.map((p) => String(p.id ?? '')));
   const points = ids.map((id) => {

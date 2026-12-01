@@ -19,6 +19,7 @@ import { cogitaPath } from './parts';
 import { t } from '../core/i18n';
 import { formatPlace, parsePlace, workOptions, workScheme } from '../library/locations';
 import type { CogitaLibrary } from './store';
+import { trimmed as str } from '../core/jsonKit';
 
 export interface Anchor {
   readonly id: string;
@@ -33,8 +34,6 @@ export interface Anchor {
   readonly view: string;
   readonly note: string;
 }
-
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
 export function readAnchor(id: string, data: Readonly<Record<string, unknown>>): Anchor {
   return { id, name: str(data.name).slice(0, 160), work: str(data.work), locator: str(data.locator).slice(0, 240), entry: str(data.entry), view: str(data.view), note: str(data.note).slice(0, 600) };

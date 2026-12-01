@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Kernel;
 using Microsoft.Data.SqlClient;
 
@@ -436,13 +435,18 @@ public static partial class Chat
             }
         }
 
+        await WriteVersionsAsync(ctx, connection, message);
+    }
+
+    private static async Task WriteVersionsAsync(HttpContext ctx, SqlConnection connection, MessageRow message)
+    {
         await ctx.Response.WriteAsJsonAsync(new
         {
-            messageId = Ids.ToText(id),
+            messageId = Ids.ToText(message.Id),
             authorRoleId = message.AuthorRole is null ? null : Ids.ToText(message.AuthorRole.Value),
             authorSeatId = message.AuthorSeat is null ? null : Ids.ToText(message.AuthorSeat.Value),
             authorPersonId = message.AuthorPerson is null ? null : Ids.ToText(message.AuthorPerson.Value),
-            versions = await VersionListAsync(connection, id, ctx.RequestAborted)
+            versions = await VersionListAsync(connection, message.Id, ctx.RequestAborted)
         });
     }
 
@@ -466,13 +470,6 @@ public static partial class Chat
             return;
         }
 
-        await ctx.Response.WriteAsJsonAsync(new
-        {
-            messageId = Ids.ToText(id),
-            authorRoleId = message.AuthorRole is null ? null : Ids.ToText(message.AuthorRole.Value),
-            authorSeatId = message.AuthorSeat is null ? null : Ids.ToText(message.AuthorSeat.Value),
-            authorPersonId = message.AuthorPerson is null ? null : Ids.ToText(message.AuthorPerson.Value),
-            versions = await VersionListAsync(connection, id, ctx.RequestAborted)
-        });
+        await WriteVersionsAsync(ctx, connection, message);
     }
 }

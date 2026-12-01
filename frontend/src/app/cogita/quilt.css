@@ -6,23 +6,39 @@
  * Schrift auf jeder Farbe ≥ 4,5:1; jede Stufe trägt ihr Zeichen (○ ◔ ◑ ●) bzw. ihre Zahl — nie nur die Farbe.
  */
 .cg-quilt {
-  --cg-q-learning: #86b6ef; --cg-q-learning-on: #0b0b0b;
-  --cg-q-due: #3987e5; --cg-q-due-on: #0b0b0b;
-  --cg-q-known: #0d366b; --cg-q-known-on: #ffffff;
-  --cg-q-c1: #86b6ef; --cg-q-c1-on: #0b0b0b;
-  --cg-q-c2: #3987e5; --cg-q-c2-on: #0b0b0b;
-  --cg-q-c3: #1c5cab; --cg-q-c3-on: #ffffff;
-  --cg-q-c4: #0d366b; --cg-q-c4-on: #ffffff;
-  display: grid; gap: var(--wk-space-3); min-width: 0;
+  --cg-q-learning: #86b6ef;
+  --cg-q-learning-on: #0b0b0b;
+  --cg-q-due: #3987e5;
+  --cg-q-due-on: #0b0b0b;
+  --cg-q-known: #0d366b;
+  --cg-q-known-on: #ffffff;
+  --cg-q-c1: #86b6ef;
+  --cg-q-c1-on: #0b0b0b;
+  --cg-q-c2: #3987e5;
+  --cg-q-c2-on: #0b0b0b;
+  --cg-q-c3: #1c5cab;
+  --cg-q-c3-on: #ffffff;
+  --cg-q-c4: #0d366b;
+  --cg-q-c4-on: #ffffff;
+  display: grid;
+  gap: var(--wk-space-3);
+  min-width: 0;
 }
-:root[data-mode="dark"] .cg-quilt{
-  --cg-q-learning: #1c5cab; --cg-q-learning-on: #ffffff;
-  --cg-q-due: #3987e5; --cg-q-due-on: #0b0b0b;
-  --cg-q-known: #cde2fb; --cg-q-known-on: #0b0b0b;
-  --cg-q-c1: #1c5cab; --cg-q-c1-on: #ffffff;
-  --cg-q-c2: #3987e5; --cg-q-c2-on: #0b0b0b;
-  --cg-q-c3: #86b6ef; --cg-q-c3-on: #0b0b0b;
-  --cg-q-c4: #cde2fb; --cg-q-c4-on: #0b0b0b;
+:root[data-mode="dark"] .cg-quilt {
+  --cg-q-learning: #1c5cab;
+  --cg-q-learning-on: #ffffff;
+  --cg-q-due: #3987e5;
+  --cg-q-due-on: #0b0b0b;
+  --cg-q-known: #cde2fb;
+  --cg-q-known-on: #0b0b0b;
+  --cg-q-c1: #1c5cab;
+  --cg-q-c1-on: #ffffff;
+  --cg-q-c2: #3987e5;
+  --cg-q-c2-on: #0b0b0b;
+  --cg-q-c3: #86b6ef;
+  --cg-q-c3-on: #0b0b0b;
+  --cg-q-c4: #cde2fb;
+  --cg-q-c4-on: #0b0b0b;
 }
 
 .cg-quilt-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--wk-space-2) var(--wk-space-4); }
@@ -30,8 +46,14 @@
 .cg-quilt-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--wk-space-1) var(--wk-space-3); font-size: var(--wk-text-sm); }
 .cg-quilt-legend li { display: inline-flex; align-items: center; gap: var(--wk-space-1); }
 .cg-quilt-swatch {
-  display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; box-sizing: border-box;
-  border-radius: var(--wk-radius-xs); font-size: var(--wk-text-xs); line-height: 1;
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  box-sizing: border-box;
+  border-radius: var(--wk-radius-xs);
+  font-size: var(--wk-text-xs);
+  line-height: 1;
 }
 .cg-quilt-choose select { min-width: 12rem; }
 
@@ -45,10 +67,22 @@
 .cg-quilt-tiles.is-compact { grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
 .cg-quilt-cell { display: flex; min-width: 0; }
 .cg-quilt-tile {
-  flex: 1; min-width: 0; min-height: 3.5rem; box-sizing: border-box;
-  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--wk-space-1);
-  padding: var(--wk-space-2); border: 1px solid transparent; border-radius: var(--wk-radius-sm);
-  font: inherit; font-size: var(--wk-text-sm); line-height: 1.3; text-align: left; cursor: pointer;
+  flex: 1;
+  min-width: 0;
+  min-height: 3.5rem;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--wk-space-1);
+  padding: var(--wk-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--wk-radius-sm);
+  font: inherit;
+  font-size: var(--wk-text-sm);
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
 }
 .cg-quilt-tiles.is-compact .cg-quilt-tile { min-height: 2.75rem; font-size: var(--wk-text-xs); }
 .cg-quilt-tile:hover { filter: brightness(1.06); }
@@ -76,15 +110,26 @@
 
 /* Die Tafel einer Kachel, unter ihrer Gruppe. */
 .cg-quilt-panel {
-  display: grid; gap: var(--wk-space-2); min-width: 0; padding: var(--wk-space-3);
-  border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-sm); background: var(--wk-surface);
+  display: grid;
+  gap: var(--wk-space-2);
+  min-width: 0;
+  padding: var(--wk-space-3);
+  border: 1px solid var(--wk-line-strong);
+  border-radius: var(--wk-radius-sm);
+  background: var(--wk-surface);
 }
 .cg-quilt-panel:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
 .cg-quilt-panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-3); }
 .cg-quilt-panel-title { margin: 0; flex: 1 1 12rem; min-width: 0; font-size: var(--wk-text-md); overflow-wrap: anywhere; }
 .cg-quilt-badge {
-  display: inline-flex; align-items: center; gap: var(--wk-space-1); padding: 0.125rem var(--wk-space-2);
-  border-radius: 999px; font-size: var(--wk-text-xs); font-weight: 600; white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wk-space-1);
+  padding: 0.125rem var(--wk-space-2);
+  border-radius: 999px;
+  font-size: var(--wk-text-xs);
+  font-weight: 600;
+  white-space: nowrap;
 }
 .cg-quilt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-3); }
 .cg-quilt-sub { margin: var(--wk-space-1) 0 0; font-size: var(--wk-text-sm); }

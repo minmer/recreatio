@@ -65,7 +65,7 @@ export function installPreviewFetch(api: string): PreviewFetch {
     const absolute = new URL(url, window.location.href).href;
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
     const started = performance.now();
-    const inside = absolute === base || absolute.startsWith(`${base}/`);
+    const inside = absolute === base || absolute.startsWith(`${base}/`) || absolute.startsWith(`${base}?`) || absolute.startsWith(`${base}#`);
     const path = inside ? absolute.slice(base.length) || '/' : absolute;
     const bare = path.split('?')[0];
 
@@ -74,6 +74,12 @@ export function installPreviewFetch(api: string): PreviewFetch {
       lastAt = performance.now();
       return json(status, body);
     };
+
+    /* 2026-11-30 — die Vorschau schreibt NIRGENDWOHIN: die Frage nach der Methode steht vor der Frage, wohin
+       (früher ging ein POST an eine fremde Adresse — oder an `<api>?…` — ungeprüft durch). */
+    if (method !== 'GET' && method !== 'HEAD') {
+      return answer(403, { error: t('preview.fetch.noWrite'), verdict: 'preview' }, 'blocked');
+    }
 
     if (!inside) {
       /* Schriften, Kacheln einer Karte, ein Bild von woanders: wie auf der Seite. */
@@ -88,9 +94,6 @@ export function installPreviewFetch(api: string): PreviewFetch {
       }
     }
 
-    if (method !== 'GET' && method !== 'HEAD') {
-      return answer(403, { error: t('preview.fetch.noWrite'), verdict: 'preview' }, 'blocked');
-    }
     if (bare === '/session') return answer(401, { error: t('preview.fetch.noSession') }, 'preview');
     if (bare.startsWith('/page/')) {
       const wanted = decodePath(bare.slice('/page/'.length));

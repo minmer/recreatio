@@ -51,7 +51,7 @@ export interface FieldItem { readonly type: 'field'; readonly id: string; readon
  * zum Lesen, ohne Kästchen, das niemand rechtlich ankreuzen kann; auf dem
  * Ausdruck steht sie über der Linie für die Unterschrift.
  */
-export interface TextItem { readonly type: 'text'; readonly id: string; readonly text: string; readonly sign?: boolean }
+interface TextItem { readonly type: 'text'; readonly id: string; readonly text: string; readonly sign?: boolean }
 export interface GroupItem {
   readonly type: 'group';
   readonly id: string;
@@ -70,7 +70,7 @@ export type LayoutItem = FieldItem | TextItem | GroupItem;
  */
 import { compare, COMPARE_OPS, gate, truthy, type CompareOp, type Value } from '../cogita/logic';
 
-export const NODE_KINDS = [
+const NODE_KINDS = [
   'answer', 'const', 'age',
   'compare', 'and', 'or', 'not', 'xor',
   'show', 'message', 'label', 'require'
@@ -92,7 +92,7 @@ export const NODE_LABEL: Readonly<Record<NodeKind, string>> = texts({
   require: 'formsEdit.node.require'
 });
 
-export type NodeRole = 'input' | 'gate' | 'output';
+type NodeRole = 'input' | 'gate' | 'output';
 
 export const roleOf = (kind: NodeKind): NodeRole =>
   kind === 'answer' || kind === 'const' || kind === 'age' ? 'input'

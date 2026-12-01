@@ -28,7 +28,7 @@ import { worldTags } from './wmTags';
 import type { Lines, Section, World, WorldInput } from './wmTypes';
 
 /** Was „Wybierz na mapie" der Karte übergibt (sie öffnet sich danach). */
-export const SELECT_HANDOFF = 'cg-wm-select';
+const SELECT_HANDOFF = 'cg-wm-select';
 export const handOffSelect = (library: string, klass: { readonly areaId: string; readonly name: string }): void => {
   try { sessionStorage.setItem(SELECT_HANDOFF, JSON.stringify({ library, areaId: klass.areaId, name: klass.name })); } catch { /* ohne Speicher: dann über das Menü */ }
 };

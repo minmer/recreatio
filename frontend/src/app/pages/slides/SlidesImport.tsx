@@ -63,13 +63,13 @@ const INSTEAD: Readonly<Record<string, string>> = {
   meme: 'pagesSlides.legacy.instead.meme'
 };
 
-export interface LegacyPage {
+interface LegacyPage {
   readonly index: number;
   readonly label: string;
   readonly parts: readonly unknown[];
 }
 
-export interface Imported {
+interface Imported {
   readonly parts: DraftPart[];
   readonly theme: Theme | null;
   readonly title: string | null;
@@ -96,6 +96,21 @@ function themeOf(doc: unknown): Theme | null {
   if (mode !== 'dark' && mode !== 'light') return null;
   const color = (key: string) => (/^#[0-9a-f]{6}$/i.test(asText(theme[key])) ? asText(theme[key]) : DEFAULT_THEMES[mode][key as 'accent']);
   return { mode, accent: color('accent'), ink: color('ink'), ground: color('ground'), muted: color('muted') };
+}
+
+/**
+ * Eine Stelle im Raster für jede Grösse, hinter `parts` — falls die Seite wieder eine Seite mit Modulen wird.
+ * Auch für einen neuen Slajd und einen neuen Baustein der Präsentation.
+ */
+export function gridLayout(parts: readonly DraftPart[], kind: string): Layout {
+  const def = partOf(kind);
+  const layout: Record<string, unknown> = {};
+  for (const bp of BREAKPOINTS) {
+    const cols = COLUMNS[bp];
+    const size = { colSpan: snapColSpan(def?.box.colSpan ?? 6, cols), rowSpan: snapRowSpan(def?.box.rowSpan ?? 3) };
+    layout[bp] = { position: firstFreeCell(parts, size, cols, bp), size };
+  }
+  return layout as Layout;
 }
 
 /** `config` darf als Objekt oder (Export des Altbestands) als `configJson`-Zeichenkette kommen. */
@@ -177,15 +192,8 @@ export function importLegacy(doc: unknown, pageIndex: number, existing: readonly
     const mapped = rawOf(kind, part);
     if (typeof mapped === 'string') { warnings.push(t('pagesSlides.legacy.skipped', { n: index + 1, label, why: mapped })); continue; }
 
-    const def = partOf(mapped.kind);
-    const layout: Record<string, unknown> = {};
-    for (const bp of BREAKPOINTS) {
-      const cols = COLUMNS[bp];
-      const size = { colSpan: snapColSpan(def?.box.colSpan ?? 6, cols), rowSpan: snapRowSpan(def?.box.rowSpan ?? 3) };
-      layout[bp] = { position: firstFreeCell([...existing, ...made], size, cols, bp), size };
-    }
-    layout.slide = { label, layers: readLayers(layersOf(part)) };
-    made.push({ id: newId(), moduleId: null, kind: mapped.kind, layout: layout as Layout, config: mapped.raw });
+    const layout: Layout = { ...gridLayout([...existing, ...made], mapped.kind), slide: { label, layers: readLayers(layersOf(part)) } };
+    made.push({ id: newId(), moduleId: null, kind: mapped.kind, layout, config: mapped.raw });
   }
 
   return {

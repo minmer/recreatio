@@ -15,7 +15,7 @@
  * bliebe; die Breite bleibt, die der Editor gab.
  */
 
-export interface Brick {
+interface Brick {
   readonly id: string;
   /** Erste Spalte, ab 1. */
   readonly col: number;
@@ -23,7 +23,7 @@ export interface Brick {
   readonly height: number;
 }
 
-export interface Placed {
+interface Placed {
   readonly id: string;
   readonly col: number;
   readonly span: number;

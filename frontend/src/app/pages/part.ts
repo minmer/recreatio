@@ -143,7 +143,7 @@ export interface PartContext {
  * dieselben Felder, und eine Art, die nur einer von beiden kennt, ist ein
  * Feld, das an der anderen Stelle zum Textkasten wird.
  */
-export type FieldKind = 'line' | 'text' | 'resource' | 'form' | 'questions' | 'calendar' | 'calendars' | 'chat' | 'library' | 'libraryEntry'
+type FieldKind = 'line' | 'text' | 'resource' | 'form' | 'questions' | 'calendar' | 'calendars' | 'chat' | 'library' | 'libraryEntry'
   /* 0110 — eine Baza wiedzy (Cogita), gewählt aus den eigenen; `library` wählt eine Bibliothek. */
   | 'knowledge'
   /* 2026-10-23 — ein Skryptorium (Texte, Wygłoszenia), gewählt aus den eigenen. */
@@ -370,10 +370,10 @@ export function keepOwn(json: Pick<PartJson, 'own'>, before: RawConfig, after: R
  *   json   ein Objekt oder eine Liste — gespeichert als JSON-Zeichenkette
  * </code>
  */
-export type JsonShape = 'line' | 'lines' | 'ids' | 'json';
+type JsonShape = 'line' | 'lines' | 'ids' | 'json';
 
 /** Ein Schlüssel, den die Tafel trägt, ohne dass der Rastereditor ihn als Feld zeigt (etwa die Vorlagen eines Formulars). */
-export interface ExtraKey {
+interface ExtraKey {
   readonly key: string;
   readonly shape: JsonShape;
   readonly says: string;
@@ -426,7 +426,7 @@ function storedOf(value: unknown, shape: JsonShape): string | null {
 /** Ein gespeicherter Wert als Zeile des JSON. */
 function jsonOf(stored: string, shape: JsonShape): unknown {
   if (shape === 'lines') return stored.split('\n');
-  if (shape === 'ids') return stored.trim() === '*' ? '*' : stored.split(',').map((one) => one.trim()).filter((one) => one !== '');
+  if (shape === 'ids') return stored.trim() === '*' ? '*' : idsOf(stored);
   if (shape === 'json') {
     try { return JSON.parse(stored) as unknown; } catch { return stored; }
   }
@@ -633,6 +633,17 @@ export function maybeNumber(raw: RawConfig, key: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+/** Der Baustein steht gross: ganz geöffnet oder in der hohen Grösse. */
+export const isTall = (ctx: PartContext): boolean => ctx.whole === true || ctx.size.height === 'tall';
+
+/** Eine kommagetrennte Liste von Kennungen, ohne Leeres. */
+export const idsOf = (value: string): string[] => value.split(',').map((one) => one.trim()).filter((one) => one !== '');
+
+/** Ein JSON-Feld (die Szene eines Labors) — `null`, wenn nichts dasteht oder es nicht lesbar ist. */
+export const jsonOrNull = (value: string): unknown => {
+  try { return value.trim() === '' ? null : JSON.parse(value) as unknown; } catch { return null; }
+};
+
 /**
  * Eine Auswahl von Kennungen (`questions`).
  *
@@ -645,7 +656,7 @@ export function picked(raw: RawConfig, key: string): 'all' | ReadonlySet<string>
   if (said === '') return null;
   if (said === '*') return 'all';
 
-  const ids = said.split(',').map((one) => one.trim()).filter((one) => one !== '');
+  const ids = idsOf(said);
   return ids.length === 0 ? null : new Set(ids);
 }
 

@@ -29,8 +29,9 @@ import { readPath } from '../worldmap/wmPaths';
 import { worldTags } from '../worldmap/wmTags';
 import type { Lines, World, WorldInput } from '../worldmap/wmTypes';
 import { baseWorldViewOf, restrictWorldInput, subWorldPlaces } from '../classes/subWorld';
+import { trimmed as str } from '../../core/jsonKit';
 
-export type ExploreKind = 'slide' | 'question';
+type ExploreKind = 'slide' | 'question';
 
 export interface ExploreItem {
   /** Fest je Stelle im Strom (ein Ding kann in mehreren Pfaden stehen). */
@@ -57,7 +58,7 @@ export interface ExploreSection {
   readonly items: readonly ExploreItem[];
 }
 
-export interface ExploreTower {
+interface ExploreTower {
   readonly id: string;
   readonly label: string;
   readonly paths: readonly { readonly flow: string; readonly name: string }[];
@@ -96,7 +97,6 @@ export type ExploreSelection =
 
 export type ExploreShow = 'both' | 'slides' | 'questions';
 
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v])
   .map((x) => (typeof x === 'string' ? x : typeof x === 'object' && x !== null && typeof (x as { value?: unknown }).value === 'string' ? (x as { value: string }).value : ''))
   .map((x) => x.trim()).filter((x) => x !== '');

@@ -14,7 +14,7 @@
 import { CP_CRYSTAL, RHO_CRYSTAL, SOLUTES } from './solution';
 import { T0 } from './units';
 
-export interface GrainMaterial {
+interface GrainMaterial {
   /** Kennung in Szenen (wie bei den gelösten Stoffen: „NaCl“). */
   readonly id: string;
   /** Dichte (kg/m³) und c_p (J/(kg·K)) des Kristalls. */

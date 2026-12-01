@@ -42,8 +42,9 @@
 import { appLang, tIn } from '../../core/i18n';
 import { compile, compileText, isExprError, newEnv, toNum, truth, type Env, type Expr } from './expr';
 import { BUILTINS, THING_BUILTINS, type Action, type ControlSpec, type Live, type Mood, type PredictSpec, type RuleSpec, type SimSpec, type TaskSpec, type VarSpec } from './liveModel';
+import { clamp } from './motion';
 import { World } from './liveWorld';
-import type { WorldShot } from './liveThings';
+import { ZERO, type Assign, type WorldShot } from './liveThings';
 import { Workshop } from './liveEdit';
 import { TaskPlan } from './liveTask';
 
@@ -64,7 +65,7 @@ export interface Problem {
   readonly at: number;
 }
 
-export interface ProgramOptions {
+interface ProgramOptions {
   /** Werte, die feststehen (in Cogita: der gezogene Zufall, die Antwort des Lernenden) — auch `ding.eigenschaft`. */
   readonly fixed?: Readonly<Record<string, number>>;
   /** Der Zufall für `random` — sonst `Math.random`. */
@@ -81,12 +82,6 @@ const HEADLESS_SECONDS = 120;
 /** Ändert sich keine Grösse um mehr als so viel je Sekunde, ist es ruhig — so lange (s) ruhig, und die Simulation schläft. */
 const QUIET_RATE = 2e-3;
 const QUIET_FOR = 0.8;
-
-/** Eine Zuweisung: welcher Wert, aus welcher Rechnung. */
-export interface Assign {
-  readonly name: string;
-  readonly expr: Expr;
-}
 
 interface Rule {
   readonly spec: RuleSpec;
@@ -115,10 +110,6 @@ interface Grows {
 }
 
 type Let = { readonly name: string; readonly expr: Expr };
-
-const ZERO: Expr = { source: '0', run: () => 0, reads: [], constant: true, links: [] };
-
-const clamp = (value: number, min: number, max: number): number => (value < min ? min : value > max ? max : value);
 
 export class Program {
   readonly env: Env = newEnv();
@@ -898,14 +889,5 @@ export class Program {
     if (this.status === 'running') this.status = 'ended';
     return this.reached;
   }
-
-  /** Wie ein Wert heisst und in welcher Einheit — für die gespeicherte Antwort. */
-  describe(values: Readonly<Record<string, number>>): string {
-    return this.vars.filter((v) => typeof values[v.name] === 'number')
-      .map((v) => `${v.label || v.name} = ${String(Math.round(values[v.name] * 1000) / 1000).replace('.', ',')}${v.unit === '' ? '' : ` ${v.unit}`}`)
-      .join('; ');
-  }
 }
 
-/** Ein Programm aus einer Zeichnung (genauer: ihrem Teil zum Anfassen). */
-export const programOf = (live: Live | null, options: ProgramOptions = {}): Program => new Program(live, options);

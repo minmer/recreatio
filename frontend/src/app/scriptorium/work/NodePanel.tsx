@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { useT } from '../../core/i18n';
 import { WorkspaceError } from '../../core/session';
 import { useEntryDraft } from '../../library/entryDraft';
-import { ids, itemsOf, MARK_ROLES, NODE_STATUS, num, str, wordCount, type EntryData } from '../../library/libraryKinds';
+import { ids, itemsOf, MARK_ROLES, NODE_STATUS, num, str, wordCount } from '../../library/libraryKinds';
 import { viewPath } from '../../routes';
 import { toast } from '../../ui/dialogs';
 import { EntityPick, entityLabel } from './EntityPick';
@@ -18,6 +18,7 @@ import { UnitContext } from './UnitContext';
 import { applyTemplate, planFromTemplate, templateSig } from './workTemplates';
 import type { WorkNode } from './workModel';
 import { pathKeyOf, type WorkCtx } from './WorkView';
+import { numberOr } from './workModel';
 
 export function NodePanel({ ctx, node }: { ctx: WorkCtx; node: WorkNode }) {
   const t = useT();
@@ -37,7 +38,6 @@ export function NodePanel({ ctx, node }: { ctx: WorkCtx; node: WorkNode }) {
   const text = textId === undefined ? undefined : store.get(textId);
   const templateId = ids(data, 'template')[0];
   const template = templateId === undefined ? undefined : templates.get(templateId);
-  const numberOr = (v: string): number | '' => (v.trim() === '' ? '' : Number(v.replace(',', '.')));
   const field = (key: string, area = false) => (
     <label className={`wk-field${area ? ' is-wide' : ''}`}>
       <span>{t(`libraryKinds.node.fields.${key}.label`)}</span>
@@ -208,10 +208,7 @@ export function NodePanel({ ctx, node }: { ctx: WorkCtx; node: WorkNode }) {
         </div>
       </section>
 
-      <UnitContext work={work} store={store} lens={lens} node={node} pathKey={pathKeyOf(ctx)} href={ctx.href} />
+      <UnitContext work={work} store={store} node={node} pathKey={pathKeyOf(ctx)} href={ctx.href} />
     </section>
   );
 }
-
-/** Ein Patch nur mit den Feldern, die nicht leer sind (für neue Knoten). */
-export const compact = (data: EntryData): EntryData => Object.fromEntries(Object.entries(data).filter(([, v]) => v !== '' && v !== undefined && v !== null));

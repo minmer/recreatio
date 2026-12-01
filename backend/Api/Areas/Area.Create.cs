@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Kernel;
 using Microsoft.Data.SqlClient;
 
@@ -58,7 +57,7 @@ public static partial class Area
         if (!Guid.TryParse(body.AreaId, out var areaId) || areaId == Guid.Empty
             || !Guid.TryParse(body.RoleId, out var roleId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
             return;
         }
 
@@ -73,7 +72,7 @@ public static partial class Area
         {
             if (!Guid.TryParse(body.ParentAreaId, out var asked))
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung obszaru nadrzędnego.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator obszaru nadrzędnego.");
                 return;
             }
 

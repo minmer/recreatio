@@ -186,6 +186,18 @@ public static partial class Bookings
         return (root, above, below);
     }
 
+    /// <summary>
+    /// Die Sperre auf die WURZEL des Baums (<see cref="TreeAsync"/>) — bis zum Ende der Transaktion
+    /// wartet jeder andere, der in diesem Baum etwas nimmt, und zaehlt danach mit, was hier geschrieben wurde.
+    /// </summary>
+    private static async Task LockTreeAsync(SqlConnection connection, SqlTransaction tx, Guid root, CancellationToken ct)
+    {
+        await using var hold = new SqlCommand(
+            "SELECT id FROM app.resource WITH (UPDLOCK, HOLDLOCK) WHERE id = @root;", connection, tx);
+        hold.Parameters.AddWithValue("@root", root);
+        await hold.ExecuteScalarAsync(ct);
+    }
+
     /* ======================================================================
        WER ES HAELT
        ====================================================================== */
@@ -286,7 +298,7 @@ public static partial class Bookings
     private static bool HostWindowOpen(IEnumerable<ClaimRow> claims, DateTimeOffset now) =>
         claims.Any(c => Hosts(c, now) && c.InviteUntil is not null && c.InviteUntil > now);
 
-/* ======================================================================
+    /* ======================================================================
        KLEINKRAM
        ====================================================================== */
 
@@ -300,7 +312,7 @@ public static partial class Bookings
     {
         if (!string.IsNullOrWhiteSpace(seat))
         {
-            var found = await SeatOfAsync(connection, seat, ct);
+            var found = await Calendar.SeatOfAsync(connection, seat, ct);
             return found is null ? null : (found.Value, false);
         }
 
@@ -313,24 +325,6 @@ public static partial class Bookings
         if (!mine.Any(r => r.Id == role) || Workspace.IsAccount(mine, role)) return null;
 
         return (role, true);
-    }
-
-    private static async Task<Guid?> SeatOfAsync(
-        SqlConnection connection, string? token, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(token)) return null;
-
-        await using var cmd = new SqlCommand("""
-            SELECT id FROM app.access
-            WHERE token_sha256 = @token AND revoked_at IS NULL AND status = N'active'
-              AND (expires_at IS NULL OR expires_at > @now)
-              AND (verify_hash IS NULL OR verified_at IS NOT NULL);
-            """, connection);
-
-        cmd.Parameters.AddWithValue("@token", SHA256.HashData(Encoding.UTF8.GetBytes(token.Trim())));
-        cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
-
-        return await cmd.ExecuteScalarAsync(ct) as Guid?;
     }
 
     private static string NewCode()

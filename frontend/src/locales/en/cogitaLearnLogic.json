@@ -9,17 +9,6 @@
     "elaboration": "Deepens",
     "context": "Gives background"
   },
-  "band": {
-    "known": "known",
-    "due": "due for review",
-    "ring": "ready to learn",
-    "mountain": "still beyond the mountains"
-  },
-  "landscape": {
-    "noOrder": "This base has no learning order (“First you need to know”) — everything you don't know yet stands on the plain.",
-    "cycles": "There are circles in the learning order ({n}) — each counts as one step; fix them in “To do”.",
-    "noArea": "no region"
-  },
   "detour": {
     "crossOptional": "A detour into another world (“{flow}”) is always optional — \"optional\": false does not apply.",
     "noFlow": "The detour points to no story (\"flow\") — the learner will only see “Next”.",
@@ -79,7 +68,10 @@
     "noEntryWhere": "“{name}”: no entry of the kind “{kind}” fits “{where}”.",
     "tooFew": "“{name}”: {want} different entries needed, {n} fit.",
     "overrun": "“{name}”: too much computing (lists longer than the language allows or too many steps).",
-    "unmet": "The condition “{source}” could not be met in {total} draws — widen the ranges or relax the conditions."
+    "unmet": "The condition “{source}” could not be met in {total} draws — widen the ranges or relax the conditions.",
+    "whereError": "“{name}”, condition “{where}”: {error}.",
+    "noBase": "“{name}”: draws entries from the knowledge base — there is no base here.",
+    "noKind": "“{name}”: there is no kind “{kind}” in this knowledge base."
   },
   "samples": {
     "noCardWhy": "The card was not made — an answer or options are missing.",

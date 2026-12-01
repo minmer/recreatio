@@ -24,7 +24,7 @@ import { t, texts } from './i18n';
 
 /* -- Lesen ---------------------------------------------------------------------------------------- */
 
-export interface TexAt {
+interface TexAt {
   readonly tex: string;
   readonly display: boolean;
   /** Erstes Zeichen nach dem schliessenden Dollar. */
@@ -38,7 +38,7 @@ const WORD = /[\p{L}\p{N}]/u;
 const TEXT_ARG = /^\\(?:text|textrm|textit|textbf|textsf|texttt|textup|textnormal|mbox|hbox)\s*\{/;
 
 /** Nach einer öffnenden Klammer `{` bei `from`: das Zeichen nach der passenden `}` (−1: keine). */
-export function braceEnd(text: string, from: number): number {
+function braceEnd(text: string, from: number): number {
   let depth = 0;
   for (let i = from; i < text.length; i += 1) {
     const c = text[i];
@@ -117,15 +117,8 @@ export function texPieces(text: string): TexPiece[] {
 /** Steht in dem Text ein Wzór? */
 export const hasTex = (text: string): boolean => text.includes('$') && texPieces(text).some((p) => p.t === 'math');
 
-/** Die Wzory eines Textes. */
-export const texesOf = (text: string): { tex: string; display: boolean }[] =>
-  texPieces(text).flatMap((p) => (p.t === 'math' ? [{ tex: p.tex, display: p.display }] : []));
-
 /** Ein Wzór wieder als Text (mit seinen Dollarzeichen). */
 export const texSource = (tex: string, display: boolean): string => (display ? `$$${tex}$$` : `$${tex}$`);
-
-/** Ein Text, in dem ein Dollarzeichen kein Wzór beginnt. */
-export const escapeDollars = (text: string): string => text.replace(/\$/g, '\\$');
 
 /* -- Makra ---------------------------------------------------------------------------------------- */
 
@@ -200,7 +193,7 @@ const DEFINITION = /\\(newcommand|renewcommand|providecommand|DeclareMathOperato
  * `\def` ohne Muster) herausgenommen — als Makra. KaTeX kennt `\DeclareMathOperator` nicht und erlaubt
  * `\newcommand` nicht für Namen, die es schon gibt (`\N`); als Makra geht beides.
  */
-export function hoistDefinitions(tex: string): { tex: string; macros: Record<string, string> } {
+function hoistDefinitions(tex: string): { tex: string; macros: Record<string, string> } {
   if (!/\\(?:newcommand|renewcommand|providecommand|DeclareMathOperator|def)/.test(tex)) return { tex, macros: {} };
   const macros: Record<string, string> = {};
   let out = '';
@@ -294,7 +287,7 @@ export const macroWords = (macros: TexMacros): Set<string> => new Set(Object.key
 
 export type TexFix = 'escape' | 'delimiter' | 'environment' | 'double' | 'definition' | 'display' | 'page';
 
-export interface TexRepair {
+interface TexRepair {
   readonly text: string;
   readonly fixes: Readonly<Partial<Record<TexFix, number>>>;
   /** Definitionen aus den Wzory — sie gelten für den ganzen Text (`edition.macros`). */

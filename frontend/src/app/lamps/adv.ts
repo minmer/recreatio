@@ -20,11 +20,9 @@
 import { t } from '../core/i18n';
 
 export const LEGACY_MAX = 31;
-export const AD_MANUFACTURER = 0xff;
+const AD_MANUFACTURER = 0xff;
 /** Länge, Typ, zwei Bytes Kennung — was vor den Daten des Herstellers steht. */
-export const MANUFACTURER_HEAD = 4;
-/** Höchstens so viele Daten des Herstellers passen in ein Legacy-Paket. */
-export const MANUFACTURER_MAX = LEGACY_MAX - MANUFACTURER_HEAD;
+const MANUFACTURER_HEAD = 4;
 
 /** Die bekannten AD-Typen — nur, um sie beim Namen zu nennen. */
 const AD_NAMES: Readonly<Record<number, string>> = {
@@ -49,7 +47,7 @@ export const adName = (type: number): string => t(`lamps.adType.${AD_NAMES[type]
 
 /* -- Text → Bytes ------------------------------------------------------------------------------ */
 
-export interface HexRead {
+interface HexRead {
   /** Grossbuchstaben, ohne Trenner — leer, wenn nichts da war. */
   readonly hex: string;
   readonly problem: string | null;
@@ -94,7 +92,7 @@ export const asciiOf = (bytes: Uint8Array): string =>
 
 /* -- Bytes → AD-Strukturen ---------------------------------------------------------------------- */
 
-export interface AdStructure {
+interface AdStructure {
   /** Wo ihr Längenbyte steht (ab 0). */
   readonly offset: number;
   /** Der Wert des Längenbytes: Typ + Daten. */
@@ -103,13 +101,13 @@ export interface AdStructure {
   readonly data: Uint8Array;
 }
 
-export interface Manufacturer {
+interface Manufacturer {
   readonly id: number;
   /** Die Bytes NACH der Kennung — das, was `addManufacturerData` bekommt. */
   readonly data: Uint8Array;
 }
 
-export interface Advertising {
+interface Advertising {
   readonly bytes: Uint8Array;
   readonly structures: readonly AdStructure[];
   /** Nullen am Ende, die nicht gesendet werden. */
@@ -200,7 +198,7 @@ export function significantHex(hex: string): string {
 
 /* -- Ein Text, ganz gelesen --------------------------------------------------------------------- */
 
-export interface FrameRead {
+interface FrameRead {
   readonly hex: string;
   readonly advertising: Advertising | null;
   /** Der erste Grund, warum das nicht gesendet werden kann — `null`: es geht. */

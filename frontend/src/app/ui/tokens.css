@@ -64,7 +64,7 @@
   --wk-sticky-top: calc(var(--wk-bar-h) + var(--wk-space-4));
 }
 
-:root[data-mode="dark"]{
+:root[data-mode="dark"] {
   --wk-ink-2: #d9d1c3;
   --wk-line-strong: #5a5244;
   --wk-sunk: #1b1813;

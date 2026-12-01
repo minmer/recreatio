@@ -411,12 +411,26 @@ export function App() {
   const signOutNow = () => {
     const leaving = who.accountId;
     void (async () => {
-      const [notify, chat, libraries, away] = await Promise.all([import('./notify/notify'), import('./chat/chat'), import('./library/libraryStore'), import('./core/away')]);
-      await notify.forgetNotifications().catch(() => undefined);
-      await away.forgetAway(leaving).catch(() => undefined);
-      away.endAway();
+      /*
+       * 2026-11-30 — ein Teil, der sich nicht laden lässt (kein Netz, ein neuer Stand der Seite), darf das Abmelden
+       * nicht verhindern: ein Modul, das in diesem Tab schon lief, kommt ohne Netz zurück; eines, das nie lief,
+       * hat nichts, was zu vergessen wäre.
+       */
+      const maybe = <M,>(loading: Promise<M>): Promise<M | null> => loading.catch(() => null);
+      const [notify, chat, libraries, away, ringOf, viewData, player] = await Promise.all([
+        maybe(import('./notify/notify')), maybe(import('./chat/chat')), maybe(import('./library/libraryStore')), maybe(import('./core/away')),
+        maybe(import('./core/ringOf')), maybe(import('./workspace/viewData')), maybe(import('./chat/mediaPlayer'))
+      ]);
+      await notify?.forgetNotifications().catch(() => undefined);
+      await away?.forgetAway(leaving).catch(() => undefined);
+      away?.endAway();
       await signOut();
-      forgetState(); chat.forgetAreaKeys(); libraries.forgetLibraries(); forgetLoadedPageKeys(); setWho(null);
+      /*
+       * Auch der gelaufene Schlüsselbund (`ringOf.ts`) und was die Widoki geholt und geöffnet haben (`viewData.ts`,
+       * 30 s): beides gehört dem, der geht — der Nächste in diesem Tab soll es weder benutzen noch sehen. Und eine
+       * Sprachnachricht, die noch läuft, verstummt.
+       */
+      forgetState(); chat?.forgetAreaKeys(); libraries?.forgetLibraries(); forgetLoadedPageKeys(); ringOf?.forgetKeys(); viewData?.invalidate(); player?.stop(); setWho(null);
     })();
   };
 

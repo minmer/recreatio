@@ -33,7 +33,7 @@ import { LinkShare } from '../links/AccessLinks';
 import { createArea, loadMembers, type AreaRow } from '../areas/area';
 import {
   cardPart, createAreaRole, createCourseBase, createSignupForm, createSubpage, formPart, publishAreaFor, slugOf
-} from '../areas/AreaKindPanel';
+} from '../areas/kindCreate';
 import { loadProfile, saveImportKeys, saveProfile, sealCard } from '../areas/profile';
 import { savePublishedItem } from '../areas/profileItem';
 import { startAreaChat } from '../chat/chat';

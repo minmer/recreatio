@@ -15,10 +15,10 @@
 
 import type { Flow } from '../flow';
 import type { Block, Place, WmCardInput, WmEntry, WmIssue, World, WorldInput } from './wmTypes';
+import { trimmed as str } from '../../core/jsonKit';
 
 const SHOW_STEPS = new Set(['show', 'scene']);
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
-const strings = (v: unknown): string[] => (Array.isArray(v) ? v.map(str).filter((x) => x !== '') : str(v) === '' ? [] : [str(v)]);
+export const strings = (v: unknown): string[] => (Array.isArray(v) ? v.map(str).filter((x) => x !== '') : str(v) === '' ? [] : [str(v)]);
 
 /** Was ein Schritt zeigt (die Kennungen): eine Folie („show" → `of`), eine Szene (`about`). */
 export function shownEntries(node: { readonly type: string; readonly config: Readonly<Record<string, unknown>> }): string[] {
@@ -62,7 +62,7 @@ function derivePlaceKinds(input: WorldInput, entries: ReadonlyMap<string, WmEntr
 }
 
 /** Tarjan, ohne Rekursion: die starken Komponenten (in umgekehrter topologischer Reihenfolge). */
-export function stronglyConnected(nodes: readonly string[], next: (id: string) => readonly string[]): string[][] {
+function stronglyConnected(nodes: readonly string[], next: (id: string) => readonly string[]): string[][] {
   const index = new Map<string, number>();
   const low = new Map<string, number>();
   const onStack = new Set<string>();
@@ -325,12 +325,3 @@ export function readWorld(input: WorldInput): World {
   };
 }
 
-/** Die Kanten zwischen Orten (Grundlage → Aufbau), auch innerhalb einer Gruppe — für die Federn der Lage. */
-export function placeEdges(world: World): [string, string][] {
-  const out: [string, string][] = [];
-  for (const p of world.places.values()) {
-    for (const n of p.needs) out.push([n, p.id]);
-    if (p.group !== undefined) for (const m of world.groups[p.group]) if (m !== p.id && byCode(m, p.id) < 0) out.push([m, p.id]);
-  }
-  return out;
-}

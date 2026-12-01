@@ -7,7 +7,7 @@
  * Ohne `window` (Prüfungen in node): keine Antwort — nein.
  */
 
-export const FEATURES_KEY = 'cg-learn-features';
+const FEATURES_KEY = 'cg-learn-features';
 
 const listeners = new Set<() => void>();
 

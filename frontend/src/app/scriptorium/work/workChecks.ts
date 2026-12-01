@@ -22,22 +22,30 @@ import { ids, isSource, markupsOf, refTarget, str, wordCount, type LibEntry, typ
 import { parseMarkup, walkBlocks } from '../../library/libraryMarkup';
 import { EMPTY_KNOWLEDGE, type WorkKnowledge } from './workKnowledge';
 import {
-  beforeIntro, entitiesOf, introducedElsewhere, occurrencesOf, plainOfNode, registerOf, textOf,
-  type MarkLook, type Occurrence, type Placement, type Register
+  beforeIntro,
+  introducedElsewhere,
+  occurrencesOf,
+  plainOfNode,
+  registerOf,
+  textOf,
+  type MarkLook,
+  type Occurrence,
+  type Placement,
+  type Register
 } from './workMarks';
 import { hasPhrase, numberParam, phrasesOf, rulesAt, rulesOf, sentencesOf, type WorkRule } from './workRules';
-import { missingParts, readTemplate, templateSig, type UnitTemplate } from './workTemplates';
-import { pathsOf, roleOf, targetOf, wordsOf, type Placed, type WorkModel, type WorkNode, type WorkPath } from './workModel';
+import { hashOf, missingParts, readTemplate, templateSig, type UnitTemplate } from './workTemplates';
+import { pathsOf, roleOf, targetOf, wordsOf, type Placed, type WorkModel, type WorkPath } from './workModel';
 
 export type Weight = 'must' | 'should' | 'info';
 
-export const FINDING_CODES = [
+const FINDING_CODES = [
   'usedBeforeIntro', 'notIntroducedHere', 'neverIntroduced', 'introducedNotUsed', 'introducedTwice', 'prerequisiteLate',
   'noDefinition', 'noExample', 'phaseInvalid', 'forbiddenForm', 'newBringsNothing', 'summaryIntroduces', 'summaryRecallsUnknown',
   'lengthOff', 'noPurpose', 'noRole', 'dimensionGap', 'templateChanged', 'templateMissingParts',
   'ruleSentence', 'ruleMaxWords', 'ruleMinWords', 'ruleForbid', 'ruleRequire', 'ruleOneNew', 'citationMissing', 'quoteMismatch'
 ] as const;
-export type FindingCode = (typeof FINDING_CODES)[number];
+type FindingCode = (typeof FINDING_CODES)[number];
 
 export interface Finding {
   /** Bleibt gleich, solange derselbe Befund an derselben Stelle steht. */
@@ -54,7 +62,7 @@ export interface Finding {
   readonly fix: string;
 }
 
-export interface CheckInput {
+interface CheckInput {
   readonly model: WorkModel;
   readonly look: MarkLook;
   readonly knowledge?: WorkKnowledge;
@@ -72,16 +80,10 @@ export interface CheckReport {
 }
 
 /** Wie gross die Abweichung von der Ziellänge sein darf, bevor sie gemeldet wird. */
-export const LENGTH_TOLERANCE = 0.25;
-
-const hash = (text: string): string => {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i += 1) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-  return h.toString(36);
-};
+const LENGTH_TOLERANCE = 0.25;
 
 /** Wie ein Knoten in einem Befund heisst: Nummer und Titel. */
-export function nodeName(model: WorkModel, placed: readonly Placed[], id: string): string {
+function nodeName(model: WorkModel, placed: readonly Placed[], id: string): string {
   const p = placed.find((x) => x.node.id === id);
   const node = p?.node ?? model.nodes.get(id);
   if (node === undefined) return t('work.check.someNode');
@@ -121,7 +123,7 @@ export function checkPath(input: CheckInput, path: WorkPath): CheckReport {
       ...(where.rule === undefined ? {} : { rule: where.rule.rule })
     };
     out.push({
-      id: hash([path.key, code, where.node ?? '', where.entity ?? '', where.rule?.id ?? '', JSON.stringify(params)].join('|')),
+      id: hashOf([path.key, code, where.node ?? '', where.entity ?? '', where.rule?.id ?? '', JSON.stringify(params)].join('|')),
       code, weight, path: path.key,
       ...(where.node === undefined ? {} : { node: where.node }),
       ...(where.entity === undefined ? {} : { entity: where.entity }),
@@ -178,7 +180,7 @@ export function checkPath(input: CheckInput, path: WorkPath): CheckReport {
     /* Phasen: gilt hier eine? */
     const phases = knowledge.phasesOf(entity);
     if (phases.length > 0) {
-      const ranges = phases.map((ph) => rangeOf(model, register, ph.from, ph.until, look)).filter((r): r is [number, number] => r !== null);
+      const ranges = phases.map((ph) => rangeOf(model, register, ph.from, ph.until)).filter((r): r is [number, number] => r !== null);
       if (ranges.length > 0) {
         const seen = new Set<string>();
         for (const o of reg.occ) {
@@ -193,7 +195,7 @@ export function checkPath(input: CheckInput, path: WorkPath): CheckReport {
   for (const o of occurrences) {
     const ph = knowledge.get(o.entity);
     if (ph?.phaseOf === undefined || !register.posOf.has(o.node)) continue;
-    const range = rangeOf(model, register, ph.from, ph.until, look);
+    const range = rangeOf(model, register, ph.from, ph.until);
     const pos = register.posOf.get(o.node)!;
     if (range !== null && (pos < range[0] || pos > range[1])) add('phaseInvalid', 'should', { node: o.node, entity: o.entity });
   }
@@ -256,7 +258,7 @@ export function checkPath(input: CheckInput, path: WorkPath): CheckReport {
       }
     }
     /* Die Regeln, die hier gelten. */
-    for (const rule of rulesAt(model, rules, at, path, entitiesHere)) ruleCheck(rule, at, plain, here, add, words, register, knowledge, entityName);
+    for (const rule of rulesAt(model, rules, at, path, entitiesHere)) ruleCheck(rule, at, plain, here, add, words);
   }
 
   /* -- Regeln über Einträge: Definition und Beispiel -------------------------------------------------- */
@@ -294,7 +296,7 @@ const templateTarget = (tpl: UnitTemplate | undefined): number | null =>
  * Text, dann seine Knoten) bis zum letzten von `until`. Fehlt eine Grenze: Anfang oder Ende. Liegt eine Grenze nicht
  * auf dem Weg: keine Aussage (`null`).
  */
-export function rangeOf(model: WorkModel, register: Register, from: string | undefined, until: string | undefined, look: MarkLook): [number, number] | null {
+export function rangeOf(model: WorkModel, register: Register, from: string | undefined, until: string | undefined): [number, number] | null {
   const span = (id: string): [number, number] | null => {
     const nodes = model.nodes.has(id) ? [id] : [...model.nodes.values()].filter((n) => n.text === id).map((n) => n.id);
     let lo = Infinity;
@@ -309,7 +311,6 @@ export function rangeOf(model: WorkModel, register: Register, from: string | und
     }
     return lo === Infinity ? null : [lo, hi];
   };
-  void look;
   const a = from === undefined ? [0, 0] as [number, number] : span(from);
   const b = until === undefined ? [register.placed.length - 1, register.placed.length - 1] as [number, number] : span(until);
   if (a === null || b === null) return null;
@@ -317,7 +318,7 @@ export function rangeOf(model: WorkModel, register: Register, from: string | und
 }
 
 /** Die Schlüssel, die ein Text zitiert, aber niemand auflöst. */
-export function missingCitations(text: LibEntry, look: Pick<Lookup, 'get' | 'byKey'>): string[] {
+function missingCitations(text: LibEntry, look: Pick<Lookup, 'get' | 'byKey'>): string[] {
   const missing = new Set<string>();
   for (const source of markupsOf(text)) {
     walkBlocks(parseMarkup(source),
@@ -330,7 +331,7 @@ export function missingCitations(text: LibEntry, look: Pick<Lookup, 'get' | 'byK
 const norm = (s: string): string => s.toLowerCase().normalize('NFKC').replace(/[„”"«»‚‘’'`]/g, '').replace(/[\s ]+/g, ' ').replace(/[\s.,;:!?…–—-]+$/u, '').trim();
 
 /** Eingebettete Zitate, deren Wortlaut im vollen Text ihres Werks nicht steht (wo die Bibliothek ihn hat). */
-export function quoteMismatches(text: LibEntry, look: MarkLook, sourcePlain: (workId: string) => string | undefined): string[] {
+function quoteMismatches(text: LibEntry, look: MarkLook, sourcePlain: (workId: string) => string | undefined): string[] {
   const out: string[] = [];
   for (const source of markupsOf(text)) {
     walkBlocks(parseMarkup(source), (b) => {
@@ -350,9 +351,7 @@ export function quoteMismatches(text: LibEntry, look: MarkLook, sourcePlain: (wo
 type Add = (code: FindingCode, weight: Weight, where: { node?: string; entity?: string; rule?: WorkRule }, params?: Record<string, string | number>) => void;
 
 /** Was eine Regel am Wortlaut prüft. */
-function ruleCheck(rule: WorkRule, at: Placed, plain: string, here: readonly Occurrence[], add: Add, words: number, register: Register,
-  knowledge: WorkKnowledge, entityName: (id: string) => string): void {
-  void register; void knowledge; void entityName;
+function ruleCheck(rule: WorkRule, at: Placed, plain: string, here: readonly Occurrence[], add: Add, words: number): void {
   const node = at.node.id;
   const n = numberParam(rule.param);
   switch (rule.check) {
@@ -394,10 +393,3 @@ export function countFindings(findings: readonly Finding[]): Readonly<Record<Wei
   };
 }
 
-/** Die Einträge, die das Werk nennt — für das Laden des Wissens, bevor geprüft wird. */
-export const namedEntities = (model: WorkModel, look: MarkLook): string[] => entitiesOf(occurrencesOf(model, look));
-
-/** Die Knoten, auf denen ein Befund steht, ohne Weg — für die Zeile eines Knotens im Baum. */
-export function findingsAt(reports: readonly CheckReport[], node: WorkNode): Finding[] {
-  return reports.flatMap((r) => r.findings.filter((f) => f.node === node.id));
-}

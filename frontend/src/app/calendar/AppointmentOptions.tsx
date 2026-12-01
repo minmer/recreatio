@@ -13,11 +13,11 @@ import { loadCalendars, type CalendarRow } from './calendar';
 import type { EntryPoint } from './appointmentsJson';
 
 /** Kalender, in die ich eintrage — nicht archiviert, mit Schreibrecht. */
-export const writableCalendars = (rows: readonly CalendarRow[]): readonly CalendarRow[] =>
+const writableCalendars = (rows: readonly CalendarRow[]): readonly CalendarRow[] =>
   rows.filter((c) => c.mayWrite === true && c.archived !== true);
 
 /** Was vorgewählt wird: der Vorschlag des Dokuments, sonst der einzige Kalender. */
-export function suggestedCalendar(entry: EntryPoint, writable: readonly CalendarRow[]): string {
+function suggestedCalendar(entry: EntryPoint, writable: readonly CalendarRow[]): string {
   if (entry.suggested !== null && writable.some((c) => c.calendarId === entry.suggested)) return entry.suggested;
   return writable.length === 1 ? writable[0].calendarId : '';
 }
@@ -72,4 +72,3 @@ export function AppointmentOptions({ entries, chosen, onChoose }: {
   );
 }
 
-export default AppointmentOptions;

@@ -87,7 +87,7 @@ export function QuotesCard({ library, title, work, size, whole = false }: {
       )}
       {items.length === 0 && <p className="wk-card-text">{query === '' ? t('library.public.none') : t('library.search.none')}</p>}
       {items.length > 0 && (
-        <ul className="lib-quote-list">{items.map((q) => <li key={q.id}><QuoteFigure entry={q} look={store} full={big || size.height !== 'strip'} /></li>)}</ul>
+        <ul className="lib-quote-list">{items.map((q) => <li key={q.id}><QuoteFigure entry={q} look={store} /></li>)}</ul>
       )}
       {big && items.length < matching.length && <button type="button" className="wk-link-btn" onClick={() => setShown((n) => n + take)}>{t('library.public.more', { n: matching.length - items.length })}</button>}
     </div>

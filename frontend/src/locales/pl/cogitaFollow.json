@@ -47,7 +47,6 @@
   "console": {
     "start": "Prowadź klasę na żywo",
     "stop": "Zakończ prowadzenie",
-    "live": "Prowadzisz tę klasę na żywo",
     "startSays": "Na wszystkich urządzeniach klasy widać to, co pokazujesz: mapę, slajd albo pytanie. Twoje własne narzędzia (kod QR, ta konsola) nie są pokazywane."
   },
   "panel": {

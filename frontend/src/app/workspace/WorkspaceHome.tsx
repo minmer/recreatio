@@ -142,4 +142,3 @@ export function AreaOverview({ who, desk, area }: { who: Who; desk: Desk; area: 
   );
 }
 
-export default WorkspaceHome;

@@ -17,19 +17,7 @@
  */
 
 import { compile, isExprError, toNum, type Env, type Expr } from '../pages/motion/expr';
-
-/** Ein Zufall aus einem Samen (mulberry32 über FNV-1a) — derselbe Same, dieselben Zahlen. */
-export function seeded(seed: string): () => number {
-  let a = 2166136261;
-  for (let i = 0; i < seed.length; i += 1) a = Math.imul(a ^ seed.charCodeAt(i), 16777619) >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import { record } from '../core/jsonKit';
 
 /** Ein gezogener Wert: eine Zahl aus einem Bereich (auf ihr Raster gelegt) oder ein Text aus einer Liste. */
 export interface LabVar {
@@ -42,10 +30,7 @@ export interface LabVar {
 
 const NAME = /^[\p{L}_][\p{L}\p{N}_]{0,31}$/u;
 
-const record = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
-
-const finite = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+export const finite = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
 /** Die gezogenen Werte aus dem Dokument — duldsam: was nicht passt, fällt weg. */
 export function readVars(value: unknown): LabVar[] {

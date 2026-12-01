@@ -119,7 +119,7 @@ export function answersFor(cards: readonly Card[], answers: Iterable<AnswerRecor
 }
 
 /** Wie viele Wiederholungen der Browser von selbst behält; die App so viele, wie gewählt. */
-export const BROWSER_KEEPS = 3;
+const BROWSER_KEEPS = 3;
 
 const copyAad = (accountId: string, libraryId: string, revisionId: string) =>
   aad('cogita', 'offline', `${accountId}.${libraryId}.${revisionId}`, Field.CogitaOffline, 2);

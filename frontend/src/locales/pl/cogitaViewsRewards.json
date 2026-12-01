@@ -163,14 +163,6 @@
     "badgeMaterial": "odznaka: {name} · {material}"
   },
   "board": {
-    "piece": {
-      "points": "Punkty",
-      "level": "Poziom",
-      "streak": "Seria dni",
-      "goal": "Cel dnia",
-      "badges": "Odznaki",
-      "feed": "Ostatnie nagrody"
-    },
     "days": {
       "one": "{count} dzień",
       "few": "{count} dni",

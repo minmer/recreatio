@@ -50,7 +50,7 @@ function gap(p: number, mv: number, na: number, pb: number): number {
 }
 
 /** Radius (in der Ebene) zu einem Volumen in einer Schicht der Dicke D. */
-export function radiusOf(V: number, D: number): number {
+function radiusOf(V: number, D: number): number {
   const v1 = (Math.PI * D * D * D) / 6;
   if (V <= v1) return Math.cbrt((3 * V) / (4 * Math.PI));
   const v2 = (Math.PI * D * D * D) / 4;

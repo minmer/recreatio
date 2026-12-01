@@ -38,7 +38,7 @@ import { t } from '../core/i18n';
 export type PageNowBase = Omit<PageNow, 'menu' | 'names' | 'forms'>;
 
 /** Was der Mensch vor dem Import gewählt hat. */
-export interface PageImportChoices {
+interface PageImportChoices {
   /** Fragen und Wymagania, die nicht im Dokument stehen, nehmen („Usuń pozostałe"). */
   readonly replaceQuestions: boolean;
   /** Wohin die Antworten neuer Fragen gehen — `null`: wie im Dokument, sonst der Bereich des Formulars. */
@@ -52,7 +52,7 @@ export interface PageImportChoices {
   readonly questionsByLabel?: boolean;
 }
 
-export interface PageImportHooks {
+interface PageImportHooks {
   readonly stage: (what: string) => void;
   /** Es wird gerade hochgeladen (die Auswahl der Dateien ruht solange). */
   readonly uploading?: (busy: boolean) => void;
@@ -65,7 +65,7 @@ export interface PageImportHooks {
   readonly adjust?: (plan: PagePlan) => PagePlan;
 }
 
-export interface PageImportResult {
+interface PageImportResult {
   readonly lines: string[];
   readonly warnings: string[];
   /** Stelle auf der Seite → ihr Modul, wie gespeichert. */
@@ -79,7 +79,7 @@ export interface PageImportResult {
 }
 
 /** Der Plan, wie der Import ihn ausführt. */
-export const planPage = (doc: unknown, now: PageNowBase, options: ImportOptions): PagePlan | { error: string } =>
+const planPage = (doc: unknown, now: PageNowBase, options: ImportOptions): PagePlan | { error: string } =>
   planImport(doc, { ...now, menu: null }, options);
 
 /** Der Plan, wie ihn die Vorschau zeigt: gewählte Dateien als Platzhalter, fehlende leer — wie es der Import tun wird. */
@@ -107,7 +107,7 @@ export function keepAudience(plan: PagePlan, before: readonly DraftPart[]): Page
    hochgeladen ist, gilt danach als Datei der Seite — ein zweiter Versuch
    lädt es nicht noch einmal.
 */
-export async function placeImages(input: {
+async function placeImages(input: {
   readonly path: string;
   readonly doc: unknown;
   readonly imageFor: Readonly<Record<string, ImageChoice>>;
@@ -163,7 +163,7 @@ export async function placeImages(input: {
    die Kennungen, auf die „@name" in ihren Tafeln zeigt. Gibt den Plan mit
    ersetzten Verweisen zurück.
 */
-export async function placeAppointments(
+async function placeAppointments(
   who: Who, done: PagePlan, calendarFor: Readonly<Record<string, string>>,
   stage: (what: string) => void, lines: string[], warnings: string[]
 ): Promise<PagePlan> {
@@ -295,7 +295,7 @@ export async function runPageImport(input: {
             known: choices.knownQuestions?.(moduleId), byLabel: choices.questionsByLabel
           });
           if (applied.ids.size > 0) questions.set(moduleId, applied.ids);
-          lines.push(...applied.lines.map((line) => `Formularz ${name}: ${line}`));
+          lines.push(...applied.lines.map((line) => t('pages.run.formOf', { name, line })));
           warnings.push(...applied.warnings);
         } else if (wish.questions !== undefined || wish.design !== undefined) {
           /* Ein Modul, das die Liste (noch) nicht kennt: wenigstens Fragen und Aufbau. */

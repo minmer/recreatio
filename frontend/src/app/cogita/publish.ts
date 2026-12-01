@@ -14,7 +14,7 @@
  */
 
 import { newId } from '../core/ids';
-import { COLUMNS, type Breakpoint, type Frame, type Layout } from '../pages/layout';
+import { fullWidth } from '../pages/layout';
 import { savePage, saveParts, type DraftPart } from '../pages/page';
 import { call } from '../core/session';
 import { fieldsOf, fieldText, labelOf, valuesOf, type Entity, type MediaRef } from './schema';
@@ -24,22 +24,10 @@ import { t } from '../core/i18n';
 
 /* -- Die Adresse ------------------------------------------------------------------------------ */
 
-export const newAddress = (roleId: string): Promise<{ path: string; roleId: string; claimedAt: string }> =>
+const newAddress = (roleId: string): Promise<{ path: string; roleId: string; claimedAt: string }> =>
   call('/workspace/publish/address', { method: 'POST', body: JSON.stringify({ roleId }) });
 
-export const myAddresses = (): Promise<{ addresses: readonly { path: string; roleId: string; claimedAt: string | null; parts: number }[] }> =>
-  call('/workspace/publish/addresses');
-
-/** Dieselbe Anordnung in jeder Grösse — volle Breite, der Reihe nach. */
-export function fullWidth(row: number, rowSpan: number): Layout {
-  const out: Partial<Record<Breakpoint, Frame>> = {};
-  for (const [breakpoint, columns] of Object.entries(COLUMNS)) {
-    out[breakpoint as Breakpoint] = { position: { row, col: 1 }, size: { colSpan: columns, rowSpan } };
-  }
-  return out;
-}
-
-export interface PublishedPart {
+interface PublishedPart {
   readonly kind: string;
   readonly config: Readonly<Record<string, string>>;
   /** Ein vorhandener Baustein (ein Formular) — sonst entsteht einer mit der Stelle. */

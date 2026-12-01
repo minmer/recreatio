@@ -80,4 +80,3 @@ export function PhoneBar({ spot, nav, who, onSignOut }: { spot: Spot; nav: Nav; 
   );
 }
 
-export default PhoneBar;

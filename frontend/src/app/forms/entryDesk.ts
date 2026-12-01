@@ -107,7 +107,7 @@ export function numbersOf(
  * Vater; wer nur die erste sah, rief immer dieselbe an. Dieselbe Nummer in
  * zwei Fragen steht einmal da.
  */
-export function whoIn(
+function whoIn(
   values: ReadonlyMap<string, string> | undefined, fields: readonly OpenField[]
 ): { name: string; phones: readonly Numbered[] } {
   if (values === undefined) return { name: t('forms.ext.sealedName'), phones: [] };
@@ -245,8 +245,7 @@ export const NO_FILTER: EntryFilter = { q: '', step: '', hidden: false };
 
 export const isFiltered = (filter: EntryFilter): boolean => filter.q.trim() !== '' || filter.step !== '' || filter.hidden;
 
-/** Die festen Wahlen des Schrittfilters; dazu je Schritt seine eigenen (`stepKindsOf`). */
-/** Die Wahlen des Filters — Wert → SCHLÜSSEL der Beschriftung (`t(label)` beim Zeichnen). */
+/** Die festen Wahlen des Schrittfilters (dazu je Schritt seine eigenen, `stepKindsOf`) — Wert → SCHLÜSSEL der Beschriftung (`t(label)` beim Zeichnen). */
 export const STEP_CHOICES: readonly (readonly [string, string])[] = [
   ['', 'forms.ext.showAll'],
   ['open', 'formsOffice.desk.open'],
@@ -318,7 +317,7 @@ export const folded = (text: string): string =>
   text.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 /** Sucht in Name, Nummern und Antworten; Ziffern auch ohne Leerzeichen („600700" findet „+48 600 700 800"). */
-export function textMatches(q: string, row: DeskRow): boolean {
+function textMatches(q: string, row: DeskRow): boolean {
   const words = folded(q).split(/\s+/).filter((one) => one !== '');
   if (words.length === 0) return true;
 
@@ -448,7 +447,7 @@ export function readSections(text: string): readonly PanelSection[] {
 /* -- 0104: Spalten der „Lista osób" — auch aus den Unterformularen ---------------------- */
 
 /** Eine Spalte: eine Frage des Formulars — oder (0104) eines seiner Unterformulare. */
-export interface Column {
+interface Column {
   readonly id: string;
   readonly label: string;
   /** Aus welchem Unterformular — `null`: aus dem Formular selbst. */
@@ -538,13 +537,12 @@ async function readDesk(formId: string, ring: Ring): Promise<EntryDesk> {
  * wurden (mit demselben Bund); sonst frisch.
  */
 export function loadEntryDesk(formId: string, ring: Ring): Promise<EntryDesk> {
-  const key = formId;
-  const was = kept.get(key);
+  const was = kept.get(formId);
   if (was !== undefined && was.ring === ring && Date.now() - was.at < KEEP_MS) return was.desk;
 
   const desk = readDesk(formId, ring);
-  kept.set(key, { ring, at: Date.now(), desk });
-  desk.catch(() => { if (kept.get(key)?.desk === desk) kept.delete(key); });
+  kept.set(formId, { ring, at: Date.now(), desk });
+  desk.catch(() => { if (kept.get(formId)?.desk === desk) kept.delete(formId); });
   return desk;
 }
 

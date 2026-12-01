@@ -28,7 +28,7 @@ export const fold = (text: string): string => text.toLocaleLowerCase('pl-PL')
   .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l'); // i18n-ignore: Suchnorm, keine Oberfläche
 
 /** Wie gut ein Eintrag passt — kleiner ist besser, `null`: gar nicht. */
-export function scoreOf(words: readonly string[], entry: SearchEntry): number | null {
+function scoreOf(words: readonly string[], entry: SearchEntry): number | null {
   const label = fold(entry.label);
   const all = `${label} ${fold(entry.hint ?? '')} ${fold(entry.kind)}`;
   if (!words.every((w) => all.includes(w))) return null;

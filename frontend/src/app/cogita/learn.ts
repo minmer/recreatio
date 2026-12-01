@@ -24,13 +24,14 @@ import { aad, Field, fromBase64Url, open, openText, seal, sealText, toBase64Url,
 import { idbDelete, idbGet, idbKeys, idbPut } from '../core/idb';
 import { newId } from '../core/ids';
 import { call, Unreachable, WorkspaceError } from '../core/session';
-import { readParams, readSeed, type Card, type ParamValue } from './cardBasics';
+import { readParams, readSeed, type Card, type ParamValue, clip } from './cardBasics';
 import { dueAt, snapshotOf, type Mark, type Snapshot, type Spacing } from './knowness';
 import { AWARD_PREFIX, withAwards } from './rewards';
 import { effectiveSpacing, OWN_PREFIX, ownSpacing, withOwnSpacing, withOwnStack, type AreaSpacing } from './spacing';
 import { keepServerRuns, serverRuns } from './worldmap/wmFeatures';
 import { readRun, withOwnLevels, withOwnPillar, type LevelRule, type RunRecord } from './worldmap/wmRuns';
 import { reviewable, type ReviewScope } from './worldmap/wmState';
+import { isObject } from '../core/jsonKit';
 
 /* -- Was gespeichert wird ---------------------------------------------------------------- */
 
@@ -178,13 +179,12 @@ const batchAad = (batchId: string) => aad('cogita', 'learn_batch', batchId, Fiel
 const holderAad = (batchId: string) => aad('cogita', 'learn_key', `${batchId}.holder`, Field.LearnKey, 1);
 const areaAad = (batchId: string) => aad('cogita', 'learn_key', `${batchId}.area`, Field.LearnKey, 1);
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const clip = (text: string, n: number) => (text.length <= n ? text : `${text.slice(0, n - 1)}…`); // i18n-ignore
-
 function readAnswer(raw: unknown): AnswerRecord | null {
   if (!isObject(raw)) return null;
   const { id, key, question, direction, fingerprint, at, correctness } = raw;
   if (typeof id !== 'string' || typeof key !== 'string' || typeof at !== 'number' || typeof correctness !== 'number') return null;
+  const params = readParams(raw.params);
+  const seed = readSeed(raw.seed);
   return {
     id, key,
     question: typeof question === 'string' ? question : key,
@@ -195,8 +195,8 @@ function readAnswer(raw: unknown): AnswerRecord | null {
     ...(typeof raw.ms === 'number' ? { ms: raw.ms } : {}),
     ...(typeof raw.via === 'string' ? { via: raw.via } : {}),
     ...(typeof raw.hints === 'number' && raw.hints > 0 ? { hints: Math.min(20, Math.floor(raw.hints)) } : {}),
-    ...(readParams(raw.params) === undefined ? {} : { params: readParams(raw.params)! }),
-    ...(readSeed(raw.seed) === undefined ? {} : { seed: readSeed(raw.seed)! }),
+    ...(params === undefined ? {} : { params }),
+    ...(seed === undefined ? {} : { seed }),
     ...(typeof raw.lead === 'string' && raw.lead !== '' ? { lead: raw.lead } : {}),
     /* 2026-11-03 (G) — wofür eine Antwort auf einer Seite ausserdem zählt. */
     ...(Array.isArray(raw.about) && raw.about.some((x) => typeof x === 'string' && x !== '') ? { about: raw.about.filter((x): x is string => typeof x === 'string' && x !== '').slice(0, 24) } : {}),
@@ -507,6 +507,9 @@ export const loadDue = (): Promise<{ now: string; due: readonly DueRow[] }> => c
 /* -- Die Ablage ohne Netz ------------------------------------------------------------------------- */
 
 const outboxKey = (holder: Holder, batchId: string) => `${holderKey(holder)}:${batchId}`;
+
+/** Ein Stapel aus der Ablage, wie `openOwn` ihn öffnet (sein Schlüssel ist der für den Halter). */
+const queuedAsStored = (batch: SealedBatch): StoredBatch => ({ ...batch, holderRoleId: batch.holderRoleId ?? null, holderSeatId: null, key: batch.keyForHolder, createdAt: '' });
 
 /** Was noch hinaus muss — versiegelte Stapel, sicher abgelegt. */
 export async function pending(holder: Holder): Promise<SealedBatch[]> {
@@ -827,7 +830,7 @@ export class Learner {
     this.fallback = null;
     for (const batch of await pending(holder)) {
       if (batch.areaId !== from) continue;
-      const body = await openOwn(holder, { ...batch, holderRoleId: batch.holderRoleId ?? null, holderSeatId: null, key: batch.keyForHolder, createdAt: '' });
+      const body = await openOwn(holder, queuedAsStored(batch));
       if (body !== null) {
         const again = await sealBatch(batch.libraryId, holder, batch.kind === 'run' ? holderOnly(fallback) : fallback, body as BatchBody);
         await idbPut('outbox', outboxKey(holder, again.batchId), again);
@@ -967,7 +970,7 @@ export class Learner {
     for (const batch of await pending(holder)) {
       /* 2026-11-05 (Durchsicht) — nur, was zu dieser Baza gehört: die Ablage hält die Stapel des Halters in allen Bazy. */
       if (batch.libraryId !== this.libraryId) continue;
-      const body = await openOwn(holder, { ...batch, holderRoleId: batch.holderRoleId ?? null, holderSeatId: null, key: batch.keyForHolder, createdAt: '' });
+      const body = await openOwn(holder, queuedAsStored(batch));
       if (body === null) continue;
       if (!LATEST_KINDS.has(batch.kind)) { this.progress = absorb(this.progress, body); continue; }
       this.adoptQueued(batch, body, pulled);
@@ -1059,6 +1062,7 @@ export class Learner {
   /** Eine Antwort festhalten — sofort im Fortschritt, hinaus mit dem nächsten Stapel. */
   record(card: Card, correctness: number, extras: { given?: string; ms?: number; via?: string; hints?: number; params?: Readonly<Record<string, ParamValue>>; lead?: string; seed?: string; about?: readonly string[]; branch?: string; tags?: readonly string[] } = {}, at = Date.now()): { answer: AnswerRecord; snapshot: Snapshot } {
     const params = readParams(extras.params);
+    const seed = readSeed(extras.seed);
     const answer: AnswerRecord = {
       id: newId(), key: card.key, question: card.question, direction: card.direction, fingerprint: card.fingerprint,
       at, correctness: Math.max(0, Math.min(1, correctness)),
@@ -1068,7 +1072,7 @@ export class Learner {
       ...(extras.hints === undefined || extras.hints <= 0 ? {} : { hints: Math.floor(extras.hints) }),
       ...(params === undefined ? {} : { params }),
       ...(extras.lead === undefined || extras.lead === '' ? {} : { lead: extras.lead }),
-      ...(readSeed(extras.seed) === undefined ? {} : { seed: readSeed(extras.seed)! }),
+      ...(seed === undefined ? {} : { seed }),
       ...(extras.about === undefined || extras.about.length === 0 ? {} : { about: [...new Set(extras.about)].slice(0, 24) }),
       ...(extras.branch === undefined || extras.branch === '' ? {} : { branch: clip(extras.branch, 300) }),
       ...(extras.tags === undefined || extras.tags.length === 0 ? {} : { tags: [...new Set(extras.tags)].map((x) => clip(x, 80)).slice(0, 12) })
@@ -1275,7 +1279,6 @@ export class Learner {
     await this.change(valueChanges(this.progress.values, withOwnLevels(this.progress.values, own)));
   }
 
-  /** 2026-11-09 (Weltkarte) — die eigene Breite der Säulen (0,4–1); `null`: die des Admins. */
   /**
    * 2026-11-12 (Einstufung) — Gutschriften als Werte `~placed.<turm>`: der Zeitpunkt, 0 = zurückgenommen. Privat wie alle Werte,
    * geräteübergreifend, ohne Antwort (die Antworten der Einstufung gehen als gewöhnliche Antworten mit `via: "placement"` hinaus).
@@ -1298,6 +1301,7 @@ export class Learner {
     if (Object.keys(out).length > 0) await this.change(out);
   }
 
+  /** 2026-11-09 (Weltkarte) — die eigene Breite der Säulen (0,4–1); `null`: die des Admins. */
   async keepPillar(width: number | null): Promise<void> {
     await this.change(valueChanges(this.progress.values, withOwnPillar(this.progress.values, width)));
   }

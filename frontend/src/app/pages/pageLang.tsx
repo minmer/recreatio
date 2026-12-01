@@ -15,4 +15,3 @@ export function InLang({ lang, children }: { lang: Lang | null | undefined; chil
   return lang == null ? <>{children}</> : <LangScope lang={lang} bare>{children}</LangScope>;
 }
 
-export default InLang;

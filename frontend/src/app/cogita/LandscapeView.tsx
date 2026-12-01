@@ -211,7 +211,6 @@ function useKept(key: string, scope: string | null) {
   const [chosen, setChosenNow] = useState<string | null>(() => (start !== null ? start.chosen : mem.chosen));
   const [unit, setUnitNow] = useState<string | null>(() => (start !== null ? start.unit : mem.unit));
   /* Hat die Adresse nichts genannt, steht danach drin, was das Gedächtnis kannte. */
-  const [started] = useState(() => start !== null || mem.focus.length > 0 || mem.chosen !== null);
   useEffect(() => {
     if (scope !== null && start === null && (mem.focus.length > 0 || mem.chosen !== null || mem.unit !== null)) writeKept(scope, mem.focus, mem.chosen, false, mem.unit);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -289,7 +288,7 @@ function useKept(key: string, scope: string | null) {
     };
     step();
   };
-  return { mem, focus, setFocus, chosen, setChosen, unit, setUnit, restoreScroll, started };
+  return { mem, focus, setFocus, chosen, setChosen, unit, setUnit, restoreScroll };
 }
 
 /* -- Die Ansicht ------------------------------------------------------------------------------------------------ */
@@ -768,7 +767,7 @@ function HexLandscape({ view, cards, learner, onOpen, compact = false, rewards =
     const band = info.band ?? 'mountain';
     const topKey = world?.chain[t]?.[0];
     const todo = band === 'known' ? T.todoKnown : band === 'due' ? T.todoDue(Math.max(1, dueBy.get(id) ?? 1)) : band === 'ring' ? (info.locked ? T.nextFirst : T.todoReady) : T.todoMissing(Math.max(1, info.steps - 1));
-    return { id, label: tg.graph.labels[t], steps: info.steps, band, subject: topKey !== undefined ? topSubject.get(topKey) ?? -1 : colourOf([t]), glow: band === 'ring' && !info.locked,
+    return { id, label: tg.graph.labels[t], steps: info.steps, band, subject: topKey !== undefined ? topSubject.get(topKey) ?? -1 : colourOf([t]),
       /* 2026-11-04 (Prompt 15, 4b) — der Ring: die mittlere Kenntnis seiner Karten (keine Zeichen auf den Feldern mehr). */
       share: info.total === 0 ? (band === 'known' || band === 'due' ? 1 : 0) : info.mean, todo,
       due: band === 'due' || (dueBy.get(id) ?? 0) > 0, portals: portalsOf(id) };
@@ -1186,15 +1185,13 @@ function HexLandscape({ view, cards, learner, onOpen, compact = false, rewards =
   ) : null;
   /* 2026-11-05 — das Haus: der eigene Stand (ein gewähltes Thema hat Vorrang). */
   const homeNumbers = { land: landCount, won: wonCount, regions: tops.length, ready: readyCount, due: dueCards.length, topics: worldTopics.length };
-  /* 2026-11-05 (Prompt 17) — dieselben Regeln wie der Zähler oben (einmal gerechnet: sonst begann jede Tafel bei jedem Rendern neu). */
-  const homeRules = pointsRules;
   const homeReview = learner === null || dueCards.length === 0 ? null : () => { setHomeOpen(null); reviewCards(T.dueCards(dueCards.length), dueCards); };
   const homePanel = homeOpen === 'panel' && chosenId === null
-    ? <HomePanel lib={lib} learner={learner} rules={homeRules} numbers={homeNumbers} onReview={homeReview} onAll={() => setHomeOpen('full')} onClose={() => setHomeOpen(null)} />
+    ? <HomePanel lib={lib} learner={learner} rules={pointsRules} numbers={homeNumbers} onReview={homeReview} onAll={() => setHomeOpen('full')} onClose={() => setHomeOpen(null)} />
     : null;
   /* Die Legende sagt nur, was gerade gilt. */
   const legend = () => (
-    <Legend show={{ land: landCount > 0, glow: readyCount > 0, flag: conquered.size > 0, links: links !== null, piece: mapPieces.some((p) => p.kind === 'single'), goal: goal !== null, way: way !== null }} folded />
+    <Legend show={{ land: landCount > 0, glow: readyCount > 0, flag: conquered.size > 0, links: links !== null, piece: mapPieces.some((p) => p.kind === 'single'), goal: goal !== null, way: way !== null }} />
   );
 
   return host(
@@ -1274,7 +1271,7 @@ function HexLandscape({ view, cards, learner, onOpen, compact = false, rewards =
         )}
       </div>
       {more}
-      {homeOpen === 'full' && <HomeFull lib={lib} learner={learner} rules={homeRules} cards={cards} numbers={homeNumbers} onReview={homeReview} onClose={() => setHomeOpen(null)} />}
+      {homeOpen === 'full' && <HomeFull lib={lib} learner={learner} rules={pointsRules} cards={cards} numbers={homeNumbers} onReview={homeReview} onClose={() => setHomeOpen(null)} />}
       <p className="cg-sr" aria-live="polite">{said}</p>
       {!compact && <TopicList topics={worldTopics} onChoose={(x) => selectTopic(tg.graph.ids[x])} />}
     </div>
@@ -1283,9 +1280,8 @@ function HexLandscape({ view, cards, learner, onOpen, compact = false, rewards =
 
 /* -- Die Legende: nur, was gerade gilt; im Engen zu „Legende" gefaltet ------------------------------------------ */
 
-function Legend({ show, folded }: { folded: boolean; show: Readonly<Record<'land' | 'glow' | 'flag' | 'links' | 'piece' | 'goal' | 'way', boolean>> }) {
-  const [open, setOpen] = useState(!folded);
-  useEffect(() => { setOpen(!folded); }, [folded]);
+function Legend({ show }: { show: Readonly<Record<'land' | 'glow' | 'flag' | 'links' | 'piece' | 'goal' | 'way', boolean>> }) {
+  const [open, setOpen] = useState(false);
   const body = (
     <ul className="cg-ls-legend" data-landscape-legend="">
       <li><span className="cg-ls-legend-tones" aria-hidden><i /><i /><i /><i /></span>{T.legendRegion}</li>
@@ -1300,7 +1296,6 @@ function Legend({ show, folded }: { folded: boolean; show: Readonly<Record<'land
       {show.links && <li data-landscape-legend-mark="links"><svg className="cg-ls-legend-icon" viewBox="-12 -8 24 16" aria-hidden><path className="cg-ls-legend-needs" d="M-10,4 Q-4,-6 2,2" /><path className="cg-ls-legend-opens" d="M2,2 Q6,-4 11,-2" /></svg>{T.legendNeeds} · {T.legendOpens}</li>}
     </ul>
   );
-  if (!folded) return <div className="cg-ls-legendbox">{body}</div>;
   return (
     <div className="cg-ls-legendbox">
       <button type="button" className="wk-link-btn" aria-expanded={open} onClick={() => setOpen(!open)} data-landscape-legend-toggle="">{T.legend}</button>

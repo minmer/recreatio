@@ -36,10 +36,12 @@ import { texPieces, texSource } from '../core/tex';
 import { appLang, tIn } from '../core/i18n';
 import { dateOrdinal, dateText, fieldsOf, fieldUnit, labelOf, plainOf, readDate, valuesOf, type Entity, type Lookup, type Value } from './schema';
 import { readRule, ruleMatches, type RuleGroup } from './selection';
+import { str, clip } from './cardBasics';
+import { isObject } from '../core/jsonKit';
 
 /* -- Die Beschreibung ----------------------------------------------------------------------------------------- */
 
-export interface EntryDraw {
+interface EntryDraw {
   /** Die Art: Kennung, `@bleibender/name` oder ihr Name. */
   readonly kind: string;
   readonly rule: RuleGroup | null;
@@ -51,7 +53,7 @@ export interface EntryDraw {
   readonly repeat: boolean;
 }
 
-export interface ParamSpec {
+interface ParamSpec {
   readonly name: string;
   /** Gezogen aus [von, bis] mit `step` (ganze Grenzen: 1) — oder aus `values` — oder Einträge. */
   readonly random?: readonly [number, number];
@@ -61,7 +63,7 @@ export interface ParamSpec {
   readonly entries?: EntryDraw;
 }
 
-export interface LetSpec {
+interface LetSpec {
   readonly name: string;
   readonly value: string;
 }
@@ -80,8 +82,6 @@ export const PARAM_TRIES = 60;
 const NAME = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/;
 /** Namen, die die Aufgabe selbst setzt. */
 const RESERVED = new Set(['it', 'i', 'this']);
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
 const finite = (v: unknown): number | null => {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v.replace(',', '.')) : Number.NaN;
   return Number.isFinite(n) ? n : null;
@@ -263,7 +263,7 @@ export function recordOf(entity: Entity, look: Lookup, depth = 1): ValRecord {
 
 /* -- Ziehen --------------------------------------------------------------------------------------------------- */
 
-export interface Instance {
+interface Instance {
   /** Alle Werte: die gezogenen und die gerechneten (und `texts`). */
   readonly values: Record<string, Val>;
   /** Die gezogenen Einträge, in der Reihenfolge des Ziehens. */
@@ -315,7 +315,7 @@ export function specErrors(spec: ParamsSpec): string[] {
     const draw = p.entry ?? p.entries;
     if (draw !== undefined && draw.where !== '') {
       const e = compiled(draw.where, new Set([...names, 'it']));
-      if (typeof e === 'string') out.push(`„${p.name}”, warunek „${draw.where}”: ${e}.`);
+      if (typeof e === 'string') out.push(tIn(appLang(), 'cogitaLearnLogic.generator.whereError', { name: p.name, where: draw.where, error: e }));
     }
     names.add(p.name);
   }
@@ -368,9 +368,9 @@ export function drawInstance(spec: ParamsSpec, rng: () => number, world?: GenWor
     for (const p of spec.params) {
       const draw = p.entry ?? p.entries;
       if (draw === undefined) { env[p.name] = drawNumber(p, rng); continue; }
-      if (world === undefined) { problem = `„${p.name}”: losuje wpisy z bazy wiedzy — tutaj bazy nie ma.`; fatal = true; break; }
+      if (world === undefined) { problem = tIn(appLang(), 'cogitaLearnLogic.generator.noBase', { name: p.name }); fatal = true; break; }
       const kind = kindIn(world, draw.kind);
-      if (kind === undefined) { problem = `„${p.name}”: nie ma rodzaju „${draw.kind}” w tej bazie wiedzy.`; fatal = true; break; }
+      if (kind === undefined) { problem = tIn(appLang(), 'cogitaLearnLogic.generator.noKind', { name: p.name, kind: draw.kind }); fatal = true; break; }
       const where = wheres.get(p.name);
       let pool: readonly Entity[] | undefined = fixedPools.get(p.name);
       if (pool === undefined) {
@@ -453,10 +453,8 @@ export function sampleInstances(spec: ParamsSpec, seeds: readonly string[], rngO
 
 export type Stored = number | string | readonly (number | string)[];
 
-const clip = (text: string, n: number): string => (text.length <= n ? text : `${text.slice(0, n - 1)}…`); // i18n-ignore
-
 /** Ein Wert, wie ihn die Antwort mitnimmt: Zahlen, Texte (gekürzt), Einträge als `@kennung`, kurze Listen davon. */
-export function storedValue(v: Val): Stored | undefined {
+function storedValue(v: Val): Stored | undefined {
   if (typeof v === 'number') return Number.isFinite(v) ? Number(v.toPrecision(12)) : undefined;
   if (typeof v === 'string') return clip(v, 80);
   if (isRecord(v)) return `@${recordId(v)}`;
@@ -488,7 +486,7 @@ export function numberText(n: number, math = false): string {
 }
 
 /** Ein gerechneter Wert als Text — eine Zahl (siehe `numberText`), ein Text mit einfachem Minus, eine Liste mit Kommas, ein Eintrag mit seinem Namen. */
-export function valText(v: Val, math = false): string {
+function valText(v: Val, math = false): string {
   if (typeof v === 'number') return numberText(v, math);
   if (typeof v === 'string') {
     const plain = v.replace(/−/g, '-');
@@ -538,7 +536,7 @@ export function fillParams(text: string, values: Readonly<Record<string, Val>>):
 }
 
 /** Die Schlüssel einer Frage, deren Texte Platzhalter tragen dürfen. 2026-11-03: auch `correct`, `value`, `tolerance`, `unit`. */
-export const PARAM_KEYS = ['prompt', 'answers', 'options', 'items', 'left', 'right', 'leftLabel', 'rightLabel', 'back', 'hints', 'explanation', 'feedback', 'extra', 'alternatives', 'choices', 'task', 'correct', 'value', 'tolerance', 'unit'] as const;
+const PARAM_KEYS = ['prompt', 'answers', 'options', 'items', 'left', 'right', 'leftLabel', 'rightLabel', 'back', 'hints', 'explanation', 'feedback', 'extra', 'alternatives', 'choices', 'task', 'correct', 'value', 'tolerance', 'unit'] as const;
 
 /** Ein ganzer Platzhalter in einer Liste: `"{distraktory}"`. */
 const WHOLE = /^\s*\{([^{}\s](?:[^{}]*[^{}\s])?)\}\s*$/;
@@ -566,7 +564,7 @@ const TRUE_WORDS = new Set(['1', 'true', 'prawda', 'tak', 'yes']);
 const FALSE_WORDS = new Set(['0', 'false', 'fałsz', 'falsz', 'nie', 'no', '']); // i18n-ignore
 const numberOf = (x: unknown): unknown => {
   if (typeof x !== 'string') return x;
-  const n = Number(x.trim().replace(',', '.').replace(/^-/, '-'));
+  const n = Number(x.trim().replace(',', '.').replace(/^−/, '-'));
   return x.trim() !== '' && Number.isFinite(n) ? n : x;
 };
 

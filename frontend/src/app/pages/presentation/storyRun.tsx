@@ -121,6 +121,8 @@ export function useStoryRun(show: Show, pageId: string | null, given: CogitaLear
   const [version, setVersion] = useState(0);
   const visited = useRef(new Set<string>());
   const keepTimer = useRef<number | null>(null);
+  /* Was der wartende Merker tun wird — beim Schliessen sofort getan, sonst ginge die letzte Stelle verloren. */
+  const keepNow = useRef<(() => void) | null>(null);
 
   const base = story?.base ?? '';
   const storage = story?.storage ?? '';
@@ -159,7 +161,16 @@ export function useStoryRun(show: Show, pageId: string | null, given: CogitaLear
       }
     })();
 
-    const leave = () => { void made?.flush().catch(() => undefined); };
+    const leave = () => {
+      if (keepTimer.current !== null) {
+        window.clearTimeout(keepTimer.current);
+        keepTimer.current = null;
+        const now = keepNow.current;
+        keepNow.current = null;
+        now?.();
+      }
+      void made?.flush().catch(() => undefined);
+    };
     window.addEventListener('pagehide', leave);
     return () => {
       alive = false;
@@ -266,7 +277,7 @@ export function useStoryRun(show: Show, pageId: string | null, given: CogitaLear
         */
         const ends = nextOf(show, sceneKey).kind === 'end';
         if (keepTimer.current !== null) window.clearTimeout(keepTimer.current);
-        keepTimer.current = window.setTimeout(() => {
+        const keep = () => {
           const kept = learner.progress.positions.get(flowOf(pageId));
           const done = ends || kept?.done === true;
           /* 2026-11-03 (Prompt 5) — die Ziele des Ablaufs der Baza, der auf diese Seite zeigt (der Przegląd): einmal erreicht bleibt erreicht. */
@@ -279,7 +290,9 @@ export function useStoryRun(show: Show, pageId: string | null, given: CogitaLear
             ...(done ? { done: true } : {}), ...(pagePath === null || pagePath === '' ? {} : { path: pagePath }),
             ...(goals.length > 0 ? { goals } : {})
           }).catch(() => undefined);
-        }, ends ? 300 : 1500);
+        };
+        keepNow.current = keep;
+        keepTimer.current = window.setTimeout(() => { keepTimer.current = null; keepNow.current = null; keep(); }, ends ? 300 : 1500);
       },
       last: () => learner.progress.positions.get(flowOf(pageId))?.step ?? null
     };

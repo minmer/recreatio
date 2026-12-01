@@ -322,19 +322,7 @@ public static partial class Library
         var removed = new List<object>(gone.Count);
         foreach (var one in gone)
         {
-            await using var drop = new SqlCommand("""
-                INSERT INTO app.library_entry_version (entry_id, version, kind, epoch, sealed, written_at, written_by_account_id)
-                SELECT id, version, kind, epoch, sealed, updated_at, written_by_account_id
-                  FROM app.library_entry
-                 WHERE id = @entry AND library_id = @library AND sealed IS NOT NULL
-                   AND NOT EXISTS (SELECT 1 FROM app.library_entry_version v WHERE v.entry_id = @entry AND v.version = app.library_entry.version);
-                DELETE FROM app.library_public_ref WHERE entry_id = @entry OR ref_id = @entry;
-                UPDATE app.library_entry
-                   SET sealed = NULL, deleted_at = @now, updated_at = @now, version = version + 1,
-                       published_at = NULL, published_as = NULL, public_key = NULL, public_sort = NULL,
-                       public_summary = NULL, public_json = NULL
-                 WHERE id = @entry AND library_id = @library AND deleted_at IS NULL;
-                """, connection, tx);
+            await using var drop = new SqlCommand(TombstoneSql, connection, tx);
             drop.Parameters.AddWithValue("@entry", one.Id);
             drop.Parameters.AddWithValue("@library", id);
             drop.Parameters.AddWithValue("@now", now);

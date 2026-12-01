@@ -13,6 +13,7 @@ internal static class PlatformChecks
         Invites(check);
         TaskPeriods(check);
         TasksLeftOpen(check);
+        OldSeries(check);
         Postal(check);
         Catalog(check);
         LinkAims(check);
@@ -142,6 +143,57 @@ internal static class PlatformChecks
         var running = new[] { now.AddMinutes(-5) };
         check(Tasks.LeftOpen(running, 60, new HashSet<DateTimeOffset>(), now.AddDays(-1), now).Count == 0, "left open: an occurrence still running is not left open");
         check(Tasks.LeftOpen(new[] { shownFrom.AddHours(1) }, 15, new HashSet<DateTimeOffset>(), shownFrom, now).Count == 0, "left open: the shown range has its own");
+    }
+
+    /// <summary>2026-11-30 — eine Reihe verschwindet nicht, weil sie alt ist (früher: nach 2000 Schritten ab ihrem Anfang).</summary>
+    private static void OldSeries(Action<bool, string> check)
+    {
+        var zone = Zones.Of("Europe/Warsaw");
+        DateTimeOffset At(int y, int m, int d, int h = 10) => Zones.AtLocal(new DateTime(y, m, d, h, 0, 0), zone);
+        string Days(IEnumerable<DateTimeOffset> list) => string.Join(",", list.Select(at => TimeZoneInfo.ConvertTime(at, zone).ToString("yyyy-MM-dd HH:mm")));
+        const int Sunday = 1 << 6, Monday = 1, Wednesday = 1 << 2;
+        check(Zones.BitOf(DayOfWeek.Sunday) == Sunday && Zones.BitOf(DayOfWeek.Monday) == Monday && Zones.BitOf(DayOfWeek.Wednesday) == Wednesday, "old series: the weekday bits of the checks are the service's");
+
+        /* Sonntags um zehn, seit 2015: zwölf Jahre später steht sie in der Woche wie am ersten Tag. */
+        var weekly = Calendar.Occurrences(At(2015, 1, 4), "weekly", 1, Sunday, null, null, At(2026, 11, 23, 0), At(2026, 11, 29, 23), zone);
+        check(Days(weekly) == "2026-11-29 10:00", $"old series: a weekly series from 2015 still shows in 2026 ({Days(weekly)})");
+
+        var daily = Calendar.Occurrences(At(2015, 1, 4), "daily", 1, null, null, null, At(2026, 11, 23, 0), At(2026, 11, 25, 23), zone);
+        check(Days(daily) == "2026-11-23 10:00,2026-11-24 10:00,2026-11-25 10:00", $"old series: a daily series from 2015 still shows in 2026 ({Days(daily)})");
+
+        var third = Calendar.Occurrences(At(2015, 1, 4), "daily", 3, null, null, null, At(2026, 11, 23, 0), At(2026, 11, 29, 23), zone);
+        var thirdFromStart = Enumerable.Range(0, 5000).Select(i => new DateTime(2015, 1, 4).AddDays(3L * i)).Where(d => d >= new DateTime(2026, 11, 23) && d <= new DateTime(2026, 11, 29)).Select(d => d.ToString("yyyy-MM-dd") + " 10:00");
+        check(Days(third) == string.Join(",", thirdFromStart), $"old series: every third day keeps its rhythm from the first day ({Days(third)})");
+
+        /* Alle zwei Wochen montags und mittwochs: dieselben Tage wie eine Reihe, die 300 Doppelwochen später beginnt. */
+        var old = Calendar.Occurrences(At(2015, 1, 5), "weekly", 2, Monday | Wednesday, null, null, At(2026, 11, 1, 0), At(2026, 12, 15, 23), zone);
+        var young = Calendar.Occurrences(Zones.AtLocal(new DateTime(2015, 1, 5, 10, 0, 0).AddDays(14 * 300), zone), "weekly", 2, Monday | Wednesday, null, null, At(2026, 11, 1, 0), At(2026, 12, 15, 23), zone);
+        check(old.Count == 6 && Days(old) == Days(young), $"old series: every second week keeps its weeks ({Days(old)} / {Days(young)})");
+
+        /* Monatlich am 31. und jährlich am 29. Februar: der Tag wird vom ersten Termin aus gerechnet, nicht fortgeschrieben. */
+        var monthly = Calendar.Occurrences(At(2015, 1, 31), "monthly", 1, null, null, null, At(2026, 11, 1, 0), At(2027, 3, 31, 23), zone);
+        check(Days(monthly) == "2026-11-30 10:00,2026-12-31 10:00,2027-01-31 10:00,2027-02-28 10:00,2027-03-31 10:00", $"old series: monthly on the 31st ({Days(monthly)})");
+        var yearly = Calendar.Occurrences(At(2000, 2, 29), "yearly", 1, null, null, null, At(2026, 1, 1, 0), At(2026, 12, 31, 23), zone);
+        var leap = Calendar.Occurrences(At(2000, 2, 29), "yearly", 4, null, null, null, At(2028, 1, 1, 0), At(2028, 12, 31, 23), zone);
+        check(Days(yearly) == "2026-02-28 10:00" && Days(leap) == "2028-02-29 10:00", $"old series: yearly from a leap day ({Days(yearly)} / {Days(leap)})");
+
+        /* Mit Anzahl wird von vorn gezählt — auch über 2000 Tage hinaus, und danach ist Schluss. */
+        var counted = Calendar.Occurrences(At(2015, 1, 4), "weekly", 1, Sunday, null, 400, At(2022, 8, 15, 0), At(2022, 9, 30, 23), zone);
+        check(Days(counted) == "2022-08-21 10:00,2022-08-28 10:00", $"old series: 400 Sundays end with the 400th ({Days(counted)})");
+
+        /* Bis zu einem Tag: nichts danach; ein Fenster vor dem Anfang: nichts. */
+        var ended = Calendar.Occurrences(At(2015, 1, 4), "weekly", 1, Sunday, At(2026, 11, 22, 23), null, At(2026, 11, 16, 0), At(2026, 12, 31, 23), zone);
+        check(Days(ended) == "2026-11-22 10:00", $"old series: 'until' still ends it ({Days(ended)})");
+        check(Calendar.Occurrences(At(2026, 12, 6), "weekly", 1, Sunday, null, null, At(2026, 11, 1, 0), At(2026, 11, 30, 23), zone).Count == 0, "old series: nothing before the first day");
+
+        /* Ein erfundenes Fenster am Anfang der Zeitrechnung: leer, kein Fehler. */
+        var dawn = new DateTimeOffset(1, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        check(Calendar.Occurrences(At(2026, 12, 6), "weekly", 1, Sunday, null, null, dawn, dawn.AddDays(30), zone).Count == 0, "old series: a window at the dawn of time is empty, not an error");
+        check(Calendar.Occurrences(dawn, "daily", 1, null, null, null, dawn.AddHours(5), dawn.AddDays(2), zone).Count >= 1, "old series: a series that starts at the dawn of time does not throw");
+
+        /* Die Umstellung der Uhr: der Termin bleibt um zehn. */
+        var change = Calendar.Occurrences(At(2015, 1, 4), "weekly", 1, Sunday, null, null, At(2027, 3, 22, 0), At(2027, 4, 4, 23), zone);
+        check(Days(change) == "2027-03-28 10:00,2027-04-04 10:00", $"old series: ten o'clock on both sides of the clock change ({Days(change)})");
     }
 
     private static void TaskPeriods(Action<bool, string> check)

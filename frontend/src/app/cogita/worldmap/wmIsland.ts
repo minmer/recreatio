@@ -10,9 +10,9 @@
  */
 
 /** Eine Scheibe der Insel: Mitte und Halbmesser (Weltkoordinaten). */
-export type Disc = readonly [number, number, number];
+type Disc = readonly [number, number, number];
 /** Ein Baum: Mitte und Grösse. */
-export type Tree = readonly [number, number, number];
+type Tree = readonly [number, number, number];
 
 export interface IslandInput {
   readonly places: readonly { readonly x: number; readonly y: number; readonly r: number }[];
@@ -20,14 +20,14 @@ export interface IslandInput {
   readonly tracks: readonly { readonly points: readonly number[] }[];
 }
 
-export interface Island {
+interface Island {
   /** Das Land (der Strand: dieselben Scheiben, um BEACH grösser, darunter gemalt). */
   readonly land: readonly Disc[];
   readonly trees: readonly Tree[];
 }
 
 /** Wie weit das Land über eine Säule hinausreicht, wie breit der Strand ist (Einheiten). */
-export const SHORE = 105;
+const SHORE = 105;
 export const BEACH = 14;
 /** Abstand der Bäume von Säulen und Gleisen (Einheiten). */
 export const TREE_CLEAR = 20;

@@ -21,7 +21,7 @@ import { levelsByPlace, type LevelRule } from './wmRuns';
 import { stateOf, type WorldState } from './wmState';
 import type { Lines, World } from './wmTypes';
 
-export interface PlacementWorld {
+interface PlacementWorld {
   readonly world: World;
   readonly lines: Lines;
   readonly state: WorldState;

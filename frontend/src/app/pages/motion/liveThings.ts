@@ -62,7 +62,7 @@ export interface Assign {
   readonly expr: Expr;
 }
 
-export interface PropRun {
+interface PropRun {
   readonly spec: PropSpec;
   readonly min: Expr | null;
   readonly max: Expr | null;
@@ -71,7 +71,7 @@ export interface PropRun {
 }
 
 /** Eine Rechnung einer Art: ob sie von der Zeit abhängt, und ob die Raten sie brauchen (dann läuft sie in jedem Zwischenschritt). */
-export interface LetRun {
+interface LetRun {
   readonly name: string;
   readonly expr: Expr;
   dynamic: boolean;

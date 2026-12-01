@@ -198,9 +198,9 @@ const deviceOf = (): string => {
 };
 
 /** Wie die Verbindung gerade steht — aus dem letzten Abruf (jede Sekunde). */
-export type RoomState = 'ok' | 'teacher-away' | 'down';
+type RoomState = 'ok' | 'teacher-away' | 'down';
 
-export function roomStateOf(pulse: RoomPulse | null, failing: string | null, now: number): RoomState {
+function roomStateOf(pulse: RoomPulse | null, failing: string | null, now: number): RoomState {
   if (failing !== null || pulse === null || now - pulse.at > 6000) return 'down';
   if (pulse.pulse === null) return 'ok';
   return pulse.pulse.hostAgo === null || pulse.pulse.hostAgo > 10_000 ? 'teacher-away' : 'ok';

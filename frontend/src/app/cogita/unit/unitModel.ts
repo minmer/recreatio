@@ -17,10 +17,11 @@
  */
 
 import { clampGroupSize, type StageWork } from './groupsModel';
+import { isObject, trimmed as str } from '../../core/jsonKit';
 
-export type StageType = 'core' | 'flex' | 'close';
-export type StageMode = 'P' | 'V' | 'R' | 'I' | 'O' | 'Q' | 'X';
-export const STAGE_MODES: readonly StageMode[] = ['P', 'V', 'R', 'I', 'O', 'Q', 'X'];
+type StageType = 'core' | 'flex' | 'close';
+type StageMode = 'P' | 'V' | 'R' | 'I' | 'O' | 'Q' | 'X';
+const STAGE_MODES: readonly StageMode[] = ['P', 'V', 'R', 'I', 'O', 'Q', 'X'];
 
 export type UnitItem =
   | { readonly kind: 'flow'; readonly id?: string; readonly flow: string; readonly start?: { readonly step: string; readonly exit?: string } }
@@ -54,7 +55,7 @@ export interface UnitSettings {
   readonly resumeShare: number;
 }
 
-export const DEFAULT_UNIT_SETTINGS: UnitSettings = { stuckWrong: 2, stuckMinutes: 3, resumeShare: 0.5 };
+const DEFAULT_UNIT_SETTINGS: UnitSettings = { stuckWrong: 2, stuckMinutes: 3, resumeShare: 0.5 };
 
 export interface Unit {
   readonly id: string;
@@ -64,16 +65,14 @@ export interface Unit {
   readonly settings: UnitSettings;
 }
 
-export const PROMPT_MAX = 80;
+const PROMPT_MAX = 80;
 const ITEMS_MAX = 40;
 const STAGES_MAX = 80;
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const num = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 
 /** Ein Item, wie es gespeichert steht — `null`: unlesbar. */
-export function readItem(raw: unknown): UnitItem | null {
+function readItem(raw: unknown): UnitItem | null {
   if (!isObject(raw)) return null;
   const id = str(raw.id) || undefined;
   const withId = id === undefined ? {} : { id };
@@ -141,7 +140,7 @@ export function readUnit(id: string, data: Readonly<Record<string, unknown>>): U
 }
 
 /** Was eine Einheit beim Einspielen verlangt — Fehler (blockieren) und Warnungen, als Schlüssel mit Werten (übersetzt anderswo). */
-export interface UnitProblem { readonly key: string; readonly vars: Readonly<Record<string, string | number>>; readonly error: boolean }
+interface UnitProblem { readonly key: string; readonly vars: Readonly<Record<string, string | number>>; readonly error: boolean }
 
 export function unitProblems(data: Readonly<Record<string, unknown>>, has: { flow: (id: string) => boolean; question: (id: string) => boolean }): UnitProblem[] {
   const out: UnitProblem[] = [];
@@ -206,7 +205,7 @@ export type HostEvent =
   | { readonly kind: 'plan'; readonly order: readonly string[]; readonly skipped: readonly string[]; readonly added: Readonly<Record<string, readonly UnitItem[]>>; readonly extend: Readonly<Record<string, number>>; readonly at: number };
 
 /** Die Etapy in der Reihenfolge, die der Lehrer jetzt will (umgestellt, ausgelassen, mit hinzugefügten Items, verlängert). */
-export function plannedStages(unit: Unit, plan: Extract<HostEvent, { kind: 'plan' }> | null): UnitStage[] {
+function plannedStages(unit: Unit, plan: Extract<HostEvent, { kind: 'plan' }> | null): UnitStage[] {
   if (plan === null) return [...unit.stages];
   const byId = new Map(unit.stages.map((s) => [s.id, s]));
   const ordered = [...plan.order.map((id) => byId.get(id)).filter((s): s is UnitStage => s !== undefined), ...unit.stages.filter((s) => !plan.order.includes(s.id))];
@@ -224,7 +223,7 @@ export const recapStage = (lesson: number, questions: readonly string[], title: 
 
 export type Phase = 'lobby' | 'lesson' | 'closing' | 'between' | 'closed';
 
-export interface UnitNow {
+interface UnitNow {
   readonly phase: Phase;
   /** Welche Stunde (1…); zwischen den Stunden: die zuletzt gehaltene. */
   readonly lesson: number;
@@ -304,7 +303,7 @@ export interface Progress {
 
 export type StudentStatus = 'none' | 'working' | 'done' | 'waiting' | 'stuck' | 'help';
 
-export interface StudentRow {
+interface StudentRow {
   readonly participant: string;
   readonly items: ReadonlyMap<string, StudentStatus>;
   readonly status: StudentStatus;

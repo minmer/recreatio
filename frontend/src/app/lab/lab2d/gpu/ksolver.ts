@@ -264,8 +264,6 @@ fn putF(i: u32, v: f32) { cgs[i] = bitcast<u32>(v); }
 
 export const MAIN = '@compute @workgroup_size(WG) fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invocation_id) lid3: vec3<u32>, @builtin(workgroup_id) wid3: vec3<u32>)';
 
-/** CG-Vektoren in cgv: Lösung, rechte Seite, zwei Suchrichtungen, A p. */
-export const CGV = { XS: 0, BS: 1, P0: 2, P1: 3, Q: 4 } as const;
 const CGV_WGSL = `const V_XS: u32 = 0u; const V_BS: u32 = 1u; const V_P0: u32 = 2u; const V_P1: u32 = 3u; const V_Q: u32 = 4u;
 fn vi(v: u32, s: u32) -> u32 { return v * P.n0 + s; }`;
 

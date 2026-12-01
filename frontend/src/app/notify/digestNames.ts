@@ -9,7 +9,7 @@
 import { openFormName, openSeatName } from '../core/names';
 import type { Digest, DigestWaiting } from './notify';
 
-const openWaiting = async (waiting: DigestWaiting | undefined, forms: boolean): Promise<DigestWaiting | undefined> => waiting === undefined || !forms ? waiting : {
+const openWaiting = async (waiting: DigestWaiting | undefined): Promise<DigestWaiting | undefined> => waiting === undefined ? waiting : {
   ...waiting,
   list: await Promise.all(waiting.list.map(async (one) => one.moduleId === undefined ? one : { ...one, name: await openFormName({ ...one, moduleId: one.moduleId }) }))
 };
@@ -23,7 +23,7 @@ export async function openDigest(digest: Digest): Promise<Digest> {
         seatId: chat.seatId, areaId: chat.seatAreaId, nameSealed: chat.seatNameSealed, nameEpoch: chat.seatNameEpoch
       })
     })),
-    openWaiting(digest.steps, true)
+    openWaiting(digest.steps)
   ]);
 
   return {

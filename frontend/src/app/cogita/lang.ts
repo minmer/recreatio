@@ -26,7 +26,7 @@ export function wordsT(lang: Lang): T {
 }
 
 /** Welche Sprache ein Text spricht (grob, aus häufigen Wörtern und Buchstaben) — `null`: unklar. */
-export function detectLang(texts: readonly string[]): Lang | null {
+function detectLang(texts: readonly string[]): Lang | null {
   let pl = 0;
   let de = 0;
   let en = 0;
@@ -77,21 +77,14 @@ export function words(lang: Lang) {
     known: t('cogitaLearn.words.known'),
     behind: t('cogitaLearn.words.behind'),
     away: (n: number) => t('cogitaLearn.words.away', { count: n }),
-    youKnow: t('cogitaLearn.words.youKnow'),
-    reviewFirstState: t('cogitaLearn.words.reviewFirstState'),
     goal: t('cogitaLearn.words.goal'),
     goalNow: t('cogitaLearn.words.goalNow'),
     goalReached: t('cogitaLearn.words.goalReached'),
-    goalMissing: (n: number) => t('cogitaLearn.words.goalMissing', { count: n }),
-    nextStep: t('cogitaLearn.words.nextStep'),
     show: t('cogitaLearn.words.show'),
     clearGoal: t('cogitaLearn.words.clearGoal'),
     setGoal: t('cogitaLearn.words.setGoal'),
     goalSet: (name: string) => t('cogitaLearn.words.goalSet', { name }),
-    goalCleared: t('cogitaLearn.words.goalCleared'),
     goalDone: (name: string) => t('cogitaLearn.words.goalDone', { name }),
-    goalRoute: t('cogitaLearn.words.goalRoute'),
-    goalRouteNote: (n: number, m: number) => t('cogitaLearn.words.goalRouteNote', { topics: t('cogitaLearn.count.topics', { count: n }), steps: t('cogitaLearn.count.steps', { count: m }) }),
     nextToGoal: (name: string) => t('cogitaLearn.words.nextToGoal', { name }),
     start: t('cogitaLearn.words.start'),
     review: t('cogitaLearn.words.review'),
@@ -101,12 +94,9 @@ export function words(lang: Lang) {
     openEntry: t('cogitaLearn.words.openEntry'),
     enter: t('cogitaLearn.words.enter'),
     close: t('cogitaLearn.words.close'),
-    unlocks: t('cogitaLearn.words.unlocks'),
     inside: (n: number) => t('cogitaLearn.words.inside', { n }),
-    chooseField: t('cogitaLearn.words.chooseField'),
     canLearnNote: t('cogitaLearn.words.canLearnNote'),
     otherTopics: t('cogitaLearn.words.otherTopics'),
-    readyList: t('cogitaLearn.words.readyList'),
     rotate: t('cogitaLearn.words.rotate'),
     computing: t('cogitaLearn.words.computing'),
     wait: t('cogitaLearn.words.wait'),
@@ -117,8 +107,6 @@ export function words(lang: Lang) {
     legendHeight: t('cogitaLearn.words.legendHeight'),
     legendDue: t('cogitaLearn.words.legendDue'),
     legendFirst: t('cogitaLearn.words.legendFirst'),
-    legendGoal: t('cogitaLearn.words.legendGoal'),
-    legendSeeThrough: t('cogitaLearn.words.legendSeeThrough'),
     /* Das Ende einer Powtórka */
     runDone: (n: number) => t('cogitaLearn.words.runDone', { count: n }),
     runStopped: t('cogitaLearn.words.runStopped'),
@@ -179,8 +167,6 @@ export function words(lang: Lang) {
     },
     autoKind: t('cogitaLearn.words.autoKind'),
     autoWhy: t('cogitaLearn.words.autoWhy'),
-    autoOneOf: (a: string, b: string): string => (a !== '' && b !== '' ? t('cogitaLearn.words.autoOneOf', { a, b })
-      : t('cogitaLearn.words.autoOrNothing', { x: a || b })),
     loopKind: t('cogitaLearn.words.loopKind'),
     /* 2026-11-20 — die Nachhilfe an einem Teil (adaptive Abläufe): eine kleine Schleife, nie im Fortschritt. */
     remedialKind: t('cogitaLearn.words.remedialKind'),
@@ -221,7 +207,6 @@ export function words(lang: Lang) {
     dueFirst: (names: string): string => t('cogitaLearn.words.dueFirst', { names }),
     startStory: t('cogitaLearn.words.startStory'),
     learn: t('cogitaLearn.words.learn'),
-    nextGo: (name: string): string => t('cogitaLearn.words.nextGo', { name }),
     workShort: (slides: number, questions: number): string => [slides > 0 ? t('cogitaLearn.count.slides', { count: slides }) : '', questions > 0 ? t('cogitaLearn.count.questions', { count: questions }) : ''].filter(Boolean).join(' · '),
     inStory: (name: string): string => t('cogitaLearn.words.inStory', { name }),
     /* 2026-11-04 (Prompt 13) — Abstecher in eine andere Erzählung */
@@ -240,7 +225,6 @@ export function words(lang: Lang) {
     crumbs: t('cogitaLearn.words.crumbs'),
     detourSkipped: t('cogitaLearn.words.detourSkipped'),
     skippedKind: t('cogitaLearn.words.skippedKind'),
-    detourOpen: t('cogitaLearn.words.detourOpen'),
     detourNote: t('cogitaLearn.words.detourNote'),
     /* 2026-11-05 (Prompt 23, B) — Abstecher als Zweige der Ścieżka */
     branchAfter: (n: number): string => t('cogitaLearn.words.branchAfter', { n }),
@@ -265,12 +249,10 @@ export function words(lang: Lang) {
     /* 2026-11-05 (Prompt 23, D4) — der Przegląd in einem Schritt („review") */
     reviewStepHead: t('cogitaLearn.words.reviewStepHead'),
     reviewStepOf: (k: number, n: number) => t('cogitaLearn.words.reviewStepOf', { k, n }),
-    reviewStepIntro: (ask: number, total: number, pct: number) => t('cogitaLearn.words.reviewStepIntro', { ask, total, pct }),
     reviewStepNone: t('cogitaLearn.words.reviewStepNone'),
     reviewStepScore: (good: number, total: number, pct: number) => t('cogitaLearn.words.reviewStepScore', { good, total, pct }),
     reviewStepPassed: t('cogitaLearn.words.reviewStepPassed'),
     reviewStepNotYet: (pct: number) => t('cogitaLearn.words.reviewStepNotYet', { pct }),
-    reviewStepStart: t('cogitaLearn.words.reviewStepStart'),
     /* 2026-11-05 (Prompt 23, D1) — ein Rysunek neben einer Folie, der nicht zu lesen ist */
     slideDrawingBroken: t('cogitaLearn.words.slideDrawingBroken'),
     fromStart: t('cogitaLearn.words.fromStart'),
@@ -429,12 +411,9 @@ export function rewardWords(lang: Lang) {
     openSays: t('cogitaLearn.reward.openSays'),
     back: t('cogitaLearn.reward.back'),
     counting: t('cogitaLearn.reward.counting'),
-    nextGoals: t('cogitaLearn.reward.nextGoals'),
     allDone: t('cogitaLearn.reward.allDone'),
-    restOnMap: t('cogitaLearn.reward.restOnMap'),
     levels: t('cogitaLearn.reward.levels'),
     level: (n: number) => t('cogitaLearn.reward.level', { n }),
-    levelNamed: (name: string) => t('cogitaLearn.reward.levelNamed', { name }),
     from: (n: number) => t('cogitaLearn.reward.from', { n: num(n) }),
     reached: t('cogitaLearn.reward.reached'),
     you: t('cogitaLearn.reward.you'),
@@ -443,7 +422,6 @@ export function rewardWords(lang: Lang) {
     notYet: t('cogitaLearn.reward.notYet'),
     beforeFirst: t('cogitaLearn.reward.beforeFirst'),
     here: (pct: number, name: string) => t('cogitaLearn.reward.here', { pct, name }),
-    hereOther: (pct: number, name: string) => t('cogitaLearn.reward.hereOther', { pct, name }),
     toNext: (n: number, name: string) => t('cogitaLearn.reward.toNext', { name, n: num(n) }),
     levelMeter: (name: string) => t('cogitaLearn.reward.levelMeter', { name }),
     brings: (name: string, frame: string) => t('cogitaLearn.reward.brings', { name, frame }),
@@ -464,7 +442,6 @@ export function rewardWords(lang: Lang) {
     onMapShort: t('cogitaLearn.reward.onMapShort'),
     onMapShortOther: t('cogitaLearn.reward.onMapShortOther'),
     closest: t('cogitaLearn.reward.closest'),
-    categories: t('cogitaLearn.reward.categories'),
     /** Die Kachel einer Kategorie: was ein Antippen tut (für Vorleser; sichtbar steht die Kategorie selbst). */
     showSteps: (name: string) => t('cogitaLearn.reward.showSteps', { name }),
     stepsOf: (k: number, n: number) => t('cogitaLearn.reward.stepsOf', { k, n }),
@@ -485,9 +462,7 @@ export function rewardWords(lang: Lang) {
     tiers: (k: number, n: number) => t('cogitaLearn.reward.tiers', { k, n }),
     allTiers: t('cogitaLearn.reward.allTiers'),
     earned: (date: string) => t('cogitaLearn.reward.earned', { date }),
-    notStarted: t('cogitaLearn.reward.notStarted'),
     onMap: t('cogitaLearn.reward.onMap'),
-    onMapOther: t('cogitaLearn.reward.onMapOther'),
     bonus: (n: number) => t('cogitaLearn.reward.bonus', { n: num(n) }),
     meter: (name: string) => t('cogitaLearn.reward.meter', { name }),
     history: t('cogitaLearn.reward.history'),

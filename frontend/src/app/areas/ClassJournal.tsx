@@ -20,7 +20,7 @@ import { LESSON_STATES, str } from '../library/libraryKinds';
 import type { LibraryStore } from '../library/libraryStore';
 import { viewPath } from '../routes';
 import { Loading } from '../ui/Loading';
-import { failure, type Ctx } from './AreaKindPanel';
+import { failure, type Ctx } from './kindBase';
 import {
   cellOf, dayOf, distribute, journalRows, lessonMessage, lessonSlotsOf, postToClass, realizationsOf, saveRealization, schoolYear,
   STATE_SIGN, STATE_WORD, type JournalRow, type Lesson, type LessonSlot, type LessonState, type Realization

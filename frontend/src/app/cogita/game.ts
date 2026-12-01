@@ -16,6 +16,8 @@
 import { t, texts } from '../core/i18n';
 import { call } from '../core/session';
 import type { Credentials } from './live';
+import { isObject, trimmed as str } from '../core/jsonKit';
+import { metres } from './logic';
 
 export interface Zone {
   readonly id: string;
@@ -61,14 +63,10 @@ export interface GameRules {
   readonly triggers: readonly Trigger[];
 }
 
-export const EMPTY_GAME: GameRules = { zones: [], values: [], triggers: [] };
-
 export const TRIGGER_LABEL: Readonly<Record<Trigger['on'], string>> = texts({
   enter: 'cogitaViewsRewards.game.trigger.enter', leave: 'cogitaViewsRewards.game.trigger.leave', present: 'cogitaViewsRewards.game.trigger.present', every: 'cogitaViewsRewards.game.trigger.every'
 });
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 
 /** Duldsam: was nicht passt, fällt weg — der Dienst prüft dasselbe noch einmal. */
@@ -98,7 +96,7 @@ export function readGame(raw: unknown): GameRules {
 }
 
 /** Was der Dienst bekommt — dieselbe Form wie `Cogita.GameRules`. */
-export const gameJson = (rules: GameRules): Record<string, unknown> => ({
+const gameJson = (rules: GameRules): Record<string, unknown> => ({
   /* Zeitfenster als volle ISO-Zeit: der Dienst liest sie als DateTimeOffset. */
   zones: rules.zones.map((z) => {
     const iso = (t?: string) => (t === undefined || Number.isNaN(new Date(t).getTime()) ? undefined : new Date(t).toISOString());
@@ -147,15 +145,6 @@ export interface Position {
   readonly at: string;
 }
 
-export function metres(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
-  const R = 6_371_000;
-  const rad = (d: number) => (d * Math.PI) / 180;
-  const dLat = rad(b.lat - a.lat);
-  const dLon = rad(b.lon - a.lon);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
-}
-
 /**
  * DIE STELLE MELDEN, während das Spiel läuft: höchstens alle fünf Sekunden,
  * und nur, wenn man sich bewegt hat (oder eine halbe Minute nichts kam).
@@ -178,7 +167,7 @@ export function watchPlace(send: (pos: { lat: number; lon: number; accuracy: num
 }
 
 /** Wer verdächtig springt [J4]: schneller als ein Radfahrer bergab, oder ungenauer als ein Häuserblock. */
-export interface Suspicion {
+interface Suspicion {
   readonly player: string;
   readonly why: string;
 }
@@ -226,7 +215,7 @@ export function ringsOf(ids: readonly string[], edges: readonly { from: string; 
   return where;
 }
 
-export type Fog = 'known' | 'fading' | 'frontier' | 'fog' | 'landmark';
+type Fog = 'known' | 'fading' | 'frontier' | 'fog' | 'landmark';
 
 /**
  * WAS AUF DER KARTE ZU SEHEN IST: was sitzt, ist hell; was einmal sass und

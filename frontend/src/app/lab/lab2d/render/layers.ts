@@ -109,10 +109,10 @@ export const QUAD = 8;
 export const RECT = 5;
 /** Ein Winkel (rad) in 16 bit: (a/2π + ½) mod 1 — und zurück. */
 const angleQ = (a: number): number => { let t = a / (2 * Math.PI) + 0.5; t -= Math.floor(t); return Math.round(65535 * t) & 65535; };
-export const angleOf = (q: number): number => (q / 65535 - 0.5) * 2 * Math.PI;
+const angleOf = (q: number): number => (q / 65535 - 0.5) * 2 * Math.PI;
 
 /** Wie viele innere Zellen und Rechtecke die Körper der Engine haben (für die Grösse der Puffer). */
-export function bodyCounts(e: Engine): { quads: number; rects: number } {
+function bodyCounts(e: Engine): { quads: number; rects: number } {
   let quads = 0;
   let rects = 0;
   for (const b of e.bodies.list) if (!b.gone) { quads += b.ncell; rects += b.nr; }
@@ -478,7 +478,7 @@ function sampleArrows(e: Engine, L: Layers): void {
 /* -- Zusammensetzen ------------------------------------------------------------------------------------- */
 
 /** Was composeFrame füllt (die Felder von FrameBuffers, frame.ts, die aus den Ebenen kommen). */
-export interface ComposeTarget {
+interface ComposeTarget {
   nx: number;
   ny: number;
   cells: Uint8Array;

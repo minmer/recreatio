@@ -56,6 +56,7 @@ import { apply, holds, readAction, readCondition, type Action, type Condition, t
 import { adaptiveOf, declareExits, decideAnswer, expandAdaptive, type AnswerDecision, type AnswerInput } from './adaptive';
 import { branchFits, modeSkips, PLAY_MODES, readUse, skipExitsOf, type PlayMode, type UseOf } from './modes';
 import { readTransition, type SlideTransition } from './slideTransition';
+import { isObject, str } from '../core/jsonKit';
 
 export const STEP_TYPES = [
   'show', 'question', 'choice', 'condition', 'set', 'chapters', 'chapterEnd', 'restart', 'subflow', 'each',
@@ -63,7 +64,7 @@ export const STEP_TYPES = [
   /* 2026-11-12 — die Einstufung („Sprawdź, ile już umiesz", `worldmap/wmPlacement.ts`): ein Knoten, Ausgang „done". */
   'explore'
 ] as const;
-export type StepType = (typeof STEP_TYPES)[number];
+type StepType = (typeof STEP_TYPES)[number];
 
 export const STEP_LABEL: Record<StepType, string> = texts({
   show: 'cogitaEditFlow.stepLabel.show', question: 'cogitaEditFlow.stepLabel.question', choice: 'cogitaEditFlow.stepLabel.choice', condition: 'cogitaEditFlow.stepLabel.condition', set: 'cogitaEditFlow.stepLabel.set',
@@ -97,8 +98,6 @@ export const STEP_SAYS: Record<StepType, string> = texts({
   explore: 'cogitaEditFlow.stepSays.explore'
 });
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const num = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 const port = (id: string, label: string, many = false): Port => ({ id, label, type: 'step', many });
 
@@ -263,7 +262,7 @@ export interface ReviewConfig {
 }
 
 /** Der Schlüssel des Ergebnisses eines Przegląd (bleibt bei einem neu eingespielten Ablauf derselbe, über den bleibenden Namen). */
-export const reviewKey = (flow: Pick<Flow, 'id' | 'ref'>): string => `${(flow.ref ?? flow.id).replace(/^@/, '')}.przeglad`;
+const reviewKey = (flow: Pick<Flow, 'id' | 'ref'>): string => `${(flow.ref ?? flow.id).replace(/^@/, '')}.przeglad`;
 
 export function reviewOf(flow: Pick<Flow, 'id' | 'ref'>, node: Pick<GraphNode, 'type' | 'config'>): ReviewConfig | null {
   if (node.type !== 'review') return null;
@@ -308,8 +307,7 @@ export function readFlow(id: string, raw: unknown, options: { readonly authored?
   if (rc !== null && goals.length === 0) goals.push({ id: 'przeglad', title: rc.goal, condition: { type: 'value', value: rc.value, op: 'ge', than: 1 } as Condition });
   const reviewAt = str(d.review).trim() || (reviewNode?.id ?? '');
   return {
-    id,
-    ...(str(d._ref) === '' ? {} : { ref: str(d._ref) }),
+    ...self,
     name: str(d.name).trim() || 'Przebieg',
     look: (LOOK_TYPES as readonly string[]).includes(str(d.look)) ? (d.look as LookType) : 'reading',
     ...(str(d.lookId) === '' ? {} : { lookId: str(d.lookId) }),
@@ -443,9 +441,9 @@ const actionsOf = (raw: unknown): Action[] => (Array.isArray(raw) ? raw.map(read
 /** Den Schritt betreten — und, was von selbst weitergeht (Bedingung, Werte, Voraussetzung), gleich weitergehen. */
 function enter(flow: Flow, state: FlowState, to: string | null, ctx: PlayContext, guard = 0): FlowState {
   if (guard > 600) return { ...state, step: to, ended: to === null };
-  if (to === null) return leave(flow, state, ctx, guard);
+  if (to === null) return leave(state, ctx, guard);
   const node = nodeOf(flow, to);
-  if (node === undefined) return leave(flow, state, ctx, guard);
+  if (node === undefined) return leave(state, ctx, guard);
   const visited = state.visited.includes(to) ? state.visited : [...state.visited, to];
   const here: FlowState = { ...state, step: to, visited, at: { ...state.at, [to]: state.log?.length ?? 0 } };
   const facts = ctx.facts(here);
@@ -517,7 +515,7 @@ function enter(flow: Flow, state: FlowState, to: string | null, ctx: PlayContext
       const done = here.chapters[to] ?? [];
       /* 2026-11-22 (I4) — Kapitel, die der Modus nicht spielt, zählen nicht; bleibt keines: „gotowe"; bleibt durch den Modus eines: es beginnt. */
       const left = Array.from({ length: all }, (_x, i) => i).filter((i) => !done.includes(i));
-      const fit = left.filter((i) => chapterFits(flow, node, `c${i}`, facts.mode ?? 'self', ctx));
+      const fit = left.filter((i) => branchFitsMode(flow, node, `c${i}`, facts.mode ?? 'self', ctx));
       if (all > 0 && fit.length === 0) return enter(flow, here, follow(flow, to, 'done'), ctx, guard + 1);
       if (fit.length === 1 && left.length > 1) {
         const first = follow(flow, to, `c${fit[0]}`);
@@ -532,14 +530,14 @@ function enter(flow: Flow, state: FlowState, to: string | null, ctx: PlayContext
       return here;
     case 'return':
     case 'end':
-      return leave(flow, here, ctx, guard, node.type === 'end');
+      return leave(here, ctx, guard, node.type === 'end');
     default:
       return here;
   }
 }
 
 /** Aus dem Ablauf heraus: zurück in den, der ihn aufrief — sonst ist es zu Ende. */
-function leave(_flow: Flow, state: FlowState, ctx: PlayContext, guard: number, hard = false): FlowState {
+function leave(state: FlowState, ctx: PlayContext, guard: number, hard = false): FlowState {
   if (hard || state.stack.length === 0) return { ...state, ended: true };
   const back = state.stack[state.stack.length - 1];
   const parent = ctx.flows(back.flow);
@@ -564,7 +562,7 @@ export const exitAfter = (flow: Flow, step: string): string => (nodeOf(flow, ste
 export const DETOUR_DEPTH = 3;
 
 /** 2026-11-04 (Prompt 13) — wie viele Abstecher gerade offen sind (Rahmen des Stapels, die an einem „detour" warten). */
-export function detourDepth(state: Pick<FlowState, 'stack'>, flows: (id: string) => Flow | undefined): number {
+function detourDepth(state: Pick<FlowState, 'stack'>, flows: (id: string) => Flow | undefined): number {
   return state.stack.filter((x) => { const f = flows(x.flow); return x.step !== null && f !== undefined && nodeOf(f, x.step)?.type === 'detour'; }).length;
 }
 
@@ -626,12 +624,7 @@ export function advance(flow: Flow, state: FlowState, exit: string | undefined, 
     const index = Number(out.slice(1));
     return enter(flow, { ...state, chapter: to === null ? null : { hub: node.id, index, start: to } }, to, ctx);
   }
-  if (node.type === 'choice' && /^o\d+$/.test(out)) {
-    const option = (Array.isArray(c.options) ? c.options : [])[Number(out.slice(1))];
-    const actions = isObject(option) ? actionsOf(option.actions) : [];
-    const done = apply(actions, state.values, ctx.limits);
-    return enter(flow, { ...state, values: done.values }, done.go ?? to, ctx);
-  }
+  if (node.type === 'choice' && /^o\d+$/.test(out)) return takeOption(flow, state, node, out, ctx);
   return enter(flow, state, to, ctx);
 }
 
@@ -688,8 +681,6 @@ export function branchFitsMode(flow: Flow, node: GraphNode, exit: string, mode: 
   return branchFits(node, exit, first, mode, ctx.useOf);
 }
 
-const chapterFits = (flow: Flow, node: GraphNode, exit: string, mode: PlayMode, ctx: Pick<PlayContext, 'useOf'>): boolean => branchFitsMode(flow, node, exit, mode, ctx);
-
 /**
  * 2026-11-22 (I4) — DIE ZWEIGE EINER WAHL, DIE DER MODUS SPIELT (die übrigen sieht niemand). Passt keiner, gelten alle — eine Wahl
  * bleibt nie ohne Weg.
@@ -709,7 +700,7 @@ export function openOptions(flow: Flow, node: GraphNode, facts: Facts, ctx: Pick
 
 /** Die Kapitel einer Auswahl, die noch fehlen UND die der Modus spielt [F32, I4]. */
 export function chaptersLeftIn(flow: Flow, node: GraphNode, state: FlowState, mode: PlayMode, ctx: Pick<PlayContext, 'useOf'>): { exit: string; title: string }[] {
-  return chaptersLeft(node, state).filter((ch) => chapterFits(flow, node, ch.exit, mode, ctx));
+  return chaptersLeft(node, state).filter((ch) => branchFitsMode(flow, node, ch.exit, mode, ctx));
 }
 
 /** Die Möglichkeiten einer Wahl, die gerade gelten (eine Möglichkeit darf eine Bedingung tragen). */
@@ -742,28 +733,6 @@ export const markSaid = (state: FlowState, lines: readonly CharacterLine[]): Flo
 /** Welche Ziele erreicht sind [H6]. */
 export const goalsReached = (flow: Flow, facts: Facts): string[] => flow.goals.filter((g) => g.condition !== null && holds(g.condition, facts)).map((g) => g.id);
 
-/** Was der Ablauf zeigt (ohne Logik): die Einträge, Wissen, Fragen, Dateien — für das Lernen ohne Netz. */
-export function contentOf(flow: Flow): { entities: string[]; flows: string[]; files: string[] } {
-  const entities = new Set<string>();
-  const flows = new Set<string>();
-  const files = new Set<string>();
-  const walk = (v: unknown, key = '') => {
-    if (typeof v === 'string') {
-      if (['of', 'character', 'item', 'collection'].includes(key) && v !== '') entities.add(v);
-      if (key === 'flow' && v !== '') flows.add(v);
-      return;
-    }
-    if (Array.isArray(v)) { v.forEach((x) => walk(x, key)); return; }
-    if (isObject(v)) {
-      if (typeof v.file === 'string' && typeof v.type === 'string') files.add(v.file);
-      for (const [k, x] of Object.entries(v)) walk(x, k);
-    }
-  };
-  for (const n of flow.graph.nodes) walk(n.config);
-  for (const l of flow.lines) { entities.add(l.character); entities.add(l.of); }
-  return { entities: [...entities], flows: [...flows], files: [...files] };
-}
-
 /**
  * Was Abläufe über Abhängigkeiten nahelegen [E5]: eine Voraussetzung, deren
  * Erklärung zu einem Eintrag führt — der Autor bestätigt sie oder nicht.
@@ -787,7 +756,7 @@ export function proposedDependencies(flow: Flow): { parent: string; child: strin
  * Prüfung) "next" verbanden: steht nur "next" da, gilt es als "done"; stehen beide da, bleibt "next" ein zweiter Weg zum
  * selben Ziel (keine Warnung).
  */
-export function exploreDone(graph: Graph): Graph {
+function exploreDone(graph: Graph): Graph {
   const lone = new Set(graph.nodes.filter((n) => n.type === 'explore'
     && !graph.edges.some((e) => e.from === n.id && e.out === 'done') && graph.edges.some((e) => e.from === n.id && e.out === 'next')).map((n) => n.id));
   if (lone.size === 0) return graph;

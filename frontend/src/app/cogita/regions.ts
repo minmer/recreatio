@@ -51,7 +51,7 @@ export interface RegionOverrides {
   readonly moves?: Readonly<Record<string, string>>;
 }
 
-export interface RegionOptions {
+interface RegionOptions {
   readonly min?: number;     // 5
   readonly max?: number;     // 12
   readonly topMin?: number;  // 7
@@ -63,7 +63,7 @@ export interface RegionOptions {
   readonly previous?: Readonly<Record<string, readonly string[]>>;
 }
 
-export interface RegionNode {
+interface RegionNode {
   /** Stable: "r:" + the central topic's id (plus "~2", "~3" … on collision), or the key matched from `previous`. */
   readonly key: string;
   /** 1 = its children are topics; 2 = its children are level-1 regions; … */

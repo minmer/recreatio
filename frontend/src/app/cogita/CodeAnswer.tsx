@@ -23,19 +23,16 @@ import { TexText } from '../ui/tex/Tex';
 import { CASE_MS, caseCount, compactJson, hasHidden, runCode, type CodeCase, type CodeStep } from './python';
 import { Markup } from './ui';
 import './code.css';
-
-export type { CodeCase } from './python';
+import { clip } from './cardBasics';
 
 /** Die Antwort, wie `CodeAnswer` sie gibt (und `CodeResult` sie zeigt). */
-export interface CodeGiven {
+interface CodeGiven {
   readonly passed: number;
   readonly total: number;
   readonly status: string;
   readonly error: string | null;
   readonly results?: readonly CodeCase[];
 }
-
-const clip = (text: string, n: number): string => (text.length <= n ? text : `${text.slice(0, n - 1)}…`); // i18n-ignore
 
 /** Was am Knopf steht, während Python arbeitet. */
 const stepText = (step: CodeStep, t: T): string => (step.phase === 'loading'
@@ -129,7 +126,7 @@ const isCase = (v: unknown): v is CodeCase => {
 };
 
 /** Die gegebene Antwort, wie sie ankam — `null`: keine Antwort in Code. */
-export function readCodeGiven(given: unknown): CodeGiven | null {
+function readCodeGiven(given: unknown): CodeGiven | null {
   if (typeof given !== 'object' || given === null) return null;
   const g = given as Record<string, unknown>;
   if (typeof g.passed !== 'number' || typeof g.total !== 'number') return null;
@@ -181,7 +178,7 @@ function CaseRows({ r }: { r: CodeCase }) {
 }
 
 /** Nach der Prüfung: wie viele Fälle bestanden, und jeder Fall für sich (Eingabe, erwartet, bekommen, Fehler, print). */
-export function CodeResult({ given }: { card: Card; given: unknown }) {
+export function CodeResult({ given }: { given: unknown }) {
   const t = useT();
   const g = readCodeGiven(given);
   if (g === null) return null;

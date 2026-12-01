@@ -4,7 +4,7 @@
 
 import { MotionField } from '../motion/MotionField';
 import { ImagePicker } from '../PageFiles';
-import { BLENDS, type Blend, type DeckLook, type DeckNav, LAYER_KINDS, type Layer, type LayerKind, type Theme, blankLayer, defaultLayers } from './slideLook';
+import { BLENDS, type Blend, DECK_NAVS, type DeckLook, type DeckNav, LAYER_KINDS, type Layer, type LayerKind, type Theme, blankLayer, defaultLayers } from './slideLook';
 import { ColorField, StageNumber } from './SlideSettings';
 import { useT } from '../../core/i18n';
 
@@ -23,11 +23,11 @@ export function DeckEditor({ path, theme, deck, busy, onChange }: {
   const t = useT();
   return (
     <details className="wk-fold se-deck">
-      <summary>{deck.backdrop.length > 0 || deck.nav !== 'labels' || !deck.titleSlide || deck.width !== null ? t('${K}deckSet') : t('${K}deck')}</summary>
+      <summary>{deck.backdrop.length > 0 || deck.nav !== 'labels' || !deck.titleSlide || deck.width !== null ? t('pagesSlides.layer.deckSet') : t('pagesSlides.layer.deck')}</summary>
       <label className="se-inline">
         <span>{t('pagesSlides.layer.bar')}</span>
         <select value={deck.nav} disabled={busy} onChange={(e) => onChange({ ...deck, nav: e.target.value as DeckNav })}>
-          {(['labels', 'dots', 'none'] as const).map((one) => <option key={one} value={one}>{t(NAV_LABEL[one])}</option>)}
+          {DECK_NAVS.map((one) => <option key={one} value={one}>{t(NAV_LABEL[one])}</option>)}
         </select>
       </label>
       <label className="wk-check">
@@ -41,7 +41,7 @@ export function DeckEditor({ path, theme, deck, busy, onChange }: {
       </label>
       <p className="wk-hint">{t('pagesSlides.layer.stageWidthHint')}</p>
       <details className="wk-fold">
-        <summary>{deck.backdrop.length > 0 ? t('${K}backdropN', { n: deck.backdrop.length }) : t('${K}backdrop')}</summary>
+        <summary>{deck.backdrop.length > 0 ? t('pagesSlides.layer.backdropN', { n: deck.backdrop.length }) : t('pagesSlides.layer.backdrop')}</summary>
         <p className="wk-hint">{t('pagesSlides.layer.backdropHint')}</p>
         <LayerEditor path={path} theme={theme} label="" layers={deck.backdrop} busy={busy} blank onChange={(backdrop) => onChange({ ...deck, backdrop })} />
       </details>
@@ -236,7 +236,7 @@ export function LayerEditor({ path, theme, label, layers, busy, onChange, blank 
   );
 }
 
-export function Slider({ label, value, busy, hint, onChange }: {
+function Slider({ label, value, busy, hint, onChange }: {
   label: string;
   value: number;
   busy: boolean;

@@ -13,7 +13,7 @@ import type { SaveInput } from '../../library/libraryStore';
 import { planOf } from '../sermon';
 import { orderBetween, type WorkModel, type WorkNode } from './workModel';
 
-export interface TemplatePart {
+interface TemplatePart {
   readonly id: string;
   readonly title: string;
   readonly kind: string;
@@ -48,16 +48,20 @@ export function readTemplate(e: LibEntry): UnitTemplate {
   };
 }
 
-/** Die Gestalt als kurzes Zeichen: ändert sich ein Teil (Kennung, Titel, Art, Länge), ändert es sich. */
-export function templateSig(t: UnitTemplate): string {
-  const text = JSON.stringify([t.role, t.targetWords, t.targetMinutes, t.parts.map((p) => [p.id, p.title, p.kind, p.words, p.minutes])]);
+/** Ein kurzes Zeichen für einen Text (FNV-1a, base 36) — für die Gestalt einer Vorlage und die Kennung eines Befunds. */
+export function hashOf(text: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i += 1) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return h.toString(36);
 }
 
+/** Die Gestalt als kurzes Zeichen: ändert sich ein Teil (Kennung, Titel, Art, Länge), ändert es sich. */
+export function templateSig(t: UnitTemplate): string {
+  return hashOf(JSON.stringify([t.role, t.targetWords, t.targetMinutes, t.parts.map((p) => [p.id, p.title, p.kind, p.words, p.minutes])]));
+}
+
 /** Die Kennung eines Planpunkts, der aus einem Teil der Vorlage kommt. */
-export const partPointId = (part: TemplatePart): string => `tpl-${part.id}`;
+const partPointId = (part: TemplatePart): string => `tpl-${part.id}`;
 
 /** Der Plan eines neuen Textes aus der Vorlage: ein Punkt je Teil. */
 export function planFromTemplate(t: UnitTemplate): Record<string, unknown>[] {
@@ -87,7 +91,7 @@ export function missingParts(text: LibEntry | undefined, t: UnitTemplate): Templ
   return t.parts.filter((p) => !has.has(partPointId(p)));
 }
 
-export interface CycleSpec {
+interface CycleSpec {
   readonly template: UnitTemplate;
   /** Unter welchem Knoten (oder oben). */
   readonly parent: WorkNode | null;

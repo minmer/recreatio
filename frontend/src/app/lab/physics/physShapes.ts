@@ -10,7 +10,7 @@
  * setzt sich aus mehreren Körpern zusammen.
  */
 
-export interface CircleShape {
+interface CircleShape {
   readonly kind: 'circle';
   readonly r: number;
 }
@@ -100,58 +100,3 @@ export function polyOf(points: readonly Pt[]): { shape: PolyShape; cx: number; c
 /** Ein Kasten w × h um seine Mitte. */
 export const boxPoints = (w: number, h: number): Pt[] => [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
 
-/** Fläche und Flächenträgheitsmoment (je Dichte) einer Form. */
-export function areaOf(shape: Shape): { area: number; inertia: number } {
-  if (shape.kind === 'circle') return { area: Math.PI * shape.r * shape.r, inertia: (Math.PI * shape.r ** 4) / 2 };
-  const p = polyOf([...shape.xs].map((x, i) => [x, shape.ys[i]] as const));
-  return p === null ? { area: 0, inertia: 0 } : { area: p.area, inertia: p.inertia };
-}
-
-/**
- * DER TEIL EINER FORM UNTER EINER WAAGRECHTEN LINIE (eingetaucht): Fläche
- * und Schwerpunkt, in Welt-Koordinaten — für den Auftrieb. `wx`, `wy`: die
- * Ecken eines Vielecks in der Welt; ein Kreis: Mitte und Radius.
- */
-export function circleBelow(cx: number, cy: number, r: number, level: number): { area: number; x: number; y: number } {
-  const d = level - cy;
-  if (d <= -r) return { area: 0, x: cx, y: cy };
-  if (d >= r) return { area: Math.PI * r * r, x: cx, y: cy };
-  /* Ein Kreisabschnitt unter der Linie in Höhe d über der Mitte. */
-  const h = r + d;
-  const theta = 2 * Math.acos((r - h) / r);
-  const area = (r * r / 2) * (theta - Math.sin(theta));
-  const s = Math.sin(theta / 2);
-  const yc = area < 1e-12 ? -r : -(4 * r * s * s * s) / (3 * (theta - Math.sin(theta)));
-  return { area, x: cx, y: cy + yc };
-}
-
-export function polyBelow(wx: Float64Array, wy: Float64Array, n: number, level: number): { area: number; x: number; y: number } {
-  /* Sutherland–Hodgman gegen die Halbebene y ≤ level, dann Fläche und Schwerpunkt. */
-  const px: number[] = [];
-  const py: number[] = [];
-  for (let i = 0; i < n; i += 1) {
-    const ax = wx[i]; const ay = wy[i];
-    const bx = wx[(i + 1) % n]; const by = wy[(i + 1) % n];
-    const ain = ay <= level;
-    const bin = by <= level;
-    if (ain) { px.push(ax); py.push(ay); }
-    if (ain !== bin) {
-      const t = (level - ay) / (by - ay);
-      px.push(ax + (bx - ax) * t);
-      py.push(level);
-    }
-  }
-  let area = 0;
-  let cx = 0;
-  let cy = 0;
-  for (let i = 0; i < px.length; i += 1) {
-    const x1 = px[i]; const y1 = py[i];
-    const x2 = px[(i + 1) % px.length]; const y2 = py[(i + 1) % px.length];
-    const c = x1 * y2 - x2 * y1;
-    area += c / 2;
-    cx += (x1 + x2) * c;
-    cy += (y1 + y2) * c;
-  }
-  if (area < 1e-12) return { area: 0, x: 0, y: 0 };
-  return { area, x: cx / (6 * area), y: cy / (6 * area) };
-}

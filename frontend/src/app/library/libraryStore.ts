@@ -34,6 +34,7 @@ import { fileUrl, removeFile, uploadFile } from '../cogita/files';
 import type { MediaRef } from '../cogita/schema';
 import { mediaOf } from './music';
 import { openVersion, type VersionRow } from '../cogita/versions';
+import { fold } from '../shell/search';
 
 export interface Entry extends LibEntry {
   /** 2026-10-22 — die Bibliothek (und damit der Bereich), in der er liegt. */
@@ -83,8 +84,6 @@ export function cleanData(data: EntryData): EntryData {
   }
   return out;
 }
-
-const fold = (text: string): string => text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l'); // i18n-ignore
 
 /*
  * 0109 — DIE VERSIEGELTE ABSCHRIFT EINER BIBLIOTHEK im Browser [N2]. Eine
@@ -644,14 +643,14 @@ export class LibraryStore implements Lookup {
     return { saved, failed };
   }
 
+  /** 2026-11-04 (Prompt 15) — die Abschriften neu, ohne dass etwas geschrieben wurde (eine einmalige Reparatur, `cogita/titleSigns.ts`). */
+  copiesStale(): void { this.written(); }
+
   /**
    * 0126 — NACH EIGENEM SCHREIBEN: schreibt ein Dostęp dla AI diesen Behälter
    * ab, entsteht seine Abschrift neu, wenn Ruhe ist (`aiAccess/aiAccess.ts`,
    * nachgeladen — ein Bereich ohne Link kostet eine Frage je zehn Minuten).
    */
-  /** 2026-11-04 (Prompt 15) — die Abschriften neu, ohne dass etwas geschrieben wurde (eine einmalige Reparatur, `cogita/titleSigns.ts`). */
-  copiesStale(): void { this.written(); }
-
   private written(): void {
     const ring = this.ring;
     if (ring === null) return;
@@ -875,8 +874,7 @@ export class LibraryStore implements Lookup {
    * Eintrag öffentlich (oder wieder nur für wenige). Die Kennung bleibt —
    * jeder Verweis zeigt weiter auf ihn; der Schlüssel bleibt, wenn er drüben
    * frei ist (sonst ein freier, und `keyChanged` sagt es).
-   */
-  /**
+   *
    * `as` (2026-10-22, Schritt 6): der Eintrag kommt drüben als andere Art an —
    * ein „Wiedza" einer Baza wiedzy wird ein Komentarz der Bibliothek desselben
    * Bereichs (der Dienst erlaubt das nur so). Kennung bleibt; Verweise im Zapis

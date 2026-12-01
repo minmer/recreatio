@@ -229,4 +229,3 @@ export function FormBasics({ module, busy, onAct, withName = true }: {
   );
 }
 
-export default FormFamily;

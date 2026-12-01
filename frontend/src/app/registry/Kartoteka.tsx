@@ -19,7 +19,7 @@ import { loadAreas, type AreaRow } from '../areas/area';
 import { JsonPanel } from '../ui/JsonPanel';
 import { Modal } from '../ui/Modal';
 import {
-  deleteHousehold, deletePlace, EMPTY_ADDRESS, EMPTY_HOUSEHOLD, formatAddress, keyOf, loadRegistry, openHouseholds,
+  deleteHousehold, deletePlace, EMPTY_ADDRESS, EMPTY_HOUSEHOLD, formatAddress, householdByPlace, keyOf, loadRegistry, openHouseholds,
   parseAddress, placeOrder, placesOf, saveHousehold, savePlaces, VISIT_LABEL,
   type Address, type Household, type HouseholdDoc, type Place, type VisitStatus
 } from './postal';
@@ -42,7 +42,7 @@ const PASTE_SAMPLE = 'ul. Długa 5/3, 31-147 Kraków\nDługa 7, Kraków\nZawoja 
 type Tab = 'addresses' | 'kolenda' | 'import';
 
 /** Die Kolęda eines Winters heisst nach dem Jahr, in dem sie meistens stattfindet: ab September die nächste. */
-export const kolendaYear = (now = new Date()): string => String(now.getMonth() >= 8 ? now.getFullYear() + 1 : now.getFullYear());
+const kolendaYear = (now = new Date()): string => String(now.getMonth() >= 8 ? now.getFullYear() + 1 : now.getFullYear());
 
 const norm = (text: string) => text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l'); // i18n-ignore
 
@@ -108,7 +108,7 @@ function Registry({ area, ring }: { area: AreaRow; ring: Ring }) {
 
   if (places === null) return <Loading label={t('registry.loading')} />;
 
-  const byPlace = new Map(households.filter((h) => h.placeId !== null).map((h) => [h.placeId!, h]));
+  const byPlace = householdByPlace(households);
 
   return (
     <>
@@ -218,7 +218,7 @@ function Addresses({ places, byPlace, mayWrite, areaId, onEdit, onChanged }: {
         </div>
       )}
 
-      <p className="wk-hint">{t('registry.shownOf', { shown: shown.length, count: places.length, families: [...byPlace.keys()].length })}</p>
+      <p className="wk-hint">{t('registry.shownOf', { shown: shown.length, count: places.length, families: byPlace.size })}</p>
 
       {[...groups].map(([name, list]) => (
         <section key={name} className="wk-registry-street">
@@ -319,6 +319,8 @@ function HouseholdDialog({ area, ring, place, household, mayWrite, onClose, onSa
   const hasFamily = household !== null || doc.family !== '' || doc.people.length > 0;
 
   const set = (patch: Partial<HouseholdDoc>) => setDoc((was) => ({ ...was, ...patch }));
+  /* Das Löschen läuft ausserhalb von `save`: ein Fehler des Dienstes bleibt nicht unbemerkt. */
+  const failedWith = (e: unknown) => setFailed(e instanceof WorkspaceError ? e.message : t('common.failed'));
 
   const save = async () => {
     setBusy(true);
@@ -407,12 +409,12 @@ function HouseholdDialog({ area, ring, place, household, mayWrite, onClose, onSa
           <button type="button" className="wk-link-btn" onClick={onClose}>{t('common.close')}</button>
           {mayWrite && household !== null && (
             <button type="button" className="wk-link-btn wk-danger" disabled={busy} onClick={async () => {
-              if (await askText(t('registry.house.askDeleteFamily'))) void deleteHousehold(household.householdId).then(onSaved);
+              if (await askText(t('registry.house.askDeleteFamily'))) void deleteHousehold(household.householdId).then(onSaved).catch(failedWith);
             }}>{t('registry.house.deleteFamily')}</button>
           )}
           {mayWrite && place !== null && household === null && (
             <button type="button" className="wk-link-btn wk-danger" disabled={busy} onClick={async () => {
-              if (await askText(t('registry.house.askDeletePlace'))) void deletePlace(place.placeId).then(onSaved);
+              if (await askText(t('registry.house.askDeletePlace'))) void deletePlace(place.placeId).then(onSaved).catch(failedWith);
             }}>{t('registry.house.deletePlace')}</button>
           )}
         </div>
@@ -605,7 +607,7 @@ function ImportTab({ area, ring, places, households, mayWrite, onChanged }: {
 
       <JsonPanel
         summary={t('registry.json.summary')}
-        lead={<>{t('registry.json.lead')}</>}
+        lead={t('registry.json.lead')}
         fileName={t('registry.json.fileName', { name: area.name.toLowerCase().replace(/[^a-z0-9]+/gi, '-') })}
         exportDoc={() => exportRegistry(area.name, places, households)}
         description={registryDescription}

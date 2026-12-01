@@ -28,7 +28,7 @@ import { AnswerInput, answerText, Verdict } from './CardFace';
 import { checkCard } from './cards';
 import { screenOrder, type Card } from './cardBasics';
 import { contentOfLibrary, FlowPlayer } from './FlowPlayer';
-import { readGame } from './game';
+import { readGame, startGame } from './game';
 import { GameHost, GamePlay } from './GamePanel';
 import { intakeOf, type Learner } from './learn';
 import {
@@ -36,7 +36,6 @@ import {
   sealForIntake, sealForSession, sessionKeyOf, SESSION_KIND_LABEL, setSessionState, stripCard,
   type Credentials, type SessionEvent, type SessionKind, type SessionRow
 } from './live';
-import { startGame } from './game';
 import { bodies, lastOf, plains, useEvents, type Opened } from './sessionEvents';
 import { createLesson, isPlanSession } from './lesson/lessonApi';
 import { LessonHost, LessonPlay, LessonScreen, type Send } from './lesson/LessonHost';
@@ -47,8 +46,7 @@ import { unitConfigOf } from './unit/unitSession';
 import { readAssignConfig } from './lesson/lessonTally';
 import { holderOfMe, useLearner } from './holders';
 import { describeRules, DEFAULT_RULES, onAllAnswered, onFirstAnswer, PRESETS, readRules, roundDeadline, scoreRound, type LiveRules, type Move, type Points } from './rules';
-import { planFor } from './RevisionRun';
-import { RevisionRun } from './RevisionRun';
+import { planFor, RevisionRun } from './RevisionRun';
 import { PageRevisionRun } from './PublicRun';
 import { usePageBase } from './pageBase';
 import { CogitaContext, useAsync, useBusy, useCtx } from './ui';
@@ -69,6 +67,8 @@ interface Config { readonly title: string; readonly total: number; readonly rule
 interface Question { readonly index: number; readonly total: number; readonly card: Card; readonly startedAt: number; readonly deadline: number | null }
 interface Reveal { readonly index: number; readonly card: Card; readonly answered: number; readonly correct: number; readonly scores: readonly Score[]; readonly teams: readonly { team: string; total: number }[] }
 interface Score { readonly participant: string; readonly name: string; readonly team: string | null; readonly total: number; readonly last: Points | null }
+/** Die offene Hälfte einer Frage (`slot`): welche Art, wie viele Wahlen — ohne Schlüssel lesbar. */
+interface Slot { readonly index: number; readonly form: string; readonly count: number }
 interface Join { readonly participant: string; readonly name: string; readonly team: string | null; readonly device: string }
 interface Answer { readonly participant: string; readonly device: string; readonly index: number; readonly given: unknown; readonly at: number; readonly step?: string; readonly correctness?: number; readonly attempt?: number }
 
@@ -78,6 +78,16 @@ const DEVICE = 'recreatio:cogita:device';
 const deviceId = (): string => {
   try { let d = localStorage.getItem(DEVICE); if (d === null) { d = newId(); localStorage.setItem(DEVICE, d); } return d; } catch { return 'tab'; }
 };
+
+/** Der Bildschirm bleibt an, solange die Ansicht steht (wo es der Browser kann). Kommt die Sperre erst nach dem Verlassen, wird sie gleich wieder gelöst. */
+function useWakeLock(): void {
+  useEffect(() => {
+    let lock: { release: () => Promise<void> } | null = null;
+    let gone = false;
+    void (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen').then((l) => { if (gone) void l.release().catch(() => undefined); else lock = l; }).catch(() => undefined);
+    return () => { gone = true; void lock?.release().catch(() => undefined); };
+  }, []);
+}
 
 /* -- Die Liste ------------------------------------------------------------------------------- */
 
@@ -257,16 +267,6 @@ function SessionHost({ session, title, screen, onBack }: { session: SessionRow; 
   const epoch = Math.max(0, ...keys.keys());
   const key = keys.get(epoch);
 
-  const post = useCallback(async (kind: string, body: unknown, plain?: unknown) => {
-    if (key === undefined) return;
-    const eventId = newId();
-    await postEvents(session.sessionId, [
-      { eventId, kind, epoch, sealed: await sealForSession(key, eventId, body) },
-      ...(plain === undefined ? [] : [{ eventId: newId(), kind: kind === 'question' ? 'slot' : `${kind}-p`, epoch, plain: JSON.stringify(plain) }])
-    ]);
-    poke();
-  }, [key, epoch, session.sessionId, poke]);
-
   /* 2026-11-22 (Part B) — die Stunde schickt Ereignisse mit eigener offener Hälfte (`slot` für Wahlen ohne Schlüssel). */
   const send: Send = useCallback(async (kind, body, plain) => {
     if (key === undefined) return;
@@ -277,6 +277,9 @@ function SessionHost({ session, title, screen, onBack }: { session: SessionRow; 
     ]);
     poke();
   }, [key, epoch, session.sessionId, poke]);
+
+  /* Die Live-Sitzung: die offene Hälfte ist `slot` (für eine Frage) oder `<kind>-p`. */
+  const post = useCallback((kind: string, body: unknown, plain?: unknown) => send(kind, body, plain === undefined ? undefined : { kind: kind === 'question' ? 'slot' : `${kind}-p`, body: plain }), [send]);
 
   const secret = secretOf(session.sessionId);
   const page = session.pagePath ?? lib.settings().joinPage ?? null;
@@ -314,7 +317,7 @@ function SessionHost({ session, title, screen, onBack }: { session: SessionRow; 
       {failed !== null && <p className="wk-error">{failed}</p>}
       {config === null ? <Loading label={t('cogitaViewsStats.sess.loading')} />
         : session.kind === 'live' ? <LiveHost session={session} config={config} opened={opened} post={post} screen={screen} />
-        : followCfg !== null ? <FollowScreen session={fresh ?? session} opened={opened} slots={plains<{ index: number; form: string; count: number }>(raw, 'slot')} sent={NO_SENT} onVote={null} projector={screen} />
+        : followCfg !== null ? <FollowScreen session={fresh ?? session} opened={opened} slots={plains<Slot>(raw, 'slot')} sent={NO_SENT} onVote={null} projector={screen} />
         : unit !== null ? (screen ? <UnitScreen session={fresh ?? session} config={unit} opened={opened} link={link} code={session.joinCode} /> : <UnitHost session={fresh ?? session} config={unit} opened={opened} send={send} />)
         : session.kind === 'lesson' ? (screen ? <LessonScreen opened={opened} title={title} /> : <LessonHost session={session} opened={opened} send={send} />)
         : session.kind === 'task' ? <TaskHost session={session} config={config} />
@@ -443,12 +446,15 @@ function LiveHost({ session, config, opened, post, screen }: { session: SessionR
   const { busy, failed, run } = useBusy();
   const rules = config.rules;
   useEffect(() => { const tm = window.setInterval(() => setNow(Date.now()), 500); return () => window.clearInterval(tm); }, []);
+  /* Das „gleich weiter" nach dem Aufdecken — wer die Seite verlässt, stellt keine Frage mehr. */
+  const nextSoon = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(nextSoon.current), []);
   useEffect(() => {
     if (config.revisionId === undefined) { setCards([]); return; }
     void planFor(lib, config.revisionId, null, `live:${session.sessionId}`).then((p) => {
       const list = p.plan === null ? [] : p.plan.mode === 'random' ? p.plan.cards.slice(0, p.plan.count) : p.plan.cards;
       setCards(list);
-    });
+    }, () => setCards([]));
   }, [lib, config.revisionId, session.sessionId]);
 
   const joins = new Map<string, Join>();
@@ -530,7 +536,7 @@ function LiveHost({ session, config, opened, post, screen }: { session: SessionR
       index: current.index, card, answered: round.length, correct: round.filter((r) => r.correctness >= 0.999).length,
       scores, teams: [...teams.entries()].map(([team, total]) => ({ team, total })).sort((a, b) => b.total - a.total)
     } satisfies Reveal);
-    if (thenNext) window.setTimeout(() => void ask(current.index + 1), 2500);
+    if (thenNext) nextSoon.current = window.setTimeout(() => void ask(current.index + 1), 2500);
   });
 
   const left = deadline === null ? null : Math.max(0, Math.ceil((deadline.at - now) / 1000));
@@ -594,11 +600,7 @@ function Screen({ config, current, reveal, answered, joined, left, finished, sco
   config: Config; current: Question | null; reveal: Reveal | null; answered: number; joined: number; left: number | null; finished: boolean; scores: readonly Score[];
 }) {
   const t = useT();
-  useEffect(() => {
-    let lock: { release: () => Promise<void> } | null = null;
-    void (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen').then((l) => { lock = l; }).catch(() => undefined);
-    return () => { void lock?.release(); };
-  }, []);
+  useWakeLock();
   if (finished || current === null) {
     return (
       <div className="cg-live-screen">
@@ -652,7 +654,7 @@ function SessionJoinAsMember({ session, title, onBack }: { session: SessionRow; 
   return (
     <div className="cg">
       <button type="button" className="wk-link-btn" onClick={onBack}>{t('cogitaViewsStats.sess.back')}</button>
-      <SessionPlay session={session} title={title} cred={{}} keys={keys} participant={me.person.id} name={me.names.get(me.person.id) ?? t('cogitaViewsStats.sess.participant')} learner={learner} learnerRole={me.person.id} />
+      <SessionPlay session={session} title={title} cred={{}} keys={keys} participant={me.person.id} name={me.names.get(me.person.id) ?? t('cogitaViewsStats.sess.participant')} learner={learner} />
     </div>
   );
 }
@@ -661,7 +663,7 @@ function SessionJoinAsMember({ session, title, onBack }: { session: SessionRow; 
  * ALS TEILNEHMER: anmelden (Name, Team), Fragen beantworten, das Aufdecken
  * sehen — und die eigenen Antworten auch in den eigenen Fortschritt.
  */
-export function SessionPlay({ session, title, cred, keys, participant, name: given, learner, learnerRole }: {
+export function SessionPlay({ session, title, cred, keys, participant, name: given, learner }: {
   session: SessionRow;
   title: string;
   cred: Credentials;
@@ -669,7 +671,6 @@ export function SessionPlay({ session, title, cred, keys, participant, name: giv
   participant: string;
   name: string | null;
   learner?: Learner | null;
-  learnerRole?: string;
 }) {
   const t = useT();
   const [name, setName] = useState(given ?? '');
@@ -688,7 +689,6 @@ export function SessionPlay({ session, title, cred, keys, participant, name: giv
   const unit = session.kind === 'lesson' ? unitConfigOf(opened) : null;
   const epoch = Math.max(0, ...keys.keys());
   const key = keys.get(epoch);
-  void learnerRole;
 
   const seal = async (eventId: string, body: unknown): Promise<{ sealed: string; epoch: number }> => {
     if (intake !== null) return { sealed: await sealForIntake(intake, eventId, body), epoch: 0 };
@@ -705,7 +705,7 @@ export function SessionPlay({ session, title, cred, keys, participant, name: giv
   const config = last(bodies<Config>(opened, 'config'))?.body ?? null;
   const meta = last(raw.filter((e) => e.kind === 'meta' && e.plain !== null).map((e): { flow?: string | null; library?: string; revision?: string | null } => { try { return JSON.parse(e.plain!) as { flow?: string | null; library?: string; revision?: string | null }; } catch { return {}; } })) ?? null;
   const questions = bodies<Question>(opened, 'question').map((q) => q.body);
-  const slots = raw.filter((e) => e.kind === 'slot' && e.plain !== null).map((e) => { try { return JSON.parse(e.plain!) as { index: number; form: string; count: number }; } catch { return null; } }).filter((s): s is { index: number; form: string; count: number } => s !== null);
+  const slots = raw.filter((e) => e.kind === 'slot' && e.plain !== null).map((e) => { try { return JSON.parse(e.plain!) as Slot; } catch { return null; } }).filter((s): s is Slot => s !== null);
   const reveals = bodies<Reveal>(opened, 'reveal').map((r) => r.body);
   const current = last(questions) ?? null;
   const slot = last(slots) ?? null;
@@ -714,11 +714,7 @@ export function SessionPlay({ session, title, cred, keys, participant, name: giv
   const mine = last(reveals)?.scores.find((s: Score) => s.participant === participant) ?? null;
   const finished = session.state === 'finished' || bodies<{ final: boolean }>(opened, 'scores').some((s) => s.body.final);
 
-  useEffect(() => {
-    let lock: { release: () => Promise<void> } | null = null;
-    void (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen').then((l) => { lock = l; }).catch(() => undefined);
-    return () => { void lock?.release(); };
-  }, []);
+  useWakeLock();
 
   /* Das Aufgedeckte geht auch in den eigenen Fortschritt. */
   const recorded = useRef(new Set<number>());
@@ -738,7 +734,7 @@ export function SessionPlay({ session, title, cred, keys, participant, name: giv
   }, [unit !== null, given]); // eslint-disable-line react-hooks/exhaustive-deps
   if (unit !== null && (joined || unitJoined)) {
     return <UnitPlay session={fresh ?? session} config={unit} opened={opened} cred={cred} seal={intake !== null || key !== undefined ? seal : null} participant={participant} learner={learner ?? null}
-      slots={plains<{ index: number; form: string; count: number }>(raw, 'slot')} sent={sent}
+      slots={plains<Slot>(raw, 'slot')} sent={sent}
       onVote={(i, given2) => { setSent((m) => new Map(m).set(i, given2)); void send('answer', { participant, device, index: i, given: given2, at: Date.now() } satisfies Answer); }} />;
   }
 
@@ -757,7 +753,7 @@ export function SessionPlay({ session, title, cred, keys, participant, name: giv
   /* 2026-11-22 (Part B) — eine Stunde: Folie, Frage, Wahl; die eigene Stimme der ersten Runde in den eigenen Fortschritt. */
   if (session.kind === 'lesson') {
     if (finished) return <div className="cg-live-screen"><h2>{t('cogitaViewsStats.sess.theEnd')}</h2></div>;
-    return <LessonPlay sessionId={session.sessionId} opened={opened} slots={plains<{ index: number; form: string; count: number }>(raw, 'slot')} learner={learner ?? null} sent={sent}
+    return <LessonPlay sessionId={session.sessionId} opened={opened} slots={plains<Slot>(raw, 'slot')} learner={learner ?? null} sent={sent}
       onVote={(i, given2) => { setSent((m) => new Map(m).set(i, given2)); void send('answer', { participant, device, index: i, given: given2, at: Date.now() } satisfies Answer); }} />;
   }
 

@@ -98,4 +98,3 @@ export function EditSlots({ data, onChange, disabled = false }: {
   );
 }
 
-export default EditSlots;

@@ -2,8 +2,7 @@
   "signup": {
     "given": "First name",
     "surname": "Surname",
-    "phone": "Phone",
-    "email": "Email"
+    "phone": "Phone"
   },
   "pageSealed": "This page is sealed and this tab doesn't have its key.",
   "pageNoController": "The page was created but doesn't name this area's data controller yet: {error}",

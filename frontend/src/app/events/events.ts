@@ -20,45 +20,9 @@ import { openCard as openProfileCard, type ProfileKind, type SealedCard } from '
 /** Die Adresse des Katalogs — die eigene Seite des Betreibers. */
 export const CATALOGUE_PATH = 'events';
 
-export interface EventMark {
-  readonly areaId: string;
-  readonly slugId: string | null;
-  readonly path: string | null;
-  readonly itemId: string | null;
-  readonly kind: string | null;
-  readonly imageId: string | null;
-  readonly createdAt: string;
-}
-
-export interface AreaEventState {
-  readonly areaId: string;
-  readonly mark: EventMark | null;
-  /** Was noch fehlt, damit Zapisy ruszą. */
-  readonly controller: ControllerInfo | null;
-  readonly public: boolean;
-}
-
-export const loadAreaEvent = (areaId: string): Promise<AreaEventState> =>
-  call(`/workspace/area/${encodeURIComponent(areaId)}/event`);
-
-/**
- * Markieren oder ändern. `path`: die Hauptseite (eine, die ich führe); `itemId`:
- * ein Termin ohne Wiederholung in einem Kalender des Bereichs; `imageId`: ein Bild
- * der Hauptseite ('' nimmt es weg).
- */
-export const setAreaEvent = (areaId: string, mark: { path?: string | null; itemId?: string | null; kind?: string | null; imageId?: string | null }): Promise<{ mark: EventMark | null }> =>
-  call(`/workspace/area/${encodeURIComponent(areaId)}/event`, {
-    method: 'POST',
-    body: JSON.stringify({ path: mark.path ?? null, itemId: mark.itemId ?? null, kind: mark.kind ?? null, imageId: mark.imageId ?? null })
-  });
-
-/** Die Marke abnehmen — der Bereich bleibt, wie er ist. */
-export const clearAreaEvent = (areaId: string): Promise<{ mark: null }> =>
-  call(`/workspace/area/${encodeURIComponent(areaId)}/event`, { method: 'POST', body: JSON.stringify({ off: true }) });
-
 /* -- In fremden Listen ------------------------------------------------------------ */
 
-export type ListingState = 'asked' | 'shown' | 'refused';
+type ListingState = 'asked' | 'shown' | 'refused';
 
 export const LISTING_WORDS: Record<ListingState, string> = texts({ asked: 'events.listing.asked', shown: 'events.listing.shown', refused: 'events.listing.refused' });
 
@@ -85,7 +49,7 @@ export const decideListing = (areaId: string, moduleId: string, accept: boolean,
 
 /* -- Karten (ohne Konto) ---------------------------------------------------------- */
 
-export interface SealedField {
+interface SealedField {
   readonly field: string;
   readonly areaId: string;
   readonly epoch: number;
@@ -117,7 +81,7 @@ export interface EventCard {
 
 export type EventWhen = 'coming' | 'past' | 'all';
 
-export interface EventQuery {
+interface EventQuery {
   readonly areas: readonly string[];
   /** 0133 — welche Art von Profil (Vorgabe: Wydarzenia). */
   readonly type?: ProfileKind;

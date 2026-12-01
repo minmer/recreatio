@@ -12,8 +12,6 @@ import type { Entry, LibraryStore } from './libraryStore';
 import { oldKindLabel, oldTitle } from './oldKinds';
 import { useT } from '../core/i18n';
 
-export { oldKindLabel, oldTitle } from './oldKinds';
-
 /**
  * Wpisy tej biblioteki, których rodzaju ta wersja nie zna. `known` dostaje
  * rodzaj wpisu i sam wpis (w Nauce rozstrzygają jego rodzaje w `_kinds`).

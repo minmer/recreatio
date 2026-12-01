@@ -17,7 +17,7 @@ export interface KeptDevice {
   readonly lastUsedAt: string | null;
 }
 
-export interface Kept {
+interface Kept {
   readonly keyKeeping: KeyKeeping;
   readonly devices: readonly KeptDevice[];
 }

@@ -141,7 +141,7 @@ export function PageBuilder({ parts, onChange: report, busy, onOpenModule, path 
     }, 0);
 
     return Math.max(4, deepest + 2);
-  }, [parts, breakpoint]);
+  }, [parts, breakpoint, drag]);
 
   const onDragStart = useCallback((event: DragStartEvent) => {
     const id = String(event.active.id);
@@ -271,14 +271,20 @@ export function PageBuilder({ parts, onChange: report, busy, onOpenModule, path 
       onChange(parts.map((p) => (p.id === partId ? withFrame(p, breakpoint, next) : p)));
     };
 
+    // Auch `pointercancel` beendet den Zug (etwa wenn der Browser die Berührung
+    // für das Scrollen übernimmt): sonst blieben die Hörer hängen und der
+    // Baustein folgte danach jeder Zeigerbewegung. Nach dem Abbruch ist der
+    // Zeiger nicht mehr aktiv, `releasePointerCapture` würde dort werfen.
     const stop = () => {
-      target.releasePointerCapture(event.pointerId);
+      if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
     };
 
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
   }, [parts, columns, breakpoint, onChange]);
 
   const remove = (partId: string) => {
@@ -713,4 +719,3 @@ function Wrap({ as, className, children }: { as: 'label' | 'div'; className: str
   return as === 'label' ? <label className={className}>{children}</label> : <div className={className}>{children}</div>;
 }
 
-export default PageBuilder;

@@ -35,4 +35,3 @@ export function PageHeader({ title, badge, meta, actions, level = 1 }: {
   );
 }
 
-export default PageHeader;

@@ -24,15 +24,14 @@ const unproject = (x: number, y: number, zoom: number) => {
 /** Wie viele Pixel ein Meter an dieser Breite ist. */
 const pxPerMetre = (lat: number, zoom: number) => (TILE * 2 ** zoom) / (40_075_016 * Math.cos((lat * Math.PI) / 180));
 
-export interface MapMark {
+interface MapMark {
   readonly lat: number;
   readonly lon: number;
   readonly kind: 'pin' | 'dot';
   readonly label?: string;
-  readonly color?: string;
 }
 
-export interface MapCircle {
+interface MapCircle {
   readonly lat: number;
   readonly lon: number;
   readonly radius: number;
@@ -113,7 +112,7 @@ export function GeoMap({ center, zoom: startZoom = 13, marks = [], circles = [],
         const p = at(m.lat, m.lon);
         return m.kind === 'pin'
           ? <span key={`m${i}`} className="cg-map-pin" style={{ left: p.left, top: p.top }} title={m.label}>📍</span>
-          : <span key={`m${i}`} className="cg-map-dot" style={{ left: p.left, top: p.top, ...(m.color === undefined ? {} : { background: m.color }) }} title={m.label} />;
+          : <span key={`m${i}`} className="cg-map-dot" style={{ left: p.left, top: p.top }} title={m.label} />;
       })}
       <div className="cg-map-zoom" onPointerDown={(e) => e.stopPropagation()}>
         <button type="button" aria-label={t('cogitaLearnPath.geo.zoomIn')} onClick={() => setZoom((z) => Math.min(19, z + 1))}>+</button>

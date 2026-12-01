@@ -11,6 +11,8 @@
  * PESEL angegeben hat.
  */
 
+import { keyOf } from '../core/dayMath';
+
 const WEIGHTS = [1, 3, 7, 9, 1, 3, 7, 9, 1, 3] as const;
 
 /** Nur die Ziffern — Leerzeichen und Striche, wie man sie tippt, fallen weg. */
@@ -58,14 +60,10 @@ export function birthOf(value: string | undefined | null): string | null {
 export function ageOn(birth: string, on?: string | null): number | null {
   const b = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birth);
   if (b === null) return null;
-  const at = on != null && /^\d{4}-\d{2}-\d{2}$/.test(on) ? on : localToday();
+  const at = on != null && /^\d{4}-\d{2}-\d{2}$/.test(on) ? on : keyOf(new Date());
   const [y, m, d] = at.split('-').map(Number);
   let age = y - Number(b[1]);
   if (m < Number(b[2]) || (m === Number(b[2]) && d < Number(b[3]))) age -= 1;
   return age;
 }
 
-const localToday = (): string => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-};

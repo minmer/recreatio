@@ -12,15 +12,15 @@
 import { str, type LibEntry } from '../../library/libraryKinds';
 import { checkWork, templatesOf, type Finding } from './workChecks';
 import { contextAt } from './workContext';
-import { EMPTY_KNOWLEDGE, type WorkKnowledge } from './workKnowledge';
+import { EMPTY_KNOWLEDGE, type WorkEntity, type WorkKnowledge } from './workKnowledge';
 import { occurrencesOf, type MarkLook } from './workMarks';
 import { rulesAt, rulesOf } from './workRules';
-import { templateSig } from './workTemplates';
+import { templateSig, type UnitTemplate } from './workTemplates';
 import { allNodes, levelOf, openNotes, readWork, roleOf, wordsOf, type WorkModel } from './workModel';
 
-export const WORK_BRIEF_VERSION = 1;
+const WORK_BRIEF_VERSION = 1;
 
-export interface WorkBriefPath {
+interface WorkBriefPath {
   readonly key: string;
   readonly name: string;
   readonly choose: Readonly<Record<string, string>>;
@@ -106,18 +106,18 @@ export function workBrief(project: LibEntry, look: MarkLook, knowledge: WorkKnow
 
   const shown = new Set(occurrences.map((o) => o.entity));
   for (const e of knowledge.all()) shown.add(e.id);
-  const knowledgeOut = [...shown].map((id) => knowledge.get(id)).filter((e) => e !== undefined && e.phaseOf === undefined).map((e) => {
-    const out: Record<string, unknown> = { id: e!.id, label: e!.label, kind: e!.kind };
-    put(out, 'base', e!.base);
-    put(out, 'definition', e!.definition);
-    put(out, 'usage', e!.usage);
-    put(out, 'preferred', e!.preferred);
-    put(out, 'forbidden', e!.forbidden);
-    put(out, 'forms', e!.forms);
-    put(out, 'description', e!.description);
-    put(out, 'requires', e!.requires);
-    put(out, 'relations', e!.relations);
-    put(out, 'phases', knowledge.phasesOf(e!.id).map((p) => {
+  const knowledgeOut = [...shown].map((id) => knowledge.get(id)).filter((e): e is WorkEntity => e !== undefined && e.phaseOf === undefined).map((e) => {
+    const out: Record<string, unknown> = { id: e.id, label: e.label, kind: e.kind };
+    put(out, 'base', e.base);
+    put(out, 'definition', e.definition);
+    put(out, 'usage', e.usage);
+    put(out, 'preferred', e.preferred);
+    put(out, 'forbidden', e.forbidden);
+    put(out, 'forms', e.forms);
+    put(out, 'description', e.description);
+    put(out, 'requires', e.requires);
+    put(out, 'relations', e.relations);
+    put(out, 'phases', knowledge.phasesOf(e.id).map((p) => {
       const ph: Record<string, unknown> = { id: p.id, label: p.label };
       put(ph, 'from', p.from);
       put(ph, 'until', p.until);
@@ -173,9 +173,9 @@ export function workBrief(project: LibEntry, look: MarkLook, knowledge: WorkKnow
       for (const k of ['key', 'why', 'node', 'role', 'template', 'dimension', 'value', 'entity', 'good', 'bad', 'check', 'param'] as const) put(out, k, r[k]);
       return out;
     }),
-    templates: [...usedTemplates].map((id) => templates.get(id)).filter((x) => x !== undefined).map((tpl) => ({
-      id: tpl!.id, name: tpl!.name, description: tpl!.description, role: tpl!.role, targetWords: tpl!.targetWords, targetMinutes: tpl!.targetMinutes,
-      parts: tpl!.parts, sig: templateSig(tpl!)
+    templates: [...usedTemplates].map((id) => templates.get(id)).filter((x): x is UnitTemplate => x !== undefined).map((tpl) => ({
+      id: tpl.id, name: tpl.name, description: tpl.description, role: tpl.role, targetWords: tpl.targetWords, targetMinutes: tpl.targetMinutes,
+      parts: tpl.parts, sig: templateSig(tpl)
     })),
     nodes,
     knowledge: knowledgeOut,
@@ -194,7 +194,7 @@ export function workBriefs(projects: readonly LibEntry[], look: MarkLook, knowle
 }
 
 /** 2026-11-16 — die Durchsicht in Zahlen. */
-export function reviewSummary(model: WorkModel): WorkBrief['review'] {
+function reviewSummary(model: WorkModel): WorkBrief['review'] {
   const all = allNodes(model);
   return {
     nodes: all.length,

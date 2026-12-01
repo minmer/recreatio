@@ -16,8 +16,8 @@ import { looksLikeLabel } from '../../library/textLabels';
 import { CogitaContext } from '../ui';
 import type { CogitaLibrary } from '../store';
 import { glossaryEntry, glossaryPieces, passageLinesOf, type GlossaryEntry, type PassageRef } from './readingSpec';
+import { isObject } from '../../core/jsonKit';
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const refMatches = (data: Record<string, unknown>, name: string): boolean => {
   const want = name.replace(/^@/, '').toLowerCase();
   const own = typeof data._ref === 'string' && data._ref.toLowerCase() === want;
@@ -25,7 +25,7 @@ const refMatches = (data: Record<string, unknown>, name: string): boolean => {
 };
 
 /** Das Werk einer Stelle: eine Kennung, ein Schlüssel, oder ein bleibender Name — gesucht in der Baza, ihren Quellen, den offenen Bibliotheken. */
-export function resolveWork(look: Lookup | undefined, raw: string): string {
+function resolveWork(look: Lookup | undefined, raw: string): string {
   if (look?.get(raw) !== undefined) return raw;
   const byKey = look?.byKey(raw) ?? look?.byKey(raw.replace(/^@/, ''));
   if (byKey !== undefined) return byKey.id;
@@ -38,7 +38,7 @@ export function resolveWork(look: Lookup | undefined, raw: string): string {
   return raw;
 }
 
-export type PassageState =
+type PassageState =
   | { readonly status: 'loading' }
   | { readonly status: 'missing' }
   | { readonly status: 'ready'; readonly lines: readonly string[]; readonly workId: string };
@@ -72,7 +72,7 @@ export function usePassage(passage: PassageRef): PassageState {
 }
 
 /** Der Słowniczek der Baza: jeder Eintrag eines Rodzaj mit Feldern `glossary` (Wort, Formen, Bedeutung, Werk). */
-export function glossaryOfLibrary(lib: CogitaLibrary): GlossaryEntry[] {
+function glossaryOfLibrary(lib: CogitaLibrary): GlossaryEntry[] {
   const out: GlossaryEntry[] = [];
   const unwrap = (v: unknown): unknown => (Array.isArray(v) ? v.map(unwrap) : isObject(v) && 'value' in v ? v.value : v);
   for (const kind of lib.kinds) {

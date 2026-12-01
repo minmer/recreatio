@@ -6,7 +6,8 @@
 /* -- Die Klausel: über Formularen, an Reservierungen, unter Seiten ------------------- */
 
 .wk-clause {
-  display: grid; gap: var(--wk-space-1);
+  display: grid;
+  gap: var(--wk-space-1);
   margin: 0;
   padding: var(--wk-space-3) var(--wk-space-4);
   border: 1px solid var(--wk-line);
@@ -56,17 +57,27 @@
 /* Die Wahl: eine Zeile je Datensatz, der Knopf rechts. */
 .wk-ctl-choices { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); }
 .wk-ctl-choices > li {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--wk-space-2);
-  padding: var(--wk-space-2) 0; border-top: 1px solid var(--wk-line); min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wk-space-2);
+  padding: var(--wk-space-2) 0;
+  border-top: 1px solid var(--wk-line);
+  min-width: 0;
 }
 .wk-ctl-choices > li:first-child { border-top: 0; }
 .wk-ctl-choices > li > div { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
 
 /* Ein Datensatz mit Heimat hier. */
 .wk-ctl-record {
-  display: grid; gap: var(--wk-space-3); min-width: 0;
+  display: grid;
+  gap: var(--wk-space-3);
+  min-width: 0;
   padding: var(--wk-space-3) var(--wk-space-4);
-  border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface);
+  border: 1px solid var(--wk-line);
+  border-radius: var(--wk-radius);
+  background: var(--wk-surface);
 }
 .wk-ctl-record[data-closed='yes'] { background: var(--wk-sunk); color: var(--wk-muted); }
 .wk-ctl-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--wk-space-2); }

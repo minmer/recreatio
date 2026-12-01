@@ -52,4 +52,3 @@ export function slideWords(lang: Lang) {
   };
 }
 
-export type SlideWords = ReturnType<typeof slideWords>;

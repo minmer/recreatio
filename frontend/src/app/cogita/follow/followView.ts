@@ -7,7 +7,7 @@ import { createContext, useContext } from 'react';
 
 import type { FollowMapState } from './followModel';
 
-export interface FollowView { readonly map: FollowMapState | null }
+interface FollowView { readonly map: FollowMapState | null }
 
 export const FollowViewContext = createContext<FollowView | null>(null);
 export const useFollowView = (): FollowView | null => useContext(FollowViewContext);

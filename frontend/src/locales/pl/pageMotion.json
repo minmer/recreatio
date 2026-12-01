@@ -428,7 +428,8 @@
     "run": "Start",
     "pause": "Pauza",
     "toggle": "Start / pauza",
-    "reset": "Od nowa"
+    "reset": "Od nowa",
+    "resume": "Dalej"
   },
   "model": {
     "newTask": "Nowe zadanie",

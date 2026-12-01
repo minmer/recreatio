@@ -22,8 +22,6 @@ import type { Me } from '../core/me';
 import { loadSources, accountSources } from './sources';
 import { CogitaLibrary, WORLD_HANDLE, type WorldRef } from './store';
 
-export { readHandle, readWorlds, WORLD_HANDLE, type WorldRef } from './store';
-
 const CROSS = /^@@([a-z0-9][a-z0-9_-]{0,39}):(\S.*)$/i;
 
 export interface CrossRef {
@@ -150,12 +148,6 @@ export function summaryOf(lib: Pick<CogitaLibrary, 'entry'>, id: string): string
 /* -- Öffnen ---------------------------------------------------------------------------------------------------------- */
 
 export type WorldStatus = 'loading' | 'ok' | 'unknown' | 'unreadable';
-
-/** Eine geöffnete andere Baza: ihr Name (wie diese Baza sie nennt) und sie selbst — nur lesend. */
-export interface OpenWorld {
-  readonly world: WorldRef;
-  readonly lib: CogitaLibrary;
-}
 
 /** Welche Baza ein Name meint — aus den Ustawienia dieser Baza (ihr eigener Name meint sie selbst). */
 export function worldOf(lib: Pick<CogitaLibrary, 'settings' | 'libraryId'>, handle: string, ownName = ''): WorldRef | null {

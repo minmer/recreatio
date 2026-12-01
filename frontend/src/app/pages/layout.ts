@@ -30,11 +30,11 @@ export type Breakpoint = (typeof BREAKPOINTS)[number];
 export const COLUMNS: Record<Breakpoint, number> = { desktop: 6, tablet: 4, mobile: 2 };
 
 /** Die erlaubten Breiten. Alles dazwischen rastet auf die nächste ein. */
-export const COL_SPANS = [2, 3, 4, 6] as const;
+const COL_SPANS = [2, 3, 4, 6] as const;
 
 export const MIN_COL_SPAN = 2;
 export const MIN_ROW_SPAN = 1;
-export const MAX_ROW_SPAN = 5;
+const MAX_ROW_SPAN = 5;
 
 export interface Frame {
   readonly position: { readonly row: number; readonly col: number };
@@ -49,6 +49,15 @@ export interface Frame {
  */
 export type Layout = Partial<Record<Breakpoint, Frame>> & { readonly slide?: unknown; readonly show?: unknown; readonly lang?: Lang };
 
+/** Dieselbe Anordnung in jeder Grösse — volle Breite, der Reihe nach. */
+export function fullWidth(row: number, rowSpan: number): Layout {
+  const out: Partial<Record<Breakpoint, Frame>> = {};
+  for (const [breakpoint, columns] of Object.entries(COLUMNS)) {
+    out[breakpoint as Breakpoint] = { position: { row, col: 1 }, size: { colSpan: columns, rowSpan } };
+  }
+  return out;
+}
+
 /** 2026-11-05 — die Sprache des Bausteins (LOCALIZATION.md, Stufe 3); fehlt: die der Seite. Duldsam gelesen. */
 export const langOfLayout = (layout: Layout): Lang | null => (isLang(layout.lang) ? layout.lang : null);
 
@@ -59,7 +68,7 @@ export const withLang = (layout: Layout, lang: Lang | null): Layout => {
 };
 
 /** Ein Baustein, so weit das Raster ihn kennt: Kennung, Art, Anordnung. */
-export interface Placed {
+interface Placed {
   readonly id: string;
   readonly kind: string;
   readonly layout: Layout;

@@ -325,6 +325,7 @@
     "form": "Formularz „{name}”: pytania {at}, odpowiedzi w tym obszarze.",
     "formNew": "Formularz „{name}” (nowy): pytania {at}, odpowiedzi w tym obszarze.",
     "onlyLeader": "Dokument obszaru importuje ten, kto prowadzi obszar.",
-    "itemLabel": "Termin „{title}”"
+    "itemLabel": "Termin „{title}”",
+    "noKind": "Podaj \"kind\" — rodzaj obszaru: \"event\", \"group\", \"organisation\" albo \"course\"."
   }
 }

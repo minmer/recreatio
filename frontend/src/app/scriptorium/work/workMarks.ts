@@ -16,6 +16,7 @@ import { ids, refTarget, str, wordCount, type LibEntry, type Lookup } from '../.
 import { parseMarkup, plainText, walkBlocks, walkInline, type Block, type Inline } from '../../library/libraryMarkup';
 import { planOf } from '../sermon';
 import { formsOf, type WorkKnowledge } from './workKnowledge';
+import { escapeRegex } from './workRules';
 import { isMarkRole, linear, type MarkRole, type Placed, type WorkLook, type WorkModel, type WorkNode, type WorkPath } from './workModel';
 
 export type Where = 'node' | 'plan' | 'body' | 'implicit';
@@ -32,7 +33,6 @@ export interface Occurrence {
    * für den ganzen Knoten (eine Marke am Knoten, ein Punkt des Plans neben einer Treść) — es steht an seinem Anfang.
    */
   readonly para?: number;
-  readonly note?: string;
 }
 
 export type MarkLook = WorkLook & Pick<Lookup, 'byKey'>;
@@ -64,7 +64,7 @@ function inMarkup(source: string | readonly Block[], node: string, where: Where,
 export type UnitKind = 'p' | 'h' | 'quote' | 'list' | 'embed' | 'point';
 
 /** Ein Akapit eines Textes: ein Block der Treść — oder, solange es keine Treść gibt, ein Punkt des Plans. */
-export interface TextUnit {
+interface TextUnit {
   readonly index: number;
   readonly kind: UnitKind;
   /** Was man liest, ohne Zeichen. */
@@ -111,12 +111,10 @@ function blockPlain(b: Block): string {
   return parts.join('').replace(/\s+/g, ' ').trim();
 }
 
-const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 /** Ein Muster für die Formen eines Eintrags, als ganze Wörter, ohne Rücksicht auf Gross/klein. */
-export function formPattern(forms: readonly string[]): RegExp | null {
+function formPattern(forms: readonly string[]): RegExp | null {
   if (forms.length === 0) return null;
-  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${forms.map(escape).sort((a, b) => b.length - a.length).join('|')})(?![\\p{L}\\p{N}])`, 'iu');
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${forms.map(escapeRegex).sort((a, b) => b.length - a.length).join('|')})(?![\\p{L}\\p{N}])`, 'iu');
 }
 
 /** Der lesbare Text eines Knotens (Plan und Treść), für Prüfungen am Wortlaut. */
@@ -134,7 +132,7 @@ export function occurrencesOf(model: WorkModel, look: MarkLook, knowledge?: Work
   const out: Occurrence[] = [];
   const nodes = [...model.nodes.values()];
   for (const node of nodes) {
-    for (const m of node.marks) out.push({ entity: idOf(look, m.entry), node: node.id, role: m.role, where: 'node', ...(m.note === undefined ? {} : { note: m.note }) });
+    for (const m of node.marks) out.push({ entity: idOf(look, m.entry), node: node.id, role: m.role, where: 'node' });
     const text = textOf(node, look);
     if (text === undefined) continue;
     const units = unitsOf(node, look);
@@ -165,7 +163,7 @@ export function occurrencesOf(model: WorkModel, look: MarkLook, knowledge?: Work
 
 export interface Placement extends Occurrence { readonly pos: number }
 
-export interface EntityRegister {
+interface EntityRegister {
   readonly entity: string;
   /** In Lesereihenfolge. */
   readonly occ: readonly Placement[];

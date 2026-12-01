@@ -306,7 +306,7 @@ export async function runCommunityImport(input: {
   const saveView = async (areaId: string, unitKey: string, home: string | null) => {
     if (areaId === root) return;
     const row = await loadSetup(ring, areaId);
-    const view = { ...unitView(full, s, unitKey, root, home) };
+    const view = unitView(full, s, unitKey, root, home);
     await saveSetup(ring, areaId, { kind: 'unit', view }, row.version, null);
   };
   for (const f of flatten(full.unit)) {

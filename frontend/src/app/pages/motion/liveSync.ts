@@ -9,6 +9,7 @@
 
 import { toNum, truth } from './expr';
 import type { Program } from './liveRun';
+import { t } from '../../core/i18n';
 import type { Thing } from './liveThings';
 import { digitsOf, predictLabel, propRange, withUnit } from './LivePanel';
 
@@ -71,7 +72,7 @@ export class PanelSync {
           if (!statusChanged && changed !== null) return;
           const running = program.status === 'running' || program.sleeping;
           if (c.do === 'toggle') {
-            el.textContent = running ? 'Pauza' : (program.status === 'paused' ? 'Dalej' : c.label);
+            el.textContent = running ? t('pageMotion.action.pause') : (program.status === 'paused' ? t('pageMotion.action.resume') : c.label);
             el.setAttribute('aria-pressed', String(running));
           }
           if (c.do === 'run') el.toggleAttribute('data-on', running);
@@ -131,7 +132,7 @@ export class PanelSync {
     p.querySelectorAll<HTMLButtonElement>('[data-w="undo"]').forEach((b) => { b.disabled = locked || !world.canUndo(); });
     p.querySelectorAll<HTMLButtonElement>('[data-w="redo"]').forEach((b) => { b.disabled = locked || !world.canRedo(); });
     p.querySelectorAll<HTMLButtonElement>('[data-w="toggle"]').forEach((b) => {
-      const text = program.status === 'running' || program.sleeping ? 'Pauza' : 'Start';
+      const text = program.status === 'running' || program.sleeping ? t('pageMotion.action.pause') : t('pageMotion.action.run');
       if (b.textContent !== text) b.textContent = text;
     });
     /* Nach jeder Änderung (eines Werts der Welt oder des Bildes, von dem eine Grenze abhängen kann). */

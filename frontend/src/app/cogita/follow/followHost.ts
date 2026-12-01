@@ -13,9 +13,8 @@ import type { Me } from '../../core/me';
 import { newId } from '../../core/ids';
 import type { Card } from '../cardBasics';
 import { deliverSessionKeys, loadEvents, loadSession, loadSessions, postEvents, sealForSession, sessionKeyOf, setSessionState, stripCard, type SessionRow } from '../live';
-import type { PublicEntity } from '../publish';
 import { newSession } from '../lesson/lessonApi';
-import type { LessonStep } from '../lesson/lessonStep';
+import { smallEntity, type LessonStep } from '../lesson/lessonStep';
 import type { CogitaLibrary } from '../store';
 import { FOLLOW_MAP, FOLLOW_SHOW, mapToSend, type FollowConfig, type FollowMapState } from './followModel';
 
@@ -40,7 +39,7 @@ export interface FollowLive {
 }
 
 /** Die offene Abstimmung (eine gezeigte Frage) — für „Pokaż wyniki". */
-export interface FollowVote { readonly index: number; readonly card: Card; readonly data: Readonly<Record<string, unknown>> | null; readonly step: string; readonly predict: boolean }
+interface FollowVote { readonly index: number; readonly card: Card; readonly data: Readonly<Record<string, unknown>> | null; readonly step: string; readonly predict: boolean }
 
 const KEEP = 'recreatio:cogita:follow-live';
 /** Der Anspruch eines Tabs, die Klasse zu führen (offen: nur die Kennung des Tabs). */
@@ -283,10 +282,6 @@ export function reportMap(state: FollowMapState): void {
   mapTimer = window.setTimeout(() => { void flushMap(false); }, 350);
 }
 
-const smallEntity = (e: PublicEntity | null): PublicEntity | null => {
-  if (e === null) return null;
-  try { return JSON.stringify(e).length <= 40_000 ? e : null; } catch { return null; }
-};
 const stepKey = (s: LessonStep): string => (s.kind === 'end' ? `end:${s.flow}` : `${s.kind}:${s.flow}:${s.step}`);
 
 async function publishStep(step: LessonStep): Promise<void> {

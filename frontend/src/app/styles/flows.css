@@ -144,8 +144,7 @@
 .wk-flow-sub { margin: 0; font-size: var(--wk-text-sm); font-weight: 600; }
 .wk-flow-note { margin: 0; font-size: var(--wk-text-sm); color: var(--wk-muted); }
 .wk-flow-problem { font-size: var(--wk-text-xs); color: var(--wk-warn); }
-.wk-flow-stack { display: grid; gap: var(--wk-space-2); min-width: 0; }
-.wk-flow-test, .wk-flow-rule { display: grid; gap: var(--wk-space-2); min-width: 0; }
+.wk-flow-stack, .wk-flow-test, .wk-flow-rule { display: grid; gap: var(--wk-space-2); min-width: 0; }
 .wk-flow-inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); min-width: 0; }
 .wk-flow-inline > select, .wk-flow-inline > input:not([type="number"]):not([type="time"]) { min-width: 0; flex: 1 1 8rem; }
 .wk-flow-num { width: 5rem; }

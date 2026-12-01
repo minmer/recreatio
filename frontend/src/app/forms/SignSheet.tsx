@@ -36,7 +36,7 @@ import { ageOn, birthOf } from './pesel';
 
 /* -- Ein öffentliches Formular, aufgemacht ------------------------------------------ */
 
-export interface OpenForm {
+interface OpenForm {
   readonly form: PublicForm;
   readonly fields: readonly OpenField[];
   readonly design: FormDesign | null;
@@ -83,7 +83,7 @@ export async function openPublicForm(partId: string): Promise<OpenForm> {
 /** Kurz behalten — ein Portal mit drei Einsendungen fragt nicht dreimal. */
 const opened = new Map<string, { at: number; form: Promise<OpenForm> }>();
 
-export function openPublicFormKept(partId: string): Promise<OpenForm> {
+function openPublicFormKept(partId: string): Promise<OpenForm> {
   const was = opened.get(partId);
   if (was !== undefined && Date.now() - was.at < 120_000) return was.form;
   const form = openPublicForm(partId);
@@ -143,7 +143,7 @@ export const ageFields = (fields: readonly AgeField[]): AgeField[] =>
   fields.filter((f) => f.identityRole === 'born' || f.kind === 'pesel');
 
 /** Das Geburtsdatum eines Ausgefüllten — das erste, das sich lesen lässt. */
-export function birthFrom(fields: readonly AgeField[], valueOf: (fieldId: string) => string | undefined): string | null {
+function birthFrom(fields: readonly AgeField[], valueOf: (fieldId: string) => string | undefined): string | null {
   for (const f of ageFields(fields)) {
     const birth = birthOf(valueOf(f.fieldId));
     if (birth !== null) return birth;
@@ -176,7 +176,7 @@ export function paperNeeded(
 }
 
 /** Unter 18 am Tag `on` (sonst heute) — aus Geburtsdatum oder PESEL; ohne eines davon nicht. */
-export function minorIn(fields: readonly AgeField[], valueOf: (fieldId: string) => string | undefined, on: string | null): boolean {
+function minorIn(fields: readonly AgeField[], valueOf: (fieldId: string) => string | undefined, on: string | null): boolean {
   const birth = birthFrom(fields, valueOf);
   const age = birth === null ? null : ageOn(birth, on);
   return age !== null && age < 18;
@@ -190,10 +190,9 @@ export function minorIn(fields: readonly AgeField[], valueOf: (fieldId: string) 
  * nichts drucken lässt — wie die Zapisy, die vor 0083 entstanden sind.
  */
 export function parentalConsentOf<F extends Pick<OpenField, 'fieldId' | 'kind' | 'label' | 'help'>>(fields: readonly F[]): F | null {
-  const parent = /rodzic|opiekun|parent|guardian/i;
   const consent = /zgod|podpis|consent|sign/i;
   return fields.find((f) => (f.kind === 'consent' || f.kind === 'checkbox')
-    && parent.test(`${f.label ?? ''} ${f.help ?? ''}`) && consent.test(`${f.label ?? ''} ${f.help ?? ''}`)) ?? null;
+    && PARENT.test(`${f.label ?? ''} ${f.help ?? ''}`) && consent.test(`${f.label ?? ''} ${f.help ?? ''}`)) ?? null;
 }
 
 /** Der Tag aus einem Zeitpunkt (`2026-10-07T…`) — für das Alter am Tag des Ausfüllens. */
@@ -246,7 +245,7 @@ export function printedByDefault(f: Printable): boolean {
 }
 
 /** Mit der Einstellung im Aufbau (`print`), sonst nach der Regel. */
-export const printedOn = (f: Printable, item?: Pick<FieldItem, 'print'>): boolean => item?.print ?? printedByDefault(f);
+const printedOn = (f: Printable, item?: Pick<FieldItem, 'print'>): boolean => item?.print ?? printedByDefault(f);
 
 interface Row { readonly label: string; readonly value: string }
 interface Block { readonly title: string; readonly rows: Row[] }

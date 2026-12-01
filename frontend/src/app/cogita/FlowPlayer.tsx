@@ -70,7 +70,8 @@ import { crossOf } from './worlds';
 import { readPlan } from './revision';
 import { ReviewStep } from './ReviewStep';
 import { graphicLookup, slideDrawingText, WithSlideDrawing } from './SlideDrawing';
-import { morphGraphic, readTransition, slideGraphicOf, type SlideGraphic } from './slideGraphics';
+import { morphGraphic, slideGraphicOf, type SlideGraphic } from './slideGraphics';
+import { readTransition } from './slideTransition';
 import { reviewCards } from './reviewRound';
 import { RevisionRun, type RunSource } from './RevisionRun';
 import { backDepths, backTo, decideBy, detourIn, enterAt, insideOf, resumeInside, startRun, stepRun, type RunStep, type StoryFinished, type StoryRun } from './runningStory';
@@ -148,7 +149,7 @@ export function contentOfLibrary(lib: CogitaLibrary, cards: readonly Card[]): Fl
 }
 
 /** 2026-11-03 (F) — was ein Schritt zeigt oder fragt: ein Eintrag; eine Frage — worüber sie ist (sonst sie selbst). */
-export const stepEntries = (content: Pick<FlowContent, 'card'>): EntriesOfStep => (n: GraphNode) => {
+const stepEntries = (content: Pick<FlowContent, 'card'>): EntriesOfStep => (n: GraphNode) => {
   const c = n.config;
   switch (n.type) {
     case 'show':
@@ -161,7 +162,8 @@ export const stepEntries = (content: Pick<FlowContent, 'card'>): EntriesOfStep =
       const id = typeof c.of === 'string' && c.of !== '' ? c.of : typeof c.card === 'string' ? c.card : '';
       const card = id === '' ? null : content.card(id);
       if (card === null) return [];
-      return (card.about ?? []).length > 0 ? [...card.about!] : [card.entity ?? card.question];
+      const about = card.about ?? [];
+      return about.length > 0 ? [...about] : [card.entity ?? card.question];
     }
     default:
       return [];
@@ -198,7 +200,7 @@ export function storyPathOf(flow: Flow, content: FlowContent, decide?: (node: Gr
     if (node.type === 'review') {
       const rc = reviewOf(flow, node);
       const asked = rc === null ? [] : reviewCards(flow, rc, content.card, (r) => content.flow(content.flowRef?.(r) ?? r), node.id);
-      return { slides: 0, questions: asked.length, shown: [], asked: [...new Set(asked.flatMap((c) => (c.about ?? []).length > 0 ? [...c.about!] : [c.entity ?? c.question]))] };
+      return { slides: 0, questions: asked.length, shown: [], asked: [...new Set(asked.flatMap((c) => { const about = c.about ?? []; return about.length > 0 ? about : [c.entity ?? c.question]; }))] };
     }
     return base(node);
   };
@@ -214,6 +216,8 @@ const plainMarks = (m: PathMarks): PathMarks => ({
 const FREE = 'cg-story-free:';
 const isFree = (flow: string): boolean => { try { return sessionStorage.getItem(FREE + flow) === '1'; } catch { return false; } };
 const keepFree = (flow: string): void => { try { sessionStorage.setItem(FREE + flow, '1'); } catch { /* ohne Speicher: mit Sperre */ } };
+/** Eine kurze Powtórka mit genau diesen Karten (ein Thema nach „Koniec", vor der Sperre, die Fragen einer Folie). */
+const shortPlan = (list: readonly Card[], stackSize = 20) => readPlan(list, { mode: 'temporal', order: 'general', pick: 'next', stackSize, endWhenDone: true });
 
 type FlowPlayerProps = Parameters<typeof FlowPlayerIn>[0];
 
@@ -421,7 +425,6 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     setRun(step.run);
     if (step.finished.length > 0) keepFinished(step.finished, step.run.state);
   };
-  const W_returned = W.returned;
 
   /* Wie viele Fragen diese Erzählung schon gestellt hat (für den Balken); was eben gefragt wurde (für den Przerywnik). */
   const [askedHere, setAskedHere] = useState(0);
@@ -531,7 +534,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     const said = markSaid(step.run.state, linesNow(after, step.run.state, facts(step.run.state)));
     /* Zurück aus einer gerufenen Erzählung: ein Satz, wohin es weitergeht. */
     const back = step.finished.find((f) => f.flow === was && was !== step.run.state.flow);
-    setNotice(back === undefined ? null : W_returned(flowOf(back.flow)?.name ?? '', after.name));
+    setNotice(back === undefined ? null : W.returned(flowOf(back.flow)?.name ?? '', after.name));
     commit({ ...step, run: { ...step.run, state: said } });
   };
   const lines = linesNow(running, state, facts(state));
@@ -559,14 +562,14 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
       const list = Array.isArray(c.options) ? c.options : [];
       step = { kind: 'choice', flow: flowId, step: current.id, title: titleOf, options: list.flatMap((o, i) => (!fits.has(`o${i}`) ? [] : [{
         exit: `o${i}`, open: open.has(`o${i}`),
-        label: (typeof o === 'object' && o !== null && typeof (o as { label?: unknown }).label === 'string' ? (o as { label: string }).label : typeof o === 'string' ? o : '') || t('cogitaLearnPath.flow.option', { n: i + 1 })
+        label: optionLabel(o) || t('cogitaLearnPath.flow.option', { n: i + 1 })
       }])) };
     } else if (current.type === 'chapters') {
       const left = new Set(chaptersLeftIn(running, current, state, playMode, ctx).map((ch) => ch.exit));
       const list = Array.isArray(c.chapters) ? c.chapters : [];
       step = { kind: 'chapters', flow: flowId, step: current.id, title: titleOf, options: list.flatMap((one, i) => (!branchFitsMode(running, current, `c${i}`, playMode, ctx) ? [] : [{
         exit: `c${i}`, open: left.has(`c${i}`),
-        label: (typeof one === 'object' && one !== null && typeof (one as { title?: unknown }).title === 'string' ? (one as { title: string }).title : typeof one === 'string' ? one : '') || t('cogitaLearnPath.flow.chapter', { n: i + 1 })
+        label: chapterLabel(one) || t('cogitaLearnPath.flow.chapter', { n: i + 1 })
       }])) };
     } else if (current.type === 'show' || current.type === 'expand' || current.type === 'opening') {
       step = { kind: 'show', flow: flowId, step: current.id, entity: of, title: titleOf };
@@ -678,7 +681,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   */
   const hexFrame = state.stack.length > 0 ? state.stack[0] : null;
   const hexFlow = hexFrame === null ? undefined : flowOf(hexFrame.flow);
-  const inHexSegment = hexFlow !== undefined && hexFlow.unit !== undefined && hexFlow.graph.nodes.some((n) => n.id === hexFrame!.step && n.type === 'subflow');
+  const inHexSegment = hexFrame !== null && hexFlow !== undefined && hexFlow.unit !== undefined && hexFlow.graph.nodes.some((n) => n.id === hexFrame.step && n.type === 'subflow');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const hexSp = useMemo(() => (inHexSegment ? storyPathOf(hexFlow!, content, undefined, playMode) : null), [inHexSegment, hexFlow?.id, content, playMode]);
   const hexNow = hexSp === null || hexFrame === null ? null : storyMarks(hexSp, { visited: run.outer[0] ?? [], step: hexFrame.step, ...(knowNow === undefined ? {} : { know: knowNow }) });
@@ -839,7 +842,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     const all = content.cards ?? [];
     const list = cardsAbout(all, id);
     if (list.length === 0) return;
-    setTopicRun({ key: `next:${id}:${Date.now()}`, source: { plan: readPlan(list, { mode: 'temporal', order: 'general', pick: 'next', stackSize: 20, endWhenDone: true }), cards: all, title: name(id) } });
+    setTopicRun({ key: `next:${id}:${Date.now()}`, source: { plan: shortPlan(list), cards: all, title: name(id) } });
   };
   /* Was bei jedem Nachfolger wartet (eine Erzählung: ihre Bilder und Fragen; ein Thema: seine Fragen) — einmal je Stand. */
   const nextWork = useMemo(() => {
@@ -853,7 +856,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
       out.set(n.id, { ...(story === undefined ? {} : { flow: story }), work });
     }
     return out;
-  }, [ahead, content]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ahead, content, playMode]); // eslint-disable-line react-hooks/exhaustive-deps
   const nextStep = (id: string, kind: 'story' | 'topic', ready: boolean, missing: readonly string[], due: readonly string[], note?: string): PathNext => {
     const story = nextWork.get(id)?.flow;
     const work = nextWork.get(id)?.work ?? '';
@@ -1080,7 +1083,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     const all = content.cards ?? [];
     const runOf = (title: string, list: readonly Card[], weak: boolean) => {
       if (list.length === 0) return;
-      setLockRun({ key: `lock:${Date.now()}`, weak, source: { plan: readPlan(list, { mode: 'temporal', order: 'general', pick: 'next', stackSize: 20, endWhenDone: true }), cards: all, title } });
+      setLockRun({ key: `lock:${Date.now()}`, weak, source: { plan: shortPlan(list), cards: all, title } });
     };
     const inWorkspace = typeof window !== 'undefined' && window.location.hash.startsWith('#/workspace');
     const missing = lock.missing.length > 0 || directFirst !== null;
@@ -1310,7 +1313,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
             <p className="cg-muted">{W.chooseRoad(list.length)}</p>
             {list.map((o, i) => [o, i] as const).filter(([, i]) => fits.has(`o${i}`)).sort((a, b) => Number(pushAt.has(`o${b[1]}`)) - Number(pushAt.has(`o${a[1]}`))).map(([o, i]) => {
               const exit = `o${i}`;
-              const label = (typeof o === 'object' && o !== null && typeof (o as { label?: unknown }).label === 'string' ? (o as { label: string }).label : typeof o === 'string' ? o : '') || t('cogitaLearnPath.flow.option', { n: i + 1 });
+              const label = optionLabel(o) || t('cogitaLearnPath.flow.option', { n: i + 1 });
               const branch = fork?.branches.find((x) => x.exit === exit);
               const work = branch === undefined ? null : branchWork(sp, branch, knownStep);
               const wordsOf = work === null || work.parts === 0 ? '' : W.part({ kind: 'read', slides: work.slides, questions: work.questions }, work.ask);
@@ -1363,7 +1366,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
                 {(Array.isArray(c.chapters) ? c.chapters : []).map((one, i) => {
                   const exit = `c${i}`;
                   if (!shownCh.includes(i)) return null;
-                  const chapterTitle = (typeof one === 'object' && one !== null && typeof (one as { title?: unknown }).title === 'string' ? (one as { title: string }).title : typeof one === 'string' ? one : '') || t('cogitaLearnPath.flow.chapter', { n: i + 1 });
+                  const chapterTitle = chapterLabel(one) || t('cogitaLearnPath.flow.chapter', { n: i + 1 });
                   const isLeft = left.some((x) => x.exit === exit);
                   const workWords = workOf(exit);
                   return (
@@ -1468,7 +1471,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     const list = (content.cards ?? []).filter((x) => qs.has(x.question));
     if (list.length === 0) return null;
     const SW = slideWords(W.lang);
-    return { label: SW.slideQuestions(qs.size), run: () => setTopicRun({ key: `slide:${id}:${Date.now()}`, source: { plan: readPlan(list, { mode: 'temporal', order: 'general', pick: 'next', stackSize: Math.min(20, list.length), endWhenDone: true }), cards: content.cards ?? [], title: SW.practiseTitle(name(id)) } }) };
+    return { label: SW.slideQuestions(qs.size), run: () => setTopicRun({ key: `slide:${id}:${Date.now()}`, source: { plan: shortPlan(list, Math.min(20, list.length)), cards: content.cards ?? [], title: SW.practiseTitle(name(id)) } }) };
   })();
   const menu = { fromStart: restart, ...(learner === null ? {} : { forget }), ...(slideHere === null ? {} : { slide: slideHere }), ...(pathModelNow.nodes.length < 2 ? {} : { map: () => setMapOpen(true) }) };
   const partNow = state.step === null ? undefined : sp.parts[sp.partOfStep.get(state.step) ?? -1];
@@ -1586,10 +1589,6 @@ const noSwipe = (t: EventTarget | null): boolean => t instanceof Element && t.cl
 
 interface StoryCrumb { readonly label: string; readonly id?: string; readonly run?: () => void }
 
-/**
- * 2026-11-05 (Prompt 18) — DIE KOPFZEILE DES SPIELERS: „‹ Mapa" (woher er kam), die Brotkrumen (lange Namen gekürzt, ganz im
- * Hinweis), „⋯" mit „Od początku" und „Zapomnij postęp" (fragt nach); darunter der Fortschritt „4 z 14".
- */
 /** Das Ende ohne eigene Seite: einmal zurück (nachdem der Stand gespeichert ist — ein Augenblick). */
 function EndToClose({ onClose }: { onClose: () => void }) {
   const ref = useRef(onClose);
@@ -1598,6 +1597,10 @@ function EndToClose({ onClose }: { onClose: () => void }) {
   return null;
 }
 
+/**
+ * 2026-11-05 (Prompt 18) — DIE KOPFZEILE DES SPIELERS: „‹ Mapa" (woher er kam), die Brotkrumen (lange Namen gekürzt, ganz im
+ * Hinweis), „⋯" mit „Od początku" und „Zapomnij postęp" (fragt nach); darunter der Fortschritt „4 z 14".
+ */
 function StoryHead({ W, back, crumbs, menu, progress }: {
   W: ReturnType<typeof words>;
   back: { readonly label: string; readonly run: () => void; readonly detour?: string } | null;
@@ -1661,7 +1664,7 @@ function chaptersOf(kept: readonly string[] | undefined): FlowState['chapters'] 
  * 2026-11-04 (Prompt 10) — ÜBER JEDER FRAGE: wie viele noch kommen (nur die, die wirklich gefragt werden), ein dünner Balken,
  * und eine leise Zeile — woher die Frage kommt (Thema, Erzählung) und warum sie jetzt kommt; ein Tippen zeigt mehr.
  */
-export function AskHead({ W, left, done, card, spacer, marks, topic, story }: {
+function AskHead({ W, left, done, card, spacer, marks, topic, story }: {
   W: ReturnType<typeof words>;
   left: number;
   done: number;
@@ -1708,13 +1711,19 @@ function Goals({ flow, reached }: { flow: Flow; reached: readonly string[] }) {
   );
 }
 
+/** Der Name einer Möglichkeit ("label" oder sie selbst als Text); leer: die Vorgabe „Möglichkeit N" des Aufrufers. */
+const optionLabel = (o: unknown): string => (typeof o === 'object' && o !== null && typeof (o as { label?: unknown }).label === 'string' ? (o as { label: string }).label : typeof o === 'string' ? o : '');
+/** Der Titel eines Kapitels ("title" oder es selbst als Text); leer: die Vorgabe „Kapitel N" des Aufrufers. */
+const chapterLabel = (one: unknown): string => (typeof one === 'object' && one !== null && typeof (one as { title?: unknown }).title === 'string' ? (one as { title: string }).title : typeof one === 'string' ? one : '');
+
 /** 2026-11-11 — die eine Zeile unter dem Namen einer Möglichkeit ("hint"); leer: keine. */
 const optionHint = (o: unknown): string => (typeof o === 'object' && o !== null && typeof (o as { hint?: unknown }).hint === 'string' ? (o as { hint: string }).hint.trim() : '');
 
 /** Ein Eintrag im Ablauf: eine Aussage ganz, andere mit ihren Feldern und Bildern. */
 export function EntityView({ entity }: { entity: PublicEntity | null }) {
   const cg = useContext(CogitaContext);
-  if (entity === null) return <p className="wk-hint">(tego wpisu tu nie ma)</p>;
+  const t = useT();
+  if (entity === null) return <p className="wk-hint">{t('cogitaLearnPath.flow.entryMissing')}</p>;
   /*
     2026-11-05 (Prompt 24) — am Ende einer Folie (und eines Eintrags): die Karten „W innych światach" aus ihren Feldern
     (freiwillig — nur, wenn der Autor sie gesetzt hat; Links im Text stehen im Text).

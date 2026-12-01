@@ -107,7 +107,7 @@ export function facetsOf(rows: readonly ArchiveRow[], projects: readonly { reado
 
 /* -- Suchen, filtern, zählen ---------------------------------------------------------------------- */
 
-export interface LocalQuery {
+interface LocalQuery {
   /** Die Filter: innerhalb einer Gruppe ODER, zwischen den Gruppen UND. */
   readonly groups: readonly (readonly string[])[];
   /** Die Treffer der Suche (Kennungen) — `null`: keine Suche. */
@@ -115,7 +115,7 @@ export interface LocalQuery {
   readonly order: Order;
 }
 
-export interface LocalResult {
+interface LocalResult {
   readonly rows: readonly ArchiveRow[];
   /** Je Wert (Eintrag, Projekt): wie viele der gefundenen Texte ihn tragen. */
   readonly counts: ReadonlyMap<string, number>;

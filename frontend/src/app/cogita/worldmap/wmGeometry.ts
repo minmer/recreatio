@@ -30,8 +30,8 @@ export interface GeometryInput {
 }
 
 /** Wie weit eine Gabelung auf dem Weg vom Ausgang zum nächsten Ziel liegt (Anteil des freien Stücks zwischen den Rändern). */
-export const FORK_MIN = 0.1;
-export const FORK_MAX = 0.45;
+const FORK_MIN = 0.1;
+const FORK_MAX = 0.45;
 /** Der Anteil: mehr Folien vor der Gabelung (gegenüber der Länge ihrer Zweige) — weiter vom Ausgang, in den Grenzen. */
 export const forkShare = (before: number, after: number): number => (before + after <= 0 ? FORK_MIN : Math.max(FORK_MIN, Math.min(FORK_MAX, before / (before + after))));
 /**

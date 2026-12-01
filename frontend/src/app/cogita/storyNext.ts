@@ -14,7 +14,7 @@
 
 import { askCounts, type StoryPath } from './storyPath';
 
-export interface NextInput {
+interface NextInput {
   /** Die Einheit der Erzählung — `null`: sie hat keine. */
   readonly unit: string | null;
   /** Was die Erzählung zeigt und fragt (ihre Einträge). */
@@ -32,7 +32,7 @@ export interface NextInput {
   readonly order?: (a: string, b: string) => number;
 }
 
-export interface NextStep {
+interface NextStep {
   readonly id: string;
   readonly kind: 'story' | 'topic';
   readonly ready: boolean;

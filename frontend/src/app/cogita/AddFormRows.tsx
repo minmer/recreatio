@@ -155,6 +155,19 @@ export function EditRows({ form, choice, onDirty }: { form: AddForm; choice: Top
   );
 }
 
+/** Die Möglichkeiten eines Feldes mit Wahl oder Ja/Nein: erst leer, dann je Möglichkeit — gespeichert werden die Wörter, die readBool (schema.ts) liest. */
+export function FieldOptions({ field }: { field: FieldDef }) {
+  const t = useT();
+  return (
+    <>
+      <option value="">—</option>
+      {field.type === 'choice'
+        ? (field.options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)
+        : (['tak', 'nie', 'nie wiadomo'] as const).map((o, i) => <option key={o} value={o}>{t(['common.yes', 'common.no', 'cogitaEditForm.rows.unknown'][i]!)}</option>) /* i18n-ignore: die Werte liest readBool (schema.ts) */}
+    </>
+  );
+}
+
 function CellInput({ field, value, disabled, fresh, label, placeholder, onChange }: {
   field: FieldDef;
   value: string;
@@ -164,15 +177,11 @@ function CellInput({ field, value, disabled, fresh, label, placeholder, onChange
   placeholder?: string;
   onChange: (v: string) => void;
 }) {
-  const t = useT();
   const className = fresh ? 'is-fresh' : undefined;
   if (field.type === 'choice' || field.type === 'bool') {
     return (
       <select className={className} value={value} disabled={disabled} aria-label={label} onChange={(e) => onChange(e.target.value)}>
-        <option value="">—</option>
-        {field.type === 'choice'
-          ? (field.options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)
-          : (['tak', 'nie', 'nie wiadomo'] as const).map((o, i) => <option key={o} value={o}>{t(['common.yes', 'common.no', 'cogitaEditForm.rows.unknown'][i]!)}</option>) /* i18n-ignore: die Werte liest readBool (schema.ts) */}
+        <FieldOptions field={field} />
       </select>
     );
   }

@@ -32,7 +32,7 @@ type Rect = [number, number, number, number];
 const SNAP = 0.012;
 
 /** Die Rechtecke der Zlewki und Platten aus dem JSON der Szene, verschoben von den späteren „move“-Handgriffen (mit Namen oder einer Fläche um ihre Mitte). */
-export function apparatusRects(ops: readonly Record<string, unknown>[]): Rect[] {
+function apparatusRects(ops: readonly Record<string, unknown>[]): Rect[] {
   const rects: Rect[] = [];
   const ids: string[] = [];
   for (const op of ops) {
@@ -105,7 +105,7 @@ export function newObjectOp(kind: ObjectKind, a: readonly [number, number], b: r
 }
 
 /** Die Farbe eines Werkstoffs (für die Muster in der Palette). */
-export const solidColor = (id: string): string => SOLIDS.find((s) => s.id === id)?.color ?? '#888888';
+const solidColor = (id: string): string => SOLIDS.find((s) => s.id === id)?.color ?? '#888888';
 
 /** Ein Muster für die Palette: ein Klotz in seiner Farbe, die Zlewka, die Platte. */
 export function KindIcon({ kind }: { kind: ObjectKind }) {

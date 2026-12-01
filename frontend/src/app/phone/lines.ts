@@ -20,15 +20,16 @@ import { t } from '../core/i18n';
 import { useRemembered } from '../core/prefs';
 import type { Who } from '../core/session';
 import { loadContacts, nameIndex, type Contact } from './contactStore';
-import { Phone, phoneHere, type Line } from './native';
+import { Phone, type Line } from './native';
 import { phoneKey, phoneShown } from './numbers';
 import { openPhone } from './phoneContext';
 import { conversationKey } from './smsArchive';
+import { phoneHere } from './here';
 
-export const GROUP_LINES = 'sms.groupLines';
-export const THREAD_LINES = 'sms.threadLines';
+const GROUP_LINES = 'sms.groupLines';
+const THREAD_LINES = 'sms.threadLines';
 
-export type LineRules = Readonly<Record<string, string>>;
+type LineRules = Readonly<Record<string, string>>;
 
 /** Tolerant gelesen: was keine Zeichenkette ist, fällt weg. */
 export function readRules(text: string): LineRules {
@@ -54,7 +55,7 @@ export const lineName = (l: Pick<Line, 'name' | 'slot'>): string => (l.name.trim
 
 /** „Alternatywa · +48 505 548 677". */
 export const lineText = (l: Pick<Line, 'name' | 'slot' | 'number'>): string =>
-  `${lineName(l)} · ${l.number !== null && l.number !== '' ? phoneShown(l.number) : 'numer nieznany'}`;
+  `${lineName(l)} · ${l.number !== null && l.number !== '' ? phoneShown(l.number) : t('phoneLines.unknownNumber')}`;
 
 export type LineWhy = 'thread' | 'group' | 'last' | 'default';
 

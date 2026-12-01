@@ -177,7 +177,7 @@ const DOXOLOGY_START = 'Chwała Ojcu i Synowi';
 
 /* -- Ein Text ------------------------------------------------------------------------------------ */
 
-export interface Upgraded { readonly raw: Raw; readonly migrated: boolean }
+interface Upgraded { readonly raw: Raw; readonly migrated: boolean }
 
 /**
  * Ein Text in 2.0 — oder unverändert, wenn er schon ein `text` hat. Arbeitet auf rohen Objekten (vor zod); das Ergebnis
@@ -440,7 +440,7 @@ function splitPrayer(pieces: Piece[], missing: Set<string>): Piece[] {
 }
 
 /** Bitten: Einleitung bis zum Doppelpunkt; dann je Bitte „erster Teil — zweiter Teil." (der Strich ist ein Zeichen, kein Wortlaut). */
-function splitIntercessions(pieces: Piece[], keepResponse: boolean): { pieces: Piece[]; petitions: number; inlineResponse: boolean } | null {
+function splitIntercessions(pieces: Piece[], keepResponse: boolean): { pieces: Piece[]; petitions: number } | null {
   const all = pieces.map((p) => p.text).join(' ');
   const colon = all.indexOf(':');
   if (colon < 0 || !all.includes(' — ')) return null;
@@ -448,14 +448,12 @@ function splitIntercessions(pieces: Piece[], keepResponse: boolean): { pieces: P
   let rest = all.slice(colon + 1).trim();
   const out: Piece[] = [{ text: intro, kind: 'intro', role: 'presider', id: 'intro', end: 'line' }];
   /* Steht der Ruf gleich nach der Einleitung (ein Satz vor der ersten Bitte), ist er die gemeinsame Antwort. */
-  let inlineResponse = false;
   const firstDash = rest.indexOf(' — ');
   const stops = [...rest.slice(0, firstDash).matchAll(/[.!?](?=\s)/g)];
   if (stops.length > 0) {
     const end = (stops[stops.length - 1].index ?? 0) + 1;
     if (keepResponse) out.push({ text: rest.slice(0, end).trim(), kind: 'response', role: 'all', id: 'response', end: 'line' });
-    inlineResponse = true;
-    rest = rest.slice(end).trim();
+    rest =rest.slice(end).trim();
   }
   let n = 0;
   let pos = 0;
@@ -479,7 +477,7 @@ function splitIntercessions(pieces: Piece[], keepResponse: boolean): { pieces: P
     out.push({ text: first, kind: 'petition', role: 'presider', id: `p${n}` });
     out.push({ text: second, kind: 'petition_response', role: 'all', id: `p${n}b`, end: 'line' });
   }
-  return n === 0 ? null : { pieces: out, petitions: n, inlineResponse };
+  return n === 0 ? null : { pieces: out, petitions: n };
 }
 
 /** Der Vortrag der Bitten: Einleitung, Ruf; je Bitte beide Teile und der Ruf (OWLG 190–193). Der Ruf: eigener Text oder Einheit. */

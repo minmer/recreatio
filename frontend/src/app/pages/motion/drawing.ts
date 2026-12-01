@@ -36,15 +36,16 @@ import {
   type Axes, type DragSpec, type Live, type Num, type TapSpec
 } from './liveModel';
 import type { RawConfig } from '../part';
+import { record } from '../../core/jsonKit';
 
 export const SHAPE_TYPES = ['rect', 'circle', 'ellipse', 'line', 'path', 'text', 'image', 'group', 'use', 'arrow', 'poly', 'plot', 'trace', 'frame', 'world'] as const;
-export type ShapeType = (typeof SHAPE_TYPES)[number];
+type ShapeType = (typeof SHAPE_TYPES)[number];
 
 /** 2026-10-17 — die Teile, die nur das Bild zum Anfassen kennt. */
-export const LIVE_TYPES: ReadonlySet<ShapeType> = new Set(['arrow', 'poly', 'plot', 'trace', 'frame', 'world']);
+const LIVE_TYPES: ReadonlySet<ShapeType> = new Set(['arrow', 'poly', 'plot', 'trace', 'frame', 'world']);
 
 /** Was an einem Teil ein Ausdruck sein darf (`"=…"`). */
-export const BINDABLE = ['x', 'y', 'w', 'h', 'r', 'x2', 'y2', 'rotate', 'scale', 'opacity', 'width', 'size', 'fill', 'stroke'] as const;
+const BINDABLE = ['x', 'y', 'w', 'h', 'r', 'x2', 'y2', 'rotate', 'scale', 'opacity', 'width', 'size', 'fill', 'stroke'] as const;
 export type Bindable = (typeof BINDABLE)[number] | 'text';
 
 export interface Shape {
@@ -132,13 +133,8 @@ export interface Drawing {
   readonly live: Live | null;
 }
 
-export const EMPTY_DRAWING: Drawing = { w: 100, h: 100, alt: '', symbols: new Map(), elements: [], max: null, live: null };
-
 /** Wie viele Teile eine Zeichnung höchstens hat (mit den Teilen der Vorlagen) — und wie tief sie geschachtelt ist. */
 export const DRAWING_LIMITS = { shapes: 2500, depth: 8, symbols: 40 } as const;
-
-const record = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
 
 const num = (value: unknown, fallback: number, min = -100000, max = 100000): number =>
   typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;

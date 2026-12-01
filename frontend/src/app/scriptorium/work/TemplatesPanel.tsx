@@ -12,7 +12,7 @@ import { WorkspaceError } from '../../core/session';
 import { itemsOf, POINT_KINDS, str, type EntryData } from '../../library/libraryKinds';
 import { viewPath } from '../../routes';
 import { toast } from '../../ui/dialogs';
-import { allNodes } from './workModel';
+import { allNodes, numberOr } from './workModel';
 import { cycleFrom, templateSig } from './workTemplates';
 import type { WorkCtx } from './WorkView';
 
@@ -144,7 +144,6 @@ export function PartsEditor({ data, set, readOnly }: { data: EntryData; set: (pa
     [next[i], next[j]] = [next[j], next[i]];
     put(next);
   };
-  const numberOr = (v: string): number | '' => (v.trim() === '' ? '' : Number(v.replace(',', '.')));
   return (
     <section className="work-parts">
       <h2 className="wk-h2">{t('libraryKinds.unitTemplate.fields.parts.label')}</h2>

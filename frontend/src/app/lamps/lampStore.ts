@@ -23,6 +23,7 @@ import { aad, Field, fromBase64Url, openText, sealText, toBase64Url } from '../c
 import { t } from '../core/i18n';
 import { newId } from '../core/ids';
 import { call, WorkspaceError } from '../core/session';
+import { text } from '../phone/contactStore';
 import type { PhoneCtx } from '../phone/phoneContext';
 import { viewPath } from '../routes';
 import { normalizeHex, readFrame } from './adv';
@@ -120,12 +121,6 @@ export const ACTIONS_MAX = 20;
 const lampAad = (id: string) => aad('phone', 'lamp', id, Field.PhoneLamp, 1);
 const base = (ctx: PhoneCtx) => `/workspace/phone/${encodeURIComponent(ctx.areaId)}`;
 
-const text = (v: unknown): string | null => {
-  if (typeof v !== 'string') return null;
-  const t = v.trim();
-  return t === '' ? null : t;
-};
-
 const whole = (v: unknown, fallback: number): number => {
   const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : NaN;
   return Number.isFinite(n) ? Math.round(n) : fallback;
@@ -160,7 +155,7 @@ export function tidyLamp(d: LampData): LampData {
 }
 
 /** Was eine Ramka am Senden hindert — `null`: sie geht. */
-export function frameProblem(f: LampFrame): string | null {
+function frameProblem(f: LampFrame): string | null {
   const read = readFrame(f.hex);
   if (read.problem !== null) return read.problem;
   if (!Number.isFinite(f.durationMs) || f.durationMs < DURATION_MIN || f.durationMs > DURATION_MAX) {
@@ -342,14 +337,19 @@ export async function loadLamps(ctx: PhoneCtx): Promise<{ lamps: Lamp[]; timers:
 /** Nach Uhrzeit, dann Name. */
 export const timerOrder = (a: LampTimerData, b: LampTimerData): number => a.minute - b.minute || collator.compare(a.name, b.name);
 
+/** Eine Hülle (Gerät oder Timer) versiegeln und ablegen — `version`: der Stand, auf dem geändert wird. */
+async function putSealed(ctx: PhoneCtx, id: string, json: string, version: number): Promise<{ version: number; updatedAt: string }> {
+  const sealed = toBase64Url(await sealText(ctx.newest.key, lampAad(id), json));
+  return call<{ version: number; updatedAt: string }>(`${base(ctx)}/lamp/${encodeURIComponent(id)}`, {
+    method: 'PUT', body: JSON.stringify({ epoch: ctx.newest.epoch, sealed, version })
+  });
+}
+
 /** Speichern — neu (`id` null) oder geändert (auf dem Stand `version`). */
 export async function saveLamp(ctx: PhoneCtx, id: string | null, data: LampData, version: number): Promise<Lamp> {
   const lampId = id ?? newId();
   const tidy = tidyLamp(data);
-  const sealed = toBase64Url(await sealText(ctx.newest.key, lampAad(lampId), sealedJson(tidy)));
-  const saved = await call<{ version: number; updatedAt: string }>(`${base(ctx)}/lamp/${encodeURIComponent(lampId)}`, {
-    method: 'PUT', body: JSON.stringify({ epoch: ctx.newest.epoch, sealed, version })
-  });
+  const saved = await putSealed(ctx, lampId, sealedJson(tidy), version);
   return { ...tidy, id: lampId, version: saved.version, updatedAt: saved.updatedAt };
 }
 
@@ -357,10 +357,7 @@ export async function saveLamp(ctx: PhoneCtx, id: string | null, data: LampData,
 export async function saveTimer(ctx: PhoneCtx, id: string | null, data: LampTimerData, version: number): Promise<LampTimer> {
   const timerId = id ?? newId();
   const tidy = tidyTimer(data);
-  const sealed = toBase64Url(await sealText(ctx.newest.key, lampAad(timerId), sealedTimerJson(tidy)));
-  const saved = await call<{ version: number; updatedAt: string }>(`${base(ctx)}/lamp/${encodeURIComponent(timerId)}`, {
-    method: 'PUT', body: JSON.stringify({ epoch: ctx.newest.epoch, sealed, version })
-  });
+  const saved = await putSealed(ctx, timerId, sealedTimerJson(tidy), version);
   return { ...tidy, id: timerId, version: saved.version, updatedAt: saved.updatedAt };
 }
 

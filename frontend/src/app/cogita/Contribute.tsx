@@ -26,8 +26,6 @@ import { EntityPicker, Markup, entityNameTex, useBusy, useCtx } from './ui';
 import { Loading } from '../ui/Loading';
 import { TexText } from '../ui/tex/Tex';
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-
 function useContributionLibrary(): OpenLibrary | null | undefined {
   const { lib, me } = useCtx();
   const id = lib.settings().contributionLibraryId;
@@ -53,7 +51,7 @@ function proposalData(kind: KindDef | undefined, text: string, answer: string, a
 }
 
 /** Für Lesende: einen Vorschlag schreiben — zu einem Eintrag, als Pytanie oder als Wypowiedź (ein Rodzaj mit Feld blocks). */
-export function Propose({ about, onDone }: { about?: string; onDone?: () => void }) {
+export function Propose() {
   const t = useT();
   const { lib, me } = useCtx();
   const target = useContributionLibrary();
@@ -65,7 +63,7 @@ export function Propose({ about, onDone }: { about?: string; onDone?: () => void
   const asks = kind === undefined || kind.id === 'question';
   const [text, setText] = useState('');
   const [answer, setAnswer] = useState('');
-  const [entity, setEntity] = useState<string | null>(about ?? null);
+  const [entity, setEntity] = useState<string | null>(null);
   const { busy, failed, run } = useBusy();
   const [said, setSaid] = useState<string | null>(null);
   if (target === undefined) return <Loading label={t('cogitaViews.propose.loading')} />;
@@ -77,7 +75,7 @@ export function Propose({ about, onDone }: { about?: string; onDone?: () => void
       await store.save({ kind: 'entity', data: {
         _kinds: [kind?.id ?? 'question'], ...proposalData(kind, text, answer, entity), _for: lib.libraryId, _proposedAt: new Date().toISOString()
       } });
-      setText(''); setAnswer(''); setSaid(t('cogitaViews.propose.thanks')); onDone?.();
+      setText(''); setAnswer(''); setSaid(t('cogitaViews.propose.thanks'));
     }); }}>
       <div className="cg-row">
         <select value={kind?.id ?? 'question'} onChange={(e) => setKind(e.target.value)}>
@@ -137,7 +135,7 @@ export function Contributions() {
         );
       })}
       {failed !== null && <p className="wk-error">{failed}</p>}
-      {isObject(target) && <p className="wk-hint">{t('cogitaViews.propose.where', { name: target.name })}</p>}
+      <p className="wk-hint">{t('cogitaViews.propose.where', { name: target.name })}</p>
     </div>
   );
 }

@@ -53,7 +53,14 @@ public static partial class Page
         {
             if (!Guid.TryParse(part.Id, out var id) || !ids.Add(id))
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Moduły muszą mieć różne kennungi.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Moduły muszą mieć różne identyfikatory.");
+                return;
+            }
+
+            /* Eine Kennung des Bausteins, die keine ist, wäre sonst erst in der Transaktion ein 500. */
+            if (!string.IsNullOrWhiteSpace(part.ModuleId) && !Guid.TryParse(part.ModuleId, out _))
+            {
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator modułu.");
                 return;
             }
 

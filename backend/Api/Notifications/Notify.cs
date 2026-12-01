@@ -100,14 +100,14 @@ public static partial class Notify
         await ctx.Response.WriteAsJsonAsync(new { deviceId = Ids.ToText(device.Value), push = push.Length > 0 });
     }
 
-    private static async Task DigestAsync(HttpContext ctx, Db db, string? since)
+    private static async Task DigestAsync(HttpContext ctx, Db db, IConfiguration config, string? since)
     {
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(await BuildAsync(connection, who.Value.AccountId, Asked(since), ctx.RequestAborted,
-            config: ctx.RequestServices.GetRequiredService<IConfiguration>()));
+            config: config));
     }
 
     /// <summary>

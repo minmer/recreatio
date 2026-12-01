@@ -22,7 +22,7 @@ import { GroupQuestions, type GroupRun } from './UnitGroups';
 
 export type Report = (p: Omit<Progress, 'participant' | 'stage' | 'item' | 'at'>) => void;
 
-export const resultOf = (correctness: number): ProgressResult => (correctness >= 1 ? 'right' : correctness > 0 ? 'partial' : 'wrong');
+const resultOf = (correctness: number): ProgressResult => (correctness >= 1 ? 'right' : correctness > 0 ? 'partial' : 'wrong');
 
 /** Die gewählten Zeilen einer Frage „lines" (Fork A: `given` ist eine Liste von Zeilennummern). */
 const linesOf = (card: Card, given: unknown): number[] | undefined =>

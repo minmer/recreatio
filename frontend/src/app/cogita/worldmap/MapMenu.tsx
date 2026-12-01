@@ -11,7 +11,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { T } from '../../core/i18n';
 
-export interface MapMenuMode {
+interface MapMenuMode {
   readonly key: string;
   readonly label: string;
 }

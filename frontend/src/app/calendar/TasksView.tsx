@@ -110,12 +110,11 @@ function Tasks({ me }: { me: Me }) {
 
   const reload = useCallback(() => setTick((n) => n + 1), []);
 
-  const toggle = async (task: OpenTask, occurrence: TaskOccurrence | null) => {
-    const key = `${task.taskId}:${occurrence?.at ?? 'now'}`;
+  /* Eine Handlung am Dienst: die Zeile mit `key` ist beschäftigt, danach wird neu geladen. */
+  const act = async (key: string, todo: () => Promise<unknown>) => {
     setBusy(key);
     try {
-      if (occurrence !== null && occurrence.doneAt !== null) await markUndone(task.taskId, occurrence.at);
-      else await markDone(task.taskId, me.person.id, occurrence?.at);
+      await todo();
       reload();
     } catch (e) {
       setFailed(e instanceof WorkspaceError ? e.message : t('calendarApp.failed'));
@@ -124,31 +123,20 @@ function Tasks({ me }: { me: Me }) {
     }
   };
 
-  const skip = async (task: OpenTask, occurrence: TaskOccurrence | null) => {
-    const key = `${task.taskId}:${occurrence?.at ?? 'now'}`;
-    setBusy(key);
-    try {
-      if (occurrence !== null && occurrence.skippedAt !== null) await markUndone(task.taskId, occurrence.at);
-      else await markSkipped(task.taskId, me.person.id, occurrence?.at);
-      reload();
-    } catch (e) {
-      setFailed(e instanceof WorkspaceError ? e.message : t('calendarApp.failed'));
-    } finally {
-      setBusy(null);
-    }
-  };
+  const toggle = (task: OpenTask, occurrence: TaskOccurrence | null) =>
+    act(`${task.taskId}:${occurrence?.at ?? 'now'}`, () => (occurrence !== null && occurrence.doneAt !== null
+      ? markUndone(task.taskId, occurrence.at)
+      : markDone(task.taskId, me.person.id, occurrence?.at)));
+
+  const skip = (task: OpenTask, occurrence: TaskOccurrence | null) =>
+    act(`${task.taskId}:${occurrence?.at ?? 'now'}`, () => (occurrence !== null && occurrence.skippedAt !== null
+      ? markUndone(task.taskId, occurrence.at)
+      : markSkipped(task.taskId, me.person.id, occurrence?.at)));
 
   const undoAfter = async (task: OpenTask) => {
-    if (task.lastSettledAt === null) return;
-    setBusy(task.taskId);
-    try {
-      await markUndone(task.taskId, task.lastSettledAt);
-      reload();
-    } catch (e) {
-      setFailed(e instanceof WorkspaceError ? e.message : t('calendarApp.failed'));
-    } finally {
-      setBusy(null);
-    }
+    const settled = task.lastSettledAt;
+    if (settled === null) return;
+    await act(task.taskId, () => markUndone(task.taskId, settled));
   };
 
   if (tasks === null) {
@@ -409,4 +397,3 @@ function AfterLine({ task, now, areas, busy, onDone, onSkip, onUndo, onOpen }: {
   );
 }
 
-export default TasksView;

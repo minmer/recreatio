@@ -34,7 +34,7 @@ import {
   saveContact, saveContactsMany, saveProblem, type Contact, type ContactData
 } from './contactStore';
 import { CONTACTS_JSON, exportContactsJson, planContactsJson } from './contactsJson';
-import { Phone, phoneHere, pluginSource, type PhoneStatus } from './native';
+import { Phone, pluginSource, type PhoneStatus } from './native';
 import { phoneShown } from './numbers';
 import { findLine, forgetContacts, lineKeyOf, lineText, useLineRules, usePhoneLines } from './lines';
 import { contactsNow } from './phoneJobs';
@@ -42,6 +42,7 @@ import { openPhone, type PhoneCtx } from './phoneContext';
 import { Avatar, shortWhen } from './smsShared';
 import { formatVCards, parseVCards } from './vcard';
 import './phone.css';
+import { phoneHere } from './here';
 
 export function ContactsApp({ who, trail }: { who: Who; trail: readonly string[] }) {
   const t = useT();

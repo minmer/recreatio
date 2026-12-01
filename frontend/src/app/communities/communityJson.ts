@@ -18,10 +18,8 @@ import {
   type Position, type Settings, type Unit
 } from './community';
 import { EXAMPLES } from './communityExamples';
+import { isObject, record, trimmed as str } from '../core/jsonKit';
 
-const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
-const rec = (v: unknown): Record<string, unknown> => (isRecord(v) ? v : {});
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const has = (r: Record<string, unknown>, k: string): boolean => Object.prototype.hasOwnProperty.call(r, k);
 
@@ -77,7 +75,7 @@ export interface StoredCommunity {
   readonly view: UnitView;
 }
 
-export interface StoredUnit {
+interface StoredUnit {
   readonly kind: 'unit';
   readonly view: UnitView;
 }
@@ -88,10 +86,10 @@ export type Stored = StoredCommunity | StoredUnit;
 
 function readSettings(raw: unknown, where: string, warnings: string[]): Settings | undefined {
   if (raw === undefined) return undefined;
-  if (!isRecord(raw)) { warnings.push(t('communitiesJson.read.settingsObject', { where })); return undefined; }
+  if (!isObject(raw)) { warnings.push(t('communitiesJson.read.settingsObject', { where })); return undefined; }
   const out: Record<string, Record<string, unknown>> = {};
   for (const [group, values] of Object.entries(raw)) {
-    if (!isRecord(values)) { warnings.push(t('communitiesJson.read.groupObject', { where, group })); continue; }
+    if (!isObject(values)) { warnings.push(t('communitiesJson.read.groupObject', { where, group })); continue; }
     for (const [key, value] of Object.entries(values)) {
       const path = `${group}.${key}`;
       const def = settingDef(path);
@@ -118,7 +116,7 @@ function readSettings(raw: unknown, where: string, warnings: string[]): Settings
 
 function readCouncil(raw: unknown, where: string, warnings: string[]): Council | undefined {
   if (raw === undefined || raw === null || raw === false) return undefined;
-  const r = rec(raw);
+  const r = record(raw);
   const key = str(r.key);
   const name = str(r.name);
   if (!KEY.test(key) || name === '') { warnings.push(t('communitiesJson.read.council', { where })); return undefined; }
@@ -127,7 +125,7 @@ function readCouncil(raw: unknown, where: string, warnings: string[]): Council |
 
 function readPagesBy(raw: unknown, where: string, warnings: string[]): PagesBy | undefined {
   if (raw === undefined || raw === null) return undefined;
-  const r = rec(raw);
+  const r = record(raw);
   const out: { inside?: string; public?: string } = {};
   for (const k of ['inside', 'public'] as const) {
     if (!has(r, k)) continue;
@@ -139,7 +137,7 @@ function readPagesBy(raw: unknown, where: string, warnings: string[]): PagesBy |
 
 function readExtra(raw: unknown, where: string, warnings: string[]): Readonly<Record<string, unknown>> | undefined {
   if (raw === undefined) return undefined;
-  if (!isRecord(raw)) { warnings.push(t('communitiesJson.read.extraObject', { where })); return undefined; }
+  if (!isObject(raw)) { warnings.push(t('communitiesJson.read.extraObject', { where })); return undefined; }
   const allowed = new Set(['appointments', 'pages', 'subforms', 'card', 'category', 'listings', 'chats', 'publish']);
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(raw)) {
@@ -151,7 +149,7 @@ function readExtra(raw: unknown, where: string, warnings: string[]): Readonly<Re
 interface Shorthand { readonly unit: string; readonly position: string; readonly names: readonly string[] }
 
 function readUnit(raw: unknown, where: string, warnings: string[], seen: Set<string>, people: Shorthand[], depth: number): Unit | null {
-  const r = rec(raw);
+  const r = record(raw);
   const name = str(r.name);
   const key = str(r.key) || (name === '' ? '' : slug(name));
   if (!KEY.test(key)) { warnings.push(t('communitiesJson.read.unitKey', { where })); return null; }
@@ -167,7 +165,7 @@ function readUnit(raw: unknown, where: string, warnings: string[], seen: Set<str
   if (area !== '' && !/^[0-9a-f-]{36}$/i.test(area)) warnings.push(t('communitiesJson.read.area', { at }));
   const address = has(r, 'address') ? str(r.address).replace(/^\/+|\/+$/g, '').toLowerCase() : '';
   if (address !== '' && !address.split('/').every((s) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s))) warnings.push(t('communitiesJson.read.address', { at }));
-  for (const [position, names] of Object.entries(rec(r.people))) {
+  for (const [position, names] of Object.entries(record(r.people))) {
     const got = list(names).map(str).filter((n) => n !== '');
     if (got.length > 0) people.push({ unit: key, position, names: got });
   }
@@ -198,7 +196,7 @@ function readUnit(raw: unknown, where: string, warnings: string[], seen: Set<str
 
 /** DULDSAM LESEN — was nicht passt, fällt weg, mit einem Wort dazu. Ein Fehler nur, wenn es gar keine Wspólnota ist. */
 export function readCommunity(value: unknown): { doc: CommunityDoc; warnings: string[] } | { error: string } {
-  if (!isRecord(value)) return { error: t('communitiesJson.read.notObject') };
+  if (!isObject(value)) return { error: t('communitiesJson.read.notObject') };
   if (str(value.format) === 'recreatio/area') return { error: t('communitiesJson.read.isArea') };
   if (str(value.format) !== COMMUNITY_FORMAT) return { error: t('communitiesJson.read.wrongFormat', { format: COMMUNITY_FORMAT }) };
   const warnings: string[] = [];
@@ -208,7 +206,7 @@ export function readCommunity(value: unknown): { doc: CommunityDoc; warnings: st
   /* Positionen. */
   const positions: Position[] = [];
   for (const [i, raw] of list(value.positions).entries()) {
-    const r = rec(raw);
+    const r = record(raw);
     const name = str(r.name);
     const key = str(r.key) || (name === '' ? '' : slug(name, 32));
     if (!POSITION_KEY.test(key)) { warnings.push(t('communitiesJson.read.positionKey', { i })); continue; }
@@ -217,7 +215,7 @@ export function readCommunity(value: unknown): { doc: CommunityDoc; warnings: st
     const rights = isRights(r.rights) ? r.rights : 'member';
     if (!isRights(r.rights)) warnings.push(t('communitiesJson.read.positionRights', { key, allowed: RIGHTS.map((x) => `"${x.value}"`).join(', ') }));
     const assign = str(r.assign);
-    const per = rec(r.per);
+    const per = record(r.per);
     positions.push({
       key, name: name.slice(0, 60), rights,
       ...(r.pair === true ? { pair: true } : {}),
@@ -232,7 +230,7 @@ export function readCommunity(value: unknown): { doc: CommunityDoc; warnings: st
   /* Felder. */
   const fields: FieldDef[] = [];
   for (const [i, raw] of list(value.fields).entries()) {
-    const r = rec(raw);
+    const r = record(raw);
     const label = str(r.label);
     const key = str(r.key) || (label === '' ? '' : slug(label, 32));
     if (!POSITION_KEY.test(key) || label === '') { warnings.push(t('communitiesJson.read.field', { i })); continue; }
@@ -248,7 +246,7 @@ export function readCommunity(value: unknown): { doc: CommunityDoc; warnings: st
   /* Baupläne. */
   const blueprints: Blueprint[] = [];
   for (const [i, raw] of list(value.blueprints).entries()) {
-    const r = rec(raw);
+    const r = record(raw);
     const key = str(r.key);
     const name = str(r.name);
     if (!KEY.test(key) || name === '') { warnings.push(t('communitiesJson.read.blueprint', { i })); continue; }
@@ -272,7 +270,7 @@ export function readCommunity(value: unknown): { doc: CommunityDoc; warnings: st
   /* Einheiten. */
   const shorthand: Shorthand[] = [];
   const seen = new Set<string>();
-  const unit = isRecord(value.unit) ? readUnit(value.unit, '"unit"', warnings, seen, shorthand, 0) : null;
+  const unit = isObject(value.unit) ? readUnit(value.unit, '"unit"', warnings, seen, shorthand, 0) : null;
   if (unit === null) return { error: t('communitiesJson.read.noUnit') };
 
   /* Prüfung der Verweise. */
@@ -294,7 +292,7 @@ export function readCommunity(value: unknown): { doc: CommunityDoc; warnings: st
     persons[was] = { ...old, ...one, places, fields: { ...(old.fields ?? {}), ...(one.fields ?? {}) } };
   };
   for (const [i, raw] of list(value.persons).entries()) {
-    const r = rec(raw);
+    const r = record(raw);
     const name = str(r.name);
     const key = str(r.key) || (name === '' ? '' : slug(name));
     if (!KEY.test(key)) { warnings.push(t('communitiesJson.read.person', { i })); continue; }
@@ -302,7 +300,7 @@ export function readCommunity(value: unknown): { doc: CommunityDoc; warnings: st
     if (persons.length >= MAX_PERSONS) { warnings.push(t('communitiesJson.read.maxPersons', { max: MAX_PERSONS })); break; }
     const places: PersonPlace[] = [];
     for (const pl of list(r.places)) {
-      const p = rec(pl);
+      const p = record(pl);
       const u = str(p.unit);
       const pos = str(p.position);
       if (!unitKeys.has(u)) { warnings.push(t('communitiesJson.read.personNoUnit', { key, unit: u })); continue; }
@@ -310,7 +308,7 @@ export function readCommunity(value: unknown): { doc: CommunityDoc; warnings: st
       places.push({ unit: u, position: pos });
     }
     const f: Record<string, string> = {};
-    for (const [k, v] of Object.entries(rec(r.fields))) {
+    for (const [k, v] of Object.entries(record(r.fields))) {
       if (!fields.some((x) => x.key === k)) { warnings.push(t('communitiesJson.read.personNoField', { key, field: k })); continue; }
       f[k] = typeof v === 'boolean' ? (v ? 'tak' : '') : String(v ?? '').slice(0, 400);
     }

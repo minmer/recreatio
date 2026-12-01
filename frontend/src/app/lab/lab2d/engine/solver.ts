@@ -80,7 +80,7 @@ interface Level {
 }
 
 /** Was der Aufrufer füllt: die Koeffizienten, die rechte Seite und (Warmstart) x — alles mit Rand, Index über `at`. */
-export interface System {
+interface System {
   readonly nx: number;
   readonly ny: number;
   readonly stride: number;

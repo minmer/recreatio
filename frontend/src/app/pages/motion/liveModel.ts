@@ -44,6 +44,8 @@
 
 import { t, texts } from '../../core/i18n';
 import type { Shape } from './drawing';
+import { clamp } from './motion';
+import { isObject, record } from '../../core/jsonKit';
 
 /** Ein Name, wie er in einem Ausdruck stehen darf: Buchstaben (auch ą, ę…), Ziffern, Unterstrich — nicht vorn eine Ziffer. */
 export const NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
@@ -110,20 +112,20 @@ export interface VarSpec {
 }
 
 /** Ein Wert, der aus anderen folgt — jedes Bild neu gerechnet, in dieser Reihenfolge. */
-export interface LetSpec {
+interface LetSpec {
   readonly name: string;
   readonly value: string;
 }
 
 /** Eine Grösse der Simulation: wo sie anfängt (`value`) und wie schnell sie sich ändert (`rate` — die Ableitung nach der Zeit). */
-export interface StateSpec {
+interface StateSpec {
   readonly name: string;
   readonly value: string;
   readonly rate: string;
 }
 
 /** Ein Ereignis in der Simulation: wenn `when` wahr WIRD, werden Werte gesetzt (ein Aufprall), oder sie hält an. */
-export interface SimEvent {
+interface SimEvent {
   readonly when: string;
   readonly set: Readonly<Record<string, string>>;
   readonly stop: boolean;
@@ -154,7 +156,7 @@ export interface SimSpec {
   readonly sleep: boolean;
 }
 
-export interface ChoiceOption {
+interface ChoiceOption {
   readonly value: number;
   readonly label: string;
 }
@@ -241,7 +243,7 @@ export function readAssignText(value: unknown): Record<string, string> {
     const e = expr.trim();
     if (ASSIGN_KEY.test(n) && n.length <= 70 && e !== '' && e.length <= 400) out[n] = e;
   };
-  if (isRecord(value)) {
+  if (isObject(value)) {
     for (const [k, v] of Object.entries(value)) if (typeof v === 'number' && Number.isFinite(v)) put(k, String(v)); else if (typeof v === 'string') put(k, v);
   } else if (typeof value === 'string') {
     for (const part of value.split(/[;\n]/)) {
@@ -256,7 +258,7 @@ export function readAssignText(value: unknown): Record<string, string> {
 
 /** `{ "require", "solve", "new", "tries" }` — `null`: keine Aufgabe. */
 function readTask(value: unknown): TaskSpec | null {
-  if (!isRecord(value)) return null;
+  if (!isObject(value)) return null;
   const require = (Array.isArray(value.require) ? value.require : typeof value.require === 'string' ? [value.require] : [])
     .slice(0, LIVE_LIMITS.require).map(exprOf).filter((x): x is string => x !== null);
   return {
@@ -284,7 +286,6 @@ export interface PredictSpec {
   readonly again: string;
   readonly hold: string;
 }
-
 
 /** `true` oder `{ "start", "say", "check", "again", "hold" }` — `null`: kein Vermuten. */
 function readPredict(value: unknown): PredictSpec | null {
@@ -329,12 +330,7 @@ export interface Axes {
 
 /* -- Duldsame Leser ------------------------------------------------------------------- */
 
-const record = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
-
 const finite = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
-
-const clamp = (value: number, min: number, max: number): number => (value < min ? min : value > max ? max : value);
 
 const line = (value: unknown, max: number): string => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 
@@ -371,7 +367,7 @@ export function numOf(value: unknown, fallback: number): Num {
 }
 
 /** Zuweisungen `{ "vy": "-e*vy" }` — nur eigene Namen. */
-export function assignsOf(value: unknown): Record<string, string> {
+function assignsOf(value: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, raw] of Object.entries(record(value)).slice(0, 24)) {
     const name = nameOf(key);
@@ -582,7 +578,7 @@ export interface PropSpec {
 }
 
 /** Eine Anzeige am gewählten Ding: „Moment: 12,0 kg·m". */
-export interface ReadoutSpec {
+interface ReadoutSpec {
   readonly label: string;
   readonly value: string;
   readonly unit: string;
@@ -619,7 +615,7 @@ export interface KindSpec {
 }
 
 /** Ein Ding der Welt, wie es dasteht: Art, Elternteil, Eigenschaften (auch per Zufall oder als Rechnung), was gesperrt ist. */
-export interface ThingSpec {
+interface ThingSpec {
   readonly id: string;
   readonly kind: string;
   readonly parent: string | null;
@@ -632,7 +628,7 @@ export interface ThingSpec {
 }
 
 /** Was in dieser Welt überhaupt erlaubt ist — enger als die Arten es zulassen (ein Rätsel), nie weiter. */
-export interface WorldAllow {
+interface WorldAllow {
   readonly add: boolean;
   readonly remove: boolean;
   readonly copy: boolean;
@@ -643,7 +639,7 @@ export interface WorldAllow {
 }
 
 /** Was immer gelten muss — eine Änderung, nach der es nicht gilt, wird zurückgenommen (und `say` erscheint). */
-export interface KeepSpec {
+interface KeepSpec {
   readonly when: string;
   readonly say: string;
 }
@@ -732,7 +728,7 @@ function readKind(value: unknown, shapesOf: (list: unknown) => Shape[]): KindSpe
     const digits = finite(r.digits);
     return v === null ? [] : [{ label: line(r.label, LIVE_LIMITS.label), value: v, unit: line(r.unit, 16), digits: digits === null ? null : Math.round(clamp(digits, 0, 6)), show: exprOf(r.show) }];
   });
-  const drag = isRecord(one.drag) ? assignsOf(one.drag) : null;
+  const drag = isObject(one.drag) ? assignsOf(one.drag) : null;
   return {
     name,
     label: line(one.label, LIVE_LIMITS.label) || name,
@@ -751,7 +747,6 @@ function readKind(value: unknown, shapesOf: (list: unknown) => Shape[]): KindSpe
   };
 }
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Eine Kennung eines Dings: kurz, ohne Leerzeichen, nicht wie eine Beziehung. */
 const idOf = (value: unknown): string | null => {
@@ -791,7 +786,7 @@ function readThing(value: unknown, kinds: ReadonlyMap<string, KindSpec>): ThingS
  * an der er sich schliesst.
  */
 export function readWorld(value: unknown, shapesOf: (list: unknown) => Shape[]): WorldSpec | null {
-  if (!isRecord(value)) return null;
+  if (!isObject(value)) return null;
   const kinds: KindSpec[] = [];
   const byName = new Map<string, KindSpec>();
   for (const raw of (Array.isArray(value.kinds) ? value.kinds : []).slice(0, LIVE_LIMITS.kinds)) {

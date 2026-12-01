@@ -104,4 +104,3 @@ export function PeoplePicker({ me, candidates, value, onChange, defaultDuty }: {
   );
 }
 
-export default PeoplePicker;

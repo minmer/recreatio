@@ -18,7 +18,7 @@ import { num } from '../i18n';
 import { About, type Level } from '../panels';
 
 /** Wie lange gebacken werden kann (Sekunden Simulationszeit). */
-export const BAKE_SECONDS: readonly number[] = [10, 30, 60, 120, 300];
+const BAKE_SECONDS: readonly number[] = [10, 30, 60, 120, 300];
 const QUALITY: readonly { readonly q: Quality; readonly mm: number }[] = [{ q: 'very-high', mm: 1 }, { q: 'high', mm: 2 }, { q: 'medium', mm: 3 }];
 /**
  * Was ein Nachweis kostet, gemessen (MILESTONES.md, B und „GPU baking“): Bytes je Zelle und Bild (CPU 1,55 bei 2 mm;

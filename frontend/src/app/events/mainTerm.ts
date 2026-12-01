@@ -13,7 +13,7 @@ const TIME = /^\d{2}:\d{2}$/;
 const dayNumber = (s: string): number => Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10))) / 86_400_000;
 const minuteOf = (s: string): number => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
 
-export interface MainTerm {
+interface MainTerm {
   readonly date: string;
   readonly time: string;
   readonly minutes: number;

@@ -13,7 +13,7 @@ import { readingOf } from './EntityReading';
 import type { PublicEntity } from './publish';
 import type { CogitaLibrary } from './store';
 
-export interface SlideText {
+interface SlideText {
   readonly text: string;
   /** Aus einem Feld „blocks" (eine Aussage) — dann ohne die Bilder des Eintrags darüber (wie bisher). */
   readonly blocks: boolean;

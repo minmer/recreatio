@@ -201,8 +201,8 @@ public static partial class Form
     /// <summary>
     /// Ein Formular, wie die Kanzlei es anfasst: sein BAUSTEIN (0036), sein
     /// Bereich, und die Seiten, auf denen er steht.
+    /// 0133 — <c>LabelAreaId</c>: unter welchem Bereich die Fragen liegen, wenn nicht unter dem des Formulars.
     /// </summary>
-    /// <summary>0133 — <c>LabelAreaId</c>: unter welchem Bereich die Fragen liegen, wenn nicht unter dem des Formulars.</summary>
     private sealed record Sheet(Guid ModuleId, Guid? AreaId, IReadOnlyList<string> Paths, Guid? LabelAreaId = null);
 
     /// <summary>Was gesagt wird, wenn jemand ein Formular anfasst, das nicht seines ist.</summary>

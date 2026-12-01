@@ -24,8 +24,8 @@ export function FeedbackButton({ lib: given, target }: { lib: CogitaLibrary | nu
   const [sent, setSent] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
-  const here = useMemo(() => (lib == null ? [] : feedbackOf(lib).filter((f) => sameTarget(f.target, target))), [lib, target, tick, open]);
-  if (lib == null || !lib.writes) return null;
+  const here = useMemo(() => (lib === null ? [] : feedbackOf(lib).filter((f) => sameTarget(f.target, target))), [lib, target, tick, open]);
+  if (lib === null) return null;
   const openCount = here.filter((f) => f.state === 'open').length;
   const send = async () => {
     if (kind === null) return;

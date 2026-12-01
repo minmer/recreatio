@@ -31,14 +31,16 @@
  * Rein, ohne Browser — `scripts/app-space-check.mjs` prüft es.
  */
 
-export const PLANE_ROLES = ['back', 'subject', 'near'] as const;
-export type PlaneRole = (typeof PLANE_ROLES)[number];
+import { record } from '../../core/jsonKit';
 
-export const GATE_SHAPES = ['rect', 'arch', 'ellipse'] as const;
-export type GateShape = (typeof GATE_SHAPES)[number];
+export const PLANE_ROLES = ['back', 'subject', 'near'] as const;
+type PlaneRole = (typeof PLANE_ROLES)[number];
+
+const GATE_SHAPES = ['rect', 'arch', 'ellipse'] as const;
+type GateShape = (typeof GATE_SHAPES)[number];
 
 /** Die Öffnung eines Tores in Prozent des BILDES (Mitte x, y; Breite w, Höhe h). */
-export interface Gate {
+interface Gate {
   readonly shape: GateShape;
   readonly x: number;
   readonly y: number;
@@ -46,7 +48,7 @@ export interface Gate {
   readonly h: number;
 }
 
-export interface PlaneBox {
+interface PlaneBox {
   /** Mitte in Prozent der Bühne. */
   readonly x: number;
   readonly y: number;
@@ -121,11 +123,10 @@ export function blendAt(move: Move, pIn: number): number {
 export const growAtIn = (move: Move, pIn: number): number => 1 + move.grow * easeAt(move.ease, pIn);
 
 export const MAX_PLANES = 8;
-export const DEPTH_RANGE = [10, 100000] as const;
+const DEPTH_RANGE = [10, 100000] as const;
 /** Wo eine Ebene, an der die Kamera vorbeifährt, auszublenden beginnt und fort ist (Vergrösserung). */
-export const PASS_FADE = [7, 14] as const;
+const PASS_FADE = [7, 14] as const;
 
-const record = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? v as Record<string, unknown> : {});
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const within = (v: unknown, [a, b]: readonly [number, number], fallback: number): number => Math.min(b, Math.max(a, num(v) ?? fallback));
 const round = (v: number, d = 2): number => Math.round(v * 10 ** d) / 10 ** d;
@@ -321,7 +322,7 @@ export const boxFor = (plane: Plane, tall: boolean): PlaneBox =>
  * es den Kasten deckt (`object-fit: cover` mit `object-position: crop`).
  * `aspect` — Breite / Höhe des Bildes; `box` — Breite / Höhe des Kastens.
  */
-export function coverPoint(aspect: number, box: number, crop: string, px: number, py: number): { x: number; y: number } {
+function coverPoint(aspect: number, box: number, crop: string, px: number, py: number): { x: number; y: number } {
   const [cx, cy] = cropPercents(crop).map((v) => v / 100);
   if (!(aspect > 0) || !(box > 0)) return { x: px, y: py };
   if (aspect > box) {
@@ -334,7 +335,7 @@ export function coverPoint(aspect: number, box: number, crop: string, px: number
   return { x: px, y: off + py * scaleH };
 }
 
-export function cropPercents(crop: string): [number, number] {
+function cropPercents(crop: string): [number, number] {
   const words = crop.split(' ');
   const val = (w: string): number | null => (w === 'left' || w === 'top' ? 0 : w === 'right' || w === 'bottom' ? 100 : w === 'center' ? 50 : w.endsWith('%') ? Number(w.slice(0, -1)) : null);
   if (words.length === 1) {
@@ -427,14 +428,14 @@ export function gateClip(g: Gate, boxRatio = 1): string {
 /* -- Der Übergang zweier Räume ------------------------------------------------------- */
 
 /** Wann der gehende Text fort ist und wann der kommende anfängt (Anteil des Übergangs). */
-export const TEXT_GAP = { out: 0.35, in: 0.6 } as const;
+const TEXT_GAP = { out: 0.35, in: 0.6 } as const;
 
 export const textOut = (pOut: number): number => 1 - clamp01(pOut / TEXT_GAP.out);
 export const textIn = (pIn: number): number => clamp01((pIn - TEXT_GAP.in) / (1 - TEXT_GAP.in));
 
 /* -- Prüfen ------------------------------------------------------------------------- */
 
-export interface SpaceProblem {
+interface SpaceProblem {
   readonly key: 'noBack' | 'gateNotLast' | 'travelPastSubject' | 'nearInside' | 'subjectOverPhoto' | 'gateNoNext' | 'noTravelChange' | 'depthOrder' | 'twoGates';
   readonly scene: string;
   readonly level: 'error' | 'warning' | 'info';

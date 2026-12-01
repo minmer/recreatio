@@ -39,9 +39,6 @@ import type { RouteFocus } from './wmFocus';
 import type { Scene } from './wmScene';
 import type { TowerButton } from './WorldPillars';
 
-/** Was man auf der Karte anklicken kann. */
-export type PickKind = 'place' | 'section' | 'home' | 'junction' | 'sign';
-
 /** Ein Ding auf der Karte, dem Knöpfe gehören (die Art wie gewählt: auch Haus und Gabelung). */
 export interface MapThing { readonly kind: string; readonly id: string }
 
@@ -54,7 +51,7 @@ export interface MapTowerActions {
 }
 
 /** Was ein Modus der Zeichnung vorgibt — dieselben Namen wie die Eigenschaften von `WorldPillars`. */
-export interface MapDraw {
+interface MapDraw {
   /** Ein eigenes Bild (der Rundgang); sonst das der Karte. */
   readonly scene: Scene;
   readonly route: readonly string[] | null;
@@ -73,7 +70,7 @@ export interface MapDraw {
 }
 
 /** Was ein Modus unterdrückt (für die anderen und für die Karte). */
-export interface MapSuppress {
+interface MapSuppress {
   /** Kein Rundgang (und ein laufender endet). */
   readonly tour?: boolean;
   /** Keine Frage „Vollbild, Seite oder hier?". */
@@ -89,9 +86,9 @@ export interface MapSuppress {
 }
 
 /** Ein Eintrag des Menüs, den ein Modus beiträgt (z. B. die Klassen, für die man wählt). */
-export interface MapMenuPick { readonly key: string; readonly label: string; readonly onPick: () => void }
+interface MapMenuPick { readonly key: string; readonly label: string; readonly onPick: () => void }
 
-export interface MapMenuPart {
+interface MapMenuPart {
   /** „Widoczne dla klasy…": die Klassen zum Wählen. */
   readonly classes?: readonly MapMenuPick[];
   /** „Prowadź klasę na żywo": an/aus und die Klassen. */
@@ -102,7 +99,7 @@ export interface MapMenuPart {
 }
 
 /** Die Kamera: vorgegeben (gefolgt) oder gemeldet (geführt). */
-export interface MapCamera {
+interface MapCamera {
   /** Die Kamera kommt von aussen — nichts lässt sich bedienen (`WorldPillars.following`). */
   readonly follow?: SharedCam | null;
   /** Jede Änderung der Kamera geht an diesen Modus. */
@@ -153,7 +150,7 @@ export interface MapMode {
   readonly hostData?: Readonly<Record<string, string>>;
 }
 
-export interface ComposedModes {
+interface ComposedModes {
   /** Je Schlüssel der Wert des ersten aktiven Modus, der ihn setzt; `undefined`: keiner. */
   readonly draw: Partial<MapDraw>;
   readonly pick: Required<MapPick>;
@@ -184,7 +181,7 @@ export function composeModes(list: readonly (MapMode | null | undefined)[]): Com
   for (const key of DRAW_KEYS) {
     const at = modes.findIndex((m) => has(m.draw, key));
     if (at < 0) continue;
-    let value = (modes[at]!.draw as Record<string, unknown>)[key];
+    let value = (modes[at].draw as Record<string, unknown>)[key];
     /* Die Knöpfe über einem Ding: die Modi darüber bauen sie um (der nächste zuerst). */
     if (key === 'towerActions' && value !== null && value !== undefined) {
       const ta = value as MapTowerActions;

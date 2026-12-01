@@ -277,12 +277,12 @@ export function ForeignOnly({ id, tab, children }: { id: string | null; tab: str
   );
 }
 
-/** `material`: auch die Arten der Bibliotheken, aus denen diese Baza schöpft (2026-10-22) — für Szablony und Powtórki. */
-export function KindSelect({ lib, value, onChange, empty, material = false }: { lib: CogitaLibrary; value: string; onChange: (id: string) => void; empty?: string; material?: boolean }) {
+/** Auch mit den Arten der Bibliotheken, aus denen diese Baza schöpft (2026-10-22) — für Szablony und Powtórki. */
+export function KindSelect({ lib, value, onChange, disabled }: { lib: CogitaLibrary; value: string; onChange: (id: string) => void; disabled?: boolean }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)}>
-      {empty !== undefined && <option value="">{empty}</option>}
-      {(material ? lib.materialKinds : lib.kinds).map((k) => <option key={k.id} value={k.id}>{kindLabel(k)}</option>)}
+    <select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+      <option value="">—</option>
+      {lib.materialKinds.map((k) => <option key={k.id} value={k.id}>{kindLabel(k)}</option>)}
     </select>
   );
 }
@@ -361,11 +361,14 @@ export function MediaView({ media }: { media: MediaRef }) {
 /* -- Bedingungen und Aktionen der einen Logik ------------------------------------------------ */
 
 /** 2026-10-30 — die Verweisfelder, über die eine Bedingung relativ die Kenntnis sieht („to, na co wskazuje pole"). */
-export interface RelationField {
+interface RelationField {
   readonly key: string;
   readonly label: string;
   readonly group?: string;
 }
+
+/** Die Vergleiche einer Zahl (ohne die für Texte und leere Werte). */
+const NUMBER_OPS = COMPARE_OPS.filter((o) => o !== 'contains' && o !== 'filled' && o !== 'empty');
 
 export function ConditionEditor({ value, onChange, name, depth = 0, relations, fresh }: {
   value: Condition | null;
@@ -440,7 +443,7 @@ export function ConditionEditor({ value, onChange, name, depth = 0, relations, f
             {(c.type === 'value' || c.band === undefined) && (
               <>
                 <select value={c.op ?? 'ge'} onChange={(e) => set({ op: e.target.value as CompareOp })}>
-                  {COMPARE_OPS.filter((o) => o !== 'contains' && o !== 'filled' && o !== 'empty').map((o) => <option key={o} value={o}>{COMPARE_LABEL[o]}</option>)}
+                  {NUMBER_OPS.map((o) => <option key={o} value={o}>{COMPARE_LABEL[o]}</option>)}
                 </select>
                 <input type="number" step="any" value={c.than ?? ''} onChange={(e) => set({ than: e.target.value === '' ? undefined : Number(e.target.value) })} />
               </>
@@ -481,7 +484,7 @@ export function ConditionEditor({ value, onChange, name, depth = 0, relations, f
               {SESSION_MEASURES.map((m) => <option key={m} value={m}>{t(`cogitaData.logic.measure.${m}`)}</option>)}
             </select>
             <select value={c.op ?? 'ge'} onChange={(e) => set({ op: e.target.value as CompareOp })}>
-              {COMPARE_OPS.filter((o) => o !== 'contains' && o !== 'filled' && o !== 'empty').map((o) => <option key={o} value={o}>{COMPARE_LABEL[o]}</option>)}
+              {NUMBER_OPS.map((o) => <option key={o} value={o}>{COMPARE_LABEL[o]}</option>)}
             </select>
             <input type="number" min={0} value={c.than ?? ''} onChange={(e) => set({ than: e.target.value === '' ? undefined : Number(e.target.value) })} />
             <select value={c.since === undefined || c.since === 'unit' || c.since === 'flowStart' ? (c.since ?? 'unit') : 'step'} aria-label={t('cogitaViews.ui.cond.since')} onChange={(e) => set({ since: e.target.value })}>
@@ -521,7 +524,7 @@ export function ConditionEditor({ value, onChange, name, depth = 0, relations, f
             {c.measure !== undefined && (
               <>
                 <select value={c.op ?? 'ge'} onChange={(e) => set({ op: e.target.value as CompareOp })}>
-                  {COMPARE_OPS.filter((o) => o !== 'contains' && o !== 'filled' && o !== 'empty').map((o) => <option key={o} value={o}>{COMPARE_LABEL[o]}</option>)}
+                  {NUMBER_OPS.map((o) => <option key={o} value={o}>{COMPARE_LABEL[o]}</option>)}
                 </select>
                 <input type="number" min={0} value={c.than ?? ''} onChange={(e) => set({ than: e.target.value === '' ? undefined : Number(e.target.value) })} />
               </>
@@ -567,7 +570,7 @@ export function ConditionEditor({ value, onChange, name, depth = 0, relations, f
   );
 }
 
-export function ActionsEditor({ value, onChange, steps }: { value: readonly Action[]; onChange: (next: Action[]) => void; steps?: readonly { id: string; label: string }[] }) {
+export function ActionsEditor({ value, onChange }: { value: readonly Action[]; onChange: (next: Action[]) => void }) {
   const t = useT();
   const set = (i: number, patch: Partial<Action>) => onChange(value.map((a, j) => (j === i ? { ...a, ...patch } : a)));
   return (
@@ -582,9 +585,7 @@ export function ActionsEditor({ value, onChange, steps }: { value: readonly Acti
           {a.type !== 'go' && <input value={a.value ?? ''} placeholder={t('cogitaViews.ui.cond.valueName')} onChange={(e) => set(i, { value: e.target.value })} />}
           {a.type === 'add' && <input type="number" step="any" value={a.by ?? 1} onChange={(e) => set(i, { by: Number(e.target.value) })} />}
           {a.type === 'set' && <input type="number" step="any" value={a.to ?? 0} onChange={(e) => set(i, { to: Number(e.target.value) })} />}
-          {a.type === 'go' && (steps === undefined
-            ? <input value={a.step ?? ''} placeholder={t('cogitaViews.ui.cond.step')} onChange={(e) => set(i, { step: e.target.value })} />
-            : <select value={a.step ?? ''} onChange={(e) => set(i, { step: e.target.value })}><option value="">—</option>{steps.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>)}
+          {a.type === 'go' && <input value={a.step ?? ''} placeholder={t('cogitaViews.ui.cond.step')} onChange={(e) => set(i, { step: e.target.value })} />}
           <button type="button" className="wk-link-btn" onClick={() => onChange(value.filter((_, j) => j !== i))}>×</button>
         </div>
       ))}

@@ -16,7 +16,7 @@ import { soluteIndex } from './solution';
 import { GRAIN_D, grainIndex } from './grains';
 import { G0, P_ATM, T0 } from './units';
 
-export const SCENE_FORMAT = 'recreatio/lab2d';
+const SCENE_FORMAT = 'recreatio/lab2d';
 
 export type Side = 'wall' | 'open';
 export type SideName = 'left' | 'right' | 'bottom' | 'top';
@@ -24,7 +24,7 @@ export type Quality = 'very-high' | 'high' | 'medium';
 export type HeaterMode = 'power' | 'thermostat';
 /** Wie heftige Zustände gerechnet werden (extremes.ts): fragen, so rechnen, mildern. */
 export type ExtremeMode = 'ask' | 'compute' | 'normalize';
-export const isExtremeMode = (v: unknown): v is ExtremeMode => v === 'ask' || v === 'compute' || v === 'normalize';
+const isExtremeMode = (v: unknown): v is ExtremeMode => v === 'ask' || v === 'compute' || v === 'normalize';
 
 /** Die Stufen von fein nach grob. */
 export const QUALITIES: readonly Quality[] = ['very-high', 'high', 'medium'];
@@ -64,13 +64,13 @@ export type ObjectOp = Extract<Op, { readonly op: 'body' | 'beaker' | 'hotplate'
 export const isObjectOp = (op: Op): op is ObjectOp => op.op === 'body' || op.op === 'beaker' || op.op === 'hotplate';
 
 /** Ein Name aus Buchstaben, Ziffern und - _ (höchstens 40 Zeichen); sonst leer (dann vergibt readScene einen). */
-export function cleanId(v: unknown): string {
+function cleanId(v: unknown): string {
   if (typeof v !== 'string') return '';
   const s = v.trim().replace(/\s+/g, '-').replace(/[^\p{L}\p{N}_-]/gu, '').slice(0, 40);
   return s;
 }
 
-export interface Ambient {
+interface Ambient {
   /** Druck (Pa) auf Höhe des Kistenbodens. */
   readonly p: number;
   /** Temperatur (K). */
@@ -105,8 +105,8 @@ const obj = (v: unknown): Record<string, unknown> => (v !== null && typeof v ===
 const side = (v: unknown, fallback: Side): Side => (v === 'wall' || v === 'open' ? v : fallback);
 
 /** Schwerkraft: Prompt v2 — von 0,25 g bis 2 g (ohne Oberflächenspannung auf der aufgelösten Oberfläche keine Schwerelosigkeit). */
-export const G_MIN = 0.25 * G0;
-export const G_MAX = 2 * G0;
+const G_MIN = 0.25 * G0;
+const G_MAX = 2 * G0;
 
 function readComposition(raw: unknown): Record<string, number> {
   const out: Record<string, number> = {};
@@ -288,7 +288,7 @@ export function readScene(raw: unknown, options: ReadOptions = {}): { scene: Sce
 
 const round = (v: number, digits = 6): number => Number(v.toFixed(digits));
 
-export function writeOp(op: Op): Record<string, unknown> {
+function writeOp(op: Op): Record<string, unknown> {
   switch (op.op) {
     case 'fill':
       return { op: 'fill', region: writeRegion(op.region), composition: { ...op.composition }, phase: op.phase, T: round(op.T - T0, 3) };

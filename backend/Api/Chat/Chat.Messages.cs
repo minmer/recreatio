@@ -276,7 +276,7 @@ public static partial class Chat
     {
         if (!Guid.TryParse(messageIdText, out var messageId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
             return null;
         }
 
@@ -423,7 +423,7 @@ public static partial class Chat
     {
         if (!Guid.TryParse(body.AuthorRoleId, out var author))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
             return;
         }
 
@@ -498,7 +498,7 @@ public static partial class Chat
         Guid? asked = null;
         if (!string.IsNullOrWhiteSpace(personText))
         {
-            if (!Guid.TryParse(personText, out var named)) return new ChatRules.Speaking(null, 400, "Nieczytelna kennung osoby.");
+            if (!Guid.TryParse(personText, out var named)) return new ChatRules.Speaking(null, 400, "Nieczytelny identyfikator osoby.");
             asked = named;
         }
 
@@ -630,8 +630,7 @@ public static partial class Chat
         var (chat, mine, _) = seen.Value;
 
         /* Zu zweit loescht niemand die Worte des anderen — auch nicht, wer den Bereich angelegt hat. */
-        var mayModerate = chat.Kind != "direct"
-            && (await HoldingAsync(connection, mine, chat.AreaId, ["admin", "certify"], ctx.RequestAborted)).Count > 0;
+        var mayModerate = await ModeratesAsync(connection, chat, mine, ctx.RequestAborted);
         var own = author is Guid role && mine.Contains(role) && (person is not Guid speaker || mine.Contains(speaker));
         if (!own && !mayModerate)
         {

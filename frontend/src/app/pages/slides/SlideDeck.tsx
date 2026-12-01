@@ -32,7 +32,7 @@ import { LayerArt, layerBackground } from '../presentation/deckLayers';
 import { SlidePhase, type Phase } from '../motion/MotionBox';
 import { addressWithSlide, anchorInAddress, anchorOf, layoutFor, slideByAnchor, slideInAddress, type Enter, type SlideColors, type SlideLayout, type StageFrame, type Transition } from './slides';
 import { defaultLayers, NO_DECK, resolveTheme, type DeckLook, type Layer, type Theme } from './slideLook';
-import { colorsAt, colorsOf, deckAt, enterStyle, entering, frameAt } from './slideMotion';
+import { colorsAt, colorsOf, deckAt, dimBlurFilter, enterStyle, entering, frameAt } from './slideMotion';
 import { layerCover, layerPlace, layerRoom, sheetsAt } from './slideSheets';
 import { useSlideScroll } from './useSlideScroll';
 import { useT } from '../../core/i18n';
@@ -195,7 +195,7 @@ function slideFromAddress(hash: string, slides: readonly DeckSlide[]): number | 
 }
 
 /** Ein normaler Klick — ein Klick mit Strg oder Umschalt will einen neuen Tab und bekommt ihn. */
-const plain = (event: React.MouseEvent) =>
+export const plainClick = (event: React.MouseEvent) =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 export function SlideDeck({ slides, actors = [], theme, deck = NO_DECK, title, embedded = false, control }: {
@@ -315,7 +315,7 @@ export function SlideDeck({ slides, actors = [], theme, deck = NO_DECK, title, e
   const anchors = new Map(slides.map((slide, index) => [anchorOf(slide.label), index]));
 
   const onTrackClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (!plain(event)) return;
+    if (!plainClick(event)) return;
     const link = (event.target as HTMLElement).closest('a');
     if (link === null) return;
     const href = link.getAttribute('href') ?? '';
@@ -376,7 +376,7 @@ export function SlideDeck({ slides, actors = [], theme, deck = NO_DECK, title, e
         <a key={slide.key} className={active === index ? 'is-active' : ''} aria-current={active === index ? 'true' : undefined}
           aria-label={deck.nav === 'dots' ? slide.label : undefined} title={deck.nav === 'dots' ? slide.label : undefined}
           href={addressWithSlide(base, index)}
-          onClick={(event) => { if (!plain(event)) return; event.preventDefault(); scrollToSlide(index); }}>
+          onClick={(event) => { if (!plainClick(event)) return; event.preventDefault(); scrollToSlide(index); }}>
           {deck.nav === 'dots' ? null : slide.label}
         </a>
       )
@@ -430,8 +430,8 @@ export function SlideDeck({ slides, actors = [], theme, deck = NO_DECK, title, e
               sectionStyle.transformOrigin = `50% ${pinned - frame.start + vh / 2}px`;
             }
             if (motion.opacity !== 1) sectionStyle.opacity = motion.opacity;
-            const filters = [motion.dim > 0 ? `brightness(${1 - motion.dim})` : '', motion.blur > 0.01 ? `blur(${motion.blur.toFixed(2)}px)` : ''].filter((f) => f !== '');
-            if (filters.length > 0) sectionStyle.filter = filters.join(' ');
+            const filter = dimBlurFilter(motion);
+            if (filter !== '') sectionStyle.filter = filter;
             if (cut !== null) sectionStyle.clipPath = `inset(${cut.top}px ${cut.right}% ${cut.bottom}px 0)`;
             const appear = enterStyle(slide.enter ?? 'none', entering(geometry, index, scroll.position, vh), reduced);
             const contentStyle: CSSProperties | undefined = slide.enter === undefined || slide.enter === 'none' ? undefined : {

@@ -163,10 +163,14 @@ a.wk-nav-item { color: var(--wk-ink-2); }
   -webkit-backdrop-filter: saturate(1.4) blur(8px);
   box-sizing: border-box;
 }
-@media (min-width: 64rem) { .wk-bar { padding-inline: var(--wk-space-6); } }
+@media (min-width: 64rem) {
+  .wk-bar { padding-inline: var(--wk-space-6); }
+}
 
 .wk-bar .wk-brandmark { padding: 0 var(--wk-space-2) 0 0; font-size: var(--wk-text-md); }
-@media (min-width: 64rem) { .wk-bar .wk-brandmark { display: none; } }
+@media (min-width: 64rem) {
+  .wk-bar .wk-brandmark { display: none; }
+}
 
 .wk-bar-fill { flex: 1 1 auto; min-width: 0; }
 
@@ -192,7 +196,9 @@ a.wk-nav-item { color: var(--wk-ink-2); }
 .wk-find:focus-visible { outline: none; border-color: var(--wk-accent); box-shadow: 0 0 0 3px var(--wk-ring); }
 .wk-find svg { width: 1rem; height: 1rem; flex: none; }
 .wk-find span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (min-width: 64rem) { .wk-find { display: inline-flex; } }
+@media (min-width: 64rem) {
+  .wk-find { display: inline-flex; }
+}
 
 .wk-bar-btn {
   position: relative;
@@ -210,7 +216,9 @@ a.wk-nav-item { color: var(--wk-ink-2); }
 .wk-bar-btn:hover, .wk-bar-btn[aria-expanded="true"] { background: var(--wk-sunk); color: var(--wk-ink); }
 .wk-bar-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--wk-ring); }
 .wk-bar-btn svg { width: 1.25rem; height: 1.25rem; }
-@media (min-width: 64rem) { .wk-bar-btn.is-phone { display: none; } }
+@media (min-width: 64rem) {
+  .wk-bar-btn.is-phone { display: none; }
+}
 
 /* 2026-10-28 — der Dienst antwortet nicht: angemeldet bleibt man; der Hinweis führt zu dem, was ohne Netz geht. */
 .wk-bar-cut {
@@ -245,7 +253,9 @@ a.wk-nav-item { color: var(--wk-ink-2); }
 
 /* Rozmowy füllen das Fenster unter der Kopfleiste (`.ch-app` rechnet mit diesem Rand). */
 .wk-app .wk-main:has(.ch-app) { padding-top: var(--wk-space-4); padding-bottom: var(--wk-space-4); }
-@media (max-width: 40rem) { .wk-app .wk-main:has(.ch-app) { padding: 0.375rem; } }
+@media (max-width: 40rem) {
+  .wk-app .wk-main:has(.ch-app) { padding: 0.375rem; }
+}
 
 /* -- Der Weg über dem Titel ------------------------------------------------- */
 
@@ -325,7 +335,9 @@ a.wk-crumb-link:hover { color: var(--wk-ink); text-decoration: underline; }
 
 .wk-teraz { display: grid; gap: var(--wk-space-5); min-width: 0; }
 .wk-teraz-grid { display: grid; gap: var(--wk-space-4); grid-template-columns: minmax(0, 1fr); align-items: start; min-width: 0; }
-@media (min-width: 52rem) { .wk-teraz-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } }
+@media (min-width: 52rem) {
+  .wk-teraz-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+}
 .wk-teraz-col { display: grid; gap: var(--wk-space-4); align-content: start; min-width: 0; }
 .wk-teraz .wk-box.is-wide { grid-column: 1 / -1; }
 
@@ -356,7 +368,9 @@ a.wk-crumb-link:hover { color: var(--wk-ink); text-decoration: underline; }
   backdrop-filter: saturate(1.4) blur(10px);
   -webkit-backdrop-filter: saturate(1.4) blur(10px);
 }
-@media (min-width: 64rem) { .wk-phone-bar { display: none; } }
+@media (min-width: 64rem) {
+  .wk-phone-bar { display: none; }
+}
 
 .wk-phone-bar > a,
 .wk-phone-bar > button {
@@ -417,7 +431,9 @@ a.wk-crumb-link:hover { color: var(--wk-ink); text-decoration: underline; }
   padding: env(safe-area-inset-top, 0px) var(--wk-space-4) 0;
   box-sizing: border-box;
 }
-@media (min-width: 64rem) { .wk-plain-top { padding-inline: var(--wk-space-6); } }
+@media (min-width: 64rem) {
+  .wk-plain-top { padding-inline: var(--wk-space-6); }
+}
 .wk-plain .wk-main {
   box-sizing: border-box;
   width: min(100%, 44rem);

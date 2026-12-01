@@ -11,7 +11,7 @@ import type { Geometry } from './wmGeometry';
 import { ISSUE_CODES, type Lines, type WmIssue, type World } from './wmTypes';
 
 /** Gleise, die A* nicht fand: gerade gezogen, rot in der Liste (spec §11 — der Test der Gleise schlägt dann fehl). */
-export function noRouteIssues(g: Pick<Geometry, 'noRoute'> | null): WmIssue[] {
+function noRouteIssues(g: Pick<Geometry, 'noRoute'> | null): WmIssue[] {
   return (g?.noRoute ?? []).map(([a, b]): WmIssue => ({ code: 'noRoute', level: 'error', ids: [a, b] }));
 }
 

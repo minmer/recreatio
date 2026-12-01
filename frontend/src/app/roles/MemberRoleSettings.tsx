@@ -176,4 +176,3 @@ export function MemberRoleSettings({ partId, ring, person, areas, onRingChanged 
   );
 }
 
-export default MemberRoleSettings;

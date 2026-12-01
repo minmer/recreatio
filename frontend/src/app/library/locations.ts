@@ -38,7 +38,7 @@ import { bibleBooks, bookById, formatBible, parseBible, type BibleSpan } from '.
 
 export type SchemeId = 'pages' | 'bible' | 'numbered' | 'aquinas' | 'decimal' | 'sections' | 'outline' | 'time';
 
-export interface SchemeDef {
+interface SchemeDef {
   readonly id: SchemeId;
   readonly label: string;
   /** Wofür, in einem Satz, mit Beispielen — für die Auswahl und die Beschreibung des JSON. */
@@ -91,7 +91,7 @@ export interface Span {
 }
 
 /** Seiten dieser Ausgabe; römische (Vorspann) liegen vor 1. */
-export interface PageSpan {
+interface PageSpan {
   readonly from: number;
   readonly to: number;
 }
@@ -154,7 +154,7 @@ const primes = (text: string): string => text.replace(/[’′`´]/g, "'").repla
 const upperAscii = (text: string): string => text.replace(/[a-z]/g, (c) => c.toUpperCase());
 
 /** Eine gedruckte Seite: ihre Serie (das Muster ihrer Zeichen) und ihre Zahl darin. */
-export interface PageLabel {
+interface PageLabel {
   readonly key: string;
   readonly k: number;
 }
@@ -214,7 +214,7 @@ function pageNumber(text: string): number | null {
 }
 
 /** Zu welcher Serie eine Seite gehört (`null`: ein Muster, das hier noch niemand gelesen hat), und ihre Zahl darin. */
-export function pageSeriesOf(n: number): { readonly series: string | null; readonly k: number } {
+function pageSeriesOf(n: number): { readonly series: string | null; readonly k: number } {
   if (n < 0) return { series: 'i', k: n - ROMAN_PAGE };
   const index = Math.floor(n / BAND);
   return { series: index === 0 ? '#' : SEEN.get(index) ?? null, k: n - index * BAND };
@@ -324,7 +324,7 @@ function bibleSpans(text: string): { spans: Span[]; rest: string } {
 }
 
 /** Ein Stück der Schrift im Modell: [Buch (Ordnung des Kanons), Kapitel, Vers]. */
-export function bibleToSpan(span: BibleSpan): Span {
+function bibleToSpan(span: BibleSpan): Span {
   const order = bookById(span.book)?.order ?? 0;
   const from = span.from.v === null ? [order, span.from.c] : [order, span.from.c, span.from.v];
   /* Ein ganzes Buch („Rdz") steht als Kapitel 1–150. */
@@ -382,7 +382,7 @@ function aquinasSpans(text: string): { spans: Span[]; rest: string } {
 }
 
 /** „2.0121" → [2, 0, 1, 2, 1]: die Zahl vor dem Punkt, dann jede Ziffer eine Ebene tiefer. */
-export function decimalPath(text: string): number[] | null {
+function decimalPath(text: string): number[] | null {
   const m = /^(\d+)(?:\.(\d+))?$/.exec(text.trim());
   if (m === null) return null;
   return [Number(m[1]), ...(m[2] ?? '').split('').map(Number)];
@@ -416,7 +416,7 @@ function sectionsSpans(text: string): { spans: Span[]; rest: string } {
 }
 
 /** Die Ebenen eines Buches, von oben: Tom, Część, Księga, Rozdział, Paragraf, Akapit. */
-export const OUTLINE_LEVELS: readonly { readonly key: string; readonly label: string; readonly words: RegExp }[] = [
+const OUTLINE_LEVELS: readonly { readonly key: string; readonly label: string; readonly words: RegExp }[] = [
   { key: 'volume', label: 't.', words: /^(?:t|tom|vol|volumen|bd|band)\.?$/i },
   { key: 'part', label: 'cz.', words: /^(?:cz|część|czesc|part|pars|teil|pt)\.?$/i },
   { key: 'book', label: 'ks.', words: /^(?:ks|księga|ksiega|lib|liber|book|buch)\.?$/i },
@@ -465,7 +465,7 @@ function outlineSpans(text: string): { spans: Span[]; rest: string } {
 /* -- Zeit in einem Nagranie (2026-10-26) ------------------------------------------------------- */
 
 /** „1:23" → 83, „1:02:03" → 3723, „83" → 83, „1:23.5" → 83.5 — Sekunden; sonst `null`. */
-export function secondsOfTime(text: string): number | null {
+function secondsOfTime(text: string): number | null {
   const t = text.trim().replace(/\s*(?:s|sek)\.?$/i, '');
   const hms = /^(\d+):(\d{1,2}):(\d{1,2}(?:\.\d+)?)$/.exec(t);
   if (hms !== null) return Number(hms[2]) < 60 && Number(hms[3]) < 60 ? Number(hms[1]) * 3600 + Number(hms[2]) * 60 + Number(hms[3]) : null;
@@ -475,7 +475,7 @@ export function secondsOfTime(text: string): number | null {
 }
 
 /** 83 → „1:23", 3723 → „1:02:03", 83.5 → „1:23.5". */
-export function timeWord(seconds: number): string {
+function timeWord(seconds: number): string {
   const all = Math.round(Math.max(0, seconds) * 10);
   const whole = Math.floor(all / 10);
   const tenths = all % 10;
@@ -689,7 +689,7 @@ const PSALMS_ORDER = 23;
  * Die Verse der geteilten Psalmen nach den üblichen Grenzen (9,22 → 10,1; 113,9 → 115,1;
  * 115,1 → 116,10; 147,1 → 147,12).
  */
-export function greekToHebrewPsalm(c: number, v: number | null): { c: number; v: number | null } {
+function greekToHebrewPsalm(c: number, v: number | null): { c: number; v: number | null } {
   if (c <= 8 || c >= 148) return { c, v };
   if (c === 9) return v !== null && v >= 22 ? { c: 10, v: v - 21 } : { c: 9, v };
   if (c <= 112) return { c: c + 1, v };
@@ -729,14 +729,17 @@ const DEPTH = 6;
 const lowOf = (p: Path): number[] => Array.from({ length: Math.max(DEPTH, p.length) }, (_, i) => p[i] ?? LOW);
 const highOf = (p: Path): number[] => Array.from({ length: Math.max(DEPTH, p.length) }, (_, i) => p[i] ?? HIGH);
 
+/** Hat eines der vier Enden eine Lücke (eine Ebene ohne Angabe mitten im Pfad)? Dann wird Ebene für Ebene verglichen. */
+const hasGaps = (a: Span, b: Span): boolean =>
+  [a.from, a.to, b.from, b.to].some((p) => p.slice(0, -1).includes(null) || (p.includes(null) && p.some((x) => x !== null)));
+
 /**
  * BERÜHREN SICH ZWEI STÜCKE? Bei Pfaden ohne Lücke: als Bereiche in der Ordnung des Werks
  * (ein kürzerer Pfad umfasst alles darunter). Bei `outline` (Ebenen dürfen fehlen): Ebene
  * für Ebene, wo beide eine Angabe haben.
  */
 export function overlap(a: Span, b: Span): boolean {
-  const gappy = [a.from, a.to, b.from, b.to].some((p) => p.slice(0, -1).includes(null) || (p.includes(null) && p.some((x) => x !== null)));
-  if (gappy) {
+  if (hasGaps(a, b)) {
     for (let i = 0; i < Math.max(a.from.length, b.from.length); i += 1) {
       const af = a.from[i] ?? null, at = a.to[i] ?? af, bf = b.from[i] ?? null, bt = b.to[i] ?? bf;
       if (af === null || bf === null || at === null || bt === null) continue;
@@ -749,8 +752,7 @@ export function overlap(a: Span, b: Span): boolean {
 
 /** Umfasst `a` ganz `b`? (Das Kapitel umfasst den Vers, der Vers nicht das Kapitel.) */
 export function contains(a: Span, b: Span): boolean {
-  const gappy = [a.from, a.to, b.from, b.to].some((p) => p.slice(0, -1).includes(null) || (p.includes(null) && p.some((x) => x !== null)));
-  if (gappy) {
+  if (hasGaps(a, b)) {
     for (let i = 0; i < Math.max(a.from.length, b.from.length); i += 1) {
       const af = a.from[i] ?? null, at = a.to[i] ?? af, bf = b.from[i] ?? null, bt = b.to[i] ?? bf;
       if (af === null || at === null) continue;
@@ -778,7 +780,7 @@ export const workOptions = (work: Readonly<Record<string, unknown>> | undefined)
 };
 
 /** Eine Stelle, gelesen nach der Regel ihres Werks (ohne Werk: Seiten). */
-export const workPlace = (locator: string, work: Readonly<Record<string, unknown>> | undefined): Place =>
+const workPlace = (locator: string, work: Readonly<Record<string, unknown>> | undefined): Place =>
   parsePlace(locator, work === undefined ? 'pages' : workScheme(work), workOptions(work));
 
 /** Eine Stelle zum Ordnen nach der Regel ihres Werks — Seiten als Zahlen, die Schrift nach dem Kanon, Quaestionen nach Teil und Artikel. */

@@ -15,7 +15,7 @@ import { aboutOf } from './storyCard';
 import type { StoryFlow } from './storyFlow';
 
 /** Was der Weg aus Namen und Kennungen braucht — aus der Baza der Erzählung. */
-export interface StoryRefs {
+interface StoryRefs {
   readonly resolve: (ref: string) => string | null;
   /** Worüber eine Frage der Baza ist (leer: sie selbst). */
   readonly aboutOf: (questionId: string) => readonly string[];
@@ -57,7 +57,7 @@ export function sceneEntries(parts: readonly DraftPart[], refs: StoryRefs, show?
   return out;
 }
 
-export interface PresentationPath {
+interface PresentationPath {
   readonly fp: FlowPath;
   /** 2026-11-04 — die Teile der Erzählung (Szenen zum Lesen, Szenen mit Fragen, Wahl auf einer Szene). */
   readonly sp: StoryPath;

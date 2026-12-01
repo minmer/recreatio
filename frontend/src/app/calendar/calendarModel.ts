@@ -63,9 +63,8 @@ export interface CalEvent {
   readonly resource?: BookingResource;
 }
 
-/** Welche Tage eine Ansicht zeigt. Das Ende ist ausschliesslich. */
 /** 0074 — wo ein Termin im Programm steht: er selbst, sein Ganzes, seine Stelle. */
-export interface ProgramPlace {
+interface ProgramPlace {
   readonly itemId: string;
   readonly parentItemId: string | null;
   readonly position: number | null;
@@ -118,6 +117,7 @@ export function treeOrder(events: readonly CalEvent[]): { event: CalEvent; depth
 export const linkOfEvent = (e: CalEvent): { url: string; label: string | null } | null =>
   e.link ?? (e.item?.link != null ? { url: e.item.link, label: e.item.linkLabel } : null);
 
+/** Welche Tage eine Ansicht zeigt. Das Ende ist ausschliesslich. */
 export function viewRange(view: CalView, anchor: Date): { from: Date; to: Date } {
   const at = startOfDay(anchor);
   switch (view) {
@@ -273,7 +273,7 @@ export function buildEvents(
 
 /* -- Aufgaben: Marken, keine Termine (0057) ------------------------------------------- */
 
-export type TaskState = WindowState | 'due' | 'late';
+type TaskState = WindowState | 'due' | 'late';
 
 export interface TaskMark {
   readonly key: string;
@@ -365,7 +365,7 @@ export function tally(marks: readonly TaskMark[]): { total: number; settled: num
   };
 }
 
-export interface Railed {
+interface Railed {
   readonly mark: TaskMark;
   /** Minuten ab Mitternacht dieses Tages. */
   readonly top: number;
@@ -374,7 +374,7 @@ export interface Railed {
 }
 
 /** Wie viele Fenster nebeneinander auf der Schiene stehen — mehr passt in ihre Breite nicht. */
-export const RAIL_LANES = 3;
+const RAIL_LANES = 3;
 
 /**
  * DIE SCHIENE eines Tages: jedes Fenster ein Strich am Rand, nebeneinander,

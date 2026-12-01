@@ -18,10 +18,10 @@ import { useT } from '../core/i18n';
 type BlockType = CommentBlock['type'];
 
 /** Was ein Verweis zeigt — sein Name, und ob dieser Leser ihn lesen kann. */
-export type RefShown = (ref: string) => { readonly text: string; readonly readable: boolean };
+type RefShown = (ref: string) => { readonly text: string; readonly readable: boolean };
 
 /** Die Wahl eines Verweises — gibt eine Kennung (oder bricht ab). */
-export type RefPickerSlot = (props: { readonly onPick: (id: string) => void; readonly onCancel: () => void }) => ReactNode;
+type RefPickerSlot = (props: { readonly onPick: (id: string) => void; readonly onCancel: () => void }) => ReactNode;
 
 /** Was aus einem Baustein wird, wenn man seine Form wechselt — nichts geht verloren. */
 function convert(block: CommentBlock, to: BlockType): CommentBlock {

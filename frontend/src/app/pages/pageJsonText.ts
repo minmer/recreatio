@@ -45,7 +45,7 @@ function kindText(def: PartModule): string {
 
 /** Eine Art als Knoten — dieselbe in der Seite, im Modul und im Baustein. */
 const kindNodes = new Map<string, JsonNode>();
-export function kindNode(def: PartModule): JsonNode {
+function kindNode(def: PartModule): JsonNode {
   const known = kindNodes.get(def.kind);
   if (known !== undefined) return known;
   const node: JsonNode = {
@@ -123,7 +123,6 @@ export function pageExample(): Record<string, unknown> {
   };
 }
 
-/** Die Beschreibung der Seite — neben dem Import der Seite, und zum Kopieren für ein Sprachmodell. */
 /* 2026-10-24 — Termine, die eine Seite mitbringt (mit Programm), und die Eingänge, über die sie in Kalender gehen. */
 const APPOINTMENTS_SECTION = (): string => t('pagesJson.text.appointments', {
   entry: DEFAULT_ENTRY, depth: MAX_DEPTH, max: MAX_APPOINTMENTS,

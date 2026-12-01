@@ -606,18 +606,28 @@ export function start(who: Who | null = null): () => void {
   const offCheck = background.onCheck(() => void refresh());
 
   /* Der Akku, wo der Browser ihn verrät (Chrome, Android-WebView). */
-  const nav = navigator as Navigator & { getBattery?: () => Promise<{ level: number; charging: boolean; addEventListener: (e: string, fn: () => void) => void }> };
+  const nav = navigator as Navigator & { getBattery?: () => Promise<{ level: number; charging: boolean; addEventListener: (e: string, fn: () => void) => void; removeEventListener: (e: string, fn: () => void) => void }> };
+  /* Der Akku-Manager ist ein einziges Objekt je Seite: ohne Abmelden häuften sich die Horcher bei jedem Anmelden. */
+  let offBattery: () => void = () => undefined;
+  let stopped = false;
   void nav.getBattery?.().then((battery) => {
+    if (stopped) return;
     const check = () => { lowBattery = battery.level < 0.2 && !battery.charging; };
     check();
     battery.addEventListener('levelchange', check);
     battery.addEventListener('chargingchange', check);
+    offBattery = () => {
+      battery.removeEventListener('levelchange', check);
+      battery.removeEventListener('chargingchange', check);
+    };
   }).catch(() => undefined);
 
   void refresh();
 
   return () => {
     running = false;
+    stopped = true;
+    offBattery();
     if (timer !== null) window.clearTimeout(timer);
     timer = null;
     document.removeEventListener('visibilitychange', onVisible);

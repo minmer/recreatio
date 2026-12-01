@@ -203,4 +203,3 @@ export function SignIn({ onDone }: { onDone: (who: Who) => void }) {
   );
 }
 
-export default SignIn;

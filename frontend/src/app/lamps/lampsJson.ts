@@ -30,9 +30,10 @@ import {
 } from './lampStore';
 import { FASTEST, paceSummary, pauseText, type Pace } from './pace';
 import { DAY_SHORT, daysText } from './timers';
+import { isObject, lazy, freeKey } from '../core/jsonKit';
 
 export const LAMPS_FORMAT = 'recreatio/lamps';
-export const LAMPS_VERSION = 1;
+const LAMPS_VERSION = 1;
 /** So viele Zeilen hält der Dienst je Bereich — Geräte und Timer zusammen (`Phone.Lamps.cs`, `MaxLamps`). */
 export const ROWS_MAX = 500;
 
@@ -47,13 +48,6 @@ export interface LampsNow {
 
 type Keys = Readonly<Record<string, string>>;
 
-/** Eine Tabelle, deren Sätze erst beim Lesen geholt werden (in der Sprache der Anwendung) — die Form bleibt. */
-function lazy(table: Readonly<Record<string, () => string>>): Keys {
-  const out: Record<string, string> = {};
-  for (const [key, text] of Object.entries(table)) Object.defineProperty(out, key, { get: text, enumerable: true });
-  return out;
-}
-
 export const DOC_KEYS: Keys = lazy({
   format: () => t('lampsJson.keys.doc.format', { format: LAMPS_FORMAT }),
   version: () => t('lampsJson.keys.doc.version', { version: LAMPS_VERSION }),
@@ -62,7 +56,7 @@ export const DOC_KEYS: Keys = lazy({
   timers: () => t('lampsJson.keys.doc.timers')
 });
 
-export const LAMP_KEYS: Keys = lazy({
+const LAMP_KEYS: Keys = lazy({
   id: () => t('lampsJson.keys.lamp.id'),
   key: () => t('lampsJson.keys.lamp.key'),
   name: () => t('lampsJson.keys.lamp.name'),
@@ -74,7 +68,7 @@ export const LAMP_KEYS: Keys = lazy({
   remove: () => t('lampsJson.keys.lamp.remove')
 });
 
-export const SIGNAL_KEYS: Keys = lazy({
+const SIGNAL_KEYS: Keys = lazy({
   id: () => t('lampsJson.keys.signal.id'),
   key: () => t('lampsJson.keys.signal.key'),
   label: () => t('lampsJson.keys.signal.label'),
@@ -83,13 +77,13 @@ export const SIGNAL_KEYS: Keys = lazy({
   remove: () => t('lampsJson.keys.signal.remove')
 });
 
-export const FRAME_KEYS: Keys = lazy({
+const FRAME_KEYS: Keys = lazy({
   hex: () => t('lampsJson.keys.frame.hex'),
   durationMs: () => t('lampsJson.keys.frame.durationMs', { min: DURATION_MIN, max: DURATION_MAX, default: DURATION_DEFAULT }),
   gapMs: () => t('lampsJson.keys.frame.gapMs', { max: GAP_MAX })
 });
 
-export const TIMER_KEYS: Keys = lazy({
+const TIMER_KEYS: Keys = lazy({
   id: () => t('lampsJson.keys.timer.id'),
   name: () => t('lampsJson.keys.timer.name'),
   time: () => t('lampsJson.keys.timer.time'),
@@ -100,17 +94,17 @@ export const TIMER_KEYS: Keys = lazy({
   remove: () => t('lampsJson.keys.timer.remove')
 });
 
-export const ACTION_KEYS: Keys = lazy({
+const ACTION_KEYS: Keys = lazy({
   lamp: () => t('lampsJson.keys.action.lamp'),
   signal: () => t('lampsJson.keys.action.signal')
 });
 
-export const PACE_KEYS: Keys = lazy({
+const PACE_KEYS: Keys = lazy({
   pauseMs: () => t('lampsJson.keys.pace.pauseMs', { max: GAP_MAX }),
   limitMs: () => t('lampsJson.keys.pace.limitMs', { min: DURATION_MIN })
 });
 
-export const BUTTONS_KEYS: Keys = lazy({ pauseMs: () => PACE_KEYS.pauseMs });
+const BUTTONS_KEYS: Keys = lazy({ pauseMs: () => PACE_KEYS.pauseMs });
 
 /** Wo welche Schlüssel gelten — der Weg im Dokument (`lamps[].signals[]`) und seine Schlüssel. */
 export const LAMPS_LEVELS: Readonly<Record<string, Keys>> = {
@@ -128,7 +122,6 @@ export const LAMPS_LEVELS: Readonly<Record<string, Keys>> = {
 
 type Doc = Record<string, unknown>;
 
-const isObject = (v: unknown): v is Doc => typeof v === 'object' && v !== null && !Array.isArray(v);
 const has = (o: Readonly<Record<string, unknown>>, key: string): boolean => Object.prototype.hasOwnProperty.call(o, key);
 
 /** Zum Vergleichen von Namen: ohne Gross/klein, Zeichen über den Buchstaben, Satzzeichen — „Lampa w sypialni · nr 3" = „lampa w sypialni nr 3". */
@@ -137,13 +130,6 @@ const fold = (s: string): string =>
 
 const slug = (s: string, fallback: string): string =>
   fold(s).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32).replace(/-+$/, '') || fallback;
-
-const unique = (base: string, taken: Set<string>): string => {
-  let key = base;
-  for (let n = 2; taken.has(key); n += 1) key = `${base}-${n}`;
-  taken.add(key);
-  return key;
-};
 
 /** Ein Schlüssel des Dokuments — Buchstaben, Ziffern, - _ . (ein „@" davor wird verziehen). */
 const KEY_PATTERN = /^[\p{L}\p{N}_.-]{1,40}$/u;
@@ -202,7 +188,7 @@ const numberOf = (value: unknown, fallback: number): number =>
 
 /* -- Export ------------------------------------------------------------------------------------------------------- */
 
-export interface ExportKeys {
+interface ExportKeys {
   /** Kennung des Geräts → sein Schlüssel. */
   readonly lamp: ReadonlyMap<string, string>;
   /** Kennung des Geräts → (Kennung des Sygnał → sein Schlüssel). */
@@ -213,14 +199,14 @@ export interface ExportKeys {
  * Die Schlüssel, die der Export vergibt: das Gerät aus Name und Nummer („lampa-w-sypialni-nr-1"), der Sygnał aus
  * seinem Napis („wlacz") — lesbar statt der Kennungen, und dieselben bei jedem Export desselben Stands.
  */
-export function exportKeys(lamps: readonly Lamp[]): ExportKeys {
+function exportKeys(lamps: readonly Lamp[]): ExportKeys {
   const taken = new Set<string>();
   const lamp = new Map<string, string>();
   const signal = new Map<string, Map<string, string>>();
   for (const l of lamps) {
-    lamp.set(l.id, unique(slug(lampTitle(l), 'lampa'), taken));
+    lamp.set(l.id, freeKey(slug(lampTitle(l), 'lampa'), taken));
     const own = new Set<string>();
-    signal.set(l.id, new Map(l.signals.map((s) => [s.id, unique(slug(s.label, 'sygnal'), own)])));
+    signal.set(l.id, new Map(l.signals.map((s) => [s.id, freeKey(slug(s.label, 'sygnal'), own)])));
   }
   return { lamp, signal };
 }
@@ -268,26 +254,26 @@ export function exportLamps(now: LampsNow): Record<string, unknown> {
 
 /* -- Der Plan ----------------------------------------------------------------------------------------------------- */
 
-export interface PlannedLamp {
+interface PlannedLamp {
   readonly id: string;
   /** Wie es jetzt ist — `null`: neu (gespeichert auf dem Stand 0). */
   readonly existing: Lamp | null;
   readonly data: LampData;
 }
 
-export interface PlannedTimer {
+interface PlannedTimer {
   readonly id: string;
   readonly existing: LampTimer | null;
   readonly data: LampTimerData;
 }
 
-export interface PlannedRemoval {
+interface PlannedRemoval {
   readonly id: string;
   readonly kind: 'lamp' | 'timer';
   readonly title: string;
 }
 
-export interface LampsPlan {
+interface LampsPlan {
   /** Neue und geänderte Geräte, in der Reihenfolge des Dokuments. */
   readonly lamps: readonly PlannedLamp[];
   readonly timers: readonly PlannedTimer[];
@@ -876,7 +862,7 @@ export function planLampsImport(doc: unknown, now: LampsNow): LampsPlan | { erro
 /* -- Schreiben ---------------------------------------------------------------------------------------------------- */
 
 /** Dieselben Aufrufe wie von Hand (`saveLamp`, `saveTimer`, `removeItem`, der Regler der Knöpfe) — hier nur genannt, damit der Plan rein bleibt. */
-export interface LampsWrite {
+interface LampsWrite {
   readonly saveLamp: (id: string, data: LampData, version: number) => Promise<Lamp>;
   readonly saveTimer: (id: string, data: LampTimerData, version: number) => Promise<LampTimer>;
   readonly remove: (id: string) => Promise<unknown>;
@@ -941,7 +927,7 @@ const WARM = '1EFF00000048464B4A7C3D19A0E2B54F6D21C8830A9E57F1B2101112131415';
 const DIM = '1EFF00000048464B4A2B90E64D7135CA08F3B6125E7D4C29A3101112131415';
 
 /** Zwei Lampen mit ihren Sygnały und zwei Timer — ein neues Konto, eine Sicherung. */
-export function lampsExample(): Record<string, unknown> {
+function lampsExample(): Record<string, unknown> {
   return {
     format: LAMPS_FORMAT,
     version: LAMPS_VERSION,
@@ -989,7 +975,7 @@ export function lampsExample(): Record<string, unknown> {
 }
 
 /** Nur Timer, für Lampen, die es schon gibt — beim Namen genannt, wie ein Sprachmodell sie ohne Export schreibt. */
-export function timersExample(): Record<string, unknown> {
+function timersExample(): Record<string, unknown> {
   return {
     format: LAMPS_FORMAT,
     version: LAMPS_VERSION,
@@ -1023,14 +1009,14 @@ ${keyLines(DOC_KEYS)}`;
  * Bytes; der Plan liegt im Telefon und wird nach einer Änderung dort und beim Start der App neu abgelegt
  * (`LampsApp.tsx` → `sync`, `timerStart.ts`); das Tempo der Knöpfe am Konto (`useRemembered`).
  */
-export const LAMPS_USAGE_JSON: JsonNode = {
+const LAMPS_USAGE_JSON: JsonNode = {
   key: 'lamps.usage',
   get title() { return t('lampsJson.node.usage.title'); },
   text: () => t('lampsJson.node.usage.text')
 };
 
 /** Ein Paket: was Android senden kann (`adv.ts`). */
-export const LAMP_FRAME_JSON: JsonNode = {
+const LAMP_FRAME_JSON: JsonNode = {
   key: 'lamps.frame',
   get title() { return t('lampsJson.node.frame.title'); },
   /* Erst ein Satz: der Abschnitt wird getrimmt (`sectionText`) — mit den Schlüsseln vorn verlöre die erste Zeile ihren Einzug. */
@@ -1039,7 +1025,7 @@ ${keyLines(FRAME_KEYS)}
 ${t('lampsJson.node.frame.text', { max: LEGACY_MAX, bytes: t('lampsJson.bytes', { count: LEGACY_MAX }) })}`
 };
 
-export const LAMP_SIGNAL_JSON: JsonNode = {
+const LAMP_SIGNAL_JSON: JsonNode = {
   key: 'lamps.signal',
   get title() { return t('lampsJson.node.signal.title'); },
   text: () => `${t('lampsJson.node.signal.lead')}
@@ -1048,7 +1034,7 @@ ${t('lampsJson.node.signal.text')}`,
   inside: () => [LAMP_FRAME_JSON]
 };
 
-export const LAMP_JSON: JsonNode = {
+const LAMP_JSON: JsonNode = {
   key: 'lamps.lamp',
   get title() { return t('lampsJson.node.lamp.title'); },
   text: () => `${t('lampsJson.node.lamp.lead')}
@@ -1057,7 +1043,7 @@ ${t('lampsJson.node.lamp.text')}`,
   inside: () => [LAMP_SIGNAL_JSON]
 };
 
-export const LAMP_ACTION_JSON: JsonNode = {
+const LAMP_ACTION_JSON: JsonNode = {
   key: 'lamps.action',
   get title() { return t('lampsJson.node.action.title'); },
   text: () => `${t('lampsJson.node.action.lead')}
@@ -1065,14 +1051,14 @@ ${keyLines(ACTION_KEYS)}
 ${t('lampsJson.node.action.text')}`
 };
 
-export const LAMP_PACE_JSON: JsonNode = {
+const LAMP_PACE_JSON: JsonNode = {
   key: 'lamps.pace',
   get title() { return t('lampsJson.node.pace.title'); },
   text: () => `${t('lampsJson.node.pace.lead')}
 ${keyLines(PACE_KEYS)}`
 };
 
-export const LAMP_TIMER_JSON: JsonNode = {
+const LAMP_TIMER_JSON: JsonNode = {
   key: 'lamps.timer',
   get title() { return t('lampsJson.node.timer.title'); },
   text: () => `${t('lampsJson.node.timer.lead')}

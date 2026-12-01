@@ -18,9 +18,9 @@ frontend/src/locales/
   bundle-<lang>.ts     collects the JSON files of one language
 ```
 
-- **One file per part of the app** (a domain folder of `src/app/`, or a big sub-part of it): `calendar.json`,
-  `chat.json`, `cogitaStory.json` … File names are camelCase words. The file name is the first part of every key:
-  `t('calendar.dayHead.today')` reads `dayHead.today` from `<lang>/calendar.json`.
+- **One file per part of the app** (a domain folder of `src/app/`, or a big sub-part of it): `calendarApp.json`,
+  `chat.json`, `cogitaLearn.json` … File names are camelCase words. The file name is the first part of every key:
+  `t('calendarApp.dayHead.today')` reads `dayHead.today` from `<lang>/calendarApp.json`.
 - `common.json` holds the words every part needs (Save, Cancel, Delete, Loading…, Today …). Use them before adding
   your own; don't put part-specific text into it.
 - `i18n.json` holds the language settings themselves.

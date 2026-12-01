@@ -160,13 +160,13 @@ export async function openShare(secret: Uint8Array, sealed: Uint8Array): Promise
 const PIECED = [0x52, 0x43, 0x50, 0x32];
 
 /** Was eine Hülle zu ihrem Inhalt dazutut: Kopf (20), Nonce (12), Tag (16). */
-export const SEAL_OVERHEAD = 48;
+const SEAL_OVERHEAD = 48;
 
 const headAad = (id: string) => aad('share', 'head', id, Field.ShareFile, 2);
 const pieceAad = (id: string, i: number, last: boolean) => aad('share', last ? 'piece-last' : 'piece', `${id}.${i}`, Field.ShareFile, 2);
 
 /** Wie eine Datei der Fassung 2 aufgeteilt ist. */
-export interface ShareLayout {
+interface ShareLayout {
   readonly head: ShareHead;
   readonly piece: number;
   readonly pieces: number;
@@ -408,7 +408,7 @@ export interface DeviceDoc {
 }
 
 /** Was im Kod połączenia steht. */
-export interface Pairing extends DeviceDoc {
+interface Pairing extends DeviceDoc {
   /** Wo der Dienst liegt (`https://api.recreatio.pl`). */
   readonly api: string;
   /** Die Kennung des Połączenie. */

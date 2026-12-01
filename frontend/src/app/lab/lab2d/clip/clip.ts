@@ -34,7 +34,7 @@ export const CLIP_VERSION = 2;
 /** Bilder je Sekunde Simulationszeit (Vorgabe; der Kopf sagt, wie gebacken wurde). */
 export const FPS = 30;
 /** Ein Schlüsselbild alle so viele Sekunden (Vorgabe). */
-export const KEY_EVERY = 5;
+const KEY_EVERY = 5;
 /** Was sich beim Backen wählen lässt: Bilder je Sekunde, ein Schlüsselbild alle … Sekunden. */
 export const BAKE_FPS: readonly number[] = [15, 30, 60];
 export const BAKE_KEYS: readonly number[] = [1, 5, 10];

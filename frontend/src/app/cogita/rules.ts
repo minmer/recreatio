@@ -12,11 +12,12 @@
  * nach diesen Regeln und gibt die Punkte versiegelt an alle.
  */
 import { t } from '../core/i18n';
+import { isObject } from '../core/jsonKit';
 
-export type Growth = 'linear' | 'exponential' | 'limited';
-export type FirstAnswerAction = 'none' | 'start_timer' | 'reveal' | 'next';
-export type AllAnsweredAction = 'none' | 'reveal' | 'next';
-export type ExpireAction = 'none' | 'reveal' | 'next';
+type Growth = 'linear' | 'exponential' | 'limited';
+type FirstAnswerAction = 'none' | 'start_timer' | 'reveal' | 'next';
+type AllAnsweredAction = 'none' | 'reveal' | 'next';
+type ExpireAction = 'none' | 'reveal' | 'next';
 
 export interface LiveRules {
   readonly firstAnswerAction: FirstAnswerAction;
@@ -59,9 +60,9 @@ export const DEFAULT_RULES: LiveRules = {
   }
 };
 
-export type SessionMode = 'simultaneous' | 'asynchronous';
-export type HostView = 'panel' | 'question' | 'score';
-export type ParticipantView = 'question' | 'score' | 'fullscreen';
+type SessionMode = 'simultaneous' | 'asynchronous';
+type HostView = 'panel' | 'question' | 'score';
+type ParticipantView = 'question' | 'score' | 'fullscreen';
 
 export interface Preset {
   readonly id: string;
@@ -154,7 +155,6 @@ export const presetOf = (id: string): Preset | undefined => PRESETS.find((p) => 
 
 /* -- Duldsam lesen ---------------------------------------------------------------------- */
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const clampInt = (value: unknown, min: number, max: number, fallback: number): number => {
   const n = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
@@ -215,14 +215,14 @@ export function grow(mode: Growth, ratio: number): number {
 }
 
 /** Was eine Serie bringt: ab der zweiten richtigen Antwort, voll nach `limit` weiteren. */
-export function streakValue(base: number, count: number, limit: number, mode: Growth): number {
+function streakValue(base: number, count: number, limit: number, mode: Growth): number {
   const max = Math.max(0, Math.round(base));
   const extra = Math.max(0, Math.round(count) - 1);
   if (max === 0 || extra === 0) return 0;
   return Math.max(0, Math.min(500_000, Math.round(max * grow(mode, Math.min(1, extra / Math.max(1, limit))))));
 }
 
-export interface RoundAnswer {
+interface RoundAnswer {
   readonly participant: string;
   /** Wann (ms) — die Reihenfolge entscheidet „wer zuerst". */
   readonly at: number;

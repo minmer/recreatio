@@ -43,6 +43,26 @@ public static partial class Phone
     }
 
     /// <summary>
+    /// Den Körper der Anfrage in eine Datei schreiben — genau <paramref name="size"/> Bytes (der Kopf
+    /// <c>Content-Length</c>): mehr gibt 413, weniger 400. <paramref name="what"/> steht nur in der Meldung.
+    /// </summary>
+    private static async Task WriteBodyAsync(HttpContext ctx, string path, long size, string what)
+    {
+        await using var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true);
+        var buffer = new byte[81920];
+        long total = 0;
+        int read;
+        while ((read = await ctx.Request.Body.ReadAsync(buffer, ctx.RequestAborted)) > 0)
+        {
+            total += read;
+            if (total > size) throw new BadHttpRequestException(what + " too large", 413);
+            await file.WriteAsync(buffer.AsMemory(0, read), ctx.RequestAborted);
+        }
+        if (total != size) throw new BadHttpRequestException("Incomplete " + what.ToLowerInvariant(), 400);
+        await file.FlushAsync(ctx.RequestAborted);
+    }
+
+    /// <summary>
     /// EINE DATEI HINAUFLADEN — die Kennung kommt vom Telefon (die AAD nennt
     /// sie), die Epoche sagt, unter welchem Schlüssel sie liegt. Ein zweites
     /// Mal dieselbe Kennung ist „schon da", kein Fehler: ein Abbruch unterwegs
@@ -100,20 +120,7 @@ public static partial class Phone
         var path = SealedPath(config, areaId, fileId);
         try
         {
-            await using (var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
-            {
-                var buffer = new byte[81920];
-                long total = 0;
-                int read;
-                while ((read = await ctx.Request.Body.ReadAsync(buffer, ctx.RequestAborted)) > 0)
-                {
-                    total += read;
-                    if (total > size) throw new BadHttpRequestException("File too large", 413);
-                    await file.WriteAsync(buffer.AsMemory(0, read), ctx.RequestAborted);
-                }
-                if (total != size) throw new BadHttpRequestException("Incomplete file", 400);
-                await file.FlushAsync(ctx.RequestAborted);
-            }
+            await WriteBodyAsync(ctx, path, size, "File");
 
             await using var insert = new SqlCommand("""
                 INSERT INTO app.phone_file (id, area_id, epoch, byte_length, created_at) VALUES (@id, @area, @epoch, @size, SYSDATETIMEOFFSET());

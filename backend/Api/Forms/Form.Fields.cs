@@ -44,7 +44,7 @@ public static partial class Form
 
         if (!Guid.TryParse(body.FieldId, out var fieldId) || !Guid.TryParse(body.AreaId, out var areaId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
             return;
         }
 

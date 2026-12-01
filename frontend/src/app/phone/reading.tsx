@@ -5,7 +5,7 @@
  * Archiv, auch im Browser. Die Leiste darüber ist die des Chats (`SmsLog`).
  */
 
-import { useRef, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 
 import { fmtDate, t, useT } from '../core/i18n';
 import { useRemembered } from '../core/prefs';
@@ -35,6 +35,8 @@ export function usePress(onLong: () => void, onTap: () => void) {
     if (timer.current !== null) window.clearTimeout(timer.current);
     timer.current = null;
   };
+  /* Verschwindet die Zeile während des Drückens, löst es nichts mehr aus. */
+  useEffect(() => stop, []);
   return {
     onPointerDown: (e: PointerEvent) => {
       /* Jeder neue Druck beginnt von vorn — auch der rechten Taste: sonst ginge das zweite Rechtsklicken auf dieselbe Zeile ins Leere. */
@@ -64,7 +66,7 @@ export function usePress(onLong: () => void, onTap: () => void) {
 const stamp = (at: number) => fmtDate(new Date(at), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 /** Was kopiert wird: mit „wer und wann" über jeder Nachricht, oder nur die Texte. */
-export const readableText = (items: readonly Readable[], withWho: boolean): string =>
+const readableText = (items: readonly Readable[], withWho: boolean): string =>
   items.map((m) => (withWho ? `${m.who} (${stamp(m.at)}):\n${m.body}` : m.body)).join('\n\n');
 
 /** Der Text der gewählten Nachrichten — zum Einfügen anderswo. */

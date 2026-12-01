@@ -65,7 +65,10 @@ export function OwnProgress({ learner, cards }: { learner: Learner | null; cards
   /* 2026-11-04 (Prompt 15) — die Abstände, die für ihn gelten. */
   const sp = spacingFor(lib, learner);
   const all = summarize(cards, marks, Date.now(), sp);
-  const byKind = lib.kinds.map((k) => ({ k, s: summarize(cards.filter((c) => c.entity !== undefined && lib.entity(c.entity)?.kinds.includes(k.id) === true), marks, Date.now(), sp), n: cards.filter((c) => c.entity !== undefined && lib.entity(c.entity)?.kinds.includes(k.id) === true).length })).filter((x) => x.n > 0);
+  const byKind = lib.kinds.map((k) => {
+    const own = cards.filter((c) => c.entity !== undefined && lib.entity(c.entity)?.kinds.includes(k.id) === true);
+    return { k, s: summarize(own, marks, Date.now(), sp), n: own.length };
+  }).filter((x) => x.n > 0);
   const suspended = [...learner.progress.suspended];
   return (
     <div className="cg">

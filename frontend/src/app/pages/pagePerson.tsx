@@ -41,7 +41,7 @@ export type PagePerson =
       readonly isMine: boolean; readonly ring: Ring;
     };
 
-export interface PersonChoice {
+interface PersonChoice {
   readonly options: readonly PagePerson[];
 
   /** `null` — niemand aus der Liste: ein Besucher, oder „ich trage selbst ein". */

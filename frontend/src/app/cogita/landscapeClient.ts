@@ -13,7 +13,7 @@ import { t } from '../core/i18n';
 import { buildRegions, type RegionGraphInput, type RegionOverrides, type RegionTree } from './regions';
 import { worldLayout, type WorldLayout } from './worldLayout';
 
-export interface RegionRequest {
+interface RegionRequest {
   /** Was die Gebiete bestimmt (dieselben Themen, Kanten und Wünsche: dieselbe Antwort, ohne neu zu rechnen). */
   readonly key: string;
   readonly graph: RegionGraphInput;
@@ -35,20 +35,11 @@ export interface LandscapeClient {
   readonly inWorker: boolean;
 }
 
-type Factory = () => Worker;
-
 /* Der Worker hat keine Wörterbücher: das Muster „Wokół: {label}“ kommt aus dem Hauptfaden mit. */
 const aroundOf = (lang: Lang): string => landscapeWords(lang).around('{label}');
 
-let factory: Factory | null | undefined;
-
-/** Für Prüfungen und Werkbänke: woher der Worker kommt — `null`: keiner (der Hauptfaden). */
-export function setLandscapeWorker(make: Factory | null): void { factory = make; }
-
 function makeWorker(): Worker | null {
   try {
-    if (factory === null) return null;
-    if (factory !== undefined) return factory();
     if (typeof Worker === 'undefined') return null;
     return new Worker(new URL('./landscape.worker.ts', import.meta.url), { type: 'module' });
   } catch {
@@ -59,6 +50,14 @@ function makeWorker(): Worker | null {
 function mainThread(): LandscapeClient {
   const engine = new LandscapeEngine();
   let kept: { key: string; tree: RegionTree } | null = null;
+  /* Die Gebiete einmal je Schlüssel (dieselben Themen und Wünsche: dieselbe Antwort). */
+  const treeOf = (r: RegionRequest): RegionTree => {
+    if (kept === null || kept.key !== r.key) {
+      const tree = buildRegions(r.graph, { around: landscapeWords(r.lang).around, ...(r.overrides === undefined ? {} : { overrides: r.overrides }), ...(r.previous === undefined ? {} : { previous: r.previous }) });
+      kept = { key: r.key, tree };
+    }
+    return kept.tree;
+  };
   return {
     inWorker: false,
     stand: async ({ input, state }) => {
@@ -66,20 +65,11 @@ function mainThread(): LandscapeClient {
       if (state !== undefined) engine.setState(state);
       return engine.stand();
     },
-    regions: async (r) => {
-      if (kept === null || kept.key !== r.key) {
-        const tree = buildRegions(r.graph, { around: landscapeWords(r.lang).around, ...(r.overrides === undefined ? {} : { overrides: r.overrides }), ...(r.previous === undefined ? {} : { previous: r.previous }) });
-        kept = { key: r.key, tree };
-      }
-      return kept.tree;
-    },
+    regions: async (r) => treeOf(r),
     world: async (r) => {
-      if (kept === null || kept.key !== r.key) {
-        const tree = buildRegions(r.graph, { around: landscapeWords(r.lang).around, ...(r.overrides === undefined ? {} : { overrides: r.overrides }), ...(r.previous === undefined ? {} : { previous: r.previous }) });
-        kept = { key: r.key, tree };
-      }
+      const tree = treeOf(r);
       const ids = Int32Array.from({ length: r.graph.ids.length }, (_, i) => i);
-      return { tree: kept.tree, world: worldLayout(kept.tree, { graph: r.graph, node: ids, topicOf: ids }, r.places === undefined ? undefined : new Map(Object.entries(r.places))) };
+      return { tree, world: worldLayout(tree, { graph: r.graph, node: ids, topicOf: ids }, r.places === undefined ? undefined : new Map(Object.entries(r.places))) };
     },
     route: async (target) => engine.routeTo(target),
     dispose: () => undefined

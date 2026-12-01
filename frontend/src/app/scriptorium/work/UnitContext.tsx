@@ -22,8 +22,6 @@ import type { OpenLibrary } from '../../library/library';
 export function UnitContext({ work, store, node, pathKey, href, compact = false }: {
   work: Work;
   store: LibraryStore;
-  /** Die Linse (für spätere Namen aus Nauka); der Kontext liest das Wissen des Werks. */
-  lens?: ScriptoriumLens | null;
   node: WorkNode;
   pathKey: string;
   href: (...trail: string[]) => string;
@@ -164,7 +162,7 @@ function TextWorkBody({ store, library, project, lens, nodeId, label }: {
         <a className="wk-link" href={href('struktura', node.id)}>{node.title || t('work.untitled')}</a>
         <span className="lib-meta"> · {String(project.data.title ?? '')}</span>
       </p>
-      <UnitContext work={work} store={store} lens={lens} node={node} pathKey={work.paths[0]?.key ?? ''} href={href} compact />
+      <UnitContext work={work} store={store} node={node} pathKey={work.paths[0]?.key ?? ''} href={href} compact />
     </section>
   );
 }

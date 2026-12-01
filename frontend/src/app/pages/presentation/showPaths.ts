@@ -27,6 +27,7 @@
 
 import { t } from '../../core/i18n';
 import { type Piece, type Scene, type Show, type ShowLink } from './presentation';
+import type { Gate } from './story';
 
 /** Das Ende — dort hört der Weg auf. */
 export const END = 'end';
@@ -133,12 +134,17 @@ export const routeOf = (show: Show): string[] => (show.scenes.length === 0 ? [] 
  * EIN KNOPF WURDE GEDRÜCKT (oder „dalej" führt zurück): auf Szene `active` des
  * Weges geht es nach `key`. Liegt sie schon hinter einem, geht es dorthin
  * zurück und der Weg bleibt; sonst gilt der Weg bis hier, und ab hier der neue.
+ * `chain` — wie der Weg ab `key` weitergeht (mit einem Przebieg: durch die Tore,
+ * `offset` ist dann seine Stelle im Weg); sonst „dalej" entlang.
  */
-export function branch(show: Show, route: readonly string[], active: number, key: string): { route: readonly string[]; index: number } {
+export function branch(
+  show: Show, route: readonly string[], active: number, key: string,
+  chain: (key: string, taken: ReadonlySet<string>, offset: number) => string[] = (from, taken) => chainFrom(show, from, taken)
+): { route: readonly string[]; index: number } {
   const behind = route.indexOf(key);
   if (behind >= 0 && behind <= active) return { route, index: behind };
   const kept = route.slice(0, active + 1);
-  const next = [...kept, ...chainFrom(show, key, new Set(kept))];
+  const next = [...kept, ...chain(key, new Set(kept), kept.length)];
   return next.length === kept.length ? { route, index: Math.max(0, active) } : { route: next, index: kept.length };
 }
 
@@ -197,19 +203,22 @@ export function reachable(show: Show, pieces: readonly Piece[]): ReadonlySet<str
   return seen;
 }
 
+/* Die Namen der Ziele, gleich in der Auswahl und in der Karte. */
+const sceneName = (sc: Scene, i: number): string => `${i + 1}. ${sc.label || t('pagePresentation.paths.scene')}`;
+const linkName = (link: ShowLink): string => `↗ ${link.label || link.href}`; // i18n-ignore
+const gateName = (gate: Gate | undefined): string =>
+  `⑂ ${gate?.label || (gate?.type === 'set' ? t('pagePresentation.gate.set') : t('pagePresentation.gate.condition'))}`;
+
 /** Ein Ziel in Worten — für die Auswahl im Editor und die Karte. */
 export function targetLabel(show: Show, said: string | null | undefined, fallback?: string): string {
   const to = resolveTarget(show, said);
   if (to.kind === 'scene') {
     const at = show.scenes.findIndex((sc) => sc.key === to.key);
-    return `${at + 1}. ${show.scenes[at].label || t('pagePresentation.paths.scene')}`;
+    return sceneName(show.scenes[at], at);
   }
-  if (to.kind === 'link') return `↗ ${to.link.label || to.link.href}`;
+  if (to.kind === 'link') return linkName(to.link);
   if (to.kind === 'step') return to.step === null ? t('pagePresentation.paths.ownStep') : t('pagePresentation.paths.step', { n: to.step + 1 });
-  if (to.kind === 'gate') {
-    const gate = gatesOf(show).find((g) => g.key === to.key);
-    return `⑂ ${gate?.label || (gate?.type === 'set' ? t('pagePresentation.gate.set') : t('pagePresentation.gate.condition'))}`;
-  }
+  if (to.kind === 'gate') return gateName(gatesOf(show).find((g) => g.key === to.key));
   if (to.kind === 'end') return t('pagePresentation.paths.end');
   return fallback ?? t('pagePresentation.paths.nowhere');
 }
@@ -217,10 +226,10 @@ export function targetLabel(show: Show, said: string | null | undefined, fallbac
 /** Wohin ein Ausgang führen kann: jede Szene, jeder Weg hinaus, das Ende. */
 export function targetOptions(show: Show): { readonly value: string; readonly label: string }[] {
   return [
-    ...show.scenes.map((sc, i) => ({ value: sc.key, label: `${i + 1}. ${sc.label || t('pagePresentation.paths.scene')}` })),
-    ...show.links.map((link) => ({ value: `${LINK}${link.id}`, label: `↗ ${link.label || link.href}` })), // i18n-ignore
+    ...show.scenes.map((sc, i) => ({ value: sc.key, label: sceneName(sc, i) })),
+    ...show.links.map((link) => ({ value: `${LINK}${link.id}`, label: linkName(link) })),
     /* 2026-10-21 — und die Tore des Przebiegs. */
-    ...gatesOf(show).map((gate) => ({ value: `${GATE}${gate.key}`, label: `⑂ ${gate.label || (gate.type === 'set' ? t('pagePresentation.gate.set') : t('pagePresentation.gate.condition'))}` })),
+    ...gatesOf(show).map((gate) => ({ value: `${GATE}${gate.key}`, label: gateName(gate) })),
     { value: END, label: t('pagePresentation.paths.end') }
   ];
 }

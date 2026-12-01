@@ -79,20 +79,11 @@ export const LS_LEARNED = 0.1;
 /** Mehr Speicher für die Bitmengen nicht (Wörter): darüber zählt eine Suche je Eintrag (langsamer, aber begrenzt). */
 const MAX_WORDS = 40_000_000;
 
-/** 2026-11-03 — DIE ZEICHNUNG (auch für die Ansicht): halbschräg — die Tiefe des Bodens gestaucht. */
-export const LS_FORE = 0.52;
-/** Eine Kachel in der Höhe, in Bodeneinheiten (Abstand zweier Nachbarzellen = 1). */
-export const LS_TILE = 0.4;
-/** So viel ihrer Zelle füllt eine Kachel — 2026-11-03 (E): ganz, Kante an Kante (ein zusammenhängendes Raster). */
-export const LS_SHRINK = 1;
 
 export type LsBand = 'known' | 'due' | 'ring' | 'mountain';
 
-/** Das Zeichen jedes Bandes — nie nur die Farbe. */
-export const LS_BAND_MARK: Readonly<Record<LsBand, string>> = { known: '●', due: '◑', ring: '○', mountain: '▲' };
-
 /** Die Höhe eines gelernten Eintrags aus seiner Kenntnis. */
-export const valleyHeight = (k: number): number => (k >= LS_KNOWN ? -1 : -Math.max(0, Math.min(1, (k - LS_LEARNED) / (LS_KNOWN - LS_LEARNED))));
+const valleyHeight = (k: number): number => (k >= LS_KNOWN ? -1 : -Math.max(0, Math.min(1, (k - LS_LEARNED) / (LS_KNOWN - LS_LEARNED))));
 
 export const isLearned = (k: number): boolean => Number.isFinite(k) && k >= LS_LEARNED - 1e-12;
 
@@ -106,7 +97,7 @@ function pop32(x: number): number {
 
 /* -- Der verdichtete Graph ----------------------------------------------------------------------------------------- */
 
-export interface LsGraph {
+interface LsGraph {
   readonly n: number;
   /** Je Knoten seine Komponente. */
   readonly comp: Int32Array;
@@ -250,7 +241,7 @@ export function buildGraph(input: Pick<LsInput, 'needs' | 'learnable'> & { reado
 
 /* -- Höhen ------------------------------------------------------------------------------------------------------- */
 
-export interface LsHeights {
+interface LsHeights {
   /** Je Knoten die Höhe (NaN: ohne Karten — kein Feld). */
   readonly height: Float64Array;
   /**
@@ -364,7 +355,7 @@ export function chainOf(needs: readonly (readonly number[])[], v: number): numbe
   return out;
 }
 
-export interface LsRoute {
+interface LsRoute {
   /** Die Schritte in gültiger Reihenfolge, die Grundlagen zuerst — je Schritt (eine Komponente) ihre Einträge. */
   readonly steps: readonly (readonly number[])[];
   /** Was davon jetzt auf dem Ring liegt (der nächste Schritt). */
@@ -396,39 +387,7 @@ export function routeOf(g: LsGraph, h: LsHeights, needs: readonly (readonly numb
 const SQ3 = Math.sqrt(3);
 /** Die Mitte eines Sechsecks (flache Oberseite, Nachbarn im Abstand 1): x = √3/2·q, y = r + q/2. */
 export const hexCenter = (q: number, r: number): { x: number; y: number } => ({ x: (SQ3 / 2) * q, y: r + q / 2 });
-/** Das Sechseck unter einem Punkt (Würfelrundung). */
-export function hexAt(x: number, y: number): { q: number; r: number } {
-  const qf = x / (SQ3 / 2);
-  const rf = y - qf / 2;
-  const sf = -qf - rf;
-  let q = Math.round(qf);
-  let r = Math.round(rf);
-  const s = Math.round(sf);
-  const dq = Math.abs(q - qf);
-  const dr = Math.abs(r - rf);
-  const ds = Math.abs(s - sf);
-  if (dq > dr && dq > ds) q = -r - s; else if (dr > ds) r = -q - s;
-  return { q, r };
-}
 export const hexDistance = (aq: number, ar: number, bq: number, br: number): number => (Math.abs(aq - bq) + Math.abs(ar - br) + Math.abs(aq + ar - bq - br)) / 2;
-
-/** Überschneiden sich zwei konvexe Vielecke (mehr als eine Berührung)? — Trennachsen. */
-export function polygonsOverlap(a: readonly (readonly [number, number])[], b: readonly (readonly [number, number])[], eps = 1e-9): boolean {
-  for (const poly of [a, b]) {
-    for (let i = 0; i < poly.length; i += 1) {
-      const [x1, y1] = poly[i];
-      const [x2, y2] = poly[(i + 1) % poly.length];
-      const nx = y2 - y1;
-      const ny = x1 - x2;
-      let aMin = Infinity; let aMax = -Infinity; let bMin = Infinity; let bMax = -Infinity;
-      for (const [x, y] of a) { const p = x * nx + y * ny; aMin = Math.min(aMin, p); aMax = Math.max(aMax, p); }
-      for (const [x, y] of b) { const p = x * nx + y * ny; bMin = Math.min(bMin, p); bMax = Math.max(bMax, p); }
-      const len = Math.hypot(nx, ny) || 1;
-      if (aMax <= bMin + eps * len || bMax <= aMin + eps * len) return false;
-    }
-  }
-  return true;
-}
 
 /* -- Bänder und Stufen eines Standes ---------------------------------------------------------------------------- */
 

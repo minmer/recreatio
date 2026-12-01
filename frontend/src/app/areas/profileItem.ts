@@ -16,7 +16,7 @@ import { call, WorkspaceError } from '../core/session';
 import { itemFieldAad } from '../calendar/calendar';
 import { areaKeys, newestKey } from '../chat/chat';
 
-export interface PublishedItem {
+interface PublishedItem {
   readonly title: string;
   readonly location?: string;
   readonly notes?: string;

@@ -21,7 +21,7 @@ import { asRecord, asText } from '../pages/event/kit';
 import { readConfig, type ModuleRow } from './module';
 import { t } from '../core/i18n';
 
-const audienceWord = (audience: 'person' | 'office'): string => t(audience === 'office' ? 'modules.wish.officeOnly' : 'modules.wish.personLink');
+export const audienceWord = (audience: 'person' | 'office'): string => t(audience === 'office' ? 'modules.wish.officeOnly' : 'modules.wish.personLink');
 
 export interface ModuleWish {
   readonly name?: string;
@@ -100,7 +100,7 @@ export function formWishLine(wish: ModuleWish, label: string): string | null {
   return parts.length === 0 ? null : t('modules.wish.line', { label, parts: parts.join('; ') });
 }
 
-const sameRoles = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+export const sameRoles = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /**
  * WAS DER IMPORT AN DIESEM MODUL TÄTE — die Formular-Schlüssel (Name und

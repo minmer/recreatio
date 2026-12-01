@@ -19,14 +19,16 @@
  * </code>
  */
 
+import { fnv1a } from './wmLayout';
 import type { WorldState } from './wmState';
 import { runAnswer, runCard, runDone, startRun, type Attempts, type LevelRule, type RunSession } from './wmRuns';
 import type { Lines, World } from './wmTypes';
 import { worldTags } from './wmTags';
+import { str } from '../../core/jsonKit';
 
 export type ExploreMode = 'adaptive' | 'target';
 
-export interface ExploreConfig {
+interface ExploreConfig {
   readonly scope: readonly string[];
   readonly downTo: string | null;
   readonly modes: readonly ExploreMode[];
@@ -41,9 +43,7 @@ export interface ExploreConfig {
   readonly of: string;
 }
 
-const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const clampInt = (v: unknown, lo: number, hi: number, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d);
-export const EXPLORE_LIMITS = { min: 1, max: 10 } as const;
 
 export function readExplore(c: Readonly<Record<string, unknown>>): ExploreConfig {
   const modes = (Array.isArray(c.modes) ? c.modes : ['adaptive', 'target']).filter((m): m is ExploreMode => m === 'adaptive' || m === 'target');
@@ -69,9 +69,7 @@ export function readExplore(c: Readonly<Record<string, unknown>>): ExploreConfig
 /** Der Schlüssel des Bereichs: dieselbe Einstufung in mehreren Erzählungen hat dieselbe Stelle (gemacht, ausgelassen). */
 export function scopeKey(cfg: Pick<ExploreConfig, 'scope' | 'downTo'>): string {
   const text = [...cfg.scope].sort().join('|') + (cfg.downTo === null ? '' : `>${cfg.downTo}`);
-  let h1 = 0x811c9dc5;
-  for (let i = 0; i < text.length; i += 1) h1 = Math.imul(h1 ^ text.charCodeAt(i), 0x01000193) >>> 0;
-  return `explore:${h1.toString(36)}`;
+  return `explore:${fnv1a(text).toString(36)}`;
 }
 
 /** Die Türme des Bereichs. */
@@ -97,11 +95,10 @@ export function scopeTowers(world: World, lines: Lines, cfg: Pick<ExploreConfig,
 }
 
 export const PLACED_PREFIX = '~placed.';
-export const placedKey = (place: string): string => `${PLACED_PREFIX}${place}`;
 
 /* -- Der Lauf ---------------------------------------------------------------------------------------------------------------------- */
 
-export interface AdaptiveRun {
+interface AdaptiveRun {
   readonly mode: 'adaptive';
   /** Richtig in Folge je Turm (im gewöhnlichen Fragen). */
   readonly streak: Readonly<Record<string, number>>;
@@ -115,7 +112,7 @@ export interface AdaptiveRun {
   readonly recheckStreak: number;
 }
 
-export interface TargetRun {
+interface TargetRun {
   readonly mode: 'target';
   readonly level: number;
   readonly reached: readonly string[];
@@ -198,7 +195,7 @@ export function nextAsk(ctx: PlacementCtx, run: PlacementRun, avoid: ReadonlySet
   return { run: r, ask: card === null ? null : { place: r.session!.place, card, recheck: false } };
 }
 
-export interface Outcome {
+interface Outcome {
   readonly run: PlacementRun;
   /** Neu gutgeschrieben (adaptiv) — als Wert \`~placed.<turm>\` = jetzt. */
   readonly credit?: string;
@@ -277,9 +274,6 @@ export function decide(s: RunSession, rule: LevelRule): 'reached' | 'failed' | '
 }
 
 /* -- Der Lauf in der Stelle eines Ablaufs (Schritt, Besuchtes) --------------------------------------------------------------------- */
-
-/** Was die Stelle trägt: der Lauf, ausgelassen, fertig. */
-export interface PlacementMemory { readonly run: PlacementRun | null; readonly skipped: boolean; readonly done: boolean }
 
 export function packRun(run: PlacementRun): string[] {
   if (run.mode === 'target') return [`mode:target:${run.level}`, ...run.reached.map((p) => `ok:${p}`), ...run.failed.map((p) => `f:${p}`)];

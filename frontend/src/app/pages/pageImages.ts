@@ -26,7 +26,10 @@ export interface PageImageRow {
   readonly createdAt: string;
 }
 
-const encodePath = (path: string): string => path.split('/').map(encodeURIComponent).join('/');
+/* Jeder Teil für sich kodiert: ein Schrägstrich TRENNT die Teile und darf
+   nicht in einem stehen. `encodeURIComponent` über den ganzen Pfad machte
+   daraus `%2F` — der Dienst sähe eine Adresse, die es nicht gibt. */
+export const encodePath = (path: string): string => path.split('/').map(encodeURIComponent).join('/');
 
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'] as const;
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -87,7 +90,7 @@ export function typeOfFile(file: File): string | null {
 }
 
 /** Bilder, die der Dienst so nicht nimmt, die der Browser aber lesen kann (HEIC kann meist nur Safari). */
-const CONVERTIBLE = /.(heic|heif|bmp|svg|tiff?|ico)$/i;
+const CONVERTIBLE = /\.(heic|heif|bmp|svg|tiff?|ico)$/i;
 const MAX_SIDE = 4000;
 
 /**
@@ -122,7 +125,7 @@ export async function fitImageFile(file: File): Promise<File | null> {
       if (blob === null) return null;
       if (blob.size <= MAX_IMAGE_BYTES) {
         const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
-        return new File([blob], file.name.replace(/.[a-z0-9]{1,5}$/i, '') + '.' + ext, { type: blob.type });
+        return new File([blob], file.name.replace(/\.[a-z0-9]{1,5}$/i, '') + '.' + ext, { type: blob.type });
       }
       w = Math.max(1, Math.round(w * 0.75));
       h = Math.max(1, Math.round(h * 0.75));

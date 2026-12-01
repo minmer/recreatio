@@ -8,7 +8,7 @@
  */
 
 /** Die Dichte: 0 und 1 poly6, 2 spiky. */
-export type KernelMode = 0 | 1 | 2;
+type KernelMode = 0 | 1 | 2;
 
 export class Kernels {
   readonly h: number;

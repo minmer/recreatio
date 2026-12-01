@@ -35,7 +35,7 @@ export const structureFields = (entity: Entity, look: Pick<Lookup, 'kind'>): Fie
 /** Hat dieser Eintrag (über einen seiner Rodzaje) Felder einer Struktur? */
 export const isStructured = (entity: Entity, look: Pick<Lookup, 'kind'>): boolean => structureFields(entity, look).length > 0;
 
-const targets = (entity: Entity, field: FieldDef): string[] =>
+export const targets = (entity: Entity, field: FieldDef): string[] =>
   valuesOf(entity, field).map((v) => v.value).filter((v): v is string => typeof v === 'string' && v !== '' && v !== entity.id);
 
 /** Die Einträge direkt ÜBER diesem: seine `up`-Felder und wer ihn in einem `down`-Feld nennt. */
@@ -73,7 +73,7 @@ export function childrenOf(id: string, src: StructureSource): { id: string; list
 
 /* -- Die Stelle im Werk ------------------------------------------------------------------------- */
 
-export interface StepPlace {
+interface StepPlace {
   /** Das Werk (eine Kennung, auch wenn dieser Leser es nicht lesen kann). */
   readonly work: string;
   readonly locator: string;
@@ -215,13 +215,13 @@ export interface StructNode {
   readonly cut?: number;
 }
 
-export interface TreeLimits {
+interface TreeLimits {
   readonly depth?: number;
   readonly nodes?: number;
 }
 
 /** Wie Geschwister geordnet werden: nach der Stelle im Werk, dann (wer es so will) nach einem Feld, dann nach der Liste, dann nach dem Namen. */
-export interface SiblingOrder {
+interface SiblingOrder {
   /**
    * 2026-10-25 — ZUERST NACH DIESEM FELD (statt nach der Stelle): etwa „czas", die Zeit der Erzählung —
    * eine Rückblende aus dem Ende des Buches steht dann vorn. Wer keinen Wert hat, steht dahinter, nach
@@ -339,16 +339,8 @@ export function structureTree(rootId: string, src: StructureSource, order: Sibli
   return { root: grow(rootId, 0, new Set([rootId])), count, capped };
 }
 
-/** Alle Einträge unter einem (ohne ihn), in der Reihenfolge des Baumes. */
-export function descendantsOf(node: StructNode): StructNode[] {
-  const out: StructNode[] = [];
-  const walk = (n: StructNode) => { for (const c of n.children) { out.push(c); if (c.again !== true) walk(c); } };
-  walk(node);
-  return out;
-}
-
 /** Ein Eintrag in der Reihenfolge des Textes: wer über ihm liegt, wie tief. */
-export interface TextRow {
+interface TextRow {
   readonly node: StructNode;
   readonly parent: string;
   readonly depth: number;

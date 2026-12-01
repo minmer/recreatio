@@ -39,6 +39,7 @@ import { Program } from '../pages/motion/liveRun';
 import { readShot, type WorldShot } from '../pages/motion/liveThings';
 import type { Outcome } from './check';
 import { t } from '../core/i18n';
+import { isObject } from '../core/jsonKit';
 
 export interface InteractiveSpec {
   readonly form: 'interactive';
@@ -63,7 +64,7 @@ export interface InteractiveSpec {
 }
 
 /** 2026-11-05 (Prompt 23, D2) — der versteckte Zähler der Ziele nacheinander (wie weit die Reihe ist). */
-export const GOAL_STEP = 'cg_goal_step';
+const GOAL_STEP = 'cg_goal_step';
 
 /**
  * 2026-11-05 (Prompt 23, D2) — DIE ZIELE DER FRAGE ALS REGELN: eines (`goal`) wie bisher; mehrere (`goals`) nacheinander —
@@ -86,8 +87,6 @@ export function liveWithGoals(live: Live | null, spec: Pick<InteractiveSpec, 'go
 export function liveWithoutGoals(live: Live | null): Live | null {
   return live === null ? null : { ...live, rules: live.rules.filter((r) => !r.goal) };
 }
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Das Bild aus dem Text der Frage — `null`: keines (oder keines mit Teilen). */
 export function drawingOfText(text: string): Drawing | null {
@@ -130,7 +129,7 @@ export function interactiveSpec(data: Readonly<Record<string, unknown>>, rng: ()
 }
 
 /** Das Bild mit dem Ziel der Frage als weitere Regel — so erreicht es die Prüfung wie jedes andere Ziel. */
-export function liveWithGoal(live: Live | null, goal: string | null): Live | null {
+function liveWithGoal(live: Live | null, goal: string | null): Live | null {
   if (goal === null) return live;
   const withGoal = readLive({ vars: [], rules: [{ when: goal, goal: true }] });
   if (withGoal === null) return live;
@@ -166,7 +165,7 @@ export function adjustable(drawing: Drawing, fixed: Readonly<Record<string, numb
 }
 
 /** Die Werte des Lernenden — nur Zahlen, nur die des Bildes; was feststeht, gewinnt. */
-export function answerValues(spec: InteractiveSpec, given: unknown): Record<string, number> | null {
+function answerValues(spec: InteractiveSpec, given: unknown): Record<string, number> | null {
   const vars = isObject(given) && isObject(given.vars) ? given.vars : null;
   if (vars === null) return null;
   const drawing = drawingOfText(spec.drawing);

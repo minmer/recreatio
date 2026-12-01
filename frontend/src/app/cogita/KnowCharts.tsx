@@ -9,7 +9,7 @@
  * Rampe von hell nach dunkel (dunkel = sitzt), „jeszcze nie" grau.
  */
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 
 import type { Card } from './cardBasics';
 import { BAND_LABEL, BAND_SAYS, BANDS, cardHistory, classStats, HISTORY_FLOOR, knowStats, type Band, type GroupStat, type HardCard, type KnowStats } from './knowStats';
@@ -28,24 +28,9 @@ import { TexText } from '../ui/tex/Tex';
 import { scoreRef } from './scoreColour';
 import { branchInsight } from './adaptive';
 import { readFlow } from './flow';
+import { useWidth } from '../ui/useWidth';
 
 /* -- Bausteine ---------------------------------------------------------------------------------------------- */
-
-/** Die Breite eines Elements — gemessen in einem Effekt, beim Drehen und Ziehen neu. */
-function useWidth() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (el === null) return undefined;
-    const measure = () => setWidth(Math.floor(el.clientWidth));
-    measure();
-    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-    watch?.observe(el);
-    return () => watch?.disconnect();
-  }, []);
-  return [ref, width] as const;
-}
 
 /** Eine glatte obere Grenze für die Achse: 1, 2, 5 × 10ⁿ. */
 function niceMax(v: number): number {
@@ -367,6 +352,10 @@ function HardList({ lib, hard }: { lib: CogitaLibrary; hard: readonly HardCard[]
 
 const dayTip = (day: number, lang: Lang): string => dayNameOf(day, lang);
 
+/** Antworten je Tag als Säulen (der Lernende und die Klasse): wie viele, und wie viele davon richtig. */
+const activityPoints = (days: readonly { readonly day: number; readonly answers: number; readonly right: number }[], t: ReturnType<typeof useT>): Point[] =>
+  days.map((d) => ({ key: String(d.day), axis: dateOf(d.day, t.lang), value: d.answers, tip: [[String(d.answers), t('cogitaViewsStats.chart.answersTip', { day: dayTip(d.day, t.lang) })], [d.answers === 0 ? '—' : percent(d.right / d.answers), t('cogitaViewsStats.chart.right')]] }));
+
 /**
  * STATYSTYKI EINES LERNENDEN über `cards` — Kacheln, wo die Karten stehen, wie viele saßen Tag für Tag, Antworten je
  * Tag, was fällig wird, Themen und Rodzaje pytań (das Schwächste zuerst), die schwersten Fragen.
@@ -404,8 +393,7 @@ export function KnowledgeStats({ lib, cards, answers, spacing }: {
           </Figure>
           <Figure id="activity" title={t('cogitaViewsStats.chart.activity')} says={t('cogitaViewsStats.chart.today', { count: s.days[s.days.length - 1]?.answers ?? 0 })}
             table={<DayTable rows={s.days} />}>
-            <Columns name={t('cogitaViewsStats.chart.activity')} emphasize={s.days.length - 1}
-              points={s.days.map((d) => ({ key: String(d.day), axis: dateOf(d.day, t.lang), value: d.answers, tip: [[String(d.answers), t('cogitaViewsStats.chart.answersTip', { day: dayTip(d.day, t.lang) })], [d.answers === 0 ? '—' : percent(d.right / d.answers), t('cogitaViewsStats.chart.right')]] }))} />
+            <Columns name={t('cogitaViewsStats.chart.activity')} emphasize={s.days.length - 1} points={activityPoints(s.days, t)} />
           </Figure>
           <Figure id="forecast" title={t('cogitaViewsStats.chart.forecast')} says={s.fresh > 0 ? t('cogitaViewsStats.chart.forecastFresh', { count: s.forecast[0]?.due ?? 0, fresh: s.fresh }) : t('cogitaViewsStats.chart.forecastSays', { count: s.forecast[0]?.due ?? 0 })}
             table={<ForecastTable rows={s.forecast} />}>
@@ -573,8 +561,7 @@ export function ClassKnowledge({ lib, cards, learners }: {
                 <tbody>{[...all.days].reverse().map((d) => <tr key={d.day}><td>{dayTip(d.day, t.lang)}</td><td>{d.answers}</td><td>{d.answers === 0 ? '—' : percent(d.right / d.answers)}</td></tr>)}</tbody>
               </table>
             )}>
-            <Columns name={t('cogitaViewsStats.chart.cls.activity')} emphasize={all.days.length - 1}
-              points={all.days.map((d) => ({ key: String(d.day), axis: dateOf(d.day, t.lang), value: d.answers, tip: [[String(d.answers), t('cogitaViewsStats.chart.answersTip', { day: dayTip(d.day, t.lang) })], [d.answers === 0 ? '—' : percent(d.right / d.answers), t('cogitaViewsStats.chart.right')]] }))} />
+            <Columns name={t('cogitaViewsStats.chart.cls.activity')} emphasize={all.days.length - 1} points={activityPoints(all.days, t)} />
           </Figure>
           <Figure id="class-hardest" title={t('cogitaViewsStats.chart.cls.hardest')} says={t('cogitaViewsStats.chart.hardestSays')}>
             <HardList lib={lib} hard={all.hardest} />
@@ -678,10 +665,10 @@ const whenOf = (at: number, lang: Lang): string => fmtDate(new Date(at), { day: 
  * (darunter: nieznane) und 100 % (die Pora powtórki) liegen beide gut sichtbar, und das immer langsamere Sinken bleibt
  * lesbar. Jeder Punkt ist der Wert gleich nach einer Antwort; gestrichelt, wie es ohne Antwort weiterginge.
  */
-export function CardHistoryChart({ marks, now: given, spacing = DEFAULT_SPACING }: { marks: readonly Mark[]; now?: number; spacing?: Spacing }) {
+export function CardHistoryChart({ marks, spacing = DEFAULT_SPACING }: { marks: readonly Mark[]; spacing?: Spacing }) {
   const t = useT();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `marks`: eine neue Antwort ist ein neues Jetzt
-  const now = useMemo(() => given ?? Date.now(), [given, marks]);
+  const now = useMemo(() => Date.now(), [marks]);
   const first = useMemo(() => marks.reduce<number | null>((m, x) => (Number.isFinite(x.at) && (m === null || x.at < m) ? x.at : m), null), [marks]);
   /* Ohne eigene Wahl: der kleinste Zeitraum, der alle Antworten zeigt. */
   const auto: HistoryRange = first === null ? '7' : HISTORY_RANGES.find((r) => r.days !== null && now - r.days * H_DAY <= first)?.key ?? 'all';

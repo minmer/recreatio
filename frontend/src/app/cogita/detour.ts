@@ -19,6 +19,7 @@
 import { t } from '../core/i18n';
 import { DETOUR_DEPTH, type Flow } from './flow';
 import type { GraphNode } from './graph';
+import { trimmed as str } from '../core/jsonKit';
 
 export interface DetourConfig {
   /** Die andere Erzählung (Kennung oder @bleibender Name). */
@@ -35,9 +36,7 @@ export interface DetourConfig {
 }
 
 /** 2026-11-05 (Prompt 24) — ein Verweis in eine andere Baza ("@@name:…") — dieselbe Form wie `worlds.ts` `crossOf`. */
-export const isCrossFlow = (ref: string): boolean => /^@@[a-z0-9][a-z0-9_-]{0,39}:\S/i.test(ref.trim());
-
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+const isCrossFlow = (ref: string): boolean => /^@@[a-z0-9][a-z0-9_-]{0,39}:\S/i.test(ref.trim());
 
 export function detourOf(node: Pick<GraphNode, 'type' | 'config'>): DetourConfig | null {
   if (node.type !== 'detour') return null;
@@ -92,7 +91,7 @@ export function detourCycles(flows: readonly Pick<Flow, 'id' | 'graph'>[], resol
 }
 
 /** Ketten von Abstechern, die tiefer gehen als erlaubt: je Kette die Kennungen (die rufende zuerst). */
-export function detourTooDeep(flows: readonly Pick<Flow, 'id' | 'graph'>[], resolve: (ref: string) => string | null, from: string): string[] | null {
+function detourTooDeep(flows: readonly Pick<Flow, 'id' | 'graph'>[], resolve: (ref: string) => string | null, from: string): string[] | null {
   const byId = new Map(flows.map((f) => [f.id, f] as const));
   let deepest: string[] | null = null;
   const walk = (path: string[]) => {
@@ -110,7 +109,7 @@ export function detourTooDeep(flows: readonly Pick<Flow, 'id' | 'graph'>[], reso
   return deepest;
 }
 
-export interface DetourProblem {
+interface DetourProblem {
   readonly level: 'error' | 'warning';
   readonly text: string;
   readonly step?: string;
@@ -149,7 +148,7 @@ export function detourProblems(flow: Pick<Flow, 'id' | 'name' | 'graph'>, all: r
 }
 
 /** Wie ein Abstecher auf der Ścieżka steht: die andere Erzählung ist ukończona; vorbei ohne sie (ausgelassen); offen. */
-export type DetourState = 'done' | 'skipped' | 'open';
+type DetourState = 'done' | 'skipped' | 'open';
 export function detourState(step: string, visited: ReadonlySet<string>, current: string | null, innerDone: boolean): DetourState {
   if (innerDone) return 'done';
   return visited.has(step) && current !== step ? 'skipped' : 'open';

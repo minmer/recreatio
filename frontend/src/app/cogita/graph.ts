@@ -31,6 +31,7 @@
  */
 
 import { t, texts } from '../core/i18n';
+import { isObject, str } from '../core/jsonKit';
 
 /* -- Das Modell -------------------------------------------------------------------- */
 
@@ -71,7 +72,7 @@ export interface Ports {
   readonly outputs: readonly Port[];
 }
 
-export interface RunInput<C> {
+interface RunInput<C> {
   readonly node: GraphNode;
   readonly config: Readonly<Record<string, unknown>>;
   /** Je Eingang die ankommenden Werte, in der Reihenfolge des Bildes. */
@@ -104,8 +105,6 @@ export function paletteOf<C>(id: string, kinds: readonly NodeKind<C>[]): Palette
 
 /* -- Lesen und Schreiben ----------------------------------------------------------- */
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
 /**
@@ -265,12 +264,12 @@ export function connect<C>(graph: Graph, palette: Palette<C>, edge: GraphEdge, c
   return { graph: { nodes: graph.nodes, edges: [...kept, edge] } };
 }
 
-/** Was am Graphen nicht stimmt — für den Editor, den Import und die Prüfung vor dem Lauf. */
 /** 2026-10-23 (Schritt 5) — Knoten, die es nicht mehr gibt, und was ein alter Graph dazu sagt. */
-export const RETIRED_NODES: Readonly<Record<string, string>> = texts({
+const RETIRED_NODES: Readonly<Record<string, string>> = texts({
   'source.topic': 'cogitaEditGraph.retired.sourceTopic'
 });
 
+/** Was am Graphen nicht stimmt — für den Editor, den Import und die Prüfung vor dem Lauf. */
 export function problemsOf<C>(graph: Graph, palette: Palette<C>, cycles = false): { readonly node?: string; readonly text: string }[] {
   const out: { node?: string; text: string }[] = [];
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
@@ -296,12 +295,12 @@ export function problemsOf<C>(graph: Graph, palette: Palette<C>, cycles = false)
 
 /* -- Auswerten -------------------------------------------------------------------- */
 
-export interface Evaluation {
+interface Evaluation {
   readonly outputs: ReadonlyMap<string, RunOutput>;
   readonly errors: ReadonlyMap<string, string>;
 }
 
-export interface EvaluateOptions {
+interface EvaluateOptions {
   /** Nur diese Knoten (etwa: was ein Ziel braucht, `ancestors`). */
   readonly only?: ReadonlySet<string>;
   /** Vorgegebene Ausgänge — der Knoten läuft dann nicht selbst (die Schleife „für jeden Wert"). */

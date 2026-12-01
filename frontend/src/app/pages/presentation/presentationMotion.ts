@@ -96,11 +96,11 @@ export function betweenOf(zones: readonly Zone[], s: number): number {
 }
 
 export const enteredOf = (zone: Zone, s: number): number => clamp01(s - (zone.at - 1));
-export const leftOf = (zone: Zone, s: number): number => clamp01(s - zone.to);
+const leftOf = (zone: Zone, s: number): number => clamp01(s - zone.to);
 
 /* -- Eine Szene im Wechsel -------------------------------------------------------------- */
 
-export interface SceneState {
+interface SceneState {
   readonly visible: boolean;
   readonly pIn: number;
   readonly pOut: number;
@@ -264,7 +264,7 @@ export const EMPHASIS = { rest: 0.62, dip: 0.34, grow: 0.07 } as const;
 export const arriveProgress = (pIn: number, delay: number, span: number): number =>
   clamp01((pIn - delay) / Math.max(0.01, span));
 
-export interface ArriveStyle {
+interface ArriveStyle {
   readonly opacity: number;
   /** Verschiebung in Prozent der Bühne (x der Breite, y der Höhe). */
   readonly x: number;
@@ -306,7 +306,7 @@ export function arriveStyle(
 
 /* -- Wandern ------------------------------------------------------------------------------ */
 
-export function easeOf(kind: Ease, t: number): number {
+function easeOf(kind: Ease, t: number): number {
   const q = clamp01(t);
   switch (kind) {
     case 'linear': return q;
@@ -319,7 +319,7 @@ export function easeOf(kind: Ease, t: number): number {
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 /** Zwei Plätze gemischt. Eine Höhe, die einer nicht hat, nimmt der andere mit. */
-export function mixPlace(a: Place, b: Place, t: number): Place {
+function mixPlace(a: Place, b: Place, t: number): Place {
   return {
     x: mix(a.x, b.x, t),
     y: mix(a.y, b.y, t),
@@ -340,7 +340,7 @@ export function mixPlace(a: Place, b: Place, t: number): Place {
   };
 }
 
-export interface Journey {
+interface Journey {
   readonly place: Place;
   /** Wie weit er da ist: 0 noch nicht / nicht mehr, 1 ganz. */
   readonly presence: number;
@@ -573,7 +573,7 @@ export function seeded(seed: number): () => number {
   };
 }
 
-export interface WordSpot {
+interface WordSpot {
   readonly word: string;
   /** Mitte in Prozent der Bühne. */
   readonly x: number;
@@ -626,7 +626,7 @@ export const ARRANGEMENT_LABEL: Record<Arrangement, string> = texts({
   ring: 'pagePresentation.arrangement.ring', row: 'pagePresentation.arrangement.row', column: 'pagePresentation.arrangement.column', quarters: 'pagePresentation.arrangement.quarters', grid: 'pagePresentation.arrangement.grid', stack: 'pagePresentation.arrangement.stack'
 });
 
-export interface Spot {
+interface Spot {
   readonly x: number;
   readonly y: number;
   readonly w?: number;
@@ -682,7 +682,7 @@ export function arrange(kind: Arrangement, count: number, tall: boolean, turn = 
  * Anfangssteigung der Hand und der Endsteigung null. Über der Steigung 3
  * schwänge sie über das Ziel hinaus — deshalb ist dort gedeckelt.
  */
-export const GLIDE_MAX = 3;
+const GLIDE_MAX = 3;
 
 export const glide = (k: number, m: number): number => m * k * (k - 1) * (k - 1) + k * k * (3 - 2 * k);
 

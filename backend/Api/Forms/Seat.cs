@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Kernel;
 using Microsoft.Data.SqlClient;
 
@@ -33,11 +32,6 @@ namespace Api;
 /// </summary>
 public static partial class Seat
 {
-    public const int MaxName = 200;
-
-    /// <summary>Ein Platz ohne Ablaufdatum ist einer, der in fuenf Jahren noch aufgeht.</summary>
-    private static readonly TimeSpan DefaultLife = TimeSpan.FromDays(365);
-
     public static void Map(WebApplication app)
     {
         // Die Kanzlei.

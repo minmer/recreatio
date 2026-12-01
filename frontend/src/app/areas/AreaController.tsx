@@ -23,7 +23,7 @@ import { PostalInput } from '../registry/PostalInput';
 import { viewPath } from '../routes';
 import { ask, toast } from '../ui/dialogs';
 import { Loading } from '../ui/Loading';
-import { areasNow, invalidate } from '../workspace/viewData';
+import { invalidate } from '../workspace/viewData';
 import type { AreaRow } from './area';
 import { AreaPick } from './AreaPick';
 import {
@@ -32,6 +32,7 @@ import {
   TERMS_VERSION, writeVersion,
   type AreaControllerState, type Authority, type ControllerChoice, type ControllerFields, type HomeRecord
 } from './controllers';
+import { useSeenAreas } from '../pages/PartAudience';
 
 const NO_KEY = 'areas.ctl.noKey';
 
@@ -59,17 +60,6 @@ function useControllerState(areaId: string | null): { state: Loaded<AreaControll
   }, [areaId, round]);
 
   return { state, reload: useCallback(() => setRound((n) => n + 1), []) };
-}
-
-/** Die Bereiche, die ich sehe — für Namen und die Auswahl. */
-function useAreas(): readonly AreaRow[] {
-  const [areas, setAreas] = useState<readonly AreaRow[]>([]);
-  useEffect(() => {
-    let alive = true;
-    void areasNow().then((list) => { if (alive) setAreas(list); }, () => undefined);
-    return () => { alive = false; };
-  }, []);
-  return areas;
 }
 
 /* -- Ein Datensatz in Worten --------------------------------------------------------- */
@@ -215,7 +205,7 @@ export function AreaControllerSettings({ areaId, areaName, editable, ring }: {
 }) {
   const t = useT();
   const { state, reload } = useControllerState(areaId);
-  const areas = useAreas();
+  const areas = useSeenAreas();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);

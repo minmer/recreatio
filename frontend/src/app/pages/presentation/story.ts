@@ -39,8 +39,9 @@
 
 import { texts } from '../../core/i18n';
 import { apply, holds, readAction, readCondition, type Action, type Condition, type Facts, type ValueLimit } from '../../cogita/logic';
-import { END, GATE, LINK } from './showPaths';
+import { END, GATE } from './showPaths';
 import type { Piece, Show } from './presentation';
+import { record } from '../../core/jsonKit';
 
 /* -- Das Modell ------------------------------------------------------------------------------ */
 
@@ -69,6 +70,13 @@ export interface Story {
 
 export const NO_STORY: Story = { base: '', storage: '', values: [], gates: [] };
 
+/**
+ * Eine Präsentation mit Fragen hat einen Przebieg, auch wenn der Editor keinen
+ * eingestellt hat: die Antworten bleiben im Browser — auf der Seite und in Nauka gleich.
+ */
+export const withQuestionStory = (show: Show, parts: readonly { readonly kind: string }[]): Show =>
+  show.story === null && parts.some((part) => part.kind === 'question') ? { ...show, story: NO_STORY } : show;
+
 /** Ein Ausgang einer Frage am Baustein: je Szene einer für „dobrze" und einer für „źle". */
 export type Outcome = 'right' | 'wrong';
 export const outcomeKey = (sceneKey: string, outcome: Outcome): string => `${sceneKey}:${outcome}`;
@@ -78,7 +86,6 @@ export const isOutcomeKey = (key: string): boolean => /:(right|wrong)$/.test(key
 
 /* -- Duldsam lesen, knapp schreiben ------------------------------------------------------------ */
 
-const record = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? v as Record<string, unknown> : {});
 const text = (v: unknown, max = 80): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const target = (v: unknown): string | null => { const t = text(v, 120); return t === '' ? null : t; };
 const numberOr = (v: unknown, fallback: number | null): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
@@ -219,9 +226,6 @@ export const outcomeTarget = (piece: Piece, sceneKey: string, outcome: Outcome):
 
 /* -- Für den Editor ----------------------------------------------------------------------------------- */
 
-/** Ein Tor in Worten. */
-export const gateLabel = (gate: Gate): string => gate.label || GATE_LABEL[gate.type];
-
 /** Alles, wohin ein Ausgang über die Tore führen KANN — beide Seiten einer Bedingung (für die Karte und „erreichbar"). */
 export function gateTargets(story: Story, said: string | null): string[] {
   const out: string[] = [];
@@ -242,9 +246,3 @@ export function gateTargets(story: Story, said: string | null): string[] {
 export const blankGate = (key: string, type: Gate['type']): Gate =>
   type === 'set' ? { key, label: '', type: 'set', actions: [], next: null } : { key, label: '', type: 'condition', when: null, yes: null, no: null };
 
-/** Ein Ziel, das auf ein Tor zeigt, das es nicht mehr gibt. */
-export const brokenGate = (story: Story, said: string | null | undefined): boolean =>
-  said != null && said.startsWith(GATE) && gateOf(story, said) === undefined;
-
-/** Ziele, die hinaus führen, sind kein Tor und keine Szene. */
-export const isOut = (said: string | null): boolean => said === END || (said !== null && said.startsWith(LINK));

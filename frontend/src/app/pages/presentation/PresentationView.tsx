@@ -51,8 +51,8 @@ import { ShowArrival, ShowClock, ShowDark, ShowPieceKey, type ShowClockValue, ty
 import { isOutcomeKey, outcomeTarget, storyChain, throughGates, type Gate } from './story';
 import { LayerArt, layerBackground } from './deckLayers';
 import { MotionBox, SlidePhase, type Phase } from '../motion/MotionBox';
-import { backdropAt } from '../slides/slideMotion';
-import { usePrefersDark, usePrefersReducedMotion } from '../slides/SlideDeck';
+import { backdropAt, dimBlurFilter } from '../slides/slideMotion';
+import { plainClick, usePrefersDark, usePrefersReducedMotion } from '../slides/SlideDeck';
 import { addressWithSlide, anchorOf, sceneInAddress, slideInAddress } from '../slides/slides';
 import { imageUrl, resolveTheme, type Layer, type Theme } from '../slides/slideLook';
 import { usePresentationDrive, type DriveControl } from './usePresentationDrive';
@@ -66,7 +66,7 @@ export interface ShowPiece {
   readonly content: ReactNode;
 }
 
-export type ShowMode = 'page' | 'box' | 'present';
+type ShowMode = 'page' | 'box' | 'present';
 
 /** Ein Baustein, wie die Bühne ihn hält: wo er hingehört und wo er steht. */
 interface Placed {
@@ -101,14 +101,6 @@ function useFonts(pair: keyof typeof FONT_FACES): void {
     document.head.appendChild(link);
   }, [pair]);
 }
-
-/** Der Grund einer Schicht — 0107: auch Schein und Ecken; Dunst, Nici und Fale liegen darin (`LayerArt`). */
-function layerStyle(layer: Layer): CSSProperties {
-  return layerBackground(layer);
-}
-
-const plainClick = (event: React.MouseEvent) =>
-  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 /** 2026-10-19 — die Farben einer Szene, die ein Wandernder in ihrer Ebene trägt (`sceneVars`). */
 const PLANE_VARS = ['--pz-accent', '--pz-ink', '--pz-muted', '--pz-scene-ground', '--pz-paper'] as const;
@@ -240,6 +232,9 @@ export function PresentationView({
   const roomEase = useMemo(() => scenes.map((_, i): Ease => moves[i]?.ease ?? 'smooth'), [scenes, moves]);
   const roomRef = useMemo(() => scenes.map((sc, i) => depthRefOf(sc.space, roomTravel[i])), [scenes, roomTravel]);
   const grows = useMemo(() => scenes.map((sc, i) => sc.change === 'travel' && i > 0 && sc.space != null && !gates[i - 1]), [scenes, gates]);
+  /* Anfang und Ende jeder Szene auf der Bahn, wie die Kamera sie nimmt — einmal je Weg, nicht in jedem Bild. */
+  const zoneAt = useMemo(() => zones.map((z) => z.at), [zones]);
+  const zoneTo = useMemo(() => zones.map((z) => z.to), [zones]);
   /* Das Seitenverhältnis jedes Bildes eines Raumes, sobald es geladen ist (die Öffnung eines deckenden Tores sitzt nach dem Ausschnitt). */
   const [aspects, setAspects] = useState<ReadonlyMap<string, number>>(() => new Map());
   const spaceEls = useRef<({ root: HTMLDivElement | null; far: HTMLDivElement | null; planes: (HTMLElement | null)[] } | undefined)[]>([]);
@@ -276,6 +271,19 @@ export function PresentationView({
   const tall = !fixed && size.h > size.w;
   /* Wie stark die Bühne verkleinert gezeigt wird (nur mit `virtual`). */
   const shrink = virtual === null || room.w === 0 || room.h === 0 ? 1 : Math.min(room.w / virtual.w, room.h / virtual.h);
+
+  /*
+   * 2026-11-28 — was ein Raum für jedes Bild gleich braucht: sein Tor, dessen Öffnung im Kasten,
+   * den Fluchtpunkt und den Ausschnitt jeder Ebene — neu nur mit Bühne, Bildern oder hoch/breit.
+   */
+  const stageW = size.w, stageH = size.h;
+  const spaceLooks = useMemo(() => scenes.map((sc) => {
+    const space = sc.space;
+    if (space === null || space === undefined) return null;
+    const gate = gateOf(space);
+    const gateBox = gate === null ? null : gateInBox(gate, boxFor(gate, tall), aspects.get(gate.image) ?? null, { w: stageW, h: stageH });
+    return { gate, gateBox, focus: focusFor(space, tall, gateBox), crops: space.planes.map((plane) => boxFor(plane, tall).crop) };
+  }), [scenes, tall, aspects, stageW, stageH]);
 
   /* -- Unter der Kopfleiste (auf der Seite) ------------------------------------------ */
 
@@ -374,6 +382,8 @@ export function PresentationView({
   /* 0108 — das gemeinsame Tuch: je Szene ihre eigenen Schichten, dahinter. */
   const shared = show.backdrop.length > 0;
   const backdropEls = useRef<(HTMLDivElement | null)[]>([]);
+  /* Welche Szene im Tuch einen eigenen Grund hat (Schichten oder Farbe). */
+  const ownGround = useMemo(() => scenes.map((sc) => sc.layers.length > 0 || sc.colors?.ground != null), [scenes]);
   const [active, setActive] = useState(0);
   const activeRef = useRef(0);
   /*
@@ -467,7 +477,7 @@ export function PresentationView({
     const between = betweenOf(zones, s);
     const pan = reduced ? { x: 0, y: 0 } : panAt(zones, stepped, walk);
     const states = scenes.map((_, i) => sceneState(zones, i, s, changes, reduced, keeps, reduced ? [] : gates, moves));
-    const cz = reduced ? scenes.map(() => 0) : cameraZ(zones.map((z) => z.at), roomTravel, s, zones.map((z) => z.to), roomEase, roomRef);
+    const cz = reduced ? scenes.map(() => 0) : cameraZ(zoneAt, roomTravel, s, zoneTo, roomEase, roomRef);
     const cams = scenes.map((sc, i) => (states[i].flown && !reduced ? sc.depth.travel * flightCurve(states[i].pOut, sc.depth.linger) : 0));
 
     /*
@@ -505,7 +515,7 @@ export function PresentationView({
       const transform = st.x === 0 && st.y === 0 && st.scale === 1 && st.lift === 0 ? ''
         : `translate3d(${st.x}%, ${st.lift === 0 ? `${st.y}%` : `calc(${st.y}% + ${st.lift.toFixed(2)}px)`}, 0) scale(${st.scale})`;
       /* 0108 — beim Rozmycie verschwimmt die Szene ein wenig. */
-      const filter = [st.dim > 0 ? `brightness(${1 - st.dim})` : '', st.blur > 0.01 ? `blur(${st.blur.toFixed(2)}px)` : ''].filter((f) => f !== '').join(' ');
+      const filter = dimBlurFilter(st);
       for (const one of both) {
         one.style.visibility = 'visible';
         one.style.opacity = String(one === el ? st.opacity : st.ground);
@@ -554,7 +564,8 @@ export function PresentationView({
     scenes.forEach((sc, i) => {
       const els = spaceEls.current[i];
       const space = sc.space;
-      if (els === undefined || els.root === null || space === null || space === undefined) return;
+      const looks = spaceLooks[i];
+      if (els === undefined || els.root === null || space === null || space === undefined || looks === null) return;
       const st = states[i];
       /*
        * Durch das Tor gesehen — erst, wenn die Szene mit dem Tor ganz da ist (sonst schiene
@@ -569,9 +580,7 @@ export function PresentationView({
       els.root.style.opacity = String(peek ? peekIn : st.ground);
       /* Durch das Tor gesehen: unter der Szene mit dem Tor (deren Ebene 10·i). */
       if (peek) els.root.style.zIndex = String(10 * i - 2);
-      const gate = gateOf(space);
-      const gateBox = gate === null ? null : gateInBox(gate, boxFor(gate, tall), aspects.get(gate.image) ?? null, size);
-      const focus = focusFor(space, tall, gateBox);
+      const { gate, gateBox, focus, crops } = looks;
       /*
        * 2026-11-29 — DER KOMMENDE RAUM WÄCHST ALS GANZES (ohne Tor): alle Ebenen
        * zusammen um den Fluchtpunkt, nie kleiner als 1 (der Schirm bleibt gedeckt),
@@ -587,7 +596,7 @@ export function PresentationView({
         if (node === null || node === undefined) return;
         const at = planeAt(plane, cz[i], focus, tall, ratio, plane.cover ? null : aspects.get(plane.image) ?? null);
         node.style.visibility = at.visible ? 'visible' : 'hidden';
-        node.style.objectPosition = boxFor(plane, tall).crop;
+        node.style.objectPosition = crops[n];
         if (!at.visible) return;
         node.style.left = `${at.x}%`;
         node.style.top = `${at.y}%`;
@@ -647,7 +656,7 @@ export function PresentationView({
             dx += st.x + (place.x - 50) * (st.scale - 1);
             dy += st.y + (place.y - 50) * (st.scale - 1) + (size.h > 0 ? (st.lift / size.h) * 100 : 0);
             scale *= st.scale;
-            look = [st.dim > 0 ? `brightness(${1 - st.dim})` : '', st.blur > 0.01 ? `blur(${st.blur.toFixed(2)}px)` : ''].filter((f) => f !== '').join(' ');
+            look = dimBlurFilter(st);
           }
         }
       } else {
@@ -733,7 +742,7 @@ export function PresentationView({
      */
     if (shared) {
       const at = zones.reduce((n, zone, k) => (k === 0 ? n : n + enteredOf(zone, s)), 0);
-      const seen = backdropAt(scenes.map((sc) => sc.layers.length > 0 || sc.colors?.ground != null), at);
+      const seen = backdropAt(ownGround, at);
       backdropEls.current.forEach((el, i) => {
         if (el === null || el === undefined) return;
         const one = seen.find((v) => v.index === i);
@@ -850,21 +859,13 @@ export function PresentationView({
     return resolveTarget(show, passed.target);
   };
 
-  /** Ein Abzweig mit dem Przebieg: was hinter einem liegt, bleibt; ab hier der neue Weg durch die Tore. */
-  const branchStory = (now: readonly string[], active: number, key: string): { route: readonly string[]; index: number } => {
-    const behind = now.indexOf(key);
-    if (behind >= 0 && behind <= active) return { route: now, index: behind };
-    const kept = now.slice(0, active + 1);
-    const next = [...kept, ...chainOf(key, new Set(kept), kept.length)];
-    return next.length === kept.length ? { route: now, index: Math.max(0, active) } : { route: next, index: kept.length };
-  };
-
   const follow = (said: Target, from: number) => {
     const target = passGates(said);
     if (target.kind === 'link') { openLink(target.link.href); return; }
     if (target.kind !== 'scene') return;
     const now = routeRef.current;
-    const made = storyOn ? branchStory(now, from, target.key) : branch(show, now, from, target.key);
+    /* Ein Abzweig mit dem Przebieg: was hinter einem liegt, bleibt; ab hier der neue Weg durch die Tore. */
+    const made = branch(show, now, from, target.key, storyOn ? chainOf : undefined);
     if (made.route === now) {
       /* 2026-10-22 — schon an dieser Stelle (noch nicht weg, schon zurück; ein Knopf zur eigenen Szene): eine neue Ankunft. */
       if (made.index === activeRef.current) arrive(markRef.current);
@@ -1099,7 +1100,11 @@ export function PresentationView({
     ...(mode === 'box' && boxAspect !== null ? { aspectRatio: String(boxAspect), height: 'auto' } : {})
   } as CSSProperties;
 
-  const sceneVars = (sc: Scene): CSSProperties => {
+  /*
+   * Die Farben jeder Szene — auf ihr selbst, ihrem Grund und für die Wandernden in ihrer Ebene.
+   * Einmal je Szenen und hell/dunkel: das Malen setzt sie einem Wandernden nur neu, wenn sich diese Liste ändert.
+   */
+  const planes = useMemo(() => scenes.map((sc): Record<string, string> => {
     const c = sc.colors;
     const out: Record<string, string> = {};
     if (c !== null) {
@@ -1114,10 +1119,9 @@ export function PresentationView({
         out['--pz-paper'] = g;
       }
     }
-    return out as CSSProperties;
-  };
-  /* Die Farben jeder Szene — für die Wandernden in ihrer Ebene. */
-  const planes = scenes.map((sc) => sceneVars(sc) as Record<string, string>);
+    return out;
+  }), [scenes, dark]);
+  const sceneVars = (i: number): CSSProperties => planes[i] as CSSProperties;
 
   /*
    * 2026-11-28 — EIN RAUM: die Ebenen von fern nach nah; was hinter dem Tor
@@ -1212,8 +1216,9 @@ export function PresentationView({
     );
   };
 
+  /* Der Grund einer Schicht — 0107: auch Schein und Ecken; Dunst, Nici und Fale liegen darin (`LayerArt`). */
   const layerView = (layer: Layer, n: number, extra = '') => (
-    <div key={n} className={`pz-layer is-${layer.kind}${extra}`} style={layerStyle(layer)} aria-hidden="true">
+    <div key={n} className={`pz-layer is-${layer.kind}${extra}`} style={layerBackground(layer)} aria-hidden="true">
       <LayerArt layer={layer} />
       {layer.kind === 'bigtext' && (
         <div className="pz-bigtext" style={{ opacity: layer.opacity }}>
@@ -1294,7 +1299,7 @@ export function PresentationView({
             {shared && (
               <div className="pz-backdrop" aria-hidden="true">
                 {scenes.map((sc, i) => (
-                  <div key={sc.key} className="pz-backdrop-scene" ref={(el) => { backdropEls.current[i] = el; }} style={{ ...sceneVars(sc), visibility: 'hidden' }}>
+                  <div key={sc.key} className="pz-backdrop-scene" ref={(el) => { backdropEls.current[i] = el; }} style={{ ...sceneVars(i), visibility: 'hidden' }}>
                     <div className="pz-ground" />
                     {sc.layers.map((layer, n) => layerView(layer, n))}
                   </div>
@@ -1315,7 +1320,7 @@ export function PresentationView({
                     className="pz-back"
                     ref={(el) => { backEls.current[i] = el; }}
                     aria-hidden="true"
-                    style={{ ...sceneVars(sc), visibility: 'hidden' }}
+                    style={{ ...sceneVars(i), visibility: 'hidden' }}
                   >
                     <div className="pz-ground" />
                     {sc.layers.map((layer, n) => layerView(layer, n))}
@@ -1328,7 +1333,7 @@ export function PresentationView({
                   id={`scena-${anchorOf(sc.label) || i + 1}`}
                   aria-label={sc.label || undefined}
                   data-change={sc.change}
-                  style={{ ...sceneVars(sc), visibility: 'hidden' }}
+                  style={{ ...sceneVars(i), visibility: 'hidden' }}
                 >
                   <SlidePhase.Provider value={phaseOf(i)}>
                   <ShowClock.Provider value={clocks[i] ?? null}>
@@ -1437,4 +1442,3 @@ export function PresentationView({
   );
 }
 
-export default PresentationView;

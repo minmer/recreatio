@@ -7,16 +7,28 @@
 .cl-bar-title:hover { text-decoration: underline; }
 .cl-me { display: inline-flex; align-items: center; gap: var(--wk-space-1); }
 .cl-me-name { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 30rem) { .cl-me-name { display: none; } }
+@media (max-width: 30rem) {
+  .cl-me-name { display: none; }
+}
 .cl-main { box-sizing: border-box; width: min(100%, calc(var(--wk-content) + 4rem)); margin: 0 auto; padding: var(--wk-space-5) var(--wk-space-4) var(--wk-space-8); display: grid; gap: var(--wk-space-4); align-content: start; min-width: 0; }
 
 /* -- Beitreten ---------------------------------------------------------------------------------------------------- */
 .cl-page { display: grid; gap: var(--wk-space-4); }
 .cl-ways { display: grid; gap: var(--wk-space-3); }
 .cl-way {
-  display: flex; align-items: center; gap: var(--wk-space-3); width: 100%; box-sizing: border-box;
-  padding: var(--wk-space-4); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-lg); background: var(--wk-surface);
-  color: var(--wk-ink); text-align: left; font: inherit; cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--wk-space-3);
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--wk-space-4);
+  border: 1px solid var(--wk-line);
+  border-radius: var(--wk-radius-lg);
+  background: var(--wk-surface);
+  color: var(--wk-ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
 }
 .cl-way:hover { border-color: var(--wk-line-strong); background: var(--wk-sunk); }
 .cl-way:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--wk-ring); }
@@ -37,7 +49,9 @@
 .cl-consent input { margin-top: 0.2rem; }
 .cl-busy { display: flex; align-items: center; gap: var(--wk-space-2); margin: 0; color: var(--wk-ink-2); }
 .cl-spin { flex: none; width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--wk-line); border-top-color: var(--wk-accent); animation: cl-spin 900ms linear infinite; }
-@keyframes cl-spin { to { transform: rotate(360deg); } }
+@keyframes cl-spin {
+  to { transform: rotate(360deg); }
+}
 :root[data-motion='off'] .cl-spin { animation: none; }
 .cl-note { margin: 0; color: var(--wk-ink-2); font-size: var(--wk-text-sm); }
 .cl-keep { display: grid; gap: var(--wk-space-3); padding: var(--wk-space-4); border: 2px solid var(--wk-warn); border-radius: var(--wk-radius-lg); background: var(--wk-surface); }
@@ -50,13 +64,23 @@
 /* 2026-11-25 — als wer man lernt (der Schüler des eigenen Links). */
 .cl-as { flex-basis: 100%; margin: 0; display: flex; flex-wrap: wrap; gap: var(--wk-space-2); align-items: baseline; color: var(--wk-ink-2, inherit); }
 .cl-live {
-  display: flex; align-items: center; gap: var(--wk-space-3); flex-wrap: wrap; padding: var(--wk-space-3) var(--wk-space-4);
-  border-radius: var(--wk-radius-lg); background: var(--wk-accent); color: var(--wk-on-accent, #fff); text-decoration: none; font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: var(--wk-space-3);
+  flex-wrap: wrap;
+  padding: var(--wk-space-3) var(--wk-space-4);
+  border-radius: var(--wk-radius-lg);
+  background: var(--wk-accent);
+  color: var(--wk-on-accent, #fff);
+  text-decoration: none;
+  font-weight: 600;
 }
 .cl-live:hover { filter: brightness(1.05); }
 .cl-live strong { font-size: var(--wk-text-md); }
 .cl-live-dot { flex: none; width: 0.75rem; height: 0.75rem; border-radius: 50%; background: currentColor; animation: cl-pulse 1.4s ease-in-out infinite; }
-@keyframes cl-pulse { 50% { opacity: 0.35; } }
+@keyframes cl-pulse {
+  50% { opacity: 0.35; }
+}
 :root[data-motion='off'] .cl-live-dot { animation: none; }
 
 /* -- Die Startseite eines Schülers -------------------------------------------------------------------------------- */
@@ -67,14 +91,18 @@
 .cl-home-class:hover { background: var(--wk-sunk); }
 .cl-due { flex: none; padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--wk-sunk); color: var(--wk-ink); font-size: var(--wk-text-sm); font-weight: 700; }
 .cl-go { flex: none; pointer-events: none; }
-@media (max-width: 30rem) { .cl-go { display: none; } }
+@media (max-width: 30rem) {
+  .cl-go { display: none; }
+}
 
 /* -- Klasy der Lehrerin ------------------------------------------------------------------------------------------- */
 .cl-tab { display: grid; gap: var(--wk-space-4); }
 .cl-new { display: grid; gap: var(--wk-space-2); grid-template-columns: minmax(0, 1fr) auto; align-items: end; padding: var(--wk-space-4); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-lg); background: var(--wk-surface); }
 .cl-new > .wk-field { margin: 0; }
 .cl-new > .cl-busy, .cl-new > .wk-error { grid-column: 1 / -1; }
-@media (max-width: 30rem) { .cl-new { grid-template-columns: 1fr; } }
+@media (max-width: 30rem) {
+  .cl-new { grid-template-columns: 1fr; }
+}
 .cl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-3); }
 .cl-card { display: grid; gap: var(--wk-space-3); padding: var(--wk-space-4); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-lg); background: var(--wk-surface); }
 .cl-card-head { display: flex; align-items: center; gap: var(--wk-space-3); }
@@ -85,9 +113,18 @@
 
 /* Der QR-Code für den Beamer: das ganze Fenster, hell, gross. */
 .cl-qr-screen {
-  position: fixed; inset: 0; z-index: var(--wk-z-dialog); box-sizing: border-box; overflow: auto;
-  display: grid; justify-items: center; align-content: start; gap: var(--wk-space-3);
-  padding: var(--wk-space-4) var(--wk-space-4) var(--wk-space-6); background: #fff; color: #111;
+  position: fixed;
+  inset: 0;
+  z-index: var(--wk-z-dialog);
+  box-sizing: border-box;
+  overflow: auto;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--wk-space-3);
+  padding: var(--wk-space-4) var(--wk-space-4) var(--wk-space-6);
+  background: #fff;
+  color: #111;
 }
 .cl-qr-screen:focus { outline: none; }
 .cl-qr-top { justify-self: stretch; display: flex; justify-content: flex-end; gap: var(--wk-space-2); }
@@ -99,18 +136,6 @@
 .cl-qr-foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--wk-space-3); color: #444; }
 .cl-qr-screen .wk-btn-line { background: #fff; color: #111; border-color: #999; }
 .cl-learn-links { display: flex; align-items: center; gap: var(--wk-space-3); flex-wrap: wrap; }
-
-/* 2026-11-24 — die Teilwelt einer Klasse (SubWorldEditor.tsx). */
-.cl-sw { display: grid; gap: var(--wk-space-3); }
-.cl-sw-choice { display: flex; flex-wrap: wrap; gap: var(--wk-space-4); }
-.cl-sw-count { margin: 0; }
-.cl-sw-set { display: grid; gap: var(--wk-space-2); min-width: 0; margin: 0; padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); }
-.cl-sw-tags { list-style: none; margin: 0; padding: 0; }
-.cl-sw-tags .cl-sw-tags { padding-left: var(--wk-space-4); }
-.cl-sw-search { max-width: 24rem; }
-.cl-sw-group { display: grid; gap: var(--wk-space-1); }
-.cl-sw-grouphead { margin: var(--wk-space-2) 0 0; color: var(--wk-muted); font-size: var(--wk-text-sm); font-weight: 600; }
-.cl-sw-towers { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0 var(--wk-space-3); }
 
 /* -- 2026-11-24: die Konsole der Lehrerin (TeacherConsole.tsx) ----------------------------------------------------- */
 .cl-card.is-open { border-color: var(--wk-line-strong); }

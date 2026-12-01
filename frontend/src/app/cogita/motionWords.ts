@@ -28,13 +28,9 @@ export function motionWords(lang: Lang) {
     /* Das Ende eines Laufs */
     summaryTitle: t('cogitaLearn.motion.summaryTitle'),
     cardsDone: (n: number) => t('cogitaLearn.count.cards', { count: n }),
-    rightOf: (k: number, n: number) => t('cogitaLearn.motion.rightOf', { k, n }),
     pointsEarned: t('cogitaLearn.motion.pointsEarned'),
-    topicsLearned: (n: number) => t('cogitaLearn.motion.topicsLearned', { n }),
-    reviewsDone: (n: number) => t('cogitaLearn.motion.reviewsDone', { n }),
     goalToday: (k: number, n: number) => t('cogitaLearn.motion.goalToday', { k, n }),
     backToMap: t('cogitaLearn.motion.backToMap'),
-    labelCards: t('cogitaLearn.motion.labelCards'),
     labelRight: t('cogitaLearn.motion.labelRight'),
     labelTopics: t('cogitaLearn.motion.labelTopics'),
     labelReviews: t('cogitaLearn.motion.labelReviews'),

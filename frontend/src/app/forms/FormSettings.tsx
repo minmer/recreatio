@@ -200,52 +200,47 @@ export function NeedsPanel({ module, who, config, answersTo, areas, busy, onAct,
     drafts[need.id] ?? (active === undefined ? choiceOf(need, undefined) : choiceOfOn(active));
   const forget = (needId: string) => setDrafts((was) => Object.fromEntries(Object.entries(was).filter(([id]) => id !== needId)));
 
-  const turnOn = (need: FormNeed) => void onAct(t('forms.settings.turningOn', { need: need.label }), async () => {
+  /* Das Gemeinsame der drei Wege: Meldung leeren, arbeiten, danach den Zwischenstand wegnehmen. */
+  const work = (what: string, todo: () => Promise<void>) => void onAct(what, async () => {
     try {
       setSaid(null);
-      const done = await applyNeed(who, module, need, choiceFor(need, undefined), target === '' ? null : target, config, setStage);
-      onConfig(done.config);
-      forget(need.id);
-      setSaid([
-        done.reused > 0 ? t('forms.settings.onDoneReused', { need: need.label, added: done.added, reused: done.reused }) : t('forms.settings.onDone', { need: need.label, added: done.added }),
-        ...done.warnings
-      ].join(' '));
+      await todo();
     } finally {
       setStage(null);
     }
   });
 
-  const reshape = (need: FormNeed, choice: NeedChoice) => void onAct(t('forms.settings.reshaping', { need: need.label }), async () => {
-    try {
-      setSaid(null);
-      const done = await reshapeNeed(who, module, need.id, choice, target === '' ? null : target, config, setStage);
-      onConfig(done.config);
-      forget(need.id);
-      setSaid([
-        t('forms.settings.reshaped', { need: need.label, added: done.added })
-          + (done.removed > 0 ? t('forms.settings.removedPart', { count: done.removed }) : '')
-          + (done.kept > 0 ? t('forms.settings.keptPart', { count: done.kept }) : '') + '.',
-        ...done.warnings
-      ].join(' '));
-    } finally {
-      setStage(null);
-    }
+  const turnOn = (need: FormNeed) => work(t('forms.settings.turningOn', { need: need.label }), async () => {
+    const done = await applyNeed(who, module, need, choiceFor(need, undefined), target === '' ? null : target, config, setStage);
+    onConfig(done.config);
+    forget(need.id);
+    setSaid([
+      done.reused > 0 ? t('forms.settings.onDoneReused', { need: need.label, added: done.added, reused: done.reused }) : t('forms.settings.onDone', { need: need.label, added: done.added }),
+      ...done.warnings
+    ].join(' '));
   });
 
-  const turnOff = (need: FormNeed) => void onAct(t('forms.settings.turningOff', { need: need.label }), async () => {
-    try {
-      setSaid(null);
-      setLeaving(null);
-      const done = await dropNeed(who, module, need.id, config, setStage);
-      onConfig(done.config);
-      setSaid([
-        t('forms.settings.offDone', { need: need.label, removed: done.removed })
-          + (done.kept > 0 ? t('forms.settings.keptPart', { count: done.kept }) : '') + '.',
-        ...done.warnings
-      ].join(' '));
-    } finally {
-      setStage(null);
-    }
+  const reshape = (need: FormNeed, choice: NeedChoice) => work(t('forms.settings.reshaping', { need: need.label }), async () => {
+    const done = await reshapeNeed(who, module, need.id, choice, target === '' ? null : target, config, setStage);
+    onConfig(done.config);
+    forget(need.id);
+    setSaid([
+      t('forms.settings.reshaped', { need: need.label, added: done.added })
+        + (done.removed > 0 ? t('forms.settings.removedPart', { count: done.removed }) : '')
+        + (done.kept > 0 ? t('forms.settings.keptPart', { count: done.kept }) : '') + '.',
+      ...done.warnings
+    ].join(' '));
+  });
+
+  const turnOff = (need: FormNeed) => work(t('forms.settings.turningOff', { need: need.label }), async () => {
+    setLeaving(null);
+    const done = await dropNeed(who, module, need.id, config, setStage);
+    onConfig(done.config);
+    setSaid([
+      t('forms.settings.offDone', { need: need.label, removed: done.removed })
+        + (done.kept > 0 ? t('forms.settings.keptPart', { count: done.kept }) : '') + '.',
+      ...done.warnings
+    ].join(' '));
   });
 
   return (
@@ -482,7 +477,7 @@ export function ExtensionOf({ row, busy, onRepeat }: { row: ModuleRow; busy: boo
       <p>
         <strong>{t('forms.settings.isExt')}</strong>{' '}
         <a className="wk-link" href={formPath(row.extendsId ?? '')}>{t('forms.settings.openMain')}</a>.
-        {' '}{rich(t('forms.settings.fills', { who: row.audience === 'public' ? AUDIENCE_LABEL.public : AUDIENCE_LABEL[row.audience] }), { b: (s, k) => <strong key={k}>{s}</strong> })}
+        {' '}{rich(t('forms.settings.fills', { who: AUDIENCE_LABEL[row.audience] }), { b: (s, k) => <strong key={k}>{s}</strong> })}
       </p>
       <label className="wk-inline">
         <span>{t('forms.settings.repeats')}</span>

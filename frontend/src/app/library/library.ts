@@ -81,7 +81,7 @@ export const openedLibraryKind = (libraryId: string): LibraryKind | undefined =>
  * steht. Die Bibliothek (Quellen) unter `library`, das Skryptorium (Texte)
  * unter `scriptorium`; eine Baza wiedzy hat ihre eigenen Wege in Nauka.
  */
-export type PartView = 'library' | 'scriptorium';
+type PartView = 'library' | 'scriptorium';
 export const partOf = (row: { readonly kind?: string | null }): PartView => (libraryKindOf(row) === 'writing' ? 'scriptorium' : 'library');
 
 /** Eine Adresse in einem Behälter, nach seiner Art (wie er geöffnet wurde) — Bibliothek oder Skryptorium. */
@@ -331,16 +331,6 @@ export const libraryWhere = (ids: readonly string[]): Promise<{ found: readonly 
 /** Der offengelegte Schlüssel einer bestimmten Epoche (`/area/{id}/key?epoch=`). */
 export const loadPublicKeyAt = (areaId: string, epoch: number): Promise<{ areaId: string; epoch: number; key: string }> =>
   call(`/area/${encodeURIComponent(areaId)}/key?epoch=${epoch}`);
-
-/** Den Namen einer offenen Bibliothek lesen. */
-export async function openLibraryName(key: Uint8Array | undefined, libraryId: string, nameSealed: string): Promise<string> {
-  if (key === undefined) return 'Biblioteka';
-  try {
-    return await openText(key, nameAad(libraryId), fromBase64Url(nameSealed));
-  } catch {
-    return 'Biblioteka';
-  }
-}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (value: string): boolean => UUID.test(value);

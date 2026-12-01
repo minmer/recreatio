@@ -42,7 +42,7 @@ public static partial class Chat
     {
         if (!Guid.TryParse(body.ByRoleId, out var byRole))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
             return;
         }
 
@@ -278,6 +278,23 @@ public static partial class Chat
 
     public sealed record IdentityRequest(string WrapPublicKey, string SignPublicKey, string PrivateSealed);
 
+    /// <summary>Die drei Teile einer Identität aus base64url — oder <c>false</c>, wenn einer nicht lesbar ist.</summary>
+    private static bool TryDecodeIdentity(IdentityRequest body, out byte[] wrap, out byte[] sign, out byte[] sealedPrivate)
+    {
+        try
+        {
+            wrap = Base64Url.Decode(body.WrapPublicKey ?? string.Empty);
+            sign = Base64Url.Decode(body.SignPublicKey ?? string.Empty);
+            sealedPrivate = Base64Url.Decode(body.PrivateSealed ?? string.Empty);
+            return true;
+        }
+        catch (FormatException)
+        {
+            wrap = sign = sealedPrivate = [];
+            return false;
+        }
+    }
+
     /// <summary>Ist das ein oeffentlicher P-256-Schluessel — zum Empfangen oder zum Pruefen?</summary>
     private static bool IsP256(byte[] spki, bool forSigning)
     {
@@ -308,14 +325,7 @@ public static partial class Chat
     /// </summary>
     private static async Task SeatIdentityAsync(HttpContext ctx, Db db, string token, IdentityRequest body)
     {
-        byte[] wrap, sign, sealedPrivate;
-        try
-        {
-            wrap = Base64Url.Decode(body.WrapPublicKey ?? string.Empty);
-            sign = Base64Url.Decode(body.SignPublicKey ?? string.Empty);
-            sealedPrivate = Base64Url.Decode(body.PrivateSealed ?? string.Empty);
-        }
-        catch (FormatException)
+        if (!TryDecodeIdentity(body, out var wrap, out var sign, out var sealedPrivate))
         {
             await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny klucz.");
             return;
@@ -374,14 +384,7 @@ public static partial class Chat
     /// </summary>
     private static async Task SeatIdentityResealAsync(HttpContext ctx, Db db, string token, IdentityRequest body)
     {
-        byte[] wrap, sign, sealedPrivate;
-        try
-        {
-            wrap = Base64Url.Decode(body.WrapPublicKey ?? string.Empty);
-            sign = Base64Url.Decode(body.SignPublicKey ?? string.Empty);
-            sealedPrivate = Base64Url.Decode(body.PrivateSealed ?? string.Empty);
-        }
-        catch (FormatException)
+        if (!TryDecodeIdentity(body, out var wrap, out var sign, out var sealedPrivate))
         {
             await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny klucz.");
             return;

@@ -81,7 +81,7 @@ export function usePhase(ref: RefObject<Element | null>): Phase {
  * `replay` — ausserhalb der Slajdy: ob ein Auftritt beim erneuten Hereinrollen
  * noch einmal spielt (auf einer Seite: nein — das wäre bei jedem Rollen ein Zappeln).
  */
-export function useMotion(ref: RefObject<HTMLElement | null>, use: MotionUse, phase: Phase, replay: boolean): void {
+function useMotion(ref: RefObject<HTMLElement | null>, use: MotionUse, phase: Phase, replay: boolean): void {
   const reduced = useReducedMotion();
   const anim = useRef<Animation | null>(null);
   const played = useRef(false);
@@ -198,4 +198,3 @@ export function MotionBox({ motions, className, style, children, bare = false }:
   return <div ref={probe} className="wk-motion-root">{inner}</div>;
 }
 
-export default MotionBox;

@@ -18,12 +18,13 @@
  * Rein; geprüft in `scripts/app-wm-model-check.mjs`.
  */
 
+import { isObject, trimmed as str } from '../../core/jsonKit';
 import { exitsOf, type Flow } from '../flow';
 import { isRemedialExit, remedialSteps } from '../adaptive';
 import { countedGraph, type PlayMode } from '../modes';
 import { readCondition, usesSession } from '../logic';
 import { readTicketCondition, unknownTypes } from './wmConditions';
-import { byCode, shownEntries } from './wmGraph';
+import { byCode, shownEntries, strings } from './wmGraph';
 import { HOME, isJunction, type DetourLoop, type GateLink, type Junction, type Line, type LineBranch, type Lines, type Section, type SectionKind, type Station, type TicketPart, type WmCondition, type WmIssue, type World } from './wmTypes';
 
 /** Der Anfang einer Linie, bevor feststeht, woher sie kommt (R3, R4). */
@@ -31,10 +32,6 @@ const START = '~start';
 const SINK = '~sink';
 const SEP = '>';
 const MAX_INLINE = 4;
-
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
-const strings = (v: unknown): string[] => (Array.isArray(v) ? v.map(str).filter((x) => x !== '') : str(v) === '' ? [] : [str(v)]);
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Ein Schritt im aufgeklappten Graphen: eingebettete Abschnitte (`subflow`, `each`) stehen als `<schritt>>…` darin. */
 interface XNode {
@@ -163,7 +160,13 @@ function dagOf(g: XGraph): Dag {
   const order = post.slice().reverse();
   const index = new Map(order.map((id, i) => [id, i] as const));
   index.set(SINK, order.length);
-  const next = (id: string) => raw(id).filter((o) => !back.has(`${id}${SEP}${o.out}`) && index.has(o.to));
+  /* Je Schritt einmal gerechnet (die Wege, das Tor und die Gabeln fragen dieselben Schritte oft). */
+  const nextOf = new Map<string, readonly { out: string; to: string }[]>();
+  const next = (id: string): readonly { out: string; to: string }[] => {
+    let l = nextOf.get(id);
+    if (l === undefined) { l = raw(id).filter((o) => !back.has(`${id}${SEP}${o.out}`) && index.has(o.to)); nextOf.set(id, l); }
+    return l;
+  };
   /* Der nächste Schritt, an dem alle Wege wieder zusammenkommen (Nachdominator), rückwärts in der Reihenfolge. */
   const ipdom = new Map<string, string>([[SINK, SINK]]);
   const meet = (a0: string, b0: string): string => {
@@ -502,7 +505,7 @@ function walkLine(flow: Flow, world: World, resolve: Resolve, placeOfShown: (id:
     const moving = live.filter((e) => e.stop !== stop);
     if (moving.length === 0) { for (const e of live) { resume(e); addTo(e, id, slide, asks, taught); } return ends; }
     /* Ein neuer Halt. Mehrere offene Enden mit demselben Halt werden zuerst eins; sonst bekommt jedes seinen letzten Abschnitt. */
-    const target = stop!;
+    const target = stop;
     const staying = live.filter((e) => e.stop === target);
     const created: Build[] = [];
     const seenAll: Set<string>[] = [];
@@ -1073,13 +1076,5 @@ export function stepOwner(lines: Lines, line: string, step: string): { flow: str
   const flow = lines.stepFlow.get(step) ?? line;
   const at = step.lastIndexOf(SEP);
   return { flow, step: at < 0 ? step : step.slice(at + 1) };
-}
-
-/** Nur für Prüfungen: der aufgeklappte Graph mit seiner Reihenfolge (`expand` + Rückkanten + Nachdominatoren). */
-export function inspectFlow(flow: Flow, flows: readonly Flow[]): { order: readonly string[]; back: readonly string[]; ipdom: Readonly<Record<string, string>> } {
-  const byId = new Map(flows.map((f) => [f.id, f] as const));
-  const g = expand(flow, (r) => byId.get(r));
-  const d = dagOf(g);
-  return { order: d.order, back: [...d.back], ipdom: Object.fromEntries(d.ipdom) };
 }
 

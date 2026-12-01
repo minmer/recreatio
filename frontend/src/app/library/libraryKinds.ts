@@ -30,6 +30,7 @@ import { blockMarkups, blockRefs, blocksOf, blocksTitle, statementBlocks } from 
 import { mapRefTokens } from './libraryMarkup';
 import { TEXT_SCHEMES, workLocatorKey } from './locations';
 import { t, texts } from '../core/i18n';
+import { isObject } from '../core/jsonKit';
 
 export type EntryData = Record<string, unknown>;
 
@@ -218,7 +219,7 @@ const PERSON: LibKind = {
 /* -- Werke (Quellen) --------------------------------------------------------------------- */
 
 /** Die Überschriften der Rodzaje in der Auswahl (2026-10-26) — 2026-11-09 als Schlüssel; gezeichnet übersetzt (`LibraryFields.tsx`). */
-export const TEXT_GROUP = 'libraryKinds.group.texts';
+const TEXT_GROUP = 'libraryKinds.group.texts';
 export const MUSIC_GROUP = 'libraryKinds.group.music';
 
 export const WORK_TYPES = [
@@ -293,7 +294,7 @@ const TRACK_ITEM: readonly LibField[] = [
   { key: 'file', label: 'libraryKinds.trackItem.file.label', type: 'media', says: 'libraryKinds.trackItem.file.says' }
 ];
 
-export const BINDINGS = [
+const BINDINGS = [
   { value: 'soft', label: 'libraryKinds.bindings.soft' },
   { value: 'soft-flaps', label: 'libraryKinds.bindings.softFlaps' },
   { value: 'hard', label: 'libraryKinds.bindings.hard' },
@@ -664,7 +665,7 @@ const DELIVERY: LibKind = {
   }
 };
 
-export const PROJECT_TYPES = [
+const PROJECT_TYPES = [
   { value: 'book', label: 'libraryKinds.projectTypes.book' },
   { value: 'series', label: 'libraryKinds.projectTypes.series' },
   { value: 'collection', label: 'libraryKinds.projectTypes.collection' },
@@ -674,7 +675,7 @@ export const PROJECT_TYPES = [
   { value: 'other', label: 'libraryKinds.projectTypes.other' }
 ] as const;
 
-export const PROJECT_STATUS = [
+const PROJECT_STATUS = [
   { value: 'planned', label: 'libraryKinds.projectStatus.planned' },
   { value: 'writing', label: 'libraryKinds.projectStatus.writing' },
   { value: 'editing', label: 'libraryKinds.projectStatus.editing' },
@@ -745,7 +746,7 @@ export const MARK_ROLES = [
   { value: 'recall', label: 'libraryKinds.markRoles.recall' }
 ] as const;
 
-export const RULE_WEIGHTS = [
+const RULE_WEIGHTS = [
   { value: 'must', label: 'libraryKinds.ruleWeights.must' },
   { value: 'should', label: 'libraryKinds.ruleWeights.should' }
 ] as const;
@@ -818,7 +819,7 @@ export const REVIEW_STATES = [
   { value: 'remove', label: 'libraryKinds.reviewStates.remove' }
 ] as const;
 
-export const NOTE_AUTHORS = [
+const NOTE_AUTHORS = [
   { value: 'author', label: 'libraryKinds.noteAuthors.author' },
   { value: 'ai', label: 'libraryKinds.noteAuthors.ai' }
 ] as const;
@@ -1194,7 +1195,16 @@ export const shownText = (text: string, look: Lookup): string =>
     return look.byKey(entry.key)?.id === entry.id ? entry.key : token;
   });
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+/** `nowy/<Art>/work=<id>&…` — ein neuer Eintrag mit schon gewählten Feldern (Bibliothek und Skriptorium). */
+export function presetFrom(part: string | undefined): Record<string, unknown> {
+  if (part === undefined) return {};
+  const out: Record<string, unknown> = {};
+  for (const pair of part.split('&')) {
+    const [k, v] = pair.split('=');
+    if (k !== undefined && v !== undefined && /^[a-z]+$/i.test(k)) out[k] = decodeURIComponent(v);
+  }
+  return out;
+}
 
 /**
  * Jeder Zapis eines Eintrags durch `fn`: die Felder, die Unterfelder (die
@@ -1217,7 +1227,7 @@ export function mapMarkups(kind: string, data: EntryData, fn: (text: string) => 
       if (subs.length === 0) continue;
       let changed = false;
       const items = value.map((raw) => {
-        if (!isRecord(raw)) return raw;
+        if (!isObject(raw)) return raw;
         let item = raw;
         for (const sub of subs) {
           const text = item[sub.key];
@@ -1232,12 +1242,12 @@ export function mapMarkups(kind: string, data: EntryData, fn: (text: string) => 
       let changed = false;
       const run = (raw: unknown): unknown => {
         if (typeof raw === 'string') { const next = fn(raw); if (next !== raw) changed = true; return next; }
-        if (isRecord(raw) && typeof raw.text === 'string') { const next = fn(raw.text); if (next !== raw.text) { changed = true; return { ...raw, text: next }; } }
+        if (isObject(raw) && typeof raw.text === 'string') { const next = fn(raw.text); if (next !== raw.text) { changed = true; return { ...raw, text: next }; } }
         return raw;
       };
       const cell = (raw: unknown): unknown => (Array.isArray(raw) ? raw.map(run) : run(raw));
       const blocks = value.map((raw) => {
-        if (!isRecord(raw)) return raw;
+        if (!isObject(raw)) return raw;
         if (typeof raw.text === 'string' && raw.type === 'paragraph') { const next = fn(raw.text); if (next !== raw.text) { changed = true; return { ...raw, text: next }; } return raw; }
         if (Array.isArray(raw.items)) return { ...raw, items: raw.items.map(cell) };
         if (Array.isArray(raw.rows)) return { ...raw, rows: raw.rows.map((row) => (Array.isArray(row) ? row.map(cell) : cell(row))) };

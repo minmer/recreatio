@@ -144,7 +144,7 @@ export function Explore({ klass = null }: { klass?: ClassOf | null }) {
     }));
   const handle = (lib.settings() as { readonly handle?: string }).handle ?? null;
   const pick = (s: ExploreSelection) => { setSel(s); setMenuOpen(false); };
-  const problemCount = findings === null ? null : flatItems(model === null ? [] : streamOf(model, sel, show, null)).filter(hasProblem).length;
+  const problemCount = findings === null ? null : flatItems(streamOf(model, sel, show, null)).filter(hasProblem).length;
 
   let at = 0;
   let shown = 0;
@@ -371,7 +371,7 @@ function Item({ n, on, item, model, cards, findings, onFocus, prompt }: {
         <code className="cg-ex-ref" title={t('cogitaExplore.refSays')}>{model.ref(item.id)}</code>
         <span className="cg-ex-acts">
           <FeedbackButton lib={lib} target={{ kind: item.kind === 'slide' ? 'slide' : 'question', entity: item.id, label }} />
-          <button type="button" className="wk-link-btn" onClick={(e) => { e.stopPropagation(); void navigator.clipboard?.writeText(prompt()).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1500); }); }} data-explore-copy-one={item.id}>
+          <button type="button" className="wk-link-btn" onClick={(e) => { e.stopPropagation(); void navigator.clipboard?.writeText(prompt()).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1500); }, () => undefined); }} data-explore-copy-one={item.id}>
             {copied ? t('cogitaExplore.copied') : t('cogitaExplore.copyOne')}
           </button>
         </span>
@@ -450,7 +450,7 @@ function PromptPanel({ make, count }: { make: (note: string, all: boolean) => st
       <label className="wk-check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} data-explore-prompt-all="" /><span>{t('cogitaExplore.promptAll')}</span></label>
       <textarea className="cg-ex-prompt-text" rows={8} readOnly value={text} data-explore-prompt-text="" />
       <div className="wk-actions">
-        <button type="button" className="wk-btn" onClick={() => void navigator.clipboard?.writeText(text).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1500); })} data-explore-copy="">
+        <button type="button" className="wk-btn" onClick={() => void navigator.clipboard?.writeText(text).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1500); }, () => undefined)} data-explore-copy="">
           {copied ? t('cogitaExplore.copied') : t('cogitaExplore.copyAll')}
         </button>
       </div>

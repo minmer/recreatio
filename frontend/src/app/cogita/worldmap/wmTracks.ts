@@ -15,11 +15,13 @@
  * Rein (läuft im Worker).
  */
 
-export const MARGIN = 11;
+import { cellKey, closer } from './wmLayout';
+
+const MARGIN = 11;
 export const CELL = 7;
-export const NEAR = 22;
+const NEAR = 22;
 /** Abstand paralleler Linien auf einem Gleis. */
-export const LINE_GAP = 5;
+const LINE_GAP = 5;
 
 export interface Obstacle {
   readonly id: string;
@@ -40,7 +42,7 @@ export interface Track {
   readonly corners?: true;
 }
 
-export interface TrackResult {
+interface TrackResult {
   readonly tracks: readonly Track[];
   /** Paare ohne Weg. */
   readonly noRoute: readonly (readonly [string, string])[];
@@ -50,40 +52,116 @@ export interface TrackResult {
 
 /** Ein Gitter der Hindernisse für schnelle Abstandsfragen. */
 class ObstacleIndex {
-  private readonly cells = new Map<string, number[]>();
+  /*
+    Die Zellen im Rechteck der Hindernisse liegen in einem Feld (schnell); was ausserhalb liegt oder keine endliche Zelle hat,
+    in der Karte. Jede Zelle hält ihre Hindernisse in der Reihenfolge der Liste.
+  */
+  private readonly cells = new Map<number | string, number[]>();
+  private dense: (number[] | undefined)[] = [];
+  private gx0 = 0;
+  private gy0 = 0;
+  private dw = 0;
+  private dh = 0;
   readonly size: number;
   constructor(readonly list: readonly Obstacle[]) {
     let maxR = 0;
     for (const o of list) maxR = Math.max(maxR, o.r);
     this.size = Math.max(64, 2 * (maxR + MARGIN + NEAR));
+    let gx0 = Infinity, gy0 = Infinity, gx1 = -Infinity, gy1 = -Infinity;
+    for (const o of list) {
+      const gx = Math.floor(o.x / this.size), gy = Math.floor(o.y / this.size);
+      if (!Number.isFinite(gx) || !Number.isFinite(gy)) continue;
+      gx0 = Math.min(gx0, gx); gy0 = Math.min(gy0, gy); gx1 = Math.max(gx1, gx); gy1 = Math.max(gy1, gy);
+    }
+    if (gx0 <= gx1 && (gx1 - gx0 + 1) * (gy1 - gy0 + 1) <= 4_000_000) {
+      this.gx0 = gx0; this.gy0 = gy0; this.dw = gx1 - gx0 + 1; this.dh = gy1 - gy0 + 1;
+      this.dense = new Array<number[] | undefined>(this.dw * this.dh).fill(undefined);
+    }
     list.forEach((o, i) => {
-      const k = this.key(Math.floor(o.x / this.size), Math.floor(o.y / this.size));
+      const gx = Math.floor(o.x / this.size), gy = Math.floor(o.y / this.size);
+      if (this.inDense(gx, gy)) {
+        const k = (gy - this.gy0) * this.dw + (gx - this.gx0);
+        const l = this.dense[k];
+        if (l === undefined) this.dense[k] = [i]; else l.push(i);
+        return;
+      }
+      const k = cellKey(gx, gy);
       const l = this.cells.get(k);
       if (l === undefined) this.cells.set(k, [i]); else l.push(i);
     });
   }
-  private key(gx: number, gy: number): string { return `${gx},${gy}`; }
+  private inDense(gx: number, gy: number): boolean { return gx >= this.gx0 && gy >= this.gy0 && gx < this.gx0 + this.dw && gy < this.gy0 + this.dh; }
+  private cell(gx: number, gy: number): readonly number[] | undefined {
+    return this.inDense(gx, gy) ? this.dense[(gy - this.gy0) * this.dw + (gx - this.gx0)] : this.cells.get(cellKey(gx, gy));
+  }
   /** Die Hindernisse in der Nähe eines Punktes (im Umkreis `reach`). */
   near(x: number, y: number, reach: number, out: number[]): number[] {
     out.length = 0;
     const g = Math.ceil(reach / this.size);
     const gx = Math.floor(x / this.size), gy = Math.floor(y / this.size);
     for (let oy = -g; oy <= g; oy += 1) for (let ox = -g; ox <= g; ox += 1) {
-      const l = this.cells.get(this.key(gx + ox, gy + oy));
+      const l = this.cell(gx + ox, gy + oy);
       if (l !== undefined) for (const i of l) out.push(i);
     }
     return out;
   }
-}
-
-/** Liegt (x, y) frei von allen Hindernissen ausser `skip` (Abstand ≥ r + MARGIN − tol)? */
-function clearAt(ix: ObstacleIndex, x: number, y: number, skipA: number, skipB: number, tol: number, buf: number[]): boolean {
-  for (const i of ix.near(x, y, MARGIN + 80, buf)) {
-    if (i === skipA || i === skipB) continue;
-    const o = ix.list[i];
-    if (Math.hypot(x - o.x, y - o.y) < o.r + MARGIN - tol) return false;
+  /**
+   * Liegt (x, y) frei von allen Hindernissen in der Nähe (dieselben wie `near(x, y, MARGIN + 80)`) ausser `skipA`, `skipB`
+   * (Abstand ≥ r + MARGIN − tol)? Ohne Zwischenliste — die heisseste Frage der Gleise.
+   */
+  clear(x: number, y: number, skipA: number, skipB: number, tol: number): boolean {
+    const g = Math.ceil((MARGIN + 80) / this.size);
+    const gx = Math.floor(x / this.size), gy = Math.floor(y / this.size);
+    for (let oy = -g; oy <= g; oy += 1) for (let ox = -g; ox <= g; ox += 1) {
+      const l = this.cell(gx + ox, gy + oy);
+      if (l === undefined) continue;
+      for (const i of l) {
+        if (i === skipA || i === skipB) continue;
+        const o = this.list[i];
+        if (closer(x - o.x, y - o.y, o.r + MARGIN - tol)) return false;
+      }
+    }
+    return true;
   }
-  return true;
+  /**
+   * Dieselbe Frage wie `clear` für viele Punkte nacheinander (eine Linie entlang, dieselben `skip` und `tol`): die Hindernisse
+   * der Nachbarzellen werden je Zelle nur einmal gesammelt, ohne die, die keinen Punkt dieser Zelle erreichen können.
+   */
+  prober(skipA: number, skipB: number, tol: number): (x: number, y: number) => boolean {
+    const size = this.size;
+    const g = Math.ceil((MARGIN + 80) / size);
+    let cgx = NaN, cgy = NaN;
+    const cand: number[] = [];
+    return (x, y) => {
+      const gx = Math.floor(x / size), gy = Math.floor(y / size);
+      if (gx !== cgx || gy !== cgy) {
+        cgx = gx; cgy = gy;
+        cand.length = 0;
+        const finite = Number.isFinite(gx) && Number.isFinite(gy);
+        const bx0 = gx * size, bx1 = (gx + 1) * size, by0 = gy * size, by1 = (gy + 1) * size;
+        /* Spielraum für die Rundung der Zelle (ein Punkt der Zelle liegt höchstens so weit ausserhalb ihres Rechtecks). */
+        const eps = 1e-9 * (Math.abs(bx0) + Math.abs(by0) + size) + 1e-6;
+        for (let oy = -g; oy <= g; oy += 1) for (let ox = -g; ox <= g; ox += 1) {
+          const l = this.cell(gx + ox, gy + oy);
+          if (l === undefined) continue;
+          for (const i of l) {
+            if (i === skipA || i === skipB) continue;
+            const o = this.list[i];
+            if (finite) {
+              const dx = Math.max(bx0 - o.x, 0, o.x - bx1), dy = Math.max(by0 - o.y, 0, o.y - by1);
+              if (Math.sqrt(dx * dx + dy * dy) > o.r + MARGIN - tol + eps) continue;
+            }
+            cand.push(i);
+          }
+        }
+      }
+      for (const i of cand) {
+        const o = this.list[i];
+        if (closer(x - o.x, y - o.y, o.r + MARGIN - tol)) return false;
+      }
+      return true;
+    };
+  }
 }
 
 /** Ein binärer Haufen über Zahlen (Priorität, Zelle). */
@@ -129,11 +207,12 @@ class Heap {
 }
 
 /** Liegt die ganze Linie (alle 2 Einheiten abgetastet) frei — mindestens voller Radius + 8 von jeder anderen Säule? */
-function curveClear(ix: ObstacleIndex, pts: readonly number[], a: number, b: number, buf: number[], extra = 0): boolean {
+function curveClear(ix: ObstacleIndex, pts: readonly number[], a: number, b: number, extra = 0): boolean {
+  const isFree = ix.prober(a, b, 3 - extra);
   for (let k = 0; k < pts.length - 2; k += 2) {
     const dx = pts[k + 2] - pts[k], dy = pts[k + 3] - pts[k + 1];
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 2));
-    for (let s = 0; s <= n; s += 1) if (!clearAt(ix, pts[k] + (dx * s) / n, pts[k + 1] + (dy * s) / n, a, b, 3 - extra, buf)) return false;
+    for (let s = 0; s <= n; s += 1) if (!isFree(pts[k] + (dx * s) / n, pts[k + 1] + (dy * s) / n)) return false;
   }
   return true;
 }
@@ -174,12 +253,11 @@ function densify(w: readonly number[]): number[] {
  * Step 3 §2.1 — die halbe Breite eines Bündels (`lanes` Linien auf einem Gleis, LINE_GAP auseinander, dazu die Breite einer
  * Spur): um so viel weiter bleibt ein belebtes Gleis von fremden Säulen weg, damit auch die äusserste versetzte Spur frei ist.
  */
-export const bundleHalf = (lanes: number): number => (lanes <= 1 ? 0 : ((lanes - 1) / 2) * LINE_GAP + 1.5);
+const bundleHalf = (lanes: number): number => (lanes <= 1 ? 0 : ((lanes - 1) / 2) * LINE_GAP + 1.5);
 
 export function routeTracks(obstacles: readonly Obstacle[], pairs: readonly (readonly [string, string])[], lanesOf?: (a: string, b: string) => number): TrackResult {
   const ix = new ObstacleIndex(obstacles);
   const byId = new Map(obstacles.map((o, i) => [o.id, i] as const));
-  const buf: number[] = [];
   /* Das Gitter über der ganzen Welt. */
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const o of obstacles) { x0 = Math.min(x0, o.x - o.r); y0 = Math.min(y0, o.y - o.r); x1 = Math.max(x1, o.x + o.r); y1 = Math.max(y1, o.y + o.r); }
@@ -264,14 +342,15 @@ export function routeTracks(obstacles: readonly Obstacle[], pairs: readonly (rea
     for (const da of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.5, -1.5]) {
       const angle = base + da;
       const x = o.x + Math.cos(angle) * (o.r + MARGIN + 3), y = o.y + Math.sin(angle) * (o.r + MARGIN + 3);
-      if (clearAt(ix, x, y, a, other, 0, buf)) return { x, y, angle };
+      if (ix.clear(x, y, a, other, 0)) return { x, y, angle };
     }
     return { x: o.x + Math.cos(base) * (o.r + MARGIN + 3), y: o.y + Math.sin(base) * (o.r + MARGIN + 3), angle: base };
   };
   const sight = (ax: number, ay: number, bx: number, by: number, a: number, b: number, extra = 0): boolean => {
     const d = Math.hypot(bx - ax, by - ay);
     const n = Math.max(2, Math.ceil(d / 3));
-    for (let i = 0; i <= n; i += 1) { const t = i / n; if (!clearAt(ix, ax + (bx - ax) * t, ay + (by - ay) * t, a, b, 1 - extra, buf)) return false; }
+    const isFree = ix.prober(a, b, 1 - extra);
+    for (let i = 0; i <= n; i += 1) { const t = i / n; if (!isFree(ax + (bx - ax) * t, ay + (by - ay) * t)) return false; }
     return true;
   };
 
@@ -326,7 +405,7 @@ export function routeTracks(obstacles: readonly Obstacle[], pairs: readonly (rea
     }
     let pts = catmull(corners);
     /* Geprüft wie in der Pflichtprüfung: alle 2 Einheiten, mindestens voller Radius + 8 (MARGIN − 3). */
-    const ok = curveClear(ix, pts, a, b, buf, extra);
+    const ok = curveClear(ix, pts, a, b, extra);
     if (ok) smoothed += 1;
     else { pts = densify(corners); cornered += 1; }
     tracks.push({ a: A.id, b: B.id, points: [...rimA, ...pts, ...rimB], ...(ok ? {} : { corners: true as const }) });

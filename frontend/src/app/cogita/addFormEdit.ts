@@ -18,7 +18,7 @@
  */
 
 import {
-  entryConfig, groupsOf, isTypeable, pickConfig, planForm, refFields, typedValue,
+  entryConfig, groupsOf, isTypeable, norm, pickConfig, planForm, refFields, typedValue,
   type AddForm, type FormGroup, type PlanCtx, type PlannedEntry, type RowInput, type TopChoice
 } from './addForm';
 import type { GraphNode } from './graph';
@@ -27,7 +27,7 @@ import { t } from '../core/i18n';
 
 /* -- Vorhandenes als Zeilen ------------------------------------------------------------------ */
 
-export interface EditValue {
+interface EditValue {
   /** Der Eintrag — fehlt: ein neuer, erst getippt. */
   readonly id?: string;
   /** Je getipptem Feld der Text. */
@@ -42,16 +42,13 @@ export interface EditRow {
   readonly cells: Readonly<Record<string, readonly EditValue[]>>;
 }
 
-export interface EditShape {
+interface EditShape {
   readonly rows: readonly EditRow[];
   /** Der Knoten des verbindenden Eintrags. */
   readonly root: string | null;
   /** Warum nicht alles gezeigt wird. */
   readonly note?: string;
 }
-
-const norm = (v: unknown): string =>
-  typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : typeof v === 'number' || typeof v === 'boolean' ? String(v) : JSON.stringify(v);
 
 /** Der Wert eines Feldes als Text, wie man ihn tippt — der Weg zurück von `typedValue`. */
 export function textOf(field: FieldDef, entity: Entity): string {
@@ -71,7 +68,7 @@ export function textOf(field: FieldDef, entity: Entity): string {
  * der selbst in keinen anderen führt (die Übersetzung). `null`: das Formular
  * hat keinen — dann ist jede Zeile ein Eintrag der ersten Spalte.
  */
-export function rootOf(form: AddForm, look: Pick<Lookup, 'kind'>): string | null {
+function rootOf(form: AddForm, look: Pick<Lookup, 'kind'>): string | null {
   const typed = new Set(groupsOf(form, look).map((g) => g.node));
   const entries = form.graph.nodes.filter((n) => n.type === 'entry');
   const linking = entries.filter((n) =>
@@ -200,7 +197,7 @@ export interface RowDraft {
   readonly dropped?: boolean;
 }
 
-export interface EditPlan {
+interface EditPlan {
   /** Geänderte und neue Einträge, geänderte verbindende — wie `planForm` sie gibt. */
   readonly saves: readonly PlannedEntry[];
   /** Was gelöscht wird (Zeilen). */
@@ -324,8 +321,7 @@ export function planEdit(form: AddForm, ctx: PlanCtx, top: TopChoice, shape: Edi
       /* Ein Feld für EINEN Eintrag bleibt nicht leer: wer ihn nicht mehr will, löscht die ganze Zeile. */
       if (!f.multi && after.length === 0) { problems.push(t('cogitaEditForm.edit.notEmpty', { row: label(row), field: f.label })); continue; }
       if (f.multi) data[f.key] = [...new Set(after)];
-      else if (after.length > 0) data[f.key] = after[after.length - 1];
-      else delete data[f.key];
+      else data[f.key] = after[after.length - 1];
       changed = true;
     }
     if (changed) saves.set(root.id, { id: root.id, kinds: root.kinds, data, isNew: false, node: shape.root!, depth: 2 });

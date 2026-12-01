@@ -42,15 +42,15 @@ export interface Collider {
   readonly wny: Float64Array;
 }
 
-export const SLOP = 0.004;
+const SLOP = 0.004;
 /** Bis zu diesem Spalt gilt eine Berührung schon (spekulativ): ein schnell fallender Körper steckt so nie tief im Boden. */
-export const SPEC = 0.02;
+const SPEC = 0.02;
 const CLIP_EPS = 1e-7;
 const BAUMGARTE = 0.22;
 const BOUNCE_FROM = 0.6;
 const MAX_PUSH = 2.5;
 
-export interface ContactPoint {
+interface ContactPoint {
   x: number;
   y: number;
   sep: number;
@@ -450,9 +450,3 @@ function solveBlock(c: Contact): void {
   if (b1 >= 0 && b2 >= 0) apply(0, 0);
 }
 
-/** Die Kraft, mit der die Berührung drückt (N) — für die Anzeige (Waage, Normalkraft). */
-export function pushOf(c: Contact, h: number): number {
-  let j = 0;
-  for (let i = 0; i < c.count; i += 1) j += c.points[i].jn;
-  return j / h;
-}

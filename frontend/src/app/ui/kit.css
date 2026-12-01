@@ -29,7 +29,9 @@
   width: min(28rem, calc(100vw - 2rem));
   pointer-events: none;
 }
-@media (max-width: 63.99rem) { .ui-toasts { bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)); } }
+@media (max-width: 63.99rem) {
+  .ui-toasts { bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)); }
+}
 .ui-toast {
   pointer-events: auto;
   display: flex;
@@ -75,8 +77,13 @@
 .ui-loading-line:nth-child(2) { width: 88%; }
 .ui-loading-line:nth-child(3) { width: 45%; }
 .ui-loading-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-@keyframes ui-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-@media (prefers-reduced-motion: reduce) { .ui-loading-line { animation: none; } }
+@keyframes ui-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-loading-line { animation: none; }
+}
 
 /* -- Ein leerer Ort --------------------------------------------------------- */
 
@@ -145,8 +152,14 @@
 .wk-security-how { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); }
 .wk-security-how li { position: relative; padding-left: var(--wk-space-5); line-height: 1.55; color: var(--wk-ink-2); }
 .wk-security-how li::before {
-  content: ''; position: absolute; left: var(--wk-space-1); top: 0.6em;
-  width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--wk-accent);
+  content: '';
+  position: absolute;
+  left: var(--wk-space-1);
+  top: 0.6em;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--wk-accent);
 }
 .wk-security-how strong { color: var(--wk-ink); }
 
@@ -156,9 +169,13 @@
 .wk-controller-line { margin: 0; line-height: 1.5; }
 .wk-controller .wk-hint { margin: 0; }
 .wk-controller-now {
-  display: grid; gap: var(--wk-space-2); justify-items: start;
+  display: grid;
+  gap: var(--wk-space-2);
+  justify-items: start;
   padding: var(--wk-space-3) var(--wk-space-4);
-  border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface);
+  border: 1px solid var(--wk-line);
+  border-radius: var(--wk-radius);
+  background: var(--wk-surface);
 }
 .wk-controller-missing { margin: 0; border-left-color: var(--wk-warn); background: var(--wk-warn-soft); }
 
@@ -179,12 +196,21 @@ ul.wk-box, ol.wk-box { list-style: none; margin: 0; padding: 0; }
 .wk-list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); margin: var(--wk-space-2) 0; }
 .wk-list-tools > .wk-office-add { flex: 1 1 100%; order: 2; }
 .ui-filter {
-  display: inline-flex; align-items: center; gap: var(--wk-space-1);
-  min-height: var(--wk-control-h-sm); padding: 0 var(--wk-space-3);
-  border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-pill);
-  background: var(--wk-surface); color: var(--wk-ink-2);
-  font: inherit; font-size: var(--wk-text-sm); font-weight: 600; font-variant-numeric: tabular-nums;
-  cursor: pointer; white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wk-space-1);
+  min-height: var(--wk-control-h-sm);
+  padding: 0 var(--wk-space-3);
+  border: 1px solid var(--wk-line-strong);
+  border-radius: var(--wk-radius-pill);
+  background: var(--wk-surface);
+  color: var(--wk-ink-2);
+  font: inherit;
+  font-size: var(--wk-text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  white-space: nowrap;
 }
 .ui-filter:hover { border-color: var(--wk-accent); color: var(--wk-ink); }
 .ui-filter[aria-pressed="true"] { background: var(--wk-accent-soft); border-color: var(--wk-accent); color: var(--wk-accent); }
@@ -210,9 +236,18 @@ ul.wk-box, ol.wk-box { list-style: none; margin: 0; padding: 0; }
 .wk-box > .wk-area-row:first-child { border-top: 0; }
 .wk-area-list .wk-area-row > .wk-line { flex: 1 1 auto; border-top: 0; padding-left: var(--wk-space-1); }
 .wk-area-twist {
-  flex: none; width: 2rem; height: 2rem; margin-left: var(--wk-space-2);
-  display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--wk-radius-sm);
-  background: none; color: var(--wk-muted); cursor: pointer;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  margin-left: var(--wk-space-2);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--wk-radius-sm);
+  background: none;
+  color: var(--wk-muted);
+  cursor: pointer;
 }
 .wk-area-twist svg { width: 1rem; height: 1rem; transition: transform 0.15s ease; }
 .wk-area-twist[aria-expanded="true"] svg { transform: rotate(90deg); }
@@ -223,9 +258,13 @@ ul.wk-box, ol.wk-box { list-style: none; margin: 0; padding: 0; }
 .wk-area-plus:hover { color: var(--wk-accent); }
 /* Der neue Bereich in der Liste: Name, Załóż, Anuluj — an seiner Stelle eingerückt. */
 .wk-area-new {
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wk-space-2);
   padding: var(--wk-space-2) var(--wk-space-4) var(--wk-space-2) calc(var(--wk-space-2) + 2rem + var(--wk-space-1) + var(--depth, 0) * 1.5rem);
-  border-top: 1px solid var(--wk-line); background: var(--wk-sunk);
+  border-top: 1px solid var(--wk-line);
+  background: var(--wk-sunk);
 }
 .wk-area-new input { flex: 1 1 14rem; min-width: 0; }
 .wk-area-new .wk-blocker { flex-basis: 100%; margin: 0; }
@@ -236,15 +275,22 @@ ul.wk-box, ol.wk-box { list-style: none; margin: 0; padding: 0; }
 .wk-area-add:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--wk-ring); }
 /* Der Ordner „Rozmowy" unter „Ty": eine Zeile wie die anderen, die auf- und zuklappt. */
 .wk-area-fold {
-  width: 100%; font: inherit; text-align: left; cursor: pointer;
-  background: none; border: 0; border-top: 1px solid var(--wk-line);
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--wk-line);
 }
 .wk-area-fold:hover { background: var(--wk-sunk); }
 .wk-area-fold:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--wk-ring); }
 .wk-area-fold-twist { transition: transform 0.15s ease; }
 .wk-area-fold[aria-expanded="true"] .wk-area-fold-twist { transform: rotate(90deg); }
 .wk-area-list .wk-line-end .wk-tags { display: inline-flex; gap: var(--wk-space-1); }
-@media (max-width: 40rem) { .wk-area-list .wk-line-end .wk-tags { display: none; } }
+@media (max-width: 40rem) {
+  .wk-area-list .wk-line-end .wk-tags { display: none; }
+}
 
 /* -- Die Schritte eines Menschen: ein Balken, und der nächste hervorgehoben ----- */
 
@@ -280,8 +326,7 @@ ul.wk-box, ol.wk-box { list-style: none; margin: 0; padding: 0; }
 .ui-pick-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-pick-trail { color: var(--wk-muted); font-size: var(--wk-text-sm); }
 .ui-pick-name { font-weight: 600; }
-.ui-pick-placeholder { color: var(--wk-muted); }
-.ui-pick-arrow { color: var(--wk-muted); }
+.ui-pick-placeholder, .ui-pick-arrow { color: var(--wk-muted); }
 
 .ui-pick-pop {
   position: fixed;
@@ -401,7 +446,9 @@ ul.wk-box, ol.wk-box { list-style: none; margin: 0; padding: 0; }
 .ui-tree.is-inline { border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-sm); background: var(--wk-surface); }
 .ui-tree.is-inline .ui-tree-list { max-height: 18rem; }
 .ui-pick-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--wk-space-2); padding: var(--wk-space-3) var(--wk-space-3) 0 var(--wk-space-4); }
-@media (pointer: coarse) { .ui-tree-row { min-height: 2.75rem; } }
+@media (pointer: coarse) {
+  .ui-tree-row { min-height: 2.75rem; }
+}
 
 /* 2026-11-05 — ProgressRing: ein Kreis, der sich füllt (ohne bekannte Menge: ein kreisender Bogen). */
 .ui-ring { display: grid; justify-items: center; gap: var(--wk-space-1); text-align: center; }
@@ -412,5 +459,10 @@ ul.wk-box, ol.wk-box { list-style: none; margin: 0; padding: 0; }
 .ui-ring-pct { font-size: var(--wk-text-sm); font-weight: 600; fill: var(--wk-ink); }
 .ui-ring-label { font-weight: 600; }
 .ui-ring-detail { font-size: var(--wk-text-sm); color: var(--wk-muted); }
-@keyframes ui-ring-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .ui-ring-svg.is-open { animation-duration: 3s; } .ui-ring-bar { transition: none; } }
+@keyframes ui-ring-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-ring-svg.is-open { animation-duration: 3s; }
+  .ui-ring-bar { transition: none; }
+}

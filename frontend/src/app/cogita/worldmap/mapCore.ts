@@ -59,7 +59,7 @@ export function useShownWorld(full: { readonly input: WorldInput; readonly world
   return { input, world, lines };
 }
 
-export interface MapLook {
+interface MapLook {
   readonly regions: RegionTree | null;
   readonly keys: ReadonlyMap<string, string>;
   readonly placeColour: (id: string) => Rgb;
@@ -117,7 +117,7 @@ export function useMapLook(lib: CogitaLibrary, view: ViewDoc, world: World, line
 }
 
 /** Die zwei Arten: der ganze Bildschirm oder die ganze Seite im Browser. */
-export type FullMode = 'screen' | 'page';
+type FullMode = 'screen' | 'page';
 
 /**
  * VOLLBILD UND SEITE (2026-11-10, Eigentümer): 'screen' — der ganze Bildschirm (Fullscreen-Schnittstelle), 'page' — die ganze Seite im

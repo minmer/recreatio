@@ -73,10 +73,10 @@ export function GroupsHost({ stage, opened, ids, nameOf, send, sessionId }: {
   }, [ids.join('|'), placedSig, stage.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Was jede Gruppe sieht — nur bei einer Änderung neu, höchstens alle 0,5 s. */
-  const views = useMemo(() => (cards == null ? null : items.map((x) => ({
-    key: x.key, qs: questionKeys(cards, x.it.kind === 'questions' ? x.it.questions : []),
-    views: groupViews(groups, questionKeys(cards, x.it.kind === 'questions' ? x.it.questions : []), answers, closes, x.key, initials, correctOf)
-  }))), [cards, groups, answers.length, closes.length, people.size, stage.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const views = useMemo(() => (cards == null ? null : items.map((x) => {
+    const qs = questionKeys(cards, x.it.kind === 'questions' ? x.it.questions : []);
+    return { key: x.key, qs, views: groupViews(groups, qs, answers, closes, x.key, initials, correctOf) };
+  })), [cards, groups, answers.length, closes.length, people.size, stage.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const sent = useRef(new Map<string, string>());
   useEffect(() => {
     if (views === null) return undefined;

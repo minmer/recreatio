@@ -60,7 +60,7 @@ public static partial class Module
             return;
         }
 
-        if (!await MayTendAsync(ctx, db, connection, found.Value, who.Value.AccountId))
+        if (!await MayTendAsync(ctx, connection, found.Value, who.Value.AccountId))
         {
             await Fail(ctx, StatusCodes.Status403Forbidden, "Tego modułu nie prowadzisz.");
             return;
@@ -178,7 +178,7 @@ public static partial class Module
         {
             if (!Guid.TryParse(body.AreaId, out var wanted))
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung obszaru.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator obszaru.");
                 return;
             }
 
@@ -430,7 +430,7 @@ public static partial class Module
 
             if (groupTouched)
             {
-                await PlaceInGroupAsync(connection, tx, found.Value, groupWanted, groupMine, ctx.RequestAborted);
+                await PlaceInGroupAsync(connection, tx, found.Value, groupWanted, ctx.RequestAborted);
             }
 
             if (designSealed is not null)
@@ -513,7 +513,7 @@ public static partial class Module
             return;
         }
 
-        if (!await MayTendAsync(ctx, db, connection, found.Value, who.Value.AccountId))
+        if (!await MayTendAsync(ctx, connection, found.Value, who.Value.AccountId))
         {
             await Fail(ctx, StatusCodes.Status403Forbidden, "Tego modułu nie prowadzisz.");
             return;

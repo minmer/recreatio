@@ -34,9 +34,10 @@ import { t, texts } from '../core/i18n';
 import { isUuid } from './library';
 import { citeSegs, newCiteState, segText } from './libraryCite';
 import { ids, kindOf, slug, str, type EntryData, type LibEntry, type Lookup } from './libraryKinds';
+import { record } from '../core/jsonKit';
 
 export const QUOTES_FORMAT = 'recreatio/quotes';
-export const QUOTES_VERSION = 3;
+const QUOTES_VERSION = 3;
 
 /** Was ein Plan vom Bestand wissen muss. */
 export interface QuoteBase extends Lookup {
@@ -61,7 +62,7 @@ export interface QuoteItem {
   readonly duplicateOf?: string;
 }
 
-export interface QuotesPlan {
+interface QuotesPlan {
   readonly items: readonly QuoteItem[];
   readonly warnings: readonly string[];
 }
@@ -71,10 +72,10 @@ export interface QuotesPlan {
 const fold = (text: string): string => slug(text).replace(/-/g, ' ').trim();
 
 /** Wie ein Zitat verglichen wird: ohne Satzzeichen, Gross/klein, Zeilenumbrüche — die ersten 80 Zeichen. */
-export const quoteKey = (text: string): string => fold(text).slice(0, 80);
+const quoteKey = (text: string): string => fold(text).slice(0, 80);
 
 /** Was vom Abschreiben übrig bleibt: Trennstriche am Zeilenende, Umbrüche mitten im Absatz. */
-export function cleanQuote(text: string): string {
+function cleanQuote(text: string): string {
   return text
     .replace(/\r\n?/g, '\n')
     .replace(/(\p{L})[-­]\n(\p{Ll})/gu, '$1$2')
@@ -95,8 +96,6 @@ export function locatorOf(page: unknown, locator: unknown): string {
 }
 
 
-const asRecord = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const line = (value: unknown): string => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
 
 /** Felder älterer Fassungen, die nicht mehr gespeichert werden — mit dem Grund. */
@@ -113,10 +112,10 @@ const DROPPED: Readonly<Record<string, string>> = texts({
  * Zitate).
  */
 export function planQuotes(doc: unknown, work: LibEntry, base: QuoteBase): QuotesPlan | { error: string } {
-  const root = asRecord(doc);
+  const root = record(doc);
   const list: unknown[] = Array.isArray(doc) ? doc
     : Array.isArray(root.quotes) ? root.quotes
-    : Array.isArray(root.entries) ? root.entries.filter((e) => asRecord(e).kind === 'quote').map((e) => ({ ...asRecord(asRecord(e).data), id: asRecord(e).id }))
+    : Array.isArray(root.entries) ? root.entries.filter((e) => record(e).kind === 'quote').map((e) => ({ ...record(record(e).data), id: record(e).id }))
     : typeof root.text === 'string' ? [root]
     : [];
   if (root.format !== undefined && root.format !== QUOTES_FORMAT && root.format !== 'recreatio/library') {
@@ -125,7 +124,7 @@ export function planQuotes(doc: unknown, work: LibEntry, base: QuoteBase): Quote
   if (list.length === 0) return { error: t('libraryData.quotesImport.none') };
 
   const warnings: string[] = [];
-  const meant = asRecord(root.work);
+  const meant = record(root.work);
   const meantTitle = line(meant.title);
   if (meantTitle !== '' && fold(meantTitle) !== fold(str(work.data, 'title')) && !fold(str(work.data, 'title')).startsWith(fold(meantTitle).slice(0, 20))) {
     warnings.push(t('libraryData.quotesImport.otherBook', { meant: meantTitle, title: str(work.data, 'title') }));
@@ -137,13 +136,13 @@ export function planQuotes(doc: unknown, work: LibEntry, base: QuoteBase): Quote
   const dropped = new Map<string, number>();
 
   list.forEach((one, index) => {
-    const raw = asRecord(one);
+    const raw = record(one);
     const text = cleanQuote(line(raw.text));
     if (text === '') { warnings.push(t('libraryData.quotesImport.noText', { n: index + 1 })); return; }
     const givenId = line(raw.id);
     const existing = givenId === '' ? undefined : base.get(givenId);
     const update = existing !== undefined && existing.kind === 'quote' && ids(existing.data, 'work').includes(work.id) ? existing : undefined;
-    if (isUuid(givenId) && update === undefined) warnings.push(`Cytat ${index + 1}: nieznane „id” — powstanie nowy.`);
+    if (isUuid(givenId) && update === undefined) warnings.push(t('libraryData.quotesImport.unknownId', { n: index + 1 }));
     const key = quoteKey(text);
     const duplicateOf = update === undefined ? seen.get(key) : undefined;
     if (update === undefined && duplicateOf === undefined) seen.set(key, `doc:${index}`);
@@ -153,7 +152,7 @@ export function planQuotes(doc: unknown, work: LibEntry, base: QuoteBase): Quote
     }
     /* Ein alter Komentarz (Fassung 1/2) wird nicht gespeichert — aber vor dem Speichern gezeigt. */
     const oldThoughts = [line(raw.comment), line(raw.description), line(raw.notes)].filter(Boolean).join(' · ');
-    const check = [line(raw.check), oldThoughts === '' ? '' : `(nie zostanie zapisane) ${oldThoughts}`].filter(Boolean).join(' — ');
+    const check = [line(raw.check), oldThoughts === '' ? '' : `${t('libraryData.quotesImport.notSaved')} ${oldThoughts}`].filter(Boolean).join(' — ');
     items.push({
       n: index,
       ...(update === undefined ? {} : { id: update.id }),
@@ -191,7 +190,7 @@ export async function importQuotes(
 
   let saved = 0;
   for (const [index, item] of chosen.entries()) {
-    options.stage?.(`Zapisywanie ${index + 1} z ${chosen.length}…`);
+    options.stage?.(t('libraryData.quotesImport.saving', { n: index + 1, total: chosen.length }));
     const fields: EntryData = {
       text: item.text,
       locator: item.locator,
@@ -251,7 +250,7 @@ const QUOTE_EXAMPLE = {
 };
 
 /** Was ein Zitat im Dokument haben kann — aus den Feldern der Art „Cytat" (ohne „work": das ist das Buch). */
-export function quoteFieldsDoc(): string {
+function quoteFieldsDoc(): string {
   const def = kindOf('quote')!;
   const own = def.fields.filter((f) => f.key !== 'work').map((f) => `  "${f.key}" — ${f.label}: ${f.says}`);
   const extra = EXTRA_SAYS.map((k) => `  "${k}" — ${t(`libraryData.quotesDoc.extra.${k}`)}`);

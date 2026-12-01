@@ -44,7 +44,7 @@ import { useT } from '../core/i18n';
 import './quilt.css';
 
 /** Die Antworten einer Person je Karte (`answerIndex`). */
-export type AnswersOf = (card: Card) => readonly AnswerRecord[];
+type AnswersOf = (card: Card) => readonly AnswerRecord[];
 
 /** Was die Kenntnis aus Antworten macht: je Karte ihre Marken. */
 function gaugeOf(cards: readonly Card[], answers: AnswersOf, deps: Parameters<typeof gaugeFromMarks>[2], now: number, spacing: Spacing): Gauge {
@@ -56,6 +56,12 @@ function gaugeOf(cards: readonly Card[], answers: AnswersOf, deps: Parameters<ty
 const smooth = (): ScrollBehavior => (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 
 /* -- Kacheln mit Pfeilen ------------------------------------------------------------------------------------------- */
+
+/** Das Fenster einer Kachel schliessen; der Fokus kehrt auf die Kachel zurück. */
+function closePanel(root: HTMLElement | null, id: string, close: () => void): void {
+  close();
+  window.requestAnimationFrame(() => root?.querySelector<HTMLElement>(`[data-quilt-tile="${CSS.escape(id)}"]`)?.focus());
+}
 
 /** Pfeile von Kachel zu Kachel: ←/→ der Reihe nach, ↑/↓ die nächste darüber/darunter, Pos1/Ende die erste, letzte. */
 function moveFocus(e: KeyboardEvent<HTMLElement>, root: HTMLElement | null): void {
@@ -105,15 +111,14 @@ function Legend({ counts }: { counts: Readonly<Record<QuiltBand, number>> }) {
 /** Die Überschrift einer Gruppe — mit der Überschrift darüber (dem Kapitel), wenn sie wechselt. */
 function GroupHead({ group, before, count }: { group: QuiltGroup; before: QuiltGroup | undefined; count: ReactNode }) {
   const { lib } = useCtx();
-  const vlib = lib;
   return (
     <>
       {group.head !== undefined && group.head.key !== before?.head?.key && (
-        <h4 className="cg-quilt-head" data-quilt-head={group.head.key}><TexText text={groupTitle(vlib, group.head)} /></h4>
+        <h4 className="cg-quilt-head" data-quilt-head={group.head.key}><TexText text={groupTitle(lib, group.head)} /></h4>
       )}
       {group.label !== '' && (
         <h5 className="cg-quilt-group-title">
-          <TexText text={groupTitle(vlib, group)} />
+          <TexText text={groupTitle(lib, group)} />
           <span className="cg-muted cg-quilt-count">{count}</span>
         </h5>
       )}
@@ -206,7 +211,7 @@ export function QuiltView({ view, cards, answers, learner = null, list, onOpen, 
             </div>
             {chosen !== null && chosen.group === `${group.key}#${gi}` && group.tiles.some((t) => t.id === chosen.id) && (
               <QuiltPanel tile={group.tiles.find((t) => t.id === chosen.id)!} cards={cards} answers={answers} onOpen={onOpen}
-                onClose={() => { const id = chosen.id; setChosen(null); window.requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-quilt-tile="${CSS.escape(id)}"]`)?.focus()); }}
+                onClose={() => closePanel(root.current, chosen.id, () => setChosen(null))}
                 {...(learner === null ? {} : { onPractise: practiseNow })} note={note} />
             )}
           </section>
@@ -243,7 +248,7 @@ function lastMark(list: readonly AnswerRecord[]): { readonly glyph: string; read
 }
 
 /** DIE TAFEL EINER KACHEL: lesen, die Fragen mit der letzten Antwort, üben, im Buch nachschlagen. */
-export function QuiltPanel({ tile, cards, answers, onClose, onPractise, onOpen, note }: {
+function QuiltPanel({ tile, cards, answers, onClose, onPractise, onOpen, note }: {
   tile: QuiltTile;
   cards: readonly Card[];
   answers: AnswersOf;
@@ -371,7 +376,7 @@ export function LearnQuilt({ cards, learner }: { cards: readonly Card[] | null; 
 
 /* -- Für die Lehrerin: alle zusammen -------------------------------------------------------------------------------- */
 
-export interface ClassLearner {
+interface ClassLearner {
   readonly id: string;
   readonly name: string;
   readonly answers: AnswersOf;
@@ -384,7 +389,7 @@ export interface ClassLearner {
  * die Zahl darauf („3/5"), „—" ohne Antwort. Ein Klick: wer wo steht, und je Frage zu diesem Eintrag, wie es der
  * Klasse ging.
  */
-export function ClassQuilt({ view, cards, learners }: { view: ViewDoc; cards: readonly Card[]; learners: readonly ClassLearner[] }) {
+function ClassQuilt({ view, cards, learners }: { view: ViewDoc; cards: readonly Card[]; learners: readonly ClassLearner[] }) {
   const { lib } = useCtx();
   const gauges = useMemo(() => { const now = Date.now(); return learners.map((l) => ({ l, g: gaugeOf(cards, l.answers, lib.dependencies(), now, l.spacing ?? spacingFor(lib, null)) })); }, [learners, cards, lib]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -430,7 +435,7 @@ export function ClassQuilt({ view, cards, learners }: { view: ViewDoc; cards: re
             </div>
             {chosen !== null && chosen.group === at && tiles.has(chosen.id) && (
               <ClassPanel tile={tiles.get(chosen.id)!} cards={cards} gauges={gauges} learners={learners}
-                onClose={() => { const id = chosen.id; setChosen(null); window.requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-quilt-tile="${CSS.escape(id)}"]`)?.focus()); }} />
+                onClose={() => closePanel(root.current, chosen.id, () => setChosen(null))} />
             )}
           </section>
         );

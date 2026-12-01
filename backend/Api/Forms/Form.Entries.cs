@@ -372,23 +372,4 @@ public static partial class Form
 
         return out_;
     }
-
-    /// <summary>
-    /// Wer ein Formular SEHEN darf — wer es pflegt, oder wer einen der Bereiche
-    /// liest, in die es schreibt. Dieselbe Regel wie fuer die Einsendungen.
-    /// </summary>
-    private static async Task<bool> MaySeeSheetAsync(
-        SqlConnection connection, Guid accountId, Sheet sheet, CancellationToken ct)
-    {
-        if (await MayWriteSheetAsync(connection, accountId, sheet, ct)) return true;
-
-        var fields = await ReadFieldsAsync(connection, sheet.ModuleId, ct, withRemoved: true);
-
-        foreach (var areaId in fields.Select(f => f.AreaId).Distinct())
-        {
-            if (await Area.MayAsync(connection, accountId, areaId, Capability.Read, ct)) return true;
-        }
-
-        return false;
-    }
 }

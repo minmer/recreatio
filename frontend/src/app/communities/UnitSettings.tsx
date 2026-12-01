@@ -17,7 +17,7 @@ import { addUnit, freePositionKey, saveAsBlueprint, setUnitPositions, setUnitSet
 
 type Edit = (next: CommunityDoc) => void;
 
-function SettingRow({ doc, unitKey, def, onChange, busy }: { doc: CommunityDoc; unitKey: string; def: SettingDef; onChange: Edit; busy: boolean }) {
+function SettingRow({ doc, unitKey, def, onChange }: { doc: CommunityDoc; unitKey: string; def: SettingDef; onChange: Edit }) {
   const t = useT();
   const r = resolveSetting(doc, unitKey, def.path);
   const own = r.source.kind === 'own';
@@ -30,17 +30,17 @@ function SettingRow({ doc, unitKey, def, onChange, busy }: { doc: CommunityDoc; 
       <div className="wk-cm-choices" role="radiogroup" aria-label={def.label}>
         {def.choices!.map((c) => (
           <label key={c.value} className={`wk-cm-choice${value === c.value ? ' is-on' : ''}`}>
-            <input type="radio" name={id} checked={value === c.value} disabled={busy} onChange={() => set(c.value)} />
+            <input type="radio" name={id} checked={value === c.value} onChange={() => set(c.value)} />
             <span><strong>{c.label}</strong>{c.example && <small>{t('communities.unit.fitsFor', { example: c.example })}</small>}</span>
           </label>
         ))}
       </div>
     );
   } else if (def.kind === 'bool') {
-    control = <input id={id} type="checkbox" checked={value === true} disabled={busy} onChange={(e) => set(e.target.checked)} />;
+    control = <input id={id} type="checkbox" checked={value === true} onChange={(e) => set(e.target.checked)} />;
   } else if (def.kind === 'day') {
     control = (
-      <select id={id} value={typeof value === 'string' ? value : ''} disabled={busy} onChange={(e) => set(e.target.value === '' ? undefined : e.target.value)}>
+      <select id={id} value={typeof value === 'string' ? value : ''} onChange={(e) => set(e.target.value === '' ? undefined : e.target.value)}>
         <option value="">—</option>
         {def.choices!.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
       </select>
@@ -48,7 +48,7 @@ function SettingRow({ doc, unitKey, def, onChange, busy }: { doc: CommunityDoc; 
   } else {
     const type = def.kind === 'number' ? 'number' : def.kind === 'date' ? 'date' : def.kind === 'time' ? 'time' : 'text';
     control = (
-      <input id={id} type={type} value={value === null || value === undefined ? '' : String(value)} disabled={busy}
+      <input id={id} type={type} value={value === null || value === undefined ? '' : String(value)}
         onChange={(e) => set(e.target.value === '' ? null : def.kind === 'number' ? Number(e.target.value) : e.target.value)} />
     );
   }
@@ -59,14 +59,14 @@ function SettingRow({ doc, unitKey, def, onChange, busy }: { doc: CommunityDoc; 
       <span className={`wk-cm-source is-${r.source.kind}`}>
         {sourceWords(r.source)}
         {own && def.inherit && (
-          <button type="button" className="wk-link-btn" disabled={busy} onClick={() => set(undefined)}>{t('communities.unit.restoreInherited')}</button>
+          <button type="button" className="wk-link-btn" onClick={() => set(undefined)}>{t('communities.unit.restoreInherited')}</button>
         )}
       </span>
     </div>
   );
 }
 
-function Settings({ doc, unitKey, step, onChange, busy }: { doc: CommunityDoc; unitKey: string; step: Step; onChange: Edit; busy: boolean }) {
+function Settings({ doc, unitKey, step, onChange }: { doc: CommunityDoc; unitKey: string; step: Step; onChange: Edit }) {
   const t = useT();
   const [fine, setFine] = useState(false);
   const get = (path: string) => valueOf(doc, unitKey, path);
@@ -75,11 +75,11 @@ function Settings({ doc, unitKey, step, onChange, busy }: { doc: CommunityDoc; u
   const more = shown.filter((s) => s.fine === true);
   return (
     <>
-      {rough.map((def) => <SettingRow key={def.path} doc={doc} unitKey={unitKey} def={def} onChange={onChange} busy={busy} />)}
+      {rough.map((def) => <SettingRow key={def.path} doc={doc} unitKey={unitKey} def={def} onChange={onChange} />)}
       {more.length > 0 && (
         <details className="wk-fold" open={fine} onToggle={(e) => setFine((e.target as HTMLDetailsElement).open)}>
           <summary>{t('communities.unit.moreSettings')}</summary>
-          {more.map((def) => <SettingRow key={def.path} doc={doc} unitKey={unitKey} def={def} onChange={onChange} busy={busy} />)}
+          {more.map((def) => <SettingRow key={def.path} doc={doc} unitKey={unitKey} def={def} onChange={onChange} />)}
         </details>
       )}
     </>
@@ -88,7 +88,7 @@ function Settings({ doc, unitKey, step, onChange, busy }: { doc: CommunityDoc; u
 
 /* -- Krok 2: jednostki pod nią, grono ------------------------------------------------------------ */
 
-function Structure({ doc, unitKey, onChange, busy, onOpen }: { doc: CommunityDoc; unitKey: string; onChange: Edit; busy: boolean; onOpen?: (key: string) => void }) {
+function Structure({ doc, unitKey, onChange, onOpen }: { doc: CommunityDoc; unitKey: string; onChange: Edit; onOpen?: (key: string) => void }) {
   const t = useT();
   const here = findUnit(doc, unitKey)!.unit;
   const [name, setName] = useState('');
@@ -113,7 +113,7 @@ function Structure({ doc, unitKey, onChange, busy, onOpen }: { doc: CommunityDoc
   }));
   return (
     <>
-      <Settings doc={doc} unitKey={unitKey} step={2} onChange={onChange} busy={busy} />
+      <Settings doc={doc} unitKey={unitKey} step={2} onChange={onChange} />
       <h4 className="wk-h3">{t('communities.unit.unitsUnder', { name: here.name })}</h4>
       {(here.units ?? []).length === 0 ? <p className="wk-note">{t('communities.unit.noChildren')}</p> : (
         <ul className="wk-cm-children">
@@ -127,38 +127,38 @@ function Structure({ doc, unitKey, onChange, busy, onOpen }: { doc: CommunityDoc
         </ul>
       )}
       <div className="wk-cm-inline">
-        <label className="wk-field"><span>{t('communities.unit.newUnitName')}</span><input value={name} disabled={busy} placeholder={t('communities.unit.newUnitPlaceholder')} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="wk-field"><span>{t('communities.unit.newUnitName')}</span><input value={name} placeholder={t('communities.unit.newUnitPlaceholder')} onChange={(e) => setName(e.target.value)} /></label>
         <label className="wk-field"><span>{t('communities.unit.fromBlueprint')}</span>
-          <select value={plan} disabled={busy} onChange={(e) => setPlan(e.target.value)}>
+          <select value={plan} onChange={(e) => setPlan(e.target.value)}>
             <option value="">{t('communities.unit.noBlueprint')}</option>
             {doc.blueprints.map((b) => <option key={b.key} value={b.key}>{b.name}</option>)}
           </select>
         </label>
-        <label className="wk-field wk-cm-narrow"><span>{t('communities.unit.howMany')}</span><input type="number" min={1} max={50} value={count} disabled={busy} onChange={(e) => setCount(Number(e.target.value) || 1)} /></label>
-        <button type="button" className="wk-btn wk-btn-line" disabled={busy || name.trim() === ''} onClick={add} data-cm-add-unit="">{t('common.add')}</button>
+        <label className="wk-field wk-cm-narrow"><span>{t('communities.unit.howMany')}</span><input type="number" min={1} max={50} value={count} onChange={(e) => setCount(Number(e.target.value) || 1)} /></label>
+        <button type="button" className="wk-btn wk-btn-line" disabled={name.trim() === ''} onClick={add} data-cm-add-unit="">{t('common.add')}</button>
       </div>
       {valueOf(doc, unitKey, 'structure.council') === true && (
         <div className="wk-cm-box">
           <h4 className="wk-h3">{t('communities.unit.council')}</h4>
           {council === undefined ? (
-            <button type="button" className="wk-btn wk-btn-line wk-btn-small" disabled={busy}
+            <button type="button" className="wk-btn wk-btn-line wk-btn-small"
               onClick={() => setCouncil({ key: `grono-${unitKey}`.slice(0, 40), name: t('communities.unit.councilName', { name: here.name }), own: ps.filter((p) => p.rights === 'lead' || p.rights === 'accompany').map((p) => p.key), below: below.filter((p) => p.rights === 'lead').map((p) => p.key) })}>
               {t('communities.unit.createCouncil')}
             </button>
           ) : (
             <>
-              <label className="wk-field"><span>{t('common.name')}</span><input value={council.name} disabled={busy} onChange={(e) => setCouncil({ ...council, name: e.target.value })} /></label>
+              <label className="wk-field"><span>{t('common.name')}</span><input value={council.name} onChange={(e) => setCouncil({ ...council, name: e.target.value })} /></label>
               <span className="wk-cm-setting-label">{t('communities.unit.fromThisUnit')}</span>
               <div className="wk-cm-checks">
                 {ps.map((p) => (
-                  <label key={p.key}><input type="checkbox" checked={council.own.includes(p.key)} disabled={busy}
+                  <label key={p.key}><input type="checkbox" checked={council.own.includes(p.key)}
                     onChange={(e) => setCouncil({ ...council, own: e.target.checked ? [...council.own, p.key] : council.own.filter((k) => k !== p.key) })} /> {p.name}</label>
                 ))}
               </div>
               <span className="wk-cm-setting-label">{t('communities.unit.fromEachBelow')}</span>
               <div className="wk-cm-checks">
                 {below.map((p) => (
-                  <label key={p.key}><input type="checkbox" checked={council.below.includes(p.key)} disabled={busy}
+                  <label key={p.key}><input type="checkbox" checked={council.below.includes(p.key)}
                     onChange={(e) => setCouncil({ ...council, below: e.target.checked ? [...council.below, p.key] : council.below.filter((k) => k !== p.key) })} /> {p.name}</label>
                 ))}
               </div>
@@ -173,7 +173,7 @@ function Structure({ doc, unitKey, onChange, busy, onOpen }: { doc: CommunityDoc
 
 /* -- Krok 3: pozycje ----------------------------------------------------------------------------- */
 
-function Positions({ doc, unitKey, onChange, busy }: { doc: CommunityDoc; unitKey: string; onChange: Edit; busy: boolean }) {
+function Positions({ doc, unitKey, onChange }: { doc: CommunityDoc; unitKey: string; onChange: Edit }) {
   const t = useT();
   const here = findUnit(doc, unitKey)!.unit;
   const plan = blueprintOf(doc, here);
@@ -196,7 +196,7 @@ function Positions({ doc, unitKey, onChange, busy }: { doc: CommunityDoc; unitKe
         {doc.positions.map((p) => (
           <li key={p.key} data-position={p.key}>
             <label>
-              <input type="checkbox" checked={active.has(p.key)} disabled={busy || fromPlan.has(p.key)} onChange={(e) => toggle(p.key, e.target.checked)} />
+              <input type="checkbox" checked={active.has(p.key)} disabled={fromPlan.has(p.key)} onChange={(e) => toggle(p.key, e.target.checked)} />
               <strong>{p.name}</strong> <span className="wk-tag">{rightsLabel(p.rights)}</span>{p.pair && <span className="wk-tag">{t('communities.unit.pairTag')}</span>}
               {fromPlan.has(p.key) && <span className="wk-cm-source is-blueprint">{t('communities.source.blueprint', { name: plan!.name })}</span>}
             </label>
@@ -204,36 +204,36 @@ function Positions({ doc, unitKey, onChange, busy }: { doc: CommunityDoc; unitKe
             <details className="wk-fold">
               <summary>{t('common.more')}</summary>
               <div className="wk-cm-inline">
-                <label className="wk-field"><span>{t('common.name')}</span><input value={p.name} disabled={busy} onChange={(e) => onChange(upsertPosition(doc, { ...p, name: e.target.value }))} /></label>
+                <label className="wk-field"><span>{t('common.name')}</span><input value={p.name} onChange={(e) => onChange(upsertPosition(doc, { ...p, name: e.target.value }))} /></label>
                 <label className="wk-field"><span>{t('communities.unit.rights')}</span>
-                  <select value={p.rights} disabled={busy} onChange={(e) => onChange(upsertPosition(doc, { ...p, rights: e.target.value as Rights }))}>
+                  <select value={p.rights} onChange={(e) => onChange(upsertPosition(doc, { ...p, rights: e.target.value as Rights }))}>
                     {RIGHTS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                   </select>
                 </label>
                 <label className="wk-field"><span>{t('communities.unit.assign')}</span>
-                  <select value={p.assign ?? ''} disabled={busy} onChange={(e) => { const { assign: _a, ...rest } = p; onChange(upsertPosition(doc, e.target.value === '' ? rest : { ...rest, assign: e.target.value as Assign })); }}>
+                  <select value={p.assign ?? ''} onChange={(e) => { const { assign: _a, ...rest } = p; onChange(upsertPosition(doc, e.target.value === '' ? rest : { ...rest, assign: e.target.value as Assign })); }}>
                     <option value="">—</option>
                     {Object.entries(ASSIGN_WORD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </label>
-                <label className="wk-field"><span>{t('communities.unit.term')}</span><input value={p.term ?? ''} disabled={busy} placeholder={t('communities.unit.termPlaceholder')} onChange={(e) => onChange(upsertPosition(doc, { ...p, term: e.target.value }))} /></label>
-                <label className="wk-field wk-cm-narrow"><span>{t('communities.unit.need')}</span><input type="number" min={0} value={p.need ?? ''} disabled={busy}
+                <label className="wk-field"><span>{t('communities.unit.term')}</span><input value={p.term ?? ''} placeholder={t('communities.unit.termPlaceholder')} onChange={(e) => onChange(upsertPosition(doc, { ...p, term: e.target.value }))} /></label>
+                <label className="wk-field wk-cm-narrow"><span>{t('communities.unit.need')}</span><input type="number" min={0} value={p.need ?? ''}
                   onChange={(e) => { const { need: _n, ...rest } = p; const n = Number(e.target.value); onChange(upsertPosition(doc, n > 0 ? { ...rest, need: n } : rest)); }} /></label>
-                <label className="wk-check"><input type="checkbox" checked={p.pair === true} disabled={busy} onChange={(e) => onChange(upsertPosition(doc, { ...p, pair: e.target.checked }))} /> {t('communities.unit.heldByPair')}</label>
+                <label className="wk-check"><input type="checkbox" checked={p.pair === true} onChange={(e) => onChange(upsertPosition(doc, { ...p, pair: e.target.checked }))} /> {t('communities.unit.heldByPair')}</label>
               </div>
             </details>
           </li>
         ))}
       </ul>
       <div className="wk-cm-inline">
-        <label className="wk-field"><span>{t('communities.unit.newPosition')}</span><input value={name} disabled={busy} placeholder={t('communities.unit.newPositionPlaceholder')} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="wk-field"><span>{t('communities.unit.newPosition')}</span><input value={name} placeholder={t('communities.unit.newPositionPlaceholder')} onChange={(e) => setName(e.target.value)} /></label>
         <label className="wk-field"><span>{t('communities.unit.rights')}</span>
-          <select value={rights} disabled={busy} onChange={(e) => setRights(e.target.value as Rights)}>
+          <select value={rights} onChange={(e) => setRights(e.target.value as Rights)}>
             {RIGHTS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
           </select>
         </label>
-        <label className="wk-check"><input type="checkbox" checked={pair} disabled={busy} onChange={(e) => setPair(e.target.checked)} /> {t('communities.unit.pairTag')}</label>
-        <button type="button" className="wk-btn wk-btn-line" disabled={busy || name.trim() === ''} onClick={add} data-cm-add-position="">{t('communities.unit.addPosition')}</button>
+        <label className="wk-check"><input type="checkbox" checked={pair} onChange={(e) => setPair(e.target.checked)} /> {t('communities.unit.pairTag')}</label>
+        <button type="button" className="wk-btn wk-btn-line" disabled={name.trim() === ''} onClick={add} data-cm-add-position="">{t('communities.unit.addPosition')}</button>
       </div>
     </>
   );
@@ -241,7 +241,7 @@ function Positions({ doc, unitKey, onChange, busy }: { doc: CommunityDoc; unitKe
 
 /* -- Krok 4: pola osób ---------------------------------------------------------------------------- */
 
-function Fields({ doc, onChange, busy }: { doc: CommunityDoc; onChange: Edit; busy: boolean }) {
+function Fields({ doc, onChange }: { doc: CommunityDoc; onChange: Edit }) {
   const t = useT();
   const [label, setLabel] = useState('');
   const [kind, setKind] = useState<FieldKind>('line');
@@ -253,7 +253,7 @@ function Fields({ doc, onChange, busy }: { doc: CommunityDoc; onChange: Edit; bu
       <h4 className="wk-h3">{t('communities.unit.personData')}</h4>
       <div className="wk-cm-chips">
         {FIELD_PRESETS.filter((f) => !has.has(f.key)).map((f) => (
-          <button key={f.key} type="button" className="wk-btn wk-btn-line wk-btn-small" disabled={busy} onClick={() => onChange({ ...doc, fields: [...doc.fields, { ...f }] })}>+ {f.label}</button>
+          <button key={f.key} type="button" className="wk-btn wk-btn-line wk-btn-small" onClick={() => onChange({ ...doc, fields: [...doc.fields, { ...f }] })}>+ {f.label}</button>
         ))}
       </div>
       {doc.fields.length > 0 && (
@@ -261,9 +261,9 @@ function Fields({ doc, onChange, busy }: { doc: CommunityDoc; onChange: Edit; bu
           {doc.fields.map((f) => (
             <li key={f.key}>
               {f.label} <span className="wk-tag">{f.kind}</span>
-              <label className="wk-check"><input type="checkbox" checked={f.leadersOnly === true} disabled={busy}
+              <label className="wk-check"><input type="checkbox" checked={f.leadersOnly === true}
                 onChange={(e) => onChange({ ...doc, fields: doc.fields.map((x) => (x.key === f.key ? { ...x, leadersOnly: e.target.checked } : x)) })} /> {t('communities.unit.leadersOnly')}</label>
-              <button type="button" className="wk-link-btn" disabled={busy} onClick={() => onChange({ ...doc, fields: doc.fields.filter((x) => x.key !== f.key) })}>{t('common.remove')}</button>
+              <button type="button" className="wk-link-btn" onClick={() => onChange({ ...doc, fields: doc.fields.filter((x) => x.key !== f.key) })}>{t('common.remove')}</button>
             </li>
           ))}
         </ul>
@@ -271,11 +271,11 @@ function Fields({ doc, onChange, busy }: { doc: CommunityDoc; onChange: Edit; bu
       <details className="wk-fold">
         <summary>{t('communities.unit.ownField')}</summary>
         <div className="wk-cm-inline">
-          <label className="wk-field"><span>{t('communities.unit.fieldLabel')}</span><input value={label} disabled={busy} onChange={(e) => setLabel(e.target.value)} /></label>
-          <label className="wk-field"><span>{t('communities.unit.fieldKind')}</span><select value={kind} disabled={busy} onChange={(e) => setKind(e.target.value as FieldKind)}>{FIELD_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}</select></label>
-          {kind === 'choice' && <label className="wk-field"><span>{t('communities.unit.fieldOptions')}</span><input value={options} disabled={busy} onChange={(e) => setOptions(e.target.value)} /></label>}
-          <label className="wk-check"><input type="checkbox" checked={secret} disabled={busy} onChange={(e) => setSecret(e.target.checked)} /> {t('communities.unit.leadersOnly')}</label>
-          <button type="button" className="wk-btn wk-btn-line" disabled={busy || label.trim() === ''} onClick={() => {
+          <label className="wk-field"><span>{t('communities.unit.fieldLabel')}</span><input value={label} onChange={(e) => setLabel(e.target.value)} /></label>
+          <label className="wk-field"><span>{t('communities.unit.fieldKind')}</span><select value={kind} onChange={(e) => setKind(e.target.value as FieldKind)}>{FIELD_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}</select></label>
+          {kind === 'choice' && <label className="wk-field"><span>{t('communities.unit.fieldOptions')}</span><input value={options} onChange={(e) => setOptions(e.target.value)} /></label>}
+          <label className="wk-check"><input type="checkbox" checked={secret} onChange={(e) => setSecret(e.target.checked)} /> {t('communities.unit.leadersOnly')}</label>
+          <button type="button" className="wk-btn wk-btn-line" disabled={label.trim() === ''} onClick={() => {
             const base = freePositionKey({ ...doc, positions: doc.fields.map((f) => ({ key: f.key, name: f.label, rights: 'member' as const })) }, label);
             onChange({ ...doc, fields: [...doc.fields, { key: base, label: label.trim(), kind, ...(kind === 'choice' ? { options: options.split(',').map((o) => o.trim()).filter((o) => o !== '') } : {}), ...(secret ? { leadersOnly: true } : {}) }] });
             setLabel(''); setOptions(''); setSecret(false);
@@ -288,11 +288,10 @@ function Fields({ doc, onChange, busy }: { doc: CommunityDoc; onChange: Edit; bu
 
 /* -- Das Ganze ------------------------------------------------------------------------------------- */
 
-export function UnitSettings({ doc, unitKey, onChange, busy = false, only, onOpen, areaHref }: {
+export function UnitSettings({ doc, unitKey, onChange, only, onOpen, areaHref }: {
   doc: CommunityDoc;
   unitKey: string;
   onChange: Edit;
-  busy?: boolean;
   /** Nur dieser Schritt (die geführte Einrichtung). */
   only?: Step;
   /** Eine Einheit darunter öffnen. */
@@ -307,25 +306,25 @@ export function UnitSettings({ doc, unitKey, onChange, busy = false, only, onOpe
   const u = flat.unit;
   const steps: readonly Step[] = only === undefined ? [1, 2, 3, 4, 5] : [only];
   const body = (step: Step) => {
-    if (step === 2) return <Structure doc={doc} unitKey={unitKey} onChange={onChange} busy={busy} onOpen={onOpen} />;
-    if (step === 3) return <Positions doc={doc} unitKey={unitKey} onChange={onChange} busy={busy} />;
-    if (step === 4) return <><Settings doc={doc} unitKey={unitKey} step={4} onChange={onChange} busy={busy} /><Fields doc={doc} onChange={onChange} busy={busy} /></>;
-    return <Settings doc={doc} unitKey={unitKey} step={step} onChange={onChange} busy={busy} />;
+    if (step === 2) return <Structure doc={doc} unitKey={unitKey} onChange={onChange} onOpen={onOpen} />;
+    if (step === 3) return <Positions doc={doc} unitKey={unitKey} onChange={onChange} />;
+    if (step === 4) return <><Settings doc={doc} unitKey={unitKey} step={4} onChange={onChange} /><Fields doc={doc} onChange={onChange} /></>;
+    return <Settings doc={doc} unitKey={unitKey} step={step} onChange={onChange} />;
   };
   return (
     <div className="wk-cm-unit" data-unit-settings={unitKey}>
       {only === undefined && (
         <div className="wk-cm-inline">
-          <label className="wk-field"><span>{t('communities.unit.unitName')}</span><input value={u.name} disabled={busy} onChange={(e) => onChange(updateUnit(doc, unitKey, (x) => ({ ...x, name: e.target.value })))} /></label>
+          <label className="wk-field"><span>{t('communities.unit.unitName')}</span><input value={u.name} onChange={(e) => onChange(updateUnit(doc, unitKey, (x) => ({ ...x, name: e.target.value })))} /></label>
           <label className="wk-field"><span>{t('communities.unit.areaKind')}</span>
-            <select value={u.kind ?? ''} disabled={busy} onChange={(e) => onChange(updateUnit(doc, unitKey, (x) => { const { kind: _k, ...rest } = x; return e.target.value === '' ? rest : { ...rest, kind: e.target.value as ProfileKind }; }))}>
+            <select value={u.kind ?? ''} onChange={(e) => onChange(updateUnit(doc, unitKey, (x) => { const { kind: _k, ...rest } = x; return e.target.value === '' ? rest : { ...rest, kind: e.target.value as ProfileKind }; }))}>
               <option value="">{blueprintOf(doc, u)?.kind ? t('communities.unit.kindFromPlan', { kind: blueprintOf(doc, u)!.kind! }) : t('communities.unit.kindGroup')}</option>
               {PROFILE_KINDS.map((k) => <option key={k.kind} value={k.kind}>{k.label}</option>)}
             </select>
           </label>
           {flat.parent !== null && (
             <label className="wk-field"><span>{t('communities.unit.blueprint')}</span>
-              <select value={u.from ?? ''} disabled={busy} onChange={(e) => onChange(updateUnit(doc, unitKey, (x) => { const { from: _f, ...rest } = x; return e.target.value === '' ? rest : { ...rest, from: e.target.value }; }))}>
+              <select value={u.from ?? ''} onChange={(e) => onChange(updateUnit(doc, unitKey, (x) => { const { from: _f, ...rest } = x; return e.target.value === '' ? rest : { ...rest, from: e.target.value }; }))}>
                 <option value="">{t('communities.unit.noBlueprint')}</option>
                 {doc.blueprints.map((b) => <option key={b.key} value={b.key}>{b.name}</option>)}
               </select>
@@ -344,8 +343,8 @@ export function UnitSettings({ doc, unitKey, onChange, busy = false, only, onOpe
       ))}
       {only === undefined && (
         <div className="wk-cm-inline wk-cm-blueprint">
-          <label className="wk-field"><span>{t('communities.unit.saveAsBlueprint')}</span><input value={bpName} disabled={busy} placeholder={t('communities.unit.blueprintPlaceholder')} onChange={(e) => setBpName(e.target.value)} /></label>
-          <button type="button" className="wk-btn wk-btn-line" disabled={busy || bpName.trim() === ''} onClick={() => { onChange(saveAsBlueprint(doc, unitKey, bpName.trim())); setBpName(''); }}>{t('communities.unit.saveBlueprint')}</button>
+          <label className="wk-field"><span>{t('communities.unit.saveAsBlueprint')}</span><input value={bpName} placeholder={t('communities.unit.blueprintPlaceholder')} onChange={(e) => setBpName(e.target.value)} /></label>
+          <button type="button" className="wk-btn wk-btn-line" disabled={bpName.trim() === ''} onClick={() => { onChange(saveAsBlueprint(doc, unitKey, bpName.trim())); setBpName(''); }}>{t('communities.unit.saveBlueprint')}</button>
         </div>
       )}
     </div>

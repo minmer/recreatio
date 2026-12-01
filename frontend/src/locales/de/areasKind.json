@@ -2,8 +2,7 @@
   "signup": {
     "given": "Vorname",
     "surname": "Nachname",
-    "phone": "Telefon",
-    "email": "E-Mail"
+    "phone": "Telefon"
   },
   "pageSealed": "Diese Seite ist versiegelt, und dieser Tab hat ihren Schlüssel nicht.",
   "pageNoController": "Die Seite wurde angelegt, nennt aber noch nicht den Verantwortlichen dieses Bereichs: {error}",

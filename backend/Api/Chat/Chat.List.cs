@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Kernel;
 using Microsoft.Data.SqlClient;
 
@@ -90,11 +89,12 @@ public static partial class Chat
         var members = await MembersOfAsync(connection, rows.Select(r => r.Area).Distinct().ToList(), ctx.RequestAborted);
         var sealedNames = await NamesOfAsync(connection, rows.Select(r => r.Area).Distinct().ToList(), ctx.RequestAborted);
         var forms = await Audience.FormsAsync(connection, "chat", rows.Where(r => r.Kind is "area" or "channel").Select(r => r.Id).ToList(), ctx.RequestAborted);
-        var commonPreferences = await PreferencesOfAsync(connection, who.Value.AccountId, Guid.Empty, ctx.RequestAborted) ?? new();
+        /* Alle Einstellungen dieses Kontos in einer Abfrage: je Rozmowa die eigenen, sonst die gemeinsamen (Bereich Guid.Empty). */
+        var saved = await PreferencesOfAllAsync(connection, who.Value.AccountId, ctx.RequestAborted);
+        var commonPreferences = saved.GetValueOrDefault(Guid.Empty) ?? new();
         var preferences = new Dictionary<Guid, Preferences>();
         foreach (var row in rows)
-            preferences[row.Id] = await PreferencesOfAsync(connection, who.Value.AccountId, row.Id, ctx.RequestAborted) ?? commonPreferences;
-
+            preferences[row.Id] = saved.GetValueOrDefault(row.Id) ?? commonPreferences;
 
         await ctx.Response.WriteAsJsonAsync(new
         {
@@ -240,7 +240,7 @@ public static partial class Chat
         if (!Guid.TryParse(body.ChatId, out var chatId) || !Guid.TryParse(body.AreaId, out var areaId)
             || !Guid.TryParse(body.AsRoleId, out var asRole))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna kennung.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
             return;
         }
 

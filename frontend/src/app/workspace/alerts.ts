@@ -28,7 +28,7 @@ import { formNewsPath, pageSteps, viewPath, formsPath } from '../routes';
 
 export type AlertKind = 'forms' | 'chats' | 'bookings' | 'steps' | 'tasks' | 'today' | 'links' | 'learn' | 'duties' | 'records' | 'plans';
 
-export interface AlertKindDef {
+interface AlertKindDef {
   readonly kind: AlertKind;
   readonly label: string;
   readonly says: string;
@@ -184,8 +184,8 @@ export function alertItems(
         });
       }
     } else if (kind === 'tasks') {
-      if (scope === null && (digest?.tasks ?? 0) > 0) {
-        out.push({ kind, key: 'tasks', label: t('workspace.alertItem.tasksNow'), count: digest!.tasks, detail: t('workspace.alertItem.tasks', { count: digest!.tasks }), href: viewPath('tasks') });
+      if (scope === null && digest !== null && digest.tasks > 0) {
+        out.push({ kind, key: 'tasks', label: t('workspace.alertItem.tasksNow'), count: digest.tasks, detail: t('workspace.alertItem.tasks', { count: digest.tasks }), href: viewPath('tasks') });
       }
     } else if (kind === 'today') {
       for (const one of today ?? []) {
@@ -193,8 +193,8 @@ export function alertItems(
         out.push({ kind, key: `t${one.key}`, label: one.title, count: null, detail: time(one.at), href: one.href });
       }
     } else if (kind === 'links') {
-      if (scope === null && (digest?.links ?? 0) > 0) {
-        out.push({ kind, key: 'links', label: t('workspace.alertItem.joinedByLink'), count: digest!.links, detail: `${digest!.links}`, href: viewPath('areas'), seen: { links: true } });
+      if (scope === null && digest !== null && digest.links > 0) {
+        out.push({ kind, key: 'links', label: t('workspace.alertItem.joinedByLink'), count: digest.links, detail: `${digest.links}`, href: viewPath('areas'), seen: { links: true } });
       }
     } else if (kind === 'learn') {
       const learn = digest?.learn;

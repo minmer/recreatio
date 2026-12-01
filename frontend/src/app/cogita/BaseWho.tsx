@@ -42,7 +42,7 @@ const TAB_OF: Record<string, string> = { entity: 'wpisy', revision: 'powtorki', 
  * DER KASTEN „KTO WIDZI" — wer diesen Eintrag (diese Powtórka, diesen
  * Przebieg) liest, und: in eine andere Baza tragen.
  */
-export function WhoSees({ id, title }: { id: string; title?: string }) {
+export function WhoSees({ id }: { id: string }) {
   const t = useT();
   const { lib, me, writes, name } = useCtx();
   const rows = useLibraries();
@@ -82,7 +82,7 @@ export function WhoSees({ id, title }: { id: string; title?: string }) {
 
   return (
     <section className="cg-card">
-      <h3>{title ?? t('cogitaViews.who.title')}</h3>
+      <h3>{t('cogitaViews.who.title')}</h3>
       <p>{t('cogitaViews.who.baseAudience', { name, audience: audience(here) })}</p>
       {writes && me !== null && entry !== undefined && others.length > 0 && (
         <details className="wk-fold">

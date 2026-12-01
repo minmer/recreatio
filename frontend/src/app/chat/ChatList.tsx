@@ -26,7 +26,7 @@ function useTitles(me: Me, chats: readonly ChatRow[], areas: readonly AreaRow[])
 
   useEffect(() => {
     let alive = true;
-    void chatTitles(me, chats, areas).then((out) => { if (alive) setTitles(out); });
+    void chatTitles(me, chats, areas).then((out) => { if (alive) setTitles(out); }, () => undefined);
     return () => { alive = false; };
   }, [key]);
 

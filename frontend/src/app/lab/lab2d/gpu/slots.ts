@@ -80,14 +80,14 @@ export const R = {
 } as const;
 export const REG_STRIDE = 16;
 /** racc: je Gebiet RACC_STRIDE Summen (f32 über CAS). */
-export const RA = { VLIQ: 0, VBUB: 1, NSUM: 2, MSUM: 3, A: 4, B: 5, ACOMP: 6, VSUM: 7 } as const;
+const RA = { VLIQ: 0, VBUB: 1, NSUM: 2, MSUM: 3, A: 4, B: 5, ACOMP: 6, VSUM: 7 } as const;
 export const RACC_STRIDE = 8;
 
 /** heat: je Heizgruppe HEAT_STRIDE f32. */
 export const H = { MODE: 0, POWER: 1, TARGET: 2, ON: 3, P: 4, TMEAN: 5, INTEGRAL: 6, CELLS: 7 } as const;
 export const HEAT_STRIDE = 8;
 /** hacc: je Heizgruppe Summe der Temperaturen (f32) und Zellen (u32). */
-export const HA = { TSUM: 0, CELLS: 1 } as const;
+const HA = { TSUM: 0, CELLS: 1 } as const;
 export const HACC_STRIDE = 2;
 
 /** cgs: Skalare der CG-Löser (je Löser ein Block von CGS_STRIDE; f32 über CAS). */
@@ -158,7 +158,7 @@ export const FF = {
 export const NFF = 20;
 
 /** fu: u32-Flächenfelder. */
-export const FU = { KNOWN: 0, MARK: 1, MARK2: 2, GAS: 3 } as const;
+const FU = { KNOWN: 0, MARK: 1, MARK2: 2, GAS: 3 } as const;
 export const NFU = 4;
 
 /** af: atomare Flächenfelder (Kraft der Blasen auf die Flüssigkeit). */

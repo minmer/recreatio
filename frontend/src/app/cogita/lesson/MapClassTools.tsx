@@ -28,7 +28,7 @@ import './lesson.css';
 
 /* -- Wer leiten darf ----------------------------------------------------------------------------------------------- */
 
-export interface LeadArea { readonly areaId: string; readonly name: string; readonly own: boolean }
+interface LeadArea { readonly areaId: string; readonly name: string; readonly own: boolean }
 
 let areasOnce: Promise<readonly AreaRow[]> | null = null;
 const myAreas = (): Promise<readonly AreaRow[]> => { areasOnce ??= loadAreas().then((r) => r.areas, () => []); return areasOnce; };
@@ -102,7 +102,7 @@ export interface MapTarget {
 
 /* -- Das Menü und die Knöpfe -------------------------------------------------------------------------------------------- */
 
-export interface ClassTools {
+interface ClassTools {
   /** 2026-11-24 — der Teil der Klasse im Menü der Karte (☰ oben links). */
   readonly menuBody: ReactNode;
   /** Im Modus „Prowadzę" (nur wer leiten darf). */
@@ -311,7 +311,7 @@ export interface Assignment {
 }
 
 /** Die Zadania dieser Baza, die der Lernende lesen kann (ein Konto: seine Bereiche; ein Platz: was ihm gegeben wurde). */
-export function useAssignments(lib: CogitaLibrary, me: Me | null, learner: Learner | null, facts: AssignFacts): readonly Assignment[] {
+function useAssignments(lib: CogitaLibrary, me: Me | null, learner: Learner | null, facts: AssignFacts): readonly Assignment[] {
   const [raw, setRaw] = useState<readonly Omit<Assignment, 'state'>[]>([]);
   const holder = learner?.holder ?? null;
   const holderSig = holder === null ? '' : holder.kind === 'role' ? `r:${holder.roleId}` : holder.kind === 'seat' ? `s:${holder.seatId}` : 'l';

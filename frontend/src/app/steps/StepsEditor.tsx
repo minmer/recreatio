@@ -11,8 +11,9 @@ import { newId } from '../core/ids';
 import { WorkspaceError } from '../core/session';
 import { Loading } from '../ui/Loading';
 import { rich, useT } from '../core/i18n';
-import { WEEKDAYS, isoDay, perPeriod, periodText, planText } from './candidateTasks';
+import { WEEKDAYS, perPeriod, periodText, planText } from './candidateTasks';
 import { type DoneBy, type DutyDraft, type ExtensionInfo, type OpenStep, type StepDraft, type TaskDraft, type TaskSchedule, saveSteps, taskIn } from './steps';
+import { keyOf } from '../core/dayMath';
 
 const PickLearn = lazy(() => import('../cogita/LearnStep').then((m) => ({ default: m.PickLearn })));
 
@@ -53,7 +54,7 @@ function newTask(): StepDraft {
   return {
     stepId: newId(), label: '', help: '', doneBy: 'person', visibleToPerson: true, dueAt: '', kind: 'task',
     task: {
-      startsOn: isoDay(first), endsOn: isoDay(last), schedule: 'daily', weekdays: 16, at: '', minutes: '', needed: '', showFrom: '', reportUntil: '',
+      startsOn: keyOf(first), endsOn: keyOf(last), schedule: 'daily', weekdays: 16, at: '', minutes: '', needed: '', showFrom: '', reportUntil: '',
       calendarId: '', itemId: '', presence: false, duties: []
     }
   };
@@ -377,10 +378,7 @@ function TaskEdit({ draft, onChange, onMove, onRemove, first, last }: {
   const tk = draft.task!;
   const setTask = (patch: Partial<TaskDraft>) => onChange({ task: { ...tk, ...patch } });
   const problem = taskProblem(tk);
-  const plan = problem === null ? (() => {
-    const p = taskIn(tk);
-    return { ...p, schedule: tk.schedule, weekdays: p.weekdays } as const;
-  })() : null;
+  const plan = problem === null ? taskIn(tk) : null;
   const item = tk.schedule === 'item';
   const period = perPeriod(tk);
   const duties = tk.duties ?? [];
@@ -396,7 +394,7 @@ function TaskEdit({ draft, onChange, onMove, onRemove, first, last }: {
     const limit = new Date(found.start);
     limit.setMonth(limit.getMonth() + 3);
     const end = found.count <= 1 ? found.start : found.last < limit ? found.last : limit;
-    setTask({ itemId, startsOn: isoDay(found.start), endsOn: isoDay(end) });
+    setTask({ itemId, startsOn: keyOf(found.start), endsOn: keyOf(end) });
   };
 
   return (

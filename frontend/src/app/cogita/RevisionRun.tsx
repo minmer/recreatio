@@ -90,7 +90,7 @@ export function RevisionRun(props: RunProps) {
   return <LangScope lang={props.lib === null ? null : baseLang(props.lib)}><RevisionRunIn {...props} /></LangScope>;
 }
 
-function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via, onAnswer, onOpenRevision, lesson = false, rewards = null, onDone, doneNow = false, closing, backToMap, onTopic, onSlide }: {
+function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via, onAnswer, onOpenRevision, lesson = false, rewards = null, onDone, doneNow = false, closing, backToMap, onTopic }: {
   lib: CogitaLibrary | null;
   source: RunSource;
   learner: Learner | null;
@@ -131,9 +131,8 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
   closing?: Closing;
   /** 2026-11-05 (Prompt 17) — zurück zur Landschaft (sie spielt dort ab, was sich änderte): „Wróć do mapy” am Ende. */
   backToMap?: () => void;
-  /** 2026-11-05 (Prompt 23, C6) — in der Übersicht je Thema: ein Thema zeigen, eine Folie in ihrer Erzählung zeigen (fehlt es: zum Eintrag). */
+  /** 2026-11-05 (Prompt 23, C6) — in der Übersicht je Thema: ein Thema zeigen (fehlt es: zum Eintrag). */
   onTopic?: (id: string) => void;
-  onSlide?: (id: string) => void;
 }) {
   const ctx = useContext(CogitaContext);
   const t = useT();
@@ -413,7 +412,7 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
     return (
       <RevisionRunIn lib={lib} learner={learner} source={{ plan: practice.plan, cards: state.all, ...(source.deps === undefined ? {} : { deps: source.deps }), title: practice.title }}
         via={via ?? source.revisionId} onAnswer={onAnswer} onClose={onClose ?? (() => setPractice(null))} lesson rewards={rewards} {...(closing === undefined ? {} : { closing })}
-        {...(onTopic === undefined ? {} : { onTopic })} {...(onSlide === undefined ? {} : { onSlide })} />
+        {...(onTopic === undefined ? {} : { onTopic })} />
     );
   }
 
@@ -423,7 +422,7 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
   /* 2026-11-01 — eine Lektion (endet von selbst, wenn nichts mehr wartet) zeigt „x z y kart"; Stufen nur beim Üben. */
   const lessonNow = session.plan.mode === 'temporal' || lesson ? lessonProgress(session, Date.now()) : null;
 
-  if (handing && state !== null) {
+  if (handing) {
     return (
       <section className="cg-face" data-run-end="handing" role="status">
         <h2>{W.runDone(askedKeys.current.size)}</h2>
@@ -460,7 +459,7 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
         {/* 2026-11-05 (Prompt 23, C1/C6) — nach einem Lauf „każda raz“ (z. B. „Sprawdź, co wiesz“): je Thema „umiesz“ oder „luka“. */}
         {session.plan.mode === 'once' && lib !== null && stats.answered > 0 && (
           <SelfCheckSummary lib={lib} cards={state.all} asked={[...askedKeys.current]} missed={new Set(log.missed.keys())} seed={seed}
-            {...(onTopic === undefined ? {} : { onTopic })} {...(onSlide === undefined ? {} : { onSlide })}
+            {...(onTopic === undefined ? {} : { onTopic })}
             onFill={(list) => setPractice({ plan: readPlan(list, { mode: 'once', order: 'general', pick: 'next' }), title: SC.fillTitle(source.title ?? '') })} />
         )}
         <p className="cg-muted">{(['known', 'learning', 'unseen'] as const).map((l) => `${LEVEL_LABEL[l]}: ${levels[l]}`).join(' · ')}</p>
@@ -560,7 +559,7 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
           )}
           {/* 2026-11-05 (Prompt 17) — ab drei guten hintereinander ein leiser Zähler; bei 5, 10, 20 leuchtet er kurz. */}
           {inRow >= 3 && <span key={inRow} className={`cg-run-streak${inRow === 5 || inRow === 10 || inRow === 20 ? ' is-glow' : ''}`} data-run-streak={inRow}><RewardIcon name="flame" />{MW.inRow(inRow)}</span>}
-          <button type="button" className="wk-link-btn" data-run-stop="" onClick={() => { void learner?.flush(); setLog((l) => logTick(l, Date.now())); setStopped(true); }}>{t('cogitaLearnRun.run.stop')}</button>
+          <button type="button" className="wk-link-btn" data-run-stop="" onClick={() => { void learner?.flush().catch(() => undefined); setLog((l) => logTick(l, Date.now())); setStopped(true); }}>{t('cogitaLearnRun.run.stop')}</button>
         </span>
       </div>
       <CardFace

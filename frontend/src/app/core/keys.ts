@@ -98,7 +98,7 @@ export const openMasterKey = (accountId: string, passwordKey: Uint8Array, master
  * <b>Ein eigener Fehler und keine Meldung</b>, damit die Oberfläche ihn von
  * „geht nicht" unterscheiden kann: das hier ist kein Defekt, sondern die Stufe.
  */
-export class WriteOnlyRole extends Error {
+class WriteOnlyRole extends Error {
   constructor(readonly roleId: string) {
     super(`Rolle ${roleId} darf gelesen, aber nicht unterschrieben werden.`);
     this.name = 'WriteOnlyRole';

@@ -32,6 +32,7 @@
     "other": "{count} Personen"
   },
   "defaultNumber": "Standardnummer",
+  "unknownNumber": "Nummer unbekannt",
   "edit": {
     "nameIt": "Gib der Gruppe einen Namen.",
     "noComma": "Ein Gruppenname darf kein Komma enthalten.",
