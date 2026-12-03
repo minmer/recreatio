@@ -18,7 +18,7 @@ import { loadSeatChats, seatIdentity } from '../seats/seatChat';
 import { openSeatRoles } from '../roles/memberRole';
 import { heldSeats, keyTextOf, recall } from '../seats/seatKeep';
 import type { SeatView } from '../seats/seatContext';
-import { answersArea, placeFor } from './answersTo';
+import { answersArea, placeFor, seatPlaceFor } from './answersTo';
 import { Learner, targetOf, type Holder, type Target } from './learn';
 import type { CogitaLibrary } from './store';
 import { t } from '../core/i18n';
@@ -130,15 +130,33 @@ export async function targetFor(lib: CogitaLibrary, holder: Holder, override?: s
   if (holder.kind === 'local') return { target: null, fallback: null };
   const said = answersArea(override, lib.settings().storageAreaId);
   /*
-   * 2026-11-01 — NENNT DER ORT DIE „OBSZARY OSÓB" EINES FORMULARS (einen virtuellen Bereich, 0120), schickt eine
-   * Person ihre Antworten in IHREN Bereich darin — versiegelt unter seinem Schlüssel (0136): sie selbst liest ihn, und
-   * wer ihn nach der Regel liest (die Prowadzący), sieht ihre Antworten. Die Lesbarkeit ist der Zugang.
+   * 2026-12-04 (Eigentümer: „die Antworten gehören in den privaten Bereich der Person — oder einen, den zum Lesen der Leiter des
+   * Formulars teilt") — EIN MENSCH AUS EINEM FORMULAR (ein Platz) LERNT IN SEINEM EIGENEN BEREICH:
+   *
+   *   1. sein Bereich der Person im Formular („Bereiche der Personen", ein virtueller Bereich, 0120) — privat, und jeder, den die
+   *      Regel dieses Bereichs zulässt (die Leitung des Formulars), liest ihn; versiegelt unter seinem Schlüssel (0136). Nennt der
+   *      Ort einen dieser virtuellen Bereiche, genau der; sonst der erste.
+   *   2. hat das Formular keine Bereiche der Personen: der Bereich des Formulars — versiegelt NUR für den Menschen selbst und für
+   *      die Przyjęcia des Bereichs (die Leitung); andere Menschen des Formulars lesen dort nichts davon.
+   *   3. Nennt der Ort ausdrücklich einen ANDEREN Bereich (der Baustein, die Powtórka, die Ustawienia der Baza), geht es zuerst
+   *      dorthin — nimmt der Dienst ihn nicht, in den eigenen (1, sonst 2).
+   *
+   * Der Bereich der Baza ist für ihn nie das Ziel ohne ausdrückliche Wahl: vorher war er es — liegt die Baza in einem öffentlichen
+   * Bereich, den der Mensch nicht liest, nahm der Dienst nichts, und die Antworten blieben für immer in diesem Browser.
    */
-  if (holder.kind === 'seat' && said !== null && holder.seatKey !== undefined) {
-    const own = await ownAreaIn(holder.token, holder.seatKey, said).catch(() => null);
-    if (own !== null) {
-      const fallback = await targetOf(lib.areaId);
-      return { target: { areaId: own.areaId, intake: null, areaKey: { epoch: own.epoch, key: own.key } }, fallback: own.areaId === lib.areaId ? null : fallback };
+  if (holder.kind === 'seat') {
+    const portal = await loadPortal(holder.token).catch(() => null);
+    if (portal !== null && !isChallenge(portal)) {
+      /* Nur Bereiche der Person, deren Schlüssel dieser Platz öffnet (ohne Schlüssel kann er dort nicht versiegeln). */
+      const keys = holder.seatKey === undefined ? new Map<string, { epoch: number; key: Uint8Array }>()
+        : await openGrants(portal.grants.filter((g) => (g.virtualAreaId ?? '') !== ''), holder.seatKey).catch(() => new Map<string, { epoch: number; key: Uint8Array }>());
+      const minis = portal.grants.filter((g) => (g.virtualAreaId ?? '') !== '' && keys.has(g.areaId)).map((g) => ({ areaId: g.areaId, virtualAreaId: g.virtualAreaId! }));
+      const plan = seatPlaceFor(said, minis, portal.areaId);
+      const as = async (where: { readonly areaId: string; readonly mini: boolean }): Promise<Target> => {
+        const key = where.mini ? keys.get(where.areaId) : undefined;
+        return key !== undefined ? { areaId: where.areaId, intake: null, areaKey: { epoch: key.epoch, key: key.key } } : targetOf(where.areaId);
+      };
+      return { target: await as(plan.place), fallback: plan.fallback === null ? null : await as(plan.fallback) };
     }
   }
   const personal = holder.kind === 'role' ? await personalArea() : null;
@@ -148,16 +166,6 @@ export async function targetFor(lib: CogitaLibrary, holder: Holder, override?: s
     return where.own ? { ...target, own: true } : target;
   };
   return { target: await as(place), fallback: fallback === null ? null : await as(fallback) };
-}
-
-/** Der eigene Bereich eines Platzes in einem virtuellen Bereich seines Formulars — mit seinem Schlüssel; `null`: keiner. */
-async function ownAreaIn(token: string, seatKey: Uint8Array, virtualAreaId: string): Promise<{ readonly areaId: string; readonly epoch: number; readonly key: Uint8Array } | null> {
-  const portal = await loadPortal(token);
-  if (isChallenge(portal)) return null;
-  const grant = portal.grants.find((g) => (g.virtualAreaId ?? '').toLowerCase() === virtualAreaId.toLowerCase());
-  if (grant === undefined) return null;
-  const opened = (await openGrants([grant], seatKey)).get(grant.areaId);
-  return opened === undefined ? null : { areaId: grant.areaId, epoch: opened.epoch, key: opened.key };
 }
 
 /** 2026-11-05 — wie weit das Laden der eigenen Fortschritte ist: geöffnete Stapel, und wie viele es sind (`null`: unbekannt). */

@@ -391,6 +391,10 @@
     "madeTitle": "Dein persönlicher Link",
     "madeText": "Behalte diesen Link — er ist dein Zugang, ohne Passwort. Wer ihn hat, lernt als du (gib ihn also nicht weiter). Dein Fortschritt wartet dort auf jedem Gerät auf dich.",
     "copy": "Link kopieren",
-    "continue": "Weiter"
+    "continue": "Weiter",
+    "notSaved": {
+      "one": "Dein Fortschritt wird nicht auf dem Server gespeichert ({count} Paket wartet nur in diesem Browser): {reason} Sag bitte deinen Leitenden Bescheid.",
+      "other": "Dein Fortschritt wird nicht auf dem Server gespeichert ({count} Pakete warten nur in diesem Browser): {reason} Sag bitte deinen Leitenden Bescheid."
+    }
   }
 }

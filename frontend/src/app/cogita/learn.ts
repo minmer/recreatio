@@ -811,6 +811,17 @@ export class Learner {
   private readonly listeners = new Set<() => void>();
   /** Wie viele Antworten nicht hinaus konnten und in der Ablage warten. */
   waiting = 0;
+  /**
+   * 2026-12-03 (Eigentümer: „die Fortschritte werden nicht gespeichert") — DER DIENST NIMMT DIE ANTWORTEN NICHT (ein Nein, nicht
+   * fehlendes Netz) und kein Ausweichort half: sein Grund. Dann warten sie nur in diesem Browser — das soll man sehen
+   * (`LearnerLine`), statt es auf einem anderen Gerät zu merken. `null`: zuletzt ging es (oder es fehlte nur das Netz).
+   */
+  problem: string | null = null;
+
+  /** Nach einem Fehlschlag beim Senden: ein Nein des Dienstes merken (fehlendes Netz nicht). */
+  private refused(e: unknown): void {
+    if (e instanceof WorkspaceError && !(e instanceof Unreachable)) this.problem = e.message;
+  }
 
   /**
    * `target`: wohin die Antworten gehen. 2026-11-01 — `fallback`: wohin, wenn der Dienst den Bereich nicht nimmt
@@ -1200,10 +1211,12 @@ export class Learner {
       dropWaiting(this.waitKey(), { values: went('values') ? waiting.values : {}, suspend: went('suspend') ? waiting.suspend : {} });
       if (places !== null) { if (went('position')) this.clearPendingSent(places); else this.positionsDirty = true; }
       this.retry = LATEST_RETRY;
+      if (stored.size > 0) this.problem = null;
     } catch (e) {
       if (places !== null) this.positionsDirty = true;
       /* Der Dienst nimmt den Bereich nicht: zum Ausweichort — und gleich noch einmal dorthin. */
       if (refusedArea(e) && await this.retarget()) { await this.syncOnce(); return; }
+      this.refused(e);
       this.retryLater();
     }
   }
@@ -1348,9 +1361,11 @@ export class Learner {
     try {
       const done = await postBatches(holder, [batch]);
       for (const id of done.stored) await idbDelete('outbox', outboxKey(holder, id));
+      if (done.stored.length > 0) this.problem = null;
     } catch (e) {
       /* Wartet in der Ablage — ausser der Dienst nimmt den Bereich nicht: dann zum Ausweichort. */
       if (refusedArea(e) && await this.retarget()) return;
+      this.refused(e);
     }
     this.waiting = (await pending(holder)).length;
     this.changed();
@@ -1368,7 +1383,7 @@ export class Learner {
     if (this.latestWaits()) void this.syncLatest().catch(() => undefined);
     if (answers.length > 0) await this.send({ v: 1, kind: 'answers', answers, snapshots });
     else {
-      try { await flushOutbox(this.holder); } catch (e) { if (refusedArea(e) && await this.retarget()) return; /* sonst später */ }
+      try { await flushOutbox(this.holder); } catch (e) { if (refusedArea(e) && await this.retarget()) return; this.refused(e); /* sonst später */ }
       this.waiting = (await pending(this.holder)).length;
       this.changed();
     }

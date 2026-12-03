@@ -741,7 +741,7 @@ public static partial class Cogita
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
         var area = seat is null ? null : await LibraryAreaAsync(connection, id, ctx.RequestAborted);
-        if (seat is null || area is null || !await Library.SeatReadsAsync(connection, seat.Value.Id, area.Value, ctx.RequestAborted))
+        if (seat is null || area is null || !await Library.SeatUsesAsync(connection, seat.Value.Id, area.Value, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
             return;
@@ -805,7 +805,7 @@ public static partial class Cogita
             if (batch is null) { await Fail(ctx, StatusCodes.Status400BadRequest, problem!); return; }
 
             var libraryArea = await LibraryAreaAsync(connection, batch.LibraryId, ctx.RequestAborted);
-            if (libraryArea is null || !await Library.SeatReadsAsync(connection, seat.Value.Id, libraryArea.Value, ctx.RequestAborted))
+            if (libraryArea is null || !await Library.SeatUsesAsync(connection, seat.Value.Id, libraryArea.Value, ctx.RequestAborted))
             {
                 await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
                 return;
@@ -877,7 +877,7 @@ public static partial class Cogita
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
         var area = seat is null ? null : await LibraryAreaAsync(connection, libraryId, ctx.RequestAborted);
-        if (seat is null || area is null || !await Library.SeatReadsAsync(connection, seat.Value.Id, area.Value, ctx.RequestAborted))
+        if (seat is null || area is null || !await Library.SeatUsesAsync(connection, seat.Value.Id, area.Value, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
             return;

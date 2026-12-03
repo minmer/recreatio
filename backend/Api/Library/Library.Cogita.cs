@@ -82,6 +82,21 @@ public static partial class Library
         return (int)(await cmd.ExecuteScalarAsync(ct) ?? 0) == 1;
     }
 
+    /// <summary>
+    /// 2026-12-03 (Eigentümer: „die Fortschritte werden nicht gespeichert") — DARF EIN PLATZ MIT DIESER BAZA LERNEN (seine eigenen
+    /// Antworten speichern, seinen Termin, Hinweise an die Autoren)? Wenn er ihren Bereich liest (<see cref="SeatReadsAsync"/>) —
+    /// ODER wenn der Bereich für alle lesbar ist (<c>public_level</c>): dann öffnet er die Baza ohnehin (die Weltkarte auf der Seite).
+    /// Vorher wies der Dienst die Antworten eines solchen Platzes ab (404); sie blieben unbemerkt in seinem Browser und fehlten auf
+    /// jedem anderen Gerät. WOHIN die Antworten gehen, prüft der Aufrufer weiter für sich (der Bereich des Platzes, seiner Rollen).
+    /// </summary>
+    internal static async Task<bool> SeatUsesAsync(SqlConnection connection, Guid seatId, Guid areaId, CancellationToken ct)
+    {
+        if (await SeatReadsAsync(connection, seatId, areaId, ct)) return true;
+        await using var cmd = new SqlCommand("SELECT CASE WHEN EXISTS (SELECT 1 FROM app.area WHERE id = @area AND public_level <> N'none') THEN 1 ELSE 0 END;", connection);
+        cmd.Parameters.AddWithValue("@area", areaId);
+        return (int)(await cmd.ExecuteScalarAsync(ct) ?? 0) == 1;
+    }
+
     private static async Task<(Guid AreaId, int CurrentEpoch)?> SeatLibraryAsync(
         HttpContext ctx, SqlConnection connection, string token, Guid id)
     {

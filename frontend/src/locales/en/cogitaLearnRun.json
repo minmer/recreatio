@@ -391,6 +391,10 @@
     "madeTitle": "Your personal link",
     "madeText": "Keep this link — it is your access, without a password. Whoever has it learns as you (so do not pass it on). Your progress waits for you there on any device.",
     "copy": "Copy the link",
-    "continue": "Continue"
+    "continue": "Continue",
+    "notSaved": {
+      "one": "Your progress is not being saved on the server ({count} packet waits only in this browser): {reason} Please tell your leaders.",
+      "other": "Your progress is not being saved on the server ({count} packets wait only in this browser): {reason} Please tell your leaders."
+    }
   }
 }

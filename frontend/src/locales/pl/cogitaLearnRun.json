@@ -431,6 +431,12 @@
     "madeTitle": "Twój osobisty link",
     "madeText": "Zachowaj ten link — to Twój dostęp, bez hasła. Kto go ma, uczy się jako Ty (więc go nie przekazuj). Twoje postępy czekają tam na Ciebie na każdym urządzeniu.",
     "copy": "Skopiuj link",
-    "continue": "Dalej"
+    "continue": "Dalej",
+    "notSaved": {
+      "one": "Twoje postępy nie zapisują się na serwerze ({count} paczka czeka tylko w tej przeglądarce): {reason} Daj znać prowadzącym.",
+      "few": "Twoje postępy nie zapisują się na serwerze ({count} paczki czekają tylko w tej przeglądarce): {reason} Daj znać prowadzącym.",
+      "many": "Twoje postępy nie zapisują się na serwerze ({count} paczek czeka tylko w tej przeglądarce): {reason} Daj znać prowadzącym.",
+      "other": "Twoje postępy nie zapisują się na serwerze ({count} paczki czekają tylko w tej przeglądarce): {reason} Daj znać prowadzącym."
+    }
   }
 }

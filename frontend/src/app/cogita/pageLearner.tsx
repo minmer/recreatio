@@ -218,10 +218,19 @@ export function LearnerLine({ learner, lib }: { learner: PageLearner; lib: Cogit
   const who = learner.name ?? (learner.as === 'seat' ? t('cogitaLearnRun.intro.linkPerson') : t('cogitaLearnRun.intro.you'));
   const target = learner.learner?.target ?? null;
   const office = target !== null ? target.own !== true && (target.intake !== null || target.areaKey !== undefined) : learner.as === 'seat' || lib.settings().storageAreaId !== undefined;
+  /*
+   * 2026-12-03 (Eigentümer: „die Fortschritte werden nicht gespeichert") — NIMMT DER DIENST DIE ANTWORTEN NICHT, sagt es die Zeile:
+   * sie warten nur in diesem Browser, auf einem anderen Gerät fehlen sie. Vorher sah das niemand.
+   */
+  const problem = learner.learner?.problem ?? null;
+  const waiting = learner.learner?.waiting ?? 0;
   return (
-    <p className="wk-card-muted" data-learner-as={learner.as} data-learner-office={office ? '' : undefined}>
-      {learner.as === 'local' ? t('cogitaLearnRun.run.noAccount')
-        : office ? t('cogitaLearnRun.intro.asOffice', { who }) : t('cogitaLearnRun.intro.asOwn', { who })}
-    </p>
+    <>
+      <p className="wk-card-muted" data-learner-as={learner.as} data-learner-office={office ? '' : undefined}>
+        {learner.as === 'local' ? t('cogitaLearnRun.run.noAccount')
+          : office ? t('cogitaLearnRun.intro.asOffice', { who }) : t('cogitaLearnRun.intro.asOwn', { who })}
+      </p>
+      {problem !== null && waiting > 0 && <p className="wk-warn" role="status" data-learner-unsaved={waiting}>{t('cogitaLearnRun.intro.notSaved', { count: waiting, reason: problem })}</p>}
+    </>
   );
 }

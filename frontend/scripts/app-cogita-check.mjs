@@ -3379,6 +3379,18 @@ check('goals and lines follow the one logic', [
     [{ place: { areaId: 'P', own: true }, fallback: null }, { place: { areaId: 'BASE', own: false }, fallback: null }]);
   check('… a seat sends where the place says, refused there to the base area; nothing named: the base area', [ANS.placeFor('seat', 'K', null, 'BASE'), ANS.placeFor('seat', null, null, 'BASE'), ANS.placeFor('seat', 'base', null, 'BASE')],
     [{ place: { areaId: 'K', own: false }, fallback: { areaId: 'BASE', own: false } }, { place: { areaId: 'BASE', own: false }, fallback: null }, { place: { areaId: 'base', own: false }, fallback: null }]);
+  /* 2026-12-04 (Eigentümer: „in den privaten Bereich der Person, oder einen, den zum Lesen die Leitung des Formulars teilt”). */
+  const minis = [{ areaId: 'M1', virtualAreaId: 'V1' }, { areaId: 'M2', virtualAreaId: 'V2' }];
+  check('a person from a form, nothing named: her own person area (the first), backed by the form area — never the base area',
+    ANS.seatPlaceFor(null, minis, 'FORM'), { place: { areaId: 'M1', mini: true }, fallback: { areaId: 'FORM', mini: false } });
+  check('… the place names one of her form’s virtual areas: her person area in exactly that one (case does not matter)',
+    ANS.seatPlaceFor('v2', minis, 'FORM'), { place: { areaId: 'M2', mini: true }, fallback: { areaId: 'FORM', mini: false } });
+  check('… a form without person areas: the form area (only she and the form’s leaders read it), no further fallback',
+    ANS.seatPlaceFor(null, [], 'FORM'), { place: { areaId: 'FORM', mini: false }, fallback: null });
+  check('… another area named explicitly: there first, refused there to her own area',
+    [ANS.seatPlaceFor('K', minis, 'FORM'), ANS.seatPlaceFor('K', [], 'FORM')],
+    [{ place: { areaId: 'K', mini: false }, fallback: { areaId: 'M1', mini: true } }, { place: { areaId: 'K', mini: false }, fallback: { areaId: 'FORM', mini: false } }]);
+  check('… the form area named explicitly: there, nothing behind it', ANS.seatPlaceFor('form', [], 'FORM'), { place: { areaId: 'form', mini: false }, fallback: null });
   check('… the refusal word of the service („area”) is recognised, nothing else', [LRN.refusedArea(new SE.WorkspaceError('x', 'area')), LRN.refusedArea(new SE.WorkspaceError('x')), LRN.refusedArea(new Error('x'))], [true, false, false]);
 }
 

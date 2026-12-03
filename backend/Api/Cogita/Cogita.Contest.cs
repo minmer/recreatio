@@ -115,6 +115,32 @@ public static partial class Cogita
                 await kick.ExecuteNonQueryAsync(ct);
                 continue;
             }
+            /*
+                2026-12-04 (Eigentümer: „was passiert mit jemandem, der hinausgeworfen wurde — er soll wieder hinein können") — DER
+                GASTGEBER NIMMT WIEDER AUF: wer entfernt war, darf wieder antworten (Platz unter den 30 vorausgesetzt). Wer nur die
+                Verbindung verlor, braucht das nicht: sein Gerät behält sein Geheimnis und ist mit demselben Link sofort wieder da.
+            */
+            if (e.Kind == "readmit")
+            {
+                if (!presence.Host) return (StatusCodes.Status403Forbidden, "To zdarzenie wysyła gospodarz.");
+                var who = ParticipantNamed(e.Plain);
+                if (who is null || who.Length > 64) return (StatusCodes.Status400BadRequest, "Kogo przywrócić?");
+                await using var back = new SqlCommand("""
+                    BEGIN TRANSACTION;
+                    DECLARE @held int = (SELECT 1 FROM app.cogita_session WITH (UPDLOCK, ROWLOCK) WHERE id = @s);
+                    UPDATE app.cogita_contest_entrant SET removed_at = NULL
+                     WHERE session_id = @s AND participant = @p AND removed_at IS NOT NULL
+                       AND (SELECT COUNT(*) FROM app.cogita_contest_entrant WHERE session_id = @s AND removed_at IS NULL) < @max;
+                    COMMIT TRANSACTION;
+                    SELECT CASE WHEN removed_at IS NULL THEN 1 ELSE 2 END FROM app.cogita_contest_entrant WHERE session_id = @s AND participant = @p;
+                    """, connection);
+                back.Parameters.AddWithValue("@s", sessionId);
+                back.Parameters.AddWithValue("@p", who);
+                back.Parameters.AddWithValue("@max", MaxEntrants);
+                var state = await back.ExecuteScalarAsync(ct);
+                if (state is int and 2) return (StatusCodes.Status409Conflict, $"Zawody są pełne ({MaxEntrants} osób).");
+                continue;
+            }
             if (!ParticipantKinds.Contains(e.Kind)) continue;
             if (!ContestParticipantKinds.Contains(e.Kind)) return (StatusCodes.Status400BadRequest, "Tego w zawodach się nie wysyła.");
             entrant ??= EntrantOf(ctx);

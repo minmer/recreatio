@@ -30,6 +30,31 @@ interface AnswersPlace {
 }
 
 /** Wohin ein Halter schickt — und wohin, wenn der Dienst den Bereich nicht nimmt (`null`: es gibt nichts anderes). */
+/**
+ * 2026-12-04 (Eigentümer: „die Antworten gehören in den privaten Bereich der Person — oder einen, den zum Lesen der Leiter des
+ * Formulars teilt") — WOHIN EIN MENSCH AUS EINEM FORMULAR (ein Platz) SCHICKT. `minis`: seine Bereiche der Person (je einer
+ * eines virtuellen Bereichs seines Formulars, 0120); `formArea`: der Bereich des Formulars.
+ * <code>
+ *   nichts ausdrücklich genannt     sein Bereich der Person (der erste), sonst der Bereich des Formulars
+ *   genannt: einer seiner virtuellen Bereiche    sein Bereich darin
+ *   genannt: ein anderer Bereich    der zuerst — nimmt ihn der Dienst nicht, der eigene (wie oben)
+ * </code>
+ * Der Ausweichort hinter dem Bereich der Person ist der des Formulars: den nimmt der Dienst immer. Der Bereich der Baza ist nie
+ * ohne ausdrückliche Wahl das Ziel (`holders.ts` `targetFor`).
+ */
+export function seatPlaceFor(said: string | null, minis: readonly { readonly areaId: string; readonly virtualAreaId: string }[], formArea: string): {
+  readonly place: { readonly areaId: string; readonly mini: boolean };
+  readonly fallback: { readonly areaId: string; readonly mini: boolean } | null;
+} {
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const named = said === null ? undefined : minis.find((m) => same(m.virtualAreaId, said));
+  const ownMini = named ?? minis[0];
+  const mine = ownMini === undefined ? { areaId: formArea, mini: false } : { areaId: ownMini.areaId, mini: true };
+  const backstop = mine.mini ? { areaId: formArea, mini: false } : null;
+  if (said === null || named !== undefined) return { place: mine, fallback: backstop };
+  return { place: { areaId: said, mini: false }, fallback: same(said, mine.areaId) ? backstop : mine };
+}
+
 export function placeFor(holder: 'role' | 'seat', said: string | null, personal: string | null, baseArea: string): { readonly place: AnswersPlace; readonly fallback: AnswersPlace | null } {
   const rest: AnswersPlace = holder === 'role' && personal !== null ? { areaId: personal, own: true } : { areaId: baseArea, own: false };
   if (said === null) return { place: rest, fallback: null };
