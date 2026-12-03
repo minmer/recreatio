@@ -73,7 +73,8 @@
     "streak": "Bonus for correct answers in a row",
     "streakLimit": "Full streak bonus after",
     "wrong": "Penalty for a wrong answer",
-    "toMap": "Choose towers on the map →"
+    "toMap": "Choose towers on the map →",
+    "look": "Look (for the whole game)"
   },
   "pick": {
     "title": "Towers for “{name}”",
@@ -106,7 +107,24 @@
     "canJoin": "you can take part"
   },
   "board": {
-    "empty": "No points yet."
+    "empty": "No points yet.",
+    "title": "Ranking",
+    "first": "First to answer",
+    "legendAnswered": "answered",
+    "legendFirst": "first",
+    "legendStreak": "right in a row",
+    "streak": {
+      "one": "{count} right in a row",
+      "other": "{count} right in a row"
+    },
+    "up": {
+      "one": "up {count} place",
+      "other": "up {count} places"
+    },
+    "down": {
+      "one": "down {count} place",
+      "other": "down {count} places"
+    }
   },
   "panel": {
     "opening": "Opening the competition…",
@@ -158,7 +176,9 @@
     },
     "ms": "{ms} ms",
     "kick": "Remove",
-    "kickAsk": "Remove {name} from the competition? They cannot join again."
+    "kickAsk": "Remove {name} from the competition? They cannot join again.",
+    "colStreak": "Streak",
+    "colFirsts": "First"
   },
   "screen": {
     "decides": "This screen decides",
@@ -177,7 +197,10 @@
     "answered": "{count} of {total} answered",
     "answeredLeft": "{left} s · {count} of {total} answered",
     "rightIs": "Right answer:",
-    "correctCount": "{count} of {total} correct"
+    "correctCount": "{count} of {total} correct",
+    "joinedShort": "joined",
+    "fastest": "Fastest: {name} · {s} s",
+    "getReady": "Get ready"
   },
   "play": {
     "opening": "Opening the competition…",
@@ -209,6 +232,97 @@
     "code": "Code from the screen",
     "enter": "Join",
     "notContest": "This code does not belong to a competition.",
-    "gone": "This competition is closed or no longer exists."
+    "gone": "This competition is closed or no longer exists.",
+    "send": "Send",
+    "placeShort": "#{place}",
+    "toCollect": "Badges to collect in this game:"
+  },
+  "now": {
+    "waiting": "Still thinking",
+    "answered": "Answered",
+    "right": "Right",
+    "wrong": "Wrong",
+    "late": "Too late",
+    "none": "No answer"
+  },
+  "points": {
+    "base": "Right answer",
+    "first": "First",
+    "speed": "Speed",
+    "streak": "Streak",
+    "wrong": "Wrong answer",
+    "firstWrong": "First wrong",
+    "wrongStreak": "Wrong in a row"
+  },
+  "badge": {
+    "first": "Fastest",
+    "streak3": "On fire",
+    "streak5": "Unstoppable",
+    "streak10": "Legend",
+    "flawless": "Flawless",
+    "lightning": "Lightning",
+    "climber": "Climber"
+  },
+  "badgeSays": {
+    "first": "Fastest right answer in a round",
+    "streak3": "3 right answers in a row",
+    "streak5": "5 right answers in a row",
+    "streak10": "10 right answers in a row",
+    "flawless": "At least 3 answers and none wrong",
+    "lightning": "A right answer in under 2 seconds",
+    "climber": "Up 3 or more places in one round"
+  },
+  "award": {
+    "fastest": "Fastest",
+    "streak": "Longest streak",
+    "firsts": "Most often first",
+    "accurate": "Most accurate",
+    "seconds": "{s} s",
+    "percent": "{n} %",
+    "times": "×{n}"
+  },
+  "tabs": {
+    "label": "Game and ranking",
+    "play": "Game",
+    "rank": "Ranking"
+  },
+  "round": {
+    "right": "Right!",
+    "wrong": "Not this time",
+    "late": "Too late",
+    "none": "No answer",
+    "first": "You were the fastest!",
+    "newBadge": "New badge",
+    "streak": {
+      "one": "{count} right in a row",
+      "other": "{count} right in a row"
+    },
+    "lost": {
+      "one": "Your streak of {count} ended",
+      "other": "Your streak of {count} ended"
+    },
+    "place": "Place {place} of {count}"
+  },
+  "stats": {
+    "place": "Place",
+    "points": "Points",
+    "correct": "Right",
+    "streak": "Streak",
+    "best": {
+      "one": "best {count}",
+      "other": "best {count}"
+    },
+    "average": "Average time",
+    "firsts": "Fastest"
+  },
+  "theme": {
+    "studio": "Studio",
+    "studioSays": "Light and calm — for classrooms and talks",
+    "slate": "Slate",
+    "slateSays": "Dark graphite with amber accents",
+    "arcade": "Arcade",
+    "arcadeSays": "Bright and playful answer tiles",
+    "neon": "Neon",
+    "neonSays": "Dark blue with glowing edges"
   }
 }

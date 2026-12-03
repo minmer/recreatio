@@ -158,7 +158,7 @@ function useAutoGo(on: boolean, seconds: number, go: () => void): number | null 
 const NONE: ReadonlySet<string> = new Set();
 
 /** Der Weg und die Einladung zum nächsten Teil (nach einem Teil; im Vollbild der Teil „Dalej"). */
-export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, auto = false, card = false, onShow, more, arrived, onSkip, onRestore, order = null, skipped = NONE, onUnskip }: {
+export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, auto = false, card = false, onShow, more, arrived, onSkip, onRestore, order = null, skipped = NONE, onUnskip, direct }: {
   tt: Timetable;
   ctx: PanelCtx;
   rules: readonly LevelRule[];
@@ -193,6 +193,8 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
    */
   skipped?: ReadonlySet<string>;
   onUnskip?: () => void;
+  /** 2026-12-03 — vor einer Wiederholung: gleich zum Schritt, vor dem sie steht (`null`: keiner). */
+  direct?: (step: PlanStep) => { readonly label: string; readonly go: () => void } | null;
 }) {
   const { t, nameOf } = ctx;
   const first = tt.upcoming[0];
@@ -291,7 +293,12 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
           {ctx.canLearn && anchor !== null && (
             <div className="cg-wm-steppop" ref={pop} {...(pickedPart === undefined ? {} : { 'data-world-picked': stepKey(pickedPart.step) })}>
               {pickedPart === undefined ? (
-                next !== undefined && <button type="button" className="wk-btn cg-wm-go" autoFocus onClick={() => onGo(next)} title={stepText(next, ctx)} data-world-next-go={next.kind}>{t('cogitaWorld.way.start')} ▶</button>
+                next !== undefined && (
+                  <>
+                    <button type="button" className="wk-btn cg-wm-go" autoFocus onClick={() => onGo(next)} title={stepText(next, ctx)} data-world-next-go={next.kind}>{t('cogitaWorld.way.start')} ▶</button>
+                    <DirectButton d={direct?.(next) ?? null} t={t} />
+                  </>
+                )
               ) : pickedPart.state === 'skipped' ? (
                 <>
                   {onRestore !== undefined && <button type="button" className="wk-btn" onClick={() => { setPicked(null); onRestore(pickedPart.step); }} title={t('cogitaWorld.way.partOf', { n: nAt(stepKey(pickedPart.step)), all })} data-world-picked-restore={stepKey(pickedPart.step)}>{t('cogitaWorld.way.restore')}</button>}
@@ -300,6 +307,7 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
               ) : (
                 <>
                   <button type="button" className="wk-btn cg-wm-go" onClick={() => { setPicked(null); onGo(pickedPart.step); }} title={stepText(pickedPart.step, ctx)} data-world-picked-go={stepKey(pickedPart.step)}>{t('cogitaWorld.way.goHere')} ▶</button>
+                  <DirectButton d={direct?.(pickedPart.step) ?? null} t={t} onBefore={() => setPicked(null)} />
                   {onSkip !== undefined && <button type="button" className="wk-btn wk-btn-line" onClick={() => { setPicked(null); onSkip(pickedPart.step); }} title={t('cogitaWorld.way.skipSays')} data-world-picked-skip={stepKey(pickedPart.step)}>{t('cogitaWorld.way.skip')} ↷</button>}
                   <button type="button" className="cg-wm-wayx" onClick={() => setPicked(null)} aria-label={t('cogitaWorld.panel.close')} data-world-picked-close="">×</button>
                 </>
@@ -343,6 +351,7 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
           {stepMeta(next, ctx, rules) !== '' && <p className="cg-wm-meta">{stepMeta(next, ctx, rules)}</p>}
           <div className="wk-actions">
             {ctx.canLearn && <button type="button" className="wk-btn cg-wm-go" autoFocus onClick={() => onGo(next)} data-world-next-go={next.kind}>{stepAction(next, ctx) ?? t('cogitaWorld.way.go')} ▶</button>}
+            {ctx.canLearn && <DirectButton d={direct?.(next) ?? null} t={t} />}
             {ctx.canLearn && next.kind === 'run' && next.prepare.length > 0 && onPrepare !== undefined && <button type="button" className="wk-btn wk-btn-line" onClick={() => onPrepare(next)} data-world-next-prepare={next.prepare.length}>{t('cogitaWorld.panel.prepareN', { count: next.prepare.length })}</button>}
             {left !== null && (
               <p className="cg-fin-auto" role="timer" aria-live="off" data-world-next-auto={left}>
@@ -364,7 +373,13 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
  * jetzt getan wird — Wiederholung, eine Geschichte erkunden, einen Turm erobern — mit einem Knopf Start") — DIE TAFEL DES SCHRITTES
  * über der Mitte der Karte. Esc oder ein Klick daneben schliesst sie (der Weg bleibt).
  */
-export function StepSheet({ step, n, all, ctx, rules, onStart, onPrepare, onSkip, onClose }: {
+/** 2026-12-03 — „Od razu do ścieżki / wieży": eine Wiederholung überspringen und gleich den Schritt beginnen, vor dem sie steht. */
+function DirectButton({ d, t, onBefore }: { d: { readonly label: string; readonly go: () => void } | null; t: PanelCtx['t']; onBefore?: () => void }) {
+  if (d === null) return null;
+  return <button type="button" className="wk-btn wk-btn-line" onClick={() => { onBefore?.(); d.go(); }} title={t('cogitaWorld.way.directSays')} data-world-direct="">{d.label} ⏭</button>;
+}
+
+export function StepSheet({ step, n, all, ctx, rules, onStart, onPrepare, onSkip, onClose, direct = null }: {
   step: PlanStep;
   n: number;
   all: number;
@@ -374,6 +389,7 @@ export function StepSheet({ step, n, all, ctx, rules, onStart, onPrepare, onSkip
   onPrepare?: () => void;
   onSkip: () => void;
   onClose: () => void;
+  direct?: { readonly label: string; readonly go: () => void } | null;
 }) {
   const { t } = ctx;
   const w = partWords(step, ctx);
@@ -396,6 +412,7 @@ export function StepSheet({ step, n, all, ctx, rules, onStart, onPrepare, onSkip
         {meta !== '' && <p className="cg-wm-meta">{meta}</p>}
         <div className="cg-wm-sheetbtns">
           <button type="button" className="wk-btn cg-wm-go" autoFocus onClick={onStart} data-world-sheet-start={step.kind}>{stepAction(step, ctx) ?? t('cogitaWorld.way.start')} ▶</button>
+          <DirectButton d={direct} t={t} />
           {step.kind === 'run' && step.prepare.length > 0 && onPrepare !== undefined && <button type="button" className="wk-btn wk-btn-line" onClick={onPrepare} data-world-sheet-prepare={step.prepare.length}>{t('cogitaWorld.panel.prepareN', { count: step.prepare.length })}</button>}
           <button type="button" className="wk-btn wk-btn-line" onClick={onSkip} title={t('cogitaWorld.way.skipSays')} data-world-sheet-skip={stepKey(step)}>{t('cogitaWorld.way.skip')} ↷</button>
         </div>

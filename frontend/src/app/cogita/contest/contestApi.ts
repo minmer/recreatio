@@ -27,7 +27,7 @@ import {
   type Connection, type Credentials, type SessionEvent, type SessionRow
 } from '../live';
 import type { RoomPulse } from '../sessionEvents';
-import { readContest, type ContestConfig, type ContestMode, type ContestOrder, type ContestState, type Ev } from './contestModel';
+import { readContest, readTheme, type ContestConfig, type ContestMode, type ContestOrder, type ContestState, type ContestTheme, type Ev } from './contestModel';
 
 /* -- Schlüssel ------------------------------------------------------------------------------------------------------------ */
 
@@ -130,6 +130,7 @@ export interface NewContest {
   readonly title: string;
   readonly mode: ContestMode;
   readonly rules: LiveRules;
+  readonly theme: ContestTheme;
   readonly viewKey: string;
   readonly towers: readonly string[];
   readonly cards: readonly string[];
@@ -146,14 +147,14 @@ export async function createContest(input: NewContest, areaKey: Uint8Array): Pro
   if (made.secret !== null) rememberSecret(made.session.sessionId, made.secret);
   const pair = await newP256();
   const config: ContestConfig = {
-    v: 1, title: input.title, mode: input.mode, rules: input.rules, libraryId: input.libraryId, viewKey: input.viewKey, towers: input.towers,
+    v: 1, title: input.title, mode: input.mode, rules: input.rules, theme: input.theme, libraryId: input.libraryId, viewKey: input.viewKey, towers: input.towers,
     cards: input.cards, order: input.order, raceSeconds: input.raceSeconds, hostPublic: pair.publicKey, hostPrivate: pair.privateKey
   };
   const eventId = newId();
   await postEvents(made.session.sessionId, [
     { eventId, kind: 'config', epoch: input.epoch, sealed: await sealForSession(made.key, eventId, config) },
     /* Offen: was ein Gerät ohne Schlüssel zum Beitreten braucht. */
-    { eventId: newId(), kind: 'meta', epoch: input.epoch, plain: JSON.stringify({ contest: 1, hostPublic: pair.publicKey, mode: input.mode, total: input.cards.length, library: input.libraryId }) }
+    { eventId: newId(), kind: 'meta', epoch: input.epoch, plain: JSON.stringify({ contest: 1, hostPublic: pair.publicKey, mode: input.mode, theme: input.theme, total: input.cards.length, library: input.libraryId }) }
   ]);
   return made.session;
 }
@@ -165,12 +166,12 @@ export function contestLink(sessionId: string, secret: string, key: Uint8Array, 
 }
 
 /** Die offene Hälfte von `meta`: was ein Gerät ohne Schlüssel braucht. */
-export function metaOf(raw: readonly SessionEvent[]): { hostPublic: string; mode: ContestMode; total: number } | null {
+export function metaOf(raw: readonly SessionEvent[]): { hostPublic: string; mode: ContestMode; total: number; theme: ContestTheme } | null {
   for (const e of raw) {
     if (e.kind !== 'meta' || e.plain === null) continue;
     try {
       const m = JSON.parse(e.plain) as Record<string, unknown>;
-      if (m.contest === 1 && typeof m.hostPublic === 'string') return { hostPublic: m.hostPublic, mode: m.mode === 'race' ? 'race' : 'live', total: typeof m.total === 'number' ? m.total : 0 };
+      if (m.contest === 1 && typeof m.hostPublic === 'string') return { hostPublic: m.hostPublic, mode: m.mode === 'race' ? 'race' : 'live', total: typeof m.total === 'number' ? m.total : 0, theme: readTheme(m.theme) };
     } catch { /* weiter */ }
   }
   return null;

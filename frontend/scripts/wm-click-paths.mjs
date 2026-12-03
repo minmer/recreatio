@@ -1183,6 +1183,31 @@ try {
     await shot('p18-check');
   }
 
+  /*
+    -- 19 · 2026-12-03 (Eigentümer: „will ich einen Pfad gehen, lande ich in einer Wiederholungsschleife — auch mit ‚jetzt direkt'; es
+    muss direkt gehen, in der Trasa und in der Seitenleiste") — ein gesperrter Pfad lässt sich sofort gehen (Knopf über dem Pfad, Feld
+    des Abschnitts); eine Fahrt fährt.
+  */
+  if (runs('19')) {
+    const P = '19 go a path directly';
+    await open();
+    const lane = (await ev(`document.querySelector('[data-world-canvas]').wmLanes()`)).find((l) => l.state === 'locked' && l.symbol !== 'place');
+    await clickMap('lane', lane.section);
+    await waitFor(`document.querySelector('[data-world-tower-actions]')`, 'the buttons above the path', 8000).catch(() => null);
+    check(P, 'a locked path offers "go this path now" right above it on the map', await ev(`document.querySelector('[data-world-tower-actions] [data-world-travel-now="${lane.section}"]') !== null`));
+    await waitFor(`document.querySelector('[data-world-panel="section"][data-world-section="${lane.section}"]')`, 'the section panel');
+    const side = await ev(`(() => { const p = document.querySelector('[data-world-panel="section"]'); return { ticket: p.dataset.worldTicket, now: p.querySelector('[data-world-travel-now]') !== null, lead: p.querySelector('[data-world-lead]') !== null }; })()`);
+    check(P, 'the side panel of a path without its ticket offers "go this path now" next to "take me there"', side.ticket === 'missing' && side.now && side.lead, side);
+    await shot('p19-section');
+    await click('[data-world-panel="section"] [data-world-travel-now]');
+    await waitFor(`document.querySelector('[data-world-running]')`, 'something to start', 15000);
+    const ran = await ev(`document.querySelector('[data-world-running]').dataset.worldRunning`);
+    check(P, '"go this path now" starts the story at once — no questions first', ran === 'story', ran);
+    await shot('p19-story');
+
+    /* Auf dem Weg „Od razu …" an einer Wiederholung: die Fixtures haben keine (Stufen aus) — geprüft in app-wm-shapes-check (directAfter). */
+  }
+
   const errors = page.console.filter((c) => c.level === 'exception' || c.level === 'error');
   check('all', 'no exceptions in the page', errors.filter((c) => c.level === 'exception').length === 0, errors.slice(0, 5));
 } finally {

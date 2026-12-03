@@ -73,7 +73,8 @@
     "streak": "Bonus für richtige Antworten in Folge",
     "streakLimit": "Voller Serienbonus nach",
     "wrong": "Abzug für eine falsche Antwort",
-    "toMap": "Türme auf der Karte wählen →"
+    "toMap": "Türme auf der Karte wählen →",
+    "look": "Aussehen (für das ganze Spiel)"
   },
   "pick": {
     "title": "Türme für „{name}“",
@@ -106,7 +107,24 @@
     "canJoin": "du kannst mitmachen"
   },
   "board": {
-    "empty": "Noch keine Punkte."
+    "empty": "Noch keine Punkte.",
+    "title": "Rangliste",
+    "first": "Als Erste/r geantwortet",
+    "legendAnswered": "geantwortet",
+    "legendFirst": "zuerst",
+    "legendStreak": "richtig in Folge",
+    "streak": {
+      "one": "{count} richtig in Folge",
+      "other": "{count} richtig in Folge"
+    },
+    "up": {
+      "one": "{count} Platz hoch",
+      "other": "{count} Plätze hoch"
+    },
+    "down": {
+      "one": "{count} Platz runter",
+      "other": "{count} Plätze runter"
+    }
   },
   "panel": {
     "opening": "Wettbewerb wird geöffnet…",
@@ -158,7 +176,9 @@
     },
     "ms": "{ms} ms",
     "kick": "Entfernen",
-    "kickAsk": "{name} aus dem Wettbewerb entfernen? Ein erneuter Beitritt ist nicht möglich."
+    "kickAsk": "{name} aus dem Wettbewerb entfernen? Ein erneuter Beitritt ist nicht möglich.",
+    "colStreak": "Serie",
+    "colFirsts": "Zuerst"
   },
   "screen": {
     "decides": "Dieser Bildschirm entscheidet",
@@ -177,7 +197,10 @@
     "answered": "{count} von {total} haben geantwortet",
     "answeredLeft": "{left} s · {count} von {total} haben geantwortet",
     "rightIs": "Richtige Antwort:",
-    "correctCount": "{count} von {total} richtig"
+    "correctCount": "{count} von {total} richtig",
+    "joinedShort": "dabei",
+    "fastest": "Am schnellsten: {name} · {s} s",
+    "getReady": "Gleich geht es los"
   },
   "play": {
     "opening": "Wettbewerb wird geöffnet…",
@@ -209,6 +232,97 @@
     "code": "Code vom Bildschirm",
     "enter": "Beitreten",
     "notContest": "Dieser Code gehört zu keinem Wettbewerb.",
-    "gone": "Dieser Wettbewerb ist geschlossen oder existiert nicht mehr."
+    "gone": "Dieser Wettbewerb ist geschlossen oder existiert nicht mehr.",
+    "send": "Senden",
+    "placeShort": "#{place}",
+    "toCollect": "Abzeichen, die es in diesem Spiel gibt:"
+  },
+  "now": {
+    "waiting": "Denkt noch",
+    "answered": "Hat geantwortet",
+    "right": "Richtig",
+    "wrong": "Falsch",
+    "late": "Zu spät",
+    "none": "Keine Antwort"
+  },
+  "points": {
+    "base": "Richtige Antwort",
+    "first": "Zuerst",
+    "speed": "Tempo",
+    "streak": "Serie",
+    "wrong": "Falsche Antwort",
+    "firstWrong": "Zuerst falsch",
+    "wrongStreak": "Falsch in Folge"
+  },
+  "badge": {
+    "first": "Am schnellsten",
+    "streak3": "In Fahrt",
+    "streak5": "Nicht zu bremsen",
+    "streak10": "Legende",
+    "flawless": "Fehlerlos",
+    "lightning": "Blitz",
+    "climber": "Aufsteiger"
+  },
+  "badgeSays": {
+    "first": "Schnellste richtige Antwort einer Runde",
+    "streak3": "3 richtige Antworten in Folge",
+    "streak5": "5 richtige Antworten in Folge",
+    "streak10": "10 richtige Antworten in Folge",
+    "flawless": "Mindestens 3 Antworten, keine falsch",
+    "lightning": "Eine richtige Antwort in unter 2 Sekunden",
+    "climber": "In einer Runde 3 oder mehr Plätze aufgestiegen"
+  },
+  "award": {
+    "fastest": "Am schnellsten",
+    "streak": "Längste Serie",
+    "firsts": "Am häufigsten zuerst",
+    "accurate": "Am genauesten",
+    "seconds": "{s} s",
+    "percent": "{n} %",
+    "times": "×{n}"
+  },
+  "tabs": {
+    "label": "Spiel und Rangliste",
+    "play": "Spiel",
+    "rank": "Rangliste"
+  },
+  "round": {
+    "right": "Richtig!",
+    "wrong": "Diesmal nicht",
+    "late": "Zu spät",
+    "none": "Keine Antwort",
+    "first": "Du warst am schnellsten!",
+    "newBadge": "Neues Abzeichen",
+    "streak": {
+      "one": "{count} richtig in Folge",
+      "other": "{count} richtig in Folge"
+    },
+    "lost": {
+      "one": "Deine Serie von {count} ist gerissen",
+      "other": "Deine Serie von {count} ist gerissen"
+    },
+    "place": "Platz {place} von {count}"
+  },
+  "stats": {
+    "place": "Platz",
+    "points": "Punkte",
+    "correct": "Richtig",
+    "streak": "Serie",
+    "best": {
+      "one": "beste {count}",
+      "other": "beste {count}"
+    },
+    "average": "Mittlere Zeit",
+    "firsts": "Am schnellsten"
+  },
+  "theme": {
+    "studio": "Studio",
+    "studioSays": "Hell und ruhig — für Unterricht und Vorträge",
+    "slate": "Schiefer",
+    "slateSays": "Dunkles Graphit mit Bernstein",
+    "arcade": "Arcade",
+    "arcadeSays": "Bunte, verspielte Antwortfelder",
+    "neon": "Neon",
+    "neonSays": "Dunkelblau mit leuchtenden Rändern"
   }
 }

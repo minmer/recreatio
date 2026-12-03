@@ -6,7 +6,9 @@
  *   3. der Strom gelesen: Beitritt, Entfernen, Frage, Antworten (nur die erste je Person), Aufdecken, Befehle, Freigaben;
  *   4. zählen: „wer zuerst" nach der Reaktionszeit, nicht nach der Ankunft; zu spät zählt nicht; Summen über Runden;
  *   5. was die Regeln verlangen: Uhr nach der ersten Antwort, alle geantwortet, Ablauf erst nach der Gnadenfrist,
- *      weiter nach dem Aufdecken, Befehle des Pults; das Rennen.
+ *      weiter nach dem Aufdecken, Befehle des Pults; das Rennen;
+ *   6. (2026-12-03) der Stand je Person: Plätze mit Gleichstand, ▲/▼, Serien, wer zuerst, Abzeichen, Auszeichnungen; die Folge
+ *      der Antwortfelder überall gleich; das Thema.
  *
  *   node scripts/app-contest-check.mjs
  */
@@ -21,7 +23,7 @@ import { useLocale } from './i18n-node.mjs';
 await useLocale('pl');
 const workspace = await mkdtemp(join(tmpdir(), 'app-contest-'));
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
-await writeFile(join(workspace, 'entry.ts'), `export * from '${app}cogita/contest/contestModel';\nexport { DEFAULT_RULES, PRESETS, readRules } from '${app}cogita/rules';\n`);
+await writeFile(join(workspace, 'entry.ts'), `export * from '${app}cogita/contest/contestModel';\nexport * from '${app}cogita/contest/contestStandings';\nexport { DEFAULT_RULES, PRESETS, readRules } from '${app}cogita/rules';\n`);
 await build({ entryPoints: [join(workspace, 'entry.ts')], bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', jsx: 'automatic', loader: { '.css': 'empty' } });
 const M = await import(pathToFileURL(join(workspace, 'entry.js')).href);
 
@@ -209,6 +211,123 @@ try {
     const c = M.readConfig({ ...config(r0), raceSeconds: 5, cards: Array.from({ length: 500 }, (_, i) => `k${i}`) });
     assert.equal(c.raceSeconds, 30);
     assert.equal(c.cards.length, M.MAX_QUESTIONS);
+  });
+
+  /* 6 ---------------------------------------------------------------------------------------------------------------- */
+  const pts = (total, extra = {}) => ({ total, base: total, first: 0, speed: 0, streak: 0, wrong: 0, firstWrong: 0, wrongStreak: 0, correct: total > 0, ...extra });
+  const sc = (participant, total, correct, last = null) => ({ participant, name: participant.toUpperCase(), team: null, total, correct, answered: correct, last });
+  const res = (participant, correct, reaction, late = false) => ({ participant, correct, reaction, late, points: correct ? pts(100) : pts(0) });
+  const q = (index, startsAt) => ev('question', startsAt - 2000, null, { index, key: `k${index}`, total: 4, card: card(`k${index}`), startsAt, deadline: startsAt + 10_000 });
+  const reveal = (index, at, results, scores) => ev('reveal', at, null, { index, card: card(`k${index}`), upto: seq, at, then: 'stay', results, scores });
+  const people = () => [ev('config', 0, null, config(rules())), join_('a', 1), join_('b', 2), join_('c', 3), join_('d', 4)];
+
+  check('standings: shared places on a tie (1, 2, 2, 4)', () => {
+    const p = M.placesOf([sc('a', 300, 3), sc('b', 200, 2), sc('c', 200, 2), sc('d', 100, 1)]);
+    assert.deepEqual([...p.values()], [1, 2, 2, 4]);
+    assert.equal(M.placesOf([sc('a', 200, 3), sc('b', 200, 2)]).get('b'), 2);
+  });
+
+  check('standings: streaks, the fastest right answer, places before and after, a lost streak, new badges', () => {
+    seq = 1000;
+    const r0 = reveal(0, 20_000, [res('a', true, 1800), res('b', true, 900), res('c', false, 700)], [sc('b', 150, 1), sc('a', 100, 1), sc('c', 0, 0), sc('d', 0, 0)]);
+    const r1 = reveal(1, 40_000, [res('a', true, 1500), res('b', false, 800), res('c', true, 1200), res('d', true, 3000)], [sc('a', 200, 2), sc('b', 150, 1), sc('c', 100, 1), sc('d', 100, 1)]);
+    const r2 = reveal(2, 60_000, [res('a', true, 2500), res('b', true, 1900), res('d', true, 1000)], [sc('a', 300, 3), sc('d', 260, 2, pts(160)), sc('b', 250, 2), sc('c', 100, 1)]);
+    const s = M.readContest([...people(), q(0, 10_000), r0, q(1, 30_000), r1, q(2, 50_000), r2]);
+    const rows = M.standings(s);
+    const by = new Map(rows.map((r) => [r.participant, r]));
+    assert.deepEqual(rows.map((r) => r.participant), ['a', 'd', 'b', 'c']);
+    assert.deepEqual(rows.map((r) => r.place), [1, 2, 3, 4]);
+    assert.equal(by.get('a').streak, 3); assert.equal(by.get('a').bestStreak, 3);
+    assert.ok(by.get('a').badges.includes('streak3') && by.get('a').fresh.includes('streak3'));
+    assert.ok(by.get('a').badges.includes('flawless'));
+    assert.equal(by.get('b').streak, 1); assert.equal(by.get('b').bestStreak, 1);
+    assert.equal(by.get('c').streak, 1, 'a round without an answer does not break a streak (as the points count it)');
+    assert.equal(by.get('d').prevPlace, 3, 'tied third before'); assert.equal(by.get('d').place, 2);
+    assert.equal(by.get('c').prevPlace, 3); assert.equal(by.get('c').place, 4);
+    assert.equal(by.get('b').firsts, 1); assert.equal(by.get('c').firsts, 1); assert.equal(by.get('d').firsts, 1);
+    assert.equal(by.get('d').firstNow, true, 'the fastest RIGHT answer of the shown round');
+    assert.ok(by.get('b').badges.includes('lightning') && by.get('b').badges.includes('first'));
+    assert.equal(by.get('a').fastest, 1500); assert.equal(by.get('a').average, Math.round((1800 + 1500 + 2500) / 3));
+    assert.deepEqual(rows.map((r) => r.now), ['right', 'right', 'right', 'none']);
+    assert.equal(by.get('d').last.total, 160);
+  });
+
+  check('standings: a streak that breaks is reported once, at the round where it broke', () => {
+    seq = 2000;
+    const r0 = reveal(0, 20_000, [res('a', true, 1000)], [sc('a', 100, 1)]);
+    const r1 = reveal(1, 40_000, [res('a', true, 1000)], [sc('a', 200, 2)]);
+    const r2 = reveal(2, 60_000, [res('a', false, 1000)], [sc('a', 200, 2)]);
+    const rows = M.standings(M.readContest([...people(), q(0, 10_000), r0, q(1, 30_000), r1, q(2, 50_000), r2]));
+    assert.equal(rows.find((r) => r.participant === 'a').lost, 2);
+    assert.equal(rows.find((r) => r.participant === 'a').streak, 0);
+    const later = M.standings(M.readContest([...people(), q(0, 10_000), r0, q(1, 30_000), r1, q(2, 50_000), r2, q(3, 70_000)]));
+    assert.equal(later.find((r) => r.participant === 'a').lost, 0);
+  });
+
+  check('standings: climbing 3 places in one round earns "climber"; late answers count for nothing', () => {
+    seq = 3000;
+    const r0 = reveal(0, 20_000, [res('a', true, 1000), res('b', true, 1000), res('c', true, 1000)], [sc('a', 300, 1), sc('b', 200, 1), sc('c', 100, 1), sc('d', 0, 0)]);
+    const r1 = reveal(1, 40_000, [res('d', true, 1000), res('a', true, 9999, true)], [sc('d', 400, 1), sc('a', 300, 1), sc('b', 200, 1), sc('c', 100, 1)]);
+    const by = new Map(M.standings(M.readContest([...people(), q(0, 10_000), r0, q(1, 30_000), r1])).map((r) => [r.participant, r]));
+    assert.ok(by.get('d').badges.includes('climber'));
+    assert.equal(by.get('a').now, 'late');
+    assert.equal(by.get('a').answered, 1);
+  });
+
+  check('standings, open round on the main screen: who answered, the first by reaction time (not by arrival), kicked people gone', () => {
+    seq = 4000;
+    const s = M.readContest([...people(), q(0, 10_000),
+      answer('a', 0, 11_900, 1, 1800, 10_000), answer('b', 0, 12_000, 1, 1300, 10_000, 900), ev('kick', 13_000, { participant: 'c' })]);
+    const rows = M.standings(s);
+    const by = new Map(rows.map((r) => [r.participant, r]));
+    assert.equal(by.has('c'), false);
+    assert.equal(by.get('a').now, 'answered'); assert.equal(by.get('d').now, 'waiting');
+    assert.equal(by.get('b').firstNow, true); assert.equal(by.get('a').firstNow, false);
+    assert.equal(rows.length, 3);
+  });
+
+  check('standings on a device: no joins visible — the list comes from the scores', () => {
+    seq = 5000;
+    const r0 = reveal(0, 20_000, [res('a', true, 1000), res('b', false, 1000)], [sc('a', 100, 1), sc('b', 0, 0)]);
+    const rows = M.standings(M.readContest([ev('config', 0, null, config(rules())), q(0, 10_000), r0]));
+    assert.deepEqual(rows.map((r) => [r.participant, r.name, r.place]), [['a', 'A', 1], ['b', 'B', 2]]);
+  });
+
+  check('standings in a race: streaks from the marks, no first and no place before', () => {
+    seq = 6000;
+    const s = M.readContest([ev('config', 0, null, config(rules(), 'race')), join_('a', 1), join_('b', 2),
+      ev('mark', 10, null, { participant: 'a', index: 0, correct: true, points: 100, total: 100 }),
+      ev('mark', 11, null, { participant: 'a', index: 1, correct: true, points: 100, total: 200 }),
+      ev('mark', 12, null, { participant: 'a', index: 2, correct: true, points: 100, total: 300 }),
+      ev('mark', 13, null, { participant: 'b', index: 0, correct: false, points: 0, total: 0 }),
+      ev('scores', 14, null, { scores: [sc('a', 300, 3), sc('b', 0, 0)] })]);
+    const by = new Map(M.standings(s).map((r) => [r.participant, r]));
+    assert.equal(by.get('a').streak, 3); assert.ok(by.get('a').badges.includes('streak3'));
+    assert.equal(by.get('a').prevPlace, null); assert.equal(by.get('a').firsts, 0); assert.equal(by.get('a').now, null);
+  });
+
+  check('awards: fastest (from 2 right), longest streak, most often first, most accurate (from 3 answers)', () => {
+    const row = (participant, place, o) => ({ participant, name: participant, team: null, place, prevPlace: null, total: 0, last: null, correct: 0, answered: 0, streak: 0, bestStreak: 0, firsts: 0, fastest: null, average: null, now: null, firstNow: false, lost: 0, badges: [], fresh: [], ...o });
+    const list = M.awards([row('a', 1, { correct: 4, answered: 5, bestStreak: 3, firsts: 1, average: 2100 }), row('b', 2, { correct: 2, answered: 2, bestStreak: 2, firsts: 2, average: 1400 }), row('c', 3, { correct: 1, answered: 1, average: 300 })]);
+    assert.deepEqual(list.map((a) => [a.id, a.participant, a.value]), [['fastest', 'b', 1400], ['streak', 'a', 3], ['firsts', 'b', 2], ['accurate', 'a', 80]]);
+    assert.deepEqual(M.awards([]), []);
+  });
+
+  check('answer tiles: the same order on the main screen and every device (from the card key), a permutation, true/false fixed', () => {
+    const c = { ...card('kx'), answer: { form: 'one', options: ['a', 'b', 'c', 'd', 'e'], correct: 0 } };
+    const o = M.contestOrder(c);
+    assert.deepEqual(o, M.contestOrder({ ...c }));
+    assert.deepEqual(o.slice().sort(), [0, 1, 2, 3, 4]);
+    assert.deepEqual(M.contestOrder({ ...card('kt'), answer: { form: 'truefalse', value: true } }), [0, 1]);
+    const many = new Set(Array.from({ length: 12 }, (_, i) => M.contestOrder({ ...c, key: `key${i}` }).join()));
+    assert.ok(many.size > 1, 'different cards are mixed differently');
+  });
+
+  check('theme: chosen for the whole game, unknown → studio', () => {
+    assert.equal(M.readConfig({ ...config(rules()), theme: 'neon' }).theme, 'neon');
+    assert.equal(M.readConfig(config(rules())).theme, 'studio');
+    assert.equal(M.readTheme('cyber'), 'studio');
+    assert.deepEqual([...M.CONTEST_THEMES], ['studio', 'slate', 'arcade', 'neon']);
   });
 } finally {
   await rm(workspace, { recursive: true, force: true });

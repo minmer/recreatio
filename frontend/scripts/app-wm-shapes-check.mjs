@@ -442,6 +442,13 @@ const dotsMatch = (w) => w.scene.lanes.every((l) => {
   /* Ein Turm, den der Plan selbst erst erobert, wird nicht „wiederholt" — sein Durchgang fragt ihn. */
   const wNew = open(made, F.fakeLearner({ levels: { K: 1 }, progress: { 'f/k': { visited: seen('f/k') } }, knowness: { 'q/K/0': 1.2 } }));
   check('foundation: a tower the plan conquers first is not reviewed (its run asks it)', P.plan(wNew.state, 'B').steps.filter((s) => s.kind === 'review').flatMap((s) => s.towers ?? []), []);
+  /* 2026-12-03 (Eigentümer: „direkt zum Pfad, ohne Wiederholungsschleife") — von der Wiederholung gleich zu dem Schritt, vor dem sie steht. */
+  const direct = N.directAfter(pl.steps, pl.steps[1]);
+  check('direct: from the review straight to the path it stands before; the review counts as skipped', [direct && N.stepKey(direct.target), direct?.skip], ['travel:f/a:2', ['review:f/a:2']]);
+  check('direct: only from a review step (a path or a tower is already the step itself)', [N.directAfter(pl.steps, pl.steps[0]), N.directAfter(pl.steps, pl.steps[2])], [null, null]);
+  const twice = [pl.steps[0], pl.steps[1], { kind: 'review', place: 'B', section: 'tower:B', cards: ['q/A/0'] }, pl.steps[3]];
+  check('direct: several reviews in a row are all skipped, up to the tower', (() => { const d = N.directAfter(twice, twice[1]); return [d && N.stepKey(d.target), d?.skip]; })(), ['run:B:1', ['review:f/a:2', 'review:tower:B']]);
+  check('direct: a review with nothing after it leads nowhere', N.directAfter([pl.steps[1]], pl.steps[1]), null);
   check('overview: only towers the goal needs', pl.places, ['B']);
   /* Angehalten: derselbe Plan, wenn man weitermacht (der Fortschritt steckt im Stand). */
   const tt = N.followPlan(null, pl);

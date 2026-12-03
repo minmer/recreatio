@@ -15,14 +15,16 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 
 import { useT } from '../../core/i18n';
 import { Loading } from '../../ui/Loading';
-import { AnswerInput, Verdict } from '../CardFace';
+import { Icon } from '../../ui/icons';
+import { AnswerInput } from '../CardFace';
 import type { Card } from '../cardBasics';
-import { checkCard } from '../cards';
 import { joinByCode, keepTicket, loadSession, ticketFromAddress, ticketOf, type Credentials, type Ticket } from '../live';
-import { Leaderboard, Podium, PromptText, secondsLeft } from './ContestBits';
+import { ChoiceButtons, isChoice, PromptText, RightAnswer, secondsLeft } from './ContestBits';
+import { Awards, BadgeChip, CountUp, LiveBoard, Move, PointsParts, Podium, Streak, TimerRing } from './ContestBoard';
+import { awards, BADGES, standings, type Standing } from './contestStandings';
 import { entrantIdOf, entrantPair, entrantSecret, joinedAs, metaOf, openGrant, postEntrant, rememberJoined, useContestStream } from './contestApi';
 import { serverNow, useServerClock, useTick } from './clock';
-import { phaseOf } from './contestModel';
+import { clockOf, phaseOf, type Reveal } from './contestModel';
 import './contest.css';
 
 /** Was dieses Gerät je Frage gab (bleibt beim Neuladen — die Leinwand nimmt ohnehin nur die erste Antwort). */
@@ -59,6 +61,7 @@ export function ContestPlay({ sessionId, cred: given, initialKeys }: { sessionId
   const [busy, setBusy] = useState(false);
   const [sent, addSent] = useSent(sessionId);
   const shown = useRef(new Map<number, { perf: number; at: number }>());
+  const [tab, setTab] = useState<'play' | 'rank'>('play');
 
   /* Die Freigabe des Schlüssels (wer mit dem Code kam). */
   useEffect(() => {
@@ -118,94 +121,182 @@ export function ContestPlay({ sessionId, cred: given, initialKeys }: { sessionId
   useLayoutEffect(() => {
     if (showing !== null && !shown.current.has(showing)) shown.current.set(showing, { perf: performance.now(), at: serverNow() });
   });
+  /* Kommt eine neue Frage (oder beginnt das Rennen), geht das Gerät zurück zum Spiel — niemand verpasst sie in der Rangliste. */
+  const turn = live ? (q === null ? -1 : q.index) : (s.race === null ? -1 : 0);
+  useEffect(() => { if (turn >= 0) setTab('play'); }, [turn]);
+  const rows = useMemo(() => standings(s), [s]);
 
   if (meta === null) return stream.failing !== null ? <p className="wk-error">{stream.failing}</p> : <Loading label={t('contest.play.opening')} />;
+  const theme = s.config?.theme ?? meta.theme;
   const title = s.config?.title ?? t('contest.play.title');
 
   if (joined === null) {
     return (
-      <form className="wk-form cg cg-ct-joinform" data-contest-joinform="" onSubmit={(e) => { e.preventDefault(); void join(); }}>
-        <h2 className="wk-h2">{title}</h2>
-        <label className="wk-field"><span>{t('contest.play.name')}</span><input value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} autoFocus data-contest-name="" /></label>
-        <label className="wk-field"><span>{t('contest.play.team')}</span><input value={team} onChange={(e) => setTeam(e.target.value)} maxLength={40} /></label>
-        <button type="submit" className="wk-btn" disabled={busy || name.trim() === '' || me === null || pair === null} data-contest-join-btn="">{t('contest.play.join')}</button>
-        {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
-      </form>
+      <div className="ct-theme ct-device" data-ct-theme={theme}>
+        <form className="ct-panel ct-joinform" data-contest-joinform="" onSubmit={(e) => { e.preventDefault(); void join(); }}>
+          <h2 className="ct-title">{title}</h2>
+          <label className="ct-field"><span>{t('contest.play.name')}</span><input value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} autoFocus data-contest-name="" /></label>
+          <label className="ct-field"><span>{t('contest.play.team')}</span><input value={team} onChange={(e) => setTeam(e.target.value)} maxLength={40} /></label>
+          <button type="submit" className="ct-send" disabled={busy || name.trim() === '' || me === null || pair === null} data-contest-join-btn="">{t('contest.play.join')}</button>
+          {failed !== null && <p className="ct-error" role="alert">{failed}</p>}
+        </form>
+      </div>
     );
   }
 
-  const myScore = s.scores.find((x) => x.participant === me) ?? null;
-  const place = myScore === null ? null : s.scores.indexOf(myScore) + 1;
-  const status = (
-    <p className="cg-muted cg-ct-me" data-contest-me={me ?? ''}>
-      {joined.name}{place !== null ? ` · ${t('contest.play.place', { place, count: s.scores.length })}` : ''}{myScore !== null ? ` · ${t('contest.play.points', { count: myScore.total })}` : ''}
-      <span className={`cg-ct-dot is-${stream.failing === null ? 'on' : 'off'}`} aria-hidden="true" /> {t('contest.panel.ms', { ms: clock.latency })}
-    </p>
-  );
-  const wrap = (body: ReactNode, mark: string) => (
-    <div className="cg-live-screen cg-ct-play" data-contest-play={mark}>
-      {status}
-      {body}
-      {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
+  const mine = rows.find((r) => r.participant === me) ?? null;
+  const lastReveal = [...s.reveals.keys()].reduce((a, b) => Math.max(a, b), -1);
+  const frame = (body: ReactNode, mark: string) => (
+    <div className="ct-theme ct-device" data-ct-theme={theme} data-contest-play={mark} data-contest-tab={tab}>
+      <header className="ct-device-head" data-contest-me={me ?? ''}>
+        <span className="ct-me-name">{joined.name}</span>
+        {mine !== null && <span className="ct-me-place">{t('contest.play.placeShort', { place: mine.place })}</span>}
+        <strong className="ct-me-points"><CountUp value={mine?.total ?? 0} /></strong>
+        {mine !== null && <Streak count={mine.streak} />}
+        <span className={`ct-dot is-${stream.failing === null ? 'on' : 'off'}`} title={t('contest.panel.ms', { ms: clock.latency })} />
+      </header>
+      {keys.size > 0 && (
+        <nav className="ct-tabs" role="tablist" aria-label={t('contest.tabs.label')}>
+          <button type="button" role="tab" aria-selected={tab === 'play'} className={tab === 'play' ? 'is-on' : ''} onClick={() => setTab('play')} data-contest-tab-btn="play">{t('contest.tabs.play')}</button>
+          <button type="button" role="tab" aria-selected={tab === 'rank'} className={tab === 'rank' ? 'is-on' : ''} onClick={() => setTab('rank')} data-contest-tab-btn="rank">
+            {t('contest.tabs.rank')}{mine !== null && <span className="ct-tab-note">{t('contest.play.placeShort', { place: mine.place })}</span>}
+          </button>
+        </nav>
+      )}
+      <div className="ct-device-body">
+        {tab === 'rank' && keys.size > 0 ? <RankTab rows={rows} mine={mine} me={me} round={lastReveal < 0 ? null : lastReveal} /> : body}
+      </div>
+      {failed !== null && <p className="ct-error" role="alert">{failed}</p>}
     </div>
   );
 
-  if (keys.size === 0) return wrap(<><h2>{title}</h2><p>{t('contest.play.waitKey')}</p></>, 'key');
+  if (keys.size === 0) return frame(<div className="ct-wait-block"><h2 className="ct-title">{title}</h2><p>{t('contest.play.waitKey')}</p></div>, 'key');
   if (phase === 'finished') {
-    return wrap(<><h2>{t('contest.play.over')}</h2>{place !== null && <p className="cg-ct-bigplace">{t('contest.play.yourPlace', { place })}</p>}<Podium scores={s.scores} me={me} /></>, 'final');
+    return frame(
+      <div className="ct-final is-device">
+        <h2 className="ct-title">{t('contest.play.over')}</h2>
+        {mine !== null && <p className="ct-bigplace">{t('contest.play.yourPlace', { place: mine.place })} <span className="ct-muted">/ {rows.length}</span></p>}
+        <Podium rows={rows} me={me} />
+        <Awards list={awards(rows)} me={me} />
+        {mine !== null && mine.badges.length > 0 && <div className="ct-badges">{mine.badges.map((b) => <BadgeChip key={b} id={b} />)}</div>}
+      </div>, 'final');
   }
-  if (phase === 'lobby') return wrap(<><h2>{title}</h2><p>{t('contest.play.waitStart')}</p></>, 'lobby');
+  if (phase === 'lobby') {
+    return frame(
+      <div className="ct-wait-block">
+        <h2 className="ct-title">{title}</h2>
+        <p className="ct-pulse">{t('contest.play.waitStart')}</p>
+        <p className="ct-muted">{t('contest.play.toCollect')}</p>
+        <div className="ct-badges">{BADGES.map((b) => <BadgeChip key={b} id={b} locked />)}</div>
+      </div>, 'lobby');
+  }
 
   if (!live && s.race !== null) {
-    if (phase === 'countdown') return wrap(<p className="cg-ct-count">{secondsLeft(s.race.startsAt, now)}</p>, 'countdown');
+    if (phase === 'countdown') return frame(<DeviceCountdown seconds={secondsLeft(s.race.startsAt, now) ?? 0} label={title} />, 'countdown');
     const left = secondsLeft(s.race.endsAt, now) ?? 0;
-    const mine = s.marks.filter((m) => m.participant === me);
+    const marks = s.marks.filter((m) => m.participant === me);
     const card = raceIndex >= 0 ? s.race.cards[raceIndex] : undefined;
-    return wrap(
+    return frame(
       <>
-        <p className="cg-timer">{t('contest.play.raceLeft', { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` })} · {t('contest.play.raceAt', { n: Math.min(sent.size + 1, s.race.total), total: s.race.total })}</p>
-        <ol className="cg-ct-dots" aria-label={t('contest.play.yourAnswers')}>
-          {s.race.cards.map((_, i) => { const m = mine.find((x) => x.index === i); return <li key={i} className={m === undefined ? (sent.has(i) ? 'is-sent' : '') : m.correct ? 'is-right' : 'is-wrong'} />; })}
+        <p className="ct-qhead"><span className="ct-qno">{t('contest.play.raceAt', { n: Math.min(sent.size + 1, s.race.total), total: s.race.total })}</span><span className="ct-bigclock is-small">{`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`}</span></p>
+        <ol className="ct-dots" aria-label={t('contest.play.yourAnswers')}>
+          {s.race.cards.map((_, i) => { const m = marks.find((x) => x.index === i); return <li key={i} className={m === undefined ? (sent.has(i) ? 'is-sent' : '') : m.correct ? 'is-right' : 'is-wrong'} />; })}
         </ol>
-        {card !== undefined && left > 0 ? (
-          <section className="cg-face" key={raceIndex} data-contest-race-q={raceIndex}>
-            <div className="cg-prompt"><PromptText card={card} /></div>
-            <AnswerInput card={card} onSubmit={(g) => void answer(raceIndex, g)} />
-          </section>
-        ) : <p>{t('contest.play.raceDone')}</p>}
-        <Leaderboard scores={s.scores} limit={5} me={me} showLast={false} />
+        {card !== undefined && left > 0 ? <Ask key={raceIndex} card={card} onAnswer={(g) => void answer(raceIndex, g)} mark={`r${raceIndex}`} /> : <p>{t('contest.play.raceDone')}</p>}
+        <LiveBoard rows={rows} me={me} variant="compact" limit={5} />
       </>, 'race');
   }
 
-  if (q === null) return wrap(<p>{t('contest.play.waitStart')}</p>, 'lobby');
-  if (phase === 'countdown') return wrap(<><span className="cg-muted">{t('contest.screen.questionOf', { n: q.index + 1, total: q.total })}</span><p className="cg-ct-count">{secondsLeft(q.startsAt, now)}</p></>, 'countdown');
+  if (q === null) return frame(<p className="ct-pulse">{t('contest.play.waitStart')}</p>, 'lobby');
+  if (phase === 'countdown') return frame(<DeviceCountdown seconds={secondsLeft(q.startsAt, now) ?? 0} label={t('contest.screen.questionOf', { n: q.index + 1, total: q.total })} />, 'countdown');
   const reveal = s.reveals.get(q.index) ?? null;
   if (reveal !== null) {
-    const mine = reveal.results.find((r) => r.participant === me);
-    return wrap(
+    return frame(
       <>
-        <span className="cg-muted">{t('contest.screen.questionOf', { n: q.index + 1, total: q.total })}</span>
-        {sent.has(q.index)
-          ? <Verdict card={reveal.card} outcome={checkCard(reveal.card, sent.get(q.index))} given={sent.get(q.index)} extra={mine === undefined ? null : <span>{mine.late ? t('contest.play.late') : t('contest.play.got', { count: mine.points?.total ?? 0 })}</span>} />
-          : <p>{t('contest.play.noAnswer')}</p>}
-        <Leaderboard scores={reveal.scores} limit={5} me={me} />
+        <RoundResult mine={mine} reveal={reveal} answered={sent.has(q.index)} count={rows.length} />
+        <LiveBoard rows={rows} me={me} variant="compact" limit={5} round={q.index} />
       </>, 'reveal');
   }
-  const timerEnd = Math.min(...[q.deadline, s.timers.get(q.index) ?? null].filter((x): x is number => x !== null), Number.POSITIVE_INFINITY);
-  const left = Number.isFinite(timerEnd) ? secondsLeft(timerEnd, now) : null;
-  const over = left !== null && left <= 0;
-  const waitText = sent.has(q.index) ? t('contest.play.sent') : over ? t('contest.play.timeUp') : null;
-  return wrap(
+  const c = clockOf(s, q);
+  const over = c !== null && c.end <= now;
+  return frame(
     <>
-      <span className="cg-muted">{t('contest.screen.questionOf', { n: q.index + 1, total: q.total })}{left !== null ? ` · ${t('contest.play.left', { left })}` : ''}</span>
-      {waitText !== null && <p>{waitText}</p>}
-      {waitText === null && (
-        <section className="cg-face" key={q.index} data-contest-q={q.index}>
-          <div className="cg-prompt"><PromptText card={q.card as Card} /></div>
-          <AnswerInput card={q.card} onSubmit={(g) => void answer(q.index, g)} />
+      <p className="ct-qhead">
+        <span className="ct-qno">{t('contest.screen.questionOf', { n: q.index + 1, total: q.total })}</span>
+        {c !== null && <TimerRing end={c.end} span={c.span} now={now} />}
+      </p>
+      {sent.has(q.index) && <p className="ct-locked ct-panel" data-contest-sent=""><Icon name="check" /> {t('contest.play.sent')}</p>}
+      {!sent.has(q.index) && over && <p className="ct-locked ct-panel">{t('contest.play.timeUp')}</p>}
+      {!sent.has(q.index) && !over && <Ask key={q.index} card={q.card} onAnswer={(g) => void answer(q.index, g)} mark={String(q.index)} />}
+    </>, 'question');
+}
+
+/** Eine Frage auf dem Gerät: Felder zum Antippen (in der Folge der Leinwand) oder das gewöhnliche Eingabefeld. */
+function Ask({ card, onAnswer, mark }: { card: Card; onAnswer: (given: unknown) => void; mark: string }) {
+  return (
+    <section className="ct-ask" data-contest-q={mark}>
+      <div className="ct-prompt is-device"><PromptText card={card} /></div>
+      {isChoice(card) ? <ChoiceButtons card={card} onSubmit={onAnswer} /> : <div className="ct-panel ct-input"><AnswerInput card={card} onSubmit={onAnswer} /></div>}
+    </section>
+  );
+}
+
+function DeviceCountdown({ seconds, label }: { seconds: number; label: string }) {
+  const t = useT();
+  return (
+    <div className="ct-countdown is-device">
+      <span className="ct-muted">{label}</span>
+      <span key={seconds} className="ct-count">{seconds}</span>
+      <span className="ct-muted">{t('contest.screen.getReady')}</span>
+    </div>
+  );
+}
+
+/** NACH DEM AUFDECKEN, auf dem eigenen Gerät: richtig oder nicht, die Punkte (laufen hoch, in Teilen), zuerst?, Serie, Platz, neue Abzeichen. */
+export function RoundResult({ mine, reveal, answered, count }: { mine: Standing | null; reveal: Reveal; answered: boolean; count: number }) {
+  const t = useT();
+  const state = mine?.now ?? (answered ? 'late' : 'none');
+  const shownState = state === 'waiting' || state === 'answered' ? 'none' : state;
+  const points = mine?.last ?? null;
+  return (
+    <section className={`ct-result ct-panel is-${shownState}`} data-contest-result={shownState}>
+      <span className="ct-result-icon">{shownState === 'right' ? <Icon name="check" /> : shownState === 'wrong' ? <Icon name="x" /> : shownState === 'late' ? <Icon name="clock" /> : <Icon name="minus" />}</span>
+      <h2 className="ct-result-title">{t(`contest.round.${shownState}`)}</h2>
+      {points !== null && points.total !== 0 && <p className={`ct-result-points${points.total < 0 ? ' is-down' : ''}`}>{points.total > 0 ? '+' : ''}<CountUp value={points.total} from={0} /></p>}
+      {points !== null && <PointsParts points={points} />}
+      {mine !== null && (
+        <ul className="ct-result-lines">
+          {mine.firstNow && <li className="is-first"><Icon name="bolt" /> {t('contest.round.first')}</li>}
+          {mine.streak >= 2 && <li className="is-streak"><Streak count={mine.streak} /> {t('contest.round.streak', { count: mine.streak })}</li>}
+          {mine.lost >= 2 && <li className="is-lost">{t('contest.round.lost', { count: mine.lost })}</li>}
+          <li className="is-place">{t('contest.round.place', { place: mine.place, count })} <Move place={mine.place} prev={mine.prevPlace} /></li>
+        </ul>
+      )}
+      {mine !== null && mine.fresh.length > 0 && <div className="ct-badges is-fresh"><span className="ct-muted">{t('contest.round.newBadge')}</span>{mine.fresh.map((b) => <BadgeChip key={b} id={b} fresh />)}</div>}
+      {shownState !== 'right' && <p className="ct-right"><span className="ct-muted">{t('contest.screen.rightIs')}</span> <strong><RightAnswer card={reveal.card} /></strong></p>}
+    </section>
+  );
+}
+
+/** DER REITER „RANGLISTE": der eigene Stand in Zahlen, die Abzeichen (gesammelt und noch offen), die ganze Liste. */
+export function RankTab({ rows, mine, me, round }: { rows: readonly Standing[]; mine: Standing | null; me: string | null; round: number | null }) {
+  const t = useT();
+  return (
+    <div className="ct-rank" data-contest-rank={rows.length}>
+      {mine !== null && (
+        <section className="ct-panel ct-mystats">
+          <div><span className="ct-muted">{t('contest.stats.place')}</span><strong>{mine.place}<span className="ct-muted"> / {rows.length}</span></strong></div>
+          <div><span className="ct-muted">{t('contest.stats.points')}</span><strong><CountUp value={mine.total} /></strong></div>
+          <div><span className="ct-muted">{t('contest.stats.correct')}</span><strong>{mine.correct}<span className="ct-muted"> / {mine.answered}</span></strong></div>
+          <div><span className="ct-muted">{t('contest.stats.streak')}</span><strong>{mine.streak}<span className="ct-muted"> · {t('contest.stats.best', { count: mine.bestStreak })}</span></strong></div>
+          {mine.average !== null && <div><span className="ct-muted">{t('contest.stats.average')}</span><strong>{t('contest.award.seconds', { s: (mine.average / 1000).toFixed(1) })}</strong></div>}
+          {mine.firsts > 0 && <div><span className="ct-muted">{t('contest.stats.firsts')}</span><strong>{mine.firsts}</strong></div>}
         </section>
       )}
-    </>, 'question');
+      <div className="ct-badges">{BADGES.map((b) => <BadgeChip key={b} id={b} locked={!(mine?.badges.includes(b) ?? false)} />)}</div>
+      <section className="ct-panel"><LiveBoard rows={rows} me={me} variant="device" round={round} /></section>
+    </div>
+  );
 }
 
 /* -- Die öffentliche Seite ------------------------------------------------------------------------------------------------ */

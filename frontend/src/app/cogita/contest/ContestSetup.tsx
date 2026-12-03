@@ -23,7 +23,8 @@ import { DEFAULT_RULES, PRESETS, readRules, type LiveRules } from '../rules';
 import type { CogitaLibrary } from '../store';
 import type { World } from '../worldmap/wmTypes';
 import { createContest } from './contestApi';
-import { contestable, contestCards, MAX_QUESTIONS, type ContestMode, type ContestOrder } from './contestModel';
+import { ThemeSample } from './ContestBoard';
+import { CONTEST_THEMES, contestable, contestCards, MAX_QUESTIONS, type ContestMode, type ContestOrder, type ContestTheme } from './contestModel';
 import './contest.css';
 
 export interface ContestSettings {
@@ -31,6 +32,7 @@ export interface ContestSettings {
   readonly mode: ContestMode;
   readonly rules: LiveRules;
   readonly raceMinutes: number;
+  readonly theme: ContestTheme;
 }
 
 type TimerStart = 'question' | 'first' | 'none';
@@ -180,6 +182,16 @@ export function ContestSetupModal({ initial, ownRules, onNext, onClose, t }: {
             </label>
           ))}
         </fieldset>
+        <fieldset className="wk-field ct-themes" data-contest-themes="">
+          <legend>{t(`${S}.look`)}</legend>
+          {CONTEST_THEMES.map((th) => (
+            <label key={th} className={`ct-themepick${s.theme === th ? ' is-on' : ''}`} data-contest-theme={th}>
+              <input type="radio" name="contest-theme" checked={s.theme === th} onChange={() => setS({ ...s, theme: th })} />
+              <ThemeSample theme={th} />
+              <span><strong>{t(`contest.theme.${th}`)}</strong><span className="cg-muted">{t(`contest.theme.${th}Says`)}</span></span>
+            </label>
+          ))}
+        </fieldset>
         {s.mode === 'race' && <NumberField label={t(`${S}.raceMinutes`)} value={s.raceMinutes} min={1} max={120} onChange={(n) => setS({ ...s, raceMinutes: n })} unit={t(`${S}.min`)} />}
         <label className="wk-field"><span>{t(`${S}.preset`)}</span>
           <select value={preset} onChange={(e) => pickPreset(e.target.value)} data-contest-preset="">
@@ -227,7 +239,7 @@ export function useContestPick({ lib, me, world, cards, viewKey, enabled, t, onM
 }): ContestPick {
   const S = 'contest.pick';
   const [stage, setStage] = useState<'off' | 'setup' | 'map'>('off');
-  const [settings, setSettings] = useState<ContestSettings>(() => ({ title: '', mode: 'live', rules: PRESETS.find((p) => p.id === 'sprint_race')?.rules ?? DEFAULT_RULES, raceMinutes: 10 }));
+  const [settings, setSettings] = useState<ContestSettings>(() => ({ title: '', mode: 'live', rules: PRESETS.find((p) => p.id === 'sprint_race')?.rules ?? DEFAULT_RULES, raceMinutes: 10, theme: 'studio' }));
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [order, setOrder] = useState<ContestOrder>('tower');
   const [perTower, setPerTower] = useState<number | null>(null);
@@ -258,7 +270,7 @@ export function useContestPick({ lib, me, world, cards, viewKey, enabled, t, onM
       if (areaKey === undefined) throw new Error(t(`${S}.noKey`));
       const host = me.roles.find((r) => r.kind === 'person') ?? me.person;
       const session = await createContest({
-        areaId: lib.areaId, libraryId: lib.libraryId, hostRoleId: host.id, epoch, title: settings.title, mode: settings.mode, rules: settings.rules,
+        areaId: lib.areaId, libraryId: lib.libraryId, hostRoleId: host.id, epoch, title: settings.title, mode: settings.mode, rules: settings.rules, theme: settings.theme,
         viewKey, towers: ordered, cards: keys, order, raceSeconds: settings.raceMinutes * 60
       }, areaKey);
       setStage('off');

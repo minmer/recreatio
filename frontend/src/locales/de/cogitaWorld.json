@@ -254,7 +254,10 @@
     "remedial": {
       "one": "{count} Hilfsschritt nach falschen Antworten (zählt nicht)",
       "other": "{count} Hilfsschritte nach falschen Antworten (zählen nicht)"
-    }
+    },
+    "travelNow": "Diesen Pfad jetzt gehen",
+    "travelNowShort": "Jetzt gehen",
+    "travelNowSays": "Die Erzählung sofort beginnen, ohne Fragen vorher — wiederholen kannst du später"
   },
   "nav": {
     "target": "Ziel: {name}",
@@ -368,7 +371,11 @@
     "arrivedHead": "Ziel erreicht — der Weg ist zu Ende",
     "exit": "Beenden",
     "goHere": "Hierhin",
-    "restore": "Zurückholen"
+    "restore": "Zurückholen",
+    "directTravel": "Direkt zum Pfad",
+    "directRun": "Direkt zum Turm",
+    "directNext": "Direkt zum nächsten Schritt",
+    "directSays": "Diese Wiederholung überspringen und den Schritt danach sofort beginnen"
   },
   "finish": {
     "arrive": "Ziel erreicht!",

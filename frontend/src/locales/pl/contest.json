@@ -73,7 +73,8 @@
     "streak": "Premia za dobre odpowiedzi z rzędu",
     "streakLimit": "Pełna premia serii po",
     "wrong": "Kara za złą odpowiedź",
-    "toMap": "Wybierz wieże na mapie →"
+    "toMap": "Wybierz wieże na mapie →",
+    "look": "Wygląd (na całą grę)"
   },
   "pick": {
     "title": "Wieże do „{name}”",
@@ -106,7 +107,30 @@
     "canJoin": "możesz wziąć udział"
   },
   "board": {
-    "empty": "Jeszcze nikt nie ma punktów."
+    "empty": "Jeszcze nikt nie ma punktów.",
+    "title": "Ranking",
+    "first": "Pierwsza odpowiedź",
+    "legendAnswered": "odpowiedź",
+    "legendFirst": "pierwsza",
+    "legendStreak": "dobrze z rzędu",
+    "streak": {
+      "one": "{count} dobrze z rzędu",
+      "few": "{count} dobrze z rzędu",
+      "many": "{count} dobrze z rzędu",
+      "other": "{count} dobrze z rzędu"
+    },
+    "up": {
+      "one": "w górę o {count} miejsce",
+      "few": "w górę o {count} miejsca",
+      "many": "w górę o {count} miejsc",
+      "other": "w górę o {count} miejsca"
+    },
+    "down": {
+      "one": "w dół o {count} miejsce",
+      "few": "w dół o {count} miejsca",
+      "many": "w dół o {count} miejsc",
+      "other": "w dół o {count} miejsca"
+    }
   },
   "panel": {
     "opening": "Otwieranie zawodów…",
@@ -160,7 +184,9 @@
     },
     "ms": "{ms} ms",
     "kick": "Usuń",
-    "kickAsk": "Usunąć {name} z zawodów? Nie da się dołączyć ponownie."
+    "kickAsk": "Usunąć {name} z zawodów? Nie da się dołączyć ponownie.",
+    "colStreak": "Seria",
+    "colFirsts": "Pierwsza"
   },
   "screen": {
     "decides": "Ten ekran decyduje",
@@ -181,7 +207,10 @@
     "answered": "Odpowiedziało {count} z {total}",
     "answeredLeft": "{left} s · odpowiedziało {count} z {total}",
     "rightIs": "Dobra odpowiedź:",
-    "correctCount": "Dobrze: {count} z {total}"
+    "correctCount": "Dobrze: {count} z {total}",
+    "joinedShort": "dołączyło",
+    "fastest": "Najszybciej: {name} · {s} s",
+    "getReady": "Za chwilę"
   },
   "play": {
     "opening": "Otwieranie zawodów…",
@@ -215,6 +244,103 @@
     "code": "Kod z ekranu",
     "enter": "Dołącz",
     "notContest": "Ten kod nie należy do zawodów.",
-    "gone": "Te zawody są zamknięte albo już ich nie ma."
+    "gone": "Te zawody są zamknięte albo już ich nie ma.",
+    "send": "Wyślij",
+    "placeShort": "#{place}",
+    "toCollect": "Odznaki do zdobycia w tej grze:"
+  },
+  "now": {
+    "waiting": "Jeszcze myśli",
+    "answered": "Odpowiedź wysłana",
+    "right": "Dobrze",
+    "wrong": "Źle",
+    "late": "Za późno",
+    "none": "Brak odpowiedzi"
+  },
+  "points": {
+    "base": "Dobra odpowiedź",
+    "first": "Pierwsza",
+    "speed": "Tempo",
+    "streak": "Seria",
+    "wrong": "Zła odpowiedź",
+    "firstWrong": "Pierwsza zła",
+    "wrongStreak": "Źle z rzędu"
+  },
+  "badge": {
+    "first": "Najszybsza",
+    "streak3": "W formie",
+    "streak5": "Nie do zatrzymania",
+    "streak10": "Legenda",
+    "flawless": "Bez błędu",
+    "lightning": "Błyskawica",
+    "climber": "Wspinaczka"
+  },
+  "badgeSays": {
+    "first": "Najszybsza dobra odpowiedź w rundzie",
+    "streak3": "3 dobre odpowiedzi z rzędu",
+    "streak5": "5 dobrych odpowiedzi z rzędu",
+    "streak10": "10 dobrych odpowiedzi z rzędu",
+    "flawless": "Co najmniej 3 odpowiedzi i żadna zła",
+    "lightning": "Dobra odpowiedź w mniej niż 2 sekundy",
+    "climber": "Awans o 3 lub więcej miejsc w jednej rundzie"
+  },
+  "award": {
+    "fastest": "Najszybciej",
+    "streak": "Najdłuższa seria",
+    "firsts": "Najczęściej pierwsza",
+    "accurate": "Najcelniej",
+    "seconds": "{s} s",
+    "percent": "{n} %",
+    "times": "×{n}"
+  },
+  "tabs": {
+    "label": "Gra i ranking",
+    "play": "Gra",
+    "rank": "Ranking"
+  },
+  "round": {
+    "right": "Dobrze!",
+    "wrong": "Tym razem nie",
+    "late": "Za późno",
+    "none": "Brak odpowiedzi",
+    "first": "Twoja odpowiedź była najszybsza!",
+    "newBadge": "Nowa odznaka",
+    "streak": {
+      "one": "{count} dobrze z rzędu",
+      "few": "{count} dobrze z rzędu",
+      "many": "{count} dobrze z rzędu",
+      "other": "{count} dobrze z rzędu"
+    },
+    "lost": {
+      "one": "Seria {count} przerwana",
+      "few": "Seria {count} przerwana",
+      "many": "Seria {count} przerwana",
+      "other": "Seria {count} przerwana"
+    },
+    "place": "Miejsce {place} z {count}"
+  },
+  "stats": {
+    "place": "Miejsce",
+    "points": "Punkty",
+    "correct": "Dobrze",
+    "streak": "Seria",
+    "best": {
+      "one": "najlepsza {count}",
+      "few": "najlepsza {count}",
+      "many": "najlepsza {count}",
+      "other": "najlepsza {count}"
+    },
+    "average": "Średni czas",
+    "firsts": "Najszybciej"
+  },
+  "theme": {
+    "studio": "Studio",
+    "studioSays": "Jasno i spokojnie — na lekcje i wykłady",
+    "slate": "Grafit",
+    "slateSays": "Ciemny grafit z bursztynem",
+    "arcade": "Arcade",
+    "arcadeSays": "Kolorowe, zabawne pola odpowiedzi",
+    "neon": "Neon",
+    "neonSays": "Ciemny granat i świecące krawędzie"
   }
 }

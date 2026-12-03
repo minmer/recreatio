@@ -55,7 +55,7 @@ import { NextView, PartIcon, StepSheet } from './WorldWay';
 import { oklch } from './wmColors';
 import { outerStep } from './wmLines';
 import { finishStats, RIGHT, type FinishSnap } from './wmFinish';
-import { followPlan, keepNav, keepQuiet, keepRefreshed, keptNav, keptQuiet, keptRefreshed, navMarks, refreshedNow, REVIEW_QUIET, stepKey, withoutSkipped, type NavSession, type Timetable } from './wmNav';
+import { directAfter, followPlan, keepNav, keepQuiet, keepRefreshed, keptNav, keptQuiet, keptRefreshed, navMarks, refreshedNow, REVIEW_QUIET, stepKey, withoutSkipped, type NavSession, type Timetable } from './wmNav';
 import { nodeFocus, routeFocus, sectionFocus } from './wmFocus';
 import { PLACED_PREFIX } from './wmPlacement';
 import { plan as planRoute, type Plan, type PlanStep } from './wmPlan';
@@ -559,19 +559,31 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   });
   /* 2026-11-10 — am Turm der zweite Weg: erst wiederholen, was man gesehen hat und noch nicht kann (und was keine Erzählung erreicht). */
   const prepareStep = (step: PlanStep) => { if (step.kind === 'run' && step.prepare.length > 0) startCards(step.prepare, nameOf(step.place), false); };
+  /*
+    2026-12-03 — VON EINER WIEDERHOLUNG GLEICH ZUM SCHRITT, VOR DEM SIE STEHT (der Pfad, der Turm): sie und jede weitere Wiederholung bis
+    dorthin gelten als übersprungen (an ihrem Platz grau, zurückholbar), der Schritt beginnt sofort.
+  */
+  const directOf = (step: PlanStep): { readonly label: string; readonly go: () => void } | null => {
+    if (tt === null || nav === null) return null;
+    const d = directAfter(tt.upcoming, step);
+    if (d === null) return null;
+    const { target, skip } = d;
+    const label = target.kind === 'travel' ? t('cogitaWorld.way.directTravel') : target.kind === 'run' ? t('cogitaWorld.way.directRun') : t('cogitaWorld.way.directNext');
+    return {
+      label,
+      go: () => {
+        setNav({ ...nav, skipped: [...(nav.skipped ?? []).filter((k) => !skip.includes(k)), ...skip] });
+        go(target);
+      }
+    };
+  };
   const go = (step: PlanStep) => {
     if (tt !== null) wayPartNext.current = { n: tt.done.length + 1, all: tt.done.length + tt.upcoming.length, kind: step.kind, text: stepText(step, panel), key: stepKey(step), at: Date.now() };
-    if (step.kind === 'travel') {
-      const st = state.sections.get(step.section);
-      const s = lines.sections.get(step.section);
-      /* 2026-11-14 — wurde die Wiederholung vor dieser Fahrt übersprungen, fährt man trotzdem (auch gegen die Regeln). */
-      /* 2026-11-20 — ebenso, wenn sie in dieser Sitzung schon wiederholt wurde (nichts Neues fehlt): keine Schleife aus Wiederholungen. */
-      const reviewedAll = st !== undefined && st.ticket.missing.new.length === 0 && st.ticket.missing.review.every((k) => refreshed.has(k));
-      if (st !== undefined && !st.ticket.met && !reviewedAll && !skippedSet.has(`review:${step.section}`)) {
-        if (st.ticket.missing.new.length === 0) pendingRefresh.current = st.ticket.missing.review; startCards([...st.ticket.missing.new, ...st.ticket.missing.review], s === undefined ? '' : nameOf(s.to), false); return; }
-      travel(step.section);
-      return;
-    }
+    /*
+      2026-12-03 (Eigentümer: „will ich einen Pfad gehen, lande ich in einer Wiederholungsschleife — auch mit ‚jetzt direkt'") — EINE
+      FAHRT FÄHRT: was ihre Fahrkarte noch verlangt, fragt die Wiederholung davor (ein eigener Schritt, überspringbar), nie die Fahrt selbst.
+    */
+    if (step.kind === 'travel') { travel(step.section); return; }
     if (step.kind === 'review') {
       const scopeOf = (step.towers ?? []).flatMap((p) => state.places.get(p)?.cards ?? []);
       pendingRefresh.current = [...new Set([...step.cards, ...scopeOf])];
@@ -1116,7 +1128,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const wayCard: ReactNode = tt === null || running !== null || finished !== null || plain ? null : wayOpen ? (
     <div className="cg-wm-waycard" data-world-next-page="">
       <NextView tt={tt} ctx={panel} rules={rules} just={askNext ? just : new Set()} card onShow={showStep} onSkip={(s) => skipStep(stepKey(s))} onRestore={(s) => restoreStep(stepKey(s))} order={navOrder} skipped={skippedSet} onUnskip={unskip}
-        onGo={(s) => setSheet(s)} onPrepare={(s) => { closeWay(); prepareStep(s); }}
+        onGo={(s) => setSheet(s)} onPrepare={(s) => { closeWay(); prepareStep(s); }} direct={(s) => { const d = directOf(s); return d === null ? null : { label: d.label, go: () => { closeWay(); d.go(); } }; }}
         onMap={closeWay} onEnd={() => { pauseNav(); closeWay(); }} auto={askNext && lastDone !== null && just.size > 0}
         arrived={(() => {
           const p = isPathTarget(tt.target) ? pathById.get(pathOfTarget(tt.target)) : undefined;
@@ -1281,6 +1293,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
                 onStart={() => { const s = sheet; setSheet(null); closeWay(); go(s); }}
                 onPrepare={() => { const s = sheet; setSheet(null); closeWay(); prepareStep(s); }}
                 onSkip={() => { const k = stepKey(sheet); setSheet(null); skipStep(k); }}
+                direct={(() => { const d = directOf(sheet); return d === null ? null : { label: d.label, go: () => { setSheet(null); closeWay(); d.go(); } }; })()}
                 onClose={() => setSheet(null)} />
             );
           })()}

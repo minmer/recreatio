@@ -34,6 +34,15 @@ export type ContestMode = 'live' | 'race';
 export type ContestOrder = 'tower' | 'random' | 'mixed';
 
 export const MAX_ENTRANTS = 30;
+
+/**
+ * 2026-12-03 — DAS AUSSEHEN, vom Gastgeber für das ganze Spiel gewählt (Leinwand, Geräte, Pult): `studio` (hell, ruhig — die
+ * Vorgabe), `slate` (dunkel, Graphit mit Bernstein), `arcade` (bunt, kräftige Antwortfelder), `neon` (dunkelblau, leuchtende
+ * Ränder). Farben nur in `contest.css`; die Antwortfelder tragen zusätzlich eine Form (▲ ◆ ● ■), nie nur die Farbe.
+ */
+export const CONTEST_THEMES = ['studio', 'slate', 'arcade', 'neon'] as const;
+export type ContestTheme = (typeof CONTEST_THEMES)[number];
+export const readTheme = (v: unknown): ContestTheme => (CONTEST_THEMES as readonly unknown[]).includes(v) ? v as ContestTheme : 'studio';
 export const MAX_QUESTIONS = 200;
 
 export interface ContestConfig {
@@ -41,6 +50,7 @@ export interface ContestConfig {
   readonly title: string;
   readonly mode: ContestMode;
   readonly rules: LiveRules;
+  readonly theme: ContestTheme;
   readonly libraryId: string;
   readonly viewKey: string;
   readonly towers: readonly string[];
@@ -68,6 +78,7 @@ export function readConfig(raw: unknown): ContestConfig | null {
     title: str(raw.title),
     mode: raw.mode === 'race' ? 'race' : 'live',
     rules: readRules(raw.rules),
+    theme: readTheme(raw.theme),
     libraryId: str(raw.libraryId),
     viewKey: str(raw.viewKey),
     towers: strings(raw.towers),
@@ -123,6 +134,19 @@ export function contestCards(towers: readonly { readonly id: string; readonly ca
     for (let round = 0; per.some((list) => round < list.length); round++) for (const list of per) if (round < list.length) out.push(list[round]!);
   }
   return out.slice(0, MAX_QUESTIONS);
+}
+
+const hash = (text: string): number => { let h = 2166136261; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619); return h >>> 0; };
+
+/** Die Folge der Möglichkeiten — überall gleich (aus dem Schlüssel der Karte), nie die ursprüngliche. Wahr/falsch: wahr, falsch. */
+export function contestOrder(card: Card): number[] {
+  const a = card.answer;
+  if (a.form === 'truefalse') return [0, 1];
+  const n = a.form === 'one' || a.form === 'many' ? a.options.length : 0;
+  const rnd = seeded(hash(`${card.key}|${n}`));
+  const out = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [out[i], out[j]] = [out[j]!, out[i]!]; }
+  return out;
 }
 
 /** Antworten, die der Computer allein beurteilt — keine Selbsteinschätzung (`flash`), kein Code, dessen Ergebnis das Gerät meldet. */
@@ -497,6 +521,17 @@ export function scoreRace(s: ContestState, cards: readonly Card[], check: (card:
     return { participant: p.id, name: p.name, team: p.team, total: sum?.total ?? 0, correct: sum?.correct ?? 0, answered: sum?.answered ?? 0, last: sum?.last ?? null };
   });
   return { marks, scores: rank(scores) };
+}
+
+/** Die Uhr, die jetzt läuft: Ende und ganze Länge (ms) — die der ersten Antwort, wenn sie früher endet; `null`: keine. */
+export function clockOf(s: ContestState, q: Question): { end: number; span: number } | null {
+  const timer = s.timers.get(q.index);
+  const rules = s.config?.rules;
+  const round = q.deadline === null ? null : { end: q.deadline, span: q.deadline - q.startsAt };
+  const action = timer === undefined || rules === undefined ? null : { end: timer, span: rules.actionTimer.seconds * 1000 };
+  if (round === null) return action;
+  if (action === null) return round;
+  return action.end < round.end ? action : round;
 }
 
 /* -- Was die Regeln jetzt verlangen (live) --------------------------------------------------------------------------------- */

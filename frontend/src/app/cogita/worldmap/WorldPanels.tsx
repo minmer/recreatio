@@ -110,7 +110,9 @@ function Directions({ from, ctx }: { from: string; ctx: PanelCtx }) {
             <span className="cg-wm-meta">→ {ctx.nameOf(s.to)} · {t('cogitaWorld.panel.slides', { count: s.slides })}</span>
             <TicketTag st={st} t={t} level={(state.settings.openAt ?? 0) > 0 ? state.settings.openAt! : null} />
             <span className="cg-wm-rowact">
-              {ctx.canLearn && st.ticket.met && st.open && <button type="button" className="wk-btn is-small" onClick={() => act.travel(s.id)} data-world-choose={s.id}>{t('cogitaWorld.panel.choose')}</button>}
+              {ctx.canLearn && (st.ticket.met && st.open
+                ? <button type="button" className="wk-btn is-small" onClick={() => act.travel(s.id)} data-world-choose={s.id}>{t('cogitaWorld.panel.choose')}</button>
+                : <TravelNow id={s.id} ctx={ctx} small />)}
               <button type="button" className="wk-link-btn" onClick={() => act.show('section', s.id)} data-world-direction-more={s.id}>{t('cogitaWorld.panel.details')}</button>
             </span>
           </li>
@@ -154,13 +156,28 @@ function Sources({ cards, except, ctx }: { cards: readonly string[]; except: str
             </span>
             <span className="cg-wm-meta">{!st.open ? ((state.settings.openAt ?? 0) > 0 ? t('cogitaWorld.panel.reachStart', { name: ctx.nameOf(s.from), level: state.settings.openAt! }) : t('cogitaWorld.panel.conquerStart', { name: ctx.nameOf(s.from) })) : st.ticket.met ? t('cogitaWorld.panel.openNow') : t('cogitaWorld.panel.needs', { what: firstMissing(ctx, st) })}</span>
             <span className="cg-wm-rowact">
-              {ctx.canLearn && st.ticket.met && st.open && <button type="button" className="wk-btn wk-btn-line is-small" onClick={() => act.travel(sec)} data-world-source-travel={sec}>{t('cogitaWorld.panel.travel')}</button>}
+              {ctx.canLearn && (st.ticket.met && st.open
+                ? <button type="button" className="wk-btn wk-btn-line is-small" onClick={() => act.travel(sec)} data-world-source-travel={sec}>{t('cogitaWorld.panel.travel')}</button>
+                : <TravelNow id={sec} ctx={ctx} small />)}
               <button type="button" className="wk-link-btn" onClick={() => act.show('section', sec)}>{t('cogitaWorld.panel.details')}</button>
             </span>
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * 2026-12-03 (Eigentümer: „ich will einen Pfad direkt gehen können — in der Trasa und in der Seitenleiste, ohne erst Fragen zu
+ * wiederholen") — DEN PFAD JETZT GEHEN, auch wenn seine Fahrkarte noch fehlt oder sein Startturm nicht erobert ist: die Erzählung
+ * läuft sofort. Was fehlt, bleibt fehlend (die Wiederholung kann man später machen).
+ */
+function TravelNow({ id, ctx, small = false }: { id: string; ctx: PanelCtx; small?: boolean }) {
+  return (
+    <button type="button" className={`wk-btn wk-btn-line${small ? ' is-small' : ''}`} onClick={() => ctx.act.travel(id)} title={ctx.t('cogitaWorld.panel.travelNowSays')} data-world-travel-now={id}>
+      {ctx.t(small ? 'cogitaWorld.panel.travelNowShort' : 'cogitaWorld.panel.travelNow')} ▶
+    </button>
   );
 }
 
@@ -222,7 +239,12 @@ export function SectionPanel({ id, ctx, onClose }: { id: string; ctx: PanelCtx; 
         <div className="wk-actions">
           {st.ticket.met && st.open
             ? <button type="button" className={st.travelled ? 'wk-btn wk-btn-line' : 'wk-btn'} onClick={() => act.travel(id)} data-world-travel={id}>{st.travelled ? t('cogitaWorld.panel.travelAgain') : t('cogitaWorld.panel.travel')}</button>
-            : state.places.get(s.to)?.conquered !== true && <button type="button" className="wk-btn" onClick={() => act.lead(s.to, id)} data-world-lead={s.to}>{t('cogitaWorld.panel.leadMe')}</button>}
+            : (
+              <>
+                {state.places.get(s.to)?.conquered !== true && <button type="button" className="wk-btn" onClick={() => act.lead(s.to, id)} data-world-lead={s.to}>{t('cogitaWorld.panel.leadMe')}</button>}
+                <TravelNow id={id} ctx={ctx} />
+              </>
+            )}
         </div>
       )}
     </section>
@@ -333,6 +355,7 @@ export function JunctionPanel({ id, ctx, onClose }: { id: string; ctx: PanelCtx;
                 ? <button type="button" className={st.travelled ? 'wk-btn wk-btn-line' : 'wk-btn'} title={tip} onClick={() => act.travel(s.id)} data-world-choose={s.id}>{text}</button>
                 : <button type="button" className="wk-btn wk-btn-line" title={tip} onClick={() => (state.places.get(s.to)?.conquered === false ? act.lead(s.to) : act.show('section', s.id))} data-world-lead={s.to}>{text}</button>}
               {!go && !st.travelled && <TicketTag st={st} t={t} />}
+              {!go && ctx.canLearn && <TravelNow id={s.id} ctx={ctx} small />}
             </span>
           );
         })}
@@ -589,7 +612,8 @@ export function stepAction(step: PlanStep, ctx: PanelCtx): string | null {
   switch (step.kind) {
     case 'travel': {
       const st = state.sections.get(step.section);
-      return st !== undefined && !st.ticket.met ? t('cogitaWorld.panel.learnDirectlyN', { count: st.ticket.missing.new.length + st.ticket.missing.review.length }) : t('cogitaWorld.panel.travel');
+      /* 2026-12-03 — eine Fahrt fährt (was fehlt, fragt die Wiederholung davor). */
+      return st?.travelled === true ? t('cogitaWorld.panel.travelAgain') : t('cogitaWorld.panel.travel');
     }
     case 'learn':
     case 'know': return t('cogitaWorld.panel.learnDirectlyN', { count: step.cards.length });

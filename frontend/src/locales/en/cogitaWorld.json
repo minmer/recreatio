@@ -254,7 +254,10 @@
     "remedial": {
       "one": "{count} help step after wrong answers (not counted)",
       "other": "{count} help steps after wrong answers (not counted)"
-    }
+    },
+    "travelNow": "Go this path now",
+    "travelNowShort": "Go now",
+    "travelNowSays": "Start the story right away, without the questions first — you can review later"
   },
   "nav": {
     "target": "Target: {name}",
@@ -368,7 +371,11 @@
     "arrivedHead": "Goal reached — the way is complete",
     "exit": "End",
     "goHere": "Go here",
-    "restore": "Restore"
+    "restore": "Restore",
+    "directTravel": "Straight to the path",
+    "directRun": "Straight to the tower",
+    "directNext": "Straight to the next step",
+    "directSays": "Skip this review and start the step it stands before right away"
   },
   "finish": {
     "arrive": "Goal reached!",

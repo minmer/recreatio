@@ -22,10 +22,12 @@ import { deleteSession, loadSessions, openTitle, secretOf, sessionKeyOf, setSess
 import { describeRules } from '../rules';
 import { useBusy, useCtx } from '../ui';
 import { ContestPlay } from './ContestPlay';
-import { ChoiceBars, Leaderboard, Podium, PromptText, RightAnswer, secondsLeft } from './ContestBits';
+import { ChoiceBars, isChoice, PromptText, RightAnswer, secondsLeft } from './ContestBits';
+import { Awards, BoardLegend, LiveBoard, Move, Podium, Streak, TimerRing } from './ContestBoard';
+import { awards, firstCorrect, standings } from './contestStandings';
 import { contestLink, deckOf, postHost, screenTab, useContestStream } from './contestApi';
 import { serverNow, useServerClock, useTick } from './clock';
-import { activeEntrants, MAX_ENTRANTS, phaseOf, type ContestState } from './contestModel';
+import { activeEntrants, clockOf, MAX_ENTRANTS, phaseOf, type ContestState } from './contestModel';
 import { useDecider } from './useDecider';
 import './contest.css';
 
@@ -158,7 +160,7 @@ function ContestPanel({ session, title, cards, onBack }: { session: SessionRow; 
   const present = new Map((stream.pulse?.pulse?.present ?? []).map((p) => [p.participant, p.ago] as const));
   const q = s.current;
   const answeredNow = q === null ? new Set<string>() : s.answered.get(q.index) ?? new Set<string>();
-  const scoreOf = new Map(s.scores.map((sc, i) => [sc.participant, { ...sc, place: i + 1 }] as const));
+  const rowOf = new Map(standings(s).map((r) => [r.participant, r] as const));
   const deciderAlive = s.beat !== null && now - s.beat < 40_000;
   const timerEnd = q === null ? null : Math.min(...[q.deadline, s.timers.get(q.index) ?? null].filter((x): x is number => x !== null), Number.POSITIVE_INFINITY);
   const left = timerEnd === null || !Number.isFinite(timerEnd) ? null : secondsLeft(timerEnd, now);
@@ -174,6 +176,7 @@ function ContestPanel({ session, title, cards, onBack }: { session: SessionRow; 
           <button type="button" className="wk-link-btn" onClick={onBack}>{t('contest.back')}</button>
           <strong>{title}</strong>
           <span className="cg-tag">{t(`contest.mode.${config.mode}`)}</span>
+          <span className="cg-tag">{t(`contest.theme.${config.theme}`)}</span>
           <span className={`cg-tag${stream.realtime ? ' is-ok' : ''}`}>{stream.realtime ? t('contest.panel.realtime') : t('contest.panel.polling')}</span>
         </span>
         <span className="cg-row">
@@ -234,20 +237,22 @@ function ContestPanel({ session, title, cards, onBack }: { session: SessionRow; 
         {people.length === 0 ? <p className="cg-muted">{t('contest.panel.nobody')}</p> : (
           <table className="cg-ct-people">
             <thead>
-              <tr><th>#</th><th>{t('contest.panel.colName')}</th><th>{t('contest.panel.colLink')}</th><th>{t('contest.panel.colRtt')}</th><th>{t('contest.panel.colAnswered')}</th><th>{t('contest.panel.colPoints')}</th><th /></tr>
+              <tr><th>#</th><th>{t('contest.panel.colName')}</th><th>{t('contest.panel.colLink')}</th><th>{t('contest.panel.colRtt')}</th><th>{t('contest.panel.colAnswered')}</th><th>{t('contest.panel.colStreak')}</th><th>{t('contest.panel.colFirsts')}</th><th>{t('contest.panel.colPoints')}</th><th /></tr>
             </thead>
             <tbody>
               {people.map((p) => {
                 const online = presenceOf(present.get(p.id));
-                const sc = scoreOf.get(p.id);
+                const sc = rowOf.get(p.id);
                 const answered = config.mode === 'race' ? deck.filter((_, i) => s.answered.get(i)?.has(p.id) ?? false).length : null;
                 return (
                   <tr key={p.id} data-contest-person={p.id}>
-                    <td>{sc?.place ?? '–'}</td>
+                    <td className="ct-panel-place">{sc?.place ?? '–'}{sc !== undefined && <Move place={sc.place} prev={sc.prevPlace} />}</td>
                     <td>{p.name || t('contest.someone')}{p.team !== null && <span className="cg-muted"> · {p.team}</span>}{!p.hasKey && !s.granted.has(p.id) && <span className="cg-tag">{t('contest.panel.waitingKey')}</span>}</td>
                     <td><span className={`cg-ct-dot is-${online}`} aria-hidden="true" />{t(`contest.panel.link.${online}`)}</td>
                     <td>{p.rtt === null ? '–' : t('contest.panel.ms', { ms: Math.round(p.rtt) })}</td>
                     <td>{answered !== null ? `${answered}/${deck.length}` : answeredNow.has(p.id) ? '✓' : '·'}</td>
+                    <td>{sc === undefined ? '' : <Streak count={sc.streak} />}</td>
+                    <td>{sc?.firsts ?? 0}</td>
                     <td>{sc?.total ?? 0}</td>
                     <td><button type="button" className="wk-link-btn" disabled={busy} onClick={async () => { if (await askText(t('contest.panel.kickAsk', { name: p.name || t('contest.someone') }))) void run(() => kick(p.id)); }} data-contest-kick={p.id}>{t('contest.panel.kick')}</button></td>
                   </tr>
@@ -280,66 +285,93 @@ function ContestScreen({ session, cards }: { session: SessionRow; cards: readonl
 
   const body = s.config === null || cards === null ? <Loading label={t('contest.panel.opening')} /> : <ScreenBody state={s} deck={deck} link={link} code={session.joinCode} />;
   return (
-    <div className="cg-live cg-projector cg-ct-screen" data-projector="" data-contest-screen={decider.deciding ? 'deciding' : 'watching'}>
+    <div className="cg-projector ct-theme ct-screen" data-ct-theme={s.config?.theme ?? 'studio'} data-projector="" data-contest-screen={decider.deciding ? 'deciding' : 'watching'}>
       {body}
-      <footer className="cg-ct-foot">
-        {decider.deciding ? <span className="cg-tag is-ok">{t('contest.screen.decides')}</span> : (
-          <span className="cg-row"><span className="cg-tag">{t('contest.screen.watching')}</span><button type="button" className="wk-link-btn" onClick={() => void decider.claim()} data-contest-take-over="">{t('contest.screen.takeOver')}</button></span>
+      <footer className="ct-foot">
+        {decider.deciding ? <span className="ct-tag is-ok">{t('contest.screen.decides')}</span> : (
+          <span className="ct-tag">{t('contest.screen.watching')} <button type="button" className="ct-linkbtn" onClick={() => void decider.claim()} data-contest-take-over="">{t('contest.screen.takeOver')}</button></span>
         )}
-        {decider.problem !== null && <span className="wk-error">{decider.problem}</span>}
-        {stream.failing !== null && <span className="wk-warn">{stream.failing}</span>}
+        {decider.problem !== null && <span className="ct-tag is-bad">{decider.problem}</span>}
+        {stream.failing !== null && <span className="ct-tag is-bad">{stream.failing}</span>}
       </footer>
     </div>
   );
 }
 
-function ScreenBody({ state: s, deck, link, code }: { state: ContestState; deck: readonly Card[]; link: string | null; code: string | null }) {
+/** Die Fragen als Punkte: erledigt, jetzt, noch offen. */
+function QuestionDots({ total, at }: { total: number; at: number }) {
+  if (total > 40) return null;
+  return <ol className="ct-qdots" aria-hidden="true">{Array.from({ length: total }, (_, i) => <li key={i} className={i < at ? 'is-done' : i === at ? 'is-now' : ''} />)}</ol>;
+}
+
+export function ScreenBody({ state: s, deck, link, code }: { state: ContestState; deck: readonly Card[]; link: string | null; code: string | null }) {
   const t = useT();
   const now = serverNow();
   const phase = phaseOf(s, now);
   const people = activeEntrants(s);
   const config = s.config!;
+  const rows = standings(s);
 
   if (phase === 'lobby') {
     return (
-      <div className="cg-live-screen cg-ct-lobby" data-contest-lobby={people.length}>
-        <h1>{config.title}</h1>
-        <div className="cg-ct-lobby-join">
-          {link !== null && <div className="cg-qr cg-ct-bigqr"><QRCodeSVG value={link} size={260} /></div>}
-          <div>
-            {code !== null && <p className="cg-ct-codehint">{t('contest.screen.code')}<span className="cg-live-code">{code}</span></p>}
-            <p className="cg-muted">{t('contest.screen.where', { where: `${window.location.host}${window.location.pathname}#/zawody` })}</p>
+      <div className="ct-lobby" data-contest-lobby={people.length}>
+        <h1 className="ct-title">{config.title}</h1>
+        <div className="ct-lobby-join ct-panel">
+          {link !== null && <div className="ct-qr"><QRCodeSVG value={link} size={260} /></div>}
+          <div className="ct-lobby-code">
+            {code !== null && <><span className="ct-muted">{t('contest.screen.code')}</span><span className="ct-code">{code}</span></>}
+            <span className="ct-muted">{t('contest.screen.where', { where: `${window.location.host}${window.location.pathname}#/zawody` })}</span>
           </div>
         </div>
-        <p>{t('contest.screen.joined', { count: people.length, max: MAX_ENTRANTS })}</p>
-        <ul className="cg-ct-names">{people.map((p) => <li key={p.id}>{p.name || t('contest.someone')}</li>)}</ul>
-        <p className="cg-muted">{t('contest.screen.questions', { count: deck.length })}</p>
+        <p className="ct-joined"><strong>{people.length}</strong> / {MAX_ENTRANTS} · {t('contest.screen.joinedShort')}</p>
+        <ul className="ct-names">{people.map((p) => <li key={p.id} className="ct-name-chip">{p.name || t('contest.someone')}</li>)}</ul>
+        <p className="ct-muted">{t(`contest.mode.${config.mode}`)} · {t('contest.screen.questions', { count: deck.length })}</p>
       </div>
     );
   }
 
   if (phase === 'finished') {
     return (
-      <div className="cg-live-screen" data-contest-final="">
-        <h1>{t('contest.screen.final', { title: config.title })}</h1>
-        <Podium scores={s.scores} />
+      <div className={`ct-final${rows.length > 3 ? ' has-rest' : ''}`} data-contest-final="">
+        <h1 className="ct-title">{t('contest.screen.final', { title: config.title })}</h1>
+        <div className="ct-final-main">
+          <Podium rows={rows} />
+          <Awards list={awards(rows)} />
+        </div>
+        {rows.length > 3 && <section className="ct-panel ct-final-rest"><LiveBoard rows={rows.slice(3)} variant="screen" /></section>}
       </div>
     );
   }
 
+  const side = (round: number | null) => (
+    <aside className="ct-stage-side ct-panel">
+      <h2 className="ct-side-title">{t('contest.board.title')}</h2>
+      <LiveBoard rows={rows} variant="screen" round={round} />
+      <BoardLegend />
+    </aside>
+  );
+
   if (config.mode === 'race' && s.race !== null) {
-    const left = secondsLeft(phase === 'countdown' ? s.race.startsAt : s.race.endsAt, now);
+    const left = secondsLeft(phase === 'countdown' ? s.race.startsAt : s.race.endsAt, now) ?? 0;
     return (
-      <div className="cg-live-screen" data-contest-race="">
-        <h1>{config.title}</h1>
-        {phase === 'countdown' ? <p className="cg-ct-count">{left}</p> : <p className="cg-timer">{t('contest.screen.raceLeft', { time: clockText(left ?? 0) })}</p>}
-        <ul className="cg-ct-progress">
-          {people.map((p) => {
-            const done = deck.filter((_, i) => s.answered.get(i)?.has(p.id) ?? false).length;
-            return <li key={p.id}><span>{p.name || t('contest.someone')}</span><progress max={Math.max(1, deck.length)} value={done} /><span>{done}/{deck.length}</span></li>;
-          })}
-        </ul>
-        <Leaderboard scores={s.scores} limit={10} showLast={false} />
+      <div className={`ct-stage${rows.length > 15 ? ' is-crowd' : ''}`} data-contest-race="">
+        <section className="ct-stage-main ct-panel">
+          <header className="ct-qhead"><span className="ct-qno">{config.title}</span></header>
+          {phase === 'countdown' ? <Countdown seconds={left} /> : <p className="ct-bigclock" role="timer">{clockText(left)}</p>}
+          <ul className="ct-progress">
+            {rows.map((r) => {
+              const done = deck.filter((_, i) => s.answered.get(i)?.has(r.participant) ?? false).length;
+              return (
+                <li key={r.participant}>
+                  <span className="ct-name">{r.name || t('contest.someone')}</span>
+                  <span className="ct-track"><span className="ct-bar" data-share={Math.round((done / Math.max(1, deck.length)) * 10)} /></span>
+                  <span className="ct-muted">{done}/{deck.length}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+        {side(null)}
       </div>
     );
   }
@@ -348,31 +380,52 @@ function ScreenBody({ state: s, deck, link, code }: { state: ContestState; deck:
   const reveal = s.reveals.get(q.index) ?? null;
   const answeredNow = s.answered.get(q.index) ?? new Set<string>();
   const count = people.filter((p) => answeredNow.has(p.id)).length;
-  if (phase === 'countdown') {
-    return (
-      <div className="cg-live-screen" data-contest-countdown={q.index}>
-        <span className="cg-muted">{t('contest.screen.questionOf', { n: q.index + 1, total: q.total })}</span>
-        <p className="cg-ct-count">{secondsLeft(q.startsAt, now)}</p>
-      </div>
-    );
-  }
-  const timerEnd = Math.min(...[q.deadline, s.timers.get(q.index) ?? null].filter((x): x is number => x !== null), Number.POSITIVE_INFINITY);
-  const left = Number.isFinite(timerEnd) ? secondsLeft(timerEnd, now) : null;
+  const clock = clockOf(s, q);
   const answers = [...(s.answers.get(q.index)?.values() ?? [])];
+  const fastest = reveal === null ? null : firstCorrect(reveal);
+  const fastestMs = reveal?.results.find((r) => r.participant === fastest)?.reaction ?? null;
+  const fastestName = rows.find((r) => r.participant === fastest)?.name ?? '';
   return (
-    <div className="cg-live-screen" data-contest-question={q.index} data-contest-revealed={reveal === null ? '' : 'yes'}>
-      <span className="cg-muted">{t('contest.screen.questionOf', { n: q.index + 1, total: q.total })}</span>
-      <div className="cg-prompt"><PromptText card={q.card} /></div>
-      <ChoiceBars card={q.card} answers={answers} reveal={reveal === null ? null : reveal.card} />
-      {reveal === null ? (
-        <p className="cg-timer" data-contest-answered={count}>{left === null ? t('contest.screen.answered', { count, total: people.length }) : t('contest.screen.answeredLeft', { count, total: people.length, left })}</p>
-      ) : (
-        <>
-          <p className="cg-ct-right"><strong>{t('contest.screen.rightIs')}</strong> <RightAnswer card={reveal.card} /></p>
-          <p className="cg-muted">{t('contest.screen.correctCount', { count: reveal.results.filter((r) => r.correct).length, total: people.length })}</p>
-          <Leaderboard scores={reveal.scores} limit={8} />
-        </>
-      )}
+    <div className={`ct-stage${rows.length > 15 ? ' is-crowd' : ''}`} data-contest-question={q.index} data-contest-revealed={reveal === null ? '' : 'yes'} data-contest-countdown={phase === 'countdown' ? q.index : undefined}>
+      <section className="ct-stage-main ct-panel">
+        <header className="ct-qhead">
+          <span className="ct-qno">{t('contest.screen.questionOf', { n: q.index + 1, total: q.total })}</span>
+          <QuestionDots total={q.total} at={q.index} />
+          {phase === 'question' && reveal === null && clock !== null && <TimerRing end={clock.end} span={clock.span} now={now} />}
+        </header>
+        {phase === 'countdown' ? <Countdown seconds={secondsLeft(q.startsAt, now) ?? 0} /> : (
+          <>
+            <div className="ct-prompt"><PromptText card={q.card} /></div>
+            <ChoiceBars card={q.card} answers={answers} reveal={reveal === null ? null : reveal.card} />
+            {reveal === null ? (
+              <div className="ct-answered" data-contest-answered={count}>
+                <span className="ct-track"><span className="ct-bar" data-share={Math.round((count / Math.max(1, people.length)) * 10)} /></span>
+                <span>{t('contest.screen.answered', { count, total: people.length })}</span>
+              </div>
+            ) : (
+              <div className="ct-reveal">
+                {!isChoice(reveal.card) && <p className="ct-right"><span className="ct-muted">{t('contest.screen.rightIs')}</span> <strong><RightAnswer card={reveal.card} /></strong></p>}
+                <p className="ct-summary">
+                  <span>{t('contest.screen.correctCount', { count: reveal.results.filter((r) => r.correct).length, total: people.length })}</span>
+                  {fastest !== null && fastestMs !== null && <span className="ct-fastest">{t('contest.screen.fastest', { name: fastestName || t('contest.someone'), s: (fastestMs / 1000).toFixed(1) })}</span>}
+                </p>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+      {side(reveal === null ? null : q.index)}
+    </div>
+  );
+}
+
+/** Der Countdown: jede Sekunde springt neu auf. */
+function Countdown({ seconds }: { seconds: number }) {
+  const t = useT();
+  return (
+    <div className="ct-countdown">
+      <span key={seconds} className="ct-count">{seconds}</span>
+      <span className="ct-muted">{t('contest.screen.getReady')}</span>
     </div>
   );
 }

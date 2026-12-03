@@ -290,7 +290,10 @@
       "few": "{count} kroki pomocy po złych odpowiedziach (nie liczą się)",
       "many": "{count} kroków pomocy po złych odpowiedziach (nie liczą się)",
       "other": "{count} kroku pomocy po złych odpowiedziach (nie liczą się)"
-    }
+    },
+    "travelNow": "Przejdź tę ścieżkę teraz",
+    "travelNowShort": "Idź teraz",
+    "travelNowSays": "Zacznij opowieść od razu, bez pytań przed nią — powtórzyć możesz później"
   },
   "nav": {
     "target": "Cel: {name}",
@@ -422,7 +425,11 @@
     "arrivedHead": "Cel osiągnięty — droga ukończona",
     "exit": "Zakończ",
     "goHere": "Przejdź tutaj",
-    "restore": "Przywróć"
+    "restore": "Przywróć",
+    "directTravel": "Od razu do ścieżki",
+    "directRun": "Od razu do wieży",
+    "directNext": "Od razu do następnego kroku",
+    "directSays": "Pomiń tę powtórkę i zacznij od razu krok, przed którym stoi"
   },
   "finish": {
     "arrive": "Cel osiągnięty!",

@@ -41,6 +41,20 @@ export function withoutSkipped<P extends { readonly steps: readonly PlanStep[] }
 export const stepKey = (s: PlanStep): string =>
   s.kind === 'travel' ? `travel:${s.section}` : s.kind === 'review' ? `review:${s.section}` : s.kind === 'run' ? `run:${s.place}:${s.level}` : `${s.kind}:${s.place}`;
 
+/**
+ * 2026-12-03 (Eigentümer: „ich will direkt zum Pfad, nicht in eine Wiederholungsschleife") — VON EINER WIEDERHOLUNG GLEICH WEITER: der
+ * Schritt, vor dem sie steht (der erste danach, der keine Wiederholung ist), und die Schlüssel der Wiederholungen bis dorthin (sie
+ * gelten als übersprungen). `null`: kein Wiederholungsschritt, nicht unter den offenen, oder nichts danach.
+ */
+export function directAfter(upcoming: readonly PlanStep[], step: PlanStep): { readonly target: PlanStep; readonly skip: readonly string[] } | null {
+  if (step.kind !== 'review') return null;
+  const at = upcoming.findIndex((u) => stepKey(u) === stepKey(step));
+  if (at < 0) return null;
+  const until = upcoming.findIndex((u, i) => i > at && u.kind !== 'review');
+  if (until < 0) return null;
+  return { target: upcoming[until]!, skip: upcoming.slice(at, until).map(stepKey) };
+}
+
 export interface Timetable {
   readonly target: string;
   readonly done: readonly PlanStep[];
