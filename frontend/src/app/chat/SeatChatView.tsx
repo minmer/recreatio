@@ -304,7 +304,7 @@ function SeatChatRoom({ seat, chat, identity }: { seat: SeatView; chat: Ready; i
   const { chatId } = chat.row;
   const keys = chat.keys;
   const endpoint = chatEndpoint(chatId, token);
-  /* 2026-12-03 — gelesen erst, wenn der Chat wirklich zu sehen war (`useSeenGate`). */
+  /* 2026-12-03 — gelesen nur nach einer Geste im Chat, bis zur sichtbaren Nachricht (`useSeenGate`). */
   const seen = useSeenGate<HTMLDivElement>(endpoint);
   const extras = useChatExtras(endpoint);
   const chrome = useChatChrome({ endpoint, extras, keys });
@@ -367,7 +367,6 @@ function SeatChatRoom({ seat, chat, identity }: { seat: SeatView; chat: Ready; i
         if (!alive) return;
         asOf.current = at ?? null;
         setShown(opened);
-        seen.report(opened[opened.length - 1]?.message.createdAt ?? null);
         setMore(messages.length >= 60);
       } catch (e) {
         if (alive) setFailed(e instanceof WorkspaceError ? e.message : t('chat.seat.loadFailed'));
@@ -392,7 +391,6 @@ function SeatChatRoom({ seat, chat, identity }: { seat: SeatView; chat: Ready; i
             const opened = await open(messages);
             setShown((was) => [...(was ?? []), ...opened.filter((o) => !(was ?? []).some((w) => w.message.messageId === o.message.messageId))]);
           }
-          seen.report(messages[messages.length - 1]?.createdAt ?? last);
           await pullChanged();
         } catch {
           // Beim nächsten Mal wieder.

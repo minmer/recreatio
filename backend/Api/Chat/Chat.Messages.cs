@@ -30,12 +30,19 @@ public static partial class Chat
             currentEpoch = reader.GetInt32(1);
         }
 
+        /*
+         * 2026-12-03 — das Lesezeichen, von dem an „Nieprzeczytane" steht: das gelesene, sonst die letzte eigene Nachricht, sonst
+         * eine Woche vor dem Anfang (`ChatReaders.AccountReadPoint`) — wer nie gelesen hat, bekommt so auch eine Trennlinie.
+         */
         DateTimeOffset? readAt;
-        await using (var cmd = new SqlCommand(
-            "SELECT read_at FROM app.chat_read WHERE chat_id = @chat AND account_id = @account;", connection))
+        var roleNames = mine.Count == 0 ? "NULL" : string.Join(", ", mine.Select((_, i) => $"@r{i}"));
+        await using (var cmd = new SqlCommand($"""
+            SELECT {ChatReaders.AccountReadPoint("(SELECT r.read_at FROM app.chat_read r WHERE r.chat_id = @chat AND r.account_id = @account)", "@chat", roleNames)};
+            """, connection))
         {
             cmd.Parameters.AddWithValue("@chat", chat.Id);
             cmd.Parameters.AddWithValue("@account", account);
+            for (var i = 0; i < mine.Count; i++) cmd.Parameters.AddWithValue($"@r{i}", mine[i]);
             readAt = await cmd.ExecuteScalarAsync(ctx.RequestAborted) as DateTimeOffset?;
         }
 
@@ -579,7 +586,11 @@ public static partial class Chat
         }
     }
 
-    /// <summary>Gelesen bis jetzt — fuer „nowe wiadomości" auf allen Geraeten dieses Kontos.</summary>
+    /// <summary>
+    /// Gelesen bis jetzt — fuer „nowe wiadomości" auf allen Geraeten dieses Kontos. 2026-12-03 — mit <c>{"through": …}</c> nur bis
+    /// zu dieser Nachricht (die letzte, die im Chat wirklich zu sehen war; nie spaeter als jetzt). Ohne: bis jetzt („Przeczytane"
+    /// aus der Meldung).
+    /// </summary>
     private static async Task ReadAsync(HttpContext ctx, Db db, Guid id)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
@@ -587,7 +598,18 @@ public static partial class Chat
         var seen = await ReadableAsync(ctx, db, connection, id);
         if (seen is null) return;
 
-        await MarkReadAsync(connection, null, id, seen.Value.Account, DateTimeOffset.UtcNow, ctx.RequestAborted);
+        var at = DateTimeOffset.UtcNow;
+        if (ctx.Request.ContentLength is > 0)
+        {
+            try
+            {
+                var body = await ctx.Request.ReadFromJsonAsync<ReadRequest>(ctx.RequestAborted);
+                if (body?.Through is { } through && through < at) at = through;
+            }
+            catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException) { /* unlesbar: bis jetzt, wie ohne */ }
+        }
+
+        await MarkReadAsync(connection, null, id, seen.Value.Account, at, ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { chatId = Ids.ToText(id), read = true });
     }
 

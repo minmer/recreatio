@@ -527,7 +527,7 @@ export function ChatLog({ endpoint, items, features, matches, rules, on, more, o
         </button>
       )}
 
-      <div className={cls('ch-log', picking && 'is-picking')} ref={box} onScroll={onScroll} role="log" aria-live="polite" aria-relevant="additions"
+      <div className={cls('ch-log', picking && 'is-picking')} ref={box} onScroll={onScroll} data-chat-scroll="" role="log" aria-live="polite" aria-relevant="additions"
         onMouseDown={(e) => {
           swallow.current = false;
           if (e.button !== 0) { drag.current = null; return; }
@@ -797,6 +797,7 @@ function MessageRow({ endpoint, item, mine, start, end, author, note, group, rec
   return (
     <div
       id={`message-${message.messageId}`}
+      data-at={message.createdAt}
       className={cls('ch-row', mine ? 'is-mine' : 'is-theirs', start && 'is-start', end && 'is-end', group && !mine && 'has-ava',
         picked !== null && 'is-picking', picked === true && 'is-picked')}
       aria-selected={picked === null ? undefined : picked}

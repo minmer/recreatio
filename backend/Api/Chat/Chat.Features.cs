@@ -233,6 +233,9 @@ public static partial class Chat
         return prefs.Windows?.Any(w => w.Day == (int)local.DayOfWeek && minute >= w.Start && minute < w.End) == true;
     }
     public sealed record SeenRequest(DateTimeOffset Through);
+
+    /// <summary>2026-12-03 — „gelesen" des Kontos bis zu einer Nachricht (ohne: bis jetzt).</summary>
+    public sealed record ReadRequest(DateTimeOffset? Through);
     private static async Task SeenAsync(HttpContext ctx, Db db, Guid id, SeenRequest body)
     {
         await using var c = await db.OpenAsync(ctx.RequestAborted);

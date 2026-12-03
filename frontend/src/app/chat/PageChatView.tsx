@@ -139,8 +139,8 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
   const person = usePerson();
   const [picked, pick] = useRemembered(`chat.as.${chatId}`, '');
   const endpoint = chatEndpoint(chatId);
-  /* 2026-12-03 — gelesen (auch das Lesezeichen des Kontos) erst, wenn der Chat wirklich zu sehen war (`useSeenGate`). */
-  const seen = useSeenGate<HTMLDivElement>(endpoint, () => { void markRead(chatId).catch(() => undefined); });
+  /* 2026-12-03 — gelesen (auch das Lesezeichen des Kontos) nur nach einer Geste im Chat, bis zur sichtbaren Nachricht (`useSeenGate`). */
+  const seen = useSeenGate<HTMLDivElement>(endpoint, (through) => { void markRead(chatId, through).catch(() => undefined); });
   const extras = useChatExtras(endpoint);
 
   /* 0062 — worauf geantwortet, was bearbeitet, was weitergegeben wird. */
@@ -244,7 +244,6 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
       if (!alive) return;
       asOf.current = at ?? null;
       setShown(opened);
-      seen.report(opened[opened.length - 1]?.message.createdAt ?? null);
       setMore(messages.length >= 60);
     })();
     return () => { alive = false; };
@@ -277,7 +276,6 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
             const opened = await open(keys, messages);
             setShown((was) => [...(was ?? []), ...opened.filter((o) => !(was ?? []).some((w) => w.message.messageId === o.message.messageId))]);
           }
-          seen.report(messages[messages.length - 1]?.createdAt ?? last);
           await pullChanged(keys);
         } catch {
           // Beim nächsten Mal wieder.

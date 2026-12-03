@@ -200,8 +200,8 @@ public static partial class Chat
 
             SELECT c.id, c.area_id, a.name, a.current_epoch, c.last_message_at, c.kind,
                    (SELECT COUNT(*) FROM app.chat_message m
-                     WHERE m.chat_id = c.id AND {ChatReaders.Unread("@seat", "@seat", ChatReaders.ReadPoint("@seat", "c.id"))}) AS unread,
-                   {ChatReaders.ReadPoint("@seat", "c.id")} AS read_at
+                     WHERE m.chat_id = c.id AND {ChatReaders.Unread("@seat", "@seat", ChatReaders.ReadPointOrStart("@seat", "c.id", "@seat", "s.created_at"))}) AS unread,
+                   {ChatReaders.ReadPointOrStart("@seat", "c.id", "@seat", "s.created_at")} AS read_at
             FROM app.chat c
             JOIN app.area a ON a.id = c.area_id
             JOIN app.access s ON s.id = @seat

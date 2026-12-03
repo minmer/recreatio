@@ -239,7 +239,9 @@ public static partial class Form
             JOIN app.chat c ON c.area_id = ce.scope_id AND c.kind IN (N'area', N'channel')
             OPTION (MAXRECURSION {Kernel.RoleGraph.MaxDepth + 1});
 
-            UPDATE c SET at = {ChatReaders.ReadPoint("c.k", "c.chat")} FROM @chats c;
+            /* 2026-12-03 — ohne Lesezeichen: die letzte eigene Nachricht, sonst eine Woche vor dem Anfang des Platzes (der Einsendung). */
+            UPDATE c SET at = {ChatReaders.ReadPointOrStart("c.k", "c.chat", "(SELECT g2.seat FROM @keys g2 WHERE g2.k = c.k)",
+                "(SELECT COALESCE(s2.created_at, g2.submitted) FROM @keys g2 LEFT JOIN app.access s2 ON s2.id = g2.seat WHERE g2.k = c.k)")} FROM @chats c;
 
             SELECT g.k, st.id, g.submitted,
                    (SELECT COUNT(*) FROM @chats c JOIN app.chat_message m ON m.chat_id = c.chat

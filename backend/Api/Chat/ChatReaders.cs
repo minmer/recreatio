@@ -68,6 +68,45 @@ internal static class ChatReaders
         """;
 
     /// <summary>
+    /// 2026-12-03 — ab wann ein Lesezeichen gilt, wenn es keines gibt (siehe <see cref="ReadPointOrStart"/>): eine Woche vor diesem
+    /// Tag — oder vor dem Tag, an dem jemand später dazukam.
+    /// </summary>
+    public const string ReadStart = "CAST('2026-12-03T00:00:00+00:00' AS datetimeoffset)";
+
+    /// <summary>SQL: eine Woche vor dem späteren von <see cref="ReadStart"/> und <paramref name="joined"/> (NULL: <see cref="ReadStart"/>).</summary>
+    private static string WeekBefore(string joined) =>
+        $"DATEADD(day, -7, CASE WHEN {joined} > {ReadStart} THEN {joined} ELSE {ReadStart} END)";
+
+    /// <summary>
+    /// 2026-12-03 (Eigentümer: „gibt es noch kein Lesezeichen, setze es auf die letzte eigene Nachricht — liest jemand nur, auf die
+    /// letzte Woche — damit wir im gemeinsamen Kanał sehen, ob die Personen lesen") — DAS LESEZEICHEN MIT ANFANG: das gelesene
+    /// (<see cref="ReadPoint"/>), sonst die letzte eigene Nachricht in dieser Rozmowa (über den Platz <paramref name="seat"/> oder als
+    /// eine seiner Personen), sonst eine Woche vor seinem Anfang (<paramref name="joined"/>: wann der Platz entstand). Fest, nicht
+    /// gleitend: eine Nachricht wird nie von selbst „gelesen", nur weil Zeit verging.
+    /// </summary>
+    public static string ReadPointOrStart(string k, string chat, string seat, string joined) => $"""
+        COALESCE({ReadPoint(k, chat)},
+            (SELECT MAX(m2.created_at) FROM app.chat_message m2
+              WHERE m2.chat_id = {chat} AND m2.schedule_state = N'sent' AND m2.deleted_at IS NULL
+                AND (m2.author_access_id = {seat}
+                     OR EXISTS (SELECT 1 FROM @own o2 WHERE o2.k = {k} AND (o2.role = m2.author_person_id OR o2.role = m2.author_role_id)))),
+            {WeekBefore(joined)})
+        """;
+
+    /// <summary>
+    /// 2026-12-03 — DASSELBE FÜR EIN KONTO (Liste der Rozmowy, Glocke, der Chat selbst): sein Lesezeichen <paramref name="readAt"/>,
+    /// sonst seine letzte Nachricht (als eine seiner Rollen <paramref name="names"/> — eine Gruppenrolle zählt nur ohne fremde
+    /// Person), sonst eine Woche vor dem späteren von <see cref="ReadStart"/> und dem Anlegen des Kontos (<c>@account</c>).
+    /// </summary>
+    public static string AccountReadPoint(string readAt, string chat, string names) => $"""
+        COALESCE({readAt},
+            (SELECT MAX(m2.created_at) FROM app.chat_message m2
+              WHERE m2.chat_id = {chat} AND m2.schedule_state = N'sent' AND m2.deleted_at IS NULL
+                AND (m2.author_person_id IN ({names}) OR (m2.author_person_id IS NULL AND m2.author_role_id IN ({names})))),
+            {WeekBefore("(SELECT ac.created_at FROM app.account ac WHERE ac.id = @account)")})
+        """;
+
+    /// <summary>
     /// SQL: die Nachricht <c>m</c> ist ungelesen für <paramref name="k"/> —
     /// gesendet, nicht gelöscht, nicht seine eigene, und nach <paramref name="readAt"/>.
     /// </summary>

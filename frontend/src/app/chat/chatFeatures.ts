@@ -165,58 +165,75 @@ export async function downloadAttachment(endpoint: string, attachment: Attachmen
 export const CHAT_SEEN = 'rc:chat-seen';
 const seenThrough = new Map<string, number>();
 
-/** Wie lange ein Chat sichtbar sein muss, bis er als gelesen zählt (ms). */
-export const SEEN_DWELL = 1500;
+/** Wie lange nach einer Geste ein Rollen der Liste noch als ihres zählt (ms) — ein Rollen durch das Programm ist kein Lesen. */
+const GESTURE_MS = 1200;
+
+/** Die Zeit (ms) einer Nachricht nach ihrem `data-at`; `NaN`: keine. */
+const atOf = (row: HTMLElement): number => Date.parse(row.dataset.at ?? '');
 
 /**
- * 2026-12-03 (Eigentümer: „öffne ich die Seite, ist sofort alles gelesen — auch was ich nie gesehen habe") — GELESEN IST NUR, WAS
- * WIRKLICH ZU SEHEN WAR: ein Chat meldet „gelesen" erst, wenn er auf dem Bildschirm steht (ein gutes Stück von ihm, im sichtbaren
- * Tab) und das mindestens `SEEN_DWELL` lang — nicht schon, weil er geladen wurde (weiter unten auf der Seite, zugeklappt, hinter
- * einem anderen Reiter). Vorher hiess „geladen" schon „gelesen", und der Schritt „Przeczytaj wiadomości" hakte sich beim Öffnen
- * der Seite ab.
- *
- * `ref` an das Element des Chats; `report(through)` statt `reportChatSeen` — es wartet, bis er gesehen ist. `onRead`: einmal je
- * weiter gerücktem Stand, wenn er wirklich gemeldet wird (das Lesezeichen des Kontos, `markRead`).
+ * Die jüngste Nachricht, die im Fenster der Liste wirklich zu sehen ist (und im Fenster des Browsers): ihr `createdAt`. `null`:
+ * keine — die Liste ist ausserhalb des Bildschirms, zugeklappt oder leer.
  */
-export function useSeenGate<T extends Element>(endpoint: string, onRead?: () => void): { readonly ref: (el: T | null) => void; readonly report: (through: string | null) => void } {
+export function lastVisibleMessage(root: Element): string | null {
+  const list = root.querySelector<HTMLElement>('[data-chat-scroll]') ?? root;
+  const box = list.getBoundingClientRect();
+  const top = Math.max(box.top, 0);
+  const bottom = Math.min(box.bottom, window.innerHeight);
+  if (bottom - top < 40) return null;
+  let best: HTMLElement | null = null;
+  for (const row of list.querySelectorAll<HTMLElement>('[data-at]')) {
+    const r = row.getBoundingClientRect();
+    if (r.height === 0 || r.top >= bottom - 12 || r.bottom <= top + 12) continue;
+    if (best === null || atOf(row) > atOf(best)) best = row;
+  }
+  return best?.dataset.at ?? null;
+}
+
+/**
+ * 2026-12-03 (Eigentümer: „öffne ich die Seite, ist sofort alles gelesen — wie in den anderen Rozmowy: die Linie ‚bis hier gelesen',
+ * darunter das Ungelesene; die Liste springt zur Linie, nicht ans Ende; und nur wer im Chat etwas tut — rollt, tippt — rückt das
+ * Gelesene weiter") — GELESEN IST, WAS JEMAND IM CHAT WIRKLICH VOR SICH HATTE: das Lesezeichen rückt NUR nach einer Geste im Chat
+ * (die Liste rollen, Rad, Wischen, Klicken, Tippen) — und nur bis zur jüngsten Nachricht, die dabei im Fenster der Liste zu sehen
+ * ist (`lastVisibleMessage`). Laden, Nachladen, auf dem Bildschirm Stehen zählt nicht. Vorher hiess „geladen" schon „gelesen",
+ * und der Schritt „Przeczytaj wiadomości" hakte sich beim Öffnen der Seite ab.
+ *
+ * `ref` an das Element des Chats (darin die Liste mit `data-chat-scroll` und die Nachrichten mit `data-at`). `onRead(through)`: wenn
+ * das Lesezeichen wirklich weiter rückt — bis zu derselben Nachricht (das Lesezeichen des Kontos, `markRead(chatId, through)`).
+ */
+export function useSeenGate<T extends HTMLElement>(endpoint: string, onRead?: (through: string) => void): { readonly ref: (el: T | null) => void } {
   const [el, setEl] = useState<T | null>(null);
-  const pending = useRef<string | null>(null);
-  const sent = useRef<string | null>(null);
-  const since = useRef<number | null>(null);
+  const sent = useRef<number>(Number.NEGATIVE_INFINITY);
   const latest = useRef({ endpoint, onRead });
   latest.current = { endpoint, onRead };
-  const flush = useCallback(() => {
-    if (pending.current === null || since.current === null || document.visibilityState !== 'visible') return;
-    if (performance.now() - since.current < SEEN_DWELL) return;
-    const through = pending.current;
-    pending.current = null;
+  const read = useCallback((root: Element) => {
+    if (document.visibilityState !== 'visible') return;
+    const through = lastVisibleMessage(root);
+    if (through === null) return;
+    const at = Date.parse(through);
+    if (!(at > sent.current)) return;
+    sent.current = at;
     reportChatSeen(latest.current.endpoint, through);
-    if (sent.current === null || through > sent.current) { sent.current = through; latest.current.onRead?.(); }
+    latest.current.onRead?.(through);
   }, []);
   useEffect(() => {
     if (el === null) return undefined;
+    let gesture = Number.NEGATIVE_INFINITY;
     let timer = 0;
-    const later = () => { window.clearTimeout(timer); timer = window.setTimeout(flush, SEEN_DWELL + 50); };
-    if (typeof IntersectionObserver === 'undefined') { since.current = performance.now(); later(); return () => window.clearTimeout(timer); }
-    const io = new IntersectionObserver((entries) => {
-      const e = entries[entries.length - 1];
-      if (e === undefined) return;
-      /* Ein gutes Stück davon: ein Drittel des Chats — oder (ein hoher Chat) die Hälfte des Fensters. */
-      const enough = e.isIntersecting && (e.intersectionRatio >= 0.35 || e.intersectionRect.height >= window.innerHeight * 0.5);
-      if (enough && since.current === null) { since.current = performance.now(); later(); }
-      else if (!enough) { since.current = null; window.clearTimeout(timer); }
-    }, { threshold: [0, 0.1, 0.2, 0.35, 0.5, 0.75, 1] });
-    io.observe(el);
-    const visible = () => { if (document.visibilityState === 'visible' && since.current !== null) { since.current = performance.now(); later(); } };
-    document.addEventListener('visibilitychange', visible);
-    return () => { io.disconnect(); window.clearTimeout(timer); since.current = null; document.removeEventListener('visibilitychange', visible); };
-  }, [el, flush]);
-  const report = useCallback((through: string | null) => {
-    if (through === null) return;
-    if (pending.current === null || through > pending.current) pending.current = through;
-    flush();
-  }, [flush]);
-  return { ref: setEl, report };
+    /* Kurz warten: erst steht die Liste (nach dem Rollen, nach dem Tippen), dann wird gezählt. */
+    const soon = () => { window.clearTimeout(timer); timer = window.setTimeout(() => read(el), 250); };
+    const act = () => { gesture = performance.now(); soon(); };
+    const scrolled = () => { if (performance.now() - gesture < GESTURE_MS) soon(); };
+    const kinds = ['wheel', 'touchmove', 'pointerdown', 'keydown', 'input'] as const;
+    for (const k of kinds) el.addEventListener(k, act, { capture: true, passive: true });
+    el.addEventListener('scroll', scrolled, { capture: true, passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      for (const k of kinds) el.removeEventListener(k, act, { capture: true });
+      el.removeEventListener('scroll', scrolled, { capture: true });
+    };
+  }, [el, read]);
+  return { ref: setEl };
 }
 
 export function reportChatSeen(endpoint: string, through: string | null): void {

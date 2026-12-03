@@ -288,7 +288,7 @@ public static partial class Notify
                 SELECT c.id, a.name, c.kind,
                        (SELECT COUNT(*) FROM app.chat_message m
                          WHERE m.chat_id = c.id AND m.schedule_state = N'sent' AND m.deleted_at IS NULL
-                           AND (r.read_at IS NULL OR m.created_at > r.read_at)
+                           AND m.created_at > {ChatReaders.AccountReadPoint("r.read_at", "c.id", names)}
                            AND (m.author_role_id IS NULL OR m.author_role_id NOT IN ({names})
                                 /* 0095 — ein anderer aus derselben Gruppe: dieselbe Rolle, eine fremde Person */
                                 OR (m.author_person_id IS NOT NULL AND m.author_person_id NOT IN ({names})))) AS unread,
@@ -300,7 +300,7 @@ public static partial class Notify
                 LEFT JOIN app.chat_read r ON r.chat_id = c.id AND r.account_id = @account
                 OUTER APPLY (SELECT x.name_sealed, x.name_epoch, x.area_id FROM app.access x WHERE x.id = c.seat_id) seat
                 WHERE c.last_message_at IS NOT NULL
-                  AND (r.read_at IS NULL OR c.last_message_at > r.read_at)
+                  AND c.last_message_at > {ChatReaders.AccountReadPoint("r.read_at", "c.id", names)}
                   AND c.area_id IN (
                     SELECT scope_id FROM app.certificate
                     WHERE scope_kind = N'area' AND revoked_at IS NULL AND expires_at > @now

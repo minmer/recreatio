@@ -224,8 +224,9 @@ export const removeChat = (chatId: string): Promise<{ removed: boolean; messages
 /** 0105 — die Liste der Rozmowy liest neu (eine wurde gelöscht). */
 export const CHATS_CHANGED = 'rc:chats-changed';
 
-export const markRead = (chatId: string): Promise<{ read: boolean }> =>
-  call(`/workspace/chat/${encodeURIComponent(chatId)}/read`, { method: 'POST' });
+/** Gelesen — bis jetzt, oder (2026-12-03) nur bis `through`: die letzte Nachricht, die im Chat wirklich zu sehen war. */
+export const markRead = (chatId: string, through?: string): Promise<{ read: boolean }> =>
+  call(`/workspace/chat/${encodeURIComponent(chatId)}/read`, { method: 'POST', ...(through === undefined ? {} : { body: JSON.stringify({ through }) }) });
 
 export const deleteMessage = (messageId: string): Promise<{ deleted: boolean }> =>
   call(`/workspace/chat/message/${encodeURIComponent(messageId)}/delete`, { method: 'POST' });
