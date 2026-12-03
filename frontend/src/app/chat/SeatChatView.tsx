@@ -16,7 +16,7 @@ import { Avatar, ChatHeader, type Shown } from './ChatKit';
 import { ChatLog, lastEditable, withDelete, withEdit, type MessageHandlers, type MessageRules } from './ChatLog';
 import { Composer, type ComposerHandle, type ReplyTarget } from './Composer';
 import { useChatChrome } from './ChatChrome';
-import { chatEndpoint, reportChatSeen } from './chatFeatures';
+import { chatEndpoint, useSeenGate } from './chatFeatures';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { authorOf, chatKeysOf, openMessage, openVersion, type Opened, type SealedMessage, type SealedVersion, type SendOptions } from './chat';
@@ -304,6 +304,8 @@ function SeatChatRoom({ seat, chat, identity }: { seat: SeatView; chat: Ready; i
   const { chatId } = chat.row;
   const keys = chat.keys;
   const endpoint = chatEndpoint(chatId, token);
+  /* 2026-12-03 — gelesen erst, wenn der Chat wirklich zu sehen war (`useSeenGate`). */
+  const seen = useSeenGate<HTMLDivElement>(endpoint);
   const extras = useChatExtras(endpoint);
   const chrome = useChatChrome({ endpoint, extras, keys });
 
@@ -365,7 +367,7 @@ function SeatChatRoom({ seat, chat, identity }: { seat: SeatView; chat: Ready; i
         if (!alive) return;
         asOf.current = at ?? null;
         setShown(opened);
-        reportChatSeen(endpoint, opened[opened.length - 1]?.message.createdAt ?? null);
+        seen.report(opened[opened.length - 1]?.message.createdAt ?? null);
         setMore(messages.length >= 60);
       } catch (e) {
         if (alive) setFailed(e instanceof WorkspaceError ? e.message : t('chat.seat.loadFailed'));
@@ -390,7 +392,7 @@ function SeatChatRoom({ seat, chat, identity }: { seat: SeatView; chat: Ready; i
             const opened = await open(messages);
             setShown((was) => [...(was ?? []), ...opened.filter((o) => !(was ?? []).some((w) => w.message.messageId === o.message.messageId))]);
           }
-          reportChatSeen(endpoint, messages[messages.length - 1]?.createdAt ?? last);
+          seen.report(messages[messages.length - 1]?.createdAt ?? last);
           await pullChanged();
         } catch {
           // Beim nächsten Mal wieder.
@@ -506,7 +508,7 @@ function SeatChatRoom({ seat, chat, identity }: { seat: SeatView; chat: Ready; i
   const nameBar = signed === '' && !listens ? <IntroduceSeat seat={seat} compact /> : null;
 
   return (
-    <div className="ch-room is-embedded wk-seat-chat-room">
+    <div ref={seen.ref} className="ch-room is-embedded wk-seat-chat-room">
       <ChatHeader compact subtitle={subtitleLine} menu={chrome.items} search={extras.search} onSearch={extras.setSearch} quiet={chrome.status.quiet} />
       {chrome.banner}
       {failed !== null && <p className="ch-bar is-error">{failed}</p>}

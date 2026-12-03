@@ -19,7 +19,7 @@ import { CHATS_CHANGED, type ChatDetail, type Opened, type SealedMessage, type S
 import { authorText, chooseSpeaker, isMine, messageAuthor, speakerKey, speakerText, speakersOf, throughRole } from './chatAuthor';
 import { useChatChrome } from './ChatChrome';
 import { ForwardDialog, useChatExtras } from './ChatExtras';
-import { chatEndpoint, reportChatSeen } from './chatFeatures';
+import { chatEndpoint, useSeenGate } from './chatFeatures';
 import { Avatar, ChatHeader, type MenuItem, type Shown } from './ChatKit';
 import { ChatLog, type MessageHandlers, type MessageRules, lastEditable, withDelete, withEdit } from './ChatLog';
 import { ChatSettings } from './ChatSettings';
@@ -38,6 +38,8 @@ const ChatJsonDialog = later(() => import('./ChatJsonDialog').then((m) => m.Chat
 export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
   const t = useT();
   const endpoint = chatEndpoint(chatId);
+  /* 2026-12-03 — gelesen (auch das Lesezeichen des Kontos) erst, wenn der Chat wirklich zu sehen war (`useSeenGate`). */
+  const seen = useSeenGate<HTMLDivElement>(endpoint, () => { void markRead(chatId).catch(() => undefined); });
   /* 0076 — gemeldet wird über `notify.ts` (die Glocke), nicht noch einmal hier. */
   const extras = useChatExtras(endpoint, { notify: false });
   const areas = useAreas();
@@ -130,9 +132,8 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
       if (!alive) return;
       asOf.current = at ?? null;
       setShown(opened);
-      reportChatSeen(endpoint, opened[opened.length - 1]?.message.createdAt ?? null);
+      seen.report(opened[opened.length - 1]?.message.createdAt ?? null);
       setMore(messages.length >= 60);
-      void markRead(chatId).catch(() => undefined);
 
       /*
        * SICH VORSTELLEN — einmal. Wer hier schreibt und in diesem Bereich noch
@@ -183,9 +184,8 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
           if (messages.length > 0) {
             const opened = await open(held, messages);
             setShown((was) => [...(was ?? []), ...opened.filter((o) => !(was ?? []).some((w) => w.message.messageId === o.message.messageId))]);
-            void markRead(chatId).catch(() => undefined);
           }
-          reportChatSeen(endpoint, messages[messages.length - 1]?.createdAt ?? last);
+          seen.report(messages[messages.length - 1]?.createdAt ?? last);
           await pullChanged(held);
         } catch {
           // Beim nächsten Mal wieder.
@@ -387,7 +387,7 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
     : null;
 
   return (
-    <div className="ch-room">
+    <div ref={seen.ref} className="ch-room">
       <ChatHeader
         back={viewPath('chat')}
         title={title}

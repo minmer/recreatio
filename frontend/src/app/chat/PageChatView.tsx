@@ -29,7 +29,7 @@ import { ChatHeader, type Shown } from './ChatKit';
 import { ChatLog, lastEditable, withDelete, withEdit, type MessageHandlers, type MessageRules } from './ChatLog';
 import { Composer, type ComposerHandle, type ReplyTarget } from './Composer';
 import { useChatChrome } from './ChatChrome';
-import { chatEndpoint, reportChatSeen } from './chatFeatures';
+import { chatEndpoint, useSeenGate } from './chatFeatures';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
@@ -139,6 +139,8 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
   const person = usePerson();
   const [picked, pick] = useRemembered(`chat.as.${chatId}`, '');
   const endpoint = chatEndpoint(chatId);
+  /* 2026-12-03 — gelesen (auch das Lesezeichen des Kontos) erst, wenn der Chat wirklich zu sehen war (`useSeenGate`). */
+  const seen = useSeenGate<HTMLDivElement>(endpoint, () => { void markRead(chatId).catch(() => undefined); });
   const extras = useChatExtras(endpoint);
 
   /* 0062 — worauf geantwortet, was bearbeitet, was weitergegeben wird. */
@@ -242,9 +244,8 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
       if (!alive) return;
       asOf.current = at ?? null;
       setShown(opened);
-      reportChatSeen(endpoint, opened[opened.length - 1]?.message.createdAt ?? null);
+      seen.report(opened[opened.length - 1]?.message.createdAt ?? null);
       setMore(messages.length >= 60);
-      void markRead(chatId).catch(() => undefined);
     })();
     return () => { alive = false; };
   }, [chatId, look, open]);
@@ -276,7 +277,7 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
             const opened = await open(keys, messages);
             setShown((was) => [...(was ?? []), ...opened.filter((o) => !(was ?? []).some((w) => w.message.messageId === o.message.messageId))]);
           }
-          reportChatSeen(endpoint, messages[messages.length - 1]?.createdAt ?? last);
+          seen.report(messages[messages.length - 1]?.createdAt ?? last);
           await pullChanged(keys);
         } catch {
           // Beim nächsten Mal wieder.
@@ -382,7 +383,7 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
     ? persons.get(asRoleId)! : null;
 
   return (
-    <div className="ch-room is-embedded">
+    <div ref={seen.ref} className="ch-room is-embedded">
       <ChatHeader compact subtitle={subtitle} menu={chrome.items} search={extras.search} onSearch={extras.setSearch} quiet={chrome.status.quiet} />
       {chrome.banner}
 

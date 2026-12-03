@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { aad, Field, fromBase64Url, open, seal, toBase64Url } from '../core/crypto';
 import { API, call, WorkspaceError } from '../core/session';
@@ -164,6 +164,60 @@ export async function downloadAttachment(endpoint: string, attachment: Attachmen
  */
 export const CHAT_SEEN = 'rc:chat-seen';
 const seenThrough = new Map<string, number>();
+
+/** Wie lange ein Chat sichtbar sein muss, bis er als gelesen zählt (ms). */
+export const SEEN_DWELL = 1500;
+
+/**
+ * 2026-12-03 (Eigentümer: „öffne ich die Seite, ist sofort alles gelesen — auch was ich nie gesehen habe") — GELESEN IST NUR, WAS
+ * WIRKLICH ZU SEHEN WAR: ein Chat meldet „gelesen" erst, wenn er auf dem Bildschirm steht (ein gutes Stück von ihm, im sichtbaren
+ * Tab) und das mindestens `SEEN_DWELL` lang — nicht schon, weil er geladen wurde (weiter unten auf der Seite, zugeklappt, hinter
+ * einem anderen Reiter). Vorher hiess „geladen" schon „gelesen", und der Schritt „Przeczytaj wiadomości" hakte sich beim Öffnen
+ * der Seite ab.
+ *
+ * `ref` an das Element des Chats; `report(through)` statt `reportChatSeen` — es wartet, bis er gesehen ist. `onRead`: einmal je
+ * weiter gerücktem Stand, wenn er wirklich gemeldet wird (das Lesezeichen des Kontos, `markRead`).
+ */
+export function useSeenGate<T extends Element>(endpoint: string, onRead?: () => void): { readonly ref: (el: T | null) => void; readonly report: (through: string | null) => void } {
+  const [el, setEl] = useState<T | null>(null);
+  const pending = useRef<string | null>(null);
+  const sent = useRef<string | null>(null);
+  const since = useRef<number | null>(null);
+  const latest = useRef({ endpoint, onRead });
+  latest.current = { endpoint, onRead };
+  const flush = useCallback(() => {
+    if (pending.current === null || since.current === null || document.visibilityState !== 'visible') return;
+    if (performance.now() - since.current < SEEN_DWELL) return;
+    const through = pending.current;
+    pending.current = null;
+    reportChatSeen(latest.current.endpoint, through);
+    if (sent.current === null || through > sent.current) { sent.current = through; latest.current.onRead?.(); }
+  }, []);
+  useEffect(() => {
+    if (el === null) return undefined;
+    let timer = 0;
+    const later = () => { window.clearTimeout(timer); timer = window.setTimeout(flush, SEEN_DWELL + 50); };
+    if (typeof IntersectionObserver === 'undefined') { since.current = performance.now(); later(); return () => window.clearTimeout(timer); }
+    const io = new IntersectionObserver((entries) => {
+      const e = entries[entries.length - 1];
+      if (e === undefined) return;
+      /* Ein gutes Stück davon: ein Drittel des Chats — oder (ein hoher Chat) die Hälfte des Fensters. */
+      const enough = e.isIntersecting && (e.intersectionRatio >= 0.35 || e.intersectionRect.height >= window.innerHeight * 0.5);
+      if (enough && since.current === null) { since.current = performance.now(); later(); }
+      else if (!enough) { since.current = null; window.clearTimeout(timer); }
+    }, { threshold: [0, 0.1, 0.2, 0.35, 0.5, 0.75, 1] });
+    io.observe(el);
+    const visible = () => { if (document.visibilityState === 'visible' && since.current !== null) { since.current = performance.now(); later(); } };
+    document.addEventListener('visibilitychange', visible);
+    return () => { io.disconnect(); window.clearTimeout(timer); since.current = null; document.removeEventListener('visibilitychange', visible); };
+  }, [el, flush]);
+  const report = useCallback((through: string | null) => {
+    if (through === null) return;
+    if (pending.current === null || through > pending.current) pending.current = through;
+    flush();
+  }, [flush]);
+  return { ref: setEl, report };
+}
 
 export function reportChatSeen(endpoint: string, through: string | null): void {
   if (document.visibilityState !== 'visible' || through === null) return;

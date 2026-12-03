@@ -298,6 +298,8 @@
   align-items: center;
   gap: 0.5rem;
   width: 100%;
+  /* 2026-12-03 — der Schritt „Przeczytaj wiadomości" ist ein <div>, kein <button>: ohne das stand sein Schild über den Rand hinaus. */
+  box-sizing: border-box;
   padding: 0.5rem 0.75rem;
   border: 0;
   border-radius: var(--wk-radius);
