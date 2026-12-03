@@ -43,7 +43,8 @@ public static partial class Cogita
     private const int MaxTitle = 4096;
 
     /// <summary>2026-11-22 (0144) — dazu <c>lesson</c> (die Klasse geht eine Erzählung zusammen) und <c>task</c> (eine Zadanie: Ziel, Klasse, Frist).</summary>
-    private static readonly HashSet<string> SessionKinds = new(StringComparer.Ordinal) { "live", "async", "sync", "story", "game", "shared", "lesson", "task" };
+    /// <summary>2026-12-02 (0146) — dazu <c>contest</c> (Zawody, Cogita.Contest.cs).</summary>
+    private static readonly HashSet<string> SessionKinds = new(StringComparer.Ordinal) { "live", "async", "sync", "story", "game", "shared", "lesson", "task", "contest" };
 
     /// <summary>Gibt es diese Art einer Sitzung? (geprüft ohne Datenbank, <c>Api.Tests/CogitaChecks.cs</c>)</summary>
     public static bool IsSessionKind(string kind) => SessionKinds.Contains(kind);
@@ -77,6 +78,9 @@ public static partial class Cogita
         app.MapGet("/cogita/session/{id:guid}/events", EventsAsync);
         app.MapPost("/cogita/session/{id:guid}/events", PostEventsAsync);
         app.MapPost("/cogita/session/{id:guid}/state", StateAsync);
+
+        /* 2026-12-02 (0146) — Zawody: die Uhr des Dienstes. */
+        MapContest(app);
     }
 
     /* -- Die Sitzung ---------------------------------------------------------------------------- */
@@ -256,9 +260,16 @@ public static partial class Cogita
             await Fail(ctx, StatusCodes.Status403Forbidden, "Gospodarzem jest jedna z Twoich ról.");
             return;
         }
-        if (!await Area.MayAsync(connection, new Caller(who.Value.AccountId, mine), areaId, Capability.Write, ctx.RequestAborted))
+        /* 2026-12-02 (0146) — Zawody legt an, wer den Bereich liest (höchstens 5 offene je Rolle); alles andere, wer dort schreibt. */
+        var contest = kind == "contest";
+        if (!await Area.MayAsync(connection, new Caller(who.Value.AccountId, mine), areaId, contest ? Capability.Read : Capability.Write, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Sesję prowadzi ktoś, kto pisze w obszarze.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, contest ? "Zawody zakłada ktoś, kto czyta obszar." : "Sesję prowadzi ktoś, kto pisze w obszarze.");
+            return;
+        }
+        if (contest && await OpenContestsAsync(connection, host, ctx.RequestAborted) >= MaxOpenContests)
+        {
+            await Fail(ctx, StatusCodes.Status429TooManyRequests, $"Masz już {MaxOpenContests} otwartych zawodów — zakończ któreś.");
             return;
         }
 

@@ -253,7 +253,8 @@
       "game": "Gra w terenie",
       "shared": "Otwarty link",
       "lesson": "Lekcja",
-      "task": "Zadanie"
+      "task": "Zadanie",
+      "contest": "Zawody"
     },
     "connectFailed": "Nie udało się połączyć z sesją."
   },

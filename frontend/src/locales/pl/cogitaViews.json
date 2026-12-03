@@ -437,7 +437,8 @@
     "classes": "Klasy",
     "explore": "Przegląd",
     "world": "Mapa świata",
-    "graphics": "Grafiki"
+    "graphics": "Grafiki",
+    "contests": "Zawody"
   },
   "home": {
     "oldEntries": "Stare wpisy ({count})",

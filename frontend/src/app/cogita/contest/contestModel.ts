@@ -1,0 +1,592 @@
+/**
+ * 2026-12-02 (Eigentümer: „jede und jeder mit Zugang zu einer Welt startet Zawody, live, bis zu 30 Personen; die Leinwand
+ * entscheidet; die Zeiten synchron, auch wenn das Netz nicht für alle gut ist") — DAS MODELL DER ZAWODY, ohne React und ohne Netz
+ * (geprüft in `scripts/app-contest-check.mjs`).
+ *
+ * <b>Wer entscheidet.</b> Die Leinwand des Gastgebers (`ContestScreen.tsx`) ist die einzige Stelle, die zählt: sie stellt die
+ * Fragen, nimmt die Antworten, deckt auf und vergibt Punkte. Das Pult (`ContestPanel.tsx`) schickt nur Befehle (`cmd`), die die
+ * Leinwand ausführt; zwei Leinwände streiten nicht — es gilt die jüngste Meldung `decider`.
+ *
+ * <b>Die Zeit</b> ist die des Dienstes. Jedes Gerät gleicht seine Uhr an `GET /cogita/clock` ab (`clock.ts`); jedes Ereignis
+ * trägt die Zeit, zu der der Dienst es annahm (`createdAt`). Daraus:
+ * <code>
+ *   eine Frage      geht mit einem Vorlauf hinaus (`leadTime`, nach der langsamsten Leitung) und erscheint auf allen Geräten
+ *                   zur selben Dienstzeit `startsAt` — wer sie später bekommt, sieht sie, sobald sie da ist
+ *   wie schnell     misst das Gerät selbst (vom Erscheinen bis zum Tippen, `performance.now`) — unabhängig von Uhr und Netz;
+ *                   nach unten begrenzt durch das, was der Dienst sah (`effectiveReaction`): wer sich schneller meldet, als
+ *                   seine Antwort ankam, bekommt die Zeit des Dienstes (abzüglich Laufzeit und spätem Erscheinen, zusammen
+ *                   höchstens 2 s); eine Antwort, die vor `startsAt` ankam, zählt als zu spät
+ *   wer zuerst      wer die kürzeste Reaktionszeit hat — nicht, wessen Paket zuerst ankam
+ *   rechtzeitig     Reaktionszeit ≤ Dauer der Runde (+¼ s); aufgedeckt wird erst nach einer Gnadenfrist (`revealGrace`,
+ *                   nach der langsamsten Leitung, ⅘–4 s) — oder sofort, wenn alle geantwortet haben
+ * </code>
+ */
+
+import type { Card } from '../cardBasics';
+import { isObject } from '../../core/jsonKit';
+import { onAllAnswered, onFirstAnswer, readRules, scoreRound, type LiveRules, type Points } from '../rules';
+
+/* -- Was eingestellt wird ----------------------------------------------------------------------------------------------- */
+
+/** `live`: alle dieselbe Frage zur selben Zeit; `race`: alle dieselben Fragen, jede und jeder im eigenen Tempo, bis die Zeit um ist. */
+export type ContestMode = 'live' | 'race';
+/** Die Reihenfolge der Fragen: Turm für Turm (wie die Karte sie ordnet), ganz gemischt, oder abwechselnd aus jedem Turm. */
+export type ContestOrder = 'tower' | 'random' | 'mixed';
+
+export const MAX_ENTRANTS = 30;
+export const MAX_QUESTIONS = 200;
+
+export interface ContestConfig {
+  readonly v: 1;
+  readonly title: string;
+  readonly mode: ContestMode;
+  readonly rules: LiveRules;
+  readonly libraryId: string;
+  readonly viewKey: string;
+  readonly towers: readonly string[];
+  /** Die Karten in der Reihenfolge, in der sie gefragt werden — nur Schlüssel, nie Antworten. */
+  readonly cards: readonly string[];
+  readonly order: ContestOrder;
+  /** Im Rennen: wie lange es dauert (s). */
+  readonly raceSeconds: number;
+  /** Das Paar, an das Teilnehmende ihre Anmeldung und ihre Antworten versiegeln (P-256, Base64url: spki / pkcs8). */
+  readonly hostPublic: string;
+  readonly hostPrivate: string;
+}
+
+const str = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : fallback);
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+const num = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+
+export function readConfig(raw: unknown): ContestConfig | null {
+  if (!isObject(raw) || raw.v !== 1) return null;
+  const hostPublic = str(raw.hostPublic);
+  const hostPrivate = str(raw.hostPrivate);
+  if (hostPublic === '' || hostPrivate === '') return null;
+  return {
+    v: 1,
+    title: str(raw.title),
+    mode: raw.mode === 'race' ? 'race' : 'live',
+    rules: readRules(raw.rules),
+    libraryId: str(raw.libraryId),
+    viewKey: str(raw.viewKey),
+    towers: strings(raw.towers),
+    cards: strings(raw.cards).slice(0, MAX_QUESTIONS),
+    order: raw.order === 'random' || raw.order === 'mixed' ? raw.order : 'tower',
+    raceSeconds: Math.max(30, Math.min(7200, Math.round(num(raw.raceSeconds, 600)))),
+    hostPublic,
+    hostPrivate
+  };
+}
+
+/* -- Welche Fragen, in welcher Folge ------------------------------------------------------------------------------------ */
+
+/** Ein Zufall mit Saat (mulberry32) — dieselbe Saat, dieselbe Folge. */
+export function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let x = a;
+    x = Math.imul(x ^ (x >>> 15), x | 1);
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffle<T>(list: readonly T[], rnd: () => number): T[] {
+  const out = list.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
+/**
+ * DIE FRAGEN DER ZAWODY: aus jedem gewählten Turm (in der Folge der Karte) seine Karten — höchstens `perTower` je Turm (im Turm
+ * die ersten, sonst zufällig gewählt) —, dann nach `order` gereiht. Eine Karte zweier Türme kommt einmal. Höchstens 200.
+ */
+export function contestCards(towers: readonly { readonly id: string; readonly cards: readonly string[] }[], opts: { readonly order: ContestOrder; readonly perTower: number | null; readonly seed: number }): string[] {
+  const rnd = seeded(opts.seed);
+  const seen = new Set<string>();
+  const per = towers.map((tower) => {
+    const own = tower.cards.filter((k) => !seen.has(k));
+    for (const k of own) seen.add(k);
+    const cut = opts.perTower === null || opts.perTower >= own.length ? own : (opts.order === 'tower' ? own.slice(0, opts.perTower) : shuffle(own, rnd).slice(0, opts.perTower));
+    return opts.order === 'tower' ? cut : shuffle(cut, rnd);
+  });
+  let out: string[];
+  if (opts.order === 'tower') out = per.flat();
+  else if (opts.order === 'random') out = shuffle(per.flat(), rnd);
+  else {
+    out = [];
+    for (let round = 0; per.some((list) => round < list.length); round++) for (const list of per) if (round < list.length) out.push(list[round]!);
+  }
+  return out.slice(0, MAX_QUESTIONS);
+}
+
+/** Antworten, die der Computer allein beurteilt — keine Selbsteinschätzung (`flash`), kein Code, dessen Ergebnis das Gerät meldet. */
+export const contestable = (card: Card): boolean => card.answer.form !== 'flash' && card.answer.form !== 'code';
+
+/* -- Zeit ---------------------------------------------------------------------------------------------------------------- */
+
+const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+const worst = (rtts: readonly number[]) => rtts.reduce((m, x) => (Number.isFinite(x) && x > m ? x : m), 0);
+
+/** Wie lange eine Frage vor ihrem Erscheinen hinausgeht: anderthalbmal die langsamste Leitung + 0,6 s (1,2–4 s). */
+export const leadTime = (rtts: readonly number[]): number => Math.round(clamp(worst(rtts) * 1.5 + 600, 1200, 4000));
+
+/** Wie lange nach dem Ende einer Runde noch Antworten kommen dürfen: die langsamste Leitung + 0,5 s (0,8–4 s). */
+export const revealGrace = (rtts: readonly number[]): number => Math.round(clamp(worst(rtts) + 500, 800, 4000));
+
+export interface Timing {
+  /** Vom Erscheinen der Frage bis zum Tippen (ms, gemessen auf dem Gerät). */
+  readonly reaction: number;
+  /** Wann die Frage auf dem Gerät erschien (Dienstzeit, ms). */
+  readonly shownAt: number;
+  /** Die Laufzeit hin und zurück, die das Gerät zuletzt maß (ms). */
+  readonly rtt: number;
+}
+
+/** Was ein Gerät von der Zeit des Dienstes höchstens abziehen darf (spätes Erscheinen + Laufzeit, beides selbst gemeldet). */
+export const MAX_ALLOWANCE = 2000;
+
+/** Eine Antwort, die so früh vor dem Erscheinen ankam, ist unmöglich (die Frage war noch verborgen) — sie zählt als zu spät. */
+export const TOO_EARLY = 300;
+
+/**
+ * DIE REAKTIONSZEIT, DIE ZÄHLT: die des Geräts — aber nie weniger als das, was der Dienst sah: (Annahme − Erscheinen) abzüglich
+ * eines späten Erscheinens und der Laufzeit, zusammen höchstens 2 s (beides meldet das Gerät selbst). So schadet ein langsames
+ * Netz kaum, und wer eine zu kleine Zahl schickt, gewinnt höchstens 2 s. Kam die Antwort vor dem Erscheinen an: unendlich.
+ */
+export function effectiveReaction(a: Timing, startsAt: number, receivedAt: number): number {
+  if (receivedAt < startsAt - TOO_EARLY) return Number.MAX_SAFE_INTEGER;
+  const allowance = Math.min(MAX_ALLOWANCE, clamp(a.shownAt - startsAt, 0, 5000) + clamp(a.rtt, 150, 2500));
+  const floor = receivedAt - startsAt - allowance;
+  return Math.max(0, Math.round(Math.max(clamp(a.reaction, 0, 3_600_000), floor)));
+}
+
+/** Rechtzeitig? `window`: wie lange die Runde für Antworten offen war (ms; `null`: ohne Uhr). Eine Viertelsekunde Spiel. */
+export const inTime = (reaction: number, window: number | null): boolean => window === null || reaction <= window + 250;
+
+/* -- Die Ereignisse, gelesen ---------------------------------------------------------------------------------------------- */
+
+/** Ein Ereignis, wie das Modell es liest: offen (`plain`) und — wo dieser Browser es öffnen kann — versiegelt (`body`). */
+export interface Ev {
+  readonly seq: number;
+  readonly kind: string;
+  /** Wann der Dienst es annahm (ms). */
+  readonly at: number;
+  readonly plain: unknown;
+  readonly body: unknown;
+}
+
+export interface Entrant {
+  readonly id: string;
+  readonly name: string;
+  readonly team: string | null;
+  readonly publicKey: string;
+  /** Kam mit dem Schlüssel (QR); sonst braucht es eine Freigabe (`grant`). */
+  readonly hasKey: boolean;
+  readonly seq: number;
+  readonly rtt: number | null;
+  readonly kicked: boolean;
+}
+
+export interface Question {
+  readonly index: number;
+  /** Der Schlüssel der Karte (gezählt wird mit genau dieser Karte, nicht mit der an derselben Stelle). */
+  readonly key: string | null;
+  readonly total: number;
+  readonly card: Card;
+  /** Wann sie auf allen Geräten erscheint (Dienstzeit). */
+  readonly startsAt: number;
+  /** Ende der Rundenuhr (Dienstzeit) — `null`: keine. */
+  readonly deadline: number | null;
+}
+
+export interface AnswerIn extends Timing {
+  readonly participant: string;
+  readonly index: number;
+  readonly given: unknown;
+  readonly seq: number;
+  /** Wann der Dienst sie annahm (ms). */
+  readonly at: number;
+}
+
+export interface Result {
+  readonly participant: string;
+  readonly correct: boolean;
+  readonly reaction: number;
+  readonly late: boolean;
+  readonly points: Points | null;
+}
+
+export interface Score {
+  readonly participant: string;
+  readonly name: string;
+  readonly team: string | null;
+  readonly total: number;
+  readonly correct: number;
+  readonly answered: number;
+  readonly last: Points | null;
+}
+
+export interface Reveal {
+  readonly index: number;
+  readonly card: Card;
+  /** Bis zu welcher Nummer des Stroms Antworten zählten. */
+  readonly upto: number;
+  /** Wann aufgedeckt wurde (Dienstzeit). */
+  readonly at: number;
+  /** `next`: gleich danach die nächste Frage (die Regel sagte „weiter"). */
+  readonly then: 'next' | 'stay';
+  readonly results: readonly Result[];
+  readonly scores: readonly Score[];
+}
+
+/** Im Rennen: alle Fragen auf einmal (ohne Antworten), in Teilen. */
+export interface RacePart {
+  readonly from: number;
+  readonly keys: readonly string[];
+  readonly total: number;
+  readonly cards: readonly Card[];
+  readonly startsAt: number;
+  readonly endsAt: number;
+}
+
+/** Im Rennen: die Wertung einer Antwort, für alle sichtbar (nicht die Antwort selbst). */
+export interface Mark {
+  readonly participant: string;
+  readonly index: number;
+  readonly correct: boolean;
+  readonly points: number;
+  readonly total: number;
+}
+
+export type Cmd = 'start' | 'reveal' | 'next' | 'end';
+
+/** Ein Befehl des Pults — mit der Frage und dem Stand, die das Pult sah (ein doppelter Klick trifft nicht die nächste Frage). */
+export interface Command { readonly cmd: Cmd; readonly index?: number; readonly revealed?: boolean }
+
+export interface ContestState {
+  readonly config: ContestConfig | null;
+  readonly decider: { readonly tab: string; readonly seq: number; readonly at: number } | null;
+  /** Das letzte Lebenszeichen der entscheidenden Leinwand (Dienstzeit). */
+  readonly beat: number | null;
+  readonly entrants: ReadonlyMap<string, Entrant>;
+  readonly granted: ReadonlySet<string>;
+  readonly questions: readonly Question[];
+  readonly current: Question | null;
+  /** Je Frage das Ende der Uhr, die die erste Antwort startete (Dienstzeit). */
+  readonly timers: ReadonlyMap<number, number>;
+  readonly reveals: ReadonlyMap<number, Reveal>;
+  /** Je Frage die ERSTE Antwort jeder Person (nur der Gastgeber sieht sie). */
+  readonly answers: ReadonlyMap<number, ReadonlyMap<string, AnswerIn>>;
+  /** Je Frage, wer geantwortet hat — aus der offenen Hälfte (auch, bevor sie geöffnet ist). */
+  readonly answered: ReadonlyMap<number, ReadonlySet<string>>;
+  readonly race: { readonly cards: readonly Card[]; readonly keys: readonly string[]; readonly total: number; readonly startsAt: number; readonly endsAt: number } | null;
+  readonly marks: readonly Mark[];
+  readonly scores: readonly Score[];
+  readonly final: boolean;
+  readonly cmds: readonly (Command & { readonly seq: number })[];
+  readonly lastSeq: number;
+}
+
+const CMDS: ReadonlySet<string> = new Set(['start', 'reveal', 'next', 'end']);
+
+function readCard(raw: unknown): Card | null {
+  return isObject(raw) && isObject(raw.answer) && Array.isArray(raw.prompt) ? (raw as unknown as Card) : null;
+}
+
+function readScores(raw: unknown): Score[] {
+  return Array.isArray(raw) ? raw.filter(isObject).map((s) => ({
+    participant: str(s.participant), name: str(s.name), team: typeof s.team === 'string' ? s.team : null,
+    total: num(s.total, 0), correct: num(s.correct, 0), answered: num(s.answered, 0), last: isObject(s.last) ? (s.last as unknown as Points) : null
+  })) : [];
+}
+
+/** DEN STROM LESEN — in der Reihenfolge des Dienstes. Was dieser Browser nicht öffnen kann, fehlt einfach. */
+export function readContest(events: readonly Ev[]): ContestState {
+  let config: ContestConfig | null = null;
+  let decider: ContestState['decider'] = null;
+  let beat: number | null = null;
+  const entrants = new Map<string, Entrant>();
+  const granted = new Set<string>();
+  const questions: Question[] = [];
+  const timers = new Map<number, number>();
+  const reveals = new Map<number, Reveal>();
+  const answers = new Map<number, Map<string, AnswerIn>>();
+  const answered = new Map<number, Set<string>>();
+  const raceParts: RacePart[] = [];
+  const marks: Mark[] = [];
+  let scores: Score[] = [];
+  let final = false;
+  const cmds: (Command & { seq: number })[] = [];
+  let lastSeq = 0;
+
+  for (const e of [...events].sort((a, b) => a.seq - b.seq)) {
+    lastSeq = Math.max(lastSeq, e.seq);
+    const p = isObject(e.plain) ? e.plain : null;
+    const b = isObject(e.body) ? e.body : null;
+    switch (e.kind) {
+      case 'config': { const c = readConfig(e.body); if (c !== null) config = c; break; }
+      case 'decider': if (p !== null && typeof p.tab === 'string') { decider = { tab: p.tab, seq: e.seq, at: e.at }; beat = e.at; } break;
+      case 'beat': if (p !== null && decider !== null && p.tab === decider.tab) beat = e.at; break;
+      case 'join': {
+        if (p === null || typeof p.participant !== 'string') break;
+        const had = entrants.get(p.participant);
+        const name = b !== null && typeof b.name === 'string' ? b.name.trim().slice(0, 60) : had?.name ?? '';
+        const team = b !== null && typeof b.team === 'string' && b.team.trim() !== '' ? b.team.trim().slice(0, 40) : had?.team ?? null;
+        entrants.set(p.participant, {
+          id: p.participant, name, team, publicKey: str(p.publicKey, had?.publicKey ?? ''), hasKey: p.hasKey === true || (had?.hasKey ?? false),
+          seq: had?.seq ?? e.seq, rtt: typeof p.rtt === 'number' ? p.rtt : had?.rtt ?? null, kicked: had?.kicked ?? false
+        });
+        break;
+      }
+      case 'kick': if (p !== null && typeof p.participant === 'string') { const had = entrants.get(p.participant); if (had !== undefined) entrants.set(had.id, { ...had, kicked: true }); } break;
+      case 'grant': if (p !== null && typeof p.participant === 'string') granted.add(p.participant); break;
+      case 'question': {
+        const card = b === null ? null : readCard(b.card);
+        if (b === null || card === null || typeof b.index !== 'number') break;
+        questions.push({ index: b.index, key: typeof b.key === 'string' ? b.key : null, total: num(b.total, 0), card, startsAt: num(b.startsAt, e.at), deadline: typeof b.deadline === 'number' ? b.deadline : null });
+        break;
+      }
+      case 'timer': if (b !== null && typeof b.index === 'number' && typeof b.deadline === 'number' && !timers.has(b.index)) timers.set(b.index, b.deadline); break;
+      case 'answer': {
+        if (p === null || typeof p.participant !== 'string' || typeof p.index !== 'number') break;
+        const who = p.participant;
+        const set = answered.get(p.index) ?? new Set<string>();
+        set.add(who);
+        answered.set(p.index, set);
+        if (b === null || b.participant !== who || b.index !== p.index) break;
+        const per = answers.get(p.index) ?? new Map<string, AnswerIn>();
+        if (!per.has(who)) per.set(who, { participant: who, index: p.index, given: b.given, reaction: num(b.reaction, Number.MAX_SAFE_INTEGER), shownAt: num(b.shownAt, e.at), rtt: num(b.rtt, 0), seq: e.seq, at: e.at });
+        answers.set(p.index, per);
+        const had = entrants.get(who);
+        if (had !== undefined && typeof b.rtt === 'number') entrants.set(who, { ...had, rtt: b.rtt });
+        break;
+      }
+      case 'reveal': {
+        const card = b === null ? null : readCard(b.card);
+        if (b === null || card === null || typeof b.index !== 'number' || reveals.has(b.index)) break;
+        const results: Result[] = Array.isArray(b.results) ? b.results.filter(isObject).map((r) => ({
+          participant: str(r.participant), correct: r.correct === true, reaction: num(r.reaction, 0), late: r.late === true, points: isObject(r.points) ? (r.points as unknown as Points) : null
+        })) : [];
+        const sc = readScores(b.scores);
+        reveals.set(b.index, { index: b.index, card, upto: num(b.upto, e.seq), at: num(b.at, e.at), then: b.then === 'next' ? 'next' : 'stay', results, scores: sc });
+        scores = sc;
+        break;
+      }
+      case 'race': {
+        if (b === null || !Array.isArray(b.cards)) break;
+        const cards = b.cards.map(readCard).filter((c): c is Card => c !== null);
+        raceParts.push({ from: num(b.from, 0), keys: strings(b.keys), total: num(b.total, 0), cards, startsAt: num(b.startsAt, e.at), endsAt: num(b.endsAt, e.at) });
+        break;
+      }
+      case 'mark': if (b !== null && typeof b.participant === 'string' && typeof b.index === 'number') marks.push({ participant: b.participant, index: b.index, correct: b.correct === true, points: num(b.points, 0), total: num(b.total, 0) }); break;
+      case 'scores': if (b !== null) { scores = readScores(b.scores); if (b.final === true) final = true; } break;
+      case 'cmd': if (p !== null && typeof p.cmd === 'string' && CMDS.has(p.cmd)) cmds.push({ seq: e.seq, cmd: p.cmd as Cmd, ...(typeof p.index === 'number' ? { index: p.index } : {}), ...(typeof p.revealed === 'boolean' ? { revealed: p.revealed } : {}) }); break;
+      default: break;
+    }
+  }
+
+  let race: ContestState['race'] = null;
+  if (raceParts.length > 0) {
+    const total = raceParts[0]!.total;
+    const cards: Card[] = [];
+    const keys: string[] = [];
+    for (const part of raceParts.sort((a, b) => a.from - b.from)) {
+      part.cards.forEach((c, i) => { cards[part.from + i] = c; });
+      part.keys.forEach((k, i) => { keys[part.from + i] = k; });
+    }
+    race = { cards, keys, total, startsAt: raceParts[0]!.startsAt, endsAt: raceParts[0]!.endsAt };
+  }
+  const current = questions.length === 0 ? null : questions[questions.length - 1]!;
+  return { config, decider, beat, entrants, granted, questions, current, timers, reveals, answers, answered, race, marks, scores, final, cmds, lastSeq };
+}
+
+/** Wer mitzählt: beigetreten, nicht entfernt. */
+export const activeEntrants = (s: ContestState): Entrant[] => [...s.entrants.values()].filter((e) => !e.kicked).sort((a, b) => a.seq - b.seq);
+
+/** Die Laufzeiten der Mitzählenden (für Vorlauf und Gnadenfrist) — ohne Messung 1 s. */
+export const rttsOf = (s: ContestState): number[] => activeEntrants(s).map((e) => e.rtt ?? 1000);
+
+/* -- Zählen (nur auf der Leinwand) --------------------------------------------------------------------------------------- */
+
+/** Wie lange die Antworten einer Frage offen waren (ms ab `startsAt`), nach Rundenuhr und Uhr der ersten Antwort — `null`: ohne Uhr. */
+export function answerWindow(q: Question, timerDeadline: number | undefined): number | null {
+  const ends = [q.deadline, timerDeadline ?? null].filter((x): x is number => x !== null);
+  return ends.length === 0 ? null : Math.min(...ends) - q.startsAt;
+}
+
+/** Je Person die Antworten früherer Runden, die jüngste zuerst (richtig/falsch) — für die Serien. */
+function historyOf(reveals: readonly Reveal[], before: number): (p: string) => boolean[] {
+  const past = reveals.filter((r) => r.index < before).sort((a, b) => b.index - a.index);
+  return (p) => past.flatMap((r) => { const one = r.results.find((x) => x.participant === p); return one === undefined || one.late ? [] : [one.correct]; });
+}
+
+/**
+ * EINE RUNDE AUFDECKEN (live): die erste Antwort jeder Mitzählenden, ihre Reaktionszeit (`effectiveReaction`), rechtzeitig oder
+ * nicht, richtig oder nicht (`check`: 0…1), Punkte nach den Regeln (`scoreRound`, „wer zuerst" nach der Reaktionszeit), dazu
+ * die Summen aus der vorigen Wertung.
+ */
+export function scoreLive(s: ContestState, q: Question, card: Card, check: (card: Card, given: unknown) => number): { results: Result[]; scores: Score[] } {
+  const rules = s.config?.rules;
+  if (rules === undefined) return { results: [], scores: s.scores.slice() };
+  const window = answerWindow(q, s.timers.get(q.index));
+  const people = activeEntrants(s);
+  const mine = s.answers.get(q.index) ?? new Map<string, AnswerIn>();
+  const timed = people.flatMap((p) => {
+    const a = mine.get(p.id);
+    if (a === undefined) return [];
+    const reaction = effectiveReaction(a, q.startsAt, a.at);
+    return [{ a, reaction, late: !inTime(reaction, window), correctness: check(card, a.given) }];
+  });
+  const prior = [...s.reveals.values()];
+  const points = scoreRound(rules, timed.filter((x) => !x.late).map((x) => ({ participant: x.a.participant, at: q.startsAt + x.reaction, correctness: x.correctness })), q.startsAt, historyOf(prior, q.index));
+  const results: Result[] = timed.map((x) => ({ participant: x.a.participant, correct: !x.late && x.correctness >= 0.999, reaction: x.reaction, late: x.late, points: points.get(x.a.participant) ?? null }));
+  const before = new Map(s.scores.map((sc) => [sc.participant, sc] as const));
+  const scores = people.map((p): Score => {
+    const was = before.get(p.id);
+    const r = results.find((x) => x.participant === p.id);
+    const got = r?.points ?? null;
+    return {
+      participant: p.id, name: p.name, team: p.team, total: (was?.total ?? 0) + (got?.total ?? 0),
+      correct: (was?.correct ?? 0) + (r?.correct === true ? 1 : 0), answered: (was?.answered ?? 0) + (r === undefined ? 0 : 1), last: got
+    };
+  });
+  return { results, scores: rank(scores) };
+}
+
+/** Nach Punkten, dann nach richtigen Antworten, dann nach dem Namen. */
+export const rank = (scores: readonly Score[]): Score[] => scores.slice().sort((a, b) => b.total - a.total || b.correct - a.correct || a.name.localeCompare(b.name));
+
+/**
+ * DAS RENNEN ZÄHLEN — jedes Mal ganz, aus allen Antworten: je Frage die Antworten (Reaktionszeit ab dem Erscheinen dieser Frage
+ * auf dem Gerät; „wer zuerst" nach ihr), Serien über die eigenen früheren Fragen. Gibt die Wertung je Antwort und die Summen.
+ */
+export function scoreRace(s: ContestState, cards: readonly Card[], check: (card: Card, given: unknown) => number, endsAt: number): { marks: Mark[]; scores: Score[] } {
+  const rules = s.config?.rules;
+  if (rules === undefined) return { marks: [], scores: [] };
+  /* Im Rennen beginnt die Bonusuhr mit jeder Frage selbst. */
+  const raceRules: LiveRules = { ...rules, bonusTimer: { ...rules.bonusTimer, startMode: 'round_start' } };
+  const people = activeEntrants(s);
+  const live = new Set(people.map((p) => p.id));
+  const past = new Map<string, boolean[]>();
+  const sums = new Map<string, { total: number; correct: number; answered: number; last: Points | null }>();
+  const marks: Mark[] = [];
+  for (let index = 0; index < cards.length; index++) {
+    const card = cards[index];
+    if (card === undefined) continue;
+    const list = [...(s.answers.get(index)?.values() ?? [])].filter((a) => live.has(a.participant) && a.at <= endsAt + 2000);
+    const round = list.map((a) => ({ participant: a.participant, at: Math.max(0, a.reaction), correctness: check(card, a.given) }));
+    const points = scoreRound(raceRules, round, 0, (p) => (past.get(p) ?? []).slice().reverse());
+    for (const r of round) {
+      const got = points.get(r.participant);
+      const correct = r.correctness >= 0.999;
+      past.set(r.participant, [...(past.get(r.participant) ?? []), correct]);
+      const was = sums.get(r.participant) ?? { total: 0, correct: 0, answered: 0, last: null };
+      const now = { total: was.total + (got?.total ?? 0), correct: was.correct + (correct ? 1 : 0), answered: was.answered + 1, last: got ?? null };
+      sums.set(r.participant, now);
+      marks.push({ participant: r.participant, index, correct, points: got?.total ?? 0, total: now.total });
+    }
+  }
+  const scores = people.map((p): Score => {
+    const sum = sums.get(p.id);
+    return { participant: p.id, name: p.name, team: p.team, total: sum?.total ?? 0, correct: sum?.correct ?? 0, answered: sum?.answered ?? 0, last: sum?.last ?? null };
+  });
+  return { marks, scores: rank(scores) };
+}
+
+/* -- Was die Regeln jetzt verlangen (live) --------------------------------------------------------------------------------- */
+
+export type Decision =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'timer'; readonly index: number; readonly deadline: number }
+  | { readonly kind: 'reveal'; readonly index: number; readonly then: 'next' | 'stay'; readonly why: string }
+  | { readonly kind: 'ask'; readonly index: number }
+  | { readonly kind: 'final' };
+
+/** Wie lange nach einem „weiter"-Aufdecken die nächste Frage kommt (ms). */
+export const NEXT_AFTER_REVEAL = 3500;
+
+/**
+ * DIE LEINWAND FRAGT SICH JEDEN AUGENBLICK, WAS DIE REGELN VERLANGEN — rein, aus dem gelesenen Strom und der Dienstzeit `now`.
+ * Die Befehle des Pults (`cmd`) führt die Leinwand selbst aus (`commandDecision`).
+ */
+export function autoDecision(s: ContestState, now: number, grace: number): Decision {
+  const rules = s.config?.rules;
+  if (rules === undefined || s.final || s.config?.mode !== 'live') return { kind: 'none' };
+  const q = s.current;
+  if (q === null) return { kind: 'none' };
+  const total = q.total;
+  const revealed = s.reveals.get(q.index);
+  if (revealed !== undefined) {
+    const sessionEnd = rules.sessionTimer.enabled && s.questions.length > 0 ? s.questions[0]!.startsAt + rules.sessionTimer.seconds * 1000 : null;
+    if (sessionEnd !== null && now >= sessionEnd) return { kind: 'final' };
+    const after = revealed.then === 'next' ? NEXT_AFTER_REVEAL : rules.nextQuestion.mode === 'timer' ? rules.nextQuestion.seconds * 1000 : null;
+    if (after !== null && now >= revealed.at + after) return q.index + 1 >= total ? { kind: 'final' } : { kind: 'ask', index: q.index + 1 };
+    return { kind: 'none' };
+  }
+  if (now < q.startsAt) return { kind: 'none' };
+  const people = activeEntrants(s);
+  const who = s.answered.get(q.index) ?? new Set<string>();
+  const count = people.filter((p) => who.has(p.id)).length;
+  const asMove = (m: string, why: string): Decision => (m === 'reveal' || m === 'next' ? { kind: 'reveal', index: q.index, then: m === 'next' ? 'next' : 'stay', why } : { kind: 'none' });
+
+  if (people.length > 0 && count >= people.length) {
+    const d = asMove(onAllAnswered(rules), 'all');
+    if (d.kind !== 'none') return d;
+  }
+  const opened = [...(s.answers.get(q.index)?.values() ?? [])].filter((a) => people.some((p) => p.id === a.participant));
+  if (count > 0) {
+    const first = onFirstAnswer(rules);
+    if (first === 'start_timer' && rules.actionTimer.enabled && !s.timers.has(q.index) && opened.length > 0) {
+      const firstReaction = Math.min(...opened.map((a) => effectiveReaction(a, q.startsAt, a.at)));
+      return { kind: 'timer', index: q.index, deadline: q.startsAt + firstReaction + rules.actionTimer.seconds * 1000 };
+    }
+    if (first === 'reveal' || first === 'next') return asMove(first, 'first');
+  }
+  const ends: { at: number; move: string }[] = [];
+  if (q.deadline !== null && rules.roundTimer.onExpire !== 'none') ends.push({ at: q.deadline, move: rules.roundTimer.onExpire });
+  const timer = s.timers.get(q.index);
+  if (timer !== undefined && rules.actionTimer.onExpire !== 'none') ends.push({ at: timer, move: rules.actionTimer.onExpire });
+  /* Läuft eine Uhr ab, auf die keine Regel folgt, deckt die Leinwand trotzdem auf — sonst stünde die Runde still. */
+  if (q.deadline !== null && rules.roundTimer.onExpire === 'none') ends.push({ at: q.deadline, move: 'reveal' });
+  if (ends.length > 0) {
+    const soonest = ends.reduce((a, b) => (b.at < a.at ? b : a));
+    if (now >= soonest.at + grace) return asMove(soonest.move, 'timer');
+  }
+  return { kind: 'none' };
+}
+
+/** Was ein Befehl des Pults jetzt bedeutet — nichts, wenn er eine andere Frage oder einen anderen Stand meinte. */
+export function commandDecision(s: ContestState, c: Command | Cmd): Decision {
+  const { cmd, index, revealed: sawRevealed }: Command = typeof c === 'string' ? { cmd: c } : c;
+  if (s.final) return { kind: 'none' };
+  if (cmd !== 'end' && index !== undefined && index !== (s.current?.index ?? -1)) return { kind: 'none' };
+  if (cmd !== 'end' && sawRevealed !== undefined && s.current !== null && sawRevealed !== s.reveals.has(s.current.index)) return { kind: 'none' };
+  if (cmd === 'end') return { kind: 'final' };
+  if (s.config?.mode === 'race') return cmd === 'start' && s.race === null ? { kind: 'ask', index: 0 } : { kind: 'none' };
+  const q = s.current;
+  if (cmd === 'start') return q === null ? { kind: 'ask', index: 0 } : { kind: 'none' };
+  if (q === null) return cmd === 'next' ? { kind: 'ask', index: 0 } : { kind: 'none' };
+  const revealed = s.reveals.has(q.index);
+  if (cmd === 'reveal') return revealed ? { kind: 'none' } : { kind: 'reveal', index: q.index, then: 'stay', why: 'host' };
+  /* „Dalej": eine offene Runde erst aufdecken; eine aufgedeckte geht weiter. */
+  if (!revealed) return { kind: 'reveal', index: q.index, then: 'stay', why: 'host' };
+  return q.index + 1 >= q.total ? { kind: 'final' } : { kind: 'ask', index: q.index + 1 };
+}
+
+/** Wo die Zawody stehen — für Anzeigen. */
+export type Phase = 'lobby' | 'countdown' | 'question' | 'reveal' | 'race' | 'finished';
+
+export function phaseOf(s: ContestState, now: number): Phase {
+  if (s.final) return 'finished';
+  if (s.config?.mode === 'race') return s.race === null ? 'lobby' : now < s.race.startsAt ? 'countdown' : 'race';
+  const q = s.current;
+  if (q === null) return 'lobby';
+  if (s.reveals.has(q.index)) return 'reveal';
+  return now < q.startsAt ? 'countdown' : 'question';
+}

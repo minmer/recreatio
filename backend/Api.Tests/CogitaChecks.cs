@@ -32,7 +32,15 @@ internal static class CogitaChecks
         check(Cogita.IsParticipantKind("answer") && Cogita.IsParticipantKind("join"), "session: a participant joins and votes");
         check(!Cogita.IsParticipantKind("step") && !Cogita.IsParticipantKind("poll") && !Cogita.IsParticipantKind("reveal") && !Cogita.IsParticipantKind("pollend") && !Cogita.IsParticipantKind("tally"), "session: steps, votes and results come only from the host");
         check(Cogita.IsParticipantKind("progress") && Cogita.IsParticipantKind("help") && Cogita.IsParticipantKind("prompt"), "unit session (2026-11-22): a student reports progress, asks for help, answers an open prompt");
-        check(!Cogita.IsParticipantKind("unit-stage") && !Cogita.IsParticipantKind("unit-look") && !Cogita.IsParticipantKind("unit-wall"), "unit session: stages, look-at-screen and the wall come only from the teacher");
+        /* 2026-12-02 (0146) — Zawody: die Kennung kommt aus dem Geheimnis des Geräts; Teilnehmer treten bei, antworten, gehen. */
+        var secret = new string('a', 40);
+        check(Cogita.IsSessionKind("contest"), "contest: a kind of a session");
+        check(Cogita.EntrantId(secret) is { Length: 25 } id && id.StartsWith('e') && Cogita.EntrantId(secret) == id, "contest: an entrant id is stable and short");
+        check(Cogita.EntrantId(secret) != Cogita.EntrantId(new string('b', 40)), "contest: two secrets give two ids");
+        check(Cogita.EntrantId("kurz") is null && Cogita.EntrantId(new string('a', 39) + "!") is null && Cogita.EntrantId(null) is null, "contest: a short or odd secret gives no id");
+        check(Cogita.IsContestParticipantKind("join") && Cogita.IsContestParticipantKind("answer") && !Cogita.IsContestParticipantKind("progress") && !Cogita.IsContestParticipantKind("reveal"), "contest: participants join and answer, nothing else");
+        check(Cogita.ParticipantNamed("{\"participant\":\"e1\",\"index\":3}") == "e1" && Cogita.ParticipantNamed("[1]") is null && Cogita.ParticipantNamed("{\"participant\":3}") is null, "contest: the participant is read from the open half");
+        check(!Cogita.IsParticipantKind("unit-stage")&& !Cogita.IsParticipantKind("unit-look") && !Cogita.IsParticipantKind("unit-wall"), "unit session: stages, look-at-screen and the wall come only from the teacher");
 
         check(Cogita.RulesProblem(rules) is null, "game: good rules pass");
         check(Cogita.RulesProblem(rules with { Triggers = [On("x", "enter", "nowhere")] }) is not null, "game: a trigger needs its zone");

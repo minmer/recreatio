@@ -49,6 +49,7 @@ const LinkCalendar = lazy(() => import('./calendar/LinkCalendar').then((m) => ({
 const JoinLink = lazy(() => import('./links/JoinLink').then((m) => ({ default: m.JoinLink })));
 const JoinWithoutAccount = lazy(() => import('./links/JoinLink').then((m) => ({ default: m.JoinWithoutAccount })));
 /* 0137 — wohin ein persönlicher Link einer Wspólnota führt (ohne Konto). */
+const ContestJoinPage = lazy(() => import('./cogita/contest/ContestPlay').then((m) => ({ default: m.ContestJoinPage })));
 const MyUnits = lazy(() => import('./communities/MyUnits').then((m) => ({ default: m.MyUnits })));
 const SeatPortal = lazy(() => import('./seats/SeatPortal').then((m) => ({ default: m.SeatPortal })));
 const Verify = lazy(() => import('./seats/Verify').then((m) => ({ default: m.Verify })));
@@ -276,6 +277,11 @@ export function App() {
   /* 0137 — MOJE WSPÓLNOTY: der persönliche Link, ohne Konto — die eigenen Einheiten und Rollen. */
   if (address.route === 'moje') {
     return <PlainFrame><Suspense fallback={<Loading />}><MyUnits /></Suspense></PlainFrame>;
+  }
+
+  /* 2026-12-02 (0146) — ZAWODY: mitmachen ohne Konto, mit dem QR der Leinwand oder dem Code. */
+  if (address.route === 'zawody') {
+    return <PlainFrame><Suspense fallback={<Loading />}><ContestJoinPage /></Suspense></PlainFrame>;
   }
 
   if (address.route === 'zglos') {

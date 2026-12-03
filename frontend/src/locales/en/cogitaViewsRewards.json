@@ -241,7 +241,8 @@
       "game": "Outdoor game",
       "shared": "Open link",
       "lesson": "Lesson",
-      "task": "Assignment"
+      "task": "Assignment",
+      "contest": "Competition"
     },
     "connectFailed": "Could not connect to the session."
   },

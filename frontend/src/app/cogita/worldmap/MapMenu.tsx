@@ -16,7 +16,7 @@ interface MapMenuMode {
   readonly label: string;
 }
 
-export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, full = null, onExit, classBody, teaching, classes = [], live = null, topic = null, t }: {
+export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, full = null, onExit, classBody, teaching, classes = [], live = null, contest = null, topic = null, t }: {
   modes: readonly MapMenuMode[];
   shown: string;
   onMode: (key: string) => void;
@@ -32,6 +32,8 @@ export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, ful
   classes?: readonly { readonly key: string; readonly label: string; readonly onPick: () => void }[];
   /** 2026-11-24 (Tryb prowadzony) — „Prowadź klasę na żywo" je Klasse, oder, läuft es schon, „Zakończ prowadzenie". */
   live?: { readonly on: boolean; readonly onStop: () => void; readonly classes: readonly { readonly key: string; readonly label: string; readonly onPick: () => void }[] } | null;
+  /** 2026-12-02 — „Zawody…": Zawody über Türme dieser Karte (jede und jeder mit Konto, die die Welt sehen). */
+  contest?: { readonly onPick: () => void } | null;
   /** Der Teil der Klasse (Textgrösse, Prowadzę / Uczę się, Klasse). */
   classBody: ReactNode;
   teaching: boolean;
@@ -107,6 +109,14 @@ export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, ful
                 {live.on
                   ? <button type="button" className="cg-wm-menuitem" onClick={pick(live.onStop)} data-follow-menu-stop="">■ {t('cogitaFollow.menu.stop')}</button>
                   : live.classes.map((c) => <button key={c.key} type="button" className="cg-wm-menuitem" onClick={pick(c.onPick)} data-follow-menu-start={c.key}>● {t('cogitaFollow.menu.start', { name: c.label })}</button>)}
+              </div>
+            </section>
+          )}
+          {contest !== null && (
+            <section className="cg-wm-menusec" data-world-menu-contest="">
+              <h3>{t('contest.menu.title')}</h3>
+              <div className="cg-wm-menulist">
+                <button type="button" className="cg-wm-menuitem" onClick={pick(contest.onPick)} title={t('contest.menu.says')} data-world-menu-contest-start="">🏆 {t('contest.menu.start')}</button>
               </div>
             </section>
           )}

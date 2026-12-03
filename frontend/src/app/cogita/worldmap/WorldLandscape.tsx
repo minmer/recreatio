@@ -75,6 +75,8 @@ import { useFullScreen, useFullWorld, useMapLook, useShownWorld } from './mapCor
 import { composeModes } from './mapMode';
 import { useAuthorMode } from './modes/authorMode';
 import { classSelectMode } from './modes/classSelectMode';
+import { contestPickMode } from './modes/contestPickMode';
+import { useContestPick } from '../contest/ContestSetup';
 import { useFollowHostMode } from './modes/followHostMode';
 import { useLeadAreas, useTeachChoice } from '../lesson/MapClassTools';
 import { useFollowLive } from '../follow/followHost';
@@ -177,6 +179,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const pathMode: PlayMode = following || leadingNow || (canTeach && teachChoice === 'lead') ? 'lesson' : 'self';
   const { input, world, lines } = useShownWorld(fullModel, onlyNow, pathMode);
   const flowById = useMemo(() => new Map(input.flows.map((f) => [f.id, f] as const)), [input]);
+  /* 2026-12-02 — Zawody aus dem Menü: Einstellungen, dann Türme auf DIESER Karte wählen (nicht im Verzeichnis, nicht gefolgt). */
+  const contest = useContestPick({ lib, me: me ?? ownMe ?? null, world, cards, viewKey, enabled: hosting && onPick === null && !following && !asSeat, t, onMade: (id) => { window.location.hash = href('zawody', id); } });
 
   /* -- Der Lernende ---------------------------------------------------------------------------------------------------- */
   /* Jede Änderung seines Stands (eine Antwort, ein Durchgang, eine eigene Einstellung, ein anderer Tab) zeichnet neu. */
@@ -1151,6 +1155,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   });
   /* Nach Vorrang (der erste zuerst): die Wahl für eine Klasse, der Rundgang, geführt, führend, die Klasse, Schreibende, der Lernende. */
   const mm = composeModes([
+    contestPickMode(contest),
     classSelectMode(sel, { signPaths: (key) => signs.find((x) => x.key === key)?.paths ?? [], beforeStart: () => { setChosen(null); setGoal(null); } }),
     tourMode(tour, { t, panel, rules, showStep, buttons: buttons.forThing }),
     followViewM,
@@ -1170,6 +1175,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       {more}
       {finSlide}
       {finSlide === null && pendingFin && <div className="cg-wm-fin is-pending" aria-hidden="true" data-world-finish-pending="" />}
+      {contest.modal}
       {inviteOn && <WorldInvite t={t} compact={compact} onScreen={() => { setInvite(false); enterFull('screen'); }} onPage={() => { setInvite(false); enterFull('page'); }} onStay={() => setInvite(false)} />}
       {flights !== null && <WorldFlight key={flights.id} flights={flights.list} locate={(kind, id) => pillars.current?.spot(kind, id) ?? null} onDone={() => setFlights(null)} />}
     </div>
@@ -1201,7 +1207,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
           <MapMenu t={t} shown={shownMode} onMode={(m) => setMode(m as typeof shownMode)} teaching={mm.menu.teaching} classBody={mm.menu.classBody}
             modes={modes.map((m) => ({ key: m, label: `${m === 'all' ? T.modeAll : m === 'known' ? T.modeKnown : m === 'discover' ? T.modeDiscover : m === 'due' ? T.modeDue : SC.gaps}${m === 'gaps' && gapsNow.gaps.size > 0 ? ` (${gapsNow.gaps.size})` : ''}` }))}
             onCheck={learner !== null ? checkAll : null} checkLabel={SC.check} onFull={mm.suppress.full ? null : enterFull} full={full} onExit={exitFull}
-            classes={mm.menu.classes} live={mm.menu.live}
+            classes={mm.menu.classes} live={mm.menu.live} contest={mm.menu.contest}
             topic={tagNet.tags.size === 0 ? null : {
               now: sliceTag === null ? null : tagNet.tags.get(sliceTag)?.label ?? sliceTag,
               /* 2026-11-22 (C2), seit 2026-11-26 im Menü — der Tag-Filter des Lernenden: nur der Ausschnitt wird gebaut und gezeichnet. */

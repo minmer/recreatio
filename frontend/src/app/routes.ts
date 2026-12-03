@@ -119,7 +119,13 @@ export const ROUTES = {
    * 0137 — MOJE WSPÓLNOTY: `#/moje?dostep=T` — wohin ein persönlicher Link führt. Ohne Konto: die
    * eigenen Einheiten mit Rolle, was neu ist, die Wege hinein (`communities/MyUnits.tsx`).
    */
-  moje: { slugged: false, needsIdentity: false }
+  moje: { slugged: false, needsIdentity: false },
+
+  /*
+   * 2026-12-02 (0146) — ZAWODY: `#/zawody?sesja=…&j=…&k=…&e=…` (der QR der Leinwand) oder `#/zawody` (den Code tippen).
+   * Ohne Konto: wer mitmacht, ist das Geheimnis seines Geräts (`cogita/contest/ContestPlay.tsx`).
+   */
+  zawody: { slugged: false, needsIdentity: false }
 } as const satisfies Readonly<Record<string, RouteDef>>;
 
 export type Route = keyof typeof ROUTES;

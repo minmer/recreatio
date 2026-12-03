@@ -85,6 +85,7 @@ const ClassesTab = lazy(() => import('./classes/ClassesTab').then((m) => ({ defa
 /* 2026-11-24 — der Przegląd: alle Folien und Fragen zum Durchgehen (`explore/Explore.tsx`). */
 const Explore = lazy(() => import('./explore/Explore').then((m) => ({ default: m.Explore })));
 const GraphicsTab = lazy(() => import('./GraphicsTab').then((m) => ({ default: m.GraphicsTab })));
+const ContestTab = lazy(() => import('./contest/ContestHost').then((m) => ({ default: m.ContestTab })));
 const WorldScreen = lazy(() => import('./worldmap/WorldScreen').then((m) => ({ default: m.WorldScreen })));
 
 /** Die Klasse, in der ich (als Schüler) mit dieser Baza lerne — `null`: keine; `undefined`: wird nachgesehen. Autoren: keine. */
@@ -200,6 +201,8 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
       {tab === 'przebiegi' && <FlowsTab trail={trail.slice(1)} learner={learner} cards={cards ?? null} go={go} />}
       {tab === 'klasy' && <Suspense fallback={<Loading />}><ClassesTab trail={trail.slice(1)} slots={consoleSlots} /></Suspense>}
       {tab === 'przeglad' && <Suspense fallback={<Loading />}><Explore /></Suspense>}
+      {/* 2026-12-02 — Zawody: das Pult und (…/ekran) die Leinwand, die entscheidet. */}
+      {tab === 'zawody' && <Suspense fallback={<Loading />}><ContestTab trail={trail.slice(1)} cards={cards ?? null} go={(...rest) => go('zawody', ...rest)} /></Suspense>}
       {tab === 'sesje' && <SessionsTab trail={trail.slice(1)} go={(...rest) => go('sesje', ...rest)} />}
       {tab === 'postepy' && (
         <div className="cg">

@@ -91,6 +91,17 @@ try {
     assert.equal(viewing.menu.live, null);
     assert.deepEqual(viewing.menu.classes.map((c) => c.key), ['1a']);
   });
+  check('menu (2026-12-02): "Competition…" from the first mode that offers it; a locking mode (choosing towers, choosing for a class) hides it', () => {
+    const start = { key: 'contest', label: '', onPick: () => undefined };
+    const open = composeModes([{ id: 'contestPick', active: true, menu: { contest: start } }, { id: 'learner', active: true }]);
+    assert.equal(open.menu.contest, start);
+    const picking = composeModes([{ id: 'contestPick', active: true, menu: { classes: [], live: null, contest: null }, menuLocked: true }, { id: 'sel', active: true, menu: { classes: [{ key: '1a', label: '1a', onPick: () => undefined }] } }]);
+    assert.equal(picking.menu.contest, null);
+    assert.deepEqual(picking.menu.classes, []);
+    const selecting = composeModes([{ id: 'contestPick', active: true, menu: { contest: start } }, { id: 'classSelect', active: true, menu: { classes: [], live: null }, menuLocked: true }]);
+    assert.equal(selecting.menu.contest, null);
+    assert.equal(composeModes([{ id: 'learner', active: true }]).menu.contest, null);
+  });
   check('suppress OR, camera, slots in order, host class and data', () => {
     const sent = [];
     const cam = { x: 1, y: 2, z: 3 };

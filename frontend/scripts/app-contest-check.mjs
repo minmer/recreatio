@@ -1,0 +1,218 @@
+/**
+ * 2026-12-02 — ZAWODY (`src/app/cogita/contest/contestModel.ts`), ohne Browser und ohne Netz:
+ *   1. die Fragen: Turm für Turm, gemischt (mit Saat: dieselbe Folge), abwechselnd; je Turm höchstens N; keine doppelt;
+ *   2. die Zeit: Vorlauf und Gnadenfrist nach der langsamsten Leitung, in ihren Grenzen; die Reaktionszeit, die zählt —
+ *      ein langsames Netz schadet nicht, eine geschönte Zahl gewinnt höchstens die eigene Laufzeit;
+ *   3. der Strom gelesen: Beitritt, Entfernen, Frage, Antworten (nur die erste je Person), Aufdecken, Befehle, Freigaben;
+ *   4. zählen: „wer zuerst" nach der Reaktionszeit, nicht nach der Ankunft; zu spät zählt nicht; Summen über Runden;
+ *   5. was die Regeln verlangen: Uhr nach der ersten Antwort, alle geantwortet, Ablauf erst nach der Gnadenfrist,
+ *      weiter nach dem Aufdecken, Befehle des Pults; das Rennen.
+ *
+ *   node scripts/app-contest-check.mjs
+ */
+import { build } from 'esbuild';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import assert from 'node:assert/strict';
+import { useLocale } from './i18n-node.mjs';
+
+await useLocale('pl');
+const workspace = await mkdtemp(join(tmpdir(), 'app-contest-'));
+const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
+await writeFile(join(workspace, 'entry.ts'), `export * from '${app}cogita/contest/contestModel';\nexport { DEFAULT_RULES, PRESETS, readRules } from '${app}cogita/rules';\n`);
+await build({ entryPoints: [join(workspace, 'entry.ts')], bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', jsx: 'automatic', loader: { '.css': 'empty' } });
+const M = await import(pathToFileURL(join(workspace, 'entry.js')).href);
+
+let passed = 0;
+let failed = 0;
+const check = (name, fn) => { try { fn(); passed += 1; console.log(`ok   ${name}`); } catch (e) { failed += 1; console.log(`FAIL ${name}: ${e.message}`); } };
+
+const card = (key, correct = 1) => ({ key, prompt: [{ text: key }], answer: { form: 'one', options: ['a', 'b', 'c'], correct }, explain: [], fingerprint: '' });
+const right = (c, given) => (c.answer.correct === given ? 1 : 0);
+
+let seq = 0;
+const ev = (kind, at, plain = null, body = null) => ({ seq: ++seq, kind, at, plain, body });
+const rules = (patch = {}) => M.readRules({ ...M.DEFAULT_RULES, ...patch, scoring: { ...M.DEFAULT_RULES.scoring, ...(patch.scoring ?? {}) } });
+const config = (r, mode = 'live') => ({ v: 1, title: 'T', mode, rules: r, libraryId: 'L', viewKey: 'V', towers: ['t1'], cards: ['k0', 'k1'], order: 'tower', raceSeconds: 60, hostPublic: 'P', hostPrivate: 'Q' });
+const join_ = (id, at, name = id) => ev('join', at, { participant: id, publicKey: 'pk', hasKey: true, rtt: 100 }, { name, team: null });
+const answer = (id, index, at, given, reaction, shownAt, rtt = 100) => ev('answer', at, { participant: id, index }, { participant: id, index, given, reaction, shownAt, rtt });
+
+try {
+  /* 1 ---------------------------------------------------------------------------------------------------------------- */
+  check('cards: tower by tower keeps the order of towers and cards, per tower cut from the front, no card twice', () => {
+    const towers = [{ id: 'a', cards: ['1', '2', '3'] }, { id: 'b', cards: ['3', '4', '5'] }];
+    assert.deepEqual(M.contestCards(towers, { order: 'tower', perTower: null, seed: 1 }), ['1', '2', '3', '4', '5']);
+    assert.deepEqual(M.contestCards(towers, { order: 'tower', perTower: 2, seed: 1 }), ['1', '2', '4', '5']);
+  });
+  check('cards: random and alternating are seeded (same seed, same order), alternating takes one from each tower in turn', () => {
+    const towers = [{ id: 'a', cards: ['a1', 'a2', 'a3'] }, { id: 'b', cards: ['b1', 'b2'] }];
+    const r1 = M.contestCards(towers, { order: 'random', perTower: null, seed: 7 });
+    assert.deepEqual(r1, M.contestCards(towers, { order: 'random', perTower: null, seed: 7 }));
+    assert.deepEqual([...r1].sort(), ['a1', 'a2', 'a3', 'b1', 'b2']);
+    const mixed = M.contestCards(towers, { order: 'mixed', perTower: null, seed: 3 });
+    assert.equal(mixed.length, 5);
+    assert.deepEqual(mixed.map((k) => k[0]).slice(0, 4), ['a', 'b', 'a', 'b']);
+    assert.equal(M.contestCards([{ id: 'x', cards: Array.from({ length: 300 }, (_, i) => `c${i}`) }], { order: 'tower', perTower: null, seed: 1 }).length, M.MAX_QUESTIONS);
+  });
+
+  /* 2 ---------------------------------------------------------------------------------------------------------------- */
+  check('time: lead and grace follow the slowest line, inside their bounds', () => {
+    assert.equal(M.leadTime([]), 1200);
+    assert.equal(M.leadTime([100, 800]), 1800);
+    assert.equal(M.leadTime([9000]), 4000);
+    assert.equal(M.revealGrace([100]), 800);
+    assert.equal(M.revealGrace([1200]), 1700);
+    assert.equal(M.revealGrace([20_000]), 4000);
+  });
+  check('time: a slow network hurts little — the device reaction counts, the allowance for late show + latency is at most 2 s', () => {
+    /* Frage um 10 000 sichtbar, das Gerät bekam sie 1,5 s später, tippte nach 2 s, die Antwort brauchte 0,6 s zum Dienst. */
+    const a = { reaction: 2000, shownAt: 11_500, rtt: 1200 };
+    assert.equal(M.effectiveReaction(a, 10_000, 11_500 + 2000 + 600), 2100);
+    assert.equal(M.effectiveReaction({ reaction: 2000, shownAt: 10_300, rtt: 300 }, 10_000, 12_600), 2000);
+  });
+  check('time: a reaction claimed too small is raised to what the server saw minus at most 2 s; an answer before the question appeared is late', () => {
+    const lie = { reaction: 50, shownAt: 10_000, rtt: 200 };
+    assert.equal(M.effectiveReaction(lie, 10_000, 15_000), 4800);
+    const bigRtt = { reaction: 50, shownAt: 10_000, rtt: 60_000 };
+    assert.equal(M.effectiveReaction(bigRtt, 10_000, 15_000), 3000);
+    assert.equal(M.effectiveReaction({ reaction: 10, shownAt: 9000, rtt: 100 }, 10_000, 9_500), Number.MAX_SAFE_INTEGER);
+    assert.equal(M.inTime(Number.MAX_SAFE_INTEGER, null), true);
+    assert.equal(M.inTime(10_200, 10_000), true);
+    assert.equal(M.inTime(10_300, 10_000), false);
+    assert.equal(M.inTime(99_999, null), true);
+  });
+
+  /* 3 ---------------------------------------------------------------------------------------------------------------- */
+  const r0 = rules({ firstAnswerAction: 'none', allAnsweredAction: 'reveal', roundTimer: { enabled: true, seconds: 10, onExpire: 'reveal' }, speedBonus: { enabled: false, maxPoints: 0, growth: 'linear' }, bonusTimer: { enabled: false, seconds: 10, startMode: 'round_start' }, scoring: { baseCorrect: 100, firstCorrectBonus: 50, firstBonusMode: 'first_correct', streakBaseBonus: 0 } });
+  seq = 0;
+  const base = [
+    ev('config', 0, null, config(r0)),
+    ev('decider', 1, { tab: 'S' }),
+    join_('ea', 2, 'Ala'), join_('eb', 3, 'Bob'), join_('ec', 4, 'Cyd'),
+    ev('kick', 5, { participant: 'ec' }),
+    ev('question', 6, null, { index: 0, total: 2, card: card('k0'), startsAt: 10_000, deadline: 20_000 }),
+    /* Bob kommt zuerst an, aber Ala war schneller (schlechtes Netz). */
+    answer('eb', 0, 13_200, 1, 3000, 10_000),
+    answer('ea', 0, 13_900, 1, 2000, 11_000, 1500),
+    answer('ea', 0, 14_000, 2, 100, 11_000)
+  ];
+  check('stream: joins, a kick, the question, only the first answer per person, answered from the open half', () => {
+    const s = M.readContest(base);
+    assert.equal(s.config.mode, 'live');
+    assert.equal(s.decider.tab, 'S');
+    assert.deepEqual(M.activeEntrants(s).map((e) => e.name), ['Ala', 'Bob']);
+    assert.equal(s.current.index, 0);
+    assert.equal(s.answers.get(0).get('ea').given, 1);
+    assert.deepEqual([...s.answered.get(0)].sort(), ['ea', 'eb']);
+  });
+
+  /* 4 ---------------------------------------------------------------------------------------------------------------- */
+  check('score: first means the quickest reaction, not the first packet; totals carry over rounds', () => {
+    const s = M.readContest(base);
+    const { results, scores } = M.scoreLive(s, s.current, card('k0'), right);
+    const ala = results.find((r) => r.participant === 'ea');
+    const bob = results.find((r) => r.participant === 'eb');
+    assert.equal(ala.points.first, 50);
+    assert.equal(bob.points.first, 0);
+    assert.equal(scores[0].name, 'Ala');
+    assert.equal(scores[0].total, 150);
+    const revealed = M.readContest([...base, ev('reveal', 21_000, null, { index: 0, card: card('k0'), upto: seq, at: 21_000, then: 'stay', results, scores })]);
+    const next = M.readContest([...base, ev('reveal', 21_000, null, { index: 0, card: card('k0'), upto: seq, at: 21_000, then: 'stay', results, scores }),
+      ev('question', 22_000, null, { index: 1, total: 2, card: card('k1', 2), startsAt: 30_000, deadline: 40_000 }), answer('eb', 1, 31_000, 2, 900, 30_000)]);
+    const round2 = M.scoreLive(next, next.current, card('k1', 2), right);
+    assert.equal(round2.scores.find((x) => x.participant === 'eb').total, 250);
+    assert.equal(round2.scores.find((x) => x.participant === 'ea').total, 150);
+    assert.equal(revealed.scores.length, 2);
+  });
+  check('score: an answer after the round window is late and earns nothing', () => {
+    const late = M.readContest([...base.slice(0, 7), answer('eb', 0, 21_500, 1, 11_000, 10_000)]);
+    const { results } = M.scoreLive(late, late.current, card('k0'), right);
+    assert.equal(results[0].late, true);
+    assert.equal(results[0].points, null);
+    assert.equal(results[0].correct, false);
+  });
+
+  /* 5 ---------------------------------------------------------------------------------------------------------------- */
+  check('rules: everyone answered → reveal at once; the round clock only after the grace', () => {
+    const s = M.readContest(base);
+    assert.deepEqual(M.autoDecision(s, 14_100, 800), { kind: 'reveal', index: 0, then: 'stay', why: 'all' });
+    const one = M.readContest(base.slice(0, 8));
+    assert.equal(M.autoDecision(one, 14_000, 800).kind, 'none');
+    assert.equal(M.autoDecision(one, 20_500, 800).kind, 'none');
+    assert.equal(M.autoDecision(one, 20_800, 800).kind, 'reveal');
+    assert.equal(M.autoDecision(M.readContest(base.slice(0, 7)), 9_000, 800).kind, 'none');
+  });
+  check('rules: the first answer starts the clock from its reaction; it runs out after the grace', () => {
+    const rt = rules({ firstAnswerAction: 'start_timer', allAnsweredAction: 'none', actionTimer: { enabled: true, seconds: 5, onExpire: 'next' }, roundTimer: { enabled: false, seconds: 60, onExpire: 'none' } });
+    seq = 0;
+    const list = [ev('config', 0, null, config(rt)), ev('decider', 1, { tab: 'S' }), join_('ea', 2), join_('eb', 3),
+      ev('question', 6, null, { index: 0, total: 2, card: card('k0'), startsAt: 10_000, deadline: null }), answer('ea', 0, 12_100, 1, 2000, 10_000)];
+    const d = M.autoDecision(M.readContest(list), 12_200, 800);
+    assert.deepEqual(d, { kind: 'timer', index: 0, deadline: 17_000 });
+    const timed = M.readContest([...list, ev('timer', 12_300, null, { index: 0, deadline: 17_000 })]);
+    assert.equal(M.autoDecision(timed, 17_500, 800).kind, 'none');
+    assert.deepEqual(M.autoDecision(timed, 17_800, 800), { kind: 'reveal', index: 0, then: 'next', why: 'timer' });
+    assert.equal(M.answerWindow(timed.current, timed.timers.get(0)), 7000);
+  });
+  check('rules: after a "go on" reveal the next question comes by itself; after the last one the end', () => {
+    const s = M.readContest([...base, ev('reveal', 15_000, null, { index: 0, card: card('k0'), upto: 9, at: 15_000, then: 'next', results: [], scores: [] })]);
+    assert.equal(M.autoDecision(s, 15_000 + M.NEXT_AFTER_REVEAL - 1, 800).kind, 'none');
+    assert.deepEqual(M.autoDecision(s, 15_000 + M.NEXT_AFTER_REVEAL, 800), { kind: 'ask', index: 1 });
+    const lastQ = M.readContest([...base.slice(0, 6), ev('question', 6, null, { index: 1, total: 2, card: card('k1'), startsAt: 1000, deadline: null }),
+      ev('reveal', 2000, null, { index: 1, card: card('k1'), upto: 7, at: 2000, then: 'next', results: [], scores: [] })]);
+    assert.deepEqual(M.autoDecision(lastQ, 2000 + M.NEXT_AFTER_REVEAL, 800), { kind: 'final' });
+  });
+  check('commands: start, next (reveal first, then on), reveal once, end', () => {
+    seq = 0;
+    const lobby = M.readContest([ev('config', 0, null, config(r0)), join_('ea', 1)]);
+    assert.deepEqual(M.commandDecision(lobby, 'start'), { kind: 'ask', index: 0 });
+    const s = M.readContest(base);
+    assert.equal(M.commandDecision(s, 'start').kind, 'none');
+    assert.deepEqual(M.commandDecision(s, 'next'), { kind: 'reveal', index: 0, then: 'stay', why: 'host' });
+    const shown = M.readContest([...base, ev('reveal', 15_000, null, { index: 0, card: card('k0'), upto: 9, at: 15_000, then: 'stay', results: [], scores: [] })]);
+    assert.deepEqual(M.commandDecision(shown, 'next'), { kind: 'ask', index: 1 });
+    assert.equal(M.commandDecision(shown, 'reveal').kind, 'none');
+    assert.deepEqual(M.commandDecision(shown, 'end'), { kind: 'final' });
+    /* Ein doppelter Klick auf „Dalej": der zweite meint die aufgedeckte Frage 0, nicht die neue Frage 1. */
+    assert.deepEqual(M.commandDecision(shown, { cmd: 'next', index: 0, revealed: true }), { kind: 'ask', index: 1 });
+    seq = 100;
+    const asked = M.readContest([...base, ev('reveal', 15_000, null, { index: 0, card: card('k0'), upto: 9, at: 15_000, then: 'stay', results: [], scores: [] }), ev('question', 16_000, null, { index: 1, key: 'k1', total: 2, card: card('k1'), startsAt: 17_000, deadline: null })]);
+    assert.equal(M.commandDecision(asked, { cmd: 'next', index: 0, revealed: true }).kind, 'none');
+    assert.equal(asked.current.key, 'k1');
+    assert.deepEqual(M.commandDecision(asked, { cmd: 'end', index: 0, revealed: true }), { kind: 'final' });
+    assert.equal(M.phaseOf(shown, 16_000), 'reveal');
+    assert.equal(M.phaseOf(s, 9_000), 'countdown');
+  });
+  check('race: every answer scored on its own reaction, streaks per person, totals ranked; phases', () => {
+    const rr = rules({ speedBonus: { enabled: false, maxPoints: 0, growth: 'linear' }, bonusTimer: { enabled: false, seconds: 5, startMode: 'first_answer' }, scoring: { baseCorrect: 100, firstCorrectBonus: 0, streakBaseBonus: 0 } });
+    seq = 0;
+    const deck = [card('k0', 1), card('k1', 2)];
+    const list = [ev('config', 0, null, config(rr, 'race')), join_('ea', 1, 'Ala'), join_('eb', 2, 'Bob'),
+      ev('race', 3, null, { from: 0, keys: ['k0', 'k1'], total: 2, cards: deck, startsAt: 1000, endsAt: 61_000 }),
+      answer('ea', 0, 3000, 1, 1500, 1000), answer('ea', 1, 5000, 0, 1500, 3200), answer('eb', 0, 4000, 1, 2500, 1000), answer('eb', 1, 7000, 2, 2500, 4200)];
+    const s = M.readContest(list);
+    assert.equal(s.race.cards.length, 2);
+    assert.deepEqual(s.race.keys, ['k0', 'k1']);
+    assert.equal(M.phaseOf(s, 500), 'countdown');
+    assert.equal(M.phaseOf(s, 2000), 'race');
+    const { marks, scores } = M.scoreRace(s, deck, right, s.race.endsAt);
+    assert.equal(marks.length, 4);
+    assert.deepEqual(scores.map((x) => [x.name, x.total, x.correct]), [['Bob', 200, 2], ['Ala', 100, 1]]);
+    assert.deepEqual(M.commandDecision(M.readContest(list.slice(0, 3)), 'start'), { kind: 'ask', index: 0 });
+    assert.equal(M.autoDecision(s, 70_000, 800).kind, 'none');
+  });
+  check('config: unreadable or keyless configs are refused; limits are clamped', () => {
+    assert.equal(M.readConfig({ v: 1 }), null);
+    assert.equal(M.readConfig(null), null);
+    const c = M.readConfig({ ...config(r0), raceSeconds: 5, cards: Array.from({ length: 500 }, (_, i) => `k${i}`) });
+    assert.equal(c.raceSeconds, 30);
+    assert.equal(c.cards.length, M.MAX_QUESTIONS);
+  });
+} finally {
+  await rm(workspace, { recursive: true, force: true });
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed > 0 ? 1 : 0);

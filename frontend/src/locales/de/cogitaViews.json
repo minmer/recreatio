@@ -411,7 +411,8 @@
     "classes": "Klassen",
     "explore": "Übersicht",
     "world": "Weltkarte",
-    "graphics": "Grafiken"
+    "graphics": "Grafiken",
+    "contests": "Wettbewerbe"
   },
   "home": {
     "oldEntries": "Alte Einträge ({count})",
@@ -473,7 +474,10 @@
     "readMore": "Weiterlesen",
     "readText": "Text lesen",
     "hideText": "Text verbergen",
-    "items": { "one": "{count} Eintrag", "other": "{count} Einträge" }
+    "items": {
+      "one": "{count} Eintrag",
+      "other": "{count} Einträge"
+    }
   },
   "cards": {
     "noCard": "Die Vorlage hat keinen Schritt „Karte“.",

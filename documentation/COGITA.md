@@ -732,6 +732,12 @@ Phones stay awake.
 
 **Shared revisions** are revision modules on a page at a generated address (`c/<id>`) [I13, F20]; who can use them is decided by the base's area (§13).
 
+**Competitions (Zawody, 2026-12-02, migration 0146, `cogita/contest/`).** A session of kind `contest`:
+- *Start:* anyone who reads the base's area (not only writers), from the world map menu ☰ → Competition: a dialog (live or race; which clock — from the question, from the first answer, none; what the first answer, "everyone answered" and the clock's end do; next question by itself or by hand; points: correct, first, speed, streaks, penalty; templates from `rules.ts`), then towers are toggled on the map (mode `contestPickMode`; order tower by tower / random / alternating, questions per tower; only computer-checked answers). At most 5 open contests per host role.
+- *Run:* Nauka tab `zawody/<id>` is the panel (QR, code, participants with connection, latency, answered, points, remove; start / reveal / next / end as `cmd` events); `zawody/<id>/ekran` is the main screen and **the decider** — it claims the role (`decider`, the newest claim wins, `beat` every 15 s), asks, reveals, scores and ends (`useDecider.ts`; the pure rules are in `contestModel.ts`, checked by `scripts/app-contest-check.mjs`). Without a screen the panel can decide.
+- *Join:* `#/zawody?sesja=…&j=…&k=…&e=…` (QR, with the key) or `#/zawody` with the code; account members also in the tab. Each device holds a secret; the service derives the participant id from it (`X-Cogita-Entrant`, `Cogita.Contest.cs`), so nobody answers for someone else, and admits at most **30** (`app.cogita_contest_entrant`, removed people never come back). Code joiners get the session key from the decider, wrapped for their device's P-256 key (`grant`). Joins and answers are sealed to the host's P-256 key (envelope type 3); the private half is in the sealed config, so any host screen can decide.
+- *Time:* devices sync to `GET /cogita/clock` (several probes, the shortest round trip wins, `clock.ts`). A question goes out with a lead after the slowest line and appears everywhere at the same server time `startsAt`; speed and "first" use the reaction measured on the device, bounded below by what the service saw minus the device's latency (`effectiveReaction`); answers count within the round window (+¼ s); a round closes after a grace of the slowest latency (0.8–4 s), or at once when everyone answered.
+
 ## 11. Games
 
 **Games are part of the graph, not a module** [F36]. A game is made of:

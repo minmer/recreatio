@@ -26,7 +26,8 @@ import { stripReading } from './reading/readingSpec';
 import { stripInteractive } from './interactive';
 
 /* 2026-11-22 (Part B) — `lesson`: eine Erzählung, die die Klasse zusammen geht (der Leiter führt, alle stimmen ab); `task`: eine Zadanie (Ziel + Klasse + Frist). */
-export type SessionKind = 'live' | 'async' | 'sync' | 'story' | 'game' | 'shared' | 'lesson' | 'task';
+/* 2026-12-02 (0146) — `contest`: Zawody über Türme einer Weltkarte (`contest/`). */
+export type SessionKind = 'live' | 'async' | 'sync' | 'story' | 'game' | 'shared' | 'lesson' | 'task' | 'contest';
 type SessionState = 'lobby' | 'running' | 'paused' | 'finished' | 'closed';
 
 export const SESSION_KIND_LABEL: Readonly<Record<SessionKind, string>> = texts({
@@ -37,7 +38,8 @@ export const SESSION_KIND_LABEL: Readonly<Record<SessionKind, string>> = texts({
   game: 'cogitaViewsRewards.session.kind.game',
   shared: 'cogitaViewsRewards.session.kind.shared',
   lesson: 'cogitaViewsRewards.session.kind.lesson',
-  task: 'cogitaViewsRewards.session.kind.task'
+  task: 'cogitaViewsRewards.session.kind.task',
+  contest: 'cogitaViewsRewards.session.kind.contest'
 });
 
 export interface SessionRow {
@@ -81,12 +83,15 @@ export interface Credentials {
   readonly links?: string;
   /** 2026-11-25 (LiveRoom) — unter welcher Kennung man im Raum ist (Herzschlag; der Gastgeber sieht, wer da ist). */
   readonly participant?: string;
+  /** 2026-12-02 (Zawody) — das Geheimnis dieses Geräts; der Dienst rechnet daraus die Kennung (`Cogita.Contest.cs`). */
+  readonly entrant?: string;
 }
 
 const headersOf = (c: Credentials): Record<string, string> => ({
   ...(c.seat === undefined ? {} : { 'X-Recreatio-Seat': c.seat }),
   ...(c.join === undefined ? {} : { 'X-Cogita-Join': c.join }),
-  ...(c.participant === undefined ? {} : { 'X-Cogita-Participant': c.participant })
+  ...(c.participant === undefined ? {} : { 'X-Cogita-Participant': c.participant }),
+  ...(c.entrant === undefined ? {} : { 'X-Cogita-Entrant': c.entrant })
 });
 
 /* -- Schlüssel ------------------------------------------------------------------------- */
@@ -334,7 +339,7 @@ export function ticketFromAddress(hash: string): Ticket | null {
   return ticket;
 }
 
-function keepTicket(ticket: Ticket): void {
+export function keepTicket(ticket: Ticket): void {
   try {
     const all = JSON.parse(sessionStorage.getItem(TICKETS) ?? '{}') as Record<string, unknown>;
     all[ticket.sessionId] = { join: ticket.join, key: ticket.key === null ? null : toBase64Url(ticket.key), epoch: ticket.epoch };
@@ -386,6 +391,8 @@ export interface Listen {
   readonly onError?: (message: string) => void;
   /** 2026-11-25 (LiveRoom) — nach jedem Abruf: der Raum, und wie weit die Uhr dieses Geräts von der des Dienstes abweicht. */
   readonly onPulse?: (pulse: Pulse | null, offset: number) => void;
+  /** 2026-12-02 (Zawody) — nach jedem Abruf: ob alles da ist (der Dienst gibt höchstens 2000 je Abruf; ist die Seite voll, kommt gleich die nächste). */
+  readonly onCaughtUp?: (caughtUp: boolean) => void;
 }
 
 /**
@@ -426,6 +433,10 @@ export function connect(sessionId: string, cred: Credentials, listen: Listen, af
       const asked = Date.now();
       const done = await loadEvents(sessionId, last, cred);
       deliver(done.events);
+      /* Eine volle Seite: gleich weiter, bis alles da ist (ein langer Strom nach dem Neuladen). */
+      const full = done.events.length >= 2000;
+      if (full) again = true;
+      listen.onCaughtUp?.(!full);
       listen.onState?.(done.session);
       /* Ein Dienst ohne Raum (noch nicht ausgerollt) schickt keinen — dann zählt nur, dass der Abruf gelang. */
       listen.onPulse?.(done.pulse ?? null, done.pulse === undefined ? 0 : done.pulse.now - Math.round((asked + Date.now()) / 2));

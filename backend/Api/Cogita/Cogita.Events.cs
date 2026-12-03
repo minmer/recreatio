@@ -37,7 +37,8 @@ public static partial class Cogita
         /* 2026-11-25 — im Raum (LiveRoom.cs): die Prüfung gilt 20 s, jeder Abruf ist ein Herzschlag. */
         var presence = await LiveRoom.PresenceAsync(ctx, db, connection, id, CredentialsOf(ctx));
         if (presence is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiej sesji nie ma."); return; }
-        if (presence.Session.State is "running" or "paused" or "lobby") LiveRoom.Mark(id, presence, LiveRoom.ParticipantOf(ctx));
+        /* 2026-12-02 — in Zawody zählt die Kennung aus dem Geheimnis des Geräts (niemand meldet sich als ein anderer an). */
+        if (presence.Session.State is "running" or "paused" or "lobby") LiveRoom.Mark(id, presence, EntrantOf(ctx) ?? LiveRoom.ParticipantOf(ctx));
 
         var participant = string.Join(", ", ParticipantKinds.Select(k => $"N'{k}'"));
         await using var cmd = new SqlCommand($"""
@@ -206,6 +207,13 @@ public static partial class Cogita
             Guid? role = Guid.TryParse(e.AuthorRoleId, out var r) && presence.Roles.Contains(r) ? r : null;
             Guid? person = Guid.TryParse(e.AuthorPersonId, out var p) && presence.Roles.Contains(p) ? p : null;
             parsed.Add((eventId, kind, role, person, presence.SeatId, e.Epoch, sealedBytes, plain));
+        }
+
+        /* 2026-12-02 (0146) — Zawody: wer antwortet, ist der, den sein Gerät nennt; höchstens 30 (Cogita.Contest.cs). */
+        if (presence.Session.Kind == "contest" && await ContestGateAsync(ctx, connection, presence, parsed) is { } refused)
+        {
+            await Fail(ctx, refused.Status, refused.Message);
+            return;
         }
 
         List<EventRow> rows;

@@ -241,7 +241,8 @@
       "game": "Geländespiel",
       "shared": "Offener Link",
       "lesson": "Unterrichtsstunde",
-      "task": "Aufgabe"
+      "task": "Aufgabe",
+      "contest": "Wettbewerb"
     },
     "connectFailed": "Verbindung zur Sitzung nicht möglich."
   },

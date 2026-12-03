@@ -411,7 +411,8 @@
     "classes": "Classes",
     "explore": "Overview",
     "world": "World map",
-    "graphics": "Graphics"
+    "graphics": "Graphics",
+    "contests": "Competitions"
   },
   "home": {
     "oldEntries": "Old entries ({count})",
@@ -473,7 +474,10 @@
     "readMore": "Read more",
     "readText": "Read the text",
     "hideText": "Hide the text",
-    "items": { "one": "{count} item", "other": "{count} items" }
+    "items": {
+      "one": "{count} item",
+      "other": "{count} items"
+    }
   },
   "cards": {
     "noCard": "The template has no “Card” step.",

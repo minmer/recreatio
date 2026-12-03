@@ -5,6 +5,7 @@
  * (☰), Vollbild und Seite. WAS sie in einer Lage zeigt und was ein Klick dort tut, sagt ein MODUS — je Lage eine Datei in `modes/`:
  *
  * <code>
+ *   contestPickMode   (2026-12-02) Türme für Zawody wählen (gewählte leuchten, die anderen grau)
  *   classSelectMode   die Lehrerin wählt, was eine Klasse sieht (alles anklickbar, Ausgeblendetes grau)
  *   tourMode          der Rundgang über die Karte (erfundener Stand, ein eigenes Bild, Klicks nur auf das Gezeigte)
  *   followViewMode    Schüler / Leinwand folgen (Kamera von aussen, nichts bedienbar)
@@ -25,8 +26,8 @@
  *     der Karte, `onMap` auf ihr): alle, in der Reihenfolge der Liste.</item>
  *   <item>Unterdrücken (`suppress`): ODER über alle aktiven Modi (Rundgang, Einladung, Seitenfeld, Abspielen, Überfahren, Vollbild).</item>
  *   <item>Kamera: `follow` vom ersten Modus, der sie vorgibt (dann ist sie gesteuert); `onCamera` aller Modi, die sie senden.</item>
- *   <item>Menü: die Einträge, die einen Modus BEGINNEN (`classes`, `live`), kommen von allen Modi — sperrt ein Modus das Menü
- *     (`menuLocked`), nur von ihm (`live` vom ersten, der es setzt). Der Teil der Klasse (`classBody`, `teaching`) bleibt immer.</item>
+ *   <item>Menü: die Einträge, die einen Modus BEGINNEN (`classes`, `live`, `contest`), kommen von allen Modi — sperrt ein Modus das
+ *     Menü (`menuLocked`), nur von ihm (`live` und `contest` vom ersten, der es setzt). Der Teil der Klasse (`classBody`, `teaching`) bleibt immer.</item>
  * </list>
  *
  * Eine neue Lage der Karte (etwa die Planung einer Stunde) ist ein neuer Modus — eine Datei, keine Änderung an der Karte.
@@ -93,6 +94,8 @@ interface MapMenuPart {
   readonly classes?: readonly MapMenuPick[];
   /** „Prowadź klasę na żywo": an/aus und die Klassen. */
   readonly live?: { readonly on: boolean; readonly onStop: () => void; readonly classes: readonly MapMenuPick[] } | null;
+  /** 2026-12-02 — „Zawody…": Zawody über Türme dieser Karte anlegen (`contest/ContestSetup.tsx`). */
+  readonly contest?: MapMenuPick | null;
   /** Der Teil der Klasse (Prowadzę / Uczę się). */
   readonly classBody?: ReactNode;
   readonly teaching?: boolean;
@@ -204,6 +207,7 @@ export function composeModes(list: readonly (MapMode | null | undefined)[]): Com
   const lockers = modes.filter((m) => m.menuLocked === true);
   const starters = lockers.length > 0 ? lockers : modes;
   const liveFrom = starters.find((m) => has(m.menu, 'live'));
+  const contestFrom = starters.find((m) => has(m.menu, 'contest'));
   const bodyFrom = modes.find((m) => m.menu?.classBody !== undefined);
   const followFrom = modes.find((m) => has(m.camera, 'follow'));
   const senders = modes.map((m) => m.camera?.onCamera).filter((f): f is (cam: SharedCam) => void => f !== undefined);
@@ -233,6 +237,7 @@ export function composeModes(list: readonly (MapMode | null | undefined)[]): Com
     menu: {
       classes: starters.flatMap((m) => m.menu?.classes ?? []),
       live: liveFrom?.menu?.live ?? null,
+      contest: contestFrom?.menu?.contest ?? null,
       ...(bodyFrom === undefined ? {} : { classBody: bodyFrom.menu?.classBody }),
       teaching: modes.some((m) => m.menu?.teaching === true)
     },
