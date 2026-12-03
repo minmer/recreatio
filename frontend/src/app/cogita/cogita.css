@@ -286,6 +286,8 @@
   box-sizing: border-box;
 }
 .cg-prompt { font-size: var(--wk-text-lg); line-height: 1.45; }
+/* 2026-12-03 — eine Frage mit Zeilenwenden (des Autors): linksbündig als Block; ein Wzór für sich bleibt mittig (tex.css). */
+.cg-prompt.is-lines { text-align: left; }
 /* 2026-10-18 — die Karte mittig: Frage, Antwort, Urteil und „Dalej" in der Mitte; die Wahlmöglichkeiten in einer mittigen Spalte. */
 .cg-face { justify-self: center; text-align: center; }
 /* 2026-11-12 — die zwei Teile einer Karte zählen sonst nicht (im Vollbild der Weltkarte: zwei Spalten, worldmap.css). */

@@ -542,8 +542,11 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
       const rule = readRule(d.rule, GAP_RULE);
       /* Der Fingerabdruck wie bisher (Text ohne LaTeX) — eine Lücke mit Wzór im Text behält ihre Geschichte. */
       const plain = plainOf(raw.replace(GAP, '…'));
-      const shown = plainOf(raw.replace(GAP, '…'), 'keep');
-      if (shown !== plain) print = { f: 'gap', a: accepted.map((a) => a.toLowerCase()).sort(), s: plain };
+      const flatShown = plainOf(raw.replace(GAP, '…'), 'keep');
+      /* 2026-12-03 — gezeigt mit seinen Zeilen; der Fingerabdruck bleibt der der einen Zeile (die Geschichte bleibt). */
+      const shown = plainOf(raw.replace(GAP, '…'), 'keep', true);
+      if (flatShown !== plain) print = { f: 'gap', a: accepted.map((a) => a.toLowerCase()).sort(), s: plain };
+      else if (shown !== flatShown) print = { f: 'gap', a: accepted.map((a) => a.toLowerCase()).sort(), s: flatShown };
       /*
        * 2026-11-01 — MEHRERE LÜCKEN (oder Lücken zum Wählen, `choices`): jede Lücke an ihrer Stelle im Text, jede für
        * sich geprüft — getippt oder gewählt. Mit eigenen „answers" bleibt es eine Antwort für alles (wie bisher).
@@ -552,7 +555,7 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
       const words = raw.split(GAP);
       if (answers.length === 0 && gaps.length > 0 && (gaps.length >= 2 || choices.some((c) => c.length > 0)) && words.length === gaps.length * 2 + 1) {
         const slots: GapSlot[] = gaps.map((word, i) => (choices[i] !== undefined && choices[i]!.length > 0 ? { accepted: [word], choices: choices[i]! } : { accepted: [word] }));
-        const pieces = words.filter((_w, i) => i % 2 === 0).map(gapPiece);
+        const pieces = words.filter((_w, i) => i % 2 === 0).map((w) => gapPiece(w, true));
         answer = { form, shown, accepted, rule, pieces, gaps: slots };
         /* Ohne Wahl bleibt der Fingerabdruck der alte (dieselben Wörter, derselbe Text) — mit Wahl gehören die Möglichkeiten dazu. */
         if (choices.some((c) => c.length > 0)) print = { f: 'gap', a: accepted.map((a) => a.toLowerCase()).sort(), s: plain, g: slots.map((g) => g.choices ?? []) };
@@ -637,12 +640,18 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
   if (answer === null) return null;
   /* 2026-11-01 — eine Frage mit Wzór behält ihn (`$…$`, gesetzt von KaTeX); ohne Wzór eine Zeile wie bisher. */
   const rawPrompt = str(d.prompt);
-  const prompt = hasTex(rawPrompt) ? plainOf(rawPrompt, 'keep') : plainOf(rawPrompt);
+  /*
+   * 2026-12-03 (Eigentümer: „eine Zeilenwende in der Frage geht verloren") — die Zeilen bleiben: eine Zeilenwende „\n" ist eine,
+   * eine Leerzeile ein neuer Absatz (gezeichnet von `Markup`). Die Fakten bauen weiter auf der Frage in EINER Zeile — sonst
+   * verlöre eine Frage mit Zeilenwende ihre Geschichte.
+   */
+  const prompt = hasTex(rawPrompt) ? plainOf(rawPrompt, 'keep', true) : plainOf(rawPrompt, 'plain', true);
+  const flatPrompt = hasTex(rawPrompt) ? plainOf(rawPrompt, 'keep') : plainOf(rawPrompt);
   /* 2026-10-27 — was die Frage prüft („O czym"): ihre Kenntnis zählt dort mit, und sie wartet auf das, was dort zuerst zu können ist. */
   const about = refIds(d.about).filter((id) => id !== entity.id);
   /* 2026-11-01 — jedes Paar einer Liste ist ein Fakt: die Karte der ganzen Liste fragt sie alle. */
   /* 2026-11-01 — DIE TEILE DER FRAGE als Fakten (`partFacts`): Paare, Sätze, Lücken, ein benannter Fakt. */
-  const facts = partFacts(entity.id, d, answer, prompt);
+  const facts = partFacts(entity.id, d, answer, flatPrompt);
   const hints = hintsOf(d);
   const explanation = str(d.explanation).trim();
   /* 2026-11-03 — die Werte, wie die Antwort sie mitnimmt: Zahlen, Texte, Einträge als `@kennung`, kurze Listen. */

@@ -140,7 +140,7 @@ export function GapAnswer({ pieces, gaps, locked, autoFocus = true, given, marks
 
   return (
     <div ref={root} className={`cg-answer cg-gaps${checked ? ' is-checked' : ''}`} data-gaps={gaps.length}>
-      <div className="cg-prompt cg-gap-text">
+      <div className={`cg-prompt cg-gap-text${pieces.some((p) => p.includes('\n')) ? ' is-lines' : ''}`}>
         {pieces.map((piece, i) => {
           const slot = gaps[i];
           const m = checked ? marks?.[i] ?? false : null;
@@ -149,7 +149,7 @@ export function GapAnswer({ pieces, gaps, locked, autoFocus = true, given, marks
           const choices = options[i];
           return (
             <span key={i}>
-              {piece !== '' && <TexText text={piece} />}
+              {piece !== '' && <TexText text={piece} lines />}
               {slot !== undefined && (
                 <span className="cg-gap" data-gap={i + 1} data-gap-state={m === null ? '' : m ? 'right' : 'wrong'}>
                   {choices != null

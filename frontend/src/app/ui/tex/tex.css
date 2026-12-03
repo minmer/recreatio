@@ -2,6 +2,8 @@
 
 .tex.is-display { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: var(--wk-space-1) 0; text-align: center; }
 .tex.is-display > .katex-display { margin: 0; }
+/* 2026-12-03 — eine Leerzeile in einem Text mit Zeilen (`TexText lines`): ein neuer Absatz, als kleiner Abstand. */
+.tex-par { display: block; height: 0.5em; }
 .tex.is-display > .katex-display > .katex { padding: 0 var(--wk-space-1); }
 
 /*

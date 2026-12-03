@@ -344,7 +344,7 @@ export function OrderAnswer({ start, correct, locked, given, onOrder, action, pr
               onKeyDown={(e) => onKey(e, at, p.id)}>
               {!locked && <span className="cg-order-grip" aria-hidden>⋮⋮</span>}
               <span className="cg-order-n" aria-hidden>{at + 1}.</span>
-              <span className="cg-order-text"><TexText text={p.text} /></span>
+              <span className="cg-order-text"><TexText text={p.text} lines /></span>
               {m !== null && (
                 <span className="cg-order-mark" aria-hidden>
                   {m.mark.right ? '✓' : '✗'}

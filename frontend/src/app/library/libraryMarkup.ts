@@ -531,14 +531,18 @@ export function mapRefTokens(source: string, map: (token: string) => string): st
  */
 export type TexMode = 'plain' | 'keep' | 'inline';
 
-/** Der Text ohne Zeichen — für Auszüge und die Suche. `headings: false` — nur, was man liest (für den Anfang eines Textes). */
-export function plainText(source: string, headings = true, tex: TexMode = 'plain'): string {
+/**
+ * Der Text ohne Zeichen — für Auszüge und die Suche. `headings: false` — nur, was man liest (für den Anfang eines Textes).
+ * 2026-12-03 — `lines`: die Zeilen bleiben (eine Zeilenwende als „\n", ein neuer Absatz als Leerzeile) — für einen Text, der danach
+ * wieder als Zapis gezeichnet wird (die Frage einer Karte, `plainOf(…, lines)`).
+ */
+export function plainText(source: string, headings = true, tex: TexMode = 'plain', lines = false): string {
   const parts: string[] = [];
   const mathOf = (one: { readonly tex: string; readonly display: boolean }): string =>
     tex === 'plain' ? texPlain(one.tex) : one.display && tex === 'keep' ? `$$${one.tex}$$` : `$${one.tex.replace(/\s+/g, ' ').trim()}$`;
   const textOf = (v: string): string => (tex === 'plain' ? v : v.replace(/\$/g, '\\$'));
   const inline = (list: readonly Inline[]): string => list.map((one) =>
-    one.t === 'text' ? textOf(one.v) : one.t === 'br' ? ' ' : one.t === 'cite' || one.t === 'note' ? '' : one.t === 'math' ? mathOf(one) : inline(one.c)).join('');
+    one.t === 'text' ? textOf(one.v) : one.t === 'br' ? (lines ? '\n' : ' ') : one.t === 'cite' || one.t === 'note' ? '' : one.t === 'math' ? mathOf(one) : inline(one.c)).join('');
   const blocks = (list: readonly Block[]) => {
     for (const b of list) {
       if (b.t === 'p' || (b.t === 'h' && headings)) parts.push(inline(b.c));
@@ -551,7 +555,7 @@ export function plainText(source: string, headings = true, tex: TexMode = 'plain
     }
   };
   blocks(parseMarkup(source));
-  return parts.join('\n').replace(/[ \t]+/g, ' ').replace(/ +([.,;:!?])/g, '$1').trim();
+  return parts.join(lines ? '\n\n' : '\n').replace(/[ \t]+/g, ' ').replace(/ +([.,;:!?])/g, '$1').trim();
 }
 
 /** Der Anfang eines Textes, bis zu `length` Zeichen, an einer Wortgrenze. */

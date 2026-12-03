@@ -323,7 +323,7 @@ export function BuildAnswer({ card, locked, autoFocus = true, given, outcome, on
               onPointerDown={(e) => onPointerDown(e, x.id)} onPointerMove={onPointerMove}
               onPointerUp={(e) => onPointerUp(e)} onPointerCancel={(e) => onPointerUp(e, true)}
               onKeyDown={(e) => onKey(e, at, x.id)}>
-              <TexText text={x.text} />
+              <TexText text={x.text} lines />
               {m !== null && <span className="cg-tile-mark" aria-hidden>{m ? '✓' : '✗'}</span>}
             </li>
           );
@@ -335,7 +335,7 @@ export function BuildAnswer({ card, locked, autoFocus = true, given, outcome, on
           {bank.map((x) => (
             <button key={x.id} type="button" className={`cg-tile${used.has(x.id) ? ' is-used' : ''}`} disabled={locked || used.has(x.id)} data-bank-text={x.text}
               aria-label={t('cogitaLearnRun.build.add', { text: x.text })} onClick={() => add(x)}>
-              <TexText text={x.text} />
+              <TexText text={x.text} lines />
             </button>
           ))}
         </div>

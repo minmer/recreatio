@@ -18,7 +18,7 @@ import { contestOrder, type AnswerIn } from './contestModel';
 export const secondsLeft = (at: number | null, now: number): number | null => (at === null ? null : Math.max(0, Math.ceil((at - now) / 1000)));
 
 export function PromptText({ card }: { card: Card }) {
-  return <TexText text={card.prompt.map((p) => p.text).join(' ')} />;
+  return <TexText text={card.prompt.map((p) => p.text).join(' ')} lines />;
 }
 
 /** Felder zum Antippen: eine Wahl, mehrere, wahr/falsch. Andere Formen: das gewöhnliche Eingabefeld. */
@@ -28,7 +28,7 @@ function OptionText({ card, i }: { card: Card; i: number }) {
   const t = useT();
   const a = card.answer;
   if (a.form === 'truefalse') return <>{i === 0 ? t('contest.true') : t('contest.false')}</>;
-  return <TexText text={a.form === 'one' || a.form === 'many' ? a.options[i] ?? '' : ''} />;
+  return <TexText text={a.form === 'one' || a.form === 'many' ? a.options[i] ?? '' : ''} lines />;
 }
 
 const isRight = (card: Card, i: number): boolean => {

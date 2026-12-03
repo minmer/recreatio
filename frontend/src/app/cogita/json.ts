@@ -1847,6 +1847,7 @@ ${t('cogitaDataFormat.question.body.s05Ref')}
 ${t('cogitaDataFormat.question.body.s06Ref')}
 ${t('cogitaDataFormat.question.body.s07Gap')}
 ${t('cogitaDataFormat.question.body.s08')}
+${t('cogitaDataFormat.question.body.s08Lines')}
 ${t('cogitaDataFormat.question.body.s09Hints')}
 ${t('cogitaDataFormat.question.body.s10Explanation')}
 ${t('cogitaDataFormat.question.body.s11Feedback')}

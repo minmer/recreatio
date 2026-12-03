@@ -323,13 +323,30 @@ function FnRef({ n, prefix }: { n: number; prefix: string }) {
 const gluedInlines = (list: readonly Inline[]) =>
   glue(list, (x) => x.t === 'math' && !x.display, (x) => (x.t === 'text' ? x.v : null), (_x, v): Inline => ({ t: 'text', v }));
 
+/**
+ * 2026-12-03 — eine Zeilenwende direkt an einem Wzór für sich (`$$…$$`, er steht ohnehin in eigener Zeile) zählt nicht: sonst stünde
+ * nach ihm eine leere Zeile. Leerraum dazwischen zählt nicht mit.
+ */
+const besideDisplay = (list: readonly { readonly item: Inline }[], at: number): boolean => {
+  const near = (step: number): boolean => {
+    for (let i = at + step; i >= 0 && i < list.length; i += step) {
+      const x = list[i]!.item;
+      if (x.t === 'text' && x.v.trim() === '') continue;
+      return x.t === 'math' && x.display;
+    }
+    return false;
+  };
+  return near(-1) || near(1);
+};
+
 export function Inlines({ list, notes, prefix = '', look }: { list: readonly Inline[]; notes: Notes | null; prefix?: string; look?: Lookup }) {
+  const glued = gluedInlines(list);
   return (
     <>
-      {gluedInlines(list).map(({ item: one, punct }, i) => {
+      {glued.map(({ item: one, punct }, i) => {
         switch (one.t) {
           case 'text': return <Fragment key={i}>{one.v}</Fragment>;
-          case 'br': return <br key={i} />;
+          case 'br': return besideDisplay(glued, i) ? null : <br key={i} />;
           /* 2026-11-01 — ein Wzór (KaTeX, erst geladen, wenn einer zu sehen ist). */
           case 'math': return <Glue key={i} punct={punct}><Tex tex={one.tex} display={one.display} /></Glue>;
           case 'b': return <strong key={i}><Inlines list={one.c} notes={notes} prefix={prefix} look={look} /></strong>;

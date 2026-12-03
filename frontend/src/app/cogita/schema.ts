@@ -925,11 +925,20 @@ export function patternKeys(pattern: string): string[] {
  * „Księgi Samuela", Verweise und Fussnoten fallen weg. 2026-10-22 — derselbe
  * Leser wie in der Bibliothek (`plainText`), in einer Zeile.
  */
-export function plainOf(markup: string, tex: TexMode = 'plain'): string {
+export function plainOf(markup: string, tex: TexMode = 'plain', lines = false): string {
+  /* 2026-12-03 — `lines`: die Zeilen bleiben (`keepLines`); sonst eine Zeile wie immer. */
+  const flat = (s: string): string => (lines ? keepLines(s) : s.replace(/\s+/g, ' ').trim());
   /* 2026-11-01 — mit `tex`: Wzory bleiben `$…$` (gesetzt von `TexText`), ein Dollar im Text wird `\$`. */
-  if (!/[[*_#>^`\\]/.test(markup) && (tex === 'plain' || !markup.includes('$'))) return markup.replace(/\s+/g, ' ').trim();
-  return plainText(markup.replace(/!\[@[^\]]+\]/g, ''), true, tex).replace(/\s+/g, ' ').replace(/ +([.,;:!?])/g, '$1').trim();
+  if (!/[[*_#>^`\\]/.test(markup) && (tex === 'plain' || !markup.includes('$'))) return flat(markup);
+  return flat(plainText(markup.replace(/!\[@[^\]]+\]/g, ''), true, tex, lines)).replace(/ +([.,;:!?])/g, '$1').trim();
 }
+
+/**
+ * 2026-12-03 (Eigentümer: „eine Zeilenwende in einer Frage soll eine Zeilenwende sein") — LEERRAUM WIE IMMER ZUSAMMEN, ABER JE
+ * ZEILE: in einer Zeile wird jeder Leerraum ein Leerzeichen, die Zeilen bleiben, mehr als eine Leerzeile wird eine (ein Absatz).
+ */
+export const keepLines = (s: string): string =>
+  s.replace(/\r\n?/g, '\n').split('\n').map((line) => line.replace(/[^\S\n]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 
 /** Ein Wert in Worten, wie er in Listen, Etiketten und Karten steht. `whole` (2026-10-26): eine Aussage ungekürzt. */
 export function valueText(field: FieldDef, value: FieldValue | null, look: Lookup, depth = 0, whole = false, tex = false): string {

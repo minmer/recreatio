@@ -110,10 +110,38 @@ export function glue<T>(list: readonly T[], math: (x: T) => boolean, text: (x: T
 export const Glue = ({ punct, children }: { punct: string; children: ReactNode }) =>
   punct === '' ? <>{children}</> : <span className="tex-glue">{children}{punct}</span>;
 
-/** Ein Text, dessen Wzory gesetzt werden; der Rest bleibt Text. */
-export function TexText({ text }: { text: string }) {
+/**
+ * 2026-12-03 — DIE ZEILEN EINES TEXTES (`lines`): „\n" eine Zeilenwende, eine Leerzeile ein Absatz (ein kleiner Abstand). Am
+ * Rand eines Wzór für sich (`$$…$$`, er steht ohnehin in eigener Zeile) fällt die Zeilenwende weg — sonst stünde eine leere Zeile da.
+ */
+function TextLines({ v, afterDisplay, beforeDisplay }: { v: string; afterDisplay: boolean; beforeDisplay: boolean }) {
+  let s = v;
+  if (afterDisplay) s = s.replace(/^\s*\n[^\S\n]*/, '');
+  if (beforeDisplay) s = s.replace(/[^\S\n]*\n\s*$/, '');
+  if (!s.includes('\n')) return <>{s}</>;
+  const paragraphs = s.split(/[^\S\n]*\n[^\S\n]*\n\s*/);
+  return (
+    <>
+      {paragraphs.map((para, i) => (
+        <Fragment key={i}>
+          {i > 0 && <span className="tex-par" aria-hidden="true" />}
+          {para.split(/[^\S\n]*\n[^\S\n]*/).map((line, j) => <Fragment key={j}>{j > 0 && <br />}{line}</Fragment>)}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+/**
+ * Ein Text, dessen Wzory gesetzt werden; der Rest bleibt Text. `lines` (2026-12-03, die Felder einer Frage): Zeilenwenden bleiben
+ * (`TextLines`) — ohne `lines` fliesst der Text wie bisher in einer Zeile.
+ */
+export function TexText({ text, lines = false }: { text: string; lines?: boolean }) {
   const parts = glue(texPieces(text), (p) => p.t === 'math' && !p.display, (p) => (p.t === 'text' ? p.v : null), (p, v) => ({ ...p, v }) as TexPiece);
-  return <>{parts.map(({ item: p, punct }, i) => (p.t === 'text' ? <Fragment key={i}>{p.v}</Fragment> : <Glue key={i} punct={punct}><Tex tex={p.tex} display={p.display} /></Glue>))}</>;
+  const display = (at: number): boolean => { const x = parts[at]?.item; return x !== undefined && x.t === 'math' && x.display; };
+  return <>{parts.map(({ item: p, punct }, i) => (p.t === 'text'
+    ? <Fragment key={i}>{lines ? <TextLines v={p.v} afterDisplay={display(i - 1)} beforeDisplay={display(i + 1)} /> : p.v}</Fragment>
+    : <Glue key={i} punct={punct}><Tex tex={p.tex} display={p.display} /></Glue>))}</>;
 }
 
 /* -- Auswählen, kopieren ---------------------------------------------------------------------------- */

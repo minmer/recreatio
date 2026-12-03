@@ -374,17 +374,19 @@ interface GapText {
 }
 const GAP_MARK = /\[\[([^\]|]+)\]\]/;
 /** Ein Stück Zapis zwischen Lücken als Text (Wzory bleiben), mit seinen Rändern — ein Leerzeichen am Rand bleibt (sonst klebt das Wort an der Lücke). */
-export const gapPiece = (raw: string): string => {
-  const inner = plainOf(raw, 'keep');
-  if (inner === '') return /\s/.test(raw) ? ' ' : '';
-  return `${/^\s/.test(raw) ? ' ' : ''}${inner}${/\s$/.test(raw) ? ' ' : ''}`;
+export const gapPiece = (raw: string, lines = false): string => {
+  const inner = plainOf(raw, 'keep', lines);
+  /* 2026-12-03 — `lines`: eine Zeilenwende am Rand bleibt eine (die Frage einer Karte); sonst ein Leerzeichen. */
+  const edge = (ws: string | undefined): string => (ws === undefined ? '' : lines && ws.includes('\n') ? (/\n[^\S\n]*\n/.test(ws) ? '\n\n' : '\n') : ' ');
+  if (inner === '') return edge(/^\s+/.exec(raw)?.[0]);
+  return `${edge(/^\s+/.exec(raw)?.[0])}${inner}${edge(/\s+$/.exec(raw)?.[0])}`;
 };
 function gapTextOf(raw: string): Omit<GapText, 'hide'> | null {
   const parts = raw.split(new RegExp(GAP_MARK.source, 'g'));
   if (parts.length < 3) return null;
   const words = parts.filter((_p, i) => i % 2 === 1).map((w) => plainOf(w, 'keep').trim());
   if (words.some((w) => w === '')) return null;
-  const pieces = parts.filter((_p, i) => i % 2 === 0).map(gapPiece);
+  const pieces = parts.filter((_p, i) => i % 2 === 0).map((p) => gapPiece(p));
   const full = pieces.map((p, i) => p + (words[i] ?? '')).join('').replace(/\s+/g, ' ').trim();
   return { pieces, words, full };
 }
