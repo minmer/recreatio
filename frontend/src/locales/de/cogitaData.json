@@ -800,6 +800,12 @@
     "readOnly": "In dieser Wissensbasis darfst du nur lesen.",
     "oneFlow": "Ein Ablauf mit seinem Inhalt",
     "flowFile": "ablauf-{name}.json",
+    "feedbackTitle": "Rückmeldungen als Datei",
+    "feedbackNone": "Diese Basis hat noch keine Rückmeldungen.",
+    "feedbackCounts": "Offen: {open} · erledigt: {done}",
+    "feedbackWithDone": "Erledigte Rückmeldungen mitnehmen",
+    "feedbackCopy": "JSON kopieren",
+    "feedbackFile": "rueckmeldungen-{name}.json",
     "aiTitle": "Aus einem Text vorbereiten — in deinem eigenen KI-Chat",
     "aiHint": "Die Anwendung schickt nichts an eine KI. Kopiere den Auftrag in deinen eigenen Chat und füge die Antwort (JSON) oben unter „Import“ ein — du siehst, was entsteht, bevor etwas gespeichert wird.",
     "what": {

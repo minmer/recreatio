@@ -60,6 +60,13 @@ try {
   assert.equal(ai[2].target.template, '@osoba-rok'); assert.equal(ai[2].target.templateName, 'Osoba → rok');
   assert.ok(ai.every((x) => typeof x.means === 'string' && !('by' in x) && !('account' in x)));
   ok('for the AI: lasting names, the category in words, open before done (newest first), no person');
+
+  const file = FB.feedbackExport(lib, 'Bosko', named, false, '2026-12-03T10:00:00Z');
+  assert.equal(file.format, FB.FEEDBACK_FORMAT); assert.equal(file.base, 'Bosko'); assert.equal(file.exportedAt, '2026-12-03T10:00:00Z');
+  assert.deepEqual(file.feedback.map((x) => x.id), ['f3', 'f1']);
+  assert.ok(String(file.howToResolve).includes('"state": "done"'));
+  assert.deepEqual(FB.feedbackExport(lib, 'Bosko', named, true).feedback.map((x) => x.id), ['f3', 'f1', 'f2']);
+  ok('as a file (private worlds): the same rows as get_feedback, open only unless done is asked for, with how to resolve them');
   console.log(`\n${passed} passed, 0 failed`);
 } catch (e) {
   console.error('FAIL', e);

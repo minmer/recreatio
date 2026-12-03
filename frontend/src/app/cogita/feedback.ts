@@ -133,3 +133,21 @@ export function feedbackForAi(lib: CogitaLibrary, named: (id: string) => string)
   }));
 }
 
+export const FEEDBACK_FORMAT = 'recreatio.cogita.feedback';
+
+/** Wie die KI eine Rückmeldung erledigt (englisch, fest — wie `FEEDBACK_MEANS`: eine Anleitung, die eine KI liest). */
+const FEEDBACK_HOW_TO_RESOLVE =
+  'Improve the knowledge base according to the open feedback. Targets use the lasting names (@…) of the course JSON. ' +
+  'In the course file you return ("format": "recreatio.cogita.course"), add "feedback": [{"id": "<feedback id>", "state": "done", "note": "what was changed"}] ' +
+  'for every feedback you resolved; the owner confirms it with the import.';
+
+/**
+ * 2026-12-03 (Eigentümer: „Kommentare einer privaten Welt exportieren") — DIE RÜCKMELDUNGEN ALS DATEI, für eine Baza ohne
+ * Dostęp dla AI: dieselben Zeilen wie `get_feedback` (`feedbackForAi`), mit der Anleitung, wie ein Import sie erledigt
+ * (`feedbackImport.ts`). `withDone`: auch die erledigten. Nie im JSON des Kurses.
+ */
+export function feedbackExport(lib: CogitaLibrary, name: string, named: (id: string) => string, withDone: boolean, now: string = new Date().toISOString()): Record<string, unknown> {
+  const rows = feedbackForAi(lib, named).filter((f) => withDone || f.state === 'open');
+  return { format: FEEDBACK_FORMAT, version: 1, base: name, exportedAt: now, howToResolve: FEEDBACK_HOW_TO_RESOLVE, feedback: rows };
+}
+

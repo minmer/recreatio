@@ -1496,10 +1496,13 @@ span.cg-wy-twist { cursor: auto; min-height: 0; margin: 0; }
 .cg-fb-btn.has-notes { color: var(--wk-accent); border-color: var(--wk-accent); }
 .cg-fb-n { position: absolute; top: -0.35rem; right: -0.35rem; min-width: 1rem; height: 1rem; padding: 0 0.2rem; border-radius: var(--wk-radius-pill); background: var(--wk-accent); color: var(--wk-on-accent, #fff); font-size: var(--wk-text-xs); line-height: 1rem; text-align: center; }
 .cg-fb-box {
-  position: absolute;
-  top: calc(100% + 0.4rem);
-  right: 0;
-  z-index: 5;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--wk-z-pop);
+  max-height: calc(100dvh - 1rem);
+  overflow-y: auto;
+  box-sizing: border-box;
   display: grid;
   gap: var(--wk-space-2);
   width: min(24rem, calc(100vw - 2rem));

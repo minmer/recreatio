@@ -5,12 +5,56 @@
  * von der KI über MCP (`get_feedback`, `feedback.ts`).
  */
 
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 
 import { useT } from '../core/i18n';
 import { FEEDBACK_KINDS, FEEDBACK_LABEL, FEEDBACK_TEXT_MAX, feedbackData, feedbackOf, sameTarget, type FeedbackKind, type FeedbackTarget } from './feedback';
 import type { CogitaLibrary } from './store';
 import { CogitaContext } from './ui';
+
+/**
+ * 2026-12-03 — das Fenster steht am Rand des Dokuments (nicht mehr in der Karte: dort lag es unter der nächsten Tafel), fest am
+ * Zeichen: darunter, sonst darüber, nie ausserhalb des Bildschirms; folgt beim Rollen. Esc und ein Klick daneben schliessen.
+ */
+type Held = RefObject<HTMLElement | null>;
+
+function usePinned(open: boolean, anchor: Held, box: Held, close: () => void): void {
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const a = anchor.current, b = box.current;
+      if (a === null || b === null) return;
+      const r = a.getBoundingClientRect();
+      const gap = 6, edge = 8;
+      const w = b.offsetWidth, h = b.offsetHeight;
+      const left = Math.max(edge, Math.min(r.right - w, window.innerWidth - w - edge));
+      const below = r.bottom + gap;
+      const above = r.top - gap - h;
+      const top = below + h <= window.innerHeight - edge || above < edge ? Math.max(edge, Math.min(below, window.innerHeight - h - edge)) : above;
+      b.style.left = `${left}px`;
+      b.style.top = `${top}px`;
+    };
+    place();
+    const watch = new ResizeObserver(place);
+    if (box.current !== null) watch.observe(box.current);
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => { watch.disconnect(); window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place); };
+  }, [open, anchor, box]);
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    const down = (e: PointerEvent) => {
+      const at = e.target as Node;
+      if (anchor.current?.contains(at) || box.current?.contains(at)) return;
+      close();
+    };
+    document.addEventListener('keydown', key);
+    document.addEventListener('pointerdown', down, true);
+    return () => { document.removeEventListener('keydown', key); document.removeEventListener('pointerdown', down, true); };
+  }, [open, anchor, box, close]);
+}
 
 export function FeedbackButton({ lib: given, target }: { lib: CogitaLibrary | null | undefined; target: FeedbackTarget }) {
   const t = useT();
@@ -24,6 +68,9 @@ export function FeedbackButton({ lib: given, target }: { lib: CogitaLibrary | nu
   const [sent, setSent] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const button = useRef<HTMLButtonElement | null>(null);
+  const box = useRef<HTMLDivElement | null>(null);
+  usePinned(open, button, box, () => setOpen(false));
   const here = useMemo(() => (lib === null ? [] : feedbackOf(lib).filter((f) => sameTarget(f.target, target))), [lib, target, tick, open]);
   if (lib === null) return null;
   const openCount = here.filter((f) => f.state === 'open').length;
@@ -48,13 +95,13 @@ export function FeedbackButton({ lib: given, target }: { lib: CogitaLibrary | nu
   const remove = async (id: string) => { await lib.remove(id).catch(() => undefined); setTick((n) => n + 1); };
   return (
     <span className={`cg-fb${open ? ' is-open' : ''}`} data-feedback={target.card ?? target.entity ?? ''}>
-      <button type="button" className={`cg-fb-btn${openCount > 0 ? ' has-notes' : ''}`} aria-expanded={open} onClick={() => { setOpen((v) => !v); setSent(false); }}
+      <button ref={button} type="button" className={`cg-fb-btn${openCount > 0 ? ' has-notes' : ''}`} aria-expanded={open} onClick={() => { setOpen((v) => !v); setSent(false); }}
         title={t('cogitaFeedback.button')} aria-label={t('cogitaFeedback.button')} data-feedback-open="">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" /><path d="M5 6.2h6M5 8.2h4" /></svg>
         {openCount > 0 && <span className="cg-fb-n">{openCount}</span>}
       </button>
-      {open && (
-        <div className="cg-fb-box" role="dialog" aria-label={t('cogitaFeedback.title')} data-feedback-box="">
+      {open && createPortal(
+        <div ref={box} className="cg-fb-box" role="dialog" aria-label={t('cogitaFeedback.title')} data-feedback-box="">
           <p className="cg-fb-head"><strong>{t('cogitaFeedback.title')}</strong> <span className="cg-muted">{t('cogitaFeedback.forAi')}</span></p>
           <div className="cg-fb-kinds" role="radiogroup" aria-label={t('cogitaFeedback.kindLabel')}>
             {FEEDBACK_KINDS.map((k) => (
@@ -95,7 +142,8 @@ export function FeedbackButton({ lib: given, target }: { lib: CogitaLibrary | nu
               })}
             </ul>
           )}
-        </div>
+        </div>,
+        document.fullscreenElement ?? document.body
       )}
     </span>
   );

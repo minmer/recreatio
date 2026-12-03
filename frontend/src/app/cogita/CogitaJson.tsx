@@ -10,9 +10,50 @@ import { useState } from 'react';
 import { JsonPanel } from '../ui/JsonPanel';
 import { WorkspaceError } from '../core/session';
 import { useT } from '../core/i18n';
-import { aiPrompt, applyImport, courseDescription, exportCourse, exportFlow } from './json';
+import { aiPrompt, applyImport, courseDescription, exportCourse, exportFlow, nameIn } from './json';
+import { feedbackExport, feedbackOf } from './feedback';
 import { useImportReview } from './ImportReviewPanel';
 import { useCtx } from './ui';
+
+function downloadJson(fileName: string, doc: unknown): void {
+  const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = fileName;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+/**
+ * 2026-12-03 — DIE RÜCKMELDUNGEN HINAUS, auch für eine private Welt (ohne Dostęp dla AI): als Datei oder in die Zwischenablage,
+ * für den eigenen Chat. Zurück kommen sie im Kurs-JSON (`"feedback": [{id, state: "done", note}]`, `feedbackImport.ts`).
+ */
+function FeedbackExport({ file }: { readonly file: string }) {
+  const t = useT();
+  const { lib, name } = useCtx();
+  const [withDone, setWithDone] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const all = feedbackOf(lib);
+  const open = all.filter((f) => f.state === 'open').length;
+  const count = withDone ? all.length : open;
+  const doc = () => feedbackExport(lib, name, nameIn(lib), withDone);
+  return (
+    <section className="cg-card">
+      <h3>{t('cogitaData.json.feedbackTitle')}</h3>
+      <p>{all.length === 0 ? t('cogitaData.json.feedbackNone') : t('cogitaData.json.feedbackCounts', { open, done: all.length - open })}</p>
+      <label className="cg-row">
+        <input type="checkbox" checked={withDone} onChange={(e) => setWithDone(e.target.checked)} />
+        {t('cogitaData.json.feedbackWithDone')}
+      </label>
+      <div className="cg-row">
+        <button type="button" className="wk-btn" disabled={count === 0} onClick={() => downloadJson(t('cogitaData.json.feedbackFile', { name: file }), doc())}>{t('common.download')}</button>
+        <button type="button" className="wk-link-btn" disabled={count === 0} onClick={() => {
+          void navigator.clipboard?.writeText(JSON.stringify(doc(), null, 2)).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2500); });
+        }}>{copied ? t('cogitaData.json.copied') : t('cogitaData.json.feedbackCopy')}</button>
+      </div>
+    </section>
+  );
+}
 
 export function CogitaJson() {
   const t = useT();
@@ -50,17 +91,13 @@ export function CogitaJson() {
             <select value={flow} onChange={(e) => setFlow(e.target.value)}>{lib.docs('flow').map((e) => <option key={e.id} value={e.id}>{String(e.data.name ?? t('cogitaData.docKind.flow'))}</option>)}</select>
             <button type="button" className="wk-link-btn" onClick={() => {
               const doc = exportFlow(lib, flow);
-              if (doc === null) return;
-              const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
-              const a = document.createElement('a');
-              a.href = URL.createObjectURL(blob);
-              a.download = t('cogitaData.json.flowFile', { name: file });
-              a.click();
-              URL.revokeObjectURL(a.href);
+              if (doc !== null) downloadJson(t('cogitaData.json.flowFile', { name: file }), doc);
             }}>{t('common.download')}</button>
           </div>
         </section>
       )}
+
+      {writes && <FeedbackExport file={file} />}
 
       {writes && (
         <section className="cg-card">

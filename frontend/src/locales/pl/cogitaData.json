@@ -844,6 +844,12 @@
     "readOnly": "W tej bazie wiedzy możesz tylko czytać.",
     "oneFlow": "Jeden przebieg z jego treścią",
     "flowFile": "przebieg-{name}.json",
+    "feedbackTitle": "Uwagi jako plik",
+    "feedbackNone": "Ta baza nie ma jeszcze uwag.",
+    "feedbackCounts": "Otwarte: {open} · załatwione: {done}",
+    "feedbackWithDone": "Dołącz załatwione uwagi",
+    "feedbackCopy": "Kopiuj JSON",
+    "feedbackFile": "uwagi-{name}.json",
     "aiTitle": "Przygotuj z tekstu — w swoim czacie z AI",
     "aiHint": "Aplikacja nie wysyła niczego do AI. Skopiuj polecenie do własnego czatu, a odpowiedź (JSON) wklej wyżej w „Import\" — zobaczysz, co powstanie, zanim cokolwiek się zapisze.",
     "what": {

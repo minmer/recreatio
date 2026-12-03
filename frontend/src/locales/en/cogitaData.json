@@ -800,6 +800,12 @@
     "readOnly": "You can only read in this knowledge base.",
     "oneFlow": "One flow with its content",
     "flowFile": "flow-{name}.json",
+    "feedbackTitle": "Feedback as a file",
+    "feedbackNone": "No feedback in this base yet.",
+    "feedbackCounts": "Open: {open} · done: {done}",
+    "feedbackWithDone": "Include done feedback",
+    "feedbackCopy": "Copy JSON",
+    "feedbackFile": "feedback-{name}.json",
     "aiTitle": "Prepare from a text — in your own AI chat",
     "aiHint": "The app sends nothing to AI. Copy the prompt into your own chat and paste the reply (JSON) above under “Import” — you will see what will be created before anything is saved.",
     "what": {
