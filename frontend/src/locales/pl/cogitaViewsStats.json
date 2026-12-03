@@ -124,7 +124,8 @@
       "shown16": "Pokazano 16 najsłabszych tematów z {count}.",
       "activity": "Odpowiedzi wszystkich dziennie",
       "lastDays": "ostatnie {count} dni",
-      "hardest": "Najtrudniejsze pytania dla wszystkich"
+      "hardest": "Najtrudniejsze pytania dla wszystkich",
+      "noTopics": "Ta baza nie ma jeszcze tematów połączonych z kartami."
     },
     "hist": {
       "range": {
@@ -231,7 +232,41 @@
     "shown300": "Pokazano 300 najsłabszych z {count}.",
     "noCards": "Brak kart w tym zakresie.",
     "yes": "tak",
-    "notYet": "jeszcze nie"
+    "notYet": "jeszcze nie",
+    "view": {
+      "me": "Moje postępy",
+      "class": "Uczący się",
+      "classN": {
+        "one": "Uczący się ({count})",
+        "few": "Uczący się ({count})",
+        "many": "Uczący się ({count})",
+        "other": "Uczący się ({count})"
+      }
+    },
+    "sec": {
+      "overview": "Przegląd",
+      "topics": "Tematy",
+      "questions": "Pytania",
+      "map": "Mapa postępów",
+      "data": "Dane",
+      "people": "Osoby",
+      "activity": "Aktywność",
+      "answers": "Odpowiedzi",
+      "badges": "Odznaki"
+    },
+    "hidden": {
+      "one": "Odpowiedzi jeszcze {count} osoby leżą w obszarach, których nie czytasz ({areas}). Żeby je zobaczyć, potrzebujesz dostępu do tych obszarów.",
+      "few": "Odpowiedzi jeszcze {count} osób leżą w obszarach, których nie czytasz ({areas}). Żeby je zobaczyć, potrzebujesz dostępu do tych obszarów.",
+      "many": "Odpowiedzi jeszcze {count} osób leżą w obszarach, których nie czytasz ({areas}). Żeby je zobaczyć, potrzebujesz dostępu do tych obszarów.",
+      "other": "Odpowiedzi jeszcze {count} osoby leżą w obszarach, których nie czytasz ({areas}). Żeby je zobaczyć, potrzebujesz dostępu do tych obszarów."
+    },
+    "nobodyHow": "Odpowiedzi uczących się trafiają do obszaru ustawionego w bloku na stronie („Odpowiedzi uczących się idą do”) albo w Ustawieniach bazy. Osoby z linku muszą móc czytać ten obszar — inaczej ich odpowiedzi zostają tylko w ich przeglądarce.",
+    "back": "← Wszyscy uczący się",
+    "prev": "◀ Poprzednia osoba",
+    "next": "Następna osoba ▶",
+    "personOf": "Osoba {n} z {total}",
+    "personGone": "Tej osoby nie ma już wśród uczących się tego obszaru.",
+    "lastActive": "ostatnio {date}"
   },
   "log": {
     "none": "Brak odpowiedzi w tym zakresie.",

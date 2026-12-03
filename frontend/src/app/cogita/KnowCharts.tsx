@@ -490,9 +490,11 @@ const heatStep = (share: number): number => Math.min(5, 1 + Math.floor(share * 5
  * ALLE UCZĄCY SIĘ ZUSAMMEN — Kacheln, jeder als ein gestapelter Balken, Tematy × uczący się als Karte (wo hakt es bei
  * wem), Antworten aller je Tag, die Fragen, die allen am schwersten fallen.
  */
-export function ClassKnowledge({ lib, cards, learners }: {
+export function ClassKnowledge({ lib, cards, learners, part = 'all' }: {
   lib: CogitaLibrary;
   cards: readonly Card[];
+  /** 2026-12-03 — nur ein Teil (die Abschnitte von Postępy → Uczący się): Kacheln, Themen, Verlauf; `all` — alles wie bisher. */
+  part?: 'tiles' | 'topics' | 'activity' | 'all';
   learners: readonly { readonly id: string; readonly name: string; readonly answers: (card: Card) => readonly AnswerRecord[]; readonly spacing?: Spacing }[];
 }) {
   const t = useT();
@@ -501,14 +503,14 @@ export function ClassKnowledge({ lib, cards, learners }: {
   const ordered = [...learners].sort((a, b) => (each.get(b.id)?.share ?? 0) - (each.get(a.id)?.share ?? 0));
   const topics = all.topics.slice(0, 16);
   return (
-    <section className="cg-stats" data-class-stats={learners.length}>
-      <div className="cg-stats-filters"><Range days={days} onDays={setDays} /></div>
-      <Tiles tiles={[
+    <section className="cg-stats" data-class-stats={learners.length} data-class-part={part}>
+      {(part === 'all' || part === 'activity') && <div className="cg-stats-filters"><Range days={days} onDays={setDays} /></div>}
+      {(part === 'all' || part === 'tiles') && <Tiles tiles={[
         { key: 'learners', label: t('cogitaViewsStats.chart.cls.learners'), value: String(all.learners), sub: t('cogitaViewsStats.chart.cls.active', { count: all.active }) },
         { key: 'share', label: t('cogitaViewsStats.chart.cls.avg'), value: percent(all.share), sub: t('cogitaViewsStats.chart.cls.avgSub') },
         { key: 'answers', label: t('cogitaViewsStats.chart.cls.answers'), value: String(all.answers), sub: all.accuracy === null ? undefined : t('cogitaViewsStats.chart.tile.right', { pct: percent(all.accuracy) }) }
-      ]} />
-      <Figure id="class-bands" title={t('cogitaViewsStats.chart.cls.bands')} says={t('cogitaViewsStats.chart.cls.bandsSays')}
+      ]} />}
+      {part === 'all' && <Figure id="class-bands" title={t('cogitaViewsStats.chart.cls.bands')} says={t('cogitaViewsStats.chart.cls.bandsSays')}
         table={(
           <table className="cg-table"><thead><tr><th>{t('cogitaViewsStats.chart.th.learner')}</th>{[...BANDS].reverse().map((b) => <th key={b}>{BAND_LABEL[b]}</th>)}<th>{t('cogitaViewsStats.chart.th.avgShort')}</th></tr></thead>
             <tbody>{ordered.map((l) => { const s = each.get(l.id)!; return <tr key={l.id}><td>{l.name}</td>{[...BANDS].reverse().map((b) => <td key={b}>{s.bands[b]}</td>)}<td>{percent(s.share)}</td></tr>; })}</tbody>
@@ -527,8 +529,9 @@ export function ClassKnowledge({ lib, cards, learners }: {
           })}
         </ul>
         <BandLegend bands={sumBands([...each.values()])} total={[...each.values()].reduce((sum, s) => sum + s.cards, 0)} />
-      </Figure>
-      {topics.length > 0 && (
+      </Figure>}
+      {(part === 'all' || part === 'topics') && topics.length === 0 && part === 'topics' && <p className="cg-muted" data-class-topics-empty="">{t('cogitaViewsStats.chart.cls.noTopics')}</p>}
+      {(part === 'all' || part === 'topics') && topics.length > 0 && (
         <Figure id="class-topics" title={t('cogitaViewsStats.chart.cls.topics')} says={t('cogitaViewsStats.chart.cls.topicsSays')}>
           <div className="cg-table-wrap">
             <table className="cg-heat" data-heat={`${ordered.length}x${topics.length}`}>
@@ -553,7 +556,8 @@ export function ClassKnowledge({ lib, cards, learners }: {
           {all.topics.length > topics.length && <span className="cg-muted">{t('cogitaViewsStats.chart.cls.shown16', { count: all.topics.length })}</span>}
         </Figure>
       )}
-      {all.answers > 0 && (
+      {(part === 'all' || part === 'activity') && all.answers === 0 && part === 'activity' && <p className="cg-muted">{t('cogitaViewsStats.chart.noAnswers')}</p>}
+      {(part === 'all' || part === 'activity') && all.answers > 0 && (
         <div className="cg-stats-grid">
           <Figure id="class-activity" title={t('cogitaViewsStats.chart.cls.activity')} says={t('cogitaViewsStats.chart.cls.lastDays', { count: days })}
             table={(
@@ -568,7 +572,7 @@ export function ClassKnowledge({ lib, cards, learners }: {
           </Figure>
         </div>
       )}
-      <BranchInsightView lib={lib} cards={cards} learners={learners} />
+      {(part === 'all' || part === 'activity') && <BranchInsightView lib={lib} cards={cards} learners={learners} />}
     </section>
   );
 }

@@ -1545,3 +1545,13 @@ span.cg-wy-twist { cursor: auto; min-height: 0; margin: 0; }
 .cg-worldcheck-weight { display: inline-block; padding: 0 0.4rem; border-radius: 999px; font-size: var(--wk-text-xs); font-weight: 700; background: var(--wk-sunk); color: var(--wk-ink-2); }
 .cg-worldcheck-weight.is-must { background: color-mix(in oklab, var(--wk-danger, #b42318) 18%, transparent); color: var(--wk-danger, #b42318); }
 .cg-worldcheck-weight.is-should { background: color-mix(in oklab, var(--wk-warn) 22%, transparent); color: var(--wk-ink); }
+
+/* 2026-12-03 — Postępy neu geordnet (`Progress.tsx`): oben Uczący się | Moje postępy, darunter Abschnitte statt Klappen. */
+.cg-progress { gap: var(--wk-space-4); }
+.cg-progress-top .wk-seg-opt { font-size: var(--wk-text-md); padding: 0 var(--wk-space-4); }
+.cg-progress-sections { position: sticky; top: 0; z-index: 1; padding: var(--wk-space-2) 0; background: var(--wk-ground); }
+.cg-progress-areahead { display: grid; gap: var(--wk-space-2); }
+.cg-progress-areahead .wk-note { margin: 0; }
+.cg-progress-personhead { display: flex; flex-wrap: wrap; gap: var(--wk-space-2) var(--wk-space-4); align-items: center; justify-content: space-between; }
+.cg-progress-h { margin: 0 0 var(--wk-space-2); font-size: var(--wk-text-md); }
+.cg-progress-name { font-size: var(--wk-text-lg); }

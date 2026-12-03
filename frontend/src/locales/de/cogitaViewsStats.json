@@ -118,7 +118,8 @@
       "shown16": "Gezeigt: die 16 schwächsten von {count} Themen.",
       "activity": "Antworten aller pro Tag",
       "lastDays": "letzte {count} Tage",
-      "hardest": "Schwierigste Fragen für alle"
+      "hardest": "Schwierigste Fragen für alle",
+      "noTopics": "Diese Basis hat noch keine Themen, die mit ihren Karten verbunden sind."
     },
     "hist": {
       "range": {
@@ -219,7 +220,37 @@
     "shown300": "Gezeigt: die 300 schwächsten von {count}.",
     "noCards": "Keine Karten in diesem Umfang.",
     "yes": "ja",
-    "notYet": "noch nicht"
+    "notYet": "noch nicht",
+    "view": {
+      "me": "Mein Fortschritt",
+      "class": "Lernende",
+      "classN": {
+        "one": "Lernende ({count})",
+        "other": "Lernende ({count})"
+      }
+    },
+    "sec": {
+      "overview": "Überblick",
+      "topics": "Themen",
+      "questions": "Fragen",
+      "map": "Fortschrittskarte",
+      "data": "Daten",
+      "people": "Personen",
+      "activity": "Aktivität",
+      "answers": "Antworten",
+      "badges": "Abzeichen"
+    },
+    "hidden": {
+      "one": "Die Antworten von {count} weiteren Person liegen in Bereichen, die du nicht liest ({areas}). Um sie zu sehen, brauchst du Zugang zu diesen Bereichen.",
+      "other": "Die Antworten von {count} weiteren Personen liegen in Bereichen, die du nicht liest ({areas}). Um sie zu sehen, brauchst du Zugang zu diesen Bereichen."
+    },
+    "nobodyHow": "Die Antworten der Lernenden gehen in den Bereich, der im Baustein auf der Seite („Antworten der Lernenden gehen an\") oder in den Einstellungen der Basis steht. Wer über einen Link kommt, muss diesen Bereich lesen können — sonst bleiben seine Antworten nur in seinem Browser.",
+    "back": "← Alle Lernenden",
+    "prev": "◀ Vorherige Person",
+    "next": "Nächste Person ▶",
+    "personOf": "Person {n} von {total}",
+    "personGone": "Diese Person ist nicht mehr unter den Lernenden dieses Bereichs.",
+    "lastActive": "zuletzt {date}"
   },
   "log": {
     "none": "Keine Antworten in diesem Umfang.",

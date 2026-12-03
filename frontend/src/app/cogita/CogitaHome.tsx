@@ -57,7 +57,7 @@ import { readUse } from './modes';
 import { reviewScopeFor } from './worldmap/wmReview';
 import { reviewable } from './worldmap/wmState';
 import { cogitaPath, tabLabel, KNOWLEDGE_MORE, KNOWLEDGE_READER_TABS, KNOWLEDGE_TABS, LEARN_MORE, LEARN_READER_TABS, LEARN_TABS, type CogitaPart } from './parts';
-import { LearnersProgress, OwnProgress } from './Progress';
+import { ProgressTab } from './Progress';
 import { Pending } from './Pending';
 import { REVISION_PRESETS } from './presets';
 import { EntityPrerequisites, LearningPath } from './LearningPath';
@@ -204,18 +204,8 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
       {/* 2026-12-02 — Zawody: das Pult und (…/ekran) die Leinwand, die entscheidet. */}
       {tab === 'zawody' && <Suspense fallback={<Loading />}><ContestTab trail={trail.slice(1)} cards={cards ?? null} go={(...rest) => go('zawody', ...rest)} /></Suspense>}
       {tab === 'sesje' && <SessionsTab trail={trail.slice(1)} go={(...rest) => go('sesje', ...rest)} />}
-      {tab === 'postepy' && (
-        <div className="cg">
-          {/*
-            2026-10-27 — eine Baza, deren Antworten in einen Bereich gehen (ein Kurs): die Uczący się gleich offen.
-            2026-11-01 — welcher Bereich: aus der Adresse (`postepy/<obszar>`: der Kurs und der Baustein auf der Seite
-            führen so hierher — dann stehen die Uczący się zuerst) oder gewählt.
-          */}
-          {trail[1] !== undefined && <LearnersProgress cards={cards ?? null} chosen={trail[1]} />}
-          <OwnProgress learner={learner} cards={cards ?? null} />
-          {trail[1] === undefined && <LearnersProgress cards={cards ?? null} chosen={null} />}
-        </div>
-      )}
+      {/* 2026-12-03 — Postępy neu geordnet: Uczący się | Moje postępy, Abschnitte statt zehn Klappen (`Progress.tsx`). */}
+      {tab === 'postepy' && <ProgressTab learner={learner} cards={cards ?? null} trail={trail.slice(1)} go={(...rest) => go('postepy', ...rest)} />}
       {tab === 'mapa' && (cards === undefined ? <p className="wk-hint">{t('cogitaViews.home.countingCards')}</p> : <ExploreMap learner={learner} cards={cards ?? []} />)}
       {/* 2026-11-02 — Nagrody: die eigene Tafel; für Autoren die Zasady nagród (`RewardsEditor.tsx`). */}
       {tab === 'nagrody' && <RewardsTab learner={learner} chosen={trail[1] ?? null} go={go} />}

@@ -469,13 +469,15 @@ export function loadOwnBatches(holder: Exclude<Holder, { kind: 'local' }>, libra
 /** 2026-11-01 — ein Bereich, in den Antworten zu einer Baza gingen (nur Zahlen; nur Bereiche, die ich lese). */
 export interface AnswerArea {
   readonly areaId: string;
+  /** 2026-12-03 — der Name des Bereichs (auch eines virtuellen); fehlt beim alten Dienst. */
+  readonly name?: string | null;
   readonly learners: number;
   readonly batches: number;
   readonly lastAt: string;
 }
 
 /** Wohin die Antworten zu dieser Baza gingen — eine Baza steht in vielen Kursen, jeder hat seine Uczący się. */
-export const loadAnswerAreas = (libraryId: string): Promise<{ areas: readonly AnswerArea[] }> =>
+export const loadAnswerAreas = (libraryId: string): Promise<{ areas: readonly AnswerArea[]; readonly hiddenAreas?: number; readonly hiddenLearners?: number }> =>
   call(`/workspace/learn/library/${encodeURIComponent(libraryId)}/areas`);
 
 export const loadAreaBatches = (areaId: string, libraryId: string | null, since: string | null, after: string | null = null): Promise<BatchPage> =>

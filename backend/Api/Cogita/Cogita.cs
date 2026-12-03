@@ -556,13 +556,30 @@ public static partial class Cogita
                 rows.Add((reader.GetGuid(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetDateTimeOffset(3)));
         }
 
+        /*
+         * 2026-12-03 (Eigentümer: „in der Statistik fehlen die Schüler") — dazu der Name jedes Bereichs (auch eines virtuellen, den
+         * die eigene Liste der Bereiche nicht kennt) und, nur als Zahlen, was es ausserdem gibt: Orte mit Antworten zu dieser Baza,
+         * die ich NICHT lese — damit die Seite sagen kann, warum jemand fehlt, statt zu schweigen.
+         */
         var areas = new List<object>();
+        int hiddenAreas = 0, hiddenLearners = 0;
         foreach (var row in rows.OrderByDescending(r => r.Last))
         {
-            if (!await Area.MayAsync(connection, caller, row.Area, Capability.Read, ctx.RequestAborted)) continue;
-            areas.Add(new { areaId = Ids.ToText(row.Area), learners = row.Learners, batches = row.Batches, lastAt = row.Last });
+            if (!await Area.MayAsync(connection, caller, row.Area, Capability.Read, ctx.RequestAborted))
+            {
+                hiddenAreas++;
+                hiddenLearners += row.Learners;
+                continue;
+            }
+            string? name = null;
+            await using (var named = new SqlCommand("SELECT name FROM app.area WHERE id = @id;", connection))
+            {
+                named.Parameters.AddWithValue("@id", row.Area);
+                name = await named.ExecuteScalarAsync(ctx.RequestAborted) as string;
+            }
+            areas.Add(new { areaId = Ids.ToText(row.Area), name, learners = row.Learners, batches = row.Batches, lastAt = row.Last });
         }
-        await ctx.Response.WriteAsJsonAsync(new { libraryId = Ids.ToText(id), areas });
+        await ctx.Response.WriteAsJsonAsync(new { libraryId = Ids.ToText(id), areas, hiddenAreas, hiddenLearners });
     }
 
     public sealed record DueRequest(string? LibraryId, string? HolderRoleId, DateTimeOffset? DueAt, int DueCount);

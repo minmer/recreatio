@@ -118,7 +118,8 @@
       "shown16": "Showing the 16 weakest topics of {count}.",
       "activity": "Everyone’s answers per day",
       "lastDays": "last {count} days",
-      "hardest": "Hardest questions for everyone"
+      "hardest": "Hardest questions for everyone",
+      "noTopics": "This base has no topics linked to its cards yet."
     },
     "hist": {
       "range": {
@@ -219,7 +220,37 @@
     "shown300": "Showing the 300 weakest of {count}.",
     "noCards": "No cards in this scope.",
     "yes": "yes",
-    "notYet": "not yet"
+    "notYet": "not yet",
+    "view": {
+      "me": "My progress",
+      "class": "Learners",
+      "classN": {
+        "one": "Learners ({count})",
+        "other": "Learners ({count})"
+      }
+    },
+    "sec": {
+      "overview": "Overview",
+      "topics": "Topics",
+      "questions": "Questions",
+      "map": "Progress map",
+      "data": "Data",
+      "people": "People",
+      "activity": "Activity",
+      "answers": "Answers",
+      "badges": "Badges"
+    },
+    "hidden": {
+      "one": "The answers of {count} more person lie in areas you don’t read ({areas}). To see them, you need access to those areas.",
+      "other": "The answers of {count} more people lie in areas you don’t read ({areas}). To see them, you need access to those areas."
+    },
+    "nobodyHow": "Learners’ answers go to the area set in the block on the page (“Learners’ answers go to”) or in the base’s settings. People who come through a link must be able to read that area — otherwise their answers stay only in their browser.",
+    "back": "← All learners",
+    "prev": "◀ Previous person",
+    "next": "Next person ▶",
+    "personOf": "Person {n} of {total}",
+    "personGone": "This person is no longer among the learners of this area.",
+    "lastActive": "last active {date}"
   },
   "log": {
     "none": "No answers in this scope.",
