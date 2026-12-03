@@ -552,6 +552,12 @@ fixed in the app and what a scheme declares — and how to build schemes for it 
   - The teacher (Nauka → Postępy) chooses whose learners: the areas with answers to this base that she reads; from a
     module („Odpowiedzi uczących się →”) or the Kurs tab the area is in the address and the learners come first.
     Each learner opened shows the answers one by one — the question, the answer in words, right or wrong, the time.
+  - **Layout (2026-12-03, `Progress.tsx` `ProgressTab`):** one switch on top — „Uczący się (N)" (first when there are learners)
+    or „Moje postępy" — and sections instead of folds. Learners: the area (every one with answers that I read, by name —
+    also a form's virtual area) with the class tiles, then Osoby (the table) · Tematy · Pytania · Aktywność · Mapa postępów;
+    a person opens on her own page (`postepy/<area>/osoba/<holder>`, ◀ ▶ to the next): Przegląd · Pytania · Odpowiedzi ·
+    Odznaki · Mapa. Mine: Przegląd · Tematy · Pytania · Mapa · Dane. Answers in areas I don't read are named as a number
+    (`hiddenLearners` of `GET …/library/{id}/areas`), with what it takes to see them.
 - **Answers reach the storage area exactly the way a form reaches its office.** Each batch is sealed for the learner and for the area’s intake key, and whoever holds the role the intake was made for reads it. Learners write without reading one another.
 - **Progress is per person**, including several persons on one account [E11, F06]. Form people (seats) are always visible to their office [E10].
 - **Reminders.** The service sees one plain “next due” time per learner and library, and nothing more [E8].
