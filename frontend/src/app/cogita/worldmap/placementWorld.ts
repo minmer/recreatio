@@ -5,7 +5,7 @@
  */
 
 import type { Card } from '../cardBasics';
-import { cardKnowness } from '../knowing';
+import { cardKnowness, impliedVerdict } from '../knowing';
 import type { Learner } from '../learn';
 import { positionFor } from '../learn';
 import type { Facts } from '../logic';
@@ -59,7 +59,9 @@ export function placementWorld(lib: CogitaLibrary, cards: readonly Card[], learn
     level: (place) => levels.get(place)?.level ?? 0,
     perfect: (place) => levels.get(place)?.perfect === true,
     suspended: (card) => progress.suspended.has(card),
-    placed: (place) => progress.values[`${PLACED_PREFIX}${place}`] ?? 0
+    placed: (place) => progress.values[`${PLACED_PREFIX}${place}`] ?? 0,
+    /* 2026-12-04 (Mitgewusst) — die Einstufung zählt mitgewusste Karten wie gekonnte (ohne sie zu fragen). */
+    impliedSkip: (card) => impliedVerdict(gauge, card) === 'skip'
   }, { levels: eff.levels, knownShare: eff.knownShare, openAt: eff.openAt });
   return { world, lines, state, rules: eff.rules, levels: eff.levels };
 }

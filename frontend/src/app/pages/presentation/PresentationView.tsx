@@ -945,10 +945,37 @@ export function PresentationView({
    * Schatten wird nicht beschnitten).
    */
   useLayoutEffect(() => {
+    /*
+     * 2026-12-04 — AUCH WAS SPÄTER KOMMT: ein Formular lädt erst, wenn die Szene schon steht. Mit eigener Höhe
+     * ist die Karte (`.pz-box`, height 100 %) davon unberührt — nur ihr INHALT wächst über sie hinaus, und ein
+     * Beobachter der Karte allein merkte nichts: der Baustein rollte nie. Darum werden auch der Inhalt
+     * (`.pz-box > *` und was darin steht) und jede Änderung im Baum beobachtet — einmal je Bild nachgemessen.
+     */
+    const due = new Set<HTMLElement>();
+    let frame = 0;
+    const check = (el: HTMLElement) => {
+      due.add(el);
+      if (frame !== 0) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        for (const one of due) one.classList.toggle('is-scroll', one.scrollHeight > one.clientHeight + 2);
+        due.clear();
+      });
+    };
+    const content = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLElement>(':scope > .pz-box > *, :scope > .pz-box > .pz-body > *'));
     const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((entries) => {
       for (const entry of entries) {
         const el = (entry.target as HTMLElement).closest<HTMLElement>('.pz-el');
-        if (el !== null) el.classList.toggle('is-scroll', el.scrollHeight > el.clientHeight + 2);
+        if (el !== null) check(el);
+      }
+    });
+    const grown = typeof MutationObserver === 'undefined' ? null : new MutationObserver((records) => {
+      for (const record of records) {
+        const el = (record.target instanceof Element ? record.target : record.target.parentElement)?.closest<HTMLElement>('.pz-el') ?? null;
+        if (el === null) continue;
+        check(el);
+        /* Neu hineingekommen (das geladene Formular statt „Wczytywanie…"): auch seine Grösse beobachten. */
+        for (const part of content(el)) watch?.observe(part);
       }
     });
     for (const one of placed) {
@@ -962,8 +989,10 @@ export function PresentationView({
       el.classList.toggle('is-scroll', el.scrollHeight > el.clientHeight + 2);
       watch?.observe(el);
       if (el.firstElementChild !== null) watch?.observe(el.firstElementChild);
+      for (const part of content(el)) watch?.observe(part);
+      grown?.observe(el, { childList: true, subtree: true });
     }
-    return () => watch?.disconnect();
+    return () => { watch?.disconnect(); grown?.disconnect(); if (frame !== 0) cancelAnimationFrame(frame); };
   }, [placed, size.w, size.h]);
 
   useEffect(() => { onActive?.(active); }, [active, onActive]);

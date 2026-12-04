@@ -143,6 +143,11 @@ export function words(lang: Lang) {
     whySpacer: t('cogitaLearn.words.whySpacer'),
     whyAhead: t('cogitaLearn.words.whyAhead'),
     whyKnown: (pct: number) => t('cogitaLearn.words.whyKnown', { pct }),
+    /* 2026-12-04 (Mitgewusst, `implied.ts`) — Stichprobe, Nachprüfung nach einem Fehler oben, übersprungen wegen dem, was darauf aufbaut */
+    whySpot: t('cogitaLearn.words.whySpot'),
+    whyCheck: t('cogitaLearn.words.whyCheck'),
+    impliedCheck: t('cogitaLearn.words.impliedCheck'),
+    impliedSkipped: (n: number) => t('cogitaLearn.words.impliedSkipped', { count: n }),
     lastAnswers: t('cogitaLearn.words.lastAnswers'),
     dueAt: t('cogitaLearn.words.dueAt'),
     asked: (ask: number, all: number) => t('cogitaLearn.path.askOf', { ask, count: all }),

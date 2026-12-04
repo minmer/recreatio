@@ -291,7 +291,8 @@ const late = K.stateOf([...five, { at: 40 * H + 10 * DAY, correctness: 1 }]);
 const onTime = K.stateOf([...five, { at: 40 * H + 5 * DAY, correctness: 1 }]);
 check('the time that actually passed counts: right after 10 days (due after 5) holds 30 days, on time 15', [days(late.interval), days(onTime.interval)], [30, 15]);
 check('an early right answer never shortens what it had (5 days, answered after 1 hour)', days(K.stateOf([...five, { at: 41 * H, correctness: 1 }]).interval), 5);
-check('a card keeps only a few values — when, elapsed, interval, best (and the last grade)', Object.keys(K.stateOf(lapse)).sort(), ['answers', 'at', 'best', 'elapsed', 'interval', 'lapsed', 'q']);
+/* 2026-12-04 — dazu "right": schon einmal richtig (Mitgewusst, `implied.ts`). */
+check('a card keeps only a few values — when, elapsed, interval, best (and the last grade, and whether it was ever right)', Object.keys(K.stateOf(lapse)).sort(), ['answers', 'at', 'best', 'elapsed', 'interval', 'lapsed', 'q', 'right']);
 check('incremental: one step from the kept state is the same as replaying every answer',
   JSON.stringify(K.step(K.stateOf(lapse), relearn[relearn.length - 1])) === JSON.stringify(K.stateOf(relearn)), true);
 check('spacing makes it last: right today and tomorrow holds less long than right today and in a week',

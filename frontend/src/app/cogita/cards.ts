@@ -680,6 +680,9 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
     ...(about.length > 0 ? { about } : {}),
     /* 2026-11-05 (Prompt 23, C3) — eine Kernfrage ihrer Themen. */
     ...(d.core === true || d.core === 'true' ? { core: true as const } : {}),
+    /* 2026-12-04 (Mitgewusst, `implied.ts`) — kein Zeugnis für die Grundlagen; nie als mitgewusst übersprungen. */
+    ...(d.evidence === false || d.evidence === 'false' ? { evidence: false as const } : {}),
+    ...(d.alwaysAsk === true || d.alwaysAsk === 'true' ? { alwaysAsk: true as const } : {}),
     ...(facts.length > 0 ? { facts } : {}),
     ...(hints.length > 0 ? { hints } : {}),
     ...(explanation === '' ? {} : { explanation }),

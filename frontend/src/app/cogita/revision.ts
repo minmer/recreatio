@@ -35,6 +35,7 @@ import type { TextRule } from './check';
 import { evaluate, paletteOf, type Graph, type GraphEdge, type GraphNode, type NodeKind, type Port } from './graph';
 import { gateFor, gateHolds, gauge, gaugeFromMarks, waitsFor, CARD_REF, type CardGate, type Gauge, type RelSource, withFlows } from './knowing';
 import { DEFAULT_SPACING, gradeOf, KNOWN, knownessAt, levelOf, levelOfKnowness, levelOfState, shareOf, snapshotOfState, stateOf, step, type CardState, type Dependency, type Level, type Mark, type Snapshot, type Spacing } from './knowness';
+import { checkCardFor, impliedOf, type ImpliedResult, type ImpliedSetup, type ImpliedVerdict } from './implied';
 import { readCondition, type Condition, type FlowFacts } from './logic';
 import { cardEntities, cardLevel, prerequisiteGraph, type PrerequisiteGraph } from './prerequisites';
 import { fieldsOf, labelOf, valuesOf, type Entity, type Lookup } from './schema';
@@ -587,7 +588,8 @@ interface Why {
    * weak — do powtórki (ihre Zeit ist da); missed — zuletzt (in einem früheren Lauf) falsch; forgotten — vergessen;
    * ahead — znana, „na zapas" (nichts anderes mehr da).
    */
-  readonly reason: 'queue' | 'fresh' | 'weak' | 'again' | 'missed' | 'forgotten' | 'ahead' | 'spacer';
+  /** 2026-12-04 (Mitgewusst) — 'check': Nachprüfung der Grundlage nach einem Fehler oben; 'spot': Stichprobe einer mitgewussten Karte. */
+  readonly reason: 'queue' | 'fresh' | 'weak' | 'again' | 'missed' | 'forgotten' | 'ahead' | 'spacer' | 'check' | 'spot';
   readonly order: Order;
   readonly pick: PickMode;
   /** Die Ebene der Kolejność nauki (0 = podstawy) — nur bei „najpierw ogólne" in einer Baza mit einer Reihenfolge. */
@@ -636,6 +638,11 @@ export interface Start {
    * alle (wie bisher). Nur für Wiederholungen — ein Lauf zum Lernen oder Üben reicht nichts.
    */
   readonly review?: ReviewScope | null;
+  /**
+   * 2026-12-04 — MITGEWUSST (`implied.ts`, `impliedOfBase`): was der Lernende durch das kennt, was darauf aufbaut, wird nicht
+   * genommen (ausser als Stichprobe); nach einem Fehler kommt EINE Karte eines direkt verlangten Themas. `null`/fehlt: wie bisher.
+   */
+  readonly implied?: ImpliedSetup | null;
 }
 
 interface Internal extends Session {
@@ -648,6 +655,10 @@ interface Internal extends Session {
   readonly fixed: Fixed;
   /** 2026-11-04 (Prompt 15) — die Abstände dieses Lernenden: jeder Schritt im Lauf rechnet mit ihnen. */
   readonly spacing: Spacing;
+  /** 2026-12-04 — Mitgewusst (`null`: aus). */
+  readonly implied: ImpliedSetup | null;
+  /** 2026-12-04 — die Nachprüfung, die als Nächstes kommt (nach einem Fehler oben). */
+  readonly checking?: string;
 }
 
 interface Fixed {
@@ -664,6 +675,8 @@ interface Fixed {
    * Lauf wiederkommt.
    */
   readonly blocked: ReadonlySet<string>;
+  /** 2026-12-04 — das Mitgewusste, gemerkt je Stand der Antworten dieses Laufs (`s.states`). */
+  impliedMemo: { readonly states: ReadonlyMap<string, CardState>; readonly result: ImpliedResult } | null;
 }
 
 const rngAt = (seed: string, step: number) => rngOf(`${seed}#${step}`);
@@ -678,13 +691,26 @@ function stateIn(s: Internal, key: string): CardState | null {
 
 const gaugeIn = (s: Internal, now: number): Gauge => gauge(s.all, (key) => stateIn(s, key), s.deps, now, s.graph);
 
+/** 2026-12-04 (Mitgewusst) — das Urteil über eine Karte jetzt (`null`: nicht mitgewusst, oder aus). Neu gerechnet nach jeder Antwort. */
+function impliedIn(s: Internal, key: string, now: number): ImpliedVerdict | null {
+  if (s.implied === null) return null;
+  let memo = s.fixed.impliedMemo;
+  if (memo === null || memo.states !== s.states) {
+    memo = { states: s.states, result: impliedOf(s.all, (k) => stateIn(s, k), s.graph, s.implied, now) };
+    s.fixed.impliedMemo = memo;
+  }
+  return memo.result.cards.get(key) ?? null;
+}
+
 /** Was jetzt in Frage kommt: die Karten des Plans, deren Bedingungen gelten (und die wiederholt werden dürfen, `reviewable`). */
 function eligible(s: Internal, now: number): Card[] {
   const when = s.plan.when;
   const open = (c: Card) => !s.fixed.blocked.has(c.key);
-  if (when === undefined) return s.fixed.unique.filter(open);
+  /* 2026-12-04 (Mitgewusst) — was der Lernende durch das kennt, was darauf aufbaut, kommt nicht (eine Stichprobe doch). */
+  const asked = (c: Card) => open(c) && impliedIn(s, c.key, now) !== 'skip';
+  if (when === undefined) return s.fixed.unique.filter(asked);
   const g = gaugeIn(s, now);
-  return s.fixed.unique.filter((c) => { if (!open(c)) return false; const gate = when[c.key]; return gate === undefined || gateHolds(gate, g); });
+  return s.fixed.unique.filter((c) => { if (!asked(c)) return false; const gate = when[c.key]; return gate === undefined || gateHolds(gate, g); });
 }
 
 const cmp = (a: number, b: number): number => (a === b ? 0 : a < b ? -1 : 1);
@@ -852,7 +878,7 @@ function whyOf(s: Internal, key: string | null, among: number, now: number, queu
   if (key === null) return null;
   const st = stateIn(s, key);
   const level = levelOfState(st, now);
-  const reason: Why['reason'] = spacer ? 'spacer' : queue ? 'queue' : s.wrongSinceCorrect.has(key) ? 'again' : st === null ? 'fresh'
+  const reason: Why['reason'] = spacer ? 'spacer' : s.checking === key ? 'check' : impliedIn(s, key, now) === 'spot' ? 'spot' : queue ? 'queue' : s.wrongSinceCorrect.has(key) ? 'again' : st === null ? 'fresh'
     : level === 'known' ? 'ahead' : level === 'learning' ? 'weak' : gradeOf(st.q) === 'wrong' ? 'missed' : 'forgotten';
   return {
     reason, order: s.plan.order, pick: s.plan.pick,
@@ -892,12 +918,13 @@ export function start(input: Start): Session {
       if (t === undefined) { t = parseInt(hashOf(`${input.seed}|${key}`), 16) / 4294967296; tieMemo.set(key, t); }
       return t;
     },
-    stored: new Map()
+    stored: new Map(),
+    impliedMemo: null
   };
   const base: Internal = {
     plan: input.plan, seed: input.seed, step: 0, queue: [], active: [], asked: new Set(),
     levels: new Map(input.levelsBefore ?? []), wrongSinceCorrect: new Set(), states: new Map(), current: null, why: null,
-    all: input.all, fallback: input.marks, deps: input.deps, graph, fixed, spacing: input.spacing ?? DEFAULT_SPACING
+    all: input.all, fallback: input.marks, deps: input.deps, graph, fixed, spacing: input.spacing ?? DEFAULT_SPACING, implied: input.implied ?? null
   };
   const rng = rngAt(input.seed, 0);
 
@@ -975,10 +1002,17 @@ export function answer(session: Session, correctness: number, at: number, also: 
     if (right) { wrong.delete(one.key); settled.add(one.key); } else wrong.add(one.key);
     raise(one.key, right);
   }
-  const next: Internal = { ...s, step: stepNo, states, asked, wrongSinceCorrect: wrong };
+  /*
+   * 2026-12-04 (Mitgewusst) — FALSCH OBEN straft die Grundlage nicht, prüft sie aber: EINE Karte eines direkt verlangten Themas
+   * ("needs", sonst die direkten Voraussetzungen) kommt als Nächstes — die am wenigsten gewusste; eine je falscher Antwort.
+   */
+  const pending = new Set([...s.active, ...s.queue]);
+  const check = good || s.implied === null || card === undefined ? null
+    : checkCardFor(card, [...s.fixed.byKey.values()], (k) => (k === key ? state : stateIn(s, k)), s.graph, at, (k) => s.fixed.blocked.has(k) || pending.has(k));
+  const next: Internal = { ...s, step: stepNo, states, asked, wrongSinceCorrect: wrong, checking: check?.key };
 
   if (s.plan.mode === 'random') {
-    const queue = s.queue.filter((k) => !settled.has(k));
+    const queue = [...(check === null ? [] : [check.key]), ...s.queue.filter((k) => !settled.has(k))];
     const first = queue[0] ?? null;
     return { session: seal({ ...next, current: first, queue: queue.slice(1), why: whyOf(next, first, queue.length, at, true) }), snapshot };
   }
@@ -987,7 +1021,8 @@ export function answer(session: Session, correctness: number, at: number, also: 
     const waitingNow = s.queue.filter((k) => !settled.has(k));
     const queued = new Set(waitingNow);
     const fresh = s.plan.when === undefined ? [] : eligible(next, at).map((c) => c.key).filter((k) => !asked.has(k) && !queued.has(k));
-    const queue = fresh.length === 0 ? waitingNow : ordered(next, [...waitingNow, ...fresh], at);
+    const queue0 = fresh.length === 0 ? waitingNow : ordered(next, [...waitingNow, ...fresh], at);
+    const queue = check === null ? queue0 : [check.key, ...queue0.filter((k) => k !== check.key)];
     const first = queue[0] ?? null;
     return { session: seal({ ...next, current: first, queue: queue.slice(1), why: whyOf(next, first, queue.length, at, true) }), snapshot };
   }
@@ -995,8 +1030,9 @@ export function answer(session: Session, correctness: number, at: number, also: 
   if (s.plan.mode === 'levels') {
     const kept = s.active.filter((k) => !(good && k === key) && !settled.has(k));
     const done: Internal = { ...next, levels };
-    const active = good || kept.length < s.active.length ? fillLevels(done, kept, levels, asked, at) : kept;
-    const chosen = pickFrom(done, active, key, at, rng);
+    const active0 = good || kept.length < s.active.length ? fillLevels(done, kept, levels, asked, at) : kept;
+    const active = check === null || active0.includes(check.key) ? active0 : [...active0, check.key];
+    const chosen = check === null ? pickFrom(done, active, key, at, rng) : { key: check.key, among: 1 };
     return { session: seal({ ...done, active, current: chosen.key, why: whyOf(done, chosen.key, chosen.among, at, false, chosen.spacer === true) }), snapshot };
   }
 
@@ -1005,8 +1041,9 @@ export function answer(session: Session, correctness: number, at: number, also: 
    * geht und kommt zurück, wenn seine Kenntnis unter 1 gefallen ist. Neu Freigegebenes füllt den Platz.
    */
   const kept = s.active.filter((k) => !(good && k === key) && !settled.has(k));
-  const active = fillTemporal(next, kept, at);
-  const chosen = pickFrom(next, active, key, at, rng);
+  const active0 = fillTemporal(next, kept, at);
+  const active = check === null || active0.includes(check.key) ? active0 : [...active0, check.key];
+  const chosen = check === null ? pickFrom(next, active, key, at, rng) : { key: check.key, among: 1 };
   return { session: seal({ ...next, active, current: chosen.key, why: whyOf(next, chosen.key, chosen.among, at, false, chosen.spacer === true) }), snapshot };
 }
 
@@ -1043,6 +1080,8 @@ export function whyText(why: Why, _now: number): string {
     case 'forgotten': return t('cogitaEditRevision.why.forgotten', { pct });
     case 'ahead': return t('cogitaEditRevision.why.ahead', { pct });
     case 'spacer': return t('cogitaEditRevision.why.spacer');
+    case 'check': return t('cogitaEditRevision.why.check');
+    case 'spot': return t('cogitaEditRevision.why.spot');
     default: return t('cogitaEditRevision.why.due', { pct });
   }
 }
@@ -1064,6 +1103,8 @@ export function whyDetail(why: Why, now: number): string {
     case 'forgotten': return t('cogitaEditRevision.whyDetail.forgotten', { pct, late, pick: pickText });
     case 'ahead': return t('cogitaEditRevision.whyDetail.ahead', { pct, pick: pickText });
     case 'spacer': return t('cogitaEditRevision.whyDetail.spacer');
+    case 'check': return t('cogitaEditRevision.whyDetail.check');
+    case 'spot': return t('cogitaEditRevision.whyDetail.spot');
     default: return t('cogitaEditRevision.whyDetail.due', { pct, late, pick: pickText });
   }
 }

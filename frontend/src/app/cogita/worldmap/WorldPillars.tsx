@@ -4,12 +4,16 @@
  * unten), Neigung 25°–88°, die Mitte des Bildes bleibt beim Drehen und Neigen stehen. Doppelklick auf eine Säule: „Prowadź mnie
  * tutaj". Hineinzoomen höchstens, bis eine Säule ein Drittel des Bildes ist, und zum nächsten Ort hin.
  * <code>
- *   Boden    Wasser, die Insel mit Strand und Bäumen (`wmIsland.ts`), Scheiben der Blöcke, die Spuren, Umsteigeringe, das Haus —
- *            EINMAL je Stand in ein Bild gerastert (Weltkoordinaten) und je Bild mit einer affinen Abbildung gezeichnet.
- *            Kräftig nur Wege, die die Kenntnis weiterbringen; gefahrene, leere und gesperrte leise, jede Art anders
- *   Säulen   von hinten nach vorn; Farbe = Thema, der Stand nur als Sättigung; Höhe = was fehlt; Stufen als Bögen am Rand;
- *            der Punkt der Kenntnis nur auf eroberten; was fern ist, wird blasser — nie durchsichtig
- *   Namen    nur nah: sichtbar, wenn r_px > 24 + 0,32 · h_px; nie übereinander, die niedrigere Säule gewinnt
+ *   Boden    Wasser, die Insel mit Strand und Bäumen (`wmIsland.ts`), Scheiben der Blöcke, das Haus — in ein Bild gerastert
+ *            (Weltkoordinaten) und je Bild mit einer affinen Abbildung gezeichnet: eine Grundlage über die ganze Welt, in Ruhe
+ *            dazu ein schärferer Ausschnitt (beim Ziehen und Zoomen wird nie neu gerastert — `wmLod.ts`)
+ *   Spuren   je Bild in Bildpunkten, je Strichart ein Pfad (die Breite folgt dem Zoom ohne Verzug), nur was im Bild liegt.
+ *            Kräftig nur Wege, die man jetzt gehen kann; gesperrte immer dünner; gegangene so dünn wie gesperrte, durchgezogen,
+ *            in der Deckkraft dazwischen
+ *   Säulen   von hinten nach vorn, nur die im Bild; Farbe = Thema, der Stand nur als Sättigung; Höhe = was fehlt; Stufen als
+ *            Bögen am Rand; fern ein Stab mit Punkt (Stufen nach der Grösse im Bild); was fern ist, wird blasser — nie durchsichtig
+ *   Namen    in der Oberseite, sobald dort Platz ist; verdeckt eine nähere Säule einen Namen, fällt er weg; die Namen der
+ *            Scheiben nur am gewählten oder überfahrenen Turm oder ganz nah
  * </code>
  * Bekommt fertige Daten (`wmScene.ts`); rechnet nichts am Modell.
  */
@@ -21,12 +25,12 @@ import { useMotion } from '../../ui/motion';
 import type { WorldCam } from '../worldView';
 import { mix, rgbCss, type Rgb } from './wmColors';
 import type { LockSymbol } from './wmConditions';
-import { pickAt, pickGrid, type DrawnPillar, type PickGrid } from './wmPick';
-import { depth, fitView, FORE_HIGH, FORE_LOW, maxZoom, stageHeightFor, toGrd, toScr, viewOf, zoomAnchor, type View } from './wmCamera';
+import { nameCovered, pickAt, pickGrid, type DrawnPillar, type PickGrid } from './wmPick';
+import { depth, fitView, FORE_HIGH, FORE_LOW, maxZoom, stageHeightFor, toGrd, toScr, viewOf, zoomAnchor } from './wmCamera';
 import { BEACH, islandOf } from './wmIsland';
-import { fnv1a } from './wmLayout';
 import { greyPlace, type RouteFocus } from './wmFocus';
-import { dueLevel, laneOn, laneStroke, nameOnTop, type LaneStroke, type Scene, type ScenePlace, type SceneLane } from './wmScene';
+import { dueLevel, laneOn, laneStroke, LANE_RANK, nameOnTop, type LaneStroke, type Scene, type ScenePlace, type SceneLane } from './wmScene';
+import { along, baseRaster, LOD_DOT, nearSmall, partLine, simplifyLevel, canvasDpr, detailFits, discNamesShown, groundView, laneIndex, lodOf, meets, minZoom, nearestLane, wantsDetail, withRims } from './wmLod';
 import { pillarHeight } from './wmState';
 import { scoreColour, scoreHue } from '../scoreColour';
 import { hourOf, keepLight, keptLight, mapPalette, MAP_LIGHTS, type MapLight, type MapPalette } from './wmDaylight';
@@ -79,8 +83,21 @@ export function discAt(d: DrawnDiscs, x: number, y: number): number {
   return i >= 0 && i < d.n ? i : -1;
 }
 
+/** 2026-12-04 — umgebrochene Namen je Schrift, Breite und Zeilen gemerkt (Messen kostet; je Bild dieselben Namen). */
+const WRAPPED = new Map<string, string[]>();
+
 /** Ein Text in Zeilen (höchstens `rows`; die letzte gekürzt mit „…"). */
 export function wrapText(ctx: Pick<CanvasRenderingContext2D, 'measureText'>, text: string, max: number, rows: number): string[] {
+  const font = (ctx as Partial<CanvasRenderingContext2D>).font;
+  const key = typeof font === 'string' ? `${font}|${Math.round(max)}|${rows}|${text}` : null;
+  const had = key === null ? undefined : WRAPPED.get(key);
+  if (had !== undefined) return had;
+  const res = wrapLines(ctx, text, max, rows);
+  if (key !== null) { if (WRAPPED.size > 6000) WRAPPED.clear(); WRAPPED.set(key, res); }
+  return res;
+}
+
+function wrapLines(ctx: Pick<CanvasRenderingContext2D, 'measureText'>, text: string, max: number, rows: number): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   const out: string[] = [];
   let line = '';
@@ -95,13 +112,19 @@ export function wrapText(ctx: Pick<CanvasRenderingContext2D, 'measureText'>, tex
   return out.map((l) => fitText(ctx, l, max));
 }
 
+/** Die Breiten einzelner Zeichen je Schrift (gemessen, gemerkt). */
+const CHAR_W = new Map<string, number>();
+
 /** Ein Text gebogen auf der Vorderseite einer Scheibe (Mitte bei (x, y), Halbachsen rx, ry), mittig. */
 function curvedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, rx: number, ry: number, font: string, fill: string, halo: string): void {
   ctx.save();
   ctx.font = font;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  const shown = fitText(ctx, text, rx * 2.2);
-  const widths = [...shown].map((ch) => ctx.measureText(ch).width);
+  ctx.lineWidth = 2.5; ctx.strokeStyle = halo; ctx.fillStyle = fill;
+  const shown = fitText(ctx, text, rx * 1.9);
+  const widths = [...shown].map((ch) => { const key = `${font}|${ch}`; let w = CHAR_W.get(key); if (w === undefined) { w = ctx.measureText(ch).width; CHAR_W.set(key, w); } return w; });
+  /* 2026-12-04 — je Zeichen die Abbildung direkt gesetzt (statt save/translate/rotate/restore): dasselbe Bild, weniger Arbeit. */
+  const m = ctx.getTransform();
   const total = widths.reduce((s, w) => s + w, 0);
   /* Von der Mitte (unten, θ = π/2) nach links zurück, dann Zeichen um Zeichen nach rechts (θ fällt). */
   const speed = (th: number) => Math.max(1e-3, Math.hypot(rx * Math.sin(th), ry * Math.cos(th)));
@@ -111,12 +134,10 @@ function curvedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: n
     const half = widths[i] / 2;
     for (let walked = 0; walked < half;) { const d = 0.004; walked += speed(th) * d; th -= d; }
     const px = x + rx * Math.cos(th), py = y + ry * Math.sin(th);
-    ctx.save();
-    ctx.translate(px, py);
-    ctx.rotate(Math.atan2(-ry * Math.cos(th), rx * Math.sin(th)));
-    ctx.lineWidth = 2.5; ctx.strokeStyle = halo; ctx.strokeText(ch, 0, 0);
-    ctx.fillStyle = fill; ctx.fillText(ch, 0, 0);
-    ctx.restore();
+    const r = Math.atan2(-ry * Math.cos(th), rx * Math.sin(th)), co = Math.cos(r), si = Math.sin(r);
+    ctx.setTransform(m.a * co + m.c * si, m.b * co + m.d * si, m.c * co - m.a * si, m.d * co - m.b * si, m.a * px + m.c * py + m.e, m.b * px + m.d * py + m.f);
+    ctx.strokeText(ch, 0, 0);
+    ctx.fillText(ch, 0, 0);
     for (let walked = 0; walked < half;) { const d = 0.004; walked += speed(th) * d; th -= d; }
   });
   ctx.restore();
@@ -326,11 +347,16 @@ function stateMark(ctx: CanvasRenderingContext2D, ground: Rgb, col: Rgb, x: numb
 /** 2026-11-12 — die Farben der Karte kommen aus dem Licht (Tageszeit, hell, dunkel — `wmDaylight.ts`), nicht mehr aus dem Thema der App. */
 type Palette = MapPalette;
 
-/** Die Farbe einer Spur nach ihrer Strichart (auf dem Boden und für ihre Teilwege gleich). */
-function laneColour(tone: LaneStroke['tone'], pal: Palette, land: Rgb): Rgb {
-  return tone === 'route' || tone === 'current' ? pal.lit
-    : tone === 'grey' ? mix(pal.ink, land, 0.7) : tone === 'done' ? mix(pal.lit, land, 0.55) : tone === 'locked' ? mix(pal.ink, land, 0.74)
-      : tone === 'known' ? mix(pal.ink, land, 0.5) : tone === 'walked' ? mix(pal.ink, land, 0.38) : mix(pal.ink, land, 0.28);
+/**
+ * Die Farbe einer Spur nach ihrer Strichart (auf dem Boden und für ihre Teilwege gleich) — deckend als Mischung mit dem Land
+ * (wie eine Deckkraft). 2026-12-04 (Eigentümer) — gegangen liegt in der Mitte zwischen gehbar (`new`) und gesperrt; mit Ziel das
+ * Gegangene in der Mitte zwischen dem Weg und dem Grau.
+ */
+const INK_OF: Readonly<Record<'new' | 'known' | 'walked' | 'locked' | 'grey', number>> = { new: 0.28, known: 0.5, walked: 0.51, locked: 0.74, grey: 0.7 };
+export function laneColour(tone: LaneStroke['tone'], pal: Palette, land: Rgb): Rgb {
+  if (tone === 'route' || tone === 'current') return pal.lit;
+  if (tone === 'done') return mix(pal.lit, mix(pal.ink, land, INK_OF.grey), 0.5);
+  return mix(pal.ink, land, INK_OF[tone]);
 }
 
 /** Grau in einer Ansicht, die den Ort nicht meint — deckend, nur ohne Farbe (wie im Krajobraz). */
@@ -369,21 +395,6 @@ function keptCam(k: string): WorldCam | null {
 function keepCam(k: string, c: WorldCam): void { try { localStorage.setItem(camKey(k), JSON.stringify(c)); } catch { /* ohne Speicher */ } }
 
 
-/** Ein Punkt in `t` (0–1) entlang einer Linie, mit ihrer Richtung. */
-function along(p: readonly number[], t: number): { x: number; y: number; a: number } {
-  let total = 0;
-  for (let i = 2; i < p.length; i += 2) total += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
-  let want = total * t;
-  for (let i = 2; i < p.length; i += 2) {
-    const seg = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
-    if (want <= seg || i === p.length - 2) {
-      const k = seg === 0 ? 0 : Math.min(1, want / seg);
-      return { x: p[i - 2] + (p[i] - p[i - 2]) * k, y: p[i - 1] + (p[i + 1] - p[i - 1]) * k, a: Math.atan2(p[i + 1] - p[i - 1], p[i] - p[i - 2]) };
-    }
-    want -= seg;
-  }
-  return { x: p[0] ?? 0, y: p[1] ?? 0, a: 0 };
-}
 
 /** Das Schloss nach dem Typ der fehlenden Bedingung (§4.4, §10.3) — klein, in Bodeneinheiten. */
 function drawLock(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, symbol: LockSymbol, colour: string, bg: string): void {
@@ -429,11 +440,20 @@ interface GroundLayer {
   readonly k: number;
   readonly x0: number;
   readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
   readonly w: number;
   readonly h: number;
   readonly stamp: string;
-  readonly deep: boolean;
 }
+
+/** 2026-12-04 — so lange nach der letzten Bewegung der Kamera gilt sie noch als bewegt (kein neues Raster, das Bild bleibt leicht). */
+const MOVING_MS = 150;
+/** Die Grundlage des Bodens: die längere Seite in Bildpunkten (Telefon kleiner). */
+const BASE_PX = 2048;
+const BASE_PX_PHONE = 1536;
+/** Ein Ausschnitt des Bodens: die längere Seite höchstens (Speicher der Grafik). */
+const DETAIL_PX = 3072;
 
 const HOME_MARK = '~home';
 
@@ -519,13 +539,22 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     : narrow ? stageHeightFor(disks, size.w, -20, FORE_FIRST, 260, Math.round(window.innerHeight * 0.75)) : null;
   const zoomMax = useRef(40);
   zoomMax.current = size.w === 0 ? 40 : maxZoom(disks, pillarWidth, size.w, size.h);
+  /* 2026-12-04 — und höchstens so weit hinaus, dass die ganze Welt gut das halbe Bild füllt (`wmLod.ts`). */
+  const zoomMin = useRef(0.01);
+  zoomMin.current = size.w === 0 ? 0.01 : Math.min(zoomMax.current, minZoom(scene.extent.radius, size.w, size.h));
+  /* Wann sich die Kamera zuletzt bewegte (solange sie sich bewegt: kein neues Raster des Bodens). */
+  const camAt = useRef(0);
+  /* Ein Telefon (grobe Zeiger, kleiner Schirm): die Auflösung des Bildes bei grossen Welten begrenzt. */
+  const phone = useMemo(() => { try { return window.matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) < 820; } catch { return false; } }, []);
   const camRef = useRef<WorldCam | null>(keptCam(memoryKey));
-  const groundRef = useRef<GroundLayer | null>(null);
+  const groundRef = useRef<{ base: GroundLayer | null; detail: GroundLayer | null }>({ base: null, detail: null });
   const drawnRef = useRef<DrawnPillar[]>([]);
   /* 2026-11-12 (Prompt 25) — wo die Schilder der Wegweiser gezeichnet sind (für den Klick). */
   const signsRef = useRef<{ key: string; x0: number; y0: number; x1: number; y1: number }[]>([]);
   const discsRef = useRef<DrawnDiscs[]>([]);
   const [hoverLane, setHoverLane] = useState<string | null>(null);
+  /* 2026-12-04 — der Turm unter der Maus: nur er (und der gewählte) trägt die Namen seiner Scheiben. */
+  const [hoverPlace, setHoverPlace] = useState<string | null>(null);
   /* 2026-11-12 (Prompt 27) — ein Zeichen unter der Maus („j:<Knoten>" oder „s:<Wegweiser>"): es wird laut. */
   const [hoverMark, setHoverMark] = useState<string | null>(null);
   const markStates = useMemo(() => junctionStates(scene), [scene]);
@@ -570,7 +599,9 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   const setCam = useCallback((c: WorldCam, by?: 'follow') => {
     /* Geführt bestimmt nur die Lehrerin die Kamera (kein Einpassen, kein Gleiten zum eigenen nächsten Schritt). */
     if (followingRef.current && by !== 'follow' && camRef.current !== null && followCamRef.current !== null) return;
-    const next = { ...c, fore: Math.max(FORE_LOW, Math.min(FORE_HIGH, c.fore)), s: Math.max(0.01, Math.min(zoomMax.current, c.s)) };
+    /* Geführt gilt die Grenze hinaus nicht: der Ausschnitt der Lehrerin bleibt ganz, auch auf einem kleinen Schirm. */
+    const next = { ...c, fore: Math.max(FORE_LOW, Math.min(FORE_HIGH, c.fore)), s: Math.max(by === 'follow' ? 0.002 : zoomMin.current, Math.min(zoomMax.current, c.s)) };
+    camAt.current = performance.now();
     camRef.current = next;
     setCamState(next);
     /* Geführt: die eigene gemerkte Kamera bleibt, wie sie war (nach der Stunde ist man, wo man war). */
@@ -611,7 +642,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     const c = camRef.current;
     if (c === null) return;
     cancelAnimationFrame(glideRaf.current);
-    const want = { ...c, cx, cy, s: Math.max(0.01, Math.min(zoomMax.current, s ?? c.s)) };
+    const want = { ...c, cx, cy, s: Math.max(zoomMin.current, Math.min(zoomMax.current, s ?? c.s)) };
     if (motion !== 'full') { setCam(want); return; }
     const t0 = performance.now();
     const MS = 700;
@@ -636,49 +667,56 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     glideTo(m.x, m.y);
   }, [scene, glideTo]);
 
-  /* Der Boden: einmal je Stand, Breite, Farben und Ausschnitt gerastert. */
-  const focusKey = useMemo(() => {
-    if (focus === null) return '';
-    return fnv1a([...focus.remaining, '|', ...focus.done, '|', ...focus.gates, '|', focus.current ?? ''].join(',')).toString(36);
-  }, [focus]);
-  /* 2026-11-24 — die ausgeblendeten Abschnitte (beim Wählen für eine Klasse) zeichnet der Boden mit. */
-  const hiddenKey = useMemo(() => {
-    if (hiddenLanes == null || hiddenLanes.size === 0) return '';
-    return fnv1a([...hiddenLanes].sort().join(',')).toString(36);
-  }, [hiddenLanes]);
-  const stampOf = useMemo(() => `${scene.lanes.length}:${scene.places.length}:${pillarWidth.toFixed(3)}:${focusKey}:${hiddenKey}`, [scene, pillarWidth, focusKey, hiddenKey]);
+  /* Die Striche der Spuren hängen am Stand, am Ziel und an der Wahl für eine Klasse — einmal gerechnet, nicht je Bild. */
   const strokeOf = (l: SceneLane, f: LaneFocus, shown?: ReadonlySet<string>): LaneStroke =>
     hiddenLanes == null ? laneStroke(l, f, shown)
       /* Im Wahlmodus für eine Klasse: sichtbar = kräftig und durchgezogen, ausgeblendet = dünn, grau, gestrichelt — klar zu unterscheiden. */
       : l.sections.length > 0 && l.sections.every((id) => hiddenLanes.has(id)) ? { width: 1.2, dash: [2, 3.5], tone: 'grey', dots: false }
         : { width: 3, dash: [], tone: 'walked', dots: false };
+  const laneStrokes = useMemo(() => scene.lanes.map((l) => strokeOf(l, focus)), [scene, focus, hiddenLanes]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* Je Strichart ein Schlüssel (dieselbe Art: derselbe Pfad im Bild). */
+  const strokeKeys = useMemo(() => laneStrokes.map((k) => `${k.tone}|${k.width}|${k.dash.join(',')}`), [laneStrokes]);
+  /* Umsteigeorte: deutlich nur, wo gerade ein offener Weg beginnt, der Neues bringt — je Stand einmal (fern zählen Vertiefungen nicht, sie sind dann nicht zu sehen). */
+  const hubSets = useMemo(() => {
+    const of = (withDeep: boolean): ReadonlySet<string> => {
+      const strokes = scene.lanes.map((l, i) => ({ l, k: laneStrokes[i] })).filter((x) => withDeep || !x.l.deep);
+      const hubs = new Set(strokes.filter((x) => x.k.tone === 'new' || x.k.tone === 'route' || x.k.tone === 'current').map((x) => x.l.fromId));
+      return hubs;
+    };
+    return { near: of(true), far: of(false) };
+  }, [scene, laneStrokes]);
+  /* 2026-12-04 — die Spuren vorgerechnet: Punkte mit Rand, Rahmen, das Raster ihrer Strecken (`wmLod.ts`). */
+  const lanesIx = useMemo(() => laneIndex(scene.lanes, pillarWidth), [scene, pillarWidth]);
+  const loopLanes = useMemo(() => new Set(scene.loops.map((l) => l.section)), [scene]);
+  /* Die Farben je Ort (Oberseite, Mantel, leiser Ring) als fertige Zeichenketten, solange Licht, Stand und Ferne gleich bleiben. */
+  const colours = useRef(new Map<string, { readonly pal: string; readonly grey: boolean; readonly sat: number; readonly farQ: number; readonly from: Rgb; readonly top: Rgb; readonly side: Rgb; readonly topCss: string; readonly sideCss: string; readonly restCss: string }>());
   /* Die Insel und ihre Bäume: einmal je Gestalt — immer die der ganzen Welt (2026-11-22: auch, wenn nur ein Ausschnitt gezeichnet ist). */
   const island = useMemo(() => islandOf(scene.ground), [scene.ground]);
   const sceneId = useRef(0);
   const lastScene = useRef<Scene | null>(null);
-  if (lastScene.current !== scene) { lastScene.current = scene; sceneId.current += 1; groundRef.current = null; }
+  if (lastScene.current !== scene) { lastScene.current = scene; sceneId.current += 1; groundRef.current = { base: null, detail: null }; }
+  /* 2026-12-04 — der Boden hängt nur an Gestalt, Licht und ob ein Ziel gewählt ist (dann grau); die Spuren liegen nicht mehr darin. */
+  const groundStamp = (pal: Palette): string => `${sceneId.current}:${pal.key}:${focus === null ? 0 : 1}`;
+  /* Ein neuer Ausschnitt des Bodens wartet, bis die Kamera stillsteht. */
+  const groundTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(groundTimer.current), []);
 
-  const rasterGround = (v: View, w: number, h: number, pal: Palette): GroundLayer | null => {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const deep = v.s >= DEEP_FROM;
-    /* Ein Quadrat um die Mitte, das jede Drehung deckt; nie grösser als die Welt. */
-    const half = Math.hypot(w, h) / (2 * v.s * v.fore) + 40;
-    const e = scene.extent;
-    const x0 = Math.max(e.cx - e.radius - 140, v.cx - half), x1 = Math.min(e.cx + e.radius + 140, v.cx + half);
-    const y0 = Math.max(e.cy - e.radius - 140, v.cy - half), y1 = Math.min(e.cy + e.radius + 140, v.cy + half);
-    if (x1 <= x0 || y1 <= y0) return null;
-    const k = Math.min(v.s * dpr, 6000 / Math.max(x1 - x0, y1 - y0));
+  /** Ein Stück des Bodens (Welt x0…x1, y0…y1) mit k Bildpunkten je Einheit; `css`: Einheiten je Bildpunkt des Schirms (Striche). */
+  const rasterGround = (x0: number, y0: number, x1: number, y1: number, k: number, css: number, flat: boolean, pal: Palette, reuse: HTMLCanvasElement | null): GroundLayer | null => {
+    if (!(x1 > x0 && y1 > y0 && k > 0)) return null;
     const cw = Math.max(1, Math.ceil((x1 - x0) * k)), ch = Math.max(1, Math.ceil((y1 - y0) * k));
-    const canvas = document.createElement('canvas');
-    canvas.width = cw; canvas.height = ch;
+    const canvas = reuse ?? document.createElement('canvas');
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
     const g = canvas.getContext('2d');
     if (g === null) return null;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, cw, ch);
     g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
-    const px = 1 / v.s;
+    const px = css;
     /* Das Wasser, der Strand, das Land (die Insel folgt der Gestalt der Welt) und die Bäume — bei gewähltem Ziel grau. */
     const fx = focus;
     const neutral = mix(pal.surface, pal.ink, 0.12);
-    const calm = (c: Rgb, k: number): Rgb => (fx === null ? c : mix(c, neutral, k));
+    const calm = (c: Rgb, q: number): Rgb => (fx === null ? c : mix(c, neutral, q));
     const land = calm(pal.land, 0.55);
     /* 2026-11-12 — das Wasser malt der Boden nicht (sonst stünde sein Rechteck im Verlauf des Lichts): darunter liegen Himmel und Sonne. */
     /*
@@ -696,7 +734,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     g.fillStyle = rgbCss(land);
     discs(island.land, 0);
     /* Bäume: nah stehen sie aufrecht (im Bild, mit den Säulen); auf dem Boden nur ihr Schatten — fern die flache Krone. */
-    const flat = v.s * TREE_SIZE < TREE_UPRIGHT;
     g.fillStyle = rgbCss(calm(mix(pal.treeShade, pal.land, flat ? 0 : 0.45), 0.6));
     g.beginPath();
     for (const [tx, ty, ts] of island.trees) {
@@ -713,67 +750,16 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     }
     /* Scheiben der Blöcke, knapp über dem Boden. */
     for (const b of scene.blocks) {
+      if (!inRaster(b.x, b.y, b.r)) continue;
       g.fillStyle = rgbCss(pal.floorDeep);
       g.beginPath(); g.arc(b.x, b.y, b.r, 0, Math.PI * 2); g.fill();
       g.strokeStyle = rgbCss(pal.casing); g.lineWidth = 2 * px; g.stroke();
     }
     /*
-      2026-11-10 (Eigentümer: „keine Farbe je Erzählung; Farbe nur für den Stand und den gewählten Weg") — DIE SPUREN in drei
-      Stricharten (`laneStroke`): dick = gegangen, dünn = gehbar ohne Neues, gestrichelt = bringt Neues (dichter, je weniger neu);
-      gesperrt blass gestrichelt. Mit gewähltem Ziel: der offene Weg in der Farbe des Weges, der jetzige Schritt kräftiger, das
-      Gegangene dünn, alles andere grau. Je Spur ein Winkel kurz vor dem Ende: die Richtung.
+      2026-12-04 — DIE SPUREN, Umsteigeringe und das Haus liegen nicht mehr im Boden: der Zeichner zieht sie je Bild in Bildpunkten
+      (ein Raster gab ihnen die Breite des Zooms, in dem es entstand — nach dem Zoomen erst zu dick oder zu dünn, dann ein Sprung).
     */
-    g.lineCap = 'round'; g.lineJoin = 'round';
-    const path = (pts: readonly number[]) => { g.beginPath(); for (let i = 0; i < pts.length; i += 2) { if (i === 0) g.moveTo(pts[0], pts[1]); else g.lineTo(pts[i], pts[i + 1]); } };
-    const chevron = (pts: readonly number[], at: number, size: number, width: number) => {
-      const m = along(pts, at);
-      g.beginPath();
-      g.moveTo(m.x - Math.cos(m.a) * size - Math.sin(m.a) * size, m.y - Math.sin(m.a) * size + Math.cos(m.a) * size);
-      g.lineTo(m.x + Math.cos(m.a) * size * 0.8, m.y + Math.sin(m.a) * size * 0.8);
-      g.lineTo(m.x - Math.cos(m.a) * size + Math.sin(m.a) * size, m.y - Math.sin(m.a) * size - Math.cos(m.a) * size);
-      g.lineWidth = width;
-      g.stroke();
-    };
-    const toneColour = (tone: LaneStroke['tone']): Rgb => laneColour(tone, pal, land);
-    const RANK: Readonly<Record<LaneStroke['tone'], number>> = { grey: 0, done: 1, locked: 1, known: 2, new: 3, walked: 3, route: 4, current: 5 };
-    const strokes = scene.lanes.filter((l) => !(l.deep && !deep)).map((l) => ({ l, k: strokeOf(l, fx), pts: withRims(l, pillarWidth) }))
-      .sort((x, y) => RANK[x.k.tone] - RANK[y.k.tone]);
-    for (const { l, k, pts } of strokes) {
-      const lead = k.tone === 'route' || k.tone === 'current';
-      if (lead) { g.strokeStyle = rgbCss(pal.casing); g.lineWidth = (k.width + 3) * px; g.setLineDash([]); path(pts); g.stroke(); }
-      const colour = rgbCss(toneColour(k.tone));
-      g.strokeStyle = colour;
-      g.lineWidth = k.width * px;
-      g.setLineDash(k.dash.map((d) => d * px));
-      path(pts);
-      g.stroke();
-      g.setLineDash([]);
-      if (k.tone === 'grey') continue;
-      if (lead) chevron(pts, 0.55, 4.5 * px, 1.8 * px);
-      chevron(pts, 0.84, (2.2 + k.width * 0.4) * px, Math.max(1, k.width * 0.6) * px);
-      /* Gesperrt aus einem anderen Grund als einem Turm (Kenntnis, Wiederholung, …): sein Zeichen, erst nah. */
-      if (k.tone === 'locked' && l.requires.length === 0 && l.symbol !== null && v.s >= LOCKS_FROM) {
-        const at = along(pts, 0.2);
-        drawLock(g, at.x, at.y, 4.5 * px, l.symbol, colour, rgbCss(pal.land));
-      }
-    }
-    /* Umsteigeorte: ein Ring auf dem Boden — deutlich nur, wo gerade ein offener Weg beginnt, der Neues bringt. */
-    const hubs = new Set(strokes.filter((x) => x.k.tone === 'new' || x.k.tone === 'route' || x.k.tone === 'current').map((x) => x.l.fromId));
-    for (const p of scene.places) {
-      if (!p.station) continue;
-      const on = hubs.has(p.id) && (fx === null || !greyPlace(fx, p.id));
-      g.strokeStyle = rgbCss(mix(pal.ink, pal.land, on ? 0.35 : 0.85));
-      g.lineWidth = (on ? 1.8 : 0.8) * px;
-      g.beginPath(); g.arc(p.x, p.y, p.r * pillarWidth + 7, 0, Math.PI * 2); g.stroke();
-    }
-    /* Das Haus: eine runde Platte. */
-    if (scene.home !== null) {
-      const hm = scene.home;
-      g.fillStyle = rgbCss(pal.floorDeep);
-      g.beginPath(); g.arc(hm.x, hm.y, hm.r, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = rgbCss(pal.casing); g.lineWidth = 2 * px; g.stroke();
-    }
-    return { canvas, k, x0, y0, w: cw, h: ch, stamp: `${sceneId.current}:${stampOf}:${pal.key}`, deep, flat };
+    return { canvas, k, x0, y0, x1, y1, w: cw, h: ch, stamp: groundStamp(pal), flat };
   };
 
   const draw = useCallback(() => {
@@ -782,7 +768,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     const pal = palette;
     if (canvas === null || c === null || pal === null || size.w === 0) return;
     const t0 = performance.now();
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = canvasDpr(window.devicePixelRatio, phone, scene.places.length);
     if (canvas.width !== Math.round(size.w * dpr) || canvas.height !== Math.round(size.h * dpr)) { canvas.width = Math.round(size.w * dpr); canvas.height = Math.round(size.h * dpr); }
     const ctx = canvas.getContext('2d');
     if (ctx === null) return;
@@ -798,19 +784,48 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     ctx.fillStyle = sea;
     ctx.fillRect(0, 0, size.w, size.h);
 
-    /* Der Boden: neu, wenn er nicht mehr deckt, zu grob ist oder der Stand sich änderte. */
-    let gl = groundRef.current;
-    const stamp = `${sceneId.current}:${stampOf}:${pal.key}`;
-    const need = (layer: GroundLayer | null): boolean => {
-      if (layer === null || layer.stamp !== stamp || layer.deep !== (v.s >= DEEP_FROM) || layer.flat !== (v.s * TREE_SIZE < TREE_UPRIGHT)) return true;
-      const half = Math.hypot(size.w, size.h) / (2 * v.s * v.fore);
-      const e = scene.extent;
-      const wantX0 = Math.max(e.cx - e.radius - 140, v.cx - half), wantX1 = Math.min(e.cx + e.radius + 140, v.cx + half);
-      const wantY0 = Math.max(e.cy - e.radius - 140, v.cy - half), wantY1 = Math.min(e.cy + e.radius + 140, v.cy + half);
-      const covers = wantX0 >= layer.x0 - 1 && wantY0 >= layer.y0 - 1 && wantX1 <= layer.x0 + layer.w / layer.k + 1 && wantY1 <= layer.y0 + layer.h / layer.k + 1;
-      return !covers || layer.k < v.s * dpr * 0.45;
+    /*
+      2026-12-04 — DER BODEN: die Grundlage über die ganze Welt (einmal je Stand und Licht, immer da); ist sie zu grob für das Bild
+      oder stehen die Bäume aufrecht, in Ruhe dazu ein schärferer Ausschnitt. Bewegt sich die Kamera, wird nie gerastert: es gilt,
+      was das Bild deckt (der alte Ausschnitt oder die Grundlage), und kurz nach dem Stillstand kommt der neue.
+    */
+    const gs = groundRef.current;
+    const stamp = groundStamp(pal);
+    const moving = performance.now() - camAt.current < MOVING_MS;
+    /* Was in Bewegung wegblieb (ein schärferer Boden, die Namen der Scheiben), kommt kurz nach dem Stillstand: ein Bild mehr. */
+    let settleLater = false;
+    const flatNow = v.s * TREE_SIZE < TREE_UPRIGHT;
+    if (gs.base === null || gs.base.stamp !== stamp) {
+      const b = baseRaster(scene.extent, 140, phone ? BASE_PX_PHONE : BASE_PX);
+      gs.base = rasterGround(b.x0, b.y0, b.x1, b.y1, b.k, 1 / Math.max(b.k, 1e-6), true, pal, gs.base?.canvas ?? null);
+      gs.detail = null;
+    }
+    /* Was vom Boden im Bild liegt — nie mehr als die Welt (am Rand ist ringsum Wasser, das niemand rastert). */
+    const view0 = groundView(v, size.w, size.h, 8);
+    const ext = scene.extent;
+    const seen = {
+      x0: Math.max(ext.cx - ext.radius - 140, view0.x0), y0: Math.max(ext.cy - ext.radius - 140, view0.y0),
+      x1: Math.min(ext.cx + ext.radius + 140, view0.x1), y1: Math.min(ext.cy + ext.radius + 140, view0.y1)
     };
-    if (need(gl)) { gl = rasterGround(v, size.w, size.h, pal); groundRef.current = gl; }
+    const covers = (l: GroundLayer) => seen.x0 >= l.x0 - 1 && seen.y0 >= l.y0 - 1 && seen.x1 <= l.x1 + 1 && seen.y1 <= l.y1 + 1;
+    let gl: GroundLayer | null = gs.base;
+    let groundKind = 'base';
+    if (gs.base !== null && seen.x1 > seen.x0 && seen.y1 > seen.y0 && (wantsDetail(gs.base.k, v.s, dpr) || !flatNow)) {
+      const d0 = gs.detail;
+      const stale = (layer: GroundLayer) => layer.stamp !== stamp || layer.flat !== flatNow;
+      const fits = d0 !== null && !stale(d0) && detailFits(d0, seen, v.s, dpr);
+      if (!fits && !moving) {
+        /* Der Ausschnitt: was im Bild liegt, ringsum ein Viertel mehr (kleine Verschiebungen brauchen keinen neuen), nie über die Welt hinaus. */
+        const e = scene.extent;
+        const mx = (seen.x1 - seen.x0) * 0.25, my = (seen.y1 - seen.y0) * 0.25;
+        const x0 = Math.max(e.cx - e.radius - 140, seen.x0 - mx), x1 = Math.min(e.cx + e.radius + 140, seen.x1 + mx);
+        const y0 = Math.max(e.cy - e.radius - 140, seen.y0 - my), y1 = Math.min(e.cy + e.radius + 140, seen.y1 + my);
+        const k = Math.min(v.s * dpr, DETAIL_PX / Math.max(1, x1 - x0, y1 - y0));
+        if (k > gs.base.k * 1.05 || !flatNow) gs.detail = rasterGround(x0, y0, x1, y1, k, 1 / v.s, flatNow, pal, d0?.canvas ?? null);
+      } else if (!fits) settleLater = true;
+      const d1 = gs.detail;
+      if (d1 !== null && d1.stamp === stamp && covers(d1)) { gl = d1; groundKind = fits || !moving ? 'detail' : 'stale'; }
+    }
     if (gl !== null) {
       /* Weltpunkt (u/k + x0, v/k + y0) → Schirm: eine affine Abbildung. */
       const a = (v.s * v.ca) / gl.k, cc = (-v.s * v.sa) / gl.k;
@@ -822,6 +837,115 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       ctx.drawImage(gl.canvas, 0, 0);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
+    canvas.dataset.wmGround = groundKind;
+
+    /*
+      2026-11-10 (Eigentümer: „keine Farbe je Erzählung; Farbe nur für den Stand und den gewählten Weg") — DIE SPUREN nach ihrem
+      Stand (`laneStroke`); mit gewähltem Ziel der offene Weg in der Farbe des Weges, der jetzige Schritt kräftiger, das Gegangene
+      dünn, alles andere grau. Je Spur ein Winkel kurz vor dem Ende: die Richtung.
+      2026-12-04 (Eigentümer: „beim Hinein- und Herauszoomen ändert sich die Breite der Wege nicht gleich — ein Verzug") — je Bild
+      in BILDPUNKTEN gezogen: dieselbe Breite bei jedem Zoom, sofort. Nur Spuren, deren Rahmen im Bild liegt; je Strichart EIN
+      Pfad (Punkte, die näher als 1,5 Bildpunkte am vorigen liegen, fallen weg — fern wird eine Spur von selbst einfach).
+    */
+    const neutralL = mix(pal.surface, pal.ink, 0.12);
+    const landL = focus === null ? pal.land : mix(pal.land, neutralL, 0.55);
+    const seenL = groundView(v, size.w, size.h, 24);
+    const deepL = v.s >= DEEP_FROM;
+    const groups = new Map<string, { readonly k: LaneStroke; readonly path: Path2D; readonly colour: string }>();
+    const chev = new Map<string, { readonly path: Path2D; readonly width: number; readonly colour: string; readonly rank: number }>();
+    const locks: { x: number; y: number; symbol: LockSymbol; colour: string }[] = [];
+    const hubs = deepL ? hubSets.near : hubSets.far;
+    let lanesShown = 0;
+    const { ca, sa, fore, s: vs, ox, oy } = v;
+    const vcx = v.cx, vcy = v.cy;
+    /* Die Stufe der Vereinfachung: so grob, wie der Zoom erlaubt (unter einem halben Bildpunkt Abweichung). */
+    const lvl = simplifyLevel(vs);
+    const chevron = (path: Path2D, m: { readonly x: number; readonly y: number; readonly a: number }, size0: number) => {
+      const [x, y] = toScr(v, m.x, m.y, 0);
+      const [x2, y2] = toScr(v, m.x + Math.cos(m.a), m.y + Math.sin(m.a), 0);
+      const an = Math.atan2(y2 - y, x2 - x), co = Math.cos(an), si = Math.sin(an);
+      path.moveTo(x - co * size0 - si * size0, y - si * size0 + co * size0);
+      path.lineTo(x + co * size0 * 0.8, y + si * size0 * 0.8);
+      path.lineTo(x - co * size0 + si * size0, y - si * size0 - co * size0);
+    };
+    for (let i = 0; i < scene.lanes.length; i += 1) {
+      const l = scene.lanes[i];
+      const k = laneStrokes[i];
+      if (l.deep && !deepL) continue;
+      const geo = lanesIx.geo[i];
+      if (!meets(geo, seenL)) continue;
+      lanesShown += 1;
+      const key = strokeKeys[i];
+      let gr = groups.get(key);
+      if (gr === undefined) { gr = { k, path: new Path2D(), colour: rgbCss(laneColour(k.tone, pal, landL)) }; groups.set(key, gr); }
+      const p = geo.lods[lvl];
+      let lx = 0, ly = 0;
+      for (let q = 0; q < p.length; q += 2) {
+        const dx = p[q] - vcx, dy = p[q + 1] - vcy;
+        const sx = ox + (dx * ca - dy * sa) * vs, sy = oy - (dx * sa + dy * ca) * fore * vs;
+        if (q === 0) gr.path.moveTo(sx, sy);
+        else if (q === p.length - 2 || Math.abs(sx - lx) + Math.abs(sy - ly) >= 1.5) gr.path.lineTo(sx, sy);
+        else continue;
+        lx = sx; ly = sy;
+      }
+      /* Der Winkel der Richtung (und am Weg ein zweiter, grösserer) — nur, wo die Spur im Bild lang genug ist. */
+      if (k.tone === 'grey' || geo.len * vs < 36) continue;
+      const lead = k.tone === 'route' || k.tone === 'current';
+      const cw = Math.max(1, k.width * 0.6);
+      const ck = `${k.tone}|${cw}`;
+      let ch = chev.get(ck);
+      if (ch === undefined) { ch = { path: new Path2D(), width: cw, colour: gr.colour, rank: LANE_RANK[k.tone] }; chev.set(ck, ch); }
+      chevron(ch.path, geo.at84, 2.2 + k.width * 0.4);
+      if (lead) {
+        let big = chev.get(`${k.tone}|lead`);
+        if (big === undefined) { big = { path: new Path2D(), width: 1.8, colour: gr.colour, rank: LANE_RANK[k.tone] }; chev.set(`${k.tone}|lead`, big); }
+        chevron(big.path, geo.at55, 4.5);
+      }
+      /* Gesperrt aus einem anderen Grund als einem Turm (Kenntnis, Wiederholung, …): sein Zeichen, erst nah. */
+      if (k.tone === 'locked' && l.requires.length === 0 && l.symbol !== null && v.s >= LOCKS_FROM) {
+        const [x, y] = toScr(v, geo.at20.x, geo.at20.y, 0);
+        locks.push({ x, y, symbol: l.symbol, colour: gr.colour });
+      }
+    }
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const laneStyles: string[] = [];
+    for (const gr of [...groups.values()].sort((x, y) => LANE_RANK[x.k.tone] - LANE_RANK[y.k.tone])) {
+      if (gr.k.tone === 'route' || gr.k.tone === 'current') { ctx.setLineDash([]); ctx.strokeStyle = rgbCss(pal.casing); ctx.lineWidth = gr.k.width + 3; ctx.stroke(gr.path); }
+      ctx.setLineDash(gr.k.dash);
+      ctx.strokeStyle = gr.colour;
+      ctx.lineWidth = gr.k.width;
+      ctx.stroke(gr.path);
+      laneStyles.push(`${gr.k.tone}:${gr.k.width}:${gr.k.dash.length > 0 ? 'dash' : 'solid'}:${gr.colour}`);
+    }
+    ctx.setLineDash([]);
+    for (const ch of [...chev.values()].sort((x, y) => x.rank - y.rank)) { ctx.strokeStyle = ch.colour; ctx.lineWidth = ch.width; ctx.stroke(ch.path); }
+    for (const lk of locks) drawLock(ctx, lk.x, lk.y, 4.5, lk.symbol, lk.colour, rgbCss(pal.land));
+    /* Umsteigeorte: ein Ring auf dem Boden — deutlich nur, wo gerade ein offener Weg beginnt, der Neues bringt. */
+    {
+      const ringOn = new Path2D(), ringOff = new Path2D();
+      for (const p of scene.places) {
+        if (!p.station) continue;
+        const R = (p.r * pillarWidth + 7) * vs;
+        const [x, y] = toScr(v, p.x, p.y, 0);
+        if (x + R < 0 || x - R > size.w || y + R * fore < 0 || y - R * fore > size.h) continue;
+        const on = hubs.has(p.id) && (focus === null || !greyPlace(focus, p.id));
+        const path = on ? ringOn : ringOff;
+        path.moveTo(x + R, y); path.ellipse(x, y, R, R * fore, 0, 0, Math.PI * 2);
+      }
+      ctx.strokeStyle = rgbCss(mix(pal.ink, pal.land, 0.85)); ctx.lineWidth = 0.8; ctx.stroke(ringOff);
+      ctx.strokeStyle = rgbCss(mix(pal.ink, pal.land, 0.35)); ctx.lineWidth = 1.8; ctx.stroke(ringOn);
+    }
+    /* Das Haus: eine runde Platte (über den Spuren, die dort beginnen). */
+    if (scene.home !== null) {
+      const hm = scene.home;
+      const [x, y] = toScr(v, hm.x, hm.y, 0);
+      ctx.fillStyle = rgbCss(pal.floorDeep);
+      ctx.beginPath(); ctx.ellipse(x, y, hm.r * vs, hm.r * vs * fore, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = rgbCss(pal.casing); ctx.lineWidth = 2; ctx.stroke();
+    }
+    canvas.dataset.wmLanesShown = String(lanesShown);
+    canvas.dataset.wmMoving = moving ? '1' : '';
+    canvas.dataset.wmLaneStyles = laneStyles.join(' ');
 
     /* Ein Weg leuchtet (Blase, Navigation): breit unter den Säulen. */
     const glowLanes = (ids: readonly string[] | null, strong: boolean) => {
@@ -858,8 +982,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     }
     canvas.dataset.wmHoverLane = hoverLane ?? '';
 
-    /* Säulen von hinten nach vorn. */
-    const list = scene.places.map((p) => ({ p, d: depth(v, p.x, p.y) })).sort((x, y) => x.d - y.d);
+    /* Säulen von hinten nach vorn (welche im Bild stehen: unten, nach `look`). */
     /* Die Bäume im Bild (nah): wie das Haus aufrecht — Stamm, Krone mit Schatten und Licht; vor und hinter den Säulen. */
     const upright = v.s * TREE_SIZE >= TREE_UPRIGHT;
     const trees: { x: number; y: number; s: number; d: number }[] = [];
@@ -888,11 +1011,9 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         ctx.beginPath(); ctx.ellipse(tr.x - tr.s * 0.3, cy - tr.s * 0.25, tr.s * 0.22, tr.s * 0.16, 0, 0, Math.PI * 2); ctx.fill();
       }
     };
-    let dmin = Infinity, dmax = -Infinity;
-    for (const it of list) { dmin = Math.min(dmin, it.d); dmax = Math.max(dmax, it.d); }
-    const drawn: DrawnPillar[] = [];
-    /* 2026-11-12 (Eigentümer: „die Texte richtig verdeckt von dem, was davor steht") — je gezeichnete Säule ihre Tiefe (für Zeichen am Boden). */
-    const drawnDepth: number[] = [];
+    /* Wie fern ein Ort ist (blasser): über die Tiefe der ganzen Welt — gleich, welcher Ausschnitt im Bild ist (beim Ziehen bleibt die Farbe). */
+    const dmid = depth(v, scene.extent.cx, scene.extent.cy);
+    const dmin = dmid - scene.extent.radius, dmax = dmid + scene.extent.radius;
     /*
       Das Abspielen (`wmViews.ts`): je geändertem Ort Höhe, Sättigung, Stufe und Punkt zwischen vorher und jetzt; neue Stufen
       leuchten auf, ein eroberter Ort schickt einen Ring über den Boden. „ograniczone": nur ein kurzes Aufleuchten des Randes.
@@ -928,35 +1049,67 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     let discNames = 0;
     let dueFlags = 0;
     let placedRings = 0;
-    for (const { p, d: dp } of list) {
-      treesUpTo(dp);
+    /*
+      2026-12-04 — ERST DIE LAGE, DANN DAS MALEN: welche Säulen im Bild stehen (die anderen kosten nichts weiter), von hinten nach
+      vorn; daraus das Raster der gezeichneten Säulen — so weiss jeder Name schon beim Malen, ob eine nähere Säule ihn verdecken wird.
+    */
+    const discPx = DISC_H * heightScale * v.lift * v.s;
+    const vis: { readonly p: ScenePlace; readonly d: number; readonly X: number; readonly Yb: number; readonly Yt: number; readonly rx: number; readonly ry: number; readonly hWorld: number; readonly nDisc: number; readonly a: ReturnType<typeof look> }[] = [];
+    for (const p of scene.places) {
       const [X, Yb] = toScr(v, p.x, p.y, 0);
       const rx = p.r * pillarWidth * v.s, ry = rx * v.fore;
       if (X + rx < -40 || X - rx > size.w + 40 || Yb + ry < -40) continue;
       const a = look(p);
       /* Die Scheiben (je fehlende Voraussetzung eine, alle gleich hoch), darauf der Turm. */
       const nDisc = Math.min(p.discs.length, DISC_MAX);
-      const discPx = DISC_H * heightScale * v.lift * v.s;
       const hWorld = a.h * heightScale + nDisc * DISC_H * heightScale;
       const Yt = Yb - hWorld * v.lift * v.s - (a.conquered ? 1.5 * v.lift * v.s : 0);
       if (Yt - ry > size.h + 40) continue;
+      vis.push({ p, d: depth(v, p.x, p.y), X, Yb, Yt, rx, ry, hWorld, nDisc, a });
+    }
+    vis.sort((x, y) => x.d - y.d);
+    const drawn: DrawnPillar[] = vis.map((q) => ({ id: q.p.id, x: q.X, top: q.Yt, bottom: q.Yb, rx: q.rx, ry: q.ry }));
+    /* 2026-11-12 (Eigentümer: „die Texte richtig verdeckt von dem, was davor steht") — je gezeichnete Säule ihre Tiefe (für Zeichen am Boden). */
+    const drawnDepth: number[] = vis.map((q) => q.d);
+    /* Das Raster der gezeichneten Säulen (Treffen; `wmPick.ts`). */
+    const grid = pickGrid(drawn);
+    gridRef.current = grid;
+    const lods = { dot: 0, plain: 0, full: 0 };
+    let namesHidden = 0;
+    for (let vi = 0; vi < vis.length; vi += 1) {
+      const { p, d: dp, X, Yb, Yt, rx, ry, hWorld, nDisc, a } = vis[vi];
+      treesUpTo(dp);
+      /* 2026-12-04 — die Stufe nach der Grösse im Bild: fern ein flacher Stab mit Punkt (kein Verlauf, keine Stufen, keine Schrift). */
+      const lod = lodOf(rx);
+      lods[lod] += 1;
       /* Die Farbe: Thema; der Stand nur als Sättigung; fern blasser, nie durchsichtig; eine Ansicht, die den Ort nicht meint: grau. */
       const greyed = (lit !== null && !lit.has(p.id)) || (focus !== null && greyPlace(focus, p.id));
       /* In einer Ansicht steht, was sie meint, in voller Farbe und mit Rand (sonst ginge ein nie gesehener Ort im Grau unter). */
       const meant = lit !== null && !greyed;
       if (meant) litCount += 1;
-      const far = dmax > dmin ? (dmax - dp) / (dmax - dmin) : 0;
-      const own = greyed ? greyOf(p.color, pal) : p.color;
+      const farQ = Math.round((dmax > dmin ? (dmax - dp) / (dmax - dmin) : 0) * 64);
       const satMix = greyed || meant ? 0 : a.sat;
-      const base = mix(mix(mix(own, pal.floor, satMix), pal.haze, far * 0.32), pal.tint, greyed ? pal.tintK * 0.5 : pal.tintK);
-      const top = mix(base, pal.dark ? pal.ink : pal.surface, 0.12);
-      const side = mix(base, pal.dark ? pal.surface : pal.ink, 0.2);
+      /* 2026-12-04 — die Farben je Ort gemerkt, solange sich nichts an ihnen ändert (Mischen und Schreiben der Farben kostete fern am meisten). */
+      let cc = colours.current.get(p.id);
+      if (cc === undefined || cc.farQ !== farQ || cc.sat !== satMix || cc.grey !== greyed || cc.pal !== pal.key || cc.from !== p.color) {
+        const own = greyed ? greyOf(p.color, pal) : p.color;
+        const far = farQ / 64;
+        const base = mix(mix(mix(own, pal.floor, satMix), pal.haze, far * 0.32), pal.tint, greyed ? pal.tintK * 0.5 : pal.tintK);
+        const t1 = mix(base, pal.dark ? pal.ink : pal.surface, 0.12), s1 = mix(base, pal.dark ? pal.surface : pal.ink, 0.2);
+        cc = { pal: pal.key, grey: greyed, sat: satMix, farQ, from: p.color, top: t1, side: s1, topCss: rgbCss(t1), sideCss: rgbCss(s1), restCss: rgbCss(mix(t1, pal.ink, 0.16)) };
+        colours.current.set(p.id, cc);
+      }
+      const { top, side } = cc;
       /* Eben erobert: ein Ring läuft über den Boden (hinter der Säule verdeckt, wie der Boden). */
       if (a.ring >= 0) {
         ctx.beginPath(); ctx.ellipse(X, Yb, rx * (1 + 0.9 * a.ring), ry * (1 + 0.9 * a.ring), 0, 0, Math.PI * 2);
         ctx.strokeStyle = rgbCss(pal.lit); ctx.lineWidth = 0.6 + 3 * (1 - a.ring); ctx.stroke();
       }
-      if (hWorld > 0.5) {
+      if (hWorld > 0.5 && lod === 'dot') {
+        /* Fern: der Mantel als flacher Stab (so schmal sieht niemand die Rundung). */
+        ctx.fillStyle = cc.sideCss;
+        ctx.fillRect(X - rx, Yt, rx * 2, Yb - Yt);
+      } else if (hWorld > 0.5) {
         ctx.beginPath();
         ctx.moveTo(X - rx, Yt);
         ctx.lineTo(X - rx, Yb);
@@ -970,7 +1123,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
           gr.addColorStop(0.38, rgbCss(mix(side, pal.surface, 0.1)));
           gr.addColorStop(1, rgbCss(mix(side, pal.ink, 0.28)));
           ctx.fillStyle = gr;
-        } else ctx.fillStyle = rgbCss(side);
+        } else ctx.fillStyle = cc.sideCss;
         ctx.fill();
         /*
           2026-11-10 (Eigentümer) — DIE SCHEIBEN: fern nur der Turm und seine Höhe; näher je Scheibe ein Streifen (der oberste,
@@ -984,7 +1137,14 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
           }
           discsDrawn.push({ id: p.id, x: X, base: Yb, rx, ry, step: discPx, n: nDisc });
           stripeCount += 1;
-          if (discPx >= DISC_NAME_PX && rx >= 30) {
+          /*
+            2026-12-04 (Eigentümer: „auf jeder Säule stehen übereinander die Namen, vieles überdeckt sich") — die Namen der Scheiben nur am
+            gewählten oder überfahrenen Turm, oder ganz nah (`discNamesShown`); sonst zeigen die Streifen, wie viel davor liegt.
+          */
+          /* In Bewegung (Ziehen, Zoomen, Gleiten) nur am gewählten Turm: gebogene Schrift ist teuer, sie kommt im Stillstand. */
+          const namesNow = discPx >= DISC_NAME_PX && rx >= 30 && discNamesShown(rx, chosen === p.id, hoverPlace === p.id);
+          if (namesNow && moving && chosen !== p.id) settleLater = true;
+          if (namesNow && (!moving || chosen === p.id)) {
             const fs = Math.max(8, Math.min(11, discPx * 0.72));
             for (let i = 0; i < nDisc; i += 1) {
               const name = scene.byId.get(p.discs[i])?.label ?? '';
@@ -994,8 +1154,10 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
           }
         }
       }
-      ctx.fillStyle = rgbCss(top);
-      ctx.beginPath(); ctx.ellipse(X, Yt, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = cc.topCss;
+      /* Fern (so klein ist die Ellipse ein Punkt): ein Rechteck, ausser sie trägt einen Rand. */
+      if (lod === 'dot' && chosen !== p.id && a.outline <= 0 && !meant) ctx.fillRect(X - rx, Yt - ry, rx * 2, ry * 2);
+      else { ctx.beginPath(); ctx.ellipse(X, Yt, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
       if (chosen === p.id) { ctx.strokeStyle = rgbCss(pal.lit); ctx.lineWidth = 2.5; ctx.stroke(); }
       else if (a.outline > 0) { ctx.strokeStyle = rgbCss(pal.lit); ctx.lineWidth = 0.5 + 2.5 * a.outline; ctx.stroke(); }
       else if (meant) { ctx.strokeStyle = rgbCss(pal.ink); ctx.lineWidth = 1.8; ctx.stroke(); }
@@ -1021,18 +1183,21 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
             der Ort sitzt (`share`), in der Farbe dieses Anteils (`scoreColour`, dieselbe Skala wie überall); der Rest leise.
           */
           const share = Math.max(0, Math.min(1, p.share));
-          band(-Math.PI / 2, Math.PI * 1.5, rgbCss(mix(top, pal.ink, 0.16)));
+          band(-Math.PI / 2, Math.PI * 1.5, cc.restCss);
           if (share > 0.004) band(-Math.PI / 2, -Math.PI / 2 + share * Math.PI * 2, scoreColour(share));
         } else if (p.levels > 0) {
           const gap = Math.min(0.08, Math.PI / (p.levels * 8));
           for (let i = 0; i < p.levels; i += 1) {
             const a0 = -Math.PI / 2 + (i * 2 * Math.PI) / p.levels + gap, a1 = -Math.PI / 2 + ((i + 1) * 2 * Math.PI) / p.levels - gap;
             const fresh = a.flash > 0 && i >= a.from && i < a.level;
-            band(a0, a1, rgbCss(i < a.level ? (fresh ? mix(pal.lit, pal.surface, 0.35 * a.flash) : pal.lit) : mix(top, pal.ink, 0.16)));
+            band(a0, a1, i < a.level ? rgbCss(fresh ? mix(pal.lit, pal.surface, 0.35 * a.flash) : pal.lit) : cc.restCss);
           }
         }
       }
-      const named = nameOnTop(rx, ry);
+      /* 2026-12-04 — ein Name, den eine nähere Säule zu zwei Dritteln verdecken wird, fällt weg (halb lesbare Reste stören nur). */
+      const fits = nameOnTop(rx, ry);
+      const named = fits && !nameCovered(grid, vi, X, Yt, rx * 1.5);
+      if (fits && !named) namesHidden += 1;
       /*
         2026-11-10 (Eigentümer: „der Stern schwebt über dem Turm, räumlich wie das Haus") — 2026-11-12: wirklich räumlich: er schwebt
         über der MITTE der Oberseite, in fester Höhe über ihr. Von oben gesehen steht er auf der Mitte, je flacher der Blick, desto
@@ -1052,12 +1217,20 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         ctx.restore();
         placedRings += 1;
       }
+      /*
+        2026-12-04 (Mitgewusst, `implied.ts`) — gekonnt durch das, was darauf aufbaut, nicht durch eigene Antworten: ein
+        GEPUNKTETER Ring (runde Punkte) — anders als der gestrichelte der Einstufung und als die Farbe eigener Kenntnis.
+      */
+      if (p.implied && !p.placed && rx > 3) {
+        ctx.save();
+        ctx.setLineDash([0.1, 5]); ctx.lineCap = 'round'; ctx.lineWidth = 2.6; ctx.strokeStyle = rgbCss(pal.ink);
+        ctx.beginPath(); ctx.ellipse(X, Yt, rx + 3, ry + 3 * v.fore, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
       /* Fällige Karten an einem eroberten Turm: ein kleines Fähnchen, auch von weit. */
       if (p.due) { drawDue(ctx, X + Math.max(3, rx * 0.55), Yt - Math.max(1, ry * 0.3), pal, DUE_COLOUR[dueLevel(p.dueShare)]); dueFlags += 1; }
       /* Das Portal: Verweise in andere Welten (nie eine Voraussetzung, nie in Höhe oder Weg). */
       if ((portals?.get(p.id) ?? 0) > 0 && rx > 7) { drawPortal(ctx, X + rx * 0.62, Yt - ry * 0.62, Math.max(2.5, rx * 0.11), pal); portalSigns += 1; }
-      drawn.push({ id: p.id, x: X, top: Yt, bottom: Yb, rx, ry });
-      drawnDepth.push(dp);
       if (named) {
         /*
           2026-11-10 (Eigentümer) — DER NAME IN DER OBERSEITE: innerhalb ihres Kreises, mit ihr geneigt (gestaucht wie der Boden);
@@ -1069,7 +1242,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         ctx.translate(X, Yt);
         ctx.scale(1, v.fore);
         ctx.font = `600 ${fsz.toFixed(1)}px system-ui, sans-serif`;
-        /* 2026-11-10 (Eigentümer: „Namen brechen um") — bis zu drei Zeilen, in der Mitte der Oberseite. */
+        /* 2026-11-10 (Eigentümer: „Namen brechen um") — bis zu drei Zeilen, in der Mitte der Oberseite (`wrapText` merkt sich das Ergebnis). */
         const rows = wrapText(ctx, p.label, rx * 1.6, rx > 40 ? 3 : 2);
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.lineJoin = 'round';
@@ -1089,32 +1262,63 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       (Schlösser mit Namen, Gabelungen, Wegweiser, Punkte und Teilwege der Pfade), werden um diese Gestalten herum ausgeschnitten —
       eine nähere Säule oder Krone deckt sie wie den Boden.
     */
-    type Occluder = { readonly d: number; readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number; readonly shape: () => void };
-    const occluders: Occluder[] = [];
-    drawn.forEach((p, i) => {
-      occluders.push({ d: drawnDepth[i] ?? 0, x0: p.x - p.rx, y0: p.top - p.ry, x1: p.x + p.rx, y1: p.bottom + p.ry, shape: () => {
+    type Occluder = { readonly d: number; readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number; readonly kind: 0 | 1 | 2; readonly i: number };
+    /*
+      2026-12-04 — die Verdecker in einem Raster (64 Bildpunkte), erst gebaut, wenn das erste Zeichen sie braucht: ein Zeichen fragt
+      nur die Felder unter sich, nicht jede Säule und jeden Baum.
+    */
+    const OCC = 64;
+    let occGrid: Map<number, Occluder[]> | null = null;
+    const occCell = (cx: number, cy: number) => (cx + 4096) * 8192 + (cy + 4096);
+    const occluders = (): Map<number, Occluder[]> => {
+      if (occGrid !== null) return occGrid;
+      const g = new Map<number, Occluder[]>();
+      const put = (o: Occluder) => {
+        for (let cx = Math.floor(o.x0 / OCC); cx <= Math.floor(o.x1 / OCC); cx += 1) for (let cy = Math.floor(o.y0 / OCC); cy <= Math.floor(o.y1 / OCC); cy += 1) {
+          const k = occCell(cx, cy);
+          const at = g.get(k);
+          if (at === undefined) g.set(k, [o]); else at.push(o);
+        }
+      };
+      /* Ferne Säulen (Stäbe von wenigen Bildpunkten) verdecken nichts Nennenswertes: kein Ausschneiden um sie. */
+      drawn.forEach((p, i) => { if (p.rx >= LOD_DOT) put({ d: drawnDepth[i] ?? 0, x0: p.x - p.rx, y0: p.top - p.ry, x1: p.x + p.rx, y1: p.bottom + p.ry, kind: 0, i }); });
+      trees.forEach((tr, i) => {
+        const lift = tr.s * 1.25 * v.lift;
+        const cy = tr.y - lift - tr.s * 0.35 * v.lift;
+        const ery = tr.s * (0.55 + 0.25 * v.lift);
+        put({ d: tr.d, x0: tr.x - tr.s * 0.8, y0: cy - ery, x1: tr.x + tr.s * 0.8, y1: cy + ery, kind: 1, i });
+        put({ d: tr.d, x0: tr.x - tr.s * 0.14, y0: tr.y - lift, x1: tr.x + tr.s * 0.14, y1: tr.y + tr.s * 0.1, kind: 2, i });
+      });
+      occGrid = g;
+      return g;
+    };
+    const shapeOf = (o: Occluder) => {
+      if (o.kind === 0) {
+        const p = drawn[o.i];
         ctx.moveTo(p.x - p.rx, p.top); ctx.lineTo(p.x - p.rx, p.bottom); ctx.ellipse(p.x, p.bottom, p.rx, Math.max(0.5, p.ry), 0, Math.PI, 0, true);
         ctx.lineTo(p.x + p.rx, p.top); ctx.ellipse(p.x, p.top, p.rx, Math.max(0.5, p.ry), 0, 0, Math.PI, true); ctx.closePath();
-      } });
-    });
-    for (const tr of trees) {
+        return;
+      }
+      const tr = trees[o.i];
       const lift = tr.s * 1.25 * v.lift;
-      const cy = tr.y - lift - tr.s * 0.35 * v.lift;
-      const ery = tr.s * (0.55 + 0.25 * v.lift);
-      occluders.push({ d: tr.d, x0: tr.x - tr.s * 0.8, y0: cy - ery, x1: tr.x + tr.s * 0.8, y1: cy + ery, shape: () => { ctx.ellipse(tr.x, cy, tr.s * 0.8, ery, 0, 0, Math.PI * 2); } });
-      occluders.push({ d: tr.d, x0: tr.x - tr.s * 0.14, y0: tr.y - lift, x1: tr.x + tr.s * 0.14, y1: tr.y + tr.s * 0.1, shape: () => { ctx.rect(tr.x - tr.s * 0.14, tr.y - lift, tr.s * 0.28, lift + tr.s * 0.1); } });
-    }
+      if (o.kind === 1) { const cy = tr.y - lift - tr.s * 0.35 * v.lift; ctx.ellipse(tr.x, cy, tr.s * 0.8, tr.s * (0.55 + 0.25 * v.lift), 0, 0, Math.PI * 2); }
+      else ctx.rect(tr.x - tr.s * 0.14, tr.y - lift, tr.s * 0.28, lift + tr.s * 0.1);
+    };
     /** Die Tiefe eines Punktes auf dem Boden (vom Schirm aus). */
     const groundDepth = (sx: number, sy: number): number => { const [gx, gy] = toGrd(v, sx, sy); return depth(v, gx, gy); };
     /** Zeichnet `paint` in `box` (Schirm), ausgeschnitten um alles, was näher steht als `d`. */
     const behind = (box: { x0: number; y0: number; x1: number; y1: number }, d: number, paint: () => void) => {
-      const hit = occluders.filter((o) => o.d > d + 0.5 && o.x1 > box.x0 && o.x0 < box.x1 && o.y1 > box.y0 && o.y0 < box.y1);
+      const g = occluders();
+      const hit: Occluder[] = [];
+      for (let cx = Math.floor(box.x0 / OCC); cx <= Math.floor(box.x1 / OCC); cx += 1) for (let cy = Math.floor(box.y0 / OCC); cy <= Math.floor(box.y1 / OCC); cy += 1) {
+        for (const o of g.get(occCell(cx, cy)) ?? []) if (o.d > d + 0.5 && o.x1 > box.x0 && o.x0 < box.x1 && o.y1 > box.y0 && o.y0 < box.y1 && !hit.includes(o)) hit.push(o);
+      }
       if (hit.length === 0) { paint(); return; }
       ctx.save();
       for (const o of hit) {
         ctx.beginPath();
         ctx.rect(box.x0 - 40, box.y0 - 40, box.x1 - box.x0 + 80, box.y1 - box.y0 + 80);
-        o.shape();
+        shapeOf(o);
         ctx.clip('evenodd');
       }
       paint();
@@ -1171,9 +1375,9 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     canvas.dataset.wmDiscNames = String(discNames);
     canvas.dataset.wmDue = String(dueFlags);
     canvas.dataset.wmPlaced = String(placedRings);
-    /* Das Raster der gezeichneten Säulen (Treffen; `wmPick.ts`). */
-    const grid = pickGrid(drawn);
-    gridRef.current = grid;
+    canvas.dataset.wmLod = `${lods.dot},${lods.plain},${lods.full}`;
+    canvas.dataset.wmNamesHidden = String(namesHidden);
+    canvas.dataset.wmTrees = String(trees.length);
     /* Das Haus: ein Zeichen auf seiner Platte, „Start". */
     if (scene.home !== null) {
       const [hx, hy] = toScr(v, scene.home.x, scene.home.y, 0);
@@ -1246,18 +1450,32 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       const deepNow = v.s >= DEEP_FROM;
       /* Die gezeigten zuerst (sie gewinnen), dann die längsten. */
       const lenOf = (pts: readonly number[]) => { let s = 0; for (let i = 2; i < pts.length; i += 2) s += Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]); return s; };
-      const screenOf = (l: SceneLane) => { const pts = withRims(l, pillarWidth); const out: number[] = []; for (let i = 0; i < pts.length; i += 2) { const [sx, sy] = toScr(v, pts[i], pts[i + 1], 0); out.push(sx, sy); } return out; };
+      const screenOf = (i: number) => { const pts = lanesIx.geo[i].lods[simplifyLevel(v.s)]; const out: number[] = []; for (let q = 0; q < pts.length; q += 2) { const [sx, sy] = toScr(v, pts[q], pts[q + 1], 0); out.push(sx, sy); } return out; };
       /*
         2026-11-10 (Eigentümer: „nicht gewählte Pfade grob, ohne Punkte; ein gewählter Pfad zeigt je Folie und Frage einen Punkt") —
         Punkte, Zeichen der Art und Przegląd nur auf gewählten Spuren (dem Weg); was in der Erzählung auseinandergeht und wieder
         zusammenkommt (Verpackungen, Abstecher), als Linien ohne Punkte — erst nah oder gewählt.
+        2026-12-04 — nur die Spuren, die hier etwas tragen (Fortschritt, Punkte, Verpackungen nah, Abstecher) und im Bild liegen,
+        werden auf den Schirm gerechnet (vorher jede Spur in jedem Bild — auf grossen Karten der grösste Teil der Zeit).
       */
-      const every = scene.lanes.filter((l) => !(l.deep && !deepNow) && (focus === null || laneOn(l, focus.remaining) || laneOn(l, focus.done))).map((l) => { const sp = screenOf(l); return { l, sp, len: lenOf(sp), on: laneOn(l, shown), k: strokeOf(l, focus, shown) }; }).filter((x) => x.len >= 14);
+      const near = v.s >= LOCKS_FROM;
+      const seenM = groundView(v, size.w, size.h, 16);
+      const every: { l: SceneLane; sp: number[]; len: number; k: LaneStroke }[] = [];
+      for (let i = 0; i < scene.lanes.length; i += 1) {
+        const l = scene.lanes[i];
+        if (l.deep && !deepNow) continue;
+        if (focus !== null && !laneOn(l, focus.remaining) && !laneOn(l, focus.done)) continue;
+        const k = shown.size > 0 && laneOn(l, shown) ? strokeOf(l, focus, shown) : laneStrokes[i];
+        const busy = (l.state !== 'travelled' && l.marks.length > 0 && l.seen.some(Boolean)) || k.dots || (l.variants !== null && near) || loopLanes.has(l.section);
+        if (!busy || !meets(lanesIx.geo[i], seenM)) continue;
+        const sp = screenOf(i);
+        const len = lenOf(sp);
+        if (len >= 14) every.push({ l, sp, len, k });
+      }
       let markCount = 0;
       let variantCount = 0;
       let progressCount = 0;
       const halo0 = rgbCss(mix(pal.surface, pal.land, 0.1));
-      const near = v.s >= LOCKS_FROM;
       for (const { l, sp, len, k: stroke } of every) {
         const col = stroke.tone === 'route' || stroke.tone === 'current' ? pal.lit : mix(pal.ink, pal.land, stroke.tone === 'locked' ? 0.6 : 0.3);
         /*
@@ -1266,9 +1484,12 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         */
         if (l.state !== 'travelled' && l.marks.length > 0 && l.seen.some(Boolean)) {
           const upTo = (l.seen.lastIndexOf(true) + 1) / (l.marks.length + 1);
-          behind(boxOf(sp, 8), groundDepth(along(sp, upTo / 2).x, along(sp, upTo / 2).y), () => {
+          /* 2026-12-04 — das Stück bis dorthin in einem Gang (nicht 25-mal von vorn gemessen). */
+          const part = partLine(sp, upTo);
+          const mid = along(sp, upTo / 2);
+          behind(boxOf(part, 8), groundDepth(mid.x, mid.y), () => {
             ctx.setLineDash([]); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-            const path = () => { ctx.beginPath(); for (let q = 0; q <= 24; q += 1) { const at = along(sp, (upTo * q) / 24); if (q === 0) ctx.moveTo(at.x, at.y); else ctx.lineTo(at.x, at.y); } };
+            const path = () => { ctx.beginPath(); for (let q = 0; q < part.length; q += 2) { if (q === 0) ctx.moveTo(part[0], part[1]); else ctx.lineTo(part[q], part[q + 1]); } };
             path(); ctx.strokeStyle = halo0; ctx.lineWidth = stroke.width + 4; ctx.stroke();
             path(); ctx.strokeStyle = rgbCss(pal.lit); ctx.lineWidth = stroke.width + 1.5; ctx.stroke();
           });
@@ -1344,6 +1565,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       for (const lp of scene.loops) {
         const it = laneAt.get(lp.section);
         if (it === undefined || it.len < 30) continue;
+        /* 2026-12-04 — fern (unter der Nähe der Zeichen) nur auf gewählten Spuren: sonst ist eine grosse Karte voller Kringel. */
+        if (v.s < MARKS_FULL && !it.k.dots) continue;
         const at = along(it.sp, lp.at);
         const nx = -Math.sin(at.a), ny = Math.cos(at.a);
         const R0 = 10;
@@ -1474,6 +1697,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       canvas.dataset.wmPathNames = '0';
     }
     drawnRef.current = drawn;
+    window.clearTimeout(groundTimer.current);
+    if (settleLater) groundTimer.current = window.setTimeout(() => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(() => drawRef.current()); }, MOVING_MS + 20);
     frames.current.count += 1;
     frames.current.ms.push(performance.now() - t0);
     if (frames.current.ms.length > 600) frames.current.ms.splice(0, frames.current.ms.length - 600);
@@ -1541,7 +1766,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     canvas.dataset.wmHeld = play !== null && play.t0 === Infinity ? String(play.pb.id) : '';
     canvas.dataset.wmCovered = '0';
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [palette, size, scene, pillarWidth, heightScale, route, faint, chosen, marks, stampOf, t, lit, portals, goal, tasks, focus, hoverLane, signs, chosenSign, hoverMark, markStates, hiddenLanes]);
+  }, [palette, size, scene, pillarWidth, heightScale, route, faint, chosen, marks, t, lit, portals, goal, tasks, focus, hoverLane, signs, chosenSign, hoverMark, markStates, hiddenLanes, laneStrokes, strokeKeys, hubSets, lanesIx, loopLanes, hoverPlace, phone]);
 
   const request = useCallback(() => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(draw); }, [draw]);
   useEffect(() => { request(); }, [request, cam]);
@@ -1637,21 +1862,9 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     if (c === null) return null;
     const v = viewOf(c, size.w, size.h);
     const [gx, gy] = toGrd(v, x, y);
-    const tol = 7 / v.s;
-    let best: string | null = null;
-    let bd = tol;
-    for (const lane of scene.lanes) {
-      if (lane.deep && v.s < DEEP_FROM) continue;
-      const p = lane.points;
-      for (let i = 2; i < p.length; i += 2) {
-        const ax = p[i - 2], ay = p[i - 1], bx = p[i], by = p[i + 1];
-        const L2 = (bx - ax) ** 2 + (by - ay) ** 2;
-        const k = L2 === 0 ? 0 : Math.max(0, Math.min(1, ((gx - ax) * (bx - ax) + (gy - ay) * (by - ay)) / L2));
-        const d = Math.hypot(gx - (ax + (bx - ax) * k), gy - (ay + (by - ay) * k));
-        if (d < bd) { bd = d; best = lane.section; }
-      }
-    }
-    return best;
+    /* 2026-12-04 — über das Raster der Strecken (`wmLod.ts`): nur die Spuren in Reichweite des Zeigers. */
+    const i = nearestLane(lanesIx, gx, gy, 7 / v.s, (k) => scene.lanes[k].deep && v.s < DEEP_FROM);
+    return i < 0 ? null : scene.lanes[i].section;
   };
 
   /* -- Gesten ------------------------------------------------------------------------------------------------------------ */
@@ -1664,7 +1877,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     if (c === null) return;
     const v = viewOf(c, size.w, size.h);
     /* §2.7 — höchstens bis eine Säule ein Drittel des Bildes ist; hinein zum nächsten Ort hin, nicht in leeren Boden. */
-    const s = Math.max(0.01, Math.min(zoomMax.current, c.s * factor));
+    const s = Math.max(zoomMin.current, Math.min(zoomMax.current, c.s * factor));
     if (Math.abs(s - c.s) < 1e-9) return;
     const [ax, ay] = factor > 1 ? zoomAnchor(v, disks, sx, sy) : [sx, sy];
     const [gx, gy] = toGrd(v, ax, ay);
@@ -1705,7 +1918,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     if (two.current !== null && touches.current.size === 2) {
       const [a, b] = [...touches.current.values()];
       const d = Math.hypot(b.x - a.x, b.y - a.y), ang = Math.atan2(b.y - a.y, b.x - a.x);
-      const s = Math.max(0.01, Math.min(zoomMax.current, two.current.cam.s * (d / Math.max(1, two.current.d))));
+      const s = Math.max(zoomMin.current, Math.min(zoomMax.current, two.current.cam.s * (d / Math.max(1, two.current.d))));
       const rot = two.current.cam.rot - ((ang - two.current.a) * 180) / Math.PI;
       /* 2026-11-10 — zwei Finger gemeinsam nach unten oder oben: neigen (wie Strg + Ziehen; nach unten neigt nach unten). */
       const fore = two.current.cam.fore + ((a.y + b.y) / 2 - two.current.my) * 0.004;
@@ -1723,6 +1936,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         onHover?.(id, id === null ? null : { x: p.x, y: p.y });
         const lane = id === null && mark === null ? hitLane(p.x, p.y) : null;
         if (lane !== hoverLane) setHoverLane(lane);
+        if (id !== hoverPlace) setHoverPlace(id);
         onHoverLane?.(lane, lane === null ? null : { x: p.x, y: p.y });
       }
       return;
@@ -1753,7 +1967,10 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     /* Eine Gabelung oder ein Tor ist über den Säulen gezeichnet: ihr Zeichen gewinnt. */
     const jn0 = hitJunction(p.x, p.y);
     if (jn0 !== null && onPickJunction !== undefined) { onPickJunction(jn0); return; }
-    const id = hit(p.x, p.y, seenGrid.current ?? gridRef.current);
+    const seenNow = seenGrid.current ?? gridRef.current;
+    let id = hit(p.x, p.y, seenNow);
+    /* 2026-12-04 — ein Finger neben einer fernen, schmalen Säule trifft sie trotzdem (`nearSmall`): fern sind Säulen nur Stäbe. */
+    if (id === null && e.pointerType === 'touch' && seenNow !== null) { const k = nearSmall(seenNow.list, p.x, p.y); if (k >= 0) id = seenNow.list[k].id; }
     if (id !== null) {
       /* Eine Scheibe (nah, als Streifen zu sehen): zu dem Turm, für den sie steht — gleitend, mit dem Weg zurück. */
       const dd = discsRef.current.find((d) => d.id === id);
@@ -1947,7 +2164,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       <div ref={boxRef} className="cg-wm-stage" style={stageH === null ? undefined : { height: stageH, minHeight: 0 }} data-world-stage-h={stageH ?? ''}>
         <canvas ref={canvasRef} className="cg-wm-canvas" tabIndex={0} aria-label={t('cogitaWorld.map.label', { count: scene.places.length })}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key}
-          onPointerLeave={() => { onHover?.(null, null); setHoverLane(null); setHoverMark(null); onHoverLane?.(null, null); }} onContextMenu={(e) => e.preventDefault()} data-world-canvas="" />
+          onPointerLeave={() => { onHover?.(null, null); setHoverLane(null); setHoverMark(null); setHoverPlace(null); onHoverLane?.(null, null); }} onContextMenu={(e) => e.preventDefault()} data-world-canvas="" />
         {/* 2026-11-11 (Eigentümer: „die Leiste unter der Karte ist nicht nötig") — nur „ganze Welt" als kleines Zeichen auf der Karte (auch: Doppelklick auf freien Boden). */}
         {/* 2026-11-24 — geführt: nichts lässt sich bewegen oder anklicken (ein Schild über dem Bild). */}
         {following && <div className="cg-wm-followshield" aria-hidden="true" data-world-follow-shield="" />}
@@ -2014,20 +2231,3 @@ function boxOf(pts: readonly number[], pad: number): { x0: number; y0: number; x
   return { x0: x0 - pad, y0: y0 - pad, x1: x1 + pad, y1: y1 + pad };
 }
 
-/** Die Spur mit dem geraden Stück vom vollen bis zum gezeichneten Rand an beiden Enden (§4.7). */
-function withRims(lane: SceneLane, width: number): number[] {
-  const p = lane.points;
-  if (p.length < 4) return [...p];
-  const out = [...p];
-  const ext = (cx: number, cy: number, r: number, px: number, py: number): [number, number] | null => {
-    if (r <= 0) return null;
-    const d = Math.hypot(px - cx, py - cy);
-    if (d <= r + 0.5) return null;
-    return [cx + ((px - cx) / d) * r, cy + ((py - cy) / d) * r];
-  };
-  const head = lane.fromHome ? null : ext(lane.from[0], lane.from[1], lane.fromR * width, p[0], p[1]);
-  const tail = ext(lane.to[0], lane.to[1], lane.toR * width, p[p.length - 2], p[p.length - 1]);
-  if (head !== null) out.unshift(head[0], head[1]);
-  if (tail !== null) out.push(tail[0], tail[1]);
-  return out;
-}

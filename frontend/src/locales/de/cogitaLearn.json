@@ -246,7 +246,14 @@
       "other": "{count} Hilfsschritte"
     },
     "predictBefore": "Erst vorhersagen. Diese Frage zählt nicht — sie ist eine Vorhersage.",
-    "predictAfter": "Diese Frage zählt nicht — sie ist eine Vorhersage. Jetzt sieh, wie es wirklich ist."
+    "predictAfter": "Diese Frage zählt nicht — sie ist eine Vorhersage. Jetzt sieh, wie es wirklich ist.",
+    "whySpot": "Stichprobe — sonst übersprungen, weil du kannst, was darauf aufbaut",
+    "whyCheck": "eine Prüfung dessen, worauf die letzte Frage aufbaut",
+    "impliedCheck": "Das war falsch — zuerst eine Frage zu dem, worauf es aufbaut.",
+    "impliedSkipped": {
+      "one": "{count} Frage übersprungen: du kannst, was darauf aufbaut",
+      "other": "{count} Fragen übersprungen: du kannst, was darauf aufbaut"
+    }
   },
   "spacing": {
     "title": "Abstände der Wiederholungen",
@@ -870,5 +877,20 @@
     "close": "Schließen",
     "settings": "Wie du lernst",
     "noLearner": "Zahlen und Auszeichnungen erscheinen, sobald du lernst."
+  },
+  "implied": {
+    "toggle": "Überspringen, was aus schwereren Antworten folgt",
+    "saysOn": "Übersprungen: du kannst, was darauf aufbaut. Richtige Antworten auf schwerere Karten zählen für die Grundlagen darunter; ab und zu kommt eine übersprungene Karte doch, als Stichprobe.",
+    "saysOff": "Für dich aus: jede Karte wird nach deinen eigenen Antworten gefragt.",
+    "areaTitle": "Mitgewusst",
+    "areaSays": "Richtige Antworten auf schwerere Karten zählen als Zeugnis für die leichteren Themen, auf denen sie aufbauen (die Reihenfolge des Lernens, „needs\" der Fragen). Wer oben in einer Kette arbeitet, wird nicht immer wieder nach den Grundlagen gefragt. In die Karten wird nichts geschrieben; werden die Karten oben vergessen oder falsch beantwortet, kommen die Grundlagen von selbst zurück.",
+    "areaOn": "Ein für alle, die hier lernen",
+    "weight": "Anteil je Karte (%)",
+    "decay": "Je weiterer Schritt nach unten (%)",
+    "threshold": "Gilt als gekonnt ab (%)",
+    "spotCheck": "Stichproben (%)",
+    "placement": "In „Prüfe, was du kannst\": ein bestandener Turm schreibt auch die Türme unter ihm gut",
+    "areaHow": "Eine Karte oben gibt ihren Anteil ihrer eigenen Kenntnis; Anteile kombinieren sich als 1 − Π(1 − Anteil): eine Karte 50 %, zwei 75 %, drei 87,5 %. Übersprungen werden nur Karten, die schon einmal richtig beantwortet wurden; eine falsche Antwort auf eine eigene Karte eines Themas schaltet es für dieses Thema aus, bis sie wieder richtig ist. Je Kante und je Frage im JSON („weight\", „evidence\", „alwaysAsk\").",
+    "areaClear": "Einstellung entfernen (wie bisher)"
   }
 }

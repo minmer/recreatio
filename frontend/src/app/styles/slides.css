@@ -25,6 +25,14 @@
   --wk-line: var(--deck-line-2);
   --wk-surface: color-mix(in srgb, var(--deck-ground) 90%, var(--deck-ink) 10%);
   --wk-soft: color-mix(in srgb, var(--deck-ground) 84%, var(--deck-ink) 16%);
+  /* 2026-12-04 — die ganze Reihe (wie .pz-scene): sonst blieben sunk, ink-2, line-strong, accent-soft, ring hell. */
+  --wk-sunk: color-mix(in srgb, var(--deck-ground) 94%, var(--deck-ink) 6%);
+  --wk-side: var(--wk-soft);
+  --wk-ink-2: color-mix(in srgb, var(--deck-ink) 86%, var(--deck-ground));
+  --wk-line-strong: color-mix(in srgb, var(--deck-ink) 34%, var(--deck-ground));
+  --wk-accent-hover: color-mix(in srgb, var(--deck-accent) 84%, var(--deck-ink));
+  --wk-accent-soft: color-mix(in srgb, var(--deck-accent) 20%, var(--deck-ground));
+  --wk-ring: color-mix(in srgb, var(--deck-accent) 38%, transparent);
 
   position: fixed;
   left: 0;
@@ -41,6 +49,7 @@
 
 .wk-deck.is-dark {
   color-scheme: dark;
+  --wk-on-accent: #1a1510;
   --wk-danger: #f0876a;
   --wk-ok: #7fc68d;
   --wk-free-bg: #13261a;

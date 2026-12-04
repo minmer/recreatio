@@ -12,6 +12,7 @@ import type { Card } from './cardBasics';
 import { readFlow, type Flow } from './flow';
 import { cardOfQuestion, flowQuestionsKnown, learnerFlows, storyStage, storyUnitsOf } from './flowFacts';
 import { cardKnowness, chainNeeds, gaugeFromMarks, itemKnowness, withFlows, type Gauge } from './knowing';
+import { impliedOfBase } from './implied';
 import { KNOWN } from './knowness';
 import { spacingFor } from './spacing';
 import { isLearned } from './landscape';
@@ -39,7 +40,7 @@ export function learnerGauge(lib: CogitaLibrary, cards: readonly Card[], learner
   const rename = renamer(lib.merges());
   const fp = new Map(cards.map((c) => [c.key, c.fingerprint] as const));
   const all = [...cards, ...answeredCards(learner.progress, new Set(fp.keys()))];
-  return withFlows(gaugeFromMarks(all, (key) => learner.marks(key, fp.get(key), rename), lib.dependencies(), Date.now(), lib.prerequisites(), spacingFor(lib, learner)), learnerFlows(lib, learner.progress.positions));
+  return withFlows(gaugeFromMarks(all, (key) => learner.marks(key, fp.get(key), rename), lib.dependencies(), Date.now(), lib.prerequisites(), spacingFor(lib, learner), impliedOfBase(lib, learner)), learnerFlows(lib, learner.progress.positions));
 }
 
 interface LockContext {

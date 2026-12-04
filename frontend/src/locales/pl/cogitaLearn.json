@@ -260,7 +260,16 @@
       "other": "{count} kroku pomocy"
     },
     "predictBefore": "Najpierw przewiduj. To pytanie się nie liczy — to przewidywanie.",
-    "predictAfter": "To pytanie się nie liczy — to przewidywanie. Teraz zobacz, jak jest naprawdę."
+    "predictAfter": "To pytanie się nie liczy — to przewidywanie. Teraz zobacz, jak jest naprawdę.",
+    "whySpot": "sprawdzenie wyrywkowe — zwykle pomijane, bo znasz to, co na tym buduje",
+    "whyCheck": "sprawdzenie tego, na czym buduje ostatnie pytanie",
+    "impliedCheck": "To była zła odpowiedź — najpierw jedno pytanie o to, na czym ono buduje.",
+    "impliedSkipped": {
+      "one": "Pominięte {count} pytanie: znasz to, co na tym buduje",
+      "few": "Pominięte {count} pytania: znasz to, co na nich buduje",
+      "many": "Pominiętych {count} pytań: znasz to, co na nich buduje",
+      "other": "Pominięte {count} pytania: znasz to, co na nich buduje"
+    }
   },
   "spacing": {
     "title": "Odstępy powtórek",
@@ -954,5 +963,20 @@
     "close": "Zamknij",
     "settings": "Jak się uczysz",
     "noLearner": "Statystyki i nagrody pojawią się, gdy zaczniesz się uczyć."
+  },
+  "implied": {
+    "toggle": "Pomijaj to, co wynika z trudniejszych odpowiedzi",
+    "saysOn": "Pominięte: znasz to, co na tym buduje. Dobre odpowiedzi na trudniejszych kartach liczą się dla podstaw, na których stoją; czasem pominięta karta pojawi się jako sprawdzenie wyrywkowe.",
+    "saysOff": "Wyłączone dla ciebie: każda karta jest pytana według twoich własnych odpowiedzi na nią.",
+    "areaTitle": "Wiedza wynikająca",
+    "areaSays": "Dobre odpowiedzi na trudniejszych kartach liczą się jako dowód dla łatwiejszych tematów, na których stoją (kolejność nauki, „needs” pytań). Kto pracuje na szczycie łańcucha, nie jest ciągle pytany o podstawy. Nic nie zapisuje się w kartach; gdy karty wyżej zostaną zapomniane albo źle odpowiedziane, podstawy wracają same.",
+    "areaOn": "Włączone dla wszystkich uczących się tutaj",
+    "weight": "Udział jednej karty (%)",
+    "decay": "Każdy kolejny krok w dół (%)",
+    "threshold": "Liczy się jako znane od (%)",
+    "spotCheck": "Sprawdzenia wyrywkowe (%)",
+    "placement": "W „Sprawdź, ile już umiesz”: zaliczona wieża zalicza też wieże pod nią",
+    "areaHow": "Jedna karta wyżej daje swój udział własnej znajomości; udziały łączą się jako 1 − Π(1 − udział): jedna karta 50 %, dwie 75 %, trzy 87,5 %. Pomijane są tylko karty, na które była już choć raz dobra odpowiedź; zła odpowiedź na własną kartę tematu wyłącza to dla tematu, aż znów będzie dobra. Dla każdej krawędzi i każdego pytania w JSON („weight”, „evidence”, „alwaysAsk”).",
+    "areaClear": "Usuń ustawienie (jak dotąd)"
   }
 }

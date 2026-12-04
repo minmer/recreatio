@@ -158,7 +158,9 @@
     "forgotten": "Vergessen — lange nicht wiederholt (Kenntnis {pct})",
     "ahead": "Auf Vorrat — du kannst sie (Kenntnis {pct}), diese am schwächsten",
     "spacer": "Eine Pause — etwas, das du kannst, bevor jene Frage zurückkommt",
-    "due": "Zeit zur Wiederholung (Kenntnis {pct})"
+    "due": "Zeit zur Wiederholung (Kenntnis {pct})",
+    "check": "Eine Prüfung dessen, worauf die falsche Antwort aufbaut",
+    "spot": "Stichprobe — gekonnt durch das, was darauf aufbaut"
   },
   "whyDetail": {
     "levelBasics": " (Stufe 1 — Grundlagen)",
@@ -173,7 +175,9 @@
     "forgotten": "Unbekannt: die Kenntnis ist auf {pct} gesunken{late}. Sie kommt zusammen mit neuen, wenn nichts auf Wiederholung wartet.{pick}",
     "ahead": "Bekannt ({pct}) — nichts wartet auf Wiederholung und nichts ist neu, also nimmt der Stapel das, was du am schwächsten kannst.{pick}",
     "spacer": "Eine Pause: übrig ist nur die Frage mit der falschen Antwort — bevor sie zurückkommt, eine, die du kannst. Eine gute Antwort ändert nichts, eine falsche — wie jede.",
-    "due": "Zur Wiederholung: Kenntnis {pct}{late}. Zuerst das, was du am schwächsten kannst.{pick}"
+    "due": "Zur Wiederholung: Kenntnis {pct}{late}. Zuerst das, was du am schwächsten kannst.{pick}",
+    "check": "Die letzte Antwort war falsch. Das senkt nicht, worauf sie aufbaut — aber eine Frage eines direkt verlangten Themas prüft es jetzt (die am wenigsten gewusste).",
+    "spot": "Sonst übersprungen: du kannst, was auf dieser Karte aufbaut. Ein kleiner Teil solcher Karten wird doch gefragt, als Stichprobe; eine falsche Antwort schaltet das für ihr Thema aus, bis sie wieder richtig ist."
   },
   "kindPick": "Art"
 }

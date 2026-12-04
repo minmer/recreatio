@@ -27,6 +27,7 @@ import { call, Unreachable, WorkspaceError } from '../core/session';
 import { readParams, readSeed, type Card, type ParamValue, clip } from './cardBasics';
 import { dueAt, snapshotOf, type Mark, type Snapshot, type Spacing } from './knowness';
 import { AWARD_PREFIX, withAwards } from './rewards';
+import { withImpliedOff } from './implied';
 import { effectiveSpacing, OWN_PREFIX, ownSpacing, withOwnSpacing, withOwnStack, type AreaSpacing } from './spacing';
 import { keepServerRuns, serverRuns } from './worldmap/wmFeatures';
 import { readRun, withOwnLevels, withOwnPillar, type LevelRule, type RunRecord } from './worldmap/wmRuns';
@@ -1270,6 +1271,11 @@ export class Learner {
    */
   async keepAwards(add: Readonly<Record<string, number>>): Promise<void> {
     await this.change(valueChanges(this.progress.values, withAwards(this.progress.values, add)));
+  }
+
+  /** 2026-12-04 (Mitgewusst, `implied.ts`) — der Lernende schaltet es für sich aus (`~implied.off` = 1) oder wieder an (0). */
+  async keepImpliedOff(off: boolean): Promise<void> {
+    await this.change(withImpliedOff(off));
   }
 
   /** 2026-11-05 — die eigene Grösse des Stapels (wie viele Karten eine Wiederholung zugleich hat); `null`: keine eigene. */

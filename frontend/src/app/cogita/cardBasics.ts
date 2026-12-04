@@ -221,6 +221,10 @@ export interface Card {
   readonly explain: readonly string[];
   /** 2026-11-05 (Prompt 23, C3) — eine Kernfrage ihrer Themen (`"core": true`): „Sprawdź, co wiesz" fragt sie, das Zeichen „kluczowe". */
   readonly core?: true;
+  /** 2026-12-04 (Mitgewusst, `implied.ts`) — `"evidence": false`: diese Frage ist nie ein Zeugnis für ihre Grundlagen. */
+  readonly evidence?: false;
+  /** 2026-12-04 (Mitgewusst) — `"alwaysAsk": true`: nie als mitgewusst übersprungen (als selbst gekonnt schon, wie bisher). */
+  readonly alwaysAsk?: true;
   /** Fingerabdruck dessen, was als richtig gilt [D7]. */
   readonly fingerprint: string;
   /** Fragt jedes Mal anderes (Zufall); der Fingerabdruck ist dann der der Vorlage. */

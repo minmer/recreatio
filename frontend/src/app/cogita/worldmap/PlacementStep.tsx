@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { tFor } from '../../core/i18n';
 import type { Card } from '../cardBasics';
 import { CardFace } from '../CardFace';
+import { impliedOfBase } from '../implied';
 import { baseLang } from '../lang';
 import { renamer, type Learner } from '../learn';
 import type { CogitaLibrary } from '../store';
@@ -33,7 +34,10 @@ export function PlacementStep({ lib, cards, learner, config, onDone, onLearn, on
   onGoal?: (place: string) => void;
 }) {
   const t = tFor(baseLang(lib));
-  const cfg = useMemo(() => readExplore(config), [config]);
+  const read = useMemo(() => readExplore(config), [config]);
+  /* 2026-12-04 (Mitgewusst, `"placement": true`) — ein bestandener Turm schreibt die Türme unter ihm mit gut. */
+  const topDown = impliedOfBase(lib, learner)?.placement === true;
+  const cfg = useMemo(() => ({ ...read, topDown }), [read, topDown]);
   const key = scopeKey(cfg);
   const [tick, setTick] = useState(0);
   useEffect(() => learner.subscribe(() => setTick((n) => n + 1)), [learner]);
@@ -73,7 +77,7 @@ export function PlacementStep({ lib, cards, learner, config, onDone, onLearn, on
   /* Was eine Antwort bewirkt: Gutschrift, Rücknahme (Werte), ein entschiedener Durchgang (gespeichert wie jeder Durchgang). */
   const apply = (r: PlacementRun, a: Ask, correctness: number): PlacementRun => {
     const out = answer(ctx, r, a, correctness >= 0.999, cfg, correctness);
-    if (out.credit !== undefined) void learner.keepPlaced({ [out.credit]: Date.now() }).catch(() => undefined);
+    if (out.credit !== undefined) { const now = Date.now(); void learner.keepPlaced(Object.fromEntries([out.credit, ...(out.below ?? [])].map((p) => [p, now]))).catch(() => undefined); }
     if (out.withdraw !== undefined) void learner.keepPlaced({ [out.withdraw]: 0 }).catch(() => undefined);
     if (out.decided !== undefined) void learner.keepRun(finishRun(out.decided.session, Date.now(), learner.holder.kind === 'role' ? [learner.holder.roleId] : [])).catch(() => undefined);
     return out.run;

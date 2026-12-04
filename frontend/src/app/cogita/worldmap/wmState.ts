@@ -44,6 +44,11 @@ export interface LearnerInput {
    * die Gutschrift nur, solange alle Voraussetzungen passierbar sind (aus dem Graphen, keine eigene Kaskade).
    */
   readonly placed?: (place: string) => number;
+  /**
+   * 2026-12-04 (Mitgewusst, `implied.ts`) — gilt die Karte als mitgewusst (der Lernende kann, was darauf aufbaut)? Fehlt es: nie.
+   * Ändert keine Bänder und keine Eroberung — der Turm zeigt es nur an, Wiederholungen und Einstufung überspringen solche Karten.
+   */
+  readonly impliedSkip?: (card: string) => boolean;
 }
 
 export interface WorldSettings {
@@ -93,6 +98,12 @@ export interface PlaceState {
    * 0–1: der Mittelwert der Kenntnis seiner Karten (jede höchstens 1, nie gefragt 0). Seine Farbe ist `scoreColour(share)`.
    */
   readonly share: number;
+  /**
+   * 2026-12-04 (Mitgewusst) — wie viele seiner (gezählten) Karten nicht selbst gekonnt, aber mitgewusst sind; fehlt: keine. `byImplied`:
+   * jede Karte ist gekonnt oder mitgewusst und mindestens eine nur mitgewusst — „gekonnt durch das, was darauf aufbaut“.
+   */
+  readonly implied?: number;
+  readonly byImplied?: true;
 }
 
 interface TicketState {
@@ -145,6 +156,8 @@ export interface WorldState {
   readonly settings: WorldSettings;
   readonly ctx: LearnerContext;
   readonly band: (card: string) => CardBand;
+  /** 2026-12-04 (Mitgewusst) — gilt die Karte als mitgewusst? (ohne Eingabe: nie) */
+  readonly implied: (card: string) => boolean;
   readonly places: ReadonlyMap<string, PlaceState>;
   readonly sections: ReadonlyMap<string, SectionState>;
   /** Der günstigste Weg vom Haus (Abschnitte), `null`: keiner. */
@@ -171,6 +184,7 @@ export function stateOf(world: World, lines: Lines, learner: LearnerInput, setti
   const knowCache = new Map<string, number>();
   const knowness = (card: string): number => { let k = knowCache.get(card); if (k === undefined) { k = learner.knowness(card); knowCache.set(card, k); } return k; };
   const band = (card: string): CardBand => bandOf(knowness(card));
+  const impliedSkip = (card: string): boolean => learner.impliedSkip?.(card) === true;
   const storyPassed = learner.storyPassed ?? ((flow: string) => learner.progress(flow)?.done === true);
 
   /* -- Orte ----------------------------------------------------------------------------------------------------------------- */
@@ -191,10 +205,12 @@ export function stateOf(world: World, lines: Lines, learner: LearnerInput, setti
     let known = 0;
     let weakest = Infinity;
     let sum = 0;
+    let implied = 0;
     for (const k of cards) {
       sum += Math.max(0, Math.min(1, knowness(k)));
       const b = band(k);
       if (b === 'unseen') unseen += 1; else if (b === 'learning') learning += 1; else known += 1;
+      if (b !== 'known' && impliedSkip(k)) implied += 1;
       weakest = Math.min(weakest, knowness(k));
     }
     const total = cards.length;
@@ -211,7 +227,8 @@ export function stateOf(world: World, lines: Lines, learner: LearnerInput, setti
     const missing = conquered ? 0 : levels > 0 ? total : unseen + learning;
     const saturation = (empty || (levels > 0 ? level >= 1 : conquered)) ? 'full' : unseen < total ? 'partly' : 'never';
     const dot = !conquered || empty ? null : unseen + learning > 0 ? 'orange' : weakest < SOON ? 'yellow' : 'green';
-    own.set(p.id, { cards, total, unseen, learning, known, appeared: unseen === 0, level, conquered, passable, placed: credited ? placedAt : 0, perfect: levels > 0 && learner.perfect?.(p.id) === true, missing, saturation, dot, share: total === 0 ? 1 : sum / total });
+    own.set(p.id, { cards, total, unseen, learning, known, appeared: unseen === 0, level, conquered, passable, placed: credited ? placedAt : 0, perfect: levels > 0 && learner.perfect?.(p.id) === true, missing, saturation, dot, share: total === 0 ? 1 : sum / total,
+      ...(implied === 0 ? {} : { implied, ...(known + implied === total ? { byImplied: true as const } : {}) }) });
   }
   /* Die Höhe über der Bitmenge der Grundlage (5 000 Orte: keine Mengen je Ort). */
   const miss = new Float64Array(world.bitOrder.length);
@@ -386,16 +403,34 @@ export function stateOf(world: World, lines: Lines, learner: LearnerInput, setti
     return { sections: count, fresh: fresh.size, review: review.size, slides };
   };
 
-  const rank = new Map(world.order.map((id, i) => [id, i] as const));
+  /*
+    2026-12-04 (grosse Karten) — die Reihenfolge der Eroberung je Turm: über die Bits der Grundlage (`baseBits`) statt über die
+    Menge, nur die nicht passierbaren werden sortiert, und jedes Ergebnis wird je Stand gemerkt (`sceneOf`, Panels und Plan
+    fragen dieselben Türme oft). Bei 2 000 Türmen kostete `sceneOf` sonst ~0,4 s nach jeder Antwort.
+  */
+  const rankIn = new Map(world.order.map((id, i) => [id, i] as const));
+  const blocked = world.bitOrder.map((id) => places.get(id)?.passable === false);
+  const sortKey = (id: string): number => (world.places.get(id)?.depth ?? 0) * (world.order.length + 1) + (rankIn.get(id) ?? 0);
+  const orderMemo = new Map<string, string[]>();
   const conquestOrder = (place: string): string[] => {
-    const all = [...(places.get(place)?.conquered === false ? [place] : []), ...[...world.base(place)].filter((p) => places.get(p)?.passable === false)];
-    return all.sort((a, b) => (world.places.get(a)!.depth - world.places.get(b)!.depth) || (rank.get(a)! - rank.get(b)!));
+    const had = orderMemo.get(place);
+    if (had !== undefined) return had.slice();
+    const all: string[] = places.get(place)?.conquered === false ? [place] : [];
+    const bits = world.baseBits(place);
+    if (bits !== undefined) {
+      for (let w = 0; w < bits.length; w += 1) { let x = bits[w]!; while (x !== 0) { const t = x & -x; const i = (w << 5) + 31 - Math.clz32(t); if (blocked[i]) all.push(world.bitOrder[i]!); x ^= t; } }
+    } else {
+      for (const p of world.base(place)) if (places.get(p)?.passable === false) all.push(p);
+    }
+    all.sort((a, b) => sortKey(a) - sortKey(b));
+    orderMemo.set(place, all);
+    return all.slice();
   };
   const sources = (card: string): CardSource[] => (lines.introducedBy.get(card) ?? [])
     .map((id) => { const st = sections.get(id)!; return { section: id, met: st.ticket.met, travelled: st.travelled, cost: st.cost }; })
     .sort((a, b) => (a.cost - b.cost) || (a.section < b.section ? -1 : 1));
 
-  return { world, lines, settings: { levels, knownShare: share, openAt: settings.openAt ?? null }, ctx, band, places, sections, routeTo, summary, conquestOrder, sources };
+  return { world, lines, settings: { levels, knownShare: share, openAt: settings.openAt ?? null }, ctx, band, implied: impliedSkip, places, sections, routeTo, summary, conquestOrder, sources };
 }
 
 /**

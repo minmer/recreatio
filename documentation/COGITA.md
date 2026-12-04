@@ -526,6 +526,51 @@ fixed in the app and what a scheme declares — and how to build schemes for it 
   comes without an answer; the head says the value now and when it falls under 100 % (or 10 %). Same computation as
   everywhere (`step`, `knownessAt`).
 
+### 6.5 Implied knowledge (2026-12-04, `implied.ts`)
+
+Correct answers on harder cards count as evidence for the easier material they build on, so a learner working at the top
+of a prerequisite chain is not asked the basics again and again. Off unless the base switches it on; nothing changes for a
+base without the keys (the gauge then has exactly its old fields — `app-implied-check`).
+- **Settings** (`settings.implied`, `readImplied`): `on` (false), `weight` (0.5), `decay` (0.5), `threshold` (0.85),
+  `spotCheck` (0.1), `placement` (false); numbers 0–1. Per link `settings.dependencies[].weight` (0–1) overrides
+  `weight` for that link (stored on `Dependency.weight`; `impact` keeps its meaning for `propagate`/A.3); such an entry also
+  declares the link. Per question: `"evidence": false` (never evidence), `"alwaysAsk": true` (never skipped by implication;
+  `Card.evidence` / `Card.alwaysAsk`). UI: Ustawienia → „Wiedza wynikająca” (`AreaImpliedSettings`); the learner switches it
+  off for himself next to the spacing choice (`ImpliedChoice`, value `~implied.off` > 0).
+- **Evidence**: a card whose last answer was correct and whose knowness is at least FORGOTTEN gives p = min(1, knowness).
+  Targets: what its question names under `needs` (only that), else the direct prerequisites of its topics; further down the
+  prerequisite graph each step multiplies by `decay`. Share f = Π link weights × decay^(depth − 1); on several paths the
+  strongest counts (max-product, never double); never to the card's own topics. implied(T) = 1 − Π(1 − f·p): one card 0.5,
+  two 0.75, three 0.875. Shares under `MIN_SHARE` (0.01) are dropped — with the defaults evidence reaches three steps; what a
+  source reaches is cached per graph (it does not depend on answers), so after each answer only the sums are redone
+  (5 000 cards / ~49 000 edges: ~20–30 ms on top of the gauge; the first call on a new graph ~100 ms).
+- **Off for a topic**: one of its own cards answered wrong last → no implied credit (back as soon as it is right again —
+  stateless; the same rule covers a wrong spot check).
+- **Implied-known card** (`gauge().impliedCards`, `impliedVerdict`): on, not switched off by the learner, not `alwaysAsk`,
+  answered correctly at least once (`CardState.right`), and EVERY topic of the card (`about`, else its entry) at least
+  `threshold` and not off. Decided: every topic, not only the main one — a question about two topics is skipped only when
+  both are implied. Nothing is written anywhere.
+- **Spot check**: an implied-known card is asked anyway when `hash(key + ":" + due) < spotCheck`, `due` = its own due time
+  (at + interval) — fixed until the card is answered again (`spotRoll`). Verdict `'spot'` vs `'skip'`.
+- **Where it acts**: the player skips implied-known questions like known ones (`flowAsk.skipReason` 'implied'; the line
+  above the question says „Pominięte N pytań: znasz to, co na nich buduje”, a spot check says why it is asked);
+  reviews do not take them (`revision.ts` `eligible`; reason `spot` for spot checks); the world map's home review pool
+  leaves them out; placement counts them like known cards (`isKnownSkip`). A wrong answer above lowers nothing but asks
+  ONE card of a directly required topic next (`checkCardFor`: the least known answered one, else a new one) — reason
+  `check` in reviews, „sprawdzenie tego, na czym buduje ostatnie pytanie” before the next question in the player.
+- **Map**: `PlaceState.implied` (cards not own-known but implied) and `byImplied` (every card known or implied, at least
+  one only implied) — the place panel says „znane przez to, co na tym buduje”. Input `LearnerInput.impliedSkip`; the map
+  host (`WorldLandscape.tsx`) passes it from the learner gauge.
+- **Placement top-down** (`placement: true`): passing a tower in „explore” (adaptive) also credits every tower it requires
+  transitively that is not conquered, not credited, not burned in this run and has cards (`~placed.<tower>`, never
+  lowering an existing credit); target-level runs are unchanged.
+- **JSON** (`json.ts`, `impliedImport.ts`): import keeps only known `implied` keys (author's order, clamped) and clamps link
+  weights; the preview warns about values outside 0–1, unknown keys, non-booleans, links to nothing, links that form a
+  cycle with the order of learning, question flags that are not booleans, and flags/weights while `implied.on` is not
+  true. Export writes what is stored (absent keys: nothing). `get_import_format` documents every key with one complete
+  example (`impliedExample.ts`); `get_knowledge_setup` carries `settings.implied` and `cards.implied` (full setting with
+  defaults, weighted links, questions with `evidence: false` / `alwaysAsk: true` as @names).
+
 ## 7. Answers and progress
 
 - **Every answer is stored in the database, sealed.** Knowness and the statistics come from the answers [F16, F22].

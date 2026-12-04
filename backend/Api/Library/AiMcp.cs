@@ -815,8 +815,8 @@ public sealed partial class AiMcpTools
     /// Feldnamen (Bau) und bleiben. Einstellungen nur mit ihren Bau-Schlüsseln.
     /// </summary>
     public static readonly HashSet<string> Private = ["marks", "correctness", "knowness", "dueAt", "progress", "learners", "accountId", "answeredAt"];
-    /* 2026-11-05 (Prompt 24) — dazu der bleibende Name der Baza (handle) und die Bazy, auf die sie verweist (worlds). */
-    private static readonly HashSet<string> SettingsKept = ["ref", "sources", "dependencies", "tags", "motivation", "offline", "joinPage", "handle", "worlds", "levelsSetup"];
+    /* 2026-11-05 (Prompt 24) — dazu der bleibende Name der Baza (handle) und die Bazy, auf die sie verweist (worlds); 2026-12-04 die Wiedza wynikająca (implied). */
+    private static readonly HashSet<string> SettingsKept = ["ref", "sources", "dependencies", "tags", "motivation", "offline", "joinPage", "handle", "worlds", "levelsSetup", "implied"];
 
     public static void Scrub(JsonNode? node, bool named = false)
     {

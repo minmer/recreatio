@@ -109,7 +109,9 @@ for (const marks of histories) {
   const want = OLD.stateOf(marks);
   const got = K.stateOf(marks);
   const gotExplicit = K.stateOf(marks, K.DEFAULT_SPACING);
-  const ok = JSON.stringify(got) === JSON.stringify(want) && JSON.stringify(gotExplicit) === JSON.stringify(want);
+  /* 2026-12-04 — "right" (schon einmal richtig, für Mitgewusst) kennt die alte Funktion nicht; die Abstände vergleicht es nicht. */
+  const plain = (s) => { if (s === null) return s; const { right: _r, ...rest } = s; return rest; };
+  const ok = JSON.stringify(plain(got)) === JSON.stringify(want) && JSON.stringify(plain(gotExplicit)) === JSON.stringify(want);
   if (ok) same += 1; else if (firstDiff === null) firstDiff = { marks, want, got };
 }
 check(`Vorgabe: ${histories.length} Antwortfolgen — Zustand genau wie vorher`, firstDiff === null ? same : firstDiff, histories.length);

@@ -160,7 +160,9 @@
     "forgotten": "Zapomniana — dawno nie powtarzana (znajomość {pct})",
     "ahead": "Na zapas — umiesz (znajomość {pct}), tę najsłabiej",
     "spacer": "Przerywnik — coś, co umiesz, zanim wróci tamto pytanie",
-    "due": "Pora powtórki (znajomość {pct})"
+    "due": "Pora powtórki (znajomość {pct})",
+    "check": "Sprawdzenie tego, na czym buduje zła odpowiedź",
+    "spot": "Sprawdzenie wyrywkowe — znane przez to, co na tym buduje"
   },
   "whyDetail": {
     "levelBasics": " (poziom 1 — podstawy)",
@@ -175,7 +177,9 @@
     "forgotten": "Nieznana: znajomość spadła do {pct}{late}. Przychodzi razem z nowymi, gdy nic nie czeka na powtórkę.{pick}",
     "ahead": "Znana ({pct}) — nic nie czeka na powtórkę i nie ma nic nowego, więc stos bierze to, co umiesz najsłabiej.{pick}",
     "spacer": "Przerywnik: zostało tylko pytanie, na które była zła odpowiedź — zanim wróci, jedno, które umiesz. Dobra odpowiedź niczego nie zmienia, zła — jak każda.",
-    "due": "Do powtórki: znajomość {pct}{late}. Najpierw to, co znasz najsłabiej.{pick}"
+    "due": "Do powtórki: znajomość {pct}{late}. Najpierw to, co znasz najsłabiej.{pick}",
+    "check": "Ostatnia odpowiedź była zła. To nie obniża tego, na czym ona buduje — ale jedno pytanie z bezpośrednio wymaganego tematu sprawdza to teraz (najsłabiej znane).",
+    "spot": "Zwykle pomijane: znasz to, co na tej karcie buduje. Mała część takich kart i tak jest pytana jako sprawdzenie wyrywkowe; zła odpowiedź wyłącza to dla jej tematu, aż znów będzie dobra."
   },
   "kindPick": "Rodzaj"
 }

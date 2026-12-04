@@ -412,6 +412,8 @@ export function PlacePanel({ id, ctx, levels, onClose, settings, onSettings, goa
       {progress.perfect && <p className="cg-wm-perfect" data-world-perfect="">★ {t('cogitaWorld.run.perfect')}</p>}
       {/* 2026-11-12 (Einstufung) — gutgeschrieben, nicht durch alle Karten erobert. */}
       {ps.placed > 0 && <p className="cg-wm-meta cg-wm-placed" data-world-placed={id}>◇ {t('cogitaWorld.placement.placed')}</p>}
+      {/* 2026-12-04 (Mitgewusst) — gekonnt durch das, was darauf aufbaut (nicht durch eigene Antworten); oder einige Karten davon. */}
+      {ps.implied !== undefined && <p className="cg-wm-meta cg-wm-placed" data-world-implied={ps.byImplied === true ? 'all' : ps.implied}>◇ {ps.byImplied === true ? t('cogitaWorld.implied.known') : t('cogitaWorld.implied.some', { count: ps.implied })}</p>}
       {/*
         2026-11-14 (Eigentümer: „das Feld daneben ist eher für die Statistik als für Knöpfe") — die Knöpfe stehen über dem Turm (Odkryj,
         Zdobądź od razu; erobert: die Wege weiter und Powtórz); hier die Zahlen des Turms: gekonnt, im Lernen, neu, fällig, und wie aktuell.
@@ -516,7 +518,8 @@ export function homeRepeatPool(state: WorldState): string[] {
     const begun = ps.conquered || ps.placed > 0 || ps.cards.some((k) => state.band(k) !== 'unseen');
     if (!begun) continue;
     for (const k of ps.cards) {
-      if (!free(k)) continue;
+      /* 2026-12-04 (Mitgewusst) — was der Lernende durch das Spätere kennt, wiederholt er nicht. */
+      if (!free(k) || state.implied(k)) continue;
       if (state.band(k) === 'unseen' && ps.placed > 0 && !ps.cards.some((x) => state.band(x) !== 'unseen')) { if (placed >= PLACED_LIMIT) continue; placed += 1; }
       out.push(k);
     }

@@ -642,5 +642,12 @@
     "saveFirst": "Save the display first; then it opens as a world map.",
     "open": "Open the world map",
     "leadThere": "Lead on the world map"
+  },
+  "implied": {
+    "known": "known through what builds on it — not by its own answers",
+    "some": {
+      "one": "{count} card skipped: you know what builds on it",
+      "other": "{count} cards skipped: you know what builds on them"
+    }
   }
 }

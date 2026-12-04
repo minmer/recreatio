@@ -117,24 +117,28 @@ export interface CardState {
   /** Seit dem letzten Fehler noch keine richtige Antwort. */
   readonly lapsed: boolean;
   readonly answers: number;
+  /** 2026-12-04 (Mitgewusst, `implied.ts`) — schon einmal richtig beantwortet; fehlt es: noch nie. */
+  readonly right?: true;
 }
 
 /** EIN SCHRITT: der neue Zustand aus dem alten und der neuen Antwort — sonst nichts. `sp` (2026-11-04, Prompt 15): die Abstände. */
 export function step(state: CardState | null, mark: Mark, sp: Spacing = DEFAULT_SPACING): CardState {
   const q = clamp01(mark.correctness);
   const grade = gradeOf(q);
+  /* 2026-12-04 — „schon einmal richtig" bleibt (Mitgewusst gilt nur für Karten, die der Lernende einmal konnte). */
+  const right = grade === 'correct' || state?.right === true ? { right: true as const } : {};
   if (state === null) {
-    return { at: mark.at, interval: grade === 'correct' ? Math.min(MAX_INTERVAL, sp.first) : MIN_INTERVAL, elapsed: 0, best: 0, q, lapsed: grade === 'wrong', answers: 1 };
+    return { at: mark.at, interval: grade === 'correct' ? Math.min(MAX_INTERVAL, sp.first) : MIN_INTERVAL, elapsed: 0, best: 0, q, lapsed: grade === 'wrong', answers: 1, ...right };
   }
   const elapsed = Math.max(0, mark.at - state.at);
   const answers = state.answers + 1;
   if (grade === 'wrong') {
     /* Der beste Abstand vor DIESEM Fehler: der, den sie hatte — war sie noch beim Wiederlernen, bleibt der frühere. */
-    return { at: mark.at, interval: MIN_INTERVAL, elapsed, best: state.lapsed ? state.best : state.interval, q, lapsed: true, answers };
+    return { at: mark.at, interval: MIN_INTERVAL, elapsed, best: state.lapsed ? state.best : state.interval, q, lapsed: true, answers, ...right };
   }
   if (grade === 'partly') {
     const interval = Math.min(MAX_INTERVAL, Math.max(MIN_INTERVAL, elapsed * PARTIAL, elapsed >= PARTIAL_FLOOR ? PARTIAL_FLOOR : 0));
-    return { at: mark.at, interval, elapsed, best: state.best, q, lapsed: state.lapsed, answers };
+    return { at: mark.at, interval, elapsed, best: state.best, q, lapsed: state.lapsed, answers, ...right };
   }
   const grown = Math.max(MIN_INTERVAL, elapsed * sp.growth);
   /*
@@ -145,7 +149,7 @@ export function step(state: CardState | null, mark: Mark, sp: Spacing = DEFAULT_
   /* 2026-11-05 (Durchsicht) — `min(first, first · t / 5 Min.)`: mit der Vorgabe bitgenau die alte Zahl (vorher 1 ulp darüber). */
   const relearned = Math.max(grown, RELEARN * state.best, Math.min(sp.first, (sp.first * elapsed) / MIN_INTERVAL));
   const interval = Math.min(MAX_INTERVAL, state.lapsed ? relearned : Math.max(grown, state.interval));
-  return { at: mark.at, interval, elapsed, best: state.best, q, lapsed: false, answers };
+  return { at: mark.at, interval, elapsed, best: state.best, q, lapsed: false, answers, ...right };
 }
 
 /** Den Zustand aus den gespeicherten Antworten neu abspielen — dasselbe wie Schritt für Schritt. */
@@ -262,6 +266,8 @@ export interface Dependency {
   readonly kind: DependencyKind;
   /** Wie viel von der Kenntnis des Abhängigen an die Grundlage geht. */
   readonly impact: number;
+  /** 2026-12-04 — das Gewicht dieser Kante für „Mitgewusst" (`implied.ts`, `dependencies[].weight`); fehlt es: `implied.weight`. */
+  readonly weight?: number;
 }
 
 /** Ohne Kreise: eine Kante, die einen schlösse, fällt weg — die frühere gewinnt. */

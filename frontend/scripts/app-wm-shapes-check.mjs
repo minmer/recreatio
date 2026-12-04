@@ -323,7 +323,8 @@ const dotsMatch = (w) => w.scene.lanes.every((l) => {
   check('paths: a path that brings new cards is dashed', [toB.style, toB.fresh, SC.laneStroke(toB, null).dash.length > 0], ['new', 1, true]);
   const walked = open(made, F.fakeLearner({ progress: { 'f/1': { visited: [...homeA.steps] } } }));
   const wa = walked.scene.lanes.find((l) => l.section === homeA.id);
-  check('paths: a walked path is thick and solid', [wa.style, SC.laneStroke(wa, null).dash, SC.laneStroke(wa, null).width > SC.laneStroke(toB, null).width], ['walked', [], true]);
+  /* 2026-12-04 (Eigentümer) — gegangen: so dünn wie gesperrt, durchgezogen, im Ton zwischen offen und gesperrt. */
+  check('paths: a walked path is as thin as a locked one and solid', [wa.style, SC.laneStroke(wa, null).dash, SC.laneStroke(wa, null).width < SC.laneStroke({ ...toB, state: 'grow' }, null).width && SC.laneStroke(wa, null).width === SC.laneStroke({ ...toB, state: 'locked' }, null).width], ['walked', [], true]);
   const knowAll = Object.fromEntries(w0.world.places.get('B').cards.map((k) => [k, 2]));
   const wk = open(made, F.fakeLearner({ knowness: knowAll, levels: { A: 1 } }));
   const known = wk.scene.lanes.find((l) => l.toId === 'B');

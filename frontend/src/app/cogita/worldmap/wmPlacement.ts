@@ -199,6 +199,11 @@ interface Outcome {
   readonly run: PlacementRun;
   /** Neu gutgeschrieben (adaptiv) — als Wert \`~placed.<turm>\` = jetzt. */
   readonly credit?: string;
+  /**
+   * 2026-12-04 (Mitgewusst, `"placement": true`) — mit ihm gutgeschrieben: die Türme, die er (über alle Stufen) verlangt und die
+   * weder erobert noch gutgeschrieben noch in diesem Lauf verbrannt sind — ebenso als `~placed.<turm>` = jetzt.
+   */
+  readonly below?: readonly string[];
   /** Zurückgenommen (adaptiv) — als Wert \`~placed.<turm>\` = 0. */
   readonly withdraw?: string;
   /** Entschieden (Zielstufe): der Durchgang, gespeichert wie jeder Durchgang. */
@@ -212,8 +217,21 @@ const creditedNeeds = (ctx: PlacementCtx, run: AdaptiveRun, place: string, skip:
   return list;
 };
 
+/**
+ * 2026-12-04 (Mitgewusst, top-down) — was ein bestandener Turm mit gutschreibt: seine ganze Grundlage (`world.base`), ohne Eroberte,
+ * schon Gutgeschriebene (nie eine bestehende Gutschrift senken), in diesem Lauf Verbrannte und Türme ohne Karten — von unten nach oben.
+ */
+function creditedBelow(ctx: PlacementCtx, run: AdaptiveRun, place: string): string[] {
+  const base = ctx.world.base(place);
+  return ctx.world.order.filter((p) => {
+    if (p === place || !base.has(p)) return false;
+    const ps = ctx.state.places.get(p);
+    return ps !== undefined && ps.total > 0 && !ps.conquered && ps.placed === 0 && !run.burned.includes(p) && !run.credited.includes(p);
+  });
+}
+
 /** Eine Antwort (richtig oder nicht) auf die gefragte Karte. */
-export function answer(ctx: PlacementCtx, run: PlacementRun, ask: Ask, right: boolean, cfg: Pick<ExploreConfig, 'streak' | 'errors' | 'recheck'>, correctness = right ? 1 : 0): Outcome {
+export function answer(ctx: PlacementCtx, run: PlacementRun, ask: Ask, right: boolean, cfg: Pick<ExploreConfig, 'streak' | 'errors' | 'recheck'> & { readonly topDown?: boolean }, correctness = right ? 1 : 0): Outcome {
   if (run.mode === 'target') {
     if (run.session === null) return { run };
     const session = runAnswer(run.session, ask.card, correctness);
@@ -243,7 +261,8 @@ export function answer(ctx: PlacementCtx, run: PlacementRun, ask: Ask, right: bo
   if (right) {
     const n = (run.streak[place] ?? 0) + 1;
     if (n < cfg.streak) return { run: { ...run, streak: { ...run.streak, [place]: n } } };
-    return { run: { ...run, streak: { ...run.streak, [place]: 0 }, credited: [...run.credited, place] }, credit: place };
+    const below = cfg.topDown === true ? creditedBelow(ctx, run, place) : [];
+    return { run: { ...run, streak: { ...run.streak, [place]: 0 }, credited: [...run.credited, place, ...below] }, credit: place, ...(below.length === 0 ? {} : { below }) };
   }
   const w = (run.wrong[place] ?? 0) + 1;
   const after: AdaptiveRun = { ...run, streak: { ...run.streak, [place]: 0 }, wrong: { ...run.wrong, [place]: w } };
@@ -346,4 +365,4 @@ export function exploreOnBranch(flow: FlowLike, choice: string, exit: string, fl
 }
 
 /** Eine Karte, die der Spieler als gekonnt überspringen würde (7a): sie zählt in der Einstufung als richtig, ohne gefragt zu werden. */
-export const isKnownSkip = (state: Pick<WorldState, 'band'>, card: string): boolean => state.band(card) === 'known';
+export const isKnownSkip = (state: Pick<WorldState, 'band'> & Partial<Pick<WorldState, 'implied'>>, card: string): boolean => state.band(card) === 'known' || state.implied?.(card) === true;

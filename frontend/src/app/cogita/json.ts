@@ -52,6 +52,10 @@ import { readingImportWarnings } from './reading/readingImport';
 import { slideImportWarnings } from './slideLint';
 import { interactiveImportWarnings } from './interactiveCheck';
 import { crossImportWarnings } from './worldsImport';
+import { impliedImportWarnings, impliedSettingsIn } from './impliedImport';
+import { IMPLIED_DEFAULTS } from './implied';
+import { IMPLIED_EXAMPLE } from './impliedExample';
+export { IMPLIED_EXAMPLE } from './impliedExample';
 import { feedbackResolutions } from './feedbackImport';
 import { isCross } from './worlds';
 import { quantitiesDescription } from '../core/quantities';
@@ -239,7 +243,19 @@ interface TemplateCards {
 export interface KnowledgeSetup {
   /** Ein `recreatio.cogita.course` ohne Einträge: Schema, Vorlagen, Powtórki, Widoki, Przebiegi, Zbiory, Wejścia, Formularze, Einstellungen. */
   readonly course: Record<string, unknown>;
-  readonly cards: { readonly total: number; readonly questions: number; readonly templates: readonly TemplateCards[]; readonly failed?: string };
+  readonly cards: { readonly total: number; readonly questions: number; readonly templates: readonly TemplateCards[]; readonly failed?: string; readonly implied?: ImpliedSetupInfo };
+}
+
+/**
+ * 2026-12-04 — MITGEWUSST IN DER ABSCHRIFT (`get_knowledge_setup`): die Einstellung (mit den Vorgaben für Fehlendes), die Kanten mit
+ * eigenem Gewicht, und die Fragen, die kein Zeugnis sind ("evidence": false) oder immer gefragt werden ("alwaysAsk": true) — als @namen.
+ * Steht unter `cards`, weil der Dienst von den Ustawienia nur bekannte Schlüssel weitergibt.
+ */
+export interface ImpliedSetupInfo {
+  readonly settings: Readonly<Record<string, unknown>> | null;
+  readonly links: readonly { readonly parent: string; readonly child: string; readonly weight: number }[];
+  readonly noEvidence: readonly string[];
+  readonly alwaysAsk: readonly string[];
 }
 
 /**
@@ -253,7 +269,8 @@ const PRIVATE_KEYS: ReadonlySet<string> = new Set(['marks', 'correctness', 'know
 /** Die Einstellungen einer Baza, die zu ihrem Bau gehören (nicht: wohin Antworten gehen, wohin Vorschläge). */
 /* 2026-11-05 (Prompt 24) — dazu der bleibende Name der Baza ("handle") und die anderen Welten, auf die sie verweist ("worlds"). */
 /* 2026-11-15 — dazu "purpose": eine Baza als Wissen eines Werks (scriptorium/work/). */
-const SETUP_SETTINGS = ['sources', 'dependencies', 'tags', 'motivation', 'dailyGoal', 'rewards', 'offline', 'joinPage', 'language', 'handle', 'worlds', 'levelsSetup', 'purpose'] as const;
+/* 2026-12-04 — dazu "implied" (Mitgewusst, `implied.ts`). */
+const SETUP_SETTINGS = ['sources', 'dependencies', 'tags', 'motivation', 'dailyGoal', 'rewards', 'offline', 'joinPage', 'language', 'handle', 'worlds', 'levelsSetup', 'purpose', 'implied'] as const;
 
 /** Die Schlüssel eines Objekts unter „fields" sind Feldnamen eines Rodzaju (ein Formularz: „answers") — Bau, sie bleiben. */
 const withoutPrivate = (v: unknown, named = false): unknown => {
@@ -290,7 +307,15 @@ export async function exportSetup(lib: CogitaLibrary, name: string): Promise<Kno
       ...(problems.length === 0 ? {} : { problems: [...new Set(problems)].slice(0, 5) })
     };
   });
-  return { course: rest, cards: { total: made.cards.length, questions: made.cards.filter((c) => c.template === undefined).length, templates, ...(failed === undefined ? {} : { failed }) } };
+  /* 2026-12-04 (Mitgewusst) — nur, wenn etwas davon da ist (sonst bleibt die Abschrift, wie sie war). */
+  const rawImplied = lib.settingsEntry()?.data.implied;
+  const links = lib.settings().dependencies.filter((d) => d.weight !== undefined).map((d) => ({ parent: `@${named(d.parent)}`, child: `@${named(d.child)}`, weight: d.weight! }));
+  const questions = lib.entities().filter((e) => e.kinds.includes('question') && lib.isOwn(e.id));
+  const noEvidence = questions.filter((e) => e.data.evidence === false).map((e) => `@${named(e.id)}`);
+  const alwaysAsk = questions.filter((e) => e.data.alwaysAsk === true).map((e) => `@${named(e.id)}`);
+  const implied: ImpliedSetupInfo | null = isObject(rawImplied) || links.length > 0 || noEvidence.length > 0 || alwaysAsk.length > 0
+    ? { settings: isObject(rawImplied) ? { ...IMPLIED_DEFAULTS, ...lib.settings().implied } : null, links, noEvidence, alwaysAsk } : null;
+  return { course: rest, cards: { total: made.cards.length, questions: made.cards.filter((c) => c.template === undefined).length, templates, ...(failed === undefined ? {} : { failed }), ...(implied === null ? {} : { implied }) } };
 }
 
 /** Das Schema mit seinen Vorlagen — eine unabhängige Kopie für eine andere Bibliothek [B12]. */
@@ -1002,6 +1027,9 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     /* Der bleibende Name zuletzt — die Gestalten oben (Widok, Formularz) kennen ihn nicht. */
     if (lastingRef !== undefined) data = { ...data, _ref: lastingRef, ...ownerMark };
     if (kind === 'settings') {
+      /* 2026-12-04 (Mitgewusst) — "implied" nur mit bekannten Schlüsseln, begrenzt; Gewichte der Kanten begrenzt; Kanten ins Leere gemeldet. */
+      const plannedIds = new Set(entities.map((e) => e.id));
+      data = impliedSettingsIn(rest, data, (x) => plannedIds.has(x) || lib.entity(x) !== undefined, warnings);
       const had = lib.settingsEntry();
       docs.push({ id: had?.id ?? id, kind, data: { ...(had?.data ?? {}), ...data }, isNew: had === undefined });
       continue;
@@ -1090,6 +1118,8 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
   warnings.push(...interactiveImportWarnings({ entities }));
   /* 2026-11-05 (Prompt 24) — Verweise in andere Bazy: angenommen; hier nur ein "@@…" in einem Verweisfeld ohne "external": true (der Rest nach dem Öffnen jener Bazy, `crossCheckFor`). */
   warnings.push(...crossImportWarnings(lib, { kinds, entities, docs }));
+  /* 2026-12-04 (Mitgewusst) — Kanten der Ustawienia, die einen Kreis schlössen; Schalter je Frage; was erst mit "implied" wirkt. */
+  warnings.push(...impliedImportWarnings(lib, { kinds, entities, docs }));
   /*
     2026-11-22 (guide-good-world §1.3, I7) — ANDERE STUFEN DER EROBERUNG (z. B. 3 → 2): klar gesagt, und was das für die Lernenden
     heisst (`levelsChange.ts`: Stufen werden aus den Durchgängen gerechnet — was die neuen Regeln geben, geht nie verloren).
@@ -2018,6 +2048,7 @@ ${t('cogitaDataFormat.course.main.s56Name')}
 ${t('cogitaDataFormat.course.main.s57View')}
 ${rewardsSection()}
 ${pathsSection()}
+${impliedSection()}
 ${t('cogitaDataFormat.course.anchors.s01Anchors')}
 ${t('cogitaDataFormat.course.anchors.s02')}
 ${t('cogitaDataFormat.course.anchors.s03')}
@@ -2037,6 +2068,17 @@ ${t('cogitaDataFormat.rewards.s03Points')}
 ${t('cogitaDataFormat.rewards.s04Goal')}
 ${t('cogitaDataFormat.rewards.s05Badges')}
 ${t('cogitaDataFormat.rewards.s06')}`;
+
+/**
+ * 2026-12-04 — MITGEWUSST (`implied.ts`): alle Schlüssel mit Vorgaben und Bedeutung, und EIN vollständiges, importierbares Beispiel
+ * (`IMPLIED_EXAMPLE`, geprüft in `scripts/app-implied-check.mjs`).
+ */
+const impliedSection = (): string => [
+  ...['s01Implied', 's02Settings', 's03On', 's04Weight', 's05Decay', 's06Threshold', 's07Spot', 's08Placement', 's09Links', 's10Evidence', 's11AlwaysAsk', 's12Learner', 's13How', 's14Checks', 's15Example']
+    .map((key) => t(`cogitaDataFormat.implied.${key}`)),
+  JSON.stringify(IMPLIED_EXAMPLE)
+].join('\n');
+
 
 /** 2026-11-12 (Prompt 25) — DROGI DO PYTAŃ ("paths", `worldmap/wmPaths.ts`). */
 const pathsSection = (): string => ['s01Paths', 's02Shape', 's03Steps', 's04Anchors', 's05Check', 's06Checks', 's07Example'].map((key) => t(`cogitaDataFormat.paths.${key}`)).join('\n');

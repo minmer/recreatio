@@ -6,6 +6,8 @@
 
 import { useEffect, useId, useState } from 'react';
 
+import { tFor } from '../core/i18n';
+import { IMPLIED_DEFAULTS, impliedDoc, learnerImpliedOff, readImplied } from './implied';
 import type { Spacing } from './knowness';
 import { baseLang, spacingWords, type SpacingWords } from './lang';
 import type { Learner } from './learn';
@@ -118,6 +120,8 @@ export function SpacingLine({ lib, learner }: { lib: CogitaLibrary; learner: Lea
           )}
           {/* 2026-11-05 — und wie viele Karten eine Wiederholung zugleich hat. */}
           <StackChoice lib={lib} learner={learner} />
+          {/* 2026-12-04 — und ob übersprungen wird, was aus schwereren Antworten folgt (nur, wenn die Baza es eingeschaltet hat). */}
+          <ImpliedChoice lib={lib} learner={learner} />
         </section>
       )}
     </div>
@@ -273,6 +277,78 @@ export function AreaStackSettings({ lib, busy, onSave }: { lib: CogitaLibrary; b
         <span>{W.stackMayChange}</span>
       </label>
       {area !== undefined && <button type="button" className="wk-link-btn" disabled={busy} onClick={() => onSave(undefined)} data-stack-clear="">{W.stackAreaClear}</button>}
+    </section>
+  );
+}
+
+/* -- 2026-12-04: Mitgewusst (`implied.ts`) ------------------------------------------------------------------------------ */
+
+/**
+ * DER LERNENDE: „Überspringen, was aus schwereren Antworten folgt" — nur wenn die Baza es eingeschaltet hat; er kann es für sich
+ * ausschalten (Wert `~implied.off`, wie `~spacing.*`), dann wird alles wieder nach seinen eigenen Antworten gefragt.
+ */
+export function ImpliedChoice({ lib, learner }: { lib: CogitaLibrary; learner: Learner | null }) {
+  const t = tFor(baseLang(lib));
+  const { busy, keeping } = useKeeper();
+  if (learner === null || lib.settings().implied?.on !== true) return null;
+  const off = learnerImpliedOff(learner.progress.values);
+  return (
+    <div className="cg-spacing-choice" data-implied-choice={off ? 'off' : 'on'}>
+      <label className="pe-check">
+        <input type="checkbox" checked={!off} disabled={busy} onChange={(e) => keeping(learner.keepImpliedOff(!e.target.checked))} data-implied-toggle="" />
+        <span>{t('cogitaLearn.implied.toggle')}</span>
+      </label>
+      <p className="cg-muted">{off ? t('cogitaLearn.implied.saysOff') : t('cogitaLearn.implied.saysOn')}</p>
+    </div>
+  );
+}
+
+/** Eine Zahl 0–1 als Prozent eingeben (für die Einstellung der Baza). */
+function ShareInput({ label, value, disabled, onSave, name }: { label: string; value: number; disabled: boolean; onSave: (v: number) => void; name: string }) {
+  const [text, setText] = useState(String(Math.round(value * 100)));
+  useEffect(() => { setText(String(Math.round(value * 100))); }, [value]);
+  const n = Number(text.replace(',', '.'));
+  const ok = Number.isFinite(n) && n >= 0 && n <= 100;
+  return (
+    <label className="wk-field">
+      <span>{label}</span>
+      <input type="number" inputMode="decimal" min={0} max={100} step="any" value={text} disabled={disabled} className="cg-stack-input"
+        onChange={(e) => setText(e.target.value)} onBlur={() => { if (ok && Math.abs(n / 100 - value) > 1e-9) onSave(n / 100); }} data-implied-number={name} />
+    </label>
+  );
+}
+
+/** DER BEREICH (Ustawienia der Baza): Mitgewusst an/aus, Gewicht, Abfall je Schritt, Schwelle, Stichprobe, Gutschrift in der Einstufung. */
+export function AreaImpliedSettings({ lib, busy, onSave }: { lib: CogitaLibrary; busy: boolean; onSave: (implied: unknown) => void }) {
+  const t = tFor(baseLang(lib));
+  const raw = lib.settingsEntry()?.data.implied;
+  const kept = impliedDoc(raw) ?? {};
+  const s = readImplied(raw) ?? IMPLIED_DEFAULTS;
+  const put = (patch: Record<string, unknown>) => onSave({ ...kept, ...patch });
+  return (
+    <section className="cg-card" data-settings-implied={s.on ? 'on' : 'off'}>
+      <h3>{t('cogitaLearn.implied.areaTitle')}</h3>
+      <p className="cg-muted">{t('cogitaLearn.implied.areaSays')}</p>
+      <label className="pe-check">
+        <input type="checkbox" checked={s.on} disabled={busy} onChange={(e) => put({ on: e.target.checked })} data-implied-on="" />
+        <span>{t('cogitaLearn.implied.areaOn')}</span>
+      </label>
+      {s.on && (
+        <>
+          <div className="cg-row">
+            <ShareInput name="weight" label={t('cogitaLearn.implied.weight')} value={s.weight} disabled={busy} onSave={(v) => put({ weight: v })} />
+            <ShareInput name="decay" label={t('cogitaLearn.implied.decay')} value={s.decay} disabled={busy} onSave={(v) => put({ decay: v })} />
+            <ShareInput name="threshold" label={t('cogitaLearn.implied.threshold')} value={s.threshold} disabled={busy} onSave={(v) => put({ threshold: v })} />
+            <ShareInput name="spotCheck" label={t('cogitaLearn.implied.spotCheck')} value={s.spotCheck} disabled={busy} onSave={(v) => put({ spotCheck: v })} />
+          </div>
+          <label className="pe-check">
+            <input type="checkbox" checked={s.placement} disabled={busy} onChange={(e) => put({ placement: e.target.checked })} data-implied-placement="" />
+            <span>{t('cogitaLearn.implied.placement')}</span>
+          </label>
+          <p className="cg-muted">{t('cogitaLearn.implied.areaHow')}</p>
+        </>
+      )}
+      {raw !== undefined && <button type="button" className="wk-link-btn" disabled={busy} onClick={() => onSave(undefined)} data-implied-clear="">{t('cogitaLearn.implied.areaClear')}</button>}
     </section>
   );
 }

@@ -31,6 +31,7 @@ import { answersFor, keepOffline, needsFiles, offlineList, type OfflineRevision 
 import { AWAY_HERE } from '../core/away';
 import { keepsKey, type Who } from '../core/session';
 import { toast } from '../ui/dialogs';
+import { impliedOfBase } from './implied';
 import { answer, lessonProgress, levelsOf, planOf, practicePlan, progress, readPlan, start, waiting, whyDetail, whyText, type Plan, type Session } from './revision';
 import { cardsAbout } from './prerequisites';
 import { conditionText } from './logic';
@@ -323,7 +324,9 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
            * 2026-11-04 (Prompt 15) — die Abstände, die für diesen Lernenden gelten: jeder Schritt im Lauf rechnet mit ihnen.
            * 2026-11-05 (Durchsicht) — ohne Baza (die Abschrift ohne Netz): die des Lernenden — `areaSpacing` aus der Abschrift.
            */
-          spacing: lib === null && learner !== null ? learner.spacing : spacingFor(lib, learner)
+          spacing: lib === null && learner !== null ? learner.spacing : spacingFor(lib, learner),
+          /* 2026-12-04 (Mitgewusst, `implied.ts`) — mit der Baza: was der Lernende durch das Spätere kennt, kommt nicht (Stichproben doch). */
+          implied: lib === null ? null : impliedOfBase(lib, learner)
         });
         if (alive) {
           setState({ session, all: all.length > 0 ? all : plan.cards });

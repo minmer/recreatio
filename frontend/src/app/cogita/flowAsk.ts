@@ -12,6 +12,8 @@
  *   Przerywnik    wäre die nächste Frage dieselbe wie eben (nach einer falschen Antwort), kommt zuerst eine gekonnte
  *                 dazwischen — vom selben Thema oder aus dieser Erzählung, sonst irgendeine gekonnte; sie zählt nicht
  *                 mit, und nur eine falsche Antwort auf sie wird gespeichert.
+ *   Mitgewusst    (2026-12-04, `implied.ts`) mit „implied" in den Ustawienia: auch eine Karte, deren Themen der Lernende durch
+ *                 das kennt, was auf ihnen aufbaut, wird still übersprungen (`skipReason` 'implied') — ausser als Stichprobe.
  * </code>
  * Rein; \`FlowPlayer\` benutzt es.
  */
@@ -27,6 +29,11 @@ import { cardEntities } from './prerequisites';
 export type MarksOf = ((card: Card) => readonly Mark[]) & {
   /** 2026-11-04 (Prompt 15) — die Abstände des Lernenden, dessen Antworten es sind; fehlt es: die Vorgabe. */
   readonly spacing?: Spacing;
+  /**
+   * 2026-12-04 (Mitgewusst, `implied.ts`) — gilt die Karte als mitgewusst ('skip': still überspringen wie Gekonntes; 'spot':
+   * Stichprobe, doch fragen)? Fehlt es: nie (ausgeschaltet).
+   */
+  readonly implied?: (card: Card) => 'skip' | 'spot' | null;
 };
 
 /** Die Karte, die ein Frage-Schritt fragt. */
@@ -44,6 +51,15 @@ export const cardKnow = (card: Card, marks: MarksOf, now = Date.now()): number =
 export const isKnown = (card: Card, marks: MarksOf, now = Date.now()): boolean => levelOfKnowness(cardKnow(card, marks, now)) === 'known';
 
 /**
+ * 2026-12-04 — WARUM EINE KARTE ÜBERSPRUNGEN WIRD: selbst gekonnt ('known'), oder mitgewusst — der Lernende kann, was auf ihr
+ * aufbaut ('implied', `implied.ts`); `null`: sie wird gefragt (auch als Stichprobe).
+ */
+export function skipReason(card: Card, marks: MarksOf, now = Date.now()): 'known' | 'implied' | null {
+  if (isKnown(card, marks, now)) return 'known';
+  return marks.implied?.(card) === 'skip' ? 'implied' : null;
+}
+
+/**
  * Die Kenntnis eines Eintrags für die Bedingungen eines Ablaufs: eine Frage — ihre eigene Karte (dieselbe, die der Schritt
  * fragt); ein Thema — der Mittelwert seiner Karten; ohne jede Karte 1 (es kann nicht gefragt werden und hält nichts auf).
  */
@@ -57,7 +73,7 @@ export function flowKnowness(_id: string, own: Card | null, about: readonly Card
 export function skipStep(node: GraphNode, cardOf: (id: string) => Card | null, marks: MarksOf | null, now = Date.now()): boolean {
   if (marks === null || node.type !== 'question') return false;
   const card = askedCardOf(node, cardOf);
-  return card !== null && isKnown(card, marks, now);
+  return card !== null && skipReason(card, marks, now) !== null;
 }
 
 /**
@@ -78,7 +94,7 @@ export function questionsLeft(flow: Flow, from: string | null, cardOf: (id: stri
     if (n === undefined) continue;
     /* 2026-11-20 — eine Frage der Nachhilfe zählt nicht (sie kommt nur nach einer falschen Antwort); 2026-11-22 (I3) — eine Vorhersage auch nicht. */
     const card = n.config.remedial === true || isPredict(n) ? null : askedCardOf(n, cardOf);
-    if (card !== null && (marks === null || !isKnown(card, marks, now))) keys.add(card.key);
+    if (card !== null && (marks === null || skipReason(card, marks, now) === null)) keys.add(card.key);
     for (const e of flow.graph.edges) if (e.from === id) stack.push(e.to);
   }
   return { left: keys.size, keys: [...keys] };

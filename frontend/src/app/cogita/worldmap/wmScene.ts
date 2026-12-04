@@ -52,6 +52,8 @@ export interface ScenePlace {
   readonly discs: readonly string[];
   /** 2026-11-12 (Einstufung) — durch eine Einstufung gutgeschrieben (nicht durch alle Karten erobert): ein gestricheltes Zeichen. */
   readonly placed: boolean;
+  /** 2026-12-04 (Mitgewusst) — alles, was nicht selbst gekonnt ist, gilt als gekonnt durch das, was darauf aufbaut (`PlaceState.byImplied`): ein gepunkteter Ring. */
+  readonly implied: boolean;
   /** Erobert, und Karten sind fällig (zu wiederholen): ein Fähnchen, auch von weit. */
   readonly due: boolean;
   /** 2026-11-11 — wie viel zu wiederholen ist (Anteil der Karten): die Farbe des Fähnchens (`dueLevel`). */
@@ -138,25 +140,34 @@ export interface LaneStroke {
 }
 
 /**
- * 2026-11-10 — DIE STRICHE: ohne Ziel dick (gegangen), dünn (nichts Neues), gestrichelt (Neues; dichter, je weniger neu ist),
- * gesperrt blass gestrichelt. Mit gewähltem Ziel: der offene Weg kräftig in der Farbe des Weges (der jetzige Schritt noch
+ * 2026-11-10 — DIE STRICHE: gestrichelt, was Neues bringt (dichter, je weniger neu ist), dünn durchgezogen, was nichts Neues
+ * bringt, gesperrt blass gestrichelt. Mit gewähltem Ziel: der offene Weg kräftig in der Farbe des Weges (der jetzige Schritt noch
  * kräftiger), das Gegangene dünn, alles andere grau. Punkte nur auf dem gewählten Weg.
+ * 2026-12-04 (Eigentümer: „Wege, die man nicht gehen kann, etwas dünner — immer dünner als die, die man jetzt gehen kann; die
+ * gegangenen so dünn wie die, die man nicht gehen kann, durchgezogen statt gestrichelt, in der Deckkraft zwischen beiden") —
+ * die Breiten sind Bildpunkte (bei jedem Zoom dieselben): gesperrt und gegangen `LANE_QUIET`, gehbar mehr; der Ton
+ * (`laneColour` im Zeichner) setzt gegangen zwischen gehbar und gesperrt. Die Striche in Vierteln (wenige Stricharten: je eine
+ * ein Pfad).
  */
+export const LANE_QUIET = 0.85;
 export function laneStroke(l: SceneLane, focus: { readonly remaining: ReadonlySet<string>; readonly done: ReadonlySet<string>; readonly current: string | null } | null, selected: ReadonlySet<string> = new Set()): LaneStroke {
-  const pattern = (share: number): number[] => { const k = Math.max(0, Math.min(1, share)); return [1.5 + 4.5 * k, 1.5 + 3.5 * k]; };
+  const pattern = (share: number): number[] => { const k = Math.round(Math.max(0, Math.min(1, share)) * 4) / 4; return [1.5 + 4.5 * k, 1.5 + 3.5 * k]; };
   const on = (set: ReadonlySet<string>) => l.sections.some((id) => set.has(id));
   if (focus !== null) {
     if (focus.current !== null && l.sections.includes(focus.current)) return { width: 4.4, dash: [], tone: 'current', dots: true };
     if (on(focus.remaining)) return { width: 3.2, dash: [], tone: 'route', dots: true };
-    if (on(focus.done)) return { width: 2, dash: [], tone: 'done', dots: false };
-    return { width: 1.3, dash: [], tone: 'grey', dots: false };
+    if (on(focus.done)) return { width: 1.1, dash: [], tone: 'done', dots: false };
+    return { width: 1.1, dash: [], tone: 'grey', dots: false };
   }
   const dots = on(selected);
-  if (l.state === 'locked') return { width: 1.2, dash: pattern(l.fresh), tone: 'locked', dots };
-  if (l.style === 'walked') return { width: 3, dash: [], tone: 'walked', dots };
+  if (l.state === 'locked') return { width: LANE_QUIET, dash: pattern(l.fresh), tone: 'locked', dots };
+  if (l.style === 'walked') return { width: LANE_QUIET, dash: [], tone: 'walked', dots };
   if (l.style === 'known') return { width: 1.2, dash: [], tone: 'known', dots };
   return { width: 1.8, dash: pattern(l.fresh), tone: 'new', dots };
 }
+
+/** In welcher Reihenfolge die Stricharten gezeichnet werden (später liegt oben): was man gehen kann, zuletzt. */
+export const LANE_RANK: Readonly<Record<LaneStroke['tone'], number>> = { grey: 0, locked: 1, done: 2, walked: 2, known: 3, new: 4, route: 5, current: 6 };
 
 /** 2026-11-10 — ein Knoten zwischen Türmen auf der Karte: eine Gabelung (k Wege) oder ein Tor (wo verlangte Türme zusammenkommen). */
 interface SceneJunction {
@@ -265,6 +276,7 @@ export function sceneOf(world: World, lines: Lines, state: WorldState, g: Geomet
       discs: st === undefined || st.conquered ? [] : state.conquestOrder(id).filter((x) => x !== id),
       due: st?.dot === 'orange',
       placed: (st?.placed ?? 0) > 0,
+      implied: st?.byImplied === true && st.known < st.total,
       dueShare: st === undefined || st.total === 0 ? 0 : (st.unseen + st.learning) / st.total
     });
   }

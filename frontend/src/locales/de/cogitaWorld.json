@@ -642,5 +642,12 @@
     "saveFirst": "Speichere die Ansicht zuerst; dann öffnet sie sich als Weltkarte.",
     "open": "Weltkarte öffnen",
     "leadThere": "Auf der Weltkarte führen"
+  },
+  "implied": {
+    "known": "gekonnt durch das, was darauf aufbaut — nicht durch eigene Antworten",
+    "some": {
+      "one": "{count} Karte übersprungen: du kannst, was darauf aufbaut",
+      "other": "{count} Karten übersprungen: du kannst, was darauf aufbaut"
+    }
   }
 }

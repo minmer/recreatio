@@ -216,7 +216,26 @@
       "groupSize": "etap „{stage}”: wielkość grupy {size} poza 2–6 — przyjęto najbliższą"
     },
     "flowUseUnknown": "nieznane \"use\" ścieżki: „{value}” — dozwolone: self, lesson (albo nic: obie)",
-    "transitionUnknown": "nieznane \"transition\" „{value}” ({step}) — dozwolone: fade, slide, zoom, none"
+    "transitionUnknown": "nieznane \"transition\" „{value}” ({step}) — dozwolone: fade, slide, zoom, none",
+    "implied": {
+      "notObject": "Wiedza wynikająca: \"settings.implied\" nie jest obiektem — pominięte.",
+      "unknownKey": "Wiedza wynikająca: nieznany klucz \"{key}\" w \"settings.implied\" — pominięty (znane: on, weight, decay, threshold, spotCheck, placement).",
+      "notNumber": "Wiedza wynikająca: \"settings.implied.{key}\" nie jest liczbą — obowiązuje wartość domyślna.",
+      "notBool": "Wiedza wynikająca: \"settings.implied.{key}\" nie jest true ani false — liczy się jako false.",
+      "range": "Wiedza wynikająca: \"settings.implied.{key}\" = {value} jest poza 0–1 — ustawione na {to}.",
+      "linkMissing": "Wiedza wynikająca: krawędź {n} w \"settings.dependencies\" ({parent} → {child}) nie ma podstawy albo następnika (nieznane odwołanie) — krawędź nie obowiązuje.",
+      "linkNowhere": "Wiedza wynikająca: krawędź {n} w \"settings.dependencies\" ({parent} → {child}) wskazuje wpis, którego nie ma — nie działa.",
+      "linkWeightNaN": "Wiedza wynikająca: \"weight\" krawędzi {n} ({parent} → {child}) nie jest liczbą — usunięte, obowiązuje \"implied.weight\".",
+      "linkWeightRange": "Wiedza wynikająca: \"weight\" krawędzi {n} ({parent} → {child}) = {value} jest poza 0–1 — ustawione na {to}.",
+      "cycle": "Wiedza wynikająca: krawędź „{parent}” → „{child}” w \"settings.dependencies\" tworzy cykl z kolejnością nauki — jedna krawędź cyklu nie obowiązuje (wygrywa wcześniejsza: krawędzie z Ustawień przed polami).",
+      "flagType": "Wiedza wynikająca: \"{key}\" pytania „{name}” musi być true albo false — w tej postaci nie działa.",
+      "notOn": {
+        "one": "Wiedza wynikająca: {count} pytanie ma \"evidence\"/\"alwaysAsk\" (albo krawędzie mają \"weight\"), ale \"settings.implied.on\" nie jest true — zadziała dopiero po włączeniu.",
+        "few": "Wiedza wynikająca: {count} pytania mają \"evidence\"/\"alwaysAsk\" (albo krawędzie mają \"weight\"), ale \"settings.implied.on\" nie jest true — zadziała dopiero po włączeniu.",
+        "many": "Wiedza wynikająca: {count} pytań ma \"evidence\"/\"alwaysAsk\" (albo krawędzie mają \"weight\"), ale \"settings.implied.on\" nie jest true — zadziała dopiero po włączeniu.",
+        "other": "Wiedza wynikająca: {count} pytania ma \"evidence\"/\"alwaysAsk\" (albo krawędzie mają \"weight\"), ale \"settings.implied.on\" nie jest true — zadziała dopiero po włączeniu."
+      }
+    }
   },
   "progress": {
     "tallyOne": "Odpowiedź {n}: {text}",

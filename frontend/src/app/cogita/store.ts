@@ -37,6 +37,7 @@ import type { Dependency, DependencyKind, Mark, Spacing } from './knowness';
 import type { RevisionContext } from './revision';
 import type { FlowFacts } from './logic';
 import { DEPENDENCY_KINDS } from './knowness';
+import { readImplied, readLinkWeight, type ImpliedSetup } from './implied';
 import { readAreaSpacing, readAreaStack, spacingFor, type AreaSpacing, type AreaStack } from './spacing';
 import { readLevelsSetup, type LevelsSetup } from './worldmap/wmRuns';
 import { readDailyGoal } from './lessons';
@@ -120,6 +121,11 @@ export interface CogitaSettings {
    * Karten auf. Fehlt es: Lernen, wie bisher. Nichts wird gelöscht, wenn es wechselt.
    */
   readonly purpose?: 'work';
+  /**
+   * 2026-12-04 — MITGEWUSST (`implied.ts`): ob richtige Antworten oben als Zeugnis für die Grundlagen zählen, mit Gewicht, Abfall
+   * je Schritt, Schwelle, Stichprobe und der Gutschrift nach unten in der Einstufung. Fehlt es: wie bisher.
+   */
+  readonly implied?: ImpliedSetup;
 }
 
 /** 2026-11-15 — ist diese Baza das Wissen eines Werks (und kein Kurs)? */
@@ -166,13 +172,16 @@ export function readSettings(raw: unknown): CogitaSettings {
     const kind = (DEPENDENCY_KINDS as readonly string[]).includes(str(one.kind)) ? (one.kind as DependencyKind) : 'prerequisite';
     const impact = typeof one.impact === 'number' && Number.isFinite(one.impact) ? Math.max(0, Math.min(1, one.impact)) : 0.5;
     if (parent === '' || child === '' || parent === child) continue;
-    dependencies.push({ parent, child, kind, impact, ...(one.proposed === true ? { proposed: true } : {}) });
+    /* 2026-12-04 (Mitgewusst) — das eigene Gewicht der Kante, begrenzt auf 0–1. */
+    const weight = readLinkWeight(one.weight);
+    dependencies.push({ parent, child, kind, impact, ...(weight === undefined ? {} : { weight }), ...(one.proposed === true ? { proposed: true } : {}) });
   }
   const dailyGoal = readDailyGoal(d.dailyGoal);
   const spacing = readAreaSpacing(d.spacing);
   const stack = readAreaStack(d.stack);
   const levelsSetup = readLevelsSetup(d.levelsSetup);
   const handle = readHandle(d.handle);
+  const implied = readImplied(d.implied);
   return {
     storageAreaId: str(d.storageAreaId) || undefined,
     contributionLibraryId: str(d.contributionLibraryId) || undefined,
@@ -190,7 +199,8 @@ export function readSettings(raw: unknown): CogitaSettings {
     ...(levelsSetup === undefined ? {} : { levelsSetup }),
     ...(handle === undefined ? {} : { handle }),
     worlds: readWorlds(d.worlds),
-    ...(d.purpose === 'work' ? { purpose: 'work' as const } : {})
+    ...(d.purpose === 'work' ? { purpose: 'work' as const } : {}),
+    ...(implied === undefined ? {} : { implied })
   };
 }
 
@@ -734,7 +744,7 @@ export class CogitaLibrary {
     if (m.deps !== null) return m.deps;
     const out = new Map<string, Dependency>();
     const add = (list: readonly DependencyEdge[]) => {
-      for (const d of list) if (d.proposed !== true) out.set(`${d.parent}>${d.child}`, { parent: d.parent, child: d.child, kind: d.kind, impact: d.impact });
+      for (const d of list) if (d.proposed !== true) out.set(`${d.parent}>${d.child}`, { parent: d.parent, child: d.child, kind: d.kind, impact: d.impact, ...(d.weight === undefined ? {} : { weight: d.weight }) });
     };
     for (const s of this.sources) if (s.kind === 'knowledge') add(readSettings(s.store.all().find((e) => e.kind === 'settings')?.data).dependencies);
     add(this.settings().dependencies);

@@ -712,5 +712,14 @@
     "saveFirst": "Najpierw zapisz sposób wyświetlania; potem otworzy się jako mapa świata.",
     "open": "Otwórz mapę świata",
     "leadThere": "Prowadź na mapie świata"
+  },
+  "implied": {
+    "known": "znane przez to, co na tym buduje — nie przez własne odpowiedzi",
+    "some": {
+      "one": "{count} karta pominięta: znasz to, co na niej buduje",
+      "few": "{count} karty pominięte: znasz to, co na nich buduje",
+      "many": "{count} kart pominiętych: znasz to, co na nich buduje",
+      "other": "{count} karty pominięte: znasz to, co na nich buduje"
+    }
   }
 }

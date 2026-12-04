@@ -51,7 +51,9 @@ import { PathMap, type PathNext } from './PathMap';
 import { mergeWords, type PathMarks } from './pathLayout';
 import { positionFor, renamer, type FlowPosition, type Learner } from './learn';
 import { ask } from '../ui/dialogs';
-import { askedCardOf, cardKnow, cardsInFlow, flowKnowness, isKnown, pickSpacer, questionsLeft, skipStep, type MarksOf } from './flowAsk';
+import { askedCardOf, cardKnow, cardsInFlow, flowKnowness, isKnown, pickSpacer, questionsLeft, skipReason, skipStep, type MarksOf } from './flowAsk';
+import { checkCardFor, impliedOfBase } from './implied';
+import { impliedVerdict, type Gauge } from './knowing';
 import { baseLang, words, type Lang } from './lang';
 import { cardsAbout } from './prerequisites';
 import { conditionText, holds, readCondition, type Facts, type FlowFacts } from './logic';
@@ -75,7 +77,7 @@ import { readTransition } from './slideTransition';
 import { reviewCards } from './reviewRound';
 import { RevisionRun, type RunSource } from './RevisionRun';
 import { backDepths, backTo, decideBy, detourIn, enterAt, insideOf, resumeInside, startRun, stepRun, type RunStep, type StoryFinished, type StoryRun } from './runningStory';
-import { directStartLock, OPEN_LOCK, storyAround } from './storyLock';
+import { directStartLock, learnerGauge, OPEN_LOCK, storyAround } from './storyLock';
 import { storyWork } from './storyNext';
 import { StoryNextChoices } from './StoryNextChoices';
 import { StoryRoute } from './StoryRoute';
@@ -116,7 +118,15 @@ export interface FlowContent {
   readonly useOf?: UseOf;
   /** 2026-11-26 — eine Grafik der Baza (Kennung oder @name) → ihre Kennung und ihr Bild (`slideGraphics.ts`). */
   readonly graphic?: (ref: string) => { readonly id: string; readonly drawing: Record<string, unknown> } | null;
+  /**
+   * 2026-12-04 (Mitgewusst, `implied.ts`) — die Kenntnis des Lernenden über alle Karten MIT dem Mitgewussten — `null`: es gilt nicht
+   * (nicht eingeschaltet, oder er hat es ausgeschaltet). Gemerkt je Stand des Lernenden.
+   */
+  readonly impliedGauge?: (learner: Learner) => Gauge | null;
 }
+
+/* 2026-12-04 — je Stand des Lernenden (ein neues Objekt nach jeder Antwort) einmal gerechnet. */
+const IMPLIED_MEMO = new WeakMap<object, { readonly rev: number; readonly cards: readonly Card[]; readonly g: Gauge }>();
 
 export function contentOfLibrary(lib: CogitaLibrary, cards: readonly Card[]): FlowContent {
   const find = (id: string) => {
@@ -144,7 +154,15 @@ export function contentOfLibrary(lib: CogitaLibrary, cards: readonly Card[]): Fl
     isQuestion: (id) => lib.entity(id)?.kinds.includes('question') === true,
     questionData: (id) => { const e = lib.entity(id); return e === undefined || !e.kinds.includes('question') ? null : e.data; },
     useOf: (ref) => { const r = ref.trim(); const id = r.startsWith('@') ? lib.byImportRef(r.slice(1))?.id : r; return id === undefined ? undefined : lib.entity(id)?.data.use; },
-    graphic: graphicLookup(lib)
+    graphic: graphicLookup(lib),
+    impliedGauge: (learner) => {
+      if (impliedOfBase(lib, learner) === null) return null;
+      const had = IMPLIED_MEMO.get(learner.progress);
+      if (had !== undefined && had.rev === lib.revision && had.cards === cards) return had.g;
+      const g = learnerGauge(lib, cards, learner);
+      IMPLIED_MEMO.set(learner.progress, { rev: lib.revision, cards, g });
+      return g;
+    }
   };
 }
 
@@ -275,7 +293,11 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     hat, hält nichts auf. Vorher konnte „Już umie?" so nie wahr werden, und der Przegląd lief im Kreis.
   */
   /* 2026-11-04 (Prompt 15) — mit den Abständen des Lernenden. */
-  const marksOf: MarksOf | null = learner === null ? null : Object.assign((card: Card) => learner.marks(card.key, card.fingerprint, content.rename), { spacing: learner.spacing });
+  /* 2026-12-04 (Mitgewusst) — was der Lernende durch das kennt, was darauf aufbaut, wird übersprungen wie Gekonntes (ausser als Stichprobe). */
+  const impliedG = learner === null || content.impliedGauge === undefined ? null : content.impliedGauge(learner);
+  const marksOf: MarksOf | null = learner === null ? null : Object.assign((card: Card) => learner.marks(card.key, card.fingerprint, content.rename), {
+    spacing: learner.spacing, ...(impliedG === null ? {} : { implied: (card: Card) => impliedVerdict(impliedG, card.key) })
+  });
   /* 2026-11-10 — „Statistik dieser Karte" an jeder Frage der Erzählung. */
   const statsOf = (card: Card): CardStats | null => (learner === null ? null : { marks: () => learner.marks(card.key, card.fingerprint, content.rename), spacing: learner.spacing });
   const ownCard = (id: string): Card | null => { const c = content.card(id); return c !== null && (c.question === id || c.entity === id || c.key === id) ? c : null; };
@@ -433,7 +455,9 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   const [lastAsked, setLastAsked] = useState<{ readonly key: string; readonly wrong: boolean } | null>(null);
   const [spacerDone, setSpacerDone] = useState<string | null>(null);
   /* Eine neue Erzählung: ihr eigener Zähler. */
-  useEffect(() => { setAskedHere(0); setLastAsked(null); setSpacerDone(null); }, [running.id]);
+  /* 2026-12-04 (Mitgewusst) — nach einer falschen Antwort oben: EINE Karte eines direkt verlangten Themas, vor der nächsten Frage. */
+  const [impliedCheck, setImpliedCheck] = useState<Card | null>(null);
+  useEffect(() => { setAskedHere(0); setLastAsked(null); setSpacerDone(null); setImpliedCheck(null); }, [running.id]);
 
   /*
     2026-11-04 (Prompt 13) — DER LERNENDE KOMMT NACH (der Spieler war schon da, sein Fortschritt noch nicht): solange hier
@@ -1235,10 +1259,14 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
         const back = answeredOn === null || answeredOn.step === `spacer:${current.id}`;
         /* 2026-11-20 — ein zweiter Versuch nach der Nachhilfe ("retry") kommt ohne Przerywnik: genau diese Frage noch einmal. */
         const retrying = (state.tries?.[current.id] ?? 0) > 0;
-        const spacer = back && !retrying && marksOf !== null && lastAsked !== null && lastAsked.key === card.key && lastAsked.wrong && spacerDone !== card.key
+        /* 2026-12-04 (Mitgewusst) — die Nachprüfung nach einem Fehler oben kommt zuerst (sie ist zugleich der Przerywnik). */
+        const checkNow = impliedCheck !== null && impliedCheck.key !== card.key && (answeredOn === null || answeredOn.step === `check:${current.id}`) ? impliedCheck : null;
+        const spacer = checkNow === null && back && !retrying && marksOf !== null && lastAsked !== null && lastAsked.key === card.key && lastAsked.wrong && spacerDone !== card.key
           ? pickSpacer(card, cardsInFlow(running, content.card), content.cards ?? [], marksOf) : null;
-        const shown = spacer ?? card;
+        const shown = checkNow ?? spacer ?? card;
+        const impliedHere = impliedG === null || marksOf === null ? 0 : cardsInFlow(running, content.card).filter((x) => skipReason(x, marksOf) === 'implied').length;
         const afterAnswer = () => {
+          if (checkNow !== null) { setImpliedCheck(null); setSpacerDone(card.key); setAnsweredOn(null); return; }
           if (spacer !== null) { setSpacerDone(card.key); setAnsweredOn(null); return; }
           setSpacerDone(null);
           /* 2026-11-20 — der Ausgang folgt aus der ganzen Antwort (Anteil, Fehler-Tags, Wahl, Versuch — `answerStep`). */
@@ -1253,15 +1281,18 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
           2026-11-22 (I3) — EINE VORHERSAGE ("predict": true): gefragt und ausgewertet wie jede Frage (sie wählt den Ausgang), aber sie
           zählt nie — keine Antwort im Fortschritt, keine Kenntnis, Stufe oder Wiederholung. Das steht vor und nach der Antwort da.
         */
-        const predicting = isPredict(current) && spacer === null;
+        const predicting = isPredict(current) && spacer === null && checkNow === null;
         return (
           <>
             {predicting && <p className="cg-flow-predict" role="note" data-flow-predict={answeredOn === null ? 'before' : 'after'}>{answeredOn === null ? W.predictBefore : W.predictAfter}</p>}
             {retrying && <p className="cg-muted cg-flow-remedial" data-flow-retry={state.tries?.[current.id] ?? 0}>{t('cogitaLearnPath.flow.retry')}</p>}
             {!retrying && isRemedialNode(current) && <p className="cg-muted cg-flow-remedial" data-flow-remedial="check">{t('cogitaLearnPath.flow.remedialCheck')}</p>}
-            <AskHead W={W} left={left} done={askedHere} card={shown} spacer={spacer !== null} marks={marksOf} topic={(id) => content.label?.(id) ?? content.entity(id)?.label ?? id} story={running.name} />
-            <CardFace key={`${shown.key}:${spacer !== null ? 's' : 'q'}:${visit}`} card={shown} lang={W.lang} {...(cg === null ? {} : { lib: cg.lib })} stats={statsOf(shown)}
+            {checkNow !== null && <p className="cg-muted cg-flow-remedial" data-flow-implied-check={checkNow.key}>{W.impliedCheck}</p>}
+            <AskHead W={W} left={left} done={askedHere} card={shown} spacer={spacer !== null} check={checkNow !== null} implied={impliedHere} marks={marksOf} topic={(id) => content.label?.(id) ?? content.entity(id)?.label ?? id} story={running.name} />
+            <CardFace key={`${shown.key}:${checkNow !== null ? 'c' : spacer !== null ? 's' : 'q'}:${visit}`} card={shown} lang={W.lang} {...(cg === null ? {} : { lib: cg.lib })} stats={statsOf(shown)}
               onAnswered={(outcome, given, ms) => {
+                /* 2026-12-04 (Mitgewusst) — die Nachprüfung zählt wie jede Antwort (sie ist eine echte Frage der Grundlage). */
+                if (checkNow !== null) { learner?.record(shown, outcome.correctness, { via: running.id }); setAnsweredOn({ step: `check:${current.id}`, correct: outcome.correct }); return; }
                 /* Ein Przerywnik ändert den Plan nur, wenn er falsch beantwortet wird. */
                 if (spacer !== null) { if (!outcome.correct) learner?.record(shown, outcome.correctness, { via: running.id }); setAnsweredOn({ step: `spacer:${current.id}`, correct: outcome.correct }); return; }
                 /*
@@ -1287,6 +1318,10 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
                 if (!predicting) {
                   setAskedHere((n) => n + 1);
                   setLastAsked({ key: card.key, wrong: !outcome.correct });
+                  /* 2026-12-04 (Mitgewusst) — falsch oben straft die Grundlage nicht: EINE Frage eines direkt verlangten Themas prüft sie. */
+                  if (!outcome.correct && impliedG !== null && content.cards !== undefined) {
+                    setImpliedCheck(checkCardFor(card, content.cards, (key) => impliedG.states.get(key) ?? null, impliedG.graph, Date.now()));
+                  }
                 }
               }}
               onNext={afterAnswer} />
@@ -1664,12 +1699,15 @@ function chaptersOf(kept: readonly string[] | undefined): FlowState['chapters'] 
  * 2026-11-04 (Prompt 10) — ÜBER JEDER FRAGE: wie viele noch kommen (nur die, die wirklich gefragt werden), ein dünner Balken,
  * und eine leise Zeile — woher die Frage kommt (Thema, Erzählung) und warum sie jetzt kommt; ein Tippen zeigt mehr.
  */
-function AskHead({ W, left, done, card, spacer, marks, topic, story }: {
+function AskHead({ W, left, done, card, spacer, check = false, implied = 0, marks, topic, story }: {
   W: ReturnType<typeof words>;
   left: number;
   done: number;
   card: Card;
   spacer: boolean;
+  /** 2026-12-04 (Mitgewusst) — eine Nachprüfung nach einem Fehler oben; wie viele Fragen dieser Erzählung mitgewusst übersprungen werden. */
+  check?: boolean;
+  implied?: number;
   marks: MarksOf | null;
   topic: (id: string) => string;
   story?: string;
@@ -1679,7 +1717,8 @@ function AskHead({ W, left, done, card, spacer, marks, topic, story }: {
   const k = marks === null ? 0 : cardKnow(card, marks);
   const pct = Math.round(Math.min(1, k) * 100);
   const last = history[history.length - 1];
-  const why = spacer ? W.whySpacer : history.length === 0 ? W.whyNew : last !== undefined && last.correctness < 0.999 && Date.now() - last.at < 30 * 60_000 ? W.whyMissed
+  const spot = marks?.implied?.(card) === 'spot';
+  const why = check ? W.whyCheck : spacer ? W.whySpacer : spot ? W.whySpot : history.length === 0 ? W.whyNew : last !== undefined && last.correctness < 0.999 && Date.now() - last.at < 30 * 60_000 ? W.whyMissed
     : marks !== null && isKnown(card, marks) ? W.whyKnown(pct) : k < 0.1 ? W.whyForgotten : W.whyDue(pct);
   const about = (card.about ?? []).filter(Boolean);
   const where = [about.length > 0 ? `${W.topicIs}: ${topic(about[0])}` : '', story !== undefined && story !== '' ? `${W.storyIs}: ${story}` : ''].filter(Boolean).join(' · ');
@@ -1698,6 +1737,8 @@ function AskHead({ W, left, done, card, spacer, marks, topic, story }: {
           {W.lastAnswers}: {history.slice(-5).map((m) => (m.correctness >= 0.999 ? '✓' : m.correctness >= 0.5 ? '½' : '✗')).join(' ') || '—'}
         </p>
       )}
+      {/* 2026-12-04 (Mitgewusst) — der Grund steht da: übersprungen, weil der Lernende kann, was darauf aufbaut. */}
+      {implied > 0 && <p className="cg-muted" data-ask-implied={implied}>{W.impliedSkipped(implied)}</p>}
     </div>
   );
 }

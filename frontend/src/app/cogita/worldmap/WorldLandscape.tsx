@@ -18,7 +18,7 @@ import type { Card } from '../cardBasics';
 import { readFlow, resolveFlow, type Flow } from '../flow';
 import { cardOfQuestion, flowQuestionsKnown, learnerFlows, storyStage } from '../flowFacts';
 import { contentOfLibrary, FlowPlayer } from '../FlowPlayer';
-import { cardKnowness, itemKnowness } from '../knowing';
+import { cardKnowness, impliedVerdict, itemKnowness } from '../knowing';
 import { KNOWN } from '../knowness';
 import { baseLang, words } from '../lang';
 import { holderKey, positionFor, renamer, type Learner } from '../learn';
@@ -232,7 +232,9 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       /* Step 3 · 1 — ausgesetzte Karten zählen nirgends (sonst sperrte eine einzige ihren Ort für immer). */
       suspended: (card) => progress?.suspended.has(card) === true,
       /* 2026-11-12 (Einstufung) — Gutschriften (`~placed.<turm>`): der Zeitpunkt, 0 = zurückgenommen. */
-      placed: (place) => progress?.values[`${PLACED_PREFIX}${place}`] ?? 0
+      placed: (place) => progress?.values[`${PLACED_PREFIX}${place}`] ?? 0,
+      /* 2026-12-04 (Mitgewusst, `implied.ts`) — Karten, die als gekonnt gelten, weil der Lernende kann, was darauf aufbaut. */
+      impliedSkip: (card) => gauge !== null && impliedVerdict(gauge, card) === 'skip'
     };
   }, [gauge, progress, learner, flowFacts, flowById, cardOfQ, levels, clock]);
   const state = useMemo(() => stateOf(world, lines, learnerInput, { levels: eff.levels, knownShare: eff.knownShare, openAt: eff.openAt }), [world, lines, learnerInput, eff.levels, eff.knownShare, eff.openAt]);

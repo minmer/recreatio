@@ -158,7 +158,9 @@
     "forgotten": "Forgotten — not reviewed for a long time (knowledge {pct})",
     "ahead": "Ahead — you know it (knowledge {pct}), this one least",
     "spacer": "A break — something you know before that question comes back",
-    "due": "Time to review (knowledge {pct})"
+    "due": "Time to review (knowledge {pct})",
+    "check": "A check of what the wrong answer builds on",
+    "spot": "Spot check — known through what builds on it"
   },
   "whyDetail": {
     "levelBasics": " (level 1 — basics)",
@@ -173,7 +175,9 @@
     "forgotten": "Unknown: knowledge dropped to {pct}{late}. It comes together with new ones when nothing is waiting for review.{pick}",
     "ahead": "Known ({pct}) — nothing is waiting for review and there is nothing new, so the stack takes what you know least.{pick}",
     "spacer": "A break: only the question with a wrong answer is left — before it comes back, one you know. A good answer changes nothing, a wrong one — like any other.",
-    "due": "To review: knowledge {pct}{late}. What you know least comes first.{pick}"
+    "due": "To review: knowledge {pct}{late}. What you know least comes first.{pick}",
+    "check": "The last answer was wrong. That does not lower what it builds on — but one question of a directly required topic checks it now (the least known one).",
+    "spot": "Usually skipped: you know what builds on this card. A small share of such cards is still asked as a spot check; a wrong answer switches the credit off for its topic until it is answered correctly again."
   },
   "kindPick": "Kind"
 }

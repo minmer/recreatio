@@ -27,6 +27,7 @@
 import type { Card, CardTest } from './cardBasics';
 import { DEFAULT_SPACING, knownessAt, propagate, stateOf, type CardState, type Dependency, type Mark, type Spacing } from './knowness';
 import { holds, type Condition, type Facts, type FlowFacts } from './logic';
+import { impliedOf, type ImpliedSetup, type ImpliedVerdict } from './implied';
 import { cardEntities, nearestNeeds, prerequisiteGraph, type PrerequisiteGraph } from './prerequisites';
 import { fieldsOf, valuesOf, type Entity, type Lookup } from './schema';
 import { parentsOf } from './structure';
@@ -57,6 +58,14 @@ export interface Gauge {
   readonly flows?: ReadonlyMap<string, FlowFacts>;
   /** 2026-11-05 (Prompt 23, C3) — je Thema seine Kernfragen (Pytania mit `"core": true`, die es in „O czym" nennen). */
   readonly core?: ReadonlyMap<string, readonly string[]>;
+  /**
+   * 2026-12-04 (Mitgewusst, `implied.ts`) — nur, wenn es für diesen Lernenden gilt: je Thema der mitgewusste Wert, die Themen ohne
+   * Zeugnis (eigene Karte zuletzt falsch), je Karte das Urteil (mitgewusst / Stichprobe) und die Einstellung.
+   */
+  readonly implied?: ReadonlyMap<string, number>;
+  readonly impliedOff?: ReadonlySet<string>;
+  readonly impliedCards?: ReadonlyMap<string, ImpliedVerdict>;
+  readonly impliedSetup?: ImpliedSetup;
 }
 
 /** 2026-11-03 (G) — dieselbe Kenntnis mit dem, was über die Erzählungen bekannt ist. */
@@ -66,7 +75,7 @@ export const withFlows = (g: Gauge, flows: ReadonlyMap<string, FlowFacts> | unde
  * DIE KENNTNIS ALLER KARTEN UND EINTRÄGE zu `now` — `state` gibt den Zustand einer Karte (aus ihren Antworten oder,
  * in einem Lauf, Schritt für Schritt nachgeführt).
  */
-export function gauge(cards: readonly Card[], state: (key: string) => CardState | null, deps: readonly Dependency[], now: number, graph: PrerequisiteGraph = prerequisiteGraph(deps)): Gauge {
+export function gauge(cards: readonly Card[], state: (key: string) => CardState | null, deps: readonly Dependency[], now: number, graph: PrerequisiteGraph = prerequisiteGraph(deps), implied: ImpliedSetup | null = null): Gauge {
   const states = new Map<string, CardState>();
   const sums = new Map<string, { wk: number; w: number }>();
   const testing = new Map<string, { key: string; weight: number }[]>();
@@ -96,7 +105,12 @@ export function gauge(cards: readonly Card[], state: (key: string) => CardState 
     }
   }
   const own = new Map([...sums].map(([id, s]) => [id, s.w > 0 ? s.wk / s.w : 0]));
-  return { now, states, own, totals: propagate(own, deps), testing, askable, graph, ...(core.size === 0 ? {} : { core }) };
+  /* 2026-12-04 (Mitgewusst) — ohne Einstellung genau wie bisher (keine Felder mehr). */
+  const imp = implied === null ? null : impliedOf(cards, (key) => states.get(key) ?? null, graph, implied, now);
+  return {
+    now, states, own, totals: propagate(own, deps), testing, askable, graph, ...(core.size === 0 ? {} : { core }),
+    ...(imp === null ? {} : { implied: imp.topics, impliedOff: imp.off, impliedCards: imp.cards, impliedSetup: imp.setup })
+  };
 }
 
 /**
@@ -104,8 +118,14 @@ export function gauge(cards: readonly Card[], state: (key: string) => CardState 
  * (`CogitaLibrary.prerequisites()`) — ohne ihn wird er bei jedem Aufruf neu gebaut. `spacing` (2026-11-04, Prompt 15): die
  * Abstände, die für diesen Lernenden gelten (`spacingFor`) — ohne sie die Vorgabe.
  */
-export const gaugeFromMarks = (cards: readonly Card[], marks: (key: string) => readonly Mark[], deps: readonly Dependency[], now: number, graph?: PrerequisiteGraph, spacing: Spacing = DEFAULT_SPACING): Gauge =>
-  gauge(cards, (key) => stateOf(marks(key), spacing), deps, now, graph ?? prerequisiteGraph(deps));
+export const gaugeFromMarks = (cards: readonly Card[], marks: (key: string) => readonly Mark[], deps: readonly Dependency[], now: number, graph?: PrerequisiteGraph, spacing: Spacing = DEFAULT_SPACING, implied: ImpliedSetup | null = null): Gauge =>
+  gauge(cards, (key) => stateOf(marks(key), spacing), deps, now, graph ?? prerequisiteGraph(deps), implied);
+
+/**
+ * 2026-12-04 (Mitgewusst) — gilt diese Karte jetzt als mitgewusst? 'skip': für die Planung gekonnt (Wiederholungen nehmen sie nicht,
+ * der Spieler überspringt sie); 'spot': mitgewusst, aber als Stichprobe doch zu fragen; `null`: nichts davon (oder ausgeschaltet).
+ */
+export const impliedVerdict = (g: Gauge | null | undefined, key: string): ImpliedVerdict | null => g?.impliedCards?.get(key) ?? null;
 
 /** Ohne Karten und Antworten — wer nichts gelernt hat. */
 export const EMPTY_GAUGE: Gauge = { now: 0, states: new Map(), own: new Map(), totals: new Map(), testing: new Map(), askable: new Set(), graph: prerequisiteGraph([]) };

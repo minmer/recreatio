@@ -64,18 +64,20 @@ export function islandOf(input: IslandInput): Island {
 
   /* Ein Raster für die Prüfungen (Land, Säulen, Gleise). */
   const cell = 120;
-  const key = (x: number, y: number) => `${Math.floor(x / cell)}:${Math.floor(y / cell)}`;
-  const put = <T>(grid: Map<string, T[]>, x0: number, y0: number, x1: number, y1: number, v: T) => {
+  /* 2026-12-04 — Zahlen als Schlüssel der Felder (grosse Welten: viele Felder, Zeichenketten kosteten). */
+  const cellKey = (gx: number, gy: number) => (gx + 32768) * 65536 + (gy + 32768);
+  const key = (x: number, y: number) => cellKey(Math.floor(x / cell), Math.floor(y / cell));
+  const put = <T>(grid: Map<number, T[]>, x0: number, y0: number, x1: number, y1: number, v: T) => {
     for (let gx = Math.floor(x0 / cell); gx <= Math.floor(x1 / cell); gx += 1) for (let gy = Math.floor(y0 / cell); gy <= Math.floor(y1 / cell); gy += 1) {
-      const k = `${gx}:${gy}`; const l = grid.get(k) ?? []; l.push(v); grid.set(k, l);
+      const k = cellKey(gx, gy); const l = grid.get(k); if (l === undefined) grid.set(k, [v]); else l.push(v);
     }
   };
-  const landGrid = new Map<string, Disc[]>();
+  const landGrid = new Map<number, Disc[]>();
   for (const d of land) put(landGrid, d[0] - d[2], d[1] - d[2], d[0] + d[2], d[1] + d[2], d);
-  const solidGrid = new Map<string, Disc[]>();
+  const solidGrid = new Map<number, Disc[]>();
   for (const p of input.places) { const r = p.r * 1.25 + 9 + TREE_CLEAR; put(solidGrid, p.x - r, p.y - r, p.x + r, p.y + r, [p.x, p.y, r] as Disc); }
   if (input.home !== null) { const h = input.home; const r = h.r + TREE_CLEAR + 10; put(solidGrid, h.x - r, h.y - r, h.x + r, h.y + r, [h.x, h.y, r] as Disc); }
-  const segGrid = new Map<string, (readonly [number, number, number, number])[]>();
+  const segGrid = new Map<number, (readonly [number, number, number, number])[]>();
   for (const t of input.tracks) {
     const p = t.points;
     for (let i = 2; i < p.length; i += 2) {
@@ -90,16 +92,25 @@ export function islandOf(input: IslandInput): Island {
 
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const d of land) { x0 = Math.min(x0, d[0] - d[2]); y0 = Math.min(y0, d[1] - d[2]); x1 = Math.max(x1, d[0] + d[2]); y1 = Math.max(y1, d[1] + d[2]); }
-  const trees: Tree[] = [];
-  for (let gx = Math.floor(x0 / STEP); gx <= Math.ceil(x1 / STEP) && trees.length < MAX_TREES; gx += 1) {
-    for (let gy = Math.floor(y0 / STEP); gy <= Math.ceil(y1 / STEP) && trees.length < MAX_TREES; gy += 1) {
+  /*
+    2026-12-04 — auf grossen Welten reichte die Grenze früher nur für die linke Seite (Spalte um Spalte gefüllt, dann Schluss): jetzt
+    erst alle möglichen Bäume, dann, wenn es zu viele sind, eine gleichmässige Auswahl (die kleinsten Werte eines eigenen Zufalls je
+    Feld) — der Wald liegt über der ganzen Insel, dichter wird er nicht.
+  */
+  const all: { readonly t: Tree; readonly k: number }[] = [];
+  for (let gx = Math.floor(x0 / STEP); gx <= Math.ceil(x1 / STEP); gx += 1) {
+    for (let gy = Math.floor(y0 / STEP); gy <= Math.ceil(y1 / STEP); gy += 1) {
       /* Nicht überall: Haine und Lichtungen (eine grobe Dichte je Feld), dazu der Zufall des Punktes. */
       const grove = hash(Math.floor(gx / 4), Math.floor(gy / 4), 7);
       if (hash(gx, gy, 1) > 0.15 + grove * 0.55) continue;
       const x = (gx + 0.15 + hash(gx, gy, 2) * 0.7) * STEP, y = (gy + 0.15 + hash(gx, gy, 3) * 0.7) * STEP;
       if (!onLand(x, y) || !clear(x, y)) continue;
-      trees.push([x, y, 9 + hash(gx, gy, 4) * 6]);
+      all.push({ t: [x, y, 9 + hash(gx, gy, 4) * 6], k: hash(gx, gy, 5) });
     }
   }
+  if (all.length <= MAX_TREES) return { land, trees: all.map((a) => a.t) };
+  const cut = all.map((a) => a.k).sort((a, b) => a - b)[MAX_TREES - 1];
+  const trees: Tree[] = [];
+  for (const a of all) if (a.k <= cut && trees.length < MAX_TREES) trees.push(a.t);
   return { land, trees };
 }

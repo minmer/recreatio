@@ -246,7 +246,14 @@
       "other": "{count} help steps"
     },
     "predictBefore": "First predict. This question does not count — it is a prediction.",
-    "predictAfter": "This question does not count — it is a prediction. Now see how it really is."
+    "predictAfter": "This question does not count — it is a prediction. Now see how it really is.",
+    "whySpot": "spot check — usually skipped because you know what builds on it",
+    "whyCheck": "a check of what the last question builds on",
+    "impliedCheck": "That was wrong — first one question on what it builds on.",
+    "impliedSkipped": {
+      "one": "Skipped {count} question: you know what builds on it",
+      "other": "Skipped {count} questions: you know what builds on them"
+    }
   },
   "spacing": {
     "title": "Review spacing",
@@ -870,5 +877,20 @@
     "close": "Close",
     "settings": "How you learn",
     "noLearner": "Statistics and awards appear once you start learning."
+  },
+  "implied": {
+    "toggle": "Skip what follows from harder answers",
+    "saysOn": "Skipped: you know what builds on this. Correct answers on harder cards count for the basics they rest on; now and then a skipped card is still asked as a spot check.",
+    "saysOff": "Off for you: every card is asked by your own answers to it.",
+    "areaTitle": "Implied knowledge",
+    "areaSays": "Correct answers on harder cards count as evidence for the easier topics they build on (the order of learning, “needs” of questions). A learner working at the top of a chain is not asked the basics again and again. Nothing is written into the cards; when the cards above are forgotten or answered wrongly, the basics come back by themselves.",
+    "areaOn": "On for everyone learning here",
+    "weight": "Share per card (%)",
+    "decay": "Each step further down (%)",
+    "threshold": "Counts as known from (%)",
+    "spotCheck": "Spot checks (%)",
+    "placement": "In “Check what you know”: passing a tower also credits the towers below it",
+    "areaHow": "One card above gives its share of its own knowness; shares combine as 1 − Π(1 − share): one card 50 %, two 75 %, three 87.5 %. Only cards answered correctly at least once are skipped; a wrong answer on a topic’s own card switches the credit off for that topic until it is answered correctly again. Per link and per question in the JSON (“weight”, “evidence”, “alwaysAsk”).",
+    "areaClear": "Remove the setting (as before)"
   }
 }

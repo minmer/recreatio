@@ -200,7 +200,24 @@
       "groupSize": "stage “{stage}”: group size {size} outside 2–6 — the nearest is used"
     },
     "flowUseUnknown": "unknown \"use\" of the path: \"{value}\" — allowed: self, lesson (or nothing: both)",
-    "transitionUnknown": "unknown \"transition\" \"{value}\" ({step}) — allowed: fade, slide, zoom, none"
+    "transitionUnknown": "unknown \"transition\" \"{value}\" ({step}) — allowed: fade, slide, zoom, none",
+    "implied": {
+      "notObject": "Implied knowledge: \"settings.implied\" is not an object — ignored.",
+      "unknownKey": "Implied knowledge: unknown key \"{key}\" in \"settings.implied\" — skipped (known: on, weight, decay, threshold, spotCheck, placement).",
+      "notNumber": "Implied knowledge: \"settings.implied.{key}\" is not a number — the default applies.",
+      "notBool": "Implied knowledge: \"settings.implied.{key}\" is not true or false — counts as false.",
+      "range": "Implied knowledge: \"settings.implied.{key}\" = {value} is outside 0–1 — set to {to}.",
+      "linkMissing": "Implied knowledge: link {n} in \"settings.dependencies\" ({parent} → {child}) has no parent or child (unknown reference) — the link is ignored.",
+      "linkNowhere": "Implied knowledge: link {n} in \"settings.dependencies\" ({parent} → {child}) points to an entry that does not exist — it has no effect.",
+      "linkWeightNaN": "Implied knowledge: \"weight\" of link {n} ({parent} → {child}) is not a number — removed, \"implied.weight\" applies.",
+      "linkWeightRange": "Implied knowledge: \"weight\" of link {n} ({parent} → {child}) = {value} is outside 0–1 — set to {to}.",
+      "cycle": "Implied knowledge: the link “{parent}” → “{child}” in \"settings.dependencies\" forms a cycle with the order of learning — one link of the cycle is ignored (the earlier one wins: links in Settings before fields).",
+      "flagType": "Implied knowledge: \"{key}\" of the question “{name}” must be true or false — as written it has no effect.",
+      "notOn": {
+        "one": "Implied knowledge: {count} question has \"evidence\"/\"alwaysAsk\" (or links have \"weight\"), but \"settings.implied.on\" is not true — they take effect only once it is switched on.",
+        "other": "Implied knowledge: {count} questions have \"evidence\"/\"alwaysAsk\" (or links have \"weight\"), but \"settings.implied.on\" is not true — they take effect only once it is switched on."
+      }
+    }
   },
   "progress": {
     "tallyOne": "Answer {n}: {text}",

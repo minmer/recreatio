@@ -200,7 +200,24 @@
       "groupSize": "Etappe „{stage}“: Gruppengrösse {size} ausserhalb 2–6 — die nächste gilt"
     },
     "flowUseUnknown": "unbekanntes \"use\" des Pfads: „{value}“ — erlaubt: self, lesson (oder nichts: beides)",
-    "transitionUnknown": "unbekannte \"transition\" „{value}“ ({step}) — erlaubt: fade, slide, zoom, none"
+    "transitionUnknown": "unbekannte \"transition\" „{value}“ ({step}) — erlaubt: fade, slide, zoom, none",
+    "implied": {
+      "notObject": "Mitgewusst: \"settings.implied\" ist kein Objekt — übergangen.",
+      "unknownKey": "Mitgewusst: unbekannter Schlüssel \"{key}\" in \"settings.implied\" — übergangen (bekannt: on, weight, decay, threshold, spotCheck, placement).",
+      "notNumber": "Mitgewusst: \"settings.implied.{key}\" ist keine Zahl — es gilt die Vorgabe.",
+      "notBool": "Mitgewusst: \"settings.implied.{key}\" ist nicht true oder false — gilt als false.",
+      "range": "Mitgewusst: \"settings.implied.{key}\" = {value} liegt ausserhalb 0–1 — auf {to} gesetzt.",
+      "linkMissing": "Mitgewusst: Kante {n} in \"settings.dependencies\" ({parent} → {child}) hat keine Grundlage oder kein Abhängiges (unbekannter Verweis) — die Kante gilt nicht.",
+      "linkNowhere": "Mitgewusst: Kante {n} in \"settings.dependencies\" ({parent} → {child}) zeigt auf einen Eintrag, den es nicht gibt — sie wirkt nicht.",
+      "linkWeightNaN": "Mitgewusst: \"weight\" der Kante {n} ({parent} → {child}) ist keine Zahl — entfernt, es gilt \"implied.weight\".",
+      "linkWeightRange": "Mitgewusst: \"weight\" der Kante {n} ({parent} → {child}) = {value} liegt ausserhalb 0–1 — auf {to} gesetzt.",
+      "cycle": "Mitgewusst: die Kante „{parent}\" → „{child}\" in \"settings.dependencies\" bildet mit der Reihenfolge des Lernens einen Kreis — eine Kante des Kreises gilt nicht (die frühere gewinnt: Kanten der Ustawienia vor Feldern).",
+      "flagType": "Mitgewusst: \"{key}\" der Frage „{name}\" muss true oder false sein — so wirkt es nicht.",
+      "notOn": {
+        "one": "Mitgewusst: {count} Frage hat \"evidence\"/\"alwaysAsk\" (oder Kanten haben \"weight\"), aber \"settings.implied.on\" ist nicht true — es wirkt erst, wenn es eingeschaltet ist.",
+        "other": "Mitgewusst: {count} Fragen haben \"evidence\"/\"alwaysAsk\" (oder Kanten haben \"weight\"), aber \"settings.implied.on\" ist nicht true — es wirkt erst, wenn es eingeschaltet ist."
+      }
+    }
   },
   "progress": {
     "tallyOne": "Antwort {n}: {text}",

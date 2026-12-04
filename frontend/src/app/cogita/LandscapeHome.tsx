@@ -16,7 +16,7 @@ import type { Learner } from './learn';
 import { LiveStats } from './LiveStats';
 import { RewardBoard } from './RewardViews';
 import type { RewardRules } from './rewards';
-import { SpacingChoice, StackChoice } from './SpacingSettings';
+import { ImpliedChoice, SpacingChoice, StackChoice } from './SpacingSettings';
 import { effectiveStackFor } from './spacing';
 import type { CogitaLibrary } from './store';
 import { Fullscreen } from '../ui/Modal';
@@ -123,6 +123,7 @@ export function HomeFull({ lib, learner, rules, cards, numbers, onReview, onClos
               <h3>{H.settings}</h3>
               <SpacingChoice lib={lib} learner={learner} />
               <StackChoice lib={lib} learner={learner} />
+              <ImpliedChoice lib={lib} learner={learner} />
               {/* 2026-11-05 (Prompt 17) — wie viel sich bewegt, auf diesem Gerät (gilt überall). */}
               <MotionChoice words={motionWords(baseLang(lib))} />
             </section>
