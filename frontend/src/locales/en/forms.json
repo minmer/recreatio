@@ -22,7 +22,6 @@
     "leadsAdd": ". Add a person without their own link (e.g. signed up by phone) on the list with “Add person”.",
     "closed": "Sign-ups through this form are closed.",
     "noController": "Nobody is responsible for personal data here, so this form collects nothing. The data controller is named by whoever runs the area (Area settings).",
-    "forOther": "You are filling in for <b>someone else</b> — enter their details below. After sending you will get a link for this person: pass it on so they can check their entry.",
     "backTo": "Back to: {name}",
     "forSeat": "The entry will be added to <b>{name}</b> (same link).",
     "forRole": "Entry for: <b>{name}</b> — the fields will be filled with your saved details.",
@@ -63,7 +62,16 @@
     "filledHint": "This form is <b>already filled in</b>. You can correct your answers below.",
     "addAnother": "Add another person",
     "anotherHint": "<b>Another person</b> — they get their own entry and their own link.",
-    "backToFilled": "Back to the filled form"
+    "backToFilled": "Back to the filled form",
+    "info": {
+      "controller": "Data controller",
+      "sealed": "Your answers are sealed",
+      "leads": "You run this form"
+    },
+    "forOtherShort": "You are filling in for <b>someone else</b>.",
+    "forOtherMore": "Enter their details below. After sending you will get a link for this person: pass it on so they can check their entry.",
+    "whomShort": "Choosing fills the fields with your saved data.",
+    "moreInfo": "More information"
   },
   "ext": {
     "sealedName": "— sealed —",
@@ -277,7 +285,11 @@
     "tab": "Tab {n}",
     "tabMissing": "answers missing",
     "unreadable": "This question cannot be read.",
-    "peselWrong": "This is not a valid PESEL — check the digits."
+    "peselWrong": "This is not a valid PESEL — check the digits.",
+    "readAll": "Read all",
+    "readLess": "Show less",
+    "readConsent": "Read",
+    "acceptAll": "I accept all"
   },
   "phones": {
     "remove": "Remove {number}",

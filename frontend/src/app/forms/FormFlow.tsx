@@ -15,11 +15,12 @@
  * ihren Fragen. Alle drei liegen ineinander, so tief man will.
  */
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { useT } from '../core/i18n';
 
 import { consentGiven, consentValue, isYes, YES, type OpenField } from './form';
+import { MoreText } from './FormInfo';
 import { missingIn, type GroupItem, type LayoutItem, type Outcome } from './formDesign';
 import { peselDigits, peselValid } from './pesel';
 import { Phones } from './Phones';
@@ -43,9 +44,16 @@ export function FormFlow(props: FlowProps) {
   const t = useT();
   const visible = items.filter((item) => !outcome.hidden.has(item.id));
 
-  const runs: (LayoutItem | { run: 'page' | 'tab'; groups: GroupItem[] })[] = [];
+  /* 2026-12-04 — Zustimmungen hintereinander (ab zwei): mit einem Kästchen „allen zustimmen" davor (`ConsentRun`). */
+  const isConsent = (item: LayoutItem): boolean => { const f = item.type === 'field' ? props.fields.get(item.id) : undefined; return f?.kind === 'consent' && f.label !== null; };
+  const runs: (LayoutItem | { run: 'page' | 'tab'; groups: GroupItem[] } | { consents: string[] })[] = [];
   for (const item of visible) {
     const last = runs[runs.length - 1];
+    if (isConsent(item)) {
+      if (last !== undefined && 'consents' in last) last.consents.push(item.id);
+      else runs.push({ consents: [item.id] });
+      continue;
+    }
     if (item.type === 'group' && (item.kind === 'page' || item.kind === 'tab')) {
       if (last !== undefined && 'run' in last && last.run === item.kind) last.groups.push(item);
       else runs.push({ run: item.kind, groups: [item] });
@@ -57,6 +65,11 @@ export function FormFlow(props: FlowProps) {
   return (
     <>
       {runs.map((one) => {
+        if ('consents' in one) {
+          return one.consents.length >= 2
+            ? <ConsentRun key={`consents-${one.consents[0]}`} {...props} ids={one.consents} />
+            : <FieldRow key={one.consents[0]} {...props} fieldId={one.consents[0]!} />;
+        }
         if ('run' in one) {
           return one.run === 'page'
             ? <Pager key={`pages-${one.groups[0].id}`} {...props} pages={one.groups} />
@@ -74,7 +87,7 @@ export function FormFlow(props: FlowProps) {
               <span className="wk-hint">{t('forms.flow.signHint')}</span>
             </div>
           ) : (
-            <p className="wk-form-text" key={one.id}>{one.text}</p>
+            <MoreText key={one.id} text={one.text} />
           );
         }
 
@@ -86,6 +99,62 @@ export function FormFlow(props: FlowProps) {
         );
       })}
     </>
+  );
+}
+
+/**
+ * 2026-12-04 — MEHRERE ZUSTIMMUNGEN: ein Kästchen „Ich stimme allen zu" setzt jede einzeln (mit IHREM Wortlaut,
+ * `consentValue`); jede bleibt darunter für sich an- und abwählbar — eine freiwillige muss man nicht mitnehmen.
+ */
+function ConsentRun(props: FlowProps & { ids: readonly string[] }) {
+  const { ids, fields, answers, onAnswer } = props;
+  const t = useT();
+  const all = ids.every((id) => consentGiven(answers[id] ?? ''));
+  const setAll = (on: boolean) => {
+    for (const id of ids) {
+      const f = fields.get(id);
+      if (f === undefined || f.label === null) continue;
+      onAnswer(id, on ? consentValue(f.help ?? f.label) : '');
+    }
+  };
+  return (
+    <div className="wk-consent-run" data-consents={ids.length}>
+      <label className="wk-check wk-consent-all">
+        <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} data-consent-all="" />
+        <strong>{t('forms.flow.acceptAll')}</strong>
+      </label>
+      <div className="wk-consent-list">
+        {ids.map((id) => <FieldRow key={id} {...props} fieldId={id} />)}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 0083 — EINE ZUSTIMMUNG: das Kästchen und ihr Name; 2026-12-04 der GANZE Wortlaut (die Podpowiedź der Frage) hinter
+ * „Treść" — einen Klick entfernt, nicht weg. Angekreuzt trägt die Antwort genau diesen Wortlaut (`consentValue`): ändert die
+ * Kanzlei später den Text, bleibt nachweisbar, wozu DIESER Mensch ja sagte. „Wymagane" heisst: ohne sie geht das Formular nicht ab.
+ */
+function ConsentRow({ f, label, required, value, set, messages }: { f: OpenField; label: string; required: boolean; value: string; set: (v: string) => void; messages: ReactNode }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const statement = f.help ?? f.label ?? '';
+  return (
+    <div className={f.isHalfWidth ? 'wk-field wk-field-half wk-consent' : 'wk-field wk-consent'} data-consent={f.fieldId}>
+      <div className="wk-consent-line">
+        <label className="wk-check wk-consent-row">
+          <input type="checkbox" checked={consentGiven(value)} onChange={(e) => set(e.target.checked ? consentValue(statement) : '')} />
+          <strong>{label}{required && ' *'}</strong>
+        </label>
+        {f.help !== null && (
+          <button type="button" className="wk-link-btn wk-consent-read" aria-expanded={open} onClick={() => setOpen((was) => !was)}>
+            {open ? t('forms.flow.readLess') : t('forms.flow.readConsent')}
+          </button>
+        )}
+      </div>
+      {open && f.help !== null && <span className="wk-consent-text">{f.help}</span>}
+      {messages}
+    </div>
   );
 }
 
@@ -218,19 +287,7 @@ function FieldRow({ fieldId, fields, answers, outcome, onAnswer }: FlowProps & {
    * „Wymagane" heisst: ohne sie geht das Formular nicht ab.
    */
   if (f.kind === 'consent' && f.label !== null) {
-    const statement = f.help ?? f.label;
-    return (
-      <div className={f.isHalfWidth ? 'wk-field wk-field-half wk-consent' : 'wk-field wk-consent'}>
-        <label className="wk-check wk-consent-row">
-          <input type="checkbox" checked={consentGiven(value)} onChange={(e) => set(e.target.checked ? consentValue(statement) : '')} />
-          <span>
-            <strong>{label}{required && ' *'}</strong>
-            {f.help !== null && <span className="wk-consent-text">{f.help}</span>}
-          </span>
-        </label>
-        {messages}
-      </div>
-    );
+    return <ConsentRow f={f} label={label} required={required} value={value} set={set} messages={messages} />;
   }
 
   /*

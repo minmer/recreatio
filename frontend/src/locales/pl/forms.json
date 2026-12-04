@@ -22,7 +22,6 @@
     "leadsAdd": ". Osobę bez własnego linku (np. zapisaną przez telefon) dopiszesz na liście przyciskiem „Dodaj osobę”.",
     "closed": "Zapisy przez ten formularz są zamknięte.",
     "noController": "Nikt nie odpowiada tu za dane osobowe, więc ten formularz nic nie zbiera. Administratora danych wskazuje ten, kto prowadzi obszar (Ustawienia obszaru).",
-    "forOther": "Wypełniasz za <b>kogoś innego</b> — wpisz poniżej jego dane. Po wysłaniu dostaniesz link dla tej osoby: przekaż go jej, żeby mogła sprawdzić swoje zgłoszenie.",
     "backTo": "Wróć do: {name}",
     "forSeat": "Zgłoszenie zostanie dopisane do miejsca <b>{name}</b> (ten sam link).",
     "forRole": "Zgłoszenie dla: <b>{name}</b> — pola wypełnią się Twoimi zapisanymi danymi.",
@@ -63,7 +62,16 @@
     "filledHint": "Ten formularz jest <b>już wypełniony</b>. Poniżej możesz poprawić swoje odpowiedzi.",
     "addAnother": "Dodaj kolejną osobę",
     "anotherHint": "<b>Kolejna osoba</b> — dostanie własne zgłoszenie i własny link.",
-    "backToFilled": "Wróć do wypełnionego formularza"
+    "backToFilled": "Wróć do wypełnionego formularza",
+    "info": {
+      "controller": "Administrator danych",
+      "sealed": "Odpowiedzi są zapieczętowane",
+      "leads": "Prowadzisz ten formularz"
+    },
+    "forOtherShort": "Wypełniasz za <b>kogoś innego</b>.",
+    "forOtherMore": "Wpisz poniżej jego dane. Po wysłaniu dostaniesz link dla tej osoby: przekaż go jej, żeby mogła sprawdzić swoje zgłoszenie.",
+    "whomShort": "Wybranie wypełni pola danymi, które masz zapisane.",
+    "moreInfo": "Więcej informacji"
   },
   "ext": {
     "sealedName": "— zapieczętowane —",
@@ -277,7 +285,11 @@
     "tab": "Zakładka {n}",
     "tabMissing": "brakuje odpowiedzi",
     "unreadable": "Tego pytania nie da się odczytać.",
-    "peselWrong": "To nie jest poprawny PESEL — sprawdź cyfry."
+    "peselWrong": "To nie jest poprawny PESEL — sprawdź cyfry.",
+    "readAll": "Czytaj całość",
+    "readLess": "Zwiń",
+    "readConsent": "Treść",
+    "acceptAll": "Akceptuję wszystko"
   },
   "phones": {
     "remove": "Usuń {number}",

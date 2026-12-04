@@ -22,7 +22,6 @@
     "leadsAdd": ". Eine Person ohne eigenen Link (z. B. telefonisch angemeldet) trägst du in der Liste mit „Person hinzufügen“ ein.",
     "closed": "Anmeldungen über dieses Formular sind geschlossen.",
     "noController": "Niemand ist hier für personenbezogene Daten verantwortlich, daher sammelt dieses Formular nichts. Den Verantwortlichen benennt, wer den Bereich führt (Bereichseinstellungen).",
-    "forOther": "Du füllst für <b>jemand anderen</b> aus — trage unten seine Daten ein. Nach dem Senden bekommst du einen Link für diese Person: gib ihn weiter, damit sie ihre Anmeldung prüfen kann.",
     "backTo": "Zurück zu: {name}",
     "forSeat": "Die Anmeldung wird zu <b>{name}</b> hinzugefügt (derselbe Link).",
     "forRole": "Anmeldung für: <b>{name}</b> — die Felder werden mit deinen gespeicherten Daten gefüllt.",
@@ -63,7 +62,16 @@
     "filledHint": "Dieses Formular ist <b>schon ausgefüllt</b>. Unten kannst du deine Antworten berichtigen.",
     "addAnother": "Weitere Person hinzufügen",
     "anotherHint": "<b>Eine weitere Person</b> — sie bekommt eine eigene Anmeldung und einen eigenen Link.",
-    "backToFilled": "Zurück zum ausgefüllten Formular"
+    "backToFilled": "Zurück zum ausgefüllten Formular",
+    "info": {
+      "controller": "Verantwortlicher",
+      "sealed": "Antworten versiegelt",
+      "leads": "Du betreust dieses Formular"
+    },
+    "forOtherShort": "Du füllst für <b>jemand anderen</b> aus.",
+    "forOtherMore": "Trage unten seine Daten ein. Nach dem Senden bekommst du einen Link für diese Person: gib ihn weiter, damit sie ihre Anmeldung prüfen kann.",
+    "whomShort": "Die Auswahl füllt die Felder mit deinen gespeicherten Daten.",
+    "moreInfo": "Mehr Informationen"
   },
   "ext": {
     "sealedName": "— versiegelt —",
@@ -277,7 +285,11 @@
     "tab": "Reiter {n}",
     "tabMissing": "Antworten fehlen",
     "unreadable": "Diese Frage lässt sich nicht lesen.",
-    "peselWrong": "Das ist keine gültige PESEL — prüfe die Ziffern."
+    "peselWrong": "Das ist keine gültige PESEL — prüfe die Ziffern.",
+    "readAll": "Ganz lesen",
+    "readLess": "Weniger",
+    "readConsent": "Wortlaut",
+    "acceptAll": "Ich stimme allem zu"
   },
   "phones": {
     "remove": "{number} entfernen",

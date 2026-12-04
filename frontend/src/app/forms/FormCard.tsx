@@ -38,6 +38,7 @@ import { ExtensionEntry, ExtensionSheet } from './ExtensionSheet';
 import { fullNameOf, type OpenField } from './form';
 import { missingIn } from './formDesign';
 import { FormFlow, isRequired } from './FormFlow';
+import { InfoBar, MoreInfo, type InfoItem } from './FormInfo';
 import { peselBirth, peselValid } from './pesel';
 import { REPEAT_LABEL, repeatOf, roundLabel, roundOf, type Repeat } from './rounds';
 import { paperNeeded, SignSheetButton, signsShown } from './SignSheet';
@@ -442,24 +443,31 @@ export function FormCard(props: FormCardProps) {
     <>
       {title !== '' && <h2 className="wk-card-title">{title}</h2>}
 
-      {/* EINE Klausel für das ganze Formular (0042) — 0129: mit Kontakt, Inspektor, Organ und Betreiber. */}
-      {form.controller !== null && <ControllerClause controller={form.controller} context="collect" report={{ kind: 'form', id: partId }} />}
-
-      {leads !== null && !extension && (
-        <p className="wk-hint wk-form-leads">
-          {t('forms.card.leads')}{' '}
-          <a className="wk-link" href={formPath(partId, PEOPLE_TAB)}>{t('forms.card.peopleList')}</a>
-          {leads.map((one) => (
-            <span key={one.moduleId}>
-              {' · '}
-              <a className="wk-link" href={formPath(one.moduleId)}>
-                {one.name}{repeatOf(one.repeat) !== 'once' && ` (${REPEAT_LABEL[repeatOf(one.repeat)]})`}
-              </a>
-            </span>
-          ))}
-          {t('forms.card.leadsAdd')}
-        </p>
-      )}
+      {/*
+        EINE Klausel für das ganze Formular (0042) — 0129: mit Kontakt, Inspektor, Organ und Betreiber.
+        2026-12-04 — mit den übrigen Hinweisen (Versiegelung, „du betreust es") hinter Knöpfen: oben steht nur, was man ausfüllt.
+      */}
+      <InfoBar items={[
+        ...(form.controller !== null ? [{ id: 'controller', icon: 'shield', label: t('forms.card.info.controller'), body: <ControllerClause controller={form.controller} context="collect" report={{ kind: 'form', id: partId }} /> } satisfies InfoItem] : []),
+        ...(!nameless && !form.closed && !blind ? [{ id: 'sealed', icon: 'lock', label: t('forms.card.info.sealed'), body: <p>{t('forms.card.sealedHint')}</p> } satisfies InfoItem] : []),
+        ...(leads !== null && !extension ? [{
+          id: 'leads', icon: 'users', label: t('forms.card.info.leads'), body: (
+            <p className="wk-form-leads">
+              {t('forms.card.leads')}{' '}
+              <a className="wk-link" href={formPath(partId, PEOPLE_TAB)}>{t('forms.card.peopleList')}</a>
+              {leads.map((one) => (
+                <span key={one.moduleId}>
+                  {' · '}
+                  <a className="wk-link" href={formPath(one.moduleId)}>
+                    {one.name}{repeatOf(one.repeat) !== 'once' && ` (${REPEAT_LABEL[repeatOf(one.repeat)]})`}
+                  </a>
+                </span>
+              ))}
+              {t('forms.card.leadsAdd')}
+            </p>
+          )
+        } satisfies InfoItem] : [])
+      ]} />
 
       {/*
         GESCHLOSSEN (0042): das Formular bleibt stehen und sagt es, statt
@@ -501,27 +509,27 @@ export function FormCard(props: FormCardProps) {
       )}
 
       {!another && !extension && pageDecides && person !== null && (person.chosen !== null || person.options.length > 0) && !nameless && !form.closed && !blind && (
-        <p className="wk-hint wk-form-whom">
+        <div className="wk-hint wk-form-whom">
           {person.chosen === null ? (
-            <>
-              {rich(t('forms.card.forOther'), b)}{' '}
+            <MoreInfo className="" more={t('forms.card.forOtherMore')}>
+              {rich(t('forms.card.forOtherShort'), b)}{' '}
               {(() => {
                 const back = person.options.find((one) => one.kind === 'role' && one.isMine) ?? person.options[0];
                 return back === undefined ? null : (
                   <button type="button" className="wk-link-btn" onClick={() => person.choose(back.id)}>{t('forms.card.backTo', { name: back.name })}</button>
                 );
               })()}
-            </>
+            </MoreInfo>
           ) : (
-            <>
+            <p>
               {person.chosen.kind === 'seat'
                 ? rich(t('forms.card.forSeat', { name: person.chosen.name }), b)
                 : rich(t('forms.card.forRole', { name: person.chosen.name }), b)}
               {' '}
               <button type="button" className="wk-link-btn" onClick={() => person.choose(null)}>{t('forms.card.fillForOther')}</button>
-            </>
+            </p>
           )}
-        </p>
+        </div>
       )}
 
       {extension && extSeat !== null && (
@@ -531,7 +539,8 @@ export function FormCard(props: FormCardProps) {
       )}
 
       {!extension && !pageDecides && subjects.length > 0 && !nameless && !form.closed && !blind && (
-        <label className="wk-field">
+        <div className="wk-form-whompick">
+          <label className="wk-field">
           <span>{form.forKind === 'person' ? t('forms.card.whomPerson')
             : form.forKind === 'group' ? t('forms.card.whomGroup') : t('forms.card.whomRole')}</span>
 
@@ -546,11 +555,9 @@ export function FormCard(props: FormCardProps) {
               </option>
             ))}
           </select>
-
-          <span className="wk-hint">
-            {t('forms.card.whomHint')}
-          </span>
-        </label>
+          </label>
+          <MoreInfo more={t('forms.card.whomHint')}>{t('forms.card.whomShort')}</MoreInfo>
+        </div>
       )}
 
       {/*
@@ -638,9 +645,6 @@ export function FormCard(props: FormCardProps) {
             )}
           </div>
 
-          <p className="wk-hint">
-            {t('forms.card.sealedHint')}
-          </p>
         </form>
       )}
     </>

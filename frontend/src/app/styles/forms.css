@@ -689,3 +689,42 @@
 .wk-person-area .wk-h3 { margin: 0; }
 /* Stärker als `.wk-field :is(input, select, textarea)` (ui/components.css): die Auswahl steht in der Zeile. */
 .wk-field.wk-virtual-areas .wk-virtual .wk-virtual-who select { display: inline-block; width: auto; margin-left: var(--wk-space-1); }
+
+/* ===========================================================================
+   2026-12-04 — Das Formular einfach: Hinweise hinter Knöpfen (FormInfo.tsx)
+   =========================================================================== */
+
+/* Eine Reihe kleiner Knöpfe mit Symbol; einer offen, sein Text darunter. */
+.wk-form-info { display: grid; gap: var(--wk-space-2); }
+.wk-form-infobar { display: flex; flex-wrap: wrap; gap: var(--wk-space-1); }
+.wk-form-infobtn {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--wk-line); border-radius: var(--wk-radius-pill);
+  background: var(--wk-surface); color: var(--wk-ink-2);
+  font: inherit; font-size: var(--wk-text-xs); cursor: pointer;
+}
+.wk-form-infobtn svg { width: 0.95rem; height: 0.95rem; }
+.wk-form-infobtn:hover { border-color: var(--wk-line-strong); color: var(--wk-ink); }
+.wk-form-infobtn.is-on { border-color: var(--wk-accent); color: var(--wk-ink); background: var(--wk-accent-soft); }
+.wk-form-infobtn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--wk-ring); }
+.wk-form-infopanel { font-size: var(--wk-text-sm); }
+.wk-form-infopanel > p { margin: 0; }
+
+/* Ein kurzer Satz mit ⓘ; der Rest klappt darunter auf. */
+.wk-form-moreinfo p { margin: 0; }
+.wk-form-moreinfo .wk-icon-btn { min-width: 0; height: auto; padding: 0.1rem; border-color: transparent; background: none; vertical-align: middle; }
+.wk-form-moreinfo .wk-icon-btn svg { width: 1rem; height: 1rem; }
+.wk-form-moreinfo .wk-form-moretext { margin-top: var(--wk-space-1); color: var(--wk-muted); }
+.wk-form-whompick { display: grid; gap: var(--wk-space-1); }
+
+/* Ein langer Text: der erste Satz, dann „Czytaj całość". */
+.wk-form-more .wk-link-btn { font-size: inherit; }
+
+/* Zustimmungen: Kästchen und Name, der Wortlaut hinter „Treść"; mehrere mit „Akceptuję wszystko" davor. */
+.wk-consent-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem var(--wk-space-3); }
+.wk-consent-read { font-size: var(--wk-text-sm); }
+.wk-consent > .wk-consent-text { padding-left: 1.6rem; }
+.wk-consent-run { display: grid; gap: var(--wk-space-2); }
+.wk-consent-all { padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-sunk); }
+.wk-consent-list { display: grid; gap: var(--wk-space-2); padding-left: var(--wk-space-3); }

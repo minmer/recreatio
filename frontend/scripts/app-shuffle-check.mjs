@@ -27,6 +27,9 @@ await writeFile(join(workspace, 'entry.ts'), [
 await build({ entryPoints: [join(workspace, 'entry.ts')], bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', jsx: 'automatic', loader: { '.css': 'empty' } });
 const M = await import(pathToFileURL(join(workspace, 'entry.js')).href);
 
+/* Der Zufall des Geräts (`Math.random`) mit festem Samen — gleiche Messung bei jedem Lauf (sonst schlägt p < 0,001 bei 37 Tests ab und zu blind an). */
+{ let a = 20261204; Math.random = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
 let passed = 0;
 let failed = 0;
 const check = (name, fn) => { try { fn(); passed += 1; console.log(`ok   ${name}`); } catch (e) { failed += 1; console.log(`FAIL ${name}: ${e.message}`); } };
