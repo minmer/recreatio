@@ -8,7 +8,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Rea
 import { rich, t, tFor, useT } from '../core/i18n';
 
 import { checkCard } from './cards';
-import { HINT_COST, shuffleAway, type Card, type PromptPart } from './cardBasics';
+import { HINT_COST, shownOrder, shuffleAway, type Card, type PromptPart } from './cardBasics';
 import { DATE_UNREAD, dateAsked, PRECISION_ASK, readDateAnswer, spansOf, withHints, type DatePartMark, type Outcome, type TextRule } from './check';
 import { BuildAnswer } from './BuildAnswer';
 import { ReadingAnswer } from './reading/ReadingAnswer';
@@ -170,8 +170,8 @@ function tapPair(was: Pairing, side: 'l' | 'r', at: number): Pairing {
   return { pairs: without((x, y) => (side === 'l' ? x === at : y === at)), pick: { side, at } };
 }
 
-/** 2026-10-31 — eine Mischung für den Bildschirm: Stelle auf dem Bildschirm → Stelle in der Karte; ab zwei nie die gespeicherte. */
-const shownOrder = (n: number): number[] => shuffleAway(Array.from({ length: n }, (_, i) => i), Math.random);
+/** 2026-10-31 — die rechte Spalte der Paare: Stelle auf dem Bildschirm → Stelle in der Karte; ab zwei nie gerade gegenüber. */
+const awayOrder = (n: number): number[] => shuffleAway(Array.from({ length: n }, (_, i) => i), Math.random);
 
 /** ✓ an dem, was richtig ist (gewählt oder nicht), ✗ an dem, was falsch gewählt ist — die Farbe ist nie das einzige Zeichen. */
 const glyph = (right: boolean, chosen: boolean): string => (right ? '✓' : chosen ? '✗' : '');
@@ -255,7 +255,7 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
   const view = useMemo(() => ({
     options: a.form === 'one' || a.form === 'many' ? shownOrder(a.options.length) : [],
     left: a.form === 'match' ? a.left.map((_l, i) => i) : [],
-    right: a.form === 'match' ? shownOrder(a.right.length) : [],
+    right: a.form === 'match' ? awayOrder(a.right.length) : [],
     start: a.form === 'order' ? shuffleAway(a.items, Math.random) : []
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [card.key, card.fingerprint]);

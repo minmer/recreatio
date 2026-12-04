@@ -193,5 +193,19 @@
       "other": "{count} forwarded messages — each goes as a separate SMS, in this order, after the text in the field:"
     },
     "forwardDrop": "Do not forward message {n}"
+  },
+  "links": {
+    "sms": "Send SMS",
+    "call": "Call",
+    "copy": "Copy number",
+    "copied": "Number copied.",
+    "addContact": "Add to contacts",
+    "menu": "Number {number}"
+  },
+  "viewer": {
+    "open": "Open photo full screen",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fit": "Fit to screen"
   }
 }

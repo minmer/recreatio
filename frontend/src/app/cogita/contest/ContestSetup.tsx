@@ -12,7 +12,7 @@
  * </code>
  */
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 
 import type { T } from '../../core/i18n';
 import type { Me } from '../../core/me';
@@ -242,14 +242,19 @@ export function useContestPick({ lib, me, world, cards, viewKey, enabled, t, onM
   const [settings, setSettings] = useState<ContestSettings>(() => ({ title: '', mode: 'live', rules: PRESETS.find((p) => p.id === 'sprint_race')?.rules ?? DEFAULT_RULES, raceMinutes: 10, theme: 'studio' }));
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [order, setOrder] = useState<ContestOrder>('tower');
-  const [perTower, setPerTower] = useState<number | null>(null);
+  const [pick, setPick] = useState<'all' | 'each' | 'total'>('all');
+  const [countText, setCountText] = useState('10');
+  const countId = useId();
+  const count = Math.min(MAX_QUESTIONS, Math.max(1, Math.floor(Number(countText)) || 1));
+  const perTower = pick === 'each' ? count : null;
+  const total = pick === 'total' ? count : null;
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const usable = useMemo(() => new Set(cards.filter(contestable).map((c) => c.key)), [cards]);
   const towerCards = (id: string): string[] => (world.places.get(id)?.cards ?? []).filter((k) => usable.has(k));
   const ordered = world.order.filter((id) => chosen.has(id));
   const seed = useMemo(() => Math.floor(Math.random() * 2 ** 31), [stage]); // eslint-disable-line react-hooks/exhaustive-deps
-  const keys = contestCards(ordered.map((id) => ({ id, cards: towerCards(id) })), { order, perTower, seed });
+  const keys = contestCards(ordered.map((id) => ({ id, cards: towerCards(id) })), { order, perTower, total, seed });
   const withQuestions = world.order.filter((id) => towerCards(id).length > 0);
 
   const ownRules = lib.docs('rules').map((e) => ({ id: e.id, name: String(e.data.name ?? t(`${S}.ownRules`)), rules: e.data.rules }));
@@ -296,12 +301,20 @@ export function useContestPick({ lib, me, world, cards, viewKey, enabled, t, onM
             <option value="mixed">{t(`${S}.orderMixed`)}</option>
           </select>
         </label>
-        <label className="wk-field"><span>{t(`${S}.perTower`)}</span>
-          <select value={perTower === null ? '' : String(perTower)} onChange={(e) => setPerTower(e.target.value === '' ? null : Number(e.target.value))} data-contest-per="">
-            <option value="">{t(`${S}.perTowerAll`)}</option>
-            {[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n}</option>)}
+        <label className="wk-field"><span>{t(`${S}.pick`)}</span>
+          <select value={pick} onChange={(e) => setPick(e.target.value as 'all' | 'each' | 'total')} data-contest-pickmode="">
+            <option value="all">{t(`${S}.pickAll`)}</option>
+            <option value="each">{t(`${S}.pickEach`)}</option>
+            <option value="total">{t(`${S}.pickTotal`)}</option>
           </select>
         </label>
+        {pick !== 'all' && (
+          <label className="wk-field cg-ct-count"><span>{pick === 'each' ? t(`${S}.perTower`) : t(`${S}.totalCount`)}</span>
+            <input type="number" min={1} max={MAX_QUESTIONS} step={1} inputMode="numeric" list={countId} value={countText}
+              onChange={(e) => setCountText(e.target.value)} onBlur={() => setCountText(String(count))} data-contest-per="" />
+            <datalist id={countId}>{[1, 2, 3, 5, 10, 15, 20, 30, 50].map((n) => <option key={n} value={n} />)}</datalist>
+          </label>
+        )}
       </div>
       {note !== null && <p className="wk-note cg-wm-selnote" role="status">{note}</p>}
       <div className="wk-actions cg-wm-selacts">

@@ -60,6 +60,20 @@ try {
     assert.deepEqual(mixed.map((k) => k[0]).slice(0, 4), ['a', 'b', 'a', 'b']);
     assert.equal(M.contestCards([{ id: 'x', cards: Array.from({ length: 300 }, (_, i) => `c${i}`) }], { order: 'tower', perTower: null, seed: 1 }).length, M.MAX_QUESTIONS);
   });
+  check('cards: a total is drawn at random from all towers together, seeded; tower order keeps the order inside the towers', () => {
+    const towers = [{ id: 'a', cards: ['a1', 'a2', 'a3', 'a4'] }, { id: 'b', cards: ['b1', 'b2', 'b3', 'b4'] }];
+    const all = ['a1', 'a2', 'a3', 'a4', 'b1', 'b2', 'b3', 'b4'];
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const got = M.contestCards(towers, { order: 'tower', perTower: null, total: 3, seed });
+      assert.equal(got.length, 3);
+      assert.deepEqual(got, all.filter((k) => got.includes(k)));
+      assert.deepEqual(got, M.contestCards(towers, { order: 'tower', perTower: null, total: 3, seed }));
+    }
+    const picked = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].flatMap((seed) => M.contestCards(towers, { order: 'random', perTower: null, total: 3, seed }).map((k) => k[0])));
+    assert.deepEqual([...picked].sort(), ['a', 'b']);
+    assert.equal(M.contestCards(towers, { order: 'mixed', perTower: null, total: 50, seed: 1 }).length, 8);
+    assert.equal(M.contestCards(towers, { order: 'random', perTower: 1, total: 6, seed: 1 }).length, 6);
+  });
 
   /* 2 ---------------------------------------------------------------------------------------------------------------- */
   check('time: lead and grace follow the slowest line, inside their bounds', () => {
@@ -455,6 +469,27 @@ try {
     const csv = M.rawCsv(rows, ['q', 'card', 'form', 'name', 'person', 'device', 'present', 'startsAt', 'deadline', 'shownAt', 'answeredAt', 'dev', 'rtt', 'paused', 'reaction', 'answer', 'json', 'c', 'ok', 'late', 'pts'], () => 'x;y');
     assert.equal(csv.split('\n').length, 10);
     assert.ok(csv.includes('"x;y"'), 'a value with a separator is quoted');
+
+    /* Ein GERÄT sieht weder Beitritte noch Antworten — nur, was alle sehen (Fragen, Aufdecken). Die Statistik am Ende geht trotzdem. */
+    const seen = M.readContest(evs.filter((e) => e.kind !== 'join' && e.kind !== 'answer'));
+    const dRows = M.rawRows(seen, right, (k, i) => seen.reveals.get(i)?.card, { person: 'ea', given: (i) => [1, 2, 0][i] });
+    const d = (p, q) => dRows.find((x) => x.person === p && x.question === q);
+    assert.equal(dRows.length, 9, 'the same people from the reveals');
+    assert.equal(d('ec', 0).present, false, 'Cyd was not in the standing of question 0');
+    assert.equal(d('ec', 1).present, true);
+    assert.equal(d('ea', 1).reaction, 1500, 'the time the reveal told everyone');
+    assert.equal(d('eb', 2).late, true);
+    assert.equal(d('ea', 0).given, 1, 'own answer from the device');
+    assert.equal(d('eb', 0).given, undefined, 'never the answers of the others');
+    assert.equal(d('ea', 0).points, 100);
+    const ds = M.sessionStats(seen, dRows);
+    assert.deepEqual(ds.people.map((p) => [p.person, p.points, p.correct, p.bestStreak, p.place]), st.people.map((p) => [p.person, p.points, p.correct, p.bestStreak, p.place]), 'same numbers as the host');
+    assert.equal(ds.people.find((p) => p.person === 'ea').name, 'Ala', 'names from the standings');
+    assert.equal(ds.people.some((p) => p.removed), false);
+    assert.equal(ds.questions[1].open, 11_000 - 5000, 'question 1 was open 11 s, 5 s of it paused');
+    assert.equal(ds.questions[1].limit, 10_000);
+    assert.equal(ds.questions[0].best.points, 100);
+    assert.deepEqual(ds.timeline.get('ea').map((p) => p.gained), [100, 100, 100]);
   });
 } finally {
   await rm(workspace, { recursive: true, force: true });

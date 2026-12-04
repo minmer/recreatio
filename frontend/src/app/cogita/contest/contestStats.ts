@@ -18,7 +18,7 @@
  */
 
 import type { Card } from '../cardBasics';
-import { activeEntrants, effectiveReaction, foldScores, inTime, answerWindow, pausedBetween, personOf, rank, type ContestState, type Entrant, type Score } from './contestModel';
+import { effectiveReaction, foldScores, inTime, answerWindow, pausedBetween, personOf, rank, type ContestState, type Score } from './contestModel';
 
 /** Eine Person und eine Frage — so, wie es geschah. */
 export interface RawRow {
@@ -64,9 +64,27 @@ const median = (list: readonly number[]): number | null => {
 };
 const mean = (list: readonly number[]): number | null => (list.length === 0 ? null : Math.round(list.reduce((a, b) => a + b, 0) / list.length));
 
-/** Die Personen der Zawody (zusammengeführte Geräte zählen nicht extra) — auch Entfernte: ihre Antworten bleiben Statistik. */
-function people(s: ContestState): Entrant[] {
-  return [...s.entrants.values()].filter((e) => e.mergedInto === null).sort((a, b) => a.seq - b.seq);
+/**
+ * Die Personen der Zawody (zusammengeführte Geräte zählen nicht extra) — auch Entfernte: ihre Antworten bleiben Statistik.
+ * 2026-12-04 — ein GERÄT sieht keine Beitritte (sie sind an den Gastgeber versiegelt): dort kommen die Personen aus dem, was
+ * alle sehen — den Ergebnissen und Ständen jedes Aufdeckens, den Punkten im Rennen.
+ */
+function people(s: ContestState): { id: string; name: string; team: string | null }[] {
+  const out = new Map<string, { id: string; name: string; team: string | null }>();
+  for (const e of [...s.entrants.values()].sort((a, b) => a.seq - b.seq)) if (e.mergedInto === null) out.set(e.id, { id: e.id, name: e.name, team: e.team });
+  const seen = (participant: string, name?: string, team?: string | null) => {
+    const id = personOf(s, participant);
+    const had = out.get(id);
+    if (had === undefined) out.set(id, { id, name: name ?? '', team: team ?? null });
+    else if (had.name === '' && name !== undefined && name !== '') out.set(id, { ...had, name, team: had.team ?? team ?? null });
+  };
+  for (const r of [...s.reveals.values()].sort((a, b) => a.index - b.index)) {
+    for (const sc of r.scores) seen(sc.participant, sc.name, sc.team);
+    for (const x of r.results) seen(x.participant);
+  }
+  for (const sc of s.scores) seen(sc.participant, sc.name, sc.team);
+  for (const m of s.marks) seen(m.participant);
+  return [...out.values()];
 }
 
 /** Wann eine Person zuerst da war: der früheste Beitritt ihrer Geräte (Stelle im Strom). */
@@ -80,22 +98,44 @@ function joinedSeq(s: ContestState, person: string): number {
  * DIE ROHZEILEN — je Person und gestellter Frage eine (live: jede Frage, die erschien; im Rennen: jede Karte). `check`: wie
  * richtig eine Antwort ist (0…1, nach der Karte). `cardOf`: die GANZE Karte einer Frage nach Schlüssel und Stelle (die Frage im
  * Strom trägt sie ohne Antwort; aufgedeckt zählt die Karte des Aufdeckens).
+ *
+ * 2026-12-04 — AUF EINEM GERÄT (oder der Leinwand ohne Schlüssel des Gastgebers) fehlen die Antworten der anderen: dann ist die
+ * Zeile das, was das Aufdecken allen sagte (richtig, Zeit, zu spät, Punkte; im Rennen die Punkte je Karte) — ohne `given`,
+ * ausser der eigenen Antwort (`own`, was dieses Gerät schickte). Dabei war, wer im Stand dieses Aufdeckens steht.
  */
-export function rawRows(s: ContestState, check: (card: Card, given: unknown) => number, cardOf: (key: string | null, index: number) => Card | undefined): RawRow[] {
+export function rawRows(s: ContestState, check: (card: Card, given: unknown) => number, cardOf: (key: string | null, index: number) => Card | undefined,
+  own?: { readonly person: string; readonly given: (index: number) => unknown }): RawRow[] {
   const out: RawRow[] = [];
   const who = people(s);
   const live = s.config?.mode !== 'race';
   const asked = live
     ? s.questions.map((q) => ({ index: q.index, card: s.reveals.get(q.index)?.card ?? cardOf(q.key, q.index), key: q.key, startsAt: q.startsAt, deadline: q.deadline, seq: q.seq, window: answerWindow(q, s.timers.get(q.index)) }))
-    : s.race === null ? [] : s.race.keys.map((key, index) => ({ index, card: cardOf(key, index), key, startsAt: s.race!.startsAt, deadline: s.race!.endsAt, seq: 0, window: null as number | null }));
+    : s.race === null ? [] : s.race.keys.map((key, index) => ({ index, card: cardOf(key, index) ?? s.race!.cards[index], key, startsAt: s.race!.startsAt, deadline: s.race!.endsAt, seq: 0, window: null as number | null }));
   for (const q of asked) {
     const reveal = s.reveals.get(q.index);
     const answers = s.answers.get(q.index);
+    const inScores = new Set((reveal?.scores ?? []).map((sc) => personOf(s, sc.participant)));
     for (const p of who) {
       const a = answers?.get(p.id);
-      const present = !live || joinedSeq(s, p.id) < q.seq;
+      const joined = joinedSeq(s, p.id);
+      const present = !live || (Number.isFinite(joined) ? joined < q.seq : inScores.has(p.id));
       /* Das Ergebnis des Geräts, das antwortete (vor einer Zusammenführung trägt es dessen Kennung), sonst das der Person. */
       const result = reveal?.results.find((r) => r.participant === a?.device) ?? reveal?.results.find((r) => personOf(s, r.participant) === p.id);
+      const mark = live ? undefined : s.marks.find((m) => personOf(s, m.participant) === p.id && m.index === q.index);
+      if (a === undefined && (result !== undefined || mark !== undefined)) {
+        /* Nur aus dem Aufdecken (ein Gerät sieht die Antworten der anderen nie). */
+        const given = own !== undefined && own.person === p.id ? own.given(q.index) : undefined;
+        const correct = result?.correct ?? mark?.correct ?? false;
+        const late = result?.late ?? false;
+        out.push({
+          person: p.id, name: p.name, question: q.index, cardKey: q.key, form: q.card?.answer.form ?? '', startsAt: q.startsAt, deadline: q.deadline, present: true,
+          device: result?.participant ?? mark?.participant ?? p.id, shownAt: null, answeredAt: null, deviceReaction: null, rtt: null, paused: 0,
+          reaction: result === undefined || result.reaction >= Number.MAX_SAFE_INTEGER ? null : result.reaction, given,
+          correctness: given !== undefined && q.card !== undefined ? check(q.card, given) : late ? null : correct ? 1 : 0,
+          correct, late, points: result?.points?.total ?? mark?.points ?? null
+        });
+        continue;
+      }
       if (a === undefined) {
         out.push({ person: p.id, name: p.name, question: q.index, cardKey: q.key, form: q.card?.answer.form ?? '', startsAt: q.startsAt, deadline: q.deadline, present: present || s.answered.get(q.index)?.has(p.id) === true,
           device: null, shownAt: null, answeredAt: null, deviceReaction: null, rtt: null, paused: 0, reaction: null, given: undefined, correctness: null, correct: false, late: false, points: null });
@@ -159,11 +199,20 @@ export interface QuestionStats {
   /** Wer am schnellsten richtig war, und wie schnell. */
   readonly fastest: { readonly person: string; readonly name: string; readonly ms: number } | null;
   readonly avgPoints: number | null;
+  /** 2026-12-04 — die meisten Punkte, die jemand für diese Frage bekam (und wer). */
+  readonly best: { readonly person: string; readonly name: string; readonly points: number } | null;
+  /** 2026-12-04 — wie lange die Frage offen war: vom Erscheinen bis zum Aufdecken, ohne Pausen (ms); `null`: nicht aufgedeckt / Rennen. */
+  readonly open: number | null;
+  /** 2026-12-04 — die Rundenuhr dieser Frage (ms); `null`: ohne Uhr. */
+  readonly limit: number | null;
+  /** 2026-12-04 — die langsamste Antwort (ms). */
+  readonly slowest: number | null;
   /** Die gegebenen Antworten, gezählt (als JSON gleich), die häufigste zuerst. */
   readonly given: readonly { readonly given: unknown; readonly count: number; readonly correct: boolean }[];
 }
 
-export interface TimelinePoint { readonly question: number; readonly total: number; readonly place: number }
+/** Nach einer Frage: die Summe, der Platz und was diese Frage brachte (`gained`). */
+export interface TimelinePoint { readonly question: number; readonly total: number; readonly place: number; readonly gained: number }
 
 export interface SessionStats {
   readonly people: readonly PersonStats[];
@@ -197,7 +246,6 @@ export function sessionStats(s: ContestState, rows: readonly RawRow[]): SessionS
     if (right.length > 0) firstOf.set(q, right.reduce((a, b) => (b.reaction! < a.reaction! ? b : a)).person);
   }
 
-  const active = new Set(activeEntrants(s).map((e) => e.id));
   const peopleStats: PersonStats[] = persons.map((p) => {
     const mine = rows.filter((r) => r.person === p.id).sort((a, b) => a.question - b.question);
     const answeredRows = mine.filter((r) => r.device !== null);
@@ -211,7 +259,7 @@ export function sessionStats(s: ContestState, rows: readonly RawRow[]): SessionS
     const sc: Score | undefined = scoreOf.get(p.id);
     const correctTimes = correctRows.map((r) => r.reaction).filter((x): x is number => x !== null);
     return {
-      person: p.id, name: p.name, team: p.team, removed: !active.has(p.id), place: placeOf.get(p.id) ?? null,
+      person: p.id, name: p.name, team: p.team, removed: s.removed.has(p.id), place: placeOf.get(p.id) ?? null,
       points: sc?.total ?? answeredRows.reduce((sum, r) => sum + (r.points ?? 0), 0),
       present: mine.filter((r) => r.present).length,
       answered: answeredRows.length,
@@ -230,6 +278,7 @@ export function sessionStats(s: ContestState, rows: readonly RawRow[]): SessionS
   });
 
   const nameOf = new Map(persons.map((p) => [p.id, p.name] as const));
+
   const questionStats: QuestionStats[] = order.map((q) => {
     const list = byQuestion.get(q) ?? [];
     const answered = list.filter((r) => r.device !== null);
@@ -243,6 +292,9 @@ export function sessionStats(s: ContestState, rows: readonly RawRow[]): SessionS
       if (had === undefined) counts.set(key, { given: r.given, count: 1, correct: r.correctness !== null && r.correctness >= 0.999 }); else had.count += 1;
     }
     const pts = answered.map((r) => r.points).filter((x): x is number => x !== null);
+    const top = answered.reduce<RawRow | null>((m, r) => (r.points !== null && r.points > 0 && (m === null || r.points > (m.points ?? 0)) ? r : m), null);
+    const qq = s.questions.find((x) => x.index === q);
+    const rv = s.reveals.get(q);
     return {
       index: q, cardKey: list[0]?.cardKey ?? null, form: list[0]?.form ?? '',
       present: list.filter((r) => r.present).length,
@@ -254,6 +306,10 @@ export function sessionStats(s: ContestState, rows: readonly RawRow[]): SessionS
       median: median(times),
       fastest: fastest === undefined || fastRow?.reaction == null ? null : { person: fastest, name: nameOf.get(fastest) ?? '', ms: fastRow.reaction },
       avgPoints: mean(pts),
+      best: top === null ? null : { person: top.person, name: nameOf.get(top.person) ?? top.name, points: top.points ?? 0 },
+      open: qq === undefined || rv === undefined ? null : Math.max(0, rv.at - qq.startsAt - pausedBetween(s.pauses, qq.startsAt, rv.at)),
+      limit: qq?.deadline == null ? null : Math.max(0, qq.deadline - qq.startsAt),
+      slowest: times.length === 0 ? null : Math.max(...times),
       given: [...counts.values()].sort((a, b) => b.count - a.count)
     };
   });
@@ -264,7 +320,8 @@ export function sessionStats(s: ContestState, rows: readonly RawRow[]): SessionS
     const ranked = rank(foldScores(s, r.scores));
     ranked.forEach((sc, i) => {
       const l = timeline.get(sc.participant) ?? [];
-      l.push({ question: r.index, total: sc.total, place: i + 1 });
+      const before = l.length === 0 ? 0 : l[l.length - 1]!.total;
+      l.push({ question: r.index, total: sc.total, place: i + 1, gained: sc.total - before });
       timeline.set(sc.participant, l);
     });
   }

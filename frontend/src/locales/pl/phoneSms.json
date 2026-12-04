@@ -205,5 +205,19 @@
       "other": "{count} przekazywanej wiadomości — każda pójdzie jako osobny SMS, w tej kolejności, po tekście z pola:"
     },
     "forwardDrop": "Nie przekazuj wiadomości {n}"
+  },
+  "links": {
+    "sms": "Napisz SMS",
+    "call": "Zadzwoń",
+    "copy": "Kopiuj numer",
+    "copied": "Skopiowano numer.",
+    "addContact": "Dodaj do kontaktów",
+    "menu": "Numer {number}"
+  },
+  "viewer": {
+    "open": "Otwórz zdjęcie na pełnym ekranie",
+    "zoomIn": "Powiększ",
+    "zoomOut": "Pomniejsz",
+    "fit": "Dopasuj do ekranu"
   }
 }

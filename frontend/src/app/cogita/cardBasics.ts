@@ -77,8 +77,14 @@ export function shuffle<T>(list: readonly T[], rng: () => number): T[] {
  * (ausser alle Stücke sind gleich).
  */
 export function shuffleAway<T>(list: readonly T[], rng: () => number, same: (a: T, b: T) => boolean = (a, b) => a === b): T[] {
-  const out = shuffle(list, rng);
+  let out = shuffle(list, rng);
   const unchanged = () => out.every((x, i) => same(x, list[i]));
+  /*
+   * 2026-12-04 — NEU GEZOGEN, NICHT VERSCHOBEN: früher rückte die gespeicherte Folge um eins weiter, so landete die erste
+   * öfter am Ende (bei drei Stücken in der Hälfte der Fälle). Neu ziehen ist gleichmässig über alle anderen Folgen;
+   * das Verschieben bleibt nur für Listen aus lauter gleichen Stücken.
+   */
+  for (let tries = 0; out.length >= 2 && unchanged() && tries < 24; tries += 1) out = shuffle(list, rng);
   if (out.length >= 2 && unchanged()) {
     out.push(out.shift()!);
     if (unchanged()) [out[0], out[1]] = [out[1], out[0]];
@@ -87,10 +93,19 @@ export function shuffleAway<T>(list: readonly T[], rng: () => number, same: (a: 
 }
 
 /**
+ * 2026-12-04 — DIE MÖGLICHKEITEN EINER WAHL, GLEICHMÄSSIG GEMISCHT (Stelle beim Zeigen → Stelle in der Karte). Nicht
+ * `shuffleAway`: „nie die Folge der Karte" verriet die Antwort — dieselbe Karte wieder gezeigt (fester Same: Seite,
+ * Präsentation, Ablauf), stand die richtige bei zwei Möglichkeiten IMMER an der anderen Stelle, bei drei in der Hälfte
+ * der Fälle an einer. Die Karte selbst ist schon gemischt (`questionCard`), die Folge des Autors kommt so nicht durch.
+ * Gemessen in `scripts/app-shuffle-check.mjs`.
+ */
+export const shownOrder = (n: number): number[] => shuffle(Array.from({ length: n }, (_, i) => i), Math.random);
+
+/**
  * 2026-11-22 (Eigentümer: „immer die Reihenfolge der Antworten mischen") — DIE REIHENFOLGE AUF EINEM GETEILTEN BILDSCHIRM
- * (Beamer einer Lektion, Live-Sitzung): die Möglichkeiten einer Wahl nie so, wie sie gespeichert sind, aber je Karte fest
- * (dieselbe Frage in Runde 2 steht gleich da, Balken und Liste stimmen überein). Stelle auf dem Bildschirm → Stelle in der
- * Karte. Die Lernenden mischen auf ihrem Gerät je Zeigen neu (`CardFace`).
+ * (Beamer einer Lektion, Live-Sitzung): die Möglichkeiten einer Wahl gemischt, aber je Karte fest (dieselbe Frage in
+ * Runde 2 steht gleich da, Balken und Liste stimmen überein). Stelle auf dem Bildschirm → Stelle in der Karte. Die
+ * Lernenden mischen auf ihrem Gerät je Zeigen neu (`CardFace`). 2026-12-04: gleichmässig (`shownOrder`).
  */
 const screenOrders = new Map<string, number[]>();
 export function screenOrder(card: Card): number[] {
@@ -100,7 +115,7 @@ export function screenOrder(card: Card): number[] {
   let order = screenOrders.get(key);
   if (order === undefined) {
     if (screenOrders.size > 500) screenOrders.clear();
-    order = shuffleAway(Array.from({ length: n }, (_, i) => i), Math.random);
+    order = shownOrder(n);
     screenOrders.set(key, order);
   }
   return order;

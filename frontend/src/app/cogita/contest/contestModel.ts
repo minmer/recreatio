@@ -115,17 +115,24 @@ function shuffle<T>(list: readonly T[], rnd: () => number): T[] {
 
 /**
  * DIE FRAGEN DER ZAWODY: aus jedem gewählten Turm (in der Folge der Karte) seine Karten — höchstens `perTower` je Turm (im Turm
- * die ersten, sonst zufällig gewählt) —, dann nach `order` gereiht. Eine Karte zweier Türme kommt einmal. Höchstens 200.
+ * die ersten, sonst zufällig gewählt) —, oder `total` zufällig aus allen gewählten Türmen zusammen; dann nach `order` gereiht
+ * (bei `total` und `tower` bleibt die Folge im Turm). Eine Karte zweier Türme kommt einmal. Höchstens 200.
  */
-export function contestCards(towers: readonly { readonly id: string; readonly cards: readonly string[] }[], opts: { readonly order: ContestOrder; readonly perTower: number | null; readonly seed: number }): string[] {
+export function contestCards(towers: readonly { readonly id: string; readonly cards: readonly string[] }[], opts: { readonly order: ContestOrder; readonly perTower: number | null; readonly total?: number | null; readonly seed: number }): string[] {
   const rnd = seeded(opts.seed);
   const seen = new Set<string>();
-  const per = towers.map((tower) => {
+  const total = opts.total ?? null;
+  let per = towers.map((tower) => {
     const own = tower.cards.filter((k) => !seen.has(k));
     for (const k of own) seen.add(k);
-    const cut = opts.perTower === null || opts.perTower >= own.length ? own : (opts.order === 'tower' ? own.slice(0, opts.perTower) : shuffle(own, rnd).slice(0, opts.perTower));
-    return opts.order === 'tower' ? cut : shuffle(cut, rnd);
+    if (total !== null) return own;
+    return opts.perTower === null || opts.perTower >= own.length ? own : (opts.order === 'tower' ? own.slice(0, opts.perTower) : shuffle(own, rnd).slice(0, opts.perTower));
   });
+  if (total !== null) {
+    const kept = new Set(shuffle(per.flat(), rnd).slice(0, Math.max(0, total)));
+    per = per.map((list) => list.filter((k) => kept.has(k)));
+  }
+  if (opts.order !== 'tower') per = per.map((list) => shuffle(list, rnd));
   let out: string[];
   if (opts.order === 'tower') out = per.flat();
   else if (opts.order === 'random') out = shuffle(per.flat(), rnd);

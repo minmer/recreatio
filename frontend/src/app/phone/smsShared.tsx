@@ -8,6 +8,8 @@ import { fmtDate, t, texts } from '../core/i18n';
 import { PRIMARY_HOST } from '../routes';
 import { fold } from '../shell/search';
 import { initialsOf } from './numbers';
+import { PhoneLink } from './PhoneLink';
+import { findLinks } from './textLinks';
 
 /** Der Farbton eines Menschen — aus seiner Nummer, auf jedem Gerät derselbe. */
 const hueOf = (key: string): number => {
@@ -52,13 +54,14 @@ export function aheadWhen(at: number): string {
   return `${fmtDate(d, { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' })} ${time}`;
 }
 
-const URL_RE = /\bhttps?:\/\/[^\s<>"']*[^\s<>"'.,;:!?)\]]/g;
 const HOME = `https://${PRIMARY_HOST}/#/`;
 
 /**
- * Verweise in einer SMS werden klickbar; einer auf recreatio.pl (ein Plik przez link)
- * öffnet hier, ohne den Browser zu wechseln. `live` aus (beim Markieren): nur Text.
- * `mark`: das Gesuchte hervorgehoben (wie im Chat).
+ * Was in einer SMS anklickbar ist (2026-12-04, `textLinks.ts`): Verweise — einer auf
+ * recreatio.pl (ein Plik przez link) öffnet hier, ohne den Browser zu wechseln —, auch
+ * `www.…` und `allegro.pl/…` ohne https; E-Mail-Adressen (mailto:); Rufnummern in jeder
+ * üblichen Schreibweise (ein Menü: SMS, anrufen, kopieren, Kontakt). `live` aus (beim
+ * Markieren): nur Text. `mark`: das Gesuchte hervorgehoben (wie im Chat).
  */
 export function Linked({ text, live = true, mark = '' }: { text: string; live?: boolean; mark?: string }) {
   const out: ReactNode[] = [];
@@ -74,15 +77,17 @@ export function Linked({ text, live = true, mark = '' }: { text: string; live?: 
     }
     if (at < part.length) out.push(part.slice(at));
   };
+  const stay = (e: { stopPropagation: () => void }) => e.stopPropagation();
   let at = 0;
-  for (const found of text.matchAll(URL_RE)) {
-    const i = found.index ?? 0;
-    const url = found[0];
+  for (const found of findLinks(text)) {
+    const i = found.start;
     if (i > at) marked(text.slice(at, i), `t${at}`);
-    if (!live) out.push(url);
-    else if (url.startsWith(HOME)) out.push(<a key={i} href={url.slice(url.indexOf('#'))} onClick={(e) => e.stopPropagation()}>{url}</a>);
-    else out.push(<a key={i} href={url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>{url}</a>);
-    at = i + url.length;
+    if (!live) marked(found.text, `l${i}`);
+    else if (found.kind === 'phone') out.push(<PhoneLink key={i} text={found.text} number={found.target} />);
+    else if (found.kind === 'email') out.push(<a key={i} href={`mailto:${found.target}`} onClick={stay}>{found.text}</a>);
+    else if (found.target.startsWith(HOME)) out.push(<a key={i} href={found.target.slice(found.target.indexOf('#'))} onClick={stay}>{found.text}</a>);
+    else out.push(<a key={i} href={found.target} target="_blank" rel="noopener noreferrer" onClick={stay}>{found.text}</a>);
+    at = found.end;
   }
   if (at < text.length) marked(text.slice(at), `t${at}`);
   return <>{out}</>;

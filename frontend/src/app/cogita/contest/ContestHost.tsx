@@ -495,7 +495,7 @@ function ContestScreen({ session, cards }: { session: SessionRow; cards: readonl
   useServerClock();
   useTick(200);
   useWakeLock();
-  const { stream, deck, decider, link } = useHost(session, cards, 'screen');
+  const { stream, deck, cardOf, decider, link } = useHost(session, cards, 'screen');
   const s = stream.state;
   const claimed = useRef(false);
   /* Die Leinwand meldet sich beim Öffnen — einmal; übernimmt eine andere, sagt sie es. */
@@ -505,7 +505,7 @@ function ContestScreen({ session, cards }: { session: SessionRow; cards: readonl
     if (!decider.deciding) void decider.claim();
   }, [s.config, cards]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const body = s.config === null || cards === null ? <Loading label={t('contest.panel.opening')} /> : <ScreenBody state={s} deck={deck} link={link} code={session.joinCode} />;
+  const body = s.config === null || cards === null ? <Loading label={t('contest.panel.opening')} /> : <ScreenBody state={s} deck={deck} link={link} code={session.joinCode} cardOf={cardOf} />;
   return (
     <div className="cg-projector ct-theme ct-screen" data-ct-theme={s.config?.theme ?? 'studio'} data-projector="" data-contest-screen={decider.deciding ? 'deciding' : 'watching'}>
       {body}
@@ -541,10 +541,25 @@ function JoinCard({ link, code, size, title }: { link: string | null; code: stri
   );
 }
 
-export function ScreenBody({ state: s, deck, link, code }: { state: ContestState; deck: readonly Card[]; link: string | null; code: string | null }) {
+export function ScreenBody({ state: s, deck, link, code, cardOf }: { state: ContestState; deck: readonly Card[]; link: string | null; code: string | null; cardOf?: (key: string | null, index: number) => Card | undefined }) {
   const t = useT();
   const now = serverNow();
   const phase = phaseOf(s, now);
+  /* 2026-12-04 — am Ende: Podium oder Statistik (ein Knopf wechselt). */
+  const [stats, setStats] = useState(false);
+  const byIndex = useCallback((key: string | null, index: number): Card | undefined => s.reveals.get(index)?.card ?? cardOf?.(key, index) ?? deck[index], [s, cardOf, deck]);
+  if (phase === 'finished' && stats) {
+    return (
+      <div className="ct-final-stats" data-contest-screen-stats="">
+        <div className="ct-final-statshead">
+          <h1 className="ct-title">{t('contest.screen.final', { title: s.config?.title ?? '' })}</h1>
+          <button type="button" className="ct-send is-small" onClick={() => setStats(false)} data-contest-show-podium=""><Icon name="badge" /> {t('contest.screen.showPodium')}</button>
+        </div>
+        <div className="cg-ct-sheet"><StatsPortal state={s} cardOf={byIndex} view="screen" /></div>
+      </div>
+    );
+  }
+  const statsButton = phase === 'finished' ? <button type="button" className="ct-send is-small ct-final-statsbtn" onClick={() => setStats(true)} data-contest-show-stats=""><Icon name="flow" /> {t('contest.screen.showStats')}</button> : null;
   /* In einer Pause ein Vorhang über allem (mit dem QR, wenn er gewünscht ist); sonst der QR klein in der Ecke. */
   const over = s.paused && phase !== 'lobby' && phase !== 'finished'
     ? (
@@ -558,7 +573,7 @@ export function ScreenBody({ state: s, deck, link, code }: { state: ContestState
       </div>
     )
     : s.qr && phase !== 'lobby' ? <aside className="ct-qr-float" data-contest-qr-float=""><JoinCard link={link} code={code} size={124} title={t('contest.screen.rejoin')} /></aside> : null;
-  return <>{screenMain(s, deck, link, code, phase, now, t)}{over}</>;
+  return <>{screenMain(s, deck, link, code, phase, now, t)}{statsButton}{over}</>;
 }
 
 function screenMain(s: ContestState, deck: readonly Card[], link: string | null, code: string | null, phase: Phase, now: number, t: Translate) {

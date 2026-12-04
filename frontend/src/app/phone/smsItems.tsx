@@ -1,6 +1,6 @@
 /**
  * EINE NACHRICHT DES TELEFONS FÜR DEN VERLAUF (aus `SmsApp.tsx`) — die Blase mit Karte, Bildern und
- * Werkzeugen (`itemOf`), ein Teil einer MMS (`MediaPart`, mit „Zapisz") und die Zeile unter einer
+ * Werkzeugen (`itemOf`), ein Teil einer MMS (`MediaPart`, mit „Zapisz", ein Bild gross im PhotoViewer) und die Zeile unter einer
  * Gruppen-MMS (`GroupNote`).
  */
 
@@ -13,6 +13,7 @@ import { toast } from '../ui/dialogs';
 import { lineText } from './lines';
 import { Phone, type Line, type NativeMessage, type NativePart } from './native';
 import { phoneShown, samePhone } from './numbers';
+import { PhotoViewer } from './PhotoViewer';
 import type { SmsItem } from './smsChat';
 import './phone.css';
 
@@ -94,6 +95,7 @@ function MediaPart({ part }: { part: NativePart }) {
 
   /* 2026-11-24 — ZAPISZ: das Bild (den Film, die Datei) einer MMS auf das Gerät. */
   const [saving, setSaving] = useState(false);
+  const [big, setBig] = useState(false);
   const save = async () => {
     setSaving(true);
     try {
@@ -119,10 +121,18 @@ function MediaPart({ part }: { part: NativePart }) {
   return (
     <div ref={box} className="ph-media">
       {url === null ? <span className="ph-media-file">{part.type.startsWith('image/') ? t('phoneSms.mms.photoLoading') : '🎞 …'}</span>
-        : part.type.startsWith('image/') ? <img src={url} alt={part.name ?? t('phoneSms.mms.photo')} loading="lazy" />
+        : part.type.startsWith('image/') ? (
+          /* 2026-12-04 — ein Tipp: gross (PhotoViewer); beim Markieren markiert er wie überall in der Zeile. */
+          <button type="button" className="ph-media-open" aria-label={t('phoneSms.viewer.open')}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }}
+            onClick={(e) => { if (e.currentTarget.closest('.is-picking') === null) setBig(true); }}>
+            <img src={url} alt={part.name ?? t('phoneSms.mms.photo')} loading="lazy" />
+          </button>
+        )
         : part.type.startsWith('video/') ? <video src={url} controls preload="metadata" />
         : <audio src={url} controls preload="metadata" />}
       {url !== null && saveButton}
+      {big && url !== null && <PhotoViewer url={url} alt={part.name ?? t('phoneSms.mms.photo')} onSave={() => void save()} onClose={() => setBig(false)} />}
     </div>
   );
 }

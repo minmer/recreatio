@@ -19,7 +19,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { texPieces } from '../core/tex';
 import { useT } from '../core/i18n';
 import { Tex, TexText } from '../ui/tex/Tex';
-import type { Card } from './cardBasics';
+import { shuffleAway, type Card } from './cardBasics';
 import type { Outcome } from './check';
 
 /** Eine Kachel: ihre Nummer in der Bank (gleiche Texte bleiben verschiedene Kacheln) und ihr Text. */
@@ -73,13 +73,8 @@ export function BuildPreview({ tiles, preview, join }: { tiles: readonly string[
 
 /** Ab zwei Kacheln nie die richtige Folge in der Bank (sonst wäre Bauen Abschreiben). */
 function shuffledTiles(texts: readonly string[]): Tile[] {
-  const tiles = texts.map((text, id) => ({ id, text }));
-  for (let i = tiles.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [tiles[i], tiles[j]] = [tiles[j]!, tiles[i]!];
-  }
-  if (tiles.length >= 2 && tiles.every((t, i) => t.id === i)) tiles.push(tiles.shift()!);
-  return tiles;
+  /* 2026-12-04 — neu gezogen statt verschoben (`shuffleAway`): gleichmässig über alle anderen Folgen. */
+  return shuffleAway(texts.map((text, id) => ({ id, text })), Math.random, (a, b) => a.id === b.id);
 }
 
 /** Die Stellen der Kacheln vorher — für FLIP. */

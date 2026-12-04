@@ -86,7 +86,11 @@
     "orderRandom": "random",
     "orderMixed": "alternating between towers",
     "perTower": "Questions per tower",
-    "perTowerAll": "all",
+    "pick": "Which questions",
+    "pickAll": "all from the chosen towers",
+    "pickEach": "a number from every tower",
+    "pickTotal": "a number at random from all towers",
+    "totalCount": "Number of questions",
     "create": "Create the competition",
     "creating": "Creating…",
     "back": "← Settings",
@@ -227,7 +231,9 @@
     "joinedShort": "joined",
     "fastest": "Fastest: {name} · {s} s",
     "getReady": "Get ready",
-    "rejoin": "Join or rejoin"
+    "rejoin": "Join or rejoin",
+    "showStats": "Statistics",
+    "showPodium": "Podium"
   },
   "play": {
     "opening": "Opening the competition…",
@@ -268,7 +274,8 @@
     "removedTitle": "You were removed",
     "removedSays": "The host removed you from this contest.",
     "removedBack": "If that was a mistake, tell the host — once they let you back in, this page continues by itself.",
-    "noOwn": "You did not answer this question."
+    "noOwn": "You did not answer this question.",
+    "seeStats": "See the statistics"
   },
   "now": {
     "waiting": "Still thinking",
@@ -317,7 +324,8 @@
   "tabs": {
     "label": "Game and ranking",
     "play": "Game",
-    "rank": "Ranking"
+    "rank": "Ranking",
+    "stats": "Statistics"
   },
   "round": {
     "right": "Right!",
@@ -435,13 +443,58 @@
     "notThere": "not there yet",
     "noAnswer": "no answer",
     "pausedFor": "paused {s} s",
-    "timelineTitle": "Over the session",
-    "timelineMode": "Show",
     "byPoints": "Points",
     "byPlace": "Place",
-    "highlightWho": "Highlight",
-    "timelineSays": "Points and places after each question; {name} highlighted. Arrow keys go question by question.",
-    "tip": "After question {n}: {name} — {points} points, place {place}",
-    "asTable": "As a table"
+    "asTable": "As a table",
+    "youTitle": "You",
+    "youPlace": "Your place",
+    "placeOf": "{place} of {of}",
+    "youAvg": "Your average (right)",
+    "yourAnswers": "Your answers",
+    "colShareAll": "Right (everyone)"
+  },
+  "charts": {
+    "title": "Charts",
+    "kind": {
+      "race": "Progress",
+      "points": "Points per question",
+      "time": "Time",
+      "right": "Right answers"
+    },
+    "says": {
+      "race": "Points after every question. Everyone is a thin grey line; the chosen people are in colour.",
+      "points": "Grey: the most anyone got for the question. In colour: what each chosen person got.",
+      "time": "Grey bar: how long the question was open. Line: the middle time of all answers. Diamond: the fastest right answer. Dot: a chosen person (filled = right, ring = wrong).",
+      "right": "Grey: how many answered the question right. Below: a row for each chosen person (filled = right, ring = wrong)."
+    },
+    "removePerson": "Remove {name} from the chart",
+    "pickPerson": "Show a person",
+    "addPerson": "Add a person",
+    "swapPerson": "Show instead",
+    "svgSays": "Chart: {kind}. The arrow keys go question by question.",
+    "tipRace": "{points} pts · place {place} · +{gained}",
+    "nobody": "Nobody got points",
+    "tipBest": "Most: {name} · {points} pts",
+    "tipAvg": "On average: {points} pts",
+    "pointsOf": "{points} pts",
+    "tipLimit": "Time for the question: {s} s",
+    "tipOpen": "Open for: {s} s",
+    "noFastest": "Nobody was right",
+    "tipFastest": "Fastest right: {name} · {s} s",
+    "tipMedian": "Middle time: {s} s",
+    "tipShare": "Right: {right} of {of} ({share})",
+    "keyTitle": "What the marks mean",
+    "keySpan": "question open",
+    "keyMedian": "middle time",
+    "keyFastest": "fastest right",
+    "keyRight": "right",
+    "keyWrong": "wrong",
+    "keyBest": "most anyone got",
+    "keyShare": "share right (everyone)",
+    "colBest": "Most",
+    "colAvg": "Average",
+    "colLimit": "Time limit (s)",
+    "colOpen": "Open (s)",
+    "colSlowest": "Slowest (s)"
   }
 }

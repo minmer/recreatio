@@ -17,7 +17,7 @@
  * der Gastgeber wieder aufnimmt; ein neues Gerät, vom Gastgeber mit der Person zusammengeführt — es spielt als sie weiter.
  */
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { useT } from '../../core/i18n';
 import { Loading } from '../../ui/Loading';
@@ -31,6 +31,7 @@ import { Awards, BadgeChip, CountUp, LiveBoard, Move, PointsParts, Podium, Strea
 import { awards, BADGES, standings, type Standing } from './contestStandings';
 import { entrantIdOf, entrantPair, entrantSecret, joinedAs, metaOf, openGrant, postEntrant, rememberJoined, useContestStream } from './contestApi';
 import { serverNow, useServerClock, useTick } from './clock';
+import { StatsPortal } from './ContestPortal';
 import { clockOf, pausedBetween, personOf, phaseOf, raceEnd, type Reveal, type Tally } from './contestModel';
 import './contest.css';
 
@@ -90,7 +91,7 @@ export function ContestPlay({ sessionId, cred: given, initialKeys }: { sessionId
   const [sent, addSent, delivered] = useSent(sessionId);
   const shown = useRef(new Map<number, { perf: number; at: number }>());
   const tries = useRef(new Map<number, { count: number; last: number; flying: boolean }>());
-  const [tab, setTab] = useState<'play' | 'rank'>('play');
+  const [tab, setTab] = useState<'play' | 'rank' | 'stats'>('play');
   /* Die Person dieses Geräts — nach einer Zusammenführung die, für die es weiterspielt. */
   const person = me === null ? null : personOf(s, me);
 
@@ -182,6 +183,9 @@ export function ContestPlay({ sessionId, cred: given, initialKeys }: { sessionId
   const turn = live ? (q === null ? -1 : q.index) : (s.race === null ? -1 : 0);
   useEffect(() => { if (turn >= 0) setTab('play'); }, [turn]);
   const rows = useMemo(() => standings(s), [s]);
+  /* 2026-12-04 — die Statistik am Ende: die ganze Karte jeder Frage (aus dem Aufdecken), die eigenen Antworten (was dieses Gerät schickte). */
+  const cardOf = useCallback((_key: string | null, index: number): Card | undefined => s.reveals.get(index)?.card ?? s.race?.cards[index], [s]);
+  const ownGiven = useCallback((index: number): unknown => sent.get(index)?.given, [sent]);
 
   if (meta === null) return stream.failing !== null ? <p className="wk-error">{stream.failing}</p> : <Loading label={t('contest.play.opening')} />;
   const theme = s.config?.theme ?? meta.theme;
@@ -215,15 +219,18 @@ export function ContestPlay({ sessionId, cred: given, initialKeys }: { sessionId
       </header>
       {stream.failing !== null && <p className="ct-offline" role="status" data-contest-offline="">{t('contest.play.offline')}</p>}
       {keys.size > 0 && !removed && (
-        <nav className="ct-tabs" role="tablist" aria-label={t('contest.tabs.label')}>
+        <nav className={`ct-tabs${phase === 'finished' ? ' is-three' : ''}`} role="tablist" aria-label={t('contest.tabs.label')}>
           <button type="button" role="tab" aria-selected={tab === 'play'} className={tab === 'play' ? 'is-on' : ''} onClick={() => setTab('play')} data-contest-tab-btn="play">{t('contest.tabs.play')}</button>
           <button type="button" role="tab" aria-selected={tab === 'rank'} className={tab === 'rank' ? 'is-on' : ''} onClick={() => setTab('rank')} data-contest-tab-btn="rank">
             {t('contest.tabs.rank')}{mine !== null && <span className="ct-tab-note">{t('contest.play.placeShort', { place: mine.place })}</span>}
           </button>
+          {phase === 'finished' && <button type="button" role="tab" aria-selected={tab === 'stats'} className={tab === 'stats' ? 'is-on' : ''} onClick={() => setTab('stats')} data-contest-tab-btn="stats">{t('contest.tabs.stats')}</button>}
         </nav>
       )}
       <div className="ct-device-body">
-        {tab === 'rank' && keys.size > 0 && !removed ? <RankTab rows={rows} mine={mine} me={person} round={lastReveal < 0 ? null : lastReveal} /> : body}
+        {tab === 'rank' && keys.size > 0 && !removed ? <RankTab rows={rows} mine={mine} me={person} round={lastReveal < 0 ? null : lastReveal} />
+          : tab === 'stats' && phase === 'finished' && keys.size > 0 && !removed ? <div className="cg-ct-sheet" data-contest-device-stats=""><StatsPortal state={s} cardOf={cardOf} view="device" me={person} own={ownGiven} /></div>
+            : body}
       </div>
       {failed !== null && !removed && <p className="ct-error" role="alert">{failed}</p>}
     </div>
@@ -247,6 +254,7 @@ export function ContestPlay({ sessionId, cred: given, initialKeys }: { sessionId
         <Podium rows={rows} me={person} />
         <Awards list={awards(rows)} me={person} />
         {mine !== null && mine.badges.length > 0 && <div className="ct-badges">{mine.badges.map((b) => <BadgeChip key={b} id={b} />)}</div>}
+        <button type="button" className="ct-send" onClick={() => setTab('stats')} data-contest-open-stats=""><Icon name="flow" /> {t('contest.play.seeStats')}</button>
       </div>, 'final');
   }
   if (phase === 'lobby') {

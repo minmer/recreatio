@@ -193,5 +193,19 @@
       "other": "{count} weitergeleitete Nachrichten — jede geht als eigene SMS, in dieser Reihenfolge, nach dem Text im Feld:"
     },
     "forwardDrop": "Nachricht {n} nicht weiterleiten"
+  },
+  "links": {
+    "sms": "SMS schreiben",
+    "call": "Anrufen",
+    "copy": "Nummer kopieren",
+    "copied": "Nummer kopiert.",
+    "addContact": "Zu Kontakten hinzufügen",
+    "menu": "Nummer {number}"
+  },
+  "viewer": {
+    "open": "Foto im Vollbild öffnen",
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern",
+    "fit": "An den Bildschirm anpassen"
   }
 }

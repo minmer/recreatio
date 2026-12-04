@@ -86,7 +86,11 @@
     "orderRandom": "losowo",
     "orderMixed": "na przemian z wież",
     "perTower": "Pytań z wieży",
-    "perTowerAll": "wszystkie",
+    "pick": "Które pytania",
+    "pickAll": "wszystkie z wybranych wież",
+    "pickEach": "po kilka z każdej wieży",
+    "pickTotal": "kilka losowo ze wszystkich wież",
+    "totalCount": "Liczba pytań",
     "create": "Utwórz zawody",
     "creating": "Tworzenie…",
     "back": "← Ustawienia",
@@ -239,7 +243,9 @@
     "joinedShort": "dołączyło",
     "fastest": "Najszybciej: {name} · {s} s",
     "getReady": "Za chwilę",
-    "rejoin": "Dołącz lub wróć do gry"
+    "rejoin": "Dołącz lub wróć do gry",
+    "showStats": "Statystyki",
+    "showPodium": "Podium"
   },
   "play": {
     "opening": "Otwieranie zawodów…",
@@ -282,7 +288,8 @@
     "removedTitle": "Usunięto Cię",
     "removedSays": "Gospodarz usunął Cię z tych zawodów.",
     "removedBack": "Jeśli to pomyłka, powiedz gospodarzowi — gdy przyjmie Cię z powrotem, ta strona sama pójdzie dalej.",
-    "noOwn": "Nie odpowiedziałeś(-aś) na to pytanie."
+    "noOwn": "Nie odpowiedziałeś(-aś) na to pytanie.",
+    "seeStats": "Zobacz statystyki"
   },
   "now": {
     "waiting": "Jeszcze myśli",
@@ -331,7 +338,8 @@
   "tabs": {
     "label": "Gra i ranking",
     "play": "Gra",
-    "rank": "Ranking"
+    "rank": "Ranking",
+    "stats": "Statystyki"
   },
   "round": {
     "right": "Dobrze!",
@@ -463,13 +471,58 @@
     "notThere": "jeszcze nie było",
     "noAnswer": "bez odpowiedzi",
     "pausedFor": "pauza {s} s",
-    "timelineTitle": "Przez całą sesję",
-    "timelineMode": "Pokaż",
     "byPoints": "Punkty",
     "byPlace": "Miejsce",
-    "highlightWho": "Wyróżnij",
-    "timelineSays": "Punkty i miejsca po każdym pytaniu; wyróżniona osoba: {name}. Strzałki przechodzą pytanie po pytaniu.",
-    "tip": "Po pytaniu {n}: {name} — {points} pkt, miejsce {place}",
-    "asTable": "Jako tabela"
+    "asTable": "Jako tabela",
+    "youTitle": "Ty",
+    "youPlace": "Twoje miejsce",
+    "placeOf": "{place} z {of}",
+    "youAvg": "Twój średni czas (dobrze)",
+    "yourAnswers": "Twoje odpowiedzi",
+    "colShareAll": "Dobrze (wszyscy)"
+  },
+  "charts": {
+    "title": "Wykresy",
+    "kind": {
+      "race": "Przebieg",
+      "points": "Punkty za pytanie",
+      "time": "Czas",
+      "right": "Dobre odpowiedzi"
+    },
+    "says": {
+      "race": "Punkty po każdym pytaniu. Wszyscy to cienkie szare linie, wybrane osoby są w kolorze.",
+      "points": "Szare: najwięcej, ile ktoś dostał za pytanie. W kolorze: ile dostała każda wybrana osoba.",
+      "time": "Szary słupek: jak długo pytanie było otwarte. Kreska: środkowy czas wszystkich odpowiedzi. Romb: najszybsza dobra odpowiedź. Kropka: wybrana osoba (pełna = dobrze, kółko = źle).",
+      "right": "Szare: ilu odpowiedziało dobrze. Pod spodem rząd dla każdej wybranej osoby (pełna = dobrze, kółko = źle)."
+    },
+    "removePerson": "Usuń {name} z wykresu",
+    "pickPerson": "Pokaż osobę",
+    "addPerson": "Dodaj osobę",
+    "swapPerson": "Pokaż zamiast",
+    "svgSays": "Wykres: {kind}. Strzałki przechodzą pytanie po pytaniu.",
+    "tipRace": "{points} pkt · miejsce {place} · +{gained}",
+    "nobody": "Nikt nie dostał punktów",
+    "tipBest": "Najwięcej: {name} · {points} pkt",
+    "tipAvg": "Średnio: {points} pkt",
+    "pointsOf": "{points} pkt",
+    "tipLimit": "Czas na pytanie: {s} s",
+    "tipOpen": "Otwarte przez: {s} s",
+    "noFastest": "Nikt nie odpowiedział dobrze",
+    "tipFastest": "Najszybciej dobrze: {name} · {s} s",
+    "tipMedian": "Środkowy czas: {s} s",
+    "tipShare": "Dobrze: {right} z {of} ({share})",
+    "keyTitle": "Co znaczą znaki",
+    "keySpan": "pytanie otwarte",
+    "keyMedian": "środkowy czas",
+    "keyFastest": "najszybciej dobrze",
+    "keyRight": "dobrze",
+    "keyWrong": "źle",
+    "keyBest": "najwięcej, ile ktoś dostał",
+    "keyShare": "odsetek dobrych (wszyscy)",
+    "colBest": "Najwięcej",
+    "colAvg": "Średnio",
+    "colLimit": "Limit czasu (s)",
+    "colOpen": "Otwarte (s)",
+    "colSlowest": "Najwolniej (s)"
   }
 }
