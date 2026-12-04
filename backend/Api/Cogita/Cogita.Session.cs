@@ -124,6 +124,8 @@ public static partial class Cogita
         /* Den Code sieht, wer ihn weitergibt; das Geheimnis kennt der Dienst nicht. */
         joinCode = host ? s.JoinCode : null,
         joinable = s.JoinHash is not null || s.JoinCode is not null,
+        /* 2026-12-04 — der Hash (nicht das Geheimnis) für den Gastgeber: jedes seiner Geräte erkennt daran, ob es das Geheimnis aus dem Sitzungsschlüssel ableiten kann. */
+        joinHash = host && s.JoinHash is not null ? Base64Url.Encode(s.JoinHash) : null,
         endsAt = s.EndsAt,
         createdAt = s.CreatedAt,
         updatedAt = s.UpdatedAt,

@@ -28,7 +28,7 @@ import { Icon } from '../../ui/icons';
 import { Loading } from '../../ui/Loading';
 import type { Card } from '../cardBasics';
 import { checkCard } from '../cards';
-import { deleteSession, loadSessions, openTitle, secretOf, sessionKeyOf, setSessionState, type Credentials, type SessionRow } from '../live';
+import { deleteSession, joinSecretFor, loadSessions, openTitle, sessionKeyOf, setSessionState, type Credentials, type SessionRow } from '../live';
 import { describeRules } from '../rules';
 import { useBusy, useCtx } from '../ui';
 import { ContestPlay } from './ContestPlay';
@@ -156,7 +156,9 @@ function useHost(session: SessionRow, cards: readonly Card[] | null, role: 'pane
     await postHost(session.sessionId, key, keyEpoch, [{ kind, plain }]);
     stream.poke();
   };
-  const secret = secretOf(session.sessionId);
+  /* 2026-12-04 — das Geheimnis kommt aus dem Sitzungsschlüssel: QR und Link auch auf jedem anderen Gerät der Verwaltung. */
+  const [secret, setSecret] = useState<string | null>(null);
+  useEffect(() => { if (key === undefined) return; let alive = true; void joinSecretFor(session, key).then((v) => { if (alive) setSecret(v); }, () => undefined); return () => { alive = false; }; }, [session, key]);
   const link = secret !== null && key !== undefined ? contestLink(session.sessionId, secret, key, keyEpoch) : null;
   return { keys, stream, deck, cardOf, decider, command, host, link, tab };
 }
