@@ -18,7 +18,7 @@
  */
 
 import type { Points } from '../rules';
-import { activeEntrants, effectiveReaction, type ContestState, type Reveal, type Score } from './contestModel';
+import { activeEntrants, effectiveReaction, foldScores, pausedBetween, type ContestState, type Reveal, type Score } from './contestModel';
 
 export const BADGES = ['first', 'streak3', 'streak5', 'streak10', 'flawless', 'lightning', 'climber'] as const;
 export type BadgeId = (typeof BADGES)[number];
@@ -152,7 +152,8 @@ export function standings(s: ContestState): Standing[] {
   const { runs, fresh, prev, lost } = live ? replayLive(reveals) : { runs: replayRace(s), fresh: new Map<string, BadgeId[]>(), prev: null, lost: new Map<string, number>() };
   const people = activeEntrants(s);
   const gone = new Set([...s.entrants.values()].filter((e) => e.kicked).map((e) => e.id));
-  const scored = s.scores.filter((x) => !gone.has(x.participant));
+  /* 2026-12-04 — die Punkte eines zusammengeführten Geräts zählen für seine Person. */
+  const scored = foldScores(s, s.scores).filter((x) => !gone.has(x.participant));
   const known = new Set(scored.map((x) => x.participant));
   const rows: Score[] = [...scored, ...people.filter((p) => !known.has(p.id)).map((p): Score => ({ participant: p.id, name: p.name, team: p.team, total: 0, correct: 0, answered: 0, last: null }))];
   const places = placesOf(rows);
@@ -163,7 +164,7 @@ export function standings(s: ContestState): Standing[] {
   const answeredNow = q === null ? undefined : s.answered.get(q.index);
   /* Offen: die Leinwand allein sieht die Antworten — die/der Erste nach der Reaktionszeit (so zählen auch die Punkte). */
   const openFirst = q === null || reveal !== undefined ? null : [...(s.answers.get(q.index)?.values() ?? [])].filter((a) => !gone.has(a.participant)).reduce<{ p: string; ms: number } | null>((best, a) => {
-    const ms = effectiveReaction(a, q.startsAt, a.at);
+    const ms = effectiveReaction(a, q.startsAt, a.at, pausedBetween(s.pauses, q.startsAt, a.at));
     return best === null || ms < best.ms ? { p: a.participant, ms } : best;
   }, null)?.p ?? null;
   const revealFirst = reveal === undefined ? null : firstCorrect(reveal);

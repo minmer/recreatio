@@ -9,6 +9,8 @@
  *      weiter nach dem Aufdecken, Befehle des Pults; das Rennen;
  *   6. (2026-12-03) der Stand je Person: Plätze mit Gleichstand, ▲/▼, Serien, wer zuerst, Abzeichen, Auszeichnungen; die Folge
  *      der Antwortfelder überall gleich; das Thema.
+ *   7. (2026-12-04) Pause (Uhren stehen, Zeiten ohne Pause), Entfernen und Wiederaufnehmen, Zusammenführen (und Lösen), Summen
+ *      je Person; wie viele was antworteten (je Möglichkeit, Paar, Stelle, Lücke); die Statistik aus den Rohzeilen.
  *
  *   node scripts/app-contest-check.mjs
  */
@@ -23,7 +25,7 @@ import { useLocale } from './i18n-node.mjs';
 await useLocale('pl');
 const workspace = await mkdtemp(join(tmpdir(), 'app-contest-'));
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
-await writeFile(join(workspace, 'entry.ts'), `export * from '${app}cogita/contest/contestModel';\nexport * from '${app}cogita/contest/contestStandings';\nexport { DEFAULT_RULES, PRESETS, readRules } from '${app}cogita/rules';\n`);
+await writeFile(join(workspace, 'entry.ts'), `export * from '${app}cogita/contest/contestModel';\nexport * from '${app}cogita/contest/contestStandings';\nexport * from '${app}cogita/contest/contestShares';\nexport * from '${app}cogita/contest/contestStats';\nexport { DEFAULT_RULES, PRESETS, readRules } from '${app}cogita/rules';\n`);
 await build({ entryPoints: [join(workspace, 'entry.ts')], bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', jsx: 'automatic', loader: { '.css': 'empty' } });
 const M = await import(pathToFileURL(join(workspace, 'entry.js')).href);
 
@@ -328,6 +330,131 @@ try {
     assert.equal(M.readConfig(config(rules())).theme, 'studio');
     assert.equal(M.readTheme('cyber'), 'studio');
     assert.deepEqual([...M.CONTEST_THEMES], ['studio', 'slate', 'arcade', 'neon']);
+  });
+
+  /* 7 ---------------------------------------------------------------------------------------------------------------- */
+  check('pause: overlaps summed, an open pause runs to now; clocks stand, reactions leave the pause out; nothing happens by itself', () => {
+    assert.equal(M.pausedBetween([{ from: 100, to: 200 }, { from: 300, to: null }], 150, 400), 150);
+    assert.equal(M.pausedBetween([{ from: 100, to: 200 }], 300, 400), 0);
+    seq = 0;
+    const r = rules({ firstAnswerAction: 'none', allAnsweredAction: 'reveal', roundTimer: { enabled: true, seconds: 10, onExpire: 'reveal' } });
+    const evs = [ev('config', 0, null, config(r)), join_('ea', 1, 'Ala'), join_('eb', 2, 'Bob'),
+      ev('question', 3, null, { index: 0, total: 2, card: card('k0'), startsAt: 10_000, deadline: 20_000 }),
+      ev('pause', 12_000), ev('resume', 17_000)];
+    const s = M.readContest(evs);
+    assert.equal(s.paused, false);
+    assert.deepEqual(s.pauses, [{ from: 12_000, to: 17_000 }]);
+    assert.equal(M.clockOf(s, s.current, 18_000).end, 25_000, 'the round ends 5 s later');
+    /* Abgelaufen wäre sie bei 20 000 (+ Gnade); mit der Pause erst bei 25 000. */
+    assert.equal(M.autoDecision(s, 21_000, 800).kind, 'none');
+    assert.equal(M.autoDecision(s, 25_900, 800).kind, 'reveal');
+    const open = M.readContest([...evs.slice(0, 4), ev('pause', 12_000)]);
+    assert.equal(open.paused, true);
+    assert.equal(M.autoDecision(open, 40_000, 800).kind, 'none', 'paused: no reveal even long after the deadline');
+    /* Ala tippte nach 2 s Bildschirmzeit, die Antwort kam nach der Pause an: die Pause zählt nicht. */
+    assert.equal(M.effectiveReaction({ reaction: 2000, shownAt: 10_000, rtt: 100 }, 10_000, 17_500, 5000), 2350);
+  });
+  check('removed and let back in: kick → removed (also for devices), readmit → active again', () => {
+    seq = 0;
+    const s1 = M.readContest([ev('config', 0, null, config(rules())), join_('ea', 1, 'Ala'), join_('eb', 2, 'Bob'), ev('kick', 3, { participant: 'eb' })]);
+    assert.deepEqual(M.activeEntrants(s1).map((e) => e.id), ['ea']);
+    assert.ok(s1.removed.has('eb'));
+    assert.deepEqual(M.removedEntrants(s1).map((e) => e.id), ['eb']);
+    const s2 = M.readContest([ev('config', 0, null, config(rules())), join_('ea', 1, 'Ala'), join_('eb', 2, 'Bob'), ev('kick', 3, { participant: 'eb' }), ev('readmit', 4, { participant: 'eb' })]);
+    assert.deepEqual(M.activeEntrants(s2).map((e) => e.id), ['ea', 'eb']);
+    assert.equal(s2.removed.size, 0);
+  });
+  check('merge: a new device plays as the person — first answer per question counts, earlier points come along; separate again', () => {
+    seq = 0;
+    const r = rules({ firstAnswerAction: 'none', allAnsweredAction: 'none', scoring: { baseCorrect: 100, firstCorrectBonus: 0, streakBaseBonus: 0 }, speedBonus: { enabled: false, maxPoints: 0, growth: 'linear' } });
+    const evs = [ev('config', 0, null, config(r)), join_('ea', 1, 'Ala'), join_('eb', 2, 'Bob'),
+      ev('question', 3, null, { index: 0, total: 2, card: card('k0'), startsAt: 10_000, deadline: null }),
+      answer('ea', 0, 12_000, 1, 2000, 10_000),
+      join_('ea2', 5, 'Ala (phone)'),
+      answer('ea2', 0, 12_500, 0, 2500, 10_000)];
+    const before = M.readContest(evs);
+    assert.deepEqual(M.activeEntrants(before).map((e) => e.id), ['ea', 'eb', 'ea2']);
+    const { scores } = M.scoreLive(before, before.current, card('k0'), right);
+    const withReveal = [...evs, ev('reveal', 13_000, null, { index: 0, card: card('k0'), upto: seq, at: 13_000, then: 'stay', results: [], scores })];
+    /* Später: der Gastgeber führt das Telefon mit Ala zusammen. */
+    const merged = M.readContest([...withReveal, ev('alias', 14_000, { from: 'ea2', to: 'ea' }),
+      ev('question', 15, null, { index: 1, total: 2, card: card('k1'), startsAt: 20_000, deadline: null }),
+      answer('ea2', 1, 22_000, 1, 2000, 20_000)]);
+    assert.deepEqual(M.activeEntrants(merged).map((e) => e.id), ['ea', 'eb']);
+    assert.equal(M.personOf(merged, 'ea2'), 'ea');
+    assert.equal(merged.answers.get(0).get('ea').device, 'ea', 'the first answer (from the old device) counts');
+    assert.equal(merged.answers.get(1).get('ea').device, 'ea2');
+    assert.ok(merged.answered.get(1).has('ea'));
+    assert.deepEqual(M.liveDevices(merged).map((e) => e.id).sort(), ['ea', 'ea2', 'eb']);
+    const folded = M.foldScores(merged, merged.scores);
+    assert.deepEqual(folded.map((x) => [x.participant, x.total]).sort(), [['ea', 100], ['eb', 0]], 'ea had 100, the phone 0 (wrong) — one row');
+    const next = M.scoreLive(merged, merged.current, card('k1'), right);
+    assert.equal(next.scores.find((x) => x.participant === 'ea').total, 200);
+    const apart = M.readContest([...withReveal, ev('alias', 14_000, { from: 'ea2', to: 'ea' }), ev('alias', 14_500, { from: 'ea2', to: 'ea2' })]);
+    assert.equal(M.personOf(apart, 'ea2'), 'ea2');
+    assert.equal(apart.entrants.get('ea2').mergedInto, null);
+    /* Ein Kreis wird nicht befolgt. */
+    const loop = M.readContest([ev('config', 0, null, config(rules())), join_('x', 1), join_('y', 2), ev('alias', 3, { from: 'x', to: 'y' }), ev('alias', 4, { from: 'y', to: 'x' })]);
+    assert.equal(M.personOf(loop, 'x'), 'x');
+  });
+  check('shares: tally groups equal answers; per option, per right pair, per position of the order, per gap', () => {
+    const tally = M.tallyOf([{ given: [2, 0] }, { given: [0, 2] }, { given: [1] }]);
+    assert.deepEqual(tally, [{ given: [0, 2], count: 2 }, { given: [1], count: 1 }]);
+    assert.equal(M.answeredIn(tally), 3);
+    const many = { ...card('m'), answer: { form: 'many', options: ['a', 'b', 'c'], correct: [0, 2] } };
+    assert.deepEqual(M.optionCounts(many, tally), [2, 1, 2]);
+    const tf = { ...card('t'), answer: { form: 'truefalse', value: false } };
+    assert.deepEqual(M.optionCounts(tf, M.tallyOf([{ given: true }, { given: false }, { given: false }])), [1, 2]);
+    assert.ok(M.rightOption(tf, 1) && !M.rightOption(tf, 0));
+    const match = { ...card('p'), answer: { form: 'match', left: ['A', 'B'], right: ['1', '2'], pairs: [[0, 0], [1, 1]] } };
+    assert.deepEqual(M.pairCounts(match, M.tallyOf([{ given: [[0, 0], [1, 1]] }, { given: [[1, 1], [0, 0]] }, { given: [[0, 1], [1, 0]] }])), [2, 2]);
+    const order = { ...card('o'), answer: { form: 'order', items: ['x', 'y', 'z'], shown: ['z', 'x', 'y'] } };
+    assert.deepEqual(M.orderCounts(order, M.tallyOf([{ given: ['x', 'y', 'z'] }, { given: ['x', 'z', 'y'] }])), [2, 1, 1]);
+    assert.deepEqual(M.gapCounts(2, M.tallyOf([{ given: ['a', 'b'] }, { given: ['a', 'x'] }]), (g) => [g[0] === 'a', g[1] === 'b']), [2, 1]);
+    assert.equal(M.shareOf(1, 0), 0);
+    assert.deepEqual(M.stableMix(card('s'), ['p', 'q', 'r'], 'b'), M.stableMix(card('s'), ['p', 'q', 'r'], 'b'));
+  });
+  check('statistics from raw rows: present or not, the time that counts (without pauses), late, streaks, firsts, a merged person once', () => {
+    seq = 0;
+    const r = rules({ firstAnswerAction: 'none', allAnsweredAction: 'none', roundTimer: { enabled: true, seconds: 10, onExpire: 'reveal' }, scoring: { baseCorrect: 100, firstCorrectBonus: 0, streakBaseBonus: 0 }, speedBonus: { enabled: false, maxPoints: 0, growth: 'linear' } });
+    const cards = [card('k0', 1), card('k1', 2), card('k2', 0)];
+    const evs = [ev('config', 0, null, config(r)), join_('ea', 1, 'Ala'), join_('eb', 2, 'Bob')];
+    const reveal = (index) => { const s = M.readContest(evs); const { results, scores } = M.scoreLive(s, s.current, cards[index], right); evs.push(ev('reveal', s.current.startsAt + 11_000, null, { index, card: cards[index], upto: seq, at: s.current.startsAt + 11_000, then: 'stay', results, scores })); };
+    evs.push(ev('question', 3, null, { index: 0, total: 3, card: cards[0], startsAt: 10_000, deadline: 20_000 }), answer('ea', 0, 12_100, 1, 2000, 10_000), answer('eb', 0, 13_100, 0, 3000, 10_000));
+    reveal(0);
+    /* Cyd kommt erst jetzt: Frage 0 war vor ihm. */
+    evs.push(join_('ec', 10, 'Cyd'));
+    evs.push(ev('question', 11, null, { index: 1, total: 3, card: cards[1], startsAt: 30_000, deadline: 40_000 }), ev('pause', 31_000), ev('resume', 36_000),
+      answer('ea', 1, 36_600, 2, 1500, 30_000), answer('ec', 1, 37_500, 2, 2500, 30_000));
+    reveal(1);
+    evs.push(ev('question', 20, null, { index: 2, total: 3, card: cards[2], startsAt: 50_000, deadline: 60_000 }), answer('ea', 2, 51_000, 0, 900, 50_000), answer('eb', 2, 75_000, 0, 24_000, 50_000));
+    reveal(2);
+    const s = M.readContest(evs);
+    const byKey = new Map(cards.map((c) => [c.key, c]));
+    const rows = M.rawRows(s, right, (k, i) => byKey.get(k) ?? cards[i]);
+    assert.equal(rows.length, 9, '3 questions × 3 people');
+    const row = (p, q) => rows.find((x) => x.person === p && x.question === q);
+    assert.equal(row('ec', 0).present, false);
+    assert.equal(row('ec', 1).present, true);
+    assert.equal(row('ea', 1).paused, 5000);
+    assert.equal(row('ea', 1).reaction, 1500, 'the device time; the pause is not counted against Ala');
+    assert.equal(row('eb', 2).late, true);
+    assert.equal(row('eb', 1).device, null);
+    assert.equal(row('ea', 0).points, 100);
+    const st = M.sessionStats(s, rows);
+    const ala = st.people.find((p) => p.person === 'ea');
+    assert.equal(ala.correct, 3);
+    assert.equal(ala.bestStreak, 3);
+    assert.equal(ala.firsts, 3 - (row('ec', 1).reaction < row('ea', 1).reaction ? 1 : 0));
+    assert.equal(st.people[0].person, 'ea');
+    assert.equal(st.people.find((p) => p.person === 'ec').missed, 1, 'Cyd: question 2 missed, question 0 not there');
+    assert.equal(st.highlights.streak.person, 'ea');
+    assert.equal(st.questions.length, 3);
+    assert.equal(st.timeline.get('ea').length, 3);
+    assert.equal(st.timeline.get('ea')[2].total, 300);
+    const csv = M.rawCsv(rows, ['q', 'card', 'form', 'name', 'person', 'device', 'present', 'startsAt', 'deadline', 'shownAt', 'answeredAt', 'dev', 'rtt', 'paused', 'reaction', 'answer', 'json', 'c', 'ok', 'late', 'pts'], () => 'x;y');
+    assert.equal(csv.split('\n').length, 10);
+    assert.ok(csv.includes('"x;y"'), 'a value with a separator is quoted');
   });
 } finally {
   await rm(workspace, { recursive: true, force: true });

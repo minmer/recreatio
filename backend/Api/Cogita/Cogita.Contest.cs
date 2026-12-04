@@ -13,7 +13,7 @@ namespace Api;
 ///   anlegen        wer den Bereich LIEST (nicht nur, wer schreibt), mit der eigenen Rolle als Gastgeber; höchstens 5 offene je Rolle
 ///   wer mitmacht   jedes Gerät hat ein Geheimnis (Kopf X-Cogita-Entrant); die Kennung ist sein Abdruck — niemand antwortet
 ///                  unter fremdem Namen, und der Dienst zählt, ohne den versiegelten Strom zu lesen: höchstens 30 (Tabelle
-///                  cogita_contest_entrant); ein Entfernter (`kick` des Gastgebers) kommt nicht wieder
+///                  cogita_contest_entrant); ein Entfernter (`kick` des Gastgebers) kommt nur zurück, wenn der Gastgeber ihn wieder aufnimmt (`readmit`)
 ///   die Uhr        GET /cogita/clock — nur die Zeit des Dienstes, ohne Datenbank: die Geräte gleichen ihre Uhr daran ab
 ///                  (mehrere Proben, die mit der kürzesten Laufzeit zählt); entschieden wird auf der Leinwand
 ///                  (frontend/src/app/cogita/contest/)

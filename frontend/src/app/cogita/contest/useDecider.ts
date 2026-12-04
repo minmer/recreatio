@@ -18,7 +18,7 @@ import { setSessionState, stripCard } from '../live';
 import { grantKey, postHost } from './contestApi';
 import { serverNow } from './clock';
 import {
-  activeEntrants, autoDecision, commandDecision, leadTime, rank, revealGrace, rttsOf, scoreLive, scoreRace,
+  activeEntrants, autoDecision, commandDecision, leadTime, liveDevices, raceEnd, rank, revealGrace, rttsOf, scoreLive, scoreRace, tallyOf,
   type ContestState, type Decision
 } from './contestModel';
 
@@ -115,12 +115,14 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
       if (q === null || q.index !== d.index) return;
       if (card === undefined) throw new Error(`card missing: ${q.key ?? q.index}`); // i18n-ignore
       const { results, scores } = scoreLive(state, q, card, check);
-      await send([{ kind: 'reveal', body: { index: q.index, card, upto: state.lastSeq, at: now, then: d.then, results, scores } }]);
+      const counted = new Set(activeEntrants(state).map((e) => e.id));
+      const tally = tallyOf([...(state.answers.get(q.index)?.values() ?? [])].filter((a) => counted.has(a.participant)));
+      await send([{ kind: 'reveal', body: { index: q.index, card, upto: state.lastSeq, at: now, then: d.then, results, scores, tally } }]);
       return;
     }
     if (d.kind === 'final') {
       const raceCards = state.race === null ? [] : state.race.keys.map((k, i) => byKey.get(k) ?? deck[i]!);
-      const scores = config.mode === 'race' && state.race !== null ? scoreRace(state, raceCards, check, state.race.endsAt).scores : rank(state.scores);
+      const scores = config.mode === 'race' && state.race !== null ? scoreRace(state, raceCards, check, raceEnd(state, now) ?? state.race.endsAt).scores : rank(state.scores);
       await send([{ kind: 'scores', body: { final: true, scores } }]);
       await setSessionState(sessionId, 'finished').catch(() => undefined);
     }
@@ -170,7 +172,8 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
     const now = serverNow();
 
     /* 1. Wer mit dem Code kam, bekommt den Schlüssel. */
-    const waiting = activeEntrants(state).filter((e) => !e.hasKey && e.publicKey !== '' && !state.granted.has(e.id) && !done.current.has(`grant:${e.id}`));
+    /* 2026-12-04 — jedes mitspielende Gerät, auch ein zusammengeführtes (es spielt für eine andere Person weiter). */
+    const waiting = liveDevices(state).filter((e) => !e.hasKey && e.publicKey !== '' && !state.granted.has(e.id) && !done.current.has(`grant:${e.id}`));
     if (waiting.length > 0) {
       void once(`grants:${waiting.map((e) => e.id).join(',')}`, async () => {
         const list = [];
@@ -204,7 +207,7 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
     } else if (state.race !== null) {
       /* Im Rennen: jede Antwort gleich gewertet (sichtbar für die Person), die Summen alle 2 s, das Ende. */
       const raceCards = state.race.keys.map((k, i) => byKey.get(k) ?? deck[i]!);
-      const { marks, scores } = scoreRace(state, raceCards, check, state.race.endsAt);
+      const { marks, scores } = scoreRace(state, raceCards, check, raceEnd(state, now) ?? state.race.endsAt);
       const posted = new Set(state.marks.map((m) => `${m.participant}:${m.index}`));
       const fresh = marks.filter((m) => !posted.has(`${m.participant}:${m.index}`) && !done.current.has(`mark:${m.participant}:${m.index}`)).slice(0, 120);
       if (fresh.length > 0) {
@@ -213,7 +216,7 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
       }
       const people = activeEntrants(state);
       const allDone = people.length > 0 && raceCards.length > 0 && people.every((p) => raceCards.every((_, i) => state.answered.get(i)?.has(p.id) ?? false));
-      if (now >= state.race.endsAt + revealGrace(rttsOf(state)) || allDone) { void once('final', () => execute({ kind: 'final' })); return; }
+      if (!state.paused && (now >= (raceEnd(state, now) ?? state.race.endsAt) + revealGrace(rttsOf(state)) || allDone)) { void once('final', () => execute({ kind: 'final' })); return; }
       if (now - lastScores.current > 2000 && JSON.stringify(scores.map((s) => [s.participant, s.total])) !== JSON.stringify(state.scores.map((s) => [s.participant, s.total]))) {
         lastScores.current = now;
         void once(`scores:${state.lastSeq}`, () => send([{ kind: 'scores', body: { final: false, scores } }]));

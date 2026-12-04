@@ -183,10 +183,11 @@ export const TOO_EARLY = 300;
  * eines späten Erscheinens und der Laufzeit, zusammen höchstens 2 s (beides meldet das Gerät selbst). So schadet ein langsames
  * Netz kaum, und wer eine zu kleine Zahl schickt, gewinnt höchstens 2 s. Kam die Antwort vor dem Erscheinen an: unendlich.
  */
-export function effectiveReaction(a: Timing, startsAt: number, receivedAt: number): number {
+export function effectiveReaction(a: Timing, startsAt: number, receivedAt: number, paused = 0): number {
   if (receivedAt < startsAt - TOO_EARLY) return Number.MAX_SAFE_INTEGER;
   const allowance = Math.min(MAX_ALLOWANCE, clamp(a.shownAt - startsAt, 0, 5000) + clamp(a.rtt, 150, 2500));
-  const floor = receivedAt - startsAt - allowance;
+  /* 2026-12-04 — eine Pause zählt nie mit (`paused`: wie lange zwischen Erscheinen und Annahme pausiert wurde). */
+  const floor = receivedAt - startsAt - allowance - Math.max(0, paused);
   return Math.max(0, Math.round(Math.max(clamp(a.reaction, 0, 3_600_000), floor)));
 }
 
@@ -215,7 +216,15 @@ export interface Entrant {
   readonly seq: number;
   readonly rtt: number | null;
   readonly kicked: boolean;
+  /**
+   * 2026-12-04 — ZUSAMMENGEFÜHRT: dieses Gerät gehört zu einer anderen Person der Zawody (`alias` des Gastgebers: jemand ging auf
+   * einem neuen Gerät weiter). Seine Antworten zählen für sie; selbst steht es in keiner Liste. `null`: eigenständig.
+   */
+  readonly mergedInto: string | null;
 }
+
+/** 2026-12-04 — eine Pause (Dienstzeit, ms); `to: null` — sie dauert noch. */
+export interface Pause { readonly from: number; readonly to: number | null }
 
 export interface Question {
   readonly index: number;
@@ -227,10 +236,15 @@ export interface Question {
   readonly startsAt: number;
   /** Ende der Rundenuhr (Dienstzeit) — `null`: keine. */
   readonly deadline: number | null;
+  /** 2026-12-04 — die Stelle im Strom (wer danach beitrat, war bei dieser Frage noch nicht dabei). */
+  readonly seq: number;
 }
 
 export interface AnswerIn extends Timing {
+  /** Die Person (nach Zusammenführung, `Entrant.mergedInto`). */
   readonly participant: string;
+  /** 2026-12-04 — das Gerät, das sie schickte (bei einer zusammengeführten Person: vielleicht ein anderes). */
+  readonly device: string;
   readonly index: number;
   readonly given: unknown;
   readonly seq: number;
@@ -267,7 +281,38 @@ export interface Reveal {
   readonly then: 'next' | 'stay';
   readonly results: readonly Result[];
   readonly scores: readonly Score[];
+  /**
+   * 2026-12-04 — WAS GEANTWORTET WURDE, GEZÄHLT (die erste Antwort jeder Mitzählenden, gleiche zusammen): damit auch die Geräte
+   * zeigen können, wie viele was wählten — ohne die Antworten der anderen zu sehen (sie sind an den Gastgeber versiegelt).
+   */
+  readonly tally: Tally;
 }
+
+/** 2026-12-04 — gegebene Antworten, gezählt (gleich als JSON), die häufigste zuerst. */
+export type Tally = readonly { readonly given: unknown; readonly count: number }[];
+
+/** Eine Antwort so, dass gleiche gleich aussehen (mehrere Wahl: sortiert; Paare: nach der linken Seite). */
+const normalGiven = (given: unknown): unknown => {
+  if (!Array.isArray(given) || given.length === 0) return given;
+  if (given.every((x) => typeof x === 'number')) return [...given].sort((a, b) => a - b);
+  if (given.every((x) => Array.isArray(x) && x.length === 2)) return given.map((x) => [x[0], x[1]]).sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'en', { numeric: true }));
+  return given;
+};
+
+/** 2026-12-04 — die Antworten zählen (höchstens `limit` verschiedene, die häufigsten). */
+export function tallyOf(answers: Iterable<{ readonly given: unknown }>, limit = 40): Tally {
+  const counts = new Map<string, { given: unknown; count: number }>();
+  for (const a of answers) {
+    const given = normalGiven(a.given);
+    /* Getippte Antworten zählen zusammen, wie sie gemeint sind: ohne Leerraum am Rand, gross oder klein gleich. */
+    const key = typeof given === 'string' ? JSON.stringify(given.trim().toLocaleLowerCase()) : JSON.stringify(given ?? null);
+    const had = counts.get(key);
+    if (had === undefined) counts.set(key, { given, count: 1 }); else had.count += 1;
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, limit);
+}
+
+const readTally = (raw: unknown): Tally => (Array.isArray(raw) ? raw.filter(isObject).map((x) => ({ given: x.given, count: num(x.count, 0) })).filter((x) => x.count > 0) : []);
 
 /** Im Rennen: alle Fragen auf einmal (ohne Antworten), in Teilen. */
 export interface RacePart {
@@ -315,9 +360,35 @@ export interface ContestState {
   readonly final: boolean;
   readonly cmds: readonly (Command & { readonly seq: number })[];
   readonly lastSeq: number;
+  /** 2026-12-04 — die Pausen des Gastgebers, in Folge; die letzte offen, solange pausiert wird. */
+  readonly pauses: readonly Pause[];
+  readonly paused: boolean;
+  /** 2026-12-04 — der QR zum (Wieder-)Beitreten steht auf der Leinwand (der Gastgeber schaltet ihn). */
+  readonly qr: boolean;
+  /** 2026-12-04 — zusammengeführte Geräte: Gerät → Person (auch ein Gerät sieht das: `alias` ist ein offenes Ereignis). */
+  readonly aliases: ReadonlyMap<string, string>;
+  /** 2026-12-04 — wer jetzt entfernt ist (aus `kick`/`readmit`; auch ein Gerät sieht es, ohne die Beitritte zu kennen). */
+  readonly removed: ReadonlySet<string>;
 }
 
+/** Die Person eines Geräts (nach Zusammenführung). */
+export const personOf = (s: ContestState, device: string): string => s.aliases.get(device) ?? device;
+
 const CMDS: ReadonlySet<string> = new Set(['start', 'reveal', 'next', 'end']);
+
+/**
+ * 2026-12-04 — WIE LANGE ZWISCHEN `a` UND `b` PAUSIERT WURDE (ms, Dienstzeit): jede Pause, soweit sie in [a, b] liegt; eine offene
+ * reicht bis `b`. Damit verlängert eine Pause die laufende Runde und zählt nie in eine Reaktionszeit.
+ */
+export function pausedBetween(pauses: readonly Pause[], a: number, b: number): number {
+  let sum = 0;
+  for (const p of pauses) {
+    const from = Math.max(a, p.from);
+    const to = Math.min(b, p.to ?? b);
+    if (to > from) sum += to - from;
+  }
+  return sum;
+}
 
 function readCard(raw: unknown): Card | null {
   return isObject(raw) && isObject(raw.answer) && Array.isArray(raw.prompt) ? (raw as unknown as Card) : null;
@@ -348,8 +419,33 @@ export function readContest(events: readonly Ev[]): ContestState {
   let final = false;
   const cmds: (Command & { seq: number })[] = [];
   let lastSeq = 0;
+  const pauses: Pause[] = [];
+  let qr = false;
+  const removed = new Set<string>();
+  const ordered = [...events].sort((a, b) => a.seq - b.seq);
+  /*
+   * 2026-12-04 — ZUSAMMENFÜHRUNGEN zuerst (der Gastgeber: „das neue Gerät ist Ania"): sie gelten für den ganzen Strom, auch für
+   * Antworten, die das neue Gerät schon vorher schickte. Ketten (a → b → c) enden bei der letzten; ein Kreis wird nicht befolgt.
+   */
+  const alias = new Map<string, string>();
+  for (const e of ordered) {
+    const p = isObject(e.plain) ? e.plain : null;
+    /* `to` gleich `from`: die Zusammenführung wird gelöst (das Gerät steht wieder für sich). */
+    if (e.kind === 'alias' && p !== null && typeof p.from === 'string' && typeof p.to === 'string') { if (p.from === p.to) alias.delete(p.from); else alias.set(p.from, p.to); }
+  }
+  const person = (id: string): string => {
+    const seen = new Set<string>([id]);
+    let at = id;
+    while (alias.has(at)) {
+      const next = alias.get(at)!;
+      if (seen.has(next)) return id;
+      seen.add(next);
+      at = next;
+    }
+    return at;
+  };
 
-  for (const e of [...events].sort((a, b) => a.seq - b.seq)) {
+  for (const e of ordered) {
     lastSeq = Math.max(lastSeq, e.seq);
     const p = isObject(e.plain) ? e.plain : null;
     const b = isObject(e.body) ? e.body : null;
@@ -362,33 +458,45 @@ export function readContest(events: readonly Ev[]): ContestState {
         const had = entrants.get(p.participant);
         const name = b !== null && typeof b.name === 'string' ? b.name.trim().slice(0, 60) : had?.name ?? '';
         const team = b !== null && typeof b.team === 'string' && b.team.trim() !== '' ? b.team.trim().slice(0, 40) : had?.team ?? null;
+        const into = person(p.participant);
         entrants.set(p.participant, {
           id: p.participant, name, team, publicKey: str(p.publicKey, had?.publicKey ?? ''), hasKey: p.hasKey === true || (had?.hasKey ?? false),
-          seq: had?.seq ?? e.seq, rtt: typeof p.rtt === 'number' ? p.rtt : had?.rtt ?? null, kicked: had?.kicked ?? false
+          seq: had?.seq ?? e.seq, rtt: typeof p.rtt === 'number' ? p.rtt : had?.rtt ?? null, kicked: had?.kicked ?? false,
+          mergedInto: into === p.participant ? null : into
         });
         break;
       }
-      case 'kick': if (p !== null && typeof p.participant === 'string') { const had = entrants.get(p.participant); if (had !== undefined) entrants.set(had.id, { ...had, kicked: true }); } break;
+      case 'kick': if (p !== null && typeof p.participant === 'string') removed.add(p.participant);
+        if (p !== null && typeof p.participant === 'string') { const had = entrants.get(p.participant); if (had !== undefined) entrants.set(had.id, { ...had, kicked: true }); } break;
+      /* 2026-12-04 — wieder aufgenommen (der Dienst nimmt ihre Antworten wieder an). */
+      case 'readmit': if (p !== null && typeof p.participant === 'string') removed.delete(p.participant);
+        if (p !== null && typeof p.participant === 'string') { const had = entrants.get(p.participant); if (had !== undefined) entrants.set(had.id, { ...had, kicked: false }); } break;
+      /* 2026-12-04 — Pause und weiter (Dienstzeit des Ereignisses); der QR auf der Leinwand. */
+      case 'pause': if (pauses.length === 0 || pauses[pauses.length - 1]!.to !== null) pauses.push({ from: e.at, to: null }); break;
+      case 'resume': if (pauses.length > 0 && pauses[pauses.length - 1]!.to === null) pauses[pauses.length - 1] = { from: pauses[pauses.length - 1]!.from, to: e.at }; break;
+      case 'qr': if (p !== null && typeof p.show === 'boolean') qr = p.show; break;
       case 'grant': if (p !== null && typeof p.participant === 'string') granted.add(p.participant); break;
       case 'question': {
         const card = b === null ? null : readCard(b.card);
         if (b === null || card === null || typeof b.index !== 'number') break;
-        questions.push({ index: b.index, key: typeof b.key === 'string' ? b.key : null, total: num(b.total, 0), card, startsAt: num(b.startsAt, e.at), deadline: typeof b.deadline === 'number' ? b.deadline : null });
+        questions.push({ index: b.index, key: typeof b.key === 'string' ? b.key : null, total: num(b.total, 0), card, startsAt: num(b.startsAt, e.at), deadline: typeof b.deadline === 'number' ? b.deadline : null, seq: e.seq });
         break;
       }
       case 'timer': if (b !== null && typeof b.index === 'number' && typeof b.deadline === 'number' && !timers.has(b.index)) timers.set(b.index, b.deadline); break;
       case 'answer': {
         if (p === null || typeof p.participant !== 'string' || typeof p.index !== 'number') break;
-        const who = p.participant;
+        const device = p.participant;
+        /* 2026-12-04 — die Person (ein zusammengeführtes Gerät antwortet für sie; zählt die erste Antwort, gleich von welchem Gerät). */
+        const who = person(device);
         const set = answered.get(p.index) ?? new Set<string>();
         set.add(who);
         answered.set(p.index, set);
-        if (b === null || b.participant !== who || b.index !== p.index) break;
+        if (b === null || b.participant !== device || b.index !== p.index) break;
         const per = answers.get(p.index) ?? new Map<string, AnswerIn>();
-        if (!per.has(who)) per.set(who, { participant: who, index: p.index, given: b.given, reaction: num(b.reaction, Number.MAX_SAFE_INTEGER), shownAt: num(b.shownAt, e.at), rtt: num(b.rtt, 0), seq: e.seq, at: e.at });
+        if (!per.has(who)) per.set(who, { participant: who, device, index: p.index, given: b.given, reaction: num(b.reaction, Number.MAX_SAFE_INTEGER), shownAt: num(b.shownAt, e.at), rtt: num(b.rtt, 0), seq: e.seq, at: e.at });
         answers.set(p.index, per);
-        const had = entrants.get(who);
-        if (had !== undefined && typeof b.rtt === 'number') entrants.set(who, { ...had, rtt: b.rtt });
+        const had = entrants.get(device);
+        if (had !== undefined && typeof b.rtt === 'number') entrants.set(device, { ...had, rtt: b.rtt });
         break;
       }
       case 'reveal': {
@@ -398,7 +506,7 @@ export function readContest(events: readonly Ev[]): ContestState {
           participant: str(r.participant), correct: r.correct === true, reaction: num(r.reaction, 0), late: r.late === true, points: isObject(r.points) ? (r.points as unknown as Points) : null
         })) : [];
         const sc = readScores(b.scores);
-        reveals.set(b.index, { index: b.index, card, upto: num(b.upto, e.seq), at: num(b.at, e.at), then: b.then === 'next' ? 'next' : 'stay', results, scores: sc });
+        reveals.set(b.index, { index: b.index, card, upto: num(b.upto, e.seq), at: num(b.at, e.at), then: b.then === 'next' ? 'next' : 'stay', results, scores: sc, tally: readTally(b.tally) });
         scores = sc;
         break;
       }
@@ -427,11 +535,18 @@ export function readContest(events: readonly Ev[]): ContestState {
     race = { cards, keys, total, startsAt: raceParts[0]!.startsAt, endsAt: raceParts[0]!.endsAt };
   }
   const current = questions.length === 0 ? null : questions[questions.length - 1]!;
-  return { config, decider, beat, entrants, granted, questions, current, timers, reveals, answers, answered, race, marks, scores, final, cmds, lastSeq };
+  return { config, decider, beat, entrants, granted, questions, current, timers, reveals, answers, answered, race, marks, scores, final, cmds, lastSeq, pauses, paused: pauses.length > 0 && pauses[pauses.length - 1]!.to === null, qr,
+    aliases: new Map([...alias.keys()].map((k) => [k, person(k)] as const).filter(([k, v]) => k !== v)), removed };
 }
 
 /** Wer mitzählt: beigetreten, nicht entfernt. */
-export const activeEntrants = (s: ContestState): Entrant[] => [...s.entrants.values()].filter((e) => !e.kicked).sort((a, b) => a.seq - b.seq);
+export const activeEntrants = (s: ContestState): Entrant[] => [...s.entrants.values()].filter((e) => !e.kicked && e.mergedInto === null).sort((a, b) => a.seq - b.seq);
+
+/** 2026-12-04 — jedes Gerät, das mitspielt (auch ein zusammengeführtes): es braucht den Schlüssel der Sitzung (`grant`). */
+export const liveDevices = (s: ContestState): Entrant[] => [...s.entrants.values()].filter((e) => !e.kicked && (e.mergedInto === null || !(s.entrants.get(e.mergedInto)?.kicked ?? false)));
+
+/** 2026-12-04 — wer entfernt wurde (für das Pult: wieder aufnehmen). */
+export const removedEntrants = (s: ContestState): Entrant[] => [...s.entrants.values()].filter((e) => e.kicked && e.mergedInto === null);
 
 /** Die Laufzeiten der Mitzählenden (für Vorlauf und Gnadenfrist) — ohne Messung 1 s. */
 export const rttsOf = (s: ContestState): number[] => activeEntrants(s).map((e) => e.rtt ?? 1000);
@@ -464,13 +579,14 @@ export function scoreLive(s: ContestState, q: Question, card: Card, check: (card
   const timed = people.flatMap((p) => {
     const a = mine.get(p.id);
     if (a === undefined) return [];
-    const reaction = effectiveReaction(a, q.startsAt, a.at);
+    const reaction = effectiveReaction(a, q.startsAt, a.at, pausedBetween(s.pauses, q.startsAt, a.at));
     return [{ a, reaction, late: !inTime(reaction, window), correctness: check(card, a.given) }];
   });
   const prior = [...s.reveals.values()];
   const points = scoreRound(rules, timed.filter((x) => !x.late).map((x) => ({ participant: x.a.participant, at: q.startsAt + x.reaction, correctness: x.correctness })), q.startsAt, historyOf(prior, q.index));
   const results: Result[] = timed.map((x) => ({ participant: x.a.participant, correct: !x.late && x.correctness >= 0.999, reaction: x.reaction, late: x.late, points: points.get(x.a.participant) ?? null }));
-  const before = new Map(s.scores.map((sc) => [sc.participant, sc] as const));
+  /* 2026-12-04 — was ein zusammengeführtes Gerät schon hatte, nimmt seine Person mit (`foldScores`). */
+  const before = new Map(foldScores(s, s.scores).map((sc) => [sc.participant, sc] as const));
   const scores = people.map((p): Score => {
     const was = before.get(p.id);
     const r = results.find((x) => x.participant === p.id);
@@ -481,6 +597,21 @@ export function scoreLive(s: ContestState, q: Question, card: Card, check: (card
     };
   });
   return { results, scores: rank(scores) };
+}
+
+/**
+ * 2026-12-04 — SUMMEN JE PERSON: die Zeile eines zusammengeführten Geräts (aus Runden vor der Zusammenführung) geht in die Zeile
+ * seiner Person auf — Punkte, richtige und beantwortete Fragen zusammen; „zuletzt" bleibt das der Person.
+ */
+export function foldScores(s: ContestState, scores: readonly Score[]): Score[] {
+  const out = new Map<string, Score>();
+  for (const x of scores) {
+    const who = personOf(s, x.participant);
+    const had = out.get(who);
+    if (had === undefined) out.set(who, who === x.participant ? x : { ...x, participant: who, name: s.entrants.get(who)?.name ?? x.name, team: s.entrants.get(who)?.team ?? x.team });
+    else out.set(who, { ...(who === x.participant ? x : had), participant: who, total: had.total + x.total, correct: had.correct + x.correct, answered: had.answered + x.answered });
+  }
+  return [...out.values()];
 }
 
 /** Nach Punkten, dann nach richtigen Antworten, dann nach dem Namen. */
@@ -524,15 +655,20 @@ export function scoreRace(s: ContestState, cards: readonly Card[], check: (card:
 }
 
 /** Die Uhr, die jetzt läuft: Ende und ganze Länge (ms) — die der ersten Antwort, wenn sie früher endet; `null`: keine. */
-export function clockOf(s: ContestState, q: Question): { end: number; span: number } | null {
+export function clockOf(s: ContestState, q: Question, now: number): { end: number; span: number } | null {
   const timer = s.timers.get(q.index);
   const rules = s.config?.rules;
-  const round = q.deadline === null ? null : { end: q.deadline, span: q.deadline - q.startsAt };
-  const action = timer === undefined || rules === undefined ? null : { end: timer, span: rules.actionTimer.seconds * 1000 };
+  /* 2026-12-04 — die Uhr steht, solange pausiert wird: jede Pause seit dem Erscheinen schiebt das Ende hinaus. */
+  const shift = pausedBetween(s.pauses, q.startsAt, now);
+  const round = q.deadline === null ? null : { end: q.deadline + shift, span: q.deadline - q.startsAt };
+  const action = timer === undefined || rules === undefined ? null : { end: timer + shift, span: rules.actionTimer.seconds * 1000 };
   if (round === null) return action;
   if (action === null) return round;
   return action.end < round.end ? action : round;
 }
+
+/** 2026-12-04 — das Ende eines Rennens, hinausgeschoben um jede Pause seit seinem Beginn. */
+export const raceEnd = (s: ContestState, now: number): number | null => (s.race === null ? null : s.race.endsAt + pausedBetween(s.pauses, s.race.startsAt, now));
 
 /* -- Was die Regeln jetzt verlangen (live) --------------------------------------------------------------------------------- */
 
@@ -553,15 +689,19 @@ export const NEXT_AFTER_REVEAL = 3500;
 export function autoDecision(s: ContestState, now: number, grace: number): Decision {
   const rules = s.config?.rules;
   if (rules === undefined || s.final || s.config?.mode !== 'live') return { kind: 'none' };
+  /* 2026-12-04 — in einer Pause geschieht von selbst nichts; jede Uhr steht (die Pause schiebt ihr Ende hinaus). */
+  if (s.paused) return { kind: 'none' };
   const q = s.current;
   if (q === null) return { kind: 'none' };
   const total = q.total;
+  const shift = (from: number) => pausedBetween(s.pauses, from, now);
   const revealed = s.reveals.get(q.index);
   if (revealed !== undefined) {
-    const sessionEnd = rules.sessionTimer.enabled && s.questions.length > 0 ? s.questions[0]!.startsAt + rules.sessionTimer.seconds * 1000 : null;
+    const first = s.questions[0];
+    const sessionEnd = rules.sessionTimer.enabled && first !== undefined ? first.startsAt + rules.sessionTimer.seconds * 1000 + shift(first.startsAt) : null;
     if (sessionEnd !== null && now >= sessionEnd) return { kind: 'final' };
     const after = revealed.then === 'next' ? NEXT_AFTER_REVEAL : rules.nextQuestion.mode === 'timer' ? rules.nextQuestion.seconds * 1000 : null;
-    if (after !== null && now >= revealed.at + after) return q.index + 1 >= total ? { kind: 'final' } : { kind: 'ask', index: q.index + 1 };
+    if (after !== null && now >= revealed.at + after + shift(revealed.at)) return q.index + 1 >= total ? { kind: 'final' } : { kind: 'ask', index: q.index + 1 };
     return { kind: 'none' };
   }
   if (now < q.startsAt) return { kind: 'none' };
@@ -578,17 +718,18 @@ export function autoDecision(s: ContestState, now: number, grace: number): Decis
   if (count > 0) {
     const first = onFirstAnswer(rules);
     if (first === 'start_timer' && rules.actionTimer.enabled && !s.timers.has(q.index) && opened.length > 0) {
-      const firstReaction = Math.min(...opened.map((a) => effectiveReaction(a, q.startsAt, a.at)));
+      const firstReaction = Math.min(...opened.map((a) => effectiveReaction(a, q.startsAt, a.at, pausedBetween(s.pauses, q.startsAt, a.at))));
       return { kind: 'timer', index: q.index, deadline: q.startsAt + firstReaction + rules.actionTimer.seconds * 1000 };
     }
     if (first === 'reveal' || first === 'next') return asMove(first, 'first');
   }
   const ends: { at: number; move: string }[] = [];
-  if (q.deadline !== null && rules.roundTimer.onExpire !== 'none') ends.push({ at: q.deadline, move: rules.roundTimer.onExpire });
+  const moved = shift(q.startsAt);
+  if (q.deadline !== null && rules.roundTimer.onExpire !== 'none') ends.push({ at: q.deadline + moved, move: rules.roundTimer.onExpire });
   const timer = s.timers.get(q.index);
-  if (timer !== undefined && rules.actionTimer.onExpire !== 'none') ends.push({ at: timer, move: rules.actionTimer.onExpire });
+  if (timer !== undefined && rules.actionTimer.onExpire !== 'none') ends.push({ at: timer + moved, move: rules.actionTimer.onExpire });
   /* Läuft eine Uhr ab, auf die keine Regel folgt, deckt die Leinwand trotzdem auf — sonst stünde die Runde still. */
-  if (q.deadline !== null && rules.roundTimer.onExpire === 'none') ends.push({ at: q.deadline, move: 'reveal' });
+  if (q.deadline !== null && rules.roundTimer.onExpire === 'none') ends.push({ at: q.deadline + moved, move: 'reveal' });
   if (ends.length > 0) {
     const soonest = ends.reduce((a, b) => (b.at < a.at ? b : a));
     if (now >= soonest.at + grace) return asMove(soonest.move, 'timer');

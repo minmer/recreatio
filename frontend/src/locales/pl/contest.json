@@ -186,7 +186,35 @@
     "kick": "Usuń",
     "kickAsk": "Usunąć {name} z zawodów? Nie da się dołączyć ponownie.",
     "colStreak": "Seria",
-    "colFirsts": "Pierwsza"
+    "colFirsts": "Pierwsza",
+    "offline": {
+      "one": "{count} osoba bez połączenia",
+      "few": "{count} osoby bez połączenia",
+      "many": "{count} osób bez połączenia",
+      "other": "{count} osoby bez połączenia"
+    },
+    "qrShow": "QR na ekranie",
+    "qrHide": "Ukryj QR",
+    "tabs": "Pulpit",
+    "tab": {
+      "live": "Na żywo",
+      "people": "Osoby",
+      "stats": "Statystyki",
+      "join": "Dołączanie"
+    },
+    "onlyYou": "widzisz to tylko Ty",
+    "answersTitle": "Odpowiedzi: {count} z {total}",
+    "mergeInto": "Ta sama osoba co",
+    "mergeGo": "Połącz",
+    "merge": "Połącz…",
+    "mergeSays": "Ktoś gra dalej na nowym urządzeniu (bateria, inny telefon)? Niech dołączy ponownie przez QR, a potem połącz tu nowe urządzenie z jego osobą — punkty i odpowiedzi zostają razem, przy każdym pytaniu liczy się pierwsza odpowiedź.",
+    "mergeSaysRace": "Ktoś gra dalej na nowym urządzeniu? Niech dołączy ponownie przez QR, a potem połącz tu nowe urządzenie z jego osobą.",
+    "mergedTitle": "Połączone urządzenia",
+    "mergedLine": "{device} gra jako {person}",
+    "unmerge": "Rozłącz",
+    "removedTitle": "Usunięci",
+    "readmit": "Przyjmij z powrotem",
+    "removedSays": "Przyjęta z powrotem osoba od razu może znowu odpowiadać (jeśli jest miejsce — najwyżej 30). Wcześniejsze odpowiedzi zostają."
   },
   "screen": {
     "decides": "Ten ekran decyduje",
@@ -210,7 +238,8 @@
     "correctCount": "Dobrze: {count} z {total}",
     "joinedShort": "dołączyło",
     "fastest": "Najszybciej: {name} · {s} s",
-    "getReady": "Za chwilę"
+    "getReady": "Za chwilę",
+    "rejoin": "Dołącz lub wróć do gry"
   },
   "play": {
     "opening": "Otwieranie zawodów…",
@@ -247,7 +276,13 @@
     "gone": "Te zawody są zamknięte albo już ich nie ma.",
     "send": "Wyślij",
     "placeShort": "#{place}",
-    "toCollect": "Odznaki do zdobycia w tej grze:"
+    "toCollect": "Odznaki do zdobycia w tej grze:",
+    "offline": "Utracono połączenie — łączę ponownie. Twoje odpowiedzi są zachowane i zostaną wysłane jeszcze raz.",
+    "sending": "Wysyłanie…",
+    "removedTitle": "Usunięto Cię",
+    "removedSays": "Gospodarz usunął Cię z tych zawodów.",
+    "removedBack": "Jeśli to pomyłka, powiedz gospodarzowi — gdy przyjmie Cię z powrotem, ta strona sama pójdzie dalej.",
+    "noOwn": "Nie odpowiedziałeś(-aś) na to pytanie."
   },
   "now": {
     "waiting": "Jeszcze myśli",
@@ -317,7 +352,8 @@
       "many": "Seria {count} przerwana",
       "other": "Seria {count} przerwana"
     },
-    "place": "Miejsce {place} z {count}"
+    "place": "Miejsce {place} z {count}",
+    "others": "Dobrze: {right} z {count}"
   },
   "stats": {
     "place": "Miejsce",
@@ -342,5 +378,98 @@
     "arcadeSays": "Kolorowe, zabawne pola odpowiedzi",
     "neon": "Neon",
     "neonSays": "Ciemny granat i świecące krawędzie"
+  },
+  "view": {
+    "right": "Dobra odpowiedź",
+    "wrong": "Źle",
+    "yourWrong": "Twój wybór — źle",
+    "yours": "Ty",
+    "gap": "Luka {n}",
+    "typeOnDevice": "Wpisz odpowiedź na swoim urządzeniu",
+    "answerOnDevice": "Odpowiedz na swoim urządzeniu",
+    "noAnswers": "Nikt nie odpowiedział.",
+    "others": {
+      "one": "i {count} inna odpowiedź",
+      "few": "i {count} inne odpowiedzi",
+      "many": "i {count} innych odpowiedzi",
+      "other": "i {count} innej odpowiedzi"
+    },
+    "pickAll": "Zaznacz wszystkie dobre, potem wyślij.",
+    "yourAnswer": "Twoja odpowiedź"
+  },
+  "pause": {
+    "title": "Pauza",
+    "device": "Gospodarz zatrzymał zawody. Zegar stoi — pytanie wróci, gdy gra ruszy dalej.",
+    "screen": "Zegar stoi. Za chwilę gramy dalej.",
+    "pause": "Pauza",
+    "resume": "Dalej"
+  },
+  "portal": {
+    "empty": "Nie zadano jeszcze pytania — statystyki pojawią się po pierwszym pytaniu.",
+    "overview": "Przegląd",
+    "questions": "Pytania",
+    "people": "Osoby",
+    "answers": "Odpowiedzi",
+    "correctShare": "Dobrze",
+    "avgTime": "Średni czas",
+    "highlights": "Wyróżnienia",
+    "hiStreak": "Najdłuższa seria",
+    "hiFastest": "Najszybciej dobrze",
+    "hiAccurate": "Najdokładniej",
+    "hiFirsts": "Najczęściej pierwsza/y",
+    "hiHardest": "Najtrudniejsze pytanie",
+    "hiEasiest": "Najłatwiejsze pytanie",
+    "questionNo": "Pytanie {n}",
+    "peopleTitle": "Osoby",
+    "colRight": "Dobrze",
+    "colAccuracy": "Trafność",
+    "colStreak": "Najlepsza seria",
+    "colAvg": "Średnio (s)",
+    "colBest": "Najlepiej (s)",
+    "colMissed": "Pominięte",
+    "questionsTitle": "Pytania",
+    "colQuestion": "Pytanie",
+    "colAnswered": "Odpowiedzi",
+    "colShare": "Dobrze",
+    "colMedian": "Mediana (s)",
+    "colFastest": "Najszybciej dobrze",
+    "colCommonWrong": "Najczęstsza zła odpowiedź",
+    "rawTitle": "Surowe dane",
+    "rawSays": {
+      "one": "{count} wiersz — jeden na osobę i pytanie, tak jak było: kiedy pytanie się pojawiło, kiedy padła odpowiedź, czas zmierzony na urządzeniu, opóźnienie sieci, pauzy, odpowiedź, punkty.",
+      "few": "{count} wiersze — jeden na osobę i pytanie, tak jak było: kiedy pytanie się pojawiło, kiedy padła odpowiedź, czas zmierzony na urządzeniu, opóźnienie sieci, pauzy, odpowiedź, punkty.",
+      "many": "{count} wierszy — jeden na osobę i pytanie, tak jak było: kiedy pytanie się pojawiło, kiedy padła odpowiedź, czas zmierzony na urządzeniu, opóźnienie sieci, pauzy, odpowiedź, punkty.",
+      "other": "{count} wiersza — jeden na osobę i pytanie, tak jak było: kiedy pytanie się pojawiło, kiedy padła odpowiedź, czas zmierzony na urządzeniu, opóźnienie sieci, pauzy, odpowiedź, punkty."
+    },
+    "download": "Pobierz CSV",
+    "devices": {
+      "one": "{count} urządzenie",
+      "few": "{count} urządzenia",
+      "many": "{count} urządzeń",
+      "other": "{count} urządzenia"
+    },
+    "devicesSays": "Odpowiedzi z więcej niż jednego urządzenia (połączone)",
+    "removed": "usunięta/y",
+    "showInChart": "Pokaż {name} na wykresie",
+    "late": {
+      "one": "{count} za późno",
+      "few": "{count} za późno",
+      "many": "{count} za późno",
+      "other": "{count} za późno"
+    },
+    "colAnswer": "Odpowiedź",
+    "colResult": "Wynik",
+    "colTime": "Czas (s)",
+    "notThere": "jeszcze nie było",
+    "noAnswer": "bez odpowiedzi",
+    "pausedFor": "pauza {s} s",
+    "timelineTitle": "Przez całą sesję",
+    "timelineMode": "Pokaż",
+    "byPoints": "Punkty",
+    "byPlace": "Miejsce",
+    "highlightWho": "Wyróżnij",
+    "timelineSays": "Punkty i miejsca po każdym pytaniu; wyróżniona osoba: {name}. Strzałki przechodzą pytanie po pytaniu.",
+    "tip": "Po pytaniu {n}: {name} — {points} pkt, miejsce {place}",
+    "asTable": "Jako tabela"
   }
 }

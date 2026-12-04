@@ -178,7 +178,33 @@
     "kick": "Remove",
     "kickAsk": "Remove {name} from the competition? They cannot join again.",
     "colStreak": "Streak",
-    "colFirsts": "First"
+    "colFirsts": "First",
+    "offline": {
+      "one": "{count} person offline",
+      "other": "{count} people offline"
+    },
+    "qrShow": "QR on the screen",
+    "qrHide": "Hide QR",
+    "tabs": "Host panel",
+    "tab": {
+      "live": "Live",
+      "people": "People",
+      "stats": "Statistics",
+      "join": "Joining"
+    },
+    "onlyYou": "only you see this",
+    "answersTitle": "Answers: {count} of {total}",
+    "mergeInto": "Same person as",
+    "mergeGo": "Merge",
+    "merge": "Merge…",
+    "mergeSays": "Someone continues on a new device (battery, other phone)? They join again with the QR; then merge the new device with their person here — their points and answers stay together, the first answer to each question counts.",
+    "mergeSaysRace": "Someone continues on a new device? They join again with the QR; then merge the new device with their person here.",
+    "mergedTitle": "Merged devices",
+    "mergedLine": "{device} plays as {person}",
+    "unmerge": "Separate",
+    "removedTitle": "Removed",
+    "readmit": "Let back in",
+    "removedSays": "Someone let back in can answer again at once (if there is room — at most 30). Their earlier answers stay."
   },
   "screen": {
     "decides": "This screen decides",
@@ -200,7 +226,8 @@
     "correctCount": "{count} of {total} correct",
     "joinedShort": "joined",
     "fastest": "Fastest: {name} · {s} s",
-    "getReady": "Get ready"
+    "getReady": "Get ready",
+    "rejoin": "Join or rejoin"
   },
   "play": {
     "opening": "Opening the competition…",
@@ -235,7 +262,13 @@
     "gone": "This competition is closed or no longer exists.",
     "send": "Send",
     "placeShort": "#{place}",
-    "toCollect": "Badges to collect in this game:"
+    "toCollect": "Badges to collect in this game:",
+    "offline": "Connection lost — reconnecting. Your answers are kept and sent again.",
+    "sending": "Sending…",
+    "removedTitle": "You were removed",
+    "removedSays": "The host removed you from this contest.",
+    "removedBack": "If that was a mistake, tell the host — once they let you back in, this page continues by itself.",
+    "noOwn": "You did not answer this question."
   },
   "now": {
     "waiting": "Still thinking",
@@ -301,7 +334,8 @@
       "one": "Your streak of {count} ended",
       "other": "Your streak of {count} ended"
     },
-    "place": "Place {place} of {count}"
+    "place": "Place {place} of {count}",
+    "others": "{right} of {count} answered right"
   },
   "stats": {
     "place": "Place",
@@ -324,5 +358,90 @@
     "arcadeSays": "Bright and playful answer tiles",
     "neon": "Neon",
     "neonSays": "Dark blue with glowing edges"
+  },
+  "view": {
+    "right": "Right answer",
+    "wrong": "Wrong",
+    "yourWrong": "Your choice — wrong",
+    "yours": "You",
+    "gap": "Gap {n}",
+    "typeOnDevice": "Type the answer on your device",
+    "answerOnDevice": "Answer on your device",
+    "noAnswers": "Nobody answered.",
+    "others": {
+      "one": "and {count} other answer",
+      "other": "and {count} other answers"
+    },
+    "pickAll": "Choose all that are right, then send.",
+    "yourAnswer": "Your answer"
+  },
+  "pause": {
+    "title": "Paused",
+    "device": "The host paused the contest. The clock stands still — the question comes back when it continues.",
+    "screen": "The clock stands still. It continues in a moment.",
+    "pause": "Pause",
+    "resume": "Continue"
+  },
+  "portal": {
+    "empty": "No questions asked yet — statistics appear after the first question.",
+    "overview": "Overview",
+    "questions": "Questions",
+    "people": "People",
+    "answers": "Answers",
+    "correctShare": "Right",
+    "avgTime": "Average time",
+    "highlights": "Highlights",
+    "hiStreak": "Longest streak",
+    "hiFastest": "Fastest when right",
+    "hiAccurate": "Most accurate",
+    "hiFirsts": "Most often first",
+    "hiHardest": "Hardest question",
+    "hiEasiest": "Easiest question",
+    "questionNo": "Question {n}",
+    "peopleTitle": "People",
+    "colRight": "Right",
+    "colAccuracy": "Accuracy",
+    "colStreak": "Best streak",
+    "colAvg": "Avg (s)",
+    "colBest": "Best (s)",
+    "colMissed": "Missed",
+    "questionsTitle": "Questions",
+    "colQuestion": "Question",
+    "colAnswered": "Answered",
+    "colShare": "Right",
+    "colMedian": "Median (s)",
+    "colFastest": "Fastest right",
+    "colCommonWrong": "Most common wrong answer",
+    "rawTitle": "Raw data",
+    "rawSays": {
+      "one": "{count} row — one per person and question, as it happened: when the question appeared, when it was answered, the time measured on the device, the network delay, pauses, the answer, the points.",
+      "other": "{count} rows — one per person and question, as it happened: when the question appeared, when it was answered, the time measured on the device, the network delay, pauses, the answer, the points."
+    },
+    "download": "Download CSV",
+    "devices": {
+      "one": "{count} device",
+      "other": "{count} devices"
+    },
+    "devicesSays": "Answered from more than one device (merged)",
+    "removed": "removed",
+    "showInChart": "Show {name} in the chart",
+    "late": {
+      "one": "{count} late",
+      "other": "{count} late"
+    },
+    "colAnswer": "Answer",
+    "colResult": "Result",
+    "colTime": "Time (s)",
+    "notThere": "not there yet",
+    "noAnswer": "no answer",
+    "pausedFor": "paused {s} s",
+    "timelineTitle": "Over the session",
+    "timelineMode": "Show",
+    "byPoints": "Points",
+    "byPlace": "Place",
+    "highlightWho": "Highlight",
+    "timelineSays": "Points and places after each question; {name} highlighted. Arrow keys go question by question.",
+    "tip": "After question {n}: {name} — {points} points, place {place}",
+    "asTable": "As a table"
   }
 }

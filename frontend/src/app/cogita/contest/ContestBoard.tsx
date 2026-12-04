@@ -87,7 +87,12 @@ function useFlip(order: string): RefObject<HTMLOListElement> {
       const now = { x: item.offsetLeft, y: item.offsetTop };
       const before = was.current.get(id);
       if (move && before !== undefined && (before.x !== now.x || before.y !== now.y) && typeof item.animate === 'function') {
-        item.animate([{ transform: `translate(${before.x - now.x}px, ${before.y - now.y}px)` }, { transform: 'none' }], { duration: 750, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        /* 2026-12-04 — wer steigt, gleitet sichtbar ÜBER die anderen (sonst verdeckt ihn die Zeile, an der er vorbeizieht). */
+        const mark = before.y > now.y ? 'is-rising' : 'is-falling';
+        item.classList.add(mark);
+        const run = item.animate([{ transform: `translate(${before.x - now.x}px, ${before.y - now.y}px)` }, { transform: 'none' }], { duration: 750, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        run.onfinish = () => item.classList.remove(mark);
+        run.oncancel = () => item.classList.remove(mark);
       }
       was.current.set(id, now);
     }

@@ -2,17 +2,23 @@
  * 2026-12-02 — Teile, die Leinwand, Pult und Gerät der Zawody teilen: die Frage, die Antwortfelder, die richtige Antwort.
  * 2026-12-03 — die Antwortfelder mit Form (▲ ◆ ● ■) und in DERSELBEN Folge auf Leinwand und jedem Gerät (`contestOrder`, aus
  * dem Schlüssel der Karte) — wer auf der Leinwand ▲ sieht, tippt auf dem Gerät ▲. Rangliste und Spiel: `ContestBoard.tsx`.
+ * 2026-12-04 (Eigentümer: „die Paare fehlen, die Lücke ist leer, die Folge zeigt nichts, lange Texte zerfallen in Buchstaben; wie
+ * viele was wählten, zeigt der Hintergrund, wie voll er ist") — DIE FRAGE IN JEDER FORM (`QuestionView`): Wahl, Paare, Folge,
+ * Lücken, Bauen, Text/Zahl/Datum — beim Fragen, live fürs Pult, nach dem Aufdecken; dieselbe Ansicht zeigt dem Gerät, was richtig
+ * war und was es selbst wählte.
  */
 
 import { useState, type ReactNode } from 'react';
 
 import { useT } from '../../core/i18n';
+import { Icon } from '../../ui/icons';
 import { TexText } from '../../ui/tex/Tex';
-import { answerText } from '../CardFace';
+import { answerText, givenText } from '../CardFace';
 import type { Card } from '../cardBasics';
+import { checkCard } from '../cards';
 import { Shape } from './ContestBoard';
-import { contestOrder, type AnswerIn } from './contestModel';
-
+import { contestOrder, type Tally } from './contestModel';
+import { answeredIn, gapCounts, optionCounts, orderCounts, pairCounts, picks, rightOption, shareOf, stableMix } from './contestShares';
 
 /** Sekunden bis `at` (Dienstzeit), aufgerundet, nie unter 0. */
 export const secondsLeft = (at: number | null, now: number): number | null => (at === null ? null : Math.max(0, Math.ceil((at - now) / 1000)));
@@ -31,38 +37,169 @@ function OptionText({ card, i }: { card: Card; i: number }) {
   return <TexText text={a.form === 'one' || a.form === 'many' ? a.options[i] ?? '' : ''} lines />;
 }
 
-const isRight = (card: Card, i: number): boolean => {
-  const r = card.answer;
-  return r.form === 'one' ? r.correct === i : r.form === 'many' ? r.correct.includes(i) : r.form === 'truefalse' ? r.value === (i === 0) : false;
-};
-
-const picked = (card: Card, given: unknown, i: number): boolean => {
+/** Lange Möglichkeiten stehen untereinander (eine Spalte) — nie in schmalen Spalten Buchstabe für Buchstabe. */
+const LONG_OPTION = 48;
+const longOptions = (card: Card): boolean => {
   const a = card.answer;
-  return a.form === 'truefalse' ? given === (i === 0) : a.form === 'one' ? given === i : Array.isArray(given) && given.includes(i);
+  return (a.form === 'one' || a.form === 'many') && a.options.some((o) => o.length > LONG_OPTION);
 };
 
-/** Die Antwortfelder der Leinwand — nach dem Aufdecken: die richtigen hervorgehoben, wie viele welches wählten. */
-export function ChoiceBars({ card, answers, reveal }: { card: Card; answers: readonly AnswerIn[]; reveal: Card | null }) {
-  if (!isChoice(card)) return null;
-  const options = contestOrder(card);
-  const count = (i: number) => answers.filter((x) => picked(card, x.given, i)).length;
-  const most = Math.max(1, ...options.map(count));
-  return (
-    <div className={`ct-choices${options.length > 4 ? ' is-many' : ''}`} data-contest-choices={options.length}>
-      {options.map((i, at) => (
-        <div key={i} className={`ct-choice is-c${at % 4}${reveal === null ? '' : isRight(reveal, i) ? ' is-right' : ' is-dim'}`}>
-          <Shape at={at} />
-          <span className="ct-choice-text"><OptionText card={card} i={i} /></span>
-          {reveal !== null && (
-            <span className="ct-choice-count">
-              <span className="ct-choice-bar" data-share={Math.round((count(i) / most) * 10)} />
-              <strong>{count(i)}</strong>
-            </span>
-          )}
+/** Die Füllung eines Felds (0…1): eine Variable am Element, gesetzt beim Zeichnen (kein Stil im Code). */
+const fill = (share: number) => (el: HTMLElement | null) => { el?.style.setProperty('--ct-fill', `${Math.round(share * 1000) / 10}%`); };
+
+/** Wie viele und wie viel Prozent — rechts im Feld. */
+function Count({ count, of }: { count: number; of: number }) {
+  return <span className="ct-count-tag"><strong>{count}</strong><span>{Math.round(shareOf(count, of) * 100)}%</span></span>;
+}
+
+/**
+ * Was die Ansicht zeigt: `ask` — die Frage, wie sie gestellt ist (nichts verraten); `live` — fürs Pult: die richtige Antwort und
+ * wie viele was wählten, während die Runde läuft; `reveal` — nach dem Aufdecken, für alle.
+ */
+export type ViewShow = 'ask' | 'live' | 'reveal';
+
+/**
+ * DIE FRAGE IN IHRER FORM. `tally`: die gezählten Antworten (Leinwand und Pult aus den Antworten, das Gerät aus dem Aufdecken);
+ * `mine`: was dieses Gerät selbst gab (es wird markiert); `size`: `screen` (gross), `panel`, `device`.
+ */
+export function QuestionView({ card, tally, show, mine, size }: { card: Card; tally: Tally; show: ViewShow; mine?: unknown; size: 'screen' | 'panel' | 'device' }) {
+  const a = card.answer;
+  const shown = show !== 'ask';
+  const of = answeredIn(tally);
+  const t = useT();
+  const body = (() => {
+    if (isChoice(card)) {
+      const options = contestOrder(card);
+      const counts = optionCounts(card, tally);
+      const long = longOptions(card);
+      return (
+        <div className={`ct-choices is-${size}${options.length > 4 ? ' is-many' : ''}${long ? ' is-long' : ''}`} data-contest-choices={options.length}>
+          {options.map((i, at) => {
+            const right = rightOption(card, i);
+            const own = mine !== undefined && picks(card, mine, i);
+            const state = !shown ? '' : right ? ' is-right' : show === 'reveal' ? ' is-dim' : '';
+            return (
+              <div key={i} className={`ct-choice is-c${at % 4}${state}${own ? ' is-mine' : ''}${shown ? ' has-fill' : ''}`} ref={shown ? fill(shareOf(counts[i] ?? 0, of)) : undefined} data-contest-option={i}>
+                <Shape at={at} />
+                <span className="ct-choice-text"><OptionText card={card} i={i} /></span>
+                {shown && right && <span className="ct-choice-mark is-right" role="img" aria-label={t('contest.view.right')}><Icon name="check" /></span>}
+                {own && !right && shown && <span className="ct-choice-mark is-wrong" role="img" aria-label={t('contest.view.yourWrong')}><Icon name="x" /></span>}
+                {own && <span className="ct-choice-mine">{t('contest.view.yours')}</span>}
+                {shown && <Count count={counts[i] ?? 0} of={of} />}
+              </div>
+            );
+          })}
         </div>
-      ))}
+      );
+    }
+    if (a.form === 'match') {
+      if (!shown) {
+        const right = stableMix(card, a.right.map((_, j) => j), 'r');
+        return (
+          <div className={`ct-match is-${size}`} data-contest-match={a.left.length}>
+            <ul className="ct-match-col">{a.heads?.[0] && <li className="ct-match-head">{a.heads[0]}</li>}{a.left.map((l, i) => <li key={i} className="ct-piece"><TexText text={l} lines /></li>)}</ul>
+            <ul className="ct-match-col">{a.heads?.[1] && <li className="ct-match-head">{a.heads[1]}</li>}{right.map((j) => <li key={j} className="ct-piece"><TexText text={a.right[j] ?? ''} lines /></li>)}</ul>
+          </div>
+        );
+      }
+      const counts = pairCounts(card, tally);
+      return (
+        <ul className={`ct-pairs is-${size}`} data-contest-pairs={a.pairs.length}>
+          {a.pairs.map(([l, r], k) => (
+            <li key={k} className="ct-pair has-fill" ref={fill(shareOf(counts[k] ?? 0, of))}>
+              <span className="ct-pair-side"><TexText text={a.left[l] ?? ''} lines /></span>
+              <span className="ct-pair-link" aria-hidden="true">—</span>
+              <span className="ct-pair-side"><TexText text={a.right[r] ?? ''} lines /></span>
+              <Count count={counts[k] ?? 0} of={of} />
+            </li>
+          ))}
+        </ul>
+      );
+    }
+    if (a.form === 'order') {
+      if (!shown) return <ul className={`ct-pieces is-${size}`} data-contest-order={a.shown.length}>{a.shown.map((x, i) => <li key={i} className="ct-piece"><TexText text={x} lines /></li>)}</ul>;
+      const counts = orderCounts(card, tally);
+      return (
+        <ol className={`ct-seqlist is-${size}`} data-contest-order={a.items.length}>
+          {a.items.map((x, i) => (
+            <li key={i} className="ct-seq-row has-fill" ref={fill(shareOf(counts[i] ?? 0, of))}>
+              <span className="ct-seq-no">{i + 1}</span>
+              <span className="ct-seq-text"><TexText text={x} lines /></span>
+              <Count count={counts[i] ?? 0} of={of} />
+            </li>
+          ))}
+        </ol>
+      );
+    }
+    if (a.form === 'gap') {
+      if (a.gaps !== undefined && a.pieces !== undefined) {
+        const gaps = a.gaps;
+        const counts = shown ? gapCounts(gaps.length, tally, (given) => checkCard(card, given).marks ?? []) : [];
+        return (
+          <div className={`ct-gaptext is-${size}`} data-contest-gaps={gaps.length}>
+            {a.pieces.map((piece, i) => (
+              <span key={i}>
+                {piece !== '' && <TexText text={piece} lines />}
+                {gaps[i] !== undefined && (shown
+                  ? <span className="ct-gap is-filled has-fill" ref={fill(shareOf(counts[i] ?? 0, of))}><TexText text={gaps[i]!.accepted[0] ?? ''} /><span className="ct-gap-share">{Math.round(shareOf(counts[i] ?? 0, of) * 100)}%</span></span>
+                  : <span className="ct-gap" aria-label={t('contest.view.gap', { n: i + 1 })}>{gaps.length > 1 ? i + 1 : ''}</span>)}
+              </span>
+            ))}
+          </div>
+        );
+      }
+      return (
+        <>
+          <div className={`ct-gaptext is-${size}`} data-contest-gaps="1"><TexText text={a.shown} lines /></div>
+          {shown && <TopAnswers card={card} tally={tally} of={of} />}
+        </>
+      );
+    }
+    if (a.form === 'build') {
+      if (!shown) return <ul className={`ct-pieces is-tiles is-${size}`} data-contest-build={a.items.length + a.extra.length}>{stableMix(card, [...a.items, ...a.extra], 'b').map((x, i) => <li key={i} className="ct-piece"><TexText text={x} /></li>)}</ul>;
+      return <TopAnswers card={card} tally={tally} of={of} />;
+    }
+    if (a.form === 'text' || a.form === 'number' || a.form === 'date') return shown ? <TopAnswers card={card} tally={tally} of={of} /> : <p className="ct-typehint" data-contest-typed="">{t('contest.view.typeOnDevice')}</p>;
+    return shown ? <TopAnswers card={card} tally={tally} of={of} /> : <p className="ct-typehint">{t('contest.view.answerOnDevice')}</p>;
+  })();
+  const needsRight = shown && !isChoice(card) && a.form !== 'match' && a.form !== 'order' && !(a.form === 'gap' && a.gaps !== undefined);
+  return (
+    <div className={`ct-qview is-${size} is-${show}`} data-contest-view={a.form} data-contest-show={show}>
+      {body}
+      {needsRight && <p className="ct-right"><span className="ct-muted">{t('contest.screen.rightIs')}</span> <strong><RightAnswer card={card} /></strong></p>}
     </div>
   );
+}
+
+/** Die häufigsten Antworten (Text, Zahl, Datum, Bauen, eine Lücke) — richtig oder nicht, wie viele. */
+function TopAnswers({ card, tally, of }: { card: Card; tally: Tally; of: number }) {
+  const t = useT();
+  const list = tally.slice(0, 5);
+  if (list.length === 0) return <p className="ct-muted ct-none">{t('contest.view.noAnswers')}</p>;
+  return (
+    <ul className="ct-top" data-contest-top={list.length}>
+      {list.map((x, k) => {
+        const ok = checkCard(card, x.given).correct;
+        return (
+          <li key={k} className={`ct-top-row has-fill${ok ? ' is-right' : ' is-wrong'}`} ref={fill(shareOf(x.count, of))}>
+            <span className="ct-top-mark" role="img" aria-label={ok ? t('contest.view.right') : t('contest.view.wrong')}><Icon name={ok ? 'check' : 'x'} /></span>
+            <span className="ct-top-text">{shownGiven(card, x.given) || '—'}</span>
+            <Count count={x.count} of={of} />
+          </li>
+        );
+      })}
+      {tally.length > 5 && <li className="ct-muted ct-top-more">{t('contest.view.others', { count: tally.slice(5).reduce((s, x) => s + x.count, 0) })}</li>}
+    </ul>
+  );
+}
+
+/** Eine gegebene Antwort als Text (Bauen und Folgen als ihre Stücke). */
+export function shownGiven(card: Card, given: unknown): string {
+  const a = card.answer;
+  if (a.form === 'build' && Array.isArray(given)) return given.map(String).join(a.join);
+  if (a.form === 'order' && Array.isArray(given)) return given.map(String).join(' → ');
+  if (a.form === 'match' && Array.isArray(given)) return given.map((p) => (Array.isArray(p) ? `${a.left[p[0] as number] ?? '?'} — ${a.right[p[1] as number] ?? '?'}` : '')).join('; ');
+  return givenText(card, given);
 }
 
 /**
@@ -82,11 +219,13 @@ export function ChoiceButtons({ card, onSubmit }: { card: Card; onSubmit: (given
   };
   return (
     <div className="ct-answer" data-contest-buttons={options.length}>
-      <div className={`ct-choices is-device${options.length > 4 ? ' is-many' : ''}`}>
+      {many && <p className="ct-muted ct-many-hint">{t('contest.view.pickAll')}</p>}
+      <div className={`ct-choices is-device is-tap${options.length > 4 ? ' is-many' : ''}${longOptions(card) ? ' is-long' : ''}`}>
         {options.map((i, at) => (
           <button key={i} type="button" className={`ct-choice is-c${at % 4}${chosen.has(i) ? ' is-on' : ''}`} aria-pressed={many ? chosen.has(i) : undefined} onClick={() => tap(i)} data-contest-option={i}>
             <Shape at={at} />
             <span className="ct-choice-text"><OptionText card={card} i={i} /></span>
+            {many && chosen.has(i) && <span className="ct-choice-mark"><Icon name="check" /></span>}
           </button>
         ))}
       </div>

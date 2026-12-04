@@ -116,7 +116,8 @@ export function OrderAnswer({ start, correct, locked, given, onOrder, action, pr
   preview?: 'math' | 'text';
   join?: string;
 }) {
-  const [pieces, setPieces] = useState<readonly Piece[]>(() => start.map((text, id) => ({ id, text })));
+  /* 2026-12-04 — schon geprüft angezeigt (Zawody: das eigene Ergebnis nach dem Aufdecken): die eigene Folge, nicht die gemischte. */
+  const [pieces, setPieces] = useState<readonly Piece[]>(() => (given !== undefined && given.length === start.length ? given : start).map((text, id) => ({ id, text })));
   const [picked, setPicked] = useState<number | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const [said, setSaid] = useState('');
