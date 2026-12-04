@@ -54,6 +54,8 @@ export interface SessionRow {
   readonly pagePath: string | null;
   readonly joinCode: string | null;
   readonly joinable: boolean;
+  /** 2026-12-04 — der Hash des Geheimnisses im Link (nur für den Gastgeber): so erkennt jedes Gerät, ob es das Geheimnis aus dem Sitzungsschlüssel ableiten kann. */
+  readonly joinHash?: string | null;
   readonly endsAt: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -223,7 +225,7 @@ interface NewSession {
 export async function createSession(input: NewSession, areaKey: Uint8Array): Promise<{ session: SessionRow; secret: string | null; key: Uint8Array }> {
   const sessionId = newId();
   const key = await sessionKeyOf(areaKey, sessionId, input.epoch);
-  const secret = input.joinLink ? toBase64Url(crypto.getRandomValues(new Uint8Array(24))) : null;
+  const secret = input.joinLink ? await joinSecretOfKey(key, sessionId) : null;
   const session = await call<SessionRow>('/workspace/cogita/sessions', {
     method: 'POST',
     body: JSON.stringify({
@@ -234,6 +236,24 @@ export async function createSession(input: NewSession, areaKey: Uint8Array): Pro
     })
   });
   return { session, secret, key };
+}
+
+/**
+ * 2026-12-04 — DAS GEHEIMNIS DES LINKS AUS DEM SITZUNGSSCHLÜSSEL. Bis dahin war es zufällig und lag nur im Browser, der die Sitzung anlegte:
+ * auf jedem anderen Gerät der Verwaltung fehlten QR und Link. Jetzt rechnet jedes Gerät, das den Schlüssel hat (Gastgeber, Leiter des
+ * Bereichs), es selbst aus — der Dienst kennt weiter nur den Hash.
+ */
+export async function joinSecretOfKey(key: Uint8Array, sessionId: string): Promise<string> {
+  return toBase64Url(await derive(key, `recreatio:v1:cogita-session-join:${sessionId}`, 24));
+}
+
+/** Das Geheimnis für den Link dieser Sitzung auf diesem Gerät: das gemerkte (ältere Sitzungen), sonst das abgeleitete — wenn sein Hash stimmt. */
+export async function joinSecretFor(row: SessionRow, key: Uint8Array): Promise<string | null> {
+  const kept = secretOf(row.sessionId);
+  if (kept !== null) return kept;
+  if (row.joinHash === undefined || row.joinHash === null) return null;
+  const derived = await joinSecretOfKey(key, row.sessionId);
+  return toBase64Url(await sha256(derived)) === row.joinHash ? derived : null;
 }
 
 export const loadSessions = (areaId?: string, libraryId?: string): Promise<{ sessions: readonly SessionRow[] }> => {

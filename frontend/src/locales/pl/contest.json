@@ -34,16 +34,11 @@
     "preset": "Szablon",
     "presetOwn": "Własne ustawienia",
     "reactTitle": "Jak reaguje runda",
-    "timerStart": "Zegar rundy rusza",
-    "timer": {
-      "question": "z pytaniem",
-      "first": "z pierwszą odpowiedzią",
-      "none": "bez zegara"
-    },
-    "timerSeconds": "Zegar",
+    "roundLimit": "Limit czasu na pytanie",
+    "roundSeconds": "Czas na jedno pytanie",
     "sec": "s",
     "min": "min",
-    "onExpire": "Gdy zegar się skończy",
+    "onExpire": "Gdy czas się skończy",
     "onFirst": "Po pierwszej odpowiedzi",
     "onAll": "Gdy wszyscy odpowiedzą",
     "move": {
@@ -74,7 +69,9 @@
     "streakLimit": "Pełna premia serii po",
     "wrong": "Kara za złą odpowiedź",
     "toMap": "Wybierz wieże na mapie →",
-    "look": "Wygląd (na całą grę)"
+    "look": "Wygląd (na całą grę)",
+    "firstClock": "skróć czas",
+    "firstSeconds": "Czas po pierwszej odpowiedzi"
   },
   "pick": {
     "title": "Wieże do „{name}”",
@@ -395,6 +392,7 @@
     "gap": "Luka {n}",
     "typeOnDevice": "Wpisz odpowiedź na swoim urządzeniu",
     "answerOnDevice": "Odpowiedz na swoim urządzeniu",
+    "orderOnDevice": "Ułóż w kolejności na swoim urządzeniu",
     "noAnswers": "Nikt nie odpowiedział.",
     "others": {
       "one": "i {count} inna odpowiedź",

@@ -32,7 +32,7 @@ import { readGame, startGame } from './game';
 import { GameHost, GamePlay } from './GamePanel';
 import { intakeOf, type Learner } from './learn';
 import {
-  createSession, deleteSession, deliverSessionKeys, joinLink, loadSessions, openTitle, postEvents, rememberSecret, secretOf,
+  createSession, deleteSession, deliverSessionKeys, joinLink, joinSecretFor, loadSessions, openTitle, postEvents, rememberSecret,
   sealForIntake, sealForSession, sessionKeyOf, SESSION_KIND_LABEL, setSessionState, stripCard,
   type Credentials, type SessionEvent, type SessionKind, type SessionRow
 } from './live';
@@ -281,7 +281,9 @@ function SessionHost({ session, title, screen, onBack }: { session: SessionRow; 
   /* Die Live-Sitzung: die offene Hälfte ist `slot` (für eine Frage) oder `<kind>-p`. */
   const post = useCallback((kind: string, body: unknown, plain?: unknown) => send(kind, body, plain === undefined ? undefined : { kind: kind === 'question' ? 'slot' : `${kind}-p`, body: plain }), [send]);
 
-  const secret = secretOf(session.sessionId);
+  /* 2026-12-04 — das Geheimnis kommt aus dem Sitzungsschlüssel: QR und Link auch auf jedem anderen Gerät der Verwaltung. */
+  const [secret, setSecret] = useState<string | null>(null);
+  useEffect(() => { if (key === undefined) return; let alive = true; void joinSecretFor(session, key).then((v) => { if (alive) setSecret(v); }, () => undefined); return () => { alive = false; }; }, [session, key]);
   const page = session.pagePath ?? lib.settings().joinPage ?? null;
   const link = secret !== null && key !== undefined && page !== null ? joinLink(page, session.sessionId, secret, key, epoch) : null;
 

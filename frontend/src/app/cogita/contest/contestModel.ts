@@ -707,7 +707,8 @@ export function autoDecision(s: ContestState, now: number, grace: number): Decis
     const first = s.questions[0];
     const sessionEnd = rules.sessionTimer.enabled && first !== undefined ? first.startsAt + rules.sessionTimer.seconds * 1000 + shift(first.startsAt) : null;
     if (sessionEnd !== null && now >= sessionEnd) return { kind: 'final' };
-    const after = revealed.then === 'next' ? NEXT_AFTER_REVEAL : rules.nextQuestion.mode === 'timer' ? rules.nextQuestion.seconds * 1000 : null;
+    /* 2026-12-04 — „Nächste Frage nach … s" gilt immer, wenn es eingestellt ist (vorher zählte nach „aufdecken und weiter" fest 3,5 s). */
+    const after = rules.nextQuestion.mode === 'timer' ? rules.nextQuestion.seconds * 1000 : revealed.then === 'next' ? NEXT_AFTER_REVEAL : null;
     if (after !== null && now >= revealed.at + after + shift(revealed.at)) return q.index + 1 >= total ? { kind: 'final' } : { kind: 'ask', index: q.index + 1 };
     return { kind: 'none' };
   }

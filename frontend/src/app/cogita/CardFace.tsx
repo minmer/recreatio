@@ -256,7 +256,8 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
     options: a.form === 'one' || a.form === 'many' ? shownOrder(a.options.length) : [],
     left: a.form === 'match' ? a.left.map((_l, i) => i) : [],
     right: a.form === 'match' ? awayOrder(a.right.length) : [],
-    start: a.form === 'order' ? shuffleAway(a.items, Math.random) : []
+    /* 2026-12-04 — in einer Sitzung kommt die Karte ohne die richtige Folge (`stripCard`: `items` leer): dann beginnt die Liste mit den Stücken, wie die Leinwand sie zeigt (`shown`) — vorher stand auf dem Telefon nur „Sprawdź". */
+    start: a.form === 'order' ? (a.items.length > 0 ? shuffleAway(a.items, Math.random) : [...a.shown]) : []
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [card.key, card.fingerprint]);
 

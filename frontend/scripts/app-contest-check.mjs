@@ -182,6 +182,24 @@ try {
       ev('reveal', 2000, null, { index: 1, card: card('k1'), upto: 7, at: 2000, then: 'next', results: [], scores: [] })]);
     assert.deepEqual(M.autoDecision(lastQ, 2000 + M.NEXT_AFTER_REVEAL, 800), { kind: 'final' });
   });
+  check('rules: three times — the question, what is left after the first answer, the wait for the next question', () => {
+    const rt = rules({ firstAnswerAction: 'start_timer', allAnsweredAction: 'none', roundTimer: { enabled: true, seconds: 30, onExpire: 'next' },
+      actionTimer: { enabled: true, seconds: 5, onExpire: 'next' }, nextQuestion: { mode: 'timer', seconds: 9 } });
+    seq = 0;
+    const list = [ev('config', 0, null, config(rt)), ev('decider', 1, { tab: 'S' }), join_('ea', 2), join_('eb', 3),
+      ev('question', 6, null, { index: 0, total: 2, card: card('k0'), startsAt: 10_000, deadline: 40_000 })];
+    /* nobody answered: the whole question time (30 s) counts */
+    const quiet = M.readContest(list);
+    assert.equal(M.autoDecision(quiet, 39_000, 800).kind, 'none');
+    assert.deepEqual(M.autoDecision(quiet, 40_800, 800), { kind: 'reveal', index: 0, then: 'next', why: 'timer' });
+    /* the first answer leaves 5 s — earlier than the end of the question */
+    const first = [...list, answer('ea', 0, 12_100, 1, 2000, 10_000)];
+    assert.deepEqual(M.autoDecision(M.readContest(first), 12_200, 800), { kind: 'timer', index: 0, deadline: 17_000 });
+    /* after the reveal the next question waits the set 9 s, not the fixed 3.5 s */
+    const after = M.readContest([...list, ev('reveal', 20_000, null, { index: 0, card: card('k0'), upto: 9, at: 20_000, then: 'next', results: [], scores: [] })]);
+    assert.equal(M.autoDecision(after, 20_000 + 9000 - 1, 800).kind, 'none');
+    assert.deepEqual(M.autoDecision(after, 20_000 + 9000, 800), { kind: 'ask', index: 1 });
+  });
   check('commands: start, next (reveal first, then on), reveal once, end', () => {
     seq = 0;
     const lobby = M.readContest([ev('config', 0, null, config(r0)), join_('ea', 1)]);

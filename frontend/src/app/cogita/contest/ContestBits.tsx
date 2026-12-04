@@ -117,7 +117,17 @@ export function QuestionView({ card, tally, show, mine, size }: { card: Card; ta
       );
     }
     if (a.form === 'order') {
-      if (!shown) return <ul className={`ct-pieces is-${size}`} data-contest-order={a.shown.length}>{a.shown.map((x, i) => <li key={i} className="ct-piece"><TexText text={x} lines /></li>)}</ul>;
+      /* 2026-12-04 — die Stücke als Liste untereinander, mit Buchstaben (die Folge, in der sie auf den Geräten beginnen), nicht als lose Kacheln. */
+      if (!shown) {
+        return (
+          <>
+            <ol className={`ct-pieces is-list is-${size}`} data-contest-order={a.shown.length}>
+              {a.shown.map((x, i) => <li key={i} className="ct-piece"><span className="ct-piece-no" aria-hidden="true">{i < 26 ? String.fromCharCode(65 + i) : i + 1}</span><span className="ct-piece-text"><TexText text={x} lines /></span></li>)}
+            </ol>
+            <p className="ct-typehint">{t('contest.view.orderOnDevice')}</p>
+          </>
+        );
+      }
       const counts = orderCounts(card, tally);
       return (
         <ol className={`ct-seqlist is-${size}`} data-contest-order={a.items.length}>

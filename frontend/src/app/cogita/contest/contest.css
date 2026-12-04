@@ -177,6 +177,11 @@
 .ct-piece { padding: 0.5em 0.8em; border-radius: var(--wk-radius-sm); background: var(--ct-surface-2); color: var(--ct-ink); border: 1px solid var(--ct-line); font-weight: 600; overflow-wrap: break-word; }
 .ct-pieces { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--wk-space-2); justify-content: center; }
 .ct-pieces.is-tiles .ct-piece { font-family: var(--wk-mono); }
+/* 2026-12-04 — „Ułóż w kolejności": die Stücke untereinander, links bündig, mit Buchstaben; lange Stücke brechen um, nichts läuft über. */
+.ct-pieces.is-list { flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; width: 100%; box-sizing: border-box; }
+.ct-pieces.is-list .ct-piece { display: flex; gap: var(--wk-space-3); align-items: baseline; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+.ct-piece-no { flex: none; display: inline-grid; place-items: center; width: 1.7em; height: 1.7em; border-radius: var(--wk-radius-pill); background: var(--ct-accent); color: var(--ct-on-accent); font-size: 0.85em; font-weight: 800; }
+.ct-piece-text { flex: 1; min-width: 0; }
 .ct-match { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--wk-space-3); }
 .ct-match-col { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--wk-space-2); align-content: start; }
 .ct-match-head { font-size: 80%; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ct-muted); }
