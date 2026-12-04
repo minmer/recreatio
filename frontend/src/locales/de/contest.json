@@ -372,6 +372,7 @@
     "gap": "Lücke {n}",
     "typeOnDevice": "Tippe die Antwort auf deinem Gerät",
     "answerOnDevice": "Antworte auf deinem Gerät",
+    "orderOnDevice": "Bringe sie auf deinem Gerät in die Reihenfolge",
     "noAnswers": "Niemand hat geantwortet.",
     "others": {
       "one": "und {count} andere Antwort",

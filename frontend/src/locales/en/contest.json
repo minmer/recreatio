@@ -372,6 +372,7 @@
     "gap": "Gap {n}",
     "typeOnDevice": "Type the answer on your device",
     "answerOnDevice": "Answer on your device",
+    "orderOnDevice": "Put them in order on your device",
     "noAnswers": "Nobody answered.",
     "others": {
       "one": "and {count} other answer",

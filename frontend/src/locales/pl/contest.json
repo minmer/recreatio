@@ -392,6 +392,7 @@
     "gap": "Luka {n}",
     "typeOnDevice": "Wpisz odpowiedź na swoim urządzeniu",
     "answerOnDevice": "Odpowiedz na swoim urządzeniu",
+    "orderOnDevice": "Ułóż w kolejności na swoim urządzeniu",
     "noAnswers": "Nikt nie odpowiedział.",
     "others": {
       "one": "i {count} inna odpowiedź",
