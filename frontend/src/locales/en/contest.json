@@ -34,16 +34,11 @@
     "preset": "Template",
     "presetOwn": "Own settings",
     "reactTitle": "How a round reacts",
-    "timerStart": "Round clock starts",
-    "timer": {
-      "question": "with the question",
-      "first": "with the first answer",
-      "none": "no clock"
-    },
-    "timerSeconds": "Clock",
+    "roundLimit": "Time limit for a question",
+    "roundSeconds": "Time for one question",
     "sec": "s",
     "min": "min",
-    "onExpire": "When the clock runs out",
+    "onExpire": "When the time runs out",
     "onFirst": "After the first answer",
     "onAll": "When everyone has answered",
     "move": {
@@ -74,7 +69,9 @@
     "streakLimit": "Full streak bonus after",
     "wrong": "Penalty for a wrong answer",
     "toMap": "Choose towers on the map →",
-    "look": "Look (for the whole game)"
+    "look": "Look (for the whole game)",
+    "firstClock": "shorten the time",
+    "firstSeconds": "Time left after the first answer"
   },
   "pick": {
     "title": "Towers for “{name}”",

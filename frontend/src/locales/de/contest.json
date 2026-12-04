@@ -34,16 +34,11 @@
     "preset": "Vorlage",
     "presetOwn": "Eigene Einstellungen",
     "reactTitle": "Wie eine Runde reagiert",
-    "timerStart": "Die Rundenuhr startet",
-    "timer": {
-      "question": "mit der Frage",
-      "first": "mit der ersten Antwort",
-      "none": "keine Uhr"
-    },
-    "timerSeconds": "Uhr",
+    "roundLimit": "Zeitgrenze für eine Frage",
+    "roundSeconds": "Zeit für eine Frage",
     "sec": "s",
     "min": "min",
-    "onExpire": "Wenn die Uhr abläuft",
+    "onExpire": "Wenn die Zeit abläuft",
     "onFirst": "Nach der ersten Antwort",
     "onAll": "Wenn alle geantwortet haben",
     "move": {
@@ -74,7 +69,9 @@
     "streakLimit": "Voller Serienbonus nach",
     "wrong": "Abzug für eine falsche Antwort",
     "toMap": "Türme auf der Karte wählen →",
-    "look": "Aussehen (für das ganze Spiel)"
+    "look": "Aussehen (für das ganze Spiel)",
+    "firstClock": "Zeit verkürzen",
+    "firstSeconds": "Restzeit nach der ersten Antwort"
   },
   "pick": {
     "title": "Türme für „{name}“",

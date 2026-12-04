@@ -35,8 +35,6 @@ export interface ContestSettings {
   readonly theme: ContestTheme;
 }
 
-type TimerStart = 'question' | 'first' | 'none';
-const timerStartOf = (r: LiveRules): TimerStart => (r.firstAnswerAction === 'start_timer' && r.actionTimer.enabled ? 'first' : r.roundTimer.enabled ? 'question' : 'none');
 
 /** Eine Zahl: getippt wird frei, in die Grenzen gesetzt erst beim Verlassen des Feldes (sonst würde aus „12" mit Minimum 3 eine „32"). */
 function NumberField({ label, value, min, max, onChange, unit }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void; unit?: string }) {
@@ -73,37 +71,40 @@ function RulesForm({ rules, mode, onChange, t }: { rules: LiveRules; mode: Conte
   const S = 'contest.setup';
   const set = (patch: Partial<LiveRules>) => onChange(readRules({ ...rules, ...patch }));
   const score = (patch: Partial<LiveRules['scoring']>) => onChange(readRules({ ...rules, scoring: { ...rules.scoring, ...patch } }));
-  const start = timerStartOf(rules);
   const moveOptions = [
     { value: 'none' as const, label: t(`${S}.move.none`) },
     { value: 'reveal' as const, label: t(`${S}.move.reveal`) },
     { value: 'next' as const, label: t(`${S}.move.next`) }
   ];
-  const expire = start === 'first' ? rules.actionTimer.onExpire : rules.roundTimer.onExpire;
-  const setStart = (s: TimerStart) => {
-    const seconds = start === 'first' ? rules.actionTimer.seconds : rules.roundTimer.seconds;
-    const onExpire = expire === 'none' ? 'reveal' : expire;
-    if (s === 'question') set({ roundTimer: { enabled: true, seconds, onExpire }, actionTimer: { ...rules.actionTimer, enabled: false }, firstAnswerAction: rules.firstAnswerAction === 'start_timer' ? 'none' : rules.firstAnswerAction });
-    else if (s === 'first') set({ firstAnswerAction: 'start_timer', actionTimer: { enabled: true, seconds, onExpire }, roundTimer: { ...rules.roundTimer, enabled: false } });
-    else set({ roundTimer: { ...rules.roundTimer, enabled: false }, actionTimer: { ...rules.actionTimer, enabled: false }, firstAnswerAction: rules.firstAnswerAction === 'start_timer' ? 'none' : rules.firstAnswerAction });
-  };
-  const setSeconds = (n: number) => (start === 'first' ? set({ actionTimer: { ...rules.actionTimer, seconds: n } }) : set({ roundTimer: { ...rules.roundTimer, seconds: n } }));
-  const setExpire = (m: 'none' | 'reveal' | 'next') => (start === 'first' ? set({ actionTimer: { ...rules.actionTimer, onExpire: m } }) : set({ roundTimer: { ...rules.roundTimer, onExpire: m } }));
-
+  /* 2026-12-04 — drei Zeiten, jede für sich und jede wirkt wirklich: die ganze Frage (`roundTimer`), was nach der ersten Antwort bleibt
+     (`actionTimer`, nur wenn „nach der ersten Antwort" auf der Uhr steht) und die Wartezeit bis zur nächsten Frage (`nextQuestion`).
+     Vorher zeigte das Feld je nach „Uhr startet" nur EINE der beiden Uhren; die andere lief unsichtbar weiter (der Voreinstellung 12 s). */
+  const afterFirst = rules.firstAnswerAction === 'start_timer' && rules.actionTimer.enabled ? 'start_timer' : rules.firstAnswerAction === 'start_timer' ? 'none' : rules.firstAnswerAction;
+  const expireOf = (m: 'none' | 'reveal' | 'next'): 'reveal' | 'next' => (m === 'next' ? 'next' : 'reveal');
+  const expire = expireOf(rules.roundTimer.enabled ? rules.roundTimer.onExpire : rules.actionTimer.onExpire);
+  const setExpire = (m: 'reveal' | 'next') => set({ roundTimer: { ...rules.roundTimer, onExpire: m }, actionTimer: { ...rules.actionTimer, onExpire: m } });
+  const setAfterFirst = (v: 'none' | 'start_timer' | 'reveal' | 'next') => set(v === 'start_timer'
+    ? { firstAnswerAction: 'start_timer', actionTimer: { ...rules.actionTimer, enabled: true, onExpire: expire } }
+    : { firstAnswerAction: v, actionTimer: { ...rules.actionTimer, enabled: false } });
+  const noClock = !rules.roundTimer.enabled && afterFirst !== 'start_timer';
   return (
     <>
       {mode === 'live' && (
         <fieldset className="cg-ct-group" data-contest-react="">
           <legend>{t(`${S}.reactTitle`)}</legend>
           <div className="cg-ct-grid">
-            <Choice label={t(`${S}.timerStart`)} value={start} onChange={setStart} options={[
-              { value: 'question', label: t(`${S}.timer.question`) },
-              { value: 'first', label: t(`${S}.timer.first`) },
-              { value: 'none', label: t(`${S}.timer.none`) }
+            <label className="pe-check cg-ct-check">
+              <input type="checkbox" checked={rules.roundTimer.enabled} onChange={(e) => set({ roundTimer: { ...rules.roundTimer, enabled: e.target.checked, onExpire: expire } })} />
+              <span>{t(`${S}.roundLimit`)}</span>
+            </label>
+            {rules.roundTimer.enabled && <NumberField label={t(`${S}.roundSeconds`)} value={rules.roundTimer.seconds} min={3} max={600} onChange={(n) => set({ roundTimer: { ...rules.roundTimer, seconds: n } })} unit={t(`${S}.sec`)} />}
+            <Choice label={t(`${S}.onFirst`)} value={afterFirst} onChange={setAfterFirst} options={[
+              ...moveOptions.slice(0, 1),
+              { value: 'start_timer' as const, label: t(`${S}.firstClock`) },
+              ...moveOptions.slice(1)
             ]} />
-            {start !== 'none' && <NumberField label={t(`${S}.timerSeconds`)} value={start === 'first' ? rules.actionTimer.seconds : rules.roundTimer.seconds} min={3} max={600} onChange={setSeconds} unit={t(`${S}.sec`)} />}
-            {start !== 'none' && <Choice label={t(`${S}.onExpire`)} value={expire} onChange={setExpire} options={moveOptions.slice(1)} />}
-            {start !== 'first' && <Choice label={t(`${S}.onFirst`)} value={rules.firstAnswerAction === 'start_timer' ? 'none' : rules.firstAnswerAction} onChange={(v) => set({ firstAnswerAction: v })} options={moveOptions} />}
+            {afterFirst === 'start_timer' && <NumberField label={t(`${S}.firstSeconds`)} value={rules.actionTimer.seconds} min={3} max={600} onChange={(n) => set({ actionTimer: { ...rules.actionTimer, seconds: n } })} unit={t(`${S}.sec`)} />}
+            {!noClock && <Choice label={t(`${S}.onExpire`)} value={expire} onChange={setExpire} options={[moveOptions[1]!, moveOptions[2]!] as readonly { value: 'reveal' | 'next'; label: string }[]} />}
             <Choice label={t(`${S}.onAll`)} value={rules.allAnsweredAction} onChange={(v) => set({ allAnsweredAction: v })} options={moveOptions} />
             <Choice label={t(`${S}.next`)} value={rules.nextQuestion.mode} onChange={(v) => set({ nextQuestion: { ...rules.nextQuestion, mode: v } })} options={[
               { value: 'manual', label: t(`${S}.nextManual`) },
@@ -116,7 +117,7 @@ function RulesForm({ rules, mode, onChange, t }: { rules: LiveRules; mode: Conte
             </label>
             {rules.sessionTimer.enabled && <NumberField label={t(`${S}.sessionMinutes`)} value={Math.round(rules.sessionTimer.seconds / 60)} min={1} max={600} onChange={(n) => set({ sessionTimer: { enabled: true, seconds: n * 60 } })} unit={t(`${S}.min`)} />}
           </div>
-          {start === 'none' && rules.allAnsweredAction === 'none' && rules.firstAnswerAction !== 'reveal' && rules.firstAnswerAction !== 'next' && <p className="wk-note">{t(`${S}.manualOnly`)}</p>}
+          {noClock && rules.allAnsweredAction === 'none' && afterFirst === 'none' && <p className="wk-note">{t(`${S}.manualOnly`)}</p>}
         </fieldset>
       )}
       <fieldset className="cg-ct-group" data-contest-points="">
