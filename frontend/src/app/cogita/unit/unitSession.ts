@@ -29,7 +29,7 @@
 
 import type { Me } from '../../core/me';
 import type { CogitaLibrary } from '../store';
-import { newSession } from '../lesson/lessonApi';
+import { createSessionFrom } from '../sessionCore';
 import { DEFAULT_THRESHOLDS } from '../lesson/lessonTally';
 import { bodies, type Opened } from '../sessionEvents';
 import { groupAnswersOf, type GroupAnswer, type GroupCloseEvent, type GroupsEvent, type GroupStateEvent } from './groupsModel';
@@ -112,7 +112,7 @@ export async function createUnitSession(lib: CogitaLibrary, me: Me, input: { are
   const doc = lib.docs('unit').find((d) => d.id === input.unitId);
   if (doc === undefined) throw new Error('unit');
   const config = { title: input.title, unitId: input.unitId, unit: doc.data, parts: [], showVotes: 'after', thresholds: DEFAULT_THRESHOLDS };
-  const session = await newSession(lib, me, { areaId: input.areaId, kind: 'lesson', title: input.title, join: true }, config,
+  const session = await createSessionFrom(lib, me, { areaId: input.areaId, kind: 'lesson', title: input.title, joinLink: true, joinCode: true }, config,
     { library: lib.libraryId, lesson: true, unit: input.unitId });
   return session.sessionId;
 }

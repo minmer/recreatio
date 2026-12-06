@@ -395,7 +395,22 @@
     "sent": "Wysłano — czekamy na innych.",
     "loadingBase": "Wczytywanie…",
     "cannotRead": "Tej bazy wiedzy nie możesz czytać — przebieg bez konta działa w bazie z obszaru publicznego (albo z linkiem do niego).",
-    "noFlow": "Tego przebiegu nie ma w bazie wiedzy."
+    "noFlow": "Tego przebiegu nie ma w bazie wiedzy.",
+    "leadHere": "Kroki automatyczne (odsłanianie i dalej według zasad, zegar) wykonuje to urządzenie.",
+    "leadElsewhere": "Kroki automatyczne wykonuje inne Twoje urządzenie (lub karta). Przyciski działają także tutaj.",
+    "leadTake": "Prowadź stąd",
+    "cardMissing": "Karty tego pytania nie ma już w bazie wiedzy — nie da się ocenić odpowiedzi.",
+    "form": {
+      "join": "Kto bierze udział",
+      "classJoins": "Cała klasa jest w niej sama z siebie — bez kodu i bez linku.",
+      "fixedJoin": "Dołącza się kodem QR albo wpisanym kodem.",
+      "fixedJoinClass": "Klasa jest w niej sama z siebie; inni dołączają kodem QR albo wpisanym kodem.",
+      "start": "Start",
+      "startNow": "Teraz — otwórz sesję",
+      "startLater": "Później — czeka na liście",
+      "startLaterClass": "Później — czeka na liście (klasa widzi poczekalnię)",
+      "made": "Sesja utworzona — czeka na liście, aż ją otworzysz."
+    }
   },
   "branch": {
     "title": "Drogi w przebiegach",

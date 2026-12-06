@@ -107,3 +107,26 @@
   .cg-live-screen.cg-lesson-student { padding: var(--wk-space-2); }
   .cg-fit .cg-face { padding: 0.75em; }
 }
+
+/* 2026-12-06 — die Punkte einer Stunde (Planung: Erkunden, Sitzung, die Teile) und die Stunde nach dem Plan (Führen, „Weiter"). */
+.cg-plan-points { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); }
+.cg-plan-points > h3, .cg-plan-points > p { margin: 0; }
+.cg-plan-pointlist { display: grid; gap: var(--wk-space-2); margin: 0; padding: 0 0 0 var(--wk-space-5); }
+.cg-plan-point { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-2) 0; border-bottom: 1px solid var(--wk-line); }
+.cg-plan-point > p { margin: 0; }
+.cg-plan-pointhead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); }
+.cg-plan-pointhead > strong { flex: 1 1 12rem; min-width: 0; overflow-wrap: break-word; }
+.cg-plan-pointbody { display: grid; gap: var(--wk-space-2); grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); align-items: end; }
+.cg-plan-pointbody > p { grid-column: 1 / -1; margin: 0; }
+.cg-plan-pointmore > summary { cursor: pointer; color: var(--wk-ink-2); }
+.cg-plan-pointmore > p { margin: var(--wk-space-2) 0 0; }
+.cg-plan-runlist { display: grid; gap: var(--wk-space-1); margin: 0; padding: 0 0 0 var(--wk-space-5); }
+.cg-plan-runpoint { padding: var(--wk-space-1) var(--wk-space-2); border-radius: var(--wk-radius-sm); overflow-wrap: break-word; }
+.cg-plan-runpoint.is-now { background: var(--wk-sunk); box-shadow: inset 4px 0 0 var(--wk-accent); font-weight: 700; }
+.cg-plan-runpoint.is-done { color: var(--wk-ink-2); }
+.cg-plan-now { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-left: 4px solid var(--wk-accent); border-radius: var(--wk-radius); background: var(--wk-surface); }
+.cg-plan-now > * { margin: 0; justify-self: start; }
+.cg-plan-runacts .wk-btn { min-height: 2.75rem; }
+@media (max-width: 40rem) {
+  .cg-plan-runacts .wk-btn { flex: 1 1 100%; justify-content: center; }
+}

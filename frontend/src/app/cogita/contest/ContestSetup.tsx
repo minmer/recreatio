@@ -10,17 +10,22 @@
  *                       (Turm für Turm, gemischt, abwechselnd), wie viele je Turm
  *   3. anlegen          die Sitzung entsteht (`createContest`), die Seite geht zum Pult (Nauka → Zawody)
  * </code>
+ *
+ * 2026-12-06 — das Fenster beginnt mit dem gemeinsamen Teil JEDER neuen Sitzung (`SessionForm.tsx`: Titel, für welche Klasse,
+ * wer mitmacht); Art, Aussehen und Regeln der Zawody sind ihr eigener Teil darunter.
  */
 
-import { useId, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 
 import type { T } from '../../core/i18n';
 import type { Me } from '../../core/me';
-import { myEpochKeys } from '../../areas/area';
 import { Modal } from '../../ui/Modal';
 import type { Card } from '../cardBasics';
 import { DEFAULT_RULES, PRESETS, readRules, type LiveRules } from '../rules';
 import type { CogitaLibrary } from '../store';
+import { myClasses } from '../classes/classes';
+import { draftFor, SessionFields, type ClassChoice } from '../SessionForm';
+import { areaOf, titleOf, type SessionDraft } from '../sessionDraft';
 import type { World } from '../worldmap/wmTypes';
 import { createContest } from './contestApi';
 import { ThemeSample } from './ContestBoard';
@@ -29,6 +34,8 @@ import './contest.css';
 
 export interface ContestSettings {
   readonly title: string;
+  /** Der gemeinsame Teil (Titel, Klasse oder Bereich der Baza). */
+  readonly draft: SessionDraft;
   readonly mode: ContestMode;
   readonly rules: LiveRules;
   readonly raceMinutes: number;
@@ -153,8 +160,10 @@ function RulesForm({ rules, mode, onChange, t }: { rules: LiveRules; mode: Conte
 }
 
 /** DAS FENSTER: Art, Reaktionen, Punkte — dann weiter zur Karte. */
-export function ContestSetupModal({ initial, ownRules, onNext, onClose, t }: {
+export function ContestSetupModal({ initial, ownRules, classes, onNext, onClose, t }: {
   initial: ContestSettings;
+  /** Die Klassen, die ich mit dieser Baza führe (Zawody für eine Klasse liegen in ihrem Bereich). */
+  classes: readonly ClassChoice[];
   /** Eigene Regeln der Baza (Wpisy der Art `rules`). */
   ownRules: readonly { readonly id: string; readonly name: string; readonly rules: unknown }[];
   onNext: (s: ContestSettings) => void;
@@ -172,8 +181,9 @@ export function ContestSetupModal({ initial, ownRules, onNext, onClose, t }: {
   };
   return (
     <Modal title={t(`${S}.title`)} onClose={onClose} wide>
-      <form className="cg cg-ct-setup" data-contest-setup="" onSubmit={(e) => { e.preventDefault(); onNext({ ...s, title: s.title.trim() || t(`${S}.defaultTitle`) }); }}>
-        <label className="wk-field"><span>{t(`${S}.name`)}</span><input value={s.title} maxLength={120} placeholder={t(`${S}.defaultTitle`)} onChange={(e) => setS({ ...s, title: e.target.value })} autoFocus data-contest-title="" /></label>
+      <form className="cg cg-ct-setup" data-contest-setup="" onSubmit={(e) => { e.preventDefault(); onNext({ ...s, title: titleOf(s.draft, t(`${S}.defaultTitle`)) }); }}>
+        <SessionFields value={s.draft} onChange={(draft) => setS({ ...s, draft })} kinds={['contest']} classes={classes} join="fixed" own={false}
+          titleData="contest-title" titlePlaceholder={t(`${S}.defaultTitle`)} />
         <fieldset className="wk-field cg-ct-modes">
           <legend>{t(`${S}.kind`)}</legend>
           {(['live', 'race'] as const).map((m) => (
@@ -240,7 +250,7 @@ export function useContestPick({ lib, me, world, cards, viewKey, enabled, t, onM
 }): ContestPick {
   const S = 'contest.pick';
   const [stage, setStage] = useState<'off' | 'setup' | 'map'>('off');
-  const [settings, setSettings] = useState<ContestSettings>(() => ({ title: '', mode: 'live', rules: PRESETS.find((p) => p.id === 'sprint_race')?.rules ?? DEFAULT_RULES, raceMinutes: 10, theme: 'studio' }));
+  const [settings, setSettings] = useState<ContestSettings>(() => ({ title: '', draft: draftFor(lib, { kind: 'contest' }), mode: 'live', rules: PRESETS.find((p) => p.id === 'sprint_race')?.rules ?? DEFAULT_RULES, raceMinutes: 10, theme: 'studio' }));
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [order, setOrder] = useState<ContestOrder>('tower');
   const [pick, setPick] = useState<'all' | 'each' | 'total'>('all');
@@ -259,6 +269,14 @@ export function useContestPick({ lib, me, world, cards, viewKey, enabled, t, onM
   const withQuestions = world.order.filter((id) => towerCards(id).length > 0);
 
   const ownRules = lib.docs('rules').map((e) => ({ id: e.id, name: String(e.data.name ?? t(`${S}.ownRules`)), rules: e.data.rules }));
+  /* 2026-12-06 — die Klassen für den gemeinsamen Teil des Fensters (dieselbe Liste wie überall: `myClasses`). */
+  const [classes, setClasses] = useState<readonly ClassChoice[]>([]);
+  useEffect(() => {
+    if (stage !== 'setup' || me === null) return undefined;
+    let alive = true;
+    void myClasses(true, lib.libraryId).then((found) => { if (alive) setClasses(found); }, () => undefined);
+    return () => { alive = false; };
+  }, [stage, me, lib.libraryId]);
   const toggle = (id: string) => {
     if (towerCards(id).length === 0) { setNote(t(`${S}.noQuestions`, { name: world.places.get(id)?.label ?? id })); return; }
     setNote(null);
@@ -270,15 +288,10 @@ export function useContestPick({ lib, me, world, cards, viewKey, enabled, t, onM
     setBusy(true);
     setNote(null);
     try {
-      const area = await myEpochKeys(me.ring, lib.areaId);
-      const epoch = Math.max(...area.keys());
-      const areaKey = area.get(epoch);
-      if (areaKey === undefined) throw new Error(t(`${S}.noKey`));
-      const host = me.roles.find((r) => r.kind === 'person') ?? me.person;
-      const session = await createContest({
-        areaId: lib.areaId, libraryId: lib.libraryId, hostRoleId: host.id, epoch, title: settings.title, mode: settings.mode, rules: settings.rules, theme: settings.theme,
-        viewKey, towers: ordered, cards: keys, order, raceSeconds: settings.raceMinutes * 60
-      }, areaKey);
+      const session = await createContest(lib, me, {
+        areaId: areaOf(settings.draft), title: settings.title, mode: settings.mode, rules: settings.rules, theme: settings.theme,
+        viewKey, towers: ordered, cards: keys, order, raceSeconds: settings.raceMinutes * 60, deliver: settings.draft.classId !== ''
+      });
       setStage('off');
       setChosen(new Set());
       onMade(session.sessionId);
@@ -329,7 +342,7 @@ export function useContestPick({ lib, me, world, cards, viewKey, enabled, t, onM
   );
 
   const modal: ReactNode = stage !== 'setup' ? null : (
-    <ContestSetupModal t={t} initial={settings} ownRules={ownRules} onClose={() => setStage('off')}
+    <ContestSetupModal t={t} initial={settings} ownRules={ownRules} classes={classes} onClose={() => setStage('off')}
       onNext={(s) => { setSettings(s); setStage('map'); }} />
   );
 

@@ -1,0 +1,229 @@
+{
+  "levelN": "Ebene {n}",
+  "theWhole": "das ganze Werk",
+  "scopeName": "{number} {title}",
+  "untitled": "(ohne Titel)",
+  "turnLabel": "Wer dran ist",
+  "owner": {
+    "author": "Du bist dran",
+    "ai": "Die KI ist dran",
+    "none": "Hier wartet nichts"
+  },
+  "turn": {
+    "decideWhole": "Die Beschreibung des Ganzen wartet auf deine Entscheidung.",
+    "decide": {
+      "one": "{scope} — {level}: {count} von {total} wartet auf deine Entscheidung.",
+      "other": "{scope} — {level}: {count} von {total} warten auf deine Entscheidung."
+    },
+    "decideSelf": "{scope} wartet auf deine Entscheidung.",
+    "read": {
+      "one": "{scope}: {count} Text ist geschrieben und noch nicht gelesen — du bist mit Lesen dran.",
+      "other": "{scope}: {count} Texte sind geschrieben und noch nicht gelesen — du bist mit Lesen dran."
+    },
+    "describeWhole": "Warten auf die KI: sie beschreibt das Ganze.",
+    "reviseWhole": "Warten auf die KI: sie überarbeitet das Ganze nach deinen Notizen.",
+    "propose": "Warten auf die KI: sie schlägt die Ebene „{level}“ von {scope} vor.",
+    "revise": {
+      "one": "Warten auf die KI: sie überarbeitet {count} Stück von {scope}.",
+      "other": "Warten auf die KI: sie überarbeitet {count} Stücke von {scope}."
+    },
+    "proposeBelow": "Alles auf der Ebene „{level}“ von {scope} ist entschieden — jetzt bereitet die KI die Ebene „{next}“ vor.",
+    "write": {
+      "one": "Alles in {scope} ist entschieden — jetzt schreibt die KI den Text von {first}.",
+      "other": "Alles in {scope} ist entschieden — jetzt schreibt die KI den Text ({count} Einheiten, zuerst {first})."
+    },
+    "deeper": "Alles in {scope} ist entschieden; die Arbeit geht weiter unten weiter.",
+    "done": "In {scope} wartet nichts."
+  },
+  "request": {
+    "work": "Werk: „{title}“ — Projekt {project}.",
+    "scopeWhole": "Bereich: das ganze Werk.",
+    "scopeNode": "Bereich: {number} „{title}“ (Knoten {ref}).",
+    "job": {
+      "describeWhole": "Aufgabe: beschreibe das Ganze — Beschreibung, Leser, Zweck, Kernsatz, Bauweise, Kernwortschatz, Entscheidungen und offene Fragen.",
+      "reviseWhole": "Aufgabe: überarbeite die Beschreibung des Ganzen nach den Notizen des Autors.",
+      "propose": "Aufgabe: schlage die Einheiten der Ebene „{level}“ für {scope} vor — jede mit Titel, Zweck, Kernsatz, warum hier, Rolle, was sie bringt, Umfang und dem Begriffsplan.",
+      "revise": "Aufgabe: überarbeite diese Stücke nach den Notizen und Urteilen des Autors:",
+      "proposeBelow": "Aufgabe: schlage die Einheiten der Ebene „{next}“ unter jedem dieser angenommenen Stücke vor:",
+      "write": "Aufgabe: schreibe den Text dieser Einheiten (ihr Plan ist angenommen):"
+    },
+    "item": "- {number} „{title}“ ({ref})",
+    "itemRevise": "- {number} „{title}“ ({ref}) — zu überarbeiten",
+    "itemAgain": "- {number} „{title}“ ({ref}) — der Autor ist nicht zufrieden, noch ein Durchgang",
+    "more": {
+      "one": "… und {count} weiteres.",
+      "other": "… und {count} weitere."
+    },
+    "remove": "Der Autor will diese streichen (sende sie mit \"remove\": true):",
+    "targetWhole": "das Ganze",
+    "targetNode": "Knoten {ref}",
+    "how1": "1. Rufe get_work_progress auf, dann get_work_level für {target} (Projekt {project}).",
+    "how2": "2. Folge der Anleitung guide-work.",
+    "how3": "3. Beantworte jede offene Notiz des Autors mit einer Notiz \"by\": \"ai\".",
+    "how4": "4. Sende EIN recreatio/scriptorium-Dokument nur für diese Ebene. Markiere nichts als angenommen (kein review, kein acceptedSig).",
+    "copy": "Bitte an die KI kopieren",
+    "copied": "Kopiert — füge sie in dein Gespräch mit der KI ein.",
+    "manual": "Kopieren ging nicht — markiere den Text und kopiere ihn selbst:",
+    "show": "Bitte ansehen"
+  },
+  "changes": {
+    "title": "Was der letzte Import geändert hat",
+    "levelCount": "{level}: {count}",
+    "kinds": {
+      "node": {
+        "one": "{count} Knoten",
+        "other": "{count} Knoten"
+      },
+      "entry": {
+        "one": "{count} Eintrag",
+        "other": "{count} Einträge"
+      },
+      "rule": {
+        "one": "{count} Regel",
+        "other": "{count} Regeln"
+      },
+      "unittemplate": {
+        "one": "{count} Vorlage einer Einheit",
+        "other": "{count} Vorlagen von Einheiten"
+      },
+      "text": {
+        "one": "{count} Text",
+        "other": "{count} Texte"
+      },
+      "project": {
+        "one": "das Ganze",
+        "other": "das Ganze"
+      },
+      "worktemplate": {
+        "one": "{count} Werkvorlage",
+        "other": "{count} Werkvorlagen"
+      },
+      "texttype": {
+        "one": "{count} Textart",
+        "other": "{count} Textarten"
+      },
+      "delivery": {
+        "one": "{count} Vortrag",
+        "other": "{count} Vorträge"
+      }
+    },
+    "kindName": {
+      "node": "Teil",
+      "rule": "Regel",
+      "unittemplate": "Vorlage",
+      "text": "Text",
+      "project": "Ganzes",
+      "worktemplate": "Werkvorlage",
+      "texttype": "Textart",
+      "delivery": "Vortrag"
+    },
+    "unnamed": "{kind} {n}",
+    "change": {
+      "new": "neu",
+      "changed": "geändert",
+      "removed": "gelöscht"
+    }
+  },
+  "actions": {
+    "label": "Deine Entscheidung",
+    "accepted": "Annehmen",
+    "revise": "Überarbeiten",
+    "again": "Nicht zufrieden",
+    "remove": "Streichen",
+    "comment": "Kommentar",
+    "into": {
+      "one": "Hinein ({count})",
+      "other": "Hinein ({count})"
+    },
+    "read": "Lesen",
+    "edit": "Bearbeiten"
+  },
+  "compose": {
+    "revise": "Was soll die KI ändern?",
+    "comment": "Dein Kommentar für die KI",
+    "placeholder": "Mit eigenen Worten …",
+    "save": {
+      "revise": "Überarbeiten",
+      "comment": "Kommentar speichern"
+    },
+    "cancel": "Abbrechen",
+    "hint": "Strg+Enter speichert, Esc bricht ab"
+  },
+  "someEntry": "ein Eintrag",
+  "fields": {
+    "description": "Beschreibung",
+    "audience": "Für wen",
+    "purpose": "Zweck",
+    "synopsis": "Kernsatz",
+    "approach": "Bauweise",
+    "why": "Warum hier",
+    "brings": "Was es bringt",
+    "role": "Rolle",
+    "budget": "Umfang",
+    "concepts": "Begriffe",
+    "sources": "Quellen",
+    "decisions": "Entscheidungen",
+    "questions": "Offene Fragen",
+    "notes": {
+      "one": "Gespräch ({count} offene Notiz)",
+      "other": "Gespräch ({count} offene Notizen)"
+    }
+  },
+  "budget": {
+    "words": {
+      "one": "{count} Wort",
+      "other": "{count} Wörter"
+    },
+    "minutes": {
+      "one": "{count} Minute",
+      "other": "{count} Minuten"
+    },
+    "pages": {
+      "one": "{count} Seite",
+      "other": "{count} Seiten"
+    }
+  },
+  "byAi": "KI:",
+  "byAuthor": "Du:",
+  "para": "Absatz {n}:",
+  "onlyTitle": "Bisher nur ein Titel — die KI muss es noch beschreiben.",
+  "saveFailed": "Die Entscheidung konnte nicht gespeichert werden.",
+  "tree": {
+    "label": "Das Werk als Baum",
+    "show": "Baum zeigen",
+    "hide": "Baum ausblenden",
+    "open": "{title} aufklappen",
+    "close": "{title} zuklappen",
+    "more": {
+      "one": "{count} weiteres",
+      "other": "{count} weitere"
+    },
+    "legend": "Was die Zeichen bedeuten"
+  },
+  "queue": {
+    "label": "Zu entscheiden"
+  },
+  "crumbs": "Wo du bist",
+  "crumbWhole": "Ganzes",
+  "progress": "{decided} von {total} entschieden",
+  "emptyWork": "Dieses Werk hat noch keine Teile. Beginne mit einer Gestalt, oder lass die KI die erste Ebene vorschlagen.",
+  "keys": "Tasten: A annehmen · R überarbeiten · N nicht zufrieden · X streichen · C Kommentar · J / K nächste / vorige · Enter auf / zu",
+  "importTitle": "Die Antwort der KI importieren",
+  "toRead": "Jetzt lesen",
+  "toReview": "Zur Durchsicht",
+  "toStructure": "Struktur bearbeiten",
+  "langToggle": "Oberfläche in der Sprache des Werks ({lang})",
+  "langName": {
+    "pl": "Polnisch",
+    "de": "Deutsch",
+    "en": "Englisch"
+  },
+  "tabs": {
+    "przeglad": "Durchsicht",
+    "czytanie": "Lesen",
+    "plan": "Plan",
+    "more": "Mehr",
+    "moreOn": "Mehr: {tab}"
+  },
+  "decision": "{text} — {why}"
+}

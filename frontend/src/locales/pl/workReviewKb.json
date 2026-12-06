@@ -1,0 +1,12 @@
+{
+  "title": "Baza wiedzy dzieła",
+  "none": "To dzieło nie ma jeszcze bazy wiedzy — żyją w niej osoby, miejsca i pojęcia dzieła (plany pojęć, kontrola, słowniczek). Utwórz ją z rodzajami jego szablonu albo połącz istniejącą.",
+  "failed": "Nie udało się utworzyć bazy wiedzy: {reason}",
+  "partial": "Baza wiedzy jest połączona, ale nie wszystko zostało ustawione: {reason}",
+  "create": "Utwórz bazę wiedzy",
+  "retry": "Spróbuj ponownie",
+  "creating": "Tworzenie…",
+  "dismiss": "Rozumiem",
+  "useExisting": "albo połącz istniejącą…",
+  "link": "Połącz"
+}

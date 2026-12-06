@@ -28,26 +28,38 @@ import { planNewWork, templateChoices, templateDoc, templateError, type Template
 
 /**
  * DIE BAZA WIEDZY EINES WERKS anlegen: im Bereich des Skryptorium, mit dem Schema der Vorlage, dem Zweck „Wissen eines
- * Werks" und dem Skryptorium als Quelle. `schemaFailed`: die Baza steht, ihre Arten aber nicht (der Grund).
+ * Werks" und dem Skryptorium als Quelle.
+ *
+ * 2026-12-06 — VERLÄSSLICH: die Baza wird GLEICH nach dem Anlegen im Werk verlinkt (`link`) — scheitert danach ein Schritt
+ * (Arten, Einstellungen), bleibt sie dem Werk, und `problems` sagt, was fehlt (vorher blieb sie verwaist, und ein zweiter
+ * Versuch legte eine zweite an). Die Einstellungen werden bei einem Konflikt nach einem Abgleich noch einmal geschrieben.
+ * Wirft nur, wenn die Baza selbst nicht entsteht.
  */
-export async function createWorkBase(me: Me, library: OpenLibrary, name: string, schema: Record<string, unknown> | null): Promise<{ baseId: string; schemaFailed: string | null }> {
+export async function createWorkBase(me: Me, library: OpenLibrary, name: string, schema: Record<string, unknown> | null, link: (baseId: string) => Promise<void>): Promise<{ baseId: string; problems: string[] }> {
   const baseId = await createLibrary(me.ring, library.areaId, name, 'knowledge');
+  const problems: string[] = [];
+  const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
+  try { await link(baseId); } catch (e) { problems.push(reason(e)); }
   const kstore = storeOf(me.ring, { libraryId: baseId, areaId: library.areaId });
-  await kstore.sync();
+  await kstore.sync().catch((e: unknown) => { problems.push(reason(e)); });
   const lib = new CogitaLibrary(kstore, true);
-  let schemaFailed: string | null = null;
   if (schema !== null) {
     try {
       const plan = planImport(lib, schema);
-      if ('error' in plan) schemaFailed = plan.error;
+      if ('error' in plan) problems.push(plan.error);
       else await applyImport(lib, plan, () => undefined);
     } catch (e) {
-      schemaFailed = e instanceof Error ? e.message : String(e);
+      problems.push(reason(e));
     }
   }
-  const had = lib.settings().sources;
-  await lib.saveSettings({ purpose: 'work', sources: [...had.filter((s) => s.id !== library.libraryId), { id: library.libraryId, kind: 'writing', name: library.name }] });
-  return { baseId, schemaFailed };
+  const settings = async () => {
+    const had = lib.settings().sources;
+    await lib.saveSettings({ purpose: 'work', sources: [...had.filter((x) => x.id !== library.libraryId), { id: library.libraryId, kind: 'writing', name: library.name }] });
+  };
+  try { await settings(); } catch {
+    try { await kstore.sync(); await settings(); } catch (e) { problems.push(reason(e)); }
+  }
+  return { baseId, problems };
 }
 
 const EMPTY = '';
@@ -93,12 +105,18 @@ export function NewWork({ me, store, library, preset }: { me: Me; store: Library
       if (real.knowledge !== null && project !== undefined) {
         setBusy(t('workOverview.new.savingBase'));
         try {
-          const made = await createWorkBase(me, library, real.knowledge.name, real.knowledge.schema);
-          await store.save(patchNode(project, { knowledge: [{ base: made.baseId }] }));
-          if (made.schemaFailed !== null) toast(t('workOverview.new.schemaFailed', { reason: made.schemaFailed }), { kind: 'error' });
+          const made = await createWorkBase(me, library, real.knowledge.name, real.knowledge.schema,
+            async (baseId) => { await store.save(patchNode(store.get(projectId) ?? project, { knowledge: [{ base: baseId }] })); });
+          if (made.problems.length > 0) {
+            const why = made.problems.join('; ');
+            await store.save(patchNode(store.get(projectId) ?? project, { knowledgeProblem: why })).catch(() => undefined);
+            toast(t('workOverview.new.schemaFailed', { reason: why }), { kind: 'error' });
+          }
         } catch (e) {
-          /* Das Werk steht; die Übersicht sagt, dass ihm die Baza fehlt. */
-          toast(t('workOverview.new.baseFailed', { reason: e instanceof WorkspaceError ? e.message : String(e) }), { kind: 'error' });
+          /* Das Werk steht; der Grund steht am Werk (`knowledgeProblem`), die Übersicht zeigt ihn mit „Noch einmal". */
+          const why = e instanceof WorkspaceError || e instanceof Error ? e.message : String(e);
+          await store.save(patchNode(store.get(projectId) ?? project, { knowledgeProblem: why })).catch(() => undefined);
+          toast(t('workOverview.new.baseFailed', { reason: why }), { kind: 'error' });
         }
       }
       window.location.hash = viewPath('scriptorium', library.libraryId, projectId);

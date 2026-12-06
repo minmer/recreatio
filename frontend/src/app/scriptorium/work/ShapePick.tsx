@@ -46,11 +46,14 @@ export function TemplatePick({ ctx }: { ctx: WorkCtx }) {
     if (applied.saves.length > 0) await ctx.store.saveAll(applied.saves);
     if (ctx.work.model.bases.length === 0 && applied.knowledgeSchema !== null) {
       try {
-        const made = await createWorkBase(ctx.me, ctx.library, applied.knowledgeName.trim() || t('workOverview.new.knowledgeName', { name: ctx.store.title(ctx.project) }), applied.knowledgeSchema);
-        ctx.setProject({ knowledge: [{ base: made.baseId }] });
-        if (made.schemaFailed !== null) toast(t('workOverview.new.schemaFailed', { reason: made.schemaFailed }), { kind: 'error' });
+        const made = await createWorkBase(ctx.me, ctx.library, applied.knowledgeName.trim() || t('workOverview.new.knowledgeName', { name: ctx.store.title(ctx.project) }), applied.knowledgeSchema,
+          async (baseId) => { ctx.setProject({ knowledge: [{ base: baseId }] }); });
+        ctx.setProject({ knowledgeProblem: made.problems.join('; ') });
+        if (made.problems.length > 0) toast(t('workOverview.new.schemaFailed', { reason: made.problems.join('; ') }), { kind: 'error' });
       } catch (e) {
-        toast(t('workOverview.new.baseFailed', { reason: e instanceof WorkspaceError ? e.message : String(e) }), { kind: 'error' });
+        const why = e instanceof WorkspaceError || e instanceof Error ? e.message : String(e);
+        ctx.setProject({ knowledgeProblem: why });
+        toast(t('workOverview.new.baseFailed', { reason: why }), { kind: 'error' });
       }
     }
     toast(t('workUi.shapes.applied', { shape: choice.name }));

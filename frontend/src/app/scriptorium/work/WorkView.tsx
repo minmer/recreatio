@@ -3,26 +3,27 @@
  *
  * <code>
  *   #/workspace/scriptorium/&lt;id&gt;/&lt;projekt&gt;[/&lt;reiter&gt;[/&lt;knoten&gt;]]
- *   przeglad · poziomy · czytanie · zrodla · przebieg · pojecia · kontrola  |  Werkzeuge: struktura · tabela · reguly ·
- *   szablony · druk · ustawienia · dane
+ *   przeglad (Durchsicht) · czytanie (Lesen) · plan  |  Mehr: przebieg · pojecia · zrodla · kontrola · reguly ·
+ *   szablony · druk · ustawienia · struktura · tabela · dane
  * </code>
  *
- * Przegląd (2026-12-06): die Führung und der Fortschritt des ganzen Werks; über jedem anderen Reiter steht die Führung
- * als eine Zeile (`GuideBar`). Źródła: die Prüfung der Abschnitte gegen ihre Quellen (`SourcesView`).
+ * 2026-12-06 — DREI REITER statt vierzehn: die Durchsicht (`ReviewView`: wer dran ist, die Schlange der Karten der
+ * Ebene, die Bitte an die KI), Lesen, Plan (der Baum des Fortschritts, `OverviewView`); alles andere unter EINEM
+ * „Mehr". Jede alte Adresse bleibt: `poziomy[/<knoten>]` öffnet die Durchsicht, die Werkzeuge stehen unter „Mehr".
+ * Über den anderen Reitern steht in einer Zeile, wer dran ist (`GuideBar`).
  *
- * Struktura (der Baum mit Zweck, Rolle, Ziel) · Tabela (die Dimensionen) · Pojęcia (das Register der Vorkommen) ·
- * Reguły (das Regelbuch) · Kontrola (der Bericht je Weg) · Szablony (Vorlagen und Zyklen) · Druk (LaTeX) ·
- * Ustawienia (Ebenen, Dimensionen, Wege, Rollen, Wissen) · Dane (die alten Felder und die Gliederung).
+ * Eine Sprache: alles um den Inhalt des Autors folgt der Sprache der Oberfläche — oder, auf Wunsch (je Gerät und Werk
+ * gemerkt), der Sprache des Werks (`LangScope`).
  */
 
 import { AiSnapshotState } from '../../aiAccess/AiSnapshotState';
 import { useMemo, type ReactNode } from 'react';
 
-import { useT } from '../../core/i18n';
+import { LangScope, useT, type Lang } from '../../core/i18n';
 import type { Me } from '../../core/me';
 import { useRemembered } from '../../core/prefs';
 import type { OpenLibrary } from '../../library/library';
-import { itemsOf, type EntryData, type LibEntry } from '../../library/libraryKinds';
+import { itemsOf, str, type EntryData, type LibEntry } from '../../library/libraryKinds';
 import type { LibraryStore } from '../../library/libraryStore';
 import { viewPath } from '../../routes';
 import type { ScriptoriumLens } from '../lens';
@@ -37,22 +38,20 @@ import { WorkTable } from './WorkTable';
 import { TemplatesPanel } from './TemplatesPanel';
 import { WorkTree } from './WorkTree';
 import { CourseView } from './CourseView';
-import { LevelView } from './LevelView';
 import { ReadView } from './ReadView';
 import { GuideBar } from './GuideBar';
 import { OverviewView } from './OverviewView';
+import { ReviewView } from './ReviewView';
 import { SourcesView } from './SourcesView';
 import { standOf } from './workStand';
 
-/*
- * 2026-12-06 — die Reiter in der Reihenfolge der Arbeit (Übersicht · Ebenen · Lesen · Quellen · Gang · Begriffe ·
- * Kontrolle), dann die Werkzeuge. Was ein Werk nicht braucht (Tabela ohne Dimensionen, Szablony ohne Vorlagen der
- * Einheiten, Dane ohne alte Gliederung), steht nicht da — bleibt aber über seine Adresse erreichbar.
- */
-const MAIN_TABS = ['przeglad', 'poziomy', 'czytanie', 'zrodla', 'przebieg', 'pojecia', 'kontrola'] as const;
-const TOOL_TABS = ['struktura', 'tabela', 'reguly', 'szablony', 'druk', 'ustawienia', 'dane'] as const;
-const WORK_TABS = [...MAIN_TABS, ...TOOL_TABS] as const;
+const MAIN_TABS = ['przeglad', 'czytanie', 'plan'] as const;
+const MORE_TABS = ['przebieg', 'pojecia', 'zrodla', 'kontrola', 'reguly', 'szablony', 'druk', 'ustawienia', 'struktura', 'tabela', 'dane'] as const;
+/** Alte Adressen, die in die Durchsicht führen. */
+const REVIEW_ALIASES = ['poziomy'] as const;
+const WORK_TABS = [...MAIN_TABS, ...MORE_TABS, ...REVIEW_ALIASES] as const;
 type WorkTab = (typeof WORK_TABS)[number];
+type MoreTab = (typeof MORE_TABS)[number];
 
 /** Was jeder Reiter des Werks bekommt. */
 export interface WorkCtx {
@@ -75,7 +74,7 @@ export interface WorkCtx {
 
 export const ALL_PATHS = '*';
 
-export function WorkView({ me, store, library, project, lens, readOnly, setProject, trail, data }: {
+interface WorkViewProps {
   me: Me;
   store: LibraryStore;
   library: OpenLibrary;
@@ -86,55 +85,66 @@ export function WorkView({ me, store, library, project, lens, readOnly, setProje
   trail: readonly string[];
   /** Der Reiter „Dane": die Felder des Projekts und die Gliederung. */
   data: ReactNode;
-}) {
+}
+
+const isLang = (v: string): v is Lang => v === 'pl' || v === 'de' || v === 'en';
+
+export function WorkView(props: WorkViewProps) {
   const t = useT();
-  const work = useWork(store, project, lens);
-  const tab: WorkTab = (WORK_TABS as readonly string[]).includes(trail[0] ?? '') ? trail[0] as WorkTab
-    /* 2026-12-06 — die Übersicht zuerst: wo das Werk steht und der nächste Schritt. */
-    : 'przeglad';
+  const workLang = str(props.project.data, 'lang');
+  const differs = isLang(workLang) && workLang !== t.lang;
+  const [inWork, setInWork] = useRemembered(`scriptorium.work.uiLang.${props.project.id}`, 'no');
+  const scoped = differs && inWork === 'yes';
+  const toggle = differs && (
+    <label className="work-lang-pick">
+      <input type="checkbox" checked={scoped} onChange={(e) => setInWork(e.target.checked ? 'yes' : 'no')} />
+      <span>{t('workReview.langToggle', { lang: t(`workReview.langName.${workLang}`) })}</span>
+    </label>
+  );
+  if (scoped) {
+    return (
+      <>
+        {toggle}
+        <LangScope lang={workLang}><WorkBody {...props} uiLang={workLang} /></LangScope>
+      </>
+    );
+  }
+  return <>{toggle || null}<WorkBody {...props} uiLang={t.lang} /></>;
+}
+
+function WorkBody({ me, store, library, project, lens, readOnly, setProject, trail, data, uiLang }: WorkViewProps & { uiLang: Lang }) {
+  const t = useT();
+  const work = useWork(store, project, lens, uiLang);
+  const asked = (WORK_TABS as readonly string[]).includes(trail[0] ?? '') ? trail[0] as WorkTab : 'przeglad';
+  const tab: WorkTab = asked === 'poziomy' ? 'przeglad' : asked;
   const [path, setPath] = useRemembered(`scriptorium.work.path.${project.id}`, ALL_PATHS);
   const shownPath = path === ALL_PATHS || work.paths.some((p) => p.key === path) ? path : ALL_PATHS;
   const href = (...rest: string[]) => viewPath('scriptorium', library.libraryId, project.id, ...rest);
   const ctx: WorkCtx = { me, store, library, project, work, lens, readOnly, path: shownPath, setPath, href, setProject };
-  const counts = countFindings(work.reports.flatMap((r) => r.findings));
   const pathKey = pathKeyOf(ctx);
   const stand = useMemo(() => standOf(work, store, pathKey),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [work, store, store.revision, pathKey]);
-  const shown = (one: WorkTab): boolean => {
-    if (one === tab) return true;
-    if (one === 'tabela') return work.model.dimensions.length > 0;
-    if (one === 'szablony') return work.templates.size > 0 || [...work.model.nodes.values()].some((n) => n.template !== null);
-    if (one === 'dane') return work.model.fromOutline || itemsOf(project.data, 'outline').length > 0;
-    return true;
-  };
-  const tabLink = (one: WorkTab) => (
-    <a key={one} className={one === tab ? 'wk-tab wk-tab-on' : 'wk-tab'} href={href(one)}>
-      {one === 'przeglad' || one === 'zrodla' ? t(`workOverview.tabs.${one}`) : t(`workUi.tabs.${one}`)}
-      {one === 'kontrola' && counts.must + counts.should > 0 && <span className="lib-count">{counts.must + counts.should}</span>}
-      {one === 'struktura' && <span className="lib-count">{work.model.nodes.size}</span>}
-    </a>
-  );
+  const selected = trail[1] ?? null;
 
   return (
     <div className="work-view">
       {/* 2026-12-06 — welchen Stand die KI über den Link liest, und „Jetzt für die KI auffrischen". */}
       <AiSnapshotState store={store} writes={!readOnly} />
-      <nav className="wk-tabs lib-tabs work-tabs" aria-label={t('workUi.tabs.label')}>
-        {MAIN_TABS.filter(shown).map(tabLink)}
-        <span className="work-tabs-tools" role="group" aria-label={t('workOverview.tabs.tools')}>
-          <span className="work-tabs-tools-label">{t('workOverview.tabs.tools')}</span>
-          {TOOL_TABS.filter(shown).map(tabLink)}
-        </span>
-      </nav>
+      <WorkTabs ctx={ctx} tab={tab} />
       {tab !== 'przeglad' && <GuideBar ctx={ctx} stand={stand} />}
       <div className="wk-panel work-panel">
-        {tab === 'przeglad' ? <OverviewView ctx={ctx} stand={stand} />
-          : tab === 'zrodla' ? <SourcesView ctx={ctx} selected={trail[1] ?? null} />
-          : tab === 'poziomy' ? <LevelView ctx={ctx} selected={trail[1] ?? null} />
-          : tab === 'czytanie' ? <ReadView ctx={ctx} selected={trail[1] ?? null} />
+        {tab === 'przeglad' ? <ReviewView ctx={ctx} selected={selected} stand={stand} />
+          : tab === 'plan' ? (
+            <>
+              <p className="work-plan-links"><a href={href('struktura')}>{t('workReview.toStructure')}</a></p>
+              <OverviewView ctx={ctx} stand={stand} />
+            </>
+          )
+          : tab === 'zrodla' ? <SourcesView ctx={ctx} selected={selected} />
+          : tab === 'czytanie' ? <ReadView ctx={ctx} selected={selected} />
           : tab === 'przebieg' ? <CourseView ctx={ctx} />
-          : tab === 'struktura' ? <WorkTree ctx={ctx} selected={trail[1] ?? null} />
+          : tab === 'struktura' ? <WorkTree ctx={ctx} selected={selected} />
           : tab === 'tabela' ? <WorkTable ctx={ctx} />
           : tab === 'pojecia' ? <WorkConcepts ctx={ctx} />
           : tab === 'reguly' ? <RulesPanel ctx={ctx} />
@@ -145,6 +155,47 @@ export function WorkView({ me, store, library, project, lens, readOnly, setProje
           : data}
       </div>
     </div>
+  );
+}
+
+/** Die Reiter: Durchsicht · Lesen · Plan und EIN „Mehr" (ein `<details>`-Menü, mit der Tastatur bedienbar). */
+export function WorkTabs({ ctx, tab: asked }: { ctx: WorkCtx; tab: string }) {
+  const t = useT();
+  const { work, project, href } = ctx;
+  const tab: WorkTab = asked === 'poziomy' || !(WORK_TABS as readonly string[]).includes(asked) ? 'przeglad' : asked as WorkTab;
+  const counts = countFindings(work.reports.flatMap((r) => r.findings));
+  const shown = (one: MoreTab): boolean => {
+    if (one === tab) return true;
+    if (one === 'tabela') return work.model.dimensions.length > 0;
+    if (one === 'szablony') return work.templates.size > 0 || [...work.model.nodes.values()].some((n) => n.template !== null);
+    if (one === 'dane') return work.model.fromOutline || itemsOf(project.data, 'outline').length > 0;
+    return true;
+  };
+  const tabName = (one: WorkTab) => (one === 'przeglad' || one === 'czytanie' || one === 'plan' ? t(`workReview.tabs.${one}`)
+    : one === 'zrodla' ? t('workOverview.tabs.zrodla') : t(`workUi.tabs.${one}`));
+  const inMore = (MORE_TABS as readonly string[]).includes(tab);
+  return (
+    <nav className="wk-tabs lib-tabs work-tabs" aria-label={t('workUi.tabs.label')}>
+      {MAIN_TABS.map((one) => (
+        <a key={one} className={one === tab ? 'wk-tab wk-tab-on' : 'wk-tab'} href={href(one)} aria-current={one === tab ? 'page' : undefined}>{tabName(one)}</a>
+      ))}
+      <details className={inMore ? 'work-more is-on' : 'work-more'}>
+        <summary className={inMore ? 'wk-tab wk-tab-on' : 'wk-tab'}>
+          {inMore ? t('workReview.tabs.moreOn', { tab: tabName(tab) }) : t('workReview.tabs.more')}
+        </summary>
+        <ul className="work-more-list">
+          {MORE_TABS.filter(shown).map((one) => (
+            <li key={one}>
+              <a href={href(one)} aria-current={one === tab ? 'page' : undefined} className={one === tab ? 'is-on' : undefined}>
+                {tabName(one)}
+                {one === 'kontrola' && counts.must + counts.should > 0 && <span className="lib-count">{counts.must + counts.should}</span>}
+                {one === 'struktura' && <span className="lib-count">{work.model.nodes.size}</span>}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </nav>
   );
 }
 

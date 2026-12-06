@@ -12,6 +12,15 @@
 /** Diese Arten macht die Klasse auf ihrer Seite mit (eine Stunde `lesson` hat ihren eigenen Weg, `follow/`, `unit/`). */
 export const CLASS_SESSION_KINDS: readonly string[] = ['live', 'async', 'story'];
 
+/**
+ * 2026-12-06 — DAZU EINE STUNDE, die für die Klasse begonnen wurde (ein Punkt einer Stundenplanung, „Prowadź tutaj“, eine Einheit):
+ * man kann ihr beitreten (Code/Link — anders als die geführte Stunde, `follow/`, und eine gespeicherte Planung; den Code selbst nennt
+ * der Dienst nur dem Gastgeber, darum `joinable`) und sie wartet oder läuft. Bisher kam nur ein Konto über einen Link hinein — eine
+ * Person ohne Konto nur mit dem Code an der Tafel.
+ */
+export const classLesson = (row: { readonly kind: string; readonly state: string; readonly joinable?: boolean }): boolean =>
+  row.kind === 'lesson' && row.joinable === true && (row.state === 'lobby' || row.state === 'running');
+
 /** So lange bleibt eine beendete Sitzung auf der Seite (mit dem eigenen Ergebnis), wenn man auf diesem Gerät dabei war. */
 export const DONE_FOR_MS = 3 * 60 * 60 * 1000;
 
@@ -24,6 +33,7 @@ interface RowLike {
   readonly host: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
+  readonly joinable?: boolean;
 }
 
 export type ClassSessionShow = 'open' | 'done';
@@ -38,7 +48,7 @@ export function classSessionsOf<R extends RowLike>(rows: readonly R[], where: { 
   const library = where.libraryId.toLowerCase();
   const out: { row: R; show: ClassSessionShow }[] = [];
   for (const row of rows) {
-    if (!CLASS_SESSION_KINDS.includes(row.kind) || row.host) continue;
+    if ((!CLASS_SESSION_KINDS.includes(row.kind) && !classLesson(row)) || row.host) continue;
     if (row.areaId.toLowerCase() !== area || (row.libraryId ?? '').toLowerCase() !== library) continue;
     if (dismissed(row.sessionId)) continue;
     if (row.state === 'lobby' || row.state === 'running' || row.state === 'paused') { out.push({ row, show: 'open' }); continue; }

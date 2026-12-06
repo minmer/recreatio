@@ -19,8 +19,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { saveEvent } from '../calendar/agenda';
-import { loadAreas, myEpochKeys, type AreaRow } from '../areas/area';
-import { AreaPick } from '../areas/AreaPick';
+import { myEpochKeys } from '../areas/area';
 import { loadIntake, openIntakeKey } from '../forms/intake';
 import { newId } from '../core/ids';
 import { fmtDate, rich, useT } from '../core/i18n';
@@ -32,12 +31,13 @@ import { readGame, startGame } from './game';
 import { GameHost, GamePlay } from './GamePanel';
 import { intakeOf, type Learner } from './learn';
 import {
-  createSession, deleteSession, deliverSessionKeys, joinLink, joinSecretFor, loadSessions, openTitle, postEvents, rememberSecret,
+  carriedSecret, deleteSession, deliverSessionKeys, JOIN_SECRET_KIND, joinLink, joinSecretFor, loadSessions, openTitle, postEvents, secretToCarry,
   sealForIntake, sealForSession, sessionKeyOf, SESSION_KIND_LABEL, setSessionState, stripCard,
-  type Credentials, type SessionEvent, type SessionKind, type SessionRow
+  type Credentials, type SessionEvent, type SessionRow
 } from './live';
 import { bodies, lastOf, plains, useEvents, type Opened } from './sessionEvents';
-import { createLesson, isPlanSession } from './lesson/lessonApi';
+import { deckCards, deckKeysOf, DECK_KIND, hostTab, LEAD_KIND, leadOf, leadsHere } from './hostSync';
+import { isPlanSession } from './lesson/lessonApi';
 import { LessonHost, LessonPlay, LessonScreen, type Send } from './lesson/LessonHost';
 import { UnitHost } from './unit/UnitHost';
 import { UnitPlay } from './unit/UnitPlay';
@@ -45,7 +45,7 @@ import { UnitScreen } from './unit/UnitScreen';
 import { unitConfigOf } from './unit/unitSession';
 import { readAssignConfig } from './lesson/lessonTally';
 import { holderOfMe, useLearner } from './holders';
-import { describeRules, DEFAULT_RULES, onAllAnswered, onFirstAnswer, PRESETS, readRules, roundDeadline, scoreRound, type LiveRules, type Move, type Points } from './rules';
+import { describeRules, onAllAnswered, onFirstAnswer, roundDeadline, scoreRound, type LiveRules, type Move, type Points } from './rules';
 import { planFor, RevisionRun } from './RevisionRun';
 import { PageRevisionRun } from './PublicRun';
 import { usePageBase } from './pageBase';
@@ -58,6 +58,7 @@ import { followNow } from './follow/followModel';
 import { myClasses } from './classes/classes';
 import type { ClassOf } from './classes/classModel';
 import { ClassRoster } from './classes/ClassRoster';
+import { NewSessionPanel } from './SessionForm';
 
 const NO_SENT: ReadonlyMap<number, unknown> = new Map();
 const IN_ROOM = { room: true } as const;
@@ -143,7 +144,8 @@ export function SessionsTab({ trail, go }: { trail: readonly string[]; go: (...t
 
   return (
     <div className="cg">
-      {writes && me !== null && <NewSession key={forClass ?? ''} classes={classes} forClass={forClass} onMade={(id) => { setTick((n) => n + 1); go(id); }} />}
+      {/* 2026-12-06 — das eine Formular jeder neuen Sitzung (`SessionForm.tsx`); „später": sie bleibt in der Liste und wartet. */}
+      {writes && me !== null && <NewSessionPanel key={forClass ?? ''} classes={classes} forClass={forClass} onMade={(id, open) => { setTick((n) => n + 1); if (open) go(id); }} />}
       {rows === null ? <Loading label={t('cogitaViewsStats.sess.loading')} /> : rows.length === 0 ? <p className="wk-empty">{t('cogitaViewsStats.sess.none')}</p> : (
         <ul className="lib-list">
           {rows.map((s) => (
@@ -159,113 +161,6 @@ export function SessionsTab({ trail, go }: { trail: readonly string[]; go: (...t
     </div>
   );
 }
-
-function NewSession({ onMade, classes, forClass }: { onMade: (id: string) => void; classes: readonly ClassOf[]; forClass?: string }) {
-  const t = useT();
-  const { lib, me } = useCtx();
-  const [areas, setAreas] = useState<readonly AreaRow[]>([]);
-  const [kind, setKind] = useState<SessionKind>('live');
-  const [title, setTitle] = useState('');
-  const [picked, setAreaId] = useState(lib.areaId);
-  /* 2026-12-06 — FÜR EINE KLASSE: die Sitzung liegt im Bereich der Klasse; ihre Schüler sehen sie auf ihrer Seite und sind ohne Code dabei. */
-  const [classId, setClassId] = useState(forClass?.toLowerCase() ?? '');
-  const klass = classes.find((c) => c.areaId.toLowerCase() === classId) ?? null;
-  const areaId = klass?.areaId ?? picked;
-  const [revision, setRevision] = useState(lib.docs('revision')[0]?.id ?? '');
-  const [flow, setFlow] = useState(lib.docs('flow')[0]?.id ?? '');
-  const [preset, setPreset] = useState('balanced_duel');
-  /* Code und Link sind für eine Klasse nicht nötig — wählbar für andere (Gäste ohne die Klasse). */
-  const [link, setLink] = useState(forClass === undefined);
-  const [code, setCode] = useState(forClass === undefined);
-  const pickClass = (id: string) => { setClassId(id); setLink(id === ''); setCode(id === ''); };
-  const [ends, setEnds] = useState('');
-  const { busy, failed, run } = useBusy();
-  useEffect(() => { void loadAreas().then((r) => setAreas(r.areas)).catch(() => undefined); }, []);
-  if (me === null) return null;
-  const host = me.roles.find((r) => r.kind === 'person') ?? me.person;
-  return (
-    <details className="cg-card" open={forClass !== undefined ? true : undefined} data-sess-new="">
-      <summary>{t('cogitaViewsStats.sess.new')}</summary>
-      <div className="cg">
-        <label className="wk-field"><span>{t('cogitaViewsStats.sess.kind')}</span>
-          <select value={kind} onChange={(e) => setKind(e.target.value as SessionKind)} data-sess-kind="">{(['live', 'lesson', 'async', 'sync', 'story', 'game'] as const).map((k) => <option key={k} value={k}>{SESSION_KIND_LABEL[k]}</option>)}</select>
-        </label>
-        <label className="wk-field"><span>{t('cogitaViewsStats.sess.title')}</span><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('cogitaViewsStats.sess.titleHint')} data-sess-title="" /></label>
-        {(classes.length > 0 || forClass !== undefined) && (
-          <label className="wk-field"><span>{t('cogitaClass.session.forClass')}</span>
-            <select value={classId} onChange={(e) => pickClass(e.target.value)} data-sess-class="">
-              <option value="">{t('cogitaClass.session.noClass')}</option>
-              {classes.map((c) => <option key={c.areaId} value={c.areaId.toLowerCase()}>{c.name}</option>)}
-            </select>
-          </label>
-        )}
-        {klass !== null && <p className="wk-hint" data-sess-class-hint="">{t('cogitaClass.session.forClassSays', { name: klass.name })}</p>}
-        {klass === null && (
-          <label className="wk-field"><span>{t('cogitaViewsStats.sess.inArea')}</span>
-            <AreaPick label={t('cogitaViewsStats.sess.inAreaLabel')} areas={areas} value={picked} onChange={setAreaId}
-              only={areas.filter((a) => a.areaId !== lib.areaId && (a.myLevel === 'write' || a.myLevel === 'admin'))}
-              extras={[{ value: lib.areaId, label: t('cogitaViewsStats.sess.baseArea') }]} />
-          </label>
-        )}
-        {(kind === 'live' || kind === 'async' || kind === 'sync') && (
-          <label className="wk-field"><span>{t('cogitaViewsStats.sess.revision')}</span>
-            <select value={revision} onChange={(e) => setRevision(e.target.value)}>{lib.docs('revision').map((e) => <option key={e.id} value={e.id}>{String(e.data.name ?? t('cogitaViewsStats.sess.revisionDefault'))}</option>)}</select>
-          </label>
-        )}
-        {(kind === 'story' || kind === 'game' || kind === 'lesson') && (
-          <label className="wk-field"><span>{t('cogitaViewsStats.sess.flow')}</span>
-            <select value={flow} onChange={(e) => setFlow(e.target.value)}>{lib.docs('flow').map((e) => <option key={e.id} value={e.id}>{String(e.data.name ?? t('cogitaViewsStats.sess.flow'))}</option>)}</select>
-          </label>
-        )}
-        {kind === 'live' && (
-          <label className="wk-field"><span>{t('cogitaViewsStats.sess.rules')}</span>
-            <select value={preset} onChange={(e) => setPreset(e.target.value)}>
-              {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-              {lib.docs('rules').map((e) => <option key={e.id} value={`doc:${e.id}`}>{String(e.data.name ?? t('cogitaViewsStats.sess.ownRules'))}</option>)}
-            </select>
-          </label>
-        )}
-        {kind === 'live' && <p className="wk-hint">{(preset.startsWith('doc:') ? [] : PRESETS.find((p) => p.id === preset)?.says ?? '')}</p>}
-        {kind === 'async' && <label className="wk-field"><span>{t('cogitaViewsStats.sess.until')}</span><input type="datetime-local" value={ends} onChange={(e) => setEnds(e.target.value)} /></label>}
-        {kind === 'lesson' && <p className="cg-muted">{t('cogitaLesson.newSays')}</p>}
-        {(kind === 'live' || kind === 'story' || kind === 'game') && (
-          <div className="cg-row">
-            <label className="pe-check"><input type="checkbox" checked={link} onChange={(e) => setLink(e.target.checked)} /><span>{t('cogitaViewsStats.sess.qrLink')}</span></label>
-            <label className="pe-check"><input type="checkbox" checked={code} onChange={(e) => setCode(e.target.checked)} /><span>{t('cogitaViewsStats.sess.typedCode')}</span></label>
-          </div>
-        )}
-        <button type="button" className="wk-btn" disabled={busy} data-sess-create="" onClick={() => void run(async () => {
-          /* 2026-11-22 (Part B) — eine Stunde: dieselbe Sitzung, angelegt wie vom Turm aus (`lesson/lessonApi.ts`). */
-          if (kind === 'lesson') {
-            if (flow === '') throw new Error(t('cogitaViewsStats.sess.noFlow'));
-            onMade(await createLesson(lib, me, { areaId, title: title.trim() || SESSION_KIND_LABEL.lesson, parts: [{ flow }] }));
-            return;
-          }
-          const keys = await myEpochKeys(me.ring, areaId);
-          const epoch = Math.max(...keys.keys());
-          const areaKey = keys.get(epoch);
-          if (areaKey === undefined) throw new Error(t('cogitaViewsStats.sess.noAreaKey'));
-          const rules = preset.startsWith('doc:') ? readRules(lib.docs('rules').find((e) => `doc:${e.id}` === preset)?.data.rules) : PRESETS.find((p) => p.id === preset)?.rules ?? DEFAULT_RULES;
-          const made = await createSession({
-            areaId, libraryId: lib.libraryId, kind, epoch, title: title.trim() || SESSION_KIND_LABEL[kind], hostRoleId: host.id,
-            joinLink: link && kind !== 'async' && kind !== 'sync', joinCode: code && kind !== 'async' && kind !== 'sync',
-            endsAt: kind === 'async' && ends !== '' ? new Date(ends).toISOString() : null, pagePath: lib.settings().joinPage ?? null
-          }, areaKey);
-          if (made.secret !== null) rememberSecret(made.session.sessionId, made.secret);
-          const config: Config = { title: title.trim() || SESSION_KIND_LABEL[kind], total: 0, rules, ...(revision !== '' && (kind === 'live' || kind === 'async' || kind === 'sync') ? { revisionId: revision } : {}), ...(flow !== '' && (kind === 'story' || kind === 'game') ? { flowId: flow } : {}) };
-          const eventId = newId();
-          await postEvents(made.session.sessionId, [
-            { eventId, kind: 'config', epoch, sealed: await sealForSession(made.key, eventId, config) },
-            { eventId: newId(), kind: 'meta', epoch, plain: JSON.stringify({ revision: config.revisionId ?? null, flow: config.flowId ?? null, library: lib.libraryId }) }
-          ]);
-          onMade(made.session.sessionId);
-        })}>{busy ? t('cogitaViewsStats.sess.creating') : t('cogitaViewsStats.sess.create')}</button>
-        {failed !== null && <p className="wk-error">{failed}</p>}
-      </div>
-    </details>
-  );
-}
-
 
 /* -- Der Gastgeber ---------------------------------------------------------------------------- */
 
@@ -293,7 +188,7 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
     })();
   }, [me, session.areaId, session.sessionId, session.hostRoleId]);
 
-  const { opened, raw, poke, live, session: fresh, pulse } = useEvents(session.sessionId, cred, keys, intakeKey, forClass ? IN_ROOM : NOT_IN_ROOM);
+  const { opened, raw, poke, live, session: fresh, pulse, ready } = useEvents(session.sessionId, cred, keys, intakeKey, forClass ? IN_ROOM : NOT_IN_ROOM);
   /* 2026-12-06 — wer später in die Klasse kommt (ein Platz ohne Konto), bekommt den Schlüssel auch: alle 15 s (sonst rechnet er ihn aus dem der Klasse). */
   useEffect(() => {
     if (!forClass || keys.size === 0) return undefined;
@@ -321,10 +216,29 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
 
   /* Die Live-Sitzung: die offene Hälfte ist `slot` (für eine Frage) oder `<kind>-p`. */
   const post = useCallback((kind: string, body: unknown, plain?: unknown) => send(kind, body, plain === undefined ? undefined : { kind: kind === 'question' ? 'slot' : `${kind}-p`, body: plain }), [send]);
+  /* 2026-12-06 — „Prowadź stąd": dieser Tab macht ab jetzt die selbsttätigen Schritte (die jüngste Meldung gilt, `hostSync.ts`). */
+  const claimLead = useCallback(async () => {
+    await postEvents(session.sessionId, [{ eventId: newId(), kind: LEAD_KIND, epoch, plain: JSON.stringify({ tab: hostTab(), at: Date.now() }) }]);
+    poke();
+  }, [epoch, session.sessionId, poke]);
 
   /* 2026-12-04 — das Geheimnis kommt aus dem Sitzungsschlüssel: QR und Link auch auf jedem anderen Gerät der Verwaltung. */
   const [secret, setSecret] = useState<string | null>(null);
-  useEffect(() => { if (key === undefined) return; let alive = true; void joinSecretFor(session, key).then((v) => { if (alive) setSecret(v); }, () => undefined); return () => { alive = false; }; }, [session, key]);
+  /* 2026-12-06 — eine ältere Sitzung: das gemerkte Geheimnis geht einmal versiegelt in den Strom, die anderen Geräte nehmen es von dort. */
+  const carried = last(bodies<{ secret?: unknown }>(opened, JOIN_SECRET_KIND))?.body.secret;
+  const gaveSecret = useRef(false);
+  useEffect(() => {
+    if (key === undefined) return undefined;
+    let alive = true;
+    void (async () => {
+      const v = (await joinSecretFor(session, key)) ?? (await carriedSecret(session, carried));
+      if (alive) setSecret(v);
+      if (!ready || carried !== undefined || gaveSecret.current || screen) return;
+      const give = await secretToCarry(session, key);
+      if (give !== null && alive) { gaveSecret.current = true; await post(JOIN_SECRET_KIND, { secret: give }); }
+    })().catch(() => undefined);
+    return () => { alive = false; };
+  }, [session, key, carried, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const page = session.pagePath ?? lib.settings().joinPage ?? null;
   const link = secret !== null && key !== undefined && page !== null ? joinLink(page, session.sessionId, secret, key, epoch) : null;
 
@@ -360,10 +274,10 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
       {failed !== null && <p className="wk-error">{failed}</p>}
       {klass !== null && !screen && <ClassRoster klass={klass} kind={session.kind} opened={opened} pulse={pulse} />}
       {config === null ? <Loading label={t('cogitaViewsStats.sess.loading')} />
-        : session.kind === 'live' ? <LiveHost session={session} config={config} opened={opened} post={post} screen={screen} />
+        : session.kind === 'live' ? <LiveHost session={session} config={config} opened={opened} raw={raw} ready={ready} post={post} claimLead={claimLead} screen={screen} />
         : followCfg !== null ? <FollowScreen session={fresh ?? session} opened={opened} slots={plains<Slot>(raw, 'slot')} sent={NO_SENT} onVote={null} projector={screen} />
-        : unit !== null ? (screen ? <UnitScreen session={fresh ?? session} config={unit} opened={opened} link={link} code={session.joinCode} /> : <UnitHost session={fresh ?? session} config={unit} opened={opened} send={send} />)
-        : session.kind === 'lesson' ? (screen ? <LessonScreen opened={opened} title={title} /> : <LessonHost session={session} opened={opened} send={send} />)
+        : unit !== null ? (screen ? <UnitScreen session={fresh ?? session} config={unit} opened={opened} link={link} code={session.joinCode} /> : <UnitHost session={fresh ?? session} config={unit} opened={opened} send={send} ready={ready} />)
+        : session.kind === 'lesson' ? (screen ? <LessonScreen opened={opened} title={title} /> : <LessonHost session={session} opened={opened} send={send} ready={ready} />)
         : session.kind === 'task' ? <TaskHost session={session} config={config} />
         : session.kind === 'game' ? <GameHostPanel session={session} config={config} raw={raw} />
         : <ResultsTable session={session} opened={opened} config={config} />}
@@ -482,10 +396,19 @@ function ResultsTable({ session, opened, config }: { session: SessionRow; opened
 
 /* -- Live: der Gastgeber zählt ------------------------------------------------------------------- */
 
-function LiveHost({ session, config, opened, post, screen }: { session: SessionRow; config: Config; opened: readonly Opened[]; post: (kind: string, body: unknown, plain?: unknown) => Promise<void>; screen: boolean }) {
+/**
+ * 2026-12-06 — AUF JEDEM GERÄT DES GASTGEBERS GLEICH (`hostSync.ts`): die Folge der Fragen steht mit der ersten Frage im Strom (`deck`),
+ * jede Frage wird mit der Karte ihres Schlüssels gezählt; die SELBSTTÄTIGEN Schritte der Regeln macht nur der führende Tab (wer
+ * startete oder „Prowadź stąd" wählte) — Knöpfe wirken auf jedem Gerät, was schon im Strom steht, geschieht nicht zweimal.
+ */
+function LiveHost({ session, config, opened, raw, ready, post, claimLead, screen }: {
+  session: SessionRow; config: Config; opened: readonly Opened[]; raw: readonly SessionEvent[]; ready: boolean;
+  post: (kind: string, body: unknown, plain?: unknown) => Promise<void>; claimLead: () => Promise<void>; screen: boolean;
+}) {
   const t = useT();
   const { lib } = useCtx();
-  const [cards, setCards] = useState<readonly Card[] | null>(null);
+  /* Der eigene Plan (vor der ersten Frage) und jede Karte der Powtórka nach Schlüssel. */
+  const [planned, setPlanned] = useState<{ readonly plan: readonly Card[]; readonly all: ReadonlyMap<string, Card> } | null>(null);
   const [now, setNow] = useState(Date.now());
   const { busy, failed, run } = useBusy();
   const rules = config.rules;
@@ -494,12 +417,17 @@ function LiveHost({ session, config, opened, post, screen }: { session: SessionR
   const nextSoon = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(nextSoon.current), []);
   useEffect(() => {
-    if (config.revisionId === undefined) { setCards([]); return; }
+    if (config.revisionId === undefined) { setPlanned({ plan: [], all: new Map() }); return; }
     void planFor(lib, config.revisionId, null, `live:${session.sessionId}`).then((p) => {
-      const list = p.plan === null ? [] : p.plan.mode === 'random' ? p.plan.cards.slice(0, p.plan.count) : p.plan.cards;
-      setCards(list);
-    }, () => setCards([]));
+      const every = p.plan === null ? [] : p.plan.cards;
+      const list = p.plan === null ? [] : p.plan.mode === 'random' ? every.slice(0, p.plan.count) : every;
+      setPlanned({ plan: list, all: new Map(every.map((c) => [c.key, c] as const)) });
+    }, () => setPlanned({ plan: [], all: new Map() }));
   }, [lib, config.revisionId, session.sessionId]);
+  const deckKeys = useMemo(() => deckKeysOf(opened), [opened]);
+  const cards = useMemo(() => (planned === null ? null : deckCards(deckKeys, planned.plan, planned.all)), [planned, deckKeys]);
+  const leading = leadsHere(raw, hostTab(), screen);
+  const lead = leadOf(raw);
 
   const joins = new Map<string, Join>();
   const devices = new Map<string, Set<string>>();
@@ -516,6 +444,8 @@ function LiveHost({ session, config, opened, post, screen }: { session: SessionR
   const questions = bodies<Question>(opened, 'question').map((q) => q.body);
   const reveals = bodies<Reveal>(opened, 'reveal').map((r) => r.body);
   const current = last(questions) ?? null;
+  /* Die ganze Karte der jetzigen Frage — nach dem Schlüssel, den die Frage trägt (der Strom trägt sie ohne Antwort). */
+  const cardNow: Card | undefined = current === null ? undefined : planned?.all.get(current.card.key) ?? cards?.[current.index];
   const revealed = current !== null && reveals.some((r) => r.index === current.index);
   const answers = current === null ? [] : bodies<Answer>(opened, 'answer').map((a) => a.body).filter((a) => a.index === current.index && allowed(a));
   const firstPer = new Map<string, Answer>();
@@ -534,24 +464,28 @@ function LiveHost({ session, config, opened, post, screen }: { session: SessionR
     void reveal(move === 'next');
   };
   useEffect(() => {
-    if (current === null || revealed) return;
+    if (current === null || revealed || !leading || !ready) return;
     if (firstPer.size === 1) doMove(onFirstAnswer(rules), 'first');
     if (joins.size > 0 && firstPer.size >= joins.size) doMove(onAllAnswered(rules), 'all');
     if (deadline !== null && now >= deadline.at) doMove(deadline.move, 'timer');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firstPer.size, joins.size, now, revealed, current?.index]);
+  }, [firstPer.size, joins.size, now, revealed, current?.index, leading, ready]);
 
   /* Nach dem Aufdecken von selbst weiter, wenn die Regeln es sagen. */
   const lastReveal = last(reveals);
   useEffect(() => {
-    if (!revealed || rules.nextQuestion.mode !== 'timer' || cards === null || current === null) return undefined;
+    if (!revealed || rules.nextQuestion.mode !== 'timer' || cards === null || current === null || !leading) return undefined;
     const tm = window.setTimeout(() => { if (!acted.current.has(`next:${current.index}`)) { acted.current.add(`next:${current.index}`); void ask(current.index + 1); } }, rules.nextQuestion.seconds * 1000);
     return () => window.clearTimeout(tm);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [revealed, lastReveal?.index]);
+  }, [revealed, lastReveal?.index, leading]);
 
   const ask = (index: number) => run(async () => {
-    if (cards === null) return;
+    if (cards === null || planned === null) return;
+    /* Schon gefragt (ein anderes Gerät war schneller): nicht noch einmal. */
+    if (current !== null && current.index >= index) return;
+    /* Die erste Frage legt die Folge für jedes Gerät fest. */
+    if (deckKeys === null && cards.length > 0) await post(DECK_KIND, { keys: cards.map((c) => c.key) });
     if (index >= cards.length) {
       await post('scores', { final: true, scores: lastScores });
       await setSessionState(session.sessionId, 'finished');
@@ -564,8 +498,9 @@ function LiveHost({ session, config, opened, post, screen }: { session: SessionR
   });
 
   const reveal = (thenNext: boolean) => run(async () => {
-    if (cards === null || current === null) return;
-    const card = cards[current.index];
+    if (cards === null || current === null || revealed) return;
+    const card = cardNow;
+    if (card === undefined) throw new Error(t('cogitaViewsStats.sess.cardMissing'));
     const history = (p: string) => reveals.slice().reverse().map((r) => r.scores.find((s) => s.participant === p)?.last?.correct ?? false);
     const round = [...firstPer.values()].map((a) => ({ participant: a.participant, at: a.at, correctness: checkCard(card, a.given, undefined).correctness }));
     const points = scoreRound(rules, round, current.startedAt, history);
@@ -596,19 +531,27 @@ function LiveHost({ session, config, opened, post, screen }: { session: SessionR
             <div className="cg-card">
               <strong>{t('cogitaViewsStats.sess.waiting', { joined: joins.size, count: cards.length })}</strong>
               <ul className="cg-muted">{describeRules(rules).map((l, i) => <li key={i}>{l}</li>)}</ul>
-              <button type="button" className="wk-btn" disabled={busy || cards.length === 0} onClick={() => void ask(0)} data-live-start="">{t('cogitaViewsStats.sess.start')}</button>
+              {/* Wer startet, macht die selbsttätigen Schritte (2026-12-06). */}
+              <button type="button" className="wk-btn" disabled={busy || cards.length === 0} onClick={() => void run(claimLead).then(() => ask(0))} data-live-start="">{t('cogitaViewsStats.sess.start')}</button>
             </div>
           ) : (
             <div className="cg-card">
               <div className="cg-row-between"><strong>{t('cogitaViewsStats.sess.questionOf', { n: current.index + 1, total: current.total })}</strong>{left !== null && <span className="cg-timer">{left}</span>}</div>
-              <p className="cg-prompt"><PromptLine card={cards[current.index]} /></p>
-              <p className="cg-muted">{t('cogitaViewsStats.sess.answered', { count: firstPer.size, total: joins.size })}{revealed && cards[current.index] !== undefined ? <>{t('cogitaViewsStats.sess.correctIs')}<TexText text={answerText(cards[current.index]!)} /></> : ''}</p>
+              <p className="cg-prompt"><PromptLine card={cardNow ?? current.card} /></p>
+              <p className="cg-muted">{t('cogitaViewsStats.sess.answered', { count: firstPer.size, total: joins.size })}{revealed && cardNow !== undefined ? <>{t('cogitaViewsStats.sess.correctIs')}<TexText text={answerText(cardNow)} /></> : ''}</p>
               <div className="cg-row">
                 {!revealed && <button type="button" className="wk-btn" disabled={busy} onClick={() => void reveal(false)} data-live-reveal="">{t('cogitaViewsStats.sess.showResult')}</button>}
                 {revealed && <button type="button" className="wk-btn" disabled={busy} onClick={() => void ask(current.index + 1)} data-live-next="">{current.index + 1 >= cards.length ? t('cogitaViewsStats.sess.end') : t('cogitaViewsStats.sess.next')}</button>}
               </div>
             </div>
           )}
+        {/* 2026-12-06 — wer die selbsttätigen Schritte macht; ein anderes Gerät übernimmt mit einem Klick. */}
+        {lead !== null && current !== null && !finished && (
+          <p className={`wk-note${leading ? ' is-ok' : ''}`} data-live-lead={leading ? 'here' : 'elsewhere'}>
+            {leading ? t('cogitaViewsStats.sess.leadHere') : t('cogitaViewsStats.sess.leadElsewhere')}
+            {!leading && <> <button type="button" className="wk-link-btn" disabled={busy} onClick={() => void run(claimLead)} data-live-lead-take="">{t('cogitaViewsStats.sess.leadTake')}</button></>}
+          </p>
+        )}
         {failed !== null && <p className="wk-error">{failed}</p>}
         {waiting.length > 0 && (
           <div className="cg-card">

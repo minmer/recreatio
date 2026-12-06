@@ -451,7 +451,7 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
     const keys = [...new Set([...Object.keys(before), ...Object.keys(d.data)])].filter((k) => !k.startsWith('_'));
     const fields = d.existing ? keys.filter((k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(d.data[k] ?? null)) : Object.keys(d.data).filter((k) => !k.startsWith('_'));
     const project = projectOf(d.kind, d.data, d.id);
-    return { id: d.id, kind: d.kind, title: String(d.data.title ?? d.data.name ?? d.key ?? ''), change: d.existing ? 'changed' as const : 'new' as const, fields, ...(project === undefined ? {} : { project }) };
+    return { id: d.id, kind: d.kind, /* 2026-12-06 — ein Mensch liest es: der Titel, der Name, der Wortlaut einer Regel — nie der technische Schlüssel. */ title: String(d.data.title ?? d.data.name ?? (typeof d.data.rule === 'string' ? d.data.rule.slice(0, 120) : '')), change: d.existing ? 'changed' as const : 'new' as const, fields, ...(project === undefined ? {} : { project }) };
   });
   const remove = [...gone];
   for (const r of removals) {

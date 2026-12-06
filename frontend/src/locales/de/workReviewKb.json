@@ -1,0 +1,12 @@
+{
+  "title": "Baza wiedzy des Werks",
+  "none": "Dieses Werk hat noch keine Baza wiedzy — dort leben die Personen, Orte und Begriffe des Werks (Begriffspläne, Prüfungen, Glossar). Lege sie mit den Arten seiner Vorlage an oder verbinde eine vorhandene.",
+  "failed": "Das Anlegen der Baza wiedzy ist gescheitert: {reason}",
+  "partial": "Die Baza wiedzy ist verbunden, aber nicht alles wurde eingerichtet: {reason}",
+  "create": "Baza wiedzy anlegen",
+  "retry": "Noch einmal",
+  "creating": "Wird angelegt …",
+  "dismiss": "Verstanden",
+  "useExisting": "oder eine vorhandene verbinden …",
+  "link": "Verbinden"
+}

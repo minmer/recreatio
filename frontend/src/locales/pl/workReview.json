@@ -1,0 +1,269 @@
+{
+  "levelN": "Poziom {n}",
+  "theWhole": "całe dzieło",
+  "scopeName": "{number} {title}",
+  "untitled": "(bez tytułu)",
+  "turnLabel": "Czyja kolej",
+  "owner": {
+    "author": "Twoja kolej",
+    "ai": "Kolej AI",
+    "none": "Tu nic nie czeka"
+  },
+  "turn": {
+    "decideWhole": "Opis całości czeka na Twoją decyzję.",
+    "decide": {
+      "one": "{scope} — {level}: {count} z {total} czeka na Twoją decyzję.",
+      "few": "{scope} — {level}: {count} z {total} czekają na Twoją decyzję.",
+      "many": "{scope} — {level}: {count} z {total} czeka na Twoją decyzję.",
+      "other": "{scope} — {level}: {count} z {total} czeka na Twoją decyzję."
+    },
+    "decideSelf": "{scope} czeka na Twoją decyzję.",
+    "read": {
+      "one": "{scope}: {count} tekst jest napisany i jeszcze nieprzeczytany — Twoja kolej na czytanie.",
+      "few": "{scope}: {count} teksty są napisane i jeszcze nieprzeczytane — Twoja kolej na czytanie.",
+      "many": "{scope}: {count} tekstów jest napisanych i jeszcze nieprzeczytanych — Twoja kolej na czytanie.",
+      "other": "{scope}: {count} tekstu jest napisane — Twoja kolej na czytanie."
+    },
+    "describeWhole": "Czekamy, aż AI opisze całość.",
+    "reviseWhole": "Czekamy, aż AI poprawi całość według Twoich uwag.",
+    "propose": "Czekamy, aż AI zaproponuje poziom „{level}” dla: {scope}.",
+    "revise": {
+      "one": "Czekamy, aż AI poprawi {count} element w: {scope}.",
+      "few": "Czekamy, aż AI poprawi {count} elementy w: {scope}.",
+      "many": "Czekamy, aż AI poprawi {count} elementów w: {scope}.",
+      "other": "Czekamy, aż AI poprawi {count} elementu w: {scope}."
+    },
+    "proposeBelow": "Wszystko na poziomie „{level}” w: {scope} jest rozstrzygnięte — teraz AI przygotowuje poziom „{next}”.",
+    "write": {
+      "one": "Wszystko w: {scope} jest rozstrzygnięte — teraz AI pisze tekst: {first}.",
+      "few": "Wszystko w: {scope} jest rozstrzygnięte — teraz AI pisze tekst ({count} jednostki, zaczynając od {first}).",
+      "many": "Wszystko w: {scope} jest rozstrzygnięte — teraz AI pisze tekst ({count} jednostek, zaczynając od {first}).",
+      "other": "Wszystko w: {scope} jest rozstrzygnięte — teraz AI pisze tekst ({count} jednostki, zaczynając od {first})."
+    },
+    "deeper": "Wszystko w: {scope} jest rozstrzygnięte; praca toczy się niżej.",
+    "done": "W: {scope} nic nie czeka."
+  },
+  "request": {
+    "work": "Dzieło: „{title}” — projekt {project}.",
+    "scopeWhole": "Zakres: całe dzieło.",
+    "scopeNode": "Zakres: {number} „{title}” (węzeł {ref}).",
+    "job": {
+      "describeWhole": "Zadanie: opisz całość — opis, odbiorców, cel, myśl przewodnią, sposób budowy, słownictwo podstawowe, decyzje i otwarte pytania.",
+      "reviseWhole": "Zadanie: popraw opis całości według uwag autora.",
+      "propose": "Zadanie: zaproponuj jednostki poziomu „{level}” dla: {scope} — każdą z tytułem, celem, myślą przewodnią, uzasadnieniem miejsca, rolą, tym, co wnosi, rozmiarem i planem pojęć.",
+      "revise": "Zadanie: popraw te elementy według uwag i decyzji autora:",
+      "proposeBelow": "Zadanie: zaproponuj jednostki poziomu „{next}” pod każdym z tych przyjętych elementów:",
+      "write": "Zadanie: napisz tekst tych jednostek (ich plan jest przyjęty):"
+    },
+    "item": "- {number} „{title}” ({ref})",
+    "itemRevise": "- {number} „{title}” ({ref}) — do poprawy",
+    "itemAgain": "- {number} „{title}” ({ref}) — autor nie jest zadowolony, potrzebne kolejne podejście",
+    "more": {
+      "one": "… i jeszcze {count}.",
+      "few": "… i jeszcze {count}.",
+      "many": "… i jeszcze {count}.",
+      "other": "… i jeszcze {count}."
+    },
+    "remove": "Autor chce usunąć te elementy (wyślij je z \"remove\": true):",
+    "targetWhole": "całości",
+    "targetNode": "węzła {ref}",
+    "how1": "1. Wywołaj get_work_progress, potem get_work_level dla {target} (projekt {project}).",
+    "how2": "2. Postępuj według przewodnika guide-work.",
+    "how3": "3. Odpowiedz na każdą otwartą uwagę autora notatką \"by\": \"ai\".",
+    "how4": "4. Wyślij JEDEN dokument recreatio/scriptorium tylko dla tego poziomu. Niczego nie oznaczaj jako przyjętego (bez review, bez acceptedSig).",
+    "copy": "Skopiuj prośbę do AI",
+    "copied": "Skopiowano — wklej ją do rozmowy z AI.",
+    "manual": "Kopiowanie nie zadziałało — zaznacz tekst i skopiuj go sam:",
+    "show": "Pokaż prośbę"
+  },
+  "changes": {
+    "title": "Co zmienił ostatni import",
+    "levelCount": "{level}: {count}",
+    "kinds": {
+      "node": {
+        "one": "{count} węzeł",
+        "few": "{count} węzły",
+        "many": "{count} węzłów",
+        "other": "{count} węzła"
+      },
+      "entry": {
+        "one": "{count} wpis",
+        "few": "{count} wpisy",
+        "many": "{count} wpisów",
+        "other": "{count} wpisu"
+      },
+      "rule": {
+        "one": "{count} reguła",
+        "few": "{count} reguły",
+        "many": "{count} reguł",
+        "other": "{count} reguły"
+      },
+      "unittemplate": {
+        "one": "{count} szablon jednostki",
+        "few": "{count} szablony jednostek",
+        "many": "{count} szablonów jednostek",
+        "other": "{count} szablonu jednostek"
+      },
+      "text": {
+        "one": "{count} tekst",
+        "few": "{count} teksty",
+        "many": "{count} tekstów",
+        "other": "{count} tekstu"
+      },
+      "project": {
+        "one": "całość",
+        "few": "całość",
+        "many": "całość",
+        "other": "całość"
+      },
+      "worktemplate": {
+        "one": "{count} szablon dzieła",
+        "few": "{count} szablony dzieł",
+        "many": "{count} szablonów dzieł",
+        "other": "{count} szablonu dzieł"
+      },
+      "texttype": {
+        "one": "{count} rodzaj tekstu",
+        "few": "{count} rodzaje tekstu",
+        "many": "{count} rodzajów tekstu",
+        "other": "{count} rodzaju tekstu"
+      },
+      "delivery": {
+        "one": "{count} wygłoszenie",
+        "few": "{count} wygłoszenia",
+        "many": "{count} wygłoszeń",
+        "other": "{count} wygłoszenia"
+      }
+    },
+    "kindName": {
+      "node": "Część",
+      "rule": "Reguła",
+      "unittemplate": "Szablon",
+      "text": "Tekst",
+      "project": "Całość",
+      "worktemplate": "Szablon dzieła",
+      "texttype": "Rodzaj tekstu",
+      "delivery": "Wygłoszenie"
+    },
+    "unnamed": "{kind} {n}",
+    "change": {
+      "new": "nowe",
+      "changed": "zmienione",
+      "removed": "usunięte"
+    }
+  },
+  "actions": {
+    "label": "Twoja decyzja",
+    "accepted": "Przyjmij",
+    "revise": "Do poprawy",
+    "again": "Niezadowolony",
+    "remove": "Usuń",
+    "comment": "Komentarz",
+    "into": {
+      "one": "Wejdź ({count})",
+      "few": "Wejdź ({count})",
+      "many": "Wejdź ({count})",
+      "other": "Wejdź ({count})"
+    },
+    "read": "Czytaj",
+    "edit": "Edytuj"
+  },
+  "compose": {
+    "revise": "Co AI ma zmienić?",
+    "comment": "Twój komentarz dla AI",
+    "placeholder": "Napisz własnymi słowami …",
+    "save": {
+      "revise": "Do poprawy",
+      "comment": "Zapisz komentarz"
+    },
+    "cancel": "Anuluj",
+    "hint": "Ctrl+Enter zapisuje, Esc anuluje"
+  },
+  "someEntry": "wpis",
+  "fields": {
+    "description": "Opis",
+    "audience": "Dla kogo",
+    "purpose": "Cel",
+    "synopsis": "Myśl przewodnia",
+    "approach": "Sposób budowy",
+    "why": "Dlaczego tutaj",
+    "brings": "Co wnosi",
+    "role": "Rola",
+    "budget": "Rozmiar",
+    "concepts": "Pojęcia",
+    "sources": "Źródła",
+    "decisions": "Decyzje",
+    "questions": "Otwarte pytania",
+    "notes": {
+      "one": "Rozmowa ({count} otwarta uwaga)",
+      "few": "Rozmowa ({count} otwarte uwagi)",
+      "many": "Rozmowa ({count} otwartych uwag)",
+      "other": "Rozmowa ({count} otwartej uwagi)"
+    }
+  },
+  "budget": {
+    "words": {
+      "one": "{count} słowo",
+      "few": "{count} słowa",
+      "many": "{count} słów",
+      "other": "{count} słowa"
+    },
+    "minutes": {
+      "one": "{count} minuta",
+      "few": "{count} minuty",
+      "many": "{count} minut",
+      "other": "{count} minuty"
+    },
+    "pages": {
+      "one": "{count} strona",
+      "few": "{count} strony",
+      "many": "{count} stron",
+      "other": "{count} strony"
+    }
+  },
+  "byAi": "AI:",
+  "byAuthor": "Ty:",
+  "para": "akapit {n}:",
+  "onlyTitle": "Na razie tylko tytuł — AI musi go jeszcze opisać.",
+  "saveFailed": "Nie udało się zapisać decyzji.",
+  "tree": {
+    "label": "Dzieło jako drzewo",
+    "show": "Pokaż drzewo",
+    "hide": "Ukryj drzewo",
+    "open": "Rozwiń: {title}",
+    "close": "Zwiń: {title}",
+    "more": {
+      "one": "jeszcze {count}",
+      "few": "jeszcze {count}",
+      "many": "jeszcze {count}",
+      "other": "jeszcze {count}"
+    },
+    "legend": "Co znaczą znaki"
+  },
+  "queue": {
+    "label": "Do rozstrzygnięcia"
+  },
+  "crumbs": "Gdzie jesteś",
+  "crumbWhole": "Całość",
+  "progress": "Rozstrzygnięte: {decided} z {total}",
+  "emptyWork": "To dzieło nie ma jeszcze części. Zacznij od kształtu albo poproś AI o pierwszy poziom.",
+  "keys": "Klawisze: A przyjmij · R do poprawy · N niezadowolony · X usuń · C komentarz · J / K następna / poprzednia · Enter rozwiń / zwiń",
+  "importTitle": "Zaimportuj odpowiedź AI",
+  "toRead": "Czytaj teraz",
+  "toReview": "Do przeglądu",
+  "toStructure": "Edytuj strukturę",
+  "langToggle": "Interfejs w języku dzieła ({lang})",
+  "langName": {
+    "pl": "polski",
+    "de": "niemiecki",
+    "en": "angielski"
+  },
+  "tabs": {
+    "przeglad": "Przegląd",
+    "czytanie": "Czytanie",
+    "plan": "Plan",
+    "more": "Więcej",
+    "moreOn": "Więcej: {tab}"
+  },
+  "decision": "{text} — {why}"
+}

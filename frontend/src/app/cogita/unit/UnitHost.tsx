@@ -32,7 +32,7 @@ const GLYPH: Readonly<Record<StudentStatus, string>> = { none: 'Â·', working: 'â
 const partOf = (item: UnitItem | undefined): LessonPart | null =>
   item === undefined ? null : item.kind === 'flow' ? { flow: item.flow, ...(item.start === undefined ? {} : { start: item.start }) } : item.kind === 'questions' ? { questions: item.questions } : null;
 
-export function UnitHost({ session, config, opened, send }: { session: SessionRow; config: UnitConfig; opened: readonly Opened[]; send: Send }) {
+export function UnitHost({ session, config, opened, send, ready = true }: { session: SessionRow; config: UnitConfig; opened: readonly Opened[]; send: Send; ready?: boolean }) {
   const t = useT();
   const { lib } = useCtx();
   const { busy, failed, run } = useBusy();
@@ -146,7 +146,7 @@ export function UnitHost({ session, config, opened, send }: { session: SessionRo
         <section className="cg-unit-led" data-unit-led={itemKey(stage.id, ledAt)}>
           <p className="cg-muted">{t('cogitaUnit.host.ledItem', { n: ledAt + 1, all: stage.items.length })}</p>
           {ledPart !== null
-            ? <LessonHost key={`${stage.id}#${ledAt}`} session={session} opened={opened} send={send} parts={[ledPart]} onPartsDone={advanceLed} />
+            ? <LessonHost key={`${stage.id}#${ledAt}`} session={session} opened={opened} send={send} parts={[ledPart]} onPartsDone={advanceLed} ready={ready} />
             : ledItem !== undefined ? <OpenItemPanel stage={stage} index={ledAt} item={ledItem} opened={opened} prompts={prompts} ids={ids} nameOf={nameOf} send={send} onNext={advanceLed} /> : null}
         </section>
       )}

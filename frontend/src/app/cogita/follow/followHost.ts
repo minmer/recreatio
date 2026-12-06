@@ -13,7 +13,7 @@ import type { Me } from '../../core/me';
 import { newId } from '../../core/ids';
 import type { Card } from '../cardBasics';
 import { deliverSessionKeys, loadEvents, loadSession, loadSessions, postEvents, sealForSession, sessionKeyOf, setSessionState, stripCard, type SessionRow } from '../live';
-import { newSession } from '../lesson/lessonApi';
+import { createSessionFrom } from '../sessionCore';
 import { smallEntity, type LessonStep } from '../lesson/lessonStep';
 import type { CogitaLibrary } from '../store';
 import { FOLLOW_MAP, FOLLOW_SHOW, mapToSend, type FollowConfig, type FollowMapState } from './followModel';
@@ -187,9 +187,8 @@ export async function startFollow(lib: CogitaLibrary, me: Me, klass: { readonly 
   const had = await runningFollowOf(sessions, klass.areaId, me, klass.name, lib.libraryId);
   if (had !== null) { await hold(had); return; }
   const config: FollowConfig = { title: klass.name, follow: true, classArea: klass.areaId, library: lib.libraryId };
-  const row = await newSession(lib, me, { areaId: klass.areaId, kind: 'lesson', title: klass.name, join: false }, config,
+  const row = await createSessionFrom(lib, me, { areaId: klass.areaId, kind: 'lesson', title: klass.name, joinLink: false, joinCode: false, state: 'running' }, config,
     { library: lib.libraryId, lesson: true, follow: true, className: klass.name });
-  await setSessionState(row.sessionId, 'running');
   /*
     2026-11-26 — zwei Geräte zugleich: beide legten eine an. Danach wird noch einmal gesucht — gibt es eine ältere, wird die eigene neue
     gleich geschlossen und die ältere geführt (alle wählen nach derselben Regel, `oldestFirst`).

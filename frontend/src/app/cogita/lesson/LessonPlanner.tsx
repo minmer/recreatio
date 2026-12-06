@@ -7,7 +7,10 @@
  *   …/klasy/<klasse>/plan              die gespeicherten Planungen der Klasse und „Nowy plan"
  *   …/klasy/<klasse>/plan/nowy[/<ziel>] eine neue Planung (vom Turm auf der Karte: das Ziel steht schon da)
  *   …/klasy/<klasse>/plan/<planung>     eine gespeicherte Planung ändern, starten
+ *   …/klasy/<klasse>/plan/<planung>/lekcja   2026-12-06 — die Stunde nach einem Plan mit Punkten führen (`PlanPoints.tsx`)
  * </code>
+ *
+ * 2026-12-06 — dazu PUNKTE (Erkunden, Sitzung, die Teile als Stunde): ein Plan mit Punkten startet die Stunde Punkt für Punkt.
  */
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -21,9 +24,11 @@ import { readFlow } from '../flow';
 import { useAsync, useCtx } from '../ui';
 import { createLesson, deletePlan, loadPlans, savePlan, type SavedPlan } from './lessonApi';
 import {
-  addItems, classState, knownFrom, lessonPartsOf, moveItem, planWarnings, questionPathItems, readPlanDoc, removeItem, routeItems,
-  setAsk, setSkip, TOWER_QUESTIONS_MAX, pathItem, towerItem, type LessonPlanDoc, type PlanItem, type PlanStart
+  addItems, classState, knownFrom, lessonPartsOf, moveItem, planJson, planWarnings, questionPathItems, readPlanDoc, removeItem, routeItems, runActive,
+  setAsk, setSkip, TOWER_QUESTIONS_MAX, pathItem, towerItem, type LessonPlanDoc, type PlanItem, type PlanPoint, type PlanStart
 } from './lessonPlan';
+import { PlanRunView, PointsEditor } from './PlanPoints';
+import { advanceRun } from './planRun';
 import { useLeadAreas } from './MapClassTools';
 import { planWorld, type PlanWorld } from './lessonWorld';
 import type { ShowVotes } from './lessonTally';
@@ -61,7 +66,7 @@ export function LessonPlanner({ classAreaId, trail }: { classAreaId: string; tra
         <h2 className="wk-h2">{t('cogitaLesson.plan.title', { name: area.name })}</h2>
         <p className="wk-lede">{t('cogitaLesson.plan.lede')}</p>
         <div className="wk-actions"><a className="wk-btn" href={href('klasy', area.areaId, 'plan', 'nowy')} data-plan-new=""><Icon name="plus" />{t('cogitaLesson.plan.new')}</a></div>
-        <SavedPlans plans={plans} pw={pw} areaId={area.areaId} onChanged={() => setTick((n) => n + 1)} />
+        <SavedPlans plans={plans} pw={pw} areaId={area.areaId} areaName={area.name} onChanged={() => setTick((n) => n + 1)} />
       </div>
     );
   }
@@ -69,12 +74,16 @@ export function LessonPlanner({ classAreaId, trail }: { classAreaId: string; tra
   if (plans === null) return <Loading label={t('cogitaLesson.plan.loading')} />;
   const saved = plans.find((p) => p.sessionId === sub) ?? null;
   if (saved === null) return <div className="cg">{back}<p className="wk-error">{t('cogitaLesson.plan.noSuch')}</p></div>;
+  if (trail[1] === 'lekcja') {
+    const toPlan = <a className="wk-link-btn" href={href('klasy', area.areaId, 'plan', saved.sessionId)} data-run-back="">‹ {t('cogitaLesson.run.toPlan')}</a>;
+    return <PlanRunView key={saved.sessionId} plan={saved} klass={area} back={toPlan} onChanged={() => setTick((n) => n + 1)} />;
+  }
   return <PlanEditor key={saved.sessionId} pw={pw} areaId={area.areaId} areaName={area.name} saved={saved} target={null} back={back} onSaved={() => setTick((n) => n + 1)} />;
 }
 
 /* -- Die gespeicherten Planungen ------------------------------------------------------------------------------------- */
 
-function SavedPlans({ plans, pw, areaId, onChanged }: { plans: readonly SavedPlan[] | null; pw: PlanWorld; areaId: string; onChanged: () => void }) {
+function SavedPlans({ plans, pw, areaId, areaName, onChanged }: { plans: readonly SavedPlan[] | null; pw: PlanWorld; areaId: string; areaName: string; onChanged: () => void }) {
   const t = useT();
   const { lib, me, href } = useCtx();
   const [busy, setBusy] = useState<string | null>(null);
@@ -89,6 +98,13 @@ function SavedPlans({ plans, pw, areaId, onChanged }: { plans: readonly SavedPla
   };
   const start = (p: SavedPlan) => act(p.sessionId, async () => {
     if (me === null) return;
+    /* 2026-12-06 — ein Plan mit Punkten: die Stunde beginnt beim ersten Punkt (läuft sie schon, geht es dort weiter). */
+    const doc = readPlanDoc(p.config.plan);
+    if (doc !== null && (doc.points ?? []).length > 0) {
+      if (!runActive(p.run, doc.points ?? [])) await advanceRun(lib, me, { areaId, name: areaName }, p, doc, null);
+      window.location.hash = href('klasy', areaId, 'plan', p.sessionId, 'lekcja').replace(/^#/, '');
+      return;
+    }
     const id = await createLesson(lib, me, { areaId, title: p.config.title, parts: p.config.parts, showVotes: p.config.showVotes, thresholds: p.config.thresholds, ...(p.config.plan === undefined ? {} : { plan: p.config.plan }) });
     window.location.hash = href('sesje', id).replace(/^#/, '');
   });
@@ -105,15 +121,18 @@ function SavedPlans({ plans, pw, areaId, onChanged }: { plans: readonly SavedPla
       <ul className="cg-plan-saved">
         {plans.map((p) => {
           const doc = readPlanDoc(p.config.plan);
+          const points = doc?.points ?? [];
+          const going = runActive(p.run, points);
           return (
             <li key={p.sessionId} className="cg-card" data-plan-saved={p.sessionId}>
               <div className="cg-row-between">
                 <strong>{p.config.title}</strong>
                 <span className="cg-muted">{fmtDate(Date.parse(p.updatedAt), { dateStyle: 'medium' })}</span>
               </div>
-              <p className="cg-muted">{t('cogitaLesson.plan.summary', { parts: p.config.parts.length, target: doc === null ? '—' : label(doc.target) })}</p>
+              <p className="cg-muted">{points.length > 0 ? t('cogitaLesson.points.summary', { points: points.length, parts: p.config.parts.length })
+                : t('cogitaLesson.plan.summary', { parts: p.config.parts.length, target: doc === null || doc.target === '' ? '—' : label(doc.target) })}</p>
               <div className="wk-actions">
-                <button type="button" className="wk-btn" disabled={busy !== null} onClick={() => start(p)} data-plan-start-saved={p.sessionId}><Icon name="play" />{t('cogitaLesson.plan.start')}</button>
+                <button type="button" className="wk-btn" disabled={busy !== null} onClick={() => start(p)} data-plan-start-saved={p.sessionId}><Icon name="play" />{going ? t('cogitaLesson.run.continue', { n: p.run!.at + 1, total: points.length }) : t('cogitaLesson.plan.start')}</button>
                 <a className="wk-btn wk-btn-line" href={href('klasy', areaId, 'plan', p.sessionId)} data-plan-open={p.sessionId}>{t('cogitaLesson.plan.open')}</a>
                 <button type="button" className="wk-link-btn" disabled={busy !== null} onClick={() => copy(p)} data-plan-copy={p.sessionId}>{t('cogitaLesson.plan.copy')}</button>
                 <button type="button" className="wk-link-btn" disabled={busy !== null} onClick={() => remove(p)}>{t('common.delete')}</button>
@@ -144,6 +163,8 @@ function PlanEditor({ pw, areaId, areaName, saved, target: given, back, onSaved 
     return world.places.has(want) ? want : '';
   });
   const [items, setItems] = useState<readonly PlanItem[]>(savedDoc?.items ?? []);
+  /* 2026-12-06 — die Punkte der Stunde (Erkunden, Sitzung, die Teile als Stunde) — `PlanPoints.tsx`. */
+  const [points, setPoints] = useState<readonly PlanPoint[]>(savedDoc?.points ?? []);
   const [title, setTitle] = useState(saved?.config.title ?? '');
   const [showVotes, setShowVotes] = useState<ShowVotes>(saved?.config.showVotes ?? 'after');
   const [sessionId, setSessionId] = useState<string | null>(saved?.sessionId ?? null);
@@ -212,12 +233,12 @@ function PlanEditor({ pw, areaId, areaName, saved, target: given, back, onSaved 
     });
   };
 
-  const doc = (): LessonPlanDoc => ({ v: 1, start, target, items: [...items] });
-  const titleNow = () => title.trim() || t('cogitaLesson.plan.defaultTitle', { name: placeLabel(target) });
+  const doc = (): LessonPlanDoc => ({ v: 1, start, target, items: [...items], ...(points.length === 0 ? {} : { points: [...points] }) });
+  const titleNow = () => title.trim() || (target === '' ? t('cogitaLesson.points.defaultTitle', { name: areaName }) : t('cogitaLesson.plan.defaultTitle', { name: placeLabel(target) }));
   const parts = lessonPartsOf(items, cardsOf);
   const save = async (): Promise<string> => {
     if (me === null) throw new Error(t('cogitaClass.tab.needAccount'));
-    const id = await savePlan(lib, me, { areaId, title: titleNow(), parts, showVotes, plan: doc() }, sessionId);
+    const id = await savePlan(lib, me, { areaId, title: titleNow(), parts, showVotes, plan: planJson(doc()) }, sessionId);
     setSessionId(id);
     onSaved();
     return id;
@@ -233,6 +254,8 @@ function PlanEditor({ pw, areaId, areaName, saved, target: given, back, onSaved 
     <div className="cg cg-plan" data-plan-editor={sessionId ?? 'new'}>
       {back}
       <h2 className="wk-h2">{saved === null ? t('cogitaLesson.plan.newTitle', { name: areaName }) : t('cogitaLesson.plan.editTitle', { title: saved.config.title })}</h2>
+      <PointsEditor points={points} onChange={setPoints} klass={{ areaId, name: areaName }} parts={parts.length} href={href} />
+      <h3 className="wk-h3">{t('cogitaLesson.points.partsTitle')}</h3>
       <div className="cg-plan-ends">
         <div className="wk-field">
           <span>{t('cogitaLesson.plan.startLabel')}</span>
@@ -297,9 +320,11 @@ function PlanEditor({ pw, areaId, areaName, saved, target: given, back, onSaved 
               {qpathsToAdd.length > 0 && <optgroup label={t('cogitaLesson.plan.addQuestionPaths')}>{qpathsToAdd.map((p) => <option key={p.id} value={`qpath:${p.id}`}>{p.title}</option>)}</optgroup>}
             </select>
           </label>
+        </>
+      )}
           <div className="cg-plan-foot">
             <label className="wk-field"><span>{t('cogitaViewsStats.sess.title')}</span>
-              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('cogitaLesson.plan.defaultTitle', { name: placeLabel(target) })} maxLength={120} data-plan-title="" /></label>
+              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={target === '' ? t('cogitaLesson.points.defaultTitle', { name: areaName }) : t('cogitaLesson.plan.defaultTitle', { name: placeLabel(target) })} maxLength={120} data-plan-title="" /></label>
             <label className="wk-field"><span>{t('cogitaLesson.host.showVotes')}</span>
               <select value={showVotes} onChange={(e) => setShowVotes(e.target.value as ShowVotes)}>{(['after', 'live', 'never'] as const).map((v) => <option key={v} value={v}>{t(`cogitaLesson.showVotes.${v}`)}</option>)}</select>
             </label>
@@ -308,19 +333,26 @@ function PlanEditor({ pw, areaId, areaName, saved, target: given, back, onSaved 
             {failed !== null && <p className="wk-error">{failed}</p>}
             {note !== null && <p className="wk-done" role="status">{note}</p>}
             <div className="wk-actions">
-              <button type="button" className="wk-btn" disabled={busy || parts.length === 0} data-plan-start=""
+              <button type="button" className="wk-btn" disabled={busy || (points.length === 0 ? parts.length === 0 : points.some((p) => p.kind === 'lesson') && parts.length === 0)} data-plan-start=""
                 onClick={() => run(async () => {
                   if (me === null) return;
-                  await save();
-                  const id = await createLesson(lib, me, { areaId, title: titleNow(), parts, showVotes, plan: doc() });
-                  window.location.hash = href('sesje', id).replace(/^#/, '');
+                  const id = await save();
+                  /* 2026-12-06 — mit Punkten: die Stunde beginnt beim ersten Punkt, die Lehrerin führt sie Punkt für Punkt. */
+                  if (points.length > 0) {
+                    const fresh = (await loadPlans(lib, me, areaId)).find((p) => p.sessionId === id);
+                    if (fresh === undefined) throw new Error(t('cogitaLesson.plan.noSuch'));
+                    await advanceRun(lib, me, { areaId, name: areaName }, fresh, doc(), null);
+                    onSaved();
+                    window.location.hash = href('klasy', areaId, 'plan', id, 'lekcja').replace(/^#/, '');
+                    return;
+                  }
+                  const made = await createLesson(lib, me, { areaId, title: titleNow(), parts, showVotes, plan: planJson(doc()) });
+                  window.location.hash = href('sesje', made).replace(/^#/, '');
                 })}><Icon name="play" />{t('cogitaLesson.plan.start')}</button>
-              <button type="button" className="wk-btn wk-btn-line" disabled={busy || items.length === 0} data-plan-save=""
+              <button type="button" className="wk-btn wk-btn-line" disabled={busy || (items.length === 0 && points.length === 0)} data-plan-save=""
                 onClick={() => run(async () => { await save(); setNote(t('cogitaLesson.plan.saved')); })}>{t('cogitaLesson.plan.save')}</button>
             </div>
           </div>
-        </>
-      )}
     </div>
   );
 }

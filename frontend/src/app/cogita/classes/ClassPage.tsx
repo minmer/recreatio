@@ -44,6 +44,7 @@ import { chooseShell } from './shellChoice';
 import './classes.css';
 import { FollowGate } from '../follow/FollowScreen';
 import { ClassSessions } from './ClassSessions';
+import { classLesson } from './classSessionModel';
 
 const ViewView = lazy(() => import('../../pages/parts/viewViews').then((m) => ({ default: m.ViewView })));
 
@@ -572,9 +573,10 @@ function ClassLearnBody({ where, title: known, who, asSeat, onAsMe }: { where: W
     still neu lesen, bis die Wahl da ist — dann erscheint die Karte von selbst.
   */
   const empty = lib != null && classWorldEmpty(classOnly(lib, where.areaId));
+  /* 2026-12-06 — auch danach: die Lehrerin zeigt im Lauf einer Stunde eine andere Welt (ein Punkt „Erkunden") — sie erscheint von selbst. */
   useEffect(() => {
-    if (!empty || lib == null) return undefined;
-    const timer = window.setInterval(() => { void lib.store.sync().catch(() => undefined); }, 15_000);
+    if (lib == null) return undefined;
+    const timer = window.setInterval(() => { void lib.store.sync().catch(() => undefined); }, empty ? 15_000 : 20_000);
     return () => window.clearInterval(timer);
   }, [empty, lib]);
   return (
@@ -687,7 +689,8 @@ function useLiveLessons(who: Who | null, where: Where): readonly SessionRow[] {
     let alive = true;
     const look = () => void loadSessions(where.areaId, where.libraryId)
       /* 2026-11-22 (Homer) — dazu eine Einheit zwischen den Stunden (pausiert, mit Code): dort stehen die Hausaufgaben. */
-      .then((r) => { if (alive) setLive(r.sessions.filter((s) => s.kind === 'lesson' && (s.state === 'running' || s.state === 'lobby' || (s.state === 'paused' && s.joinCode !== null)))); }, () => undefined);
+      /* 2026-12-06 — eine Stunde mit Code, die wartet oder läuft, steht als Karte oben (`ClassSessions`, `classLesson`) — hier nicht doppelt. */
+      .then((r) => { if (alive) setLive(r.sessions.filter((s) => s.kind === 'lesson' && !classLesson(s) && (s.state === 'running' || s.state === 'lobby' || (s.state === 'paused' && s.joinCode !== null)))); }, () => undefined);
     look();
     const timer = window.setInterval(look, 20_000);
     return () => { alive = false; window.clearInterval(timer); };

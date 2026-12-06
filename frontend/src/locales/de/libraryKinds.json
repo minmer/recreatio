@@ -744,6 +744,10 @@
       "marks": {
         "label": "Kernwortschatz",
         "says": "Die zentralen Begriffe, Personen und Orte des ganzen Werks, als Einträge seines Wissens (entry, role, how)"
+      },
+      "knowledgeProblem": {
+        "label": "Problem der Baza wiedzy",
+        "says": "Warum das Anlegen oder Einrichten der Baza wiedzy des Werks scheiterte (setzt die App)"
       }
     }
   },

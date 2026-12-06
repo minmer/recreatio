@@ -70,6 +70,37 @@ Design decisions (as built):
   with the author's tick; unresolved words are listed), maps a catch-all role to each paragraph's function, removes copies of the purpose, moves labelled note lines
   into fields, offers checks for rules. Nothing changes before the author confirms; nothing is lost.
 
+## Review: one screen for the everyday flow (2026-12-06, C51)
+
+The owner's day: the AI proposes a level → he goes through it item by item and decides → when all are decided, the AI
+prepares the next level down. The work opens on **Review** (`ReviewView.tsx`, tab `przeglad`; old `poziomy` addresses
+open it too). On top one sentence with one owner (`workTurn.ts` `turnOf`): *your turn* („Part II: 3 of 5 waiting for
+your decision") or *the AI's turn* (propose the next level, revise the items marked revise / not satisfied, write the
+text) with a ready **request for the AI** and Copy — the author never gets a „plan the parts" button. Below, the queue of
+the level, waiting items first: each card fully readable (`ReviewCard.tsx`: purpose, key thought, why here, brings,
+role, budget, concepts and how, sources, decisions, questions, open notes) with one action row ✓ Accept · ✎ Revise ·
+↻ Not satisfied · ✕ Remove · 💬 Comment (Revise / Comment open a field inline; keys A R N X C, J/K, Ctrl+Enter saves);
+a decided item collapses to one line with one mark and focus moves on; one bar „4 of 5 decided"; a complete level ends
+with „… now the AI prepares the <next level>" and the request. Breadcrumb and a collapsible tree with one mark per node;
+going into a part shows its children. The AI's answer comes in through the fold „Import the AI's answer" under the
+queue; „what the last import changed" (`ImportChanges.tsx`) is one line, grouped by kind with human titles, rules
+folded, never technical keys. Tabs: **Review · Read · Plan** (the progress tree) and one **More** menu for the rest.
+Decisions as built: Revise / Not satisfied store the description's shape (`acceptedSig`), so a re-import that changes
+the item, or an AI note, counts as the AI's answer; accepting closes the item's open notes; level names have no plural
+form, so counts read „Part: 5". Walk-through of five parts (`app-work-review-check.mjs`): 8 keystrokes and no scrolling
+instead of 9 clicks and 7 scrolls.
+
+**One language** (C51): everything around the author's content follows the UI language — roles (`roleLabel(model, v,
+lang)`), findings (`useWork(…, uiLang)` → `CheckInput.lang`); print and the AI snapshot stay in the work's language. The
+option „interface in the work's language" (per device and work) wraps the view in `LangScope`.
+
+**Knowledge base, honestly** (`KnowledgeBox.tsx`): the old banner „could not be created" fired for every imported work
+with `workTemplate` and no `knowledge` (the owner's „Wewnątrz liturgii" was imported — nothing ever tried to create a
+base). Now: no base → a calm offer (create it with the kinds of the work's template, or connect an existing base of the
+area); a real failure → its reason (`knowledgeProblem` on the project) and „Try again". `createWorkBase` links the base
+to the work right after creating it (before, a failure in the schema or settings step left an orphan base and a retry
+made a second one) and retries the settings once after a sync. Check: `app-work-knowledge-check.mjs`.
+
 ## The guided way and the overview (2026-12-06, C49)
 
 A Scriptorium opens on its **works**; texts of a work are reached through the work, the general list shows loose texts

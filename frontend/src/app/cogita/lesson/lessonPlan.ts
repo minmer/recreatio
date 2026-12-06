@@ -18,6 +18,18 @@
  * Aus den Teilen werden die Teile der Stunde (`LessonPart`): ein Pfad → seine Erzählung (ab einem Schritt), ein Turm mit Fragen
  * → seine Karten. Der Plan selbst (Anfang, Ziel, Teile mit ihren Schaltern) reist im versiegelten `config` der Sitzung mit
  * (`lessonApi.ts`), damit er wieder geöffnet, kopiert und erneut gestartet werden kann.
+ *
+ * <b>2026-12-06 — PUNKTE</b> (Eigentümer: „im ersten Teil erkunden sie die Welt allein, nach einer Weile starte ich eine Sitzung —
+ * ich bereite die Welt vor, die sie sehen, lege eine Sitzung an und gehe dann zum nächsten Punkt"). Ein Plan kann eine Folge von
+ * Punkten haben:
+ * <code>
+ *   explore   „Erkundet die Welt allein": was die Klasse sieht (ein Zestaw / die jetzige Welt der Klasse / die ganze Welt), Minuten
+ *   session   eine Sitzung (live, im eigenen Tempo, Erzählung) — ein Entwurf des gemeinsamen Formulars (`sessionDraft.ts`),
+ *             angelegt erst, wenn die Lehrerin diesen Punkt erreicht
+ *   lesson    die Teile oben (Pfade, Türme, Fragen) als Stunde
+ * </code>
+ * Wo die Stunde steht, schreibt die Lehrerin in den Strom der Planung (`plan-run`, `PlanRun`); „Weiter" verlässt den Punkt
+ * (`leaveOf`) und betritt den nächsten. Ohne Punkte bleibt alles wie vorher (ein Klick, eine Stunde).
  */
 
 import { HOME, isJunction, type Lines, type World } from '../worldmap/wmTypes';
@@ -27,6 +39,9 @@ import { stateOf, type WorldSettings, type WorldState } from '../worldmap/wmStat
 import { tourInput } from '../worldmap/WorldTour';
 import type { LessonPart } from './lessonTally';
 import { str } from '../../core/jsonKit';
+import { draftJson, readDraft, type SessionDraft } from '../sessionDraft';
+import { readLandscapeOnly, type LandscapeOnly } from '../views';
+import { onlyJson } from '../classes/subWorld';
 
 /* -- Was ein Plan ist ------------------------------------------------------------------------------------------------ */
 
@@ -46,6 +61,120 @@ export interface LessonPlanDoc {
   readonly start: PlanStart;
   readonly target: string;
   readonly items: readonly PlanItem[];
+  /** 2026-12-06 — die Punkte der Stunde, in ihrer Folge (fehlt: keine — ein Klick startet die Teile als Stunde). */
+  readonly points?: readonly PlanPoint[];
+}
+
+/* -- 2026-12-06: Punkte einer Stunde ----------------------------------------------------------------------------------- */
+
+/** Was die Klasse beim Erkunden sieht: ein Zestaw (`preset`, beim Anwenden der jetzige Stand), sonst die Abschrift `only`; `null`: die ganze Welt. */
+export interface ExploreWorld {
+  readonly label: string;
+  readonly preset: string | null;
+  readonly only: LandscapeOnly | null;
+}
+
+export type PlanPoint =
+  | { readonly kind: 'explore'; readonly key: string; readonly world: ExploreWorld; readonly minutes: number | null }
+  | { readonly kind: 'session'; readonly key: string; readonly draft: SessionDraft }
+  | { readonly kind: 'lesson'; readonly key: string };
+
+/** Höchstens so viele Punkte in einem Plan; so viele Minuten höchstens für einen Punkt. */
+const POINTS_MAX = 20;
+const MINUTES_MAX = 240;
+/** Der Punkt „die Teile oben als Stunde" — einmal je Plan. */
+export const LESSON_POINT = 'lesson';
+
+export const explorePoint = (key: string, world: ExploreWorld, minutes: number | null = null): PlanPoint => ({ kind: 'explore', key, world, minutes });
+export const sessionPoint = (key: string, draft: SessionDraft): PlanPoint => ({ kind: 'session', key, draft });
+
+/** Einen Punkt ersetzen (derselbe Schlüssel). */
+export const setPoint = (points: readonly PlanPoint[], next: PlanPoint): PlanPoint[] => points.map((p) => (p.key === next.key ? next : p));
+/** Einen Punkt dazu (hinten); der Punkt „Stunde" nur einmal. */
+export function addPoint(points: readonly PlanPoint[], next: PlanPoint): PlanPoint[] {
+  if (points.length >= POINTS_MAX || points.some((p) => p.key === next.key)) return [...points];
+  return [...points, next];
+}
+export const removePoint = (points: readonly PlanPoint[], key: string): PlanPoint[] => points.filter((p) => p.key !== key);
+/** Einen Punkt um `delta` Stellen verschieben. */
+export function movePoint(points: readonly PlanPoint[], key: string, delta: number): PlanPoint[] {
+  const from = points.findIndex((p) => p.key === key);
+  const to = Math.max(0, Math.min(points.length - 1, from + delta));
+  if (from < 0 || to === from) return [...points];
+  const out = [...points];
+  const [one] = out.splice(from, 1);
+  out.splice(to, 0, one!);
+  return out;
+}
+
+function readWorld(v: unknown): ExploreWorld {
+  if (!isObj(v)) return { label: '', preset: null, only: null };
+  return { label: str(v.label).slice(0, 120), preset: str(v.preset) === '' ? null : str(v.preset), only: readLandscapeOnly(v.only) };
+}
+
+function readPoint(v: unknown): PlanPoint | null {
+  if (!isObj(v) || str(v.key) === '') return null;
+  const key = str(v.key).slice(0, 40);
+  if (v.kind === 'explore') {
+    const m = typeof v.minutes === 'number' && Number.isFinite(v.minutes) ? Math.max(1, Math.min(MINUTES_MAX, Math.round(v.minutes))) : null;
+    return explorePoint(key, readWorld(v.world), m);
+  }
+  if (v.kind === 'session') { const d = readDraft(v.draft); return d === null ? null : sessionPoint(key, d); }
+  if (v.kind === 'lesson') return { kind: 'lesson', key: LESSON_POINT };
+  return null;
+}
+
+export function readPoints(raw: unknown): PlanPoint[] {
+  const out: PlanPoint[] = [];
+  for (const one of Array.isArray(raw) ? raw : []) {
+    const p = readPoint(one);
+    if (p !== null && !out.some((x) => x.key === p.key)) out.push(p);
+    if (out.length >= POINTS_MAX) break;
+  }
+  return out;
+}
+
+/** Die Punkte zum Speichern. */
+export function pointsJson(points: readonly PlanPoint[]): unknown[] {
+  return points.map((p) => p.kind === 'explore'
+    ? { kind: 'explore', key: p.key, world: { label: p.world.label, ...(p.world.preset === null ? {} : { preset: p.world.preset }), ...(p.world.only === null ? {} : { only: onlyJson(p.world.only) }) }, ...(p.minutes === null ? {} : { minutes: p.minutes }) }
+    : p.kind === 'session' ? { kind: 'session', key: p.key, draft: draftJson(p.draft) }
+    : { kind: 'lesson', key: p.key });
+}
+
+/**
+ * WO EINE STUNDE NACH DEM PLAN STEHT (das Ereignis `plan-run` der Planung, das neueste gilt): `at` — der jetzige Punkt (-1: noch
+ * nicht begonnen), `made` — welche Sitzung zu welchem Punkt entstand, `since` — seit wann der jetzige Punkt läuft, `ended` — vorbei.
+ */
+export interface PlanRun {
+  readonly run: string;
+  readonly at: number;
+  readonly made: Readonly<Record<string, string>>;
+  readonly since: number;
+  readonly ended: boolean;
+}
+
+export function readPlanRun(raw: unknown): PlanRun | null {
+  if (!isObj(raw) || str(raw.run) === '') return null;
+  const made: Record<string, string> = {};
+  if (isObj(raw.made)) for (const [k, v] of Object.entries(raw.made)) if (typeof v === 'string' && v !== '') made[k] = v;
+  return { run: str(raw.run), at: typeof raw.at === 'number' && Number.isInteger(raw.at) ? Math.max(-1, raw.at) : -1, made, since: typeof raw.since === 'number' ? raw.since : 0, ended: raw.ended === true };
+}
+
+/** Läuft gerade eine Stunde nach diesem Plan (begonnen, nicht vorbei)? */
+export const runActive = (run: PlanRun | null, points: readonly PlanPoint[]): boolean => run !== null && !run.ended && run.at >= 0 && run.at < points.length;
+
+/**
+ * WAS „WEITER" TUT: der Punkt, der verlassen wird (eine Sitzung, die dabei entstand, wird beendet — ausser einer im eigenen Tempo:
+ * sie läuft bis zu ihrer Frist), und der, der betreten wird (`null`: das Ende).
+ */
+export function stepOf(points: readonly PlanPoint[], run: PlanRun | null): { readonly leave: PlanPoint | null; readonly finish: string | null; readonly enter: PlanPoint | null; readonly to: number } {
+  const at = run === null || run.ended ? -1 : run.at;
+  const leave = at >= 0 ? points[at] ?? null : null;
+  const made = leave === null ? undefined : run?.made[leave.key];
+  const finish = leave !== null && made !== undefined && !(leave.kind === 'session' && leave.draft.kind === 'async') ? made : null;
+  const to = at + 1;
+  return { leave, finish, enter: points[to] ?? null, to };
 }
 
 /** Höchstens so viele Fragen je Turm in einer Stunde (eine Stunde ist kein Durchgang; das Ereignis bleibt klein). */
@@ -251,12 +380,18 @@ function readItem(v: unknown): PlanItem | null {
 
 /** Ein gespeicherter Plan (aus dem `config` einer Stunde) — `null`: keiner. Unlesbares fällt weg. */
 export function readPlanDoc(raw: unknown): LessonPlanDoc | null {
-  if (!isObj(raw) || str(raw.target) === '') return null;
+  /* 2026-12-06 — ein Plan aus Punkten braucht kein Ziel (Erkunden und eine Sitzung, ohne Teile). */
+  const points = isObj(raw) ? readPoints(raw.points) : [];
+  if (!isObj(raw) || (str(raw.target) === '' && points.length === 0)) return null;
   const items: PlanItem[] = [];
   for (const one of Array.isArray(raw.items) ? raw.items : []) {
     const it = readItem(one);
     if (it !== null && !items.some((x) => x.key === it.key)) items.push(it);
     if (items.length >= PLAN_ITEMS_MAX) break;
   }
-  return { v: 1, start: readStart(raw.start), target: str(raw.target), items };
+  return { v: 1, start: readStart(raw.start), target: str(raw.target), items, ...(points.length === 0 ? {} : { points }) };
 }
+
+/** Ein Plan zum Speichern (die Punkte in ihrer gespeicherten Form). */
+export const planJson = (doc: LessonPlanDoc): Record<string, unknown> =>
+  ({ v: 1, start: doc.start, target: doc.target, items: doc.items, ...((doc.points ?? []).length === 0 ? {} : { points: pointsJson(doc.points ?? []) }) });

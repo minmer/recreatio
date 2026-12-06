@@ -1557,3 +1557,8 @@ span.cg-wy-twist { cursor: auto; min-height: 0; margin: 0; }
 .cg-progress-personhead { display: flex; flex-wrap: wrap; gap: var(--wk-space-2) var(--wk-space-4); align-items: center; justify-content: space-between; }
 .cg-progress-h { margin: 0 0 var(--wk-space-2); font-size: var(--wk-text-md); }
 .cg-progress-name { font-size: var(--wk-text-lg); }
+
+/* 2026-12-06 — das eine Formular einer neuen Sitzung (`SessionForm.tsx`): wer mitmacht. */
+.cg-sess-join { display: grid; gap: var(--wk-space-1); margin: 0; border: 0; padding: 0; }
+.cg-sess-join > legend { padding: 0; font-weight: 700; }
+.cg-sess-join > p { margin: 0; }

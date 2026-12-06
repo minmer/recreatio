@@ -1,0 +1,12 @@
+{
+  "title": "Knowledge base of the work",
+  "none": "This work has no knowledge base yet — the persons, places and terms of the work live there (concept plans, checks, glossary). Create it with the kinds of its template, or connect an existing one.",
+  "failed": "Creating the knowledge base failed: {reason}",
+  "partial": "The knowledge base is connected, but not everything was set up: {reason}",
+  "create": "Create the knowledge base",
+  "retry": "Try again",
+  "creating": "Creating…",
+  "dismiss": "Understood",
+  "useExisting": "or connect an existing one…",
+  "link": "Connect"
+}

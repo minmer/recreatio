@@ -274,7 +274,7 @@ function Row({ row, c }: { row: CourseRow; c: RowCtx }) {
         <span className="work-num">{row.number}</span>
         <a className="course-title" href={ctx.href('struktura', row.node.id)}>{row.node.title || t('work.untitled')}</a>
         {row.level !== '' && <span className="work-level">{row.level}</span>}
-        {role !== undefined && <span className={`work-role is-${role.brings}`}>{roleLabel(ctx.work.model, row.node.role)}</span>}
+        {role !== undefined && <span className={`work-role is-${role.brings}`}>{roleLabel(ctx.work.model, row.node.role, t.lang)}</span>}
         <span className="course-stats">
           {t('workUi.course.wordsCount', { count: open ? row.own.words : row.below.words })}
           {(open ? row.own.units : row.below.units) > 0 && ` · ${t('workUi.course.unitsCount', { count: open ? row.own.units : row.below.units })}`}

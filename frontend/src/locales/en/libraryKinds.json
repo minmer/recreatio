@@ -744,6 +744,10 @@
       "marks": {
         "label": "Core vocabulary",
         "says": "The central concepts, persons and places of the whole work, as entries of its knowledge (entry, role, how)"
+      },
+      "knowledgeProblem": {
+        "label": "Knowledge base problem",
+        "says": "Why creating or setting up the work's knowledge base failed (set by the app)"
       }
     }
   },

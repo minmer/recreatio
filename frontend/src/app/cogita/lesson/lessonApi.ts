@@ -16,35 +16,11 @@ import { myEpochKeys } from '../../areas/area';
 import type { Me } from '../../core/me';
 import { newId } from '../../core/ids';
 import { t } from '../../core/i18n';
-import { createSession, deleteSession, deliverSessionKeys, loadEvents, loadSession, loadSessions, openEvent, postEvents, rememberSecret, sealForSession, sessionKeyOf, setSessionState, type SessionKind, type SessionRow } from '../live';
+import { deleteSession, loadEvents, loadSession, loadSessions, openEvent, postEvents, sealForSession, sessionKeyOf, type SessionRow } from '../live';
+import { createSessionFrom } from '../sessionCore';
 import type { CogitaLibrary } from '../store';
 import { DEFAULT_THRESHOLDS, isFlowPart, readLessonConfig, type AssignTarget, type LessonConfig, type LessonPart, type ShowVotes, type Thresholds } from './lessonTally';
-
-/** Wer leitet: die eigene Person (wie beim Anlegen jeder Sitzung). */
-const hostOf = (me: Me) => me.roles.find((r) => r.kind === 'person') ?? me.person;
-
-export async function newSession(lib: CogitaLibrary, me: Me, input: { areaId: string; kind: SessionKind; title: string; join: boolean; endsAt?: string | null; deliver?: boolean }, config: unknown, meta: unknown) {
-  const keys = await myEpochKeys(me.ring, input.areaId);
-  if (keys.size === 0) throw new Error(t('cogitaViewsStats.sess.noAreaKey'));
-  const epoch = Math.max(...keys.keys());
-  const areaKey = keys.get(epoch)!;
-  const made = await createSession({
-    areaId: input.areaId, libraryId: lib.libraryId, kind: input.kind, epoch, title: input.title, hostRoleId: hostOf(me).id,
-    joinLink: input.join, joinCode: input.join, endsAt: input.endsAt ?? null, pagePath: lib.settings().joinPage ?? null
-  }, areaKey);
-  if (made.secret !== null) rememberSecret(made.session.sessionId, made.secret);
-  const eventId = newId();
-  await postEvents(made.session.sessionId, [
-    { eventId, kind: 'config', epoch, sealed: await sealForSession(made.key, eventId, config) },
-    { eventId: newId(), kind: 'meta', epoch, plain: JSON.stringify(meta) }
-  ]);
-  /* Plätze des Bereichs (Menschen ohne Konto, vorgestellt über einen Link) lesen die Sitzung mit ihrem verpackten Schlüssel. */
-  if (input.deliver === false) return made.session;
-  const sessionKeys = new Map<number, Uint8Array>();
-  for (const [e, key] of keys) sessionKeys.set(e, await sessionKeyOf(key, made.session.sessionId, e));
-  await deliverSessionKeys(made.session.sessionId, sessionKeys, hostOf(me).id).catch(() => 0);
-  return made.session;
-}
+import { readPlanRun, type PlanRun } from './lessonPlan';
 
 interface NewLesson {
   readonly areaId: string;
@@ -63,7 +39,7 @@ const configOf = (input: NewLesson) => ({
 
 /** Eine Stunde anlegen — gibt ihre Kennung zurück (der Leiter öffnet sie gleich). */
 export async function createLesson(lib: CogitaLibrary, me: Me, input: NewLesson): Promise<string> {
-  const session = await newSession(lib, me, { areaId: input.areaId, kind: 'lesson', title: input.title, join: true }, configOf(input),
+  const session = await createSessionFrom(lib, me, { areaId: input.areaId, kind: 'lesson', title: input.title, joinLink: true, joinCode: true }, configOf(input),
     { flow: input.parts.find(isFlowPart)?.flow ?? null, library: lib.libraryId, lesson: true });
   return session.sessionId;
 }
@@ -82,6 +58,9 @@ export interface SavedPlan {
   readonly areaId: string;
   readonly config: LessonConfig;
   readonly updatedAt: string;
+  /** 2026-12-06 — die Stunde nach diesem Plan, die gerade läuft (oder lief): bei welchem Punkt, was dabei entstand (`plan-run`). */
+  readonly run: PlanRun | null;
+  readonly epoch: number;
 }
 
 /** Eine Planung speichern: neu (ohne `sessionId`) oder ihre Einstellung ersetzen. Gibt die Kennung zurück. */
@@ -96,11 +75,22 @@ export async function savePlan(lib: CogitaLibrary, me: Me, input: NewLesson, ses
     await postEvents(sessionId, [{ eventId, kind: 'config', epoch: session.epoch, sealed: await sealForSession(await sessionKeyOf(areaKey, sessionId, session.epoch), eventId, configOf(input)) }]);
     return sessionId;
   }
-  const made = await newSession(lib, me, { areaId: input.areaId, kind: 'lesson', title: input.title, join: false, deliver: false }, configOf(input),
-    { library: lib.libraryId, lesson: true, plan: true });
   /* Angehalten: keine Liste zeigt sie als laufende Stunde; eine neue Einstellung nimmt sie weiter an. */
-  await setSessionState(made.sessionId, 'paused');
+  const made = await createSessionFrom(lib, me, { areaId: input.areaId, kind: 'lesson', title: input.title, joinLink: false, joinCode: false, deliver: false, state: 'paused' }, configOf(input),
+    { library: lib.libraryId, lesson: true, plan: true });
   return made.sessionId;
+}
+
+/**
+ * 2026-12-06 — DIE STUNDE NACH EINEM PLAN MIT PUNKTEN: wo sie steht, steht im Strom der Planung selbst (`plan-run`, versiegelt,
+ * das neueste gilt) — so geht sie auf jedem Gerät der Lehrerin weiter, ohne neue Ablage.
+ */
+export async function savePlanRun(me: Me, plan: Pick<SavedPlan, 'sessionId' | 'areaId' | 'epoch'>, run: PlanRun): Promise<void> {
+  const keys = await myEpochKeys(me.ring, plan.areaId);
+  const areaKey = keys.get(plan.epoch);
+  if (areaKey === undefined) throw new Error(t('cogitaViewsStats.sess.noAreaKey'));
+  const eventId = newId();
+  await postEvents(plan.sessionId, [{ eventId, kind: 'plan-run', epoch: plan.epoch, sealed: await sealForSession(await sessionKeyOf(areaKey, plan.sessionId, plan.epoch), eventId, run) }]);
 }
 
 /** Die gespeicherten Planungen einer Klasse für diese Baza — die neuesten zuerst. */
@@ -115,8 +105,11 @@ export async function loadPlans(lib: CogitaLibrary, me: Me, areaId: string): Pro
       const key = await sessionKeyOf(areaKey, s.sessionId, s.epoch);
       const { events } = await loadEvents(s.sessionId, 0);
       const last = events.filter((e) => e.kind === 'config').pop();
-      const config = last === undefined ? null : readLessonConfig(await openEvent(last, { session: (e) => (e === s.epoch ? key : undefined) }));
-      if (config !== null) out.push({ sessionId: s.sessionId, areaId, config, updatedAt: s.updatedAt });
+      const keyOf = { session: (e: number) => (e === s.epoch ? key : undefined) };
+      const config = last === undefined ? null : readLessonConfig(await openEvent(last, keyOf));
+      const lastRun = events.filter((e) => e.kind === 'plan-run').pop();
+      const run = lastRun === undefined ? null : readPlanRun(await openEvent(lastRun, keyOf));
+      if (config !== null) out.push({ sessionId: s.sessionId, areaId, config, updatedAt: s.updatedAt, run, epoch: s.epoch });
     } catch { /* eine Planung, die sich nicht öffnen lässt */ }
   }
   return out.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
@@ -137,7 +130,7 @@ interface NewAssignment {
 /** Eine Zadanie anlegen: Ziel + Klasse + Frist, EIN Ding. */
 export async function createAssignment(lib: CogitaLibrary, me: Me, input: NewAssignment): Promise<string> {
   const config = { title: input.title, target: input.target, name: input.name, at: Date.now() };
-  const session = await newSession(lib, me, { areaId: input.areaId, kind: 'task', title: input.title, join: false, endsAt: input.until }, config,
+  const session = await createSessionFrom(lib, me, { areaId: input.areaId, kind: 'task', title: input.title, joinLink: false, joinCode: false, endsAt: input.until }, config,
     { library: lib.libraryId, task: input.target.kind });
   return session.sessionId;
 }

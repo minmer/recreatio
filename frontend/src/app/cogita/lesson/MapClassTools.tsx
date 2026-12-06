@@ -14,8 +14,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import { loadAreas, myEpochKeys, type AreaRow } from '../../areas/area';
-import { baseKey } from '../../areas/courseBases';
-import { loadImportKeys } from '../../areas/profile';
 import { fmtDate, useT } from '../../core/i18n';
 import type { Me } from '../../core/me';
 import type { Learner } from '../learn';
@@ -25,6 +23,9 @@ import type { TowerButton } from '../worldmap/WorldPillars';
 import { createAssignment, createLesson } from './lessonApi';
 import { assignmentState, readAssignConfig, sortAssignments, type AssignFacts, type AssignKind, type AssignState, type AssignTarget, type LessonFlowPart, type LessonPart, type ShowVotes } from './lessonTally';
 import './lesson.css';
+import { myClasses } from '../classes/classes';
+import { SessionFields, type ClassChoice } from '../SessionForm';
+import { areaOf, newDraft, type SessionDraft } from '../sessionDraft';
 
 /* -- Wer leiten darf ----------------------------------------------------------------------------------------------- */
 
@@ -36,36 +37,28 @@ const myAreas = (): Promise<readonly AreaRow[]> => { areasOnce ??= loadAreas().t
 /**
  * Die Bereiche, in denen ich mit dieser Baza leiten darf: der Bereich der Baza (verwalte ich ihn) und jede Klasse / jeder Kurs,
  * den ich verwalte und der die Baza führt. Leer: kein Schalter.
+ * 2026-12-06 (Eigentümer: „ich kann keine Stunde planen" — „keine parallele Struktur") — DIESELBE Liste wie die Konsole der Klassen
+ * (`myClasses`, `classes.ts`): vorher eine eigene Suche über nur die ersten 40 Bereiche, für den ganzen Besuch gemerkt — eine neue
+ * Klasse fand die Planung nie („Nur wer diese Klasse leitet…").
  */
-const leadOnce = new Map<string, Promise<readonly LeadArea[]>>();
-
 export function useLeadAreas(lib: CogitaLibrary, me: Me | null): readonly LeadArea[] | null {
   const [areas, setAreas] = useState<readonly LeadArea[] | null>(null);
   useEffect(() => {
     if (me === null) { setAreas([]); return undefined; }
     let alive = true;
-    const slot = `${me.person.id}:${lib.libraryId}`;
-    let found = leadOnce.get(slot);
-    if (found === undefined) { found = findLeadAreas(lib); leadOnce.set(slot, found); }
-    void found.then((list) => { if (alive) setAreas(list); }, () => { if (alive) setAreas([]); });
+    void findLeadAreas(lib).then((list) => { if (alive) setAreas(list); }, () => { if (alive) setAreas([]); });
     return () => { alive = false; };
   }, [lib.libraryId, lib.areaId, me]); // eslint-disable-line react-hooks/exhaustive-deps
   return areas;
 }
 
-function findLeadAreas(lib: CogitaLibrary): Promise<readonly LeadArea[]> {
-  return myAreas().then(async (rows) => {
-      const admin = rows.filter((a) => a.myLevel === 'admin' && a.personal !== true).slice(0, 40);
-      const key = baseKey(lib.libraryId);
-      const found: LeadArea[] = [];
-      for (const a of admin) {
-        if (a.areaId.toLowerCase() === lib.areaId.toLowerCase()) { found.push({ areaId: a.areaId, name: a.name, own: true }); continue; }
-        const keys = await loadImportKeys(a.areaId).then((r) => r.keys, () => []);
-        if (keys.some((k) => k.kind === 'library' && (k.key === key || (k.refId ?? '').toLowerCase() === lib.libraryId.toLowerCase()))) found.push({ areaId: a.areaId, name: a.name, own: false });
-      }
-      /* Die Klassen zuerst — dorthin gehören die Antworten einer Stunde. */
-      return [...found.filter((f) => !f.own), ...found.filter((f) => f.own)];
-  });
+async function findLeadAreas(lib: CogitaLibrary): Promise<readonly LeadArea[]> {
+  const [classes, rows] = await Promise.all([myClasses(true, lib.libraryId), myAreas()]);
+  const out: LeadArea[] = classes.filter((c) => c.areaId.toLowerCase() !== lib.areaId.toLowerCase()).map((c) => ({ areaId: c.areaId, name: c.name, own: false }));
+  /* Die Klassen zuerst — dorthin gehören die Antworten einer Stunde; dann der Bereich der Baza selbst, wenn ich ihn verwalte. */
+  const base = rows.find((a) => a.areaId.toLowerCase() === lib.areaId.toLowerCase() && a.myLevel === 'admin');
+  if (base !== undefined) out.push({ areaId: base.areaId, name: base.name, own: true });
+  return out;
 }
 
 const MODE = (libraryId: string) => `recreatio:cogita:teach:${libraryId}`;
@@ -137,6 +130,8 @@ export function useMapClassTools({ lib, me, learner, facts, nameOf, href, onShow
   const setMode = (m: 'lead' | 'learn') => setTeachChoice(lib.libraryId, m);
   const setArea = (id: string) => { setAreaRaw(id); keep(AREA(lib.libraryId), id); };
   const tasks = useAssignments(lib, me, learner, facts);
+  /* 2026-12-06 — wo geleitet wird, als Wahl im gemeinsamen Formular (`SessionForm.tsx`): die Klassen, dann der Bereich der Baza. */
+  const choices = useMemo<readonly ClassChoice[]>(() => (areas ?? []).map((a) => ({ areaId: a.areaId, name: a.own ? t('cogitaLesson.menu.baseArea', { name: a.name }) : a.name })), [areas, t]);
 
   /*
     2026-11-24 — der Teil der Klasse im Menü der Karte (☰ oben links, `worldmap/MapMenu.tsx`): Textgrösse, „Prowadzę / Uczę się",
@@ -178,8 +173,8 @@ export function useMapClassTools({ lib, me, learner, facts, nameOf, href, onShow
   const overlay = (
     <>
       {dialog !== null && me !== null && area !== null && (dialog.kind === 'lead'
-        ? <LeadDialog lib={lib} me={me} area={area} target={dialog.target} href={href} onClose={() => setDialog(null)} />
-        : <AssignDialog lib={lib} me={me} area={area} target={dialog.target} onClose={() => setDialog(null)} />)}
+        ? <LeadDialog lib={lib} me={me} area={area} areas={choices} target={dialog.target} href={href} onClose={() => setDialog(null)} />
+        : <AssignDialog lib={lib} me={me} area={area} areas={choices} target={dialog.target} onClose={() => setDialog(null)} />)}
       {!teaching && tasks.length > 0 && <AssignmentList tasks={tasks} nameOf={nameOf} onShow={onShow} />}
     </>
   );
@@ -191,9 +186,13 @@ export function useMapClassTools({ lib, me, learner, facts, nameOf, href, onShow
 
 /* -- Eine Stunde beginnen -------------------------------------------------------------------------------------------- */
 
-function LeadDialog({ lib, me, area, target, href, onClose }: { lib: CogitaLibrary; me: Me; area: LeadArea; target: MapTarget; href: (...tail: readonly string[]) => string; onClose: () => void }) {
+/** Der gemeinsame Teil einer neuen Sitzung, hier: Titel und wo (die Klasse aus dem Menü vorgewählt). */
+const dialogDraft = (kind: 'lesson' | 'task', area: LeadArea, title: string): SessionDraft => ({ ...newDraft({ kind, areaId: area.areaId, classId: area.areaId, title }), link: true, code: true });
+
+function LeadDialog({ lib, me, area, areas, target, href, onClose }: { lib: CogitaLibrary; me: Me; area: LeadArea; areas: readonly ClassChoice[]; target: MapTarget; href: (...tail: readonly string[]) => string; onClose: () => void }) {
   const t = useT();
-  const [title, setTitle] = useState(target.name);
+  const [draft, setDraft] = useState<SessionDraft>(() => dialogDraft('lesson', area, target.name));
+  const where = areas.find((a) => a.areaId.toLowerCase() === draft.classId) ?? { areaId: area.areaId, name: area.name };
   const ordered = useMemo(() => [...target.flows].sort((a, b) => Number(b.lesson) - Number(a.lesson)), [target]);
   const [picked, setPicked] = useState<readonly string[]>(() => (ordered[0] === undefined ? [] : [ordered[0].flow]));
   const [showVotes, setShowVotes] = useState<ShowVotes>('after');
@@ -204,7 +203,7 @@ function LeadDialog({ lib, me, area, target, href, onClose }: { lib: CogitaLibra
     setFailed(null);
     try {
       const parts = ordered.filter((f) => picked.includes(f.flow)).map((f): LessonPart => ({ flow: f.flow, ...(f.start === undefined ? {} : { start: f.start }) }));
-      const id = await createLesson(lib, me, { areaId: area.areaId, title: title.trim() || target.name, parts, showVotes });
+      const id = await createLesson(lib, me, { areaId: areaOf(draft), title: draft.title.trim() || target.name, parts, showVotes });
       window.location.hash = href('sesje', id).replace(/^#/, '');
       onClose();
     } catch (e) {
@@ -216,8 +215,8 @@ function LeadDialog({ lib, me, area, target, href, onClose }: { lib: CogitaLibra
   return (
     <div className="cg-class-dialog" role="dialog" aria-label={t('cogitaLesson.lead.title')} data-class-lead-dialog="">
       <h3>{t('cogitaLesson.lead.title')}</h3>
-      <p className="cg-muted">{t('cogitaLesson.lead.says', { name: target.name, area: area.name })}</p>
-      <label className="wk-field"><span>{t('cogitaViewsStats.sess.title')}</span><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} /></label>
+      <p className="cg-muted">{t('cogitaLesson.lead.says', { name: target.name, area: where.name })}</p>
+      <SessionFields value={draft} onChange={setDraft} kinds={['lesson']} classes={areas} needClass join="fixed" own={false} titlePlaceholder={target.name} />
       <fieldset>
         <legend>{t('cogitaLesson.lead.trails')}</legend>
         {ordered.map((f) => (
@@ -235,7 +234,7 @@ function LeadDialog({ lib, me, area, target, href, onClose }: { lib: CogitaLibra
       <div className="wk-actions">
         <button type="button" className="wk-btn" disabled={busy || picked.length === 0} onClick={() => void start()} data-class-lead-start="">{busy ? t('cogitaLesson.lead.starting') : t('cogitaLesson.lead.start')}</button>
         {/* 2026-11-22 (I11) — eine längere Stunde: von einem Anfang zu diesem Turm, geplant (`LessonPlanner.tsx`). */}
-        {target.kind === 'place' && <a className="wk-btn wk-btn-line" href={href('klasy', area.areaId, 'plan', 'nowy', target.id)} onClick={onClose} data-class-lead-plan="">{t('cogitaLesson.plan.fromMap')}</a>}
+        {target.kind === 'place' && <a className="wk-btn wk-btn-line" href={href('klasy', where.areaId, 'plan', 'nowy', target.id)} onClick={onClose} data-class-lead-plan="">{t('cogitaLesson.plan.fromMap')}</a>}
         <button type="button" className="wk-link-btn" onClick={onClose}>{t('common.cancel')}</button>
       </div>
     </div>
@@ -244,12 +243,13 @@ function LeadDialog({ lib, me, area, target, href, onClose }: { lib: CogitaLibra
 
 /* -- Eine Zadanie geben ---------------------------------------------------------------------------------------------- */
 
-function AssignDialog({ lib, me, area, target, onClose }: { lib: CogitaLibrary; me: Me; area: LeadArea; target: MapTarget; onClose: () => void }) {
+function AssignDialog({ lib, me, area, areas, target, onClose }: { lib: CogitaLibrary; me: Me; area: LeadArea; areas: readonly ClassChoice[]; target: MapTarget; onClose: () => void }) {
   const t = useT();
   const kinds: readonly AssignKind[] = target.kind === 'place' ? ['tower', 'review'] : ['trail'];
   const [kind, setKind] = useState<AssignKind>(kinds[0]!);
   const [until, setUntil] = useState(() => { const d = new Date(Date.now() + 7 * 864e5); d.setHours(20, 0, 0, 0); return toLocal(d); });
-  const [title, setTitle] = useState(target.name);
+  const [draft, setDraft] = useState<SessionDraft>(() => dialogDraft('task', area, target.name));
+  const where = areas.find((a) => a.areaId.toLowerCase() === draft.classId) ?? { areaId: area.areaId, name: area.name };
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -258,7 +258,7 @@ function AssignDialog({ lib, me, area, target, onClose }: { lib: CogitaLibrary; 
     setBusy(true);
     setFailed(null);
     try {
-      await createAssignment(lib, me, { areaId: area.areaId, title: title.trim() || target.name, target: goal(), name: target.name, until: until === '' ? null : new Date(until).toISOString() });
+      await createAssignment(lib, me, { areaId: areaOf(draft), title: draft.title.trim() || target.name, target: goal(), name: target.name, until: until === '' ? null : new Date(until).toISOString() });
       setDone(true);
     } catch (e) {
       setFailed(e instanceof Error ? e.message : String(e));
@@ -271,19 +271,20 @@ function AssignDialog({ lib, me, area, target, onClose }: { lib: CogitaLibrary; 
       <h3>{t('cogitaLesson.assign.title')}</h3>
       {done ? (
         <>
-          <p className="wk-done" role="status" data-class-assigned="">{t('cogitaLesson.assign.done', { name: target.name, area: area.name })}</p>
+          <p className="wk-done" role="status" data-class-assigned="">{t('cogitaLesson.assign.done', { name: target.name, area: where.name })}</p>
           <div className="wk-actions"><button type="button" className="wk-btn" onClick={onClose}>{t('common.close')}</button></div>
         </>
       ) : (
         <>
-          <p className="cg-muted">{t('cogitaLesson.assign.says', { area: area.name })}</p>
-          {kinds.length > 1 && (
-            <label className="wk-field"><span>{t('cogitaLesson.assign.what')}</span>
-              <select value={kind} onChange={(e) => setKind(e.target.value as AssignKind)} data-class-assign-kind="">{kinds.map((k) => <option key={k} value={k}>{t(`cogitaLesson.task.kind.${k}`)}</option>)}</select>
-            </label>
-          )}
-          <label className="wk-field"><span>{t('cogitaViewsStats.sess.title')}</span><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} /></label>
-          <label className="wk-field"><span>{t('cogitaLesson.assign.until')}</span><input type="datetime-local" value={until} onChange={(e) => setUntil(e.target.value)} data-class-assign-until="" /></label>
+          <p className="cg-muted">{t('cogitaLesson.assign.says', { area: where.name })}</p>
+          <SessionFields value={draft} onChange={setDraft} kinds={['task']} classes={areas} needClass join="none" own={false} titlePlaceholder={target.name}>
+            {kinds.length > 1 && (
+              <label className="wk-field"><span>{t('cogitaLesson.assign.what')}</span>
+                <select value={kind} onChange={(e) => setKind(e.target.value as AssignKind)} data-class-assign-kind="">{kinds.map((k) => <option key={k} value={k}>{t(`cogitaLesson.task.kind.${k}`)}</option>)}</select>
+              </label>
+            )}
+            <label className="wk-field"><span>{t('cogitaLesson.assign.until')}</span><input type="datetime-local" value={until} onChange={(e) => setUntil(e.target.value)} data-class-assign-until="" /></label>
+          </SessionFields>
           {failed !== null && <p className="wk-error">{failed}</p>}
           <div className="wk-actions">
             <button type="button" className="wk-btn" disabled={busy} onClick={() => void give()} data-class-assign-go="">{busy ? t('cogitaLesson.assign.giving') : t('cogitaLesson.assign.give')}</button>

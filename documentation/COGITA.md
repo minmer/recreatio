@@ -788,6 +788,20 @@ Each step opens on a new screen or expands in place [G12].
 
 Modes are free, directed and algorithmic, and switching mode keeps your place [I1].
 
+**One way to create a session** (2026-12-06). Every way in — „Nowa sesja” in Sesje (also „Nowa sesja dla klasy” from the class
+card), competitions from the world map, „Prowadź tutaj” and „Zadaj” on the map, units, the led lesson and a point of a lesson
+plan — fills one draft (`sessionDraft.ts`: kind, title, the class or another area, link/code, now/later, per-kind fields), shows
+one form (`SessionForm.tsx`: the common part, then the kind's own section — a competition adds its modes, themes and rules) and
+creates through one function (`sessionCore.ts`: area key → session key, join secret, sealed title, `config` + `meta`, keys to the
+area's seats, optional first state).
+
+**A lesson plan in points** (2026-12-06, `lesson/lessonPlan.ts` points, `lesson/PlanPoints.tsx`, `lesson/planRun.ts`): a plan
+may be a sequence of points — *explore* (what the class sees: a saved set from „Świat klasy”, the class world as now, or the
+whole world; minutes for the teacher's clock), *session* (a draft of the common form, created only when the point is reached)
+and *lesson parts* (the paths, towers and questions of the plan as a lesson). „Dalej” leaves the current point (its session ends,
+except one at own pace) and enters the next (the class view is set; the session or lesson appears on the class page). Where the
+lesson stands is a sealed `plan-run` event in the plan's own stream, so any device of the teacher continues it.
+
 **Realtime** is a SignalR hub in the API, on the same hosting [I4]. It uses WebSocket and falls back to SSE or long polling by itself. FCM only wakes phones (“a session is starting”), as it does for chat today.
 
 **Rules and presets** [I5, F24]:
@@ -825,6 +839,8 @@ Phones stay awake.
 - *Statistics (2026-12-04, `contestStats.ts`, `ContestPortal.tsx`):* computed only from the stream — one **raw row** per person × question (question start and deadline, shown on the device, accepted by the service, the device's own time, latency, paused time, the time that counts, the answer, correctness, late, the points given at the reveal; *not there* for questions before someone joined). From them: overview, highlights (longest streak, fastest, most accurate, most often first, hardest/easiest question), points or place after every question (one person highlighted, the rest grey, table below), a people table with each person's questions, a question table with the distribution, and the raw rows as CSV. Nothing extra is stored — the stream is the raw data; the reveal stores only what was awarded.
 - *Statistics for everyone at the end (2026-12-04):* the same portal on the **main screen** (button *Statystyki* / *Podium* after the end) and on **every device** (tab *Statystyki*, first „Ty”: place, points, right, best streak, average time, firsts, then the own answers question by question). A device never sees others' answers: its rows come from what every reveal told all (right, time, late, points; in a race the marks), people from the standings, its own answers from what it sent — the numbers equal the host's (`app-contest-check`). Per question also how long it was open (start → reveal, without pauses), the time limit, the slowest answer and who got the most points.
 - *Charts (2026-12-04, `ContestCharts.tsx`):* **Przebieg** (points or place after each question), **Punkty za pytanie**, **Czas** (open time, median, fastest right, chosen people right/wrong), **Dobre odpowiedzi** (share right + a row per chosen person). Grey = everyone, colour = up to four chosen people (the colour stays with the person; chips are the legend, names at line ends), hover or arrow keys for a hint, each chart as a table. Four validated categorical colours per mode (`.cg-ct-charts`).
+
+**Every device of the host leads (2026-12-06, `hostSync.ts`, check `app-session-host-check`).** The host view keeps nothing that matters in a tab: what it needs comes from the stream. *Live quiz:* the question order is fixed with the first question (`deck` {keys}), every device scores with the card the question names (before, each device planned its own order — another device showed and scored a different card); the **automatic steps** of the rules (reveal after the first/last answer, the timer, "next" by itself) run only in the tab with the newest `lead` {tab} (the one that pressed Start, or „Prowadź stąd"); buttons work on every device and do not repeat what the stream already has; sessions without any `lead` event behave as before. *Lesson* (`LessonHost`, also a unit's led part): the open vote, its round, closed or not, chapter orders and shown slides are read from the stream; a device that opens the lesson (or reloads) jumps its player to the class's step instead of sending its own start, and follows steps sent by another device — the newest action wins. Lesson thresholds travel in the config. Older sessions whose random join secret lives only in the creating browser: that browser puts it once, sealed under the session key, into the stream (`join-secret`); other devices check its hash. Competitions already decide on the newest claimed screen (`decider`); follow lessons on the newest `follow-lead`.
 
 ## 11. Games
 
@@ -1837,7 +1853,7 @@ ARCHITECTURE.md → Keys → AI access).
 | Knowledge base on the schema | `store.ts` (`CogitaLibrary`: own entries plus sources), `sources.ts` (opening the sources), `kinds.ts`, `versions.ts`, `files.ts`, `json.ts`, `presets.ts`; the IndexedDB copy in `libraryStore.ts` and `idb.ts` |
 | Learning | `learn.ts` (sealed batches, outbox, due), `holders.ts`, `offline.ts`, `python.ts` with `python.worker.ts` (Pyodide) |
 | Screens | `LearnView.tsx` (the workspace views **Wiedza** and **Nauka**: the knowledge bases, due, sessions, offline), `parts.ts` (the two parts, their tabs, old addresses), `CogitaHome.tsx` (one knowledge base and the tabs of its part), `KnowledgeParts.tsx` (Dodaj, Schematy, „Ucz się tego”), `LearnPart.tsx` (the view part), `AddFormEditor.tsx`, `AddFormRun.tsx` and `AddFormRows.tsx` (forms for adding and editing in their shape, §2.4), and the editors and players beside them |
-| Sessions | `live.ts` (keys, events, SignalR client with polling fallback), `Sessions.tsx`, `GamePanel.tsx` |
+| Sessions | `live.ts` (keys, events, SignalR client with polling fallback), `Sessions.tsx`, `GamePanel.tsx`; creating: `sessionDraft.ts`, `sessionCore.ts`, `SessionForm.tsx` |
 | Public pages | `parts/cogita.tsx` (definitions) with `parts/cogitaViews.tsx` (loaded only when shown), `pageBase.ts` (the base as this reader may read it — step 8), `PublicRun.tsx` (a keyless revision), `entitySubject.tsx`, `seatLearn.ts` |
 | Visibility | `visibility.ts` (who reads, in words; what an item needs when it moves), `BaseWho.tsx` ("Kto widzi" with the move, "Kto czyta" in settings, "Stare kopie publikacji" — `oldCopies.ts`) |
 | Schema connections (step 11) | `schema.ts` (`locator`, `placeText`), the template files `templates/cogita/*.json` (since 2026-10-23; before: `schemaStarts.ts`), `fromEntry.ts` (a revision from a sermon), `ViewEmbed.tsx` (a live view inside a text or plan point); `library/BasePicker.tsx` and the cross-store lookup in `libraryStore.ts` |

@@ -23,10 +23,13 @@ import { newId } from '../../core/ids';
 import type { Card } from '../cardBasics';
 import type { LiveRules } from '../rules';
 import {
-  connect, createSession, openEvent, postEvents, rememberSecret, sealForSession,
+  connect, openEvent, postEvents, sealForSession,
   type Connection, type Credentials, type SessionEvent, type SessionRow
 } from '../live';
 import type { RoomPulse } from '../sessionEvents';
+import { createSessionFrom } from '../sessionCore';
+import type { CogitaLibrary } from '../store';
+import type { Me } from '../../core/me';
 import { readContest, readTheme, type ContestConfig, type ContestMode, type ContestOrder, type ContestState, type ContestTheme, type Ev } from './contestModel';
 
 /* -- Schlüssel ------------------------------------------------------------------------------------------------------------ */
@@ -123,10 +126,8 @@ export const screenTab = (): string => newId();
 /* -- Anlegen -------------------------------------------------------------------------------------------------------------- */
 
 export interface NewContest {
+  /** Wo die Zawody liegen: der Bereich der Baza oder eine Klasse (gewählt im gemeinsamen Formular, `SessionForm.tsx`). */
   readonly areaId: string;
-  readonly libraryId: string;
-  readonly hostRoleId: string;
-  readonly epoch: number;
   readonly title: string;
   readonly mode: ContestMode;
   readonly rules: LiveRules;
@@ -136,27 +137,23 @@ export interface NewContest {
   readonly cards: readonly string[];
   readonly order: ContestOrder;
   readonly raceSeconds: number;
+  /** Den Plätzen des Bereichs den Schlüssel geben (Zawody für eine Klasse). */
+  readonly deliver?: boolean;
 }
 
-/** ZAWODY ANLEGEN: die Sitzung (mit QR-Geheimnis und Code), das Paar des Gastgebers, die Konfiguration. */
-export async function createContest(input: NewContest, areaKey: Uint8Array): Promise<SessionRow> {
-  const made = await createSession({
-    areaId: input.areaId, libraryId: input.libraryId, kind: 'contest', epoch: input.epoch, title: input.title, hostRoleId: input.hostRoleId,
-    joinLink: true, joinCode: true
-  }, areaKey);
-  if (made.secret !== null) rememberSecret(made.session.sessionId, made.secret);
+/**
+ * ZAWODY ANLEGEN: die Sitzung (mit QR-Geheimnis und Code), das Paar des Gastgebers, die Konfiguration.
+ * 2026-12-06 — über die eine Stelle, an der jede Sitzung entsteht (`sessionCore.ts`).
+ */
+export async function createContest(lib: CogitaLibrary, me: Me, input: NewContest): Promise<SessionRow> {
   const pair = await newP256();
   const config: ContestConfig = {
-    v: 1, title: input.title, mode: input.mode, rules: input.rules, theme: input.theme, libraryId: input.libraryId, viewKey: input.viewKey, towers: input.towers,
+    v: 1, title: input.title, mode: input.mode, rules: input.rules, theme: input.theme, libraryId: lib.libraryId, viewKey: input.viewKey, towers: input.towers,
     cards: input.cards, order: input.order, raceSeconds: input.raceSeconds, hostPublic: pair.publicKey, hostPrivate: pair.privateKey
   };
-  const eventId = newId();
-  await postEvents(made.session.sessionId, [
-    { eventId, kind: 'config', epoch: input.epoch, sealed: await sealForSession(made.key, eventId, config) },
-    /* Offen: was ein Gerät ohne Schlüssel zum Beitreten braucht. */
-    { eventId: newId(), kind: 'meta', epoch: input.epoch, plain: JSON.stringify({ contest: 1, hostPublic: pair.publicKey, mode: input.mode, theme: input.theme, total: input.cards.length, library: input.libraryId }) }
-  ]);
-  return made.session;
+  /* Offen: was ein Gerät ohne Schlüssel zum Beitreten braucht. */
+  const meta = { contest: 1, hostPublic: pair.publicKey, mode: input.mode, theme: input.theme, total: input.cards.length, library: lib.libraryId };
+  return createSessionFrom(lib, me, { areaId: input.areaId, kind: 'contest', title: input.title, joinLink: true, joinCode: true, deliver: input.deliver === true }, config, meta);
 }
 
 /** Der Link zum Mitmachen: die Sitzung, das Geheimnis, der Schlüssel (hinter der Raute — der Dienst sieht ihn nie). */

@@ -160,7 +160,7 @@ function ClassSessionCard({ row, show, taker, wrapped, lib, onDismiss }: {
   const [joined, setJoined] = useState(() => tookHere(row.sessionId, taker.id));
   const [problem, setProblem] = useState<string | null>(null);
   /* Live: gleich offen; im eigenen Tempo: auf Tippen. */
-  const [open, setOpen] = useState(row.kind === 'live');
+  const [open, setOpen] = useState(row.kind === 'live' || row.kind === 'lesson');
   /* Was der letzte Abruf der offenen Ansicht sagt (jede Sekunde bis 15 s) — die Liste kommt nur alle 4 s. */
   const [heard, setHeard] = useState<SessionRow['state'] | null>(null);
   const cred = useMemo<Credentials>(() => (taker.kind === 'seat' ? { seat: taker.pass.token, participant: taker.id.toLowerCase() } : { participant: taker.id.toLowerCase() }), [taker]);

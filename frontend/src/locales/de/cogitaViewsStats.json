@@ -379,7 +379,22 @@
     "sent": "Gesendet — wir warten auf die anderen.",
     "loadingBase": "Wird geladen…",
     "cannotRead": "Diese Wissensbasis kannst du nicht lesen — ein Ablauf ohne Konto funktioniert in einer Basis aus einem öffentlichen Bereich (oder mit einem Link dorthin).",
-    "noFlow": "Dieser Ablauf ist nicht in der Wissensbasis."
+    "noFlow": "Dieser Ablauf ist nicht in der Wissensbasis.",
+    "leadHere": "Die selbsttätigen Schritte (aufdecken und weiter nach den Regeln, die Uhr) laufen auf diesem Gerät.",
+    "leadElsewhere": "Die selbsttätigen Schritte laufen auf einem anderen Gerät (oder Tab) von dir. Die Knöpfe wirken auch hier.",
+    "leadTake": "Von hier führen",
+    "cardMissing": "Die Karte dieser Frage ist nicht mehr in der Wissensbasis — die Antworten lassen sich nicht werten.",
+    "form": {
+      "join": "Wer mitmacht",
+      "classJoins": "Die ganze Klasse ist von selbst dabei — ohne Code, ohne Link.",
+      "fixedJoin": "Man kommt mit dem QR-Code oder dem getippten Code hinein.",
+      "fixedJoinClass": "Die Klasse ist von selbst dabei; andere kommen mit dem QR-Code oder dem getippten Code hinein.",
+      "start": "Beginn",
+      "startNow": "Jetzt — die Sitzung öffnen",
+      "startLater": "Später — sie wartet in der Liste",
+      "startLaterClass": "Später — sie wartet in der Liste (die Klasse sieht den Warteraum)",
+      "made": "Sitzung angelegt — sie wartet in der Liste, bis du sie öffnest."
+    }
   },
   "branch": {
     "title": "Wege in Abläufen",

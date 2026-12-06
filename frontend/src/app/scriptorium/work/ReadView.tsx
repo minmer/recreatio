@@ -271,7 +271,7 @@ function NodeRead({ ctx, at, depth, findings, rs, t }: { ctx: WorkCtx; at: Place
   const head = (
     <div className="read-margin-head">
       <StageChip stage={nodeStage(node, store)} t={t} />
-      {node.role !== '' && <span className="work-role">{roleLabel(model, node.role)}</span>}
+      {node.role !== '' && <span className="work-role">{roleLabel(model, node.role, t.lang)}</span>}
       {node.purpose !== '' && <p><strong>{t('libraryKinds.node.fields.purpose.label')}:</strong> {node.purpose}</p>}
       {node.synopsis !== '' && <p><strong>{t('libraryKinds.node.fields.synopsis.label')}:</strong> {node.synopsis}</p>}
       {findings.length > 0 && (

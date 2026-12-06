@@ -256,6 +256,27 @@ export async function joinSecretFor(row: SessionRow, key: Uint8Array): Promise<s
   return toBase64Url(await sha256(derived)) === row.joinHash ? derived : null;
 }
 
+/**
+ * 2026-12-06 — ÄLTERE SITZUNGEN (vor 2026-12-04): ihr Geheimnis war zufällig und liegt nur im Browser, der sie anlegte. Dieser gibt es
+ * einmal versiegelt in den Strom (`join-secret`, unter dem Sitzungsschlüssel — lesen kann es nur, wer den Schlüssel ohnehin hat); jedes
+ * andere Gerät des Gastgebers nimmt es von dort, wenn sein Hash stimmt.
+ */
+export const JOIN_SECRET_KIND = 'join-secret';
+
+/** Das gemerkte Geheimnis, wenn es sich NICHT ableiten lässt (sonst null: nichts weiterzugeben). */
+export async function secretToCarry(row: SessionRow, key: Uint8Array): Promise<string | null> {
+  const kept = secretOf(row.sessionId);
+  if (kept === null || row.joinHash === undefined || row.joinHash === null) return null;
+  if (toBase64Url(await sha256(await joinSecretOfKey(key, row.sessionId))) === row.joinHash) return null;
+  return toBase64Url(await sha256(kept)) === row.joinHash ? kept : null;
+}
+
+/** Ein weitergegebenes Geheimnis — nur, wenn sein Hash der der Sitzung ist. */
+export async function carriedSecret(row: SessionRow, carried: unknown): Promise<string | null> {
+  if (typeof carried !== 'string' || row.joinHash === undefined || row.joinHash === null) return null;
+  return toBase64Url(await sha256(carried)) === row.joinHash ? carried : null;
+}
+
 export const loadSessions = (areaId?: string, libraryId?: string): Promise<{ sessions: readonly SessionRow[] }> => {
   const q = [areaId === undefined ? '' : `areaId=${encodeURIComponent(areaId)}`, libraryId === undefined ? '' : `libraryId=${encodeURIComponent(libraryId)}`].filter(Boolean).join('&');
   return call(`/workspace/cogita/sessions${q === '' ? '' : `?${q}`}`);

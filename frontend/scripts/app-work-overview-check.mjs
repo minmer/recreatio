@@ -119,11 +119,13 @@ const count = (html, needle) => html.split(needle).length - 1;
   const ctx = ctxOf(look, project);
   const { stand, html, bar } = render(ctx);
   eq(stand.guide.next.action, 'describeWhole', 'Neu: der nächste Schritt — das Ganze beschreiben');
-  const say = stepText(stand.guide.next, t);
-  ok(html.includes(say) && html.includes('guide-box'), 'Neu: die Übersicht zeigt die Führung mit dem Schritt');
-  ok(html.includes(`href="#/${S.stepTrail(stand.guide.next).join('/')}"`), 'Neu: der Knopf führt in den Reiter des Schritts');
+  /* 2026-12-06 — die Führung sagt, wer dran ist (workTurn.ts): hier die KI, die das Ganze beschreibt — kein Knopf „Plane …" für den Autor. */
+  ok(typeof stepText(stand.guide.next, t) === 'string', 'Neu: der Satz des Schritts (für die Liste der Werke) bleibt');
+  const say = t('workReview.turn.describeWhole');
+  ok(html.includes(say) && html.includes('guide-box'), 'Neu: die Übersicht zeigt, wer dran ist');
+  ok(html.includes('href="#/przeglad/~"'), 'Neu: der Knopf führt in die Durchsicht des Ganzen');
   ok(bar.includes(say) && bar.includes('guide-bar'), 'Neu: die Leiste über den anderen Reitern sagt dasselbe in einer Zeile');
-  ok(html.includes(t('workOverview.guide.noBase')), 'Neu: ohne Baza (sie fehlt noch) sagt die Führung es');
+  ok(!html.includes(t('workOverview.guide.noBase')), 'Neu: kein falscher Alarm „Baza konnte nicht angelegt werden" (das zeigt KnowledgeBox in der Durchsicht)');
   ok(html.includes(t('workOverview.help.title')), 'Neu: „Wie ein Werk entsteht" ist da');
   /* Ein ganz leeres Werk: kein Baum, nur die Führung. */
   const bare = add('project', { title: 'Pusto' });

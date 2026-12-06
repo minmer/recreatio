@@ -20,7 +20,7 @@ function scopeWords(rule: WorkRule, work: Work, t: T, entity: (id: string) => st
   const { model, templates } = work;
   const out: string[] = [];
   if (rule.node !== null) out.push(t('workUi.rules.inNode', { node: model.nodes.get(rule.node)?.title || t('work.check.someNode') }));
-  if (rule.role !== '') out.push(t('workUi.rules.forRole', { role: roleLabel(model, rule.role) }));
+  if (rule.role !== '') out.push(t('workUi.rules.forRole', { role: roleLabel(model, rule.role, t.lang) }));
   if (rule.template !== null) out.push(t('workUi.rules.forTemplate', { template: templates.get(rule.template)?.name || t('work.untitled') }));
   if (rule.dimension !== '') {
     const dim = model.dimensions.find((d) => d.key === rule.dimension);

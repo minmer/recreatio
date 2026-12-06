@@ -109,7 +109,7 @@ export function NodePanel({ ctx, node }: { ctx: WorkCtx; node: WorkNode }) {
           <span>{t('libraryKinds.node.fields.role.label')}</span>
           <select value={str(data, 'role')} disabled={readOnly} onChange={(e) => set({ role: e.target.value })}>
             <option value="">{t('workUi.node.none')}</option>
-            {model.roles.map((r) => <option key={r.value} value={r.value}>{roleLabel(model, r.value)}</option>)}
+            {model.roles.map((r) => <option key={r.value} value={r.value}>{roleLabel(model, r.value, t.lang)}</option>)}
           </select>
         </label>
         <label className="wk-field">

@@ -107,12 +107,12 @@ export function AreaDelete({ who, area, onAct }: {
               <ul className="wk-delete-list">
                 <li>{t('areasDelete.modal.area', { name: plan.name })}</li>
                 {goneLines(t, plan).map((line) => <li key={line}>{line}</li>)}
+                {plan.emptiedPages.length > 0 && <li>{t('areasDelete.modal.emptied', { pages: plan.emptiedPages.map((p) => `/${p}`).join(', ') })}</li>}
+                {plan.unboundPages.length > 0 && <li>{t('areasDelete.modal.unbound', { pages: plan.unboundPages.map((p) => `/${p}`).join(', ') })}</li>}
+                {roles.length > 0 && <li>{t('areasDelete.modal.roles', { names: roles.join(', ') })}</li>}
+                {plan.controllers.length > 0 && <li>{t('areasDelete.modal.controllers', { names: plan.controllers.join(', ') })}</li>}
               </ul>
-              {plan.emptiedPages.length > 0 && <p className="wk-hint">{t('areasDelete.modal.emptied', { pages: plan.emptiedPages.map((p) => `/${p}`).join(', ') })}</p>}
-              {plan.unboundPages.length > 0 && <p className="wk-hint">{t('areasDelete.modal.unbound', { pages: plan.unboundPages.map((p) => `/${p}`).join(', ') })}</p>}
-              {roles.length > 0 && <p className="wk-hint">{t('areasDelete.modal.roles', { names: roles.join(', ') })}</p>}
-              {plan.controllers.length > 0 && <p className="wk-hint">{t('areasDelete.modal.controllers', { names: plan.controllers.join(', ') })}</p>}
-              <p className="wk-hint">{t('areasDelete.modal.stays')} <strong>{t('areasDelete.modal.noUndo')}</strong></p>
+              <p>{t('areasDelete.modal.stays')} <strong>{t('areasDelete.modal.noUndo')}</strong></p>
 
               {uses !== null && (
                 <div className="wk-note wk-delete-warn" data-area-delete-uses="">

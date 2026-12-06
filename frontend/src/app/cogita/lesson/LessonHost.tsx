@@ -32,6 +32,7 @@ import {
 } from './lessonTally';
 import { linesHeat } from '../reading/linesHeat';
 import { LinesHeat } from '../reading/LinesHeatView';
+import { chapterOrders, partOfStep, roundAtOf, shouldFollow, stepDecision, stepKeyOf, streamSteps, streamVotes, type StreamStep, type StreamVote } from '../hostSync';
 import { LessonFit } from './LessonFit';
 import './lesson.css';
 
@@ -203,13 +204,24 @@ interface OpenVote {
   readonly title?: string | null;
   /** 2026-11-22 (I3) — eine Vorhersage (auch in der zweiten Runde). */
   readonly predict?: boolean;
-  closed: boolean;
+  readonly closed: boolean;
 }
 
-export function LessonHost({ session, opened, send, parts, onPartsDone }: {
+/** Wie lange (ms) der Spieler nach einem Sprung zum Schritt der Klasse unterwegs sein darf, bevor er wieder selbst meldet. */
+const FOLLOW_GRACE = 2500;
+
+/**
+ * 2026-12-06 — DER LEITER AUF JEDEM GERÄT: alles, was das Feld des Leiters zeigt, kommt aus dem Strom (`hostSync.ts`) — die offene
+ * Abstimmung mit ihrer Runde, ob sie geschlossen ist, die Kapitelfolgen, die gezeigten Folien. Öffnet ein zweites Gerät (oder dasselbe
+ * nach dem Neuladen) die Stunde, springt sein Spieler an den Schritt der Klasse, statt den eigenen Anfang zu senden; geht ein anderes
+ * Gerät weiter, folgt es. So kann jedes Gerät des Kontos weiterführen — die jüngste Handlung gilt.
+ */
+export function LessonHost({ session, opened, send, parts, onPartsDone, ready = true }: {
   session: SessionRow;
   opened: readonly Opened[];
   send: Send;
+  /** Der ganze Strom ist da und geöffnet (`useEvents`). */
+  ready?: boolean;
   /**
    * 2026-11-22 (Homer) — EIN GEMEINSAMER ETAP EINER EINHEIT (`unit/UnitHost.tsx`): diese Teile statt der Einstellung der Sitzung;
    * am Ende `onPartsDone` statt des Endes der Stunde; die Einstellungen ändern nur dieses Gerät (die Einstellung trägt die Einheit).
@@ -233,20 +245,51 @@ export function LessonHost({ session, opened, send, parts, onPartsDone }: {
   const [stepNow, setStepNow] = useState<LessonStep | null>(null);
   const { busy, failed, run } = useBusy();
   useEffect(() => { if (config !== null) setShowVotes(config.showVotes); }, [config?.showVotes]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* 2026-12-06 — eine neue Schwelle (von welchem Gerät auch) kommt mit der Einstellung; die erste bleibt die eigene gemerkte. */
+  const thresholdsSeen = useRef(JSON.stringify(config?.thresholds ?? null));
+  useEffect(() => {
+    const now = JSON.stringify(config?.thresholds ?? null);
+    if (now === thresholdsSeen.current) return;
+    thresholdsSeen.current = now;
+    if (config?.thresholds !== undefined) setThresholds(config.thresholds);
+  }, [config?.thresholds]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* Die Abstimmungen dieser Stunde (Index fortlaufend über Fragen und Wahlen). */
+  /*
+    Die Abstimmungen dieser Stunde (Index fortlaufend über Fragen und Wahlen): 2026-12-06 aus dem Strom, dazu die eben in diesem Tab
+    geöffneten, bis sie im Strom stehen; geschlossen ist eine, sobald ihr Aufdecken im Strom steht (oder dieser Tab es eben schickt).
+  */
   const votes = useRef<OpenVote[]>([]);
+  const closing = useRef(new Set<number>());
   const [tick, setTick] = useState(0);
   const nextIndex = () => Math.max(-1, ...votes.current.map((v) => v.index), ...bodies<{ index: number }>(opened, 'question').map((q) => q.body.index), ...bodies<{ index: number }>(opened, 'poll').map((p) => p.body.index)) + 1;
-  const open = lastOf(votes.current) ?? null;
+  const fromStream = useMemo(() => streamVotes(opened), [opened]);
+  const steps = useMemo(() => streamSteps(opened), [opened]);
+  const orders = useMemo(() => chapterOrders(opened), [opened]);
+  const latestStep: StreamStep | null = lastOf(steps) ?? null;
+  const toOpen = (v: StreamVote): OpenVote => {
+    const card = v.cardKey === null || content === null ? undefined : content.card(v.cardKey) ?? undefined;
+    return {
+      index: v.index, round: v.round, step: v.step, kind: v.kind, closed: v.closed || closing.current.has(v.index),
+      ...(card === undefined ? {} : { card, data: content?.questionData?.(card.question) ?? null }),
+      ...(v.options === undefined ? {} : { options: v.options, title: v.title ?? null }),
+      ...(v.predict === true ? { predict: true } : {})
+    };
+  };
+  const allVotes: OpenVote[] = [
+    ...fromStream.map(toOpen),
+    ...votes.current.filter((l) => !fromStream.some((s) => s.index === l.index)).map((l) => ({ ...l, closed: l.closed || closing.current.has(l.index) }))
+  ].sort((a, b) => a.index - b.index);
+  const open = lastOf(allVotes) ?? null;
   const answersOf = (index: number): Vote[] => bodies<AnswerEvent>(opened, 'answer').filter((a) => a.body.index === index).map((a) => ({ participant: a.body.participant, given: a.body.given, at: a.body.at }));
-  const shows = useRef<{ flow: string; step: string }[]>([]);
   const chapterOrder = useRef(new Map<string, readonly number[]>());
 
   const part = config?.parts[partAt];
   const flow = content === null || !isFlowPart(part) ? undefined : content.flow(part.flow);
+  /* 2026-12-06 — ein Sprung zum Schritt der Klasse, der auf den Wechsel des Teils wartet (der neue Spieler nimmt ihn statt seines Anfangs). */
+  const pendingJump = useRef<{ step: string; at: number } | null>(null);
   /* Beginnt die Erzählung nicht am Anfang (ein Weg ab einer Gabelung, ein Pfad): dorthin, sobald der Spieler steht. */
   useEffect(() => {
+    if (pendingJump.current !== null) { setJump(pendingJump.current); pendingJump.current = null; return; }
     /* 2026-11-22 (I11) — der Anfang der Erzählung selbst ist kein Sprung (er käme sonst nach dem ersten „Dalej" zurück). */
     if (isFlowPart(part) && part.start !== undefined && (part.start.step !== flow?.start || part.start.exit !== undefined)) setJump({ step: part.start.step, at: Date.now(), ...(part.start.exit === undefined ? {} : { exit: part.start.exit }) });
   }, [partAt, flow?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -259,19 +302,25 @@ export function LessonHost({ session, opened, send, parts, onPartsDone }: {
   };
 
   const closeVote = async (v: OpenVote, quiet = false) => {
-    if (v.closed) return;
-    v.closed = true;
+    if (v.closed || closing.current.has(v.index)) return;
+    closing.current.add(v.index);
     setTick((n) => n + 1);
     const given = answersOf(v.index);
-    if (v.kind === 'question' && v.card !== undefined) {
-      const tally = tallyQuestion(v.card, given, v.data ?? null);
-      const heat = linesHeat(v.card, given.map((g) => g.given));
-      const lite: TallyLite = { votes: tally.votes, correct: tally.correct, bars: tally.bars, tags: tally.tags, ...(heat.length === 0 ? {} : { heat }) };
-      await send('reveal', { index: v.index, card: v.card, answered: tally.votes, correct: tally.correct, scores: [], teams: [], round: v.round, ...(showVotes === 'never' || quiet ? {} : { tally: lite }) } satisfies LessonRevealEvent);
-    } else if (v.options !== undefined) {
-      const pt = tallyPoll(v.options.length, given, v.options.flatMap((o, i) => (o.open ? [i] : [])));
-      if (v.kind === 'chapters') chapterOrder.current.set(v.step, pt.order);
-      await send('pollend', { index: v.index, winner: pt.winner, order: pt.order, votes: pt.votes, ...(showVotes === 'never' || quiet ? {} : { counts: pt.counts }) } satisfies PollEndEvent);
+    try {
+      if (v.kind === 'question' && v.card !== undefined) {
+        const tally = tallyQuestion(v.card, given, v.data ?? null);
+        const heat = linesHeat(v.card, given.map((g) => g.given));
+        const lite: TallyLite = { votes: tally.votes, correct: tally.correct, bars: tally.bars, tags: tally.tags, ...(heat.length === 0 ? {} : { heat }) };
+        await send('reveal', { index: v.index, card: v.card, answered: tally.votes, correct: tally.correct, scores: [], teams: [], round: v.round, ...(showVotes === 'never' || quiet ? {} : { tally: lite }) } satisfies LessonRevealEvent);
+      } else if (v.options !== undefined) {
+        const pt = tallyPoll(v.options.length, given, v.options.flatMap((o, i) => (o.open ? [i] : [])));
+        if (v.kind === 'chapters') chapterOrder.current.set(v.step, pt.order);
+        await send('pollend', { index: v.index, winner: pt.winner, order: pt.order, votes: pt.votes, ...(showVotes === 'never' || quiet ? {} : { counts: pt.counts }) } satisfies PollEndEvent);
+      }
+    } catch (e) {
+      closing.current.delete(v.index);
+      setTick((n) => n + 1);
+      throw e;
     }
   };
 
@@ -292,19 +341,89 @@ export function LessonHost({ session, opened, send, parts, onPartsDone }: {
   };
 
   /* Ein neuer Schritt im Spieler: an die Klasse; eine Frage, eine Wahl, Kapitel öffnen eine Abstimmung. */
-  const onStep = (step: LessonStep) => {
-    setStepNow(step);
+  const sendStep = (step: LessonStep) => {
+    sentLast.current = stepKeyOf(step);
+    const at = Date.now();
+    ownAts.current.add(at);
     void run(async () => {
-      const was = lastOf(votes.current);
-      if (was !== undefined && !was.closed && (step.kind === 'end' || was.step !== step.step)) await closeVote(was, true);
-      if (step.kind === 'end') { await send('step', { at: Date.now(), flow: step.flow, step: '', kind: 'end', title: null, entity: null } satisfies LessonStepEvent); return; }
+      const was = open;
+      if (was !== null && !was.closed && (step.kind === 'end' || was.step !== step.step)) await closeVote(was, true);
+      if (step.kind === 'end') { await send('step', { at, flow: step.flow, step: '', kind: 'end', title: null, entity: null } satisfies LessonStepEvent); return; }
       const title = step.kind === 'show' || step.kind === 'choice' || step.kind === 'chapters' ? step.title : null;
-      if (step.kind === 'show') shows.current = [...shows.current, { flow: step.flow, step: step.step }].slice(-50);
-      await send('step', { at: Date.now(), flow: step.flow, step: step.step, kind: step.kind, title, entity: step.kind === 'show' ? smallEntity(step.entity) : null } satisfies LessonStepEvent);
+      await send('step', { at, flow: step.flow, step: step.step, kind: step.kind, title, entity: step.kind === 'show' ? smallEntity(step.entity) : null } satisfies LessonStepEvent);
       if (step.kind === 'question') await openQuestion(step.step, step.card, step.data, 1, step.predict === true);
       if ((step.kind === 'choice' || step.kind === 'chapters') && step.options.filter((o) => o.open).length >= 2) await openPoll(step.step, step.kind, step.title, step.options, 1);
     });
   };
+
+  /*
+    2026-12-06 — DEM STROM FOLGEN. `synced`: der Strom war einmal ganz da (vorher geht nichts hinaus); `seenSeq`: der zuletzt gesehene
+    Schritt; `ownAts`: die Zeitmarken der Schritte dieses Tabs (die eigenen sind kein Grund zu springen); `following`: wohin der Spieler
+    eben springt (was er auf dem Weg meldet, geht nicht hinaus).
+  */
+  const synced = useRef(false);
+  const seenSeq = useRef(-1);
+  const ownAts = useRef(new Set<number>());
+  const sentLast = useRef<string | null>(null);
+  const waiting = useRef(false);
+  const following = useRef<{ key: string; until: number } | null>(null);
+  const stepRef = useRef<LessonStep | null>(null);
+  const latestRef = useRef<StreamStep | null>(null);
+  latestRef.current = latestStep;
+  const [followAt, setFollowAt] = useState<{ part: number; at: number; stamp: number } | null>(null);
+
+  const followTo = (s: StreamStep) => {
+    sentLast.current = null;
+    if (config === null) return;
+    const p = partOfStep(config.parts, s.flow, partAt) ?? partAt;
+    if (s.kind === 'end') {
+      /* Das Ende eines Teils: die Fragen eines Turms gehen ans Ende (der Spieler einer Erzählung bleibt stehen, das Feld zeigt „weiter"). */
+      following.current = { key: stepKeyOf(s), until: Date.now() + FOLLOW_GRACE };
+      if (s.flow.startsWith('~questions:')) setFollowAt({ part: p, at: Number.MAX_SAFE_INTEGER, stamp: Date.now() });
+      if (p !== partAt) { setDecide(null); setPartAt(p); }
+      setStepNow({ kind: 'end', flow: s.flow });
+      return;
+    }
+    following.current = { key: stepKeyOf(s), until: Date.now() + FOLLOW_GRACE };
+    const q = roundAtOf(s.step);
+    const target = { step: s.step, at: Date.now() };
+    if (q !== null) setFollowAt({ part: p, at: q, stamp: target.at });
+    if (p !== partAt) {
+      setDecide(null);
+      if (q === null) pendingJump.current = target;
+      setPartAt(p);
+    } else if (q === null) setJump(target);
+  };
+
+  const onStep = (step: LessonStep) => {
+    setStepNow(step);
+    stepRef.current = step;
+    const key = stepKeyOf(step);
+    const f = following.current;
+    if (f !== null && (key === f.key || Date.now() > f.until)) following.current = null;
+    const d = stepDecision({ synced: synced.current, key, latest: latestRef.current === null ? null : stepKeyOf(latestRef.current), sentLast: sentLast.current, following: following.current?.key ?? null });
+    if (d === 'wait') { waiting.current = true; return; }
+    if (d === 'send') sendStep(step);
+  };
+
+  useEffect(() => {
+    if (!ready || config === null || content === null) return;
+    const here = stepRef.current === null ? null : stepKeyOf(stepRef.current);
+    /* Nur Schritte der Teile dieser Stunde (ein Schritt in einer gerufenen Erzählung, ein anderer Punkt einer Einheit: kein Sprung). */
+    const ours = latestStep !== null && partOfStep(config.parts, latestStep.flow, partAt) !== null;
+    if (!synced.current) {
+      synced.current = true;
+      seenSeq.current = latestStep?.seq ?? -1;
+      if (ours && here !== stepKeyOf(latestStep!)) { followTo(latestStep!); return; }
+      /* Noch kein Schritt (eine neue Stunde), oder — in einer Einheit — der Schritt eines anderen Punkts: der eigene Anfang geht hinaus. */
+      const fresh = latestStep === null || (!ours && parts !== undefined);
+      if (fresh && waiting.current && stepRef.current !== null) { waiting.current = false; sendStep(stepRef.current); }
+      return;
+    }
+    if (!ours || !shouldFollow(latestStep, seenSeq.current, ownAts.current, here)) { if (latestStep !== null) seenSeq.current = Math.max(seenSeq.current, latestStep.seq); return; }
+    seenSeq.current = latestStep!.seq;
+    followTo(latestStep!);
+  }, [ready, latestStep?.seq, config === null, content === null]); // eslint-disable-line react-hooks/exhaustive-deps
   /* Der Spieler bekommt eine feste Hand (`onStep` sieht immer den neuesten Stand: Einstellungen, Ereignisse). */
   const onStepRef = useRef(onStep);
   onStepRef.current = onStep;
@@ -339,10 +458,11 @@ export function LessonHost({ session, opened, send, parts, onPartsDone }: {
   const given = open === null ? [] : answersOf(open.index);
   const qTally = open !== null && open.kind === 'question' && open.card !== undefined ? tallyQuestion(open.card, given, open.data ?? null) : null;
   const pTally = open !== null && open.kind !== 'question' && open.options !== undefined ? tallyPoll(open.options.length, given, open.options.flatMap((o, i) => (o.open ? [i] : []))) : null;
-  const atStep = stepNow !== null && stepNow.kind !== 'end' && open !== null && open.step === stepNow.step;
+  /* Die Abstimmung gehört zum Schritt dieses Spielers — oder zu dem, an dem die Klasse steht (ein Gerät, das noch nicht dort ist). */
+  const atStep = open !== null && ((stepNow !== null && stepNow.kind !== 'end' && open.step === stepNow.step) || (latestStep !== null && latestStep.kind !== 'end' && latestStep.step === open.step));
   const advice = qTally === null || qTally.votes === 0 ? null : adviceOf(qTally.share, thresholds);
-  const lastShow = lastOf(shows.current.filter((s) => s.flow === flow?.id));
-  const kept = stepNow !== null && stepNow.kind === 'chapters' ? chapterOrder.current.get(stepNow.step) : undefined;
+  const lastShow = lastOf(steps.filter((s) => s.kind === 'show' && s.flow === flow?.id));
+  const kept = stepNow !== null && stepNow.kind === 'chapters' ? orders.get(stepNow.step) ?? chapterOrder.current.get(stepNow.step) : undefined;
   const nextByOrder = kept === undefined || stepNow === null || stepNow.kind !== 'chapters' ? null : kept.map((i) => stepNow.options[i]).find((o) => o !== undefined && o.open) ?? null;
 
   const side = (
@@ -411,11 +531,12 @@ export function LessonHost({ session, opened, send, parts, onPartsDone }: {
   );
 
   return (
-    <div className={`cg-lesson${panel ? ' has-panel' : ''}`} data-lesson-host={session.sessionId} data-lesson-part={partAt}>
+    <div className={`cg-lesson${panel ? ' has-panel' : ''}`} data-lesson-host={session.sessionId} data-lesson-part={partAt}
+      data-lesson-class-step={latestStep === null ? '' : stepKeyOf(latestStep)} data-lesson-here={stepNow === null ? '' : stepKeyOf(stepNow)} data-lesson-synced={synced.current ? '1' : '0'}>
       <div className="cg-lesson-main">
         {!panel && <button type="button" className="wk-link-btn cg-lesson-showpanel" onClick={() => setPanel(true)} data-lesson-show-panel="">{t('cogitaLesson.host.showPanel', { count: open !== null && !open.closed ? new Set(given.map((g) => g.participant)).size : 0 })}</button>}
         {part !== undefined && !isFlowPart(part)
-          ? <QuestionsRound key={`${partAt}:q`} part={part} index={partAt} cards={cards ?? []} name={partName(part)} lesson={lesson} />
+          ? <QuestionsRound key={`${partAt}:q`} part={part} index={partAt} cards={cards ?? []} name={partName(part)} lesson={lesson} follow={followAt !== null && followAt.part === partAt ? followAt : null} />
           : flow === undefined ? <p className="wk-error">{t('cogitaViewsStats.sess.noFlow')}</p>
           : <FlowPlayer key={`${partAt}:${flow.id}`} flow={flow} content={content} learner={null} gate={false} jumpTo={jump} lesson={lesson} />}
       </div>
@@ -431,11 +552,16 @@ export function LessonHost({ session, opened, send, parts, onPartsDone }: {
  * Erzählung (der Leiter sieht die Verteilung, schliesst, nimmt die Antwort der Klasse oder geht weiter). Der Teil meldet sich wie
  * der Spieler (`onStep`), so tragen Leinwand, Klasse und Fortschritt der Schüler ihn ohne eigene Wege.
  */
-function QuestionsRound({ part, index, cards, name, lesson }: { part: LessonQuestionsPart; index: number; cards: readonly Card[]; name: string; lesson: LessonLink }) {
+function QuestionsRound({ part, index, cards, name, lesson, follow }: {
+  part: LessonQuestionsPart; index: number; cards: readonly Card[]; name: string; lesson: LessonLink;
+  /** 2026-12-06 — die Frage, an der die Klasse steht (ein anderes Gerät des Leiters ging weiter): hierhin. */
+  follow: { readonly at: number; readonly stamp: number } | null;
+}) {
   const t = useT();
   const { lib } = useCtx();
   const list = useMemo(() => part.questions.map((k) => cards.find((c) => c.key === k)).filter((c): c is Card => c !== undefined), [part, cards]);
-  const [at, setAt] = useState(0);
+  const [at, setAt] = useState(Math.min(follow?.at ?? 0, list.length));
+  useEffect(() => { if (follow !== null) setAt(Math.min(follow.at, list.length)); }, [follow?.stamp]); // eslint-disable-line react-hooks/exhaustive-deps
   const flowId = `~questions:${index}`;
   const stepId = (i: number) => `~q${i}`;
   const card = list[at];

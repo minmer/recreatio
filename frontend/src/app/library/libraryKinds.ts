@@ -1202,7 +1202,8 @@ const PROJECT: LibKind = {
     { key: 'passageKinds', label: 'libraryKinds.project.fields.passageKinds.label', type: 'items', item: PASSAGE_KIND_ITEM, says: 'libraryKinds.project.fields.passageKinds.says' },
     { key: 'defaultKind', label: 'libraryKinds.project.fields.defaultKind.label', type: 'line', says: 'libraryKinds.project.fields.defaultKind.says' },
     { key: 'sources', label: 'libraryKinds.project.fields.sources.label', type: 'items', item: SOURCE_ITEM, says: 'libraryKinds.project.fields.sources.says' },
-    { key: 'workTemplate', label: 'libraryKinds.project.fields.workTemplate.label', type: 'line', says: 'libraryKinds.project.fields.workTemplate.says' }
+    { key: 'workTemplate', label: 'libraryKinds.project.fields.workTemplate.label', type: 'line', says: 'libraryKinds.project.fields.workTemplate.says' },
+    { key: 'knowledgeProblem', label: 'libraryKinds.project.fields.knowledgeProblem.label', type: 'text', says: 'libraryKinds.project.fields.knowledgeProblem.says' }
   ],
   title: (data) => str(data, 'title').trim() || t('libraryKinds.project.label'),
   sort: (entry) => str(entry.data, 'title').toLowerCase(),

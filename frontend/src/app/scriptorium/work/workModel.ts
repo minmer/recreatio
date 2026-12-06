@@ -18,7 +18,7 @@
  */
 
 import { newId } from '../../core/ids';
-import { tIn } from '../../core/i18n';
+import { tIn, type Lang } from '../../core/i18n';
 import {
   ids, itemsOf, NODE_ROLES, num, outline, str, wordCount,
   type EntryData, type LibEntry, type OutlineItem
@@ -507,10 +507,15 @@ export function pathsThrough(model: WorkModel, node: WorkNode): WorkPath[] {
 export const roleOf = (model: WorkModel, value: string): WorkRole | undefined => model.roles.find((r) => r.value === value);
 
 /** 2026-12-06 — der Name einer Rolle IN DER SPRACHE DES WERKS (eingebaute übersetzt, eigene wie geschrieben). */
-export function roleLabel(model: WorkModel, value: string): string {
+/**
+ * Wie eine Rolle heisst. `lang`: in dieser Sprache (die Oberfläche gibt ihre — 2026-12-06, eine Sprache um den Inhalt);
+ * ohne: in der Sprache des Werks (Druck, Abschrift für die KI).
+ */
+export function roleLabel(model: WorkModel, value: string, lang?: Lang): string {
   const role = roleOf(model, value);
   if (role === undefined) return value;
   if (role.own) return role.label;
+  if (lang !== undefined) return tIn(lang, `libraryKinds.nodeRoles.${value}`);
   return model.lang === '' ? role.label : tIn(model.lang, `libraryKinds.nodeRoles.${value}`);
 }
 

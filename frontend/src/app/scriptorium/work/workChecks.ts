@@ -20,7 +20,7 @@
  *                              nicht geliefert · Anker abgelöst · Urteile des Autors und Vorschläge der KI
  */
 
-import { t, withLang } from '../../core/i18n';
+import { t, withLang, type Lang } from '../../core/i18n';
 import { ids, isSource, markupsOf, refTarget, str, wordCount, type LibEntry, type Lookup } from '../../library/libraryKinds';
 import { parseMarkup, walkBlocks } from '../../library/libraryMarkup';
 import { EMPTY_KNOWLEDGE, type WorkKnowledge } from './workKnowledge';
@@ -91,6 +91,11 @@ interface CheckInput {
   readonly passages?: PassageAnalysis;
   /** Wo eine Stelle im vollen Text eines Werks steht (Standard: `placeFor` über den `look`). */
   readonly placeOf?: PassageOptions['place'];
+  /**
+   * 2026-12-06 — die Sprache der Befunde. Ohne: die des Werks (Druck, Abschrift für die KI). Die Oberfläche gibt ihre
+   * eigene (`useWork`): alles um den Inhalt des Autors steht in EINER Sprache — der der App, oder auf Wunsch der des Werks.
+   */
+  readonly lang?: Lang;
 }
 
 export interface CheckReport {
@@ -133,7 +138,7 @@ export const inWorkLang = <R>(model: WorkModel, fn: () => R): R => (model.lang =
 
 /** EIN WEG geprüft. */
 export function checkPath(input: CheckInput, path: WorkPath): CheckReport {
-  return inWorkLang(input.model, () => checkPathIn(input, path));
+  return input.lang !== undefined ? withLang(input.lang, () => checkPathIn(input, path)) : inWorkLang(input.model, () => checkPathIn(input, path));
 }
 
 function checkPathIn(input: CheckInput, path: WorkPath): CheckReport {

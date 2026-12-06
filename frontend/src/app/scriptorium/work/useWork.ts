@@ -9,7 +9,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-import { loadLang } from '../../core/i18n';
+import { loadLang, type Lang } from '../../core/i18n';
 import { str, type LibEntry } from '../../library/libraryKinds';
 import type { LibraryStore } from '../../library/libraryStore';
 import type { ScriptoriumLens } from '../lens';
@@ -41,7 +41,8 @@ export interface Work {
 }
 
 /** `project`: der Eintrag, wie er gerade im Formular steht (Einstellungen wirken sofort). */
-export function useWork(store: LibraryStore, project: LibEntry, lens: ScriptoriumLens | null): Work {
+/** `uiLang` (2026-12-06): die Sprache der Oberfläche — Befunde stehen in ihr (ohne: in der Sprache des Werks). */
+export function useWork(store: LibraryStore, project: LibEntry, lens: ScriptoriumLens | null, uiLang?: Lang): Work {
   const revision = store.revision;
   const lensRevision = lens?.revision ?? -1;
   const [langTick, setLangTick] = useState(0);
@@ -64,9 +65,9 @@ export function useWork(store: LibraryStore, project: LibEntry, lens: Scriptoriu
   const templates = useMemo(() => templatesOf(store),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [store, revision]);
-  const reports = useMemo(() => checkWork({ model, look: store, knowledge, occurrences: analysis.occurrences, rules, analysis, passages }),
+  const reports = useMemo(() => checkWork({ model, look: store, knowledge, occurrences: analysis.occurrences, rules, analysis, passages, ...(uiLang === undefined ? {} : { lang: uiLang }) }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [model, store, knowledge, analysis, rules, passages, langTick]);
+    [model, store, knowledge, analysis, rules, passages, langTick, uiLang]);
   const paths = useMemo(() => pathsOf(model), [model]);
   const stages = useMemo(() => stageProgress(model, store), [model, store]);
   const lastImport = useMemo(() => store.all()

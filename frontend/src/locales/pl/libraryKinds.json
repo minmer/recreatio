@@ -744,6 +744,10 @@
       "marks": {
         "label": "Podstawowe słownictwo",
         "says": "Główne pojęcia, osoby i miejsca całego dzieła jako wpisy jego wiedzy (entry, role, how)"
+      },
+      "knowledgeProblem": {
+        "label": "Problem bazy wiedzy",
+        "says": "Dlaczego utworzenie lub ustawienie bazy wiedzy dzieła się nie udało (ustawia aplikacja)"
       }
     }
   },

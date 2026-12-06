@@ -379,7 +379,22 @@
     "sent": "Sent — waiting for the others.",
     "loadingBase": "Loading…",
     "cannotRead": "You cannot read this knowledge base — a path without an account works in a base from a public area (or with a link to it).",
-    "noFlow": "This path is not in the knowledge base."
+    "noFlow": "This path is not in the knowledge base.",
+    "leadHere": "The automatic steps (reveal and next by the rules, the timer) run on this device.",
+    "leadElsewhere": "The automatic steps run on another device (or tab) of yours. The buttons work here too.",
+    "leadTake": "Lead from here",
+    "cardMissing": "This question’s card is no longer in the knowledge base — the answers cannot be scored.",
+    "form": {
+      "join": "Who takes part",
+      "classJoins": "Everyone in the class takes part by themselves — no code, no link.",
+      "fixedJoin": "People join with the QR code or the typed code.",
+      "fixedJoinClass": "The class is in it by itself; others join with the QR code or the typed code.",
+      "start": "Start",
+      "startNow": "Now — open the session",
+      "startLater": "Later — it waits in the list",
+      "startLaterClass": "Later — it waits in the list (the class sees the waiting room)",
+      "made": "Session created — it waits in the list until you open it."
+    }
   },
   "branch": {
     "title": "Branches in flows",

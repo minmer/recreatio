@@ -1,0 +1,229 @@
+{
+  "levelN": "Level {n}",
+  "theWhole": "the whole work",
+  "scopeName": "{number} {title}",
+  "untitled": "(untitled)",
+  "turnLabel": "Whose turn it is",
+  "owner": {
+    "author": "Your turn",
+    "ai": "The AI's turn",
+    "none": "Nothing waiting here"
+  },
+  "turn": {
+    "decideWhole": "The description of the whole is waiting for your decision.",
+    "decide": {
+      "one": "{scope} — {level}: {count} of {total} waiting for your decision.",
+      "other": "{scope} — {level}: {count} of {total} waiting for your decision."
+    },
+    "decideSelf": "{scope} is waiting for your decision.",
+    "read": {
+      "one": "{scope}: {count} text is written and not yet read — your turn to read.",
+      "other": "{scope}: {count} texts are written and not yet read — your turn to read."
+    },
+    "describeWhole": "Waiting for the AI to describe the whole.",
+    "reviseWhole": "Waiting for the AI to revise the whole following your notes.",
+    "propose": "Waiting for the AI to propose the level “{level}” of {scope}.",
+    "revise": {
+      "one": "Waiting for the AI to revise {count} item of {scope}.",
+      "other": "Waiting for the AI to revise {count} items of {scope}."
+    },
+    "proposeBelow": "Everything at the level “{level}” of {scope} is decided — now the AI prepares the level “{next}”.",
+    "write": {
+      "one": "Everything in {scope} is decided — now the AI writes the text of {first}.",
+      "other": "Everything in {scope} is decided — now the AI writes the text ({count} units, starting with {first})."
+    },
+    "deeper": "Everything in {scope} is decided; the work continues further down.",
+    "done": "Nothing is waiting in {scope}."
+  },
+  "request": {
+    "work": "Work: “{title}” — project {project}.",
+    "scopeWhole": "Scope: the whole work.",
+    "scopeNode": "Scope: {number} “{title}” (node {ref}).",
+    "job": {
+      "describeWhole": "Task: describe the whole — description, audience, purpose, key thought, approach, core vocabulary, decisions and open questions.",
+      "reviseWhole": "Task: revise the description of the whole following the author's notes.",
+      "propose": "Task: propose the units of the level “{level}” for {scope} — each with title, purpose, key thought, why here, role, what it brings, budget and the concept plan.",
+      "revise": "Task: revise these items following the author's notes and verdicts:",
+      "proposeBelow": "Task: propose the units of the level “{next}” under each of these accepted items:",
+      "write": "Task: write the text of these units (their plan is accepted):"
+    },
+    "item": "- {number} “{title}” ({ref})",
+    "itemRevise": "- {number} “{title}” ({ref}) — to revise",
+    "itemAgain": "- {number} “{title}” ({ref}) — the author is not satisfied, needs another pass",
+    "more": {
+      "one": "… and {count} more.",
+      "other": "… and {count} more."
+    },
+    "remove": "The author wants these removed (send them with \"remove\": true):",
+    "targetWhole": "the whole",
+    "targetNode": "node {ref}",
+    "how1": "1. Call get_work_progress, then get_work_level for {target} (project {project}).",
+    "how2": "2. Follow the guide guide-work.",
+    "how3": "3. Answer every open note of the author with a thread note \"by\": \"ai\".",
+    "how4": "4. Send ONE recreatio/scriptorium document for this level only. Mark nothing as accepted (no review, no acceptedSig).",
+    "copy": "Copy the request for the AI",
+    "copied": "Copied — paste it into your conversation with the AI.",
+    "manual": "Copying did not work — select the text and copy it yourself:",
+    "show": "Show the request"
+  },
+  "changes": {
+    "title": "What the last import changed",
+    "levelCount": "{level}: {count}",
+    "kinds": {
+      "node": {
+        "one": "{count} node",
+        "other": "{count} nodes"
+      },
+      "entry": {
+        "one": "{count} entry",
+        "other": "{count} entries"
+      },
+      "rule": {
+        "one": "{count} rule",
+        "other": "{count} rules"
+      },
+      "unittemplate": {
+        "one": "{count} unit template",
+        "other": "{count} unit templates"
+      },
+      "text": {
+        "one": "{count} text",
+        "other": "{count} texts"
+      },
+      "project": {
+        "one": "the whole",
+        "other": "the whole"
+      },
+      "worktemplate": {
+        "one": "{count} work template",
+        "other": "{count} work templates"
+      },
+      "texttype": {
+        "one": "{count} text type",
+        "other": "{count} text types"
+      },
+      "delivery": {
+        "one": "{count} delivery",
+        "other": "{count} deliveries"
+      }
+    },
+    "kindName": {
+      "node": "Part",
+      "rule": "Rule",
+      "unittemplate": "Unit template",
+      "text": "Text",
+      "project": "Whole",
+      "worktemplate": "Work template",
+      "texttype": "Text type",
+      "delivery": "Delivery"
+    },
+    "unnamed": "{kind} {n}",
+    "change": {
+      "new": "new",
+      "changed": "changed",
+      "removed": "removed"
+    }
+  },
+  "actions": {
+    "label": "Your decision",
+    "accepted": "Accept",
+    "revise": "Revise",
+    "again": "Not satisfied",
+    "remove": "Remove",
+    "comment": "Comment",
+    "into": {
+      "one": "Go into ({count})",
+      "other": "Go into ({count})"
+    },
+    "read": "Read",
+    "edit": "Edit"
+  },
+  "compose": {
+    "revise": "What should the AI change?",
+    "comment": "Your comment for the AI",
+    "placeholder": "Write in your own words …",
+    "save": {
+      "revise": "Revise",
+      "comment": "Save comment"
+    },
+    "cancel": "Cancel",
+    "hint": "Ctrl+Enter saves, Esc cancels"
+  },
+  "someEntry": "an entry",
+  "fields": {
+    "description": "Description",
+    "audience": "For whom",
+    "purpose": "Purpose",
+    "synopsis": "Key thought",
+    "approach": "Approach",
+    "why": "Why here",
+    "brings": "What it brings",
+    "role": "Role",
+    "budget": "Budget",
+    "concepts": "Concepts",
+    "sources": "Sources",
+    "decisions": "Decisions",
+    "questions": "Open questions",
+    "notes": {
+      "one": "Conversation ({count} open note)",
+      "other": "Conversation ({count} open notes)"
+    }
+  },
+  "budget": {
+    "words": {
+      "one": "{count} word",
+      "other": "{count} words"
+    },
+    "minutes": {
+      "one": "{count} minute",
+      "other": "{count} minutes"
+    },
+    "pages": {
+      "one": "{count} page",
+      "other": "{count} pages"
+    }
+  },
+  "byAi": "AI:",
+  "byAuthor": "You:",
+  "para": "paragraph {n}:",
+  "onlyTitle": "Only a title so far — the AI still has to describe it.",
+  "saveFailed": "Could not save the decision.",
+  "tree": {
+    "label": "The work as a tree",
+    "show": "Show the tree",
+    "hide": "Hide the tree",
+    "open": "Open {title}",
+    "close": "Close {title}",
+    "more": {
+      "one": "{count} more",
+      "other": "{count} more"
+    },
+    "legend": "What the marks mean"
+  },
+  "queue": {
+    "label": "Items to decide"
+  },
+  "crumbs": "Where you are",
+  "crumbWhole": "Whole",
+  "progress": "{decided} of {total} decided",
+  "emptyWork": "This work has no parts yet. Start from a shape, or let the AI propose the first level.",
+  "keys": "Keys: A accept · R revise · N not satisfied · X remove · C comment · J / K next / previous · Enter open / close",
+  "importTitle": "Import the AI's answer",
+  "toRead": "Read now",
+  "toReview": "Open the review",
+  "toStructure": "Edit the structure",
+  "langToggle": "Interface in the work's language ({lang})",
+  "langName": {
+    "pl": "Polish",
+    "de": "German",
+    "en": "English"
+  },
+  "tabs": {
+    "przeglad": "Review",
+    "czytanie": "Read",
+    "plan": "Plan",
+    "more": "More",
+    "moreOn": "More: {tab}"
+  },
+  "decision": "{text} — {why}"
+}
