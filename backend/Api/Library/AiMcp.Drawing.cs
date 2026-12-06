@@ -1,0 +1,160 @@
+using System.ComponentModel;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using ModelContextProtocol;
+using ModelContextProtocol.Server;
+
+namespace Api;
+
+/// <summary>
+/// 2026-12-06 (Pilot @fiz/f/fala: Texte übereinander, Achsentitel auf der Kurve, Bedienung über den Rand des Telefons; der
+/// bauende Assistent sah das Bild nicht) — DIE LAGE EINES RYSUNEK, ohne Browser: <c>check_drawing</c> legt ein Bild so, wie die
+/// App es auf einer Folie zeichnet, für Telefon hoch, Telefon quer und Desktop, bei den Anfangswerten, Minimum und Maximum jedes
+/// Schiebers, am Ende einer Simulation und zu zwei Zeiten — und sagt, wo jeder Text, jede Zahl und jeder Titel der Achsen, jedes
+/// Teil und jedes Element der Bedienung steht und was daran nicht stimmt. Gerechnet von demselben TypeScript wie die Warnungen
+/// des Imports (<c>frontend/src/app/pages/motion/drawingLayout.ts</c>, gebündelt in <c>ImportCheck.js</c>, mit Jint).
+/// Ein Bild (PNG) kann der Dienst nicht machen — dafür ist die Vorschau im Browser da (frontend/mcp, <c>preview_drawing</c>).
+/// </summary>
+public sealed partial class AiMcpTools
+{
+    public sealed record CheckDrawingResult(
+        bool Ok, string Summary, string Note, string? Collection, string? Flow, string? Step, bool? SnapshotCurrent,
+        int ProblemCount, IReadOnlyList<string> Problems, JsonNode? Layout, long Milliseconds);
+
+    internal static readonly string[] DrawingDevices = ["phone", "phone-landscape", "desktop"];
+
+    private const string DrawingNote =
+        "GEOMETRY, NOT A PICTURE: the server has no browser, so it cannot render an image — it lays the drawing out the way the app does and " +
+        "returns boxes (for a picture use the local preview MCP: preview_drawing). Units: boxes of the drawing (layout.cases[].boxes) are in the " +
+        "drawing's own units (\"size\", y downwards); layout.viewBox is what the SVG shows (the drawing plus the room axis numbers and titles of a " +
+        "frame need outside it); per device (layout.devices[]) unitPx = CSS px per unit, drawingPx = the drawn size after the player fits the " +
+        "drawing above the bar \"Wstecz / Dalej\", controls = the boxes of the controls under (or, on a phone held sideways, beside) the drawing " +
+        "in CSS px. Texts: \"x\",\"y\" of a text name its anchor and the MIDDLE of the line (dominant-baseline central), default anchor middle; " +
+        "width estimated from the font size and the characters (narrow 0.3 em, wide m/w 0.85, capitals 0.66, digits 0.56, others 0.53, bold +7 %), " +
+        "height one font size. Axis titles stand OUTSIDE the plot area (x title right-aligned below the tick numbers, y title above the plot at " +
+        "the y axis); tick numbers are drawn above the curves with a halo. Value sets (layout.cases): start, min and max of every slider/number/" +
+        "choice/toggle variable, the middle and end of a simulation that does not loop, time = 1 and 3 s when the drawing reads time. " +
+        "Problems: text.overlap, text.axisTitle, element.outsideDrawing (a slide cuts it off), element.outsideFrame (beyond the plot area of a " +
+        "frame with axes, or cut by a clipped frame), controls.phone (the controls press the drawing under 2/3 of its size on a 390×844 phone), " +
+        "text.small (under 11 px on a phone), slide.longText (a slide with controls and more than 60 words). Not laid out: things of a world, " +
+        "traces, motions. The same problems (without text.small) appear as warnings of check_import for every slide with a drawing.";
+
+    [McpServerTool(Name = "check_drawing", Title = "Sprawdź układ rysunku", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
+    [Description("Check the LAYOUT of a drawing (the \"drawing\" of a slide — a show step of a flow —, a graphic, an interactive question or a page animation) without a browser: it is laid out exactly as the app draws it, for a phone (390×844), a phone held sideways (844×390) and a desktop (1280×800), at the start values, at the minimum and maximum of every slider and at the end of a simulation, and returns per device and per tested value set the boxes of every text, tick number, axis title, shape, frame and control, plus the problems: two texts overlap, a text lies on an axis title, an element leaves the drawing or its frame, more controls than fit on a phone screen with the drawing, texts under 11 px on a phone, a slide with controls and a long text (> 60 words). The server cannot render an IMAGE (no browser) — it returns geometry; the local preview MCP (preview_drawing) shows a picture. Give the drawing as JSON (object or text) — or collection + flow (\"@name\") + step (step id) to check the drawing of a stored slide from the knowledge base's AI snapshot (with its graphic, the shown entry's field and the slide text). Run it after writing a drawing and fix every problem before handing it over.")]
+    public static async Task<CheckDrawingResult> CheckDrawing(
+        IHttpContextAccessor http, Db db, IConfiguration config,
+        [Description("The drawing: a JSON object (size, vars, controls, sim, elements …) or a string with its JSON text. Leave it out to check a stored slide (collection + flow + step).")] JsonElement? drawing = null,
+        [Description("A stored slide: the knowledge base (id, name or handle; empty when only one is authorized).")] string? collection = null,
+        [Description("A stored slide: the flow — its lasting name (\"@…\"), id or name.")] string? flow = null,
+        [Description("A stored slide: the id of the show step in the flow's graph.")] string? step = null,
+        [Description("phone, phone-landscape or desktop (default: all three).")] string? device = null,
+        [Description("Optional values instead of the start values: {\"name\": number} (also \"time\").")] JsonElement? vars = null,
+        [Description("At most so many boxes per value set (default 300, 0 = only the problems and the device summaries).")] int maxBoxes = 300,
+        [Description("Language of the messages: pl (default), en or de.")] string? language = null,
+        CancellationToken cancellationToken = default)
+    {
+        var lang = ImportCheck.LanguageOf(language);
+        string body;
+        string? name = null, flowName = null, stepId = null;
+        bool? current = null;
+        if (drawing is { ValueKind: JsonValueKind.Object or JsonValueKind.String } d)
+        {
+            body = $"\"drawing\":{d.GetRawText()}";
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(flow) || string.IsNullOrWhiteSpace(step))
+                throw new McpException("invalid: give drawing (the JSON of a drawing) — or collection + flow + step to check a stored slide.");
+            using var o = await OpenAsync(http, db, config, cancellationToken);
+            var p = KnowledgeBaseFor(o, collection)
+                ?? throw new McpException("not_found: no knowledge base given — several (or none) are authorized. Give collection (see list_collections).");
+            (body, flowName, stepId) = StepDrawingInput(p, flow, step);
+            name = p.Name;
+            current = p.Current;
+        }
+        var devices = string.IsNullOrWhiteSpace(device) ? DrawingDevices
+            : DrawingDevices.Contains(device.Trim().ToLowerInvariant()) ? [device.Trim().ToLowerInvariant()]
+            : throw new McpException("invalid: device is phone, phone-landscape or desktop (or empty for all three).");
+        var input = new StringBuilder("{").Append(body)
+            .Append(",\"lang\":").Append(JsonSerializer.Serialize(lang))
+            .Append(",\"devices\":").Append(JsonSerializer.Serialize(devices))
+            .Append(",\"maxBoxes\":").Append(Math.Clamp(maxBoxes, 0, 2000));
+        if (vars is { ValueKind: JsonValueKind.Object } v) input.Append(",\"vars\":").Append(v.GetRawText());
+        input.Append('}');
+        if (input.Length > ImportCheck.MaxDocument) throw new McpException("invalid: the drawing is too large.");
+
+        ImportCheck.Outcome outcome;
+        try
+        {
+            outcome = await ImportCheck.RunDrawingAsync(input.ToString(), lang, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (ImportCheck.BusyException busy) { throw new McpException(busy.Message); }
+        catch (Exception e) when (e is not McpException)
+        {
+            throw new McpException($"check_failed: the layout check did not run ({e.GetType().Name}: {e.Message}).");
+        }
+        return DrawingResultOf(outcome.Json, name, flowName, stepId, current, outcome.Milliseconds);
+    }
+
+    /// <summary>
+    /// Der Schritt einer gespeicherten Folie aus der Abschrift: der Ablauf (<c>setup.course.flows</c>: bleibender Name, Kennung oder
+    /// Name), sein Schritt (<c>graph.nodes[].id</c>), die Grafiken der Baza und die Daten des gezeigten Eintrags (<c>of</c>/<c>explain</c>) —
+    /// als Eingabe für das Skript (<c>"step":…,"graphics":…,"entity":…</c>). Ohne Netz prüfbar (<c>Api.Tests</c>).
+    /// </summary>
+    public static (string Body, string Flow, string Step) StepDrawingInput(AiAccess.Snapshot p, string flow, string step)
+    {
+        var course = p.Setup.ValueKind == JsonValueKind.Object && p.Setup.TryGetProperty("course", out var c) && c.ValueKind == JsonValueKind.Object ? c : default;
+        if (course.ValueKind != JsonValueKind.Object || !course.TryGetProperty("flows", out var flows) || flows.ValueKind != JsonValueKind.Array)
+            throw new McpException($"not_found: the AI snapshot of „{p.Name}” carries no flows.");
+        var want = flow.Trim();
+        var bare = want.TrimStart('@');
+        JsonElement found = default;
+        foreach (var f in flows.EnumerateArray())
+        {
+            if (f.ValueKind != JsonValueKind.Object) continue;
+            var r = CheckText(f, "ref").TrimStart('@');
+            if (string.Equals(r, bare, StringComparison.OrdinalIgnoreCase) || string.Equals(CheckText(f, "id"), want, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(CheckText(f, "name"), want, StringComparison.OrdinalIgnoreCase)) { found = f; break; }
+        }
+        if (found.ValueKind != JsonValueKind.Object) throw new McpException($"not_found: no flow „{flow}” in „{p.Name}” (use its lasting name \"@…\", see get_knowledge_setup).");
+        JsonElement node = default;
+        if (found.TryGetProperty("graph", out var graph) && graph.TryGetProperty("nodes", out var nodes) && nodes.ValueKind == JsonValueKind.Array)
+            foreach (var n in nodes.EnumerateArray())
+                if (n.ValueKind == JsonValueKind.Object && CheckText(n, "id") == step.Trim()) { node = n; break; }
+        if (node.ValueKind != JsonValueKind.Object) throw new McpException($"not_found: the flow „{CheckText(found, "name")}” has no step „{step}”.");
+        var cfg = node.TryGetProperty("config", out var conf) && conf.ValueKind == JsonValueKind.Object ? conf : default;
+        if (cfg.ValueKind != JsonValueKind.Object || !cfg.TryGetProperty("drawing", out var dr) || dr.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+            throw new McpException($"not_found: the step „{step}” of „{CheckText(found, "name")}” has no drawing.");
+        /* Der gezeigte Eintrag: "of" (sonst "explain") — sein bleibender Name oder seine Kennung. */
+        var of = CheckText(cfg, "of");
+        if (of.Length == 0) of = CheckText(cfg, "explain");
+        var ofBare = of.TrimStart('@');
+        var shown = of.Length == 0 ? null : p.Items.FirstOrDefault(x => x.Id == of || (x.Ref is not null && string.Equals(x.Ref.TrimStart('@'), ofBare, StringComparison.OrdinalIgnoreCase)));
+        var sb = new StringBuilder();
+        sb.Append("\"step\":").Append(cfg.GetRawText());
+        sb.Append(",\"graphics\":").Append(course.TryGetProperty("graphics", out var g) && g.ValueKind == JsonValueKind.Array ? g.GetRawText() : "[]");
+        if (shown is not null && shown.Data.ValueKind == JsonValueKind.Object) sb.Append(",\"entity\":").Append(shown.Data.GetRawText());
+        return (sb.ToString(), CheckText(found, "name"), step.Trim());
+    }
+
+    /// <summary>Das Ergebnis des Skripts als Antwort — ohne Link und Netz prüfbar (<c>Api.Tests</c>).</summary>
+    public static CheckDrawingResult DrawingResultOf(string json, string? collection, string? flow, string? step, bool? current, long ms)
+    {
+        var layout = JsonNode.Parse(json);
+        var problems = new List<string>();
+        if (layout?["problems"] is JsonArray list)
+            foreach (var p in list)
+                if (p?["message"]?.GetValue<string>() is string m)
+                    problems.Add(p["device"]?.GetValue<string>() is string dev ? $"[{dev}] {m}" : m);
+        var error = layout?["error"]?.GetValue<string>();
+        var ok = error is null && problems.Count == 0;
+        var where = step is null ? "the drawing" : $"the drawing of step „{step}” in „{flow}”";
+        var summary = error is not null ? $"NOT A DRAWING — {error}"
+            : ok ? $"OK — {where} has no layout problem on the tested devices and values."
+            : $"{problems.Count} layout problem(s) in {where} — fix them and check again.";
+        var note = DrawingNote + (current == false ? " STALE SNAPSHOT: the knowledge base changed after its AI snapshot was made — the stored drawing may be older." : "");
+        return new CheckDrawingResult(ok, summary, note, collection, flow, step, current, problems.Count, problems, layout, ms);
+    }
+}

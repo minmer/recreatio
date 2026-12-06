@@ -13,7 +13,9 @@ direction.
 
 **Works** (2026-11-15, [WORK.md](WORK.md)): a project is a tree of structure nodes of any depth with roles, purposes and
 targets, dimensions and paths (editions), a rulebook, unit templates and cycles, the knowledge of the work in Cogita
-with phases, the concept register ("introduced before used"), checks, LaTeX per path and an MCP briefing.
+with phases, the concept register ("introduced before used"), checks, LaTeX per path and an MCP briefing. Since 2026-12-06
+(C49) also passages with kinds and source checks, the guided way with an overview of progress, work templates, and one
+import for the Scriptorium part and the work's knowledge base.
 
 ## The container
 
@@ -63,7 +65,9 @@ with phases, the concept register ("introduced before used"), checks, LaTeX per 
   Scriptoria and a form to create one. The area picker leaves out areas that already have one and warns when the area
   is public.
 - A Scriptorium has the tabs **Teksty, Wygłoszenia, Projekty, Rodzaje tekstów, Import / eksport, Ustawienia**, and
-  **Stare wpisy** while it holds other kinds. Texts can be filtered by type; every list has select and delete.
+  **Stare wpisy** while it holds other kinds. Since 2026-12-06 it **opens on its works** (a new one from a template):
+  texts that belong to a work (linked from a node, or with `project`) are reached through the work, and the text list
+  shows the loose texts (everything on request); a work opens on its overview with the guide (WORK.md). Texts can be filtered by type; every list has select and delete.
   Ustawienia: the name, who reads it, and deleting it with all entries after typing its name.
 - **The text editor** (`WritingEditor.tsx`, `TextForm.tsx`): tabs **Plan · Treść · Dalsze informacje**, "Dane tekstu"
   (the type's fields), a live preview. Pickers: "Źródło…" (cite a work, quote or person), "Cytat z biblioteki…"

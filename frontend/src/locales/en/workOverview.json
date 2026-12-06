@@ -1,0 +1,174 @@
+{
+  "untitled": "(untitled)",
+  "levelN": "Level {n}",
+  "active": "Being worked on",
+  "empty": "The work has no parts yet. Describe the whole first — then plan its first level.",
+  "legend": "What the marks mean",
+  "balance": "Done {done} · in progress {working} · open {open}",
+  "balanceShort": "{done} of {total} done",
+  "tabs": {
+    "przeglad": "Overview",
+    "zrodla": "Sources",
+    "tools": "Tools"
+  },
+  "stand": {
+    "whole": "The whole: {stage}",
+    "level": "Working on {level}: {accepted} of {total} accepted",
+    "planAccepted": "The plan is accepted down to the lowest level",
+    "written": "Written: {written} of {units} units"
+  },
+  "guide": {
+    "label": "Where the work stands and what comes next",
+    "title": "Where the work stands",
+    "next": "Next step",
+    "overview": "Overview",
+    "noBase": "This work has no knowledge base yet (it could not be created). Persons, places and terms of the work live there.",
+    "toSettings": "Add one in the settings",
+    "describeWhole": "Describe the whole: what the work is, for whom and why",
+    "reviewWhole": "Read the description of the whole and accept it",
+    "nameCore": "Name the core vocabulary of the whole",
+    "reviewLevel": "Review the level {level}: parts waiting for your verdict: {count}",
+    "planBelow": "Plan the parts of {number} {title}",
+    "writeText": "Write the text of {number} {title}",
+    "readText": "Read {number} {title}",
+    "answerNotes": "Answer the open notes on {number} {title} ({count})",
+    "reviseAgain": "Revise {number} {title} — marked as not satisfied",
+    "checkSources": "Check the sources of {number} {title} (claims: {count})",
+    "fixFindings": "Fix the problems the checks found ({count})",
+    "done": "The work is finished — read it once more or print it"
+  },
+  "tree": {
+    "label": "The whole work",
+    "open": "Open {title}",
+    "close": "Close {title}",
+    "words": {
+      "one": "{count} word",
+      "other": "{count} words"
+    },
+    "notes": {
+      "one": "{count} open note",
+      "other": "{count} open notes"
+    },
+    "children": {
+      "one": "{count} part",
+      "other": "{count} parts"
+    },
+    "level": "Level",
+    "read": "Read",
+    "comments": "Comments",
+    "notSatisfied": "Not satisfied",
+    "markedAgain": "{title} is marked as not satisfied.",
+    "showMore": {
+      "one": "Show {count} more",
+      "other": "Show {count} more"
+    }
+  },
+  "filter": {
+    "label": "Show",
+    "all": "All",
+    "active": "Being worked on",
+    "again": "Not satisfied",
+    "notes": "Open notes",
+    "notStarted": "Not started",
+    "none": "Nothing matches this filter."
+  },
+  "levels": {
+    "title": "Balance per level"
+  },
+  "recent": {
+    "title": "Last worked on",
+    "node": "description",
+    "text": "text",
+    "note": "note"
+  },
+  "state": {
+    "notStarted": "Not started",
+    "proposed": "Proposed",
+    "discussion": "In discussion",
+    "again": "Not satisfied",
+    "accepted": "Accepted",
+    "changed": "Changed since accepted",
+    "written": "Written",
+    "read": "Read",
+    "remove": "To remove"
+  },
+  "help": {
+    "title": "How a work is built",
+    "level": "A level is one depth of the work: the whole, its parts, their chapters, sections … down to the units you write. A sermon has one level below the whole, a book several.",
+    "stage": "Every description (the whole and each part) goes through stages: proposed (by you or the AI), in discussion (you asked for changes), accepted. If an accepted description changes, it shows as changed and wants to be looked at again.",
+    "accept": "Accepting fixes a description: imports never overwrite it. Work one level at a time — accept a level before planning the next one below it.",
+    "states": "Each part also shows how far it is: not started, proposed, in discussion, not satisfied (done, but needs another pass), accepted, written, read.",
+    "step1": "Describe the whole: what the work is, for whom, why — and accept it.",
+    "step2": "Plan the first level (with the AI or by hand), review it in Levels and accept it.",
+    "step3": "Go down level by level until the units you will write.",
+    "step4": "Write the text of each unit, then read it in Reading and comment.",
+    "step5": "Check the sources and the findings; mark what is not satisfying and revise it."
+  },
+  "new": {
+    "title": "New work",
+    "lede": "Choose how the work is built, give it a name — everything else comes step by step.",
+    "stepTemplate": "1. What are you writing?",
+    "own": "Own template",
+    "empty": "Empty work",
+    "emptySays": "No levels or parts — you set everything yourself.",
+    "templateBroken": "This template cannot be read: {reason}",
+    "stepName": "2. Name and language",
+    "name": "Name of the work",
+    "namePlaceholder": "e.g. Sunday sermons 2027",
+    "lang": "Language of the work",
+    "more": "For whom and why (optional)",
+    "audience": "For whom",
+    "audiencePlaceholder": "Who will read or hear it?",
+    "purpose": "Why",
+    "purposePlaceholder": "What should the work achieve?",
+    "withBase": "Create a knowledge base for the persons, places and terms of the work",
+    "stepConfirm": "3. This will be created",
+    "willWork": "The work „{name}”",
+    "willLevels": "Levels: {levels}",
+    "willParts": {
+      "one": "{count} first part",
+      "other": "{count} first parts"
+    },
+    "willRules": {
+      "one": "{count} rule",
+      "other": "{count} rules"
+    },
+    "willUnitTemplates": {
+      "one": "{count} unit template",
+      "other": "{count} unit templates"
+    },
+    "willBase": "The knowledge base „{name}”, with this Scriptorium as a source",
+    "create": "Create the work",
+    "savingWork": "Saving the work…",
+    "savingBase": "Creating the knowledge base…",
+    "failed": "The work could not be created.",
+    "readOnly": "You can only read this Scriptorium.",
+    "knowledgeName": "Knowledge of {name}",
+    "untitled": "(no name yet)",
+    "schemaFailed": "The knowledge base was created, but its kinds could not be added: {reason}",
+    "baseFailed": "The work was created, but its knowledge base could not be: {reason}"
+  },
+  "saveTemplate": {
+    "title": "Save this work as a template",
+    "lead": "Keeps the shape of the work — levels, roles, kinds of passages, rules, unit templates — without its content. New works can start from it.",
+    "name": "Name of the template",
+    "save": "Save as template",
+    "saved": "Template „{name}” saved.",
+    "open": "Open the template"
+  },
+  "home": {
+    "works": "Works",
+    "texts": "Texts",
+    "firstLede": "A work is written from the whole down to its parts. Start one — the app will guide you step by step.",
+    "newWork": "+ New work",
+    "none": "No works yet.",
+    "accepted": "{accepted} of {total} accepted",
+    "noParts": "No parts yet",
+    "written": "{written} of {units} units written",
+    "lastAt": "last worked on {date}",
+    "next": "Next: {step}",
+    "allTexts": "Show also texts of works",
+    "textsInWorks": "All texts belong to works — open them through their work, or show all texts.",
+    "useTemplate": "Use"
+  }
+}

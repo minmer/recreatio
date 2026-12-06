@@ -1,0 +1,188 @@
+{
+  "untitled": "(bez tytułu)",
+  "levelN": "Poziom {n}",
+  "active": "W pracy",
+  "empty": "Dzieło nie ma jeszcze części. Najpierw opisz całość — potem zaplanuj jej pierwszy poziom.",
+  "legend": "Co znaczą znaki",
+  "balance": "Gotowe {done} · w pracy {working} · otwarte {open}",
+  "balanceShort": "Gotowe: {done} z {total}",
+  "tabs": {
+    "przeglad": "Przegląd",
+    "zrodla": "Źródła",
+    "tools": "Narzędzia"
+  },
+  "stand": {
+    "whole": "Całość: {stage}",
+    "level": "W pracy jest {level}: przyjęte {accepted} z {total}",
+    "planAccepted": "Plan jest przyjęty aż do najniższego poziomu",
+    "written": "Napisane: {written} z {units} jednostek"
+  },
+  "guide": {
+    "label": "Gdzie jest dzieło i co dalej",
+    "title": "Gdzie jest dzieło",
+    "next": "Następny krok",
+    "overview": "Przegląd",
+    "noBase": "To dzieło nie ma jeszcze bazy wiedzy (nie udało się jej utworzyć). W niej są osoby, miejsca i pojęcia dzieła.",
+    "toSettings": "Dodaj ją w ustawieniach",
+    "describeWhole": "Opisz całość: czym jest dzieło, dla kogo i po co",
+    "reviewWhole": "Przeczytaj opis całości i przyjmij go",
+    "nameCore": "Nazwij podstawowe słownictwo całości",
+    "reviewLevel": "Przejrzyj poziom {level}: części czekające na Twoją ocenę: {count}",
+    "planBelow": "Zaplanuj części {number} {title}",
+    "writeText": "Napisz tekst {number} {title}",
+    "readText": "Przeczytaj {number} {title}",
+    "answerNotes": "Odpowiedz na otwarte uwagi do {number} {title} ({count})",
+    "reviseAgain": "Popraw {number} {title} — oznaczone jako niezadowalające",
+    "checkSources": "Sprawdź źródła {number} {title} (twierdzenia: {count})",
+    "fixFindings": "Usuń problemy znalezione przez kontrolę ({count})",
+    "done": "Dzieło jest gotowe — przeczytaj je jeszcze raz albo wydrukuj"
+  },
+  "tree": {
+    "label": "Całe dzieło",
+    "open": "Rozwiń {title}",
+    "close": "Zwiń {title}",
+    "words": {
+      "one": "{count} słowo",
+      "few": "{count} słowa",
+      "many": "{count} słów",
+      "other": "{count} słowa"
+    },
+    "notes": {
+      "one": "{count} otwarta uwaga",
+      "few": "{count} otwarte uwagi",
+      "many": "{count} otwartych uwag",
+      "other": "{count} otwartej uwagi"
+    },
+    "children": {
+      "one": "{count} część",
+      "few": "{count} części",
+      "many": "{count} części",
+      "other": "{count} części"
+    },
+    "level": "Poziom",
+    "read": "Czytaj",
+    "comments": "Uwagi",
+    "notSatisfied": "Niezadowalające",
+    "markedAgain": "{title} oznaczono jako niezadowalające.",
+    "showMore": {
+      "one": "Pokaż jeszcze {count}",
+      "few": "Pokaż jeszcze {count}",
+      "many": "Pokaż jeszcze {count}",
+      "other": "Pokaż jeszcze {count}"
+    }
+  },
+  "filter": {
+    "label": "Pokaż",
+    "all": "Wszystko",
+    "active": "W pracy",
+    "again": "Niezadowalające",
+    "notes": "Otwarte uwagi",
+    "notStarted": "Nierozpoczęte",
+    "none": "Nic nie pasuje do tego filtra."
+  },
+  "levels": {
+    "title": "Bilans na poziomach"
+  },
+  "recent": {
+    "title": "Ostatnio w pracy",
+    "node": "opis",
+    "text": "tekst",
+    "note": "uwaga"
+  },
+  "state": {
+    "notStarted": "Nierozpoczęte",
+    "proposed": "Zaproponowane",
+    "discussion": "W dyskusji",
+    "again": "Niezadowalające",
+    "accepted": "Przyjęte",
+    "changed": "Zmienione po przyjęciu",
+    "written": "Napisane",
+    "read": "Przeczytane",
+    "remove": "Do usunięcia"
+  },
+  "help": {
+    "title": "Jak powstaje dzieło",
+    "level": "Poziom to jedna głębokość dzieła: całość, jej części, ich rozdziały, podrozdziały … aż do jednostek, które piszesz. Kazanie ma pod całością jeden poziom, książka kilka.",
+    "stage": "Każdy opis (całości i każdej części) przechodzi etapy: zaproponowany (przez Ciebie albo AI), w dyskusji (poprosiłeś o zmiany), przyjęty. Gdy przyjęty opis się zmieni, widać go jako zmieniony i trzeba go znowu obejrzeć.",
+    "accept": "Przyjęcie utrwala opis: import nigdy go nie nadpisze. Pracuj poziom po poziomie — przyjmij poziom, zanim zaplanujesz następny pod nim.",
+    "states": "Każda część pokazuje też, jak daleko jest: nierozpoczęta, zaproponowana, w dyskusji, niezadowalająca (gotowa, ale potrzebuje jeszcze jednego przejścia), przyjęta, napisana, przeczytana.",
+    "step1": "Opisz całość: czym jest dzieło, dla kogo, po co — i przyjmij ją.",
+    "step2": "Zaplanuj pierwszy poziom (z AI albo ręcznie), przejrzyj go w Poziomach i przyjmij.",
+    "step3": "Schodź poziom po poziomie aż do jednostek, które napiszesz.",
+    "step4": "Napisz tekst każdej jednostki, potem przeczytaj go w Czytaniu i skomentuj.",
+    "step5": "Sprawdź źródła i wyniki kontroli; oznacz, co nie zadowala, i popraw to."
+  },
+  "new": {
+    "title": "Nowe dzieło",
+    "lede": "Wybierz, jak dzieło jest zbudowane, nadaj mu nazwę — reszta przyjdzie krok po kroku.",
+    "stepTemplate": "1. Co piszesz?",
+    "own": "Własny wzór",
+    "empty": "Puste dzieło",
+    "emptySays": "Bez poziomów i części — wszystko ustalasz sam.",
+    "templateBroken": "Tego wzoru nie da się odczytać: {reason}",
+    "stepName": "2. Nazwa i język",
+    "name": "Nazwa dzieła",
+    "namePlaceholder": "np. Kazania niedzielne 2027",
+    "lang": "Język dzieła",
+    "more": "Dla kogo i po co (opcjonalnie)",
+    "audience": "Dla kogo",
+    "audiencePlaceholder": "Kto będzie to czytał albo słuchał?",
+    "purpose": "Po co",
+    "purposePlaceholder": "Co dzieło ma osiągnąć?",
+    "withBase": "Utwórz bazę wiedzy na osoby, miejsca i pojęcia dzieła",
+    "stepConfirm": "3. Powstanie",
+    "willWork": "Dzieło „{name}”",
+    "willLevels": "Poziomy: {levels}",
+    "willParts": {
+      "one": "{count} pierwsza część",
+      "few": "{count} pierwsze części",
+      "many": "{count} pierwszych części",
+      "other": "{count} pierwszej części"
+    },
+    "willRules": {
+      "one": "{count} reguła",
+      "few": "{count} reguły",
+      "many": "{count} reguł",
+      "other": "{count} reguły"
+    },
+    "willUnitTemplates": {
+      "one": "{count} szablon jednostki",
+      "few": "{count} szablony jednostek",
+      "many": "{count} szablonów jednostek",
+      "other": "{count} szablonu jednostek"
+    },
+    "willBase": "Baza wiedzy „{name}”, z tym Skryptorium jako źródłem",
+    "create": "Utwórz dzieło",
+    "savingWork": "Zapisuję dzieło…",
+    "savingBase": "Tworzę bazę wiedzy…",
+    "failed": "Nie udało się utworzyć dzieła.",
+    "readOnly": "To Skryptorium możesz tylko czytać.",
+    "knowledgeName": "Wiedza: {name}",
+    "untitled": "(jeszcze bez nazwy)",
+    "schemaFailed": "Baza wiedzy powstała, ale bez jej rodzajów: {reason}",
+    "baseFailed": "Dzieło powstało, ale jego baza wiedzy nie: {reason}"
+  },
+  "saveTemplate": {
+    "title": "Zapisz to dzieło jako wzór",
+    "lead": "Zachowuje kształt dzieła — poziomy, role, rodzaje fragmentów, reguły, szablony jednostek — bez jego treści. Od niego mogą zaczynać nowe dzieła.",
+    "name": "Nazwa wzoru",
+    "save": "Zapisz jako wzór",
+    "saved": "Zapisano wzór „{name}”.",
+    "open": "Otwórz wzór"
+  },
+  "home": {
+    "works": "Dzieła",
+    "texts": "Teksty",
+    "firstLede": "Dzieło powstaje od całości w dół, do jego części. Zacznij jedno — aplikacja poprowadzi Cię krok po kroku.",
+    "newWork": "+ Nowe dzieło",
+    "none": "Nie ma jeszcze dzieł.",
+    "accepted": "Przyjęte: {accepted} z {total}",
+    "noParts": "Jeszcze bez części",
+    "written": "Napisane: {written} z {units} jednostek",
+    "lastAt": "ostatnio w pracy {date}",
+    "next": "Dalej: {step}",
+    "allTexts": "Pokaż też teksty dzieł",
+    "textsInWorks": "Wszystkie teksty należą do dzieł — otwórz je przez dzieło albo pokaż wszystkie teksty.",
+    "useTemplate": "Użyj"
+  }
+}

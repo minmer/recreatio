@@ -357,6 +357,7 @@
     "task2": "      gezogen werden die Werte mit \"random\" (Variablen und Eigenschaften von Dingen; eine Eigenschaft kann ein Ausdruck daraus sein: \"m\": \"=a\", \"pos\": \"=3 - d\"), bis jede Bedingung \"require\" wahr ist, die Aufgabe am Start nicht gelöst ist (keine Regel \"goal\" gilt) und sich die Lösung \"solve\" von Hand einstellen lässt (in den Grenzen, an etwas, das geändert werden darf);",
     "task3": "      über vergleichbare Schwierigkeit entscheiden allein die Bedingungen: dieselben Schritte, Zahlen aus demselben Bereich, das Ergebnis auf dem Raster des Schiebereglers (onstep), weit genug vom Start. Passt nichts, bleibt die Aufgabe aus den Werten \"value\". \"new\" — ein Knopf „Neue Aufgabe“ (false — ohne); in Cogita zieht jeder Versuch auf dieselbe Weise und merkt sich die Zahlen, und \"solve\" ist die Lösung der Frage, wenn die Frage keine eigene angibt.",
     "panel": "  \"panel\" — \"below\" (Bedienung unter der Zeichnung, üblich) oder \"side\" (daneben, wenn die Zeichnung breit ist; auf dem Telefon immer darunter)",
+    "layout": "WIE ES GEZEIGT WIRD (2026-12-06; Einzelheiten und geprüfte Beispiele: guide-visuals §9b): auf einer Folie ist die Zeichnung auf jedem Gerät etwa 290–410 px breit (planen für ~330 px: \"size\": [340, 240–260], 1 Einheit ≈ 0,93 px auf dem Telefon); ein Telefon hochkant zeigt sie unter dem Text (\"drawingAt\": \"above\" am Schritt stellt sie darüber), eine breite Folie neben dem Text, ein Telefon quer mit den Reglern daneben; sie wird als Ganzes verkleinert, wenn sie nicht über die Leiste „Wstecz / Dalej“ passt (nie unter 140 px); lesbarer Text ≥ 11 px (size ≥ 12 Einheiten bei Breite 340); x, y eines Textes ist die Mitte seiner Zeile am Anker (Vorgabe \"middle\"); Achsenzahlen und -titel einer Ramka stehen AUSSERHALB des Plots (x-Titel unter den Zahlen rechts, y-Titel über dem Plot) mit Hof über den Kurven — links ≥ 40, oben 34, unten 46, rechts 16 Einheiten frei lassen; auf einer Folie ein Regler je Zeile (Regler 66 px, Knopf 44 px hoch); \"time\" und die Simulation halten, solange weniger als 20 % der Zeichnung sichtbar sind. Ohne Browser prüfen: MCP check_drawing (Geometrie bei den Startwerten und an beiden Enden jedes Reglers, Überlappungen und alles ausserhalb der Zeichnung).",
     "elements": "In den Elementen der Zeichnung:",
     "anyNumber": "  jede Zahl (x, y, w, h, r, x2, y2, rotate, scale, opacity, width, size) und Farbe (fill, stroke) kann ein Ausdruck sein: \"x\": \"=x0 + v*t\", \"fill\": \"=trafione ? 'ok' : 'accent'\"",
     "text": "  \"text\": \"Winkel: {fmt(kat, 0)}°\" — Text mit Werten in {…} (oder \"=Ausdruck\")",
@@ -461,5 +462,29 @@
     "saveFailed": "Speichern nicht möglich — der Browser erlaubt es nicht.",
     "noSaved": "Es gibt keinen gespeicherten Aufbau.",
     "loaded": "Gespeicherter Aufbau geladen."
+  },
+  "layout": {
+    "noDrawing": "Das ist keine Zeichnung: nötig ist JSON mit \"elements\".",
+    "atStart": "bei den Anfangswerten",
+    "atValues": "bei {values}",
+    "drawingName": "die Zeichnung",
+    "titleName": "der Achsentitel „{text}”",
+    "tickName": "die Achsenzahl „{text}”",
+    "textOverlap": "Die Texte {a} und {b} liegen übereinander ({at}) — verschiebe einen oder mache ihn kleiner.",
+    "textAxisTitle": "Der Text {a} liegt auf {b} ({at}) — Achsentitel stehen ausserhalb der Fläche (x unter den Zahlen, y über der Fläche); halte diesen Platz frei.",
+    "outsideDrawing": "{a} reicht {by} Einheiten über den Rand der Zeichnung ({at}) — eine Folie schneidet es ab; vergrössere \"size\" oder rücke es hinein.",
+    "outsideFrame": "{a} reicht {by} Einheiten über die Fläche von {frame} ({at}) — es liegt über den Achsenzahlen; setze \"clip\": true oder erweitere \"view\".",
+    "cutByFrame": "{a} reicht {by} Einheiten über die Fläche von {frame} ({at}) — der Rahmen schneidet es ab (\"clip\": true).",
+    "tooManyControls": "Auf einem Telefon (390×844) lässt die Bedienung ({count}, {panel} px hoch) der Zeichnung über der Leiste „Dalej” nur {free} px: sie wird auf {pct} % verkleinert ({drawing} px hoch, ihre Texte mit) — weniger Bedienelemente, eine niedrigere Zeichnung oder die Folie teilen.",
+    "smallText": "{a} ist auf einem {device} {px} px gross — kleiner als {min} px und schwer lesbar; gib ihm size {size} oder mehr (oder verkleinere \"size\" der Zeichnung).",
+    "longText": "Die Folie hat {words} Wörter Text neben einer Zeichnung mit Bedienung — mehr als {max}: auf einem Telefon steht die Bedienung weit unter dem Text; kürze den Text oder gib der Zeichnung eine eigene Folie.",
+    "unknownVar": "Der Wert „{name}” ist kein Wert der Zeichnung (\"vars\") — nicht beachtet.",
+    "worldSkipped": "Die Dinge einer Welt (\"world\") legt diese Prüfung nicht.",
+    "more": "{name}: noch {count} Probleme der Lage (das MCP-Werkzeug check_drawing nennt alle).",
+    "device": {
+      "phone": "Telefon",
+      "phoneLandscape": "Telefon quer",
+      "desktop": "Desktop"
+    }
   }
 }

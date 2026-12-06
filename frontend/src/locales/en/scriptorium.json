@@ -182,7 +182,10 @@
       "removeKind": "To delete: „{token}” — only structure nodes, rules and unit templates can be deleted by an import; skipped.",
       "removeHasChildren": "„{title}” is not deleted: parts below it stay (delete them in the same import, or move them).",
       "accepted": "„{title}” is accepted — the import may only add notes and text there; left unchanged: {fields}. Reopen it in the Scriptorium if it should change.",
-      "removeAccepted": "„{title}” is accepted and is not deleted. Reopen it in the Scriptorium first if it should go."
+      "removeAccepted": "„{title}” is accepted and is not deleted. Reopen it in the Scriptorium first if it should go.",
+      "passageVerdict": "„{title}”: verdicts on passages are given only by the author in the app — the import left them as they were (an AI may send a „proposal”).",
+      "passageKeepVerdict": "„{title}”: the passage „{passage}” carries your verdict and is not deleted.",
+      "passageDetached": "„{title}”: the passage „{passage}” does not stand in the node's text — it will be shown as detached."
     },
     "example": {
       "name": "Marian sermons",

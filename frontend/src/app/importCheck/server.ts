@@ -13,6 +13,8 @@ import { isLang, type Dictionary, type Lang } from '../core/i18n';
 import { checkImport } from './registry';
 import { restoreBase, type KnowledgeSnapshot } from './knowledge';
 import { worldChecks } from '../cogita/worldChecks';
+import { entryWords, stepDrawing } from '../cogita/drawingLayoutImport';
+import { DEVICE_NAMES, layoutDrawing, type Device } from '../pages/motion/drawingLayout';
 
 interface Input {
   readonly format?: unknown;
@@ -63,3 +65,38 @@ export async function recreatioWorldChecks(input: string, dicts: string): Promis
 }
 
 (globalThis as { recreatioWorldChecks?: typeof recreatioWorldChecks }).recreatioWorldChecks = recreatioWorldChecks;
+
+/**
+ * 2026-12-06 — DIE LAGE EINES RYSUNEK IM DIENST (MCP `check_drawing`): wo Texte, Zahlen und Titel der Achsen, Teile und die
+ * Bedienung stehen — je Gerät und je geprüftem Wertesatz — und was daran nicht stimmt (`pages/motion/drawingLayout.ts`).
+ * `input`: JSON `{drawing}` (das Bild, Objekt oder Text) ODER `{step, graphics?, entity?}` (die Einstellung eines Schrittes einer
+ * Abschrift, die Grafiken der Baza `[{ref, name, drawing}]`, die Daten des gezeigten Eintrags); dazu `devices?`, `vars?`, `lang?`.
+ */
+export async function recreatioDrawingCheck(input: string, dicts: string): Promise<string> {
+  const req = JSON.parse(input) as Input & { drawing?: unknown; step?: unknown; graphics?: unknown; entity?: unknown; devices?: unknown; vars?: unknown; maxBoxes?: unknown };
+  const lang: Lang = isLang(req.lang) ? req.lang : 'pl';
+  useDicts(lang, JSON.parse(dicts) as Partial<Record<Lang, Record<string, Dictionary>>>);
+  const devices = Array.isArray(req.devices) ? req.devices.filter((d): d is Device => typeof d === 'string' && (DEVICE_NAMES as readonly string[]).includes(d)) : undefined;
+  const vars: Record<string, number> = {};
+  if (typeof req.vars === 'object' && req.vars !== null) for (const [k, v] of Object.entries(req.vars)) if (typeof v === 'number' && Number.isFinite(v)) vars[k] = v;
+  const entity = typeof req.entity === 'object' && req.entity !== null && !Array.isArray(req.entity) ? req.entity as Record<string, unknown> : null;
+  let value: unknown = req.drawing;
+  let words: number | null = null;
+  if (typeof req.step === 'object' && req.step !== null && !Array.isArray(req.step)) {
+    const graphics = (Array.isArray(req.graphics) ? req.graphics : []).filter((g): g is Record<string, unknown> => typeof g === 'object' && g !== null && !Array.isArray(g));
+    const lookup = (ref: string) => {
+      const bare = ref.trim().replace(/^@/, '').toLowerCase();
+      const hit = graphics.find((g) => String(g.ref ?? '').replace(/^@/, '').toLowerCase() === bare || String(g.id ?? '') === ref.trim() || String(g.name ?? '').toLowerCase() === bare);
+      if (hit === undefined) return null;
+      let d = hit.drawing;
+      if (typeof d === 'string') { try { d = JSON.parse(d) as unknown; } catch { d = null; } }
+      return typeof d === 'object' && d !== null && !Array.isArray(d) ? { id: String(hit.ref ?? hit.name ?? ref), drawing: d as Record<string, unknown> } : null;
+    };
+    value = stepDrawing((req.step as Record<string, unknown>).drawing, lookup, entity);
+    words = entity === null ? null : entryWords(entity);
+  }
+  const maxBoxes = typeof req.maxBoxes === 'number' && Number.isFinite(req.maxBoxes) ? Math.max(0, Math.min(2000, Math.round(req.maxBoxes))) : 300;
+  return JSON.stringify(layoutDrawing(value, { ...(devices === undefined || devices.length === 0 ? {} : { devices }), vars, slideWords: words, maxBoxes }));
+}
+
+(globalThis as { recreatioDrawingCheck?: typeof recreatioDrawingCheck }).recreatioDrawingCheck = recreatioDrawingCheck;

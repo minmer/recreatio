@@ -1,1 +1,0 @@
-import{_}from"./preload-helper-BxaVoaJg.js";import{setLangLoader as t}from"./i18n-iugVyZbH.js";import"./vendor-Za3KE53c.js";const r={en:()=>_(()=>import("./bundle-en-Bol2KlSY.js"),[]),de:()=>_(()=>import("./bundle-de-9SWfZSsL.js"),[]),pl:()=>_(()=>import("./bundle-pl-9odnQkgk.js"),[])};t(async o=>(await r[o]()).default);

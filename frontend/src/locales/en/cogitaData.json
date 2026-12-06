@@ -201,6 +201,7 @@
     },
     "flowUseUnknown": "unknown \"use\" of the path: \"{value}\" — allowed: self, lesson (or nothing: both)",
     "transitionUnknown": "unknown \"transition\" \"{value}\" ({step}) — allowed: fade, slide, zoom, none",
+    "drawingAtUnknown": "unknown \"drawingAt\" \"{value}\" ({step}) — allowed: above, below (without it: below)",
     "implied": {
       "notObject": "Implied knowledge: \"settings.implied\" is not an object — ignored.",
       "unknownKey": "Implied knowledge: unknown key \"{key}\" in \"settings.implied\" — skipped (known: on, weight, decay, threshold, spotCheck, placement).",
@@ -822,7 +823,8 @@
     "notSolved": "{name}: the solution (\"solution\") does not reach the goal — computed to the end with these values the goal is not met; after a wrong answer the learner would see a wrong solution.",
     "goalReached": "the drawing’s goal reached",
     "more": "… ({count} more)",
-    "emptyDrawing": "the drawing is empty or not valid JSON with \"elements\" — the card will not be made"
+    "emptyDrawing": "the drawing is empty or not valid JSON with \"elements\" — the card will not be made",
+    "slideDrawing": "Slide „{step}” of the flow „{flow}”: {problem}"
   },
   "json": {
     "courseSummary": "Course as JSON — export and import",

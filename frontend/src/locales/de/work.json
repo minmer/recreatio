@@ -148,6 +148,100 @@
       "message": "{node} führt „{entity}” in ¶ {para} ein, was sein Plan nicht vorsieht.",
       "why": "Text und Plan sind auseinandergegangen; der Plan des Ganzen sagt nicht mehr, wo dieser Begriff hereinkommt.",
       "fix": "In den Plan dieses Teils aufnehmen oder dort einführen, wo der Plan es sagt."
+    },
+    "refTo": {
+      "source": "Quelle",
+      "part": "Teil des Werks",
+      "entry": "Eintrag des Wissens"
+    },
+    "forbidWhat": {
+      "quote": "ein Zitat in Anführungszeichen",
+      "cite": "ein Zitat der Bibliothek [@…]"
+    },
+    "passageSourceMissing": {
+      "message": "In {node} nennt der Abschnitt „{passage}” ({kind}) keine Quelle.",
+      "why": "Ein Abschnitt dieser Art berichtet, was eine Quelle sagt; ohne die Quelle kann der Leser es nicht prüfen, und Sie auch nicht.",
+      "fix": "Die Quelle mit Stelle angeben (ein Werk oder Zitat der Bibliothek) oder dem Abschnitt eine andere Art geben."
+    },
+    "passageRefMissing": {
+      "message": "In {node} braucht der Abschnitt „{passage}” ({kind}) einen Verweis auf {to}, hat aber keinen.",
+      "why": "Die Art des Abschnitts sagt, worauf er sich stützt; ohne den Verweis ist das nur behauptet.",
+      "fix": "Den Verweis ergänzen oder dem Abschnitt eine andere Art geben."
+    },
+    "passagePlaceMissing": {
+      "message": "In {node} zitiert der Abschnitt „{passage}” „{source}” ohne Stelle.",
+      "why": "Abschnitte dieser Art nennen die genaue Stelle (Seite, Nummer, Vers), damit man die Aussage findet und prüft.",
+      "fix": "Die Stelle ergänzen (z. B. „S. 12”, „Nr. 21”, „Joh 3,16”)."
+    },
+    "sourceNoFullText": {
+      "message": "In {node} zitiert der Abschnitt „{passage}” „{source}”, dessen voller Text nicht in der Bibliothek ist.",
+      "why": "Abschnitte dieser Art werden nebeneinander mit dem vollen Text verglichen; ohne ihn kann niemand vergleichen.",
+      "fix": "Den Text in der Bibliothek mit dem Import „Werk mit Text” hinzufügen und den Abschnitt damit vergleichen."
+    },
+    "passageSourceUnresolved": {
+      "message": "In {node} verweist der Abschnitt „{passage}” auf {to} „{target}”, die sich nicht finden lässt.",
+      "why": "Ein Verweis, der nirgends hinführt, stützt nichts; der Leser kann ihm nicht folgen.",
+      "fix": "Den Verweis berichtigen (Kennung oder @Schlüssel) oder den fehlenden Eintrag anlegen."
+    },
+    "placeNotFound": {
+      "message": "In {node} steht die Stelle „{place}” von „{source}” nicht in dessen vollem Text.",
+      "why": "Der volle Text in der Bibliothek enthält diese Stelle nicht — vielleicht ein Tippfehler, eine andere Ausgabe oder ein noch nicht eingelesener Teil.",
+      "fix": "Die Stelle berichtigen oder den fehlenden Teil des Textes einlesen."
+    },
+    "sourceOutOfScope": {
+      "message": "In {node} zitiert der Abschnitt „{passage}” „{source}”, das das Werk nicht als Quelle nennt.",
+      "why": "Das Werk nennt seine Quellen (das Ganze, dieser Teil oder die Teile darüber); ein Abschnitt ausserhalb davon ist ein Versehen oder eine Quelle, die auf die Liste gehört.",
+      "fix": "Die Quelle bei den Quellen des Knotens oder des Ganzen ergänzen oder eine der genannten zitieren."
+    },
+    "partNotEarlier": {
+      "message": "In {node} ruft der Abschnitt „{passage}” „{part}” in Erinnerung, das nicht vorher kommt.",
+      "why": "Ein Abschnitt dieser Art erinnert an das, was der Leser schon kennt; ein Teil, der später (oder nicht auf diesem Weg) kommt, ist noch nicht bekannt.",
+      "fix": "Auf einen früheren Teil verweisen oder den Abschnitt hinter den Teil stellen, an den er erinnert."
+    },
+    "entryNotIntroduced": {
+      "message": "In {node} stützt sich der Abschnitt „{passage}” auf „{entity}”, das vorher nicht eingeführt ist.",
+      "why": "Abschnitte dieser Art bauen auf schon Eingeführtem auf; der Leser kennt es noch nicht.",
+      "fix": "Den Eintrag früher einführen oder den Abschnitt hinter seine Einführung stellen."
+    },
+    "passageForbidden": {
+      "message": "In {node} enthält der Abschnitt „{passage}” ({kind}) {what}.",
+      "why": "Diese Art ist das eigene Wort des Autors; ein Zitat gehört in einen Abschnitt einer Art, die eine Quelle wiedergibt.",
+      "fix": "Das Zitat als eigenen Abschnitt einer Quellen-Art abtrennen oder es mit eigenen Worten sagen."
+    },
+    "passageNotDelivered": {
+      "message": "{node} soll laut Plan „{passage}” ({kind}) liefern, sein Text tut es nicht.",
+      "why": "Der Plan verspricht diesen Abschnitt mit seiner Quelle; der geschriebene Text lässt ihn aus oder markiert ihn nicht.",
+      "fix": "In den Text schreiben und den Abschnitt mit derselben Art und Quelle markieren oder den Plan ändern."
+    },
+    "passageDetached": {
+      "message": "In {node} steht der Abschnitt „{passage}” nicht mehr im Text.",
+      "why": "Sein Wortlaut wurde geändert oder entfernt; Verweise und Urteile bleiben, hängen aber in der Luft.",
+      "fix": "Ihn auf den neuen Wortlaut neu verankern oder löschen."
+    },
+    "passageMaxRefs": {
+      "message": "In {node} hat der Abschnitt „{passage}” ({kind}) {count} Verweise, vorgesehen sind höchstens {max}.",
+      "why": "Die Art hält einen Abschnitt gesammelt; viele Verweise heissen meist mehrere Aussagen in einer.",
+      "fix": "Den Abschnitt teilen oder nur die Verweise behalten, die ihn tragen."
+    },
+    "claimUnsupported": {
+      "message": "In {node} ist die Aussage „{passage}” als von ihrer Quelle nicht gestützt markiert.",
+      "why": "Sie haben sie mit der Quelle verglichen, und dort steht das nicht; so behauptet der Text mehr, als er zeigen kann.",
+      "fix": "Die Aussage berichtigen, die stützende Stelle finden oder sie als eigene Deutung markieren."
+    },
+    "claimContradicts": {
+      "message": "In {node} widerspricht die Aussage „{passage}” ihrer Quelle.",
+      "why": "Sie haben sie mit der Quelle verglichen, und dort steht das Gegenteil.",
+      "fix": "Die Aussage nach der Quelle berichtigen oder den Unterschied im Text erklären."
+    },
+    "claimStale": {
+      "message": "In {node} wurde die Aussage „{passage}” nach Ihrem Urteil ({verdict}) geändert.",
+      "why": "Das Urteil gilt für den Wortlaut und die Verweise, über die es gefällt wurde; die sind jetzt anders.",
+      "fix": "Noch einmal mit der Quelle vergleichen und neu urteilen."
+    },
+    "claimProposal": {
+      "message": "In {node} schlägt die KI für „{passage}” vor: {proposal}.",
+      "why": "Eine KI darf nur vorschlagen; das Urteil fällen Sie.",
+      "fix": "Den Abschnitt nebeneinander mit der Quelle vergleichen und den Vorschlag bestätigen oder verwerfen."
     }
   }
 }

@@ -194,7 +194,10 @@
       "removeKind": "Do usunięcia: „{token}” — import usuwa tylko węzły struktury, reguły i szablony jednostek; pominięte.",
       "removeHasChildren": "„{title}” nie zostanie usunięte: części pod nim zostają (usuń je w tym samym imporcie albo przenieś).",
       "accepted": "„{title}” jest zaakceptowane — import może tam tylko dopisać uwagi i tekst; bez zmian zostały: {fields}. Otwórz je ponownie w Skryptorium, jeśli ma się zmienić.",
-      "removeAccepted": "„{title}” jest zaakceptowane i nie zostanie usunięte. Najpierw otwórz je ponownie w Skryptorium, jeśli ma zniknąć."
+      "removeAccepted": "„{title}” jest zaakceptowane i nie zostanie usunięte. Najpierw otwórz je ponownie w Skryptorium, jeśli ma zniknąć.",
+      "passageVerdict": "„{title}”: oceny fragmentów wydaje tylko autor w aplikacji — import zostawił je bez zmian (AI może przysłać „proposal”).",
+      "passageKeepVerdict": "„{title}”: fragment „{passage}” ma twoją ocenę i nie zostanie usunięty.",
+      "passageDetached": "„{title}”: fragmentu „{passage}” nie ma w tekście węzła — zostanie pokazany jako odłączony."
     },
     "example": {
       "name": "Kazania maryjne",

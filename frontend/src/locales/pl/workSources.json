@@ -1,0 +1,231 @@
+{
+  "state": {
+    "open": "otwarte",
+    "stale": "zmienione od sprawdzenia",
+    "confirmed": "potwierdzone",
+    "unsupported": "bez oparcia",
+    "contradicts": "sprzeczne",
+    "check": "do sprawdzenia"
+  },
+  "count": {
+    "claims": "Twierdzenia",
+    "withSource": "Ze źródłem",
+    "confirmed": "Potwierdzone",
+    "unsupported": "Bez oparcia",
+    "contradicts": "Sprzeczne",
+    "check": "Do sprawdzenia",
+    "open": "Otwarte",
+    "stale": "Zmienione",
+    "proposals": "Propozycje AI",
+    "detached": "Oderwane"
+  },
+  "refTo": {
+    "source": "Źródło",
+    "part": "Część dzieła",
+    "entry": "Wpis wiedzy"
+  },
+  "kind": {
+    "none": "bez rodzaju",
+    "keyPlaceholder": "klucz rodzaju",
+    "needsSource": "wymaga źródła",
+    "needsPlace": "z miejscem w źródle",
+    "needsFullText": "źródło z pełnym tekstem w Bibliotece",
+    "needsPart": "wymaga części dzieła",
+    "partEarlier": "część musi stać wcześniej",
+    "needsEntry": "wymaga wpisu wiedzy",
+    "entryEarlier": "wpis musi być wcześniej wprowadzony",
+    "maxRefs": {
+      "one": "najwyżej {count} odwołanie",
+      "few": "najwyżej {count} odwołania",
+      "many": "najwyżej {count} odwołań",
+      "other": "najwyżej {count} odwołania"
+    },
+    "forbidQuote": "bez cudzysłowów",
+    "forbidCite": "bez cytowań [@…]"
+  },
+  "kinds": {
+    "lead": "Z jakich rodzajów wypowiedzi składa się tekst tego dzieła — ze źródła, przypomnienie wcześniejszego, własna interpretacja, cytat, przykład … Każdy rodzaj ma kolor i znak na marginesie do czytania oraz zasady odwołań, według których działa kontrola.",
+    "none": "Jeszcze nie ma rodzajów — zwykle przynosi je szablon dzieła; własne dodaj tutaj.",
+    "newKind": "nowy rodzaj",
+    "autoColor": "automatycznie",
+    "forbid": {
+      "quote": "Bez cudzysłowów",
+      "cite": "Bez cytowań [@…]"
+    },
+    "up": "W górę",
+    "down": "W dół",
+    "add": "Dodaj rodzaj",
+    "noDefault": "żaden (nieoznaczony tekst nie ma rodzaju)",
+    "exampleBefore": "Zdanie tekstu i",
+    "exampleMarked": "ten fragment rodzaju",
+    "exampleAfter": "tak oznaczony, jak widać go przy czytaniu."
+  },
+  "panel": {
+    "newTitle": "Oznacz fragment",
+    "editTitle": "Fragment",
+    "plan": "W planie (co tekst ma dostarczyć)",
+    "noKinds": "To dzieło nie ma jeszcze rodzajów fragmentów.",
+    "toSettings": "Ustawienia",
+    "at": "Jego słowa w tekście",
+    "atHint": "Dokładne brzmienie; długi fragment jako „początek … koniec”.",
+    "saysPlan": "Co powie",
+    "noRefs": "Brak odwołań.",
+    "unresolved": "„{target}” — nie znaleziono",
+    "place": "Miejsce (s. 12, nr 21, J 3,16)",
+    "partPlace": "Fragment w niej (opcjonalnie)",
+    "add": {
+      "source": "+ Źródło",
+      "part": "+ Część",
+      "entry": "+ Wpis"
+    },
+    "pickPart": "Wybierz część …",
+    "verdict": "Twoja ocena",
+    "verdictAt": "Sprawdzone {at}",
+    "removeAsk": "Usunąć ten fragment wraz z odwołaniami i oceną?",
+    "saveFailed": "Nie udało się zapisać fragmentu."
+  },
+  "proposal": {
+    "by": "AI proponuje:",
+    "accept": "Przyjmij",
+    "reject": "Odrzuć"
+  },
+  "read": {
+    "marks": "Oznaczenia fragmentów",
+    "filter": "Pokaż",
+    "filterAll": "wszystkie fragmenty",
+    "filterKind": "tylko: {kind}",
+    "hideOthers": "ukryj resztę",
+    "check": "Sprawdź źródła",
+    "readOn": "przeczytane {at}",
+    "markRead": "Oznacz jako przeczytane",
+    "unmarkRead": "Przeczytane — cofnij",
+    "changedSince": "Zmienione od czytania {at}",
+    "saveFailed": "Nie udało się zapisać.",
+    "markPassage": "Oznacz fragment",
+    "noSays": "(jeszcze nic nie mówi)",
+    "planned": {
+      "one": "{count} zaplanowany fragment:",
+      "few": "{count} zaplanowane fragmenty:",
+      "many": "{count} zaplanowanych fragmentów:",
+      "other": "{count} zaplanowanego fragmentu:"
+    },
+    "detached": {
+      "one": "{count} oderwany fragment (jego słów nie ma już w tekście):",
+      "few": "{count} oderwane fragmenty (ich słów nie ma już w tekście):",
+      "many": "{count} oderwanych fragmentów (ich słów nie ma już w tekście):",
+      "other": "{count} oderwanego fragmentu (ich słów nie ma już w tekście):"
+    }
+  },
+  "side": {
+    "label": "Fragment i jego odwołania",
+    "prev": "◀ Poprzedni",
+    "next": "Następny ▶",
+    "prevKey": "Poprzedni fragment (k)",
+    "nextKey": "Następny fragment (j)",
+    "count": {
+      "one": "{count} fragment",
+      "few": "{count} fragmenty",
+      "many": "{count} fragmentów",
+      "other": "{count} fragmentu"
+    },
+    "follow": "Podążaj za czytaniem",
+    "empty": "Przewijaj tekst — tutaj pojawią się fragmenty akapitu, który czytasz.",
+    "nonePara": "Akapit {para} nie ma oznaczonego fragmentu.",
+    "selectHint": "Zaznacz słowa w tekście, aby oznaczyć fragment.",
+    "where": "{number} ¶{para}",
+    "detached": "Jego słów nie ma już w tekście — zakotwicz go na nowo albo usuń.",
+    "moved": "Znaleziony tylko w przybliżeniu (zmienione odstępy lub znaki).",
+    "followTerm": "Pokaż wpis"
+  },
+  "term": {
+    "title": "Pojęcie",
+    "notKnowledge": "To nie jest wpis wiedzy tego dzieła.",
+    "introduced": "Wprowadzone:",
+    "notIntroduced": "Na tej ścieżce niewprowadzone.",
+    "defined": "Zdefiniowane:",
+    "uses": {
+      "one": "później użyte {count} raz",
+      "few": "później użyte {count} razy",
+      "many": "później użyte {count} razy",
+      "other": "później użyte {count} raza"
+    }
+  },
+  "pane": {
+    "unresolved": "Tego źródła nie ma w Bibliotece (albo nie da się go tu odczytać).",
+    "addWork": "Dodaj je w Bibliotece",
+    "quoteAt": "Cytat, {place}",
+    "quoteNoPlace": "Cytat bez miejsca.",
+    "notSource": "Ten wpis nie jest źródłem Biblioteki.",
+    "noFullText": "Pełnego tekstu tego dzieła nie ma w Bibliotece — miejsca nie da się pokazać.",
+    "addText": "Dodaj pełny tekst",
+    "ambiguous": "Miejsce jest w tekście niejednoznaczne: {why}",
+    "noPlace": "Bez miejsca — cytowane jest całe dzieło.",
+    "placeNotFound": "Miejsca nie ma w pełnym tekście: {why}",
+    "otherEdition": "Pokazane w innym wydaniu: {title}",
+    "reader": "Otwórz w czytniku",
+    "opening": "Otwieranie tekstu …",
+    "failed": "Tej części tekstu nie da się teraz otworzyć.",
+    "notInPart": "Tego miejsca nie widać w tej części tekstu.",
+    "more": {
+      "one": "… i jeszcze {count} blok w czytniku.",
+      "few": "… i jeszcze {count} bloki w czytniku.",
+      "many": "… i jeszcze {count} bloków w czytniku.",
+      "other": "… i jeszcze {count} bloku w czytniku."
+    }
+  },
+  "overview": {
+    "title": "Źródła dzieła",
+    "lead": "Każde twierdzenie tekstu z jego źródłem i Twoją oceną, na każdym poziomie i w każdej jednostce. Kliknij jednostkę, aby sprawdzić ją obok jej źródeł.",
+    "back": "Przegląd",
+    "read": "Czytaj",
+    "noKinds": "To dzieło nie ma jeszcze rodzajów fragmentów — najpierw je ustaw.",
+    "level": "Poziom",
+    "levelN": "Poziom {n}",
+    "unit": "Jednostka",
+    "bar": "Postęp",
+    "barLabel": "{confirmed} z {claims} potwierdzonych",
+    "none": "Jeszcze nie ma oznaczonych twierdzeń.",
+    "total": {
+      "one": "{count} twierdzenie, {sourced} ze źródłem, {confirmed} potwierdzonych.",
+      "few": "{count} twierdzenia, {sourced} ze źródłem, {confirmed} potwierdzonych.",
+      "many": "{count} twierdzeń, {sourced} ze źródłem, {confirmed} potwierdzonych.",
+      "other": "{count} twierdzenia, {sourced} ze źródłem, {confirmed} potwierdzonych."
+    },
+    "showAll": "Pokaż wszystkie jednostki",
+    "planned": {
+      "one": "{count} zaplanowany",
+      "few": "{count} zaplanowane",
+      "many": "{count} zaplanowanych",
+      "other": "{count} zaplanowanego"
+    }
+  },
+  "unit": {
+    "counts": {
+      "one": "{count} twierdzenie, {open} do zrobienia",
+      "few": "{count} twierdzenia, {open} do zrobienia",
+      "many": "{count} twierdzeń, {open} do zrobienia",
+      "other": "{count} twierdzenia, {open} do zrobienia"
+    },
+    "nextOpen": "Następne otwarte twierdzenie",
+    "nextUnit": "Następna jednostka z otwartymi twierdzeniami: {number} {title}",
+    "none": "W tej jednostce nie ma jeszcze fragmentów.",
+    "markInRead": "Oznacz je podczas czytania",
+    "planned": "zaplanowany",
+    "delivered": "tekst go dostarcza",
+    "notDelivered": "tekst go nie dostarcza",
+    "noSource": "Bez źródła.",
+    "sourceMissing": "To twierdzenie wymaga źródła, a żadnego nie podano."
+  },
+  "missing": {
+    "title": "Brakujące źródła",
+    "unresolvedLead": "Cytowane, ale nie ma ich w Bibliotece:",
+    "noTextLead": "W Bibliotece, ale bez pełnego tekstu (twierdzeń nie da się czytać obok źródła):",
+    "uses": {
+      "one": "{count} odwołanie",
+      "few": "{count} odwołania",
+      "many": "{count} odwołań",
+      "other": "{count} odwołania"
+    },
+    "needed": "jego rodzaj wymaga pełnego tekstu"
+  }
+}

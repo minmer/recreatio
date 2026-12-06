@@ -357,6 +357,7 @@
     "task2": "      values with \"random\" are drawn (variables and properties of things; a property may be an expression of them: \"m\": \"=a\", \"pos\": \"=3 - d\") until every \"require\" condition is true, the task is not solved at the start (no \"goal\" rule holds) and the \"solve\" solution can be set by hand (within the limits, on something that may be changed);",
     "task3": "      comparable difficulty comes from the conditions alone: the same steps, numbers from the same range, the result on the slider grid (onstep), far enough from the start. When nothing fits, the task from the \"value\" values stays. \"new\" — a “New task” button (false — none); in Cogita every attempt draws the same way and remembers the numbers, and \"solve\" is the solution of the question unless the question gives its own.",
     "panel": "  \"panel\" — \"below\" (controls below the drawing, usual) or \"side\" (beside it, when the drawing is wide; on a phone always below)",
+    "layout": "HOW IT IS SHOWN (2026-12-06; details and tested examples: guide-visuals §9b): on a slide the drawing is about 290–410 px wide on every device (design for ~330 px: \"size\": [340, 240–260], 1 unit ≈ 0.93 px on a phone); a phone in portrait shows it under the text (\"drawingAt\": \"above\" on the step puts it above), a wide slide beside the text, a phone in landscape with the controls beside it; it is scaled down as a whole when it would not fit above the bar \"Wstecz / Dalej\" (never below 140 px); readable text ≥ 11 px (size ≥ 12 units at width 340); a text's x, y is the middle of its line at its anchor (default \"middle\"); axis numbers and titles of a frame stand OUTSIDE the plot (x title under the numbers at the right, y title above the plot) on a halo over the curves — leave ≥ 40 units left, 34 above, 46 below, 16 right of a frame; one slider per row on a slide (slider 66 px, button 44 px high); \"time\" and the simulation pause while less than 20 % of the drawing is visible. Check it without a browser: MCP check_drawing (geometry at the start values and at both ends of every slider, overlaps and everything outside the drawing).",
     "elements": "In the elements of the drawing:",
     "anyNumber": "  every number (x, y, w, h, r, x2, y2, rotate, scale, opacity, width, size) and colour (fill, stroke) may be an expression: \"x\": \"=x0 + v*t\", \"fill\": \"=trafione ? 'ok' : 'accent'\"",
     "text": "  \"text\": \"Angle: {fmt(kat, 0)}°\" — text with values in {…} (or \"=expression\")",
@@ -461,5 +462,29 @@
     "saveFailed": "Could not save — the browser does not allow it.",
     "noSaved": "There is no saved layout.",
     "loaded": "Saved layout loaded."
+  },
+  "layout": {
+    "noDrawing": "This is not a drawing: JSON with \"elements\" is needed.",
+    "atStart": "at the start values",
+    "atValues": "at {values}",
+    "drawingName": "the drawing",
+    "titleName": "the axis title „{text}”",
+    "tickName": "the axis number „{text}”",
+    "textOverlap": "The texts {a} and {b} overlap ({at}) — move one of them or make it smaller.",
+    "textAxisTitle": "The text {a} lies on {b} ({at}) — axis titles stand outside the plot area (x below the numbers, y above the plot); keep that room free.",
+    "outsideDrawing": "{a} goes {by} units beyond the edge of the drawing ({at}) — a slide cuts it off; make \"size\" bigger or move it in.",
+    "outsideFrame": "{a} goes {by} units beyond the plot area of {frame} ({at}) — it is drawn over the axis numbers; add \"clip\": true or widen \"view\".",
+    "cutByFrame": "{a} goes {by} units beyond the plot area of {frame} ({at}) — the frame clips it (\"clip\": true), so it is cut off.",
+    "tooManyControls": "On a phone (390×844) the controls ({count}, {panel} px high) leave {free} px for the drawing above the bar „Dalej”: the player shrinks it to {pct} % ({drawing} px high, its texts with it) — use fewer controls, a lower drawing, or split the slide.",
+    "smallText": "{a} is {px} px on a {device} — smaller than {min} px and hard to read; give it size {size} or more (or make \"size\" of the drawing smaller).",
+    "longText": "The slide has {words} words of text next to a drawing with controls — more than {max}: on a phone the controls stand far below the text; shorten the text or move the drawing to its own slide.",
+    "unknownVar": "The value „{name}” is not a variable of the drawing (\"vars\") — ignored.",
+    "worldSkipped": "The things of a world (\"world\") are not laid out by this check.",
+    "more": "{name}: {count} more layout problems (the MCP tool check_drawing lists all).",
+    "device": {
+      "phone": "phone",
+      "phoneLandscape": "phone held sideways",
+      "desktop": "desktop"
+    }
   }
 }

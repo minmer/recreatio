@@ -416,7 +416,8 @@
       "none": "Lies ihn und entscheide: annehmen, überarbeiten lassen oder streichen. Notizen gehen an die KI.",
       "accepted": "Angenommen — die KI lässt ihn, wie er ist.",
       "revise": "Zu überarbeiten — die KI folgt deinen Notizen.",
-      "remove": "Zu streichen — die KI schreibt ihn nicht."
+      "remove": "Zu streichen — die KI schreibt ihn nicht.",
+      "again": "Nicht zufrieden — die KI nimmt es nach deinen Notizen noch einmal durch."
     },
     "saveFailed": "Die Durchsicht konnte nicht gespeichert werden.",
     "removeAsk": "Diese Notiz (und die Antworten darauf) löschen?",
@@ -473,7 +474,8 @@
     "discussion": "in Besprechung",
     "accepted": "angenommen",
     "changed": "seit der Annahme geändert",
-    "remove": "zu streichen"
+    "remove": "zu streichen",
+    "again": "nicht zufrieden"
   },
   "levels": {
     "emptyTitle": "Mit einer Gestalt beginnen",
@@ -550,7 +552,8 @@
     "verdict": {
       "accepted": "Annehmen",
       "revise": "Überarbeiten",
-      "remove": "Streichen"
+      "remove": "Streichen",
+      "again": "Nicht zufrieden"
     },
     "comment": "Kommentar für die KI",
     "lower": {
@@ -561,7 +564,13 @@
     "edit": "Bearbeiten",
     "importTitle": "Diese Ebene als JSON — Export und Import",
     "importLead": "Der Export gibt genau, was für diese Ebene gespeichert ist, in der Gestalt, in der die KI schreibt. Importiere hier das JSON der KI für diese Ebene; danach zeigt diese Ansicht, was sich geändert hat.",
-    "importButton": "Diese Ebene importieren"
+    "importButton": "Diese Ebene importieren",
+    "verdictAgainHint": "Fertig, aber noch nicht zufriedenstellend — braucht einen weiteren Durchgang.",
+    "wholeMarks": {
+      "one": "Kernwortschatz ({count})",
+      "other": "Kernwortschatz ({count})"
+    },
+    "wholeMarksNone": "Der Kernwortschatz des Ganzen ist noch nicht benannt: die zentralen Begriffe, Personen und Orte als Einträge der Wissensbasis."
   },
   "read": {
     "whole": "Das ganze Werk",

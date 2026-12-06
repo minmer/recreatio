@@ -724,6 +724,26 @@
       "wordForms": {
         "label": "Decyzje o słowach",
         "says": "Słowa tekstu, które autor połączył z pojęciem albo odrzucił — aplikacja tylko proponuje, decyduje autor"
+      },
+      "passageKinds": {
+        "label": "Rodzaje fragmentów",
+        "says": "Rodzaje wypowiedzi, których używa to dzieło, z odwołaniami i regułami — ustala dzieło, nic nie jest z góry"
+      },
+      "defaultKind": {
+        "label": "Rodzaj tekstu nieoznaczonego",
+        "says": "Klucz rodzaju, jako który liczy się tekst bez oznaczonego fragmentu (puste: żaden)"
+      },
+      "sources": {
+        "label": "Źródła całości",
+        "says": "Źródła, na których opiera się całe dzieło, z miejscami"
+      },
+      "workTemplate": {
+        "label": "Zaczęte z",
+        "says": "Szablon, od którego zaczęło się dzieło"
+      },
+      "marks": {
+        "label": "Podstawowe słownictwo",
+        "says": "Główne pojęcia, osoby i miejsca całego dzieła jako wpisy jego wiedzy (entry, role, how)"
       }
     }
   },
@@ -1080,6 +1100,18 @@
       "acceptedSig": {
         "label": "Kształt przy akceptacji",
         "says": "Ustawia aplikacja, gdy autor akceptuje węzeł; gdy potem zmieni się opis, węzeł liczy się jako zmieniony"
+      },
+      "passages": {
+        "label": "Fragmenty",
+        "says": "Fragmenty planu i tekstu: rodzaj, słowa, odwołania, oceny"
+      },
+      "readAt": {
+        "label": "Przeczytane",
+        "says": "Kiedy autor oznaczył tekst jako przeczytany (ustawia aplikacja)"
+      },
+      "readSig": {
+        "label": "Przeczytana wersja",
+        "says": "Wersja tekstu, która została przeczytana (ustawia aplikacja)"
       }
     }
   },
@@ -1180,7 +1212,8 @@
   "reviewStates": {
     "accepted": "zaakceptowane",
     "revise": "do poprawy",
-    "remove": "do usunięcia"
+    "remove": "do usunięcia",
+    "again": "niezadowalające — potrzebny jeszcze jeden przebieg"
   },
   "noteAuthors": {
     "author": "autor",
@@ -1322,6 +1355,189 @@
     "join": {
       "label": "Połączone",
       "says": "\"yes\": forma wpisu, liczy się; \"no\": inne słowo, więcej nie pytamy"
+    }
+  },
+  "refNeeds": {
+    "required": "wymagane",
+    "optional": "możliwe",
+    "none": "nie dotyczy"
+  },
+  "refTos": {
+    "source": "źródło",
+    "part": "część dzieła",
+    "entry": "wpis wiedzy"
+  },
+  "verdicts": {
+    "confirmed": "potwierdzone",
+    "unsupported": "bez oparcia",
+    "contradicts": "sprzeczne ze źródłem",
+    "check": "do sprawdzenia"
+  },
+  "passageColors": {
+    "blue": "niebieski",
+    "green": "zielony",
+    "amber": "bursztynowy",
+    "violet": "fioletowy",
+    "red": "czerwony",
+    "teal": "morski",
+    "gray": "szary",
+    "rose": "różowy"
+  },
+  "passageKindItem": {
+    "key": {
+      "label": "Klucz",
+      "says": "Krótka nazwa w JSON (litery, cyfry, -), np. \"zrodlo\", \"przypomnienie\", \"interpretacja\""
+    },
+    "name": {
+      "label": "Nazwa",
+      "says": "Jak rodzaj nazywa się w aplikacji"
+    },
+    "says": {
+      "label": "Czym jest",
+      "says": "Jedno zdanie: co robi fragment tego rodzaju"
+    },
+    "color": {
+      "label": "Kolor",
+      "says": "Kolor w widoku czytania: blue, green, amber, violet, red, teal, gray, rose"
+    },
+    "mark": {
+      "label": "Znak na marginesie",
+      "says": "Do trzech znaków na marginesie"
+    },
+    "draft": {
+      "label": "W wydruku roboczym",
+      "says": "\"yes\": wydruk roboczy pokazuje rodzaj na marginesie (wydruk końcowy nigdy)"
+    },
+    "source": {
+      "label": "Źródło",
+      "says": "Czy fragment tego rodzaju wskazuje źródło z Biblioteki: required, optional, none"
+    },
+    "sourcePlace": {
+      "label": "Źródło z miejscem",
+      "says": "\"yes\": odwołanie podaje dokładne miejsce (strona, numer, miejsce w Biblii, rubryka)"
+    },
+    "sourceFullText": {
+      "label": "Źródło z pełnym tekstem",
+      "says": "\"yes\": źródło musi mieć pełny tekst w Bibliotece, żeby dało się porównać"
+    },
+    "part": {
+      "label": "Część dzieła",
+      "says": "Czy wskazuje inną część dzieła: required, optional, none"
+    },
+    "partEarlier": {
+      "label": "Część wcześniej",
+      "says": "\"yes\": wskazana część musi stać wcześniej w kolejności czytania"
+    },
+    "entry": {
+      "label": "Wpis wiedzy",
+      "says": "Czy wskazuje wpis wiedzy dzieła: required, optional, none"
+    },
+    "entryEarlier": {
+      "label": "Wpis wprowadzony wcześniej",
+      "says": "\"yes\": wpis musi być wprowadzony przed tym fragmentem"
+    },
+    "maxRefs": {
+      "label": "Najwyżej odwołań",
+      "says": "Najwyżej tyle odwołań (puste: dowolnie)"
+    },
+    "forbid": {
+      "label": "Nie może zawierać",
+      "says": "\"quote\" (cudzysłów) i/lub \"cite\" (cytowanie [@…]) — np. dla własnej interpretacji"
+    }
+  },
+  "passageRefItem": {
+    "to": {
+      "label": "Wskazuje",
+      "says": "\"source\" (dzieło lub cytat z Biblioteki), \"part\" (węzeł dzieła), \"entry\" (wpis wiedzy)"
+    },
+    "target": {
+      "label": "Cel",
+      "says": "Id albo @klucz dzieła, cytatu, węzła lub wpisu"
+    },
+    "place": {
+      "label": "Miejsce",
+      "says": "Źródło: dokładne miejsce („s. 12”, „n. 21”, „J 3,16”); część: opcjonalnie id fragmentu tam"
+    },
+    "note": {
+      "label": "Uwaga",
+      "says": "Krótka uwaga do odwołania"
+    }
+  },
+  "passageItem": {
+    "id": {
+      "label": "Id",
+      "says": "Stałe id fragmentu (gdy go brak, powstaje nowe)"
+    },
+    "kind": {
+      "label": "Rodzaj",
+      "says": "Klucz rodzaju fragmentu (z rodzajów dzieła)"
+    },
+    "at": {
+      "label": "Słowa",
+      "says": "Dokładne słowa fragmentu w tekście (zdanie, kawałek albo cały akapit; długi: „początek … koniec”); puste dla zaplanowanego"
+    },
+    "plan": {
+      "label": "Zaplanowany",
+      "says": "\"yes\": fragment planu — to, co tekst ma dostarczyć"
+    },
+    "says": {
+      "label": "Twierdzenie",
+      "says": "Co fragment twierdzi (w planie: co będzie twierdził)"
+    },
+    "refs": {
+      "label": "Odwołania",
+      "says": "Źródła, części i wpisy, które wskazuje, z miejscem"
+    },
+    "needsSource": {
+      "label": "Potrzebuje źródła",
+      "says": "\"yes\": to twierdzenie potrzebuje źródła, nawet jeśli jego rodzaj go nie wymaga"
+    },
+    "verdict": {
+      "label": "Ocena",
+      "says": "Sprawdzenie autora ze źródłami: confirmed, unsupported, contradicts, check — nigdy z importu"
+    },
+    "verdictNote": {
+      "label": "Uwaga do oceny",
+      "says": "Dlaczego — uwaga autora do sprawdzenia"
+    },
+    "verdictAt": {
+      "label": "Sprawdzone",
+      "says": "Kiedy autor sprawdził"
+    },
+    "verdictSig": {
+      "label": "Sprawdzona wersja",
+      "says": "Słowa i odwołania w chwili sprawdzenia (ustawia aplikacja)"
+    },
+    "proposal": {
+      "label": "Propozycja AI",
+      "says": "Ocena zaproponowana przez AI — autor ją przyjmuje albo odrzuca"
+    },
+    "proposalNote": {
+      "label": "Uzasadnienie propozycji",
+      "says": "Uzasadnienie AI, z porównanym brzmieniem"
+    },
+    "proposalAt": {
+      "label": "Zaproponowane",
+      "says": "Kiedy zaproponowano"
+    }
+  },
+  "workTemplate": {
+    "label": "Szablon dzieła",
+    "plural": "Szablony dzieł",
+    "says": "Kształt początkowy dzieła: poziomy, role, rodzaje fragmentów, reguły, szablony jednostek i rodzaje jego wiedzy, jako JSON",
+    "fields": {
+      "name": {
+        "label": "Nazwa",
+        "says": "Nazwa szablonu"
+      },
+      "says": {
+        "label": "Do czego",
+        "says": "Jedno, dwa zdania: dla kogo i do czego"
+      },
+      "doc": {
+        "label": "Szablon (JSON)",
+        "says": "Szablon jako dokument recreatio/work-template"
+      }
     }
   }
 }

@@ -1,0 +1,364 @@
+{
+  "format": "recreatio/work-template",
+  "version": 1,
+  "key": "cycle",
+  "name": "Cykl",
+  "says": "Seria jednostek z jednego szablonu (kazania pięciominutowe), każda z jedną nową myślą.",
+  "lang": "pl",
+  "projectType": "series",
+  "latexClass": "booklet",
+  "levels": [
+    {
+      "name": "Jednostka",
+      "latex": "chapter"
+    }
+  ],
+  "passageKinds": [
+    {
+      "key": "scripture",
+      "name": "Pismo Święte",
+      "says": "Fragment Pisma Świętego — z miejscem (księga, rozdział, werset); sprawdzany z Biblią w Bibliotece.",
+      "color": "blue",
+      "mark": "✝",
+      "draft": "yes",
+      "source": "required",
+      "sourcePlace": "yes",
+      "sourceFullText": "yes",
+      "part": "none",
+      "entry": "optional",
+      "maxRefs": 3
+    },
+    {
+      "key": "recall",
+      "name": "Przypomnienie",
+      "says": "Przypomina, co powiedziała już wcześniejsza część tego dzieła — wskazuje tę część; nie wnosi nic nowego.",
+      "color": "green",
+      "mark": "↩",
+      "draft": "yes",
+      "source": "none",
+      "part": "required",
+      "partEarlier": "yes",
+      "entry": "optional",
+      "entryEarlier": "yes"
+    },
+    {
+      "key": "application",
+      "name": "Zastosowanie",
+      "says": "Co to znaczy dla życia słuchacza w tym tygodniu — własnymi słowami, bez przypisu.",
+      "color": "amber",
+      "mark": "→",
+      "source": "none",
+      "part": "optional",
+      "entry": "optional",
+      "forbid": "cite"
+    },
+    {
+      "key": "own",
+      "name": "Własna interpretacja",
+      "says": "Własna myśl albo interpretacja autora — bez cytatu i bez przypisu w środku; źródła cytuje się we własnych fragmentach.",
+      "color": "amber",
+      "mark": "*",
+      "source": "optional",
+      "part": "optional",
+      "entry": "optional",
+      "forbid": "quote,cite"
+    }
+  ],
+  "defaultKind": "own",
+  "rules": [
+    {
+      "rule": "Dokładnie jedna nowa myśl w kazaniu.",
+      "why": "Jedną myśl się pamięta; trzy zapomina się razem.",
+      "weight": "should",
+      "check": "oneNew"
+    },
+    {
+      "rule": "Najwyżej 750 słów (około pięć i pół minuty).",
+      "why": "Słuchacz idzie za jedną myślą przez około pięć minut; dłuższe kazanie go gubi.",
+      "weight": "should",
+      "check": "maxWords",
+      "param": "750"
+    },
+    {
+      "rule": "Podsumowanie nie wnosi nic nowego — tylko przypomina wcześniejsze jednostki.",
+      "why": "Podsumowanie, które coś wprowadza, chowa to tam, gdzie nikt tego nie szuka.",
+      "weight": "must"
+    }
+  ],
+  "unitTemplates": [
+    {
+      "name": "Kazanie pięciominutowe",
+      "description": "Wejście, Pismo, jedna myśl, przykład, zastosowanie — około 650 słów.",
+      "role": "new",
+      "targetWords": 650,
+      "targetMinutes": 5,
+      "parts": [
+        {
+          "id": "opening",
+          "title": "Wejście",
+          "kind": "thought",
+          "words": 80
+        },
+        {
+          "id": "scripture",
+          "title": "Pismo",
+          "kind": "quote",
+          "words": 120
+        },
+        {
+          "id": "thought",
+          "title": "Jedna myśl",
+          "kind": "thought",
+          "words": 250
+        },
+        {
+          "id": "example",
+          "title": "Przykład",
+          "kind": "example",
+          "words": 120
+        },
+        {
+          "id": "application",
+          "title": "Zastosowanie",
+          "kind": "application",
+          "words": 80
+        }
+      ]
+    }
+  ],
+  "knowledge": {
+    "name": "Wiedza cyklu",
+    "kinds": [
+      {
+        "ref": "@dzielo/termin",
+        "name": "Termin",
+        "label": "{termin}",
+        "fields": [
+          {
+            "key": "termin",
+            "label": "Termin",
+            "type": "line",
+            "role": "name",
+            "says": "Termin w formie podstawowej."
+          },
+          {
+            "key": "definicja",
+            "label": "Definicja",
+            "type": "markup",
+            "role": "definition",
+            "says": "Definicja obowiązująca w tym dziele — jednym, dwoma zdaniami."
+          },
+          {
+            "key": "uzycie",
+            "label": "Jak go używać",
+            "type": "text",
+            "role": "usage",
+            "says": "Jak termin wprowadzać i używać (np. „zawsze z przymiotnikiem”, „najpierw obraz, potem nazwa”)."
+          },
+          {
+            "key": "zalecana",
+            "label": "Forma zalecana",
+            "type": "line",
+            "role": "preferred",
+            "says": "Forma, którą piszemy, gdy jest kilka możliwych."
+          },
+          {
+            "key": "zakazane",
+            "label": "Zakazane synonimy i formy",
+            "type": "list",
+            "role": "forbidden",
+            "says": "Synonimy i formy, których w tym dziele nie używamy — kontrola zgłasza każde wystąpienie i podaje formę zalecaną."
+          },
+          {
+            "key": "formy",
+            "label": "Formy w tekście",
+            "type": "list",
+            "role": "forms",
+            "says": "Odmiana terminu („przymierza”, „przymierzu”) — po niej aplikacja rozpoznaje termin w treści bez linku."
+          },
+          {
+            "key": "zrodla",
+            "label": "Źródła",
+            "type": "ref",
+            "multi": true,
+            "to": [
+              "work"
+            ],
+            "locator": true,
+            "says": "Skąd pochodzi definicja: dzieło z Biblioteki i miejsce w nim (strona, numer, werset). Puste: własna definicja dzieła."
+          },
+          {
+            "key": "wymaga",
+            "label": "Wymaga",
+            "type": "ref",
+            "multi": true,
+            "to": [
+              "@dzielo/termin",
+              "@dzielo/idea"
+            ],
+            "prerequisite": "up",
+            "inverse": "Na tym budują",
+            "says": "Terminy i idee, które czytelnik musi znać WCZEŚNIEJ, żeby zrozumieć ten — kontrola zgłasza, gdy są wprowadzone później. Tylko bezpośrednie."
+          },
+          {
+            "key": "czesc",
+            "label": "Część",
+            "type": "ref",
+            "to": [
+              "@dzielo/termin"
+            ],
+            "structure": "up",
+            "says": "Szerszy termin, którego ten jest częścią."
+          },
+          {
+            "key": "przeciwienstwo",
+            "label": "Przeciwieństwo",
+            "type": "ref",
+            "to": [
+              "@dzielo/termin"
+            ],
+            "symmetric": true,
+            "says": "Termin o przeciwnym znaczeniu."
+          }
+        ]
+      },
+      {
+        "ref": "@dzielo/idea",
+        "name": "Idea",
+        "label": "{teza}",
+        "fields": [
+          {
+            "key": "teza",
+            "label": "Teza",
+            "type": "line",
+            "role": "name",
+            "says": "Idea albo teza jednym zdaniem."
+          },
+          {
+            "key": "rozwiniecie",
+            "label": "Rozwinięcie",
+            "type": "markup",
+            "role": "description",
+            "says": "Co ta idea mówi i dlaczego jest ważna dla dzieła."
+          },
+          {
+            "key": "formy",
+            "label": "Formy w tekście",
+            "type": "list",
+            "role": "forms",
+            "says": "Krótkie hasła, po których idea jest rozpoznawana w tekście."
+          },
+          {
+            "key": "zrodla",
+            "label": "Źródła",
+            "type": "ref",
+            "multi": true,
+            "to": [
+              "work"
+            ],
+            "locator": true,
+            "says": "Skąd pochodzi teza: dzieło z Biblioteki i miejsce w nim. Puste: własna teza autora."
+          },
+          {
+            "key": "wymaga",
+            "label": "Wymaga",
+            "type": "ref",
+            "multi": true,
+            "to": [
+              "@dzielo/termin",
+              "@dzielo/idea"
+            ],
+            "prerequisite": "up",
+            "inverse": "Na tym budują",
+            "says": "Co czytelnik musi znać wcześniej."
+          }
+        ]
+      },
+      {
+        "ref": "@dzielo/osoba",
+        "name": "Osoba",
+        "label": "{imie}",
+        "tells": "kim",
+        "fields": [
+          {
+            "key": "imie",
+            "label": "Imię i nazwisko",
+            "type": "line",
+            "role": "name",
+            "says": "Jak osoba nazywa się w dziele (tak, jak ją piszemy)."
+          },
+          {
+            "key": "kim",
+            "label": "Kim jest",
+            "type": "line",
+            "says": "Jednym zdaniem: kim jest w tym dziele (np. „matka Anny”, „nauczyciel z Lublina”)."
+          },
+          {
+            "key": "opis",
+            "label": "Opis",
+            "type": "markup",
+            "role": "description",
+            "says": "Wygląd, charakter, sposób mówienia — opis, który obowiązuje w całym dziele. Opis, który zmienia się w czasie (dzieciństwo, dorosłość), idzie do osobnych wpisów „Faza”."
+          },
+          {
+            "key": "formy",
+            "label": "Formy w tekście",
+            "type": "list",
+            "role": "forms",
+            "says": "Formy, pod którymi osoba pojawia się w tekście (odmiana, zdrobnienia: „Anny”, „Ance”, „Ania”) — po nich aplikacja rozpoznaje ją w treści bez linku."
+          },
+          {
+            "key": "mowi",
+            "label": "Jak mówi",
+            "type": "text",
+            "says": "Sposób mówienia (słownictwo, zwroty, forma zwracania się) — do sprawdzania dialogów."
+          },
+          {
+            "key": "relacje",
+            "label": "Związana z",
+            "type": "ref",
+            "multi": true,
+            "to": [
+              "@dzielo/osoba"
+            ],
+            "says": "Inne osoby, miejsca, wydarzenia, z którymi jest związana."
+          }
+        ]
+      },
+      {
+        "ref": "@dzielo/motyw",
+        "name": "Motyw",
+        "label": "{nazwa}",
+        "fields": [
+          {
+            "key": "nazwa",
+            "label": "Nazwa",
+            "type": "line",
+            "role": "name",
+            "says": "Nazwa motywu albo tematu (np. „rzeka”, „przebaczenie”)."
+          },
+          {
+            "key": "opis",
+            "label": "Opis",
+            "type": "markup",
+            "role": "description",
+            "says": "Co motyw znaczy w dziele i jak się rozwija."
+          },
+          {
+            "key": "zwiazany",
+            "label": "Związany z",
+            "type": "ref",
+            "multi": true,
+            "to": [
+              "@dzielo/motyw",
+              "@dzielo/idea",
+              "@dzielo/termin"
+            ],
+            "says": "Motywy, idee, terminy, z którymi się splata."
+          }
+        ]
+      }
+    ],
+    "purpose": "work"
+  }
+}

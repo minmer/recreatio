@@ -1,0 +1,211 @@
+{
+  "state": {
+    "open": "offen",
+    "stale": "seit der Prüfung geändert",
+    "confirmed": "bestätigt",
+    "unsupported": "nicht gestützt",
+    "contradicts": "widerspricht",
+    "check": "zu prüfen"
+  },
+  "count": {
+    "claims": "Aussagen",
+    "withSource": "Mit Quelle",
+    "confirmed": "Bestätigt",
+    "unsupported": "Nicht gestützt",
+    "contradicts": "Widerspricht",
+    "check": "Zu prüfen",
+    "open": "Offen",
+    "stale": "Geändert",
+    "proposals": "KI-Vorschläge",
+    "detached": "Abgelöst"
+  },
+  "refTo": {
+    "source": "Quelle",
+    "part": "Teil des Werks",
+    "entry": "Eintrag des Wissens"
+  },
+  "kind": {
+    "none": "keine Art",
+    "keyPlaceholder": "Schlüssel der Art",
+    "needsSource": "braucht eine Quelle",
+    "needsPlace": "mit der Stelle in der Quelle",
+    "needsFullText": "Quelle mit vollem Text in der Bibliothek",
+    "needsPart": "braucht einen Teil des Werks",
+    "partEarlier": "der Teil muss früher stehen",
+    "needsEntry": "braucht einen Eintrag des Wissens",
+    "entryEarlier": "der Eintrag muss vorher eingeführt sein",
+    "maxRefs": {
+      "one": "höchstens {count} Verweis",
+      "other": "höchstens {count} Verweise"
+    },
+    "forbidQuote": "keine Anführungszeichen",
+    "forbidCite": "keine Zitate [@…]"
+  },
+  "kinds": {
+    "lead": "Aus welchen Arten von Aussagen der Text dieses Werks besteht — aus einer Quelle, Erinnerung an Früheres, eigene Deutung, Zitat, Beispiel … Jede Art hat eine Farbe und ein Randzeichen zum Lesen und Regeln für ihre Verweise, denen die Prüfung folgt.",
+    "none": "Noch keine Arten — meist bringt sie die Vorlage des Werks mit; eigene hier hinzufügen.",
+    "newKind": "neue Art",
+    "autoColor": "automatisch",
+    "forbid": {
+      "quote": "Keine Anführungszeichen",
+      "cite": "Keine Zitate [@…]"
+    },
+    "up": "Nach oben",
+    "down": "Nach unten",
+    "add": "Art hinzufügen",
+    "noDefault": "keine (unmarkierter Text hat keine Art)",
+    "exampleBefore": "Ein Satz des Textes, und",
+    "exampleMarked": "dieser Abschnitt der Art",
+    "exampleAfter": "so markiert, wie man ihn liest."
+  },
+  "panel": {
+    "newTitle": "Abschnitt markieren",
+    "editTitle": "Abschnitt",
+    "plan": "Im Plan (was der Text liefern muss)",
+    "noKinds": "Dieses Werk hat noch keine Arten von Abschnitten.",
+    "toSettings": "Einstellungen",
+    "at": "Sein Wortlaut im Text",
+    "atHint": "Der genaue Wortlaut; ein langer Abschnitt als „Anfang … Ende“.",
+    "saysPlan": "Was er sagen wird",
+    "noRefs": "Keine Verweise.",
+    "unresolved": "„{target}“ — nicht gefunden",
+    "place": "Stelle (S. 12, Nr. 21, Joh 3,16)",
+    "partPlace": "Abschnitt darin (optional)",
+    "add": {
+      "source": "+ Quelle",
+      "part": "+ Teil",
+      "entry": "+ Eintrag"
+    },
+    "pickPart": "Teil wählen …",
+    "verdict": "Ihr Urteil",
+    "verdictAt": "Geprüft am {at}",
+    "removeAsk": "Diesen Abschnitt mit Verweisen und Urteil löschen?",
+    "saveFailed": "Der Abschnitt konnte nicht gespeichert werden."
+  },
+  "proposal": {
+    "by": "Die KI schlägt vor:",
+    "accept": "Übernehmen",
+    "reject": "Verwerfen"
+  },
+  "read": {
+    "marks": "Markierungen der Abschnitte",
+    "filter": "Zeigen",
+    "filterAll": "alle Abschnitte",
+    "filterKind": "nur: {kind}",
+    "hideOthers": "Übrige ausblenden",
+    "check": "Quellen prüfen",
+    "readOn": "gelesen {at}",
+    "markRead": "Als gelesen markieren",
+    "unmarkRead": "Gelesen — zurücknehmen",
+    "changedSince": "Geändert seit dem Lesen am {at}",
+    "saveFailed": "Konnte nicht gespeichert werden.",
+    "markPassage": "Abschnitt markieren",
+    "noSays": "(noch nichts gesagt)",
+    "planned": {
+      "one": "{count} geplanter Abschnitt:",
+      "other": "{count} geplante Abschnitte:"
+    },
+    "detached": {
+      "one": "{count} abgelöster Abschnitt (sein Wortlaut steht nicht mehr im Text):",
+      "other": "{count} abgelöste Abschnitte (ihr Wortlaut steht nicht mehr im Text):"
+    }
+  },
+  "side": {
+    "label": "Abschnitt und seine Verweise",
+    "prev": "◀ Voriger",
+    "next": "Nächster ▶",
+    "prevKey": "Voriger Abschnitt (k)",
+    "nextKey": "Nächster Abschnitt (j)",
+    "count": {
+      "one": "{count} Abschnitt",
+      "other": "{count} Abschnitte"
+    },
+    "follow": "Dem Lesen folgen",
+    "empty": "Durch den Text scrollen — hier stehen die Abschnitte des Absatzes, den Sie lesen.",
+    "nonePara": "Absatz {para} hat keinen markierten Abschnitt.",
+    "selectHint": "Wörter im Text auswählen, um einen zu markieren.",
+    "where": "{number} ¶{para}",
+    "detached": "Sein Wortlaut steht nicht mehr im Text — neu verankern oder löschen.",
+    "moved": "Nur ungefähr gefunden (Leerraum oder Zeichen geändert).",
+    "followTerm": "Eintrag zeigen"
+  },
+  "term": {
+    "title": "Begriff",
+    "notKnowledge": "Kein Eintrag im Wissen dieses Werks.",
+    "introduced": "Eingeführt:",
+    "notIntroduced": "Auf diesem Weg nicht eingeführt.",
+    "defined": "Definiert:",
+    "uses": {
+      "one": "später {count}-mal gebraucht",
+      "other": "später {count}-mal gebraucht"
+    }
+  },
+  "pane": {
+    "unresolved": "Diese Quelle ist nicht in der Bibliothek (oder hier nicht lesbar).",
+    "addWork": "In der Bibliothek hinzufügen",
+    "quoteAt": "Zitat, {place}",
+    "quoteNoPlace": "Zitat ohne Stelle.",
+    "notSource": "Dieser Eintrag ist keine Quelle der Bibliothek.",
+    "noFullText": "Der volle Text dieses Werks ist nicht in der Bibliothek — die Stelle lässt sich nicht zeigen.",
+    "addText": "Vollen Text hinzufügen",
+    "ambiguous": "Die Stelle ist im Text nicht eindeutig: {why}",
+    "noPlace": "Keine Stelle angegeben — das ganze Werk wird zitiert.",
+    "placeNotFound": "Die Stelle steht nicht im vollen Text: {why}",
+    "otherEdition": "In einer anderen Ausgabe gezeigt: {title}",
+    "reader": "Im Leser öffnen",
+    "opening": "Der Text wird geöffnet …",
+    "failed": "Dieser Teil des Textes lässt sich gerade nicht öffnen.",
+    "notInPart": "Die Stelle ist in diesem Teil des Textes nicht zu sehen.",
+    "more": {
+      "one": "… und {count} weiterer Block im Leser.",
+      "other": "… und {count} weitere Blöcke im Leser."
+    }
+  },
+  "overview": {
+    "title": "Quellen des Werks",
+    "lead": "Jede Aussage des Textes mit ihrer Quelle und Ihrem Urteil, je Ebene und je Einheit. Eine Einheit anklicken, um sie neben ihren Quellen zu prüfen.",
+    "back": "Überblick",
+    "read": "Lesen",
+    "noKinds": "Dieses Werk hat noch keine Arten von Abschnitten — zuerst einrichten.",
+    "level": "Ebene",
+    "levelN": "Ebene {n}",
+    "unit": "Einheit",
+    "bar": "Fortschritt",
+    "barLabel": "{confirmed} von {claims} bestätigt",
+    "none": "Noch keine markierten Aussagen.",
+    "total": {
+      "one": "{count} Aussage, {sourced} mit Quelle, {confirmed} bestätigt.",
+      "other": "{count} Aussagen, {sourced} mit Quelle, {confirmed} bestätigt."
+    },
+    "showAll": "Alle Einheiten zeigen",
+    "planned": {
+      "one": "{count} geplant",
+      "other": "{count} geplant"
+    }
+  },
+  "unit": {
+    "counts": {
+      "one": "{count} Aussage, {open} zu tun",
+      "other": "{count} Aussagen, {open} zu tun"
+    },
+    "nextOpen": "Nächste offene Aussage",
+    "nextUnit": "Nächste Einheit mit offenen Aussagen: {number} {title}",
+    "none": "Noch keine Abschnitte in dieser Einheit.",
+    "markInRead": "Beim Lesen markieren",
+    "planned": "geplant",
+    "delivered": "vom Text geliefert",
+    "notDelivered": "vom Text nicht geliefert",
+    "noSource": "Keine Quelle.",
+    "sourceMissing": "Diese Aussage braucht eine Quelle, und keine ist angegeben."
+  },
+  "missing": {
+    "title": "Fehlende Quellen",
+    "unresolvedLead": "Zitiert, aber nicht in der Bibliothek:",
+    "noTextLead": "In der Bibliothek, aber ohne vollen Text (die Aussagen lassen sich nicht neben ihrer Quelle lesen):",
+    "uses": {
+      "one": "{count} Verweis",
+      "other": "{count} Verweise"
+    },
+    "needed": "seine Art verlangt den vollen Text"
+  }
+}

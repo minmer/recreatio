@@ -21,7 +21,8 @@ import { blocks, latexEscape, newLatexCtx, planLatex, PREAMBLE, sources, type Ct
 import { checkPath, type Finding } from './workChecks';
 import type { WorkKnowledge } from './workKnowledge';
 import { occurrencesOf, textOf, type MarkLook } from './workMarks';
-import { dimensionTable, levelOf, pathOf, pathsThrough, readWork, roleOf, type Placed, type WorkModel, type WorkPath } from './workModel';
+import { dimensionTable, levelOf, pathOf, pathsThrough, readWork, roleOf, type Placed, type WorkModel, type WorkNode, type WorkPath } from './workModel';
+import { checkStateOf, passagesAt } from './workPassages';
 
 export interface WorkLatexOptions {
   /** Der Weg (Schlüssel); fehlt er: der erste. */
@@ -155,10 +156,46 @@ function nodeLatex(model: WorkModel, at: Placed, look: MarkLook, ctx: Ctx, cmd: 
   }
   const text = textOf(node, look);
   const bodySource = text === undefined ? '' : str(text.data, 'body');
-  if (bodySource.trim() !== '') out.push(blocks(parseMarkup(bodySource), ctx, 1));
+  const marked = draft && bodySource.trim() !== '' ? draftPassages(model, node, look) : new Map<number, string[]>();
+  if (marked.size > 0) {
+    /* 2026-12-06 — im Entwurf Absatz für Absatz: die Abschnitte der Arten mit „im Entwurf" am Rand ihres Akapit. */
+    out.push(parseMarkup(bodySource).map((b, i) => [...(marked.get(i) ?? []), blocks([b], ctx, 1)].join('\n')).join('\n\n'));
+  } else if (bodySource.trim() !== '') out.push(blocks(parseMarkup(bodySource), ctx, 1));
   else if (text !== undefined && planOf(text.data).length > 0) out.push(planLatex(planOf(text.data), ctx));
   else if (draft && node.children.length === 0) out.push(framed(`\\textit{${latexEscape(t('workLatex.unwritten'))}}`));
   return out.join('\n');
+}
+
+/** Wie viele Randnotizen der Abschnitte je Akapit höchstens (danach „noch N"). */
+const MARGIN_PASSAGES = 3;
+
+/**
+ * 2026-12-06 — DIE ABSCHNITTE AM RAND (nur im Entwurf): je Akapit die Abschnitte, deren Art „im Entwurf" sichtbar ist
+ * (`draft` der Art) — Zeichen oder Name der Art, die Quellen mit Stelle und das Urteil des Autors. Die Endfassung
+ * zeigt nichts davon.
+ */
+function draftPassages(model: WorkModel, node: WorkNode, look: MarkLook): Map<number, string[]> {
+  const out = new Map<number, string[]>();
+  if (!model.passageKinds.some((k) => k.draft)) return out;
+  for (const [para, spans] of passagesAt(node, look, model.passageKinds, model.defaultKind)) {
+    const shown = spans.filter((s) => s.kind?.draft === true);
+    if (shown.length === 0) continue;
+    const notes = shown.slice(0, MARGIN_PASSAGES).map((s) => {
+      const kind = s.kind!;
+      const sources = s.passage.refs.filter((r) => r.to === 'source').map((r) => {
+        const e = look.get(r.target) ?? look.byKey(r.target.replace(/^@/u, ''));
+        const name = e === undefined ? r.target : str(e.data, 'title') || r.target;
+        return r.place === '' ? name : `${name}, ${r.place}`;
+      });
+      const state = checkStateOf(s.passage);
+      const verdict = state === 'open' ? '' : state === 'stale' ? `${t(`libraryKinds.verdicts.${s.passage.verdict}`)} (${t('workLatex.passageStale')})` : t(`libraryKinds.verdicts.${state}`);
+      const tail = [sources.join('; '), verdict].filter((x) => x !== '').map(latexEscape).join(' --- ');
+      return `\\marginpar{\\raggedright\\footnotesize\\textbf{${latexEscape(kind.mark || kind.name)}}${tail === '' ? '' : ` ${tail}`}}`;
+    });
+    if (shown.length > MARGIN_PASSAGES) notes.push(`\\marginpar{\\raggedright\\footnotesize ${latexEscape(t('workLatex.morePassages', { count: shown.length - MARGIN_PASSAGES }))}}`);
+    out.set(para, notes);
+  }
+  return out;
 }
 
 /** Das Glossar: Begriffe mit Definition, die auf diesem Weg vorkommen, mit der Seite ihrer Einführung. */

@@ -22,7 +22,7 @@ import { Icon } from '../../ui/icons';
 import { scriptoriumFormat } from '../format';
 import type { ScriptoriumImportPlan } from '../scriptoriumJson';
 import { entityLabel } from './EntityPick';
-import { ReviewPanel } from './ReviewBox';
+import { ReviewPanel, reviewIcon } from './ReviewBox';
 import { ShapePick } from './ShapePick';
 import { runScriptoriumImport } from './workImport';
 import { hasProse } from './workMarks';
@@ -141,6 +141,7 @@ function Whole({ ctx }: { ctx: WorkCtx }) {
           </div>
         ))}
       </dl>
+      <WholeMarks ctx={ctx} />
       {decisions.length > 0 && (
         <div className="level-sub">
           <h3 className="work-h4">{t('workUi.levels.decisions')}</h3>
@@ -158,6 +159,36 @@ function Whole({ ctx }: { ctx: WorkCtx }) {
           save={(data) => { ctx.setProject(data); return true; }} dataOf={() => ctx.project.data} />
       )}
     </section>
+  );
+}
+
+/**
+ * 2026-12-06 — DER KERNWORTSCHATZ DES GANZEN (`marks` am Projekt, `wholeMarks`): die zentralen Begriffe, Personen, Orte
+ * der Reihe nach, wie die geplanten Begriffe eines Teils. Hat das Werk eine Baza wiedzy, aber noch keinen Kern, sagt
+ * es das (der nächste Schritt „Kern benennen" führt hierher).
+ */
+function WholeMarks({ ctx }: { ctx: WorkCtx }) {
+  const t = useT();
+  const { model, knowledge } = ctx.work;
+  const marks = model.wholeMarks;
+  if (marks.length === 0) {
+    return model.bases.length === 0 ? null : <p className="wk-note level-sub">{t('workUi.levels.wholeMarksNone')}</p>;
+  }
+  const label = (id: string) => entityLabel(id, knowledge, ctx.lens) ?? t('work.check.someEntry');
+  const markRole = (r: string) => MARK_ROLES.find((m) => m.value === r)?.label ?? r;
+  const howLabel = (h: string) => MARK_HOW.find((m) => m.value === h)?.label ?? h;
+  return (
+    <div className="level-sub">
+      <h3 className="work-h4">{t('workUi.levels.wholeMarks', { count: marks.length })}</h3>
+      <ol className="level-concepts">
+        {marks.map((m, i) => (
+          <li key={`${m.entry}-${i}`}>
+            <span className={`course-word is-${m.role}`}>{label(m.entry)}</span>
+            <span className="lib-meta"> {markRole(m.role)}{m.how === undefined ? '' : ` · ${howLabel(m.how)}`}{m.note === undefined ? '' : ` — ${m.note}`}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -355,9 +386,10 @@ function UnitBlock({ ctx, node, number, findings, change, self = false }: {
       <div className="level-unit-actions">
         {!ctx.readOnly && !node.virtual && (
           <div className="review-states" role="group" aria-label={t('workUi.review.stateLabel')}>
-            {(['accepted', 'revise', 'remove'] as const).map((r) => (
-              <button key={r} type="button" disabled={busy} aria-pressed={node.review === r} className={`review-state is-${r}${node.review === r ? ' is-on' : ''}`} onClick={() => setReview(r)}>
-                <Icon name={r === 'accepted' ? 'check' : r === 'revise' ? 'edit' : 'x'} />{t(`workUi.levels.verdict.${r}`)}
+            {(['accepted', 'revise', 'again', 'remove'] as const).map((r) => (
+              <button key={r} type="button" disabled={busy} aria-pressed={node.review === r} className={`review-state is-${r}${node.review === r ? ' is-on' : ''}`} onClick={() => setReview(r)}
+                title={r === 'again' ? t('workUi.levels.verdictAgainHint') : undefined}>
+                <Icon name={reviewIcon(r)} />{t(`workUi.levels.verdict.${r}`)}
               </button>
             ))}
           </div>

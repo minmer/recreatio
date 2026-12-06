@@ -1,0 +1,188 @@
+{
+  "error": {
+    "json": "The template is not valid JSON.",
+    "notObject": "A template is one JSON object.",
+    "format": "Unknown format „{format}” — a work template says \"format\": \"{expected}\".",
+    "version": "The template has version {version}; this app reads up to version {known}.",
+    "name": "The template has no name.",
+    "lang": "Unknown language „{lang}” — use pl, de or en.",
+    "list": "„{list}” must be a list of objects.",
+    "value": "{field}: „{value}” is not one of the allowed values.",
+    "missing": "{where}: „{field}” is missing.",
+    "key": "{where}: „{field}” must be a short key (letters, digits, - and _).",
+    "twice": "{where}: the key „{key}” appears twice.",
+    "defaultKind": "The default kind „{kind}” is not one of the passage kinds of the template.",
+    "parts": "{where}: a unit template needs parts, each with a title or an id.",
+    "knowledge": "„knowledge” must have \"kinds\": a list of kinds, each with a name and fields."
+  },
+  "knowledgeName": "Knowledge of „{title}”",
+  "templates": {
+    "sermon": { "name": "Sermon", "says": "Topic → three parts (opening, main thought, application) → text. Scripture and Church teaching with their place.", "knowledge": "Knowledge of the sermon" },
+    "lesson": { "name": "Lesson", "says": "Topic → sections → paragraphs → text. Every new term defined and shown with an example.", "knowledge": "Knowledge of the lesson" },
+    "article": { "name": "Article", "says": "Topic → sections → paragraphs → text, printed as an article, author–year citations.", "knowledge": "Knowledge of the article" },
+    "book": { "name": "Book", "says": "Whole → parts → chapters → sections → paragraphs → text. Persons, places, terms and ideas kept consistent.", "knowledge": "Knowledge of the book" },
+    "scholarly": { "name": "Scholarly work", "says": "Chapters → sections → subsections → paragraphs. Every claim from a source with its place, own interpretation marked apart.", "knowledge": "Knowledge of the work" },
+    "novel": { "name": "Novel", "says": "Parts → chapters → scenes. Narration, dialogue and description; characters, places and their phases kept consistent.", "knowledge": "Knowledge of the novel" },
+    "cycle": { "name": "Cycle", "says": "A series of units from one unit template (five-minute sermons), every one bringing one new thought.", "knowledge": "Knowledge of the cycle" }
+  },
+  "levels": {
+    "part": "Part",
+    "chapter": "Chapter",
+    "section": "Section",
+    "subsection": "Subsection",
+    "paragraph": "Paragraph",
+    "scene": "Scene",
+    "unit": "Unit"
+  },
+  "roles": {
+    "thesis": "Thesis",
+    "research": "State of research",
+    "scene": "Scene",
+    "flashback": "Flashback"
+  },
+  "start": {
+    "opening": "Opening",
+    "body": "Main thought",
+    "application": "Application"
+  },
+  "passages": {
+    "source": { "name": "From a source", "says": "Reports what a source says — with the work and the place in it; checked against its full text in the Library." },
+    "quote": { "name": "Quotation", "says": "The words of a source, verbatim — with the work and the place; compared with the full text." },
+    "recall": { "name": "Recall", "says": "Recalls what an earlier part of this work already said — names that part; brings nothing new." },
+    "own": { "name": "Own interpretation", "says": "The author's own thought or interpretation — no quotation and no citation inside; sources are cited in their own passages." },
+    "example": { "name": "Example", "says": "An example or story that shows what was introduced before." },
+    "scripture": { "name": "Scripture", "says": "A passage of Holy Scripture — with its place (book, chapter, verse); checked against the Bible in the Library." },
+    "teaching": { "name": "Church teaching", "says": "What a Church document teaches — with the document and its number." },
+    "application": { "name": "Application", "says": "What it means for the listener's life this week — own words, no citation." },
+    "narration": { "name": "Narration", "says": "The narrator tells what happens." },
+    "dialogue": { "name": "Dialogue", "says": "Characters speak — in their own way of speaking." },
+    "description": { "name": "Description", "says": "A place, a person or a thing described — consistent with its phase at this point of the story." }
+  },
+  "rules": {
+    "sermonLength": { "rule": "At most 750 words (about five and a half minutes).", "why": "Listeners follow one thought for about five minutes; a longer sermon loses them." },
+    "oneThought": { "rule": "Exactly one new thought per sermon.", "why": "One thought is remembered; three are forgotten together." },
+    "scripturePlace": { "rule": "Every word of Scripture with its place.", "why": "The listener can find it again, and the text is checked against the Bible." },
+    "defineTerms": { "rule": "Every new term is defined where it is introduced.", "why": "A term the reader cannot pin down is read differently by everyone." },
+    "exampleTerms": { "rule": "Every new term gets an example.", "why": "Learners understand a definition through its example." },
+    "shortSentences": { "rule": "Sentences of at most 20 words.", "why": "Short sentences can be read aloud and understood at once." },
+    "sentences30": { "rule": "Sentences of at most 30 words.", "why": "Long sentences hide the argument." },
+    "claimsSourced": { "rule": "Every claim taken from a source names the source and the place.", "why": "Readers and reviewers must be able to check it; unsourced claims count as the author's own." },
+    "chapterBrings": { "rule": "Every chapter brings something new and says what.", "why": "A chapter that only repeats is a chapter the reader skips." },
+    "ownMarked": { "rule": "Own interpretation stands apart from what the sources say.", "why": "A scholarly text must show where the sources end and the author begins." },
+    "sentences35": { "rule": "Sentences of at most 35 words.", "why": "Even a scholarly argument needs sentences one can follow." },
+    "sceneChanges": { "rule": "Every scene changes something (a situation, a relation, a knowledge).", "why": "A scene where nothing changes stops the story." },
+    "phaseConsistent": { "rule": "Characters and places look and act as their phase at that point says.", "why": "Readers notice when a child speaks like an adult or a burnt house stands again." },
+    "voice": { "rule": "Every character keeps their own way of speaking.", "why": "Dialogue is recognised by its voice, not by its speaker tags." },
+    "recallOnly": { "rule": "A recap brings nothing new — it only recalls earlier units.", "why": "A summary that introduces something hides it where no one looks for it." }
+  },
+  "units": {
+    "sermon5": {
+      "name": "Five-minute sermon",
+      "description": "Opening, Scripture, one thought, an example, the application — about 650 words.",
+      "parts": {
+        "opening": "Opening",
+        "scripture": "Scripture",
+        "thought": "One thought",
+        "example": "Example",
+        "application": "Application"
+      }
+    }
+  },
+  "kinds": {
+    "person": {
+      "name": "Person",
+      "fields": {
+        "imie": { "label": "Name", "says": "How the person is called in the work (as we write it)." },
+        "kim": { "label": "Who", "says": "In one sentence: who they are in this work (e.g. „Anna's mother”, „a teacher from Lublin”)." },
+        "opis": { "label": "Description", "says": "Looks, character, way of speaking — the description valid in the whole work. A description that changes over time goes into separate „Phase” entries." },
+        "formy": { "label": "Forms in the text", "says": "Forms under which the person appears in the text (inflection, nicknames) — the app recognises them without a link." },
+        "mowi": { "label": "How they speak", "says": "Their way of speaking (words, phrases, how they address others) — for checking dialogue." },
+        "relacje": { "label": "Related to", "says": "Other persons, places, events they are related to." }
+      }
+    },
+    "place": {
+      "name": "Place",
+      "fields": {
+        "nazwa": { "label": "Name", "says": "The name of the place, as we write it." },
+        "opis": { "label": "Description", "says": "What the place looks like and what it is for the work. A place that changes gets separate „Phase” entries." },
+        "formy": { "label": "Forms in the text", "says": "Inflection and other forms of the name." },
+        "lezyW": { "label": "Lies in", "says": "The larger place it lies in (house → village → region)." }
+      }
+    },
+    "term": {
+      "name": "Term",
+      "fields": {
+        "termin": { "label": "Term", "says": "The term in its basic form." },
+        "definicja": { "label": "Definition", "says": "The definition valid in this work — one or two sentences." },
+        "uzycie": { "label": "How to use it", "says": "How to introduce and use the term (e.g. „always with its adjective”, „first the image, then the name”)." },
+        "zalecana": { "label": "Preferred form", "says": "The form we write when several are possible." },
+        "zakazane": { "label": "Forbidden synonyms and forms", "says": "Synonyms and forms this work does not use — the check reports each one and names the preferred form." },
+        "formy": { "label": "Forms in the text", "says": "Inflected forms — the app recognises the term in the text without a link." },
+        "zrodla": { "label": "Sources", "says": "Where the definition comes from: a work of the Library and the place in it (page, number, verse). Empty: the work's own definition." },
+        "wymaga": { "label": "Requires", "inverse": "Built on it", "says": "Terms and ideas the reader must know EARLIER to understand this one — the check reports when they are introduced later. Only direct ones." },
+        "czesc": { "label": "Part of", "says": "The broader term this one is part of." },
+        "przeciwienstwo": { "label": "Opposite", "says": "The term with the opposite meaning." }
+      }
+    },
+    "idea": {
+      "name": "Idea",
+      "fields": {
+        "teza": { "label": "Thesis", "says": "The idea or thesis in one sentence." },
+        "rozwiniecie": { "label": "Explanation", "says": "What the idea says and why it matters for the work." },
+        "formy": { "label": "Forms in the text", "says": "Short phrases by which the idea is recognised in the text." },
+        "zrodla": { "label": "Sources", "says": "Where the thesis comes from: a work of the Library and the place in it. Empty: the author's own thesis." },
+        "wymaga": { "label": "Requires", "inverse": "Built on it", "says": "What the reader must know earlier." }
+      }
+    },
+    "motif": {
+      "name": "Motif",
+      "fields": {
+        "nazwa": { "label": "Name", "says": "The name of the motif or theme (e.g. „river”, „forgiveness”)." },
+        "opis": { "label": "Description", "says": "What the motif means in the work and how it develops." },
+        "zwiazany": { "label": "Related to", "says": "Motifs, ideas, terms it is woven with." }
+      }
+    },
+    "object": {
+      "name": "Object",
+      "fields": {
+        "nazwa": { "label": "Name", "says": "The name of the object." },
+        "opis": { "label": "Description", "says": "What it looks like and what role it has." },
+        "formy": { "label": "Forms in the text", "says": "Forms in the text." },
+        "wlasciciel": { "label": "Belongs to", "says": "To whom or where it belongs." }
+      }
+    },
+    "event": {
+      "name": "Event",
+      "fields": {
+        "nazwa": { "label": "Name", "says": "A short name of the event." },
+        "kiedy": { "label": "When (story time)", "says": "When it happens in the time of the story (a year, a season, „the summer after the war”)." },
+        "gdzie": { "label": "Where", "says": "The place of the event." },
+        "kto": { "label": "Who", "says": "The persons who take part." },
+        "opis": { "label": "Description", "says": "What happens and what it changes." }
+      }
+    },
+    "phase": {
+      "name": "Phase",
+      "fields": {
+        "nazwa": { "label": "Name of the phase", "says": "E.g. „Anna — childhood”, „The house before the fire”." },
+        "czego": { "label": "Phase of", "says": "The person, place or thing whose description holds in this phase." },
+        "od": { "label": "Valid from (in the work)", "says": "The node of the work's structure (chapter, section) or text from which this description holds. Empty: from the beginning. Needs the Scriptorium among the base's sources." },
+        "do": { "label": "Valid until (in the work)", "says": "The node or text up to which (including everything under it) this description holds. Empty: to the end." },
+        "czasOd": { "label": "From (story time)", "says": "The start of the phase in the time of the story (e.g. „1950”, „age 7”)." },
+        "czasDo": { "label": "Until (story time)", "says": "The end of the phase in the time of the story." },
+        "opis": { "label": "Description in this phase", "says": "What the person, place or thing is like in this phase — shown while writing every unit where the phase holds." }
+      }
+    },
+    "note": {
+      "name": "Note on a topic",
+      "fields": {
+        "tytul": { "label": "Title", "says": "A short title of the note." },
+        "temat": { "label": "Topic", "says": "What the note is about — the topic or entry discussed." },
+        "notatka": { "label": "Note", "says": "Thoughts, discussion, variants." },
+        "decyzja": { "label": "Decision", "says": "What was decided (and from when it holds)." },
+        "pytanie": { "label": "Open question", "says": "What still has to be settled." },
+        "gdzie": { "label": "Concerns the place in the work", "says": "Nodes or texts of the work the note concerns (e.g. „discussed at 2.1”)." }
+      }
+    }
+  }
+}

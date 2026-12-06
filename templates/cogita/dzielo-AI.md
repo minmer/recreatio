@@ -11,6 +11,11 @@ Treść (tytuły, cele, opisy, teksty) pisz w języku dzieła (pole projektu `la
 
 ## 1. Rytm pracy — na każdym poziomie ten sam
 
+0. **Najpierw: gdzie jesteśmy.** `get_work_progress` — stan każdej jednostki (`notStarted`, `proposed`, `discussion`,
+   `again` = autor uznał za zrobione, ale nie jest zadowolony, `accepted`, `changed`, `written`, `read` = autor przeczytał
+   tę wersję tekstu, `remove`), ostatnia praca („ostatnio pracowaliśmy nad 2.3”), co jest otwarte (do poprawy, notatki,
+   błędy „must”, fragmenty niepotwierdzone) i **następny krok** przewodnika (`guide.next`) — ten sam, który autor widzi w
+   zakładce „Przegląd”. Powiedz autorowi, od czego zaczynasz i dlaczego, zanim cokolwiek napiszesz.
 1. **Przeczytaj zapisany stan poziomu**: `get_work_level` — bez `node`: całość i jej najwyższy poziom; z `node`
    (id, numer „2.3”, tytuł): ten węzeł i jego dzieci (`depth: 2` — także wnuki; strony: `offset`). Dostajesz opisy
    nad nim (łańcuch, zwykle już zaakceptowane), postęp na poziomach, reguły w zasięgu, co jest już wprowadzone
@@ -96,8 +101,48 @@ wiedzy dzieła), `dimensions` / `paths` (wersje dla różnych odbiorców). Danyc
 - Kontrola porównuje oba: planowane wprowadzenie, którego tekst nie daje (`plannedNotDelivered`); wprowadzenie w
   tekście, którego plan nie przewiduje (`unplannedIntro`); użycie przed wprowadzeniem. Zanim jest tekst, ocenia tylko
   plan (kolejność, wymagania, role) i nie mówi niczego, co mógłby rozstrzygnąć dopiero tekst.
-- Pojęcia, których brak w bazie wiedzy dzieła, zaproponuj jako nowe wpisy (`knowledge-base`, schemat `scheme-dzielo`:
-  Termin z definicją, formami, zakazanymi synonimami; Osoba, Miejsce, Idea, Motyw, Faza …).
+- Pojęcia, których brak w bazie wiedzy dzieła, dopisz jako nowe wpisy **w tym samym dokumencie** (sekcja `knowledge`,
+  rozdział 5a; rodzaje jak w szablonie dzieła albo `scheme-dzielo`: Termin z definicją, formami, zakazanymi synonimami;
+  Osoba, Miejsce, Idea, Motyw, Faza …).
+- **Słownik rdzenia** całości to `marks` projektu (te same pola co przy węźle) — pojęcia, bez których dzieła nie ma.
+
+---
+
+## 4a. Fragmenty: każdy oznaczony rodzajem
+
+Tekst dzieła dzieli się na **fragmenty** (`passages` węzła), a każdy mówi, czym jest: ze źródła, przypomnienie
+wcześniejszej części, własna interpretacja, cytat, przykład … — **rodzaje ustala dzieło** (`passageKinds` w
+`get_work_briefing`, z szablonu albo od autora); każdy rodzaj mówi, czego wymaga (źródła z miejscem, pełnego tekstu w
+Bibliotece, wcześniejszej części, wpisu wiedzy wprowadzonego wcześniej) i czego nie wolno (cudzysłowu, cytowania).
+Tekst nieoznaczony liczy się jako rodzaj domyślny (`defaultKind`).
+
+- **Każdy fragment, który piszesz, oznacz rodzajem.** W tekście fragment wskazują jego własne słowa: `"at"` = **dokładne
+  słowa** z treści (zdanie, kawałek albo cały akapit; długi: „początek … koniec”). Fragment przetrwa każdą zmianę
+  dookoła; gdy zmienią się jego własne słowa, staje się „odłączony” i czeka na autora.
+- **W planie** (zanim jest tekst) fragment ma `"plan": "yes"`, bez `at`: co tekst ma dostarczyć (`says`, rodzaj, odwołania)
+  — tekst dostarcza go, gdy fragment tego samego rodzaju z tym samym źródłem stoi w tym samym węźle.
+- **Odwołania**: `{"to": "source", "target": "@klucz-dzieła", "place": "Rdz 9,9"}`, `{"to": "part", "target": "<id węzła>"}`,
+  `{"to": "entry", "target": "@dzielo/termin"}`.
+- **Werdykt należy do autora.** Ty tylko **proponujesz**: `"proposal": "confirmed" | "unsupported" | "contradicts" | "check"`,
+  `"proposalNote"` (dlaczego — z przytoczonym miejscem źródła), `"proposalAt"`. Nigdy `verdict`, `verdictNote`, `verdictAt`,
+  `verdictSig` — import i tak ich nie przyjmie. Fragmenty zachowują `id` między importami — odsyłaj je z tym samym `id`.
+
+```json
+{ "kind": "node", "key": "r2-1-3", "data": { "passages": [
+  { "id": "p1", "kind": "source", "at": "Bóg zawarł przymierze z Noem i z całym stworzeniem.",
+    "refs": [ { "to": "source", "target": "@biblia", "place": "Rdz 9,9-10" } ] },
+  { "id": "p2", "kind": "own", "at": "Przymierze nie jest umową, lecz darem." },
+  { "id": "p0", "kind": "source", "plan": "yes", "says": "KKK o przymierzu z Noem.", "refs": [ { "to": "source", "target": "@kkk", "place": "n. 71" } ] }
+] } }
+```
+
+## 4b. Sprawdzanie źródeł
+
+`get_work_sources` dla węzła daje jego fragmenty z każdym źródłem rozwiązanym w tym dostępie: wpis Biblioteki, dzieło
+(`workId`), miejsce (`locator`), czy pełny tekst jest czytelny (`hasFullText`) i gotowe wywołanie (`read`). Przeczytaj
+miejsce (`read_text`, a gdy miejsca brak — `search_text`), porównaj ze słowami fragmentu i zaproponuj werdykt w imporcie
+(`proposal` + `proposalNote` z cytatem). Fragment, którego rodzaj wymaga źródła, a go nie ma: zaproponuj `check` i podaj
+znalezione źródło. Źródło spoza dostępu (`unresolved`) — powiedz autorowi, której kolekcji brakuje.
 
 ---
 
@@ -127,9 +172,32 @@ wiedzy dzieła), `dimensions` / `paths` (wersje dla różnych odbiorców). Danyc
 - Nie zmieniaj `review` ani `acceptedSig` — to decyzje autora (import i tak je pomija).
 - Zaakceptowanych węzłów nie zmieniaj i nie usuwaj — tylko notatka i tekst (patrz wyżej).
 
-**Narzędzia MCP**: `get_work_level` (poziom, stronami, z `roundTrip`), `get_work_briefing` (reguły, poziomy, postęp;
-duże dzieło bez węzłów), `get_work_context` (wszystko przy jednym węźle, gdy piszesz tekst), `get_work_review`
-(oceny i notatki autora), `get_work_checks` (raport kontroli — ten sam, co w aplikacji; po imporcie odpis się odświeża).
+### 5a. Jeden dokument dla obu części: Skryptorium i wiedza
+
+Na każdym poziomie piszesz **jeden** dokument `scriptorium`: węzły (z oznaczeniami i fragmentami) i — w sekcji
+`"knowledge"` — nowe wpisy bazy wiedzy dzieła, których ten poziom potrzebuje. Oznaczenia (`marks`) i odwołania fragmentów
+wskazują nowe wpisy przez ich `ref`. Autor widzi jeden podgląd; zapis: najpierw baza wiedzy, potem Skryptorium.
+
+```json
+{ "format": "recreatio/scriptorium", "version": 1,
+  "knowledge": { "base": "@wiedza-ksiegi", "entities": [
+    { "ref": "@ksiega/anamneza", "kind": "Termin", "data": { "termin": "anamneza", "definicja": "Pamięć, która uobecnia." } } ] },
+  "entries": [
+    { "kind": "node", "key": "r1-2", "data": { "marks": [ { "entry": "@ksiega/anamneza", "role": "intro", "how": "story" } ] } } ] }
+```
+
+- `"base"`: baza wiedzy (id, jej `handle` albo nazwa); bez niej — pierwsza baza wiedzy dzieła.
+- Nowym wpisom dawaj **trwałe nazwy z „/”** (`@ksiega/anamneza`): ponowny import je odnajdzie; nazwa bez „/” przy
+  ponownym imporcie utworzyłaby wpis drugi raz (podgląd ostrzega).
+- Bez `wholeWorld` (byłoby pominięte); usunięcie wpisu: `{"ref": "@…", "remove": true}`.
+- Sprawdź dokument przed oddaniem: `check_import` z formatem `scriptorium` (i `collection` = baza wiedzy dzieła, by sekcja
+  wiedzy była sprawdzona wobec niej).
+
+**Narzędzia MCP**: `get_work_progress` (najpierw: gdzie jesteśmy i następny krok), `get_work_level` (poziom, stronami, z
+`roundTrip`, stanem i fragmentami jednostek), `get_work_briefing` (reguły, poziomy, rodzaje fragmentów, postęp; duże
+dzieło bez węzłów; fragmenty tylko policzone), `get_work_context` (wszystko przy jednym węźle, gdy piszesz tekst — z
+fragmentami), `get_work_sources` (fragmenty węzła ze źródłami do sprawdzenia), `get_work_review` (oceny i notatki
+autora), `get_work_checks` (raport kontroli — ten sam, co w aplikacji; po imporcie odpis się odświeża).
 
 ---
 
@@ -150,4 +218,5 @@ uruchamia w aplikacji **migrację z próbnym raportem** (Ustawienia dzieła). Ni
 - Nie twórz drugiego tekstu dla tego samego fragmentu — tekst należy do najniższego węzła; większa całość czyta się z
   części.
 - Nie wymyślaj wpisów wiedzy ani cytatów; czego brakuje, zaproponuj jako nowy wpis.
+- Nie wydawaj werdyktów o fragmentach — tylko `proposal`; nie pisz fragmentu bez rodzaju.
 - Nie wpisuj do bazy wiedzy dzieła kart ani powtórek — ona służy strukturze dzieła, nie nauce.

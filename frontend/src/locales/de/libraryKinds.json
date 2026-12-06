@@ -724,6 +724,26 @@
       "wordForms": {
         "label": "Entscheidungen über Wörter",
         "says": "Wörter des Textes, die der Autor einem Begriff zugeordnet oder abgelehnt hat — die App schlägt nur vor, der Autor entscheidet"
+      },
+      "passageKinds": {
+        "label": "Arten der Abschnitte",
+        "says": "Die Arten von Aussagen, die dieses Werk verwendet, mit Verweisen und Regeln — vom Werk festgelegt, nichts fest"
+      },
+      "defaultKind": {
+        "label": "Art für Unmarkiertes",
+        "says": "Schlüssel der Art, als die Text ohne markierten Abschnitt gilt (leer: keine)"
+      },
+      "sources": {
+        "label": "Quellen des Ganzen",
+        "says": "Quellen, auf die sich das ganze Werk stützt, mit Stellen"
+      },
+      "workTemplate": {
+        "label": "Begonnen mit",
+        "says": "Die Vorlage, mit der das Werk begann"
+      },
+      "marks": {
+        "label": "Kernwortschatz",
+        "says": "Die zentralen Begriffe, Personen und Orte des ganzen Werks, als Einträge seines Wissens (entry, role, how)"
       }
     }
   },
@@ -1080,6 +1100,18 @@
       "acceptedSig": {
         "label": "Gestalt bei der Annahme",
         "says": "Setzt die App, wenn der Autor den Knoten annimmt; ändert sich die Beschreibung danach, gilt er als geändert"
+      },
+      "passages": {
+        "label": "Abschnitte",
+        "says": "Die Abschnitte des Plans und des Textes: Art, Wortlaut, Verweise, Urteile"
+      },
+      "readAt": {
+        "label": "Gelesen am",
+        "says": "Wann der Autor den Text als gelesen markiert hat (setzt die App)"
+      },
+      "readSig": {
+        "label": "Gelesene Fassung",
+        "says": "Die Fassung des Textes, die gelesen wurde (setzt die App)"
       }
     }
   },
@@ -1180,7 +1212,8 @@
   "reviewStates": {
     "accepted": "angenommen",
     "revise": "zu überarbeiten",
-    "remove": "zu streichen"
+    "remove": "zu streichen",
+    "again": "nicht zufrieden — braucht noch einen Durchgang"
   },
   "noteAuthors": {
     "author": "Autor",
@@ -1322,6 +1355,189 @@
     "join": {
       "label": "Verbunden",
       "says": "\"yes\": eine Form des Eintrags, zählt; \"no\": ein anderes Wort, nie wieder gefragt"
+    }
+  },
+  "refNeeds": {
+    "required": "nötig",
+    "optional": "möglich",
+    "none": "nicht vorgesehen"
+  },
+  "refTos": {
+    "source": "eine Quelle",
+    "part": "ein Teil des Werks",
+    "entry": "ein Eintrag des Wissens"
+  },
+  "verdicts": {
+    "confirmed": "bestätigt",
+    "unsupported": "nicht gestützt",
+    "contradicts": "widerspricht der Quelle",
+    "check": "zu prüfen"
+  },
+  "passageColors": {
+    "blue": "blau",
+    "green": "grün",
+    "amber": "bernstein",
+    "violet": "violett",
+    "red": "rot",
+    "teal": "petrol",
+    "gray": "grau",
+    "rose": "rosa"
+  },
+  "passageKindItem": {
+    "key": {
+      "label": "Schlüssel",
+      "says": "Kurzer Name im JSON (Buchstaben, Ziffern, -), z. B. \"source\", \"recall\", \"own\""
+    },
+    "name": {
+      "label": "Name",
+      "says": "Wie die Art in der App heißt"
+    },
+    "says": {
+      "label": "Was sie ist",
+      "says": "Ein Satz: was ein Abschnitt dieser Art tut"
+    },
+    "color": {
+      "label": "Farbe",
+      "says": "Farbe in der Leseansicht: blue, green, amber, violet, red, teal, gray, rose"
+    },
+    "mark": {
+      "label": "Randzeichen",
+      "says": "Bis zu drei Zeichen am Rand"
+    },
+    "draft": {
+      "label": "Im Entwurfsdruck",
+      "says": "\"yes\": der Entwurfsdruck zeigt die Art am Rand (der endgültige Druck nie)"
+    },
+    "source": {
+      "label": "Quelle",
+      "says": "Ob ein Abschnitt dieser Art auf eine Quelle der Bibliothek zeigt: required, optional, none"
+    },
+    "sourcePlace": {
+      "label": "Quelle mit Stelle",
+      "says": "\"yes\": der Verweis nennt die genaue Stelle (Seite, Nummer, Bibelstelle, Rubrik)"
+    },
+    "sourceFullText": {
+      "label": "Quelle mit vollem Text",
+      "says": "\"yes\": die Quelle muss ihren vollen Text in der Bibliothek haben, damit man vergleichen kann"
+    },
+    "part": {
+      "label": "Teil des Werks",
+      "says": "Ob er auf einen anderen Teil des Werks zeigt: required, optional, none"
+    },
+    "partEarlier": {
+      "label": "Teil früher",
+      "says": "\"yes\": der Teil, auf den er zeigt, steht in der Lesereihenfolge früher"
+    },
+    "entry": {
+      "label": "Eintrag des Wissens",
+      "says": "Ob er auf einen Eintrag des Wissens des Werks zeigt: required, optional, none"
+    },
+    "entryEarlier": {
+      "label": "Eintrag vorher eingeführt",
+      "says": "\"yes\": der Eintrag muss vor diesem Abschnitt eingeführt sein"
+    },
+    "maxRefs": {
+      "label": "Höchstens Verweise",
+      "says": "Höchstens so viele Verweise (leer: beliebig)"
+    },
+    "forbid": {
+      "label": "Darf nicht enthalten",
+      "says": "\"quote\" (Anführungszeichen) und/oder \"cite\" (ein Zitat [@…]) — z. B. für eigene Deutung"
+    }
+  },
+  "passageRefItem": {
+    "to": {
+      "label": "Zeigt auf",
+      "says": "\"source\" (Werk oder Zitat der Bibliothek), \"part\" (ein Knoten des Werks), \"entry\" (ein Eintrag des Wissens)"
+    },
+    "target": {
+      "label": "Ziel",
+      "says": "Kennung oder @schlüssel des Werks, Zitats, Knotens oder Eintrags"
+    },
+    "place": {
+      "label": "Stelle",
+      "says": "Quelle: die genaue Stelle („s. 12“, „n. 21“, „J 3,16“); Teil: optional die Kennung eines Abschnitts dort"
+    },
+    "note": {
+      "label": "Notiz",
+      "says": "Eine kurze Notiz zum Verweis"
+    }
+  },
+  "passageItem": {
+    "id": {
+      "label": "Kennung",
+      "says": "Bleibende Kennung des Abschnitts (fehlt sie, entsteht eine neue)"
+    },
+    "kind": {
+      "label": "Art",
+      "says": "Schlüssel der Art (aus den Arten des Werks)"
+    },
+    "at": {
+      "label": "Wortlaut",
+      "says": "Die genauen Worte des Abschnitts im Text (ein Satz, ein Stück oder der ganze Absatz; lang: „Anfang … Ende“); leer bei einem geplanten"
+    },
+    "plan": {
+      "label": "Geplant",
+      "says": "\"yes\": ein Abschnitt des Plans — was der Text liefern soll"
+    },
+    "says": {
+      "label": "Aussage",
+      "says": "Was der Abschnitt aussagt (im Plan: was er sagen wird)"
+    },
+    "refs": {
+      "label": "Verweise",
+      "says": "Quellen, Teile und Einträge, auf die er zeigt, mit Stelle"
+    },
+    "needsSource": {
+      "label": "Braucht eine Quelle",
+      "says": "\"yes\": diese Aussage braucht eine Quelle, auch wenn ihre Art keine verlangt"
+    },
+    "verdict": {
+      "label": "Urteil",
+      "says": "Die Prüfung des Autors an den Quellen: confirmed, unsupported, contradicts, check — nie durch einen Import"
+    },
+    "verdictNote": {
+      "label": "Notiz zum Urteil",
+      "says": "Warum — die Notiz des Autors zur Prüfung"
+    },
+    "verdictAt": {
+      "label": "Geprüft am",
+      "says": "Wann der Autor geprüft hat"
+    },
+    "verdictSig": {
+      "label": "Geprüfte Fassung",
+      "says": "Wortlaut und Verweise zur Zeit der Prüfung (setzt die App)"
+    },
+    "proposal": {
+      "label": "Vorschlag der KI",
+      "says": "Ein von einer KI vorgeschlagenes Urteil — der Autor übernimmt oder verwirft es"
+    },
+    "proposalNote": {
+      "label": "Begründung des Vorschlags",
+      "says": "Die Begründung der KI, mit dem verglichenen Wortlaut"
+    },
+    "proposalAt": {
+      "label": "Vorgeschlagen am",
+      "says": "Wann es vorgeschlagen wurde"
+    }
+  },
+  "workTemplate": {
+    "label": "Vorlage eines Werks",
+    "plural": "Vorlagen von Werken",
+    "says": "Eine Anfangsgestalt für ein Werk: Ebenen, Rollen, Arten der Abschnitte, Regeln, Vorlagen der Einheiten und die Arten seines Wissens, als JSON",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "says": "Name der Vorlage"
+      },
+      "says": {
+        "label": "Wofür",
+        "says": "Ein, zwei Sätze: für wen und wofür"
+      },
+      "doc": {
+        "label": "Vorlage (JSON)",
+        "says": "Die Vorlage als Dokument recreatio/work-template"
+      }
     }
   }
 }

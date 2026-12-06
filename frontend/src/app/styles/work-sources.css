@@ -1,0 +1,177 @@
+/*
+ * 2026-12-06 — ABSCHNITTE, IHRE ARTEN UND DIE QUELLEN (scriptorium/work: ReadView, SourcesView, SourcePane,
+ * PassagePanel, PassageKindsPanel). Acht feste Farbplätze der Arten (`PASSAGE_COLORS`): leise Hinterlegung im Text
+ * (`::highlight(pk-*)`, CSS Custom Highlight API), dieselbe Farbe für Zeichen am Rand, Kanten und Beispiele.
+ */
+
+:root {
+  --pk-blue: #2f6fb3;   --pk-blue-bg: rgb(47 111 179 / 0.13);
+  --pk-green: #2e8a4f;  --pk-green-bg: rgb(46 138 79 / 0.13);
+  --pk-amber: #a86a0c;  --pk-amber-bg: rgb(214 150 30 / 0.18);
+  --pk-violet: #7650b3; --pk-violet-bg: rgb(118 80 179 / 0.13);
+  --pk-red: #b4423a;    --pk-red-bg: rgb(180 66 58 / 0.12);
+  --pk-teal: #1f8580;   --pk-teal-bg: rgb(31 133 128 / 0.13);
+  --pk-gray: #6b665c;   --pk-gray-bg: rgb(107 102 92 / 0.14);
+  --pk-rose: #b2486f;   --pk-rose-bg: rgb(178 72 111 / 0.12);
+}
+:root[data-mode="dark"] {
+  --pk-blue: #82b4ec;   --pk-blue-bg: rgb(130 180 236 / 0.2);
+  --pk-green: #7fcf98;  --pk-green-bg: rgb(127 207 152 / 0.18);
+  --pk-amber: #e6b55e;  --pk-amber-bg: rgb(230 181 94 / 0.2);
+  --pk-violet: #b9a0ea; --pk-violet-bg: rgb(185 160 234 / 0.2);
+  --pk-red: #f0918a;    --pk-red-bg: rgb(240 145 138 / 0.18);
+  --pk-teal: #6fd0c8;   --pk-teal-bg: rgb(111 208 200 / 0.18);
+  --pk-gray: #b9b2a5;   --pk-gray-bg: rgb(185 178 165 / 0.18);
+  --pk-rose: #ee9cbc;   --pk-rose-bg: rgb(238 156 188 / 0.18);
+}
+
+/* Die Hinterlegung im Text (ohne die API: der Balken am Rand, `.pk-bar`). */
+::highlight(pk-blue) { background-color: var(--pk-blue-bg); }
+::highlight(pk-green) { background-color: var(--pk-green-bg); }
+::highlight(pk-amber) { background-color: var(--pk-amber-bg); }
+::highlight(pk-violet) { background-color: var(--pk-violet-bg); }
+::highlight(pk-red) { background-color: var(--pk-red-bg); }
+::highlight(pk-teal) { background-color: var(--pk-teal-bg); }
+::highlight(pk-gray) { background-color: var(--pk-gray-bg); }
+::highlight(pk-rose) { background-color: var(--pk-rose-bg); }
+
+/* Eine Farbe je Klasse: Zeichen, Kanten, Beispiele lesen `--pk` und `--pk-bg`. */
+.pk-c-blue, .pk-bar-blue, .pk-sample-blue { --pk: var(--pk-blue); --pk-bg: var(--pk-blue-bg); }
+.pk-c-green, .pk-bar-green, .pk-sample-green { --pk: var(--pk-green); --pk-bg: var(--pk-green-bg); }
+.pk-c-amber, .pk-bar-amber, .pk-sample-amber { --pk: var(--pk-amber); --pk-bg: var(--pk-amber-bg); }
+.pk-c-violet, .pk-bar-violet, .pk-sample-violet { --pk: var(--pk-violet); --pk-bg: var(--pk-violet-bg); }
+.pk-c-red, .pk-bar-red, .pk-sample-red { --pk: var(--pk-red); --pk-bg: var(--pk-red-bg); }
+.pk-c-teal, .pk-bar-teal, .pk-sample-teal { --pk: var(--pk-teal); --pk-bg: var(--pk-teal-bg); }
+.pk-c-gray, .pk-bar-gray, .pk-sample-gray { --pk: var(--pk-gray); --pk-bg: var(--pk-gray-bg); }
+.pk-c-rose, .pk-bar-rose, .pk-sample-rose { --pk: var(--pk-rose); --pk-bg: var(--pk-rose-bg); }
+
+.pk-chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0 var(--wk-space-2); border-radius: var(--wk-radius-pill); background: var(--pk-bg); color: var(--wk-ink); font-size: var(--wk-text-xs); line-height: 1.7; }
+.pk-chip-mark, .pk-mark > span[aria-hidden] { color: var(--pk); font-weight: 700; }
+.pk-mark { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0 var(--wk-space-1); border: 1px solid transparent; border-left: 3px solid var(--pk); border-radius: var(--wk-radius-sm); background: none; color: var(--wk-ink-2); font: inherit; font-size: var(--wk-text-xs); cursor: pointer; }
+button.pk-mark:hover, .pk-mark.is-on { background: var(--pk-bg); }
+.pk-sample { background: var(--pk-bg); }
+.pk-bar { box-shadow: inset 3px 0 0 var(--pk); padding-left: var(--wk-space-2); }
+.pk-edge { border-left: 3px solid var(--pk, var(--wk-line)); }
+
+/* -- Lesen ------------------------------------------------------------------------------------------ */
+
+.read-columns { display: grid; gap: var(--wk-space-4); align-items: start; }
+@media (min-width: 75rem) {
+  .read-columns { grid-template-columns: minmax(0, 1fr) 22rem; }
+  .read-side { position: sticky; top: var(--wk-sticky-top); max-height: calc(100dvh - var(--wk-sticky-top) - 1rem); overflow: auto; }
+}
+@media (max-width: 74.99rem) {
+  .read-side { position: sticky; bottom: 0; max-height: 45dvh; overflow: auto; border-top: 1px solid var(--wk-line-strong); background: var(--wk-surface); padding-top: var(--wk-space-2); }
+}
+.read-side { display: grid; gap: var(--wk-space-2); align-content: start; font-size: var(--wk-text-sm); }
+.read-side-nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); }
+.read-row.is-dimmed { opacity: 0.4; }
+.read-row.is-focus .read-text { outline: 2px solid var(--wk-accent-soft); outline-offset: 4px; border-radius: var(--wk-radius-sm); }
+.ws-para-marks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--wk-space-1); }
+.ws-mark-name { color: var(--wk-ink-2); }
+.ws-mark-btn { justify-self: start; }
+.ws-term-btn { font-size: var(--wk-text-xs); }
+.ws-read-chip { font-size: var(--wk-text-xs); color: var(--wk-ok); font-weight: 600; }
+.ws-planned, .ws-detached { display: grid; gap: var(--wk-space-1); }
+.ws-side-pick { padding: 0; }
+.ws-filter select { min-width: 10rem; }
+
+.ws-side-item { display: grid; gap: var(--wk-space-1); padding: var(--wk-space-2) var(--wk-space-3); background: var(--wk-surface); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); }
+.ws-side-item.pk-edge { border-left: 3px solid var(--pk); }
+.ws-side-item p, .ws-entry p { margin: 0; }
+.ws-side-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); }
+.ws-side-words { margin: 0; padding-left: var(--wk-space-2); border-left: 2px solid var(--wk-line); font-style: italic; }
+.ws-ref-view { display: grid; gap: var(--wk-space-1); padding-top: var(--wk-space-1); border-top: 1px dashed var(--wk-line); }
+.ws-ref-head { margin: 0; font-size: var(--wk-text-xs); color: var(--wk-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.ws-entry { display: grid; gap: var(--wk-space-1); }
+.ws-term { border-left: 3px solid var(--wk-accent); }
+
+/* Zustand der Prüfung. */
+.ws-state { display: inline-block; padding: 0 var(--wk-space-2); border-radius: var(--wk-radius-pill); font-size: var(--wk-text-xs); line-height: 1.7; background: var(--wk-soft); color: var(--wk-ink-2); }
+.ws-state.is-confirmed { background: var(--wk-ok-soft); color: var(--wk-ink); }
+.ws-state.is-unsupported, .ws-state.is-contradicts { background: var(--wk-danger-soft); color: var(--wk-ink); }
+.ws-state.is-check, .ws-state.is-stale, .ws-state.is-proposals { background: var(--wk-warn-soft); color: var(--wk-ink); }
+.ws-state.is-plan, .ws-state.is-detached { background: var(--wk-info-soft); color: var(--wk-ink); }
+
+/* -- Quelle an ihrer Stelle -------------------------------------------------------------------------- */
+
+.ws-pane { display: grid; gap: var(--wk-space-1); }
+.ws-pane p { margin: 0; }
+.ws-pane-cite { font-weight: 600; }
+.ws-pane-place { font-variant-numeric: tabular-nums; }
+.ws-pane-target { font-family: var(--wk-mono, monospace); }
+.ws-pane-quote { margin: 0; padding-left: var(--wk-space-2); border-left: 3px solid var(--wk-accent); }
+.ws-pane-text { max-height: 22rem; overflow: auto; padding: var(--wk-space-2); background: var(--wk-soft); border-radius: var(--wk-radius-sm); }
+.ws-pane-reader { justify-self: start; }
+.ws-pane.is-missing { color: var(--wk-ink-2); }
+
+/* -- Einen Abschnitt bearbeiten ---------------------------------------------------------------------- */
+
+.ws-panel { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); }
+.ws-panel .wk-h3 { margin: 0; }
+.ws-kind-hint { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1); }
+.ws-refs, .ws-verdict { display: grid; gap: var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); padding: var(--wk-space-2); margin: 0; }
+.ws-ref-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-1); }
+.ws-ref { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1) var(--wk-space-2); }
+.ws-ref input { flex: 1 1 8rem; min-width: 0; }
+.ws-ref-to { font-size: var(--wk-text-xs); color: var(--wk-muted); }
+.ws-ref.is-missing .ws-ref-target { color: var(--wk-danger); }
+.ws-ref-add .is-on { background: var(--wk-accent-soft); }
+.ws-verdicts { display: flex; flex-wrap: wrap; gap: var(--wk-space-1); }
+.ws-verdict-btn { padding: 0.2rem var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-pill); background: var(--wk-surface); color: var(--wk-ink); font: inherit; font-size: var(--wk-text-xs); cursor: pointer; }
+.ws-verdict-btn.is-on.is-confirmed { background: var(--wk-ok-soft); border-color: var(--wk-ok); }
+.ws-verdict-btn.is-on.is-unsupported, .ws-verdict-btn.is-on.is-contradicts { background: var(--wk-danger-soft); border-color: var(--wk-danger); }
+.ws-verdict-btn.is-on.is-check { background: var(--wk-warn-soft); border-color: var(--wk-warn); }
+.ws-proposal { display: grid; gap: var(--wk-space-1); padding: var(--wk-space-2); border: 1px dashed var(--wk-info); border-radius: var(--wk-radius-sm); background: var(--wk-info-soft); }
+.ws-proposal p { margin: 0; }
+.ws-proposal-why { font-style: italic; }
+.ws-proposal-line { font-size: var(--wk-text-xs); }
+
+/* -- Der Reiter Źródła -------------------------------------------------------------------------------- */
+
+.ws-view { display: grid; gap: var(--wk-space-4); }
+.ws-overview, .ws-unit, .ws-missing { display: grid; gap: var(--wk-space-2); }
+.ws-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ws-table { border-collapse: collapse; width: 100%; font-size: var(--wk-text-sm); }
+.ws-table th, .ws-table td { padding: var(--wk-space-1) var(--wk-space-2); border-bottom: 1px solid var(--wk-line); text-align: left; }
+.ws-table thead th { font-size: var(--wk-text-xs); color: var(--wk-muted); font-weight: 600; }
+.ws-table .ws-col { text-align: right; font-variant-numeric: tabular-nums; width: 4.5rem; }
+.ws-table td.is-unsupported.has, .ws-table td.is-contradicts.has { color: var(--wk-danger); font-weight: 600; }
+.ws-table td.is-check.has, .ws-table td.is-stale.has, .ws-table td.is-proposals.has { color: var(--wk-warn); font-weight: 600; }
+.ws-table .ws-col-bar { width: 8rem; }
+.ws-tree tr.is-d1 th { padding-left: 1.5rem; }
+.ws-tree tr.is-d2 th { padding-left: 2.5rem; }
+.ws-tree tr.is-d3 th { padding-left: 3.5rem; }
+.ws-tree tr.is-d4 th, .ws-tree tr.is-d5 th { padding-left: 4.5rem; }
+.ws-tree th { font-weight: 400; }
+.ws-tree tr.is-d0 th { font-weight: 600; }
+.ws-tree tr.is-on { background: var(--wk-accent-soft); }
+@media (max-width: 40rem) {
+  .ws-table .ws-col.is-withSource, .ws-table .ws-col.is-check, .ws-table .ws-col.is-stale, .ws-table .ws-col.is-open { display: none; }
+  .ws-table .ws-col-bar { width: 4rem; }
+}
+.ws-bar { display: block; width: 100%; height: 0.5rem; border-radius: var(--wk-radius-pill); background: var(--wk-soft); overflow: hidden; }
+.ws-bar .is-ok { fill: var(--wk-ok); }
+.ws-bar .is-warn { fill: var(--wk-warn); }
+.ws-bar .is-bad { fill: var(--wk-danger); }
+.ws-bar .is-open { fill: var(--wk-line-strong); }
+.ws-total { display: grid; gap: var(--wk-space-1); max-width: 40rem; }
+.ws-total p { margin: 0; }
+.ws-total-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--wk-space-1); }
+
+.ws-items { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-3); }
+.ws-item { padding: var(--wk-space-2) var(--wk-space-3); background: var(--wk-surface); border: 1px solid var(--wk-line); border-left: 3px solid var(--pk); border-radius: var(--wk-radius); }
+.ws-item.is-focus { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
+.ws-item.is-plan { border-style: dashed; }
+.ws-claim { display: grid; gap: var(--wk-space-3); }
+@media (min-width: 60rem) { .ws-claim { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.ws-claim-text, .ws-claim-source, .ws-claim-verdict { display: grid; gap: var(--wk-space-2); align-content: start; }
+.ws-claim-text p { margin: 0; }
+.ws-missing-list { margin: 0; padding-left: 1.2rem; display: grid; gap: var(--wk-space-1); }
+.ws-missing-list .is-needed { font-weight: 600; }
+
+/* -- Arten in den Einstellungen ------------------------------------------------------------------------ */
+
+.ws-kinds { display: grid; gap: var(--wk-space-2); }
+.ws-kind { display: grid; gap: var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); padding: var(--wk-space-2) var(--wk-space-3); }
+.ws-kind-example { margin: 0; color: var(--wk-ink-2); }

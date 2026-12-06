@@ -1,0 +1,20 @@
+{
+  "wholeWorldDropped": "Der Abschnitt Wissen darf nicht die ganze Wissensbasis ersetzen — \"wholeWorld\" wird übergangen (Einträge löschen mit \"remove\": true).",
+  "baseUnknown": "Keine lesbare Wissensbasis „{base}“. Offen: {known}.",
+  "noProjectBase": "Das Werk nennt keine Wissensbasis (Einstellungen → Wissensbasen) — gib \"base\" im Abschnitt knowledge an.",
+  "baseNotOpen": "Keine der Wissensbasen des Werks ist für dieses Konto offen.",
+  "knowledgeNoBase": "Abschnitt Wissen: {why}",
+  "knowledgeError": "Abschnitt Wissen („{base}“): {error}",
+  "knowledgeHead": "Wissensbasis „{base}“: {created} neue Einträge, {changed} geändert, {kinds} neue Arten, {docs} weitere Elemente",
+  "scriptoriumHead": "Skriptorium:",
+  "inKnowledge": "Wissensbasis: {text}",
+  "knowledgeBlocked": "Wissensbasis — würde das Speichern aufhalten: {text}",
+  "shortNames": "{count} neue Einträge haben Namen ohne „/“ ({names}): ein wiederholter Import dieses Dokuments legte sie noch einmal an. Nimm bleibende Namen wie @werk/begriff.",
+  "savingKnowledge": "Die Wissensbasis „{base}“ wird gespeichert…",
+  "knowledgeFailed": "Die Wissensbasis „{base}“ wurde nicht gespeichert: {reason}",
+  "nothingSaved": "Nichts wurde gespeichert. {reason}",
+  "knowledgeSaved": "Wissensbasis „{base}“ gespeichert:",
+  "scriptoriumSaved": "Skriptorium:",
+  "partial": "Nur zur Hälfte gespeichert: die Wissensbasis „{base}“ IST gespeichert, der Teil des Skriptoriums NICHT: {reason}. Importiere dasselbe Dokument noch einmal — Einträge mit bleibenden Namen (@werk/begriff) werden gefunden und nur geändert.",
+  "description": "EIN IMPORT FÜR BEIDE TEILE (Abschnitt knowledge)\n\nEin Dokument \"recreatio/scriptorium\" darf neben \"entries\" den Abschnitt \"knowledge\" tragen: Einträge der Wissensbasis des Werks (Cogita), die diese Ebene braucht — im Inhalt eines Kurses ({course}): \"kinds\" (optional), \"entities\" [{\"ref\": \"@werk/begriff\", \"kind\": \"Begriff\", \"data\": {…}}], auch Dokumente eines Kurses. \"base\": die Wissensbasis (Kennung, ihr bleibender Name \"handle\" oder ihr Name); ohne sie die erste Wissensbasis des Projekts (Feld \"knowledge\" des Projekts).\n\n- Marken der Knoten und des Ganzen (\"entry\": \"@werk/begriff\") und Verweise der Abschnitte ({\"to\": \"entry\", \"target\": \"@werk/begriff\"}) dürfen die neuen Einträge bei ihrem \"ref\" nennen.\n- Eine Vorschau zeigt beide Teile. Gespeichert wird zuerst die Wissensbasis, dann das Skriptorium. Scheitert die Wissensbasis, wird nichts gespeichert; scheitert danach das Skriptorium, sagt es die Meldung — die Wissensbasis ist gespeichert.\n- Gib neuen Einträgen bleibende Namen mit „/“ (@werk/begriff): ein wiederholter Import findet sie und ändert sie an Ort und Stelle.\n- \"wholeWorld\" ist hier nicht erlaubt (es löschte den Rest der Basis); einen Eintrag löschen: {\"ref\": \"@…\", \"remove\": true}.\n- Die getrennten Formate bleiben: ein Kurs in Wissen, ein Dokument des Skriptoriums ohne \"knowledge\"."
+}

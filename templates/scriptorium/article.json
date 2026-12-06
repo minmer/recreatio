@@ -1,0 +1,353 @@
+{
+  "format": "recreatio/work-template",
+  "version": 1,
+  "key": "article",
+  "name": "Artykuł",
+  "says": "Temat → podrozdziały → akapity → tekst, druk jako artykuł, przypisy autor–rok.",
+  "lang": "pl",
+  "projectType": "article",
+  "latexClass": "article",
+  "citationStyle": "authorYear",
+  "levels": [
+    {
+      "name": "Podrozdział",
+      "latex": "section"
+    },
+    {
+      "name": "Akapit",
+      "latex": "paragraph"
+    }
+  ],
+  "passageKinds": [
+    {
+      "key": "source",
+      "name": "Ze źródła",
+      "says": "Relacjonuje, co mówi źródło — z dziełem i miejscem w nim; sprawdzane z pełnym tekstem w Bibliotece.",
+      "color": "blue",
+      "mark": "Q",
+      "draft": "yes",
+      "source": "required",
+      "sourcePlace": "yes",
+      "sourceFullText": "yes",
+      "part": "none",
+      "entry": "optional"
+    },
+    {
+      "key": "quote",
+      "name": "Cytat",
+      "says": "Słowa źródła dosłownie — z dziełem i miejscem; porównywane z pełnym tekstem.",
+      "color": "violet",
+      "mark": "„",
+      "draft": "yes",
+      "source": "required",
+      "sourcePlace": "yes",
+      "sourceFullText": "yes",
+      "part": "none",
+      "entry": "none"
+    },
+    {
+      "key": "recall",
+      "name": "Przypomnienie",
+      "says": "Przypomina, co powiedziała już wcześniejsza część tego dzieła — wskazuje tę część; nie wnosi nic nowego.",
+      "color": "green",
+      "mark": "↩",
+      "draft": "yes",
+      "source": "none",
+      "part": "required",
+      "partEarlier": "yes",
+      "entry": "optional",
+      "entryEarlier": "yes"
+    },
+    {
+      "key": "own",
+      "name": "Własna interpretacja",
+      "says": "Własna myśl albo interpretacja autora — bez cytatu i bez przypisu w środku; źródła cytuje się we własnych fragmentach.",
+      "color": "amber",
+      "mark": "*",
+      "source": "optional",
+      "part": "optional",
+      "entry": "optional",
+      "forbid": "quote,cite"
+    }
+  ],
+  "defaultKind": "own",
+  "rules": [
+    {
+      "rule": "Każde nowe pojęcie jest zdefiniowane tam, gdzie zostaje wprowadzone.",
+      "why": "Pojęcie, którego czytelnik nie potrafi uchwycić, każdy czyta inaczej.",
+      "weight": "must",
+      "check": "needsDefinition"
+    },
+    {
+      "rule": "Zdania najwyżej 30-wyrazowe.",
+      "why": "Długie zdania ukrywają tok wywodu.",
+      "weight": "should",
+      "check": "sentenceWords",
+      "param": "30"
+    },
+    {
+      "rule": "Każde twierdzenie wzięte ze źródła podaje źródło i miejsce.",
+      "why": "Czytelnik i recenzent muszą móc je sprawdzić; twierdzenie bez źródła liczy się jako własne autora.",
+      "weight": "must"
+    }
+  ],
+  "knowledge": {
+    "name": "Wiedza artykułu",
+    "kinds": [
+      {
+        "ref": "@dzielo/termin",
+        "name": "Termin",
+        "label": "{termin}",
+        "fields": [
+          {
+            "key": "termin",
+            "label": "Termin",
+            "type": "line",
+            "role": "name",
+            "says": "Termin w formie podstawowej."
+          },
+          {
+            "key": "definicja",
+            "label": "Definicja",
+            "type": "markup",
+            "role": "definition",
+            "says": "Definicja obowiązująca w tym dziele — jednym, dwoma zdaniami."
+          },
+          {
+            "key": "uzycie",
+            "label": "Jak go używać",
+            "type": "text",
+            "role": "usage",
+            "says": "Jak termin wprowadzać i używać (np. „zawsze z przymiotnikiem”, „najpierw obraz, potem nazwa”)."
+          },
+          {
+            "key": "zalecana",
+            "label": "Forma zalecana",
+            "type": "line",
+            "role": "preferred",
+            "says": "Forma, którą piszemy, gdy jest kilka możliwych."
+          },
+          {
+            "key": "zakazane",
+            "label": "Zakazane synonimy i formy",
+            "type": "list",
+            "role": "forbidden",
+            "says": "Synonimy i formy, których w tym dziele nie używamy — kontrola zgłasza każde wystąpienie i podaje formę zalecaną."
+          },
+          {
+            "key": "formy",
+            "label": "Formy w tekście",
+            "type": "list",
+            "role": "forms",
+            "says": "Odmiana terminu („przymierza”, „przymierzu”) — po niej aplikacja rozpoznaje termin w treści bez linku."
+          },
+          {
+            "key": "zrodla",
+            "label": "Źródła",
+            "type": "ref",
+            "multi": true,
+            "to": [
+              "work"
+            ],
+            "locator": true,
+            "says": "Skąd pochodzi definicja: dzieło z Biblioteki i miejsce w nim (strona, numer, werset). Puste: własna definicja dzieła."
+          },
+          {
+            "key": "wymaga",
+            "label": "Wymaga",
+            "type": "ref",
+            "multi": true,
+            "to": [
+              "@dzielo/termin",
+              "@dzielo/idea"
+            ],
+            "prerequisite": "up",
+            "inverse": "Na tym budują",
+            "says": "Terminy i idee, które czytelnik musi znać WCZEŚNIEJ, żeby zrozumieć ten — kontrola zgłasza, gdy są wprowadzone później. Tylko bezpośrednie."
+          },
+          {
+            "key": "czesc",
+            "label": "Część",
+            "type": "ref",
+            "to": [
+              "@dzielo/termin"
+            ],
+            "structure": "up",
+            "says": "Szerszy termin, którego ten jest częścią."
+          },
+          {
+            "key": "przeciwienstwo",
+            "label": "Przeciwieństwo",
+            "type": "ref",
+            "to": [
+              "@dzielo/termin"
+            ],
+            "symmetric": true,
+            "says": "Termin o przeciwnym znaczeniu."
+          }
+        ]
+      },
+      {
+        "ref": "@dzielo/idea",
+        "name": "Idea",
+        "label": "{teza}",
+        "fields": [
+          {
+            "key": "teza",
+            "label": "Teza",
+            "type": "line",
+            "role": "name",
+            "says": "Idea albo teza jednym zdaniem."
+          },
+          {
+            "key": "rozwiniecie",
+            "label": "Rozwinięcie",
+            "type": "markup",
+            "role": "description",
+            "says": "Co ta idea mówi i dlaczego jest ważna dla dzieła."
+          },
+          {
+            "key": "formy",
+            "label": "Formy w tekście",
+            "type": "list",
+            "role": "forms",
+            "says": "Krótkie hasła, po których idea jest rozpoznawana w tekście."
+          },
+          {
+            "key": "zrodla",
+            "label": "Źródła",
+            "type": "ref",
+            "multi": true,
+            "to": [
+              "work"
+            ],
+            "locator": true,
+            "says": "Skąd pochodzi teza: dzieło z Biblioteki i miejsce w nim. Puste: własna teza autora."
+          },
+          {
+            "key": "wymaga",
+            "label": "Wymaga",
+            "type": "ref",
+            "multi": true,
+            "to": [
+              "@dzielo/termin",
+              "@dzielo/idea"
+            ],
+            "prerequisite": "up",
+            "inverse": "Na tym budują",
+            "says": "Co czytelnik musi znać wcześniej."
+          }
+        ]
+      },
+      {
+        "ref": "@dzielo/osoba",
+        "name": "Osoba",
+        "label": "{imie}",
+        "tells": "kim",
+        "fields": [
+          {
+            "key": "imie",
+            "label": "Imię i nazwisko",
+            "type": "line",
+            "role": "name",
+            "says": "Jak osoba nazywa się w dziele (tak, jak ją piszemy)."
+          },
+          {
+            "key": "kim",
+            "label": "Kim jest",
+            "type": "line",
+            "says": "Jednym zdaniem: kim jest w tym dziele (np. „matka Anny”, „nauczyciel z Lublina”)."
+          },
+          {
+            "key": "opis",
+            "label": "Opis",
+            "type": "markup",
+            "role": "description",
+            "says": "Wygląd, charakter, sposób mówienia — opis, który obowiązuje w całym dziele. Opis, który zmienia się w czasie (dzieciństwo, dorosłość), idzie do osobnych wpisów „Faza”."
+          },
+          {
+            "key": "formy",
+            "label": "Formy w tekście",
+            "type": "list",
+            "role": "forms",
+            "says": "Formy, pod którymi osoba pojawia się w tekście (odmiana, zdrobnienia: „Anny”, „Ance”, „Ania”) — po nich aplikacja rozpoznaje ją w treści bez linku."
+          },
+          {
+            "key": "mowi",
+            "label": "Jak mówi",
+            "type": "text",
+            "says": "Sposób mówienia (słownictwo, zwroty, forma zwracania się) — do sprawdzania dialogów."
+          },
+          {
+            "key": "relacje",
+            "label": "Związana z",
+            "type": "ref",
+            "multi": true,
+            "to": [
+              "@dzielo/osoba"
+            ],
+            "says": "Inne osoby, miejsca, wydarzenia, z którymi jest związana."
+          }
+        ]
+      },
+      {
+        "ref": "@dzielo/notatka",
+        "name": "Notatka do tematu",
+        "label": "{tytul}",
+        "tells": "temat",
+        "fields": [
+          {
+            "key": "tytul",
+            "label": "Tytuł",
+            "type": "line",
+            "role": "name",
+            "says": "Krótki tytuł notatki."
+          },
+          {
+            "key": "temat",
+            "label": "Temat",
+            "type": "ref",
+            "multi": true,
+            "to": [
+              "@dzielo/osoba",
+              "@dzielo/termin",
+              "@dzielo/idea"
+            ],
+            "says": "Czego dotyczy ta notatka — omawiany temat albo wpis."
+          },
+          {
+            "key": "notatka",
+            "label": "Notatka",
+            "type": "markup",
+            "role": "description",
+            "says": "Przemyślenia, dyskusja, warianty."
+          },
+          {
+            "key": "decyzja",
+            "label": "Decyzja",
+            "type": "text",
+            "says": "Co postanowiono (i od kiedy obowiązuje)."
+          },
+          {
+            "key": "pytanie",
+            "label": "Otwarte pytanie",
+            "type": "text",
+            "says": "Co jeszcze trzeba rozstrzygnąć."
+          },
+          {
+            "key": "gdzie",
+            "label": "Dotyczy miejsca w dziele",
+            "type": "ref",
+            "multi": true,
+            "to": [
+              "node",
+              "text"
+            ],
+            "says": "Węzły albo teksty dzieła, których notatka dotyczy (np. „omówione przy 2.1”)."
+          }
+        ]
+      }
+    ],
+    "purpose": "work"
+  }
+}

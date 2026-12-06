@@ -737,6 +737,9 @@
     "lintClick": "{who}: „kliknij dalej” — przycisk „Dalej” jest zawsze; usuń to zdanie.",
     "lintQuoteBy": "{who}: akapit cytatu („> …”) bez wiersza „> — Autor” — dopisz, kto mówi.",
     "lintCitePrompt": "{who}: cytowanie [@…] w treści pytania — uczący się zobaczyłby klucz; przenieś źródło do wyjaśnienia.",
+    "drawingFull": "Pokaż rysunek na całym ekranie",
+    "drawingClose": "Wróć do slajdu (Esc)",
+    "lintListRestart": "{who}: lista numerowana zaczyna się znowu od {n} zaraz po punkcie {last} — czytelnik widzi „{last}. … {n}. …”. Numeruj punkty po kolei (1., 2., 3. — jeden punkt w wierszu albo w akapicie).",
     "groupState": {
       "known": "umiesz",
       "due": "do powtórki",

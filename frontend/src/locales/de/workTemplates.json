@@ -1,0 +1,188 @@
+{
+  "error": {
+    "json": "Die Vorlage ist kein gültiges JSON.",
+    "notObject": "Eine Vorlage ist ein JSON-Objekt.",
+    "format": "Unbekanntes Format „{format}” — eine Werkvorlage hat \"format\": \"{expected}\".",
+    "version": "Die Vorlage hat Version {version}; diese App liest bis Version {known}.",
+    "name": "Die Vorlage hat keinen Namen.",
+    "lang": "Unbekannte Sprache „{lang}” — pl, de oder en verwenden.",
+    "list": "„{list}” muss eine Liste von Objekten sein.",
+    "value": "{field}: „{value}” ist keiner der erlaubten Werte.",
+    "missing": "{where}: „{field}” fehlt.",
+    "key": "{where}: „{field}” muss ein kurzer Schlüssel sein (Buchstaben, Ziffern, - und _).",
+    "twice": "{where}: der Schlüssel „{key}” kommt zweimal vor.",
+    "defaultKind": "Die Standardart „{kind}” ist keine der Abschnittsarten der Vorlage.",
+    "parts": "{where}: eine Einheitenvorlage braucht Teile, jeder mit Titel oder Kennung.",
+    "knowledge": "„knowledge” braucht \"kinds\": eine Liste von Arten, jede mit Namen und Feldern."
+  },
+  "knowledgeName": "Wissen zu „{title}”",
+  "templates": {
+    "sermon": { "name": "Predigt", "says": "Thema → drei Teile (Einstieg, Hauptgedanke, Anwendung) → Text. Schrift und Lehre der Kirche mit Stellenangabe.", "knowledge": "Wissen der Predigt" },
+    "lesson": { "name": "Unterrichtsstunde", "says": "Thema → Abschnitte → Absätze → Text. Jeder neue Begriff definiert und an einem Beispiel gezeigt.", "knowledge": "Wissen der Stunde" },
+    "article": { "name": "Artikel", "says": "Thema → Abschnitte → Absätze → Text, als Artikel gedruckt, Zitate Autor–Jahr.", "knowledge": "Wissen des Artikels" },
+    "book": { "name": "Buch", "says": "Ganzes → Teile → Kapitel → Abschnitte → Absätze → Text. Personen, Orte, Begriffe und Ideen bleiben stimmig.", "knowledge": "Wissen des Buches" },
+    "scholarly": { "name": "Wissenschaftliche Arbeit", "says": "Kapitel → Abschnitte → Unterabschnitte → Absätze. Jede Aussage aus einer Quelle mit Stelle, die eigene Deutung deutlich getrennt.", "knowledge": "Wissen der Arbeit" },
+    "novel": { "name": "Roman", "says": "Teile → Kapitel → Szenen. Erzählung, Dialog und Beschreibung; Figuren, Orte und ihre Phasen bleiben stimmig.", "knowledge": "Wissen des Romans" },
+    "cycle": { "name": "Zyklus", "says": "Eine Reihe von Einheiten aus einer Vorlage (Fünf-Minuten-Predigten), jede mit einem neuen Gedanken.", "knowledge": "Wissen des Zyklus" }
+  },
+  "levels": {
+    "part": "Teil",
+    "chapter": "Kapitel",
+    "section": "Abschnitt",
+    "subsection": "Unterabschnitt",
+    "paragraph": "Absatz",
+    "scene": "Szene",
+    "unit": "Einheit"
+  },
+  "roles": {
+    "thesis": "These",
+    "research": "Forschungsstand",
+    "scene": "Szene",
+    "flashback": "Rückblende"
+  },
+  "start": {
+    "opening": "Einstieg",
+    "body": "Hauptgedanke",
+    "application": "Anwendung"
+  },
+  "passages": {
+    "source": { "name": "Aus einer Quelle", "says": "Gibt wieder, was eine Quelle sagt — mit Werk und Stelle; gegen ihren Volltext in der Bibliothek geprüft." },
+    "quote": { "name": "Zitat", "says": "Die Worte einer Quelle, wörtlich — mit Werk und Stelle; mit dem Volltext verglichen." },
+    "recall": { "name": "Erinnerung", "says": "Erinnert an das, was ein früherer Teil dieses Werks schon gesagt hat — nennt diesen Teil; bringt nichts Neues." },
+    "own": { "name": "Eigene Deutung", "says": "Der eigene Gedanke oder die Deutung des Autors — ohne Zitat und ohne Beleg darin; Quellen stehen in eigenen Abschnitten." },
+    "example": { "name": "Beispiel", "says": "Ein Beispiel oder eine Geschichte, die zeigt, was vorher eingeführt wurde." },
+    "scripture": { "name": "Heilige Schrift", "says": "Eine Stelle der Heiligen Schrift — mit Angabe (Buch, Kapitel, Vers); gegen die Bibel in der Bibliothek geprüft." },
+    "teaching": { "name": "Lehre der Kirche", "says": "Was ein Dokument der Kirche lehrt — mit Dokument und Nummer." },
+    "application": { "name": "Anwendung", "says": "Was es diese Woche für das Leben der Hörer bedeutet — eigene Worte, ohne Beleg." },
+    "narration": { "name": "Erzählung", "says": "Der Erzähler berichtet, was geschieht." },
+    "dialogue": { "name": "Dialog", "says": "Figuren sprechen — jede auf ihre eigene Weise." },
+    "description": { "name": "Beschreibung", "says": "Ein Ort, eine Person oder ein Ding beschrieben — passend zu ihrer Phase an dieser Stelle der Geschichte." }
+  },
+  "rules": {
+    "sermonLength": { "rule": "Höchstens 750 Wörter (etwa fünfeinhalb Minuten).", "why": "Hörer folgen einem Gedanken etwa fünf Minuten; eine längere Predigt verliert sie." },
+    "oneThought": { "rule": "Genau ein neuer Gedanke je Predigt.", "why": "Einen Gedanken behält man; drei vergisst man zusammen." },
+    "scripturePlace": { "rule": "Jedes Schriftwort mit seiner Stelle.", "why": "Der Hörer kann es wiederfinden, und der Text wird gegen die Bibel geprüft." },
+    "defineTerms": { "rule": "Jeder neue Begriff wird dort definiert, wo er eingeführt wird.", "why": "Einen Begriff, den der Leser nicht fassen kann, liest jeder anders." },
+    "exampleTerms": { "rule": "Jeder neue Begriff bekommt ein Beispiel.", "why": "Lernende verstehen eine Definition durch ihr Beispiel." },
+    "shortSentences": { "rule": "Sätze mit höchstens 20 Wörtern.", "why": "Kurze Sätze kann man vorlesen und sofort verstehen." },
+    "sentences30": { "rule": "Sätze mit höchstens 30 Wörtern.", "why": "Lange Sätze verdecken den Gedankengang." },
+    "claimsSourced": { "rule": "Jede Aussage aus einer Quelle nennt Quelle und Stelle.", "why": "Leser und Gutachter müssen sie prüfen können; eine Aussage ohne Quelle gilt als eigene des Autors." },
+    "chapterBrings": { "rule": "Jedes Kapitel bringt etwas Neues und sagt was.", "why": "Ein Kapitel, das nur wiederholt, überspringt der Leser." },
+    "ownMarked": { "rule": "Die eigene Deutung steht getrennt von dem, was die Quellen sagen.", "why": "Ein wissenschaftlicher Text muss zeigen, wo die Quellen enden und der Autor beginnt." },
+    "sentences35": { "rule": "Sätze mit höchstens 35 Wörtern.", "why": "Auch eine wissenschaftliche Argumentation braucht Sätze, denen man folgen kann." },
+    "sceneChanges": { "rule": "Jede Szene verändert etwas (eine Lage, eine Beziehung, ein Wissen).", "why": "Eine Szene, in der sich nichts ändert, hält die Geschichte an." },
+    "phaseConsistent": { "rule": "Figuren und Orte sehen aus und handeln, wie es ihre Phase an dieser Stelle sagt.", "why": "Leser merken, wenn ein Kind wie ein Erwachsener spricht oder ein abgebranntes Haus wieder steht." },
+    "voice": { "rule": "Jede Figur behält ihre eigene Sprechweise.", "why": "Dialog erkennt man an der Stimme, nicht an „sagte er”." },
+    "recallOnly": { "rule": "Eine Zusammenfassung bringt nichts Neues — sie erinnert nur an frühere Einheiten.", "why": "Eine Zusammenfassung, die etwas einführt, versteckt es dort, wo niemand es sucht." }
+  },
+  "units": {
+    "sermon5": {
+      "name": "Fünf-Minuten-Predigt",
+      "description": "Einstieg, Schrift, ein Gedanke, ein Beispiel, die Anwendung — etwa 650 Wörter.",
+      "parts": {
+        "opening": "Einstieg",
+        "scripture": "Schrift",
+        "thought": "Ein Gedanke",
+        "example": "Beispiel",
+        "application": "Anwendung"
+      }
+    }
+  },
+  "kinds": {
+    "person": {
+      "name": "Person",
+      "fields": {
+        "imie": { "label": "Name", "says": "Wie die Person im Werk heißt (so, wie wir sie schreiben)." },
+        "kim": { "label": "Wer", "says": "In einem Satz: wer sie in diesem Werk ist (z. B. „Annas Mutter”, „Lehrer aus Lublin”)." },
+        "opis": { "label": "Beschreibung", "says": "Aussehen, Charakter, Sprechweise — die Beschreibung, die im ganzen Werk gilt. Eine Beschreibung, die sich mit der Zeit ändert, kommt in eigene Einträge „Phase”." },
+        "formy": { "label": "Formen im Text", "says": "Formen, unter denen die Person im Text vorkommt (Beugung, Kosenamen) — daran erkennt die App sie ohne Link." },
+        "mowi": { "label": "Wie sie spricht", "says": "Sprechweise (Wörter, Wendungen, Anrede) — zum Prüfen der Dialoge." },
+        "relacje": { "label": "Verbunden mit", "says": "Andere Personen, Orte, Ereignisse, mit denen sie verbunden ist." }
+      }
+    },
+    "place": {
+      "name": "Ort",
+      "fields": {
+        "nazwa": { "label": "Name", "says": "Der Name des Ortes, so wie wir ihn schreiben." },
+        "opis": { "label": "Beschreibung", "says": "Wie der Ort aussieht und was er für das Werk ist. Ein Ort, der sich ändert, bekommt eigene Einträge „Phase”." },
+        "formy": { "label": "Formen im Text", "says": "Beugung und andere Formen des Namens." },
+        "lezyW": { "label": "Liegt in", "says": "Der größere Ort, in dem er liegt (Haus → Dorf → Region)." }
+      }
+    },
+    "term": {
+      "name": "Begriff",
+      "fields": {
+        "termin": { "label": "Begriff", "says": "Der Begriff in seiner Grundform." },
+        "definicja": { "label": "Definition", "says": "Die Definition, die in diesem Werk gilt — ein, zwei Sätze." },
+        "uzycie": { "label": "Gebrauch", "says": "Wie der Begriff eingeführt und gebraucht wird (z. B. „immer mit Adjektiv”, „erst das Bild, dann der Name”)." },
+        "zalecana": { "label": "Bevorzugte Form", "says": "Die Form, die wir schreiben, wenn mehrere möglich sind." },
+        "zakazane": { "label": "Verbotene Synonyme und Formen", "says": "Synonyme und Formen, die dieses Werk nicht gebraucht — die Prüfung meldet jedes Vorkommen und nennt die bevorzugte Form." },
+        "formy": { "label": "Formen im Text", "says": "Gebeugte Formen — daran erkennt die App den Begriff im Text ohne Link." },
+        "zrodla": { "label": "Quellen", "says": "Woher die Definition stammt: ein Werk der Bibliothek und die Stelle darin (Seite, Nummer, Vers). Leer: die eigene Definition des Werks." },
+        "wymaga": { "label": "Setzt voraus", "inverse": "Baut darauf auf", "says": "Begriffe und Ideen, die der Leser FRÜHER kennen muss, um diesen zu verstehen — die Prüfung meldet, wenn sie später eingeführt werden. Nur direkte." },
+        "czesc": { "label": "Teil von", "says": "Der weitere Begriff, zu dem dieser gehört." },
+        "przeciwienstwo": { "label": "Gegenteil", "says": "Der Begriff mit der entgegengesetzten Bedeutung." }
+      }
+    },
+    "idea": {
+      "name": "Idee",
+      "fields": {
+        "teza": { "label": "These", "says": "Die Idee oder These in einem Satz." },
+        "rozwiniecie": { "label": "Ausführung", "says": "Was die Idee sagt und warum sie für das Werk wichtig ist." },
+        "formy": { "label": "Formen im Text", "says": "Kurze Stichworte, an denen die Idee im Text erkannt wird." },
+        "zrodla": { "label": "Quellen", "says": "Woher die These stammt: ein Werk der Bibliothek und die Stelle darin. Leer: die eigene These des Autors." },
+        "wymaga": { "label": "Setzt voraus", "inverse": "Baut darauf auf", "says": "Was der Leser vorher kennen muss." }
+      }
+    },
+    "motif": {
+      "name": "Motiv",
+      "fields": {
+        "nazwa": { "label": "Name", "says": "Der Name des Motivs oder Themas (z. B. „Fluss”, „Vergebung”)." },
+        "opis": { "label": "Beschreibung", "says": "Was das Motiv im Werk bedeutet und wie es sich entwickelt." },
+        "zwiazany": { "label": "Verbunden mit", "says": "Motive, Ideen, Begriffe, mit denen es verwoben ist." }
+      }
+    },
+    "object": {
+      "name": "Gegenstand",
+      "fields": {
+        "nazwa": { "label": "Name", "says": "Der Name des Gegenstands." },
+        "opis": { "label": "Beschreibung", "says": "Wie er aussieht und welche Rolle er hat." },
+        "formy": { "label": "Formen im Text", "says": "Formen im Text." },
+        "wlasciciel": { "label": "Gehört zu", "says": "Wem oder wohin er gehört." }
+      }
+    },
+    "event": {
+      "name": "Ereignis",
+      "fields": {
+        "nazwa": { "label": "Name", "says": "Ein kurzer Name des Ereignisses." },
+        "kiedy": { "label": "Wann (erzählte Zeit)", "says": "Wann es in der erzählten Zeit geschieht (Jahr, Jahreszeit, „der Sommer nach dem Krieg”)." },
+        "gdzie": { "label": "Wo", "says": "Der Ort des Ereignisses." },
+        "kto": { "label": "Wer", "says": "Die Personen, die beteiligt sind." },
+        "opis": { "label": "Beschreibung", "says": "Was geschieht und was es verändert." }
+      }
+    },
+    "phase": {
+      "name": "Phase",
+      "fields": {
+        "nazwa": { "label": "Name der Phase", "says": "Z. B. „Anna — Kindheit”, „Das Haus vor dem Brand”." },
+        "czego": { "label": "Phase von", "says": "Die Person, der Ort oder das Ding, dessen Beschreibung in dieser Phase gilt." },
+        "od": { "label": "Gilt ab (im Werk)", "says": "Der Knoten der Struktur des Werks (Kapitel, Abschnitt) oder der Text, ab dem diese Beschreibung gilt. Leer: von Anfang an. Die Baza braucht das Skriptorium unter ihren Quellen." },
+        "do": { "label": "Gilt bis (im Werk)", "says": "Der Knoten oder Text, bis zu dem (mit allem darunter) diese Beschreibung gilt. Leer: bis zum Ende." },
+        "czasOd": { "label": "Ab (erzählte Zeit)", "says": "Der Beginn der Phase in der erzählten Zeit (z. B. „1950”, „7 Jahre”)." },
+        "czasDo": { "label": "Bis (erzählte Zeit)", "says": "Das Ende der Phase in der erzählten Zeit." },
+        "opis": { "label": "Beschreibung in dieser Phase", "says": "Wie die Person, der Ort, das Ding in dieser Phase ist — beim Schreiben jeder Einheit gezeigt, in der die Phase gilt." }
+      }
+    },
+    "note": {
+      "name": "Notiz zu einem Thema",
+      "fields": {
+        "tytul": { "label": "Titel", "says": "Ein kurzer Titel der Notiz." },
+        "temat": { "label": "Thema", "says": "Worum es in der Notiz geht — das besprochene Thema oder der Eintrag." },
+        "notatka": { "label": "Notiz", "says": "Überlegungen, Diskussion, Varianten." },
+        "decyzja": { "label": "Entscheidung", "says": "Was entschieden wurde (und ab wann es gilt)." },
+        "pytanie": { "label": "Offene Frage", "says": "Was noch zu klären ist." },
+        "gdzie": { "label": "Betrifft die Stelle im Werk", "says": "Knoten oder Texte des Werks, die die Notiz betrifft (z. B. „besprochen bei 2.1”)." }
+      }
+    }
+  }
+}

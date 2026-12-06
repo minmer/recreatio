@@ -217,6 +217,7 @@
     },
     "flowUseUnknown": "nieznane \"use\" ścieżki: „{value}” — dozwolone: self, lesson (albo nic: obie)",
     "transitionUnknown": "nieznane \"transition\" „{value}” ({step}) — dozwolone: fade, slide, zoom, none",
+    "drawingAtUnknown": "nieznane \"drawingAt\" „{value}” ({step}) — dozwolone: above, below (bez niego: below)",
     "implied": {
       "notObject": "Wiedza wynikająca: \"settings.implied\" nie jest obiektem — pominięte.",
       "unknownKey": "Wiedza wynikająca: nieznany klucz \"{key}\" w \"settings.implied\" — pominięty (znane: on, weight, decay, threshold, spotCheck, placement).",
@@ -868,7 +869,8 @@
     "notSolved": "{name}: rozwiązanie (\"solution\") nie osiąga celu — policzone do końca z tymi wartościami cel nie jest spełniony; uczący się po złej odpowiedzi zobaczy złe rozwiązanie.",
     "goalReached": "cel rysunku osiągnięty",
     "more": "… ({count} więcej)",
-    "emptyDrawing": "rysunek jest pusty albo nie jest poprawnym JSON z \"elements\" — karta nie powstanie"
+    "emptyDrawing": "rysunek jest pusty albo nie jest poprawnym JSON z \"elements\" — karta nie powstanie",
+    "slideDrawing": "Slajd „{step}” przebiegu „{flow}”: {problem}"
   },
   "json": {
     "courseSummary": "Kurs jako JSON — eksport i import",

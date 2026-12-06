@@ -157,6 +157,11 @@ Build at least these dimensions over one set of towers:
 - **Original languages.** Write the original first and the transliteration in italics after it: ἀποκάλυψις (*apokalypsis*). Check Greek against a dictionary of NT and LXX forms. Write Hebrew with consonants only.
 - **Literature.** A reading tower tells nothing that comes later in the book.
 - **Drawings** where they explain (chart, diagram, tree, timeline, `animation`/`drawing` for forces, motion, rays, circuits), always with words that say the same thing; the MCP examples (I8) are suggestions, never templates.
+- **Drawings that move** (`"drawing"` with `"vars"`, `"controls"`, `"sim"` on a `show` step; details and examples: `guide-visuals` §9a–9b).
+  - **When:** only where seeing or doing shows what words cannot — motion, how one quantity depends on another, an arrangement in space. Where it would repeat a sentence, leave it out. No number per path: the material decides, slide by slide.
+  - **Which role** (choose per step from the story of the path, note the reason in your builder notes): *observation first* (before the explanation, one task saying what to watch; strong for a visible, slightly surprising phenomenon, weak without a clear task); *leading forward* (a goal that moves the learner on and may count like a question; strong for skills — set, balance, build — but needs help after a failed attempt and costs time); *confirmation after the explanation* (safe but weakest, easily skipped; for abstract ideas); *depiction only* (sparingly, no controls, nothing that carries content alone). "Predict first, then see" (`"predict": true`) strengthens the first two where there is really something to predict.
+  - **How:** one drawing shows one thing, with two or three controls at most. Phone first: a drawing the learner operates gets its own short slide (one or two sentences: what to do, what to watch), the reasoning comes on the next slide. Choose numbers so that different quantities never show the same value. A value appears once (a label or a readout, not both). Check every drawing at the start values and at both ends of every slider with the layout check of `guide-visuals` §9b; what you did not check, report as not seen. `"alt"` and the slide's words still say what the drawing shows.
+  - **Maps** (```` ```map ````, question key `"map"`) get the same treatment: only where place, distance or route explains something; never names that give the answer away.
 - **Formatting.** Use the format's own markup: paragraphs, `> ` quotes with `> — Author`, `[^1]` footnotes, `[[words|@entry]]` links, and colour `[words]{.red}` used sparingly and always for the same role.
 
 ## 1.6 Paths and branching
@@ -365,6 +370,7 @@ short situation (without the answer) → class question: everyone votes ("predic
 - [ ] No meta-text and no hesitation; disputed points only in "Dla dociekliwych"; help slides do not infantilise.
 - [ ] Quotes checked with `read_text`; own interpretations marked; library citations with exact places.
 - [ ] Terms explained within the chain.
+- [ ] Every moving drawing earns its place, has a chosen role (noted), at most three controls, its own short slide on a phone, and was checked at the start values and both ends of every slider (`guide-visuals` §9b) — or the report says it was not seen.
 
 **Map and delivery**
 - [ ] Placement before long chains; question paths only for real questions.

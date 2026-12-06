@@ -9,13 +9,16 @@
  * er filtert nur, was hier gerechnet ist: die Befunde sind dieselben wie in der App.
  */
 
-import { str, type LibEntry } from '../../library/libraryKinds';
+import { ids, str, type LibEntry } from '../../library/libraryKinds';
 import { checkWork, inWorkLang, templatesOf, type Finding } from './workChecks';
 import { contextAt } from './workContext';
 import { EMPTY_KNOWLEDGE, type WorkEntity, type WorkKnowledge } from './workKnowledge';
 import { analyseConcepts, hasProse, occurrencesOf, type MarkLook } from './workMarks';
 import { rulesAt, rulesOf } from './workRules';
 import { templateSig, type UnitTemplate } from './workTemplates';
+import { workGuide, type Guide, type GuideStep } from './workGuide';
+import { analysePassages, NO_COUNTS, type Passage, type PassageAnalysis, type PassageStatus } from './workPassages';
+import { workProgress, type WorkProgress } from './workProgress';
 import {
   allNodes, levelOf, nodeStage, openNotes, readDecisions, readQuestions, readReview, readThread, readWork, roleOf, stageOf, stageProgress, wordsOf, workingLevel,
   type WorkModel
@@ -63,6 +66,27 @@ export interface WorkBrief {
   readonly nodes: readonly Record<string, unknown>[];
   readonly knowledge: readonly Record<string, unknown>[];
   readonly paths: readonly WorkBriefPath[];
+  /**
+   * 2026-12-06 (C49) — WO DAS WERK STEHT UND WAS ALS NÄCHSTES: das Ganze, die Zahlen je Zustand, die Balance je Ebene, die
+   * letzte Arbeit (`workProgress.ts`) und der Schritt des Wegweisers (`workGuide.ts`, auf dem ersten Weg). Der Zustand
+   * jedes Knotens steht AM KNOTEN (`state`, `active`, `lastAt`, `read`, `balance` bei Knoten mit Kindern) — so bleibt
+   * die Abschrift auch bei tausend Knoten klein, und `get_work_progress` liest ihn in Lesereihenfolge.
+   */
+  readonly progress?: Record<string, unknown>;
+  readonly guide?: Record<string, unknown>;
+  /** 2026-12-06 (C49) — die Arten der Abschnitte des Werks, die Art für Unmarkiertes, die Quellen und der Kernwortschatz des Ganzen. */
+  readonly passageKinds?: readonly Record<string, unknown>[];
+  readonly defaultKind?: string;
+  readonly sources?: readonly Record<string, unknown>[];
+  readonly wholeMarks?: readonly Record<string, unknown>[];
+  /** Die Abschnitte gezählt: das ganze Werk und je Ebene. */
+  readonly passages?: Record<string, unknown>;
+  /**
+   * Jede Quelle, die ein Abschnitt, ein Knoten oder das Ganze nennt (so wie geschrieben: Kennung oder `@schlüssel`), aufgelöst
+   * auf den Eintrag der Bibliothek: Kennung, Art, Titel, das Werk (bei einem Zitat das Werk des Zitats) und die Stelle des
+   * Zitats. `get_work_sources` sucht damit den vollen Text (`read_text`).
+   */
+  readonly sourceIndex?: Readonly<Record<string, Record<string, unknown>>>;
 }
 
 const put = (out: Record<string, unknown>, key: string, value: unknown) => {
@@ -85,6 +109,14 @@ function briefOf(model: WorkModel, project: LibEntry, look: MarkLook, knowledge:
   const templates = templatesOf(look);
   const usedTemplates = new Set(allNodes(model).map((n) => n.template).filter((x): x is string => x !== null));
   for (const r of rules) if (r.template !== null) usedTemplates.add(r.template);
+  /* 2026-12-06 (C49) — Fortschritt, Abschnitte, Wegweiser: was davon nicht rechnet, nimmt der Abschrift nicht das Werk. */
+  const progress = safely<WorkProgress | null>(() => workProgress(model, look), null);
+  const passages = safely<PassageAnalysis | null>(() => analysePassages(model, look), null);
+  const statusesOf = new Map<string, PassageStatus[]>();
+  for (const s of passages?.statuses ?? []) statusesOf.set(s.node, [...(statusesOf.get(s.node) ?? []), s]);
+  const sourceIndex: Record<string, Record<string, unknown>> = {};
+  const noteSource = (token: string) => { if (token !== '' && sourceIndex[token] === undefined) sourceIndex[token] = sourceInfo(token, look); };
+  for (const s of model.sources) noteSource(s.source);
 
   const nodes = allNodes(model).map((n) => {
     const out: Record<string, unknown> = { id: n.id };
@@ -124,6 +156,21 @@ function briefOf(model: WorkModel, project: LibEntry, look: MarkLook, knowledge:
     if (hasProse(n, look)) out.prose = true;
     put(out, 'plan', n.marks.map((m) => ({ entity: m.entry, role: m.role, ...(m.how === undefined ? {} : { how: m.how }) })));
     put(out, 'undelivered', analysis.undelivered.filter((u) => u.node === n.id).map((u) => ({ entity: u.entity, role: u.role })));
+    /* 2026-12-06 (C49) — der Zustand (wie der Autor arbeitet) und die Abschnitte mit Art, Verweisen, Prüfung und Vorschlag. */
+    const np = progress?.nodes.get(n.id);
+    if (np !== undefined) {
+      out.state = np.state;
+      if (np.active) out.active = true;
+      put(out, 'lastAt', np.lastAt);
+      put(out, 'lastWhat', np.lastWhat);
+      if (np.read) out.read = true;
+    }
+    const branch = progress?.branches.get(n.id);
+    if (branch !== undefined && n.children.length > 0) out.balance = { ...branch };
+    for (const s of n.sources) noteSource(s.source);
+    const mine = statusesOf.get(n.id) ?? [];
+    for (const p of n.passages) for (const r of p.refs) if (r.to === 'source') noteSource(r.target);
+    put(out, 'passages', n.passages.map((p) => passageOut(p, mine.find((s) => s.passage.id === p.id))));
     return out;
   });
 
@@ -176,8 +223,58 @@ function briefOf(model: WorkModel, project: LibEntry, look: MarkLook, knowledge:
     };
   });
 
+  /* 2026-12-06 (C49) — der nächste Schritt auf dem ersten Weg (die Leiste der App zeigt denselben). */
+  const firstReport = reports[0];
+  const guide = progress === null ? null : safely<Guide | null>(() => workGuide(model, look, progress, {
+    findings: firstReport?.findings ?? [], passages: passages?.overview ?? null, pathKey: firstReport?.path.key ?? ''
+  }), null);
+  const numberOf = new Map<string, string>();
+  if (firstReport !== undefined) for (const p of firstReport.register.placed) numberOf.set(p.node.id, p.number);
+  const stepOut = (s: GuideStep): Record<string, unknown> => {
+    const o: Record<string, unknown> = { action: s.action, tab: s.tab };
+    put(o, 'node', s.node);
+    put(o, 'number', s.number || (s.node === null ? '' : numberOf.get(s.node) ?? ''));
+    put(o, 'title', s.title);
+    if (s.depth !== null) o.depth = s.depth;
+    put(o, 'levelName', s.levelName);
+    if (s.count > 0) o.count = s.count;
+    return o;
+  };
+  const extra: Record<string, unknown> = {};
+  if (progress !== null) {
+    extra.progress = {
+      whole: { ...progress.whole, balance: { ...progress.whole.balance } },
+      counts: { ...progress.counts },
+      levels: progress.levels.map((l) => ({ depth: l.depth, name: l.name, balance: { ...l.balance } })),
+      recent: progress.recent.map((r) => ({ ...r, ...(numberOf.has(r.node) ? { number: numberOf.get(r.node) } : {}) }))
+    };
+  }
+  if (guide !== null) extra.guide = { stand: { ...guide.stand }, next: stepOut(guide.next), also: guide.also.map(stepOut) };
+  put(extra, 'passageKinds', model.passageKinds.map((k) => {
+    const o: Record<string, unknown> = { key: k.key, name: k.name, color: k.color, source: k.source, part: k.part, entry: k.entry };
+    put(o, 'says', k.says);
+    put(o, 'mark', k.mark);
+    if (k.sourcePlace) o.sourcePlace = true;
+    if (k.sourceFullText) o.sourceFullText = true;
+    if (k.partEarlier) o.partEarlier = true;
+    if (k.entryEarlier) o.entryEarlier = true;
+    if (k.maxRefs !== null) o.maxRefs = k.maxRefs;
+    put(o, 'forbid', k.forbid);
+    return o;
+  }));
+  put(extra, 'defaultKind', model.defaultKind);
+  put(extra, 'sources', model.sources.map((s) => ({ ...s })));
+  put(extra, 'wholeMarks', model.wholeMarks.map((m) => ({ entity: m.entry, role: m.role, ...(m.how === undefined ? {} : { how: m.how }) })));
+  if (passages !== null && passages.overview.total.claims + passages.statuses.length > 0) {
+    extra.passages = { total: { ...passages.overview.total }, levels: passages.overview.levels.map((l) => ({ depth: l.depth, counts: { ...l.counts } })) };
+  } else if (allNodes(model).some((n) => n.passages.length > 0)) {
+    extra.passages = { total: { ...NO_COUNTS, claims: allNodes(model).reduce((k, n) => k + n.passages.length, 0) }, levels: [] };
+  }
+  if (Object.keys(sourceIndex).length > 0) extra.sourceIndex = sourceIndex;
+
   const d = project.data;
   return {
+    ...extra,
     v: WORK_BRIEF_VERSION,
     project: project.id,
     ...(project.key === undefined ? {} : { key: project.key }),
@@ -245,4 +342,56 @@ function reviewSummary(model: WorkModel): WorkBrief['review'] {
     unreviewed: all.filter((n) => n.review === '').length,
     openNotes: all.reduce((k, n) => k + openNotes(n).length, 0)
   };
+}
+
+/** 2026-12-06 (C49) — ein Teil, der nicht rechnet, fehlt in der Abschrift; das Werk bleibt. */
+function safely<T>(run: () => T, fallback: T): T {
+  try { return run(); } catch { return fallback; }
+}
+
+/**
+ * Ein Abschnitt für die KI: Art, Anker (`at` = der genaue Wortlaut), Plan oder Text, Aussage, Verweise, das Urteil des
+ * Autors und ein Vorschlag einer KI; dazu, wie er im Text steht (`anchoring`), im wievielten Akapit (`para`, ab 1, wie
+ * die Notizen) und der Zustand der Prüfung (`check`: ein Urteil, `stale` = seit dem Urteil geändert, `open`).
+ */
+function passageOut(p: Passage, s: PassageStatus | undefined): Record<string, unknown> {
+  const o: Record<string, unknown> = { id: p.id, kind: p.kind };
+  put(o, 'kindName', s?.kind?.name);
+  if (p.plan) o.plan = true;
+  put(o, 'at', p.at);
+  put(o, 'says', p.says);
+  put(o, 'refs', p.refs.map((r) => {
+    const x: Record<string, unknown> = { to: r.to, target: r.target };
+    put(x, 'place', r.place);
+    put(x, 'note', r.note);
+    return x;
+  }));
+  if (p.needsSource) o.needsSource = true;
+  put(o, 'verdict', p.verdict);
+  put(o, 'verdictNote', p.verdictNote);
+  put(o, 'verdictAt', p.verdictAt);
+  put(o, 'proposal', p.proposal);
+  put(o, 'proposalNote', p.proposalNote);
+  put(o, 'proposalAt', p.proposalAt);
+  if (s !== undefined) {
+    o.anchoring = s.anchoring;
+    o.check = s.check;
+    if (s.para !== null) o.para = s.para + 1;
+    if (s.sourced) o.sourced = true;
+  }
+  return o;
+}
+
+/** Eine genannte Quelle, aufgelöst auf die Bibliothek (nur, was dieser Blick lesen kann; sonst nur `unresolved`). */
+function sourceInfo(token: string, look: MarkLook): Record<string, unknown> {
+  const clean = token.trim();
+  const hit = look.get(clean) ?? look.byKey(clean.replace(/^@/u, ''));
+  if (hit === undefined) return { unresolved: true };
+  const o: Record<string, unknown> = { id: hit.id, kind: hit.kind };
+  put(o, 'key', hit.key);
+  put(o, 'title', str(hit.data, 'title') || str(hit.data, 'name') || str(hit.data, 'text').slice(0, 80));
+  const work = hit.kind === 'work' ? hit.id : hit.kind === 'quote' ? ids(hit.data, 'work')[0] : undefined;
+  put(o, 'work', work);
+  if (hit.kind === 'quote') put(o, 'locator', str(hit.data, 'locator'));
+  return o;
 }

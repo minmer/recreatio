@@ -147,4 +147,5 @@ WorkMcpChecks.Run(Check);
 SchemeChecks.Run(Check);
 await ImportCheckChecks.RunAsync(Check);
 await WorldChecksChecks.RunAsync(Check);
+await DrawingChecks.RunAsync(Check);
 Console.WriteLine($"Passed {checks} chat authorization, scheduling and availability checks.");

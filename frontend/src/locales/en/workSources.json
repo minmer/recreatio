@@ -1,0 +1,211 @@
+{
+  "state": {
+    "open": "open",
+    "stale": "changed since checked",
+    "confirmed": "confirmed",
+    "unsupported": "not supported",
+    "contradicts": "contradicts",
+    "check": "to check"
+  },
+  "count": {
+    "claims": "Claims",
+    "withSource": "With source",
+    "confirmed": "Confirmed",
+    "unsupported": "Not supported",
+    "contradicts": "Contradicts",
+    "check": "To check",
+    "open": "Open",
+    "stale": "Changed",
+    "proposals": "AI proposals",
+    "detached": "Detached"
+  },
+  "refTo": {
+    "source": "Source",
+    "part": "Part of the work",
+    "entry": "Knowledge entry"
+  },
+  "kind": {
+    "none": "no kind",
+    "keyPlaceholder": "key of the kind",
+    "needsSource": "needs a source",
+    "needsPlace": "with the place in the source",
+    "needsFullText": "source with full text in the Library",
+    "needsPart": "needs a part of the work",
+    "partEarlier": "the part must come earlier",
+    "needsEntry": "needs a knowledge entry",
+    "entryEarlier": "the entry must be introduced before",
+    "maxRefs": {
+      "one": "at most {count} reference",
+      "other": "at most {count} references"
+    },
+    "forbidQuote": "no quotation marks",
+    "forbidCite": "no citations [@…]"
+  },
+  "kinds": {
+    "lead": "What kinds of statements this work's text is made of — from a source, a recall of something earlier, an own interpretation, a quotation, an example … Each kind has a colour and a margin mark for reading, and rules for its references that the checks follow.",
+    "none": "No kinds yet — the work's template usually brings them; add your own here.",
+    "newKind": "new kind",
+    "autoColor": "automatic",
+    "forbid": {
+      "quote": "No quotation marks",
+      "cite": "No citations [@…]"
+    },
+    "up": "Up",
+    "down": "Down",
+    "add": "Add a kind",
+    "noDefault": "none (unmarked text has no kind)",
+    "exampleBefore": "A sentence of the text, and",
+    "exampleMarked": "this passage of the kind",
+    "exampleAfter": "as it is marked while reading."
+  },
+  "panel": {
+    "newTitle": "Mark a passage",
+    "editTitle": "Passage",
+    "plan": "In the plan (what the text must deliver)",
+    "noKinds": "This work has no passage kinds yet.",
+    "toSettings": "Settings",
+    "at": "Its words in the text",
+    "atHint": "The exact words; a long passage as “beginning … end”.",
+    "saysPlan": "What it will say",
+    "noRefs": "No references.",
+    "unresolved": "“{target}” — not found",
+    "place": "Place (p. 12, no. 21, Jn 3:16)",
+    "partPlace": "Passage in it (optional)",
+    "add": {
+      "source": "+ Source",
+      "part": "+ Part",
+      "entry": "+ Entry"
+    },
+    "pickPart": "Choose a part …",
+    "verdict": "Your verdict",
+    "verdictAt": "Checked on {at}",
+    "removeAsk": "Delete this passage with its references and verdict?",
+    "saveFailed": "The passage could not be saved."
+  },
+  "proposal": {
+    "by": "AI proposes:",
+    "accept": "Accept",
+    "reject": "Reject"
+  },
+  "read": {
+    "marks": "Passage marks",
+    "filter": "Show",
+    "filterAll": "all passages",
+    "filterKind": "only: {kind}",
+    "hideOthers": "hide the rest",
+    "check": "Check sources",
+    "readOn": "read {at}",
+    "markRead": "Mark as read",
+    "unmarkRead": "Read — undo",
+    "changedSince": "Changed since read on {at}",
+    "saveFailed": "Could not be saved.",
+    "markPassage": "Mark passage",
+    "noSays": "(nothing said yet)",
+    "planned": {
+      "one": "{count} planned passage:",
+      "other": "{count} planned passages:"
+    },
+    "detached": {
+      "one": "{count} detached passage (its words are no longer in the text):",
+      "other": "{count} detached passages (their words are no longer in the text):"
+    }
+  },
+  "side": {
+    "label": "Passage and its references",
+    "prev": "◀ Previous",
+    "next": "Next ▶",
+    "prevKey": "Previous passage (k)",
+    "nextKey": "Next passage (j)",
+    "count": {
+      "one": "{count} passage",
+      "other": "{count} passages"
+    },
+    "follow": "Follow the reading",
+    "empty": "Scroll through the text — the passages of the paragraph you are reading show here.",
+    "nonePara": "Paragraph {para} has no marked passage.",
+    "selectHint": "Select words in the text to mark one.",
+    "where": "{number} ¶{para}",
+    "detached": "Its words are no longer in the text — anchor it again or delete it.",
+    "moved": "Found only approximately (spacing or punctuation changed).",
+    "followTerm": "Show the entry"
+  },
+  "term": {
+    "title": "Term",
+    "notKnowledge": "Not an entry of this work's knowledge.",
+    "introduced": "Introduced:",
+    "notIntroduced": "Not introduced on this path.",
+    "defined": "Defined:",
+    "uses": {
+      "one": "used {count} time later",
+      "other": "used {count} times later"
+    }
+  },
+  "pane": {
+    "unresolved": "This source is not in the Library (or cannot be read here).",
+    "addWork": "Add it in the Library",
+    "quoteAt": "Quote, {place}",
+    "quoteNoPlace": "Quote without a place.",
+    "notSource": "This entry is not a source of the Library.",
+    "noFullText": "The full text of this work is not in the Library — the place cannot be shown.",
+    "addText": "Add the full text",
+    "ambiguous": "The place is ambiguous in the text: {why}",
+    "noPlace": "No place given — the whole work is cited.",
+    "placeNotFound": "The place is not found in the full text: {why}",
+    "otherEdition": "Shown in another edition: {title}",
+    "reader": "Open in the reader",
+    "opening": "Opening the text …",
+    "failed": "This part of the text cannot be opened right now.",
+    "notInPart": "The place cannot be seen in this part of the text.",
+    "more": {
+      "one": "… and {count} more block in the reader.",
+      "other": "… and {count} more blocks in the reader."
+    }
+  },
+  "overview": {
+    "title": "Sources of the work",
+    "lead": "Every claim of the text with its source and your verdict, per level and per unit. Click a unit to check it side by side with its sources.",
+    "back": "Overview",
+    "read": "Read",
+    "noKinds": "This work has no passage kinds yet — set them up first.",
+    "level": "Level",
+    "levelN": "Level {n}",
+    "unit": "Unit",
+    "bar": "Progress",
+    "barLabel": "{confirmed} of {claims} confirmed",
+    "none": "No marked claims yet.",
+    "total": {
+      "one": "{count} claim, {sourced} with a source, {confirmed} confirmed.",
+      "other": "{count} claims, {sourced} with a source, {confirmed} confirmed."
+    },
+    "showAll": "Show all units",
+    "planned": {
+      "one": "{count} planned",
+      "other": "{count} planned"
+    }
+  },
+  "unit": {
+    "counts": {
+      "one": "{count} claim, {open} to do",
+      "other": "{count} claims, {open} to do"
+    },
+    "nextOpen": "Next open claim",
+    "nextUnit": "Next unit with open claims: {number} {title}",
+    "none": "No passages in this unit yet.",
+    "markInRead": "Mark them while reading",
+    "planned": "planned",
+    "delivered": "delivered by the text",
+    "notDelivered": "not delivered by the text",
+    "noSource": "No source.",
+    "sourceMissing": "This claim needs a source, and none is given."
+  },
+  "missing": {
+    "title": "Missing sources",
+    "unresolvedLead": "Cited, but not in the Library:",
+    "noTextLead": "In the Library, but without full text (the claims cannot be read beside their source):",
+    "uses": {
+      "one": "{count} reference",
+      "other": "{count} references"
+    },
+    "needed": "its kind requires the full text"
+  }
+}

@@ -5,9 +5,79 @@
 .cg-slide-pair { container-type: inline-size; }
 .cg-slide-pair-grid { display: grid; gap: var(--wk-space-3); }
 .cg-slide-pair-text, .cg-slide-pair-drawing { min-width: 0; }
-.cg-slide-pair-drawing { margin: 0; overflow: hidden; }
+.cg-slide-pair-drawing { position: relative; margin: 0; overflow: hidden; }
 @container (min-width: 34rem) {
   .cg-slide-pair-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+}
+
+/*
+  2026-12-06 (owner, pilot @fiz/f/fala) — "drawingAt": "above" puts the drawing over the text on a narrow screen; footnotes
+  (`.cg-slide-pair-notes`, filled by the text's NoteList through `NotesSlot`) always come last, after the drawing.
+*/
+.cg-slide-pair.is-above .cg-slide-pair-drawing { order: -1; }
+@container (min-width: 34rem) {
+  .cg-slide-pair.is-above .cg-slide-pair-drawing { order: 0; }
+}
+.cg-slide-pair-notes { min-width: 0; margin-top: var(--wk-space-3); }
+.cg-slide-pair-notes:empty { display: none; }
+/* The drawing shrinks so that it and its controls fit above the bar "Wstecz / Dalej" (`useStageFit`, SlideDrawing.tsx). */
+.cg-slide-pair .lv-stage { max-height: var(--slide-stage-max, none); }
+/* A phone in landscape (wide but short): text, then the drawing with its controls BESIDE it — both on one screen. */
+@media (max-height: 32rem) {
+  @container (min-width: 34rem) {
+    .cg-slide-pair-grid { grid-template-columns: minmax(0, 1fr); }
+    .cg-slide-pair.is-above .cg-slide-pair-drawing { order: -1; }
+    .cg-slide-pair-drawing .lv-in { grid-template-columns: minmax(0, 3fr) minmax(12rem, 2fr); align-items: start; }
+    /* The button stands in the figure's corner — above the controls here, not on the first value. */
+    .cg-slide-pair-drawing .lv-panel { padding-top: 2.5rem; }
+  }
+}
+
+/* The button "on the whole screen" in the drawing's corner. */
+.cg-slide-full-open {
+  position: absolute;
+  top: var(--wk-space-1);
+  right: var(--wk-space-1);
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--wk-line);
+  border-radius: var(--wk-radius-sm);
+  background: color-mix(in srgb, var(--wk-surface) 88%, transparent);
+  color: var(--wk-ink);
+  cursor: pointer;
+}
+.cg-slide-full-open:hover { border-color: var(--wk-line-strong); background: var(--wk-surface); }
+.cg-slide-full-open:focus-visible { outline: 2px solid var(--wk-ring); outline-offset: 2px; }
+.cg-slide-full-open svg, .cg-slide-full-close svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The drawing on the whole screen: the same drawing (moved here), its controls and readouts under it, beside it in landscape. */
+.cg-slide-full {
+  position: fixed;
+  inset: 0;
+  z-index: var(--wk-z-dialog);
+  box-sizing: border-box;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--wk-space-2);
+  padding: calc(var(--wk-space-2) + env(safe-area-inset-top, 0px)) calc(var(--wk-space-3) + env(safe-area-inset-right, 0px)) calc(var(--wk-space-2) + env(safe-area-inset-bottom, 0px)) calc(var(--wk-space-3) + env(safe-area-inset-left, 0px));
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: var(--wk-surface);
+  color: var(--wk-ink);
+}
+.cg-slide-full-head { display: flex; justify-content: flex-end; }
+.cg-slide-full-body, .cg-slide-full-body > .cg-slide-live { display: grid; min-height: 0; min-width: 0; }
+.cg-slide-full .lv { max-width: none; height: 100%; min-height: 0; }
+.cg-slide-full .lv-in { height: 100%; grid-template-rows: minmax(0, 1fr) auto; }
+.cg-slide-full .lv-stage { height: 100%; max-height: none; min-height: 0; }
+.cg-slide-full .lv-panel { max-height: 45dvh; overflow-y: auto; }
+@media (orientation: landscape) {
+  .cg-slide-full .lv-in { grid-template-columns: minmax(0, 1fr) minmax(14rem, 32%); grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  .cg-slide-full .lv-panel { max-height: none; align-content: center; }
 }
 
 /* 2026-11-26 — Nauka → Grafiki (`GraphicsTab.tsx`). */

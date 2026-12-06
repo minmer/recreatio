@@ -15,6 +15,9 @@
  *                              geändert oder Teile fehlen
  *   Regeln am Wortlaut         Satzlänge, Wörter höchstens/mindestens, verbotene/verlangte Wendungen, genau ein Neues
  *   Quellen                    Zitat ohne Ziel · Zitat weicht vom vollen Text der Bibliothek ab
+ *   Abschnitte (2026-12-06)    was die Art verlangt (Quelle, Stelle, voller Text, früherer Teil, vorher eingeführt,
+ *                              höchstens N Verweise, keine Zitate) · Quelle ausserhalb der Quellen des Werks · Plan
+ *                              nicht geliefert · Anker abgelöst · Urteile des Autors und Vorschläge der KI
  */
 
 import { t, withLang } from '../../core/i18n';
@@ -37,7 +40,8 @@ import {
 } from './workMarks';
 import { hasPhrase, numberParam, phrasesOf, rulesAt, rulesOf, sentencesOf, type WorkRule } from './workRules';
 import { hashOf, missingParts, readTemplate, templateSig, type UnitTemplate } from './workTemplates';
-import { pathsOf, roleOf, targetOf, wordsOf, type Placed, type WorkModel, type WorkPath } from './workModel';
+import { ancestors, pathsOf, roleOf, targetOf, wordsOf, type Placed, type WorkModel, type WorkPath } from './workModel';
+import { analysePassages, type PassageAnalysis, type PassageOptions, type PassageStatus } from './workPassages';
 
 export type Weight = 'must' | 'should' | 'info';
 
@@ -47,7 +51,11 @@ const FINDING_CODES = [
   'lengthOff', 'noPurpose', 'noRole', 'dimensionGap', 'templateChanged', 'templateMissingParts',
   'ruleSentence', 'ruleMaxWords', 'ruleMinWords', 'ruleForbid', 'ruleRequire', 'ruleOneNew', 'citationMissing', 'quoteMismatch',
   /* 2026-12-06 — Plan gegen Text. */
-  'plannedNotDelivered', 'unplannedIntro'
+  'plannedNotDelivered', 'unplannedIntro',
+  /* 2026-12-06 — Abschnitte und ihre Arten (`workPassages.ts`). */
+  'passageSourceMissing', 'passageRefMissing', 'passagePlaceMissing', 'sourceNoFullText', 'passageSourceUnresolved', 'placeNotFound',
+  'sourceOutOfScope', 'partNotEarlier', 'entryNotIntroduced', 'passageForbidden', 'passageNotDelivered', 'passageDetached',
+  'passageMaxRefs', 'claimUnsupported', 'claimContradicts', 'claimStale', 'claimProposal'
 ] as const;
 type FindingCode = (typeof FINDING_CODES)[number];
 
@@ -60,6 +68,8 @@ export interface Finding {
   readonly node?: string;
   readonly entity?: string;
   readonly rule?: string;
+  /** 2026-12-06 — der Abschnitt (`passages[].id` am Knoten), wenn der Befund einen betrifft. */
+  readonly passage?: string;
   /** Lesbar, in der Sprache der App: was, warum, was es behebt. */
   readonly message: string;
   readonly why: string;
@@ -77,6 +87,10 @@ interface CheckInput {
   readonly rules?: readonly WorkRule[];
   /** Der volle Text eines Werks der Bibliothek, wenn er offen ist — für den Vergleich eines Zitats. */
   readonly sourcePlain?: (workId: string) => string | undefined;
+  /** 2026-12-06 — die Abschnitte, schon gerechnet (sonst hier, mit `placeOf`). */
+  readonly passages?: PassageAnalysis;
+  /** Wo eine Stelle im vollen Text eines Werks steht (Standard: `placeFor` über den `look`). */
+  readonly placeOf?: PassageOptions['place'];
 }
 
 export interface CheckReport {
@@ -107,7 +121,8 @@ export function checkWork(input: CheckInput): CheckReport[] {
   const analysis = input.analysis ?? analyseConcepts(input.model, input.look, input.knowledge);
   const occurrences = input.occurrences ?? analysis.occurrences;
   const rules = input.rules ?? rulesOf(input.model, input.look);
-  return pathsOf(input.model).map((path) => checkPath({ ...input, occurrences, rules, analysis }, path));
+  const passages = input.passages ?? analysePassages(input.model, input.look, input.knowledge, input.placeOf === undefined ? {} : { place: input.placeOf });
+  return pathsOf(input.model).map((path) => checkPath({ ...input, occurrences, rules, analysis, passages }, path));
 }
 
 /**
@@ -136,7 +151,7 @@ function checkPathIn(input: CheckInput, path: WorkPath): CheckReport {
   const out: Finding[] = [];
   const nameOf = (id: string) => nodeName(model, placed, id);
   const entityName = (id: string) => knowledge.get(id)?.label ?? look.get(id)?.data.title?.toString() ?? t('work.check.someEntry');
-  const add = (code: FindingCode, weight: Weight, where: { node?: string; entity?: string; rule?: WorkRule }, params: Record<string, string | number> = {}) => {
+  const add = (code: FindingCode, weight: Weight, where: { node?: string; entity?: string; rule?: WorkRule; passage?: string }, params: Record<string, string | number> = {}) => {
     const full = {
       ...params,
       ...(where.node === undefined ? {} : { node: nameOf(where.node) }),
@@ -144,8 +159,9 @@ function checkPathIn(input: CheckInput, path: WorkPath): CheckReport {
       ...(where.rule === undefined ? {} : { rule: where.rule.rule })
     };
     out.push({
-      id: hashOf([path.key, code, where.node ?? '', where.entity ?? '', where.rule?.id ?? '', JSON.stringify(params)].join('|')),
+      id: hashOf([path.key, code, where.node ?? '', where.entity ?? '', where.rule?.id ?? '', where.passage ?? '', JSON.stringify(params)].join('|')),
       code, weight, path: path.key,
+      ...(where.passage === undefined ? {} : { passage: where.passage }),
       ...(where.node === undefined ? {} : { node: where.node }),
       ...(where.entity === undefined ? {} : { entity: where.entity }),
       ...(where.rule === undefined ? {} : { rule: where.rule.id }),
@@ -306,6 +322,10 @@ function checkPathIn(input: CheckInput, path: WorkPath): CheckReport {
     add('unplannedIntro', 'info', { node: o.node, entity: o.entity }, { para: (o.para ?? 0) + 1 });
   }
 
+  /* -- 2026-12-06: Abschnitte — Quellen, Stellen, Verweise, Urteile ---------------------------------------- */
+  const passages = input.passages ?? analysePassages(model, look, input.knowledge, input.placeOf === undefined ? {} : { place: input.placeOf });
+  passageChecks(model, look, passages, register, add, nameOf);
+
   const weightOrder: Readonly<Record<Weight, number>> = { must: 0, should: 1, info: 2 };
   const seen = new Set<string>();
   const unique = out.filter((f) => (seen.has(f.id) ? false : (seen.add(f.id), true)));
@@ -380,7 +400,99 @@ function quoteMismatches(text: LibEntry, look: MarkLook, sourcePlain: (workId: s
   return out;
 }
 
-type Add = (code: FindingCode, weight: Weight, where: { node?: string; entity?: string; rule?: WorkRule }, params?: Record<string, string | number>) => void;
+type Add = (code: FindingCode, weight: Weight, where: { node?: string; entity?: string; rule?: WorkRule; passage?: string }, params?: Record<string, string | number>) => void;
+
+/** Wie ein Abschnitt in einem Befund heisst: der Anfang seines Wortlauts (oder, im Plan, dessen, was er sagen soll). */
+const passageName = (s: PassageStatus): string => {
+  const words = (s.passage.at || s.passage.says || s.passage.id).replace(/\s+/gu, ' ').trim();
+  return words.length > 60 ? `${words.slice(0, 59)}…` : words;
+};
+
+/** Die Quellen, die das Werk für einen Knoten nennt: an ihm, an seinen Vorfahren, am Ganzen (aufgelöst; ein Zitat auch als sein Werk). */
+function sourcesInScope(model: WorkModel, look: MarkLook, nodeId: string): Set<string> {
+  const node = model.nodes.get(nodeId);
+  const lists = [model.sources, ...(node === undefined ? [] : [node.sources, ...ancestors(model, node).map((a) => a.sources)])];
+  const out = new Set<string>();
+  for (const list of lists) {
+    for (const s of list) {
+      if (s.source === '') continue;
+      const hit = look.get(s.source) ?? look.byKey(s.source.replace(/^@/u, ''));
+      out.add(s.source);
+      if (hit !== undefined) { out.add(hit.id); if (hit.kind === 'quote') for (const w of ids(hit.data, 'work')) out.add(w); }
+    }
+  }
+  return out;
+}
+
+/**
+ * 2026-12-06 — DIE PRÜFUNG DER ABSCHNITTE auf einem Weg: was die Art verlangt (Quelle, Stelle, voller Text, ein früherer
+ * Teil, ein vorher eingeführter Eintrag, höchstens N Verweise, keine Zitate), ob der Text den Plan liefert, ob der
+ * Anker noch steht, und die Urteile des Autors (nicht gestützt, widerspricht, überholt) und Vorschläge der KI.
+ * Unmarkierter Text erzeugt keine Befunde. Der volle Text: geprüft wird, was synchron erreichbar ist — das Verzeichnis
+ * eines Textes (ob es ihn gibt, in welchen Teil die Stelle fällt), nicht der Wortlaut der Teile (`PassageOptions`).
+ */
+function passageChecks(model: WorkModel, look: MarkLook, analysis: PassageAnalysis, register: Register, add: Add, nameOf: (id: string) => string): void {
+  const listsSources = model.sources.some((s) => s.source !== '') || [...model.nodes.values()].some((n) => n.sources.some((s) => s.source !== ''));
+  for (const at of register.placed) {
+    const list = analysis.byNode.get(at.node.id) ?? [];
+    if (list.length === 0) continue;
+    const node = at.node.id;
+    const scope = listsSources ? sourcesInScope(model, look, node) : null;
+    for (const s of list) {
+      const p = s.passage;
+      const k = s.kind;
+      const where = { node, passage: p.id };
+      const name = passageName(s);
+      const kindName = k?.name ?? s.kindKey;
+      const sources = s.refs.filter((r) => r.ref.to === 'source');
+      if (sources.length === 0 && (k?.source === 'required' || p.needsSource)) add('passageSourceMissing', 'must', where, { passage: name, kind: kindName });
+      for (const to of ['part', 'entry'] as const) {
+        const need = to === 'part' ? k?.part : k?.entry;
+        if (need === 'required' && !s.refs.some((r) => r.ref.to === to)) add('passageRefMissing', 'should', where, { passage: name, kind: kindName, to: t(`work.check.refTo.${to}`) });
+      }
+      for (const r of s.refs) if (r.id === null) add('passageSourceUnresolved', 'must', where, { passage: name, target: r.ref.target, to: t(`work.check.refTo.${r.ref.to}`) });
+      for (const r of sources) {
+        if (r.id === null) continue;
+        if (k?.sourcePlace === true && (r.locator ?? '') === '') add('passagePlaceMissing', 'should', where, { passage: name, source: r.title });
+        if (k?.sourceFullText === true && r.fullText !== true) add('sourceNoFullText', 'should', where, { passage: name, source: r.title });
+        if (r.placeFound === false) add('placeNotFound', 'should', where, { passage: name, source: r.title, place: r.locator ?? '' });
+        if (scope !== null && !scope.has(r.id) && (r.workId === undefined || !scope.has(r.workId))) add('sourceOutOfScope', 'should', where, { passage: name, source: r.title });
+      }
+      if (k?.partEarlier === true) {
+        for (const r of s.refs) {
+          if (r.ref.to !== 'part' || r.id === null) continue;
+          const there = register.posOf.get(r.id);
+          let earlier = there !== undefined && there < at.pos;
+          if (there === at.pos && r.passageId !== undefined && s.para !== null) {
+            const target = (analysis.byNode.get(r.id) ?? []).find((x) => x.passage.id === r.passageId);
+            earlier = target !== undefined && target.para !== null && target.para < s.para;
+          }
+          if (!earlier) add('partNotEarlier', 'must', where, { passage: name, part: there === undefined ? r.title : nameOf(r.id) });
+        }
+      }
+      if (k?.entryEarlier === true) {
+        for (const r of s.refs) {
+          if (r.ref.to !== 'entry' || r.id === null) continue;
+          const first = register.byEntity.get(r.id)?.first ?? null;
+          if (first === null || beforeIntro({ pos: at.pos, ...(s.para === null ? {} : { para: s.para }) }, first)) {
+            add('entryNotIntroduced', 'must', { ...where, entity: r.id }, { passage: name });
+          }
+        }
+      }
+      if (!p.plan && k !== undefined) {
+        if (k.forbid.includes('quote') && s.quotes) add('passageForbidden', 'must', where, { passage: name, kind: k.name, what: t('work.check.forbidWhat.quote') });
+        if (k.forbid.includes('cite') && s.cites) add('passageForbidden', 'must', where, { passage: name, kind: k.name, what: t('work.check.forbidWhat.cite') });
+      }
+      if (k !== undefined && k.maxRefs !== null && s.refs.length > k.maxRefs) add('passageMaxRefs', 'should', where, { passage: name, kind: k.name, count: s.refs.length, max: k.maxRefs });
+      if (s.delivered === false) add('passageNotDelivered', 'should', where, { passage: name, kind: kindName });
+      if (s.anchoring === 'detached') add('passageDetached', 'should', where, { passage: name });
+      if (s.check === 'unsupported') add('claimUnsupported', 'must', where, { passage: name, note: p.verdictNote });
+      if (s.check === 'contradicts') add('claimContradicts', 'must', where, { passage: name, note: p.verdictNote });
+      if (s.check === 'stale') add('claimStale', 'should', where, { passage: name, verdict: t(`libraryKinds.verdicts.${p.verdict}`) });
+      if (s.proposalWaiting) add('claimProposal', 'info', where, { passage: name, proposal: t(`libraryKinds.verdicts.${p.proposal}`), note: p.proposalNote });
+    }
+  }
+}
 
 /** Was eine Regel am Wortlaut prüft. */
 function ruleCheck(rule: WorkRule, at: Placed, plain: string, here: readonly Occurrence[], add: Add, words: number): void {

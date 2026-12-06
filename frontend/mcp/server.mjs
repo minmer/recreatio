@@ -226,6 +226,32 @@ function buildServer() {
     annotations: READ_ONLY
   }, guarded(async (args) => answer(await previewer(args.renderer).knowledge(args))));
 
+  /*
+    2026-12-06 — EIN RYSUNEK ALS BILD: das Bild einer Folie (oder einer Grafik, einer Frage "interactive") in einem Baustein „Animacja",
+    so breit wie auf einer Folie (höchstens 21,3rem — die Spalte des Bildes neben dem Text), bei Werten, die man vorgibt.
+  */
+  server.registerTool('preview_drawing', {
+    title: 'Preview one drawing',
+    description: 'Render ONE drawing (the "drawing" JSON of a slide, a graphic or an interactive question: size, vars, controls, sim, elements …) with the real app in a headless browser, at a device and with chosen variable values — a picture of the drawing with its controls, about as wide as on a slide (the drawing column beside the text: at most 21.3rem ≈ 341 px; on a phone the whole width). It is drawn as a page module "Animacja" (the same LiveDrawing as on a slide), so the slide text, the bar "Wstecz / Dalej" and the fitting of the drawing above it are not shown. For the geometry without a picture (boxes, overlaps, controls on a phone) use check_drawing of the Recreatio MCP.',
+    inputSchema: {
+      drawing: z.union([z.string(), z.record(z.string(), z.any())]).describe('The drawing — a JSON object or JSON text.'),
+      device: z.enum(['phone', 'phone-landscape', 'desktop']).optional().describe('phone 390×844 (default), phone-landscape 844×390, desktop 1280×800.'),
+      vars: z.record(z.string(), z.number()).optional().describe('Start values instead of those in "vars": {"name": number}.'),
+      theme: z.enum(['light', 'dark']).optional(),
+      renderer: docArgs.renderer
+    },
+    annotations: READ_ONLY
+  }, guarded(async ({ drawing, device, vars, theme, renderer, onProgress }) => {
+    let d = drawing;
+    if (typeof d === 'string') { try { d = JSON.parse(d); } catch { throw new UserError('"drawing" is not JSON.'); } }
+    if (typeof d !== 'object' || d === null || Array.isArray(d)) throw new UserError('"drawing" must be a JSON object (size, elements …).');
+    const config = { ...d, ...(d.max === undefined ? { max: 21.3 } : {}) };
+    if (vars !== undefined && Array.isArray(d.vars)) config.vars = d.vars.map((v) => (v && typeof v === 'object' && typeof vars[v.name] === 'number' ? { ...v, value: vars[v.name] } : v));
+    const doc = { format: 'recreatio/page', version: 1, title: 'Drawing', modules: [{ kind: 'animation', size: { colSpan: 6, rowSpan: 5 }, config }] };
+    const viewport = device === 'phone-landscape' ? '844x390' : device === 'desktop' ? 'laptop' : 'phone';
+    return answer(await previewer(renderer).preview({ json: doc, viewports: [viewport], focus: ['M1'], live: false, ...(theme === undefined ? {} : { theme }), onProgress }));
+  }));
+
   /* 2026-11-22 (A1) — jeder Import, ohne Browser: dasselbe Bündel wie check_import des Recreatio-MCP (gegen einen leeren Stand). */
   server.registerTool('check_import', {
     title: 'Check any import document',

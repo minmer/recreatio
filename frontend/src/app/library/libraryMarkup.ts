@@ -65,7 +65,8 @@ export type Block =
   | { readonly t: 'p'; readonly c: readonly Inline[] }
   | { readonly t: 'h'; readonly level: 2 | 3 | 4; readonly c: readonly Inline[] }
   | { readonly t: 'quote'; readonly c: readonly Block[] }
-  | { readonly t: 'list'; readonly ordered: boolean; readonly items: readonly (readonly Inline[])[] }
+  /** `start` (2026-12-06): the written number of the first item of a numbered list when it is not 1 (`<ol start>`). */
+  | { readonly t: 'list'; readonly ordered: boolean; readonly items: readonly (readonly Inline[])[]; readonly start?: number }
   | { readonly t: 'embed'; readonly key: string; readonly locator: string }
   | { readonly t: 'hr' }
   /** 2026-11-05 (Prompt 23, D10) — zum Aufklappen (ein langer Beweis): `::: details Beweisidee` … `:::`. */
@@ -281,11 +282,38 @@ function tableOf(lines: readonly string[]): Block {
   return { t: 'table', head: ruled ? tableCells(lines[0]).map(parseInline) : null, rows: body.map((l) => tableCells(l).map(parseInline)), align };
 }
 
-export function parseMarkup(source: string): Block[] {
+/**
+ * 2026-12-06 — FUSSNOTEN WIE IN MARKDOWN: „[^1]" im Text und eine Zeile „[^1]: …" (gewöhnlich am Ende) werden zur Fussnote an der
+ * Stelle (wie „^[…]"); die Zeile der Erklärung fällt weg. Über mehrere Texte zugleich (die Absätze eines Feldes „blocks"), damit eine
+ * Erklärung in einem späteren Absatz gilt. Ein „[^x]" ohne Erklärung bleibt, wie es steht. Vorher stand beides wörtlich da.
+ */
+export function markdownNotesAcross(texts: readonly string[]): string[] {
+  if (!texts.some((x) => x.includes('[^'))) return [...texts];
+  const defs = new Map<string, string>();
+  const DEF = /^\s*\[\^([^\]\s]+)\]:\s*(.*)$/;
+  const stripped = texts.map((text) => text.replace(/\r\n?/g, '\n').split('\n').filter((line) => {
+    const m = DEF.exec(line);
+    if (m === null) return true;
+    defs.set(m[1], m[2].trim());
+    return false;
+  }).join('\n'));
+  if (defs.size === 0) return [...texts];
+  return stripped.map((text) => text.replace(/\[\^([^\]\s]+)\](?!:)/g, (all, id: string) => (defs.has(id) ? `^[${defs.get(id)}]` : all)).replace(/\n+$/, ''));
+}
+
+export function parseMarkup(source0: string): Block[] {
+  const source = source0.includes('[^') ? markdownNotesAcross([source0])[0] : source0;
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
   const blocks: Block[] = [];
   let paragraph: string[] = [];
-  let list: { ordered: boolean; items: string[] } | null = null;
+  /*
+    2026-12-06 — a numbered list keeps its WRITTEN numbers: it starts at the number of its first item (`start`), and items
+    written one per paragraph ("1. …", blank line, "2. …") stay ONE list while each number follows the one before (`gap`:
+    a blank line inside a numbered list ends it only when something else comes next). Before, every paragraph started
+    again at 1 ("1. 1. 1.").
+  */
+  let list: { ordered: boolean; items: string[]; start: number; last: number } | null = null;
+  let gap = false;
   let quote: string[] | null = null;
   /* 2026-11-05 (Prompt 23, D10) — ein Block zum Aufklappen, bis zu seinem `:::` (auch ineinander). */
   let fold: { summary: string; lines: string[]; depth: number } | null = null;
@@ -299,8 +327,9 @@ export function parseMarkup(source: string): Block[] {
     paragraph = [];
   };
   const endList = () => {
-    if (list !== null) blocks.push({ t: 'list', ordered: list.ordered, items: list.items.map((one) => parseInline(one.trim())) });
+    if (list !== null) blocks.push({ t: 'list', ordered: list.ordered, items: list.items.map((one) => parseInline(one.trim())), ...(list.ordered && list.start !== 1 ? { start: list.start } : {}) });
     list = null;
+    gap = false;
   };
   const endQuote = () => {
     if (quote !== null) blocks.push({ t: 'quote', c: parseMarkup(quote.join('\n')) });
@@ -314,6 +343,13 @@ export function parseMarkup(source: string): Block[] {
 
   for (const raw of lines) {
     const line = raw.replace(/\s+$/, '');
+
+    /* After a blank line inside a numbered list: the next number continues it, anything else ends it. */
+    if (gap && line.trim() !== '' && fence === null && fold === null && quote === null) {
+      const next = LIST_ITEM.exec(line);
+      if (list === null || next === null || next[1].length > 0 || !/\d/.test(next[2]) || parseInt(next[2], 10) !== (list as { last: number }).last + 1) endList();
+      gap = false;
+    }
 
     if (fence !== null) {
       const close = line.trim();
@@ -355,7 +391,11 @@ export function parseMarkup(source: string): Block[] {
       endQuote();
     }
 
-    if (line.trim() === '') { endParagraph(); endList(); continue; }
+    if (line.trim() === '') {
+      endParagraph();
+      if (list !== null && (list as { ordered: boolean }).ordered) gap = true; else endList();
+      continue;
+    }
 
     if (line.startsWith('>')) { endParagraph(); endList(); quote = [line.replace(/^>\s?/, '')]; continue; }
 
@@ -378,9 +418,12 @@ export function parseMarkup(source: string): Block[] {
     const item = LIST_ITEM.exec(line);
     if (item !== null && paragraph.length === 0) {
       const ordered = /\d/.test(item[2]);
+      const n = ordered ? parseInt(item[2], 10) : 0;
       if (list !== null && list.ordered !== ordered) endList();
-      if (list === null) list = { ordered, items: [] };
+      if (list === null) list = { ordered, items: [], start: ordered ? n : 1, last: 0 };
       list.items.push(item[3]);
+      /* The number the reader sees on this item (an `<ol>` counts on from its start, whatever was written). */
+      list.last = list.start + list.items.length - 1;
       continue;
     }
 
@@ -408,6 +451,31 @@ export function walkInline(inlines: readonly Inline[], visit: (one: Inline) => v
     visit(one);
     if (one.t === 'b' || one.t === 'i' || one.t === 'note' || one.t === 'link' || one.t === 'ref' || one.t === 'color') walkInline(one.c, visit);
   }
+}
+
+/**
+ * 2026-12-06 — WHERE A NUMBERED LIST STARTS AGAIN (for the import warning): a numbered list right after another one (only
+ * blank lines between) whose first number is not larger than the last number shown before — e.g. "1. a" and "1. b" in two
+ * paragraphs reads "1. a / 1. b". Items numbered on ("1.", blank line, "2.") are one list and never counted here.
+ */
+export function listRestarts(source: string): { readonly last: number; readonly n: number }[] {
+  if (!/(^|\n)\s*\d+[.)]\s/.test(source)) return [];
+  const out: { last: number; n: number }[] = [];
+  const walk = (blocks: readonly Block[]) => {
+    let prev: { readonly start: number; readonly count: number } | null = null;
+    for (const b of blocks) {
+      if (b.t === 'list' && b.ordered) {
+        const start = b.start ?? 1;
+        if (prev !== null && start <= prev.start + prev.count - 1) out.push({ last: prev.start + prev.count - 1, n: start });
+        prev = { start, count: b.items.length };
+        continue;
+      }
+      prev = null;
+      if (b.t === 'quote' || b.t === 'details') walk(b.c);
+    }
+  };
+  walk(parseMarkup(source));
+  return out;
 }
 
 /** 2026-11-21 — die Farben eines Textes (`[Wort]{.x}`), die es nicht gibt (für die Warnung im Import). */

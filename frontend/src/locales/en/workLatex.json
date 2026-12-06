@@ -29,5 +29,10 @@
     "drafting": "drafting",
     "written": "written",
     "done": "done"
+  },
+  "passageStale": "changed since",
+  "morePassages": {
+    "one": "… and {count} more passage",
+    "other": "… and {count} more passages"
   }
 }

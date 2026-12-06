@@ -7,7 +7,7 @@
  */
 
 import { t } from '../core/i18n';
-import { readDoc } from './knowledge';
+import { readDoc, restoreBase, type KnowledgeSnapshot } from './knowledge';
 import { thrown, type RawCheck } from './check';
 
 import { PAGE_FORMAT } from '../pages/pageJson';
@@ -23,6 +23,10 @@ import { planWorkWithText } from '../library/sourceImport';
 import { planSourceImport } from '../library/sourceText';
 import { planQuotes, type QuoteBase } from '../library/libraryQuotes';
 import { planScriptoriumImport } from '../scriptorium/scriptoriumJson';
+import { candidateOf, planCombinedImport, splitKnowledge } from '../scriptorium/work/combinedImport';
+import { readTemplate, templateError, type WorkTemplateDoc } from '../scriptorium/work/workTemplate';
+import { MemoryStore } from '../cogita/memoryBase';
+import { CogitaLibrary } from '../cogita/store';
 import { planCalendar } from '../calendar/calendarJson';
 import { readPlan, readScheme } from '../calendar/schemeJson';
 import { planTasksImport } from '../calendar/tasksJson';
@@ -155,10 +159,46 @@ export const checkLibrary = (doc: unknown): RawCheck => {
   return planned(NOTE_EMPTY(), () => planLibraryImport(read.value, NO_ENTRIES));
 };
 
-export const checkScriptorium = (doc: unknown): RawCheck => {
+export const checkScriptorium = async (doc: unknown, base?: KnowledgeSnapshot): Promise<RawCheck> => {
   const read = readDoc(doc);
   if ('error' in read) return { errors: [read.error] };
+  /*
+   * 2026-12-06 (C49) — EIN DOKUMENT MIT DEM ABSCHNITT `knowledge` (`work/combinedImport.ts`): beide Teile in einem Plan — das
+   * Wissen gegen die genannte Baza (ihre Abschrift, wenn der Dienst sie mitgibt), sonst gegen eine leere.
+   */
+  if (splitKnowledge(read.value).section !== null) {
+    let lib: CogitaLibrary;
+    let note: string;
+    try {
+      lib = base === undefined ? new CogitaLibrary(new MemoryStore('sprawdzenie-wiedzy-dziela', 'sprawdzenie-obszaru'), true) : (await restoreBase(base)).lib;
+      note = base === undefined ? t('importCheck.combinedEmpty') : t('importCheck.combinedBase', { base: base.name ?? '' });
+    } catch (e) {
+      return { errors: [thrown(e)] };
+    }
+    const candidate = candidateOf(lib, base?.name ?? '');
+    return planned(`${NOTE_EMPTY()} ${note}`, () => planCombinedImport(read.value, NO_ENTRIES, { bases: () => [candidate], onlyBase: true }));
+  }
   return planned(NOTE_EMPTY(), () => planScriptoriumImport(read.value, NO_ENTRIES));
+};
+
+/** 2026-12-06 (C49) — eine Vorlage eines Werks (`recreatio/work-template`): gelesen und geprüft wie in der App (`work/workTemplate.ts`). */
+export const checkWorkTemplate = (doc: unknown): RawCheck => {
+  const read = readDoc(doc);
+  if ('error' in read) return { errors: [read.error] };
+  try {
+    const got = readTemplate(read.value);
+    const error = templateError(got);
+    if (error !== null) return { errors: [error] };
+    const d = got as WorkTemplateDoc;
+    const count = (key: string) => (Array.isArray(d[key]) ? (d[key] as unknown[]).length : 0);
+    const knowledge = isObject(d.knowledge) && Array.isArray(d.knowledge.kinds) ? d.knowledge.kinds.length : 0;
+    return {
+      changes: [t('importCheck.workTemplateRead', { name: d.name, levels: count('levels'), kinds: count('passageKinds'), rules: count('rules'), units: count('unitTemplates'), knowledge })],
+      note: t('importCheck.workTemplateNote')
+    };
+  } catch (e) {
+    return { errors: [thrown(e)] };
+  }
 };
 
 export const checkWorkWithText = (doc: unknown): RawCheck => {

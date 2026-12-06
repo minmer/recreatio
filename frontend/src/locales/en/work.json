@@ -148,6 +148,100 @@
       "message": "{node} introduces „{entity}” in ¶ {para}, which its plan does not foresee.",
       "why": "The text and the plan have parted; the plan of the whole no longer says where this concept enters.",
       "fix": "Add it to the plan of this part, or introduce it where the plan says."
+    },
+    "refTo": {
+      "source": "source",
+      "part": "part of the work",
+      "entry": "entry of the knowledge"
+    },
+    "forbidWhat": {
+      "quote": "a quotation in quotation marks",
+      "cite": "a citation from the Library [@…]"
+    },
+    "passageSourceMissing": {
+      "message": "In {node} the passage „{passage}” ({kind}) names no source.",
+      "why": "A passage of this kind reports what a source says; without the source the reader cannot check it, and neither can you.",
+      "fix": "Add the source with its place (a work or a quote of the Library), or give the passage another kind."
+    },
+    "passageRefMissing": {
+      "message": "In {node} the passage „{passage}” ({kind}) needs a reference to a {to}, but has none.",
+      "why": "The kind of the passage says what it rests on; without the reference that link is only claimed.",
+      "fix": "Add the reference, or give the passage another kind."
+    },
+    "passagePlaceMissing": {
+      "message": "In {node} the passage „{passage}” cites „{source}” without a place.",
+      "why": "Passages of this kind name the exact place (page, number, verse), so the claim can be found and checked.",
+      "fix": "Add the place (e.g. „p. 12”, „n. 21”, „John 3:16”)."
+    },
+    "sourceNoFullText": {
+      "message": "In {node} the passage „{passage}” cites „{source}”, whose full text is not in the Library.",
+      "why": "Passages of this kind are checked against the full text side by side; without it nobody can compare.",
+      "fix": "Add the text in the Library with the import „Work with text”, then compare the passage with it."
+    },
+    "passageSourceUnresolved": {
+      "message": "In {node} the passage „{passage}” refers to the {to} „{target}”, which cannot be found.",
+      "why": "A reference that leads nowhere supports nothing; the reader cannot follow it.",
+      "fix": "Correct the reference (an id or @key), or add the missing entry."
+    },
+    "placeNotFound": {
+      "message": "In {node} the place „{place}” of „{source}” is not in its full text.",
+      "why": "The full text in the Library does not contain this place — perhaps a typo, another edition or a part not yet imported.",
+      "fix": "Correct the place, or import the missing part of the text."
+    },
+    "sourceOutOfScope": {
+      "message": "In {node} the passage „{passage}” cites „{source}”, which the work does not list as its source.",
+      "why": "The work names its sources (the whole, this part or the parts above); a passage outside them may be a slip or a source that belongs on the list.",
+      "fix": "Add the source to the sources of the node or of the whole, or cite one of the listed sources."
+    },
+    "partNotEarlier": {
+      "message": "In {node} the passage „{passage}” recalls „{part}”, which does not come earlier.",
+      "why": "A passage of this kind recalls what the reader already knows; a part that comes later (or not on this path) is not known yet.",
+      "fix": "Refer to an earlier part, or move the passage after the part it recalls."
+    },
+    "entryNotIntroduced": {
+      "message": "In {node} the passage „{passage}” relies on „{entity}”, which is not introduced before.",
+      "why": "Passages of this kind build on what is already introduced; the reader does not know it yet.",
+      "fix": "Introduce the entry earlier, or move the passage after its introduction."
+    },
+    "passageForbidden": {
+      "message": "In {node} the passage „{passage}” ({kind}) contains {what}.",
+      "why": "This kind of passage is the author's own word; a quotation belongs in a passage of a kind that reports a source.",
+      "fix": "Split off the quotation as its own passage of a source kind, or say it in your own words."
+    },
+    "passageNotDelivered": {
+      "message": "{node} should, according to the plan, deliver „{passage}” ({kind}), but its text does not.",
+      "why": "The plan promises this passage with its source; the written text leaves it out or does not mark it.",
+      "fix": "Write it into the text and mark the passage with the same kind and source, or change the plan."
+    },
+    "passageDetached": {
+      "message": "In {node} the passage „{passage}” no longer stands in the text.",
+      "why": "Its own words were changed or removed; its references and verdicts are kept but hang in the air.",
+      "fix": "Anchor it again on the new words, or delete it."
+    },
+    "passageMaxRefs": {
+      "message": "In {node} the passage „{passage}” ({kind}) has {count} references, at most {max} are planned.",
+      "why": "The kind keeps a passage focused; many references usually mean several claims in one.",
+      "fix": "Split the passage, or keep only the references that carry it."
+    },
+    "claimUnsupported": {
+      "message": "In {node} the claim „{passage}” is marked as not supported by its source.",
+      "why": "You compared it with the source and it does not say that; as it stands the text claims more than it can show.",
+      "fix": "Correct the claim, find the place that supports it, or mark it as your own interpretation."
+    },
+    "claimContradicts": {
+      "message": "In {node} the claim „{passage}” contradicts its source.",
+      "why": "You compared it with the source and it says the opposite.",
+      "fix": "Correct the claim according to the source, or explain the difference in the text."
+    },
+    "claimStale": {
+      "message": "In {node} the claim „{passage}” was changed after your verdict ({verdict}).",
+      "why": "The verdict holds for the words and references it was given on; they are different now.",
+      "fix": "Compare it with the source again and give the verdict anew."
+    },
+    "claimProposal": {
+      "message": "In {node} the AI proposes for „{passage}”: {proposal}.",
+      "why": "An AI may only propose; the verdict is yours.",
+      "fix": "Compare the passage with the source side by side and confirm or reject the proposal."
     }
   }
 }

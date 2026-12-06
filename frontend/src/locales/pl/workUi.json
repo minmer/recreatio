@@ -462,7 +462,8 @@
       "none": "Przeczytaj i zdecyduj: akceptujesz, do poprawy albo do usunięcia. Notatki trafiają do AI.",
       "accepted": "Zaakceptowane — AI zostawia to tak, jak jest.",
       "revise": "Do poprawy — AI idzie za Twoimi notatkami.",
-      "remove": "Do usunięcia — AI tego nie pisze."
+      "remove": "Do usunięcia — AI tego nie pisze.",
+      "again": "Niezadowalające — AI przechodzi to jeszcze raz według Twoich notatek."
     },
     "saveFailed": "Nie udało się zapisać oceny.",
     "removeAsk": "Usunąć tę notatkę (i odpowiedzi na nią)?",
@@ -529,7 +530,8 @@
     "discussion": "w rozmowie",
     "accepted": "zaakceptowane",
     "changed": "zmienione po akceptacji",
-    "remove": "do usunięcia"
+    "remove": "do usunięcia",
+    "again": "niezadowalające"
   },
   "levels": {
     "emptyTitle": "Zacznij od kształtu",
@@ -624,7 +626,8 @@
     "verdict": {
       "accepted": "Akceptuję",
       "revise": "Do poprawy",
-      "remove": "Do usunięcia"
+      "remove": "Do usunięcia",
+      "again": "Niezadowalające"
     },
     "comment": "Komentarz dla AI",
     "lower": {
@@ -637,7 +640,15 @@
     "edit": "Edytuj",
     "importTitle": "Ten poziom jako JSON — eksport i import",
     "importLead": "Eksport daje dokładnie to, co zapisano dla tego poziomu, w kształcie, w jakim pisze AI. Tu zaimportuj JSON od AI dla tego poziomu; potem ten widok pokazuje, co się zmieniło.",
-    "importButton": "Importuj ten poziom"
+    "importButton": "Importuj ten poziom",
+    "verdictAgainHint": "Gotowe, ale jeszcze niezadowalające — potrzebny kolejny przebieg.",
+    "wholeMarks": {
+      "one": "Słownictwo podstawowe ({count})",
+      "few": "Słownictwo podstawowe ({count})",
+      "many": "Słownictwo podstawowe ({count})",
+      "other": "Słownictwo podstawowe ({count})"
+    },
+    "wholeMarksNone": "Słownictwo podstawowe całości nie jest jeszcze nazwane: główne pojęcia, osoby i miejsca jako wpisy bazy wiedzy."
   },
   "read": {
     "whole": "Całe dzieło",

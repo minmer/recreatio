@@ -877,8 +877,80 @@ const CHANGE_ITEM: readonly LibField[] = [
 export const REVIEW_STATES = [
   { value: 'accepted', label: 'libraryKinds.reviewStates.accepted' },
   { value: 'revise', label: 'libraryKinds.reviewStates.revise' },
+  /* 2026-12-06 — fertig, aber nicht zufrieden: braucht noch einen Durchgang. */
+  { value: 'again', label: 'libraryKinds.reviewStates.again' },
   { value: 'remove', label: 'libraryKinds.reviewStates.remove' }
 ] as const;
+
+/* 2026-12-06 — ABSCHNITTE UND IHRE ARTEN (scriptorium/work/workPassages.ts): die Arten legt das Werk fest. */
+const REF_NEEDS = [
+  { value: 'required', label: 'libraryKinds.refNeeds.required' },
+  { value: 'optional', label: 'libraryKinds.refNeeds.optional' },
+  { value: 'none', label: 'libraryKinds.refNeeds.none' }
+] as const;
+const REF_TOS = [
+  { value: 'source', label: 'libraryKinds.refTos.source' },
+  { value: 'part', label: 'libraryKinds.refTos.part' },
+  { value: 'entry', label: 'libraryKinds.refTos.entry' }
+] as const;
+export const PASSAGE_VERDICTS = [
+  { value: 'confirmed', label: 'libraryKinds.verdicts.confirmed' },
+  { value: 'unsupported', label: 'libraryKinds.verdicts.unsupported' },
+  { value: 'contradicts', label: 'libraryKinds.verdicts.contradicts' },
+  { value: 'check', label: 'libraryKinds.verdicts.check' }
+] as const;
+export const PASSAGE_COLOR_OPTIONS = [
+  { value: 'blue', label: 'libraryKinds.passageColors.blue' },
+  { value: 'green', label: 'libraryKinds.passageColors.green' },
+  { value: 'amber', label: 'libraryKinds.passageColors.amber' },
+  { value: 'violet', label: 'libraryKinds.passageColors.violet' },
+  { value: 'red', label: 'libraryKinds.passageColors.red' },
+  { value: 'teal', label: 'libraryKinds.passageColors.teal' },
+  { value: 'gray', label: 'libraryKinds.passageColors.gray' },
+  { value: 'rose', label: 'libraryKinds.passageColors.rose' }
+] as const;
+
+const PASSAGE_KIND_ITEM: readonly LibField[] = [
+  { key: 'key', label: 'libraryKinds.passageKindItem.key.label', type: 'line', says: 'libraryKinds.passageKindItem.key.says' },
+  { key: 'name', label: 'libraryKinds.passageKindItem.name.label', type: 'line', says: 'libraryKinds.passageKindItem.name.says' },
+  { key: 'says', label: 'libraryKinds.passageKindItem.says.label', type: 'text', says: 'libraryKinds.passageKindItem.says.says' },
+  { key: 'color', label: 'libraryKinds.passageKindItem.color.label', type: 'select', options: PASSAGE_COLOR_OPTIONS, says: 'libraryKinds.passageKindItem.color.says' },
+  { key: 'mark', label: 'libraryKinds.passageKindItem.mark.label', type: 'line', says: 'libraryKinds.passageKindItem.mark.says' },
+  { key: 'draft', label: 'libraryKinds.passageKindItem.draft.label', type: 'select', options: YES_NO, says: 'libraryKinds.passageKindItem.draft.says' },
+  { key: 'source', label: 'libraryKinds.passageKindItem.source.label', type: 'select', options: REF_NEEDS, says: 'libraryKinds.passageKindItem.source.says' },
+  { key: 'sourcePlace', label: 'libraryKinds.passageKindItem.sourcePlace.label', type: 'select', options: YES_NO, says: 'libraryKinds.passageKindItem.sourcePlace.says' },
+  { key: 'sourceFullText', label: 'libraryKinds.passageKindItem.sourceFullText.label', type: 'select', options: YES_NO, says: 'libraryKinds.passageKindItem.sourceFullText.says' },
+  { key: 'part', label: 'libraryKinds.passageKindItem.part.label', type: 'select', options: REF_NEEDS, says: 'libraryKinds.passageKindItem.part.says' },
+  { key: 'partEarlier', label: 'libraryKinds.passageKindItem.partEarlier.label', type: 'select', options: YES_NO, says: 'libraryKinds.passageKindItem.partEarlier.says' },
+  { key: 'entry', label: 'libraryKinds.passageKindItem.entry.label', type: 'select', options: REF_NEEDS, says: 'libraryKinds.passageKindItem.entry.says' },
+  { key: 'entryEarlier', label: 'libraryKinds.passageKindItem.entryEarlier.label', type: 'select', options: YES_NO, says: 'libraryKinds.passageKindItem.entryEarlier.says' },
+  { key: 'maxRefs', label: 'libraryKinds.passageKindItem.maxRefs.label', type: 'number', says: 'libraryKinds.passageKindItem.maxRefs.says' },
+  { key: 'forbid', label: 'libraryKinds.passageKindItem.forbid.label', type: 'line', says: 'libraryKinds.passageKindItem.forbid.says' }
+];
+
+const PASSAGE_REF_ITEM: readonly LibField[] = [
+  { key: 'to', label: 'libraryKinds.passageRefItem.to.label', type: 'select', options: REF_TOS, says: 'libraryKinds.passageRefItem.to.says' },
+  { key: 'target', label: 'libraryKinds.passageRefItem.target.label', type: 'line', says: 'libraryKinds.passageRefItem.target.says' },
+  { key: 'place', label: 'libraryKinds.passageRefItem.place.label', type: 'line', says: 'libraryKinds.passageRefItem.place.says' },
+  { key: 'note', label: 'libraryKinds.passageRefItem.note.label', type: 'line', says: 'libraryKinds.passageRefItem.note.says' }
+];
+
+const PASSAGE_ITEM: readonly LibField[] = [
+  { key: 'id', label: 'libraryKinds.passageItem.id.label', type: 'line', says: 'libraryKinds.passageItem.id.says' },
+  { key: 'kind', label: 'libraryKinds.passageItem.kind.label', type: 'line', says: 'libraryKinds.passageItem.kind.says' },
+  { key: 'at', label: 'libraryKinds.passageItem.at.label', type: 'text', says: 'libraryKinds.passageItem.at.says' },
+  { key: 'plan', label: 'libraryKinds.passageItem.plan.label', type: 'select', options: YES_NO, says: 'libraryKinds.passageItem.plan.says' },
+  { key: 'says', label: 'libraryKinds.passageItem.says.label', type: 'text', says: 'libraryKinds.passageItem.says.says' },
+  { key: 'refs', label: 'libraryKinds.passageItem.refs.label', type: 'items', item: PASSAGE_REF_ITEM, says: 'libraryKinds.passageItem.refs.says' },
+  { key: 'needsSource', label: 'libraryKinds.passageItem.needsSource.label', type: 'select', options: YES_NO, says: 'libraryKinds.passageItem.needsSource.says' },
+  { key: 'verdict', label: 'libraryKinds.passageItem.verdict.label', type: 'select', options: PASSAGE_VERDICTS, says: 'libraryKinds.passageItem.verdict.says' },
+  { key: 'verdictNote', label: 'libraryKinds.passageItem.verdictNote.label', type: 'text', says: 'libraryKinds.passageItem.verdictNote.says' },
+  { key: 'verdictAt', label: 'libraryKinds.passageItem.verdictAt.label', type: 'line', says: 'libraryKinds.passageItem.verdictAt.says' },
+  { key: 'verdictSig', label: 'libraryKinds.passageItem.verdictSig.label', type: 'line', says: 'libraryKinds.passageItem.verdictSig.says' },
+  { key: 'proposal', label: 'libraryKinds.passageItem.proposal.label', type: 'select', options: PASSAGE_VERDICTS, says: 'libraryKinds.passageItem.proposal.says' },
+  { key: 'proposalNote', label: 'libraryKinds.passageItem.proposalNote.label', type: 'text', says: 'libraryKinds.passageItem.proposalNote.says' },
+  { key: 'proposalAt', label: 'libraryKinds.passageItem.proposalAt.label', type: 'line', says: 'libraryKinds.passageItem.proposalAt.says' }
+];
 
 const NOTE_AUTHORS = [
   { value: 'author', label: 'libraryKinds.noteAuthors.author' },
@@ -950,7 +1022,11 @@ const NODE: LibKind = {
     { key: 'sources', label: 'libraryKinds.node.fields.sources.label', type: 'items', item: SOURCE_ITEM, says: 'libraryKinds.node.fields.sources.says' },
     { key: 'decisions', label: 'libraryKinds.node.fields.decisions.label', type: 'items', item: DECISION_ITEM, says: 'libraryKinds.node.fields.decisions.says' },
     { key: 'questions', label: 'libraryKinds.node.fields.questions.label', type: 'items', item: QUESTION_ITEM, says: 'libraryKinds.node.fields.questions.says' },
-    { key: 'acceptedSig', label: 'libraryKinds.node.fields.acceptedSig.label', type: 'line', says: 'libraryKinds.node.fields.acceptedSig.says' }
+    { key: 'acceptedSig', label: 'libraryKinds.node.fields.acceptedSig.label', type: 'line', says: 'libraryKinds.node.fields.acceptedSig.says' },
+    /* 2026-12-06 — die Abschnitte (Plan und Text) mit Art, Verweisen und Urteilen; gelesen vom Autor. */
+    { key: 'passages', label: 'libraryKinds.node.fields.passages.label', type: 'items', item: PASSAGE_ITEM, says: 'libraryKinds.node.fields.passages.says' },
+    { key: 'readAt', label: 'libraryKinds.node.fields.readAt.label', type: 'line', says: 'libraryKinds.node.fields.readAt.says' },
+    { key: 'readSig', label: 'libraryKinds.node.fields.readSig.label', type: 'line', says: 'libraryKinds.node.fields.readSig.says' }
   ],
   title: (data) => str(data, 'title').trim() || t('libraryKinds.untitled'),
   sort: (entry) => `${String(Math.round((num(entry.data, 'order') ?? 0) * 1000)).padStart(12, '0')} ${str(entry.data, 'title').toLowerCase().slice(0, 40)}`,
@@ -1027,6 +1103,27 @@ const IMPORT_LOG: LibKind = {
 };
 
 /**
+ * 2026-12-06 — EINE VORLAGE EINES WERKS (`scriptorium/work/workTemplate.ts`): Ebenen, Rollen, Arten der Abschnitte,
+ * Regeln, Vorlagen der Einheiten und die Arten des Wissens — als JSON (`recreatio/work-template`), vom Autor oder
+ * einer KI geschrieben. Fertige Vorlagen kommen mit der App; eigene stehen hier.
+ */
+const WORK_TEMPLATE: LibKind = {
+  kind: 'worktemplate',
+  label: 'libraryKinds.workTemplate.label',
+  plural: 'libraryKinds.workTemplate.plural',
+  says: 'libraryKinds.workTemplate.says',
+  keyed: true,
+  fields: [
+    { key: 'name', label: 'libraryKinds.workTemplate.fields.name.label', type: 'line', says: 'libraryKinds.workTemplate.fields.name.says' },
+    { key: 'says', label: 'libraryKinds.workTemplate.fields.says.label', type: 'text', says: 'libraryKinds.workTemplate.fields.says.says' },
+    { key: 'doc', label: 'libraryKinds.workTemplate.fields.doc.label', type: 'text', says: 'libraryKinds.workTemplate.fields.doc.says' }
+  ],
+  title: (data) => str(data, 'name').trim() || t('libraryKinds.workTemplate.label'),
+  sort: (entry) => str(entry.data, 'name').toLowerCase(),
+  example: { key: 'moje-kazanie', data: { name: 'Moje kazanie', says: 'Temat, trzy części, tekst.', doc: '{"format":"recreatio/work-template","version":1}' } } // i18n-ignore
+};
+
+/**
  * EINE VORLAGE EINER EINHEIT: die innere Gestalt einer Art von Einheit (ein Fünf-Minuten-Kazanie: Einstieg — Schrift —
  * ein Gedanke — Beispiel — Anwendung) mit der Länge je Teil. Aus ihr entsteht ein Zyklus von N Einheiten; ändert sie
  * sich später, zeigen die Prüfungen, welche Einheiten nicht mehr passen (`templateSig`).
@@ -1093,12 +1190,19 @@ const PROJECT: LibKind = {
     { key: 'purpose', label: 'libraryKinds.project.fields.purpose.label', type: 'text', says: 'libraryKinds.project.fields.purpose.says' },
     { key: 'synopsis', label: 'libraryKinds.project.fields.synopsis.label', type: 'text', says: 'libraryKinds.project.fields.synopsis.says' },
     { key: 'approach', label: 'libraryKinds.project.fields.approach.label', type: 'text', says: 'libraryKinds.project.fields.approach.says' },
+    /* 2026-12-06 — der Kernwortschatz des Ganzen: die zentralen Begriffe, Personen, Orte als Einträge des Wissens. */
+    { key: 'marks', label: 'libraryKinds.project.fields.marks.label', type: 'items', item: MARK_ITEM, says: 'libraryKinds.project.fields.marks.says' },
     { key: 'decisions', label: 'libraryKinds.project.fields.decisions.label', type: 'items', item: DECISION_ITEM, says: 'libraryKinds.project.fields.decisions.says' },
     { key: 'questions', label: 'libraryKinds.project.fields.questions.label', type: 'items', item: QUESTION_ITEM, says: 'libraryKinds.project.fields.questions.says' },
     { key: 'review', label: 'libraryKinds.project.fields.review.label', type: 'select', options: REVIEW_STATES, says: 'libraryKinds.project.fields.review.says' },
     { key: 'thread', label: 'libraryKinds.project.fields.thread.label', type: 'items', item: NOTE_ITEM, says: 'libraryKinds.project.fields.thread.says' },
     { key: 'acceptedSig', label: 'libraryKinds.project.fields.acceptedSig.label', type: 'line', says: 'libraryKinds.project.fields.acceptedSig.says' },
-    { key: 'wordForms', label: 'libraryKinds.project.fields.wordForms.label', type: 'items', item: WORDFORM_ITEM, says: 'libraryKinds.project.fields.wordForms.says' }
+    { key: 'wordForms', label: 'libraryKinds.project.fields.wordForms.label', type: 'items', item: WORDFORM_ITEM, says: 'libraryKinds.project.fields.wordForms.says' },
+    /* 2026-12-06 — die Arten der Abschnitte, die Art für Unmarkiertes, die Quellen des Ganzen, die Vorlage, aus der das Werk kam. */
+    { key: 'passageKinds', label: 'libraryKinds.project.fields.passageKinds.label', type: 'items', item: PASSAGE_KIND_ITEM, says: 'libraryKinds.project.fields.passageKinds.says' },
+    { key: 'defaultKind', label: 'libraryKinds.project.fields.defaultKind.label', type: 'line', says: 'libraryKinds.project.fields.defaultKind.says' },
+    { key: 'sources', label: 'libraryKinds.project.fields.sources.label', type: 'items', item: SOURCE_ITEM, says: 'libraryKinds.project.fields.sources.says' },
+    { key: 'workTemplate', label: 'libraryKinds.project.fields.workTemplate.label', type: 'line', says: 'libraryKinds.project.fields.workTemplate.says' }
   ],
   title: (data) => str(data, 'title').trim() || t('libraryKinds.project.label'),
   sort: (entry) => str(entry.data, 'title').toLowerCase(),
@@ -1172,7 +1276,8 @@ function localize(node: unknown, seen = new Set<object>()): void {
   }
 }
 localize([PERSON, WORK, QUOTE, TEXT, DELIVERY, PROJECT, TEXT_TYPE, NODE, RULE, UNIT_TEMPLATE, WORK_TYPES, TRACK_ROLES, BINDINGS, TEXT_STATUS, POINT_KINDS, COVERAGE_STATES, LESSON_STATES, PROJECT_TYPES, PROJECT_STATUS,
-  WORK_LANGS, LATEX_LEVELS, LATEX_CLASSES, CITATION_STYLES, NODE_ROLES, ROLE_BRINGS, NODE_STATUS, MARK_ROLES, RULE_WEIGHTS, RULE_CHECKS, YES_NO, REVIEW_STATES, NOTE_AUTHORS, MARK_HOW, CHANGE_KINDS, IMPORT_LOG]);
+  WORK_LANGS, LATEX_LEVELS, LATEX_CLASSES, CITATION_STYLES, NODE_ROLES, ROLE_BRINGS, NODE_STATUS, MARK_ROLES, RULE_WEIGHTS, RULE_CHECKS, YES_NO, REVIEW_STATES, NOTE_AUTHORS, MARK_HOW, CHANGE_KINDS, IMPORT_LOG,
+  WORK_TEMPLATE, REF_NEEDS, REF_TOS, PASSAGE_VERDICTS, PASSAGE_COLOR_OPTIONS]);
 
 /** Die Bibliothek (2026-10-23): nur Quellen — in dieser Reihenfolge stehen ihre Reiter. */
 export const LIBRARY_KINDS: readonly LibKind[] = [WORK, QUOTE, PERSON];
@@ -1181,7 +1286,7 @@ export const LIBRARY_KINDS: readonly LibKind[] = [WORK, QUOTE, PERSON];
  * Das Skryptorium (2026-10-23): das Schreiben — Texte, Wygłoszenia, Projekte und die eigenen Rodzaje tekstów;
  * 2026-11-15 dazu die Struktur eines Werks (Knoten), Regeln und Vorlagen von Einheiten.
  */
-export const WRITING_KINDS: readonly LibKind[] = [TEXT, DELIVERY, PROJECT, TEXT_TYPE, NODE, RULE, UNIT_TEMPLATE, IMPORT_LOG];
+export const WRITING_KINDS: readonly LibKind[] = [TEXT, DELIVERY, PROJECT, TEXT_TYPE, NODE, RULE, UNIT_TEMPLATE, IMPORT_LOG, WORK_TEMPLATE];
 
 /** Alle Arten, die diese Fassung kennt — gelesen, zitiert und gezeigt wird über die Teile hinweg. */
 export const KINDS: readonly LibKind[] = [...WRITING_KINDS, ...LIBRARY_KINDS, ...LITURGY_KINDS];

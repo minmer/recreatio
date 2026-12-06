@@ -3828,3 +3828,21 @@ fields showed bare numbers; nothing showed how topics connect; the panels under 
   the checks tab: join / another word / undo), stored as project `wordForms`; migration ticks (`joinKey`); imports
   never set wordForms.
 - Checks: app-work-check (216: sermon, book, migrated work, protection, suggestions), app-library-check.
+
+## C49 — Works: guided way, sources and passage kinds, progress, templates, one import (2026-12-06)
+
+- Design and decisions: WORK.md → "The guided way and the overview", "Sources and passages", "Work templates",
+  "Scriptorium and Cogita: what lives where" (with the eight steps where the knowledge appears). No migration.
+- Core (contracts): `workProgress.ts` (node states, active/resting, balance, recent), `workGuide.ts` (next step),
+  `workPassages.ts` (passage kinds as work data, stand-off anchors, verdicts / proposals), `workTemplate.ts` +
+  `readyTemplates.ts` (`recreatio/work-template`, files `templates/scriptorium/*.json`).
+- One import for both parts: `work/combinedImport.ts` (section `knowledge` of a scriptorium document planned with
+  Cogita's `planImport` against the work's knowledge base, new ids into marks and passage refs, one preview, knowledge
+  saved first, honest partial failure), `format.ts`, `work/workImport.ts`; server check `importCheck/parts.ts`
+  (`scriptorium` with the section, new format `work-template`), `AiMcp.ImportCheck.cs` (the section's base).
+- MCP: brief (`workBrief.ts`) with progress, guide, passage kinds, passages per node, `sourceIndex`; new tools
+  `get_work_progress`, `get_work_sources` (`AiMcp.Progress.cs`); passages and state in `get_work_level` /
+  `get_work_context`, only `passageCount` in the briefing; instructions; `import-formats.mjs` (`work-template`,
+  `example-work-<key>`, the knowledge section in `scriptorium`); guide-work (`dzielo-AI.md` §1 step 0, §4a, §4b, §5a).
+- Checks: `app-work-import-check.mjs` (39), Api.Tests WorkMcpChecks (progress, sources, briefing, check_import section).
+- Open: the API must be deployed for the new MCP tools.

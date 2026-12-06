@@ -16,6 +16,7 @@ import type { ScriptoriumLens } from '../lens';
 import { checkWork, templatesOf, type CheckReport } from './workChecks';
 import { EMPTY_KNOWLEDGE, knowledgeFrom, type WorkKnowledge } from './workKnowledge';
 import { analyseConcepts, entitiesOf, occurrencesOf, type ConceptAnalysis, type Occurrence } from './workMarks';
+import { analysePassages, type PassageAnalysis } from './workPassages';
 import { pathsOf, readWork, stageProgress, workingLevel, type StageProgress, type WorkModel, type WorkPath } from './workModel';
 import { rulesOf, type WorkRule } from './workRules';
 import type { UnitTemplate } from './workTemplates';
@@ -25,6 +26,8 @@ export interface Work {
   readonly knowledge: WorkKnowledge;
   readonly occurrences: readonly Occurrence[];
   readonly analysis: ConceptAnalysis;
+  /** 2026-12-06 — die Abschnitte aller Knoten: verankert, mit Art, Verweisen, Prüfzustand, gezählt (einmal gerechnet). */
+  readonly passages: PassageAnalysis;
   readonly rules: readonly WorkRule[];
   readonly templates: ReadonlyMap<string, UnitTemplate>;
   readonly reports: readonly CheckReport[];
@@ -56,13 +59,14 @@ export function useWork(store: LibraryStore, project: LibEntry, lens: Scriptoriu
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [model, lens, lensRevision]);
   const analysis = useMemo(() => analyseConcepts(model, store, knowledge), [model, store, knowledge]);
+  const passages = useMemo(() => analysePassages(model, store, knowledge), [model, store, knowledge]);
   const rules = useMemo(() => rulesOf(model, store), [model, store]);
   const templates = useMemo(() => templatesOf(store),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [store, revision]);
-  const reports = useMemo(() => checkWork({ model, look: store, knowledge, occurrences: analysis.occurrences, rules, analysis }),
+  const reports = useMemo(() => checkWork({ model, look: store, knowledge, occurrences: analysis.occurrences, rules, analysis, passages }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [model, store, knowledge, analysis, rules, langTick]);
+    [model, store, knowledge, analysis, rules, passages, langTick]);
   const paths = useMemo(() => pathsOf(model), [model]);
   const stages = useMemo(() => stageProgress(model, store), [model, store]);
   const lastImport = useMemo(() => store.all()
@@ -71,7 +75,7 @@ export function useWork(store: LibraryStore, project: LibEntry, lens: Scriptoriu
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [store, revision, project.id]);
   return {
-    model, knowledge, occurrences: analysis.occurrences, analysis, rules, templates, reports, paths, stages,
+    model, knowledge, occurrences: analysis.occurrences, analysis, passages, rules, templates, reports, paths, stages,
     workingLevel: workingLevel(stages), lastImport,
     report: (key) => reports.find((r) => r.path.key === key) ?? reports[0]
   };

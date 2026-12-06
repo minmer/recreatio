@@ -10,6 +10,8 @@
  *   6. Der Stand der Gruppen: Tal, zu wiederholen, lernbar, Berg mit den offenen davor.
  *   7. Der Lint: „Cytat (…):", „Przypisy", „kliknij dalej", Zitat ohne „> — Autor", [@…] in einer Frage — und nichts bei guten.
  *   8. Die Worte in drei Sprachen.
+ *   9. (2026-12-06) Numbered lists keep their written number and count on across paragraphs and blocks; the lint names a list
+ *      that starts again ("1." after "1."); "drawingAt" is read (above | below, unknown → null).
  *
  *   node scripts/app-slide-links-check.mjs
  */
@@ -28,6 +30,9 @@ await writeFile(entry, `
 export * from '${app}cogita/slideLinks';
 export { slideLintOf, textProblems, promptCites } from '${app}cogita/slideLint';
 export { slideWords } from '${app}cogita/slideWords';
+export { parseMarkup, listRestarts, markdownNotesAcross } from '${app}library/libraryMarkup';
+export { blocksMarkup } from '${app}library/blocks';
+export { readDrawingAt } from '${app}cogita/slideTransition';
 `);
 await build({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile: join(workspace, 'entry.mjs'), define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }, loader: { '.css': 'empty' }, logLevel: 'error' });
 const M = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
@@ -117,6 +122,31 @@ for (const lang of ['pl', 'de', 'en']) {
   }
 }
 check('8: polnische Mehrzahl', M.slideWords('pl').pytania(5) === '5 pytań' && M.slideWords('pl').pytania(2) === '2 pytania');
+
+/* 9 */
+const lists = (text) => M.parseMarkup(text).filter((b) => b.t === 'list').map((b) => `${b.ordered ? 'ol' : 'ul'}:${b.start ?? 1}:${b.items.length}`);
+check('9: one paragraph per item counts on', lists('1. a\n\n2. b\n\n3. c').join() === 'ol:1:3', lists('1. a\n\n2. b\n\n3. c'));
+check('9: the written number stays', lists('2. b').join() === 'ol:2:1' && lists('Tekst\n\n4. d\n5. e').join() === 'ol:4:2');
+check('9: a paragraph between ends the list', lists('1. a\n\nTekst\n\n2. b').join() === 'ol:1:1,ol:2:1');
+check('9: "1." again starts again', lists('1. a\n\n1. b').join() === 'ol:1:1,ol:1:1' && M.listRestarts('1. a\n\n1. b').length === 1);
+check('9: counted on — no restart', M.listRestarts('1. a\n\n2. b\n\n3. c').length === 0 && M.listRestarts('1. a\n\nTekst\n\n1. b').length === 0);
+check('9: bullets unchanged', lists('- a\n- b\n\n- c').join() === 'ul:1:2,ul:1:1');
+check('9: an indented line after a gap is no item', lists('1. a\n\n  dalej').join() === 'ol:1:1');
+const ordered = (t) => ({ type: 'ordered', items: [[{ text: t }]] });
+const bm = M.blocksMarkup([ordered('A'), ordered('B'), { type: 'paragraph', text: 'x' }, ordered('C')]);
+check('9: ordered blocks count on, a paragraph resets', bm === '1. A\n\n2. B\n\nx\n\n1. C', bm);
+check('9: blocks as one list', lists(bm).join() === 'ol:1:2,ol:1:1', lists(bm));
+const lintL = M.slideLintOf({ kinds: [], entities: [
+  { id: 'e1', kinds: ['slajd'], data: { tytul: 'Jedynki', tresc: [{ type: 'paragraph', text: '1. raz' }, { type: 'paragraph', text: '1. dwa' }] } },
+  { id: 'e2', kinds: ['slajd'], data: { tytul: 'Po kolei', tresc: [{ type: 'paragraph', text: '1. raz' }, { type: 'paragraph', text: '2. dwa' }] } },
+  { id: 'e3', kinds: ['notatka'], data: { tytul: 'Zapis', tekst: 'Kroki:\n\n1. a\n\n1. b' } }
+] }, (k) => (k.includes('slajd') ? ['tresc'] : []), 'en', (k) => (k.includes('notatka') ? ['tekst'] : []));
+check('9: lint — restart in blocks and in markup, not when counted on', lintL.length === 2 && lintL[0].includes('Jedynki') && lintL[1].includes('Zapis') && lintL[0].includes('starts again at 1 right after item 1'), lintL);
+check('9: drawingAt', M.readDrawingAt(undefined) === 'below' && M.readDrawingAt('above') === 'above' && M.readDrawingAt(' Below ') === 'below' && M.readDrawingAt('left') === null && M.readDrawingAt(3) === null);
+/* 2026-12-06 — Fussnoten wie in Markdown: „[^1]“ + „[^1]: …“ (auch in einem späteren Absatz) werden zur Fussnote an der Stelle. */
+const fnOne = M.parseMarkup('Tekst[^1] dalej.\n\n[^1]: Źródło.');
+const fnAcross = M.markdownNotesAcross(['Akapit[^a].', 'Drugi[^b] i nieznany[^x].', '[^a]: Pierwszy.\n[^b]: Drugi przypis.']);
+check('10: Markdown footnotes become notes; definitions across paragraphs; unknown stays', fnOne.length === 1 && JSON.stringify(fnOne).includes('"t":"note"') && !JSON.stringify(fnOne).includes('[^1]') && fnAcross[0] === 'Akapit^[Pierwszy.].' && fnAcross[1] === 'Drugi^[Drugi przypis.] i nieznany[^x].' && fnAcross[2] === '', fnAcross);
 
 if (failures > 0) { console.error(`app-slide-links-check: ${failures} failed, ${passes} passed`); process.exit(1); }
 console.log(`app-slide-links-check: ${passes} checks passed`);

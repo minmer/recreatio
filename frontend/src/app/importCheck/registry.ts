@@ -19,7 +19,7 @@ import { checkKnowledge, checkKnowledgeForms, type KnowledgeSnapshot } from './k
 import {
   checkAddresses, checkArea, checkBookings, checkCalendar, checkChat, checkCommunity, checkContacts, checkEntries, checkForm,
   checkLamps, checkLibrary, checkLiturgy, checkMasses, checkPage, checkPersons, checkPlan, checkProgress, checkQuotes,
-  checkRegistry, checkRoles, checkScheme, checkScriptorium, checkSourceText, checkTasks, checkWorkspaceView, checkWorkWithText
+  checkRegistry, checkRoles, checkScheme, checkScriptorium, checkSourceText, checkTasks, checkWorkspaceView, checkWorkTemplate, checkWorkWithText
 } from './parts';
 
 /** Was eine Prüfung ausser dem Dokument bekommen kann. */
@@ -45,9 +45,12 @@ export const CHECKERS: Readonly<Record<string, Checker>> = {
   'source-text': checkSourceText,
   quotes: checkQuotes,
   liturgy: checkLiturgy,
-  scriptorium: checkScriptorium,
+  /* 2026-12-06 (C49) — mit dem Abschnitt `knowledge`: gegen die genannte Baza (`collection`), sonst eine leere. */
+  scriptorium: (doc, ctx) => checkScriptorium(doc, ctx.base),
   /* Der Plan eines Textes kommt als Dokument „scriptorium" zurück. */
-  'text-plan': checkScriptorium,
+  'text-plan': (doc) => checkScriptorium(doc),
+  /* 2026-12-06 (C49) — eine Vorlage eines Werks; die fertigen heissen `example-work-<key>`. */
+  'work-template': checkWorkTemplate,
   calendar: checkCalendar,
   'calendar-scheme': checkScheme,
   'calendar-plan': checkPlan,
@@ -75,6 +78,7 @@ const formatOf = (id: string): string => {
   const clean = id.trim().toLowerCase();
   if (CHECKERS[clean] !== undefined) return clean;
   if (ALIAS[clean] !== undefined) return ALIAS[clean]!;
+  if (clean.startsWith('example-work-')) return 'work-template';
   if (clean.startsWith('scheme-') || (clean.startsWith('example-') && !clean.startsWith('example-community-'))) return 'knowledge-base';
   if (clean.startsWith('example-community-')) return 'community';
   return clean;

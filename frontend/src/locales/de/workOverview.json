@@ -1,0 +1,174 @@
+{
+  "untitled": "(ohne Titel)",
+  "levelN": "Ebene {n}",
+  "active": "In Arbeit",
+  "empty": "Das Werk hat noch keine Teile. Beschreibe zuerst das Ganze — dann plane seine erste Ebene.",
+  "legend": "Was die Zeichen bedeuten",
+  "balance": "Fertig {done} · in Arbeit {working} · offen {open}",
+  "balanceShort": "{done} von {total} fertig",
+  "tabs": {
+    "przeglad": "Übersicht",
+    "zrodla": "Quellen",
+    "tools": "Werkzeuge"
+  },
+  "stand": {
+    "whole": "Das Ganze: {stage}",
+    "level": "In Arbeit ist {level}: {accepted} von {total} angenommen",
+    "planAccepted": "Der Plan ist bis zur untersten Ebene angenommen",
+    "written": "Geschrieben: {written} von {units} Einheiten"
+  },
+  "guide": {
+    "label": "Wo das Werk steht und was als Nächstes kommt",
+    "title": "Wo das Werk steht",
+    "next": "Nächster Schritt",
+    "overview": "Übersicht",
+    "noBase": "Dieses Werk hat noch keine Wissensbasis (sie konnte nicht angelegt werden). Dort stehen Personen, Orte und Begriffe des Werks.",
+    "toSettings": "In den Einstellungen hinzufügen",
+    "describeWhole": "Beschreibe das Ganze: was das Werk ist, für wen und warum",
+    "reviewWhole": "Lies die Beschreibung des Ganzen und nimm sie an",
+    "nameCore": "Nenne den Kernwortschatz des Ganzen",
+    "reviewLevel": "Sieh die Ebene {level} durch: Teile, die auf dein Urteil warten: {count}",
+    "planBelow": "Plane die Teile von {number} {title}",
+    "writeText": "Schreibe den Text von {number} {title}",
+    "readText": "Lies {number} {title}",
+    "answerNotes": "Beantworte die offenen Notizen zu {number} {title} ({count})",
+    "reviseAgain": "Überarbeite {number} {title} — als nicht zufriedenstellend markiert",
+    "checkSources": "Prüfe die Quellen von {number} {title} (Aussagen: {count})",
+    "fixFindings": "Behebe die Probleme, die die Prüfung fand ({count})",
+    "done": "Das Werk ist fertig — lies es noch einmal oder drucke es"
+  },
+  "tree": {
+    "label": "Das ganze Werk",
+    "open": "{title} aufklappen",
+    "close": "{title} zuklappen",
+    "words": {
+      "one": "{count} Wort",
+      "other": "{count} Wörter"
+    },
+    "notes": {
+      "one": "{count} offene Notiz",
+      "other": "{count} offene Notizen"
+    },
+    "children": {
+      "one": "{count} Teil",
+      "other": "{count} Teile"
+    },
+    "level": "Ebene",
+    "read": "Lesen",
+    "comments": "Kommentare",
+    "notSatisfied": "Nicht zufrieden",
+    "markedAgain": "{title} ist als nicht zufriedenstellend markiert.",
+    "showMore": {
+      "one": "{count} weiteren zeigen",
+      "other": "{count} weitere zeigen"
+    }
+  },
+  "filter": {
+    "label": "Zeigen",
+    "all": "Alle",
+    "active": "In Arbeit",
+    "again": "Nicht zufrieden",
+    "notes": "Offene Notizen",
+    "notStarted": "Nicht begonnen",
+    "none": "Nichts passt zu diesem Filter."
+  },
+  "levels": {
+    "title": "Balance je Ebene"
+  },
+  "recent": {
+    "title": "Zuletzt bearbeitet",
+    "node": "Beschreibung",
+    "text": "Text",
+    "note": "Notiz"
+  },
+  "state": {
+    "notStarted": "Nicht begonnen",
+    "proposed": "Vorgeschlagen",
+    "discussion": "In Besprechung",
+    "again": "Nicht zufrieden",
+    "accepted": "Angenommen",
+    "changed": "Seit der Annahme geändert",
+    "written": "Geschrieben",
+    "read": "Gelesen",
+    "remove": "Zu streichen"
+  },
+  "help": {
+    "title": "Wie ein Werk entsteht",
+    "level": "Eine Ebene ist eine Tiefe des Werks: das Ganze, seine Teile, deren Kapitel, Abschnitte … bis zu den Einheiten, die du schreibst. Eine Predigt hat unter dem Ganzen eine Ebene, ein Buch mehrere.",
+    "stage": "Jede Beschreibung (das Ganze und jeder Teil) geht durch Stufen: vorgeschlagen (von dir oder der KI), in Besprechung (du hast Änderungen erbeten), angenommen. Ändert sich eine angenommene Beschreibung, erscheint sie als geändert und will wieder angesehen werden.",
+    "accept": "Annehmen hält eine Beschreibung fest: Importe überschreiben sie nie. Arbeite Ebene für Ebene — nimm eine Ebene an, bevor du die nächste darunter planst.",
+    "states": "Jeder Teil zeigt auch, wie weit er ist: nicht begonnen, vorgeschlagen, in Besprechung, nicht zufrieden (fertig, braucht aber noch einen Durchgang), angenommen, geschrieben, gelesen.",
+    "step1": "Beschreibe das Ganze: was das Werk ist, für wen, warum — und nimm es an.",
+    "step2": "Plane die erste Ebene (mit der KI oder von Hand), sieh sie in Ebenen durch und nimm sie an.",
+    "step3": "Geh Ebene für Ebene hinunter bis zu den Einheiten, die du schreibst.",
+    "step4": "Schreibe den Text jeder Einheit, lies ihn dann in Lesen und kommentiere.",
+    "step5": "Prüfe die Quellen und die Befunde; markiere, was nicht zufriedenstellt, und überarbeite es."
+  },
+  "new": {
+    "title": "Neues Werk",
+    "lede": "Wähle, wie das Werk gebaut ist, gib ihm einen Namen — alles Weitere kommt Schritt für Schritt.",
+    "stepTemplate": "1. Was schreibst du?",
+    "own": "Eigene Vorlage",
+    "empty": "Leeres Werk",
+    "emptySays": "Keine Ebenen und Teile — du legst alles selbst fest.",
+    "templateBroken": "Diese Vorlage lässt sich nicht lesen: {reason}",
+    "stepName": "2. Name und Sprache",
+    "name": "Name des Werks",
+    "namePlaceholder": "z. B. Sonntagspredigten 2027",
+    "lang": "Sprache des Werks",
+    "more": "Für wen und wozu (optional)",
+    "audience": "Für wen",
+    "audiencePlaceholder": "Wer wird es lesen oder hören?",
+    "purpose": "Wozu",
+    "purposePlaceholder": "Was soll das Werk erreichen?",
+    "withBase": "Eine Wissensbasis für die Personen, Orte und Begriffe des Werks anlegen",
+    "stepConfirm": "3. Das wird angelegt",
+    "willWork": "Das Werk „{name}“",
+    "willLevels": "Ebenen: {levels}",
+    "willParts": {
+      "one": "{count} erster Teil",
+      "other": "{count} erste Teile"
+    },
+    "willRules": {
+      "one": "{count} Regel",
+      "other": "{count} Regeln"
+    },
+    "willUnitTemplates": {
+      "one": "{count} Vorlage einer Einheit",
+      "other": "{count} Vorlagen von Einheiten"
+    },
+    "willBase": "Die Wissensbasis „{name}“, mit diesem Skriptorium als Quelle",
+    "create": "Werk anlegen",
+    "savingWork": "Das Werk wird gespeichert…",
+    "savingBase": "Die Wissensbasis wird angelegt…",
+    "failed": "Das Werk konnte nicht angelegt werden.",
+    "readOnly": "Dieses Skriptorium kannst du nur lesen.",
+    "knowledgeName": "Wissen: {name}",
+    "untitled": "(noch ohne Namen)",
+    "schemaFailed": "Die Wissensbasis ist angelegt, ihre Arten aber nicht: {reason}",
+    "baseFailed": "Das Werk ist angelegt, seine Wissensbasis aber nicht: {reason}"
+  },
+  "saveTemplate": {
+    "title": "Dieses Werk als Vorlage speichern",
+    "lead": "Behält die Gestalt des Werks — Ebenen, Rollen, Arten der Abschnitte, Regeln, Vorlagen der Einheiten — ohne seinen Inhalt. Neue Werke können damit beginnen.",
+    "name": "Name der Vorlage",
+    "save": "Als Vorlage speichern",
+    "saved": "Vorlage „{name}“ gespeichert.",
+    "open": "Vorlage öffnen"
+  },
+  "home": {
+    "works": "Werke",
+    "texts": "Texte",
+    "firstLede": "Ein Werk entsteht vom Ganzen hinunter zu seinen Teilen. Beginne eines — die App führt dich Schritt für Schritt.",
+    "newWork": "+ Neues Werk",
+    "none": "Noch keine Werke.",
+    "accepted": "{accepted} von {total} angenommen",
+    "noParts": "Noch keine Teile",
+    "written": "{written} von {units} Einheiten geschrieben",
+    "lastAt": "zuletzt bearbeitet am {date}",
+    "next": "Als Nächstes: {step}",
+    "allTexts": "Auch Texte der Werke zeigen",
+    "textsInWorks": "Alle Texte gehören zu Werken — öffne sie über ihr Werk oder zeige alle Texte.",
+    "useTemplate": "Verwenden"
+  }
+}

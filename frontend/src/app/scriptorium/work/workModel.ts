@@ -25,11 +25,13 @@ import {
 } from '../../library/libraryKinds';
 import type { SaveInput } from '../../library/libraryStore';
 import { wordKey } from './workInflect';
+import { readPassageKinds, readPassages, type Passage, type PassageKind } from './workPassages';
 
 /* -- Das Modell ------------------------------------------------------------------------------------ */
 
 /** 2026-11-16 — der Blick des Autors: leer = noch nicht durchgesehen. */
-export type ReviewState = '' | 'accepted' | 'revise' | 'remove';
+/** 2026-12-06 — `again`: fertig, aber nicht zufrieden (braucht noch einen Durchgang) — vom Autor gesetzt. */
+export type ReviewState = '' | 'accepted' | 'revise' | 'remove' | 'again';
 
 /** Eine Notiz im Gespräch über einen Knoten: vom Autor an die KI oder die Antwort der KI; `para`: zu diesem Akapit. */
 export interface ThreadNote {
@@ -88,6 +90,11 @@ export interface WorkNode {
   readonly decisions: readonly Decision[];
   readonly questions: readonly OpenQuestion[];
   readonly acceptedSig: string;
+  /** 2026-12-06 — die Abschnitte (Plan und Text) mit ihren Arten, Verweisen und Urteilen (`workPassages.ts`). */
+  readonly passages: readonly Passage[];
+  /** 2026-12-06 — vom Autor gelesen (ISO-Zeit) und die Fassung des Textes, die er las (`readSig`). */
+  readonly readAt: string;
+  readonly readSig: string;
   readonly depth: number;
   readonly children: readonly WorkNode[];
   /** Aus der alten Gliederung gedacht, noch nicht gespeichert. */
@@ -115,6 +122,12 @@ export interface WorkModel {
   readonly fromOutline: boolean;
   /** 2026-12-06 — Wörter, die der Autor einem Eintrag zugeordnet (join) oder abgelehnt hat — die Beugung schlägt nur vor. */
   readonly wordForms: readonly WordForm[];
+  /** 2026-12-06 — die Arten der Abschnitte dieses Werks, die Art für Unmarkiertes, die Quellen des Ganzen. */
+  readonly passageKinds: readonly PassageKind[];
+  readonly defaultKind: string;
+  readonly sources: readonly NodeSource[];
+  /** 2026-12-06 — der Kernwortschatz des Ganzen (marks am Projekt). */
+  readonly wholeMarks: readonly NodeMark[];
 }
 
 export interface WordForm { readonly word: string; readonly entry: string; readonly join: boolean }
@@ -150,7 +163,7 @@ function readMarks(data: EntryData): NodeMark[] {
 
 export function readReview(data: EntryData): ReviewState {
   const v = str(data, 'review');
-  return v === 'accepted' || v === 'revise' || v === 'remove' ? v : '';
+  return v === 'accepted' || v === 'revise' || v === 'remove' || v === 'again' ? v : '';
 }
 
 export function readThread(data: EntryData): ThreadNote[] {
@@ -285,6 +298,9 @@ function readNode(entry: LibEntry, depth = 0, children: readonly WorkNode[] = []
     decisions: readDecisions(d),
     questions: readQuestions(d),
     acceptedSig: str(d, 'acceptedSig'),
+    passages: readPassages(d),
+    readAt: str(d, 'readAt'),
+    readSig: str(d, 'readSig'),
     depth,
     children,
     virtual: false
@@ -333,7 +349,8 @@ export function readWork(project: LibEntry, look: WorkLook): WorkModel {
   const lang = str(d, 'lang');
   return {
     project, nodes, roots, dimensions, paths: readPaths(d, dimensions), roles: readRoles(d), levels: readLevels(d),
-    lang: lang === 'pl' || lang === 'de' || lang === 'en' ? lang : '', bases: [...new Set(bases)], fromOutline, wordForms: readWordForms(d)
+    lang: lang === 'pl' || lang === 'de' || lang === 'en' ? lang : '', bases: [...new Set(bases)], fromOutline, wordForms: readWordForms(d),
+    passageKinds: readPassageKinds(d), defaultKind: str(d, 'defaultKind').trim(), sources: readSources(d), wholeMarks: readMarks(d)
   };
 }
 
@@ -748,7 +765,7 @@ export function patchNode(entry: LibEntry, patch: EntryData): SaveInput {
  * „zu überarbeiten" = IN DER BESPRECHUNG; „angenommen" = ANGENOMMEN — es sei denn, die Beschreibung hat sich seit der
  * Annahme geändert (`acceptedSig`): dann ist sie GEÄNDERT und will wieder angesehen werden. „Streichen" bleibt.
  */
-export type Stage = 'proposed' | 'discussion' | 'accepted' | 'changed' | 'remove';
+export type Stage = 'proposed' | 'discussion' | 'again' | 'accepted' | 'changed' | 'remove';
 
 /** Was eine Beschreibung ausmacht — ändert sich etwas davon nach der Annahme, ist sie „geändert". */
 export function describeSig(d: EntryData): string {
@@ -762,6 +779,7 @@ export function describeSig(d: EntryData): string {
 export function stageOf(review: ReviewState, acceptedSig: string, data: EntryData): Stage {
   if (review === 'remove') return 'remove';
   if (review === 'revise') return 'discussion';
+  if (review === 'again') return 'again';
   if (review === 'accepted') return acceptedSig !== '' && acceptedSig !== describeSig(data) ? 'changed' : 'accepted';
   return 'proposed';
 }

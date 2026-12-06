@@ -26,5 +26,9 @@
   "entriesNote": "Checked with the questions the list itself names (the app uses the questions of the chosen form).",
   "personsNote": "Checked without the persons of the account: the app matches persons by their \"id\".",
   "rolesNote": "Checked for an account with one person (you, \"@ja\") who leads: the other roles of the account are not known here — the preview in the app checks against them.",
-  "removal": "{title} — {what}"
+  "removal": "{title} — {what}",
+  "combinedEmpty": "The knowledge section was planned against an EMPTY knowledge base (kinds and entries it already has are unknown here) — give collection = the work's knowledge base for an exact check.",
+  "combinedBase": "The knowledge section was planned against the knowledge base „{base}” as its AI snapshot shows it.",
+  "workTemplateRead": "Work template „{name}”: {levels} levels, {kinds} passage kinds, {rules} rules, {units} unit templates, {knowledge} knowledge kinds.",
+  "workTemplateNote": "Read and checked like in the app (a new work from a template, or Scriptorium → Templates → own template); nothing is created by the check."
 }

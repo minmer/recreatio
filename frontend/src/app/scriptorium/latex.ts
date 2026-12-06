@@ -123,7 +123,9 @@ export function blocks(list: readonly Block[], ctx: Ctx, depth: 0 | 1): string {
       case 'details': out.push(`\\paragraph{${inlines(b.summary, ctx, true)}}\n${blocks(b.c, ctx, depth)}`); break;
       case 'list': {
         const env = b.ordered ? 'enumerate' : 'itemize';
-        out.push(`\\begin{${env}}\n${b.items.map((item) => `  \\item ${inlines(item, ctx)}`).join('\n')}\n\\end{${env}}`);
+        /* 2026-12-06 — a numbered list starts at its written number (`libraryMarkup.ts`). */
+        const from = b.ordered && b.start !== undefined ? `\n  \\setcounter{enumi}{${b.start - 1}}` : '';
+        out.push(`\\begin{${env}}${from}\n${b.items.map((item) => `  \\item ${inlines(item, ctx)}`).join('\n')}\n\\end{${env}}`);
         break;
       }
       case 'hr': out.push('\\begin{center}*\\quad*\\quad*\\end{center}'); break;

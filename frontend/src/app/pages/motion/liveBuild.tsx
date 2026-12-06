@@ -21,7 +21,8 @@
 import type { CSSProperties, ReactNode } from 'react';
 
 import { appLang, tIn } from '../../core/i18n';
-import { fmt, toNum, truth, type Env, type Expr } from './expr';
+import { toNum, truth, type Env, type Expr } from './expr';
+import { axesBounds, axesLayout, type AxesSpec } from './axesLayout';
 import { DRAWING_LIMITS, radialOf, type Bindable, type Drawing, type Shape } from './drawing';
 import { colorValue, dashArray, dashOf, paint, touchesPaint } from './motion';
 import { filterOf, originStyle, type Planned } from './DrawingView';
@@ -137,6 +138,11 @@ interface Built {
   readonly cameras: Camera[];
   /** Wo die Dinge der Welt stehen (der Rahmen um `world`) — `null`: keine Welt im Bild. */
   readonly worldPlace: Place | null;
+  /**
+   * 2026-12-06 — was das SVG zeigt (`viewBox`): die Zeichnung (0, 0, w, h) — und, wo die Zahlen und Titel der Achsen eines
+   * Rahmens über ihren Rand hinausgehen, so viel mehr. So bleiben sie ganz zu sehen (eine Folie schneidet ab, was übersteht).
+   */
+  readonly box: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
 }
 
 export const round = (n: number): string => String(Math.round(n * 100) / 100);
@@ -201,6 +207,10 @@ class Builder {
   private depth = 0;
   private gradients = 0;
   private clips = 0;
+  /** 2026-12-06 — wo eine freie Gruppe ihre Teile hinsetzt (fest verschoben, fest vergrössert); `null`: gedreht oder gerechnet. */
+  private offset: { readonly x: number; readonly y: number; readonly k: number } | null = { x: 0, y: 0, k: 1 };
+  /** Die Box der Zeichnung mit dem, was Achsen über ihren Rand schreiben. */
+  private reach = { x0: 0, y0: 0, x1: 0, y1: 0 };
   private readonly values = new Map<Shape, Values>();
   /** Die `show` der umschliessenden Gruppen — solange eine falsch ist, ruht alles darin. */
   private readonly gates: { readonly show: (env: Env) => boolean; readonly reads: ReadonlySet<string> }[] = [];
@@ -311,7 +321,13 @@ class Builder {
   }
 
   build(): ReactNode[] {
+    this.reach = { x0: 0, y0: 0, x1: this.drawing.w, y1: this.drawing.h };
     return this.list(this.drawing.elements, FREE, null, '');
+  }
+
+  box(): Built['box'] {
+    const r = this.reach;
+    return { x: r.x0, y: r.y0, w: r.x1 - r.x0, h: r.y1 - r.y0 };
   }
 
   private list(shapes: readonly Shape[], place: Place, scope: readonly [number, number] | null, key: string): ReactNode[] {
@@ -636,19 +652,30 @@ class Builder {
             this.defs.push(<clipPath key={clip} id={clip}><rect x={rect.x} y={rect.y} width={rect.w} height={rect.h} /></clipPath>);
           }
           const axes = s.axes;
+          /* 2026-12-06 — die Zahlen und Titel der Achsen ausserhalb der Fläche: das SVG zeigt so viel mehr, wie sie überstehen. */
+          if (axes !== null && this.offset !== null) {
+            const b = axesBounds(rect, axesLayout(rect, fit(this.program.env), axes));
+            const o = this.offset;
+            this.reach = {
+              x0: Math.min(this.reach.x0, o.x + b.x * o.k), y0: Math.min(this.reach.y0, o.y + b.y * o.k),
+              x1: Math.max(this.reach.x1, o.x + (b.x + b.w) * o.k), y1: Math.max(this.reach.y1, o.y + (b.y + b.h) * o.k)
+            };
+          }
           const k = this.add([...reads, ...viewReads], scope, (el, env) => {
             const pen = penOf(el);
             pen.attr(el, 'display', v.show(env) ? null : 'none');
             if (axes !== null) {
-              const box = el.querySelector<SVGGElement>(':scope > .lv-axes');
-              if (box !== null) drawAxes(box, rect, view(env), axes);
+              const lines = el.querySelector<SVGGElement>(':scope > .lv-axes');
+              if (lines !== null) drawAxes(lines, el.querySelector<SVGGElement>(':scope > .lv-axes-text'), rect, view(env), axes);
             }
           });
+          /* Gitter und Achsen unter den Teilen, ihre Zahlen und Titel darüber — keine Kurve verdeckt eine Zahl. */
           body = (
             <g key={key} data-k={k} {...mo}>
               {cam !== null && <rect className="lv-cam" data-cam={cam} x={rect.x} y={rect.y} width={rect.w} height={rect.h} />}
               {axes !== null && <g className="lv-axes" aria-hidden="true" />}
               <g {...(clip === null ? {} : { clipPath: `url(#${clip})` })}>{kids}</g>
+              {axes !== null && <g className="lv-axes-text" aria-hidden="true" />}
             </g>
           );
           anchor = () => [rect.x + rect.w / 2, rect.y + rect.h / 2];
@@ -668,7 +695,15 @@ class Builder {
           });
           body = <g key={key} data-k={k} style={fixedStyle} {...mo}>{kids}</g>;
         } else {
-          kids = this.inside(s, v, () => this.list(inner, place, scope, `${key}.`));
+          /* Wohin die Gruppe ihre Teile setzt — nur fest verschoben und vergrössert (gedreht oder gerechnet: unbekannt). */
+          const wasAt = this.offset;
+          const fixed = s.bind === null || (s.bind.x === undefined && s.bind.y === undefined && s.bind.rotate === undefined && s.bind.scale === undefined);
+          this.offset = wasAt === null || !fixed || s.rotate !== 0 || s.repeat !== 1 ? null : { x: wasAt.x + s.x * wasAt.k, y: wasAt.y + s.y * wasAt.k, k: wasAt.k * s.scale };
+          try {
+            kids = this.inside(s, v, () => this.list(inner, place, scope, `${key}.`));
+          } finally {
+            this.offset = wasAt;
+          }
           const k = this.add(reads, scope, (el, env) => {
             const pen = penOf(el);
             const x = v.num('x', env);
@@ -748,18 +783,10 @@ class Builder {
 export function buildDrawing(drawing: Drawing, program: Program, prefix: string, still: boolean): Built {
   const b = new Builder(drawing, program, prefix, still);
   const nodes = b.build();
-  return { nodes, defs: b.defs, insts: b.insts, handles: b.handles, taps: b.taps, plan: b.plan, traces: b.traces, cameras: b.cameras, worldPlace: b.worldPlace };
+  return { nodes, defs: b.defs, insts: b.insts, handles: b.handles, taps: b.taps, plan: b.plan, traces: b.traces, cameras: b.cameras, worldPlace: b.worldPlace, box: b.box() };
 }
 
-/* -- Achsen eines Rahmens ---------------------------------------------------------------------- */
-
-/** Ein schöner Abstand der Striche: 1, 2 oder 5 mal eine Zehnerpotenz, etwa fünf bis acht auf der Achse. */
-function niceStep(span: number): number {
-  const raw = Math.abs(span) / 6 || 1;
-  const p = 10 ** Math.floor(Math.log10(raw));
-  const m = raw / p;
-  return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p;
-}
+/* -- Achsen eines Rahmens (`axesLayout.ts` rechnet, hier wird gezeichnet) ---------------------------- */
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -769,50 +796,26 @@ function svgEl(tag: string, attrs: Record<string, string>): SVGElement {
   return el;
 }
 
-/** Die Achsen neu zeichnen — nur, wenn sich der Ausschnitt geändert hat. */
-function drawAxes(box: SVGGElement, rect: Rect, v: View, axes: { x: string; y: string; grid: boolean }): void {
+/**
+ * Die Achsen neu zeichnen — nur, wenn sich der Ausschnitt geändert hat. 2026-12-06: Gitter, Striche und Achsen UNTER den
+ * Teilen des Rahmens (`lines`), Zahlen und Titel DARÜBER (`texts`, mit einem Hof in der Farbe des Grundes); die Titel
+ * ausserhalb der Fläche (`axesLayout.ts`).
+ */
+function drawAxes(lines: SVGGElement, texts: SVGGElement | null, rect: Rect, v: View, axes: AxesSpec): void {
   const key = v.map((n) => round(n)).join(',');
-  if (box.dataset.view === key) return;
-  box.dataset.view = key;
-  while (box.firstChild !== null) box.removeChild(box.firstChild);
-  const sx = rect.w / (v[2] - v[0] || 1);
-  const sy = rect.h / (v[3] - v[1] || 1);
-  const X = (x: number) => rect.x + (x - v[0]) * sx;
-  const Y = (y: number) => rect.y + rect.h - (y - v[1]) * sy;
-  const x0 = v[0] <= 0 && v[2] >= 0 ? 0 : v[0];
-  const y0 = v[1] <= 0 && v[3] >= 0 ? 0 : v[1];
-  const fontSize = String(Math.max(8, Math.min(14, rect.h / 22)));
-  const sxStep = niceStep(v[2] - v[0]);
-  const syStep = niceStep(v[3] - v[1]);
-  const digits = (step: number) => Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
-  for (let x = Math.ceil(v[0] / sxStep) * sxStep; x <= v[2] + 1e-9; x += sxStep) {
-    if (axes.grid) box.appendChild(svgEl('line', { x1: round(X(x)), y1: round(rect.y), x2: round(X(x)), y2: round(rect.y + rect.h), class: 'lv-grid' }));
-    box.appendChild(svgEl('line', { x1: round(X(x)), y1: round(Y(y0)), x2: round(X(x)), y2: round(Y(y0) + 4), class: 'lv-tick' }));
-    if (Math.abs(x) > sxStep / 1e6 || x0 !== 0) {
-      const label = svgEl('text', { x: round(X(x)), y: round(Y(y0) + 6), 'font-size': fontSize, 'text-anchor': 'middle', 'dominant-baseline': 'hanging', class: 'lv-label' });
-      label.textContent = fmt(x, digits(sxStep));
-      box.appendChild(label);
-    }
-  }
-  for (let y = Math.ceil(v[1] / syStep) * syStep; y <= v[3] + 1e-9; y += syStep) {
-    if (axes.grid) box.appendChild(svgEl('line', { x1: round(rect.x), y1: round(Y(y)), x2: round(rect.x + rect.w), y2: round(Y(y)), class: 'lv-grid' }));
-    box.appendChild(svgEl('line', { x1: round(X(x0) - 4), y1: round(Y(y)), x2: round(X(x0)), y2: round(Y(y)), class: 'lv-tick' }));
-    if (Math.abs(y) > syStep / 1e6 || y0 !== 0) {
-      const label = svgEl('text', { x: round(X(x0) - 6), y: round(Y(y)), 'font-size': fontSize, 'text-anchor': 'end', 'dominant-baseline': 'central', class: 'lv-label' });
-      label.textContent = fmt(y, digits(syStep));
-      box.appendChild(label);
-    }
-  }
-  box.appendChild(svgEl('line', { x1: round(rect.x), y1: round(Y(y0)), x2: round(rect.x + rect.w), y2: round(Y(y0)), class: 'lv-axis' }));
-  box.appendChild(svgEl('line', { x1: round(X(x0)), y1: round(rect.y), x2: round(X(x0)), y2: round(rect.y + rect.h), class: 'lv-axis' }));
-  if (axes.x !== '') {
-    const t = svgEl('text', { x: round(rect.x + rect.w), y: round(Y(y0) - 6), 'font-size': fontSize, 'text-anchor': 'end', class: 'lv-label is-title' });
-    t.textContent = axes.x;
-    box.appendChild(t);
-  }
-  if (axes.y !== '') {
-    const t = svgEl('text', { x: round(X(x0) + 6), y: round(rect.y + 2), 'font-size': fontSize, 'text-anchor': 'start', 'dominant-baseline': 'hanging', class: 'lv-label is-title' });
-    t.textContent = axes.y;
-    box.appendChild(t);
+  if (lines.dataset.view === key) return;
+  lines.dataset.view = key;
+  while (lines.firstChild !== null) lines.removeChild(lines.firstChild);
+  if (texts !== null) while (texts.firstChild !== null) texts.removeChild(texts.firstChild);
+  const lay = axesLayout(rect, v, axes);
+  const cls = { grid: 'lv-grid', tick: 'lv-tick', axis: 'lv-axis' } as const;
+  for (const l of lay.lines) lines.appendChild(svgEl('line', { x1: round(l.x1), y1: round(l.y1), x2: round(l.x2), y2: round(l.y2), class: cls[l.kind] }));
+  for (const t of lay.texts) {
+    const el = svgEl('text', {
+      x: round(t.x), y: round(t.y), 'font-size': round(t.size), 'text-anchor': t.anchor, 'dominant-baseline': 'central',
+      'stroke-width': round(t.size * 0.3), class: t.kind === 'title' ? 'lv-label is-title' : 'lv-label'
+    });
+    el.textContent = t.text;
+    (texts ?? lines).appendChild(el);
   }
 }

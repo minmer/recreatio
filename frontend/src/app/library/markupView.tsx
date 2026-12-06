@@ -8,12 +8,13 @@
  */
 
 import { createContext, Fragment, useContext, useMemo, type MouseEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 import { blocksKeyOf, blocksOf, THESIS_LIMIT } from './blocks';
 import { aboutLine, isAnswered, statementOf, statementRole } from './statement';
 import { citeSegs, newCiteState, originOf, refLabel, workBehind, type CiteState, type Seg } from './libraryCite';
 import { isSource, ownTitle, refTarget, str, type LibEntry, type Lookup } from './libraryKinds';
-import { isTextColor, parseInline, parseMarkup, unreadable, walkBlocks, walkInline, type Block, type Inline } from './libraryMarkup';
+import { isTextColor, markdownNotesAcross, parseInline, parseMarkup, unreadable, walkBlocks, walkInline, type Block, type Inline } from './libraryMarkup';
 import { later } from '../ui/later';
 import { Glue, glue, Tex } from '../ui/tex/Tex';
 import { texPieces } from '../core/tex';
@@ -191,6 +192,14 @@ type ParsedBlock =
 /* Gelesen EINMAL je Fassung: die Fussnoten hängen an genau diesen Bäumen (Zählen und Zeichnen sehen dieselben). */
 const parsed = new WeakMap<LibEntry, { key: string; blocks: ParsedBlock[] }>();
 
+/** 2026-12-06 — die Absätze eines Feldes „blocks“ mit aufgelösten Markdown-Fussnoten. */
+function notedBlocks<B extends { readonly type: string }>(list: readonly B[]): B[] {
+  const paras = list.map((b) => (b.type === 'paragraph' ? (b as unknown as { text: string }).text : ''));
+  if (!paras.some((x) => x.includes('[^'))) return [...list];
+  const done = markdownNotesAcross(paras);
+  return list.flatMap((b, i) => (b.type !== 'paragraph' ? [b] : done[i].trim() === '' && paras[i].trim() !== '' ? [] : [{ ...b, text: done[i] }]));
+}
+
 function parsedStatement(entry: LibEntry, key: string): ParsedBlock[] {
   let found = parsed.get(entry);
   if (found === undefined || found.key !== key) {
@@ -198,7 +207,8 @@ function parsedStatement(entry: LibEntry, key: string): ParsedBlock[] {
       runs.map((run) => ('ref' in run ? { t: 'ref', ref: run.ref, locator: run.locator ?? '' } : { t: 'text', c: parseInline(run.text) }));
     found = {
       key,
-      blocks: blocksOf(entry.data, key).map((block): ParsedBlock => (block.type === 'paragraph' ? { type: 'paragraph', blocks: parseMarkup(block.text) }
+      /* 2026-12-06 — Fussnoten „[^1]“ mit ihrer Erklärung „[^1]: …“ in einem anderen Absatz (`markdownNotesAcross`); ein Absatz nur aus Erklärungen fällt weg. */
+      blocks: notedBlocks(blocksOf(entry.data, key)).map((block): ParsedBlock => (block.type === 'paragraph' ? { type: 'paragraph', blocks: parseMarkup(block.text) }
         : block.type === 'table' ? { type: 'table', columns: block.columns, rows: block.rows.map((row) => row.map(cell)) }
         : { type: block.type, items: block.items.map(cell) }))
     };
@@ -236,9 +246,16 @@ function StatementBody({ entry, look, notes, prefix, path = new Set() }: {
   const key = blocksKeyOf(entry, look);
   if (key === null) return null;
   const inner = new Set([...path, entry.id]);
+  /* 2026-12-06 — numbered blocks right after each other count on (one list split into blocks), as in `blocksMarkup`. */
+  const list = parsedStatement(entry, key);
+  const startOf = (i: number): number => {
+    let n = 1;
+    for (let j = i - 1; j >= 0; j -= 1) { const b = list[j]; if (b.type !== 'ordered') break; n += b.items.length; }
+    return n;
+  };
   return (
     <>
-      {parsedStatement(entry, key).map((block, i) => {
+      {list.map((block, i) => {
         if (block.type === 'paragraph') return <Blocks key={i} blocks={block.blocks} look={look} notes={notes} prefix={prefix} path={inner} />;
         if (block.type === 'table') {
           return (
@@ -250,8 +267,9 @@ function StatementBody({ entry, look, notes, prefix, path = new Set() }: {
             </div>
           );
         }
-        const L = block.type === 'ordered' ? 'ol' : 'ul';
-        return <L key={i}>{block.items.map((item, j) => <li key={j}><Runs runs={item} look={look} notes={notes} prefix={prefix} /></li>)}</L>;
+        const items = block.items.map((item, j) => <li key={j}><Runs runs={item} look={look} notes={notes} prefix={prefix} /></li>);
+        const from = block.type === 'ordered' ? startOf(i) : 1;
+        return block.type === 'ordered' ? <ol key={i} {...(from === 1 ? {} : { start: from })}>{items}</ol> : <ul key={i}>{items}</ul>;
       })}
     </>
   );
@@ -432,8 +450,9 @@ export function Blocks({ blocks, look, notes, prefix, path = new Set() }: { bloc
             );
           }
           case 'list': {
-            const L = b.ordered ? 'ol' : 'ul';
-            return <L key={i}>{b.items.map((item, j) => <li key={j}><Inlines list={item} notes={notes} prefix={prefix} look={look} /></li>)}</L>;
+            const items = b.items.map((item, j) => <li key={j}><Inlines list={item} notes={notes} prefix={prefix} look={look} /></li>);
+            /* 2026-12-06 — a numbered list starts at its written number (`libraryMarkup.ts`). */
+            return b.ordered ? <ol key={i} {...(b.start === undefined ? {} : { start: b.start })}>{items}</ol> : <ul key={i}>{items}</ul>;
           }
           case 'hr': return <hr key={i} className="lib-hr" />;
           /* 2026-11-05 (Prompt 23, D10) — zum Aufklappen (ein langer Beweis): zu, mit seiner Überschrift. */
@@ -485,11 +504,18 @@ export function Blocks({ blocks, look, notes, prefix, path = new Set() }: { bloc
   );
 }
 
+/**
+ * 2026-12-06 — WHERE THE FOOTNOTES GO: a place further down (a slide with a drawing puts its notes after the drawing —
+ * footnotes always last, `cogita/SlideDrawing.tsx`). Without it they stand under their text.
+ */
+export const NotesSlot = createContext<HTMLElement | null>(null);
+
 /** Die Fussnoten unter einem Text — mit dem Sprung zurück an ihre Stelle. */
 export function NoteList({ notes, prefix }: { notes: Notes; prefix: string }) {
   const t = useT();
+  const slot = useContext(NotesSlot);
   if (notes.list.length === 0) return null;
-  return (
+  const list = (
     <section className="lib-notes">
       <h3 className="lib-section">{t('library.markup.notes')}</h3>
       <ol>
@@ -502,4 +528,6 @@ export function NoteList({ notes, prefix }: { notes: Notes; prefix: string }) {
       </ol>
     </section>
   );
+  /* The notes of a slide with a drawing need the cg-markup look there too (the slot is outside the text). */
+  return slot === null ? list : createPortal(<div className="cg-markup">{list}</div>, slot);
 }

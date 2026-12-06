@@ -42,7 +42,7 @@ import { usePhase, useReducedMotion } from './MotionBox';
 import { useMotionPlan } from './DrawingView';
 import { Program, type Said } from './liveRun';
 import type { WorldShot } from './liveThings';
-import { buildDrawing, type Camera, type Inst, type View } from './liveBuild';
+import { buildDrawing, round, type Camera, type Inst, type View } from './liveBuild';
 import { ControlView, digitsOf, predictLabel, rangeOf, shotOfText, withUnit, type WorldAct } from './LivePanel';
 import { WorldMain, WorldMore } from './LiveWorldPanel';
 import { PanelSync } from './liveSync';
@@ -768,7 +768,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   return (
     <div ref={box} className={`lv${program.panel === 'side' ? ' is-side' : ''}${className === undefined ? '' : ` ${className}`}`} style={sized}>
       <div className="lv-in">
-        <svg ref={svg} className="lv-stage" viewBox={`0 0 ${drawing.w} ${drawing.h}`} role={drawing.alt === '' ? 'group' : 'img'}
+        <svg ref={svg} className="lv-stage" viewBox={`${round(built.box.x)} ${round(built.box.y)} ${round(built.box.w)} ${round(built.box.h)}`} role={drawing.alt === '' ? 'group' : 'img'}
           aria-label={drawing.alt === '' ? undefined : drawing.alt}>
           {built.defs.length > 0 && <defs>{built.defs}</defs>}
           {built.nodes}

@@ -10,7 +10,12 @@
  *   #/workspace/scriptorium/&lt;id&gt;/wyglaszenia       ein Reiter
  *   #/workspace/scriptorium/&lt;id&gt;/&lt;eintrag&gt;         ein Eintrag, ganz
  *   #/workspace/scriptorium/&lt;id&gt;/nowy/&lt;art&gt;[/&lt;vorgabe&gt;]   ein neuer
+ *   #/workspace/scriptorium/&lt;id&gt;/nowe-dzielo[/&lt;vorlage&gt;]   ein neues Werk, geführt (2026-12-06)
  * </code>
+ *
+ * 2026-12-06 — das Werk zuerst: ein Skryptorium öffnet sich auf seinen Werken (projekty) mit Fortschritt und nächstem
+ * Schritt; „Teksty" zeigt die losen Texte (alle auf Wunsch); Wygłoszenia, Rodzaje, Reguły, Szablony, eigene Vorlagen
+ * von Werken (wzory), JSON und Einstellungen stehen unter „Werkzeuge". Alle alten Adressen bleiben gültig.
  *
  * Wer liest, entscheidet allein der Bereich: Mitglieder, und ist er
  * öffentlich, jeder. Ein Text wird öffentlich, indem er in das Skryptorium
@@ -22,7 +27,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { loadAreas, type AreaRow } from '../areas/area';
 import { AreaPick } from '../areas/AreaPick';
 import { ensurePrivateArea } from '../calendar/agenda';
-import { useT, type T } from '../core/i18n';
+import { fmtDate, useT, type T } from '../core/i18n';
 import { useMe, type Me } from '../core/me';
 import { WorkspaceError, type Who } from '../core/session';
 import { useCrumbs } from '../shell/crumbTrail';
@@ -44,16 +49,26 @@ import type { ScriptoriumImportPlan } from './scriptoriumJson';
 import { useLens } from './lens';
 import { deliveriesOf } from './sermon';
 import { WritingEditor } from './WritingEditor';
+import { stepText } from './work/GuideBar';
+import { NewWork } from './work/NewWork';
+import { BalanceBar } from './work/OverviewView';
+import { looseTexts, stepTrail, workSummary, type WorkSummary } from './work/workStand';
 
 /** Die Reiter — Wort in der Adresse, Art. */
-const TABS = [
-  { slug: 'teksty', kind: 'text' },
-  { slug: 'wyglaszenia', kind: 'delivery' },
+/* 2026-12-06 — die Werke zuerst (projekty), dann die losen Texte; alles Weitere steht unter „Werkzeuge". Die Adressen bleiben. */
+const MAIN_TABS = [
   { slug: 'projekty', kind: 'project' },
+  { slug: 'teksty', kind: 'text' }
+] as const;
+const TABS = [
+  ...MAIN_TABS,
+  { slug: 'wyglaszenia', kind: 'delivery' },
   { slug: 'rodzaje', kind: 'texttype' },
   /* 2026-11-15 — das eigene Regelbuch (Regeln ohne Projekt gelten in jedem Werk) und die Vorlagen der Einheiten. */
   { slug: 'reguly', kind: 'rule' },
-  { slug: 'szablony', kind: 'unittemplate' }
+  { slug: 'szablony', kind: 'unittemplate' },
+  /* 2026-12-06 — eigene Vorlagen ganzer Werke (JSON als Text). */
+  { slug: 'wzory', kind: 'worktemplate' }
 ] as const;
 
 export function ScriptoriumView({ who, trail }: { who: Who; trail: readonly string[] }) {
@@ -204,7 +219,7 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
 }) {
   const t = useT();
   const { store, failed } = useLibraryStore(me.ring, library);
-  const first = trail[0] ?? 'teksty';
+  const first = trail[0] ?? 'projekty';
 
   if (store === null) return null;
   if (failed !== null && !store.loaded) return <p className="wk-error">{failed}</p>;
@@ -214,31 +229,82 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
   if (first === 'nowy' && isWritingKind(trail[1] ?? '')) {
     return <WritingEditor me={me} who={who} store={store} library={library} entryId={null} kind={trail[1]!} preset={presetFrom(trail[2])} />;
   }
+  /* 2026-12-06 — ein neues Werk, geführt (Vorlage, Name, Sprache → das Werk und seine Baza wiedzy). */
+  if (first === 'nowe-dzielo') return <NewWork me={me} store={store} library={library} preset={trail[1] ?? null} />;
 
-  const tab = first === 'ustawienia' || first === 'json' || first === 'stare' ? first : (TABS.find((one) => one.slug === first)?.slug ?? 'teksty');
+  const tab = first === 'ustawienia' || first === 'json' || first === 'stare' ? first : (TABS.find((one) => one.slug === first)?.slug ?? 'projekty');
   const old = oldEntriesOf(store, isWritingKind).length;
   const here = (...rest: string[]) => viewPath('scriptorium', library.libraryId, ...rest);
+  const tabLink = (one: (typeof TABS)[number]) => (
+    <a key={one.slug} className={one.slug === tab ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here(one.slug)}>
+      {one.slug === 'projekty' ? t('workOverview.home.works') : one.slug === 'teksty' ? t('workOverview.home.texts') : kindOf(one.kind)!.plural}
+      {' '}<span className="lib-count">{one.slug === 'teksty' ? looseTexts(store.all()).length : store.ofKind(one.kind).length}</span>
+    </a>
+  );
 
   return (
     <>
       <h1 className="wk-h1">{library.name}</h1>
       {store.unreadable > 0 && <p className="wk-note">{t('scriptorium.view.unreadable', { entries: t('scriptorium.count.entries', { count: store.unreadable }) })}</p>}
-      <nav className="wk-tabs lib-tabs" aria-label={t('scriptorium.view.tabs')}>
-        {TABS.map((one) => (
-          <a key={one.slug} className={one.slug === tab ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here(one.slug)}>
-            {kindOf(one.kind)!.plural} <span className="lib-count">{store.ofKind(one.kind).length}</span>
-          </a>
-        ))}
-        <a className={tab === 'json' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here('json')}>{t('scriptorium.view.tabJson')}</a>
-        <a className={tab === 'ustawienia' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here('ustawienia')}>{t('common.settings')}</a>
-        {(old > 0 || tab === 'stare') && <a className={tab === 'stare' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here('stare')}>{t('scriptorium.view.tabOld')} <span className="lib-count">{old}</span></a>}
+      <nav className="wk-tabs lib-tabs work-tabs" aria-label={t('scriptorium.view.tabs')}>
+        {MAIN_TABS.map((one) => tabLink(TABS.find((x) => x.slug === one.slug)!))}
+        <span className="work-tabs-tools" role="group" aria-label={t('workOverview.tabs.tools')}>
+          <span className="work-tabs-tools-label">{t('workOverview.tabs.tools')}</span>
+          {TABS.filter((one) => !MAIN_TABS.some((m) => m.slug === one.slug)).map(tabLink)}
+          <a className={tab === 'json' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here('json')}>{t('scriptorium.view.tabJson')}</a>
+          <a className={tab === 'ustawienia' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here('ustawienia')}>{t('common.settings')}</a>
+          {(old > 0 || tab === 'stare') && <a className={tab === 'stare' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here('stare')}>{t('scriptorium.view.tabOld')} <span className="lib-count">{old}</span></a>}
+        </span>
       </nav>
       <div className="wk-panel">
         {tab === 'ustawienia' ? <Settings me={me} store={store} library={library} areas={areas} onChanged={onChanged} />
           : tab === 'json' ? <ScriptoriumJson me={me} store={store} library={library} />
           : tab === 'stare' ? <OldEntries store={store} known={isWritingKind} writes={library.writes} where={t('scriptorium.view.oldWhere')} />
+          : tab === 'projekty' ? <WorksList store={store} library={library} />
           : <KindList store={store} library={library} kind={TABS.find((one) => one.slug === tab)!.kind} />}
       </div>
+    </>
+  );
+}
+
+/* -- Die Werke (2026-12-06) ------------------------------------------------------------------------------ */
+
+/** Jedes Werk mit seinem Fortschritt, der letzten Arbeit und dem nächsten Schritt — und „Neues Werk". */
+export function WorksList({ store, library }: { store: LibraryStore; library: OpenLibrary }) {
+  const t = useT();
+  const revision = store.revision;
+  const rows = useMemo(() => store.ofKind('project').map((p) => workSummary(p, store))
+    .sort((a, b) => b.lastAt.localeCompare(a.lastAt) || store.title(a.project).localeCompare(store.title(b.project), t.locale)),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [store, revision]);
+  const at = (one: WorkSummary, ...rest: string[]) => viewPath('scriptorium', library.libraryId, one.project.id, ...rest);
+  return (
+    <>
+      {library.writes && (
+        <div className={rows.length === 0 ? 'works-start' : 'lib-toolbar'}>
+          {rows.length === 0 && <p className="wk-lede">{t('workOverview.home.firstLede')}</p>}
+          <a className="wk-btn" href={viewPath('scriptorium', library.libraryId, 'nowe-dzielo')}>{t('workOverview.home.newWork')}</a>
+        </div>
+      )}
+      {rows.length === 0 ? (!library.writes && <p className="wk-empty">{t('workOverview.home.none')}</p>) : (
+        <ul className="works-list">
+          {rows.map((one) => (
+            <li key={one.project.id} className="works-item">
+              <a className="works-title" href={at(one)}>{store.title(one.project)}</a>
+              <BalanceBar balance={one.progress.whole.balance} t={t} />
+              <span className="lib-row-meta">
+                {[
+                  one.total > 0 ? t('workOverview.home.accepted', { accepted: one.accepted, total: one.total }) : t('workOverview.home.noParts'),
+                  one.units > 0 ? t('workOverview.home.written', { written: one.written, units: one.units }) : '',
+                  one.words > 0 ? t('scriptorium.count.words', { count: one.words }) : '',
+                  one.lastAt === '' ? '' : t('workOverview.home.lastAt', { date: fmtDate(new Date(one.lastAt), { day: 'numeric', month: 'short', year: 'numeric' }, t.lang) })
+                ].filter(Boolean).join(' · ')}
+              </span>
+              <a className="works-next" href={at(one, ...stepTrail(one.next))}>{t('workOverview.home.next', { step: stepText(one.next, t) })}</a>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }
@@ -269,6 +335,7 @@ function metaOf(entry: Entry, store: LibraryStore, t: T): string {
       return [t(str(d, 'weight') === 'must' ? 'libraryKinds.ruleWeights.must' : 'libraryKinds.ruleWeights.should'), project === undefined ? t('workUi.rules.rulebook') : store.title(project), str(d, 'why')].filter(Boolean).join(' · ');
     }
     case 'unittemplate': return Array.isArray(d.parts) ? t('workUi.templates.parts', { count: d.parts.length }) : '';
+    case 'worktemplate': return str(d, 'says');
     default: return '';
   }
 }
@@ -281,7 +348,11 @@ function KindList({ store, library, kind }: { store: LibraryStore; library: Open
   const [type, setType] = useState('');
   const { picked, toggle, set } = usePicked();
   const types = store.ofKind('texttype');
+  /* 2026-12-06 — Texte eines Werks erreicht man über das Werk; hier stehen die losen, alle auf Wunsch. */
+  const [allTexts, setAllTexts] = useState(false);
+  const loose = kind === 'text' && !allTexts ? new Set(looseTexts(store.all()).map((e) => e.id)) : null;
   let list: Entry[] = query.trim() === '' ? store.ofKind(kind) : store.ownSearch(query, [kind]);
+  if (loose !== null) list = list.filter((one) => loose.has(one.id));
   if (kind === 'text' && type !== '') list = list.filter((one) => (type === '-' ? ids(one.data, 'textType').length === 0 : ids(one.data, 'textType').includes(type)));
   list = [...list].sort((a, b) => def.sort(b, store).localeCompare(def.sort(a, store), t.locale) * (kind === 'text' || kind === 'delivery' ? 1 : -1));
   const add = viewPath('scriptorium', library.libraryId, 'nowy', kind, kind === 'text' && type !== '' && type !== '-' ? `textType=${type}` : '');
@@ -297,8 +368,15 @@ function KindList({ store, library, kind }: { store: LibraryStore; library: Open
             {types.map((one) => <option key={one.id} value={one.id}>{store.title(one)}</option>)}
           </select>
         )}
+        {kind === 'text' && (
+          <label className="pe-check">
+            <input type="checkbox" checked={allTexts} onChange={(e) => setAllTexts(e.target.checked)} />
+            <span>{t('workOverview.home.allTexts')}</span>
+          </label>
+        )}
         {library.writes && <a className="wk-btn" href={add}>+ {def.label}</a>}
       </div>
+      {loose !== null && list.length === 0 && store.ofKind('text').length > 0 && <p className="wk-note">{t('workOverview.home.textsInWorks')}</p>}
       {list.length === 0 ? <p className="wk-empty">{store.ofKind(kind).length === 0 ? t('scriptorium.view.noneOfKind') : t('scriptorium.view.noMatch')}</p> : (
         <ul className="lib-list">
           {list.map((entry) => (
@@ -308,6 +386,7 @@ function KindList({ store, library, kind }: { store: LibraryStore; library: Open
                 <span className="lib-row-title">{store.title(entry)}</span>
                 <span className="lib-row-meta">{metaOf(entry, store, t)}</span>
               </a>
+              {kind === 'worktemplate' && library.writes && <a className="wk-link-btn" href={viewPath('scriptorium', library.libraryId, 'nowe-dzielo', `own:${entry.id}`)}>{t('workOverview.home.useTemplate')}</a>}
             </li>
           ))}
         </ul>

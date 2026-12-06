@@ -148,6 +148,100 @@
       "message": "{node} wprowadza „{entity}” w ¶ {para}, czego jego plan nie przewiduje.",
       "why": "Tekst i plan się rozeszły; plan całości nie mówi już, gdzie to pojęcie wchodzi.",
       "fix": "Dopisz je do planu tej części albo wprowadź tam, gdzie mówi plan."
+    },
+    "refTo": {
+      "source": "źródło",
+      "part": "część dzieła",
+      "entry": "wpis wiedzy"
+    },
+    "forbidWhat": {
+      "quote": "cytat w cudzysłowie",
+      "cite": "cytowanie z Biblioteki [@…]"
+    },
+    "passageSourceMissing": {
+      "message": "W {node} fragment „{passage}” ({kind}) nie podaje źródła.",
+      "why": "Fragment tego rodzaju relacjonuje, co mówi źródło; bez źródła czytelnik nie może tego sprawdzić — ty też nie.",
+      "fix": "Dodaj źródło z miejscem (dzieło lub cytat z Biblioteki) albo nadaj fragmentowi inny rodzaj."
+    },
+    "passageRefMissing": {
+      "message": "W {node} fragment „{passage}” ({kind}) potrzebuje odwołania (cel: {to}), a nie ma żadnego.",
+      "why": "Rodzaj fragmentu mówi, na czym się opiera; bez odwołania to tylko deklaracja.",
+      "fix": "Dodaj odwołanie albo nadaj fragmentowi inny rodzaj."
+    },
+    "passagePlaceMissing": {
+      "message": "W {node} fragment „{passage}” cytuje „{source}” bez miejsca.",
+      "why": "Fragmenty tego rodzaju podają dokładne miejsce (stronę, numer, werset), żeby dało się je znaleźć i sprawdzić.",
+      "fix": "Dodaj miejsce (np. „s. 12”, „n. 21”, „J 3,16”)."
+    },
+    "sourceNoFullText": {
+      "message": "W {node} fragment „{passage}” cytuje „{source}”, którego pełnego tekstu nie ma w Bibliotece.",
+      "why": "Fragmenty tego rodzaju sprawdza się obok pełnego tekstu; bez niego nikt ich nie porówna.",
+      "fix": "Dodaj tekst w Bibliotece importem „Dzieło z tekstem”, a potem porównaj z nim fragment."
+    },
+    "passageSourceUnresolved": {
+      "message": "W {node} fragment „{passage}” odsyła do „{target}” (cel: {to}), którego nie da się znaleźć.",
+      "why": "Odwołanie, które nigdzie nie prowadzi, niczego nie podpiera; czytelnik nie może za nim pójść.",
+      "fix": "Popraw odwołanie (identyfikator lub @klucz) albo dodaj brakujący wpis."
+    },
+    "placeNotFound": {
+      "message": "W {node} miejsca „{place}” w „{source}” nie ma w jego pełnym tekście.",
+      "why": "Pełny tekst w Bibliotece nie zawiera tego miejsca — może literówka, inne wydanie albo jeszcze niewczytana część.",
+      "fix": "Popraw miejsce albo wczytaj brakującą część tekstu."
+    },
+    "sourceOutOfScope": {
+      "message": "W {node} fragment „{passage}” cytuje „{source}”, którego dzieło nie wymienia wśród swoich źródeł.",
+      "why": "Dzieło wymienia swoje źródła (całość, ta część albo części powyżej); fragment spoza nich to pomyłka albo źródło, które należy dopisać do listy.",
+      "fix": "Dopisz źródło do źródeł węzła lub całości albo zacytuj jedno z wymienionych."
+    },
+    "partNotEarlier": {
+      "message": "W {node} fragment „{passage}” przypomina „{part}”, które nie występuje wcześniej.",
+      "why": "Fragment tego rodzaju przypomina to, co czytelnik już zna; część, która przychodzi później (albo nie na tej ścieżce), nie jest jeszcze znana.",
+      "fix": "Odwołaj się do wcześniejszej części albo przenieś fragment za część, którą przypomina."
+    },
+    "entryNotIntroduced": {
+      "message": "W {node} fragment „{passage}” opiera się na „{entity}”, które nie zostało wcześniej wprowadzone.",
+      "why": "Fragmenty tego rodzaju budują na tym, co już wprowadzone; czytelnik jeszcze tego nie zna.",
+      "fix": "Wprowadź wpis wcześniej albo przenieś fragment za jego wprowadzenie."
+    },
+    "passageForbidden": {
+      "message": "W {node} fragment „{passage}” ({kind}) zawiera {what}.",
+      "why": "Ten rodzaj to własne słowo autora; cytat należy do fragmentu rodzaju, który relacjonuje źródło.",
+      "fix": "Wydziel cytat jako osobny fragment rodzaju źródłowego albo powiedz to własnymi słowami."
+    },
+    "passageNotDelivered": {
+      "message": "{node} według planu ma dostarczyć „{passage}” ({kind}), a jego tekst tego nie robi.",
+      "why": "Plan obiecuje ten fragment z jego źródłem; napisany tekst go pomija albo go nie oznacza.",
+      "fix": "Wpisz go do tekstu i oznacz fragment tym samym rodzajem i źródłem albo zmień plan."
+    },
+    "passageDetached": {
+      "message": "W {node} fragmentu „{passage}” nie ma już w tekście.",
+      "why": "Jego słowa zostały zmienione lub usunięte; odwołania i oceny zostają, ale wiszą w powietrzu.",
+      "fix": "Zakotwicz go ponownie na nowych słowach albo usuń."
+    },
+    "passageMaxRefs": {
+      "message": "W {node} fragment „{passage}” ({kind}) ma {count} odwołań, przewidziano najwyżej {max}.",
+      "why": "Rodzaj trzyma fragment w skupieniu; wiele odwołań zwykle znaczy kilka twierdzeń w jednym.",
+      "fix": "Podziel fragment albo zostaw tylko odwołania, które go niosą."
+    },
+    "claimUnsupported": {
+      "message": "W {node} twierdzenie „{passage}” jest oznaczone jako niepoparte źródłem.",
+      "why": "Porównałeś je ze źródłem i tam tego nie ma; w tej postaci tekst twierdzi więcej, niż może pokazać.",
+      "fix": "Popraw twierdzenie, znajdź miejsce, które je popiera, albo oznacz je jako własną interpretację."
+    },
+    "claimContradicts": {
+      "message": "W {node} twierdzenie „{passage}” przeczy swojemu źródłu.",
+      "why": "Porównałeś je ze źródłem i tam stoi coś przeciwnego.",
+      "fix": "Popraw twierdzenie według źródła albo wyjaśnij różnicę w tekście."
+    },
+    "claimStale": {
+      "message": "W {node} twierdzenie „{passage}” zmieniło się po twojej ocenie ({verdict}).",
+      "why": "Ocena dotyczy słów i odwołań, przy których ją wydano; teraz są inne.",
+      "fix": "Porównaj je jeszcze raz ze źródłem i oceń na nowo."
+    },
+    "claimProposal": {
+      "message": "W {node} AI proponuje dla „{passage}”: {proposal}.",
+      "why": "AI może tylko proponować; ocena należy do ciebie.",
+      "fix": "Porównaj fragment obok źródła i potwierdź lub odrzuć propozycję."
     }
   }
 }

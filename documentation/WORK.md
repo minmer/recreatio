@@ -70,6 +70,103 @@ Design decisions (as built):
   with the author's tick; unresolved words are listed), maps a catch-all role to each paragraph's function, removes copies of the purpose, moves labelled note lines
   into fields, offers checks for rules. Nothing changes before the author confirms; nothing is lost.
 
+## The guided way and the overview (2026-12-06, C49)
+
+A Scriptorium opens on its **works**; texts of a work are reached through the work, the general list shows loose texts
+(everything on request). A work opens on **Przegląd** (overview): on top the **guide** (`workGuide.ts`) — where the work
+stands and ONE next action as a button (describe the whole, review it, name the core vocabulary, review a level, plan
+below, write, read, answer notes, rework what the author marked "not satisfied", check sources, fix findings, done) —
+below it the **progress tree** (`workProgress.ts`). Tabs follow the workflow: Przegląd · Poziomy · Czytanie · Źródła ·
+Przebieg · Pojęcia · Kontrola, then the tools (Struktura · Tabela · Reguły · Szablony · Druk · Ustawienia · Dane); a
+hidden tab stays reachable by address.
+
+- **Node states**, derived from what is stored, never set by hand except "not satisfied": notStarted · proposed ·
+  discussion (to revise, or open notes) · again (the author's verdict `again`: done but not satisfied) · accepted ·
+  changed · written (has prose) · read (`readAt` + `readSig` = the signature of the current text — editing the text
+  makes it unread again) · remove. Groups for the balance bars: done (accepted, written, read), working, open.
+- **Active vs resting**: changed in the last 14 days, open notes, or a stage in discussion / again / changed. "Last
+  worked on" comes from the entry's, the text's and the newest note's times.
+- **Balance** per branch and per level (done / working / open), so a book with part I accepted, part II in discussion
+  and III–IV untouched shows it at a glance; a sermon of three parts fits one small view.
+- The AI reads the same: `get_work_progress` (states in reading order, recent activity, what is open, the guide's next
+  step) — it is told to call it first and say where it continues.
+
+## Sources and passages (one model for plan and text)
+
+A **passage** (`passages` of a node, `workPassages.ts`) is a stand-off record: kind, `at` (its own exact words), `says`,
+refs (to a Library source with a place, to a part of the work, to a knowledge entry), the author's verdict and an AI
+proposal. The same record serves the **plan** (`plan: yes`, no `at`: "this part will report from source X at place Y
+that …") and the **text** (anchored).
+
+- **Why stand-off and anchored by words**: the Zapis stays plain prose — print, pages, pulpit and Library show normal
+  text; ids, refs and verdicts need state the text should not carry. The anchor is searched on every read: exact in the
+  plain text of the node's akapity, then whitespace/quote-normalised and case-insensitive ("moved"), "beginning … end"
+  inside one akapit; a passage equal to a whole akapit is a paragraph passage. So a passage **survives every edit
+  around it**; when its own words change it is **detached** — kept with refs and verdicts until the author re-anchors or
+  deletes it.
+- **Kinds are data of the work** (`passageKinds` on the project, from its template or the author): what each needs
+  (source / place / full text in the Library, an earlier part, an entry introduced before), how many refs, what is
+  forbidden (quotation marks, `[@…]`). Unmarked text counts as `defaultKind`. Nothing about "source / recall / own" is
+  hard-coded.
+- **Plan → text**: a plan passage is delivered when an anchored passage of the same kind with a shared source (or, with
+  no refs, just the kind) stands in the same node; otherwise `passageNotDelivered`.
+- **Verdicts**: confirmed / unsupported / contradicts / check, by the author, with `verdictSig` = the passage's words and
+  refs at that time; when they change the check state is `stale`. An import may set only `proposal*` (an AI never gives
+  a verdict); ids persist across imports and author verdicts are never lost.
+- **Checks** (per path, with why and fix): source missing, place missing, no full text (fix: the Library import "Dzieło
+  z tekstem"), source unresolved, place not found in the full text, source outside the sources listed for the node, its
+  ancestors or the whole, part not earlier, entry not introduced before, forbidden quote/cite, plan not delivered,
+  detached, too many refs, claim unsupported / contradicts (must), stale (should), proposal waiting (info).
+- **Źródła** tab and the reading view check a paragraph's claims side by side with the Library's full text; the AI does
+  the same over MCP (`get_work_sources` → `read_text`) and answers with proposals.
+
+## Work templates
+
+`recreatio/work-template` v1 (`workTemplate.ts`, MCP format `work-template`): levels, roles, first parts, passage kinds
+and the default kind, rules with reasons, unit templates, LaTeX class and citation style, and the **knowledge kinds**
+(`recreatio.cogita.schema` kinds, purpose "work"). Ready ones (sermon, lesson, article, book, scholarly work, novel,
+cycle) are built in code from locale keys in the work's language and also written as Polish files
+`templates/scriptorium/<key>.json` (MCP `example-work-<key>`). Own templates are Scriptorium entries `worktemplate`
+(`doc` = the JSON); "save as template" takes the shape of a work without its content. Starting a work from a template
+creates the project, its first nodes, rules, unit templates **and its knowledge base** at once.
+
+## Scriptorium and Cogita: what lives where
+
+| part | holds |
+|---|---|
+| **Scriptorium** | the work: project, nodes, passages (plan and text), rules, unit templates, work templates, texts, the import log |
+| **Cogita** | the knowledge base of the work: entries of the kinds the template brought (persons, places, terms, ideas, phases …), purpose "the knowledge of a work" |
+| **Library** | sources and their full texts (the Bible, documents, books), cited by passages and nodes |
+
+**Links**: node and project `marks` and passage refs `{"to": "entry"}` point at Cogita entries; passage refs
+`{"to": "source"}` and `sources` point at the Library; a Cogita entry points back at nodes and texts when its base lists
+the Scriptorium as a source (the template does that). Visibility stays per store: what a reader cannot open shows nothing.
+
+**Where the knowledge appears at each step** (owner's text):
+
+1. **Starting the work**: the template creates the knowledge base with its kinds.
+2. **Describing the whole**: central concepts as entries (core vocabulary = project marks).
+3. **Planning each level**: concept plans point at entries, new concepts are created in the same import, prerequisites
+   are checked against the planned order.
+4. **Writing**: beside the unit the entries to introduce and those available (definitions, phase).
+5. **Reading**: hover a term → definition and where it is introduced; the side panel follows concepts as it follows
+   sources.
+6. **Checking**: the register.
+7. **Sources**: an entry can carry its own sources, a passage can point at a source and an entry.
+8. **After the work**: the same base can become learning material (switch its purpose).
+
+**One import for both parts** (`combinedImport.ts`): a `recreatio/scriptorium` document may carry `"knowledge": {
+"base": "<id | handle | name>", …course content (kinds?, entities[]) }`. It is planned in one go and synchronously —
+the Scriptorium's lens has every readable knowledge base open already, so the base is opened as a `CogitaLibrary` over
+that store and planned with Cogita's own `planImport`; the new entries' ids go into the Scriptorium planner through its
+`entryRef` (marks) and, because passage refs are plain text, are written into `{"to": "entry"}` targets directly. Base:
+the named one, else the project's first `knowledge` base. One preview list (knowledge first, then Scriptorium). Saving:
+**knowledge first** — if it fails nothing is saved; if the Scriptorium part fails afterwards the error says the
+knowledge base IS saved (a repeated import finds entries with lasting names `@work/term`; short names would be created
+again — the preview warns). `wholeWorld` is never taken from this section. The separate formats keep working.
+`check_import` (`scriptorium`) plans the section against the named knowledge base's snapshot, else an empty base.
+Checks: `scripts/app-work-import-check.mjs` (39).
+
 ## Data
 
 All of it is ordinary sealed entries of the Scriptorium (`library/libraryKinds.ts`):
@@ -224,7 +321,12 @@ The browser that builds the Scriptorium's AI snapshot adds `works` (`work/workBr
 the tree, templates, the knowledge (only from bases inside the same AI link), every occurrence, and per path the
 reading order, first introductions, the findings and per-node context (rules, phases, what to deliver). The service
 does not run checks: `get_work_briefing`, `get_work_context` and `get_work_checks` (AiMcp.Works.cs) filter what the
-app computed, so the agent sees exactly the app's findings. Writing back follows the app's principle: the agent
+app computed, so the agent sees exactly the app's findings. 2026-12-06 (C49): the brief also carries the progress
+(state, active, last change, balance — at each node, so 1 000 nodes stay small), the guide's step, the passage kinds,
+the passages per node (with anchoring, check state, proposal), the sources and core vocabulary of the whole, and a
+`sourceIndex` (each cited source resolved to its Library entry and work, a quote with its place). The briefing shows only
+`passageCount` per node; `get_work_level` / `get_work_context` carry the passages; `get_work_progress` and
+`get_work_sources` (AiMcp.Progress.cs) are new. Writing back follows the app's principle: the agent
 prepares JSON in the `scriptorium` and `knowledge-base` formats, the owner reviews and imports; the guide
 `guide-work` (`templates/cogita/dzielo-AI.md`) describes the workflow read rules → read the node's context → write →
 self-check. No write tools: the content is sealed in the browser, and the reviewed import is the one path that keeps
@@ -232,7 +334,7 @@ it so.
 
 ## In the app
 
-A project opens as its work (`WorkView.tsx`, address `#/workspace/scriptorium/<lib>/<project>/<tab>/<node>`), with
+A project opens as its work (`WorkView.tsx`, address `#/workspace/scriptorium/<lib>/<project>/<tab>/<node>`; since 2026-12-06 on **Przegląd**, see "The guided way"), with
 the tabs **Struktura** (the tree per path or all versions, progress per level, add / move / indent / split / merge /
 delete, the node panel with autosave, marks, "Write the text", "Apply the template" and the context box), **Tabela**
 (the dimension table), **Pojęcia** (the register per entity and the matrix), **Reguły** (the work's rules and the own

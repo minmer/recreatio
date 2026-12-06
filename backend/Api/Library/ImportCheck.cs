@@ -112,6 +112,20 @@ public static class ImportCheck
         return InvokeAsync("recreatioWorldChecks", () => $"{{\"lang\":{JsonSerializer.Serialize(lang)},\"base\":{baseJson}}}", dicts, ct);
     }
 
+    /// <summary>
+    /// 2026-12-06 — DIE LAGE EINES RYSUNEK (MCP <c>check_drawing</c>): wo Texte, Achsen, Teile und die Bedienung stehen, je Gerät
+    /// und Wertesatz, und was daran nicht stimmt — <c>frontend/src/app/pages/motion/drawingLayout.ts</c>, dieselbe Rechnung wie die
+    /// Warnungen des Imports. <paramref name="inputJson"/>: <c>{drawing}</c> oder <c>{step, graphics, entity}</c>, dazu
+    /// <c>devices</c>, <c>vars</c>, <c>maxBoxes</c> (importCheck/server.ts <c>recreatioDrawingCheck</c>).
+    /// </summary>
+    public static Task<Outcome> RunDrawingAsync(string inputJson, string lang, CancellationToken ct)
+    {
+        lang = LanguageOf(lang);
+        var locales = Locales.Value;
+        var dicts = $"{{\"{lang}\":{locales[lang]}{(lang == "en" ? "" : $",\"en\":{locales["en"]}")}}}";
+        return InvokeAsync("recreatioDrawingCheck", () => inputJson, dicts, ct);
+    }
+
     /// <summary>Zu viele Prüfungen zugleich oder zu wenig Speicher: später noch einmal (nichts ist kaputt).</summary>
     public sealed class BusyException(string message) : Exception(message);
 

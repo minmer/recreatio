@@ -257,10 +257,14 @@ const runMarkup = (run: Run): string => ('ref' in run ? (run.locator !== undefin
  * sie sind; Listen als Listen; eine Tabelle Zeile für Zeile („Łk 1,35 — Dz 1,8").
  */
 export function blocksMarkup(blocks: readonly CommentBlock[]): string {
+  /* 2026-12-06 — numbered blocks right after each other count on (1., 2. | 3.): the markup reader keeps them one list. */
+  let counted = 0;
   return blocks.map((block) => {
+    const from = counted;
+    counted = block.type === 'ordered' ? counted + block.items.length : 0;
     if (block.type === 'paragraph') return block.text;
     if (block.type === 'table') return block.rows.map((row) => `- ${row.map((cell) => cell.map(runMarkup).join(' ')).join(' — ')}`).join('\n');
-    return block.items.map((cell, i) => `${block.type === 'ordered' ? `${i + 1}.` : '-'} ${cell.map(runMarkup).join(' ')}`).join('\n');
+    return block.items.map((cell, i) => `${block.type === 'ordered' ? `${from + i + 1}.` : '-'} ${cell.map(runMarkup).join(' ')}`).join('\n');
   }).join('\n\n');
 }
 

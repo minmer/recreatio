@@ -29,5 +29,10 @@
     "drafting": "im Entwurf",
     "written": "geschrieben",
     "done": "fertig"
+  },
+  "passageStale": "seither geändert",
+  "morePassages": {
+    "one": "… und noch {count} Abschnitt",
+    "other": "… und noch {count} Abschnitte"
   }
 }

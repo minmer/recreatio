@@ -138,6 +138,16 @@
 
 /* 2026-11-14 (Eigentümer: „‚Dalej' ist wegen des Rollens oft verdeckt, besonders quer") — die Leiste Wstecz / Dalej bleibt unten stehen. */
 .cg-flow-controls { position: sticky; bottom: 0; z-index: 2; padding-bottom: var(--wk-space-2); background: var(--wk-surface); }
+/*
+  2026-12-06 (owner: "the bar covers the end of the slide — the readouts and the last slider lie under it") — the bar's height is
+  reserved: a control reached by Tab or by the drawing scrolls into view ABOVE the bar, never under it; in the workspace on a
+  phone the bar stands above the phone's own bar (which covered it), and the page ends below both.
+*/
+.cg-flow-step :is(input, select, button, .lv-control, .lv-panel) { scroll-margin-bottom: 5.5rem; }
+@media (max-width: 63.99rem) {
+  .wk-root:has(.wk-phone-bar) .cg-flow-controls { bottom: calc(3.8rem + env(safe-area-inset-bottom, 0px)); }
+  .wk-root:has(.wk-phone-bar) .cg-wm-fullview .cg-flow-controls { bottom: 0; }
+}
 
 /* 2026-11-21 (Eigentümer: „das Zeichen auf den Folien nach rechts oben") — die Rückmeldung zu einer Folie steht oben rechts im Schritt; der Titel lässt ihr Platz. Eine Karte behält ihre eigene Stelle. */
 .cg-flow-step { position: relative; }

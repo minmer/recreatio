@@ -29,6 +29,7 @@ import { isUuid } from '../library/library';
 import { ids, itemsOf, slug, str, WRITING_KINDS, type LibEntry, type Lookup } from '../library/libraryKinds';
 import { CORE_KEYS, TEXT_TYPE_FIELD_TYPES, typeFieldsOf, type TypeField } from './textTypes';
 import { isObject } from '../core/jsonKit';
+import { anchorPassage, plainUnitsOfBody } from './work/workPassages';
 
 export { SCRIPTORIUM_FORMAT };
 export const SCRIPTORIUM_VERSION = 1;
@@ -54,7 +55,7 @@ const BASE_SPEC: FormatSpec = {
   format: SCRIPTORIUM_FORMAT,
   version: SCRIPTORIUM_VERSION,
   kinds: WRITING_KINDS,
-  saveOrder: ['texttype', 'unittemplate', 'project', 'node', 'text', 'delivery', 'rule', 'importlog'],
+  saveOrder: ['texttype', 'unittemplate', 'worktemplate', 'project', 'node', 'text', 'delivery', 'rule', 'importlog'],
   elsewhere: (kind) => SOURCES_NAMED[kind] !== undefined
     ? t('scriptorium.json.elsewhere.sources', { what: t(SOURCES_NAMED[kind]), format: LIBRARY_FORMAT })
     : kind === 'comment' ? t('scriptorium.json.elsewhere.comment')
@@ -244,6 +245,118 @@ function liftTexts(doc: unknown, base: ImportBase): unknown {
   return Array.isArray(doc) ? out : { ...root, entries: out };
 }
 
+/* -- 2026-12-06: Abschnitte im Import ------------------------------------------------------------------- */
+
+/** Wie ein Knoten im Dokument heisst (Kennung oder Schlüssel), klein geschrieben. */
+const nodeToken = (raw: Record<string, unknown>): string =>
+  (typeof raw.id === 'string' && raw.id.trim() !== '' ? raw.id.trim() : typeof raw.key === 'string' ? raw.key.trim().replace(/^@/u, '') : '').toLowerCase();
+
+/** Abschnitte mit `"remove": true` aus einem Knoten des Dokuments nehmen und merken. */
+function stripPassageRemovals(raw: unknown, removed: Map<string, Set<string>>): unknown {
+  if (!isObject(raw) || raw.kind !== 'node' || !isObject(raw.data) || !Array.isArray(raw.data.passages)) return raw;
+  const list = raw.data.passages as unknown[];
+  if (!list.some((p) => isObject(p) && p.remove === true)) return raw;
+  const token = nodeToken(raw);
+  const gone = removed.get(token) ?? new Set<string>();
+  const keep = list.filter((p) => {
+    if (!isObject(p) || p.remove !== true) return true;
+    if (typeof p.id === 'string' && p.id.trim() !== '') gone.add(p.id.trim());
+    return false;
+  });
+  removed.set(token, gone);
+  return { ...raw, data: { ...raw.data, passages: keep } };
+}
+
+const VERDICT_FIELDS = ['verdict', 'verdictNote', 'verdictAt', 'verdictSig'] as const;
+const PROPOSAL_FIELDS = ['proposal', 'proposalNote', 'proposalAt'] as const;
+const sameWords = (a: unknown, b: unknown): boolean =>
+  typeof a === 'string' && typeof b === 'string' && a.replace(/\s+/gu, ' ').trim() !== '' && a.replace(/\s+/gu, ' ').trim() === b.replace(/\s+/gu, ' ').trim();
+
+/**
+ * DIE ABSCHNITTE EINES KNOTENS IM IMPORT (2026-12-06): die KI schreibt Abschnitte mit dem Text (Wortlaut `at`, Art,
+ * Verweise, was er sagt) und darf einen VORSCHLAG machen (`proposal`, `proposalNote`, `proposalAt`) — das URTEIL
+ * (`verdict*`) setzt nur der Autor in der App. Ein Abschnitt behält seine Kennung: zuerst nach Kennung, dann nach
+ * gleichem Wortlaut `at` zugeordnet; neue bekommen eine. Was das Dokument nicht nennt, bleibt (wie das Gespräch);
+ * `"remove": true` löscht — einen Abschnitt mit Urteil nie. Ein Urteil des Autors geht nie verloren.
+ */
+function mergePassages(plan: LibraryImportPlan, base: ImportBase, removed: ReadonlyMap<string, ReadonlySet<string>>): string[] {
+  const warnings: string[] = [];
+  const now = new Date().toISOString();
+  for (const draft of plan.drafts) {
+    if (draft.kind !== 'node') continue;
+    const data = draft.data as Record<string, unknown>;
+    const beforeData = draft.existing ? base.get(draft.id)?.data ?? {} : {};
+    const before = itemsOf(beforeData, 'passages');
+    const incoming = itemsOf(data, 'passages');
+    const gone = new Set([...(removed.get(draft.id.toLowerCase()) ?? []), ...(removed.get((draft.key ?? '').toLowerCase()) ?? [])]);
+    if (before.length === 0 && incoming.length === 0) continue;
+    const title = str(beforeData, 'title') || str(data, 'title');
+    const used = new Set<Record<string, unknown>>();
+    let verdictTried = false;
+    const out: Record<string, unknown>[] = [];
+    for (const one of incoming) {
+      const match = before.find((b) => !used.has(b) && b.id === one.id) ?? before.find((b) => !used.has(b) && sameWords(b.at, one.at));
+      if (match !== undefined) used.add(match);
+      const merged: Record<string, unknown> = { ...one, ...(match === undefined ? {} : { id: match.id }) };
+      for (const k of VERDICT_FIELDS) {
+        if (one[k] !== undefined && (match === undefined || JSON.stringify(one[k]) !== JSON.stringify(match[k]))) verdictTried = true;
+        if (match === undefined || match[k] === undefined) delete merged[k]; else merged[k] = match[k];
+      }
+      /* Ein Vorschlag ohne Zeit bekommt die des Imports — so sieht man, dass er nach dem letzten Urteil kam. */
+      if (merged.proposal === undefined) {
+        if (match !== undefined) for (const k of PROPOSAL_FIELDS) if (match[k] !== undefined) merged[k] = match[k];
+      } else if (typeof one.proposalAt !== 'string') {
+        const same = match !== undefined && merged.proposal === match.proposal && (merged.proposalNote ?? '') === (match.proposalNote ?? '');
+        merged.proposalAt = same && typeof match.proposalAt === 'string' ? match.proposalAt : now;
+      }
+      out.push(merged);
+    }
+    for (const b of before) {
+      if (used.has(b)) continue;
+      const id = str(b, 'id');
+      if (gone.has(id)) {
+        if (str(b, 'verdict') !== '') { warnings.push(t('scriptorium.json.warn.passageKeepVerdict', { title, passage: (str(b, 'at') || str(b, 'says') || id).slice(0, 60) })); out.push(b); }
+        continue;
+      }
+      out.push(b);
+    }
+    /* Kennungen einmalig (eine neue, die zufällig einer alten gleicht, bekommt eine eigene). */
+    const taken = new Set<string>();
+    for (const p of out) {
+      let id = typeof p.id === 'string' && p.id.trim() !== '' ? p.id : 'a1';
+      for (let n = 1; taken.has(id); n += 1) id = `a${n}`;
+      p.id = id;
+      taken.add(id);
+    }
+    if (verdictTried) warnings.push(t('scriptorium.json.warn.passageVerdict', { title }));
+    if (out.length === 0) delete data.passages; else data.passages = out;
+  }
+  return warnings;
+}
+
+/** Ein Abschnitt des Textes, der im (neuen) Text seines Knotens nicht steht — eine Warnung in der Vorschau. */
+function detachedWarnings(drafts: readonly LibraryImportPlan['drafts'][number][], base: ImportBase): string[] {
+  const out: string[] = [];
+  for (const draft of drafts) {
+    if (draft.kind !== 'node') continue;
+    const passages = itemsOf(draft.data, 'passages').filter((p) => str(p, 'plan') !== 'yes' && str(p, 'at').trim() !== '');
+    if (passages.length === 0) continue;
+    const textId = ids(draft.data, 'text')[0];
+    if (textId === undefined) continue;
+    const textDraft = drafts.find((d) => d.id === textId);
+    const before = base.get(draft.id)?.data ?? {};
+    /* Nur, was der Import berührt: die Abschnitte oder den Text dieses Knotens. */
+    if (textDraft === undefined && JSON.stringify(before.passages ?? null) === JSON.stringify(draft.data.passages ?? null)) continue;
+    const body = str(textDraft?.data ?? base.get(textId)?.data ?? {}, 'body');
+    const units = plainUnitsOfBody(body);
+    for (const p of passages) {
+      if (anchorPassage(str(p, 'at'), units) !== null) continue;
+      out.push(t('scriptorium.json.warn.passageDetached', { title: str(draft.data, 'title'), passage: str(p, 'at').slice(0, 60) }));
+    }
+  }
+  return out;
+}
+
 /** Herein: was ein Dokument für dieses Skryptorium bedeuten würde. */
 export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: ScriptoriumContext = {}): ScriptoriumImportPlan | { error: string } {
   /* 2026-11-15 — ein Verweis eines Werks auf Nauka („@anna" an einem Knoten) geht durch die Linse, wenn das Skryptorium ihn nicht kennt. */
@@ -274,7 +387,10 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
     const stays = all.some((e) => e.kind === 'node' && ids(e.data, 'parent').includes(r.id) && !gone.has(e.id));
     if (stays) { removeWarnings.push(t('scriptorium.json.warn.removeHasChildren', { title: str(r.data, 'title') })); gone.delete(r.id); }
   }
-  const lifted = liftTexts(Array.isArray(doc) ? kept : { ...rootDoc, entries: kept }, base);
+  /* 2026-12-06 — ein Abschnitt mit `"remove": true` wird gelöscht (nur ohne Urteil des Autors), nicht als Feld gelesen. */
+  const removedPassages = new Map<string, Set<string>>();
+  const cleaned = kept.map((raw) => stripPassageRemovals(raw, removedPassages));
+  const lifted = liftTexts(Array.isArray(doc) ? cleaned : { ...rootDoc, entries: cleaned }, base);
   /* Ein Dokument, das nur löscht, ist ein Import ohne Einträge. */
   const onlyRemoves = kept.length === 0 && rawList.length > 0;
   const first: LibraryImportPlan | { error: string } = onlyRemoves
@@ -295,6 +411,7 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
     const merged = [...before.filter((n) => !ids.has(n.id)), ...incoming];
     if (merged.length > 0) (draft.data as Record<string, unknown>).thread = merged;
   }
+  const passageWarnings = mergePassages(planned, base, removedPassages);
   /*
    * 2026-12-06 — ANGENOMMENES IST GESCHÜTZT. Was der Autor angenommen hat (ein Knoten oder das Ganze mit „review":
    * "accepted"), ändert kein Import mehr: seine Beschreibung bleibt, wie sie angenommen wurde. Offen bleiben nur das
@@ -302,14 +419,16 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
    * Arbeitsstand (`status`). Das Urteil selbst (`review`, `acceptedSig`) setzt nur der Autor in der App, nie ein Import.
    * Wer ein angenommenes Stück ändern will, öffnet es wieder („Do poprawy").
    */
-  const OPEN_FIELDS: ReadonlySet<string> = new Set(['thread', 'text', 'status']);
+  /* 2026-12-06 — `passages` wie der Text: die KI schreibt die Abschnitte mit dem Text (Urteile bleiben dem Autor, `mergePassages`). */
+  const OPEN_FIELDS: ReadonlySet<string> = new Set(['thread', 'text', 'status', 'passages']);
   const protectWarnings: string[] = [];
   const keep: typeof planned.drafts[number][] = [];
   for (const draft of planned.drafts) {
     if (draft.kind !== 'node' && draft.kind !== 'project') { keep.push(draft); continue; }
     const before: Record<string, unknown> = draft.existing ? { ...(base.get(draft.id)?.data ?? {}) } : {};
     const data = draft.data as Record<string, unknown>;
-    for (const k of ['review', 'acceptedSig', 'wordForms']) { if (before[k] === undefined) delete data[k]; else data[k] = before[k]; }
+    /* Nur der Autor: das Urteil, die Wörter, und ob er gelesen hat (`readAt`/`readSig`, 2026-12-06). */
+    for (const k of ['review', 'acceptedSig', 'wordForms', 'readAt', 'readSig']) { if (before[k] === undefined) delete data[k]; else data[k] = before[k]; }
     if (draft.existing && str(before, 'review') === 'accepted') {
       const touched = [...new Set([...Object.keys(before), ...Object.keys(data)])]
         .filter((k) => !k.startsWith('_') && !OPEN_FIELDS.has(k) && JSON.stringify(before[k] ?? null) !== JSON.stringify(data[k] ?? null));
@@ -320,7 +439,7 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
     keep.push(draft);
   }
   const dropped = planned.drafts.length - keep.length;
-  planned = { ...planned, drafts: keep, updated: planned.updated - dropped, unchanged: planned.unchanged + dropped, warnings: [...planned.warnings, ...protectWarnings] };
+  planned = { ...planned, drafts: keep, updated: planned.updated - dropped, unchanged: planned.unchanged + dropped, warnings: [...planned.warnings, ...protectWarnings, ...passageWarnings, ...detachedWarnings(keep, base)] };
   /* 2026-12-06 — was sich ändert, Feld für Feld: für das Protokoll und für die Ansicht der Stufen. */
   const projectOf = (kind: string, data: Readonly<Record<string, unknown>>, id: string): string | undefined =>
     kind === 'project' ? id : ids(data, 'project')[0];

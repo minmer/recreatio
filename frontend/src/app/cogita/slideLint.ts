@@ -8,7 +8,8 @@
 import type { KindDef } from './schema';
 import { baseLang, type Lang } from './lang';
 import { slideWords } from './slideWords';
-import { TEXT_COLORS, unknownColors } from '../library/libraryMarkup';
+import { listRestarts, TEXT_COLORS, unknownColors } from '../library/libraryMarkup';
+import { blocksMarkup, blocksOf as blocksIn } from '../library/blocks';
 import type { CogitaLibrary } from './store';
 
 interface PlanPart {
@@ -54,7 +55,7 @@ export function textProblems(texts: readonly string[]): ('quote' | 'notes' | 'cl
 export const promptCites = (prompt: unknown): boolean => typeof prompt === 'string' && CITE.test(prompt);
 
 /** DIE WARNUNGEN, ohne Baza: `blocksOf` nennt je Eintrag seine Felder „blocks“; `lang` die Sprache der Worte. */
-export function slideLintOf(plan: PlanPart, blocksOf: (kinds: readonly string[]) => readonly string[], lang: Lang): string[] {
+export function slideLintOf(plan: PlanPart, blocksOf: (kinds: readonly string[]) => readonly string[], lang: Lang, markupOf: (kinds: readonly string[]) => readonly string[] = () => []): string[] {
   const W = slideWords(lang);
   const out: string[] = [];
   const nameOf = (e: PlanPart['entities'][number]): string => {
@@ -70,6 +71,15 @@ export function slideLintOf(plan: PlanPart, blocksOf: (kinds: readonly string[])
     walk(e.data, 0);
     const odd = [...new Set(strings.flatMap(unknownColors))];
     if (odd.length > 0) out.push(W.lintColor(nameOf(e), odd.map((c) => '.' + c).join(', '), TEXT_COLORS.join(', ')));
+    /*
+      2026-12-06 — a numbered list that starts again ("1. …" and "1. …" in two paragraphs or blocks): the reader sees "1. 1.".
+      Items numbered on (1., 2., 3. — one per line, paragraph or block) are one list and pass.
+    */
+    {
+      const texts = [...blocksOf(e.kinds).map((k) => blocksMarkup(blocksIn(e.data, k))), ...markupOf(e.kinds).map((k) => e.data[k]).filter((v): v is string => typeof v === 'string')];
+      const hit = texts.flatMap(listRestarts)[0];
+      if (hit !== undefined) out.push(W.lintListRestart(nameOf(e), hit.last, hit.n));
+    }
     if (e.kinds.includes('question')) {
       if (promptCites(e.data.prompt)) out.push(W.lintCitePrompt(nameOf(e)));
       continue;
@@ -91,5 +101,9 @@ export function slideImportWarnings(lib: CogitaLibrary, plan: PlanPart): string[
     const def = plan.kinds.find((x) => x.id === k)?.def ?? lib.kind(k);
     return (def?.fields ?? []).filter((f) => f.type === 'blocks').map((f) => f.key);
   });
-  return slideLintOf(plan, blocksOf, baseLang(lib));
+  const markupOf = (kinds: readonly string[]): string[] => kinds.flatMap((k) => {
+    const def = plan.kinds.find((x) => x.id === k)?.def ?? lib.kind(k);
+    return (def?.fields ?? []).filter((f) => f.type === 'markup').map((f) => f.key);
+  });
+  return slideLintOf(plan, blocksOf, baseLang(lib), markupOf);
 }

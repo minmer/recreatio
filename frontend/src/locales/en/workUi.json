@@ -416,7 +416,8 @@
       "none": "Read it and decide: accept it, have it revised, or remove it. Notes go to the AI.",
       "accepted": "Accepted — the AI keeps it as it is.",
       "revise": "To be revised — the AI follows your notes.",
-      "remove": "To be removed — the AI does not write it."
+      "remove": "To be removed — the AI does not write it.",
+      "again": "Not satisfied — the AI takes it through another pass, following your notes."
     },
     "saveFailed": "Could not save the review.",
     "removeAsk": "Delete this note (and the replies to it)?",
@@ -473,7 +474,8 @@
     "discussion": "in discussion",
     "accepted": "accepted",
     "changed": "changed since accepted",
-    "remove": "to remove"
+    "remove": "to remove",
+    "again": "not satisfied"
   },
   "levels": {
     "emptyTitle": "Start with a shape",
@@ -550,7 +552,8 @@
     "verdict": {
       "accepted": "Accept",
       "revise": "To revise",
-      "remove": "To remove"
+      "remove": "To remove",
+      "again": "Not satisfied"
     },
     "comment": "Comment for the AI",
     "lower": {
@@ -561,7 +564,13 @@
     "edit": "Edit",
     "importTitle": "This level as JSON — export and import",
     "importLead": "Export gives exactly what is stored for this level, in the shape the AI writes. Import the AI's JSON for this level here; afterwards this view shows what changed.",
-    "importButton": "Import this level"
+    "importButton": "Import this level",
+    "verdictAgainHint": "Done, but not satisfied yet — it needs another pass.",
+    "wholeMarks": {
+      "one": "Core vocabulary ({count})",
+      "other": "Core vocabulary ({count})"
+    },
+    "wholeMarksNone": "The core vocabulary of the whole is not named yet: the central terms, persons and places, as entries of the knowledge base."
   },
   "read": {
     "whole": "The whole work",

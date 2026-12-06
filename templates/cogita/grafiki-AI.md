@@ -182,7 +182,91 @@ Gdy coś trzeba **narysować** (siły, promienie, obwód, dźwignię), a nie pol
 - **Kolory** — nazwy motywu: `ink` (tekst), `muted` (szary), `accent`, `ok` (zielony), `danger` (czerwony), `warn` (pomarańczowy — światło), `info` (niebieski), `ground` (tło); przezroczystość: `"muted/20"`. Tak rysunek jest czytelny w jasnym i ciemnym wyglądzie — **nie podawaj kolorów hex**. Kolor zawsze z napisem (strzałka „N”, nie tylko zielona).
 - **Opis słowami**: `"alt"` (do 200 znaków) czyta czytnik ekranu; ten sam opis, pełniej, stoi w tekście slajdu — rysunek nigdy nie jest jedynym nośnikiem treści.
 - Ruch, suwaki, symulacja (`"vars"`, `"controls"`, `"sim"`, wartości `"=wyrażenie"`, powtórzenia `"repeat"` z `i`) — tylko gdy uczący się ma coś zmieniać albo przewidywać; opis: format „page”, moduł „Animacja”.
-- **Sprawdź przed oddaniem**: `preview_page` (serwer podglądu) z modułem `{"kind": "animation", "config": <rysunek>}` rysuje go tak jak aplikacja.
+- **Sprawdź przed oddaniem**: `check_drawing` (MCP Recreatio) — geometria przy wartościach początkowych i na końcach suwaków (9b); jeśli masz serwer podglądu: `preview_drawing` albo `preview_page` z modułem `{"kind": "animation", "config": <rysunek>}`.
+
+### 9a. Rysunki, które się ruszają: kiedy, jaka rola, jak budować (2026-12-06)
+
+Rysunek z suwakami, przyciskami albo biegnącym czasem (`"vars"`, `"controls"`, `"sim"`) w kroku "show" ścieżki.
+
+**Kiedy.** Tylko tam, gdzie patrzenie albo działanie pokazuje to, czego słowa nie pokażą: ruch, zależność jednej wielkości od drugiej, układ w przestrzeni. Gdzie rysunek powtórzyłby zdanie — nie dawaj go. Nie ma liczby na ścieżkę: na jednej ścieżce żaden rysunek nie ma sensu, na innej każdy slajd go potrzebuje. Decyduje materiał, slajd po slajdzie.
+
+**Jaka rola.** Wybierasz ją dla każdego kroku z opowieści tej ścieżki i zapisujesz powód w notatkach budowniczego. To kryteria, nie reguła:
+- **Najpierw obserwacja.** Rysunek przed wyjaśnieniem, z jednym zadaniem, na co patrzeć; tekst potem nazywa to, co uczący się zobaczył. Mocne: ciekawość, własne odkrycie, krótsze wyjaśnienie. Słabe: bez jasnego zadania bawi się bez celu albo przegapia sedno; kto już wie, nudzi się. Pasuje do zjawiska widocznego i trochę zaskakującego.
+- **Prowadzi dalej.** Rysunek jest krokiem ścieżki: ma cel, osiągnięcie go prowadzi dalej i może liczyć się jak pytanie (`"form": "interactive"` z `"goal"`). Mocne: uczący się działa zamiast czytać, a komputer sprawdza, że umie. Słabe: można utknąć — potrzebna pomoc po nieudanej próbie; cel da się osiągnąć próbowaniem bez zrozumienia; kosztuje więcej czasu i pracy autora. Pasuje tam, gdzie celem jest umiejętność: ustawić, zrównoważyć, zbudować.
+- **Potwierdzenie po wyjaśnieniu.** Bezpieczne, ale najsłabsze, bo łatwo je pominąć. Pasuje do pojęć abstrakcyjnych, gdzie przed wyjaśnieniem nie wiadomo, na co patrzeć.
+- **Tylko obrazek.** Rysunek albo mała animacja, która pokazuje scenę lub ożywia slajd. Wolno, oszczędnie: bez suwaków, nic, co samo niesie treść, nic, co rozprasza albo spowalnia telefon.
+
+„Najpierw przewidź, potem zobacz” (`"predict": true` przy pytaniu przed rysunkiem) wzmacnia dwie pierwsze role — tam, gdzie uczący się naprawdę ma co przewidzieć, nie z przyzwyczajenia.
+
+**Jak budować (z pilota w świecie Fizyka).**
+- Jeden rysunek pokazuje jedną rzecz i ma najwyżej dwa–trzy suwaki lub przyciski. Kilka rzeczy to kilka rysunków na kilku slajdach; ostatni może je połączyć.
+- **Najpierw telefon.** Rysunek, którym się działa, dostaje własny krótki slajd: jedno–dwa zdania (co zrobić, na co patrzeć), potem rysunek. Rozumowanie — na następnym slajdzie. Długi tekst spycha rysunek pod krawędź ekranu, a uczący się czyta wniosek, zanim cokolwiek zobaczy.
+- Liczby dobieraj tak, by różne wielkości nigdy nie pokazywały tej samej wartości (w pilocie fala biegła z prędkością 1 m/s, więc czas i droga zawsze miały ten sam odczyt).
+- Wartość pojawia się raz: jako napis na rysunku albo jako odczyt pod nim, nie oba.
+- Sprawdź każdy rysunek przy wartościach początkowych i na obu końcach każdego suwaka: nic na siebie nie zachodzi, nic nie wychodzi poza ramkę, każdy napis da się przeczytać — opis układu i narzędzie sprawdzające stoją w 9b. Czego nie sprawdziłeś, napisz w raporcie („rysunku nie widziałem”).
+- Zostają dotychczasowe zasady: `"alt"`, a słowa slajdu mówią to samo, co rysunek.
+
+**Mapy.** Mapa (```` ```map ````, klucz `"map"` pytania, §6b) dostaje to samo traktowanie: tylko tam, gdzie położenie, odległość albo droga coś wyjaśnia; ta sama rola dla każdego kroku (obserwacja: „spójrz, gdzie leży…”; prowadzi dalej: pytanie `"point"` na mapie; potwierdzenie; tylko obrazek); bez nazw, które zdradzają odpowiedź.
+
+### 9b. Jak aplikacja pokazuje rysunek na slajdzie i jak go sprawdzić (2026-12-06)
+
+Fakty z kodu (zmierzone w odtwarzaczu ścieżek na 390×844, 844×390, 1280×800).
+
+**Miejsce i wielkość.**
+- Szeroki slajd (od 34rem): tekst po lewej, rysunek po prawej, po równo. Telefon pionowo: jedna kolumna, rysunek **pod całym tekstem**; klucz kroku `"drawingAt": "above"` stawia go nad tekstem (`"below"` — domyślnie). Telefon poziomo (ekran niższy niż 32rem): jedna kolumna, a suwaki **obok** rysunku (rysunek 3 : suwaki 2, suwaki co najmniej 12rem).
+- Szerokość rysunku na slajdzie: ok. 286 px przy oknie 360, 316 przy 390, 341 na tablecie i komputerze, 409 na telefonie poziomo. **Projektuj na ok. 330 px**: `"size": [340, 240–260]` daje 1 jednostkę ≈ 0,93 px na telefonie i 1 px na komputerze.
+- Największa wysokość: widoczna wysokość − pasek „Wstecz / Dalej” (65 px) − pasek telefonu (61 px, gdy jest) − suwaki pod rysunkiem − 12 px, nigdy mniej niż 140 px. Wyższy rysunek jest zmniejszany w całości (razem z napisami).
+- Przypisy stoją zawsze na końcu, po rysunku. Przycisk w rogu rysunku otwiera go na cały ekran (pionowo: rysunek u góry, suwaki pod nim; poziomo: suwaki w kolumnie po prawej); to ten sam rysunek z tymi samymi wartościami; Esc wraca do slajdu.
+
+**Napisy.** Najmniejszy czytelny napis na telefonie to 11 px: przy rysunku szerokim na 340 jednostek `"size"` napisu co najmniej 12 (podpisy 13); przy 560 jednostkach — 20. Wielkość napisu jest w jednostkach rysunku, także w ramce. Punkt `x`, `y` napisu `text` to **środek wysokości** linii w punkcie zakotwiczenia; domyślne zakotwiczenie `"middle"`.
+
+**Ramka z osiami (`frame` z `axes`).** Liczby podziałki stoją 6 jednostek pod osią x (pośrodku kreski) i 6 jednostek na lewo od osi y; **tytuł osi x** — pod wykresem, pod liczbami, wyrównany do prawej krawędzi; **tytuł osi y** — nad wykresem, od osi y. Liczby i tytuły rysuje się po krzywych, z obwódką w kolorze tła, więc krzywa ich nie zakrywa. Kolejność: siatka i osie → dzieci w kolejności JSON (późniejsze na wierzchu) → liczby i tytuły. `"clip": true` przycina tylko dzieci ramki do pola wykresu. Zostaw miejsce wokół ramki: z lewej ≥ 40 jednostek, u góry ≥ 34, u dołu ≥ 46 (gdy oś x jest na dole), z prawej ≥ 16 — np. ramka `x 40, y 34, w 284, h 170` w rysunku 340×250. Brakuje miejsca — rysunek się powiększa (zmniejszając resztę).
+
+**Suwaki i przyciski.** Kolejność: przycisk „przewidź”/„nowe zadanie”, potem `controls` w kolejności JSON, potem komunikat `say`. Na każdym slajdzie (≤ 341 px) **jeden suwak w wierszu**; przyciski po 2–3 w wierszu. Wysokość (ekran dotykowy): suwak 66 px, pole liczby i wybór 70, przełącznik i przycisk 44, odczyt 50. Komunikat `say` stoi pod suwakami i zostaje, aż zastąpi go następny albo przebieg zacznie się od nowa (bez limitu czasu). Na telefonie pionowo przy rysunku 340×250 mieści się bez zmniejszania do sześciu suwaków; zalecane najwyżej trzy.
+
+**Zachowanie.** „run” po zatrzymanej symulacji zaczyna ją od nowa (t = 0, wartości z suwaków, ślady wyczyszczone); `"auto": true` uruchamia ją, gdy rysunek staje się widoczny. `time` i symulacja **stoją**, gdy na ekranie jest mniej niż 20 % rysunku, i ruszają od tej samej wartości; przy „ograniczonym ruchu” nie biegną. Inny slajd buduje rysunek od nowa (czas 0, wartości początkowe). Zmiana suwaka podczas biegu: jeśli od wartości zależy START symulacji (albo warunek reguły), symulacja wraca do t = 0 (i biegnie dalej tylko z `"auto": true`); wartość używana tylko w tempie (np. g) działa od razu.
+
+**Sprawdzenie przed oddaniem.**
+- **`check_drawing`** (MCP Recreatio): `drawing` (obiekt albo tekst JSON) **albo** `collection` + `flow` (`@nazwa`) + `step` (id); `device`: `phone` | `phone-landscape` | `desktop` (domyślnie wszystkie); `vars`: `{nazwa: wartość}`. Układa rysunek tak jak aplikacja przy wartościach początkowych, przy minimum i maksimum każdej zmiennej, w połowie i na końcu symulacji, przy `time` 1 s i 3 s, i zwraca **geometrię** (prostokąt każdego napisu, liczby, tytułu osi, kształtu, suwaka) z problemami: `text.overlap`, `text.axisTitle`, `element.outsideDrawing`, `element.outsideFrame`, `controls.phone`, `text.small`, `slide.longText`. Obrazu serwer nie zwraca (nie ma przeglądarki). Szerokość napisu jest szacowana z liter — traktuj wynik jako dobre przybliżenie, nie piksel w piksel.
+- **`check_import`** ostrzega o tym samym dla każdego rysunku kroków "show"/"choice" (bez `text.small`), z nazwą slajdu, ścieżki i wartościami, a także o rysunku z suwakami na slajdzie z ponad 60 słowami tekstu.
+- **`preview_drawing`** (osobny serwer podglądu, jeśli go masz) rysuje jeden rysunek na wybranym urządzeniu i przy podanych wartościach.
+
+**Trzy sprawdzone przykłady** (przechodzą `check_drawing` na telefonie pionowo, poziomo i na komputerze):
+
+Suwaki — długość fali i amplituda (wartości pokazują same suwaki, napis na rysunku ich nie powtarza):
+```json
+{"size": [340, 250], "alt": "Fala: wysokość grzbietów i ich odstęp zmieniają się suwakami.",
+ "vars": [{"name": "A", "value": 1, "min": 0.2, "max": 1.5, "step": 0.1, "unit": "m", "label": "Amplituda A"},
+          {"name": "lam", "value": 4, "min": 1, "max": 8, "step": 0.5, "unit": "m", "label": "Długość fali λ"}],
+ "controls": [{"type": "slider", "var": "A"}, {"type": "slider", "var": "lam"}],
+ "elements": [{"type": "frame", "x": 40, "y": 34, "w": 284, "h": 170, "view": [0, -2, 10, 2], "axes": {"x": "x [m]", "y": "y [m]"}, "clip": true,
+   "children": [{"type": "plot", "fn": "A*sin(2*pi*u/lam)", "from": 0, "to": 10, "samples": 120, "stroke": "accent", "width": 3}]}]}
+```
+
+Symulacja, która biegnie raz (rzut; startuje sama, zatrzymuje się przy lądowaniu; „Rzuć” zaczyna od nowa):
+```json
+{"size": [340, 250], "alt": "Rzut ukośny: tor piłki przy wybranym kącie.",
+ "vars": [{"name": "kat", "value": 45, "min": 15, "max": 75, "step": 5, "unit": "°", "label": "Kąt"}, {"name": "g", "value": 9.81}],
+ "let": [{"name": "vx0", "value": "8*cos(rad(kat))"}, {"name": "vy0", "value": "8*sin(rad(kat))"}],
+ "sim": {"state": [{"name": "x", "value": 0, "rate": "vx"}, {"name": "y", "value": 0, "rate": "vy"},
+                   {"name": "vx", "value": "vx0", "rate": 0}, {"name": "vy", "value": "vy0", "rate": "-g"}],
+         "events": [{"when": "y < 0 && vy < 0", "set": {"y": 0, "vx": 0, "vy": 0}, "stop": true, "say": "Zasięg: {x} m"}], "auto": true, "dt": 0.005},
+ "controls": [{"type": "slider", "var": "kat"}, {"type": "button", "label": "Rzuć", "do": "run"}, {"type": "button", "label": "Od nowa", "do": "reset"}],
+ "elements": [{"type": "frame", "x": 40, "y": 34, "w": 284, "h": 170, "view": [0, 0, 7, 4.2], "axes": {"x": "x [m]", "y": "y [m]"}, "clip": true,
+   "children": [{"type": "trace", "fx": "x", "fy": "y", "stroke": "accent", "width": 2}, {"type": "circle", "x": "=x", "y": "=y", "r": 6, "fill": "accent"}]},
+   {"type": "text", "x": 324, "y": 14, "anchor": "end", "size": 13, "text": "t = {t} s", "fill": "muted"}]}
+```
+
+Biegnący czas (bez suwaków; fala przesuwa się w prawo):
+```json
+{"size": [340, 250], "alt": "Fala biegnąca: punkt na linii porusza się w górę i w dół.",
+ "elements": [{"type": "frame", "x": 40, "y": 34, "w": 284, "h": 170, "view": [0, -1.5, 6.3, 1.5], "axes": {"x": "x [rad]", "y": "y"}, "clip": true,
+   "children": [{"type": "plot", "fn": "sin(u - time)", "from": 0, "to": 6.3, "samples": 100, "stroke": "accent", "width": 3},
+                {"type": "circle", "x": 3.14, "y": "=sin(3.14 - time)", "r": 7, "fill": "ink"}]},
+   {"type": "text", "x": 324, "y": 14, "anchor": "end", "size": 13, "text": "y = sin(x − time)", "fill": "muted"}]}
+```
+
+**Bezpieczny układ na telefon:** `"size": [340, 240–260]`, ramka jak wyżej; wolne zostają pas nad wykresem po lewej (tytuł osi y), pas pod wykresem (liczby, tytuł osi x po prawej) i pas na lewo od wykresu (liczby osi y); własne podpisy w prawym górnym rogu nad wykresem, `"anchor": "end"`; najwyżej trzy suwaki (albo dwa suwaki i dwa przyciski); tekst slajdu z rysunkiem do działania — najwyżej ok. 60 słów.
 
 ### Propozycje — nie szablony
 

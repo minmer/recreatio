@@ -25,3 +25,17 @@ export function readTransition(v: unknown): SlideTransition | null {
   const s = typeof v === 'string' ? v.trim().toLowerCase() : '';
   return s === '' ? null : ALIAS[s] ?? null;
 }
+
+/*
+  2026-12-06 — WHERE A STEP'S DRAWING STANDS on a narrow screen (a phone): "drawingAt" in the step's "config" — "below" the whole
+  text (default, as before) or "above" it. A wide screen keeps text left, drawing right (`SlideDrawing.tsx`).
+*/
+export const DRAWING_AT = ['above', 'below'] as const;
+export type DrawingAt = (typeof DRAWING_AT)[number];
+
+/** The step's "drawingAt" — `null` when it is set to something unknown (the import warns; the player takes "below"). */
+export function readDrawingAt(v: unknown): DrawingAt | null {
+  if (v === undefined || v === null || v === '') return 'below';
+  const s = typeof v === 'string' ? v.trim().toLowerCase() : '';
+  return (DRAWING_AT as readonly string[]).includes(s) ? s as DrawingAt : null;
+}

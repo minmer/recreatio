@@ -48,7 +48,8 @@ export function slideWords(lang: Lang) {
     lintColor: (who: string, list: string, known: string = TEXT_COLORS.join(', ')) => t('cogitaLearn.slide.lintColor', { who, list, known }),
     lintClick: (who: string) => t('cogitaLearn.slide.lintClick', { who }),
     lintQuoteBy: (who: string) => t('cogitaLearn.slide.lintQuoteBy', { who }),
-    lintCitePrompt: (who: string) => t('cogitaLearn.slide.lintCitePrompt', { who })
+    lintCitePrompt: (who: string) => t('cogitaLearn.slide.lintCitePrompt', { who }),
+    lintListRestart: (who: string, last = 1, n = 1) => t('cogitaLearn.slide.lintListRestart', { who, last: String(last), n: String(n) })
   };
 }
 

@@ -87,7 +87,7 @@ public sealed partial class AiMcpTools
     {
         var f = format.Trim().ToLowerInvariant();
         return f is "knowledge-base" or "knowledge-forms" || f.StartsWith("scheme-", StringComparison.Ordinal)
-            || (f.StartsWith("example-", StringComparison.Ordinal) && !f.StartsWith("example-community-", StringComparison.Ordinal) && f is not ("example-world-page" or "example-story-page" or "example-space-page" or "example-liturgy"));
+            || (f.StartsWith("example-", StringComparison.Ordinal) && !f.StartsWith("example-community-", StringComparison.Ordinal) && !f.StartsWith("example-work-", StringComparison.Ordinal) && f is not ("example-world-page" or "example-story-page" or "example-space-page" or "example-liturgy"));
     }
 
     [McpServerTool(Name = "check_import", Title = "Sprawdź import JSON", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
@@ -96,7 +96,7 @@ public sealed partial class AiMcpTools
         IHttpContextAccessor http, Db db, IConfiguration config,
         [Description("Format id from list_import_formats, e.g. knowledge-base, page, calendar, scriptorium.")] string format,
         [Description("The JSON document to check — as a JSON object, or as a string holding the JSON text. Leave it out when the document was sent to the address of start_upload (then give upload).")] JsonElement? document = null,
-        [Description("For knowledge-base / knowledge-forms: the knowledge base to check against (id, name or handle). Empty: the only authorized knowledge base, if there is exactly one; otherwise an empty base.")] string? collection = null,
+        [Description("For knowledge-base / knowledge-forms, and for a scriptorium document with a \"knowledge\" section: the knowledge base to check against (id, name or handle). Empty: the base the section names, else the only authorized knowledge base, if there is exactly one; otherwise an empty base.")] string? collection = null,
         [Description("Language of the messages: pl (default), en or de.")] string? language = null,
         [Description("A long document in parts: this part's number (1…of). Send the JSON TEXT split into pieces as strings in document, every part with the same upload id; the check runs when the last missing part arrives.")] int? part = null,
         [Description("A long document in parts: how many parts there are (2…500).")] int? of = null,
@@ -139,10 +139,18 @@ public sealed partial class AiMcpTools
         string? baseJson = null;
         string? name = null, id = null;
         bool? current = null;
-        if (IsKnowledgeFormat(format))
+        /* 2026-12-06 (C49) — ein Dokument des Skryptorium mit dem Abschnitt "knowledge": das Wissen gegen die genannte Baza. */
+        var section = KnowledgeSectionBase(format, documentJson);
+        if (IsKnowledgeFormat(format) || section is not null)
         {
             using var o = await OpenAsync(http, db, config, cancellationToken);
-            var p = KnowledgeBaseFor(o, collection);
+            AiAccess.Snapshot? p;
+            if (section is not null && string.IsNullOrWhiteSpace(collection))
+            {
+                try { p = KnowledgeBaseFor(o, string.IsNullOrWhiteSpace(section) ? null : section); }
+                catch (McpException) { p = null; }
+            }
+            else p = KnowledgeBaseFor(o, collection);
             if (p is not null)
             {
                 baseJson = ImportCheck.BaseJsonOf(p);
@@ -165,6 +173,28 @@ public sealed partial class AiMcpTools
         }
         return CheckResultOf(outcome.Json, name, id, current, outcome.Milliseconds) with { ImportIn = importIn, Upload = of is > 1 ? upload : null };
     }
+
+    /// <summary>
+    /// 2026-12-06 (C49) — die Baza, die der Abschnitt "knowledge" eines Dokuments "scriptorium" nennt ("" ohne "base"), oder null,
+    /// wenn es keiner ist (anderes Format, kein Abschnitt, kein JSON). Das Dokument kann auch als JSON-Text kommen.
+    /// </summary>
+    public static string? KnowledgeSectionBase(string format, string documentJson)
+    {
+        if (!string.Equals(format.Trim(), "scriptorium", StringComparison.OrdinalIgnoreCase)) return null;
+        try
+        {
+            using var d = JsonDocument.Parse(documentJson);
+            if (d.RootElement.ValueKind != JsonValueKind.String) return SectionBaseOf(d.RootElement);
+            using var inner = JsonDocument.Parse(d.RootElement.GetString() ?? "");
+            return SectionBaseOf(inner.RootElement);
+        }
+        catch (JsonException) { return null; }
+    }
+
+    private static string? SectionBaseOf(JsonElement root) =>
+        root.ValueKind == JsonValueKind.Object && root.TryGetProperty("knowledge", out var k) && k.ValueKind == JsonValueKind.Object
+            ? (k.TryGetProperty("base", out var b) && b.ValueKind == JsonValueKind.String ? b.GetString() ?? "" : "")
+            : null;
 
     /// <summary>Welche Baza: die genannte (Kennung, Name, Handle), sonst die einzige — oder keine (dann gegen eine leere).</summary>
     private static AiAccess.Snapshot? KnowledgeBaseFor(AiAccess.Opened o, string? collection)

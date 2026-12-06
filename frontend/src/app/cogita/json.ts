@@ -27,7 +27,7 @@ import { readTemplate } from './cards';
 import { migratePrerequisites, readFlow } from './flow';
 import { adaptiveProblems, branchSummaries, branchWords, checkContext } from './adaptive';
 import { isPredict, modeProblems, readUse } from './modes';
-import { readTransition } from './slideTransition';
+import { readDrawingAt, readTransition } from './slideTransition';
 import { flowProblems } from './flowCheck';
 import { pathProblems, readPath, type PathCheckCtx } from './worldmap/wmPaths';
 import { unitProblems } from './unit/unitModel';
@@ -51,6 +51,7 @@ import { generatorImportWarnings } from './generatorImport';
 import { readingImportWarnings } from './reading/readingImport';
 import { slideImportWarnings } from './slideLint';
 import { interactiveImportWarnings } from './interactiveCheck';
+import { drawingLayoutImportWarnings } from './drawingLayoutImport';
 import { crossImportWarnings } from './worldsImport';
 import { impliedImportWarnings, impliedSettingsIn } from './impliedImport';
 import { variantImportWarnings } from './variantsImport';
@@ -1137,6 +1138,8 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
   warnings.push(...slideImportWarnings(lib, { kinds, entities }));
   /* 2026-11-05 (Prompt 23, D3) — die Rysunki do poruszania: unbekannte Namen in Ausdrücken, eine Lösung, die ihr Ziel verfehlt. */
   warnings.push(...interactiveImportWarnings({ entities }));
+  /* 2026-12-06 — die Lage der Rysunki auf Folien (`drawingLayoutImport.ts`): Texte übereinander, über den Rand, zu viel Bedienung fürs Telefon, langer Text. */
+  warnings.push(...drawingLayoutImportWarnings(lib, { entities, docs }));
   /* 2026-11-05 (Prompt 24) — Verweise in andere Bazy: angenommen; hier nur ein "@@…" in einem Verweisfeld ohne "external": true (der Rest nach dem Öffnen jener Bazy, `crossCheckFor`). */
   warnings.push(...crossImportWarnings(lib, { kinds, entities, docs }));
   /* 2026-12-04 (Mitgewusst) — Kanten der Ustawienia, die einen Kreis schlössen; Schalter je Frage; was erst mit "implied" wirkt. */
@@ -1503,7 +1506,10 @@ export function flowIssues(lib: CogitaLibrary, docs: ImportPlan['docs'], entitie
       ...(rawUse !== undefined && rawUse !== null && rawUse !== '' && readUse(rawUse) === null ? [{ level: 'warning' as const, text: t('cogitaData.import.flowUseUnknown', { value: String(rawUse) }) }] : []),
       ...(rawTr !== undefined && rawTr !== null && rawTr !== '' && readTransition(rawTr) === null ? [{ level: 'warning' as const, text: t('cogitaData.import.transitionUnknown', { value: String(rawTr), step: '—' }) }] : []),
       ...flow.graph.nodes.filter((n) => n.config.transition !== undefined && readTransition(n.config.transition) === null)
-        .map((n) => ({ level: 'warning' as const, step: n.id, text: t('cogitaData.import.transitionUnknown', { value: String(n.config.transition), step: stepLabel(n.id) }) }))
+        .map((n) => ({ level: 'warning' as const, step: n.id, text: t('cogitaData.import.transitionUnknown', { value: String(n.config.transition), step: stepLabel(n.id) }) })),
+      /* 2026-12-06 — where a step's drawing stands on a phone ("drawingAt": above | below). */
+      ...flow.graph.nodes.filter((n) => n.config.drawingAt !== undefined && readDrawingAt(n.config.drawingAt) === null)
+        .map((n) => ({ level: 'warning' as const, step: n.id, text: t('cogitaData.import.drawingAtUnknown', { value: String(n.config.drawingAt), step: stepLabel(n.id) }) }))
     ];
     return [...flowProblems(flow, label, d.data), ...detours, ...mountainProblems(flow, mountain), ...hints, ...explores, ...adaptive, ...modes, ...looks].map((p) => {
       const step = (p as { step?: unknown }).step;

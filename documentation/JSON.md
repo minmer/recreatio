@@ -38,6 +38,7 @@ backup, or prepared by an assistant. The rules are the same everywhere (2026-10-
 | Wiedza — a knowledge base | `knowledge-base` | Wiedza → baza → „Więcej” → „Import i eksport (JSON)”; Schematy → „Schemat jako JSON” | `cogita/json.ts` |
 | Wiedza — forms for adding | `knowledge-forms` | Schematy → „Sposoby dodawania” → „Z JSON (wklej)…” | `cogita/json.ts` |
 | Skryptorium — texts, deliveries, projects, text types; since 2026-11-15 a work's structure nodes, rules and unit templates (marks on Cogita entries by `@lasting name`; guide `guide-work`, ready kinds `scheme-dzielo` — [WORK.md](WORK.md)) | `scriptorium` | Skryptorium → „Import / eksport”; per entry | `scriptorium/scriptoriumJson.ts` |
+| Skryptorium — a work template (levels, roles, passage kinds, rules, unit templates, knowledge kinds; ready ones `example-work-<key>` from `templates/scriptorium/`) | `work-template` | Skryptorium → new work → template; own: entry „Szablon dzieła” (`worktemplate`, field `doc`) | `scriptorium/work/workTemplate.ts` |
 | Skryptorium — a text's plan | `text-plan` | tekst → „Plan z treści — przez AI we własnym czacie” | `scriptorium/sermon.ts` |
 | Strony — a page (grid, slides, presentation, every module) | `page` | Strony → strona → „Edytuj” → „JSON strony” | `pages/pageJsonText.ts` |
 | Moduły — a form | `form` | Moduły → formularz → „JSON modułu”; on a page „JSON tego modułu” | `pages/pageJsonText.ts`, `forms/formFormat.ts` |
@@ -60,6 +61,14 @@ backup, or prepared by an assistant. The rules are the same everywhere (2026-10-
 | Lampy | `lamps` | Lampy → „⋯” → „Import i eksport (JSON)” | `lamps/lampsJson.ts`, `LampsJsonDialog.tsx` |
 
 What each import may do, in short (the descriptions say it in full):
+
+- **scriptorium — passages, kinds, one import for both parts** (2026-12-06, C49, [WORK.md](WORK.md)) — a node's
+  `passages` (id, kind, `at` = the exact words, `plan`, `says`, `refs` to a source / part / entry) merge by id, then by
+  identical `at`; an import sets only `proposal`, `proposalNote`, `proposalAt`, never a verdict. The project carries
+  `passageKinds` (key, name, says, color, mark, draft, source / sourcePlace / sourceFullText, part / partEarlier, entry /
+  entryEarlier, maxRefs, forbid), `defaultKind`, `sources`, `marks` (core vocabulary). A document may carry
+  `"knowledge": {"base", …course content}`: new entries of the work's knowledge base, named by `ref` in marks and passage
+  refs; one preview, saved knowledge first, then the Scriptorium (`work/combinedImport.ts`).
 
 - **page** — the page and its modules in place (by `id`); `"lang"` (`"en"`/`"de"`/`"pl"`, 2026-11-05) on the page
   sets the language its visitors see, on a module the language of that module; `null` or absent follows the visitor

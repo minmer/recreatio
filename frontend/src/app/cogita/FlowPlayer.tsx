@@ -75,7 +75,7 @@ import { readPlan } from './revision';
 import { ReviewStep } from './ReviewStep';
 import { graphicLookup, slideDrawingText, WithSlideDrawing } from './SlideDrawing';
 import { morphGraphic, slideGraphicOf, type SlideGraphic } from './slideGraphics';
-import { readTransition } from './slideTransition';
+import { readDrawingAt, readTransition } from './slideTransition';
 import { reviewCards } from './reviewRound';
 import { RevisionRun, type RunSource } from './RevisionRun';
 import { backDepths, backTo, decideBy, detourIn, enterAt, insideOf, resumeInside, startRun, stepRun, type RunStep, type StoryFinished, type StoryRun } from './runningStory';
@@ -1002,7 +1002,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     const continued = g !== null && g.graphic !== null && prevG?.graphic === g.graphic;
     const drawingText = g === null ? (asked ? '' : null) : JSON.stringify(past ? g.raw : morphGraphic(prevG, g));
     return (
-      <WithSlideDrawing text={drawingText} identity={`${running.id}:${node.id}`} broken={W.slideDrawingBroken} continued={continued} graphic={g?.graphic ?? null}>
+      <WithSlideDrawing text={drawingText} identity={`${running.id}:${node.id}`} broken={W.slideDrawingBroken} continued={continued} graphic={g?.graphic ?? null} at={readDrawingAt(k.drawingAt) ?? 'below'}>
         {/* 2026-11-20 — eine Folie der Nachhilfe sagt, wofür sie da ist (sie zählt nicht im Fortschritt). */}
         {isRemedialNode(node) && <p className="cg-muted cg-flow-remedial" data-flow-remedial="">{t('cogitaLearnPath.flow.remedial')}</p>}
         {node.type === 'opening' && <p className="cg-muted">{k.mode === 'discovery' ? t('cogitaLearnPath.flow.guess') : t('cogitaLearnPath.flow.recall')}</p>}
@@ -1628,7 +1628,7 @@ interface PastStep {
 }
 
 /** Wischen nicht in Feldern, beim Ordnen, auf der Ścieżka und nicht im Kopf. */
-const noSwipe = (t: EventTarget | null): boolean => t instanceof Element && t.closest('input, textarea, select, [contenteditable="true"], .cg-answer, .cg-story-mapview, .cg-story-head, [draggable="true"]') !== null;
+const noSwipe = (t: EventTarget | null): boolean => t instanceof Element && t.closest('input, textarea, select, [contenteditable="true"], .cg-answer, .cg-story-mapview, .cg-story-head, [draggable="true"], .cg-slide-full') !== null;
 
 interface StoryCrumb { readonly label: string; readonly id?: string; readonly run?: () => void }
 

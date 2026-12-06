@@ -212,6 +212,7 @@
   --wk-accent-hover: color-mix(in srgb, var(--wk-accent) 82%, var(--wk-ink));
   --wk-on-accent: var(--pz-ground);
   --wk-ring: color-mix(in srgb, var(--wk-accent) 35%, transparent);
+  --lv-halo: var(--pz-ground);
 }
 
 /* Ein Griff: mit dem Finger zu treffen (ein unsichtbarer Ring von 44 px), und beim Ziehen rollt nichts. */
@@ -227,6 +228,9 @@
 .lv-axes .lv-grid { stroke: color-mix(in srgb, var(--wk-muted) 22%, transparent); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 .lv-axes .lv-label { fill: var(--wk-muted); font-variant-numeric: tabular-nums; }
 .lv-axes .lv-label.is-title { fill: var(--wk-ink); font-weight: 600; }
+/* 2026-12-06 — Zahlen und Titel der Achsen ÜBER den Kurven, mit einem Hof in der Farbe des Grundes (`axesLayout.ts`). */
+.lv-axes-text .lv-label { fill: var(--wk-muted); font-variant-numeric: tabular-nums; stroke: var(--lv-halo, var(--wk-surface)); stroke-linejoin: round; paint-order: stroke fill; }
+.lv-axes-text .lv-label.is-title { fill: var(--wk-ink); font-weight: 600; }
 
 /* Die Bedienung: Schieber in einer Reihe, die umbricht — auf dem Telefon einer je Zeile. */
 .lv-panel { display: grid; gap: var(--wk-space-2); min-width: 0; align-content: start; container: lvpanel / inline-size; }

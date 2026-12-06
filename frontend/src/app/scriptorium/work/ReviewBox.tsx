@@ -24,6 +24,9 @@ const stored = (n: ThreadNote): Record<string, unknown> => ({
   ...(n.done ? { done: 'yes' } : {})
 });
 
+/** Das Zeichen eines Urteils — 2026-12-06: „nicht zufrieden" (`again`) heißt noch ein Durchgang. */
+export const reviewIcon = (value: ReviewState) => (value === 'accepted' ? 'check' : value === 'revise' ? 'edit' : value === 'again' ? 'refresh' : 'x');
+
 /** Der Stand der Durchsicht als kleines Zeichen. */
 export function ReviewChip({ review, t }: { review: ReviewState; t: T }) {
   if (review === '') return <span className="review-chip is-none">{t('workUi.review.none')}</span>;
@@ -127,7 +130,7 @@ export function ReviewPanel({ ctx, node, paras, para, save, dataOf }: {
         {REVIEW_STATES.map((r) => (
           <button key={r.value} type="button" disabled={readOnly || busy} aria-pressed={node.review === r.value}
             className={`review-state is-${r.value}${node.review === r.value ? ' is-on' : ''}`} onClick={() => setReview(r.value)}>
-            <Icon name={r.value === 'accepted' ? 'check' : r.value === 'revise' ? 'edit' : 'x'} />{r.label}
+            <Icon name={reviewIcon(r.value)} />{r.label}
           </button>
         ))}
         <span className="review-hint">{t(`workUi.review.hint.${node.review === '' ? 'none' : node.review}`)}</span>

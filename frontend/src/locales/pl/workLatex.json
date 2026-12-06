@@ -31,5 +31,12 @@
     "drafting": "w szkicu",
     "written": "napisane",
     "done": "gotowe"
+  },
+  "passageStale": "zmienione od tego czasu",
+  "morePassages": {
+    "one": "… i jeszcze {count} fragment",
+    "few": "… i jeszcze {count} fragmenty",
+    "many": "… i jeszcze {count} fragmentów",
+    "other": "… i jeszcze {count} fragmentu"
   }
 }

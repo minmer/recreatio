@@ -49,7 +49,7 @@ public sealed partial class AiMcpTools
     }
 
     [McpServerTool(Name = "get_work_context", Title = "Dzieło — kontekst węzła", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Everything a writer needs at one node of a work on one path (edition) — exactly what the app shows beside the editor: the node (purpose, role, key thought, target, words), its chain of parents, the key thoughts of the previous and next node, the neighbouring cells in the dimensions (the same chapter for another audience), everything already introduced on this path before it (with where it was introduced and whether it is defined — use only these freely), what this node must introduce or define (also below it), the rules in scope with their reasons, the phases of persons/places valid here (their description at this point), the open findings at this node, and its text rendered. Node by id, key, its number on the path (\"2.3\") or title.")]
+    [Description("Everything a writer needs at one node of a work on one path (edition) — exactly what the app shows beside the editor: the node (purpose, role, key thought, target, words), its chain of parents, the key thoughts of the previous and next node, the neighbouring cells in the dimensions (the same chapter for another audience), everything already introduced on this path before it (with where it was introduced and whether it is defined — use only these freely), what this node must introduce or define (also below it), the rules in scope with their reasons, the phases of persons/places valid here (their description at this point), the open findings at this node, its working state and passages (node.passages: kind, anchor = exact words, refs, check state, AI proposal), and its text rendered. Node by id, key, its number on the path (\"2.3\") or title.")]
     public static async Task<WorkContextResult> GetWorkContext(
         IHttpContextAccessor http, Db db, IConfiguration config,
         [Description("Project id, key or title; empty when only one work is shared.")] string? project,
@@ -150,13 +150,21 @@ public sealed partial class AiMcpTools
          * Zahlen; die Ebenen liest die KI mit get_work_level (in Seiten), das Wissen mit get_entry / search_entries.
          */
         var allNodes = Arr(w.Brief, "nodes").OfType<JsonObject>().ToList();
+        /*
+         * 2026-12-06 (C49) — DIE ABSCHNITTE STEHEN NICHT IN DER ODPRAWA: je Knoten nur ihre Zahl; ganz in get_work_level,
+         * get_work_context und get_work_sources. Das Verzeichnis der Quellen braucht nur get_work_sources.
+         */
+        work.Remove("sourceIndex");
+        if (work["nodes"] is JsonArray briefNodes)
+            foreach (var n in briefNodes.OfType<JsonObject>())
+                if (n["passages"] is JsonArray ps) { n.Remove("passages"); n["passageCount"] = ps.Count; }
         if (allNodes.Count > MaxBriefNodes)
         {
             work.Remove("nodes");
             work["topLevel"] = new JsonArray(allNodes.Where(n => I(n, "depth") == 0).Select(n =>
             {
                 var x = new JsonObject();
-                foreach (var k in new[] { "id", "key", "title", "level", "stage", "review", "purpose", "synopsis", "role" }) if (n[k] is JsonNode v) x[k] = v.DeepClone();
+                foreach (var k in new[] { "id", "key", "title", "level", "stage", "state", "active", "balance", "review", "purpose", "synopsis", "role" }) if (n[k] is JsonNode v) x[k] = v.DeepClone();
                 return (JsonNode?)x;
             }).ToArray());
             work["nodesTotal"] = allNodes.Count;
@@ -176,7 +184,7 @@ public sealed partial class AiMcpTools
         var item = o.Get(projectId);
         return new WorkBriefingResult(Ids.ToText(w.From.LibraryId), w.From.Name, projectId, S(w.Brief, "title") ?? "", item is null ? null : o.Url(item),
             w.From.MadeAt, w.From.Current, work, summaries, S(chosen, "key") ?? "", first, findings.Count,
-            $"{Note(w.From)} Findings shown: the first {first.Count} of {findings.Count} on path „{S(chosen, "name") ?? S(chosen, "key")}” (all: get_work_checks). Node context: get_work_context.");
+            $"{Note(w.From)} Findings shown: the first {first.Count} of {findings.Count} on path „{S(chosen, "name") ?? S(chosen, "key")}” (all: get_work_checks). Node context: get_work_context. Where the work stands and the next step: get_work_progress (work.guide.next is the same). Passages (nodes show only passageCount): get_work_level, get_work_context; their sources: get_work_sources.");
     }
 
     /// <summary>Ein Knoten nach Kennung, Schlüssel, Nummer auf dem Weg oder Titel.</summary>
@@ -330,7 +338,7 @@ public sealed partial class AiMcpTools
         }
         var note = pos < 0
             ? $"This node does not lie on path „{S(chosen, "name") ?? S(chosen, "key")}” (it is a version for other readers): no position, neighbours or introduced concepts. {Note(w.From)}"
-            : $"Use freely only what is listed under Introduced; introduce what is listed under Deliver; follow the Rules (weight must first). {Note(w.From)}";
+            : $"Use freely only what is listed under Introduced; introduce what is listed under Deliver; follow the Rules (weight must first). Node.passages are its passages (kind, at = their exact words, plan, refs, check = the author's verdict / stale / open, proposal); mark the kind of every passage you write and check sources with get_work_sources. {Note(w.From)}";
         return new WorkContextResult(S(brief, "project")!, S(chosen, "key") ?? "", id, NumberOf(id), pos < 0 ? null : pos, pos >= 0, Clone(target),
             new JsonArray(chain.Select(c => (JsonNode?)c).ToArray()), previous, next, cells, introduced, deliver, rules, phases, findings, text, textUrl, note);
     }

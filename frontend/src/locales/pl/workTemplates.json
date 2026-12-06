@@ -1,0 +1,188 @@
+{
+  "error": {
+    "json": "Szablon nie jest poprawnym JSON-em.",
+    "notObject": "Szablon to jeden obiekt JSON.",
+    "format": "Nieznany format „{format}” — szablon dzieła ma \"format\": \"{expected}\".",
+    "version": "Szablon ma wersję {version}; aplikacja czyta wersje do {known}.",
+    "name": "Szablon nie ma nazwy.",
+    "lang": "Nieznany język „{lang}” — użyj pl, de albo en.",
+    "list": "„{list}” musi być listą obiektów.",
+    "value": "{field}: „{value}” nie jest jedną z dozwolonych wartości.",
+    "missing": "{where}: brak „{field}”.",
+    "key": "{where}: „{field}” musi być krótkim kluczem (litery, cyfry, - i _).",
+    "twice": "{where}: klucz „{key}” występuje dwa razy.",
+    "defaultKind": "Domyślny rodzaj „{kind}” nie jest żadnym z rodzajów fragmentów szablonu.",
+    "parts": "{where}: szablon jednostki potrzebuje części, każdej z tytułem albo identyfikatorem.",
+    "knowledge": "„knowledge” musi mieć \"kinds\": listę rodzajów, każdy z nazwą i polami."
+  },
+  "knowledgeName": "Wiedza dzieła „{title}”",
+  "templates": {
+    "sermon": { "name": "Kazanie", "says": "Temat → trzy części (wejście, główna myśl, zastosowanie) → tekst. Pismo i nauczanie Kościoła z miejscem.", "knowledge": "Wiedza kazania" },
+    "lesson": { "name": "Lekcja", "says": "Temat → podrozdziały → akapity → tekst. Każde nowe pojęcie zdefiniowane i pokazane na przykładzie.", "knowledge": "Wiedza lekcji" },
+    "article": { "name": "Artykuł", "says": "Temat → podrozdziały → akapity → tekst, druk jako artykuł, przypisy autor–rok.", "knowledge": "Wiedza artykułu" },
+    "book": { "name": "Książka", "says": "Całość → części → rozdziały → podrozdziały → akapity → tekst. Osoby, miejsca, terminy i idee spójne w całym dziele.", "knowledge": "Wiedza książki" },
+    "scholarly": { "name": "Praca naukowa", "says": "Rozdziały → podrozdziały → punkty → akapity. Każde twierdzenie ze źródła z miejscem, własna interpretacja wyraźnie osobno.", "knowledge": "Wiedza pracy" },
+    "novel": { "name": "Powieść", "says": "Części → rozdziały → sceny. Narracja, dialog i opis; postacie, miejsca i ich fazy spójne.", "knowledge": "Wiedza powieści" },
+    "cycle": { "name": "Cykl", "says": "Seria jednostek z jednego szablonu (kazania pięciominutowe), każda z jedną nową myślą.", "knowledge": "Wiedza cyklu" }
+  },
+  "levels": {
+    "part": "Część",
+    "chapter": "Rozdział",
+    "section": "Podrozdział",
+    "subsection": "Punkt",
+    "paragraph": "Akapit",
+    "scene": "Scena",
+    "unit": "Jednostka"
+  },
+  "roles": {
+    "thesis": "Teza",
+    "research": "Stan badań",
+    "scene": "Scena",
+    "flashback": "Retrospekcja"
+  },
+  "start": {
+    "opening": "Wejście",
+    "body": "Główna myśl",
+    "application": "Zastosowanie"
+  },
+  "passages": {
+    "source": { "name": "Ze źródła", "says": "Relacjonuje, co mówi źródło — z dziełem i miejscem w nim; sprawdzane z pełnym tekstem w Bibliotece." },
+    "quote": { "name": "Cytat", "says": "Słowa źródła dosłownie — z dziełem i miejscem; porównywane z pełnym tekstem." },
+    "recall": { "name": "Przypomnienie", "says": "Przypomina, co powiedziała już wcześniejsza część tego dzieła — wskazuje tę część; nie wnosi nic nowego." },
+    "own": { "name": "Własna interpretacja", "says": "Własna myśl albo interpretacja autora — bez cytatu i bez przypisu w środku; źródła cytuje się we własnych fragmentach." },
+    "example": { "name": "Przykład", "says": "Przykład albo historia, która pokazuje to, co zostało wprowadzone wcześniej." },
+    "scripture": { "name": "Pismo Święte", "says": "Fragment Pisma Świętego — z miejscem (księga, rozdział, werset); sprawdzany z Biblią w Bibliotece." },
+    "teaching": { "name": "Nauczanie Kościoła", "says": "Co naucza dokument Kościoła — z dokumentem i numerem." },
+    "application": { "name": "Zastosowanie", "says": "Co to znaczy dla życia słuchacza w tym tygodniu — własnymi słowami, bez przypisu." },
+    "narration": { "name": "Narracja", "says": "Narrator opowiada, co się dzieje." },
+    "dialogue": { "name": "Dialog", "says": "Postacie mówią — każda swoim sposobem mówienia." },
+    "description": { "name": "Opis", "says": "Opis miejsca, osoby albo rzeczy — zgodny z jej fazą w tym miejscu opowieści." }
+  },
+  "rules": {
+    "sermonLength": { "rule": "Najwyżej 750 słów (około pięć i pół minuty).", "why": "Słuchacz idzie za jedną myślą przez około pięć minut; dłuższe kazanie go gubi." },
+    "oneThought": { "rule": "Dokładnie jedna nowa myśl w kazaniu.", "why": "Jedną myśl się pamięta; trzy zapomina się razem." },
+    "scripturePlace": { "rule": "Każde słowo Pisma z miejscem.", "why": "Słuchacz może je odnaleźć, a tekst jest sprawdzany z Biblią." },
+    "defineTerms": { "rule": "Każde nowe pojęcie jest zdefiniowane tam, gdzie zostaje wprowadzone.", "why": "Pojęcie, którego czytelnik nie potrafi uchwycić, każdy czyta inaczej." },
+    "exampleTerms": { "rule": "Każde nowe pojęcie dostaje przykład.", "why": "Uczący się rozumieją definicję przez przykład." },
+    "shortSentences": { "rule": "Zdania najwyżej 20-wyrazowe.", "why": "Krótkie zdania można przeczytać na głos i od razu zrozumieć." },
+    "sentences30": { "rule": "Zdania najwyżej 30-wyrazowe.", "why": "Długie zdania ukrywają tok wywodu." },
+    "claimsSourced": { "rule": "Każde twierdzenie wzięte ze źródła podaje źródło i miejsce.", "why": "Czytelnik i recenzent muszą móc je sprawdzić; twierdzenie bez źródła liczy się jako własne autora." },
+    "chapterBrings": { "rule": "Każdy rozdział wnosi coś nowego i mówi co.", "why": "Rozdział, który tylko powtarza, czytelnik pomija." },
+    "ownMarked": { "rule": "Własna interpretacja stoi osobno od tego, co mówią źródła.", "why": "Tekst naukowy musi pokazać, gdzie kończą się źródła, a zaczyna autor." },
+    "sentences35": { "rule": "Zdania najwyżej 35-wyrazowe.", "why": "Nawet wywód naukowy potrzebuje zdań, za którymi da się iść." },
+    "sceneChanges": { "rule": "Każda scena coś zmienia (sytuację, relację, wiedzę).", "why": "Scena, w której nic się nie zmienia, zatrzymuje opowieść." },
+    "phaseConsistent": { "rule": "Postacie i miejsca wyglądają i działają tak, jak mówi ich faza w tym miejscu.", "why": "Czytelnik zauważa, gdy dziecko mówi jak dorosły albo spalony dom znów stoi." },
+    "voice": { "rule": "Każda postać zachowuje swój sposób mówienia.", "why": "Dialog rozpoznaje się po głosie, nie po dopiskach „powiedział”." },
+    "recallOnly": { "rule": "Podsumowanie nie wnosi nic nowego — tylko przypomina wcześniejsze jednostki.", "why": "Podsumowanie, które coś wprowadza, chowa to tam, gdzie nikt tego nie szuka." }
+  },
+  "units": {
+    "sermon5": {
+      "name": "Kazanie pięciominutowe",
+      "description": "Wejście, Pismo, jedna myśl, przykład, zastosowanie — około 650 słów.",
+      "parts": {
+        "opening": "Wejście",
+        "scripture": "Pismo",
+        "thought": "Jedna myśl",
+        "example": "Przykład",
+        "application": "Zastosowanie"
+      }
+    }
+  },
+  "kinds": {
+    "person": {
+      "name": "Osoba",
+      "fields": {
+        "imie": { "label": "Imię i nazwisko", "says": "Jak osoba nazywa się w dziele (tak, jak ją piszemy)." },
+        "kim": { "label": "Kim jest", "says": "Jednym zdaniem: kim jest w tym dziele (np. „matka Anny”, „nauczyciel z Lublina”)." },
+        "opis": { "label": "Opis", "says": "Wygląd, charakter, sposób mówienia — opis, który obowiązuje w całym dziele. Opis, który zmienia się w czasie (dzieciństwo, dorosłość), idzie do osobnych wpisów „Faza”." },
+        "formy": { "label": "Formy w tekście", "says": "Formy, pod którymi osoba pojawia się w tekście (odmiana, zdrobnienia: „Anny”, „Ance”, „Ania”) — po nich aplikacja rozpoznaje ją w treści bez linku." },
+        "mowi": { "label": "Jak mówi", "says": "Sposób mówienia (słownictwo, zwroty, forma zwracania się) — do sprawdzania dialogów." },
+        "relacje": { "label": "Związana z", "says": "Inne osoby, miejsca, wydarzenia, z którymi jest związana." }
+      }
+    },
+    "place": {
+      "name": "Miejsce",
+      "fields": {
+        "nazwa": { "label": "Nazwa", "says": "Nazwa miejsca, tak jak ją piszemy." },
+        "opis": { "label": "Opis", "says": "Jak to miejsce wygląda i czym jest dla dzieła. Miejsce, które zmienia się (przed pożarem, po pożarze), dostaje osobne wpisy „Faza”." },
+        "formy": { "label": "Formy w tekście", "says": "Odmiana i inne formy nazwy („w Lublinie”, „Lublina”)." },
+        "lezyW": { "label": "Leży w", "says": "Większe miejsce, w którym to leży (dom → wieś → region)." }
+      }
+    },
+    "term": {
+      "name": "Termin",
+      "fields": {
+        "termin": { "label": "Termin", "says": "Termin w formie podstawowej." },
+        "definicja": { "label": "Definicja", "says": "Definicja obowiązująca w tym dziele — jednym, dwoma zdaniami." },
+        "uzycie": { "label": "Jak go używać", "says": "Jak termin wprowadzać i używać (np. „zawsze z przymiotnikiem”, „najpierw obraz, potem nazwa”)." },
+        "zalecana": { "label": "Forma zalecana", "says": "Forma, którą piszemy, gdy jest kilka możliwych." },
+        "zakazane": { "label": "Zakazane synonimy i formy", "says": "Synonimy i formy, których w tym dziele nie używamy — kontrola zgłasza każde wystąpienie i podaje formę zalecaną." },
+        "formy": { "label": "Formy w tekście", "says": "Odmiana terminu („przymierza”, „przymierzu”) — po niej aplikacja rozpoznaje termin w treści bez linku." },
+        "zrodla": { "label": "Źródła", "says": "Skąd pochodzi definicja: dzieło z Biblioteki i miejsce w nim (strona, numer, werset). Puste: własna definicja dzieła." },
+        "wymaga": { "label": "Wymaga", "inverse": "Na tym budują", "says": "Terminy i idee, które czytelnik musi znać WCZEŚNIEJ, żeby zrozumieć ten — kontrola zgłasza, gdy są wprowadzone później. Tylko bezpośrednie." },
+        "czesc": { "label": "Część", "says": "Szerszy termin, którego ten jest częścią." },
+        "przeciwienstwo": { "label": "Przeciwieństwo", "says": "Termin o przeciwnym znaczeniu." }
+      }
+    },
+    "idea": {
+      "name": "Idea",
+      "fields": {
+        "teza": { "label": "Teza", "says": "Idea albo teza jednym zdaniem." },
+        "rozwiniecie": { "label": "Rozwinięcie", "says": "Co ta idea mówi i dlaczego jest ważna dla dzieła." },
+        "formy": { "label": "Formy w tekście", "says": "Krótkie hasła, po których idea jest rozpoznawana w tekście." },
+        "zrodla": { "label": "Źródła", "says": "Skąd pochodzi teza: dzieło z Biblioteki i miejsce w nim. Puste: własna teza autora." },
+        "wymaga": { "label": "Wymaga", "inverse": "Na tym budują", "says": "Co czytelnik musi znać wcześniej." }
+      }
+    },
+    "motif": {
+      "name": "Motyw",
+      "fields": {
+        "nazwa": { "label": "Nazwa", "says": "Nazwa motywu albo tematu (np. „rzeka”, „przebaczenie”)." },
+        "opis": { "label": "Opis", "says": "Co motyw znaczy w dziele i jak się rozwija." },
+        "zwiazany": { "label": "Związany z", "says": "Motywy, idee, terminy, z którymi się splata." }
+      }
+    },
+    "object": {
+      "name": "Przedmiot",
+      "fields": {
+        "nazwa": { "label": "Nazwa", "says": "Nazwa przedmiotu." },
+        "opis": { "label": "Opis", "says": "Jak wygląda i jaką ma rolę." },
+        "formy": { "label": "Formy w tekście", "says": "Formy w tekście." },
+        "wlasciciel": { "label": "Należy do", "says": "Do kogo albo gdzie należy." }
+      }
+    },
+    "event": {
+      "name": "Wydarzenie",
+      "fields": {
+        "nazwa": { "label": "Nazwa", "says": "Krótka nazwa wydarzenia." },
+        "kiedy": { "label": "Kiedy (czas opowieści)", "says": "Kiedy dzieje się w czasie opowieści (rok, pora, „lato po wojnie”)." },
+        "gdzie": { "label": "Gdzie", "says": "Miejsce wydarzenia." },
+        "kto": { "label": "Kto", "says": "Osoby, które biorą udział." },
+        "opis": { "label": "Opis", "says": "Co się dzieje i co zmienia." }
+      }
+    },
+    "phase": {
+      "name": "Faza",
+      "fields": {
+        "nazwa": { "label": "Nazwa fazy", "says": "Np. „Anna — dzieciństwo”, „Dom przed pożarem”." },
+        "czego": { "label": "Czego dotyczy", "says": "Osoba, miejsce albo rzecz, której opis w tej fazie obowiązuje." },
+        "od": { "label": "Obowiązuje od (w dziele)", "says": "Węzeł struktury dzieła (rozdział, podrozdział) albo tekst, od którego ten opis obowiązuje. Puste: od początku. Wymaga, by baza miała Skryptorium wśród źródeł." },
+        "do": { "label": "Obowiązuje do (w dziele)", "says": "Węzeł albo tekst, do którego (włącznie z wszystkim pod nim) ten opis obowiązuje. Puste: do końca." },
+        "czasOd": { "label": "Od (czas opowieści)", "says": "Początek fazy w czasie opowieści (np. „1950”, „7 lat”)." },
+        "czasDo": { "label": "Do (czas opowieści)", "says": "Koniec fazy w czasie opowieści." },
+        "opis": { "label": "Opis w tej fazie", "says": "Jak osoba, miejsce, rzecz wygląda i jaka jest w tej fazie — pokazywany przy pisaniu każdej jednostki, w której ta faza obowiązuje." }
+      }
+    },
+    "note": {
+      "name": "Notatka do tematu",
+      "fields": {
+        "tytul": { "label": "Tytuł", "says": "Krótki tytuł notatki." },
+        "temat": { "label": "Temat", "says": "Czego dotyczy ta notatka — omawiany temat albo wpis." },
+        "notatka": { "label": "Notatka", "says": "Przemyślenia, dyskusja, warianty." },
+        "decyzja": { "label": "Decyzja", "says": "Co postanowiono (i od kiedy obowiązuje)." },
+        "pytanie": { "label": "Otwarte pytanie", "says": "Co jeszcze trzeba rozstrzygnąć." },
+        "gdzie": { "label": "Dotyczy miejsca w dziele", "says": "Węzły albo teksty dzieła, których notatka dotyczy (np. „omówione przy 2.1”)." }
+      }
+    }
+  }
+}

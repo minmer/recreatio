@@ -18,7 +18,7 @@
 import { useLocale } from './i18n-node.mjs';
 await useLocale('pl');
 import { build } from 'esbuild';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -57,6 +57,7 @@ async function appTexts() {
       `export { sourceTextDescription } from '${app}library/sourceText';`,
       `export { courseDescription, formDescription } from '${app}cogita/json';`,
       `export { scriptoriumDescription } from '${app}scriptorium/scriptoriumJson';`,
+      `export { knowledgeSectionDescription } from '${app}scriptorium/work/combinedImport';`,
       `export { pageDescription } from '${app}pages/pageJsonText';`,
       `export { areaDescription } from '${app}areas/areaJsonText';`,
       `export { describe } from '${app}core/jsonTree';`,
@@ -99,7 +100,10 @@ async function appTexts() {
       sourceText: m.sourceTextDescription(),
       knowledge: m.courseDescription(),
       forms: m.formDescription(),
-      scriptorium: m.scriptoriumDescription(),
+      /* 2026-12-06 (C49) — dazu der Abschnitt `knowledge`: ein Dokument für beide Teile eines Werks (`work/combinedImport.ts`). */
+      scriptorium: `${m.scriptoriumDescription()}
+
+${m.knowledgeSectionDescription()}`,
       page: m.pageDescription(),
       area: m.areaDescription(),
       scheme: m.describe(m.SCHEME_JSON),
@@ -193,6 +197,36 @@ export function partsOf(text) {
 const IMPORT_NOTE = 'Import robi człowiek w aplikacji: wkleja albo wczytuje JSON, widzi listę zmian (z ostrzeżeniami) i dopiero wtedy zatwierdza. Niczego nie zapisuje się stąd. Zanim przekażesz dokument, sprawdź go narzędziem check_import (ten sam podgląd importu co w aplikacji, w usłudze: zmiany, usunięcia, wszystkie błędy i ostrzeżenia naraz).';
 
 /** Die ganze Liste — in der Reihenfolge, in der sie der Assistent sieht. */
+/*
+ * 2026-12-06 (C49) — DIE VORLAGE EINES WERKS (`recreatio/work-template`, `scriptorium/work/workTemplate.ts` liest und prüft sie).
+ * Die fertigen Vorlagen schreibt die App in `templates/scriptorium/<key>.json` (Polnisch); fehlt der Ordner noch, steht nur das Format da.
+ */
+const WORK_TEMPLATE_TEXT = [
+  '# Szablon dzieła (recreatio/work-template, wersja 1)',
+  '',
+  'Początkowy kształt dzieła w Skryptorium: poziomy, role, pierwsze części, rodzaje fragmentów, reguły, szablony jednostek, druk i rodzaje wiedzy dzieła. Dzieło utworzone z szablonu dostaje to wszystko naraz — także swoją bazę wiedzy (Cogita, przeznaczenie „wiedza dzieła”, z rodzajami szablonu i tym Skryptorium jako źródłem). Szablon nie niesie treści.',
+  '',
+  '{ "format": "recreatio/work-template", "version": 1, "name": "…", "says": "co to za dzieło i jak się je buduje", "lang": "pl" | "de" | "en",',
+  '  "projectType": "sermon" | "book" | …, "latexClass": "book" | "article" | "booklet" | "handout", "citationStyle": "notes" | "authorYear",',
+  '  "levels": [ { "name": "Rozdział", "latex": "chapter" } ],            — nazwy poziomów od góry (latex: part, chapter, section, subsection, subsubsection, paragraph)',
+  '  "roles": [ { "value": "thesis", "label": "Teza", "brings": "new" | "nothing" | "any" } ],   — własne role obok wbudowanych',
+  '  "start": [ { "title": "Wejście", "role": "introduction", "minutes": 2, "words": 260 } ],    — pierwsze części najwyższego poziomu',
+  '  "passageKinds": [ { "key": "source", "name": "Ze źródła", "says": "…", "color": "blue", "mark": "Q", "draft": "yes",',
+  '                      "source": "required" | "optional" | "none", "sourcePlace": "yes", "sourceFullText": "yes",',
+  '                      "part": "…", "partEarlier": "yes", "entry": "…", "entryEarlier": "yes", "maxRefs": 3, "forbid": "quote, cite" } ],',
+  '  "defaultKind": "own",                                                 — rodzaj tekstu nieoznaczonego (klucz z passageKinds)',
+  '  "rules": [ { "rule": "…", "why": "…", "weight": "must" | "should", "check": "…", "param": "…", "good": "…", "bad": "…" } ],',
+  '  "unitTemplates": [ { "name": "Kazanie pięciominutowe", "parts": [ { "id": "wejscie", "title": "Wejście", "kind": "thought", "words": 120 } ], "targetWords": 650 } ],',
+  '  "knowledge": { "name": "Wiedza dzieła", "kinds": [ … rodzaje w kształcie recreatio.cogita.schema (name, fields) … ], "purpose": "work" } }',
+  '',
+  '## Rodzaje fragmentów',
+  'Rodzaje fragmentów są DANYMI dzieła: aplikacja nie zna z góry „źródła”, „przypomnienia” ani „własnej interpretacji”. Każdy rodzaj mówi, jakich odwołań wymaga (źródło z miejscem i z pełnym tekstem w Bibliotece, wcześniejsza część dzieła, wpis wiedzy wprowadzony wcześniej), ile odwołań wolno i czego nie wolno (cudzysłowu, cytowania [@…]). Kontrola dzieła sprawdza fragmenty według tych reguł.',
+  '',
+  '## Gdzie',
+  'Skryptorium → nowe dzieło → szablon (gotowy w języku dzieła albo własny); własny szablon to wpis Skryptorium rodzaju „Szablon dzieła” (worktemplate), którego pole „doc” jest tym dokumentem; „Zapisz jako szablon” robi go z istniejącego dzieła (bez treści). Gotowe szablony: „example-work-<klucz>”.',
+  ''
+].join('\n');
+
 export async function formats() {
   const t = await appTexts();
   const file = async (name) => (await readFile(`${TEMPLATES}${name}`, 'utf8')).replace(/\r\n/g, '\n');
@@ -320,6 +354,28 @@ export async function formats() {
     text: await file('przyklad-przestrzen-strona.json'),
     whole: true
   });
+  /* 2026-12-06 (C49) — die Vorlage eines Werks und die fertigen Vorlagen (templates/scriptorium/*.json — der Ordner darf fehlen). */
+  list.push({
+    id: 'work-template', group: 'Skryptorium', title: 'Szablon dzieła — poziomy, role, rodzaje fragmentów, reguły, szablony jednostek, rodzaje wiedzy',
+    what: 'Początkowy kształt dzieła (kazanie, lekcja, artykuł, książka, praca naukowa, powieść, cykl albo własny): poziomy, role, pierwsze części, rodzaje fragmentów z wymaganiami (źródło z miejscem, pełny tekst, wcześniejsza część, wpis wiedzy), rodzaj domyślny, reguły z uzasadnieniem, szablony jednostek, druk i rodzaje bazy wiedzy dzieła. Bez treści.',
+    where: 'Skryptorium → nowe dzieło → szablon; własny szablon: wpis „Szablon dzieła” (worktemplate) z tym dokumentem w polu „doc”.',
+    text: WORK_TEMPLATE_TEXT
+  });
+  let readyFiles = [];
+  try { readyFiles = (await readdir('../templates/scriptorium')).filter((n) => n.endsWith('.json')).sort(); } catch { readyFiles = []; }
+  for (const name of readyFiles) {
+    const text = (await readFile(`../templates/scriptorium/${name}`, 'utf8')).replace(/\r\n/g, '\n');
+    let doc;
+    try { doc = JSON.parse(text); } catch { continue; }
+    if (doc?.format !== 'recreatio/work-template') continue;
+    const key = name.replace(/\.json$/, '');
+    list.push({
+      id: `example-work-${key}`, group: 'Skryptorium', title: `Gotowy szablon dzieła: ${doc.name ?? key}`,
+      what: `${doc.says ?? ''} Gotowy szablon w formacie „work-template” (po polsku; aplikacja daje go w języku dzieła).`.trim(),
+      where: `Plik templates/scriptorium/${name}; w aplikacji: Skryptorium → nowe dzieło → szablon „${doc.name ?? key}”.`,
+      text, whole: true
+    });
+  }
   const contextual = [
     { title: 'Tekst konkretnego dzieła', where: 'Biblioteka → dzieło → „Tekst źródła” → „Dodaj tekst (JSON)”.', why: 'Polecenie zawiera klucz i sposób liczenia miejsc tego dzieła; ogólny format to „source-text”.' },
     { title: 'Wygłoszenie z nagrania albo zapisu (Skryptorium)', where: 'Skryptorium → wygłoszenie → „Z nagrania albo zapisu — przez AI we własnym czacie”.', why: 'Polecenie zawiera plan wygłoszonego tekstu z identyfikatorami jego punktów; zwracany dokument ma format „scriptorium”.' },

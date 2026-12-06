@@ -724,6 +724,26 @@
       "wordForms": {
         "label": "Decisions about words",
         "says": "Words of the text the author joined to a concept or rejected — the app only suggests, the author decides"
+      },
+      "passageKinds": {
+        "label": "Passage kinds",
+        "says": "The kinds of statement this work uses, with their references and rules — defined by the work, nothing fixed"
+      },
+      "defaultKind": {
+        "label": "Kind of unmarked text",
+        "says": "Key of the passage kind that text without a marked passage counts as (empty: none)"
+      },
+      "sources": {
+        "label": "Sources of the whole",
+        "says": "Sources the whole work relies on, with places"
+      },
+      "workTemplate": {
+        "label": "Started from",
+        "says": "The work template the work started from"
+      },
+      "marks": {
+        "label": "Core vocabulary",
+        "says": "The central concepts, persons and places of the whole work, as entries of its knowledge (entry, role, how)"
       }
     }
   },
@@ -1080,6 +1100,18 @@
       "acceptedSig": {
         "label": "Shape when accepted",
         "says": "Set by the app when the author accepts the node; when the description changes afterwards, the node counts as changed"
+      },
+      "passages": {
+        "label": "Passages",
+        "says": "The passages of the plan and of the text: kind, words, references, verdicts"
+      },
+      "readAt": {
+        "label": "Read at",
+        "says": "When the author marked the text as read (set by the app)"
+      },
+      "readSig": {
+        "label": "Read version",
+        "says": "The version of the text that was read (set by the app)"
       }
     }
   },
@@ -1180,7 +1212,8 @@
   "reviewStates": {
     "accepted": "accepted",
     "revise": "to revise",
-    "remove": "to remove"
+    "remove": "to remove",
+    "again": "not satisfied — needs another pass"
   },
   "noteAuthors": {
     "author": "author",
@@ -1322,6 +1355,189 @@
     "join": {
       "label": "Joined",
       "says": "\"yes\": a form of the entry, counts; \"no\": another word, never asked again"
+    }
+  },
+  "refNeeds": {
+    "required": "required",
+    "optional": "optional",
+    "none": "not used"
+  },
+  "refTos": {
+    "source": "a source",
+    "part": "a part of the work",
+    "entry": "a knowledge entry"
+  },
+  "verdicts": {
+    "confirmed": "confirmed",
+    "unsupported": "not supported",
+    "contradicts": "contradicts the source",
+    "check": "to check"
+  },
+  "passageColors": {
+    "blue": "blue",
+    "green": "green",
+    "amber": "amber",
+    "violet": "violet",
+    "red": "red",
+    "teal": "teal",
+    "gray": "grey",
+    "rose": "rose"
+  },
+  "passageKindItem": {
+    "key": {
+      "label": "Key",
+      "says": "Short name used in JSON (letters, digits, -), e.g. \"source\", \"recall\", \"own\""
+    },
+    "name": {
+      "label": "Name",
+      "says": "How the kind is called in the app"
+    },
+    "says": {
+      "label": "What it is",
+      "says": "One sentence: what a passage of this kind does"
+    },
+    "color": {
+      "label": "Colour",
+      "says": "Colour in the reading view: blue, green, amber, violet, red, teal, gray, rose"
+    },
+    "mark": {
+      "label": "Margin mark",
+      "says": "Up to three characters shown in the margin"
+    },
+    "draft": {
+      "label": "In draft print",
+      "says": "\"yes\": the draft print shows the kind in the margin (the final print never does)"
+    },
+    "source": {
+      "label": "Source",
+      "says": "Whether a passage of this kind points at a source of the Library: required, optional, none"
+    },
+    "sourcePlace": {
+      "label": "Source with place",
+      "says": "\"yes\": the source reference must name the exact place (page, number, Bible reference, rubric)"
+    },
+    "sourceFullText": {
+      "label": "Source with full text",
+      "says": "\"yes\": the source must have its full text in the Library, so it can be compared"
+    },
+    "part": {
+      "label": "Part of the work",
+      "says": "Whether it points at another part of the work: required, optional, none"
+    },
+    "partEarlier": {
+      "label": "Part earlier",
+      "says": "\"yes\": the part it points at must come earlier in reading order"
+    },
+    "entry": {
+      "label": "Knowledge entry",
+      "says": "Whether it points at an entry of the work's knowledge: required, optional, none"
+    },
+    "entryEarlier": {
+      "label": "Entry introduced before",
+      "says": "\"yes\": the entry must be introduced before this passage"
+    },
+    "maxRefs": {
+      "label": "At most references",
+      "says": "At most this many references (empty: any number)"
+    },
+    "forbid": {
+      "label": "Must not contain",
+      "says": "\"quote\" (quotation marks) and/or \"cite\" (a citation [@…]) — e.g. for own interpretation"
+    }
+  },
+  "passageRefItem": {
+    "to": {
+      "label": "Points at",
+      "says": "\"source\" (a work or quote of the Library), \"part\" (a node of the work), \"entry\" (a knowledge entry)"
+    },
+    "target": {
+      "label": "Target",
+      "says": "Id or @key of the work, quote, node or entry"
+    },
+    "place": {
+      "label": "Place",
+      "says": "Source: the exact place (\"s. 12\", \"n. 21\", \"J 3,16\"); part: optionally the id of a passage there"
+    },
+    "note": {
+      "label": "Note",
+      "says": "A short note on the reference"
+    }
+  },
+  "passageItem": {
+    "id": {
+      "label": "Id",
+      "says": "Stable id of the passage (kept across edits; a new one is made when missing)"
+    },
+    "kind": {
+      "label": "Kind",
+      "says": "Key of the passage kind (from the work's passage kinds)"
+    },
+    "at": {
+      "label": "Words",
+      "says": "The exact words of the passage in the text (a sentence, a part or the whole paragraph; long: \"beginning … end\"); empty for a planned passage"
+    },
+    "plan": {
+      "label": "Planned",
+      "says": "\"yes\": a passage of the plan — what the text is to deliver"
+    },
+    "says": {
+      "label": "Statement",
+      "says": "What the passage states (in the plan: what it will state)"
+    },
+    "refs": {
+      "label": "References",
+      "says": "Sources, parts and entries it points at, with the place"
+    },
+    "needsSource": {
+      "label": "Needs a source",
+      "says": "\"yes\": this statement needs a source even if its kind does not require one"
+    },
+    "verdict": {
+      "label": "Verdict",
+      "says": "The author's check against the sources: confirmed, unsupported, contradicts, check — never set by an import"
+    },
+    "verdictNote": {
+      "label": "Verdict note",
+      "says": "Why — the author's note on the check"
+    },
+    "verdictAt": {
+      "label": "Checked at",
+      "says": "When the author checked it"
+    },
+    "verdictSig": {
+      "label": "Checked version",
+      "says": "The words and references at the time of the check (set by the app)"
+    },
+    "proposal": {
+      "label": "AI proposal",
+      "says": "A verdict proposed by an AI (confirmed, unsupported, contradicts, check) — the author confirms or rejects it"
+    },
+    "proposalNote": {
+      "label": "Proposal note",
+      "says": "The AI's reason, with the compared wording"
+    },
+    "proposalAt": {
+      "label": "Proposed at",
+      "says": "When it was proposed"
+    }
+  },
+  "workTemplate": {
+    "label": "Work template",
+    "plural": "Work templates",
+    "says": "A starting shape for a work: levels, roles, passage kinds, rules, unit templates and the kinds of its knowledge, as JSON",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "says": "Name of the template"
+      },
+      "says": {
+        "label": "What it is for",
+        "says": "One or two sentences for whom and for what"
+      },
+      "doc": {
+        "label": "Template (JSON)",
+        "says": "The template as a recreatio/work-template document"
+      }
     }
   }
 }

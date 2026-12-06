@@ -35,6 +35,7 @@ export function liveDescription(): string {
     t('pageMotion.live.task2'),
     t('pageMotion.live.task3'),
     t('pageMotion.live.panel'),
+    t('pageMotion.live.layout'),
     '',
     t('pageMotion.live.elements'),
     t('pageMotion.live.anyNumber'),

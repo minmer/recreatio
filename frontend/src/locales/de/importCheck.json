@@ -26,5 +26,9 @@
   "entriesNote": "Mit den Fragen geprüft, die die Liste selbst nennt (die App nimmt die Fragen des gewählten Formulars).",
   "personsNote": "Ohne die Personen des Kontos geprüft: die App ordnet Personen nach ihrer „id“ zu.",
   "rolesNote": "Für ein Konto mit einer Person (du, „@ja“) geprüft, die leitet: die übrigen Rollen des Kontos sind hier nicht bekannt — die Vorschau in der App prüft gegen sie.",
-  "removal": "{title} — {what}"
+  "removal": "{title} — {what}",
+  "combinedEmpty": "Der Abschnitt Wissen wurde gegen eine LEERE Wissensbasis geplant (Arten und Einträge, die sie schon hat, sind hier unbekannt) — gib collection = die Wissensbasis des Werks für eine genaue Prüfung.",
+  "combinedBase": "Der Abschnitt Wissen wurde gegen die Wissensbasis „{base}“ geplant, wie ihre Abschrift für KI sie zeigt.",
+  "workTemplateRead": "Vorlage eines Werks „{name}“: {levels} Ebenen, {kinds} Arten von Abschnitten, {rules} Regeln, {units} Vorlagen von Einheiten, {knowledge} Arten des Wissens.",
+  "workTemplateNote": "Gelesen und geprüft wie in der App (ein neues Werk aus einer Vorlage, oder Skriptorium → Vorlagen → eigene Vorlage); die Prüfung legt nichts an."
 }

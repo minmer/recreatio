@@ -359,6 +359,7 @@
     "task2": "      losowane są wartości z \"random\" (zmienne i własności rzeczy; własność może być wyrażeniem z nich: \"m\": \"=a\", \"pos\": \"=3 - d\"), aż każdy warunek \"require\" jest prawdziwy, zadanie nie jest rozwiązane na starcie (żadna reguła \"goal\" nie obowiązuje) i rozwiązanie \"solve\" da się ustawić ręką (w granicach, na czymś, co wolno zmieniać);",
     "task3": "      o porównywalnej trudności decydują same warunki: te same kroki, liczby z tego samego zakresu, wynik na siatce suwaka (onstep), dość daleko od startu. Gdy nic nie pasuje, zostaje zadanie z wartości \"value\". \"new\" — przycisk „Nowe zadanie” (false — bez); w Cogita każda próba losuje tak samo i zapamiętuje liczby, a \"solve\" jest rozwiązaniem pytania, jeśli pytanie nie podaje własnego.",
     "panel": "  \"panel\" — \"below\" (sterowanie pod rysunkiem, zwykle) albo \"side\" (obok, gdy rysunek jest szeroki; na telefonie zawsze pod)",
+    "layout": "JAK TO JEST POKAZANE (2026-12-06; szczegóły i sprawdzone przykłady: guide-visuals §9b): na slajdzie rysunek ma ok. 290–410 px szerokości na każdym urządzeniu (projektuj na ~330 px: \"size\": [340, 240–260], 1 jednostka ≈ 0,93 px na telefonie); telefon pionowo pokazuje go pod tekstem (\"drawingAt\": \"above\" w kroku stawia go nad tekstem), szeroki slajd obok tekstu, telefon poziomo z suwakami obok; zmniejsza się w całości, gdy nie mieści się nad paskiem „Wstecz / Dalej” (nigdy poniżej 140 px); czytelny napis ≥ 11 px (size ≥ 12 jednostek przy szerokości 340); x, y napisu to środek jego linii w punkcie zakotwiczenia (domyślnie \"middle\"); liczby i tytuły osi ramki stoją POZA polem wykresu (tytuł osi x pod liczbami po prawej, tytuł osi y nad wykresem) z obwódką nad krzywymi — zostaw ≥ 40 jednostek z lewej, 34 u góry, 46 u dołu, 16 z prawej ramki; na slajdzie jeden suwak w wierszu (suwak 66 px, przycisk 44 px wysokości); \"time\" i symulacja stoją, gdy widać mniej niż 20 % rysunku. Sprawdzenie bez przeglądarki: MCP check_drawing (geometria przy wartościach początkowych i na obu końcach każdego suwaka, nakładanie się i wszystko poza rysunkiem).",
     "elements": "W elementach rysunku:",
     "anyNumber": "  każda liczba (x, y, w, h, r, x2, y2, rotate, scale, opacity, width, size) i kolor (fill, stroke) może być wyrażeniem: \"x\": \"=x0 + v*t\", \"fill\": \"=trafione ? 'ok' : 'accent'\"",
     "text": "  \"text\": \"Kąt: {fmt(kat, 0)}°\" — napis z wartościami w {…} (albo \"=wyrażenie\")",
@@ -463,5 +464,29 @@
     "saveFailed": "Nie udało się zapisać — przeglądarka nie pozwala.",
     "noSaved": "Nie ma zapisanego układu.",
     "loaded": "Wczytano zapisany układ."
+  },
+  "layout": {
+    "noDrawing": "To nie jest rysunek: potrzebny JSON z \"elements\".",
+    "atStart": "przy wartościach początkowych",
+    "atValues": "przy {values}",
+    "drawingName": "rysunek",
+    "titleName": "tytuł osi „{text}”",
+    "tickName": "liczba na osi „{text}”",
+    "textOverlap": "Teksty {a} i {b} nachodzą na siebie ({at}) — przesuń jeden z nich albo go zmniejsz.",
+    "textAxisTitle": "Tekst {a} leży na {b} ({at}) — tytuły osi stoją poza polem wykresu (x pod liczbami, y nad polem); zostaw to miejsce wolne.",
+    "outsideDrawing": "{a} wychodzi {by} jednostek poza brzeg rysunku ({at}) — slajd go obetnie; powiększ \"size\" albo przesuń go do środka.",
+    "outsideFrame": "{a} wychodzi {by} jednostek poza pole wykresu {frame} ({at}) — rysuje się na liczbach osi; dodaj \"clip\": true albo poszerz \"view\".",
+    "cutByFrame": "{a} wychodzi {by} jednostek poza pole wykresu {frame} ({at}) — ramka go obcina (\"clip\": true).",
+    "tooManyControls": "Na telefonie (390×844) sterowanie ({count}, {panel} px wysokości) zostawia rysunkowi nad paskiem „Dalej” tylko {free} px: odtwarzacz zmniejsza go do {pct} % ({drawing} px wysokości, razem z tekstami) — mniej elementów, niższy rysunek albo podziel slajd.",
+    "smallText": "{a} ma na urządzeniu {device} {px} px — mniej niż {min} px, trudno to przeczytać; daj mu size {size} lub więcej (albo zmniejsz \"size\" rysunku).",
+    "longText": "Slajd ma {words} słów tekstu obok rysunku ze sterowaniem — więcej niż {max}: na telefonie sterowanie stoi daleko pod tekstem; skróć tekst albo daj rysunkowi osobny slajd.",
+    "unknownVar": "Wartość „{name}” nie jest wartością rysunku (\"vars\") — pominięta.",
+    "worldSkipped": "Rzeczy świata (\"world\") ta kontrola nie układa.",
+    "more": "{name}: jeszcze {count} problemów układu (narzędzie MCP check_drawing pokazuje wszystkie).",
+    "device": {
+      "phone": "telefon",
+      "phoneLandscape": "telefon poziomo",
+      "desktop": "komputer"
+    }
   }
 }

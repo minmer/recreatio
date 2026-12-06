@@ -1,0 +1,105 @@
+/* 2026-12-06 — die Übersicht eines Werks, die Führung, die Liste der Werke und „Neues Werk" (scriptorium/work/OverviewView.tsx, GuideBar.tsx, NewWork.tsx). */
+
+/* -- Reiter: Arbeit, dann Werkzeuge ------------------------------------------------------------------- */
+.work-tabs-tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1); margin-left: auto; padding-left: var(--wk-space-2); border-left: 1px solid var(--wk-line); }
+.work-tabs-tools .wk-tab { font-size: var(--wk-text-sm); }
+.work-tabs-tools-label { font-size: var(--wk-text-xs); color: var(--wk-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+
+/* -- Die Führung ------------------------------------------------------------------------------------- */
+.guide-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-3); padding: var(--wk-space-2) var(--wk-space-3); margin: var(--wk-space-2) 0; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-soft); font-size: var(--wk-text-sm); }
+.guide-bar-stand { color: var(--wk-muted); min-width: 0; flex: 1 1 16rem; }
+.guide-bar-all { font-size: var(--wk-text-xs); }
+.guide-box { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-3) var(--wk-space-4); border: 1px solid var(--wk-accent); border-radius: var(--wk-radius); background: var(--wk-accent-soft); }
+.guide-box .wk-h2 { margin: 0; }
+.guide-stand { margin: 0; color: var(--wk-ink-2); }
+.guide-next { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-3); }
+.guide-next-label { font-size: var(--wk-text-xs); color: var(--wk-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.guide-also { margin: 0; padding-left: 1.1rem; display: grid; gap: var(--wk-space-1); font-size: var(--wk-text-sm); }
+.guide-no-base { margin: 0; }
+
+/* -- Die Übersicht ----------------------------------------------------------------------------------- */
+.overview { display: grid; gap: var(--wk-space-4); }
+.overview.is-small { gap: var(--wk-space-3); }
+.ov-whole { display: grid; gap: var(--wk-space-2); }
+.ov-whole .wk-h2 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); }
+
+.ov-bar { display: inline-block; width: 6rem; height: 0.4rem; vertical-align: middle; border-radius: var(--wk-radius-pill); overflow: hidden; background: var(--wk-sunk); }
+.ov-bar.is-wide { display: block; width: 100%; height: 0.6rem; }
+.ov-bar svg { display: block; width: 100%; height: 100%; }
+.ov-bar-done { fill: var(--wk-ok); }
+.ov-bar-working { fill: var(--wk-warn); }
+.ov-bar-open { fill: var(--wk-line-strong); }
+
+.ov-levels { border-collapse: collapse; font-size: var(--wk-text-sm); }
+.ov-levels caption { text-align: left; font-weight: 600; padding-bottom: var(--wk-space-1); }
+.ov-levels th, .ov-levels td { padding: var(--wk-space-1) var(--wk-space-2); border-bottom: 1px solid var(--wk-line); text-align: left; font-weight: normal; }
+.ov-num { color: var(--wk-muted); font-variant-numeric: tabular-nums; }
+
+.ov-filters { display: flex; flex-wrap: wrap; gap: var(--wk-space-1); margin-bottom: var(--wk-space-2); }
+.ov-filter { font: inherit; font-size: var(--wk-text-sm); padding: 0 var(--wk-space-3); min-height: 1.8rem; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-pill); background: var(--wk-surface); color: var(--wk-ink); cursor: pointer; }
+.ov-filter.is-on { background: var(--wk-accent); border-color: var(--wk-accent); color: var(--wk-on-accent); }
+
+.ov-tree { list-style: none; margin: 0; padding: 0; }
+.ov-tree.ov-sub { padding-left: var(--wk-space-4); border-left: 1px solid var(--wk-line); margin-left: 0.6rem; }
+.ov-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1) var(--wk-space-2); padding: var(--wk-space-1) 0; border-bottom: 1px solid var(--wk-line); }
+.ov-toggle { display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; padding: 0; border: 0; background: none; color: var(--wk-muted); cursor: pointer; transition: transform 0.12s; }
+.ov-toggle.is-open { transform: rotate(90deg); }
+.ov-toggle-gap { display: inline-block; width: 1.4rem; }
+.ov-title { color: var(--wk-ink); text-decoration: none; min-width: 0; }
+.ov-title:hover { text-decoration: underline; }
+.ov-node.is-active > .ov-row .ov-title { font-weight: 600; }
+.ov-node.is-resting > .ov-row .ov-title { color: var(--wk-ink-2); }
+.ov-meta { display: inline-flex; flex-wrap: wrap; gap: var(--wk-space-2); font-size: var(--wk-text-xs); color: var(--wk-muted); }
+.ov-notes { color: var(--wk-warn); font-weight: 600; }
+.ov-actions { display: inline-flex; flex-wrap: wrap; gap: var(--wk-space-2); margin-left: auto; font-size: var(--wk-text-xs); }
+.ov-actions .wk-link-btn { font-size: var(--wk-text-xs); }
+.ov-talk { padding: var(--wk-space-2) 0 var(--wk-space-2) var(--wk-space-4); }
+.ov-more { padding: var(--wk-space-1) 0; }
+
+/* Der Zustand: ein Punkt in der Farbe seiner Gruppe; offen = leer, in Arbeit = warm, fertig = grün. */
+.ov-mark { display: inline-block; width: 0.7rem; height: 0.7rem; flex: none; border-radius: var(--wk-radius-pill); border: 2px solid var(--wk-line-strong); background: var(--wk-surface); }
+.ov-mark.is-proposed { border-style: dashed; border-color: var(--wk-warn); }
+.ov-mark.is-discussion { border-color: var(--wk-warn); background: var(--wk-warn); }
+.ov-mark.is-again { border-color: var(--wk-danger); background: var(--wk-danger-soft); }
+.ov-mark.is-changed { border-color: var(--wk-info); background: var(--wk-info-soft); }
+.ov-mark.is-remove { border-color: var(--wk-danger); background: var(--wk-danger); }
+.ov-mark.is-accepted { border-color: var(--wk-ok); background: var(--wk-ok-soft); }
+.ov-mark.is-written { border-color: var(--wk-ok); background: var(--wk-ok); }
+.ov-mark.is-read { border-color: var(--wk-ok); background: var(--wk-ok); box-shadow: 0 0 0 2px var(--wk-ok-soft); }
+.ov-state-word.is-again, .ov-state-word.is-discussion { color: var(--wk-warn); font-weight: 600; }
+.ov-active-dot { display: inline-block; width: 0.4rem; height: 0.4rem; border-radius: var(--wk-radius-pill); background: var(--wk-accent); }
+
+.ov-recent-list { margin: 0; padding-left: 1.1rem; display: grid; gap: var(--wk-space-1); font-size: var(--wk-text-sm); }
+.ov-recent-list time { color: var(--wk-muted); font-variant-numeric: tabular-nums; margin-right: var(--wk-space-2); }
+.ov-recent-what { font-size: var(--wk-text-xs); color: var(--wk-muted); margin-right: var(--wk-space-2); }
+
+.ov-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--wk-space-1) var(--wk-space-3); font-size: var(--wk-text-xs); color: var(--wk-muted); }
+.ov-legend li { display: inline-flex; align-items: center; gap: var(--wk-space-1); }
+
+.ov-help { border-top: 1px solid var(--wk-line); padding-top: var(--wk-space-2); font-size: var(--wk-text-sm); }
+.ov-help summary { cursor: pointer; font-weight: 600; }
+.ov-help p, .ov-help ol { max-width: 48rem; }
+
+/* -- Die Werke im Skryptorium ----------------------------------------------------------------------------- */
+.works-start { display: grid; gap: var(--wk-space-3); justify-items: start; padding: var(--wk-space-4); border: 1px dashed var(--wk-accent); border-radius: var(--wk-radius); }
+.works-start .wk-lede { margin: 0; }
+.works-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--wk-line); }
+.works-item { display: grid; gap: var(--wk-space-1); padding: var(--wk-space-2) 0; border-bottom: 1px solid var(--wk-line); }
+.works-title { font-weight: 600; color: var(--wk-ink); text-decoration: none; }
+.works-title:hover { text-decoration: underline; }
+.works-item .ov-bar { width: 100%; max-width: 20rem; }
+.works-next { font-size: var(--wk-text-sm); }
+
+/* -- Neues Werk -------------------------------------------------------------------------------------- */
+.new-work { display: grid; gap: var(--wk-space-4); max-width: 60rem; }
+.new-work-step { display: grid; gap: var(--wk-space-2); border: 0; padding: 0; margin: 0; }
+.new-work-step legend { font-weight: 600; margin-bottom: var(--wk-space-2); }
+.shape-card.is-on { border-color: var(--wk-accent); background: var(--wk-accent-soft); }
+.new-work-own { font-size: var(--wk-text-xs); color: var(--wk-muted); }
+.new-work-more summary { cursor: pointer; color: var(--wk-accent); }
+.new-work-confirm { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-soft); }
+.new-work-confirm .wk-h2 { margin: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ov-toggle { transition: none; }
+}

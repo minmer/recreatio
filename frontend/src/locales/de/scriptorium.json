@@ -182,7 +182,10 @@
       "removeKind": "Zu löschen: „{token}” — ein Import löscht nur Strukturknoten, Regeln und Vorlagen von Einheiten; übersprungen.",
       "removeHasChildren": "„{title}” wird nicht gelöscht: Teile darunter bleiben (im selben Import mitlöschen oder verschieben).",
       "accepted": "„{title}” ist angenommen — ein Import darf dort nur Notizen und Text ergänzen; unverändert geblieben: {fields}. Im Skriptorium wieder öffnen, wenn es sich ändern soll.",
-      "removeAccepted": "„{title}” ist angenommen und wird nicht gelöscht. Zuerst im Skriptorium wieder öffnen, wenn es weg soll."
+      "removeAccepted": "„{title}” ist angenommen und wird nicht gelöscht. Zuerst im Skriptorium wieder öffnen, wenn es weg soll.",
+      "passageVerdict": "„{title}”: Urteile über Abschnitte fällt nur der Autor in der App — der Import liess sie, wie sie waren (eine KI darf einen „proposal” schicken).",
+      "passageKeepVerdict": "„{title}”: der Abschnitt „{passage}” trägt Ihr Urteil und wird nicht gelöscht.",
+      "passageDetached": "„{title}”: der Abschnitt „{passage}” steht nicht im Text des Knotens — er wird als abgelöst gezeigt."
     },
     "example": {
       "name": "Marienpredigten",

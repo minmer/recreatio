@@ -12,6 +12,7 @@
  */
 
 import { t } from '../core/i18n';
+import { layoutDrawing, layoutWarnings } from '../pages/motion/drawingLayout';
 import { problemsOf } from '../pages/motion/liveLint';
 import { Program } from '../pages/motion/liveRun';
 import { checkInteractive, drawingOfText, interactiveSpec, liveWithGoals, solutionValues, solutionWorld, type InteractiveSpec } from './interactive';
@@ -108,6 +109,12 @@ export function interactiveImportWarnings(plan: { readonly entities: readonly { 
     for (const p of r.problems.slice(0, 6)) out.push(`${name}: ${p}.`);
     if (r.problems.length > 6) out.push(t('cogitaData.interactive.moreErrors', { name, count: r.problems.length - 6 }));
     if (r.solved === false) out.push(t('cogitaData.interactive.notSolved', { name }));
+    /* 2026-12-06 — die Lage (`drawingLayout.ts`): Texte übereinander, auf einem Achsentitel, über den Rand — ohne die Masse des Telefons. */
+    if (r.spec !== null) {
+      const lay = layoutWarnings(layoutDrawing(r.spec.drawing, { devices: [], maxBoxes: 0 }), { slide: false });
+      for (const w of lay.slice(0, 4)) out.push(`${name}: ${w}`);
+      if (lay.length > 4) out.push(t('pageMotion.layout.more', { name, count: lay.length - 4 }));
+    }
   }
   return out;
 }

@@ -26,5 +26,9 @@
   "entriesNote": "Sprawdzone z pytaniami, które wymienia sama lista (aplikacja bierze pytania wybranego formularza).",
   "personsNote": "Sprawdzone bez osób konta: aplikacja dopasowuje osoby po ich „id”.",
   "rolesNote": "Sprawdzone dla konta z jedną osobą (ty, „@ja”), która prowadzi: pozostałe role konta nie są tu znane — podgląd w aplikacji sprawdza względem nich.",
-  "removal": "{title} — {what}"
+  "removal": "{title} — {what}",
+  "combinedEmpty": "Sekcja wiedzy została zaplanowana wobec PUSTEJ bazy wiedzy (rodzaje i wpisy, które już ma, są tu nieznane) — podaj collection = bazę wiedzy dzieła, by sprawdzić dokładnie.",
+  "combinedBase": "Sekcja wiedzy została zaplanowana wobec bazy wiedzy „{base}” tak, jak pokazuje ją jej odpis dla AI.",
+  "workTemplateRead": "Szablon dzieła „{name}”: poziomy {levels}, rodzaje fragmentów {kinds}, reguły {rules}, szablony jednostek {units}, rodzaje wiedzy {knowledge}.",
+  "workTemplateNote": "Odczytany i sprawdzony jak w aplikacji (nowe dzieło z szablonu albo Skryptorium → Szablony → własny szablon); sprawdzenie niczego nie tworzy."
 }

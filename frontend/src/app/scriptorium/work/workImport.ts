@@ -3,15 +3,41 @@
  * was das Dokument löschen lässt ({"key": …, "remove": true}), und danach je Werk festhalten, was der Import geändert
  * hat (Art `importlog`): der Autor sieht nach dem Bestätigen, was die KI wirklich geschrieben hat — neu, geändert
  * (welche Felder), gelöscht. Dieselbe Funktion für den Reiter „Import / eksport" und den Import im Werk.
+ *
+ * 2026-12-06 (C49) — trägt der Plan einen Teil des Wissens (`combinedImport.ts`: der Abschnitt `knowledge`), wird er ZUERST
+ * gespeichert. Scheitert er, bleibt das Skryptorium ungespeichert (seine Marken zeigten auf Einträge, die es nicht gibt);
+ * scheitert danach das Skryptorium, sagt der Fehler, dass das Wissen schon gespeichert ist.
  */
 
 import { t } from '../../core/i18n';
+import { WorkspaceError } from '../../core/session';
 import { saveImport } from '../../library/importSave';
 import { kindOf } from '../../library/libraryKinds';
 import type { LibraryStore } from '../../library/libraryStore';
 import { importLogs, type ScriptoriumImportPlan } from '../scriptoriumJson';
+import { saveKnowledgePart, type CombinedPlan } from './combinedImport';
 
-export async function runScriptoriumImport(store: LibraryStore, planned: ScriptoriumImportPlan, stage: (what: string) => void): Promise<{ lines: string[]; warnings: string[] }> {
+export async function runScriptoriumImport(store: LibraryStore, planned: ScriptoriumImportPlan | CombinedPlan, stage: (what: string) => void): Promise<{ lines: string[]; warnings: string[] }> {
+  const knowledge = 'knowledge' in planned ? planned.knowledge : undefined;
+  if (knowledge === undefined) return saveScriptorium(store, planned, stage);
+  let first: { lines: string[]; warnings: string[] };
+  try {
+    first = await saveKnowledgePart(knowledge, stage);
+  } catch (e) {
+    throw new WorkspaceError(t('workImport.nothingSaved', { reason: e instanceof Error ? e.message : String(e) }));
+  }
+  try {
+    const second = await saveScriptorium(store, { ...planned, lines: [...(planned as CombinedPlan).scriptoriumLines ?? []] }, stage);
+    return {
+      lines: [t('workImport.knowledgeSaved', { base: knowledge.name }), ...first.lines, t('workImport.scriptoriumSaved'), ...second.lines],
+      warnings: [...first.warnings.map((w) => t('workImport.inKnowledge', { text: w })), ...second.warnings]
+    };
+  } catch (e) {
+    throw new WorkspaceError(t('workImport.partial', { base: knowledge.name, reason: e instanceof Error ? e.message : String(e) }));
+  }
+}
+
+async function saveScriptorium(store: LibraryStore, planned: ScriptoriumImportPlan, stage: (what: string) => void): Promise<{ lines: string[]; warnings: string[] }> {
   const warnings = [...planned.warnings];
   const inputs = planned.drafts.map((draft) => ({ id: draft.id, kind: draft.kind, ...(draft.key === undefined ? {} : { key: draft.key }), data: draft.data }));
   const result = await saveImport(store, inputs, stage, (n, total) => t('scriptorium.view.json.saving', { n, total }), planned.remove);

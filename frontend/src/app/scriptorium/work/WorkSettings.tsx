@@ -15,8 +15,11 @@ import { CITATION_STYLES, itemsOf, LATEX_CLASSES, LATEX_LEVELS, ROLE_BRINGS, str
 import { storeOf } from '../../library/libraryStore';
 import { toast } from '../../ui/dialogs';
 import type { WorkCtx } from './WorkView';
+import { viewPath } from '../../routes';
 import { MigratePanel } from './MigratePanel';
-import { ShapePick } from './ShapePick';
+import { PassageKindsPanel } from './PassageKindsPanel';
+import { TemplatePick } from './ShapePick';
+import { templateOfWork } from './workTemplate';
 
 type Item = Record<string, unknown>;
 const keyOf = (v: string): string => v.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
@@ -158,16 +161,19 @@ export function WorkSettings({ ctx }: { ctx: WorkCtx }) {
         {!ro && <div className="wk-actions"><button type="button" className="wk-btn wk-btn-small wk-btn-line" onClick={() => set({ roles: [...roles, { value: '', label: '', brings: 'any' }] })}>{t('workUi.settings.addRole')}</button></div>}
       </section>
 
+      <PassageKindsPanel ctx={ctx} />
+
       <Knowledge ctx={ctx} />
 
-      {/* 2026-12-06 — eine Gestalt zum Anfangen, und ein Werk aus der Zeit der Behelfe auf den einen Weg bringen. */}
-      {!ro && (
+      {/* 2026-12-06 — eine Vorlage zum Anfangen (nur ein leeres Werk), und ein Werk aus der Zeit der Behelfe auf den einen Weg bringen. */}
+      {!ro && ctx.work.model.nodes.size === 0 && (
         <section className="wk-form">
           <h2 className="wk-h2">{t('workUi.shapes.title')}</h2>
           <p className="lib-meta">{t('workUi.shapes.lead')}</p>
-          <ShapePick ctx={ctx} />
+          <TemplatePick ctx={ctx} />
         </section>
       )}
+      {!ro && <SaveAsTemplate ctx={ctx} />}
       <MigratePanel ctx={ctx} />
     </div>
   );
@@ -244,6 +250,36 @@ function Knowledge({ ctx }: { ctx: WorkCtx }) {
           })}
         </ul>
       )}
+    </section>
+  );
+}
+
+/** 2026-12-06 — „Dieses Werk als Vorlage speichern": seine Gestalt ohne Inhalt, als eigener Eintrag `worktemplate`. */
+function SaveAsTemplate({ ctx }: { ctx: WorkCtx }) {
+  const t = useT();
+  const [name, setName] = useState(() => ctx.store.title(ctx.project));
+  const [busy, setBusy] = useState(false);
+  const [made, setMade] = useState<string | null>(null);
+  const save = () => void (async () => {
+    setBusy(true);
+    try {
+      const doc = templateOfWork(ctx.work.model, ctx.store, name.trim());
+      const entry = await ctx.store.save({ kind: 'worktemplate', data: { name: name.trim(), says: typeof doc.says === 'string' ? doc.says : '', doc: JSON.stringify(doc, null, 2) } });
+      setMade(entry.id);
+      toast(t('workOverview.saveTemplate.saved', { name: name.trim() }));
+    } catch (e) {
+      toast(e instanceof WorkspaceError ? e.message : t('workUi.tree.saveFailed'), { kind: 'error' });
+    } finally { setBusy(false); }
+  })();
+  return (
+    <section className="wk-form">
+      <h2 className="wk-h2">{t('workOverview.saveTemplate.title')}</h2>
+      <p className="lib-meta">{t('workOverview.saveTemplate.lead')}</p>
+      <label className="wk-field"><span>{t('workOverview.saveTemplate.name')}</span><input value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <div className="wk-actions">
+        <button type="button" className="wk-btn wk-btn-line" disabled={busy || name.trim() === ''} onClick={save}>{t('workOverview.saveTemplate.save')}</button>
+        {made !== null && <a className="wk-link-btn" href={viewPath('scriptorium', ctx.library.libraryId, made)}>{t('workOverview.saveTemplate.open')}</a>}
+      </div>
     </section>
   );
 }
