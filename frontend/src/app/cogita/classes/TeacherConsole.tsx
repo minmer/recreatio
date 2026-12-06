@@ -36,7 +36,7 @@ import type { Card } from '../cardBasics';
 import { loadSessions, type SessionRow } from '../live';
 import { useAsync, useCtx } from '../ui';
 import { classAim, classWorldEmpty, qrNextTab, type ClassOf } from './classModel';
-import { classJoinLink, classOpening, closeJoining, createClass, moveClassUnderBase, myClasses, renewJoinLink, type ClassStage } from './classes';
+import { classJoinLink, classOpening, closeJoining, createClass, deleteClass, moveClassUnderBase, myClasses, renewJoinLink, type ClassStage } from './classes';
 import { FollowBar } from '../follow/FollowBar';
 import { startFollow, stopFollow, useFollowLive } from '../follow/followHost';
 import { baseWorldViewOf, classOnly, setClassView } from './subWorld';
@@ -195,6 +195,11 @@ function ClassCard({ klass, open, onOpen, onShow, onChanged, slots, aim }: {
   const close = () => {
     void ask({ title: t('cogitaClass.card.closeAsk'), body: t('cogitaClass.card.closeSays'), confirm: t('cogitaClass.card.close'), danger: true }).then((yes) => { if (yes) act(() => closeJoining(klass)); });
   };
+  /* 2026-12-06 — die Klasse löschen (Zugang weg, nicht mehr in der Liste; die Antworten bleiben gespeichert). */
+  const remove = () => {
+    void ask({ title: t('cogitaClass.card.deleteAsk', { name: klass.name }), body: t('cogitaClass.card.deleteSays', { count: count ?? 0 }), confirm: t('cogitaClass.card.delete'), danger: true })
+      .then((yes) => { if (yes) act(() => deleteClass(klass, lib.areaId)); });
+  };
   const { live: followLive } = useFollowLive();
   const tabs = TABS.filter((x) => (x !== 'world' || slots.world !== undefined) && (x !== 'explore' || slots.explore !== undefined));
   /*
@@ -224,7 +229,8 @@ function ClassCard({ klass, open, onOpen, onShow, onChanged, slots, aim }: {
           { label: t('cogitaClass.card.renew'), icon: 'refresh', onSelect: renew },
           klass.joinInvitationId !== null && { label: t('cogitaClass.card.close'), icon: 'lock', onSelect: close },
           { label: t('cogitaClass.card.asStudent'), icon: 'eye', onSelect: () => { window.location.hash = `/${classAim(klass.areaId, lib.libraryId)}`; } },
-          { label: t('cogitaClass.card.area'), icon: 'area', onSelect: () => { window.location.hash = viewPath('areas', klass.areaId).slice(1); } }
+          { label: t('cogitaClass.card.area'), icon: 'area', onSelect: () => { window.location.hash = viewPath('areas', klass.areaId).slice(1); } },
+          { label: t('cogitaClass.card.delete'), icon: 'trash', onSelect: remove, danger: true }
         ]} />
       </div>
       {controller === 'none' && (

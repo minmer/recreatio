@@ -15,9 +15,9 @@
  */
 
 import { setParent } from '../../communities/communityStore';
-import { createArea, loadAreas, type AreaRow } from '../../areas/area';
+import { createArea, dropFromArea, loadAreas, type AreaRow } from '../../areas/area';
 import { baseKey } from '../../areas/courseBases';
-import { loadImportKeys, saveImportKeys, saveProfile, type ImportKey } from '../../areas/profile';
+import { loadImportKeys, saveImportKeys, saveProfile, setArchived, type ImportKey } from '../../areas/profile';
 import { areaKeys, setMemberName } from '../../chat/chat';
 import { t } from '../../core/i18n';
 import type { Me } from '../../core/me';
@@ -217,6 +217,27 @@ export async function renewJoinLink(me: Me, klass: ClassOf): Promise<string> {
 }
 
 /** Beitreten schliessen — der Code gilt nicht mehr; wer drin ist, bleibt. */
+/**
+ * 2026-12-06 (Eigentümer: „die Möglichkeit zu löschen") — EINE KLASSE LÖSCHEN, mit dem, was es gibt (ein Bereich wird im Dienst nie
+ * gelöscht): der Link zum Beitreten hört auf, die Rolle der Uczniowie verlässt die Klasse und den Bereich der Baza (die Schüler verlieren
+ * den Zugang, den die Klasse gab), die Klasse merkt sich die Baza nicht mehr (sie steht in keiner Liste von Klassen) und der Bereich wird
+ * archiviert. Die Antworten der Schüler bleiben im Bereich gespeichert (nichts wird vernichtet), gezeigt werden sie nicht mehr.
+ */
+export async function deleteClass(klass: ClassOf, baseAreaId: string | null): Promise<void> {
+  if (klass.joinInvitationId !== null) await revokeLink(klass.joinInvitationId, false).catch(() => undefined);
+  if (klass.studentsRoleId !== null) {
+    await dropFromArea(klass.areaId, klass.studentsRoleId).catch(() => undefined);
+    if (baseAreaId !== null && baseAreaId.toLowerCase() !== klass.areaId.toLowerCase()) await dropFromArea(baseAreaId, klass.studentsRoleId).catch(() => undefined);
+  }
+  await saveImportKeys(klass.areaId, [
+    { kind: 'link', key: CLASS_JOIN, remove: true },
+    ...klass.bases.map((b) => ({ kind: 'library' as const, key: baseKey(b.libraryId), remove: true }))
+  ]);
+  await setArchived(klass.areaId, true).catch(() => undefined);
+  classSeen.delete(klass.areaId);
+  forgetClasses();
+}
+
 export async function closeJoining(klass: ClassOf): Promise<void> {
   if (klass.joinInvitationId === null) return;
   await revokeLink(klass.joinInvitationId, false);

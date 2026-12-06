@@ -112,7 +112,10 @@
     "open": "Open joining again",
     "progress": "Students' progress",
     "notYours": "This code was made by someone else — only they can show it. A new code works for you too.",
-    "lessonHint": "A lesson: plan it here („Plan a lesson\": start, target, parts) or start it on the map — switch to “I'm leading” and choose “Lead here” on a tower."
+    "lessonHint": "A lesson: plan it here („Plan a lesson\": start, target, parts) or start it on the map — switch to “I'm leading” and choose “Lead here” on a tower.",
+    "delete": "Delete class",
+    "deleteAsk": "Delete the class “{name}”?",
+    "deleteSays": "The join code stops working, the students ({count}) lose access to the class and to what it opened, and the class disappears from this list. Their answers stay stored but are no longer shown here. This cannot be undone from here."
   },
   "qr": {
     "label": "QR code of the class {name}",

@@ -114,7 +114,10 @@
     "open": "Otwórz znowu dołączanie",
     "progress": "Postępy uczniów",
     "notYours": "Ten kod utworzył ktoś inny — tylko ta osoba może go pokazać. Nowy kod zadziała też dla Ciebie.",
-    "lessonHint": "Lekcja: zaplanuj ją tutaj („Zaplanuj lekcję”: początek, cel, części) albo zacznij na mapie — przełącz na „Prowadzę” i wybierz „Prowadź tutaj” przy wieży."
+    "lessonHint": "Lekcja: zaplanuj ją tutaj („Zaplanuj lekcję”: początek, cel, części) albo zacznij na mapie — przełącz na „Prowadzę” i wybierz „Prowadź tutaj” przy wieży.",
+    "delete": "Usuń klasę",
+    "deleteAsk": "Usunąć klasę „{name}”?",
+    "deleteSays": "Kod dołączania przestaje działać, uczniowie ({count}) tracą dostęp do klasy i do tego, co otwierała, a klasa znika z tej listy. Ich odpowiedzi zostają zapisane, ale nie są tu już pokazywane. Tego nie da się tu cofnąć."
   },
   "qr": {
     "label": "Kod QR klasy {name}",

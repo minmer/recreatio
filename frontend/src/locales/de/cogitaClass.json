@@ -112,7 +112,10 @@
     "open": "Beitreten wieder öffnen",
     "progress": "Fortschritt der Schüler",
     "notYours": "Diesen Code hat jemand anderes gemacht — nur diese Person kann ihn zeigen. Ein neuer Code geht auch für dich.",
-    "lessonHint": "Eine Stunde: hier planen („Stunde planen“: Anfang, Ziel, Teile) oder auf der Karte beginnen — auf „Ich leite“ umschalten und an einem Turm „Hier leiten“ wählen."
+    "lessonHint": "Eine Stunde: hier planen („Stunde planen“: Anfang, Ziel, Teile) oder auf der Karte beginnen — auf „Ich leite“ umschalten und an einem Turm „Hier leiten“ wählen.",
+    "delete": "Klasse löschen",
+    "deleteAsk": "Die Klasse „{name}“ löschen?",
+    "deleteSays": "Der Code zum Beitreten gilt nicht mehr, die Schüler ({count}) verlieren den Zugang zur Klasse und zu dem, was sie öffnete, und die Klasse verschwindet aus dieser Liste. Ihre Antworten bleiben gespeichert, werden hier aber nicht mehr gezeigt. Das lässt sich hier nicht rückgängig machen."
   },
   "qr": {
     "label": "QR-Code der Klasse {name}",
