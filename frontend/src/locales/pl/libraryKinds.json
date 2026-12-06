@@ -720,6 +720,10 @@
       "acceptedSig": {
         "label": "Kształt przy akceptacji",
         "says": "Ustawia aplikacja przy akceptacji"
+      },
+      "wordForms": {
+        "label": "Decyzje o słowach",
+        "says": "Słowa tekstu, które autor połączył z pojęciem albo odrzucił — aplikacja tylko proponuje, decyduje autor"
       }
     }
   },
@@ -1304,6 +1308,20 @@
         "label": "Zmiany",
         "says": "Każda { \"id\", \"kind\", \"title\", \"change\", \"fields\" }"
       }
+    }
+  },
+  "wordFormItem": {
+    "word": {
+      "label": "Słowo",
+      "says": "Słowo tak, jak stoi w tekście"
+    },
+    "entry": {
+      "label": "Wpis",
+      "says": "Pojęcie, z którym zostało porównane"
+    },
+    "join": {
+      "label": "Połączone",
+      "says": "\"yes\": forma wpisu, liczy się; \"no\": inne słowo, więcej nie pytamy"
     }
   }
 }

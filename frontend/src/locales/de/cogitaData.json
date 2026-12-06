@@ -226,7 +226,8 @@
       "evidence": "Gruppe „{group}“: \"evidence\": false steht nur an einigen Fragen — für Mitgewusstes gilt es für die ganze Gruppe (kein Zeugnis); an allen oder an keiner setzen.",
       "alwaysAsk": "Gruppe „{group}“: \"alwaysAsk\": true steht nur an einigen Fragen — es gilt für die ganze Gruppe (nie als mitgewusst übersprungen); an allen oder an keiner setzen.",
       "more": "… und {count} weitere dieser Art."
-    }
+    },
+    "questionMap": "Frage „{name}“: Karte — {warning}"
   },
   "progress": {
     "tallyOne": "Antwort {n}: {text}",
@@ -418,6 +419,7 @@
       "require": "Bedingungen der Ziehung",
       "core": "Kernfrage",
       "group": "Gruppe von Fassungen",
+      "map": "Karte",
       "about": "Worum es geht",
       "needs": "Zuerst wissen",
       "form": "Fragetyp",
@@ -476,6 +478,7 @@
       "require": "Bedingungen, die die Ziehung erfüllen muss, z. B. \"a > 2*n\" — es wird neu gezogen (bis zu 60-mal); geht es nicht, entsteht die Karte nicht",
       "core": "Kernfrage der Themen unter „Worum es geht“: „Prüfe, was du weißt“ fragt sie einmal ab, und ihre Kenntnis sagt, ob das Thema eine „Lücke“ ist (Bedingung mit rel \"core\")",
       "group": "Fragen mit demselben Gruppennamen prüfen dasselbe, nur anders gefragt: sie teilen eine Kenntnis (die letzte Antwort auf irgendeine entscheidet), zählen als EINE Karte in Wiederholungen, fälligen Zahlen und bei der Eroberung eines Turms, und der Lernende bekommt die am wenigsten gekonnte Fassung. Leer: keine Gruppe.",
+      "map": "Eine Karte zur Frage (OpenStreetMap, ohne Namen, wenn du keine hinzufügst): bei „Auf der Karte zeigen“ die Karte, auf der geantwortet wird, bei jeder anderen Form unter der Frage („Was ist das für ein Ort?“). Dieselben Zeilen wie ein ```map-Block: view (Blick am Anfang), area (wie weit man schieben darf), zoom, layers, pin / dot / circle / region / line.",
       "about": "Einträge, die diese Frage prüft: ihr Ergebnis zählt zu deren Kenntnis, und die Frage selbst wartet, bis du beherrschst, was vor ihnen zu wissen ist",
       "needs": "Einträge oder Fragen, die beherrscht sein müssen, bevor diese Frage kommt (z. B. „Was ist ein Atom?“ vor „Was ist ein Orbital?“)",
       "form": "Wie gefragt und geantwortet wird — davon hängt ab, welche Felder unten ausgefüllt werden: {list}",

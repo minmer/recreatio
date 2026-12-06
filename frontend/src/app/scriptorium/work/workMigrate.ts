@@ -15,7 +15,7 @@
 import { ids, itemsOf, str, wordCount, type EntryData, type LibEntry } from '../../library/libraryKinds';
 import type { SaveInput } from '../../library/libraryStore';
 import { formsOf, type WorkKnowledge } from './workKnowledge';
-import { inflectedPattern, type InflectLang } from './workInflect';
+import { inflectedPattern, wordKey, type InflectLang } from './workInflect';
 import { suggestCheck, rulesOf } from './workRules';
 import { allNodes, roleOf, subtree, type MarkRole, type WorkLook, type WorkModel, type WorkNode } from './workModel';
 
@@ -26,6 +26,11 @@ export interface MigrationPlan {
   readonly duplicates: readonly { readonly text: string; readonly textTitle: string; readonly node: string; readonly parts: number }[];
   /** Marken aus Listen von Wörtern (Felder eines Rodzaj tekstu, Zeilen der Notizen), aufgelöst auf Einträge des Wissens. */
   readonly marks: readonly { readonly node: string; readonly entity: string; readonly label: string; readonly role: MarkRole; readonly from: string }[];
+  /**
+   * 2026-12-06 — Wörter, die einem Eintrag nur ÄHNLICH sind (gebeugt erkannt): Vorschläge. Eine Marke werden sie nur mit
+   * dem Häkchen des Autors (`joins`, Schlüssel `joinKey`); dann merkt sich das Werk das Wort (`wordForms`).
+   */
+  readonly similar: readonly { readonly node: string; readonly word: string; readonly entity: string; readonly label: string; readonly role: MarkRole; readonly from: string }[];
   /** Wörter, die sich keinem Eintrag zuordnen lassen — sie bleiben, wo sie stehen. */
   readonly unresolved: readonly { readonly node: string; readonly word: string; readonly role: MarkRole }[];
   /** Knoten mit einer Sammelrolle, und die Funktion, die sie bekommen. */
@@ -38,6 +43,10 @@ export interface MigrationPlan {
   readonly rules: readonly { readonly rule: string; readonly text: string; readonly check: string; readonly param: string }[];
   /** Was beim Bestätigen gespeichert wird. */
   readonly saves: readonly SaveInput[];
+  /** 2026-12-06 — die doppelten Texte, die mit der Migration gelöscht werden (nichts anderes zeigt auf sie). */
+  readonly remove: readonly string[];
+  /** Doppelte Texte, auf die noch etwas zeigt (ein Wygłoszenie, eine Seite …) — sie bleiben. */
+  readonly keptDuplicates: readonly string[];
 }
 
 const norm = (s: string): string => s.toLowerCase().normalize('NFKC').replace(/[\s·.:;,–—_-]+/gu, ' ').trim();
@@ -81,22 +90,34 @@ const NOTE_FIELDS: readonly { readonly field: string; readonly re: RegExp }[] = 
 const EMPTY = /^[\s—–-]*$/u;
 const splitWords = (value: string): string[] => value.split(/[,;]/u).map((w) => w.trim()).filter((w) => w !== '' && !EMPTY.test(w));
 
-/** Ein Wort als Eintrag des Wissens: das Etikett, eine Form, oder gebeugt — eindeutig, sonst keiner. */
-function resolver(knowledge: WorkKnowledge, lang: InflectLang): (word: string) => { id: string; label: string } | null {
+/**
+ * Ein Wort als Eintrag des Wissens: das Etikett, eine Form oder ein vom Autor bestätigtes Wort (`exact`) — oder nur
+ * ähnlich (gebeugt erkannt, `exact: false`): das ist ein Vorschlag, den der Autor bestätigen muss (2026-12-06).
+ */
+function resolver(knowledge: WorkKnowledge, lang: InflectLang, model: WorkModel): (word: string) => { id: string; label: string; exact: boolean } | null {
   const exact = new Map<string, { id: string; label: string }[]>();
   const all = knowledge.all().filter((e) => e.phaseOf === undefined);
-  for (const e of all) for (const f of formsOf(e)) exact.set(norm(f), [...(exact.get(norm(f)) ?? []), { id: e.id, label: e.label }]);
+  const add = (form: string, e: { id: string; label: string }) => {
+    const list = exact.get(norm(form)) ?? [];
+    if (!list.some((x) => x.id === e.id)) exact.set(norm(form), [...list, { id: e.id, label: e.label }]);
+  };
+  for (const e of all) for (const f of formsOf(e)) add(f, e);
+  for (const w of model.wordForms) { const e = knowledge.get(w.entry); if (w.join && e !== undefined) add(w.word, e); }
+  const refused = new Set(model.wordForms.filter((w) => !w.join).map((w) => `${norm(w.word)}\u0000${w.entry}`));
   const patterns = all.map((e) => ({ e, re: inflectedPattern(formsOf(e), lang) })).filter((p) => p.re !== null);
   return (word) => {
     const hit = exact.get(norm(word));
-    if (hit !== undefined && hit.length === 1) return hit[0];
-    const found = patterns.filter((p) => p.re!.test(word) && word.trim().split(/\s+/u).length <= p.e.label.split(/\s+/u).length + 1);
-    return found.length === 1 ? { id: found[0].e.id, label: found[0].e.label } : null;
+    if (hit !== undefined && hit.length === 1) return { ...hit[0], exact: true };
+    const found = patterns.filter((p) => p.re!.test(word) && word.trim().split(/\s+/u).length <= p.e.label.split(/\s+/u).length + 1 && !refused.has(`${norm(word)}\u0000${p.e.id}`));
+    return found.length === 1 ? { id: found[0].e.id, label: found[0].e.label, exact: false } : null;
   };
 }
 
+/** Der Schlüssel einer Zuordnung Wort → Eintrag (für die Häkchen im Probelauf). */
+export const joinKey = (word: string, entity: string): string => `${wordKey(word)}\u0000${entity}`;
+
 /** DER PROBELAUF: was die Migration eines Werks täte. */
-export function planMigration(model: WorkModel, look: WorkLook, knowledge: WorkKnowledge, lang: InflectLang): MigrationPlan {
+export function planMigration(model: WorkModel, look: WorkLook, knowledge: WorkKnowledge, lang: InflectLang, joins: ReadonlySet<string> = new Set()): MigrationPlan {
   const project = model.project;
   const nodes = allNodes(model).filter((n) => !n.virtual);
   const entryOf = (id: string) => look.get(id);
@@ -144,7 +165,9 @@ export function planMigration(model: WorkModel, look: WorkLook, knowledge: WorkK
   }
 
   /* 3. Begriffe aus Listen von Wörtern — Felder eines Rodzaj tekstu und beschriftete Zeilen der Notizen. */
-  const resolve = resolver(knowledge, lang);
+  const resolve = resolver(knowledge, lang, model);
+  const similar: { node: string; word: string; entity: string; label: string; role: MarkRole; from: string }[] = [];
+  const joined = new Map<string, { word: string; entry: string }>();
   const marks: { node: string; entity: string; label: string; role: MarkRole; from: string }[] = [];
   const unresolved: { node: string; word: string; role: MarkRole }[] = [];
   const addWords = (n: WorkNode, role: MarkRole, words: readonly string[], from: string) => {
@@ -154,6 +177,12 @@ export function planMigration(model: WorkModel, look: WorkLook, knowledge: WorkK
     for (const w of words) {
       const hit = resolve(w);
       if (hit === null) { unresolved.push({ node: n.id, word: w, role }); continue; }
+      /* Nur ähnlich: ein Vorschlag — eine Marke erst, wenn der Autor das Häkchen setzt (dann merkt sich das Werk das Wort). */
+      if (!hit.exact) {
+        similar.push({ node: n.id, word: w, entity: hit.id, label: hit.label, role, from });
+        if (!joins.has(joinKey(w, hit.id))) continue;
+        joined.set(joinKey(w, hit.id), { word: wordKey(w), entry: hit.id });
+      }
       if (next.some((m) => m.entry === hit.id && m.role === role)) continue;
       next.push({ entry: hit.id, role });
       marks.push({ node: n.id, entity: hit.id, label: hit.label, role, from });
@@ -267,11 +296,29 @@ export function planMigration(model: WorkModel, look: WorkLook, knowledge: WorkK
     if (e === undefined || JSON.stringify(e.data) === JSON.stringify(data)) continue;
     saves.push({ id, kind: 'node', ...(e.key === undefined ? {} : { key: e.key }), data });
   }
+  if (joined.size > 0) {
+    const forms = [...itemsOf(project.data, 'wordForms'), ...[...joined.values()].map((j) => ({ word: j.word, entry: j.entry, join: 'yes' }))];
+    saves.push({ id: project.id, kind: 'project', ...(project.key === undefined ? {} : { key: project.key }), data: { ...project.data, wordForms: forms } });
+  }
   for (const r of rules) {
     const e = entryOf(r.rule);
     if (e !== undefined) saves.push({ id: e.id, kind: 'rule', ...(e.key === undefined ? {} : { key: e.key }), data: { ...e.data, check: r.check, ...(r.param === '' ? {} : { param: r.param }) } });
   }
-  return { attach, duplicates, marks, unresolved, roles, filler, notes, rules, saves };
+  /*
+   * Doppelte Texte werden mit der Migration gelöscht (Entscheidung des Besitzers, 2026-12-06) — nur, wenn nach der
+   * Migration nichts mehr auf sie zeigt; sonst bleiben sie und der Bericht nennt sie.
+   */
+  const remove: string[] = [];
+  const keptDuplicates: string[] = [];
+  for (const d of duplicates) {
+    const pointing = look.all().some((e) => {
+      if (e.id === d.text || e.kind === 'importlog') return false;
+      const data = patch.get(e.id) ?? e.data;
+      return JSON.stringify(data).includes(d.text);
+    });
+    (pointing ? keptDuplicates : remove).push(d.text);
+  }
+  return { attach, duplicates, marks, similar, unresolved, roles, filler, notes, rules, saves, remove, keptDuplicates };
 }
 
 /** Wie viele Wörter Prosa ein Werk mit der Migration hätte (für den Bericht: „vorher 0, danach 48 000"). */

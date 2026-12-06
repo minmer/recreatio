@@ -244,7 +244,8 @@
       "evidence": "Grupa „{group}”: \"evidence\": false stoi tylko przy niektórych pytaniach — dla wiedzy wynikającej dotyczy całej grupy (bez świadectwa); ustaw przy wszystkich albo przy żadnym.",
       "alwaysAsk": "Grupa „{group}”: \"alwaysAsk\": true stoi tylko przy niektórych pytaniach — dotyczy całej grupy (nigdy nie pomijana jako wynikająca); ustaw przy wszystkich albo przy żadnym.",
       "more": "… i jeszcze {count} takich."
-    }
+    },
+    "questionMap": "Pytanie „{name}”: mapa — {warning}"
   },
   "progress": {
     "tallyOne": "Odpowiedź {n}: {text}",
@@ -446,6 +447,7 @@
       "require": "Warunki losowania",
       "core": "Pytanie kluczowe",
       "group": "Grupa wariantów",
+      "map": "Mapa",
       "about": "O czym",
       "needs": "Najpierw trzeba znać",
       "form": "Rodzaj pytania",
@@ -504,6 +506,7 @@
       "require": "Warunki, które losowanie musi spełnić, np. \"a > 2*n\" — losuje się od nowa (do 60 razy); gdy się nie da, karta nie powstaje",
       "core": "Kluczowe dla tematów z „O czym”: „Sprawdź, co wiesz” pyta o nie raz, a ich znajomość mówi, czy temat to „luka” (warunek z rel \"core\")",
       "group": "Pytania z tą samą nazwą grupy sprawdzają to samo, tylko inaczej zapytane: mają wspólną znajomość (decyduje ostatnia odpowiedź na którekolwiek), liczą się jako JEDNA karta w powtórkach, liczbach do powtórki i przy zdobywaniu wieży, a uczący się dostaje wariant znany najsłabiej. Puste: bez grupy.",
+      "map": "Mapa do pytania (OpenStreetMap, bez nazw, jeśli ich nie dodasz): przy „Pokaż na mapie” mapa, na której się odpowiada, przy każdej innej formie pokazana pod pytaniem („Co to za miejsce?”). Te same wiersze co blok ```map: view (widok na początku), area (dokąd można przesunąć), zoom, layers, pin / dot / circle / region / line.",
       "about": "Wpisy, które to pytanie sprawdza: jego wynik liczy się do ich znajomości, a samo pytanie czeka, aż opanujesz to, co trzeba znać przed nimi",
       "needs": "Wpisy albo pytania, które trzeba opanować, zanim padnie to pytanie (np. „Czym jest atom?” przed „Czym jest orbital?”)",
       "form": "Jak się pyta i odpowiada — od tego zależy, które pola niżej się wypełnia: {list}",

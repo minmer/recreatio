@@ -24,6 +24,7 @@ import {
   type EntryData, type LibEntry, type OutlineItem
 } from '../../library/libraryKinds';
 import type { SaveInput } from '../../library/libraryStore';
+import { wordKey } from './workInflect';
 
 /* -- Das Modell ------------------------------------------------------------------------------------ */
 
@@ -112,6 +113,16 @@ export interface WorkModel {
   readonly bases: readonly string[];
   /** Noch aus der alten Gliederung (`outline`) gedacht. */
   readonly fromOutline: boolean;
+  /** 2026-12-06 — Wörter, die der Autor einem Eintrag zugeordnet (join) oder abgelehnt hat — die Beugung schlägt nur vor. */
+  readonly wordForms: readonly WordForm[];
+}
+
+export interface WordForm { readonly word: string; readonly entry: string; readonly join: boolean }
+
+/** Die Entscheidungen des Autors über Wörter (`wordForms` am Projekt). */
+export function readWordForms(data: EntryData): WordForm[] {
+  return itemsOf(data, 'wordForms').map((w) => ({ word: wordKey(str(w, 'word')), entry: str(w, 'entry').trim().replace(/^@/u, ''), join: str(w, 'join') !== 'no' }))
+    .filter((w) => w.word !== '' && w.entry !== '');
 }
 
 /** Was das Modell zum Lesen braucht: die Einträge (Knoten, Texte) und einen Eintrag bei der Kennung. */
@@ -322,7 +333,7 @@ export function readWork(project: LibEntry, look: WorkLook): WorkModel {
   const lang = str(d, 'lang');
   return {
     project, nodes, roots, dimensions, paths: readPaths(d, dimensions), roles: readRoles(d), levels: readLevels(d),
-    lang: lang === 'pl' || lang === 'de' || lang === 'en' ? lang : '', bases: [...new Set(bases)], fromOutline
+    lang: lang === 'pl' || lang === 'de' || lang === 'en' ? lang : '', bases: [...new Set(bases)], fromOutline, wordForms: readWordForms(d)
   };
 }
 

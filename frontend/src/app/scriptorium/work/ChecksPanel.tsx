@@ -11,6 +11,7 @@ import { cogitaPath } from '../../cogita/parts';
 import { viewPath } from '../../routes';
 import { countFindings, type Finding, type Weight } from './workChecks';
 import { PathPick, pathKeyOf, type WorkCtx } from './WorkView';
+import { SimilarWords } from './SimilarWords';
 
 const WEIGHTS: readonly Weight[] = ['must', 'should', 'info'];
 
@@ -42,6 +43,7 @@ export function ChecksPanel({ ctx }: { ctx: WorkCtx }) {
           ))}
         </ul>
       )}
+      <SimilarWords ctx={ctx} />
       {report.findings.length === 0 && <p className="wk-note">{t('workUi.checks.clean')}</p>}
       {WEIGHTS.map((w) => {
         const list = report.findings.filter((f) => f.weight === w);

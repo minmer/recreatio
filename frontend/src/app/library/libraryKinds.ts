@@ -851,6 +851,13 @@ const QUESTION_ITEM: readonly LibField[] = [
   { key: 'done', label: 'libraryKinds.questionItem.done.label', type: 'select', options: YES_NO, says: 'libraryKinds.questionItem.done.says' }
 ];
 
+/** 2026-12-06 — ein Wort des Textes, das der Autor einem Eintrag zugeordnet (join "yes") oder abgelehnt hat ("no"). */
+const WORDFORM_ITEM: readonly LibField[] = [
+  { key: 'word', label: 'libraryKinds.wordFormItem.word.label', type: 'line', says: 'libraryKinds.wordFormItem.word.says' },
+  { key: 'entry', label: 'libraryKinds.wordFormItem.entry.label', type: 'ref', says: 'libraryKinds.wordFormItem.entry.says' },
+  { key: 'join', label: 'libraryKinds.wordFormItem.join.label', type: 'select', options: YES_NO, says: 'libraryKinds.wordFormItem.join.says' }
+];
+
 /** 2026-12-06 — was ein Import an einem Werk geändert hat (`importlog`): je Eintrag neu, geändert, gelöscht, mit Feldern. */
 export const CHANGE_KINDS = [
   { value: 'new', label: 'libraryKinds.changeKinds.new' },
@@ -1090,7 +1097,8 @@ const PROJECT: LibKind = {
     { key: 'questions', label: 'libraryKinds.project.fields.questions.label', type: 'items', item: QUESTION_ITEM, says: 'libraryKinds.project.fields.questions.says' },
     { key: 'review', label: 'libraryKinds.project.fields.review.label', type: 'select', options: REVIEW_STATES, says: 'libraryKinds.project.fields.review.says' },
     { key: 'thread', label: 'libraryKinds.project.fields.thread.label', type: 'items', item: NOTE_ITEM, says: 'libraryKinds.project.fields.thread.says' },
-    { key: 'acceptedSig', label: 'libraryKinds.project.fields.acceptedSig.label', type: 'line', says: 'libraryKinds.project.fields.acceptedSig.says' }
+    { key: 'acceptedSig', label: 'libraryKinds.project.fields.acceptedSig.label', type: 'line', says: 'libraryKinds.project.fields.acceptedSig.says' },
+    { key: 'wordForms', label: 'libraryKinds.project.fields.wordForms.label', type: 'items', item: WORDFORM_ITEM, says: 'libraryKinds.project.fields.wordForms.says' }
   ],
   title: (data) => str(data, 'title').trim() || t('libraryKinds.project.label'),
   sort: (entry) => str(entry.data, 'title').toLowerCase(),

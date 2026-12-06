@@ -19,7 +19,8 @@
     "plot": "Function graph",
     "diagram": "Diagram",
     "tree": "Tree",
-    "timeline": "Timeline"
+    "timeline": "Timeline",
+    "map": "Map"
   },
   "warn": {
     "chartType": "Unknown chart type “{type}” — drawn as columns (bar, hbar, line, stacked, share, scatter).",
@@ -41,7 +42,28 @@
     "tooManyItems": "Only the first {count} dates are shown.",
     "noItems": "Nothing to show: one date per line (1815: what happened).",
     "unknownKind": "Unknown graphic “{kind}”.",
-    "badExpr": "{f}: {error}"
+    "badExpr": "{f}: {error}",
+    "line": "line {n}",
+    "map": {
+      "coord": "{where}: {lat}, {lon} is not a place on Earth (latitude −90…90 first, then longitude −180…180).",
+      "box": "{where}: a frame is written “south, west .. north, east”, e.g. “49, 14 .. 55, 24.5”.",
+      "boxJson": "“{key}”: a frame is [[south, west], [north, east]].",
+      "layer": "{where}: unknown layer “{layer}” — known: {list}.",
+      "unknownLine": "{where}: “{text}” is not understood — a line is “key: value” (view, area, zoom, layers, style, pin, dot, circle, region, line, title, source).",
+      "comma": "{where}: a decimal comma? Coordinates use a dot: “53.49, 20.10”.",
+      "zoom": "{where}: zoom is a number (fixed) or “min..max”, between 0 (the world) and 20.",
+      "view": "{where}: the view is “latitude, longitude @ zoom” (e.g. “53.49, 20.10 @ 9”) or a frame “south, west .. north, east”.",
+      "viewJson": "“view” is {\"center\": [lat, lon], \"zoom\": z} or {\"bounds\": [[south, west], [north, east]]}.",
+      "shape": "{where}: a shape needs a place “latitude, longitude”.",
+      "radius": "{where}: a circle needs a radius after the place, e.g. “3 km” or “500 m”.",
+      "region": "{where}: a region needs at least three points “lat, lon; lat, lon; lat, lon”.",
+      "line": "{where}: a line needs at least two points “lat, lon; lat, lon”.",
+      "notObject": "“map” is a text (the same lines as a ```map block) or an object.",
+      "json": "map",
+      "unknownKey": "“map”: unknown key “{key}” — known: view, area, zoom, layers, style, shapes, title, source.",
+      "tooMany": "Only the first {max} shapes are drawn.",
+      "viewOutside": "The view starts outside the area that may be reached (“area”)."
+    }
   },
   "template": {
     "chartTitle": "Title of the chart",
@@ -66,7 +88,10 @@
     "colA": "Term",
     "colB": "Meaning",
     "cellA": "word",
-    "cellB": "what it means"
+    "cellB": "what it means",
+    "mapTitle": "Poland",
+    "mapPin": "Warsaw",
+    "mapLine": "Warsaw – Kraków"
   },
   "insert": {
     "button": "Insert graphic",
@@ -76,6 +101,18 @@
     "tree": "Tree (indented lines)",
     "timeline": "Timeline",
     "table": "Table",
-    "help": "A graphic is a block between ``` lines: ```chart, ```plot, ```diagram, ```tree, ```timeline. The preview below shows it as learners will see it."
+    "help": "A graphic is a block between ``` lines: ```chart, ```plot, ```diagram, ```tree, ```timeline, ```map. The preview below shows it as learners will see it.",
+    "map": "Map (OpenStreetMap)"
+  },
+  "map": {
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "credits": "Map credits",
+    "ctrlZoom": "Hold Ctrl and scroll to zoom the map",
+    "cmdZoom": "Hold ⌘ and scroll to zoom the map",
+    "twoFingers": "Use two fingers to move the map",
+    "label": "Map",
+    "noWebgl": "This device cannot draw the map (WebGL is missing or switched off).",
+    "noStyle": "The map could not be loaded — check the connection."
   }
 }

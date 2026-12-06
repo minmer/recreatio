@@ -3821,4 +3821,10 @@ fields showed bare numbers; nothing showed how topics connect; the panels under 
   remove, changes, importLogs), `library/importSave.ts` (remove), `workBrief.ts` (whole, stages, plan, undelivered).
 - MCP: `AiMcp.Level.cs` (`get_work_level`), slimmer `get_work_briefing`, instructions; Api.Tests WorkMcpChecks.
 - Guide `templates/cogita/dzielo-AI.md` rewritten around the per-level rhythm (sermon: short path, book: long path).
-- Checks: app-work-check (192: sermon, book, migrated work), app-library-check.
+- Accepted is protected from imports (scriptoriumJson.ts): no review/acceptedSig from an import, an accepted description
+  stays (only thread/text/status pass, warning), an accepted node is not deleted. Migration deletes duplicate chapter
+  texts in the same confirmed save when nothing else points to them (plan.remove / keptDuplicates).
+- Inflection only suggests: exact forms + confirmed words count; look-alikes are `analysis.similar` (SimilarWords.tsx in
+  the checks tab: join / another word / undo), stored as project `wordForms`; migration ticks (`joinKey`); imports
+  never set wordForms.
+- Checks: app-work-check (216: sermon, book, migrated work, protection, suggestions), app-library-check.

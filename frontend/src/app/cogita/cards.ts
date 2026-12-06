@@ -45,6 +45,7 @@ import { checkReading, readingExpected, readingSpecOf } from './reading/readingS
 import { drawInstance, drawsEntries, readParamsSpec, storedValues, withParams, type GenWorld } from './generator';
 import { isObject } from '../core/jsonKit';
 import { groupId, readGroup } from './variants';
+import { readMap } from '../ui/geo/mapSpec';
 
 /** Was als richtig gilt, ohne die Reihenfolge, in der es gezeigt wird — gemischte Wahlmöglichkeiten ändern nichts. */
 function expectedOf(answer: AnswerSpec): unknown {
@@ -655,6 +656,8 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
   const facts = partFacts(entity.id, d, answer, flatPrompt);
   const hints = hintsOf(d);
   const group = readGroup(d.group);
+  /* 2026-12-06 — die Karte der Frage (`ui/geo/mapSpec.ts`); was nicht stimmt, sagt die Vorschau des Imports. */
+  const map = readMap(d.map).spec ?? undefined;
   const explanation = str(d.explanation).trim();
   /* 2026-11-03 — die Werte, wie die Antwort sie mitnimmt: Zahlen, Texte, Einträge als `@kennung`, kurze Listen. */
   const params = drawn === null || spec === null ? undefined : readParams(storedValues(spec, drawn));
@@ -687,6 +690,7 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
     ...(d.alwaysAsk === true || d.alwaysAsk === 'true' ? { alwaysAsk: true as const } : {}),
     /* 2026-12-06 (Fassungen, `variants.ts`) — Fragen derselben Gruppe prüfen dasselbe. */
     ...(group === undefined ? {} : { group: groupId(group) }),
+    ...(map === undefined ? {} : { map }),
     ...(facts.length > 0 ? { facts } : {}),
     ...(hints.length > 0 ? { hints } : {}),
     ...(explanation === '' ? {} : { explanation }),

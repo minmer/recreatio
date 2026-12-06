@@ -19,7 +19,8 @@
     "plot": "Funktionsgraph",
     "diagram": "Schema",
     "tree": "Baum",
-    "timeline": "Zeitleiste"
+    "timeline": "Zeitleiste",
+    "map": "Karte"
   },
   "warn": {
     "chartType": "Unbekannte Diagrammart „{type}“ — als Säulen gezeichnet (bar, hbar, line, stacked, share, scatter).",
@@ -41,7 +42,28 @@
     "tooManyItems": "Nur die ersten {count} Daten werden gezeigt.",
     "noItems": "Nichts zu zeigen: ein Datum je Zeile (1815: was geschah).",
     "unknownKind": "Unbekannte Grafik „{kind}“.",
-    "badExpr": "{f}: {error}"
+    "badExpr": "{f}: {error}",
+    "line": "Zeile {n}",
+    "map": {
+      "coord": "{where}: {lat}, {lon} ist kein Ort auf der Erde (zuerst die Breite −90…90, dann die Länge −180…180).",
+      "box": "{where}: ein Rahmen wird „Süd, West .. Nord, Ost“ geschrieben, z. B. „49, 14 .. 55, 24.5“.",
+      "boxJson": "„{key}“: ein Rahmen ist [[Süd, West], [Nord, Ost]].",
+      "layer": "{where}: unbekannte Ebene „{layer}“ — bekannt: {list}.",
+      "unknownLine": "{where}: „{text}“ wird nicht verstanden — eine Zeile ist „Schlüssel: Wert“ (view, area, zoom, layers, style, pin, dot, circle, region, line, title, source).",
+      "comma": "{where}: ein Dezimalkomma? Koordinaten mit Punkt: „53.49, 20.10“.",
+      "zoom": "{where}: zoom ist eine Zahl (fest) oder „min..max“, zwischen 0 (die Welt) und 20.",
+      "view": "{where}: der Blick ist „Breite, Länge @ Zoom“ (z. B. „53.49, 20.10 @ 9“) oder ein Rahmen „Süd, West .. Nord, Ost“.",
+      "viewJson": "„view“ ist {\"center\": [lat, lon], \"zoom\": z} oder {\"bounds\": [[Süd, West], [Nord, Ost]]}.",
+      "shape": "{where}: eine Form braucht einen Ort „Breite, Länge“.",
+      "radius": "{where}: ein Kreis braucht nach dem Ort einen Halbmesser, z. B. „3 km“ oder „500 m“.",
+      "region": "{where}: eine Fläche braucht mindestens drei Punkte „lat, lon; lat, lon; lat, lon“.",
+      "line": "{where}: eine Linie braucht mindestens zwei Punkte „lat, lon; lat, lon“.",
+      "notObject": "„map“ ist ein Text (dieselben Zeilen wie ein ```map-Block) oder ein Objekt.",
+      "json": "map",
+      "unknownKey": "„map“: unbekannter Schlüssel „{key}“ — bekannt: view, area, zoom, layers, style, shapes, title, source.",
+      "tooMany": "Nur die ersten {max} Formen werden gezeichnet.",
+      "viewOutside": "Der Blick beginnt ausserhalb des erreichbaren Bereichs („area“)."
+    }
   },
   "template": {
     "chartTitle": "Titel des Diagramms",
@@ -66,7 +88,10 @@
     "colA": "Begriff",
     "colB": "Bedeutung",
     "cellA": "Wort",
-    "cellB": "was es bedeutet"
+    "cellB": "was es bedeutet",
+    "mapTitle": "Polen",
+    "mapPin": "Warschau",
+    "mapLine": "Warschau – Krakau"
   },
   "insert": {
     "button": "Grafik einfügen",
@@ -76,6 +101,18 @@
     "tree": "Baum (eingerückte Zeilen)",
     "timeline": "Zeitleiste",
     "table": "Tabelle",
-    "help": "Eine Grafik ist ein Block zwischen ```-Zeilen: ```chart, ```plot, ```diagram, ```tree, ```timeline. Die Vorschau darunter zeigt sie so, wie Lernende sie sehen."
+    "help": "Eine Grafik ist ein Block zwischen ```-Zeilen: ```chart, ```plot, ```diagram, ```tree, ```timeline, ```map. Die Vorschau darunter zeigt sie so, wie Lernende sie sehen.",
+    "map": "Karte (OpenStreetMap)"
+  },
+  "map": {
+    "zoomIn": "Vergrössern",
+    "zoomOut": "Verkleinern",
+    "credits": "Quellen der Karte",
+    "ctrlZoom": "Strg halten und scrollen, um die Karte zu zoomen",
+    "cmdZoom": "⌘ halten und scrollen, um die Karte zu zoomen",
+    "twoFingers": "Mit zwei Fingern die Karte bewegen",
+    "label": "Karte",
+    "noWebgl": "Dieses Gerät kann die Karte nicht zeichnen (WebGL fehlt oder ist ausgeschaltet).",
+    "noStyle": "Die Karte liess sich nicht laden — die Verbindung prüfen."
   }
 }

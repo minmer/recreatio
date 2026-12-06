@@ -192,7 +192,9 @@
       "unknownValue": "{where}: nieznana wartość „{value}”.",
       "removeUnknown": "Do usunięcia: „{token}” nie istnieje tutaj — pominięte.",
       "removeKind": "Do usunięcia: „{token}” — import usuwa tylko węzły struktury, reguły i szablony jednostek; pominięte.",
-      "removeHasChildren": "„{title}” nie zostanie usunięte: części pod nim zostają (usuń je w tym samym imporcie albo przenieś)."
+      "removeHasChildren": "„{title}” nie zostanie usunięte: części pod nim zostają (usuń je w tym samym imporcie albo przenieś).",
+      "accepted": "„{title}” jest zaakceptowane — import może tam tylko dopisać uwagi i tekst; bez zmian zostały: {fields}. Otwórz je ponownie w Skryptorium, jeśli ma się zmienić.",
+      "removeAccepted": "„{title}” jest zaakceptowane i nie zostanie usunięte. Najpierw otwórz je ponownie w Skryptorium, jeśli ma zniknąć."
     },
     "example": {
       "name": "Kazania maryjne",

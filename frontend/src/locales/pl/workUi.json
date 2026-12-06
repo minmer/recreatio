@@ -691,7 +691,7 @@
   },
   "migrate": {
     "title": "Doprowadź to dzieło do jednej drogi",
-    "lead": "Dla dzieł zbudowanych wcześniej: teksty przypięte do swoich części, jeden tekst w jednym miejscu, pojęcia z list słów jako oznaczenia, funkcje zamiast roli „na wszystko”, usunięte kopie, linie notatek w swoich polach, reguły, które da się sprawdzać. Najpierw próba — nic się nie zmienia, zanim nie zatwierdzisz.",
+    "lead": "Dla dzieł zbudowanych wcześniej: teksty przypięte do swoich części, jeden tekst w jednym miejscu (tekst rozdziału, którego części mają własne teksty, zostaje usunięty), pojęcia z list słów jako oznaczenia, funkcje zamiast roli „na wszystko”, usunięte kopie, linie notatek w swoich polach, reguły, które da się sprawdzać. Najpierw próba — nic się nie zmienia, zanim nie zatwierdzisz.",
     "dryRun": "Próba",
     "doneNote": "Zatwierdzono. Uruchom próbę jeszcze raz, żeby zobaczyć, co zostało.",
     "words": "Napisany tekst liczony przez dzieło: teraz {before} słów, po migracji {after} słów.",
@@ -704,10 +704,10 @@
         "other": "{count} tekstu przypięte do swoich części"
       },
       "duplicates": {
-        "one": "{count} tekst stoi podwójnie (jego części mają własne teksty) — zostaje nieprzypięty",
-        "few": "{count} teksty stoją podwójnie (ich części mają własne teksty) — zostają nieprzypięte",
-        "many": "{count} tekstów stoi podwójnie (ich części mają własne teksty) — zostają nieprzypięte",
-        "other": "{count} tekstu stoi podwójnie — zostają nieprzypięte"
+        "one": "{count} tekst stoi podwójnie (jego części mają własne teksty) — zostanie usunięty przy migracji",
+        "few": "{count} teksty stoją podwójnie (ich części mają własne teksty) — zostaną usunięte przy migracji",
+        "many": "{count} tekstów stoi podwójnie (ich części mają własne teksty) — zostaną usunięte przy migracji",
+        "other": "{count} tekstu stoi podwójnie — zostaną usunięte przy migracji"
       },
       "marks": {
         "one": "{count} oznaczenie pojęcia z list słów",
@@ -744,6 +744,12 @@
         "few": "{count} reguły będą sprawdzane same",
         "many": "{count} reguł będzie sprawdzanych samych",
         "other": "{count} reguły będą sprawdzane same"
+      },
+      "similar": {
+        "one": "{count} słowo tylko przypomina pojęcie — zaznacz, aby połączyć",
+        "few": "{count} słowa tylko przypominają pojęcie — zaznacz te do połączenia",
+        "many": "{count} słów tylko przypomina pojęcie — zaznacz te do połączenia",
+        "other": "{count} słowa tylko przypomina pojęcie — zaznacz te do połączenia"
       }
     },
     "attachLine": "„{text}” → {node}",
@@ -774,24 +780,48 @@
       "many": "Zatwierdź ({count} wpisów)",
       "other": "Zatwierdź ({count} wpisu)"
     },
-    "deleteAsk": {
-      "one": "Usunąć {count} podwójny tekst?",
-      "few": "Usunąć {count} podwójne teksty?",
-      "many": "Usunąć {count} podwójnych tekstów?",
-      "other": "Usunąć {count} podwójnego tekstu?"
-    },
     "deleted": {
       "one": "Usunięto {count} tekst.",
       "few": "Usunięto {count} teksty.",
       "many": "Usunięto {count} tekstów.",
       "other": "Usunięto {count} tekstu."
     },
-    "deleteButton": {
-      "one": "Usuń podwójny tekst",
-      "few": "Usuń {count} podwójne teksty",
-      "many": "Usuń {count} podwójnych tekstów",
-      "other": "Usuń {count} podwójnego tekstu"
+    "duplicateKeptLine": "„{text}” (jego części z tekstem: {count}) — zostaje: coś innego wciąż na niego wskazuje",
+    "deleteWith": {
+      "one": "Przy tym zostanie też usunięty {count} podwójny tekst — jego części zachowują własne teksty:",
+      "few": "Przy tym zostaną też usunięte {count} podwójne teksty — ich części zachowują własne teksty:",
+      "many": "Przy tym zostanie też usuniętych {count} podwójnych tekstów — ich części zachowują własne teksty:",
+      "other": "Przy tym zostanie też usunięte {count} podwójnego tekstu — części zachowują własne teksty:"
     },
-    "applyFirst": "Najpierw zatwierdź: podwójny tekst jest jeszcze przypięty do części."
+    "similarLead": "Nic nie łączy się samo. Zaznaczone słowo staje się oznaczeniem, a dzieło zapamiętuje to słowo dla swojego tekstu.",
+    "similarLine": "{node}: „{word}” → {entry}? ({role})"
+  },
+  "similar": {
+    "title": "Podobne słowa — Twoja decyzja",
+    "lead": "Te słowa wyglądają jak forma pojęcia, ale nie są jedną z jego form. Nie liczą się, dopóki nie zdecydujesz: połączyć je albo uznać za inne słowo.",
+    "ask": "Czy „{word}” to forma słowa „{entry}”?",
+    "where": {
+      "one": "Raz: {places}",
+      "few": "{count} razy: {places}",
+      "many": "{count} razy: {places}",
+      "other": "{count} razy: {places}"
+    },
+    "join": "Tak, połącz",
+    "other": "Nie, to inne słowo",
+    "more": {
+      "one": "Pokaż jeszcze {count}",
+      "few": "Pokaż jeszcze {count}",
+      "many": "Pokaż jeszcze {count}",
+      "other": "Pokaż jeszcze {count}"
+    },
+    "decided": {
+      "one": "{count} decyzja o słowach",
+      "few": "{count} decyzje o słowach",
+      "many": "{count} decyzji o słowach",
+      "other": "{count} decyzji o słowach"
+    },
+    "joinedLine": "„{word}” = {entry}",
+    "otherLine": "„{word}” ≠ {entry}",
+    "undo": "Cofnij"
   }
 }

@@ -1,0 +1,18 @@
+/* 2026-12-06 — die Karte aus OpenFreeMap (`VectorMap.tsx`): Höhe, Marken mit Beschriftung, Hinweise. */
+.vm-host { display: grid; gap: var(--wk-space-1); width: 100%; margin: var(--wk-space-2) 0; }
+.vm-canvas, .vm-wait { width: 100%; height: 18rem; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); overflow: hidden; background: var(--wk-sunk); }
+.vm-host.is-tall .vm-canvas, .vm-wait.is-tall { height: 24rem; }
+.vm-host.is-pick .vm-canvas { cursor: crosshair; }
+.vm-host.is-pick .vm-canvas .maplibregl-canvas { cursor: crosshair; }
+.vm-title { margin: 0; font-weight: 600; text-align: left; }
+.vm-source { margin: 0; font-size: var(--wk-text-xs); color: var(--wk-ink-2); text-align: left; }
+.vm-failed { margin: 0; padding: var(--wk-space-2); color: var(--wk-ink-2); }
+
+.vm-mark { position: relative; display: grid; place-items: center; pointer-events: none; }
+.vm-mark.is-dot { width: 0.8rem; height: 0.8rem; border: 2px solid var(--wk-surface); border-radius: var(--wk-radius-pill); background: var(--wk-accent); box-shadow: var(--wk-shadow-pop); }
+.vm-mark.is-pin { width: 1.4rem; height: 1.9rem; }
+.vm-mark.is-pin::before { content: ''; position: absolute; top: 0; left: 50%; width: 1.2rem; height: 1.2rem; border: 2px solid var(--wk-surface); border-radius: 50% 50% 50% 0; background: var(--wk-accent); transform: translateX(-50%) rotate(-45deg); box-shadow: var(--wk-shadow-pop); }
+.vm-mark.is-answer.is-pin::before { background: var(--wk-ink); }
+.vm-mark.is-solution.is-pin::before, .vm-mark.is-solution.is-dot { background: var(--wk-ok); }
+.vm-label { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 0.2rem; padding: 0.05rem 0.4rem; border-radius: var(--wk-radius-pill); background: var(--wk-surface); color: var(--wk-ink); font-size: var(--wk-text-sm); font-weight: 600; white-space: nowrap; box-shadow: var(--wk-shadow-pop); }
+.vm-mark.is-dot .vm-label { bottom: 120%; }

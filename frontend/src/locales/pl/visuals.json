@@ -21,7 +21,8 @@
     "plot": "Wykres funkcji",
     "diagram": "Schemat",
     "tree": "Drzewo",
-    "timeline": "Oś czasu"
+    "timeline": "Oś czasu",
+    "map": "Mapa"
   },
   "warn": {
     "chartType": "Nieznany rodzaj wykresu „{type}” — narysowany jako kolumny (bar, hbar, line, stacked, share, scatter).",
@@ -43,7 +44,28 @@
     "tooManyItems": "Pokazuję tylko pierwsze {count} dat.",
     "noItems": "Nic do pokazania: jedna data w wierszu (1815: co się stało).",
     "unknownKind": "Nieznana grafika „{kind}”.",
-    "badExpr": "{f}: {error}"
+    "badExpr": "{f}: {error}",
+    "line": "wiersz {n}",
+    "map": {
+      "coord": "{where}: {lat}, {lon} to nie miejsce na Ziemi (najpierw szerokość −90…90, potem długość −180…180).",
+      "box": "{where}: ramkę pisze się „południe, zachód .. północ, wschód”, np. „49, 14 .. 55, 24.5”.",
+      "boxJson": "„{key}”: ramka to [[południe, zachód], [północ, wschód]].",
+      "layer": "{where}: nieznana warstwa „{layer}” — znane: {list}.",
+      "unknownLine": "{where}: „{text}” nie jest zrozumiałe — wiersz to „klucz: wartość” (view, area, zoom, layers, style, pin, dot, circle, region, line, title, source).",
+      "comma": "{where}: przecinek dziesiętny? Współrzędne z kropką: „53.49, 20.10”.",
+      "zoom": "{where}: zoom to liczba (stały) albo „min..max”, od 0 (świat) do 20.",
+      "view": "{where}: widok to „szerokość, długość @ zoom” (np. „53.49, 20.10 @ 9”) albo ramka „południe, zachód .. północ, wschód”.",
+      "viewJson": "„view” to {\"center\": [lat, lon], \"zoom\": z} albo {\"bounds\": [[południe, zachód], [północ, wschód]]}.",
+      "shape": "{where}: kształt potrzebuje miejsca „szerokość, długość”.",
+      "radius": "{where}: koło potrzebuje promienia po miejscu, np. „3 km” albo „500 m”.",
+      "region": "{where}: obszar potrzebuje co najmniej trzech punktów „lat, lon; lat, lon; lat, lon”.",
+      "line": "{where}: linia potrzebuje co najmniej dwóch punktów „lat, lon; lat, lon”.",
+      "notObject": "„map” to tekst (te same wiersze co blok ```map) albo obiekt.",
+      "json": "map",
+      "unknownKey": "„map”: nieznany klucz „{key}” — znane: view, area, zoom, layers, style, shapes, title, source.",
+      "tooMany": "Rysowane jest tylko pierwszych {max} kształtów.",
+      "viewOutside": "Widok zaczyna się poza obszarem, do którego można dojść („area”)."
+    }
   },
   "template": {
     "chartTitle": "Tytuł wykresu",
@@ -68,7 +90,10 @@
     "colA": "Pojęcie",
     "colB": "Znaczenie",
     "cellA": "słowo",
-    "cellB": "co znaczy"
+    "cellB": "co znaczy",
+    "mapTitle": "Polska",
+    "mapPin": "Warszawa",
+    "mapLine": "Warszawa – Kraków"
   },
   "insert": {
     "button": "Wstaw grafikę",
@@ -78,6 +103,18 @@
     "tree": "Drzewo (wcięte wiersze)",
     "timeline": "Oś czasu",
     "table": "Tabela",
-    "help": "Grafika to blok między wierszami ```: ```chart, ```plot, ```diagram, ```tree, ```timeline. Podgląd poniżej pokazuje ją tak, jak zobaczą ją uczący się."
+    "help": "Grafika to blok między liniami ```: ```chart, ```plot, ```diagram, ```tree, ```timeline, ```map. Podgląd poniżej pokazuje ją tak, jak zobaczą ją uczący się.",
+    "map": "Mapa (OpenStreetMap)"
+  },
+  "map": {
+    "zoomIn": "Przybliż",
+    "zoomOut": "Oddal",
+    "credits": "Źródła mapy",
+    "ctrlZoom": "Przytrzymaj Ctrl i przewiń, aby przybliżyć mapę",
+    "cmdZoom": "Przytrzymaj ⌘ i przewiń, aby przybliżyć mapę",
+    "twoFingers": "Przesuwaj mapę dwoma palcami",
+    "label": "Mapa",
+    "noWebgl": "To urządzenie nie potrafi narysować mapy (brak WebGL albo jest wyłączony).",
+    "noStyle": "Nie udało się wczytać mapy — sprawdź połączenie."
   }
 }

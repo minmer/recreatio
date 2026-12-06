@@ -180,7 +180,9 @@
       "unknownValue": "{where}: unbekannter Wert „{value}“.",
       "removeUnknown": "Zu löschen: „{token}” gibt es hier nicht — übersprungen.",
       "removeKind": "Zu löschen: „{token}” — ein Import löscht nur Strukturknoten, Regeln und Vorlagen von Einheiten; übersprungen.",
-      "removeHasChildren": "„{title}” wird nicht gelöscht: Teile darunter bleiben (im selben Import mitlöschen oder verschieben)."
+      "removeHasChildren": "„{title}” wird nicht gelöscht: Teile darunter bleiben (im selben Import mitlöschen oder verschieben).",
+      "accepted": "„{title}” ist angenommen — ein Import darf dort nur Notizen und Text ergänzen; unverändert geblieben: {fields}. Im Skriptorium wieder öffnen, wenn es sich ändern soll.",
+      "removeAccepted": "„{title}” ist angenommen und wird nicht gelöscht. Zuerst im Skriptorium wieder öffnen, wenn es weg soll."
     },
     "example": {
       "name": "Marienpredigten",

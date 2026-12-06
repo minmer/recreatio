@@ -55,6 +55,7 @@ import { crossImportWarnings } from './worldsImport';
 import { impliedImportWarnings, impliedSettingsIn } from './impliedImport';
 import { variantImportWarnings } from './variantsImport';
 import { readGroup, refList } from './variants';
+import { readMap } from '../ui/geo/mapSpec';
 import { IMPLIED_DEFAULTS } from './implied';
 import { IMPLIED_EXAMPLE } from './impliedExample';
 export { IMPLIED_EXAMPLE } from './impliedExample';
@@ -1142,6 +1143,11 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
   warnings.push(...impliedImportWarnings(lib, { kinds, entities, docs }));
   /* 2026-12-06 (Fassungen) — Gruppen mit einer Fassung, mit verschiedenen Themen, verschiedenem "core" / "evidence" / "alwaysAsk". */
   warnings.push(...variantImportWarnings(lib, { kinds, entities }));
+  /* 2026-12-06 — die Karte einer Frage ("map", `ui/geo/mapSpec.ts`): was nicht stimmt, je Frage höchstens fünf Sätze. */
+  for (const e of entities) {
+    if (!e.kinds.includes('question') || e.data.map === undefined) continue;
+    for (const w of readMap(e.data.map).warnings.slice(0, 5)) warnings.push(t('cogitaData.import.questionMap', { name: str(e.data.prompt).slice(0, 60) || e.id, warning: w }));
+  }
   /*
     2026-11-22 (guide-good-world §1.3, I7) — ANDERE STUFEN DER EROBERUNG (z. B. 3 → 2): klar gesagt, und was das für die Lernenden
     heisst (`levelsChange.ts`: Stufen werden aus den Durchgängen gerechnet — was die neuen Regeln geben, geht nie verloren).
@@ -1905,6 +1911,7 @@ ${t('cogitaDataFormat.question.body.s10Explanation')}
 ${t('cogitaDataFormat.question.body.s11Feedback')}
 ${t('cogitaDataFormat.question.body.s12Build')}
 ${t('cogitaDataFormat.question.body.s16Reading')}
+${t('cogitaDataFormat.question.body.s17Map')}
 ${t('cogitaDataFormat.question.body.s13Code')}
 ${t('cogitaDataFormat.question.body.s14Generate')}
 ${t('cogitaDataFormat.question.body.s15')}

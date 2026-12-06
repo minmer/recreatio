@@ -246,6 +246,8 @@ export const QUESTION: KindDef = {
     qf('core', 'bool'),
     /* 2026-12-06 (Fassungen, `variants.ts`) — Fragen mit demselben Namen prüfen dasselbe: eine Einheit, eine gemeinsame Kenntnis. */
     qf('group', 'line'),
+    /* 2026-12-06 — die Karte der Frage (`ui/geo/mapSpec.ts`): Antwortfeld bei „Pokaż na mapie", sonst unter der Frage. */
+    qf('map', 'text'),
     /* 2026-11-22 (I4) — wann die Frage gespielt wird: allein, in einer Stunde, oder beides (Vorgabe; `modes.ts`). */
     qf('use', 'choice', { options: options('use', ['both', 'self', 'lesson']) }),
     qf('about', 'ref', { multi: true }, undefined, true),

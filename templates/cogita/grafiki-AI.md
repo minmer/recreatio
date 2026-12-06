@@ -122,6 +122,34 @@ Najważniejsze: [**ciepło zmienia stan, nie skład**]{.mark}.
 - **Z sensem i oszczędnie**: jeden–dwa kolory na slajd, ten sam kolor dla tej samej roli na wszystkich slajdach (np. `blue` — pojęcie, `red` — typowy błąd, `mark` — najważniejsze zdanie). Kolor nigdy nie jest jedynym nośnikiem znaczenia: słowa muszą mówić to samo (czytelnik bez rozróżniania barw, wydruk).
 - Sprawdzenie: `preview_knowledge` / `preview_page` (serwer podglądu) rysuje tekst tak jak aplikacja; w HTML pokolorowany fragment ma `data-text-color="red"`.
 
+## 6b. Mapa — ```map (2026-12-06)
+
+Prawdziwa mapa z OpenStreetMap (kafelki wektorowe OpenFreeMap, bez klucza): przesuwanie i przybliżanie, a autor ustala, **co widać, skąd się zaczyna i dokąd wolno dojść**. Ten sam język działa w bloku ```` ```map ```` (slajdy, wyjaśnienia, kroki, teksty) i w kluczu `"map"` pytania (format `knowledge-base`: tekst w tym samym języku albo obiekt JSON).
+
+````
+```map Bitwa pod Grunwaldem
+view: 53.49, 20.10 @ 9
+area: 47, 9 .. 56, 28
+zoom: 5..12
+layers: water, land, borders, roads
+pin: 53.4875, 20.0944 Grunwald
+circle: 53.49, 20.09, 3 km Pole bitwy
+region: 53.5, 20.0; 53.6, 20.2; 53.4, 20.3 Obóz krzyżacki
+line: 52.23, 21.01; 53.49, 20.09 Marsz wojsk
+source: OpenStreetMap
+```
+````
+
+- **Współrzędne** w stopniach, **najpierw szerokość, potem długość**, z **kropką** dziesiętną (`53.49, 20.10`; przecinek dziesiętny — ostrzeżenie). Sprawdzaj je w źródle albo na openstreetmap.org, nigdy z pamięci.
+- **`view`** — widok na początku: `szerokość, długość @ zoom` (zoom 0 = świat, 5 = kraj, 9 = okolica, 13 = miasto, 16 = ulice) albo ramka `południe, zachód .. północ, wschód` (mapa dopasuje się do niej). Bez `view`: ramka z `area`, inaczej z kształtów.
+- **`area`** — dokąd wolno przesunąć mapę (ramka); bez niej — cały świat. **`zoom`** — `min..max` albo jedna liczba (zoom stały, bez przycisków).
+- **`layers`** — co widać: `water` (morza, jeziora, rzeki), `relief` (cieniowanie gór, tylko przy małym przybliżeniu), `land` (lasy, pola, zabudowa), `borders` (granice), `roads`, `railways`, `buildings`, a nazwy: `places` (miejscowości, kraje), `waterNames`, `roadNames`, `poi`; skróty: `names` (wszystkie nazwy), `all`, `none`, `-roads` (domyślne bez dróg). **Bez `layers` — wszystko OPRÓCZ nazw**: mapa sama nigdy nie zdradza, jak coś się nazywa. Nazwy włączaj tylko tam, gdzie pomagają, a nie odpowiadają. Nazwy są w języku aplikacji (Kraków po polsku), gdy OpenStreetMap je zna.
+- **`style`** — `plain` (spokojny, jasny albo ciemny jak aplikacja; domyślny) albo `color` (barwny, z rzeźbą terenu).
+- **Kształty** (zawsze w kolorze akcentu): `pin:` (pinezka z podpisem), `dot:` (punkt), `circle:` (miejsce, promień `3 km`/`500 m`, podpis), `region:` (co najmniej trzy punkty rozdzielone `;`, podpis na końcu), `line:` (co najmniej dwa punkty — trasa, granica, front). Podpis stoi po współrzędnych i może zaczynać się od liczby (`pin: 50.06, 19.94 1410 Kraków`). Najwyżej 200 kształtów.
+- **Pytania.** `"form": "point"` z `"place"` i `"radius"` (metry) i `"map"`: uczący się wskazuje miejsce na tej mapie — **nie stawiaj na niej odpowiedzi** (żadnej pinezki przy szukanym miejscu, żadnych nazw, które je zdradzają); po odpowiedzi aplikacja pokazuje jego pinezkę i zielone koło właściwego miejsca. Każda inna forma z `"map"` pokazuje mapę pod pytaniem: „Co to za miejsce?” (`one`, `text`) z pinezką albo obszarem, bez nazw. Mapa w treści pytania jako blok ```` ```map ```` NIE działa (treść pytania jest zwykłym tekstem) — używaj klucza `"map"`.
+- **Gry.** To samo miejsce można pytać w obie strony (gdzie leży / co to jest) — to warianty jednej grupy (`"group"`). Trudność ustawiasz mapą: mniejszy promień, granice wyłączone, mniej przybliżenia (`zoom`), szerszy `area`.
+- Jako tekst (wyszukiwanie, streszczenia, MCP) mapa to tytuł i podpisy kształtów — **nigdy współrzędne**. Bez połączenia z internetem albo bez WebGL mapa mówi, że nie może się narysować; reszta tekstu zostaje.
+
 ## 7. Gdzie to działa i co z tego wynika
 
 - Wszędzie, gdzie stoi zapis: pola `"markup"`, akapity `"blocks"`, `"explanation"` i treść pytania, slajdy, kroki przebiegu, teksty Biblioteki i Skryptorium. Podgląd w edytorze pokazuje grafikę od razu; przycisk „Wstaw grafikę” wstawia przykład.

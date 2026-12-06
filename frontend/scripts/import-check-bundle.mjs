@@ -84,7 +84,12 @@ export async function bundle() {
       jsx: 'automatic', minify: true, legalComments: 'none', charset: 'utf8',
       loader: { '.svg': 'empty', '.png': 'empty', '.woff2': 'empty' },
       /* Gestalt braucht die Prüfung nicht: jede .css ist leer — auch eine, die (noch) fehlt. */
-      plugins: [{ name: 'no-css', setup(b) { b.onResolve({ filter: /\.css$/ }, (a) => ({ path: a.path, namespace: 'no-css' })); b.onLoad({ filter: /.*/, namespace: 'no-css' }, () => ({ contents: '', loader: 'js' })); } }],
+      plugins: [{ name: 'no-css', setup(b) { b.onResolve({ filter: /\.css$/ }, (a) => ({ path: a.path, namespace: 'no-css' })); b.onLoad({ filter: /.*/, namespace: 'no-css' }, () => ({ contents: '', loader: 'js' })); } },
+        /* 2026-12-06 — die Karte (MapLibre, über 1 MB) zeichnet nur im Browser: im Dienst ein leerer Platzhalter (Jint liest sie nie). */
+        { name: 'no-map', setup(b) {
+          b.onResolve({ filter: /^maplibre-gl($|\/)|\?url$/ }, (a) => ({ path: a.path, namespace: 'no-map' }));
+          b.onLoad({ filter: /.*/, namespace: 'no-map' }, () => ({ contents: 'export const setWorkerUrl = () => {}; export class Map {} export class Marker {} export class NavigationControl {} export default "";', loader: 'js' }));
+        } }],
       define: { 'import.meta.env': JSON.stringify({ DEV: false, PROD: true, VITE_APP_API: '' }), 'process.env.NODE_ENV': '"production"' }
     });
     const js = `/* 2026-11-22 — erzeugt von frontend/scripts/import-check-bundle.mjs aus src/app/importCheck/server.ts; nicht von Hand ändern. */\n${result.outputFiles[0].text}`;

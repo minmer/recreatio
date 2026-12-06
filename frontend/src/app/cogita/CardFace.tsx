@@ -19,7 +19,8 @@ import { isSlideEntity } from './slideLib';
 import { leadingSlides } from './slideLinks';
 import { GapAnswer } from './GapAnswer';
 import { OrderAnswer } from './OrderAnswer';
-import { GeoMap } from './GeoMap';
+import { MapView } from '../ui/geo/MapView';
+import { DEFAULT_POINT_MAP } from '../ui/geo/mapSpec';
 import { InteractiveAnswer, InteractiveReplay } from './InteractiveAnswer';
 import { givenValuesText, solutionText } from './interactive';
 import { datePartText, dateText, fieldText, fieldsOf, labelOf, readDate, type Entity } from './schema';
@@ -245,6 +246,9 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
   const [pairing, setPairing] = useState<Pairing>(NO_PAIRS);
   const [flipped, setFlipped] = useState(false);
   const [point, setPoint] = useState<{ lat: number; lon: number } | null>(null);
+  /* 2026-12-06 — der gewählte Ort: der eben gesetzte, sonst (eine schon beantwortete Karte) der aus der Antwort. */
+  const revealedPoint = reveal !== undefined && typeof reveal.given === 'object' && reveal.given !== null && typeof (reveal.given as { lat?: unknown }).lat === 'number' ? reveal.given as { lat: number; lon: number } : null;
+  const pointGiven = point ?? revealedPoint;
   const field = useRef<HTMLInputElement | null>(null);
   /*
    * 2026-10-31 — JEDES ZEIGEN NEU GEMISCHT: die Möglichkeiten einer Wahl, die rechte Spalte der Paare, die Startfolge
@@ -471,7 +475,13 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
       return (
         <div className={`cg-answer${revealed}`}>
           {a.on === 'map' ? (
-            <GeoMap zoom={6} center={{ lat: 51.9, lon: 19.1 }} marks={point === null ? [] : [{ ...point, kind: 'pin' }]} onPick={shut ? undefined : setPoint} />
+            /*
+              2026-12-06 — die Karte aus OpenFreeMap mit der Beschreibung der Frage ("map": Blick, Bereich, Zoom, Ebenen — ohne Angabe ohne
+              Namen); nach der Antwort die Lösung (grün) neben dem gewählten Ort.
+            */
+            <MapView spec={card.map ?? DEFAULT_POINT_MAP} size="tall" onPick={shut ? undefined : (at) => setPoint({ lat: at[0], lon: at[1] })}
+              pick={pointGiven === null ? null : [pointGiven.lat, pointGiven.lon]}
+              overlays={reveal === undefined || !('lat' in a.target) ? [] : [{ tone: 'solution', shape: { kind: 'circle', at: [a.target.lat, a.target.lon], r: a.target.r, label: '' } }]} />
           ) : <p className="cg-muted">{t('cogitaLearnRun.card.pointHint')}</p>}
           {next ?? <button key="check" type="button" className="wk-btn" disabled={shut || point === null} onClick={() => submit(point)}>{t('cogitaLearnRun.card.check')}</button>}
         </div>
@@ -703,6 +713,8 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
       <div className="cg-face-main">
       {head}
       <CardPrompt parts={card.prompt} />
+      {/* 2026-12-06 — eine Karte zur Frage („Co to za miejsce?"): unter der Frage; eine Frage „Pokaż na mapie" zeigt sie als Antwortfeld. */}
+      {card.map !== undefined && card.answer.form !== 'point' && <MapView spec={card.map} />}
       {/*
         2026-11-01 — PODPOWIEDZI: eine nach der anderen, vor der Antwort; jede nimmt ein Viertel vom Höchsten dieser Antwort
         (die Kenntnis nimmt sie als teilweise richtig), und die Antwort sagt der Lehrerin, wie viele es waren.

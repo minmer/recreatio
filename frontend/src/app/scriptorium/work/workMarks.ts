@@ -17,7 +17,7 @@ import { parseMarkup, plainText, walkBlocks, walkInline, type Block, type Inline
 import { planOf } from '../sermon';
 import { formsOf, type WorkKnowledge } from './workKnowledge';
 import { appLang } from '../../core/i18n';
-import { inflectedPattern, type InflectLang } from './workInflect';
+import { exactPattern, inflectedPattern, wordKey, type InflectLang } from './workInflect';
 import { isMarkRole, linear, type MarkRole, type Placed, type WorkLook, type WorkModel, type WorkNode, type WorkPath } from './workModel';
 
 export type Where = 'node' | 'plan' | 'body' | 'implicit';
@@ -146,7 +146,14 @@ export interface ConceptAnalysis {
   readonly undelivered: readonly PlannedMark[];
   /** Im Text ausdrücklich eingeführt, im Plan des Knotens (der einen Plan hat) nicht vorgesehen. */
   readonly unplanned: readonly Occurrence[];
+  /**
+   * 2026-12-06 — ÄHNLICHE WÖRTER: ein Wort des Textes, das wie eine Form eines Eintrags aussieht („anamnezie" →
+   * „anamneza"), aber weder seine Form ist noch vom Autor bestätigt. Es zählt NICHT; der Autor entscheidet.
+   */
+  readonly similar: readonly SimilarWord[];
 }
+
+export interface SimilarWord { readonly entity: string; readonly word: string; readonly places: readonly { readonly node: string; readonly para: number }[] }
 
 /**
  * ALLE VORKOMMEN DES WERKS — unabhängig vom Weg (der Weg ordnet sie erst im Register). `knowledge`: mit ihr kommen
@@ -189,8 +196,42 @@ export function analyseConcepts(model: WorkModel, look: MarkLook, knowledge?: Wo
   const marked = new Set<string>();
   for (const node of nodes) for (const m of node.marks) marked.add(idOf(look, m.entry));
   for (const list of explicit.values()) for (const o of list) marked.add(o.entity);
+  /*
+   * 2026-12-06 — gezählt wird nur, was der Eintrag selbst als Form nennt, und was der Autor bestätigt hat
+   * (`wordForms`, join). Ein ähnliches Wort (gebeugt erkannt) ist nur ein VORSCHLAG — bis der Autor entscheidet.
+   */
+  const joined = new Map<string, string[]>();
+  const refused = new Set<string>();
+  for (const w of model.wordForms) {
+    const entity = idOf(look, w.entry);
+    if (w.join) joined.set(entity, [...(joined.get(entity) ?? []), w.word]);
+    else refused.add(`${w.word}\u0000${entity}`);
+  }
   const patterns = knowledge === undefined ? [] : [...marked].map((id) => knowledge.get(id)).filter((e) => e !== undefined)
-    .map((e) => ({ id: e.id, re: inflectedPattern(formsOf(e), lang) })).filter((p): p is { id: string; re: RegExp } => p.re !== null);
+    .map((e) => {
+      const forms = [...formsOf(e), ...(joined.get(e.id) ?? [])];
+      return { id: e.id, exact: exactPattern(forms), similar: inflectedPattern(forms, lang, true) };
+    }).filter((p) => p.exact !== null || p.similar !== null);
+  const similar = new Map<string, { entity: string; word: string; places: { node: string; para: number }[] }>();
+  /** Die Einträge, die in einem Akapit ohne Link zählen — und nebenbei die ähnlichen Wörter als Vorschläge. */
+  const scan = (plain: string, node: string, para: number, skip: ReadonlySet<string>): string[] => {
+    const hits: string[] = [];
+    for (const p of patterns) {
+      if (skip.has(p.id)) continue;
+      if (p.exact !== null && p.exact.test(plain)) { hits.push(p.id); continue; }
+      if (p.similar === null) continue;
+      for (const m of plain.matchAll(p.similar)) {
+        const word = wordKey(m[0]);
+        const key = `${word}\u0000${p.id}`;
+        if (refused.has(key)) continue;
+        const was = similar.get(key) ?? { entity: p.id, word, places: [] };
+        if (!was.places.some((x) => x.node === node && x.para === para)) was.places.push({ node, para });
+        similar.set(key, was);
+      }
+    }
+    return hits;
+  };
+  const linkedIn = (own: readonly Occurrence[], para: number) => new Set(own.filter((o) => o.para === para).map((o) => o.entity));
 
   const out: Occurrence[] = [];
   const undelivered: PlannedMark[] = [];
@@ -200,10 +241,9 @@ export function analyseConcepts(model: WorkModel, look: MarkLook, knowledge?: Wo
     /* Gefunden ohne Link, je Akapit — nur wo der Eintrag in diesem Akapit nicht schon verlinkt ist. */
     const found: Occurrence[] = [...own.filter((o) => o.source === 'text')];
     if (prose.get(node.id) === true && patterns.length > 0) {
-      const linked = new Set(own.filter((o) => o.para !== undefined).map((o) => `${o.para}\u0000${o.entity}`));
       for (const u of unitsOf(node, look)) {
         if (u.plain === '') continue;
-        for (const p of patterns) if (!linked.has(`${u.index}\u0000${p.id}`) && p.re.test(u.plain)) found.push({ entity: p.id, node: node.id, role: 'use', where: 'implicit', para: u.index, source: 'text' });
+        for (const id of scan(u.plain, node.id, u.index, linkedIn(own, u.index))) found.push({ entity: id, node: node.id, role: 'use', where: 'implicit', para: u.index, source: 'text' });
       }
     }
     const plan = node.marks.map((m) => ({ entity: idOf(look, m.entry), role: m.role, ...(m.how === undefined ? {} : { how: m.how }) }));
@@ -213,9 +253,9 @@ export function analyseConcepts(model: WorkModel, look: MarkLook, knowledge?: Wo
       out.push(...own);
       if (knowledge !== undefined) {
         /* Punkte eines Plans (ohne Treść) erkennen Formen auch ohne Link. */
-        const linked = new Set(own.filter((o) => o.para !== undefined).map((o) => `${o.para}\u0000${o.entity}`));
         for (const u of unitsOf(node, look)) {
-          for (const p of patterns) if (u.plain !== '' && !linked.has(`${u.index}\u0000${p.id}`) && p.re.test(u.plain)) out.push({ entity: p.id, node: node.id, role: 'use', where: 'implicit', para: u.index, source: 'plan' });
+          if (u.plain === '') continue;
+          for (const id of scan(u.plain, node.id, u.index, linkedIn(own, u.index))) out.push({ entity: id, node: node.id, role: 'use', where: 'implicit', para: u.index, source: 'plan' });
         }
       }
       continue;
@@ -237,7 +277,7 @@ export function analyseConcepts(model: WorkModel, look: MarkLook, knowledge?: Wo
       }
     }
   }
-  return { occurrences: out, undelivered, unplanned };
+  return { occurrences: out, undelivered, unplanned, similar: [...similar.values()].sort((a, b) => b.places.length - a.places.length || a.word.localeCompare(b.word)) };
 }
 
 export interface Placement extends Occurrence { readonly pos: number }

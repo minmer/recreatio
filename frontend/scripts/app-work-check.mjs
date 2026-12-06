@@ -594,8 +594,29 @@ const byKey = (w, key) => w.look.byKey(key);
   eq(byKey(w, 'k3').data.thread.map((n) => n.id), ['a1', 'b1'], 'Kazanie: die Antwort der KI ergänzt das Gespräch');
   ok(plan.changes.some((c) => c.kind === 'text' && c.change === 'changed' && c.fields.includes('body')), 'Kazanie: das Protokoll nennt die geänderte Treść');
   model = M.readWork(project, w.look);
+  /* „chleba" ist nur ÄHNLICH — die App fragt, sie verbindet nicht selbst (Entscheidung des Besitzers, 2026-12-06). */
+  let similar = R.analyseConcepts(model, w.look, knowledge).similar;
+  ok(similar.some((s) => s.word === 'chleba' && s.entity === 'chleb' && s.places[0].node === k3.id), 'Kazanie: „chleba" — Vorschlag: eine Form von „chleb"?');
   [report] = C.checkWork({ model, look: w.look, knowledge });
-  ok(!report.findings.some((f) => f.code === 'plannedNotDelivered'), 'Kazanie: nach der Überarbeitung ist alles eingelöst');
+  ok(report.findings.some((f) => f.code === 'plannedNotDelivered' && f.node === k3.id), 'Kazanie: bis der Autor entscheidet, zählt „chleba" nicht');
+  /* Der Autor sagt „ja": das Werk merkt sich das Wort. Und „pokarmu" ist für ihn ein anderes Wort als „chleb". */
+  const proj = byKey(w, 'kaz');
+  proj.data = { ...proj.data, wordForms: [{ word: 'chleba', entry: 'chleb', join: 'yes' }] };
+  model = M.readWork(proj, w.look);
+  similar = R.analyseConcepts(model, w.look, knowledge).similar;
+  ok(!similar.some((s) => s.word === 'chleba'), 'Kazanie: entschieden — nicht mehr gefragt');
+  [report] = C.checkWork({ model, look: w.look, knowledge });
+  ok(!report.findings.some((f) => f.code === 'plannedNotDelivered'), 'Kazanie: nach der Überarbeitung und dem „ja" ist alles eingelöst');
+  /* Ein „nein" fragt nie wieder und zählt nicht. */
+  proj.data = { ...proj.data, wordForms: [{ word: 'chleba', entry: 'chleb', join: 'no' }] };
+  model = M.readWork(proj, w.look);
+  ok(!R.analyseConcepts(model, w.look, knowledge).similar.some((s) => s.word === 'chleba'), 'Kazanie: „nein" — nie wieder gefragt');
+  [report] = C.checkWork({ model, look: w.look, knowledge });
+  ok(report.findings.some((f) => f.code === 'plannedNotDelivered' && f.node === k3.id), 'Kazanie: „nein" — „chleba" zählt nicht');
+  proj.data = { ...proj.data, wordForms: [{ word: 'chleba', entry: 'chleb', join: 'yes' }] };
+  /* Eine KI kann Wörter nicht selbst verbinden: der Import lässt wordForms stehen, wie der Autor sie gesetzt hat. */
+  importInto(w, doc([{ kind: 'project', key: 'kaz', data: { wordForms: [{ word: 'pokarmu', entry: 'chleb', join: 'yes' }] } }]));
+  eq(byKey(w, 'kaz').data.wordForms, [{ word: 'chleba', entry: 'chleb', join: 'yes' }], 'Kazanie: ein Import verbindet keine Wörter');
   eq(I.importLogs(plan.changes, '2026-12-06T11:00:00Z').map((l) => [l.kind, l.data.project]), [['importlog', project.id]], 'Kazanie: ein Protokoll für das Werk');
 }
 
@@ -649,7 +670,16 @@ const byKey = (w, key) => w.look.byKey(key);
   const missing = paras.find((p) => p.intro && p.term === 'ofiara');
   importInto(w, doc(paras.map((p) => ({ kind: 'node', key: p.key, data: { text: { body: p === missing ? 'Ten akapit mówi o czymś innym.' : `Akapit mówi o ${forms[p.term]} i jego znaczeniu.` } } }))), kctx(knowledge));
   model = M.readWork(project, w.look);
+  /* Gebeugte Formen sind erst Vorschläge — eine je Wort und Begriff, mit ihren Stellen; gezählt wird noch nichts. */
+  const before = R.analyseConcepts(model, w.look, knowledge);
+  ok(!before.occurrences.some((o) => o.where === 'implicit'), 'Buch: ohne Entscheidung des Autors zählt keine gebeugte Form');
+  eq(before.similar.map((s) => `${s.word}>${s.entity}`).sort(), Object.entries(forms).map(([k, v]) => `${v.toLowerCase()}>t-${k}`).sort(), 'Buch: je gebeugtes Wort ein Vorschlag („rytualności" → rytualność? …)');
+  ok(before.similar.find((s) => s.word === 'ofiarę').places.length === paras.filter((p) => p.term === 'ofiara' && p !== missing).length, 'Buch: der Vorschlag nennt alle Stellen');
+  /* Der Autor verbindet alle acht. */
+  project.data = { ...project.data, wordForms: before.similar.map((s) => ({ word: s.word, entry: s.entity, join: 'yes' })) };
+  model = M.readWork(project, w.look);
   const analysis = R.analyseConcepts(model, w.look, knowledge);
+  eq(analysis.similar, [], 'Buch: alles entschieden — keine Fragen mehr');
   const ryt = paras.find((p) => p.intro && p.term === 'rytualność');
   ok(analysis.occurrences.some((o) => o.node === byKey(w, ryt.key).id && o.entity === 't-rytualność' && o.role === 'intro' && o.planned), 'Buch: „rytualności" erkannt — die geplante Einführung ist eingelöst');
   const usesOfOfiara = paras.filter((p) => !p.intro && p.term === 'ofiara');
@@ -692,10 +722,17 @@ const byKey = (w, key) => w.look.byKey(key);
   w.add('text', { title: 'O01. Czas i pamięć', project: project.id, body: specs.map((s) => s.body).join('\n\n') }, 'wl-text-o01');
   let model = M.readWork(project, w.look);
   eq(MG.proseWords(model, w.look), 0, 'Behelfe: vorher zählt das Werk keine Prosa (Texte hängen an keinem Knoten)');
-  const plan = MG.planMigration(model, w.look, knowledge, 'pl');
+  /* „rytualności" aus „Wymaga" ist nur ähnlich: ein Vorschlag ohne Häkchen, keine Marke. */
+  const unticked = MG.planMigration(model, w.look, knowledge, 'pl');
+  ok(unticked.similar.some((x) => x.word === 'rytualności' && x.entity === 'm0' && x.role === 'use') && !unticked.marks.some((m) => m.label === 'rytualność' && m.role === 'use'), 'Migration: „rytualności" — nur ein Vorschlag, nichts verbunden');
+  ok(!unticked.saves.some((x) => x.kind === 'project'), 'Migration: ohne Häkchen merkt sich das Werk kein Wort');
+  /* Der Autor setzt das Häkchen. */
+  const plan = MG.planMigration(model, w.look, knowledge, 'pl', new Set([MG.joinKey('rytualności', 'm0')]));
+  eq(plan.saves.find((x) => x.kind === 'project')?.data.wordForms, [{ word: 'rytualności', entry: 'm0', join: 'yes' }], 'Migration: mit Häkchen merkt sich das Werk das Wort');
   eq(plan.attach.length, 3, 'Migration: drei Absatztexte ihren Knoten zugeordnet');
-  eq(plan.duplicates.map((d) => d.textTitle), ['O01. Czas i pamięć'], 'Migration: der Kapiteltext ist das Doppel — er bleibt, hängt aber an keinem Knoten');
-  ok(plan.marks.some((m) => m.label === 'rytualność' && m.role === 'use' && m.from.startsWith('Wymaga')), 'Migration: „rytualności" (gebeugt, aus „Wymaga") → Gebrauch von „rytualność"');
+  eq(plan.duplicates.map((d) => d.textTitle), ['O01. Czas i pamięć'], 'Migration: der Kapiteltext ist das Doppel');
+  eq([plan.remove, plan.keptDuplicates], [[w.look.byKey('wl-text-o01').id], []], 'Migration: das Doppel wird mit der Migration gelöscht (nichts zeigt mehr darauf)');
+  ok(plan.marks.some((m) => m.label === 'rytualność' && m.role === 'use' && m.from.startsWith('Wymaga')), 'Migration: „rytualności" (angekreuzt, aus „Wymaga") → Gebrauch von „rytualność"');
   ok(plan.marks.some((m) => m.label === 'zwyczaj' && m.role === 'def'), 'Migration: „Definiuje" → Definition');
   eq(plan.roles.map((r) => r.to), ['define', 'example', 'transition'], 'Migration: die Sammelrolle wird zur Funktion jedes Absatzes');
   eq(plan.filler.length, 3, 'Migration: Kernsatz und „bringt" als Kopien des Zwecks entfernt');
@@ -703,7 +740,14 @@ const byKey = (w, key) => w.look.byKey(key);
   ok(MG.proseWords(model, w.look, plan) > 15, 'Migration: danach zählt die Prosa');
   /* Nichts ändert sich vor dem Bestätigen. */
   ok(w.look.all().filter((e) => e.kind === 'node').every((e) => e.data.text === undefined), 'Migration: der Probelauf ändert nichts');
+  /* Zeigt noch etwas anderes auf das Doppel (eine Wygłoszenie), bleibt es — und der Bericht sagt es. */
+  const delivery = w.add('delivery', { title: 'Wykład', text: w.look.byKey('wl-text-o01').id });
+  const kept = MG.planMigration(model, w.look, knowledge, 'pl');
+  eq([kept.remove, kept.keptDuplicates], [[], [w.look.byKey('wl-text-o01').id]], 'Migration: ein Doppel, auf das noch etwas zeigt, bleibt');
+  w.entries.splice(w.entries.findIndex((e) => e.id === delivery.id), 1);
   for (const s of plan.saves) { const e = w.look.get(s.id); e.data = s.data; }
+  for (const id of plan.remove) w.entries.splice(w.entries.findIndex((e) => e.id === id), 1);
+  ok(w.look.byKey('wl-text-o01') === undefined, 'Migration: das Doppel ist gelöscht');
   model = M.readWork(project, w.look);
   const node2 = w.look.byKey('wl-akapit-o01-02');
   ok(!String(node2.data.notes).includes('WPROWADZA') && String(node2.data.notes).includes('UWAGA'), 'Migration: erkannte Zeilen der Notizen sind fort, der Rest bleibt');
@@ -711,6 +755,37 @@ const byKey = (w, key) => w.look.byKey(key);
   ok(report.findings.some((f) => f.code === 'usedBeforeIntro' && f.entity === 'm0' && f.node === node2.id), 'Migration: danach der echte Befund — „rytualności" in 01.02 vor der Einführung in 01.03');
   const course = W.courseOf(model, report.register, w.look, knowledge);
   ok(course.totals.words > 15 && course.problems.length > 0, 'Migration: der Gang zeigt den echten Text und die echten Probleme');
+}
+
+/* -- 9d. Angenommen heißt geschützt: ein Import ändert die Beschreibung nicht, nimmt nicht an und löscht nicht ------- */
+{
+  const w = world();
+  importInto(w, doc([
+    { kind: 'project', key: 'zp', data: { title: 'Ochrona', lang: 'pl', purpose: 'Cel całości.' } },
+    { kind: 'node', key: 'z1', data: { project: '@zp', order: 1, title: 'Część przyjęta', role: 'new', purpose: 'Przyjęty cel.', synopsis: 'Przyjęta myśl.' } },
+    { kind: 'node', key: 'z2', data: { project: '@zp', order: 2, title: 'Część otwarta', role: 'new', purpose: 'Otwarty cel.' } }
+  ]));
+  const project = byKey(w, 'zp');
+  accept(w, project.id);
+  accept(w, byKey(w, 'z1').id);
+  const before = JSON.stringify(byKey(w, 'z1').data);
+  /* Die KI versucht: Zweck und Titel ändern, eine Notiz anhängen, Text schreiben — und den offenen Teil selbst annehmen. */
+  const plan = importInto(w, doc([
+    { kind: 'project', key: 'zp', data: { purpose: 'Inny cel całości.' } },
+    { kind: 'node', key: 'z1', data: { title: 'Nowy tytuł', purpose: 'Nowy cel.', thread: [{ id: 'ai1', by: 'ai', text: 'Proponuję węższy cel.', at: '2026-12-06T10:00:00Z' }], text: { body: 'Tekst przyjętej części.' } } },
+    { kind: 'node', key: 'z2', data: { purpose: 'Poprawiony cel.', review: 'accepted', acceptedSig: 'x' } }
+  ]));
+  const z1 = byKey(w, 'z1');
+  eq([z1.data.title, z1.data.purpose, z1.data.synopsis, z1.data.review], ['Część przyjęta', 'Przyjęty cel.', 'Przyjęta myśl.', 'accepted'], 'Geschützt: die Beschreibung eines angenommenen Teils bleibt');
+  ok(z1.data.thread?.some((n) => n.id === 'ai1') && typeof z1.data.text === 'string' && JSON.stringify(z1.data) !== before, 'Geschützt: Notiz und Text darf die KI trotzdem ergänzen');
+  eq(M.nodeStage(M.readWork(project, w.look).nodes.get(z1.id), w.look), 'accepted', 'Geschützt: der Teil bleibt angenommen (nicht „geändert")');
+  eq(byKey(w, 'zp').data.purpose, 'Cel całości.', 'Geschützt: das angenommene Ganze bleibt');
+  ok(plan.warnings.some((x) => x.includes('Część przyjęta') && x.includes('purpose')) && plan.warnings.some((x) => x.includes('Ochrona')), 'Geschützt: die Warnung nennt den Teil und die Felder');
+  const z2 = byKey(w, 'z2');
+  eq([z2.data.purpose, z2.data.review, z2.data.acceptedSig], ['Poprawiony cel.', undefined, undefined], 'Geschützt: ein offener Teil ändert sich, aber annehmen kann nur der Autor');
+  const removePlan = planScriptoriumImport(doc([{ kind: 'node', key: 'z1', remove: true }, { kind: 'node', key: 'z2', remove: true }]), w.look);
+  eq(removePlan.remove, [z2.id], 'Geschützt: ein angenommener Teil wird nicht gelöscht, ein offener schon');
+  ok(removePlan.warnings.some((x) => x.includes('Część przyjęta')), 'Geschützt: die Weigerung wird gemeldet');
 }
 
 /* == 6. Was es schon gab ============================================================================= */

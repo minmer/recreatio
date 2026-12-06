@@ -720,6 +720,10 @@
       "acceptedSig": {
         "label": "Gestalt bei der Annahme",
         "says": "Setzt die App bei der Annahme"
+      },
+      "wordForms": {
+        "label": "Entscheidungen über Wörter",
+        "says": "Wörter des Textes, die der Autor einem Begriff zugeordnet oder abgelehnt hat — die App schlägt nur vor, der Autor entscheidet"
       }
     }
   },
@@ -1304,6 +1308,20 @@
         "label": "Änderungen",
         "says": "Je { \"id\", \"kind\", \"title\", \"change\", \"fields\" }"
       }
+    }
+  },
+  "wordFormItem": {
+    "word": {
+      "label": "Wort",
+      "says": "Ein Wort, wie es im Text steht"
+    },
+    "entry": {
+      "label": "Eintrag",
+      "says": "Der Begriff, mit dem es verglichen wurde"
+    },
+    "join": {
+      "label": "Verbunden",
+      "says": "\"yes\": eine Form des Eintrags, zählt; \"no\": ein anderes Wort, nie wieder gefragt"
     }
   }
 }

@@ -141,6 +141,6 @@ public sealed partial class AiMcpTools
             brief["stages"] is JsonArray stages ? (JsonArray)stages.DeepClone() : [],
             I(brief, "workingLevel") ?? 0,
             target is null ? null : Unit(target, false), chain, children, kids.Count, offset, next, rules, introduced, roundTrip,
-            $"{Note(w.From)} Stages: proposed = waiting for the author; discussion = to revise; accepted = keep; changed = changed after acceptance (re-check what lies below); remove = do not write. Work one level at a time: discuss, then send JSON for this level only.");
+            $"{Note(w.From)} Stages: proposed = waiting for the author; discussion = to revise; accepted = keep (locked: an import may only add notes and text there; ask the author to reopen it); changed = changed after acceptance (re-check what lies below); remove = do not write. Work one level at a time: discuss, then send JSON for this level only.");
     }
 }

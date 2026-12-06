@@ -26,6 +26,7 @@ import { str } from './cardBasics';
 import type { AnswerForm } from './check';
 import { appLang, t } from '../core/i18n';
 import { readingProblems } from './reading/readingSpec';
+import { readMap } from '../ui/geo/mapSpec';
 import { isObject } from '../core/jsonKit';
 
 type QuestionGroup = 'write' | 'choose' | 'connect' | 'read' | 'other';
@@ -233,6 +234,8 @@ export function questionProblems(d: Readonly<Record<string, unknown>>): string[]
     const lists = jsonCount(d.choices);
     if (lists > gaps) out.push(t('cogitaData.questionProblem.gapLists', { lists, gaps: t('cogitaData.questionProblem.gaps', { count: gaps }) }));
   }
+  /* 2026-12-06 — was an der Karte der Frage nicht stimmt (`ui/geo/mapSpec.ts`). */
+  out.push(...readMap(d.map).warnings);
   return out;
 }
 

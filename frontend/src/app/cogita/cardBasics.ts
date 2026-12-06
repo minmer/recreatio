@@ -7,6 +7,7 @@ import type { InteractiveSpec } from './interactive';
 import type { ReadingSpec } from './reading/readingSpec';
 import type { DatePrecision, Entity, Lookup, MediaRef, ValueState } from './schema';
 import { isObject } from '../core/jsonKit';
+import type { MapSpec } from '../ui/geo/mapSpec';
 
 /* -- Was auf den Leitungen fliesst ------------------------------------------------- */
 
@@ -230,6 +231,11 @@ export interface Card {
    * derselben Gruppe prüfen dasselbe — ihre Kenntnis ist die der Gruppe, gezählt wird die Gruppe einmal. Fehlt es: keine.
    */
   readonly group?: string;
+  /**
+   * 2026-12-06 (`ui/geo/mapSpec.ts`) — die Karte der Frage ("map"): bei „Pokaż na mapie" das Antwortfeld (Blick, Bereich, Zoom, Ebenen), bei
+   * jeder anderen Form unter der Frage gezeigt („Co to za miejsce?"). Fehlt es: keine (bei „Pokaż na mapie" Polen ohne Namen).
+   */
+  readonly map?: MapSpec;
   /** Fingerabdruck dessen, was als richtig gilt [D7]. */
   readonly fingerprint: string;
   /** Fragt jedes Mal anderes (Zufall); der Fingerabdruck ist dann der der Vorlage. */

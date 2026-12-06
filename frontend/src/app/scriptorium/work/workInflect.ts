@@ -13,6 +13,10 @@
  *
  * Kurze Wörter (bis vier Buchstaben) bekommen nur eine kurze Endung, damit „ryt" nicht „rytm" trifft. Eine eigene Form
  * im Eintrag (`forms`) geht immer.
+ *
+ * 2026-12-06 (Entscheidung des Besitzers): die Regel VERBINDET NICHTS VON SELBST. Sie schlägt vor; der Autor sagt
+ * „ja, das ist eine Form" oder „nein, ein anderes Wort" — gespeichert am Werk (`wordForms`). Gezählt werden nur die
+ * Formen selbst (`exactPattern`) und bestätigte Wörter.
  */
 
 export type InflectLang = 'pl' | 'de' | 'en' | '';
@@ -68,9 +72,25 @@ export function formSource(form: string, lang: InflectLang): string {
  * DAS MUSTER FÜR ALLE FORMEN eines Eintrags: die eigenen Formen genau (und gebeugt), als ganze Wörter, ohne Rücksicht
  * auf Gross/klein. `null`: keine Form.
  */
-export function inflectedPattern(forms: readonly string[], lang: InflectLang): RegExp | null {
+export function inflectedPattern(forms: readonly string[], lang: InflectLang, global = false): RegExp | null {
   const clean = [...new Set(forms.map((f) => f.trim()).filter((f) => f.length >= 3))];
   if (clean.length === 0) return null;
   const parts = clean.flatMap((f) => [escape(f.toLowerCase()), formSource(f, lang)]).sort((a, b) => b.length - a.length);
-  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${[...new Set(parts)].join('|')})(?![\\p{L}\\p{N}])`, 'iu');
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${[...new Set(parts)].join('|')})(?![\\p{L}\\p{N}])`, global ? 'giu' : 'iu');
+}
+
+/**
+ * 2026-12-06 — NUR DIE FORMEN SELBST (ohne Beugung): was ohne Link ZÄHLT. Die Beugung schlägt nur vor („ist
+ * „anamnezie" eine Form von „anamneza"?"); verbunden wird erst, wenn der Autor es bestätigt (`wordForms` am Werk).
+ */
+export function exactPattern(forms: readonly string[]): RegExp | null {
+  const clean = [...new Set(forms.map((f) => wordKey(f)).filter((f) => f.length >= 3))].sort((a, b) => b.length - a.length);
+  if (clean.length === 0) return null;
+  const parts = clean.map((f) => f.split(' ').map(escape).join('\\s+'));
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${parts.join('|')})(?![\\p{L}\\p{N}])`, 'iu');
+}
+
+/** Ein gefundenes Wort, wie es verglichen und gespeichert wird: klein, Leerraum einfach. */
+export function wordKey(word: string): string {
+  return word.trim().toLowerCase().replace(/\s+/gu, ' ');
 }

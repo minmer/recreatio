@@ -21,6 +21,7 @@ import { texPlain } from '../../core/tex';
 import { compile, isExprError, toNum } from '../../pages/motion/expr';
 import { readVisual, type ChartVisual, type DiagramVisual, type PlotVisual, type TimelineVisual } from '../visual';
 import './visuals.css';
+import { MapView } from '../../ui/geo/MapView';
 import { useWidth } from '../../ui/useWidth';
 
 export type LabelOf = (text: string) => ReactNode;
@@ -625,7 +626,8 @@ export default function Visual({ lang, info, body, label }: { lang: string; info
           <p className="vz-broken-head">{t('visuals.cannotDraw')}</p>
           <pre className="lib-code"><code>{body}</code></pre>
         </div>
-      ) : v.kind === 'chart' ? <Chart v={v} label={label} />
+      ) : v.kind === 'map' ? <MapView spec={v.spec} />
+        : v.kind === 'chart' ? <Chart v={v} label={label} />
         : v.kind === 'plot' ? <Plot v={v} label={label} />
         : v.kind === 'timeline' ? <Timeline v={v} label={label} />
         : <Diagram v={v} label={label} />}

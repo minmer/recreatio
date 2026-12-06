@@ -720,6 +720,10 @@
       "acceptedSig": {
         "label": "Shape when accepted",
         "says": "Set by the app on acceptance"
+      },
+      "wordForms": {
+        "label": "Decisions about words",
+        "says": "Words of the text the author joined to a concept or rejected — the app only suggests, the author decides"
       }
     }
   },
@@ -1304,6 +1308,20 @@
         "label": "Changes",
         "says": "Each { \"id\", \"kind\", \"title\", \"change\", \"fields\" }"
       }
+    }
+  },
+  "wordFormItem": {
+    "word": {
+      "label": "Word",
+      "says": "A word as it stands in the text"
+    },
+    "entry": {
+      "label": "Entry",
+      "says": "The concept it was compared with"
+    },
+    "join": {
+      "label": "Joined",
+      "says": "\"yes\": a form of the entry, counts; \"no\": another word, never asked again"
     }
   }
 }

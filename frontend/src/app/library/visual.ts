@@ -28,8 +28,9 @@
  */
 
 import { t } from '../core/i18n';
+import { readMapText, type MapSpec } from '../ui/geo/mapSpec';
 
-export const VISUAL_KINDS = ['chart', 'plot', 'diagram', 'tree', 'timeline'] as const;
+export const VISUAL_KINDS = ['chart', 'plot', 'diagram', 'tree', 'timeline', 'map'] as const;
 export type VisualKind = (typeof VISUAL_KINDS)[number];
 const isVisualKind = (lang: string): lang is VisualKind => (VISUAL_KINDS as readonly string[]).includes(lang);
 
@@ -39,6 +40,8 @@ const KIND_ALIASES: Readonly<Record<string, VisualKind>> = {
   funkcja: 'plot', funktion: 'plot', wykresfunkcji: 'plot',
   schemat: 'diagram', schema: 'diagram', flow: 'diagram', flowchart: 'diagram',
   drzewo: 'tree', baum: 'tree',
+  /* 2026-12-06 — die Karte (`ui/geo/mapSpec.ts`). */
+  mapa: 'map', karte: 'map', mappa: 'map',
   'oś-czasu': 'timeline', osczasu: 'timeline', zeitleiste: 'timeline', chronologia: 'timeline' // i18n-ignore (Schreibweisen, keine Anzeige)
 };
 export const visualKindOf = (lang: string): VisualKind | null => {
@@ -112,7 +115,13 @@ export interface TimelineVisual {
   readonly items: readonly { readonly when: string; readonly what: string }[];
 }
 
-export type Visual = ChartVisual | PlotVisual | DiagramVisual | TimelineVisual;
+/** 2026-12-06 — eine Karte aus OpenFreeMap (`ui/geo/mapSpec.ts`, gezeichnet in `ui/geo/VectorMap.tsx`). */
+export interface MapVisual {
+  readonly kind: 'map';
+  readonly spec: MapSpec;
+}
+
+export type Visual = ChartVisual | PlotVisual | DiagramVisual | TimelineVisual | MapVisual;
 interface ReadVisual { readonly visual: Visual | null; readonly warnings: readonly string[] }
 
 /* -- Kleine Leser ----------------------------------------------------------------------------------------- */
@@ -376,6 +385,10 @@ export function readVisual(lang: string, info: string, body: string): ReadVisual
   if (kind === null) return { visual: null, warnings: [t('visuals.warn.unknownKind', { kind: lang })] };
   const lines = body.replace(/\r\n?/g, '\n').split('\n');
   const title = info.trim();
+  if (kind === 'map') {
+    const read = readMapText(title, body);
+    return { visual: read.spec === null ? null : { kind: 'map', spec: read.spec }, warnings: [...read.warnings] };
+  }
   const visual = kind === 'chart' ? readChart(title, lines, warnings)
     : kind === 'plot' ? readPlot(title, lines, warnings)
     : kind === 'timeline' ? readTimeline(title, lines, warnings)
@@ -396,6 +409,8 @@ export function visualPlain(lang: string, info: string, body: string): string {
       ...visual.rows.map((r) => [r.label, ...r.values.map((v) => (v === null ? '–' : String(v)))].join(' | '))].join('\n');
     case 'plot': return [head(t('visuals.plain.plot'), visual.title), ...visual.functions.map((f) => f.label), ...visual.points.map((p) => `(${p.x}; ${p.y}) ${p.label}`.trim())].join('\n');
     case 'timeline': return [head(t('visuals.plain.timeline'), visual.title), ...visual.items.map((i) => `${i.when}: ${i.what}`)].join('\n');
+    /* 2026-12-06 — nie Koordinaten: eine Karte als Text sind ihr Titel und ihre Beschriftungen. */
+    case 'map': return [head(t('visuals.plain.map'), visual.spec.title), ...visual.spec.shapes.map((x) => x.label).filter((x) => x !== '')].join('\n');
     case 'diagram': {
       const label = new Map(visual.nodes.map((n) => [n.id, n.label] as const));
       const linked = new Set(visual.edges.flatMap((e) => [e.from, e.to]));
@@ -416,6 +431,7 @@ export function visualTemplate(kind: VisualKind | 'table'): string {
     case 'diagram': return [`\`\`\`diagram ${t('visuals.template.diagramTitle')}`, `${t('visuals.template.cause')} -> ${t('visuals.template.effect')}: ${t('visuals.template.leadsTo')}`, `${t('visuals.template.effect')} -> ${t('visuals.template.result')}`, `${t('visuals.template.cause')} ..> ${t('visuals.template.result')}`, '```'].join('\n');
     case 'tree': return [`\`\`\`tree ${t('visuals.template.treeTitle')}`, t('visuals.template.root'), `  ${t('visuals.template.branch')} 1`, `    ${t('visuals.template.leaf')} 1a`, `    ${t('visuals.template.leaf')} 1b`, `  ${t('visuals.template.branch')} 2`, '```'].join('\n');
     case 'timeline': return [`\`\`\`timeline ${t('visuals.template.timelineTitle')}`, `1815: ${t('visuals.template.eventA')}`, `1841: ${t('visuals.template.eventB')}`, `1859–1888: ${t('visuals.template.eventC')}`, '```'].join('\n');
+    case 'map': return [`\`\`\`map ${t('visuals.template.mapTitle')}`, 'view: 52.1, 19.4 @ 5', 'area: 48.5, 13.5 .. 55.5, 25.5', 'zoom: 4..9', 'layers: water, land, borders', `pin: 52.23, 21.01 ${t('visuals.template.mapPin')}`, `line: 52.23, 21.01; 50.06, 19.94 ${t('visuals.template.mapLine')}`, '```'].join('\n');
     case 'table': return [`| ${t('visuals.template.colA')} | ${t('visuals.template.colB')} |`, '|---|---|', `| ${t('visuals.template.cellA')} | ${t('visuals.template.cellB')} |`].join('\n');
   }
 }

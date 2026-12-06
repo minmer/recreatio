@@ -262,6 +262,8 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
     const hit = token === '' ? undefined : base.get(token) ?? base.byKey(token);
     if (hit === undefined) { removeWarnings.push(t('scriptorium.json.warn.removeUnknown', { token })); return false; }
     if (!REMOVABLE.has(hit.kind)) { removeWarnings.push(t('scriptorium.json.warn.removeKind', { token })); return false; }
+    /* 2026-12-06 — Angenommenes löscht kein Import (erst „Do usunięcia" oder „Do poprawy" in der App). */
+    if (str(hit.data, 'review') === 'accepted') { removeWarnings.push(t('scriptorium.json.warn.removeAccepted', { title: str(hit.data, 'title') })); return false; }
     removals.push(hit);
     return false;
   });
@@ -275,10 +277,11 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
   const lifted = liftTexts(Array.isArray(doc) ? kept : { ...rootDoc, entries: kept }, base);
   /* Ein Dokument, das nur löscht, ist ein Import ohne Einträge. */
   const onlyRemoves = kept.length === 0 && rawList.length > 0;
-  const planned: LibraryImportPlan | { error: string } = onlyRemoves
+  const first: LibraryImportPlan | { error: string } = onlyRemoves
     ? { drafts: [], created: 0, updated: 0, unchanged: 0, lines: [], warnings: [] }
     : planLibraryImport(lifted, wide, scriptoriumSpec(lifted, wide, ctx));
-  if ('error' in planned) return planned;
+  if ('error' in first) return first;
+  let planned: LibraryImportPlan = first;
   /*
    * 2026-11-16 — DAS GESPRÄCH ÜBER EINEN KNOTEN WIRD ERGÄNZT, NICHT ERSETZT: eine KI schickt ihre Antworten (und darf
    * die Notizen des Autors weglassen); was schon dasteht, bleibt — dieselbe Kennung ersetzt die Notiz.
@@ -292,6 +295,32 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
     const merged = [...before.filter((n) => !ids.has(n.id)), ...incoming];
     if (merged.length > 0) (draft.data as Record<string, unknown>).thread = merged;
   }
+  /*
+   * 2026-12-06 — ANGENOMMENES IST GESCHÜTZT. Was der Autor angenommen hat (ein Knoten oder das Ganze mit „review":
+   * "accepted"), ändert kein Import mehr: seine Beschreibung bleibt, wie sie angenommen wurde. Offen bleiben nur das
+   * Gespräch (`thread` — die KI antwortet), der Text (`text` — er entsteht nach der Annahme des Plans) und der
+   * Arbeitsstand (`status`). Das Urteil selbst (`review`, `acceptedSig`) setzt nur der Autor in der App, nie ein Import.
+   * Wer ein angenommenes Stück ändern will, öffnet es wieder („Do poprawy").
+   */
+  const OPEN_FIELDS: ReadonlySet<string> = new Set(['thread', 'text', 'status']);
+  const protectWarnings: string[] = [];
+  const keep: typeof planned.drafts[number][] = [];
+  for (const draft of planned.drafts) {
+    if (draft.kind !== 'node' && draft.kind !== 'project') { keep.push(draft); continue; }
+    const before: Record<string, unknown> = draft.existing ? { ...(base.get(draft.id)?.data ?? {}) } : {};
+    const data = draft.data as Record<string, unknown>;
+    for (const k of ['review', 'acceptedSig', 'wordForms']) { if (before[k] === undefined) delete data[k]; else data[k] = before[k]; }
+    if (draft.existing && str(before, 'review') === 'accepted') {
+      const touched = [...new Set([...Object.keys(before), ...Object.keys(data)])]
+        .filter((k) => !k.startsWith('_') && !OPEN_FIELDS.has(k) && JSON.stringify(before[k] ?? null) !== JSON.stringify(data[k] ?? null));
+      for (const k of touched) { if (before[k] === undefined) delete data[k]; else data[k] = before[k]; }
+      if (touched.length > 0) protectWarnings.push(t('scriptorium.json.warn.accepted', { title: str(before, 'title') || str(before, 'name'), fields: touched.join(', ') }));
+    }
+    if (draft.existing && JSON.stringify(before) === JSON.stringify(data)) continue;
+    keep.push(draft);
+  }
+  const dropped = planned.drafts.length - keep.length;
+  planned = { ...planned, drafts: keep, updated: planned.updated - dropped, unchanged: planned.unchanged + dropped, warnings: [...planned.warnings, ...protectWarnings] };
   /* 2026-12-06 — was sich ändert, Feld für Feld: für das Protokoll und für die Ansicht der Stufen. */
   const projectOf = (kind: string, data: Readonly<Record<string, unknown>>, id: string): string | undefined =>
     kind === 'project' ? id : ids(data, 'project')[0];

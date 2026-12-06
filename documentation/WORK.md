@@ -30,7 +30,10 @@ Design decisions (as built):
   everything below shows "above not accepted" (`unsettledAbove`). Per level: units, described, accepted, in discussion,
   changed, proposed (`stageProgress`); the **working level** is the topmost not fully accepted. The whole (the project)
   has the same verdict, conversation and description fields (audience, purpose, synopsis, approach, decisions,
-  questions).
+  questions). **Accepted is protected from imports** (`scriptoriumJson.ts`, 2026-12-06): an import never sets
+  `review`/`acceptedSig`, never changes the description of an accepted node or project (only `thread`, `text` and
+  `status` pass; the rest is kept and named in a warning) and never deletes an accepted node. To change it the author
+  reopens it.
 - **A node records the conversation in fields**: purpose, key thought, `why` (why here), role, brings, the concept plan
   with **how** (`marks[].how`: definition, example, story, contrast, source, image, question, explanation), `sources`,
   budget (words / minutes / `targetPages`), `decisions` (text, why, at), open `questions`; `notes` stays free text.
@@ -43,7 +46,12 @@ Design decisions (as built):
   types are migrated into marks.
 - **Inflection** (`workInflect.ts`): forms of an entry match inflected (pl: vowels dropped, the last consonant of long
   words free for alternations, ó/o, ą/ę, up to six letters of ending; de: -e/-en/-er/-es/-n/-s, umlauts; en: -s, -es,
-  -ies, -ed, -ing). Language = the work's.
+  -ies, -ed, -ing). Language = the work's. **The rule only suggests** (owner's decision 2026-12-06): without a link,
+  only the entry's own forms and words the author confirmed count (`exactPattern`); a word that merely looks like a
+  form is a suggestion (`analysis.similar`, "Is „anamnezie” a form of „anamneza”?" in the checks tab,
+  `SimilarWords.tsx`). Yes / no is stored on the project (`wordForms`: word, entry, join yes|no; "no" is never asked
+  again; undo in the folded list). Imports never set `wordForms`. The migration lists similar words with a tick box;
+  only ticked ones become marks (and are stored as joined).
 - **The text exists once, on the lowest node that carries it.** A node in an import may bring its text inline
   (`"text": { "body": … }`): the linked text is updated (its id stays, so earlier versions remain comparable) or a new
   one (`<node key>-text`) is made. Reading a larger unit assembles the text from its parts.
@@ -56,9 +64,10 @@ Design decisions (as built):
 - **MCP** (`AiMcp.Level.cs`): `get_work_level` (paged level with chain, rules in scope, introduced before, roundTrip);
   `get_work_briefing` carries only the top level and numbers for works over 200 nodes.
 - **Migration with a dry run** (`workMigrate.ts`): attaches texts to their nodes (title, or key without "text/tekst"),
-  leaves duplicate whole-chapter texts unattached (deleting them is a separate confirmed step), turns word lists of
-  text types and labelled note lines into marks (resolved on the knowledge, also inflected; unresolved words are
-  listed), maps a catch-all role to each paragraph's function, removes copies of the purpose, moves labelled note lines
+  deletes duplicate whole-chapter texts in the same confirmed save (only when nothing else points to them; those are
+  kept and listed), turns word lists of
+  text types and labelled note lines into marks (resolved on the knowledge by its forms; inflected look-alikes only
+  with the author's tick; unresolved words are listed), maps a catch-all role to each paragraph's function, removes copies of the purpose, moves labelled note lines
   into fields, offers checks for rules. Nothing changes before the author confirms; nothing is lost.
 
 ## Data

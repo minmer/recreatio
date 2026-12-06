@@ -615,7 +615,7 @@
   },
   "migrate": {
     "title": "Bring this work to the one way",
-    "lead": "For works built before: texts attached to their parts, one text in one place, concepts from word lists as marks, functions instead of a catch-all role, copies removed, note lines into their fields, rules that can be checked. First a dry run — nothing changes until you apply it.",
+    "lead": "For works built before: texts attached to their parts, one text in one place (a chapter text whose parts have their own texts is deleted), concepts from word lists as marks, functions instead of a catch-all role, copies removed, note lines into their fields, rules that can be checked. First a dry run — nothing changes until you apply it.",
     "dryRun": "Dry run",
     "doneNote": "Applied. Run the dry run again to see what is left.",
     "words": "Written text counted by the work: {before} words now, {after} words after the migration.",
@@ -626,8 +626,8 @@
         "other": "{count} texts attached to their parts"
       },
       "duplicates": {
-        "one": "{count} text stands twice (its parts have their own texts) — left unattached",
-        "other": "{count} texts stand twice (their parts have their own texts) — left unattached"
+        "one": "{count} text stands twice (its parts have their own texts) — deleted with the migration",
+        "other": "{count} texts stand twice (their parts have their own texts) — deleted with the migration"
       },
       "marks": {
         "one": "{count} concept mark from word lists",
@@ -652,6 +652,10 @@
       "rules": {
         "one": "{count} rule gets an automatic check",
         "other": "{count} rules get an automatic check"
+      },
+      "similar": {
+        "one": "{count} word only looks like a concept — tick it to join",
+        "other": "{count} words only look like a concept — tick the ones to join"
       }
     },
     "attachLine": "„{text}” → {node}",
@@ -676,18 +680,38 @@
       "one": "Apply ({count} entry)",
       "other": "Apply ({count} entries)"
     },
-    "deleteAsk": {
-      "one": "Delete {count} duplicate text?",
-      "other": "Delete {count} duplicate texts?"
-    },
     "deleted": {
       "one": "{count} text deleted.",
       "other": "{count} texts deleted."
     },
-    "deleteButton": {
-      "one": "Delete the duplicate text",
-      "other": "Delete the {count} duplicate texts"
+    "duplicateKeptLine": "„{text}” (its {count} parts have texts) — kept: something else still points to it",
+    "deleteWith": {
+      "one": "This also deletes {count} duplicate text — its parts keep their own texts:",
+      "other": "This also deletes {count} duplicate texts — their parts keep their own texts:"
     },
-    "applyFirst": "Apply first: a duplicate text is still attached to a part."
+    "similarLead": "Nothing is joined on its own. A ticked word becomes a mark, and the work remembers the word for its text.",
+    "similarLine": "{node}: „{word}” → {entry}? ({role})"
+  },
+  "similar": {
+    "title": "Similar words — your decision",
+    "lead": "These words look like a form of a concept but are not one of its forms. They do not count until you decide: join them, or say it is another word.",
+    "ask": "Is „{word}” a form of „{entry}”?",
+    "where": {
+      "one": "Once: {places}",
+      "other": "{count} times: {places}"
+    },
+    "join": "Yes, join",
+    "other": "No, another word",
+    "more": {
+      "one": "Show {count} more",
+      "other": "Show {count} more"
+    },
+    "decided": {
+      "one": "{count} decision about words",
+      "other": "{count} decisions about words"
+    },
+    "joinedLine": "„{word}” = {entry}",
+    "otherLine": "„{word}” ≠ {entry}",
+    "undo": "Undo"
   }
 }

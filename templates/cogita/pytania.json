@@ -837,6 +837,12 @@
           "says": "Pytania z tą samą nazwą grupy sprawdzają to samo, tylko inaczej zapytane: mają wspólną znajomość (decyduje ostatnia odpowiedź na którekolwiek), liczą się jako JEDNA karta w powtórkach, liczbach do powtórki i przy zdobywaniu wieży, a uczący się dostaje wariant znany najsłabiej. Puste: bez grupy."
         },
         {
+          "key": "map",
+          "label": "Mapa",
+          "type": "text",
+          "says": "Mapa do pytania (OpenStreetMap, bez nazw, jeśli ich nie dodasz): przy „Pokaż na mapie” mapa, na której się odpowiada, przy każdej innej formie pokazana pod pytaniem („Co to za miejsce?”). Te same wiersze co blok ```map: view (widok na początku), area (dokąd można przesunąć), zoom, layers, pin / dot / circle / region / line."
+        },
+        {
           "key": "use",
           "label": "Gdzie gra",
           "type": "choice",

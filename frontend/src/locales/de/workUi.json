@@ -615,7 +615,7 @@
   },
   "migrate": {
     "title": "Dieses Werk auf den einen Weg bringen",
-    "lead": "Für Werke von früher: Texte ihren Teilen zugeordnet, ein Text an einem Ort, Begriffe aus Wortlisten als Marken, Funktionen statt einer Sammelrolle, Kopien entfernt, Zeilen der Notizen in ihre Felder, prüfbare Regeln. Zuerst ein Probelauf — nichts ändert sich, bevor du übernimmst.",
+    "lead": "Für Werke von früher: Texte ihren Teilen zugeordnet, ein Text an einem Ort (ein Kapiteltext, dessen Teile eigene Texte haben, wird gelöscht), Begriffe aus Wortlisten als Marken, Funktionen statt einer Sammelrolle, Kopien entfernt, Zeilen der Notizen in ihre Felder, prüfbare Regeln. Zuerst ein Probelauf — nichts ändert sich, bevor du übernimmst.",
     "dryRun": "Probelauf",
     "doneNote": "Übernommen. Starte den Probelauf noch einmal, um zu sehen, was übrig ist.",
     "words": "Geschriebener Text, den das Werk zählt: jetzt {before} Wörter, nach der Migration {after} Wörter.",
@@ -626,8 +626,8 @@
         "other": "{count} Texte ihren Teilen zugeordnet"
       },
       "duplicates": {
-        "one": "{count} Text steht doppelt (seine Teile haben eigene Texte) — bleibt ohne Zuordnung",
-        "other": "{count} Texte stehen doppelt (ihre Teile haben eigene Texte) — bleiben ohne Zuordnung"
+        "one": "{count} Text steht doppelt (seine Teile haben eigene Texte) — wird mit der Migration gelöscht",
+        "other": "{count} Texte stehen doppelt (ihre Teile haben eigene Texte) — werden mit der Migration gelöscht"
       },
       "marks": {
         "one": "{count} Begriffsmarke aus Wortlisten",
@@ -652,6 +652,10 @@
       "rules": {
         "one": "{count} Regel wird von selbst geprüft",
         "other": "{count} Regeln werden von selbst geprüft"
+      },
+      "similar": {
+        "one": "{count} Wort sieht nur aus wie ein Begriff — zum Verbinden ankreuzen",
+        "other": "{count} Wörter sehen nur aus wie ein Begriff — die zu verbindenden ankreuzen"
       }
     },
     "attachLine": "„{text}” → {node}",
@@ -676,18 +680,38 @@
       "one": "Übernehmen ({count} Eintrag)",
       "other": "Übernehmen ({count} Einträge)"
     },
-    "deleteAsk": {
-      "one": "{count} doppelten Text löschen?",
-      "other": "{count} doppelte Texte löschen?"
-    },
     "deleted": {
       "one": "{count} Text gelöscht.",
       "other": "{count} Texte gelöscht."
     },
-    "deleteButton": {
-      "one": "Den doppelten Text löschen",
-      "other": "Die {count} doppelten Texte löschen"
+    "duplicateKeptLine": "„{text}” (seine {count} Teile haben Texte) — bleibt: etwas anderes zeigt noch darauf",
+    "deleteWith": {
+      "one": "Dabei wird auch {count} doppelter Text gelöscht — seine Teile behalten ihre eigenen Texte:",
+      "other": "Dabei werden auch {count} doppelte Texte gelöscht — ihre Teile behalten ihre eigenen Texte:"
     },
-    "applyFirst": "Erst übernehmen: ein doppelter Text hängt noch an einem Teil."
+    "similarLead": "Nichts wird von selbst verbunden. Ein angekreuztes Wort wird eine Marke, und das Werk merkt sich das Wort für seinen Text.",
+    "similarLine": "{node}: „{word}” → {entry}? ({role})"
+  },
+  "similar": {
+    "title": "Ähnliche Wörter — deine Entscheidung",
+    "lead": "Diese Wörter sehen aus wie eine Form eines Begriffs, sind aber keine seiner Formen. Sie zählen nicht, bis du entscheidest: verbinden oder „ein anderes Wort“.",
+    "ask": "Ist „{word}” eine Form von „{entry}”?",
+    "where": {
+      "one": "Einmal: {places}",
+      "other": "{count}-mal: {places}"
+    },
+    "join": "Ja, verbinden",
+    "other": "Nein, ein anderes Wort",
+    "more": {
+      "one": "{count} weiteres zeigen",
+      "other": "{count} weitere zeigen"
+    },
+    "decided": {
+      "one": "{count} Entscheidung über Wörter",
+      "other": "{count} Entscheidungen über Wörter"
+    },
+    "joinedLine": "„{word}” = {entry}",
+    "otherLine": "„{word}” ≠ {entry}",
+    "undo": "Zurücknehmen"
   }
 }

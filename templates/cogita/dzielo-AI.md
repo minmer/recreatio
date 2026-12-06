@@ -34,6 +34,11 @@ Stany węzła (`stage`): `proposed` (czeka na autora), `discussion` (do poprawy 
 (zostaw), `changed` (zmieniony po akceptacji — sprawdź także to, co pod nim), `remove` (nie pisz). Stanu nie
 zmieniasz — to decyzja autora.
 
+**Zaakceptowane jest chronione.** Import nie zmieni opisu zaakceptowanego węzła ani całości (tytuł, cel, myśl, `why`,
+rola, wkład, plan pojęć, budżet …) i go nie usunie — takie zmiany są pomijane z ostrzeżeniem. Wolno tam tylko dopisać
+**notatkę** (`thread`) i **tekst**. Uważasz, że zaakceptowane trzeba zmienić? Napisz to w notatce i poproś autora, żeby
+otworzył węzeł ponownie.
+
 ### Krótka droga: kazanie
 1. Całość: temat, dla kogo, po co, czytania, jedna myśl (`project`: `title`, `audience`, `purpose`, `synopsis`,
    `approach`). Import, autor akceptuje.
@@ -85,7 +90,9 @@ wiedzy dzieła), `dimensions` / `paths` (wersje dla różnych odbiorców). Danyc
 - **Plan** to `marks` węzła — działa, zanim powstanie proza. Wskazuj **wpisy bazy wiedzy dzieła** (`@nazwa` albo id),
   nigdy listy słów w innych polach.
 - **Tekst** to, co rzeczywiście stoi w prozie: link `[[przymierze|@<id wpisu>|intro]]` (role jak wyżej; bez roli —
-  użycie) albo samo słowo — Recreatio rozpoznaje także **formy odmienione** („przymierza”, „przymierzu”, „Boga”).
+  użycie) albo samo słowo w jednej z form wpisu. **Formy odmienione** („przymierza”, „Boga”) aplikacja tylko
+  *proponuje* autorowi — liczą się dopiero, gdy autor je połączy. Gdy zależy ci, żeby słowo się liczyło, daj link.
+  Pola `wordForms` nie ustawiasz (import je pomija).
 - Kontrola porównuje oba: planowane wprowadzenie, którego tekst nie daje (`plannedNotDelivered`); wprowadzenie w
   tekście, którego plan nie przewiduje (`unplannedIntro`); użycie przed wprowadzeniem. Zanim jest tekst, ocenia tylko
   plan (kolejność, wymagania, role) i nie mówi niczego, co mógłby rozstrzygnąć dopiero tekst.
@@ -117,7 +124,8 @@ wiedzy dzieła), `dimensions` / `paths` (wersje dla różnych odbiorców). Danyc
   przepisujesz i nie usuwasz.
 - `{"key": …, "remove": true}` usuwa węzeł (z dziećmi tylko, jeśli i one są usuwane); podgląd importu pokazuje każde
   usunięcie, autor je potwierdza.
-- Nie zmieniaj `review` ani `acceptedSig` — to decyzje autora.
+- Nie zmieniaj `review` ani `acceptedSig` — to decyzje autora (import i tak je pomija).
+- Zaakceptowanych węzłów nie zmieniaj i nie usuwaj — tylko notatka i tekst (patrz wyżej).
 
 **Narzędzia MCP**: `get_work_level` (poziom, stronami, z `roundTrip`), `get_work_briefing` (reguły, poziomy, postęp;
 duże dzieło bez węzłów), `get_work_context` (wszystko przy jednym węźle, gdy piszesz tekst), `get_work_review`
