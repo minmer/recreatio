@@ -30,6 +30,8 @@ await build({
   entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile: join(workspace, 'entry.mjs'), jsx: 'automatic',
   define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }, loader: { '.css': 'empty' }, logLevel: 'error'
 });
+/* 2026-12-06 — wie in den anderen Prüfungen: kein BroadcastChannel (ein offener Kanal hielt den Prozess nach dem Ende am Leben). */
+globalThis.BroadcastChannel = undefined;
 const M = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
 await rm(workspace, { recursive: true, force: true });
 

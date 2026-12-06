@@ -106,7 +106,7 @@ export function drawingLayoutImportWarnings(
       seen.add(key);
       /* Ein Bild, das schon gelegt wurde: nur noch, ob DIESE Folie zu viel Text hat. */
       if (!first && words <= LONG_SLIDE_WORDS) continue;
-      const report = layoutDrawing(raw, { devices: ['phone'], slideWords: words, maxBoxes: 0 });
+      const report = layoutDrawing(raw, { devices: ['phone'], slideWords: words, maxBoxes: 0, quick: true });
       if (report.error !== undefined) continue;
       const all = layoutWarnings(report, { slide: true });
       const list = first ? all : all.filter((w) => report.problems.some((p) => p.code === 'slide.longText' && p.message === w));

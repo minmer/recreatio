@@ -602,6 +602,11 @@ export interface LayoutOptions {
   readonly slideWords?: number | null;
   /** Höchstens so viele Boxen je Wertesatz (die übrigen nur gezählt). */
   readonly maxBoxes?: number;
+  /**
+   * 2026-12-06 — RASCH (die Vorschau des Imports, über viele Zeichnungen): ohne die Simulation bis zur Mitte und zum Ende laufen zu lassen
+   * (das kostet je Zeichnung bis zu 4 000 Schritte); Start, die Enden der Regler und `time` bleiben. `check_drawing` prüft alles.
+   */
+  readonly quick?: boolean;
 }
 
 /** Ein fester Same (dieselben Zufallswerte bei jeder Prüfung). */
@@ -668,7 +673,7 @@ export function layoutDrawing(value: unknown, options: LayoutOptions = {}): Draw
     if (lo !== now) sets.push({ label: `${name} = ${Math.round(lo * 1000) / 1000}`, values: { [name]: lo } }); // i18n-ignore
     if (hi !== now && hi !== lo) sets.push({ label: `${name} = ${Math.round(hi * 1000) / 1000}`, values: { [name]: hi } }); // i18n-ignore
   }
-  if (base.sim !== null && !base.sim.loop) {
+  if (base.sim !== null && !base.sim.loop && options.quick !== true) {
     sets.push({ label: 'sim-half', values: {}, run: 'half' }, { label: 'sim-end', values: {}, run: 'end' });
   }
   if (base.usesTime && overrides.time === undefined) sets.push({ label: 'time = 1', values: { time: 1 } }, { label: 'time = 3', values: { time: 3 } }); // i18n-ignore
