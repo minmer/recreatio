@@ -138,5 +138,9 @@
   "daily": {
     "label": "Cel dzienny — ile kart dziennie",
     "hint": "Seria to dni z rzędu, w których cel jest osiągnięty. Każdy uczący się widzi tylko swoje dni."
+  },
+  "audience": {
+    "title": "Dla kogo i w jakiej sytuacji",
+    "hint": "Kto się tu uczy (wiek, poziom, z wyboru czy z obowiązku), co przynosi, czy ma źródło pod ręką, sam czy w klasie, po co (egzamin, konkurs, formacja). Aplikacja nic z tego nie liczy — czyta to ten, kto buduje lub ulepsza świat (także AI przez get_knowledge_setup)."
   }
 }

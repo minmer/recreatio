@@ -849,7 +849,8 @@
     "template": "Szablon „{name}”, generator „{node}”",
     "nothing": "{name}: nie ma nic do losowania (params, let albo texts).",
     "templateErrors": "{name}: {errors} Karty z niego nie powstaną.",
-    "templateNotDrawn": "{name}: dla wpisu „{entry}” nie wylosował zadania w {failed} z {probes} prób — {why}"
+    "templateNotDrawn": "{name}: dla wpisu „{entry}” nie wylosował zadania w {failed} z {probes} prób — {why}",
+    "reserved": "{name}: nazwy {names} są zarezerwowane ({list}) — parametr, \"let\" albo \"texts\" o takiej nazwie jest pomijany (generator tylko z taką nazwą nie daje karty). Zmień nazwę, np. na \"n\" albo \"k\"."
   },
   "landscape": {
     "circle": "Kolejność nauki („Najpierw trzeba znać”) zamyka koło: {list} — w krajobrazie koło liczy się jako jeden krok, a ścieżka i poziomy pomijają jedno połączenie. Popraw je.",

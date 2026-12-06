@@ -27,6 +27,14 @@
         "other": "{name}: {count} z {total} odpowiedzi nie ma zdania informacji zwrotnej."
       },
       "fix": "Daj każdej odpowiedzi własne zdanie („feedback”, jedno na odpowiedź, w tej samej kolejności), które mówi, dlaczego jest dobra albo zła."
+    },
+    "noExplanation": {
+      "message": "{name}: brak wyjaśnienia po odpowiedzi.",
+      "fix": "Daj pytaniu „explanation” (2–4 zdania zaraz po odpowiedzi, także w powtórkach): dlaczego dobra odpowiedź jest dobra."
+    },
+    "noExplainSlide": {
+      "message": "{name}: niepołączone ze slajdem, który je wyjaśnia.",
+      "fix": "Wskaż w „explain” slajd (lub slajdy), który tego uczy: po odpowiedzi da się go otworzyć z pytania, także w powtórkach."
     }
   },
   "tower": {
@@ -38,10 +46,6 @@
       "message": "Wieża {name}: poprawna odpowiedź jest najdłuższa w {count} z {total} pytań wyboru ({share} %).",
       "fix": "Niech złe odpowiedzi będą tak długie i wiarygodne jak dobra — dobra może być najdłuższa najwyżej w 3 na 10 pytań."
     },
-    "positions": {
-      "message": "Wieża {name}: poprawna odpowiedź stoi na miejscu {position} w {count} z {total} pytań wyboru.",
-      "fix": "Rozłóż miejsce poprawnej odpowiedzi równo na pytania."
-    },
     "longConquest": {
       "message": "Wieża {name}: jedno podejście zadaje {count} pytań ({cards} kart) — więcej niż około {max} zniechęca uczących się.",
       "fix": "Warianty jednego kroku (drugie pytanie po błędzie, pytania zapasowe) umieść w jednej \"group\": podejście zadaje jedno pytanie z każdej grupy. Celuj w najwyżej około {max} grup na wieżę."
@@ -49,8 +53,8 @@
   },
   "slide": {
     "long": {
-      "message": "{name}: {count} słów — slajd niesie jedną myśl, najwyżej około {max} słów.",
-      "fix": "Podziel go na dwa slajdy albo wytnij to, czego uczący się tu nie potrzebuje."
+      "message": "{name}: {count} słów. Slajd z zadaniem lub wyjaśnieniem niesie jedną myśl i jest krótki (około {max} słów); slajd, który opowiada lub omawia tekst, może być dłuższy, jeśli pozostaje zrozumiały.",
+      "fix": "Jeśli to slajd z zadaniem lub wyjaśnieniem: podziel go albo wytnij, czego uczący się tu nie potrzebuje. Slajd opowiadający może zostać, jeśli trzyma uwagę."
     }
   },
   "path": {
@@ -73,6 +77,18 @@
     "noQuestions": {
       "message": "Ścieżka {name} pokazuje slajdy, ale o nic nie pyta.",
       "fix": "Na przemian: jeden–dwa slajdy, potem pytanie dokładnie o nie."
+    },
+    "wrongSameAsRight": {
+      "message": "{name} w {path}: zła odpowiedź prowadzi do tego samego następnego kroku co dobra — błąd zostaje niewyjaśniony.",
+      "fix": "Każdą złą odpowiedź poprowadź do własnego slajdu pomocy, który wyjaśnia (onWrong.show, dla częstego błędu onWrong.byTag), ewentualnie łatwiejsze sprawdzenie (onWrong.check), potem dalej (\"then\": \"continue\")."
+    },
+    "helpRepeatsMain": {
+      "message": "{name} w {path}: pomoc po błędzie pokazuje slajd głównej drogi ({list}) — uczący się czyta ten sam tekst jeszcze raz.",
+      "fix": "Napisz slajd pomocy dla tego błędu: inne podejście (rozpisane kroki, obraz, kontrprzykład), nie znowu slajd głównej drogi."
+    },
+    "noOpening": {
+      "message": "Ścieżka {path}: nie zaczyna się ekranem wprowadzającym (gdzie stoi uczący się, co przynosi ta droga) i wyborem drogi.",
+      "fix": "Pierwszym krokiem zrób \"choice\" z \"of\" = slajd wprowadzający (bez zadania) i \"hold\": true; jego opcje to drogi (np. „Spróbuję bez pomocy” / „Wytłumacz mi krok po kroku”)."
     }
   },
   "line": {

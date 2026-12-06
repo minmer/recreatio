@@ -13,10 +13,12 @@ namespace Api;
 /// mit seinem bleibenden Namen und einem Satz, was ihn behebt. Sie blockiert nie einen Import.
 ///
 /// <para>
-/// <b>Derselbe Code wie in der App</b> (Wiedza → „Do zrobienia" → „Kontrola świata"): <c>frontend/src/app/cogita/worldChecks.ts</c>,
-/// gebündelt in <c>ImportCheck.js</c> und mit Jint ausgeführt (<see cref="ImportCheck.RunWorldChecksAsync"/>) — auf der
-/// Abschrift der Baza (die des Zugangs, mit ihren Uwagi). Eine Rechnung dauert bei einer grossen Welt Sekunden; das Ergebnis
-/// bleibt je Abschrift und Sprache eine Weile liegen, damit Seiten (<c>offset</c>) nicht jedes Mal neu rechnen.
+/// <b>Derselbe Code wie in der App</b> (Wiedza → „Do zrobienia" → „Kontrola świata"): <c>frontend/src/app/cogita/worldChecks.ts</c>.
+/// 2026-12-06 — der Browser, der die Abschrift baut, rechnet ihn mit (aiSnapshot.ts, <c>setup.worldChecks</c>, alle drei Sprachen;
+/// ~1 s je Sprache für 10 000 Einträge); hier wird nur gelesen, gefiltert und geblättert (<see cref="WorldChecksOfSnapshot"/>).
+/// Eine ältere Abschrift ohne Befunde: gebündelt in <c>ImportCheck.js</c> mit Jint (<see cref="ImportCheck.RunWorldChecksAsync"/>) —
+/// nur bis <see cref="WorldChecksServerMaxEntries"/> Einträge (eine grössere lief in Zeitgrenzen und aus dem Speicher); das
+/// Ergebnis bleibt je Abschrift und Sprache eine Weile liegen, damit Seiten (<c>offset</c>) nicht jedes Mal neu rechnen.
 /// </para>
 /// </summary>
 public sealed partial class AiMcpTools
@@ -41,14 +43,14 @@ public sealed partial class AiMcpTools
         "World checks of the guide guide-good-world (read it first: get_import_format guide-good-world): findings per base, tower and path — code, weight " +
         "(must: the app does not work as intended; should: a rule of the guide is broken; info: a suggestion), the entity with its lasting name (as an import " +
         "uses it), its tower and path, the step of the path, and how to fix it. Nothing is blocked: the owner can import anyway — treat the list as your to-do list " +
-        "next to get_feedback. Codes: world.* (linear: the towers form one line like a text; oneLevel: no levels of detail; noThreads: no order across the source — no character or topic threads; dimensions: info, what the world has), question.* (flash, untaught, noTower, noFeedback, classInTower), tower.* (noCore, longestCorrect, positions, longConquest: one conquest run still asks more than 12 questions — one per variant group or ungrouped question; put variants of a step into one \"group\"), slide.long, path.* " +
-        "(severalTowers, slidesInRow, questionsInRow, longClosing, noQuestions), line.ticket, fork.*, mistakeTag.*, tag.*, levels.standard, feedback.open, " +
-        "flow.preview and preview.* (the import preview's own messages for the whole base), map.* (the world map's notes for authors). The data is the base's " +
-        "AI snapshot (rebuilt 45 s after a change while someone who writes there has a tab open, and right after an import) — when SnapshotCurrent is false, " +
-        "run it again after the owner opens the base. Filter with weight, code (exact or a prefix such as \"tower.\"), entity; page with offset.";
+        "next to get_feedback. Codes: world.* (linear: the towers form one line like a text; oneLevel: no levels of detail; noThreads: no order across the source — no character or topic threads; dimensions: info, what the world has), question.* (flash, untaught, noTower, noFeedback, noExplanation: a form without options has no \"explanation\", noExplainSlide: a tower question names no slide in \"explain\", classInTower), tower.* (noCore, longestCorrect, longConquest: one conquest run still asks more than 12 questions — one per variant group or ungrouped question; put variants of a step into one \"group\"), slide.long, path.* " +
+        "(severalTowers, slidesInRow, questionsInRow, longClosing, noQuestions, noOpening: a self-study path does not open with the introductory choice (\"of\" + \"hold\"), wrongSameAsRight: a wrong answer leads where a right one does — no help, helpRepeatsMain: help shows a main-path slide), line.ticket, fork.*, mistakeTag.*, tag.*, levels.standard, feedback.open, " +
+        "flow.preview and preview.* (the import preview's own messages for the whole base), map.* (the world map's notes for authors). The findings are " +
+        "computed together with the base's AI snapshot in the browser of someone who writes there (rebuilt 45 s after a change while such a tab is open, and " +
+        "right after an import) — they are the state of MadeAt; when SnapshotCurrent is false, run it again after the snapshot is rebuilt. Filter with weight, code (exact or a prefix such as \"tower.\"), entity; page with offset.";
 
     [McpServerTool(Name = "get_world_checks", Title = "Kontrola świata", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Check a knowledge base (a Cogita world) against the guide for good worlds (guide-good-world) — exactly as the app computes it (one implementation): every finding with code, weight (must / should / info), the entity with its lasting name, its tower and path (and step), the message and a fix hint. Checks: first whether the world is many-dimensional, not a text (world.linear, world.oneLevel, world.noThreads, and world.dimensions as info — levels of detail, blocks, deepenings, overviews, question paths, tags across parts, joining towers), flash questions (the app must grade every question), questions no slide teaches in their prerequisite chain, questions belonging to no tower, one/many options without feedback, towers without a key question (core), class questions (votes, predictions: 'use': 'lesson' or asked as 'predict') that sit in a tower instead of only in teaching paths, help after a wrong answer that shows a slide of the main path again (import warning repeatsMain), the correct option longest in more than 30 % of a tower's choice questions or always at the same position, slides over ~130 words, paths through more than one tower, more than 3 slides or 2 questions in a row outside the closing block, closing blocks over 4 questions, line tickets requiring more than the first tower, fork labels over 32 / hints over 100 characters, error tags without help in the path, map tags and error tags used once or nearly duplicated, conquest levels different from the recommended standard (info), open feedback items, plus the import preview's messages for the whole base and the world map's notes for authors. Never blocks anything. Run it before you start improving a world and again after the owner's import.")]
+    [Description("Check a knowledge base (a Cogita world) against the guide for good worlds (guide-good-world) — exactly as the app computes it (one implementation): every finding with code, weight (must / should / info), the entity with its lasting name, its tower and path (and step), the message and a fix hint. Checks: first whether the world is many-dimensional, not a text (world.linear, world.oneLevel, world.noThreads, and world.dimensions as info — levels of detail, blocks, deepenings, overviews, question paths, tags across parts, joining towers), flash questions (the app must grade every question), questions no slide teaches in their prerequisite chain, questions belonging to no tower, one/many options without feedback, towers without a key question (core), class questions (votes, predictions: 'use': 'lesson' or asked as 'predict') that sit in a tower instead of only in teaching paths, help after a wrong answer that shows a slide of the main path again (import warning repeatsMain), the correct option longest in more than 30 % of a tower's choice questions or always at the same position, slides over ~130 words, paths through more than one tower, more than 3 slides or 2 questions in a row outside the closing block, closing blocks over 4 questions, line tickets requiring more than the first tower, fork labels over 32 / hints over 100 characters, error tags without help in the path, map tags and error tags used once or nearly duplicated, conquest levels different from the recommended standard (info), open feedback items, plus the import preview's messages for the whole base and the world map's notes for authors. Never blocks anything. Run it before you start improving a world and again after the owner's import. The findings are computed in the browser together with the base's AI snapshot (the same code as the app, the state of SnapshotMadeAt, all three languages) — the server only filters and pages them, so it works for bases of any size; for an older snapshot without them the server computes them itself only for small bases (up to 3000 entries), otherwise the tool says how to get the snapshot rebuilt.")]
     public static async Task<WorldChecksResult> GetWorldChecks(
         IHttpContextAccessor http, Db db, IConfiguration config,
         [Description("Knowledge base id, name or handle; empty when only one knowledge base is authorized.")] string? collection = null,
@@ -63,7 +65,26 @@ public sealed partial class AiMcpTools
         using var o = await OpenAsync(http, db, config, cancellationToken);
         var p = KnowledgeBaseFor(o, collection)
             ?? throw new McpException("not_found: no knowledge base given — several (or none) are authorized. Give collection (see list_collections).");
+        return await WorldChecksFor(p, weight, code, entity, offset, limit, language, cancellationToken);
+    }
+
+    /// <summary>Der Kern von <c>get_world_checks</c> für eine geöffnete Abschrift — ohne Link prüfbar (<c>Api.Tests</c>).</summary>
+    public static async Task<WorldChecksResult> WorldChecksFor(AiAccess.Snapshot p, string? weight = null, string? code = null, string? entity = null,
+        int offset = 0, int limit = WorldChecksDefault, string? language = null, CancellationToken cancellationToken = default)
+    {
         var lang = ImportCheck.LanguageOf(language);
+
+        /* 2026-12-06 — mit der Abschrift im Browser gerechnet (aiSnapshot.ts, setup.worldChecks): nur lesen, filtern, blättern. */
+        var inSnapshot = p.Setup.ValueKind == JsonValueKind.Object && p.Setup.TryGetProperty("worldChecks", out var wc) && wc.ValueKind == JsonValueKind.Object ? wc : default;
+        if (inSnapshot.ValueKind == JsonValueKind.Object && inSnapshot.TryGetProperty("findings", out var listed) && listed.ValueKind == JsonValueKind.Array)
+            return WorldChecksOfSnapshot(inSnapshot, lang, p.Name, Ids.ToText(p.LibraryId), p.Current, p.MadeAt, weight, code, entity, offset, limit);
+        var failedInBrowser = inSnapshot.ValueKind == JsonValueKind.Object && inSnapshot.TryGetProperty("error", out var err) && err.ValueKind == JsonValueKind.String ? err.GetString() : null;
+
+        /*
+          Ohne Befunde in der Abschrift (eine ältere Abschrift, oder die Kontrolle scheiterte im Browser): mit Jint im Dienst — nur
+          für kleine Bazy. Eine grosse (Science: ~10 000 Einträge) lief hier in Zeitgrenzen, Bad Gateway und OutOfMemory.
+        */
+        if (p.Items.Count > WorldChecksServerMaxEntries) throw new McpException(NoChecksMessage(p, failedInBrowser));
         var key = $"{Ids.ToText(p.LibraryId)}|{p.MadeAt}|{lang}";
         var cached = WorldChecksMemo.TryGetValue(key, out var had) && DateTime.UtcNow - had.At < WorldChecksKeep;
         string json;
@@ -76,7 +97,12 @@ public sealed partial class AiMcpTools
                dieselbe Rechnung (sonst legt jede gleichzeitige Anfrage ihre eigene Maschine mit der ganzen Baza in den Speicher). */
             var run = WorldChecksRunning.GetOrAdd(key, k => new Lazy<Task<ImportCheck.Outcome>>(async () =>
             {
-                try { return await ImportCheck.RunWorldChecksAsync(ImportCheck.BaseJsonOf(p), lang, CancellationToken.None); }
+                try
+                {
+                    var baseJson = ImportCheck.BaseJsonOf(p);
+                    if (baseJson.Length > WorldChecksServerMaxChars) throw new McpException(NoChecksMessage(p, failedInBrowser));
+                    return await ImportCheck.RunWorldChecksAsync(baseJson, lang, CancellationToken.None);
+                }
                 finally { WorldChecksRunning.TryRemove(k, out var _); }
             }));
             try
@@ -95,24 +121,86 @@ public sealed partial class AiMcpTools
             if (WorldChecksMemo.Count > 32) WorldChecksMemo.Clear();
             WorldChecksMemo[key] = (DateTime.UtcNow, json, ms);
         }
-        return WorldChecksOf(json, p.Name, Ids.ToText(p.LibraryId), p.Current, p.MadeAt, weight, code, entity, offset, limit, ms, cached);
+        return WorldChecksOf(json, p.Name, Ids.ToText(p.LibraryId), p.Current, p.MadeAt, weight, code, entity, offset, limit, ms, cached,
+            failedInBrowser is null ? ComputedOnServer : $"{ComputedOnServer} (The browser's own run failed when the snapshot was made: {failedInBrowser})");
     }
 
-    /// <summary>Der Kern von <c>get_world_checks</c> — aus dem JSON des Skripts, ohne Link prüfbar (<c>Api.Tests</c>).</summary>
+    /// <summary>
+    /// 2026-12-06 — so gross darf eine Baza sein, deren Abschrift keine Befunde trägt, damit der Dienst sie selbst rechnet (Jint):
+    /// ~4500 Einträge brauchten ~12 s und Hunderte MB; eine mit ~10 000 lief in Zeitgrenzen und aus dem Speicher.
+    /// </summary>
+    public const int WorldChecksServerMaxEntries = 3000;
+    /// <summary>Dazu höchstens so viele Zeichen Abschrift (Einträge mit langen Daten).</summary>
+    public const int WorldChecksServerMaxChars = 12 * 1024 * 1024;
+
+    private const string ComputedInBrowser =
+        " SOURCE: computed in the browser of someone who writes in the base together with its AI snapshot (MadeAt; Milliseconds = the time there, for all languages) — the same code as the app; the findings are the state of MadeAt.";
+    private const string ComputedOnServer =
+        " SOURCE: computed on the server from the AI snapshot (this snapshot predates world checks in snapshots; the next rebuild carries them).";
+
+    /// <summary>Was ein Assistent hört, wenn eine grosse Baza (noch) keine Befunde in ihrer Abschrift hat.</summary>
+    internal static string NoChecksMessage(AiAccess.Snapshot p, string? failedInBrowser) =>
+        failedInBrowser is not null
+            ? $"check_failed: the world check of „{p.Name}” failed in the browser when its AI snapshot was made ({failedInBrowser}), and the base is too large ({p.Items.Count} entries) to compute it on the server. Tell the owner; after a fix in the app the next snapshot carries the findings."
+            : $"snapshot_without_checks: the AI snapshot of „{p.Name}” (made {p.MadeAt ?? "?"}) does not carry the world checks yet, and the base is too large ({p.Items.Count} entries; the server computes them itself only up to {WorldChecksServerMaxEntries}). " +
+              "Ask the owner to open the base's area in Recreatio once — tab „Dostęp” (AI access) rebuilds old snapshots, or „Odśwież teraz” / Refresh now — or to make any change in the base; the rebuilt snapshot carries the findings. Then call get_world_checks again.";
+
+    /// <summary>Der Kern von <c>get_world_checks</c> — aus dem JSON des Skripts (Jint), ohne Link prüfbar (<c>Api.Tests</c>).</summary>
     public static WorldChecksResult WorldChecksOf(string json, string collection, string collectionId, bool? current, string? madeAt,
-        string? weight = null, string? code = null, string? entity = null, int offset = 0, int limit = WorldChecksDefault, long ms = 0, bool cached = false)
+        string? weight = null, string? code = null, string? entity = null, int offset = 0, int limit = WorldChecksDefault, long ms = 0, bool cached = false, string? source = null)
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
-        static string S(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
-        static int N(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.TryGetInt32(out var n) ? n : 0;
         static WorldCheckRef? R(JsonElement f, string name) =>
-            f.TryGetProperty(name, out var r) && r.ValueKind == JsonValueKind.Object ? new WorldCheckRef(S(r, "id"), S(r, "name"), S(r, "label")) : null;
+            f.TryGetProperty(name, out var r) && r.ValueKind == JsonValueKind.Object ? new WorldCheckRef(CheckText(r, "id"), CheckText(r, "name"), CheckText(r, "label")) : null;
         var all = new List<WorldFindingInfo>();
         if (root.TryGetProperty("findings", out var list) && list.ValueKind == JsonValueKind.Array)
             foreach (var f in list.EnumerateArray())
-                all.Add(new WorldFindingInfo(S(f, "code"), S(f, "weight"), S(f, "message"), S(f, "fix"), R(f, "entity"), R(f, "tower"), R(f, "path"), S(f, "step") is { Length: > 0 } step ? step : null));
+                all.Add(new WorldFindingInfo(CheckText(f, "code"), CheckText(f, "weight"), CheckText(f, "message"), CheckText(f, "fix"), R(f, "entity"), R(f, "tower"), R(f, "path"), CheckText(f, "step") is { Length: > 0 } step ? step : null));
+        root.TryGetProperty("size", out var size);
+        return PageOf(all, size, collection, collectionId, current, madeAt, weight, code, entity, offset, limit, ms, cached, source ?? "");
+    }
 
+    /// <summary>
+    /// 2026-12-06 — DIE BEFUNDE AUS DER ABSCHRIFT (<c>setup.worldChecks</c>, aiSnapshot.ts <c>worldChecksForAi</c>): Sätze je Sprache in
+    /// <c>texts</c> (an derselben Stelle derselbe Satz in jeder Sprache), Dinge in <c>refs</c> (<c>[Kennung, Name, Etikett]</c>), ein
+    /// Befund nennt beides mit seiner Stelle. Die Sprache: die gewählte, sonst Englisch, sonst die erste der Abschrift.
+    /// </summary>
+    public static WorldChecksResult WorldChecksOfSnapshot(JsonElement checks, string lang, string collection, string collectionId, bool? current, string? madeAt,
+        string? weight = null, string? code = null, string? entity = null, int offset = 0, int limit = WorldChecksDefault)
+    {
+        var texts = checks.TryGetProperty("texts", out var t) && t.ValueKind == JsonValueKind.Object ? t : default;
+        JsonElement words = default;
+        var used = lang;
+        foreach (var l in new[] { lang, "en" }.Concat(texts.ValueKind == JsonValueKind.Object ? texts.EnumerateObject().Select(x => x.Name) : []))
+            if (texts.ValueKind == JsonValueKind.Object && texts.TryGetProperty(l, out var w) && w.ValueKind == JsonValueKind.Array) { words = w; used = l; break; }
+        var sentences = words.ValueKind == JsonValueKind.Array ? words.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() ?? "" : "").ToArray() : [];
+        var refs = checks.TryGetProperty("refs", out var r) && r.ValueKind == JsonValueKind.Array
+            ? r.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.Array && x.GetArrayLength() == 3
+                ? new WorldCheckRef(x[0].GetString() ?? "", x[1].GetString() ?? "", x[2].GetString() ?? "") : null).ToArray()
+            : [];
+        string Sentence(JsonElement f, string name) => f.TryGetProperty(name, out var v) && v.TryGetInt32(out var i) && i >= 0 && i < sentences.Length ? sentences[i] : "";
+        WorldCheckRef? Ref(JsonElement f, string name) => f.TryGetProperty(name, out var v) && v.TryGetInt32(out var i) && i >= 0 && i < refs.Length ? refs[i] : null;
+        var all = new List<WorldFindingInfo>();
+        if (checks.TryGetProperty("findings", out var list) && list.ValueKind == JsonValueKind.Array)
+            foreach (var f in list.EnumerateArray())
+                if (f.ValueKind == JsonValueKind.Object)
+                    all.Add(new WorldFindingInfo(CheckText(f, "code"), CheckText(f, "weight"), Sentence(f, "message"), Sentence(f, "fix"), Ref(f, "entity"), Ref(f, "tower"), Ref(f, "path"), CheckText(f, "step") is { Length: > 0 } step ? step : null));
+        checks.TryGetProperty("size", out var size);
+        var ms = checks.TryGetProperty("ms", out var m) && m.TryGetInt64(out var n) ? n : 0;
+        var source = ComputedInBrowser
+            + (used != lang ? $" The snapshot has no messages in \"{lang}\"; they are in \"{used}\"." : "")
+            + (checks.TryGetProperty("dropped", out var d) && d.TryGetInt32(out var dropped) && dropped > 0 ? $" {dropped} more findings did not fit into the snapshot (the last ones, info first)." : "");
+        return PageOf(all, size, collection, collectionId, current, madeAt, weight, code, entity, offset, limit, ms, true, source);
+    }
+
+    private static string CheckText(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+
+    /// <summary>Filter, Seiten und Zahlen — für beide Herkünfte gleich.</summary>
+    private static WorldChecksResult PageOf(List<WorldFindingInfo> all, JsonElement size, string collection, string collectionId, bool? current, string? madeAt,
+        string? weight, string? code, string? entity, int offset, int limit, long ms, bool cached, string source)
+    {
+        static int N(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.TryGetInt32(out var n) ? n : 0;
         var weights = (weight ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(w => w.ToLowerInvariant()).ToHashSet();
         var wantCode = (code ?? "").Trim();
         var wantEntity = (entity ?? "").Trim();
@@ -128,8 +216,7 @@ public sealed partial class AiMcpTools
         var page = chosen.Skip(skip).Take(take).ToList();
         var next = skip + page.Count < chosen.Count ? skip + page.Count : (int?)null;
         var codes = all.GroupBy(f => (f.Code, f.Weight)).Select(g => new WorldCodeCount(g.Key.Code, g.Key.Weight, g.Count())).ToList();
-        root.TryGetProperty("size", out var size);
-        var note = WorldChecksNote + (current == false ? " STALE SNAPSHOT: the knowledge base changed after its AI snapshot was made — the findings may miss the newest changes." : "");
+        var note = WorldChecksNote + source + (current == false ? " STALE SNAPSHOT: the knowledge base changed after its AI snapshot was made — the findings may miss the newest changes." : "");
         return new WorldChecksResult(collection, collectionId, current, madeAt, note,
             N(size, "towers"), N(size, "paths"), N(size, "questions"), N(size, "slides"), N(size, "feedbackOpen"),
             all.Count(f => f.Weight == "must"), all.Count(f => f.Weight == "should"), all.Count(f => f.Weight == "info"), codes,

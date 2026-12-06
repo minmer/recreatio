@@ -25,6 +25,14 @@
         "other": "{name}: {count} von {total} Möglichkeiten haben keinen Rückmeldungssatz."
       },
       "fix": "Gib jeder Möglichkeit ihren eigenen Satz („feedback“, einer je Möglichkeit, in derselben Reihenfolge), der sagt, warum sie richtig oder falsch ist."
+    },
+    "noExplanation": {
+      "message": "{name}: keine Erklärung nach der Antwort.",
+      "fix": "Der Frage ihre „explanation“ geben (2–4 Sätze gleich nach der Antwort, auch in Wiederholungen): warum die richtige Antwort richtig ist."
+    },
+    "noExplainSlide": {
+      "message": "{name}: nicht mit der Folie verbunden, die sie erklärt.",
+      "fix": "Die Folie (oder Folien), die es lehrt, in „explain“ nennen: nach der Antwort lässt sie sich von der Frage aus öffnen, auch in Wiederholungen."
     }
   },
   "tower": {
@@ -36,10 +44,6 @@
       "message": "Turm {name}: die richtige Möglichkeit ist die längste in {count} von {total} Auswahlfragen ({share} %).",
       "fix": "Mach die falschen Möglichkeiten so lang und glaubwürdig wie die richtige — die richtige darf höchstens in 3 von 10 Fragen die längste sein."
     },
-    "positions": {
-      "message": "Turm {name}: die richtige Möglichkeit steht an Stelle {position} in {count} von {total} Auswahlfragen.",
-      "fix": "Verteile die Stelle der richtigen Möglichkeit gleichmässig über die Fragen."
-    },
     "longConquest": {
       "message": "Turm {name}: ein Durchgang fragt {count} Fragen ({cards} Karten) — mehr als etwa {max} entmutigt die Lernenden.",
       "fix": "Die Fassungen eines Schritts (die zweite Frage nach einem Fehler, die Reservefragen) in eine \"group\" stellen: ein Durchgang fragt eine Frage je Gruppe. Höchstens etwa {max} Gruppen je Turm."
@@ -47,8 +51,8 @@
   },
   "slide": {
     "long": {
-      "message": "{name}: {count} Wörter — eine Folie trägt einen Gedanken, höchstens etwa {max} Wörter.",
-      "fix": "Teile sie in zwei Folien oder streiche, was der Lernende hier nicht braucht."
+      "message": "{name}: {count} Wörter. Eine Folie mit einer Aufgabe oder Erklärung trägt einen Gedanken und bleibt kurz (etwa {max} Wörter); eine Folie, die erzählt oder einen Text bespricht, darf länger sein, solange sie verständlich bleibt.",
+      "fix": "Ist es eine Folie mit Aufgabe oder Erklärung: teilen oder kürzen, was der Lernende hier nicht braucht. Eine erzählende Folie darf bleiben, wenn sie den Lernenden hält."
     }
   },
   "path": {
@@ -71,6 +75,18 @@
     "noQuestions": {
       "message": "Pfad {name} zeigt Folien, fragt aber nichts.",
       "fix": "Im Wechsel: ein, zwei Folien, dann eine Frage genau zu ihnen."
+    },
+    "wrongSameAsRight": {
+      "message": "{name} in {path}: eine falsche Antwort führt zum selben nächsten Schritt wie eine richtige — der Fehler bleibt unerklärt.",
+      "fix": "Jede falsche Antwort zu einer eigenen Hilfsfolie führen, die erklärt (onWrong.show, je häufigem Fehler onWrong.byTag), wahlweise eine leichtere Prüfung (onWrong.check), dann weiter (\"then\": \"continue\")."
+    },
+    "helpRepeatsMain": {
+      "message": "{name} in {path}: die Hilfe nach einem Fehler zeigt eine Folie des Hauptweges ({list}) — der Lernende liest denselben Text noch einmal.",
+      "fix": "Für diesen Fehler eine Hilfsfolie schreiben: ein anderer Zugang (Schritte vorgerechnet, ein Bild, ein Gegenbeispiel), nicht noch einmal die Folie des Hauptweges."
+    },
+    "noOpening": {
+      "message": "Pfad {path}: er beginnt nicht mit dem Eröffnungsbildschirm (wo der Lernende steht, was dieser Pfad bringt) und der Wahl des Weges.",
+      "fix": "Den ersten Schritt zu einem \"choice\" machen mit \"of\" = der Eröffnungsfolie (ohne Aufgabe) und \"hold\": true; seine Möglichkeiten sind die Wege (z. B. „Ich versuche es ohne Hilfe“ / „Erklär es Schritt für Schritt“)."
     }
   },
   "line": {

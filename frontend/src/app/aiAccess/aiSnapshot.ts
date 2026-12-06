@@ -45,13 +45,16 @@ import { landscapeLayouts, type LandscapeLayoutDoc } from '../cogita/landscapeEx
 import { tagsForAi, worldLayouts, type TagRowForAi, type WorldLayoutDoc } from '../cogita/worldmap/wmExport';
 import { exportSetup, nameIn, type KnowledgeSetup } from '../cogita/json';
 import { feedbackForAi } from '../cogita/feedback';
-import { CogitaLibrary } from '../cogita/store';
+import { CogitaLibrary, readSettings } from '../cogita/store';
+import { MAX_SOURCES } from '../cogita/sources';
+import type { Card } from '../cogita/cardBasics';
+import { worldChecks, type WorldCheckReport } from '../cogita/worldChecks';
 import { fieldData, textTypeKind } from '../cogita/kinds';
 import { FIELD_TYPE_LABEL, FIELD_TYPES, labelOf, tellOf, VALUE_STATE_LABEL, VALUE_STATES, type KindDef } from '../cogita/schema';
 import { QUESTION_TYPES } from '../cogita/questionTypes';
 import type { LibraryKind } from '../library/library';
 import { bibleDoc, markupDoc } from '../library/libraryJson';
-import { t } from '../core/i18n';
+import { langLoaded, loadLang, t, withLang, type Lang } from '../core/i18n';
 import {
   entryTitle, ids, kindOf, LIBRARY_KINDS, refTarget, shownMarkup, textTypeName, WRITING_KINDS,
   type LibEntry, type LibField, type LibKind, type Lookup
@@ -103,7 +106,51 @@ export interface SnapshotSetup extends KnowledgeSetup {
   readonly feedback?: readonly Record<string, unknown>[];
   /** 2026-11-22 (A5) — die Tags der Welt mit ihrer Hierarchie und den Türmen darunter (`tagsForAi`): erst lesen, dann taggen. */
   readonly tags?: readonly TagRowForAi[];
+  /** 2026-12-06 — die Kontrolle der Welt (`worldChecks`), mit der Abschrift gerechnet: MCP `get_world_checks` liest sie hier. */
+  readonly worldChecks?: SnapshotWorldChecks;
 }
+
+/**
+ * 2026-12-06 — EIN BEFUND IN DER ABSCHRIFT: wie in `WorldCheckReport`, aber Meldung und Behebung als Stelle in `texts` (je Sprache
+ * eine Liste, an derselben Stelle derselbe Satz in jeder Sprache; gleiche Sätze stehen nur einmal da), Eintrag, Turm und Pfad als
+ * Stelle in `refs` (je Ding einmal: `[Kennung, bleibender Name, wie es heisst]`).
+ */
+export interface SnapshotFinding {
+  readonly code: string;
+  readonly weight: string;
+  readonly message: number;
+  readonly fix: number;
+  readonly entity?: number;
+  readonly tower?: number;
+  readonly path?: number;
+  readonly step?: string;
+}
+
+/**
+ * 2026-12-06 — DIE KONTROLLE DER WELT MIT DER ABSCHRIFT (MCP `get_world_checks`). Vorher rechnete der Dienst sie mit Jint aus der
+ * Abschrift — bei einer Baza mit ~10 000 Einträgen lief das in Zeitgrenzen und aus dem Speicher. Hier rechnet sie der Browser, der
+ * die Abschrift ohnehin baut (dieselbe Baza, dieselben Karten, in Node ~1 s für 10 000 Einträge), in allen geladenen Sprachen
+ * (`langs`); der Dienst liest, filtert und blättert nur. `error`: die Kontrolle scheiterte (die Abschrift ist trotzdem ganz).
+ */
+export interface SnapshotWorldChecks {
+  readonly v: 1;
+  readonly langs: readonly Lang[];
+  /** Wie lange die Kontrolle in allen Sprachen zusammen dauerte. */
+  readonly ms: number;
+  readonly size?: WorldCheckReport['size'];
+  readonly view?: string | null;
+  readonly texts?: Readonly<Partial<Record<Lang, readonly string[]>>>;
+  readonly refs?: readonly (readonly [string, string, string])[];
+  readonly findings?: readonly SnapshotFinding[];
+  /** So viele Befunde fielen über `MAX_FINDINGS` weg (die letzten — Hinweise zuerst, nach der Ordnung must → should → info). */
+  readonly dropped?: number;
+  readonly error?: string;
+}
+
+/** Höchstens so viele Befunde trägt eine Abschrift (eine Welt mit 10 000 Einträgen hat ~12 000). */
+export const MAX_FINDINGS = 40_000;
+/** In diesen Sprachen (die erste ist die der Meldungen im Dienst, wenn keine gewählt ist). */
+const CHECK_LANGS: readonly Lang[] = ['pl', 'en', 'de'];
 
 /** Ein Text eines Werks: sein Verzeichnis und seine Teile (die schweren Einträge, vorher geholt — `aiAccess.ts`). */
 export interface ScopeText {
@@ -563,7 +610,7 @@ export function snapshotDoc(parts: readonly ScopePart[], libraryId: string, made
   const look = scopeLookup(parts, bases);
   const lib = bases.get(libraryId);
   const entries = part.kind === 'knowledge' && lib !== undefined ? baseEntries(part, lib, look) : sourceEntries(part, look);
-  const works = part.kind === 'writing' ? worksOf(part, look, bases) : [];
+  const works = part.kind === 'writing' ? worksOf(part, look, basesOf(parts, true)) : [];
   return {
     v: SNAPSHOT_VERSION,
     library: libraryId,
@@ -607,13 +654,37 @@ function worksOf(part: ScopePart, look: Lookup, bases: ReadonlyMap<string, Cogit
   }
 }
 
-/** Jede Baza wiedzy des Links mit den anderen Behältern des Links als Quellen — nur mit ihnen. */
-function basesOf(parts: readonly ScopePart[]): Map<string, CogitaLibrary> {
+/**
+ * Jede Baza wiedzy des Links mit ihren Quellen — nur mit denen, die auch im Link liegen.
+ *
+ * 2026-12-06 — QUELLEN SIND, WAS DIE EINSTELLUNGEN NENNEN (wie in der App, `cogita/sources.ts` `loadSources`: die genannten, dann
+ * deren genannte, breit zuerst, höchstens `MAX_SOURCES`). Vorher war JEDER andere Behälter des Links eine Quelle: in einem Link
+ * über einen ganzen Bereich trug dann jede Baza die Einträge, Rodzaje und Tags aller anderen (Tags von „Lalka" und „Dżuma" in einer
+ * Welt der Physik). `linkWide`: wie früher — nur für die Werke eines Skryptorium (`worksOf`), deren Wissen ausdrücklich genannte
+ * Einträge aus jeder Baza des Links nimmt.
+ */
+function basesOf(parts: readonly ScopePart[], linkWide = false): Map<string, CogitaLibrary> {
   const bases = new Map<string, CogitaLibrary>();
+  const byId = new Map(parts.map((p) => [p.store.libraryId, p] as const));
   for (const one of parts) {
     if (one.kind !== 'knowledge') continue;
     const lib = new CogitaLibrary(one.store, false);
-    lib.setSources(parts.filter((o) => o !== one).map((o) => ({ store: o.store, kind: o.kind, name: o.name })));
+    if (linkWide) lib.setSources(parts.filter((o) => o !== one).map((o) => ({ store: o.store, kind: o.kind, name: o.name })));
+    else {
+      const sources: { store: LibraryStore; kind: LibraryKind; name: string }[] = [];
+      const seen = new Set<string>([one.store.libraryId]);
+      const queue = [...readSettings(one.store.all().find((e) => e.kind === 'settings')?.data).sources];
+      while (queue.length > 0 && sources.length < MAX_SOURCES) {
+        const ref = queue.shift()!;
+        if (seen.has(ref.id)) continue;
+        seen.add(ref.id);
+        const part = byId.get(ref.id);
+        if (part === undefined) continue;
+        sources.push({ store: part.store, kind: part.kind, name: part.name });
+        if (part.kind === 'knowledge') queue.push(...readSettings(part.store.all().find((e) => e.kind === 'settings')?.data).sources);
+      }
+      if (sources.length > 0) lib.setSources(sources);
+    }
     bases.set(one.store.libraryId, lib);
   }
   return bases;
@@ -624,7 +695,10 @@ function basesOf(parts: readonly ScopePart[]): Map<string, CogitaLibrary> {
  * Zbiory, Wejścia, Formularze, Einstellungen als Kurs ohne Einträge, und wie viele Karten jede Vorlage gibt — mit den
  * Quellen dieses Links (eine Quelle ausserhalb des Links zählt nicht mit). Kein Fortschritt, keine Antwort.
  */
-export async function snapshotSetup(parts: readonly ScopePart[], libraryId: string): Promise<SnapshotSetup | undefined> {
+export async function snapshotSetup(
+  parts: readonly ScopePart[], libraryId: string,
+  opts: { readonly worldChecks?: (lib: CogitaLibrary, input: { readonly cards: readonly Card[] }) => WorldCheckReport } = {}
+): Promise<SnapshotSetup | undefined> {
   const part = parts.find((p) => p.store.libraryId === libraryId);
   const lib = basesOf(parts).get(libraryId);
   if (part === undefined || lib === undefined) return undefined;
@@ -632,13 +706,86 @@ export async function snapshotSetup(parts: readonly ScopePart[], libraryId: stri
   /* 2026-11-03 (H) — die Karten sind eben gerechnet (gemerkt je Stand der Baza): die feste Karte jedes Krajobraz dazu. */
   let landscapes: readonly (LandscapeLayoutDoc | WorldLayoutDoc)[] = [];
   let tags: readonly TagRowForAi[] = [];
-  try {
-    const cards = (await lib.cards()).cards;
-    landscapes = [...landscapeLayouts(lib, cards), ...(await worldLayouts(lib, cards).catch(() => []))];
+  let checks: SnapshotWorldChecks | undefined;
+  let cards: readonly Card[] | undefined;
+  try { cards = (await lib.cards()).cards; } catch (e) {
+    checks = { v: 1, langs: [], ms: 0, error: e instanceof Error ? e.message : String(e) };
+  }
+  if (cards !== undefined) {
+    try { landscapes = [...landscapeLayouts(lib, cards), ...(await worldLayouts(lib, cards).catch(() => []))]; } catch { /* ohne Karte: der Rest kommt */ }
     try { tags = tagsForAi(lib, cards); } catch { /* ohne Tags: der Rest kommt */ }
-  } catch { /* ohne Karte: der Rest kommt */ }
+    /* Nie ohne Antwort: scheitert sie, steht ihr Fehler da (`worldChecksForAi` fängt selbst). */
+    checks = await worldChecksForAi(lib, cards, opts.worldChecks ?? worldChecks);
+  }
   const feedback = feedbackForAi(lib, nameIn(lib));
-  return { ...setup, ...(landscapes.length === 0 ? {} : { landscapes }), ...(tags.length === 0 ? {} : { tags }), ...(feedback.length === 0 ? {} : { feedback }), ...(part.readers === undefined ? {} : { readers: part.readers }) };
+  return {
+    ...setup, ...(landscapes.length === 0 ? {} : { landscapes }), ...(tags.length === 0 ? {} : { tags }), ...(feedback.length === 0 ? {} : { feedback }),
+    ...(part.readers === undefined ? {} : { readers: part.readers }), ...(checks === undefined ? {} : { worldChecks: checks })
+  };
+}
+
+/**
+ * 2026-12-06 — DIE KONTROLLE DER WELT FÜR DIE ABSCHRIFT: `worldChecks` je Sprache (`withLang` — die Rechnung ist synchron; zwischen
+ * den Sprachen gibt der Browser die Hand ab), die Befunde einmal, ihre Sätze je Sprache in einer Liste ohne Wiederholungen. Scheitert
+ * sie, steht nur `error` da — nie fehlt deshalb etwas anderes. Stimmen Codes zweier Sprachen nicht überein (sollte nie sein), bleibt
+ * nur die erste Sprache.
+ */
+async function worldChecksForAi(
+  lib: CogitaLibrary, cards: readonly Card[], run: (lib: CogitaLibrary, input: { readonly cards: readonly Card[] }) => WorldCheckReport
+): Promise<SnapshotWorldChecks> {
+  const started = Date.now();
+  try {
+    await Promise.all(CHECK_LANGS.map((l) => loadLang(l).catch(() => undefined)));
+    const langs = CHECK_LANGS.filter((l) => langLoaded(l));
+    if (langs.length === 0) langs.push(CHECK_LANGS[0]!);
+    const reports: WorldCheckReport[] = [];
+    for (const l of langs) {
+      if (reports.length > 0) await new Promise((done) => setTimeout(done, 0));
+      reports.push(withLang(l, () => run(lib, { cards })));
+    }
+    const first = reports[0]!;
+    const same = (r: WorldCheckReport) => r.findings.length === first.findings.length && r.findings.every((f, i) => f.code === first.findings[i]!.code && f.weight === first.findings[i]!.weight);
+    const used = langs.filter((_, k) => k === 0 || same(reports[k]!));
+    const usedReports = reports.filter((_, k) => k === 0 || same(reports[k]!));
+    const texts: Record<string, string[]> = Object.fromEntries(used.map((l) => [l, []]));
+    const slot = new Map<string, number>();
+    const textOf = (pick: (r: WorldCheckReport) => string): number => {
+      const words = usedReports.map(pick);
+      const key = words.join('\u0000');
+      const had = slot.get(key);
+      if (had !== undefined) return had;
+      const at = slot.size;
+      slot.set(key, at);
+      used.forEach((l, k) => texts[l]!.push(words[k]!));
+      return at;
+    };
+    const refs: [string, string, string][] = [];
+    const refAt = new Map<string, number>();
+    const refOf = (r: { readonly id: string; readonly name: string; readonly label: string }): number => {
+      const key = JSON.stringify([r.id, r.name, r.label]);
+      const had = refAt.get(key);
+      if (had !== undefined) return had;
+      refAt.set(key, refs.length);
+      refs.push([r.id, r.name, r.label]);
+      return refs.length - 1;
+    };
+    const kept = first.findings.slice(0, MAX_FINDINGS);
+    const findings: SnapshotFinding[] = kept.map((f, i) => ({
+      code: f.code, weight: f.weight,
+      message: textOf((r) => r.findings[i]!.message),
+      fix: textOf((r) => r.findings[i]!.fix),
+      ...(f.entity === undefined ? {} : { entity: refOf(f.entity) }),
+      ...(f.tower === undefined ? {} : { tower: refOf(f.tower) }),
+      ...(f.path === undefined ? {} : { path: refOf(f.path) }),
+      ...(f.step === undefined ? {} : { step: f.step })
+    }));
+    return {
+      v: 1, langs: used, ms: Date.now() - started, size: first.size, view: first.view, texts, refs, findings,
+      ...(first.findings.length > kept.length ? { dropped: first.findings.length - kept.length } : {})
+    };
+  } catch (e) {
+    return { v: 1, langs: [], ms: Date.now() - started, error: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 /** gzip (CompressionStream, im Browser wie in Node) — der Dienst entpackt mit einer Obergrenze. */

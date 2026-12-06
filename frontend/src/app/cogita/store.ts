@@ -122,11 +122,20 @@ export interface CogitaSettings {
    */
   readonly purpose?: 'work';
   /**
+   * 2026-12-06 (guide-good-world, „Ask the owner first“) — FÜR WEN UND IN WELCHER LAGE die Welt gebaut ist: Lernende, Vorwissen, Quelle zur
+   * Hand, allein oder in der Klasse, wozu (Prüfung, Wettbewerb), Massgebliches — ein freier Text des Eigentümers. Die App rechnet nichts daraus;
+   * `get_knowledge_setup` gibt ihn weiter (settings.audience), damit wer die Welt später verbessert, ihn findet. Fehlt es: nicht gesagt.
+   */
+  readonly audience?: string;
+  /**
    * 2026-12-04 — MITGEWUSST (`implied.ts`): ob richtige Antworten oben als Zeugnis für die Grundlagen zählen, mit Gewicht, Abfall
    * je Schritt, Schwelle, Stichprobe und der Gutschrift nach unten in der Einstufung. Fehlt es: wie bisher.
    */
   readonly implied?: ImpliedSetup;
 }
+
+/** 2026-12-06 — wie lang der Text „für wen“ (`audience`) höchstens ist. */
+export const AUDIENCE_MAX = 4000;
 
 /** 2026-11-15 — ist diese Baza das Wissen eines Werks (und kein Kurs)? */
 export const isWorkBase = (settings: Pick<CogitaSettings, 'purpose'>): boolean => settings.purpose === 'work';
@@ -200,6 +209,7 @@ export function readSettings(raw: unknown): CogitaSettings {
     ...(handle === undefined ? {} : { handle }),
     worlds: readWorlds(d.worlds),
     ...(d.purpose === 'work' ? { purpose: 'work' as const } : {}),
+    ...(str(d.audience).trim() === '' ? {} : { audience: str(d.audience).trim().slice(0, AUDIENCE_MAX) }),
     ...(implied === undefined ? {} : { implied })
   };
 }

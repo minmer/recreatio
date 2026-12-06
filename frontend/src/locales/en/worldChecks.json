@@ -25,6 +25,14 @@
         "other": "{name}: {count} of {total} options have no feedback sentence."
       },
       "fix": "Give every option its own sentence (“feedback”, one per option, same order) saying why it is right or wrong."
+    },
+    "noExplanation": {
+      "message": "{name}: no explanation after the answer.",
+      "fix": "Give the question its “explanation” (2–4 sentences shown right after the answer, also in reviews): why the right answer is right."
+    },
+    "noExplainSlide": {
+      "message": "{name}: not linked to the slide that explains it.",
+      "fix": "Name the slide (or slides) that teach it in “explain”: after the answer it can be opened from the question, also in reviews."
     }
   },
   "tower": {
@@ -36,10 +44,6 @@
       "message": "Tower {name}: the correct option is the longest in {count} of {total} choice questions ({share} %).",
       "fix": "Make the wrong options as long and credible as the right one — the right one may be the longest in at most 3 of 10 questions."
     },
-    "positions": {
-      "message": "Tower {name}: the correct option is at position {position} in {count} of {total} choice questions.",
-      "fix": "Spread the position of the correct option evenly over the questions."
-    },
     "longConquest": {
       "message": "Tower {name}: one conquest run asks {count} questions ({cards} cards) — more than about {max} discourages learners.",
       "fix": "Put the variants of one step (the second question after a mistake, the spare questions) into one \"group\": a run asks one question per group. Aim at {max} groups or fewer per tower."
@@ -47,8 +51,8 @@
   },
   "slide": {
     "long": {
-      "message": "{name}: {count} words — a slide carries one thought, at most about {max} words.",
-      "fix": "Split it into two slides, or cut what the learner does not need here."
+      "message": "{name}: {count} words. A task or explanation slide carries one thought and stays short (about {max} words); a slide that tells a story or discusses a text may be longer if it stays clear.",
+      "fix": "If it is a task or explanation slide: split it or cut what the learner does not need here. A story slide may stay if it holds the learner."
     }
   },
   "path": {
@@ -71,6 +75,18 @@
     "noQuestions": {
       "message": "Path {name} shows slides but asks nothing.",
       "fix": "Alternate: one or two slides, then a question about exactly them."
+    },
+    "wrongSameAsRight": {
+      "message": "{name} in {path}: a wrong answer leads to the same next step as a right one — the error stays unexplained.",
+      "fix": "Lead every wrong answer to its own help slide that explains (onWrong.show, per frequent error onWrong.byTag), optionally an easier check (onWrong.check), then on (\"then\": \"continue\")."
+    },
+    "helpRepeatsMain": {
+      "message": "{name} in {path}: the help after a mistake shows a slide of the main path ({list}) — the learner reads the same text again.",
+      "fix": "Write a help slide for this error: another approach (worked steps, a picture, a counter-example), not the main slide again."
+    },
+    "noOpening": {
+      "message": "Path {path}: it does not open with the introductory screen (where the learner stands, what this path brings) and the choice of road.",
+      "fix": "Make the first step a \"choice\" with \"of\" = the introductory slide (no task on it) and \"hold\": true; its options are the roads (e.g. “I'll try without help” / “Explain it step by step”)."
     }
   },
   "line": {

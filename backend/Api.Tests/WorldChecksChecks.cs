@@ -135,6 +135,95 @@ internal static class WorldChecksChecks
         check(said.Count(x => x == "busy") >= 1 && said.Count(x => x == "ok") >= ImportCheck.MaxParallel, $"many at once: some run, the rest are told busy ({string.Join(",", said)})");
         var after = await ImportCheck.RunWorldChecksAsync(baseJson, "pl", CancellationToken.None);
         check(after.Json.Contains("findings"), "after the rush a check runs again");
+
+        await SnapshotChecksAsync(check, snap);
+        EntrySchema(check);
+    }
+
+    /// <summary>
+    /// 2026-12-06 — DIE BEFUNDE MIT DER ABSCHRIFT (aiSnapshot.ts <c>setup.worldChecks</c>): gelesen, gefiltert, geblättert — ohne Jint;
+    /// Sätze je Sprache in <c>texts</c>, Dinge in <c>refs</c>. Eine ältere Abschrift ohne Befunde: Jint nur für eine kleine Baza, eine
+    /// grosse hört sofort, wie die Abschrift neu entsteht.
+    /// </summary>
+    private static async Task SnapshotChecksAsync(Action<bool, string> check, AiAccess.Snapshot small)
+    {
+        var withChecks = """
+            { "v": 2, "library": "01a16af6-5a94-718f-b8b5-abdb3ab69303", "part": "knowledge", "name": "Science", "madeAt": "2026-12-06T10:00:00Z",
+              "kinds": [], "entries": [],
+              "setup": { "course": { "format": "recreatio.cogita.course", "version": 1, "name": "Science" },
+                "worldChecks": { "v": 1, "langs": ["pl", "en"], "ms": 2400,
+                  "size": { "towers": 233, "paths": 233, "questions": 6990, "slides": 2330, "feedbackOpen": 0 }, "view": "v1",
+                  "texts": { "pl": ["Pytanie „A” jest fiszką.", "Zamień na pytanie.", "Wieża „Ruch” nie ma pytania kluczowego.", "Oznacz jedno.", "Pytanie „B” jest fiszką."],
+                             "en": ["Question “A” is a flashcard.", "Make it a question.", "Tower “Ruch” has no key question.", "Mark one.", "Question “B” is a flashcard."] },
+                  "refs": [ ["id-a", "@sci/a", "A"], ["id-ruch", "@sci/ruch", "Ruch"], ["id-b", "@sci/b", "B"], ["id-f", "@sci/f1", "Droga 1"] ],
+                  "findings": [
+                    { "code": "question.flash", "weight": "must", "message": 0, "fix": 1, "entity": 0, "tower": 1 },
+                    { "code": "question.flash", "weight": "must", "message": 4, "fix": 1, "entity": 2, "tower": 1, "path": 3, "step": "n4" },
+                    { "code": "tower.noCore", "weight": "should", "message": 2, "fix": 3, "entity": 1, "tower": 1 } ],
+                  "dropped": 7 } } }
+            """;
+        using var doc = JsonDocument.Parse(withChecks);
+        var big = AiAccess.ReadSnapshot(Guid.Parse("01a16af6-5a94-718f-b8b5-abdb3ab69303"), "knowledge", doc.RootElement)!;
+        for (var i = 0; i < AiMcpTools.WorldChecksServerMaxEntries + 1; i++) big.Items.Add(new AiAccess.Item { Id = $"x{i}", From = big, Kind = "question" });
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var pl = await AiMcpTools.WorldChecksFor(big);
+        check(watch.ElapsedMilliseconds < 2000 && pl.Total == 3 && pl.Must == 2 && pl.Should == 1 && pl.Towers == 233 && pl.Questions == 6990 && pl.Milliseconds == 2400 && pl.Cached,
+            $"a large base whose snapshot carries the findings is served from it at once ({watch.ElapsedMilliseconds} ms), with size and the browser's time");
+        var first = pl.Findings[0];
+        check(first is { Code: "question.flash", Weight: "must", Message: "Pytanie „A” jest fiszką.", Fix: "Zamień na pytanie." } && first.Entity?.Name == "@sci/a" && first.Tower?.Label == "Ruch" && first.Path is null,
+            "messages in Polish by default; entity and tower from refs");
+        check(pl.Findings[1] is { Step: "n4" } && pl.Findings[1].Path?.Name == "@sci/f1", "path and step");
+        check(pl.Note.Contains("SOURCE: computed in the browser") && pl.Note.Contains("7 more findings did not fit"), $"the note says where the findings come from and what was dropped: {pl.Note}");
+        var en = await AiMcpTools.WorldChecksFor(big, language: "en");
+        check(en.Findings[2].Message == "Tower “Ruch” has no key question.", "English messages");
+        var de = await AiMcpTools.WorldChecksFor(big, language: "de");
+        check(de.Findings[0].Message == "Question “A” is a flashcard." && de.Note.Contains("no messages in \"de\""), "a language the snapshot lacks falls back to English and says so");
+        var filtered = await AiMcpTools.WorldChecksFor(big, code: "question.", entity: "@sci/b", offset: 0, limit: 1);
+        check(filtered.Total == 1 && filtered.Findings.Single().Entity?.Id == "id-b" && filtered.Next is null, "filter by code prefix and entity");
+        var paged = await AiMcpTools.WorldChecksFor(big, offset: 1, limit: 1);
+        check(paged.Findings.Single().Step == "n4" && paged.Next == 2, "paging");
+
+        /* Eine ältere Abschrift ohne Befunde: eine grosse Baza hört sofort, wie es weitergeht (kein Jint, kein OutOfMemory). */
+        var old = AiAccess.ReadSnapshot(Guid.Parse("01a16af6-5a94-718f-b8b5-abdb3ab69303"), "knowledge",
+            JsonDocument.Parse("""{ "v": 2, "library": "01a16af6-5a94-718f-b8b5-abdb3ab69303", "name": "Science", "madeAt": "2026-11-30T10:00:00Z", "kinds": [], "entries": [], "setup": { "course": {} } }""").RootElement)!;
+        for (var i = 0; i < AiMcpTools.WorldChecksServerMaxEntries + 1; i++) old.Items.Add(new AiAccess.Item { Id = $"x{i}", From = old, Kind = "question" });
+        watch.Restart();
+        string? said = null;
+        try { await AiMcpTools.WorldChecksFor(old); } catch (McpException e) { said = e.Message; }
+        check(said is not null && said.StartsWith("snapshot_without_checks:") && said.Contains("Dostęp") && watch.ElapsedMilliseconds < 2000,
+            $"an old snapshot of a large base: a clear message at once ({watch.ElapsedMilliseconds} ms): {said}");
+        var oldFailed = AiAccess.ReadSnapshot(Guid.Parse("01a16af6-5a94-718f-b8b5-abdb3ab69303"), "knowledge",
+            JsonDocument.Parse("""{ "v": 2, "library": "01a16af6-5a94-718f-b8b5-abdb3ab69303", "name": "Science", "kinds": [], "entries": [], "setup": { "course": {}, "worldChecks": { "v": 1, "langs": [], "ms": 5, "error": "kaputt" } } }""").RootElement)!;
+        for (var i = 0; i < AiMcpTools.WorldChecksServerMaxEntries + 1; i++) oldFailed.Items.Add(new AiAccess.Item { Id = $"x{i}", From = oldFailed, Kind = "question" });
+        said = null;
+        try { await AiMcpTools.WorldChecksFor(oldFailed); } catch (McpException e) { said = e.Message; }
+        check(said is not null && said.StartsWith("check_failed:") && said.Contains("kaputt"), $"a check that failed in the browser is named: {said}");
+
+        /* Eine kleine Baza ohne Befunde in der Abschrift: der Dienst rechnet sie selbst (wie bisher). */
+        var server = await AiMcpTools.WorldChecksFor(small, language: "en");
+        check(server.Findings.Any(f => f.Code == "question.flash") && server.Note.Contains("SOURCE: computed on the server"), "a small old snapshot is still computed on the server");
+    }
+
+    /// <summary>2026-12-06 — get_entry: das Schema nur mit den gefüllten Feldern (Vorgabe), ganz (full) oder gar nicht (none).</summary>
+    private static void EntrySchema(Action<bool, string> check)
+    {
+        using var doc = JsonDocument.Parse("""
+            { "v": 2, "library": "01a16af6-5a94-718f-b8b5-abdb3ab69304", "name": "Pytania",
+              "kinds": [ { "id": "question", "name": "Pytanie", "fields": [
+                { "key": "form", "label": "Forma", "type": "choice" }, { "key": "prompt", "label": "Pytanie", "type": "markup", "says": "Treść pytania" },
+                { "key": "options", "label": "Możliwości", "type": "line", "multi": true }, { "key": "correct", "label": "Poprawne", "type": "number", "multi": true },
+                { "key": "back", "label": "Odwrót", "type": "markup" }, { "key": "params", "label": "Parametry", "type": "text" }, { "key": "tags", "label": "Tagi błędów", "type": "line", "multi": true } ] } ],
+              "entries": [ { "id": "q1", "kind": "question", "kinds": ["question"], "title": "Ile?", "data": { "form": "one", "prompt": "Ile?", "options": ["1", "2"], "correct": [1], "back": "", "tags": [] } } ] }
+            """);
+        var p = AiAccess.ReadSnapshot(Guid.Parse("01a16af6-5a94-718f-b8b5-abdb3ab69304"), "knowledge", doc.RootElement)!;
+        using var o = new AiAccess.Opened { Id = Guid.Empty, Expires = DateTimeOffset.MaxValue, Base = "/ai/T", Area = "Szkoła" };
+        o.Parts.Add(p);
+        string Keys(AiMcpTools.EntryResult e) => string.Join(",", e.Schema.SelectMany(k => k!["fields"]!.AsArray()).Select(f => f!["key"]!.GetValue<string>()));
+        var filled = AiMcpTools.EntryOf(o, "q1");
+        check(Keys(filled) == "form,prompt,options,correct" && filled.Schema[0]!["name"]!.GetValue<string>() == "Pytanie" && filled.Schema[0]!["fields"]![1]!["says"]!.GetValue<string>() == "Treść pytania",
+            $"get_entry: by default only the filled fields, each with its whole definition ({Keys(filled)})");
+        check(Keys(AiMcpTools.EntryOf(o, "q1", "full")) == "form,prompt,options,correct,back,params,tags", "schema = full: every field (as before)");
+        check(AiMcpTools.EntryOf(o, "q1", "none").Schema.Count == 0 && AiMcpTools.EntryOf(o, "q1", "none").Data.Count == 6, "schema = none: no schema, the data stays whole");
     }
 }
 

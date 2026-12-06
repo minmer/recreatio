@@ -136,5 +136,9 @@
   "daily": {
     "label": "Daily goal — cards per day",
     "hint": "A streak is the days in a row on which the goal is reached. Each learner sees only their own days."
+  },
+  "audience": {
+    "title": "For whom and in what situation",
+    "hint": "Who learns here (age, level, by choice or because they must), what they bring, whether they have the source at hand, alone or in a class, what it is for (exam, competition, formation). The app computes nothing from it — whoever builds or improves the world reads it (also an AI through get_knowledge_setup)."
   }
 }

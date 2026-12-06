@@ -136,5 +136,9 @@
   "daily": {
     "label": "Tagesziel — Karten pro Tag",
     "hint": "Eine Serie sind die Tage hintereinander, an denen das Ziel erreicht ist. Jeder Lernende sieht nur seine eigenen Tage."
+  },
+  "audience": {
+    "title": "Für wen und in welcher Lage",
+    "hint": "Wer hier lernt (Alter, Stand, freiwillig oder weil er muss), was er mitbringt, ob er die Quelle zur Hand hat, allein oder in einer Klasse, wozu (Prüfung, Wettbewerb, Bildung). Die App rechnet nichts daraus — wer die Welt baut oder verbessert, liest es (auch eine KI über get_knowledge_setup)."
   }
 }

@@ -26,7 +26,7 @@ import { DEFAULT_DAILY_GOAL, readDailyGoal } from './lessons';
 import { baseLang, LANG_LABEL, LANGS } from './lang';
 import { LOOK_LABEL, LOOK_TYPES, type LookType } from './flow';
 import { DEFAULT_RULES, describeRules, PRESETS, readRules, type LiveRules } from './rules';
-import { MOTIVATION_LABEL, MOTIVATIONS, readHandle, WORLD_HANDLE, type DependencyEdge, type Motivation, type SourceRef, type WorldRef } from './store';
+import { AUDIENCE_MAX, MOTIVATION_LABEL, MOTIVATIONS, readHandle, WORLD_HANDLE, type DependencyEdge, type Motivation, type SourceRef, type WorldRef } from './store';
 import { EntityPicker, entityNameTex, OriginTag, useAsync, useBusy, useCtx } from './ui';
 import { TexText } from '../ui/tex/Tex';
 import { rich, useT } from '../core/i18n';
@@ -59,6 +59,7 @@ export function CogitaSettings() {
           <option value="work">{t('workCogita.purpose.work')}</option>
         </select>
       </section>
+      <AudienceSetting value={settings.audience ?? ''} busy={busy} onSave={(text) => void save({ audience: text.trim() === '' ? undefined : text.trim() })} />
       <BaseVisibility libraries={libraries} areas={areas} onChanged={() => setRound((n) => n + 1)} />
       <Sources libraries={libraries} areas={areas} />
       <OtherWorlds libraries={libraries} />
@@ -498,5 +499,25 @@ function DailyGoalSetting({ value, busy, onSave }: { value: number; busy: boolea
         <span className="cg-muted">{t('cogitaEditSettings.daily.hint')}</span>
       </span>
     </label>
+  );
+}
+
+/**
+ * 2026-12-06 (guide-good-world) — FÜR WEN UND IN WELCHER LAGE: der Text des Eigentümers (Lernende, Vorwissen, Quelle zur Hand, allein oder in der
+ * Klasse, wozu). Er steuert nichts in der App; wer die Welt baut oder verbessert (auch eine KI über `get_knowledge_setup`), liest ihn.
+ */
+function AudienceSetting({ value, busy, onSave }: { value: string; busy: boolean; onSave: (text: string) => void }) {
+  const t = useT();
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  return (
+    <section className="cg-card" data-settings-audience="">
+      <h3>{t('cogitaEditSettings.audience.title')}</h3>
+      <p className="cg-muted">{t('cogitaEditSettings.audience.hint')}</p>
+      <textarea rows={5} value={text} maxLength={AUDIENCE_MAX} disabled={busy} aria-label={t('cogitaEditSettings.audience.title')} onChange={(e) => setText(e.target.value)} />
+      <div className="wk-actions">
+        <button type="button" className="wk-btn is-small" disabled={busy || text.trim() === value.trim()} onClick={() => onSave(text)} data-settings-audience-save="">{t('common.save')}</button>
+      </div>
+    </section>
   );
 }

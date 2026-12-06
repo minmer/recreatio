@@ -102,14 +102,29 @@ export interface TagRowForAi {
   readonly level: number;
   readonly towers: number;
   readonly towersBelow: number;
+  /** 2026-12-06 — ein Tag aus einer Quelle der Baza (nicht ihr eigener): der Name dieser Quelle. */
+  readonly from?: string;
 }
 
+/**
+ * 2026-12-06 — NUR DIE TAGS DIESER WELT: die eigenen; ein Tag einer Quelle (die Einstellungen nennen sie) nur, wenn ein Turm dieser
+ * Welt unter ihm liegt — dann mit `from` (dem Namen der Quelle). Ein fremder Tag ohne Turm hier gehört zu einer anderen Welt.
+ */
 export function tagsForAi(lib: CogitaLibrary, cards: readonly Card[]): TagRowForAi[] {
   const name = nameIn(lib);
   const ref = (id: string): string => `@${name(id)}`;
   const view = lib.docs('view').map((d) => readView(d.data)).find((v) => v.mode === 'landscape' && v.landscape?.style === 'world' && v.forClass === undefined);
   const world = readWorld(worldInputOf(lib, cards, { placeKinds: view === undefined ? [] : placeKindsOf(view) }));
-  return tagList(worldTags(world)).map((row) => ({ ref: ref(row.id), name: row.name, parents: row.parents.map(ref), level: row.level, towers: row.towers, towersBelow: row.towersBelow }));
+  const out: TagRowForAi[] = [];
+  for (const row of tagList(worldTags(world))) {
+    const own = lib.isOwn(row.id);
+    if (!own && row.towersBelow === 0) continue;
+    out.push({
+      ref: ref(row.id), name: row.name, parents: row.parents.map(ref), level: row.level, towers: row.towers, towersBelow: row.towersBelow,
+      ...(own ? {} : { from: lib.origin(row.id)?.name ?? '?' })
+    });
+  }
+  return out;
 }
 
 /** Die Weltkarte jedes Widoku `style: "world"` — dieselbe Lage wie in der Ansicht (abgelegt, sonst im Worker gerechnet). */

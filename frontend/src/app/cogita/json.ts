@@ -283,7 +283,7 @@ const PRIVATE_KEYS: ReadonlySet<string> = new Set(['marks', 'correctness', 'know
 /* 2026-11-05 (Prompt 24) — dazu der bleibende Name der Baza ("handle") und die anderen Welten, auf die sie verweist ("worlds"). */
 /* 2026-11-15 — dazu "purpose": eine Baza als Wissen eines Werks (scriptorium/work/). */
 /* 2026-12-04 — dazu "implied" (Mitgewusst, `implied.ts`). */
-const SETUP_SETTINGS = ['sources', 'dependencies', 'tags', 'motivation', 'dailyGoal', 'rewards', 'offline', 'joinPage', 'language', 'handle', 'worlds', 'levelsSetup', 'purpose', 'implied'] as const;
+const SETUP_SETTINGS = ['sources', 'dependencies', 'tags', 'motivation', 'dailyGoal', 'rewards', 'offline', 'joinPage', 'language', 'handle', 'worlds', 'levelsSetup', 'purpose', 'implied', 'audience'] as const;
 
 /** Die Schlüssel eines Objekts unter „fields" sind Feldnamen eines Rodzaju (ein Formularz: „answers") — Bau, sie bleiben. */
 const withoutPrivate = (v: unknown, named = false): unknown => {
@@ -1989,6 +1989,7 @@ ${t('cogitaDataFormat.course.head.s16Kinds')}
 ${t('cogitaDataFormat.course.head.s17')}
 ${t('cogitaDataFormat.course.head.s18')}
 ${t('cogitaDataFormat.course.head.s19')}
+${t('cogitaDataFormat.course.head.s19Audience')}
 ${t('cogitaDataFormat.course.head.s20')}
 
 ${t('cogitaDataFormat.course.head.s21')}
@@ -2037,6 +2038,7 @@ ${t('cogitaDataFormat.course.main.s29End')}
 ${t('cogitaDataFormat.course.main.s30Type')}
 ${t('cogitaDataFormat.course.main.s30Adaptive')}
 ${t('cogitaDataFormat.course.main.s30Modes')}
+${t('cogitaDataFormat.course.main.s30OpenTask')}
 ${t('cogitaDataFormat.course.main.s30PathsFor')}
 ${t('cogitaDataFormat.course.main.s30Graphics')}
 ${t('cogitaDataFormat.course.main.s30Units')}

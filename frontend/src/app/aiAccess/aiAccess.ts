@@ -101,7 +101,17 @@ export function aiLink(token: string): string {
 
 /* -- Der Weg zum Dienst ---------------------------------------------------------------------- */
 
-export const loadAiAccess = (areaId: string): Promise<AiAccessList> => call(base(areaId));
+/**
+ * 2026-12-06 — eine Abschrift einer Baza wiedzy, die vor diesem Tag entstand, trägt die Kontrolle der Welt noch nicht
+ * (`setup.worldChecks`, MCP `get_world_checks`): sie gilt als alt und entsteht beim nächsten Auffrischen neu — einmal.
+ */
+const KNOWLEDGE_CHECKS_SINCE = Date.parse('2026-12-06T00:00:00Z');
+const withoutChecks = (p: AiPart): boolean => p.kind === 'knowledge' && p.madeAt !== null && Date.parse(p.madeAt) < KNOWLEDGE_CHECKS_SINCE;
+
+export const loadAiAccess = async (areaId: string): Promise<AiAccessList> => {
+  const list = await call<AiAccessList>(base(areaId));
+  return { ...list, accesses: list.accesses.map((a) => ({ ...a, parts: a.parts.map((p) => (p.fresh && withoutChecks(p) ? { ...p, fresh: false } : p)) })) };
+};
 
 export const extendAiAccess = (areaId: string, id: string, days: number): Promise<{ expiresAt: string }> =>
   call(`${base(areaId)}/${enc(id)}`, { method: 'POST', body: JSON.stringify({ days }) });

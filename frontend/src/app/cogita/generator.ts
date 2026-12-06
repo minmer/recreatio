@@ -81,7 +81,9 @@ export const PARAM_TRIES = 60;
 
 const NAME = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/;
 /** Namen, die die Aufgabe selbst setzt. */
-const RESERVED = new Set(['it', 'i', 'this']);
+/** 2026-12-06 — die für Ausdrücke vergebenen Namen (kein Parameter, kein "let" darf so heissen; `generatorImport.ts` warnt). */
+export const RESERVED_NAMES = ['it', 'i', 'this'] as const;
+const RESERVED: ReadonlySet<string> = new Set(RESERVED_NAMES);
 const finite = (v: unknown): number | null => {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v.replace(',', '.')) : Number.NaN;
   return Number.isFinite(n) ? n : null;

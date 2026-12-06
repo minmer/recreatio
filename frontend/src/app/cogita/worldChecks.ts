@@ -239,7 +239,8 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
     Pfaden des Unterrichts, nie in einem Turm (die Karte nimmt eine Frage „lesson" ohnehin nicht in den Turm, `wmInput.ts`).
   */
   const predicted = new Set<string>();
-  for (const f of winput.flows) for (const n of f.graph.nodes) if (isPredict(n)) { const e = stepEntryOf(n); if (e !== null) predicted.add(e); }
+  /* 2026-12-06 (Eigentümer) — eine Vorhersage auf einem Pfad zum Selbstlernen (`"use": "self"`) ist die angekündigte Aufgabe der Eröffnung, die nicht zählt: eine Frage des Turms, keine der Klasse. */
+  for (const f of winput.flows) if (f.use !== 'self') for (const n of f.graph.nodes) if (isPredict(n)) { const e = stepEntryOf(n); if (e !== null) predicted.add(e); }
 
   /* -- Fragen ----------------------------------------------------------------------------------------------------------------- */
   for (const q of questions) {
@@ -266,6 +267,13 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
       if (c.options.length > 0 && without > 0) {
         add({ code: 'question.noFeedback', weight: 'should', message: t('worldChecks.question.noFeedback.message', { name: quoted(labelOf(q.id)), count: without, total: c.options.length }), fix: t('worldChecks.question.noFeedback.fix'), ...at });
       }
+    } else if (str(d.explanation) === '') {
+      /* 2026-12-06 (guide-good-world 1.4) — jede Antwort bekommt eine Rückmeldung: die anderen Formen ihre Erklärung ("explanation"). */
+      add({ code: 'question.noExplanation', weight: 'should', message: t('worldChecks.question.noExplanation.message', { name: quoted(labelOf(q.id)) }), fix: t('worldChecks.question.noExplanation.fix'), ...at });
+    }
+    /* 2026-12-06 (guide-good-world 1.4) — eine Frage des Turms zeigt nach der Antwort die Folie, die sie erklärt ("explain") — auch in Wiederholungen. */
+    if (!forClass && towers.length > 0 && strings(d.explain).length === 0) {
+      add({ code: 'question.noExplainSlide', weight: 'should', message: t('worldChecks.question.noExplainSlide.message', { name: quoted(labelOf(q.id)) }), fix: t('worldChecks.question.noExplainSlide.fix'), ...at });
     }
   }
 
@@ -299,14 +307,7 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
       if (longest / ones.length > LONGEST_SHARE) {
         add({ code: 'tower.longestCorrect', weight: 'should', message: t('worldChecks.tower.longestCorrect.message', { name: quoted(tower.label), count: longest, total: ones.length, share: Math.round((longest / ones.length) * 100) }), fix: t('worldChecks.tower.longestCorrect.fix'), ...at });
       }
-      const at4 = new Map<number, number>();
-      for (const o of ones) at4.set(o.correct, (at4.get(o.correct) ?? 0) + 1);
-      const [pos, count] = [...at4.entries()].sort((a, b) => b[1] - a[1])[0]!;
-      const options = Math.round(ones.reduce((n, o) => n + o.options, 0) / ones.length);
-      /* Mehr als die Hälfte an derselben Stelle (bei vier Möglichkeiten wäre ein Viertel der Zufall). */
-      if (count / ones.length > 0.5 && options >= 3) {
-        add({ code: 'tower.positions', weight: 'should', message: t('worldChecks.tower.positions.message', { name: quoted(tower.label), position: pos + 1, count, total: ones.length }), fix: t('worldChecks.tower.positions.fix'), ...at });
-      }
+      /* 2026-12-06 — die Stelle der richtigen Möglichkeit prüft niemand mehr: die App mischt die Möglichkeiten jeder Frage (`shownOrder`). */
     }
   }
 
@@ -316,7 +317,8 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
     const words = fields.reduce((n, f) => n + (f.type === 'blocks' ? blockTexts(s.data[f.key]) : [str(s.data[f.key])]).reduce((m, text) => m + wordCount(text), 0), 0);
     if (words > SLIDE_WORDS) {
       const p = towerOfSlide(s.id);
-      add({ code: 'slide.long', weight: 'should', message: t('worldChecks.slide.long.message', { name: quoted(labelOf(s.id)), count: words, max: SLIDE_WORDS }), fix: t('worldChecks.slide.long.fix'), entity: ref(s.id), ...(p === null ? {} : { tower: ref(p) }) });
+      /* 2026-12-06 (Eigentümer) — nur ein Hinweis: eine Folie, die erzählt oder einen Text bespricht, darf deutlich länger sein. */
+      add({ code: 'slide.long', weight: 'info', message: t('worldChecks.slide.long.message', { name: quoted(labelOf(s.id)), count: words, max: SLIDE_WORDS }), fix: t('worldChecks.slide.long.fix'), entity: ref(s.id), ...(p === null ? {} : { tower: ref(p) }) });
     }
   }
 
@@ -374,6 +376,51 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
         if (label.length > FORK_LABEL_MAX) add({ code: 'fork.labelLong', weight: 'should', message: t('worldChecks.fork.labelLong.message', { name: quoted(path.label), label: quoted(label), count: label.length, max: FORK_LABEL_MAX }), fix: t('worldChecks.fork.labelLong.fix', { max: FORK_LABEL_MAX }), entity: path, path, step: n.id });
         if (hint.length > FORK_HINT_MAX) add({ code: 'fork.hintLong', weight: 'should', message: t('worldChecks.fork.hintLong.message', { name: quoted(path.label), label: quoted(label || n.id), count: hint.length, max: FORK_HINT_MAX }), fix: t('worldChecks.fork.hintLong.fix', { max: FORK_HINT_MAX }), entity: path, path, step: n.id });
       }
+    }
+  }
+
+  /*
+    -- Hilfe nach einem Fehler (2026-12-06, guide-good-world 1.6) ----------------------------------------------------------------------
+    Jede falsche Antwort führt zu einer Folie, die erklärt: eine Frage, deren "wrong" dorthin führt, wohin "right" führt (ohne Hilfe aus
+    "onWrong" oder "retry"), lässt den Fehler stehen; Hilfe, die eine Folie des Hauptweges zeigt, wiederholt nur, was schon dastand.
+  */
+  for (const flow of winput.flows) {
+    const out = (from: string, name: string): string | null => flow.graph.edges.find((e) => e.from === from && e.out === name)?.to ?? null;
+    const mainSlides = new Set(flow.graph.nodes.filter((n) => (n.type === 'show' || n.type === 'scene') && n.config.remedial !== true).map((n) => str(n.config.of)).filter((x) => x !== ''));
+    const repeated = new Map<string, Set<string>>();
+    /*
+      2026-12-06 (guide-good-world 1.6, „The opening of a path“) — ein Pfad zum Selbstlernen eines Turms (`unit`, nicht `"use": "lesson"`) beginnt
+      mit dem Eröffnungsbildschirm ohne Aufgabe: einem `choice` mit `of` (dieser Folie) und `hold: true`, dessen Möglichkeiten die Wege sind.
+    */
+    if (flow.unit !== undefined && flow.use !== 'lesson') {
+      const first = flow.graph.nodes.find((n) => n.id === flow.start) ?? flow.graph.nodes.find((n) => n.type !== 'end' && !flow.graph.edges.some((e) => e.to === n.id));
+      if (first !== undefined && !(first.type === 'choice' && first.config.hold === true && str(first.config.of) !== '')) {
+        add({ code: 'path.noOpening', weight: 'should', message: t('worldChecks.path.noOpening.message', { path: quoted(flowRef(flow.id).label) }), fix: t('worldChecks.path.noOpening.fix'), entity: flowRef(flow.id), path: flowRef(flow.id), step: first.id });
+      }
+    }
+    for (const n of flow.graph.nodes) {
+      if (n.type === 'show' && n.config.remedial === true && typeof n.config.for === 'string' && mainSlides.has(str(n.config.of))) {
+        const set = repeated.get(n.config.for) ?? new Set<string>();
+        set.add(str(n.config.of));
+        repeated.set(n.config.for, set);
+      }
+      if (n.type !== 'question' || n.config.remedial === true) continue;
+      const of = stepEntryOf(n);
+      const qRef = of === null ? null : ref(of);
+      const tower = of === null ? undefined : towersOfQuestion(of)[0];
+      const at = { ...(qRef === null ? {} : { entity: qRef }), ...(tower === undefined ? {} : { tower: ref(tower) }), path: flowRef(flow.id), step: n.id };
+      const ow = n.config.onWrong;
+      const helps = typeof ow === 'object' && ow !== null || n.config.retry !== undefined;
+      const right = out(n.id, 'right');
+      if (!helps && right !== null && out(n.id, 'wrong') === right) {
+        add({ code: 'path.wrongSameAsRight', weight: 'should', message: t('worldChecks.path.wrongSameAsRight.message', { name: quoted(of === null ? n.id : labelOf(of)), path: quoted(flowRef(flow.id).label) }), fix: t('worldChecks.path.wrongSameAsRight.fix'), ...at });
+      }
+    }
+    for (const [step, set] of repeated) {
+      const n = flow.graph.nodes.find((x) => x.id === step);
+      const of = n === undefined ? null : stepEntryOf(n);
+      const tower = of === null ? undefined : towersOfQuestion(of)[0];
+      add({ code: 'path.helpRepeatsMain', weight: 'should', message: t('worldChecks.path.helpRepeatsMain.message', { name: quoted(of === null ? step : labelOf(of)), path: quoted(flowRef(flow.id).label), list: listOf([...set].map((x) => quoted(labelOf(x)))) }), fix: t('worldChecks.path.helpRepeatsMain.fix'), ...(of === null ? {} : { entity: ref(of) }), ...(tower === undefined ? {} : { tower: ref(tower) }), path: flowRef(flow.id), step });
     }
   }
 

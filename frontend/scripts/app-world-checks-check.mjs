@@ -83,7 +83,7 @@ const world = {
       graph: {
         nodes: [
           ...[1, 2, 3, 4].map((n) => ({ id: `s${n}`, type: 'show', config: { of: `@w2/s${n}` } })),
-          { id: 'qa', type: 'question', config: { of: '@w2/qa' } }, { id: 'qb', type: 'question', config: { of: '@w2/qb' } }, { id: 'qc', type: 'question', config: { of: '@w2/qc' } },
+          { id: 'qa', type: 'question', config: { of: '@w2/qa' } }, { id: 'qb', type: 'question', config: { of: '@w2/qb' } }, { id: 'qc', type: 'question', config: { of: '@w2/qc', onWrong: { show: ['@w2/s5'], then: 'continue' } } },
           { id: 's5', type: 'show', config: { of: '@w2/s5' } },
           { id: 'ch', type: 'choice', config: { options: [{ label: 'Bardzo długa nazwa tej możliwości na rozwidleniu', hint: 'Podpowiedź'.repeat(12) }, { label: 'Krótko' }] } },
           { id: 'z1', type: 'question', config: { of: '@w2/v1' } }, { id: 'z2', type: 'question', config: { of: '@w2/v2' } }, { id: 'z3', type: 'question', config: { of: '@w2/qd' } },
@@ -98,8 +98,23 @@ const world = {
           ['z4', 'right', 'z5'], ['z4', 'wrong', 'z5'], ['z5', 'right', 'koniec'], ['z5', 'wrong', 'koniec']
         ].map(([from, out, to], i) => ({ id: `e${i}`, from, out, to, in: 'in' }))
       }
+    },
+    {
+      ref: '@w2/f2', name: 'Druga droga', look: 'reading', use: 'self', unit: '@w2/u1', start: 'op',
+      graph: {
+        nodes: [
+          { id: 'op', type: 'choice', config: { of: '@w2/s5', hold: true, options: [{ label: 'Umiem' }, { label: 'Wytłumacz' }] } },
+          { id: 'pr', type: 'question', config: { of: '@w2/v2', predict: true } },
+          { id: 'q2', type: 'question', config: { of: '@w2/qe' } },
+          { id: 'h', type: 'show', config: { of: '@w2/sklik', remedial: true } },
+          { id: 'koniec', type: 'end', config: {} }
+        ],
+        edges: [['op', 'o0', 'pr'], ['op', 'o1', 'q2'], ['pr', 'right', 'koniec'], ['pr', 'wrong', 'q2'], ['q2', 'right', 'koniec'], ['q2', 'wrong', 'h'], ['h', 'next', 'koniec']]
+          .map(([from, out, to], i) => ({ id: `g${i}`, from, out, to, in: 'in' }))
+      }
     }
   ],
+  /* 2026-12-06 — dazu ein Pfad zum Selbstlernen, wie der Leitfaden ihn will: Eröffnung (choice mit of + hold), die Aufgabe „predict", Hilfe nach einem Fehler. */
   views: [{ ref: '@w2/mapa', name: 'Mapa', mode: 'landscape', steps: [{ type: 'source.kind', config: { kind: '@w2/temat' } }], landscape: { style: 'world' } }]
 };
 
@@ -120,7 +135,7 @@ try {
 
   /* -- 1. Jede Prüfung ------------------------------------------------------------------------------------------------- */
   const expected = ['question.flash', 'question.noTower', 'question.untaught', 'question.noFeedback', 'question.classInTower', 'tower.noCore', 'tower.longestCorrect',
-    'tower.positions', 'slide.long', 'path.severalTowers', 'path.slidesInRow', 'path.questionsInRow', 'path.longClosing', 'line.ticket', 'fork.labelLong',
+    'slide.long', 'question.noExplanation', 'question.noExplainSlide', 'path.wrongSameAsRight', 'path.helpRepeatsMain', 'path.noOpening', 'path.severalTowers', 'path.slidesInRow', 'path.questionsInRow', 'path.longClosing', 'line.ticket', 'fork.labelLong',
     'fork.hintLong', 'mistakeTag.noHelp', 'mistakeTag.nearDuplicate', 'mistakeTag.usedOnce', 'tag.usedOnce', 'tag.nearDuplicate', 'levels.standard',
     'feedback.open', 'flow.preview', 'preview.slides', 'map.cycle'];
   const missing = expected.filter((c) => !codes.has(c));
@@ -150,8 +165,18 @@ try {
   const mapIn = m.worldInputOf(lib, cards, {});
   assert.ok(!mapIn.cards.some((c) => c.question === klasa) && mapIn.cards.some((c) => c.about.includes(t2)), 'the map takes no lesson-only question into a tower');
   assert.deepEqual(towersOf('tower.longestCorrect'), ['Ruch']);
-  assert.deepEqual(towersOf('tower.positions'), ['Ruch']);
-  ok('towers: key question, the correct option longest too often and always at the same position; class questions stay out of towers');
+  assert.ok(!codes.has('tower.positions'), 'the position of the correct option is not checked any more (the app shuffles the options)');
+  ok('towers: key question, the correct option longest too often; class questions stay out of towers');
+
+  /* 2026-12-06 — Eröffnung, Hilfe nach einem Fehler, Rückmeldung und die Folie zu jeder Frage. */
+  assert.deepEqual(of('path.noOpening').map((f) => f.path.name), ['@w2/f1'], 'the self-study path with the opening (choice of + hold) is fine');
+  assert.ok(of('path.wrongSameAsRight').some((f) => f.step === 'qa' && f.path.name === '@w2/f1') && !of('path.wrongSameAsRight').some((f) => ['qc', 'q2', 'pr'].includes(f.step)), 'wrong = right without help is a finding; onWrong, an own help step and the opening task are not');
+  assert.deepEqual(of('path.helpRepeatsMain').map((f) => [f.step, f.path.name]), [['qc', '@w2/f1']], 'help that shows a main-path slide');
+  assert.ok(of('question.noExplanation').some((f) => f.entity.name === '@w2/qflash') && !of('question.noExplanation').some((f) => f.entity.name === '@w2/qa'), 'forms without options need their explanation');
+  assert.ok(of('question.noExplainSlide').some((f) => f.entity.name === '@w2/qa') && !of('question.noExplainSlide').some((f) => f.entity.name === '@w2/klasa2'), 'tower questions name their slide; class questions need none');
+  assert.ok(!of('flow.preview').some((f) => /some paths/.test(f.message) && f.message.includes('Głos 2')), 'the opening task (predict) need not lie on every road');
+  assert.equal(of('slide.long')[0].weight, 'info');
+  ok('opening of a path, wrong = right, help repeating a main slide, explanation and explaining slide per question; the opening task is not a class question; slide.long is info');
 
   assert.deepEqual(of('slide.long').map((f) => f.entity.name), ['@w2/sdlugi']);
   const path = of('path.severalTowers')[0];

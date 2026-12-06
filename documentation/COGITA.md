@@ -571,6 +571,14 @@ base without the keys (the gauge then has exactly its old fields — `app-implie
   example (`impliedExample.ts`); `get_knowledge_setup` carries `settings.implied` and `cards.implied` (full setting with
   defaults, weighted links, questions with `evidence: false` / `alwaysAsk: true` as @names).
 
+### 6.5a For whom (2026-12-06, `settings.audience`)
+
+The owner's answers to the intake of guide-good-world 1.0a (who learns, what they bring, the source at hand, alone or in a class,
+what for): free text, at most 4 000 characters (`AUDIENCE_MAX`), Settings → „Dla kogo i w jakiej sytuacji” (`AudienceSetting` in
+`CogitaSettings.tsx`). The app computes nothing from it; import/export keep it, `get_knowledge_setup` returns it (`SETUP_SETTINGS`,
+backend `SettingsKept`). A `"predict": true` step on a flow with `"use": "self"` is the opening task of guide 1.6: `mountain.ts`
+does not require it on every road and `worldChecks.ts` does not count it as a class question.
+
 ### 6.6 Variant groups (2026-12-06, `variants.ts`)
 
 Questions with the same `"group": "<name>"` (question data, base-wide, `Card.group` = `group:<name>`) test the same thing
@@ -1935,15 +1943,15 @@ error instead of three copies, review optional, hint ≤ 100 / label ≤ 32 — 
 **World check.** `cogita/worldChecks.ts` (pure) checks a base against `guide-good-world` and returns findings with a code,
 a weight (`must` / `should` / `info`), the entity, tower and path with lasting names, the step and a fix hint; it blocks
 nothing. Writers see it in Wiedza → „Do zrobienia" → „Kontrola świata" (`WorldChecksPanel.tsx`); AI assistants get the same
-list from MCP `get_world_checks` (the bundle `importCheck/server.ts` `recreatioWorldChecks`, Jint on the base's snapshot).
+list from MCP `get_world_checks` (since 2026-12-06 computed in the writer's browser with the AI snapshot, `setup.worldChecks` in `aiSnapshot.ts`, and only filtered and paged by the server; the bundle `importCheck/server.ts` `recreatioWorldChecks` under Jint remains the fallback for small old snapshots).
 It reuses the map's model (towers from the `"style": "world"` view, lines and tickets from `linesOf`), the story path
 (`storyPath`: slides and questions in a row per part, help steps never count; the last asking part is the closing block),
 the import preview's flow messages (`flowIssues`, now exported with the flow and step), `pathWarnings`, the slide,
 generator, drawing, landscape and cross-world lints, and the map's notes for authors (`map.*`). Its own codes:
-`question.flash` (must), `question.untaught` (no slide teaches the tower or a tower in its base; info when the base has
+`question.flash` (must), `question.noExplanation` (a form without options and without "explanation"), `question.noExplainSlide` (a tower question without "explain"), `path.noOpening` (a self-study path of a unit whose first step is not a `choice` with `of` and `hold: true`), `path.wrongSameAsRight` (a question step whose `wrong` reaches the `right` step, without `onWrong`/`retry`), `path.helpRepeatsMain` (a remedial step showing a main-path slide of the same flow) — all should, 2026-12-06 — `question.untaught` (no slide teaches the tower or a tower in its base; info when the base has
 presentation stories, whose scenes it cannot see), `question.noTower`, `question.noFeedback`, `tower.noCore`,
 `tower.fewVote` (< 2 questions `one` with ≥ 4 options, every wrong one tagged), `tower.longConquest` (a conquest run asks > 12 units — groups or ungrouped questions), `tower.longestCorrect` (> 30 % of ≥ 4
-`one` questions), `tower.positions` (> half at one position), `slide.long` (> 130 words of `blocks`/`markup`),
+`one` questions), `slide.long` (> 130 words of `blocks`/`markup`; info since 2026-12-06 — story slides may be longer; `tower.positions` was removed: the app shuffles the options),
 `path.severalTowers` (per branch), `path.slidesInRow` (> 3), `path.questionsInRow` (> 2 outside the closing block),
 `path.longClosing` (> 4), `path.noQuestions`, `line.ticket` (the unit requires a tower outside the first tower's base),
 `fork.labelLong` / `fork.hintLong` (the preview's own sentences about them are dropped), `mistakeTag.noHelp` (no

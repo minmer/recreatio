@@ -6,7 +6,7 @@
 
 import { t } from '../core/i18n';
 import { rngOf } from './cardBasics';
-import { drawInstance, readParamsSpec, specErrors, type GenWorld, type ParamsSpec } from './generator';
+import { drawInstance, readParamsSpec, RESERVED_NAMES, specErrors, type GenWorld, type ParamsSpec } from './generator';
 import { readGraph } from './graph';
 import type { DocKind } from './kinds';
 import type { Entity, KindDef, Lookup } from './schema';
@@ -46,6 +46,20 @@ function plannedWorld(lib: CogitaLibrary, plan: PlanPart): GenWorld {
   return { look, pool, kindOf };
 }
 
+/**
+ * 2026-12-06 — VERGEBENE NAMEN: `it`, `i`, `this` sind für Ausdrücke reserviert; ein Parameter, ein "let" oder "texts" mit einem davon wird
+ * still übergangen (ein Generator nur mit `i` macht keine Karte) — die Vorschau (und damit `check_import`) sagt es.
+ */
+function reservedNames(d: Readonly<Record<string, unknown>>): string[] {
+  const out = new Set<string>();
+  for (const key of ['params', 'let', 'texts']) {
+    const raw = d[key];
+    const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? (() => { try { const v: unknown = JSON.parse(raw); return Array.isArray(v) ? v : []; } catch { return []; } })() : [];
+    for (const one of list) if (typeof one === 'object' && one !== null && typeof (one as { name?: unknown }).name === 'string' && (RESERVED_NAMES as readonly string[]).includes((one as { name: string }).name.trim())) out.add((one as { name: string }).name.trim());
+  }
+  return [...out];
+}
+
 /** Proben: wie viele misslingen, und warum (der erste Grund). */
 function probe(spec: ParamsSpec, world: GenWorld, salt: string): { failed: number; why: string | null } {
   let failed = 0;
@@ -66,9 +80,11 @@ export function generatorImportWarnings(lib: CogitaLibrary, plan: PlanPart): str
   const worldNow = (): GenWorld => (world ??= plannedWorld(lib, plan));
   for (const e of plan.entities) {
     if (!e.kinds.includes('question')) continue;
+    const name = t('cogitaData.generator.question', { name: clip(typeof e.data.prompt === 'string' ? e.data.prompt : e.id, 60) });
+    const reserved = reservedNames(e.data);
+    if (reserved.length > 0) out.push(t('cogitaData.generator.reserved', { name, names: reserved.join(', '), list: RESERVED_NAMES.join(', ') }));
     const spec = readParamsSpec(e.data);
     if (spec === null) continue;
-    const name = t('cogitaData.generator.question', { name: clip(typeof e.data.prompt === 'string' ? e.data.prompt : e.id, 60) });
     const errors = specErrors(spec);
     if (errors.length > 0) { out.push(t('cogitaData.generator.questionErrors', { name, errors: errors.join(' ') })); continue; }
     const { failed, why } = probe(spec, worldNow(), e.id);
@@ -85,6 +101,8 @@ export function generatorImportWarnings(lib: CogitaLibrary, plan: PlanPart): str
     for (const node of nodes) {
       const spec = readParamsSpec(node.config);
       const name = t('cogitaData.generator.template', { name: clip(typeof d.data.name === 'string' ? d.data.name : d.id, 60), node: node.id });
+      const reserved = reservedNames(node.config);
+      if (reserved.length > 0) out.push(t('cogitaData.generator.reserved', { name, names: reserved.join(', '), list: RESERVED_NAMES.join(', ') }));
       if (spec === null) { out.push(t('cogitaData.generator.nothing', { name })); continue; }
       const errors = specErrors(spec);
       if (errors.length > 0) { out.push(t('cogitaData.generator.templateErrors', { name, errors: errors.join(' ') })); continue; }

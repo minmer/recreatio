@@ -43,7 +43,7 @@ public static class AiMcp
         "Learning order in a knowledge base: a field whose schema says \"prerequisite\": \"up\" names what must be known first (\"down\": what builds on this); questions are entries of kind \"question\" whose \"form\" is the type of question, \"about\" what they test and \"needs\" what comes before them. " +
         "What steers learning in a knowledge base — card templates with their weights (tests), revisions, views, flows (in full), collections, anchors, forms, settings, how many cards each template makes, who reads it and the fixed map of every landscape view — comes from get_knowledge_setup, in the shape of the export \"recreatio.cogita.course\" (without entries, without learner progress). It is a snapshot built in the browser of someone who writes there (45 s after the last change while a tab is open, and right after an import): when SnapshotCurrent is false the base changed after it was made. " +
         "Links between knowledge bases: a value \"@@historia:@historia/rewolucja\" (a field value, inside markup as [[words|@@historia:@…]], or a detour step's flow) points into ANOTHER knowledge base — the one whose lasting name (handle, get_knowledge_setup) is \"historia\"; the linking base lists such bases under worlds. They are offers to read on there, never prerequisites: they never count for order, knowness, landscape, goals or reviews of the linking base, and progress stays in the base where it happens. get_entry and get_related return them as links with crossBase = true, the target's collection name and state (ok / outside = that base is not shared with this access / broken = the target no longer exists); get_entry also accepts \"@@handle:@name\" as id, and search_entries searches several collections at once (collections). " +
-        "Before building or improving a knowledge world, read guide-good-world (get_import_format guide-good-world): what a good world is — above all MANY-DIMENSIONAL, not a text: the same towers met in the order of the source at several levels of detail (overview → scenes → details), along a main character, or along a topic that jumps across the source (question paths, tags, joining towers); towers as equal steps, one path to one tower, a short main way with help after errors, questions graded only by the computer, shared towers with separate self-study and teaching paths (class votes and predictions stay out of the towers), the recommended conquest levels, the process and a checklist; the format guides give the exact syntax. " +
+        "Before building or improving a knowledge world, read guide-good-world (get_import_format guide-good-world): what a good world is — above all MANY-DIMENSIONAL, not a text: the same towers met in the order of the source at several levels of detail (overview → scenes → details), along a main character, or along a topic that jumps across the source (question paths, tags, joining towers); towers as equal steps, one path to one tower, a short main way with help after errors, questions graded only by the computer, shared towers with separate self-study and teaching paths (class votes and predictions stay out of the towers), the recommended conquest levels, the process and a checklist; the format guides give the exact syntax. Three things an agent must not miss: (1) ASK THE OWNER FIRST — before planning, one short message in the owner's language: who the learner is (age, level, by choice or must), what he brings, whether he has the source at hand, alone or in a class, what it is for (exam, competition, formation), what must be known exactly, what one tower is, how a path should open — and store the answers in the base setting \"audience\" (get_knowledge_setup shows it); (2) THE OPENING OF A PATH — every self-study path (\"use\": \"self\") starts with an introductory screen without a task (where the learner stands, what this path brings) and a choice of road (\"choice\" with \"of\" and \"hold\": true); the road for those who already know has one announced task that does not count (\"predict\": true); (3) HELP AFTER A MISTAKE — every wrong answer leads to its own slide that explains that error (onWrong.byTag per frequent tag, onWrong.show as fallback, then an easier question of the same variant group), never to a slide of the main path and never to the same step as the right answer; get_world_checks reports path.noOpening, path.wrongSameAsRight, path.helpRepeatsMain, mistakeTag.noHelp, tower.longConquest. " +
         "A story that counts in Cogita is a presentation page plus a flow {\"look\": \"scenes\", \"presentation\": \"<page>\", \"unit\": \"@lesson\"}; how to build one: get_import_format guide-stories, a complete example: example-story and example-story-page. " +
         "Forms: do NOT ask for PESEL, a home address or an e-mail address — nothing in Recreatio needs them (name, date of birth and phone are enough); add one only when the user explicitly asks for it. " +
         "A presentation page the visitor travels through as through a space (depth planes \"back\"/\"subject\"/\"near\", one scroll-driven camera, a gate into the next scene, \"change\": \"travel\"): get_import_format guide-space, a complete example: example-space-page. " +
@@ -330,14 +330,49 @@ public sealed partial class AiMcpTools
     private static JsonObject ObjectOf(JsonElement e) => e.ValueKind == JsonValueKind.Object ? JsonNode.Parse(e.GetRawText())!.AsObject() : [];
     private static JsonArray ArrayOf(JsonElement e) => e.ValueKind == JsonValueKind.Array ? JsonNode.Parse(e.GetRawText())!.AsArray() : [];
 
-    private static JsonArray SchemaOf(AiAccess.Item item)
+    /// <summary>
+    /// Die Arten eines Eintrags mit ihren Feldern. 2026-12-06 — <paramref name="mode"/>: <c>filled</c> (Vorgabe) nur die Felder, die in
+    /// seinen Daten einen Wert haben (ein Pytanie hat ~70 Felder für 13 Formen — ganz waren das ~15 000 Tokens je get_entry),
+    /// <c>full</c> alle (wie bis dahin), <c>none</c> keine (die Arten stehen in get_schema).
+    /// </summary>
+    internal static JsonArray SchemaOf(AiAccess.Item item, string mode = "filled")
     {
+        if (mode == "none") return [];
         var kinds = item.Kinds.Length > 0 ? item.Kinds : [item.Kind];
         var list = item.From.Kinds.ValueKind == JsonValueKind.Array
             ? item.From.Kinds.EnumerateArray().Where(k => k.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String && kinds.Contains(id.GetString())).ToList()
             : [];
-        return new JsonArray(list.Select(k => (JsonNode?)JsonNode.Parse(k.GetRawText())).ToArray());
+        if (mode == "full") return new JsonArray(list.Select(k => (JsonNode?)JsonNode.Parse(k.GetRawText())).ToArray());
+        bool Filled(JsonElement field) =>
+            field.TryGetProperty("key", out var key) && key.ValueKind == JsonValueKind.String && item.Data.ValueKind == JsonValueKind.Object
+            && item.Data.TryGetProperty(key.GetString()!, out var v) && v.ValueKind switch
+            {
+                JsonValueKind.Null or JsonValueKind.Undefined => false,
+                JsonValueKind.String => v.GetString() is { Length: > 0 },
+                JsonValueKind.Array => v.GetArrayLength() > 0,
+                JsonValueKind.Object => v.EnumerateObject().Any(),
+                _ => true
+            };
+        var output = new JsonArray();
+        foreach (var k in list)
+        {
+            var kind = new JsonObject();
+            foreach (var p in k.EnumerateObject())
+                kind[p.Name] = p.Name == "fields" && p.Value.ValueKind == JsonValueKind.Array
+                    ? new JsonArray(p.Value.EnumerateArray().Where(Filled).Select(f => (JsonNode?)JsonNode.Parse(f.GetRawText())).ToArray())
+                    : JsonNode.Parse(p.Value.GetRawText());
+            output.Add(kind);
+        }
+        return output;
     }
+
+    /// <summary>Was <c>get_entry</c> als <c>schema</c> versteht: filled (Vorgabe), full oder none.</summary>
+    internal static string SchemaMode(string? schema) => (schema ?? "").Trim().ToLowerInvariant() switch
+    {
+        "full" or "all" or "true" => "full",
+        "none" or "no" or "off" or "false" => "none",
+        _ => "filled"
+    };
 
     /* -- Werkzeuge --------------------------------------------------------------------------------- */
 
@@ -420,23 +455,24 @@ public sealed partial class AiMcpTools
     }
 
     [McpServerTool(Name = "get_entry", Title = "Wpis", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("One complete entry by id, citation key, lasting name (\"@bosko/turyn\", also \"@<id>\") or a reference into another knowledge base (\"@@historia:@historia/rewolucja\"): its data exactly as stored (references are ids), its lasting name (ref) and the lasting names of the ids in its data (names: id → \"@name\" — the same names as get_knowledge_setup and the import), the meaning of its fields (schema), its outgoing references with the field they come from and their locator (links, each with its ref and collection), the entries that refer to it (linkedFrom), and a readable text rendering with titles in place of ids. Links with crossBase = true point into ANOTHER knowledge base (value \"@@handle:@name\"): offers to read on there, never prerequisites — collection names that base, state is ok, outside (that base is not shared with this access) or broken (the target no longer exists there).")]
+    [Description("One complete entry by id, citation key, lasting name (\"@bosko/turyn\", also \"@<id>\") or a reference into another knowledge base (\"@@historia:@historia/rewolucja\"): its data exactly as stored (references are ids), its lasting name (ref) and the lasting names of the ids in its data (names: id → \"@name\" — the same names as get_knowledge_setup and the import), the meaning of its fields (schema: by default only the fields that have a value in this entry; schema = \"full\" for every field of its kinds, \"none\" to leave it out — get_schema has all kinds), its outgoing references with the field they come from and their locator (links, each with its ref and collection), the entries that refer to it (linkedFrom), and a readable text rendering with titles in place of ids. Links with crossBase = true point into ANOTHER knowledge base (value \"@@handle:@name\"): offers to read on there, never prerequisites — collection names that base, state is ok, outside (that base is not shared with this access) or broken (the target no longer exists there).")]
     public static async Task<EntryResult> GetEntry(
         IHttpContextAccessor http, Db db, IConfiguration config,
         [Description("Entry id (UUID), citation key, lasting name (\"@name\") or \"@@base:@name\".")] string id,
+        [Description("Which field definitions to return in schema: filled (default) = only the fields that have a value in this entry, full = every field of its kinds (large for questions), none = no schema.")] string? schema = null,
         CancellationToken cancellationToken = default)
     {
         using var o = await OpenAsync(http, db, config, cancellationToken);
-        return EntryOf(o, id);
+        return EntryOf(o, id, schema);
     }
 
-    /// <summary>Der Kern von <c>get_entry</c> — ohne Link prüfbar.</summary>
-    public static EntryResult EntryOf(AiAccess.Opened o, string id)
+    /// <summary>Der Kern von <c>get_entry</c> — ohne Link prüfbar. <paramref name="schema"/>: filled (Vorgabe), full, none (<see cref="SchemaMode"/>).</summary>
+    public static EntryResult EntryOf(AiAccess.Opened o, string id, string? schema = null)
     {
         var item = Find(o, id);
         return new EntryResult(item.Id, item.Title, item.KindName, item.Kind, item.Kinds.Length > 0 ? item.Kinds : [item.Kind], item.TypeName, item.Key, item.Tell,
             item.From.Name, Ids.ToText(item.From.LibraryId), item.From.Part, item.From.AreaName, item.UpdatedAt, o.Url(item),
-            ObjectOf(item.Data), SchemaOf(item),
+            ObjectOf(item.Data), SchemaOf(item, SchemaMode(schema)),
             [.. o.LinksOf(item).Select(l => LinkOf(o, l)), .. o.CrossLinksOf(item).Select(t => CrossLinkOf(o, t))],
             [.. o.Backlinks(item).Take(100).Select(b => new LinkInfo(b.Link.Field, b.From.Id, b.From.Title, b.From.KindName, b.Link.Locator, false, o.Url(b.From), RefOf(b.From), Ids.ToText(b.From.From.LibraryId), b.From.From.Name)),
              .. o.CrossBacklinks(item).Take(100).Select(b => new LinkInfo(b.Target.Cross.Field, b.From.Id, b.From.Title, b.From.KindName, null, false, o.Url(b.From), RefOf(b.From),
@@ -816,7 +852,7 @@ public sealed partial class AiMcpTools
     /// </summary>
     public static readonly HashSet<string> Private = ["marks", "correctness", "knowness", "dueAt", "progress", "learners", "accountId", "answeredAt"];
     /* 2026-11-05 (Prompt 24) — dazu der bleibende Name der Baza (handle) und die Bazy, auf die sie verweist (worlds); 2026-12-04 die Wiedza wynikająca (implied). */
-    private static readonly HashSet<string> SettingsKept = ["ref", "sources", "dependencies", "tags", "motivation", "offline", "joinPage", "handle", "worlds", "levelsSetup", "implied"];
+    private static readonly HashSet<string> SettingsKept = ["ref", "sources", "dependencies", "tags", "motivation", "offline", "joinPage", "handle", "worlds", "levelsSetup", "implied", "audience"];
 
     public static void Scrub(JsonNode? node, bool named = false)
     {
@@ -839,7 +875,7 @@ public sealed partial class AiMcpTools
     };
 
     [McpServerTool(Name = "get_knowledge_setup", Title = "Ustawienia nauki bazy wiedzy", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Everything that steers learning in a knowledge base (Cogita), in exactly the shape of its export \"recreatio.cogita.course\" with lasting names (\"@…\") — directly comparable with the import format (get_import_format knowledge-base): card templates (name, kinds, direction, full graph, tests with weights), revisions (full graph: source, learning, filter.when, strategy with all settings), views (mode, steps, group/matrix, columns, sort, outline), flows in full (steps and exits, goals, \"unit\", \"presentation\"), question paths (paths: the question, promise, steps = places and story segments with why, anchors, closing check, deeper), collections, anchors, forms, the schema (kinds), looks, rules, values and settings (sources = libraries used, dependencies, offline, motivation, handle = the base's lasting name, worlds = other knowledge bases it links to). Also top-level handle (how other bases name this one: \"@@handle:@name\") and worlds (each with shared = readable through this access). Plus: how many cards each template actually makes (cards), who reads the base (readers) and, the TAGS of the world (tags: every tag with ref, name, parents, level, towers = towers carrying it, towersBelow = all towers below it across all levels — read this list BEFORE tagging and reuse existing tags; a tag is set by a reference field with \"tag\": \"up\", a tag's own tag fields name its parents, a subtag may have several parents) and, for every view in mode \"landscape\", its fixed world of regions (landscapes: levels, regions with name, parent, level, topic count and the centre of its area, every topic with its one fixed place [q, r] on the single map of all topics — the topics of a region lie together as one area; no heights; the same for every learner; a view with \"style\": \"world\" instead gives the world map: every place at [x, y], home, the story lines with their stops, the interchange stations and the signposts of the question paths). Entries are not included (search_entries / get_entry; an \"@name\" is accepted as id). No learner progress and no answers. The data is a snapshot built in the browser of someone who writes in the base — 45 s after the last change while a tab is open, and right after an import; SnapshotCurrent = false (and a note starting with STALE SNAPSHOT) means the base changed after it was made. Large bases come in sections: without section it returns everything if it fits, otherwise an overview with the sections; then ask per section (also \"landscapes\" and \"tags\") and page with nextOffset.")]
+    [Description("Everything that steers learning in a knowledge base (Cogita), in exactly the shape of its export \"recreatio.cogita.course\" with lasting names (\"@…\") — directly comparable with the import format (get_import_format knowledge-base): card templates (name, kinds, direction, full graph, tests with weights), revisions (full graph: source, learning, filter.when, strategy with all settings), views (mode, steps, group/matrix, columns, sort, outline), flows in full (steps and exits, goals, \"unit\", \"presentation\"), question paths (paths: the question, promise, steps = places and story segments with why, anchors, closing check, deeper), collections, anchors, forms, the schema (kinds), looks, rules, values and settings (sources = libraries used, dependencies, offline, motivation, handle = the base's lasting name, worlds = other knowledge bases it links to). Also top-level handle (how other bases name this one: \"@@handle:@name\") and worlds (each with shared = readable through this access). Plus: how many cards each template actually makes (cards), who reads the base (readers) and, the TAGS of the world (tags: every tag with ref, name, parents, level, towers = towers carrying it, towersBelow = all towers below it across all levels; only the base's own tags, plus a tag of a source the base's settings name when a tower of this world lies below it — marked with from = that source — read this list BEFORE tagging and reuse existing tags; a tag is set by a reference field with \"tag\": \"up\", a tag's own tag fields name its parents, a subtag may have several parents) and, for every view in mode \"landscape\", its fixed world of regions (landscapes: levels, regions with name, parent, level, topic count and the centre of its area, every topic with its one fixed place [q, r] on the single map of all topics — the topics of a region lie together as one area; no heights; the same for every learner; a view with \"style\": \"world\" instead gives the world map: every place at [x, y], home, the story lines with their stops, the interchange stations and the signposts of the question paths). Entries are not included (search_entries / get_entry; an \"@name\" is accepted as id). No learner progress and no answers. The data is a snapshot built in the browser of someone who writes in the base — 45 s after the last change while a tab is open, and right after an import; SnapshotCurrent = false (and a note starting with STALE SNAPSHOT) means the base changed after it was made. Large bases come in sections: without section it returns everything if it fits, otherwise an overview with the sections; then ask per section (also \"landscapes\" and \"tags\") and page with nextOffset.")]
     public static async Task<KnowledgeSetupResult> GetKnowledgeSetup(
         IHttpContextAccessor http, Db db, IConfiguration config,
         [Description("Knowledge base id, name or lasting name (handle, e.g. historia); may be empty when only one knowledge base is authorized.")] string? collection = null,

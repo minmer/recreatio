@@ -536,7 +536,8 @@ export function mountainProblems(flow: Flow, ctx: MountainContext): MountainProb
     Wegen liegen (am Ende eines Zweiges ist einer richtig) oder ohne Pflichtfragen.
   */
   for (const n of flow.graph.nodes) {
-    if (n.type === 'question' && !mandatory.has(n.id)) {
+    /* 2026-12-06 — eine Vorhersage (`"predict": true`, z. B. die Aufgabe der Eröffnung auf nur einem Weg) zählt nie: sie muss nicht auf jedem Weg liegen. */
+    if (n.type === 'question' && !mandatory.has(n.id) && n.config.predict !== true) {
       const id = ctx.entity(str(n.config.of) || str(n.config.card));
       warn(t('cogitaEditFlow.mountain.branchQuestion', { name: id === null ? n.id : ctx.label(id) }), n.id);
     }
