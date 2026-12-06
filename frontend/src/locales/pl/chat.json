@@ -398,6 +398,8 @@
   },
   "office": {
     "noReader": "Żadna z Twoich ról nie czyta obszaru tej rozmowy.",
+    "askNotAnswering": "Tę rozmowę mogą zacząć tylko role, które odpowiadają w tym module – żadna z Twoich do nich nie należy. Dodaj swoją rolę w ustawieniach modułu.",
+    "askSame": "Ta sama rozmowa, którą osoba zaczyna ze swojej strony: czytają ją tylko ona i role odpowiadające w tym module.",
     "startFailed": "Nie udało się zacząć rozmowy.",
     "noLink": "Ta osoba nie ma własnego linku — nie ma z nią rozmowy jeden na jeden.",
     "needCoordinator": "Rozmowę z tą osobą czyta się kontem koordynatora.",

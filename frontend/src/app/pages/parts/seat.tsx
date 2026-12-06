@@ -115,7 +115,13 @@ function AskOffice({ moduleId, row, subject }: { moduleId: string; row: DeskRow;
     return () => { alive = false; };
   }, [moduleId]);
   if (areaId === undefined) return <Loading label={t('moduleDataSeat.office.chatLoading')} />;
-  return <OfficeChats row={row} subject={subject} areaId={areaId} />;
+  /*
+    2026-12-06 (Eigentümer) — „Napisz do nas" ist die Rozmowa zwischen den antwortenden Rollen dieses Bausteins und dem Menschen mit
+    dem Link, von BEIDEN Seiten dieselbe. Keine Bereichswahl (die öffnete eine andere Rozmowa mit mehr Lesern); liest keine meiner
+    Rollen den Bereich des Bausteins, sage ich das.
+  */
+  if (areaId === null) return <p className="wk-card-muted" data-ask-not-answering="">{t('chat.office.askNotAnswering')}</p>;
+  return <><OfficeChats row={row} subject={subject} areaId={areaId} /><p className="wk-hint">{t('chat.office.askSame')}</p></>;
 }
 
 /**

@@ -386,6 +386,8 @@
   },
   "office": {
     "noReader": "None of your roles reads the area of this chat.",
+    "askNotAnswering": "Only the roles that answer in this module can start this chat, and none of yours is among them. Add your role in the module settings.",
+    "askSame": "The same chat the person starts from their side: only they and the roles answering in this module read it.",
     "startFailed": "Could not start the chat.",
     "noLink": "This person has no own link — there is no one-to-one chat with them.",
     "needCoordinator": "The chat with this person is read with the coordinator's account.",

@@ -386,6 +386,8 @@
   },
   "office": {
     "noReader": "Keine deiner Rollen liest den Bereich dieses Chats.",
+    "askNotAnswering": "Diesen Chat können nur die Rollen beginnen, die in diesem Baustein antworten – deine gehört nicht dazu. Füge deine Rolle in den Einstellungen des Bausteins hinzu.",
+    "askSame": "Derselbe Chat, den die Person von ihrer Seite beginnt: Es lesen nur sie und die Rollen, die in diesem Baustein antworten.",
     "startFailed": "Der Chat konnte nicht begonnen werden.",
     "noLink": "Diese Person hat keinen eigenen Link — es gibt keinen Chat zu zweit mit ihr.",
     "needCoordinator": "Den Chat mit dieser Person liest man mit dem Konto der Koordination.",
