@@ -183,7 +183,15 @@
     "checkHint": "Wer den Link aus der SMS zum ersten Mal öffnet, muss die angekreuzten Daten angeben (wie in der Anmeldung). Nichts angekreuzt — der Link fragt nichts.",
     "checkNone": "Das Formular hat keine Frage, nach der man fragen könnte.",
     "checkFromNow": "Gilt für Links, die ab jetzt verschickt werden.",
-    "undo": "Rückgängig"
+    "undo": "Rückgängig",
+    "chatReadersCount": {
+      "one": "Diesen Chat lesen diese Person und {count} Rolle mit Zugang zum gewählten Bereich (du eingeschlossen) — sonst niemand aus dem Formular.",
+      "other": "Diesen Chat lesen diese Person und {count} Rollen mit Zugang zum gewählten Bereich (du eingeschlossen) — sonst niemand aus dem Formular."
+    },
+    "chatReadersShort": {
+      "one": "{count} Leser",
+      "other": "{count} Leser"
+    }
   },
   "own": {
     "nothing": "Von diesem Platz wurde noch nichts gesendet.",

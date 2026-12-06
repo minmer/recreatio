@@ -25,7 +25,7 @@ import { Icon } from '../../ui/icons';
 import { AnswerInput } from '../CardFace';
 import type { Card } from '../cardBasics';
 import { checkCard } from '../cards';
-import { joinByCode, keepTicket, loadSession, ticketFromAddress, ticketOf, type Credentials, type Ticket } from '../live';
+import { joinByCode, keepTicket, loadSession, ticketFromAddress, ticketOf, type Credentials, type SessionRow, type Ticket } from '../live';
 import { ChoiceButtons, isChoice, PromptText, QuestionView, RightAnswer, secondsLeft, shownGiven } from './ContestBits';
 import { Awards, BadgeChip, CountUp, LiveBoard, Move, PointsParts, Podium, Streak, TimerRing } from './ContestBoard';
 import { awards, BADGES, standings, type Standing } from './contestStandings';
@@ -70,25 +70,45 @@ function useSent(sessionId: string): [ReadonlyMap<number, Sent>, (index: number,
   return [sent, add, delivered];
 }
 
-export function ContestPlay({ sessionId, cred: given, initialKeys }: { sessionId: string; cred: Credentials; initialKeys: ReadonlyMap<number, Uint8Array> }) {
+/**
+ * 2026-12-06 (Eigentümer: „die Mitglieder der Klasse sollen automatisch Teil dieser Sitzung sein") — `auto`: die Seite der Klasse
+ * (`classes/ClassSessions.tsx`) tritt von selbst bei, unter dem Namen in der Klasse, ohne Formular; `author` ist die eigene Person
+ * eines Kontos (ein Platz ist ohnehin als er selbst benannt) — so erkennt der Gastgeber die Person der Klasse. Das Geheimnis des
+ * Geräts gilt dann je Person (`slot`): zwei Schüler am selben Gerät sind zwei Teilnehmende.
+ */
+export interface ContestAuto {
+  readonly name: string;
+  readonly member: string;
+  readonly author?: string;
+}
+
+export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoined, onState }: {
+  sessionId: string; cred: Credentials; initialKeys: ReadonlyMap<number, Uint8Array>; auto?: ContestAuto;
+  onJoined?: () => void; onState?: (state: SessionRow['state']) => void;
+}) {
   const t = useT();
   const clock = useServerClock();
   useTick(200);
-  const secret = useMemo(() => entrantSecret(sessionId), [sessionId]);
+  /* Wo dieses Gerät sich merkt, wer es ist (Geheimnis, Paar, Name, Gesendetes) — für die Klasse je Person. */
+  const slot = auto === undefined ? sessionId : `${sessionId}:${auto.member.toLowerCase()}`;
+  const secret = useMemo(() => entrantSecret(slot), [slot]);
   const [me, setMe] = useState<string | null>(null);
   const [pair, setPair] = useState<{ publicKey: string; privateKey: string } | null>(null);
-  useEffect(() => { void entrantIdOf(secret).then(setMe); void entrantPair(sessionId).then(setPair); }, [secret, sessionId]);
+  useEffect(() => { void entrantIdOf(secret).then(setMe); void entrantPair(slot).then(setPair); }, [secret, slot]);
   const [keys, setKeys] = useState<ReadonlyMap<number, Uint8Array>>(initialKeys);
   const cred = useMemo<Credentials>(() => ({ ...given, entrant: secret }), [given, secret]);
   const stream = useContestStream(sessionId, cred, keys);
   const s = stream.state;
   const meta = metaOf(stream.raw);
-  const [joined, setJoined] = useState(() => joinedAs(sessionId));
-  const [name, setName] = useState(joined?.name ?? '');
+  const [joined, setJoined] = useState(() => joinedAs(slot));
+  const [name, setName] = useState(joined?.name ?? auto?.name ?? '');
   const [team, setTeam] = useState(joined?.team ?? '');
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [sent, addSent, delivered] = useSent(sessionId);
+  const [sent, addSent, delivered] = useSent(slot);
+  useEffect(() => { if (joined !== null) onJoined?.(); }, [joined !== null]); // eslint-disable-line react-hooks/exhaustive-deps
+  const state = stream.session?.state;
+  useEffect(() => { if (state !== undefined) onState?.(state); }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = useRef(new Map<number, { perf: number; at: number }>());
   const tries = useRef(new Map<number, { count: number; last: number; flying: boolean }>());
   const [tab, setTab] = useState<'play' | 'rank' | 'stats'>('play');
@@ -110,15 +130,15 @@ export function ContestPlay({ sessionId, cred: given, initialKeys }: { sessionId
     }
   }, [stream.raw, me, pair, keys.size, sessionId]);
 
-  const join = async () => {
+  const join = async (as: string = name) => {
     if (me === null || pair === null || meta === null) return;
-    const n = name.trim().slice(0, 60);
+    const n = as.trim().slice(0, 60);
     if (n === '') return;
     setBusy(true);
     setFailed(null);
     try {
-      await postEntrant(sessionId, cred, meta.hostPublic, 'join', { participant: me, publicKey: pair.publicKey, hasKey: keys.size > 0, rtt: clock.rtt }, { name: n, team: team.trim() || null });
-      rememberJoined(sessionId, n, team.trim() || null);
+      await postEntrant(sessionId, cred, meta.hostPublic, 'join', { participant: me, publicKey: pair.publicKey, hasKey: keys.size > 0, rtt: clock.rtt }, { name: n, team: team.trim() || null, ...(auto === undefined ? {} : { member: auto.member }) }, auto?.author);
+      rememberJoined(slot, n, team.trim() || null);
       setJoined({ name: n, team: team.trim() || null });
       stream.poke();
     } catch (e) {
@@ -127,6 +147,14 @@ export function ContestPlay({ sessionId, cred: given, initialKeys }: { sessionId
       setBusy(false);
     }
   };
+
+  /* 2026-12-06 — die Seite der Klasse: beitreten, sobald das Gerät seine Kennung, sein Paar und die offene Hälfte kennt. */
+  const autoTried = useRef(false);
+  useEffect(() => {
+    if (auto === undefined || joined !== null || me === null || pair === null || meta === null || autoTried.current) return;
+    autoTried.current = true;
+    void join(auto.name.trim() || t('cogitaViewsStats.sess.participant'));
+  }, [auto, joined, me, pair, meta !== null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Eine Antwort hinausschicken (beim ersten Mal und bei jedem neuen Versuch mit denselben Zahlen). */
   const post = async (index: number, one: Sent) => {
@@ -191,6 +219,14 @@ export function ContestPlay({ sessionId, cred: given, initialKeys }: { sessionId
   const theme = s.config?.theme ?? meta.theme;
   const title = s.config?.title ?? t('contest.play.title');
 
+  /* 2026-12-06 — die Klasse: von selbst beitreten (einmal je Laden; misslingt es, das Formular mit dem Namen und dem Grund). */
+  if (joined === null && auto !== undefined && failed === null) {
+    return (
+      <div className="ct-theme ct-device" data-ct-theme={theme} data-contest-autojoin="">
+        <div className="ct-wait-block"><h2 className="ct-title">{title}</h2><p className="ct-pulse">{t('cogitaClass.session.joining')}</p></div>
+      </div>
+    );
+  }
   if (joined === null) {
     return (
       <div className="ct-theme ct-device" data-ct-theme={theme}>

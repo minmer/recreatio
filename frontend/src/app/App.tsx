@@ -13,7 +13,7 @@
  * angemeldete Zustand nachkommt — es sieht aus, als wäre man hinausgeflogen.
  */
 
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { PlainFrame, PublicFrame } from './shell/Frame';
 import {
@@ -33,6 +33,7 @@ import { SignIn } from './shell/SignIn';
 import { Widget } from './pages/Widget';
 import { Loading } from './ui/Loading';
 import { rich, useT } from './core/i18n';
+import { isClassMember, onClassMember } from './cogita/classes/classMember';
 
 /*
  * 2026-10-17 — NACHGELADEN, WAS EINE ÖFFENTLICHE SEITE NICHT BRAUCHT: der
@@ -45,6 +46,8 @@ const WorkspaceShell = lazy(() => import('./shell/WorkspaceShell'));
 const LearnerShell = lazy(() => import('./shell/LearnerShell'));
 /* 2026-11-22 — die Seite einer Klasse ohne Anmeldung: hierher führt ihr QR-Code. */
 const ClassPage = lazy(() => import('./cogita/classes/ClassPage').then((m) => ({ default: m.ClassPage })));
+/* 2026-12-06 — die Wache: eine Sitzung meiner Klasse, die beginnt, öffnet sich über jeder Seite. */
+const ClassSessionWatch = lazy(() => import('./cogita/classes/ClassSessions'));
 const LinkCalendar = lazy(() => import('./calendar/LinkCalendar').then((m) => ({ default: m.LinkCalendar })));
 const JoinLink = lazy(() => import('./links/JoinLink').then((m) => ({ default: m.JoinLink })));
 const JoinWithoutAccount = lazy(() => import('./links/JoinLink').then((m) => ({ default: m.JoinWithoutAccount })));
@@ -484,10 +487,18 @@ export function App() {
  */
 function Shells({ who, spot, onSignOut, cut }: { who: Who; spot: ReturnType<typeof spotOf>; onSignOut: () => void; cut: boolean }) {
   const shell = useShell(who.accountId);
+  /* 2026-12-06 — die Wache nur, wo das Konto in einer Klasse lernt (`classMember.ts`). */
+  const member = useSyncExternalStore(onClassMember, () => isClassMember(who.accountId));
   if (shell === undefined) return <div className="wk-root wk-plain"><main className="wk-main"><Loading /></main></div>;
-  return shell === 'learn'
-    ? <LearnerShell who={who} spot={spot} onSignOut={onSignOut} cut={cut} />
-    : <WorkspaceShell who={who} spot={spot} onSignOut={onSignOut} cut={cut} />;
+  return (
+    <>
+      {shell === 'learn'
+        ? <LearnerShell who={who} spot={spot} onSignOut={onSignOut} cut={cut} />
+        : <WorkspaceShell who={who} spot={spot} onSignOut={onSignOut} cut={cut} />}
+      {/* 2026-12-06 — eine Sitzung meiner Klasse beginnt: sie öffnet sich über jeder Seite (`ClassSessions.tsx`). */}
+      {(shell === 'learn' || member) && <Suspense fallback={null}><ClassSessionWatch who={who} /></Suspense>}
+    </>
+  );
 }
 
 export default App;

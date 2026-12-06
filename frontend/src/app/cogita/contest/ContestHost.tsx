@@ -39,9 +39,12 @@ import { awards, firstCorrect, standings } from './contestStandings';
 import { contestLink, deckOf, postHost, screenTab, useContestStream } from './contestApi';
 import { serverNow, useServerClock, useTick } from './clock';
 import {
-  activeEntrants, clockOf, effectiveReaction, MAX_ENTRANTS, pausedBetween, phaseOf, raceEnd, removedEntrants, tallyOf, type ContestState, type Entrant, type Phase
+  activeEntrants, clockOf, contestRosterFacts, effectiveReaction, MAX_ENTRANTS, pausedBetween, phaseOf, raceEnd, removedEntrants, tallyOf, type ContestState, type Entrant, type Phase
 } from './contestModel';
 import { useDecider } from './useDecider';
+import { ClassRoster, type RosterFacts } from '../classes/ClassRoster';
+import type { ClassOf } from '../classes/classModel';
+import { myClasses } from '../classes/classes';
 import './contest.css';
 
 /* -- Der Reiter ----------------------------------------------------------------------------------------------------------- */
@@ -52,6 +55,14 @@ export function ContestTab({ trail, cards, go }: { trail: readonly string[]; car
   const [rows, setRows] = useState<readonly SessionRow[] | null>(null);
   const [titles, setTitles] = useState<ReadonlyMap<string, string>>(new Map());
   const [tick, setTick] = useState(0);
+  /* 2026-12-06 — die Klassen, die ich mit dieser Baza führe: Zawody für eine Klasse zeigen im Pult, wer aus der Klasse da ist. */
+  const [classes, setClasses] = useState<readonly ClassOf[]>([]);
+  useEffect(() => {
+    if (me === null) return undefined;
+    let alive = true;
+    void myClasses(true, lib.libraryId).then((found) => { if (alive) setClasses(found); }, () => undefined);
+    return () => { alive = false; };
+  }, [me, lib.libraryId]);
   useEffect(() => {
     let alive = true;
     void loadSessions(undefined, lib.libraryId).then(async (r) => {
@@ -79,7 +90,7 @@ export function ContestTab({ trail, cards, go }: { trail: readonly string[]; car
     if (!chosen.host) return <MemberPlay session={chosen} onBack={() => go()} />;
     return trail[1] === 'ekran'
       ? <ContestScreen session={chosen} cards={cards} />
-      : <ContestPanel session={chosen} title={title} cards={cards} onBack={() => { go(); setTick((n) => n + 1); }} />;
+      : <ContestPanel session={chosen} title={title} cards={cards} klass={classes.find((c) => c.areaId.toLowerCase() === chosen.areaId.toLowerCase()) ?? null} onBack={() => { go(); setTick((n) => n + 1); }} />;
   }
 
   return (
@@ -171,7 +182,13 @@ const presenceOf = (ago: number | undefined): 'on' | 'slow' | 'off' => (ago === 
 
 type PanelTab = 'live' | 'people' | 'stats' | 'join';
 
-function ContestPanel({ session, title, cards, onBack }: { session: SessionRow; title: string; cards: readonly Card[] | null; onBack: () => void }) {
+/** 2026-12-06 — die Klasse in den Zawody (`contestRosterFacts`), dazu die Punkte unter der Person der Klasse. */
+function classFacts(s: ContestState, present: readonly string[]): RosterFacts {
+  const f = contestRosterFacts(s, present);
+  return { ...f, scores: new Map(standings(s).map((r) => [f.memberOf(r.participant).toLowerCase(), r.total] as const)) };
+}
+
+function ContestPanel({ session, title, cards, klass, onBack }: { session: SessionRow; title: string; cards: readonly Card[] | null; klass: ClassOf | null; onBack: () => void }) {
   const t = useT();
   const { href } = useCtx();
   const clock = useServerClock();
@@ -247,6 +264,9 @@ function ContestPanel({ session, title, cards, onBack }: { session: SessionRow; 
         {deck.length < config.cards.length && <p className="wk-warn">{t('contest.panel.missingCards', { count: config.cards.length - deck.length })}</p>}
         {failed !== null && <p className="wk-error">{failed}</p>}
       </section>
+
+      {/* 2026-12-06 — Zawody für eine Klasse: jede Person der Klasse — verbunden, beigetreten, noch nicht (sie treten auf der Seite der Klasse von selbst bei). */}
+      {klass !== null && <ClassRoster klass={klass} live={live} facts={classFacts(s, [...present.keys()])} />}
 
       <div className="wk-tabs" role="tablist" aria-label={t('contest.panel.tabs')}>
         {(['live', 'people', 'stats', 'join'] as const).map((id) => (

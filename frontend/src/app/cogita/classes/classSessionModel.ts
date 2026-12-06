@@ -9,8 +9,17 @@
  * Lehrerin ihre Klasse in der Sitzung sieht.
  */
 
-/** Diese Arten macht die Klasse auf ihrer Seite mit (eine Stunde `lesson` hat ihren eigenen Weg, `follow/`, `unit/`). */
-export const CLASS_SESSION_KINDS: readonly string[] = ['live', 'async', 'story'];
+/**
+ * Diese Arten macht die Klasse auf ihrer Seite mit — 2026-12-06 auch das Spiel und die Zawody (Eigentümer: „die Mitglieder der Klasse
+ * sollen automatisch Teil dieser Sitzung sein"; die Zawody mit ihrem eigenen Beitritt je Gerät, `contest/ContestPlay.tsx`). Nicht
+ * hier: eine Stunde mit Code (`classLesson`, auch eine Einheit), die geführte Stunde (`follow/`: sie legt sich von selbst über die
+ * Seiten der Klasse), eine Zadanie (ein Auftrag, kein Mitmachen: sie zählt aus dem eigenen Fortschritt) und „an einem Gerät"
+ * (`sync`: das Gerät der Lehrerin).
+ */
+export const CLASS_SESSION_KINDS: readonly string[] = ['live', 'async', 'story', 'game', 'contest'];
+
+/** 2026-12-06 — Diese öffnen sich, sobald sie laufen (alle zugleich); im eigenen Tempo (async, story) bleibt es beim Tippen. */
+export const AUTO_OPEN_KINDS: readonly string[] = ['live', 'lesson', 'game', 'contest'];
 
 /**
  * 2026-12-06 — DAZU EINE STUNDE, die für die Klasse begonnen wurde (ein Punkt einer Stundenplanung, „Prowadź tutaj“, eine Einheit):
@@ -42,14 +51,20 @@ export type ClassSessionShow = 'open' | 'done';
  * Welche Sitzungen die Seite der Klasse zeigt: die offenen (Warteraum, läuft, Pause) dieser Klasse und Baza — und eine beendete,
  * an der dieses Gerät teilnahm, noch `DONE_FOR_MS` lang (das Ergebnis), bis man sie wegklickt. Laufende zuerst, dann die ältesten.
  */
-export function classSessionsOf<R extends RowLike>(rows: readonly R[], where: { readonly areaId: string; readonly libraryId: string }, now: number,
+/** DIE EINE REGEL (2026-12-06): an dieser Sitzung im Bereich einer Klasse nimmt die Klasse von selbst teil. */
+export const classTakes = (row: { readonly kind: string; readonly state: string; readonly joinable?: boolean }): boolean =>
+  CLASS_SESSION_KINDS.includes(row.kind) || classLesson(row);
+
+type Where = { readonly areaId: string; readonly libraryId: string };
+
+/** 2026-12-06 — `where`: eine Klasse (ihre Seite) oder alle Klassen eines Kontos (die Wache über allen Seiten, `ClassSessionWatch`). */
+export function classSessionsOf<R extends RowLike>(rows: readonly R[], where: Where | readonly Where[], now: number,
   took: (sessionId: string) => boolean, dismissed: (sessionId: string) => boolean): { readonly row: R; readonly show: ClassSessionShow }[] {
-  const area = where.areaId.toLowerCase();
-  const library = where.libraryId.toLowerCase();
+  const places = new Set((Array.isArray(where) ? where as readonly Where[] : [where as Where]).map((w) => `${w.areaId.toLowerCase()}|${w.libraryId.toLowerCase()}`));
   const out: { row: R; show: ClassSessionShow }[] = [];
   for (const row of rows) {
-    if ((!CLASS_SESSION_KINDS.includes(row.kind) && !classLesson(row)) || row.host) continue;
-    if (row.areaId.toLowerCase() !== area || (row.libraryId ?? '').toLowerCase() !== library) continue;
+    if (!classTakes(row) || row.host) continue;
+    if (!places.has(`${row.areaId.toLowerCase()}|${(row.libraryId ?? '').toLowerCase()}`)) continue;
     if (dismissed(row.sessionId)) continue;
     if (row.state === 'lobby' || row.state === 'running' || row.state === 'paused') { out.push({ row, show: 'open' }); continue; }
     if (row.state === 'finished' && took(row.sessionId) && now - Date.parse(row.updatedAt) <= DONE_FOR_MS) out.push({ row, show: 'done' });

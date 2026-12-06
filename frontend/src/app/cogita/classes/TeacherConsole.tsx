@@ -474,7 +474,7 @@ function ClassJoin({ klass, url, count, busy, onShow, onRenew, onClose }: {
 function ClassLessons({ klass }: { klass: ClassOf }) {
   const t = useT();
   const { href, lib } = useCtx();
-  /* 2026-12-06 — dazu die Sitzungen für die Klasse (live, async, story: `classSessionModel.ts`), ausser geschlossenen. */
+  /* 2026-12-06 — dazu die Sitzungen für die Klasse (live, async, story, Spiel, Zawody: `classSessionModel.ts`), ausser geschlossenen. */
   const sessions = useAsync(() => loadSessions(klass.areaId, lib.libraryId).then((r) => r.sessions.filter((s) => (s.kind === 'lesson' && s.joinCode !== null) || s.kind === 'task' || (CLASS_SESSION_KINDS.includes(s.kind) && s.state !== 'closed')), () => [] as readonly SessionRow[]), [klass.areaId, lib.libraryId]);
   return (
     <div className="cl-lessons" data-class-lessons="">
@@ -488,7 +488,7 @@ function ClassLessons({ klass }: { klass: ClassOf }) {
         <ul className="cl-people">
           {sessions.map((s) => (
             <li key={s.sessionId} className="cl-person" data-class-session={s.sessionId}>
-              <a className="wk-link" href={href('sesje', s.sessionId)}>{CLASS_SESSION_KINDS.includes(s.kind)
+              <a className="wk-link" href={s.kind === 'contest' ? href('zawody', s.sessionId) : href('sesje', s.sessionId)}>{CLASS_SESSION_KINDS.includes(s.kind)
                 ? t('cogitaClass.session.listItem', { kind: SESSION_KIND_LABEL[s.kind], date: fmtDate(new Date(s.createdAt), { dateStyle: 'medium', timeStyle: 'short' }, t.lang) })
                 : t(`cogitaClass.console.session.${s.kind === 'task' ? 'task' : 'lesson'}`, { date: fmtDate(new Date(s.createdAt), { dateStyle: 'medium' }, t.lang) })}</a>
               <span className="cl-note"> · {t(`cogitaClass.console.state.${s.state}`)}</span>

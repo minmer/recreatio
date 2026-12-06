@@ -252,6 +252,11 @@
     "answers": {
       "one": "{count} Antwort, {right} richtig",
       "other": "{count} Antworten, {right} richtig"
-    }
+    },
+    "startsIn": "Die Sitzung deiner Klasse beginnt — sie öffnet sich in {seconds} s",
+    "joinNow": "Jetzt mitmachen",
+    "open": "Öffnen",
+    "back": "Zurück, wo ich war ({seconds} s)",
+    "result": "Ergebnis zeigen"
   }
 }

@@ -183,7 +183,15 @@
     "checkHint": "Whoever first opens the link from the SMS must give the ticked details (as in the entry). Nothing ticked — the link asks nothing.",
     "checkNone": "The form has no question that could be asked.",
     "checkFromNow": "Applies to links sent from now on.",
-    "undo": "Undo"
+    "undo": "Undo",
+    "chatReadersCount": {
+      "one": "This chat is read by this person and {count} role with access to the chosen area (including you) — nobody else from the form.",
+      "other": "This chat is read by this person and {count} roles with access to the chosen area (including you) — nobody else from the form."
+    },
+    "chatReadersShort": {
+      "one": "{count} reader",
+      "other": "{count} readers"
+    }
   },
   "own": {
     "nothing": "Nothing has been sent from this place yet.",

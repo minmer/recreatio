@@ -264,6 +264,11 @@
       "few": "{count} odpowiedzi, dobrze {right}",
       "many": "{count} odpowiedzi, dobrze {right}",
       "other": "{count} odpowiedzi, dobrze {right}"
-    }
+    },
+    "startsIn": "Zaczyna się sesja twojej klasy — otworzy się za {seconds} s",
+    "joinNow": "Dołącz teraz",
+    "open": "Otwórz",
+    "back": "Wróć do poprzedniego miejsca ({seconds} s)",
+    "result": "Pokaż wynik"
   }
 }

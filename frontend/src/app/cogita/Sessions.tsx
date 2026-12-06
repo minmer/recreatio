@@ -57,7 +57,7 @@ import { FollowScreen } from './follow/FollowScreen';
 import { followNow } from './follow/followModel';
 import { myClasses } from './classes/classes';
 import type { ClassOf } from './classes/classModel';
-import { ClassRoster } from './classes/ClassRoster';
+import { ClassRoster, sessionRosterFacts } from './classes/ClassRoster';
 import { NewSessionPanel } from './SessionForm';
 
 const NO_SENT: ReadonlyMap<number, unknown> = new Map();
@@ -272,7 +272,7 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
       {!screen && session.state !== 'closed' && session.state !== 'finished' && <PlanInCalendar session={session} title={title} link={link} />}
       {problem !== null && !screen && <p className="wk-warn">{problem}</p>}
       {failed !== null && <p className="wk-error">{failed}</p>}
-      {klass !== null && !screen && <ClassRoster klass={klass} kind={session.kind} opened={opened} pulse={pulse} />}
+      {klass !== null && !screen && <ClassRoster klass={klass} live={session.kind === 'live'} facts={sessionRosterFacts(session.kind, opened, pulse)} />}
       {config === null ? <Loading label={t('cogitaViewsStats.sess.loading')} />
         : session.kind === 'live' ? <LiveHost session={session} config={config} opened={opened} raw={raw} ready={ready} post={post} claimLead={claimLead} screen={screen} />
         : followCfg !== null ? <FollowScreen session={fresh ?? session} opened={opened} slots={plains<Slot>(raw, 'slot')} sent={NO_SENT} onVote={null} projector={screen} />

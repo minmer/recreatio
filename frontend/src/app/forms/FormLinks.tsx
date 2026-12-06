@@ -48,6 +48,8 @@ export function WriteToSeat({ seatId, near, areas, ring, busy, onError }: {
   const [choosing, setChoosing] = useState(false);
   const [pick, setPick] = useState('');
   const [had, setHad] = useState<ReadonlyMap<string, string>>(new Map());
+  /* 2026-12-06 — wie viele Rollen jeden Bereich lesen (sie alle lesen eine dort begonnene Rozmowa mit). */
+  const [readers, setReaders] = useState<ReadonlyMap<string, number>>(new Map());
   const t = useT();
   const choices = meetingAreas(areas, near);
 
@@ -78,7 +80,14 @@ export function WriteToSeat({ seatId, near, areas, ring, busy, onError }: {
     try {
       const mine = (await loadChats()).chats.filter((c) => c.seatId === seatId);
       setHad(new Map(mine.map((c) => [c.areaId, c.chatId])));
-      setPick(mine.find((c) => choices.some((a) => a.areaId === c.areaId))?.areaId ?? choices[0].areaId);
+      /*
+        2026-12-06 (Eigentümer) — ohne bestehende Rozmowa: der Bereich mit den WENIGSTEN Lesern vorgewählt (die engste Wahl), nicht der erste.
+      */
+      const counts = new Map<string, number>();
+      await Promise.all(choices.map(async (a) => { const r = await loadMembers(a.areaId).catch(() => null); if (r !== null) counts.set(a.areaId, r.members.length); }));
+      setReaders(counts);
+      const narrow = [...choices].sort((x, y) => (counts.get(x.areaId) ?? 1e9) - (counts.get(y.areaId) ?? 1e9))[0];
+      setPick(mine.find((c) => choices.some((a) => a.areaId === c.areaId))?.areaId ?? narrow.areaId);
       setChoosing(true);
     } catch (e) {
       onError(e instanceof WorkspaceError ? e.message : t('forms.links.chatFailed'));
@@ -88,16 +97,17 @@ export function WriteToSeat({ seatId, near, areas, ring, busy, onError }: {
   if (choosing) {
     return (
       <span className="wk-seat-meet">
+        {/* 2026-12-06 — wer mitliest, steht ÜBER der Wahl (die offene Liste deckte den Satz darunter zu), mit der Zahl der Leser. */}
+        <span className="wk-hint" data-chat-readers={readers.get(pick) ?? ''}>{readers.has(pick) ? t('forms.links.chatReadersCount', { count: readers.get(pick)! }) : t('forms.links.chatReaders')}</span>
         <label>
           <span>{t('forms.links.chatFrom')}</span>{' '}
           <AreaPick label={t('forms.links.chatFrom')} areas={areas} only={choices} value={pick} disabled={working} onChange={setPick}
-            note={(areaId) => (had.has(areaId) ? t('forms.links.chatExists') : null)} />
+            note={(areaId) => (had.has(areaId) ? t('forms.links.chatExists') : readers.has(areaId) ? t('forms.links.chatReadersShort', { count: readers.get(areaId)! }) : null)} />
         </label>
         <button type="button" className="wk-link-btn" disabled={busy || working || pick === ''} onClick={() => void open(pick)}>
           {working ? t('forms.ext.opening') : had.has(pick) ? t('common.open') : t('forms.links.chatStart')}
         </button>
         <button type="button" className="wk-link-btn" disabled={working} onClick={() => setChoosing(false)}>{t('common.cancel')}</button>
-        <span className="wk-hint">{t('forms.links.chatReaders')}</span>
       </span>
     );
   }

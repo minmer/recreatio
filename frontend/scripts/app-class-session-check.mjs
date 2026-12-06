@@ -58,7 +58,23 @@ const none = () => false;
   const took = (id) => id !== 'notmine';
   check('a finished session stays (result) only if this device took part and for three hours', ids(M.classSessionsOf(done, where, NOW, took, none)), ['fin:done']);
   check('finished comes after open ones', ids(M.classSessionsOf([...done, row('run', { state: 'running' })], where, NOW, took, none)), ['run:open', 'fin:done']);
-  check('the kinds the class page takes part in', M.CLASS_SESSION_KINDS, ['live', 'async', 'story']);
+  check('the kinds the class page takes part in', M.CLASS_SESSION_KINDS, ['live', 'async', 'story', 'game', 'contest']);
+
+  /* 2026-12-06 — die eine Regel für jede Art: Zawody, Spiel, eine Stunde/Einheit mit Code ja; geführte Stunde, Zadanie, „an einem Gerät" nein. */
+  const kinds = [
+    row('contest', { kind: 'contest', state: 'lobby', createdAt: at(-20) }),
+    row('game', { kind: 'game', state: 'running', createdAt: at(-25) }),
+    row('unit', { kind: 'lesson', state: 'running', joinable: true, createdAt: at(-15) }),
+    row('follow', { kind: 'lesson', state: 'running', joinable: false }),
+    row('task', { kind: 'task', state: 'running' }),
+    row('sync', { kind: 'sync', state: 'running' })
+  ];
+  check('every kind through one rule (classTakes)', kinds.map((r) => `${r.sessionId}:${M.classTakes(r)}`),
+    ['contest:true', 'game:true', 'unit:true', 'follow:false', 'task:false', 'sync:false']);
+  check('a contest, a game and a lesson with a code are on the class page', ids(M.classSessionsOf(kinds, where, NOW, none, none)), ['game:open', 'unit:open', 'contest:open']);
+  check('the watch over all pages: several classes at once', ids(M.classSessionsOf([...kinds, row('elsewhere', { areaId: OTHER, kind: 'contest', state: 'running' })], [where, { areaId: OTHER, libraryId: LIB }], NOW, none, none)),
+    ['elsewhere:open', 'game:open', 'unit:open', 'contest:open']);
+  check('these open by themselves when they run (all play at once)', M.AUTO_OPEN_KINDS, ['live', 'lesson', 'game', 'contest']);
 }
 
 /* -- 2. Die Klasse in der Sitzung ----------------------------------------------------------------------------------- */

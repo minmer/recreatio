@@ -211,6 +211,11 @@ export interface Ev {
   readonly at: number;
   readonly plain: unknown;
   readonly body: unknown;
+  /**
+   * 2026-12-06 — wer es schickte, wie der Dienst es bestätigt (die eigene Person eines Kontos oder der Platz einer Person ohne
+   * Konto, `authorPersonId`/`authorSeatId`) — `null`: niemand Benanntes (QR, Code).
+   */
+  readonly author?: string | null;
 }
 
 export interface Entrant {
@@ -228,6 +233,21 @@ export interface Entrant {
    * einem neuen Gerät weiter). Seine Antworten zählen für sie; selbst steht es in keiner Liste. `null`: eigenständig.
    */
   readonly mergedInto: string | null;
+  /**
+   * 2026-12-06 — DIE PERSON DER KLASSE (Zawody für eine Klasse): wer beitrat — wie der Dienst es bestätigt (`Ev.author` des
+   * Beitritts: ein Konto tritt als seine Person bei), sonst wie die Seite der Klasse es versiegelt nennt (eine Person ohne Konto:
+   * ihr Platz — der Dienst sieht sie über den Link der Klasse, nicht als Platz; wie in jeder Sitzung der Klasse). `null`: von aussen.
+   */
+  readonly member: string | null;
+  /** Vom Dienst bestätigt — nur dann führt die Leinwand ein zweites Gerät von selbst mit der Person zusammen. */
+  readonly memberVerified: boolean;
+}
+
+/** Die Person der Klasse eines Beitritts: bestätigt (Absender) vor genannt (versiegelt); ein späterer Beitritt ohne beides behält sie. */
+function memberOfJoin(author: string | null | undefined, body: Record<string, unknown> | null, had: Entrant | undefined): { member: string | null; memberVerified: boolean } {
+  if (typeof author === 'string' && author !== '') return { member: author.toLowerCase(), memberVerified: true };
+  if (body !== null && typeof body.member === 'string' && body.member !== '') return { member: body.member.toLowerCase().slice(0, 64), memberVerified: had?.memberVerified ?? false };
+  return { member: had?.member ?? null, memberVerified: had?.memberVerified ?? false };
 }
 
 /** 2026-12-04 — eine Pause (Dienstzeit, ms); `to: null` — sie dauert noch. */
@@ -376,6 +396,8 @@ export interface ContestState {
   readonly aliases: ReadonlyMap<string, string>;
   /** 2026-12-04 — wer jetzt entfernt ist (aus `kick`/`readmit`; auch ein Gerät sieht es, ohne die Beitritte zu kennen). */
   readonly removed: ReadonlySet<string>;
+  /** 2026-12-06 — jedes Gerät, das ein `alias` je nannte (`memberAliases` lässt es in Ruhe). */
+  readonly touched: ReadonlySet<string>;
 }
 
 /** Die Person eines Geräts (nach Zusammenführung). */
@@ -435,8 +457,11 @@ export function readContest(events: readonly Ev[]): ContestState {
    * Antworten, die das neue Gerät schon vorher schickte. Ketten (a → b → c) enden bei der letzten; ein Kreis wird nicht befolgt.
    */
   const alias = new Map<string, string>();
+  /* 2026-12-06 — jedes Gerät, das der Gastgeber je zuordnete oder löste (eine Zusammenführung von selbst wiederholt das nie). */
+  const touched = new Set<string>();
   for (const e of ordered) {
     const p = isObject(e.plain) ? e.plain : null;
+    if (e.kind === 'alias' && p !== null && typeof p.from === 'string') touched.add(p.from);
     /* `to` gleich `from`: die Zusammenführung wird gelöst (das Gerät steht wieder für sich). */
     if (e.kind === 'alias' && p !== null && typeof p.from === 'string' && typeof p.to === 'string') { if (p.from === p.to) alias.delete(p.from); else alias.set(p.from, p.to); }
   }
@@ -469,7 +494,8 @@ export function readContest(events: readonly Ev[]): ContestState {
         entrants.set(p.participant, {
           id: p.participant, name, team, publicKey: str(p.publicKey, had?.publicKey ?? ''), hasKey: p.hasKey === true || (had?.hasKey ?? false),
           seq: had?.seq ?? e.seq, rtt: typeof p.rtt === 'number' ? p.rtt : had?.rtt ?? null, kicked: had?.kicked ?? false,
-          mergedInto: into === p.participant ? null : into
+          mergedInto: into === p.participant ? null : into,
+          ...memberOfJoin(e.author, b, had)
         });
         break;
       }
@@ -543,7 +569,65 @@ export function readContest(events: readonly Ev[]): ContestState {
   }
   const current = questions.length === 0 ? null : questions[questions.length - 1]!;
   return { config, decider, beat, entrants, granted, questions, current, timers, reveals, answers, answered, race, marks, scores, final, cmds, lastSeq, pauses, paused: pauses.length > 0 && pauses[pauses.length - 1]!.to === null, qr,
-    aliases: new Map([...alias.keys()].map((k) => [k, person(k)] as const).filter(([k, v]) => k !== v)), removed };
+    aliases: new Map([...alias.keys()].map((k) => [k, person(k)] as const).filter(([k, v]) => k !== v)), removed, touched };
+}
+
+/**
+ * 2026-12-06 — DIESELBE PERSON DER KLASSE AUF EINEM ZWEITEN GERÄT: die Leinwand führt es von selbst mit dem Gerät zusammen, mit dem
+ * sie zuerst beitrat (`alias`, wie von Hand im Pult) — nur, wo der Dienst die Person bestätigt (`Entrant.member`), nie in eine
+ * entfernte Person, und nie ein Gerät, das der Gastgeber schon einmal zuordnete oder löste.
+ */
+export function memberAliases(s: ContestState): { readonly from: string; readonly to: string }[] {
+  const first = new Map<string, string>();
+  const out: { from: string; to: string }[] = [];
+  for (const e of [...s.entrants.values()].sort((a, b) => a.seq - b.seq)) {
+    if (e.member === null || !e.memberVerified) continue;
+    const to = first.get(e.member);
+    if (to === undefined) {
+      const person = e.mergedInto ?? e.id;
+      if (!(s.entrants.get(person)?.kicked ?? e.kicked)) first.set(e.member, person);
+      continue;
+    }
+    if (e.id === to || e.mergedInto !== null || e.kicked || s.touched.has(e.id)) continue;
+    out.push({ from: e.id, to });
+  }
+  return out;
+}
+
+/**
+ * 2026-12-06 — DIE KLASSE IN DEN ZAWODY, für die Liste der Lehrerin (`classes/ClassRoster.tsx`): wer beitrat (unter der Person
+ * der Klasse, sonst unter dem Gerät), wer jetzt verbunden ist (`present`: die Geräte im Raum), wer welche Frage beantwortete
+ * (richtig erst nach dem Aufdecken bzw. der Wertung im Rennen), die jetzige Frage (live, solange sie nicht aufgedeckt ist).
+ */
+export function contestRosterFacts(s: ContestState, present: readonly string[]): {
+  readonly joins: readonly { participant: string; name: string }[];
+  readonly answers: readonly { participant: string; index: number; correctness?: number }[];
+  readonly present: readonly string[];
+  readonly current: number | null;
+  readonly memberOf: (device: string) => string;
+} {
+  const memberOf = (id: string): string => {
+    const person = personOf(s, id);
+    return s.entrants.get(person)?.member ?? s.entrants.get(id)?.member ?? person;
+  };
+  const joins = activeEntrants(s).map((e) => ({ participant: memberOf(e.id), name: e.name }));
+  const answers: { participant: string; index: number; correctness?: number }[] = [];
+  const race = s.config?.mode === 'race';
+  for (const [index, who] of s.answered) {
+    const reveal = s.reveals.get(index);
+    for (const person of who) {
+      const mark = race ? s.marks.find((m) => m.participant === person && m.index === index) : undefined;
+      const result = reveal?.results.find((r) => r.participant === person);
+      const correct = mark !== undefined ? mark.correct : result !== undefined ? result.correct : null;
+      answers.push({ participant: memberOf(person), index, ...(correct === null ? {} : { correctness: correct ? 1 : 0 }) });
+    }
+  }
+  const q = s.current;
+  return {
+    joins, answers, memberOf,
+    present: [...new Set(present.map(memberOf))],
+    current: race || q === null || s.reveals.has(q.index) ? null : q.index
+  };
 }
 
 /** Wer mitzählt: beigetreten, nicht entfernt. */

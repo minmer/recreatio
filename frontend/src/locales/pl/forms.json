@@ -183,7 +183,19 @@
     "checkHint": "Kto pierwszy raz otworzy link z SMS-a, musi podać zaznaczone dane (jak w zgłoszeniu). Nic nie zaznaczone — link nie pyta.",
     "checkNone": "W formularzu nie ma pytania, o które dałoby się zapytać.",
     "checkFromNow": "Dotyczy linków wysyłanych od teraz.",
-    "undo": "Cofnij"
+    "undo": "Cofnij",
+    "chatReadersCount": {
+      "one": "Tę rozmowę czyta ta osoba i {count} rola z dostępem do wybranego obszaru (łącznie z Tobą) — nikt inny z formularza.",
+      "few": "Tę rozmowę czyta ta osoba i {count} role z dostępem do wybranego obszaru (łącznie z Tobą) — nikt inny z formularza.",
+      "many": "Tę rozmowę czyta ta osoba i {count} ról z dostępem do wybranego obszaru (łącznie z Tobą) — nikt inny z formularza.",
+      "other": "Tę rozmowę czyta ta osoba i {count} roli z dostępem do wybranego obszaru (łącznie z Tobą) — nikt inny z formularza."
+    },
+    "chatReadersShort": {
+      "one": "{count} czytelnik",
+      "few": "{count} czytelników",
+      "many": "{count} czytelników",
+      "other": "{count} czytelnika"
+    }
   },
   "own": {
     "nothing": "Jeszcze nic nie wysłano z tego miejsca.",

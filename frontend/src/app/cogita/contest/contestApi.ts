@@ -190,10 +190,14 @@ export async function postHost(sessionId: string, key: Uint8Array, epoch: number
   for (let at = 0; at < out.length; at += 40) await postEvents(sessionId, out.slice(at, at + 40));
 }
 
-/** Ein Ereignis eines Teilnehmers: offen die Kennung (für das Tor des Dienstes), versiegelt an den Gastgeber. */
-export async function postEntrant(sessionId: string, cred: Credentials, hostPublic: string, kind: 'join' | 'answer', plain: Record<string, unknown>, body: unknown): Promise<void> {
+/**
+ * Ein Ereignis eines Teilnehmers: offen die Kennung (für das Tor des Dienstes), versiegelt an den Gastgeber. 2026-12-06 — `author`:
+ * die eigene Person (ein Konto der Klasse); der Dienst nimmt sie nur an, wenn das Konto sie hält — so weiss der Gastgeber, wer aus
+ * der Klasse es ist (ein Platz ist ohnehin als er selbst benannt).
+ */
+export async function postEntrant(sessionId: string, cred: Credentials, hostPublic: string, kind: 'join' | 'answer', plain: Record<string, unknown>, body: unknown, author?: string): Promise<void> {
   const eventId = newId();
-  await postEvents(sessionId, [{ eventId, kind, epoch: 0, plain: JSON.stringify(plain), sealed: await sealToHost(hostPublic, eventId, body) }], cred);
+  await postEvents(sessionId, [{ eventId, kind, epoch: 0, plain: JSON.stringify(plain), sealed: await sealToHost(hostPublic, eventId, body), ...(author === undefined ? {} : { authorPersonId: author }) }], cred);
 }
 
 /* -- Der Strom ------------------------------------------------------------------------------------------------------------ */
@@ -245,7 +249,10 @@ export function useContestStream(sessionId: string, cred: Credentials, keys: Rea
   /* Geöffnet je Ereignis (bleibt über neue Ereignisse und Schlüssel hinweg). */
   const cache = useRef(new Map<string, unknown>());
   const [opened, setOpened] = useState(0);
-  const evs = useMemo<Ev[]>(() => raw.map((e) => ({ seq: e.seq, kind: e.kind, at: Date.parse(e.createdAt), plain: parsePlain(e.plain), body: cache.current.get(e.eventId) ?? null })), [raw, opened]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* 2026-12-06 — dazu, wen der Dienst als Absender bestätigt (die Person der Klasse, `Entrant.member`). */
+  const evs = useMemo<Ev[]>(() => raw.map((e) => ({
+    seq: e.seq, kind: e.kind, at: Date.parse(e.createdAt), plain: parsePlain(e.plain), body: cache.current.get(e.eventId) ?? null, author: e.authorPersonId ?? e.authorSeatId ?? null
+  })), [raw, opened]); // eslint-disable-line react-hooks/exhaustive-deps
   const state = useMemo(() => readContest(evs), [evs]);
   /* Das Paar des Gastgebers steht in der Konfiguration — erst wenn sie offen ist, öffnen sich Anmeldungen und Antworten. */
   const hostPrivate = state.config?.hostPrivate ?? null;

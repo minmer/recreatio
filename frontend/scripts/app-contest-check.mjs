@@ -509,6 +509,69 @@ try {
     assert.equal(ds.questions[0].best.points, 100);
     assert.deepEqual(ds.timeline.get('ea').map((p) => p.gained), [100, 100, 100]);
   });
+
+  /* 8 — 2026-12-06: Zawody für eine Klasse --------------------------------------------------------------------------- */
+  check('class: the member of a join — confirmed by the service (author) or named sealed (a seat via the class link); outsiders none', () => {
+    seq = 0;
+    const s = M.readContest([
+      ev('config', 0, null, config(rules())),
+      { ...join_('ea', 1, 'Ala'), author: 'AAAA-PERSON' },
+      ev('join', 2, { participant: 'eb', publicKey: 'pk', hasKey: false }, { name: 'Dawid', member: 'SEAT-D' }),
+      join_('ex', 3, 'Gość')
+    ]);
+    assert.deepEqual([s.entrants.get('ea').member, s.entrants.get('ea').memberVerified], ['aaaa-person', true]);
+    assert.deepEqual([s.entrants.get('eb').member, s.entrants.get('eb').memberVerified], ['seat-d', false]);
+    assert.equal(s.entrants.get('ex').member, null);
+  });
+  check('class: a merge by itself only for a confirmed member (a named one could be anybody)', () => {
+    seq = 0;
+    const s = M.readContest([
+      ev('config', 0, null, config(rules())),
+      ev('join', 1, { participant: 'eb', publicKey: 'pk', hasKey: false }, { name: 'Dawid', member: 'seat-d' }),
+      ev('join', 2, { participant: 'eb2', publicKey: 'pk', hasKey: false }, { name: 'Dawid', member: 'seat-d' })
+    ]);
+    assert.deepEqual(M.memberAliases(s), []);
+  });
+  check('class: the same member on a second device is merged into the first, once; never into a removed one; never against the host', () => {
+    seq = 0;
+    const evs = [
+      ev('config', 0, null, config(rules())),
+      { ...join_('ea', 1, 'Ala'), author: 'p-ala' },
+      { ...join_('eb', 2, 'Bob'), author: 's-bob' },
+      { ...join_('ea2', 3, 'Ala'), author: 'p-ala' },
+      join_('ex', 4, 'Gość')
+    ];
+    assert.deepEqual(M.memberAliases(M.readContest(evs)), [{ from: 'ea2', to: 'ea' }]);
+    const merged = M.readContest([...evs, ev('alias', 5, { from: 'ea2', to: 'ea' })]);
+    assert.deepEqual(M.memberAliases(merged), [], 'done once');
+    assert.equal(M.personOf(merged, 'ea2'), 'ea');
+    const separated = M.readContest([...evs, ev('alias', 5, { from: 'ea2', to: 'ea' }), ev('alias', 6, { from: 'ea2', to: 'ea2' })]);
+    assert.deepEqual(M.memberAliases(separated), [], 'the host separated it: left alone');
+    const kicked = M.readContest([...evs.slice(0, 3), ev('kick', 3, { participant: 'ea' }), { ...join_('ea2', 4, 'Ala'), author: 'p-ala' }]);
+    assert.deepEqual(M.memberAliases(kicked), [], 'not into a removed person');
+  });
+  check('class: roster facts under the class person — joins, connected devices, answers right after the reveal, current question', () => {
+    seq = 0;
+    const evs = [
+      ev('config', 0, null, config(rules())),
+      { ...join_('ea', 1, 'Ala'), author: 'p-ala' },
+      { ...join_('ea2', 2, 'Ala'), author: 'p-ala' },
+      join_('ex', 3, 'Gość'),
+      ev('alias', 4, { from: 'ea2', to: 'ea' }),
+      ev('question', 5, null, { index: 0, total: 2, card: card('k0'), startsAt: 10_000, deadline: 20_000 }),
+      answer('ea2', 0, 12_000, 1, 2000, 10_000),
+      answer('ex', 0, 12_500, 2, 2500, 10_000)
+    ];
+    const f = M.contestRosterFacts(M.readContest(evs), ['ea2', 'ex']);
+    assert.deepEqual(f.joins, [{ participant: 'p-ala', name: 'Ala' }, { participant: 'ex', name: 'Gość' }]);
+    assert.deepEqual(f.present, ['p-ala', 'ex'], 'the second device counts for the person');
+    assert.deepEqual(f.answers, [{ participant: 'p-ala', index: 0 }, { participant: 'ex', index: 0 }], 'right or not only after the reveal');
+    assert.equal(f.current, 0);
+    const results = [{ participant: 'ea', correct: true, reaction: 2000, late: false, points: null }, { participant: 'ex', correct: false, reaction: 2500, late: false, points: null }];
+    const r = M.contestRosterFacts(M.readContest([...evs, ev('reveal', 6, null, { index: 0, card: card('k0'), upto: 8, at: 21_000, then: 'stay', results, scores: [] })]), []);
+    assert.deepEqual(r.answers, [{ participant: 'p-ala', index: 0, correctness: 1 }, { participant: 'ex', index: 0, correctness: 0 }]);
+    assert.equal(r.current, null, 'revealed: no current question');
+  });
 } finally {
   await rm(workspace, { recursive: true, force: true });
 }

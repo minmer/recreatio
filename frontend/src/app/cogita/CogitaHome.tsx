@@ -81,6 +81,7 @@ import { WorkBox } from './WorkBox';
 import { isWorkBase } from './store';
 import { consoleSlots } from './classes/consoleSlots';
 import { FollowGate } from './follow/FollowScreen';
+import { markClassMember } from './classes/classMember';
 
 const ClassesTab = lazy(() => import('./classes/ClassesTab').then((m) => ({ default: m.ClassesTab })));
 /* 2026-11-24 — der Przegląd: alle Folien und Fragen zum Durchgehen (`explore/Explore.tsx`). */
@@ -133,6 +134,8 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
    * den falschen Ort).
    */
   const classArea = useClassArea(lib.libraryId, writes);
+  /* 2026-12-06 — in einer Klasse: ab jetzt öffnet sich eine Sitzung der Klasse über jeder Seite (`classes/classMember.ts`). */
+  useEffect(() => { if (typeof classArea === 'string' && who != null) markClassMember(who.accountId, true); }, [classArea, who]);
   const { learner, loading } = useLearner(lib, classArea === undefined ? null : holder, classArea ?? undefined);
   /* 2026-10-30 — der Lernende auch für die Wiedza: Widoki mit „Filtr znajomości" sehen seine Kenntnis. */
   /* 2026-11-05 — und wie weit er lädt (der Krajobraz wartet mit einem Kreis). */

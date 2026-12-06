@@ -252,6 +252,11 @@
     "answers": {
       "one": "{count} answer, {right} right",
       "other": "{count} answers, {right} right"
-    }
+    },
+    "startsIn": "Your class session is starting — it opens in {seconds} s",
+    "joinNow": "Join now",
+    "open": "Open",
+    "back": "Back to where I was ({seconds} s)",
+    "result": "Show result"
   }
 }

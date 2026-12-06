@@ -234,3 +234,35 @@
 .cl-roster-score { display: flex; align-items: center; gap: var(--wk-space-2); flex-wrap: wrap; }
 /* Die Ansicht des Teilnehmers steht hier in der Karte, nicht als ganzer Bildschirm. */
 .cl-session-body .cg-live-screen { min-height: 0; padding: var(--wk-space-3) 0; background: transparent; }
+/* 2026-12-06 — läuft sie (alle spielen zugleich), liegt sie über der ganzen Seite; die Wache zeigt sonst Hinweise unten. */
+.cl-session.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: var(--wk-z-dialog);
+  align-content: start;
+  margin: 0;
+  border-width: 0;
+  border-radius: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--wk-surface);
+}
+.cl-session.is-full > .cl-session-head { position: sticky; top: 0; padding-block: var(--wk-space-2); background: inherit; }
+.cl-watch {
+  position: fixed;
+  inset-inline: var(--wk-space-3);
+  bottom: var(--wk-space-3);
+  z-index: var(--wk-z-pop);
+  display: grid;
+  gap: var(--wk-space-2);
+  max-width: 40rem;
+  margin-inline: auto;
+  /* Die Wache steht neben der Werkstatt (nicht in `.wk-root`): dieselbe Schrift. */
+  font-family: var(--wk-font);
+  font-size: var(--wk-text-md);
+  line-height: 1.55;
+}
+.cl-watch:has(> .is-full) { z-index: var(--wk-z-dialog); }
+.cl-session.is-banner { box-shadow: var(--wk-shadow-pop); }
+.cl-session-acts { display: flex; align-items: center; gap: var(--wk-space-2); }
+.cl-session-countdown { display: flex; align-items: center; gap: var(--wk-space-3); flex-wrap: wrap; margin: 0; font-weight: 600; }

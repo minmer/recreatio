@@ -18,7 +18,7 @@ import { setSessionState, stripCard } from '../live';
 import { grantKey, postHost } from './contestApi';
 import { serverNow } from './clock';
 import {
-  activeEntrants, autoDecision, commandDecision, leadTime, liveDevices, raceEnd, rank, revealGrace, rttsOf, scoreLive, scoreRace, tallyOf,
+  activeEntrants, autoDecision, commandDecision, leadTime, liveDevices, memberAliases, raceEnd, rank, revealGrace, rttsOf, scoreLive, scoreRace, tallyOf,
   type ContestState, type Decision
 } from './contestModel';
 
@@ -182,6 +182,13 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
         }
         await send(list);
       }, waiting.map((e) => `grant:${e.id}`));
+      return;
+    }
+
+    /* 1b. 2026-12-06 — dieselbe Person der Klasse auf einem zweiten Gerät: mit ihrem ersten zusammengeführt (`memberAliases`). */
+    const merges = memberAliases(state).filter((m) => !done.current.has(`alias:${m.from}`));
+    if (merges.length > 0) {
+      void once(`aliases:${merges.map((m) => m.from).join(',')}`, () => send(merges.map((m) => ({ kind: 'alias', plain: { from: m.from, to: m.to } }))), merges.map((m) => `alias:${m.from}`));
       return;
     }
 
