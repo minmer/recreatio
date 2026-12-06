@@ -81,7 +81,10 @@ export const joinedJust = (areaId: string): boolean => joinedNow === areaId.toLo
 export const forgetJoined = (areaId: string): void => { if (joinedNow === areaId.toLowerCase()) joinedNow = null; };
 
 /** Höchstens so viele Bereiche werden je Liste nachgesehen (je einer eine Anfrage). */
-const LOOK_AT = 60;
+/** So viele Bereiche werden zugleich nach ihren Schlüsseln gefragt. */
+const LOOK_AT = 8;
+/** Bereiche, die schon als Klasse erkannt wurden (ihre Schlüssel — der Link zum Beitreten — ändern sich; die der übrigen nicht). */
+const classSeen = new Set<string>();
 
 /**
  * Die Klassen, die ich sehe: `lead` — die ich führe (Admin), sonst die, in denen ich lerne. `libraryId`: nur die mit dieser Baza.
@@ -89,9 +92,19 @@ const LOOK_AT = 60;
  * eigenen und dem Bereich der Baza selbst.
  */
 export async function myClasses(lead: boolean, libraryId?: string, fresh = false): Promise<ClassOf[]> {
-  const rows = (await areasNow(fresh)).filter((a) => a.personal !== true && a.myLevel !== null && (lead ? a.myLevel === 'admin' : a.myLevel !== 'admin')).slice(0, LOOK_AT);
-  const keyed = await Promise.all(rows.map(async (a) => ({ area: a, keys: await keysOf(a.areaId, fresh) })));
-  return classesIn(keyed.map(({ area, keys }) => ({ areaId: area.areaId, name: area.name, keys })), libraryId);
+  /*
+    2026-12-06 (Eigentümer: „alte Klassen sind sichtbar, neu angelegte nicht") — ALLE Bereiche, nicht die ersten 60 nach dem Namen: wer
+    viele Bereiche führt, sah eine neue Klasse nie (sie lag hinter der Grenze). Je LOOK_AT zugleich gefragt; „frisch" fragt nur, was eine
+    Klasse ist oder noch nie gefragt wurde, neu — die Schlüssel der übrigen Bereiche ändern sich durch eine Klasse nicht.
+  */
+  const rows = (await areasNow(fresh)).filter((a) => a.personal !== true && a.myLevel !== null && (lead ? a.myLevel === 'admin' : a.myLevel !== 'admin'));
+  const keyed: { area: AreaRow; keys: readonly ImportKey[] }[] = [];
+  for (let i = 0; i < rows.length; i += LOOK_AT) {
+    keyed.push(...await Promise.all(rows.slice(i, i + LOOK_AT).map(async (a) => ({ area: a, keys: await keysOf(a.areaId, fresh && (classSeen.has(a.areaId) || !keysOnce.has(a.areaId))) }))));
+  }
+  const found = classesIn(keyed.map(({ area, keys }) => ({ areaId: area.areaId, name: area.name, keys })), libraryId);
+  for (const c of found) classSeen.add(c.areaId);
+  return found;
 }
 
 /** Die Klasse, in der ich (als Schüler) mit dieser Baza lerne — dorthin gehen meine Antworten. `null`: keine. */
