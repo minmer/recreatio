@@ -297,6 +297,103 @@
 .ch-file-name { overflow: hidden; font-size: var(--wk-text-sm); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .ch-file-text small, .ch-sound-head small { color: var(--wk-muted); font-size: var(--wk-text-xs); }
 
+/* -- 2026-12-06 — Die Bildansicht eines Gesprächs (MediaViewer; Chat und SMS). Immer dunkel, wie jede Bildansicht. -- */
+.ch-viewer {
+  position: fixed; inset: 0; z-index: var(--wk-z-dialog);
+  background: rgb(0 0 0 / 0.94); color: #fff; font-family: var(--wk-font); font-size: var(--wk-text-md);
+  display: grid; grid-template-rows: 1fr; overscroll-behavior: contain;
+}
+.ch-viewer-stage {
+  position: relative; overflow: hidden; touch-action: none; user-select: none;
+  display: grid; place-items: center; cursor: zoom-in;
+  padding-block: calc(env(safe-area-inset-top, 0px) + 3.75rem) calc(env(safe-area-inset-bottom, 0px) + 4rem);
+}
+.ch-viewer-stage[data-kind='video'] { cursor: default; }
+.ch-viewer-stage[data-zoomed='true'] { cursor: grab; }
+.ch-viewer-stage[data-zoomed='true']:active { cursor: grabbing; }
+.ch-viewer-stage img {
+  max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center center;
+  will-change: transform; pointer-events: none; -webkit-user-drag: none;
+}
+.ch-viewer-video { max-width: 100%; max-height: 100%; background: #000; }
+.ch-viewer-wait { display: grid; justify-items: center; gap: var(--wk-space-2); margin: 0; color: rgb(255 255 255 / 0.8); text-align: center; }
+.ch-viewer-wait p { margin: 0; }
+.ch-viewer-play {
+  display: grid; place-items: center; width: 4.5rem; height: 4.5rem;
+  border: 0; border-radius: 50%; background: rgb(255 255 255 / 0.18); color: #fff; cursor: pointer;
+}
+.ch-viewer-play .ch-i { width: 32px; height: 32px; }
+.ch-viewer-play:hover { background: rgb(255 255 255 / 0.28); }
+.ch-viewer-bar {
+  position: absolute; top: 0; left: 0; right: 0;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--wk-space-2);
+  padding: calc(env(safe-area-inset-top, 0px) + var(--wk-space-2)) var(--wk-space-2) var(--wk-space-2);
+  background: linear-gradient(rgb(0 0 0 / 0.6), transparent);
+}
+.ch-viewer-count { font-variant-numeric: tabular-nums; font-size: var(--wk-text-sm); opacity: 0.9; }
+.ch-viewer-zoom { display: inline-flex; align-items: center; gap: var(--wk-space-1); }
+.ch-viewer-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--wk-space-1);
+  min-width: 2.75rem; height: 2.75rem; padding: 0 var(--wk-space-2);
+  border: 0; border-radius: var(--wk-radius-pill); background: rgb(255 255 255 / 0.14); color: inherit; font: inherit; cursor: pointer;
+}
+.ch-viewer-btn:hover:not(:disabled) { background: rgb(255 255 255 / 0.24); }
+.ch-viewer-btn:disabled { opacity: 0.4; cursor: default; }
+.ch-viewer-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.ch-viewer-pct { font-variant-numeric: tabular-nums; font-size: var(--wk-text-sm); }
+/* ‹ › an den Seiten — auf dem Telefon wischt man, die Knöpfe bleiben klein am Rand. */
+.ch-viewer-nav { position: absolute; top: 50%; transform: translateY(-50%); padding: 0; }
+.ch-viewer-nav.is-prev { left: var(--wk-space-2); }
+.ch-viewer-nav.is-next { right: var(--wk-space-2); }
+.ch-viewer-foot {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--wk-space-2);
+  padding: var(--wk-space-2) var(--wk-space-2) calc(env(safe-area-inset-bottom, 0px) + var(--wk-space-2));
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.6));
+}
+.ch-viewer-who { display: grid; min-width: 0; font-size: var(--wk-text-sm); }
+.ch-viewer-who strong, .ch-viewer-who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-viewer-who small { opacity: 0.75; font-size: var(--wk-text-xs); }
+.ch-viewer-show { flex: none; font-size: var(--wk-text-sm); }
+.ch-viewer-show .ch-i { width: 18px; height: 18px; }
+
+/* -- 2026-12-06 — „Multimedia, pliki i linki" (MediaShelf): Reiter, ein Gitter nach Monaten, Listen. -- */
+.ch-shelf { display: grid; gap: var(--wk-space-3); min-width: 0; }
+.ch-shelf-tabs { overflow-x: auto; }
+.ch-shelf-tabs .wk-seg { flex-wrap: nowrap; }
+.ch-shelf-tabs .wk-seg-opt { white-space: nowrap; }
+.ch-shelf-empty { margin: 0; padding: var(--wk-space-4) 0; color: var(--wk-muted); text-align: center; }
+.ch-shelf-months { display: grid; gap: var(--wk-space-3); }
+.ch-shelf-month { display: grid; gap: var(--wk-space-2); }
+.ch-shelf-month-head { margin: 0; color: var(--wk-muted); font-size: var(--wk-text-sm); font-weight: 600; }
+.ch-shelf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 3px; }
+.ch-shelf-tile {
+  position: relative; display: grid; place-items: center; align-content: center; gap: 0.125rem;
+  aspect-ratio: 1; padding: 0; overflow: hidden;
+  border: 0; border-radius: var(--wk-radius-xs); background: var(--wk-soft); color: var(--wk-muted); font: inherit; cursor: zoom-in;
+}
+.ch-shelf-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ch-shelf-tile small { font-size: var(--wk-text-xs); }
+.ch-shelf-tile:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 1px; }
+.ch-shelf-tile.is-video { cursor: pointer; }
+.ch-shelf-badge {
+  position: absolute; right: 0.25rem; bottom: 0.25rem; display: grid; place-items: center;
+  width: 1.5rem; height: 1.5rem; border-radius: 50%; background: rgb(0 0 0 / 0.55); color: #fff;
+}
+.ch-shelf-badge .ch-i { width: 12px; height: 12px; }
+.ch-shelf-list { display: grid; gap: 0.125rem; margin: 0; padding: 0; list-style: none; }
+.ch-shelf-row { display: flex; align-items: center; gap: var(--wk-space-1); min-width: 0; }
+.ch-shelf-main {
+  display: flex; flex: 1; align-items: center; gap: 0.625rem; min-width: 0; padding: 0.5rem;
+  border: 0; border-radius: var(--wk-radius); background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer;
+}
+.ch-shelf-main:hover { background: color-mix(in srgb, var(--wk-ink) 6%, transparent); }
+.ch-shelf-main:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: -2px; }
+.ch-shelf-link-ic { background: var(--wk-accent-soft); color: var(--wk-accent); }
+.ch-shelf-href { overflow: hidden; color: var(--wk-accent); font-size: var(--wk-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.ch-shelf-show { flex: none; }
+.ch-shelf-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--wk-space-2); }
+
 /* -- Knöpfe über dem Verlauf ----------------------------------------------------------- */
 
 .ch-jump {

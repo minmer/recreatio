@@ -172,6 +172,8 @@ export function LinkChatRoom({ chatId, under, onJoined, signedIn = false }: {
   const [more, setMore] = useState(false);
   const [joining, setJoining] = useState(false);
   const [search, setSearch] = useState('');
+  /* 2026-12-06 — „Multimedia, pliki i linki" auch für wen mit Link liest. */
+  const [shelfOpen, setShelfOpen] = useState(false);
   const asOf = useRef<string | null>(null);
 
   const open = useCallback(async (keys: ReadonlyMap<number, Uint8Array>, messages: readonly SealedMessage[]) =>
@@ -262,7 +264,7 @@ export function LinkChatRoom({ chatId, under, onJoined, signedIn = false }: {
 
   return (
     <div className="ch-room is-embedded wk-link-room" data-link-room={chatId}>
-      <ChatHeader compact menu={[]} search={search} onSearch={setSearch}
+      <ChatHeader compact menu={[{ label: t('chat.shelf.menu'), icon: 'image', onSelect: () => setShelfOpen(true) }]} search={search} onSearch={setSearch}
         subtitle={t(detail.kind === 'channel' ? 'chat.link.subChannel' : detail.kind === 'group' ? 'chat.link.subGroup' : 'chat.link.subChat', { area: detail.areaName, label: detail.label })} />
       <ChatLog
         endpoint={chatEndpoint(chatId)}
@@ -275,6 +277,7 @@ export function LinkChatRoom({ chatId, under, onJoined, signedIn = false }: {
         onEarlier={earlier}
         empty={t('chat.link.empty')}
         search={search}
+        shelf={{ open: shelfOpen, onClose: () => setShelfOpen(false) }}
       />
       {signedIn ? (
         <p className="wk-link-read-bar" data-link-read-bar="">

@@ -56,6 +56,12 @@ export function aheadWhen(at: number): string {
 
 const HOME = `https://${PRIMARY_HOST}/#/`;
 
+/** 2026-12-06 — die Verweise einer SMS für „Multimedia, pliki i linki" (ohne E-Mail und Nummern); einer auf recreatio.pl als `#/…`. */
+export function linksOf(text: string): { href: string; text: string }[] {
+  return findLinks(text).filter((f) => f.kind === 'url' || f.kind === 'web')
+    .map((f) => ({ href: f.target.startsWith(HOME) ? f.target.slice(f.target.indexOf('#')) : f.target, text: f.text }));
+}
+
 /**
  * Was in einer SMS anklickbar ist (2026-12-04, `textLinks.ts`): Verweise — einer auf
  * recreatio.pl (ein Plik przez link) öffnet hier, ohne den Browser zu wechseln —, auch

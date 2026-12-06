@@ -399,6 +399,7 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
         unreadAfter={unreadAfter ?? null}
         search={extras.search}
         filter={extras.filter}
+        shelf={chrome.shelf}
       />
 
       <Composer

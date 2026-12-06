@@ -586,6 +586,8 @@ function ArchiveConversation({ who, ctx, conversation, title, names, back, nativ
   const [failed, setFailed] = useState<string | null>(null);
   const [outbox, reloadOutbox] = useOutbox(ctx, !native);
   const [search, setSearch] = useState('');
+  /* 2026-12-06 — „Multimedia, pliki i linki": hier die Verweise (und was das Archiv an Dateien kennt). */
+  const [shelfOpen, setShelfOpen] = useState(false);
   const [follow, setFollow] = useState(0);
   const [ownText, setOwnText] = useRemembered('sms.line', '');
   const [askingLine, setAskingLine] = useState(false);
@@ -719,10 +721,10 @@ function ArchiveConversation({ who, ctx, conversation, title, names, back, nativ
 
   return (
     <div className="ch-room ph-room" style={barStyle(top)}>
-      <SmsHeader back={back} title={title} seed={conversation.key || '?'} group={group} sub={sub} menu={[]} search={search} onSearch={setSearch} />
+      <SmsHeader back={back} title={title} seed={conversation.key || '?'} group={group} sub={sub} menu={[{ label: t('chat.shelf.menu'), icon: 'image', onSelect: () => setShelfOpen(true) }]} search={search} onSearch={setSearch} />
       <SmsLog items={messages === null ? null : items} failed={failed} title={title} group={group} search={search} follow={follow}
         more={more} onEarlier={earlier} tail={tail} empty={t('phoneArchive.conv.empty')}
-        place={`archive:${ctx.areaId}:${conversation.key}`} firstNew={null}
+        place={`archive:${ctx.areaId}:${conversation.key}`} firstNew={null} shelf={{ open: shelfOpen, onClose: () => setShelfOpen(false) }}
         pickActions={native ? (chosen, done) => <ForwardButton chosen={chosen} done={done} /> : undefined} />
       {!native && (
         <ReplyBox who={who} ctx={ctx} conversation={conversation} line={line} mayWrite={mayWrite} dropped={dropped}

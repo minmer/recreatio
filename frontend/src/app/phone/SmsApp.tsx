@@ -525,6 +525,8 @@ function Thread({ threadId, who }: { threadId: string; who: Who | null }) {
   const [search, setSearch] = useState('');
   const [follow, setFollow] = useState(0);
   const [dialog, setDialog] = useState<'mute' | 'block' | null>(null);
+  /* 2026-12-06 — „Multimedia, pliki i linki" (wie im Chat). */
+  const [shelfOpen, setShelfOpen] = useState(false);
   /* Was beim Öffnen neu (ungelesen) war — dorthin geht der Verlauf. Einmal, beim ersten frischen Laden (danach ist es gelesen). */
   const [firstNew, setFirstNew] = useState<string | null | undefined>(undefined);
   const opened = useRef(false);
@@ -682,6 +684,7 @@ function Thread({ threadId, who }: { threadId: string; who: Who | null }) {
   };
 
   const menu: MenuItem[] = [
+    { label: t('chat.shelf.menu'), icon: 'image', onSelect: () => setShelfOpen(true) },
     /* Kontakty z recreatio i archiwum potrzebują konta — bez niego (offline, wylogowany) tylko to, co robi telefon. */
     ...(who === null ? []
       : contact !== undefined
@@ -723,6 +726,7 @@ function Thread({ threadId, who }: { threadId: string; who: Who | null }) {
 
       <SmsLog items={messages === null ? null : items} failed={failed} title={title} group={group} search={search} follow={follow}
         more={page?.more === true} onEarlier={() => void loadOlder()} place={`thread:${threadId}`} lasting firstNew={firstNew}
+        shelf={{ open: shelfOpen, onClose: () => setShelfOpen(false) }}
         pickActions={(chosen, done) => <ForwardButton chosen={chosen} done={done} />}
         tail={planned.length === 0 ? undefined : planned.map((p) => {
           const notSent = p.state === 'failed';

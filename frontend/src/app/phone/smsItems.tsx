@@ -1,19 +1,21 @@
 /**
  * EINE NACHRICHT DES TELEFONS FÜR DEN VERLAUF (aus `SmsApp.tsx`) — die Blase mit Karte, Bildern und
- * Werkzeugen (`itemOf`), ein Teil einer MMS (`MediaPart`, mit „Zapisz", ein Bild gross im PhotoViewer) und die Zeile unter einer
+ * Werkzeugen (`itemOf`), ein Teil einer MMS (`MediaPart`, mit „Zapisz"; ein Bild öffnet die Ansicht des Gesprächs,
+ * `MediaViewer` — 2026-12-06: durch alle Bilder und Filme wischen) und die Zeile unter einer
  * Gruppen-MMS (`GroupNote`).
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 
 import { Icon } from '../chat/ChatKit';
+import { blobOfData, GalleryContext, type ShelfFile } from '../chat/sharedMedia';
+import { MediaViewer } from '../chat/MediaViewer';
 import { t, useT } from '../core/i18n';
 import { saveBlob } from '../core/platform';
 import { toast } from '../ui/dialogs';
 import { lineText } from './lines';
 import { Phone, type Line, type NativeMessage, type NativePart } from './native';
 import { phoneShown, samePhone } from './numbers';
-import { PhotoViewer } from './PhotoViewer';
 import type { SmsItem } from './smsChat';
 import './phone.css';
 
@@ -50,6 +52,7 @@ export function itemOf(m: NativeMessage, names: ReadonlyMap<string, string>, gro
     authorSeed: m.address ?? undefined,
     state: failed ? 'failed' : sending ? 'sending' : null,
     media: !m.pending && m.parts.length > 0 ? m.parts.map((p) => <MediaPart key={p.partId} part={p} />) : undefined,
+    files: m.pending ? undefined : m.parts.map(shelfFileOf),
     note: m.pending ? (
       <div className="ph-note">
         {t('phoneSms.mms.pending')}{' '}
@@ -76,6 +79,29 @@ function partData(partId: string): Promise<string | null> {
   return found;
 }
 
+/** Ein MMS-Teil auf das Gerät — gespeichert, sagt es ein Hinweis. */
+async function savePart(part: NativePart): Promise<void> {
+  const blob = await blobOfData(await partData(part.partId));
+  if (blob === null) throw new Error('unreadable');
+  const said = await saveBlob(blob, mediaName(part));
+  if (said === 'saved') toast(t('phoneSms.mms.saved'));
+}
+
+/** 2026-12-06 — ein MMS-Teil für die Ansicht des Gesprächs und „Multimedia, pliki i linki". */
+function shelfFileOf(part: NativePart): ShelfFile {
+  const kind = part.type.startsWith('image/') ? 'image' : part.type.startsWith('video/') ? 'video' : part.type.startsWith('audio/') ? 'audio' : 'file';
+  return {
+    key: part.partId,
+    kind,
+    name: part.name ?? (kind === 'image' ? t('phoneSms.mms.photo') : part.type),
+    type: part.type,
+    size: part.size > 0 ? part.size : null,
+    auto: part.size <= 6 * 1024 * 1024,
+    open: async () => blobOfData(await partData(part.partId)),
+    save: () => savePart(part).catch(() => toast(t('phoneSms.mms.saveFailed')))
+  };
+}
+
 /** Ein Bild (Film, Ton) einer MMS — erst, wenn es zu sehen ist. */
 function MediaPart({ part }: { part: NativePart }) {
   const t = useT();
@@ -96,14 +122,11 @@ function MediaPart({ part }: { part: NativePart }) {
   /* 2026-11-24 — ZAPISZ: das Bild (den Film, die Datei) einer MMS auf das Gerät. */
   const [saving, setSaving] = useState(false);
   const [big, setBig] = useState(false);
+  const gallery = useContext(GalleryContext);
   const save = async () => {
     setSaving(true);
     try {
-      const data = await partData(part.partId);
-      if (data === null) throw new Error('unreadable');
-      const blob = await (await fetch(data)).blob();
-      const said = await saveBlob(blob, mediaName(part));
-      if (said === 'saved') toast(t('phoneSms.mms.saved'));
+      await savePart(part);
     } catch {
       toast(t('phoneSms.mms.saveFailed'));
     } finally {
@@ -122,17 +145,17 @@ function MediaPart({ part }: { part: NativePart }) {
     <div ref={box} className="ph-media">
       {url === null ? <span className="ph-media-file">{part.type.startsWith('image/') ? t('phoneSms.mms.photoLoading') : '🎞 …'}</span>
         : part.type.startsWith('image/') ? (
-          /* 2026-12-04 — ein Tipp: gross (PhotoViewer); beim Markieren markiert er wie überall in der Zeile. */
+          /* 2026-12-04 — ein Tipp: gross (2026-12-06: die Ansicht des Gesprächs, `MediaViewer`); beim Markieren markiert er wie überall in der Zeile. */
           <button type="button" className="ph-media-open" aria-label={t('phoneSms.viewer.open')}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }}
-            onClick={(e) => { if (e.currentTarget.closest('.is-picking') === null) setBig(true); }}>
+            onClick={(e) => { if (e.currentTarget.closest('.is-picking') === null && gallery?.(part.partId) !== true) setBig(true); }}>
             <img src={url} alt={part.name ?? t('phoneSms.mms.photo')} loading="lazy" />
           </button>
         )
         : part.type.startsWith('video/') ? <video src={url} controls preload="metadata" />
         : <audio src={url} controls preload="metadata" />}
       {url !== null && saveButton}
-      {big && url !== null && <PhotoViewer url={url} alt={part.name ?? t('phoneSms.mms.photo')} onSave={() => void save()} onClose={() => setBig(false)} />}
+      {big && <MediaViewer items={[{ ...shelfFileOf(part), messageKey: '', at: Date.now(), who: '' }]} start={0} onClose={() => setBig(false)} />}
     </div>
   );
 }

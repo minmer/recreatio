@@ -672,5 +672,43 @@
     "someoneInGroup": "someone from the group",
     "needPerson": "Chats need a person (first name and surname) — create one in your Account.",
     "asked": "{name} doesn't write in this group — you write as <b>{as}</b>."
+  },
+  "shelf": {
+    "menu": "Media, files and links",
+    "title": "Media, files and links",
+    "tab": {
+      "media": "Photos and videos ({n})",
+      "files": "Files ({n})",
+      "sounds": "Audio ({n})",
+      "links": "Links ({n})"
+    },
+    "empty": {
+      "media": "No photos or videos in the loaded messages.",
+      "files": "No files in the loaded messages.",
+      "sounds": "No audio or voice messages in the loaded messages.",
+      "links": "No links in the loaded messages."
+    },
+    "partial": "Only loaded messages are shown — earlier ones may hold more.",
+    "earlier": "Load earlier messages",
+    "openPhoto": "Photo {name} from {who}",
+    "openVideo": "Video {name} from {who}",
+    "failed": "Could not open.",
+    "ownLink": "Page in this app",
+    "notShown": "This message is not shown right now — clear the search."
+  },
+  "viewer": {
+    "count": "{n} / {total}",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fit": "Fit to screen",
+    "save": "Save",
+    "prev": "Previous",
+    "next": "Next",
+    "show": "Show in chat",
+    "loading": "Loading…",
+    "failed": "Could not open.",
+    "retry": "Try again",
+    "play": "Play video",
+    "playSize": "Play video ({size})"
   }
 }

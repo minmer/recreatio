@@ -700,5 +700,43 @@
     "someoneInGroup": "ktoś z grupy",
     "needPerson": "Do rozmowy potrzebna jest osoba (imię i nazwisko) — załóż ją w Koncie.",
     "asked": "{name} nie pisze w tej grupie — piszesz jako <b>{as}</b>."
+  },
+  "shelf": {
+    "menu": "Multimedia, pliki i linki",
+    "title": "Multimedia, pliki i linki",
+    "tab": {
+      "media": "Zdjęcia i filmy ({n})",
+      "files": "Pliki ({n})",
+      "sounds": "Dźwięki ({n})",
+      "links": "Linki ({n})"
+    },
+    "empty": {
+      "media": "We wczytanych wiadomościach nie ma zdjęć ani filmów.",
+      "files": "We wczytanych wiadomościach nie ma plików.",
+      "sounds": "We wczytanych wiadomościach nie ma nagrań ani wiadomości głosowych.",
+      "links": "We wczytanych wiadomościach nie ma linków."
+    },
+    "partial": "Widać tylko wczytane wiadomości — we wcześniejszych może być więcej.",
+    "earlier": "Wczytaj wcześniejsze wiadomości",
+    "openPhoto": "Zdjęcie {name} od: {who}",
+    "openVideo": "Film {name} od: {who}",
+    "failed": "Nie udało się otworzyć.",
+    "ownLink": "Strona w tej aplikacji",
+    "notShown": "Ta wiadomość nie jest teraz widoczna — wyczyść wyszukiwanie."
+  },
+  "viewer": {
+    "count": "{n} / {total}",
+    "zoomIn": "Powiększ",
+    "zoomOut": "Pomniejsz",
+    "fit": "Dopasuj do ekranu",
+    "save": "Zapisz",
+    "prev": "Poprzednie",
+    "next": "Następne",
+    "show": "Pokaż w czacie",
+    "loading": "Wczytywanie…",
+    "failed": "Nie udało się otworzyć.",
+    "retry": "Spróbuj ponownie",
+    "play": "Odtwórz film",
+    "playSize": "Odtwórz film ({size})"
   }
 }

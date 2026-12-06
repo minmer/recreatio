@@ -1,0 +1,64 @@
+/**
+ * 2026-12-06 — „ZURÜCK" SCHLIESST, WAS OBEN LIEGT: die Bildansicht, die Übersicht „Multimedia".
+ *
+ * Jedes Offene legt einen Eintrag in die Geschichte (dieselbe Adresse, nur ein Zeichen im
+ * Zustand). „Zurück" des Telefons oder des Browsers nimmt den obersten fort — und schliesst nur
+ * ihn: liegt die Bildansicht über der Übersicht, bleibt die Übersicht offen.
+ *
+ * Geht etwas mit ✕ oder Esc zu, nimmt es seinen Eintrag selbst wieder fort. Gehen zwei auf
+ * einmal zu („Pokaż w czacie" schliesst Ansicht und Übersicht), wird EIN Mal um beide
+ * zurückgegangen — zwei `history.back()` hintereinander gingen in manchem Browser nur einen Schritt.
+ */
+
+import { useEffect, useRef } from 'react';
+
+const steps: number[] = [];
+const closers = new Map<number, () => void>();
+let made = 0;
+let owed = 0;
+let listening = false;
+
+const stepOf = (state: unknown): number | undefined => {
+  const step = (state as { chStep?: unknown } | null)?.chStep;
+  return typeof step === 'number' ? step : undefined;
+};
+
+function listen(): void {
+  if (listening) return;
+  listening = true;
+  window.addEventListener('popstate', (e) => {
+    const at = stepOf(e.state);
+    const keep = at === undefined ? 0 : steps.filter((s) => s <= at).length;
+    for (const gone of steps.splice(keep).reverse()) closers.get(gone)?.();
+  });
+}
+
+function drop(step: number): void {
+  const i = steps.indexOf(step);
+  if (i < 0) return;
+  owed += steps.length - i;
+  steps.splice(i);
+  queueMicrotask(() => {
+    if (owed === 0) return;
+    const n = owed;
+    owed = 0;
+    window.history.go(-n);
+  });
+}
+
+/** Solange die Komponente steht, schliesst „zurück" sie (`onClose`) — und nur sie. */
+export function useBackStep(onClose: () => void): void {
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    listen();
+    const step = ++made;
+    window.history.pushState({ ...(window.history.state as object | null), chStep: step }, '');
+    steps.push(step);
+    closers.set(step, () => close.current());
+    return () => {
+      closers.delete(step);
+      drop(step);
+    };
+  }, []);
+}

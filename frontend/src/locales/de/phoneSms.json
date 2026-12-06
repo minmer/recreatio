@@ -203,9 +203,6 @@
     "menu": "Nummer {number}"
   },
   "viewer": {
-    "open": "Foto im Vollbild öffnen",
-    "zoomIn": "Vergrößern",
-    "zoomOut": "Verkleinern",
-    "fit": "An den Bildschirm anpassen"
+    "open": "Foto im Vollbild öffnen"
   }
 }

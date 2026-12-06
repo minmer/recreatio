@@ -74,7 +74,11 @@ export function useChatChrome({ endpoint, extras, keys, canModerate = false, onP
   /* 0111 — solange die Rozmowa offen ist, ist man „w aplikacji" (ein Platz über seinen Link, ein Konto überhaupt). */
   useOnline(endpoint.startsWith('/seat/') ? `${endpoint}/online` : '/workspace/online');
 
+  /* 2026-12-06 — „Multimedia, pliki i linki": zeigt der Verlauf (`ChatLog`, `shelf`). */
+  const [shelfOpen, setShelfOpen] = useState(false);
+
   const items: MenuItem[] = [
+    { label: t('chat.shelf.menu'), icon: 'image', onSelect: () => setShelfOpen(true) },
     { label: t('chat.chrome.starred'), icon: 'star', checked: filter === 'star', disabled: f === null, onSelect: () => extras.setFilter(filter === 'star' ? 'all' : 'star') },
     { label: t('chat.chrome.pinned'), icon: 'pin', checked: filter === 'pin', disabled: f === null, onSelect: () => extras.setFilter(filter === 'pin' ? 'all' : 'pin') },
     { label: scheduled.list.length > 0 ? t('chat.chrome.scheduledCount', { count: scheduled.list.length }) : t('chat.chrome.scheduled'), icon: 'clock', onSelect: () => setPanel('scheduled') },
@@ -145,7 +149,9 @@ export function useChatChrome({ endpoint, extras, keys, canModerate = false, onP
   const presence = status.online > 0 ? (status.sharing === 1 ? t('chat.chrome.online') : t('chat.chrome.onlineN', { count: status.online }))
     : last !== null ? t('chat.chrome.lastSeen', { when: lastOnline(last) }) : null;
 
-  return { items, banner, chip, dialogs, status, scheduled, onlineSend, presence };
+  const shelf = { open: shelfOpen, onClose: () => setShelfOpen(false) };
+
+  return { items, banner, chip, dialogs, status, scheduled, onlineSend, presence, shelf };
 }
 
 function ScheduledDialog({ endpoint, scheduled, onClose, onSent }: {

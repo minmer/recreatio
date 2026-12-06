@@ -13,14 +13,21 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 
 import { Avatar, clock, cls, COPY_WHO_PREF, dayKey, dayLabel, full, Icon, PopMenu, useButtonMenu, hueOf, type MenuItem } from '../chat/ChatKit';
 import { DayChip, flashRow, SEEK_PAGES } from '../chat/DayJump';
+import { GalleryContext, shelfOf, type ShelfFile } from '../chat/sharedMedia';
+import { MediaViewer } from '../chat/MediaViewer';
 import { useT } from '../core/i18n';
 import { useRemembered } from '../core/prefs';
 import { viewPath } from '../routes';
+import { toast } from '../ui/dialogs';
+import { later } from '../ui/later';
 import { Modal } from '../ui/Modal';
 import type { Line } from './native';
 import { lineName, lineText, whyIcon, whyText, type LineChoice } from './lines';
 import { copyReadable, MessageReader, usePress, type Readable } from './reading';
-import { Linked, localInput } from './smsShared';
+import { Linked, linksOf, localInput } from './smsShared';
+
+/* 2026-12-06 — „Multimedia, pliki i linki" erst, wenn jemand es öffnet (wie im Chat). */
+const MediaShelf = later(() => import('../chat/MediaShelf').then((m) => m.MediaShelf), null);
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -177,6 +184,8 @@ export interface SmsItem {
   readonly state?: 'sending' | 'failed' | null;
   /** Bilder, Filme, Töne einer MMS. */
   readonly media?: ReactNode;
+  /** 2026-12-06 — dieselben als Dateien: für die Ansicht des Gesprächs (wischen) und „Multimedia". */
+  readonly files?: readonly ShelfFile[];
   /** Was über dem Text steht (eine MMS, die noch nicht geladen ist). */
   readonly note?: ReactNode;
   /** Knöpfe unter der Blase („Wyślij ponownie"). */
@@ -295,7 +304,7 @@ function showFrom(el: HTMLElement, target: HTMLElement, smooth = false): boolean
  * wird, schiebt nichts weg; wer weiter oben liest, bekommt den Knopf nach unten mit der
  * Zahl dessen, was inzwischen kam — er führt zur ersten davon.
  */
-export function SmsLog({ items, failed = null, more = false, onEarlier, group = false, search = '', tail, empty, pickActions, follow = 0, title, place, lasting = false, firstNew }: {
+export function SmsLog({ items, failed = null, more = false, onEarlier, group = false, search = '', tail, empty, pickActions, follow = 0, title, place, lasting = false, firstNew, shelf }: {
   items: readonly SmsItem[] | null;
   failed?: string | null;
   more?: boolean;
@@ -320,6 +329,8 @@ export function SmsLog({ items, failed = null, more = false, onEarlier, group = 
    * `null`: nichts Neues; nicht gesetzt: noch nicht bekannt — die gemerkte Stelle wartet darauf.
    */
   firstNew?: string | null;
+  /** 2026-12-06 — „Multimedia, pliki i linki" (Menü ⋮): offen oder nicht. */
+  shelf?: { readonly open: boolean; readonly onClose: () => void };
 }) {
   const t = useT();
   const box = useRef<HTMLDivElement | null>(null);
@@ -360,6 +371,43 @@ export function SmsLog({ items, failed = null, more = false, onEarlier, group = 
     const el = box.current;
     if (el !== null) anchor.current = el.scrollHeight;
     onEarlier?.();
+  };
+
+  /*
+   * 2026-12-06 — WAS IM GESPRÄCH GETEILT WURDE (`chat/sharedMedia.ts`, wie im Chat): die Bilder und
+   * Filme der MMS für die Ansicht, in der man zum nächsten wischt; Dateien, Töne, Verweise für
+   * „Multimedia". Alles Geladene, auch was die Suche gerade ausblendet.
+   */
+  const media = useMemo(() => shelfOf((items ?? []).map((m) => ({
+    messageKey: m.key,
+    at: m.at,
+    who: m.mine ? t('phoneChat.log.you') : m.author ?? title,
+    files: m.files ?? [],
+    links: linksOf(m.body)
+  }))), [items, title, t]);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const openGallery = (key: string) => {
+    const index = media.media.findIndex((one) => one.key === key);
+    if (index < 0) return false;
+    setViewing(index);
+    return true;
+  };
+  /* Zur Nachricht: in die Mitte, kurz hervorgehoben — erst, wenn Ansicht und Übersicht zu sind. */
+  const jumpTo = (key: string) => {
+    const el = box.current;
+    const row = el?.querySelector<HTMLElement>(`.ch-row[data-key="${CSS.escape(key)}"]`);
+    if (el == null || row == null) { toast(t('chat.shelf.notShown')); return; }
+    restoring.current = null;
+    el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientHeight / 2 + row.offsetHeight / 2;
+    stick.current = atEndOf(el);
+    pin.current = stick.current ? null : placeOf(el, false);
+    setAway(!stick.current);
+    flashRow(row);
+  };
+  const showInChat = (key: string) => {
+    setViewing(null);
+    shelf?.onClose();
+    window.setTimeout(() => jumpTo(key), 80);
   };
 
   /*
@@ -664,7 +712,9 @@ export function SmsLog({ items, failed = null, more = false, onEarlier, group = 
           {items !== null && items.length > 0 && visible.length === 0 && (
             <p className="ch-empty">{t('phoneChat.log.noMatch', { search })}</p>
           )}
-          {blocks.map((b) => <section key={b.key} className="ch-dayblock">{b.nodes}</section>)}
+          <GalleryContext.Provider value={openGallery}>
+            {blocks.map((b) => <section key={b.key} className="ch-dayblock">{b.nodes}</section>)}
+          </GalleryContext.Provider>
           {tail}
         </div>
       </div>
@@ -674,6 +724,13 @@ export function SmsLog({ items, failed = null, more = false, onEarlier, group = 
           <Icon name="chevron" />
           {fresh > 0 && <span className="ch-jump-count">{fresh}</span>}
         </button>
+      )}
+
+      {viewing !== null && (
+        <MediaViewer items={media.media} start={viewing} onClose={() => setViewing(null)} onShow={(entry) => showInChat(entry.messageKey)} />
+      )}
+      {shelf?.open === true && (
+        <MediaShelf shelf={media} more={more} onEarlier={earlier} loaded={items?.length ?? 0} onShow={showInChat} onClose={shelf.onClose} />
       )}
 
       {reading && <MessageReader title={title} items={readable} withWho={withWho} onClose={() => { setReading(false); endPicking(); }} />}

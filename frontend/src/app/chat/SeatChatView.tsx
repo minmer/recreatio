@@ -529,6 +529,7 @@ function SeatChatRoom({ seat, chat, identity }: { seat: SeatView; chat: Ready; i
         unreadAfter={unreadAfter}
         search={extras.search}
         filter={extras.filter}
+        shelf={chrome.shelf}
       />
 
       <Composer

@@ -7,16 +7,20 @@ import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEf
 import { useRemembered } from '../core/prefs';
 import { call } from '../core/session';
 import { Modal } from '../ui/Modal';
-import { Attachments, kindOf } from './Attachments';
+import { Attachments, kindOf, shelfFileOf } from './Attachments';
 import type { Opened, SealedMessage } from './chat';
 import type { Features, Mark } from './chatFeatures';
 import { type Anchor, Avatar, COPY_WHO_PREF, Icon, type MenuItem, PopMenu, type Shown, authorOf, clock, cls, dayKey, dayLabel, failure, full, hueOf, useButtonMenu, whenLong } from './ChatKit';
 import { DayChip, flashRow, SEEK_PAGES } from './DayJump';
 import { later } from '../ui/later';
+import { GalleryContext, shelfOf } from './sharedMedia';
+import { MediaViewer } from './MediaViewer';
 import { t as tApp, useT } from '../core/i18n';
 
 /* 0130 — das Fenster „Zgłoś" erst, wenn jemand meldet. */
 const ReportDialog = later(() => import('../reports/ReportDialog').then((m) => m.ReportDialog), null);
+/* 2026-12-06 — „Multimedia, pliki i linki" erst, wenn jemand es öffnet. */
+const MediaShelf = later(() => import('./MediaShelf').then((m) => m.MediaShelf), null);
 
 /** Was der Meldende an einer Nachricht sieht — der Betreiber hat dazu keinen Schlüssel. */
 const quoteOf = (item: Shown, author: string): string => {
@@ -123,7 +127,7 @@ interface OpenMenu {
   readonly author: string;
 }
 
-export function ChatLog({ endpoint, items, features, matches, rules, on, more, onEarlier, empty, onFiles, unreadAfter = null, search = '', filter = 'all' }: {
+export function ChatLog({ endpoint, items, features, matches, rules, on, more, onEarlier, empty, onFiles, unreadAfter = null, search = '', filter = 'all', shelf }: {
   endpoint: string;
   /** `undefined` — wird noch geholt. */
   items: readonly Shown[] | undefined;
@@ -139,6 +143,8 @@ export function ChatLog({ endpoint, items, features, matches, rules, on, more, o
   unreadAfter?: string | null;
   search?: string;
   filter?: string;
+  /** 2026-12-06 — „Multimedia, pliki i linki" (Menü ⋮, `useChatChrome().shelf`): offen oder nicht. */
+  shelf?: { readonly open: boolean; readonly onClose: () => void };
 }) {
   const t = useT();
   const box = useRef<HTMLDivElement | null>(null);
@@ -198,6 +204,29 @@ export function ChatLog({ endpoint, items, features, matches, rules, on, more, o
   const visible = all.filter(({ message, opened }) => matches(message.messageId, opened));
   const order = visible.map((v) => v.message.messageId);
   const view = `${search}|${filter}`;
+
+  /*
+   * 2026-12-06 — WAS IM GESPRÄCH GETEILT WURDE (`sharedMedia.ts`): Bilder und Filme für die Ansicht,
+   * in der man zum nächsten wischt, dazu Dateien, Töne und Verweise für „Multimedia". Alles
+   * Geladene (auch was die Suche gerade ausblendet), ohne Gelöschtes.
+   */
+  /* Die Namen über einen Verweis: die Regeln entstehen bei jedem Zeichnen neu, die Liste nur mit den Nachrichten. */
+  const author = useRef(rules.author);
+  author.current = rules.author;
+  const media = useMemo(() => shelfOf((items ?? []).filter((one) => one.opened !== null && one.message.deletedAt === null).map(({ message, opened }) => ({
+    messageKey: message.messageId,
+    at: at(message),
+    who: author.current(message, opened),
+    files: (opened!.attachments ?? []).map((a) => shelfFileOf(endpoint, a)),
+    links: [...opened!.text.matchAll(URL_RE)].map((found) => ({ href: found[0], text: found[0] }))
+  }))), [items, endpoint]);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const openGallery = useCallback((key: string) => {
+    const index = media.media.findIndex((one) => one.key === key);
+    if (index < 0) return false;
+    setViewing(index);
+    return true;
+  }, [media]);
 
   /* Wer wem antwortet: der Name steht im Zitat, wenn die Nachricht geladen ist. */
   const byId = useMemo(() => new Map((items ?? []).map((one) => [one.message.messageId, one])), [items]);
@@ -321,6 +350,13 @@ export function ChatLog({ endpoint, items, features, matches, rules, on, more, o
     el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
     stick.current = true;
     setFresh(0);
+  };
+
+  /* Aus der Ansicht oder „Multimedia": zur Nachricht — erst, wenn beide zu sind und die Seite wieder rollt. */
+  const showInChat = (id: string) => {
+    setViewing(null);
+    shelf?.onClose();
+    window.setTimeout(() => jumpTo(id), 80);
   };
 
   const jumpTo = (id: string) => {
@@ -571,9 +607,18 @@ export function ChatLog({ endpoint, items, features, matches, rules, on, more, o
           {items !== undefined && all.length > 0 && visible.length === 0 && (
             <p className="ch-empty">{search !== '' ? t('chat.log.noMatch', { search }) : t('chat.log.noSuch')}</p>
           )}
-          {blocks.map((b) => <section key={b.key} className="ch-dayblock">{b.nodes}</section>)}
+          <GalleryContext.Provider value={openGallery}>
+            {blocks.map((b) => <section key={b.key} className="ch-dayblock">{b.nodes}</section>)}
+          </GalleryContext.Provider>
         </div>
       </div>
+
+      {viewing !== null && (
+        <MediaViewer items={media.media} start={viewing} onClose={() => setViewing(null)} onShow={(entry) => showInChat(entry.messageKey)} />
+      )}
+      {shelf?.open === true && (
+        <MediaShelf shelf={media} more={more} onEarlier={earlier} loaded={all.length} onShow={showInChat} onClose={shelf.onClose} />
+      )}
 
       {(away || fresh > 0) && (
         <button type="button" className="ch-jump" aria-label={fresh > 0 ? t('chat.log.freshDown', { count: fresh }) : t('chat.log.down')} onClick={toBottom}>

@@ -203,9 +203,6 @@
     "menu": "Number {number}"
   },
   "viewer": {
-    "open": "Open photo full screen",
-    "zoomIn": "Zoom in",
-    "zoomOut": "Zoom out",
-    "fit": "Fit to screen"
+    "open": "Open photo full screen"
   }
 }

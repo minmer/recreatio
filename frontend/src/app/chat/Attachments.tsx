@@ -2,7 +2,7 @@
  * Anhänge in einer Nachricht: Bild und Film, Ton und Sprachnachricht, Datei — geholt und geöffnet erst auf Wunsch.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { saveBlob } from '../core/platform';
 import { useT } from '../core/i18n';
@@ -11,6 +11,7 @@ import type { Attachment } from './chat';
 import { downloadAttachment } from './chatFeatures';
 import { Icon, cls, failure, sizeOf } from './ChatKit';
 import { clock as playClock, play as playSound, seek as seekSound, toggle as toggleSound, useNowPlaying } from './mediaPlayer';
+import { GalleryContext, type ShelfFile } from './sharedMedia';
 
 /* -- Anhänge -------------------------------------------------------------------------- */
 
@@ -24,6 +25,50 @@ export const kindOf = (a: Attachment): 'image' | 'audio' | 'video' | 'file' =>
   : 'file';
 
 const isVoice = (a: Attachment) => a.name.startsWith('voice-');
+
+/*
+ * 2026-12-06 — EIN ANHANG WIRD EINMAL GEHOLT: das Bild in der Blase, sein Feld in „Multimedia"
+ * und die Bildansicht teilen denselben entschlüsselten Inhalt (die zuletzt geholten bis etwa
+ * 160 MB; jeder macht sich daraus seine eigene Adresse und gibt sie selbst wieder frei).
+ */
+const CACHE_BYTES = 160 * 1024 * 1024;
+const fetched = new Map<string, { readonly blob: Promise<Blob>; readonly size: number }>();
+
+export function fetchAttachment(endpoint: string, a: Attachment, onProgress?: (part: number) => void): Promise<Blob> {
+  const key = `${endpoint}|${a.id}`;
+  const had = fetched.get(key);
+  if (had !== undefined) {
+    fetched.delete(key);
+    fetched.set(key, had);
+    return had.blob;
+  }
+  const blob = downloadAttachment(endpoint, a, onProgress);
+  fetched.set(key, { blob, size: a.size });
+  blob.catch(() => { if (fetched.get(key)?.blob === blob) fetched.delete(key); });
+  let total = 0;
+  for (const one of fetched.values()) total += one.size;
+  for (const [old, one] of fetched) {
+    if (total <= CACHE_BYTES || old === key) break;
+    fetched.delete(old);
+    total -= one.size;
+  }
+  return blob;
+}
+
+/** Ein Anhang für „Multimedia, pliki i linki" und die Bildansicht (`sharedMedia.ts`). */
+export function shelfFileOf(endpoint: string, a: Attachment): ShelfFile {
+  const kind = kindOf(a);
+  return {
+    key: a.id,
+    kind: kind === 'audio' ? (isVoice(a) ? 'voice' : 'audio') : kind,
+    name: a.name,
+    type: a.type,
+    size: a.size,
+    auto: (kind === 'image' || kind === 'video') && a.size <= AUTO_BYTES,
+    open: () => fetchAttachment(endpoint, a).catch(() => null),
+    save: async () => { await saveBlob(await fetchAttachment(endpoint, a), a.name); }
+  };
+}
 
 /** Ein Anhang, im Browser entschlüsselt — auf Wunsch, oder von selbst, sobald er zu sehen ist. */
 function useOpenedFile(endpoint: string, a: Attachment, auto: boolean) {
@@ -52,7 +97,7 @@ function useOpenedFile(endpoint: string, a: Attachment, auto: boolean) {
     setProgress(null);
     try {
       let shown = -1;
-      const blob = await downloadAttachment(endpoint, a, (part) => {
+      const blob = await fetchAttachment(endpoint, a, (part) => {
         const percent = Math.floor(part * 100);
         if (alive.current && percent !== shown) { shown = percent; setProgress(part); }
       });
@@ -133,6 +178,8 @@ function Media({ endpoint, a }: { endpoint: string; a: Attachment }) {
   const image = kindOf(a) === 'image';
   const file = useOpenedFile(endpoint, a, image && a.size <= AUTO_BYTES);
   const [zoom, setZoom] = useState(false);
+  /* 2026-12-06 — im Verlauf öffnet ein Bild die Ansicht des ganzen Gesprächs (wischen zum nächsten). */
+  const gallery = useContext(GalleryContext);
 
   if (file.url === null) {
     return (
@@ -148,7 +195,7 @@ function Media({ endpoint, a }: { endpoint: string; a: Attachment }) {
 
   return (
     <>
-      <button type="button" className="ch-photo" onClick={() => setZoom(true)} aria-label={t('chat.file.zoom', { name: a.name })}>
+      <button type="button" className="ch-photo" onClick={() => { if (gallery?.(a.id) !== true) setZoom(true); }} aria-label={t('chat.file.zoom', { name: a.name })}>
         <img src={file.url} alt={a.name} />
       </button>
       {zoom && (

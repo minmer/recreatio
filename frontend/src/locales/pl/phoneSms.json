@@ -215,9 +215,6 @@
     "menu": "Numer {number}"
   },
   "viewer": {
-    "open": "Otwórz zdjęcie na pełnym ekranie",
-    "zoomIn": "Powiększ",
-    "zoomOut": "Pomniejsz",
-    "fit": "Dopasuj do ekranu"
+    "open": "Otwórz zdjęcie na pełnym ekranie"
   }
 }

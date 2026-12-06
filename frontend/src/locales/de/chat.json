@@ -672,5 +672,43 @@
     "someoneInGroup": "jemand aus der Gruppe",
     "needPerson": "Für Chats brauchst du eine Person (Vor- und Nachname) — leg sie im Konto an.",
     "asked": "{name} schreibt nicht in dieser Gruppe — du schreibst als <b>{as}</b>."
+  },
+  "shelf": {
+    "menu": "Medien, Dateien und Links",
+    "title": "Medien, Dateien und Links",
+    "tab": {
+      "media": "Fotos und Videos ({n})",
+      "files": "Dateien ({n})",
+      "sounds": "Audio ({n})",
+      "links": "Links ({n})"
+    },
+    "empty": {
+      "media": "Keine Fotos oder Videos in den geladenen Nachrichten.",
+      "files": "Keine Dateien in den geladenen Nachrichten.",
+      "sounds": "Keine Audio- oder Sprachnachrichten in den geladenen Nachrichten.",
+      "links": "Keine Links in den geladenen Nachrichten."
+    },
+    "partial": "Gezeigt wird nur, was geladen ist — frühere Nachrichten können mehr enthalten.",
+    "earlier": "Frühere Nachrichten laden",
+    "openPhoto": "Foto {name} von {who}",
+    "openVideo": "Video {name} von {who}",
+    "failed": "Konnte nicht geöffnet werden.",
+    "ownLink": "Seite in dieser App",
+    "notShown": "Diese Nachricht wird gerade nicht angezeigt — Suche leeren."
+  },
+  "viewer": {
+    "count": "{n} / {total}",
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern",
+    "fit": "An Bildschirm anpassen",
+    "save": "Speichern",
+    "prev": "Vorheriges",
+    "next": "Nächstes",
+    "show": "Im Chat zeigen",
+    "loading": "Wird geladen…",
+    "failed": "Konnte nicht geöffnet werden.",
+    "retry": "Erneut versuchen",
+    "play": "Video abspielen",
+    "playSize": "Video abspielen ({size})"
   }
 }

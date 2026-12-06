@@ -425,6 +425,7 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
         unreadAfter={unreadAfter ?? null}
         search={extras.search}
         filter={extras.filter}
+        shelf={chrome.shelf}
       />
 
       <Composer
