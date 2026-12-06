@@ -11,6 +11,7 @@ import { loadAreas, type AreaRow } from '../areas/area';
 import { areaKeys, loadAreaNames, openNames } from '../chat/chat';
 import { fmtDate, useT } from '../core/i18n';
 import { loadIntake, openIntakeKey } from '../forms/intake';
+import { loadVirtualAreas, loadVirtualPlan } from '../forms/virtualAreas';
 import { loadSeats } from '../seats/seat';
 import type { Card } from './cardBasics';
 import { average, DEFAULT_SPACING, knownessOf, KNOWN, levelOf, LEVEL_LABEL, shareOf, type Level, type Spacing } from './knowness';
@@ -272,6 +273,18 @@ function useClass(area: string) {
         const mine = await loadAreas().then((r) => r.areas, () => [] as readonly AreaRow[]);
         const where: string[] = [];
         for (let at: string | null = area, n = 0; at !== null && n < 16 && !where.includes(at); n += 1) {
+          where.push(at);
+          const here: string = at;
+          at = mine.find((a) => a.areaId.toLowerCase() === here.toLowerCase())?.parentAreaId ?? null;
+        }
+        /*
+         * 2026-12-06 (Eigentümer: „Person b78c statt eines Namens“) — DER VIRTUELLE BEREICH EINES FORMULARS („Obszary osób“) steht oft nicht in
+         * der eigenen Liste der Bereiche (die Regel gibt Zertifikate auf die Kleinbereiche, nicht auf ihn): dann endete die Suche bei ihm, und
+         * die Namen der Plätze — sie liegen im Bereich des Formulars — fehlten. Über den Plan des virtuellen Bereichs kommt sein Formular und
+         * dessen Bereich dazu (samt dem, was darüber liegt).
+         */
+        const formArea = await loadVirtualPlan(area).then((plan) => loadVirtualAreas(plan.moduleId)).then((v) => v.formAreaId, () => null).catch(() => null);
+        for (let at: string | null = formArea, n = 0; at !== null && n < 16 && !where.includes(at); n += 1) {
           where.push(at);
           const here: string = at;
           at = mine.find((a) => a.areaId.toLowerCase() === here.toLowerCase())?.parentAreaId ?? null;
