@@ -167,5 +167,38 @@
     "descExtensions": "Extensions — keys in \"records\"",
     "descNoExtensions": "(this form has no extensions filled in by the coordinator)",
     "descRepeat": "({repeat}; the import will not accept a future period)"
+  },
+  "export": {
+    "button": "Export everything",
+    "starting": "Preparing the export…",
+    "readingForm": "Reading the form…",
+    "readingSub": "Reading sub-form {at} of {of}…",
+    "readingSteps": "Reading the steps…",
+    "person": "Person {at} of {of}…",
+    "failed": "Could not export.",
+    "skipped": "Not openable in this browser and left out: {people} people without readable answers, {subforms} sub-forms, {steps} steps.",
+    "automatic": "automatic",
+    "summary": "Total",
+    "counts": "done {done}, not {not}, missed {missed}, waiting {waiting}, upcoming {upcoming}",
+    "occ": {
+      "done": "done",
+      "not": "not (declined / excused)",
+      "missed": "missed",
+      "waiting": "waiting for an answer",
+      "upcoming": "upcoming"
+    },
+    "part": {
+      "form": "form",
+      "sub": "sub-form",
+      "step": "step",
+      "task": "task"
+    },
+    "col": {
+      "person": "Person",
+      "part": "Part",
+      "when": "Round or date",
+      "item": "Question / item",
+      "answer": "Answer / state"
+    }
   }
 }

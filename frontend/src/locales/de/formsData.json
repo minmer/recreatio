@@ -167,5 +167,38 @@
     "descExtensions": "Erweiterungen — Schlüssel in \"records\"",
     "descNoExtensions": "(dieses Formular hat keine Erweiterungen, die der Koordinator ausfüllt)",
     "descRepeat": "({repeat}; einen Zeitraum in der Zukunft nimmt der Import nicht an)"
+  },
+  "export": {
+    "button": "Alles exportieren",
+    "starting": "Export wird vorbereitet…",
+    "readingForm": "Formular wird gelesen…",
+    "readingSub": "Unterformular {at} von {of} wird gelesen…",
+    "readingSteps": "Schritte werden gelesen…",
+    "person": "Person {at} von {of}…",
+    "failed": "Export fehlgeschlagen.",
+    "skipped": "In diesem Browser nicht lesbar und ausgelassen: {people} Personen ohne lesbare Antworten, {subforms} Unterformulare, {steps} Schritte.",
+    "automatic": "automatisch",
+    "summary": "Summe",
+    "counts": "erledigt {done}, nicht {not}, verpasst {missed}, wartet {waiting}, kommt noch {upcoming}",
+    "occ": {
+      "done": "erledigt",
+      "not": "nicht (abgesagt / entschuldigt)",
+      "missed": "verpasst",
+      "waiting": "wartet auf Antwort",
+      "upcoming": "kommt noch"
+    },
+    "part": {
+      "form": "Formular",
+      "sub": "Unterformular",
+      "step": "Schritt",
+      "task": "Aufgabe"
+    },
+    "col": {
+      "person": "Person",
+      "part": "Teil",
+      "when": "Zeitraum oder Datum",
+      "item": "Frage / Eintrag",
+      "answer": "Antwort / Stand"
+    }
   }
 }

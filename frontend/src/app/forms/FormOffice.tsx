@@ -46,6 +46,7 @@ import { FormLogic } from './FormLogic';
 import { People } from './FormPeople';
 import { AfterSendSettings, ExtensionOf, Extensions, IntakeMissing, Naming, NeedsPanel } from './FormSettings';
 import { FormTable } from './FormTable';
+import { FormExportButton } from './formExport';
 import { ListJsonPanel } from './ListJsonPanel';
 import { hideSubmission, removeSubmission } from './submissions';
 import { useFormOffice, type FormOfficeProps, type FormTabName } from './useFormOffice';
@@ -638,6 +639,14 @@ export function FormOffice(props: FormOfficeProps) {
           />
 
           {/* 0077 — die ganze Liste als JSON: eine vorhandene Liste in einem Zug herein, oder hinaus zum Bearbeiten. */}
+          {ring !== null && (
+            <FormExportButton
+              who={who}
+              formId={partId}
+              formName={module?.name ?? conf.title ?? t('forms.sheet.form')}
+              extensions={stepInfo?.extensions ?? []}
+            />
+          )}
           {ring !== null && (
             <ListJsonPanel
               who={who}

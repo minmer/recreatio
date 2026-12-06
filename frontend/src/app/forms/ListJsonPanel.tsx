@@ -22,13 +22,58 @@ import { JsonPanel, type JsonPreview } from '../ui/JsonPanel';
 import { keysFor } from '../core/ringOf';
 import { repeatOf } from './rounds';
 import { WorkspaceError, type Who } from '../core/session';
-import { useT } from '../core/i18n';
+import { t, useT } from '../core/i18n';
 import type { ExtensionInfo } from '../steps/steps';
 
-interface Loaded {
+export interface Loaded {
   readonly ctx: EntriesContext;
   readonly base: ReadForm;
   readonly exts: ReadonlyMap<string, ReadForm>;
+}
+
+/**
+ * Alles einer Liste laden: das Formular und jede lesbare Erweiterung über ALLE
+ * Zeiträume. Auch der Gesamtexport (`formExport.tsx`) holt es hier.
+ */
+export async function loadListData(
+  who: Who, formId: string, formName: string, extensions: readonly ExtensionInfo[],
+  stage: (what: string) => void = () => undefined
+): Promise<Loaded> {
+  const { ring } = await keysFor(who);
+  if (ring === null) throw new WorkspaceError(t('formsData.list.noPassword'));
+
+  stage(t('formsData.export.readingForm'));
+  const base = await readForm(formId, ring);
+  const exts = new Map<string, ReadForm>();
+  for (const [i, ext] of extensions.entries()) {
+    stage(t('formsData.export.readingSub', { at: i + 1, of: extensions.length }));
+    try {
+      exts.set(ext.moduleId, await readForm(ext.moduleId, ring));
+    } catch {
+      // Ein Rozszerzenie, das dieser Browser nicht liest, fehlt nur selbst.
+    }
+  }
+
+  const recordsOf = (baseId: string) => new Map([...exts].map(([moduleId, data]) => [
+    moduleId,
+    new Map<string, ExistingRecord>(data.registrations.filter((r) => r.baseId === baseId).map((r) => [
+      r.round ?? '', { registrationId: r.registrationId, values: data.opened.get(r.registrationId) ?? new Map<string, string>() }
+    ]))
+  ]));
+
+  const ctx: EntriesContext = {
+    formId, formName, fields: base.fields,
+    extensions: extensions.filter((e) => exts.has(e.moduleId)).map((e) => ({
+      moduleId: e.moduleId, name: e.name, audience: e.audience, repeat: repeatOf(e.repeat), fields: exts.get(e.moduleId)!.fields
+    })),
+    existing: base.registrations.filter((r) => r.withdrawnAt === null).map((r) => ({
+      registrationId: r.registrationId, hasSeat: r.seatId !== null,
+      answers: base.opened.get(r.registrationId) ?? new Map<string, string>(),
+      records: recordsOf(r.registrationId)
+    }))
+  };
+
+  return { ctx, base, exts };
 }
 
 export function ListJsonPanel({ who, formId, formName, extensions, onDone }: {
@@ -43,41 +88,10 @@ export function ListJsonPanel({ who, formId, formName, extensions, onDone }: {
   const [failed, setFailed] = useState<string | null>(null);
   const t = useT();
 
-  const load = useCallback(async (): Promise<Loaded> => {
-    const { ring } = await keysFor(who);
-    if (ring === null) throw new WorkspaceError(t('formsData.list.noPassword'));
-
-    const base = await readForm(formId, ring);
-    const exts = new Map<string, ReadForm>();
-    for (const ext of extensions) {
-      try {
-        exts.set(ext.moduleId, await readForm(ext.moduleId, ring));
-      } catch {
-        // Ein Rozszerzenie, das dieser Browser nicht liest, fehlt nur selbst.
-      }
-    }
-
-    const recordsOf = (baseId: string) => new Map([...exts].map(([moduleId, data]) => [
-      moduleId,
-      new Map<string, ExistingRecord>(data.registrations.filter((r) => r.baseId === baseId).map((r) => [
-        r.round ?? '', { registrationId: r.registrationId, values: data.opened.get(r.registrationId) ?? new Map<string, string>() }
-      ]))
-    ]));
-
-    const ctx: EntriesContext = {
-      formId, formName, fields: base.fields,
-      extensions: extensions.filter((e) => exts.has(e.moduleId)).map((e) => ({
-        moduleId: e.moduleId, name: e.name, audience: e.audience, repeat: repeatOf(e.repeat), fields: exts.get(e.moduleId)!.fields
-      })),
-      existing: base.registrations.filter((r) => r.withdrawnAt === null).map((r) => ({
-        registrationId: r.registrationId, hasSeat: r.seatId !== null,
-        answers: base.opened.get(r.registrationId) ?? new Map<string, string>(),
-        records: recordsOf(r.registrationId)
-      }))
-    };
-
-    return { ctx, base, exts };
-  }, [who, formId, formName, extensions, t]);
+  const load = useCallback(
+    (): Promise<Loaded> => loadListData(who, formId, formName, extensions),
+    [who, formId, formName, extensions]
+  );
 
   const open = async () => {
     setLoading(true);

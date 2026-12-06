@@ -173,5 +173,38 @@
     "descExtensions": "Rozszerzenia — klucze w \"records\"",
     "descNoExtensions": "(ten formularz nie ma rozszerzeń wypełnianych przez koordynatora)",
     "descRepeat": "({repeat}; okresu z przyszłości import nie przyjmie)"
+  },
+  "export": {
+    "button": "Eksportuj wszystko",
+    "starting": "Przygotowuję eksport…",
+    "readingForm": "Czytam formularz…",
+    "readingSub": "Czytam podformularz {at} z {of}…",
+    "readingSteps": "Czytam kroki…",
+    "person": "Osoba {at} z {of}…",
+    "failed": "Nie udało się wyeksportować.",
+    "skipped": "Nie do otwarcia w tej przeglądarce i pominięte: {people} osób bez czytelnych odpowiedzi, {subforms} podformularzy, {steps} kroków.",
+    "automatic": "automatycznie",
+    "summary": "Razem",
+    "counts": "zrobione {done}, nie {not}, opuszczone {missed}, czeka {waiting}, przed nami {upcoming}",
+    "occ": {
+      "done": "zrobione",
+      "not": "nie (odmowa / usprawiedliwione)",
+      "missed": "opuszczone",
+      "waiting": "czeka na odpowiedź",
+      "upcoming": "przed nami"
+    },
+    "part": {
+      "form": "formularz",
+      "sub": "podformularz",
+      "step": "krok",
+      "task": "zadanie"
+    },
+    "col": {
+      "person": "Osoba",
+      "part": "Część",
+      "when": "Okres lub data",
+      "item": "Pytanie / pozycja",
+      "answer": "Odpowiedź / stan"
+    }
   }
 }

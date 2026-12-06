@@ -97,6 +97,12 @@ function useWakeLock(): void {
 
 /* -- Die Liste ------------------------------------------------------------------------------- */
 
+function ToContest({ id, rest }: { id: string; rest: readonly string[] }) {
+  const { href } = useCtx();
+  useEffect(() => { window.location.replace(href('zawody', id, ...rest)); }, [href, id, rest]);
+  return <Loading />;
+}
+
 export function SessionsTab({ trail, go }: { trail: readonly string[]; go: (...tail: string[]) => void }) {
   const t = useT();
   const { lib, writes, me } = useCtx();
@@ -134,6 +140,11 @@ export function SessionsTab({ trail, go }: { trail: readonly string[]; go: (...t
 
   const open = trail[0];
   const chosen = rows?.find((r) => r.sessionId === open);
+  /*
+    2026-12-07 — Zawody haben ihr eigenes Pult (`contest/ContestHost.tsx`). Kommt man über „Sesje" (Liste, Link, anderes Gerät) hinein,
+    sah man nur die allgemeine Sitzung ohne Aufdecken/Weiter — also dorthin, wo der Wettbewerb geführt wird.
+  */
+  if (chosen?.kind === 'contest') return <ToContest id={chosen.sessionId} rest={trail.slice(1)} />;
   if (open !== undefined && chosen !== undefined) {
     return chosen.host
       ? <SessionHost session={chosen} klass={classOf(chosen.areaId)} title={titles.get(chosen.sessionId) ?? t('cogitaViewsStats.sess.session')} screen={trail[1] === 'ekran'} onBack={() => { go(); setTick((n) => n + 1); }} />
