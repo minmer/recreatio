@@ -142,7 +142,14 @@ public static class Audience
                 SELECT a.parent_area_id FROM app.area a JOIN up ON a.id = up.id WHERE a.parent_area_id IS NOT NULL
             )
             SELECT 1 FROM app.access s
-            WHERE s.id = @seat AND {LiveSeat("s")} AND @area IN (SELECT id FROM up);
+            WHERE s.id = @seat AND {LiveSeat("s")} AND (@area IN (SELECT id FROM up)
+                /*
+                  2026-12-06 (Eigentümer) — der Bereich eines „Napisz do nas" (seat-ask), an den ER selbst schreiben darf
+                  (dieselbe Regel wie `Chat.Ask`): dann darf die antwortende Rolle dieselbe Rozmowa auch von ihrer Seite beginnen.
+                */
+                OR EXISTS (SELECT 1 FROM app.module m
+                            WHERE m.area_id = @area AND m.kind = N'seat-ask'
+                              AND {PeopleOf("module", "m.id", "m.area_id")}));
             """, connection);
         cmd.Parameters.AddWithValue("@seat", seatId);
         cmd.Parameters.AddWithValue("@area", areaId);
