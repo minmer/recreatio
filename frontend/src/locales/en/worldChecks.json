@@ -39,6 +39,10 @@
     "positions": {
       "message": "Tower {name}: the correct option is at position {position} in {count} of {total} choice questions.",
       "fix": "Spread the position of the correct option evenly over the questions."
+    },
+    "longConquest": {
+      "message": "Tower {name}: one conquest run asks {count} questions ({cards} cards) — more than about {max} discourages learners.",
+      "fix": "Put the variants of one step (the second question after a mistake, the spare questions) into one \"group\": a run asks one question per group. Aim at {max} groups or fewer per tower."
     }
   },
   "slide": {

@@ -10,6 +10,7 @@ import type { Learner } from '../learn';
 import { positionFor } from '../learn';
 import type { Facts } from '../logic';
 import { learnerGauge } from '../storyLock';
+import { unitMap } from '../variants';
 import type { CogitaLibrary } from '../store';
 import { isClassView } from '../views';
 import { readWorld } from './wmGraph';
@@ -48,6 +49,7 @@ export function placementWorld(lib: CogitaLibrary, cards: readonly Card[], learn
   const levels = levelsByPlace(progress.runs.values(), eff.rules, eff.levels);
   const gauge = learnerGauge(lib, cards, learner);
   const know = (k: string) => cardKnowness(gauge, k);
+  const units = unitMap(cards);
   const facts: Facts = { values: progress.values, knowness: () => 0, answered: () => null, visited: new Set(), now: new Date() };
   const state = stateOf(world, lines, {
     now: Date.now(), facts, knowness: know,
@@ -61,7 +63,9 @@ export function placementWorld(lib: CogitaLibrary, cards: readonly Card[], learn
     suspended: (card) => progress.suspended.has(card),
     placed: (place) => progress.values[`${PLACED_PREFIX}${place}`] ?? 0,
     /* 2026-12-04 (Mitgewusst) — die Einstufung zählt mitgewusste Karten wie gekonnte (ohne sie zu fragen). */
-    impliedSkip: (card) => impliedVerdict(gauge, card) === 'skip'
+    impliedSkip: (card) => impliedVerdict(gauge, card) === 'skip',
+    /* 2026-12-06 (Fassungen) — ein Turm zählt jede Gruppe einmal. */
+    ...(units === null ? {} : { unitOf: (card: string) => units.get(card) ?? card })
   }, { levels: eff.levels, knownShare: eff.knownShare, openAt: eff.openAt });
   return { world, lines, state, rules: eff.rules, levels: eff.levels };
 }

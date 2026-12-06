@@ -44,6 +44,7 @@ import { t, texts } from '../core/i18n';
 import { orderByPlace } from './structure';
 import { reviewable, type ReviewScope } from './worldmap/wmState';
 import { isObject, str } from '../core/jsonKit';
+import { groupMarks, oneEach, ownLast, pickVariant, type OwnLast } from './variants';
 
 /* -- Was durch den Auswahlgraphen fliesst ----------------------------------------- */
 
@@ -659,6 +660,10 @@ interface Internal extends Session {
   readonly implied: ImpliedSetup | null;
   /** 2026-12-04 — die Nachprüfung, die als Nächstes kommt (nach einem Fehler oben). */
   readonly checking?: string;
+  /** 2026-12-06 (Fassungen) — die eigenen Antworten jeder Karte (nicht die der Gruppe): welche Fassung gefragt wird. */
+  readonly ownMarks: (key: string) => readonly Mark[];
+  /** 2026-12-06 (Fassungen) — die letzte eigene Antwort je Fassung aus DIESEM Lauf. */
+  readonly own: ReadonlyMap<string, OwnLast>;
 }
 
 interface Fixed {
@@ -675,14 +680,36 @@ interface Fixed {
    * Lauf wiederkommt.
    */
   readonly blocked: ReadonlySet<string>;
+  /**
+   * 2026-12-06 (Fassungen, `variants.ts`) — der Vertreter jeder Einheit (eine Gruppe: ihre erste Fassung im Plan): Stapel, Folge, Stufen und
+   * Zustände des Laufs stehen unter ihm; `members` je Vertreter die Fassungen, unter denen gewählt wird, wenn die Einheit dran ist.
+   */
+  readonly canon: ReadonlyMap<string, string>;
+  readonly members: ReadonlyMap<string, readonly string[]>;
   /** 2026-12-04 — das Mitgewusste, gemerkt je Stand der Antworten dieses Laufs (`s.states`). */
   impliedMemo: { readonly states: ReadonlyMap<string, CardState>; readonly result: ImpliedResult } | null;
 }
 
 const rngAt = (seed: string, step: number) => rngOf(`${seed}#${step}`);
 
-/** Der Zustand einer Karte jetzt: aus diesem Lauf — sonst aus den gespeicherten Antworten. */
-function stateIn(s: Internal, key: string): CardState | null {
+/** 2026-12-06 (Fassungen) — der Vertreter der Einheit einer Karte (ohne Gruppe: sie selbst). */
+const canonOf = (s: Internal, key: string): string => s.fixed.canon.get(key) ?? key;
+
+/**
+ * 2026-12-06 (Fassungen) — WAS GEZEIGT WIRD, wenn die Einheit `key` dran ist: die am wenigsten gekonnte Fassung nach ihren eigenen
+ * Antworten (`pickVariant`; Gleichstand: der Zufall dieses Laufs); eine in diesem Lauf schon gezeigte Fassung erst, wenn keine andere
+ * bleibt. Ohne Gruppe: die Karte selbst.
+ */
+function shownOf(s: Internal, key: string | null): string | null {
+  if (key === null) return null;
+  const members = s.fixed.members.get(key);
+  if (members === undefined || members.length < 2) return key;
+  return pickVariant(members, (k) => s.own.get(k) ?? ownLast(s.ownMarks(k)), (k) => s.fixed.tie(`${k}#${s.step}`), new Set(s.own.keys())) ?? key;
+}
+
+/** Der Zustand einer Karte jetzt: aus diesem Lauf — sonst aus den gespeicherten Antworten. In einer Gruppe: der der Gruppe. */
+function stateIn(s: Internal, key0: string): CardState | null {
+  const key = canonOf(s, key0);
   const own = s.states.get(key);
   if (own !== undefined) return own;
   if (!s.fixed.stored.has(key)) s.fixed.stored.set(key, stateOf(s.fallback(key), s.spacing));
@@ -878,7 +905,7 @@ function whyOf(s: Internal, key: string | null, among: number, now: number, queu
   if (key === null) return null;
   const st = stateIn(s, key);
   const level = levelOfState(st, now);
-  const reason: Why['reason'] = spacer ? 'spacer' : s.checking === key ? 'check' : impliedIn(s, key, now) === 'spot' ? 'spot' : queue ? 'queue' : s.wrongSinceCorrect.has(key) ? 'again' : st === null ? 'fresh'
+  const reason: Why['reason'] = spacer ? 'spacer' : s.checking !== undefined && s.checking === canonOf(s, key) ? 'check' : impliedIn(s, key, now) === 'spot' ? 'spot' : queue ? 'queue' : s.wrongSinceCorrect.has(key) ? 'again' : st === null ? 'fresh'
     : level === 'known' ? 'ahead' : level === 'learning' ? 'weak' : gradeOf(st.q) === 'wrong' ? 'missed' : 'forgotten';
   return {
     reason, order: s.plan.order, pick: s.plan.pick,
@@ -898,13 +925,34 @@ export function start(input: Start): Session {
   const seen = new Set<string>();
   for (const c of input.plan.cards) if (!seen.has(c.key)) { seen.add(c.key); all0.push(c); }
   /* 2026-11-05 (Prompt 23, C2) — eine Stichprobe je Thema (`pick: "sample"`), gezogen mit dem Zufall dieses Laufs. */
-  const unique = input.plan.pick === 'sample' ? sampleByTopic(all0, input.plan.perTopic ?? 2, input.seed) : all0;
+  /*
+   * 2026-12-06 (Fassungen, `variants.ts`) — EINE EINHEIT JE GRUPPE: der Plan zählt eine Gruppe einmal (ihr Vertreter: die erste Fassung im
+   * Plan); welche Fassung gezeigt wird, entscheidet sich erst, wenn sie dran ist (`shownOf`).
+   */
+  const sampled = input.plan.pick === 'sample' ? sampleByTopic(all0, input.plan.perTopic ?? 2, input.seed) : all0;
+  const unique = oneEach(sampled);
+  const canon = new Map<string, string>();
+  const members = new Map<string, string[]>();
+  const firstOfUnit = new Map<string, string>();
+  for (const c of unique) if (c.group !== undefined) firstOfUnit.set(c.group, c.key);
+  const planKeys = new Set(all0.map((c) => c.key));
+  for (const c of [...all0, ...input.all]) {
+    if (c.group === undefined) continue;
+    if (!firstOfUnit.has(c.group)) firstOfUnit.set(c.group, c.key);
+    const head = firstOfUnit.get(c.group)!;
+    canon.set(c.key, head);
+    const list = members.get(head);
+    /* Gezeigt werden nur Fassungen aus dem Plan (eine Powtórka, die nur einige Fragen nimmt, zeigt keine anderen). */
+    const inPlan = planKeys.has(c.key);
+    if (list === undefined) members.set(head, inPlan ? [c.key] : []); else if (inPlan && !list.includes(c.key)) list.push(c.key);
+  }
+  const marks = canon.size === 0 ? input.marks : groupMarks([...all0, ...input.all], input.marks);
   const byKey = new Map<string, Card>();
   for (const c of [...unique, ...input.all]) if (!byKey.has(c.key)) byKey.set(c.key, c);
   const levelMemo = new Map<string, number>();
   const tieMemo = new Map<string, number>();
   const blocked = new Set<string>();
-  if (input.review != null) for (const k of byKey.keys()) if (!reviewable(k, input.review) && input.marks(k).length > 0) blocked.add(k);
+  if (input.review != null) for (const k of byKey.keys()) if (!reviewable(k, input.review) && marks(k).length > 0) blocked.add(canon.get(k) ?? k);
   const fixed: Fixed = {
     unique, byKey, blocked,
     index: new Map(unique.map((c, i) => [c.key, i])),
@@ -919,12 +967,14 @@ export function start(input: Start): Session {
       return t;
     },
     stored: new Map(),
+    canon, members,
     impliedMemo: null
   };
   const base: Internal = {
     plan: input.plan, seed: input.seed, step: 0, queue: [], active: [], asked: new Set(),
     levels: new Map(input.levelsBefore ?? []), wrongSinceCorrect: new Set(), states: new Map(), current: null, why: null,
-    all: input.all, fallback: input.marks, deps: input.deps, graph, fixed, spacing: input.spacing ?? DEFAULT_SPACING, implied: input.implied ?? null
+    all: input.all, fallback: marks, deps: input.deps, graph, fixed, spacing: input.spacing ?? DEFAULT_SPACING, implied: input.implied ?? null,
+    ownMarks: input.marks, own: new Map()
   };
   const rng = rngAt(input.seed, 0);
 
@@ -932,14 +982,14 @@ export function start(input: Start): Session {
     const keys = ordered(base, eligible(base, input.now).map((c) => c.key), input.now);
     const queue = input.plan.mode === 'random' ? keys.slice(0, input.plan.count) : keys;
     const first = queue[0] ?? null;
-    return seal({ ...base, queue: queue.slice(1), current: first, why: whyOf(base, first, queue.length, input.now, true) });
+    return seal({ ...base, queue: queue.slice(1), current: shownOf(base, first), why: whyOf(base, first, queue.length, input.now, true) });
   }
 
   const active = input.plan.mode === 'levels'
     ? fillLevels(base, [], base.levels, base.asked, input.now)
     : fillTemporal(base, [], input.now);
   const next = pickFrom(base, active, null, input.now, rng);
-  return seal({ ...base, active, current: next.key, why: whyOf(base, next.key, next.among, input.now, false) });
+  return seal({ ...base, active, current: shownOf(base, next.key), why: whyOf(base, next.key, next.among, input.now, false) });
 }
 
 interface Answered {
@@ -962,15 +1012,20 @@ interface AlsoAnswered {
  * kommt wie jede schwache Karte wieder. Gezählt wird im Lauf nur die gefragte Karte.
  */
 export function answer(session: Session, correctness: number, at: number, also: readonly AlsoAnswered[] = []): Answered {
-  const s = session as Internal;
-  const key = s.current;
-  if (key === null) return { session, snapshot: null };
-  const card = s.fixed.byKey.get(key);
+  const s0 = session as Internal;
+  const shown = s0.current;
+  if (shown === null) return { session, snapshot: null };
+  /* 2026-12-06 (Fassungen) — die gezeigte Fassung bekommt die Antwort; der Lauf führt ihre Einheit (den Vertreter). */
+  const card = s0.fixed.byKey.get(shown);
+  const key = canonOf(s0, shown);
   const q = Math.max(0, Math.min(1, correctness));
+  const own = new Map(s0.own);
+  own.set(shown, { at, wrong: gradeOf(q) === 'wrong' });
+  const s: Internal = { ...s0, own };
   if (s.why?.reason === 'spacer' && q >= s.plan.minCorrectness - 1e-9) {
     const rngS = rngAt(s.seed, s.step + 0.5);
     const chosen = pickFrom(s, s.active, key, at, rngS);
-    return { session: seal({ ...s, current: chosen.key, why: whyOf(s, chosen.key, chosen.among, at, false, chosen.spacer === true) }), snapshot: null };
+    return { session: seal({ ...s, current: shownOf(s, chosen.key), why: whyOf(s, chosen.key, chosen.among, at, false, chosen.spacer === true) }), snapshot: null };
   }
   const state = step(stateIn(s, key), { at, correctness: q }, s.spacing);
   const states = new Map(s.states);
@@ -992,29 +1047,33 @@ export function answer(session: Session, correctness: number, at: number, also: 
   /* Was dieselbe Karte über andere sagte: jede ihren eigenen Schritt. */
   const settled = new Set<string>();
   const handled = new Set<string>([key]);
-  for (const one of also) {
-    if (handled.has(one.key) || !s.fixed.byKey.has(one.key)) continue;
-    handled.add(one.key);
-    const oq = Math.max(0, Math.min(1, one.correctness));
-    states.set(one.key, step(stateIn(s, one.key), { at, correctness: oq }, s.spacing));
-    asked.add(one.key);
+  for (const one0 of also) {
+    if (!s.fixed.byKey.has(one0.key)) continue;
+    /* Eine mitgezählte Antwort derselben Gruppe ist dieselbe Antwort (die Gruppe ging eben einen Schritt). */
+    const oneKey = canonOf(s, one0.key);
+    if (handled.has(oneKey)) continue;
+    handled.add(oneKey);
+    const oq = Math.max(0, Math.min(1, one0.correctness));
+    states.set(oneKey, step(stateIn(s, oneKey), { at, correctness: oq }, s.spacing));
+    asked.add(oneKey);
     const right = oq >= s.plan.minCorrectness - 1e-9;
-    if (right) { wrong.delete(one.key); settled.add(one.key); } else wrong.add(one.key);
-    raise(one.key, right);
+    if (right) { wrong.delete(oneKey); settled.add(oneKey); } else wrong.add(oneKey);
+    raise(oneKey, right);
   }
   /*
    * 2026-12-04 (Mitgewusst) — FALSCH OBEN straft die Grundlage nicht, prüft sie aber: EINE Karte eines direkt verlangten Themas
    * ("needs", sonst die direkten Voraussetzungen) kommt als Nächstes — die am wenigsten gewusste; eine je falscher Antwort.
    */
   const pending = new Set([...s.active, ...s.queue]);
-  const check = good || s.implied === null || card === undefined ? null
-    : checkCardFor(card, [...s.fixed.byKey.values()], (k) => (k === key ? state : stateIn(s, k)), s.graph, at, (k) => s.fixed.blocked.has(k) || pending.has(k));
+  const checkCard = good || s.implied === null || card === undefined ? null
+    : checkCardFor(card, [...s.fixed.byKey.values()], (k) => (canonOf(s, k) === key ? state : stateIn(s, k)), s.graph, at, (k) => canonOf(s, k) === key || s.fixed.blocked.has(canonOf(s, k)) || pending.has(canonOf(s, k)));
+  const check = checkCard === null ? null : { key: canonOf(s, checkCard.key) };
   const next: Internal = { ...s, step: stepNo, states, asked, wrongSinceCorrect: wrong, checking: check?.key };
 
   if (s.plan.mode === 'random') {
     const queue = [...(check === null ? [] : [check.key]), ...s.queue.filter((k) => !settled.has(k))];
     const first = queue[0] ?? null;
-    return { session: seal({ ...next, current: first, queue: queue.slice(1), why: whyOf(next, first, queue.length, at, true) }), snapshot };
+    return { session: seal({ ...next, current: shownOf(next, first), queue: queue.slice(1), why: whyOf(next, first, queue.length, at, true) }), snapshot };
   }
   if (s.plan.mode === 'once') {
     /* Was inzwischen in Frage kommt (eine Bedingung gilt jetzt), reiht sich nach der Kolejność ein. */
@@ -1024,7 +1083,7 @@ export function answer(session: Session, correctness: number, at: number, also: 
     const queue0 = fresh.length === 0 ? waitingNow : ordered(next, [...waitingNow, ...fresh], at);
     const queue = check === null ? queue0 : [check.key, ...queue0.filter((k) => k !== check.key)];
     const first = queue[0] ?? null;
-    return { session: seal({ ...next, current: first, queue: queue.slice(1), why: whyOf(next, first, queue.length, at, true) }), snapshot };
+    return { session: seal({ ...next, current: shownOf(next, first), queue: queue.slice(1), why: whyOf(next, first, queue.length, at, true) }), snapshot };
   }
 
   if (s.plan.mode === 'levels') {
@@ -1033,7 +1092,7 @@ export function answer(session: Session, correctness: number, at: number, also: 
     const active0 = good || kept.length < s.active.length ? fillLevels(done, kept, levels, asked, at) : kept;
     const active = check === null || active0.includes(check.key) ? active0 : [...active0, check.key];
     const chosen = check === null ? pickFrom(done, active, key, at, rng) : { key: check.key, among: 1 };
-    return { session: seal({ ...done, active, current: chosen.key, why: whyOf(done, chosen.key, chosen.among, at, false, chosen.spacer === true) }), snapshot };
+    return { session: seal({ ...done, active, current: shownOf(done, chosen.key), why: whyOf(done, chosen.key, chosen.among, at, false, chosen.spacer === true) }), snapshot };
   }
 
   /*
@@ -1044,7 +1103,7 @@ export function answer(session: Session, correctness: number, at: number, also: 
   const active0 = fillTemporal(next, kept, at);
   const active = check === null || active0.includes(check.key) ? active0 : [...active0, check.key];
   const chosen = check === null ? pickFrom(next, active, key, at, rng) : { key: check.key, among: 1 };
-  return { session: seal({ ...next, active, current: chosen.key, why: whyOf(next, chosen.key, chosen.among, at, false, chosen.spacer === true) }), snapshot };
+  return { session: seal({ ...next, active, current: shownOf(next, chosen.key), why: whyOf(next, chosen.key, chosen.among, at, false, chosen.spacer === true) }), snapshot };
 }
 
 /** Eine Dauer, kurz: „5 min", „3 h", „2 dni". */
@@ -1120,7 +1179,7 @@ export function waiting(session: Session, now: number): { readonly cards: number
   const g = gaugeIn(s, now);
   const count = new Map<string, number>();
   const conditions = new Map<string, Condition>();
-  const shown = new Set([...s.active, ...s.queue, ...(s.current === null ? [] : [s.current])]);
+  const shown = new Set([...s.active, ...s.queue, ...(s.current === null ? [] : [canonOf(s, s.current)])]);
   let cards = 0;
   for (const card of s.fixed.unique) {
     const gate = when[card.key];
@@ -1177,7 +1236,7 @@ export function lessonProgress(session: Session, now: number): LessonProgress | 
   const had = LESSON_MEMO.get(session);
   if (had !== undefined && Math.abs(now - had.at) < 30_000) return had.value;
   /* Ein Przerywnik zählt nicht mit (er ist gekonnt und kommt nur dazwischen). */
-  const stack = new Set([...s.active, ...(s.current === null || s.why?.reason === 'spacer' ? [] : [s.current])]);
+  const stack = new Set([...s.active, ...(s.current === null || s.why?.reason === 'spacer' ? [] : [canonOf(s, s.current)])]);
   const open = new Set(eligible(s, now).map((c) => c.key));
   let done = 0;
   let held = 0;
@@ -1209,6 +1268,8 @@ export function practicePlan(cards: readonly Card[]): Plan {
 /** Der Stand jeder Karte des Plans — für die Übersicht vor und nach dem Lauf. */
 export function levelsOf(plan: Plan, marks: (key: string) => readonly Mark[], now: number, spacing: Spacing = DEFAULT_SPACING): Record<Level, number> {
   const out: Record<Level, number> = { unseen: 0, learning: 0, known: 0 };
-  for (const card of plan.cards) out[levelOf(marks(card.key), now, spacing)] += 1;
+  /* 2026-12-06 (Fassungen) — eine Gruppe zählt einmal, mit den Antworten der ganzen Gruppe. */
+  const m = groupMarks(plan.cards, marks);
+  for (const card of oneEach(plan.cards)) out[levelOf(m(card.key), now, spacing)] += 1;
   return out;
 }

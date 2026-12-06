@@ -53,9 +53,13 @@ import { slideImportWarnings } from './slideLint';
 import { interactiveImportWarnings } from './interactiveCheck';
 import { crossImportWarnings } from './worldsImport';
 import { impliedImportWarnings, impliedSettingsIn } from './impliedImport';
+import { variantImportWarnings } from './variantsImport';
+import { readGroup, refList } from './variants';
 import { IMPLIED_DEFAULTS } from './implied';
 import { IMPLIED_EXAMPLE } from './impliedExample';
 export { IMPLIED_EXAMPLE } from './impliedExample';
+import { VARIANTS_EXAMPLE } from './variantsExample';
+export { VARIANTS_EXAMPLE } from './variantsExample';
 import { feedbackResolutions } from './feedbackImport';
 import { isCross } from './worlds';
 import { quantitiesDescription } from '../core/quantities';
@@ -243,7 +247,16 @@ interface TemplateCards {
 export interface KnowledgeSetup {
   /** Ein `recreatio.cogita.course` ohne Einträge: Schema, Vorlagen, Powtórki, Widoki, Przebiegi, Zbiory, Wejścia, Formularze, Einstellungen. */
   readonly course: Record<string, unknown>;
-  readonly cards: { readonly total: number; readonly questions: number; readonly templates: readonly TemplateCards[]; readonly failed?: string; readonly implied?: ImpliedSetupInfo };
+  readonly cards: { readonly total: number; readonly questions: number; readonly templates: readonly TemplateCards[]; readonly failed?: string; readonly implied?: ImpliedSetupInfo; readonly variants?: VariantSetupInfo };
+}
+
+/**
+ * 2026-12-06 — DIE GRUPPEN VON FASSUNGEN IN DER ABSCHRIFT (`get_knowledge_setup`, `variants.ts`): je Gruppe ihr Name, ihre Fragen und ihre
+ * Themen ("about" aller Fassungen) als @namen; `units`: wie viele Einheiten alle Karten zusammen sind (eine Gruppe eine).
+ */
+export interface VariantSetupInfo {
+  readonly groups: readonly { readonly name: string; readonly members: readonly string[]; readonly about: readonly string[] }[];
+  readonly units: number;
 }
 
 /**
@@ -315,7 +328,14 @@ export async function exportSetup(lib: CogitaLibrary, name: string): Promise<Kno
   const alwaysAsk = questions.filter((e) => e.data.alwaysAsk === true).map((e) => `@${named(e.id)}`);
   const implied: ImpliedSetupInfo | null = isObject(rawImplied) || links.length > 0 || noEvidence.length > 0 || alwaysAsk.length > 0
     ? { settings: isObject(rawImplied) ? { ...IMPLIED_DEFAULTS, ...lib.settings().implied } : null, links, noEvidence, alwaysAsk } : null;
-  return { course: rest, cards: { total: made.cards.length, questions: made.cards.filter((c) => c.template === undefined).length, templates, ...(failed === undefined ? {} : { failed }), ...(implied === null ? {} : { implied }) } };
+  /* 2026-12-06 (Fassungen, `variants.ts`) — jede Gruppe mit ihren Fassungen als @namen, damit sich ein Import nachprüfen lässt. */
+  const byGroup = new Map<string, Entity[]>();
+  for (const e of questions) { const g = readGroup(e.data.group); if (g === undefined) continue; const l = byGroup.get(g); if (l === undefined) byGroup.set(g, [e]); else l.push(e); }
+  const variants: VariantSetupInfo | null = byGroup.size === 0 ? null : {
+    groups: [...byGroup].map(([name, list]) => ({ name, members: list.map((e) => `@${named(e.id)}`), about: [...new Set(list.flatMap((e) => refList(e.data.about)))].map((id) => `@${named(id)}`) })),
+    units: new Set(made.cards.map((c) => c.group ?? c.key)).size
+  };
+  return { course: rest, cards: { total: made.cards.length, questions: made.cards.filter((c) => c.template === undefined).length, templates, ...(failed === undefined ? {} : { failed }), ...(implied === null ? {} : { implied }), ...(variants === null ? {} : { variants }) } };
 }
 
 /** Das Schema mit seinen Vorlagen — eine unabhängige Kopie für eine andere Bibliothek [B12]. */
@@ -1120,6 +1140,8 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
   warnings.push(...crossImportWarnings(lib, { kinds, entities, docs }));
   /* 2026-12-04 (Mitgewusst) — Kanten der Ustawienia, die einen Kreis schlössen; Schalter je Frage; was erst mit "implied" wirkt. */
   warnings.push(...impliedImportWarnings(lib, { kinds, entities, docs }));
+  /* 2026-12-06 (Fassungen) — Gruppen mit einer Fassung, mit verschiedenen Themen, verschiedenem "core" / "evidence" / "alwaysAsk". */
+  warnings.push(...variantImportWarnings(lib, { kinds, entities }));
   /*
     2026-11-22 (guide-good-world §1.3, I7) — ANDERE STUFEN DER EROBERUNG (z. B. 3 → 2): klar gesagt, und was das für die Lernenden
     heisst (`levelsChange.ts`: Stufen werden aus den Durchgängen gerechnet — was die neuen Regeln geben, geht nie verloren).
@@ -2049,6 +2071,7 @@ ${t('cogitaDataFormat.course.main.s57View')}
 ${rewardsSection()}
 ${pathsSection()}
 ${impliedSection()}
+${variantsSection()}
 ${t('cogitaDataFormat.course.anchors.s01Anchors')}
 ${t('cogitaDataFormat.course.anchors.s02')}
 ${t('cogitaDataFormat.course.anchors.s03')}
@@ -2079,6 +2102,17 @@ const impliedSection = (): string => [
   JSON.stringify(IMPLIED_EXAMPLE)
 ].join('\n');
 
+
+/**
+ * 2026-12-06 — GRUPPEN VON FASSUNGEN (`variants.ts`): der Schlüssel, die Rechnung, die Wahl der Fassung, Durchgang und Stufen, Abläufe,
+ * Mitgewusst, "fact"/"share", die Warnungen, eine Anleitung für Autoren und EIN vollständiges Beispiel (`VARIANTS_EXAMPLE`, geprüft in
+ * `scripts/app-variants-check.mjs`).
+ */
+const variantsSection = (): string => [
+  ...['s00Title', 's01Head', 's02Key', 's03State', 's04Unit', 's05Pick', 's06Run', 's07Flow', 's08Implied', 's09Fact', 's10Preview', 's11Guide', 's12Example']
+    .map((key) => t(`cogitaDataFormat.variants.${key}`)),
+  JSON.stringify(VARIANTS_EXAMPLE)
+].join('\n');
 
 /** 2026-11-12 (Prompt 25) — DROGI DO PYTAŃ ("paths", `worldmap/wmPaths.ts`). */
 const pathsSection = (): string => ['s01Paths', 's02Shape', 's03Steps', 's04Anchors', 's05Check', 's06Checks', 's07Example'].map((key) => t(`cogitaDataFormat.paths.${key}`)).join('\n');

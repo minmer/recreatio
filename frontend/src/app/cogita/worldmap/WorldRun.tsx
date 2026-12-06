@@ -17,6 +17,7 @@ import { learnFeatures, renamer, type Learner } from '../learn';
 import type { CogitaLibrary } from '../store';
 import { attemptsText } from './WorldLevels';
 import { effectiveWorldFor, reportDueFor } from './wmReview';
+import { oneEach, ownLast, pickVariant, unitOf } from '../variants';
 import { finishRun, levelOf, runAnswer, runCard, runDone, factsOfCard, startRun, type RunRecord, type RunSession } from './wmRuns';
 import './worldmap.css';
 
@@ -43,7 +44,17 @@ export function WorldRun({ lib, learner, place, name, cards, onClose }: {
   const level = Math.min(eff.levels, before.level + 1);
   const rule = eff.rules[level - 1];
   const byKey = useMemo(() => new Map(cards.map((c) => [c.key, c] as const)), [cards]);
-  const facts = useMemo(() => Object.fromEntries(cards.map((c) => [c.key, factsOfCard(c)] as const)), [cards]);
+  /*
+    2026-12-06 (Fassungen, `variants.ts`) — EINE FRAGE JE GRUPPE: der Durchgang führt jede Einheit einmal (ihr Vertreter: die erste Fassung);
+    gefragt wird, wenn sie dran ist, die am wenigsten gekonnte Fassung — nach einem Fehler also eine andere, solange es eine gibt. Die
+    Prozente der Stufe zählen so über Gruppen.
+  */
+  const units = useMemo(() => oneEach(cards), [cards]);
+  const membersOf = useMemo(() => { const m = new Map<string, string[]>(); for (const c of cards) { const head = units.find((u) => unitOf(u) === unitOf(c))?.key ?? c.key; const l = m.get(head); if (l === undefined) m.set(head, [c.key]); else l.push(c.key); } return m; }, [cards, units]);
+  const facts = useMemo(() => Object.fromEntries(units.map((c) => [c.key, factsOfCard(c)] as const)), [units]);
+  const shownRef = useRef<{ readonly tag: string; readonly key: string } | null>(null);
+  /* Die in diesem Durchgang schon gezeigten Fassungen: eine Wiederholung nach einem Fehler zeigt eine andere, solange es eine gibt. */
+  const shownIn = useRef<{ readonly id: string; readonly keys: Set<string> }>({ id: '', keys: new Set() });
   const [allowed, setAllowed] = useState<boolean | null>(learner.holder.kind === 'local' ? true : null);
   useEffect(() => {
     if (learner.holder.kind === 'local') return undefined;
@@ -60,7 +71,7 @@ export function WorldRun({ lib, learner, place, name, cards, onClose }: {
   const [lastWrong, setLastWrong] = useState(false);
   /* 2026-11-14 — die Tafel „dieser Durchgang bringt keine Stufe mehr" wurde für diesen Durchgang schon gezeigt (weiter trotzdem). */
   const [lostSeen, setLostSeen] = useState<string | null>(null);
-  const fresh = () => startRun(newId(), place, cards.map((c) => c.key), Date.now(), facts);
+  const fresh = () => startRun(newId(), place, units.map((c) => c.key), Date.now(), facts);
   const restart = () => { last.current = null; setLastWrong(false); setSession(fresh()); };
   /*
     2026-11-10 (Eigentümer: „keine leeren Seiten, die nur sagen, dass es jetzt beginnt oder dass es zu Ende ist — wer erobern will,
@@ -87,7 +98,17 @@ export function WorldRun({ lib, learner, place, name, cards, onClose }: {
   if (session === null) return <p className="cg-muted" data-world-run="starting" data-world-run-for={level}>{t('cogitaWorld.run.title', { name })}{rule === undefined ? '' : ` · ${t('cogitaWorld.run.rule', { pct: rule.pct, attempts: attemptsText(rule.attempts, t) })}`}</p>;
 
   const key = runCard(session);
-  const card = key === null ? undefined : byKey.get(key);
+  /* Die gezeigte Fassung — fest für diesen Versuch (ein neues Zeichnen wählt nicht neu). */
+  const tag = `${session.id}:${key}:${session.attempts}`;
+  if (key !== null && shownRef.current?.tag !== tag) {
+    const members = membersOf.get(key) ?? [key];
+    const rename = renamer(lib.merges());
+    if (shownIn.current.id !== session.id) shownIn.current = { id: session.id, keys: new Set() };
+    const chosen = members.length < 2 ? key : pickVariant(members, (k) => ownLast(learner.marks(k, byKey.get(k)?.fingerprint, rename)), () => Math.random(), shownIn.current.keys) ?? key;
+    shownIn.current.keys.add(chosen);
+    shownRef.current = { tag, key: chosen };
+  }
+  const card = key === null ? undefined : byKey.get(shownRef.current?.key ?? key);
   const finish = (s: RunSession) => {
     const run = finishRun(s, Date.now(), learner.holder.kind === 'role' ? [learner.holder.roleId] : []);
     const after = levelOf([...mine, run], eff.rules, eff.levels).level;
@@ -160,7 +181,8 @@ export function WorldRun({ lib, learner, place, name, cards, onClose }: {
           lastFacts.current = [...answerFacts(card, given, o)].filter(([, x]) => x.correctness >= 0.999).map(([f]) => f);
           const via = `run:${session.id}`;
           const main = learner.record(card, o.correctness, { via, ms, given: storedGiven(card, given) });
-          for (const p of answerEvidence(card, given, o, cards).slice(1))
+          /* Eine Fassung derselben Gruppe bekommt keine Abschrift: die Gruppe hat die Antwort schon (`variants.ts`). */
+          for (const p of answerEvidence(card, given, o, cards).slice(1).filter((x) => card.group === undefined || x.card.group !== card.group))
             learner.record(p.card, p.correctness, { via, ...(p.given === '' ? {} : { given: p.given }), ...(main === undefined ? {} : { lead: main.answer.id }) });
         }}
         onNext={next} />

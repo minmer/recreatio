@@ -225,6 +225,11 @@ export interface Card {
   readonly evidence?: false;
   /** 2026-12-04 (Mitgewusst) — `"alwaysAsk": true`: nie als mitgewusst übersprungen (als selbst gekonnt schon, wie bisher). */
   readonly alwaysAsk?: true;
+  /**
+   * 2026-12-06 (Fassungen, `variants.ts`) — die Gruppe der Fassungen (`"group": "<name>"` einer Frage, als `group:<name>`): Fragen
+   * derselben Gruppe prüfen dasselbe — ihre Kenntnis ist die der Gruppe, gezählt wird die Gruppe einmal. Fehlt es: keine.
+   */
+  readonly group?: string;
   /** Fingerabdruck dessen, was als richtig gilt [D7]. */
   readonly fingerprint: string;
   /** Fragt jedes Mal anderes (Zufall); der Fingerabdruck ist dann der der Vorlage. */

@@ -51,6 +51,8 @@ import { PathMap, type PathNext } from './PathMap';
 import { mergeWords, type PathMarks } from './pathLayout';
 import { positionFor, renamer, type FlowPosition, type Learner } from './learn';
 import { ask } from '../ui/dialogs';
+import { membersOf, mergeMarks } from './variants';
+import type { Mark } from './knowness';
 import { askedCardOf, cardKnow, cardsInFlow, flowKnowness, isKnown, pickSpacer, questionsLeft, skipReason, skipStep, type MarksOf } from './flowAsk';
 import { checkCardFor, impliedOfBase } from './implied';
 import { impliedVerdict, type Gauge } from './knowing';
@@ -295,7 +297,13 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   /* 2026-11-04 (Prompt 15) — mit den Abständen des Lernenden. */
   /* 2026-12-04 (Mitgewusst) — was der Lernende durch das kennt, was darauf aufbaut, wird übersprungen wie Gekonntes (ausser als Stichprobe). */
   const impliedG = learner === null || content.impliedGauge === undefined ? null : content.impliedGauge(learner);
-  const marksOf: MarksOf | null = learner === null ? null : Object.assign((card: Card) => learner.marks(card.key, card.fingerprint, content.rename), {
+  /*
+    2026-12-06 (Fassungen, `variants.ts`) — eine Frage einer Gruppe zählt mit den Antworten der GANZEN Gruppe: ein Schritt, dessen Gruppe
+    gekonnt ist, wird übersprungen; ein Schritt, der eine Frage nennt, fragt weiterhin genau sie.
+  */
+  /* Nicht gemerkt: gleich nach einer Antwort (im selben Ereignis) zählt sie schon. */
+  const groupedMarks = (card: Card): readonly Mark[] => mergeMarks(membersOf(card, content.cards ?? [card]).map((key) => learner!.marks(key, (content.cards ?? []).find((x) => x.key === key)?.fingerprint, content.rename)));
+  const marksOf: MarksOf | null = learner === null ? null : Object.assign((card: Card) => (card.group !== undefined ? groupedMarks(card) : learner.marks(card.key, card.fingerprint, content.rename)), {
     spacing: learner.spacing, ...(impliedG === null ? {} : { implied: (card: Card) => impliedVerdict(impliedG, card.key) })
   });
   /* 2026-11-10 — „Statistik dieser Karte" an jeder Frage der Erzählung. */

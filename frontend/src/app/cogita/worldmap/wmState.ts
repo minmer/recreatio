@@ -49,6 +49,11 @@ export interface LearnerInput {
    * Ändert keine Bänder und keine Eroberung — der Turm zeigt es nur an, Wiederholungen und Einstufung überspringen solche Karten.
    */
   readonly impliedSkip?: (card: string) => boolean;
+  /**
+   * 2026-12-06 (Fassungen, `variants.ts`) — die Einheit einer Karte (ihre Gruppe, sonst sie selbst): ein Ort zählt jede Einheit EINMAL (Zahlen,
+   * Anteil, Höhe, Eroberung ohne Stufen). Die Kenntnis jeder Fassung ist schon die der Gruppe. Fehlt es: jede Karte für sich.
+   */
+  readonly unitOf?: (card: string) => string;
 }
 
 export interface WorldSettings {
@@ -206,14 +211,17 @@ export function stateOf(world: World, lines: Lines, learner: LearnerInput, setti
     let weakest = Infinity;
     let sum = 0;
     let implied = 0;
+    const units = learner.unitOf === undefined ? null : new Set<string>();
+    let total = 0;
     for (const k of cards) {
+      if (units !== null) { const u = learner.unitOf!(k); if (units.has(u)) continue; units.add(u); }
+      total += 1;
       sum += Math.max(0, Math.min(1, knowness(k)));
       const b = band(k);
       if (b === 'unseen') unseen += 1; else if (b === 'learning') learning += 1; else known += 1;
       if (b !== 'known' && impliedSkip(k)) implied += 1;
       weakest = Math.min(weakest, knowness(k));
     }
-    const total = cards.length;
     const empty = total === 0;
     const byRuns = levels === 0 ? 0 : Math.max(0, Math.min(levels, learner.level?.(p.id) ?? 0));
     const placedAt = learner.placed?.(p.id) ?? 0;

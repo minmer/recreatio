@@ -44,6 +44,7 @@ import { choicesOf, GAP, pairsOf, rawList, showOf } from './questionTypes';
 import { checkReading, readingExpected, readingSpecOf } from './reading/readingSpec';
 import { drawInstance, drawsEntries, readParamsSpec, storedValues, withParams, type GenWorld } from './generator';
 import { isObject } from '../core/jsonKit';
+import { groupId, readGroup } from './variants';
 
 /** Was als richtig gilt, ohne die Reihenfolge, in der es gezeigt wird — gemischte Wahlmöglichkeiten ändern nichts. */
 function expectedOf(answer: AnswerSpec): unknown {
@@ -653,6 +654,7 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
   /* 2026-11-01 — DIE TEILE DER FRAGE als Fakten (`partFacts`): Paare, Sätze, Lücken, ein benannter Fakt. */
   const facts = partFacts(entity.id, d, answer, flatPrompt);
   const hints = hintsOf(d);
+  const group = readGroup(d.group);
   const explanation = str(d.explanation).trim();
   /* 2026-11-03 — die Werte, wie die Antwort sie mitnimmt: Zahlen, Texte, Einträge als `@kennung`, kurze Listen. */
   const params = drawn === null || spec === null ? undefined : readParams(storedValues(spec, drawn));
@@ -683,6 +685,8 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
     /* 2026-12-04 (Mitgewusst, `implied.ts`) — kein Zeugnis für die Grundlagen; nie als mitgewusst übersprungen. */
     ...(d.evidence === false || d.evidence === 'false' ? { evidence: false as const } : {}),
     ...(d.alwaysAsk === true || d.alwaysAsk === 'true' ? { alwaysAsk: true as const } : {}),
+    /* 2026-12-06 (Fassungen, `variants.ts`) — Fragen derselben Gruppe prüfen dasselbe. */
+    ...(group === undefined ? {} : { group: groupId(group) }),
     ...(facts.length > 0 ? { facts } : {}),
     ...(hints.length > 0 ? { hints } : {}),
     ...(explanation === '' ? {} : { explanation }),

@@ -20,6 +20,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 
 import type { Card } from './cardBasics';
 import { cardKnowness, factsOf, gaugeFromMarks, withFlows, type Gauge } from './knowing';
+import { unitOf } from './variants';
 import { KNOWN } from './knowness';
 import { cardOfQuestion, flowQuestionsKnown, learnerFlows, reviewStart, storyStage, type StoryStage } from './flowFacts';
 import { BAND_CODE, liftOf, type LsBand, type LsInput, type LsStand, type LsState } from './landscape';
@@ -556,9 +557,10 @@ function HexLandscape({ view, cards, learner, onOpen, compact = false, rewards =
     const keys = new Set<string>();
     const out: Card[] = [];
     for (const c of cards) {
-      if (keys.has(c.key) || !gauge.states.has(c.key) || cardKnowness(gauge, c.key) >= 1 || (learner?.progress.suspended.has(c.key) ?? false) || !mayReview(c.key, reviewScope)) continue;
+      /* 2026-12-06 (Fassungen) — eine Gruppe zählt einmal (ihre Fassungen haben den Zustand der Gruppe). */
+      if (keys.has(unitOf(c)) || !gauge.states.has(c.key) || cardKnowness(gauge, c.key) >= 1 || (learner?.progress.suspended.has(c.key) ?? false) || !mayReview(c.key, reviewScope)) continue;
       if (!cardEntities(c).some((e) => topics.has(e))) continue;
-      keys.add(c.key);
+      keys.add(unitOf(c));
       out.push(c);
     }
     return out;

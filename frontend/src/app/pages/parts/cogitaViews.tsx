@@ -21,6 +21,7 @@ import { LOOK_LABEL } from '../../cogita/flow';
 import { contentOfLibrary, EntityView, FlowPlayer } from '../../cogita/FlowPlayer';
 import { fogOf, ringsOf } from '../../cogita/game';
 import { average, dueAt, knownessOf, LEVEL_LABEL, shareOf } from '../../cogita/knowness';
+import { dueUnits, fpOf } from '../../cogita/variants';
 import { joinByCode, loadSession, openTitle, participantId, ticketFromAddress, ticketOf, type Credentials, type SessionRow, type Ticket } from '../../cogita/live';
 import { publicEntity } from '../../cogita/publish';
 import { useEntitySubject } from '../../cogita/entitySubject';
@@ -602,12 +603,9 @@ function SeatLearn({ seat, config, tall }: { seat: SeatView; config: SeatLearnCo
   const now = Date.now();
   /* 2026-11-09 (Weltkarte, Korrektur 5) — mit Stufen zählen nur Karten eroberter Orte. */
   const scope = reviewScopeFor(lib, cards, learner);
-  const due = cards == null || learner === null ? null : cards.filter((c: Card) => {
-    if (learner.progress.suspended.has(c.key) || !reviewable(c.key, scope)) return false;
-    const marks = learner.marks(c.key, c.fingerprint);
-    const at = marks.length === 0 ? null : dueAt(marks, learner.spacing);
-    return at !== null && at <= now;
-  }).length;
+  /* 2026-12-06 (Fassungen) — eine Gruppe zählt einmal, fällig nach den Antworten der ganzen Gruppe. */
+  const due = cards == null || learner === null ? null : dueUnits(cards, (key) => learner.marks(key, fpOf(cards, key)), (m) => dueAt(m, learner.spacing), now,
+    (c) => !learner.progress.suspended.has(c.key) && reviewable(c.key, scope)).count;
   const levels = cards == null || learner === null ? null : levelsOf(readPlan(cards, {}), (key) => learner.marks(key), now, learner.spacing);
   return (
     <CogitaContext.Provider value={ctx}>

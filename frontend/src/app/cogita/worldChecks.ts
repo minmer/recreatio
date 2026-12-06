@@ -45,6 +45,7 @@ import { worldTags } from './worldmap/wmTags';
 import { RECOMMENDED_LEVELS } from './worldmap/wmRuns';
 import type { Lines, World, WmIssue } from './worldmap/wmTypes';
 import { trimmed as str } from '../core/jsonKit';
+import { unitOf } from './variants';
 
 export type CheckWeight = 'must' | 'should' | 'info';
 
@@ -180,6 +181,9 @@ function worldView(lib: CogitaLibrary): { id: string; kinds: string[] } | null {
   return null;
 }
 
+/** 2026-12-06 — wie viele Fragen ein Durchgang eines Turms höchstens fragen sollte (eine je Gruppe von Fassungen). */
+export const CONQUEST_MAX = 12;
+
 export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCheckReport {
   const findings: WorldFinding[] = [];
   const look = lib.look;
@@ -267,12 +271,16 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
 
   /* -- Türme: Schlüsselfragen, die längste und die Stelle der richtigen Möglichkeit (Fragen für eine Abstimmung gehören nicht hierher) -- */
   const questionOfCard = (key: string): string | undefined => world.cards.get(key)?.question;
+  const unitByKey = new Map(input.cards.map((c) => [c.key, unitOf(c)] as const));
   for (const place of world.places.values()) {
     const qs = [...new Set(place.cards.map(questionOfCard).filter((x): x is string => x !== undefined && byId.has(x) && isQuestion(x)))];
     if (qs.length === 0) continue;
     const tower = ref(place.id);
     const at = { entity: tower, tower };
     const core = place.cards.some((k) => world.cards.get(k)?.core === true);
+    /* 2026-12-06 (Fassungen, `variants.ts`) — ein Durchgang fragt eine Frage je Einheit (Gruppe oder Frage ohne Gruppe): mehr als CONQUEST_MAX ist zu viel. */
+    const asks = new Set(place.cards.map((k) => unitByKey.get(k) ?? k)).size;
+    if (asks > CONQUEST_MAX) add({ code: 'tower.longConquest', weight: 'should', message: t('worldChecks.tower.longConquest.message', { name: quoted(tower.label), count: asks, cards: place.cards.length, max: CONQUEST_MAX }), fix: t('worldChecks.tower.longConquest.fix', { max: CONQUEST_MAX }), ...at });
     if (!core) add({ code: 'tower.noCore', weight: 'should', message: t('worldChecks.tower.noCore.message', { name: quoted(tower.label) }), fix: t('worldChecks.tower.noCore.fix'), ...at });
     const ones: { correct: number; longest: number; options: number }[] = [];
     for (const id of qs) {

@@ -31,6 +31,7 @@ import { impliedOf, type ImpliedSetup, type ImpliedVerdict } from './implied';
 import { cardEntities, nearestNeeds, prerequisiteGraph, type PrerequisiteGraph } from './prerequisites';
 import { fieldsOf, valuesOf, type Entity, type Lookup } from './schema';
 import { parentsOf } from './structure';
+import { groupIndex, groupMarks } from './variants';
 
 /** Was eine Karte prüft, und wie stark — ohne Erklärung ihr Eintrag (und bei einem Pytanie „O czym") mit 1. */
 export const cardTests = (card: Pick<Card, 'entity' | 'question' | 'about' | 'tests'>): readonly CardTest[] =>
@@ -82,13 +83,16 @@ export function gauge(cards: readonly Card[], state: (key: string) => CardState 
   const askable = new Set<string>();
   const seen = new Set<string>();
   const core = new Map<string, string[]>();
+  /* 2026-12-06 (Fassungen, `variants.ts`) — eine Gruppe ist EIN Zeugnis: jede ihrer n Fassungen zählt mit 1/n (alle haben den Zustand der Gruppe). */
+  const groups = groupIndex(cards);
   for (const card of cards) {
     if (seen.has(card.key)) continue;
     seen.add(card.key);
     if (card.core === true) for (const t of card.about ?? []) { const list = core.get(t); if (list === undefined) core.set(t, [card.question]); else if (!list.includes(card.question)) list.push(card.question); }
     /* 2026-11-03 (G) — eine Karte aus einer Antwort auf einer Seite zählt mit, macht aber nichts fragbar. */
     if (card.template !== '~page') for (const id of cardEntities(card)) askable.add(id);
-    const tests = cardTests(card).filter((t) => t.weight > 0);
+    const share = card.group === undefined ? 1 : 1 / Math.max(1, groups.get(card.group)?.length ?? 1);
+    const tests = share === 1 ? cardTests(card).filter((t) => t.weight > 0) : cardTests(card).filter((t) => t.weight > 0).map((t) => ({ id: t.id, weight: t.weight * share }));
     for (const t of tests) {
       const list = testing.get(t.id);
       if (list === undefined) testing.set(t.id, [{ key: card.key, weight: t.weight }]); else list.push({ key: card.key, weight: t.weight });
@@ -119,7 +123,18 @@ export function gauge(cards: readonly Card[], state: (key: string) => CardState 
  * Abstände, die für diesen Lernenden gelten (`spacingFor`) — ohne sie die Vorgabe.
  */
 export const gaugeFromMarks = (cards: readonly Card[], marks: (key: string) => readonly Mark[], deps: readonly Dependency[], now: number, graph?: PrerequisiteGraph, spacing: Spacing = DEFAULT_SPACING, implied: ImpliedSetup | null = null): Gauge =>
-  gauge(cards, (key) => stateOf(marks(key), spacing), deps, now, graph ?? prerequisiteGraph(deps), implied);
+  gauge(cards, groupState(cards, marks, spacing), deps, now, graph ?? prerequisiteGraph(deps), implied);
+
+/**
+ * 2026-12-06 (Fassungen, `variants.ts`) — DER ZUSTAND JEDER KARTE aus den Antworten: in einer Gruppe aus den gemischten Antworten aller
+ * Fassungen (dieselbe Regel, `stateOf`), einmal je Gruppe abgespielt. Ohne Gruppen: `stateOf(marks(key))` wie bisher.
+ */
+export function groupState(cards: readonly Card[], marks: (key: string) => readonly Mark[], spacing: Spacing = DEFAULT_SPACING): (key: string) => CardState | null {
+  const m = groupMarks(cards, marks);
+  if (m === marks) return (key) => stateOf(marks(key), spacing);
+  const memo = new Map<readonly Mark[], CardState | null>();
+  return (key) => { const list = m(key); let st = memo.get(list); if (st === undefined) { st = stateOf(list, spacing); memo.set(list, st); } return st; };
+}
 
 /**
  * 2026-12-04 (Mitgewusst) — gilt diese Karte jetzt als mitgewusst? 'skip': für die Planung gekonnt (Wiederholungen nehmen sie nicht,

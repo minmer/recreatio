@@ -39,6 +39,10 @@
     "positions": {
       "message": "Turm {name}: die richtige Möglichkeit steht an Stelle {position} in {count} von {total} Auswahlfragen.",
       "fix": "Verteile die Stelle der richtigen Möglichkeit gleichmässig über die Fragen."
+    },
+    "longConquest": {
+      "message": "Turm {name}: ein Durchgang fragt {count} Fragen ({cards} Karten) — mehr als etwa {max} entmutigt die Lernenden.",
+      "fix": "Die Fassungen eines Schritts (die zweite Frage nach einem Fehler, die Reservefragen) in eine \"group\" stellen: ein Durchgang fragt eine Frage je Gruppe. Höchstens etwa {max} Gruppen je Turm."
     }
   },
   "slide": {

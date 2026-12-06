@@ -26,6 +26,7 @@ import { newId } from '../core/ids';
 import { call, Unreachable, WorkspaceError } from '../core/session';
 import { readParams, readSeed, type Card, type ParamValue, clip } from './cardBasics';
 import { dueAt, snapshotOf, type Mark, type Snapshot, type Spacing } from './knowness';
+import { dueUnits } from './variants';
 import { AWARD_PREFIX, withAwards } from './rewards';
 import { withImpliedOff } from './implied';
 import { effectiveSpacing, OWN_PREFIX, ownSpacing, withOwnSpacing, withOwnStack, type AreaSpacing } from './spacing';
@@ -1397,19 +1398,11 @@ export class Learner {
 
   /** Wann wieder dran — die eine offene Zeit [E8]; dazu, wie viele Karten jetzt dran sind. */
   async reportDue(cards: readonly Card[], rename?: (key: string) => string, now = Date.now(), scope?: ReviewScope | null): Promise<{ next: number | null; count: number }> {
-    let next: number | null = null;
-    let count = 0;
-    for (const card of cards) {
-      if (this.progress.suspended.has(card.key)) continue;
-      /* 2026-11-09 (Weltkarte, Korrektur 5) — mit Stufen nur Karten eroberter Orte: die Erinnerung des Dienstes zählt dasselbe. */
-      if (!reviewable(card.key, scope)) continue;
-      const marks = this.marks(card.key, card.fingerprint, rename);
-      if (marks.length === 0) continue;
-      const due = dueAt(marks, this.spacing);
-      if (due === null) continue;
-      if (due <= now) count += 1;
-      if (next === null || due < next) next = due;
-    }
+    /* 2026-12-06 (Fassungen, variants.ts) — eine Gruppe zählt einmal, fällig nach den Antworten der ganzen Gruppe. */
+    const fp = new Map(cards.map((c) => [c.key, c.fingerprint] as const));
+    /* 2026-11-09 (Weltkarte, Korrektur 5) — mit Stufen nur Karten eroberter Orte: die Erinnerung des Dienstes zählt dasselbe. */
+    const { next, count } = dueUnits(cards, (key) => this.marks(key, fp.get(key), rename), (m) => dueAt(m, this.spacing), now,
+      (card) => !this.progress.suspended.has(card.key) && reviewable(card.key, scope));
     if (this.holder.kind !== 'local') await postDue(this.holder, this.libraryId, next, count).catch(() => undefined);
     return { next, count };
   }

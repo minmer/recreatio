@@ -588,7 +588,8 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
            * `asks` füreinander. Die gefragte Karte zählt mit dem, was über IHREN Fakt gesagt wurde.
            */
           const evidence = answerEvidence(asked, given, outcome, state.all);
-          const others = evidence.slice(1);
+          /* 2026-12-06 (Fassungen) — eine Fassung derselben Gruppe bekommt keine Abschrift: die Gruppe hat die Antwort schon. */
+          const others = evidence.slice(1).filter((x) => asked.group === undefined || x.card.group !== asked.group);
           const q = evidence[0].correctness;
           const from = via ?? source.revisionId;
           /* 2026-11-01 — mit der Antwort: wie viele Podpowiedzi, welche Zahlen gezogen waren. */

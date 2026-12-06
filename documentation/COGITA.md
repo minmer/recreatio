@@ -571,6 +571,28 @@ base without the keys (the gauge then has exactly its old fields — `app-implie
   example (`impliedExample.ts`); `get_knowledge_setup` carries `settings.implied` and `cards.implied` (full setting with
   defaults, weighted links, questions with `evidence: false` / `alwaysAsk: true` as @names).
 
+### 6.6 Variant groups (2026-12-06, `variants.ts`)
+
+Questions with the same `"group": "<name>"` (question data, base-wide, `Card.group` = `group:<name>`) test the same thing
+asked differently. Nothing new is stored; without the key everything is as before (`app-variants-check`).
+- **State**: for every member the stored marks of ALL members, merged by time (same instant: one, the worse —
+  `mergeMarks`), replayed by `stateOf` (`groupMarks`, `groupState` in `knowing.ts`; the review session keeps one state per
+  unit under its representative — the first member in the plan, `canon`). The latest answer to any variant decides; the
+  interval grows from the group's previous answer. Remove the key: every question has its own history again.
+- **One unit**: `gauge` weighs each member 1/n for its topics; reviews collapse a group to one entry (`oneEach`) and pick
+  the shown variant when it comes up (`shownOf`); due counts (`dueUnits`: `Learner.reportDue`, CogitaHome, module,
+  landscape `dueCards`); `levelsOf`; the map counts units (`LearnerInput.unitOf`, `wmState`); a conquest run (`WorldRun`)
+  runs one token per group and shows a variant per attempt; placement asks one variant per group (`oneVariantEach`).
+- **Variant** (`pickVariant`): never answered → last answered wrong → answered longest ago, ties random; a variant shown
+  earlier in the same run/review comes after all others (decided: otherwise the variant just failed — „last answered
+  wrong" — would come right back).
+- **Flows**: a step asks exactly its question; skipping uses the group's marks (`FlowPlayer` `marksOf`).
+- **Implied** (`implied.ts`): one source per group; `evidence: false` / `alwaysAsk: true` on any member act for the group;
+  spot roll per group. Inside a group `answerEvidence` copies are not written (RevisionRun, WorldRun).
+- **JSON**: `variantsImport.ts` warns (not text, single member, different `about`, different `core` / `evidence` /
+  `alwaysAsk`, only for groups the import touches); `get_import_format knowledge-base` part 7 „Grupy wariantów” with a guide and
+  `variantsExample.ts`; `get_knowledge_setup` `cards.variants` {groups, units}; world check `tower.longConquest` (> 12 units).
+
 ## 7. Answers and progress
 
 - **Every answer is stored in the database, sealed.** Knowness and the statistics come from the answers [F16, F22].
@@ -1920,7 +1942,7 @@ the import preview's flow messages (`flowIssues`, now exported with the flow and
 generator, drawing, landscape and cross-world lints, and the map's notes for authors (`map.*`). Its own codes:
 `question.flash` (must), `question.untaught` (no slide teaches the tower or a tower in its base; info when the base has
 presentation stories, whose scenes it cannot see), `question.noTower`, `question.noFeedback`, `tower.noCore`,
-`tower.fewVote` (< 2 questions `one` with ≥ 4 options, every wrong one tagged), `tower.longestCorrect` (> 30 % of ≥ 4
+`tower.fewVote` (< 2 questions `one` with ≥ 4 options, every wrong one tagged), `tower.longConquest` (a conquest run asks > 12 units — groups or ungrouped questions), `tower.longestCorrect` (> 30 % of ≥ 4
 `one` questions), `tower.positions` (> half at one position), `slide.long` (> 130 words of `blocks`/`markup`),
 `path.severalTowers` (per branch), `path.slidesInRow` (> 3), `path.questionsInRow` (> 2 outside the closing block),
 `path.longClosing` (> 4), `path.noQuestions`, `line.ticket` (the unit requires a tower outside the first tower's base),

@@ -51,6 +51,7 @@ import { useRunFit } from './wmRunFit';
 import { HomePanel, JunctionPanel, NavPanel, PanelTop, PlacePanel, requiredTowers, SectionPanel, stepText, type PanelActions, type PanelCtx, homeRepeatPool, keptRepeatAt } from './WorldPanels';
 import { WorldPillars, type PillarsHandle, type PlayEvent } from './WorldPillars';
 import { WorldRun } from './WorldRun';
+import { unitMap } from '../variants';
 import { NextView, PartIcon, StepSheet } from './WorldWay';
 import { oklch } from './wmColors';
 import { outerStep } from './wmLines';
@@ -207,6 +208,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     const id = window.setInterval(tick, CLOCK_MS);
     return () => { document.removeEventListener('visibilitychange', tick); window.clearInterval(id); };
   }, []);
+  const unitByKey = useMemo(() => unitMap(cards), [cards]);
   const learnerInput = useMemo((): LearnerInput => {
     const know = (k: string) => (gauge === null ? 0 : cardKnowness(gauge, k));
     const now = clock;
@@ -234,9 +236,11 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       /* 2026-11-12 (Einstufung) — Gutschriften (`~placed.<turm>`): der Zeitpunkt, 0 = zurückgenommen. */
       placed: (place) => progress?.values[`${PLACED_PREFIX}${place}`] ?? 0,
       /* 2026-12-04 (Mitgewusst, `implied.ts`) — Karten, die als gekonnt gelten, weil der Lernende kann, was darauf aufbaut. */
-      impliedSkip: (card) => gauge !== null && impliedVerdict(gauge, card) === 'skip'
+      impliedSkip: (card) => gauge !== null && impliedVerdict(gauge, card) === 'skip',
+      /* 2026-12-06 (Fassungen, `variants.ts`) — ein Ort zählt jede Gruppe einmal. */
+      ...(unitByKey === null ? {} : { unitOf: (card: string) => unitByKey.get(card) ?? card })
     };
-  }, [gauge, progress, learner, flowFacts, flowById, cardOfQ, levels, clock]);
+  }, [gauge, progress, learner, flowFacts, flowById, cardOfQ, levels, unitByKey, clock]);
   const state = useMemo(() => stateOf(world, lines, learnerInput, { levels: eff.levels, knownShare: eff.knownShare, openAt: eff.openAt }), [world, lines, learnerInput, eff.levels, eff.knownShare, eff.openAt]);
 
   /*

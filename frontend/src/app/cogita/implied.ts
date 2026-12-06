@@ -125,7 +125,22 @@ export const withImpliedOff = (off: boolean): Record<string, number> => ({ [IMPL
 export const MIN_SHARE = 0.01;
 
 /** Eine Karte, wie die Rechnung sie braucht. */
-export type ImpliedCard = Pick<Card, 'key' | 'question' | 'entity' | 'about' | 'evidence' | 'alwaysAsk'>;
+export type ImpliedCard = Pick<Card, 'key' | 'question' | 'entity' | 'about' | 'evidence' | 'alwaysAsk'> & Partial<Pick<Card, 'group'>>;
+
+/**
+ * 2026-12-06 (Fassungen, `variants.ts`) — eine Gruppe ist EIN Zeugnis (gezählt einmal, mit dem Zustand der Gruppe); `"evidence": false` an
+ * IRGENDEINER Fassung: die Gruppe ist kein Zeugnis; `"alwaysAsk": true` an irgendeiner: keine Fassung wird als mitgewusst übersprungen.
+ */
+function groupFlags(cards: readonly ImpliedCard[]): { readonly noEvidence: ReadonlySet<string>; readonly alwaysAsk: ReadonlySet<string> } {
+  const noEvidence = new Set<string>();
+  const alwaysAsk = new Set<string>();
+  for (const c of cards) {
+    if (c.group === undefined) continue;
+    if (c.evidence === false) noEvidence.add(c.group);
+    if (c.alwaysAsk === true) alwaysAsk.add(c.group);
+  }
+  return { noEvidence, alwaysAsk };
+}
 
 export type ImpliedVerdict = 'skip' | 'spot';
 
@@ -309,13 +324,15 @@ export function impliedOf(cards: readonly ImpliedCard[], state: (key: string) =>
   /* Je Quelle (dieselben Anfänge, dieselben eigenen Themen): wie viele Karten mit p = 1, und die übrigen p. */
   const sources = new Map<string, { starts: number[]; own: number[]; full: number; parts: number[] }>();
   const seen = new Set<string>();
+  const flags = groupFlags(cards);
   for (const card of cards) {
-    if (seen.has(card.key)) continue;
-    seen.add(card.key);
+    const unit = card.group ?? card.key;
+    if (seen.has(unit)) continue;
+    seen.add(unit);
     const st = state(card.key);
     if (st === null || st === undefined) continue;
     if (gradeOf(st.q) === 'wrong') { for (const t of cardEntities(card)) off.add(t); continue; }
-    if (card.evidence === false || gradeOf(st.q) !== 'correct') continue;
+    if (card.evidence === false || (card.group !== undefined && flags.noEvidence.has(card.group)) || gradeOf(st.q) !== 'correct') continue;
     const k = knownessAt(st, now);
     if (!(k >= FORGOTTEN)) continue;
     const p = Math.min(1, k);
@@ -379,12 +396,12 @@ export function impliedOf(cards: readonly ImpliedCard[], state: (key: string) =>
   for (const card of cards) {
     if (seen2.has(card.key)) continue;
     seen2.add(card.key);
-    if (card.alwaysAsk === true) continue;
+    if (card.alwaysAsk === true || (card.group !== undefined && flags.alwaysAsk.has(card.group))) continue;
     const st = state(card.key);
     if (st === null || st === undefined || !everRight(st) || gradeOf(st.q) === 'wrong') continue;
     const ok = impliedTopicsOf(card).every((t) => !off.has(t) && (topics.get(t) ?? 0) >= setup.threshold - 1e-9);
     if (!ok) continue;
-    verdicts.set(card.key, setup.spotCheck > 0 && spotRoll(card.key, st.at + st.interval) < setup.spotCheck ? 'spot' : 'skip');
+    verdicts.set(card.key, setup.spotCheck > 0 && spotRoll(card.group ?? card.key, st.at + st.interval) < setup.spotCheck ? 'spot' : 'skip');
   }
   return { setup, topics, off, cards: verdicts };
 }

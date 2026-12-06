@@ -41,6 +41,10 @@
     "positions": {
       "message": "Wieża {name}: poprawna odpowiedź stoi na miejscu {position} w {count} z {total} pytań wyboru.",
       "fix": "Rozłóż miejsce poprawnej odpowiedzi równo na pytania."
+    },
+    "longConquest": {
+      "message": "Wieża {name}: jedno podejście zadaje {count} pytań ({cards} kart) — więcej niż około {max} zniechęca uczących się.",
+      "fix": "Warianty jednego kroku (drugie pytanie po błędzie, pytania zapasowe) umieść w jednej \"group\": podejście zadaje jedno pytanie z każdej grupy. Celuj w najwyżej około {max} grup na wieżę."
     }
   },
   "slide": {

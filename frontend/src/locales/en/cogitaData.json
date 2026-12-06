@@ -217,6 +217,15 @@
         "one": "Implied knowledge: {count} question has \"evidence\"/\"alwaysAsk\" (or links have \"weight\"), but \"settings.implied.on\" is not true — they take effect only once it is switched on.",
         "other": "Implied knowledge: {count} questions have \"evidence\"/\"alwaysAsk\" (or links have \"weight\"), but \"settings.implied.on\" is not true — they take effect only once it is switched on."
       }
+    },
+    "variants": {
+      "notText": "Question “{name}”: \"group\" must be a name (text) — the question is in no group.",
+      "single": "Group “{group}” has only one question (“{name}”) — probably a typo in the name; a group of one changes nothing.",
+      "about": "Group “{group}”: its questions are about different topics (\"about\") — a group should test ONE thing: {list}",
+      "core": "Group “{group}”: some questions are key questions (\"core\": true), others are not — group key questions only with key questions.",
+      "evidence": "Group “{group}”: \"evidence\": false is set on some questions only — for implied knowledge it applies to the whole group (no evidence); set it on all or none.",
+      "alwaysAsk": "Group “{group}”: \"alwaysAsk\": true is set on some questions only — it applies to the whole group (never skipped as implied); set it on all or none.",
+      "more": "… and {count} more like this."
     }
   },
   "progress": {
@@ -408,6 +417,7 @@
       "let": "Computed values",
       "require": "Drawing conditions",
       "core": "Key question",
+      "group": "Variant group",
       "about": "About",
       "needs": "Must know first",
       "form": "Question type",
@@ -465,6 +475,7 @@
       "let": "Computed from the parameters, in order: [{\"name\": \"r\", \"value\": \"mod(a, n)\"}] — the expression language of drawings with lists and entries (filter, map, sortby, choose, gcd, lcm, sub, sup …); in texts {r}, {fmt(x, 2)}",
       "require": "Conditions the draw must meet, e.g. \"a > 2*n\" — drawn again (up to 60 times); if impossible, the card is not created",
       "core": "Key for the topics in “About”: “Check what you know” asks about it once, and how well it is known tells whether the topic is a “gap” (condition with rel \"core\")",
+      "group": "Questions with the same group name test the same thing, asked differently: they share one knowness (the latest answer to any of them decides), count as ONE card in reviews, due numbers and a tower’s conquest, and the learner gets the variant known least. Empty: no group.",
       "about": "Entries this question checks: its result counts towards how well they are known, and the question itself waits until you master what must be known before them",
       "needs": "Entries or questions that must be mastered before this question comes (e.g. “What is an atom?” before “What is an orbital?”)",
       "form": "How it is asked and answered — this decides which fields below are filled in: {list}",

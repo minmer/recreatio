@@ -235,6 +235,15 @@
         "many": "Wiedza wynikająca: {count} pytań ma \"evidence\"/\"alwaysAsk\" (albo krawędzie mają \"weight\"), ale \"settings.implied.on\" nie jest true — zadziała dopiero po włączeniu.",
         "other": "Wiedza wynikająca: {count} pytania ma \"evidence\"/\"alwaysAsk\" (albo krawędzie mają \"weight\"), ale \"settings.implied.on\" nie jest true — zadziała dopiero po włączeniu."
       }
+    },
+    "variants": {
+      "notText": "Pytanie „{name}”: \"group\" musi być nazwą (tekstem) — pytanie nie należy do żadnej grupy.",
+      "single": "Grupa „{group}” ma tylko jedno pytanie („{name}”) — pewnie literówka w nazwie; grupa z jednego niczego nie zmienia.",
+      "about": "Grupa „{group}”: jej pytania są o różnych tematach (\"about\") — grupa powinna sprawdzać JEDNĄ rzecz: {list}",
+      "core": "Grupa „{group}”: niektóre pytania są kluczowe (\"core\": true), inne nie — pytania kluczowe grupuj tylko z kluczowymi.",
+      "evidence": "Grupa „{group}”: \"evidence\": false stoi tylko przy niektórych pytaniach — dla wiedzy wynikającej dotyczy całej grupy (bez świadectwa); ustaw przy wszystkich albo przy żadnym.",
+      "alwaysAsk": "Grupa „{group}”: \"alwaysAsk\": true stoi tylko przy niektórych pytaniach — dotyczy całej grupy (nigdy nie pomijana jako wynikająca); ustaw przy wszystkich albo przy żadnym.",
+      "more": "… i jeszcze {count} takich."
     }
   },
   "progress": {
@@ -436,6 +445,7 @@
       "let": "Wartości liczone",
       "require": "Warunki losowania",
       "core": "Pytanie kluczowe",
+      "group": "Grupa wariantów",
       "about": "O czym",
       "needs": "Najpierw trzeba znać",
       "form": "Rodzaj pytania",
@@ -493,6 +503,7 @@
       "let": "Liczone z parametrów, po kolei: [{\"name\": \"r\", \"value\": \"mod(a, n)\"}] — język wyrażeń rysunków z listami i wpisami (filter, map, sortby, choose, gcd, lcm, sub, sup …); w tekstach {r}, {fmt(x, 2)}",
       "require": "Warunki, które losowanie musi spełnić, np. \"a > 2*n\" — losuje się od nowa (do 60 razy); gdy się nie da, karta nie powstaje",
       "core": "Kluczowe dla tematów z „O czym”: „Sprawdź, co wiesz” pyta o nie raz, a ich znajomość mówi, czy temat to „luka” (warunek z rel \"core\")",
+      "group": "Pytania z tą samą nazwą grupy sprawdzają to samo, tylko inaczej zapytane: mają wspólną znajomość (decyduje ostatnia odpowiedź na którekolwiek), liczą się jako JEDNA karta w powtórkach, liczbach do powtórki i przy zdobywaniu wieży, a uczący się dostaje wariant znany najsłabiej. Puste: bez grupy.",
       "about": "Wpisy, które to pytanie sprawdza: jego wynik liczy się do ich znajomości, a samo pytanie czeka, aż opanujesz to, co trzeba znać przed nimi",
       "needs": "Wpisy albo pytania, które trzeba opanować, zanim padnie to pytanie (np. „Czym jest atom?” przed „Czym jest orbital?”)",
       "form": "Jak się pyta i odpowiada — od tego zależy, które pola niżej się wypełnia: {list}",

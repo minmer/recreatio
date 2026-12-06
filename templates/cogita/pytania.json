@@ -831,6 +831,12 @@
           "says": "Kluczowe dla tematów z „O czym”: „Sprawdź, co wiesz” pyta o nie raz, a ich znajomość mówi, czy temat to „luka” (warunek z rel \"core\")"
         },
         {
+          "key": "group",
+          "label": "Grupa wariantów",
+          "type": "line",
+          "says": "Pytania z tą samą nazwą grupy sprawdzają to samo, tylko inaczej zapytane: mają wspólną znajomość (decyduje ostatnia odpowiedź na którekolwiek), liczą się jako JEDNA karta w powtórkach, liczbach do powtórki i przy zdobywaniu wieży, a uczący się dostaje wariant znany najsłabiej. Puste: bez grupy."
+        },
+        {
           "key": "use",
           "label": "Gdzie gra",
           "type": "choice",

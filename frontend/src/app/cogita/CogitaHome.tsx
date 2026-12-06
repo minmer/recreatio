@@ -49,6 +49,7 @@ import { readFlow, resolveFlow } from './flow';
 import { answersArea } from './answersTo';
 import { holderOfMe, useLearner } from './holders';
 import { dueAt } from './knowness';
+import { dueUnits, fpOf } from './variants';
 import { SpacingLine } from './SpacingSettings';
 import { AddHub, LearnFrom, SchemaHub } from './KnowledgeParts';
 import type { Learner } from './learn';
@@ -246,7 +247,8 @@ function LearnTab({ trail, learner, cards, go }: { trail: readonly string[]; lea
   const now = Date.now();
   /* 2026-11-09 (Weltkarte, Korrektur 5) — mit Stufen zählen nur Karten eroberter Orte. */
   const scope = reviewScopeFor(lib, cards, learner);
-  const due = cards === null || learner === null ? null : cards.filter((c) => { if (!reviewable(c.key, scope)) return false; const m = learner.marks(c.key, c.fingerprint, rename); const d = dueAt(m, learner.spacing); return d !== null && d <= now; }).length;
+  /* 2026-12-06 (Fassungen) — eine Gruppe zählt einmal. */
+  const due = cards === null || learner === null ? null : dueUnits(cards, (key) => learner.marks(key, fpOf(cards, key), rename), (m) => dueAt(m, learner.spacing), now, (c) => reviewable(c.key, scope)).count;
   const fresh = cards === null || learner === null ? null : cards.filter((c) => learner.marks(c.key, c.fingerprint, rename).length === 0).length;
   return (
     <div className="cg">

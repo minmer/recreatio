@@ -15,6 +15,7 @@ import { baseLang } from '../lang';
 import { renamer, type Learner } from '../learn';
 import type { CogitaLibrary } from '../store';
 import { placementWorld } from './placementWorld';
+import { oneVariantEach } from '../variants';
 import { runsOn } from './wmFeatures';
 import { finishRun } from './wmRuns';
 import {
@@ -48,7 +49,8 @@ export function PlacementStep({ lib, cards, learner, config, onDone, onLearn, on
   const rename = useMemo(() => renamer(lib.merges()), [lib]);
   const ctx: PlacementCtx = {
     world: pw.world, state: pw.state, scope, rules: pw.rules, random: Math.random,
-    cardsOf: (p) => (pw.state.places.get(p)?.cards ?? []).filter((k) => cardByKey.has(k)),
+    /* 2026-12-06 (Fassungen, `variants.ts`) — eine Frage je Gruppe: die am wenigsten gekonnte Fassung nach ihren eigenen Antworten. */
+    cardsOf: (p) => oneVariantEach((pw.state.places.get(p)?.cards ?? []).filter((k) => cardByKey.has(k)), cardByKey, (k) => learner.marks(k, cardByKey.get(k)?.fingerprint, rename)),
     lastAnswered: (k) => { const m = learner.marks(k, cardByKey.get(k)?.fingerprint, rename); return m.length === 0 ? 0 : m[m.length - 1].at; }
   };
   const pos = learner.progress.positions.get(key);

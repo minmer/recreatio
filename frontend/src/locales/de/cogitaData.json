@@ -217,6 +217,15 @@
         "one": "Mitgewusst: {count} Frage hat \"evidence\"/\"alwaysAsk\" (oder Kanten haben \"weight\"), aber \"settings.implied.on\" ist nicht true — es wirkt erst, wenn es eingeschaltet ist.",
         "other": "Mitgewusst: {count} Fragen haben \"evidence\"/\"alwaysAsk\" (oder Kanten haben \"weight\"), aber \"settings.implied.on\" ist nicht true — es wirkt erst, wenn es eingeschaltet ist."
       }
+    },
+    "variants": {
+      "notText": "Frage „{name}“: \"group\" muss ein Name (Text) sein — die Frage ist in keiner Gruppe.",
+      "single": "Gruppe „{group}“ hat nur eine Frage („{name}“) — wohl ein Tippfehler im Namen; eine Gruppe aus einer ändert nichts.",
+      "about": "Gruppe „{group}“: ihre Fragen sind über verschiedene Themen (\"about\") — eine Gruppe sollte EIN Ding prüfen: {list}",
+      "core": "Gruppe „{group}“: einige Fragen sind Kernfragen (\"core\": true), andere nicht — Kernfragen nur mit Kernfragen gruppieren.",
+      "evidence": "Gruppe „{group}“: \"evidence\": false steht nur an einigen Fragen — für Mitgewusstes gilt es für die ganze Gruppe (kein Zeugnis); an allen oder an keiner setzen.",
+      "alwaysAsk": "Gruppe „{group}“: \"alwaysAsk\": true steht nur an einigen Fragen — es gilt für die ganze Gruppe (nie als mitgewusst übersprungen); an allen oder an keiner setzen.",
+      "more": "… und {count} weitere dieser Art."
     }
   },
   "progress": {
@@ -408,6 +417,7 @@
       "let": "Berechnete Werte",
       "require": "Bedingungen der Ziehung",
       "core": "Kernfrage",
+      "group": "Gruppe von Fassungen",
       "about": "Worum es geht",
       "needs": "Zuerst wissen",
       "form": "Fragetyp",
@@ -465,6 +475,7 @@
       "let": "Aus den Parametern berechnet, der Reihe nach: [{\"name\": \"r\", \"value\": \"mod(a, n)\"}] — die Ausdruckssprache der Zeichnungen mit Listen und Einträgen (filter, map, sortby, choose, gcd, lcm, sub, sup …); in Texten {r}, {fmt(x, 2)}",
       "require": "Bedingungen, die die Ziehung erfüllen muss, z. B. \"a > 2*n\" — es wird neu gezogen (bis zu 60-mal); geht es nicht, entsteht die Karte nicht",
       "core": "Kernfrage der Themen unter „Worum es geht“: „Prüfe, was du weißt“ fragt sie einmal ab, und ihre Kenntnis sagt, ob das Thema eine „Lücke“ ist (Bedingung mit rel \"core\")",
+      "group": "Fragen mit demselben Gruppennamen prüfen dasselbe, nur anders gefragt: sie teilen eine Kenntnis (die letzte Antwort auf irgendeine entscheidet), zählen als EINE Karte in Wiederholungen, fälligen Zahlen und bei der Eroberung eines Turms, und der Lernende bekommt die am wenigsten gekonnte Fassung. Leer: keine Gruppe.",
       "about": "Einträge, die diese Frage prüft: ihr Ergebnis zählt zu deren Kenntnis, und die Frage selbst wartet, bis du beherrschst, was vor ihnen zu wissen ist",
       "needs": "Einträge oder Fragen, die beherrscht sein müssen, bevor diese Frage kommt (z. B. „Was ist ein Atom?“ vor „Was ist ein Orbital?“)",
       "form": "Wie gefragt und geantwortet wird — davon hängt ab, welche Felder unten ausgefüllt werden: {list}",
