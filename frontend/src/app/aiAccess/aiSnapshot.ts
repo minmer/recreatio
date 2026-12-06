@@ -230,6 +230,8 @@ export interface SnapshotDoc {
   readonly textsOmitted?: true;
   /** 2026-11-15 — nur ein Skryptorium: seine Werke (Struktur, Regeln, Wissen, Register, Prüfung — `get_work_briefing`). */
   readonly works?: readonly WorkBrief[];
+  /** 2026-12-06 — die Werke liessen sich nicht rechnen: warum (sonst fehlten sie stumm, und die KI sah kein Werk). */
+  readonly worksFailed?: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -610,7 +612,8 @@ export function snapshotDoc(parts: readonly ScopePart[], libraryId: string, made
   const look = scopeLookup(parts, bases);
   const lib = bases.get(libraryId);
   const entries = part.kind === 'knowledge' && lib !== undefined ? baseEntries(part, lib, look) : sourceEntries(part, look);
-  const works = part.kind === 'writing' ? worksOf(part, look, basesOf(parts, true)) : [];
+  const worked = part.kind === 'writing' ? worksOf(part, look, basesOf(parts, true)) : { works: [] as WorkBrief[] };
+  const works = worked.works;
   return {
     v: SNAPSHOT_VERSION,
     library: libraryId,
@@ -624,7 +627,8 @@ export function snapshotDoc(parts: readonly ScopePart[], libraryId: string, made
     /* 2026-11-22 (0145) — mit Verzeichnis (Format 2: die Blöcke in Stücken), sonst die Texte darin wie in Format 1. */
     ...(textIndex !== undefined ? (textIndex.length === 0 ? {} : { texts: textIndex })
       : part.texts === undefined || part.texts.length === 0 ? {} : withTexts ? { texts: snapshotTexts(part.texts, look) } : { textsOmitted: true as const }),
-    ...(works.length === 0 ? {} : { works })
+    ...(works.length === 0 ? {} : { works }),
+    ...(worked.failed === undefined ? {} : { worksFailed: worked.failed })
   };
 }
 
@@ -633,11 +637,11 @@ export function snapshotDoc(parts: readonly ScopePart[], libraryId: string, made
  * Bazy wiedzy, die das Projekt nennt UND die in diesem Link liegen; eine Baza ausserhalb gibt nichts, nicht einmal
  * einen Namen. Knoten, Regeln und Vorlagen sind die dieses Skryptorium; Texte und Zitate über den ganzen Link.
  */
-function worksOf(part: ScopePart, look: Lookup, bases: ReadonlyMap<string, CogitaLibrary>): WorkBrief[] {
+function worksOf(part: ScopePart, look: Lookup, bases: ReadonlyMap<string, CogitaLibrary>): { works: WorkBrief[]; failed?: string } {
   const own = part.store.all();
   const workLook = { all: () => own, get: (id: string) => look.get(id), byKey: (key: string) => look.byKey(key) };
   try {
-    return workBriefs(own.filter((e) => e.kind === 'project'), workLook, (wanted, extra) => {
+    return { works: workBriefs(own.filter((e) => e.kind === 'project'), workLook, (wanted, extra) => {
       const merged = new Map<string, WorkEntity>();
       for (const id of wanted) {
         const lib = bases.get(id);
@@ -647,10 +651,10 @@ function worksOf(part: ScopePart, look: Lookup, bases: ReadonlyMap<string, Cogit
         for (const e of knowledgeFrom(lib, [id], inLink).all()) if (!merged.has(e.id)) merged.set(e.id, e);
       }
       return knowledgeOf([...merged.values()]);
-    });
-  } catch {
-    /* Ein Werk, das sich nicht rechnen lässt, nimmt der Abschrift nicht die Texte. */
-    return [];
+    }) };
+  } catch (e) {
+    /* Ein Werk, das sich nicht rechnen lässt, nimmt der Abschrift nicht die Texte — aber der Grund steht darin (MCP sagt ihn). */
+    return { works: [], failed: e instanceof Error ? e.message : String(e) };
   }
 }
 

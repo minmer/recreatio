@@ -67,7 +67,38 @@ export interface OpenLibrary extends LibraryRow {
 const nameAad = (libraryId: string) => aad('library', 'library', libraryId, Field.LibraryName, 1);
 const entryAad = (entryId: string) => aad('library', 'entry', entryId, Field.LibraryEntry, 1);
 
-export const loadLibraries = (): Promise<{ libraries: readonly LibraryRow[] }> => call('/workspace/libraries');
+/**
+ * 2026-12-06 — EIN GELÖSCHTER BEHÄLTER IST FORT, AUCH IM TAB: wer ihn noch offen hatte (`libraryStore.ts` hängt sich hier an),
+ * vergisst ihn — seine Einträge, Schlüssel und Kennungen gehen nicht mehr in Suche, Verweise und Importe ein. Nach dem Löschen
+ * hier, nach jedem Auflisten für alles, was die Liste nicht mehr nennt (in einem anderen Tab oder Gerät gelöscht).
+ */
+const goneListeners: ((libraryId: string) => void)[] = [];
+export function onLibraryGone(listener: (libraryId: string) => void): void { goneListeners.push(listener); }
+function libraryGone(libraryId: string): void {
+  openedNames.delete(libraryId);
+  openedKinds.delete(libraryId);
+  for (const listener of goneListeners) listener(libraryId);
+}
+/**
+ * Was die Liste des Kontos in einem Bereich, den sie nennt, nicht mehr nennt, ist fort (vorsichtig: ein Behälter eines
+ * Bereichs, den die Liste gar nicht nennt — eine Seite, ein Platz —, bleibt unberührt).
+ */
+export function librariesListed(listed: readonly { readonly libraryId: string; readonly areaId: string }[], known: readonly { readonly libraryId: string; readonly areaId: string }[]): string[] {
+  const ids = new Set(listed.map((r) => r.libraryId));
+  const areas = new Set(listed.map((r) => r.areaId));
+  const gone = known.filter((k) => areas.has(k.areaId) && !ids.has(k.libraryId)).map((k) => k.libraryId);
+  for (const id of gone) libraryGone(id);
+  return gone;
+}
+/** Wer Behälter offen hält, nennt sie hier (`libraryStore.ts`) — für `librariesListed`. */
+let knownLibraries: () => readonly { readonly libraryId: string; readonly areaId: string }[] = () => [];
+export function knownLibrariesFrom(fn: () => readonly { readonly libraryId: string; readonly areaId: string }[]): void { knownLibraries = fn; }
+
+export const loadLibraries = async (): Promise<{ libraries: readonly LibraryRow[] }> => {
+  const list = await call<{ libraries: readonly LibraryRow[] }>('/workspace/libraries');
+  librariesListed(list.libraries, knownLibraries());
+  return list;
+};
 
 /** 0109 — die Namen, die dieser Tab schon geöffnet hat (für die Suche, Ctrl K); nur im Speicher. */
 const openedNames = new Map<string, string>();
@@ -138,8 +169,11 @@ export async function renameLibrary(ring: Ring, library: Pick<LibraryRow, 'libra
   });
 }
 
-export const deleteLibrary = (libraryId: string): Promise<{ deleted: boolean }> =>
-  call(`/workspace/library/${encodeURIComponent(libraryId)}`, { method: 'DELETE' });
+export const deleteLibrary = async (libraryId: string): Promise<{ deleted: boolean }> => {
+  const done = await call<{ deleted: boolean }>(`/workspace/library/${encodeURIComponent(libraryId)}`, { method: 'DELETE' });
+  libraryGone(libraryId);
+  return done;
+};
 
 /* -- Einträge ------------------------------------------------------------------------------- */
 

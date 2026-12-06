@@ -332,6 +332,25 @@ prepares JSON in the `scriptorium` and `knowledge-base` formats, the owner revie
 self-check. No write tools: the content is sealed in the browser, and the reviewed import is the one path that keeps
 it so.
 
+**When the AI sees what** (2026-12-06, `aiAccess/aiAccess.ts`, `snapshotFormat.ts`): a collection's snapshot is built
+right after the collection is created (`ensureAiSnapshot`, retried up to four times — the first try can come before the
+new collection is synced), **right after every import** (Scriptorium, Library, Cogita: `store.refreshAiNow`; the
+import report says it), 45 s after other writes, and when a writer first opens the collection in a tab (`aiCatchUp`)
+if its snapshot is missing, stale or from an **older snapshot format**. The format travels in the stored stand
+(`<mark>:f<SNAPSHOT_FORMAT>`); the service compares only the stand (`AiAccess.MarkBase`), the browser also the format.
+Raise `SNAPSHOT_FORMAT` whenever the shape of a snapshot changes — `app-ai-snapshot-check.mjs` measures the shape and
+fails until the format is raised (`--update-shape` records it). The work view shows the state on top ("AI sees the
+state of 17:31", "changed since", "in an older form — being rebuilt", "not yet built", a failure with its reason) with
+"Refresh for the AI now" (`AiSnapshotState.tsx`). Works that cannot be computed no longer vanish silently: the snapshot
+carries `worksFailed` and `get_work_briefing` names the reason. "entries: 0, ready: false" over MCP meant: no snapshot
+at all — the count comes from the uploaded snapshot, not from the database.
+
+**Imports change only their own collection** (2026-12-06, `libraryJson.ts` `ImportBase.own/ownByKey`): an id or key that
+belongs to another collection (a neighbour Scriptorium, a library) is never an "existing" entry to update — the entry is
+new here, references by key still find it. A deleted collection leaves the tab at once (`deleteLibrary` →
+`forgetLibrary`, also its device copy) and whenever the account's list no longer names it in an area it lists
+(deleted elsewhere); a deleted entry's key is free (another entry with that key takes it over).
+
 ## In the app
 
 A project opens as its work (`WorkView.tsx`, address `#/workspace/scriptorium/<lib>/<project>/<tab>/<node>`; since 2026-12-06 on **Przegląd**, see "The guided way"), with

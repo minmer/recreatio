@@ -228,7 +228,7 @@ function liftTexts(doc: unknown, base: ImportBase): unknown {
   for (const raw of list) {
     if (!isObject(raw) || raw.kind !== 'node' || !isObject(raw.data) || !isObject(raw.data.text)) { out.push(raw); continue; }
     const key = typeof raw.key === 'string' ? raw.key.trim().replace(/^@/, '') : '';
-    const known = (typeof raw.id === 'string' ? base.get(raw.id) : undefined) ?? (key === '' ? undefined : base.byKey(key));
+    const known = (typeof raw.id === 'string' ? (base.own ?? base.get).call(base, raw.id) : undefined) ?? (key === '' ? undefined : (base.ownByKey ?? base.byKey).call(base, key));
     const linked = known === undefined ? undefined : ids(known.data, 'text')[0];
     const textKey = key === '' ? undefined : `${key}-text`;
     const given = raw.data.text as Record<string, unknown>;
@@ -362,7 +362,10 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
   /* 2026-11-15 — ein Verweis eines Werks auf Nauka („@anna" an einem Knoten) geht durch die Linse, wenn das Skryptorium ihn nicht kennt. */
   const wide: ImportBase = ctx.entryRef === undefined ? base : {
     get: (id) => base.get(id),
-    byKey: (key) => base.byKey(key) ?? ctx.entryRef!(key)
+    byKey: (key) => base.byKey(key) ?? ctx.entryRef!(key),
+    /* 2026-12-06 — geändert wird nur, was in DIESEM Skryptorium liegt (`ImportBase.own`). */
+    ...(base.own === undefined ? {} : { own: (id: string) => base.own!(id) }),
+    ...(base.ownByKey === undefined ? {} : { ownByKey: (key: string) => base.ownByKey!(key) })
   };
   /* 2026-12-06 — {"kind": "node", "key": …, "remove": true}: löschen (nur Knoten, Regeln, Vorlagen; ein Knoten nur ohne Kinder, die bleiben). */
   const rootDoc = isObject(doc) ? doc : {};
@@ -372,7 +375,7 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
   const kept = rawList.filter((raw) => {
     if (!isObject(raw) || raw.remove !== true) return true;
     const token = typeof raw.id === 'string' && raw.id.trim() !== '' ? raw.id.trim() : typeof raw.key === 'string' ? raw.key.trim().replace(/^@/, '') : '';
-    const hit = token === '' ? undefined : base.get(token) ?? base.byKey(token);
+    const hit = token === '' ? undefined : (base.own ?? base.get).call(base, token) ?? (base.ownByKey ?? base.byKey).call(base, token);
     if (hit === undefined) { removeWarnings.push(t('scriptorium.json.warn.removeUnknown', { token })); return false; }
     if (!REMOVABLE.has(hit.kind)) { removeWarnings.push(t('scriptorium.json.warn.removeKind', { token })); return false; }
     /* 2026-12-06 — Angenommenes löscht kein Import (erst „Do usunięcia" oder „Do poprawy" in der App). */

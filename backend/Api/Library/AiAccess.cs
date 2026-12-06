@@ -147,6 +147,23 @@ public static partial class AiAccess
     /// <summary>Der Stand eines Behälters (<see cref="MarkSql"/>), so wie der Browser ihn zurückgibt.</summary>
     public static bool IsMark(string? mark) => mark is not null && MarkPattern.IsMatch(mark);
 
+    private static readonly Regex FormatSuffix = new(":f[0-9]+$", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// 2026-12-06 — der gespeicherte Stand ohne die Fassung des Inhalts (der Browser lädt <c>&lt;stand&gt;:f&lt;fassung&gt;</c> hoch,
+    /// <c>aiAccess/snapshotFormat.ts</c>): verglichen wird mit dem heutigen Stand nur der Teil davor. Ob die Fassung alt ist,
+    /// entscheidet der Browser, der sie dann neu baut.
+    /// </summary>
+    public static string MarkBase(string mark) => FormatSuffix.Replace(mark, "");
+
+    /// <summary>Die Fassung des Inhalts im gespeicherten Stand — 0: ohne (älter als diese Regel).</summary>
+    public static int MarkFormat(string? mark)
+    {
+        if (mark is null) return 0;
+        var m = FormatSuffix.Match(mark);
+        return m.Success && int.TryParse(m.Value.AsSpan(2), out var n) ? n : 0;
+    }
+
     /// <summary>Die Behälter einer Anfrage: Kennungen, jede einmal, 1 bis 20.</summary>
     public static List<Guid>? LibrariesOf(string[]? ids)
     {
@@ -340,7 +357,7 @@ public static partial class AiAccess
                     madeAt = p.MadeAt,
                     entries = p.Entries,
                     bytes = p.Bytes,
-                    fresh = p.Made is not null && p.Made == p.Mark
+                    fresh = p.Made is not null && MarkBase(p.Made) == p.Mark
                 })
             }),
             writes = allowed.Value.Writes,

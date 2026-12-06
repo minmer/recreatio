@@ -567,7 +567,11 @@ function LibraryJson({ store, library, only, filter, label }: {
             const draft = planned.drafts.find((d) => d.id === miss.id);
             warnings.push(t('library.json.saveFailed', { kind: kindOf(draft?.kind ?? '')?.label ?? draft?.kind ?? '', title: String(draft?.data.title ?? draft?.data.name ?? draft?.key ?? ''), error: miss.error }));
           }
-          return { lines: [t('library.json.saved', { n: done, total: planned.drafts.length }), ...planned.lines], warnings };
+          /* 2026-12-06 — die Abschrift für AI gleich neu, nicht erst nach der Ruhe. */
+          const ai = await store.refreshAiNow().catch(() => null);
+          const aiLine = ai !== null && ai.refreshed > 0 ? [t('scriptorium.view.json.aiRefreshed')] : [];
+          if (ai !== null && ai.failed > 0) warnings.push(t('scriptorium.view.json.aiFailed', { reason: ai.reason ?? '' }));
+          return { lines: [t('library.json.saved', { n: done, total: planned.drafts.length }), ...planned.lines, ...aiLine], warnings };
         }}
       />
     </>

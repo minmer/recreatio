@@ -15,6 +15,7 @@
  * Ustawienia (Ebenen, Dimensionen, Wege, Rollen, Wissen) · Dane (die alten Felder und die Gliederung).
  */
 
+import { AiSnapshotState } from '../../aiAccess/AiSnapshotState';
 import { useMemo, type ReactNode } from 'react';
 
 import { useT } from '../../core/i18n';
@@ -117,6 +118,8 @@ export function WorkView({ me, store, library, project, lens, readOnly, setProje
 
   return (
     <div className="work-view">
+      {/* 2026-12-06 — welchen Stand die KI über den Link liest, und „Jetzt für die KI auffrischen". */}
+      <AiSnapshotState store={store} writes={!readOnly} />
       <nav className="wk-tabs lib-tabs work-tabs" aria-label={t('workUi.tabs.label')}>
         {MAIN_TABS.filter(shown).map(tabLink)}
         <span className="work-tabs-tools" role="group" aria-label={t('workOverview.tabs.tools')}>

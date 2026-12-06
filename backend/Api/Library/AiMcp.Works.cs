@@ -93,7 +93,14 @@ public sealed partial class AiMcpTools
     public static WorkAt FindWork(IEnumerable<AiAccess.Snapshot> parts, string? project)
     {
         var all = WorksIn(parts);
-        if (all.Count == 0) throw new McpException("not_found: among the shared collections there is no work (a Scriptorium project with structure nodes) — or its Scriptorium's snapshot was built before works existed; it is rebuilt when someone who writes there opens Recreatio.");
+        if (all.Count == 0)
+        {
+            /* 2026-12-06 — ein Skryptorium, dessen Werke sich nicht rechnen liessen, sagt warum; eines ohne Abschrift sagt, dass sie fehlt. */
+            var failed = parts.Where(p => p.WorksFailed is not null).Select(p => $"„{p.Name}”: {p.WorksFailed}").ToList();
+            throw new McpException(failed.Count > 0
+                ? $"not_found: the works of {string.Join("; ", failed)} could not be computed in the browser that built the snapshot — ask the owner to open the work in Recreatio (it shows the AI state and „Refresh for the AI now”)."
+                : "not_found: among the shared collections there is no work (a Scriptorium project with structure nodes). If list_collections shows the Scriptorium with Ready = false, its snapshot is not built yet: it is built right after an import and when the owner opens it in Recreatio (the work view has „Refresh for the AI now”).");
+        }
         if (string.IsNullOrWhiteSpace(project))
         {
             if (all.Count == 1) return all[0];

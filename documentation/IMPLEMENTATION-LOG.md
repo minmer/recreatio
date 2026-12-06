@@ -3846,3 +3846,13 @@ fields showed bare numbers; nothing showed how topics connect; the panels under 
   `example-work-<key>`, the knowledge section in `scriptorium`); guide-work (`dzielo-AI.md` §1 step 0, §4a, §4b, §5a).
 - Checks: `app-work-import-check.mjs` (39), Api.Tests WorkMcpChecks (progress, sources, briefing, check_import section).
 - Open: the API must be deployed for the new MCP tools.
+
+## C50 — AI snapshots built reliably, versioned; imports never touch another collection (2026-12-06)
+
+- Snapshots: `aiAccess/snapshotFormat.ts` (SNAPSHOT_FORMAT in the stored stand, `snapshotState`), `aiAccess.ts`
+  (`ensureAiSnapshot` with retries after creation, `aiCatchUp` on first open, build status + event, own freshness),
+  refresh right after Scriptorium and Library imports, `AiSnapshotState.tsx` in the work view, `worksFailed` in the
+  snapshot; C# `AiAccess.MarkBase/MarkFormat` (fresh / SnapshotCurrent compare the stand only), MCP texts.
+- Imports: `ImportBase.own/ownByKey` — only entries of the target collection are "existing"; `forgetLibrary` on delete
+  and when the account list no longer names a collection of a listed area; a deleted entry's key passes to another.
+- Checks: `app-ai-snapshot-check.mjs` (new, with `scripts/ai-snapshot-shape.json`), Api.Tests WorkMcpChecks (marks).

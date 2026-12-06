@@ -54,5 +54,13 @@ async function saveScriptorium(store: LibraryStore, planned: ScriptoriumImportPl
   }
   const lines = [t('scriptorium.view.json.saved', { n: result.done, total: planned.drafts.length }), ...planned.lines];
   if (result.removed.length > 0) lines.push(t('scriptorium.view.json.removed', { count: result.removed.length }));
+  /*
+    2026-12-06 — DIE ABSCHRIFT FÜR AI GLEICH NEU (wie nach einem Import in Cogita): sonst wartete sie auf die Ruhe nach dem
+    Schreiben — und in einem eben angelegten Skryptorium entstand sie nie (MCP: entries 0, ready false).
+  */
+  stage(t('scriptorium.view.json.aiRefreshing'));
+  const ai = await store.refreshAiNow().catch(() => null);
+  if (ai !== null && ai.refreshed > 0) lines.push(t('scriptorium.view.json.aiRefreshed'));
+  else if (ai !== null && ai.failed > 0) warnings.push(t('scriptorium.view.json.aiFailed', { reason: ai.reason ?? '' }));
   return { lines, warnings };
 }

@@ -19,7 +19,7 @@ import { newId } from '../core/ids';
 import { t } from '../core/i18n';
 import type { Ring } from '../core/keys';
 import {
-  forgetLibraryNames, loadEntries, loadLibraries, moveEntry, openedLibraryKind, openEntry, openLibraries, putEntries, putEntry, removeEntries, removeEntry, sealEntry, withdrawEntries,
+  forgetLibraryNames, loadEntries, loadLibraries, moveEntry, knownLibrariesFrom, onLibraryGone, openedLibraryKind, openEntry, openLibraries, putEntries, putEntry, removeEntries, removeEntry, sealEntry, withdrawEntries,
   type EntryDoc, type EntrySource, type LibraryRow, type PublishedAs, type PutEntryRow, type SealedEntry
 } from './library';
 import { originOf } from './libraryCite';
@@ -183,6 +183,9 @@ export class LibraryStore implements Lookup {
     const wanted = (kind: string | undefined) => kind === 'books' || kind === 'liturgy' || (mine === 'writing' && kind === 'writing');
     return [...stores.values()].filter((s) => s !== this && s.loaded && wanted(openedLibraryKind(s.libraryId)));
   }
+
+  /** 2026-12-06 — ein Nachbar wurde gelöscht: neu zeichnen (Verweise auf ihn sind jetzt offen). */
+  peerGone(): void { this.peerChanged(); }
 
   /** Ein Nachbar hat sich geändert: neu zeichnen, die Verzeichnisse neu bauen — nicht weitersagen. */
   private peerChanged(): void {
@@ -429,6 +432,11 @@ export class LibraryStore implements Lookup {
     const before = this.entries.get(id);
     if (before !== undefined) this.unindex(before);
     this.entries.delete(id);
+    /* 2026-12-06 — der Schlüssel eines gelöschten Eintrags ist frei; trug ihn noch ein anderer, gilt jetzt dieser. */
+    if (before?.key !== undefined && !this.keys.has(before.key.toLowerCase())) {
+      const other = [...this.entries.values()].find((e) => e.key !== undefined && e.key.toLowerCase() === before.key!.toLowerCase());
+      if (other !== undefined) this.keys.set(before.key.toLowerCase(), other.id);
+    }
     this.heavyRows.delete(id);
     this.heavyOpen.delete(id);
   }
@@ -550,6 +558,11 @@ export class LibraryStore implements Lookup {
         if (first || entries.length > 0) {
           this.changed();
           this.keepCopy();
+        }
+        /* 2026-12-06 — beim ersten Öffnen: fehlt die Abschrift für AI, ist sie alt oder aus älterer Fassung, entsteht sie (`aiCatchUp`). */
+        if (first && this.ring !== null && this.peerSource === null) {
+          const ring = this.ring;
+          void import('../aiAccess/aiAccess').then((m) => m.aiCatchUp(ring, this.areaId, this.libraryId)).catch(() => undefined);
         }
       } finally {
         this.syncing = null;
@@ -1010,6 +1023,20 @@ export function readOnlyStore(
   store.useKeys(keys);
   return store;
 }
+
+/**
+ * 2026-12-06 — EIN GELÖSCHTER BEHÄLTER (`library.ts` → `onLibraryGone`): sein Speicher verlässt den Tab und seine Abschrift das
+ * Gerät; die Nachbarn zeichnen neu. Vorher fand ein Import in einem neuen Skryptorium die Schlüssel des gelöschten
+ * (`@wl-czesc-2` …) als „bestehende Einträge einer anderen Bibliothek" und brach ab.
+ */
+export function forgetLibrary(libraryId: string): void {
+  const store = stores.get(libraryId);
+  stores.delete(libraryId);
+  void idbDelete('library', cacheKey(libraryId)).catch(() => undefined);
+  if (store !== undefined) for (const other of stores.values()) other.peerGone();
+}
+onLibraryGone(forgetLibrary);
+knownLibrariesFrom(() => [...stores.values()].map((s) => ({ libraryId: s.libraryId, areaId: s.areaId })));
 
 export function storeOf(ring: Ring, library: Pick<LibraryRow, 'libraryId' | 'areaId'>): LibraryStore {
   let store = stores.get(library.libraryId);

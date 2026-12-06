@@ -103,3 +103,8 @@
 @media (prefers-reduced-motion: reduce) {
   .ov-toggle { transition: none; }
 }
+
+/* 2026-12-06 — was die KI sieht (aiAccess/AiSnapshotState.tsx) */
+.ai-state { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; margin: 0 0 0.5rem; color: var(--wk-muted); font-size: var(--wk-text-sm); }
+.ai-state.is-missing, .ai-state.is-failed { color: var(--wk-danger, var(--wk-text)); }
+.ai-state.is-changed, .ai-state.is-oldFormat, .ai-state.is-building { color: var(--wk-text); }

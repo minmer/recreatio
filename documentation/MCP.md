@@ -35,7 +35,7 @@ All tools are read-only (`readOnlyHint: true`, `destructiveHint: false`, `idempo
 
 | tool | input | returns |
 |---|---|---|
-| `list_collections` | — | every authorized collection: id, part (`books`/`writing`/`knowledge`), name, area, entry count, kinds with counts, number of full texts, when its snapshot was made, `ready` |
+| `list_collections` | — | every authorized collection: id, part (`books`/`writing`/`knowledge`), name, area, entry count, kinds with counts, number of full texts, when its snapshot was made, `ready`. `ready: false` / `entries: 0` = no snapshot yet (the count comes from the snapshot) — see "Snapshot state" |
 | `get_access_overview` | — | (0138) the authorized areas as a tree: each area (checked on its own) with its nearest **authorized** parent, children, link expiry, whole-area flag, permissions (always `read`), collections with snapshot state, and links between knowledge bases (handle, `linksToBase`, shared here or not); `access` = `connection` (managed, with `manageUrl`), `token` (old fixed list) or `link` (path form). Areas outside the authorization never appear, not even their names; no learner data (`AiMcpOverview.cs`) |
 | `get_schema` | `collection?` (id or name) | the kinds of each collection with their fields: key, label, type, `says`, `to` (reference targets), `multi`, options, locator |
 | `search_entries` | `query?`, `collection?`, `kind?`, `limit` 1–50, `offset` | `total`, `nextOffset`, results with id, title, kind, text type, key, collection, area, snippet, url |
@@ -137,7 +137,8 @@ All tools are read-only (`readOnlyHint: true`, `destructiveHint: false`, `idempo
   `setup.worldChecks` = `{v, langs, ms, size, view, texts: {pl, en, de: [sentences]}, refs: [[id, name, label]], findings:
   [{code, weight, message, fix, entity, tower, path, step}], dropped?}` (message/fix index `texts`, entity/tower/path
   index `refs`; a failure stores only `error`). The service reads it (`WorldChecksOfSnapshot`, ~30–50 ms); snapshots from
-  before 2026-12-06 count as stale in the browser and are rebuilt. The snapshot's knowledge bases take as sources only
+  before 2026-12-06 count as stale in the browser and are rebuilt (since 2026-12-06 evening by the general snapshot format:
+  `snapshotFormat.ts` — see "Snapshot state" below). The snapshot's knowledge bases take as sources only
   what their settings name (as `sources.ts`), not every other collection of the link — before, a link over a whole area
   gave each base the entries, kinds and tags of all others. Checks: `app-world-checks-scale-check` (the large world, the
   snapshot's findings = `worldChecks`, foreign tags), `Api.Tests/WorldChecksChecks.cs` (served from the snapshot, the
@@ -259,3 +260,18 @@ forgets the token on ChatGPT's side.
   DCR, PKCE, consent, token, all tools, `J 21`, grounds/objections, paging, Polish, errors, revocation, the path
   form, and the three text tools) and `mcp-consent-browser.mjs` (the consent page in a headless browser);
   `scratchpad/ai/follow-texts-api.mjs` (a link following its area, full texts over MCP, privacy of another area's text).
+
+## Snapshot state (2026-12-06)
+
+- **Built without the owner doing anything:** right after a collection is created (`ensureAiSnapshot`, up to four tries),
+  right after every import (Scriptorium, Library, Cogita — `store.refreshAiNow`), 45 s after other writes, and when a
+  writer first opens the collection in a tab (`aiCatchUp`) if it is missing, stale or of an older format.
+- **Versioned format:** the stored stand is `<mark>:f<SNAPSHOT_FORMAT>` (`aiAccess/snapshotFormat.ts`). The service
+  compares only the stand (`AiAccess.MarkBase`) for `fresh` / `SnapshotCurrent`; the browser treats a missing or
+  older format as stale and rebuilds. `app-ai-snapshot-check.mjs` measures the shape of the snapshots and fails until
+  `SNAPSHOT_FORMAT` is raised when it changes. (A stand without format — every snapshot before this — is rebuilt once.)
+- **Visible:** the work view shows "AI sees the state of 17:31" / "changed since" / "older form — being rebuilt" /
+  "not yet built" / a failure, with "Refresh for the AI now" (`AiSnapshotState.tsx`). A Scriptorium whose works could
+  not be computed carries `worksFailed`; `get_work_briefing` and the other work tools name the reason.
+- Needs the API deploy for `MarkBase` (until then the service reports `fresh` / `SnapshotCurrent` = false for new
+  snapshots; the browser decides on its own and does not rebuild in a loop).

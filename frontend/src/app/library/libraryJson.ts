@@ -147,6 +147,13 @@ export interface LibraryImportPlan {
 export interface ImportBase {
   get(id: string): LibEntry | undefined;
   byKey(key: string): LibEntry | undefined;
+  /**
+   * 2026-12-06 — NUR IN DIESEM BEHÄLTER (ein Speicher hat es: `own`, `ownByKey`). Ein Import ÄNDERT nur Einträge, die hier
+   * liegen; Kennung und Schlüssel eines anderen Behälters (eines Nachbarn, auch eines eben gelöschten) sind nur Ziele von
+   * Verweisen — ein gleichnamiger Eintrag hier ist neu. Ohne sie (Prüfungen, Vorschau ohne Speicher) wie bisher.
+   */
+  own?(id: string): LibEntry | undefined;
+  ownByKey?(key: string): LibEntry | undefined;
 }
 
 /** Eine Kennung für einen Punkt einer Liste — „p" und fünf Zeichen, eindeutig in der Liste. */
@@ -200,10 +207,12 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
     const givenId = typeof raw.id === 'string' ? raw.id.trim() : '';
     const givenKey = typeof raw.key === 'string' && raw.key.trim() !== '' ? raw.key.trim().replace(/^@/, '') : undefined;
 
-    let existing = isUuid(givenId) ? base.get(givenId) : undefined;
+    const ownGet = (id: string) => (base.own !== undefined ? base.own(id) : base.get(id));
+    const ownKey = (key: string) => (base.ownByKey !== undefined ? base.ownByKey(key) : base.byKey(key));
+    let existing = isUuid(givenId) ? ownGet(givenId) : undefined;
     if (existing !== undefined && existing.kind !== kind) { warnings.push(t('libraryData.import.idOtherKind', { n: index + 1 })); existing = undefined; }
     if (existing === undefined && givenKey !== undefined) {
-      const byKey = base.byKey(givenKey);
+      const byKey = ownKey(givenKey);
       if (byKey !== undefined && byKey.kind === kind) existing = byKey;
     }
     let id = existing?.id ?? (isUuid(givenId) && base.get(givenId) === undefined ? givenId : newId());

@@ -9,6 +9,10 @@ internal static class WorkMcpChecks
 {
     public static void Run(Action<bool, string> check)
     {
+        /* 2026-12-06 — der Stand trägt die Fassung des Inhalts (`<stand>:f<n>`); verglichen wird nur der Stand. */
+        check(AiAccess.IsMark("12.345.2026-12-06T17:31:00.0000000+00:00.2026-12-06T17:00:00.0000000+00:00:f2"), "AI mark: a stand with its format is a valid mark");
+        check(AiAccess.MarkBase("3.77.x.y:f2") == "3.77.x.y" && AiAccess.MarkBase("3.77.x.y") == "3.77.x.y", "AI mark: the format suffix is stripped for the comparison (and an old mark stays as it is)");
+        check(AiAccess.MarkFormat("3.77.x.y:f12") == 12 && AiAccess.MarkFormat("3.77.x.y") == 0 && AiAccess.MarkFormat(null) == 0, "AI mark: the format of a stored stand (0 = older than formats)");
         using var doc = JsonDocument.Parse("""
             { "v": 1, "library": "01a16af6-5a94-718f-b8b5-abdb3ab69300", "name": "Skryptorium", "entries": [],
               "works": [ {

@@ -32,6 +32,7 @@ import { libraryKindOf, loadLibraries, openLibraries, type LibraryKind } from '.
 import { storeOf, type LibraryStore } from '../library/libraryStore';
 import type { Readers, ScopePart } from './aiSnapshot';
 import { readManifest, TEXT_KIND } from '../library/sourceText';
+import { markWithFormat, snapshotState } from './snapshotFormat';
 
 export interface AiPart {
   readonly libraryId: string;
@@ -102,15 +103,13 @@ export function aiLink(token: string): string {
 /* -- Der Weg zum Dienst ---------------------------------------------------------------------- */
 
 /**
- * 2026-12-06 — eine Abschrift einer Baza wiedzy, die vor diesem Tag entstand, trägt die Kontrolle der Welt noch nicht
- * (`setup.worldChecks`, MCP `get_world_checks`): sie gilt als alt und entsteht beim nächsten Auffrischen neu — einmal.
+ * 2026-12-06 — FRISCH HEISST: derselbe Stand UND dieselbe Fassung des Inhalts (`snapshotFormat.ts`). Der Browser rechnet es
+ * selbst (der Dienst kennt die Fassung nicht); eine Abschrift aus einer älteren Fassung entsteht so von selbst neu — ohne
+ * dass im Behälter etwas geschrieben werden muss. (Ersetzt die Regel „Bazy vor dem 6.12. sind alt".)
  */
-const KNOWLEDGE_CHECKS_SINCE = Date.parse('2026-12-06T00:00:00Z');
-const withoutChecks = (p: AiPart): boolean => p.kind === 'knowledge' && p.madeAt !== null && Date.parse(p.madeAt) < KNOWLEDGE_CHECKS_SINCE;
-
 export const loadAiAccess = async (areaId: string): Promise<AiAccessList> => {
   const list = await call<AiAccessList>(base(areaId));
-  return { ...list, accesses: list.accesses.map((a) => ({ ...a, parts: a.parts.map((p) => (p.fresh && withoutChecks(p) ? { ...p, fresh: false } : p)) })) };
+  return { ...list, accesses: list.accesses.map((a) => ({ ...a, parts: a.parts.map((p) => ({ ...p, fresh: snapshotState(p) === 'fresh' })) })) };
 };
 
 export const extendAiAccess = (areaId: string, id: string, days: number): Promise<{ expiresAt: string }> =>
@@ -454,7 +453,7 @@ export async function refreshAiAccess(
           packed = await gzip(JSON.stringify(doc));
         }
         const sealed = await seal(key, snapshotAad(part.libraryId), packed);
-        await uploadSnapshot(areaId, job.access.id, part.libraryId, part.mark, doc.entries.length, sealed);
+        await uploadSnapshot(areaId, job.access.id, part.libraryId, markWithFormat(part.mark), doc.entries.length, sealed);
         if (index !== undefined) await keepTextObjects(areaId, job.access.id, part.libraryId, keep).catch(() => undefined);
         refreshed += 1;
       } catch (e) {
@@ -477,7 +476,70 @@ export async function refreshAiAccess(
  */
 export function aiCollectionAdded(ring: Ring, areaId: string, libraryId: string): void {
   forgetAiWatch(areaId);
-  void refreshAiAccess(ring, areaId, { only: libraryId }).catch(() => undefined);
+  void ensureAiSnapshot(ring, areaId, libraryId).catch(() => undefined);
+}
+
+/* -- 2026-12-06: Die Abschrift entsteht sicher — und man sieht, wie es um sie steht ---------------- */
+
+/** Was dieser Tab über die Abschrift eines Behälters weiss (für „AI sieht den Stand von …"). */
+export interface AiBuild {
+  readonly state: 'building' | 'done' | 'failed';
+  readonly at: number;
+  readonly reason?: string;
+}
+const builds = new Map<string, AiBuild>();
+export const AI_BUILD_EVENT = 'recreatio:ai-build';
+export const aiBuildOf = (libraryId: string): AiBuild | undefined => builds.get(libraryId);
+function noteBuild(libraryId: string, build: AiBuild): void {
+  builds.set(libraryId, build);
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(AI_BUILD_EVENT, { detail: libraryId }));
+}
+
+/** Gibt es einen Link, der diesen Behälter abschreibt, und ist eine seiner Abschriften nicht frisch? */
+export function partsNeedingBuild(list: AiAccessList, libraryId: string): AiPart[] {
+  if (!list.writes) return [];
+  return list.accesses.filter((a) => a.ready && !a.expired && a.works && a.keySealed !== null)
+    .flatMap((a) => a.parts.filter((p) => p.libraryId === libraryId && snapshotState(p) !== 'fresh'));
+}
+
+/** Nach dem Anlegen eines Behälters: nachsehen, wieder versuchen (der erste Versuch kann vor dem Abgleich liegen). */
+const RETRY_MS = [0, 5_000, 20_000, 60_000] as const;
+
+/**
+ * DIE ABSCHRIFT EINES BEHÄLTERS BAUEN, BIS SIE DA IST — nach dem Anlegen (`aiCollectionAdded`) und beim ersten Öffnen
+ * (`aiCatchUp`): fehlt sie, ist sie alt oder aus einer älteren Fassung, entsteht sie; scheitert ein Versuch, folgt der
+ * nächste (bis zu vier). Ohne Link, der den Behälter abschreibt, geschieht nichts.
+ */
+export async function ensureAiSnapshot(ring: Ring, areaId: string, libraryId: string, delays: readonly number[] = RETRY_MS): Promise<Refreshed> {
+  let last: Refreshed = { refreshed: 0, failed: 0 };
+  for (const delay of delays) {
+    if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+    const list = await loadAiAccess(areaId).catch(() => null);
+    if (list === null) continue;
+    if (partsNeedingBuild(list, libraryId).length === 0) {
+      if (builds.get(libraryId)?.state === 'building') noteBuild(libraryId, { state: 'done', at: Date.now() });
+      return last;
+    }
+    noteBuild(libraryId, { state: 'building', at: Date.now() });
+    last = await refreshAiAccess(ring, areaId, { only: libraryId }).catch((e: unknown) => ({ refreshed: 0, failed: 1, reason: e instanceof Error ? e.message : undefined }));
+    noteBuild(libraryId, last.failed > 0 ? { state: 'failed', at: Date.now(), ...(last.reason === undefined ? {} : { reason: last.reason }) } : { state: 'done', at: Date.now() });
+    if (last.failed === 0) return last;
+  }
+  return last;
+}
+
+/** Je Behälter einmal je Tab: beim ersten Öffnen nachsehen, ob seine Abschrift fehlt oder alt ist. */
+const caughtUp = new Set<string>();
+const CATCH_UP_DELAY = 3_000;
+
+/**
+ * BEIM ÖFFNEN (`libraryStore.ts`, erster Abgleich): eine fehlende, alte oder aus älterer Fassung stammende Abschrift
+ * entsteht, ohne dass der Besitzer etwas schreiben muss. Je Behälter einmal je Tab, kurz nach dem Öffnen.
+ */
+export function aiCatchUp(ring: Ring, areaId: string, libraryId: string): void {
+  if (caughtUp.has(libraryId) || typeof window === 'undefined') return;
+  caughtUp.add(libraryId);
+  window.setTimeout(() => { void ensureAiSnapshot(ring, areaId, libraryId, [0]).catch(() => undefined); }, CATCH_UP_DELAY);
 }
 
 /* -- Nach dem Schreiben ------------------------------------------------------------------------- */
@@ -517,7 +579,9 @@ export function libraryWritten(ring: Ring, areaId: string, libraryId: string): v
         watched.set(areaId, seen);
       }
       if (!(await seen.copied).has(libraryId)) return;
-      await refreshAiAccess(ring, areaId, { only: libraryId }).catch(() => undefined);
+      noteBuild(libraryId, { state: 'building', at: Date.now() });
+      const done = await refreshAiAccess(ring, areaId, { only: libraryId }).catch((e: unknown) => ({ refreshed: 0, failed: 1, reason: e instanceof Error ? e.message : undefined }));
+      noteBuild(libraryId, done.failed > 0 ? { state: 'failed', at: Date.now(), ...(done.reason === undefined ? {} : { reason: done.reason }) } : { state: 'done', at: Date.now() });
     })();
   };
   timers.set(libraryId, { timer: window.setTimeout(run, QUIET_MS), run });
@@ -547,5 +611,8 @@ export async function libraryWrittenNow(ring: Ring, areaId: string, libraryId: s
   const pending = timers.get(libraryId);
   if (pending !== undefined) { window.clearTimeout(pending.timer); timers.delete(libraryId); }
   forgetAiWatch(areaId);
-  return refreshAiAccess(ring, areaId, { only: libraryId, all });
+  noteBuild(libraryId, { state: 'building', at: Date.now() });
+  const done = await refreshAiAccess(ring, areaId, { only: libraryId, all }).catch((e: unknown) => ({ refreshed: 0, failed: 1, reason: e instanceof Error ? e.message : undefined }));
+  noteBuild(libraryId, done.failed > 0 ? { state: 'failed', at: Date.now(), ...(done.reason === undefined ? {} : { reason: done.reason }) } : { state: 'done', at: Date.now() });
+  return done;
 }

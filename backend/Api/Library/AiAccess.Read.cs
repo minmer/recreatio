@@ -93,6 +93,8 @@ public static partial class AiAccess
         public JsonElement Setup { get; init; }
         /// <summary>2026-11-15 — nur ein Skryptorium: seine Werke, wie die App sie sieht (Baum, Regeln, Wissen, Register, Befunde je Weg).</summary>
         public JsonElement Works { get; init; }
+        /// <summary>2026-12-06 — die Werke liessen sich im Browser nicht rechnen: warum (<c>worksFailed</c>).</summary>
+        public string? WorksFailed { get; init; }
         public List<Item> Items { get; } = [];
         /// <summary>2026-10-24 — die vollständigen Texte der Werke, die in diesem Behälter liegen (AiAccess.Texts.cs).</summary>
         public List<TextDoc> Texts { get; } = [];
@@ -199,6 +201,7 @@ public static partial class AiAccess
             Setup = part == "knowledge" && root.TryGetProperty("setup", out var setup) && setup.ValueKind == JsonValueKind.Object ? setup : default,
             /* 2026-11-15 — nur ein Skryptorium: seine Werke (scriptorium/work/workBrief.ts) — get_work_briefing, get_work_context, get_work_checks. */
             Works = part == "writing" && root.TryGetProperty("works", out var works) && works.ValueKind == JsonValueKind.Array ? works : default,
+            WorksFailed = part == "writing" ? Str(root, "worksFailed") : null,
             Version = version
         };
 
@@ -1081,7 +1084,7 @@ public static partial class AiAccess
                     opened.Docs.Add(doc);
                     snap.AreaId = areaId;
                     snap.AreaName = areaName;
-                    snap.Current = !reader.IsDBNull(3) && reader.GetString(3) == reader.GetString(4);
+                    snap.Current = !reader.IsDBNull(3) && MarkBase(reader.GetString(3)) == reader.GetString(4);
                     snap.ChangedAt = reader.IsDBNull(5) ? null : reader.GetDateTimeOffset(5).ToString("O");
                     /* 2026-11-22 (0145) — Format 2: die Stücke der Texte erst, wenn ein Werkzeug sie braucht (mit einer Kopie von C, genullt am Ende). */
                     if (snap.Version >= 2)

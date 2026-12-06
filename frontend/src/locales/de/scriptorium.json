@@ -494,7 +494,10 @@
         "one": "Gelöscht: {count} Eintrag",
         "other": "Gelöscht: {count} Einträge"
       },
-      "logFailed": "Das Protokoll, was dieser Import geändert hat, konnte nicht gespeichert werden."
+      "logFailed": "Das Protokoll, was dieser Import geändert hat, konnte nicht gespeichert werden.",
+      "aiRefreshing": "Die Abschrift für die KI wird aufgefrischt …",
+      "aiRefreshed": "Abschrift für die KI (MCP) aufgefrischt — der Assistent sieht schon diesen Stand.",
+      "aiFailed": "Die Abschrift für die KI ließ sich nicht auffrischen: {reason} — in der Ansicht des Werks gibt es „Jetzt für die KI auffrischen“."
     },
     "settings": {
       "saveName": "Namen speichern",

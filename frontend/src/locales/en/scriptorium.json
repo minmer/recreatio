@@ -494,7 +494,10 @@
         "one": "Deleted: {count} entry",
         "other": "Deleted: {count} entries"
       },
-      "logFailed": "The record of what this import changed could not be saved."
+      "logFailed": "The record of what this import changed could not be saved.",
+      "aiRefreshing": "Refreshing the copy for the AI…",
+      "aiRefreshed": "Copy for the AI (MCP) refreshed — the assistant already sees this state.",
+      "aiFailed": "The copy for the AI could not be refreshed: {reason} — the work view has „Refresh for the AI now”."
     },
     "settings": {
       "saveName": "Save name",

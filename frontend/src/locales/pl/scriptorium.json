@@ -534,7 +534,10 @@
         "many": "Usunięto: {count} wpisów",
         "other": "Usunięto: {count} wpisu"
       },
-      "logFailed": "Nie udało się zapisać, co zmienił ten import."
+      "logFailed": "Nie udało się zapisać, co zmienił ten import.",
+      "aiRefreshing": "Odświeżanie kopii dla AI…",
+      "aiRefreshed": "Kopia dla AI (MCP) odświeżona — asystent widzi już ten stan.",
+      "aiFailed": "Nie udało się odświeżyć kopii dla AI: {reason} — w widoku dzieła jest „Odśwież teraz dla AI”."
     },
     "settings": {
       "saveName": "Zapisz nazwę",
