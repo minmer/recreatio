@@ -30,7 +30,11 @@
     "ownProgress": "Your progress",
     "asSeat": "You are learning as <b>{name}</b>.",
     "asSeatLoading": "Opening your link…",
-    "asMe": "Use my account instead"
+    "asMe": "Use my account instead",
+    "joined": "Done — you are in the class <b>{name}</b>.",
+    "waitTitle": "Your teacher has not chosen yet what you will learn",
+    "waitSays": "The map appears here by itself as soon as your teacher chooses — you can leave this page open.",
+    "leadEmpty": "The class sees nothing yet: students who join wait on an empty page until you choose their part of the world."
   },
   "join": {
     "title": "Join {name}",
@@ -119,7 +123,13 @@
       "other": "{count} students have joined"
     },
     "orOpen": "Or open the link on {host}:",
-    "copy": "Copy link"
+    "copy": "Copy link",
+    "who": "Who has joined",
+    "nobody": "Nobody yet — names appear here as soon as students join.",
+    "more": "+{count} more",
+    "worldEmpty": "Students who join see nothing yet: choose in “Class world” what the class learns. Until then they wait on the class page.",
+    "nextWorld": "Choose what the class learns",
+    "nextDone": "Done — to the class"
   },
   "home": {
     "loading": "Loading your learning…",

@@ -30,7 +30,11 @@
     "ownProgress": "Twoje postępy",
     "asSeat": "Uczysz się jako <b>{name}</b>.",
     "asSeatLoading": "Otwieram twój link…",
-    "asMe": "Użyj mojego konta"
+    "asMe": "Użyj mojego konta",
+    "joined": "Gotowe — jesteś w klasie <b>{name}</b>.",
+    "waitTitle": "Nauczyciel nie wybrał jeszcze, czego będziecie się uczyć",
+    "waitSays": "Mapa pojawi się tutaj sama, gdy tylko nauczyciel wybierze — możesz zostawić tę stronę otwartą.",
+    "leadEmpty": "Klasa nie widzi jeszcze niczego: uczniowie, którzy dołączą, czekają na pustej stronie, dopóki nie wybierzesz ich części świata."
   },
   "join": {
     "title": "Dołącz do: {name}",
@@ -123,7 +127,13 @@
       "other": "Dołączyło {count} uczniów"
     },
     "orOpen": "Albo otwórz link na {host}:",
-    "copy": "Kopiuj link"
+    "copy": "Kopiuj link",
+    "who": "Kto już dołączył",
+    "nobody": "Jeszcze nikt — imiona pojawią się tutaj, gdy uczniowie dołączą.",
+    "more": "i jeszcze {count}",
+    "worldEmpty": "Uczniowie, którzy dołączą, nie widzą jeszcze niczego: wybierz w „Świat klasy”, czego uczy się klasa. Do tego czasu czekają na stronie klasy.",
+    "nextWorld": "Wybierz, czego uczy się klasa",
+    "nextDone": "Gotowe — do klasy"
   },
   "home": {
     "loading": "Wczytuję Twoją naukę…",

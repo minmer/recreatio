@@ -14,7 +14,7 @@
  * (`pageLearner.tsx`); die Antworten gehen in die Klasse.
  */
 
-import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { rich, useT } from '../../core/i18n';
 import { forgetKeys, keysFor } from '../../core/ringOf';
@@ -37,9 +37,9 @@ import { Loading } from '../../ui/Loading';
 import { PasswordInput } from '../../ui/PasswordInput';
 import { usePageBase } from '../pageBase';
 import { loadSessions, type SessionRow } from '../live';
-import { classAim, classIdOf } from './classModel';
-import { classViewOf } from './subWorld';
-import { forgetClasses, myClasses } from './classes';
+import { classAim, classIdOf, classWorldEmpty, keyboardInset } from './classModel';
+import { classOnly, classViewOf } from './subWorld';
+import { forgetClasses, forgetJoined, joinedJust, markJoined, myClasses } from './classes';
 import { chooseShell } from './shellChoice';
 import './classes.css';
 import { FollowGate } from '../follow/FollowScreen';
@@ -194,13 +194,15 @@ async function joinAs(who: Who, link: HeldClassLink, noPerson: string): Promise<
   await redeemLink(ring, person, link.token, link.info);
   forgetKeys();
   forgetClasses();
+  const classArea = link.info.areas.find((a) => link.info.aim?.toLowerCase().includes(a.areaId.toLowerCase()))?.areaId ?? link.info.areas[0]?.areaId;
+  /* 2026-12-06 — die Seite der Klasse sagt es einmal: „Jesteś w klasie …". */
+  if (classArea !== undefined) markJoined(classArea);
   /*
     2026-11-24 — der eigene Name in der Klasse (lesbar für ihre Mitglieder, also für die Lehrerin): so steht man in „Uczniowie"
     mit Namen da, wie eine Person ohne Konto. Geht es nicht, bleibt man trotzdem in der Klasse.
   */
   await (async () => {
     const name = (await myRoleNames(who)).get(person.id);
-    const classArea = link.info.areas.find((a) => link.info.aim?.toLowerCase().includes(a.areaId.toLowerCase()))?.areaId ?? link.info.areas[0]?.areaId;
     if (name === undefined || name.trim() === '' || classArea === undefined) return;
     const fresh = await keysFor(who);
     if (fresh.ring === null) return;
@@ -210,26 +212,77 @@ async function joinAs(who: Who, link: HeldClassLink, noPerson: string): Promise<
 
 function JoinAsMe({ who, where, link, onJoined }: { who: Who; where: Where; link: HeldClassLink; onJoined: () => void }) {
   const t = useT();
+  useKeyboardInset();
+  const form = useRef<HTMLFormElement | null>(null);
   const [consent, setConsent] = useState(false);
+  const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const problem = missing(t, { consent });
   const go = (e: FormEvent) => {
     e.preventDefault();
-    if (!consent || busy) return;
+    setTried(true);
+    if (busy) return;
+    /* 2026-12-06 — der Knopf ist nie grau: ohne Zustimmung zeigt er auf sie (statt still nichts zu tun). */
+    if (problem !== null) { pointAt(form.current, problem.field); return; }
     setBusy(true);
     setFailed(null);
     void joinAs(who, link, t('cogitaClass.join.noPerson')).then(onJoined, (err: unknown) => setFailed(err instanceof WorkspaceError ? err.message : t('cogitaClass.join.failed'))).finally(() => setBusy(false));
   };
   return (
-    <form className="cl-form" onSubmit={go} data-class-join="me">
+    <form className="cl-form" onSubmit={go} noValidate ref={form} data-class-join="me">
       <p className="wk-lede">{t('cogitaClass.join.asMe', { login: who.loginId })}</p>
-      <Consent checked={consent} onChange={setConsent} name={link.info.areas.find((a) => a.areaId.toLowerCase() === where.areaId)?.name ?? ''} />
-      {failed !== null && <p className="wk-error">{failed}</p>}
-      <div className="wk-actions">
-        <button type="submit" className="wk-btn" disabled={!consent || busy}>{busy ? t('cogitaClass.join.joining') : t('cogitaClass.join.join')}</button>
-      </div>
+      <Consent checked={consent} onChange={setConsent} name={link.info.areas.find((a) => a.areaId.toLowerCase() === where.areaId)?.name ?? ''} missing={tried && !consent} />
+      <Act problem={tried ? problem?.text ?? null : null} failed={failed} busy={busy ? t('cogitaClass.join.joining') : null}>
+        <button type="submit" className="wk-btn" disabled={busy} data-class-submit="">{busy ? t('cogitaClass.join.joining') : t('cogitaClass.join.join')}</button>
+      </Act>
     </form>
   );
+}
+
+/*
+  2026-12-06 (Eigentümer: „beim Anmelden über den QR-Code ist der Knopf zum Annehmen manchmal verdeckt") — DIE ZEILE DES HANDELNS:
+  Hinweis, Fehler, Fortschritt und der Hauptknopf eines Schritts kleben unten im Fenster (`.cl-act`, sticky), solange das Formular
+  zu sehen ist — auch über der Tastatur des Telefons (`--cl-kb`, `useKeyboardInset`), quer und auf kleinen Bildschirmen. Die lange
+  Zustimmung bleibt im Fluss darüber; fehlt sie, führt der Knopf zu ihr (`pointAt`).
+*/
+function Act({ problem, failed, busy, children }: { problem: string | null; failed: string | null; busy: string | null; children: ReactNode }) {
+  return (
+    <div className="cl-act" data-class-act="">
+      {problem !== null && <p className="wk-blocker" role="status">{problem}</p>}
+      {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
+      {busy !== null && <p className="cl-busy" role="status"><span className="cl-spin" aria-hidden="true" />{busy}</p>}
+      <div className="wk-actions">{children}</div>
+    </div>
+  );
+}
+
+/** Die Höhe der Tastatur des Telefons als `--cl-kb` (px) — solange ein Schritt des Beitretens offen ist. */
+function useKeyboardInset(): void {
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (vv === null || vv === undefined) return undefined;
+    const root = document.documentElement;
+    const set = () => root.style.setProperty('--cl-kb', `${keyboardInset(window.innerHeight, vv.height, vv.offsetTop)}px`);
+    set();
+    vv.addEventListener('resize', set);
+    vv.addEventListener('scroll', set);
+    return () => { vv.removeEventListener('resize', set); vv.removeEventListener('scroll', set); root.style.removeProperty('--cl-kb'); };
+  }, []);
+}
+
+type FieldName = 'given' | 'surname' | 'login' | 'password' | 'consent';
+const FIELD_AT: Record<FieldName, string> = {
+  given: '[data-class-given]', surname: '[data-class-surname]', login: '[data-class-login]',
+  password: 'input[autocomplete$="password"]', consent: '[data-class-consent]'
+};
+
+/** Zum ersten, was fehlt: in die Mitte des Fensters und mit dem Fokus (ein Kästchen schliesst dabei die Tastatur). */
+function pointAt(form: HTMLFormElement | null, field: FieldName): void {
+  const el = form?.querySelector<HTMLElement>(FIELD_AT[field]);
+  if (el === null || el === undefined) return;
+  el.focus({ preventScroll: true });
+  el.scrollIntoView({ block: 'center' });
 }
 
 /* -- Drei Wege ohne Konto ----------------------------------------------------------------------------------------- */
@@ -238,6 +291,7 @@ type Way = 'new' | 'in' | 'guest';
 
 function JoinChoices({ where, link, className, hold, onWho }: { where: Where; link: HeldClassLink; className: string; hold: (yes: boolean) => void; onWho: (who: Who) => void }) {
   const t = useT();
+  useKeyboardInset();
   const [way, setWay] = useState<Way | null>(null);
   if (way === null) {
     return (
@@ -274,23 +328,23 @@ function WayCard({ icon, title, says, onPick, best = false, badge, way }: { icon
   );
 }
 
-function Consent({ checked, onChange, name }: { checked: boolean; onChange: (yes: boolean) => void; name: string }) {
+function Consent({ checked, onChange, name, missing: lacking = false }: { checked: boolean; onChange: (yes: boolean) => void; name: string; missing?: boolean }) {
   const t = useT();
   return (
-    <label className="wk-check cl-consent">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} data-class-consent="" />
+    <label className={lacking ? 'wk-check cl-consent is-missing' : 'wk-check cl-consent'}>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-invalid={lacking} data-class-consent="" />
       <span>{t('cogitaClass.join.consent', { name })}</span>
     </label>
   );
 }
 
-/** Was im Formular fehlt — ein Satz, oder `null`. */
-function missing(t: ReturnType<typeof useT>, f: { given?: string; surname?: string; login?: string; password?: string; consent: boolean; newAccount?: boolean }): string | null {
-  if (f.given !== undefined && f.given.trim() === '') return t('cogitaClass.join.needGiven');
-  if (f.surname !== undefined && f.surname.trim() === '') return t('cogitaClass.join.needSurname');
-  if (f.login !== undefined && f.login.trim().length < (f.newAccount === true ? 3 : 1)) return f.newAccount === true ? t('shell.signIn.loginShort') : t('shell.signIn.needLogin');
-  if (f.password !== undefined && f.password.length < (f.newAccount === true ? 8 : 1)) return f.newAccount === true ? t('shell.signIn.passwordShort') : t('shell.signIn.needPassword');
-  if (!f.consent) return t('cogitaClass.join.needConsent');
+/** Was im Formular fehlt — das Feld und ein Satz, oder `null`. */
+function missing(t: ReturnType<typeof useT>, f: { given?: string; surname?: string; login?: string; password?: string; consent: boolean; newAccount?: boolean }): { readonly field: FieldName; readonly text: string } | null {
+  if (f.given !== undefined && f.given.trim() === '') return { field: 'given', text: t('cogitaClass.join.needGiven') };
+  if (f.surname !== undefined && f.surname.trim() === '') return { field: 'surname', text: t('cogitaClass.join.needSurname') };
+  if (f.login !== undefined && f.login.trim().length < (f.newAccount === true ? 3 : 1)) return { field: 'login', text: f.newAccount === true ? t('shell.signIn.loginShort') : t('shell.signIn.needLogin') };
+  if (f.password !== undefined && f.password.length < (f.newAccount === true ? 8 : 1)) return { field: 'password', text: f.newAccount === true ? t('shell.signIn.passwordShort') : t('shell.signIn.needPassword') };
+  if (!f.consent) return { field: 'consent', text: t('cogitaClass.join.needConsent') };
   return null;
 }
 
@@ -314,11 +368,13 @@ function NewAccount({ link, className, onWho }: { link: HeldClassLink; className
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement | null>(null);
   const problem = missing(t, { given, surname, login, password, consent, newAccount: true });
   const go = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (problem !== null || busy !== null) return;
+    if (busy !== null) return;
+    if (problem !== null) { pointAt(form.current, problem.field); return; }
     setFailed(null);
     setBusy(t('cogitaClass.join.busyAccount'));
     void (async () => {
@@ -338,7 +394,7 @@ function NewAccount({ link, className, onWho }: { link: HeldClassLink; className
     })();
   };
   return (
-    <form className="cl-form" onSubmit={go} noValidate data-class-form="new">
+    <form className="cl-form" onSubmit={go} noValidate ref={form} data-class-form="new">
       <h2 className="wk-h2">{t('cogitaClass.join.newTitle')}</h2>
       <div className="cl-row">
         <Field label={t('cogitaClass.join.given')}><input value={given} onChange={(e) => setGiven(e.target.value)} autoComplete="given-name" autoFocus data-class-given="" /></Field>
@@ -346,13 +402,10 @@ function NewAccount({ link, className, onWho }: { link: HeldClassLink; className
       </div>
       <Field label={t('shell.signIn.login')} hint={t('cogitaClass.join.loginHint')}><input value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoCapitalize="none" data-class-login="" /></Field>
       <Field label={t('shell.signIn.password')} hint={t('cogitaClass.join.passwordHint')}><PasswordInput value={password} onChange={setPassword} autoComplete="new-password" /></Field>
-      <Consent checked={consent} onChange={setConsent} name={className} />
-      {tried && problem !== null && <p className="wk-blocker" role="status">{problem}</p>}
-      {failed !== null && <p className="wk-error">{failed}</p>}
-      {busy !== null && <p className="cl-busy" role="status"><span className="cl-spin" aria-hidden="true" />{busy}</p>}
-      <div className="wk-actions">
+      <Consent checked={consent} onChange={setConsent} name={className} missing={tried && !consent} />
+      <Act problem={tried ? problem?.text ?? null : null} failed={failed} busy={busy}>
         <button type="submit" className="wk-btn" disabled={busy !== null} data-class-submit="">{t('cogitaClass.join.newGo')}</button>
-      </div>
+      </Act>
     </form>
   );
 }
@@ -365,11 +418,13 @@ function SignInAndJoin({ where, link, className, onWho }: { where: Where; link: 
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement | null>(null);
   const problem = missing(t, { login, password, consent });
   const go = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (problem !== null || busy !== null) return;
+    if (busy !== null) return;
+    if (problem !== null) { pointAt(form.current, problem.field); return; }
     setFailed(null);
     setBusy(t('shell.unlock.busy'));
     void (async () => {
@@ -388,17 +443,14 @@ function SignInAndJoin({ where, link, className, onWho }: { where: Where; link: 
     })();
   };
   return (
-    <form className="cl-form" onSubmit={go} noValidate data-class-form="in">
+    <form className="cl-form" onSubmit={go} noValidate ref={form} data-class-form="in">
       <h2 className="wk-h2">{t('cogitaClass.join.inTitle')}</h2>
       <Field label={t('shell.signIn.login')}><input value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoCapitalize="none" autoFocus data-class-login="" /></Field>
       <Field label={t('shell.signIn.password')}><PasswordInput value={password} onChange={setPassword} autoComplete="current-password" /></Field>
-      <Consent checked={consent} onChange={setConsent} name={className} />
-      {tried && problem !== null && <p className="wk-blocker" role="status">{problem}</p>}
-      {failed !== null && <p className="wk-error">{failed}</p>}
-      {busy !== null && <p className="cl-busy" role="status"><span className="cl-spin" aria-hidden="true" />{busy}</p>}
-      <div className="wk-actions">
+      <Consent checked={consent} onChange={setConsent} name={className} missing={tried && !consent} />
+      <Act problem={tried ? problem?.text ?? null : null} failed={failed} busy={busy}>
         <button type="submit" className="wk-btn" disabled={busy !== null} data-class-submit="">{t('cogitaClass.join.inGo')}</button>
-      </div>
+      </Act>
     </form>
   );
 }
@@ -412,35 +464,35 @@ function AsGuest({ where, link, className, hold }: { where: Where; link: HeldCla
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [made, setMade] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement | null>(null);
   const aim = classAim(where.areaId, where.libraryId);
   const problem = missing(t, { given, surname, consent });
   const go = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (problem !== null || busy) return;
+    if (busy) return;
+    if (problem !== null) { pointAt(form.current, problem.field); return; }
     setBusy(true);
     setFailed(null);
     hold(true);
     void createLinkPerson({ areaId: where.areaId, invitationId: link.info.invitationId, linkRoleId: link.info.roleId }, given, surname, aim, { group: className })
-      .then((person) => setMade(`${window.location.origin}${window.location.pathname}${pageLink(aim, person.token, person.keyText)}`))
+      .then((person) => { markJoined(where.areaId); setMade(`${window.location.origin}${window.location.pathname}${pageLink(aim, person.token, person.keyText)}`); })
       .catch((err: unknown) => { hold(false); setFailed(err instanceof WorkspaceError ? err.message : t('cogitaClass.join.failed')); })
       .finally(() => setBusy(false));
   };
   if (made !== null) return <KeepLink url={made} onStart={() => hold(false)} />;
   return (
-    <form className="cl-form" onSubmit={go} noValidate data-class-form="guest">
+    <form className="cl-form" onSubmit={go} noValidate ref={form} data-class-form="guest">
       <h2 className="wk-h2">{t('cogitaClass.join.guestTitle')}</h2>
       <p className="cl-note">{t('cogitaClass.join.guestNote')}</p>
       <div className="cl-row">
         <Field label={t('cogitaClass.join.given')}><input value={given} onChange={(e) => setGiven(e.target.value)} autoComplete="given-name" autoFocus data-class-given="" /></Field>
         <Field label={t('cogitaClass.join.surname')}><input value={surname} onChange={(e) => setSurname(e.target.value)} autoComplete="family-name" data-class-surname="" /></Field>
       </div>
-      <Consent checked={consent} onChange={setConsent} name={className} />
-      {tried && problem !== null && <p className="wk-blocker" role="status">{problem}</p>}
-      {failed !== null && <p className="wk-error">{failed}</p>}
-      <div className="wk-actions">
+      <Consent checked={consent} onChange={setConsent} name={className} missing={tried && !consent} />
+      <Act problem={tried ? problem?.text ?? null : null} failed={failed} busy={null}>
         <button type="submit" className="wk-btn" disabled={busy} data-class-submit="">{busy ? t('cogitaClass.join.joining') : t('cogitaClass.join.guestGo')}</button>
-      </div>
+      </Act>
     </form>
   );
 }
@@ -450,8 +502,11 @@ function KeepLink({ url, onStart }: { url: string; onStart: () => void }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
   const [kept, setKept] = useState(false);
+  /* 2026-12-06 — der Schritt ersetzt das Formular: von oben lesen (sonst bleibt die Seite unten stehen, die Überschrift ist weg). */
+  const box = useRef<HTMLElement | null>(null);
+  useEffect(() => { box.current?.scrollIntoView({ block: 'start' }); }, []);
   return (
-    <section className="cl-keep" data-class-keep="">
+    <section className="cl-keep" ref={box} data-class-keep="">
       <h2 className="wk-h2">{t('cogitaClass.keep.title')}</h2>
       <p className="wk-lede">{t('cogitaClass.keep.lede')}</p>
       <input className="wk-link-url" readOnly value={url} onFocus={(e) => e.currentTarget.select()} data-class-own-link="" />
@@ -462,13 +517,15 @@ function KeepLink({ url, onStart }: { url: string; onStart: () => void }) {
         )}
       </div>
       <p className="cl-note">{t('cogitaClass.keep.how')}</p>
-      <label className="wk-check">
-        <input type="checkbox" checked={kept} onChange={(e) => setKept(e.target.checked)} data-class-kept="" />
-        <span>{t('cogitaClass.keep.done')}</span>
-      </label>
-      <div className="wk-actions">
-        {/* Der Platz steht schon in diesem Browser (`seatKeep`) — die Seite zeigt dann die Karte. */}
-        <button type="button" className="wk-btn" disabled={!kept} onClick={onStart} data-class-start="">{t('cogitaClass.keep.start')}</button>
+      <div className="cl-act" data-class-act="">
+        <label className="wk-check">
+          <input type="checkbox" checked={kept} onChange={(e) => setKept(e.target.checked)} data-class-kept="" />
+          <span>{t('cogitaClass.keep.done')}</span>
+        </label>
+        <div className="wk-actions">
+          {/* Der Platz steht schon in diesem Browser (`seatKeep`) — die Seite zeigt dann die Karte. */}
+          <button type="button" className="wk-btn" disabled={!kept} onClick={onStart} data-class-start="">{t('cogitaClass.keep.start')}</button>
+        </div>
       </div>
     </section>
   );
@@ -506,8 +563,28 @@ function ClassLearnBody({ where, title: known, who, asSeat, onAsMe }: { where: W
   const aim = classAim(where.areaId, where.libraryId);
   const live = useLiveLessons(who, where);
   const size = useMemo(() => partSize({ colSpan: 6, rowSpan: 5 }), []);
+  /* 2026-12-06 — eben beigetreten: einmal gesagt, dass man drin ist (das Ende des QR-Wegs, nicht eine stumme Karte). */
+  const [joined, setJoined] = useState(() => joinedJust(where.areaId));
+  useEffect(() => { forgetJoined(where.areaId); }, [where.areaId]);
+  /*
+    2026-12-06 — die Lehrerin hat noch nichts gewählt (eine neue Klasse sieht zuerst nichts): sagen, worauf man wartet, und die Baza
+    still neu lesen, bis die Wahl da ist — dann erscheint die Karte von selbst.
+  */
+  const empty = lib != null && classWorldEmpty(classOnly(lib, where.areaId));
+  useEffect(() => {
+    if (!empty || lib == null) return undefined;
+    const timer = window.setInterval(() => { void lib.store.sync().catch(() => undefined); }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [empty, lib]);
   return (
     <div className="cl-learn" data-class-learn="">
+      {joined && (
+        <div className="cl-joined" role="status" data-class-joined="">
+          <Icon name="check" />
+          <span>{rich(t('cogitaClass.page.joined', { name: title }), { b: (s) => <strong>{s}</strong> })}</span>
+          <button type="button" className="wk-icon-btn is-small" aria-label={t('common.close')} title={t('common.close')} onClick={() => setJoined(false)}><Icon name="x" /></button>
+        </div>
+      )}
       <header className="cl-learn-head">
         <h1 className="wk-h1" data-class-title="">{title}</h1>
         {seat !== null && (
@@ -538,10 +615,20 @@ function ClassLearnBody({ where, title: known, who, asSeat, onAsMe }: { where: W
           <>
             {/* 2026-11-24 (Tryb prowadzony) — führt die Lehrerin gerade, liegt ihre Ansicht über der Seite. */}
             <FollowGate libraryId={where.libraryId} who={who} aim={aim} />
-            <Suspense fallback={<Loading />}>
-              <ViewView config={{ title: '', library: where.libraryId, view, mode: 'krajobraz', answers: where.areaId, rewards: '', switching: false }}
-                ctx={{ moduleId: `class-${where.areaId}`, size, whole: true }} />
-            </Suspense>
+            {empty ? (
+              <section className="cl-wait" data-class-wait="">
+                <span className="cl-spin" aria-hidden="true" />
+                <div className="cl-wait-text">
+                  <h2 className="wk-h2">{t('cogitaClass.page.waitTitle')}</h2>
+                  <p className="cl-note">{t('cogitaClass.page.waitSays')}</p>
+                </div>
+              </section>
+            ) : (
+              <Suspense fallback={<Loading />}>
+                <ViewView config={{ title: '', library: where.libraryId, view, mode: 'krajobraz', answers: where.areaId, rewards: '', switching: false }}
+                  ctx={{ moduleId: `class-${where.areaId}`, size, whole: true }} />
+              </Suspense>
+            )}
           </>
         )}
     </div>
@@ -569,6 +656,13 @@ function ClassLead({ where, title }: { where: Where; title: string }) {
           <a className="wk-btn wk-btn-line" href={viewPath('learn', where.libraryId, 'postepy', where.areaId)}>{t('cogitaClass.page.toProgress')}</a>
         </nav>
       </header>
+      {/* 2026-12-06 — die Klasse sieht noch nichts: die Lehrerin erfährt es hier, mit dem Weg zur Wahl. */}
+      {lib != null && classWorldEmpty(classOnly(lib, where.areaId)) && (
+        <div className="wk-warn" role="status" data-class-lead-empty="">
+          <p>{t('cogitaClass.page.leadEmpty')}</p>
+          <div className="wk-actions"><a className="wk-btn" href={viewPath('learn', where.libraryId, 'klasy', where.areaId, 'swiat')} data-class-lead-choose="">{t('cogitaClass.qr.nextWorld')}</a></div>
+        </div>
+      )}
       {lib === undefined ? <Loading label={t('cogitaClass.page.opening')} />
         : lib === null ? <p className="wk-error">{t('cogitaClass.page.noBase')}</p>
         : view === null ? <p className="wk-lede">{t('cogitaClass.page.noMap')}</p>

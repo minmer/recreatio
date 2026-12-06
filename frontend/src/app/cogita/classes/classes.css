@@ -54,8 +54,39 @@
 }
 :root[data-motion='off'] .cl-spin { animation: none; }
 .cl-note { margin: 0; color: var(--wk-ink-2); font-size: var(--wk-text-sm); }
-.cl-keep { display: grid; gap: var(--wk-space-3); padding: var(--wk-space-4); border: 2px solid var(--wk-warn); border-radius: var(--wk-radius-lg); background: var(--wk-surface); }
+.cl-keep { display: grid; gap: var(--wk-space-3); padding: var(--wk-space-4); border: 2px solid var(--wk-warn); border-radius: var(--wk-radius-lg); background: var(--wk-surface); scroll-margin-top: var(--wk-space-4); }
 .cl-keep .wk-h2 { margin: 0; }
+
+/*
+  2026-12-06 — DIE ZEILE DES HANDELNS eines Schritts (Hinweis, Fehler, Fortschritt, Hauptknopf): unten im Fenster festgehalten,
+  solange das Formular zu sehen ist — über der Tastatur des Telefons (`--cl-kb`, gesetzt von `useKeyboardInset`), quer, klein.
+*/
+.cl-act {
+  position: sticky;
+  bottom: var(--cl-kb, 0px);
+  display: grid;
+  gap: var(--wk-space-2);
+  margin: 0 calc(-1 * var(--wk-space-4)) calc(-1 * var(--wk-space-4));
+  padding: var(--wk-space-3) var(--wk-space-4);
+  border-top: 1px solid var(--wk-line);
+  border-radius: 0 0 var(--wk-radius-lg) var(--wk-radius-lg);
+  background: var(--wk-surface);
+  box-shadow: 0 -0.6rem 1rem -0.9rem var(--wk-scrim);
+}
+.cl-act > p, .cl-act > .wk-check { margin: 0; }
+.cl-act > .wk-actions { margin: 0; }
+/* Ein Feld, das den Fokus bekommt, rollt nicht unter die Zeile des Handelns. */
+.cl-form input, .cl-keep input { scroll-margin-bottom: 7rem; }
+.cl-consent.is-missing { outline: 2px solid var(--wk-warn); outline-offset: var(--wk-space-1); border-radius: var(--wk-radius-sm); }
+
+/* 2026-12-06 — eben beigetreten; und die Klasse wartet, bis die Lehrerin wählt, was sie sieht. */
+.cl-joined { display: flex; align-items: center; gap: var(--wk-space-2); padding: var(--wk-space-2) var(--wk-space-3); border-radius: var(--wk-radius-lg); background: var(--wk-ok-soft); color: var(--wk-ink); }
+.cl-joined > span { flex: 1 1 auto; min-width: 0; }
+.cl-joined > svg { flex: none; }
+.cl-wait { display: flex; align-items: flex-start; gap: var(--wk-space-3); padding: var(--wk-space-4); border: 1px dashed var(--wk-line-strong); border-radius: var(--wk-radius-lg); background: var(--wk-surface); }
+.cl-wait > .cl-spin { margin-top: 0.4rem; }
+.cl-wait-text { display: grid; gap: var(--wk-space-1); min-width: 0; }
+.cl-wait-text .wk-h2 { margin: 0; }
 
 /* -- Die Klasse: lernen ------------------------------------------------------------------------------------------- */
 .cl-learn { display: grid; gap: var(--wk-space-3); min-width: 0; }
@@ -135,6 +166,23 @@
 .cl-qr-count { margin: 0; min-height: 1.5em; font-size: clamp(1.1rem, 3vw, 2rem); font-weight: 700; }
 .cl-qr-foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--wk-space-3); color: #444; }
 .cl-qr-screen .wk-btn-line { background: #fff; color: #111; border-color: #999; }
+/* 2026-12-06 — neben dem Code: wer drin ist, und der nächste Schritt (breit nebeneinander, schmal untereinander). */
+.cl-qr-body { justify-self: stretch; display: grid; justify-items: center; gap: var(--wk-space-4); }
+.cl-qr-main { display: grid; justify-items: center; gap: var(--wk-space-3); min-width: 0; }
+.cl-qr-side { display: grid; justify-items: center; align-content: start; gap: var(--wk-space-3); width: min(100%, 36rem); min-width: 0; }
+.cl-qr-who { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--wk-space-2); max-height: 40vh; overflow: auto; }
+.cl-qr-who > li { padding: 0.25rem 0.75rem; border-radius: 999px; background: #eef1f4; color: #111; font-weight: 600; overflow-wrap: anywhere; }
+.cl-qr-who > .cl-qr-more { background: transparent; color: #444; }
+.cl-qr-none { margin: 0; color: #444; text-align: center; }
+.cl-qr-hint { margin: 0; padding: var(--wk-space-2) var(--wk-space-3); border-left: 4px solid #b7791f; background: #fff7e0; color: #111; }
+.cl-qr-next { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); justify-content: center; }
+@media (min-width: 60rem) {
+  .cl-qr-body { grid-template-columns: minmax(0, auto) minmax(18rem, 26rem); justify-content: center; align-items: center; column-gap: var(--wk-space-6); }
+  .cl-qr-side { justify-items: start; }
+  .cl-qr-who { justify-content: flex-start; max-height: 50vh; }
+  .cl-qr-next { justify-content: flex-start; }
+  .cl-qr-code { width: clamp(12rem, calc(100vh - 14rem), 52vw); }
+}
 .cl-learn-links { display: flex; align-items: center; gap: var(--wk-space-3); flex-wrap: wrap; }
 
 /* -- 2026-11-24: die Konsole der Lehrerin (TeacherConsole.tsx) ----------------------------------------------------- */

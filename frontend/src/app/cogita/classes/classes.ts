@@ -70,6 +70,16 @@ export function forgetClasses(): void {
   keysOnce.clear();
 }
 
+/*
+  2026-12-06 — EBEN BEIGETRETEN: die Seite der Klasse sagt es einmal („Jesteś w klasie …"). Nach dem Anlegen eines Kontos oder dem
+  Anmelden baut die App die Seite neu (eine andere Hülle) — darum hier im Modul, nicht im Zustand der Seite.
+*/
+let joinedNow: string | null = null;
+export const markJoined = (areaId: string): void => { joinedNow = areaId.toLowerCase(); };
+/** Ist man eben dieser Klasse beigetreten? (gelesen beim ersten Bild; `forgetJoined` danach, damit es nur einmal erscheint) */
+export const joinedJust = (areaId: string): boolean => joinedNow === areaId.toLowerCase();
+export const forgetJoined = (areaId: string): void => { if (joinedNow === areaId.toLowerCase()) joinedNow = null; };
+
 /** Höchstens so viele Bereiche werden je Liste nachgesehen (je einer eine Anfrage). */
 const LOOK_AT = 60;
 

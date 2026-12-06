@@ -35,11 +35,11 @@ import { MenuButton } from '../../ui/Menu';
 import type { Card } from '../cardBasics';
 import { loadSessions, type SessionRow } from '../live';
 import { useAsync, useCtx } from '../ui';
-import { classAim, type ClassOf } from './classModel';
+import { classAim, classWorldEmpty, qrNextTab, type ClassOf } from './classModel';
 import { classJoinLink, classOpening, closeJoining, createClass, moveClassUnderBase, myClasses, renewJoinLink, type ClassStage } from './classes';
 import { FollowBar } from '../follow/FollowBar';
 import { startFollow, stopFollow, useFollowLive } from '../follow/followHost';
-import { baseWorldViewOf, setClassView } from './subWorld';
+import { baseWorldViewOf, classOnly, setClassView } from './subWorld';
 import './classes.css';
 
 const OfficeProgress = lazy(() => import('../Progress').then((m) => ({ default: m.OfficeProgress })));
@@ -60,15 +60,25 @@ async function studentsIn(klass: ClassOf, redeemed: number): Promise<number> {
 /** Die ganze Adresse einer Seite mit dem Platz (zum Kopieren, für den QR-Code). */
 const absolute = (hash: string): string => `${window.location.origin}${window.location.pathname}${hash}`;
 
-export function TeacherConsole({ slots = {} }: { slots?: ConsoleSlots }) {
+/** 2026-12-06 — eine Klasse in einem Reiter öffnen (der nächste Schritt nach dem QR-Code, ein Weg von der Seite der Klasse). */
+interface Aim { readonly areaId: string; readonly tab: Tab; readonly n: number }
+
+export function TeacherConsole({ slots = {}, focus }: { slots?: ConsoleSlots; focus?: { readonly areaId: string; readonly tab: Tab } }) {
   const t = useT();
   const { lib, me, name } = useCtx();
   const [list, setList] = useState<readonly ClassOf[] | null>(null);
   const [opening, setOpening] = useState<'share' | 'public' | null | undefined>(undefined);
   const [tick, setTick] = useState(0);
   const [shown, setShown] = useState<{ readonly klass: ClassOf; readonly url: string } | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(focus?.areaId.toLowerCase() ?? null);
+  const [aim, setAim] = useState<Aim | null>(focus === undefined ? null : { areaId: focus.areaId.toLowerCase(), tab: focus.tab, n: 0 });
   const base = { libraryId: lib.libraryId, areaId: lib.areaId, name };
+  const hasWorld = slots.world !== undefined;
+  const next = (klass: ClassOf, tab: Tab) => {
+    setShown(null);
+    setOpenId(klass.areaId);
+    setAim({ areaId: klass.areaId.toLowerCase(), tab, n: Date.now() });
+  };
 
   useEffect(() => {
     if (me === null) { setList([]); setOpening(null); return undefined; }
@@ -91,12 +101,13 @@ export function TeacherConsole({ slots = {} }: { slots?: ConsoleSlots }) {
         : (
           <ul className="cl-list">
             {list.map((klass) => (
-              <ClassCard key={klass.areaId} klass={klass} open={openId === klass.areaId} onOpen={(yes) => setOpenId(yes ? klass.areaId : null)}
-                onShow={(url) => setShown({ klass, url })} onChanged={() => setTick((n) => n + 1)} slots={slots} />
+              <ClassCard key={klass.areaId} klass={klass} open={openId?.toLowerCase() === klass.areaId.toLowerCase()} onOpen={(yes) => setOpenId(yes ? klass.areaId : null)}
+                onShow={(url) => setShown({ klass, url })} onChanged={() => setTick((n) => n + 1)} slots={slots}
+                aim={aim?.areaId === klass.areaId.toLowerCase() ? aim : null} />
             ))}
           </ul>
         )}
-      {shown !== null && <ClassQr klass={shown.klass} url={shown.url} onClose={() => setShown(null)} />}
+      {shown !== null && <ClassQr klass={shown.klass} url={shown.url} hasWorld={hasWorld} onClose={() => setShown(null)} onNext={(tab) => next(shown.klass, tab)} />}
     </div>
   );
 }
@@ -136,11 +147,11 @@ function NewClass({ base, onMade }: { base: { libraryId: string; areaId: string;
   );
 }
 
-type Tab = 'students' | 'join' | 'world' | 'explore' | 'lessons' | 'progress';
+export type Tab = 'students' | 'join' | 'world' | 'explore' | 'lessons' | 'progress';
 const TABS: readonly Tab[] = ['students', 'join', 'world', 'explore', 'lessons', 'progress'];
 
-function ClassCard({ klass, open, onOpen, onShow, onChanged, slots }: {
-  klass: ClassOf; open: boolean; onOpen: (yes: boolean) => void; onShow: (url: string) => void; onChanged: () => void; slots: ConsoleSlots;
+function ClassCard({ klass, open, onOpen, onShow, onChanged, slots, aim }: {
+  klass: ClassOf; open: boolean; onOpen: (yes: boolean) => void; onShow: (url: string) => void; onChanged: () => void; slots: ConsoleSlots; aim: Aim | null;
 }) {
   const t = useT();
   const { me, href, lib } = useCtx();
@@ -148,7 +159,14 @@ function ClassCard({ klass, open, onOpen, onShow, onChanged, slots }: {
   const [url, setUrl] = useState<string | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>('students');
+  const [tab, setTab] = useState<Tab>(aim?.tab ?? 'students');
+  /* 2026-12-06 — der nächste Schritt nach dem QR-Code (oder ein Weg hierher): dieser Reiter, die Karte in den Blick. */
+  const card = useRef<HTMLLIElement | null>(null);
+  useEffect(() => {
+    if (aim === null) return;
+    setTab(aim.tab);
+    card.current?.scrollIntoView({ block: 'start' });
+  }, [aim]);
   /* Wie viele drin sind — alle 20 s neu (die Klasse tritt gerade bei). */
   const [again, setAgain] = useState(0);
   useEffect(() => { const timer = window.setInterval(() => setAgain((n) => n + 1), 20_000); return () => window.clearInterval(timer); }, []);
@@ -195,7 +213,7 @@ function ClassCard({ klass, open, onOpen, onShow, onChanged, slots }: {
   }, [klass.areaId, lib.areaId, again, checked]);
   const moveUnder = () => act(async () => { await moveClassUnderBase(klass, lib.areaId); setChecked((n) => n + 1); });
   return (
-    <li className={`cl-card${open ? ' is-open' : ''}`} data-class-card={klass.areaId}>
+    <li className={`cl-card${open ? ' is-open' : ''}`} ref={card} data-class-card={klass.areaId}>
       <div className="cl-card-head">
         <span className="cl-card-ic" aria-hidden="true"><Icon name="users" /></span>
         <span className="cl-card-text">
@@ -465,47 +483,72 @@ function ClassProgress({ klass }: { klass: ClassOf }) {
   return <Suspense fallback={<Loading />}><OfficeProgress cards={cards ?? null} area={klass.areaId} />{cards === undefined && <p className="cl-note">{t('cogitaClass.roster.loading')}</p>}</Suspense>;
 }
 
+/** So viele Namen stehen auf dem QR-Bildschirm, der Rest als „+N". */
+const QR_NAMES = 40;
+
 /**
  * DER QR-CODE FÜR DIE KLASSE — gross, zum Zeigen am Beamer: der Name, der Code, ein Satz, was zu tun ist, und wie viele schon
  * drin sind (alle paar Sekunden neu gezählt). Esc schliesst.
+ *
+ * 2026-12-06 (Eigentümer: „nach dem Anlegen einer Klasse passiert nichts — der QR-Code, und am Ende nichts") — daneben WER schon
+ * drin ist (die Namen, die neuesten zuerst, alle 5 s) und DER NÄCHSTE SCHRITT: eine neue Klasse sieht zuerst nichts von der Welt,
+ * also erst „Wybierz, czego uczy się klasa" (der Reiter „Świat klasy" der Karte), sonst „Gotowe" zu den Schülern.
  */
-function ClassQr({ klass, url, onClose }: { klass: ClassOf; url: string; onClose: () => void }) {
+function ClassQr({ klass, url, hasWorld, onClose, onNext }: { klass: ClassOf; url: string; hasWorld: boolean; onClose: () => void; onNext: (tab: Tab) => void }) {
   const t = useT();
-  const { me } = useCtx();
-  const [count, setCount] = useState<number | null>(null);
+  const { lib } = useCtx();
+  const [tick, setTick] = useState(0);
+  const { list } = useStudents(klass, tick);
   const [copied, setCopied] = useState(false);
   const box = useRef<HTMLDivElement | null>(null);
-  const look = useCallback(() => {
-    if (me === null) return;
-    void classJoinLink(me, klass).then(async (link) => {
-      setCount(await studentsIn(klass, link?.row.redeemed.filter((r) => r.active).length ?? 0));
-    }, () => undefined);
-  }, [me, klass]);
   /* `onClose` kommt als frischer Pfeil bei jedem Bild der Konsole — er soll weder den Takt noch den Fokus neu setzen. */
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
-    look();
-    const timer = window.setInterval(look, 5000);
+    const timer = window.setInterval(() => setTick((n) => n + 1), 5000);
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
     window.addEventListener('keydown', key);
     box.current?.focus();
     return () => { window.clearInterval(timer); window.removeEventListener('keydown', key); };
-  }, [look]);
+  }, []);
   const host = window.location.host;
+  const count = list === null ? null : list.length;
+  const newest = list === null ? [] : [...list].sort((a, b) => b.joined.localeCompare(a.joined));
+  const more = Math.max(0, newest.length - QR_NAMES);
+  const worldEmpty = classWorldEmpty(classOnly(lib, klass.areaId));
+  const next = qrNextTab(worldEmpty, hasWorld);
   return (
     <div className="cl-qr-screen" role="dialog" aria-modal="true" aria-label={t('cogitaClass.qr.label', { name: klass.name })} ref={box} tabIndex={-1} data-class-qr-screen="" data-class-url={url}>
       <div className="cl-qr-top">
         <button type="button" className="wk-btn wk-btn-line" onClick={() => { void document.documentElement.requestFullscreen?.().catch(() => undefined); }}><Icon name="fit" />{t('cogitaClass.qr.fullscreen')}</button>
         <button type="button" className="wk-btn wk-btn-line" onClick={onClose} data-class-qr-close=""><Icon name="x" />{t('common.close')}</button>
       </div>
-      <h2 className="cl-qr-name">{klass.name}</h2>
-      <p className="cl-qr-say">{t('cogitaClass.qr.scan')}</p>
-      <div className="cl-qr-code"><QRCodeSVG value={url} size={512} marginSize={2} data-class-qr-code="" /></div>
-      <p className="cl-qr-count" role="status" data-class-count={count ?? ''}>{count === null ? '' : t('cogitaClass.qr.joined', { count })}</p>
-      <div className="cl-qr-foot">
-        <span>{t('cogitaClass.qr.orOpen', { host })}</span>
-        <button type="button" className="wk-link-btn" onClick={() => { void navigator.clipboard?.writeText(url).then(() => setCopied(true), () => undefined); }}>{copied ? t('common.copied') : t('cogitaClass.qr.copy')}</button>
+      <div className="cl-qr-body">
+        <div className="cl-qr-main">
+          <h2 className="cl-qr-name">{klass.name}</h2>
+          <p className="cl-qr-say">{t('cogitaClass.qr.scan')}</p>
+          <div className="cl-qr-code"><QRCodeSVG value={url} size={512} marginSize={2} data-class-qr-code="" /></div>
+          <div className="cl-qr-foot">
+            <span>{t('cogitaClass.qr.orOpen', { host })}</span>
+            <button type="button" className="wk-link-btn" onClick={() => { void navigator.clipboard?.writeText(url).then(() => setCopied(true), () => undefined); }}>{copied ? t('common.copied') : t('cogitaClass.qr.copy')}</button>
+          </div>
+        </div>
+        <aside className="cl-qr-side" aria-label={t('cogitaClass.qr.who')}>
+          <p className="cl-qr-count" role="status" data-class-count={count ?? ''}>{count === null ? t('cogitaClass.card.counting') : t('cogitaClass.qr.joined', { count })}</p>
+          {count === 0 && <p className="cl-qr-none">{t('cogitaClass.qr.nobody')}</p>}
+          {count !== null && count > 0 && (
+            <ul className="cl-qr-who" data-class-qr-who={count}>
+              {newest.slice(0, QR_NAMES).map((s) => <li key={s.key} data-class-qr-name={s.name}>{s.name}</li>)}
+              {more > 0 && <li className="cl-qr-more">{t('cogitaClass.qr.more', { count: more })}</li>}
+            </ul>
+          )}
+          {worldEmpty && <p className="cl-qr-hint" data-class-qr-world-empty="">{t('cogitaClass.qr.worldEmpty')}</p>}
+          <div className="cl-qr-next">
+            <button type="button" className="wk-btn" onClick={() => onNext(next)} data-class-qr-next={next}>
+              <Icon name={next === 'world' ? 'map' : 'check'} />{next === 'world' ? t('cogitaClass.qr.nextWorld') : t('cogitaClass.qr.nextDone')}
+            </button>
+          </div>
+        </aside>
       </div>
     </div>
   );

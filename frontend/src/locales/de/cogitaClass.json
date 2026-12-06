@@ -30,7 +30,11 @@
     "ownProgress": "Dein Fortschritt",
     "asSeat": "Du lernst als <b>{name}</b>.",
     "asSeatLoading": "Dein Link wird geöffnet…",
-    "asMe": "Stattdessen mein Konto verwenden"
+    "asMe": "Stattdessen mein Konto verwenden",
+    "joined": "Geschafft — du bist in der Klasse <b>{name}</b>.",
+    "waitTitle": "Deine Lehrkraft hat noch nicht gewählt, was ihr lernt",
+    "waitSays": "Die Karte erscheint hier von selbst, sobald deine Lehrkraft gewählt hat — du kannst diese Seite offen lassen.",
+    "leadEmpty": "Die Klasse sieht noch nichts: Wer beitritt, wartet auf einer leeren Seite, bis du ihren Teil der Welt wählst."
   },
   "join": {
     "title": "{name} beitreten",
@@ -119,7 +123,13 @@
       "other": "{count} Schüler sind beigetreten"
     },
     "orOpen": "Oder öffne den Link auf {host}:",
-    "copy": "Link kopieren"
+    "copy": "Link kopieren",
+    "who": "Wer schon beigetreten ist",
+    "nobody": "Noch niemand — die Namen erscheinen hier, sobald Schüler beitreten.",
+    "more": "+{count} weitere",
+    "worldEmpty": "Wer beitritt, sieht noch nichts: Wähle unter „Welt der Klasse“, was die Klasse lernt. Bis dahin warten die Schüler auf der Seite der Klasse.",
+    "nextWorld": "Wählen, was die Klasse lernt",
+    "nextDone": "Fertig — zur Klasse"
   },
   "home": {
     "loading": "Dein Lernen wird geladen…",

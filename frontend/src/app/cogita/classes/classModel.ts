@@ -55,6 +55,28 @@ export function classIdOf(trail: readonly string[]): { readonly areaId: string; 
   return UUID.test(areaId) && UUID.test(libraryId) ? { areaId: areaId.toLowerCase(), libraryId: libraryId.toLowerCase() } : null;
 }
 
+/**
+ * 2026-12-06 (Eigentümer: „nach dem QR-Code passiert am Ende nichts") — HAT DIE LEHRERIN SCHON GEWÄHLT, was die Klasse sieht? Eine
+ * neue Klasse sieht zuerst nichts (`optIn` ohne Türme und Abschnitte, 2026-11-25) — dann wartet die Seite der Schüler sichtbar,
+ * statt eine leere Karte zu zeigen, und der QR-Bildschirm führt die Lehrerin zu „Świat klasy". `null`: keine Teilwelt (die ganze).
+ */
+export function classWorldEmpty(only: { readonly optIn?: true; readonly showPlaces?: readonly string[]; readonly showSections?: readonly unknown[] } | null | undefined): boolean {
+  return only?.optIn === true && (only.showPlaces ?? []).length === 0 && (only.showSections ?? []).length === 0;
+}
+
+/** Der nächste Schritt auf dem QR-Bildschirm: erst wählen, was die Klasse sieht (wenn es den Reiter gibt), sonst zu den Schülern. */
+export const qrNextTab = (worldEmpty: boolean, hasWorldTab: boolean): 'world' | 'students' => (worldEmpty && hasWorldTab ? 'world' : 'students');
+
+/**
+ * 2026-12-06 — WIE HOCH DIE TASTATUR DES TELEFONS DAS FENSTER VERDECKT (px): der Abstand vom unteren Rand des sichtbaren Bereichs
+ * (`visualViewport`) zum unteren Rand des Layouts. Schiebt der Browser das Layout selbst zusammen (Firefox, `resizes-content`), ist er 0.
+ * Unter 60 px ist es keine Tastatur (eine Adressleiste, die einklappt).
+ */
+export function keyboardInset(layoutHeight: number, visibleHeight: number, visibleTop: number): number {
+  const gap = Math.round(layoutHeight - visibleHeight - visibleTop);
+  return gap >= 60 ? gap : 0;
+}
+
 /** Der Teil der App, den jemand sieht: die ganze Werkstatt oder nur die Nauka (wer über eine Klasse ein Konto anlegte). */
 export type ShellChoice = 'full' | 'learn';
 /** Unter diesem Namen merkt das Konto die Wahl (versiegelt, `core/prefs.ts`). */

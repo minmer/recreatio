@@ -19,5 +19,7 @@ export function ClassesTab({ trail = [], slots }: { trail?: readonly string[]; s
   if (trail[0] !== undefined && trail[1] === 'plan') {
     return <Suspense fallback={<Loading />}><LessonPlanner classAreaId={trail[0]} trail={trail.slice(2)} /></Suspense>;
   }
+  /* 2026-12-06 — `…/klasy/<klasse>/swiat`: die Karte dieser Klasse gleich offen, im Reiter „Świat klasy" (von der Seite der Klasse). */
+  if (trail[0] !== undefined && trail[1] === 'swiat') return <TeacherConsole slots={slots} focus={{ areaId: trail[0], tab: 'world' }} />;
   return <TeacherConsole slots={slots} />;
 }

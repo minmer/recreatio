@@ -2,7 +2,8 @@
  * 2026-11-22 — EINE KLASSE AUS EINER BAZA, rein gerechnet (`cogita/classes/classModel.ts`), ohne Browser und ohne Dienst:
  *   1. welche Bereiche Klassen sind (eine gemerkte Baza `base-<id>`), ihre Uczniowie, ihr Code zum Beitreten, nur die einer Baza;
  *   2. die Adresse des QR-Codes und wie die Seite sie liest (Klasse und Baza, nur gültige Kennungen);
- *   3. was die kleine Werkstatt zeigen darf (Nauka, Klasse, Sprache/Wygląd/Bezpieczeństwo) — alles andere führt zurück.
+ *   3. was die kleine Werkstatt zeigen darf (Nauka, Klasse, Sprache/Wygląd/Bezpieczeństwo) — alles andere führt zurück;
+ *   4. nach dem QR-Code: wartet die Klasse auf die Wahl der Lehrerin, ihr nächster Schritt, die Höhe der Tastatur.
  *
  *   node scripts/app-class-check.mjs
  */
@@ -59,6 +60,18 @@ const key = (kind, k, refId = null, refText = null) => ({ kind, key: k, refId, r
   check('language, appearance and security of the account are allowed', ['jezyk', 'wyglad', 'bezpieczenstwo'].map((s) => M.learnShellAllows('account', [s])), [true, true, true]);
   check('everything else of the workspace is not (areas, pages, forms, transfer of data, AI access)', [M.learnShellAllows('areas', []), M.learnShellAllows('pages', []), M.learnShellAllows('forms', []), M.learnShellAllows('account', ['przeniesienie']), M.learnShellAllows('account', ['dostep-ai'])], [false, false, false, false, false]);
   check('the choice of the shell: only "learn" is the small one', [M.readShell('learn'), M.readShell('full'), M.readShell(null), M.readShell('x')], ['learn', 'full', 'full', 'full']);
+}
+
+/* -- 4. Nach dem QR-Code (2026-12-06: „am Ende passiert nichts", „der Knopf zum Annehmen ist verdeckt") --------------------- */
+{
+  const none = { tags: [], places: [], withBase: false, optIn: true, showPlaces: [], showSections: [], showSigns: [] };
+  check('a new class sees nothing yet (only the chosen, nothing chosen): its students wait, the teacher is led to “Class world”',
+    [M.classWorldEmpty(none), M.classWorldEmpty({ ...none, showPlaces: ['t1'] }), M.classWorldEmpty({ ...none, showSections: [{ flow: 'f', step: 's' }] })], [true, false, false]);
+  check('no own part of the world (the whole world) or an exclusion list is not empty', [M.classWorldEmpty(null), M.classWorldEmpty(undefined), M.classWorldEmpty({ tags: [], places: [], withBase: false, hidePlaces: ['x'] })], [false, false, false]);
+  check('the next step on the QR screen: choose the world first (if the console has that tab), else to the students',
+    [M.qrNextTab(true, true), M.qrNextTab(true, false), M.qrNextTab(false, true)], ['world', 'students', 'students']);
+  check('the phone keyboard: the covered height below the visible part; a collapsing address bar is no keyboard; a layout that shrinks itself needs nothing',
+    [M.keyboardInset(844, 500, 0), M.keyboardInset(844, 800, 0), M.keyboardInset(500, 500, 0), M.keyboardInset(844, 400, 100)], [344, 0, 0, 344]);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
