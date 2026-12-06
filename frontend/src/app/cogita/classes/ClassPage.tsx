@@ -43,6 +43,7 @@ import { forgetClasses, forgetJoined, joinedJust, markJoined, myClasses } from '
 import { chooseShell } from './shellChoice';
 import './classes.css';
 import { FollowGate } from '../follow/FollowScreen';
+import { ClassSessions } from './ClassSessions';
 
 const ViewView = lazy(() => import('../../pages/parts/viewViews').then((m) => ({ default: m.ViewView })));
 
@@ -601,6 +602,8 @@ function ClassLearnBody({ where, title: known, who, asSeat, onAsMe }: { where: W
           </nav>
         )}
       </header>
+      {/* 2026-12-06 — eine Sitzung der Klasse (live, im eigenen Tempo, Erzählung): oben, man ist von selbst angemeldet, mitmachen gleich hier. */}
+      <ClassSessions where={where} who={who} aim={aim} lib={lib} />
       {live.map((s) => (
         <a key={s.sessionId} className="cl-live" href={viewPath('learn', where.libraryId, 'sesje', s.sessionId)} data-class-live={s.sessionId}>
           <span className="cl-live-dot" aria-hidden="true" />

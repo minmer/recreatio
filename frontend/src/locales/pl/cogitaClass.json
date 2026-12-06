@@ -3,6 +3,7 @@
   "studentsOf": "Uczniowie: {name}",
   "linkLabel": "Dołącz do klasy {name}",
   "err": {
+    "deleteUses": "Klasa ma bazę wiedzy używaną gdzie indziej — usuń ją na stronie obszaru klasy (Ustawienia).",
     "needName": "Nadaj klasie nazwę.",
     "cannotShare": "Udostępnić tę bazę klasie może tylko ktoś, kto może wpuszczać do jej obszaru — albo baza musi być publiczna. Zapytaj osobę, która prowadzi bazę.",
     "noStudents": "Ta klasa nie ma roli uczniów.",
@@ -117,7 +118,8 @@
     "lessonHint": "Lekcja: zaplanuj ją tutaj („Zaplanuj lekcję”: początek, cel, części) albo zacznij na mapie — przełącz na „Prowadzę” i wybierz „Prowadź tutaj” przy wieży.",
     "delete": "Usuń klasę",
     "deleteAsk": "Usunąć klasę „{name}”?",
-    "deleteSays": "Kod dołączania przestaje działać, uczniowie ({count}) tracą dostęp do klasy i do tego, co otwierała, a klasa znika z tej listy. Ich odpowiedzi zostają zapisane, ale nie są tu już pokazywane. Tego nie da się tu cofnąć."
+    "deleteSays": "Klasa zostanie usunięta na zawsze: kod dołączania przestaje działać, uczniowie ({count}) tracą dostęp do klasy i do jej bazy wiedzy, a wszystko, co jest w klasie, znika razem z nią — także zapisane w klasie odpowiedzi uczniów ({answers}), jej lekcje i sesje. Sama baza wiedzy zostaje, a uczniowie zachowują swoje konta. Tego nie da się cofnąć.",
+    "deleteSaysOld": "Ten serwer nie umie jeszcze usunąć klasy, więc zostanie ona tylko rozebrana: kod dołączania przestaje działać, uczniowie ({count}) tracą dostęp do klasy i do tego, co otwierała, a klasa znika z tej listy. Ich odpowiedzi zostają zapisane, ale nie są tu już pokazywane."
   },
   "qr": {
     "label": "Kod QR klasy {name}",
@@ -218,5 +220,50 @@
     "accountSays": "Ma konto — wchodzi, logując się. Link nie jest potrzebny.",
     "noKey": "Nie mogę otworzyć klucza tej osoby (brak klucza obszaru klasy na tym urządzeniu).",
     "noOldLink": "Tego linku nie da się już odczytać — daj nowy link."
+  },
+  "session": {
+    "noKey": "To urządzenie nie może jeszcze otworzyć sesji (brak klucza klasy) — próbuje dalej.",
+    "lobby": "Za chwilę zacznie się sesja Twojej klasy",
+    "running": "Sesja trwa — weź udział",
+    "paused": "Sesja jest wstrzymana",
+    "done": "Sesja się skończyła — Twój wynik",
+    "onList": "jesteś na liście",
+    "take": "Weź udział",
+    "hide": "Zwiń",
+    "joining": "Dołączanie do sesji…",
+    "forClass": "Dla klasy",
+    "noClass": "— bez klasy (wybierz obszar) —",
+    "forClassSays": "Sesja odbywa się w klasie „{name}\": każdy uczeń klasy zobaczy ją na stronie klasy i jest w niej bez kodu. Kod albo link są potrzebne tylko innym.",
+    "forClassTag": "klasa {name}",
+    "newForClass": "Nowa sesja dla klasy",
+    "listItem": "{kind} — {date}",
+    "roster": "Klasa {name} w tej sesji",
+    "counts": "w sesji {joined} z {total} · połączonych teraz {present}",
+    "answeredNow": {
+      "one": "odpowiedziało: {count} z {total}",
+      "few": "odpowiedziało: {count} z {total}",
+      "many": "odpowiedziało: {count} z {total}",
+      "other": "odpowiedziało: {count} z {total}"
+    },
+    "rosterSays": "Uczniowie dołączają sami, gdy tylko mają otwartą stronę klasy. Zielony: połączony teraz; niebieski: w sesji, ale niepołączony; szary: jeszcze nie otworzył strony klasy.",
+    "other": "spoza klasy (kod lub link)",
+    "state": {
+      "present": "połączony",
+      "joined": "w sesji",
+      "away": "jeszcze go nie ma"
+    },
+    "answered": "odpowiedział",
+    "points": {
+      "one": "{count} punkt",
+      "few": "{count} punkty",
+      "many": "{count} punktów",
+      "other": "{count} punktu"
+    },
+    "answers": {
+      "one": "{count} odpowiedź, dobrze {right}",
+      "few": "{count} odpowiedzi, dobrze {right}",
+      "many": "{count} odpowiedzi, dobrze {right}",
+      "other": "{count} odpowiedzi, dobrze {right}"
+    }
   }
 }

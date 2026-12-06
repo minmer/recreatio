@@ -15,7 +15,8 @@
  */
 
 import { setParent } from '../../communities/communityStore';
-import { createArea, dropFromArea, loadAreas, type AreaRow } from '../../areas/area';
+import { AREA_DELETED_EVENT, createArea, deleteArea, deletionUnknown, dropFromArea, loadAreaDeletion, loadAreas, type AreaDeletionPlan, type AreaRow } from '../../areas/area';
+import { blockerLines } from '../../areas/areaDeletionText';
 import { baseKey } from '../../areas/courseBases';
 import { loadImportKeys, saveImportKeys, saveProfile, setArchived, type ImportKey } from '../../areas/profile';
 import { areaKeys, setMemberName } from '../../chat/chat';
@@ -69,6 +70,8 @@ export function forgetClasses(): void {
   areasOnce = null;
   keysOnce.clear();
 }
+/* 2026-12-06 — ein Bereich wurde gelöscht (auch eine Klasse auf ihrer eigenen Seite): die Listen sind alt. */
+if (typeof window !== 'undefined') window.addEventListener(AREA_DELETED_EVENT, () => forgetClasses());
 
 /*
   2026-12-06 — EBEN BEIGETRETEN: die Seite der Klasse sagt es einmal („Jesteś w klasie …"). Nach dem Anlegen eines Kontos oder dem
@@ -216,14 +219,50 @@ export async function renewJoinLink(me: Me, klass: ClassOf): Promise<string> {
   return link.url;
 }
 
-/** Beitreten schliessen — der Code gilt nicht mehr; wer drin ist, bleibt. */
 /**
- * 2026-12-06 (Eigentümer: „die Möglichkeit zu löschen") — EINE KLASSE LÖSCHEN, mit dem, was es gibt (ein Bereich wird im Dienst nie
- * gelöscht): der Link zum Beitreten hört auf, die Rolle der Uczniowie verlässt die Klasse und den Bereich der Baza (die Schüler verlieren
- * den Zugang, den die Klasse gab), die Klasse merkt sich die Baza nicht mehr (sie steht in keiner Liste von Klassen) und der Bereich wird
- * archiviert. Die Antworten der Schüler bleiben im Bereich gespeichert (nichts wird vernichtet), gezeigt werden sie nicht mehr.
+ * Wie eine Klasse gelöscht wird: `delete` — der Dienst löscht den Bereich der Klasse ganz (mit der Vorschau, was mitgeht
+ * und ob etwas im Weg steht); `takeApart` — ein älterer Dienst kennt das Löschen eines Bereichs noch nicht (404), dann
+ * wird die Klasse nur auseinandergenommen (wie bis 2026-12-06).
  */
-export async function deleteClass(klass: ClassOf, baseAreaId: string | null): Promise<void> {
+export type ClassDeletion =
+  | { readonly kind: 'delete'; readonly plan: AreaDeletionPlan }
+  | { readonly kind: 'takeApart' };
+
+/** Vorher fragen, wie gelöscht würde — die Bestätigung sagt es dann richtig. */
+export async function classDeletion(klass: ClassOf): Promise<ClassDeletion> {
+  try {
+    return { kind: 'delete', plan: await loadAreaDeletion(klass.areaId) };
+  } catch (e) {
+    if (deletionUnknown(e)) return { kind: 'takeApart' };
+    throw e;
+  }
+}
+
+/**
+ * 2026-12-06 (Eigentümer: „die Möglichkeit zu löschen"; eine Lehrerin: „Klassen löschen") — EINE KLASSE LÖSCHEN: der
+ * Bereich der Klasse geht ganz (`deleteArea`) — der Link zum Beitreten, die Rolle der Uczniowie (mit ihrem Zugang zur
+ * Baza), die Antworten der Schüler in der Klasse, Lektionen und Sitzungen, Przyjęcia; die Baza selbst bleibt. Steht
+ * etwas im Weg, sagt der Fehler es. Nur wenn der Dienst das Löschen noch nicht kennt, wird die Klasse wie bisher
+ * auseinandergenommen: der Link hört auf, die Rolle der Uczniowie verlässt die Klasse und den Bereich der Baza, die
+ * Klasse merkt sich die Baza nicht mehr und wird archiviert (die Antworten bleiben dann gespeichert).
+ */
+export async function deleteClass(klass: ClassOf, baseAreaId: string | null, how?: ClassDeletion): Promise<void> {
+  const way = how ?? await classDeletion(klass);
+  if (way.kind === 'delete') {
+    const { plan } = way;
+    if (!plan.mayDelete) throw new WorkspaceError(blockerLines(t, plan).join(' '));
+    if (plan.needsLetGo) throw new WorkspaceError(t('cogitaClass.err.deleteUses'));
+    await deleteArea(klass.areaId, plan.name);
+    classSeen.delete(klass.areaId);
+    forgetKeys();
+    forgetClasses();
+    return;
+  }
+  await takeApart(klass, baseAreaId);
+}
+
+/** Der alte Weg (ein Dienst ohne Löschen eines Bereichs): auseinandernehmen und archivieren. */
+async function takeApart(klass: ClassOf, baseAreaId: string | null): Promise<void> {
   if (klass.joinInvitationId !== null) await revokeLink(klass.joinInvitationId, false).catch(() => undefined);
   if (klass.studentsRoleId !== null) {
     await dropFromArea(klass.areaId, klass.studentsRoleId).catch(() => undefined);
@@ -238,6 +277,7 @@ export async function deleteClass(klass: ClassOf, baseAreaId: string | null): Pr
   forgetClasses();
 }
 
+/** Beitreten schliessen — der Code gilt nicht mehr; wer drin ist, bleibt. */
 export async function closeJoining(klass: ClassOf): Promise<void> {
   if (klass.joinInvitationId === null) return;
   await revokeLink(klass.joinInvitationId, false);

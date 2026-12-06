@@ -1,0 +1,72 @@
+{
+  "zone": {
+    "title": "Bereich löschen",
+    "lead": "Löscht diesen Bereich mit allem, was darin liegt — für alle, endgültig.",
+    "open": "Bereich löschen…"
+  },
+  "modal": {
+    "title": "„{name}“ löschen?",
+    "checking": "Prüfe, was gelöscht würde…",
+    "checkFailed": "Es ließ sich nicht prüfen, was gelöscht würde.",
+    "cannot": "Dieser Bereich lässt sich jetzt nicht löschen:",
+    "willGo": "Mit dem Bereich endgültig gelöscht:",
+    "area": "der Bereich „{name}“ mit seinen Schlüsseln, Mitgliedschaften, Links und Einstellungen",
+    "emptied": "Seiten, die nur zu diesem Bereich gehören, werden geleert (die Adresse bleibt belegt): {pages}",
+    "unbound": "Seiten, die auch zu anderen Bereichen gehören, verlieren nur diesen Bereich: {pages}",
+    "roles": "Rollen, die es nur für diesen Bereich gab, gelten nicht mehr: {names}",
+    "controllers": "Verantwortliche für die Daten mit Sitz hier werden geschlossen (ihre Geschichte bleibt): {names}",
+    "stays": "Die Menschen behalten ihre Konten; andere Bereiche und ihr Inhalt bleiben.",
+    "letGo": "Auch diese löschen, obwohl sie anderswo benutzt werden",
+    "typeName": "Zur Bestätigung den Namen des Bereichs eingeben — <b>{name}</b>",
+    "go": "Endgültig löschen",
+    "working": "Lösche…",
+    "failed": "Der Bereich ließ sich nicht löschen.",
+    "noUndo": "Das lässt sich nicht rückgängig machen."
+  },
+  "count": {
+    "instances": { "one": "{count} Bereich darin, der zu einer Einsendung gehört", "other": "{count} Bereiche darin, die zu Einsendungen gehören" },
+    "members": { "one": "der Zugang von {count} Mitglied", "other": "der Zugang von {count} Mitgliedern" },
+    "seats": { "one": "{count} Person mit Link oder Einsendung (ihr Platz hier)", "other": "{count} Personen mit Link oder Einsendung (ihre Plätze hier)" },
+    "forms": { "one": "{count} Formular", "other": "{count} Formulare" },
+    "submissions": { "one": "{count} Einsendung", "other": "{count} Einsendungen" },
+    "otherModules": { "one": "{count} weiterer Baustein", "other": "{count} weitere Bausteine" },
+    "chats": { "one": "{count} Gespräch", "other": "{count} Gespräche" },
+    "messages": { "one": "{count} Nachricht", "other": "{count} Nachrichten" },
+    "attachments": { "one": "{count} angehängte Datei", "other": "{count} angehängte Dateien" },
+    "calendars": { "one": "{count} Kalender", "other": "{count} Kalender" },
+    "items": { "one": "{count} Kalendereintrag", "other": "{count} Kalendereinträge" },
+    "tasks": { "one": "{count} Aufgabe", "other": "{count} Aufgaben" },
+    "libraries": { "one": "{count} Bibliothek", "other": "{count} Bibliotheken" },
+    "knowledgeBases": { "one": "{count} Wissensbasis", "other": "{count} Wissensbasen" },
+    "scriptoria": { "one": "{count} Scriptorium", "other": "{count} Scriptorien" },
+    "entries": { "one": "{count} Eintrag darin", "other": "{count} Einträge darin" },
+    "files": { "one": "{count} Datei darin", "other": "{count} Dateien darin" },
+    "answers": { "one": "{count} gespeicherter Satz von Antworten der Lernenden", "other": "{count} gespeicherte Sätze von Antworten der Lernenden" },
+    "sessions": { "one": "{count} Unterrichts- oder Spielsitzung", "other": "{count} Unterrichts- oder Spielsitzungen" },
+    "roles": { "one": "{count} Rolle, die es nur für diesen Bereich gab", "other": "{count} Rollen, die es nur für diesen Bereich gab" },
+    "links": { "one": "{count} Link mit Zugang", "other": "{count} Links mit Zugang" },
+    "placedElsewhere": { "one": "{count} Baustein auf einer anderen Seite (er verschwindet dort)", "other": "{count} Bausteine auf anderen Seiten (sie verschwinden dort)" }
+  },
+  "blocker": {
+    "personal": "Das ist dein eigener privater Bereich — er gehört zu deinem Konto und lässt sich nicht löschen.",
+    "conversation": "Das ist der Bereich eines Gesprächs zu zweit — er gehört beiden.",
+    "virtualArea": "Dieser Bereich ist die Regel eines Formulars („Bereiche der Personen“). Entferne ihn in den Einstellungen des Formulars.",
+    "instance": "Dieser Bereich gehört zu einer Einsendung. Er geht, wenn die Einsendung oder ihr Formular gelöscht wird.",
+    "children": "Bereiche darin: {areas}. Lösche sie zuerst oder hänge sie woandershin.",
+    "controller": "Der Verantwortliche für die Daten {name} hat hier seinen Sitz, und andere Bereiche hängen an ihm: {areas}. Gib ihnen zuerst einen anderen.",
+    "pages": "Dieser Bereich steht für öffentliche Seiten gerade, die bleiben: {pages}. Wähle zuerst im Seiteneditor einen anderen verantwortlichen Bereich.",
+    "foreignForms": "Formulare anderer Bereiche versiegeln Fragen für diesen Bereich ({areas}). Ändere zuerst diese Formulare.",
+    "seatEntries": {
+      "one": "{count} Einsendung in einem Formular eines anderen Bereichs kam nur über einen Platz in diesem Bereich zustande.",
+      "other": "{count} Einsendungen in Formularen anderer Bereiche kamen nur über Plätze in diesem Bereich zustande."
+    },
+    "uses": "Die Wissensbasen oder Bibliotheken dieses Bereichs werden anderswo benutzt — {what}. Sie würden mitgelöscht.",
+    "other": "Etwas anderes steht im Weg ({code})."
+  },
+  "uses": {
+    "areas": "gemerkt von {areas}",
+    "answers": { "one": "{count} gespeicherter Satz Antworten außerhalb", "other": "{count} gespeicherte Sätze Antworten außerhalb" },
+    "sessions": { "one": "{count} Sitzung außerhalb", "other": "{count} Sitzungen außerhalb" },
+    "references": { "one": "{count} Verweis aus einer anderen Bibliothek", "other": "{count} Verweise aus anderen Bibliotheken" }
+  }
+}

@@ -28,7 +28,7 @@ import {
 import { newId } from '../core/ids';
 import type { Ring, SealedRole } from '../core/keys';
 import { t } from '../core/i18n';
-import { call, WorkspaceError } from '../core/session';
+import { call, Unreachable, WorkspaceError } from '../core/session';
 
 /**
  * Die AAD des Epochenschlüssels — an EINER Stelle, wie in `keys.ts`.
@@ -499,3 +499,56 @@ export const dropFromArea = (
     method: 'POST',
     body: JSON.stringify({ roleId })
   });
+
+/* -- 2026-12-06: einen Bereich löschen ------------------------------------------------------------------------------ */
+
+/** Was im Weg steht (`overridable`: geht nur mit ausdrücklicher Zustimmung mit) — `code` wie im Dienst (AreaDeletion.cs). */
+export interface AreaDeletionBlocker {
+  readonly code: 'personal' | 'conversation' | 'virtualArea' | 'instance' | 'children' | 'controller' | 'pages' | 'foreignForms' | 'seatEntries' | 'uses' | string;
+  readonly detail: unknown;
+  readonly overridable: boolean;
+}
+
+/** Die Vorschau: darf ich, was ginge mit, was steht im Weg. */
+export interface AreaDeletionPlan {
+  readonly areaId: string;
+  readonly name: string;
+  readonly mayDelete: boolean;
+  /** Eine Baza oder Bibliothek wird anderswo benutzt: löschen nur mit `letGoUses`. */
+  readonly needsLetGo: boolean;
+  readonly blockers: readonly AreaDeletionBlocker[];
+  /** instances, members, seats, roles, links, emptiedPages, unboundPages, placedElsewhere, forms, modules, submissions, chats, messages, attachments, calendars, items, tasks, libraries, knowledgeBases, scriptoria, entries, files, answers, sessions */
+  readonly counts: Readonly<Record<string, number>>;
+  /** Rollen, die es nur für diesen Bereich gab — sie werden Grabsteine. */
+  readonly roles: readonly string[];
+  readonly emptiedPages: readonly string[];
+  readonly unboundPages: readonly string[];
+  /** Administratorzy danych mit Heimat hier, die geschlossen werden. */
+  readonly controllers: readonly string[];
+}
+
+/** Nach dem Löschen eines Bereichs — wer Listen von Bereichen zwischenspeichert, vergisst sie (`detail`: die Kennung). */
+export const AREA_DELETED_EVENT = 'recreatio:area-deleted';
+
+export const loadAreaDeletion = (areaId: string): Promise<AreaDeletionPlan> =>
+  call(`/workspace/area/${encodeURIComponent(areaId)}/delete`);
+
+/**
+ * Den Bereich LÖSCHEN — mit allem, was in ihm liegt, in einer Transaktion des Dienstes. `confirm`: sein Name, getippt.
+ * `letGoUses`: auch wenn seine Bazy anderswo benutzt werden. Danach vergessen die Listen ihn (`AREA_DELETED_EVENT`).
+ */
+export async function deleteArea(areaId: string, confirm: string, letGoUses = false): Promise<{ ok: boolean; removed: Readonly<Record<string, number>> }> {
+  const done = await call<{ ok: boolean; removed: Readonly<Record<string, number>> }>(`/workspace/area/${encodeURIComponent(areaId)}/delete`, {
+    method: 'POST',
+    body: JSON.stringify({ confirm, letGoUses })
+  });
+  window.dispatchEvent(new CustomEvent(AREA_DELETED_EVENT, { detail: areaId }));
+  return done;
+}
+
+/**
+ * Kennt der Dienst das Löschen noch nicht (ein älterer Stand: die Adresse gibt es nicht — 404 ohne Antwort)? Ein Nein
+ * des neuen Dienstes kommt immer mit einer Antwort (`error`, `code`), und „kein Netz" ist etwas anderes.
+ */
+export const deletionUnknown = (e: unknown): boolean =>
+  e instanceof WorkspaceError && !(e instanceof Unreachable) && e.detail === null;

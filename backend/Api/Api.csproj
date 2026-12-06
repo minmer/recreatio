@@ -53,6 +53,11 @@
     <ProjectReference Include="..\Kernel\Kernel.csproj" />
   </ItemGroup>
 
+  <!-- 2026-12-06 — Api.Tests prüft das Löschen eines Bereichs und eines Kontos an einer eigenen LocalDB (AreaDeletionChecks). -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Api.Tests" />
+  </ItemGroup>
+
   <ItemGroup>
     <!--
       Die Skripte reisen IM Programm mit. Ein Migrationslauf, der seine Dateien

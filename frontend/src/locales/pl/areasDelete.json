@@ -1,0 +1,74 @@
+{
+  "zone": {
+    "title": "Usuń obszar",
+    "lead": "Usuwa ten obszar ze wszystkim, co w nim jest — dla wszystkich, na zawsze.",
+    "open": "Usuń obszar…"
+  },
+  "modal": {
+    "title": "Usunąć „{name}”?",
+    "checking": "Sprawdzam, co zostałoby usunięte…",
+    "checkFailed": "Nie udało się sprawdzić, co zostałoby usunięte.",
+    "cannot": "Tego obszaru nie można teraz usunąć:",
+    "willGo": "Razem z obszarem zostanie usunięte na zawsze:",
+    "area": "obszar „{name}” z jego kluczami, członkostwami, linkami i ustawieniami",
+    "emptied": "Strony należące tylko do tego obszaru zostaną opróżnione (adres pozostaje zajęty): {pages}",
+    "unbound": "Strony należące też do innych obszarów stracą tylko ten obszar: {pages}",
+    "roles": "Role, które istniały tylko dla tego obszaru, przestaną działać: {names}",
+    "controllers": "Administratorzy danych z siedzibą tutaj zostaną zamknięci (ich historia zostaje): {names}",
+    "stays": "Ludzie zachowują swoje konta; inne obszary i ich treść zostają.",
+    "letGo": "Usuń także to, choć jest używane gdzie indziej",
+    "typeName": "Aby potwierdzić, wpisz nazwę obszaru — <b>{name}</b>",
+    "go": "Usuń na zawsze",
+    "working": "Usuwam…",
+    "failed": "Nie udało się usunąć obszaru.",
+    "noUndo": "Tego nie da się cofnąć."
+  },
+  "count": {
+    "instances": { "one": "{count} obszar w nim, należący do zgłoszenia", "few": "{count} obszary w nim, należące do zgłoszeń", "many": "{count} obszarów w nim, należących do zgłoszeń", "other": "{count} obszaru w nim, należącego do zgłoszeń" },
+    "members": { "one": "dostęp {count} członka", "few": "dostęp {count} członków", "many": "dostęp {count} członków", "other": "dostęp {count} członka" },
+    "seats": { "one": "{count} osoba z linkiem lub zgłoszeniem (jej miejsce tutaj)", "few": "{count} osoby z linkiem lub zgłoszeniem (ich miejsca tutaj)", "many": "{count} osób z linkiem lub zgłoszeniem (ich miejsca tutaj)", "other": "{count} osoby z linkiem lub zgłoszeniem (ich miejsca tutaj)" },
+    "forms": { "one": "{count} formularz", "few": "{count} formularze", "many": "{count} formularzy", "other": "{count} formularza" },
+    "submissions": { "one": "{count} zgłoszenie", "few": "{count} zgłoszenia", "many": "{count} zgłoszeń", "other": "{count} zgłoszenia" },
+    "otherModules": { "one": "{count} inny moduł strony", "few": "{count} inne moduły strony", "many": "{count} innych modułów strony", "other": "{count} innego modułu strony" },
+    "chats": { "one": "{count} rozmowa", "few": "{count} rozmowy", "many": "{count} rozmów", "other": "{count} rozmowy" },
+    "messages": { "one": "{count} wiadomość", "few": "{count} wiadomości", "many": "{count} wiadomości", "other": "{count} wiadomości" },
+    "attachments": { "one": "{count} załączony plik", "few": "{count} załączone pliki", "many": "{count} załączonych plików", "other": "{count} załączonego pliku" },
+    "calendars": { "one": "{count} kalendarz", "few": "{count} kalendarze", "many": "{count} kalendarzy", "other": "{count} kalendarza" },
+    "items": { "one": "{count} wpis w kalendarzu", "few": "{count} wpisy w kalendarzu", "many": "{count} wpisów w kalendarzu", "other": "{count} wpisu w kalendarzu" },
+    "tasks": { "one": "{count} zadanie", "few": "{count} zadania", "many": "{count} zadań", "other": "{count} zadania" },
+    "libraries": { "one": "{count} biblioteka", "few": "{count} biblioteki", "many": "{count} bibliotek", "other": "{count} biblioteki" },
+    "knowledgeBases": { "one": "{count} baza wiedzy", "few": "{count} bazy wiedzy", "many": "{count} baz wiedzy", "other": "{count} bazy wiedzy" },
+    "scriptoria": { "one": "{count} Scriptorium", "few": "{count} Scriptoria", "many": "{count} Scriptoriów", "other": "{count} Scriptorium" },
+    "entries": { "one": "{count} wpis w nich", "few": "{count} wpisy w nich", "many": "{count} wpisów w nich", "other": "{count} wpisu w nich" },
+    "files": { "one": "{count} plik w nich", "few": "{count} pliki w nich", "many": "{count} plików w nich", "other": "{count} pliku w nich" },
+    "answers": { "one": "{count} zapisany zestaw odpowiedzi uczących się", "few": "{count} zapisane zestawy odpowiedzi uczących się", "many": "{count} zapisanych zestawów odpowiedzi uczących się", "other": "{count} zapisanego zestawu odpowiedzi uczących się" },
+    "sessions": { "one": "{count} sesja lekcji lub gry", "few": "{count} sesje lekcji lub gry", "many": "{count} sesji lekcji lub gry", "other": "{count} sesji lekcji lub gry" },
+    "roles": { "one": "{count} rola istniejąca tylko dla tego obszaru", "few": "{count} role istniejące tylko dla tego obszaru", "many": "{count} ról istniejących tylko dla tego obszaru", "other": "{count} roli istniejącej tylko dla tego obszaru" },
+    "links": { "one": "{count} link z dostępem", "few": "{count} linki z dostępem", "many": "{count} linków z dostępem", "other": "{count} linku z dostępem" },
+    "placedElsewhere": { "one": "{count} moduł na innej stronie (tam zniknie)", "few": "{count} moduły na innych stronach (tam znikną)", "many": "{count} modułów na innych stronach (tam znikną)", "other": "{count} modułu na innych stronach (tam zniknie)" }
+  },
+  "blocker": {
+    "personal": "To Twój prywatny obszar — należy do Twojego konta i nie można go usunąć.",
+    "conversation": "To obszar rozmowy dwóch osób — należy do obu.",
+    "virtualArea": "Ten obszar jest regułą formularza („Obszary osób”). Usuń go w ustawieniach formularza.",
+    "instance": "Ten obszar należy do jednego zgłoszenia. Zniknie razem ze zgłoszeniem albo formularzem.",
+    "children": "Obszary w środku: {areas}. Najpierw je usuń albo przenieś gdzie indziej.",
+    "controller": "Administrator danych {name} ma tu swoją siedzibę, a inne obszary na nim polegają: {areas}. Najpierw wskaż im innego.",
+    "pages": "Ten obszar odpowiada za strony publiczne, które zostają: {pages}. Najpierw wskaż w edytorze strony inny odpowiedzialny obszar.",
+    "foreignForms": "Formularze innych obszarów szyfrują pytania dla tego obszaru ({areas}). Najpierw zmień te formularze.",
+    "seatEntries": {
+      "one": "{count} zgłoszenie w formularzu innego obszaru powstało tylko przez miejsce w tym obszarze.",
+      "few": "{count} zgłoszenia w formularzach innych obszarów powstały tylko przez miejsca w tym obszarze.",
+      "many": "{count} zgłoszeń w formularzach innych obszarów powstało tylko przez miejsca w tym obszarze.",
+      "other": "{count} zgłoszenia w formularzach innych obszarów powstało tylko przez miejsca w tym obszarze."
+    },
+    "uses": "Bazy wiedzy lub biblioteki tego obszaru są używane gdzie indziej — {what}. Zostałyby usunięte razem z nim.",
+    "other": "Na przeszkodzie stoi coś innego ({code})."
+  },
+  "uses": {
+    "areas": "pamiętają je: {areas}",
+    "answers": { "one": "{count} zapisany zestaw odpowiedzi poza nim", "few": "{count} zapisane zestawy odpowiedzi poza nim", "many": "{count} zapisanych zestawów odpowiedzi poza nim", "other": "{count} zapisanego zestawu odpowiedzi poza nim" },
+    "sessions": { "one": "{count} sesja poza nim", "few": "{count} sesje poza nim", "many": "{count} sesji poza nim", "other": "{count} sesji poza nim" },
+    "references": { "one": "{count} odwołanie z innej biblioteki", "few": "{count} odwołania z innych bibliotek", "many": "{count} odwołań z innych bibliotek", "other": "{count} odwołania z innych bibliotek" }
+  }
+}

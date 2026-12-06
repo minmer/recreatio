@@ -1,0 +1,72 @@
+{
+  "zone": {
+    "title": "Delete area",
+    "lead": "Deletes this area with everything in it — for everyone, for good.",
+    "open": "Delete area…"
+  },
+  "modal": {
+    "title": "Delete “{name}”?",
+    "checking": "Checking what would be deleted…",
+    "checkFailed": "Could not check what would be deleted.",
+    "cannot": "This area cannot be deleted now:",
+    "willGo": "Deleted for good, together with the area:",
+    "area": "the area “{name}” with its keys, memberships, links and settings",
+    "emptied": "Pages that belong only to this area are emptied (the address stays taken): {pages}",
+    "unbound": "Pages that also belong to other areas only lose this area: {pages}",
+    "roles": "Roles that existed only for this area stop working: {names}",
+    "controllers": "Data controllers based here are closed (their history stays): {names}",
+    "stays": "People keep their accounts; other areas and their content stay.",
+    "letGo": "Delete these too, although they are used elsewhere",
+    "typeName": "Type the name of the area — <b>{name}</b> — to confirm",
+    "go": "Delete for good",
+    "working": "Deleting…",
+    "failed": "Could not delete the area.",
+    "noUndo": "This cannot be undone."
+  },
+  "count": {
+    "instances": { "one": "{count} area inside it that belongs to a form entry", "other": "{count} areas inside it that belong to form entries" },
+    "members": { "one": "access of {count} member", "other": "access of {count} members" },
+    "seats": { "one": "{count} person with a link or entry (their place here)", "other": "{count} people with a link or entry (their places here)" },
+    "forms": { "one": "{count} form", "other": "{count} forms" },
+    "submissions": { "one": "{count} form entry", "other": "{count} form entries" },
+    "otherModules": { "one": "{count} other page module", "other": "{count} other page modules" },
+    "chats": { "one": "{count} conversation", "other": "{count} conversations" },
+    "messages": { "one": "{count} message", "other": "{count} messages" },
+    "attachments": { "one": "{count} attached file", "other": "{count} attached files" },
+    "calendars": { "one": "{count} calendar", "other": "{count} calendars" },
+    "items": { "one": "{count} calendar entry", "other": "{count} calendar entries" },
+    "tasks": { "one": "{count} task", "other": "{count} tasks" },
+    "libraries": { "one": "{count} library", "other": "{count} libraries" },
+    "knowledgeBases": { "one": "{count} knowledge base", "other": "{count} knowledge bases" },
+    "scriptoria": { "one": "{count} Scriptorium", "other": "{count} Scriptoria" },
+    "entries": { "one": "{count} entry in them", "other": "{count} entries in them" },
+    "files": { "one": "{count} file in them", "other": "{count} files in them" },
+    "answers": { "one": "{count} saved set of learners' answers", "other": "{count} saved sets of learners' answers" },
+    "sessions": { "one": "{count} lesson or game session", "other": "{count} lesson or game sessions" },
+    "roles": { "one": "{count} role that existed only for this area", "other": "{count} roles that existed only for this area" },
+    "links": { "one": "{count} access link", "other": "{count} access links" },
+    "placedElsewhere": { "one": "{count} module shown on another page (it disappears there)", "other": "{count} modules shown on other pages (they disappear there)" }
+  },
+  "blocker": {
+    "personal": "This is your own private area — it belongs to your account and cannot be deleted.",
+    "conversation": "This is the area of a conversation between two people — it belongs to both of them.",
+    "virtualArea": "This area is the rule of a form (“areas of persons”). Remove it in that form's settings.",
+    "instance": "This area belongs to one form entry. It goes when the entry or its form is deleted.",
+    "children": "Areas inside it: {areas}. Delete them or move them elsewhere first.",
+    "controller": "The data controller {name} is based here, and other areas rely on it: {areas}. Give them another data controller first.",
+    "pages": "This area answers for public pages that stay: {pages}. Choose another responsible area in the page editor first.",
+    "foreignForms": "Forms of other areas keep questions sealed for this area ({areas}). Change those forms first.",
+    "seatEntries": {
+      "one": "{count} entry in a form of another area was made only through a place in this area.",
+      "other": "{count} entries in forms of other areas were made only through places in this area."
+    },
+    "uses": "The knowledge bases or libraries of this area are used elsewhere — {what}. They would be deleted too.",
+    "other": "Something else stands in the way ({code})."
+  },
+  "uses": {
+    "areas": "remembered by {areas}",
+    "answers": { "one": "{count} saved set of answers outside", "other": "{count} saved sets of answers outside" },
+    "sessions": { "one": "{count} session outside", "other": "{count} sessions outside" },
+    "references": { "one": "{count} reference from another library", "other": "{count} references from other libraries" }
+  }
+}

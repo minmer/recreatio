@@ -172,56 +172,17 @@ public static class AccountDeletion
             CryptographicOperations.ZeroMemory(passwordKey);
         }
 
-        var attachments = new List<Guid>();
-        var libraries = new List<Guid>();
-        var phones = new List<Guid>();
-        var removed = new Dictionary<string, int>();
-
-        await using (var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted))
-        {
-            var doomed = await DoomedAsync(connection, tx, who.Value.AccountId, ctx.RequestAborted);
-            await AnalyseAsync(connection, tx, doomed, ctx.RequestAborted);
-
-            await using var cmd = new SqlCommand(Delete, connection, tx) { CommandTimeout = 120 };
-            cmd.Parameters.AddWithValue("@account", who.Value.AccountId);
-            cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
-
-            await using (var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted))
-            {
-                // Erst die Dateien der Anhänge, dann die Zählung.
-                while (await reader.ReadAsync(ctx.RequestAborted)) attachments.Add(reader.GetGuid(0));
-                await reader.NextResultAsync(ctx.RequestAborted);
-                if (await reader.ReadAsync(ctx.RequestAborted))
-                {
-                    for (var i = 0; i < reader.FieldCount; i++) removed[reader.GetName(i)] = reader.GetInt32(i);
-                }
-                /* 0109 — die Bibliotheken, deren Ordner (Cogita-Dateien) nach dem Commit gehen. */
-                if (await reader.NextResultAsync(ctx.RequestAborted))
-                {
-                    while (await reader.ReadAsync(ctx.RequestAborted)) libraries.Add(reader.GetGuid(0));
-                }
-                /* 0114 — die Bereiche, deren Ordner mit Bildern aus MMS nach dem Commit gehen. */
-                if (await reader.NextResultAsync(ctx.RequestAborted))
-                {
-                    while (await reader.ReadAsync(ctx.RequestAborted)) phones.Add(reader.GetGuid(0));
-                }
-            }
-
-            await tx.CommitAsync(ctx.RequestAborted);
-        }
+        var left = new AreaPurge.Leftovers();
+        var removed = await PurgeAsync(connection, who.Value.AccountId, left, ctx.RequestAborted);
 
         /*
-         * Die Anhänge liegen als Dateien neben der Datenbank. Erst NACH dem
-         * Commit: scheiterte die Transaktion, wären sonst Dateien fort, auf die
-         * noch Nachrichten zeigen. Bleibt hier eine liegen, ist sie versiegelt
-         * und ohne Zeile — Rauschen, das niemand mehr adressiert.
+         * Die Anhänge liegen als Dateien neben der Datenbank (und die Ordner der
+         * Bibliotheken, 0109, und des Telefons, 0114). Erst NACH dem Commit:
+         * scheiterte die Transaktion, wären sonst Dateien fort, auf die noch
+         * Nachrichten zeigen. Bleibt hier eine liegen, ist sie versiegelt und
+         * ohne Zeile — Rauschen, das niemand mehr adressiert.
          */
-        foreach (var id in attachments)
-        {
-            try { File.Delete(Chat.AttachmentFile(config, id)); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-        }
-        foreach (var id in libraries) Library.DropFiles(config, id);
-        foreach (var id in phones) Phone.DropFiles(config, id);
+        AreaPurge.DropFiles(config, left);
 
         ctx.Response.Cookies.Delete(Auth.Cookie, new CookieOptions
         {
@@ -229,6 +190,49 @@ public static class AccountDeletion
         });
 
         await ctx.Response.WriteAsJsonAsync(new { ok = true, removed });
+    }
+
+    /// <summary>
+    /// Das Löschen in EINER Transaktion: was nur diesem Konto gehört, die sterbenden Bereiche (<see cref="AreaPurge"/>),
+    /// die Rollen als Grabsteine, das Konto. Gibt die Zählung zurück; die Dateien geht der Rufer nach dem Commit an.
+    /// </summary>
+    internal static async Task<Dictionary<string, int>> PurgeAsync(SqlConnection connection, Guid accountId, AreaPurge.Leftovers left, CancellationToken ct)
+    {
+        var removed = new Dictionary<string, int>();
+
+        await using (var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct))
+        {
+            var doomed = await DoomedAsync(connection, tx, accountId, ct);
+            await AnalyseAsync(connection, tx, doomed, ct);
+            var now = DateTimeOffset.UtcNow;
+
+            /* Gezählt, bevor etwas geht: die Rollen, die Bereiche, die eigenen Nachrichten. */
+            await using (var count = new SqlCommand("""
+                SELECT (SELECT COUNT(*) FROM #doomed), (SELECT COUNT(*) FROM #dead),
+                       (SELECT COUNT(*) FROM app.chat_message WHERE author_role_id IN (SELECT id FROM #doomed) AND deleted_at IS NULL);
+                """, connection, tx))
+            await using (var reader = await count.ExecuteReaderAsync(ct))
+            {
+                await reader.ReadAsync(ct);
+                removed["roles"] = reader.GetInt32(0);
+                removed["areas"] = reader.GetInt32(1);
+                removed["messages"] = reader.GetInt32(2);
+            }
+
+            /* 2026-12-06 — die sterbenden Bereiche und die Rollen gehen dort, wo auch ein Bereich sich selbst löscht. */
+            await AreaPurge.AreasAsync(connection, tx, now, left, ct);
+            await AreaPurge.RolesAsync(connection, tx, now, left, ct);
+
+            await using (var cmd = new SqlCommand(DeleteAccount, connection, tx) { CommandTimeout = 120 })
+            {
+                cmd.Parameters.AddWithValue("@account", accountId);
+                removed["devices"] = (int)(await cmd.ExecuteScalarAsync(ct))!;
+            }
+
+            await tx.CommitAsync(ct);
+        }
+
+        return removed;
     }
 
     private static async Task<bool> PasswordMatchesAsync(
@@ -381,371 +385,23 @@ public static class AccountDeletion
         """;
 
     /// <summary>
-    /// Das Löschen selbst — in der Reihenfolge der Fremdschlüssel (alle ohne
-    /// Kaskade). Zuerst die sterbenden Bereiche mit allem, was an ihnen hängt;
-    /// dann, was die Rollen anderswo hinterlassen; zuletzt das Konto.
+    /// Was danach noch dem KONTO gehört — nach den sterbenden Bereichen und den Rollen
+    /// (<see cref="AreaPurge"/>, seit 2026-12-06 dort, gemeinsam mit dem Löschen eines Bereichs).
     /// </summary>
-    private const string Delete = """
+    private const string DeleteAccount = """
         SET XACT_ABORT ON;
 
-        CREATE TABLE #cals (id uniqueidentifier PRIMARY KEY);
-        CREATE TABLE #items (id uniqueidentifier PRIMARY KEY);
-        CREATE TABLE #mods (id uniqueidentifier PRIMARY KEY);
-        CREATE TABLE #chats (id uniqueidentifier PRIMARY KEY);
-        CREATE TABLE #files (id uniqueidentifier PRIMARY KEY);
-        CREATE TABLE #libs (id uniqueidentifier PRIMARY KEY);
-        CREATE TABLE #phone (id uniqueidentifier PRIMARY KEY);
-
-        INSERT INTO #cals (id) SELECT id FROM app.calendar WHERE area_id IN (SELECT id FROM #dead);
-        INSERT INTO #items (id)
-        SELECT id FROM app.calendar_item
-        WHERE calendar_id IN (SELECT id FROM #cals) OR visibility_area_id IN (SELECT id FROM #dead);
-        INSERT INTO #mods (id) SELECT id FROM app.module WHERE area_id IN (SELECT id FROM #dead);
-        INSERT INTO #chats (id) SELECT id FROM app.chat WHERE area_id IN (SELECT id FROM #dead);
-
-        DECLARE @areas int = (SELECT COUNT(*) FROM #dead);
-        DECLARE @messages int = (SELECT COUNT(*) FROM app.chat_message
-                                  WHERE author_role_id IN (SELECT id FROM #doomed) AND deleted_at IS NULL);
-
-        -- ===== Die sterbenden Bereiche ====================================
-
-        -- Fremdes, das nur auf sie ZEIGT, zeigt künftig ins Leere statt ins Nichts.
-        UPDATE app.calendar SET visibility_area_id = NULL
-         WHERE visibility_area_id IN (SELECT id FROM #dead) AND id NOT IN (SELECT id FROM #cals);
-        UPDATE app.calendar_item SET reserve_area_id = NULL
-         WHERE reserve_area_id IN (SELECT id FROM #dead) AND id NOT IN (SELECT id FROM #items);
-        UPDATE app.resource SET reserve_area_id = NULL
-         WHERE reserve_area_id IN (SELECT id FROM #dead) AND area_id NOT IN (SELECT id FROM #dead);
-        UPDATE app.resource SET calendar_id = NULL
-         WHERE calendar_id IN (SELECT id FROM #cals) AND area_id NOT IN (SELECT id FROM #dead);
-        -- 0129 — WER GERADESTAND, ENDET SICHTBAR, und nichts davon wird gelöscht: Datensätze mit Heimat
-        -- in einem sterbenden Bereich werden geschlossen und ihre Anschlüsse enden überall; die
-        -- Anschlüsse sterbender Bereiche enden auch. Wo die Kette abreisst, steht es in
-        -- area_parent_ended — damit „wer stand am Tag X dafür gerade" eine Antwort behält. Die
-        -- Bereiche, die so niemanden mehr haben, nehmen nichts mehr an, bis jemand geradesteht.
-        UPDATE app.controller_attachment
-           SET state = N'ended', ended_at = @now, ended_reason = N'home-deleted'
-         WHERE state = N'live'
-           AND controller_id IN (SELECT id FROM app.data_controller WHERE home_area_id IN (SELECT id FROM #dead) AND closed_at IS NULL);
-        UPDATE app.controller_attachment
-           SET state = N'ended', ended_at = @now, ended_reason = N'area-deleted'
-         WHERE state = N'live' AND area_id IN (SELECT id FROM #dead);
-        UPDATE app.controller_attachment
-           SET state = N'cancelled', decided_at = @now
-         WHERE state IN (N'asked', N'offered')
-           AND (area_id IN (SELECT id FROM #dead)
-                OR controller_id IN (SELECT id FROM app.data_controller WHERE home_area_id IN (SELECT id FROM #dead)));
-        UPDATE app.data_controller SET closed_at = @now, closed_reason = N'home-deleted'
-         WHERE home_area_id IN (SELECT id FROM #dead) AND closed_at IS NULL;
-        INSERT INTO app.area_parent_ended (area_id, parent_area_id, ended_at)
-        SELECT a.id, a.parent_area_id, @now FROM app.area a
-         WHERE a.parent_area_id IS NOT NULL
-           AND (a.parent_area_id IN (SELECT id FROM #dead) OR a.id IN (SELECT id FROM #dead));
-        UPDATE app.slug SET controller_area_id = NULL WHERE controller_area_id IN (SELECT id FROM #dead);
-        -- 0133 — Profile, die in einem sterbenden Bereich veröffentlichten: dorthin geht nichts mehr, und die
-        -- Wizytówka unter seinem Schlüssel öffnet niemand mehr. Fragen unter seinem Schlüssel ebenso. (Ein
-        -- Baustein nur für seine Menschen bleibt so: ohne sie sieht ihn niemand ausser dem, der die Seite führt.)
-        -- Dynamisch: vor 0133 fehlen Tabelle und Spalte, und eine fehlende liesse den ganzen Stapel nicht übersetzen.
-        IF OBJECT_ID('app.area_profile', 'U') IS NOT NULL
-            EXEC sp_executesql N'
-                UPDATE app.area_profile SET publish_area_id = NULL WHERE publish_area_id IN (SELECT id FROM #dead);
-                UPDATE app.area_profile SET card_sealed = NULL, card_area_id = NULL, card_epoch = NULL WHERE card_area_id IN (SELECT id FROM #dead);';
-        IF COL_LENGTH('app.module', 'label_area_id') IS NOT NULL
-            EXEC sp_executesql N'UPDATE app.module SET label_area_id = NULL WHERE label_area_id IN (SELECT id FROM #dead);';
-        -- Ein Zertifikat, das eine Zusage befugte, bleibt (zurückgenommen) — sonst liesse sich die Unterschrift nicht mehr prüfen.
-        UPDATE app.certificate SET revoked_at = COALESCE(revoked_at, @now)
-         WHERE id IN (SELECT certificate_id FROM app.controller_attachment WHERE certificate_id IS NOT NULL)
-           AND (scope_id IN (SELECT id FROM #dead) OR subject_role_id IN (SELECT id FROM #doomed));
-
-        UPDATE app.area SET parent_area_id = NULL
-         WHERE parent_area_id IN (SELECT id FROM #dead) AND id NOT IN (SELECT id FROM #dead);
-        UPDATE app.module SET extends_id = NULL
-         WHERE extends_id IN (SELECT id FROM #mods) AND id NOT IN (SELECT id FROM #mods);
-        -- 0070: ein Teil eines sterbenden Termins, der selbst bleibt, wird ein eigener Termin.
-        UPDATE app.calendar_item SET parent_item_id = NULL
-         WHERE parent_item_id IN (SELECT id FROM #items) AND id NOT IN (SELECT id FROM #items);
-
-        -- Termine
-        -- 0132: Einträge an Vorkommen (die Intentionen sind dorthin gezogen), Werte und Schemata unter toten Bereichen.
-        IF OBJECT_ID(N'app.occurrence_record', N'U') IS NOT NULL
-        BEGIN
-            DELETE FROM app.mass_intention_field
-             WHERE intention_id IN (SELECT id FROM app.occurrence_record WHERE item_id IN (SELECT id FROM #items));
-            DELETE FROM app.mass_intention
-             WHERE id IN (SELECT id FROM app.occurrence_record WHERE item_id IN (SELECT id FROM #items));
-            DELETE FROM app.occurrence_record_value
-             WHERE record_id IN (SELECT id FROM app.occurrence_record WHERE item_id IN (SELECT id FROM #items))
-                OR area_id IN (SELECT id FROM #dead);
-            DELETE FROM app.occurrence_record WHERE item_id IN (SELECT id FROM #items);
-            DELETE FROM app.calendar_value WHERE item_id IN (SELECT id FROM #items) OR area_id IN (SELECT id FROM #dead);
-            -- Als eigener Stapel: vor 0132 gibt es die Spalte nicht, und der ganze Text liesse sich sonst nicht übersetzen.
-            EXEC sp_executesql N'UPDATE app.calendar_item SET scheme_id = NULL
-             WHERE scheme_id IN (SELECT id FROM app.calendar_doc WHERE area_id IN (SELECT id FROM #dead));';
-            DELETE FROM app.calendar_doc WHERE area_id IN (SELECT id FROM #dead);
-        END
-        DELETE FROM app.mass_intention_field
-         WHERE intention_id IN (SELECT id FROM app.mass_intention WHERE item_id IN (SELECT id FROM #items))
-            OR area_id IN (SELECT id FROM #dead);
-        DELETE FROM app.mass_intention    WHERE item_id IN (SELECT id FROM #items);
-        DELETE FROM app.calendar_presence WHERE item_id IN (SELECT id FROM #items);
-        DELETE FROM app.calendar_field    WHERE item_id IN (SELECT id FROM #items) OR area_id IN (SELECT id FROM #dead);
-        DELETE FROM app.calendar_exception WHERE item_id IN (SELECT id FROM #items);
-        DELETE FROM app.offer_state
-         WHERE item_id IN (SELECT id FROM #items)
-            OR resource_id IN (SELECT id FROM app.resource WHERE area_id IN (SELECT id FROM #dead));
-        DELETE FROM app.claim
-         WHERE item_id IN (SELECT id FROM #items)
-            OR resource_id IN (SELECT id FROM app.resource WHERE area_id IN (SELECT id FROM #dead));
-        DELETE FROM app.slot_booking WHERE item_id IN (SELECT id FROM #items);
-        DELETE FROM app.slot_request WHERE item_id IN (SELECT id FROM #items);
-        DELETE FROM app.item_slot    WHERE item_id IN (SELECT id FROM #items);
-
-        -- Dinge: Kinder vor Eltern (ein Zimmer zeigt auf sein Haus).
-        WHILE EXISTS (SELECT 1 FROM app.resource WHERE area_id IN (SELECT id FROM #dead))
-            DELETE FROM app.resource
-             WHERE area_id IN (SELECT id FROM #dead)
-               AND id NOT IN (SELECT parent_id FROM app.resource WHERE parent_id IS NOT NULL);
-
-        DELETE FROM app.calendar_item WHERE id IN (SELECT id FROM #items);
-        DELETE FROM app.calendar      WHERE id IN (SELECT id FROM #cals);
-
-        -- Gespräche
-        DELETE FROM app.chat_mark
-         WHERE message_id IN (SELECT id FROM app.chat_message WHERE chat_id IN (SELECT id FROM #chats));
-        INSERT INTO #files (id) SELECT id FROM app.chat_attachment WHERE chat_id IN (SELECT id FROM #chats);
-        DELETE FROM app.chat_attachment WHERE chat_id IN (SELECT id FROM #chats);
-        DELETE FROM app.chat_presence WHERE chat_id IN (SELECT id FROM #chats);
-        DELETE FROM app.chat_preference
-         WHERE scope_id IN (SELECT id FROM #chats) OR scope_id IN (SELECT id FROM #dead);
-        DELETE FROM app.chat_message_version
-         WHERE message_id IN (SELECT id FROM app.chat_message WHERE chat_id IN (SELECT id FROM #chats));
-        -- 0080/0081: Formulare an einer Rozmowa oder an „Napisz do nas" (Audience) — von beiden Seiten her.
-        DELETE FROM app.audience_form
-         WHERE (subject_kind = N'chat' AND subject_id IN (SELECT id FROM #chats))
-            OR (subject_kind = N'module' AND subject_id IN (SELECT id FROM #mods))
-            OR module_id IN (SELECT id FROM #mods);
-        DELETE FROM app.chat_read     WHERE chat_id IN (SELECT id FROM #chats);
-        DELETE FROM app.chat_seat_key WHERE chat_id IN (SELECT id FROM #chats);
-        DELETE FROM app.chat_message  WHERE chat_id IN (SELECT id FROM #chats);
-        -- 0068: die Themen gehören zur Rozmowa.
-        DELETE FROM app.topic WHERE chat_id IN (SELECT id FROM #chats);
-        DELETE FROM app.chat          WHERE id IN (SELECT id FROM #chats);
-
-        -- Aufgaben
-        DELETE FROM app.task_done WHERE task_id IN (SELECT id FROM app.task WHERE area_id IN (SELECT id FROM #dead));
-        DELETE FROM app.task      WHERE area_id IN (SELECT id FROM #dead);
-
-        -- Bibliotheken (0064) — mit allem, was darin steht, auch dem Veröffentlichten
-        INSERT INTO #libs (id) SELECT id FROM app.library WHERE area_id IN (SELECT id FROM #dead);
-
-        -- 0109: Cogita — Sitzungen der sterbenden Bereiche, Antworten, Fassungen und Dateien ihrer Bibliotheken.
-        DELETE FROM app.cogita_game_position WHERE session_id IN (SELECT id FROM app.cogita_session WHERE area_id IN (SELECT id FROM #dead));
-        DELETE FROM app.cogita_game_state    WHERE session_id IN (SELECT id FROM app.cogita_session WHERE area_id IN (SELECT id FROM #dead));
-        DELETE FROM app.cogita_session_key   WHERE session_id IN (SELECT id FROM app.cogita_session WHERE area_id IN (SELECT id FROM #dead));
-        DELETE FROM app.cogita_session_event WHERE session_id IN (SELECT id FROM app.cogita_session WHERE area_id IN (SELECT id FROM #dead));
-        DELETE FROM app.cogita_session       WHERE area_id IN (SELECT id FROM #dead);
-        UPDATE app.cogita_session SET library_id = NULL WHERE library_id IN (SELECT id FROM #libs);
-        DELETE FROM app.learn_batch WHERE area_id IN (SELECT id FROM #dead) OR library_id IN (SELECT id FROM #libs);
-        DELETE FROM app.learn_due   WHERE library_id IN (SELECT id FROM #libs);
-        DELETE FROM app.library_entry_version WHERE entry_id IN (SELECT id FROM app.library_entry WHERE library_id IN (SELECT id FROM #libs));
-        DELETE FROM app.library_file          WHERE library_id IN (SELECT id FROM #libs);
-        IF OBJECT_ID(N'app.library_moved', N'U') IS NOT NULL DELETE FROM app.library_moved WHERE from_library_id IN (SELECT id FROM #libs);
-
-        DELETE FROM app.library_public_ref
-         WHERE entry_id IN (SELECT e.id FROM app.library_entry e JOIN app.library l ON l.id = e.library_id WHERE l.area_id IN (SELECT id FROM #dead))
-            OR ref_id   IN (SELECT e.id FROM app.library_entry e JOIN app.library l ON l.id = e.library_id WHERE l.area_id IN (SELECT id FROM #dead));
-        DELETE FROM app.library_entry WHERE library_id IN (SELECT id FROM app.library WHERE area_id IN (SELECT id FROM #dead));
-        DELETE FROM app.library       WHERE area_id IN (SELECT id FROM #dead);
-
-        -- Adressen und Haushalte (0071): das Verzeichnis eines Gebiets geht mit ihm.
-        DELETE FROM app.household     WHERE area_id IN (SELECT id FROM #dead)
-                                         OR place_id IN (SELECT id FROM app.address_place WHERE area_id IN (SELECT id FROM #dead));
-        DELETE FROM app.address_place WHERE area_id IN (SELECT id FROM #dead);
-
-        -- 0114: das Telefon — Kontakte, das Archiv der SMS und seine Dateien (die Ordner gehen nach dem Commit);
-        -- 0116: was im Browser für das Telefon zum Senden wartet. Bewacht: ohne die Migration fehlen die Tabellen,
-        -- und ein Konto muss sich trotzdem löschen lassen.
-        IF OBJECT_ID('app.phone_file', 'U') IS NOT NULL
-        BEGIN
-            INSERT INTO #phone (id) SELECT DISTINCT area_id FROM app.phone_file WHERE area_id IN (SELECT id FROM #dead);
-            DELETE FROM app.phone_file      WHERE area_id IN (SELECT id FROM #dead);
-            DELETE FROM app.phone_sms_batch WHERE area_id IN (SELECT id FROM #dead);
-            DELETE FROM app.phone_contact   WHERE area_id IN (SELECT id FROM #dead);
-        END
-        IF OBJECT_ID('app.phone_outbox', 'U') IS NOT NULL
-            DELETE FROM app.phone_outbox WHERE area_id IN (SELECT id FROM #dead);
-        -- 0117: Pliki przez link — die Dateien liegen im Ordner des Bereichs und gehen mit ihm.
-        IF OBJECT_ID('app.phone_share', 'U') IS NOT NULL
-        BEGIN
-            INSERT INTO #phone (id) SELECT DISTINCT area_id FROM app.phone_share
-             WHERE area_id IN (SELECT id FROM #dead) AND area_id NOT IN (SELECT id FROM #phone);
-            DELETE FROM app.phone_share WHERE area_id IN (SELECT id FROM #dead);
-        END
-        -- 0125: Połączenia, die Pliki przez link anlegen (Thunderbird) — die eines toten Bereichs und alle des Kontos;
-        -- ihre Links in Bereichen, die bleiben, gelten weiter, nur ohne lesbares Etikett. Dynamisch: vor der
-        -- Migration fehlt die SPALTE `device_id`, und eine fehlende Spalte liesse den ganzen Stapel nicht übersetzen.
+        -- 0125: Połączenia, die Pliki przez link anlegen (Thunderbird) — alle des Kontos; ihre Links in Bereichen,
+        -- die bleiben, gelten weiter, nur ohne lesbares Etikett. Dynamisch: vor der Migration fehlt die SPALTE
+        -- `device_id`, und eine fehlende Spalte liesse den ganzen Stapel nicht übersetzen.
         IF OBJECT_ID('app.phone_share_device', 'U') IS NOT NULL
             EXEC sp_executesql N'
                 UPDATE app.phone_share SET device_id = NULL
-                 WHERE device_id IN (SELECT id FROM app.phone_share_device
-                                      WHERE account_id = @account OR area_id IN (SELECT id FROM #dead));
-                DELETE FROM app.phone_share_device WHERE account_id = @account OR area_id IN (SELECT id FROM #dead);',
+                 WHERE device_id IN (SELECT id FROM app.phone_share_device WHERE account_id = @account);
+                DELETE FROM app.phone_share_device WHERE account_id = @account;',
                 N'@account uniqueidentifier', @account = @account;
-        -- 0118: Lampy — die Geräte und ihre Sygnały gehen mit dem Bereich.
-        IF OBJECT_ID('app.phone_lamp', 'U') IS NOT NULL
-            DELETE FROM app.phone_lamp WHERE area_id IN (SELECT id FROM #dead);
-
-        -- Formulare und Bausteine (0098: mit dem, was zu ihren Aufgaben gesagt wurde)
-        DELETE FROM app.task_answer
-         WHERE step_id IN (SELECT id FROM app.form_step
-                            WHERE module_id IN (SELECT id FROM #mods) OR area_id IN (SELECT id FROM #dead))
-            OR registration_id IN (SELECT id FROM app.registration WHERE part_id IN (SELECT id FROM #mods));
-        DELETE FROM app.task_day
-         WHERE step_id IN (SELECT id FROM app.form_step
-                            WHERE module_id IN (SELECT id FROM #mods) OR area_id IN (SELECT id FROM #dead))
-            OR registration_id IN (SELECT id FROM app.registration WHERE part_id IN (SELECT id FROM #mods));
-        -- 0099: was zu den Terminen gesagt wurde, und die Funktionen darin
-        DELETE FROM app.task_presence
-         WHERE step_id IN (SELECT id FROM app.form_step
-                            WHERE module_id IN (SELECT id FROM #mods) OR area_id IN (SELECT id FROM #dead))
-            OR registration_id IN (SELECT id FROM app.registration WHERE part_id IN (SELECT id FROM #mods));
-        DELETE FROM app.task_duty
-         WHERE step_id IN (SELECT id FROM app.form_step
-                            WHERE module_id IN (SELECT id FROM #mods) OR area_id IN (SELECT id FROM #dead));
-        DELETE FROM app.step_mark
-         WHERE step_id IN (SELECT id FROM app.form_step
-                            WHERE module_id IN (SELECT id FROM #mods) OR area_id IN (SELECT id FROM #dead))
-            OR registration_id IN (SELECT id FROM app.registration WHERE part_id IN (SELECT id FROM #mods));
-        DELETE FROM app.form_step
-         WHERE module_id IN (SELECT id FROM #mods) OR area_id IN (SELECT id FROM #dead);
-        DELETE FROM app.value_check
-         WHERE registration_id IN (SELECT id FROM app.registration WHERE part_id IN (SELECT id FROM #mods))
-            OR field_id IN (SELECT id FROM app.slug_field
-                             WHERE part_id IN (SELECT id FROM #mods)
-                                OR area_id IN (SELECT id FROM #dead) OR label_area_id IN (SELECT id FROM #dead));
-        DELETE FROM app.registration_value
-         WHERE registration_id IN (SELECT id FROM app.registration WHERE part_id IN (SELECT id FROM #mods))
-            OR field_id IN (SELECT id FROM app.slug_field
-                             WHERE part_id IN (SELECT id FROM #mods)
-                                OR area_id IN (SELECT id FROM #dead) OR label_area_id IN (SELECT id FROM #dead));
-        -- 0091 — ein Rollenzugang „über ein Formular", das geht, bleibt — nur ohne das Formular.
-        UPDATE app.access_role SET module_id = NULL WHERE module_id IN (SELECT id FROM #mods);
-        -- 0120 — Rollen und virtuelle Bereiche sterbender Formulare; ein Kleinbereich, den noch
-        -- jemand hält (ein Platz), bleibt als gewöhnlicher Bereich stehen. Bewacht: ohne die
-        -- Migration fehlen die Tabellen, und ein Konto muss sich trotzdem löschen lassen.
-        IF OBJECT_ID(N'app.area_instance', N'U') IS NOT NULL
-        BEGIN
-            DELETE FROM app.area_instance
-             WHERE area_id IN (SELECT id FROM #dead) OR virtual_area_id IN (SELECT id FROM #dead)
-                OR virtual_area_id IN (SELECT area_id FROM app.virtual_area WHERE module_id IN (SELECT id FROM #mods))
-                OR registration_id IN (SELECT id FROM app.registration WHERE part_id IN (SELECT id FROM #mods));
-            DELETE FROM app.virtual_area WHERE area_id IN (SELECT id FROM #dead) OR module_id IN (SELECT id FROM #mods);
-            DELETE FROM app.module_role  WHERE module_id IN (SELECT id FROM #mods);
-        END
-        UPDATE app.registration SET base_id = NULL
-         WHERE base_id IN (SELECT id FROM app.registration WHERE part_id IN (SELECT id FROM #mods))
-           AND part_id NOT IN (SELECT id FROM #mods);
-        DELETE FROM app.registration WHERE part_id IN (SELECT id FROM #mods);
-        DELETE FROM app.slug_field
-         WHERE part_id IN (SELECT id FROM #mods)
-            OR area_id IN (SELECT id FROM #dead) OR label_area_id IN (SELECT id FROM #dead);
-        DELETE FROM app.form_design WHERE module_id IN (SELECT id FROM #mods) OR area_id IN (SELECT id FROM #dead);
-        DELETE FROM app.module      WHERE id IN (SELECT id FROM #mods);
-
-        -- Was sonst am Bereich hängt
-        -- 0097 — eine Gruppe von Formularen gehört ihrem Bereich; ihre Formulare anderswo stehen danach lose.
-        UPDATE app.module SET form_group_id = NULL, group_position = NULL
-         WHERE form_group_id IN (SELECT id FROM app.form_group WHERE area_id IN (SELECT id FROM #dead));
-        DELETE FROM app.form_group       WHERE area_id IN (SELECT id FROM #dead);
-        DELETE FROM app.intake           WHERE area_id IN (SELECT id FROM #dead);
-        DELETE FROM app.person_release   WHERE area_id IN (SELECT id FROM #dead);
-        DELETE FROM app.area_member_name WHERE area_id IN (SELECT id FROM #dead);
-        DELETE FROM app.area_controller  WHERE area_id IN (SELECT id FROM #dead);
-        DELETE FROM app.topic_message
-         WHERE topic_id IN (SELECT id FROM app.topic WHERE area_id IN (SELECT id FROM #dead))
-            OR message_id IN (SELECT id FROM app.message WHERE area_id IN (SELECT id FROM #dead));
-        DELETE FROM app.topic      WHERE area_id IN (SELECT id FROM #dead);
-        DELETE FROM app.message    WHERE area_id IN (SELECT id FROM #dead);
-        DELETE FROM app.attachment WHERE area_id IN (SELECT id FROM #dead);
-        DELETE FROM app.access_grant WHERE area_id IN (SELECT id FROM #dead);
-        DELETE FROM app.certificate WHERE scope_kind = N'area' AND scope_id IN (SELECT id FROM #dead)
-           AND id NOT IN (SELECT certificate_id FROM app.controller_attachment WHERE certificate_id IS NOT NULL);
-        DELETE FROM app.key_grant   WHERE key_kind = N'epoch' AND key_ref IN (SELECT id FROM #dead);
-        DELETE FROM app.area_epoch  WHERE area_id IN (SELECT id FROM #dead);
-        DELETE FROM app.area        WHERE id IN (SELECT id FROM #dead);
-
-        -- ===== Was die Rollen anderswo hinterlassen =========================
-
-        -- 0109: die eigenen Fortschritte gehen mit; in fremden Sitzungen, was die Rollen schrieben.
-        DELETE FROM app.learn_batch WHERE holder_role_id IN (SELECT id FROM #doomed);
-        DELETE FROM app.learn_due   WHERE holder_role_id IN (SELECT id FROM #doomed);
-        DELETE FROM app.cogita_session_event
-         WHERE author_role_id IN (SELECT id FROM #doomed) OR author_person_id IN (SELECT id FROM #doomed);
-
-        DELETE FROM app.person_release   WHERE role_id IN (SELECT id FROM #doomed);
-        DELETE FROM app.person_value     WHERE role_id IN (SELECT id FROM #doomed);
-        DELETE FROM app.area_member_name WHERE role_id IN (SELECT id FROM #doomed);
-        DELETE FROM app.calendar_presence WHERE role_id IN (SELECT id FROM #doomed);
-        UPDATE app.mass_intention SET celebrant_role_id = NULL WHERE celebrant_role_id IN (SELECT id FROM #doomed);
-        -- 0132: wer an einem Eintrag hing (wer odprawia, wer sich angemeldet hat), hängt dort nicht mehr.
-        IF OBJECT_ID(N'app.occurrence_record', N'U') IS NOT NULL
-            UPDATE app.occurrence_record SET role_id = NULL WHERE role_id IN (SELECT id FROM #doomed);
-
-        -- Künftige Buchungen geben den Platz frei; vergangene sind Geschichte der Gemeinschaft.
-        DELETE FROM app.claim        WHERE role_id IN (SELECT id FROM #doomed) AND ends_at > @now;
-        DELETE FROM app.slot_booking WHERE role_id IN (SELECT id FROM #doomed) AND occurrence_at > @now;
-        DELETE FROM app.slot_request WHERE asked_by_role_id IN (SELECT id FROM #doomed) AND occurrence_at > @now;
-
-        DELETE FROM app.access_holder WHERE role_id IN (SELECT id FROM #doomed);
-        DELETE FROM app.invitation_redemption
-         WHERE role_id IN (SELECT id FROM #doomed)
-            OR invitation_id IN (SELECT id FROM app.invitation WHERE role_id IN (SELECT id FROM #doomed));
-        -- 0095 — Personen aus den Links dieses Kontos: ihr Link geht, sie gehen mit.
-        UPDATE app.access SET revoked_at = COALESCE(revoked_at, @now), status = N'revoked', invitation_id = NULL
-         WHERE invitation_id IN (SELECT id FROM app.invitation WHERE role_id IN (SELECT id FROM #doomed));
-        DELETE FROM app.invitation WHERE role_id IN (SELECT id FROM #doomed);
-
-        DELETE FROM app.key_grant
-         WHERE role_id IN (SELECT id FROM #doomed)
-            OR (key_kind <> N'epoch' AND key_ref IN (SELECT id FROM #doomed));
-        DELETE FROM app.certificate WHERE subject_role_id IN (SELECT id FROM #doomed)
-           AND id NOT IN (SELECT certificate_id FROM app.controller_attachment WHERE certificate_id IS NOT NULL);
-        DELETE FROM app.role_edge
-         WHERE from_role_id IN (SELECT id FROM #doomed) OR to_role_id IN (SELECT id FROM #doomed);
-
-        -- Eigene Nachrichten: der Inhalt geht, die Stelle im Gespräch bleibt („usunięta").
-        INSERT INTO #files (id)
-        SELECT id FROM app.chat_attachment
-         WHERE uploaded_by IN (SELECT id FROM #doomed) AND id NOT IN (SELECT id FROM #files);
-        DELETE FROM app.chat_attachment WHERE uploaded_by IN (SELECT id FROM #doomed);
-        DELETE FROM app.chat_mark WHERE principal_id IN (SELECT id FROM #doomed);
-        DELETE FROM app.chat_presence WHERE principal_id IN (SELECT id FROM #doomed);
-        DELETE FROM app.chat_preference WHERE principal_id IN (SELECT id FROM #doomed);
-        -- 0111 — wann jemand zuletzt in der App war, geht mit ihm.
-        DELETE FROM app.online WHERE principal_id IN (SELECT id FROM #doomed);
-
-        DELETE FROM app.chat_message_version
-         WHERE message_id IN (SELECT id FROM app.chat_message WHERE author_role_id IN (SELECT id FROM #doomed));
-        UPDATE app.chat_message
-           SET body_sealed = NULL,
-               deleted_at = COALESCE(deleted_at, @now),
-               deleted_by_role_id = COALESCE(deleted_by_role_id, author_role_id),
-               changed_at = @now,
-               schedule_state = CASE WHEN schedule_state = N'pending' THEN N'cancelled' ELSE schedule_state END
-         WHERE author_role_id IN (SELECT id FROM #doomed);
-
-        -- Die Rollen selbst: Grabsteine. Ohne privaten Schlüssel und Namen öffnen sie nichts mehr.
-        UPDATE app.role
-           SET display_name_sealed = NULL,
-               sign_private_sealed = NULL,
-               wrap_private_sealed = NULL,
-               revoked_at = COALESCE(revoked_at, @now)
-         WHERE id IN (SELECT id FROM #doomed);
-
-        -- ===== Das Konto ================================================
 
         DECLARE @devices int = (SELECT COUNT(*) FROM app.account_key WHERE account_id = @account);
-        DECLARE @roles int = (SELECT COUNT(*) FROM #doomed);
 
         DELETE FROM app.session       WHERE account_id = @account;
         DELETE FROM app.account_key   WHERE account_id = @account;
@@ -756,10 +412,7 @@ public static class AccountDeletion
         UPDATE app.slug SET claimed_by_account_id = NULL WHERE claimed_by_account_id = @account;
         DELETE FROM app.account WHERE id = @account;
 
-        SELECT id FROM #files;
-        SELECT @roles AS roles, @areas AS areas, @messages AS messages, @devices AS devices;
-        SELECT id FROM #libs;
-        SELECT id FROM #phone;
+        SELECT @devices;
         """;
 
     private static Task Fail(HttpContext ctx, int status, string message)

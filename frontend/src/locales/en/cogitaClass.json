@@ -3,6 +3,7 @@
   "studentsOf": "Students: {name}",
   "linkLabel": "Join the class {name}",
   "err": {
+    "deleteUses": "The class holds a knowledge base that is used elsewhere — delete it on the class area page (Settings).",
     "needName": "Give the class a name.",
     "cannotShare": "Only someone who may let people into this base's area can open it to a class — or the base must be public. Ask whoever manages the base.",
     "noStudents": "This class has no students role.",
@@ -115,7 +116,8 @@
     "lessonHint": "A lesson: plan it here („Plan a lesson\": start, target, parts) or start it on the map — switch to “I'm leading” and choose “Lead here” on a tower.",
     "delete": "Delete class",
     "deleteAsk": "Delete the class “{name}”?",
-    "deleteSays": "The join code stops working, the students ({count}) lose access to the class and to what it opened, and the class disappears from this list. Their answers stay stored but are no longer shown here. This cannot be undone from here."
+    "deleteSays": "The class is deleted for good: the join code stops working, the students ({count}) lose access to the class and to its knowledge base, and everything in the class goes with it — also the students' answers stored in the class ({answers}), its lessons and sessions. The knowledge base itself stays, and the students keep their accounts. This cannot be undone.",
+    "deleteSaysOld": "This server cannot delete a class yet, so it is only taken apart: the join code stops working, the students ({count}) lose access to the class and to what it opened, and the class disappears from this list. Their answers stay stored but are no longer shown here."
   },
   "qr": {
     "label": "QR code of the class {name}",
@@ -212,5 +214,44 @@
     "accountSays": "Has an account — comes in by signing in. No link needed.",
     "noKey": "I cannot open this person’s key (this device holds no key of the class area).",
     "noOldLink": "This link can no longer be read — give a new link."
+  },
+  "session": {
+    "noKey": "This device cannot open the session yet (no key of the class) — it keeps trying.",
+    "lobby": "A session for your class is about to start",
+    "running": "A session is on — take part",
+    "paused": "The session is paused",
+    "done": "The session has ended — your result",
+    "onList": "you are on the list",
+    "take": "Take part",
+    "hide": "Hide",
+    "joining": "Joining the session…",
+    "forClass": "For a class",
+    "noClass": "— no class (choose an area) —",
+    "forClassSays": "The session is held in the class “{name}”: every student of the class sees it on the class page and is in it without a code. A code or link is only needed for others.",
+    "forClassTag": "class {name}",
+    "newForClass": "New session for the class",
+    "listItem": "{kind} — {date}",
+    "roster": "Class {name} in this session",
+    "counts": "in the session {joined} of {total} · connected now {present}",
+    "answeredNow": {
+      "one": "answered: {count} of {total}",
+      "other": "answered: {count} of {total}"
+    },
+    "rosterSays": "Students join by themselves as soon as their class page is open. Green: connected now; blue: in the session but not connected; grey: has not opened the class page yet.",
+    "other": "from outside the class (code or link)",
+    "state": {
+      "present": "connected",
+      "joined": "in the session",
+      "away": "not here yet"
+    },
+    "answered": "answered",
+    "points": {
+      "one": "{count} point",
+      "other": "{count} points"
+    },
+    "answers": {
+      "one": "{count} answer, {right} right",
+      "other": "{count} answers, {right} right"
+    }
   }
 }

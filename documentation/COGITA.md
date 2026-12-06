@@ -2027,6 +2027,22 @@ code opens at once, full screen for the projector, with a live count of who join
   choice without options or a cut trunk becomes an end, a detour into a vanished story is skipped), a tower outside cuts only the
   sections to it, then `restrictWorldInput` as before. The list editor keeps the map's exceptions.
 
+### A session for a class (2026-12-06)
+
+Nauka → „Sesje" → new session → „Dla klasy" (my classes of this base; also from the class card, tab Lekcje → „Nowa sesja dla klasy",
+`…/sesje/klasa/<class>`). No new structure: the session (live, async, story) is created IN THE CLASS AREA, without code and link by
+default (both stay optional for others).
+
+- **Students** (`classes/ClassSessions.tsx`, on the class page): every 4 s the open sessions of the class (account: its sessions; a
+  person without account: `seatSessions`); the session key is derived from the class key (ring, or `seatAreaKeys` of the seat; the
+  wrapped key the host delivers every 15 s is the fallback); the student joins by itself with their name (`join`, sealed for the class
+  intake, once per device) and takes part in place (`SessionPlay autoJoined`): a live session open at once, async/story on tap; after
+  the end the own result until dismissed (≤ 3 h). Lessons keep their own ways (`follow/`, `unit/`, the lesson link).
+- **Teacher** (`classes/ClassRoster.tsx` in the session host, room mode): every person of the class — connected now (green), in the
+  session (blue), not here yet (grey); answered the current question; points (live) or answers/right; people from outside the class
+  (code) listed apart. Pure parts in `classSessionModel.ts`; check `scripts/app-class-session-check.mjs`; LocalDB drive session
+  scratchpad `cs/drive.mjs` (24).
+
 ### Planning a lesson (2026-11-22, I11)
 
 From a class card („Zaplanuj lekcję") or from the map in teacher mode („Prowadź tutaj" → „Zaplanuj dłuższą lekcję"):

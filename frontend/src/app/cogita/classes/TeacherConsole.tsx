@@ -33,10 +33,12 @@ import { Icon } from '../../ui/icons';
 import { Loading } from '../../ui/Loading';
 import { MenuButton } from '../../ui/Menu';
 import type { Card } from '../cardBasics';
-import { loadSessions, type SessionRow } from '../live';
+import { loadSessions, SESSION_KIND_LABEL, type SessionRow } from '../live';
+import { CLASS_SESSION_KINDS } from './classSessionModel';
 import { useAsync, useCtx } from '../ui';
 import { classAim, classWorldEmpty, qrNextTab, type ClassOf } from './classModel';
-import { classJoinLink, classOpening, closeJoining, createClass, deleteClass, moveClassUnderBase, myClasses, renewJoinLink, type ClassStage } from './classes';
+import { classDeletion, classJoinLink, classOpening, closeJoining, createClass, deleteClass, moveClassUnderBase, myClasses, renewJoinLink, type ClassStage } from './classes';
+import { blockerLines } from '../../areas/areaDeletionText';
 import { FollowBar } from '../follow/FollowBar';
 import { startFollow, stopFollow, useFollowLive } from '../follow/followHost';
 import { baseWorldViewOf, classOnly, setClassView } from './subWorld';
@@ -197,8 +199,19 @@ function ClassCard({ klass, open, onOpen, onShow, onChanged, slots, aim }: {
   };
   /* 2026-12-06 — die Klasse löschen (Zugang weg, nicht mehr in der Liste; die Antworten bleiben gespeichert). */
   const remove = () => {
-    void ask({ title: t('cogitaClass.card.deleteAsk', { name: klass.name }), body: t('cogitaClass.card.deleteSays', { count: count ?? 0 }), confirm: t('cogitaClass.card.delete'), danger: true })
-      .then((yes) => { if (yes) act(() => deleteClass(klass, lib.areaId)); });
+    /*
+      2026-12-06 — erst fragen, wie gelöscht würde: der Dienst löscht den Bereich der Klasse ganz (die Bestätigung nennt die
+      Antworten der Schüler darin); ein älterer Dienst kennt das nicht (404) — dann nur auseinandernehmen, und das steht da.
+    */
+    setFailed(null);
+    void classDeletion(klass).then((how) => {
+      if (how.kind === 'delete' && !how.plan.mayDelete) { setFailed(blockerLines(t, how.plan).join(' ')); return; }
+      const body = how.kind === 'delete'
+        ? t('cogitaClass.card.deleteSays', { count: count ?? 0, answers: how.plan.counts.answers ?? 0 })
+        : t('cogitaClass.card.deleteSaysOld', { count: count ?? 0 });
+      void ask({ title: t('cogitaClass.card.deleteAsk', { name: klass.name }), body, confirm: t('cogitaClass.card.delete'), danger: true })
+        .then((yes) => { if (yes) act(() => deleteClass(klass, lib.areaId, how)); });
+    }, (err: unknown) => setFailed(err instanceof WorkspaceError ? err.message : t('cogitaClass.err.failed')));
   };
   const { live: followLive } = useFollowLive();
   const tabs = TABS.filter((x) => (x !== 'world' || slots.world !== undefined) && (x !== 'explore' || slots.explore !== undefined));
@@ -298,7 +311,7 @@ interface Student {
 }
 
 /** Die Personen der Klasse: Plätze (ohne Konto) und Konten, die einen ihrer Codes eingelöst haben — mit Namen, wo lesbar. */
-function useStudents(klass: ClassOf, tick: number): { readonly list: readonly Student[] | null; readonly failed: string | null } {
+export function useStudents(klass: ClassOf, tick: number): { readonly list: readonly Student[] | null; readonly failed: string | null } {
   const t = useT();
   const { me, lib } = useCtx();
   const [list, setList] = useState<readonly Student[] | null>(null);
@@ -461,18 +474,23 @@ function ClassJoin({ klass, url, count, busy, onShow, onRenew, onClose }: {
 function ClassLessons({ klass }: { klass: ClassOf }) {
   const t = useT();
   const { href, lib } = useCtx();
-  const sessions = useAsync(() => loadSessions(klass.areaId, lib.libraryId).then((r) => r.sessions.filter((s) => (s.kind === 'lesson' && s.joinCode !== null) || s.kind === 'task'), () => [] as readonly SessionRow[]), [klass.areaId, lib.libraryId]);
+  /* 2026-12-06 — dazu die Sitzungen für die Klasse (live, async, story: `classSessionModel.ts`), ausser geschlossenen. */
+  const sessions = useAsync(() => loadSessions(klass.areaId, lib.libraryId).then((r) => r.sessions.filter((s) => (s.kind === 'lesson' && s.joinCode !== null) || s.kind === 'task' || (CLASS_SESSION_KINDS.includes(s.kind) && s.state !== 'closed')), () => [] as readonly SessionRow[]), [klass.areaId, lib.libraryId]);
   return (
     <div className="cl-lessons" data-class-lessons="">
       <div className="wk-actions">
         <a className="wk-btn" href={href('klasy', klass.areaId, 'plan')}><Icon name="flow" />{t('cogitaLesson.plan.cardButton')}</a>
         {lib.docs('unit').length > 0 && <a className="wk-btn wk-btn-line" href={href('klasy', klass.areaId, 'jednostki')}><Icon name="list" />{t('cogitaUnit.start.cardButton')}</a>}
+        {/* 2026-12-06 — eine Sitzung für die Klasse: das Formular der Sitzungen, die Klasse gewählt; ihre Schüler sind ohne Code dabei. */}
+        <a className="wk-btn wk-btn-line" href={href('sesje', 'klasa', klass.areaId)} data-class-new-session={klass.areaId}><Icon name="plus" />{t('cogitaClass.session.newForClass')}</a>
       </div>
       {sessions == null ? <Loading lines={2} /> : sessions.length === 0 ? <p className="wk-empty">{t('cogitaClass.console.noLessons')}</p> : (
         <ul className="cl-people">
           {sessions.map((s) => (
             <li key={s.sessionId} className="cl-person" data-class-session={s.sessionId}>
-              <a className="wk-link" href={href('sesje', s.sessionId)}>{t(`cogitaClass.console.session.${s.kind === 'task' ? 'task' : 'lesson'}`, { date: fmtDate(new Date(s.createdAt), { dateStyle: 'medium' }, t.lang) })}</a>
+              <a className="wk-link" href={href('sesje', s.sessionId)}>{CLASS_SESSION_KINDS.includes(s.kind)
+                ? t('cogitaClass.session.listItem', { kind: SESSION_KIND_LABEL[s.kind], date: fmtDate(new Date(s.createdAt), { dateStyle: 'medium', timeStyle: 'short' }, t.lang) })
+                : t(`cogitaClass.console.session.${s.kind === 'task' ? 'task' : 'lesson'}`, { date: fmtDate(new Date(s.createdAt), { dateStyle: 'medium' }, t.lang) })}</a>
               <span className="cl-note"> · {t(`cogitaClass.console.state.${s.state}`)}</span>
             </li>
           ))}

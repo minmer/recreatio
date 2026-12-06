@@ -55,8 +55,13 @@ import { Loading } from '../ui/Loading';
 import { TexText } from '../ui/tex/Tex';
 import { FollowScreen } from './follow/FollowScreen';
 import { followNow } from './follow/followModel';
+import { myClasses } from './classes/classes';
+import type { ClassOf } from './classes/classModel';
+import { ClassRoster } from './classes/ClassRoster';
 
 const NO_SENT: ReadonlyMap<number, unknown> = new Map();
+const IN_ROOM = { room: true } as const;
+const NOT_IN_ROOM = {} as const;
 
 /** 2026-11-01 — die Frage einer Karte als eine Zeile, ihre Wzory gesetzt (`$…$` bleibt in `prompt` stehen, `cards.ts`). */
 const PromptLine = ({ card }: { card: Card | undefined }) => <TexText text={card === undefined ? '' : card.prompt.map((p) => p.text).join(' ')} />;
@@ -97,6 +102,15 @@ export function SessionsTab({ trail, go }: { trail: readonly string[]; go: (...t
   const [rows, setRows] = useState<readonly SessionRow[] | null>(null);
   const [titles, setTitles] = useState<ReadonlyMap<string, string>>(new Map());
   const [tick, setTick] = useState(0);
+  /* 2026-12-06 — die Klassen, die ich mit dieser Baza führe: eine Sitzung für eine Klasse liegt in ihrem Bereich (`classes/ClassSessions.tsx`). */
+  const [classes, setClasses] = useState<readonly ClassOf[]>([]);
+  useEffect(() => {
+    if (me === null) return undefined;
+    let alive = true;
+    void myClasses(true, lib.libraryId).then((found) => { if (alive) setClasses(found); }, () => undefined);
+    return () => { alive = false; };
+  }, [me, lib.libraryId]);
+  const classOf = (areaId: string): ClassOf | null => classes.find((c) => c.areaId.toLowerCase() === areaId.toLowerCase()) ?? null;
   useEffect(() => {
     let alive = true;
     void loadSessions(undefined, lib.libraryId).then(async (r) => {
@@ -121,19 +135,21 @@ export function SessionsTab({ trail, go }: { trail: readonly string[]; go: (...t
   const chosen = rows?.find((r) => r.sessionId === open);
   if (open !== undefined && chosen !== undefined) {
     return chosen.host
-      ? <SessionHost session={chosen} title={titles.get(chosen.sessionId) ?? t('cogitaViewsStats.sess.session')} screen={trail[1] === 'ekran'} onBack={() => { go(); setTick((n) => n + 1); }} />
+      ? <SessionHost session={chosen} klass={classOf(chosen.areaId)} title={titles.get(chosen.sessionId) ?? t('cogitaViewsStats.sess.session')} screen={trail[1] === 'ekran'} onBack={() => { go(); setTick((n) => n + 1); }} />
       : <SessionJoinAsMember session={chosen} title={titles.get(chosen.sessionId) ?? t('cogitaViewsStats.sess.session')} onBack={() => go()} />;
   }
+  /* 2026-12-06 — `…/sesje/klasa/<klasse>`: von der Karte der Klasse („Nowa sesja dla klasy") — das Formular offen, die Klasse gewählt. */
+  const forClass = open === 'klasa' && trail[1] !== undefined ? trail[1] : undefined;
 
   return (
     <div className="cg">
-      {writes && me !== null && <NewSession onMade={(id) => { setTick((n) => n + 1); go(id); }} />}
+      {writes && me !== null && <NewSession key={forClass ?? ''} classes={classes} forClass={forClass} onMade={(id) => { setTick((n) => n + 1); go(id); }} />}
       {rows === null ? <Loading label={t('cogitaViewsStats.sess.loading')} /> : rows.length === 0 ? <p className="wk-empty">{t('cogitaViewsStats.sess.none')}</p> : (
         <ul className="lib-list">
           {rows.map((s) => (
             <li key={s.sessionId}>
-              <button type="button" className="lib-row cg-card" onClick={() => go(s.sessionId)}>
-                <span className="lib-row-title">{titles.get(s.sessionId) ?? t('cogitaViewsStats.sess.session')} <span className="cg-tag">{SESSION_KIND_LABEL[s.kind]}</span> <span className={`cg-tag${s.state === 'running' ? ' is-ok' : ''}`}>{t(`cogitaViewsStats.sess.state.${s.state}`)}</span></span>
+              <button type="button" className="lib-row cg-card" onClick={() => go(s.sessionId)} data-sess-row={s.sessionId}>
+                <span className="lib-row-title">{titles.get(s.sessionId) ?? t('cogitaViewsStats.sess.session')} <span className="cg-tag">{SESSION_KIND_LABEL[s.kind]}</span> <span className={`cg-tag${s.state === 'running' ? ' is-ok' : ''}`}>{t(`cogitaViewsStats.sess.state.${s.state}`)}</span>{classOf(s.areaId) !== null && <> <span className="cg-tag" data-sess-row-class="">{t('cogitaClass.session.forClassTag', { name: classOf(s.areaId)!.name })}</span></>}</span>
                 <span className="lib-row-meta">{fmtDate(new Date(s.createdAt), { dateStyle: 'medium', timeStyle: 'short' }, t.lang)}{s.joinCode !== null ? t('cogitaViewsStats.sess.code', { code: s.joinCode }) : ''}{s.host ? t('cogitaViewsStats.sess.hosting') : ''}</span>
               </button>
             </li>
@@ -144,36 +160,53 @@ export function SessionsTab({ trail, go }: { trail: readonly string[]; go: (...t
   );
 }
 
-function NewSession({ onMade }: { onMade: (id: string) => void }) {
+function NewSession({ onMade, classes, forClass }: { onMade: (id: string) => void; classes: readonly ClassOf[]; forClass?: string }) {
   const t = useT();
   const { lib, me } = useCtx();
   const [areas, setAreas] = useState<readonly AreaRow[]>([]);
   const [kind, setKind] = useState<SessionKind>('live');
   const [title, setTitle] = useState('');
-  const [areaId, setAreaId] = useState(lib.areaId);
+  const [picked, setAreaId] = useState(lib.areaId);
+  /* 2026-12-06 — FÜR EINE KLASSE: die Sitzung liegt im Bereich der Klasse; ihre Schüler sehen sie auf ihrer Seite und sind ohne Code dabei. */
+  const [classId, setClassId] = useState(forClass?.toLowerCase() ?? '');
+  const klass = classes.find((c) => c.areaId.toLowerCase() === classId) ?? null;
+  const areaId = klass?.areaId ?? picked;
   const [revision, setRevision] = useState(lib.docs('revision')[0]?.id ?? '');
   const [flow, setFlow] = useState(lib.docs('flow')[0]?.id ?? '');
   const [preset, setPreset] = useState('balanced_duel');
-  const [link, setLink] = useState(true);
-  const [code, setCode] = useState(true);
+  /* Code und Link sind für eine Klasse nicht nötig — wählbar für andere (Gäste ohne die Klasse). */
+  const [link, setLink] = useState(forClass === undefined);
+  const [code, setCode] = useState(forClass === undefined);
+  const pickClass = (id: string) => { setClassId(id); setLink(id === ''); setCode(id === ''); };
   const [ends, setEnds] = useState('');
   const { busy, failed, run } = useBusy();
   useEffect(() => { void loadAreas().then((r) => setAreas(r.areas)).catch(() => undefined); }, []);
   if (me === null) return null;
   const host = me.roles.find((r) => r.kind === 'person') ?? me.person;
   return (
-    <details className="cg-card">
+    <details className="cg-card" open={forClass !== undefined ? true : undefined} data-sess-new="">
       <summary>{t('cogitaViewsStats.sess.new')}</summary>
       <div className="cg">
         <label className="wk-field"><span>{t('cogitaViewsStats.sess.kind')}</span>
-          <select value={kind} onChange={(e) => setKind(e.target.value as SessionKind)}>{(['live', 'lesson', 'async', 'sync', 'story', 'game'] as const).map((k) => <option key={k} value={k}>{SESSION_KIND_LABEL[k]}</option>)}</select>
+          <select value={kind} onChange={(e) => setKind(e.target.value as SessionKind)} data-sess-kind="">{(['live', 'lesson', 'async', 'sync', 'story', 'game'] as const).map((k) => <option key={k} value={k}>{SESSION_KIND_LABEL[k]}</option>)}</select>
         </label>
-        <label className="wk-field"><span>{t('cogitaViewsStats.sess.title')}</span><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('cogitaViewsStats.sess.titleHint')} /></label>
-        <label className="wk-field"><span>{t('cogitaViewsStats.sess.inArea')}</span>
-          <AreaPick label={t('cogitaViewsStats.sess.inAreaLabel')} areas={areas} value={areaId} onChange={setAreaId}
-            only={areas.filter((a) => a.areaId !== lib.areaId && (a.myLevel === 'write' || a.myLevel === 'admin'))}
-            extras={[{ value: lib.areaId, label: t('cogitaViewsStats.sess.baseArea') }]} />
-        </label>
+        <label className="wk-field"><span>{t('cogitaViewsStats.sess.title')}</span><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('cogitaViewsStats.sess.titleHint')} data-sess-title="" /></label>
+        {(classes.length > 0 || forClass !== undefined) && (
+          <label className="wk-field"><span>{t('cogitaClass.session.forClass')}</span>
+            <select value={classId} onChange={(e) => pickClass(e.target.value)} data-sess-class="">
+              <option value="">{t('cogitaClass.session.noClass')}</option>
+              {classes.map((c) => <option key={c.areaId} value={c.areaId.toLowerCase()}>{c.name}</option>)}
+            </select>
+          </label>
+        )}
+        {klass !== null && <p className="wk-hint" data-sess-class-hint="">{t('cogitaClass.session.forClassSays', { name: klass.name })}</p>}
+        {klass === null && (
+          <label className="wk-field"><span>{t('cogitaViewsStats.sess.inArea')}</span>
+            <AreaPick label={t('cogitaViewsStats.sess.inAreaLabel')} areas={areas} value={picked} onChange={setAreaId}
+              only={areas.filter((a) => a.areaId !== lib.areaId && (a.myLevel === 'write' || a.myLevel === 'admin'))}
+              extras={[{ value: lib.areaId, label: t('cogitaViewsStats.sess.baseArea') }]} />
+          </label>
+        )}
         {(kind === 'live' || kind === 'async' || kind === 'sync') && (
           <label className="wk-field"><span>{t('cogitaViewsStats.sess.revision')}</span>
             <select value={revision} onChange={(e) => setRevision(e.target.value)}>{lib.docs('revision').map((e) => <option key={e.id} value={e.id}>{String(e.data.name ?? t('cogitaViewsStats.sess.revisionDefault'))}</option>)}</select>
@@ -201,7 +234,7 @@ function NewSession({ onMade }: { onMade: (id: string) => void }) {
             <label className="pe-check"><input type="checkbox" checked={code} onChange={(e) => setCode(e.target.checked)} /><span>{t('cogitaViewsStats.sess.typedCode')}</span></label>
           </div>
         )}
-        <button type="button" className="wk-btn" disabled={busy} onClick={() => void run(async () => {
+        <button type="button" className="wk-btn" disabled={busy} data-sess-create="" onClick={() => void run(async () => {
           /* 2026-11-22 (Part B) — eine Stunde: dieselbe Sitzung, angelegt wie vom Turm aus (`lesson/lessonApi.ts`). */
           if (kind === 'lesson') {
             if (flow === '') throw new Error(t('cogitaViewsStats.sess.noFlow'));
@@ -236,14 +269,16 @@ function NewSession({ onMade }: { onMade: (id: string) => void }) {
 
 /* -- Der Gastgeber ---------------------------------------------------------------------------- */
 
-function SessionHost({ session, title, screen, onBack }: { session: SessionRow; title: string; screen: boolean; onBack: () => void }) {
+function SessionHost({ session, klass, title, screen, onBack }: { session: SessionRow; klass: ClassOf | null; title: string; screen: boolean; onBack: () => void }) {
   const t = useT();
   const { lib, me, href } = useCtx();
   const [keys, setKeys] = useState<ReadonlyMap<number, Uint8Array>>(new Map());
   const [intakeKey, setIntakeKey] = useState<Uint8Array | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const { busy, failed, run } = useBusy();
-  const cred = useMemo<Credentials>(() => ({}), []);
+  /* 2026-12-06 — eine Sitzung der Klasse: im Raum (jede Sekunde; die Lehrerin sieht, wer da ist), der Gastgeber als `t-<rolle>` wie in der geführten Stunde. */
+  const forClass = klass !== null && !screen;
+  const cred = useMemo<Credentials>(() => (forClass ? { participant: `t-${session.hostRoleId.toLowerCase()}` } : {}), [forClass, session.hostRoleId]);
 
   useEffect(() => {
     if (me === null) return;
@@ -258,7 +293,13 @@ function SessionHost({ session, title, screen, onBack }: { session: SessionRow; 
     })();
   }, [me, session.areaId, session.sessionId, session.hostRoleId]);
 
-  const { opened, raw, poke, live, session: fresh } = useEvents(session.sessionId, cred, keys, intakeKey);
+  const { opened, raw, poke, live, session: fresh, pulse } = useEvents(session.sessionId, cred, keys, intakeKey, forClass ? IN_ROOM : NOT_IN_ROOM);
+  /* 2026-12-06 — wer später in die Klasse kommt (ein Platz ohne Konto), bekommt den Schlüssel auch: alle 15 s (sonst rechnet er ihn aus dem der Klasse). */
+  useEffect(() => {
+    if (!forClass || keys.size === 0) return undefined;
+    const timer = window.setInterval(() => { void deliverSessionKeys(session.sessionId, keys, session.hostRoleId).catch(() => undefined); }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [forClass, keys, session.sessionId, session.hostRoleId]);
   /* 2026-11-22 (Homer) — eine Einheit über mehrere Stunden: ihre Konsole, ihre Leinwand (`unit/`). */
   const unit = session.kind === 'lesson' ? unitConfigOf(opened) : null;
   /* 2026-11-24 (Tryb prowadzony) — eine Folge-Stunde: die Leinwand (und diese Seite) zeigen, was die Klasse sieht. */
@@ -317,6 +358,7 @@ function SessionHost({ session, title, screen, onBack }: { session: SessionRow; 
       {!screen && session.state !== 'closed' && session.state !== 'finished' && <PlanInCalendar session={session} title={title} link={link} />}
       {problem !== null && !screen && <p className="wk-warn">{problem}</p>}
       {failed !== null && <p className="wk-error">{failed}</p>}
+      {klass !== null && !screen && <ClassRoster klass={klass} kind={session.kind} opened={opened} pulse={pulse} />}
       {config === null ? <Loading label={t('cogitaViewsStats.sess.loading')} />
         : session.kind === 'live' ? <LiveHost session={session} config={config} opened={opened} post={post} screen={screen} />
         : followCfg !== null ? <FollowScreen session={fresh ?? session} opened={opened} slots={plains<Slot>(raw, 'slot')} sent={NO_SENT} onVote={null} projector={screen} />
@@ -554,7 +596,7 @@ function LiveHost({ session, config, opened, post, screen }: { session: SessionR
             <div className="cg-card">
               <strong>{t('cogitaViewsStats.sess.waiting', { joined: joins.size, count: cards.length })}</strong>
               <ul className="cg-muted">{describeRules(rules).map((l, i) => <li key={i}>{l}</li>)}</ul>
-              <button type="button" className="wk-btn" disabled={busy || cards.length === 0} onClick={() => void ask(0)}>{t('cogitaViewsStats.sess.start')}</button>
+              <button type="button" className="wk-btn" disabled={busy || cards.length === 0} onClick={() => void ask(0)} data-live-start="">{t('cogitaViewsStats.sess.start')}</button>
             </div>
           ) : (
             <div className="cg-card">
@@ -562,8 +604,8 @@ function LiveHost({ session, config, opened, post, screen }: { session: SessionR
               <p className="cg-prompt"><PromptLine card={cards[current.index]} /></p>
               <p className="cg-muted">{t('cogitaViewsStats.sess.answered', { count: firstPer.size, total: joins.size })}{revealed && cards[current.index] !== undefined ? <>{t('cogitaViewsStats.sess.correctIs')}<TexText text={answerText(cards[current.index]!)} /></> : ''}</p>
               <div className="cg-row">
-                {!revealed && <button type="button" className="wk-btn" disabled={busy} onClick={() => void reveal(false)}>{t('cogitaViewsStats.sess.showResult')}</button>}
-                {revealed && <button type="button" className="wk-btn" disabled={busy} onClick={() => void ask(current.index + 1)}>{current.index + 1 >= cards.length ? t('cogitaViewsStats.sess.end') : t('cogitaViewsStats.sess.next')}</button>}
+                {!revealed && <button type="button" className="wk-btn" disabled={busy} onClick={() => void reveal(false)} data-live-reveal="">{t('cogitaViewsStats.sess.showResult')}</button>}
+                {revealed && <button type="button" className="wk-btn" disabled={busy} onClick={() => void ask(current.index + 1)} data-live-next="">{current.index + 1 >= cards.length ? t('cogitaViewsStats.sess.end') : t('cogitaViewsStats.sess.next')}</button>}
               </div>
             </div>
           )}
@@ -665,7 +707,7 @@ function SessionJoinAsMember({ session, title, onBack }: { session: SessionRow; 
  * ALS TEILNEHMER: anmelden (Name, Team), Fragen beantworten, das Aufdecken
  * sehen — und die eigenen Antworten auch in den eigenen Fortschritt.
  */
-export function SessionPlay({ session, title, cred, keys, participant, name: given, learner }: {
+export function SessionPlay({ session, title, cred, keys, participant, name: given, learner, autoJoined = false, onState }: {
   session: SessionRow;
   title: string;
   cred: Credentials;
@@ -673,13 +715,17 @@ export function SessionPlay({ session, title, cred, keys, participant, name: giv
   participant: string;
   name: string | null;
   learner?: Learner | null;
+  /** 2026-12-06 — schon angemeldet (die Seite der Klasse meldet ihre Schüler von selbst an, `classes/ClassSessions.tsx`): kein Formular. */
+  autoJoined?: boolean;
+  /** 2026-12-06 — der Zustand, wie ihn der letzte Abruf sagt (die Karte der Klasse zeigt ihn gleich, nicht erst mit ihrer Liste). */
+  onState?: (state: SessionRow['state']) => void;
 }) {
   const t = useT();
   const [name, setName] = useState(given ?? '');
   /* 2026-11-22 — der Name kommt später (eine eben vorgestellte Person): eingesetzt, solange niemand selbst getippt hat. */
   useEffect(() => { if (given != null && given !== '') setName((was) => (was === '' ? given : was)); }, [given]);
   const [team, setTeam] = useState('');
-  const [joined, setJoined] = useState(false);
+  const [joined, setJoined] = useState(autoJoined);
   const [intake, setIntake] = useState<Uint8Array | null>(null);
   const [sent, setSent] = useState<ReadonlyMap<number, unknown>>(new Map());
   const [jump, setJump] = useState<{ step: string; at: number } | null>(null);
@@ -688,6 +734,7 @@ export function SessionPlay({ session, title, cred, keys, participant, name: giv
   const ctx = useContext(CogitaContext);
   useEffect(() => { void intakeOf(session.areaId).then(setIntake); }, [session.areaId]);
   const { opened, raw, poke, session: fresh } = useEvents(session.sessionId, cred, keys, null);
+  useEffect(() => { if (fresh !== null) onState?.(fresh.state); }, [fresh?.state]); // eslint-disable-line react-hooks/exhaustive-deps
   const unit = session.kind === 'lesson' ? unitConfigOf(opened) : null;
   const epoch = Math.max(0, ...keys.keys());
   const key = keys.get(epoch);
@@ -707,6 +754,8 @@ export function SessionPlay({ session, title, cred, keys, participant, name: giv
   const config = last(bodies<Config>(opened, 'config'))?.body ?? null;
   const meta = last(raw.filter((e) => e.kind === 'meta' && e.plain !== null).map((e): { flow?: string | null; library?: string; revision?: string | null } => { try { return JSON.parse(e.plain!) as { flow?: string | null; library?: string; revision?: string | null }; } catch { return {}; } })) ?? null;
   const questions = bodies<Question>(opened, 'question').map((q) => q.body);
+  /* 2026-12-06 — der Zustand kommt auch mit jedem Abruf (`fresh`): ein Ende sieht man gleich, nicht erst mit der nächsten Liste. */
+  const now = fresh ?? session;
   const slots = raw.filter((e) => e.kind === 'slot' && e.plain !== null).map((e) => { try { return JSON.parse(e.plain!) as Slot; } catch { return null; } }).filter((s): s is Slot => s !== null);
   const reveals = bodies<Reveal>(opened, 'reveal').map((r) => r.body);
   const current = last(questions) ?? null;
@@ -714,7 +763,7 @@ export function SessionPlay({ session, title, cred, keys, participant, name: giv
   const index = current?.index ?? slot?.index ?? -1;
   const reveal = reveals.find((r) => r.index === index) ?? null;
   const mine = last(reveals)?.scores.find((s: Score) => s.participant === participant) ?? null;
-  const finished = session.state === 'finished' || bodies<{ final: boolean }>(opened, 'scores').some((s) => s.body.final);
+  const finished = now.state === 'finished' || bodies<{ final: boolean }>(opened, 'scores').some((s) => s.body.final);
 
   useWakeLock();
 

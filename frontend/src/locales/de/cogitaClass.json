@@ -3,6 +3,7 @@
   "studentsOf": "Schüler: {name}",
   "linkLabel": "Der Klasse {name} beitreten",
   "err": {
+    "deleteUses": "Die Klasse enthält eine Wissensbasis, die anderswo benutzt wird — lösche sie auf der Seite des Bereichs der Klasse (Einstellungen).",
     "needName": "Gib der Klasse einen Namen.",
     "cannotShare": "Einer Klasse öffnen kann diese Baza nur, wer in ihren Bereich hineinlassen darf — oder die Baza ist öffentlich. Frag, wer die Baza führt.",
     "noStudents": "Diese Klasse hat keine Rolle der Schüler.",
@@ -115,7 +116,8 @@
     "lessonHint": "Eine Stunde: hier planen („Stunde planen“: Anfang, Ziel, Teile) oder auf der Karte beginnen — auf „Ich leite“ umschalten und an einem Turm „Hier leiten“ wählen.",
     "delete": "Klasse löschen",
     "deleteAsk": "Die Klasse „{name}“ löschen?",
-    "deleteSays": "Der Code zum Beitreten gilt nicht mehr, die Schüler ({count}) verlieren den Zugang zur Klasse und zu dem, was sie öffnete, und die Klasse verschwindet aus dieser Liste. Ihre Antworten bleiben gespeichert, werden hier aber nicht mehr gezeigt. Das lässt sich hier nicht rückgängig machen."
+    "deleteSays": "Die Klasse wird endgültig gelöscht: Der Code zum Beitreten gilt nicht mehr, die Schüler ({count}) verlieren den Zugang zur Klasse und zu ihrer Wissensbasis, und alles in der Klasse geht mit — auch die in der Klasse gespeicherten Antworten der Schüler ({answers}), ihre Lektionen und Sitzungen. Die Wissensbasis selbst bleibt, und die Schüler behalten ihre Konten. Das lässt sich nicht rückgängig machen.",
+    "deleteSaysOld": "Dieser Server kann eine Klasse noch nicht löschen, darum wird sie nur auseinandergenommen: Der Code zum Beitreten gilt nicht mehr, die Schüler ({count}) verlieren den Zugang zur Klasse und zu dem, was sie öffnete, und die Klasse verschwindet aus dieser Liste. Ihre Antworten bleiben gespeichert, werden hier aber nicht mehr gezeigt."
   },
   "qr": {
     "label": "QR-Code der Klasse {name}",
@@ -212,5 +214,44 @@
     "accountSays": "Hat ein Konto — kommt mit der Anmeldung herein. Kein Link nötig.",
     "noKey": "Ich kann den Schlüssel dieser Person nicht öffnen (dieses Gerät hält keinen Schlüssel des Bereichs der Klasse).",
     "noOldLink": "Dieser Link lässt sich nicht mehr lesen — gib einen neuen."
+  },
+  "session": {
+    "noKey": "Dieses Gerät kann die Sitzung noch nicht öffnen (kein Schlüssel der Klasse) — es versucht es weiter.",
+    "lobby": "Eine Sitzung für deine Klasse beginnt gleich",
+    "running": "Eine Sitzung läuft — mach mit",
+    "paused": "Die Sitzung ist angehalten",
+    "done": "Die Sitzung ist zu Ende — dein Ergebnis",
+    "onList": "du stehst auf der Liste",
+    "take": "Mitmachen",
+    "hide": "Ausblenden",
+    "joining": "Melde dich in der Sitzung an…",
+    "forClass": "Für eine Klasse",
+    "noClass": "— keine Klasse (Bereich wählen) —",
+    "forClassSays": "Die Sitzung findet in der Klasse „{name}\" statt: jede Schülerin und jeder Schüler der Klasse sieht sie auf der Seite der Klasse und ist ohne Code dabei. Code oder Link braucht es nur für andere.",
+    "forClassTag": "Klasse {name}",
+    "newForClass": "Neue Sitzung für die Klasse",
+    "listItem": "{kind} — {date}",
+    "roster": "Klasse {name} in dieser Sitzung",
+    "counts": "in der Sitzung {joined} von {total} · jetzt verbunden {present}",
+    "answeredNow": {
+      "one": "geantwortet: {count} von {total}",
+      "other": "geantwortet: {count} von {total}"
+    },
+    "rosterSays": "Die Schüler melden sich selbst an, sobald die Seite ihrer Klasse offen ist. Grün: jetzt verbunden; blau: in der Sitzung, aber nicht verbunden; grau: hat die Seite der Klasse noch nicht geöffnet.",
+    "other": "von ausserhalb der Klasse (Code oder Link)",
+    "state": {
+      "present": "verbunden",
+      "joined": "in der Sitzung",
+      "away": "noch nicht da"
+    },
+    "answered": "geantwortet",
+    "points": {
+      "one": "{count} Punkt",
+      "other": "{count} Punkte"
+    },
+    "answers": {
+      "one": "{count} Antwort, {right} richtig",
+      "other": "{count} Antworten, {right} richtig"
+    }
   }
 }

@@ -23,6 +23,7 @@ import { AreaOverview } from '../workspace/WorkspaceHome';
 import { AddRole } from './AddRole';
 import { type AreaRow, type Member, PUBLIC_LEVELS, type PublicLevel, SEAT_LEVELS, dropFromArea, loadMembers, myEpochKeys, setPublicLevel, setSeatLevel } from './area';
 import { AreaControllerSettings } from './AreaController';
+import { AreaDelete } from './AreaDelete';
 import { AreaKindPanel, AreaKindSetting } from './AreaKindPanel';
 import { CONTROLLER_EVENT } from './controllers';
 import { kindLabel, loadProfile, type Profile, type ProfileState } from './profile';
@@ -332,6 +333,9 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
             </dl>
             <p className="wk-hint">{t('areas.page.epochHint')}</p>
           </details>
+
+          {/* 2026-12-06 — den Bereich löschen: wer ihn führt, am Ende, abgesetzt (nie der eigene). */}
+          {area.personal !== true && mine && <AreaDelete who={who} area={area} onAct={onAct} />}
         </div>
       )}
 
