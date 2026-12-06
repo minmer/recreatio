@@ -16,7 +16,8 @@ import { ids, refTarget, str, wordCount, type LibEntry, type Lookup } from '../.
 import { parseMarkup, plainText, walkBlocks, walkInline, type Block, type Inline } from '../../library/libraryMarkup';
 import { planOf } from '../sermon';
 import { formsOf, type WorkKnowledge } from './workKnowledge';
-import { escapeRegex } from './workRules';
+import { appLang } from '../../core/i18n';
+import { inflectedPattern, type InflectLang } from './workInflect';
 import { isMarkRole, linear, type MarkRole, type Placed, type WorkLook, type WorkModel, type WorkNode, type WorkPath } from './workModel';
 
 export type Where = 'node' | 'plan' | 'body' | 'implicit';
@@ -33,6 +34,12 @@ export interface Occurrence {
    * für den ganzen Knoten (eine Marke am Knoten, ein Punkt des Plans neben einer Treść) — es steht an seinem Anfang.
    */
   readonly para?: number;
+  /** 2026-12-06 — geplant (eine Marke am Knoten, ein Plan ohne Treść) oder im Text gefunden. */
+  readonly source?: 'plan' | 'text';
+  /** Eine geplante Marke, die der Text einlöst. */
+  readonly planned?: boolean;
+  /** Wie es eingeführt wird (aus der Marke des Plans). */
+  readonly how?: string;
 }
 
 export type MarkLook = WorkLook & Pick<Lookup, 'byKey'>;
@@ -111,12 +118,6 @@ function blockPlain(b: Block): string {
   return parts.join('').replace(/\s+/g, ' ').trim();
 }
 
-/** Ein Muster für die Formen eines Eintrags, als ganze Wörter, ohne Rücksicht auf Gross/klein. */
-function formPattern(forms: readonly string[]): RegExp | null {
-  if (forms.length === 0) return null;
-  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${forms.map(escapeRegex).sort((a, b) => b.length - a.length).join('|')})(?![\\p{L}\\p{N}])`, 'iu');
-}
-
 /** Der lesbare Text eines Knotens (Plan und Treść), für Prüfungen am Wortlaut. */
 export function plainOfNode(node: WorkNode, look: WorkLook): string {
   const text = textOf(node, look);
@@ -124,41 +125,119 @@ export function plainOfNode(node: WorkNode, look: WorkLook): string {
   return [...planOf(text.data).map((p) => plainText(p.text)), plainText(str(text.data, 'body'))].join('\n');
 }
 
+/** 2026-12-06 — Hat der Knoten Prosa (eine Treść, nicht nur einen Plan)? Erst dann entscheidet der Text. */
+export function hasProse(node: WorkNode, look: WorkLook): boolean {
+  const text = textOf(node, look);
+  return text !== undefined && str(text.data, 'body').trim() !== '';
+}
+
+/** Eine Marke des Plans an einem Knoten, die der Text (noch) nicht einlöst. */
+export interface PlannedMark {
+  readonly entity: string;
+  readonly node: string;
+  readonly role: MarkRole;
+  readonly how?: string;
+}
+
+/** Was die Analyse der Begriffe ergibt: die wirksamen Vorkommen, und was Plan und Text einander schuldig bleiben. */
+export interface ConceptAnalysis {
+  readonly occurrences: readonly Occurrence[];
+  /** Im Plan eingeführt (oder definiert), im Text des Knotens nicht zu finden. */
+  readonly undelivered: readonly PlannedMark[];
+  /** Im Text ausdrücklich eingeführt, im Plan des Knotens (der einen Plan hat) nicht vorgesehen. */
+  readonly unplanned: readonly Occurrence[];
+}
+
 /**
  * ALLE VORKOMMEN DES WERKS — unabhängig vom Weg (der Weg ordnet sie erst im Register). `knowledge`: mit ihr kommen
- * die Vorkommen ohne Link dazu.
+ * die Vorkommen ohne Link dazu (gebeugt erkannt, `workInflect.ts`).
  */
 export function occurrencesOf(model: WorkModel, look: MarkLook, knowledge?: WorkKnowledge): Occurrence[] {
-  const out: Occurrence[] = [];
+  return [...analyseConcepts(model, look, knowledge).occurrences];
+}
+
+/**
+ * 2026-12-06 — EIN SYSTEM DER MARKEN, ZWEI QUELLEN: die Marken am Knoten sind der PLAN (`source: 'plan'`), was im Text
+ * steht — Links mit oder ohne Rolle, und Formen eines Eintrags ohne Link — ist das GEFUNDENE (`source: 'text'`).
+ *
+ *   - Ohne Prosa gilt der Plan: seine Marken stehen am Anfang des Knotens (Punkte eines Plans ohne Treść je Punkt).
+ *   - Mit Prosa entscheidet der Text: eine geplante Einführung (oder Definition, Beispiel, Aufnahme) steht dort, wo der
+ *     Eintrag im Text des Knotens zuerst vorkommt; kommt er nicht vor, ist sie NICHT EINGELÖST (`undelivered`) und
+ *     zählt nicht. Geplante Gebräuche entscheidet der Text allein. Eine ausdrückliche Einführung im Text, die der Plan
+ *     eines geplanten Knotens nicht vorsieht, ist UNGEPLANT (`unplanned`).
+ */
+export function analyseConcepts(model: WorkModel, look: MarkLook, knowledge?: WorkKnowledge): ConceptAnalysis {
   const nodes = [...model.nodes.values()];
+  const lang: InflectLang = model.lang !== '' ? model.lang : appLang();
+  /* Erst: was im Werk ausdrücklich steht — am Knoten und im Text. */
+  const explicit = new Map<string, Occurrence[]>();
+  const prose = new Map<string, boolean>();
   for (const node of nodes) {
-    for (const m of node.marks) out.push({ entity: idOf(look, m.entry), node: node.id, role: m.role, where: 'node' });
+    const list: Occurrence[] = [];
     const text = textOf(node, look);
-    if (text === undefined) continue;
-    const units = unitsOf(node, look);
-    const hasBody = units.some((u) => u.kind !== 'point');
-    /* Der Plan neben einer Treść ist ein Gerüst: er gilt für den ganzen Knoten. Ohne Treść ist er der Text — Punkt für Punkt. */
-    if (hasBody) for (const p of planOf(text.data)) out.push(...inMarkup(p.text, node.id, 'plan', look, p.id));
-    for (const u of units) out.push(...inMarkup(u.blocks, node.id, hasBody ? 'body' : 'plan', look, u.point, u.index));
+    const units = text === undefined ? [] : unitsOf(node, look);
+    const withBody = units.some((u) => u.kind !== 'point');
+    prose.set(node.id, withBody);
+    if (text !== undefined) {
+      /* Der Plan neben einer Treść ist ein Gerüst (Plan); ohne Treść ist er der Text des Plans — Punkt für Punkt. */
+      if (withBody) for (const p of planOf(text.data)) list.push(...inMarkup(p.text, node.id, 'plan', look, p.id).map((o) => ({ ...o, source: 'plan' as const })));
+      for (const u of units) list.push(...inMarkup(u.blocks, node.id, withBody ? 'body' : 'plan', look, u.point, u.index).map((o) => ({ ...o, source: withBody ? 'text' as const : 'plan' as const })));
+    }
+    explicit.set(node.id, list);
   }
-  if (knowledge === undefined) return out;
-  /* Ohne Link: nur Einträge, die irgendwo ausdrücklich markiert sind. */
-  const marked = new Set(out.map((o) => o.entity));
-  const patterns = [...marked].map((id) => knowledge.get(id)).filter((e) => e !== undefined)
-    .map((e) => ({ id: e.id, re: formPattern(formsOf(e)) })).filter((p): p is { id: string; re: RegExp } => p.re !== null);
-  if (patterns.length === 0) return out;
-  /* 2026-11-15 — je Akapit: ein Wort ohne Link in einem Akapit, in dem der Eintrag schon verlinkt ist, zählt nicht doppelt. */
-  const explicitPara = new Set(out.filter((o) => o.para !== undefined).map((o) => `${o.node}\u0000${o.para}\u0000${o.entity}`));
+  /* Ohne Link: nur Einträge, die irgendwo ausdrücklich markiert sind (am Knoten oder im Text). */
+  const marked = new Set<string>();
+  for (const node of nodes) for (const m of node.marks) marked.add(idOf(look, m.entry));
+  for (const list of explicit.values()) for (const o of list) marked.add(o.entity);
+  const patterns = knowledge === undefined ? [] : [...marked].map((id) => knowledge.get(id)).filter((e) => e !== undefined)
+    .map((e) => ({ id: e.id, re: inflectedPattern(formsOf(e), lang) })).filter((p): p is { id: string; re: RegExp } => p.re !== null);
+
+  const out: Occurrence[] = [];
+  const undelivered: PlannedMark[] = [];
+  const unplanned: Occurrence[] = [];
   for (const node of nodes) {
-    for (const u of unitsOf(node, look)) {
-      if (u.plain === '') continue;
-      for (const p of patterns) {
-        if (explicitPara.has(`${node.id}\u0000${u.index}\u0000${p.id}`)) continue;
-        if (p.re.test(u.plain)) out.push({ entity: p.id, node: node.id, role: 'use', where: 'implicit', para: u.index });
+    const own = explicit.get(node.id) ?? [];
+    /* Gefunden ohne Link, je Akapit — nur wo der Eintrag in diesem Akapit nicht schon verlinkt ist. */
+    const found: Occurrence[] = [...own.filter((o) => o.source === 'text')];
+    if (prose.get(node.id) === true && patterns.length > 0) {
+      const linked = new Set(own.filter((o) => o.para !== undefined).map((o) => `${o.para}\u0000${o.entity}`));
+      for (const u of unitsOf(node, look)) {
+        if (u.plain === '') continue;
+        for (const p of patterns) if (!linked.has(`${u.index}\u0000${p.id}`) && p.re.test(u.plain)) found.push({ entity: p.id, node: node.id, role: 'use', where: 'implicit', para: u.index, source: 'text' });
+      }
+    }
+    const plan = node.marks.map((m) => ({ entity: idOf(look, m.entry), role: m.role, ...(m.how === undefined ? {} : { how: m.how }) }));
+    if (prose.get(node.id) !== true) {
+      /* Ohne Prosa: der Plan — Marken am Knoten, Links in den Punkten eines Plans. */
+      for (const m of plan) out.push({ entity: m.entity, node: node.id, role: m.role, where: 'node', source: 'plan', ...(m.how === undefined ? {} : { how: m.how }) });
+      out.push(...own);
+      if (knowledge !== undefined) {
+        /* Punkte eines Plans (ohne Treść) erkennen Formen auch ohne Link. */
+        const linked = new Set(own.filter((o) => o.para !== undefined).map((o) => `${o.para}\u0000${o.entity}`));
+        for (const u of unitsOf(node, look)) {
+          for (const p of patterns) if (u.plain !== '' && !linked.has(`${u.index}\u0000${p.id}`) && p.re.test(u.plain)) out.push({ entity: p.id, node: node.id, role: 'use', where: 'implicit', para: u.index, source: 'plan' });
+        }
+      }
+      continue;
+    }
+    /* Mit Prosa: der Text entscheidet; geplante Einführungen stehen dort, wo der Eintrag zuerst vorkommt. */
+    out.push(...found);
+    out.push(...own.filter((o) => o.source === 'plan'));
+    for (const m of plan) {
+      if (m.role === 'use') continue;
+      const hits = found.filter((o) => o.entity === m.entity).sort((a, b) => (a.para ?? -1) - (b.para ?? -1));
+      const already = found.some((o) => o.entity === m.entity && o.role === m.role);
+      if (already) continue;
+      if (hits.length === 0) { undelivered.push({ entity: m.entity, node: node.id, role: m.role, ...(m.how === undefined ? {} : { how: m.how }) }); continue; }
+      out.push({ entity: m.entity, node: node.id, role: m.role, where: 'body', source: 'text', planned: true, ...(hits[0].para === undefined ? {} : { para: hits[0].para }), ...(m.how === undefined ? {} : { how: m.how }) });
+    }
+    if (plan.length > 0) {
+      for (const o of found) {
+        if ((o.role === 'intro' || o.role === 'def') && o.where !== 'implicit' && !plan.some((m) => m.entity === o.entity && (m.role === o.role || m.role === 'intro'))) unplanned.push(o);
       }
     }
   }
-  return out;
+  return { occurrences: out, undelivered, unplanned };
 }
 
 export interface Placement extends Occurrence { readonly pos: number }

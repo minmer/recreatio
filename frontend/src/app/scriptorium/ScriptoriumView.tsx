@@ -39,7 +39,8 @@ import { storeOf, useLibraryStore, type Entry, type LibraryStore } from '../libr
 import { OldEntries, oldEntriesOf } from '../library/OldEntries';
 import { SettleBox } from '../library/LibraryView';
 import { scriptoriumFormat } from './format';
-import { saveImport } from '../library/importSave';
+import { runScriptoriumImport } from './work/workImport';
+import type { ScriptoriumImportPlan } from './scriptoriumJson';
 import { useLens } from './lens';
 import { deliveriesOf } from './sermon';
 import { WritingEditor } from './WritingEditor';
@@ -350,17 +351,8 @@ function ScriptoriumJson({ me, store, library }: { me: Me; store: LibraryStore; 
           if (!library.writes) throw new WorkspaceError(t('scriptorium.view.json.readOnly'));
           const planned = format.plan(doc);
           if ('error' in planned) throw new WorkspaceError(planned.error);
-          const warnings = [...planned.warnings];
-          /* 2026-11-16 — in EINEM Zapis (`importSave.ts`): ein Werk hat schnell tausend Knoten. */
-          const inputs = planned.drafts.map((draft) => ({ id: draft.id, kind: draft.kind, ...(draft.key === undefined ? {} : { key: draft.key }), data: draft.data }));
-          const result = await saveImport(store, inputs, stage, (n, total) => t('scriptorium.view.json.saving', { n, total }));
-          const done = result.done;
-          warnings.push(...result.warnings);
-          for (const miss of result.failed) {
-            const draft = planned.drafts.find((d) => d.id === miss.id);
-            warnings.push(t('scriptorium.view.json.saveWarning', { kind: kindOf(draft?.kind ?? '')?.label ?? '', name: String(draft?.data.title ?? draft?.data.name ?? draft?.key ?? ''), reason: miss.error }));
-          }
-          return { lines: [t('scriptorium.view.json.saved', { n: done, total: planned.drafts.length }), ...planned.lines], warnings };
+          /* 2026-12-06 — in EINEM Zapis, mit Löschungen und dem Protokoll je Werk (`work/workImport.ts`). */
+          return runScriptoriumImport(store, planned as ScriptoriumImportPlan, stage);
         }}
       />
     </>

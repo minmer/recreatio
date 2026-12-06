@@ -162,11 +162,16 @@ const big = (() => {
     const pal = DL.mapPalette(light, hour);
     const d = (tone) => Math.abs(lum(WP.laneColour(tone, pal, pal.land)) - lum(pal.land));
     lights += 1;
-    if (d('locked') < d('walked') && d('walked') < d('new') && d('locked') < d('known')) between += 1;
+    /* 2026-12-06 (Eigentümer) — gegangen ist GOLD (warm, deutlich vom Land abgesetzt: Kontrast ≥ 2), gesperrt bleibt das Leiseste. */
+    const w = WP.laneColour('walked', pal, pal.land);
+    const rel = (c) => { const f = (v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const ratio = (a, b) => { const [hi, lo] = [rel(a), rel(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+    const gold = w[0] > w[2] + 60 && w[1] > w[2] + 40 && w[0] >= w[1];
+    if (gold && ratio(w, pal.land) >= 2 && d('locked') < d('new') && d('locked') < d('known')) between += 1;
     const dr = (tone) => { const c = WP.laneColour(tone, pal, pal.land); return Math.hypot(c[0] - pal.lit[0], c[1] - pal.lit[1], c[2] - pal.lit[2]); };
     if (dr('route') < dr('done') && dr('done') < dr('grey')) focusBetween += 1;
   }
-  check('lanes: walked lies between open and locked in every light (day phases, light, dark); locked is the quietest', between, lights);
+  check('lanes: walked is gold and stands out from the land (contrast ≥ 2) in every light (day phases, light, dark); locked is the quietest', between, lights);
   check('lanes with a goal: walked lies between the way and the grey in every light', focusBetween, lights);
 }
 

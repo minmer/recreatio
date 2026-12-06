@@ -684,6 +684,42 @@
       "citationStyle": {
         "label": "Zitierweise",
         "says": "\"notes\" (Fussnoten, a. a. O., ebd.) oder \"authorYear\" (Autor Jahr, Seite im Satz)"
+      },
+      "audience": {
+        "label": "Für wen",
+        "says": "Für wen das Werk ist"
+      },
+      "purpose": {
+        "label": "Zweck",
+        "says": "Warum es das Werk gibt, was der Leser gewinnt"
+      },
+      "synopsis": {
+        "label": "Kernsatz",
+        "says": "Der Kerngedanke des Ganzen"
+      },
+      "approach": {
+        "label": "Wie es gebaut ist",
+        "says": "Wie das Werk gebaut ist, der Gang der Erklärung"
+      },
+      "decisions": {
+        "label": "Entscheidungen",
+        "says": "Entscheidungen über das Ganze, je { \"text\", \"why\", \"at\" }"
+      },
+      "questions": {
+        "label": "Offene Fragen",
+        "says": "Offene Fragen zum Ganzen, je { \"text\", \"done\" }"
+      },
+      "review": {
+        "label": "Durchsicht",
+        "says": "Das Urteil des Autors über das Ganze: \"accepted\", \"revise\", \"remove\""
+      },
+      "thread": {
+        "label": "Notizen",
+        "says": "Das Gespräch über das Ganze, wie bei einem Knoten"
+      },
+      "acceptedSig": {
+        "label": "Gestalt bei der Annahme",
+        "says": "Setzt die App bei der Annahme"
       }
     }
   },
@@ -747,7 +783,13 @@
     "transition": "Übergang",
     "example": "Beispiel / Anwendung",
     "exercise": "Übung / Wiederholung",
-    "conclusion": "Schluss"
+    "conclusion": "Schluss",
+    "define": "Definiert",
+    "develop": "Entfaltet",
+    "argue": "Begründet",
+    "narrate": "Erzählt",
+    "correct": "Berichtigt",
+    "cite": "Führt eine Quelle an"
   },
   "roleBrings": {
     "new": "muss Neues bringen",
@@ -880,6 +922,10 @@
     "note": {
       "label": "Notiz",
       "says": "Eine Notiz zu diesem Vorkommen"
+    },
+    "how": {
+      "label": "Wie",
+      "says": "Wie es hier eingeführt wird: {list}"
     }
   },
   "skipItem": {
@@ -1006,6 +1052,30 @@
       "thread": {
         "label": "Notizen",
         "says": "Das Gespräch über diesen Knoten zwischen Autor und KI, je { \"id\", \"by\": \"author\" | \"ai\", \"text\", \"at\", \"reply\", \"para\", \"done\": \"yes\" }; ein Import FÜGT Notizen HINZU (dieselbe id ersetzt eine) — eine KI schickt nur ihre eigenen Antworten mit \"by\": \"ai\""
+      },
+      "why": {
+        "label": "Warum hier",
+        "says": "Warum er hier steht, im Ganzen"
+      },
+      "targetPages": {
+        "label": "Ziel in Seiten",
+        "says": "Umfang in Seiten"
+      },
+      "sources": {
+        "label": "Quellen",
+        "says": "Quellen und Forschung, auf die er sich stützt, je { \"source\": @Werk oder @Zitat, \"locator\", \"note\" }"
+      },
+      "decisions": {
+        "label": "Entscheidungen",
+        "says": "Entscheidungen mit Gründen, je { \"text\", \"why\", \"at\" }"
+      },
+      "questions": {
+        "label": "Offene Fragen",
+        "says": "Offene Fragen, je { \"text\", \"done\": \"yes\" wenn erledigt }"
+      },
+      "acceptedSig": {
+        "label": "Gestalt bei der Annahme",
+        "says": "Setzt die App, wenn der Autor den Knoten annimmt; ändert sich die Beschreibung danach, gilt er als geändert"
       }
     }
   },
@@ -1140,6 +1210,100 @@
     "done": {
       "label": "Erledigt",
       "says": "\"yes\", wenn sie erledigt ist"
+    }
+  },
+  "markHow": {
+    "definition": "durch eine Definition",
+    "example": "durch ein Beispiel",
+    "story": "durch eine Geschichte",
+    "contrast": "durch einen Gegensatz",
+    "source": "aus einer Quelle",
+    "image": "durch ein Bild",
+    "question": "durch eine Frage",
+    "explanation": "durch eine Erklärung"
+  },
+  "sourceItem": {
+    "source": {
+      "label": "Quelle",
+      "says": "Ein Werk oder Zitat der Bibliothek (@Schlüssel)"
+    },
+    "locator": {
+      "label": "Stelle",
+      "says": "Seite oder Stelle, z. B. S. 12"
+    },
+    "note": {
+      "label": "Notiz",
+      "says": "Was daraus kommt, oder was noch zu erforschen ist"
+    }
+  },
+  "decisionItem": {
+    "text": {
+      "label": "Entscheidung",
+      "says": "Was entschieden wurde"
+    },
+    "why": {
+      "label": "Warum",
+      "says": "Der Grund"
+    },
+    "at": {
+      "label": "Wann",
+      "says": "Wann (Datum)"
+    }
+  },
+  "questionItem": {
+    "text": {
+      "label": "Frage",
+      "says": "Eine offene Frage"
+    },
+    "done": {
+      "label": "Erledigt",
+      "says": "\"yes\", wenn sie erledigt ist"
+    }
+  },
+  "changeKinds": {
+    "new": "neu",
+    "changed": "geändert",
+    "removed": "gelöscht"
+  },
+  "changeItem": {
+    "id": {
+      "label": "Eintrag",
+      "says": "Kennung des Eintrags"
+    },
+    "kind": {
+      "label": "Art",
+      "says": "Art des Eintrags"
+    },
+    "title": {
+      "label": "Titel",
+      "says": "Sein Titel zu dem Zeitpunkt"
+    },
+    "change": {
+      "label": "Änderung",
+      "says": "\"new\", \"changed\" oder \"removed\""
+    },
+    "fields": {
+      "label": "Felder",
+      "says": "Die geänderten Felder, durch Kommas getrennt"
+    }
+  },
+  "importLog": {
+    "label": "Importprotokoll",
+    "plural": "Importprotokolle",
+    "says": "Was ein Import an einem Werk geändert hat: jeder neue, geänderte (mit Feldern) und gelöschte Eintrag. Schreibt die App nach einem Import.",
+    "fields": {
+      "project": {
+        "label": "Werk",
+        "says": "Das Projekt"
+      },
+      "at": {
+        "label": "Wann",
+        "says": "Datum und Uhrzeit des Imports"
+      },
+      "changes": {
+        "label": "Änderungen",
+        "says": "Je { \"id\", \"kind\", \"title\", \"change\", \"fields\" }"
+      }
     }
   }
 }

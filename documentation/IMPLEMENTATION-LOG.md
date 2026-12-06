@@ -3807,3 +3807,18 @@ fields showed bare numbers; nothing showed how topics connect; the panels under 
   replies, settled); `ReviewBox.tsx` in Przebieg (verdict buttons, conversation, filter, "Next to review", progress); the import adds
   notes instead of replacing them; brief `review` summary; MCP `get_work_review` (`AiMcp.Review.cs`), `review` in the context's
   chain; guide-work §2a; checks app-work-check (145), Api.Tests WorkMcpChecks.
+
+
+## C48 — Works: a top-down conversation, level by level (2026-12-06)
+
+- Design and decisions: WORK.md → "The way of working". Data (no migration): node fields why, targetPages, sources,
+  decisions, questions, acceptedSig, marks[].how; project fields audience, purpose, synopsis, approach, decisions,
+  questions, review, thread, acceptedSig; roles define/develop/argue/narrate/correct/cite; kind `importlog`.
+- Core: `workModel.ts` (stages, acceptPatch, stageProgress, workingLevel, unsettledAbove, roleLabel), `workMarks.ts`
+  (`analyseConcepts`: plan vs found, undelivered, unplanned; hasProse), `workInflect.ts`, `workChecks.ts`
+  (plannedNotDelivered, unplannedIntro, "never used" waits for prose, inWorkLang), `workRules.ts` (suggestCheck),
+  `workMigrate.ts` (dry run + saves), `workShapes.ts`, `workImport.ts` + `scriptoriumJson.ts` (inline text on a node,
+  remove, changes, importLogs), `library/importSave.ts` (remove), `workBrief.ts` (whole, stages, plan, undelivered).
+- MCP: `AiMcp.Level.cs` (`get_work_level`), slimmer `get_work_briefing`, instructions; Api.Tests WorkMcpChecks.
+- Guide `templates/cogita/dzielo-AI.md` rewritten around the per-level rhythm (sermon: short path, book: long path).
+- Checks: app-work-check (192: sermon, book, migrated work), app-library-check.

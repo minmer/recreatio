@@ -10,7 +10,9 @@
     "druk": "Druk",
     "ustawienia": "Ustawienia",
     "dane": "Dane projektu",
-    "przebieg": "Przebieg"
+    "przebieg": "Przebieg",
+    "poziomy": "Poziomy",
+    "czytanie": "Czytanie"
   },
   "path": {
     "label": "Ścieżka (wydanie)",
@@ -136,7 +138,14 @@
     "write": "Napisz tekst",
     "applyTemplate": "Zastosuj szablon",
     "applied": "Szablon zastosowany.",
-    "openInWork": "Otwórz w strukturze dzieła"
+    "openInWork": "Otwórz w strukturze dzieła",
+    "howNone": "jak?",
+    "noSource": "(notatka bez źródła)",
+    "addSource": "Dodaj źródło z Biblioteki…",
+    "addSourceNote": "Dodaj notatkę o źródle",
+    "accept": "Akceptuję",
+    "settled": "załatwione",
+    "addLine": "Dodaj"
   },
   "pick": {
     "placeholder": "Szukaj osoby, miejsca, pojęcia …",
@@ -229,7 +238,10 @@
     "none": "Nie ma jeszcze reguł.",
     "why": "Dlaczego: {why}",
     "everywhere": "wszędzie",
-    "checked": "sprawdzana: {check} {param}"
+    "checked": "sprawdzana: {check} {param}",
+    "could": "Tę regułę dałoby się sprawdzać samoczynnie: {check} {param}",
+    "applyCheck": "Sprawdzaj samoczynnie",
+    "checkApplied": "Reguła jest teraz sprawdzana samoczynnie."
   },
   "templates": {
     "titlePattern": "Jednostka {n}",
@@ -511,5 +523,275 @@
     "filterRemove": "do usunięcia",
     "filterAccepted": "zaakceptowane",
     "filterNotes": "z otwartymi notatkami"
+  },
+  "stage": {
+    "proposed": "zaproponowane",
+    "discussion": "w rozmowie",
+    "accepted": "zaakceptowane",
+    "changed": "zmienione po akceptacji",
+    "remove": "do usunięcia"
+  },
+  "levels": {
+    "emptyTitle": "Zacznij od kształtu",
+    "emptyLead": "To dzieło nie ma jeszcze struktury. Wybierz kształt — ustawia poziomy i wydruk — albo zaimportuj poniżej pierwszy poziom od AI.",
+    "unitsLabel": "Jednostki tego poziomu",
+    "crumbs": "Gdzie jesteś w dziele",
+    "whole": "Całość",
+    "changedAbove": "„{title}” wyżej zmieniono po akceptacji — sprawdź, czy ten poziom wciąż pasuje.",
+    "unsettledAbove": "„{title}” wyżej nie jest jeszcze zaakceptowane — planować tu można, ale to może się jeszcze zmienić.",
+    "topLevel": "Pierwszy poziom: {level}",
+    "childLevel": {
+      "one": "{level}: {count} jednostka",
+      "few": "{level}: {count} jednostki",
+      "many": "{level}: {count} jednostek",
+      "other": "{level}: {count} jednostki"
+    },
+    "level": "Poziom {n}",
+    "noChildren": "Niżej jeszcze nic — następny poziom jest jeszcze do omówienia.",
+    "missing": "jeszcze nieopisane",
+    "decisions": "Decyzje",
+    "questions": "Otwarte pytania",
+    "progress": "Jak daleko jest każdy poziom",
+    "colLevel": "Poziom",
+    "colUnits": "Jednostki",
+    "colDescribed": "Opisane",
+    "working": "w pracy",
+    "allAccepted": "Każdy poziom jest zaakceptowany — dalej: {next} albo tekst.",
+    "workingOn": "W pracy: {level}. Zaakceptuj go, zanim zejdziesz poziom niżej.",
+    "lastImport": "Co zmienił ostatni import",
+    "hide": "Ukryj",
+    "show": "Pokaż",
+    "change": {
+      "new": {
+        "one": "Nowe ({count})",
+        "few": "Nowe ({count})",
+        "many": "Nowe ({count})",
+        "other": "Nowe ({count})"
+      },
+      "changed": {
+        "one": "Zmienione ({count})",
+        "few": "Zmienione ({count})",
+        "many": "Zmienione ({count})",
+        "other": "Zmienione ({count})"
+      },
+      "removed": {
+        "one": "Usunięte ({count})",
+        "few": "Usunięte ({count})",
+        "many": "Usunięte ({count})",
+        "other": "Usunięte ({count})"
+      }
+    },
+    "fieldsChanged": "— {fields}",
+    "badge": {
+      "new": "nowe w ostatnim imporcie",
+      "changed": "zmienione w ostatnim imporcie"
+    },
+    "findings": {
+      "one": "{count} uwaga",
+      "few": "{count} uwagi",
+      "many": "{count} uwag",
+      "other": "{count} uwagi"
+    },
+    "budget": "Objętość",
+    "budgetWords": {
+      "one": "{count} słowo",
+      "few": "{count} słowa",
+      "many": "{count} słów",
+      "other": "{count} słowa"
+    },
+    "budgetMinutes": {
+      "one": "{count} minuta",
+      "few": "{count} minuty",
+      "many": "{count} minut",
+      "other": "{count} minuty"
+    },
+    "budgetPages": {
+      "one": "{count} strona",
+      "few": "{count} strony",
+      "many": "{count} stron",
+      "other": "{count} strony"
+    },
+    "prose": "Tekst",
+    "proseWords": {
+      "one": "napisane {count} słowo",
+      "few": "napisane {count} słowa",
+      "many": "napisanych {count} słów",
+      "other": "napisane {count} słowa"
+    },
+    "proseBelow": "(w częściach niżej)",
+    "concepts": "Pojęcia po kolei",
+    "undelivered": "Zaplanowane, ale nie ma w tekście: {list}",
+    "verdict": {
+      "accepted": "Akceptuję",
+      "revise": "Do poprawy",
+      "remove": "Do usunięcia"
+    },
+    "comment": "Komentarz dla AI",
+    "lower": {
+      "one": "Poziom niżej ({count})",
+      "few": "Poziom niżej ({count})",
+      "many": "Poziom niżej ({count})",
+      "other": "Poziom niżej ({count})"
+    },
+    "read": "Czytaj",
+    "edit": "Edytuj",
+    "importTitle": "Ten poziom jako JSON — eksport i import",
+    "importLead": "Eksport daje dokładnie to, co zapisano dla tego poziomu, w kształcie, w jakim pisze AI. Tu zaimportuj JSON od AI dla tego poziomu; potem ten widok pokazuje, co się zmieniło.",
+    "importButton": "Importuj ten poziom"
+  },
+  "read": {
+    "whole": "Całe dzieło",
+    "up": "Poziom wyżej",
+    "empty": "Na razie nie ma czego czytać.",
+    "only": "Czytaj tylko to",
+    "notWritten": "Jeszcze nienapisane.",
+    "comment": "Skomentuj",
+    "compare": "Porównaj z wcześniejszą wersją",
+    "versionUnreadable": "Tej wersji nie da się otworzyć.",
+    "noVersions": "Nie ma wcześniejszej wersji.",
+    "version": "Wersja {n} · {at}",
+    "diffLegend": "Wobec tej wersji: akapitów nowych lub zmienionych {added}, usuniętych {removed}."
+  },
+  "shapes": {
+    "title": "Zacznij od kształtu",
+    "lead": "Kształt ustawia poziomy i wydruk dzieła. Sposób pracy jest przy każdym ten sam; różni się tylko liczba poziomów.",
+    "applied": "Ustawiono kształt „{shape}”.",
+    "sermon": {
+      "label": "Kazanie",
+      "says": "Temat → części → tekst. Jeden poziom struktury."
+    },
+    "lesson": {
+      "label": "Lekcja",
+      "says": "Temat → sekcje → akapity → tekst."
+    },
+    "article": {
+      "label": "Artykuł",
+      "says": "Temat → sekcje → akapity → tekst, drukowany jako artykuł."
+    },
+    "book": {
+      "label": "Książka",
+      "says": "Całość → części → rozdziały → podrozdziały → akapity → tekst."
+    },
+    "cycle": {
+      "label": "Cykl",
+      "says": "Seria jednostek z jednego szablonu."
+    },
+    "level": {
+      "part": "Część",
+      "chapter": "Rozdział",
+      "section": "Podrozdział",
+      "paragraph": "Akapit",
+      "unit": "Jednostka"
+    },
+    "start": {
+      "opening": "Wejście",
+      "body": "Główna myśl",
+      "application": "Zastosowanie"
+    }
+  },
+  "migrate": {
+    "title": "Doprowadź to dzieło do jednej drogi",
+    "lead": "Dla dzieł zbudowanych wcześniej: teksty przypięte do swoich części, jeden tekst w jednym miejscu, pojęcia z list słów jako oznaczenia, funkcje zamiast roli „na wszystko”, usunięte kopie, linie notatek w swoich polach, reguły, które da się sprawdzać. Najpierw próba — nic się nie zmienia, zanim nie zatwierdzisz.",
+    "dryRun": "Próba",
+    "doneNote": "Zatwierdzono. Uruchom próbę jeszcze raz, żeby zobaczyć, co zostało.",
+    "words": "Napisany tekst liczony przez dzieło: teraz {before} słów, po migracji {after} słów.",
+    "nothing": "Nic do zrobienia — to dzieło już idzie jedną drogą.",
+    "part": {
+      "attach": {
+        "one": "{count} tekst przypięty do swojej części",
+        "few": "{count} teksty przypięte do swoich części",
+        "many": "{count} tekstów przypiętych do swoich części",
+        "other": "{count} tekstu przypięte do swoich części"
+      },
+      "duplicates": {
+        "one": "{count} tekst stoi podwójnie (jego części mają własne teksty) — zostaje nieprzypięty",
+        "few": "{count} teksty stoją podwójnie (ich części mają własne teksty) — zostają nieprzypięte",
+        "many": "{count} tekstów stoi podwójnie (ich części mają własne teksty) — zostają nieprzypięte",
+        "other": "{count} tekstu stoi podwójnie — zostają nieprzypięte"
+      },
+      "marks": {
+        "one": "{count} oznaczenie pojęcia z list słów",
+        "few": "{count} oznaczenia pojęć z list słów",
+        "many": "{count} oznaczeń pojęć z list słów",
+        "other": "{count} oznaczenia pojęć z list słów"
+      },
+      "unresolved": {
+        "one": "{count} słowo bez wpisu w wiedzy — zostaje, gdzie jest",
+        "few": "{count} słowa bez wpisu w wiedzy — zostają, gdzie są",
+        "many": "{count} słów bez wpisu w wiedzy — zostają, gdzie są",
+        "other": "{count} słowa bez wpisu w wiedzy — zostają, gdzie są"
+      },
+      "roles": {
+        "one": "{count} część dostaje swoją funkcję zamiast roli „na wszystko”",
+        "few": "{count} części dostają swoje funkcje zamiast roli „na wszystko”",
+        "many": "{count} części dostaje swoje funkcje zamiast roli „na wszystko”",
+        "other": "{count} części dostaje swoje funkcje"
+      },
+      "filler": {
+        "one": "{count} część traci skopiowane pole",
+        "few": "{count} części tracą skopiowane pola",
+        "many": "{count} części traci skopiowane pola",
+        "other": "{count} części traci skopiowane pola"
+      },
+      "notes": {
+        "one": "{count} linia notatek przechodzi do swojego pola",
+        "few": "{count} linie notatek przechodzą do swoich pól",
+        "many": "{count} linii notatek przechodzi do swoich pól",
+        "other": "{count} linii notatek przechodzi do swoich pól"
+      },
+      "rules": {
+        "one": "{count} reguła będzie sprawdzana sama",
+        "few": "{count} reguły będą sprawdzane same",
+        "many": "{count} reguł będzie sprawdzanych samych",
+        "other": "{count} reguły będą sprawdzane same"
+      }
+    },
+    "attachLine": "„{text}” → {node}",
+    "duplicateLine": "„{text}” (jego części z tekstem: {count})",
+    "markLine": "{node}: {entry} ({role}, z „{from}”)",
+    "unresolvedLine": "{node}: „{word}” ({role})",
+    "roleLine": "{node}: {from} → {to}",
+    "fillerLine": "{node}: {fields}",
+    "noteLine": "{node}: {field} — {value}",
+    "ruleLine": "„{rule}” → {check} {param}",
+    "more": "… i jeszcze {count}",
+    "applyAsk": {
+      "one": "Zastosować migrację do {count} wpisu?",
+      "few": "Zastosować migrację do {count} wpisów?",
+      "many": "Zastosować migrację do {count} wpisów?",
+      "other": "Zastosować migrację do {count} wpisu?"
+    },
+    "apply": "Zatwierdź",
+    "applied": {
+      "one": "Zmieniono {count} wpis.",
+      "few": "Zmieniono {count} wpisy.",
+      "many": "Zmieniono {count} wpisów.",
+      "other": "Zmieniono {count} wpisu."
+    },
+    "applyButton": {
+      "one": "Zatwierdź ({count} wpis)",
+      "few": "Zatwierdź ({count} wpisy)",
+      "many": "Zatwierdź ({count} wpisów)",
+      "other": "Zatwierdź ({count} wpisu)"
+    },
+    "deleteAsk": {
+      "one": "Usunąć {count} podwójny tekst?",
+      "few": "Usunąć {count} podwójne teksty?",
+      "many": "Usunąć {count} podwójnych tekstów?",
+      "other": "Usunąć {count} podwójnego tekstu?"
+    },
+    "deleted": {
+      "one": "Usunięto {count} tekst.",
+      "few": "Usunięto {count} teksty.",
+      "many": "Usunięto {count} tekstów.",
+      "other": "Usunięto {count} tekstu."
+    },
+    "deleteButton": {
+      "one": "Usuń podwójny tekst",
+      "few": "Usuń {count} podwójne teksty",
+      "many": "Usuń {count} podwójnych tekstów",
+      "other": "Usuń {count} podwójnego tekstu"
+    },
+    "applyFirst": "Najpierw zatwierdź: podwójny tekst jest jeszcze przypięty do części."
   }
 }

@@ -138,6 +138,16 @@
       "message": "W {node} cytat „{quote}” nie zgadza się z pełnym tekstem w Bibliotece.",
       "why": "Cytat musi mówić dokładnie to, co mówi źródło.",
       "fix": "Popraw cytat według pełnego tekstu."
+    },
+    "plannedNotDelivered": {
+      "message": "{node} według planu ma „{entity}” ({role}), ale jego tekst tego nie robi.",
+      "why": "Plan obiecuje czytelnikowi ten krok; napisany tekst go pomija, więc dalsze miejsca opierają się na czymś, czego czytelnik nie dostał.",
+      "fix": "Wpisz to do tekstu (link [[słowo|@wpis|intro]] albo samo słowo) albo zmień plan."
+    },
+    "unplannedIntro": {
+      "message": "{node} wprowadza „{entity}” w ¶ {para}, czego jego plan nie przewiduje.",
+      "why": "Tekst i plan się rozeszły; plan całości nie mówi już, gdzie to pojęcie wchodzi.",
+      "fix": "Dopisz je do planu tej części albo wprowadź tam, gdzie mówi plan."
     }
   }
 }

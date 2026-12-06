@@ -15,7 +15,7 @@ import { viewPath } from '../../routes';
 import { ask, toast } from '../../ui/dialogs';
 import type { Finding } from './workChecks';
 import {
-  allNodes, linear, mergeNodes, moveNode, newNode, outlineToNodes, pathOf, progressOf, roleOf, splitNode, subtree, targetOf, wordsOf,
+  allNodes, linear, mergeNodes, moveNode, newNode, outlineToNodes, pathOf, progressOf, roleLabel, roleOf, splitNode, subtree, targetOf, wordsOf,
   type WorkNode
 } from './workModel';
 import { NodePanel } from './NodePanel';
@@ -215,7 +215,7 @@ function TreeRow({ ctx, node, number, findings, on }: { ctx: WorkCtx; node: Work
         {node.split !== '' && <span className="work-variant is-split">{t('workUi.tree.splitBy', { dimension: model.dimensions.find((d) => d.key === node.split)?.name ?? node.split })}</span>}
       </a>
       <span className="work-row-meta">
-        {role !== undefined && <span className={`work-role is-${role.brings}`}>{role.label}</span>}
+        {role !== undefined && <span className={`work-role is-${role.brings}`}>{roleLabel(model, node.role)}</span>}
         {status !== undefined && <span className={`work-status is-${status.value}`}>{status.label}</span>}
         <span className="work-words">{target === null ? (words > 0 ? t('workUi.tree.words', { count: words }) : '') : t('workUi.tree.wordsOf', { words, target })}</span>
         {!node.virtual && missing.map(([letter, title]) => <abbr key={title} className="work-missing" title={title}>{letter}</abbr>)}

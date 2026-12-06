@@ -18,6 +18,7 @@
  */
 
 import { newId } from '../../core/ids';
+import { tIn } from '../../core/i18n';
 import {
   ids, itemsOf, NODE_ROLES, num, outline, str, wordCount,
   type EntryData, type LibEntry, type OutlineItem
@@ -40,9 +41,11 @@ export interface ThreadNote {
   readonly done: boolean;
 }
 
-interface NodeMark {
+export interface NodeMark {
   readonly entry: string;
   readonly role: MarkRole;
+  /** 2026-12-06 — wie es hier eingeführt wird: definition, example, story, contrast, source, image, question, explanation. */
+  readonly how?: string;
   /** Die Notiz an der Marke. Kein Code liest sie aus dem Modell — aber `mergeNodes` speichert die Marken des aufgelösten Knotens aus dem Modell zurück, und dabei darf sie nicht verloren gehen. */
   readonly note?: string;
 }
@@ -77,6 +80,13 @@ export interface WorkNode {
   readonly marks: readonly NodeMark[];
   readonly review: ReviewState;
   readonly thread: readonly ThreadNote[];
+  /** 2026-12-06 — was das Gespräch festhält: warum er hier steht, Seiten, Quellen, Entscheidungen, Fragen; die Gestalt bei der Annahme. */
+  readonly why: string;
+  readonly targetPages: number | null;
+  readonly sources: readonly NodeSource[];
+  readonly decisions: readonly Decision[];
+  readonly questions: readonly OpenQuestion[];
+  readonly acceptedSig: string;
   readonly depth: number;
   readonly children: readonly WorkNode[];
   /** Aus der alten Gliederung gedacht, noch nicht gespeichert. */
@@ -121,17 +131,18 @@ function readMarks(data: EntryData): NodeMark[] {
     const role = str(item, 'role');
     if (entry === '') continue;
     const note = str(item, 'note').trim();
-    out.push({ entry, role: isMarkRole(role) ? role : 'use', ...(note === '' ? {} : { note }) });
+    const how = str(item, 'how').trim();
+    out.push({ entry, role: isMarkRole(role) ? role : 'use', ...(how === '' ? {} : { how }), ...(note === '' ? {} : { note }) });
   }
   return out;
 }
 
-function readReview(data: EntryData): ReviewState {
+export function readReview(data: EntryData): ReviewState {
   const v = str(data, 'review');
   return v === 'accepted' || v === 'revise' || v === 'remove' ? v : '';
 }
 
-function readThread(data: EntryData): ThreadNote[] {
+export function readThread(data: EntryData): ThreadNote[] {
   const out: ThreadNote[] = [];
   for (const item of itemsOf(data, 'thread')) {
     const id = str(item, 'id').trim();
@@ -146,6 +157,21 @@ function readThread(data: EntryData): ThreadNote[] {
     });
   }
   return out;
+}
+
+export interface NodeSource { readonly source: string; readonly locator: string; readonly note: string }
+export interface Decision { readonly text: string; readonly why: string; readonly at: string }
+export interface OpenQuestion { readonly text: string; readonly done: boolean }
+
+export function readSources(data: EntryData): NodeSource[] {
+  return itemsOf(data, 'sources').map((s) => ({ source: str(s, 'source').trim(), locator: str(s, 'locator').trim(), note: str(s, 'note').trim() }))
+    .filter((s) => s.source !== '' || s.note !== '');
+}
+export function readDecisions(data: EntryData): Decision[] {
+  return itemsOf(data, 'decisions').map((d) => ({ text: str(d, 'text').trim(), why: str(d, 'why').trim(), at: str(d, 'at').trim() })).filter((d) => d.text !== '');
+}
+export function readQuestions(data: EntryData): OpenQuestion[] {
+  return itemsOf(data, 'questions').map((q) => ({ text: str(q, 'text').trim(), done: str(q, 'done') === 'yes' })).filter((q) => q.text !== '');
 }
 
 /** Offene Notizen: noch nicht erledigt. */
@@ -242,6 +268,12 @@ function readNode(entry: LibEntry, depth = 0, children: readonly WorkNode[] = []
     marks: readMarks(d),
     review: readReview(d),
     thread: readThread(d),
+    why: str(d, 'why').trim(),
+    targetPages: num(d, 'targetPages'),
+    sources: readSources(d),
+    decisions: readDecisions(d),
+    questions: readQuestions(d),
+    acceptedSig: str(d, 'acceptedSig'),
     depth,
     children,
     virtual: false
@@ -445,6 +477,14 @@ export function pathsThrough(model: WorkModel, node: WorkNode): WorkPath[] {
 
 /** Die Rolle eines Knotens (eingebaut oder eigene des Projekts). */
 export const roleOf = (model: WorkModel, value: string): WorkRole | undefined => model.roles.find((r) => r.value === value);
+
+/** 2026-12-06 — der Name einer Rolle IN DER SPRACHE DES WERKS (eingebaute übersetzt, eigene wie geschrieben). */
+export function roleLabel(model: WorkModel, value: string): string {
+  const role = roleOf(model, value);
+  if (role === undefined) return value;
+  if (role.own) return role.label;
+  return model.lang === '' ? role.label : tIn(model.lang, `libraryKinds.nodeRoles.${value}`);
+}
 
 /* -- Wörter und Ziele -------------------------------------------------------------------------------- */
 
@@ -688,4 +728,88 @@ export function patchNode(entry: LibEntry, patch: EntryData): SaveInput {
     else data[k] = v;
   }
   return { id: entry.id, kind: entry.kind, ...(entry.key === undefined ? {} : { key: entry.key }), data };
+}
+
+/* -- 2026-12-06: Stufen — besprochen, vorgeschlagen, angenommen ------------------------------------------------- */
+
+/**
+ * DIE STUFE EINER BESCHREIBUNG, aus dem Urteil des Autors: noch keines = von der KI (oder dem Autor) VORGESCHLAGEN;
+ * „zu überarbeiten" = IN DER BESPRECHUNG; „angenommen" = ANGENOMMEN — es sei denn, die Beschreibung hat sich seit der
+ * Annahme geändert (`acceptedSig`): dann ist sie GEÄNDERT und will wieder angesehen werden. „Streichen" bleibt.
+ */
+export type Stage = 'proposed' | 'discussion' | 'accepted' | 'changed' | 'remove';
+
+/** Was eine Beschreibung ausmacht — ändert sich etwas davon nach der Annahme, ist sie „geändert". */
+export function describeSig(d: EntryData): string {
+  const marks = itemsOf(d, 'marks').map((m) => [str(m, 'entry'), str(m, 'role'), str(m, 'how')]);
+  const text = JSON.stringify([str(d, 'title'), str(d, 'purpose'), str(d, 'synopsis'), str(d, 'why'), str(d, 'role'), str(d, 'brings'), str(d, 'audience'), str(d, 'approach'), marks]);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36);
+}
+
+export function stageOf(review: ReviewState, acceptedSig: string, data: EntryData): Stage {
+  if (review === 'remove') return 'remove';
+  if (review === 'revise') return 'discussion';
+  if (review === 'accepted') return acceptedSig !== '' && acceptedSig !== describeSig(data) ? 'changed' : 'accepted';
+  return 'proposed';
+}
+
+/** Die Stufe eines Knotens (mit seinen gespeicherten Daten). */
+export function nodeStage(node: WorkNode, look: WorkLook): Stage {
+  const entry = look.get(node.id);
+  return entry === undefined ? 'proposed' : stageOf(node.review, node.acceptedSig, entry.data);
+}
+
+/** Was beim Annehmen gespeichert wird: das Urteil und die Gestalt der Beschreibung in diesem Augenblick. */
+export const acceptPatch = (data: EntryData): EntryData => ({ review: 'accepted', acceptedSig: describeSig(data) });
+
+/**
+ * Über einem Knoten nicht angenommen? Planen darunter ist erlaubt, aber sichtbar: der nächste Vorfahre, der nicht
+ * angenommen (oder seit der Annahme geändert) ist — oder `null`.
+ */
+export function unsettledAbove(model: WorkModel, node: WorkNode, look: WorkLook): WorkNode | null {
+  for (const up of ancestors(model, node)) {
+    const stage = nodeStage(up, look);
+    if (stage !== 'accepted') return up;
+  }
+  return null;
+}
+
+export interface StageProgress {
+  readonly depth: number;
+  readonly name: string;
+  readonly nodes: number;
+  readonly described: number;
+  readonly accepted: number;
+  readonly discussion: number;
+  readonly changed: number;
+  readonly proposed: number;
+  readonly remove: number;
+}
+
+/** JE EBENE: wie viele Einheiten beschrieben (Zweck oder Kernsatz) und angenommen sind, was in Besprechung, geändert, offen ist. */
+export function stageProgress(model: WorkModel, look: WorkLook): StageProgress[] {
+  const out: StageProgress[] = [];
+  for (const node of allNodes(model)) {
+    const at = out[node.depth] ?? { depth: node.depth, name: levelOf(model, node.depth).name, nodes: 0, described: 0, accepted: 0, discussion: 0, changed: 0, proposed: 0, remove: 0 };
+    const stage = nodeStage(node, look);
+    out[node.depth] = {
+      ...at,
+      nodes: at.nodes + 1,
+      described: at.described + (node.purpose !== '' || node.synopsis !== '' ? 1 : 0),
+      accepted: at.accepted + (stage === 'accepted' ? 1 : 0),
+      discussion: at.discussion + (stage === 'discussion' ? 1 : 0),
+      changed: at.changed + (stage === 'changed' ? 1 : 0),
+      proposed: at.proposed + (stage === 'proposed' ? 1 : 0),
+      remove: at.remove + (stage === 'remove' ? 1 : 0)
+    };
+  }
+  return out.filter(Boolean);
+}
+
+/** Die Ebene, an der gerade gearbeitet wird: die oberste, die noch nicht ganz angenommen ist (alles angenommen: die unterste + 1). */
+export function workingLevel(progress: readonly StageProgress[]): number {
+  const open = progress.find((p) => p.accepted + p.remove < p.nodes);
+  return open === undefined ? progress.length : open.depth;
 }

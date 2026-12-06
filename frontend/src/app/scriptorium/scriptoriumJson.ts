@@ -26,7 +26,7 @@
 import { readAmount, planLibraryImport, exportLibrary, kindsDoc, LIBRARY_FORMAT, markupDoc, bibleDoc, SCRIPTORIUM_FORMAT, type ExtraField, type FormatSpec, type ImportBase, type LibraryImportPlan } from '../library/libraryJson';
 import { t } from '../core/i18n';
 import { isUuid } from '../library/library';
-import { itemsOf, slug, WRITING_KINDS, type LibEntry, type Lookup } from '../library/libraryKinds';
+import { ids, itemsOf, slug, str, WRITING_KINDS, type LibEntry, type Lookup } from '../library/libraryKinds';
 import { CORE_KEYS, TEXT_TYPE_FIELD_TYPES, typeFieldsOf, type TypeField } from './textTypes';
 import { isObject } from '../core/jsonKit';
 
@@ -54,7 +54,7 @@ const BASE_SPEC: FormatSpec = {
   format: SCRIPTORIUM_FORMAT,
   version: SCRIPTORIUM_VERSION,
   kinds: WRITING_KINDS,
-  saveOrder: ['texttype', 'unittemplate', 'project', 'node', 'text', 'delivery', 'rule'],
+  saveOrder: ['texttype', 'unittemplate', 'project', 'node', 'text', 'delivery', 'rule', 'importlog'],
   elsewhere: (kind) => SOURCES_NAMED[kind] !== undefined
     ? t('scriptorium.json.elsewhere.sources', { what: t(SOURCES_NAMED[kind]), format: LIBRARY_FORMAT })
     : kind === 'comment' ? t('scriptorium.json.elsewhere.comment')
@@ -195,14 +195,89 @@ export function scriptoriumSpec(doc: unknown, base: ImportBase, ctx: Scriptorium
   };
 }
 
+/** 2026-12-06 — eine Änderung, die ein Import an einem Werk macht (für das Protokoll `importlog`). */
+export interface ImportChange {
+  readonly id: string;
+  readonly kind: string;
+  readonly title: string;
+  readonly change: 'new' | 'changed' | 'removed';
+  readonly fields: readonly string[];
+  /** Das Werk, zu dem es gehört (Kennung des Projekts), wenn bekannt. */
+  readonly project?: string;
+}
+
+export interface ScriptoriumImportPlan extends LibraryImportPlan {
+  /** Kennungen, die gelöscht werden ({"key": …, "remove": true}). */
+  readonly remove: readonly string[];
+  readonly changes: readonly ImportChange[];
+}
+
+const REMOVABLE: ReadonlySet<string> = new Set(['node', 'rule', 'unittemplate']);
+
+/**
+ * 2026-12-06 — DER TEXT GEHÖRT ZU SEINEM KNOTEN: ein Knoten im Dokument darf seinen Text gleich mitbringen
+ * (`"text": { "body": "…", "plan": […] }` statt eines Verweises). Daraus wird ein Text des Werks — der schon
+ * verbundene, wenn es ihn gibt (seine Kennung bleibt, frühere Fassungen bleiben vergleichbar), sonst ein neuer mit
+ * dem Schlüssel `<knoten>-text` — und der Knoten zeigt auf ihn. So steht jeder Text einmal, am untersten Knoten.
+ */
+function liftTexts(doc: unknown, base: ImportBase): unknown {
+  const root = isObject(doc) ? doc : {};
+  const list: unknown[] = Array.isArray(doc) ? doc : Array.isArray(root.entries) ? root.entries : [];
+  const out: unknown[] = [];
+  for (const raw of list) {
+    if (!isObject(raw) || raw.kind !== 'node' || !isObject(raw.data) || !isObject(raw.data.text)) { out.push(raw); continue; }
+    const key = typeof raw.key === 'string' ? raw.key.trim().replace(/^@/, '') : '';
+    const known = (typeof raw.id === 'string' ? base.get(raw.id) : undefined) ?? (key === '' ? undefined : base.byKey(key));
+    const linked = known === undefined ? undefined : ids(known.data, 'text')[0];
+    const textKey = key === '' ? undefined : `${key}-text`;
+    const given = raw.data.text as Record<string, unknown>;
+    const project = raw.data.project ?? (known === undefined ? undefined : ids(known.data, 'project')[0]);
+    const text: Record<string, unknown> = {
+      kind: 'text',
+      ...(linked !== undefined ? { id: linked } : textKey !== undefined ? { key: textKey } : {}),
+      data: { ...(project === undefined ? {} : { project }), ...(typeof raw.data.title === 'string' && given.title === undefined && linked === undefined ? { title: raw.data.title } : {}), ...given }
+    };
+    const ref = linked ?? (textKey !== undefined ? `@${textKey}` : undefined);
+    out.push(text);
+    out.push({ ...raw, data: { ...raw.data, ...(ref === undefined ? {} : { text: ref }) } });
+  }
+  return Array.isArray(doc) ? out : { ...root, entries: out };
+}
+
 /** Herein: was ein Dokument für dieses Skryptorium bedeuten würde. */
-export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: ScriptoriumContext = {}): LibraryImportPlan | { error: string } {
+export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: ScriptoriumContext = {}): ScriptoriumImportPlan | { error: string } {
   /* 2026-11-15 — ein Verweis eines Werks auf Nauka („@anna" an einem Knoten) geht durch die Linse, wenn das Skryptorium ihn nicht kennt. */
   const wide: ImportBase = ctx.entryRef === undefined ? base : {
     get: (id) => base.get(id),
     byKey: (key) => base.byKey(key) ?? ctx.entryRef!(key)
   };
-  const planned = planLibraryImport(doc, wide, scriptoriumSpec(doc, wide, ctx));
+  /* 2026-12-06 — {"kind": "node", "key": …, "remove": true}: löschen (nur Knoten, Regeln, Vorlagen; ein Knoten nur ohne Kinder, die bleiben). */
+  const rootDoc = isObject(doc) ? doc : {};
+  const rawList: unknown[] = Array.isArray(doc) ? doc : Array.isArray(rootDoc.entries) ? rootDoc.entries : [];
+  const removals: LibEntry[] = [];
+  const removeWarnings: string[] = [];
+  const kept = rawList.filter((raw) => {
+    if (!isObject(raw) || raw.remove !== true) return true;
+    const token = typeof raw.id === 'string' && raw.id.trim() !== '' ? raw.id.trim() : typeof raw.key === 'string' ? raw.key.trim().replace(/^@/, '') : '';
+    const hit = token === '' ? undefined : base.get(token) ?? base.byKey(token);
+    if (hit === undefined) { removeWarnings.push(t('scriptorium.json.warn.removeUnknown', { token })); return false; }
+    if (!REMOVABLE.has(hit.kind)) { removeWarnings.push(t('scriptorium.json.warn.removeKind', { token })); return false; }
+    removals.push(hit);
+    return false;
+  });
+  const gone = new Set(removals.map((r) => r.id));
+  const all = (base as Partial<{ all: () => readonly LibEntry[] }>).all?.() ?? [];
+  for (const r of [...removals]) {
+    if (r.kind !== 'node') continue;
+    const stays = all.some((e) => e.kind === 'node' && ids(e.data, 'parent').includes(r.id) && !gone.has(e.id));
+    if (stays) { removeWarnings.push(t('scriptorium.json.warn.removeHasChildren', { title: str(r.data, 'title') })); gone.delete(r.id); }
+  }
+  const lifted = liftTexts(Array.isArray(doc) ? kept : { ...rootDoc, entries: kept }, base);
+  /* Ein Dokument, das nur löscht, ist ein Import ohne Einträge. */
+  const onlyRemoves = kept.length === 0 && rawList.length > 0;
+  const planned: LibraryImportPlan | { error: string } = onlyRemoves
+    ? { drafts: [], created: 0, updated: 0, unchanged: 0, lines: [], warnings: [] }
+    : planLibraryImport(lifted, wide, scriptoriumSpec(lifted, wide, ctx));
   if ('error' in planned) return planned;
   /*
    * 2026-11-16 — DAS GESPRÄCH ÜBER EINEN KNOTEN WIRD ERGÄNZT, NICHT ERSETZT: eine KI schickt ihre Antworten (und darf
@@ -217,7 +292,39 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
     const merged = [...before.filter((n) => !ids.has(n.id)), ...incoming];
     if (merged.length > 0) (draft.data as Record<string, unknown>).thread = merged;
   }
-  return planned;
+  /* 2026-12-06 — was sich ändert, Feld für Feld: für das Protokoll und für die Ansicht der Stufen. */
+  const projectOf = (kind: string, data: Readonly<Record<string, unknown>>, id: string): string | undefined =>
+    kind === 'project' ? id : ids(data, 'project')[0];
+  const changes: ImportChange[] = planned.drafts.map((d) => {
+    const before = base.get(d.id)?.data ?? {};
+    const keys = [...new Set([...Object.keys(before), ...Object.keys(d.data)])].filter((k) => !k.startsWith('_'));
+    const fields = d.existing ? keys.filter((k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(d.data[k] ?? null)) : Object.keys(d.data).filter((k) => !k.startsWith('_'));
+    const project = projectOf(d.kind, d.data, d.id);
+    return { id: d.id, kind: d.kind, title: String(d.data.title ?? d.data.name ?? d.key ?? ''), change: d.existing ? 'changed' as const : 'new' as const, fields, ...(project === undefined ? {} : { project }) };
+  });
+  const remove = [...gone];
+  for (const r of removals) {
+    if (!gone.has(r.id)) continue;
+    const project = projectOf(r.kind, r.data, r.id);
+    changes.push({ id: r.id, kind: r.kind, title: str(r.data, 'title') || str(r.data, 'name') || str(r.data, 'rule').slice(0, 60), change: 'removed', fields: [], ...(project === undefined ? {} : { project }) });
+  }
+  return {
+    ...planned,
+    lines: remove.length === 0 ? planned.lines : [...planned.lines, t('scriptorium.json.removing', { count: remove.length })],
+    warnings: [...planned.warnings, ...removeWarnings],
+    remove,
+    changes
+  };
+}
+
+/** Das Protokoll eines Imports je Werk (Art `importlog`) — was neu ist, was sich geändert hat, was gelöscht wurde. */
+export function importLogs(changes: readonly ImportChange[], at: string): { kind: string; data: Record<string, unknown> }[] {
+  const byProject = new Map<string, ImportChange[]>();
+  for (const c of changes) if (c.project !== undefined && c.kind !== 'importlog') byProject.set(c.project, [...(byProject.get(c.project) ?? []), c]);
+  return [...byProject].map(([project, list]) => ({
+    kind: 'importlog',
+    data: { project, at, changes: list.map((c) => ({ id: c.id, kind: c.kind, title: c.title.slice(0, 120), change: c.change, ...(c.fields.length === 0 ? {} : { fields: c.fields.join(', ') }) })) }
+  }));
 }
 
 /** Hinaus — mit `look` stehen im Zapis die Schlüssel. Nur die Arten des Skryptorium. */

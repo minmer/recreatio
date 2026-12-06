@@ -10,13 +10,16 @@
  */
 
 import { str, type LibEntry } from '../../library/libraryKinds';
-import { checkWork, templatesOf, type Finding } from './workChecks';
+import { checkWork, inWorkLang, templatesOf, type Finding } from './workChecks';
 import { contextAt } from './workContext';
 import { EMPTY_KNOWLEDGE, type WorkEntity, type WorkKnowledge } from './workKnowledge';
-import { occurrencesOf, type MarkLook } from './workMarks';
+import { analyseConcepts, hasProse, occurrencesOf, type MarkLook } from './workMarks';
 import { rulesAt, rulesOf } from './workRules';
 import { templateSig, type UnitTemplate } from './workTemplates';
-import { allNodes, levelOf, openNotes, readWork, roleOf, wordsOf, type WorkModel } from './workModel';
+import {
+  allNodes, levelOf, nodeStage, openNotes, readDecisions, readQuestions, readReview, readThread, readWork, roleOf, stageOf, stageProgress, wordsOf, workingLevel,
+  type WorkModel
+} from './workModel';
 
 const WORK_BRIEF_VERSION = 1;
 
@@ -49,6 +52,10 @@ export interface WorkBrief {
   readonly roles: readonly { readonly value: string; readonly label: string; readonly brings: string }[];
   readonly bases: readonly string[];
   readonly fromOutline: boolean;
+  /** 2026-12-06 — das Ganze, die Stufen je Ebene und die Ebene, an der gerade gearbeitet wird. */
+  readonly whole: Record<string, unknown>;
+  readonly stages: readonly Record<string, unknown>[];
+  readonly workingLevel: number;
   /** 2026-11-16 — wie weit der Autor die Struktur durchgesehen hat. */
   readonly review: { readonly nodes: number; readonly accepted: number; readonly revise: number; readonly remove: number; readonly unreviewed: number; readonly openNotes: number };
   readonly rules: readonly Record<string, unknown>[];
@@ -66,9 +73,15 @@ const put = (out: Record<string, unknown>, key: string, value: unknown) => {
 /** DAS WERK EINES PROJEKTS für die Abschrift. `knowledge`: nur, was dieser Link lesen darf. */
 export function workBrief(project: LibEntry, look: MarkLook, knowledge: WorkKnowledge = EMPTY_KNOWLEDGE): WorkBrief {
   const model = readWork(project, look);
-  const occurrences = occurrencesOf(model, look, knowledge);
+  /* 2026-12-06 — Rollen und Befunde in der Sprache des Werks. */
+  return inWorkLang(model, () => briefOf(model, project, look, knowledge));
+}
+
+function briefOf(model: WorkModel, project: LibEntry, look: MarkLook, knowledge: WorkKnowledge): WorkBrief {
+  const analysis = analyseConcepts(model, look, knowledge);
+  const occurrences = [...analysis.occurrences];
   const rules = rulesOf(model, look);
-  const reports = checkWork({ model, look, knowledge, occurrences, rules });
+  const reports = checkWork({ model, look, knowledge, occurrences, rules, analysis });
   const templates = templatesOf(look);
   const usedTemplates = new Set(allNodes(model).map((n) => n.template).filter((x): x is string => x !== null));
   for (const r of rules) if (r.template !== null) usedTemplates.add(r.template);
@@ -101,6 +114,16 @@ export function workBrief(project: LibEntry, look: MarkLook, knowledge: WorkKnow
     put(out, 'thread', n.thread.map((x) => ({ ...x, ...(x.para === undefined ? {} : { para: x.para + 1 }) })));
     put(out, 'marks', occurrences.filter((o) => o.node === n.id && o.where !== 'implicit').map((o) => ({ entity: o.entity, role: o.role, where: o.where, ...(o.point === undefined ? {} : { point: o.point }), ...(o.para === undefined ? {} : { para: o.para }) })));
     put(out, 'usesUnmarked', [...new Set(occurrences.filter((o) => o.node === n.id && o.where === 'implicit').map((o) => o.entity))]);
+    /* 2026-12-06 — was das Gespräch festhält, die Stufe, der Plan der Begriffe (mit „wie") und was der Text nicht einlöst. */
+    put(out, 'why', n.why);
+    put(out, 'targetPages', n.targetPages);
+    put(out, 'sources', n.sources);
+    put(out, 'decisions', n.decisions);
+    put(out, 'questions', n.questions);
+    out.stage = nodeStage(n, look);
+    if (hasProse(n, look)) out.prose = true;
+    put(out, 'plan', n.marks.map((m) => ({ entity: m.entry, role: m.role, ...(m.how === undefined ? {} : { how: m.how }) })));
+    put(out, 'undelivered', analysis.undelivered.filter((u) => u.node === n.id).map((u) => ({ entity: u.entity, role: u.role })));
     return out;
   });
 
@@ -168,6 +191,9 @@ export function workBrief(project: LibEntry, look: MarkLook, knowledge: WorkKnow
     bases: model.bases,
     fromOutline: model.fromOutline,
     review: reviewSummary(model),
+    whole: wholeOf(project, look),
+    stages: stageProgress(model, look).map((p) => ({ ...p })),
+    workingLevel: workingLevel(stageProgress(model, look)),
     rules: rules.map((r) => {
       const out: Record<string, unknown> = { id: r.id, scope: r.project === null ? 'rulebook' : 'project', rule: r.rule, weight: r.weight };
       for (const k of ['key', 'why', 'node', 'role', 'template', 'dimension', 'value', 'entity', 'good', 'bad', 'check', 'param'] as const) put(out, k, r[k]);
@@ -191,6 +217,21 @@ export function workBriefs(projects: readonly LibEntry[], look: MarkLook, knowle
     const named = [...new Set(occurrencesOf(model, look).map((o) => o.entity))];
     return workBrief(p, look, knowledgeFor(model.bases, named));
   }).filter((b): b is WorkBrief => b !== null);
+}
+
+/** 2026-12-06 — DAS GANZE als oberste Stufe: was das Werk ist, für wen, warum, wie gebaut; Entscheidungen, Fragen, Urteil, Gespräch. */
+function wholeOf(project: LibEntry, look: MarkLook): Record<string, unknown> {
+  const d = project.data;
+  const out: Record<string, unknown> = {};
+  for (const k of ['description', 'audience', 'purpose', 'synopsis', 'approach'] as const) put(out, k, str(d, k).trim());
+  put(out, 'decisions', readDecisions(d));
+  put(out, 'questions', readQuestions(d));
+  const review = readReview(d);
+  out.stage = stageOf(review, str(d, 'acceptedSig'), d);
+  put(out, 'review', review);
+  put(out, 'thread', readThread(d).map((x) => ({ ...x, ...(x.para === undefined ? {} : { para: x.para + 1 }) })));
+  void look;
+  return out;
 }
 
 /** 2026-11-16 — die Durchsicht in Zahlen. */

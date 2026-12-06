@@ -684,6 +684,42 @@
       "citationStyle": {
         "label": "Citation style",
         "says": "\"notes\" (footnotes, op. cit., ibid.) or \"authorYear\" (Author year, page in the line)"
+      },
+      "audience": {
+        "label": "For whom",
+        "says": "For whom the work is"
+      },
+      "purpose": {
+        "label": "Purpose",
+        "says": "Why the work exists, what the reader gains"
+      },
+      "synopsis": {
+        "label": "Key thought",
+        "says": "The key thought of the whole"
+      },
+      "approach": {
+        "label": "How it is built",
+        "says": "How the work is built, its line of explanation"
+      },
+      "decisions": {
+        "label": "Decisions",
+        "says": "Decisions about the whole, each { \"text\", \"why\", \"at\" }"
+      },
+      "questions": {
+        "label": "Open questions",
+        "says": "Open questions about the whole, each { \"text\", \"done\" }"
+      },
+      "review": {
+        "label": "Review",
+        "says": "The author's verdict on the whole: \"accepted\", \"revise\", \"remove\""
+      },
+      "thread": {
+        "label": "Notes",
+        "says": "The conversation about the whole, like a node's"
+      },
+      "acceptedSig": {
+        "label": "Shape when accepted",
+        "says": "Set by the app on acceptance"
       }
     }
   },
@@ -747,7 +783,13 @@
     "transition": "Transition",
     "example": "Example / application",
     "exercise": "Exercise / review",
-    "conclusion": "Conclusion"
+    "conclusion": "Conclusion",
+    "define": "Defines",
+    "develop": "Develops",
+    "argue": "Argues",
+    "narrate": "Narrates",
+    "correct": "Corrects",
+    "cite": "Cites a source"
   },
   "roleBrings": {
     "new": "must bring something new",
@@ -880,6 +922,10 @@
     "note": {
       "label": "Note",
       "says": "A note on this occurrence"
+    },
+    "how": {
+      "label": "How",
+      "says": "How it is introduced here: {list}"
     }
   },
   "skipItem": {
@@ -1006,6 +1052,30 @@
       "thread": {
         "label": "Notes",
         "says": "The conversation about this node between the author and the AI, each { \"id\", \"by\": \"author\" | \"ai\", \"text\", \"at\", \"reply\", \"para\", \"done\": \"yes\" }; an import ADDS notes (the same id replaces one) — an AI sends only its own answers with \"by\": \"ai\""
+      },
+      "why": {
+        "label": "Why here",
+        "says": "Why it stands here, in the whole"
+      },
+      "targetPages": {
+        "label": "Target pages",
+        "says": "Budget in pages"
+      },
+      "sources": {
+        "label": "Sources",
+        "says": "Sources and research it relies on, each { \"source\": @work or @quote, \"locator\", \"note\" }"
+      },
+      "decisions": {
+        "label": "Decisions",
+        "says": "Decisions with their reasons, each { \"text\", \"why\", \"at\" }"
+      },
+      "questions": {
+        "label": "Open questions",
+        "says": "Open questions, each { \"text\", \"done\": \"yes\" when settled }"
+      },
+      "acceptedSig": {
+        "label": "Shape when accepted",
+        "says": "Set by the app when the author accepts the node; when the description changes afterwards, the node counts as changed"
       }
     }
   },
@@ -1140,6 +1210,100 @@
     "done": {
       "label": "Settled",
       "says": "\"yes\" when it is settled"
+    }
+  },
+  "markHow": {
+    "definition": "by a definition",
+    "example": "by an example",
+    "story": "by a story",
+    "contrast": "by a contrast",
+    "source": "from a source",
+    "image": "by an image",
+    "question": "by a question",
+    "explanation": "by an explanation"
+  },
+  "sourceItem": {
+    "source": {
+      "label": "Source",
+      "says": "A work or quote of the Library (@key)"
+    },
+    "locator": {
+      "label": "Place",
+      "says": "Page or place, e.g. s. 12"
+    },
+    "note": {
+      "label": "Note",
+      "says": "What is taken from it, or research still to do"
+    }
+  },
+  "decisionItem": {
+    "text": {
+      "label": "Decision",
+      "says": "What was decided"
+    },
+    "why": {
+      "label": "Why",
+      "says": "The reason"
+    },
+    "at": {
+      "label": "When",
+      "says": "When (date)"
+    }
+  },
+  "questionItem": {
+    "text": {
+      "label": "Question",
+      "says": "An open question"
+    },
+    "done": {
+      "label": "Settled",
+      "says": "\"yes\" when it is settled"
+    }
+  },
+  "changeKinds": {
+    "new": "new",
+    "changed": "changed",
+    "removed": "removed"
+  },
+  "changeItem": {
+    "id": {
+      "label": "Entry",
+      "says": "Identifier of the entry"
+    },
+    "kind": {
+      "label": "Kind",
+      "says": "Kind of the entry"
+    },
+    "title": {
+      "label": "Title",
+      "says": "Its title at the time"
+    },
+    "change": {
+      "label": "Change",
+      "says": "\"new\", \"changed\" or \"removed\""
+    },
+    "fields": {
+      "label": "Fields",
+      "says": "The fields that changed, separated by commas"
+    }
+  },
+  "importLog": {
+    "label": "Import record",
+    "plural": "Import records",
+    "says": "What one import changed in a work: every new, changed (with fields) and removed entry. Written by the app after an import.",
+    "fields": {
+      "project": {
+        "label": "Work",
+        "says": "The project"
+      },
+      "at": {
+        "label": "When",
+        "says": "Date and time of the import"
+      },
+      "changes": {
+        "label": "Changes",
+        "says": "Each { \"id\", \"kind\", \"title\", \"change\", \"fields\" }"
+      }
     }
   }
 }

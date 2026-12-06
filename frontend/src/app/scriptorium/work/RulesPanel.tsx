@@ -8,7 +8,10 @@ import { useT, type T } from '../../core/i18n';
 import { RULE_CHECKS } from '../../library/libraryKinds';
 import { viewPath } from '../../routes';
 import { entityLabel } from './EntityPick';
-import type { WorkRule } from './workRules';
+import { suggestCheck, type WorkRule } from './workRules';
+import { patchNode, roleLabel } from './workModel';
+import { WorkspaceError } from '../../core/session';
+import { toast } from '../../ui/dialogs';
 import type { Work } from './useWork';
 import type { WorkCtx } from './WorkView';
 
@@ -17,7 +20,7 @@ function scopeWords(rule: WorkRule, work: Work, t: T, entity: (id: string) => st
   const { model, templates } = work;
   const out: string[] = [];
   if (rule.node !== null) out.push(t('workUi.rules.inNode', { node: model.nodes.get(rule.node)?.title || t('work.check.someNode') }));
-  if (rule.role !== '') out.push(t('workUi.rules.forRole', { role: model.roles.find((r) => r.value === rule.role)?.label ?? rule.role }));
+  if (rule.role !== '') out.push(t('workUi.rules.forRole', { role: roleLabel(model, rule.role) }));
   if (rule.template !== null) out.push(t('workUi.rules.forTemplate', { template: templates.get(rule.template)?.name || t('work.untitled') }));
   if (rule.dimension !== '') {
     const dim = model.dimensions.find((d) => d.key === rule.dimension);
@@ -32,6 +35,17 @@ export function RulesPanel({ ctx }: { ctx: WorkCtx }) {
   const t = useT();
   const { rules } = ctx.work;
   const lib = ctx.library.libraryId;
+  /* 2026-12-06 — eine Regel, die sich aus ihrem Wortlaut prüfen liesse, bekommt ihre Prüfung auf Knopfdruck. */
+  const applyCheck = async (id: string, could: { check: string; param: string }) => {
+    const entry = ctx.store.get(id);
+    if (entry === undefined) return;
+    try {
+      await ctx.store.save(patchNode(entry, { check: could.check, param: could.param }));
+      toast(t('workUi.rules.checkApplied'));
+    } catch (e) {
+      toast(e instanceof WorkspaceError ? e.message : t('workUi.tree.saveFailed'), { kind: 'error' });
+    }
+  };
   const groups: { key: string; title: string; lead: string; list: readonly WorkRule[] }[] = [
     { key: 'project', title: t('workUi.rules.project'), lead: t('workUi.rules.projectLead'), list: rules.filter((r) => r.project !== null) },
     { key: 'book', title: t('workUi.rules.rulebook'), lead: t('workUi.rules.rulebookLead'), list: rules.filter((r) => r.project === null) }
@@ -53,6 +67,7 @@ export function RulesPanel({ ctx }: { ctx: WorkCtx }) {
               {g.list.map((r) => {
                 const scope = scopeWords(r, ctx.work, t, (id) => entityLabel(id, ctx.work.knowledge, ctx.lens));
                 const check = RULE_CHECKS.find((c) => c.value === r.check);
+                const could = suggestCheck(r);
                 return (
                   <li key={r.id}>
                     <a className={`lib-row work-rule is-${r.weight}`} href={viewPath('scriptorium', lib, r.id)}>
@@ -66,6 +81,12 @@ export function RulesPanel({ ctx }: { ctx: WorkCtx }) {
                         {check !== undefined && ` · ${t('workUi.rules.checked', { check: check.label, param: r.param })}`}
                       </span>
                     </a>
+                    {could !== null && (
+                      <p className="work-rule-suggest">
+                        {t('workUi.rules.could', { check: RULE_CHECKS.find((c) => c.value === could.check)?.label ?? could.check, param: could.param })}
+                        {!ctx.readOnly && <button type="button" className="wk-link-btn" onClick={() => void applyCheck(r.id, could)}>{t('workUi.rules.applyCheck')}</button>}
+                      </p>
+                    )}
                   </li>
                 );
               })}

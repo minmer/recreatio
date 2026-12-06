@@ -79,6 +79,27 @@ internal static class WorkMcpChecks
         check(ctx.Chain[0]?["review"]?.GetValue<string>() == "revise" && AiMcpTools.ContextOf(work, "n2", "youth", null).Node["thread"] is System.Text.Json.Nodes.JsonArray { Count: 2 },
             "work MCP: the context shows the verdict of the chapter above and the node's notes");
         check(AiMcp.Instructions.Contains("get_work_review"), "work MCP: the instructions name the review");
+
+        /* 2026-12-06 — eine Ebene in Seiten, mit dem Gespeicherten in der Gestalt des Imports. */
+        var stored = new Dictionary<string, (string, string?, JsonElement)>
+        {
+            ["p-1"] = ("project", "ksiazka", JsonDocument.Parse("""{ "title": "Rzeka" }""").RootElement.Clone()),
+            ["n2"] = ("node", "przymierze", JsonDocument.Parse("""{ "title": "Przymierze", "project": "p-1", "split": "audience" }""").RootElement.Clone()),
+            ["n2a"] = ("node", null, JsonDocument.Parse("""{ "title": "Dla dorosłych", "parent": "n2" }""").RootElement.Clone()),
+            ["n2y"] = ("node", null, JsonDocument.Parse("""{ "title": "Dla młodzieży", "parent": "n2" }""").RootElement.Clone())
+        };
+        (string, string?, JsonElement)? Stored(string id) => stored.TryGetValue(id, out var e) ? e : null;
+        var top = AiMcpTools.LevelOf(work, null, 1, "youth", 0, 2, false, Stored);
+        check(top.Node is null && top.ChildrenTotal == 3 && top.Children.Count == 2 && top.NextOffset == 2
+            && top.RoundTrip["entries"]!.AsArray()[0]!["kind"]!.GetValue<string>() == "project",
+            "work MCP level: the whole and its top level, paged, the project in the round trip");
+        var level = AiMcpTools.LevelOf(work, "2", 1, "youth", 0, 60, false, Stored);
+        var entries = level.RoundTrip["entries"]!.AsArray();
+        check(level.Node?["id"]?.GetValue<string>() == "n2" && level.Children.Count == 2 && level.Children[0]?["thread"] is null
+            && entries.Count == 3 && entries[0]!["id"]!.GetValue<string>() == "n2" && entries[0]!["data"]!["split"]!.GetValue<string>() == "audience"
+            && level.IntroducedBefore.Count == 2 && level.Rules.Count == 2,
+            "work MCP level: a node with its children, the stored data as an import document, introduced before, rules");
+        check(AiMcp.Instructions.Contains("get_work_level"), "work MCP: the instructions name the level tool");
         check(AiMcp.Instructions.Contains("get_work_context") && AiMcp.Instructions.Contains("guide-work"), "work MCP: the instructions name the work tools and the guide");
     }
 }

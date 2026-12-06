@@ -10,7 +10,11 @@ import { useState } from 'react';
 import { useT } from '../../core/i18n';
 import { WorkspaceError } from '../../core/session';
 import { useEntryDraft } from '../../library/entryDraft';
-import { ids, itemsOf, MARK_ROLES, NODE_STATUS, num, str, wordCount } from '../../library/libraryKinds';
+import { ids, itemsOf, MARK_HOW, MARK_ROLES, NODE_STATUS, num, str, wordCount } from '../../library/libraryKinds';
+import { RefPicker } from '../../library/LibraryPick';
+import { StageChip } from './LevelView';
+import { acceptPatch, readReview, roleLabel, stageOf } from './workModel';
+import type { T } from '../../core/i18n';
 import { viewPath } from '../../routes';
 import { toast } from '../../ui/dialogs';
 import { EntityPick, entityLabel } from './EntityPick';
@@ -83,6 +87,10 @@ export function NodePanel({ ctx, node }: { ctx: WorkCtx; node: WorkNode }) {
       <header className="work-node-head">
         <h2 className="lib-box-h">{t('workUi.node.label')}</h2>
         <p className={`lib-state is-${draft.state}`} role="status">{draft.status}</p>
+        <StageChip stage={stageOf(readReview(data), str(data, 'acceptedSig'), data)} t={t} />
+        {!readOnly && draft.state !== 'new' && !node.virtual && (
+          <button type="button" className="wk-btn wk-btn-small" onClick={() => void draft.commit(acceptPatch(data))}>{t('workUi.node.accept')}</button>
+        )}
         <a className="wk-link-btn" href={ctx.href('struktura')} aria-label={t('common.close')}>×</a>
       </header>
       {draft.failed !== null && <p className="wk-error">{draft.failed}</p>}
@@ -101,7 +109,7 @@ export function NodePanel({ ctx, node }: { ctx: WorkCtx; node: WorkNode }) {
           <span>{t('libraryKinds.node.fields.role.label')}</span>
           <select value={str(data, 'role')} disabled={readOnly} onChange={(e) => set({ role: e.target.value })}>
             <option value="">{t('workUi.node.none')}</option>
-            {model.roles.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+            {model.roles.map((r) => <option key={r.value} value={r.value}>{roleLabel(model, r.value)}</option>)}
           </select>
         </label>
         <label className="wk-field">
@@ -112,6 +120,7 @@ export function NodePanel({ ctx, node }: { ctx: WorkCtx; node: WorkNode }) {
           </select>
         </label>
         {field('brings', true)}
+        {field('why', true)}
         <label className="wk-field">
           <span>{t('libraryKinds.node.fields.targetWords.label')}</span>
           <input type="number" min={0} value={str(data, 'targetWords')} disabled={readOnly} onChange={(e) => set({ targetWords: numberOr(e.target.value) })} />
@@ -119,6 +128,10 @@ export function NodePanel({ ctx, node }: { ctx: WorkCtx; node: WorkNode }) {
         <label className="wk-field">
           <span>{t('libraryKinds.node.fields.targetMinutes.label')}</span>
           <input type="number" min={0} step="0.5" value={str(data, 'targetMinutes')} disabled={readOnly} onChange={(e) => set({ targetMinutes: numberOr(e.target.value) })} />
+        </label>
+        <label className="wk-field">
+          <span>{t('libraryKinds.node.fields.targetPages.label')}</span>
+          <input type="number" min={0} step="0.5" value={str(data, 'targetPages')} disabled={readOnly} onChange={(e) => set({ targetPages: numberOr(e.target.value) })} />
         </label>
         {parentDim !== undefined && (
           <label className="wk-field">
@@ -182,6 +195,11 @@ export function NodePanel({ ctx, node }: { ctx: WorkCtx; node: WorkNode }) {
                   onChange={(e) => setMarks(marks.map((x, j) => (j === i ? { ...x, role: e.target.value } : x)))}>
                   {MARK_ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                 </select>
+                <select value={str(m, 'how')} disabled={readOnly} aria-label={t('libraryKinds.markItem.how.label')}
+                  onChange={(e) => setMarks(marks.map((x, j) => (j === i ? { ...x, how: e.target.value } : x)))}>
+                  <option value="">{t('workUi.node.howNone')}</option>
+                  {MARK_HOW.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
+                </select>
                 <input value={str(m, 'note')} disabled={readOnly} placeholder={t('libraryKinds.markItem.note.label')} aria-label={t('libraryKinds.markItem.note.label')}
                   onChange={(e) => setMarks(marks.map((x, j) => (j === i ? { ...x, note: e.target.value } : x)))} />
                 {!readOnly && <button type="button" className="wk-link-btn wk-danger" aria-label={t('common.delete')} onClick={() => setMarks(marks.filter((_, j) => j !== i))}>×</button>}
@@ -191,6 +209,39 @@ export function NodePanel({ ctx, node }: { ctx: WorkCtx; node: WorkNode }) {
         </ul>
         {!readOnly && (
           <EntityPick lens={lens} knowledge={knowledge} onPick={(entry) => setMarks([...marks, { entry, role: marks.some((m) => str(m, 'entry') === entry) ? 'use' : 'intro' }])} />
+        )}
+      </section>
+
+      <ListEditor t={t} readOnly={readOnly} title={t('libraryKinds.node.fields.decisions.label')} items={itemsOf(data, 'decisions')}
+        fields={[{ key: 'text', label: t('libraryKinds.decisionItem.text.label') }, { key: 'why', label: t('libraryKinds.decisionItem.why.label') }]}
+        onChange={(next) => set({ decisions: next })} make={() => ({ text: '', at: new Date().toISOString().slice(0, 10) })} />
+      <ListEditor t={t} readOnly={readOnly} title={t('libraryKinds.node.fields.questions.label')} items={itemsOf(data, 'questions')}
+        fields={[{ key: 'text', label: t('libraryKinds.questionItem.text.label') }]} done
+        onChange={(next) => set({ questions: next })} make={() => ({ text: '' })} />
+      <section className="work-sources">
+        <h3 className="lib-box-sub">{t('libraryKinds.node.fields.sources.label')}</h3>
+        <ul className="work-edit-list">
+          {itemsOf(data, 'sources').map((src, i, all) => {
+            const ref = str(src, 'source');
+            const entry = ref === '' ? undefined : store.get(ref);
+            return (
+              <li key={i} className="work-edit-row">
+                <span className="work-mark-name">{entry === undefined ? t('workUi.node.noSource') : store.title(entry)}</span>
+                <input value={str(src, 'locator')} disabled={readOnly} placeholder={t('libraryKinds.sourceItem.locator.label')} aria-label={t('libraryKinds.sourceItem.locator.label')}
+                  onChange={(e) => set({ sources: all.map((x, j) => (j === i ? { ...x, locator: e.target.value } : x)) })} />
+                <input value={str(src, 'note')} disabled={readOnly} placeholder={t('libraryKinds.sourceItem.note.label')} aria-label={t('libraryKinds.sourceItem.note.label')}
+                  onChange={(e) => set({ sources: all.map((x, j) => (j === i ? { ...x, note: e.target.value } : x)) })} />
+                {!readOnly && <button type="button" className="wk-link-btn wk-danger" aria-label={t('common.delete')} onClick={() => set({ sources: all.filter((_, j) => j !== i) })}>×</button>}
+              </li>
+            );
+          })}
+        </ul>
+        {!readOnly && (
+          <div className="work-source-add">
+            <RefPicker store={store} kinds={['work', 'quote']} value={[]} multiple={false} canMake={false} placeholder={t('workUi.node.addSource')}
+              onChange={(next) => { if (next[0] !== undefined) set({ sources: [...itemsOf(data, 'sources'), { source: next[0] }] }); }} />
+            <button type="button" className="wk-link-btn" onClick={() => set({ sources: [...itemsOf(data, 'sources'), { note: '' }] })}>{t('workUi.node.addSourceNote')}</button>
+          </div>
         )}
       </section>
 
@@ -209,6 +260,43 @@ export function NodePanel({ ctx, node }: { ctx: WorkCtx; node: WorkNode }) {
       </section>
 
       <UnitContext work={work} store={store} node={node} pathKey={pathKeyOf(ctx)} href={ctx.href} />
+    </section>
+  );
+}
+
+/** 2026-12-06 — eine kleine Liste von Zeilen (Entscheidungen, offene Fragen) mit Feldern; `done`: mit „erledigt". */
+function ListEditor({ t, readOnly, title, items, fields, done = false, onChange, make }: {
+  t: T;
+  readOnly: boolean;
+  title: string;
+  items: readonly Record<string, unknown>[];
+  fields: readonly { readonly key: string; readonly label: string }[];
+  done?: boolean;
+  onChange: (next: Record<string, unknown>[]) => void;
+  make: () => Record<string, unknown>;
+}) {
+  if (readOnly && items.length === 0) return null;
+  const change = (i: number, patch: Record<string, unknown>) => onChange(items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  return (
+    <section className="work-list-edit">
+      <h3 className="lib-box-sub">{title}</h3>
+      <ul className="work-edit-list">
+        {items.map((item, i) => (
+          <li key={i} className="work-edit-row">
+            {fields.map((f) => (
+              <textarea key={f.key} rows={1} value={str(item, f.key)} disabled={readOnly} placeholder={f.label} aria-label={f.label} onChange={(e) => change(i, { [f.key]: e.target.value })} />
+            ))}
+            {done && (
+              <label className="pe-check">
+                <input type="checkbox" checked={str(item, 'done') === 'yes'} disabled={readOnly} onChange={(e) => change(i, { done: e.target.checked ? 'yes' : '' })} />
+                <span>{t('workUi.node.settled')}</span>
+              </label>
+            )}
+            {!readOnly && <button type="button" className="wk-link-btn wk-danger" aria-label={t('common.delete')} onClick={() => onChange(items.filter((_, j) => j !== i))}>×</button>}
+          </li>
+        ))}
+      </ul>
+      {!readOnly && <div className="wk-actions"><button type="button" className="wk-btn wk-btn-small wk-btn-line" onClick={() => onChange([...items, make()])}>{t('workUi.node.addLine')}</button></div>}
     </section>
   );
 }

@@ -11,6 +11,56 @@ places, terms and ideas stay consistent because they live in a knowledge base, e
 used, and every section either brings something new or says what else it is. The same machinery serves a book, a
 scholarly article, a cycle of 500 short sermons, lessons of a school program and a collection.
 
+## The way of working: a top-down conversation (2026-12-06)
+
+The author works **from the whole to the detail, one level at a time, in conversation with an AI agent**, and writes
+the text last. What is stored in Recreatio is the truth; the conversation is how it gets there. Per level: the agent
+reads the stored level (`get_work_level`, paged, with `roundTrip` = the stored entries in the import shape) → discusses
+with the author → writes JSON for this level only → the author imports and checks it in **Poziomy** (it reads like a
+document, with "what the last import changed") and accepts → the agent reads it back → next level. Text only when the
+plan is accepted down to its lowest level; then reading (**Czytanie**, each paragraph with its purpose, role, key
+thought, concepts and findings) and comments → revisions. A sermon has one level (topic → parts → text), a book many;
+starting shapes (sermon, lesson, article, book, cycle — `workShapes.ts`) set only the levels a work needs.
+
+Design decisions (as built):
+
+- **Stages = the review verdict** (`stageOf`): none → *proposed* (waiting for the author), revise → *in discussion*,
+  accepted → *accepted*, remove → *to remove*; accepting stores the shape of the description (`acceptedSig`,
+  `describeSig`: title, purpose, synopsis, why, role, brings, marks) — when it changes later the node is *changed* and
+  everything below shows "above not accepted" (`unsettledAbove`). Per level: units, described, accepted, in discussion,
+  changed, proposed (`stageProgress`); the **working level** is the topmost not fully accepted. The whole (the project)
+  has the same verdict, conversation and description fields (audience, purpose, synopsis, approach, decisions,
+  questions).
+- **A node records the conversation in fields**: purpose, key thought, `why` (why here), role, brings, the concept plan
+  with **how** (`marks[].how`: definition, example, story, contrast, source, image, question, explanation), `sources`,
+  budget (words / minutes / `targetPages`), `decisions` (text, why, at), open `questions`; `notes` stays free text.
+  None of it is printed. Roles cover the lowest level too: define, develop, argue, narrate, correct, cite.
+- **One marking system, two sources** (`analyseConcepts`): node `marks` are the **plan**; links and recognised forms in
+  the prose are **found**. Without prose the plan counts. With prose the text decides: a planned introduction stands
+  where the entry first occurs in the node's text — or is **not delivered** (`plannedNotDelivered`) and does not count;
+  an explicit introduction the plan of a planned node does not foresee is reported (`unplannedIntro`, info). Before
+  any prose the checks judge only the plan ("never used" waits for prose after the introduction). Word lists in text
+  types are migrated into marks.
+- **Inflection** (`workInflect.ts`): forms of an entry match inflected (pl: vowels dropped, the last consonant of long
+  words free for alternations, ó/o, ą/ę, up to six letters of ending; de: -e/-en/-er/-es/-n/-s, umlauts; en: -s, -es,
+  -ies, -ed, -ing). Language = the work's.
+- **The text exists once, on the lowest node that carries it.** A node in an import may bring its text inline
+  (`"text": { "body": … }`): the linked text is updated (its id stays, so earlier versions remain comparable) or a new
+  one (`<node key>-text`) is made. Reading a larger unit assembles the text from its parts.
+- **Imports per level**: only the sent entries and fields change; `{"key": …, "remove": true}` deletes a node (only with
+  its children) — the preview names every deletion; thread notes are added, never replaced. After each import an
+  `importlog` entry per work records every new, changed (with fields) and removed entry.
+- **Language of the work**: checks, role labels (`roleLabel`) and print follow the project's `lang` (`inWorkLang`).
+- **Rules → checks**: `suggestCheck` reads a rule's wording (forbidden quoted words, "at most N words", sentence length,
+  "every concept defined", "one new thought") and offers the automatic check.
+- **MCP** (`AiMcp.Level.cs`): `get_work_level` (paged level with chain, rules in scope, introduced before, roundTrip);
+  `get_work_briefing` carries only the top level and numbers for works over 200 nodes.
+- **Migration with a dry run** (`workMigrate.ts`): attaches texts to their nodes (title, or key without "text/tekst"),
+  leaves duplicate whole-chapter texts unattached (deleting them is a separate confirmed step), turns word lists of
+  text types and labelled note lines into marks (resolved on the knowledge, also inflected; unresolved words are
+  listed), maps a catch-all role to each paragraph's function, removes copies of the purpose, moves labelled note lines
+  into fields, offers checks for rules. Nothing changes before the author confirms; nothing is lost.
+
 ## Data
 
 All of it is ordinary sealed entries of the Scriptorium (`library/libraryKinds.ts`):

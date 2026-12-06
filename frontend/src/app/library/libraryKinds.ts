@@ -720,7 +720,14 @@ export const NODE_ROLES = [
   { value: 'transition', label: 'libraryKinds.nodeRoles.transition', brings: 'nothing' },
   { value: 'example', label: 'libraryKinds.nodeRoles.example', brings: 'any' },
   { value: 'exercise', label: 'libraryKinds.nodeRoles.exercise', brings: 'nothing' },
-  { value: 'conclusion', label: 'libraryKinds.nodeRoles.conclusion', brings: 'any' }
+  { value: 'conclusion', label: 'libraryKinds.nodeRoles.conclusion', brings: 'any' },
+  /* 2026-12-06 — die Funktionen der untersten Ebene (eines Akapit): niemand braucht mehr eine Sammelrolle. */
+  { value: 'define', label: 'libraryKinds.nodeRoles.define', brings: 'new' },
+  { value: 'develop', label: 'libraryKinds.nodeRoles.develop', brings: 'any' },
+  { value: 'argue', label: 'libraryKinds.nodeRoles.argue', brings: 'any' },
+  { value: 'narrate', label: 'libraryKinds.nodeRoles.narrate', brings: 'any' },
+  { value: 'correct', label: 'libraryKinds.nodeRoles.correct', brings: 'any' },
+  { value: 'cite', label: 'libraryKinds.nodeRoles.cite', brings: 'any' }
 ] as const;
 
 export const ROLE_BRINGS = [
@@ -806,10 +813,57 @@ const BASE_ITEM: readonly LibField[] = [
   { key: 'base', label: 'libraryKinds.baseItem.base.label', type: 'line', says: 'libraryKinds.baseItem.base.says' }
 ];
 
+/** 2026-12-06 — WIE ein Begriff an einer Stelle eingeführt wird (die Marke des Plans sagt es). */
+export const MARK_HOW = [
+  { value: 'definition', label: 'libraryKinds.markHow.definition' },
+  { value: 'example', label: 'libraryKinds.markHow.example' },
+  { value: 'story', label: 'libraryKinds.markHow.story' },
+  { value: 'contrast', label: 'libraryKinds.markHow.contrast' },
+  { value: 'source', label: 'libraryKinds.markHow.source' },
+  { value: 'image', label: 'libraryKinds.markHow.image' },
+  { value: 'question', label: 'libraryKinds.markHow.question' },
+  { value: 'explanation', label: 'libraryKinds.markHow.explanation' }
+] as const;
+
 const MARK_ITEM: readonly LibField[] = [
   { key: 'entry', label: 'libraryKinds.markItem.entry.label', type: 'ref', says: 'libraryKinds.markItem.entry.says' },
   { key: 'role', label: 'libraryKinds.markItem.role.label', type: 'select', options: MARK_ROLES, says: 'libraryKinds.markItem.role.says' },
+  { key: 'how', label: 'libraryKinds.markItem.how.label', type: 'select', options: MARK_HOW, get says() { return t('libraryKinds.markItem.how.says', { list: MARK_HOW.map((h) => `"${h.value}" (${h.label})`).join(', ') }); } },
   { key: 'note', label: 'libraryKinds.markItem.note.label', type: 'line', says: 'libraryKinds.markItem.note.says' }
+];
+
+/* -- 2026-12-06: was ein Gespräch über einen Teil festhält — in Feldern, nicht in Notizen ---------------------- */
+
+const SOURCE_ITEM: readonly LibField[] = [
+  { key: 'source', label: 'libraryKinds.sourceItem.source.label', type: 'ref', to: ['work', 'quote'], says: 'libraryKinds.sourceItem.source.says' },
+  { key: 'locator', label: 'libraryKinds.sourceItem.locator.label', type: 'line', says: 'libraryKinds.sourceItem.locator.says' },
+  { key: 'note', label: 'libraryKinds.sourceItem.note.label', type: 'line', says: 'libraryKinds.sourceItem.note.says' }
+];
+
+const DECISION_ITEM: readonly LibField[] = [
+  { key: 'text', label: 'libraryKinds.decisionItem.text.label', type: 'text', says: 'libraryKinds.decisionItem.text.says' },
+  { key: 'why', label: 'libraryKinds.decisionItem.why.label', type: 'text', says: 'libraryKinds.decisionItem.why.says' },
+  { key: 'at', label: 'libraryKinds.decisionItem.at.label', type: 'line', says: 'libraryKinds.decisionItem.at.says' }
+];
+
+const QUESTION_ITEM: readonly LibField[] = [
+  { key: 'text', label: 'libraryKinds.questionItem.text.label', type: 'text', says: 'libraryKinds.questionItem.text.says' },
+  { key: 'done', label: 'libraryKinds.questionItem.done.label', type: 'select', options: YES_NO, says: 'libraryKinds.questionItem.done.says' }
+];
+
+/** 2026-12-06 — was ein Import an einem Werk geändert hat (`importlog`): je Eintrag neu, geändert, gelöscht, mit Feldern. */
+export const CHANGE_KINDS = [
+  { value: 'new', label: 'libraryKinds.changeKinds.new' },
+  { value: 'changed', label: 'libraryKinds.changeKinds.changed' },
+  { value: 'removed', label: 'libraryKinds.changeKinds.removed' }
+] as const;
+
+const CHANGE_ITEM: readonly LibField[] = [
+  { key: 'id', label: 'libraryKinds.changeItem.id.label', type: 'line', says: 'libraryKinds.changeItem.id.says' },
+  { key: 'kind', label: 'libraryKinds.changeItem.kind.label', type: 'line', says: 'libraryKinds.changeItem.kind.says' },
+  { key: 'title', label: 'libraryKinds.changeItem.title.label', type: 'line', says: 'libraryKinds.changeItem.title.says' },
+  { key: 'change', label: 'libraryKinds.changeItem.change.label', type: 'select', options: CHANGE_KINDS, says: 'libraryKinds.changeItem.change.says' },
+  { key: 'fields', label: 'libraryKinds.changeItem.fields.label', type: 'line', says: 'libraryKinds.changeItem.fields.says' }
 ];
 
 /** 2026-11-16 — DER BLICK DES AUTORS auf einen Knoten (meist aus einer KI): angenommen, zu überarbeiten, zu streichen. */
@@ -882,7 +936,14 @@ const NODE: LibKind = {
     { key: 'marks', label: 'libraryKinds.node.fields.marks.label', type: 'items', item: MARK_ITEM, says: 'libraryKinds.node.fields.marks.says' },
     /* 2026-11-16 — der Blick des Autors und das Gespräch mit der KI über diesen Knoten (die KI liest beides über MCP). */
     { key: 'review', label: 'libraryKinds.node.fields.review.label', type: 'select', options: REVIEW_STATES, get says() { return t('libraryKinds.node.fields.review.says', { list: REVIEW_STATES.map((r) => `"${r.value}" (${r.label})`).join(', ') }); } },
-    { key: 'thread', label: 'libraryKinds.node.fields.thread.label', type: 'items', item: NOTE_ITEM, says: 'libraryKinds.node.fields.thread.says' }
+    { key: 'thread', label: 'libraryKinds.node.fields.thread.label', type: 'items', item: NOTE_ITEM, says: 'libraryKinds.node.fields.thread.says' },
+    /* 2026-12-06 — was das Gespräch über diesen Teil festhält, in eigenen Feldern (nie im Druck): warum er hier steht, Umfang in Seiten, Quellen, Entscheidungen, offene Fragen; die Gestalt bei der Annahme. */
+    { key: 'why', label: 'libraryKinds.node.fields.why.label', type: 'text', says: 'libraryKinds.node.fields.why.says' },
+    { key: 'targetPages', label: 'libraryKinds.node.fields.targetPages.label', type: 'number', says: 'libraryKinds.node.fields.targetPages.says' },
+    { key: 'sources', label: 'libraryKinds.node.fields.sources.label', type: 'items', item: SOURCE_ITEM, says: 'libraryKinds.node.fields.sources.says' },
+    { key: 'decisions', label: 'libraryKinds.node.fields.decisions.label', type: 'items', item: DECISION_ITEM, says: 'libraryKinds.node.fields.decisions.says' },
+    { key: 'questions', label: 'libraryKinds.node.fields.questions.label', type: 'items', item: QUESTION_ITEM, says: 'libraryKinds.node.fields.questions.says' },
+    { key: 'acceptedSig', label: 'libraryKinds.node.fields.acceptedSig.label', type: 'line', says: 'libraryKinds.node.fields.acceptedSig.says' }
   ],
   title: (data) => str(data, 'title').trim() || t('libraryKinds.untitled'),
   sort: (entry) => `${String(Math.round((num(entry.data, 'order') ?? 0) * 1000)).padStart(12, '0')} ${str(entry.data, 'title').toLowerCase().slice(0, 40)}`,
@@ -935,6 +996,27 @@ const RULE: LibKind = {
       good: 'Jezus przyszedł do domu Zacheusza.', bad: 'Kiedy Jezus, który właśnie przechodził przez Jerycho, zobaczył Zacheusza, który wszedł na drzewo, …' // i18n-ignore
     }
   }
+};
+
+/**
+ * 2026-12-06 — WAS EIN IMPORT GEÄNDERT HAT: nach jedem Import eines Werks ein Eintrag mit jeder neuen, geänderten und
+ * gelöschten Stelle (und welchen Feldern). Die Ansicht der Stufen zeigt den letzten — der Autor prüft, was die KI
+ * geschrieben hat, nicht nur in der Vorschau vor dem Bestätigen.
+ */
+const IMPORT_LOG: LibKind = {
+  kind: 'importlog',
+  label: 'libraryKinds.importLog.label',
+  plural: 'libraryKinds.importLog.plural',
+  says: 'libraryKinds.importLog.says',
+  keyed: false,
+  fields: [
+    { key: 'project', label: 'libraryKinds.importLog.fields.project.label', type: 'ref', to: ['project'], says: 'libraryKinds.importLog.fields.project.says' },
+    { key: 'at', label: 'libraryKinds.importLog.fields.at.label', type: 'line', says: 'libraryKinds.importLog.fields.at.says' },
+    { key: 'changes', label: 'libraryKinds.importLog.fields.changes.label', type: 'items', item: CHANGE_ITEM, says: 'libraryKinds.importLog.fields.changes.says' }
+  ],
+  title: (data) => str(data, 'at').slice(0, 16).replace('T', ' ') || t('libraryKinds.importLog.label'),
+  sort: (entry) => str(entry.data, 'at'),
+  example: { data: { project: '@niedziele-2026', at: '2026-12-06T10:00:00Z', changes: [{ id: '@r1', kind: 'node', title: 'Dzieciństwo Anny', change: 'changed', fields: 'purpose, marks' }] } } // i18n-ignore
 };
 
 /**
@@ -998,7 +1080,17 @@ const PROJECT: LibKind = {
     { key: 'roles', label: 'libraryKinds.project.fields.roles.label', type: 'items', item: ROLE_ITEM, says: 'libraryKinds.project.fields.roles.says' },
     { key: 'knowledge', label: 'libraryKinds.project.fields.knowledge.label', type: 'items', item: BASE_ITEM, says: 'libraryKinds.project.fields.knowledge.says' },
     { key: 'latexClass', label: 'libraryKinds.project.fields.latexClass.label', type: 'select', options: LATEX_CLASSES, says: 'libraryKinds.project.fields.latexClass.says' },
-    { key: 'citationStyle', label: 'libraryKinds.project.fields.citationStyle.label', type: 'select', options: CITATION_STYLES, says: 'libraryKinds.project.fields.citationStyle.says' }
+    { key: 'citationStyle', label: 'libraryKinds.project.fields.citationStyle.label', type: 'select', options: CITATION_STYLES, says: 'libraryKinds.project.fields.citationStyle.says' },
+    /* 2026-12-06 — DAS GANZE als oberste Stufe: was das Werk ist, für wen, warum, wie es gebaut ist; Entscheidungen, Fragen, Durchsicht. */
+    { key: 'audience', label: 'libraryKinds.project.fields.audience.label', type: 'text', says: 'libraryKinds.project.fields.audience.says' },
+    { key: 'purpose', label: 'libraryKinds.project.fields.purpose.label', type: 'text', says: 'libraryKinds.project.fields.purpose.says' },
+    { key: 'synopsis', label: 'libraryKinds.project.fields.synopsis.label', type: 'text', says: 'libraryKinds.project.fields.synopsis.says' },
+    { key: 'approach', label: 'libraryKinds.project.fields.approach.label', type: 'text', says: 'libraryKinds.project.fields.approach.says' },
+    { key: 'decisions', label: 'libraryKinds.project.fields.decisions.label', type: 'items', item: DECISION_ITEM, says: 'libraryKinds.project.fields.decisions.says' },
+    { key: 'questions', label: 'libraryKinds.project.fields.questions.label', type: 'items', item: QUESTION_ITEM, says: 'libraryKinds.project.fields.questions.says' },
+    { key: 'review', label: 'libraryKinds.project.fields.review.label', type: 'select', options: REVIEW_STATES, says: 'libraryKinds.project.fields.review.says' },
+    { key: 'thread', label: 'libraryKinds.project.fields.thread.label', type: 'items', item: NOTE_ITEM, says: 'libraryKinds.project.fields.thread.says' },
+    { key: 'acceptedSig', label: 'libraryKinds.project.fields.acceptedSig.label', type: 'line', says: 'libraryKinds.project.fields.acceptedSig.says' }
   ],
   title: (data) => str(data, 'title').trim() || t('libraryKinds.project.label'),
   sort: (entry) => str(entry.data, 'title').toLowerCase(),
@@ -1072,7 +1164,7 @@ function localize(node: unknown, seen = new Set<object>()): void {
   }
 }
 localize([PERSON, WORK, QUOTE, TEXT, DELIVERY, PROJECT, TEXT_TYPE, NODE, RULE, UNIT_TEMPLATE, WORK_TYPES, TRACK_ROLES, BINDINGS, TEXT_STATUS, POINT_KINDS, COVERAGE_STATES, LESSON_STATES, PROJECT_TYPES, PROJECT_STATUS,
-  WORK_LANGS, LATEX_LEVELS, LATEX_CLASSES, CITATION_STYLES, NODE_ROLES, ROLE_BRINGS, NODE_STATUS, MARK_ROLES, RULE_WEIGHTS, RULE_CHECKS, YES_NO, REVIEW_STATES, NOTE_AUTHORS]);
+  WORK_LANGS, LATEX_LEVELS, LATEX_CLASSES, CITATION_STYLES, NODE_ROLES, ROLE_BRINGS, NODE_STATUS, MARK_ROLES, RULE_WEIGHTS, RULE_CHECKS, YES_NO, REVIEW_STATES, NOTE_AUTHORS, MARK_HOW, CHANGE_KINDS, IMPORT_LOG]);
 
 /** Die Bibliothek (2026-10-23): nur Quellen — in dieser Reihenfolge stehen ihre Reiter. */
 export const LIBRARY_KINDS: readonly LibKind[] = [WORK, QUOTE, PERSON];
@@ -1081,7 +1173,7 @@ export const LIBRARY_KINDS: readonly LibKind[] = [WORK, QUOTE, PERSON];
  * Das Skryptorium (2026-10-23): das Schreiben — Texte, Wygłoszenia, Projekte und die eigenen Rodzaje tekstów;
  * 2026-11-15 dazu die Struktur eines Werks (Knoten), Regeln und Vorlagen von Einheiten.
  */
-export const WRITING_KINDS: readonly LibKind[] = [TEXT, DELIVERY, PROJECT, TEXT_TYPE, NODE, RULE, UNIT_TEMPLATE];
+export const WRITING_KINDS: readonly LibKind[] = [TEXT, DELIVERY, PROJECT, TEXT_TYPE, NODE, RULE, UNIT_TEMPLATE, IMPORT_LOG];
 
 /** Alle Arten, die diese Fassung kennt — gelesen, zitiert und gezeigt wird über die Teile hinweg. */
 export const KINDS: readonly LibKind[] = [...WRITING_KINDS, ...LIBRARY_KINDS, ...LITURGY_KINDS];

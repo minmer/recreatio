@@ -138,6 +138,16 @@
       "message": "In {node} stimmt das Zitat „{quote}” nicht mit dem vollen Text in der Bibliothek überein.",
       "why": "Ein Zitat muss genau sagen, was die Quelle sagt.",
       "fix": "Das Zitat nach dem vollen Text berichtigen."
+    },
+    "plannedNotDelivered": {
+      "message": "{node} soll laut Plan „{entity}” einführen ({role}), sein Text tut es nicht.",
+      "why": "Der Plan verspricht dem Leser diesen Schritt; der geschriebene Text lässt ihn aus, und spätere Stellen bauen auf etwas, das der Leser nie bekam.",
+      "fix": "In den Text schreiben (ein Link [[Wort|@Eintrag|intro]] oder das Wort selbst) oder den Plan ändern."
+    },
+    "unplannedIntro": {
+      "message": "{node} führt „{entity}” in ¶ {para} ein, was sein Plan nicht vorsieht.",
+      "why": "Text und Plan sind auseinandergegangen; der Plan des Ganzen sagt nicht mehr, wo dieser Begriff hereinkommt.",
+      "fix": "In den Plan dieses Teils aufnehmen oder dort einführen, wo der Plan es sagt."
     }
   }
 }

@@ -31,11 +31,13 @@ public sealed partial class AiMcpTools
     public sealed record WorkAt(AiAccess.Snapshot From, JsonObject Brief);
 
     private const int MaxBriefFindings = 60;
+    /// <summary>2026-12-06 — bis zu so vielen Knoten steht ein Werk ganz in der Odprawa; darüber nur die oberste Ebene.</summary>
+    private const int MaxBriefNodes = 200;
 
     /* -- Werkzeuge ----------------------------------------------------------------------------- */
 
     [McpServerTool(Name = "get_work_briefing", Title = "Dzieło — odprawa", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("The whole briefing of a work (a Scriptorium project built from the whole down to its smallest unit): the rulebook with the reasons (rules: rule, why, weight must/should, scope — node subtree, role, template, dimension value, entity —, good/bad examples, automatic check), the structure tree (nodes with parent, order, depth, level name, title, purpose, key thought = synopsis, role and what it brings, target words/minutes, status, words written, split by a dimension / variant, text id, marks of the concepts occurring there: entity + role intro/def/ex/use/recall), dimensions and paths (editions: one value per dimension), unit templates, the knowledge of the work (persons, places, terms with definition, usage, preferred and forbidden forms, requirements, phases valid from/until a node), plus per path the number of findings and the first findings of the chosen path. Find a project by id, key or title; empty when only one work is shared. Then use get_work_context for one node and get_work_checks for all findings.")]
+    [Description("The whole briefing of a work (a Scriptorium project built from the whole down to its smallest unit): the rulebook with the reasons (rules: rule, why, weight must/should, scope — node subtree, role, template, dimension value, entity —, good/bad examples, automatic check), the structure tree (nodes with parent, order, depth, level name, title, purpose, key thought = synopsis, role and what it brings, target words/minutes, status, words written, split by a dimension / variant, text id, marks of the concepts occurring there: entity + role intro/def/ex/use/recall), dimensions and paths (editions: one value per dimension), unit templates, the knowledge of the work (persons, places, terms with definition, usage, preferred and forbidden forms, requirements, phases valid from/until a node), plus per path the number of findings and the first findings of the chosen path. Also the whole (what the work is, for whom, why, how it is built), the progress per level (stages: proposed / discussion / accepted / changed) and the working level. A work with more than 200 nodes shows only its top level here — read it level by level with get_work_level. Find a project by id, key or title; empty when only one work is shared. Then use get_work_level for one level, get_work_context for one node and get_work_checks for all findings.")]
     public static async Task<WorkBriefingResult> GetWorkBriefing(
         IHttpContextAccessor http, Db db, IConfiguration config,
         [Description("Project id, key or title; empty when only one work is shared.")] string? project = null,
@@ -143,6 +145,26 @@ public sealed partial class AiMcpTools
         var chosen = PathOf(w.Brief, path);
         var work = Clone(w.Brief);
         work.Remove("paths");
+        /*
+         * 2026-12-06 — EIN GROSSES WERK NICHT AUF EINMAL: über 200 Knoten stehen in der Odprawa nur die oberste Ebene und
+         * Zahlen; die Ebenen liest die KI mit get_work_level (in Seiten), das Wissen mit get_entry / search_entries.
+         */
+        var allNodes = Arr(w.Brief, "nodes").OfType<JsonObject>().ToList();
+        if (allNodes.Count > MaxBriefNodes)
+        {
+            work.Remove("nodes");
+            work["topLevel"] = new JsonArray(allNodes.Where(n => I(n, "depth") == 0).Select(n =>
+            {
+                var x = new JsonObject();
+                foreach (var k in new[] { "id", "key", "title", "level", "stage", "review", "purpose", "synopsis", "role" }) if (n[k] is JsonNode v) x[k] = v.DeepClone();
+                return (JsonNode?)x;
+            }).ToArray());
+            work["nodesTotal"] = allNodes.Count;
+            var knowledgeCount = Arr(w.Brief, "knowledge").Count;
+            work.Remove("knowledge");
+            work["knowledgeTotal"] = knowledgeCount;
+            work["nodesOmitted"] = "Large work: read it level by level with get_work_level (node: id / number; offset for pages); concepts with get_entry.";
+        }
         var summaries = Arr(w.Brief, "paths").OfType<JsonObject>().Select(p =>
         {
             var (must, should, info) = Counts(Arr(p, "findings"));

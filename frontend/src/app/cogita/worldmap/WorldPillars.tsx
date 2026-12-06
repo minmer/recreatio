@@ -352,9 +352,22 @@ type Palette = MapPalette;
  * (wie eine Deckkraft). 2026-12-04 (Eigentümer) — gegangen liegt in der Mitte zwischen gehbar (`new`) und gesperrt; mit Ziel das
  * Gegangene in der Mitte zwischen dem Weg und dem Grau.
  */
+/** 2026-12-06 — die zwei Goldtöne der gegangenen Pfade (tief für helles Land, hell für dunkles oder graues). */
+const GOLD_DEEP: Rgb = [167, 125, 20];
+const GOLD_BRIGHT: Rgb = [255, 214, 92];
+const relLum = (c: Rgb): number => { const f = (v: number) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+const contrastOf = (a: Rgb, b: Rgb): number => { const x = relLum(a), y = relLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+
 const INK_OF: Readonly<Record<'new' | 'known' | 'walked' | 'locked' | 'grey', number>> = { new: 0.28, known: 0.5, walked: 0.51, locked: 0.74, grey: 0.7 };
 export function laneColour(tone: LaneStroke['tone'], pal: Palette, land: Rgb): Rgb {
   if (tone === 'route' || tone === 'current') return pal.lit;
+  /*
+    2026-12-06 (Eigentümer: „die gegangenen Pfade golden — man sieht, was geschafft ist, und hat das Gefühl eines Erfolgs") — GEGANGEN IST GOLD:
+    deckend, von zwei Goldtönen der, der sich stärker vom Land abhebt (ein dünner Strich muss in jedem Licht zu sehen sein: hell am
+    Mittag ein tiefes Gold, in der Dämmerung auf grauem Land ein helles — Kontrast mindestens 2, `app-wm-lod-check`). Die Breite bleibt die des
+    Gesperrten (`LANE_QUIET`).
+  */
+  if (tone === 'walked') return contrastOf(GOLD_DEEP, land) >= contrastOf(GOLD_BRIGHT, land) ? GOLD_DEEP : GOLD_BRIGHT;
   if (tone === 'done') return mix(pal.lit, mix(pal.ink, land, INK_OF.grey), 0.5);
   return mix(pal.ink, land, INK_OF[tone]);
 }

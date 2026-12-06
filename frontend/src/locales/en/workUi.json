@@ -10,7 +10,9 @@
     "druk": "Print",
     "ustawienia": "Settings",
     "dane": "Project data",
-    "przebieg": "Course"
+    "przebieg": "Course",
+    "poziomy": "Levels",
+    "czytanie": "Reading"
   },
   "path": {
     "label": "Path (edition)",
@@ -130,7 +132,14 @@
     "write": "Write the text",
     "applyTemplate": "Apply the template",
     "applied": "The template is applied.",
-    "openInWork": "Open in the structure of the work"
+    "openInWork": "Open in the structure of the work",
+    "howNone": "how?",
+    "noSource": "(a note without a source)",
+    "addSource": "Add a source from the Library…",
+    "addSourceNote": "Add a note on a source",
+    "accept": "Accept",
+    "settled": "settled",
+    "addLine": "Add"
   },
   "pick": {
     "placeholder": "Find a person, place, term …",
@@ -217,7 +226,10 @@
     "none": "No rules yet.",
     "why": "Why: {why}",
     "everywhere": "everywhere",
-    "checked": "checked: {check} {param}"
+    "checked": "checked: {check} {param}",
+    "could": "This could be checked automatically: {check} {param}",
+    "applyCheck": "Check it automatically",
+    "checkApplied": "The rule is now checked automatically."
   },
   "templates": {
     "titlePattern": "Unit {n}",
@@ -455,5 +467,227 @@
     "filterRemove": "to remove",
     "filterAccepted": "accepted",
     "filterNotes": "with open notes"
+  },
+  "stage": {
+    "proposed": "proposed",
+    "discussion": "in discussion",
+    "accepted": "accepted",
+    "changed": "changed since accepted",
+    "remove": "to remove"
+  },
+  "levels": {
+    "emptyTitle": "Start with a shape",
+    "emptyLead": "This work has no structure yet. Choose a shape — it sets the levels and the print — or import the first level from the AI below.",
+    "unitsLabel": "The units of this level",
+    "crumbs": "Where you are in the work",
+    "whole": "The whole",
+    "changedAbove": "„{title}” above was changed after it was accepted — check whether this level still fits.",
+    "unsettledAbove": "„{title}” above is not accepted yet — planning here is possible, but it may still change.",
+    "topLevel": "First level: {level}",
+    "childLevel": {
+      "one": "{level}: {count} unit",
+      "other": "{level}: {count} units"
+    },
+    "level": "Level {n}",
+    "noChildren": "Nothing below yet — the next level is still to be discussed.",
+    "missing": "not described yet",
+    "decisions": "Decisions",
+    "questions": "Open questions",
+    "progress": "How far each level is",
+    "colLevel": "Level",
+    "colUnits": "Units",
+    "colDescribed": "Described",
+    "working": "being worked on",
+    "allAccepted": "Every level is accepted — next: {next}, or the text.",
+    "workingOn": "Being worked on: {level}. Accept it before going a level down.",
+    "lastImport": "What the last import changed",
+    "hide": "Hide",
+    "show": "Show",
+    "change": {
+      "new": {
+        "one": "New ({count})",
+        "other": "New ({count})"
+      },
+      "changed": {
+        "one": "Changed ({count})",
+        "other": "Changed ({count})"
+      },
+      "removed": {
+        "one": "Removed ({count})",
+        "other": "Removed ({count})"
+      }
+    },
+    "fieldsChanged": "— {fields}",
+    "badge": {
+      "new": "new in the last import",
+      "changed": "changed in the last import"
+    },
+    "findings": {
+      "one": "{count} finding",
+      "other": "{count} findings"
+    },
+    "budget": "Budget",
+    "budgetWords": {
+      "one": "{count} word",
+      "other": "{count} words"
+    },
+    "budgetMinutes": {
+      "one": "{count} minute",
+      "other": "{count} minutes"
+    },
+    "budgetPages": {
+      "one": "{count} page",
+      "other": "{count} pages"
+    },
+    "prose": "Text",
+    "proseWords": {
+      "one": "{count} word written",
+      "other": "{count} words written"
+    },
+    "proseBelow": "(in the parts below)",
+    "concepts": "Concepts, in order",
+    "undelivered": "Planned but not in the text: {list}",
+    "verdict": {
+      "accepted": "Accept",
+      "revise": "To revise",
+      "remove": "To remove"
+    },
+    "comment": "Comment for the AI",
+    "lower": {
+      "one": "One level lower ({count})",
+      "other": "One level lower ({count})"
+    },
+    "read": "Read",
+    "edit": "Edit",
+    "importTitle": "This level as JSON — export and import",
+    "importLead": "Export gives exactly what is stored for this level, in the shape the AI writes. Import the AI's JSON for this level here; afterwards this view shows what changed.",
+    "importButton": "Import this level"
+  },
+  "read": {
+    "whole": "The whole work",
+    "up": "One level up",
+    "empty": "Nothing to read yet.",
+    "only": "Read only this",
+    "notWritten": "Not written yet.",
+    "comment": "Comment",
+    "compare": "Compare with an earlier version",
+    "versionUnreadable": "This version cannot be opened.",
+    "noVersions": "There is no earlier version.",
+    "version": "Version {n} · {at}",
+    "diffLegend": "Against this version: {added} paragraphs new or changed, {removed} gone."
+  },
+  "shapes": {
+    "title": "Start from a shape",
+    "lead": "A shape sets the levels and the print of the work. The way of working is the same for each; only the number of levels differs.",
+    "applied": "Shape „{shape}” set.",
+    "sermon": {
+      "label": "Sermon",
+      "says": "Topic → parts → text. One level of structure."
+    },
+    "lesson": {
+      "label": "Lesson",
+      "says": "Topic → sections → paragraphs → text."
+    },
+    "article": {
+      "label": "Article",
+      "says": "Topic → sections → paragraphs → text, printed as an article."
+    },
+    "book": {
+      "label": "Book",
+      "says": "Whole → parts → chapters → sections → paragraphs → text."
+    },
+    "cycle": {
+      "label": "Cycle",
+      "says": "A series of units from one template."
+    },
+    "level": {
+      "part": "Part",
+      "chapter": "Chapter",
+      "section": "Section",
+      "paragraph": "Paragraph",
+      "unit": "Unit"
+    },
+    "start": {
+      "opening": "Opening",
+      "body": "Main thought",
+      "application": "Application"
+    }
+  },
+  "migrate": {
+    "title": "Bring this work to the one way",
+    "lead": "For works built before: texts attached to their parts, one text in one place, concepts from word lists as marks, functions instead of a catch-all role, copies removed, note lines into their fields, rules that can be checked. First a dry run — nothing changes until you apply it.",
+    "dryRun": "Dry run",
+    "doneNote": "Applied. Run the dry run again to see what is left.",
+    "words": "Written text counted by the work: {before} words now, {after} words after the migration.",
+    "nothing": "Nothing to do — this work already follows the one way.",
+    "part": {
+      "attach": {
+        "one": "{count} text attached to its part",
+        "other": "{count} texts attached to their parts"
+      },
+      "duplicates": {
+        "one": "{count} text stands twice (its parts have their own texts) — left unattached",
+        "other": "{count} texts stand twice (their parts have their own texts) — left unattached"
+      },
+      "marks": {
+        "one": "{count} concept mark from word lists",
+        "other": "{count} concept marks from word lists"
+      },
+      "unresolved": {
+        "one": "{count} word without an entry in the knowledge — stays where it is",
+        "other": "{count} words without an entry in the knowledge — stay where they are"
+      },
+      "roles": {
+        "one": "{count} part gets its function instead of a catch-all role",
+        "other": "{count} parts get their function instead of a catch-all role"
+      },
+      "filler": {
+        "one": "{count} part loses a copied field",
+        "other": "{count} parts lose copied fields"
+      },
+      "notes": {
+        "one": "{count} note line moves into its field",
+        "other": "{count} note lines move into their fields"
+      },
+      "rules": {
+        "one": "{count} rule gets an automatic check",
+        "other": "{count} rules get an automatic check"
+      }
+    },
+    "attachLine": "„{text}” → {node}",
+    "duplicateLine": "„{text}” (its {count} parts have texts)",
+    "markLine": "{node}: {entry} ({role}, from „{from}”)",
+    "unresolvedLine": "{node}: „{word}” ({role})",
+    "roleLine": "{node}: {from} → {to}",
+    "fillerLine": "{node}: {fields}",
+    "noteLine": "{node}: {field} — {value}",
+    "ruleLine": "„{rule}” → {check} {param}",
+    "more": "… and {count} more",
+    "applyAsk": {
+      "one": "Apply the migration to {count} entry?",
+      "other": "Apply the migration to {count} entries?"
+    },
+    "apply": "Apply",
+    "applied": {
+      "one": "{count} entry changed.",
+      "other": "{count} entries changed."
+    },
+    "applyButton": {
+      "one": "Apply ({count} entry)",
+      "other": "Apply ({count} entries)"
+    },
+    "deleteAsk": {
+      "one": "Delete {count} duplicate text?",
+      "other": "Delete {count} duplicate texts?"
+    },
+    "deleted": {
+      "one": "{count} text deleted.",
+      "other": "{count} texts deleted."
+    },
+    "deleteButton": {
+      "one": "Delete the duplicate text",
+      "other": "Delete the {count} duplicate texts"
+    },
+    "applyFirst": "Apply first: a duplicate text is still attached to a part."
   }
 }

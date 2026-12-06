@@ -10,7 +10,9 @@
     "druk": "Druck",
     "ustawienia": "Einstellungen",
     "dane": "Projektdaten",
-    "przebieg": "Gang"
+    "przebieg": "Gang",
+    "poziomy": "Stufen",
+    "czytanie": "Lesen"
   },
   "path": {
     "label": "Weg (Ausgabe)",
@@ -130,7 +132,14 @@
     "write": "Text schreiben",
     "applyTemplate": "Vorlage anwenden",
     "applied": "Die Vorlage ist angewendet.",
-    "openInWork": "In der Struktur des Werks öffnen"
+    "openInWork": "In der Struktur des Werks öffnen",
+    "howNone": "wie?",
+    "noSource": "(eine Notiz ohne Quelle)",
+    "addSource": "Eine Quelle aus der Bibliothek…",
+    "addSourceNote": "Eine Notiz zu einer Quelle",
+    "accept": "Annehmen",
+    "settled": "erledigt",
+    "addLine": "Hinzufügen"
   },
   "pick": {
     "placeholder": "Person, Ort, Begriff suchen …",
@@ -217,7 +226,10 @@
     "none": "Noch keine Regeln.",
     "why": "Warum: {why}",
     "everywhere": "überall",
-    "checked": "geprüft: {check} {param}"
+    "checked": "geprüft: {check} {param}",
+    "could": "Das liesse sich von selbst prüfen: {check} {param}",
+    "applyCheck": "Von selbst prüfen",
+    "checkApplied": "Die Regel wird jetzt von selbst geprüft."
   },
   "templates": {
     "titlePattern": "Einheit {n}",
@@ -455,5 +467,227 @@
     "filterRemove": "zu streichen",
     "filterAccepted": "angenommen",
     "filterNotes": "mit offenen Notizen"
+  },
+  "stage": {
+    "proposed": "vorgeschlagen",
+    "discussion": "in Besprechung",
+    "accepted": "angenommen",
+    "changed": "seit der Annahme geändert",
+    "remove": "zu streichen"
+  },
+  "levels": {
+    "emptyTitle": "Mit einer Gestalt beginnen",
+    "emptyLead": "Dieses Werk hat noch keine Struktur. Wähle eine Gestalt — sie setzt die Ebenen und den Druck — oder importiere unten die erste Ebene von der KI.",
+    "unitsLabel": "Die Einheiten dieser Ebene",
+    "crumbs": "Wo du im Werk bist",
+    "whole": "Das Ganze",
+    "changedAbove": "„{title}” darüber wurde nach der Annahme geändert — prüfe, ob diese Ebene noch passt.",
+    "unsettledAbove": "„{title}” darüber ist noch nicht angenommen — planen geht, aber es kann sich noch ändern.",
+    "topLevel": "Erste Ebene: {level}",
+    "childLevel": {
+      "one": "{level}: {count} Einheit",
+      "other": "{level}: {count} Einheiten"
+    },
+    "level": "Ebene {n}",
+    "noChildren": "Darunter noch nichts — die nächste Ebene ist noch zu besprechen.",
+    "missing": "noch nicht beschrieben",
+    "decisions": "Entscheidungen",
+    "questions": "Offene Fragen",
+    "progress": "Wie weit jede Ebene ist",
+    "colLevel": "Ebene",
+    "colUnits": "Einheiten",
+    "colDescribed": "Beschrieben",
+    "working": "in Arbeit",
+    "allAccepted": "Jede Ebene ist angenommen — als Nächstes: {next}, oder der Text.",
+    "workingOn": "In Arbeit: {level}. Nimm sie an, bevor du eine Ebene tiefer gehst.",
+    "lastImport": "Was der letzte Import geändert hat",
+    "hide": "Verbergen",
+    "show": "Zeigen",
+    "change": {
+      "new": {
+        "one": "Neu ({count})",
+        "other": "Neu ({count})"
+      },
+      "changed": {
+        "one": "Geändert ({count})",
+        "other": "Geändert ({count})"
+      },
+      "removed": {
+        "one": "Gelöscht ({count})",
+        "other": "Gelöscht ({count})"
+      }
+    },
+    "fieldsChanged": "— {fields}",
+    "badge": {
+      "new": "neu im letzten Import",
+      "changed": "geändert im letzten Import"
+    },
+    "findings": {
+      "one": "{count} Befund",
+      "other": "{count} Befunde"
+    },
+    "budget": "Umfang",
+    "budgetWords": {
+      "one": "{count} Wort",
+      "other": "{count} Wörter"
+    },
+    "budgetMinutes": {
+      "one": "{count} Minute",
+      "other": "{count} Minuten"
+    },
+    "budgetPages": {
+      "one": "{count} Seite",
+      "other": "{count} Seiten"
+    },
+    "prose": "Text",
+    "proseWords": {
+      "one": "{count} Wort geschrieben",
+      "other": "{count} Wörter geschrieben"
+    },
+    "proseBelow": "(in den Teilen darunter)",
+    "concepts": "Begriffe, der Reihe nach",
+    "undelivered": "Geplant, aber nicht im Text: {list}",
+    "verdict": {
+      "accepted": "Annehmen",
+      "revise": "Überarbeiten",
+      "remove": "Streichen"
+    },
+    "comment": "Kommentar für die KI",
+    "lower": {
+      "one": "Eine Ebene tiefer ({count})",
+      "other": "Eine Ebene tiefer ({count})"
+    },
+    "read": "Lesen",
+    "edit": "Bearbeiten",
+    "importTitle": "Diese Ebene als JSON — Export und Import",
+    "importLead": "Der Export gibt genau, was für diese Ebene gespeichert ist, in der Gestalt, in der die KI schreibt. Importiere hier das JSON der KI für diese Ebene; danach zeigt diese Ansicht, was sich geändert hat.",
+    "importButton": "Diese Ebene importieren"
+  },
+  "read": {
+    "whole": "Das ganze Werk",
+    "up": "Eine Ebene höher",
+    "empty": "Noch nichts zu lesen.",
+    "only": "Nur dies lesen",
+    "notWritten": "Noch nicht geschrieben.",
+    "comment": "Kommentieren",
+    "compare": "Mit einer früheren Fassung vergleichen",
+    "versionUnreadable": "Diese Fassung lässt sich nicht öffnen.",
+    "noVersions": "Es gibt keine frühere Fassung.",
+    "version": "Fassung {n} · {at}",
+    "diffLegend": "Gegenüber dieser Fassung: {added} Absätze neu oder geändert, {removed} weggefallen."
+  },
+  "shapes": {
+    "title": "Mit einer Gestalt beginnen",
+    "lead": "Eine Gestalt setzt die Ebenen und den Druck des Werks. Der Weg ist bei jeder derselbe; nur die Zahl der Ebenen ist verschieden.",
+    "applied": "Gestalt „{shape}” gesetzt.",
+    "sermon": {
+      "label": "Predigt",
+      "says": "Thema → Teile → Text. Eine Ebene Struktur."
+    },
+    "lesson": {
+      "label": "Lektion",
+      "says": "Thema → Abschnitte → Absätze → Text."
+    },
+    "article": {
+      "label": "Artikel",
+      "says": "Thema → Abschnitte → Absätze → Text, gedruckt als Artikel."
+    },
+    "book": {
+      "label": "Buch",
+      "says": "Ganzes → Teile → Kapitel → Abschnitte → Absätze → Text."
+    },
+    "cycle": {
+      "label": "Zyklus",
+      "says": "Eine Reihe von Einheiten aus einer Vorlage."
+    },
+    "level": {
+      "part": "Teil",
+      "chapter": "Kapitel",
+      "section": "Abschnitt",
+      "paragraph": "Absatz",
+      "unit": "Einheit"
+    },
+    "start": {
+      "opening": "Einstieg",
+      "body": "Hauptgedanke",
+      "application": "Anwendung"
+    }
+  },
+  "migrate": {
+    "title": "Dieses Werk auf den einen Weg bringen",
+    "lead": "Für Werke von früher: Texte ihren Teilen zugeordnet, ein Text an einem Ort, Begriffe aus Wortlisten als Marken, Funktionen statt einer Sammelrolle, Kopien entfernt, Zeilen der Notizen in ihre Felder, prüfbare Regeln. Zuerst ein Probelauf — nichts ändert sich, bevor du übernimmst.",
+    "dryRun": "Probelauf",
+    "doneNote": "Übernommen. Starte den Probelauf noch einmal, um zu sehen, was übrig ist.",
+    "words": "Geschriebener Text, den das Werk zählt: jetzt {before} Wörter, nach der Migration {after} Wörter.",
+    "nothing": "Nichts zu tun — dieses Werk folgt schon dem einen Weg.",
+    "part": {
+      "attach": {
+        "one": "{count} Text seinem Teil zugeordnet",
+        "other": "{count} Texte ihren Teilen zugeordnet"
+      },
+      "duplicates": {
+        "one": "{count} Text steht doppelt (seine Teile haben eigene Texte) — bleibt ohne Zuordnung",
+        "other": "{count} Texte stehen doppelt (ihre Teile haben eigene Texte) — bleiben ohne Zuordnung"
+      },
+      "marks": {
+        "one": "{count} Begriffsmarke aus Wortlisten",
+        "other": "{count} Begriffsmarken aus Wortlisten"
+      },
+      "unresolved": {
+        "one": "{count} Wort ohne Eintrag im Wissen — bleibt, wo es steht",
+        "other": "{count} Wörter ohne Eintrag im Wissen — bleiben, wo sie stehen"
+      },
+      "roles": {
+        "one": "{count} Teil bekommt seine Funktion statt einer Sammelrolle",
+        "other": "{count} Teile bekommen ihre Funktion statt einer Sammelrolle"
+      },
+      "filler": {
+        "one": "{count} Teil verliert ein kopiertes Feld",
+        "other": "{count} Teile verlieren kopierte Felder"
+      },
+      "notes": {
+        "one": "{count} Zeile der Notizen geht in ihr Feld",
+        "other": "{count} Zeilen der Notizen gehen in ihre Felder"
+      },
+      "rules": {
+        "one": "{count} Regel wird von selbst geprüft",
+        "other": "{count} Regeln werden von selbst geprüft"
+      }
+    },
+    "attachLine": "„{text}” → {node}",
+    "duplicateLine": "„{text}” (seine {count} Teile haben Texte)",
+    "markLine": "{node}: {entry} ({role}, aus „{from}”)",
+    "unresolvedLine": "{node}: „{word}” ({role})",
+    "roleLine": "{node}: {from} → {to}",
+    "fillerLine": "{node}: {fields}",
+    "noteLine": "{node}: {field} — {value}",
+    "ruleLine": "„{rule}” → {check} {param}",
+    "more": "… und {count} weitere",
+    "applyAsk": {
+      "one": "Die Migration auf {count} Eintrag anwenden?",
+      "other": "Die Migration auf {count} Einträge anwenden?"
+    },
+    "apply": "Übernehmen",
+    "applied": {
+      "one": "{count} Eintrag geändert.",
+      "other": "{count} Einträge geändert."
+    },
+    "applyButton": {
+      "one": "Übernehmen ({count} Eintrag)",
+      "other": "Übernehmen ({count} Einträge)"
+    },
+    "deleteAsk": {
+      "one": "{count} doppelten Text löschen?",
+      "other": "{count} doppelte Texte löschen?"
+    },
+    "deleted": {
+      "one": "{count} Text gelöscht.",
+      "other": "{count} Texte gelöscht."
+    },
+    "deleteButton": {
+      "one": "Den doppelten Text löschen",
+      "other": "Die {count} doppelten Texte löschen"
+    },
+    "applyFirst": "Erst übernehmen: ein doppelter Text hängt noch an einem Teil."
   }
 }

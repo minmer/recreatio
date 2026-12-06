@@ -138,6 +138,16 @@
       "message": "In {node} the quote „{quote}” does not match the full text in the Library.",
       "why": "A quote must say exactly what the source says.",
       "fix": "Correct the quote from the full text."
+    },
+    "plannedNotDelivered": {
+      "message": "{node} should, according to the plan, {role} „{entity}”, but its text does not.",
+      "why": "The plan promises the reader this step; the written text leaves it out, so later places rely on something the reader never got.",
+      "fix": "Write it into the text (a link [[word|@entry|intro]] or the word itself), or change the plan."
+    },
+    "unplannedIntro": {
+      "message": "{node} introduces „{entity}” in ¶ {para}, which its plan does not foresee.",
+      "why": "The text and the plan have parted; the plan of the whole no longer says where this concept enters.",
+      "fix": "Add it to the plan of this part, or introduce it where the plan says."
     }
   }
 }

@@ -1,182 +1,145 @@
-# Dzieło od całości do jednostki: przewodnik dla AI
+# Dzieło od całości do tekstu: przewodnik dla AI
 
-Ten plik jest dla asystenta AI, który pomaga pisać **dzieło** w Skryptorium Recreatio: książkę (popularną albo
-fabularną), pracę naukową, cykl krótkich tekstów (np. 100 kazań po 5 minut), lekcje kursu albo zbiór. Asystent czyta
-przez połączenie MCP i **niczego nie zapisuje sam**: przygotowuje dokumenty JSON, użytkownik je importuje w aplikacji i
-przegląda zmiany.
+Ten plik jest dla asystenta AI, który razem z autorem pisze **dzieło** w Skryptorium Recreatio: kazanie, lekcję,
+artykuł, książkę albo cykl. Pracujecie **od całości do szczegółu, jeden poziom naraz, w rozmowie** — a tekst powstaje
+dopiero na końcu. Asystent czyta przez MCP i **niczego nie zapisuje sam**: przygotowuje dokumenty JSON, autor je
+importuje i sprawdza w aplikacji. **To, co zapisane w Recreatio, jest prawdą; rozmowa jest drogą do niej.**
 
 Treść (tytuły, cele, opisy, teksty) pisz w języku dzieła (pole projektu `lang`), zwykle po polsku.
 
 ---
 
-## 1. Jak zbudowane jest dzieło
+## 1. Rytm pracy — na każdym poziomie ten sam
 
-| część | gdzie | format importu |
-|---|---|---|
-| projekt (dzieło): typ, poziomy, wymiary, ścieżki, własne role, bazy wiedzy, druk | Skryptorium, rodzaj `project` | `scriptorium` |
-| węzły struktury: części → rozdziały → … → jednostki | Skryptorium, rodzaj `node` | `scriptorium` |
-| proza jednostki (plan + treść) | Skryptorium, rodzaj `text` (węzeł wskazuje go polem `text`) | `scriptorium` |
-| reguły pisania (z uzasadnieniem i zakresem) | Skryptorium, rodzaj `rule` | `scriptorium` |
-| szablony jednostek (np. „Kazanie 5 minut”) | Skryptorium, rodzaj `unittemplate` | `scriptorium` |
-| wiedza dzieła: osoby, miejsca, terminy, idee, motywy, przedmioty, wydarzenia, fazy, notatki | baza wiedzy (Cogita) ze schematem `scheme-dzielo` | `knowledge-base` |
-| źródła i cytaty (praca naukowa) | Biblioteka | `library` |
+1. **Przeczytaj zapisany stan poziomu**: `get_work_level` — bez `node`: całość i jej najwyższy poziom; z `node`
+   (id, numer „2.3”, tytuł): ten węzeł i jego dzieci (`depth: 2` — także wnuki; strony: `offset`). Dostajesz opisy
+   nad nim (łańcuch, zwykle już zaakceptowane), postęp na poziomach, reguły w zasięgu, co jest już wprowadzone
+   wcześniej — i `roundTrip`: **dokładnie to, co zapisane dla tego poziomu, w kształcie importu**.
+2. **Porozmawiaj z autorem** o tym poziomie: czym jest każda jednostka, po co tu stoi, co wnosi, jakie pojęcia
+   wprowadza i **jak** (definicją, przykładem, opowieścią, kontrastem, źródłem …).
+3. **Zapisz wszystko, co ustalone**, jako JSON `scriptorium` — **tylko dla tego poziomu**: weź `roundTrip`, zmień to,
+   co omówiono, i odeślij tylko te wpisy. Import zmienia wyłącznie wysłane wpisy i wysłane pola.
+4. **Autor importuje i sprawdza** w zakładce „Poziomy”: czyta zapis jak dokument, widzi, **co zmienił ostatni import**
+   (nowe, zmienione pola, usunięte), akceptuje jednostki albo zostawia notatki.
+5. **Odczytaj zapis jeszcze raz** (`get_work_level`) i potwierdź autorowi, co stoi w Recreatio.
+6. **Następny poziom w dół.** Planować pod węzłem, którego autor nie zaakceptował, wolno — ale to widać; gdy zmienia się
+   zaakceptowany węzeł, wszystko pod nim trzeba przejrzeć ponownie (stan `changed`).
+7. **Tekst** — dopiero gdy plan jest zaakceptowany aż do najniższego poziomu. Tekst należy do **najniższego węzła**,
+   który go niesie (akapit książki, część kazania): przyślij go razem z węzłem (`"text": { "body": "…" }`).
+8. **Czytanie i uwagi**: autor czyta w trybie „Czytanie” — przy każdym akapicie widzi jego cel, rolę, myśl przewodnią,
+   wprowadzane pojęcia i uwagi kontroli — i komentuje akapity. Czytasz to w `get_work_review`; poprawiasz tekst i
+   odpowiadasz na notatki w imporcie (sekcja 4).
 
-**Węzeł** istnieje, zanim powstanie proza. Ma: `title`, `purpose` (co czytelnik tu zyskuje i dlaczego to stoi tutaj),
-`synopsis` (myśl przewodnia w 1–2 zdaniach), `role`, `brings` (co wnosi — albo co podsumowuje), `targetWords` lub
-`targetMinutes` (mówione: ~130 słów na minutę), `status`, `notes`, `parent` (węzeł nad nim; puste = najwyższy poziom),
-`order` (liczba; 1.5 stoi między 1 a 2). Identyfikator węzła nie zmienia się przy przenoszeniu.
+Stany węzła (`stage`): `proposed` (czeka na autora), `discussion` (do poprawy — według notatek), `accepted`
+(zostaw), `changed` (zmieniony po akceptacji — sprawdź także to, co pod nim), `remove` (nie pisz). Stanu nie
+zmieniasz — to decyzja autora.
 
-**Role**: `new` (musi przynieść coś nowego), `summary` (nie przynosi niczego nowego; tylko przypomina), `introduction`,
-`transition`, `example`, `exercise`, `conclusion` oraz role własne projektu (`roles` z `brings`: new / nothing / any).
+### Krótka droga: kazanie
+1. Całość: temat, dla kogo, po co, czytania, jedna myśl (`project`: `title`, `audience`, `purpose`, `synopsis`,
+   `approach`). Import, autor akceptuje.
+2. Części (zwykle wejście — rozwinięcie — zastosowanie; kształt „Kazanie” zakłada je sam): każda z celem, myślą,
+   minutami i pojęciami. Import, akceptacja.
+3. Tekst: każda część dostaje swój tekst (`"text": { "body": … }` przy węźle). Uwagi autora → poprawka.
 
-**Wymiary** (`dimensions` projektu, np. odbiorcy: dzieci / młodzież / dorośli; poziom: podstawowy / zaawansowany).
-Węzeł z `split: "audience"` dzieli się według wymiaru: jego dzieci mają `variant` (klucz wartości) albo nie mają go
-wcale — wtedy są **wspólnym rdzeniem** dla wszystkich wartości. Podział może być w dowolnym miejscu drzewa i
-zagnieżdżony (rozdział 7 według poziomu, a w nim 7.3 jeszcze według perspektywy). Wartość świadomie niepotrzebna:
-`skip: [{ "value": "children", "note": "dla dzieci w osobnym cyklu" }]`.
-
-**Ścieżka** (`paths` projektu) to jedno wydanie: jedna wartość na wymiar. Ścieżka czyta się jak jedno liniowe dzieło —
-kontrola, kontekst pisania i druk działają **dla ścieżki**.
-
-**Oznaczenia pojęć** — gdzie co jest wprowadzone, zdefiniowane, pokazane na przykładzie, użyte, przypomniane:
-- przy węźle (działa przed prozą): `marks: [{ "entry": "@dzielo-rzeka/przymierze", "role": "intro" }]`;
-- w zapisie planu i treści: `[[przymierze|@<id wpisu>|intro]]` — role `intro`, `def`, `ex`, `use`, `recall`; bez roli
-  to użycie. W zapisie używaj **identyfikatora** wpisu (UUID z `search_entries` albo `get_work_briefing`); nazwy z „/”
-  nie mieszczą się w zapisie.
-- pojęcie oznaczone gdziekolwiek w dziele jest rozpoznawane także bez linku — po swoich „Formach w tekście”.
-
-**Reguła**: `rule` (sama reguła), `why` (dlaczego), `weight` (`must` / `should`), zakres — wszystkie podane warunki
-razem: `node` (węzeł i wszystko pod nim), `role`, `template`, `dimension` + `value` (np. tylko dla dzieci), `entity`
-(tam, gdzie występuje dany wpis wiedzy) — oraz `good`, `bad`, `check` + `param` (sprawdzanie automatyczne:
-`sentenceWords` N, `maxWords` N, `minWords` N, `forbid` „a, b”, `require` „a, b”, `needsDefinition`, `needsExample`,
-`oneNew`). Reguła **bez** `project` należy do własnego zbioru reguł i obowiązuje w każdym projekcie tego Skryptorium.
-
-**Szablon jednostki**: `parts` po kolei (`id`, `title`, `kind`: thought / quote / example / question / application,
-`words` albo `minutes`, `note`), `targetWords` / `targetMinutes`, `role`. Plan tekstu jednostki ma punkty o
-identyfikatorach `tpl-<id części>` — tak kontrola wie, czy jednostka ma kształt szablonu.
-
-**Wiedza dzieła** to baza wiedzy z ustawieniem „Do czego służy: Wiedza dzieła” i schematem `scheme-dzielo`:
-Osoba, Miejsce, Termin (definicja, jak używać, forma zalecana, zakazane synonimy i formy, formy w tekście, wymaga,
-część, przeciwieństwo), Idea, Motyw, Przedmiot, Wydarzenie, Faza, Notatka do tematu. **Faza** opisuje osobę albo
-miejsce w części dzieła: `czego` (wpis), `od` / `do` (węzeł albo tekst dzieła — wtedy baza musi mieć Skryptorium wśród
-źródeł), czas opowieści, `opis`. Projekt wskazuje bazę: `knowledge: [{ "base": "<id bazy>" }]` (id z `list_collections`).
+### Długa droga: książka
+Całość → części → rozdziały → podrozdziały → akapity → tekst. Na każdym poziomie ten sam rytm; po akapitach, gdy plan
+jest zaakceptowany, tekst akapit po akapicie. Duże dzieło czytaj stronami (`offset`) i poziomami — nigdy w całości.
 
 ---
 
-## 2. Praca krok po kroku
+## 2. Co zapisuje węzeł — w polach, nie w notatkach
 
-1. **Przeczytaj reguły i strukturę**: `get_work_briefing` (projekt po id, kluczu albo tytule). Zobacz zbiór reguł z
-   uzasadnieniami, drzewo z celami i rolami, wymiary, ścieżki, szablony i wiedzę dzieła.
-2. **Przeczytaj kontekst węzła**, który masz pisać: `get_work_context` (węzeł po id, numerze na ścieżce „2.3” albo
-   tytule; ścieżka). Dostajesz: cel, rolę, myśl przewodnią, łańcuch nadrzędnych, myśli przewodnie przed i po, sąsiednie
-   komórki (ten sam rozdział dla innych odbiorców), **co już jest wprowadzone** (tylko z tego korzystaj swobodnie),
-   **co ten węzeł ma wprowadzić**, reguły w zasięgu, fazy osób i miejsc obowiązujące tutaj, otwarte uwagi kontroli.
-3. **Napisz** dokument `scriptorium`: tekst jednostki (plan i treść) z oznaczeniami `[[…|@id|intro]]` przy tym, co
-   wprowadzasz, i węzeł z `text` wskazującym ten tekst (i `status`). Nic, czego nie ma w „już wprowadzone” albo w
-   „ma wprowadzić”, nie powinno być używane bez wprowadzenia. Podsumowanie (`summary`) tylko przypomina (`recall`).
-4. **Użytkownik importuje** (Skryptorium → Import / eksport) i przegląda zmiany.
-5. **Sprawdź się**: `get_work_checks` (ten sam raport, który liczy aplikacja; odpis odświeża się po imporcie). Popraw
-   to, co ma wagę `must`, potem `should`.
+| pole | co |
+|---|---|
+| `title` | tytuł roboczy (tytuł techniczny akapitu nie trafia do druku, jeśli poziom drukuje się bez nagłówka) |
+| `purpose` | co czytelnik tu zyskuje — jedno, dwa zdania; **nie kopiuj go do innych pól** |
+| `synopsis` | myśl przewodnia — o czym ta jednostka jest |
+| `why` | dlaczego stoi właśnie tutaj, w całości |
+| `role` | funkcja (sekcja 3) |
+| `brings` | co wnosi (przy podsumowaniu: co podsumowuje) |
+| `marks` | plan pojęć: `{ "entry": "@…", "role": "intro" \| "def" \| "ex" \| "use" \| "recall", "how": "definition" \| "example" \| "story" \| "contrast" \| "source" \| "image" \| "question" \| "explanation", "note" }` |
+| `sources` | źródła i badania: `{ "source": "@klucz-dzieła", "locator": "s. 12", "note": "…" }` |
+| `targetWords` / `targetMinutes` / `targetPages` | budżet |
+| `decisions` | decyzje z uzasadnieniem: `{ "text", "why", "at" }` |
+| `questions` | otwarte pytania: `{ "text", "done": "yes" }` |
+| `notes` | wolny tekst — tylko to, co nie ma pola |
+| `text` | tekst węzła: przy imporcie obiekt `{ "body": "…", "plan": […] }` — powstaje albo zmienia się jeden tekst tego węzła |
 
-Nowa struktura (szkielet przed prozą): najpierw całość, potem części, potem coraz mniejsze fragmenty — każdy węzeł z
-celem, rolą i myślą przewodnią. Dopiero potem proza.
-
-**Kolejność importów**, gdy wszystko powstaje od zera:
-1. baza wiedzy: schemat `scheme-dzielo`, potem wpisy (`knowledge-base`) — **bez** pól `od`/`do` faz;
-2. Skryptorium (`scriptorium`): szablony, projekt (z `knowledge`), węzły z `marks`, teksty, reguły;
-3. baza wiedzy jeszcze raz: fazy z `od`/`do` wskazującymi klucze węzłów („@r1-5”) — baza musi mieć Skryptorium
-   wśród źródeł (Ustawienia → Źródła).
+Całość (`project`) ma: `title`, `description`, `audience`, `purpose`, `synopsis`, `approach` (jak zbudowane), `decisions`,
+`questions`, `levels` (nazwy poziomów: kazanie jeden, książka wiele — można dodać później), `lang`, `knowledge` (bazy
+wiedzy dzieła), `dimensions` / `paths` (wersje dla różnych odbiorców). Danych redakcyjnych nic nie drukuje.
 
 ---
 
-## 2a. Przegląd autora: zaakceptowane, do poprawy, do usunięcia — i notatki dla ciebie
+## 3. Role na każdym poziomie
 
-Autor czyta strukturę (często przygotowaną przez ciebie) w zakładce „Przebieg” część po części i przy każdym węźle
-zostawia ocenę (`review`) i notatki (`thread`). **Zanim napiszesz albo poprawisz tekst, przeczytaj je:**
-`get_work_review` (wszystkie węzły po kolei; `status: "notes"` — tylko z otwartymi notatkami, `"revise"`, `"remove"`,
-`"none"`), a przy jednym węźle `get_work_context` (pola `review` i `thread` węzła, ocena rozdziału nad nim w `chain`).
+`new` (musi przynieść coś nowego), `summary` (tylko przypomina), `introduction`, `transition`, `example`, `exercise`,
+`conclusion` — oraz funkcje akapitu: `define` (definiuje — przynosi nowe), `develop` (rozwija), `argue` (uzasadnia),
+`narrate` (opowiada), `correct` (koryguje błędne rozumienie), `cite` (przytacza źródło). **Nie twórz roli-worka**
+(„akapit — może wszystko”); jeśli żadna nie pasuje, autor dodaje własną rolę z jasnym `brings`.
 
-- `"accepted"` — zostaw, jak jest (nie przebudowuj struktury tego węzła).
-- `"revise"` — popraw według otwartych notatek autora (`by: "author"`, `done` puste).
-- `"remove"` — nie pisz tego węzła; nie przenoś jego treści gdzie indziej bez notatki, która o to prosi.
-- puste — autor jeszcze nie przejrzał; pisz według celu i myśli przewodniej.
-- Notatka z `"para": 3` dotyczy trzeciego akapitu tekstu tego węzła.
+---
 
-**Odpowiadasz w imporcie „scriptorium”**: przy węźle w `"thread"` tylko twoje nowe notatki — `"by": "ai"`, `"reply"`: id
-notatki autora, na którą odpowiadasz, `"text"`: co zrobiłeś albo o co pytasz. Import **dokłada** notatki do rozmowy
-(ten sam `id` zastępuje jedną) — nie musisz przepisywać notatek autora i nie możesz ich usunąć. Nie zmieniaj `review`:
-to decyzja autora.
+## 4. Pojęcia: jeden system, plan i tekst
+
+- **Plan** to `marks` węzła — działa, zanim powstanie proza. Wskazuj **wpisy bazy wiedzy dzieła** (`@nazwa` albo id),
+  nigdy listy słów w innych polach.
+- **Tekst** to, co rzeczywiście stoi w prozie: link `[[przymierze|@<id wpisu>|intro]]` (role jak wyżej; bez roli —
+  użycie) albo samo słowo — Recreatio rozpoznaje także **formy odmienione** („przymierza”, „przymierzu”, „Boga”).
+- Kontrola porównuje oba: planowane wprowadzenie, którego tekst nie daje (`plannedNotDelivered`); wprowadzenie w
+  tekście, którego plan nie przewiduje (`unplannedIntro`); użycie przed wprowadzeniem. Zanim jest tekst, ocenia tylko
+  plan (kolejność, wymagania, role) i nie mówi niczego, co mógłby rozstrzygnąć dopiero tekst.
+- Pojęcia, których brak w bazie wiedzy dzieła, zaproponuj jako nowe wpisy (`knowledge-base`, schemat `scheme-dzielo`:
+  Termin z definicją, formami, zakazanymi synonimami; Osoba, Miejsce, Idea, Motyw, Faza …).
+
+---
+
+## 5. Import, odpowiedzi, usuwanie
 
 ```json
 { "format": "recreatio/scriptorium", "version": 1, "entries": [
-  { "kind": "node", "key": "r1-2-1", "data": { "thread": [
-    { "id": "ai-r1-2-1-1", "by": "ai", "reply": "n3f9a2c1", "text": "Dopisałem w akapicie 3 wyjaśnienie anamnezy; definicja jest teraz przed pierwszym użyciem." }
-  ] } }
+  { "kind": "node", "key": "r1-2", "data": {
+      "purpose": "Czytelnik rozumie, czym jest anamneza.", "synopsis": "Pamięć, która uobecnia.",
+      "why": "Bez tego pojęcia rozdział o Eucharystii będzie niezrozumiały.", "role": "define",
+      "marks": [ { "entry": "@wiedza/anamneza", "role": "intro", "how": "story" }, { "entry": "@wiedza/anamneza", "role": "def", "how": "definition" } ],
+      "sources": [ { "source": "@ratzinger2000", "locator": "s. 54" } ],
+      "decisions": [ { "text": "Najpierw obraz Paschy, potem słowo.", "why": "Autor chce, by czytelnik zobaczył, zanim nazwie." } ] } },
+  { "kind": "node", "key": "r1-2-1", "data": {
+      "text": { "body": "Gdy Żydzi obchodzą Paschę, nie tylko wspominają …" },
+      "thread": [ { "id": "ai-r1-2-1-1", "by": "ai", "reply": "n3f9a2c1", "text": "Dopisałem obraz stołu paschalnego w akapicie 1." } ] } },
+  { "kind": "node", "key": "r1-2-4", "remove": true }
 ] }
 ```
 
-## 3. Mały kompletny przykład
+- Zmieniasz istniejące wpisy przez `"key"` albo `"id"` — tylko wysłane pola. Nowe węzły: `project`, `parent`, `order`.
+- `"text": { … }` przy węźle zapisuje jego **jeden** tekst (istniejący zostaje — dawne wersje da się porównać).
+- `"thread"`: tylko **twoje** notatki (`"by": "ai"`, `"reply"`: id notatki autora). Import je dokłada; notatek autora nie
+  przepisujesz i nie usuwasz.
+- `{"key": …, "remove": true}` usuwa węzeł (z dziećmi tylko, jeśli i one są usuwane); podgląd importu pokazuje każde
+  usunięcie, autor je potwierdza.
+- Nie zmieniaj `review` ani `acceptedSig` — to decyzje autora.
 
-Baza wiedzy (format `knowledge-base`, po zaimportowaniu `scheme-dzielo`):
-
-```json
-{
-  "format": "recreatio.cogita.course", "version": 1, "name": "Rzeka — wiedza dzieła",
-  "entities": [
-    { "ref": "@rzeka/anna", "kinds": ["@dzielo/osoba"], "data": { "imie": "Anna", "kim": "bohaterka", "formy": ["Anny", "Annie", "Anię"] } },
-    { "ref": "@rzeka/przymierze", "kinds": ["@dzielo/termin"], "data": { "termin": "przymierze", "definicja": "Trwała więź, którą Bóg sam ustanawia i której dotrzymuje.", "zalecana": "przymierze", "zakazane": ["kontrakt", "umowa z Bogiem"], "formy": ["przymierza", "przymierzu"] } }
-  ]
-}
-```
-
-Skryptorium (format `scriptorium`):
-
-```json
-{
-  "format": "recreatio/scriptorium", "version": 1, "name": "Skryptorium",
-  "entries": [
-    { "kind": "project", "key": "rzeka", "data": {
-      "projectType": "book", "title": "Rzeka", "lang": "pl", "status": "writing",
-      "levels": [ { "name": "Część", "latex": "part" }, { "name": "Rozdział", "latex": "chapter" }, { "name": "Podrozdział", "latex": "section" } ],
-      "dimensions": [ { "key": "level", "name": "Poziom", "ordered": "yes", "values": [ { "key": "basic", "name": "Podstawowy" }, { "key": "advanced", "name": "Zaawansowany" } ] } ],
-      "paths": [ { "key": "basic", "name": "Dla początkujących", "choose": [ { "dimension": "level", "value": "basic" } ] },
-                 { "key": "advanced", "name": "Dla zaawansowanych", "choose": [ { "dimension": "level", "value": "advanced" } ] } ],
-      "knowledge": [ { "base": "<id bazy wiedzy>" } ]
-    } },
-    { "kind": "node", "key": "r1", "data": { "project": "@rzeka", "order": 1, "title": "Część I. Dzieciństwo", "role": "introduction",
-      "purpose": "Czytelnik poznaje Annę i dom nad rzeką.", "synopsis": "Świat, z którego wyrasta Anna." } },
-    { "kind": "node", "key": "r1-1", "data": { "project": "@rzeka", "parent": "@r1", "order": 1, "title": "Dom nad rzeką", "role": "new",
-      "purpose": "Wprowadzić Annę.", "synopsis": "Anna ma siedem lat i nie boi się rzeki.", "targetWords": 3000, "status": "planned",
-      "marks": [ { "entry": "@rzeka/anna", "role": "intro" } ] } },
-    { "kind": "node", "key": "r1-2", "data": { "project": "@rzeka", "parent": "@r1", "order": 2, "title": "Pierwsze słowo o przymierzu", "role": "new",
-      "split": "level", "purpose": "Wprowadzić pojęcie przymierza.", "synopsis": "Babcia opowiada o tęczy.",
-      "marks": [ { "entry": "@rzeka/przymierze", "role": "intro" } ] } },
-    { "kind": "node", "key": "r1-2a", "data": { "project": "@rzeka", "parent": "@r1-2", "order": 1, "title": "Wspólny rdzeń: opowieść babci" } },
-    { "kind": "node", "key": "r1-2b", "data": { "project": "@rzeka", "parent": "@r1-2", "order": 2, "variant": "advanced", "title": "Przymierze w Biblii",
-      "marks": [ { "entry": "@rzeka/przymierze", "role": "def" } ] } },
-    { "kind": "node", "key": "r1-3", "data": { "project": "@rzeka", "parent": "@r1", "order": 3, "title": "Podsumowanie części I", "role": "summary",
-      "brings": "Anna, dom, przymierze", "marks": [ { "entry": "@rzeka/anna", "role": "recall" }, { "entry": "@rzeka/przymierze", "role": "recall" } ] } },
-    { "kind": "rule", "data": { "project": "@rzeka", "rule": "Narracja w czasie przeszłym, trzecia osoba.", "why": "Jedna perspektywa opowiadającego.", "weight": "must" } },
-    { "kind": "rule", "data": { "project": "@rzeka", "rule": "Dla początkujących: zdania najwyżej 18 słów.", "why": "Czytelnik bez przygotowania gubi długie zdania.",
-      "weight": "should", "dimension": "level", "value": "basic", "check": "sentenceWords", "param": "18" } },
-    { "kind": "rule", "data": { "rule": "Każde pojęcie z definicją.", "why": "Mój zbiór reguł: czytelnik ma wiedzieć, o czym mowa.", "weight": "should", "check": "needsDefinition" } }
-  ]
-}
-```
-
-Na ścieżce „basic” kontrola zgłosi m.in.: przymierze wprowadzone w 1.2, ale bez definicji (definicja stoi tylko w wersji
-dla zaawansowanych) — reguła „Każde pojęcie z definicją” (i to samo o Annie, póki nie ma miejsca z rolą `def`). Na ścieżce „advanced” przymierze jest zdefiniowane.
-
-Cykl jednostek z szablonu (np. 100 kazań, co dziesiąte podsumowaniem) tworzy się w aplikacji przyciskiem „Cykl z
-szablonu”; w JSON — jako węzły z `template` wskazującym szablon i `role: "summary"` co dziesiąty.
+**Narzędzia MCP**: `get_work_level` (poziom, stronami, z `roundTrip`), `get_work_briefing` (reguły, poziomy, postęp;
+duże dzieło bez węzłów), `get_work_context` (wszystko przy jednym węźle, gdy piszesz tekst), `get_work_review`
+(oceny i notatki autora), `get_work_checks` (raport kontroli — ten sam, co w aplikacji; po imporcie odpis się odświeża).
 
 ---
 
-## 4. Czego nie robić
+## 6. Kształt zastany: dzieło sprzed tej drogi
 
-- Nie zmieniaj identyfikatorów ani kluczy istniejących węzłów — zmieniaj je przez `"id"` albo `"key"` w dokumencie
-  (import zmienia tylko podane pola).
-- Nie wymyślaj wpisów wiedzy ani cytatów; czego brakuje, zaproponuj jako nowy wpis bazy wiedzy albo Biblioteki.
-- Nie używaj w tekście osób, miejsc i pojęć spoza „już wprowadzone”, chyba że je właśnie wprowadzasz (`intro`).
+Jeśli dzieło ma teksty niepowiązane z węzłami, ten sam tekst dwa razy (rozdział w całości i jeszcze raz w akapitach),
+listy słów w polach rodzaju tekstu („wprowadza / definiuje / wymaga”), rolę-worek albo dane w `notes` — autor
+uruchamia w aplikacji **migrację z próbnym raportem** (Ustawienia dzieła). Nie odtwarzaj tych obejść w nowych importach.
+
+---
+
+## 7. Czego nie robić
+
+- Nie wysyłaj całego dzieła naraz — jeden poziom (albo jedna strona poziomu) na import.
+- Nie kopiuj celu do myśli przewodniej ani do „wnosi”; nie wypełniaj pól ogólnikami („Wyjaśnić: …”) — puste pole jest
+  uczciwsze.
+- Nie pisz tekstu jednostki, której plan nie jest zaakceptowany, chyba że autor o to prosi.
+- Nie twórz drugiego tekstu dla tego samego fragmentu — tekst należy do najniższego węzła; większa całość czyta się z
+  części.
+- Nie wymyślaj wpisów wiedzy ani cytatów; czego brakuje, zaproponuj jako nowy wpis.
 - Nie wpisuj do bazy wiedzy dzieła kart ani powtórek — ona służy strukturze dzieła, nie nauce.
-- Usuwa tylko właściciel w aplikacji; import niczego nie usuwa.

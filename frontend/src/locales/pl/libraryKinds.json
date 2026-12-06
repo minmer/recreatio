@@ -684,6 +684,42 @@
       "citationStyle": {
         "label": "Styl cytowania",
         "says": "\"notes\" (przypisy, dz. cyt., tamże) albo \"authorYear\" (autor rok, strona w tekście)"
+      },
+      "audience": {
+        "label": "Dla kogo",
+        "says": "Dla kogo jest dzieło"
+      },
+      "purpose": {
+        "label": "Cel",
+        "says": "Po co jest dzieło, co zyskuje czytelnik"
+      },
+      "synopsis": {
+        "label": "Myśl przewodnia",
+        "says": "Myśl przewodnia całości"
+      },
+      "approach": {
+        "label": "Jak zbudowane",
+        "says": "Jak dzieło jest zbudowane, tok wykładu"
+      },
+      "decisions": {
+        "label": "Decyzje",
+        "says": "Decyzje o całości, każda { \"text\", \"why\", \"at\" }"
+      },
+      "questions": {
+        "label": "Otwarte pytania",
+        "says": "Otwarte pytania o całość, każde { \"text\", \"done\" }"
+      },
+      "review": {
+        "label": "Przegląd",
+        "says": "Ocena autora dla całości: \"accepted\", \"revise\", \"remove\""
+      },
+      "thread": {
+        "label": "Notatki",
+        "says": "Rozmowa o całości, jak przy węźle"
+      },
+      "acceptedSig": {
+        "label": "Kształt przy akceptacji",
+        "says": "Ustawia aplikacja przy akceptacji"
       }
     }
   },
@@ -747,7 +783,13 @@
     "transition": "Przejście",
     "example": "Przykład / zastosowanie",
     "exercise": "Ćwiczenie / powtórka",
-    "conclusion": "Zakończenie"
+    "conclusion": "Zakończenie",
+    "define": "Definiuje",
+    "develop": "Rozwija",
+    "argue": "Uzasadnia",
+    "narrate": "Opowiada",
+    "correct": "Koryguje",
+    "cite": "Przytacza źródło"
   },
   "roleBrings": {
     "new": "musi przynieść coś nowego",
@@ -880,6 +922,10 @@
     "note": {
       "label": "Notatka",
       "says": "Notatka o tym wystąpieniu"
+    },
+    "how": {
+      "label": "Jak",
+      "says": "Jak jest tu wprowadzane: {list}"
     }
   },
   "skipItem": {
@@ -1006,6 +1052,30 @@
       "thread": {
         "label": "Notatki",
         "says": "Rozmowa o tym węźle między autorem a AI, każda { \"id\", \"by\": \"author\" | \"ai\", \"text\", \"at\", \"reply\", \"para\", \"done\": \"yes\" }; import DOKŁADA notatki (ten sam id zastępuje jedną) — AI wysyła tylko swoje odpowiedzi z \"by\": \"ai\""
+      },
+      "why": {
+        "label": "Dlaczego tutaj",
+        "says": "Dlaczego stoi właśnie tu, w całości"
+      },
+      "targetPages": {
+        "label": "Cel w stronach",
+        "says": "Objętość w stronach"
+      },
+      "sources": {
+        "label": "Źródła",
+        "says": "Źródła i badania, na których się opiera, każde { \"source\": @dzieło albo @cytat, \"locator\", \"note\" }"
+      },
+      "decisions": {
+        "label": "Decyzje",
+        "says": "Decyzje z uzasadnieniem, każda { \"text\", \"why\", \"at\" }"
+      },
+      "questions": {
+        "label": "Otwarte pytania",
+        "says": "Otwarte pytania, każde { \"text\", \"done\": \"yes\" gdy załatwione }"
+      },
+      "acceptedSig": {
+        "label": "Kształt przy akceptacji",
+        "says": "Ustawia aplikacja, gdy autor akceptuje węzeł; gdy potem zmieni się opis, węzeł liczy się jako zmieniony"
       }
     }
   },
@@ -1140,6 +1210,100 @@
     "done": {
       "label": "Załatwione",
       "says": "\"yes\", gdy jest załatwiona"
+    }
+  },
+  "markHow": {
+    "definition": "przez definicję",
+    "example": "przez przykład",
+    "story": "przez opowieść",
+    "contrast": "przez kontrast",
+    "source": "ze źródła",
+    "image": "przez obraz",
+    "question": "przez pytanie",
+    "explanation": "przez wyjaśnienie"
+  },
+  "sourceItem": {
+    "source": {
+      "label": "Źródło",
+      "says": "Dzieło albo cytat z Biblioteki (@klucz)"
+    },
+    "locator": {
+      "label": "Miejsce",
+      "says": "Strona albo miejsce, np. s. 12"
+    },
+    "note": {
+      "label": "Notatka",
+      "says": "Co z niego bierzemy albo co jeszcze zbadać"
+    }
+  },
+  "decisionItem": {
+    "text": {
+      "label": "Decyzja",
+      "says": "Co postanowiono"
+    },
+    "why": {
+      "label": "Dlaczego",
+      "says": "Uzasadnienie"
+    },
+    "at": {
+      "label": "Kiedy",
+      "says": "Kiedy (data)"
+    }
+  },
+  "questionItem": {
+    "text": {
+      "label": "Pytanie",
+      "says": "Otwarte pytanie"
+    },
+    "done": {
+      "label": "Załatwione",
+      "says": "\"yes\", gdy jest załatwione"
+    }
+  },
+  "changeKinds": {
+    "new": "nowe",
+    "changed": "zmienione",
+    "removed": "usunięte"
+  },
+  "changeItem": {
+    "id": {
+      "label": "Wpis",
+      "says": "Identyfikator wpisu"
+    },
+    "kind": {
+      "label": "Rodzaj",
+      "says": "Rodzaj wpisu"
+    },
+    "title": {
+      "label": "Tytuł",
+      "says": "Jego tytuł w tamtej chwili"
+    },
+    "change": {
+      "label": "Zmiana",
+      "says": "\"new\", \"changed\" albo \"removed\""
+    },
+    "fields": {
+      "label": "Pola",
+      "says": "Zmienione pola, oddzielone przecinkami"
+    }
+  },
+  "importLog": {
+    "label": "Zapis importu",
+    "plural": "Zapisy importów",
+    "says": "Co jeden import zmienił w dziele: każdy nowy, zmieniony (z polami) i usunięty wpis. Zapisuje go aplikacja po imporcie.",
+    "fields": {
+      "project": {
+        "label": "Dzieło",
+        "says": "Projekt"
+      },
+      "at": {
+        "label": "Kiedy",
+        "says": "Data i godzina importu"
+      },
+      "changes": {
+        "label": "Zmiany",
+        "says": "Każda { \"id\", \"kind\", \"title\", \"change\", \"fields\" }"
+      }
     }
   }
 }

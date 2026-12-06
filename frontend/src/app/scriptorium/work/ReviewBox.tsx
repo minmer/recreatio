@@ -13,7 +13,7 @@ import { WorkspaceError } from '../../core/session';
 import { REVIEW_STATES, type EntryData } from '../../library/libraryKinds';
 import { ask, toast } from '../../ui/dialogs';
 import { Icon } from '../../ui/icons';
-import { openNotes, patchNode, type ReviewState, type ThreadNote, type WorkNode } from './workModel';
+import { acceptPatch, patchNode, type ReviewState, type ThreadNote, type WorkNode } from './workModel';
 import type { WorkCtx } from './WorkView';
 
 /** Wie eine Notiz gespeichert steht (`para` beginnt bei 1, wie gedruckt). */
@@ -30,8 +30,19 @@ export function ReviewChip({ review, t }: { review: ReviewState; t: T }) {
   return <span className={`review-chip is-${review}`}>{REVIEW_STATES.find((r) => r.value === review)?.label}</span>;
 }
 
+/**
+ * 2026-12-06 — WAS DURCHGESEHEN WIRD: ein Knoten oder das Werk selbst (das Projekt). Beim Projekt speichert das Formular
+ * des Projekts (`save`), damit es nicht mit seinem eigenen Entwurf zusammenstösst.
+ */
+export interface ReviewTarget {
+  readonly id: string;
+  readonly review: ReviewState;
+  readonly thread: readonly ThreadNote[];
+  readonly virtual: boolean;
+}
+
 /** Speichern am Knoten — nur die genannten Felder. */
-async function patch(ctx: WorkCtx, node: WorkNode, data: EntryData, t: T): Promise<boolean> {
+async function patch(ctx: WorkCtx, node: ReviewTarget, data: EntryData, t: T): Promise<boolean> {
   const entry = ctx.store.get(node.id);
   if (entry === undefined || node.virtual) return false;
   try {
@@ -43,7 +54,16 @@ async function patch(ctx: WorkCtx, node: WorkNode, data: EntryData, t: T): Promi
   }
 }
 
-export function ReviewPanel({ ctx, node, paras, para }: { ctx: WorkCtx; node: WorkNode; paras: number; para?: number }) {
+export function ReviewPanel({ ctx, node, paras, para, save, dataOf }: {
+  ctx: WorkCtx;
+  node: ReviewTarget;
+  paras: number;
+  para?: number;
+  /** Anders speichern (das Projekt: über sein Formular). */
+  save?: (data: EntryData) => Promise<boolean> | boolean;
+  /** Die Daten, wie sie jetzt stehen (für die Gestalt bei der Annahme). */
+  dataOf?: () => EntryData;
+}) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
@@ -51,9 +71,14 @@ export function ReviewPanel({ ctx, node, paras, para }: { ctx: WorkCtx; node: Wo
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
   const readOnly = ctx.readOnly || node.virtual;
-  const run = async (data: EntryData) => { setBusy(true); try { return await patch(ctx, node, data, t); } finally { setBusy(false); } };
+  const run = async (data: EntryData) => { setBusy(true); try { return save === undefined ? await patch(ctx, node, data, t) : await save(data); } finally { setBusy(false); } };
 
-  const setReview = (value: ReviewState) => void run({ review: value === node.review ? '' : value });
+  /* Annehmen merkt sich die Gestalt der Beschreibung (`acceptedSig`): ändert sie sich danach, steht der Teil als „geändert" da. */
+  const setReview = (value: ReviewState) => {
+    if (value === node.review) { void run({ review: '', acceptedSig: '' }); return; }
+    if (value === 'accepted') { void run(acceptPatch(dataOf?.() ?? ctx.store.get(node.id)?.data ?? {})); return; }
+    void run({ review: value });
+  };
   const saveThread = (list: readonly ThreadNote[]) => run({ thread: list.map(stored) });
   const add = async () => {
     const body = text.trim();
@@ -138,8 +163,8 @@ export function ReviewPanel({ ctx, node, paras, para }: { ctx: WorkCtx; node: Wo
 }
 
 /** Die offenen Notizen zu einem Akapit — kurz unter seinem Text. */
-export function ParaNotes({ node, para, t }: { node: WorkNode; para: number; t: T }) {
-  const notes = openNotes(node).filter((n) => n.para === para && n.reply === undefined);
+export function ParaNotes({ node, para, t }: { node: Pick<WorkNode, 'thread'>; para: number; t: T }) {
+  const notes = node.thread.filter((n) => !n.done && n.para === para && n.reply === undefined);
   if (notes.length === 0) return null;
   return (
     <ul className="review-para-notes">

@@ -17,17 +17,19 @@
  *   Quellen                    Zitat ohne Ziel · Zitat weicht vom vollen Text der Bibliothek ab
  */
 
-import { t } from '../../core/i18n';
+import { t, withLang } from '../../core/i18n';
 import { ids, isSource, markupsOf, refTarget, str, wordCount, type LibEntry, type Lookup } from '../../library/libraryKinds';
 import { parseMarkup, walkBlocks } from '../../library/libraryMarkup';
 import { EMPTY_KNOWLEDGE, type WorkKnowledge } from './workKnowledge';
 import {
+  analyseConcepts,
   beforeIntro,
+  hasProse,
   introducedElsewhere,
-  occurrencesOf,
   plainOfNode,
   registerOf,
   textOf,
+  type ConceptAnalysis,
   type MarkLook,
   type Occurrence,
   type Placement,
@@ -43,7 +45,9 @@ const FINDING_CODES = [
   'usedBeforeIntro', 'notIntroducedHere', 'neverIntroduced', 'introducedNotUsed', 'introducedTwice', 'prerequisiteLate',
   'noDefinition', 'noExample', 'phaseInvalid', 'forbiddenForm', 'newBringsNothing', 'summaryIntroduces', 'summaryRecallsUnknown',
   'lengthOff', 'noPurpose', 'noRole', 'dimensionGap', 'templateChanged', 'templateMissingParts',
-  'ruleSentence', 'ruleMaxWords', 'ruleMinWords', 'ruleForbid', 'ruleRequire', 'ruleOneNew', 'citationMissing', 'quoteMismatch'
+  'ruleSentence', 'ruleMaxWords', 'ruleMinWords', 'ruleForbid', 'ruleRequire', 'ruleOneNew', 'citationMissing', 'quoteMismatch',
+  /* 2026-12-06 — Plan gegen Text. */
+  'plannedNotDelivered', 'unplannedIntro'
 ] as const;
 type FindingCode = (typeof FINDING_CODES)[number];
 
@@ -68,6 +72,8 @@ interface CheckInput {
   readonly knowledge?: WorkKnowledge;
   /** Schon gerechnet (sonst hier). */
   readonly occurrences?: readonly Occurrence[];
+  /** 2026-12-06 — Plan gegen Text, schon gerechnet (sonst hier). */
+  readonly analysis?: ConceptAnalysis;
   readonly rules?: readonly WorkRule[];
   /** Der volle Text eines Werks der Bibliothek, wenn er offen ist — für den Vergleich eines Zitats. */
   readonly sourcePlain?: (workId: string) => string | undefined;
@@ -98,18 +104,33 @@ export function templatesOf(look: MarkLook): Map<string, UnitTemplate> {
 
 /** ALLE WEGE eines Werks geprüft. */
 export function checkWork(input: CheckInput): CheckReport[] {
-  const occurrences = input.occurrences ?? occurrencesOf(input.model, input.look, input.knowledge);
+  const analysis = input.analysis ?? analyseConcepts(input.model, input.look, input.knowledge);
+  const occurrences = input.occurrences ?? analysis.occurrences;
   const rules = input.rules ?? rulesOf(input.model, input.look);
-  return pathsOf(input.model).map((path) => checkPath({ ...input, occurrences, rules }, path));
+  return pathsOf(input.model).map((path) => checkPath({ ...input, occurrences, rules, analysis }, path));
 }
+
+/**
+ * 2026-12-06 — IN DER SPRACHE DES WERKS: Befunde, Rollen und Druck folgen der Sprache des Projekts, nicht der des
+ * Browsers (ist sie geladen — sonst Englisch, der Rückfall jeder Sprache).
+ */
+export const inWorkLang = <R>(model: WorkModel, fn: () => R): R => (model.lang === '' ? fn() : withLang(model.lang, fn));
 
 /** EIN WEG geprüft. */
 export function checkPath(input: CheckInput, path: WorkPath): CheckReport {
+  return inWorkLang(input.model, () => checkPathIn(input, path));
+}
+
+function checkPathIn(input: CheckInput, path: WorkPath): CheckReport {
   const { model, look } = input;
+  const analysis = input.analysis ?? analyseConcepts(model, look, input.knowledge);
   const knowledge = input.knowledge ?? EMPTY_KNOWLEDGE;
-  const occurrences = input.occurrences ?? occurrencesOf(model, look, input.knowledge);
+  const occurrences = input.occurrences ?? analysis.occurrences;
   const rules = input.rules ?? rulesOf(model, look);
   const register = registerOf(model, path, occurrences);
+  /* Ob nach einer Stelle noch Prosa kommt: erst dann kann „nie gebraucht" etwas sagen (vorher urteilt nur der Plan). */
+  const proseFrom: boolean[] = [];
+  for (let i = register.placed.length - 1; i >= 0; i -= 1) proseFrom[i] = hasProse(register.placed[i].node, look) || (proseFrom[i + 1] ?? false);
   const placed = register.placed;
   const templates = templatesOf(look);
   const out: Finding[] = [];
@@ -136,6 +157,7 @@ export function checkPath(input: CheckInput, path: WorkPath): CheckReport {
 
   /* Nur Einträge, die irgendwo ausdrücklich markiert sind, zählen für „eingeführt vor gebraucht". */
   const registered = new Set(occurrences.filter((o) => o.where !== 'implicit').map((o) => o.entity));
+  for (const u of analysis.undelivered) registered.add(u.entity);
   const posNode = (pos: number) => placed[pos]?.node;
   /* Wo eingeführt wird — im selben Knoten mit dem Akapit. */
   const atName = (first: Placement, o: Placement): string =>
@@ -161,7 +183,7 @@ export function checkPath(input: CheckInput, path: WorkPath): CheckReport {
         else add('neverIntroduced', weight, { node: o.node, entity });
       }
     }
-    if (intros.length > 0 && !reg.occ.some((o) => o.role !== 'intro' && beforeIntro(intros[0], o))) {
+    if (intros.length > 0 && (proseFrom[intros[0].pos + 1] ?? false) && !reg.occ.some((o) => o.role !== 'intro' && beforeIntro(intros[0], o))) {
       add('introducedNotUsed', 'should', { node: intros[0].node, entity });
     }
     const introNodes = [...new Set(intros.map((o) => o.node))];
@@ -272,6 +294,16 @@ export function checkPath(input: CheckInput, path: WorkPath): CheckReport {
       const wanted = rule.check === 'needsDefinition' ? reg.roles.def : reg.roles.ex;
       if (wanted.length === 0) add(rule.check === 'needsDefinition' ? 'noDefinition' : 'noExample', rule.weight, { node: introAt.node.id, entity, rule });
     }
+  }
+
+  /* -- 2026-12-06: Plan gegen Text ----------------------------------------------------------------------- */
+  for (const u of analysis.undelivered) {
+    if (!register.posOf.has(u.node)) continue;
+    add('plannedNotDelivered', 'should', { node: u.node, entity: u.entity }, { role: t(`libraryKinds.markRoles.${u.role}`) });
+  }
+  for (const o of analysis.unplanned) {
+    if (!register.posOf.has(o.node)) continue;
+    add('unplannedIntro', 'info', { node: o.node, entity: o.entity }, { para: (o.para ?? 0) + 1 });
   }
 
   const weightOrder: Readonly<Record<Weight, number>> = { must: 0, should: 1, info: 2 };

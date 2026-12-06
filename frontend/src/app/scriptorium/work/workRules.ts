@@ -106,3 +106,36 @@ export const numberParam = (param: string): number | null => {
   const n = Number(param.replace(',', '.'));
   return Number.isFinite(n) && n > 0 ? n : null;
 };
+
+/* -- 2026-12-06: aus einer Regel eine Prüfung machen ---------------------------------------------------------- */
+
+const QUOTED = /[„"“«']([^„"”“«»']{2,60})[”"»']/gu;
+const NEGATIVE = /(nie\s+u[żz]ywa|unikaj|unika[ćc]|bez\s+s[łl]ow|zakaz|avoid|do\s+not\s+use|don't\s+use|never\s+use|not\s+the\s+word|vermeide|nicht\s+verwenden|kein\w*\s+wort|nie\s+pisz)/iu;
+const MAX_WORDS = /(najwy[żz]ej|maksymalnie|maks\.?|max(?:imum)?|at\s+most|no\s+more\s+than|h[öo]chstens|nicht\s+mehr\s+als)\s+(\d+)\s+(s[łl][óo]w|words?|w[öo]rter|w[öo]rtern)/iu;
+const MIN_WORDS = /(co\s+najmniej|minimum|przynajmniej|at\s+least|mindestens)\s+(\d+)\s+(s[łl][óo]w|words?|w[öo]rter|w[öo]rtern)/iu;
+const SENTENCE = /(zdani|sentence|satz|sätz)/iu;
+const DEFINE_ALL = /((ka[żz]de|wszystkie)\s+poj[ęe]ci\w*\s+(\w+\s+)?zdefini|every\s+(term|concept)\s+(is\s+|must\s+be\s+)?defined|jeder\s+begriff\s+(wird\s+|muss\s+)?definiert)/iu;
+const EXAMPLE_ALL = /((ka[żz]de|wszystkie)\s+poj[ęe]ci\w*.*przyk[łl]ad|every\s+(term|concept).*example|jeder\s+begriff.*beispiel)/iu;
+const ONE_NEW = /(jedn[aąę]\s+(now[aąe]\s+)?my[śs]l|one\s+new\s+(thought|idea)|genau\s+ein\w*\s+neu)/iu;
+
+/**
+ * WAS SICH AN DIESER REGEL VON SELBST PRÜFEN LIESSE — aus ihrem Wortlaut (pl, de, en): „nie używaj słowa »X«" wird
+ * „verbotene Wörter: X", „zdania najwyżej 12 słów" → Satzlänge 12, „najwyżej 700 słów" → höchstens 700 Wörter,
+ * „co najmniej …", „każde pojęcie zdefiniowane", „jedna nowa myśl". `null`: nichts Erkennbares (oder schon eine Prüfung).
+ */
+export function suggestCheck(rule: Pick<WorkRule, 'rule' | 'check' | 'bad'>): { check: string; param: string } | null {
+  if (rule.check !== '') return null;
+  const text = rule.rule;
+  const max = MAX_WORDS.exec(text);
+  if (max !== null) return { check: SENTENCE.test(text) ? 'sentenceWords' : 'maxWords', param: max[2] };
+  const min = MIN_WORDS.exec(text);
+  if (min !== null) return { check: 'minWords', param: min[2] };
+  if (NEGATIVE.test(text)) {
+    const words = [...text.matchAll(QUOTED)].map((m) => m[1].trim()).filter((w) => w !== '');
+    if (words.length > 0) return { check: 'forbid', param: [...new Set(words)].join(', ') };
+  }
+  if (DEFINE_ALL.test(text)) return { check: 'needsDefinition', param: '' };
+  if (EXAMPLE_ALL.test(text)) return { check: 'needsExample', param: '' };
+  if (ONE_NEW.test(text)) return { check: 'oneNew', param: '' };
+  return null;
+}

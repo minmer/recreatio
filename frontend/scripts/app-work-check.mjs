@@ -16,6 +16,9 @@
  *   7. Der Gang eines Buches über die Liturgie: Kapitel → Unterkapitel → Paragraph → Akapit; was je Stelle eingeführt
  *      und gebraucht wird, zu früh auch im selben Paragraphen und ohne Link, der Wortschatz in Reihenfolge.
  *   8. Durchsicht: angenommen / überarbeiten / streichen, Notizen für die KI, die Antwort der KI über den Import ergänzt.
+ *   9. Der Weg von oben nach unten (2026-12-06), mit Importen Ebene für Ebene: ein Kazanie (Thema → Teile → Text,
+ *      Kommentar, Überarbeitung), ein Buch (Ganzes → 4 Teile → Kapitel → Abschnitte → Absätze → Text; Stufen, gebeugte
+ *      Formen, nicht eingelöste Einführung), ein Werk aus Behelfen (Probelauf der Migration, danach echter Text und Befunde).
  *   6. Was es schon gab: Schulprogramme (Gliederung → Lekcje, auch aus dem Baum), Zapis-Links mit und ohne Rolle,
  *      eine alte Gliederung als Baum und umgewandelt, das JSON des Skryptorium mit Knoten, Regeln, Vorlagen.
  */
@@ -42,6 +45,10 @@ export * as B from '${app}scriptorium/work/workBrief';
 export * as L from '${app}scriptorium/work/workLatex';
 export * as RU from '${app}scriptorium/work/workRules';
 export * as W from '${app}scriptorium/work/workCourse';
+export * as MG from '${app}scriptorium/work/workMigrate';
+export { shapeProject } from '${app}scriptorium/work/workShapes';
+export { inflectedPattern } from '${app}scriptorium/work/workInflect';
+export { importLogs } from '${app}scriptorium/scriptoriumJson';
 export { CourseView } from '${app}scriptorium/work/CourseView';
 export { ReviewPanel } from '${app}scriptorium/work/ReviewBox';
 export { renderToStaticMarkup } from 'react-dom/server';
@@ -62,8 +69,9 @@ await build({
   loader: { '.css': 'empty' }, logLevel: 'error'
 });
 globalThis.BroadcastChannel = undefined;
-const { M, K, R, C, X, T, B, L, RU, W, CourseView, ReviewPanel, renderToStaticMarkup, createElement, textToLatex, planToLatex, parseInline, mapRefTokens, lessonsOf, planScriptoriumImport, scriptoriumDescription, WRITING_KINDS, baseKind } = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
+const { M, K, R, C, X, T, B, L, RU, W, MG, shapeProject, inflectedPattern, importLogs, CourseView, ReviewPanel, renderToStaticMarkup, createElement, textToLatex, planToLatex, parseInline, mapRefTokens, lessonsOf, planScriptoriumImport, scriptoriumDescription, WRITING_KINDS, baseKind } = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
 
+const I = { shapeProject, inflectedPattern, importLogs };
 let checks = 0;
 const ok = (cond, what) => { assert.ok(cond, what); checks += 1; };
 const eq = (a, b, what) => { assert.deepEqual(a, b, what); checks += 1; };
@@ -125,7 +133,8 @@ const words = (n, word = 'słowo') => Array.from({ length: n }, () => word).join
   /* Podsumowanie części I przypomina tylko to, co było wcześniej. */
   summary.text.data.body = 'Przypomnijmy: [[przymierze|@term|recall]] i [[Annę|@anna|recall]].';
   /* Faza dorosłej Anny użyta w rozdziale 2 — tam obowiązuje dziecko. */
-  sections['2.2'].sec.data.marks = [{ entry: 'anna-adult', role: 'use' }];
+  /* Am Kapitel selbst (ohne Prosa gilt der Plan): die erwachsene Anna in Kapitel 2. */
+  chapters[2].data.marks = [{ entry: 'anna-adult', role: 'use' }];
   const knowledge = K.knowledgeOf([
     ent('anna', 'Anna', 'Osoba'),
     ent('anna-child', 'Anna — dzieciństwo', 'Faza', { phaseOf: 'anna', from: chapters[1].id, until: chapters[4].id, description: 'Dziewczynka znad rzeki.' }),
@@ -143,7 +152,7 @@ const words = (n, word = 'słowo') => Array.from({ length: n }, () => word).join
   ok(early[0].why !== '' && early[0].fix !== '', 'Buch: warum und was es behebt');
   ok(!report.findings.some((f) => f.code === 'summaryRecallsUnknown'), 'Buch: die Zusammenfassung nimmt nur Früheres auf');
   ok(!report.findings.some((f) => f.code === 'summaryIntroduces'), 'Buch: die Zusammenfassung bringt nichts Neues');
-  ok(report.findings.some((f) => f.code === 'phaseInvalid' && f.node === sections['2.2'].sec.id), 'Buch: die erwachsene Anna in Kap. 2 — Phase gilt nicht');
+  ok(report.findings.some((f) => f.code === 'phaseInvalid' && f.node === chapters[2].id), 'Buch: die erwachsene Anna in Kap. 2 — Phase gilt nicht');
   ok(!report.findings.some((f) => f.code === 'phaseInvalid' && f.entity === 'anna'), 'Buch: Anna als Kind in Kap. 1–4 — eine Phase gilt');
   /* Eine Zusammenfassung, die Unbekanntes aufnimmt, wird gemeldet. */
   {
@@ -506,6 +515,202 @@ const words = (n, word = 'słowo') => Array.from({ length: n }, () => word).join
   const html = renderToStaticMarkup(createElement(ReviewPanel, { ctx: { store: look, readOnly: false }, node, paras: 2 }));
   ok(html.includes('Do poprawy — AI idzie za Twoimi notatkami.') && html.includes('aria-pressed="true"') && html.includes('Więcej o anamnezie.') && !html.includes('>Dobrze.<'), 'Durchsicht: das Feld zeigt das Urteil und die offenen Notizen (Erledigtes eingeklappt)');
   ok(html.includes('Pokaż 1 załatwioną notatkę') && html.includes('Notatka dla AI') && html.includes('¶ 2'), 'Durchsicht: Erledigtes auf Wunsch, neue Notiz, wählbares Akapit');
+}
+
+/* == 9. Der Weg von oben nach unten, mit Importen (2026-12-06): Kazanie, Buch, ein Werk aus Behelfen ================== */
+
+/** Ein Import wie in der App: planen, dann alles speichern und löschen (hier: im Speicher). */
+function importInto(w, doc, ctx = {}) {
+  const plan = planScriptoriumImport(doc, w.look, ctx);
+  assert.ok(!('error' in plan), `Import plant: ${plan.error ?? ''}`);
+  for (const d of plan.drafts) {
+    const at = w.entries.findIndex((e) => e.id === d.id);
+    const entry = { id: d.id, kind: d.kind, ...(d.key === undefined ? {} : { key: d.key }), data: d.data };
+    if (at >= 0) w.entries[at] = entry; else w.entries.push(entry);
+  }
+  for (const id of plan.remove) { const at = w.entries.findIndex((e) => e.id === id); if (at >= 0) w.entries.splice(at, 1); }
+  return plan;
+}
+const doc = (entries) => ({ format: 'recreatio/scriptorium', version: 1, entries });
+/* Marken zeigen auf Einträge des Wissens (beim bleibenden Namen) — wie die Linse im Skryptorium. */
+const kctx = (knowledge) => ({ entryRef: (tok) => { const e = knowledge.get(tok.replace(/^@/, '')); return e === undefined ? undefined : { id: e.id, kind: 'entity', data: {} }; } });
+const accept = (w, id) => { const e = w.look.get(id); e.data = { ...e.data, ...M.acceptPatch(e.data) }; };
+const byKey = (w, key) => w.look.byKey(key);
+
+/* -- 9a. Ein Kazanie: Thema → Teile → Text, mit Kommentar und einer Überarbeitung ------------------------------------ */
+{
+  const w = world();
+  const knowledge = K.knowledgeOf([ent('chleb', 'chleb', 'Termin', { definition: 'Pokarm, który daje życie.' }), ent('glod', 'głód', 'Termin')]);
+  /* 1. Das Ganze. */
+  let plan = importInto(w, doc([{ kind: 'project', key: 'kaz', data: { title: 'Chleb życia', lang: 'pl', ...I.shapeProject('sermon', {}, (k) => k),
+    audience: 'Parafianie na niedzielnej Mszy', purpose: 'Słuchacz rozpoznaje swój głód, którego chleb nie nasyci.', synopsis: 'Jezus jest chlebem dla głodu serca.' } }]), kctx(knowledge));
+  const project = byKey(w, 'kaz');
+  eq(plan.changes.map((c) => [c.kind, c.change]), [['project', 'new']], 'Kazanie: das Ganze — eine neue Stelle im Protokoll');
+  eq(M.stageOf('', '', project.data), 'proposed', 'Kazanie: das Ganze wartet auf den Autor');
+  accept(w, project.id);
+  eq(M.stageOf(M.readReview(project.data), project.data.acceptedSig, project.data), 'accepted', 'Kazanie: das Ganze angenommen');
+  eq(project.data.levels.length, 1, 'Kazanie: eine Ebene, keine leeren');
+  /* 2. Die Teile — eine Ebene, mit Plan der Begriffe und „wie". */
+  importInto(w, doc([
+    { kind: 'node', key: 'k1', data: { project: '@kaz', order: 1, title: 'Wejście', role: 'introduction', purpose: 'Każdy zna głód.', targetMinutes: 1,
+      marks: [{ entry: 'glod', role: 'intro', how: 'story' }] } },
+    { kind: 'node', key: 'k2', data: { project: '@kaz', order: 2, title: 'Chleb, który daje życie', role: 'new', purpose: 'Jezus odpowiada na głód serca.', targetMinutes: 3,
+      marks: [{ entry: 'chleb', role: 'intro', how: 'source' }, { entry: 'chleb', role: 'def', how: 'definition' }] } },
+    { kind: 'node', key: 'k3', data: { project: '@kaz', order: 3, title: 'Zastosowanie', role: 'conclusion', purpose: 'Gdzie w tym tygodniu będę szukać chleba?', targetMinutes: 1,
+      marks: [{ entry: 'chleb', role: 'recall' }] } }
+  ]), kctx(knowledge));
+  let model = M.readWork(project, w.look);
+  eq(M.stageProgress(model, w.look).map((p) => [p.nodes, p.described, p.accepted]), [[3, 3, 0]], 'Kazanie: drei Teile beschrieben, noch keiner angenommen');
+  eq(M.workingLevel(M.stageProgress(model, w.look)), 0, 'Kazanie: gearbeitet wird an den Teilen');
+  for (const k of ['k1', 'k2', 'k3']) accept(w, byKey(w, k).id);
+  model = M.readWork(project, w.look);
+  eq(M.workingLevel(M.stageProgress(model, w.look)), 1, 'Kazanie: Plan ganz angenommen — jetzt der Text');
+  let [report] = C.checkWork({ model, look: w.look, knowledge });
+  ok(!report.findings.some((f) => ['introducedNotUsed', 'plannedNotDelivered', 'lengthOff'].includes(f.code)), `Kazanie: vor dem Text urteilt nur der Plan (${[...new Set(codes(report.findings))].join(', ')})`);
+  /* 3. Der Text — mit dem Knoten, gebeugt erkannt. */
+  plan = importInto(w, doc([
+    { kind: 'node', key: 'k1', data: { text: { body: 'Wszyscy znamy [[głód|@glod|intro]]. Głodu nie da się długo ukryć.' } } },
+    { kind: 'node', key: 'k2', data: { text: { body: 'Jezus mówi: „Ja jestem chlebem życia”. Chleb to pokarm, który daje życie.' } } },
+    { kind: 'node', key: 'k3', data: { text: { body: 'Gdzie w tym tygodniu będę szukać pokarmu?' } } }
+  ]), kctx(knowledge));
+  eq(plan.drafts.filter((d) => d.kind === 'text').length, 3, 'Kazanie: drei Texte, je einer an seinem Knoten');
+  ok(plan.changes.some((c) => c.kind === 'node' && c.fields.includes('text')), 'Kazanie: das Protokoll nennt das geänderte Feld text');
+  model = M.readWork(project, w.look);
+  const k2 = model.nodes.get(byKey(w, 'k2').id);
+  ok(R.hasProse(k2, w.look), 'Kazanie: der Teil hat Prosa');
+  const analysis = R.analyseConcepts(model, w.look, knowledge);
+  ok(analysis.occurrences.some((o) => o.node === k2.id && o.entity === 'chleb' && o.role === 'intro' && o.planned && o.how === 'source'), 'Kazanie: die geplante Einführung, im Text gefunden („chlebem")');
+  ok(analysis.undelivered.some((u) => u.node === byKey(w, 'k3').id && u.entity === 'chleb' && u.role === 'recall'), 'Kazanie: das Zastosowanie nimmt den Chleb nicht auf — nicht eingelöst');
+  [report] = C.checkWork({ model, look: w.look, knowledge });
+  ok(report.findings.some((f) => f.code === 'plannedNotDelivered' && f.node === byKey(w, 'k3').id), 'Kazanie: Befund „geplant, nicht eingelöst"');
+  /* 4. Ein Kommentar des Autors, die Antwort der KI, eine Überarbeitung — derselbe Text. */
+  const k3 = byKey(w, 'k3');
+  const textId = k3.data.text;
+  k3.data = { ...k3.data, review: 'revise', thread: [{ id: 'a1', by: 'author', text: 'Wróć do obrazu chleba.', at: '2026-12-06T10:00:00Z', para: 1 }] };
+  plan = importInto(w, doc([{ kind: 'node', key: 'k3', data: {
+    text: { body: 'Gdzie w tym tygodniu będę szukać chleba, który nie przemija?' },
+    thread: [{ id: 'b1', by: 'ai', reply: 'a1', text: 'Wróciłem do obrazu chleba.', at: '2026-12-06T11:00:00Z' }] } }]), kctx(knowledge));
+  eq(byKey(w, 'k3').data.text, textId, 'Kazanie: die Überarbeitung bleibt derselbe Text (frühere Fassungen vergleichbar)');
+  eq(byKey(w, 'k3').data.thread.map((n) => n.id), ['a1', 'b1'], 'Kazanie: die Antwort der KI ergänzt das Gespräch');
+  ok(plan.changes.some((c) => c.kind === 'text' && c.change === 'changed' && c.fields.includes('body')), 'Kazanie: das Protokoll nennt die geänderte Treść');
+  model = M.readWork(project, w.look);
+  [report] = C.checkWork({ model, look: w.look, knowledge });
+  ok(!report.findings.some((f) => f.code === 'plannedNotDelivered'), 'Kazanie: nach der Überarbeitung ist alles eingelöst');
+  eq(I.importLogs(plan.changes, '2026-12-06T11:00:00Z').map((l) => [l.kind, l.data.project]), [['importlog', project.id]], 'Kazanie: ein Protokoll für das Werk');
+}
+
+/* -- 9b. Ein Buch: Ganzes → 4 Teile → Kapitel → Abschnitte → Absätze → Text, Ebene für Ebene geprüft --------------- */
+{
+  const w = world();
+  const TERMS = ['rytualność', 'święto', 'pamiątka', 'ofiara', 'przymierze', 'pascha', 'anamneza', 'sakrament'];
+  const knowledge = K.knowledgeOf(TERMS.map((t) => ent(`t-${t}`, t, 'Termin')));
+  importInto(w, doc([{ kind: 'project', key: 'ks', data: { title: 'Wewnątrz liturgii', lang: 'pl', ...I.shapeProject('book', {}, (k) => k), purpose: 'Od rytuału do Mszy.' } }]), kctx(knowledge));
+  const project = byKey(w, 'ks');
+  accept(w, project.id);
+  /* Ebene 1: vier Teile. */
+  importInto(w, doc([1, 2, 3, 4].map((i) => ({ kind: 'node', key: `p${i}`, data: { project: '@ks', order: i, title: `Część ${i}`, role: 'new', purpose: `Cel części ${i}.`, synopsis: `Myśl części ${i}.`, why: 'Krok w całości.' } }))), kctx(knowledge));
+  let progress = M.stageProgress(M.readWork(project, w.look), w.look);
+  eq([progress[0].nodes, progress[0].described, progress[0].accepted, M.workingLevel(progress)], [4, 4, 0, 0], 'Buch: Ebene der Teile — beschrieben, wartet');
+  for (let i = 1; i <= 4; i += 1) accept(w, byKey(w, `p${i}`).id);
+  /* Ebene 2–4: Kapitel (2 je Teil), Abschnitte (2 je Kapitel), Absätze (2 je Abschnitt, mit Plan der Begriffe). */
+  const chapters = [];
+  importInto(w, doc([1, 2, 3, 4].flatMap((p) => [1, 2].map((c) => { chapters.push(`c${p}${c}`); return { kind: 'node', key: `c${p}${c}`, data: { project: '@ks', parent: `@p${p}`, order: c, title: `Rozdział ${p}.${c}`, role: 'new', purpose: `Rozdział ${p}.${c}.` } }; }))), kctx(knowledge));
+  progress = M.stageProgress(M.readWork(project, w.look), w.look);
+  eq([progress[1].nodes, M.workingLevel(progress)], [8, 1], 'Buch: Kapitel — die Arbeit ist eine Ebene tiefer');
+  for (const c of chapters) accept(w, byKey(w, c).id);
+  const sections = [];
+  importInto(w, doc(chapters.flatMap((c) => [1, 2].map((s) => { sections.push(`${c}s${s}`); return { kind: 'node', key: `${c}s${s}`, data: { project: '@ks', parent: `@${c}`, order: s, title: `Podrozdział ${c}.${s}`, role: 'new', purpose: 'Krok.' } }; }))), kctx(knowledge));
+  for (const s of sections) accept(w, byKey(w, s).id);
+  let n = 0;
+  const paras = [];
+  importInto(w, doc(sections.flatMap((s) => [1, 2].map((a) => {
+    const term = TERMS[Math.floor(n / 4) % TERMS.length];
+    const intro = n % 4 === 0;
+    n += 1;
+    paras.push({ key: `${s}a${a}`, term, intro });
+    return { kind: 'node', key: `${s}a${a}`, data: { project: '@ks', parent: `@${s}`, order: a, title: `Akapit ${s}.${a}`, role: intro ? 'define' : 'develop', purpose: 'Akapit.',
+      marks: [{ entry: `t-${term}`, role: intro ? 'intro' : 'use', ...(intro ? { how: 'example' } : {}) }] } };
+  }))), kctx(knowledge));
+  let model = M.readWork(project, w.look);
+  progress = M.stageProgress(model, w.look);
+  eq(progress.map((p) => p.nodes), [4, 8, 16, 32], 'Buch: 4 Teile, 8 Kapitel, 16 Abschnitte, 32 Absätze');
+  eq(M.workingLevel(progress), 3, 'Buch: gearbeitet wird an den Absätzen');
+  /* Unter einem nicht angenommenen Knoten planen ist sichtbar; ein geänderter angenommener Knoten will wieder angesehen werden. */
+  const c11 = byKey(w, 'c11');
+  c11.data = { ...c11.data, purpose: 'Anders als angenommen.' };
+  model = M.readWork(project, w.look);
+  eq(M.nodeStage(model.nodes.get(c11.id), w.look), 'changed', 'Buch: ein angenommenes Kapitel, danach geändert — „geändert"');
+  ok(M.unsettledAbove(model, model.nodes.get(byKey(w, 'c11s1a1').id), w.look)?.id === c11.id, 'Buch: der Absatz darunter sieht, dass darüber etwas offen ist');
+  accept(w, c11.id);
+  let [report] = C.checkWork({ model: M.readWork(project, w.look), look: w.look, knowledge });
+  ok(!report.findings.some((f) => f.code === 'introducedNotUsed'), 'Buch: vor dem Text kein „nie gebraucht"');
+  /* Der Text: gebeugte Formen ohne Link; eine geplante Einführung fehlt im Text. */
+  const forms = { 'rytualność': 'rytualności', 'święto': 'świętem', 'pamiątka': 'pamiątce', 'ofiara': 'ofiarę', 'przymierze': 'przymierza', 'pascha': 'Paschy', 'anamneza': 'anamnezie', 'sakrament': 'sakramencie' };
+  const missing = paras.find((p) => p.intro && p.term === 'ofiara');
+  importInto(w, doc(paras.map((p) => ({ kind: 'node', key: p.key, data: { text: { body: p === missing ? 'Ten akapit mówi o czymś innym.' : `Akapit mówi o ${forms[p.term]} i jego znaczeniu.` } } }))), kctx(knowledge));
+  model = M.readWork(project, w.look);
+  const analysis = R.analyseConcepts(model, w.look, knowledge);
+  const ryt = paras.find((p) => p.intro && p.term === 'rytualność');
+  ok(analysis.occurrences.some((o) => o.node === byKey(w, ryt.key).id && o.entity === 't-rytualność' && o.role === 'intro' && o.planned), 'Buch: „rytualności" erkannt — die geplante Einführung ist eingelöst');
+  const usesOfOfiara = paras.filter((p) => !p.intro && p.term === 'ofiara');
+  ok(usesOfOfiara.every((p) => analysis.occurrences.some((o) => o.node === byKey(w, p.key).id && o.entity === 't-ofiara' && o.where === 'implicit')), 'Buch: „ofiarę" ohne Link als Gebrauch erkannt');
+  [report] = C.checkWork({ model, look: w.look, knowledge, analysis });
+  ok(report.findings.some((f) => f.code === 'plannedNotDelivered' && f.node === byKey(w, missing.key).id && f.entity === 't-ofiara'), 'Buch: geplante Einführung von „ofiara" fehlt im Text — gemeldet');
+  ok(report.findings.some((f) => f.code === 'neverIntroduced' && f.entity === 't-ofiara'), 'Buch: deshalb wird „ofiara" danach ohne Einführung gebraucht — gemeldet');
+  const course = W.courseOf(model, report.register, w.look, knowledge);
+  ok(course.totals.words > 100 && course.vocabulary.length === TERMS.length - 1, 'Buch: der Gang zeigt den Text und den Wortschatz in Reihenfolge');
+  /* Die Formen: gebeugt erkannt, aber kein falscher Treffer. */
+  const re = I.inflectedPattern(['sakrament'], 'pl');
+  ok(re.test('w sakramencie') && re.test('sakramentów') && !re.test('sakra'), 'Formen: sakrament → sakramencie, sakramentów; nicht „sakra"');
+  ok(I.inflectedPattern(['Bóg'], 'pl').test('Boga') && I.inflectedPattern(['Haus'], 'de').test('Häuser') && I.inflectedPattern(['story'], 'en').test('stories'), 'Formen: Bóg → Boga, Haus → Häuser, story → stories');
+  /* Löschen einer Ebene, nur mit ihren Teilen. */
+  const removePlan = planScriptoriumImport(doc([{ kind: 'node', key: 'c42', remove: true }]), w.look);
+  ok(removePlan.remove.length === 0 && removePlan.warnings.some((x) => x.includes('Rozdział 4.2')), 'Buch: ein Kapitel mit Teilen darunter wird nicht allein gelöscht');
+}
+
+/* -- 9c. Ein Werk aus Behelfen: Probelauf, Migration, danach echter Text und echte Befunde --------------------------- */
+{
+  const w = world();
+  const terms = ['rytualność', 'zwyczaj', 'rytm dobowy'].map((t, i) => ent(`m${i}`, t, 'Termin'));
+  const knowledge = K.knowledgeOf(terms);
+  const project = w.add('project', { title: 'Wewnątrz liturgii', lang: 'pl', roles: [{ value: 'akapitu', label: 'akapit — może wszystko', brings: 'any' }] }, 'wl');
+  const type = w.add('texttype', { name: 'Akapit książki', fields: [
+    { key: 'funkcja', label: 'Funkcja akapitu', type: 'line' }, { key: 'wprowadza', label: 'Wprowadza', type: 'list' },
+    { key: 'definiuje', label: 'Definiuje', type: 'list' }, { key: 'wymaga', label: 'Wymaga przed tym akapitem', type: 'list' }] });
+  const ch = w.add('node', { project: project.id, title: 'O01. Czas i pamięć', order: 1, role: 'new' }, 'wl-o01');
+  const specs = [
+    { n: '01', title: 'O01.01 · Zwyczaj przy stole', body: 'Zwyczaj to utrwalony sposób działania.', wprowadza: ['zwyczaj'], definiuje: ['zwyczaj'], funkcja: 'definiuje pojęcie' },
+    { n: '02', title: 'O01.02 · Rytm dobowy', body: 'Rytm dnia porządkuje rytualności, choć jeszcze ich nie nazwaliśmy.', wymaga: ['rytualności'], funkcja: 'podaje przykład' },
+    { n: '03', title: 'O01.03 · Rytualność', body: 'Rytualność jest sposobem działania wspólnoty.', wprowadza: ['rytualność'], funkcja: 'prowadzi dalej' }
+  ];
+  for (const [i, s] of specs.entries()) {
+    w.add('node', { project: project.id, parent: ch.id, order: i + 1, title: s.title, role: 'akapitu', purpose: `Wyjaśnić: ${s.title}.`, synopsis: `Cel: Wyjaśnić: ${s.title}.`, brings: `Wyjaśnić: ${s.title}.`,
+      notes: `KARTA AKAPITU\nWPROWADZA (intro): ${(s.wprowadza ?? ['—']).join(', ')}\nDECYZJA: zostawić przykład stołu\nUWAGA: tytuł techniczny` }, `wl-akapit-o01-${s.n}`);
+    w.add('text', { title: s.title, project: project.id, textType: type.id, body: s.body, funkcja: s.funkcja, ...(s.wprowadza ? { wprowadza: s.wprowadza } : {}), ...(s.definiuje ? { definiuje: s.definiuje } : {}), ...(s.wymaga ? { wymaga: s.wymaga } : {}) }, `wl-tekst-akapit-o01-${s.n}`);
+  }
+  /* Derselbe Text noch einmal: das Kapitel als Ganzes. */
+  w.add('text', { title: 'O01. Czas i pamięć', project: project.id, body: specs.map((s) => s.body).join('\n\n') }, 'wl-text-o01');
+  let model = M.readWork(project, w.look);
+  eq(MG.proseWords(model, w.look), 0, 'Behelfe: vorher zählt das Werk keine Prosa (Texte hängen an keinem Knoten)');
+  const plan = MG.planMigration(model, w.look, knowledge, 'pl');
+  eq(plan.attach.length, 3, 'Migration: drei Absatztexte ihren Knoten zugeordnet');
+  eq(plan.duplicates.map((d) => d.textTitle), ['O01. Czas i pamięć'], 'Migration: der Kapiteltext ist das Doppel — er bleibt, hängt aber an keinem Knoten');
+  ok(plan.marks.some((m) => m.label === 'rytualność' && m.role === 'use' && m.from.startsWith('Wymaga')), 'Migration: „rytualności" (gebeugt, aus „Wymaga") → Gebrauch von „rytualność"');
+  ok(plan.marks.some((m) => m.label === 'zwyczaj' && m.role === 'def'), 'Migration: „Definiuje" → Definition');
+  eq(plan.roles.map((r) => r.to), ['define', 'example', 'transition'], 'Migration: die Sammelrolle wird zur Funktion jedes Absatzes');
+  eq(plan.filler.length, 3, 'Migration: Kernsatz und „bringt" als Kopien des Zwecks entfernt');
+  ok(plan.notes.some((x) => x.field === 'decisions' && x.value === 'zostawić przykład stołu'), 'Migration: eine Zeile „DECYZJA" der Notizen wird eine Entscheidung');
+  ok(MG.proseWords(model, w.look, plan) > 15, 'Migration: danach zählt die Prosa');
+  /* Nichts ändert sich vor dem Bestätigen. */
+  ok(w.look.all().filter((e) => e.kind === 'node').every((e) => e.data.text === undefined), 'Migration: der Probelauf ändert nichts');
+  for (const s of plan.saves) { const e = w.look.get(s.id); e.data = s.data; }
+  model = M.readWork(project, w.look);
+  const node2 = w.look.byKey('wl-akapit-o01-02');
+  ok(!String(node2.data.notes).includes('WPROWADZA') && String(node2.data.notes).includes('UWAGA'), 'Migration: erkannte Zeilen der Notizen sind fort, der Rest bleibt');
+  const [report] = C.checkWork({ model, look: w.look, knowledge });
+  ok(report.findings.some((f) => f.code === 'usedBeforeIntro' && f.entity === 'm0' && f.node === node2.id), 'Migration: danach der echte Befund — „rytualności" in 01.02 vor der Einführung in 01.03');
+  const course = W.courseOf(model, report.register, w.look, knowledge);
+  ok(course.totals.words > 15 && course.problems.length > 0, 'Migration: der Gang zeigt den echten Text und die echten Probleme');
 }
 
 /* == 6. Was es schon gab ============================================================================= */

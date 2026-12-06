@@ -15,6 +15,8 @@ import { CITATION_STYLES, itemsOf, LATEX_CLASSES, LATEX_LEVELS, ROLE_BRINGS, str
 import { storeOf } from '../../library/libraryStore';
 import { toast } from '../../ui/dialogs';
 import type { WorkCtx } from './WorkView';
+import { MigratePanel } from './MigratePanel';
+import { ShapePick } from './ShapePick';
 
 type Item = Record<string, unknown>;
 const keyOf = (v: string): string => v.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
@@ -157,6 +159,16 @@ export function WorkSettings({ ctx }: { ctx: WorkCtx }) {
       </section>
 
       <Knowledge ctx={ctx} />
+
+      {/* 2026-12-06 — eine Gestalt zum Anfangen, und ein Werk aus der Zeit der Behelfe auf den einen Weg bringen. */}
+      {!ro && (
+        <section className="wk-form">
+          <h2 className="wk-h2">{t('workUi.shapes.title')}</h2>
+          <p className="lib-meta">{t('workUi.shapes.lead')}</p>
+          <ShapePick ctx={ctx} />
+        </section>
+      )}
+      <MigratePanel ctx={ctx} />
     </div>
   );
 }
