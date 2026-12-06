@@ -1,5 +1,11 @@
 {
   "askSetup": {
+    "shareHeading": "Same chats as another „Write to us“",
+    "shareHint": "Another „Write to us“ module already has its own answer area. Join it, and both modules lead to the same chats with the same answering roles. Chats already started here stay where they are.",
+    "shareNone": "— choose a module —",
+    "shareOption": "{area} · {page}",
+    "shareButton": "Use the same chats",
+    "shareAsk": "From now on this module uses the chats of „{area}“ (on {page}). Continue?",
     "responsibility": "Responsibility for conversations",
     "parentHint": "Inherit the data controller from a parent area, or create a standalone area for private chats. Only the selected answerers and the individual can read each conversation.",
     "parent": "Parent area (optional)",
@@ -323,7 +329,16 @@
     "seats": "People with a link ({count})",
     "seatsHintWrite": "Everyone who has a link to this area or filled in an attached form reads and writes in this chat — without an account. A participant's browser that looks in here hands them the key; they get no access to the rest of the area.",
     "seatsHintRead": "Everyone who has a link to this area or filled in an attached form reads this channel — without an account. A participant's browser that looks in here hands them the key; they get no access to the rest of the area.",
-    "seatN": "Person with a link {n}"
+    "seatN": "Person with a link {n}",
+    "structure": "Structure",
+    "stArea": "Area",
+    "stKind": "Kind",
+    "stCreated": "Started",
+    "stReaders": "Readers",
+    "stReadersValue": "{roles} roles with access to the area + {seats} with a link",
+    "stModules": "„Write to us“ using this area",
+    "stNoModule": "none — this chat was started from a person’s page or the chat list",
+    "stHint": "Two chats are in the same group only if the area ID is the same."
   },
   "link": {
     "given": "First name",

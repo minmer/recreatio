@@ -1,5 +1,11 @@
 {
   "askSetup": {
+    "shareHeading": "Dieselben Gespräche wie ein anderes „Schreib uns“",
+    "shareHint": "Ein anderes „Schreib uns“ hat schon einen eigenen Bereich für die Antwortenden. Schließe dich ihm an, dann führen beide Bausteine zu denselben Gesprächen mit denselben Antwortenden. Hier schon begonnene Gespräche bleiben, wo sie sind.",
+    "shareNone": "— Baustein wählen —",
+    "shareOption": "{area} · {page}",
+    "shareButton": "Dieselben Gespräche verwenden",
+    "shareAsk": "Ab jetzt verwendet dieser Baustein die Gespräche von „{area}“ (auf {page}). Fortfahren?",
     "responsibility": "Verantwortung für Gespräche",
     "parentHint": "Übernimm den Datenverantwortlichen eines übergeordneten Bereichs oder erstelle einen eigenständigen Bereich für private Gespräche. Jedes Gespräch sehen nur die gewählten Antwortenden und die jeweilige Person.",
     "parent": "Übergeordneter Bereich (optional)",
@@ -323,7 +329,16 @@
     "seats": "Personen mit Link ({count})",
     "seatsHintWrite": "Alle, die einen Link zu diesem Bereich haben oder ein angehängtes Formular ausgefüllt haben, lesen und schreiben in diesem Chat — ohne Konto. Den Schlüssel gibt ihnen der Browser eines Teilnehmenden, der hier hereinschaut; zum Rest des Bereichs bekommen sie keinen Zugang.",
     "seatsHintRead": "Alle, die einen Link zu diesem Bereich haben oder ein angehängtes Formular ausgefüllt haben, lesen diesen Kanal — ohne Konto. Den Schlüssel gibt ihnen der Browser eines Teilnehmenden, der hier hereinschaut; zum Rest des Bereichs bekommen sie keinen Zugang.",
-    "seatN": "Person mit Link {n}"
+    "seatN": "Person mit Link {n}",
+    "structure": "Aufbau",
+    "stArea": "Bereich",
+    "stKind": "Art",
+    "stCreated": "Begonnen",
+    "stReaders": "Leser",
+    "stReadersValue": "{roles} Rollen mit Zugang zum Bereich + {seats} mit Link",
+    "stModules": "„Schreib uns“ mit diesem Bereich",
+    "stNoModule": "keines — dieser Chat wurde von der Seite einer Person oder der Chatliste aus begonnen",
+    "stHint": "Zwei Chats stehen nur dann in derselben Gruppe, wenn die Bereichs-ID gleich ist."
   },
   "link": {
     "given": "Vorname",

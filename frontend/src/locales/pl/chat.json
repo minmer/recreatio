@@ -1,5 +1,11 @@
 {
   "askSetup": {
+    "shareHeading": "Te same rozmowy co inny moduł „Napisz do nas”",
+    "shareHint": "Inny moduł „Napisz do nas” ma już własny obszar odpowiadających. Dołącz do niego, a oba moduły poprowadzą do tych samych rozmów z tymi samymi odpowiadającymi. Rozmowy już zaczęte tutaj zostają tam, gdzie są.",
+    "shareNone": "— wybierz moduł —",
+    "shareOption": "{area} · {page}",
+    "shareButton": "Użyj tych samych rozmów",
+    "shareAsk": "Od teraz ten moduł używa rozmów „{area}” (na {page}). Kontynuować?",
     "responsibility": "Odpowiedzialność za rozmowy",
     "parentHint": "Możesz dziedziczyć administratora danych z obszaru nadrzędnego albo utworzyć samodzielny obszar rozmów prywatnych. Rozmowy nadal widzą tylko wybrani odpowiadający i dana osoba.",
     "parent": "Obszar nadrzędny (opcjonalnie)",
@@ -335,7 +341,16 @@
     "seats": "Osoby z linkiem ({count})",
     "seatsHintWrite": "Każdy, kto ma link do tego obszaru albo wypełnił dołączony formularz, czyta i pisze w tej rozmowie — bez konta. Klucz przekazuje im przeglądarka uczestnika, który zajrzy tutaj; do reszty obszaru nie dostają dostępu.",
     "seatsHintRead": "Każdy, kto ma link do tego obszaru albo wypełnił dołączony formularz, czyta ten kanał — bez konta. Klucz przekazuje im przeglądarka uczestnika, który zajrzy tutaj; do reszty obszaru nie dostają dostępu.",
-    "seatN": "Osoba z linkiem {n}"
+    "seatN": "Osoba z linkiem {n}",
+    "structure": "Budowa",
+    "stArea": "Obszar",
+    "stKind": "Rodzaj",
+    "stCreated": "Rozpoczęta",
+    "stReaders": "Czytają",
+    "stReadersValue": "{roles} ról z dostępem do obszaru + {seats} z linkiem",
+    "stModules": "„Napisz do nas” z tym obszarem",
+    "stNoModule": "żaden — tę rozmowę zaczęto ze strony osoby albo z listy rozmów",
+    "stHint": "Dwie rozmowy są w tej samej grupie tylko wtedy, gdy ID obszaru jest takie samo."
   },
   "link": {
     "given": "Imię",

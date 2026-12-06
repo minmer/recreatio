@@ -13,7 +13,49 @@ import { viewPath } from '../routes';
 import { askText } from '../ui/dialogs';
 import { type ChatDetail, type ChatRow, type Invitee, addToChat, chatMode, loadChats, setMemberName } from './chat';
 import type { Me } from './chatShared';
-import { useT } from '../core/i18n';
+import { fmtDate, useT } from '../core/i18n';
+import { loadModules, type ModuleRow } from '../modules/module';
+
+/* -- Aufbau (2026-12-07) ----------------------------------------------------------- */
+
+/**
+ * WIE DIESE ROZMOWA GEBAUT IST — zum Vergleichen zweier Rozmowy: der Bereich
+ * (mit kurzer ID, denn zwei Bereiche können gleich heissen), die Art, seit wann,
+ * wer mitliest, und welche „Schreib uns" diesen Bereich verwenden.
+ */
+function ChatStructure({ chat }: { chat: ChatDetail }) {
+  const t = useT();
+  const [modules, setModules] = useState<readonly ModuleRow[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void loadModules().then((found) => { if (alive) setModules(found.modules.filter((m) => m.kind === 'seat-ask' && m.areaId === chat.areaId)); })
+      .catch(() => { if (alive) setModules([]); });
+    return () => { alive = false; };
+  }, [chat.areaId]);
+
+  const roles = chat.members.filter((m) => m.kind !== 'account').length;
+  return (
+    <details className="wk-chat-structure" data-chat-structure="">
+      <summary>{t('chat.settings.structure')}</summary>
+      <dl className="wk-dl">
+        <dt>{t('chat.settings.stArea')}</dt>
+        <dd>{chat.areaName} <code title={chat.areaId}>{chat.areaId.slice(0, 8)}</code></dd>
+        <dt>{t('chat.settings.stKind')}</dt>
+        <dd><code>{chat.kind}</code></dd>
+        <dt>{t('chat.settings.stCreated')}</dt>
+        <dd>{fmtDate(new Date(chat.createdAt), { dateStyle: 'medium', timeStyle: 'short' }, t.lang)}</dd>
+        <dt>{t('chat.settings.stReaders')}</dt>
+        <dd>{t('chat.settings.stReadersValue', { roles, seats: chat.seats.length })}</dd>
+        {chat.kind === 'seat' && <>
+          <dt>{t('chat.settings.stModules')}</dt>
+          <dd>{modules === null ? '…' : modules.length === 0 ? t('chat.settings.stNoModule')
+            : modules.map((m) => <div key={m.moduleId}>{m.pages.join(', ') || '—'} <code title={m.moduleId}>{m.moduleId.slice(0, 8)}</code></div>)}</dd>
+        </>}
+      </dl>
+      <p className="wk-hint">{t('chat.settings.stHint')}</p>
+    </details>
+  );
+}
 
 /* -- Einstellungen ----------------------------------------------------------------- */
 
@@ -56,6 +98,7 @@ export function ChatSettings({ me, chat, names, keys, onChanged }: {
 
   return (
     <section className="wk-chat-settings">
+      <ChatStructure chat={chat} />
       <p className="wk-hint">
         {chat.kind === 'area'
           ? t('chat.settings.aboutArea')

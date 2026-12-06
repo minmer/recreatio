@@ -64,6 +64,8 @@ export function AskSetup({ raw, onSet, ctx, busy }: EditorProps) {
   const [controller, setController] = useState<ControllerInfo | null>(null);
   const [parentController, setParentController] = useState<ControllerInfo | null | undefined>(undefined);
   const [parentFailed, setParentFailed] = useState(false);
+  const [others, setOthers] = useState<readonly ModuleRow[]>([]);
+  const [shareWith, setShareWith] = useState('');
 
   const areaId = row?.areaId ?? null;
 
@@ -71,6 +73,10 @@ export function AskSetup({ raw, onSet, ctx, busy }: EditorProps) {
     if (moduleId === null || me == null) return;
     const [modules, areaList] = await Promise.all([loadModules(), loadAreas()]);
     const found = modules.modules.find((m) => m.moduleId === moduleId) ?? null;
+    /* 2026-12-07 — andere „Schreib uns" mit eigenem Bereich, in dem ich schreibe: dieser Baustein kann sich ihnen anschliessen. */
+    const writable = new Set(areaList.areas.filter((a) => a.myLevel === 'write' || a.myLevel === 'admin').map((a) => a.areaId));
+    setOthers(modules.modules.filter((m) => m.kind === 'seat-ask' && m.moduleId !== moduleId && m.areaId != null
+      && m.areaId !== found?.areaId && writable.has(m.areaId)));
     setAreas(areaList.areas);
     const replyArea = areaList.areas.find((a) => a.areaId === found?.areaId);
     const paths = found?.pages.length ? found.pages : ctx.path === null ? [] : [ctx.path];
@@ -259,6 +265,25 @@ export function AskSetup({ raw, onSet, ctx, busy }: EditorProps) {
               </form>
             </>
           )}
+        </>
+      )}
+
+      {others.length > 0 && (
+        <>
+          <h4 className="pb-h">{t('chat.askSetup.shareHeading')}</h4>
+          <p className="wk-hint">{t('chat.askSetup.shareHint')}</p>
+          <select className="wk-input" value={shareWith} disabled={blocked} onChange={(e) => setShareWith(e.target.value)}>
+            <option value="">{t('chat.askSetup.shareNone')}</option>
+            {others.map((m) => <option key={m.moduleId} value={m.moduleId}>{t('chat.askSetup.shareOption', { area: m.areaName ?? '', page: m.pages[0] ?? '—' })}</option>)}
+          </select>
+          <div className="wk-actions">
+            <button type="button" className="wk-btn wk-btn-quiet" disabled={blocked || shareWith === ''} onClick={async () => {
+              const other = others.find((m) => m.moduleId === shareWith);
+              if (other?.areaId == null || moduleId === null) return;
+              if (!(await askText(t('chat.askSetup.shareAsk', { area: other.areaName ?? '', page: other.pages[0] ?? '—' })))) return;
+              void run(t('common.saving'), async () => { await updateModule(moduleId, { areaId: other.areaId! }); setShareWith(''); });
+            }}>{t('chat.askSetup.shareButton')}</button>
+          </div>
         </>
       )}
 
