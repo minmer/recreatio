@@ -535,6 +535,63 @@
     "tooQuick": "Zu schnell: {name} antwortete {n}-mal als Erste(r) — davon {k}-mal falsch.",
     "streakGuard": "{name} schützte die Serie: {n}-mal lieber keine Antwort als eine falsche (beste Serie ×{k}).",
     "samePlace": "{name} war wie festgewachsen auf Platz {a}: dort nach {n} von {of} Fragen.",
-    "battleBelow": "Der Kampf hinter dem Podest: {names} lagen nach {n} von {of} Fragen direkt beieinander, im Mittel nur {a} Punkte auseinander."
+    "battleBelow": "Der Kampf hinter dem Podest: {names} lagen nach {n} von {of} Fragen direkt beieinander, im Mittel nur {a} Punkte auseinander.",
+    "short": {
+      "tooQuick": "Zu schnell",
+      "streakGuard": "Serie geschützt",
+      "samePlace": "Festgewachsen",
+      "onlyUp": "Nur bergauf",
+      "slowWhenWrong": "Langes Grübeln",
+      "hastyWhenWrong": "In Eile",
+      "comeback": "Aufholjagd",
+      "lastToPodium": "Vom letzten Platz aufs Podest",
+      "lostLead": "Führung verloren",
+      "wireToWire": "Von Anfang bis Ende",
+      "lateLead": "Späte Führung",
+      "metronome": "Metronom",
+      "warmUp": "In Fahrt gekommen",
+      "fadeOut": "Puste aus",
+      "bigJump": "Großer Sprung",
+      "bigDrop": "Tiefer Fall",
+      "bigHaul": "Großer Fang",
+      "quietThenBack": "Wieder da",
+      "onlyRight": "Als Einzige(r)",
+      "eternalSecond": "Ewig Zweite(r)",
+      "patient": "Geduld",
+      "underdogFirst": "Unterschätzt",
+      "hardOnes": "Harte Nüsse",
+      "battleBelow": "Kampf hinter dem Podest",
+      "twins": "Zwillinge",
+      "opposites": "Gegensätze",
+      "sameWrong": "Derselbe Fehler",
+      "sameTempo": "Gleicher Takt",
+      "neckAndNeck": "Kopf an Kopf",
+      "swaps": "Rivalen",
+      "photoFinish": "Fotofinish",
+      "leadChaos": "Niemand hielt die Führung"
+    }
+  },
+  "explain": {
+    "speedMore": "Schneller bringt bis zu +{max} — der Bonus schrumpft über {seconds} s.",
+    "firstMore": "Die erste richtige Antwort bekommt +{points}.",
+    "streakNext": "Nächste richtige Antwort in Folge: +{points}.",
+    "streakLost": "Eine falsche Antwort beendet die Serie — keine Antwort nicht.",
+    "firstWrongClock": "Du hast als Erste(r) geantwortet — falsch. Damit lief die {seconds}-s-Uhr für alle.",
+    "firstWrongPlain": "Erste falsche Antwort",
+    "streakKept": "Keine Antwort hält die Serie — nur eine falsche beendet sie.",
+    "meter": {
+      "grow": "Serie ×{count}",
+      "broken": "Serie von {count} gerissen",
+      "kept": "Serie ×{count} gehalten"
+    }
+  },
+  "call": {
+    "title": "Gleich geht es los — warten auf alle Geräte",
+    "ready": "bereit",
+    "youReady": "Du bist bereit. Es beginnt für alle im selben Moment.",
+    "connecting": "Verbinde…",
+    "screenSays": "Es beginnt, sobald alle verbunden sind — spätestens in 25 Sekunden.",
+    "now": "Jetzt starten",
+    "panel": "Warten auf Geräte: {ready} / {of} bereit · es fehlen: {missing}"
   }
 }

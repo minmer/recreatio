@@ -260,7 +260,7 @@ export function timedRules(rules: LiveRules, factor: number | undefined): LiveRu
 }
 
 /** Was eine Serie bringt: ab der zweiten richtigen Antwort, voll nach `limit` weiteren. */
-function streakValue(base: number, count: number, limit: number, mode: Growth): number {
+export function streakValue(base: number, count: number, limit: number, mode: Growth): number {
   const max = Math.max(0, Math.round(base));
   const extra = Math.max(0, Math.round(count) - 1);
   if (max === 0 || extra === 0) return 0;

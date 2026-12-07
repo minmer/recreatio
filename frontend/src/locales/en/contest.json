@@ -535,6 +535,63 @@
     "tooQuick": "Too quick: {name} answered first {n} times — and {k} of those were wrong.",
     "streakGuard": "{name} guarded the streak: {n} times no answer rather than a wrong one (best streak ×{k}).",
     "samePlace": "{name} seemed rooted to place {a}: there after {n} of {of} questions.",
-    "battleBelow": "The battle below the podium: {names} were side by side after {n} of {of} questions, on average only {a} points apart."
+    "battleBelow": "The battle below the podium: {names} were side by side after {n} of {of} questions, on average only {a} points apart.",
+    "short": {
+      "tooQuick": "Too quick",
+      "streakGuard": "Streak guard",
+      "samePlace": "Rooted",
+      "onlyUp": "Only up",
+      "slowWhenWrong": "Long thinking",
+      "hastyWhenWrong": "In a hurry",
+      "comeback": "Comeback",
+      "lastToPodium": "From last to podium",
+      "lostLead": "Lead lost",
+      "wireToWire": "Start to finish",
+      "lateLead": "Late lead",
+      "metronome": "Metronome",
+      "warmUp": "Warming up",
+      "fadeOut": "Out of steam",
+      "bigJump": "Big jump",
+      "bigDrop": "Big drop",
+      "bigHaul": "Big haul",
+      "quietThenBack": "Back again",
+      "onlyRight": "The only one",
+      "eternalSecond": "Eternal second",
+      "patient": "Patience",
+      "underdogFirst": "Underdog",
+      "hardOnes": "Hard nuts",
+      "battleBelow": "Battle below the podium",
+      "twins": "Twins",
+      "opposites": "Opposites",
+      "sameWrong": "Same mistake",
+      "sameTempo": "Same pace",
+      "neckAndNeck": "Neck and neck",
+      "swaps": "Rivals",
+      "photoFinish": "Photo finish",
+      "leadChaos": "Nobody held the lead"
+    }
+  },
+  "explain": {
+    "speedMore": "Faster brings up to +{max} — the bonus shrinks over {seconds} s.",
+    "firstMore": "The first right answer gets +{points}.",
+    "streakNext": "Next right answer in a row: +{points}.",
+    "streakLost": "A wrong answer ends the streak — no answer does not.",
+    "firstWrongClock": "You answered first — and wrong. That started the {seconds} s clock for everyone.",
+    "firstWrongPlain": "First wrong answer",
+    "streakKept": "No answer keeps the streak alive — only a wrong answer breaks it.",
+    "meter": {
+      "grow": "Streak ×{count}",
+      "broken": "Streak of {count} broken",
+      "kept": "Streak ×{count} kept"
+    }
+  },
+  "call": {
+    "title": "Starting — waiting for every device",
+    "ready": "ready",
+    "youReady": "You are ready. It starts for everyone at the same moment.",
+    "connecting": "Connecting…",
+    "screenSays": "It starts as soon as everyone is connected — or in 25 seconds at the latest.",
+    "now": "Start now",
+    "panel": "Waiting for devices: {ready} / {of} ready · missing: {missing}"
   }
 }

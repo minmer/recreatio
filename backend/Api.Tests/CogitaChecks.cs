@@ -38,7 +38,7 @@ internal static class CogitaChecks
         check(Cogita.EntrantId(secret) is { Length: 25 } id && id.StartsWith('e') && Cogita.EntrantId(secret) == id, "contest: an entrant id is stable and short");
         check(Cogita.EntrantId(secret) != Cogita.EntrantId(new string('b', 40)), "contest: two secrets give two ids");
         check(Cogita.EntrantId("kurz") is null && Cogita.EntrantId(new string('a', 39) + "!") is null && Cogita.EntrantId(null) is null, "contest: a short or odd secret gives no id");
-        check(Cogita.IsContestParticipantKind("join") && Cogita.IsContestParticipantKind("answer") && !Cogita.IsContestParticipantKind("progress") && !Cogita.IsContestParticipantKind("reveal"), "contest: participants join and answer, nothing else");
+        check(Cogita.IsContestParticipantKind("join") && Cogita.IsContestParticipantKind("answer") && Cogita.IsContestParticipantKind("ready") && !Cogita.IsContestParticipantKind("progress") && !Cogita.IsContestParticipantKind("reveal"), "contest: participants join, confirm the start call and answer, nothing else");
         check(Cogita.ParticipantNamed("{\"participant\":\"e1\",\"index\":3}") == "e1" && Cogita.ParticipantNamed("[1]") is null && Cogita.ParticipantNamed("{\"participant\":3}") is null, "contest: the participant is read from the open half");
         check(!Cogita.IsParticipantKind("unit-stage")&& !Cogita.IsParticipantKind("unit-look") && !Cogita.IsParticipantKind("unit-wall"), "unit session: stages, look-at-screen and the wall come only from the teacher");
 

@@ -563,6 +563,63 @@
     "tooQuick": "Za szybko: {name} — pierwsza odpowiedź {n} razy, z tego {k} razy zła.",
     "streakGuard": "{name} chroni serię: {n} razy raczej brak odpowiedzi niż zła (najlepsza seria ×{k}).",
     "samePlace": "{name} jak przyrośnięte do miejsca {a}: tam po {n} z {of} pytań.",
-    "battleBelow": "Walka tuż za podium: {names} — tuż obok siebie po {n} z {of} pytań, średnio tylko {a} pkt różnicy."
+    "battleBelow": "Walka tuż za podium: {names} — tuż obok siebie po {n} z {of} pytań, średnio tylko {a} pkt różnicy.",
+    "short": {
+      "tooQuick": "Za szybko",
+      "streakGuard": "Ochrona serii",
+      "samePlace": "Przyrośnięte",
+      "onlyUp": "Tylko w górę",
+      "slowWhenWrong": "Długie myślenie",
+      "hastyWhenWrong": "W pośpiechu",
+      "comeback": "Pogoń",
+      "lastToPodium": "Z końca na podium",
+      "lostLead": "Utracone prowadzenie",
+      "wireToWire": "Od startu do mety",
+      "lateLead": "Późne prowadzenie",
+      "metronome": "Metronom",
+      "warmUp": "Rozkręcanie",
+      "fadeOut": "Brak sił",
+      "bigJump": "Wielki skok",
+      "bigDrop": "Wielki spadek",
+      "bigHaul": "Wielki łup",
+      "quietThenBack": "Powrót",
+      "onlyRight": "Jedyna dobra",
+      "eternalSecond": "Wiecznie drugie",
+      "patient": "Cierpliwość",
+      "underdogFirst": "Czarny koń",
+      "hardOnes": "Twarde orzechy",
+      "battleBelow": "Walka za podium",
+      "twins": "Bliźniaki",
+      "opposites": "Przeciwieństwa",
+      "sameWrong": "Ten sam błąd",
+      "sameTempo": "To samo tempo",
+      "neckAndNeck": "Łeb w łeb",
+      "swaps": "Rywale",
+      "photoFinish": "Fotofinisz",
+      "leadChaos": "Nikt nie utrzymał prowadzenia"
+    }
+  },
+  "explain": {
+    "speedMore": "Szybciej to do +{max} — bonus maleje przez {seconds} s.",
+    "firstMore": "Pierwsza dobra odpowiedź dostaje +{points}.",
+    "streakNext": "Następna dobra odpowiedź z rzędu: +{points}.",
+    "streakLost": "Zła odpowiedź kończy serię — brak odpowiedzi nie.",
+    "firstWrongClock": "Twoja odpowiedź była pierwsza — i zła. To uruchomiło zegar {seconds} s dla wszystkich.",
+    "firstWrongPlain": "Pierwsza zła odpowiedź",
+    "streakKept": "Brak odpowiedzi nie przerywa serii — przerywa ją tylko zła odpowiedź.",
+    "meter": {
+      "grow": "Seria ×{count}",
+      "broken": "Seria {count} przerwana",
+      "kept": "Seria ×{count} utrzymana"
+    }
+  },
+  "call": {
+    "title": "Zaraz start — czekamy na wszystkie urządzenia",
+    "ready": "gotowych",
+    "youReady": "Gotowe. Start dla wszystkich w tej samej chwili.",
+    "connecting": "Łączenie…",
+    "screenSays": "Start, gdy wszyscy są połączeni — najpóźniej za 25 sekund.",
+    "now": "Start teraz",
+    "panel": "Czekamy na urządzenia: {ready} / {of} gotowych · brakuje: {missing}"
   }
 }

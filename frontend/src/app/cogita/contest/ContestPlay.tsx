@@ -27,13 +27,14 @@ import type { Card } from '../cardBasics';
 import { checkCard } from '../cards';
 import { joinByCode, keepTicket, loadSession, ticketFromAddress, ticketOf, type Credentials, type SessionRow, type Ticket } from '../live';
 import { ChoiceButtons, isChoice, PromptText, QuestionView, RightAnswer, secondsLeft, shownGiven } from './ContestBits';
-import { Awards, BadgeChip, CountUp, LiveBoard, Move, PointsParts, Podium, Streak, TimerRing } from './ContestBoard';
-import { awards, BADGES, standings, type Standing } from './contestStandings';
+import { BadgeChip, CountUp, LiveBoard, Move, PointsParts, Podium, StartCall, Streak, StreakMeter, TimerRing } from './ContestBoard';
+import { BADGES, standings, type Standing } from './contestStandings';
 import { entrantIdOf, entrantPair, entrantSecret, joinedAs, metaOf, openGrant, postEntrant, rememberJoined, useContestStream } from './contestApi';
 import { serverNow, useServerClock, useTick } from './clock';
-import { Curiosities } from './CurioList';
+import { Honours } from './CurioList';
 import { StatsPortal } from './ContestPortal';
-import { clockOf, pausedBetween, personOf, phaseOf, raceEnd, type Reveal, type Tally } from './contestModel';
+import { streakValue, type LiveRules } from '../rules';
+import { clockOf, pausedBetween, personOf, phaseOf, raceEnd, rulesFor, startCall, type Reveal, type Tally } from './contestModel';
 import './contest.css';
 
 /** Was dieses Gerät zu einer Frage schickte — mit seiner Zeit, damit ein zweiter Versuch dieselbe Zeit meldet. */
@@ -83,6 +84,14 @@ export interface ContestAuto {
   readonly author?: string;
 }
 
+/** Alle Bild-Adressen in Karten (jede Zeichenkette, die wie ein Bild aussieht). */
+function imageUrls(value: unknown, out = new Set<string>()): Set<string> {
+  if (typeof value === 'string') { if (/^(https?:\/\/|\/)[^\s"]+\.(png|jpe?g|gif|webp|svg|avif)(\?[^\s"]*)?$/i.test(value)) out.add(value); }
+  else if (Array.isArray(value)) for (const v of value) imageUrls(v, out);
+  else if (value !== null && typeof value === 'object') for (const v of Object.values(value)) imageUrls(v, out);
+  return out;
+}
+
 export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoined, onState }: {
   sessionId: string; cred: Credentials; initialKeys: ReadonlyMap<number, Uint8Array>; auto?: ContestAuto;
   onJoined?: () => void; onState?: (state: SessionRow['state']) => void;
@@ -115,6 +124,26 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
   const [tab, setTab] = useState<'play' | 'rank' | 'stats'>('play');
   /* Die Person dieses Geräts — nach einer Zusammenführung die, für die es weiterspielt. */
   const person = me === null ? null : personOf(s, me);
+
+  /* 2026-12-07 — DER AUFRUF VOR DEM START: dieses Gerät hat die Zawody offen — es bestätigt (einmal je Aufruf, bei Fehlschlag wieder). */
+  const confirmed = useRef<number | null>(null);
+  const call = startCall(s);
+  useEffect(() => {
+    if (!call.waiting || me === null || meta === null || joined === null || s.call === null || person === null || s.ready.has(person)) return;
+    /* Live: erst bereit, wenn der Vorrat da ist (alle Karten — dann geht live nur noch der Moment). */
+    if (s.config?.mode !== 'race' && s.deck.size === 0) return;
+    if (confirmed.current === s.call.at) return;
+    confirmed.current = s.call.at;
+    void postEntrant(sessionId, cred, meta.hostPublic, 'ready', { participant: me }, {}).catch(() => { confirmed.current = null; });
+  }, [call.waiting, s.call?.at, s.ready.size, s.deck.size, me, meta, joined, person]);
+
+  /* 2026-12-07 — die Bilder des Vorrats schon jetzt laden (im Zwischenraum, nicht im Moment der Frage). */
+  const warmed = useRef(0);
+  useEffect(() => {
+    if (s.deck.size === warmed.current) return;
+    warmed.current = s.deck.size;
+    for (const url of imageUrls([...s.deck.values()])) { const img = new Image(); img.decoding = 'async'; img.src = url; }
+  }, [s.deck.size]); // eslint-disable-line react-hooks/exhaustive-deps // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Die Freigabe des Schlüssels (wer mit dem Code kam). */
   useEffect(() => {
@@ -290,8 +319,7 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
         <h2 className="ct-title">{t('contest.play.over')}</h2>
         {mine !== null && <p className="ct-bigplace">{t('contest.play.yourPlace', { place: mine.place })} <span className="ct-muted">/ {rows.length}</span></p>}
         <Podium rows={rows} me={person} />
-        <Awards list={awards(rows)} me={person} />
-        <Curiosities state={s} cardOf={cardOf} me={person} />
+        <Honours rows={rows} state={s} cardOf={cardOf} me={person} />
         {mine !== null && mine.badges.length > 0 && <div className="ct-badges">{mine.badges.map((b) => <BadgeChip key={b} id={b} />)}</div>}
         <button type="button" className="ct-send" onClick={() => setTab('stats')} data-contest-open-stats=""><Icon name="flow" /> {t('contest.play.seeStats')}</button>
       </div>, 'final');
@@ -300,7 +328,9 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
     return frame(
       <div className="ct-wait-block">
         <h2 className="ct-title">{title}</h2>
-        <p className="ct-pulse">{t('contest.play.waitStart')}</p>
+        {call.waiting
+          ? <StartCall ready={call.ready} of={call.of} meReady={person !== null && s.ready.has(person)} />
+          : <p className="ct-pulse">{t('contest.play.waitStart')}</p>}
         <p className="ct-muted">{t('contest.play.toCollect')}</p>
         <div className="ct-badges">{BADGES.map((b) => <BadgeChip key={b} id={b} locked />)}</div>
       </div>, 'lobby');
@@ -336,7 +366,7 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
           <div className="ct-prompt is-device"><PromptText card={reveal.card} /></div>
           <DeviceReveal card={reveal.card} given={mySent?.given} tally={reveal.tally} />
         </section>
-        <RoundResult mine={mine} reveal={reveal} answered={mySent !== undefined} count={rows.length} />
+        <RoundResult mine={mine} reveal={reveal} answered={mySent !== undefined} count={rows.length} rules={s.config?.rules === undefined ? undefined : rulesFor(s.config.rules, reveal.card)} />
         <LiveBoard rows={rows} me={person} variant="compact" limit={5} round={q.index} />
       </>, 'reveal');
   }
@@ -426,12 +456,18 @@ function DeviceCountdown({ seconds, label }: { seconds: number; label: string })
 }
 
 /** NACH DEM AUFDECKEN, DARUNTER: richtig oder nicht, die Punkte (laufen hoch, in Teilen), zuerst?, Serie, Platz, neue Abzeichen. */
-export function RoundResult({ mine, reveal, answered, count }: { mine: Standing | null; reveal: Reveal; answered: boolean; count: number }) {
+export function RoundResult({ mine, reveal, answered, count, rules }: { mine: Standing | null; reveal: Reveal; answered: boolean; count: number; rules?: LiveRules }) {
   const t = useT();
   const state = mine?.now ?? (answered ? 'late' : 'none');
   const shownState = state === 'waiting' || state === 'answered' ? 'none' : state;
   const points = mine?.last ?? null;
   const right = reveal.results.filter((r) => r.correct).length;
+  /* 2026-12-07 — die Serie: wächst (richtig), zerbricht (falsch nach ≥ 2), hält (keine oder späte Antwort, ≥ 2). */
+  const sc = rules?.scoring;
+  const meter: { mode: 'grow' | 'broken' | 'kept'; count: number; next: number | null } | null = mine === null ? null
+    : shownState === 'right' && mine.streak >= 2 ? { mode: 'grow', count: mine.streak, next: sc === undefined || sc.streakBaseBonus <= 0 ? null : streakValue(sc.streakBaseBonus, mine.streak + 1, sc.streakLimit, sc.streakGrowth) }
+    : shownState === 'wrong' && mine.lost >= 2 ? { mode: 'broken', count: mine.lost, next: null }
+    : (shownState === 'none' || shownState === 'late') && mine.streak >= 2 ? { mode: 'kept', count: mine.streak, next: null } : null;
   return (
     <section className={`ct-result ct-panel is-${shownState}`} data-contest-result={shownState}>
       <div className="ct-result-head">
@@ -439,12 +475,11 @@ export function RoundResult({ mine, reveal, answered, count }: { mine: Standing 
         <h2 className="ct-result-title">{t(`contest.round.${shownState}`)}</h2>
         {points !== null && points.total !== 0 && <p className={`ct-result-points${points.total < 0 ? ' is-down' : ''}`}>{points.total > 0 ? '+' : ''}<CountUp value={points.total} from={0} /></p>}
       </div>
-      {points !== null && <PointsParts points={points} />}
+      {points !== null && <PointsParts points={points} rules={rules} />}
+      {meter !== null && <StreakMeter mode={meter.mode} count={meter.count} limit={rules?.scoring.streakLimit ?? 5} next={meter.next} />}
       {mine !== null && (
         <ul className="ct-result-lines">
           {mine.firstNow && <li className="is-first"><Icon name="bolt" /> {t('contest.round.first')}</li>}
-          {mine.streak >= 2 && <li className="is-streak"><Streak count={mine.streak} /> {t('contest.round.streak', { count: mine.streak })}</li>}
-          {mine.lost >= 2 && <li className="is-lost">{t('contest.round.lost', { count: mine.lost })}</li>}
           <li className="is-place">{t('contest.round.place', { place: mine.place, count })} <Move place={mine.place} prev={mine.prevPlace} /></li>
           <li className="ct-muted">{t('contest.round.others', { right, count: reveal.results.length })}</li>
         </ul>

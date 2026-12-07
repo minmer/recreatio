@@ -28,8 +28,8 @@ public static partial class Cogita
     private const int MaxPostsPerEntrant = 260;
     public const string EntrantHeader = "X-Cogita-Entrant";
 
-    /// <summary>Was ein Teilnehmer eines Wettbewerbs schicken darf.</summary>
-    private static readonly HashSet<string> ContestParticipantKinds = new(StringComparer.Ordinal) { "join", "answer", "leave" };
+    /// <summary>Was ein Teilnehmer eines Wettbewerbs schicken darf (2026-12-07: „ready" — die Bestätigung des Aufrufs vor dem Start).</summary>
+    private static readonly HashSet<string> ContestParticipantKinds = new(StringComparer.Ordinal) { "join", "answer", "leave", "ready" };
 
     private static void MapContest(WebApplication app)
     {

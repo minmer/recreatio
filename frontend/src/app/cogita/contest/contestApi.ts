@@ -195,7 +195,7 @@ export async function postHost(sessionId: string, key: Uint8Array, epoch: number
  * die eigene Person (ein Konto der Klasse); der Dienst nimmt sie nur an, wenn das Konto sie hält — so weiss der Gastgeber, wer aus
  * der Klasse es ist (ein Platz ist ohnehin als er selbst benannt).
  */
-export async function postEntrant(sessionId: string, cred: Credentials, hostPublic: string, kind: 'join' | 'answer', plain: Record<string, unknown>, body: unknown, author?: string): Promise<void> {
+export async function postEntrant(sessionId: string, cred: Credentials, hostPublic: string, kind: 'join' | 'answer' | 'ready', plain: Record<string, unknown>, body: unknown, author?: string): Promise<void> {
   const eventId = newId();
   await postEvents(sessionId, [{ eventId, kind, epoch: 0, plain: JSON.stringify(plain), sealed: await sealToHost(hostPublic, eventId, body), ...(author === undefined ? {} : { authorPersonId: author }) }], cred);
 }

@@ -203,7 +203,17 @@ try {
   check('commands: start, next (reveal first, then on), reveal once, end', () => {
     seq = 0;
     const lobby = M.readContest([ev('config', 0, null, config(r0)), join_('ea', 1)]);
-    assert.deepEqual(M.commandDecision(lobby, 'start'), { kind: 'ask', index: 0 });
+    assert.deepEqual(M.commandDecision(lobby, 'start'), { kind: 'call' });
+    /* 2026-12-07 — the call: waits for every device (or CALL_WAIT), a second start begins at once */
+    const called = M.readContest([ev('config', 0, null, config(r0)), join_('ea', 1), join_('eb', 2), ev('call', 3, { until: 3 + M.CALL_WAIT })]);
+    assert.deepEqual(M.startCall(called), { waiting: true, ready: 0, of: 2, missing: ['ea', 'eb'] });
+    assert.deepEqual(M.commandDecision(called, 'start'), { kind: 'ask', index: 0 });
+    assert.equal(M.callDecision(called, 10).kind, 'none');
+    assert.deepEqual(M.callDecision(called, 3 + M.CALL_WAIT), { kind: 'ask', index: 0 });
+    const one = M.readContest([ev('config', 0, null, config(r0)), join_('ea', 1), join_('eb', 2), ev('call', 3, { until: 3 + M.CALL_WAIT }), ev('ready', 4, { participant: 'ea' })]);
+    assert.equal(M.callDecision(one, 10).kind, 'none');
+    const all = M.readContest([ev('config', 0, null, config(r0)), join_('ea', 1), join_('eb', 2), ev('call', 3, { until: 3 + M.CALL_WAIT }), ev('ready', 4, { participant: 'ea' }), ev('ready', 5, { participant: 'eb' })]);
+    assert.deepEqual(M.callDecision(all, 10), { kind: 'ask', index: 0 });
     const s = M.readContest(base);
     assert.equal(M.commandDecision(s, 'start').kind, 'none');
     assert.deepEqual(M.commandDecision(s, 'next'), { kind: 'reveal', index: 0, then: 'stay', why: 'host' });
@@ -236,7 +246,7 @@ try {
     const { marks, scores } = M.scoreRace(s, deck, right, s.race.endsAt);
     assert.equal(marks.length, 4);
     assert.deepEqual(scores.map((x) => [x.name, x.total, x.correct]), [['Bob', 200, 2], ['Ala', 100, 1]]);
-    assert.deepEqual(M.commandDecision(M.readContest(list.slice(0, 3)), 'start'), { kind: 'ask', index: 0 });
+    assert.deepEqual(M.commandDecision(M.readContest(list.slice(0, 3)), 'start'), { kind: 'call' });
     assert.equal(M.autoDecision(s, 70_000, 800).kind, 'none');
   });
   check('config: unreadable or keyless configs are refused; limits are clamped', () => {
@@ -612,6 +622,14 @@ try {
     assert.equal(of('streak'), 'a,c');
     assert.equal(of('firsts'), 'a,b');
     assert.equal(of('accurate'), 'a,b');
+  });
+  check('deck: cards arrive with the call; question and reveal then carry only the moment', () => {
+    seq = 0;
+    const s = M.readContest([ev('config', 0, null, config(r0)), join_('ea', 1), ev('deck', 2, null, { from: 0, cards: [card('k0'), card('k1')] }), ev('call', 3, { until: 30_000 }),
+      ev('question', 4, null, { index: 1, key: 'k1', total: 2, startsAt: 5000, deadline: null }), ev('reveal', 9000, null, { index: 1, upto: 5, at: 9000, then: 'stay', results: [], scores: [] })]);
+    assert.equal(s.deck.size, 2);
+    assert.equal(s.current.card.key, 'k1');
+    assert.equal(s.reveals.get(1).card.key, 'k1');
   });
 } finally {
   await rm(workspace, { recursive: true, force: true });

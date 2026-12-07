@@ -18,7 +18,7 @@ import { setSessionState, stripCard } from '../live';
 import { grantKey, postHost } from './contestApi';
 import { serverNow } from './clock';
 import {
-  activeEntrants, autoDecision, commandDecision, leadTime, liveDevices, memberAliases, raceEnd, rank, revealGrace, roundDeadlineOf, rttsOf, scoreLive, scoreRace, tallyOf,
+  activeEntrants, autoDecision, CALL_WAIT, callDecision, commandDecision, leadTime, liveDevices, memberAliases, raceEnd, rank, revealGrace, roundDeadlineOf, rttsOf, scoreLive, scoreRace, tallyOf,
   type ContestState, type Decision
 } from './contestModel';
 
@@ -104,9 +104,28 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
         const startsAt = now + leadTime(rttsOf(state));
         /* 2026-12-07 — die Rundenuhr mit dem Zeitfaktor der Frage (`"time"`). */
         const deadline = roundDeadlineOf(config.rules, card, startsAt);
-        await send([{ kind: 'question', body: { index: d.index, key: card.key, total: deck.length, card: stripCard(card), startsAt, deadline } }]);
+        const ready = state.deck.get(d.index)?.key === card.key;
+        await send([{ kind: 'question', body: { index: d.index, key: card.key, total: deck.length, ...(ready ? {} : { card: stripCard(card) }), startsAt, deadline } }]);
       }
       if (sessionState === 'lobby') await setSessionState(sessionId, 'running').catch(() => undefined);
+      return;
+    }
+    /* 2026-12-07 — der Aufruf vor dem Start: jedes Gerät bestätigt, dann beginnt es (`callDecision`). */
+    if (d.kind === 'call') {
+      /* 2026-12-07 — mit dem Aufruf DER VORRAT (live): alle Karten ganz, in Teilen; die Geräte bestätigen erst, wenn sie ihn haben.
+         Danach tragen Frage und Aufdecken keine Karte mehr — nur noch den Moment. */
+      const parts: { from: number; cards: Card[] }[] = [];
+      if (config.mode === 'live') {
+        let size = 0;
+        deck.forEach((card, i) => {
+          const bytes = bytesOf(card);
+          if (bytes > RACE_PART_BYTES) throw new Error(`card too large: ${card.key}`); // i18n-ignore
+          if (parts.length === 0 || size + bytes > RACE_PART_BYTES) { parts.push({ from: i, cards: [] }); size = 0; }
+          parts[parts.length - 1]!.cards.push(card);
+          size += bytes;
+        });
+      }
+      await send([...parts.map((p) => ({ kind: 'deck', body: p })), { kind: 'call', plain: { until: serverNow() + CALL_WAIT, deck: parts.length > 0 } }]);
       return;
     }
     if (d.kind === 'timer') { await send([{ kind: 'timer', body: { index: d.index, deadline: d.deadline } }]); return; }
@@ -118,7 +137,7 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
       const { results, scores } = scoreLive(state, q, card, check);
       const counted = new Set(activeEntrants(state).map((e) => e.id));
       const tally = tallyOf([...(state.answers.get(q.index)?.values() ?? [])].filter((a) => counted.has(a.participant)));
-      await send([{ kind: 'reveal', body: { index: q.index, card, upto: state.lastSeq, at: now, then: d.then, results, scores, tally } }]);
+      await send([{ kind: 'reveal', body: { index: q.index, ...(state.deck.get(q.index)?.key === card.key ? {} : { card }), upto: state.lastSeq, at: now, then: d.then, results, scores, tally } }]);
       return;
     }
     if (d.kind === 'final') {
@@ -165,7 +184,7 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
     });
   };
 
-  const decisionKey = (d: Decision): string => (d.kind === 'none' ? '' : d.kind === 'final' ? 'final' : `${d.kind}:${d.index}`);
+  const decisionKey = (d: Decision): string => (d.kind === 'none' ? '' : d.kind === 'final' ? 'final' : d.kind === 'call' ? 'call' : `${d.kind}:${d.index}`);
 
   useEffect(() => {
     if (!deciding || !ready || key === undefined || state.config === null || deck.length === 0 || busy.current) return;
@@ -205,7 +224,9 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
 
     if (state.final) return;
 
-    /* 3. Was die Regeln verlangen. */
+    /* 3. Was die Regeln verlangen — zuerst: alle haben den Aufruf bestätigt (oder die Wartezeit ist um). */
+    const started = callDecision(state, now);
+    if (started.kind !== 'none') { void once(decisionKey(started), () => execute(started)); return; }
     if (state.config.mode === 'live') {
       const d = autoDecision(state, now, revealGrace(rttsOf(state)));
       if (d.kind === 'reveal' && unopened(d.index, now)) return;

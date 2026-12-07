@@ -382,12 +382,22 @@
 .ct-badge.is-first svg { color: var(--ct-gold); }
 .ct-badge.is-locked { opacity: 0.42; filter: grayscale(1); border-style: dashed; }
 .ct-badge.is-fresh { border-color: var(--ct-accent); animation: ct-pop 0.6s 0.8s cubic-bezier(.3,1.6,.5,1) both; box-shadow: 0 0 0 3px color-mix(in oklab, var(--ct-accent) 25%, transparent); }
-.ct-parts { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--wk-space-2); justify-content: center; }
-.ct-parts li { display: inline-flex; gap: 0.4rem; align-items: baseline; padding: 0.2rem 0.65rem; border-radius: var(--wk-radius-pill); background: var(--ct-surface-2); font-size: var(--wk-text-sm); animation: ct-pop 0.45s cubic-bezier(.3,1.6,.5,1) both; }
-.ct-parts li:nth-child(1) { animation-delay: 0.3s; } .ct-parts li:nth-child(2) { animation-delay: 0.45s; } .ct-parts li:nth-child(3) { animation-delay: 0.6s; }
-.ct-parts li:nth-child(4) { animation-delay: 0.75s; } .ct-parts li:nth-child(5) { animation-delay: 0.9s; } .ct-parts li:nth-child(6) { animation-delay: 1.05s; }
-.ct-parts li.is-up strong { color: var(--ct-good); }
-.ct-parts li.is-down strong { color: var(--ct-bad); }
+/* 2026-12-07 — die Punkte in Teilen: Zeile für Zeile, Balken füllt sich (Anteil am Höchstwert), Perlen der Serie, Tipp darunter. */
+.ct-parts { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--wk-space-2); width: min(100%, 28rem); margin-inline: auto; }
+.ct-part { display: grid; grid-template-columns: minmax(6rem, auto) 1fr auto; align-items: center; column-gap: var(--wk-space-2); row-gap: 0.15rem; padding: 0.35rem 0.7rem; border-radius: var(--wk-radius); background: var(--ct-surface-2); animation: ct-fade 0.4s both; animation-delay: calc(0.3s + var(--i, 0) * 0.35s); }
+.ct-part-name { font-weight: 600; }
+.ct-part-bar { height: 0.5rem; border-radius: var(--wk-radius-pill); background: var(--ct-line); overflow: hidden; }
+.ct-part-bar > span { display: block; height: 100%; width: calc(var(--share, 0) * 100%); background: var(--ct-good); border-radius: inherit; transform-origin: left; animation: ct-fill 0.7s cubic-bezier(.2,.8,.3,1) both; animation-delay: calc(0.4s + var(--i, 0) * 0.35s); }
+.ct-part.is-down .ct-part-bar > span { background: var(--ct-bad); }
+.ct-part.is-zero { opacity: 0.85; }
+.ct-part-value { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ct-part.is-up .ct-part-value { color: var(--ct-good); }
+.ct-part.is-down .ct-part-value { color: var(--ct-bad); }
+.ct-part-pips { grid-column: 1 / -1; display: flex; gap: 0.3rem; }
+.ct-part-pips > span { width: 0.8rem; height: 0.8rem; border-radius: 50%; border: 2px solid var(--ct-hot); opacity: 0.5; }
+.ct-part-pips > span.is-on { background: var(--ct-hot); opacity: 1; animation: ct-pop 0.35s cubic-bezier(.3,1.6,.5,1) both; animation-delay: calc(0.6s + var(--i, 0) * 0.35s + var(--k, 0) * 0.12s); }
+.ct-part-tip { grid-column: 1 / -1; font-size: var(--wk-text-xs); color: var(--ct-muted); }
+@keyframes ct-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
 /* -- Das Gerät -------------------------------------------------------------------------------------------------------------- */
 .ct-device { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; box-sizing: border-box; }
@@ -708,12 +718,52 @@
 :root[data-motion='reduced'] .ct-theme .ct-wait, :root[data-motion='reduced'] .ct-theme .ct-pulse, :root[data-motion='reduced'] .ct-theme .ct-flame, :root[data-motion='reduced'] .ct-ring strong { animation: none !important; }
 :root[data-motion='off'] .ct-theme *, :root[data-motion='off'] .ct-theme { animation: none !important; transition: none !important; }
 
-/* 2026-12-07 — Kuriositäten neben dem Podest. */
-.ct-curios { width: min(100%, 64rem); padding: var(--wk-space-3) var(--wk-space-4); }
-.ct-curios ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: var(--wk-space-2) var(--wk-space-4); }
-.ct-curios li { padding-left: 1.4em; position: relative; line-height: 1.4; }
-.ct-curios li::before { content: '✦'; position: absolute; left: 0; opacity: 0.7; }
-.ct-curios li.is-me { font-weight: 600; }
+
+/* 2026-12-07 — der Aufruf vor dem Start. */
+.ct-call { display: grid; gap: var(--wk-space-2); justify-items: center; width: min(100%, 24rem); margin-inline: auto; }
+.ct-call-bar { width: 100%; height: 0.6rem; border-radius: var(--wk-radius-pill); background: var(--ct-line); overflow: hidden; }
+.ct-call-bar > span { display: block; height: 100%; width: calc(var(--share, 0) * 100%); background: var(--ct-accent); transition: width 0.4s ease; }
+.ct-name-chip.is-ready { outline: 2px solid var(--ct-good); }
+/* 2026-12-07 — die Ehrungen: Auszeichnungen und Kuriositäten als eine Liste, die rollt. */
+.ct-honours { display: grid; gap: var(--wk-space-3); width: min(100%, 64rem); max-height: min(60vh, 40rem); overflow-y: auto; overscroll-behavior: contain; padding-right: 0.25rem; }
+.ct-final.is-device .ct-honours { max-height: none; }
+.ct-curios-head { margin: var(--wk-space-2) 0 0; font-size: var(--wk-text-sm); color: var(--ct-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.ct-awards.is-curios .ct-award { animation-delay: 2.6s; }
+.ct-awards.is-curios .ct-award-name { white-space: normal; }
+.ct-awards.is-curios .ct-award-value { font-size: var(--wk-text-sm); }
 .cg-ct-grid path { stroke: var(--wk-line); stroke-width: 1; }
-.ct-curios-group + .ct-curios-group { margin-top: var(--wk-space-3); }
-.ct-curios-group h3 { margin: 0 0 var(--wk-space-2); font-size: var(--wk-text-sm); opacity: 0.8; }
+/* 2026-12-07 — die Serie in Bewegung, und die Uhr, die eine erste falsche Antwort für alle startete. */
+.ct-parts-wrap { display: grid; gap: var(--wk-space-2); justify-items: center; width: 100%; }
+.ct-meter { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--wk-space-2); width: min(100%, 28rem); margin-inline: auto; padding: 0.4rem 0.8rem; border-radius: var(--wk-radius); background: var(--ct-surface-2); animation: ct-fade 0.4s both 1.2s; }
+.ct-meter-flame { color: var(--ct-hot); display: inline-flex; }
+.ct-meter-flame svg { width: 1.6em; height: 1.6em; fill: currentColor; }
+.ct-meter-pips { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.ct-meter-pips > span { width: 0.9rem; height: 0.9rem; border-radius: 50%; background: var(--ct-hot); animation: ct-pop 0.35s cubic-bezier(.3,1.6,.5,1) both; animation-delay: calc(1.3s + var(--k, 0) * 0.1s); }
+.ct-meter-pips > span.is-new { animation: ct-pip-new 0.7s cubic-bezier(.3,1.6,.5,1) both; animation-delay: calc(1.4s + var(--k, 0) * 0.1s); }
+.ct-meter-count { font-variant-numeric: tabular-nums; font-size: var(--wk-text-lg); color: var(--ct-hot); }
+.ct-meter .ct-part-tip { grid-column: 1 / -1; }
+.ct-meter.is-blaze { box-shadow: 0 0 0 2px var(--ct-hot), 0 0 24px var(--ct-hot); animation: ct-fade 0.4s both 1.2s, ct-blaze 1.2s ease-in-out 1.8s 3; }
+.ct-meter.is-blaze .ct-meter-flame { animation: ct-flicker 0.5s ease-in-out infinite; }
+.ct-meter.is-blaze .ct-meter-flame svg { width: 2.4em; height: 2.4em; }
+.ct-meter.is-blaze .ct-meter-count { animation: ct-shake 0.4s ease-in-out 2s 3; }
+.ct-meter.is-broken .ct-meter-flame { color: var(--ct-muted); animation: ct-douse 0.8s both 1.6s; }
+.ct-meter.is-broken .ct-meter-pips > span { animation: ct-pop 0.3s both, ct-shatter 0.8s ease-in both; animation-delay: calc(1.3s + var(--k, 0) * 0.08s), calc(1.9s + var(--k, 0) * 0.08s); }
+.ct-meter.is-broken .ct-meter-count { color: var(--ct-muted); text-decoration: line-through; text-decoration-color: var(--ct-bad); text-decoration-thickness: 3px; }
+.ct-meter.is-kept .ct-meter-pips > span { animation: ct-pop 0.3s both, ct-hold 1.2s ease-in-out 2; animation-delay: calc(1.3s + var(--k, 0) * 0.08s), 1.9s; }
+.ct-meter-shield { position: absolute; inset: -0.25rem; border: 3px solid var(--ct-good); border-radius: var(--wk-radius); pointer-events: none; display: flex; justify-content: flex-end; align-items: flex-start; color: var(--ct-good); animation: ct-shield 0.6s cubic-bezier(.3,1.6,.5,1) both 1.7s; }
+.ct-meter-shield svg { width: 1.2em; height: 1.2em; fill: currentColor; margin: -0.5rem -0.5rem 0 0; background: var(--ct-surface); border-radius: 50%; }
+.ct-firstwrong { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--wk-space-2); width: min(100%, 28rem); padding: 0.4rem 0.8rem; border-radius: var(--wk-radius); background: var(--ct-surface-2); border: 1px solid var(--ct-bad); animation: ct-fade 0.4s both; animation-delay: calc(0.3s + var(--i, 0) * 0.35s); }
+.ct-firstwrong-clocks { display: inline-flex; gap: 0.2rem; }
+.ct-firstwrong-clocks svg { width: 1.6rem; height: 1.6rem; transform: rotate(-90deg); }
+.ct-fw-track { fill: none; stroke: var(--ct-line); stroke-width: 5; }
+.ct-fw-left { fill: none; stroke: var(--ct-bad); stroke-width: 5; stroke-dasharray: 100.5; stroke-dashoffset: 0; animation: ct-clock-run 1.6s linear both; animation-delay: calc(0.6s + var(--i, 0) * 0.35s); }
+.ct-firstwrong-says { font-size: var(--wk-text-sm); }
+.ct-part-value.is-down { color: var(--ct-bad); }
+@keyframes ct-pip-new { 0% { transform: scale(0); } 60% { transform: scale(1.7); box-shadow: 0 0 12px var(--ct-hot); } 100% { transform: scale(1); } }
+@keyframes ct-blaze { 0%, 100% { box-shadow: 0 0 0 2px var(--ct-hot), 0 0 12px var(--ct-hot); } 50% { box-shadow: 0 0 0 3px var(--ct-hot), 0 0 36px var(--ct-hot); } }
+@keyframes ct-shake { 0%, 100% { transform: none; } 25% { transform: translateX(-3px) rotate(-4deg); } 75% { transform: translateX(3px) rotate(4deg); } }
+@keyframes ct-shatter { 0% { transform: none; opacity: 1; } 30% { transform: scale(1.2); } 100% { transform: translateY(1.6rem) rotate(var(--spin, 90deg)) scale(0.3); opacity: 0; } }
+@keyframes ct-douse { to { transform: scale(0.6); opacity: 0.4; } }
+@keyframes ct-hold { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; transform: scale(0.9); } }
+@keyframes ct-shield { from { transform: scale(1.3); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ct-clock-run { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 75; } }

@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import { useT } from '../../core/i18n';
 import { Icon } from '../../ui/icons';
 import { motionLevel } from '../../ui/motion';
-import type { Points } from '../rules';
+import { streakValue, type LiveRules, type Points } from '../rules';
 import type { Award, BadgeId, NowState, Standing } from './contestStandings';
 import type { ContestTheme } from './contestModel';
 
@@ -174,18 +174,121 @@ export function BoardLegend() {
 
 /* -- Eine Runde, ein Abzeichen, das Ende --------------------------------------------------------------------------------- */
 
-/** Die Punkte einer Runde in ihren Teilen — erscheinen nacheinander. */
-export function PointsParts({ points }: { points: Points }) {
+/** Ein Tipp nur EINMAL je Gerät (danach erklärt die Bewegung allein). */
+function useOnce(key: string | null): boolean {
+  const [show] = useState(() => {
+    if (key === null) return false;
+    try { if (localStorage.getItem(`ct-tip:${key}`) !== null) return false; localStorage.setItem(`ct-tip:${key}`, '1'); } catch { /* ohne Speicher: zeigen */ }
+    return true;
+  });
+  return show;
+}
+
+function Tip({ id, text }: { id: string | null; text: string | null }) {
+  const show = useOnce(text === null ? null : id);
+  return show && text !== null ? <span className="ct-part-tip">{text}</span> : null;
+}
+
+/**
+ * 2026-12-07 (Eigentümer: „kein Text — oder die Tipps nur einmal; die Animation soll alles erklären") — DIE PUNKTE IN TEILEN:
+ * jede Zeile füllt ihren Balken (Anteil am Höchstwert des Teils) und zählt hoch, nacheinander. Ein Tipp (was mehr gebracht
+ * hätte) erscheint je Gerät nur beim ersten Mal. Ausnahme, IMMER mit Satz: die Strafe für die erste falsche Antwort, wenn sie
+ * die Uhr für alle startete — dazu läuft die Uhr der anderen sichtbar zusammen.
+ */
+export function PointsParts({ points, rules }: { points: Points; rules?: LiveRules }) {
   const t = useT();
-  const parts: { key: string; value: number }[] = [
-    { key: 'base', value: points.base }, { key: 'first', value: points.first }, { key: 'speed', value: points.speed }, { key: 'streak', value: points.streak },
-    { key: 'wrong', value: -Math.abs(points.wrong) }, { key: 'firstWrong', value: -Math.abs(points.firstWrong) }, { key: 'wrongStreak', value: -Math.abs(points.wrongStreak) }
-  ].filter((p) => p.value !== 0);
-  if (parts.length === 0) return null;
+  type Row = { key: string; value: number; max: number | null; tip: string | null };
+  const rows: Row[] = [];
+  const s = rules?.scoring;
+  const speedOn = rules !== undefined && rules.speedBonus.enabled && rules.bonusTimer.enabled && rules.speedBonus.maxPoints > 0;
+  if (points.correct) {
+    if (points.base !== 0) rows.push({ key: 'base', value: points.base, max: null, tip: null });
+    if (speedOn) rows.push({ key: 'speed', value: points.speed, max: rules!.speedBonus.maxPoints, tip: points.speed >= rules!.speedBonus.maxPoints ? null : t('contest.explain.speedMore', { max: rules!.speedBonus.maxPoints, seconds: rules!.bonusTimer.seconds }) });
+    else if (points.speed !== 0) rows.push({ key: 'speed', value: points.speed, max: null, tip: null });
+    if (s !== undefined && s.firstCorrectBonus > 0) rows.push({ key: 'first', value: points.first, max: s.firstCorrectBonus, tip: points.first > 0 ? null : t('contest.explain.firstMore', { points: s.firstCorrectBonus }) });
+    else if (points.first !== 0) rows.push({ key: 'first', value: points.first, max: null, tip: null });
+    if (points.streak !== 0) rows.push({ key: 'streak', value: points.streak, max: s === undefined ? null : streakValue(s.streakBaseBonus, s.streakLimit, s.streakLimit, s.streakGrowth), tip: null });
+  } else {
+    if (points.wrong !== 0) rows.push({ key: 'wrong', value: -Math.abs(points.wrong), max: null, tip: null });
+    if (points.wrongStreak !== 0) rows.push({ key: 'wrongStreak', value: -Math.abs(points.wrongStreak), max: null, tip: null });
+  }
+  /* Die erste falsche Antwort startete die Uhr für alle: das wird gesagt UND gezeigt. */
+  const clockForAll = rules !== undefined && rules.firstAnswerAction === 'start_timer' && rules.actionTimer.enabled && s?.firstWrongPenaltyMode === 'first_overall_answer';
+  const firstWrong = !points.correct && points.firstWrong !== 0;
+  if (rows.length === 0 && !firstWrong) return null;
   return (
-    <ul className="ct-parts">
-      {parts.map((p) => <li key={p.key} className={p.value > 0 ? 'is-up' : 'is-down'}><span>{t(`contest.points.${p.key}`)}</span><strong>{p.value > 0 ? `+${p.value}` : p.value}</strong></li>)}
-    </ul>
+    <div className="ct-parts-wrap">
+      <ul className="ct-parts" data-contest-parts={rows.map((r) => r.key).join(',')}>
+        {rows.map((r, i) => {
+          const share = r.max === null ? (r.value !== 0 ? 1 : 0) : Math.max(0, Math.min(1, r.value / Math.max(1, r.max)));
+          return (
+            <li key={r.key} className={`ct-part ${r.value > 0 ? 'is-up' : r.value < 0 ? 'is-down' : 'is-zero'}`} ref={(el) => { el?.style.setProperty('--i', String(i)); el?.style.setProperty('--share', share.toFixed(3)); }}>
+              <span className="ct-part-name">{t(`contest.points.${r.key}`)}</span>
+              <span className="ct-part-bar" aria-hidden="true"><span /></span>
+              <strong className="ct-part-value">{r.value > 0 ? '+' : ''}<DelayedCount value={r.value} delay={300 + i * 350} /></strong>
+              <Tip id={`${r.key}:${r.tip === null ? '' : 'more'}`} text={r.tip} />
+            </li>
+          );
+        })}
+      </ul>
+      {firstWrong && (
+        <div className="ct-firstwrong" data-contest-firstwrong="" ref={(el) => { el?.style.setProperty('--i', String(rows.length)); }}>
+          {clockForAll && (
+            <span className="ct-firstwrong-clocks" aria-hidden="true">
+              <svg viewBox="0 0 40 40"><circle className="ct-fw-track" cx="20" cy="20" r="16" /><circle className="ct-fw-left" cx="20" cy="20" r="16" /></svg>
+              <svg viewBox="0 0 40 40"><circle className="ct-fw-track" cx="20" cy="20" r="16" /><circle className="ct-fw-left" cx="20" cy="20" r="16" /></svg>
+              <svg viewBox="0 0 40 40"><circle className="ct-fw-track" cx="20" cy="20" r="16" /><circle className="ct-fw-left" cx="20" cy="20" r="16" /></svg>
+            </span>
+          )}
+          <span className="ct-firstwrong-says">{clockForAll ? t('contest.explain.firstWrongClock', { seconds: rules!.actionTimer.seconds }) : t('contest.explain.firstWrongPlain')}</span>
+          <strong className="ct-part-value is-down">−<DelayedCount value={Math.abs(points.firstWrong)} delay={300 + rows.length * 350} /></strong>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 2026-12-07 — DIE SERIE IN BEWEGUNG (ohne Worte): `grow` — die Perlen leuchten nacheinander auf, die neue springt; ab der Grenze
+ * (oder 5) lodert sie (Flammen, Glühen, die Zahl bebt). `broken` — die Perlen zerspringen und fallen. `kept` — keine Antwort:
+ * ein Schild legt sich über die Perlen, sie bleiben an. Die Bedeutung einmal als Tipp.
+ */
+export function StreakMeter({ mode, count, limit, next }: { mode: 'grow' | 'broken' | 'kept'; count: number; limit: number; next: number | null }) {
+  const t = useT();
+  const shown = Math.max(1, Math.min(count, Math.max(limit, 1)));
+  const blaze = mode === 'grow' && count >= Math.max(3, Math.min(limit, 5));
+  const tip = mode === 'broken' ? t('contest.explain.streakLost') : mode === 'kept' ? t('contest.explain.streakKept') : next !== null && count < limit ? t('contest.explain.streakNext', { points: next }) : null;
+  return (
+    <div className={`ct-meter is-${mode}${blaze ? ' is-blaze' : ''}`} role="img" aria-label={t(`contest.explain.meter.${mode}`, { count })} data-contest-meter={mode}>
+      <span className="ct-meter-flame" aria-hidden="true"><Flame /></span>
+      <span className="ct-meter-pips" aria-hidden="true">
+        {Array.from({ length: shown }, (_, k) => <span key={k} className={k === shown - 1 && mode === 'grow' ? 'is-new' : undefined} ref={(el) => { el?.style.setProperty('--k', String(k)); }} />)}
+      </span>
+      <strong className="ct-meter-count">×{count}</strong>
+      {mode === 'kept' && <span className="ct-meter-shield" aria-hidden="true"><Icon name="check" /></span>}
+      <Tip id={`streak:${mode}`} text={tip} />
+    </div>
+  );
+}
+
+/** Zählt erst nach `delay` ms hoch (die Zeilen der Punkte nacheinander). */
+function DelayedCount({ value, delay }: { value: number; delay: number }) {
+  const [go, setGo] = useState(motionLevel() === 'off');
+  useEffect(() => { if (go) return; const id = window.setTimeout(() => setGo(true), delay); return () => window.clearTimeout(id); }, [delay, go]);
+  return <CountUp value={go ? value : 0} from={0} />;
+}
+
+/** 2026-12-07 — DER AUFRUF VOR DEM START: wie viele Geräte bestätigten; es beginnt für alle zugleich, sobald alle da sind. */
+export function StartCall({ ready, of, meReady }: { ready: number; of: number; meReady?: boolean }) {
+  const t = useT();
+  const share = of === 0 ? 0 : ready / of;
+  return (
+    <div className="ct-call" role="status" data-contest-call={`${ready}/${of}`}>
+      <p className="ct-pulse">{t('contest.call.title')}</p>
+      <span className="ct-call-bar" aria-hidden="true"><span ref={(el) => { el?.style.setProperty('--share', share.toFixed(3)); }} /></span>
+      <p><strong>{ready}</strong> / {of} · {t('contest.call.ready')}</p>
+      <p className="ct-muted">{meReady === undefined ? t('contest.call.screenSays') : meReady ? t('contest.call.youReady') : t('contest.call.connecting')}</p>
+    </div>
   );
 }
 

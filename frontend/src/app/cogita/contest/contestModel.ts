@@ -411,6 +411,12 @@ export interface ContestState {
   readonly removed: ReadonlySet<string>;
   /** 2026-12-06 — jedes Gerät, das ein `alias` je nannte (`memberAliases` lässt es in Ruhe). */
   readonly touched: ReadonlySet<string>;
+  /** 2026-12-07 — DER AUFRUF VOR DEM START (`call`): seit wann, bis wann höchstens gewartet wird (Dienstzeit); `null`: keiner. */
+  readonly call: { readonly at: number; readonly until: number } | null;
+  /** Wer den Aufruf bestätigte (Personen) — das Gerät hat die Zawody offen und ist bereit. */
+  readonly ready: ReadonlySet<string>;
+  /** 2026-12-07 — der Vorrat: je Stelle die ganze Karte, schon beim Aufruf verteilt (`deck`). */
+  readonly deck: ReadonlyMap<number, Card>;
 }
 
 /** Die Person eines Geräts (nach Zusammenführung). */
@@ -464,6 +470,9 @@ export function readContest(events: readonly Ev[]): ContestState {
   const pauses: Pause[] = [];
   let qr = false;
   const removed = new Set<string>();
+  let call: ContestState['call'] = null;
+  const deck = new Map<number, Card>();
+  const ready = new Set<string>();
   const ordered = [...events].sort((a, b) => a.seq - b.seq);
   /*
    * 2026-12-04 — ZUSAMMENFÜHRUNGEN zuerst (der Gastgeber: „das neue Gerät ist Ania"): sie gelten für den ganzen Strom, auch für
@@ -520,10 +529,16 @@ export function readContest(events: readonly Ev[]): ContestState {
       /* 2026-12-04 — Pause und weiter (Dienstzeit des Ereignisses); der QR auf der Leinwand. */
       case 'pause': if (pauses.length === 0 || pauses[pauses.length - 1]!.to !== null) pauses.push({ from: e.at, to: null }); break;
       case 'resume': if (pauses.length > 0 && pauses[pauses.length - 1]!.to === null) pauses[pauses.length - 1] = { from: pauses[pauses.length - 1]!.from, to: e.at }; break;
+      /* 2026-12-07 — der Aufruf vor dem Start und die Bestätigungen der Geräte. */
+      case 'call': if (p !== null && typeof p.until === 'number') { call = { at: e.at, until: p.until }; ready.clear(); } break;
+      case 'ready': if (p !== null && typeof p.participant === 'string' && call !== null) ready.add(person(p.participant)); break;
       case 'qr': if (p !== null && typeof p.show === 'boolean') qr = p.show; break;
       case 'grant': if (p !== null && typeof p.participant === 'string') granted.add(p.participant); break;
+      /* 2026-12-07 — DER VORRAT: alle Karten (ganz, mit Antworten — die Geräte sind vertrauenswürdig) schon beim Aufruf; live geht
+         dann nur noch der Moment (Frage i ab `startsAt`, Aufdecken i mit den Ergebnissen). */
+      case 'deck': if (b !== null && Array.isArray(b.cards)) b.cards.forEach((c, i) => { const card = readCard(c); if (card !== null) deck.set(num(b.from, 0) + i, card); }); break;
       case 'question': {
-        const card = b === null ? null : readCard(b.card);
+        const card = b === null ? null : readCard(b.card) ?? (typeof b.index === 'number' ? deck.get(b.index) ?? null : null);
         if (b === null || card === null || typeof b.index !== 'number') break;
         questions.push({ index: b.index, key: typeof b.key === 'string' ? b.key : null, total: num(b.total, 0), card, startsAt: num(b.startsAt, e.at), deadline: typeof b.deadline === 'number' ? b.deadline : null, seq: e.seq });
         break;
@@ -546,7 +561,7 @@ export function readContest(events: readonly Ev[]): ContestState {
         break;
       }
       case 'reveal': {
-        const card = b === null ? null : readCard(b.card);
+        const card = b === null ? null : readCard(b.card) ?? (typeof b.index === 'number' ? deck.get(b.index) ?? null : null);
         if (b === null || card === null || typeof b.index !== 'number' || reveals.has(b.index)) break;
         const results: Result[] = Array.isArray(b.results) ? b.results.filter(isObject).map((r) => ({
           participant: str(r.participant), correct: r.correct === true, reaction: num(r.reaction, 0), late: r.late === true, points: isObject(r.points) ? (r.points as unknown as Points) : null
@@ -582,7 +597,7 @@ export function readContest(events: readonly Ev[]): ContestState {
   }
   const current = questions.length === 0 ? null : questions[questions.length - 1]!;
   return { config, decider, beat, entrants, granted, questions, current, timers, reveals, answers, answered, race, marks, scores, final, cmds, lastSeq, pauses, paused: pauses.length > 0 && pauses[pauses.length - 1]!.to === null, qr,
-    aliases: new Map([...alias.keys()].map((k) => [k, person(k)] as const).filter(([k, v]) => k !== v)), removed, touched };
+    aliases: new Map([...alias.keys()].map((k) => [k, person(k)] as const).filter(([k, v]) => k !== v)), removed, touched, call, ready, deck };
 }
 
 /**
@@ -784,7 +799,26 @@ export type Decision =
   | { readonly kind: 'timer'; readonly index: number; readonly deadline: number }
   | { readonly kind: 'reveal'; readonly index: number; readonly then: 'next' | 'stay'; readonly why: string }
   | { readonly kind: 'ask'; readonly index: number }
-  | { readonly kind: 'final' };
+  | { readonly kind: 'final' }
+  | { readonly kind: 'call' };
+
+/** 2026-12-07 — so lange wartet der Aufruf höchstens auf alle Geräte (ms); danach beginnt es ohne die Fehlenden. */
+export const CALL_WAIT = 25_000;
+
+/** Ob die Zawody gerade auf die Bestätigung aller warten — und wer noch fehlt. */
+export function startCall(s: ContestState): { readonly waiting: boolean; readonly ready: number; readonly of: number; readonly missing: readonly string[] } {
+  const started = s.current !== null || s.race !== null || s.final;
+  const people = activeEntrants(s);
+  const missing = people.filter((p) => !s.ready.has(p.id)).map((p) => p.id);
+  return { waiting: !started && s.call !== null, ready: people.length - missing.length, of: people.length, missing };
+}
+
+/** Wann der Aufruf endet: alle bestätigt, oder die Wartezeit ist um. */
+export function callDecision(s: ContestState, now: number): Decision {
+  const c = startCall(s);
+  if (!c.waiting || s.paused) return { kind: 'none' };
+  return (c.of > 0 && c.missing.length === 0) || now >= s.call!.until ? { kind: 'ask', index: 0 } : { kind: 'none' };
+}
 
 /** Wie lange nach einem „weiter"-Aufdecken die nächste Frage kommt (ms). */
 export const NEXT_AFTER_REVEAL = 3500;
@@ -853,9 +887,11 @@ export function commandDecision(s: ContestState, c: Command | Cmd): Decision {
   if (cmd !== 'end' && index !== undefined && index !== (s.current?.index ?? -1)) return { kind: 'none' };
   if (cmd !== 'end' && sawRevealed !== undefined && s.current !== null && sawRevealed !== s.reveals.has(s.current.index)) return { kind: 'none' };
   if (cmd === 'end') return { kind: 'final' };
-  if (s.config?.mode === 'race') return cmd === 'start' && s.race === null ? { kind: 'ask', index: 0 } : { kind: 'none' };
+  /* 2026-12-07 — „Start" ruft erst alle auf (`call`); ein zweites „Start" während des Aufrufs beginnt sofort. */
+  if (cmd === 'start' && s.current === null && s.race === null) return s.call === null ? { kind: 'call' } : { kind: 'ask', index: 0 };
+  if (s.config?.mode === 'race') return { kind: 'none' };
   const q = s.current;
-  if (cmd === 'start') return q === null ? { kind: 'ask', index: 0 } : { kind: 'none' };
+  if (cmd === 'start') return { kind: 'none' };
   if (q === null) return cmd === 'next' ? { kind: 'ask', index: 0 } : { kind: 'none' };
   const revealed = s.reveals.has(q.index);
   if (cmd === 'reveal') return revealed ? { kind: 'none' } : { kind: 'reveal', index: q.index, then: 'stay', why: 'host' };

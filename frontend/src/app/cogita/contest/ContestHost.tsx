@@ -33,14 +33,14 @@ import { describeRules } from '../rules';
 import { useBusy, useCtx } from '../ui';
 import { ContestPlay } from './ContestPlay';
 import { PromptText, QuestionView, secondsLeft, shownGiven } from './ContestBits';
-import { Awards, BoardLegend, LiveBoard, Move, Podium, Streak, TimerRing } from './ContestBoard';
-import { Curiosities } from './CurioList';
+import { BoardLegend, LiveBoard, Move, Podium, StartCall, Streak, TimerRing } from './ContestBoard';
+import { Honours } from './CurioList';
 import { StatsPortal } from './ContestPortal';
-import { awards, firstCorrect, standings } from './contestStandings';
+import { firstCorrect, standings } from './contestStandings';
 import { contestLink, deckOf, postHost, screenTab, useContestStream } from './contestApi';
 import { serverNow, useServerClock, useTick } from './clock';
 import {
-  activeEntrants, clockOf, contestRosterFacts, effectiveReaction, MAX_ENTRANTS, pausedBetween, phaseOf, raceEnd, removedEntrants, tallyOf, type ContestState, type Entrant, type Phase
+  activeEntrants, clockOf, contestRosterFacts, effectiveReaction, MAX_ENTRANTS, pausedBetween, phaseOf, raceEnd, removedEntrants, startCall, tallyOf, type ContestState, type Entrant, type Phase
 } from './contestModel';
 import { useDecider } from './useDecider';
 import { ClassRoster, type RosterFacts } from '../classes/ClassRoster';
@@ -244,7 +244,8 @@ function ContestPanel({ session, title, cards, klass, onBack }: { session: Sessi
       <section className={`cg-card cg-ct-controlbar${s.paused ? ' is-paused' : ''}`} data-contest-control="">
         <p className="cg-ct-phase" data-contest-phase={phase}>
           {s.paused && <span className="cg-tag is-warn" data-contest-paused=""><Icon name="pause" /> {t('contest.pause.title')}</span>}
-          {phase === 'lobby' && t('contest.panel.lobby', { count: people.length, max: MAX_ENTRANTS, questions: deck.length })}
+          {phase === 'lobby' && !startCall(s).waiting && t('contest.panel.lobby', { count: people.length, max: MAX_ENTRANTS, questions: deck.length })}
+          {phase === 'lobby' && startCall(s).waiting && t('contest.call.panel', { ready: startCall(s).ready, of: startCall(s).of, missing: people.filter((p) => startCall(s).missing.includes(p.id)).map((p) => p.name || t('contest.someone')).join(', ') || '–' })}
           {(phase === 'countdown' || phase === 'question') && q !== null && t('contest.panel.question', { n: q.index + 1, total: q.total, answered: people.filter((p) => answeredNow.has(p.id)).length, count: people.length })}
           {phase === 'reveal' && q !== null && t('contest.panel.revealed', { n: q.index + 1, total: q.total })}
           {phase === 'race' && s.race !== null && t('contest.panel.race', { done: raceDone, count: people.length, left: secondsLeft(raceEnd(s, now) ?? s.race.endsAt, now) ?? 0 })}
@@ -253,7 +254,7 @@ function ContestPanel({ session, title, cards, klass, onBack }: { session: Sessi
           {offline > 0 && phase !== 'finished' && <span className="cg-tag is-warn">{t('contest.panel.offline', { count: offline })}</span>}
         </p>
         <div className="wk-actions">
-          {phase === 'lobby' && <button type="button" className="wk-btn" disabled={busy || deck.length === 0 || people.length === 0 || closed} onClick={() => void run(() => command('start'))} data-contest-cmd="start">{t('contest.panel.start')}</button>}
+          {phase === 'lobby' && <button type="button" className="wk-btn" disabled={busy || deck.length === 0 || people.length === 0 || closed} onClick={() => void run(() => command('start'))} data-contest-cmd="start">{startCall(s).waiting ? t('contest.call.now') : t('contest.panel.start')}</button>}
           {live && phase === 'question' && <button type="button" className="wk-btn" disabled={busy} onClick={() => void run(() => command('reveal'))} data-contest-cmd="reveal">{t('contest.panel.reveal')}</button>}
           {live && (phase === 'reveal' || phase === 'question') && <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={() => void run(() => command('next'))} data-contest-cmd="next">{q !== null && q.index + 1 >= q.total && phase === 'reveal' ? t('contest.panel.finish') : t('contest.panel.next')}</button>}
           {phase !== 'lobby' && phase !== 'finished' && (s.paused
@@ -610,7 +611,8 @@ function screenMain(s: ContestState, deck: readonly Card[], link: string | null,
         <h1 className="ct-title">{config.title}</h1>
         <JoinCard link={link} code={code} size={260} />
         <p className="ct-joined"><strong>{people.length}</strong> / {MAX_ENTRANTS} · {t('contest.screen.joinedShort')}</p>
-        <ul className="ct-names">{people.map((p) => <li key={p.id} className="ct-name-chip">{p.name || t('contest.someone')}</li>)}</ul>
+        {startCall(s).waiting && <StartCall ready={startCall(s).ready} of={startCall(s).of} />}
+        <ul className="ct-names">{people.map((p) => <li key={p.id} className={`ct-name-chip${startCall(s).waiting && s.ready.has(p.id) ? ' is-ready' : ''}`}>{p.name || t('contest.someone')}</li>)}</ul>
         <p className="ct-muted">{t(`contest.mode.${config.mode}`)} · {t('contest.screen.questions', { count: deck.length })}</p>
       </div>
     );
@@ -622,9 +624,8 @@ function screenMain(s: ContestState, deck: readonly Card[], link: string | null,
         <h1 className="ct-title">{t('contest.screen.final', { title: config.title })}</h1>
         <div className="ct-final-main">
           <Podium rows={rows} />
-          <Awards list={awards(rows)} />
+          <Honours rows={rows} state={s} cardOf={byIndex} />
         </div>
-        <Curiosities state={s} cardOf={byIndex} />
         {rows.length > 3 && <section className="ct-panel ct-final-rest"><LiveBoard rows={rows.slice(3)} variant="screen" /></section>}
       </div>
     );
