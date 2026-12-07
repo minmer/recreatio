@@ -1,0 +1,26 @@
+{
+  "format": "recreatio/source-text",
+  "version": 1,
+  "work": "@przyklad-ksiazka-1931",
+  "scheme": "pages",
+  "portions": [
+    {
+      "portion": { "key": "rozdz-2", "label": "Rozdział II. Studnia", "order": 2 },
+      "blocks": [
+        { "type": "page", "page": "12", "pdf": 18 },
+        { "type": "heading", "level": 1, "loc": "rozdz. 2", "text": "Rozdział II. Studnia" },
+        { "type": "paragraph", "text": "Na środku wirydarza jest studnia. Wszystkie ścieżki prowadzą do niej i od niej się zaczynają." },
+        { "type": "paragraph", "text": "Kto czerpie wodę, musi się pochylić {{page 13 pdf 19}} — i to jest pierwsza lekcja ogrodu.{{note 1}}" },
+        { "type": "note", "id": "1", "text": "Przypis uzupełniony przy poprawce: w pierwszym imporcie go brakowało." }
+      ]
+    },
+    {
+      "portion": { "key": "rozdz-3", "label": "Rozdział III. Ławka", "order": 3 },
+      "blocks": [
+        { "type": "page", "page": "14", "pdf": 20 },
+        { "type": "heading", "level": 1, "loc": "rozdz. 3", "text": "Rozdział III. Ławka" },
+        { "type": "paragraph", "text": "Pod murem stoi kamienna ławka. Nikt nie pamięta, kto ją postawił." }
+      ]
+    }
+  ]
+}

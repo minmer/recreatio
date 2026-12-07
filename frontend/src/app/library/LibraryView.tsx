@@ -52,6 +52,8 @@ import { viewPath } from '../routes';
 import { LibraryMap } from './LibraryMap';
 import { PickBar, PickBox, usePicked } from './EntryPick';
 import { OldEntries, oldEntriesOf } from './OldEntries';
+import { Duplicates } from './DuplicateBoxes';
+import { duplicatePairs } from './libraryDuplicates';
 import { WorkspaceError, type Who } from '../core/session';
 import { Loading } from '../ui/Loading';
 import { later } from '../ui/later';
@@ -260,11 +262,13 @@ function LibraryHome({ me, library, libraries, areas, trail, onChanged }: {
     return <LibraryEditor store={store} library={library} entryId={null} kind={trail[1]!} preset={presetFrom(trail[2])} />;
   }
 
-  const tab = first === 'ustawienia' || first === 'json' || first === 'mapa' || first === 'stare' ? first : (TABS.find((t) => t.slug === first)?.slug ?? 'zrodla');
+  const tab = first === 'ustawienia' || first === 'json' || first === 'mapa' || first === 'stare' || first === 'duplikaty' ? first : (TABS.find((t) => t.slug === first)?.slug ?? 'zrodla');
   /* 2026-10-23 — Einträge der Arten, die die Bibliothek nicht mehr hält: zum Durchsehen und Löschen. */
   /* 2026-10-24 — und die Texte der Werke (Verzeichnis und Teile): sie gehören hierher, auch ohne eigenen Reiter. */
   const known = (kind: string) => isLibraryKind(kind) || TEXT_KINDS.has(kind);
   const old = oldEntriesOf(store, known).length;
+  /* 2026-12-08 — doppelte Einträge (dieselbe ISBN …): ein Reiter, sobald es Vorschläge gibt. */
+  const dups = duplicatePairs(store.all().filter((e) => e.kind === 'work' || e.kind === 'person')).length;
 
   return (
     <>
@@ -280,12 +284,14 @@ function LibraryHome({ me, library, libraries, areas, trail, onChanged }: {
         <a className={tab === 'mapa' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={viewPath('library', library.libraryId, 'mapa')}>{t('library.home.map')}</a>
         <a className={tab === 'json' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={viewPath('library', library.libraryId, 'json')}>{t('library.home.json')}</a>
         <a className={tab === 'ustawienia' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={viewPath('library', library.libraryId, 'ustawienia')}>{t('library.home.settings')}</a>
+        {(dups > 0 || tab === 'duplikaty') && <a className={tab === 'duplikaty' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={viewPath('library', library.libraryId, 'duplikaty')}>{t('library.dup.tab')} <span className="lib-count">{dups}</span></a>}
         {(old > 0 || tab === 'stare') && <a className={tab === 'stare' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={viewPath('library', library.libraryId, 'stare')}>{t('library.home.old')} <span className="lib-count">{old}</span></a>}
       </nav>
       <div className="wk-panel">
         {tab === 'ustawienia' ? <Settings me={me} store={store} library={library} areas={areas} onChanged={onChanged} />
           : tab === 'json' ? <LibraryJson store={store} library={library} />
           : tab === 'mapa' ? <LibraryMap store={store} libraryId={library.libraryId} />
+          : tab === 'duplikaty' ? <Duplicates store={store} libraryId={library.libraryId} writes={library.writes} />
           : tab === 'stare' ? <OldEntries store={store} known={known} writes={library.writes} where={t('library.home.oldWhere')} />
           : <KindList store={store} library={library} tab={TABS.find((t) => t.slug === tab)!} sources={{ libraries, storeFor: (row) => storeOf(me.ring, row) }} />}
       </div>

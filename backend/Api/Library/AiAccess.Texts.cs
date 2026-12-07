@@ -246,8 +246,12 @@ public static partial class AiAccess
     private static readonly Regex WrappedPage = new(@"^([(\[])\s*(.*?)\s*([)\]])$", RegexOptions.CultureInvariant);
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, string> SeenSeries = new();
 
+    /* 2026-12-08 — „8”" (schliessendes Anführungszeichen direkt hinter Zahl oder Zeichen) ist der Doppelstrich wie „8"" — sonst
+       las „s. 8”" nichts (App: still die Seite 8). Mit einem öffnenden „ oder “ im Text bleibt es ein Anführungszeichen (locations.ts closingQuoteAsPrime). */
+    private static readonly Regex ClosingQuote = new(@"(?<=[0-9ivxlcdmIVXLCDM*'’′])”", RegexOptions.CultureInvariant);
+
     private static string Primes(string text) =>
-        text.Replace('’', '\'').Replace('′', '\'').Replace('`', '\'').Replace('´', '\'').Replace("″", "''").Replace("\"", "''");
+        (text.Contains('„') || text.Contains('“') ? text : ClosingQuote.Replace(text, "''")).Replace('’', '\'').Replace('′', '\'').Replace('`', '\'').Replace('´', '\'').Replace("″", "''").Replace("\"", "''");
 
     private static string UpperAscii(string text) => string.Concat(text.Select(c => c is >= 'a' and <= 'z' ? (char)(c - 32) : c));
 

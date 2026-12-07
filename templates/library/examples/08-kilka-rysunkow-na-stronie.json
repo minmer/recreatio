@@ -1,0 +1,19 @@
+{
+  "format": "recreatio/source-text",
+  "version": 1,
+  "work": {
+    "key": "przyklad-atlas-1912",
+    "data": { "workType": "book", "title": "Atlas roślin łąkowych (przykład)", "year": "1912", "language": "pl" }
+  },
+  "scheme": "pages",
+  "edition": { "language": "pl" },
+  "portion": { "key": "tabl-7", "label": "Tablica VII. Koniczyny", "order": 7 },
+  "blocks": [
+    { "type": "page", "page": "57" },
+    { "type": "heading", "level": 1, "text": "Tablica VII. Koniczyny" },
+    { "type": "figure", "label": "Ryc. 21", "text": "Koniczyna łąkowa (Trifolium pratense).", "alt": "Rysunek kreskowy: pęd z trzema listkami i kulistą główką kwiatową." },
+    { "type": "figure", "label": "Ryc. 22", "text": "Koniczyna biała (Trifolium repens).", "alt": "Rysunek kreskowy: płożąca łodyga z białą główką na długiej szypułce." },
+    { "type": "figure", "label": "Ryc. 23", "text": "Listek koniczyny w powiększeniu.", "alt": "Pojedynczy listek z jasną, łukowatą plamą pośrodku." },
+    { "type": "paragraph", "text": "Na ryc. {{ref ryc. 21}}–{{ref ryc. 23}} przedstawiono dwa najpospolitsze gatunki." }
+  ]
+}

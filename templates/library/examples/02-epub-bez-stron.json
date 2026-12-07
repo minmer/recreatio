@@ -1,0 +1,32 @@
+{
+  "format": "recreatio/source-text",
+  "version": 1,
+  "work": {
+    "key": "przyklad-epub-2024",
+    "data": { "workType": "book", "title": "Krótka droga przez psalmy", "authors": ["@wisniewska-anna"], "publisher": "Wydawnictwo Przykładowe", "year": "2024", "language": "pl" }
+  },
+  "entries": [
+    { "kind": "person", "key": "wisniewska-anna", "data": { "personType": "person", "givenNames": "Anna", "surname": "Wiśniewska" } }
+  ],
+  "scheme": "outline",
+  "edition": { "language": "pl", "note": "Wydanie EPUB bez numeracji stron drukowanych (brak page-list). Miejsca to rozdziały wydania." },
+  "portions": [
+    {
+      "portion": { "key": "rozdz-1", "label": "1. Psalm pierwszy", "order": 1 },
+      "blocks": [
+        { "type": "heading", "level": 1, "loc": "rozdz. 1", "text": "1. Psalm pierwszy" },
+        { "type": "paragraph", "text": "Psałterz otwiera się błogosławieństwem. Zanim padnie jakakolwiek prośba, pada obietnica." },
+        { "type": "heading", "level": 2, "text": "Drzewo nad wodą" },
+        { "type": "paragraph", "text": "Obraz drzewa zasadzonego nad strumieniem nie mówi o szybkim wzroście, lecz o wytrwałym korzeniu.{{note 1}}" },
+        { "type": "note", "id": "1", "text": "Por. Jr 17,8." }
+      ]
+    },
+    {
+      "portion": { "key": "rozdz-2", "label": "2. Psalm drugi", "order": 2 },
+      "blocks": [
+        { "type": "heading", "level": 1, "loc": "rozdz. 2", "text": "2. Psalm drugi" },
+        { "type": "paragraph", "text": "Drugi psalm przenosi nas z ogrodu na plac, na którym narody spiskują." }
+      ]
+    }
+  ]
+}

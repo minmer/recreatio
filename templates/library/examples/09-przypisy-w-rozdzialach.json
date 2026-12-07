@@ -1,0 +1,33 @@
+{
+  "format": "recreatio/source-text",
+  "version": 1,
+  "work": {
+    "key": "przyklad-eseje-1935",
+    "data": { "workType": "book", "title": "Eseje o czytaniu (przykład)", "year": "1935", "language": "pl" }
+  },
+  "scheme": "pages",
+  "edition": { "language": "pl" },
+  "portions": [
+    {
+      "portion": { "key": "rozdz-1", "label": "I. Czytanie powolne", "order": 1 },
+      "blocks": [
+        { "type": "page", "page": "7" },
+        { "type": "heading", "level": 1, "loc": "rozdz. 1", "text": "I. Czytanie powolne" },
+        { "type": "paragraph", "text": "Kto czyta powoli, czyta dwa razy.{{note 1}} Wolne czytanie nie jest stratą czasu, lecz jego odzyskaniem.{{note 2}}" },
+        { "type": "note", "id": "1", "text": "Przysłowie znane w wielu wersjach." },
+        { "type": "note", "id": "2", "text": "Zob. niżej, rozdz. II, przyp. 1." }
+      ]
+    },
+    {
+      "portion": { "key": "rozdz-2", "label": "II. Czytanie na głos", "order": 2 },
+      "blocks": [
+        { "type": "page", "page": "15" },
+        { "type": "heading", "level": 1, "loc": "rozdz. 2", "text": "II. Czytanie na głos" },
+        { "type": "paragraph", "text": "Głos zmusza do uwagi: nie da się przeczytać na głos zdania, którego się nie rozumie.{{note 1}}" },
+        { "type": "paragraph", "text": "Dlatego dawniej czytano niemal zawsze półgłosem {{page 16}} — nawet w samotności.{{note 2}}" },
+        { "type": "note", "id": "1", "text": "Przypis 1 rozdziału II — numeracja przypisów zaczyna się w każdym rozdziale od nowa, jak w druku." },
+        { "type": "note", "id": "2", "text": "Przypis zaczyna się na stronie 16 i {{page 17}} przechodzi na stronę 17." }
+      ]
+    }
+  ]
+}

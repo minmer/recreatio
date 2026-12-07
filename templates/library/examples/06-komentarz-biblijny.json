@@ -1,0 +1,32 @@
+{
+  "format": "recreatio/source-text",
+  "version": 1,
+  "work": {
+    "key": "przyklad-komentarz-j21",
+    "data": { "workType": "book", "title": "Ewangelia według św. Jana 21. Komentarz", "authors": ["@krol-pawel"], "year": "2022", "language": "pl" }
+  },
+  "entries": [
+    { "kind": "person", "key": "krol-pawel", "data": { "personType": "person", "givenNames": "Paweł", "surname": "Król" } }
+  ],
+  "scheme": "bible",
+  "edition": { "language": "pl" },
+  "portions": [
+    {
+      "portion": { "key": "J21-15-17", "label": "J 21,15-17. Trzy pytania", "order": 1 },
+      "blocks": [
+        { "type": "page", "page": "212" },
+        { "type": "heading", "level": 1, "loc": "J 21,15-17", "text": "J 21,15-17. Trzy pytania" },
+        { "type": "heading", "level": 2, "text": "Przekład" },
+        { "type": "paragraph", "loc": "J 21,15", "text": "Gdy zjedli śniadanie, Jezus rzekł do Szymona Piotra: „Szymonie, synu Jana, czy miłujesz Mnie bardziej niż ci?”" },
+        { "type": "paragraph", "loc": "J 21,16", "text": "Rzekł do niego po raz drugi: „Szymonie, synu Jana, czy miłujesz Mnie?”" },
+        { "type": "heading", "level": 2, "text": "Analiza filologiczna" },
+        { "type": "heading", "level": 3, "loc": "J 21,15", "text": "W. 15" },
+        { "type": "paragraph", "text": "Czasownik agapaō w pytaniu i phileō w odpowiedzi — zmiana, którą komentatorzy tłumaczą różnie.{{note 1}}" },
+        { "type": "heading", "level": 2, "text": "Komentarz teologiczny" },
+        { "type": "heading", "level": 3, "loc": "J 21,15-17", "text": "W. 15-17" },
+        { "type": "paragraph", "text": "Trzy pytania odpowiadają trzem zaparciom. Nie są przesłuchaniem, lecz {{page 213}} uzdrowieniem pamięci." },
+        { "type": "note", "id": "1", "text": "Przegląd stanowisk zob. Excursus 4." }
+      ]
+    }
+  ]
+}

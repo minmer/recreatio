@@ -21,10 +21,18 @@ import { kindOf, MUSIC_TYPES, WORK_TYPES, workTitle, type LibEntry, type LibKind
 import type { LibraryStore } from './libraryStore';
 import { SCHEMES, schemeOf, workScheme, type SchemeId } from './locations';
 import {
-  mathAsk, nextManifest, overlapsWith, PART_KIND, pageRangeLabel, partData, planSourceImport, portionDocs, readManifest, readPart, samePart,
-  SOURCE_FORMAT, sourceTextUse, SOURCE_VERSION, sourceTextDescription, TEXT_KIND, type TexCheck, type TextManifest
+  mathAsk, nextManifest, overlapFindings, PART_KIND, pageRangeLabel, partData, planSourceImport, portionDocs, readManifest, readPart, samePart,
+  SOURCE_FORMAT, sourceTextUse, SOURCE_VERSION, sourceTextDescription, TEXT_KIND, type OverlapFinding, type SourceBlock, type TexCheck, type TextManifest
 } from './sourceText';
 import { isObject } from '../core/jsonKit';
+
+/** 2026-12-08 — warum ein anderer Teil doppelt scheint (`overlapFindings`). */
+const OVERLAP_SAYS: Readonly<Record<OverlapFinding['reason'], string>> = {
+  sameContent: 'librarySource.preview.overlapSameContent',
+  samePlaces: 'librarySource.preview.overlapSamePlaces',
+  places: 'librarySource.preview.overlapPlaces',
+  pages: 'librarySource.preview.overlapPages'
+};
 
 interface ImportSay {
   readonly lines: string[];
@@ -42,6 +50,8 @@ export function previewPortions(work: LibEntry, manifest: TextManifest | undefin
   const warnings: string[] = [];
   let running = manifest;
   let unchecked = 0;
+  /* 2026-12-08 — die Blöcke der Teile dieser Datei: doppelt ist derselbe Inhalt, nicht nur dieselbe Zahl von Blöcken und Wörtern. */
+  const seen = new Map<string, readonly SourceBlock[]>();
   for (const [i, raw] of docs.entries()) {
     const plan = planSourceImport(raw, { work, ...(running === undefined ? {} : { manifest: running }), ...(tex === undefined ? {} : { tex }) });
     const label = docs.length > 1 ? t('librarySource.preview.partPrefix', { n: i + 1 }) : '';
@@ -59,9 +69,10 @@ export function previewPortions(work: LibEntry, manifest: TextManifest | undefin
     if (s.formulas !== undefined && !s.checked) unchecked += s.formulas;
     lines.push(t(plan.replaces ? 'librarySource.preview.replaces' : 'librarySource.preview.adds', { label: plan.portion.label, key: plan.portion.key, items: items.join(', ') }));
     if (plan.setScheme !== undefined) lines.push(`${label}${t('librarySource.preview.setScheme', { label: schemeOf(plan.setScheme).label, scheme: plan.setScheme })}`);
-    for (const other of overlapsWith(running, plan)) warnings.push(`${label}${t('librarySource.preview.overlap', { other })}`);
+    for (const f of overlapFindings(running, plan, (k) => seen.get(k))) warnings.push(`${label}${t(OVERLAP_SAYS[f.reason], { key: plan.portion.key, label: plan.portion.label, otherKey: f.key, other: f.label, shared: f.shared })}`);
     warnings.push(...plan.warnings.map((w) => `${label}${w}`));
     /* 2026-10-27 — je Teil eine eigene vorläufige Kennung: mit einer gemeinsamen verdrängte jeder Teil den vorigen, und ein Teil wurde nur mit dem davor verglichen. */
+    seen.set(plan.portion.key, plan.blocks);
     running = readManifest(nextManifest(running, work.id, plan, `preview-${i}`));
   }
   if (lines.length === 0) return { error: warnings[0] ?? t('librarySource.preview.nothing') };

@@ -406,5 +406,30 @@
     "topic": "Topic",
     "knowledge": "Knowledge",
     "texttype": "Text type"
+  },
+  "dup": {
+    "tab": "Duplicates",
+    "lede": "Entries that are probably about the same thing. Merge them: the one you keep takes over what the other has, and every reference — in this and every other library and knowledge base you can write in — then points to it. References elsewhere find it too.",
+    "none": "No duplicates found.",
+    "sure": "Same",
+    "likely": "Probably the same",
+    "why": {
+      "isbn": "same ISBN {value}",
+      "ismn": "same ISMN {value}",
+      "doi": "same DOI {value}",
+      "title": "same title “{value}”",
+      "name": "same name “{value}”"
+    },
+    "pointing": "{count} references",
+    "keepLeft": "Keep the left one",
+    "keepRight": "Keep the right one",
+    "notSame": "Not the same",
+    "ask": "Merge “{drop}” into “{keep}”? “{drop}” is deleted; its {count} references then point to “{keep}”.",
+    "done": "Merged. {count} entries now point to the one kept.",
+    "doneSome": "Merged. {count} entries now point to the one kept; {failed} could not be changed here — they still find it through the old link.",
+    "boxTitle": "Same work?",
+    "mergeHere": "Merge into this one",
+    "pickOther": "Merge another entry into this one",
+    "pickPlaceholder": "Search by title or key"
   }
 }

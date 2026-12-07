@@ -23,6 +23,7 @@ import {
   type EntryDoc, type EntrySource, type LibraryRow, type PublishedAs, type PutEntryRow, type SealedEntry
 } from './library';
 import { originOf } from './libraryCite';
+import { MERGED, mergeEntryData, mergedOf, NOT_SAME, swapId } from './libraryDuplicates';
 import {
   ALIASES, aliasesOf, entryTitle, fieldRefs, itemsOf, kindOf, mapMarkups, markupsOf, nextAliases, refTarget, storedMarkup, suggestKey, uniqueKey,
   type EntryData, type LibEntry, type Lookup
@@ -131,6 +132,8 @@ export class LibraryStore implements Lookup {
   private readonly keys = new Map<string, string>();
   /** 2026-10-22 — alte Schlüssel (`_aliases`): ein Text mit einem alten Schlüssel findet den Eintrag weiter. */
   private readonly aliases = new Map<string, string>();
+  /** 2026-12-08 — ZUSAMMENGEFÜHRT (`_merged` am Bleibenden): die Kennung eines aufgegangenen Eintrags → der Bleibende. */
+  private readonly redirects = new Map<string, string>();
   private readonly listeners = new Set<() => void>();
   private since: string | null = null;
   private syncing: Promise<void> | null = null;
@@ -221,6 +224,15 @@ export class LibraryStore implements Lookup {
     for (const peer of this.peers()) { const there = peer.own(id); if (there !== undefined) return there; }
     /* 2026-10-22 (Schritt 11) — ein Słowo, ein Widok einer Baza wiedzy, auf die ein Kazanie verweist: über die Kennung (Schlüssel gelten nur unter Bibliotheken). */
     for (const base of this.bases()) { const there = base.own(id); if (there !== undefined) return there; }
+    /* 2026-12-08 — ein zusammengeführter Eintrag: jeder alte Verweis (auch einer, den niemand umschreiben durfte) findet den Bleibenden. */
+    const to = this.redirectOf(id);
+    return to === undefined || to === id ? undefined : this.get(to);
+  }
+
+  /** Wohin eine Kennung nach einer Zusammenführung zeigt — hier, bei den Nachbarn, in den offenen Bazy wiedzy. */
+  redirectOf(id: string): string | undefined {
+    const low = id.toLowerCase();
+    for (const store of [this, ...this.peers(), ...this.bases()]) { const to = store.redirects.get(low); if (to !== undefined) return to; }
     return undefined;
   }
 
@@ -421,11 +433,13 @@ export class LibraryStore implements Lookup {
     this.entries.set(entry.id, entry);
     if (entry.key !== undefined) this.keys.set(entry.key.toLowerCase(), entry.id);
     for (const alias of aliasesOf(entry.data)) if (!this.aliases.has(alias.toLowerCase())) this.aliases.set(alias.toLowerCase(), entry.id);
+    for (const gone of mergedOf(entry.data)) this.redirects.set(gone, entry.id);
   }
 
   private unindex(entry: Entry): void {
     if (entry.key !== undefined && this.keys.get(entry.key.toLowerCase()) === entry.id) this.keys.delete(entry.key.toLowerCase());
     for (const alias of aliasesOf(entry.data)) if (this.aliases.get(alias.toLowerCase()) === entry.id) this.aliases.delete(alias.toLowerCase());
+    for (const gone of mergedOf(entry.data)) if (this.redirects.get(gone) === entry.id) this.redirects.delete(gone);
   }
 
   private drop(id: string): void {
@@ -933,6 +947,67 @@ export class LibraryStore implements Lookup {
     this.written();
     target.written();
     return { entry: moved, keyChanged: key !== entry.key, ...(entry.key === undefined ? {} : { from: entry.key }), pinned };
+  }
+
+  /**
+   * 2026-12-08 (Eigentümer: „zwei Einträge über dasselbe Werk zusammenführen; alle Verweise sollen es berücksichtigen") —
+   * ZUSAMMENFÜHREN: `dropId` geht in `keepId` auf (beide in dieser Bibliothek, dieselbe Art).
+   * <ol>
+   *   <li>Was den Aufgehenden über seinen Schlüssel nennt, nennt ihn über die Kennung (`pinCitations`).</li>
+   *   <li>Jeder Eintrag in jeder offenen Bibliothek und Baza wiedzy, der seine Kennung trägt (Feld, Zapis, Text eines Werks), trägt
+   *       danach die des Bleibenden — wo ich schreiben darf (`failed`: wo nicht).</li>
+   *   <li>Der Bleibende bekommt, was ihm fehlt (`mergeEntryData`), die Schlüssel des anderen als alte Schlüssel und dessen Kennung
+   *       in `_merged`: wer noch auf die alte Kennung zeigt, landet beim Bleibenden (`get`).</li>
+   *   <li>Der Aufgehende wird gelöscht; seine Dateien nur, soweit der Bleibende sie nicht übernommen hat.</li>
+   * </ol>
+   */
+  async mergeInto(keepId: string, dropId: string): Promise<{ rewritten: number; failed: number }> {
+    const keep = this.entries.get(keepId);
+    const drop = this.entries.get(dropId);
+    if (keep === undefined || drop === undefined || keepId === dropId) throw new WorkspaceError(t('libraryData.store.otherLibrary'));
+    if (keep.kind !== drop.kind) throw new WorkspaceError(t('libraryData.merge.otherKind'));
+    await this.pinCitations(dropId);
+    let rewritten = 0;
+    let failed = 0;
+    for (const store of new Set([this, ...this.peers(), ...this.bases(), ...loadedStores()])) {
+      for (const entry of store.all()) {
+        if (entry.id === dropId) continue;
+        const data = swapId(entry.data, dropId, keepId) as EntryData;
+        if (data === entry.data) continue;
+        try {
+          await store.save({ id: entry.id, kind: entry.kind, ...(entry.key === undefined ? {} : { key: entry.key }), data });
+          rewritten += 1;
+        } catch {
+          failed += 1;
+        }
+      }
+    }
+    const now = this.entries.get(keepId) ?? keep;
+    const fresh = this.entries.get(dropId) ?? drop;
+    const data = mergeEntryData(now.kind, now.data, swapId(fresh.data, dropId, keepId) as EntryData);
+    const names = [fresh.key, ...aliasesOf(fresh.data)].filter((k): k is string => k !== undefined && k.toLowerCase() !== now.key?.toLowerCase());
+    data[ALIASES] = nextAliases(undefined, now.key, [...aliasesOf(now.data), ...names]);
+    data[MERGED] = [...new Set([...mergedOf(now.data), dropId.toLowerCase(), ...mergedOf(fresh.data)])];
+    await this.save({ id: keepId, kind: now.kind, ...(now.key === undefined ? {} : { key: now.key }), data });
+    const kept = new Set(this.ownFiles(this.entries.get(keepId)).map((f) => f.file));
+    const files = this.ownFiles(fresh).filter((f) => !kept.has(f.file));
+    await removeEntry(this.libraryId, dropId);
+    this.drop(dropId);
+    this.changed();
+    this.written();
+    await this.dropFiles(files);
+    return { rewritten, failed };
+  }
+
+  /** 2026-12-08 — „das ist nicht dasselbe": an beiden vermerkt (`_notSame`), damit sie nie wieder vorgeschlagen werden. */
+  async markDistinct(a: string, b: string): Promise<void> {
+    for (const [one, other] of [[a, b], [b, a]] as const) {
+      const entry = this.entries.get(one);
+      if (entry === undefined) continue;
+      const was = Array.isArray(entry.data[NOT_SAME]) ? (entry.data[NOT_SAME] as unknown[]).filter((x): x is string => typeof x === 'string') : [];
+      if (was.includes(other)) continue;
+      await this.save({ id: one, kind: entry.kind, ...(entry.key === undefined ? {} : { key: entry.key }), data: { ...entry.data, [NOT_SAME]: [...was, other] } });
+    }
   }
 
   /**

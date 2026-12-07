@@ -26,7 +26,7 @@
  */
 
 import { macroWords, mathAt, readMacros, repairTexText, TEX_FIX_SAYS, texPlain, texSource, texTags, type TexFix, type TexMacros } from '../core/tex';
-import { contains, formatPlace, overlap, pagesOverlap, parsePlace, placeSortKey, rememberSeries, SCHEMES, schemeOf, seriesKeyOf, TEXT_SCHEMES, workScheme, type Place, type PlaceOptions, type SchemeId, type Span } from './locations';
+import { bandBounds, contains, formatPlace, overlap, pageBand, pagesOverlap, pageValueOf, parsePlace, placeSortKey, rememberSeries, SCHEMES, schemeOf, seriesKeyOf, TEXT_SCHEMES, workScheme, type Place, type PlaceOptions, type SchemeId, type Span } from './locations';
 import { ids, type EntryData, type LibEntry, type Lookup } from './libraryKinds';
 import { t } from '../core/i18n';
 import { keyText, kindOfWord, labelKey, labelMatches, looksLikeLabel, NOT_A_TARGET, readKeyText, STATEMENT_KINDS, statementKind, type LabelKey } from './textLabels';
@@ -108,6 +108,8 @@ export interface ManifestPart {
   readonly first?: string;
   readonly last?: string;
   readonly pages?: readonly [number, number];
+  /** 2026-12-08 — trägt der Teil Seiten mehrerer Serien: je Serie ein Bereich (der erste = `pages`). */
+  readonly pageRanges?: readonly (readonly [number, number])[];
   /** 2026-10-27 — die Serien seiner Seiten außer den gewöhnlichen und der römischen Titelei („#*", „A#") — so werden sie wieder geschrieben, wie sie gedruckt sind. */
   readonly series?: readonly string[];
   readonly blocks: number;
@@ -144,6 +146,19 @@ const macrosOf = (raw: unknown): { macros?: TexMacros } => {
 
 /* -- Lesen des gespeicherten -------------------------------------------------------------------- */
 
+const isPair = (x: unknown): x is [number, number] => Array.isArray(x) && x.length === 2 && x.every((n) => typeof n === 'number' && Number.isFinite(n));
+
+/** `pages` und `pageRanges` eines Teils; ein alter Bereich über mehrere Serien wird je Serie geteilt (bis zum Ende, ab dem Anfang seines Bandes). */
+function pagesOfPart(p: Record<string, unknown>): { pages?: readonly [number, number]; pageRanges?: readonly (readonly [number, number])[] } {
+  if (!isPair(p.pages)) return {};
+  const ranges = Array.isArray(p.pageRanges) ? p.pageRanges.filter(isPair).slice(0, 40).map((r) => [r[0], r[1]] as const) : [];
+  if (ranges.length > 1) return { pages: [p.pages[0], p.pages[1]], pageRanges: ranges };
+  const [a, b] = p.pages;
+  if (pageBand(a) === pageBand(b)) return { pages: [a, b] };
+  const head = [a, bandBounds(pageBand(a))[1]] as const;
+  return { pages: head, pageRanges: [head, [bandBounds(pageBand(b))[0], b]] };
+}
+
 export function readManifest(data: EntryData): TextManifest {
   const edition = isObject(data.edition) ? data.edition : {};
   const seriesOf = (raw: unknown): string[] => (Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string' && x !== '' && x.length <= 24).slice(0, 40) : []);
@@ -160,7 +175,7 @@ export function readManifest(data: EntryData): TextManifest {
     parts: (Array.isArray(data.parts) ? data.parts : []).filter(isObject).map((p) => ({
       id: s(p.id), key: s(p.key), label: s(p.label) || s(p.key), order: typeof p.order === 'number' ? p.order : 0,
       ...(s(p.first) === '' ? {} : { first: s(p.first) }), ...(s(p.last) === '' ? {} : { last: s(p.last) }),
-      ...(Array.isArray(p.pages) && p.pages.length === 2 && p.pages.every((x) => typeof x === 'number') ? { pages: [p.pages[0] as number, p.pages[1] as number] as const } : {}),
+      ...pagesOfPart(p),
       ...(seriesOf(p.series).length === 0 ? {} : { series: seriesOf(p.series) }),
       blocks: typeof p.blocks === 'number' ? p.blocks : 0, words: typeof p.words === 'number' ? p.words : 0,
       ...(typeof p.formulas === 'number' && p.formulas > 0 ? { formulas: p.formulas } : {}),
@@ -331,10 +346,29 @@ export function labelPart(manifest: TextManifest, wanted: string): ManifestPart 
   return manifest.parts.find((p) => (p.labels ?? []).some((k) => { const key = readKeyText(k); return key !== null && labelMatches(ref, key); }));
 }
 
+/** Eine gedruckte Seite als Zahl: genau ein Label („8”", „12*", „xii"); sonst wie eine Stelle „s. …", wenn nichts übrig bleibt. */
 const pageValue = (page: string): number | null => {
-  const p = parsePlace(`s. ${page}`, 'pages').pages[0];
-  return p === undefined ? null : p.from;
+  const exact = pageValueOf(page);
+  if (exact !== null) return exact;
+  const place = parsePlace(`s. ${page}`, 'pages');
+  const p = place.pages[0];
+  return p === undefined || place.rest !== '' || place.pages.length !== 1 || p.from !== p.to ? null : p.from;
 };
+
+/** 2026-12-08 — Seiten je Serie: ein Bereich je Band, in der Reihenfolge ihres ersten Auftretens. */
+export function pageRangesOf(pages: readonly { from: number; to: number }[]): [number, number][] {
+  const byBand = new Map<number, [number, number]>();
+  for (const p of pages) for (const n of [p.from, p.to]) {
+    const band = pageBand(n);
+    const had = byBand.get(band);
+    byBand.set(band, had === undefined ? [n, n] : [Math.min(had[0], n), Math.max(had[1], n)]);
+  }
+  return [...byBand.values()];
+}
+
+/** Die Seiten eines Teils im Verzeichnis, je Serie ein Bereich (alte Verzeichnisse: nur `pages`). */
+export const partPageRanges = (p: ManifestPart): readonly (readonly [number, number])[] =>
+  p.pageRanges ?? (p.pages === undefined ? [] : [p.pages]);
 
 /** Je Block: die Seiten, auf denen er steht (die gedruckte Seite vor ihm, und was in ihm beginnt). */
 export function blockPages(blocks: readonly SourceBlock[]): ({ from: number; to: number } | null)[] {
@@ -347,6 +381,8 @@ export function blockPages(blocks: readonly SourceBlock[]): ({ from: number; to:
     const start = current;
     for (const text of blockTexts(b)) for (const p of pieces(text)) if (p.t === 'page') { const v = pageValue(p.page); if (v !== null) current = v; }
     if (start === null && current === null) return null;
+    /* 2026-12-08 — läuft der Block in eine andere Serie hinein, bleibt er auf der Seite, wo er begann: ein Bereich über zwei Serien umfasste alles dazwischen. */
+    if (start !== null && current !== null && pageBand(start) !== pageBand(current)) return { from: start, to: start };
     return { from: start ?? current!, to: current ?? start! };
   });
 }
@@ -429,16 +465,19 @@ const formulaCount = (blocks: readonly SourceBlock[]): number =>
   blocks.reduce((n, b) => n + blockTexts(b).reduce((m, t) => m + (t.includes('$') ? pieces(t).filter((p) => p.t === 'math').length : 0), 0), 0);
 
 /** Erste und letzte Stelle, Seiten, Blöcke, Wörter, Wzory und Labels eines Teils — für das Verzeichnis. */
-export function partSummary(blocks: readonly SourceBlock[]): { first?: string; last?: string; pages?: readonly [number, number]; series?: readonly string[]; blocks: number; words: number; formulas?: number; labels?: readonly string[] } {
+export function partSummary(blocks: readonly SourceBlock[]): { first?: string; last?: string; pages?: readonly [number, number]; pageRanges?: readonly (readonly [number, number])[]; series?: readonly string[]; blocks: number; words: number; formulas?: number; labels?: readonly string[] } {
   const locs = blocks.map((b) => b.loc?.trim() ?? '').filter((l) => l !== '');
   const pages = blockPages(blocks).filter((p): p is { from: number; to: number } => p !== null);
   const series = pageSeriesIn(blocks);
+  const ranges = pageRangesOf(pages);
   const words = blocks.reduce((n, b) => n + blockTexts(b).reduce((m, t) => m + (plainOfText(t).match(/\S+/g)?.length ?? 0), 0), 0);
   const formulas = formulaCount(blocks);
   const labels = partLabels(blocks);
   return {
     ...(locs.length === 0 ? {} : { first: locs[0], last: locs[locs.length - 1] }),
-    ...(pages.length === 0 ? {} : { pages: [Math.min(...pages.map((p) => p.from)), Math.max(...pages.map((p) => p.to))] as const }),
+    /* 2026-12-08 — `pages`: der Bereich der ersten Serie des Teils; trägt er Seiten mehrerer Serien, je Serie einer in `pageRanges` (vorher EIN Bereich von der kleinsten zur größten Zahl über alle Bänder — er überschnitt jeden anderen Teil). */
+    ...(ranges.length === 0 ? {} : { pages: ranges[0]! }),
+    ...(ranges.length > 1 ? { pageRanges: ranges } : {}),
     ...(series.length === 0 ? {} : { series }),
     blocks: blocks.length,
     words,
@@ -486,9 +525,9 @@ export function placeInManifest(manifest: TextManifest, locator: string): TextPl
     if (hits.length > 1) return { status: 'found', part: hits[0], why: t('librarySource.place.spansParts', { count: hits.length }) };
     if (place.pages.length === 0) return { status: 'none', why: t('librarySource.place.notInParts') };
   }
-  const withPages = parts.filter((p) => p.pages !== undefined);
+  const withPages = parts.filter((p) => partPageRanges(p).length > 0);
   if (withPages.length === 0) return { status: 'none', why: t('librarySource.place.noPages') };
-  const hits = withPages.filter((p) => place.pages.some((want) => pagesOverlap(want, { from: p.pages![0], to: p.pages![1] })));
+  const hits = withPages.filter((p) => place.pages.some((want) => partPageRanges(p).some((r) => pagesOverlap(want, { from: r[0], to: r[1] }))));
   if (hits.length === 1) return { status: 'found', part: hits[0], why: '' };
   if (hits.length > 1) return { status: 'ambiguous', why: t('librarySource.place.pageAmbiguous') };
   return { status: 'none', why: t('librarySource.place.pageNotInParts') };
@@ -601,6 +640,8 @@ export function planSourceImport(raw: unknown, ctx: ImportContext): SourcePlan |
 
   if (!Array.isArray(raw.blocks) || raw.blocks.length === 0) return { error: t('librarySource.import.blocks') };
   const blocks: SourceBlock[] = [];
+  /* 2026-12-08 — je gespeichertem Block, wo er im Dokument stand („Block 4.2") — für Warnungen, die zwei Blöcke nennen. */
+  const blockWhere: string[] = [];
   const noteIds = new Set<string>();
   const noteRefs = new Set<string>();
   const seenLocs = new Map<string, string>();
@@ -625,7 +666,7 @@ export function planSourceImport(raw: unknown, ctx: ImportContext): SourcePlan |
   const seePage = (page: string, pdf: number | undefined, where: string, label: string) => {
     const v = pageValue(page);
     if (v === null) { warnings.push(t('librarySource.import.unreadablePage', { where, page, place: t(`librarySource.import.in.${label}`) })); return; }
-    if (lastPage !== null && v < lastPage) warnings.push(t('librarySource.import.pageOrder', { where, page }));
+    if (lastPage !== null && pageBand(v) === pageBand(lastPage) && v < lastPage) warnings.push(t('librarySource.import.pageOrder', { where, page }));
     lastPage = v;
     pageRun.push({ v, where });
     if (pdf !== undefined) { if (lastPdf !== null && pdf < lastPdf) warnings.push(t('librarySource.import.pdfOrder', { where, pdf })); lastPdf = pdf; }
@@ -719,6 +760,7 @@ export function planSourceImport(raw: unknown, ctx: ImportContext): SourcePlan |
         if (title !== '') block.title = fix(title);
         block.id = id;
         blocks.push(block as unknown as SourceBlock);
+        blockWhere.push(where);
         boxes += 1;
         const text = s(one.text).replace(/\r\n/g, '\n').trim();
         const children = Array.isArray(one.blocks) ? one.blocks : [];
@@ -754,6 +796,7 @@ export function planSourceImport(raw: unknown, ctx: ImportContext): SourcePlan |
       }
     }
     blocks.push(block as unknown as SourceBlock);
+    blockWhere.push(where);
   };
   raw.blocks.forEach((one, i) => take(one, t('librarySource.import.block', { n: i + 1 }), undefined, 0));
 
@@ -779,10 +822,18 @@ export function planSourceImport(raw: unknown, ctx: ImportContext): SourcePlan |
     if (texErrors > said.length) warnings.push(t('librarySource.import.texMore', { count: texErrors - said.length }));
   }
   const labelsHere = blocks.flatMap((b, i) => blockLabels(b).map((l) => ({ ...l, i })));
-  const twice = new Map<string, number>();
-  for (const l of labelsHere) twice.set(keyText(l.key), (twice.get(keyText(l.key)) ?? 0) + 1);
-  const doubles = [...twice.entries()].filter(([, n]) => n > 1).map(([k]) => labelsHere.find((l) => keyText(l.key) === k)!.label);
-  if (doubles.length > 0) warnings.push(t('librarySource.import.labelTwice', { list: doubles.slice(0, 8).join(', ') + (doubles.length > 8 ? ' …' : '') }));
+  /*
+   * 2026-12-08 — DASSELBE LABEL ZWEIMAL in diesem Teil: je Schlüssel eine Warnung mit dem Schlüssel („figure 1"), jedem
+   * Label, wie es dasteht, und dem Block. Labels gelten je Teil (ein anderer Teil darf „Rys. 1" wieder haben); ein Verweis
+   * trifft das erste. Ohne Nummer kein Schlüssel (zwei „Rysunek", viele „Dowód" stören nicht).
+   */
+  const byKey = new Map<string, typeof labelsHere>();
+  for (const l of labelsHere) byKey.set(keyText(l.key), [...(byKey.get(keyText(l.key)) ?? []), l]);
+  const doubles = [...byKey.entries()].filter(([, list]) => list.length > 1);
+  for (const [k, list] of doubles.slice(0, SHOWN_WARNINGS)) {
+    warnings.push(t('librarySource.import.labelTwiceAt', { key: k, count: list.length, list: list.slice(0, 6).map((l) => t('librarySource.import.labelAt', { label: l.label, where: blockWhere[l.i] ?? '' })).join(', ') + (list.length > 6 ? ' …' : '') }));
+  }
+  if (doubles.length > SHOWN_WARNINGS) warnings.push(t('librarySource.import.labelTwiceMore', { count: doubles.length - SHOWN_WARNINGS }));
   const others = (ctx.manifest?.parts ?? []).filter((p) => p.key !== key).flatMap((p) => (p.labels ?? []).map(readKeyText)).filter((k): k is LabelKey => k !== null);
   const missing: string[] = [];
   for (const ref of refs) {
@@ -1105,8 +1156,23 @@ export function textPlace(look: Lookup, find: TextFinder, workId: string, locato
   return none;
 }
 
-/** Teile eines Textes, die dieselben Stellen tragen wie ein neuer Teil (anderer Schlüssel) — wohl doppelt eingelesen. */
-export function overlapsWith(manifest: TextManifest | undefined, plan: SourcePlan): string[] {
+/**
+ * 2026-12-08 — WARUM ZWEI TEILE DOPPELT SCHEINEN, mit Schlüssel, Label und Grund:
+ *   sameContent  dieselben Blöcke (in derselben Datei verglichen; sonst: dieselben Seiten, Blöcke und Wörter)
+ *   samePlaces   genau dieselben Stellen (erste bis letzte) unter einem anderen Schlüssel
+ *   places       Stellen, die sich überschneiden, ohne dass einer den anderen umfasst
+ *   pages        mehr als eine gemeinsame Seite derselben Serie (eine Grenzseite allein zählt nicht)
+ * Ein Teil mit demselben Schlüssel wird ersetzt und steht hier nie.
+ */
+export interface OverlapFinding {
+  readonly key: string;
+  readonly label: string;
+  readonly reason: 'sameContent' | 'samePlaces' | 'places' | 'pages';
+  /** Was beide tragen, wie gedruckt („s. 12–14", „rozdz. 3"). */
+  readonly shared: string;
+}
+
+export function overlapFindings(manifest: TextManifest | undefined, plan: SourcePlan, blocksOf?: (key: string) => readonly SourceBlock[] | undefined): OverlapFinding[] {
   if (manifest === undefined) return [];
   const opts = placeOptions(plan.edition);
   const range = (first?: string, last?: string): Span | null => {
@@ -1116,41 +1182,66 @@ export function overlapsWith(manifest: TextManifest | undefined, plan: SourcePla
     return a === undefined || b === undefined ? null : { from: a.from, to: b.to };
   };
   const mine = range(plan.summary.first, plan.summary.last);
-  const myPages = plan.summary.pages;
-  return manifest.parts.filter((p) => p.key !== plan.portion.key).filter((p) => {
+  const myRanges = plan.summary.pageRanges ?? (plan.summary.pages === undefined ? [] : [plan.summary.pages]);
+  /* Derselbe Inhalt: sind die Blöcke des anderen Teils bekannt (dieselbe Datei), verglichen; sonst gleiche Seiten, Blöcke und Wörter. */
+  const sameContent = (p: ManifestPart): boolean => {
+    const theirs = blocksOf?.(p.key);
+    if (theirs !== undefined) return JSON.stringify(theirs) === JSON.stringify(plan.blocks);
+    return JSON.stringify(partPageRanges(p)) === JSON.stringify(myRanges) && p.blocks === plan.summary.blocks && p.words === plan.summary.words;
+  };
+  const placeText = (span: Span) => formatPlace({ scheme: plan.scheme, spans: [span], pages: [], rest: '' });
+  const out: OverlapFinding[] = [];
+  for (const p of manifest.parts) {
+    if (p.key === plan.portion.key) continue;
+    const say = (reason: OverlapFinding['reason'], shared: string) => out.push({ key: p.key, label: p.label, reason, shared });
     const theirs = range(p.first, p.last);
     if (mine !== null && theirs !== null) {
       /* Wo die Stellen sich treffen — nicht schon, wenn beide unter derselben Überschrift (einem Kapitel) beginnen. */
-      if (!overlap(mine, theirs)) return false;
+      if (!overlap(mine, theirs)) continue;
+      const same = JSON.stringify(mine) === JSON.stringify(theirs);
+      if (same) { say(sameContent(p) ? 'sameContent' : 'samePlaces', placeText(mine)); continue; }
       const wider = contains(theirs, mine) ? theirs : contains(mine, theirs) ? mine : null;
-      return wider === null || JSON.stringify(mine) === JSON.stringify(theirs);
+      if (wider === null) say('places', `${placeText(mine)} / ${placeText(theirs)}`);
+      continue;
     }
-    if (mine === null && theirs === null && myPages !== undefined && p.pages !== undefined) {
-      /*
-       * 2026-10-27 — Seiten: ein Kapitel endet oft mitten auf der Seite, auf der das nächste beginnt, und jeder Teil nennt
-       * die Seite, auf der er beginnt (er wird für sich gelesen). Teilen sich zwei Teile nur diese eine Grenzseite — das
-       * Ende des einen, der Anfang des anderen —, ist das kein doppelter Text. Doppelt ist, was darüber hinaus dieselben
-       * Seiten trägt, oder genau dieselben Seiten mit genau so vielen Blöcken und Wörtern (derselbe Teil, anderer Schlüssel).
-       */
-      const a = { from: myPages[0], to: myPages[1] };
-      const b = { from: p.pages[0], to: p.pages[1] };
-      if (!pagesOverlap(a, b)) return false;
+    const theirRanges = partPageRanges(p);
+    if (mine !== null || theirs !== null || myRanges.length === 0 || theirRanges.length === 0) continue;
+    /*
+     * 2026-10-27 — Seiten: ein Kapitel endet oft mitten auf der Seite, auf der das nächste beginnt, und jeder Teil nennt
+     * die Seite, auf der er beginnt. Teilen sich zwei Teile nur diese eine Grenzseite (auch: zwei Abschnitte auf einer
+     * Seite), ist das kein doppelter Text. 2026-12-08 — je Serie verglichen: Seiten verschiedener Serien treffen sich nie.
+     */
+    const common: [number, number][] = [];
+    let beyondBoundary = false;
+    for (const ra of myRanges) for (const rb of theirRanges) {
+      const a = { from: ra[0], to: ra[1] };
+      const b = { from: rb[0], to: rb[1] };
+      if (!pagesOverlap(a, b)) continue;
       const from = Math.max(a.from, b.from);
       const to = Math.min(a.to, b.to);
+      common.push([from, to]);
       const boundary = from === to && ((from === a.to && from === b.from) || (from === b.to && from === a.from));
-      const same = a.from === b.from && a.to === b.to && p.blocks === plan.summary.blocks && p.words === plan.summary.words;
-      return !boundary || same;
+      if (!boundary) beyondBoundary = true;
     }
-    return false;
-  }).map((p) => p.label);
+    if (common.length === 0) continue;
+    const shared = common.map((r, i) => (i === 0 ? pageRangeLabel(r) : pageRangeLabel(r).slice(3))).join(', ');
+    if (sameContent(p)) say('sameContent', shared);
+    else if (beyondBoundary) say('pages', shared);
+  }
+  return out;
 }
+
+/** Teile eines Textes, die dieselben Stellen tragen wie ein neuer Teil (anderer Schlüssel) — wohl doppelt eingelesen: ihre Labels. */
+export const overlapsWith = (manifest: TextManifest | undefined, plan: SourcePlan, blocksOf?: (key: string) => readonly SourceBlock[] | undefined): string[] =>
+  overlapFindings(manifest, plan, blocksOf).map((f) => f.label);
 
 /** Das neue Verzeichnis nach einem Teil: ersetzt (gleicher Schlüssel) oder dazu, geordnet. */
 export function nextManifest(before: TextManifest | undefined, work: string, plan: SourcePlan, partId: string): EntryData {
-  const { first, last, pages, series, blocks, words, formulas, labels } = plan.summary;
+  const { first, last, pages, pageRanges, series, blocks, words, formulas, labels } = plan.summary;
   const part: ManifestPart = {
     id: partId, key: plan.portion.key, label: plan.portion.label, order: plan.portion.order,
     ...(first === undefined ? {} : { first }), ...(last === undefined ? {} : { last }), ...(pages === undefined ? {} : { pages }),
+    ...(pageRanges === undefined ? {} : { pageRanges }),
     ...(series === undefined ? {} : { series }), blocks, words,
     ...(formulas === undefined ? {} : { formulas }), ...(labels === undefined ? {} : { labels })
   };
@@ -1192,7 +1283,8 @@ export function selectionLocator(blocks: readonly SourceBlock[], first: number, 
   }
   const pages = blockPages(blocks).slice(lo, hi + 1).filter((p): p is { from: number; to: number } => p !== null);
   if (pages.length === 0) return '';
-  return pageRangeLabel([Math.min(...pages.map((p) => p.from)), Math.max(...pages.map((p) => p.to))]);
+  /* 2026-12-08 — über zwei Serien: je Serie ein Bereich („s. 20, 1*–2*"), nicht von der kleinsten zur größten Zahl. */
+  return pageRangesOf(pages).map((r, i) => (i === 0 ? pageRangeLabel(r) : pageRangeLabel(r).slice(3))).join(', ');
 }
 
 /* -- Zwei Ausgaben nebeneinander ------------------------------------------------------------------ */

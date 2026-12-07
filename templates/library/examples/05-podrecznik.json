@@ -1,0 +1,33 @@
+{
+  "format": "recreatio/source-text",
+  "version": 1,
+  "work": {
+    "key": "przyklad-fizyka-2020",
+    "data": { "workType": "book", "title": "Fizyka dla początkujących", "subtitle": "Ruch jednostajny", "authors": ["@lis-maria"], "year": "2020", "language": "pl" }
+  },
+  "entries": [
+    { "kind": "person", "key": "lis-maria", "data": { "personType": "person", "givenNames": "Maria", "surname": "Lis" } }
+  ],
+  "scheme": "pages",
+  "edition": { "language": "pl", "macros": { "\\vv": "\\vec{v}" } },
+  "portions": [
+    {
+      "portion": { "key": "rozdz-3", "label": "3. Ruch jednostajny", "order": 3 },
+      "blocks": [
+        { "type": "page", "page": "41" },
+        { "type": "heading", "level": 1, "loc": "rozdz. 3", "text": "3. Ruch jednostajny" },
+        { "type": "statement", "kind": "definition", "label": "Definicja 3.1", "text": "Ruch jest jednostajny, gdy wartość prędkości $|\\vv|$ się nie zmienia." },
+        { "type": "paragraph", "text": "Droga przebyta w czasie $t$ wynosi wtedy $$s = v\\,t. \\tag{3.1}$$" },
+        { "type": "statement", "kind": "example", "label": "Przykład 3.2", "blocks": [
+          { "type": "paragraph", "text": "Rowerzysta jedzie z prędkością $v = 5\\ \\mathrm{m/s}$ przez $t = 60\\ \\mathrm{s}$. Ze wzoru {{ref (3.1)}} $s = 300\\ \\mathrm{m}$." }
+        ] },
+        { "type": "figure", "label": "Rys. 3.1", "text": "Wykres drogi od czasu w ruchu jednostajnym.", "alt": "Prosta wychodząca z początku układu współrzędnych, nachylona w górę; oś pozioma t, oś pionowa s." },
+        { "type": "table", "label": "Tabela 3.1", "text": "Pomiary z doświadczenia.", "columns": ["$t$ [s]", "$s$ [m]"], "rows": [["0", "0"], ["10", "50"], ["20", "100"]] },
+        { "type": "page", "page": "42" },
+        { "type": "heading", "level": 2, "text": "Ćwiczenia" },
+        { "type": "statement", "kind": "exercise", "label": "Ćwiczenie 3.1", "text": "Z tabeli {{ref tabela 3.1}} oblicz prędkość. Porównaj z {{ref rys. 3.1}}." },
+        { "type": "statement", "kind": "exercise", "label": "Ćwiczenie 3.2", "text": "Ile czasu potrzeba na przejechanie $1\\ \\mathrm{km}$ z prędkością z {{ref przykład 3.2}}?" }
+      ]
+    }
+  ]
+}

@@ -149,8 +149,17 @@ const PAGE_BODY = String.raw`(?:${BEFORE}{0,3}?\d{1,5}${AFTER}{0,3}|${AFTER}{0,3
 const ARABIC_PAGE = new RegExp(String.raw`^(${BEFORE}{0,3}?)(\d{1,5})(${AFTER}{0,3})$`, 'u');
 const ROMAN_LABEL = new RegExp(String.raw`^(${AFTER}{0,3}?)([ivxlcdm]+)(${AFTER}{0,3})$`, 'iu');
 
-/** Die Zeichen, die Setzer für Strich und Doppelstrich nehmen: ’ ′ ` ´ → ', ″ " → ''. */
-const primes = (text: string): string => text.replace(/[’′`´]/g, "'").replace(/[″"]/g, "''");
+/**
+ * 2026-12-08 — „8”" (das schliessende typographische Anführungszeichen direkt hinter einer Seitenzahl oder einem
+ * Zeichen) ist der Doppelstrich, wie „8"" und „8″": sonst las die Stelle „s. 8”" still die gewöhnliche Seite 8, und
+ * eine Einlage mit „8”" fiel mit Seite 8 zusammen (Mszał). Steht ein öffnendes „ oder “ im Text, bleibt ” ein
+ * Anführungszeichen („s. 12”" in einem Zitat). Der Dienst rechnet dasselbe (`AiAccess.Primes`).
+ */
+export const closingQuoteAsPrime = (text: string): string =>
+  /[„“]/.test(text) ? text : text.replace(/(?<=[0-9ivxlcdmIVXLCDM*'’′])”/g, "''");
+
+/** Die Zeichen, die Setzer für Strich und Doppelstrich nehmen: ’ ′ ` ´ → ', ″ " ” → ''. */
+const primes = (text: string): string => closingQuoteAsPrime(text).replace(/[’′`´]/g, "'").replace(/[″"]/g, "''");
 const upperAscii = (text: string): string => text.replace(/[a-z]/g, (c) => c.toUpperCase());
 
 /** Eine gedruckte Seite: ihre Serie (das Muster ihrer Zeichen) und ihre Zahl darin. */
@@ -212,6 +221,15 @@ function pageNumber(text: string): number | null {
   if (page.key === 'i') return page.k <= 9_999 ? ROMAN_PAGE + page.k : null;
   return page.k < BAND ? seriesIndex(page.key) * BAND + page.k : null;
 }
+
+/** 2026-12-08 — eine gedruckte Seite (genau ein Label, nichts daneben) als Zahl; `null`: keine Seite. */
+export const pageValueOf = (label: string): number | null => pageNumber(label);
+
+/** 2026-12-08 — das Band (die Serie) einer gespeicherten Seitenzahl: −1 römische Titelei, 0 gewöhnliche, sonst der Index. */
+export const pageBand = (n: number): number => (n < 0 ? -1 : Math.floor(n / BAND));
+
+/** 2026-12-08 — die kleinste und größte Zahl eines Bandes (für alte Bereiche über mehrere Serien). */
+export const bandBounds = (band: number): readonly [number, number] => (band < 0 ? [ROMAN_PAGE + 1, -1] : [band * BAND, band * BAND + BAND - 1]);
 
 /** Zu welcher Serie eine Seite gehört (`null`: ein Muster, das hier noch niemand gelesen hat), und ihre Zahl darin. */
 function pageSeriesOf(n: number): { readonly series: string | null; readonly k: number } {
@@ -515,7 +533,7 @@ const READERS: Readonly<Record<SchemeId, ((text: string) => { spans: Span[]; res
  * Regel des Werks. Bei `pages` ist eine nackte Zahl eine Seite („23" = „s. 23").
  */
 export function parsePlace(text: string, scheme: SchemeId, options: PlaceOptions = {}): Place {
-  const source = ws(text ?? '');
+  const source = closingQuoteAsPrime(ws(text ?? ''));
   if (source === '') return { scheme, spans: [], pages: [], rest: '' };
   /*
     2026-10-25 — MEHRERE STÜCKE, durch „;" getrennt (Anfang, Mitte, Ende): „s. 45–47; 52; 58–60",

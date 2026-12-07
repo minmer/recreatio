@@ -1,0 +1,37 @@
+{
+  "format": "recreatio/source-text",
+  "version": 1,
+  "work": {
+    "key": "przyklad-modlitewnik-1950",
+    "data": { "workType": "book", "title": "Modlitewnik parafialny (przykład)", "year": "1950", "language": "pl", "pageSeries": "xii 1 1*" }
+  },
+  "scheme": "pages",
+  "edition": { "language": "pl", "note": "Trzy serie stron: rzymska przedmowa (i–xii), część główna (1–…), dodatek z gwiazdką (1*–…)." },
+  "portions": [
+    {
+      "portion": { "key": "przedmowa", "label": "Przedmowa", "order": 1 },
+      "blocks": [
+        { "type": "page", "page": "xi" },
+        { "type": "heading", "level": 1, "text": "Przedmowa" },
+        { "type": "paragraph", "text": "Modlitewnik ten zebrano dla wiernych, którzy chcą modlić się razem {{page xii}} z Kościołem przez cały rok." }
+      ]
+    },
+    {
+      "portion": { "key": "modlitwy-poranne", "label": "Modlitwy poranne", "order": 2 },
+      "blocks": [
+        { "type": "page", "page": "1" },
+        { "type": "heading", "level": 1, "loc": "rozdz. 1", "text": "Modlitwy poranne" },
+        { "type": "paragraph", "text": "W imię Ojca i Syna, i Ducha Świętego. Amen." },
+        { "type": "paragraph", "text": "Boże, Ty mnie strzeżesz w nocy {{page 2}} i budzisz do światła dnia." }
+      ]
+    },
+    {
+      "portion": { "key": "dodatek-piesni", "label": "Dodatek. Pieśni", "order": 3 },
+      "blocks": [
+        { "type": "page", "page": "1*" },
+        { "type": "heading", "level": 1, "text": "Dodatek. Pieśni" },
+        { "type": "paragraph", "text": "Kiedy ranne wstają zorze, Tobie ziemia, Tobie morze, {{page 2*}} Tobie śpiewa żywioł wszelki." }
+      ]
+    }
+  ]
+}

@@ -406,5 +406,30 @@
     "topic": "Thema",
     "knowledge": "Wissen",
     "texttype": "Textart"
+  },
+  "dup": {
+    "tab": "Duplikate",
+    "lede": "Einträge, die wohl dasselbe meinen. Zusammenführen: der Behaltene übernimmt, was der andere hat, und jeder Verweis — in dieser und jeder anderen Bibliothek und Wissensbasis, in der du schreiben darfst — zeigt danach auf ihn. Verweise anderswo finden ihn auch.",
+    "none": "Keine Duplikate gefunden.",
+    "sure": "Gleich",
+    "likely": "Wahrscheinlich gleich",
+    "why": {
+      "isbn": "gleiche ISBN {value}",
+      "ismn": "gleiche ISMN {value}",
+      "doi": "gleiche DOI {value}",
+      "title": "gleicher Titel „{value}“",
+      "name": "gleicher Name „{value}“"
+    },
+    "pointing": "{count} Verweise",
+    "keepLeft": "Linken behalten",
+    "keepRight": "Rechten behalten",
+    "notSame": "Nicht dasselbe",
+    "ask": "„{drop}“ in „{keep}“ zusammenführen? „{drop}“ wird gelöscht; seine {count} Verweise zeigen danach auf „{keep}“.",
+    "done": "Zusammengeführt. {count} Einträge zeigen jetzt auf den behaltenen.",
+    "doneSome": "Zusammengeführt. {count} Einträge zeigen jetzt auf den behaltenen; {failed} ließen sich hier nicht ändern — sie finden ihn weiter über den alten Verweis.",
+    "boxTitle": "Dasselbe Werk?",
+    "mergeHere": "In diesen zusammenführen",
+    "pickOther": "Einen anderen Eintrag in diesen zusammenführen",
+    "pickPlaceholder": "Nach Titel oder Schlüssel suchen"
   }
 }

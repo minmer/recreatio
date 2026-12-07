@@ -77,12 +77,14 @@
       "one": "…und noch {count} Formel, die sich nicht setzen lässt — der Leser zeigt sie als LaTeX-Code.",
       "other": "…und noch {count} Formeln, die sich nicht setzen lassen — der Leser zeigt sie als LaTeX-Code."
     },
-    "labelTwice": "Dieselbe Bezeichnung mehrmals: {list} — Verweise treffen die erste.",
     "refNoNumber": "„{label}“ ({where}, ohne Nummer)",
     "refAt": "„{label}“ ({where})",
     "refsMissing": "Verweise {{ref …}} ohne Ziel im gespeicherten Text: {list} — das Ziel kann in einem Teil stehen, den es noch nicht gibt.",
     "gapAt": "{pages} (vor: {where})",
-    "pagesMissing": "Fehlende Seiten: {list} — markiere auch leere Seiten und ganzseitige Abbildungen ({{page …}} oder ein \"page\"-Block), damit man sieht, dass nichts verloren ging."
+    "pagesMissing": "Fehlende Seiten: {list} — markiere auch leere Seiten und ganzseitige Abbildungen ({{page …}} oder ein \"page\"-Block), damit man sieht, dass nichts verloren ging.",
+    "labelTwiceAt": "Die Bezeichnung „{key}“ steht {count}-mal in diesem Teil: {list} — Verweise treffen die erste. Gib jeder eine eigene Nummer oder teile den Teil.",
+    "labelAt": "„{label}“ ({where})",
+    "labelTwiceMore": "… und {count} weitere doppelte Bezeichnungen."
   },
   "describe": {
     "examplesHead": "## Beispiele",
@@ -132,9 +134,12 @@
     "adds": "Fügt den Teil „{label}“ ({key}) hinzu: {items}.",
     "replaces": "Ersetzt den Teil „{label}“ ({key}): {items}.",
     "setScheme": "Stellenschema des Werks: {label} („{scheme}“).",
-    "overlap": "der Teil „{other}“ umfasst dieselben Stellen — ist das nicht derselbe Abschnitt unter einem anderen Schlüssel?",
     "nothing": "Nichts zu importieren.",
-    "typesetting": "Das Setzen der Formeln ({n}) läuft noch — gleich sagt die Vorschau, ob alle durchgehen."
+    "typesetting": "Das Setzen der Formeln ({n}) läuft noch — gleich sagt die Vorschau, ob alle durchgehen.",
+    "overlapSameContent": "Teil „{label}“ [{key}] hat denselben Inhalt wie Teil „{other}“ [{otherKey}] ({shared}) — derselbe Abschnitt zweimal unter einem anderen Schlüssel?",
+    "overlapSamePlaces": "Teil „{label}“ [{key}] umfasst genau dieselben Stellen wie Teil „{other}“ [{otherKey}] ({shared}) — derselbe Abschnitt unter einem anderen Schlüssel?",
+    "overlapPlaces": "Teil „{label}“ [{key}] und Teil „{other}“ [{otherKey}] überschneiden sich in ihren Stellen ({shared}), ohne dass einer den anderen umfasst.",
+    "overlapPages": "Teil „{label}“ [{key}] und Teil „{other}“ [{otherKey}] teilen mehr als eine Seite derselben Serie ({shared}) — eine gemeinsame Grenzseite wäre in Ordnung."
   },
   "write": {
     "unchanged": "„{label}“: keine Änderungen.",
@@ -255,7 +260,10 @@
     "reader": "Leser",
     "failed": "Dieser Abschnitt lässt sich gerade nicht öffnen.",
     "notInPart": "In diesem Teil des Textes ist diese Stelle nicht zu sehen.",
-    "more": { "one": "… und weiter ({count} Block) — im Leser.", "other": "… und weiter ({count} Blöcke) — im Leser." }
+    "more": {
+      "one": "… und weiter ({count} Block) — im Leser.",
+      "other": "… und weiter ({count} Blöcke) — im Leser."
+    }
   },
   "scheme": {
     "pages": {

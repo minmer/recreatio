@@ -295,5 +295,8 @@
     "otherLibrary": "Ten wpis należy do innej biblioteki.",
     "loadFailed": "Nie udało się wczytać biblioteki.",
     "batchFallback": "Zapis wszystkiego naraz się nie udał ({reason}) — wpisy zapisano zamiast tego po kilka."
+  },
+  "merge": {
+    "otherKind": "Scalać można tylko wpisy tego samego rodzaju."
   }
 }

@@ -27,6 +27,7 @@ import { PassageBox, Relations } from './LibraryRelations';
 import { KnowledgeBox, KnowledgeLine } from './LibraryKnowledge';
 import { FieldList } from './LibraryFields';
 import { useEntryDraft } from './entryDraft';
+import { MergeBox } from './DuplicateBoxes';
 import { SourceBox, type SourceTargets } from './SourceBox';
 
 /** Die Liste, zu der eine Art gehört (`#/workspace/library/<id>/<reiter>`). */
@@ -151,6 +152,7 @@ function Editor({ store, library, existing, kind, preset, sources }: {
           {saved !== undefined && <Relations store={store} library={library} entry={saved} />}
           {kind === 'quote' && str(data, 'text') !== '' && <section className="lib-box"><h2 className="lib-box-h">{t('common.preview')}</h2><QuoteFigure entry={live} look={store} /></section>}
           {!readOnly || saved !== undefined ? <EntryJson store={store} entry={saved ?? live} isNew={saved === undefined} format={libraryFormat(store, library.name)} home={(made) => here(made)} /> : null}
+          {saved !== undefined && !readOnly && (kind === 'work' || kind === 'person') && <MergeBox store={store} libraryId={library.libraryId} entry={saved} />}
           {saved !== undefined && !readOnly && <DeleteBox store={store} entry={saved} back={here(back)} />}
         </aside>
       </div>

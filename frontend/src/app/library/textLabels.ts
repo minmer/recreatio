@@ -89,7 +89,11 @@ export function kindOfWord(text: string): string | null {
   return null;
 }
 
-const NUMBER = /\(\s*([^()]{1,24}?)\s*\)|((?:[0-9]+|[IVXLC]+|[A-Z])(?:[.\-–][0-9A-Za-z]+)*[a-z]?\*?)/u;
+/**
+ * 2026-12-08 — eine Nummer ist ein ganzes Wort: „M" in „Modlitwa", „K" in „Kolekta" sind keine (vorher wurde jeder Titel
+ * mit grossem Anfangsbuchstaben zur Nummer seines ersten Buchstabens, und „Modlitwa nad darami" stiess mit „Msza" zusammen).
+ */
+const NUMBER = /\(\s*([^()]{1,24}?)\s*\)|(?<![\p{L}\p{N}])((?:[0-9]+|[IVXLC]+|[A-Z])(?:[.\-–][0-9A-Za-z]+)*[a-z]?\*?)(?![\p{L}\p{N}])/u;
 
 export interface LabelKey {
   /** `theorem`, `eq`, `figure` … — `null`: nur eine Nummer („2.3"). */
@@ -112,6 +116,14 @@ export function labelKey(text: string, fallback: string | null = null): LabelKey
   const m = NUMBER.exec(rest);
   if (m === null) return null;
   if (m[1] !== undefined) return { kind: word ?? (fallback === null || fallback === 'eq' ? 'eq' : fallback), num: tidyNum(m[1]) };
+  /*
+   * 2026-12-08 — eine Aussage ohne bekannte Art (`other`: „Prefacja I", „Kolekta 2"): die Wörter vor der Nummer sind ihre Art
+   * („prefacja"), sonst stiessen „Prefacja I" und „Modlitwa I" zusammen. Ein Verweis ohne Art trifft sie weiter.
+   */
+  if (word === null && fallback === 'other') {
+    const head = fold(rest.slice(0, m.index)).replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+    if (head !== '') return { kind: head, num: tidyNum(m[2]!) };
+  }
   return { kind: word ?? fallback, num: tidyNum(m[2]!) };
 }
 

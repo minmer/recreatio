@@ -438,5 +438,30 @@
     "topic": "Temat",
     "knowledge": "Wiedza",
     "texttype": "Rodzaj tekstu"
+  },
+  "dup": {
+    "tab": "Duplikaty",
+    "lede": "Wpisy, które najpewniej dotyczą tego samego. Scal je: zachowany przejmuje to, co ma drugi, a każde odwołanie — w tej i w każdej innej bibliotece i bazie wiedzy, w której możesz pisać — wskazuje potem na niego. Odwołania gdzie indziej też go znajdą.",
+    "none": "Nie znaleziono duplikatów.",
+    "sure": "To samo",
+    "likely": "Prawdopodobnie to samo",
+    "why": {
+      "isbn": "ten sam ISBN {value}",
+      "ismn": "ten sam ISMN {value}",
+      "doi": "ten sam DOI {value}",
+      "title": "ten sam tytuł „{value}”",
+      "name": "to samo imię i nazwisko „{value}”"
+    },
+    "pointing": "odwołań: {count}",
+    "keepLeft": "Zachowaj lewy",
+    "keepRight": "Zachowaj prawy",
+    "notSame": "To nie to samo",
+    "ask": "Scalić „{drop}” z „{keep}”? „{drop}” zostanie usunięty; jego odwołania ({count}) wskażą potem na „{keep}”.",
+    "done": "Scalono. Wpisów wskazujących teraz na zachowany: {count}.",
+    "doneSome": "Scalono. Wpisów wskazujących teraz na zachowany: {count}; {failed} nie dało się tu zmienić — znajdą go dalej przez stare odwołanie.",
+    "boxTitle": "To samo dzieło?",
+    "mergeHere": "Scal z tym wpisem",
+    "pickOther": "Scal inny wpis z tym",
+    "pickPlaceholder": "Szukaj po tytule lub kluczu"
   }
 }

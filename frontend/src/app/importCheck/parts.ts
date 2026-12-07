@@ -19,8 +19,8 @@ import { readCommunity } from '../communities/communityJson';
 import { planLibraryImport, type ImportBase } from '../library/libraryJson';
 import { planLiturgyImport, problemLine } from '../library/liturgy/liturgyJson';
 import { effectiveEntities } from '../library/liturgy/defaults';
-import { planWorkWithText } from '../library/sourceImport';
-import { planSourceImport } from '../library/sourceText';
+import { planWorkWithText, previewPortions } from '../library/sourceImport';
+import { portionDocs } from '../library/sourceText';
 import { planQuotes, type QuoteBase } from '../library/libraryQuotes';
 import { planScriptoriumImport } from '../scriptorium/scriptoriumJson';
 import { candidateOf, planCombinedImport, splitKnowledge } from '../scriptorium/work/combinedImport';
@@ -219,10 +219,8 @@ export const checkSourceText = (doc: unknown): RawCheck => {
     /* Das Werk, das das Dokument nennt ("work": "@klucz") — sonst ein Beispielwerk. */
     const named = isObject(read.value) && typeof read.value.work === 'string' ? read.value.work.trim().replace(/^@/, '') : '';
     const work = named === '' ? SAMPLE_WORK : { ...SAMPLE_WORK, id: named, key: named } as LibEntry;
-    const plan = planSourceImport(read.value, { work });
-    if ('error' in plan) return plan;
-    const p = plan as unknown as { lines?: readonly string[]; warnings?: readonly string[] };
-    return { lines: p.lines ?? [], warnings: p.warnings ?? [] };
+    /* 2026-12-08 — wie der Import: auch ein Dokument mit "portions" (vorher Fehler „blocks"), mit Überschneidungen zwischen den Teilen und je Teil einer Zeile. */
+    return previewPortions(work, undefined, portionDocs(read.value));
   });
 };
 

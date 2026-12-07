@@ -287,5 +287,8 @@
     "otherLibrary": "Dieser Eintrag gehört zu einer anderen Bibliothek.",
     "loadFailed": "Die Bibliothek konnte nicht geladen werden.",
     "batchFallback": "Alles auf einmal zu speichern ging nicht ({reason}) — die Einträge wurden stattdessen zu mehreren gespeichert."
+  },
+  "merge": {
+    "otherKind": "Zusammenführen geht nur bei Einträgen derselben Art."
   }
 }

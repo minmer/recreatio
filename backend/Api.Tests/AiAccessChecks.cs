@@ -385,6 +385,11 @@ internal static class AiAccessChecks
             check(AiAccess.PageWord(618_500_012) == "12*" && AiAccess.PageWord(AiAccess.PageValue("(7)")!.Value) == "(7)" && AiAccess.PageWord(AiAccess.PageValue("[7]")!.Value) == "[7]"
                 && AiAccess.PageWord(AiAccess.PageValue("†3")!.Value) == "†3" && AiAccess.PageWord(AiAccess.PageValue("iv*")!.Value) == "iv*" && AiAccess.PageWord(-9_988) == "xii",
                 "texts: pages of any series written back as printed (12*, (7), [7], †3, iv*, xii)");
+            /* 2026-12-08 — „8”", „8"", „8″" und „8''" sind EINE Serie (Doppelstrich), getrennt von 8, (8), [8], 8*, 8' (app-source-text-check rechnet dasselbe). */
+            check(AiAccess.PageValue("8”") == 818_500_008 && AiAccess.PageValue("8''") == 818_500_008 && AiAccess.PageValue("8\"") == AiAccess.PageValue("8''") && AiAccess.PageValue("8″") == AiAccess.PageValue("8''")
+                && new[] { "8", "(8)", "[8]", "8*", "8'", "8''", "A8", "8**" }.Select(AiAccess.PageValue).Distinct().Count() == 8 && AiAccess.PageValue("„8”") is null
+                && AiAccess.PageWord(AiAccess.PageValue("8”")!.Value) == "8''",
+                "texts: a closing typographic quote after a page number is the double prime — never plain page 8; quoted „8” is no page");
             AiAccess.RememberSeries(["Q#"]);
             check(AiAccess.PageWord(AiAccess.SeriesIndex("Q#") * 100_000 + 5) == "Q5", "texts: a series named by the snapshot (pageSeries) is written back before any of its pages was read");
             var missal = new AiAccess.TextPart { Key = "wstep", Label = "Wstęp", Order = 0, Pages = [618_500_012, 618_500_013] };

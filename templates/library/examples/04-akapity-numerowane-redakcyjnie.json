@@ -1,0 +1,32 @@
+{
+  "format": "recreatio/source-text",
+  "version": 1,
+  "work": {
+    "key": "przyklad-rozwazania-2025",
+    "data": { "workType": "book", "title": "Rozważania o ciszy", "authors": ["@kaminski-tomasz"], "year": "2025", "language": "pl" }
+  },
+  "entries": [
+    { "kind": "person", "key": "kaminski-tomasz", "data": { "personType": "person", "givenNames": "Tomasz", "surname": "Kamiński" } }
+  ],
+  "scheme": "outline",
+  "edition": { "language": "pl", "note": "Numery akapitów (ak.) są REDAKCYJNE: nadane przy imporcie, w źródle ich nie ma. Liczone od 1 w każdym rozdziale; liczy się każdy akapit tekstu głównego (paragraph, quote, list); nagłówki, przypisy i podpisy się nie liczą." },
+  "portions": [
+    {
+      "portion": { "key": "rozdz-1", "label": "Rozdział 1. Zanim zaczniesz mówić", "order": 1 },
+      "blocks": [
+        { "type": "heading", "level": 1, "loc": "rozdz. 1", "text": "Rozdział 1. Zanim zaczniesz mówić" },
+        { "type": "paragraph", "loc": "rozdz. 1, ak. 1", "text": "Cisza nie jest brakiem słów. Jest miejscem, w którym słowo może zostać usłyszane." },
+        { "type": "paragraph", "loc": "rozdz. 1, ak. 2", "text": "Kto nigdy nie milczy, ten nie wie, co mówi." },
+        { "type": "quote", "loc": "rozdz. 1, ak. 3", "text": "Jest czas milczenia i czas mówienia (Koh 3,7)." }
+      ]
+    },
+    {
+      "portion": { "key": "rozdz-2", "label": "Rozdział 2. Cisza wspólnoty", "order": 2 },
+      "blocks": [
+        { "type": "heading", "level": 1, "loc": "rozdz. 2", "text": "Rozdział 2. Cisza wspólnoty" },
+        { "type": "paragraph", "loc": "rozdz. 2, ak. 1", "text": "Wspólne milczenie jest trudniejsze niż samotne, bo trzeba w nim znieść obecność drugiego." },
+        { "type": "list", "loc": "rozdz. 2, ak. 2", "ordered": true, "items": ["Milczenie przy stole.", "Milczenie po modlitwie.", "Milczenie nocy."] }
+      ]
+    }
+  ]
+}

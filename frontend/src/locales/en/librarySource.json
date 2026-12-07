@@ -77,12 +77,14 @@
       "one": "…and {count} more formula that cannot be typeset — the reader will show it as LaTeX code.",
       "other": "…and {count} more formulas that cannot be typeset — the reader will show them as LaTeX code."
     },
-    "labelTwice": "The same label several times: {list} — references will hit the first one.",
     "refNoNumber": "“{label}” ({where}, no number)",
     "refAt": "“{label}” ({where})",
     "refsMissing": "References {{ref …}} without a target in the saved text: {list} — the target may be in a part that is not there yet.",
     "gapAt": "{pages} (before: {where})",
-    "pagesMissing": "Missing pages: {list} — mark empty pages and full-page figures too ({{page …}} or a \"page\" block), so it is clear nothing got lost."
+    "pagesMissing": "Missing pages: {list} — mark empty pages and full-page figures too ({{page …}} or a \"page\" block), so it is clear nothing got lost.",
+    "labelTwiceAt": "Label “{key}” appears {count} times in this part: {list} — references hit the first one. Give each a distinct number or split the part.",
+    "labelAt": "“{label}” ({where})",
+    "labelTwiceMore": "… and {count} more doubled labels."
   },
   "describe": {
     "examplesHead": "## Examples",
@@ -132,9 +134,12 @@
     "adds": "Will add the part “{label}” ({key}): {items}.",
     "replaces": "Will replace the part “{label}” ({key}): {items}.",
     "setScheme": "Place layout of the work: {label} (“{scheme}”).",
-    "overlap": "the part “{other}” covers the same places — isn't it the same passage under another key?",
     "nothing": "Nothing to import.",
-    "typesetting": "Typesetting the formulas ({n}) is still running — in a moment the preview will say whether they all pass."
+    "typesetting": "Typesetting the formulas ({n}) is still running — in a moment the preview will say whether they all pass.",
+    "overlapSameContent": "part “{label}” [{key}] has the same content as part “{other}” [{otherKey}] ({shared}) — the same passage imported twice under another key?",
+    "overlapSamePlaces": "part “{label}” [{key}] covers exactly the same places as part “{other}” [{otherKey}] ({shared}) — the same passage under another key?",
+    "overlapPlaces": "part “{label}” [{key}] and part “{other}” [{otherKey}] overlap in their places ({shared}) without one containing the other.",
+    "overlapPages": "part “{label}” [{key}] and part “{other}” [{otherKey}] share more than one page of the same series ({shared}) — one page shared at a boundary would be fine."
   },
   "write": {
     "unchanged": "“{label}”: no changes.",
@@ -255,7 +260,10 @@
     "reader": "reader",
     "failed": "This passage cannot be opened right now.",
     "notInPart": "This place cannot be seen in this part of the text.",
-    "more": { "one": "… and more ({count} block) — in the reader.", "other": "… and more ({count} blocks) — in the reader." }
+    "more": {
+      "one": "… and more ({count} block) — in the reader.",
+      "other": "… and more ({count} blocks) — in the reader."
+    }
   },
   "scheme": {
     "pages": {

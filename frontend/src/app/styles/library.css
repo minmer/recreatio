@@ -526,3 +526,17 @@ audio.lib-music-view { inline-size: 100%; }
 @media (forced-colors: active) {
   .lib-c-mark { background: Mark; color: MarkText; }
 }
+
+/* 2026-12-08 — doppelte Einträge: Paare nebeneinander, der Kasten am Eintrag. */
+.lib-dup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-3); }
+.lib-dup { border: 1px solid var(--wk-line); border-radius: var(--wk-radius); padding: var(--wk-space-3); display: grid; gap: var(--wk-space-2); }
+.lib-dup.is-sure { border-color: var(--wk-accent); }
+.lib-dup-why { margin: 0; font-weight: 600; }
+.lib-dup-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--wk-space-2); }
+.lib-dup-side { display: grid; gap: 0.2rem; padding: var(--wk-space-2); background: var(--wk-accent-soft); border-radius: var(--wk-radius); }
+.lib-dup-title { font-weight: 600; }
+.lib-dup-key { font-size: var(--wk-text-xs); }
+.lib-merge-hint { display: grid; gap: var(--wk-space-1); padding-bottom: var(--wk-space-2); border-bottom: 1px solid var(--wk-line); }
+.lib-merge-hint.is-sure p { font-weight: 600; }
+.lib-merge-found { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.lib-merge-found li { display: flex; justify-content: space-between; gap: var(--wk-space-2); align-items: baseline; }

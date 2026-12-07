@@ -1,0 +1,31 @@
+{
+  "format": "recreatio/source-text",
+  "version": 1,
+  "work": {
+    "key": "przyklad-epub-strony-2019",
+    "data": { "workType": "book", "title": "Mała historia dzwonów", "authors": ["@zielinski-piotr"], "publisher": "Wydawnictwo Przykładowe", "year": "2019", "edition": "wyd. 2", "language": "pl" }
+  },
+  "entries": [
+    { "kind": "person", "key": "zielinski-piotr", "data": { "personType": "person", "givenNames": "Piotr", "surname": "Zieliński" } }
+  ],
+  "scheme": "pages",
+  "edition": { "language": "pl", "note": "EPUB z listą stron (nav page-list) odpowiadającą wydaniu drukowanemu z 2019 r.; granice stron wzięte z kotwic epub:type=\"pagebreak\"." },
+  "portions": [
+    {
+      "portion": { "key": "wstep", "label": "Wstęp", "order": 1 },
+      "blocks": [
+        { "type": "page", "page": "ix" },
+        { "type": "heading", "level": 1, "text": "Wstęp" },
+        { "type": "paragraph", "text": "Dzwon jest instrumentem, który gra dla tych, którzy go nie widzą. Ta książka opowiada {{page x}} o jego drodze z odlewni na wieżę." }
+      ]
+    },
+    {
+      "portion": { "key": "rozdz-1", "label": "1. Odlewnia", "order": 2 },
+      "blocks": [
+        { "type": "page", "page": "1" },
+        { "type": "heading", "level": 1, "loc": "rozdz. 1", "text": "1. Odlewnia" },
+        { "type": "paragraph", "text": "Forma dzwonu powstaje z gliny, wosku i cierpliwości. Odlewnik mierzy grubość ścianki {{page 2}} szablonem, który przechodzi z ojca na syna." }
+      ]
+    }
+  ]
+}
