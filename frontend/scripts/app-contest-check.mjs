@@ -298,6 +298,23 @@ try {
     assert.equal(later.find((r) => r.participant === 'a').lost, 0);
   });
 
+  check('standings: arrows (place before) only while the newest round is shown revealed — never during the next question, at the end, or for a kicked person', () => {
+    seq = 2500;
+    const r0 = reveal(0, 20_000, [res('a', true, 1000)], [sc('a', 100, 1), sc('b', 0, 0), sc('c', 0, 0), sc('d', 0, 0)]);
+    const r1 = reveal(1, 40_000, [res('d', true, 1000)], [sc('a', 100, 1), sc('d', 100, 1), sc('b', 0, 0), sc('c', 0, 0)]);
+    const base = [...people(), q(0, 10_000), r0, q(1, 30_000), r1];
+    const shown = new Map(M.standings(M.readContest(base)).map((r) => [r.participant, r]));
+    assert.equal(shown.get('d').prevPlace, 2, 'shown round: d was tied second (0 points) …'); assert.equal(shown.get('d').place, 1, '… and now ties a for first');
+    const open = M.standings(M.readContest([...base, q(2, 50_000), answer('b', 2, 51_000, 1, 1000, 50_000)]));
+    assert.ok(open.every((r) => r.prevPlace === null), 'an open question shows no arrows (its result is not shown yet)');
+    const ended = M.standings(M.readContest([...base, ev('scores', 60_000, null, { final: true, scores: [sc('a', 100, 1), sc('d', 100, 1), sc('b', 0, 0), sc('c', 0, 0)] })]));
+    assert.ok(ended.every((r) => r.prevPlace === null), 'no arrows at the end');
+    /* b kicked after round 0: c keeps its place against the same people — no arrow from a missing row. */
+    const kicked = new Map(M.standings(M.readContest([...people(), q(0, 10_000), reveal(0, 20_000, [res('a', true, 1000)], [sc('a', 100, 1), sc('b', 50, 1), sc('c', 0, 0), sc('d', 0, 0)]), ev('kick', 25_000, { participant: 'b' }), q(1, 30_000),
+      reveal(1, 40_000, [], [sc('a', 100, 1), sc('c', 0, 0), sc('d', 0, 0)])])).map((r) => [r.participant, r]));
+    assert.equal(kicked.get('c').prevPlace, kicked.get('c').place, 'kicked person does not move the others');
+  });
+
   check('standings: climbing 3 places in one round earns "climber"; late answers count for nothing', () => {
     seq = 3000;
     const r0 = reveal(0, 20_000, [res('a', true, 1000), res('b', true, 1000), res('c', true, 1000)], [sc('a', 300, 1), sc('b', 200, 1), sc('c', 100, 1), sc('d', 0, 0)]);

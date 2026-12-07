@@ -498,6 +498,8 @@
     "addPerson": "Dodaj osobę",
     "swapPerson": "Pokaż zamiast",
     "svgSays": "Wykres: {kind}. Strzałki przechodzą pytanie po pytaniu.",
+    "keysSay": "Strzałki w lewo i w prawo: pytanie po pytaniu. Strzałki w górę i w dół: osoba po osobie. Esc: puść.",
+    "linkSays": "Wskaż linię albo wiersz tabeli (lub dotknij go), by zobaczyć tę osobę w obu miejscach.",
     "tipRace": "{points} pkt · miejsce {place} · +{gained}",
     "nobody": "Nikt nie dostał punktów",
     "tipBest": "Najwięcej: {name} · {points} pkt",

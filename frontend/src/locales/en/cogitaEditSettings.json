@@ -110,20 +110,9 @@
     "max": "max"
   },
   "rules": {
-    "fallback": "Rules",
     "title": "Live session rules",
-    "own": "— own rules ({n}) —",
-    "fromPreset": "+ from presets",
-    "roundTimer": "Time per question (s)",
-    "actionTimer": "After the first answer (s)",
-    "baseCorrect": "For a correct answer",
-    "firstBonus": "Bonus for the first",
-    "speedBonus": "Speed bonus (max)",
-    "streakBonus": "Streak bonus",
-    "penalty": "Penalty for a mistake",
-    "autoNext": "next question automatically",
-    "save": "Save rules",
-    "foreign": "These rules are from “{name}” — they work here and are changed there."
+    "own": "— templates ({n}) —",
+    "save": "Save rules"
   },
   "looks": {
     "title": "Looks",

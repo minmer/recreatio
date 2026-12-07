@@ -57,6 +57,7 @@ import { impliedImportWarnings, impliedSettingsIn } from './impliedImport';
 import { variantImportWarnings } from './variantsImport';
 import { readGroup, refList } from './variants';
 import { readMap } from '../ui/geo/mapSpec';
+import { readTime, TIME_MAX, TIME_MIN } from './rules';
 import { IMPLIED_DEFAULTS } from './implied';
 import { IMPLIED_EXAMPLE } from './impliedExample';
 export { IMPLIED_EXAMPLE } from './impliedExample';
@@ -1151,6 +1152,15 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     if (!e.kinds.includes('question') || e.data.map === undefined) continue;
     for (const w of readMap(e.data.map).warnings.slice(0, 5)) warnings.push(t('cogitaData.import.questionMap', { name: str(e.data.prompt).slice(0, 60) || e.id, warning: w }));
   }
+  /* 2026-12-07 — der Zeitwert einer Frage ("time", `rules.ts` `readTime`): keine Zahl > 0 — übergangen; ausserhalb 0,2–10 — begrenzt. */
+  for (const e of entities) {
+    const raw = e.data.time;
+    if (!e.kinds.includes('question') || raw === undefined || raw === null || raw === '') continue;
+    const name = str(e.data.prompt).slice(0, 60) || e.id;
+    const n = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw.replace(',', '.')) : Number.NaN;
+    if (!Number.isFinite(n) || n <= 0) warnings.push(t('cogitaData.import.questionTime', { name, value: JSON.stringify(raw) }));
+    else if (n < TIME_MIN || n > TIME_MAX) warnings.push(t('cogitaData.import.questionTimeClamped', { name, value: String(n), used: String(readTime(n) ?? 1) }));
+  }
   /*
     2026-11-22 (guide-good-world §1.3, I7) — ANDERE STUFEN DER EROBERUNG (z. B. 3 → 2): klar gesagt, und was das für die Lernenden
     heisst (`levelsChange.ts`: Stufen werden aus den Durchgängen gerechnet — was die neuen Regeln geben, geht nie verloren).
@@ -1918,6 +1928,7 @@ ${t('cogitaDataFormat.question.body.s11Feedback')}
 ${t('cogitaDataFormat.question.body.s12Build')}
 ${t('cogitaDataFormat.question.body.s16Reading')}
 ${t('cogitaDataFormat.question.body.s17Map')}
+${t('cogitaDataFormat.question.body.s18Time')}
 ${t('cogitaDataFormat.question.body.s13Code')}
 ${t('cogitaDataFormat.question.body.s14Generate')}
 ${t('cogitaDataFormat.question.body.s15')}

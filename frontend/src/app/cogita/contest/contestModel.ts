@@ -24,7 +24,20 @@
 
 import type { Card } from '../cardBasics';
 import { isObject } from '../../core/jsonKit';
-import { onAllAnswered, onFirstAnswer, readRules, scoreRound, type LiveRules, type Points } from '../rules';
+import { onAllAnswered, onFirstAnswer, readRules, scoreRound, timedRules, type LiveRules, type Points } from '../rules';
+
+/**
+ * 2026-12-07 — DIE REGELN EINER FRAGE: die Uhren (Runde, nach der ersten Antwort) und das Fenster des Schnelligkeitsbonus wachsen mit
+ * dem Zeitfaktor der Karte (`Card.time`, `"time"` einer Frage). Die Karte reist im Ereignis `question` / `race` mit (`stripCard` lässt
+ * `time` stehen) — Leinwand, Pult und Geräte rechnen also mit demselben Faktor.
+ */
+export const rulesFor = (rules: LiveRules, card: Pick<Card, 'time'> | null | undefined): LiveRules => timedRules(rules, card?.time);
+
+/** Das Ende der Rundenuhr einer Frage (Dienstzeit) — `null`: keine. */
+export const roundDeadlineOf = (rules: LiveRules, card: Pick<Card, 'time'> | null | undefined, startsAt: number): number | null => {
+  const r = rulesFor(rules, card);
+  return r.roundTimer.enabled ? startsAt + Math.round(r.roundTimer.seconds * 1000) : null;
+};
 
 /* -- Was eingestellt wird ----------------------------------------------------------------------------------------------- */
 
@@ -674,7 +687,8 @@ export function scoreLive(s: ContestState, q: Question, card: Card, check: (card
     return [{ a, reaction, late: !inTime(reaction, window), correctness: check(card, a.given) }];
   });
   const prior = [...s.reveals.values()];
-  const points = scoreRound(rules, timed.filter((x) => !x.late).map((x) => ({ participant: x.a.participant, at: q.startsAt + x.reaction, correctness: x.correctness })), q.startsAt, historyOf(prior, q.index));
+  /* 2026-12-07 — das Bonusfenster mit dem Zeitfaktor der Frage (wie ihre Uhren). */
+  const points = scoreRound(rulesFor(rules, q.card), timed.filter((x) => !x.late).map((x) => ({ participant: x.a.participant, at: q.startsAt + x.reaction, correctness: x.correctness })), q.startsAt, historyOf(prior, q.index));
   const results: Result[] = timed.map((x) => ({ participant: x.a.participant, correct: !x.late && x.correctness >= 0.999, reaction: x.reaction, late: x.late, points: points.get(x.a.participant) ?? null }));
   /* 2026-12-04 — was ein zusammengeführtes Gerät schon hatte, nimmt seine Person mit (`foldScores`). */
   const before = new Map(foldScores(s, s.scores).map((sc) => [sc.participant, sc] as const));
@@ -727,7 +741,8 @@ export function scoreRace(s: ContestState, cards: readonly Card[], check: (card:
     if (card === undefined) continue;
     const list = [...(s.answers.get(index)?.values() ?? [])].filter((a) => live.has(a.participant) && a.at <= endsAt + 2000);
     const round = list.map((a) => ({ participant: a.participant, at: Math.max(0, a.reaction), correctness: check(card, a.given) }));
-    const points = scoreRound(raceRules, round, 0, (p) => (past.get(p) ?? []).slice().reverse());
+    /* 2026-12-07 — das Bonusfenster jeder Frage mit ihrem Zeitfaktor. */
+    const points = scoreRound(rulesFor(raceRules, card), round, 0,(p) => (past.get(p) ?? []).slice().reverse());
     for (const r of round) {
       const got = points.get(r.participant);
       const correct = r.correctness >= 0.999;
@@ -752,7 +767,8 @@ export function clockOf(s: ContestState, q: Question, now: number): { end: numbe
   /* 2026-12-04 — die Uhr steht, solange pausiert wird: jede Pause seit dem Erscheinen schiebt das Ende hinaus. */
   const shift = pausedBetween(s.pauses, q.startsAt, now);
   const round = q.deadline === null ? null : { end: q.deadline + shift, span: q.deadline - q.startsAt };
-  const action = timer === undefined || rules === undefined ? null : { end: timer + shift, span: rules.actionTimer.seconds * 1000 };
+  /* 2026-12-07 — die ganze Länge der Uhr nach der ersten Antwort mit dem Zeitfaktor der Frage. */
+  const action = timer === undefined || rules === undefined ? null : { end: timer + shift, span: Math.round(rulesFor(rules, q.card).actionTimer.seconds * 1000) };
   if (round === null) return action;
   if (action === null) return round;
   return action.end < round.end ? action : round;
@@ -811,7 +827,8 @@ export function autoDecision(s: ContestState, now: number, grace: number): Decis
     const first = onFirstAnswer(rules);
     if (first === 'start_timer' && rules.actionTimer.enabled && !s.timers.has(q.index) && opened.length > 0) {
       const firstReaction = Math.min(...opened.map((a) => effectiveReaction(a, q.startsAt, a.at, pausedBetween(s.pauses, q.startsAt, a.at))));
-      return { kind: 'timer', index: q.index, deadline: q.startsAt + firstReaction + rules.actionTimer.seconds * 1000 };
+      /* 2026-12-07 — mit dem Zeitfaktor der Frage. */
+      return { kind: 'timer', index: q.index, deadline: q.startsAt + firstReaction + Math.round(rulesFor(rules, q.card).actionTimer.seconds * 1000) };
     }
     if (first === 'reveal' || first === 'next') return asMove(first, 'first');
   }

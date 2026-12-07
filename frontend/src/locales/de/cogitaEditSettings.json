@@ -110,20 +110,9 @@
     "max": "max"
   },
   "rules": {
-    "fallback": "Regeln",
     "title": "Regeln für Live-Sitzungen",
-    "own": "— eigene Regeln ({n}) —",
-    "fromPreset": "+ aus Vorlagen",
-    "roundTimer": "Zeit pro Frage (s)",
-    "actionTimer": "Nach der ersten Antwort (s)",
-    "baseCorrect": "Für eine richtige Antwort",
-    "firstBonus": "Bonus für die erste",
-    "speedBonus": "Tempobonus (max)",
-    "streakBonus": "Serienbonus",
-    "penalty": "Strafe für einen Fehler",
-    "autoNext": "nächste Frage automatisch",
-    "save": "Regeln speichern",
-    "foreign": "Diese Regeln stammen aus „{name}“ — sie wirken hier und werden dort geändert."
+    "own": "— Vorlagen ({n}) —",
+    "save": "Regeln speichern"
   },
   "looks": {
     "title": "Darstellungen",

@@ -1,0 +1,57 @@
+{
+  "setup": {
+    "timeNote": "Pytania z własną wartością czasu (\"time\" w pytaniu, domyślnie 1) mają każdy zegar pomnożony przez tę wartość: czas na pytanie, czas pozostały po pierwszej odpowiedzi i okno premii za szybkość. Pytanie z 2 dostaje dwa razy więcej czasu, z 0,5 — połowę.",
+    "speedGrowth": "Jak maleje premia za szybkość",
+    "speedSays": "Odpowiedź na samym początku okna (od pytania albo od pierwszej odpowiedzi) dostaje całą premię, odpowiedź na jego końcu lub później — nic; pomiędzy decyduje krzywa. Okno rośnie z wartością czasu pytania.",
+    "speedSaysRace": "W wyścigu okno premii zaczyna się, gdy pytanie pojawi się na urządzeniu: odpowiedź od razu dostaje całą premię, odpowiedź na końcu okna lub później — nic; pomiędzy decyduje krzywa. Okno rośnie z wartością czasu pytania.",
+    "streakGrowth": "Jak rośnie premia za serię",
+    "firstWrong": "Dodatkowa kara za błędną pierwszą odpowiedź",
+    "firstWrongFor": "Dodatkowa kara dotyczy",
+    "firstWrongOverall": "pierwszej odpowiedzi w rundzie, jeśli jest błędna",
+    "firstWrongFirst": "pierwszej błędnej odpowiedzi w rundzie",
+    "wrongStreak": "Kara za błędne odpowiedzi z rzędu",
+    "wrongStreakLimit": "Pełna kara za serię błędów po",
+    "wrongStreakGrowth": "Jak rośnie kara za serię błędów",
+    "firstWrongSays": "Dodatkowa kara za błędną pierwszą odpowiedź zniechęca do szybkiego odpowiadania tylko po to, by uruchomić zegar innym: kto odpowie pierwszy i się pomyli, traci dodatkowo te punkty.",
+    "firstWrongSaysRace": "W wyścigu pierwsza odpowiedź na pytanie to najszybsza (wg czasu reakcji): jeśli jest błędna, odejmowana jest dodatkowa kara."
+  },
+  "growth": {
+    "speed": {
+      "linear": "równo przez całe okno",
+      "logarithmic": "długo wysoka, spada pod koniec",
+      "exponential": "szybko spada po początku"
+    },
+    "streak": {
+      "linear": "ten sam krok za każdą odpowiedź",
+      "logarithmic": "najpierw szybko, potem wolniej",
+      "exponential": "najpierw wolno, stromo pod koniec serii"
+    }
+  },
+  "templates": {
+    "pick": "Szablon",
+    "loading": "Wczytywanie szablonów…",
+    "current": "Obecne ustawienia",
+    "standard": "Zasady standardowe",
+    "thisBase": "Ta baza wiedzy",
+    "otherBase": "Z „{name}”",
+    "unnamed": "Zasady bez nazwy",
+    "none": "W tym obszarze nie ma jeszcze szablonów. Ustaw zasady poniżej i zapisz je jako szablon, by użyć ich ponownie.",
+    "saveTitle": "Zapisz jako szablon",
+    "name": "Nazwa szablonu",
+    "namePlaceholder": "np. Szybki quiz w klasie",
+    "save": "Zapisz jako szablon",
+    "overwrite": "Nadpisz szablon",
+    "askOverwrite": "W tej bazie wiedzy jest już szablon „{name}”. Nadpisać go obecnymi ustawieniami?",
+    "saved": "Zapisano jako szablon „{name}”.",
+    "overwritten": "Nadpisano szablon „{name}”.",
+    "failed": "Nie udało się zapisać szablonu.",
+    "readOnly": "Tylko osoby piszące w tej bazie wiedzy mogą tu zapisywać szablony.",
+    "saveSays": "Szablon zachowuje zasady, rodzaj (na żywo albo wyścig) i wygląd. Jest zapisany w tej bazie wiedzy i dostępny w każdej bazie wiedzy tego samego obszaru.",
+    "settingsHint": "Szablony dla sesji na żywo i zawodów. Lista pokazuje szablony tej bazy wiedzy i każdej bazy wiedzy z tego samego obszaru; zmieniać i usuwać można tylko te zapisane tutaj.",
+    "add": "+ nowy szablon",
+    "newName": "Nowy szablon",
+    "foreign": "Ten szablon jest zapisany w „{name}”: działa tutaj, a zmienia się go tam. Skopiuj go, by zmieniać własną wersję.",
+    "askDelete": "Usunąć szablon „{name}”?",
+    "copyHere": "Skopiuj do tej bazy wiedzy"
+  }
+}

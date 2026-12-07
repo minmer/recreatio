@@ -243,8 +243,8 @@ export function FormExportButton({ who, formId, formName, extensions }: {
       <button type="button" className="wk-btn" disabled={stage !== null} onClick={() => void run()}>
         {tr('formsData.export.button')}
       </button>
-      {stage !== null && <span className="wk-hint">{stage}</span>}
-      {note !== null && <span className="wk-hint">{note}</span>}
+      {stage !== null && <span className="wk-card-muted">{stage}</span>}
+      {note !== null && <span className="wk-card-muted">{note}</span>}
       {failed !== null && <span className="wk-error">{failed}</span>}
     </div>
   );

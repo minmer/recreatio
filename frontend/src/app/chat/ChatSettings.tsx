@@ -52,7 +52,7 @@ function ChatStructure({ chat }: { chat: ChatDetail }) {
             : modules.map((m) => <div key={m.moduleId}>{m.pages.join(', ') || '—'} <code title={m.moduleId}>{m.moduleId.slice(0, 8)}</code></div>)}</dd>
         </>}
       </dl>
-      <p className="wk-hint">{t('chat.settings.stHint')}</p>
+      <p className="wk-card-muted">{t('chat.settings.stHint')}</p>
     </details>
   );
 }

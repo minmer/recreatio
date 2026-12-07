@@ -18,7 +18,7 @@ import { setSessionState, stripCard } from '../live';
 import { grantKey, postHost } from './contestApi';
 import { serverNow } from './clock';
 import {
-  activeEntrants, autoDecision, commandDecision, leadTime, liveDevices, memberAliases, raceEnd, rank, revealGrace, rttsOf, scoreLive, scoreRace, tallyOf,
+  activeEntrants, autoDecision, commandDecision, leadTime, liveDevices, memberAliases, raceEnd, rank, revealGrace, roundDeadlineOf, rttsOf, scoreLive, scoreRace, tallyOf,
   type ContestState, type Decision
 } from './contestModel';
 
@@ -102,7 +102,8 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
         const card = deck[d.index];
         if (card === undefined) return;
         const startsAt = now + leadTime(rttsOf(state));
-        const deadline = config.rules.roundTimer.enabled ? startsAt + config.rules.roundTimer.seconds * 1000 : null;
+        /* 2026-12-07 — die Rundenuhr mit dem Zeitfaktor der Frage (`"time"`). */
+        const deadline = roundDeadlineOf(config.rules, card, startsAt);
         await send([{ kind: 'question', body: { index: d.index, key: card.key, total: deck.length, card: stripCard(card), startsAt, deadline } }]);
       }
       if (sessionState === 'lobby') await setSessionState(sessionId, 'running').catch(() => undefined);

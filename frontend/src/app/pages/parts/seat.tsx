@@ -121,7 +121,7 @@ function AskOffice({ moduleId, row, subject }: { moduleId: string; row: DeskRow;
     Rollen den Bereich des Bausteins, sage ich das.
   */
   if (areaId === null) return <p className="wk-card-muted" data-ask-not-answering="">{t('chat.office.askNotAnswering')}</p>;
-  return <><OfficeChats row={row} subject={subject} areaId={areaId} /><p className="wk-hint">{t('chat.office.askSame')}</p></>;
+  return <><OfficeChats row={row} subject={subject} areaId={areaId} /><p className="wk-card-muted">{t('chat.office.askSame')}</p></>;
 }
 
 /**

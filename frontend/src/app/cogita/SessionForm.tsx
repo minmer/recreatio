@@ -25,7 +25,7 @@ import { createLesson } from './lesson/lessonApi';
 import { DEFAULT_RULES, PRESETS, readRules, type LiveRules } from './rules';
 import { createSessionFrom } from './sessionCore';
 import {
-  areaOf, draftProblem, endsOf, FORM_KINDS, joinable, joinOf, newDraft, pickClass, plainConfig, titleOf, usesFlow, usesRevision, usesRules, usesUntil,
+  areaOf, DEFAULT_PRESET, draftProblem, endsOf, FORM_KINDS, joinable, joinOf, newDraft, pickClass, plainConfig, titleOf, usesFlow, usesRevision, usesRules, usesUntil,
   type SessionDraft
 } from './sessionDraft';
 import type { CogitaLibrary } from './store';
@@ -141,7 +141,8 @@ export function SessionFields({ value: d, onChange, kinds, classes, areas, needC
 function KindFields({ d, set }: { d: SessionDraft; set: (patch: Partial<SessionDraft>) => void }) {
   const t = useT();
   const { lib } = useCtx();
-  const preset = PRESETS.find((p) => p.id === d.rules);
+  /* 2026-12-07 — keine fertigen Voreinstellungen mehr: die Standardregeln und die eigenen Vorlagen; eine alte Kennung bleibt lesbar. */
+  const legacy = d.rules !== DEFAULT_PRESET && !d.rules.startsWith('doc:') ? PRESETS.find((p) => p.id === d.rules) : undefined;
   return (
     <>
       {usesRevision(d.kind) && (
@@ -157,12 +158,12 @@ function KindFields({ d, set }: { d: SessionDraft; set: (patch: Partial<SessionD
       {usesRules(d.kind) && (
         <label className="wk-field"><span>{t('cogitaViewsStats.sess.rules')}</span>
           <select value={d.rules} onChange={(e) => set({ rules: e.target.value })} data-sess-rules="">
-            {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            <option value={DEFAULT_PRESET}>{t('contestRules.templates.standard')}</option>
+            {legacy !== undefined && <option value={legacy.id}>{legacy.label}</option>}
             {lib.docs('rules').map((e) => <option key={e.id} value={`doc:${e.id}`}>{String(e.data.name ?? t('cogitaViewsStats.sess.ownRules'))}</option>)}
           </select>
         </label>
       )}
-      {usesRules(d.kind) && preset !== undefined && <p className="wk-hint">{preset.says}</p>}
       {usesUntil(d.kind) && d.kind === 'async' && <label className="wk-field"><span>{t('cogitaViewsStats.sess.until')}</span><input type="datetime-local" value={d.until} onChange={(e) => set({ until: e.target.value })} data-sess-until="" /></label>}
       {d.kind === 'lesson' && <p className="cg-muted">{t('cogitaLesson.newSays')}</p>}
     </>

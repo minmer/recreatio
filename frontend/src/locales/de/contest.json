@@ -470,6 +470,8 @@
     "addPerson": "Person dazunehmen",
     "swapPerson": "Stattdessen zeigen",
     "svgSays": "Diagramm: {kind}. Die Pfeiltasten gehen Frage für Frage.",
+    "keysSay": "Pfeil links und rechts: Frage für Frage. Pfeil hoch und runter: Person für Person. Esc: loslassen.",
+    "linkSays": "Zeig auf eine Linie oder eine Zeile der Tabellen (oder tippe sie an), um die Person in beiden zu sehen.",
     "tipRace": "{points} P. · Platz {place} · +{gained}",
     "nobody": "Niemand bekam Punkte",
     "tipBest": "Am meisten: {name} · {points} P.",

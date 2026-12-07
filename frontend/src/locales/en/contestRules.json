@@ -1,0 +1,57 @@
+{
+  "setup": {
+    "timeNote": "Questions with their own time value (\"time\" in the question, default 1) get every clock multiplied by it: the time for the question, the time left after the first answer and the speed window. A question marked 2 gets twice as long, one marked 0.5 half.",
+    "speedGrowth": "How the speed bonus falls",
+    "speedSays": "An answer at the very start of the speed window (the question or the first answer) gets the full bonus, one at its end or later gets none; in between the curve decides. The window grows with a question's time value.",
+    "speedSaysRace": "In a race the speed window starts when the question appears on the device: an answer right away gets the full bonus, one at the end of the window or later gets none; in between the curve decides. The window grows with a question's time value.",
+    "streakGrowth": "How the streak bonus grows",
+    "firstWrong": "Extra penalty for a wrong first answer",
+    "firstWrongFor": "The extra penalty applies to",
+    "firstWrongOverall": "the very first answer of the round, if wrong",
+    "firstWrongFirst": "the first wrong answer of the round",
+    "wrongStreak": "Penalty for wrong answers in a row",
+    "wrongStreakLimit": "Full wrong-streak penalty after",
+    "wrongStreakGrowth": "How the wrong-streak penalty grows",
+    "firstWrongSays": "The extra penalty for a wrong first answer stops people from answering fast just to start the others' clock: whoever answers first and gets it wrong loses these points on top.",
+    "firstWrongSaysRace": "In a race the first answer to a question is the fastest one (by reaction time): if it is wrong, the extra penalty is deducted on top."
+  },
+  "growth": {
+    "speed": {
+      "linear": "evenly over the window",
+      "logarithmic": "stays high, falls near the end",
+      "exponential": "falls quickly after the start"
+    },
+    "streak": {
+      "linear": "the same step for each answer",
+      "logarithmic": "fast at first, then slower",
+      "exponential": "slow at first, steep near the full streak"
+    }
+  },
+  "templates": {
+    "pick": "Template",
+    "loading": "Loading templates…",
+    "current": "Current settings",
+    "standard": "Standard rules",
+    "thisBase": "This knowledge base",
+    "otherBase": "From “{name}”",
+    "unnamed": "Rules without a name",
+    "none": "No templates in this area yet. Set the rules below and save them as a template to reuse them.",
+    "saveTitle": "Save as template",
+    "name": "Template name",
+    "namePlaceholder": "e.g. Quick class quiz",
+    "save": "Save as template",
+    "overwrite": "Overwrite template",
+    "askOverwrite": "A template called “{name}” already exists in this knowledge base. Overwrite it with the current settings?",
+    "saved": "Saved as template “{name}”.",
+    "overwritten": "Template “{name}” overwritten.",
+    "failed": "The template could not be saved.",
+    "readOnly": "Only people who write in this knowledge base can save templates here.",
+    "saveSays": "A template keeps the rules, the kind (live or race) and the look. It is stored in this knowledge base and offered in every knowledge base of the same area.",
+    "settingsHint": "Templates for live sessions and competitions. The list shows the templates of this knowledge base and of every knowledge base in the same area; you can change and delete only the ones stored here.",
+    "add": "+ new template",
+    "newName": "New template",
+    "foreign": "This template is stored in “{name}”: it can be used here and is changed there. Copy it to change your own version.",
+    "askDelete": "Delete the template “{name}”?",
+    "copyHere": "Copy into this knowledge base"
+  }
+}

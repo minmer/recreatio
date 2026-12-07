@@ -242,7 +242,8 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
   }
 
   const mine = rows.find((r) => r.participant === person) ?? null;
-  const lastReveal = [...s.reveals.keys()].reduce((a, b) => Math.max(a, b), -1);
+  /* 2026-12-07 — die Punkte der Runde (+N) nur, solange ihr Ergebnis gezeigt wird — nie schon während der nächsten Frage. */
+  const lastReveal = phase === 'reveal' && q !== null ? q.index : -1;
   const removed = me !== null && (s.removed.has(me) || (person !== null && s.removed.has(person)));
   const frame = (body: ReactNode, mark: string) => (
     <div className="ct-theme ct-device" data-ct-theme={theme} data-contest-play={mark} data-contest-tab={tab}>

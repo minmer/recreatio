@@ -1,0 +1,57 @@
+{
+  "setup": {
+    "timeNote": "Fragen mit eigenem Zeitwert (\"time\" in der Frage, Vorgabe 1) bekommen jede Uhr mal diesem Wert: die Zeit für die Frage, die Restzeit nach der ersten Antwort und das Zeitfenster für den Schnelligkeitsbonus. Eine Frage mit 2 bekommt doppelt so lange, eine mit 0,5 die Hälfte.",
+    "speedGrowth": "Wie der Schnelligkeitsbonus abnimmt",
+    "speedSays": "Eine Antwort ganz am Anfang des Zeitfensters (ab der Frage oder ab der ersten Antwort) bekommt den vollen Bonus, eine an seinem Ende oder später keinen; dazwischen entscheidet die Kurve. Das Fenster wächst mit dem Zeitwert der Frage.",
+    "speedSaysRace": "Im Rennen beginnt das Zeitfenster, wenn die Frage auf dem Gerät erscheint: eine sofortige Antwort bekommt den vollen Bonus, eine am Ende des Fensters oder später keinen; dazwischen entscheidet die Kurve. Das Fenster wächst mit dem Zeitwert der Frage.",
+    "streakGrowth": "Wie der Serienbonus wächst",
+    "firstWrong": "Zusätzlicher Abzug für eine falsche erste Antwort",
+    "firstWrongFor": "Der zusätzliche Abzug gilt für",
+    "firstWrongOverall": "die allererste Antwort der Runde, wenn sie falsch ist",
+    "firstWrongFirst": "die erste falsche Antwort der Runde",
+    "wrongStreak": "Abzug für falsche Antworten in Folge",
+    "wrongStreakLimit": "Voller Abzug der Fehlerserie nach",
+    "wrongStreakGrowth": "Wie der Abzug der Fehlerserie wächst",
+    "firstWrongSays": "Der zusätzliche Abzug für eine falsche erste Antwort hält davon ab, nur schnell zu antworten, um die Uhr der anderen zu starten: wer zuerst antwortet und falsch liegt, verliert diese Punkte zusätzlich.",
+    "firstWrongSaysRace": "Im Rennen ist die erste Antwort auf eine Frage die schnellste (nach der Reaktionszeit): ist sie falsch, wird der zusätzliche Abzug abgezogen."
+  },
+  "growth": {
+    "speed": {
+      "linear": "gleichmässig über das Fenster",
+      "logarithmic": "bleibt lange hoch, fällt am Ende",
+      "exponential": "fällt kurz nach dem Anfang schnell"
+    },
+    "streak": {
+      "linear": "derselbe Schritt für jede Antwort",
+      "logarithmic": "zuerst schnell, dann langsamer",
+      "exponential": "zuerst langsam, kurz vor der vollen Serie steil"
+    }
+  },
+  "templates": {
+    "pick": "Vorlage",
+    "loading": "Vorlagen werden geladen…",
+    "current": "Aktuelle Einstellungen",
+    "standard": "Standardregeln",
+    "thisBase": "Diese Wissensbasis",
+    "otherBase": "Aus „{name}“",
+    "unnamed": "Regeln ohne Namen",
+    "none": "In diesem Bereich gibt es noch keine Vorlagen. Stellen Sie die Regeln unten ein und speichern Sie sie als Vorlage, um sie wiederzuverwenden.",
+    "saveTitle": "Als Vorlage speichern",
+    "name": "Name der Vorlage",
+    "namePlaceholder": "z. B. Schnelles Klassenquiz",
+    "save": "Als Vorlage speichern",
+    "overwrite": "Vorlage überschreiben",
+    "askOverwrite": "In dieser Wissensbasis gibt es schon eine Vorlage „{name}“. Mit den aktuellen Einstellungen überschreiben?",
+    "saved": "Als Vorlage „{name}“ gespeichert.",
+    "overwritten": "Vorlage „{name}“ überschrieben.",
+    "failed": "Die Vorlage konnte nicht gespeichert werden.",
+    "readOnly": "Nur wer in dieser Wissensbasis schreibt, kann hier Vorlagen speichern.",
+    "saveSays": "Eine Vorlage behält die Regeln, die Art (live oder Rennen) und das Aussehen. Sie wird in dieser Wissensbasis gespeichert und in jeder Wissensbasis desselben Bereichs angeboten.",
+    "settingsHint": "Vorlagen für Live-Sitzungen und Wettbewerbe. Die Liste zeigt die Vorlagen dieser Wissensbasis und jeder Wissensbasis desselben Bereichs; ändern und löschen können Sie nur die hier gespeicherten.",
+    "add": "+ neue Vorlage",
+    "newName": "Neue Vorlage",
+    "foreign": "Diese Vorlage ist in „{name}“ gespeichert: Sie wirkt hier und wird dort geändert. Kopieren Sie sie, um eine eigene Fassung zu ändern.",
+    "askDelete": "Die Vorlage „{name}“ löschen?",
+    "copyHere": "In diese Wissensbasis kopieren"
+  }
+}

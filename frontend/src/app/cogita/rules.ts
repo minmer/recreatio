@@ -14,7 +14,12 @@
 import { t } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
 
-type Growth = 'linear' | 'exponential' | 'limited';
+/**
+ * 2026-12-07 — wie ein Bonus wächst: linear, logarithmisch (schnell am Anfang, dann flacher) oder exponentiell (langsam am
+ * Anfang, spät steil). Das alte „limited" (min(1, 1,6·x): schnell, dann gekappt) wird als „logarithmic" gelesen.
+ */
+export type Growth = 'linear' | 'logarithmic' | 'exponential';
+export const GROWTHS: readonly Growth[] = ['linear', 'logarithmic', 'exponential'];
 type FirstAnswerAction = 'none' | 'start_timer' | 'reveal' | 'next';
 type AllAnsweredAction = 'none' | 'reveal' | 'next';
 type ExpireAction = 'none' | 'reveal' | 'next';
@@ -55,8 +60,8 @@ export const DEFAULT_RULES: LiveRules = {
   speedBonus: { enabled: true, maxPoints: 500, growth: 'exponential' },
   scoring: {
     baseCorrect: 1000, firstBonusMode: 'first_answer', firstCorrectBonus: 500, wrongAnswerPenalty: 0,
-    firstWrongPenaltyMode: 'first_overall_answer', firstWrongPenalty: 0, streakBaseBonus: 1000, streakGrowth: 'limited',
-    streakLimit: 5, wrongStreakBasePenalty: 0, wrongStreakGrowth: 'limited', wrongStreakLimit: 5
+    firstWrongPenaltyMode: 'first_overall_answer', firstWrongPenalty: 0, streakBaseBonus: 1000, streakGrowth: 'logarithmic',
+    streakLimit: 5, wrongStreakBasePenalty: 0, wrongStreakGrowth: 'logarithmic', wrongStreakLimit: 5
   }
 };
 
@@ -78,7 +83,10 @@ const r = (patch: Omit<Partial<LiveRules>, 'scoring'> & { scoring?: Partial<Live
   ...DEFAULT_RULES, ...patch, scoring: { ...DEFAULT_RULES.scoring, ...(patch.scoring ?? {}) }
 });
 
-/** Die Voreinstellungen des Altbestands — als Vorlagen [F24]. */
+/**
+ * Die Voreinstellungen des Altbestands [F24]. 2026-12-07 — nirgends mehr angeboten (statt ihrer: eigene Vorlagen, `rulesTemplates.ts`);
+ * nur noch gelesen, wo ein gespeicherter Entwurf oder ein älteres Dokument eine dieser Kennungen nennt.
+ */
 export const PRESETS: readonly Preset[] = [
   {
     id: 'balanced_duel', get label() { return t('cogitaData.rules.preset.balanced_duel.label'); }, get says() { return t('cogitaData.rules.preset.balanced_duel.says'); },
@@ -159,7 +167,8 @@ const clampInt = (value: unknown, min: number, max: number, fallback: number): n
   const n = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
 };
-const growthOf = (v: unknown): Growth => (v === 'exponential' || v === 'limited' ? v : 'linear');
+/** Eine Kurve, duldsam gelesen — das alte „limited" ist „logarithmic". */
+export const growthOf = (v: unknown): Growth => (v === 'exponential' ? 'exponential' : v === 'logarithmic' || v === 'limited' ? 'logarithmic' : 'linear');
 const flag = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
 const pickOf = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback);
 
@@ -208,10 +217,46 @@ export function readRules(raw: unknown): LiveRules {
 
 /* -- Zählen ---------------------------------------------------------------------------------- */
 
-/** Wie ein Bonus mit dem Anteil wächst — wie im alten Dienst. */
+/**
+ * Wie ein Bonus mit dem Anteil `ratio` (0…1) wächst — stetig, monoton, grow(0) = 0, grow(1) = 1:
+ * <code>
+ *   linear        x
+ *   logarithmic   log(1 + 9x) / log 10      schnell am Anfang (bei x = ½: 0,74), dann flacher
+ *   exponential   (10^x − 1) / 9            langsam am Anfang (bei x = ½: 0,24), spät steil — die Umkehrung von logarithmic
+ * </code>
+ */
 export function grow(mode: Growth, ratio: number): number {
-  const x = Math.max(0, Math.min(1, ratio));
-  return mode === 'exponential' ? x * x : mode === 'limited' ? Math.min(1, x * 1.6) : x;
+  const x = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));
+  if (mode === 'logarithmic') return Math.log1p(9 * x) / Math.LN10;
+  if (mode === 'exponential') return (Math.pow(10, x) - 1) / 9;
+  return x;
+}
+
+/** 2026-12-07 — der Zeitfaktor einer Frage (`"time"`, `Card.time`): 0,2…10, Vorgabe 1. */
+export const TIME_MIN = 0.2;
+export const TIME_MAX = 10;
+/** Der gespeicherte Faktor, wenn er gilt (eine Zahl > 0, in die Grenzen gesetzt) — `undefined`: keiner (also 1). */
+export function readTime(v: unknown): number | undefined {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v.replace(',', '.')) : Number.NaN;
+  if (!Number.isFinite(n) || n <= 0) return undefined;
+  const f = Math.round(Math.max(TIME_MIN, Math.min(TIME_MAX, n)) * 100) / 100;
+  return f === 1 ? undefined : f;
+}
+
+/**
+ * 2026-12-07 — DIE ZEIT EINER FRAGE (`"time"` einer Frage, `Card.time`, Vorgabe 1): jede Uhr je Frage wächst mit ihr — die Rundenuhr,
+ * die Uhr nach der ersten Antwort und das Fenster des Schnelligkeitsbonus. Gastgeber, Geräte und Rennen rechnen mit denselben Regeln
+ * (`contestModel.ts`). Die Sekunden sind danach vielleicht gebrochen: diese Regeln werden nur gerechnet, nie wieder gelesen.
+ */
+export function timedRules(rules: LiveRules, factor: number | undefined): LiveRules {
+  const f = factor === undefined || !Number.isFinite(factor) || factor <= 0 ? 1 : factor;
+  if (f === 1) return rules;
+  return {
+    ...rules,
+    roundTimer: { ...rules.roundTimer, seconds: rules.roundTimer.seconds * f },
+    actionTimer: { ...rules.actionTimer, seconds: rules.actionTimer.seconds * f },
+    bonusTimer: { ...rules.bonusTimer, seconds: rules.bonusTimer.seconds * f }
+  };
 }
 
 /** Was eine Serie bringt: ab der zweiten richtigen Antwort, voll nach `limit` weiteren. */
@@ -280,8 +325,9 @@ export function scoreRound(rules: LiveRules, answers: readonly RoundAnswer[], ro
       base = s.baseCorrect;
       if (rules.bonusTimer.enabled && rules.speedBonus.enabled && rules.speedBonus.maxPoints > 0) {
         const start = rules.bonusTimer.startMode === 'first_answer' ? firstAt : roundStart;
-        const end = start + Math.max(1, rules.bonusTimer.seconds) * 1000;
-        if (one.at <= end) speed = Math.round(rules.speedBonus.maxPoints * grow(rules.speedBonus.growth, (end - one.at) / Math.max(1, end - start)));
+        /* Am Anfang des Fensters (Frage oder erste Antwort) der volle Bonus, am Ende und danach nichts, dazwischen nach der Kurve des verbleibenden Anteils. */
+        const end = start + Math.max(TIME_MIN, rules.bonusTimer.seconds) * 1000;
+        if (one.at < end) speed = Math.round(rules.speedBonus.maxPoints * grow(rules.speedBonus.growth, (end - one.at) / Math.max(1, end - start)));
       }
       streak = streakValue(s.streakBaseBonus, streakBefore + 1, s.streakLimit, s.streakGrowth);
     } else {

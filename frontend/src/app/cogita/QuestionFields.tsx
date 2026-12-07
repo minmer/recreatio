@@ -110,6 +110,8 @@ export function QuestionFields({ id, data, writes, onSet, field }: { id: string;
       <Rows label={t('cogitaEditQuestion.hints')} add={t('cogitaEditQuestion.add.hint')} values={rawList(data.hints)} writes={writes} min={0} placeholder={(i) => (i === 0 ? t('cogitaEditQuestion.ph.hint') : t('cogitaEditQuestion.ph.hintMore'))} onChange={(v) => onSet('hints', v)} />
       {field('explanation')}
       <Params data={data} writes={writes} onSet={onSet} />
+      {/* 2026-12-07 — wie lange sie im Vergleich braucht (Vorgabe 1): in Zawody wachsen ihre Uhren und das Bonusfenster mit. */}
+      <div className="cg-qmore" data-question-time="">{field('time')}</div>
       {/* 2026-11-01 — die Teile der Frage mit anderen Fragen teilen (Paare und Sätze haben „share" schon oben). */}
       {type.form !== 'many' && type.form !== 'match' && (
         <details className="cg-qshare" data-question-share="" open={str(data.share).trim() !== '' || str(data.fact).trim() !== ''}>

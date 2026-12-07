@@ -470,6 +470,8 @@
     "addPerson": "Add a person",
     "swapPerson": "Show instead",
     "svgSays": "Chart: {kind}. The arrow keys go question by question.",
+    "keysSay": "Left and right arrow: question by question. Up and down arrow: person by person. Escape: let go.",
+    "linkSays": "Point at (or tap) a line, or a row of the tables, to see that person in both.",
     "tipRace": "{points} pts · place {place} · +{gained}",
     "nobody": "Nobody got points",
     "tipBest": "Most: {name} · {points} pts",

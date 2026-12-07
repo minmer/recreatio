@@ -112,20 +112,9 @@
     "max": "max"
   },
   "rules": {
-    "fallback": "Zasady",
     "title": "Zasady sesji na żywo",
-    "own": "— własne zasady ({n}) —",
-    "fromPreset": "+ z gotowych",
-    "roundTimer": "Czas na pytanie (s)",
-    "actionTimer": "Po pierwszej odpowiedzi (s)",
-    "baseCorrect": "Za dobrą odpowiedź",
-    "firstBonus": "Bonus za pierwszą",
-    "speedBonus": "Bonus za szybkość (max)",
-    "streakBonus": "Bonus za serię",
-    "penalty": "Kara za błąd",
-    "autoNext": "następne pytanie samo",
-    "save": "Zapisz zasady",
-    "foreign": "Te zasady są z „{name}” — działają tutaj, zmienia się je tam."
+    "own": "— szablony ({n}) —",
+    "save": "Zapisz zasady"
   },
   "looks": {
     "title": "Wyglądy",

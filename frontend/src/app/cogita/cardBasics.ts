@@ -232,6 +232,11 @@ export interface Card {
    */
   readonly group?: string;
   /**
+   * 2026-12-07 — wie lange die Frage im Vergleich zu anderen braucht (`"time"` einer Frage, `rules.ts` `readTime`, 0,2…10): in Zawody
+   * wachsen ihre Uhren und das Fenster des Schnelligkeitsbonus mit diesem Faktor (`timedRules`). Fehlt es: 1.
+   */
+  readonly time?: number;
+  /**
    * 2026-12-06 (`ui/geo/mapSpec.ts`) — die Karte der Frage ("map"): bei „Pokaż na mapie" das Antwortfeld (Blick, Bereich, Zoom, Ebenen), bei
    * jeder anderen Form unter der Frage gezeigt („Co to za miejsce?"). Fehlt es: keine (bei „Pokaż na mapie" Polen ohne Namen).
    */

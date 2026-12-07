@@ -25,7 +25,10 @@ import { intakeOf } from './learn';
 import { DEFAULT_DAILY_GOAL, readDailyGoal } from './lessons';
 import { baseLang, LANG_LABEL, LANGS } from './lang';
 import { LOOK_LABEL, LOOK_TYPES, type LookType } from './flow';
-import { DEFAULT_RULES, describeRules, PRESETS, readRules, type LiveRules } from './rules';
+import { DEFAULT_RULES, describeRules, type LiveRules } from './rules';
+import { areaTemplates, readTemplate, templateData, type RulesTemplate } from './rulesTemplates';
+import { RulesForm } from './contest/RulesForm';
+import { askText } from '../ui/dialogs';
 import { AUDIENCE_MAX, MOTIVATION_LABEL, MOTIVATIONS, readHandle, WORLD_HANDLE, type DependencyEdge, type Motivation, type SourceRef, type WorldRef } from './store';
 import { EntityPicker, entityNameTex, OriginTag, useAsync, useBusy, useCtx } from './ui';
 import { TexText } from '../ui/tex/Tex';
@@ -398,52 +401,80 @@ function ValuesEditor() {
   );
 }
 
-/** Własne zasady sesji [I5] — z gotowego początku, zmienione liczbami. */
+/**
+ * Własne zasady sesji [I5]. 2026-12-07 — VORLAGEN STATT VOREINSTELLUNGEN (`rulesTemplates.ts`): die Vorlagen dieser Baza und jeder Baza
+ * wiedzy desselben Bereichs; eine neue beginnt mit den Standardregeln. Die eigenen umbenennen, mit dem ganzen Formular der Zawody
+ * (`RulesForm`, mit Kurven, Abzug für die erste falsche Antwort) überschreiben und löschen; eine fremde liest man und kopiert sie hierher.
+ */
 function RulesTemplates() {
   const t = useT();
-  const { lib } = useCtx();
+  const { lib, me } = useCtx();
   const { busy, failed, run } = useBusy();
-  const [from, setFrom] = useState(PRESETS[0].id);
+  const R = 'contestRules.templates';
+  const [tick, setTick] = useState(0);
+  const [list, setList] = useState<readonly RulesTemplate[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void areaTemplates(me, lib).then((found) => { if (alive) setList(found); }, () => { if (alive) setList([]); });
+    return () => { alive = false; };
+  }, [me, lib, tick]);
   const [chosen, setChosen] = useState<string | null>(null);
-  const doc = chosen === null ? undefined : lib.docs('rules').find((e) => e.id === chosen);
+  /* Die eigene frisch aus der Baza (nach jedem Speichern), eine fremde aus der Liste. */
+  const ownEntry = chosen === null ? undefined : lib.docs('rules').find((e) => e.id === chosen && lib.isOwn(e.id));
+  const tpl = ownEntry !== undefined ? readTemplate(ownEntry, lib.libraryId, '', true) : list?.find((x) => x.id === chosen);
   const [rules, setRules] = useState<LiveRules>(DEFAULT_RULES);
   const [name, setName] = useState('');
-  useEffect(() => { if (doc !== undefined) { setRules(readRules(doc.data.rules)); setName(String(doc.data.name ?? t('cogitaEditSettings.rules.fallback'))); } }, [doc?.id, doc?.version]);
-  const num = (label: string, value: number, apply: (n: number) => LiveRules) => (
-    <label className="wk-field"><span>{label}</span><input type="number" value={value} onChange={(e) => setRules(apply(Number(e.target.value)))} /></label>
-  );
+  useEffect(() => { if (tpl !== undefined) { setRules(tpl.rules); setName(tpl.name); } }, [tpl?.id, ownEntry?.version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mode = tpl?.contest?.mode === 'race' ? 'race' : 'live';
+  const groups = [...new Map((list ?? []).map((x) => [x.libraryId, x.baseName] as const))].map(([libraryId, baseName]) => ({ libraryId, baseName, items: (list ?? []).filter((x) => x.libraryId === libraryId) }));
+  const label = (x: RulesTemplate) => x.name || t(`${R}.unnamed`);
+  const saveOwn = (id: string | undefined, data: Record<string, unknown>) => run(async () => {
+    const made = await lib.saveDoc('rules', data, id);
+    setChosen(made.id);
+    setTick((n) => n + 1);
+  });
   return (
-    <section className="cg-card">
+    <section className="cg-card" data-settings-rules="">
       <h3>{t('cogitaEditSettings.rules.title')}</h3>
+      <p className="cg-muted">{t(`${R}.settingsHint`)}</p>
       <div className="cg-row">
-        <select value={chosen ?? ''} onChange={(e) => setChosen(e.target.value || null)}>
-          <option value="">{t('cogitaEditSettings.rules.own', { n: lib.docs('rules').length })}</option>
-          {lib.docs('rules').map((e) => <option key={e.id} value={e.id}>{String(e.data.name ?? t('cogitaEditSettings.rules.fallback'))}{lib.isOwn(e.id) ? '' : t('cogitaEditSettings.fromOrigin', { name: lib.origin(e.id)?.name ?? '?' })}</option>)}
+        <select value={chosen ?? ''} onChange={(e) => setChosen(e.target.value || null)} aria-label={t(`${R}.pick`)} data-settings-rules-pick="">
+          <option value="">{list === null ? t(`${R}.loading`) : t('cogitaEditSettings.rules.own', { n: list.length })}</option>
+          {groups.map((g) => (
+            <optgroup key={g.libraryId} label={g.baseName === '' ? t(`${R}.thisBase`) : t(`${R}.otherBase`, { name: g.baseName })}>
+              {g.items.map((x) => <option key={x.id} value={x.id}>{label(x)}</option>)}
+            </optgroup>
+          ))}
         </select>
-        <select value={from} onChange={(e) => setFrom(e.target.value)}>{PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
-        <button type="button" className="wk-link-btn" disabled={busy} onClick={() => void run(async () => {
-          const p = PRESETS.find((x) => x.id === from)!;
-          const made = await lib.saveDoc('rules', { name: p.label, preset: p.id, rules: p.rules, mode: p.mode, hostView: p.hostView, participantView: p.participantView });
-          setChosen(made.id);
-        })}>{t('cogitaEditSettings.rules.fromPreset')}</button>
+        <button type="button" className="wk-link-btn" disabled={busy} data-settings-rules-new=""
+          onClick={() => void saveOwn(undefined, templateData(undefined, t(`${R}.newName`), DEFAULT_RULES))}>{t(`${R}.add`)}</button>
       </div>
-      {doc !== undefined && (
+      {tpl !== undefined && (
         <div className="cg">
-          <label className="wk-field"><span>{t('common.name')}</span><input value={name} onChange={(e) => setName(e.target.value)} /></label>
-          <div className="cg-row">
-            {num(t('cogitaEditSettings.rules.roundTimer'), rules.roundTimer.seconds, (n) => ({ ...rules, roundTimer: { ...rules.roundTimer, seconds: n } }))}
-            {num(t('cogitaEditSettings.rules.actionTimer'), rules.actionTimer.seconds, (n) => ({ ...rules, actionTimer: { ...rules.actionTimer, seconds: n } }))}
-            {num(t('cogitaEditSettings.rules.baseCorrect'), rules.scoring.baseCorrect, (n) => ({ ...rules, scoring: { ...rules.scoring, baseCorrect: n } }))}
-            {num(t('cogitaEditSettings.rules.firstBonus'), rules.scoring.firstCorrectBonus, (n) => ({ ...rules, scoring: { ...rules.scoring, firstCorrectBonus: n } }))}
-            {num(t('cogitaEditSettings.rules.speedBonus'), rules.speedBonus.maxPoints, (n) => ({ ...rules, speedBonus: { ...rules.speedBonus, maxPoints: n } }))}
-            {num(t('cogitaEditSettings.rules.streakBonus'), rules.scoring.streakBaseBonus, (n) => ({ ...rules, scoring: { ...rules.scoring, streakBaseBonus: n } }))}
-            {num(t('cogitaEditSettings.rules.penalty'), rules.scoring.wrongAnswerPenalty, (n) => ({ ...rules, scoring: { ...rules.scoring, wrongAnswerPenalty: n } }))}
+          {tpl.own ? (
+            <>
+              <label className="wk-field"><span>{t(`${R}.name`)}</span><input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} data-settings-rules-name="" /></label>
+              <RulesForm rules={rules} mode={mode} t={t} onChange={setRules} />
+            </>
+          ) : <p className="wk-card-muted">{t(`${R}.foreign`, { name: tpl.baseName })}</p>}
+          <ul className="cg-muted">{describeRules(tpl.own ? rules : tpl.rules).map((l, i) => <li key={i}>{l}</li>)}</ul>
+          <div className="wk-actions">
+            {tpl.own ? (
+              <>
+                <button type="button" className="wk-btn" disabled={busy || name.trim() === ''} data-settings-rules-save=""
+                  onClick={() => void saveOwn(tpl.id, templateData(tpl.data, name, rules))}>{t('cogitaEditSettings.rules.save')}</button>
+                <button type="button" className="wk-link-btn" disabled={busy} data-settings-rules-delete="" onClick={() => void run(async () => {
+                  if (!(await askText(t(`${R}.askDelete`, { name: label(tpl) })))) return;
+                  await lib.remove(tpl.id);
+                  setChosen(null);
+                  setTick((n) => n + 1);
+                })}>{t('common.delete')}</button>
+              </>
+            ) : (
+              <button type="button" className="wk-btn" disabled={busy} data-settings-rules-copy=""
+                onClick={() => void saveOwn(undefined, templateData(tpl.data, tpl.name || t(`${R}.newName`), tpl.rules))}>{t(`${R}.copyHere`)}</button>
+            )}
           </div>
-          <label className="pe-check"><input type="checkbox" checked={rules.nextQuestion.mode === 'timer'} onChange={(e) => setRules({ ...rules, nextQuestion: { ...rules.nextQuestion, mode: e.target.checked ? 'timer' : 'manual' } })} /><span>{t('cogitaEditSettings.rules.autoNext')}</span></label>
-          <ul className="cg-muted">{describeRules(readRules(rules)).map((l, i) => <li key={i}>{l}</li>)}</ul>
-          {lib.isOwn(doc.id)
-            ? <button type="button" className="wk-btn" disabled={busy} onClick={() => void run(() => lib.saveDoc('rules', { ...doc.data, name: name.trim() || t('cogitaEditSettings.rules.fallback'), rules: readRules(rules) }, doc.id))}>{t('cogitaEditSettings.rules.save')}</button>
-            : <p className="wk-hint">{t('cogitaEditSettings.rules.foreign', { name: lib.origin(doc.id)?.name ?? '' })}</p>}
         </div>
       )}
       {failed !== null && <p className="wk-error">{failed}</p>}

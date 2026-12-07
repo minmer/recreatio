@@ -5,7 +5,8 @@
  *   1. das Fenster      live (alle dieselbe Frage zur selben Zeit) oder Rennen (eigenes Tempo, gemeinsame Zeit); wie die Runde
  *                       reagiert (welche Uhr: ab der Frage, ab der ersten Antwort, keine; was die erste Antwort, was „alle haben
  *                       geantwortet", was das Ende der Uhr auslöst; weiter von selbst oder auf Knopfdruck); Punkte (für eine
- *                       richtige Antwort, die erste, Schnelligkeit, Serien, Abzug für falsche) — Vorlagen aus `rules.ts`
+ *                       richtige Antwort, die erste, Schnelligkeit, Serien, Abzug für falsche) — 2026-12-07: eigene Vorlagen des
+ *                       Bereichs statt Voreinstellungen (`rulesTemplates.ts`), das Formular in `RulesForm.tsx`
  *   2. die Karte        Türme an- und abwählen (Modus `contestPickMode`, ausschliessend): wie viele Fragen, in welcher Folge
  *                       (Turm für Turm, gemischt, abwechselnd), wie viele je Turm
  *   3. anlegen          die Sitzung entsteht (`createContest`), die Seite geht zum Pult (Nauka → Zawody)
@@ -20,8 +21,10 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import type { T } from '../../core/i18n';
 import type { Me } from '../../core/me';
 import { Modal } from '../../ui/Modal';
+import { askText } from '../../ui/dialogs';
 import type { Card } from '../cardBasics';
-import { DEFAULT_RULES, PRESETS, readRules, type LiveRules } from '../rules';
+import { DEFAULT_RULES, type LiveRules } from '../rules';
+import { areaTemplates, ownNamed, templateData, type RulesTemplate } from '../rulesTemplates';
 import type { CogitaLibrary } from '../store';
 import { myClasses } from '../classes/classes';
 import { draftFor, SessionFields, type ClassChoice } from '../SessionForm';
@@ -29,7 +32,8 @@ import { areaOf, titleOf, type SessionDraft } from '../sessionDraft';
 import type { World } from '../worldmap/wmTypes';
 import { createContest } from './contestApi';
 import { ThemeSample } from './ContestBoard';
-import { CONTEST_THEMES, contestable, contestCards, MAX_QUESTIONS, type ContestMode, type ContestOrder, type ContestTheme } from './contestModel';
+import { CONTEST_THEMES, contestable, contestCards, MAX_QUESTIONS, readTheme, type ContestMode, type ContestOrder, type ContestTheme } from './contestModel';
+import { NumberField, RulesForm } from './RulesForm';
 import './contest.css';
 
 export interface ContestSettings {
@@ -43,147 +47,89 @@ export interface ContestSettings {
 }
 
 
-/** Eine Zahl: getippt wird frei, in die Grenzen gesetzt erst beim Verlassen des Feldes (sonst würde aus „12" mit Minimum 3 eine „32"). */
-function NumberField({ label, value, min, max, onChange, unit }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void; unit?: string }) {
-  const [text, setText] = useState<string | null>(null);
-  const commit = () => {
-    if (text === null) return;
-    const n = Number(text);
-    if (text.trim() !== '' && Number.isFinite(n)) onChange(Math.max(min, Math.min(max, Math.round(n))));
-    setText(null);
-  };
-  return (
-    <label className="wk-field cg-ct-num">
-      <span>{label}</span>
-      <span className="cg-ct-numrow">
-        <input type="number" min={min} max={max} value={text ?? String(value)} onChange={(e) => setText(e.target.value)} onBlur={commit}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } }} />
-        {unit !== undefined && <span className="cg-muted">{unit}</span>}
-      </span>
-    </label>
-  );
+/** 2026-12-07 — Art, Aussehen und Dauer eines Rennens aus einer Vorlage (was sie nicht sagt, bleibt, wie es war). */
+function fromTemplate(was: ContestSettings, tpl: RulesTemplate): ContestSettings {
+  const c = tpl.contest;
+  const mode: ContestMode = c?.mode === 'race' ? 'race' : c?.mode === 'live' ? 'live' : was.mode;
+  const minutes = typeof c?.raceMinutes === 'number' && Number.isFinite(c.raceMinutes) ? Math.max(1, Math.min(120, Math.round(c.raceMinutes))) : was.raceMinutes;
+  return { ...was, rules: tpl.rules, mode, theme: c?.theme === undefined ? was.theme : readTheme(c.theme), raceMinutes: minutes };
 }
 
-function Choice<V extends string>({ label, value, options, onChange }: { label: string; value: V; options: readonly { value: V; label: string }[]; onChange: (v: V) => void }) {
-  return (
-    <label className="wk-field">
-      <span>{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value as V)}>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
-    </label>
-  );
-}
-
-/** WIE DIE RUNDE REAGIERT UND WAS ZÄHLT — die Regeln einer Sitzung (`rules.ts`) in Worten der Zawody. */
-function RulesForm({ rules, mode, onChange, t }: { rules: LiveRules; mode: ContestMode; onChange: (r: LiveRules) => void; t: T }) {
-  const S = 'contest.setup';
-  const set = (patch: Partial<LiveRules>) => onChange(readRules({ ...rules, ...patch }));
-  const score = (patch: Partial<LiveRules['scoring']>) => onChange(readRules({ ...rules, scoring: { ...rules.scoring, ...patch } }));
-  const moveOptions = [
-    { value: 'none' as const, label: t(`${S}.move.none`) },
-    { value: 'reveal' as const, label: t(`${S}.move.reveal`) },
-    { value: 'next' as const, label: t(`${S}.move.next`) }
-  ];
-  /* 2026-12-04 — drei Zeiten, jede für sich und jede wirkt wirklich: die ganze Frage (`roundTimer`), was nach der ersten Antwort bleibt
-     (`actionTimer`, nur wenn „nach der ersten Antwort" auf der Uhr steht) und die Wartezeit bis zur nächsten Frage (`nextQuestion`).
-     Vorher zeigte das Feld je nach „Uhr startet" nur EINE der beiden Uhren; die andere lief unsichtbar weiter (der Voreinstellung 12 s). */
-  const afterFirst = rules.firstAnswerAction === 'start_timer' && rules.actionTimer.enabled ? 'start_timer' : rules.firstAnswerAction === 'start_timer' ? 'none' : rules.firstAnswerAction;
-  const expireOf = (m: 'none' | 'reveal' | 'next'): 'reveal' | 'next' => (m === 'next' ? 'next' : 'reveal');
-  const expire = expireOf(rules.roundTimer.enabled ? rules.roundTimer.onExpire : rules.actionTimer.onExpire);
-  const setExpire = (m: 'reveal' | 'next') => set({ roundTimer: { ...rules.roundTimer, onExpire: m }, actionTimer: { ...rules.actionTimer, onExpire: m } });
-  const setAfterFirst = (v: 'none' | 'start_timer' | 'reveal' | 'next') => set(v === 'start_timer'
-    ? { firstAnswerAction: 'start_timer', actionTimer: { ...rules.actionTimer, enabled: true, onExpire: expire } }
-    : { firstAnswerAction: v, actionTimer: { ...rules.actionTimer, enabled: false } });
-  const noClock = !rules.roundTimer.enabled && afterFirst !== 'start_timer';
-  return (
-    <>
-      {mode === 'live' && (
-        <fieldset className="cg-ct-group" data-contest-react="">
-          <legend>{t(`${S}.reactTitle`)}</legend>
-          <div className="cg-ct-grid">
-            <label className="pe-check cg-ct-check">
-              <input type="checkbox" checked={rules.roundTimer.enabled} onChange={(e) => set({ roundTimer: { ...rules.roundTimer, enabled: e.target.checked, onExpire: expire } })} />
-              <span>{t(`${S}.roundLimit`)}</span>
-            </label>
-            {rules.roundTimer.enabled && <NumberField label={t(`${S}.roundSeconds`)} value={rules.roundTimer.seconds} min={3} max={600} onChange={(n) => set({ roundTimer: { ...rules.roundTimer, seconds: n } })} unit={t(`${S}.sec`)} />}
-            <Choice label={t(`${S}.onFirst`)} value={afterFirst} onChange={setAfterFirst} options={[
-              ...moveOptions.slice(0, 1),
-              { value: 'start_timer' as const, label: t(`${S}.firstClock`) },
-              ...moveOptions.slice(1)
-            ]} />
-            {afterFirst === 'start_timer' && <NumberField label={t(`${S}.firstSeconds`)} value={rules.actionTimer.seconds} min={3} max={600} onChange={(n) => set({ actionTimer: { ...rules.actionTimer, seconds: n } })} unit={t(`${S}.sec`)} />}
-            {!noClock && <Choice label={t(`${S}.onExpire`)} value={expire} onChange={setExpire} options={[moveOptions[1]!, moveOptions[2]!] as readonly { value: 'reveal' | 'next'; label: string }[]} />}
-            <Choice label={t(`${S}.onAll`)} value={rules.allAnsweredAction} onChange={(v) => set({ allAnsweredAction: v })} options={moveOptions} />
-            <Choice label={t(`${S}.next`)} value={rules.nextQuestion.mode} onChange={(v) => set({ nextQuestion: { ...rules.nextQuestion, mode: v } })} options={[
-              { value: 'manual', label: t(`${S}.nextManual`) },
-              { value: 'timer', label: t(`${S}.nextTimer`) }
-            ]} />
-            {rules.nextQuestion.mode === 'timer' && <NumberField label={t(`${S}.nextSeconds`)} value={rules.nextQuestion.seconds} min={1} max={120} onChange={(n) => set({ nextQuestion: { ...rules.nextQuestion, seconds: n } })} unit={t(`${S}.sec`)} />}
-            <label className="pe-check cg-ct-check">
-              <input type="checkbox" checked={rules.sessionTimer.enabled} onChange={(e) => set({ sessionTimer: { ...rules.sessionTimer, enabled: e.target.checked } })} />
-              <span>{t(`${S}.sessionLimit`)}</span>
-            </label>
-            {rules.sessionTimer.enabled && <NumberField label={t(`${S}.sessionMinutes`)} value={Math.round(rules.sessionTimer.seconds / 60)} min={1} max={600} onChange={(n) => set({ sessionTimer: { enabled: true, seconds: n * 60 } })} unit={t(`${S}.min`)} />}
-          </div>
-          {noClock && rules.allAnsweredAction === 'none' && afterFirst === 'none' && <p className="wk-note">{t(`${S}.manualOnly`)}</p>}
-        </fieldset>
-      )}
-      <fieldset className="cg-ct-group" data-contest-points="">
-        <legend>{t(`${S}.pointsTitle`)}</legend>
-        <div className="cg-ct-grid">
-          <NumberField label={t(`${S}.base`)} value={rules.scoring.baseCorrect} min={0} max={100_000} onChange={(n) => score({ baseCorrect: n })} />
-          <NumberField label={t(`${S}.firstBonus`)} value={rules.scoring.firstCorrectBonus} min={0} max={100_000} onChange={(n) => score({ firstCorrectBonus: n })} />
-          {rules.scoring.firstCorrectBonus > 0 && <Choice label={t(`${S}.firstBonusFor`)} value={rules.scoring.firstBonusMode} onChange={(v) => score({ firstBonusMode: v })} options={[
-            { value: 'first_answer', label: t(`${S}.firstBonusAnswer`) },
-            { value: 'first_correct', label: t(`${S}.firstBonusCorrect`) }
-          ]} />}
-          <label className="pe-check cg-ct-check">
-            <input type="checkbox" checked={rules.speedBonus.enabled && rules.bonusTimer.enabled} onChange={(e) => set({ speedBonus: { ...rules.speedBonus, enabled: e.target.checked, maxPoints: rules.speedBonus.maxPoints || 500 }, bonusTimer: { ...rules.bonusTimer, enabled: e.target.checked } })} />
-            <span>{t(`${S}.speed`)}</span>
-          </label>
-          {rules.speedBonus.enabled && rules.bonusTimer.enabled && (
-            <>
-              <NumberField label={t(`${S}.speedMax`)} value={rules.speedBonus.maxPoints} min={0} max={100_000} onChange={(n) => set({ speedBonus: { ...rules.speedBonus, maxPoints: n } })} />
-              <NumberField label={t(`${S}.speedWindow`)} value={rules.bonusTimer.seconds} min={1} max={600} onChange={(n) => set({ bonusTimer: { ...rules.bonusTimer, seconds: n } })} unit={t(`${S}.sec`)} />
-              {mode === 'live' && <Choice label={t(`${S}.speedFrom`)} value={rules.bonusTimer.startMode} onChange={(v) => set({ bonusTimer: { ...rules.bonusTimer, startMode: v } })} options={[
-                { value: 'round_start', label: t(`${S}.speedFromQuestion`) },
-                { value: 'first_answer', label: t(`${S}.speedFromFirst`) }
-              ]} />}
-            </>
-          )}
-          <NumberField label={t(`${S}.streak`)} value={rules.scoring.streakBaseBonus} min={0} max={100_000} onChange={(n) => score({ streakBaseBonus: n })} />
-          {rules.scoring.streakBaseBonus > 0 && <NumberField label={t(`${S}.streakLimit`)} value={rules.scoring.streakLimit} min={1} max={200} onChange={(n) => score({ streakLimit: n })} />}
-          <NumberField label={t(`${S}.wrong`)} value={rules.scoring.wrongAnswerPenalty} min={0} max={100_000} onChange={(n) => score({ wrongAnswerPenalty: n })} />
-        </div>
-      </fieldset>
-    </>
-  );
-}
-
-/** DAS FENSTER: Art, Reaktionen, Punkte — dann weiter zur Karte. */
-export function ContestSetupModal({ initial, ownRules, classes, onNext, onClose, t }: {
+/**
+ * DAS FENSTER: Art, Reaktionen, Punkte — dann weiter zur Karte. 2026-12-07 — statt fertiger Voreinstellungen VORLAGEN: die eigenen dieser
+ * Baza und die jeder Baza wiedzy desselben Bereichs (`rulesTemplates.ts`); was man einstellt, speichert man als Vorlage (neu oder über
+ * eine eigene gleichnamige / die gewählte eigene).
+ */
+export function ContestSetupModal({ initial, templates, writes, onSaveTemplate, classes, onNext, onClose, t }: {
   initial: ContestSettings;
   /** Die Klassen, die ich mit dieser Baza führe (Zawody für eine Klasse liegen in ihrem Bereich). */
   classes: readonly ClassChoice[];
-  /** Eigene Regeln der Baza (Wpisy der Art `rules`). */
-  ownRules: readonly { readonly id: string; readonly name: string; readonly rules: unknown }[];
+  /** Die Vorlagen des Bereichs — `null`: werden noch gelesen. */
+  templates: readonly RulesTemplate[] | null;
+  /** Darf in dieser Baza gespeichert werden (Vorlagen liegen in der Baza). */
+  writes: boolean;
+  /** Speichert eine Vorlage (`id`: eine eigene überschreiben) und gibt ihre Kennung zurück. */
+  onSaveTemplate: (name: string, s: ContestSettings, id?: string) => Promise<string>;
   onNext: (s: ContestSettings) => void;
   onClose: () => void;
   t: T;
 }) {
   const S = 'contest.setup';
+  const R = 'contestRules.templates';
   const [s, setS] = useState<ContestSettings>(initial);
-  const [preset, setPreset] = useState('');
-  const pickPreset = (id: string) => {
-    setPreset(id);
-    const own = ownRules.find((r) => `doc:${r.id}` === id);
-    const rules = own !== undefined ? readRules(own.rules) : PRESETS.find((p) => p.id === id)?.rules;
-    if (rules !== undefined) setS((was) => ({ ...was, rules }));
+  const [picked, setPicked] = useState('');
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  const list = templates ?? [];
+  const pick = (id: string) => {
+    setPicked(id);
+    setSaid(null);
+    if (id === '') return;
+    if (id === 'default') { setS((was) => ({ ...was, rules: DEFAULT_RULES })); return; }
+    const tpl = list.find((x) => x.id === id);
+    if (tpl === undefined) return;
+    setS((was) => fromTemplate(was, tpl));
+    if (tpl.own) setName(tpl.name);
+  };
+  /* Je Baza eine Gruppe: zuerst die eigene, dann die anderen des Bereichs. */
+  const groups = [...new Map(list.map((x) => [x.libraryId, x.baseName] as const))].map(([libraryId, baseName]) => ({ libraryId, baseName, items: list.filter((x) => x.libraryId === libraryId) }));
+  const label = (x: RulesTemplate) => x.name || t(`${R}.unnamed`);
+  /* Eine eigene Vorlage gleichen Namens wird (nach Rückfrage) überschrieben, sonst entsteht eine neue. */
+  const target = ownNamed(list, name);
+  const save = async () => {
+    const n = name.trim();
+    if (n === '' || busy) return;
+    if (target !== undefined && !(await askText(t(`${R}.askOverwrite`, { name: n })))) return;
+    setBusy(true);
+    setSaid(null);
+    try {
+      const id = await onSaveTemplate(n, s, target?.id);
+      setPicked(id);
+      setSaid(target === undefined ? t(`${R}.saved`, { name: n }) : t(`${R}.overwritten`, { name: n }));
+    } catch (e) {
+      setSaid(e instanceof Error ? e.message : t(`${R}.failed`));
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <Modal title={t(`${S}.title`)} onClose={onClose} wide>
       <form className="cg cg-ct-setup" data-contest-setup="" onSubmit={(e) => { e.preventDefault(); onNext({ ...s, title: titleOf(s.draft, t(`${S}.defaultTitle`)) }); }}>
         <SessionFields value={s.draft} onChange={(draft) => setS({ ...s, draft })} kinds={['contest']} classes={classes} join="fixed" own={false}
           titleData="contest-title" titlePlaceholder={t(`${S}.defaultTitle`)} />
+        <label className="wk-field"><span>{t(`${R}.pick`)}</span>
+          <select value={picked} onChange={(e) => pick(e.target.value)} data-contest-template="" disabled={templates === null && list.length === 0}>
+            <option value="">{templates === null ? t(`${R}.loading`) : t(`${R}.current`)}</option>
+            <option value="default">{t(`${R}.standard`)}</option>
+            {groups.map((g) => (
+              <optgroup key={g.libraryId} label={g.baseName === '' ? t(`${R}.thisBase`) : t(`${R}.otherBase`, { name: g.baseName })}>
+                {g.items.map((x) => <option key={x.id} value={x.id}>{label(x)}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+        {templates !== null && list.length === 0 && <p className="cg-muted">{t(`${R}.none`)}</p>}
         <fieldset className="wk-field cg-ct-modes">
           <legend>{t(`${S}.kind`)}</legend>
           {(['live', 'race'] as const).map((m) => (
@@ -204,14 +150,23 @@ export function ContestSetupModal({ initial, ownRules, classes, onNext, onClose,
           ))}
         </fieldset>
         {s.mode === 'race' && <NumberField label={t(`${S}.raceMinutes`)} value={s.raceMinutes} min={1} max={120} onChange={(n) => setS({ ...s, raceMinutes: n })} unit={t(`${S}.min`)} />}
-        <label className="wk-field"><span>{t(`${S}.preset`)}</span>
-          <select value={preset} onChange={(e) => pickPreset(e.target.value)} data-contest-preset="">
-            <option value="">{t(`${S}.presetOwn`)}</option>
-            {PRESETS.filter((p) => p.mode === 'simultaneous').map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-            {ownRules.map((r) => <option key={r.id} value={`doc:${r.id}`}>{r.name}</option>)}
-          </select>
-        </label>
-        <RulesForm rules={s.rules} mode={s.mode} t={t} onChange={(rules) => { setPreset(''); setS({ ...s, rules }); }} />
+        <RulesForm rules={s.rules} mode={s.mode} t={t} onChange={(rules) => setS({ ...s, rules })} />
+        <fieldset className="cg-ct-group" data-contest-save-template="">
+          <legend>{t(`${R}.saveTitle`)}</legend>
+          {writes ? (
+            <div className="cg-row">
+              <label className="wk-field"><span>{t(`${R}.name`)}</span>
+                <input value={name} maxLength={80} onChange={(e) => { setName(e.target.value); setSaid(null); }} placeholder={t(`${R}.namePlaceholder`)} data-contest-template-name=""
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void save(); } }} />
+              </label>
+              <button type="button" className="wk-btn wk-btn-line" disabled={busy || name.trim() === ''} onClick={() => void save()} data-contest-template-save="">
+                {busy ? t('common.saving') : target === undefined ? t(`${R}.save`) : t(`${R}.overwrite`)}
+              </button>
+            </div>
+          ) : <p className="cg-muted">{t(`${R}.readOnly`)}</p>}
+          <p className="cg-muted">{t(`${R}.saveSays`)}</p>
+          {said !== null && <p className="wk-note" role="status">{said}</p>}
+        </fieldset>
         <div className="wk-actions">
           <button type="submit" className="wk-btn" data-contest-next="">{t(`${S}.toMap`)}</button>
           <button type="button" className="wk-btn wk-btn-line" onClick={onClose}>{t('common.cancel')}</button>
@@ -250,7 +205,7 @@ export function useContestPick({ lib, me, world, cards, viewKey, enabled, t, onM
 }): ContestPick {
   const S = 'contest.pick';
   const [stage, setStage] = useState<'off' | 'setup' | 'map'>('off');
-  const [settings, setSettings] = useState<ContestSettings>(() => ({ title: '', draft: draftFor(lib, { kind: 'contest' }), mode: 'live', rules: PRESETS.find((p) => p.id === 'sprint_race')?.rules ?? DEFAULT_RULES, raceMinutes: 10, theme: 'studio' }));
+  const [settings, setSettings] = useState<ContestSettings>(() => ({ title: '', draft: draftFor(lib, { kind: 'contest' }), mode: 'live', rules: DEFAULT_RULES, raceMinutes: 10, theme: 'studio' }));
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [order, setOrder] = useState<ContestOrder>('tower');
   const [pick, setPick] = useState<'all' | 'each' | 'total'>('all');
@@ -268,7 +223,21 @@ export function useContestPick({ lib, me, world, cards, viewKey, enabled, t, onM
   const keys = contestCards(ordered.map((id) => ({ id, cards: towerCards(id) })), { order, perTower, total, seed });
   const withQuestions = world.order.filter((id) => towerCards(id).length > 0);
 
-  const ownRules = lib.docs('rules').map((e) => ({ id: e.id, name: String(e.data.name ?? t(`${S}.ownRules`)), rules: e.data.rules }));
+  /* 2026-12-07 — die Vorlagen des ganzen Bereichs (diese Baza und jede andere lesbare Baza wiedzy desselben Bereichs), beim Öffnen des Fensters gelesen. */
+  const [templates, setTemplates] = useState<readonly RulesTemplate[] | null>(null);
+  const [templatesTick, setTemplatesTick] = useState(0);
+  useEffect(() => {
+    if (stage !== 'setup') return undefined;
+    let alive = true;
+    void areaTemplates(me, lib).then((found) => { if (alive) setTemplates(found); }, () => { if (alive) setTemplates([]); });
+    return () => { alive = false; };
+  }, [stage, me, lib, templatesTick]);
+  const saveTemplate = async (name: string, s: ContestSettings, id?: string): Promise<string> => {
+    const was = id === undefined ? undefined : lib.docs('rules').find((e) => e.id === id)?.data;
+    const made = await lib.saveDoc('rules', templateData(was, name, s.rules, { mode: s.mode, theme: s.theme, raceMinutes: s.raceMinutes }), id);
+    setTemplatesTick((n) => n + 1);
+    return made.id;
+  };
   /* 2026-12-06 — die Klassen für den gemeinsamen Teil des Fensters (dieselbe Liste wie überall: `myClasses`). */
   const [classes, setClasses] = useState<readonly ClassChoice[]>([]);
   useEffect(() => {
@@ -342,7 +311,7 @@ export function useContestPick({ lib, me, world, cards, viewKey, enabled, t, onM
   );
 
   const modal: ReactNode = stage !== 'setup' ? null : (
-    <ContestSetupModal t={t} initial={settings} ownRules={ownRules} classes={classes} onClose={() => setStage('off')}
+    <ContestSetupModal t={t} initial={settings} templates={templates} writes={lib.writes} onSaveTemplate={saveTemplate} classes={classes} onClose={() => setStage('off')}
       onNext={(s) => { setSettings(s); setStage('map'); }} />
   );
 

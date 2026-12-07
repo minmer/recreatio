@@ -5,7 +5,9 @@
  *
  * <code>
  *   Platz        nach der jüngsten Wertung; gleiche Punkte und gleich viele richtige teilen den Platz (1, 2, 2, 4)
- *   vorher       der Platz nach der Runde davor (live) — daraus ▲/▼
+ *   vorher       der Platz nach der Runde davor (live) — daraus ▲/▼; NUR solange das Ergebnis der jüngsten Runde gezeigt wird
+ *                (die laufende Frage ist aufgedeckt, kein Ende): während einer Frage, im Countdown und am Ende keine Pfeile.
+ *                Gereiht wie der Platz jetzt (dieselben Personen, gefaltet, ohne Entfernte).
  *   Serie        richtige Antworten in Folge — wie die Punkte sie zählen (`historyOf`): eine Runde ohne Antwort bricht sie nicht
  *   zuerst       wer in einer Runde am schnellsten RICHTIG antwortete (Reaktionszeit); in der offenen Runde sieht nur die
  *                Leinwand, wer zuerst antwortete (sie allein öffnet die Antworten)
@@ -18,7 +20,7 @@
  */
 
 import type { Points } from '../rules';
-import { activeEntrants, effectiveReaction, foldScores, pausedBetween, type ContestState, type Reveal, type Score } from './contestModel';
+import { activeEntrants, effectiveReaction, foldScores, pausedBetween, rank, type ContestState, type Reveal, type Score } from './contestModel';
 
 export const BADGES = ['first', 'streak3', 'streak5', 'streak10', 'flawless', 'lightning', 'climber'] as const;
 export type BadgeId = (typeof BADGES)[number];
@@ -88,12 +90,10 @@ function award(run: Run): void {
 }
 
 /** Ein Durchgang durch die aufgedeckten Runden (live), Runde für Runde: Serien, Erste, Abzeichen, Plätze. */
-function replayLive(reveals: readonly Reveal[]): { runs: Map<string, Run>; fresh: Map<string, BadgeId[]>; prev: Map<string, number> | null; lost: Map<string, number> } {
+function replayLive(reveals: readonly Reveal[]): { runs: Map<string, Run>; fresh: Map<string, BadgeId[]>; lost: Map<string, number> } {
   const runs = new Map<string, Run>();
   const runOf = (p: string) => { const had = runs.get(p); if (had !== undefined) return had; const made = freshRun(); runs.set(p, made); return made; };
   let fresh = new Map<string, BadgeId[]>();
-  let prev: Map<string, number> | null = null;
-  let lastPlaces: Map<string, number> | null = null;
   let lost = new Map<string, number>();
   for (const r of reveals) {
     lost = new Map();
@@ -123,10 +123,8 @@ function replayLive(reveals: readonly Reveal[]): { runs: Map<string, Run>; fresh
     }
     for (const run of runs.values()) award(run);
     fresh = new Map([...runs].map(([p, run]) => [p, [...run.badges].filter((b) => !(before.get(p)?.has(b) ?? false))] as const));
-    prev = lastPlaces;
-    lastPlaces = places;
   }
-  return { runs, fresh, prev, lost };
+  return { runs, fresh, lost };
 }
 
 /** Das Rennen: je Person ihre Wertungen in der Folge der Fragen. */
@@ -149,7 +147,7 @@ function replayRace(s: ContestState): Map<string, Run> {
 export function standings(s: ContestState): Standing[] {
   const live = s.config?.mode !== 'race';
   const reveals = [...s.reveals.values()].sort((a, b) => a.index - b.index);
-  const { runs, fresh, prev, lost } = live ? replayLive(reveals) : { runs: replayRace(s), fresh: new Map<string, BadgeId[]>(), prev: null, lost: new Map<string, number>() };
+  const { runs, fresh, lost } = live ? replayLive(reveals) : { runs: replayRace(s), fresh: new Map<string, BadgeId[]>(), lost: new Map<string, number>() };
   const people = activeEntrants(s);
   const gone = new Set([...s.entrants.values()].filter((e) => e.kicked).map((e) => e.id));
   /* 2026-12-04 — die Punkte eines zusammengeführten Geräts zählen für seine Person. */
@@ -168,6 +166,16 @@ export function standings(s: ContestState): Standing[] {
     return best === null || ms < best.ms ? { p: a.participant, ms } : best;
   }, null)?.p ?? null;
   const revealFirst = reveal === undefined ? null : firstCorrect(reveal);
+  /*
+   * 2026-12-07 (Eigentümer: „die Pfeile kommen zu früh") — ▲/▼ nur, solange das Ergebnis der jüngsten Runde gezeigt wird: die
+   * laufende Frage ist aufgedeckt und die jüngste aufgedeckte, das Spiel nicht zu Ende. Vorher stand der Vergleich der letzten
+   * beiden Runden auch während der nächsten Frage (bei „weiter" schon im Countdown) — die Pfeile standen da, bevor deren Ergebnis
+   * gezeigt war; und die Plätze davor waren aus den rohen Wertungen gereiht (ungefaltet, mit Entfernten, ohne Spätere) — Pfeile,
+   * wo niemand sich bewegte.
+   */
+  const shownNow = reveal !== undefined && !s.final && reveals[reveals.length - 1]?.index === reveal.index;
+  const before = shownNow && reveals.length >= 2 ? reveals[reveals.length - 2]! : null;
+  const prev = before === null ? null : prevPlaces(s, before, rows, gone);
 
   return rows.map((row): Standing => {
     const run = runs.get(row.participant) ?? freshRun();
@@ -199,11 +207,19 @@ export function standings(s: ContestState): Standing[] {
       average: reactions.length === 0 ? null : Math.round(reactions.reduce((a, b) => a + b, 0) / reactions.length),
       now,
       firstNow: row.participant === (reveal !== undefined ? revealFirst : openFirst),
-      lost: reveal !== undefined && reveal.index === reveals[reveals.length - 1]?.index ? lost.get(row.participant) ?? 0 : 0,
+      lost: shownNow ? lost.get(row.participant) ?? 0 : 0,
       badges: BADGES.filter((b) => run.badges.has(b)),
       fresh: fresh.get(row.participant) ?? []
     };
   });
+}
+
+/** Die Plätze nach einer früheren Runde — unter denselben Personen wie jetzt (`rows`), gefaltet, ohne Entfernte, Fehlende mit 0. */
+function prevPlaces(s: ContestState, r: Reveal, rows: readonly Score[], gone: ReadonlySet<string>): Map<string, number> {
+  const now = new Set(rows.map((x) => x.participant));
+  const then = foldScores(s, r.scores).filter((x) => !gone.has(x.participant) && now.has(x.participant));
+  const had = new Set(then.map((x) => x.participant));
+  return placesOf(rank([...then, ...rows.filter((x) => !had.has(x.participant)).map((x): Score => ({ ...x, total: 0, correct: 0, answered: 0, last: null }))]));
 }
 
 /* -- Auszeichnungen am Ende ---------------------------------------------------------------------------------------------- */
