@@ -137,12 +137,16 @@ export function ContestCharts({ stats, rows, picked, onAdd, onRemove, promptOf, 
     const times = [...stats.questions.flatMap((q) => [q.slowest ?? 0, q.limit ?? 0]), ...series.flatMap((p) => questions.map((q) => row(p.person, q)?.reaction ?? 0))];
     top = niceMax(Math.max(1000, ...times) / 1000) * 1000;
   }
-  const y = (v: number) => (now === 'race' && placeMode
-    ? PAD.top + ((v - 1) / Math.max(1, count - 1)) * (base - PAD.top)
+  /* 2026-12-07 (Eigentümer: „Platz 1 am Anfang ist nicht Platz 1 am Ende") — DER TRICHTER: nach Plätzen liegen die Plätze
+     anfangs eng beieinander und gehen bis zur letzten Frage linear auseinander (Spalte `k`). */
+  const funnel = now === 'race' && placeMode;
+  const spread = (k: number) => 0.06 + 0.94 * ((k + 1) / n);
+  const mid = (PAD.top + base) / 2;
+  const y = (v: number, k = n - 1) => (funnel
+    ? mid + ((v - 1) / Math.max(1, count - 1) - 0.5) * (base - PAD.top) * spread(k)
     : PAD.top + (1 - Math.min(1, v / top)) * (base - PAD.top));
-  const ticks = now === 'race' && placeMode
-    ? [...new Set([1, Math.ceil(count / 2), count])]
-    : now === 'right' ? [0, 0.5, 1] : [0, top / 2, top];
+  const ticks = funnel ? [] : now === 'right' ? [0, 0.5, 1] : [0, top / 2, top];
+  const edge = (v: number) => questions.map((_, k) => `${k === 0 ? 'M' : 'L'}${cx(k).toFixed(1)},${y(v, k).toFixed(1)}`).join(' ');
   const tickText = (v: number) => (now === 'right' ? pct(v) : now === 'time' ? sec(v) : String(Math.round(v * 10) / 10));
   const yr = (v: number) => (now === 'right' ? PAD.top + (1 - v) * (base - PAD.top) : y(v));
   const valueOf = (p: { total: number; place: number }) => (placeMode ? p.place : p.total);
@@ -160,7 +164,7 @@ export function ContestCharts({ stats, rows, picked, onAdd, onRemove, promptOf, 
     if (now === 'race') {
       return stats.people.flatMap((p) => {
         const pt = stats.timeline.get(p.person)?.find((x) => x.question === q);
-        return pt === undefined ? [] : [{ person: p.person, y: y(valueOf(pt)) }];
+        return pt === undefined ? [] : [{ person: p.person, y: y(valueOf(pt), k) }];
       });
     }
     return series.flatMap((p, i) => {
@@ -210,7 +214,7 @@ export function ContestCharts({ stats, rows, picked, onAdd, onRemove, promptOf, 
   /* -- Die Zeichnung ------------------------------------------------------------------------------------------------------ */
   const marks: ReactNode[] = [];
   if (now === 'race') {
-    const path = (id: string) => (stats.timeline.get(id) ?? []).map((p, i) => { const k = questions.indexOf(p.question); return `${i === 0 ? 'M' : 'L'}${cx(k).toFixed(1)},${y(valueOf(p)).toFixed(1)}`; }).join(' ');
+    const path = (id: string) => (stats.timeline.get(id) ?? []).map((p, i) => { const k = questions.indexOf(p.question); return `${i === 0 ? 'M' : 'L'}${cx(k).toFixed(1)},${y(valueOf(p), k).toFixed(1)}`; }).join(' ');
     const chosen = new Set(series.map((p) => p.person));
     for (const p of stats.people) if (!chosen.has(p.person)) marks.push(<path key={`o${p.person}`} className={`cg-ct-line is-other${inFocus !== null ? ' is-dim' : ''}`} d={path(p.person)} data-person={p.person} />);
     const ends: { slot: number; person: string; name: string; y: number; x: number }[] = [];
@@ -218,9 +222,9 @@ export function ContestCharts({ stats, rows, picked, onAdd, onRemove, promptOf, 
     for (const p of [...series].sort((a, b) => (a.person === inFocus ? 1 : 0) - (b.person === inFocus ? 1 : 0))) {
       const line = stats.timeline.get(p.person) ?? [];
       marks.push(<path key={`l${p.person}`} className={`cg-ct-line is-s${p.slot}${dim(p.person)}`} d={path(p.person)} data-person={p.person} />);
-      if (n <= 40) for (const pt of line) marks.push(<circle key={`d${p.person}${pt.question}`} className={`cg-ct-dot is-s${p.slot}${dim(p.person)}`} cx={cx(questions.indexOf(pt.question))} cy={y(valueOf(pt))} r={inFocus === p.person ? 5 : 4} data-person={p.person} />);
+      if (n <= 40) for (const pt of line) marks.push(<circle key={`d${p.person}${pt.question}`} className={`cg-ct-dot is-s${p.slot}${dim(p.person)}`} cx={cx(questions.indexOf(pt.question))} cy={y(valueOf(pt), questions.indexOf(pt.question))} r={inFocus === p.person ? 5 : 4} data-person={p.person} />);
       const last = line[line.length - 1];
-      if (last !== undefined) ends.push({ slot: p.slot, person: p.person, name: nameOf(p.person), y: y(valueOf(last)), x: cx(questions.indexOf(last.question)) });
+      if (last !== undefined) ends.push({ slot: p.slot, person: p.person, name: nameOf(p.person), y: y(valueOf(last), questions.indexOf(last.question)), x: cx(questions.indexOf(last.question)) });
     }
     if (labels) {
       /* Die Namen am Ende der Linien, ohne sich zu überdecken. */
@@ -350,6 +354,14 @@ export function ContestCharts({ stats, rows, picked, onAdd, onRemove, promptOf, 
                 <text x={PAD.left - 6} y={yr(v) + 4} textAnchor="end">{tickText(v)}</text>
               </g>
             ))}
+            {funnel && count > 1 && (
+              <g className="cg-ct-grid">
+                <path d={edge(1)} fill="none" />
+                <path d={edge(count)} fill="none" />
+                <text x={PAD.left - 6} y={y(1) + 4} textAnchor="end">1</text>
+                <text x={PAD.left - 6} y={y(count) + 4} textAnchor="end">{count}</text>
+              </g>
+            )}
             {at !== null && <rect className="cg-ct-hoverband" x={cx(at) - band / 2} y={PAD.top} width={band} height={base - PAD.top + strip} />}
             {questions.map((q, k) => (n <= 14 || k % Math.ceil(n / 14) === 0) && <text key={q} className="cg-ct-axis" x={cx(k)} y={base + 16} textAnchor="middle">{q + 1}</text>)}
             {marks}

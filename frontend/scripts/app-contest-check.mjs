@@ -25,7 +25,7 @@ import { useLocale } from './i18n-node.mjs';
 await useLocale('pl');
 const workspace = await mkdtemp(join(tmpdir(), 'app-contest-'));
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
-await writeFile(join(workspace, 'entry.ts'), `export * from '${app}cogita/contest/contestModel';\nexport * from '${app}cogita/contest/contestStandings';\nexport * from '${app}cogita/contest/contestShares';\nexport * from '${app}cogita/contest/contestStats';\nexport { DEFAULT_RULES, PRESETS, readRules } from '${app}cogita/rules';\n`);
+await writeFile(join(workspace, 'entry.ts'), `export * from '${app}cogita/contest/contestModel';\nexport * from '${app}cogita/contest/contestStandings';\nexport * from '${app}cogita/contest/contestShares';\nexport * from '${app}cogita/contest/contestStats';\nexport * from '${app}cogita/contest/contestCuriosities';\nexport { DEFAULT_RULES, PRESETS, readRules } from '${app}cogita/rules';\n`);
 await build({ entryPoints: [join(workspace, 'entry.ts')], bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', jsx: 'automatic', loader: { '.css': 'empty' } });
 const M = await import(pathToFileURL(join(workspace, 'entry.js')).href);
 
@@ -588,6 +588,30 @@ try {
     const r = M.contestRosterFacts(M.readContest([...evs, ev('reveal', 6, null, { index: 0, card: card('k0'), upto: 8, at: 21_000, then: 'stay', results, scores: [] })]), []);
     assert.deepEqual(r.answers, [{ participant: 'p-ala', index: 0, correctness: 1 }, { participant: 'ex', index: 0, correctness: 0 }]);
     assert.equal(r.current, null, 'revealed: no current question');
+  });
+  /* 2026-12-07 — Kuriositäten: nur, was geschah; nichts, wenn nichts. */
+  check('curiosities: quiet game shows nothing; a broken streak and a slow-when-wrong gap show', () => {
+    const person = (id, extra = {}) => ({ person: id, name: id.toUpperCase(), team: null, removed: false, place: 1, points: 10, present: 8, answered: 8, correct: 4, wrong: 4, late: 0, missed: 0, accuracy: 0.5, bestStreak: 1, firsts: 0, avgCorrect: 3000, fastest: 2000, avgAll: 3000, devices: 1, ...extra });
+    const q = (i) => ({ index: i, cardKey: null, form: 'choice', present: 2, answered: 2, correct: 1, late: 0, share: 0.5, avg: 3000, median: 3000, fastest: null, avgPoints: 5, best: null, open: null, limit: null, slowest: 3000, given: [] });
+    const row = (p, i, correct, reaction) => ({ person: p, name: p, question: i, cardKey: null, form: 'choice', startsAt: 0, deadline: null, present: true, device: p, shownAt: null, answeredAt: null, deviceReaction: null, rtt: null, paused: 0, reaction, given: undefined, correctness: correct ? 1 : 0, correct, late: false, points: correct ? 5 : 0 });
+    const stats = { people: [person('a'), person('b', { place: 2, points: 5, avgCorrect: 5000 })], questions: [0, 1, 2, 3, 4, 5, 6, 7].map(q), timeline: new Map(), totals: {}, highlights: {} };
+    const plain = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => [row('a', i, i % 2 === 0, 3000 + (i % 2) * 100), row('b', i, i % 4 < 2, 3100 - (i % 2) * 100)]);
+    assert.deepEqual(M.curiosities(stats, plain), []);
+    const rich = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => [row('a', i, i < 5, i < 5 ? 1500 + i * 700 : 9000), row('b', i, i % 2 === 1, 3000)]);
+    rich.push(...[8, 9].map((i) => row('a', i, false, 9500)));
+    const ids = M.curiosities(stats, rich).map((c) => c.id);
+    assert.ok(ids.includes('slowWhenWrong') && ids.every((id) => ['tooQuick', 'streakGuard', 'samePlace', 'onlyUp', 'fadeOut', 'slowWhenWrong', 'metronome'].includes(id) || M.curiosities(stats, rich).find((c) => c.id === id).group !== 'person'), ids.join());
+    assert.ok(ids.includes('slowWhenWrong'), ids.join());
+    assert.equal(Object.values(M.CURIOSITIES).flat().length, 32);
+  });
+  check('awards: everyone with the same result stands under it', () => {
+    const st = (id, place, extra) => ({ participant: id, name: id, place, average: 3000, correct: 4, answered: 5, bestStreak: 3, firsts: 1, ...extra });
+    const list = M.awards([st('a', 1, {}), st('b', 2, { bestStreak: 2, average: 3040 }), st('c', 3, { correct: 2, firsts: 0, average: 5000 })]);
+    const of = (id) => list.find((x) => x.id === id).ties.map((x) => x.participant).join();
+    assert.equal(of('fastest'), 'a,b');
+    assert.equal(of('streak'), 'a,c');
+    assert.equal(of('firsts'), 'a,b');
+    assert.equal(of('accurate'), 'a,b');
   });
 } finally {
   await rm(workspace, { recursive: true, force: true });

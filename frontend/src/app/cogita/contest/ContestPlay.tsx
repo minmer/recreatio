@@ -31,6 +31,7 @@ import { Awards, BadgeChip, CountUp, LiveBoard, Move, PointsParts, Podium, Strea
 import { awards, BADGES, standings, type Standing } from './contestStandings';
 import { entrantIdOf, entrantPair, entrantSecret, joinedAs, metaOf, openGrant, postEntrant, rememberJoined, useContestStream } from './contestApi';
 import { serverNow, useServerClock, useTick } from './clock';
+import { Curiosities } from './CurioList';
 import { StatsPortal } from './ContestPortal';
 import { clockOf, pausedBetween, personOf, phaseOf, raceEnd, type Reveal, type Tally } from './contestModel';
 import './contest.css';
@@ -290,6 +291,7 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
         {mine !== null && <p className="ct-bigplace">{t('contest.play.yourPlace', { place: mine.place })} <span className="ct-muted">/ {rows.length}</span></p>}
         <Podium rows={rows} me={person} />
         <Awards list={awards(rows)} me={person} />
+        <Curiosities state={s} cardOf={cardOf} me={person} />
         {mine !== null && mine.badges.length > 0 && <div className="ct-badges">{mine.badges.map((b) => <BadgeChip key={b} id={b} />)}</div>}
         <button type="button" className="ct-send" onClick={() => setTab('stats')} data-contest-open-stats=""><Icon name="flow" /> {t('contest.play.seeStats')}</button>
       </div>, 'final');

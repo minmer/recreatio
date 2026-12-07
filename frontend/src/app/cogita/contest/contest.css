@@ -707,3 +707,13 @@
 @keyframes ct-fade-only { from { opacity: 0; } to { opacity: 1; } }
 :root[data-motion='reduced'] .ct-theme .ct-wait, :root[data-motion='reduced'] .ct-theme .ct-pulse, :root[data-motion='reduced'] .ct-theme .ct-flame, :root[data-motion='reduced'] .ct-ring strong { animation: none !important; }
 :root[data-motion='off'] .ct-theme *, :root[data-motion='off'] .ct-theme { animation: none !important; transition: none !important; }
+
+/* 2026-12-07 — Kuriositäten neben dem Podest. */
+.ct-curios { width: min(100%, 64rem); padding: var(--wk-space-3) var(--wk-space-4); }
+.ct-curios ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: var(--wk-space-2) var(--wk-space-4); }
+.ct-curios li { padding-left: 1.4em; position: relative; line-height: 1.4; }
+.ct-curios li::before { content: '✦'; position: absolute; left: 0; opacity: 0.7; }
+.ct-curios li.is-me { font-weight: 600; }
+.cg-ct-grid path { stroke: var(--wk-line); stroke-width: 1; }
+.ct-curios-group + .ct-curios-group { margin-top: var(--wk-space-3); }
+.ct-curios-group h3 { margin: 0 0 var(--wk-space-2); font-size: var(--wk-text-sm); opacity: 0.8; }

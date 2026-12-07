@@ -226,25 +226,33 @@ function prevPlaces(s: ContestState, r: Reveal, rows: readonly Score[], gone: Re
 
 export type AwardId = 'fastest' | 'streak' | 'firsts' | 'accurate';
 
-export interface Award { readonly id: AwardId; readonly participant: string; readonly name: string; readonly value: number }
+export interface Award {
+  readonly id: AwardId;
+  /** Die erste (bester Platz) — und `ties`: alle mit genau demselben Ergebnis (2026-12-07), sie selbst eingeschlossen. */
+  readonly participant: string;
+  readonly name: string;
+  readonly value: number;
+  readonly ties: readonly { readonly participant: string; readonly name: string }[];
+}
 
 /**
- * AUSZEICHNUNGEN AM ENDE (neben dem Podest): am schnellsten (mittlere Zeit richtiger Antworten, ab 2 richtigen), längste Serie
- * (ab 2), am häufigsten zuerst (ab 1), am genauesten (Anteil richtiger, ab 3 Antworten; bei Gleichstand mehr richtige). Gleichstand
- * sonst: der bessere Platz.
+ * AUSZEICHNUNGEN AM ENDE (neben dem Podest): am schnellsten (mittlere Zeit richtiger Antworten, ab 2 richtigen; gleich = dieselbe
+ * Zehntelsekunde), längste Serie (ab 2), am häufigsten zuerst (ab 1), am genauesten (Anteil richtiger, ab 3 Antworten). Bei
+ * gleichem Ergebnis stehen ALLE darunter (`ties`), nach Platz.
  */
 export function awards(rows: readonly Standing[]): Award[] {
   const out: Award[] = [];
-  const best = <T,>(list: readonly T[], better: (a: T, b: T) => boolean): T | undefined => list.reduce<T | undefined>((m, x) => (m === undefined || better(x, m) ? x : m), undefined);
   const byPlace = rows.slice().sort((a, b) => a.place - b.place);
-  const fast = best(byPlace.filter((r) => r.average !== null && r.correct >= 2), (a, b) => a.average! < b.average!);
-  if (fast !== undefined) out.push({ id: 'fastest', participant: fast.participant, name: fast.name, value: fast.average! });
-  const streak = best(byPlace.filter((r) => r.bestStreak >= 2), (a, b) => a.bestStreak > b.bestStreak);
-  if (streak !== undefined) out.push({ id: 'streak', participant: streak.participant, name: streak.name, value: streak.bestStreak });
-  const firsts = best(byPlace.filter((r) => r.firsts >= 1), (a, b) => a.firsts > b.firsts);
-  if (firsts !== undefined) out.push({ id: 'firsts', participant: firsts.participant, name: firsts.name, value: firsts.firsts });
-  const share = (r: Standing) => r.correct / Math.max(1, r.answered);
-  const accurate = best(byPlace.filter((r) => r.answered >= 3), (a, b) => share(a) > share(b) || (share(a) === share(b) && a.correct > b.correct));
-  if (accurate !== undefined) out.push({ id: 'accurate', participant: accurate.participant, name: accurate.name, value: Math.round(share(accurate) * 100) });
+  const give = (id: AwardId, list: readonly Standing[], score: (r: Standing) => number, higher: boolean, value: (r: Standing) => number) => {
+    if (list.length === 0) return;
+    const top = list.reduce((m, r) => (higher ? Math.max(m, score(r)) : Math.min(m, score(r))), higher ? -Infinity : Infinity);
+    const all = list.filter((r) => score(r) === top);
+    out.push({ id, participant: all[0]!.participant, name: all[0]!.name, value: value(all[0]!), ties: all.map((r) => ({ participant: r.participant, name: r.name })) });
+  };
+  give('fastest', byPlace.filter((r) => r.average !== null && r.correct >= 2), (r) => Math.round(r.average! / 100), false, (r) => r.average!);
+  give('streak', byPlace.filter((r) => r.bestStreak >= 2), (r) => r.bestStreak, true, (r) => r.bestStreak);
+  give('firsts', byPlace.filter((r) => r.firsts >= 1), (r) => r.firsts, true, (r) => r.firsts);
+  const share = (r: Standing) => Math.round((r.correct / Math.max(1, r.answered)) * 100);
+  give('accurate', byPlace.filter((r) => r.answered >= 3), share, true, share);
   return out;
 }

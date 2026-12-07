@@ -34,6 +34,7 @@ import { useBusy, useCtx } from '../ui';
 import { ContestPlay } from './ContestPlay';
 import { PromptText, QuestionView, secondsLeft, shownGiven } from './ContestBits';
 import { Awards, BoardLegend, LiveBoard, Move, Podium, Streak, TimerRing } from './ContestBoard';
+import { Curiosities } from './CurioList';
 import { StatsPortal } from './ContestPortal';
 import { awards, firstCorrect, standings } from './contestStandings';
 import { contestLink, deckOf, postHost, screenTab, useContestStream } from './contestApi';
@@ -595,10 +596,10 @@ export function ScreenBody({ state: s, deck, link, code, cardOf }: { state: Cont
       </div>
     )
     : s.qr && phase !== 'lobby' ? <aside className="ct-qr-float" data-contest-qr-float=""><JoinCard link={link} code={code} size={124} title={t('contest.screen.rejoin')} /></aside> : null;
-  return <>{screenMain(s, deck, link, code, phase, now, t)}{statsButton}{over}</>;
+  return <>{screenMain(s, deck, link, code, phase, now, t, byIndex)}{statsButton}{over}</>;
 }
 
-function screenMain(s: ContestState, deck: readonly Card[], link: string | null, code: string | null, phase: Phase, now: number, t: Translate) {
+function screenMain(s: ContestState, deck: readonly Card[], link: string | null, code: string | null, phase: Phase, now: number, t: Translate, byIndex: (key: string | null, index: number) => Card | undefined) {
   const people = activeEntrants(s);
   const config = s.config!;
   const rows = standings(s);
@@ -623,6 +624,7 @@ function screenMain(s: ContestState, deck: readonly Card[], link: string | null,
           <Podium rows={rows} />
           <Awards list={awards(rows)} />
         </div>
+        <Curiosities state={s} cardOf={byIndex} />
         {rows.length > 3 && <section className="ct-panel ct-final-rest"><LiveBoard rows={rows.slice(3)} variant="screen" /></section>}
       </div>
     );

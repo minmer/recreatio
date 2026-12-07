@@ -208,10 +208,10 @@ export function Awards({ list, me = null }: { list: readonly Award[]; me?: strin
   return (
     <ul className="ct-awards" data-contest-awards={list.length}>
       {list.map((a) => (
-        <li key={a.id} className={`ct-award ct-panel${a.participant === me ? ' is-me' : ''}`}>
+        <li key={a.id} className={`ct-award ct-panel${a.ties.some((x) => x.participant === me) ? ' is-me' : ''}`} data-contest-award-ties={a.ties.length}>
           <span className="ct-award-icon">{awardIcon(a.id)}</span>
           <span className="ct-award-title">{t(`contest.award.${a.id}`)}</span>
-          <strong className="ct-award-name">{a.name || t('contest.someone')}</strong>
+          <strong className="ct-award-name">{a.ties.map((x) => x.name || t('contest.someone')).join(', ')}</strong>
           <span className="ct-award-value">{value(a)}</span>
         </li>
       ))}
