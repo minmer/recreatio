@@ -8,7 +8,7 @@
  * Die Navigation („Prowadź mnie tutaj") lebt nur in dieser Sitzung (`wmNav.ts`).
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { tFor, useT } from '../../core/i18n';
 import { useMe, useWho } from '../../core/me';
@@ -72,7 +72,7 @@ import { reachableTags, startTag, tagCount } from '../tags';
 import { TagSlicePicker } from './WorldTags';
 import { MapMenu } from './MapMenu';
 import { useClassSelect } from './ClassSelect';
-import { useFullScreen, useFullWorld, useMapLook, useShownWorld } from './mapCore';
+import { MapStartsFull, useFullScreen, useFullWorld, useMapLook, useShownWorld } from './mapCore';
 import { composeModes } from './mapMode';
 import { useAuthorMode } from './modes/authorMode';
 import { classSelectMode } from './modes/classSelectMode';
@@ -83,6 +83,7 @@ import { useLeadAreas, useTeachChoice } from '../lesson/MapClassTools';
 import { useFollowLive } from '../follow/followHost';
 import type { PlayMode } from '../modes';
 import { useFollowing, useFollowViewMode } from './modes/followViewMode';
+import { useFollowView } from '../follow/followView';
 import { learnerButtons, learnerMode } from './modes/learnerMode';
 import { useTeacherMode } from './modes/teacherMode';
 import { tourMode, useTour } from './modes/tourMode';
@@ -609,8 +610,12 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   */
   const hostRef = useRef<HTMLDivElement | null>(null);
   const { full, enter: enterFull, exit: exitFull } = useFullScreen();
+  /* 2026-12-07 — die Seite der Klasse: gleich die ganze Seite, ohne die Frage danach (einmal je Öffnen). */
+  const startsFull = useContext(MapStartsFull) && !following && onPick === null;
+  const startedFull = useRef(false);
+  useEffect(() => { if (startsFull && scene !== null && !startedFull.current) { startedFull.current = true; enterFull('page'); } }, [startsFull, scene !== null]); // eslint-disable-line react-hooks/exhaustive-deps
   /* 2026-11-12 — beim Laden die Frage: Vollbild, ganze Seite oder als Teil der Seite (WorldInvite.tsx). */
-  const [invite, setInvite] = useState(() => (following || onPick !== null ? false : inviteWanted()));
+  const [invite, setInvite] = useState(() => (following || onPick !== null || startsFull ? false : inviteWanted()));
   /* Ein Teil im Vollbild füllt den Platz und steht still (wmRunFit.ts). */
   const runViewRef = useRef<HTMLDivElement | null>(null);
   /* Der Teil des Weges, der eben über „Dalej" begann (oben im Teil: „Teil n von m"). */
@@ -1074,6 +1079,19 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     setChosen(map.chosen === null ? null : { kind: map.chosen.kind as Chosen['kind'], id: map.chosen.id });
     setSlicePathKept([...map.slice]);
   });
+  /*
+    2026-12-07 (Tryb prowadzony, „ab hier selbst") — die Lehrerin hat den Weg an IHRER Folie für alle geöffnet: hier öffnet er sich
+    als eigener Lauf (eigene Antworten, vor und zurück), einmal je Meldung. Schliesst man ihn, ist man auf der eigenen Karte.
+  */
+  const followRun = useFollowView()?.run ?? null;
+  useEffect(() => {
+    if (followRun === null) return;
+    const given = findFlow(followRun.flow);
+    if (given === undefined) return;
+    const flow = resolveFlow(given, findFlow);
+    setNote(null);
+    setRunning({ kind: 'story', key: `follow:${flow.id}:${followRun.at}`, flow, jump: { step: followRun.step, at: Date.now() } });
+  }, [followRun?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   /* Der Rundgang (`WorldTour.tsx`): von selbst beim ersten Mal, wenn nichts anderes die Karte hat. */
   const tour = useTour({
     state, world, lines, levels: eff.levels, knownShare: eff.knownShare, openAt: eff.openAt, clock, geometry, placeColour, colours, signKey: signKeyRef, pillars, scope,

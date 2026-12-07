@@ -12,11 +12,14 @@ import type { MapMode } from '../mapMode';
 
 export function useFollowViewMode(apply: (map: FollowMapState) => void): MapMode {
   const view = useFollowView();
+  const explore = view?.explore === true;
   const following = view !== null;
   const map = view?.map ?? null;
   /* Was die Lehrerin zeigt, übernimmt die Karte — einmal je Meldung. */
   useEffect(() => { if (map !== null) apply(map); }, [map?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!following) return { id: 'followView', active: false };
+  /* 2026-12-07 — selbst erkunden: nur hingestellt; alles bleibt bedienbar. */
+  if (explore) return { id: 'followView', active: true, camera: { follow: map?.cam ?? null, free: true }, menu: { live: null }, suppress: { tour: true, invite: true }, hostData: { 'data-world-following': 'explore' } };
   return {
     id: 'followView',
     active: true,
@@ -29,4 +32,4 @@ export function useFollowViewMode(apply: (map: FollowMapState) => void): MapMode
 }
 
 /** Ob die Karte unter diesem Kontext geführt wird (für Anfangswerte, bevor die Modi stehen). */
-export const useFollowing = (): boolean => useFollowView() !== null;
+export const useFollowing = (): boolean => { const v = useFollowView(); return v !== null && v.explore !== true; };

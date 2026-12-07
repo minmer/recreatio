@@ -45,6 +45,7 @@ import './classes.css';
 import { FollowGate } from '../follow/FollowScreen';
 import { ClassSessions } from './ClassSessions';
 import { classLesson } from './classSessionModel';
+import { MapStartsFull } from '../worldmap/mapCore';
 
 const ViewView = lazy(() => import('../../pages/parts/viewViews').then((m) => ({ default: m.ViewView })));
 
@@ -629,10 +630,13 @@ function ClassLearnBody({ where, title: known, who, asSeat, onAsMe }: { where: W
                 </div>
               </section>
             ) : (
-              <Suspense fallback={<Loading />}>
-                <ViewView config={{ title: '', library: where.libraryId, view, mode: 'krajobraz', answers: where.areaId, rewards: '', switching: false }}
-                  ctx={{ moduleId: `class-${where.areaId}`, size, whole: true }} />
-              </Suspense>
+              /* 2026-12-07 — zum Erkunden gleich die ganze Seite (`MapStartsFull`); eine Sitzung, die läuft, legt sich darüber. */
+              <MapStartsFull.Provider value>
+                <Suspense fallback={<Loading />}>
+                  <ViewView config={{ title: '', library: where.libraryId, view, mode: 'krajobraz', answers: where.areaId, rewards: '', switching: false }}
+                    ctx={{ moduleId: `class-${where.areaId}`, size, whole: true }} />
+                </Suspense>
+              </MapStartsFull.Provider>
             )}
           </>
         )}

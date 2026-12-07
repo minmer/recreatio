@@ -5,7 +5,7 @@
  * sagen die Modi (`mapMode.ts`, `modes/`); gezeichnet wird mit `WorldPillars`.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Card } from '../cardBasics';
 import { classWorldInput } from '../classes/subWorld';
@@ -167,3 +167,9 @@ export function useFullScreen(): { readonly full: FullMode | null; readonly ente
   }, [full]);
   return { full, enter, exit };
 }
+
+/**
+ * 2026-12-07 (Eigentümer: „für den Schüler ist die Karte zum Erkunden normal in voller Grösse“) — unter diesem Kontext öffnet sich
+ * die Karte gleich als ganze Seite (die Seite der Klasse); „Zurück“ der Karte führt zur Seite darunter.
+ */
+export const MapStartsFull = createContext(false);

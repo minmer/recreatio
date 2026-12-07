@@ -5,9 +5,13 @@
 
 import { createContext, useContext } from 'react';
 
-import type { FollowMapState } from './followModel';
+import type { FollowMapState, FollowRun } from './followModel';
 
-interface FollowView { readonly map: FollowMapState | null }
+/**
+ * `explore` (2026-12-07, „selbst erkunden"): die Karte wird nur dorthin GESTELLT (Kamera, Gewähltes, Modus — bei jeder neuen Meldung
+ * der Lehrerin), bleibt aber die eigene: bedienbar, mit dem eigenen Fortschritt.
+ */
+interface FollowView { readonly map: FollowMapState | null; readonly explore?: boolean; readonly run?: FollowRun | null }
 
 export const FollowViewContext = createContext<FollowView | null>(null);
 export const useFollowView = (): FollowView | null => useContext(FollowViewContext);

@@ -24,7 +24,20 @@
     "fastest": "Najszybciej poprawnie:",
     "elsewhere": "Prowadzone z innego urządzenia",
     "elsewhereSays": "Ta karta nie wysyła już nic do klasy.",
-    "leadHere": "Prowadź stąd"
+    "leadHere": "Prowadź stąd",
+    "modeLabel": "Co widzi klasa",
+    "modeMirror": "Odbicie",
+    "modeExplore": "Samodzielnie",
+    "modeFree": "Wolne",
+    "modeMirrorSays": "Uczniowie widzą dokładnie twój ekran — każdy slajd i pytanie.",
+    "modeExploreSays": "Każdy uczeń ma własną mapę, ustawioną tam, gdzie jesteś teraz (twoja wieża lub ścieżka).",
+    "modeFreeSays": "Nic nie leży na stronie klasy uczniów.",
+    "bringHere": "Wszyscy tutaj",
+    "bringHereSays": "Ustaw mapę każdego ucznia tam, gdzie jesteś teraz",
+    "modePath": "Stąd samodzielnie",
+    "modePathSays": "Każdy uczeń ma twoją ścieżkę otwartą na twoim slajdzie i idzie dalej we własnym tempie — naprzód, wstecz, liczą się jego odpowiedzi.",
+    "modePathNeeds": "Najpierw otwórz ścieżkę i przejdź do slajdu",
+    "bringPathSays": "Otwórz wszystkim ścieżkę na nowo na twoim obecnym slajdzie"
   },
   "menu": {
     "title": "Prowadzenie na żywo",
@@ -42,7 +55,10 @@
     "roomJoining": "dołączanie…",
     "roomTeacherAway": "nauczyciel nie jest teraz połączony",
     "roomDown": "utracono połączenie — ponawiam",
-    "problemNoClass": "Nauczyciel prowadzi lekcję, ale ten link nie ma klucza klasy (nie powstał przez link klasy). Poproś nauczyciela o nowy link do klasy."
+    "problemNoClass": "Nauczyciel prowadzi lekcję, ale ten link nie ma klucza klasy (nie powstał przez link klasy). Poproś nauczyciela o nowy link do klasy.",
+    "bannerExplore": "Odkrywaj sam — nauczyciel ustawił cię tutaj",
+    "lookBack": "Wróć do nauczyciela",
+    "bannerPath": "Samodzielnie od slajdu nauczyciela — naprzód i wstecz, jak chcesz"
   },
   "console": {
     "start": "Prowadź klasę na żywo",

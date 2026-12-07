@@ -24,8 +24,10 @@ import { LessonPlay, LessonScreen } from '../lesson/LessonHost';
 import { intakeOf } from '../learn';
 import { loadSessions, postEvents, sealForIntake, sealForSession, seatSessions, sessionKeyOf, unwrapForSeat, type Credentials, type SessionRow } from '../live';
 import { plains, useEvents, type Opened, type RoomPulse } from '../sessionEvents';
+import { useStage } from '../classes/stage';
 import { followMetaOf, oldestFirst } from './followHost';
 import { followNow } from './followModel';
+import '../classes/classes.css';
 import { FollowViewContext } from './followView';
 import './follow.css';
 
@@ -47,12 +49,16 @@ export function FollowScreen({ session, opened, slots, sent, onVote, projector =
   const now = followNow(opened, session.state === 'closed');
   const size = useMemo(() => partSize({ colSpan: 6, rowSpan: 5 }), []);
   const map = now.map;
-  const view = useMemo(() => (map === null ? null : { map }), [map]);
+  /* 2026-12-07 — selbst erkunden: die eigene Karte (bedienbar, eigener Fortschritt), dorthin gestellt, wo die Lehrerin ist. Die Leinwand bleibt geführt. */
+  const explore = (now.mode === 'explore' || now.mode === 'path') && !projector;
+  const run = now.mode === 'path' && !projector ? now.run : null;
+  /* Nur eine neue Meldung (ihr `at`) stellt die Karte neu hin — der Abruf jede Sekunde baut sonst stets ein neues Objekt. */
+  const view = useMemo(() => (map === null ? null : { map, explore, run }), [map?.at, map?.view, map === null, explore, run?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   const overlay = now.content === 'slide' || now.content === 'question' || now.content === 'choice';
   return (
-    <div className={`cg-follow${projector ? ' is-projector' : ''}`} data-follow-screen={now.content} data-follow-session={session.sessionId}>
+    <div className={`cg-follow${projector ? ' is-projector' : ''}${explore ? ' is-explore' : ''}`} data-follow-screen={now.content} data-follow-mode={now.mode} data-follow-session={session.sessionId}>
       {/* 2026-11-25 (Eigentümer) — die Leinwand wie die einer Stunde: ohne Leiste, die Karte über den ganzen Schirm, Folie und Frage als ihre Leinwand. */}
-      {!projector && <p className="cg-follow-banner" role="status"><span className="cg-follow-dot" aria-hidden="true" />{t('cogitaFollow.screen.banner')}{now.config !== null && now.config.title !== '' && <> · <TexText text={now.config.title} /></>}
+      {!projector && <p className="cg-follow-banner" role="status"><span className="cg-follow-dot" aria-hidden="true" />{run !== null ? t('cogitaFollow.screen.bannerPath') : explore ? t('cogitaFollow.screen.bannerExplore') : t('cogitaFollow.screen.banner')}{now.config !== null && now.config.title !== '' && <> · <TexText text={now.config.title} /></>}
         {room !== null && (
           <span className={`cg-follow-room is-${room.state}`} data-follow-room-state={room.state}>
             {room.state === 'ok' ? (room.joined ? t('cogitaFollow.screen.roomOk') : t('cogitaFollow.screen.roomJoining'))
@@ -210,6 +216,7 @@ const ROOM = { room: true } as const;
 
 /** Folgen: die Ereignisse (jede Sekunde), die eigene Stimme, „ich bin da" — wiederholt, bis es angekommen ist. */
 function FollowLive({ found }: { found: Found }) {
+  const t = useT();
   const { opened, raw, poke, session, pulse, failing } = useEvents(found.row.sessionId, found.cred, found.keys, null, ROOM);
   const [intake, setIntake] = useState<Uint8Array | null | undefined>(undefined);
   const [sent, setSent] = useState<ReadonlyMap<number, unknown>>(new Map());
@@ -243,8 +250,30 @@ function FollowLive({ found }: { found: Found }) {
     return () => { alive = false; window.clearTimeout(timer); };
   }, [intake, joined]); // eslint-disable-line react-hooks/exhaustive-deps
   const row = session ?? found.row;
-  if (row.state === 'closed' || row.state === 'finished') return null;
+  const said = useMemo(() => followNow(opened), [opened]);
+  const ended = row.state === 'closed' || row.state === 'finished';
+  /*
+    2026-12-07 — frei: nichts über der Seite. Sonst liegt die Stunde nur oben, wenn die Lehrerin ihr zuletzt etwas gezeigt hat
+    (`classes/stage.ts`) — eine Sitzung, die danach begann, liegt darüber, und die Stunde wartet als Hinweis.
+  */
+  const [bumped, setBumped] = useState(0);
+  const shows = !ended && said.mode !== 'free' && said.config !== null;
+  const top = useStage(`follow:${found.row.sessionId}`, shows, Math.max(bumped, said.lastAt || Date.parse(found.row.createdAt) || 0));
+  if (!shows) return null;
   const state = roomStateOf(pulse, failing, now);
+  if (!top) {
+    return (
+      <div className="cl-watch is-page" data-follow-behind={found.row.sessionId}>
+        <section className="cl-session is-banner is-running">
+          <div className="cl-session-head">
+            <span className="cl-live-dot" aria-hidden="true" />
+            <span className="cl-session-text"><strong>{t('cogitaFollow.screen.banner')}</strong></span>
+            <button type="button" className="wk-btn" onClick={() => setBumped(Date.now())} data-follow-front="">{t('cogitaFollow.screen.lookBack')}</button>
+          </div>
+        </section>
+      </div>
+    );
+  }
   return (
     <div className="cg-follow-overlay" data-follow-overlay={found.row.sessionId} data-follow-joined={joined ? '1' : '0'}>
       <FollowScreen session={row} opened={opened} slots={plains<{ index: number; form: string; count: number }>(raw, 'slot')} sent={sent} room={{ state, joined }}

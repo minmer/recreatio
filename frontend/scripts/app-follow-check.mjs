@@ -106,6 +106,49 @@ try {
     const bad = ev('follow-map', { cam });
     assert.equal(m.followNow([config, map1, bad]).map.chosen.id, 'P1');
   });
+  /* 2026-12-07 — was die Klasse tut: spiegeln · selbst erkunden · frei; und wer oben liegt. */
+  const at = (o, iso) => ({ ...o, event: { ...o.event, createdAt: iso } });
+  check('6. no follow-mode → mirror (as before)', () => {
+    const f = m.followNow([config, map1, slide]);
+    assert.equal(f.mode, 'mirror');
+    assert.equal(f.content, 'slide');
+  });
+  check('6. explore → only the map, at the teacher\'s focus, slides ignored; free → nothing', () => {
+    const focus = { view: 'V2', cam, chosen: { kind: 'line', id: 'L7' }, mode: 'all', slice: [], at: 9 };
+    const ex = ev('follow-mode', { mode: 'explore', focus, at: 9 });
+    const f = m.followNow([config, map1, slide, ex]);
+    assert.equal(f.mode, 'explore');
+    assert.equal(f.content, 'map');
+    assert.equal(f.map.view, 'V2');
+    assert.equal(f.map.chosen.id, 'L7');
+    const free = ev('follow-mode', { mode: 'free', focus: null, at: 10 });
+    assert.equal(m.followNow([config, map1, ex, free]).content, 'none');
+    assert.equal(m.followNow([config, map1, ex, free]).mode, 'free');
+  });
+  check('6. back to mirror: an old slide does not come back, a new one does', () => {
+    const mir = ev('follow-mode', { mode: 'mirror', focus: null, at: 11 });
+    assert.equal(m.followNow([config, map1, slide, mir]).content, 'map');
+    const slide2 = ev('step', { at: 12, flow: 'F', step: 's2', kind: 'show', title: 'X', entity: null });
+    assert.equal(m.followNow([config, map1, slide, mir, slide2]).content, 'slide');
+    assert.equal(m.readFollowMode('nonsense'), null);
+  });
+  check('6. lastAt: the newest thing the teacher showed (server clock)', () => {
+    const f = m.followNow([config, at(map1, '2026-12-07T10:00:00Z'), at(slide, '2026-12-07T10:05:00Z')]);
+    assert.equal(f.lastAt, Date.parse('2026-12-07T10:05:00Z'));
+  });
+  check('7. path: everyone at the teacher\'s slide, on their own; without a slide it is only explore', () => {
+    const focus = { view: 'V', cam, chosen: null, mode: 'all', slice: [], at: 20 };
+    const p = ev('follow-mode', { mode: 'path', focus, run: { flow: 'F', step: 's3' }, at: 20 });
+    const f = m.followNow([config, map1, slide, p]);
+    assert.equal(f.mode, 'path');
+    assert.equal(f.content, 'map');
+    assert.deepEqual(f.run, { flow: 'F', step: 's3', at: 20 });
+    const again = ev('follow-mode', { mode: 'path', focus, run: { flow: 'F', step: 's5' }, at: 21 });
+    assert.equal(m.followNow([config, p, again]).run.step, 's5', '„Everyone here" reopens at the new slide');
+    const broken = ev('follow-mode', { mode: 'path', focus, run: null, at: 22 });
+    assert.equal(m.followNow([config, broken]).mode, 'explore');
+    assert.equal(m.followNow([config, broken]).run, null);
+  });
 } finally {
   await rm(workspace, { recursive: true, force: true });
 }

@@ -22,7 +22,8 @@ import { ask } from '../../ui/dialogs';
 import { bodies, useEvents } from '../sessionEvents';
 import { TallyBars, type LessonRevealEvent, type TallyLite } from '../lesson/LessonHost';
 import { fastestCorrect, tallyQuestion, type Vote } from '../lesson/lessonTally';
-import { clearFollowVote, deliverFollowKeys, FOLLOW_LEAD, followEnded, followSend, followTab, leadAgain, noteLeadClaim, setFollowFrozen, showNow, stopFollow, useFollowLive } from './followHost';
+import { clearFollowVote, deliverFollowKeys, FOLLOW_LEAD, followEnded, followOnStep, followSend, followTab, leadAgain, noteFollowMode, noteLeadClaim, setFollowFrozen, setFollowMode, showNow, stopFollow, useFollowLive } from './followHost';
+import { FOLLOW_MODES, followNow, type FollowMode } from './followModel';
 import './follow.css';
 
 const ROOM = { room: true } as const;
@@ -66,6 +67,9 @@ function FollowBarIn({ me, onMap }: { me: Me | null; onMap: boolean }) {
   }, [raw]);
   useEffect(() => { if (live !== null) noteLeadClaim(live.sessionId, lastClaim); }, [live?.sessionId, live?.claimSeq, lastClaim?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (live !== null && session !== null && (session.state === 'closed' || session.state === 'finished')) followEnded(live.sessionId); }, [session?.state]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* 2026-12-07 — der Modus, den die Klasse kennt (nach dem Neuladen, von einem anderen Gerät). */
+  const said = useMemo(() => followNow(opened), [opened]);
+  useEffect(() => { if (live !== null && said.modeSeq >= 0) noteFollowMode(live.sessionId, said.mode, said.modeSeq); }, [live?.sessionId, said.mode, said.modeSeq]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Wer da ist: angemeldet (mit Namen) und/oder eben abgerufen. */
   const roster = useMemo(() => {
@@ -129,13 +133,20 @@ function FollowBarIn({ me, onMap }: { me: Me | null; onMap: boolean }) {
       <button type="button" className="wk-link-btn cg-follow-n" aria-expanded={people} onClick={() => setPeople((v) => !v)} data-follow-joined={roster.length} data-follow-online={online}>
         {t('cogitaFollow.bar.joined', { count: roster.length })} · {t('cogitaFollow.bar.online', { count: online })}
       </button>
-      {live.frozen && <span className="cg-follow-frozen" role="status">{t('cogitaFollow.bar.frozenSays')}</span>}
+      {live.frozen && live.mode === 'mirror' && <span className="cg-follow-frozen" role="status">{t('cogitaFollow.bar.frozenSays')}</span>}
+      <ModePanel mode={live.mode} />
       <span className="cg-follow-actions">
         {!onMap && <a className="wk-btn is-small" href={viewPath('learn', live.libraryId, 'swiat')} data-follow-map="">{t('cogitaFollow.bar.map')}</a>}
-        <button type="button" className="wk-btn wk-btn-line is-small" onClick={() => setFollowFrozen(!live.frozen)} data-follow-freeze={live.frozen ? 'on' : 'off'}>
-          {live.frozen ? t('cogitaFollow.bar.resume') : t('cogitaFollow.bar.freeze')}
-        </button>
-        <button type="button" className="wk-btn wk-btn-line is-small" onClick={() => { void showNow(); }} data-follow-show="">{t('cogitaFollow.bar.showNow')}</button>
+        {live.mode === 'mirror' && (
+          <button type="button" className="wk-btn wk-btn-line is-small" onClick={() => setFollowFrozen(!live.frozen)} data-follow-freeze={live.frozen ? 'on' : 'off'}>
+            {live.frozen ? t('cogitaFollow.bar.resume') : t('cogitaFollow.bar.freeze')}
+          </button>
+        )}
+        {live.mode !== 'free' && (
+          <button type="button" className="wk-btn wk-btn-line is-small" onClick={() => { void showNow(); }} title={live.mode === 'explore' ? t('cogitaFollow.bar.bringHereSays') : live.mode === 'path' ? t('cogitaFollow.bar.bringPathSays') : undefined} data-follow-show="">
+            {live.mode === 'explore' || live.mode === 'path' ? t('cogitaFollow.bar.bringHere') : t('cogitaFollow.bar.showNow')}
+          </button>
+        )}
         <a className="wk-btn wk-btn-line is-small" href={viewPath('learn', live.libraryId, 'sesje', live.sessionId, 'ekran')} target="_blank" rel="noreferrer" data-follow-projector="">{t('cogitaFollow.bar.screen')}</a>
         <button type="button" className="wk-btn is-small" onClick={end} data-follow-end="">{t('cogitaFollow.bar.end')}</button>
       </span>
@@ -167,5 +178,33 @@ function FollowBarIn({ me, onMap }: { me: Me | null; onMap: boolean }) {
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * 2026-12-07 (Eigentümer: „ein Panel, in dem ich entscheide, was die Live-Ansicht tut") — WAS DIE KLASSE TUT: spiegeln (sie sieht
+ * genau meinen Bildschirm, auch jede Folie), selbst erkunden (ihre eigene Karte, dort, wo ich gerade bin — mein Turm, mein Weg) oder
+ * frei. Der Satz darunter sagt, was die Schüler jetzt sehen.
+ */
+function ModePanel({ mode }: { mode: FollowMode }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const label: Record<FollowMode, string> = { mirror: t('cogitaFollow.bar.modeMirror'), path: t('cogitaFollow.bar.modePath'), explore: t('cogitaFollow.bar.modeExplore'), free: t('cogitaFollow.bar.modeFree') };
+  const says: Record<FollowMode, string> = { mirror: t('cogitaFollow.bar.modeMirrorSays'), path: t('cogitaFollow.bar.modePathSays'), explore: t('cogitaFollow.bar.modeExploreSays'), free: t('cogitaFollow.bar.modeFreeSays') };
+  /* „Ab hier selbst" nur mit einem offenen Weg — sonst sagt der Knopf, was fehlt. */
+  const onStep = followOnStep();
+  return (
+    <span className="cg-follow-modes" data-follow-mode={mode}>
+      <span className="cg-follow-seg" role="radiogroup" aria-label={t('cogitaFollow.bar.modeLabel')}>
+        {FOLLOW_MODES.map((m) => (
+          <button key={m} type="button" role="radio" aria-checked={mode === m} className={mode === m ? 'is-on' : ''} disabled={busy || (m === 'path' && !onStep && mode !== 'path')}
+            title={m === 'path' && !onStep ? t('cogitaFollow.bar.modePathNeeds') : undefined}
+            onClick={() => { if (m === mode) return; setBusy(true); void setFollowMode(m).finally(() => setBusy(false)); }} data-follow-mode-pick={m}>
+            {label[m]}
+          </button>
+        ))}
+      </span>
+      <span className="cg-muted cg-follow-modesays">{says[mode]}</span>
+    </span>
   );
 }

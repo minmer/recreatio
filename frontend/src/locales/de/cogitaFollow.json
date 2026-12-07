@@ -24,7 +24,20 @@
     "fastest": "Am schnellsten richtig:",
     "elsewhere": "Von einem anderen Gerät geführt",
     "elsewhereSays": "Dieser Tab schickt der Klasse nichts mehr.",
-    "leadHere": "Von hier führen"
+    "leadHere": "Von hier führen",
+    "modeLabel": "Was die Klasse sieht",
+    "modeMirror": "Spiegeln",
+    "modeExplore": "Selbst erkunden",
+    "modeFree": "Frei",
+    "modeMirrorSays": "Die Schüler sehen genau Ihren Bildschirm — jede Folie und Frage.",
+    "modeExploreSays": "Jeder Schüler hat seine eigene Karte, dort, wo Sie gerade sind (Ihr Turm oder Weg).",
+    "modeFreeSays": "Über der Klassenseite der Schüler liegt nichts.",
+    "bringHere": "Alle hierher",
+    "bringHereSays": "Die Karte jedes Schülers dorthin stellen, wo Sie gerade sind",
+    "modePath": "Ab hier selbst",
+    "modePathSays": "Jeder Schüler hat Ihren Weg an Ihrer Folie offen und geht im eigenen Tempo weiter — vor, zurück, die eigenen Antworten zählen.",
+    "modePathNeeds": "Zuerst einen Weg öffnen und zur Folie gehen",
+    "bringPathSays": "Den Weg bei allen an Ihrer jetzigen Folie neu öffnen"
   },
   "menu": {
     "title": "Live führen",
@@ -42,7 +55,10 @@
     "roomJoining": "meldet sich an…",
     "roomTeacherAway": "die Lehrkraft ist gerade nicht verbunden",
     "roomDown": "Verbindung unterbrochen — neuer Versuch",
-    "problemNoClass": "Die Lehrkraft führt, aber dieser Link hält den Schlüssel der Klasse nicht (er entstand nicht über den Link der Klasse). Bitte die Lehrkraft um einen neuen Link zur Klasse."
+    "problemNoClass": "Die Lehrkraft führt, aber dieser Link hält den Schlüssel der Klasse nicht (er entstand nicht über den Link der Klasse). Bitte die Lehrkraft um einen neuen Link zur Klasse.",
+    "bannerExplore": "Selbst erkunden — die Lehrkraft hat dich hierher gestellt",
+    "lookBack": "Zurück zur Lehrkraft",
+    "bannerPath": "Selbst ab der Folie der Lehrkraft — vor und zurück, wie du willst"
   },
   "console": {
     "start": "Die Klasse live führen",

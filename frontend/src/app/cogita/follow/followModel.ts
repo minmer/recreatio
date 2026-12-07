@@ -20,6 +20,29 @@ import type { Opened } from '../sessionEvents';
 
 export const FOLLOW_MAP = 'follow-map';
 export const FOLLOW_SHOW = 'follow-show';
+/**
+ * 2026-12-07 (Eigentümer: „ein Panel, in dem ich entscheide, was die Live-Ansicht tut") — WAS DIE KLASSE GERADE TUT:
+ *   mirror   gespiegelt: die Schüler sehen genau, was die Lehrerin zeigt (Karte, Folie, Frage) — bisher das Einzige;
+ *   explore  selbst erkunden: die eigene Karte in voller Grösse, zum Bedienen, mit dem eigenen Fortschritt — dort, wohin die
+ *            Lehrerin sie gestellt hat (`focus`: ihre Karte, ihr gewählter Turm oder Weg); „Alle hierher" stellt sie neu hin;
+ *   path     ab hier selbst (2026-12-07, Eigentümer: „sie müssen von einer bestimmten Folie aus anfangen, sich die Folie aber selbst
+ *            ansehen können"): jeder Schüler hat DEN WEG DER LEHRERIN offen, an IHRER Folie (`run`), und geht selbst weiter —
+ *            vor, zurück, mit eigenen Antworten, die für ihn zählen. Schliesst er den Weg, ist er auf seiner Karte (wie explore).
+ *            „Alle hierher" öffnet ihn bei allen neu an der jetzigen Folie der Lehrerin;
+ *   free     frei: nichts liegt über der Seite der Klasse.
+ * <code>follow-mode { mode, focus: FollowMapState | null, run: { flow, step } | null, at }</code> — der jüngste gilt; ohne einen: mirror.
+ */
+export const FOLLOW_MODE = 'follow-mode';
+export type FollowMode = 'mirror' | 'path' | 'explore' | 'free';
+export const FOLLOW_MODES: readonly FollowMode[] = ['mirror', 'path', 'explore', 'free'];
+/** Wo die Schüler im Modus `path` beginnen: der Weg und die Folie der Lehrerin; `at`: wann (jede neue Meldung öffnet neu). */
+export interface FollowRun { readonly flow: string; readonly step: string; readonly at: number }
+export const readRun = (v: unknown, at: number): FollowRun | null => {
+  if (typeof v !== 'object' || v === null) return null;
+  const r = v as { flow?: unknown; step?: unknown };
+  return typeof r.flow === 'string' && r.flow !== '' && typeof r.step === 'string' && r.step !== '' ? { flow: r.flow, step: r.step, at } : null;
+};
+export const readFollowMode = (v: unknown): FollowMode | null => (FOLLOW_MODES as readonly unknown[]).includes(v) ? v as FollowMode : null;
 
 /** Die Kamera als Ausschnitt des Bodens — unabhängig von der Grösse des Bildschirms. */
 export interface SharedCam {
@@ -60,6 +83,13 @@ interface FollowNow {
   readonly config: FollowConfig | null;
   readonly map: FollowMapState | null;
   readonly content: FollowContent;
+  readonly mode: FollowMode;
+  /** Modus `path`: der Weg und die Folie, an der jeder selbst beginnt. */
+  readonly run: FollowRun | null;
+  /** Die Nummer des jüngsten `follow-mode` (-1: keiner). */
+  readonly modeSeq: number;
+  /** Wann (Uhr des Dienstes, ms) die Lehrerin der Klasse zuletzt etwas gezeigt hat — wer zuletzt kam, liegt oben (`classes/stage.ts`). */
+  readonly lastAt: number;
 }
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -114,9 +144,29 @@ export function followNow(opened: readonly Opened[], closed = false): FollowNow 
   let map: FollowMapState | null = null;
   let lastShowSeq = -1;
   let lastStep: { seq: number; kind: string } | null = null;
+  let mode: FollowMode = 'mirror';
+  let modeSeq = -1;
+  let focus: FollowMapState | null = null;
+  let run: FollowRun | null = null;
+  let lastAt = 0;
   for (const o of opened) {
     const body = o.body;
+    if (o.event.kind === FOLLOW_MAP || o.event.kind === FOLLOW_SHOW || o.event.kind === FOLLOW_MODE || o.event.kind === 'step') {
+      const at = Date.parse(o.event.createdAt);
+      if (Number.isFinite(at)) lastAt = Math.max(lastAt, at);
+    }
     switch (o.event.kind) {
+      case FOLLOW_MODE: {
+        const b = (typeof body === 'object' && body !== null ? body : {}) as { mode?: unknown; focus?: unknown; run?: unknown; at?: unknown };
+        const m = readFollowMode(b.mode);
+        if (m !== null && o.event.seq > modeSeq) {
+          mode = m; modeSeq = o.event.seq; focus = readMapState(b.focus);
+          run = m === 'path' ? readRun(b.run, num(b.at) ? b.at : o.event.seq) : null;
+          /* Ohne Weg und Folie ist „ab hier selbst" nur „selbst erkunden". */
+          if (m === 'path' && run === null) mode = 'explore';
+        }
+        break;
+      }
       case 'config': if (isFollowConfig(body)) config = body; break;
       case FOLLOW_MAP: { const m = readMapState(body); if (m !== null) map = m; break; }
       case FOLLOW_SHOW: lastShowSeq = Math.max(lastShowSeq, o.event.seq); break;
@@ -124,12 +174,15 @@ export function followNow(opened: readonly Opened[], closed = false): FollowNow 
       default: break;
     }
   }
-  if (closed || config === null) return { config, map, content: 'none' };
+  if (closed || config === null) return { config, map, content: 'none', mode, run, modeSeq, lastAt };
+  /* Selbst erkunden: nur die Karte, dort, wohin die Lehrerin sie gestellt hat; frei: nichts. */
+  if (mode === 'explore' || mode === 'path') { const at = focus ?? map; return { config, map: at, content: at === null ? 'none' : 'map', mode, run, modeSeq, lastAt }; }
+  if (mode === 'free') return { config, map, content: 'none', mode, run, modeSeq, lastAt };
   let content: FollowContent = map === null ? 'none' : 'map';
-  if (lastStep !== null && lastStep.seq > lastShowSeq) {
+  if (lastStep !== null && lastStep.seq > lastShowSeq && lastStep.seq > modeSeq) {
     content = lastStep.kind === 'show' ? 'slide' : lastStep.kind === 'question' ? 'question' : lastStep.kind === 'choice' || lastStep.kind === 'chapters' ? 'choice' : content;
   }
-  return { config, map, content };
+  return { config, map, content, mode, run, modeSeq, lastAt };
 }
 
 /**

@@ -47,6 +47,7 @@ import { myClasses } from './classes';
 import { markClassMember } from './classMember';
 import './classes.css';
 import { AUTO_OPEN_KINDS, classSessionsOf, type ClassSessionShow } from './classSessionModel';
+import { useStage } from './stage';
 
 const SessionPlay = lazy(() => import('../Sessions').then((m) => ({ default: m.SessionPlay })));
 const ContestPlay = lazy(() => import('../contest/ContestPlay').then((m) => ({ default: m.ContestPlay })));
@@ -187,9 +188,14 @@ export function ClassSessions({ where, who, aim, lib }: { where: Where; who: Who
   if (taker === null) return null;
   const shown = classSessionsOf(rows, where, Date.now(), (id) => tookHere(id, taker.id), (id) => gone.includes(id));
   if (shown.length === 0) return null;
+  /*
+    2026-12-07 (Eigentümer: „während einer Sitzung automatisch in voller Grösse; sonst die Karte in voller Grösse") — auf der Seite der
+    Klasse ist eine Sitzung entweder ganz da (über der ganzen Seite, jede Art, sobald sie läuft) oder ein kleiner Hinweis unten über
+    der Karte — nie ein Kasten zwischen Kopf und Karte.
+  */
   return (
-    <div className="cl-sessions" data-class-sessions={shown.length}>
-      <Cards shown={shown} taker={taker} wrapped={wrapped} lib={lib ?? null} watch={false} busy={false} onDismiss={(id) => { dismiss(id); setGone(dismissedList()); }} />
+    <div className="cl-watch is-page" data-class-sessions={shown.length}>
+      <Cards shown={shown} taker={taker} wrapped={wrapped} lib={lib ?? null} watch page busy={false} onDismiss={(id) => { dismiss(id); setGone(dismissedList()); }} />
     </div>
   );
 }
@@ -232,16 +238,16 @@ export default function ClassSessionWatch({ who }: { who: Who }) {
 }
 
 /** Die Karten — die erste laufende, die alle zugleich spielen, darf sich über die Seite legen (nie zwei zugleich). */
-function Cards({ shown, taker, wrapped, lib, watch, busy, onDismiss }: {
+function Cards({ shown, taker, wrapped, lib, watch, page = false, busy, onDismiss }: {
   shown: readonly { row: SessionRow; show: ClassSessionShow }[]; taker: Taker; wrapped: ReadonlyMap<string, readonly { epoch: number; keySealed: string }[]>;
-  lib: CogitaLibrary | null; watch: boolean; busy: boolean; onDismiss: (sessionId: string) => void;
+  lib: CogitaLibrary | null; watch: boolean; page?: boolean; busy: boolean; onDismiss: (sessionId: string) => void;
 }) {
-  const first = busy ? null : shown.find(({ row, show }) => show === 'open' && row.state === 'running' && AUTO_OPEN_KINDS.includes(row.kind))?.row.sessionId ?? null;
+  const first = busy ? null : shown.find(({ row, show }) => show === 'open' && row.state === 'running' && (page || AUTO_OPEN_KINDS.includes(row.kind)))?.row.sessionId ?? null;
   return (
     <>
       {shown.map(({ row, show }) => (
         <ClassSessionCard key={row.sessionId} row={row} show={show} taker={taker} wrapped={wrapped.get(row.sessionId) ?? []} lib={lib}
-          watch={watch} mayOpen={row.sessionId === first} onDismiss={() => onDismiss(row.sessionId)} />
+          watch={watch} page={page} mayOpen={row.sessionId === first} onDismiss={() => onDismiss(row.sessionId)} />
       ))}
     </>
   );
@@ -268,8 +274,10 @@ async function keysFor(taker: Taker, row: SessionRow, wrapped: readonly { epoch:
   return keys;
 }
 
-function ClassSessionCard({ row, show, taker, wrapped, lib, watch, mayOpen, onDismiss }: {
+function ClassSessionCard({ row, show, taker, wrapped, lib, watch, page = false, mayOpen, onDismiss }: {
   row: SessionRow; show: ClassSessionShow; taker: Taker; wrapped: readonly { epoch: number; keySealed: string }[]; lib: CogitaLibrary | null;
+  /** Auf der Seite der Klasse: jede laufende Sitzung legt sich über die Seite (nicht nur die, die alle zugleich spielen). */
+  page?: boolean;
   /** Die Wache (über einer anderen Seite): ohne Ansicht in der Karte — offen heisst über der ganzen Seite. */
   watch: boolean;
   /** Diese Karte darf sich von selbst öffnen (die erste laufende; nicht, während man in einer anderen Sitzung ist). */
@@ -337,7 +345,7 @@ function ClassSessionCard({ row, show, taker, wrapped, lib, watch, mayOpen, onDi
   const running = state === 'running';
   const ended = state === 'finished' || state === 'closed';
   /* Sie läuft und alle spielen zugleich: über die Seite legen — tippt man gerade, erst der Hinweis mit dem Countdown. */
-  const wants = mayOpen && show === 'open' && running && together && !minimized && !lifted;
+  const wants = mayOpen && show === 'open' && running && (together || page) && !minimized && !lifted;
   useEffect(() => {
     if (!wants) { setCountdown(null); return undefined; }
     if (countdown === null) {
@@ -365,8 +373,13 @@ function ClassSessionCard({ row, show, taker, wrapped, lib, watch, mayOpen, onDi
     return () => window.clearInterval(timer);
   }, [holdUntil]);
   const holding = holdUntil !== null && !minimized;
-  const full = over || holding;
-  const lift = () => { setCountdown(null); setMinimized(false); setLifted(true); };
+  /* 2026-12-07 — oben liegt nur das Jüngste (`stage.ts`): kam danach die geführte Stunde, wartet diese Sitzung als Hinweis. */
+  const [bumped, setBumped] = useState(0);
+  const since = Math.max(bumped, Date.parse(row.updatedAt) || 0);
+  const top = useStage(`session:${row.sessionId}`, over || holding, since);
+  const behind = (over || holding) && !top;
+  const full = (over || holding) && top;
+  const lift = () => { setCountdown(null); setMinimized(false); setLifted(true); setBumped(Date.now()); };
   const back = () => { setHoldUntil(null); setLifted(false); setMinimized(true); };
 
   const head = show === 'done' ? t('cogitaClass.session.done')
@@ -384,7 +397,9 @@ function ClassSessionCard({ row, show, taker, wrapped, lib, watch, mayOpen, onDi
   const cls = `cl-session${running ? ' is-running' : ''}${show === 'done' ? ' is-done' : ''}${full ? ' is-full' : ''}${watch && !full ? ' is-banner' : ''}`;
   /* Der Knopf der Karte: zurück (nach dem Ende) · ausblenden (über der Seite) · Ergebnis/schliessen · öffnen/mitmachen. */
   let action: ReactNode;
-  if (holding) {
+  if (behind) {
+    action = <button type="button" className="wk-btn" onClick={lift} data-class-session-front="">{t('cogitaClass.session.take')}</button>;
+  } else if (holding) {
     action = <button type="button" className="wk-btn" onClick={back} data-class-session-back="">{t('cogitaClass.session.back', { seconds: Math.max(0, Math.ceil(((holdUntil ?? 0) - Date.now()) / 1000)) })}</button>;
   } else if (full) {
     action = <button type="button" className="wk-btn wk-btn-line" onClick={() => setMinimized(true)} data-class-session-minimize="">{t('cogitaClass.session.hide')}</button>;

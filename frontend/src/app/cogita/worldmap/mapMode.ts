@@ -105,6 +105,8 @@ interface MapMenuPart {
 interface MapCamera {
   /** Die Kamera kommt von aussen — nichts lässt sich bedienen (`WorldPillars.following`). */
   readonly follow?: SharedCam | null;
+  /** 2026-12-07 — `follow` stellt die Kamera nur hin (selbst erkunden): danach bedient man sie selbst. */
+  readonly free?: boolean;
   /** Jede Änderung der Kamera geht an diesen Modus. */
   readonly onCamera?: (cam: SharedCam) => void;
 }
@@ -243,7 +245,7 @@ export function composeModes(list: readonly (MapMode | null | undefined)[]): Com
     },
     camera: {
       follow: followFrom?.camera?.follow ?? null,
-      following: followFrom !== undefined,
+      following: followFrom !== undefined && followFrom.camera?.free !== true,
       onCamera: senders.length === 0 ? undefined : senders.length === 1 ? senders[0] : (cam) => { for (const s of senders) s(cam); }
     },
     suppress: { tour: any('tour'), invite: any('invite'), side: any('side'), playback: any('playback'), hover: any('hover'), full: any('full') },

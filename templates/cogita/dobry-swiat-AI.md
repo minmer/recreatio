@@ -1,6 +1,6 @@
 # The guide: what a good world is
 
-*Guide `guide-good-world` for every AI agent that builds or improves a knowledge world in Recreatio/Cogita. State: 6 December 2026 (ask the owner first, 1.0a; every self-study path opens with an introductory screen and a choice of road, 1.6; every wrong answer reaches its own explaining slide, 1.6; a conquest asks 8–12 units thanks to variant groups, 1.3; self-study and teaching paths are never mixed, 1.7). Read it before building or improving a world; the format guides give the exact syntax. The numbers I2 … I12 in the text name app features — the key is at the end.*
+*Guide `guide-good-world` for every AI agent that builds or improves a knowledge world in Recreatio/Cogita. State: 7 December 2026 (stories told, not summarised; two sources per disputed claim; web footnotes, 1.5; the "I know it" road asks all questions with help, 1.6; zero import errors ≠ quality, 1.9; ask the owner first, 1.0a; every self-study path opens with an introductory screen and a choice of road, 1.6; every wrong answer reaches its own explaining slide, 1.6; a conquest asks 8–12 units thanks to variant groups, 1.3; self-study and teaching paths are never mixed, 1.7). Read it before building or improving a world; the format guides give the exact syntax. The numbers I2 … I12 in the text name app features — the key is at the end.*
 
 ## 1.0 How to use this guide
 
@@ -122,6 +122,7 @@ Build at least these dimensions over one set of towers:
 - No general knowledge. A question that common sense, elimination or the form of the options answers is worthless.
 - Interesting and quick to read: "Czy fizyk może powiedzieć, że szkoła zbliża się do mnie?" is good; "Co się porusza?" is not.
 - Ask only what was explained. A question tests what a slide in its chain taught: in its own tower or in a transitive prerequisite. If no slide teaches it, add the content to a slide or delete the question.
+- **Ask only what was already told, in order.** On a path a question comes after every slide it needs, not merely after one slide that mentions the answer's words. "Which legend is the oldest?" belongs after all the legends, not after the first. A validator that only looks for the answer's words on an earlier slide misses this; check the order by reading.
 - Every question must be understandable on its own, because it comes back in reviews without its tower. Name the book, the place and the person. Never write "here", "in this pericope" or "according to the commentary".
 
 **Feedback on every answer — a must.**
@@ -140,13 +141,15 @@ Build at least these dimensions over one set of towers:
 ## 1.5 Slides and text
 
 - **One thought per slide.** A task or explanation slide is short: usually 1–4 sentences, short sentences and concrete nouns. A slide that tells a story or discusses a text may be clearly longer if it stays understandable and is not overloaded. The measure is whether it holds the learner. (`slide.long` is only a hint, info.)
+- **Stories are told, not summarised.** The brevity rules of this guide (one thought, short main way, short overviews) are for explanations and tasks. A legend, an event or a scene is told: who, where, what happened, what was said, how it ended — usually 80–200 words, split over two or three slides when it is longer. A one-sentence summary of a story ("Nicholas secretly gave three girls a dowry") is a defect, not brevity. Good: "A ruined man in Patara could not give his three daughters a dowry, and without one they had no future. One night Nicholas threw a bag of gold through his window and left unseen. He came back for the second daughter. The third time the father ran out after him and caught him; Nicholas asked him to tell no one."
 - **Alternate.** One or two slides, then one or two questions about exactly those slides. Never more than three slides or two questions in a row (except in the closing block, 1.6). The question comes right after the slide that prepares it.
 - **Anchor first.** Start with 3–5 landmarks and add 2–3 things at a time. Give the full list or order only at the end. Leaving out a detail is better than burying the learner.
 - **An entry specific to the subject,** not one template for every topic: each book or field has its own key (Mateusz through five speeches, Łukasz through the journey); the plan and the towers grow out of it.
 - **One line, without hesitation.** Do not write "nie jest pewne" or "komentarz nie rozstrzyga". Choose the best-founded reading and tell it consistently. Disputed points go to one slide "Dla dociekliwych" at the end.
 - **Concrete and relational.** Join every precise term to an everyday picture and say what it changes between the people or things involved.
+- **Read as the learner.** Before delivering, read every slide as the learner stored in `settings.audience` (age, what he brings). Every word this learner might not know — in a religious subject for learners without religious background: council, cult, relics, hagiography, archimandrite — is explained at its first use or replaced.
 - **Terms.** Explain a difficult term at its first use, in the same tower or in a required tower. A term that is itself a concept gets its own tower. "Pamiętasz", "znasz już" and "jak wiesz" are allowed only when the knowledge is in the prerequisite chain. Keep one register for the audience (1.0a). Cut asides that add nothing.
-- **No meta-text.** Not "kliknij dalej", "to już nie cytat, lecz ćwiczenie", "wspólny mianownik" or "trzymaj się tego, co mówią źródła".
+- **No meta-text.** Not "kliknij dalej", "to już nie cytat, lecz ćwiczenie", "wspólny mianownik" or "trzymaj się tego, co mówią źródła". **Exception:** the opening screen of a path (1.6) may and should say what each road means ("If you know this already, choose … : you get all the questions, and an explanation after every mistake").
 - **Comparisons.** Never list parallels such as "X — Y; A — B" without context. Each comparison gets its background (who, what situation), the exact quote, and one sentence on what the two sides share.
 - **Sources.**
   - Use sources whenever they exist. Working without sources needs the owner's explicit instruction.
@@ -154,6 +157,8 @@ Build at least these dimensions over one set of towers:
   - Quote only what you have read, exactly, and never from memory. Do not inflect words inside quotation marks; rebuild the sentence around the quote.
   - Cite as a library citation with the exact place wherever possible: `[@key, locator]` ("J 21,15-17", "s. 45", "nr 24"). At most one short quoted sentence per slide, attributed to the right speaker.
   - Mark your own interpretations ("tych porównań nie ma w źródłach — robimy je sami").
+  - **Two independent sources** for every date, number and disputed claim. When they disagree, use a wording both support ("according to the oldest Life …", "in the 9th century at the latest"), or put the dispute in "Dla dociekliwych". One website is never enough.
+  - **Web sources that are not in the Library** are footnotes, never a "Źródło: …" paragraph: `[^1]` in the text and `[^1]: Publisher, [Title](https://…), year.` at the end of the slide. Library works stay library citations `[@key, locator]`.
 - **Original languages.** Write the original first and the transliteration in italics after it: ἀποκάλυψις (*apokalypsis*). Check Greek against a dictionary of NT and LXX forms. Write Hebrew with consonants only.
 - **Literature.** A reading tower tells nothing that comes later in the book.
 - **Drawings** where they explain (chart, diagram, tree, timeline, `animation`/`drawing` for forces, motion, rays, circuits), always with words that say the same thing; the MCP examples (I8) are suggestions, never templates.
@@ -162,7 +167,7 @@ Build at least these dimensions over one set of towers:
   - **Which role** (choose per step from the story of the path, note the reason in your builder notes): *observation first* (before the explanation, one task saying what to watch; strong for a visible, slightly surprising phenomenon, weak without a clear task); *leading forward* (a goal that moves the learner on and may count like a question; strong for skills — set, balance, build — but needs help after a failed attempt and costs time); *confirmation after the explanation* (safe but weakest, easily skipped; for abstract ideas); *depiction only* (sparingly, no controls, nothing that carries content alone). "Predict first, then see" (`"predict": true`) strengthens the first two where there is really something to predict.
   - **How:** one drawing shows one thing, with two or three controls at most. Phone first: a drawing the learner operates gets its own short slide (one or two sentences: what to do, what to watch), the reasoning comes on the next slide. Choose numbers so that different quantities never show the same value. A value appears once (a label or a readout, not both). Check every drawing at the start values and at both ends of every slider with the layout check of `guide-visuals` §9b; what you did not check, report as not seen. `"alt"` and the slide's words still say what the drawing shows.
   - **Maps** (```` ```map ````, question key `"map"`) get the same treatment: only where place, distance or route explains something; never names that give the answer away.
-- **Formatting.** Use the format's own markup: paragraphs, `> ` quotes with `> — Author`, `[^1]` footnotes, `[[words|@entry]]` links, and colour `[words]{.red}` used sparingly and always for the same role.
+- **Formatting.** Use the format's own markup: paragraphs, `> ` quotes with `> — Author`, `[^1]` footnotes (`[^1]: …` at the end of the slide; the inline form `^[…]` means the same — use one form per world), `[[words|@entry]]` links, and colour `[words]{.red}` used sparingly and always for the same role.
 
 ## 1.6 Paths and branching
 
@@ -177,7 +182,8 @@ Build at least these dimensions over one set of towers:
 - **A path is a path, a tower is a tower.** The opening speaks about the path ("Na tej drodze: …"), never "W tej wieży". The tower is what is conquered afterwards.
 - **Under the text the learner chooses his road:** the first step is a `choice` with `"of"` = this slide and `"hold": true`; no separate describing slide. This choice is about what the learner brings, so it does not contradict the rule against asking "Jak mam to opowiedzieć?" before a difficulty appears (below).
 - **The roads follow from the material and the intake answers** (1.0a, question 12), not from a template. Physics: "Spróbuję bez pomocy" / "Wytłumacz mi krok po kroku". A set book: "Czytałem już" / "Jeszcze nie czytałem". A story or biography: the main line, plus the offer to hear the story of a second or third person. The learner decides for himself.
-- **The road for someone who already knows is short:** on the second screen one announced task that does not count — a `question` step with `"predict": true` on a path with `"use": "self"`. Right → a short confirmation → the closing questions. Wrong → one calm sentence → the explanation from the start. The other road goes straight to the explanation. Use a question that is not asked again on the same path. On a self-study path such a step is the opening task, not a class question: the import does not ask for it on every road, and `question.classInTower` does not report it.
+- **The road for someone who already knows — recommended: all questions, help after each mistake.** Both roads run over the same steps. The choice option sets a value (`"actions": [{"type": "set", "value": "<path>.znam", "to": 1}]`; the other option sets it to 0), and every main slide carries `"skipWhen": {"type": "value", "value": "<path>.znam", "op": "ge", "than": 1}`. The learner who knows gets every question of the path without the main slides, and every wrong answer still leads to its help slide. `skipWhen` accepts every condition, `value` included. Do not build separate question copies per road: a question that lies on only one road does not count toward the conquest.
+- **Short alternative** (only where the owner wants it, on short paths — one lucky answer counts as proof of the whole path): on the second screen one announced task that does not count — a `question` step with `"predict": true` on a path with `"use": "self"`. Right → a short confirmation → the closing questions. Wrong → one calm sentence → the explanation from the start. The other road goes straight to the explanation. Use a question that is not asked again on the same path. On a self-study path such a step is the opening task, not a class question: the import does not ask for it on every road, and `question.classInTower` does not report it.
 
 **Two kinds of branching.**
 
@@ -309,13 +315,13 @@ short situation (without the answer) → class question: everyone votes ("predic
 0. **Ask the owner** (1.0a) and store the answers (`settings.audience`). Do nothing else before.
 1. **Read** (1.0) and state the format dates you rely on.
 2. **Plan the towers**: goal, direct prerequisites, area and tags per tower, the dimensions (1.2a), the roads of the opening. Check for equal steps and for no cycles.
-3. **Pilot.** Write a few complete towers — opening, help slides, variant groups, closing — and let the owner walk them in the app before the rest is written. Then write the first 20 towers completely, then grow.
+3. **Pilot.** Write a few complete towers — opening, help slides, variant groups, closing — and let the owner walk them in the app (on a phone) before the rest is written. Then write the first 20 towers completely, then grow. **Also when the request says "final JSON"** or the world is small: deliver the pilot first and say why. In one five-tower world every content defect the owner found later would have shown in a one-tower pilot.
 4. **A new base:** connect its library sources (Settings → sources, `settings.sources`) **before** the world import; otherwise references to library works are blocking errors.
-5. **Check the import before delivering.** Send the finished file through the MCP import check (I12). It writes nothing and returns exactly what the app's import would say. Deliver only a file with zero errors, and explain the remaining warnings. This applies to every Recreatio import you prepare.
+5. **Check the import before delivering.** Send the finished file through the MCP import check (I12). It writes nothing and returns exactly what the app's import would say. Deliver only a file with zero errors, and explain the remaining warnings. **Zero errors proves only that the file imports** — not that a slide explains anything, that a story is worth reading or that a question was prepared. Content is tested by the review (9) and the owner's walk (3). **Expected map notes:** `map.unreachableSteps` and `map.lineStartsMid` appear on paths with help steps (help is reached only from wrong answers) — also in Fizyka. They are not defects; report them only when a step of the main way is listed. This applies to every Recreatio import you prepare.
 6. **Deliver one idempotent file** that holds the whole world, not a chain of patches (`"wholeWorld": true` when the file is the whole base). Removals go into it explicitly (`{"ref": …, "remove": true}`); before removing, check with `get_entry` that nothing else points to the entry. A file holds at most **20,000 elements, removals included** (the format's limit; Fizyka is one file of about 10,500). Never import yourself: the owner imports, and the MCP is read-only. **Tell the owner** that changes to existing elements are unticked in the import preview until he accepts them: he presses „Przyjmij wszystkie” (or reviews each).
 7. **Change through the builder.** Keep the world's source in a builder script, never hand-edit output JSON, and rebuild after every change.
 8. **Check automatically.** Every rule that can be tested gets a validator: slide length by kind, question after slide, flash, option-length statistics, quotes equal to the library text, prerequisite chain for every question, every wrong edge reaching help, the opening of every path, conquest units per tower. Also test the flows for dead ends. Run `get_world_checks` (I2) on the live base before you start and after the owner's import.
-9. **Review once.** A model that did not write the text does one correctness review and one walk-through from the learner's point of view, with concrete findings. Then do **one** repair, and stop.
+9. **Review once — not optional.** A model that did not write the text does one correctness review and one walk-through from the learner's point of view, with concrete findings. Then do **one** repair, and stop.
 10. **When the owner points out one error,** search the whole world for the same kind of error before you report back.
 11. **After the import,** compare the counts in the base with the file and read a few entries.
 
@@ -343,7 +349,7 @@ short situation (without the answer) → class question: everyone votes ("predic
 
 **Intake**
 - [ ] The questions of 1.0a are answered (or the assumptions stated) and stored in `settings.audience`.
-- [ ] The owner walked the pilot towers.
+- [ ] The owner walked the pilot towers — also when "final JSON" was asked for.
 
 **Structure**
 - [ ] Many-dimensional, not a text (1.2a); `world.linear`, `world.oneLevel` and `world.noThreads` are absent.
@@ -369,7 +375,10 @@ short situation (without the answer) → class question: everyone votes ("predic
 - [ ] One thought per task or explanation slide; story slides hold the learner; alternation kept.
 - [ ] No meta-text and no hesitation; disputed points only in "Dla dociekliwych"; help slides do not infantilise.
 - [ ] Quotes checked with `read_text`; own interpretations marked; library citations with exact places.
-- [ ] Terms explained within the chain.
+- [ ] Terms explained within the chain; every slide read as the learner in `settings.audience`.
+- [ ] Stories told (who, what happened, what was said, how it ended), not summarised.
+- [ ] Every date and disputed claim checked in two independent sources; web sources as footnotes `[^1]: Publisher, [Title](url), year.`
+- [ ] Every question comes after all the slides it needs, not just one that mentions the answer.
 - [ ] Every moving drawing earns its place, has a chosen role (noted), at most three controls, its own short slide on a phone, and was checked at the start values and both ends of every slider (`guide-visuals` §9b) — or the report says it was not seen.
 
 **Map and delivery**

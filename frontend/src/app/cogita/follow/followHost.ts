@@ -16,7 +16,7 @@ import { deliverSessionKeys, loadEvents, loadSession, loadSessions, postEvents, 
 import { createSessionFrom } from '../sessionCore';
 import { smallEntity, type LessonStep } from '../lesson/lessonStep';
 import type { CogitaLibrary } from '../store';
-import { FOLLOW_MAP, FOLLOW_SHOW, mapToSend, type FollowConfig, type FollowMapState } from './followModel';
+import { FOLLOW_MAP, FOLLOW_MODE, FOLLOW_SHOW, mapToSend, type FollowConfig, type FollowMapState, type FollowMode } from './followModel';
 
 export interface FollowLive {
   readonly sessionId: string;
@@ -36,6 +36,9 @@ export interface FollowLive {
    */
   readonly displaced: boolean;
   readonly claimSeq: number;
+  /** 2026-12-07 — was die Klasse tut (`followModel.FollowMode`); `modeSeq`: die Nummer des jüngsten bekannten `follow-mode`. */
+  readonly mode: FollowMode;
+  readonly modeSeq: number;
 }
 
 /** Die offene Abstimmung (eine gezeigte Frage) — für „Pokaż wyniki". */
@@ -95,7 +98,7 @@ async function attach(row: SessionRow, me: Me, meta: { className: string; librar
   for (const [e, k] of area) keys.set(e, await sessionKeyOf(k, row.sessionId, e));
   const key = keys.get(row.epoch);
   if (key === undefined) return null;
-  return { sessionId: row.sessionId, areaId: row.areaId, className: meta.className, libraryId: meta.libraryId, epoch: row.epoch, key, keys, hostRoleId: row.hostRoleId, frozen: false, startedAt: Date.now(), displaced: false, claimSeq: 0 };
+  return { sessionId: row.sessionId, areaId: row.areaId, className: meta.className, libraryId: meta.libraryId, epoch: row.epoch, key, keys, hostRoleId: row.hostRoleId, frozen: false, startedAt: Date.now(), displaced: false, claimSeq: 0, mode: 'mirror', modeSeq: -1 };
 }
 
 /** Diesen Tab zum führenden machen: ein Anspruch an die Sitzung (der jüngste gilt — jedes Gerät sieht ihn). */
@@ -266,7 +269,7 @@ export async function deliverFollowKeys(): Promise<void> {
 /* -- Was die Lehrerin zeigt ------------------------------------------------------------------------------------------- */
 
 async function flushMap(force: boolean): Promise<void> {
-  if (live === null || live.displaced) return;
+  if (live === null || live.displaced || live.mode !== 'mirror') return;
   const m = mapToSend({ frozen: live.frozen, currentMap, sentMap }, force);
   if (m === null) return;
   sentMap = m;
@@ -276,7 +279,7 @@ async function flushMap(force: boolean): Promise<void> {
 /** Die Karte der Lehrerin (nach jeder Änderung) — hinaus nach dem Stillstand (~350 ms), nur wenn anders. */
 export function reportMap(state: FollowMapState): void {
   currentMap = state;
-  if (live === null || live.frozen || live.displaced) return;
+  if (live === null || live.frozen || live.displaced || live.mode !== 'mirror') return;
   window.clearTimeout(mapTimer);
   mapTimer = window.setTimeout(() => { void flushMap(false); }, 350);
 }
@@ -284,7 +287,7 @@ export function reportMap(state: FollowMapState): void {
 const stepKey = (s: LessonStep): string => (s.kind === 'end' ? `end:${s.flow}` : `${s.kind}:${s.flow}:${s.step}`);
 
 async function publishStep(step: LessonStep): Promise<void> {
-  if (live === null || live.displaced) return;
+  if (live === null || live.displaced || live.mode !== 'mirror') return;
   const key = stepKey(step);
   if (key === sentStepKey) return;
   sentStepKey = key;
@@ -307,15 +310,19 @@ async function publishStep(step: LessonStep): Promise<void> {
 
 /** Ein Schritt im Spieler der Lehrerin (eine Folie, eine Frage, eine Wahl, das Ende). */
 export function reportStep(step: LessonStep): void {
+  const had = currentContent.kind === 'step';
   currentContent = step.kind === 'end' ? { kind: 'map' } : { kind: 'step', step };
-  if (live === null || live.frozen || live.displaced) return;
+  if (had !== (currentContent.kind === 'step')) changed();
+  if (live === null || live.frozen || live.displaced || live.mode !== 'mirror') return;
   void publishStep(step).catch(() => { sentStepKey = ''; });
 }
 
 /** Zurück zur Karte (der Spieler ist zu). */
 export function reportMapShown(): void {
+  const had = currentContent.kind === 'step';
   currentContent = { kind: 'map' };
-  if (live === null || live.frozen || live.displaced) return;
+  if (had) changed();
+  if (live === null || live.frozen || live.displaced || live.mode !== 'mirror') return;
   sentStepKey = '';
   void followSend(FOLLOW_SHOW, { kind: 'map', at: Date.now() }).catch(() => undefined);
 }
@@ -323,6 +330,9 @@ export function reportMapShown(): void {
 /** „Pokaż uczniom": der jetzige Stand gleich hinaus — auch angehalten. */
 export async function showNow(): Promise<void> {
   if (live === null || live.displaced) return;
+  /* Selbst erkunden: „Alle hierher" — die Klasse neu dorthin stellen, wo die Lehrerin gerade ist. Frei: nichts. */
+  if (live.mode === 'explore' || live.mode === 'path') { await sendMode(live.mode); return; }
+  if (live.mode === 'free') return;
   await flushMap(true);
   if (currentContent.kind === 'map') { sentStepKey = ''; await followSend(FOLLOW_SHOW, { kind: 'map', at: Date.now() }); }
   else await publishStep(currentContent.step);
@@ -330,3 +340,42 @@ export async function showNow(): Promise<void> {
 
 /** Die Abstimmung ist aufgedeckt (die Lehrerin hat die Verteilung gezeigt). */
 export function clearFollowVote(): void { vote = null; changed(); }
+
+/* -- 2026-12-07: was die Klasse tut (Spiegeln · Selbst erkunden · Frei) ------------------------------------------------ */
+
+/** Den Modus an die Klasse — mit dem jetzigen Bild der Karte als Ort (selbst erkunden). Die Nummer merkt sich der Tab. */
+async function sendMode(mode: FollowMode): Promise<void> {
+  const l = live;
+  if (l === null || l.displaced) return;
+  const eventId = newId();
+  const at = currentContent.kind === 'step' ? currentContent.step : null;
+  const run = mode === 'path' && at !== null && at.kind !== 'end' ? { flow: at.flow, step: at.step } : null;
+  const body = { mode, focus: mode === 'explore' || mode === 'path' ? currentMap : null, run, at: Date.now() };
+  const done = await postEvents(l.sessionId, [{ eventId, kind: FOLLOW_MODE, epoch: l.epoch, sealed: await sealForSession(l.key, eventId, body) }]);
+  const seq = done.events[0]?.seq ?? 0;
+  if (live !== null && live.sessionId === l.sessionId && seq > live.modeSeq) { live = { ...live, modeSeq: seq }; changed(); }
+}
+
+/**
+ * Die Wahl der Lehrerin im Panel. Zurück zum Spiegeln geht der jetzige Stand gleich hinaus — so holt sie alle auf ihre Folie, ihre
+ * Frage, ihre Karte. Ein Bild, das angehalten war, bleibt angehalten (dann erst mit „Pokaż uczniom").
+ */
+export async function setFollowMode(mode: FollowMode): Promise<void> {
+  if (live === null || live.displaced) return;
+  /* „Ab hier selbst" braucht einen offenen Weg (eine Folie, eine Frage) — sonst gibt es kein „hier". */
+  if (mode === 'path' && !followOnStep()) return;
+  live = { ...live, mode };
+  changed();
+  await sendMode(mode);
+  if (mode === 'mirror') { sentMap = null; sentStepKey = ''; await showNow(); }
+}
+
+/** Aus den Ereignissen (die Leiste ruft jede Sekunde ab): ein jüngerer Modus — etwa von einem anderen Gerät oder nach dem Neuladen. */
+export function noteFollowMode(sessionId: string, mode: FollowMode, seq: number): void {
+  if (live === null || live.sessionId !== sessionId || seq <= live.modeSeq) return;
+  live = { ...live, mode, modeSeq: seq };
+  changed();
+}
+
+/** Hat die Lehrerin gerade einen Weg offen (eine Folie, eine Frage, eine Wahl)? Nur dann gibt es „ab hier selbst". */
+export const followOnStep = (): boolean => currentContent.kind === 'step';

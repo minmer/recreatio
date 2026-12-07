@@ -24,7 +24,20 @@
     "fastest": "Fastest correct:",
     "elsewhere": "Led from another device",
     "elsewhereSays": "This tab no longer sends anything to the class.",
-    "leadHere": "Lead from here"
+    "leadHere": "Lead from here",
+    "modeLabel": "What the class sees",
+    "modeMirror": "Mirror",
+    "modeExplore": "Explore alone",
+    "modeFree": "Free",
+    "modeMirrorSays": "Students see exactly your screen — every slide and question.",
+    "modeExploreSays": "Each student has their own map, placed where you are now (your tower or path).",
+    "modeFreeSays": "Nothing is placed over the students’ class page.",
+    "bringHere": "Everyone here",
+    "bringHereSays": "Place every student’s map where you are now",
+    "modePath": "From here, alone",
+    "modePathSays": "Every student has your path open at your slide and goes on at their own pace — forward, back, their own answers count.",
+    "modePathNeeds": "Open a path and go to the slide first",
+    "bringPathSays": "Reopen everyone’s path at your current slide"
   },
   "menu": {
     "title": "Leading live",
@@ -42,7 +55,10 @@
     "roomJoining": "joining…",
     "roomTeacherAway": "the teacher is not connected right now",
     "roomDown": "connection lost — retrying",
-    "problemNoClass": "The teacher is leading, but this link does not hold the class key (it was not made with the class link). Ask the teacher for a new link to the class."
+    "problemNoClass": "The teacher is leading, but this link does not hold the class key (it was not made with the class link). Ask the teacher for a new link to the class.",
+    "bannerExplore": "Explore on your own — the teacher placed you here",
+    "lookBack": "Back to the teacher",
+    "bannerPath": "On your own from the teacher’s slide — go forward and back as you like"
   },
   "console": {
     "start": "Lead the class live",
