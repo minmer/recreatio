@@ -767,3 +767,24 @@
 @keyframes ct-hold { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; transform: scale(0.9); } }
 @keyframes ct-shield { from { transform: scale(1.3); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes ct-clock-run { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 75; } }
+/* 2026-12-07 — die Ehrungen Karte für Karte: Pfeile, Wischen, Punkte. */
+.ct-honours { max-height: none; overflow: visible; justify-items: center; outline-offset: 4px; }
+.ct-honours-stage { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--wk-space-2); width: min(100%, 34rem); }
+.ct-honours-card { touch-action: pan-y; user-select: none; min-height: 9rem; display: grid; }
+.ct-honours-card > .ct-award { animation: none; height: 100%; box-sizing: border-box; align-content: center; }
+.ct-honours-card.is-next { animation: ct-slide-in 0.35s cubic-bezier(.2,.8,.3,1) both; }
+.ct-honours-card.is-prev { animation: ct-slide-back 0.35s cubic-bezier(.2,.8,.3,1) both; }
+.ct-honours-card .ct-award-name { white-space: normal; }
+.ct-honours-arrow { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 1px solid var(--ct-line); background: var(--ct-surface-2); color: var(--ct-ink); cursor: pointer; }
+.ct-honours-arrow svg { width: 1.3em; height: 1.3em; fill: currentColor; }
+.ct-honours-arrow:disabled { opacity: 0.35; cursor: default; }
+.ct-honours-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
+.ct-honours-dots > button { width: 0.6rem; height: 0.6rem; padding: 0; border: 0; border-radius: 50%; background: var(--ct-line); cursor: pointer; }
+.ct-honours-dots > button.is-on { background: var(--ct-accent); transform: scale(1.3); }
+@keyframes ct-slide-in { from { opacity: 0; transform: translateX(2.5rem); } to { opacity: 1; transform: none; } }
+@keyframes ct-slide-back { from { opacity: 0; transform: translateX(-2.5rem); } to { opacity: 1; transform: none; } }
+/* 2026-12-07 — oben, was geschah; darunter die Personen, eine je Zeile. */
+.ct-award-what { font-size: var(--wk-text-sm); line-height: 1.35; }
+.ct-award-people { list-style: none; margin: var(--wk-space-1) 0 0; padding: 0; display: grid; gap: 0.25rem; width: 100%; max-height: 9rem; overflow-y: auto; }
+.ct-award-people > li { padding: 0.25rem 0.6rem; border-radius: var(--wk-radius); background: var(--ct-surface-2); font-weight: 600; overflow-wrap: anywhere; }
+.ct-award-people > li.is-me { outline: 2px solid var(--ct-accent); }

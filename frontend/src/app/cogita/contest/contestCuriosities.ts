@@ -20,7 +20,7 @@ export const CURIOSITIES = {
   game: ['photoFinish', 'leadChaos']
 } as const;
 export type CuriosityId = typeof CURIOSITIES[CuriosityGroup][number];
-export const LIMITS: Record<CuriosityGroup, number> = { person: 5, pair: 3, game: 2 };
+export const LIMITS: Record<CuriosityGroup, number> = { person: 4, pair: 2, game: 2 };
 
 export interface Curiosity {
   readonly id: CuriosityId;
@@ -81,7 +81,7 @@ export function curiosities(stats: SessionStats, rows: readonly RawRow[]): Curio
     const had = firstAny.get(first.person) ?? { n: 0, wrong: 0 };
     firstAny.set(first.person, { n: had.n + 1, wrong: had.wrong + (first.correct ? 0 : 1) });
   }
-  const tooQuick = best([...firstAny.entries()].filter(([, x]) => x.n >= 3 && x.wrong >= (x.n * 2) / 3), ([, x]) => x.wrong);
+  const tooQuick = best([...firstAny.entries()].filter(([, x]) => x.n >= 4 && x.wrong >= x.n * 0.75), ([, x]) => x.wrong);
   if (tooQuick !== undefined) add('tooQuick', [tooQuick[0]], (tooQuick[1].wrong / tooQuick[1].n) * 1.5, { n: tooQuick[1].n, k: tooQuick[1].wrong });
 
   /* Die Serie schützen: lieber keine Antwort als eine falsche — mitten in einer Serie ausgelassen (ab 2-mal, öfter als falsch). */
@@ -93,7 +93,7 @@ export function curiosities(stats: SessionStats, rows: readonly RawRow[]): Curio
       else if (wrong(r)) run = 0;
       else if (r.present && !answered(r) && run >= 2) skips += 1;
     }
-    return skips >= 2 && skips > p.wrong ? [{ person: p.person, skips, best: p.bestStreak }] : [];
+    return skips >= 3 && skips > p.wrong ? [{ person: p.person, skips, best: p.bestStreak }] : [];
   });
   const guard = best(guards, (x) => x.skips);
   if (guard !== undefined) add('streakGuard', [guard.person], guard.skips / 2 + 0.2, { n: guard.skips, k: guard.best });
@@ -104,7 +104,7 @@ export function curiosities(stats: SessionStats, rows: readonly RawRow[]): Curio
     const count = new Map<number, number>();
     for (const p of l) count.set(p.place, (count.get(p.place) ?? 0) + 1);
     const [place, n] = [...count.entries()].reduce((m, x) => (x[1] > m[1] ? x : m));
-    return n >= l.length * 0.75 && !(place === 1 && n === l.length) ? [{ person, place, n, of: l.length }] : [];
+    return l.length >= 8 && n >= l.length * 0.8 && place !== 1 ? [{ person, place, n, of: l.length }] : [];
   }), (x) => x.n / x.of);
   if (stuck !== undefined) add('samePlace', [stuck.person], stuck.n / (stuck.of * 0.75), { a: stuck.place, n: stuck.n, of: stuck.of });
 
@@ -113,7 +113,7 @@ export function curiosities(stats: SessionStats, rows: readonly RawRow[]): Curio
   const climber = best([...tl.entries()].flatMap(([person, l]) => {
     if (l.length < 6 || l.slice(1).some((p, i) => p.place > l[i]!.place)) return [];
     const gain = l[0]!.place - l[l.length - 1]!.place;
-    return gain >= 3 ? [{ person, gain, from: l[0]!.place, to: l[l.length - 1]!.place }] : [];
+    return gain >= 4 ? [{ person, gain, from: l[0]!.place, to: l[l.length - 1]!.place }] : [];
   }), (x) => x.gain);
   if (climber !== undefined) add('onlyUp', [climber.person], climber.gain / 3, { a: climber.from, b: climber.to });
 
@@ -124,9 +124,9 @@ export function curiosities(stats: SessionStats, rows: readonly RawRow[]): Curio
     const wt = list.filter((x) => wrong(x) && x.reaction !== null).map((x) => x.reaction!);
     return rt.length < 3 || wt.length < 3 ? [] : [{ person: p.person, r: median(rt)!, w: median(wt)! }];
   });
-  const slow = best(gaps.filter((g) => g.w >= g.r * 1.6 && g.w - g.r >= 3000), (g) => g.w / g.r);
+  const slow = best(gaps.filter((g) => g.w >= g.r * 2 && g.w - g.r >= 4000), (g) => g.w / g.r);
   if (slow !== undefined) add('slowWhenWrong', [slow.person], slow.w / slow.r / 1.6, { a: s1(slow.r), b: s1(slow.w) });
-  const hasty = best(gaps.filter((g) => g.r >= g.w * 1.6 && g.r - g.w >= 2000), (g) => g.r / g.w);
+  const hasty = best(gaps.filter((g) => g.r >= g.w * 2 && g.r - g.w >= 3000), (g) => g.r / g.w);
   if (hasty !== undefined) add('hastyWhenWrong', [hasty.person], hasty.r / hasty.w / 1.6, { a: s1(hasty.r), b: s1(hasty.w) });
 
   /* Aufholjagden. */
@@ -139,7 +139,7 @@ export function curiosities(stats: SessionStats, rows: readonly RawRow[]): Curio
   const podium = best(climbs.filter((c) => c.last && c.to <= 3), (c) => c.from - c.to);
   if (podium !== undefined) add('lastToPodium', [podium.person], 1 + (podium.from - podium.to) / 10, { a: podium.from, b: podium.to });
   /* Eine Aufholjagd zählt nur, wenn sie aufs Podest führte. */
-  const climb = best(climbs.filter((c) => c.person !== podium?.person && c.to <= 3 && c.from - c.to >= 3), (c) => c.from - c.to);
+  const climb = best(climbs.filter((c) => c.person !== podium?.person && c.to <= 3 && c.from - c.to >= 4), (c) => c.from - c.to);
   if (climb !== undefined) add('comeback', [climb.person], (climb.from - climb.to) / 3, { a: climb.from, b: climb.to });
 
   /* Die Führung (Person) und das Durcheinander an der Spitze (Spiel). */
@@ -147,8 +147,8 @@ export function curiosities(stats: SessionStats, rows: readonly RawRow[]): Curio
     const leaders = steps.map(leaderAt);
     const led = new Map<string, number>();
     for (const l of leaders) if (l !== null) led.set(l, (led.get(l) ?? 0) + 1);
-    if (steps.length >= 5 && leaders.every((l) => l === winner)) add('wireToWire', [winner], 1 + steps.length / 10, { n: steps.length });
-    const loser = best([...led.entries()].filter(([p, n]) => p !== winner && n >= Math.max(3, steps.length / 3)), ([, n]) => n);
+    if (steps.length >= 8 && leaders.every((l) => l === winner)) add('wireToWire', [winner], 1 + steps.length / 10, { n: steps.length });
+    const loser = best([...led.entries()].filter(([p, n]) => p !== winner && n >= Math.max(4, steps.length / 2)), ([, n]) => n);
     if (loser !== undefined) add('lostLead', [loser[0]], loser[1] / Math.max(3, steps.length / 3), { n: loser[1], end: finalPlace(loser[0]) ?? '–' });
     let since = leaders.length;
     while (since > 0 && leaders[since - 1] === winner) since -= 1;
@@ -158,17 +158,17 @@ export function curiosities(stats: SessionStats, rows: readonly RawRow[]): Curio
     let run = 0;
     let changes = 0;
     leaders.forEach((l, i) => { run = i > 0 && l === leaders[i - 1] ? run + 1 : 1; longest = Math.max(longest, run); if (i > 0 && l !== leaders[i - 1]) changes += 1; });
-    if (steps.length >= 5 && longest <= 2 && changes >= 3) add('leadChaos', [], 1 + changes / 5, { n: changes, k: led.size });
+    if (steps.length >= 5 && longest <= 2 && changes >= 4) add('leadChaos', [], 1 + changes / 5, { n: changes, k: led.size });
   }
 
   /* Wie ein Metronom. */
   const steady = best(people.flatMap((p) => {
     const t = (mine.get(p.person) ?? []).filter((r) => r.correct && r.reaction !== null).map((r) => r.reaction!);
-    if (t.length < 5) return [];
+    if (t.length < 6) return [];
     const m = t.reduce((a, b) => a + b, 0) / t.length;
     const sd = Math.sqrt(t.reduce((a, b) => a + (b - m) ** 2, 0) / t.length);
     return m <= 0 ? [] : [{ person: p.person, cv: sd / m, m }];
-  }).filter((x) => x.cv < 0.2), (x) => -x.cv);
+  }).filter((x) => x.cv < 0.12), (x) => -x.cv);
   if (steady !== undefined) add('metronome', [steady.person], 0.2 / Math.max(0.05, steady.cv), { a: s1(steady.m) });
 
   /* Warm werden, nachlassen. */
@@ -180,22 +180,22 @@ export function curiosities(stats: SessionStats, rows: readonly RawRow[]): Curio
       const b = list.filter((r) => r.question >= half);
       return a.length < 3 || b.length < 3 ? [] : [{ person: p.person, a: a.filter((r) => r.correct).length / a.length, b: b.filter((r) => r.correct).length / b.length }];
     });
-    const up = best(halves.filter((h) => h.a <= 0.4 && h.b >= 0.8), (h) => h.b - h.a);
+    const up = best(halves.filter((h) => h.a <= 0.3 && h.b >= 0.9), (h) => h.b - h.a);
     if (up !== undefined) add('warmUp', [up.person], (up.b - up.a) / 0.4, { a: Math.round(up.a * 100), b: Math.round(up.b * 100) });
-    const down = best(halves.filter((h) => h.a >= 0.8 && h.b <= 0.4), (h) => h.a - h.b);
+    const down = best(halves.filter((h) => h.a >= 0.9 && h.b <= 0.3), (h) => h.a - h.b);
     if (down !== undefined) add('fadeOut', [down.person], (down.a - down.b) / 0.4, { a: Math.round(down.a * 100), b: Math.round(down.b * 100) });
   }
 
   /* Ein Schritt im Verlauf. */
   const moves = [...tl.entries()].flatMap(([person, l]) => l.slice(1).map((p, i) => ({ person, q: p.question, d: l[i]!.place - p.place })));
-  const jump = best(moves.filter((m) => m.d >= 4), (m) => m.d);
+  const jump = best(moves.filter((m) => m.d >= 5), (m) => m.d);
   if (jump !== undefined) add('bigJump', [jump.person], jump.d / 4, { n: jump.d, q: jump.q + 1 });
-  const drop = best(moves.filter((m) => -m.d >= 4), (m) => -m.d);
+  const drop = best(moves.filter((m) => -m.d >= 5), (m) => -m.d);
   if (drop !== undefined) add('bigDrop', [drop.person], -drop.d / 4, { n: -drop.d, q: drop.q + 1 });
   const bests = qs.map((q) => q.best?.points ?? 0).filter((x) => x > 0);
   const typical = median(bests);
   const haul = best([...tl.entries()].flatMap(([person, l]) => l.map((p) => ({ person, q: p.question, gained: p.gained }))), (x) => x.gained);
-  if (haul !== undefined && typical !== null && bests.length >= 4 && haul.gained >= typical * 1.5) add('bigHaul', [haul.person], haul.gained / (typical * 1.5), { n: haul.gained, q: haul.q + 1 });
+  if (haul !== undefined && typical !== null && bests.length >= 4 && haul.gained >= typical * 2) add('bigHaul', [haul.person], haul.gained / (typical * 1.5), { n: haul.gained, q: haul.q + 1 });
 
   /* Still, dann zurück. */
   const quiet = best([...mine.entries()].flatMap(([person, list]) => {
@@ -203,7 +203,7 @@ export function curiosities(stats: SessionStats, rows: readonly RawRow[]): Curio
     const found: { person: string; n: number; q: number }[] = [];
     for (const r of list) {
       if (r.present && !answered(r)) { gap += 1; continue; }
-      if (r.correct && gap >= 3) found.push({ person, n: gap, q: r.question });
+      if (r.correct && gap >= 4) found.push({ person, n: gap, q: r.question });
       if (answered(r)) gap = 0;
     }
     return found;
@@ -217,13 +217,13 @@ export function curiosities(stats: SessionStats, rows: readonly RawRow[]): Curio
     const who = byQ.get(q.index)?.find((r) => r.correct)?.person;
     if (who !== undefined) alone.set(who, (alone.get(who) ?? 0) + 1);
   }
-  const lonely = best([...alone.entries()].filter(([, n]) => n >= 2), ([, n]) => n);
+  const lonely = best([...alone.entries()].filter(([, n]) => n >= 3), ([, n]) => n);
   if (lonely !== undefined) add('onlyRight', [lonely[0]], lonely[1] / 2 + 0.5, { n: lonely[1] });
 
   /* Am häufigsten Zweite(r) (nicht die Siegerin). */
   if (steps.length >= 4) {
     const second = best(stats.people.filter((p) => p.person !== winner).map((p) => ({ person: p.person, n: steps.filter((q) => placeAt(p.person, q) === 2).length }))
-      .filter((x) => x.n >= Math.max(3, steps.length / 3)), (x) => x.n);
+      .filter((x) => x.n >= Math.max(4, steps.length / 2)), (x) => x.n);
     if (second !== undefined) add('eternalSecond', [second.person], second.n / Math.max(3, steps.length / 3), { n: second.n, of: steps.length });
   }
 
@@ -234,20 +234,20 @@ export function curiosities(stats: SessionStats, rows: readonly RawRow[]): Curio
     const earlierWrong = (byQ.get(q.index) ?? []).some((r) => wrong(r) && r.reaction !== null && r.reaction < q.fastest!.ms);
     if (earlierWrong) patience.set(q.fastest.person, (patience.get(q.fastest.person) ?? 0) + 1);
   }
-  const patient = best([...patience.entries()].filter(([, n]) => n >= 2), ([, n]) => n);
+  const patient = best([...patience.entries()].filter(([, n]) => n >= 3), ([, n]) => n);
   if (patient !== undefined) add('patient', [patient[0]], patient[1] / 2, { n: patient[1] });
 
   /* Unterschätzt: untere Hälfte am Ende, aber einmal die schnellste richtige Antwort. */
   if (ranked.length >= 4) {
     const low = ranked.slice(Math.ceil(ranked.length / 2)).map((p) => p.person);
-    const under = best(people.filter((p) => low.includes(p.person) && p.firsts >= 1), (p) => (finalPlace(p.person) ?? 0) + p.firsts);
+    const under = best(people.filter((p) => low.includes(p.person) && p.firsts >= 2), (p) => (finalPlace(p.person) ?? 0) + p.firsts);
     if (under !== undefined) { const q = qs.find((x) => x.fastest?.person === under.person)!; add('underdogFirst', [under.person], 1, { q: q.index + 1, a: s1(q.fastest!.ms) }); }
   }
 
   /* Die schweren Fragen: höchstens ein Drittel richtig (ab 3 Anwesenden); wer die meisten davon richtig hatte (ab 2). */
   const hard = qs.filter((q) => q.present >= 3 && (q.share ?? 1) <= 1 / 3).map((q) => q.index);
   if (hard.length >= 2) {
-    const ace = best(people.map((p) => ({ person: p.person, n: (mine.get(p.person) ?? []).filter((r) => r.correct && hard.includes(r.question)).length })).filter((x) => x.n >= 2), (x) => x.n);
+    const ace = best(people.map((p) => ({ person: p.person, n: (mine.get(p.person) ?? []).filter((r) => r.correct && hard.includes(r.question)).length })).filter((x) => x.n >= 3), (x) => x.n);
     if (ace !== undefined) add('hardOnes', [ace.person], ace.n / 2 + 0.3, { n: ace.n, of: hard.length });
   }
 
@@ -265,21 +265,21 @@ export function curiosities(stats: SessionStats, rows: readonly RawRow[]): Curio
   const twins = best(shared.flatMap((x) => {
     const same = x.list.filter(([r, o]) => r.correct === o.correct).length / x.list.length;
     const bothWrong = x.list.filter(([r, o]) => !r.correct && !o.correct).length;
-    return same >= 0.85 && bothWrong >= 2 ? [{ ...x, same, bothWrong }] : [];
+    return same >= 0.9 && bothWrong >= 3 ? [{ ...x, same, bothWrong }] : [];
   }), (x) => x.same + x.bothWrong / 100);
   if (twins !== undefined) add('twins', [twins.a, twins.b], twins.same / 0.85 + 0.1, { n: Math.round(twins.same * 100), of: twins.list.length });
 
   /* Gegensätze: wo die eine richtig lag, lag die andere falsch (ab 75 %). */
   const opp = best(shared.flatMap((x) => {
     const diff = x.list.filter(([r, o]) => r.correct !== o.correct).length / x.list.length;
-    return diff >= 0.75 ? [{ ...x, diff }] : [];
+    return diff >= 0.85 ? [{ ...x, diff }] : [];
   }), (x) => x.diff);
   if (opp !== undefined) add('opposites', [opp.a, opp.b], opp.diff / 0.75, { n: Math.round(opp.diff * 100), of: opp.list.length });
 
   /* Dieselbe falsche Antwort, mehrmals (nur, wo die Antworten bekannt sind). */
   const sameWrong = best(pairs.flatMap(([a, b]) => {
     const n = both(a, b).filter(([r, o]) => wrong(r) && wrong(o) && r.given !== undefined && JSON.stringify(r.given) === JSON.stringify(o.given)).length;
-    return n >= 2 ? [{ a, b, n }] : [];
+    return n >= 3 ? [{ a, b, n }] : [];
   }), (x) => x.n);
   if (sameWrong !== undefined) add('sameWrong', [sameWrong.a, sameWrong.b], sameWrong.n / 2 + 0.2, { n: sameWrong.n });
 
@@ -287,9 +287,9 @@ export function curiosities(stats: SessionStats, rows: readonly RawRow[]): Curio
   const tempo = best(pairs.flatMap(([a, b]) => {
     const pa = stats.people.find((p) => p.person === a)!;
     const pb = stats.people.find((p) => p.person === b)!;
-    if (pa.avgCorrect === null || pb.avgCorrect === null || pa.correct < 4 || pb.correct < 4) return [];
+    if (pa.avgCorrect === null || pb.avgCorrect === null || pa.correct < 5 || pb.correct < 5) return [];
     const d = Math.abs(pa.avgCorrect - pb.avgCorrect);
-    return d <= 150 ? [{ a, b, d, m: (pa.avgCorrect + pb.avgCorrect) / 2 }] : [];
+    return d <= 80 ? [{ a, b, d, m: (pa.avgCorrect + pb.avgCorrect) / 2 }] : [];
   }), (x) => -x.d);
   if (tempo !== undefined) add('sameTempo', [tempo.a, tempo.b], 1 + (150 - tempo.d) / 300, { a: s1(tempo.m) });
 
@@ -297,7 +297,7 @@ export function curiosities(stats: SessionStats, rows: readonly RawRow[]): Curio
   if (steps.length >= 5) {
     const near = best(pairs.flatMap(([a, b]) => {
       const n = steps.filter((q) => { const pa = placeAt(a, q); const pb = placeAt(b, q); return pa !== null && pb !== null && Math.abs(pa - pb) === 1; }).length;
-      return n >= steps.length * 0.7 ? [{ a, b, n }] : [];
+      return n >= steps.length * 0.8 ? [{ a, b, n }] : [];
     }), (x) => x.n);
     if (near !== undefined) add('neckAndNeck', [near.a, near.b], near.n / (steps.length * 0.7), { n: near.n, of: steps.length });
     const swaps = best(pairs.flatMap(([a, b]) => {
@@ -310,7 +310,7 @@ export function curiosities(stats: SessionStats, rows: readonly RawRow[]): Curio
         if (was !== null && ahead !== was) n += 1;
         was = ahead;
       }
-      return n >= 3 ? [{ a, b, n }] : [];
+      return n >= 4 ? [{ a, b, n }] : [];
     }), (x) => x.n);
     if (swaps !== undefined) add('swaps', [swaps.a, swaps.b], swaps.n / 3, { n: swaps.n });
   }
@@ -358,7 +358,7 @@ export function curiosities(stats: SessionStats, rows: readonly RawRow[]): Curio
   if (ranked.length >= 2 && ranked[0]!.points > 0) {
     const gap = ranked[0]!.points - ranked[1]!.points;
     const share = gap / ranked[0]!.points;
-    if (share <= 0.03) add('photoFinish', [ranked[0]!.person, ranked[1]!.person], 1 + (0.03 - share) * 30, { n: gap });
+    if (share <= 0.02) add('photoFinish', [ranked[0]!.person, ranked[1]!.person], 1 + (0.03 - share) * 30, { n: gap });
   }
 
   /* Je Gruppe die gewichtigsten; eine Person höchstens zweimal. */

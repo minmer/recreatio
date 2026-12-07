@@ -304,21 +304,17 @@ function awardIcon(id: Award['id']): ReactNode {
   return <Icon name="star" />;
 }
 
-export function Awards({ list, me = null }: { list: readonly Award[]; me?: string | null }) {
+/** Eine Auszeichnung als Karte (alle mit demselben Ergebnis darunter). */
+export function AwardCard({ a, me = null }: { a: Award; me?: string | null }) {
   const t = useT();
-  if (list.length === 0) return null;
-  const value = (a: Award) => (a.id === 'fastest' ? t('contest.award.seconds', { s: (a.value / 1000).toFixed(1) }) : a.id === 'accurate' ? t('contest.award.percent', { n: a.value }) : a.id === 'streak' ? t('contest.award.times', { n: a.value }) : String(a.value));
+  const value = a.id === 'fastest' ? t('contest.award.seconds', { s: (a.value / 1000).toFixed(1) }) : a.id === 'accurate' ? t('contest.award.percent', { n: a.value }) : a.id === 'streak' ? t('contest.award.times', { n: a.value }) : String(a.value);
   return (
-    <ul className="ct-awards" data-contest-awards={list.length}>
-      {list.map((a) => (
-        <li key={a.id} className={`ct-award ct-panel${a.ties.some((x) => x.participant === me) ? ' is-me' : ''}`} data-contest-award-ties={a.ties.length}>
-          <span className="ct-award-icon">{awardIcon(a.id)}</span>
-          <span className="ct-award-title">{t(`contest.award.${a.id}`)}</span>
-          <strong className="ct-award-name">{a.ties.map((x) => x.name || t('contest.someone')).join(', ')}</strong>
-          <span className="ct-award-value">{value(a)}</span>
-        </li>
-      ))}
-    </ul>
+    <div className={`ct-award ct-panel${a.ties.some((x) => x.participant === me) ? ' is-me' : ''}`} data-contest-award-ties={a.ties.length}>
+      <span className="ct-award-icon">{awardIcon(a.id)}</span>
+      <span className="ct-award-title">{t(`contest.award.${a.id}`)}</span>
+      <span className="ct-award-what">{value}</span>
+      <ul className="ct-award-people">{a.ties.map((x) => <li key={x.participant} className={x.participant === me ? 'is-me' : undefined}>{x.name || t('contest.someone')}</li>)}</ul>
+    </div>
   );
 }
 
