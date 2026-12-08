@@ -191,12 +191,41 @@ the Scriptorium as a source (the template does that). Visibility stays per store
 the Scriptorium's lens has every readable knowledge base open already, so the base is opened as a `CogitaLibrary` over
 that store and planned with Cogita's own `planImport`; the new entries' ids go into the Scriptorium planner through its
 `entryRef` (marks) and, because passage refs are plain text, are written into `{"to": "entry"}` targets directly. Base:
-the named one, else the project's first `knowledge` base. One preview list (knowledge first, then Scriptorium). Saving:
-**knowledge first** — if it fails nothing is saved; if the Scriptorium part fails afterwards the error says the
-knowledge base IS saved (a repeated import finds entries with lasting names `@work/term`; short names would be created
-again — the preview warns). `wholeWorld` is never taken from this section. The separate formats keep working.
-`check_import` (`scriptorium`) plans the section against the named knowledge base's snapshot, else an empty base.
-Checks: `scripts/app-work-import-check.mjs` (39).
+the named one, else the project's first `knowledge` base. One preview list (knowledge first, then Scriptorium). A
+document may carry only the section (no `entries`) — then it needs `"base"`. Lasting names `@work/term` are found
+again by a repeated import; short names would be created again — the preview warns. `wholeWorld` is never taken from
+this section. `check_import` (`scriptorium`) plans the section against the named knowledge base's snapshot, else an
+empty base.
+
+**Both parts always in step** (2026-12-08, owner: "one import shot, changes in the one forced in the other"):
+
+- **One transaction.** Every import that touches both parts saves them in ONE transaction across libraries —
+  `POST /workspace/library/save-together` (`Library.Batch.cs`: 1–8 libraries, each checked like `…/entries/save`:
+  write right, epoch, every entry's version, room; an entry in two parts is refused; a big part goes as its staged
+  pieces at its own library and is named by its token). Browser: `LibraryStore.prepareSave` (sealed, not sent) +
+  `saveTogether` (`libraryStore.ts`; one part → the old endpoint), `CogitaLibrary.prepareBatch`,
+  `applyImport(lib, plan, stage, also)` (`cogita/json.ts`). The import log goes in the same save. No fallback to
+  saving one by one when two libraries are involved: both or nothing. A plain Scriptorium import that touches no base
+  keeps the old path (incl. its fallback).
+- **Nothing points into nothing** (`work/linkedImport.ts`, pure; planned in `planCombinedImport`):
+  - a mark or a `{"to": "entry"}` passage ref of the document that resolves nowhere (Scriptorium, the open bases incl.
+    lasting names, the section) **blocks** the import (`blocked`; before, the planner dropped the mark with a warning);
+  - a knowledge entry deleted by the section (`{"ref", "remove": true}`) is removed from the work in the same save:
+    marks and passage refs drop, links `[[word|@id]]` become the bare word (`unlinkMarkup`), drafts of the same
+    document included; a **rule** whose scope is that entry **blocks** (clearing it would widen the rule to the whole
+    work) — delete or change the rule in the same document;
+  - a node (text, rule, template) deleted by the Scriptorium part is removed from every base linked to this
+    Scriptorium — the section's base (inside its own plan, so an entry stands once in the save) and every open base
+    that lists this Scriptorium as a source (`follows`): any value naming the node drops (fields with `_` untouched);
+  - a new entry of the section no mark of the document names is a warning (the work does not introduce it yet).
+- **From the knowledge base** (`cogita/CogitaJson.tsx`, `work/linkedWorks.ts`): a course import in Knowledge that
+  deletes entries looks up every readable Scriptorium (sources + all writing libraries of the account, like "W dziele"),
+  and changes each work that uses them in the same transaction; a Scriptorium the account can only read blocks the
+  deletion. The preview shows it once the Scriptoria are loaded.
+- Not covered: changes that are not deletions need no follow-up (all links are by id); other import paths of Cogita
+  (forms, schema editor, new work) do not delete entries and keep their single save.
+
+Checks: `scripts/app-work-import-check.mjs` (62), Api.Tests LibraryChecks (together: parts, limits, cross-part ids).
 
 ## Data
 

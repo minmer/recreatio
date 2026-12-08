@@ -318,6 +318,53 @@ export async function putEntries(
   return call(base, { method: 'POST', body: JSON.stringify({ stage: token }) });
 }
 
+/** 2026-12-08 — der Teil einer Bibliothek in einem gemeinsamen Zapis (`putTogether`). */
+export interface TogetherPut {
+  readonly libraryId: string;
+  readonly entries: readonly PutEntryRow[];
+  readonly remove: readonly PutRemove[];
+}
+
+/**
+ * 2026-12-08 — EIN ZAPIS ÜBER MEHRERE BIBLIOTHEKEN, EINE TRANSAKTION (`/workspace/library/save-together`): ein Werk im
+ * Skryptorium und seine Baza wiedzy ändern sich zusammen oder gar nicht. Ein Teil, der nicht in eine Anfrage passt (oder
+ * alle zusammen nicht), wird vorher in Stücken bei SEINER Bibliothek abgelegt (`…/entries/save/stage`) und im gemeinsamen
+ * Aufruf nur mit seinem Zeichen genannt. Die Antwort: je Bibliothek, was geschrieben wurde, in der Reihenfolge der Teile.
+ */
+export async function putTogether(parts: readonly TogetherPut[], sent?: (done: number, total: number) => void): Promise<PutResult[]> {
+  const split = parts.map((p) => saveParts(p.entries, p.remove));
+  const chars = (p: TogetherPut) => p.entries.reduce((n, r) => n + r.sealed.length, 0);
+  const items = (p: TogetherPut) => p.entries.length + p.remove.length;
+  /* Inline bleibt, was in EIN Stück passt — solange alles Inline zusammen noch in ein Stück passt; der Rest geht in Stücken. */
+  const staged = new Set<number>();
+  split.forEach((s, i) => { if (s.length > 1) staged.add(i); });
+  const inlineFits = () => {
+    const inline = parts.filter((_, i) => !staged.has(i));
+    return inline.reduce((n, p) => n + chars(p), 0) <= SAVE_PART_CHARS && inline.reduce((n, p) => n + items(p), 0) <= SAVE_PART_ITEMS;
+  };
+  const bySize = parts.map((p, i) => ({ i, size: chars(p) })).sort((a, b) => b.size - a.size);
+  for (const { i } of bySize) { if (inlineFits()) break; staged.add(i); }
+  const totalPieces = [...staged].reduce((n, i) => n + Math.max(1, split[i]!.length), 0);
+  let pieces = 0;
+  const body: Record<string, unknown>[] = [];
+  for (const [i, p] of parts.entries()) {
+    if (!staged.has(i)) { body.push({ library: p.libraryId, entries: p.entries, ...(p.remove.length === 0 ? {} : { remove: p.remove }) }); continue; }
+    let token: string | undefined;
+    for (const [part, one] of split[i]!.entries()) {
+      const done = await call<{ token: string }>(`/workspace/library/${encodeURIComponent(p.libraryId)}/entries/save/stage`, {
+        method: 'POST', body: JSON.stringify({ ...(token === undefined ? {} : { token }), part, entries: one.entries, ...(one.remove.length === 0 ? {} : { remove: one.remove }) })
+      });
+      token = done.token;
+      pieces += 1;
+      sent?.(pieces, totalPieces);
+    }
+    body.push({ library: p.libraryId, stage: token });
+  }
+  const done = await call<{ parts: (PutResult & { library: string })[] }>('/workspace/library/save-together', { method: 'POST', body: JSON.stringify({ parts: body }) });
+  const byLibrary = new Map(done.parts.map((r) => [r.library.toLowerCase(), r]));
+  return parts.map((p) => byLibrary.get(p.libraryId.toLowerCase()) ?? { saved: 0, entries: [] });
+}
+
 export const removeEntry = (libraryId: string, entryId: string): Promise<{ deleted: boolean }> =>
   call(`/workspace/library/${encodeURIComponent(libraryId)}/entry/${encodeURIComponent(entryId)}`, { method: 'DELETE' });
 

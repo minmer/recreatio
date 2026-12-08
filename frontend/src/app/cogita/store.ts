@@ -21,7 +21,7 @@
 
 import { projectLiturgyEntries } from '../library/liturgy/projection';
 import { newId } from '../core/ids';
-import type { Entry, LibraryStore, SaveInput } from '../library/libraryStore';
+import type { Entry, LibraryStore, PreparedSave, SaveInput } from '../library/libraryStore';
 import { entryTitle, KINDS as LIBRARY_KINDS, type Lookup as MarkupLookup } from '../library/libraryKinds';
 import { refsOf } from '../library/refIndex';
 import { cardsOf, generatorProblem, questionCards, readTemplate, redrawCard, templatesFor, type Template } from './cards';
@@ -809,6 +809,16 @@ export class CogitaLibrary {
     const inputs = items.map((item) => (item.sort === 'kind' ? this.kindInput(item.def, item.marks) : item.sort === 'entity' ? this.entityInput(item) : this.docInput(item.kind, item.data, item.id)));
     /* 2026-11-22 (A4) — `sent`: ein grosser Zapis geht in Stücken (je Stück einmal). */
     return this.store.saveAll(inputs, progress, remove, sent);
+  }
+
+  /**
+   * 2026-12-08 — DERSELBE ZAPIS, VORBEREITET (geprüft und versiegelt), damit er mit dem Zapis eines Skryptorium in EINER
+   * Transaktion geht (`saveTogether`: ein Werk und seine Baza wiedzy ändern sich zusammen oder gar nicht).
+   */
+  async prepareBatch(items: readonly BatchItem[], progress?: (done: number, total: number) => void, remove: readonly string[] = []): Promise<PreparedSave> {
+    for (const id of remove) this.ownOnly(id);
+    const inputs = items.map((item) => (item.sort === 'kind' ? this.kindInput(item.def, item.marks) : item.sort === 'entity' ? this.entityInput(item) : this.docInput(item.kind, item.data, item.id)));
+    return this.store.prepareSave(inputs, remove, progress);
   }
 
   /**

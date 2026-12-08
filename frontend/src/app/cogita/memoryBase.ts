@@ -27,7 +27,7 @@ import { cardLevel } from './prerequisites';
 import type { MediaRef } from './schema';
 import { CogitaLibrary } from './store';
 import { newId } from '../core/ids';
-import { cleanData, LibraryStore, type Entry, type SaveInput } from '../library/libraryStore';
+import { cleanData, LibraryStore, type Entry, type PreparedSave, type SaveInput } from '../library/libraryStore';
 import { WorkspaceError } from '../core/session';
 import { t, texts } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
@@ -109,6 +109,17 @@ export class MemoryStore extends LibraryStore {
     this.lastRemoved = [...remove];
     if (made.length > 0 || remove.length > 0) this.inside.changed();
     return made;
+  }
+
+  /** 2026-12-08 — ein gemeinsamer Zapis (`saveTogether`) im Speicher: geprüft wird vorher (`refuses`), dann schreibt jeder selbst. */
+  override async prepareSave(inputs: readonly SaveInput[], remove: readonly string[] = []): Promise<PreparedSave> {
+    return {
+      store: this, rows: [], gone: [], finish: async () => [],
+      local: {
+        refuses: () => this.failWith ?? (remove.find((id) => this.own(id) === undefined || inputs.some((x) => x.id === id)) === undefined ? null : t('cogitaData.memory.notOwn', { id: remove.join(', ') })),
+        run: () => this.saveAll(inputs, undefined, remove)
+      }
+    };
   }
 
   override async remove(id: string): Promise<void> {

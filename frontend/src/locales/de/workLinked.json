@@ -1,0 +1,16 @@
+{
+  "ruleScoped": "die Regel „{rule}“ gilt nur für {entry}, den dieser Import löscht — ändere oder lösche die Regel im selben Import",
+  "markDangling": "eine Markierung von „{node}“ zeigt auf {entry}, den es weder in der Wissensbasis noch im Abschnitt \"knowledge\" gibt",
+  "passageDangling": "ein Abschnitt von „{node}“ zeigt auf {entry}, den es weder in der Wissensbasis noch im Abschnitt \"knowledge\" gibt",
+  "worksFollow": "Im selben Speichern ändert sich das Werk mit: {count} Teile verlieren ihre Markierungen, Verweise der Abschnitte oder Links auf die {removed} gelöschten Einträge des Wissens.",
+  "basesFollow": "Im selben Speichern ändert sich die Wissensbasis mit: {count} Einträge verlieren ihre Verweise auf die {removed} gelöschten Teile des Werks.",
+  "blocked": "BLOCKIERT — nichts wird gespeichert: {text}",
+  "unmarked": "{count} neue Einträge des Wissens sind in diesem Dokument nirgends markiert ({names}) — das Werk führt sie noch nicht ein und braucht sie nicht.",
+  "nothingSaved": "Nichts wurde gespeichert — das Werk und seine Wissensbasis passten nicht mehr zusammen ({count}): {reasons}",
+  "baseSaved": "Wissensbasis „{base}“: {count} Einträge mitgeändert (Verweise auf gelöschte Teile des Werks entfernt).",
+  "inScriptorium": "Skriptorium „{name}“: {text}",
+  "readOnly": "Das Skriptorium „{name}“ zeigt an {count} Stellen auf die gelöschten Einträge, aber dort kannst du nur lesen — bitte jemanden, der dort schreibt, oder behalte die Einträge",
+  "scriptoriumSaved": "Skriptorium „{name}“: {count} Teile mitgeändert ({titles}) — Markierungen, Verweise der Abschnitte und Links auf die gelöschten Einträge entfernt.",
+  "lookingForWorks": "Suche Werke, die die gelöschten Einträge verwenden…",
+  "description": "EIN IMPORT, BEIDE TEILE IMMER IM GLEICHEN STAND (2026-12-08)\n\n- Das Werk (Skriptorium) und seine Wissensbasis (Cogita) werden in EINER Transaktion gespeichert: nach dem Import stehen beide im selben Stand, oder nichts hat sich geändert. Schreibe alles, was eine Ebene braucht, in EIN Dokument — die Knoten mit ihren Markierungen und Abschnitten in \"entries\", die Einträge, die sie brauchen, in \"knowledge\".\n- Eine Markierung oder ein Verweis eines Abschnitts muss auf einen Eintrag zeigen, den es gibt — in der Wissensbasis oder im Abschnitt \"knowledge\" dieses Dokuments. Sonst ist der Import BLOCKIERT (nichts wird gespeichert); die Vorschau nennt jede Stelle.\n- Einen Eintrag des Wissens löschen ({\"ref\": \"@…\", \"remove\": true} in \"knowledge\") ändert das Werk im selben Speichern: seine Markierungen und Verweise verschwinden, Links [[Wort|@eintrag]] werden zum blossen Wort. Eine Regel, die nur für diesen Eintrag gilt, blockiert den Import — ändere oder lösche die Regel im selben Dokument.\n- Einen Knoten löschen ({\"kind\": \"node\", \"key\": …, \"remove\": true}) ändert im selben Speichern die Wissensbasen, die aus diesem Skriptorium schöpfen: jeder Wert ihrer Einträge, der den Knoten nennt, verschwindet.\n- Ebenso umgekehrt: ein Import in Wissen, der Einträge löscht, ändert jedes Werk, das sie verwendet, im selben Speichern (oder ist blockiert, wo das Werk nur gelesen werden kann)."
+}

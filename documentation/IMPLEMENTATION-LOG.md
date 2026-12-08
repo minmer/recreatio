@@ -3856,3 +3856,19 @@ fields showed bare numbers; nothing showed how topics connect; the panels under 
 - Imports: `ImportBase.own/ownByKey` — only entries of the target collection are "existing"; `forgetLibrary` on delete
   and when the account list no longer names a collection of a listed area; a deleted entry's key passes to another.
 - Checks: `app-ai-snapshot-check.mjs` (new, with `scripts/ai-snapshot-shape.json`), Api.Tests WorkMcpChecks (marks).
+
+## C52 — A work and its knowledge base: one import, one transaction, always in step (2026-12-08)
+
+- Owner: one import for the Cogita part and the Scriptorium part, updated in the same moment; changes in one forced in
+  the other. Design and rules: WORK.md → "Both parts always in step".
+- Service: `POST /workspace/library/save-together` (`Library.Batch.cs`) — several libraries in one transaction; the
+  single-library save was split into `LockPartAsync` / `RoomAsync` / `WritePartAsync` (same SQL, same answers).
+  `ReadSaveTogether` / `CrossPartProblem` pure and tested.
+- Browser: `library.ts` `putTogether` (staging per part), `libraryStore.ts` `prepareSave` + `saveTogether`
+  (`saveAll` now prepare + send + finish), `MemoryStore.prepareSave` (checks), `CogitaLibrary.prepareBatch`,
+  `applyImport(..., also)`; `work/combinedImport.ts` (blocked, follows, section-only documents),
+  `work/linkedImport.ts` (pure follow-ups), `work/linkedWorks.ts` (from the knowledge base), `work/workImport.ts`
+  (one transaction, log inside), `cogita/CogitaJson.tsx`. Texts: `workLinked.json`, `workImport.description`
+  (also in the MCP format `scriptorium`).
+- Checks: `app-work-import-check.mjs` 39 → 62; Api.Tests 832.
+- Deploy: the API before the site (new endpoint); a plain single-library import still uses the old endpoint.

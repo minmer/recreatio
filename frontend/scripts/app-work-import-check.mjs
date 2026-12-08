@@ -5,12 +5,16 @@
  *   1. Ein Dokument `recreatio/scriptorium` mit dem Abschnitt `knowledge`: EIN Plan — die neuen Einträge in der Baza des Werks,
  *      ihre `@name` in Marken und Verweisen der Abschnitte schon als Kennungen; eine Liste in der Vorschau.
  *   2. Die Baza: genannt (Kennung, handle, Name), sonst die erste des Projekts; unbekannt / keine → ein Fehler in Worten.
- *   3. Speichern: zuerst das Wissen, dann das Skryptorium; scheitert das Wissen, ist nichts gespeichert; scheitert danach das
- *      Skryptorium, sagt der Fehler, dass das Wissen gespeichert ist. Ein zweiter Import findet bleibende Namen wieder.
+ *   3. Speichern (2026-12-08): beide Teile in EINER Transaktion — scheitert einer, ist von keinem etwas gespeichert. Ein zweiter
+ *      Import findet bleibende Namen wieder.
  *   4. Ohne Abschnitt: genau der Import des Skryptorium wie bisher; "wholeWorld" wird nie übernommen.
  *   5. Die Prüfung ohne App (`check_import` "scriptorium"): beide Teile, mit dem Satz, wogegen geprüft wurde.
  *   6. Die Abschrift für die KI (`workBrief.ts`): Arten der Abschnitte, Abschnitte je Knoten, Quellen aufgelöst (ein Zitat → sein
  *      Werk und seine Stelle), Stand und nächster Schritt, Kernwortschatz.
+ *   7. (2026-12-08) Die Teile bleiben verbunden: eine Marke ins Leere blockiert; ein gelöschter Eintrag der Baza nimmt Marken,
+ *      Verweise und Links des Werks im selben Zapis mit; eine Regel nur für ihn blockiert; ein gelöschter Knoten nimmt die
+ *      Verweise der Bazy mit (der des Abschnitts und einer, die aus dem Skryptorium schöpft); von der Baza her (Wiedza) ändert
+ *      ein Löschen die Werke mit — oder blockiert, wo das Werk nur lesbar ist.
  *
  *   node scripts/app-work-import-check.mjs
  */
@@ -34,6 +38,8 @@ export { workBrief } from '${app}scriptorium/work/workBrief';
 export { NODE_STATES } from '${app}scriptorium/work/workProgress';
 export { GUIDE_ACTIONS } from '${app}scriptorium/work/workGuide';
 export { MemoryStore } from '${app}cogita/memoryBase';
+export * as LW from '${app}scriptorium/work/linkedWorks';
+export * as LI from '${app}scriptorium/work/linkedImport';
 export { CogitaLibrary } from '${app}cogita/store';
 export { planImport, applyImport } from '${app}cogita/json';
 export { checkImport } from '${app}importCheck/registry';
@@ -49,7 +55,7 @@ await build({
 });
 globalThis.BroadcastChannel = undefined;
 const M = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
-const { CI, runScriptoriumImport, planScriptoriumImport, workBrief, NODE_STATES, GUIDE_ACTIONS, MemoryStore, CogitaLibrary, planImport, applyImport, checkImport, t } = M;
+const { CI, LW, LI, runScriptoriumImport, planScriptoriumImport, workBrief, NODE_STATES, GUIDE_ACTIONS, MemoryStore, CogitaLibrary, planImport, applyImport, checkImport, t } = M;
 
 let checks = 0;
 const ok = (cond, what) => { assert.ok(cond, what); checks += 1; };
@@ -126,12 +132,13 @@ const ctxFor = (...libs) => ({ bases: () => libs.map(([lib, name]) => CI.candida
   const whole = CI.planCombinedImport(docFor(project.id, { ...SECTION, wholeWorld: true }), store, ctxFor([kb.lib, 'Wiedza księgi']));
   ok(whole.warnings.includes(t('workImport.wholeWorldDropped')) && (whole.knowledge.plan.removals ?? []).length === 0, 'separate: wholeWorld is dropped with a warning — nothing of the base is deleted');
 
-  /* 3. Speichern: zuerst das Wissen, dann das Skryptorium. */
+  /* 3. Speichern: beide Teile in einer Transaktion. */
   const saved = await runScriptoriumImport(store, plan, () => undefined);
   ok(kb.lib.entity(anamneza) !== undefined && kb.lib.entity(pascha) !== undefined, 'save: the knowledge entries are in the base under the planned ids');
   const savedNode = store.all().find((e) => e.kind === 'node');
   eq(savedNode.data.marks.map((m) => m.entry), [anamneza, pascha], 'save: the node points at them');
-  ok(saved.lines[0] === t('workImport.knowledgeSaved', { base: 'Wiedza księgi' }) && saved.lines.includes(t('workImport.scriptoriumSaved')), 'save: the report names both parts');
+  ok(saved.lines[0] === t('workImport.savedTogether', { base: 'Wiedza księgi' }) && saved.lines.includes(t('workImport.knowledgeSaved', { base: 'Wiedza księgi' })) && saved.lines.includes(t('workImport.scriptoriumSaved')), 'save: one transaction, the report names both parts');
+  ok(store.all().some((e) => e.kind === 'importlog'), 'save: the import log goes with the same save');
   const again = CI.planCombinedImport(docFor(project.id, SECTION), store, ctxFor([kb.lib, 'Wiedza księgi']));
   ok(again.knowledge.refs.get('ksiega/anamneza') === anamneza && !again.knowledge.plan.entities.find((e) => e.id === anamneza).isNew, 'save: a repeated import finds the lasting name again');
   ok(again.knowledge.plan.entities.find((e) => e.id === again.knowledge.refs.get('pascha')).isNew, 'save: … and the short name is new again (as the warning said)');
@@ -146,17 +153,17 @@ const ctxFor = (...libs) => ({ bases: () => libs.map(([lib, name]) => CI.candida
   try { await runScriptoriumImport(s2.store, plan2, () => undefined); } catch (e) { err = e.message; }
   ok(err.startsWith(t('workImport.nothingSaved', { reason: '' }).trim()) && err.includes('serwer odmówił') && s2.store.all().length === before, 'fail: the knowledge base fails → nothing of the Scriptorium is saved, the reason is named');
 
-  /* Scheitert danach das Skryptorium: das Wissen ist gespeichert, und genau das steht da. */
+  /* 2026-12-08 — scheitert das Skryptorium: auch vom Wissen ist nichts gespeichert (eine Transaktion). */
   const kb3 = await knowledgeBase('kb-3', 'trzeci');
   const s3 = await scriptorium(['kb-3']);
   const plan3 = CI.planCombinedImport(docFor(s3.project.id, SECTION), s3.store, ctxFor([kb3.lib, 'Trzecia']));
-  const refused = () => Promise.reject(new Error('brak miejsca'));
-  s3.store.saveAll = refused;
-  s3.store.saveMany = refused;
+  const kbBefore = kb3.store.all().length;
+  s3.store.failWith = 'brak miejsca';
   err = '';
   try { await runScriptoriumImport(s3.store, plan3, () => undefined); } catch (e) { err = e.message; }
-  ok(err.includes('Trzecia') && err.includes('brak miejsca') && err.includes('JEST') && kb3.lib.entity(plan3.knowledge.refs.get('ksiega/anamneza')) !== undefined,
-    'fail: the Scriptorium fails after the knowledge → the knowledge base is saved and the message says so');
+  ok(err.includes('brak miejsca') && kb3.store.all().length === kbBefore && kb3.lib.entity(plan3.knowledge.refs.get('ksiega/anamneza')) === undefined
+    && !s3.store.all().some((e) => e.kind === 'node'),
+    'fail: the Scriptorium refuses → the knowledge base is NOT saved either (one transaction), the reason is named');
 }
 
 /* == 5. Die Prüfung ohne App ================================================================================ */
@@ -202,6 +209,93 @@ const ctxFor = (...libs) => ({ bases: () => libs.map(([lib, name]) => CI.candida
   ok(brief.guide !== undefined && GUIDE_ACTIONS.includes(brief.guide.next.action), 'brief: the guide\'s next step');
   ok(bn.state === undefined || NODE_STATES.includes(bn.state), 'brief: the state at the node (when the progress knows it)');
   void kb;
+}
+
+/* == 7. Die Teile bleiben verbunden (2026-12-08) ============================================================ */
+{
+  const kb = await knowledgeBase('kb-l', 'laczone');
+  const { store, project } = await scriptorium(['kb-l']);
+  const ctx = ctxFor([kb.lib, 'Wiedza']);
+  await runScriptoriumImport(store, CI.planCombinedImport(docFor(project.id, SECTION), store, ctx), () => undefined);
+  const node = store.all().find((e) => e.kind === 'node');
+  const pascha = node.data.marks[1].entry;
+  const anamneza = node.data.marks[0].entry;
+
+  /* a) Eine Marke ins Leere: blockiert, nichts gespeichert. */
+  const dangling = CI.planCombinedImport({ format: 'recreatio/scriptorium', version: 1, entries: [{ kind: 'node', key: 'r2', data: {
+    project: project.id, title: 'Rozdział 2', order: 2, marks: [{ entry: '@nigdzie/nic', role: 'use' }],
+    passages: [{ id: 'ps9', kind: 'wlasne', at: 'x', refs: [{ to: 'entry', target: '@tez/nic' }] }] } }] }, store, ctx);
+  ok(dangling.blocked.length === 2 && dangling.warnings[0].includes('@nigdzie/nic') && dangling.warnings.some((w) => w.includes('@tez/nic')), 'linked: a mark and a passage ref into nothing are BLOCKED, named in the preview');
+  const nodesBefore = store.all().filter((e) => e.kind === 'node').length;
+  let err = '';
+  try { await runScriptoriumImport(store, dangling, () => undefined); } catch (e) { err = e.message; }
+  ok(err.includes('@nigdzie/nic') && store.all().filter((e) => e.kind === 'node').length === nodesBefore, 'linked: … and nothing is saved');
+  const fine = CI.planCombinedImport({ format: 'recreatio/scriptorium', version: 1, entries: [{ kind: 'node', key: 'r3', data: { project: project.id, title: 'R3', order: 3, marks: [{ entry: '@ksiega/anamneza', role: 'use' }] } }] }, store, ctx);
+  ok(fine.blocked.length === 0, 'linked: a mark to an existing entry by its lasting name is fine without a knowledge section');
+
+  /* b) Ein Text mit Links, eine Regel; dann löscht der Abschnitt „pascha": Marken, Verweise, Links gehen im selben Zapis mit. */
+  const text = await store.save({ kind: 'text', key: 'r1-text', data: { title: 'Tekst', body: `Wieczerza [[Paschy|@${pascha}|use]] i [[anamneza|@${anamneza}]].` } });
+  const rule = await store.save({ kind: 'rule', data: { project: project.id, rule: 'Zawsze z definicją', entity: pascha, weight: 'should' } });
+  const removeDoc = { format: 'recreatio/scriptorium', version: 1, knowledge: { base: 'laczone', entities: [{ ref: pascha, remove: true }] }, entries: [] };
+  const withRule = CI.planCombinedImport(removeDoc, store, ctx);
+  ok(withRule.blocked.length === 1 && withRule.blocked[0].includes('Zawsze z definicją'), 'linked: a rule limited to the deleted entry BLOCKS (it would silently cover the whole work)');
+  const removeBoth = { ...removeDoc, entries: [{ kind: 'rule', id: rule.id, remove: true }] };
+  const plan = CI.planCombinedImport(removeBoth, store, ctx);
+  ok(plan.blocked.length === 0 && plan.lines.some((l) => l === t('workLinked.worksFollow', { count: 2, removed: 1 })), `linked: deleting the rule in the same document unblocks; the preview says what changes with it (${plan.lines.join(' | ')})`);
+  await runScriptoriumImport(store, plan, () => undefined);
+  ok(kb.lib.entity(pascha) === undefined, 'linked: the entry is deleted');
+  const after = store.get(node.id);
+  eq(after.data.marks.map((m) => m.entry), [anamneza], 'linked: … its mark is gone from the node in the same save');
+  eq(after.data.passages[0].refs.map((r) => r.target), [anamneza], 'linked: … and its passage reference');
+  eq(store.get(text.id).data.body, `Wieczerza Paschy i [[anamneza|@${anamneza}]].`, 'linked: … and its link in the text became the bare word, other links stay');
+  ok(store.get(rule.id) === undefined, 'linked: the rule is deleted with it');
+  const log = store.all().filter((e) => e.kind === 'importlog').pop();
+  ok(log.data.changes.some((c) => c.id === node.id && c.change === 'changed' && /marks/.test(c.fields ?? '')), 'linked: the import log names the node changed with it');
+
+  /* c) Ein gelöschter Knoten: die Baza des Abschnitts und eine, die aus dem Skryptorium schöpft, verlieren ihre Verweise. */
+  const faza = kb.lib.kinds.find((k) => k.name === 'Faza');
+  const r3 = await store.save({ kind: 'node', key: 'r9', data: { project: project.id, title: 'Do usunięcia', order: 9 } });
+  await kb.lib.saveBatch([{ sort: 'entity', id: 'faza-1', kinds: [faza.id], data: { nazwa: 'Faza 1', od: r3.id, do: node.id } }]);
+  const drawing = await knowledgeBase('kb-z', 'zrodlowa');
+  await drawing.lib.saveSettings({ ...drawing.lib.settings(), sources: [{ id: 'scr-1', kind: 'writing', name: 'Skryptorium' }] });
+  const fazaZ = drawing.lib.kinds.find((k) => k.name === 'Faza');
+  await drawing.lib.saveBatch([{ sort: 'entity', id: 'faza-z', kinds: [fazaZ.id], data: { nazwa: 'Faza Z', od: r3.id } }]);
+  const unrelated = await knowledgeBase('kb-u', 'obca');
+  await unrelated.lib.saveBatch([{ sort: 'entity', id: 'faza-u', kinds: [unrelated.lib.kinds.find((k) => k.name === 'Faza').id], data: { nazwa: 'Faza U', od: r3.id } }]);
+  const ctx3 = ctxFor([kb.lib, 'Wiedza'], [drawing.lib, 'Źródłowa'], [unrelated.lib, 'Obca']);
+  const dropNode = CI.planCombinedImport({ format: 'recreatio/scriptorium', version: 1, knowledge: { entities: [{ ref: '@ksiega/nowe', kind: 'Termin', data: { termin: 'nowe' } }] },
+    entries: [{ kind: 'node', id: r3.id, remove: true }] }, store, ctx3);
+  ok(dropNode.blocked.length === 0 && dropNode.follows.length === 1 && dropNode.follows[0].lib === drawing.lib, 'linked: a base drawing on this Scriptorium changes with it; an unrelated base does not');
+  ok(dropNode.knowledge.plan.entities.some((e) => e.id === 'faza-1' && e.data.od === undefined && e.data.do === node.id), 'linked: the section\'s own base changes in its own plan (one entry once in the save)');
+  ok(dropNode.warnings.some((w) => w.includes('@ksiega/nowe')), 'linked: a new entry no mark names is warned about');
+  await runScriptoriumImport(store, dropNode, () => undefined);
+  ok(store.get(r3.id) === undefined && kb.lib.entity('faza-1').data.od === undefined && kb.lib.entity('faza-1').data.do === node.id, 'linked: node deleted, the phase lost only that reference');
+  ok(drawing.lib.entity('faza-z').data.od === undefined && unrelated.lib.entity('faza-u').data.od === r3.id, 'linked: the drawing base changed in the same save, the unrelated one not');
+
+  /* d) Alle oder keiner über drei Bibliotheken: verweigert die zweite Baza, bleibt alles. */
+  const r4 = await store.save({ kind: 'node', key: 'r10', data: { project: project.id, title: 'Też do usunięcia', order: 10 } });
+  await drawing.lib.saveBatch([{ sort: 'entity', id: 'faza-z2', kinds: [fazaZ.id], data: { nazwa: 'Faza Z2', od: r4.id } }]);
+  const drop4 = CI.planCombinedImport({ format: 'recreatio/scriptorium', version: 1, entries: [{ kind: 'node', id: r4.id, remove: true }] }, store, ctx3);
+  drawing.store.failWith = 'odmowa';
+  err = '';
+  try { await runScriptoriumImport(store, drop4, () => undefined); } catch (e) { err = e.message; }
+  drawing.store.failWith = null;
+  ok(err.includes('odmowa') && store.get(r4.id) !== undefined && drawing.lib.entity('faza-z2').data.od === r4.id, 'linked: one library refuses → the node stays and the base stays (one transaction)');
+
+  /* e) Von der Baza her (Wiedza): ein Import, der „anamneza" löscht, ändert das Werk mit. */
+  const course = { format: 'recreatio.cogita.course', version: 1, entities: [{ ref: anamneza, remove: true }] };
+  const cplan = planImport(kb.lib, course);
+  const gone = (cplan.removals ?? []).map((r) => r.id);
+  const readOnly = LW.worksFollowing([{ store, name: 'Skryptorium', writes: false }], gone);
+  ok(readOnly.parts.length === 0 && readOnly.blocked.length === 1 && readOnly.blocked[0].includes('Skryptorium'), 'from Knowledge: a work you can only read BLOCKS deleting what it uses');
+  const follow = LW.worksFollowing([{ store, name: 'Skryptorium', writes: true }], gone);
+  ok(follow.parts.length === 1 && follow.blocked.length === 0, 'from Knowledge: a writable work changes with it');
+  const done = await applyImport(kb.lib, cplan, () => undefined, follow.parts);
+  ok(kb.lib.entity(anamneza) === undefined && (store.get(node.id).data.marks ?? []).length === 0 && done.lines.some((l) => l.includes('Skryptorium')), 'from Knowledge: entry deleted and the work\'s mark gone in the same save');
+  eq(store.get(text.id).data.body, 'Wieczerza Paschy i anamneza.', 'from Knowledge: the link became the bare word');
+
+  /* f) Rein: Links. */
+  eq(LI.unlinkMarkup('a [[b|@X]] c [[d|@@inna:@x]] \\[[e|@x]] [[f|@y|intro]]', LI.idSet(['x', 'y'])), 'a b c [[d|@@inna:@x]] \\[[e|@x]] f', 'unlink: only links to deleted entries, never other bases or escaped text');
 }
 
 await rm(workspace, { recursive: true, force: true });

@@ -286,7 +286,9 @@
     "fileUnopenable": "Die Datei „{name}“ lässt sich nicht öffnen — der Eintrag bleibt hier.",
     "otherLibrary": "Dieser Eintrag gehört zu einer anderen Bibliothek.",
     "loadFailed": "Die Bibliothek konnte nicht geladen werden.",
-    "batchFallback": "Alles auf einmal zu speichern ging nicht ({reason}) — die Einträge wurden stattdessen zu mehreren gespeichert."
+    "batchFallback": "Alles auf einmal zu speichern ging nicht ({reason}) — die Einträge wurden stattdessen zu mehreren gespeichert.",
+    "togetherTwice": "Die Bibliothek {id} steht zweimal in einem Speichern.",
+    "togetherMixed": "Ein Speichern über mehrere Bibliotheken kann Speicher mit und ohne Dienst nicht mischen."
   },
   "merge": {
     "otherKind": "Zusammenführen geht nur bei Einträgen derselben Art."

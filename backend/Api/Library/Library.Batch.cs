@@ -72,6 +72,9 @@ public static partial class Library
             .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MaxSaveBatchRequest));
         app.MapPost("/workspace/library/{id:guid}/entries/save/stage", StageAsync)
             .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MaxStageRequest));
+        /* 2026-12-08 — mehrere Bibliotheken in EINER Transaktion (ein Werk und seine Baza wiedzy). */
+        app.MapPost("/workspace/library/save-together", SaveTogetherAsync)
+            .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MaxSaveBatchRequest));
     }
 
     /// <summary>
@@ -237,25 +240,7 @@ public static partial class Library
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
 
-        /* Was es schon gibt — gesperrt bis zum Ende, damit niemand dazwischen schreibt (auch keinen neuen mit derselben Kennung). */
-        var had = new Dictionary<Guid, (Guid Library, int Version)>();
-        var hadGone = new Dictionary<Guid, (Guid Library, int Version, bool Deleted)>();
-        foreach (var chunk in rows.Select(r => r.Id).Concat(gone.Select(g => g.Id)).Chunk(500))
-        {
-            var names = string.Join(", ", chunk.Select((_, i) => $"@i{i}"));
-            await using var read = new SqlCommand(
-                $"SELECT id, library_id, version, CASE WHEN deleted_at IS NULL THEN 0 ELSE 1 END FROM app.library_entry WITH (UPDLOCK, HOLDLOCK) WHERE id IN ({names});", connection, tx);
-            for (var i = 0; i < chunk.Length; i++) read.Parameters.AddWithValue($"@i{i}", chunk[i]);
-            await using var reader = await read.ExecuteReaderAsync(ctx.RequestAborted);
-            while (await reader.ReadAsync(ctx.RequestAborted))
-            {
-                had[reader.GetGuid(0)] = (reader.GetGuid(1), reader.GetInt32(2));
-                hadGone[reader.GetGuid(0)] = (reader.GetGuid(1), reader.GetInt32(2), reader.GetInt32(3) == 1);
-            }
-        }
-
-        var problems = SaveManyProblems(id, rows, had);
-        problems.AddRange(RemoveManyProblems(id, gone, hadGone));
+        var (problems, had) = await LockPartAsync(connection, tx, id, rows, gone, ctx.RequestAborted);
         if (problems.Count > 0)
         {
             await tx.RollbackAsync(ctx.RequestAborted);
@@ -271,21 +256,67 @@ public static partial class Library
             return;
         }
 
-        var added = rows.Count(r => !had.ContainsKey(r.Id));
-        if (added > 0)
+        if (!await RoomAsync(connection, tx, id, rows, had, ctx.RequestAborted))
         {
-            await using var count = new SqlCommand("SELECT COUNT(*) FROM app.library_entry WHERE library_id = @library;", connection, tx);
-            count.Parameters.AddWithValue("@library", id);
-            if ((int)(await count.ExecuteScalarAsync(ctx.RequestAborted))! + added > MaxEntries)
-            {
-                await tx.RollbackAsync(ctx.RequestAborted);
-                if (token is Guid full) await DropStageAsync(connection, null, full, ctx.RequestAborted);
-                await Fail(ctx, StatusCodes.Status400BadRequest, $"Nic nie zapisano: biblioteka miałaby więcej niż {MaxEntries} wpisów.");
-                return;
-            }
+            await tx.RollbackAsync(ctx.RequestAborted);
+            if (token is Guid full) await DropStageAsync(connection, null, full, ctx.RequestAborted);
+            await Fail(ctx, StatusCodes.Status400BadRequest, $"Nic nie zapisano: biblioteka miałaby więcej niż {MaxEntries} wpisów.");
+            return;
         }
 
-        var now = DateTimeOffset.UtcNow;
+        var (saved, removed) = await WritePartAsync(connection, tx, id, rows, gone, had, who.Value.AccountId, DateTimeOffset.UtcNow, ctx.RequestAborted);
+
+        /* 2026-11-22 — die Stücke gehen mit derselben Transaktion: geschrieben ist, was sie trugen. */
+        if (token is Guid done) await DropStageAsync(connection, tx, done, ctx.RequestAborted);
+
+        await tx.CommitAsync(ctx.RequestAborted);
+        await ctx.Response.WriteAsJsonAsync(new { saved = saved.Count, entries = saved, removed });
+    }
+
+    /*
+     * 2026-12-08 — DIE GEMEINSAMEN SCHRITTE EINES ZAPIS (eine Bibliothek), damit derselbe Zapis auch mehrere Bibliotheken in
+     * EINER Transaktion schreiben kann (`/workspace/library/save-together`: das Werk im Skryptorium und seine Baza wiedzy).
+     */
+
+    /// <summary>Sperrt, was es schon gibt (bis zum Ende der Transaktion), und nennt, was nicht geht — leer, wenn alles geht.</summary>
+    private static async Task<(List<SaveManyProblem> Problems, Dictionary<Guid, (Guid Library, int Version)> Had)> LockPartAsync(
+        SqlConnection connection, SqlTransaction tx, Guid library, IReadOnlyList<SaveManyRow> rows, IReadOnlyList<SaveManyGone> gone, CancellationToken ct)
+    {
+        var had = new Dictionary<Guid, (Guid Library, int Version)>();
+        var hadGone = new Dictionary<Guid, (Guid Library, int Version, bool Deleted)>();
+        foreach (var chunk in rows.Select(r => r.Id).Concat(gone.Select(g => g.Id)).Chunk(500))
+        {
+            var names = string.Join(", ", chunk.Select((_, i) => $"@i{i}"));
+            await using var read = new SqlCommand(
+                $"SELECT id, library_id, version, CASE WHEN deleted_at IS NULL THEN 0 ELSE 1 END FROM app.library_entry WITH (UPDLOCK, HOLDLOCK) WHERE id IN ({names});", connection, tx);
+            for (var i = 0; i < chunk.Length; i++) read.Parameters.AddWithValue($"@i{i}", chunk[i]);
+            await using var reader = await read.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                had[reader.GetGuid(0)] = (reader.GetGuid(1), reader.GetInt32(2));
+                hadGone[reader.GetGuid(0)] = (reader.GetGuid(1), reader.GetInt32(2), reader.GetInt32(3) == 1);
+            }
+        }
+        var problems = SaveManyProblems(library, rows, had);
+        problems.AddRange(RemoveManyProblems(library, gone, hadGone));
+        return (problems, had);
+    }
+
+    /// <summary>Passt, was neu ist, noch in die Bibliothek (<see cref="MaxEntries"/>)?</summary>
+    private static async Task<bool> RoomAsync(SqlConnection connection, SqlTransaction tx, Guid library, IReadOnlyList<SaveManyRow> rows, IReadOnlyDictionary<Guid, (Guid Library, int Version)> had, CancellationToken ct)
+    {
+        var added = rows.Count(r => !had.ContainsKey(r.Id));
+        if (added == 0) return true;
+        await using var count = new SqlCommand("SELECT COUNT(*) FROM app.library_entry WHERE library_id = @library;", connection, tx);
+        count.Parameters.AddWithValue("@library", library);
+        return (int)(await count.ExecuteScalarAsync(ct))! + added <= MaxEntries;
+    }
+
+    /// <summary>Schreibt die geprüften Einträge (die alte Hülle bleibt als Fassung) und die Löschungen (ein Grabstein) einer Bibliothek.</summary>
+    private static async Task<(List<object> Saved, List<object> Removed)> WritePartAsync(
+        SqlConnection connection, SqlTransaction tx, Guid library, IReadOnlyList<SaveManyRow> rows, IReadOnlyList<SaveManyGone> gone,
+        IReadOnlyDictionary<Guid, (Guid Library, int Version)> had, Guid account, DateTimeOffset now, CancellationToken ct)
+    {
         var saved = new List<object>(rows.Count);
         foreach (var row in rows)
         {
@@ -308,13 +339,13 @@ public static partial class Library
                   VALUES (@id, @library, @kind, @epoch, @sealed, 1, @now, @now, @account);
                   """, connection, tx);
             save.Parameters.AddWithValue("@id", row.Id);
-            save.Parameters.AddWithValue("@library", id);
+            save.Parameters.AddWithValue("@library", library);
             save.Parameters.AddWithValue("@kind", row.Kind);
             save.Parameters.AddWithValue("@epoch", row.Epoch);
             save.Parameters.AddBlob("@sealed", row.Sealed);
             save.Parameters.AddWithValue("@now", now);
-            save.Parameters.AddWithValue("@account", who.Value.AccountId);
-            await save.ExecuteNonQueryAsync(ctx.RequestAborted);
+            save.Parameters.AddWithValue("@account", account);
+            await save.ExecuteNonQueryAsync(ct);
             saved.Add(new { entryId = Ids.ToText(row.Id), version = (exists ? before.Version : 0) + 1, updatedAt = now });
         }
 
@@ -324,17 +355,182 @@ public static partial class Library
         {
             await using var drop = new SqlCommand(TombstoneSql, connection, tx);
             drop.Parameters.AddWithValue("@entry", one.Id);
-            drop.Parameters.AddWithValue("@library", id);
+            drop.Parameters.AddWithValue("@library", library);
             drop.Parameters.AddWithValue("@now", now);
-            await drop.ExecuteNonQueryAsync(ctx.RequestAborted);
+            await drop.ExecuteNonQueryAsync(ct);
             removed.Add(new { entryId = Ids.ToText(one.Id), version = one.Version + 1, updatedAt = now });
         }
+        return (saved, removed);
+    }
 
-        /* 2026-11-22 — die Stücke gehen mit derselben Transaktion: geschrieben ist, was sie trugen. */
-        if (token is Guid done) await DropStageAsync(connection, tx, done, ctx.RequestAborted);
+    /* -- 2026-12-08: EIN ZAPIS ÜBER MEHRERE BIBLIOTHEKEN ------------------------------------------------------------- */
 
+    /// <summary>Höchstens so viele Bibliotheken in einem gemeinsamen Zapis.</summary>
+    public const int MaxTogetherParts = 8;
+
+    /// <summary>2026-12-08 — der Teil einer Bibliothek: wie ein Zapis (`Entries`, `Remove`) oder ihre abgelegten Stücke (`Stage`).</summary>
+    public sealed record SaveTogetherPart(string? Library, List<SaveManyEntry>? Entries, List<SaveManyRemove>? Remove = null, string? Stage = null);
+    public sealed record SaveTogetherRequest(List<SaveTogetherPart>? Parts);
+
+    /// <summary>Ein gelesener Teil: seine Bibliothek, das Zeichen seiner Stücke (oder keines) und, ohne Stücke, seine geprüften Zeilen.</summary>
+    public sealed record TogetherPart(Guid Library, Guid? Stage, SaveManyRequest Body, List<SaveManyRow>? Rows, List<SaveManyGone>? Gone);
+
+    /// <summary>
+    /// 2026-12-08 — was ein gemeinsamer Zapis trägt, ohne Datenbank geprüft (<c>Api.Tests/LibraryChecks.cs</c>): 1 bis
+    /// <see cref="MaxTogetherParts"/> Teile, jede Bibliothek einmal; ein Teil ohne Stücke wie ein Zapis, zusammen höchstens
+    /// <see cref="MaxSaveBatch"/> Einträge und <see cref="MaxSaveBatchBytes"/>; kein Eintrag in zwei Teilen.
+    /// </summary>
+    public static (List<TogetherPart>? Parts, string? Error) ReadSaveTogether(SaveTogetherRequest? body)
+    {
+        var list = body?.Parts;
+        if (list is null || list.Count == 0 || list.Count > MaxTogetherParts) return (null, $"Od 1 do {MaxTogetherParts} bibliotek w jednym zapisie.");
+        var parts = new List<TogetherPart>(list.Count);
+        var libraries = new HashSet<Guid>();
+        int items = 0;
+        long bytes = 0;
+        foreach (var one in list)
+        {
+            if (one is null || !Guid.TryParse(one.Library, out var library)) return (null, "Nieczytelny identyfikator biblioteki.");
+            if (!libraries.Add(library)) return (null, $"Biblioteka {Ids.ToText(library)} stoi w zapisie dwa razy.");
+            var request = new SaveManyRequest(one.Entries, one.Remove);
+            if (!string.IsNullOrEmpty(one.Stage))
+            {
+                if (!Guid.TryParse(one.Stage, out var stage)) return (null, "Nieczytelny znacznik części zapisu.");
+                if ((one.Entries?.Count ?? 0) + (one.Remove?.Count ?? 0) > 0) return (null, $"Biblioteka {Ids.ToText(library)}: albo części zapisu, albo wpisy.");
+                parts.Add(new TogetherPart(library, stage, request, null, null));
+                continue;
+            }
+            var (rows, error) = ReadSaveMany(request);
+            if (rows is null) return (null, $"Biblioteka {Ids.ToText(library)}: {error}");
+            var (gone, goneError) = ReadSaveRemove(request, rows);
+            if (gone is null) return (null, $"Biblioteka {Ids.ToText(library)}: {goneError}");
+            items += rows.Count + gone.Count;
+            bytes += rows.Sum(r => (long)r.Sealed.Length);
+            if (items > MaxSaveBatch) return (null, $"Od 1 do {MaxSaveBatch} wpisów w jednym zapisie (bez części).");
+            if (bytes > MaxSaveBatchBytes) return (null, $"Zapis jest za duży (więcej niż {MaxSaveBatchBytes / (1024 * 1024)} MB) — podziel go na mniejsze części.");
+            parts.Add(new TogetherPart(library, null, request, rows, gone));
+        }
+        return (parts, CrossPartProblem(parts.Where(p => p.Rows is not null).Select(p => (p.Rows!, p.Gone!))));
+    }
+
+    /// <summary>2026-12-08 — ein Eintrag gehört zu einer Bibliothek: steht er in zwei Teilen, geht nichts. <c>null</c>, wenn keiner.</summary>
+    public static string? CrossPartProblem(IEnumerable<(List<SaveManyRow> Rows, List<SaveManyGone> Gone)> parts)
+    {
+        var seen = new HashSet<Guid>();
+        foreach (var (rows, gone) in parts)
+        {
+            foreach (var id in rows.Select(r => r.Id).Concat(gone.Select(g => g.Id)).Distinct())
+                if (!seen.Add(id)) return $"Wpis {Ids.ToText(id)} stoi w zapisie w dwóch bibliotekach.";
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// 2026-12-08 — EIN ZAPIS, MEHRERE BIBLIOTHEKEN, EINE TRANSAKTION. Ein Werk im Skryptorium und seine Baza wiedzy ändern sich
+    /// zusammen (ein Import trägt beide Teile, und was der eine Teil löscht, ändert der andere mit): jede Bibliothek wird
+    /// geprüft wie bei <see cref="SaveManyAsync"/> (schreiben dürfen, Epoche, Stand jedes Eintrags, Platz), und nur, wenn ALLE
+    /// stimmen, wird geschrieben — sonst bleibt alles, wie es war, und die Antwort nennt jeden Eintrag jeder Bibliothek.
+    /// </summary>
+    private static async Task SaveTogetherAsync(HttpContext ctx, Db db, SaveTogetherRequest body)
+    {
+        var who = await Auth.WhoAsync(ctx, db);
+        if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+        var (read, error) = ReadSaveTogether(body);
+        if (read is null || error is not null)
+        {
+            await Fail(ctx, StatusCodes.Status400BadRequest, $"Nic nie zapisano: {error}");
+            return;
+        }
+
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        var dropStages = async () => { foreach (var p in read) if (p.Stage is Guid s) await DropStageAsync(connection, null, s, ctx.RequestAborted); };
+        /* Dieselbe Reihenfolge der Sperren für jeden gemeinsamen Zapis: nach der Kennung der Bibliothek. */
+        var parts = new List<(TogetherPart Part, int Epoch, List<SaveManyRow> Rows, List<SaveManyGone> Gone)>();
+        foreach (var part in read.OrderBy(p => p.Library))
+        {
+            var library = await AllowedAsync(ctx, connection, who.Value.AccountId, part.Library, Capability.Write);
+            if (library is null) { await dropStages(); return; }
+            var rows = part.Rows;
+            var gone = part.Gone;
+            if (part.Stage is Guid stage)
+            {
+                var staged = await StagedPartsAsync(connection, stage, part.Library, who.Value.AccountId, ctx.RequestAborted);
+                if (staged.Count == 0)
+                {
+                    await dropStages();
+                    await Fail(ctx, StatusCodes.Status409Conflict, "Nic nie zapisano: części tego zapisu już nie ma (minęła godzina albo zapis się zakończył) — zapisz jeszcze raz.");
+                    return;
+                }
+                var merged = MergeStage(staged, null);
+                string? stagedError;
+                (rows, stagedError) = ReadSaveMany(merged, MaxStagedItems, MaxStagedBytes);
+                if (rows is not null) (gone, stagedError) = ReadSaveRemove(merged, rows);
+                if (rows is null || gone is null)
+                {
+                    await dropStages();
+                    await Fail(ctx, StatusCodes.Status400BadRequest, $"Nic nie zapisano: biblioteka {Ids.ToText(part.Library)}: {stagedError}");
+                    return;
+                }
+            }
+            if (rows!.Any(r => r.Epoch > library.Value.CurrentEpoch))
+            {
+                await dropStages();
+                await Fail(ctx, StatusCodes.Status400BadRequest, $"Nic nie zapisano: biblioteka {Ids.ToText(part.Library)}: nie ma takiej epoki obszaru.");
+                return;
+            }
+            parts.Add((part, library.Value.CurrentEpoch, rows!, gone!));
+        }
+        var cross = CrossPartProblem(parts.Select(p => (p.Rows, p.Gone)));
+        if (cross is null && parts.Sum(p => p.Rows.Count + p.Gone.Count) > MaxStagedItems) cross = $"najwyżej {MaxStagedItems} wpisów w jednym zapisie.";
+        if (cross is not null)
+        {
+            await dropStages();
+            await Fail(ctx, StatusCodes.Status400BadRequest, $"Nic nie zapisano: {cross}");
+            return;
+        }
+
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        var problems = new List<(Guid Library, SaveManyProblem Problem)>();
+        var hads = new List<Dictionary<Guid, (Guid Library, int Version)>>();
+        foreach (var (part, _, rows, gone) in parts)
+        {
+            var (found, had) = await LockPartAsync(connection, tx, part.Library, rows, gone, ctx.RequestAborted);
+            problems.AddRange(found.Select(f => (part.Library, f)));
+            hads.Add(had);
+        }
+        if (problems.Count > 0)
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await dropStages();
+            ctx.Response.StatusCode = StatusCodes.Status409Conflict;
+            await ctx.Response.WriteAsJsonAsync(new
+            {
+                error = $"Nic nie zapisano: {problems.Count} {(problems.Count == 1 ? "wpis nie może" : "wpisów nie może")} być zapisanych ({string.Join("; ", problems.Take(5).Select(p => $"{p.Problem.EntryId}: {p.Problem.Error}"))}{(problems.Count > 5 ? "; …" : "")}).",
+                verdict = problems.Any(p => p.Problem.Version is not null) ? "stale" : "conflict",
+                problems = problems.Select(p => new { library = Ids.ToText(p.Library), entryId = p.Problem.EntryId, error = p.Problem.Error, version = p.Problem.Version })
+            });
+            return;
+        }
+        for (var i = 0; i < parts.Count; i++)
+        {
+            if (await RoomAsync(connection, tx, parts[i].Part.Library, parts[i].Rows, hads[i], ctx.RequestAborted)) continue;
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await dropStages();
+            await Fail(ctx, StatusCodes.Status400BadRequest, $"Nic nie zapisano: biblioteka {Ids.ToText(parts[i].Part.Library)} miałaby więcej niż {MaxEntries} wpisów.");
+            return;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var answer = new List<object>(parts.Count);
+        for (var i = 0; i < parts.Count; i++)
+        {
+            var (part, _, rows, gone) = parts[i];
+            var (saved, removed) = await WritePartAsync(connection, tx, part.Library, rows, gone, hads[i], who.Value.AccountId, now, ctx.RequestAborted);
+            if (part.Stage is Guid done) await DropStageAsync(connection, tx, done, ctx.RequestAborted);
+            answer.Add(new { library = Ids.ToText(part.Library), saved = saved.Count, entries = saved, removed });
+        }
         await tx.CommitAsync(ctx.RequestAborted);
-        await ctx.Response.WriteAsJsonAsync(new { saved = saved.Count, entries = saved, removed });
+        await ctx.Response.WriteAsJsonAsync(new { parts = answer });
     }
 
     /* -- 2026-11-22 (A4): die Stücke eines grossen Zapis (0143) ------------------------------------------------------- */

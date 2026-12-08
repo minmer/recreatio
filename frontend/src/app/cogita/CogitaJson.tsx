@@ -5,12 +5,13 @@
  * erst nach dem Blick darauf gespeichert.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { JsonPanel } from '../ui/JsonPanel';
 import { WorkspaceError } from '../core/session';
 import { useT } from '../core/i18n';
-import { aiPrompt, applyImport, courseDescription, exportCourse, exportFlow, nameIn } from './json';
+import { aiPrompt, applyImport, courseDescription, exportCourse, exportFlow, nameIn, withRemovals, type ImportPlan } from './json';
+import { scriptoriaOf, worksFollowing, type LinkedScriptorium } from '../scriptorium/work/linkedWorks';
 import { feedbackExport, feedbackOf } from './feedback';
 import { useImportReview } from './ImportReviewPanel';
 import { useCtx } from './ui';
@@ -57,7 +58,7 @@ function FeedbackExport({ file }: { readonly file: string }) {
 
 export function CogitaJson() {
   const t = useT();
-  const { lib, name, writes } = useCtx();
+  const { lib, name, writes, me } = useCtx();
   const [what, setWhat] = useState<'entities' | 'statements' | 'questions' | 'flow' | 'schema'>('statements');
   const [source, setSource] = useState('');
   const [copied, setCopied] = useState(false);
@@ -65,6 +66,18 @@ export function CogitaJson() {
   const file = name.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
   /* 2026-10-25 — jede Änderung an Bestehendem einzeln annehmen (und vorher korrigieren), Neues abwählen. */
   const review = useImportReview(lib);
+  /*
+   * 2026-12-08 — DIE WERKE DIESER BAZA (scriptorium/work/linkedWorks.ts): löscht ein Import Einträge, auf die ein Werk zeigt,
+   * ändert derselbe Zapis das Werk mit (eine Transaktion) — die Vorschau sagt es, sobald die Skryptoria geladen sind.
+   */
+  const [works, setWorks] = useState<readonly LinkedScriptorium[] | null>(null);
+  useEffect(() => {
+    if (!writes) return undefined;
+    let alive = true;
+    void scriptoriaOf(lib, me?.ring ?? null).then((found) => { if (alive) setWorks(found); });
+    return () => { alive = false; };
+  }, [lib, me, writes]);
+  const goneOf = (plan: ImportPlan): string[] => (withRemovals(lib, plan).plan.removals ?? []).filter((r) => r.target === 'entity').map((r) => r.id);
 
   return (
     <div className="cg">
@@ -75,12 +88,26 @@ export function CogitaJson() {
         exportDoc={() => exportCourse(lib, name)}
         description={() => courseDescription(lib)}
         /* 2026-11-03 — derselbe Plan wie in der Durchsicht und beim Speichern (dieselben Kennungen für das Neue). */
-        preview={(doc) => review.preview(doc)}
+        preview={(doc) => {
+          const shown = review.preview(doc);
+          if ('error' in shown || works === null) return shown;
+          let plan: ImportPlan;
+          try { plan = review.decide(doc); } catch { return shown; }
+          const follow = worksFollowing(works, goneOf(plan));
+          if (follow.lines.length === 0 && follow.blocked.length === 0) return shown;
+          return { lines: [...shown.lines, ...follow.lines], warnings: [...follow.blocked.map((b) => t('workLinked.blocked', { text: b })), ...shown.warnings] };
+        }}
         options={review.options}
         importLabel={t('cogitaData.json.saveAccepted')}
         onImport={async (doc, stage) => {
           if (!writes) throw new WorkspaceError(t('cogitaData.json.readOnly'));
-          return applyImport(lib, review.decide(doc), stage);
+          const plan = review.decide(doc);
+          const gone = goneOf(plan);
+          if (gone.length === 0) return applyImport(lib, plan, stage);
+          stage(t('workLinked.lookingForWorks'));
+          const follow = worksFollowing(works ?? await scriptoriaOf(lib, me?.ring ?? null), gone);
+          if (follow.blocked.length > 0) throw new WorkspaceError(t('workLinked.nothingSaved', { reasons: follow.blocked.slice(0, 8).join(' · '), count: follow.blocked.length }));
+          return applyImport(lib, plan, stage, follow.parts);
         }}
       />
 

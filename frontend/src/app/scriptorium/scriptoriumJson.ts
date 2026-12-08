@@ -42,6 +42,8 @@ interface ScriptoriumContext {
   readonly entryByName?: (name: string, kinds: readonly string[]) => string | null;
   /** 2026-11-15 — ein Eintrag von Nauka beim bleibenden Namen („@anna") oder Namen: Marken an Knoten, Regeln zu einem Eintrag. */
   readonly entryRef?: (token: string) => LibEntry | undefined;
+  /** 2026-12-08 — ein gemeinsamer Import darf nur die Baza ändern (Abschnitt `knowledge`, keine `entries`). */
+  readonly allowEmpty?: boolean;
 }
 
 const FIELD_KEY = /^[A-Za-z][A-Za-z0-9_]{0,40}$/;
@@ -395,7 +397,7 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
   const cleaned = kept.map((raw) => stripPassageRemovals(raw, removedPassages));
   const lifted = liftTexts(Array.isArray(doc) ? cleaned : { ...rootDoc, entries: cleaned }, base);
   /* Ein Dokument, das nur löscht, ist ein Import ohne Einträge. */
-  const onlyRemoves = kept.length === 0 && rawList.length > 0;
+  const onlyRemoves = kept.length === 0 && (rawList.length > 0 || (ctx.allowEmpty === true && (Array.isArray(doc) || Array.isArray(rootDoc.entries))));
   const first: LibraryImportPlan | { error: string } = onlyRemoves
     ? { drafts: [], created: 0, updated: 0, unchanged: 0, lines: [], warnings: [] }
     : planLibraryImport(lifted, wide, scriptoriumSpec(lifted, wide, ctx));

@@ -176,7 +176,8 @@ znalezione źródło. Źródło spoza dostępu (`unresolved`) — powiedz autoro
 
 Na każdym poziomie piszesz **jeden** dokument `scriptorium`: węzły (z oznaczeniami i fragmentami) i — w sekcji
 `"knowledge"` — nowe wpisy bazy wiedzy dzieła, których ten poziom potrzebuje. Oznaczenia (`marks`) i odwołania fragmentów
-wskazują nowe wpisy przez ich `ref`. Autor widzi jeden podgląd; zapis: najpierw baza wiedzy, potem Skryptorium.
+wskazują nowe wpisy przez ich `ref`. Autor widzi jeden podgląd; obie części zapisują się w **jednej transakcji** — po
+imporcie są w tym samym stanie albo nic się nie zmieniło.
 
 ```json
 { "format": "recreatio/scriptorium", "version": 1,
@@ -190,6 +191,15 @@ wskazują nowe wpisy przez ich `ref`. Autor widzi jeden podgląd; zapis: najpier
 - Nowym wpisom dawaj **trwałe nazwy z „/”** (`@ksiega/anamneza`): ponowny import je odnajdzie; nazwa bez „/” przy
   ponownym imporcie utworzyłaby wpis drugi raz (podgląd ostrzega).
 - Bez `wholeWorld` (byłoby pominięte); usunięcie wpisu: `{"ref": "@…", "remove": true}`.
+- **Obie części są zawsze połączone** (2026-12-08):
+  - każde oznaczenie i odwołanie fragmentu musi wskazywać istniejący wpis — w bazie albo w sekcji `"knowledge"`; inaczej
+    import jest **zablokowany** (nic się nie zapisuje), a podgląd wymienia każde takie miejsce;
+  - usunięcie wpisu wiedzy w tym samym zapisie usuwa jego oznaczenia i odwołania z dzieła, a linki `[[słowo|@wpis]]`
+    zamienia na samo słowo; reguła ograniczona do tego wpisu blokuje import — usuń lub zmień ją w tym samym dokumencie;
+  - usunięcie węzła w tym samym zapisie usuwa odwołania do niego z baz wiedzy połączonych z tym Skryptorium (np. fazę
+    „od rozdziału 5”);
+  - nowy wpis, którego nie nazywa żadne oznaczenie dokumentu, daje ostrzeżenie — dzieło go jeszcze nie wprowadza;
+  - dokument może nieść samą sekcję `"knowledge"` (bez `entries`) — wtedy podaj `"base"`.
 - Sprawdź dokument przed oddaniem: `check_import` z formatem `scriptorium` (i `collection` = baza wiedzy dzieła, by sekcja
   wiedzy była sprawdzona wobec niej).
 

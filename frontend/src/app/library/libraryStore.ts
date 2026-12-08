@@ -19,7 +19,7 @@ import { newId } from '../core/ids';
 import { t } from '../core/i18n';
 import type { Ring } from '../core/keys';
 import {
-  forgetLibraryNames, loadEntries, loadLibraries, moveEntry, knownLibrariesFrom, onLibraryGone, openedLibraryKind, openEntry, openLibraries, putEntries, putEntry, removeEntries, removeEntry, sealEntry, withdrawEntries,
+  forgetLibraryNames, loadEntries, loadLibraries, moveEntry, knownLibrariesFrom, onLibraryGone, openedLibraryKind, openEntry, openLibraries, putEntries, putEntry, putTogether, removeEntries, removeEntry, sealEntry, withdrawEntries,
   type EntryDoc, type EntrySource, type LibraryRow, type PublishedAs, type PutEntryRow, type SealedEntry
 } from './library';
 import { originOf } from './libraryCite';
@@ -64,6 +64,57 @@ interface Prepared {
   readonly key?: string;
   readonly data: EntryData;
   readonly before: Pick<Entry, 'createdAt' | 'publishedAt' | 'publishedAs'> | undefined;
+}
+
+/**
+ * 2026-12-08 — EIN ZAPIS EINER BIBLIOTHEK, VORBEREITET (`prepareSave`): versiegelte Zeilen und Löschungen, noch nicht
+ * gesendet. `finish` trägt ein, was der Dienst bestätigt hat. `local`: ein Speicher ohne Dienst (Prüfungen, `MemoryStore`)
+ * schreibt selbst — `refuses` sagt vorher, ob er es ablehnen würde (alle oder keiner auch dort).
+ */
+export interface PreparedSave {
+  readonly store: LibraryStore;
+  readonly rows: readonly PutEntryRow[];
+  readonly gone: readonly { readonly entryId: string; readonly version: number }[];
+  readonly finish: (done: { readonly entries: readonly { entryId: string; version: number; updatedAt: string }[] }) => Promise<Entry[]>;
+  readonly local?: { readonly refuses: () => string | null; readonly run: () => Promise<Entry[]> };
+}
+
+/**
+ * 2026-12-08 — MEHRERE BIBLIOTHEKEN, EIN ZAPIS, EINE TRANSAKTION (ein Werk im Skryptorium und seine Baza wiedzy): alle Teile
+ * werden zusammen gesendet (`putTogether`), der Dienst schreibt alle oder keinen. Ein einziger Teil geht den gewohnten Weg
+ * (`putEntries`). Leere Teile fallen weg. Scheitert der Zapis, ändert sich hier nichts; ein neuerer Stand irgendwo gleicht
+ * jede beteiligte Bibliothek ab.
+ */
+export async function saveTogether(parts: readonly PreparedSave[], sent?: (done: number, total: number) => void): Promise<Entry[][]> {
+  const live = parts.filter((p) => p.rows.length + p.gone.length > 0 || p.local !== undefined);
+  const ids = new Set<string>();
+  for (const p of live) {
+    if (live.filter((q) => q.store.libraryId === p.store.libraryId).length > 1) throw new WorkspaceError(t('libraryData.store.togetherTwice', { id: p.store.libraryId }));
+    for (const id of [...p.rows.map((r) => r.entryId), ...p.gone.map((g) => g.entryId)]) {
+      if (ids.has(id.toLowerCase())) throw new WorkspaceError(t('libraryData.store.twice', { id }));
+      ids.add(id.toLowerCase());
+    }
+  }
+  if (live.length > 0 && live.every((p) => p.local !== undefined)) {
+    const refused = live.map((p) => p.local!.refuses()).find((r) => r !== null);
+    if (refused !== undefined && refused !== null) throw new WorkspaceError(refused, 'conflict');
+    const out: Entry[][] = [];
+    for (const p of live) out.push(await p.local!.run());
+    return parts.map((p) => out[live.indexOf(p)] ?? []);
+  }
+  if (live.some((p) => p.local !== undefined)) throw new WorkspaceError(t('libraryData.store.togetherMixed'));
+  let done: Awaited<ReturnType<typeof putTogether>>;
+  try {
+    done = live.length === 1
+      ? [await putEntries(live[0]!.store.libraryId, live[0]!.rows, live[0]!.gone, sent)]
+      : await putTogether(live.map((p) => ({ libraryId: p.store.libraryId, entries: p.rows, remove: p.gone })), sent);
+  } catch (e) {
+    if (e instanceof WorkspaceError && e.verdict === 'stale') await Promise.all(live.map((p) => p.store.sync().catch(() => undefined)));
+    throw e;
+  }
+  const out: Entry[][] = [];
+  for (const [i, p] of live.entries()) out.push(await p.finish(done[i]!));
+  return parts.map((p) => out[live.indexOf(p)] ?? []);
 }
 
 /**
@@ -749,6 +800,23 @@ export class LibraryStore implements Lookup {
    */
   async saveAll(inputs: readonly SaveInput[], progress?: (done: number, total: number) => void, remove: readonly string[] = [], sent?: (done: number, total: number) => void): Promise<Entry[]> {
     if (inputs.length === 0 && remove.length === 0) return [];
+    const ready = await this.prepareSave(inputs, remove, progress);
+    let done: Awaited<ReturnType<typeof putEntries>>;
+    try {
+      done = await putEntries(this.libraryId, ready.rows, ready.gone, sent);
+    } catch (e) {
+      if (e instanceof WorkspaceError && e.verdict === 'stale') await this.sync().catch(() => undefined);
+      throw e;
+    }
+    return ready.finish(done);
+  }
+
+  /**
+   * 2026-12-08 — EIN ZAPIS, VORBEREITET, NOCH NICHT GESENDET: versiegelt und geprüft wie in `saveAll`, damit mehrere
+   * Bibliotheken ihn zusammen senden können (`saveTogether` — ein Werk und seine Baza wiedzy in einer Transaktion).
+   * `finish` trägt danach ein, was der Dienst bestätigt hat.
+   */
+  async prepareSave(inputs: readonly SaveInput[], remove: readonly string[] = [], progress?: (done: number, total: number) => void): Promise<PreparedSave> {
     if (inputs.length + remove.length > SAVE_ALL_MAX) throw new WorkspaceError(t('libraryData.store.tooMany', { n: inputs.length + remove.length, max: SAVE_ALL_MAX }));
     /* 2026-11-03 — was derselbe Zapis löscht: nur eigene Einträge, mit dem Stand, den dieser Browser kennt. */
     const gone: { entryId: string; version: number }[] = [];
@@ -773,24 +841,24 @@ export class LibraryStore implements Lookup {
       ready.push(one);
       progress?.(ready.length, inputs.length);
     }
-    let done: Awaited<ReturnType<typeof putEntries>>;
-    try {
-      done = await putEntries(this.libraryId, ready.map((r) => r.row), gone, sent);
-    } catch (e) {
-      if (e instanceof WorkspaceError && e.verdict === 'stale') await this.sync().catch(() => undefined);
-      throw e;
-    }
-    const at = new Map(done.entries.map((d) => [d.entryId.toLowerCase(), d]));
-    const saved = ready.map((r) => {
-      const d = at.get(r.row.entryId.toLowerCase());
-      if (d === undefined) throw new WorkspaceError(t('libraryData.store.notConfirmed', { id: r.row.entryId }));
-      return this.land(r, d);
-    });
-    for (const id of remove) this.drop(id);
-    this.changed();
-    this.written();
-    await this.dropFiles(goneFiles);
-    return saved;
+    return {
+      store: this,
+      rows: ready.map((r) => r.row),
+      gone,
+      finish: async (done) => {
+        const at = new Map(done.entries.map((d) => [d.entryId.toLowerCase(), d]));
+        const saved = ready.map((r) => {
+          const d = at.get(r.row.entryId.toLowerCase());
+          if (d === undefined) throw new WorkspaceError(t('libraryData.store.notConfirmed', { id: r.row.entryId }));
+          return this.land(r, d);
+        });
+        for (const id of remove) this.drop(id);
+        this.changed();
+        this.written();
+        await this.dropFiles(goneFiles);
+        return saved;
+      }
+    };
   }
 
   /**

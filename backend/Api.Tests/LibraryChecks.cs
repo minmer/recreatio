@@ -81,6 +81,32 @@ internal static class LibraryChecks
         check(goneFound.Count == 4 && goneFound[0].EntryId == b && goneFound[0].Version == 5 && goneFound[1].EntryId == c && goneFound[1].Version is null && goneFound[2].EntryId == d && goneFound[3].Version == 0,
             "batch: deleting a newer state, another library's entry, a deleted one or one that never was is refused — the first one is fine");
 
+        /* 2026-12-08 — ein Zapis über mehrere Bibliotheken (ein Werk und seine Baza wiedzy): eine Transaktion, alle oder keiner. */
+        Library.SaveTogetherPart Lib(Guid library, List<Library.SaveManyEntry>? entries, List<Library.SaveManyRemove>? remove = null, string? stage = null) => new(library.ToString(), entries, remove, stage);
+        var (together, togetherError) = Library.ReadSaveTogether(new([Lib(lib, [Row(a)]), Lib(other, [Row(b, 3)], [Gone(c)])]));
+        check(together is { Count: 2 } && togetherError is null && together[0].Library == lib && together[1].Rows![0].Version == 3 && together[1].Gone is { Count: 1 },
+            "together: two libraries, each read like one save, in their order");
+        check(Library.ReadSaveTogether(new([Lib(lib, [Row(a)]), Lib(lib, [Row(b)])])).Error?.Contains("dwa razy") == true, "together: each library once");
+        check(Library.ReadSaveTogether(new([Lib(lib, [Row(a)]), Lib(other, [Row(a.ToUpperInvariant())])])).Error?.Contains("dwóch bibliotekach") == true
+            && Library.ReadSaveTogether(new([Lib(lib, [Row(a)]), Lib(other, null, [Gone(a)])])).Error?.Contains("dwóch bibliotekach") == true,
+            "together: an entry belongs to one library — never in two parts");
+        check(Library.ReadSaveTogether(null).Parts is null && Library.ReadSaveTogether(new([])).Parts is null
+            && Library.ReadSaveTogether(new(Enumerable.Range(0, Library.MaxTogetherParts + 1).Select(_ => Lib(Guid.NewGuid(), [Row(Guid.NewGuid().ToString())])).ToList())).Parts is null,
+            "together: 1 to MaxTogetherParts libraries");
+        check(Library.ReadSaveTogether(new([Lib(lib, [Row(a)]), new Library.SaveTogetherPart("kein-guid", [Row(b)])])).Parts is null
+            && Library.ReadSaveTogether(new([Lib(lib, [Row(a)]), Lib(other, [])])).Parts is null
+            && Library.ReadSaveTogether(new([Lib(lib, [Row(a)]), Lib(other, [Row(b, epoch: 0)])])).Parts is null,
+            "together: every part a readable library and a valid save — or nothing goes");
+        var stagedToken = Guid.NewGuid().ToString();
+        var (withStage, _) = Library.ReadSaveTogether(new([Lib(lib, null, null, stagedToken), Lib(other, [Row(b)])]));
+        check(withStage is { Count: 2 } && withStage[0].Stage == Guid.Parse(stagedToken) && withStage[0].Rows is null && withStage[1].Rows is { Count: 1 },
+            "together: a big part comes as its staged pieces, read after the database");
+        check(Library.ReadSaveTogether(new([Lib(lib, [Row(a)], null, stagedToken)])).Error?.Contains("albo części") == true
+            && Library.ReadSaveTogether(new([Lib(lib, null, null, "kein-guid")])).Parts is null,
+            "together: a part is either staged pieces or entries, and its token is readable");
+        check(Library.ReadSaveTogether(new([Lib(lib, Enumerable.Range(0, Library.MaxSaveBatch - 1).Select(_ => Row(Guid.NewGuid().ToString())).ToList()), Lib(other, [Row(b), Row(c)])])).Error?.Contains("bez części") == true,
+            "together: without pieces at most MaxSaveBatch entries in all parts");
+
         /* 2026-11-22 (A4) — ein grosser Zapis in Stücken (0143): jedes Stück wie ein kleiner Zapis, zusammen bis 20 000. */
         static Library.SaveStageRequest Part(string? token, int part, List<Library.SaveManyEntry>? entries, List<Library.SaveManyRemove>? remove = null) => new(token, part, entries, remove);
         var many = (int n) => Enumerable.Range(0, n).Select(_ => Row(Guid.NewGuid().ToString())).ToList();

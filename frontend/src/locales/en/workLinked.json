@@ -1,0 +1,16 @@
+{
+  "ruleScoped": "the rule „{rule}” applies only to {entry}, which this import deletes — change or delete the rule in the same import",
+  "markDangling": "a mark of „{node}” points at {entry}, which exists neither in the knowledge base nor in the \"knowledge\" section",
+  "passageDangling": "a passage of „{node}” points at {entry}, which exists neither in the knowledge base nor in the \"knowledge\" section",
+  "worksFollow": "In the same save the work changes with it: {count} items lose their marks, passage references or links to the {removed} deleted knowledge entries.",
+  "basesFollow": "In the same save the knowledge base changes with it: {count} entries lose their references to the {removed} deleted parts of the work.",
+  "blocked": "BLOCKED — nothing will be saved: {text}",
+  "unmarked": "{count} new knowledge entries are marked nowhere in this document ({names}) — the work does not introduce or use them yet.",
+  "nothingSaved": "Nothing was saved — the work and its knowledge base would no longer fit together ({count}): {reasons}",
+  "baseSaved": "Knowledge base „{base}”: {count} entries changed with it (references to deleted parts of the work removed).",
+  "inScriptorium": "Scriptorium „{name}”: {text}",
+  "readOnly": "Scriptorium „{name}” points at the deleted entries in {count} places, but you can only read it there — ask someone who writes there, or keep the entries",
+  "scriptoriumSaved": "Scriptorium „{name}”: {count} items changed with it ({titles}) — marks, passage references and links to the deleted entries removed.",
+  "lookingForWorks": "Looking for works that use the deleted entries…",
+  "description": "ONE IMPORT, BOTH PARTS ALWAYS IN STEP (2026-12-08)\n\n- The work (Scriptorium) and its knowledge base (Cogita) are saved in ONE transaction: after the import both are in the same state, or nothing changed. Put everything a level needs into ONE document — the nodes with their marks and passages in \"entries\", the entries they need in \"knowledge\".\n- A mark or passage reference must point at an entry that exists — in the knowledge base or in this document's \"knowledge\" section. Otherwise the import is BLOCKED (nothing is saved); the preview names each one.\n- Deleting a knowledge entry ({\"ref\": \"@…\", \"remove\": true} in \"knowledge\") changes the work in the same save: its marks and passage references disappear, links [[word|@entry]] become the bare word. A rule limited to that entry blocks the import — change or delete the rule in the same document.\n- Deleting a node ({\"kind\": \"node\", \"key\": …, \"remove\": true}) changes the knowledge bases that draw on this Scriptorium in the same save: every value of their entries that names the node disappears.\n- The same holds the other way round: an import in Knowledge that deletes entries changes every work that uses them in the same save (or is blocked where the work can only be read)."
+}

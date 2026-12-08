@@ -1,0 +1,16 @@
+{
+  "ruleScoped": "reguła „{rule}” dotyczy tylko {entry}, który ten import usuwa — zmień lub usuń regułę w tym samym imporcie",
+  "markDangling": "znacznik „{node}” wskazuje na {entry}, którego nie ma ani w bazie wiedzy, ani w sekcji \"knowledge\"",
+  "passageDangling": "fragment „{node}” wskazuje na {entry}, którego nie ma ani w bazie wiedzy, ani w sekcji \"knowledge\"",
+  "worksFollow": "W tym samym zapisie zmienia się dzieło: {count} elementów traci znaczniki, odwołania fragmentów lub linki do {removed} usuniętych wpisów wiedzy.",
+  "basesFollow": "W tym samym zapisie zmienia się baza wiedzy: {count} wpisów traci odwołania do {removed} usuniętych części dzieła.",
+  "blocked": "ZABLOKOWANE — nic nie zostanie zapisane: {text}",
+  "unmarked": "{count} nowych wpisów wiedzy nie ma w tym dokumencie żadnego znacznika ({names}) — dzieło ich jeszcze nie wprowadza ani nie używa.",
+  "nothingSaved": "Nic nie zapisano — dzieło i jego baza wiedzy przestałyby do siebie pasować ({count}): {reasons}",
+  "baseSaved": "Baza wiedzy „{base}”: {count} wpisów zmienionych razem z dziełem (usunięto odwołania do usuniętych części dzieła).",
+  "inScriptorium": "Skryptorium „{name}”: {text}",
+  "readOnly": "Skryptorium „{name}” wskazuje na usuwane wpisy w {count} miejscach, ale możesz je tam tylko czytać — poproś kogoś, kto tam pisze, albo zostaw wpisy",
+  "scriptoriumSaved": "Skryptorium „{name}”: {count} elementów zmienionych razem z bazą ({titles}) — usunięto znaczniki, odwołania fragmentów i linki do usuniętych wpisów.",
+  "lookingForWorks": "Szukam dzieł, które używają usuwanych wpisów…",
+  "description": "JEDEN IMPORT, OBIE CZĘŚCI ZAWSZE W TYM SAMYM STANIE (2026-12-08)\n\n- Dzieło (Skryptorium) i jego baza wiedzy (Cogita) zapisują się w JEDNEJ transakcji: po imporcie obie są w tym samym stanie albo nic się nie zmieniło. Wszystko, czego potrzebuje poziom, umieść w JEDNYM dokumencie — węzły z ich znacznikami i fragmentami w \"entries\", potrzebne im wpisy w \"knowledge\".\n- Znacznik lub odwołanie fragmentu musi wskazywać istniejący wpis — w bazie wiedzy albo w sekcji \"knowledge\" tego dokumentu. Inaczej import jest ZABLOKOWANY (nic się nie zapisuje); podgląd wymienia każde takie miejsce.\n- Usunięcie wpisu wiedzy ({\"ref\": \"@…\", \"remove\": true} w \"knowledge\") zmienia dzieło w tym samym zapisie: jego znaczniki i odwołania znikają, linki [[słowo|@wpis]] stają się samym słowem. Reguła ograniczona do tego wpisu blokuje import — zmień lub usuń regułę w tym samym dokumencie.\n- Usunięcie węzła ({\"kind\": \"node\", \"key\": …, \"remove\": true}) zmienia w tym samym zapisie bazy wiedzy, które czerpią z tego Skryptorium: znika każda wartość ich wpisów, która nazywa ten węzeł.\n- Tak samo w drugą stronę: import w Wiedzy, który usuwa wpisy, w tym samym zapisie zmienia każde dzieło, które ich używa (albo jest zablokowany, gdy dzieło można tylko czytać)."
+}

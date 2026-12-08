@@ -286,7 +286,9 @@
     "fileUnopenable": "The file “{name}” cannot be opened — the entry stays here.",
     "otherLibrary": "This entry belongs to another library.",
     "loadFailed": "Could not load the library.",
-    "batchFallback": "Saving everything in one go did not work ({reason}) — the entries were saved several at a time instead."
+    "batchFallback": "Saving everything in one go did not work ({reason}) — the entries were saved several at a time instead.",
+    "togetherTwice": "Library {id} stands twice in one save.",
+    "togetherMixed": "A save across several libraries cannot mix stores with and without the service."
   },
   "merge": {
     "otherKind": "Only entries of the same kind can be merged."

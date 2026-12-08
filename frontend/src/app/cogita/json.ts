@@ -45,6 +45,7 @@ import { anchorData, readAnchor } from './anchors';
 import { FIELD_TYPE_LABEL, FIELD_TYPES, fieldsOf, labelOf, readKind, valuesOf, type Entity, type FieldDef, type KindDef, type Lookup } from './schema';
 import { childrenOf, isStructured, parentsOf, placeOf, rootsAbove, structureFields, structureTree, type StructNode, type StructureSource } from './structure';
 import type { BatchItem, CogitaLibrary } from './store';
+import { saveTogether, type LibraryStore, type PreparedSave } from '../library/libraryStore';
 import { AXIS_COLUMN, readView, viewJson } from './views';
 import { landscapeImportWarnings } from './landscapeImport';
 import { generatorImportWarnings } from './generatorImport';
@@ -1803,7 +1804,18 @@ const DOC_ORDER: Readonly<Record<DocKind, number>> = {
  * der Dienst in einer Transaktion schreibt. Scheitert er, ist nichts gespeichert, und der Fehler sagt, woran es lag.
  * Danach entsteht die Abschrift für AI (MCP) gleich neu.
  */
-export async function applyImport(lib: CogitaLibrary, planIn: ImportPlan, stage: (text: string) => void): Promise<{ lines: string[]; warnings: string[] }> {
+/**
+ * 2026-12-08 — WAS IN EINER ANDEREN BIBLIOTHEK MIT DIESEM IMPORT GEHT, in DERSELBEN Transaktion: ein Werk im Skryptorium,
+ * dessen Marken auf Einträge zeigen, die dieser Import löscht (`work/linkedImport.ts`) — oder der Teil des Skryptorium eines
+ * gemeinsamen Imports. `lines`: was es dort tat, für den Bericht; `store`: dessen Abschrift für AI wird danach neu.
+ */
+export interface AlsoSave {
+  readonly prepare: (progress?: (done: number, total: number) => void) => Promise<PreparedSave>;
+  readonly lines: readonly string[];
+  readonly store: LibraryStore;
+}
+
+export async function applyImport(lib: CogitaLibrary, planIn: ImportPlan, stage: (text: string) => void, also: readonly AlsoSave[] = []): Promise<{ lines: string[]; warnings: string[] }> {
   /* 2026-11-03 — Löschungen: was darauf zeigt, wird im selben Zapis mitgeschrieben — oder es blockiert. */
   const removed = withRemovals(lib, planIn);
   if (removed.blocked.length > 0) throw new ImportBlocked(removed.blocked, t('cogitaData.import.removalBlockedLead'));
@@ -1824,7 +1836,7 @@ export async function applyImport(lib: CogitaLibrary, planIn: ImportPlan, stage:
     ...plan.entities.filter((e) => !e.isNew).map(entityItem),
     ...docs.map((d): BatchItem => ({ sort: 'doc', kind: d.kind, id: d.id, data: d.data }))
   ];
-  if (items.length === 0 && gone.length === 0) return { lines: [t('cogitaData.import.nothingToSave')], warnings };
+  if (items.length === 0 && gone.length === 0 && also.length === 0) return { lines: [t('cogitaData.import.nothingToSave')], warnings };
 
   /* Wie ein Element heisst — für einen Fehler des Dienstes, der nur Kennungen nennt. */
   const kindLook = new Map(plan.kinds.map((k) => [k.id, k.def]));
@@ -1843,8 +1855,15 @@ export async function applyImport(lib: CogitaLibrary, planIn: ImportPlan, stage:
 
   stage(gone.length === 0 ? t('cogitaData.import.saving', { count: items.length }) : t('cogitaData.import.savingRemoving', { count: items.length, removed: gone.length }));
   try {
-    await lib.saveBatch(items, (done, total) => { if (done === total || done % 50 === 0) stage(t('cogitaData.import.sealing', { done, total })); }, gone,
-      (done, total) => stage(t('cogitaData.import.sendingPart', { done, total })));
+    const sealing = (done: number, total: number) => { if (done === total || done % 50 === 0) stage(t('cogitaData.import.sealing', { done, total })); };
+    const sending = (done: number, total: number) => stage(t('cogitaData.import.sendingPart', { done, total }));
+    if (also.length === 0) await lib.saveBatch(items, sealing, gone, sending);
+    else {
+      /* 2026-12-08 — mit den anderen Bibliotheken in EINER Transaktion: alle oder keiner. */
+      const parts = [await lib.prepareBatch(items, sealing, gone)];
+      for (const one of also) parts.push(await one.prepare(sealing));
+      await saveTogether(parts, sending);
+    }
   } catch (e) {
     const detail = (e as { detail?: unknown }).detail;
     const listed = isObject(detail) && Array.isArray(detail.problems) ? detail.problems.filter(isObject).map((p) => `${nameOf(str(p.entryId))}: ${str(p.error)}`) : [];
@@ -1860,8 +1879,10 @@ export async function applyImport(lib: CogitaLibrary, planIn: ImportPlan, stage:
   };
   const parts = [both(t('cogitaData.import.kindsLabel'), plan.kinds), both(t('cogitaData.import.entriesLabel'), plan.entities), ...DOC_KINDS.map((k) => both(DOC_LABEL[k], plan.docs.filter((d) => d.kind === k))), gone.length === 0 ? '' : t('cogitaData.import.removedCount', { count: gone.length })].filter(Boolean);
   const lines = [t('cogitaData.import.savedAll', { count: items.length + gone.length, parts: parts.join('; ') })];
+  for (const one of also) lines.push(...one.lines);
 
   stage(t('cogitaData.import.refreshingAi'));
+  for (const one of also) await one.store.refreshAiNow().catch(() => null);
   const ai = await lib.store.refreshAiNow().catch(() => null);
   if (ai !== null && ai.refreshed > 0) lines.push(t('cogitaData.import.aiRefreshed'));
   if (ai !== null && ai.failed > 0) warnings.push(ai.reason === undefined ? t('cogitaData.import.aiFailed') : t('cogitaData.import.aiFailedBecause', { reason: ai.reason }));
