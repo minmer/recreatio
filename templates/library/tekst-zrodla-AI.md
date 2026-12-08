@@ -4,6 +4,16 @@ Ten przewodnik obowiązuje przy dwóch importach: **„work-with-text”** (nowe
 
 Oznaczenia: **[sprawdzone]** — zachowanie sprawdzone na obecnym kodzie (skrypt `frontend/scripts/app-source-guide-check.mjs`); **[ograniczenie]** — tak działa dziś i trzeba się do tego dostosować; rzeczy, których format nie ma, są wyłącznie w części „Ograniczenia obecnej wersji” — nigdy nie wpisuj pól, których tam nie opisano jako istniejących.
 
+**Obowiązkowo, zanim oddasz dokument** (pełny tok w § 16 — tu skrót):
+
+1. Każde `loc` czytane bez reszty, w jednym zapisie poziomów na gałąź dzieła (§ 6.4–6.5); żadnych ostrzeżeń o nakładaniu się części bez wyjaśnienia.
+2. Każdy wzór przechodzi KaTeX w `check_import` — we wszystkich miejscach z tekstem (§ 9.1); żadnych `\DeltaS`, `$$a$ i $b$$`, `$x$$y$`.
+3. W JSON każdy ukośnik LaTeX podwojony: `"\\frac"`, `"\\$25"` (§ 9.1, tabela).
+4. Wzory z EPUB odtworzone jako całe wyrażenia, wzory z obrazków przepisane i oznaczone, luki nazwane — tekst z lukami we wzorach nie jest kompletny matematycznie (§ 10.1, § 11.1).
+5. Każdy odsyłacz ma przypis i odwrotnie, także w blokach `statement`, tabelach i podpisach; żaden przypis nie usunięty (§ 8).
+6. `check_import` (formaty `work-with-text` / `source-text`, duży plik przez `start_upload`) bez błędów, każde ostrzeżenie wyjaśnione albo poprawione (§ 2, § 15).
+7. Przy aktualizacji: te same klucze dzieła i części, te same `loc` i strony (§ 14).
+
 ## 0. Zasada
 
 **Import pełnego tekstu zachowuje strukturę źródła i sprawia, że jego najmniejsze sensowne jednostki da się wskazać.** Tekst nie jest workiem słów do przeszukiwania, tylko dziełem, które ktoś będzie cytował („s. 45”, „J 21,15”, „nr 24”, „Twierdzenie 2.3”), czytał od miejsca, porównywał z innym wydaniem i do którego będą prowadzić odwołania z baz wiedzy (Cogita) i ze Skryptorium.
@@ -45,6 +55,10 @@ Wniosek: **każdy fragment, który ktoś może chcieć zacytować, musi mieć ad
 - **Sprawdzenie przed oddaniem**: `check_import` z formatem `work-with-text` (nowe dzieło, cały dokument, także z `"portions"`) — uruchamia ten sam plan importu co aplikacja, nic nie zapisuje. Dokument większy niż ok. 100 kB: najpierw `start_upload`, potem `check_import` z `upload`. Limit `check_import`: 32 MiB znaków.
   - `check_import` z formatem `source-text` czyta też dokument z `"portions"` i pokazuje ten sam podgląd co aplikacja (jedna linia na część, ostrzeżenia o nakładaniu się między częściami). Sprawdza na przykładowym dziele bez tekstu: nakładania z częściami, które już są w Bibliotece, nie zobaczy — to pokaże dopiero podgląd importu w aplikacji.
   - `check_import` z `work-with-text` sprawdza na pustej Bibliotece: nie wie, czy dzieło o tym kluczu już istnieje (§ 2.1).
+  - Oba składają każdy wzór tym samym KaTeX co czytnik, z `edition.macros` (§ 9.1) i tymi samymi regułami miejsc (§ 6.4–6.5) — kod aplikacji uruchomiony na serwerze.
+  - **Wywołanie**: `check_import(format: "source-text" | "work-with-text", document: <obiekt JSON albo tekst JSON>, language: "pl" | "en" | "de")` → `ok`, `summary`, `changes` (linie podglądu), `errors` (blokują import), `warnings` (jednakowe zgrupowane: `text`, `count`, `examples`), `note` (na czym sprawdzono). Długi tekst w kawałkach: `document` = kawałek tekstu JSON, `part` = 1…`of` (≤ 500), wspólne `upload` (własny identyfikator); sprawdzenie rusza po ostatnim kawałku (`partsMissing` do tego czasu).
+  - **`start_upload()`** (bez argumentów) → `upload`, `url`, `expiresAt` (30 min), `maxCharacters` (32 MiB): `curl -X POST --data-binary @plik.json "<url>"` (gzip: `-H "Content-Encoding: gzip"`), potem `check_import(format, upload: "<upload>")` bez `document`. Adres jest jednorazowy, tylko dla tego połączenia; nic nie zapisuje w Recreatio.
+  - Bez połączenia MCP: ten sam kod sprawdza lokalnie `frontend/scripts/app-source-text-check.mjs` (wzorzec: `checkSourceText` z `importCheck/parts.ts`).
 - **Rozmiar**: jedna część — najwyżej ok. 3,5 MB JSON bloków (UTF-8; w praktyce ok. 2 mln znaków); większa jest odrzucana. Cały dokument nie ma osobnego limitu w aplikacji.
 - **Jeden kompletny JSON na jedno dzieło w jednym wydaniu.** Kilka plików wyłącznie z powodu rzeczywistych granic (długość jednej odpowiedzi, limit części): pierwszy z `"work"` (obiekt) i `"entries"`, następne z `"work": "@klucz-dzieła"` i kolejnymi częściami, z tym samym `"scheme"` i `"edition"`. Nigdy nie przerywaj części w środku — dokończ ją albo zacznij od niej następny plik.
 
@@ -116,6 +130,55 @@ Warunki:
 - Rozdziały bez numeru w druku (Wstęp, Posłowie) dostają miejsce tylko wtedy, gdy kolejność rozdziałów jest jednoznaczna; w notce opisz, jak je policzono. W razie wątpliwości lepiej bez `loc` dla takiego rozdziału niż z niepewnym.
 - **[ograniczenie]** Aplikacja nie rozróżnia w danych numerów redakcyjnych od drukowanych — jedyną informacją jest `edition.note`.
 
+### 6.4. Gramatyka zapisu `outline` [sprawdzone]
+
+Miejsce w `outline` to **ciąg poziomów, każdy z rodzajem i wartością**. Porównuje się oba — „ak. 1” w „ks. 1, § 1” to inne miejsce niż „ak. 1” w „cz. 1, rozdz. 1”.
+
+```
+miejsce   := poziom ("," poziom)*            ; kilka miejsc: "miejsce; miejsce"
+poziom    := słowo liczba ("–" liczba)?       ; zakres tylko na jednym poziomie
+słowo     := t. | cz. | ks. | rozdz. | § | ak.   (i odpowiedniki niżej)
+liczba    := cyfry (także 0) | liczba rzymska (i v x l c d m)
+kropkowy  := "I.2.3"  → rozdz. 1, § 2, ak. 3  (bez słów; od rozdziału w dół)
+```
+
+| poziom (od góry) | zapis kanoniczny | przyjmowane także |
+|---|---|---|
+| tom | `t.` | `tom`, `vol`, `volumen`, `bd`, `band` |
+| część | `cz.` | `część`, `part`, `pars`, `teil`, `pt` |
+| księga | `ks.` | `księga`, `lib`, `liber`, `book`, `buch` |
+| rozdział | `rozdz.` | `rozdział`, `r`, `cap`, `c`, `caput`, `ch`, `chap`, `chapter`, `kap`, `kapitel` |
+| paragraf | `§` | `sekcja`, `sect`, `sectio`, `section`, `art`, `artykuł` |
+| akapit | `ak.` | `akapit`, `par`, `para`, `¶`, `abs` |
+
+Reguły [sprawdzone w `app-source-text-check.mjs`, § 7]:
+- **Najwyżej 6 poziomów, każdy najwyżej raz, porządek stały** (t. > cz. > ks. > rozdz. > § > ak.) — niezależnie od kolejności w zapisie. Dowolny poziom wolno pominąć.
+- Liczby: cyfry (`0` dozwolone: „t. 0”), rzymskie (`rozdz. III` = `rozdz. 3`). **Liter nie ma**: „ak. a” zostaje jako nieprzeczytana reszta (ostrzeżenie), a pojedyncza litera `i v x l c d m` jest czytana jako liczba rzymska („ak. c” = ak. 100!) — dla podpunktów literowych użyj numeracji redakcyjnej i opisz ją w `edition.note`.
+- Słowo spoza tabeli (`ust.`, `pkt`, `art. 5a`) zostaje **resztą** — import ostrzega „nieodczytana część”; takie `loc` nie trafia w odwołania.
+- Ostrzeżenie „miejsce już było” porównuje **postać kanoniczną**: „r. III, ak. 2” i „rozdz. 3, ak. 2” to to samo miejsce.
+- Wstęp, przedmowa, aneksy bez numeru: nie mają liczby — dostają numer redakcyjny w osobnej gałęzi (np. `cz. 0` dla wstępu, `cz. 9` dla aneksów, opisane w `edition.note`) albo nie dostają `loc` (§ 6.3).
+
+### 6.5. Gałęzie wydania: poziomy oryginalne i redakcyjne [sprawdzone]
+
+Wydanie złożone (np. definicje i prawa przed księgami, potem trzy księgi z sekcjami) ma **gałęzie** o różnych poziomach: „cz. 1, rozdz. 1, ak. 1–8” obok „ks. 1, § 1, ak. 1–2”. Tak się porównuje:
+
+| A | B | wynik | dlaczego |
+|---|---|---|---|
+| `ks. 1, § 1, ak. 1–2` | `cz. 1, rozdz. 1, ak. 1–8` | rozłączne | każdemu brakuje poziomu, który drugi ma w środku swojego ciągu — inna gałąź |
+| `ks. 1, § 1, ak. 3` | `ks. 2, § 1, ak. 3` | rozłączne | te same liczby, inna księga |
+| `cz. 1` | `ks. 1` | rozłączne | żaden wspólny poziom |
+| `rozdz. 3` | `rozdz. 3, ak. 5` | A zawiera B | B jest głębiej |
+| `t. 1, rozdz. 3` | `rozdz. 3, ak. 5` | nakładają się | pominięty tom u góry, akapit u dołu — to nie inna gałąź |
+| `rozdz. 3, ak. 5` | `rozdz. 3, § 2, ak. 5` | nakładają się | jeden zapis to podzbiór drugiego (cytat bez §) |
+| `rozdz. 1, ak. 1–4` | `rozdz. 1, ak. 5–8` | rozłączne | zakresy przyległe |
+| `rozdz. 1, ak. 1–5` | `rozdz. 1, ak. 4–8` | nakładają się | prawdziwe nakładanie |
+| część od `ks. 1, § 1, ak. 3` do `ks. 1, § 3, ak. 4` | `ks. 1, § 2, ak. 7` | zawiera | zakres części biegnie w porządku dzieła, nie „§ 1–3 i ak. 3–4” osobno |
+
+Zasady dla autora konwersji:
+- **Jedna gałąź = jeden zestaw poziomów**, ten sam w każdym bloku tej gałęzi. Nie mieszaj „ks. 1, § 1, ak. 1” z „ks. 1, ak. 2” w jednej sekcji.
+- Poziom redakcyjny (np. `cz.` grupująca księgi) wolno dodać nad oryginalnymi: `cz. 3, ks. 1, § 1, ak. 1` jest czytane poziom po poziomie [sprawdzone], a cytat „ks. 1, § 1, ak. 1” nadal je znajduje. Opisz go w `edition.note`. Nie jest to jednak wymagane: gałęzie rozróżniają się już po rodzajach poziomów.
+- `read_text` (serwer) dopasowuje `loc` po początku zapisu: pisz w MCP tak, jak w danych (`rozdz. 3`, nie `r. 3`) — **[ograniczenie]** serwer nie zna synonimów poziomów.
+
 ## 7. Strony
 
 ### 7.1. Tylko prawdziwa paginacja
@@ -147,6 +210,9 @@ Dwie części mogą dzielić stronę graniczną (koniec jednej, początek drugie
 - Przypis stoi po akapicie z odsyłaczem albo na końcu części. **Przypisy końcowe** (na końcu książki lub rozdziału) — w tej części, do której odsyłają, nie w osobnej części „Przypisy”.
 - Przypis, który przechodzi na następną stronę: jeden blok `note` z `{{page …}}` w miejscu przejścia.
 - Odsyłacz, którego przypisu nie da się znaleźć: zostaw `{{note …}}` i dodaj blok `note` z tekstem `{{? brak przypisu w źródle}}` albo z niepewną lekturą i `"uncertain": true` — nie wymyślaj treści.
+- **Odsyłacze w każdym miejscu z tekstem** liczą się tak samo: w akapicie, w treści i tytule `statement` (także zagnieżdżonego, np. w dowodzie), w komórce i nagłówku tabeli, w jej podpisie, w podpisie i opisie rysunku, w liście [sprawdzone]. Blok `note` stoi w tej samej części, nie wewnątrz `statement`.
+- **Drobny podział dzieła** (część = sekcja): przypis, do którego odsyłają dwie części (wspólny przypis końcowy), wpisz **do każdej z nich, z tym samym `id` i tą samą treścią** [sprawdzone] — w danych nie ma odsyłaczy między częściami. W `edition.note` napisz, że przypis jest powielony.
+- **EPUB — graf odsyłaczy, zanim podzielisz**: zbierz każdy odsyłacz jako parę (plik XHTML, `id` fragmentu) → cel (plik, `#id`), nie sam numer — numery powtarzają się między plikami. Dopiero według tego grafu przydziel przypisy częściom; przypis bez odsyłacza i odsyłacz bez celu wypisz w raporcie. **Nigdy nie usuwaj przypisu**, żeby zgasić ostrzeżenie: brakujący odsyłacz → `{{note id}}` w miejscu z druku albo przypis zostaje z ostrzeżeniem, opisany w raporcie.
 
 ## 9. Etykiety: twierdzenia, rysunki, tabele, wzory, ćwiczenia
 
@@ -158,9 +224,42 @@ Dwie części mogą dzielić stronę graniczną (koniec jednej, początek drugie
 - Trzy różne rzeczy: **widoczny podpis** (z druku, w `text`), **identyfikator techniczny** (`label` — tylko wydrukowana etykieta; nie wymyślaj „Rys. 7”, gdy rysunek nie ma numeru — wtedy bez `label`, sam podpis i `alt`), **opis redakcyjny** (w `alt`, nigdy jako podpis).
 - Kilka rysunków na jednej stronie: każdy osobnym blokiem `figure` z własną etykietą, w kolejności druku. Ta sama etykieta dwa razy w części daje ostrzeżenie (odwołania trafią w pierwszą).
 
+### 9.1. Wzory: zapis, ukośniki, sprawdzanie [sprawdzone w `app-source-text-check.mjs`, § 8]
+
+**Dwie warstwy ucieczki.** Najpierw piszesz tekst tak, jak ma go zobaczyć czytnik (warstwa LaTeX / znaczników), potem zapisujesz go jako napis JSON — **każdy `\` podwojony**:
+
+| w czytniku (tekst) | w pliku JSON | co to jest |
+|---|---|---|
+| `Koszt \$25` | `"Koszt \\$25"` | dolar jako znak, nie początek wzoru → „Koszt $25” |
+| `$\Delta S = \frac{Q}{T}$` | `"$\\Delta S = \\frac{Q}{T}$"` | wzór w tekście |
+| `$50\%$` | `"$50\\%$"` | procent we wzorze (sam `%` w LaTeX to komentarz) |
+| `$\{x\}$` | `"$\\{x\\}$"` | nawiasy klamrowe jako znaki |
+| `$$E = mc^2 \tag{2.4}$$` | `"$$E = mc^2 \\tag{2.4}$$"` | wzór wystawiony z etykietą „(2.4)” |
+| makro `\alphav` | `"edition": {"macros": {"\\alphav": "\\alpha_v"}}` | własny skrót książki |
+
+Pojedynczy `\` w JSON psuje tekst: `"\frac"` to znak sterujący `\f` + „rac”. Import naprawia najczęstsze takie błędy i **mówi o tym** („Poprawiono we wzorach …”) — to ratunek, nie reguła: oddawaj dokument bez tych ostrzeżeń.
+
+**Nazwa polecenia kończy się na pierwszym znaku, który nie jest literą.** `\DeltaS` to JEDNO (nieznane) polecenie, nie `\Delta` i `S`; podobnie `\alphav`, `\cdotx`, `\inA`. Pisz `\Delta S`, `\Delta{}S` albo `{\Delta}S`. Import przy błędzie „Undefined control sequence” podpowiada podział („chodziło o „\Delta S”?”), ale **niczego nie zmienia sam** — to może być makro, którego brakuje w `edition.macros`. Makro z `edition.macros` jest poleceniem jak każde inne.
+
+**Ograniczniki czytnika** (ten sam podział w imporcie, w czytniku i w `check_import`):
+- `$…$` — wzór w tekście: zaraz po otwierającym `$` nie ma spacji, zamykający `$` nie stoi po spacji ani przed cyfrą, przed otwierającym `$` nie ma litery ani cyfry. `$$…$$` — wzór wystawiony.
+- `$x$$y$` — czytnik widzi dwa wzory, ale Markdown, Pandoc i narzędzia EPUB czytają `$$` jako wzór wystawiony; import ostrzega „wzory obok siebie bez spacji”. Pisz `$x$ $y$` albo jeden wzór `$x y$`.
+- `$$a$ i $b$$` — od pierwszego `$$` do następnego `$$` to JEDEN wzór wystawiony z `$` w środku (KaTeX: „Can't use function '$' in math mode”); import ostrzega „sklejone wzory”.
+- Dolar, który nie zaczyna wzoru i nie jest `\$`, daje ostrzeżenie „pojedynczy znak $”.
+
+**Sprawdzanie KaTeX — wszędzie, gdzie jest tekst**: akapit, nagłówek, lista, kolumny, komórki i podpis tabeli, przypis, tytuł i treść `statement`, podpis i `alt` rysunku [sprawdzone]. `check_import` (`source-text`, `work-with-text`) składa wzory tym samym KaTeX co czytnik, z makrami wydania; błąd daje ostrzeżenie z miejscem i wzorem; ponad 25 błędów — reszta jako liczba („…i jeszcze N wzorów”), nigdy po cichu. **Wzór, który się składa, nie musi być wierny**: składnia nie sprawdza, czy to wzór z książki — porównaj z obrazem strony (§ 15 pkt 3).
+
 ## 10. Obrazy niosące informację
 
 Format przechowuje **tylko tekst** rysunku: etykietę, podpis i opis (`alt`, do 4000 znaków). Nie przechowuje pliku obrazu. Dlatego: opisz w `alt` wszystko, co jest informacją (osie, wartości, napisy na rysunku, relacje), dane wykresu przepisz jako `table`, schemat — opisem słownym. **Nigdy nie twierdź, że rysunek został odtworzony** — opis jest opisem. Mapy, nuty, rękopisy: podpis + opis + `"uncertain": true` tam, gdzie odczyt jest niepewny.
+
+### 10.1. Wzory jako obrazki
+
+EPUB i skany często mają wzory tylko jako pliki obrazów (`<img src="math/eq0042.png">`). Taki wzór trzeba **przepisać do LaTeX z obrazu** — nie z nazwy pliku, nie z `alt="equation"`:
+- Przepisz cały wzór, sprawdź go z obrazem (wskaźniki, potęgi, znaki, nawiasy), potem KaTeX (`check_import`).
+- **Ten sam plik obrazu = ten sam wzór**: przepisz go raz i używaj tej samej postaci we wszystkich miejscach (zbierz pary plik → LaTeX, zanim zaczniesz).
+- Odczyt niepewny: wzór + `{{? …}}` w tekście zaraz po nim albo blok z `"uncertain": true`; wzoru nieczytelnego nie zgaduj — `{{gap}}` w jego miejscu i wpis w raporcie.
+- **Tekst z lukami we wzorach nie jest kompletny matematycznie** — napisz w `edition.note` i w raporcie, ile wzorów jest niepewnych lub brakuje i gdzie.
 
 ## 11. EPUB
 
@@ -169,6 +268,15 @@ Format przechowuje **tylko tekst** rysunku: etykietę, podpis i opis (`alt`, do 
 - Kotwice (`id`) i odsyłacze (`a href="…#…"`) — tylko do ustalenia, który przypis należy do którego odsyłacza; `epub:type="noteref"` / `"footnote"` / `"endnote"` / `role="doc-…"`. Przypisy z osobnego pliku wpisz do części, która do nich odsyła.
 - **Paginacja tylko z prawdziwych kotwic stron** (`page-list`, `pagebreak`): wtedy bloki `page` / `{{page …}}` dokładnie w miejscach kotwic, a reguła „część zaczyna się od `page`” obowiązuje. Bez nich — **żadnych stron**; adresem jest struktura (`outline`, ewentualnie numeracja redakcyjna z § 6.3).
 - CSS: nie przenosi się; z klas odczytaj tylko znaczenie (wcięcie cytatu → `quote`, kapitaliki w nagłówku → `heading`). MathML → LaTeX w `$…$`. Tabele HTML → `table`. Obrazy → `figure` (§ 10).
+
+### 11.1. Matematyka z EPUB: całe wyrażenia
+
+Konwertery EPUB rozbijają matematykę na elementy HTML: `<i>v</i><sup>2</sup>`, `<span class="math">Δ</span><i>S</i>`, osobne `<math>` dla każdej litery. **Nie zamieniaj każdego elementu na osobny wzór** — to daje `$v$$^2$`, `$\Delta$$S$` (§ 9.1).
+- Odtwórz **całe wyrażenie** jako jeden wzór: „<i>v</i><sup>2</sup> = 2<i>as</i>” → `$v^2 = 2as$`. Granica wzoru to granica wyrażenia w zdaniu, nie granica elementu.
+- **Nie każde `<sup>` to matematyka**: odsyłacz przypisu (`<sup><a epub:type="noteref">`) → `{{note …}}`; liczebnik porządkowy („1<sup>st</sup>”, „XIX<sup>e</sup>”), skrót, kolejność wydania — zwykły tekst (bez indeksu górnego albo opis w `edition.note`). Matematyka tylko wtedy, gdy wyrażenie jest matematyczne w treści.
+- Kursywa pojedynczej litery w zdaniu matematycznym (`<i>x</i>`) to zmienna → `$x$`; kursywa słowa — wyróżnienie, nie wzór.
+- MathML (`<math>`) → LaTeX całego elementu; sprawdź, czy sąsiednie elementy `<math>` nie są jednym wyrażeniem.
+- Po konwersji: ostrzeżenia „wzory obok siebie”, „sklejone wzory” i KaTeX w `check_import` to prawie zawsze ślady rozbitego wyrażenia — popraw konwersję, nie pojedyncze miejsca.
 
 ## 12. PDF i skan
 
@@ -189,7 +297,7 @@ Format przechowuje **tylko tekst** rysunku: etykietę, podpis i opis (`alt`, do 
 - **Dzieła teologiczne i filozoficzne**: zachowaj ich własną numerację (`aquinas`, `decimal`, `sections`, `outline`), nie tylko strony.
 - **Dokumenty kościelne**: `numbered`, `loc` = numer dokumentu na każdym numerowanym akapicie; przypisy dokumentu jako `note`.
 - **Księgi liturgiczne (pełny tekst drukowanego wydania)**: `pages` z seriami stron (`pageSeries`), rubryki jako zwykły tekst w kolejności druku. Ustrukturyzowana biblioteka liturgiczna (obchody, teksty, przypisania) to osobny format `liturgy` — nie ten.
-- **Prace zbiorowe**: tekst dołącza się do JEDNEGO dzieła, a część nie ma pola autora. Jeśli rozdziały różnych autorów będą cytowane osobno, zrób każdy rozdział osobnym dziełem `chapter` z `authors`, `container` → tom (tom w `entries`, z `editors`) i `pages`, i dołącz do niego jego tekst — jeden dokument na rozdział. Tekst całego tomu jako jednego dzieła: autor rozdziału tylko w nagłówku (ograniczenie, § 16).
+- **Prace zbiorowe**: tekst dołącza się do JEDNEGO dzieła, a część nie ma pola autora. Jeśli rozdziały różnych autorów będą cytowane osobno, zrób każdy rozdział osobnym dziełem `chapter` z `authors`, `container` → tom (tom w `entries`, z `editors`) i `pages`, i dołącz do niego jego tekst — jeden dokument na rozdział. Tekst całego tomu jako jednego dzieła: autor rozdziału tylko w nagłówku (ograniczenie, § 17).
 
 ## 14. Aktualizacja i stabilność odwołań
 
@@ -197,6 +305,7 @@ Format przechowuje **tylko tekst** rysunku: etykietę, podpis i opis (`alt`, do 
 - Część z tym samym `key` **zastępuje** poprzednią w całości [sprawdzone]; identyczna — nic się nie zapisuje. Części **niewymienione w dokumencie zostają bez zmian** [sprawdzone]. Nowy `key` — dochodzi nowa część.
 - **[ograniczenie]** Import nie usuwa i nie zmienia nazwy klucza części. Podział części: zastąp starą część pierwszą połową (ten sam `key`), drugą dodaj z nowym kluczem. Połączenie: zastąp jedną część całością; drugiej import nie usunie — trzeba ją usunąć w aplikacji (inaczej podgląd ostrzeże o nakładaniu). Zmiana klucza = nowa część + usunięcie starej w aplikacji.
 - Odwołania (cytaty, Cogita, Skryptorium) wskazują **miejsca i strony**, nie klucze części ani numery bloków — przetrwają poprawkę, dopóki te same miejsca i strony są w tekście. Nie zmieniaj więc `loc`, reguły numeracji redakcyjnej ani numerów stron bez powodu w źródle.
+- Porównanie miejsc w `outline` uwzględnia rodzaj poziomu (§ 6.5) od 2026-12-08. **Żadne zapisane `loc` nie zmienia przez to znaczenia** i nic nie trzeba importować ponownie: zmieniło się tylko to, które pary miejsc uznaje się za nakładające — fałszywe ostrzeżenia między gałęziami znikają, cytaty trafiają jak wcześniej. Dodanie poziomu redakcyjnego nad istniejącymi `loc` (np. `cz. 3, …`) zmienia już adresy — rób to tylko przy pierwszym imporcie, nie w aktualizacji.
 
 ## 15. Rodzaje sprawdzania
 
@@ -208,27 +317,36 @@ Format przechowuje **tylko tekst** rysunku: etykietę, podpis i opis (`alt`, do 
 
 `check_import` sprawdza punkt 4 — nie zastępuje punktów 2, 3 i 5.
 
-## 16. Lista kontrolna przed oddaniem (obowiązkowa)
+**Jak czytać ostrzeżenia.** `check_import` grupuje jednakowe komunikaty (liczba + przykłady) i zwraca wszystkie błędy naraz. Każde ostrzeżenie mówi, **gdzie**: „Część N:” (kolejna część dokumentu), klucz i nazwa części, „blok 4.2” (blok 4, w nim drugi zagnieżdżony), zapis `loc` taki, jak w dokumencie; ostrzeżenia o nakładaniu podają oba zakresy w postaci kanonicznej („ks. 1, § 1, ak. 1–2 / cz. 1, rozdz. 1, ak. 1–8”). Listy są ucinane jawnie: „…i jeszcze N” — nigdy po cichu. Przyczyny, które to zwykle są **błędem konwersji, nie kodu**:
 
-1. **JSON**: jeden poprawny obiekt; ukośniki LaTeX podwojone.
-2. **Format**: `"format": "recreatio/source-text"`, `"version": 1`, `"scheme"` właściwy dla dzieła.
-3. **Tożsamość bibliograficzna**: z druku / metadanych, nie z nazwy pliku; autorzy jako osoby w `entries`.
-4. **Istniejące dzieło**: sprawdzone (`search_entries`, `list_texts`); jeśli jest — jego klucz.
-5. **Klucze**: krótkie, stałe, unikalne; przy aktualizacji — dotychczasowe.
-6. **Kolejność**: `order` zgodny ze źródłem; bloki w kolejności czytania (spine, kolumny).
-7. **Nagłówki**: wszystkie poziomy, numer i tytuł jak w druku.
-8. **Cele**: każdy cytowalny fragment ma miejsce, stronę albo etykietę.
-9. **Pokrycie**: liczba części zgodna z planem; nic nie pominięte (wstęp, aneksy, przypisy końcowe).
-10. **Duplikaty**: żaden fragment w dwóch częściach; brak ostrzeżeń o nakładaniu.
-11. **Serie stron**: każda strona w swojej serii, zapis jak w druku; `pageSeries` dzieła ustawione.
-12. **Granice stron**: każda strona ma granicę (także puste i z rysunkiem); część stronicowana zaczyna się blokiem `page`; brak ostrzeżeń „Brak stron” bez wyjaśnienia.
-13. **Przypisy**: każdy odsyłacz ma przypis i odwrotnie; `id` jak w druku; przypisy końcowe w swoich częściach.
-14. **Wzory**: LaTeX składa się (podgląd nie zgłasza błędów), numery `\tag` jak w druku.
-15. **Tabele**: kolumny i wiersze kompletne, podpis i etykieta.
-16. **Rysunki**: etykieta tylko drukowana, podpis z druku, opis w `alt`.
-17. **Niepewne miejsca**: oznaczone `{{? …}}`, `{{gap}}` albo `"uncertain": true` — nigdy po cichu poprawione.
-18. **Spójność struktury**: ta sama reguła `loc` i numeracji redakcyjnej w całym dziele; `edition.note` opisuje redakcyjne decyzje.
-19. **Rozwiązywanie odwołań**: każde `{{ref …}}` trafia (brak ostrzeżeń „bez celu”); po imporcie `read_text` z próbnymi miejscami trafia.
+| ostrzeżenie | zwykła przyczyna | poprawka |
+|---|---|---|
+| nakładanie się miejsc między częściami | ta sama gałąź podzielona dwa razy albo różne zestawy poziomów w jednej gałęzi | jedna gałąź = jeden zestaw poziomów (§ 6.5) |
+| „nieodczytana część” w `loc` | poziom spoza gramatyki (`ust.`, litera) | § 6.4 |
+| „miejsce już było” | ten sam akapit dwa razy (także w innym zapisie) | numeracja redakcyjna (§ 6.3) |
+| KaTeX „Undefined control sequence” + podpowiedź | sklejona nazwa polecenia (`\DeltaS`) albo brak makra | spacja / `edition.macros` (§ 9.1) |
+| „sklejone wzory”, „wzory obok siebie”, „pojedynczy znak $” | rozbite wyrażenie z EPUB | całe wyrażenia (§ 11.1) |
+| odsyłacz bez przypisu / przypis bez odsyłacza | przypis w innej części, numer zamiast pary plik#id | graf odsyłaczy (§ 8) |
+
+## 16. Tok pracy przed oddaniem (obowiązkowy, 17 kroków)
+
+1. **Źródło i tożsamość**: wydanie z druku / metadanych (nie z nazwy pliku); istniejące dzieło sprawdzone (`search_entries`, `list_texts`) — jeśli jest, jego klucz i jego `scheme`.
+2. **Plan struktury** (§ 3): spis, wszystkie poziomy nagłówków, gałęzie (§ 6.5), paginacja i serie (§ 7.3), przypisy, rysunki, tabele, wzory, aneksy.
+3. **Gramatyka miejsc** (§ 6.4): zestaw poziomów każdej gałęzi zapisany przed pisaniem JSON; numeracja redakcyjna z regułą w `edition.note`.
+4. **EPUB/PDF czytany jako całość**: spine / kolejność kolumn, żywa pagina usunięta, akapity zamiast linii (§ 11, § 12).
+5. **Graf przypisów** (§ 8): pary plik#id → cel; każdy przypis przydzielony części, która do niego odsyła; wspólne powielone.
+6. **Matematyka**: wyrażenia odtworzone w całości (§ 11.1), wzory z obrazków przepisane, ten sam obraz = ten sam wzór, luki nazwane (§ 10.1); makra w `edition.macros`.
+7. **JSON**: jeden obiekt, `"format": "recreatio/source-text"`, `"version": 1`, właściwy `"scheme"`; każdy `\` LaTeX podwojony (§ 9.1, tabela).
+8. **Klucze i kolejność**: krótkie, stałe, unikalne; przy aktualizacji dotychczasowe; `order` jak w źródle.
+9. **Nagłówki i cele**: wszystkie poziomy, numer i tytuł jak w druku; każdy cytowalny fragment ma miejsce, stronę albo etykietę.
+10. **Strony**: tylko prawdziwe; każda strona ma granicę; część stronicowana zaczyna się blokiem `page`; `pageSeries` ustawione.
+11. **Etykiety, tabele, rysunki**: etykieta tylko drukowana, `\tag` jak w druku, tabele kompletne, opis w `alt`.
+12. **Niepewne miejsca**: `{{? …}}`, `{{gap}}`, `"uncertain": true` — nigdy po cichu poprawione.
+13. **`check_import`** (duży plik: `start_upload` + POST + `check_import` z `upload`): zero błędów.
+14. **Każde ostrzeżenie** wyjaśnione albo usunięte u źródła (tabela w § 15) — zwłaszcza: nakładanie się, `loc` z resztą, KaTeX, sklejone wzory, przypisy.
+15. **Pokrycie i duplikaty**: liczba części, bloków i stron zgodna z planem; nic pominięte (wstęp, aneksy, przypisy końcowe); żaden fragment w dwóch częściach.
+16. **Wierność**: wybrane strony (z wzorami, tabelami, przypisami) porównane z obrazem źródła — KaTeX sprawdza składnię, nie wierność.
+17. **Raport dla właściciela**: co jest redakcyjne, co niepewne, ile wzorów i przypisów ma luki, które ostrzeżenia zostały i dlaczego; po imporcie `read_text`/`search_text` z kilkoma miejscami, stronami i etykietami.
 
 ## 17. Ograniczenia obecnej wersji
 
@@ -238,7 +356,10 @@ Format przechowuje **tylko tekst** rysunku: etykietę, podpis i opis (`alt`, do 
 - `numbered` po cichu odrzuca dalsze poziomy („nr 5, ak. 2” = „nr 5”).
 - `check_import` dla `source-text` nie zna tekstu, który już jest w Bibliotece (§ 2).
 - Ostrzeżenie o kolejności stron przy przeplatanych seriach bywa fałszywe (§ 7.3).
-- Numer przypisu powtarzający się w jednej części wymaga sztucznego `id` (§ 8).
+- Numer przypisu powtarzający się w jednej części wymaga sztucznego `id` (§ 8); przypis wspólny dla dwóch części trzeba powielić (§ 8).
+- `outline`: zakres tylko na jednym poziomie w jednym `loc` („ak. 1–8”, nie „rozdz. 1, ak. 3 – rozdz. 2, ak. 4”); brak liter jako numerów; pojedyncza litera i/v/x/l/c/d/m czytana jako liczba rzymska (§ 6.4).
+- `read_text` na serwerze nie zna synonimów poziomów („r. 3” ≠ „rozdz. 3”) — pisz zapis z danych (§ 6.5).
+- Import nie ma pola na „wzór z obrazka” ani na kompletność matematyczną — tylko `{{? …}}`, `{{gap}}`, `uncertain` i `edition.note` (§ 10.1).
 
 ## 18. Przykłady
 

@@ -8,6 +8,9 @@
  * 1 GB am Tag, 2 GB zugleich — treffen der Reihe nach). Ist die Seite offen, steht
  * der neue Link oben in ihrer Liste; ist sie es nicht, meldet er sich (mit „Kopiuj").
  * Das Fenster zu schliessen, solange etwas hinaufgeht, fragt der Browser nach.
+ *
+ * 2026-12-08 — MEHRERE ALS EIN LINK (`addAlbum`): ein Eintrag der Schlange für alle Dateien
+ * zusammen — eine Galerie (`shareAlbum`); ein zweiter Versuch schickt nur, was noch fehlt.
  */
 
 import { useSyncExternalStore } from 'react';
@@ -17,7 +20,7 @@ import { t } from '../core/i18n';
 import { WorkspaceError } from '../core/session';
 import { toast } from '../ui/dialogs';
 import type { PhoneCtx } from './phoneContext';
-import { shareFile, ShareStopped } from './share';
+import { albumTitle, shareAlbum, shareFile, ShareStopped } from './share';
 import { SHARE_BIG_MAX } from './shareSeal';
 
 /** Eine Datei auf dem Weg — so, wie die Seite sie zeigt. */
@@ -30,6 +33,8 @@ export interface Sending {
   /** 0…1 beim Hinauf; `null`, solange sie noch gelesen und versiegelt wird. */
   readonly done: number | null;
   readonly error: string | null;
+  /** 2026-12-08 — eine Galerie: wie viele Dateien darin. */
+  readonly files?: number;
 }
 
 /** Ein Link, der in diesem Fenster entstand — neueste zuerst. */
@@ -42,6 +47,8 @@ export interface Made {
 interface Item extends Sending {
   readonly file: File;
   readonly ctx: PhoneCtx;
+  /** Eine Galerie: ihre Dateien, und was davon schon oben ist (für einen zweiten Versuch). */
+  readonly album?: { readonly files: readonly File[]; readonly uploaded: Map<File, string> };
 }
 
 interface ShareQueue {
@@ -61,7 +68,7 @@ let watchers = 0;
 let unseen: Made[] = [];
 
 const changed = () => {
-  shown = { queue: items.map(({ file: _file, ctx: _ctx, ...rest }) => rest), made };
+  shown = { queue: items.map(({ file: _file, ctx: _ctx, album: _album, ...rest }) => rest), made };
   guard();
   for (const l of listeners) l();
 };
@@ -120,11 +127,16 @@ async function pump(): Promise<void> {
 
   let outcome: { readonly made: Made } | { readonly error: string } | null;
   try {
-    const result = await shareFile(next.ctx, next.file, {
-      days: next.days,
-      signal: stop.signal,
-      onProgress: (sent, total) => { patch(next.key, { done: total > 0 ? sent / total : 0 }); changed(); }
-    });
+    const result = next.album !== undefined
+      ? await shareAlbum(async () => next.ctx, next.album.files, {
+        days: next.days, signal: stop.signal, uploaded: next.album.uploaded,
+        onProgress: (fraction) => { if (fraction !== null) { patch(next.key, { done: fraction }); changed(); } }
+      })
+      : await shareFile(next.ctx, next.file, {
+        days: next.days,
+        signal: stop.signal,
+        onProgress: (sent, total) => { patch(next.key, { done: total > 0 ? sent / total : 0 }); changed(); }
+      });
     outcome = { made: { id: result.id, name: next.name, link: result.link } };
   } catch (e) {
     outcome = e instanceof ShareStopped ? null
@@ -162,6 +174,22 @@ export function addFiles(ctx: PhoneCtx, files: readonly File[], days: number): v
   void pump();
 }
 
+/** 2026-12-08 — mehrere Dateien als EIN Link: eine Galerie, ein Eintrag der Schlange. */
+export function addAlbum(ctx: PhoneCtx, files: readonly File[], days: number): void {
+  if (files.length === 0) return;
+  if (files.length === 1) { addFiles(ctx, files, days); return; }
+  const big = files.find((f) => f.size > SHARE_BIG_MAX);
+  items = [...items, {
+    key: nextKey++, file: files[0], ctx, album: { files: [...files], uploaded: new Map() }, files: files.length,
+    name: albumTitle(files), size: files.reduce((n, f) => n + f.size, 0), days, done: null,
+    ...(big !== undefined
+      ? { state: 'failed' as const, error: `${big.name}: ${t('phoneShare.err.tooBig')}` }
+      : { state: 'waiting' as const, error: null })
+  }];
+  changed();
+  void pump();
+}
+
 /** Anhalten (die, die gerade hinaufgeht) oder aus der Schlange nehmen (wartend, gescheitert). */
 export function dropSending(key: number): void {
   if (running?.key === key) { running.stop.abort(); return; }
@@ -173,7 +201,7 @@ export function dropSending(key: number): void {
 /** Eine gescheiterte noch einmal. */
 export function retrySending(key: number): void {
   const one = items.find((i) => i.key === key);
-  if (one === undefined || one.state !== 'failed' || one.size > SHARE_BIG_MAX) return;
+  if (one === undefined || one.state !== 'failed' || (one.album === undefined ? one.size > SHARE_BIG_MAX : one.album.files.some((f) => f.size > SHARE_BIG_MAX))) return;
   patch(key, { state: 'waiting', error: null, done: null });
   changed();
   void pump();

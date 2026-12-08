@@ -584,6 +584,42 @@ function strayDollar(text: string): boolean {
   return false;
 }
 
+/**
+ * 2026-12-08 — ZUSAMMENGEKLEBTE WZORY, gelesen wie der Leser liest (mathAt): glued — ein $$…$$, in dem selbst ein $
+ * steht (aus „$$a$ i $b$$" wird EIN Wzór „a$ i $b" — KaTeX: „Can't use function '$' in math mode"); adjacent — ein Wzór
+ * endet, wo der nächste beginnt ($x$$y$): hier zwei Wzory, in Markdown, Pandoc und EPUB-Werkzeugen ein $$.
+ */
+function dollarShapes(text: string): { glued: boolean; adjacent: boolean } {
+  let glued = false, adjacent = false;
+  for (let i = 0; i < text.length; i += 1) {
+    if (text[i] === '\\' && text[i + 1] === '$') { i += 1; continue; }
+    if (text[i] !== '$') continue;
+    const m = mathAt(text, i);
+    if (m === null) continue;
+    if (m.display && /(^|[^\\])\$/.test(m.tex)) glued = true;
+    if (!m.display && text[m.end] === '$') adjacent = true;
+    i = m.end - 1;
+  }
+  return { glued, adjacent };
+}
+
+/**
+ * 2026-12-08 — EIN BEFEHL MIT ANGEKLEBTEM BUCHSTABEN: Ein Befehlsname endet beim ersten Zeichen, das kein Buchstabe ist —
+ * \DeltaS ist EIN (unbekannter) Befehl, nicht \Delta und S. Ist ein Anfang des Namens ein bekannter Befehl (auch ein
+ * Makro der Ausgabe), wird die Trennung vorgeschlagen — nie still ausgebessert: \alphav kann auch ein Makro sein, das in
+ * edition.macros fehlt.
+ */
+function mergedCommands(tex: string, check: TexCheck, macros: TexMacros): { name: string; known: string }[] {
+  const unknown = (name: string) => /undefined control sequence/i.test(check('\\' + name, false, macros) ?? '');
+  const out: { name: string; known: string }[] = [];
+  for (const m of tex.matchAll(/\\([A-Za-z]{3,})/g)) {
+    const name = m[1]!;
+    if (out.some((x) => x.name === name) || !unknown(name)) continue;
+    for (let k = name.length - 1; k >= 2; k -= 1) if (!unknown(name.slice(0, k))) { out.push({ name, known: name.slice(0, k) }); break; }
+  }
+  return out;
+}
+
 /** Kod bleibt Zeichen für Zeichen — nur ein Seitenwechsel darf in ihm stehen. Für die Zeichen der Texte entwertet. */
 export const codeAsText = (text: string): string => text.replace(/\$/g, '\\$').replace(/\{\{(?!\s*page\b)/g, '{​{');
 
@@ -651,6 +687,8 @@ export function planSourceImport(raw: unknown, ctx: ImportContext): SourcePlan |
   const fixes: Partial<Record<TexFix, number>> = {};
   const hoisted = new Set<string>();
   const strays: string[] = [];
+  const glued: string[] = [];
+  const adjacent: string[] = [];
   let lastPage: number | null = null;
   let lastPdf: number | null = null;
   let boxes = 0;
@@ -673,6 +711,11 @@ export function planSourceImport(raw: unknown, ctx: ImportContext): SourcePlan |
   };
   const checkText = (text: string, where: string, label: string) => {
     if (strayDollar(text)) strays.push(where);
+    if (text.includes('$$')) {
+      const d = dollarShapes(text);
+      if (d.glued && !glued.includes(where)) glued.push(where);
+      if (d.adjacent && !adjacent.includes(where)) adjacent.push(where);
+    }
     for (const p of pieces(text)) {
       if (p.t === 'note') noteRefs.add(p.id);
       else if (p.t === 'ref') refs.push({ label: p.label, where });
@@ -695,9 +738,11 @@ export function planSourceImport(raw: unknown, ctx: ImportContext): SourcePlan |
       const place = parsePlace(loc, scheme, placeOptions(edition0));
       if (place.spans.length === 0 && place.pages.length === 0) warnings.push(t('librarySource.import.locUnreadable', { where, loc, scheme: schemeOf(scheme).label }));
       else if (place.rest !== '') warnings.push(t('librarySource.import.locRest', { where, loc, rest: place.rest }));
-      const seen = seenLocs.get(loc);
+      /* 2026-12-08 — doppelt ist dieselbe GELESENE Stelle („rozdz. 3, ak. 2" = „r. III, ak. 2"), nicht nur dieselbe Schreibweise. */
+      const canon = place.spans.length === 0 && place.pages.length === 0 ? loc : `${formatPlace(place)}|${place.rest}`;
+      const seen = seenLocs.get(canon);
       if (seen !== undefined && type !== 'heading' && type !== 'statement') warnings.push(t('librarySource.import.locTwice', { where, loc, seen }));
-      seenLocs.set(loc, where);
+      seenLocs.set(canon, where);
       block.loc = loc;
     }
     if (one.uncertain === true) block.uncertain = true;
@@ -757,7 +802,7 @@ export function planSourceImport(raw: unknown, ctx: ImportContext): SourcePlan |
         block.kind = kind;
         if (head !== '') block.label = head;
         const title = s(one.title).trim().slice(0, 200);
-        if (title !== '') block.title = fix(title);
+        if (title !== '') { block.title = fix(title); checkText(block.title as string, where, 'text'); }
         block.id = id;
         blocks.push(block as unknown as SourceBlock);
         blockWhere.push(where);
@@ -809,6 +854,9 @@ export function planSourceImport(raw: unknown, ctx: ImportContext): SourcePlan |
   for (const kind of Object.keys(fixes) as TexFix[]) warnings.push(t('librarySource.import.texFixed', { n: fixes[kind] ?? 0, what: TEX_FIX_SAYS[kind] }));
   if (hoisted.size > 0) warnings.push(t('librarySource.import.macrosHoisted', { list: [...hoisted].join(', ') }));
   if (strays.length > 0) warnings.push(t('librarySource.import.strayDollar', { list: strays.slice(0, 5).join(', ') + (strays.length > 5 ? t('librarySource.import.andOthers', { count: strays.length - 5 }) : '') }));
+  const named = (list: string[]) => list.slice(0, 5).join(', ') + (list.length > 5 ? t('librarySource.import.andOthers', { count: list.length - 5 }) : '');
+  if (glued.length > 0) warnings.push(t('librarySource.import.mathGlued', { list: named(glued) }));
+  if (adjacent.length > 0) warnings.push(t('librarySource.import.mathAdjacent', { list: named(adjacent) }));
   let texErrors = 0;
   if (ctx.tex !== undefined) {
     const said: string[] = [];
@@ -816,7 +864,10 @@ export function planSourceImport(raw: unknown, ctx: ImportContext): SourcePlan |
       const error = ctx.tex(f.tex, f.display, macros);
       if (error === null) continue;
       texErrors += 1;
-      if (said.length < SHOWN_WARNINGS) said.push(t('librarySource.import.texError', { where: f.where, tex: texSource(short(f.tex), f.display), error }));
+      if (said.length >= SHOWN_WARNINGS) continue;
+      const merged = /undefined control sequence/i.test(error) ? mergedCommands(f.tex, ctx.tex, macros) : [];
+      const hint = merged.map((x) => t('librarySource.import.texMerged', { name: x.name, known: x.known, rest: x.name.slice(x.known.length) })).join(' ');
+      said.push(t('librarySource.import.texError', { where: f.where, tex: texSource(short(f.tex), f.display), error }) + (hint === '' ? '' : ' ' + hint));
     }
     warnings.push(...said);
     if (texErrors > said.length) warnings.push(t('librarySource.import.texMore', { count: texErrors - said.length }));

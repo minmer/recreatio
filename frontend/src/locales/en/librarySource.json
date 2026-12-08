@@ -64,6 +64,8 @@
     "texFixed": "Fixed in formulas ({n}×): {what}.",
     "macrosHoisted": "Macros from definitions in formulas ({list}) added to the text's macros — they work in the whole text.",
     "strayDollar": "A single $ sign ({list}) — write a dollar as \\$, a formula as $…$ without spaces right next to the $ signs.",
+    "mathGlued": "Formulas glued together ({list}): a $$…$$ that itself contains a $ — the reader takes everything from the first $$ to the next $$ as ONE display formula (KaTeX: “Can't use function '$' in math mode”). Close each inline formula and put a space before the next one: $a$ and $b$, a display formula as $$…$$ on its own.",
+    "mathAdjacent": "Formulas side by side without a space ({list}): $x$$y$ — here two formulas, but Markdown, Pandoc and EPUB tools read the $$ as a display formula. Write $x$ $y$ or one formula $x y$.",
     "andOthers": {
       "one": " and {count} other",
       "other": " and {count} others"
@@ -73,6 +75,7 @@
       "other": " and {count} other gaps"
     },
     "texError": "{where}: formula {tex} — {error}",
+    "texMerged": "“\\{name}” is not a command — a command name ends at the first character that is not a letter; did you mean “\\{known} {rest}” (or a macro in edition.macros)? Not changed automatically.",
     "texMore": {
       "one": "…and {count} more formula that cannot be typeset — the reader will show it as LaTeX code.",
       "other": "…and {count} more formulas that cannot be typeset — the reader will show them as LaTeX code."

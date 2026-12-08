@@ -59,6 +59,11 @@ export interface ShareLabel extends ShareHead {
   readonly to: readonly string[];
   /** 0125 — aus welchem Programm, wenn nicht aus der App (`thunderbird`). */
   readonly via?: string;
+  /** 2026-12-08 — eine Datei einer Galerie: die Kennung der Galerie (`ALBUM_TYPE`), in der sie steht. */
+  readonly in?: string;
+  /** Eine Galerie: wie viele Dateien, wie viele Bytes zusammen. */
+  readonly files?: number;
+  readonly bytes?: number;
 }
 
 /* -- Geheimnis, Kennung, Schlüssel ------------------------------------------------------------- */
@@ -251,7 +256,62 @@ function readLabel(json: string): ShareLabel | null {
       size: typeof o.size === 'number' ? o.size : 0,
       secret: o.secret,
       to: Array.isArray(o.to) ? o.to.filter((t): t is string => typeof t === 'string') : [],
-      ...(typeof o.via === 'string' && o.via !== '' ? { via: o.via.slice(0, 40) } : {})
+      ...(typeof o.via === 'string' && o.via !== '' ? { via: o.via.slice(0, 40) } : {}),
+      ...(typeof o.in === 'string' && o.in !== '' ? { in: o.in.slice(0, 64) } : {}),
+      ...(typeof o.files === 'number' && o.files >= 0 ? { files: o.files } : {}),
+      ...(typeof o.bytes === 'number' && o.bytes >= 0 ? { bytes: o.bytes } : {})
+    };
+  } catch {
+    return null;
+  }
+}
+
+/* -- Eine Galerie: mehrere Dateien hinter EINEM Link (2026-12-08) ------------------------------------
+ *
+ * Die Galerie ist selbst ein Link wie jeder andere: ihre „Datei" ist ein kleines JSON mit den
+ * Geheimnissen der Dateien darin. Jede Datei bleibt ein eigener Link (eigene Hülle, in Stücken,
+ * bis 250 MB); wer den Link der Galerie hat, öffnet das JSON und damit alle. Der Dienst sieht
+ * nur Kennungen — welche zusammengehören, steht nur in der versiegelten Galerie (und, für den
+ * Absender, in den Etiketten: `in`).
+ */
+
+export const ALBUM_TYPE = 'application/vnd.recreatio.album+json';
+
+export interface AlbumItem {
+  /** Das Geheimnis des Links dieser Datei (base64url). */
+  readonly secret: string;
+  readonly name: string;
+  readonly type: string;
+  readonly size: number;
+}
+
+export interface Album {
+  readonly title: string;
+  readonly createdAt: string;
+  readonly items: readonly AlbumItem[];
+}
+
+export const packAlbum = (album: Album): Uint8Array => new TextEncoder().encode(JSON.stringify({ v: 1, kind: 'recreatio.album', ...album }));
+
+/** Die Galerie aus ihrer Datei — `null`: keine (oder beschädigt). */
+export function readAlbum(bytes: Uint8Array): Album | null {
+  try {
+    const o = JSON.parse(new TextDecoder().decode(bytes)) as { kind?: unknown; title?: unknown; createdAt?: unknown; items?: unknown };
+    if (o.kind !== 'recreatio.album' || !Array.isArray(o.items)) return null;
+    const items: AlbumItem[] = [];
+    for (const raw of o.items as Partial<AlbumItem>[]) {
+      if (typeof raw?.secret !== 'string' || secretOf(raw.secret) === null) continue;
+      items.push({
+        secret: raw.secret,
+        name: cleanName(typeof raw.name === 'string' ? raw.name : 'plik'),
+        type: typeof raw.type === 'string' && raw.type !== '' ? raw.type : 'application/octet-stream',
+        size: typeof raw.size === 'number' && raw.size >= 0 ? raw.size : 0
+      });
+    }
+    return {
+      title: typeof o.title === 'string' ? o.title.slice(0, 120) : '',
+      createdAt: typeof o.createdAt === 'string' ? o.createdAt : '',
+      items
     };
   } catch {
     return null;

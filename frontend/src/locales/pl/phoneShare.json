@@ -129,5 +129,54 @@
     "code": "Kod połączenia",
     "copyCode": "Kopiuj kod",
     "title": "Thunderbird"
+  },
+  "album": {
+    "photos": {
+      "one": "{count} zdjęcie",
+      "few": "{count} zdjęcia",
+      "many": "{count} zdjęć",
+      "other": "{count} zdjęcia"
+    },
+    "files": {
+      "one": "{count} plik",
+      "few": "{count} pliki",
+      "many": "{count} plików",
+      "other": "{count} pliku"
+    },
+    "untitled": "Album",
+    "meta": {
+      "one": "{count} plik · razem {size}",
+      "few": "{count} pliki · razem {size}",
+      "many": "{count} plików · razem {size}",
+      "other": "{count} pliku · razem {size}"
+    },
+    "downloadAll": "Pobierz wszystko (ZIP)",
+    "fetching": "Pobieram {n} z {total}…",
+    "packing": "Pakuję ZIP…",
+    "nothing": "Nie udało się pobrać żadnego pliku.",
+    "someMissing": {
+      "one": "Nie udało się pobrać {count} pliku — brak go w ZIP.",
+      "few": "Nie udało się pobrać {count} plików — brak ich w ZIP.",
+      "many": "Nie udało się pobrać {count} plików — brak ich w ZIP.",
+      "other": "Nie udało się pobrać {count} pliku — brak go w ZIP."
+    },
+    "saveFailed": "Nie udało się zapisać.",
+    "openVideo": "Odtwórz film {name}",
+    "openPhoto": "Otwórz zdjęcie {name}",
+    "gone": "Niedostępny",
+    "loading": "pobieranie {percent}%",
+    "removeBody": {
+      "one": "Link przestanie działać od razu — także u tych, którzy już go dostali. Usunięty zostanie też {count} plik w nim.",
+      "few": "Link przestanie działać od razu — także u tych, którzy już go dostali. Usunięte zostaną też {count} pliki w nim.",
+      "many": "Link przestanie działać od razu — także u tych, którzy już go dostali. Usuniętych zostanie też {count} plików w nim.",
+      "other": "Link przestanie działać od razu — także u tych, którzy już go dostali. Usunięte zostaną też pliki w nim ({count})."
+    },
+    "count": {
+      "one": "album, {count} plik",
+      "few": "album, {count} pliki",
+      "many": "album, {count} plików",
+      "other": "album, {count} pliku"
+    },
+    "together": "Kilka plików jako jeden link (album)"
   }
 }

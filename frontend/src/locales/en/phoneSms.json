@@ -59,6 +59,13 @@
     "withLinks": {
       "one": "with {count} link",
       "other": "with {count} links"
+    },
+    "albumHow": "Several files",
+    "albumOne": "one link (album)",
+    "albumEach": "a link for each",
+    "withAlbum": {
+      "one": "with an album of {count} file",
+      "other": "with an album of {count} files"
     }
   },
   "title": "SMS",

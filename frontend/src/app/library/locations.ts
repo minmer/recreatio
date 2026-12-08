@@ -751,6 +751,44 @@ const highOf = (p: Path): number[] => Array.from({ length: Math.max(DEPTH, p.len
 const hasGaps = (a: Span, b: Span): boolean =>
   [a.from, a.to, b.from, b.to].some((p) => p.slice(0, -1).includes(null) || (p.includes(null) && p.some((x) => x !== null)));
 
+/** Die Ebenen, die ein Stück nennt (Anfang oder Ende). */
+const shapeOf = (s: Span): number[] => {
+  const out: number[] = [];
+  for (let i = 0; i < Math.max(s.from.length, s.to.length); i += 1) if ((s.from[i] ?? null) !== null || (s.to[i] ?? null) !== null) out.push(i);
+  return out;
+};
+
+/**
+ * 2026-12-08 — ZWEI ZWEIGE DER GLIEDERUNG? Bei `outline` zählt die Art der Ebene, nicht nur die Zahl:
+ * „ks. 1, § 1, ak. 1–2" und „cz. 1, rozdz. 1, ak. 1–8" sind verschiedene Stellen, obwohl „ak. 1" in beiden steht.
+ * Fehlen darf eine Ebene oben (der Band nicht genannt) oder unten (feiner); fehlt einem Stück eine Ebene
+ * MITTEN zwischen seinen eigenen Ebenen, die das andere nennt, ist es ein anderer Zweig. Teilen zwei Stücke
+ * keine einzige Ebene („cz. 1" und „ks. 1"), lässt sich nichts gleichsetzen — auch dann getrennt.
+ * Nennt das eine Stück nur Ebenen des anderen, bleibt es beim Vergleich Ebene für Ebene.
+ */
+function otherBranch(a: Span, b: Span): boolean {
+  const sa = shapeOf(a), sb = shapeOf(b);
+  if (sa.length === 0 || sb.length === 0) return false;
+  if (sa.every((i) => sb.includes(i)) || sb.every((i) => sa.includes(i))) return false;
+  if (!sa.some((i) => sb.includes(i))) return true;
+  const skips = (own: number[], other: number[]) => other.some((i) => !own.includes(i) && i > own[0]! && i < own[own.length - 1]!);
+  return skips(sa, sb) || skips(sb, sa);
+}
+
+/**
+ * 2026-12-08 — Nennen alle vier Enden dieselben Ebenen („ks. 1, § 1, ak. 3" bis „ks. 1, § 3, ak. 4"), ist ein Stück ein
+ * Bereich in der Ordnung des Werks: von § 1 ak. 3 bis § 3 ak. 4 — nicht „§ 1–3 und zugleich ak. 3–4". Dann die genannten
+ * Zahlen der Reihe nach verglichen ([a.from, a.to, b.from, b.to]); sonst `null`.
+ */
+function sameShape(a: Span, b: Span): number[][] | null {
+  const ends = [a.from, a.to, b.from, b.to];
+  const len = Math.max(...ends.map((p) => p.length));
+  const pattern = (p: Path) => Array.from({ length: len }, (_, i) => ((p[i] ?? null) === null ? '0' : '1')).join('');
+  const first = pattern(ends[0]!);
+  if (!first.includes('1') || ends.some((p) => pattern(p) !== first)) return null;
+  return ends.map((p) => p.filter((x): x is number => x !== null));
+}
+
 /**
  * BERÜHREN SICH ZWEI STÜCKE? Bei Pfaden ohne Lücke: als Bereiche in der Ordnung des Werks
  * (ein kürzerer Pfad umfasst alles darunter). Bei `outline` (Ebenen dürfen fehlen): Ebene
@@ -758,6 +796,9 @@ const hasGaps = (a: Span, b: Span): boolean =>
  */
 export function overlap(a: Span, b: Span): boolean {
   if (hasGaps(a, b)) {
+    if (otherBranch(a, b)) return false;
+    const c = sameShape(a, b);
+    if (c !== null) return compare(c[0], c[3]) <= 0 && compare(c[2], c[1]) <= 0;
     for (let i = 0; i < Math.max(a.from.length, b.from.length); i += 1) {
       const af = a.from[i] ?? null, at = a.to[i] ?? af, bf = b.from[i] ?? null, bt = b.to[i] ?? bf;
       if (af === null || bf === null || at === null || bt === null) continue;
@@ -771,6 +812,9 @@ export function overlap(a: Span, b: Span): boolean {
 /** Umfasst `a` ganz `b`? (Das Kapitel umfasst den Vers, der Vers nicht das Kapitel.) */
 export function contains(a: Span, b: Span): boolean {
   if (hasGaps(a, b)) {
+    if (otherBranch(a, b)) return false;
+    const c = sameShape(a, b);
+    if (c !== null) return compare(c[0], c[2]) <= 0 && compare(c[3], c[1]) <= 0;
     for (let i = 0; i < Math.max(a.from.length, b.from.length); i += 1) {
       const af = a.from[i] ?? null, at = a.to[i] ?? af, bf = b.from[i] ?? null, bt = b.to[i] ?? bf;
       if (af === null || at === null) continue;

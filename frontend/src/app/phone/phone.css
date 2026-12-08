@@ -178,6 +178,20 @@
 .ph-shared-patience { display: flex; gap: var(--wk-space-2); align-items: flex-start; margin: 0; padding: var(--wk-space-2) var(--wk-space-3); border-radius: var(--wk-radius-sm); background: var(--wk-accent-soft); color: var(--wk-ink-2); }
 .ph-shared-patience > svg { flex: none; margin-top: 0.15em; }
 
+/* 2026-12-08 — ein Album hinter einem Link: Kacheln für Fotos und Filme (öffnen den Betrachter), darunter die übrigen Dateien. */
+.ph-album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: var(--wk-space-1); }
+.ph-album-tile { position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 0; overflow: hidden; border: 0; border-radius: var(--wk-radius-xs); background: var(--wk-sunk); color: var(--wk-muted); cursor: pointer; }
+.ph-album-tile > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ph-album-tile > small { position: absolute; right: var(--wk-space-1); bottom: var(--wk-space-1); padding: 0 var(--wk-space-1); border-radius: var(--wk-radius-xs); background: var(--wk-scrim); color: var(--wk-on-accent); font-size: var(--wk-text-xs); }
+.ph-album-tile > small.ph-album-bad { left: var(--wk-space-1); text-align: center; }
+.ph-album-tile:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
+.ph-album-files { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); }
+.ph-album-file { display: flex; flex-wrap: wrap; align-items: center; padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); }
+.ph-album-file > * { margin-right: var(--wk-space-2); }
+.ph-album-file-name { display: inline-flex; align-items: center; flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.ph-album-file-name > svg { flex: none; margin-right: var(--wk-space-2); }
+.ph-album-file > small { color: var(--wk-muted); font-size: var(--wk-text-xs); }
+
 /* Die eigenen Links. */
 .ph-shares-intro { margin: 0 0 var(--wk-space-3); color: var(--wk-muted); }
 .ph-shares { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); }
@@ -199,6 +213,9 @@
 .ph-share-days { display: inline-flex; align-items: center; color: var(--wk-muted); font-size: var(--wk-text-sm); }
 .ph-share-days > span { margin-right: var(--wk-space-2); }
 .ph-share-days select { min-height: var(--wk-control-h-sm); }
+.ph-share-album { display: inline-flex; align-items: center; font-size: var(--wk-text-sm); }
+.ph-share-album > input { margin: 0 var(--wk-space-2) 0 0; }
+.ph-share small.ph-share-members { overflow-wrap: anywhere; }
 .ph-share-add-note { margin: 0; color: var(--wk-muted); font-size: var(--wk-text-sm); }
 .ph-sending { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); }
 .ph-send .ph-progress { display: block; }

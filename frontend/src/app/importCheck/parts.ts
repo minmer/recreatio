@@ -20,6 +20,7 @@ import { planLibraryImport, type ImportBase } from '../library/libraryJson';
 import { planLiturgyImport, problemLine } from '../library/liturgy/liturgyJson';
 import { effectiveEntities } from '../library/liturgy/defaults';
 import { planWorkWithText, previewPortions } from '../library/sourceImport';
+import { checkTex } from '../ui/tex/katexCore';
 import { portionDocs } from '../library/sourceText';
 import { planQuotes, type QuoteBase } from '../library/libraryQuotes';
 import { planScriptoriumImport } from '../scriptorium/scriptoriumJson';
@@ -205,7 +206,8 @@ export const checkWorkWithText = (doc: unknown): RawCheck => {
   const read = readDoc(doc);
   if ('error' in read) return { errors: [read.error] };
   return planned(NOTE_EMPTY(), () => {
-    const plan = planWorkWithText(read.value, NO_ENTRIES);
+    /* 2026-12-08 — die Wzory gesetzt wie in der App (KaTeX mit den Makra der Ausgabe), nicht nur gelesen. */
+    const plan = planWorkWithText(read.value, NO_ENTRIES, undefined, checkTex);
     if ('error' in plan) return plan;
     const p = plan as unknown as { lines?: readonly string[]; warnings?: readonly string[]; library?: { lines: readonly string[]; warnings: readonly string[] } };
     return { lines: [...(p.library?.lines ?? []), ...(p.lines ?? [])], warnings: [...(p.library?.warnings ?? []), ...(p.warnings ?? [])] };
@@ -220,7 +222,7 @@ export const checkSourceText = (doc: unknown): RawCheck => {
     const named = isObject(read.value) && typeof read.value.work === 'string' ? read.value.work.trim().replace(/^@/, '') : '';
     const work = named === '' ? SAMPLE_WORK : { ...SAMPLE_WORK, id: named, key: named } as LibEntry;
     /* 2026-12-08 — wie der Import: auch ein Dokument mit "portions" (vorher Fehler „blocks"), mit Überschneidungen zwischen den Teilen und je Teil einer Zeile. */
-    return previewPortions(work, undefined, portionDocs(read.value));
+    return previewPortions(work, undefined, portionDocs(read.value), checkTex);
   });
 };
 

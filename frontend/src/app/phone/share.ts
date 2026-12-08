@@ -19,7 +19,7 @@ import { API, call, Unreachable, WorkspaceError } from '../core/session';
 import { fetchRange, RangeOffline, RangeRefused } from '../core/rangeFetch';
 import type { PhoneCtx } from './phoneContext';
 import {
-  cleanName, deviceName, isPieced, newDeviceKey, newSecret, openDevice, openLabel, openPiece, openPiecedHead, openShare, pairingCode, piecedHeadEnd,
+  ALBUM_TYPE, cleanName, deviceName, packAlbum, type AlbumItem, isPieced, newDeviceKey, newSecret, openDevice, openLabel, openPiece, openPiecedHead, openShare, pairingCode, piecedHeadEnd,
   piecesFor, pieceSpan, sealDevice, sealLabel, sealPiece, sealPiecedHead, sealShare, SHARE_BIG_MAX, SHARE_MAX, SHARE_PIECE, shareHeadOf, shareKeys,
   shareLink, SHARE_DAYS, withoutPlace, type DeviceDoc, type ShareHead, type ShareLabel
 } from './shareSeal';
@@ -110,10 +110,23 @@ interface ShareOptions {
   readonly onProgress?: (done: number, total: number) => void;
   /** Anhalten — auch schon beim Lesen und Versiegeln (dann geht gar nichts hinaus). */
   readonly signal?: AbortSignal;
+  /** 2026-12-08 — ein schon gewürfeltes Geheimnis (die Galerie: ihre Kennung steht vorher in den Etiketten ihrer Dateien). */
+  readonly secret?: Uint8Array;
+  /** Was das Etikett dazu weiss: in welcher Galerie; als Galerie: wie viele Dateien, wie viele Bytes. */
+  readonly label?: Pick<ShareLabel, 'in' | 'files' | 'bytes'>;
+}
+
+/** Was ein neuer Link ist. */
+export interface Shared {
+  readonly id: string;
+  readonly link: string;
+  /** Das Geheimnis (base64url). */
+  readonly secret: string;
+  readonly expiresAt: string;
 }
 
 /** EINE DATEI TEILEN: versiegeln, hinauf, den Link zurück. */
-export async function shareFile(ctx: PhoneCtx, file: File, options: ShareOptions): Promise<{ id: string; link: string; expiresAt: string }> {
+export async function shareFile(ctx: PhoneCtx, file: File, options: ShareOptions): Promise<Shared> {
   if (file.size > SHARE_BIG_MAX) throw new WorkspaceError(t('phoneShare.err.tooBig'));
   if (file.size > ONE_PIECE_UP_TO) {
     try {
@@ -131,7 +144,7 @@ export async function shareFile(ctx: PhoneCtx, file: File, options: ShareOptions
 class NoPieces extends Error {}
 
 /** In EINER Hülle (Fassung 1) — bis 8 MB immer, bis 25 MB, wo der Dienst keine Stücke kennt. */
-async function shareWhole(ctx: PhoneCtx, file: File, options: ShareOptions): Promise<{ id: string; link: string; expiresAt: string }> {
+async function shareWhole(ctx: PhoneCtx, file: File, options: ShareOptions): Promise<Shared> {
   const halt = () => { if (options.signal?.aborted === true) throw new ShareStopped(); };
   let raw: Uint8Array;
   try {
@@ -143,16 +156,16 @@ async function shareWhole(ctx: PhoneCtx, file: File, options: ShareOptions): Pro
   halt();
   const { head, bytes } = shareHeadOf(file.name, file.type, raw);
 
-  const secret = newSecret();
+  const secret = options.secret ?? newSecret();
   const { id, sealed } = await sealShare(secret, head, bytes);
-  const label: ShareLabel = { ...head, secret: toBase64Url(secret), to: [...(options.to ?? [])] };
+  const label: ShareLabel = { ...head, secret: toBase64Url(secret), to: [...(options.to ?? [])], ...options.label };
   const sealedLabel = await sealLabel(ctx.newest.key, id, label);
   halt();
   const said = await put(
     `/workspace/phone/${encodeURIComponent(ctx.areaId)}/share/${id}?epoch=${ctx.newest.epoch}&days=${options.days}`,
     sealed, { 'X-Share-Label': toBase64Url(sealedLabel) }, options.onProgress, options.signal
   ) as { expiresAt?: string } | null;
-  return { id, link: shareLink(secret), expiresAt: said?.expiresAt ?? '' };
+  return { id, link: shareLink(secret), secret: toBase64Url(secret), expiresAt: said?.expiresAt ?? '' };
 }
 
 const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
@@ -196,7 +209,7 @@ async function putPatiently(
  * jedes geht für sich hinauf und wird bei einem Aussetzer allein wiederholt. Am
  * Ende setzt der Dienst sie zusammen (`finish`).
  */
-async function sharePieced(ctx: PhoneCtx, file: File, options: ShareOptions): Promise<{ id: string; link: string; expiresAt: string }> {
+async function sharePieced(ctx: PhoneCtx, file: File, options: ShareOptions): Promise<Shared> {
   const halt = () => { if (options.signal?.aborted === true) throw new ShareStopped(); };
   const type = file.type === '' ? 'application/octet-stream' : file.type;
 
@@ -207,10 +220,10 @@ async function sharePieced(ctx: PhoneCtx, file: File, options: ShareOptions): Pr
   }
   const head: ShareHead = { name: cleanName(file.name), type, size: source.size };
 
-  const secret = newSecret();
+  const secret = options.secret ?? newSecret();
   const keys = await shareKeys(secret);
   const pieces = piecesFor(head.size);
-  const label: ShareLabel = { ...head, secret: toBase64Url(secret), to: [...(options.to ?? [])] };
+  const label: ShareLabel = { ...head, secret: toBase64Url(secret), to: [...(options.to ?? [])], ...options.label };
   const sealedLabel = await sealLabel(ctx.newest.key, keys.id, label);
   const base = `/workspace/phone/${encodeURIComponent(ctx.areaId)}/share/${keys.id}`;
 
@@ -242,7 +255,7 @@ async function sharePieced(ctx: PhoneCtx, file: File, options: ShareOptions): Pr
   const said = await finishPatiently(
     `${base}/finish?epoch=${ctx.newest.epoch}&days=${options.days}&parts=${pieces + 1}`, toBase64Url(sealedLabel), options.signal
   );
-  return { id: keys.id, link: shareLink(secret), expiresAt: said?.expiresAt ?? '' };
+  return { id: keys.id, link: shareLink(secret), secret: toBase64Url(secret), expiresAt: said?.expiresAt ?? '' };
 }
 
 /**
@@ -271,6 +284,67 @@ export async function shareFilesAsLinks(
     links.push(link);
   }
   return links;
+}
+
+/* -- Eine Galerie: mehrere Dateien, EIN Link (2026-12-08, `shareSeal.ts`) ---------------------------- */
+
+/** Das Geheimnis der Galerie je Versuchsreihe (`uploaded`): ein zweiter Versuch nach einem Abbruch baut dieselbe Galerie fertig. */
+const albumSecrets = new WeakMap<Map<File, string>, Uint8Array>();
+
+/** Wie eine Galerie heisst: „Zdjęcia (5)", wenn nur Fotos darin sind, sonst „Pliki (5)". */
+export const albumTitle = (files: readonly { readonly type: string }[]): string =>
+  files.every((f) => f.type.startsWith('image/')) ? t('phoneShare.album.photos', { count: files.length }) : t('phoneShare.album.files', { count: files.length });
+
+/**
+ * MEHRERE DATEIEN, EIN LINK: jede Datei geht hinauf wie sonst (eigene Hülle, eigener Link, im
+ * Etikett `in` die Galerie), danach die Galerie selbst — ein kleines JSON mit ihren
+ * Geheimnissen. Was schon oben war (`uploaded`, ein zweiter Versuch), geht nicht noch einmal.
+ * `onProgress`: 0…1 über alle Bytes; `null` am Ende.
+ */
+export async function shareAlbum(
+  open: () => Promise<PhoneCtx>, files: readonly File[],
+  options: {
+    readonly days: number; readonly to?: readonly string[]; readonly uploaded: Map<File, string>;
+    readonly onProgress?: (fraction: number | null) => void; readonly signal?: AbortSignal; readonly title?: string;
+  }
+): Promise<Shared> {
+  let albumSecret = albumSecrets.get(options.uploaded);
+  if (albumSecret === undefined) { albumSecret = newSecret(); albumSecrets.set(options.uploaded, albumSecret); }
+  const { id: albumId } = await shareKeys(albumSecret);
+  const total = files.reduce((n, f) => n + f.size, 0) || 1;
+  let before = 0;
+  const items: AlbumItem[] = [];
+  try {
+    for (const file of files) {
+      let link = options.uploaded.get(file) ?? null;
+      if (link === null) {
+        options.onProgress?.(before / total);
+        link = (await shareFile(await open(), file, {
+          days: options.days, to: options.to, signal: options.signal, label: { in: albumId },
+          onProgress: (done, all) => options.onProgress?.((before + (all > 0 ? (done / all) * file.size : 0)) / total)
+        })).link;
+        options.uploaded.set(file, link);
+      }
+      before += file.size;
+      items.push({ secret: link.slice(link.lastIndexOf('/') + 1), name: cleanName(file.name), type: file.type || 'application/octet-stream', size: file.size });
+    }
+    const title = options.title ?? albumTitle(files);
+    const album = new File([packAlbum({ title, createdAt: new Date().toISOString(), items }) as BlobPart], `${title}.json`, { type: ALBUM_TYPE });
+    const made = await shareFile(await open(), album, {
+      days: options.days, to: options.to, signal: options.signal, secret: albumSecret, label: { files: items.length, bytes: before }
+    });
+    /* Fertig: eine neue Galerie aus derselben Reihe bekommt ein neues Geheimnis. */
+    albumSecrets.delete(options.uploaded);
+    return made;
+  } finally {
+    options.onProgress?.(null);
+  }
+}
+
+/** Zurückziehen samt den Dateien darin (die Liste weiss, welche: `in` im Etikett). */
+export async function unshareAlbum(ctx: PhoneCtx, id: string, members: readonly string[]): Promise<void> {
+  for (const one of members) await unshare(ctx, one).catch(() => undefined);
+  await unshare(ctx, id);
 }
 
 /** Zusammensetzen lassen — auch das darf einmal am Netz scheitern; ein zweites Mal sagt der Dienst „schon da". */

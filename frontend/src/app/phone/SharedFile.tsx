@@ -9,21 +9,29 @@
  * um Geduld. Vorher stand dort nur ein schimmernder Platzhalter ohne sichtbaren Text.
  *
  * Geöffnet wird hier — der Schlüssel steht nur im Link, der Dienst kennt ihn nicht.
+ *
+ * 2026-12-08 — IST ES EINE GALERIE (`ALBUM_TYPE`, mehrere Dateien hinter einem Link), zeigt
+ * `SharedAlbum.tsx` sie: ein Gitter, „Pobierz wszystko", die Ansicht zum Durchwischen.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { fmtDate, useT } from '../core/i18n';
 import { Icon } from '../ui/icons';
+import { later } from '../ui/later';
 import { loadShare, ShareBroken, ShareGone, shareInfo } from './share';
-import { secretOf, shareKeys, shownAs, sizeText, type ShareHead } from './shareSeal';
+import { ALBUM_TYPE, readAlbum, secretOf, shareKeys, shownAs, sizeText, type Album, type ShareHead } from './shareSeal';
 import './phone.css';
+
+/* Die Galerie erst, wenn der Link eine ist — sie zieht die Bildansicht des Chats nach sich. */
+const SharedAlbum = later(() => import('./SharedAlbum').then((m) => m.SharedAlbum));
 
 type State =
   | { readonly step: 'info' }
   | { readonly step: 'loading'; readonly size: number; readonly done: number; readonly expiresAt: string }
   | { readonly step: 'opening'; readonly size: number; readonly expiresAt: string }
   | { readonly step: 'ready'; readonly head: ShareHead; readonly url: string; readonly expiresAt: string }
+  | { readonly step: 'album'; readonly album: Album; readonly expiresAt: string }
   | { readonly step: 'failed'; readonly message: string };
 
 const until = (at: string) => fmtDate(new Date(at), { day: 'numeric', month: 'long', year: 'numeric' });
@@ -89,6 +97,11 @@ export function SharedFile({ secret: text }: { secret: string }) {
       setState({ step: 'opening', size, expiresAt });
       await painted();
       if (!alive) return;
+      if (opened.head.type === ALBUM_TYPE) {
+        const album = readAlbum(new Uint8Array(await opened.blob.arrayBuffer()));
+        if (alive) setState(album === null ? { step: 'failed', message: t('phoneShare.file.broken') } : { step: 'album', album, expiresAt });
+        return;
+      }
       const shown = shownAs(opened.head.type);
       const url = URL.createObjectURL(shown === null ? new Blob([opened.blob], { type: 'application/octet-stream' }) : opened.blob);
       if (made.current !== null) URL.revokeObjectURL(made.current);
@@ -100,6 +113,8 @@ export function SharedFile({ secret: text }: { secret: string }) {
 
   const kind = state.step === 'ready' ? shownAs(state.head.type) : null;
   const busy = state.step === 'info' || state.step === 'loading' || state.step === 'opening';
+  if (state.step === 'album') return <SharedAlbum album={state.album} expiresAt={state.expiresAt} />;
+
   return (
     <div className="ph-shared">
       {busy && (

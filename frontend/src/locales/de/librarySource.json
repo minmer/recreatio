@@ -64,6 +64,8 @@
     "texFixed": "In Formeln korrigiert ({n}×): {what}.",
     "macrosHoisted": "Makros aus Definitionen in Formeln ({list}) zu den Makros des Textes hinzugefügt — sie gelten im ganzen Text.",
     "strayDollar": "Ein einzelnes $-Zeichen ({list}) — schreibe ein Dollarzeichen als \\$, eine Formel als $…$ ohne Leerzeichen direkt an den $-Zeichen.",
+    "mathGlued": "Zusammengeklebte Formeln ({list}): ein $$…$$, in dem selbst ein $ steht — der Leser nimmt alles vom ersten $$ bis zum nächsten $$ als EINE abgesetzte Formel (KaTeX: „Can't use function '$' in math mode“). Jede Formel im Text schließen und vor die nächste ein Leerzeichen: $a$ und $b$, eine abgesetzte Formel als eigenes $$…$$.",
+    "mathAdjacent": "Formeln ohne Leerzeichen nebeneinander ({list}): $x$$y$ — hier zwei Formeln, Markdown, Pandoc und EPUB-Werkzeuge lesen das $$ aber als abgesetzte Formel. Schreibe $x$ $y$ oder eine Formel $x y$.",
     "andOthers": {
       "one": " und {count} weitere",
       "other": " und {count} weitere"
@@ -73,6 +75,7 @@
       "other": " und {count} weitere Lücken"
     },
     "texError": "{where}: Formel {tex} — {error}",
+    "texMerged": "„\\{name}“ ist kein Befehl — ein Befehlsname endet beim ersten Zeichen, das kein Buchstabe ist; gemeint „\\{known} {rest}“ (oder ein Makro in edition.macros)? Nicht automatisch geändert.",
     "texMore": {
       "one": "…und noch {count} Formel, die sich nicht setzen lässt — der Leser zeigt sie als LaTeX-Code.",
       "other": "…und noch {count} Formeln, die sich nicht setzen lassen — der Leser zeigt sie als LaTeX-Code."

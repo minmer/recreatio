@@ -68,6 +68,16 @@ internal static class ImportCheckChecks
         var calendar = AiMcpTools.CheckResultOf((await ImportCheck.RunAsync("calendar", """{ "format": "recreatio/calendar", "version": 1, "appointments": [ { "title": "A", "start": "2026-12-01T10:00" }, { "start": "2026-12-02T10:00" } ] }""", null, "pl", CancellationToken.None)).Json, null, null, null, 0);
         check(calendar.Ok && calendar.WarningCount == 1, $"a calendar is planned, the appointment without title is a warning: {string.Join(" | ", calendar.Warnings.Select(w => w.Text))}");
 
+        /* 2026-12-08 — Quellentext: zwei Zweige der Gliederung mit denselben ak.-Zahlen überschneiden sich nicht; die Wzory setzt KaTeX auch hier (Jint). */
+        var text = AiMcpTools.CheckResultOf((await ImportCheck.RunAsync("source-text", """
+            { "format": "recreatio/source-text", "version": 1, "scheme": "outline", "portions": [
+              { "portion": { "key": "cz1-r1", "label": "A", "order": 1 }, "blocks": [ { "type": "paragraph", "loc": "cz. 1, rozdz. 1, ak. 1", "text": "a" }, { "type": "paragraph", "loc": "cz. 1, rozdz. 1, ak. 8", "text": "b" } ] },
+              { "portion": { "key": "ks1-s1", "label": "B", "order": 2 }, "blocks": [ { "type": "paragraph", "loc": "ks. 1, § 1, ak. 1", "text": "$\\DeltaS$" }, { "type": "paragraph", "loc": "ks. 1, § 1, ak. 2", "text": "$x^2$" } ] } ] }
+            """, null, "en", CancellationToken.None)).Json, null, null, null, 0);
+        var textSays = string.Join(" | ", text.Warnings.Select(w => w.Text).Concat(text.Changes));
+        check(text.Ok && !textSays.Contains("overlap") && textSays.Contains("\\Delta S") && !textSays.Contains("still running"),
+            $"source-text on the server: no false overlap between branches, formulas typeset with a split suggested: {textSays}");
+
         /* 5. Die Form der Antwort: Zahlen ganz, Zeilen und Beispiele gekürzt. */
         var many = JsonSerializer.Serialize(new
         {

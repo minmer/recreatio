@@ -26,6 +26,7 @@ export * as src from '${app}library/sourceText';
 export * as srcImp from '${app}library/sourceImport';
 export * as lab from '${app}library/textLabels';
 export { checkSourceText } from '${app}importCheck/parts';
+export { checkTex } from '${app}ui/tex/katexCore';
 `);
 await build({
   entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic',
@@ -160,6 +161,75 @@ try {
   assert.ok((checked.errors ?? []).length === 0 && checked.changes.length === 2 && checked.warnings.some((w) => w.includes('[kopia]') && w.includes('[proprium]')),
     `check_import source-text reads portions, one line per part, duplicates named: ${JSON.stringify(checked)}`);
   ok('check_import source-text: a document with portions, lines per part, duplicate content named');
+
+  /* -- 7. Gliederung: Art UND Zahl jeder Ebene (Principia-Fall, synthetisch) ------------------------ */
+  const O = (t) => { const p = P(t, 'outline'); assert.equal(p.rest, '', `"${t}" read completely`); return p.spans[0]; };
+  const ov = (x, y) => loc.overlap(O(x), O(y));
+  const co = (x, y) => loc.contains(O(x), O(y));
+  assert.deepEqual([ov('ks. 1, § 1, ak. 1–2', 'cz. 1, rozdz. 1, ak. 1–8'), ov('cz. 1, rozdz. 1, ak. 1–8', 'ks. 1, § 1, ak. 1–2'), co('cz. 1, rozdz. 1, ak. 1–8', 'ks. 1, § 1, ak. 1–2')], [false, false, false],
+    'ks./§/ak. and cz./rozdz./ak. are different branches although both say ak. 1 (both directions)');
+  assert.deepEqual([ov('ks. 1, § 1, ak. 3', 'ks. 2, § 1, ak. 3'), ov('cz. 1, rozdz. 2, ak. 1', 'cz. 2, rozdz. 2, ak. 1'), ov('cz. 1', 'ks. 1')], [false, false, false],
+    'identical numbers in different branches: different book, different part, no shared level at all');
+  assert.deepEqual([co('rozdz. 3', 'rozdz. 3, ak. 5'), co('rozdz. 3, ak. 5', 'rozdz. 3'), ov('rozdz. 3, ak. 5', 'rozdz. 3, § 2, ak. 5'), ov('t. 1, rozdz. 3', 'rozdz. 3, ak. 5'), co('cz. 3, ks. 1', 'cz. 3, ks. 1, § 1, ak. 1'), ov('ks. 1, § 1, ak. 1', 'cz. 3, ks. 1, § 1, ak. 1')], [true, false, true, true, true, true],
+    'nesting: a chapter contains its paragraph; a citation may leave out a level above (t.) or in between (§) — still found');
+  assert.deepEqual([ov('rozdz. 1, ak. 1–4', 'rozdz. 1, ak. 5–8'), ov('rozdz. 1, ak. 1–5', 'rozdz. 1, ak. 4–8'), co('rozdz. 1, ak. 1–5', 'rozdz. 1, ak. 4–8'), co('rozdz. 1, ak. 1–8', 'rozdz. 1, ak. 4–5')], [false, true, false, true],
+    'ranges: adjacent do not overlap, genuinely overlapping do (neither contains the other), nested are contained');
+  const multi = { from: O('ks. 1, § 1, ak. 3').from, to: O('ks. 1, § 3, ak. 4').to };
+  assert.deepEqual([loc.overlap(multi, O('ks. 1, § 2, ak. 7')), loc.overlap(multi, O('ks. 1, § 3, ak. 5')), loc.overlap(multi, O('ks. 1, § 1, ak. 2')), loc.contains(multi, O('ks. 1, § 2, ak. 9'))], [true, false, false, true],
+    'a part from § 1 ak. 3 to § 3 ak. 4 is a range in the order of the work (§ 2 ak. 7 inside, § 3 ak. 5 and § 1 ak. 2 outside)');
+  assert.deepEqual([JSON.stringify(O('cz. 3, ks. 1, § 1, ak. 1')), JSON.stringify(O('t. 0, ks. II, § 10, ak. 1')), loc.formatPlace(P('r. III, ak. 2', 'outline'))],
+    [JSON.stringify({ from: [null, 3, 1, null, 1, 1], to: [null, 3, 1, null, 1, 1] }), JSON.stringify({ from: [0, null, 2, null, 10, 1], to: [0, null, 2, null, 10, 1] }), 'rozdz. 3, ak. 2'],
+    'the proposed edition architecture cz. 3, ks. 1, § 1, ak. 1 is read level by level; zero and roman numbers; canonical form');
+  const OD = (k, order, blocks) => doc(k, order, blocks, { scheme: 'outline' });
+  const book = OD('ks1-s1', 2, [{ type: 'paragraph', loc: 'ks. 1, § 1, ak. 1', text: 'b1' }, { type: 'paragraph', loc: 'ks. 1, § 1, ak. 2', text: 'b2' }]);
+  const intro = OD('cz1-r1', 1, Array.from({ length: 8 }, (_, i) => ({ type: 'paragraph', loc: `cz. 1, rozdz. 1, ak. ${i + 1}`, text: `i${i + 1}` })));
+  assert.deepEqual(srcImp.previewPortions(W, undefined, [intro, book]).warnings, [], 'two portions in different branches with the same ak. numbers: no overlap warning');
+  const sameAgain = srcImp.previewPortions(W, undefined, [intro, OD('cz1-r1b', 3, [{ type: 'paragraph', loc: 'cz. 1, rozdz. 1, ak. 4', text: 'x' }, { type: 'paragraph', loc: 'cz. 1, rozdz. 1, ak. 9', text: 'y' }])]).warnings;
+  assert.ok(sameAgain.length === 1 && sameAgain[0].includes('[cz1-r1b]') && sameAgain[0].includes('rozdz. 1, ak. 4–9'), `a genuine overlap in the same branch is still named: ${sameAgain}`);
+  let om;
+  for (const [i, d] of [intro, book].entries()) om = src.readManifest(src.nextManifest(om, W.id, plan(d, om), `o${i}`));
+  const at = (q) => { const r = src.placeInManifest(om, q); return r.status === 'found' ? r.part.key : r.status; };
+  assert.deepEqual([at('ks. 1, § 1, ak. 2'), at('cz. 1, rozdz. 1, ak. 2'), at('ks. 2, § 1, ak. 1')], ['ks1-s1', 'cz1-r1', 'none'], 'a citation goes to its branch');
+  const both = plan(OD('both', 1, [...intro.blocks, ...book.blocks])).blocks;
+  assert.deepEqual([src.findBlocks(both, P('ks. 1, § 1, ak. 2', 'outline'), 'outline'), src.findBlocks(both, P('cz. 1, rozdz. 1, ak. 2', 'outline'), 'outline')], [[9], [1]], 'the reader finds the block of the asked branch only');
+  const locWarn = plan(OD('lw', 1, [{ type: 'paragraph', loc: 'rozdz. 3, ak. 2', text: 'a' }, { type: 'paragraph', loc: 'r. III, ak. 2', text: 'b' }, { type: 'paragraph', loc: 'rozdz. 3, ust. 2', text: 'c' }])).warnings;
+  assert.ok(locWarn.some((w) => w.includes('r. III, ak. 2') && w.includes('already')) && locWarn.some((w) => w.includes('ust. 2') && w.includes('unread')), `the same place in another spelling is a duplicate; an unknown level is named as unread: ${locWarn}`);
+  ok('outline places: level kind and number, branches, nesting, adjacent/overlapping/multi-level ranges, citations, reader, duplicates');
+
+  /* -- 8. Wzory: JSON- und LaTeX-Entwertung, Befehlsnamen, zusammengeklebte Wzory -------------------- */
+  const TP = (blocks, extra = {}) => src.planSourceImport(doc('m', 1, blocks, extra), { work: W, tex: m.checkTex });
+  const fromJson = JSON.parse(String.raw`{"text": "Koszt \\$25, wzór $\\Delta S = \\frac{Q}{T}$, procent $50\\%$, klamra $\\{x\\}$, kod \\\\"}`).text;
+  assert.equal(fromJson, String.raw`Koszt \$25, wzór $\Delta S = \frac{Q}{T}$, procent $50\%$, klamra $\{x\}$, kod \\`, 'JSON "\\\\$25" is the text \\$25 (one backslash), "\\\\Delta" is \\Delta');
+  const esc = TP([{ type: 'paragraph', text: fromJson }]);
+  assert.deepEqual([esc.warnings, src.pieces(String.raw`Koszt \$25`)], [[], [{ t: 'text', v: 'Koszt $25' }]], `escaped dollar, \\% and \\{ in formulas: no warnings; \\$ reads as a dollar: ${esc.warnings}`);
+  const merged = TP([{ type: 'paragraph', text: String.raw`$\DeltaS$ i $\alphav$` }]).warnings;
+  assert.ok(merged.some((w) => w.includes(String.raw`\DeltaS`) && w.includes(String.raw`\Delta S`)) && merged.some((w) => w.includes(String.raw`\alpha v`)), `a merged command name gets the split as a suggestion: ${merged}`);
+  const everywhere = TP([
+    { type: 'theorem', label: 'Twierdzenie 1', title: String.raw`o $\frac{1}{$`, text: 'x' }, { type: 'heading', text: String.raw`$\frac{2}{$` },
+    { type: 'list', items: [String.raw`$\frac{3}{$`] }, { type: 'table', columns: [String.raw`$\frac{4}{$`], rows: [[String.raw`$\frac{5}{$`]], text: String.raw`$\frac{6}{$` },
+    { type: 'note', id: '1', text: String.raw`$\frac{7}{$` }, { type: 'figure', text: String.raw`$\frac{8}{$`, alt: String.raw`$\frac{9}{$` }, { type: 'paragraph', text: 'a{{note 1}}' }
+  ]);
+  assert.equal(everywhere.summary.texErrors, 9, `every text-bearing place is typeset: statement title, heading, list, table column/cell/caption, note, figure caption and alt: ${everywhere.warnings}`);
+  assert.deepEqual(TP([{ type: 'paragraph', text: String.raw`$\alphav$` }], { edition: { macros: { [String.raw`\alphav`]: String.raw`\alpha_v` } } }).warnings, [], 'the same name defined in edition.macros is no error');
+  const glue = TP([{ type: 'paragraph', text: '$$a$ i $b$$' }, { type: 'paragraph', text: '$x$$y$' }, { type: 'paragraph', text: '$x$ $y$ oraz $$z$$' }]).warnings;
+  assert.ok(glue.some((w) => w.includes('block 1') && w.includes('glued')) && glue.some((w) => w.includes('block 2') && w.includes('side by side')) && !glue.some((w) => w.includes('block 3')), `glued and adjacent formulas named where they are, a proper text not: ${glue}`);
+  assert.deepEqual(src.pieces('$x$$y$').map((p) => p.t), ['math', 'math'], '… and the validator reads them exactly as the reader (two inline formulas)');
+  const server = m.checkSourceText({ format: src.SOURCE_FORMAT, version: 1, scheme: 'outline', portions: [{ portion: intro.portion, blocks: intro.blocks }, { portion: book.portion, blocks: [...book.blocks, { type: 'paragraph', loc: 'ks. 1, § 1, ak. 3', text: String.raw`$\DeltaS$` }] }] });
+  const serverSays = JSON.stringify(server);
+  assert.ok(!serverSays.includes('overlap') && serverSays.includes(String.raw`\\Delta S`) && !serverSays.includes('still running'), `check_import source-text (the same code on the server) typesets the formulas and sees no false overlap: ${serverSays}`);
+  ok('formulas: JSON vs LaTeX escaping, merged command names suggested (never fixed), edition macros, glued/adjacent formulas, typeset in check_import too');
+
+  /* -- 9. Fussnoten in Aussagen, Tabellen, Bildunterschriften; eine Fussnote für zwei Teile -------- */
+  const deep = plan(doc('fn', 1, [
+    { type: 'theorem', label: 'Twierdzenie 1', blocks: [{ type: 'paragraph', text: 'a{{note 1}}' }, { type: 'proof', blocks: [{ type: 'paragraph', text: 'b{{note 2}}' }] }] },
+    { type: 'table', rows: [['c{{note 3}}', 'd']], text: 'Tabela{{note 4}}' },
+    { type: 'figure', label: 'Rys. 1', text: 'e{{note 5}}' },
+    ...[1, 2, 3, 4, 5].map((n) => ({ type: 'note', id: String(n), text: `n${n}` }))
+  ]));
+  assert.deepEqual(deep.warnings, [], `notes referenced in a nested statement, a proof, a table cell, a table caption and a figure caption are all found: ${deep.warnings}`);
+  const shared = (k, o) => doc(k, o, [{ type: 'paragraph', text: `${k}{{note 12}}` }, { type: 'note', id: '12', text: 'one note for both portions' }]);
+  assert.deepEqual([plan(shared('s1', 1)).warnings, plan(shared('s2', 2)).warnings], [[], []], 'a note shared by two portions is written into each, with the same id');
+  ok('footnotes: nested statements, tables, captions; a shared note copied into each portion');
 
   console.log(`\n${passed} checks passed`);
 } finally {

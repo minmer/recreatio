@@ -3872,3 +3872,22 @@ fields showed bare numbers; nothing showed how topics connect; the panels under 
   (also in the MCP format `scriptorium`).
 - Checks: `app-work-import-check.mjs` 39 → 62; Api.Tests 832.
 - Deploy: the API before the site (new endpoint); a plain single-library import still uses the old endpoint.
+
+## C53 — Source texts: outline branches, formula diagnostics, KaTeX in check_import (2026-12-08)
+
+From a real Principia import (warnings between `ks. 1, § 1, ak. 1–2` and `cz. 1, rozdz. 1, ak. 1–8`).
+- Root cause: `locations.ts` `overlap`/`contains` compared outline paths level by level only where both named a
+  level, so the paragraph number alone decided. Now `otherBranch` (a span lacks a level the other names inside its
+  own range of levels, or no shared level → disjoint) and `sameShape` (all four ends name the same levels → a range
+  in the order of the work, so "§ 1 ak. 3 – § 3 ak. 4" contains "§ 2 ak. 7"). Subset shapes keep the lenient
+  comparison (citation without `t.` or `§`). No stored `loc` changes meaning; no reimport.
+- `sourceText.ts`: `locTwice` on the canonical place; `mathGlued` (a `$$…$$` containing `$`), `mathAdjacent`
+  (`$x$$y$`), `texMerged` (`\DeltaS` → suggests `\Delta S`, never fixed; edition macros count); statement titles
+  are typeset too.
+- `importCheck/parts.ts`: `source-text` and `work-with-text` pass `checkTex` — the server typesets formulas (before:
+  "typesetting still running", nothing checked).
+- Guide `templates/library/tekst-zrodla-AI.md`: checklist at the top, § 6.4 grammar, § 6.5 branches, § 8 shared notes
+  and EPUB reference graph, § 9.1 JSON vs LaTeX table, § 10.1 image formulas, § 11.1 EPUB math, § 15 diagnostics
+  table, § 16 the 17-step workflow (replaces the 19-point list). Regenerated ImportFormats.json and ImportCheck.js.
+- Checks: `app-source-text-check.mjs` 7 → 10 (sections 7–9); Api.Tests 833 (source-text in Jint).
+- Deploy: the API (bundle + formats) for MCP; the site for the import preview.

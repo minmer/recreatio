@@ -125,5 +125,42 @@
     "code": "Connection code",
     "copyCode": "Copy code",
     "title": "Thunderbird"
+  },
+  "album": {
+    "photos": {
+      "one": "{count} photo",
+      "other": "{count} photos"
+    },
+    "files": {
+      "one": "{count} file",
+      "other": "{count} files"
+    },
+    "untitled": "Album",
+    "meta": {
+      "one": "{count} file · {size} in total",
+      "other": "{count} files · {size} in total"
+    },
+    "downloadAll": "Download all (ZIP)",
+    "fetching": "Fetching {n} of {total}…",
+    "packing": "Packing the ZIP…",
+    "nothing": "None of the files could be fetched.",
+    "someMissing": {
+      "one": "{count} file could not be fetched and is missing from the ZIP.",
+      "other": "{count} files could not be fetched and are missing from the ZIP."
+    },
+    "saveFailed": "Could not save.",
+    "openVideo": "Play the video {name}",
+    "openPhoto": "Open the photo {name}",
+    "gone": "Unavailable",
+    "loading": "loading {percent}%",
+    "removeBody": {
+      "one": "The link stops working at once — also for those who already got it. The {count} file in it is removed too.",
+      "other": "The link stops working at once — also for those who already got it. The {count} files in it are removed too."
+    },
+    "count": {
+      "one": "album, {count} file",
+      "other": "album, {count} files"
+    },
+    "together": "Several files as one link (album)"
   }
 }

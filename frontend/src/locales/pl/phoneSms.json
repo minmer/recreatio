@@ -67,6 +67,15 @@
       "few": "z {count} linkami",
       "many": "z {count} linkami",
       "other": "z {count} linku"
+    },
+    "albumHow": "Kilka plików",
+    "albumOne": "jeden link (album)",
+    "albumEach": "link do każdego",
+    "withAlbum": {
+      "one": "z albumem ({count} plik)",
+      "few": "z albumem ({count} pliki)",
+      "many": "z albumem ({count} plików)",
+      "other": "z albumem ({count} pliku)"
     }
   },
   "title": "SMS",

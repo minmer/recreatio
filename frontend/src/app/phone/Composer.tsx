@@ -34,7 +34,7 @@ import { toast } from '../ui/dialogs';
 import { Phone, type PhoneStatus } from './native';
 import { smsParts } from './numbers';
 import { openPhone } from './phoneContext';
-import { daysLabel, LINK_SAMPLE, linkedText, shareDays, shareFilesAsLinks } from './share';
+import { daysLabel, LINK_SAMPLE, linkedText, shareAlbum, shareDays, shareFilesAsLinks } from './share';
 import { SHARE_DAYS, SHARE_BIG_MAX, sizeText } from './shareSeal';
 import { PlanDialog } from './smsChat';
 import { keepDraft, startText } from './smsDrafts';
@@ -102,6 +102,8 @@ export function Composer({ to, sub, sims, disabled, onSent, onScheduled, initial
   const [menu, setMenu] = useState<{ kind: 'attach' | 'send'; anchor: Anchor; from: Element } | null>(null);
   const [howText, setHowText] = useRemembered('sms.attach', 'link');
   const [daysText, setDaysText] = useRemembered('sms.linkDays', '30');
+  /* 2026-12-08 — mehrere Dateien als EIN Link (eine Galerie) oder je einer — gemerkt. */
+  const [albumText, setAlbumText] = useRemembered('sms.linkAlbum', 'one');
   const [progress, setProgress] = useState<number | null>(null);
   /** Schon oben: ein zweiter Versuch (das Senden schlug fehl) lädt nicht noch einmal. */
   const uploaded = useRef(new Map<File, string>());
@@ -126,9 +128,10 @@ export function Composer({ to, sub, sims, disabled, onSent, onScheduled, initial
     : !allMms ? 'link'
     : howText === 'mms' ? 'mms' : 'link';
   const viaLink = attached && how === 'link';
+  const asAlbum = viaLink && attachments.length > 1 && albumText !== 'each';
   const group = to.length > 1 && !separate;
   const mms = (attached && !viaLink) || group;
-  const count = smsParts(viaLink ? linkedText(text, attachments.map(() => LINK_SAMPLE)) : text);
+  const count = smsParts(viaLink ? linkedText(text, asAlbum ? [LINK_SAMPLE] : attachments.map(() => LINK_SAMPLE)) : text);
   const mmsMax = sims.find((s) => s.subId === sub)?.mmsMax ?? sims[0]?.mmsMax ?? 300 * 1024;
   const own = text.trim() !== '' || attached;
   const content = own || queue.length > 0;
@@ -166,10 +169,15 @@ export function Composer({ to, sub, sims, disabled, onSent, onScheduled, initial
 
   /** Die Dateien hinauf (jede einmal, eine nach der anderen) und ihre Links unter den Text. */
   const linked = async (list: readonly Attachment[]): Promise<string> => {
-    const links = await shareFilesAsLinks(async () => {
+    const open = async () => {
       if (who === undefined) throw new Error(t('phoneSms.compose.noLink'));
       return openPhone(who);
-    }, list.map((a) => a.file), { days, to, uploaded: uploaded.current, onProgress: setProgress });
+    };
+    if (asAlbum) {
+      const album = await shareAlbum(open, list.map((a) => a.file), { days, to, uploaded: uploaded.current, onProgress: setProgress });
+      return linkedText(text, [album.link]);
+    }
+    const links = await shareFilesAsLinks(open, list.map((a) => a.file), { days, to, uploaded: uploaded.current, onProgress: setProgress });
     return linkedText(text, links);
   };
 
@@ -249,7 +257,8 @@ export function Composer({ to, sub, sims, disabled, onSent, onScheduled, initial
       queue.length > 0 ? t('phoneSms.compose.queued', { count: queue.length }) : null,
       count.parts > 1 ? t('phoneSms.compose.parts', { count: count.parts }) : null,
       t('phoneSms.compose.left', { left: count.left }) + (count.unicode ? t('phoneSms.compose.unicode') : ''),
-      viaLink ? (attachments.length > 1 ? t('phoneSms.compose.withLinks', { count: attachments.length }) : t('phoneSms.compose.withLink')) : null
+      asAlbum ? t('phoneSms.compose.withAlbum', { count: attachments.length })
+      : viaLink ? (attachments.length > 1 ? t('phoneSms.compose.withLinks', { count: attachments.length }) : t('phoneSms.compose.withLink')) : null
     ].filter((x): x is string => x !== null).join(' · ')
     : null;
 
@@ -279,6 +288,13 @@ export function Composer({ to, sub, sims, disabled, onSent, onScheduled, initial
           {how === 'link' && (
             <select aria-label={t('phoneSms.compose.linkDays')} value={days} disabled={busy} onChange={(e) => setDaysText(e.target.value)}>
               {SHARE_DAYS.map((d) => <option key={d} value={d}>{t('phoneSms.compose.valid', { days: daysLabel(d) })}</option>)}
+            </select>
+          )}
+          {/* 2026-12-08 — mehrere Dateien: EIN Link (eine Galerie, `shareAlbum`) oder je einer. */}
+          {how === 'link' && attachments.length > 1 && (
+            <select aria-label={t('phoneSms.compose.albumHow')} value={asAlbum ? 'one' : 'each'} disabled={busy} onChange={(e) => setAlbumText(e.target.value)}>
+              <option value="one">{t('phoneSms.compose.albumOne')}</option>
+              <option value="each">{t('phoneSms.compose.albumEach')}</option>
             </select>
           )}
         </div>

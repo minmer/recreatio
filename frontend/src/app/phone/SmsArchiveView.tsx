@@ -50,7 +50,7 @@ import {
   type ArchivedConversation, type ArchivedMessage, type ArchivedPart, type ArchiveProgress, type ArchiveSummary
 } from './smsArchive';
 import { DropVeil, usePageDrop } from './fileDrop';
-import { daysLabel, LINK_SAMPLE, linkedText, shareDays, shareFilesAsLinks } from './share';
+import { daysLabel, LINK_SAMPLE, linkedText, shareAlbum, shareDays, shareFilesAsLinks } from './share';
 import { SHARE_DAYS, SHARE_BIG_MAX, sizeText } from './shareSeal';
 import { ForwardButton, PlanDialog, PlannedRow, SmsHeader, SmsLog, useRoomFrame, type SmsItem } from './smsChat';
 import { draftOf, keepDraft } from './smsDrafts';
@@ -786,6 +786,8 @@ function ReplyBox({ who, ctx, conversation, line, mayWrite, dropped, onQueued, o
   /* 0117 — Dateien gehen als Links mit (in voller Grösse, versiegelt im eigenen Bereich); 2026-11-11 — mehrere, je ein Link in einer Zeile. */
   const [files, setFiles] = useState<readonly File[]>([]);
   const [daysText, setDaysText] = useRemembered('sms.linkDays', '30');
+  /* 2026-12-08 — mehrere Dateien als EIN Link (eine Galerie) oder je einer — dieselbe Wahl wie in der App. */
+  const [albumText, setAlbumText] = useRemembered('sms.linkAlbum', 'one');
   const [progress, setProgress] = useState<number | null>(null);
   const uploaded = useRef(new Map<File, string>());
   const picker = useRef<HTMLInputElement | null>(null);
@@ -813,7 +815,8 @@ function ReplyBox({ who, ctx, conversation, line, mayWrite, dropped, onQueued, o
   if (conversation.peers.length !== 1) return <p className="ch-compose is-readonly">{t('phoneArchive.reply.onePerson')}</p>;
 
   const content = text.trim() !== '' || files.length > 0;
-  const count = smsParts(files.length === 0 ? text : linkedText(text, files.map(() => LINK_SAMPLE)));
+  const asAlbum = files.length > 1 && albumText !== 'each';
+  const count = smsParts(files.length === 0 ? text : linkedText(text, asAlbum ? [LINK_SAMPLE] : files.map(() => LINK_SAMPLE)));
   const pick = (e: ChangeEvent<HTMLInputElement>) => {
     const chosen = Array.from(e.target.files ?? []);
     e.target.value = '';
@@ -827,7 +830,9 @@ function ReplyBox({ who, ctx, conversation, line, mayWrite, dropped, onQueued, o
       let body = text;
       if (files.length > 0) {
         /* Eine nach der anderen hinauf — schon oben gewesene (ein zweiter Versuch) nicht noch einmal. */
-        body = linkedText(text, await shareFilesAsLinks(() => openPhone(who), files, { days, to: conversation.peers, uploaded: uploaded.current, onProgress: setProgress }));
+        body = linkedText(text, asAlbum
+          ? [(await shareAlbum(() => openPhone(who), files, { days, to: conversation.peers, uploaded: uploaded.current, onProgress: setProgress })).link]
+          : await shareFilesAsLinks(() => openPhone(who), files, { days, to: conversation.peers, uploaded: uploaded.current, onProgress: setProgress }));
       }
       await queueReply(ctx, { to: conversation.peers, body, line, sendAt: at, conversation: conversation.key });
       setText('');
@@ -848,7 +853,7 @@ function ReplyBox({ who, ctx, conversation, line, mayWrite, dropped, onQueued, o
       ...(text !== '' || files.length > 0 ? [
         ...(count.parts > 1 ? [t('phoneSms.compose.parts', { count: count.parts })] : []),
         t('phoneSms.compose.left', { left: count.left }),
-        ...(files.length > 1 ? [t('phoneSms.compose.withLinks', { count: files.length })] : files.length === 1 ? [t('phoneSms.compose.withLink')] : [])
+        ...(asAlbum ? [t('phoneSms.compose.withAlbum', { count: files.length })] : files.length > 1 ? [t('phoneSms.compose.withLinks', { count: files.length })] : files.length === 1 ? [t('phoneSms.compose.withLink')] : [])
       ] : []),
       t('phoneArchive.reply.sentBy', { line: phoneShown(line) })
     ].join(' · ');
@@ -868,6 +873,13 @@ function ReplyBox({ who, ctx, conversation, line, mayWrite, dropped, onQueued, o
           <select aria-label={t('phoneSms.compose.linkDays')} value={days} disabled={busy} onChange={(e) => setDaysText(e.target.value)}>
             {SHARE_DAYS.map((d) => <option key={d} value={d}>{t('phoneSms.compose.valid', { days: daysLabel(d) })}</option>)}
           </select>
+          {/* 2026-12-08 — mehrere Dateien: EIN Link (eine Galerie, `shareAlbum`) oder je einer. */}
+          {files.length > 1 && (
+            <select aria-label={t('phoneSms.compose.albumHow')} value={asAlbum ? 'one' : 'each'} disabled={busy} onChange={(e) => setAlbumText(e.target.value)}>
+              <option value="one">{t('phoneSms.compose.albumOne')}</option>
+              <option value="each">{t('phoneSms.compose.albumEach')}</option>
+            </select>
+          )}
         </div>
       )}
       <div className="ch-compose-row">

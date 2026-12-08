@@ -66,6 +66,8 @@
     "texFixed": "Poprawione we wzorach ({n}×): {what}.",
     "macrosHoisted": "Makra z definicji we wzorach ({list}) dopisane do makr tekstu — działają w całym tekście.",
     "strayDollar": "Pojedynczy znak $ ({list}) — dolar zapisz jako \\$, wzór jako $…$ bez spacji tuż przy znakach $.",
+    "mathGlued": "Sklejone wzory ({list}): $$…$$, w którym sam stoi znak $ — czytnik bierze wszystko od pierwszego $$ do następnego $$ jako JEDEN wzór wystawiony (KaTeX: „Can't use function '$' in math mode”). Zamknij każdy wzór w tekście i przed następnym wstaw spację: $a$ i $b$, wzór wystawiony jako osobne $$…$$.",
+    "mathAdjacent": "Wzory obok siebie bez spacji ({list}): $x$$y$ — tu dwa wzory, ale Markdown, Pandoc i narzędzia EPUB czytają $$ jako wzór wystawiony. Napisz $x$ $y$ albo jeden wzór $x y$.",
     "andOthers": {
       "one": " i {count} innych",
       "few": " i {count} innych",
@@ -79,6 +81,7 @@
       "other": " i {count} innych luk"
     },
     "texError": "{where}: wzór {tex} — {error}",
+    "texMerged": "„\\{name}” nie jest poleceniem — nazwa polecenia kończy się na pierwszym znaku, który nie jest literą; chodziło o „\\{known} {rest}” (albo makro w edition.macros)? Nie zmieniono automatycznie.",
     "texMore": {
       "one": "…i jeszcze {count} wzorów, których nie da się złożyć — w czytniku pokażą się jako kod LaTeX.",
       "few": "…i jeszcze {count} wzorów, których nie da się złożyć — w czytniku pokażą się jako kod LaTeX.",
