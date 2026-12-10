@@ -9,11 +9,14 @@
  *   element.outsideFrame  ein Teil eines Rahmens geht über dessen Fläche (ohne clip: über die Achsen; mit clip: abgeschnitten)
  *   controls.phone        Zeichnung und Bedienung passen auf einem Telefon nicht auf einen Bildschirm
  *   text.small            ein Text ist auf dem Gerät kleiner als 11 px
+ *   name.builtin          ein eigener Name (vars, let, sim.state, set …) ist ein eingebauter — die App lässt ihn fallen (2026-12-10)
  * </code>
  * Rein (kein DOM): läuft in node (`scripts/app-drawing-layout-check.mjs`), im Import (`interactiveCheck.ts`) und im Dienst mit
  * Jint (`importCheck/server.ts` → MCP `check_drawing`). Geprüft wird bei den Anfangswerten, bei Minimum und Maximum jedes
- * eingestellten Werts (Schieber, Zahl, Wahl, Schalter), am Ende einer Simulation (und auf halbem Weg) und, wenn das Bild die
- * Uhr `time` liest, bei time = 1 s und 3 s.
+ * eingestellten Werts (Schieber, Zahl, Wahl, Schalter), nach dem Drücken jedes Knopfs, der Werte setzt, kurz nach dem Start,
+ * auf halbem Weg und am Ende einer Simulation (eine Schleife: bei t = 1 s und 3 s) — 2026-12-10: gestartet so, wie eine Person
+ * es tut (der Knopf „run"/„toggle"; sonst der Knopf oder Schalter, ohne den sie gleich wieder steht; ein Bild zum Vermuten
+ * losgelassen) — und, wenn das Bild die Uhr `time` liest, bei time = 1 s und 3 s; höchstens `MAX_CASES` Wertesätze.
  *
  * <b>Schätzungen</b> (das Bild selbst misst der Browser): die Breite eines Textes aus Schriftgrösse und Zeichen
  * (`axesLayout.ts` textWidth), seine Höhe eine Schriftgrösse um die Mitte (`dominant-baseline: central`); eine Drehung als
@@ -26,7 +29,7 @@ import { toNum, truth, type Env, type Expr } from './expr';
 import { axesBounds, axesLayout, textBox, textWidth, type AxesRect, type AxesView } from './axesLayout';
 import { drawingOf, type Drawing, type Shape } from './drawing';
 import { Program } from './liveRun';
-import type { ControlSpec, Num, VarSpec } from './liveModel';
+import { reservedNameHits, type ControlSpec, type Num, type ReservedHit, type VarSpec } from './liveModel';
 
 /* -- Geräte -------------------------------------------------------------------------------------------------------- */
 
@@ -107,7 +110,7 @@ export interface LayoutBox {
   readonly clip?: boolean;
 }
 
-export type ProblemCode = 'text.overlap' | 'text.axisTitle' | 'element.outsideDrawing' | 'element.outsideFrame' | 'controls.phone' | 'text.small' | 'slide.longText';
+export type ProblemCode = 'text.overlap' | 'text.axisTitle' | 'element.outsideDrawing' | 'element.outsideFrame' | 'controls.phone' | 'text.small' | 'slide.longText' | 'name.builtin';
 
 export interface LayoutProblem {
   readonly code: ProblemCode;
@@ -618,6 +621,33 @@ function seeded(seed: number): () => number {
 const valuesText = (values: Readonly<Record<string, number>>): string =>
   Object.entries(values).map(([k, v]) => `${k} = ${Math.round(v * 1000) / 1000}`).join(', ');
 
+/**
+ * 2026-12-10 — HÖCHSTENS SO VIELE WERTESÄTZE je Zeichnung (`cases`): Start, je Knopf mit `set` einer (höchstens `MAX_PRESS`),
+ * die Simulation (3: kurz nach dem Start, Mitte, Ende — eine Schleife 2: t = 1 s, 3 s), die Uhr (2: time = 1 s, 3 s); was
+ * bleibt, füllen Minimum und Maximum der Regler (höchstens 12 Regler) — was nicht mehr passt, nennt eine Notiz.
+ */
+export const MAX_CASES = 24;
+export const MAX_PRESS = 6;
+
+/** Wann eine Simulation gelegt wird: kurz nach dem Start, Mitte, Ende — oder nach so vielen Sekunden (eine Schleife). */
+type SimAt = 'start' | 'half' | 'end' | number;
+/** Was die Simulation startet: ein Knopf (seine Nummer in `controls`) oder ein Schalter auf einen Wert. */
+interface Starter {
+  readonly label: string;
+  readonly button?: number;
+  readonly toggle?: { readonly name: string; readonly value: number };
+}
+
+/** 2026-12-10 — ein eigener Name, der ein eingebauter ist (`reservedNameHits`), als Problem `name.builtin`. */
+function builtinProblem(hit: ReservedHit, world: boolean, program: Program): LayoutProblem {
+  const taken = (n: string) => program.varOf(n) !== undefined || Object.prototype.hasOwnProperty.call(program.env, n);
+  let suggest = `${hit.name}1`;
+  for (let k = 1; k < 50 && taken(suggest); k += 1) suggest = `${hit.name}${k + 1}`;
+  const what = hit.group === 'builtin' || hit.group === 'thing' ? t(`pageMotion.layout.builtinWhat.${hit.name}`) : t(`pageMotion.layout.builtinWhat.${hit.group}`);
+  const key = hit.group === 'builtin' ? 'nameBuiltin' : hit.group === 'thing' ? (world ? 'nameThingWorld' : 'nameThing') : 'nameWorldWord';
+  return { code: 'name.builtin', a: hit.name, at: hit.where, paths: [hit.where], message: t(`pageMotion.layout.${key}`, { name: hit.name, where: hit.where, what, suggest }) };
+}
+
 /** Die Zeichnung aus einem Objekt oder einem JSON-Text — `null`: keine (oder keine mit Teilen). */
 export function drawingFromValue(value: unknown): Drawing | null {
   let v = value;
@@ -656,8 +686,13 @@ export function layoutDrawing(value: unknown, options: LayoutOptions = {}): Draw
   probe.prepare();
   for (const p of base.problems.slice(0, 8)) notes.push(`${p.where}: ${p.error}`);
 
+  /* 2026-12-10 — eigene Namen, die eingebaute sind: die App lässt sie still fallen (`nameOf`). */
+  const raw = typeof value === 'string' ? (() => { try { return JSON.parse(value) as unknown; } catch { return null; } })() : value;
+  const builtinProblems = reservedNameHits(raw).map((hit) => builtinProblem(hit, drawing.live?.world !== null && drawing.live?.world !== undefined, base));
+
   /* Die Wertesätze. */
-  const sets: { label: string; values: Record<string, number>; run?: 'half' | 'end' }[] = [{ label: 'start', values: {} }];
+  type CaseSet = { label: string; values: Record<string, number>; run?: SimAt; press?: number };
+  const sets: CaseSet[] = [{ label: 'start', values: {} }];
   const ranged = new Map<string, number[]>();
   for (const c of base.controls) {
     if (!('var' in c) || overrides[c.var] !== undefined) continue;
@@ -668,32 +703,94 @@ export function layoutDrawing(value: unknown, options: LayoutOptions = {}): Draw
     else if (c.type === 'choice' && c.options.length > 0) ranged.set(c.var, [Math.min(...c.options.map((o) => o.value)), Math.max(...c.options.map((o) => o.value))]);
   }
   for (const v of base.vars) if (!ranged.has(v.name) && overrides[v.name] === undefined && v.min !== null && v.max !== null && v.random === null) ranged.set(v.name, [v.min, v.max]);
+  const rangedSets: CaseSet[] = [];
   for (const [name, [lo, hi]] of [...ranged].slice(0, 12)) {
     const now = base.value(name);
-    if (lo !== now) sets.push({ label: `${name} = ${Math.round(lo * 1000) / 1000}`, values: { [name]: lo } }); // i18n-ignore
-    if (hi !== now && hi !== lo) sets.push({ label: `${name} = ${Math.round(hi * 1000) / 1000}`, values: { [name]: hi } }); // i18n-ignore
+    if (lo !== now) rangedSets.push({ label: `${name} = ${Math.round(lo * 1000) / 1000}`, values: { [name]: lo } }); // i18n-ignore
+    if (hi !== now && hi !== lo) rangedSets.push({ label: `${name} = ${Math.round(hi * 1000) / 1000}`, values: { [name]: hi } }); // i18n-ignore
   }
-  if (base.sim !== null && !base.sim.loop && options.quick !== true) {
-    sets.push({ label: 'sim-half', values: {}, run: 'half' }, { label: 'sim-end', values: {}, run: 'end' });
-  }
-  if (base.usesTime && overrides.time === undefined) sets.push({ label: 'time = 1', values: { time: 1 } }, { label: 'time = 3', values: { time: 3 } }); // i18n-ignore
 
+  /*
+   * 2026-12-10 — WIE EINE PERSON DIE SIMULATION STARTET: der Knopf „run"/„toggle"; ohne ihn — steht sie gleich nach dem Start
+   * wieder (ein `until`, das auf einen Wert wartet) — der erste Knopf mit `set` oder Schalter, mit dem sie läuft. Ein Bild zum
+   * Vermuten wird losgelassen („Sprawdź"). Eine Schleife hat kein Ende: sie wird bei t = 1 s und 3 s gelegt.
+   */
+  const starterOf = (s: Starter | null): string => (s === null ? '' : s.label);
+  const startRun = (p: Program, s: Starter | null): void => {
+    if (s?.button !== undefined) {
+      const c = p.controls[s.button];
+      p.press(p.controlSets[s.button] ?? [], c.type === 'button' ? c.do : null, null);
+    }
+    if (s?.toggle !== undefined) p.set(s.toggle.name, s.toggle.value);
+    if (p.held) p.release();
+    if (p.status !== 'running') p.act('run');
+  };
   /* Wie lange die Simulation läuft (bis zu ihrem Ende, höchstens eine Minute). */
-  const runFor = (p: Program, seconds: number): void => {
-    p.act('run');
+  const runFor = (p: Program, seconds: number, s: Starter | null): void => {
+    startRun(p, s);
     for (let k = 0; k < 4000 && p.status === 'running' && toNum(p.env.t) < seconds; k += 1) p.advance(1 / 30, false);
     p.settle();
   };
+  const simSets: CaseSet[] = [];
+  let starter: Starter | null = null;
   let simEnd = 0;
-  if (sets.some((s) => s.run === 'end')) { const p = fresh({}); runFor(p, 60); simEnd = toNum(p.env.t); }
+  if (base.sim !== null && options.quick !== true) {
+    const controls = base.controls;
+    const runButton = controls.findIndex((c) => c.type === 'button' && (c.do === 'run' || c.do === 'toggle'));
+    if (runButton >= 0) starter = { label: controls[runButton].label, button: runButton };
+    if (base.sim.loop) {
+      simSets.push({ label: 'sim-1s', values: {}, run: 1 }, { label: 'sim-3s', values: {}, run: 3 });
+    } else {
+      const endWith = (s: Starter | null): number => { const p = fresh({}); runFor(p, 60, s); return toNum(p.env.t); };
+      simEnd = endWith(starter);
+      /* Steht sie nach einem, zwei Schritten wieder: wer startet sie? */
+      if (simEnd <= 2 * base.sim.dt + 1e-9) {
+        const tries: Starter[] = [];
+        controls.forEach((c, i) => { if (c.type === 'button' && Object.keys(c.set).length > 0) tries.push({ label: c.label, button: i }); });
+        controls.forEach((c) => {
+          if (c.type !== 'toggle' || overrides[c.var] !== undefined) return;
+          const flip = base.value(c.var) === 0 ? 1 : 0;
+          tries.push({ label: `${c.label || c.var} = ${flip}`, toggle: { name: c.var, value: flip } }); // i18n-ignore
+        });
+        for (const s of tries.slice(0, 8)) {
+          const end = endWith(s);
+          if (end > simEnd + 1e-9 && end > 2 * base.sim.dt + 1e-9) { starter = s; simEnd = end; break; }
+        }
+      }
+      simSets.push({ label: 'sim-start', values: {}, run: 'start' }, { label: 'sim-half', values: {}, run: 'half' }, { label: 'sim-end', values: {}, run: 'end' });
+    }
+  }
+  /* Jeder Knopf, der Werte setzt, einmal gedrückt (der Startknopf steckt in den Sätzen der Simulation). */
+  const pressSets: CaseSet[] = [];
+  base.controls.forEach((c, i) => {
+    if (c.type !== 'button' || Object.keys(c.set).length === 0 || starter?.button === i || pressSets.length >= MAX_PRESS) return;
+    pressSets.push({ label: `press: ${c.label}`, values: {}, press: i }); // i18n-ignore
+  });
+  const timeSets: CaseSet[] = base.usesTime && overrides.time === undefined
+    ? [{ label: 'time = 1', values: { time: 1 } }, { label: 'time = 3', values: { time: 3 } }] : []; // i18n-ignore
+  /* Höchstens MAX_CASES: die Enden der Regler füllen auf, was Start, Knöpfe, Simulation und Uhr übrig lassen. */
+  const room = Math.max(0, MAX_CASES - 1 - pressSets.length - simSets.length - timeSets.length);
+  if (rangedSets.length > room) notes.push(t('pageMotion.layout.casesCut', { n: rangedSets.length - room, max: MAX_CASES }));
+  sets.push(...rangedSets.slice(0, room), ...pressSets, ...simSets, ...timeSets);
 
   let viewBox: [number, number, number, number] = [0, 0, drawing.w, drawing.h];
   const cases: LayoutCase[] = [];
   const all = new Map<string, LayoutProblem>();
+  for (const pr of builtinProblems) all.set(`${pr.code}|${(pr.paths ?? []).join('|')}|${pr.a}`, pr);
   let caseBoxesForSize: LayoutBox[] = [];
   for (const set of sets) {
     const p = fresh(set.values);
-    if (set.run !== undefined) runFor(p, set.run === 'end' ? Math.max(simEnd, 0.001) : simEnd / 2);
+    if (set.run !== undefined) {
+      const seconds = set.run === 'end' ? Math.max(simEnd, 0.001) : set.run === 'half' ? simEnd / 2
+        : set.run === 'start' ? Math.max(Math.min(1, simEnd / 10), 0.001) : set.run;
+      runFor(p, seconds, starter);
+    }
+    let pressed: Record<string, number> = {};
+    if (set.press !== undefined) {
+      const c = p.controls[set.press];
+      p.press(p.controlSets[set.press] ?? [], c.type === 'button' ? c.do : null, null);
+      pressed = Object.fromEntries(p.vars.filter((v) => p.value(v.name) !== base.value(v.name)).map((v) => [v.name, p.value(v.name)]));
+    }
     const w = new Walker(drawing, p);
     w.run();
     if (set.label === 'start') {
@@ -702,8 +799,11 @@ export function layoutDrawing(value: unknown, options: LayoutOptions = {}): Draw
     }
     const vb = { x: viewBox[0], y: viewBox[1], w: viewBox[2], h: viewBox[3] };
     const boxes: LayoutBox[] = [{ kind: 'drawing', name: t('pageMotion.layout.drawingName'), path: '', ...vb }, ...w.boxes];
-    const values: Record<string, number> = set.run === undefined ? { ...set.values } : { t: Math.round(toNum(p.env.t) * 1000) / 1000 };
+    const values: Record<string, number> = set.run !== undefined ? { t: Math.round(toNum(p.env.t) * 1000) / 1000 }
+      : set.press !== undefined ? pressed : { ...set.values };
     const at = set.label === 'start' && Object.keys(overrides).length === 0 ? t('pageMotion.layout.atStart')
+      : set.press !== undefined ? t('pageMotion.layout.atPress', { control: p.controls[set.press].label })
+      : set.run !== undefined && starter !== null ? t('pageMotion.layout.atRun', { control: starterOf(starter), values: valuesText({ ...overrides, ...values }) })
       : t('pageMotion.layout.atValues', { values: valuesText({ ...overrides, ...values }) || set.label });
     const problems = caseProblems(boxes, w.frames, vb, at);
     for (const pr of problems) { const key = `${pr.code}|${(pr.paths ?? [pr.a, pr.b ?? '']).join('|')}`; if (!all.has(key)) all.set(key, pr); }
@@ -767,10 +867,12 @@ export function layoutDrawing(value: unknown, options: LayoutOptions = {}): Draw
 
 /** Die Probleme, die eine Warnung des Imports werden (ohne kleine Texte — die zeigt `check_drawing`). */
 export function layoutWarnings(report: DrawingLayoutReport, options: { readonly slide: boolean }): string[] {
-  /* Was die ganze Folie betrifft (zu viel Bedienung, langer Text) zuerst — es geht sonst unter den Einzelheiten unter. */
+  /* Was die ganze Folie betrifft (zu viel Bedienung, langer Text) zuerst — es geht sonst unter den Einzelheiten unter;
+     davor noch ein eingebauter Name (2026-12-10): die App lässt die Definition fallen, das Bild rechnet dann falsch. */
   const slideWide = (p: LayoutProblem) => (p.code === 'controls.phone' || p.code === 'slide.longText' ? 0 : 1);
+  const rank = (p: LayoutProblem) => (p.code === 'name.builtin' ? -1 : slideWide(p));
   return report.problems
     .filter((p) => p.code !== 'text.small' && (options.slide || slideWide(p) === 1))
-    .sort((a, b) => slideWide(a) - slideWide(b))
+    .sort((a, b) => rank(a) - rank(b))
     .map((p) => p.message);
 }

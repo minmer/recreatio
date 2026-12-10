@@ -87,7 +87,7 @@
       "one": "Der Abschnitt „{name}“ stellt {count} Frage — sie ist nur Übung und zählt nicht für das Sechseck; Pflichtfragen gehören in den gemeinsamen Prüfpunkt.",
       "other": "Der Abschnitt „{name}“ stellt {count} Fragen — sie sind nur Übung und zählen nicht für das Sechseck; Pflichtfragen gehören in den gemeinsamen Prüfpunkt."
     },
-    "branchQuestion": "Die Frage „{name}“ liegt nur auf einigen Wegen — sie zählt nicht für den Abschluss des Sechsecks; verschiebe sie in den gemeinsamen Teil.",
+    "branchQuestion": "Die Frage „{name}“ liegt nur auf einigen Wegen — sie zählt nicht für den Abschluss des Sechsecks; verschiebe sie in den gemeinsamen Teil, gib ihr den Turm dieses Ablaufs als „about“ oder markiere den Schritt \"optional\": true.",
     "reviewBranch": "Diese Durchsicht liegt nur auf einigen Wegen — setze sie in den gemeinsamen Teil, nachdem sich die Wege treffen.",
     "reviewEmpty": "Diese Durchsicht hat keine Pflichtfragen (keine liegt auf jedem Weg) — sie wäre sofort bestanden.",
     "noAssessment": "Das Sechseck hat keine gemeinsame Prüfung: keine Frage und keine Durchsicht liegt auf jedem Weg.",

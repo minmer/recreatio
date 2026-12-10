@@ -87,7 +87,7 @@
       "one": "The segment “{name}” asks {count} question — it is practice only and does not count for the hexagon; put required questions into the shared checkpoint.",
       "other": "The segment “{name}” asks {count} questions — they are practice only and do not count for the hexagon; put required questions into the shared checkpoint."
     },
-    "branchQuestion": "The question “{name}” lies on only some paths — it does not count for completing the hexagon; move it to the shared part.",
+    "branchQuestion": "The question “{name}” lies on only some paths — it does not count for completing the hexagon; move it to the shared part, give it the flow’s tower as “about”, or mark the step \"optional\": true.",
     "reviewBranch": "This review lies on only some paths — put the review into the shared part after the paths meet.",
     "reviewEmpty": "This review has no required questions (none on every path) — it would pass at once.",
     "noAssessment": "The hexagon has no shared assessment: no question and no review lies on every path.",

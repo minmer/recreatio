@@ -10,6 +10,8 @@ import { baseLang, type Lang } from './lang';
 import { slideWords } from './slideWords';
 import { listRestarts, TEXT_COLORS, unknownColors } from '../library/libraryMarkup';
 import { blocksMarkup, blocksOf as blocksIn } from '../library/blocks';
+import { fencedVisualWarnings } from '../library/visualLint';
+import { t } from '../core/i18n';
 import type { CogitaLibrary } from './store';
 
 interface PlanPart {
@@ -71,6 +73,12 @@ export function slideLintOf(plan: PlanPart, blocksOf: (kinds: readonly string[])
     walk(e.data, 0);
     const odd = [...new Set(strings.flatMap(unknownColors))];
     if (odd.length > 0) out.push(W.lintColor(nameOf(e), odd.map((c) => '.' + c).join(', '), TEXT_COLORS.join(', ')));
+    /* 2026-12-10 — Grafiken im Zapis (```plot …): was der Leser warnt und die Geometrie eines ```plot (`library/visualLint.ts`). */
+    {
+      const params = e.data.params !== undefined || e.data.let !== undefined;
+      const said = strings.flatMap((s) => fencedVisualWarnings(s, params)).map((w) => t('visuals.warn.inImport', { name: nameOf(e), graphic: w.title === '' ? w.kind : w.title, text: w.text }));
+      out.push(...new Set(said));
+    }
     /*
       2026-12-06 — a numbered list that starts again ("1. …" and "1. …" in two paragraphs or blocks): the reader sees "1. 1.".
       Items numbered on (1., 2., 3. — one per line, paragraph or block) are one list and pass.

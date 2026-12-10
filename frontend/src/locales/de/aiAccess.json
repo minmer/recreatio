@@ -240,5 +240,18 @@
     "refreshing": "Wird aufgefrischt …",
     "refreshed": "Die KI sieht jetzt diesen Stand.",
     "hint": "Was ein KI-Assistent über den Link (MCP) liest, ist eine Abschrift, die in diesem Browser entsteht. Sie entsteht nach jedem Import und nach Änderungen neu — hier steht, welchen Stand sie trägt."
+  },
+  "upload": {
+    "title": "Eine Datei für den KI-Assistenten",
+    "lede": "Ein KI-Assistent hat um diese Datei gebeten, um einen Import zu prüfen (check_import). Wähle die JSON-Datei, die du von ihm bekommen hast — sie wird nur geprüft; nichts wird gespeichert oder importiert.",
+    "choose": "JSON-Datei wählen",
+    "sending": "„{name}“ wird gesendet…",
+    "sent": "„{name}“ gesendet ({count} Zeichen).",
+    "next": "Sag dem Assistenten, dass die Datei da ist — er prüft sie als Upload „{upload}“.",
+    "notJson": "Das ist keine gültige JSON-Datei.",
+    "expired": "Dieser Link ist unbekannt oder abgelaufen (30 Minuten gültig, einmal). Bitte den Assistenten um einen neuen (start_upload).",
+    "tooLarge": "Die Datei ist zu groß zum Prüfen.",
+    "failed": "Die Datei konnte nicht gesendet werden. Versuche es noch einmal.",
+    "privacy": "Der Link gilt 30 Minuten und nur für diesen Assistenten; die Datei wird in Recreatio nicht gespeichert."
   }
 }

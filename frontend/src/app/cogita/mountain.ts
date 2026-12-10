@@ -535,11 +535,27 @@ export function mountainProblems(flow: Flow, ctx: MountainContext): MountainProb
     Fragen, die in keinem Zweig Pflicht sind (eine Wahl führt an ihnen vorbei); Przeglądy, die in ihrem Zweig nur auf einigen
     Wegen liegen (am Ende eines Zweiges ist einer richtig) oder ohne Pflichtfragen.
   */
+  /*
+    2026-12-10 (Fizyka, 233 Türme) — EINE FRAGE AUF NUR EINEM WEG, DIE TROTZDEM ZÄHLT. Jede Antwort zählt für die Geschichte, die
+    Bekanntheit und das Erobern ihres Turms (`about`), wo immer sie gegeben wird; das Sechseck verlangt zum Abschluss nur die
+    gemeinsamen Teil (Pflichtfragen + Ziele). Keine Warnung darum für eine Frage, deren `about` ein Turm DIESES Ablaufs ist — sein
+    `unit` oder worüber seine Pflichtfragen sind (der Turm, zu dem der Pfad führt; auf der Weltkarte ist `unit` oft eine eigene
+    Einheit) —, und für einen Schritt mit `"optional": true` (der Autor sagt: dieser Weg darf sie haben, die anderen nicht).
+  */
+  const own = new Set<string>();
+  const unitId = flow.unit === undefined ? null : ctx.entity(flow.unit);
+  if (unitId !== null) own.add(unitId);
+  for (const step of mandatory) {
+    const n = flow.graph.nodes.find((x) => x.id === step);
+    const id = n === undefined ? null : ctx.entity(str(n.config.of) || str(n.config.card));
+    for (const a of (id === null ? null : ctx.question(id))?.about ?? []) own.add(a);
+  }
+  const ownTower = (id: string | null): boolean => id !== null && (ctx.question(id)?.about.some((a) => own.has(a)) ?? false);
   for (const n of flow.graph.nodes) {
     /* 2026-12-06 — eine Vorhersage (`"predict": true`, z. B. die Aufgabe der Eröffnung auf nur einem Weg) zählt nie: sie muss nicht auf jedem Weg liegen. */
-    if (n.type === 'question' && !mandatory.has(n.id) && n.config.predict !== true) {
+    if (n.type === 'question' && !mandatory.has(n.id) && n.config.predict !== true && n.config.optional !== true) {
       const id = ctx.entity(str(n.config.of) || str(n.config.card));
-      warn(t('cogitaEditFlow.mountain.branchQuestion', { name: id === null ? n.id : ctx.label(id) }), n.id);
+      if (!ownTower(id)) warn(t('cogitaEditFlow.mountain.branchQuestion', { name: id === null ? n.id : ctx.label(id) }), n.id);
     }
     if (n.type === 'review') {
       const of = str(n.config.of);

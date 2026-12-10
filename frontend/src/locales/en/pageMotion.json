@@ -357,7 +357,7 @@
     "task2": "      values with \"random\" are drawn (variables and properties of things; a property may be an expression of them: \"m\": \"=a\", \"pos\": \"=3 - d\") until every \"require\" condition is true, the task is not solved at the start (no \"goal\" rule holds) and the \"solve\" solution can be set by hand (within the limits, on something that may be changed);",
     "task3": "      comparable difficulty comes from the conditions alone: the same steps, numbers from the same range, the result on the slider grid (onstep), far enough from the start. When nothing fits, the task from the \"value\" values stays. \"new\" — a “New task” button (false — none); in Cogita every attempt draws the same way and remembers the numbers, and \"solve\" is the solution of the question unless the question gives its own.",
     "panel": "  \"panel\" — \"below\" (controls below the drawing, usual) or \"side\" (beside it, when the drawing is wide; on a phone always below)",
-    "layout": "HOW IT IS SHOWN (2026-12-06; details and tested examples: guide-visuals §9b): on a slide the drawing is about 290–410 px wide on every device (design for ~330 px: \"size\": [340, 240–260], 1 unit ≈ 0.93 px on a phone); a phone in portrait shows it under the text (\"drawingAt\": \"above\" on the step puts it above), a wide slide beside the text, a phone in landscape with the controls beside it; it is scaled down as a whole when it would not fit above the bar \"Wstecz / Dalej\" (never below 140 px); readable text ≥ 11 px (size ≥ 12 units at width 340); a text's x, y is the middle of its line at its anchor (default \"middle\"); axis numbers and titles of a frame stand OUTSIDE the plot (x title under the numbers at the right, y title above the plot) on a halo over the curves — leave ≥ 40 units left, 34 above, 46 below, 16 right of a frame; one slider per row on a slide (slider 66 px, button 44 px high); \"time\" and the simulation pause while less than 20 % of the drawing is visible. Check it without a browser: MCP check_drawing (geometry at the start values and at both ends of every slider, overlaps and everything outside the drawing).",
+    "layout": "HOW IT IS SHOWN (2026-12-06; details and tested examples: guide-visuals §9b): on a slide the drawing is about 290–410 px wide on every device (design for ~330 px: \"size\": [340, 240–260], 1 unit ≈ 0.93 px on a phone); a phone in portrait shows it under the text (\"drawingAt\": \"above\" on the step puts it above), a wide slide beside the text, a phone in landscape with the controls beside it; it is scaled down as a whole when it would not fit above the bar \"Wstecz / Dalej\" (never below 140 px); readable text ≥ 11 px (size ≥ 12 units at width 340); a text's x, y is the middle of its line at its anchor (default \"middle\"); axis numbers and titles of a frame stand OUTSIDE the plot (x title under the numbers at the right, y title above the plot) on a halo over the curves — leave ≥ 40 units left, 34 above, 46 below, 16 right of a frame; one slider per row on a slide (slider 66 px, button 44 px high); \"time\" and the simulation pause while less than 20 % of the drawing is visible. Check it without a browser: MCP check_drawing (geometry at the start values, at both ends of every slider, after pressing every button that sets values, and for a simulation shortly after its start, halfway and at its end — started the way a person starts it; overlaps, everything outside the drawing, and own names that are built-in ones).",
     "elements": "In the elements of the drawing:",
     "anyNumber": "  every number (x, y, w, h, r, x2, y2, rotate, scale, opacity, width, size) and colour (fill, stroke) may be an expression: \"x\": \"=x0 + v*t\", \"fill\": \"=trafione ? 'ok' : 'accent'\"",
     "text": "  \"text\": \"Angle: {fmt(kat, 0)}°\" — text with values in {…} (or \"=expression\")",
@@ -387,6 +387,7 @@
     "worldExpr": "  In the expressions of things: parent.x, root.x, w1.x (a thing by id), outer.x (the one summing up); summaries sum/avg/min/max/count/all/any over a set: children, descendants, siblings, others, things or the name of a kind; built into things: isroot, depth, index, selected, nchildren; in the whole drawing: edits (how many changes since “Start over”), nthings.",
     "worldUndo": "  Every change (drag, panel, adding) goes through the rules of the world and has “Undo” (Ctrl+Z); in Cogita the answer is the arranged world — replayed by the same rules and checked by simulating to the end; solution: \"w2.pos = 5\". Pattern: the example “Balance — workshop”.",
     "builtins": "Built-in names: {list} — t: simulation time (s), time: time since the drawing was shown (s; motion without a simulation, e.g. \"y\": \"=sin(2*time)\"), step: the place in a presentation scene (0 at its start, 1 after the first step, smoothly in between — for revealing), i/n: copy number and how many copies, u: the course of a curve, px/py: the finger while dragging; edits: how many changes in the world, nthings: how many things; held: 1 while the drawing stands still for a prediction, tries: how many times it was checked; in a thing can: 1 when the person may change it.",
+    "reserved": "Reserved — never a name of your own (vars, let, sim.state, set, props, controls var): the built-in names above, what each thing of a world knows about itself {things} (outside a world they are unknown names), the sets {sets} and the relations {relations}. A definition with such a name is dropped without a word (check_drawing reports it as name.builtin).",
     "light": "To keep the drawing light (phone): up to about 300 elements, no \"blur\"/\"glow\" on many elements, \"dt\" 0.001–0.005, always \"until\" or an event with \"stop\", at most 4–6 controls. The drawing computes only when something changes and stops when it is not visible.",
     "physics": "Physics — patterns: projectile (x, y, vx, vy; \"rate\" vy: \"-g\"), pendulum (th, om; om: \"-g/L*sin(th)\"), spring (x, v; v: \"-k/m*x - c*v\"), incline (a = g*(sin − μ·cos)), collision (an event, \"set\" both velocities at once), refraction (let: angle from asin(n1/n2*sin)), wave (\"plot\" with \"fn\" of u and time)."
   },
@@ -485,6 +486,35 @@
       "phone": "phone",
       "phoneLandscape": "phone held sideways",
       "desktop": "desktop"
+    },
+    "atPress": "after pressing „{control}”",
+    "atRun": "after „{control}” starts the simulation, at {values}",
+    "casesCut": "{n} min/max value sets of the controls were left out (at most {max} value sets per drawing).",
+    "nameBuiltin": "„{name}” ({where}) is a built-in name — {what}. The app ignores this definition, and every expression that reads „{name}” gets the built-in value instead. Rename it, e.g. „{suggest}”.",
+    "nameThing": "„{name}” ({where}) is reserved for the things of a world — {what}. The app ignores this definition; outside a world (\"world\") an expression that reads „{name}” then fails with „unknown name”. Rename it, e.g. „{suggest}”.",
+    "nameThingWorld": "„{name}” ({where}) is reserved: every thing of the world knows it about itself — {what}. The app ignores this definition, and expressions read the thing's own value instead. Rename it, e.g. „{suggest}”.",
+    "nameWorldWord": "„{name}” ({where}) is a reserved word of worlds — {what}. The app ignores this definition. Rename it, e.g. „{suggest}”.",
+    "builtinWhat": {
+      "t": "the simulation time in s",
+      "time": "the time since the drawing was shown, in s",
+      "step": "the place in a presentation scene",
+      "i": "the number of the copy in a repeated element",
+      "n": "how many copies a repeated element has (1 elsewhere)",
+      "u": "the course of a curve (plot)",
+      "px": "the finger's x while dragging",
+      "py": "the finger's y while dragging",
+      "edits": "how many changes were made in the world",
+      "nthings": "how many things the world has",
+      "held": "1 while the drawing stands still for a prediction",
+      "tries": "how many times the prediction was checked",
+      "isroot": "1 when the thing hangs at the top",
+      "depth": "how deep the thing hangs",
+      "index": "the thing's place among its siblings",
+      "selected": "1 when the thing is chosen",
+      "nchildren": "how many children the thing has",
+      "can": "1 when the person may change the thing",
+      "set": "a set of things for sum/avg/min/max/count/all/any",
+      "relation": "another thing (parent.x, root.x, outer.x, self.x)"
     }
   }
 }

@@ -178,6 +178,14 @@ check('… measured: the player still returns from it to the checkpoint (End ins
 const missing = { M: spine('F', 'Brak'), F, N };
 check('a segment that does not exist: warned', has(texts(missing.M, missing), 'The segment “Brak” does not exist'), true);
 check('a question on one route only: warned', has(texts(branchQ, { B: branchQ }, { Q1: { about: ['N1'], explain: [] }, QA: { about: ['T1'], explain: [] } }), 'lies on only some paths'), true);
+/* 2026-12-10 (Fizyka) — die Aufgabe „Spróbuję bez pomocy" auf einem Weg: über den Turm des Ablaufs (about = unit) oder "optional": true — keine Warnung. */
+check('… not when it is about the flow’s own tower (it counts for the tower wherever it is answered)',
+  has(texts(branchQ, { B: branchQ }, { Q1: { about: ['N1'], explain: [] }, QA: { about: ['U'], explain: [] } }), 'lies on only some paths'), false);
+check('… nor when it is about the tower the shared questions are about (unit being a separate entry on the world map)',
+  has(texts(branchQ, { B: branchQ }, { Q1: { about: ['N1'], explain: [] }, QA: { about: ['N1'], explain: [] } }), 'lies on only some paths'), false);
+const optionalQ ={ ...branchQ, graph: { ...branchQ.graph, nodes: branchQ.graph.nodes.map((n) => n.type === 'question' && n.config.of === 'QA' ? { ...n, config: { ...n.config, optional: true } } : n) } };
+check('… nor when the step says "optional": true', has(texts(optionalQ, { B: optionalQ }, { Q1: { about: ['N1'], explain: [] }, QA: { about: ['T1'], explain: [] } }), 'lies on only some paths'), false);
+check('… and completion still needs only the shared part (the optional question is not mandatory)', [...MT.mandatoryQuestionSteps(optionalQ)].some((s) => optionalQ.graph.nodes.find((n) => n.id === s)?.config.of === 'QA'), false);
 const segQ = { M, F: flowOf('F', { name: 'Krótko i rzeczowo', graph: { nodes: [node('f0', 'show', { of: 'F1' }), node('f1', 'show', { of: 'F2' }), node('fq', 'question', { of: 'Q1' }), node('fr', 'return')], edges: [edge('f0', 'next', 'f1'), edge('f1', 'next', 'fq'), ...asked('fq', 'fr')] } }), N };
 check('a question inside a segment: practice only, warned', has(texts(M, segQ), 'asks 1 question'), true);
 const noQ = flowOf('E', {

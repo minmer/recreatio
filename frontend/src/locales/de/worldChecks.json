@@ -111,7 +111,7 @@
         "one": "{name}: der Fehler-Tag {list} hat keine Hilfe im Pfad {path}, der die Frage stellt.",
         "other": "{name}: die Fehler-Tags {list} haben keine Hilfe im Pfad {path}, der die Frage stellt."
       },
-      "fix": "Führe jeden benannten Fehler zur Folie, die ihn auflöst: onWrong.byTag (oder eine Kante wrong:<tag>) am Schritt der Frage."
+      "fix": "Führe jeden benannten Fehler zur Folie, die ihn auflöst: onWrong.byTag (oder eine Kante wrong:<tag>) am Schritt der Frage. Geprüft werden nur Fragen der Hauptlinie — nicht die Eröffnungsaufgabe vor jeder erklärenden Folie und nicht die Schlussfragen, die jeder Weg nach der letzten erklärenden Folie stellt."
     },
     "nearDuplicate": {
       "message": "Die Fehler-Tags {a} ({ca}×) und {b} ({cb}×) sehen aus wie derselbe Fehler, anders geschrieben.",

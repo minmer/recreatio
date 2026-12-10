@@ -64,6 +64,8 @@ export const MAX_SERIES = 8;
 export const MAX_SCATTER_SERIES = 3;
 const MAX_ROWS = 200;
 const MAX_FUNCTIONS = 6;
+/** So viele Striche gibt ein eigener `step` je Achse höchstens (`plotLayout.ts`). */
+export const MAX_STEP_TICKS = 60;
 const MAX_NODES = 80;
 const MAX_ITEMS = 120;
 
@@ -93,6 +95,11 @@ export interface PlotVisual {
   readonly points: readonly PlotPoint[];
   readonly xRange: readonly [number, number];
   readonly yRange: readonly [number, number] | null;
+  /** 2026-12-10 — `x: 0..10 czas [s] step 2`: ein Strich je Vielfaches von 2 (`null`: glatte Schritte, `plotLayout.ts`). */
+  readonly xStep: number | null;
+  readonly yStep: number | null;
+  /** `grid: off` — ohne Gitterlinien (dann Achsen am Rand, kurze Striche). */
+  readonly grid: boolean;
 }
 
 type EdgeStyle = 'arrow' | 'line' | 'dashed' | 'both';
@@ -134,8 +141,17 @@ const OPTION_KEYS: Readonly<Record<string, string>> = {
   unit: 'unit', jednostka: 'unit', einheit: 'unit',
   source: 'source', źródło: 'source', zrodlo: 'source', quelle: 'source', // i18n-ignore (Schreibweisen, keine Anzeige)
   direction: 'direction', kierunek: 'direction', richtung: 'direction',
-  point: 'point', punkt: 'point'
+  point: 'point', punkt: 'point',
+  grid: 'grid', siatka: 'grid', gitter: 'grid'
 };
+
+/** 2026-12-10 — `grid: on|off` (auch polnisch und deutsch); `null`: nicht verstanden. */
+const GRID_WORDS: Readonly<Record<string, boolean>> = {
+  on: true, yes: true, true: true, '1': true, tak: true, ja: true, an: true, // i18n-ignore (Schreibweisen, keine Anzeige)
+  off: false, no: false, false: false, '0': false, none: false, nie: false, brak: false, nein: false, aus: false // i18n-ignore (Schreibweisen, keine Anzeige)
+};
+/** `… step 2` am Ende einer Achse (auch `krok`, `schritt`). */
+const AXIS_STEP = /(?:^|\s)(?:step|krok|schritt)\s+(\S+)\s*$/i;
 
 /** `klucz: wartość` — nur ein bekannter Schlüssel (sonst ist die Zeile Inhalt, z. B. `1815: Narodziny`). */
 function optionOf(line: string, allowed: readonly string[]): { key: string; value: string } | null {
@@ -239,20 +255,38 @@ function readPlot(info: string, lines: readonly string[], warnings: string[]): P
   const points: PlotPoint[] = [];
   let xRange: [number, number] = [-5, 5];
   let yRange: [number, number] | null = null;
+  const steps: { x: number | null; y: number | null } = { x: null, y: null };
+  let grid = true;
   for (const raw of lines) {
     const line = raw.trim();
     if (line === '') continue;
-    const o = optionOf(line, ['title', 'x', 'y', 'source', 'point']);
+    const o = optionOf(line, ['title', 'x', 'y', 'source', 'point', 'grid']);
     if (o !== null) {
       if (o.key === 'x' || o.key === 'y') {
+        /* 2026-12-10 — `… step 2` am Ende: ein Strich je Vielfaches von 2. */
+        let value = o.value;
+        const st = AXIS_STEP.exec(value);
+        if (st !== null) {
+          const n = numberOf(st[1]);
+          if (n === null || !(n > 0)) warnings.push(t('visuals.warn.badStep', { text: st[1] }));
+          else steps[o.key] = n;
+          value = value.slice(0, st.index).trim();
+          if (value === '') continue;
+        }
         /* `x: -3..3` ist ein Bereich; `x: czas [s]` die Beschriftung der Achse; `x: -3..3 czas [s]` beides. */
-        const m = /^(\S+\s*(?:\.\.|…)\s*\S+)(?:\s+(.*))?$/.exec(o.value);
+        const m = /^(\S+\s*(?:\.\.|…)\s*\S+)(?:\s+(.*))?$/.exec(value);
         const r = m === null ? null : rangeOf(m[1]);
         if (r !== null) {
           if (o.key === 'x') xRange = r; else yRange = r;
           if (m?.[2] !== undefined) opts[o.key] = m[2];
-        } else if (/^[-\d.,\s]+(\.\.|…)/.test(o.value)) warnings.push(t('visuals.warn.badRange', { text: o.value }));
-        else opts[o.key] = o.value;
+        } else if (/^[-\d.,\s]+(\.\.|…)/.test(value)) warnings.push(t('visuals.warn.badRange', { text: value }));
+        else opts[o.key] = value;
+        continue;
+      }
+      if (o.key === 'grid') {
+        const said = GRID_WORDS[o.value.trim().toLowerCase()];
+        if (said === undefined) warnings.push(t('visuals.warn.badGrid', { text: o.value }));
+        else grid = said;
         continue;
       }
       if (o.key === 'point') {
@@ -276,7 +310,16 @@ function readPlot(info: string, lines: readonly string[], warnings: string[]): P
     warnings.push(t('visuals.warn.badLine', { text: line }));
   }
   if (functions.length === 0 && points.length === 0) { warnings.push(t('visuals.warn.noFunction')); return null; }
-  return { kind: 'plot', title: opts.title ?? '', x: opts.x ?? 'x', y: opts.y ?? 'y', source: opts.source ?? '', functions, points, xRange, yRange };
+  /* Zu kleiner Schritt (mehr als 60 Striche): glatte Schritte statt eines schwarzen Kamms. */
+  const tooFine = (axis: 'x' | 'y', range: readonly [number, number] | null) => {
+    const s = steps[axis];
+    if (s === null || range === null || (range[1] - range[0]) / s <= MAX_STEP_TICKS) return;
+    warnings.push(t('visuals.warn.stepTooSmall', { axis, step: s, count: MAX_STEP_TICKS }));
+    steps[axis] = null;
+  };
+  tooFine('x', xRange);
+  tooFine('y', yRange);
+  return { kind: 'plot', title: opts.title ?? '', x: opts.x ?? 'x', y: opts.y ?? 'y', source: opts.source ?? '', functions, points, xRange, yRange, xStep: steps.x, yStep: steps.y, grid };
 }
 
 /* -- Schema und Baum -------------------------------------------------------------------------------------- */

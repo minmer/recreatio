@@ -22,7 +22,7 @@ namespace Api;
 /// </summary>
 public sealed partial class AiMcpTools
 {
-    public sealed record StartUploadResult(string Upload, string Url, string ExpiresAt, int MaxCharacters, string HowTo);
+    public sealed record StartUploadResult(string Upload, string Url, string ExpiresAt, int MaxCharacters, string HowTo, string? BrowserUrl = null);
 
     private sealed class StoredUpload(string caller, string id)
     {
@@ -41,7 +41,7 @@ public sealed partial class AiMcpTools
     }
 
     [McpServerTool(Name = "start_upload", Title = "Adres do wysłania dużego dokumentu", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
-    [Description("For a LARGE JSON document (more than ~100 kB) that check_import should check: returns a one-time address. Send the file there with an HTTP POST from a shell — e.g. curl -X POST --data-binary @world.json \"<url>\" (add -H \"Content-Encoding: gzip\" for a gzipped file) — then call check_import with format and upload (this id) and WITHOUT document. Valid 30 minutes, for this connection only, used once by check_import; the address itself is the permission (no Authorization header). Nothing is saved in Recreatio. Without a shell, send the document in parts instead (check_import part/of/upload).")]
+    [Description("For a LARGE JSON document (more than ~100 kB) that check_import should check: returns a one-time address. Send the file there with an HTTP POST from a shell — e.g. curl -X POST --data-binary @world.json \"<url>\" (add -H \"Content-Encoding: gzip\" for a gzipped file) — then call check_import with format and upload (this id) and WITHOUT document. Valid 30 minutes, for this connection only, used once by check_import; the address itself is the permission (no Authorization header). Nothing is saved in Recreatio. If the POST is blocked (a cloud session without access to the API host) or there is no shell: give the owner BrowserUrl — a page of the app where they choose the file in their browser and it is sent to the same address; then check_import(format, upload) as above. Or send the document in parts through check_import itself (part/of/upload: 2…500 parts, any size each, up to " + "32 MiB in total).")]
     public static StartUploadResult StartUpload(IHttpContextAccessor http)
     {
         var ctx = http.HttpContext ?? throw new McpException("unauthorized: brak kontekstu żądania.");
@@ -54,7 +54,19 @@ public sealed partial class AiMcpTools
         StoredUploads[token] = new StoredUpload(caller, id);
         var url = $"{AiAccess.PublicRoot(ctx.Request)}/ai/upload/{token}";
         return new StartUploadResult(id, url, DateTime.UtcNow.Add(UploadKeep).ToString("O"), ImportCheck.MaxDocument,
-            $"curl -X POST --data-binary @<file.json> \"{url}\"  — then check_import(format, upload: \"{id}\") without document.");
+            $"curl -X POST --data-binary @<file.json> \"{url}\"  — then check_import(format, upload: \"{id}\") without document. Without a shell or when the POST is blocked: ask the owner to open BrowserUrl and choose the file there.",
+            BrowserUrl(http, token));
+    }
+
+    /// <summary>
+    /// 2026-12-10 (Fizyka: der POST an die API war aus der Cloud-Sitzung gesperrt) — DIESELBE ADRESSE AUS DEM BROWSER DES EIGENTÜMERS:
+    /// eine Seite der App (<c>#/ai-plik/{token}</c>, <c>frontend/src/app/aiAccess/AiUpload.tsx</c>), auf der er die Datei wählt.
+    /// </summary>
+    private static string BrowserUrl(IHttpContextAccessor http, string token)
+    {
+        var config = http.HttpContext?.RequestServices?.GetService(typeof(IConfiguration)) as IConfiguration;
+        var app = config is null ? "https://recreatio.pl" : AppOrigin(config);
+        return $"{app}/#/ai-plik/{token}";
     }
 
     /// <summary>Den abgelegten Text einer Kennung dieser Verbindung nehmen (einmal) — oder <c>null</c>, wenn es keine gibt.</summary>

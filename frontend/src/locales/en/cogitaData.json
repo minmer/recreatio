@@ -812,7 +812,8 @@
     "nothing": "{name}: there is nothing to draw (params, let or texts).",
     "templateErrors": "{name}: {errors} No cards will be created from it.",
     "templateNotDrawn": "{name}: for the entry “{entry}” it did not draw a task in {failed} of {probes} attempts — {why}",
-    "reserved": "{name}: the names {names} are reserved ({list}) — a parameter, \"let\" or \"texts\" with such a name is ignored (a generator with only such a name makes no card). Rename it, e.g. \"n\" or \"k\"."
+    "reserved": "{name}: the names {names} are reserved ({list}) — a parameter, \"let\" or \"texts\" with such a name is ignored (a generator with only such a name makes no card). Rename it, e.g. \"n\" or \"k\".",
+    "paramsUnused": "{name}: none of its parameters ({names}) appears in the question — no placeholder in curly braces in the prompt, options, answers, hints, explanation or feedback reads them (directly or through \"let\"), so every task is the same. Use them in the text, or remove the generator with \"params\": null — leaving \"params\" out of an import keeps the stored ones."
   },
   "landscape": {
     "circle": "The learning order (“Must know first”) closes a circle: {list} — in the landscape the circle counts as one step, and the path and levels skip one link. Fix it.",

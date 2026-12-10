@@ -357,7 +357,7 @@
     "task2": "      gezogen werden die Werte mit \"random\" (Variablen und Eigenschaften von Dingen; eine Eigenschaft kann ein Ausdruck daraus sein: \"m\": \"=a\", \"pos\": \"=3 - d\"), bis jede Bedingung \"require\" wahr ist, die Aufgabe am Start nicht gelöst ist (keine Regel \"goal\" gilt) und sich die Lösung \"solve\" von Hand einstellen lässt (in den Grenzen, an etwas, das geändert werden darf);",
     "task3": "      über vergleichbare Schwierigkeit entscheiden allein die Bedingungen: dieselben Schritte, Zahlen aus demselben Bereich, das Ergebnis auf dem Raster des Schiebereglers (onstep), weit genug vom Start. Passt nichts, bleibt die Aufgabe aus den Werten \"value\". \"new\" — ein Knopf „Neue Aufgabe“ (false — ohne); in Cogita zieht jeder Versuch auf dieselbe Weise und merkt sich die Zahlen, und \"solve\" ist die Lösung der Frage, wenn die Frage keine eigene angibt.",
     "panel": "  \"panel\" — \"below\" (Bedienung unter der Zeichnung, üblich) oder \"side\" (daneben, wenn die Zeichnung breit ist; auf dem Telefon immer darunter)",
-    "layout": "WIE ES GEZEIGT WIRD (2026-12-06; Einzelheiten und geprüfte Beispiele: guide-visuals §9b): auf einer Folie ist die Zeichnung auf jedem Gerät etwa 290–410 px breit (planen für ~330 px: \"size\": [340, 240–260], 1 Einheit ≈ 0,93 px auf dem Telefon); ein Telefon hochkant zeigt sie unter dem Text (\"drawingAt\": \"above\" am Schritt stellt sie darüber), eine breite Folie neben dem Text, ein Telefon quer mit den Reglern daneben; sie wird als Ganzes verkleinert, wenn sie nicht über die Leiste „Wstecz / Dalej“ passt (nie unter 140 px); lesbarer Text ≥ 11 px (size ≥ 12 Einheiten bei Breite 340); x, y eines Textes ist die Mitte seiner Zeile am Anker (Vorgabe \"middle\"); Achsenzahlen und -titel einer Ramka stehen AUSSERHALB des Plots (x-Titel unter den Zahlen rechts, y-Titel über dem Plot) mit Hof über den Kurven — links ≥ 40, oben 34, unten 46, rechts 16 Einheiten frei lassen; auf einer Folie ein Regler je Zeile (Regler 66 px, Knopf 44 px hoch); \"time\" und die Simulation halten, solange weniger als 20 % der Zeichnung sichtbar sind. Ohne Browser prüfen: MCP check_drawing (Geometrie bei den Startwerten und an beiden Enden jedes Reglers, Überlappungen und alles ausserhalb der Zeichnung).",
+    "layout": "WIE ES GEZEIGT WIRD (2026-12-06; Einzelheiten und geprüfte Beispiele: guide-visuals §9b): auf einer Folie ist die Zeichnung auf jedem Gerät etwa 290–410 px breit (planen für ~330 px: \"size\": [340, 240–260], 1 Einheit ≈ 0,93 px auf dem Telefon); ein Telefon hochkant zeigt sie unter dem Text (\"drawingAt\": \"above\" am Schritt stellt sie darüber), eine breite Folie neben dem Text, ein Telefon quer mit den Reglern daneben; sie wird als Ganzes verkleinert, wenn sie nicht über die Leiste „Wstecz / Dalej“ passt (nie unter 140 px); lesbarer Text ≥ 11 px (size ≥ 12 Einheiten bei Breite 340); x, y eines Textes ist die Mitte seiner Zeile am Anker (Vorgabe \"middle\"); Achsenzahlen und -titel einer Ramka stehen AUSSERHALB des Plots (x-Titel unter den Zahlen rechts, y-Titel über dem Plot) mit Hof über den Kurven — links ≥ 40, oben 34, unten 46, rechts 16 Einheiten frei lassen; auf einer Folie ein Regler je Zeile (Regler 66 px, Knopf 44 px hoch); \"time\" und die Simulation halten, solange weniger als 20 % der Zeichnung sichtbar sind. Ohne Browser prüfen: MCP check_drawing (Geometrie bei den Startwerten, an beiden Enden jedes Reglers, nach dem Drücken jedes Knopfs, der Werte setzt, und bei einer Simulation kurz nach dem Start, auf halbem Weg und am Ende — gestartet, wie eine Person sie startet; Überlappungen, alles ausserhalb der Zeichnung und eigene Namen, die eingebaute sind).",
     "elements": "In den Elementen der Zeichnung:",
     "anyNumber": "  jede Zahl (x, y, w, h, r, x2, y2, rotate, scale, opacity, width, size) und Farbe (fill, stroke) kann ein Ausdruck sein: \"x\": \"=x0 + v*t\", \"fill\": \"=trafione ? 'ok' : 'accent'\"",
     "text": "  \"text\": \"Winkel: {fmt(kat, 0)}°\" — Text mit Werten in {…} (oder \"=Ausdruck\")",
@@ -387,6 +387,7 @@
     "worldExpr": "  In den Ausdrücken der Dinge: parent.x, root.x, w1.x (ein Ding nach id), outer.x (das zusammenfassende); Zusammenfassungen sum/avg/min/max/count/all/any über eine Menge: children, descendants, siblings, others, things oder der Name einer Art; eingebaut in Dinge: isroot, depth, index, selected, nchildren; in der ganzen Zeichnung: edits (wie viele Änderungen seit „Von vorn“), nthings.",
     "worldUndo": "  Jede Änderung (Ziehen, Feld, Hinzufügen) geht durch die Regeln der Welt und hat „Rückgängig“ (Strg+Z); in Cogita ist die Antwort die aufgebaute Welt — nach denselben Regeln nachgespielt und bis zum Ende simuliert geprüft; Lösung: \"w2.pos = 5\". Vorbild: das Beispiel „Waage — Werkstatt“.",
     "builtins": "Eingebaute Namen: {list} — t: Simulationszeit (s), time: Zeit seit dem Zeigen der Zeichnung (s; Bewegung ohne Simulation, z. B. \"y\": \"=sin(2*time)\"), step: die Stelle in einer Präsentationsszene (0 an ihrem Anfang, 1 nach dem ersten Schritt, dazwischen fließend — zum Aufdecken), i/n: Nummer der Kopie und wie viele Kopien, u: Verlauf einer Kurve, px/py: der Finger beim Ziehen; edits: wie viele Änderungen in der Welt, nthings: wie viele Dinge; held: 1, solange die Zeichnung für die Vorhersage steht, tries: wie oft geprüft wurde; in einem Ding can: 1, wenn die Person es ändern darf.",
+    "reserved": "Vergeben — nie ein eigener Name (vars, let, sim.state, set, props, controls var): die eingebauten Namen oben, was jedes Ding einer Welt von sich weiss {things} (ausserhalb einer Welt unbekannte Namen), die Mengen {sets} und die Beziehungen {relations}. Eine Definition mit einem solchen Namen fällt wortlos weg (check_drawing meldet sie als name.builtin).",
     "light": "Damit die Zeichnung leicht bleibt (Telefon): bis etwa 300 Elemente, kein \"blur\"/\"glow\" auf vielen Elementen, \"dt\" 0.001–0.005, immer \"until\" oder ein Ereignis mit \"stop\", höchstens 4–6 Bedienelemente. Die Zeichnung rechnet nur, wenn sich etwas ändert, und steht, wenn sie nicht sichtbar ist.",
     "physics": "Physik — Muster: Wurf (x, y, vx, vy; \"rate\" vy: \"-g\"), Pendel (th, om; om: \"-g/L*sin(th)\"), Feder (x, v; v: \"-k/m*x - c*v\"), schiefe Ebene (a = g*(sin − μ·cos)), Stoß (ein Ereignis, \"set\" beider Geschwindigkeiten zugleich), Brechung (let: Winkel aus asin(n1/n2*sin)), Welle (\"plot\" mit \"fn\" von u und time)."
   },
@@ -485,6 +486,35 @@
       "phone": "Telefon",
       "phoneLandscape": "Telefon quer",
       "desktop": "Desktop"
+    },
+    "atPress": "nach dem Drücken von „{control}”",
+    "atRun": "nachdem „{control}” die Simulation startet, bei {values}",
+    "casesCut": "{n} Wertesätze mit Minimum/Maximum der Bedienung wurden ausgelassen (höchstens {max} Wertesätze je Zeichnung).",
+    "nameBuiltin": "„{name}” ({where}) ist ein eingebauter Name — {what}. Die App übergeht diese Definition, und jeder Ausdruck, der „{name}” liest, bekommt stattdessen den eingebauten Wert. Benenne sie um, z. B. „{suggest}”.",
+    "nameThing": "„{name}” ({where}) ist den Dingen einer Welt vorbehalten — {what}. Die App übergeht diese Definition; ausserhalb einer Welt (\"world\") scheitert ein Ausdruck, der „{name}” liest, dann mit „unbekannter Name”. Benenne sie um, z. B. „{suggest}”.",
+    "nameThingWorld": "„{name}” ({where}) ist vorbehalten: jedes Ding der Welt weiss es von sich — {what}. Die App übergeht diese Definition, und Ausdrücke lesen stattdessen den Wert des Dings. Benenne sie um, z. B. „{suggest}”.",
+    "nameWorldWord": "„{name}” ({where}) ist ein vorbehaltenes Wort der Welten — {what}. Die App übergeht diese Definition. Benenne sie um, z. B. „{suggest}”.",
+    "builtinWhat": {
+      "t": "die Simulationszeit in s",
+      "time": "die Zeit seit dem Zeigen der Zeichnung, in s",
+      "step": "die Stelle in einer Präsentationsszene",
+      "i": "die Nummer der Kopie in einem wiederholten Teil",
+      "n": "wie viele Kopien ein wiederholtes Teil hat (sonst 1)",
+      "u": "der Verlauf einer Kurve (plot)",
+      "px": "x des Fingers beim Ziehen",
+      "py": "y des Fingers beim Ziehen",
+      "edits": "wie viele Änderungen in der Welt gemacht wurden",
+      "nthings": "wie viele Dinge die Welt hat",
+      "held": "1, solange die Zeichnung für die Vorhersage steht",
+      "tries": "wie oft die Vorhersage geprüft wurde",
+      "isroot": "1, wenn das Ding oben hängt",
+      "depth": "wie tief das Ding hängt",
+      "index": "die Stelle des Dings unter seinen Geschwistern",
+      "selected": "1, wenn das Ding gewählt ist",
+      "nchildren": "wie viele Kinder das Ding hat",
+      "can": "1, wenn die Person das Ding ändern darf",
+      "set": "eine Menge von Dingen für sum/avg/min/max/count/all/any",
+      "relation": "ein anderes Ding (parent.x, root.x, outer.x, self.x)"
     }
   }
 }

@@ -670,7 +670,26 @@ function walkLine(flow: Flow, world: World, resolve: Resolve, placeOfShown: (id:
   for (const e of ends) { resume(e); settle(e); }
 
   /* Für Autoren: Inhalt, den kein Weg erreicht; ein Anfang, der nicht die erste Folie ist (Entscheidung, Korrektur 7). */
-  const unreached = flow.graph.nodes.filter((n) => (n.type === 'show' || n.type === 'question' || n.type === 'scene') && !dag.index.has(n.id)).map((n) => n.id);
+  /*
+    2026-12-10 (Fizyka, Bericht Punkt 7) — ERREICHBAR heisst: irgendein Weg vom Anfang führt hin, über JEDEN Ausgang — die
+    Möglichkeiten einer Wahl, right/wrong, wrong:<tag>, partial, rightOnRetry, pick:<i>, retry und die Schritte, die "onWrong"/"retry"
+    aufklappen (`expandAdaptive`), auch durch die Nachhilfe hindurch. Die Linie (`dag`) lässt die Nachhilfe weg (sie ist keine Linie)
+    — an ihr gemessen hiess jeder Hilfsschritt „nie erreicht".
+  */
+  const reached = new Set<string>();
+  {
+    const outOf = new Map<string, string[]>();
+    for (const e of flow.graph.edges) { const l = outOf.get(e.from) ?? []; l.push(e.to); outOf.set(e.from, l); }
+    const first = flow.start ?? flow.graph.nodes[0]?.id ?? null;
+    const stack = first === null ? [] : [first];
+    while (stack.length > 0) {
+      const id = stack.pop()!;
+      if (reached.has(id)) continue;
+      reached.add(id);
+      for (const to of outOf.get(id) ?? []) stack.push(to);
+    }
+  }
+  const unreached = flow.graph.nodes.filter((n) => (n.type === 'show' || n.type === 'question' || n.type === 'scene') && !reached.has(n.id)).map((n) => n.id);
   if (unreached.length > 0) issues.push({ code: 'unreachableSteps', level: 'warning', ids: [flow.id, ...unreached.slice(0, 12)], data: { count: unreached.length } });
   const firstSlide = flow.graph.nodes.find((n) => n.type === 'show' || n.type === 'scene');
   const startNode = flow.graph.nodes.find((n) => n.id === flow.start);

@@ -115,7 +115,7 @@
         "many": "{name}: tagi błędów {list} nie mają pomocy w ścieżce {path}, która zadaje to pytanie.",
         "other": "{name}: tagi błędów {list} nie mają pomocy w ścieżce {path}, która zadaje to pytanie."
       },
-      "fix": "Poprowadź każdy nazwany błąd do slajdu, który go rozwiązuje: onWrong.byTag (albo krawędź wrong:<tag>) w kroku pytania."
+      "fix": "Poprowadź każdy nazwany błąd do slajdu, który go rozwiązuje: onWrong.byTag (albo krawędź wrong:<tag>) w kroku pytania. Sprawdzane są tylko pytania głównej linii — nie zadanie otwierające przed jakimkolwiek slajdem wyjaśniającym i nie pytania końcowe, które każda droga zadaje po ostatnim slajdzie wyjaśniającym."
     },
     "nearDuplicate": {
       "message": "Tagi błędów {a} ({ca}×) i {b} ({cb}×) wyglądają na ten sam błąd zapisany inaczej.",

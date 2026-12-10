@@ -21,8 +21,9 @@ const workspace = await mkdtemp(join(tmpdir(), 'app-world-checks-'));
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(join(workspace, 'entry.ts'), `
 export { memoryBase } from '${app}cogita/memoryBase';
-export { worldChecks, wordCount, nearSame } from '${app}cogita/worldChecks';
-export { exportSetup, nameIn } from '${app}cogita/json';
+export { worldChecks, wordCount, nearSame, teachingSteps } from '${app}cogita/worldChecks';
+export { exportSetup, nameIn, planImport } from '${app}cogita/json';
+export { readFlow } from '${app}cogita/flow';
 export { feedbackForAi } from '${app}cogita/feedback';
 export { worldInputOf } from '${app}cogita/worldmap/wmInput';
 `);
@@ -240,7 +241,117 @@ try {
   assert.equal(m.wordCount('Tekst\n```chart\nbar\n| a | 1 |\n```\nkoniec'), 2, 'a fenced graphic does not count');
   assert.deepEqual([m.nearSame('narrator', 'narratora'), m.nearSame('myli-narratora-z-autorem', 'myli-narrator-z-autorem'), m.nearSame('blad-a', 'blad-b'), m.nearSame('Optyka', 'optyka'), m.nearSame('zle-jednostki', 'zle-jednostki'), m.nearSame('kot', 'kota')], [true, true, false, true, false, false]);
   ok('helpers: words of a slide (links by their word, citations and graphics not), near-duplicate tags (another form, not other letters, not short words)');
+
+  /* -- 4. Die Gestalt von „Fizyka" (2026-12-10, Bericht Punkt 7): keine falschen Befunde ------------------------------------ */
+  const fz = fizykaWorld();
+  const fzMade = await m.memoryBase(fz, { libraryId: 'fz-swiat', areaId: 'fz-obszar' });
+  assert.ok(!('error' in fzMade), fzMade.error);
+  const fzLib = fzMade.writer;
+  const fzReport = m.worldChecks(fzLib, { cards: (await fzLib.cards()).cards });
+  const fzOf = (code) => fzReport.findings.filter((f) => f.code === code);
+  const fzName = (id) => fzLib.label(fzLib.entity(id));
+
+  /* (2) Jeder Schritt ist erreichbar: Nachhilfe über wrong:<tag>, "onWrong"/"retry" und was hinter ihr liegt, der Zweig hinter der Wahl. */
+  assert.deepEqual(fzOf('map.unreachableSteps').map((f) => f.message), [], 'no step of the Fizyka shape is unreachable');
+  ok('map.unreachableSteps follows every exit (choice options, wrong:<tag>, onWrong/retry steps, steps behind the help); a step nothing leads to: app-wm-model-check (broken)');
+
+  /* (1) Hilfe nach einem Fehler nur auf der Hauptlinie: nicht die Eröffnungsaufgabe, nicht die Schlussfragen. */
+  const f0 = m.readFlow('f', fz.flows[0]);
+  assert.deepEqual([...m.teachingSteps(f0)].sort(), ['qm1', 'qm2'], 'the main line: not "proba" (opening try), not k1/k2 (closing checks), not remedial steps');
+  assert.deepEqual([...m.teachingSteps(m.readFlow('f1', fz.flows[1]))].sort(), ['qm1', 'qm2'], 'an opening try with its own help (onWrong) is still the opening try');
+  assert.deepEqual([...m.teachingSteps(m.readFlow('p', { name: 'Ćwiczenie', graph: { nodes: [{ id: 'a', type: 'question', config: { of: 'x' } }, { id: 'b', type: 'question', config: { of: 'y' } }, { id: 'e', type: 'end', config: {} }], edges: [{ id: '1', from: 'a', out: 'right', to: 'b', in: 'in' }, { id: '2', from: 'a', out: 'wrong', to: 'b', in: 'in' }, { id: '3', from: 'b', out: 'right', to: 'e', in: 'in' }, { id: '4', from: 'b', out: 'wrong', to: 'e', in: 'in' }] } }))].sort(), ['a', 'b'], 'a flow without teaching slides: every question counts');
+  const noHelp = fzOf('mistakeTag.noHelp').map((f) => [fzName(f.entity.id), f.message.includes('myli-e'), f.message.includes('myli-a')]);
+  assert.deepEqual(noHelp, [['Główne 1 ruch?', true, false], ['Główne 1 sila?', true, false], ['Główne 1 praca?', true, false]], `only the main-line question with a tag nobody helps: ${JSON.stringify(noHelp)}`);
+  ok('mistakeTag.noHelp: only main-line questions (not the opening try, not closing checks; a practice flow counts every question)');
+
+  /* (3) Die Stufen aus den Ustawienia DESSELBEN Imports (die Baza hatte noch keine). */
+  const exploreSaid = fzMade.warnings.filter((w) => /target levels/.test(w));
+  assert.equal(exploreSaid.length, 1, `one placement warning: ${exploreSaid.join(' | ')}`);
+  assert.ok(exploreSaid[0].includes('target levels 3 are not') && exploreSaid[0].includes('(it has 2)'), exploreSaid[0]);
+  ok('the placement step is checked against the levels of the settings in the same import (2), not the base before it (0)');
+
+  /* (4) Warnungen nennen den Text aus dem Dokument, nicht den gespeicherten. */
+  const fzAgain = fizykaWorld();
+  for (const e of fzAgain.entities) if (e.ref === '@fz/ruch/q-m1') e.data.prompt = 'NOWE pytanie o ruch?';
+  const again = m.planImport(fzLib, fzAgain);
+  assert.ok(!('error' in again), again.error);
+  const quoting = again.warnings.filter((w) => w.includes('Droga ruch') && (w.includes('NOWE pytanie o ruch?') || w.includes('Główne 1 ruch?')));
+  assert.ok(quoting.length > 0 && quoting.every((w) => w.includes('NOWE pytanie o ruch?') && !w.includes('Główne 1 ruch?')), quoting.join(' | '));
+  assert.ok(!fzMade.warnings.some((w) => w.includes('question “one”')), 'a new question is named by its prompt, not by its form');
+  ok('import warnings quote the prompt from the document (new text), not the stored one; a new question is named by its prompt');
 } finally {
   await rm(workspace, { recursive: true, force: true });
 }
 console.log(`\n${passed} passed, 0 failed`);
+
+/**
+ * 2026-12-10 — DIE GESTALT VON „FIZYKA" im Kleinen (3 Türme): Eröffnung `wstep` (choice mit "of" und "hold"), o0 „Spróbuję bez
+ * pomocy" → `proba` (richtig → `umiesz` → Schlussfragen, falsch → `nie-szkodzi` → Hauptlinie), o1 → Hauptlinie → Schlussfragen →
+ * Ende; Nachhilfe über wrong / wrong:<tag> (eigene Folien), "onWrong" mit "byTag", "retry". Turm 2: `proba` mit eigener Hilfe
+ * ("onWrong", dahinter `nie-szkodzi`), Turm 3: `proba` "optional". "Główne 1" hat den Tag „myli-e" ohne Hilfe (der einzige
+ * richtige Befund); "levelsSetup" (2 Stufen) und ein Schritt "explore" mit "targetLevels" [1, 2, 3] im selben Dokument.
+ */
+function fizykaWorld() {
+  const towers = ['ruch', 'sila', 'praca'];
+  const q = (ref, about, data) => ({ ref, kinds: ['question'], data: { form: 'one', about: [about], options: ['A', 'B', 'C', 'D'], correct: [0], feedback: ['a', 'b', 'c', 'd'], ...data } });
+  const entities = [];
+  const flows = [];
+  towers.forEach((t, i) => {
+    const S = (s) => `@fz/${t}/s-${s}`;
+    entities.push({ ref: `@fz/${t}`, kinds: ['@fz/temat'], data: { nazwa: `Temat ${t}`, ...(i === 0 ? {} : { wymaga: [`@fz/${towers[i - 1]}`] }) } });
+    entities.push({ ref: `@fz/${t}/u`, kinds: ['@fz/jednostka'], data: { nazwa: `Jednostka ${t}` } });
+    for (const s of ['wstep', 'umiesz', 'nie', 'm1', 'm2', 'h0', 'h1', 'h2']) entities.push({ ref: S(s), kinds: ['@fz/slajd'], data: { tytul: `${t} ${s}`, wyjasnia: `@fz/${t}` } });
+    entities.push(q(`@fz/${t}/q-proba`, `@fz/${t}`, { prompt: `Próba ${t}?`, tags: ['', 'myli-a', 'myli-b', 'myli-c'], core: true }));
+    entities.push(q(`@fz/${t}/q-m1`, `@fz/${t}`, { prompt: `Główne 1 ${t}?`, tags: ['', 'myli-a', 'myli-b', 'myli-e'] }));
+    entities.push(q(`@fz/${t}/q-m2`, `@fz/${t}`, { prompt: `Główne 2 ${t}?`, tags: ['', 'myli-c', 'myli-d', ''] }));
+    entities.push(q(`@fz/${t}/q-k1`, `@fz/${t}`, { prompt: `Kontrola 1 ${t}?`, tags: ['', 'myli-a', 'myli-c', 'myli-e'] }));
+    entities.push(q(`@fz/${t}/q-k2`, `@fz/${t}`, { prompt: `Kontrola 2 ${t}?`, tags: ['', 'myli-b', 'myli-d', 'myli-e'] }));
+    const proba = i === 1 ? { onWrong: { show: [S('h0')], then: 'continue' } } : i === 2 ? { optional: true } : {};
+    flows.push({
+      ref: `@fz/${t}/f`, name: `Droga ${t}`, look: 'reading', unit: `@fz/${t}/u`, start: 'wstep',
+      graph: {
+        nodes: [
+          { id: 'wstep', type: 'choice', config: { of: S('wstep'), hold: true, options: [{ label: 'Spróbuję bez pomocy' }, { label: 'Wytłumacz mi krok po kroku' }] } },
+          { id: 'proba', type: 'question', config: { of: `@fz/${t}/q-proba`, ...proba } },
+          { id: 'umiesz', type: 'show', config: { of: S('umiesz') } },
+          { id: 'nie-szkodzi', type: 'show', config: { of: S('nie') } },
+          { id: 'm1', type: 'show', config: { of: S('m1') } },
+          { id: 'qm1', type: 'question', config: { of: `@fz/${t}/q-m1` } },
+          { id: 'h1', type: 'show', config: { of: S('h1'), remedial: true } },
+          { id: 'h2', type: 'show', config: { of: S('h2') } },
+          { id: 'm2', type: 'show', config: { of: S('m2') } },
+          { id: 'qm2', type: 'question', config: { of: `@fz/${t}/q-m2`, onWrong: { show: [S('h1')], byTag: { 'myli-c': [S('h2')], 'myli-d': [S('h2')] }, then: 'continue' } } },
+          { id: 'k1', type: 'question', config: { of: `@fz/${t}/q-k1` } },
+          { id: 'k2', type: 'question', config: { of: `@fz/${t}/q-k2`, retry: { after: [S('h1')], max: 1 } } },
+          { id: 'koniec', type: 'end', config: {} }
+        ],
+        edges: [
+          ['wstep', 'o0', 'proba'], ['wstep', 'o1', 'm1'],
+          ['proba', 'right', 'umiesz'], ['proba', 'wrong', 'nie-szkodzi'], ['umiesz', 'next', 'k1'], ['nie-szkodzi', 'next', 'm1'],
+          ['m1', 'next', 'qm1'], ['qm1', 'right', 'm2'], ['qm1', 'wrong', 'h1'], ['qm1', 'wrong:myli-a', 'h1'], ['qm1', 'wrong:myli-b', 'h2'],
+          ['h1', 'next', 'm2'], ['h2', 'next', 'm2'],
+          ['m2', 'next', 'qm2'], ['qm2', 'right', 'k1'], ['qm2', 'wrong', 'k1'],
+          ['k1', 'right', 'k2'], ['k1', 'wrong', 'k2'], ['k2', 'right', 'koniec'], ['k2', 'wrong', 'koniec']
+        ].map(([from, out, to], k) => ({ id: `e${k}`, from, out, to, in: 'in' }))
+      }
+    });
+  });
+  flows.push({
+    ref: '@fz/einstufung', name: 'Einstufung', look: 'reading', start: 'x',
+    graph: {
+      nodes: [{ id: 'x', type: 'explore', config: { scope: ['@fz/ruch'], modes: ['adaptive', 'target'], targetLevels: [1, 2, 3] } }, { id: 'koniec', type: 'end', config: {} }],
+      edges: [{ id: 'x1', from: 'x', out: 'done', to: 'koniec', in: 'in' }]
+    }
+  });
+  return {
+    format: 'recreatio.cogita.course', version: 1, name: 'Fizyka (mała)',
+    kinds: [
+      { ref: '@fz/temat', name: 'Temat', label: '{nazwa}', fields: [{ key: 'nazwa', label: 'Nazwa', type: 'line' }, { key: 'wymaga', label: 'Wymaga', type: 'ref', to: ['@fz/temat'], multi: true, prerequisite: 'up' }] },
+      { ref: '@fz/jednostka', name: 'Jednostka', label: '{nazwa}', fields: [{ key: 'nazwa', label: 'Nazwa', type: 'line' }] },
+      { ref: '@fz/slajd', name: 'Slajd', label: '{tytul}', fields: [{ key: 'tytul', label: 'Tytuł', type: 'line' }, { key: 'wyjasnia', label: 'Wyjaśnia', type: 'ref', to: ['@fz/temat'] }] }
+    ],
+    entities, flows,
+    settings: { levelsSetup: { levels: 2, rules: [{ pct: 75, attempts: 'any' }, { pct: 90, attempts: 'one' }], knownShare: 1, openAt: 1 } },
+    views: [{ ref: '@fz/mapa', name: 'Mapa', mode: 'landscape', steps: [{ type: 'source.kind', config: { kind: '@fz/temat' } }], landscape: { style: 'world' } }]
+  };
+}

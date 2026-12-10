@@ -7,7 +7,7 @@
 
 import { t } from '../../core/i18n';
 import { exprDescription } from './expr';
-import { ACTION_LABEL, BUILTINS, CONTROL_TYPES, LIVE_LIMITS } from './liveModel';
+import { ACTION_LABEL, BUILTINS, CONTROL_TYPES, LIVE_LIMITS, RELATIONS, SETS, THING_BUILTINS } from './liveModel';
 
 /** Die Beschreibung des Bildes zum Anfassen — aus den Wörterbüchern, damit sie nicht hinter ihnen zurückbleibt. */
 export function liveDescription(): string {
@@ -68,6 +68,8 @@ export function liveDescription(): string {
     t('pageMotion.live.worldUndo'),
     '',
     t('pageMotion.live.builtins', { list: BUILTINS.map((b) => `"${b}"`).join(', ') }),
+    /* 2026-12-10 — vergeben (dieselben Listen wie nameOf und check_drawing name.builtin). */
+    t('pageMotion.live.reserved', { things: THING_BUILTINS.map((b) => `"${b}"`).join(', '), sets: SETS.map((b) => `"${b}"`).join(', '), relations: RELATIONS.map((b) => `"${b}"`).join(', ') }),
     '',
     exprDescription(),
     '',

@@ -1973,9 +1973,16 @@ presentation stories, whose scenes it cannot see), `question.noTower`, `question
 `path.severalTowers` (per branch), `path.slidesInRow` (> 3), `path.questionsInRow` (> 2 outside the closing block),
 `path.longClosing` (> 4), `path.noQuestions`, `line.ticket` (the unit requires a tower outside the first tower's base),
 `fork.labelLong` / `fork.hintLong` (the preview's own sentences about them are dropped), `mistakeTag.noHelp` (no
-`byTag`/`wrong:<tag>` in the path that asks it), `mistakeTag.nearDuplicate` / `mistakeTag.usedOnce`, `tag.usedOnce` /
+`byTag`/`wrong:<tag>` in the path that asks it; since 2026-12-10 only for questions of the main teaching line —
+`teachingSteps` in `worldChecks.ts`: not remedial steps, not the opening try reached before any non-remedial slide, not the
+closing checks that lie on every road and have no slide after them; a flow without slides counts every question), `mistakeTag.nearDuplicate` / `mistakeTag.usedOnce`, `tag.usedOnce` /
 `tag.nearDuplicate` (map tags), `levels.standard` (info, compared with `RECOMMENDED_LEVELS`), `feedback.open`.
-Check: `scripts/app-world-checks-check.mjs` (a world built to fire every code; the server bundle finds the same).
+`map.unreachableSteps` (2026-12-10) means no way at all from the start over any exit (choice options, wrong/wrong:<tag>, partial,
+retry, the steps `onWrong`/`retry` expand to, and through the help) — not "off the drawn line". The import preview names an
+entry it brings by its new text (`flowIssues` label), and checks an `explore` step's `targetLevels` against the
+`levelsSetup` of the settings in the same document (otherwise the levels the base defines).
+Check: `scripts/app-world-checks-check.mjs` (a world built to fire every code; the server bundle finds the same; section 4:
+the Fizyka shape gives no false `mistakeTag.noHelp` / `map.unreachableSteps` / levels / stale prompts).
 
 **Feedback resolved by the import (I6).** A course document may carry `"feedback": [{"id", "state": "done", "note"}]`
 (`feedbackImport.ts`, called from `planImport`): each known item becomes a change of its `feedback` document (state,

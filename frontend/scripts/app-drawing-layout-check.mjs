@@ -27,6 +27,8 @@ await writeFile(entry, `
 export * from '${app}pages/motion/drawingLayout';
 export * from '${app}pages/motion/axesLayout';
 export { LIVE_EXAMPLES } from '${app}pages/motion/liveExamples';
+export { BUILTINS, THING_BUILTINS, SETS, RELATIONS, reservedNameHits } from '${app}pages/motion/liveModel';
+export { liveDescription } from '${app}pages/motion/liveText';
 export { memoryBase } from '${app}cogita/memoryBase';
 export { planImport } from '${app}cogita/json';
 `);
@@ -223,6 +225,101 @@ for (const ex of M.LIVE_EXAMPLES) {
   check('import: … the long text with controls is said', said.some((w) => w.includes('71 words')), JSON.stringify(said));
   const good = M.planImport(empty.writer, doc(SLIDERS, 'Short text.'));
   check('import: a good drawing gives no layout warning', !(good.warnings ?? []).some((w) => w.includes('Waves (s1)')), JSON.stringify(good.warnings));
+}
+
+/* == 7. Eingebaute Namen (2026-12-10, name.builtin) ================================================================== */
+{
+  const clash = {
+    size: [340, 250],
+    vars: [{ name: 't', value: 1, min: 0, max: 2 }, { name: 'n', value: 3 }, { name: 'k', value: 1 }],
+    let: [{ name: 'can', value: 'k*2' }, { name: 'depth', value: 'k' }],
+    sim: { state: [{ name: 'held', value: 0, rate: 1 }, { name: 'x', value: 0, rate: 1 }], events: [{ when: 'x > 1', set: { tries: 1 }, stop: true }] },
+    rules: [{ when: 'k > 5', set: { children: 1 } }],
+    controls: [{ type: 'slider', var: 'k' }, { type: 'button', label: 'Go', set: { time: 0 } }],
+    elements: [{ type: 'circle', x: 100, y: 100, r: 10, drag: { x: 'px' } }]
+  };
+  const r = M.layoutDrawing(clash, { devices: ['phone'], maxBoxes: 0 });
+  const named = r.problems.filter((p) => p.code === 'name.builtin');
+  const has = (name, where) => named.some((p) => p.a === name && p.at === where);
+  check('name.builtin: vars t and n', has('t', 'vars[0].name') && has('n', 'vars[1].name'), JSON.stringify(named.map((p) => [p.a, p.at])));
+  check('name.builtin: let can and depth (thing names)', has('can', 'let[0].name') && has('depth', 'let[1].name'));
+  check('name.builtin: sim.state held', has('held', 'sim.state[0].name'));
+  check('name.builtin: assignments (events, rules, buttons) and drag', has('tries', 'sim.events[0].set') && has('children', 'rules[0].set') && has('time', 'controls[1].set') && has('px', 'elements[0].drag.x'),
+    JSON.stringify(named.map((p) => [p.a, p.at])));
+  check('name.builtin: own names are not reported', !named.some((p) => ['k', 'x'].includes(p.a)));
+  const tMsg = named.find((p) => p.a === 't')?.message ?? '';
+  check('name.builtin: the message says what it collides with and suggests a new name', tMsg.includes('simulation time') && tMsg.includes('„t1”') && tMsg.includes('built-in'), tMsg);
+  const canMsg = named.find((p) => p.a === 'can')?.message ?? '';
+  check('name.builtin: a thing name outside a world says „unknown name”', canMsg.includes('unknown name') && canMsg.includes('world'), canMsg);
+  check('name.builtin: the report is not ok', r.ok === false);
+  check('name.builtin: first among the import warnings', M.layoutWarnings(r, { slide: false })[0]?.includes('built-in') === true, M.layoutWarnings(r, { slide: false })[0]);
+  check('name.builtin: a clean drawing has none', !M.layoutDrawing(SIM_ONCE, { devices: [] }).problems.some((p) => p.code === 'name.builtin'));
+  check('name.builtin: a world kind with a prop named index', M.reservedNameHits({ world: { kinds: [{ name: 'b', props: [{ name: 'index' }], state: [{ name: 'step' }] }] } }).map((h) => `${h.name}@${h.where}`).join('|') === 'index@world.kinds[0].props[0].name|step@world.kinds[0].state[0].name');
+  /* Die Liste in den Texten für die KI kommt aus denselben Konstanten — und grafiki-AI.md nennt jeden Namen. */
+  const words = M.liveDescription();
+  check('liveDescription lists every reserved name', [...M.BUILTINS, ...M.THING_BUILTINS, ...M.SETS, ...M.RELATIONS].every((n) => words.includes(`"${n}"`)), '');
+  const { readFile } = await import('node:fs/promises');
+  const guide = await readFile(new URL('../../templates/cogita/grafiki-AI.md', import.meta.url), 'utf8');
+  const line = guide.split('\n').find((l) => l.includes('name.builtin') && l.includes('isroot')) ?? '';
+  const missing = [...M.BUILTINS, ...M.THING_BUILTINS, ...M.SETS, ...M.RELATIONS].filter((n) => !line.includes(`\`${n}\``));
+  check('grafiki-AI.md: the reserved-names line names every reserved name', line !== '' && missing.length === 0, `missing: ${missing.join(', ')}`);
+  /* Eine Welt: dieselbe Kollision, die Meldung ohne „unbekannt". */
+  const inWorld = M.layoutDrawing({ ...clash, world: { kinds: [{ name: 'b', props: [{ name: 'm', value: 1 }] }], things: [{ id: 'b1', kind: 'b' }] } }, { devices: [] });
+  const canWorld = inWorld.problems.find((p) => p.code === 'name.builtin' && p.a === 'can')?.message ?? '';
+  check('name.builtin: with a world the thing name is the thing\'s own value', canWorld.includes('every thing') && !canWorld.includes('unknown name'), canWorld);
+}
+
+/* == 8. Simulationen, die ein Knopf startet; jeder Knopf gedrückt; höchstens MAX_CASES (2026-12-10) ====================== */
+{
+  /* Ohne „Start" hält `until` sie nach einem Schritt an (t = 0,005) — so sah check_drawing bisher nichts. */
+  const started = (controls) => ({
+    size: [340, 250],
+    vars: [{ name: 'go', value: 0 }, { name: 'm', value: 1, min: 1, max: 3, step: 1 }],
+    sim: { state: [{ name: 'x', value: 0, rate: 2 }], until: 'go == 0 || x > 6', dt: 0.005 },
+    controls,
+    elements: [{ type: 'frame', x: 40, y: 34, w: 284, h: 170, view: [0, 0, 8, 4], clip: true, children: [{ type: 'circle', x: '=x', y: 2, r: '=6*m' }] },
+      { type: 'text', x: 324, y: 14, anchor: 'end', size: 13, text: 'x = {fmt(x, 1)}' }]
+  });
+  const button = M.layoutDrawing(started([{ type: 'button', label: 'Start', set: { go: 1 } }, { type: 'button', label: 'Heavier', set: { m: 'm + 1' } }]), { devices: ['phone'] });
+  const labels = button.cases.map((c) => c.label);
+  check('button-started: start, middle and end of the simulation', ['sim-start', 'sim-half', 'sim-end'].every((l) => labels.includes(l)), labels.join('|'));
+  const end = button.cases.find((c) => c.label === 'sim-end');
+  check('button-started: the start button is pressed — the run reaches x > 6 (t ≈ 3 s)', end !== undefined && end.values.t > 2.9, JSON.stringify(end?.values));
+  check('button-started: sim-start is shortly after the start', (button.cases.find((c) => c.label === 'sim-start')?.values.t ?? 0) > 0.1);
+  const pressed = button.cases.find((c) => c.label === 'press: Heavier');
+  check('every button that sets values: one case, pressed', pressed !== undefined && pressed.values.m === 2, JSON.stringify(pressed?.values));
+  check('… the start button has no separate press case', !labels.includes('press: Start'), labels.join('|'));
+  const toggle = M.layoutDrawing(started([{ type: 'toggle', var: 'go', label: 'Motor' }]), { devices: [] });
+  check('toggle-started: the toggle is switched on, the run reaches its end', (toggle.cases.find((c) => c.label === 'sim-end')?.values.t ?? 0) > 2.9, JSON.stringify(toggle.cases.map((c) => [c.label, c.values])));
+  check('toggle: both states are cases (start = off, go = 1 = on)', toggle.cases.some((c) => c.label === 'go = 1'), toggle.cases.map((c) => c.label).join('|'));
+  /* Ein Bild zum Vermuten steht still, bis „Sprawdź": die Prüfung lässt es los. */
+  const held = M.layoutDrawing({ ...SIM_ONCE, predict: true }, { devices: [] });
+  check('predict: the simulation is released and runs to its end', (held.cases.find((c) => c.label === 'sim-end')?.values.t ?? 0) > 1, JSON.stringify(held.cases.map((c) => [c.label, c.values])));
+  /* Eine Schleife: bei t = 1 s und 3 s. */
+  const loop = M.layoutDrawing({ ...SIM_ONCE, sim: { ...SIM_ONCE.sim, events: [], loop: true, until: 't > 5' } }, { devices: [] });
+  check('loop: cases at t = 1 and 3 s', ['sim-1s', 'sim-3s'].every((l) => loop.cases.some((c) => c.label === l)), loop.cases.map((c) => `${c.label}:${JSON.stringify(c.values)}`).join('|'));
+  /* Höchstens MAX_CASES, und eine Notiz nennt, was fehlt. */
+  const many = { ...SIM_ONCE, vars: [...SIM_ONCE.vars, ...Array.from({ length: 14 }, (_, i) => ({ name: `a${i}`, value: 1, min: 0, max: 2 }))],
+    controls: [...SIM_ONCE.controls, ...Array.from({ length: 10 }, (_, i) => ({ type: 'slider', var: `a${i}` }))] };
+  const capped = M.layoutDrawing(many, { devices: [] });
+  check(`at most ${M.MAX_CASES} value sets`, capped.cases.length === M.MAX_CASES, String(capped.cases.length));
+  check('… the sim cases are kept, the slider ends are cut', ['sim-start', 'sim-half', 'sim-end'].every((l) => capped.cases.some((c) => c.label === l)));
+  check('… and a note says so', capped.notes.some((n) => n.includes('left out')), JSON.stringify(capped.notes));
+  /* Die Vorschau des Imports (quick) läuft keine Simulation. */
+  check('quick: no simulation cases', !M.layoutDrawing(started([{ type: 'button', label: 'Start', set: { go: 1 } }]), { devices: [], quick: true }).cases.some((c) => c.label.startsWith('sim-')));
+}
+
+/* == 9. Der Import: ein eingebauter Name ist eine Warnung von check_import ================================================ */
+{
+  const doc = {
+    format: 'recreatio.cogita.course', version: 1, name: 'Names',
+    kinds: [{ ref: '@nm/slide', name: 'Slide', label: '{title}', fields: [{ key: 'title', label: 'Title', type: 'line' }] }],
+    entities: [{ ref: '@nm/s1', kinds: ['@nm/slide'], data: { title: 'Clock' } }],
+    flows: [{ ref: '@nm/f', name: 'Clock flow', look: 'slides', start: 's1', graph: { nodes: [{ id: 's1', type: 'show', x: 0, y: 0, config: { of: '@nm/s1', drawing: { ...SLIDERS, vars: [...SLIDERS.vars, { name: 'time', value: 2 }] } } }], edges: [] } }]
+  };
+  const empty = await M.memoryBase({ format: 'recreatio.cogita.course', version: 1, name: 'Empty2', kinds: [{ ref: '@nm/other', name: 'Other', label: '{n}', fields: [{ key: 'n', label: 'N', type: 'line' }] }] });
+  const plan = M.planImport(empty.writer, doc);
+  check('import: a built-in name in a slide drawing is a warning naming the slide', (plan.warnings ?? []).some((w) => w.includes('Clock (s1)') && w.includes('„time”') && w.includes('built-in')), JSON.stringify(plan.warnings));
 }
 
 console.log(failures === 0 ? `app-drawing-layout-check: ${passes} checks passed` : `app-drawing-layout-check: ${failures} failed, ${passes} passed`);

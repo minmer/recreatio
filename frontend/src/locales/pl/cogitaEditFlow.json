@@ -89,7 +89,7 @@
       "many": "Odcinek „{name}” zadaje {count} pytań — to tylko ćwiczenie, nie liczą się do sześciokąta; pytania obowiązkowe umieść we wspólnym punkcie kontrolnym.",
       "other": "Odcinek „{name}” zadaje {count} pytania — to tylko ćwiczenie, nie liczą się do sześciokąta; pytania obowiązkowe umieść we wspólnym punkcie kontrolnym."
     },
-    "branchQuestion": "Pytanie „{name}” leży tylko na niektórych drogach — nie liczy się do ukończenia sześciokąta; przenieś je do wspólnej części.",
+    "branchQuestion": "Pytanie „{name}” leży tylko na niektórych drogach — nie liczy się do ukończenia sześciokąta; przenieś je do wspólnej części, daj mu „about” wieży tego przebiegu albo oznacz krok \"optional\": true.",
     "reviewBranch": "Ten przegląd leży tylko na niektórych drogach — umieść go we wspólnej części, po spotkaniu dróg.",
     "reviewEmpty": "Ten przegląd nie ma pytań obowiązkowych (żadne nie leży na każdej drodze) — zaliczyłby się od razu.",
     "noAssessment": "Sześciokąt nie ma wspólnego sprawdzenia: żadne pytanie ani przegląd nie leży na każdej drodze.",

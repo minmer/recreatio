@@ -3721,6 +3721,14 @@ check('goals and lines follow the one logic', [
   check('… export round trip exact (lasting names for places, stories, questions, the deeper path; anchors as written)', [back('@b/p/dlaczego'), back('@b/p/glebiej')], [why, deep]);
   const rm2 = Js.planImport(lib, { format: 'recreatio.cogita.course', version: 1, name: 'B', paths: [{ ref: '@b/p/zla', remove: true }] });
   check('… removed by its lasting name ({"ref", "remove": true}): the plan removes exactly that path, nothing else, no warning', [(rm2.removals ?? []).map((r) => [r.kind, r.title.includes('Zła')]), rm2.warnings], [[['qpath', true]], []]);
+  /* 2026-12-10 (Fizyka) — eine Uwaga erledigen, deren Eintrag dieselbe Datei löscht: nicht blockiert, die Notiz bleibt. */
+  const gone = [...map.values()].find((e) => e.kind === 'entity' && e.data.nazwa === 'P2');
+  await lib.saveDoc('feedback', { target: { kind: 'question', entity: gone.id, label: 'P2' }, category: 'wrong', text: 'Zła odpowiedź.', at: '2026-12-09T10:00:00Z', state: 'open' });
+  const fbId = lib.docs('feedback')[0].id;
+  const rm3 = Js.planImport(lib, { format: 'recreatio.cogita.course', version: 1, name: 'B', entities: [{ ref: '@b/q/2', remove: true }], feedback: [{ id: fbId, state: 'done', note: 'Pytanie usunięte, zastąpione nowym.' }] });
+  check('feedback "done" for an entry the same file removes: not blocked by the feedback (only by the path that still asks it), the note is planned, the entry removed',
+    ['error' in rm3, (rm3.removals ?? []).length, Js.withRemovals(lib, rm3).blocked.map((b) => b.includes('„target”') ? 'feedback' : 'path'), rm3.docs.filter((d) => d.kind === 'feedback').map((d) => [d.data.state, d.data.note]), (rm3.warnings ?? []).filter((w) => w.includes('P2') || w.includes('usuwany') || w.includes('removed item')).length],
+    [false, 1, ['path'], [['done', 'Pytanie usunięte, zastąpione nowym.']], 0]);
 }
 
 /* ══ 2026-11-26 — Grafiken ("graphics") für mehrere Folien; ein Pfad für das Selbstlernen oder den Unterricht ("use"); "transition" ══ */

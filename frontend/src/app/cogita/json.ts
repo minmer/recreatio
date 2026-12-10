@@ -31,7 +31,6 @@ import { readDrawingAt, readTransition } from './slideTransition';
 import { flowProblems } from './flowCheck';
 import { pathProblems, readPath, type PathCheckCtx } from './worldmap/wmPaths';
 import { unitProblems } from './unit/unitModel';
-import { effectiveWorldFor } from './worldmap/wmReview';
 import { levelsChange, levelsChangeWords } from './worldmap/levelsChange';
 import { readLevelsSetup } from './worldmap/wmRuns';
 import { detourProblems } from './detour';
@@ -1397,8 +1396,31 @@ export const OPTION_LABEL_MAX = 32;
 
 /* 2026-11-22 (I2) — auch für die Kontrolle der Welt (`worldChecks.ts`): je Meldung der Ablauf (und der Schritt, wo bekannt). */
 export function flowIssues(lib: CogitaLibrary, docs: ImportPlan['docs'], entities: ImportPlan['entities'] = []): { level: 'error' | 'warning'; text: string; flow?: string; step?: string }[] {
-  const planTitle = (id: string): string | undefined => { const d = entities.find((e) => e.id === id)?.data; if (d === undefined) return undefined; for (const v of Object.values(d)) if (typeof v === 'string' && v.trim() !== '') return v.trim().slice(0, 80); return undefined; };
-  const label = (id: string) => { const e = lib.entity(id); return e === undefined ? planTitle(id) ?? id : lib.label(e); };
+  /*
+    2026-12-10 (Fizyka, Bericht Punkt 7) — DER NAME AUS DEM DOKUMENT: ein Eintrag, den der Import mitbringt, heisst in den Warnungen
+    so, wie er NACH dem Zapis heissen wird (seine neuen Daten mit dem Muster seiner Art — eine Frage mit ihrem neuen "prompt"), nicht
+    nach dem gespeicherten alten Text; ohne bekanntes Muster (eine neue Art): "prompt", sonst der erste Text. Sonst: gespeichert.
+  */
+  const planTitle = (id: string): string | undefined => {
+    const p = entities.find((e) => e.id === id);
+    if (p === undefined) return undefined;
+    if (p.kinds.some((k) => lib.kinds.some((x) => x.id === k && x.label !== ''))) {
+      const text = lib.label({ id: p.id, kinds: p.kinds, data: p.data });
+      if (text !== '') return text;
+    }
+    if (str(p.data.prompt) !== '') return str(p.data.prompt).slice(0, 80);
+    for (const [k, v] of Object.entries(p.data)) if (!k.startsWith('_') && k !== 'form' && typeof v === 'string' && v.trim() !== '') return v.trim().slice(0, 80);
+    return undefined;
+  };
+  const label = (id: string) => { const planned = planTitle(id); if (planned !== undefined) return planned; const e = lib.entity(id); return e === undefined ? id : lib.label(e); };
+  /*
+    2026-12-10 (Fizyka, Bericht Punkt 7) — DIE STUFEN NACH DEM ZAPIS: bringt das Dokument Ustawienia mit "levelsSetup" mit (wie
+    `levelsChange` in `planImport`), prüft "explore" "targetLevels" gegen diese Stufen — nicht gegen die der Baza vor dem Import.
+    Gezählt werden die Stufen, die die Baza FESTLEGT, nicht `effectiveWorldFor` (das gibt 0, solange dieser Browser nicht weiss,
+    ob der Dienst Durchgänge speichert — im Dienst selbst, Jint/MCP, also immer: „sie hat 0").
+  */
+  const plannedSetup = readLevelsSetup(docs.find((d) => d.kind === 'settings')?.data.levelsSetup);
+  const levelsAfter = (plannedSetup ?? lib.settings().levelsSetup)?.levels ?? 0;
   /*
     2026-11-04 (Prompt 13) — die Abstecher: gegen alle Abläufe nach dem Zapis (die des Dokuments ersetzen die der Baza). Eine
     andere Erzählung, die es nicht gibt: Warnung; ein Kreis A → B → A: blockiert, beide beim Namen (einmal je Kreis).
@@ -1477,7 +1499,7 @@ export function flowIssues(lib: CogitaLibrary, docs: ImportPlan['docs'], entitie
       2026-11-12 (Einstufung) — ein Schritt "explore": "streak", "errors", "recheck" zwischen 1 und 10; "targetLevels" innerhalb der
       Stufen der Baza; ein Bereich, in dem nichts offen sein kann (leer oder nichts davon gibt es), ist eine Warnung.
     */
-    const baseLevels = effectiveWorldFor(lib, null).levels;
+    const baseLevels = levelsAfter;
     const explores = flow.graph.nodes.filter((n) => n.type === 'explore').flatMap((n) => {
       const c = n.config;
       const out: { level: 'warning'; text: string }[] = [];
@@ -1743,11 +1765,17 @@ export function removalEffects(lib: CogitaLibrary, plan: Pick<ImportPlan, 'kinds
 
   /* Dokumente nach dem Zapis (ohne Zusammenführungen und Beiträge — die gehören zur Geschichte eines Eintrags). */
   const afterDocs = new Map<string, { kind: DocKind; data: Readonly<Record<string, unknown>> }>();
+  /*
+    2026-12-10 (Fizyka) — Uwagi auch im Plan nicht: eine Uwaga, die dieselbe Datei erledigt ("feedback": [{id, state: "done"}]),
+    darf auf eine Frage zeigen, die dieselbe Datei löscht — die Uwaga bleibt mit ihrer Notiz, ihr Ziel fehlt dann (wie bei jeder
+    gespeicherten Uwaga, deren Eintrag gelöscht wurde).
+  */
+  const historyKind = (k: DocKind) => k === 'merge' || k === 'contribution' || k === 'kind' || k === 'worldmap' || k === 'feedback';
   for (const k of DOC_KINDS) {
-    if (k === 'merge' || k === 'contribution' || k === 'kind' || k === 'worldmap' || k === 'feedback') continue;
+    if (historyKind(k)) continue;
     for (const d of lib.docs(k)) if (lib.isOwn(d.id) && !gone.has(d.id)) afterDocs.set(d.id, { kind: k, data: d.data });
   }
-  for (const d of plan.docs) if (!gone.has(d.id)) afterDocs.set(d.id, { kind: d.kind, data: d.data });
+  for (const d of plan.docs) if (!gone.has(d.id) && d.kind !== 'feedback') afterDocs.set(d.id, { kind: d.kind, data: d.data });
   for (const [id, d] of afterDocs) {
     const title = docTitle(d.kind, d.data);
     if (d.kind === 'collection' && Array.isArray(d.data.list)) {
@@ -2084,6 +2112,7 @@ ${t('cogitaDataFormat.course.main.s30Type')}
 ${t('cogitaDataFormat.course.main.s30Adaptive')}
 ${t('cogitaDataFormat.course.main.s30Modes')}
 ${t('cogitaDataFormat.course.main.s30OpenTask')}
+${t('cogitaDataFormat.course.main.s30Roads')}
 ${t('cogitaDataFormat.course.main.s30PathsFor')}
 ${t('cogitaDataFormat.course.main.s30Graphics')}
 ${t('cogitaDataFormat.course.main.s30Units')}

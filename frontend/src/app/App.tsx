@@ -57,6 +57,7 @@ const MyUnits = lazy(() => import('./communities/MyUnits').then((m) => ({ defaul
 const SeatPortal = lazy(() => import('./seats/SeatPortal').then((m) => ({ default: m.SeatPortal })));
 const Verify = lazy(() => import('./seats/Verify').then((m) => ({ default: m.Verify })));
 const AiConnect = lazy(() => import('./aiAccess/AiConnect').then((m) => ({ default: m.AiConnect })));
+const AiUpload = lazy(() => import('./aiAccess/AiUpload').then((m) => ({ default: m.AiUpload })));
 const SharedFile = lazy(() => import('./phone/SharedFile').then((m) => ({ default: m.SharedFile })));
 const ReportPage = lazy(() => import('./reports/ReportPage').then((m) => ({ default: m.ReportPage })));
 const AloneShell = lazy(() => import('./shell/AloneShell'));
@@ -271,6 +272,11 @@ export function App() {
    */
   if (address.route === 'plik') {
     return <PlainFrame><Suspense fallback={<Loading />}><SharedFile secret={address.slug ?? ''} /></Suspense></PlainFrame>;
+  }
+
+  /* 2026-12-10 — eine grosse Datei für check_import, aus dem Browser des Eigentümers (MCP start_upload); ohne Konto. */
+  if (address.route === 'ai-plik') {
+    return <PlainFrame><Suspense fallback={<Loading />}><AiUpload secret={address.slug ?? ''} /></Suspense></PlainFrame>;
   }
 
   /*

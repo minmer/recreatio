@@ -359,7 +359,7 @@
     "task2": "      losowane są wartości z \"random\" (zmienne i własności rzeczy; własność może być wyrażeniem z nich: \"m\": \"=a\", \"pos\": \"=3 - d\"), aż każdy warunek \"require\" jest prawdziwy, zadanie nie jest rozwiązane na starcie (żadna reguła \"goal\" nie obowiązuje) i rozwiązanie \"solve\" da się ustawić ręką (w granicach, na czymś, co wolno zmieniać);",
     "task3": "      o porównywalnej trudności decydują same warunki: te same kroki, liczby z tego samego zakresu, wynik na siatce suwaka (onstep), dość daleko od startu. Gdy nic nie pasuje, zostaje zadanie z wartości \"value\". \"new\" — przycisk „Nowe zadanie” (false — bez); w Cogita każda próba losuje tak samo i zapamiętuje liczby, a \"solve\" jest rozwiązaniem pytania, jeśli pytanie nie podaje własnego.",
     "panel": "  \"panel\" — \"below\" (sterowanie pod rysunkiem, zwykle) albo \"side\" (obok, gdy rysunek jest szeroki; na telefonie zawsze pod)",
-    "layout": "JAK TO JEST POKAZANE (2026-12-06; szczegóły i sprawdzone przykłady: guide-visuals §9b): na slajdzie rysunek ma ok. 290–410 px szerokości na każdym urządzeniu (projektuj na ~330 px: \"size\": [340, 240–260], 1 jednostka ≈ 0,93 px na telefonie); telefon pionowo pokazuje go pod tekstem (\"drawingAt\": \"above\" w kroku stawia go nad tekstem), szeroki slajd obok tekstu, telefon poziomo z suwakami obok; zmniejsza się w całości, gdy nie mieści się nad paskiem „Wstecz / Dalej” (nigdy poniżej 140 px); czytelny napis ≥ 11 px (size ≥ 12 jednostek przy szerokości 340); x, y napisu to środek jego linii w punkcie zakotwiczenia (domyślnie \"middle\"); liczby i tytuły osi ramki stoją POZA polem wykresu (tytuł osi x pod liczbami po prawej, tytuł osi y nad wykresem) z obwódką nad krzywymi — zostaw ≥ 40 jednostek z lewej, 34 u góry, 46 u dołu, 16 z prawej ramki; na slajdzie jeden suwak w wierszu (suwak 66 px, przycisk 44 px wysokości); \"time\" i symulacja stoją, gdy widać mniej niż 20 % rysunku. Sprawdzenie bez przeglądarki: MCP check_drawing (geometria przy wartościach początkowych i na obu końcach każdego suwaka, nakładanie się i wszystko poza rysunkiem).",
+    "layout": "JAK TO JEST POKAZANE (2026-12-06; szczegóły i sprawdzone przykłady: guide-visuals §9b): na slajdzie rysunek ma ok. 290–410 px szerokości na każdym urządzeniu (projektuj na ~330 px: \"size\": [340, 240–260], 1 jednostka ≈ 0,93 px na telefonie); telefon pionowo pokazuje go pod tekstem (\"drawingAt\": \"above\" w kroku stawia go nad tekstem), szeroki slajd obok tekstu, telefon poziomo z suwakami obok; zmniejsza się w całości, gdy nie mieści się nad paskiem „Wstecz / Dalej” (nigdy poniżej 140 px); czytelny napis ≥ 11 px (size ≥ 12 jednostek przy szerokości 340); x, y napisu to środek jego linii w punkcie zakotwiczenia (domyślnie \"middle\"); liczby i tytuły osi ramki stoją POZA polem wykresu (tytuł osi x pod liczbami po prawej, tytuł osi y nad wykresem) z obwódką nad krzywymi — zostaw ≥ 40 jednostek z lewej, 34 u góry, 46 u dołu, 16 z prawej ramki; na slajdzie jeden suwak w wierszu (suwak 66 px, przycisk 44 px wysokości); \"time\" i symulacja stoją, gdy widać mniej niż 20 % rysunku. Sprawdzenie bez przeglądarki: MCP check_drawing (geometria przy wartościach początkowych, na obu końcach każdego suwaka, po naciśnięciu każdego przycisku, który ustawia wartości, a przy symulacji tuż po starcie, w połowie i na końcu — uruchomionej tak, jak uruchamia ją osoba; nakładanie się, wszystko poza rysunkiem i własne nazwy, które są wbudowane).",
     "elements": "W elementach rysunku:",
     "anyNumber": "  każda liczba (x, y, w, h, r, x2, y2, rotate, scale, opacity, width, size) i kolor (fill, stroke) może być wyrażeniem: \"x\": \"=x0 + v*t\", \"fill\": \"=trafione ? 'ok' : 'accent'\"",
     "text": "  \"text\": \"Kąt: {fmt(kat, 0)}°\" — napis z wartościami w {…} (albo \"=wyrażenie\")",
@@ -389,6 +389,7 @@
     "worldExpr": "  W wyrażeniach rzeczy: parent.x, root.x, w1.x (rzecz po id), outer.x (ta, która podsumowuje); podsumowania sum/avg/min/max/count/all/any po zbiorze: children, descendants, siblings, others, things albo nazwa rodzaju; wbudowane w rzeczy: isroot, depth, index, selected, nchildren; w całym rysunku: edits (ile zmian od „Od nowa”), nthings.",
     "worldUndo": "  Każda zmiana (przeciągnięcie, panel, dodanie) idzie przez reguły świata i ma „Cofnij” (Ctrl+Z); w Cogita odpowiedzią jest ułożony świat — odtwarzany według tych samych reguł i sprawdzany symulacją do końca; rozwiązanie: \"w2.pos = 5\". Wzorzec: przykład „Waga — warsztat”.",
     "builtins": "Nazwy wbudowane: {list} — t: czas symulacji (s), time: czas od pokazania rysunku (s; ruch bez symulacji, np. \"y\": \"=sin(2*time)\"), step: miejsce w scenie prezentacji (0 na jej początku, 1 po pierwszym kroku, płynnie pomiędzy — do odsłaniania), i/n: numer kopii i ile kopii, u: bieg krzywej, px/py: palec przy przeciąganiu; edits: ile zmian w świecie, nthings: ile rzeczy; held: 1, dopóki rysunek stoi do przewidywania, tries: ile razy sprawdzano; w rzeczy can: 1, gdy osoba może ją zmienić.",
+    "reserved": "Zajęte — nigdy własna nazwa (vars, let, sim.state, set, props, var w controls): nazwy wbudowane powyżej, to, co każda rzecz świata wie o sobie {things} (poza światem to nieznane nazwy), zbiory {sets} i relacje {relations}. Definicja z taką nazwą znika bez słowa (check_drawing zgłasza ją jako name.builtin).",
     "light": "Żeby rysunek był lekki (telefon): do ok. 300 elementów, bez \"blur\"/\"glow\" na wielu elementach, \"dt\" 0.001–0.005, zawsze \"until\" albo zdarzenie ze \"stop\", najwyżej 4–6 elementów sterowania. Rysunek liczy się tylko wtedy, gdy coś się zmienia, i staje, gdy go nie widać.",
     "physics": "Fizyka — wzorce: rzut (x, y, vx, vy; \"rate\" vy: \"-g\"), wahadło (th, om; om: \"-g/L*sin(th)\"), sprężyna (x, v; v: \"-k/m*x - c*v\"), równia (a = g*(sin − μ·cos)), zderzenie (zdarzenie, \"set\" obu prędkości naraz), załamanie (let: kąt z asin(n1/n2*sin)), fala (\"plot\" z \"fn\" od u i time)."
   },
@@ -487,6 +488,35 @@
       "phone": "telefon",
       "phoneLandscape": "telefon poziomo",
       "desktop": "komputer"
+    },
+    "atPress": "po naciśnięciu „{control}”",
+    "atRun": "gdy „{control}” uruchomi symulację, przy {values}",
+    "casesCut": "Pominięto {n} zestawów wartości z minimum/maksimum suwaków (najwyżej {max} zestawów na rysunek).",
+    "nameBuiltin": "„{name}” ({where}) to nazwa wbudowana — {what}. Aplikacja pomija tę definicję, a każde wyrażenie, które czyta „{name}”, dostaje zamiast niej wartość wbudowaną. Zmień nazwę, np. na „{suggest}”.",
+    "nameThing": "„{name}” ({where}) jest zarezerwowane dla rzeczy świata — {what}. Aplikacja pomija tę definicję; poza światem (\"world\") wyrażenie, które czyta „{name}”, kończy się wtedy błędem „nieznana nazwa”. Zmień nazwę, np. na „{suggest}”.",
+    "nameThingWorld": "„{name}” ({where}) jest zarezerwowane: każda rzecz świata wie to o sobie — {what}. Aplikacja pomija tę definicję, a wyrażenia czytają zamiast niej wartość rzeczy. Zmień nazwę, np. na „{suggest}”.",
+    "nameWorldWord": "„{name}” ({where}) to zarezerwowane słowo światów — {what}. Aplikacja pomija tę definicję. Zmień nazwę, np. na „{suggest}”.",
+    "builtinWhat": {
+      "t": "czas symulacji w s",
+      "time": "czas od pokazania rysunku, w s",
+      "step": "miejsce w scenie prezentacji",
+      "i": "numer kopii w powtórzonym elemencie",
+      "n": "ile kopii ma powtórzony element (poza nim 1)",
+      "u": "bieg krzywej (plot)",
+      "px": "x palca przy przeciąganiu",
+      "py": "y palca przy przeciąganiu",
+      "edits": "ile zmian zrobiono w świecie",
+      "nthings": "ile rzeczy ma świat",
+      "held": "1, dopóki rysunek stoi do przewidywania",
+      "tries": "ile razy sprawdzano przewidywanie",
+      "isroot": "1, gdy rzecz wisi na górze",
+      "depth": "jak głęboko wisi rzecz",
+      "index": "miejsce rzeczy wśród rodzeństwa",
+      "selected": "1, gdy rzecz jest wybrana",
+      "nchildren": "ile dzieci ma rzecz",
+      "can": "1, gdy osoba może zmienić rzecz",
+      "set": "zbiór rzeczy dla sum/avg/min/max/count/all/any",
+      "relation": "inna rzecz (parent.x, root.x, outer.x, self.x)"
     }
   }
 }

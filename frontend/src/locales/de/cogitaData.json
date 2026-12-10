@@ -812,7 +812,8 @@
     "nothing": "{name}: es gibt nichts zu ziehen (params, let oder texts).",
     "templateErrors": "{name}: {errors} Aus ihm entstehen keine Karten.",
     "templateNotDrawn": "{name}: für den Eintrag „{entry}“ wurde in {failed} von {probes} Versuchen keine Aufgabe gezogen — {why}",
-    "reserved": "{name}: die Namen {names} sind vergeben ({list}) — ein Parameter, \"let\" oder \"texts\" mit einem solchen Namen wird übergangen (ein Generator nur mit einem solchen Namen macht keine Karte). Umbenennen, z. B. \"n\" oder \"k\"."
+    "reserved": "{name}: die Namen {names} sind vergeben ({list}) — ein Parameter, \"let\" oder \"texts\" mit einem solchen Namen wird übergangen (ein Generator nur mit einem solchen Namen macht keine Karte). Umbenennen, z. B. \"n\" oder \"k\".",
+    "paramsUnused": "{name}: keiner seiner Parameter ({names}) erscheint in der Frage — kein Platzhalter in geschweiften Klammern in Frage, Optionen, Antworten, Hinweisen, Erklärung oder Rückmeldung liest sie (direkt oder über \"let\"), also ist jede Aufgabe gleich. Im Text verwenden oder den Generator mit \"params\": null entfernen — fehlt \"params\" im Import, bleiben die gespeicherten."
   },
   "landscape": {
     "circle": "Die Lernreihenfolge („Zuerst wissen“) schließt einen Kreis: {list} — in der Landschaft zählt der Kreis als ein Schritt, und Pfad und Stufen übergehen eine Verbindung. Korrigiere ihn.",

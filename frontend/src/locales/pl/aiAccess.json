@@ -258,5 +258,18 @@
     "refreshing": "Odświeżanie…",
     "refreshed": "AI widzi teraz ten stan.",
     "hint": "To, co asystent AI czyta przez link (MCP), to kopia budowana w tej przeglądarce. Powstaje na nowo po każdym imporcie i po zmianach — tu widać, jaki stan zawiera."
+  },
+  "upload": {
+    "title": "Plik dla asystenta AI",
+    "lede": "Asystent AI poprosił o ten plik, żeby sprawdzić import (check_import). Wybierz plik JSON, który od niego dostałeś — trafi do sprawdzenia, nic nie zostanie zapisane ani zaimportowane.",
+    "choose": "Wybierz plik JSON",
+    "sending": "Wysyłam „{name}”…",
+    "sent": "Wysłano „{name}” ({count} znaków).",
+    "next": "Napisz asystentowi, że plik jest na miejscu — sprawdzi go jako upload „{upload}”.",
+    "notJson": "To nie jest poprawny plik JSON.",
+    "expired": "Ten link jest nieznany albo wygasł (ważny 30 minut, raz). Poproś asystenta o nowy (start_upload).",
+    "tooLarge": "Plik jest za duży do sprawdzenia.",
+    "failed": "Nie udało się wysłać pliku. Spróbuj jeszcze raz.",
+    "privacy": "Link działa 30 minut i tylko dla tego asystenta; plik nie jest zapisywany w Recreatio."
   }
 }

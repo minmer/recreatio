@@ -19,6 +19,7 @@
  */
 
 import { t } from '../core/i18n';
+import { remedialSteps } from './adaptive';
 import type { Card } from './cardBasics';
 import { feedbackOf, type Feedback } from './feedback';
 import type { Flow } from './flow';
@@ -424,15 +425,21 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
     }
   }
 
-  /* -- Fehler-Tags: Nachhilfe in den Pfaden, die die Frage stellen; einmal benutzt; fast gleich ------------------------------------- */
+  /*
+    -- Fehler-Tags: Nachhilfe in den Pfaden, die die Frage stellen; einmal benutzt; fast gleich -------------------------------------
+    2026-12-10 (Fizyka, Bericht Punkt 7) — Hilfe nach einem Fehler erwartet nur die HAUPTLINIE (`teachingSteps`): nicht die
+    Eröffnungsaufgabe vor jeder Erklärung und nicht die Schlussfragen, die jeder Weg stellt. Gezählt wird eine Frage, die an
+    mindestens einem Schritt der Hauptlinie steht; als Hilfe zählt jeder Weg zu ihren Tags, wo immer sie gefragt wird.
+  */
   const helped = new Map<string, Set<string>>();
   const askedIn = new Map<string, string>();
   for (const flow of winput.flows) {
+    const teaching = teachingSteps(flow);
     for (const n of flow.graph.nodes) {
       if (n.type !== 'question') continue;
       const of = str(n.config.of) || str(n.config.card);
       if (of === '') continue;
-      if (!askedIn.has(of)) askedIn.set(of, flow.id);
+      if (!askedIn.has(of) && teaching.has(n.id)) askedIn.set(of, flow.id);
       const set = helped.get(of) ?? new Set<string>();
       const ow = n.config.onWrong;
       if (typeof ow === 'object' && ow !== null && typeof (ow as { byTag?: unknown }).byTag === 'object' && (ow as { byTag?: unknown }).byTag !== null) for (const tag of Object.keys((ow as { byTag: Record<string, unknown> }).byTag)) set.add(tag);
@@ -578,6 +585,57 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
     size: { towers: world.places.size, paths: lines.lines.size, questions: questions.length, slides: slides.length, feedbackOpen: open.length },
     view: view?.id ?? null
   };
+}
+
+/**
+ * 2026-12-10 (Fizyka, Bericht Punkt 7) — DIE FRAGEN DER HAUPTLINIE eines Ablaufs: wo nach einem Fehler Hilfe erwartet wird
+ * (`mistakeTag.noHelp`). Gerechnet auf dem aufgeklappten Graphen (`readFlow`, "onWrong"/"retry" schon als Schritte):
+ * <code>
+ *   Nachhilfe      Schritte aus `remedialSteps` (markiert oder nur über wrong:<tag>/partial/rightOnRetry/retry erreichbar) —
+ *                  sie sind selbst Hilfe, keine Hauptlinie
+ *   Lehrfolie      ein Schritt "show"/"scene", der keine Nachhilfe ist (das "of" einer Wahl zählt nicht: die Wahl ist keine Folie)
+ *   Eröffnung      eine Frage, die man vom Anfang aus erreicht, ohne an einer Lehrfolie vorbeizukommen („Spróbuję bez pomocy":
+ *                  wer sie falsch beantwortet, bekommt danach ohnehin die Erklärung)
+ *   Schluss        eine Frage, die auf JEDEM Weg vom Anfang zu einem Ende liegt und nach der keine Lehrfolie mehr kommt (die
+ *                  Kontrollfragen nach der Hauptlinie, die auch „umiesz" stellt)
+ *   Hauptlinie     jede andere Frage
+ * </code>
+ * Ein Ablauf ohne Lehrfolie (nur Übung) hat weder Eröffnung noch Schluss: jede Frage gehört zur Hauptlinie.
+ */
+export function teachingSteps(flow: Pick<Flow, 'graph' | 'start'>): Set<string> {
+  const nodes = flow.graph.nodes;
+  const help = remedialSteps(flow.graph, flow.start);
+  const outOf = new Map<string, string[]>();
+  for (const e of flow.graph.edges) { const l = outOf.get(e.from) ?? []; l.push(e.to); outOf.set(e.from, l); }
+  const byId = new Map(nodes.map((n) => [n.id, n] as const));
+  const questions = nodes.filter((n) => n.type === 'question' && !help.has(n.id)).map((n) => n.id);
+  const slides = new Set(nodes.filter((n) => (n.type === 'show' || n.type === 'scene') && !help.has(n.id)).map((n) => n.id));
+  if (slides.size === 0) return new Set(questions);
+  const first = flow.start ?? nodes[0]?.id ?? null;
+  /* Vom Anfang (oder ab `from`) weiter; `stop` hält an einem Schritt an (er selbst zählt mit), `avoid` betritt ihn nicht. */
+  const walk = (from: readonly string[], stop: (id: string) => boolean, avoid: string | null): Set<string> => {
+    const seen = new Set<string>();
+    const stack = [...from];
+    while (stack.length > 0) {
+      const id = stack.pop()!;
+      if (seen.has(id) || id === avoid || !byId.has(id)) continue;
+      seen.add(id);
+      if (stop(id)) continue;
+      for (const to of outOf.get(id) ?? []) stack.push(to);
+    }
+    return seen;
+  };
+  const opening = first === null ? new Set<string>() : walk([first], (id) => slides.has(id), null);
+  const isEnd = (id: string) => { const n = byId.get(id)!; return n.type === 'end' || n.type === 'restart' || n.type === 'handoff' || n.type === 'return' || (outOf.get(id) ?? []).length === 0; };
+  const out = new Set<string>();
+  for (const q of questions) {
+    if (opening.has(q)) continue;
+    const onEveryWay = first !== null && first !== q && ![...walk([first], () => false, q)].some(isEnd);
+    const slideAfter = [...walk(outOf.get(q) ?? [], () => false, null)].some((id) => slides.has(id));
+    if (onEveryWay && !slideAfter) continue;
+    out.add(q);
+  }
+  return out;
 }
 
 /** Folien und Fragen hintereinander je Teil der Ścieżka (Nachhilfe zählt nie) — der Abschluss (die letzten Fragen) darf mehr. */

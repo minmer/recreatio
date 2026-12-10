@@ -26,6 +26,8 @@ await writeFile(entry, `
 export * as V from '${app}library/visual';
 export { insertBlock } from '${app}library/VisualInsert';
 export { layers, niceTicks } from '${app}library/visuals/Visuals';
+export * as PL from '${app}library/plotLayout';
+export { fencedVisualWarnings } from '${app}library/visualLint';
 export { default as Visual } from '${app}library/visuals/Visuals';
 export { parseMarkup, plainText, citedKeys, unknownColors, TEXT_COLORS } from '${app}library/libraryMarkup';
 export { slideLintOf } from '${app}cogita/slideLint';
@@ -158,6 +160,69 @@ try {
     ok('a timeline: dates as written (ranges, centuries), "—" or ":", a line without a date warns');
     assert.deepEqual(m.niceTicks(0, 38.3, 4), [0, 10, 20, 30, 40]);
     ok('axis ticks: 1, 2, 5 × 10ⁿ, rounded outwards');
+  }
+
+  /* -- 3b. 2026-12-10 — ```plot: Schritt, Gitter, Geometrie im Import ------------------------------------------- */
+  {
+    const { PL } = m;
+    const s = V.readVisual('plot', '', 'y = min(2*x, 10)\nx: 0..10 czas [s] step 2\ny: 0..12 prędkość [m/s] krok 3\ngrid: off');
+    assert.equal(s.warnings.length, 0, s.warnings.join('; '));
+    assert.deepEqual([s.visual.xRange, s.visual.x, s.visual.xStep, s.visual.yRange, s.visual.y, s.visual.yStep, s.visual.grid], [[0, 10], 'czas [s]', 2, [0, 12], 'prędkość [m/s]', 3, false]);
+    const only = V.readVisual('plot', '', 'y = x\nx: step 0,5\ngrid: tak');
+    assert.deepEqual([only.warnings, only.visual.xRange, only.visual.xStep, only.visual.x, only.visual.grid], [[], [-5, 5], 0.5, 'x', true]);
+    const old = V.readVisual('plot', '', 'y = x\nx: -3..3\ny: wartość');
+    assert.deepEqual([old.warnings, old.visual.xStep, old.visual.yStep, old.visual.grid, old.visual.y], [[], null, null, true, 'wartość']);
+    ok('axis lines: range, title with unit and "step N" (also krok, decimal comma, step alone); grid: off|tak; old axis lines read as before');
+    const bad = V.readVisual('plot', '', 'y = x\nx: 0..10 step zero\ngrid: może\ny: 0..1000 step 1');
+    assert.equal(bad.warnings.length, 3, bad.warnings.join('; '));
+    assert.deepEqual([bad.visual.xStep, bad.visual.grid, bad.visual.yStep, bad.visual.xRange], [null, true, null, [0, 10]]);
+    ok('a step that is no number, an unknown grid word and a step giving over 60 ticks warn (and fall back)');
+    assert.deepEqual(PL.stepTicks(0, 10, 2), [0, 2, 4, 6, 8, 10]);
+    assert.deepEqual(PL.stepTicks(-1.5, 1.4, 0.5), [-1.5, -1, -0.5, 0, 0.5, 1]);
+    assert.deepEqual(PL.stepTicks(0.1, 0.35, 0.1), [0.1, 0.2, 0.3]);
+    assert.equal(PL.stepTicks(0, 100, 1), null);
+    const f = PL.plotFrame(s.visual, 640, PL.plotSamples(s.visual).samples, String);
+    assert.deepEqual([f.xTicks, f.yTicks, f.lo, f.hi], [[0, 2, 4, 6, 8, 10], [0, 3, 6, 9, 12], 0, 12]);
+    const auto = V.readVisual('plot', '', 'y = x^2\nx: 0..3\ny: step 4').visual;
+    const fa = PL.plotFrame(auto, 640, PL.plotSamples(auto).samples, String);
+    assert.deepEqual([fa.lo, fa.hi, fa.yTicks], [0, 12, [0, 4, 8, 12]]);
+    const nice = PL.plotFrame(old.visual, 640, PL.plotSamples(old.visual).samples, String);
+    assert.deepEqual(nice.xTicks, [-3, -2, -1, 0, 1, 2, 3]);
+    ok('ticks: every multiple of the step in the range (no float noise); without a y range rounded out to the step; without a step 1-2-5 ticks as before');
+
+    const issues = (body) => PL.plotIssues(V.readVisual('plot', '', body).visual).map((i) => i.key);
+    assert.deepEqual(issues('y = x\nx: 0..10\ny: 0..10\npoint: 12, 5 za daleko\npoint: 5, -3'), ['pointOutside', 'pointOutside']);
+    assert.deepEqual(issues('y = x\nx: 0..10\ny: 0..10\npoint: 5, 5 pierwszy punkt\npoint: 5.3, 5.1 drugi punkt'), ['labelsOverlap', 'labelOnPoint']);
+    assert.deepEqual(issues('y = x\nx: 0..10\ny: 0..10\npoint: 5, 10 szczyt'), ['labelCut']);
+    assert.deepEqual(issues(`y = x\nx: 0..10\ny: 0..10\npoint: 1, 5 ${'bardzo długi opis '.repeat(5)}`), ['labelCut']);
+    assert.deepEqual(issues('y = x\nx: 0..10 step 0.25'), ['ticksCrowded']);
+    assert.deepEqual(issues('y = x +\nx: 0..10'), ['badExpr']);
+    assert.deepEqual(issues('y = min(2*x, 10)\nx: 0..10 czas [s]\ny: 0..12 prędkość [m/s]\npoint: 5, 10 koniec przyspieszania\npoint: 2, 4 start'), []);
+    const which = PL.plotIssues(V.readVisual('plot', '', 'y = x\nx: 0..10\ny: 0..10\npoint: 4, 5 lewy\npoint: 4.7, 5 praw').visual);
+    assert.ok(which.some((i) => i.key === 'labelsOverlap' && i.params.width === 320) && !which.some((i) => i.params.width === 640), JSON.stringify(which));
+    ok('geometry: points outside the range, overlapping labels, a label on another point, labels cut at the top or the side, crowded step ticks, a broken function — a clean plot says nothing; phone width (320 px) is checked too');
+
+    /* Die Beispiele in templates/cogita/grafiki-AI.md und „Wstaw grafikę" haben keine Geometrie-Probleme. */
+    const { readFile } = await import('node:fs/promises');
+    const guide = await readFile(join(process.cwd(), '../templates/cogita/grafiki-AI.md'), 'utf8');
+    const fences = [...guide.matchAll(/^```plot([^\n]*)\n([\s\S]*?)^```/gm)];
+    assert.ok(fences.length >= 2);
+    for (const [, info, body] of fences) {
+      const r = V.readVisual('plot', info, body);
+      assert.deepEqual([r.warnings, PL.plotIssues(r.visual).map((i) => `${i.key} ${JSON.stringify(i.params)}`)], [[], []], body);
+    }
+    const tpl = V.visualTemplate('plot').split('\n');
+    assert.deepEqual(PL.plotIssues(V.readVisual('plot', '', tpl.slice(1, -1).join('\n')).visual), []);
+    ok('every ```plot in the AI guide and the "Wstaw grafikę" example passes the geometry check');
+
+    const text = `Wstęp.\n\n${F}plot Ruch\ny = x\nx: 0..10\ny: 0..10\npoint: 12, 3 poza\n${F}\n\n${F}python\nprint(1)\n${F}\n\n::: details Więcej\n${F}chart\ntype: tort\n| x | a |\n| p | 1 |\n${F}\n:::`;
+    const lint = m.fencedVisualWarnings(text);
+    assert.deepEqual(lint.map((w) => [w.kind, w.title]), [['plot', 'Ruch'], ['chart', '']], JSON.stringify(lint));
+    assert.ok(lint[0].text.includes('poza') && lint[1].text.includes('tort'));
+    assert.deepEqual(m.fencedVisualWarnings(`${F}plot\ny = {a}*x\npoint: {a}, 1 a\n${F}`, true), []);
+    const slide = m.slideLintOf({ kinds: [], entities: [{ id: 'e1', kinds: ['k'], data: { tytul: 'Wykres', tekst: text } }] }, () => [], 'pl');
+    assert.equal(slide.filter((w) => w.includes('„Wykres”')).length, 2, slide.join('\n'));
+    ok('the import lints every graphic in a text (also inside ::: details), code stays silent; generator placeholders are skipped; slideLintOf reports them per entry');
   }
 
   /* -- 4. Klartext ---------------------------------------------------------------------------------------------- */

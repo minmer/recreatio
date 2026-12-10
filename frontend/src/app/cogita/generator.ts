@@ -589,3 +589,28 @@ export function withParams(d: Readonly<Record<string, unknown>>, values: Readonl
   }
   return out;
 }
+
+/**
+ * 2026-12-10 — WELCHE GEZOGENEN NAMEN DIE FRAGE ZEIGT: die Parameter und "let", die ein Platzhalter in einem Feld aus
+ * `PARAM_KEYS` liest — direkt (`{a}`, `{a + b}`, `{k.label}`) oder über ein "let", das ein Platzhalter liest. Für die
+ * Vorschau des Imports: ein Generator, dessen Parameter nirgends erscheinen, stellt jedes Mal dieselbe Aufgabe (meist
+ * stehen alte `params` noch da, weil ein Import ohne den Schlüssel sie behält).
+ */
+export function shownNames(d: Readonly<Record<string, unknown>>, spec: ParamsSpec): Set<string> {
+  const names = new Set<string>([...spec.params.map((p) => p.name), ...spec.lets.map((l) => l.name)]);
+  const options = { known: (name: string) => names.has(name), lists: true };
+  const used = new Set<string>();
+  const readsOf = (source: string) => { const e = compile(source, options); if (!isExprError(e)) for (const r of e.reads) if (names.has(r)) used.add(r); };
+  const visit = (v: unknown, depth: number): void => {
+    if (typeof v === 'string') { if (v.includes('{')) for (const m of v.matchAll(PLACE)) readsOf(m[1]!); return; }
+    if (Array.isArray(v) && depth < 6) v.forEach((x) => visit(x, depth + 1));
+  };
+  for (const key of PARAM_KEYS) {
+    const raw = d[key];
+    const parsed = (key === 'alternatives' || key === 'choices') && typeof raw === 'string' ? (() => { try { return JSON.parse(raw) as unknown; } catch { return raw; } })() : raw;
+    visit(parsed, 0);
+  }
+  /* Rückwärts: ein "let" darf frühere lesen — so reicht ein Durchgang für Ketten. */
+  for (let i = spec.lets.length - 1; i >= 0; i -= 1) if (used.has(spec.lets[i]!.name)) readsOf(spec.lets[i]!.value);
+  return used;
+}

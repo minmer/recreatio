@@ -97,6 +97,7 @@ internal static class WorldChecksChecks
         var started = AiMcpTools.StartUpload(http);
         var token = started.Url[(started.Url.LastIndexOf('/') + 1)..];
         check(started.Url.StartsWith("https://api.example/ai/upload/") && token.Length >= 40, $"start_upload gives a one-time address: {started.Url}");
+        check(started.BrowserUrl == $"https://recreatio.pl/#/ai-plik/{token}", $"start_upload also gives the page where the owner sends the file from the browser: {started.BrowserUrl}");
         var early = false;
         try { await AiMcpTools.CheckImport(http, null!, null!, "page", upload: started.Upload); } catch (McpException e) { early = e.Message.Contains("nothing has arrived"); }
         check(early, "check_import before the file arrived says so");

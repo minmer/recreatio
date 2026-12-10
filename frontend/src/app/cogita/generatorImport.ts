@@ -6,7 +6,7 @@
 
 import { t } from '../core/i18n';
 import { rngOf } from './cardBasics';
-import { drawInstance, readParamsSpec, RESERVED_NAMES, specErrors, type GenWorld, type ParamsSpec } from './generator';
+import { drawInstance, readParamsSpec, RESERVED_NAMES, shownNames, specErrors, type GenWorld, type ParamsSpec } from './generator';
 import { readGraph } from './graph';
 import type { DocKind } from './kinds';
 import type { Entity, KindDef, Lookup } from './schema';
@@ -87,6 +87,11 @@ export function generatorImportWarnings(lib: CogitaLibrary, plan: PlanPart): str
     if (spec === null) continue;
     const errors = specErrors(spec);
     if (errors.length > 0) { out.push(t('cogitaData.generator.questionErrors', { name, errors: errors.join(' ') })); continue; }
+    /* 2026-12-10 — Parameter, die kein Platzhalter zeigt (oft: alte `params` blieben, weil der Import ohne den Schlüssel sie behält). */
+    if (spec.params.length > 0) {
+      const shown = shownNames(e.data, spec);
+      if (!spec.params.some((p) => shown.has(p.name))) out.push(t('cogitaData.generator.paramsUnused', { name, names: spec.params.map((p) => p.name).join(', ') }));
+    }
     const { failed, why } = probe(spec, worldNow(), e.id);
     if (failed > 0) out.push(t(failed === PROBES ? 'cogitaData.generator.neverDrawn' : 'cogitaData.generator.sometimesNotDrawn', { name, failed, probes: PROBES, why: why ?? t('cogitaData.generator.unmet') }));
   }

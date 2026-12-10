@@ -858,7 +858,8 @@
     "nothing": "{name}: nie ma nic do losowania (params, let albo texts).",
     "templateErrors": "{name}: {errors} Karty z niego nie powstaną.",
     "templateNotDrawn": "{name}: dla wpisu „{entry}” nie wylosował zadania w {failed} z {probes} prób — {why}",
-    "reserved": "{name}: nazwy {names} są zarezerwowane ({list}) — parametr, \"let\" albo \"texts\" o takiej nazwie jest pomijany (generator tylko z taką nazwą nie daje karty). Zmień nazwę, np. na \"n\" albo \"k\"."
+    "reserved": "{name}: nazwy {names} są zarezerwowane ({list}) — parametr, \"let\" albo \"texts\" o takiej nazwie jest pomijany (generator tylko z taką nazwą nie daje karty). Zmień nazwę, np. na \"n\" albo \"k\".",
+    "paramsUnused": "{name}: żaden z jego parametrów ({names}) nie pojawia się w pytaniu — żaden zastępnik w nawiasach klamrowych w treści, opcjach, odpowiedziach, podpowiedziach, wyjaśnieniu ani informacji zwrotnej ich nie czyta (wprost ani przez \"let\"), więc każde zadanie jest takie samo. Użyj ich w tekście albo usuń generator przez \"params\": null — pominięcie \"params\" w imporcie zostawia zapisane."
   },
   "landscape": {
     "circle": "Kolejność nauki („Najpierw trzeba znać”) zamyka koło: {list} — w krajobrazie koło liczy się jako jeden krok, a ścieżka i poziomy pomijają jedno połączenie. Popraw je.",

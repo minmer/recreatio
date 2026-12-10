@@ -18,7 +18,8 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Po
 
 import { useT } from '../../core/i18n';
 import { texPlain } from '../../core/tex';
-import { compile, isExprError, toNum } from '../../pages/motion/expr';
+import { isExprError, toNum } from '../../pages/motion/expr';
+import { niceTicks, plotFrame, plotSamples, pointLabel } from '../plotLayout';
 import { readVisual, type ChartVisual, type DiagramVisual, type PlotVisual, type TimelineVisual } from '../visual';
 import './visuals.css';
 import { MapView } from '../../ui/geo/MapView';
@@ -31,19 +32,8 @@ export type LabelOf = (text: string) => ReactNode;
 /** Eine Zeile ohne Zapis — für Text im SVG (dort gibt es keine Wzory): `$x^2$` wird „x²"-artig lesbar. */
 const plain = (text: string): string => text.replace(/\$\$?([^$]+)\$\$?/g, (_m, tex: string) => texPlain(tex)).replace(/\*\*?|\[\[(?:[^|\]]*\|)?|\|@[^\]]*\]\]|\]\]/g, '');
 
-/** Glatte Achsenteilung: Schritte 1, 2, 5 × 10ⁿ, etwa `count` Striche, der Bereich nach aussen gerundet. */
-export function niceTicks(lo: number, hi: number, count = 5): number[] {
-  if (!(hi > lo)) { hi = lo + 1; }
-  const raw = (hi - lo) / Math.max(1, count);
-  const p = Math.pow(10, Math.floor(Math.log10(raw)));
-  const m = raw / p;
-  const step = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
-  const start = Math.floor(lo / step + 1e-9) * step;
-  const end = Math.ceil(hi / step - 1e-9) * step;
-  const out: number[] = [];
-  for (let v = start; v <= end + step * 1e-6 && out.length < 40; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : v);
-  return out;
-}
+/** Glatte Achsenteilung (1, 2, 5 × 10ⁿ) — seit 2026-12-10 in `../plotLayout.ts`, hier weiter für die Diagramme und die Prüfungen. */
+export { niceTicks };
 
 function useNumber() {
   const t = useT();
@@ -330,42 +320,18 @@ function ShareBars({ v, label, fmt }: { v: ChartVisual; label: LabelOf; fmt: (n:
 
 /* -- Funktionen ---------------------------------------------------------------------------------------------- */
 
-const SAMPLES = 240;
-
 function Plot({ v, label }: { v: PlotVisual; label: LabelOf }) {
   const t = useT();
   const fmt = useNumber();
   const [ref, width] = useWidth();
   const [hoverX, setHoverX] = useState<number | null>(null);
   const [x0, x1] = v.xRange;
-  const compiled = useMemo(() => v.functions.map((f) => compile(f.expr, (name) => name === 'x')), [v.functions]);
+  /* Die Werte je Funktion (NaN: nicht definiert — dort bricht die Linie); Rahmen, Striche, Bereich: `plotLayout.ts` (dieselbe Rechnung prüft der Import). */
+  const { compiled, samples } = useMemo(() => plotSamples(v), [v]);
   const errors = compiled.map((c, i) => (isExprError(c) ? t('visuals.warn.badExpr', { f: v.functions[i]!.label, error: c.error }) : null)).filter((e): e is string => e !== null);
-  /* Die Werte je Funktion (NaN: nicht definiert — dort bricht die Linie). */
-  const samples = useMemo(() => compiled.map((c) => {
-    if (isExprError(c)) return null;
-    const out: [number, number][] = [];
-    for (let k = 0; k <= SAMPLES; k += 1) {
-      const x = x0 + ((x1 - x0) * k) / SAMPLES;
-      const yv = toNum(c.run({ x }));
-      out.push([x, Number.isFinite(yv) ? yv : NaN]);
-    }
-    return out;
-  }), [compiled, x0, x1]);
-  const ys = samples.flatMap((s) => (s ?? []).map((p) => p[1]).filter(Number.isFinite)).concat(v.points.map((p) => p.y));
-  /* Ohne eigenen Bereich: was die Funktionen zeigen, ohne die Ausreisser (Polstellen) — das 2.–98. Perzentil. */
-  const sorted = [...ys].sort((a, b) => a - b);
-  const q = (p: number) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(p * (sorted.length - 1))))] ?? 0;
-  const auto: [number, number] = sorted.length === 0 ? [-1, 1] : [Math.min(q(0.02), 0), Math.max(q(0.98), 0)];
-  const [ya, yb] = v.yRange ?? (auto[0] === auto[1] ? [auto[0] - 1, auto[1] + 1] : auto);
-  const yTicks = niceTicks(ya, yb, 5);
-  const xTicks = niceTicks(x0, x1, Math.max(3, Math.min(10, Math.floor(width / 70))));
-  const lo = v.yRange === null ? yTicks[0]! : ya;
-  const hi = v.yRange === null ? yTicks[yTicks.length - 1]! : yb;
-  const padL = Math.min(56, 14 + 7 * Math.max(...yTicks.map((x) => fmt(x).length)));
-  const H = Math.round(Math.max(180, Math.min(340, width * 0.62)));
-  const plotW = Math.max(0, width - padL - PAD_R);
-  const X = (x: number) => padL + (plotW * (x - x0)) / (x1 - x0);
-  const Y = (y: number) => PAD_T + (H - PAD_T) * (1 - (y - lo) / (hi - lo || 1));
+  const frame = plotFrame(v, width, samples, fmt);
+  const { H, padL, plotW, lo, hi, X, Y, yTicks } = frame;
+  const tableXs = frame.xTicks;
   const paths = samples.map((s) => {
     if (s === null) return '';
     let d = '';
@@ -397,7 +363,6 @@ function Plot({ v, label }: { v: PlotVisual; label: LabelOf }) {
     setHoverX((h) => Math.max(x0, Math.min(x1, (h ?? (x0 + x1) / 2) + d)));
   };
   const name = v.title === '' ? v.functions.map((f) => f.label).join(', ') : plain(v.title);
-  const tableXs = xTicks.filter((x) => x >= x0 - 1e-9 && x <= x1 + 1e-9);
   return (
     <Figure kind="plot" title={v.title} source={v.source} label={label} table={v.functions.length === 0 ? undefined : (
       <table className="lib-table vz-table">
@@ -417,15 +382,18 @@ function Plot({ v, label }: { v: PlotVisual; label: LabelOf }) {
             onPointerMove={(e) => { const px = e.clientX - e.currentTarget.getBoundingClientRect().left; setHoverX(Math.max(x0, Math.min(x1, x0 + ((px - padL) / Math.max(1, plotW)) * (x1 - x0)))); }}
             onPointerLeave={() => setHoverX(null)} onBlur={() => setHoverX(null)} onKeyDown={onKey}>
             <defs><clipPath id={clip}><rect x={padL} y={PAD_T} width={plotW} height={H - PAD_T} /></clipPath></defs>
-            {yTicks.filter((v2) => v2 >= lo - 1e-9 && v2 <= hi + 1e-9).map((tv) => (
+            {/* 2026-12-10 — `grid: off`: keine Gitterlinien; die Achsen am linken und unteren Rand mit kurzen Strichen (die Null bleibt Achse). */}
+            {!v.grid && <line className="vz-axis" x1={padL} x2={width - PAD_R} y1={H} y2={H} aria-hidden />}
+            {!v.grid && <line className="vz-axis" x1={padL} x2={padL} y1={PAD_T} y2={H} aria-hidden />}
+            {yTicks.map((tv) => (
               <g key={`y${tv}`} aria-hidden>
-                <line className={tv === 0 ? 'vz-axis' : 'vz-grid'} x1={padL} x2={width - PAD_R} y1={Y(tv)} y2={Y(tv)} />
+                <line className={tv === 0 || !v.grid ? 'vz-axis' : 'vz-grid'} x1={v.grid || (tv === 0 && lo < 0) ? padL : padL - 4} x2={v.grid || (tv === 0 && lo < 0) ? width - PAD_R : padL} y1={Y(tv)} y2={Y(tv)} />
                 <text className="vz-tick" x={padL - 6} y={Y(tv) + 4} textAnchor="end">{fmt(tv)}</text>
               </g>
             ))}
             {tableXs.map((tv) => (
               <g key={`x${tv}`} aria-hidden>
-                <line className={tv === 0 ? 'vz-axis' : 'vz-grid'} x1={X(tv)} x2={X(tv)} y1={PAD_T} y2={H} />
+                <line className={tv === 0 || !v.grid ? 'vz-axis' : 'vz-grid'} x1={X(tv)} x2={X(tv)} y1={v.grid || (tv === 0 && x0 < 0) ? PAD_T : H} y2={v.grid || (tv === 0 && x0 < 0) ? H : H + 4} />
                 <text className="vz-tick" x={X(tv)} y={H + 16} textAnchor="middle">{fmt(tv)}</text>
               </g>
             ))}
@@ -436,7 +404,7 @@ function Plot({ v, label }: { v: PlotVisual; label: LabelOf }) {
               {hoverX !== null && v.functions.map((_f, i) => { const yv = valueAt(i, hoverX); return yv === null ? null : <circle key={i} className={`vz-dot vz-fill-${(i % 8) + 1}`} cx={X(hoverX)} cy={Y(yv)} r={4} />; })}
               {v.points.map((p, i) => <circle key={`p${i}`} className="vz-dot vz-point" cx={X(p.x)} cy={Y(p.y)} r={4.5} />)}
             </g>
-            {v.points.map((p, i) => (p.label === '' ? null : <text key={`pl${i}`} className="vz-point-label" x={X(p.x) > width * 0.6 ? X(p.x) - 7 : X(p.x) + 7} y={Y(p.y) - 7} textAnchor={X(p.x) > width * 0.6 ? "end" : "start"}>{plain(p.label)}</text>))}
+            {v.points.map((p, i) => { if (p.label === '') return null; const at = pointLabel(frame, p, plain(p.label)); return <text key={`pl${i}`} className="vz-point-label" x={at.x} y={at.y} textAnchor={at.anchor}>{plain(p.label)}</text>; })}
           </svg>
         )}
         {hoverX !== null && v.functions.length > 0 && (

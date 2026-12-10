@@ -111,7 +111,7 @@
         "one": "{name}: the error tag {list} has no help in the path {path} that asks it.",
         "other": "{name}: the error tags {list} have no help in the path {path} that asks it."
       },
-      "fix": "Lead each named error to the slide that resolves it: onWrong.byTag (or an edge wrong:<tag>) at the question step."
+      "fix": "Lead each named error to the slide that resolves it: onWrong.byTag (or an edge wrong:<tag>) at the question step. Only questions of the main teaching line are checked — not the opening try met before any explaining slide, and not the closing checks that every road asks after the last explaining slide."
     },
     "nearDuplicate": {
       "message": "The error tags {a} ({ca}×) and {b} ({cb}×) look like the same error written differently.",

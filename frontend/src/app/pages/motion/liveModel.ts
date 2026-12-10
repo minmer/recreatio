@@ -337,6 +337,86 @@ const line = (value: unknown, max: number): string => (typeof value === 'string'
 /** Namen, die schon vergeben sind: eingebaute, die eines Dings, Mengen und Beziehungen. */
 const RESERVED: ReadonlySet<string> = new Set<string>([...BUILTINS, ...THING_BUILTINS, ...SETS, ...RELATIONS]);
 
+/**
+ * 2026-12-10 — WOMIT EIN EIGENER NAME ZUSAMMENSTÖSST (MCP `check_drawing`, Code `name.builtin`): `nameOf` lässt einen
+ * vergebenen Namen still fallen — die Definition (in `vars`, `let`, `sim.state`, einem `set`, einer Eigenschaft …) gibt es dann
+ * nicht. Ein Ausdruck, der ihn liest, bekommt den eingebauten Wert (`t`, `n` …) — oder, ausserhalb einer Welt, „unbekannter
+ * Name" (`can`, `isroot`, `depth`, `index`, `selected`, `nchildren` kennt nur ein Bild mit `world`). Die Gruppen:
+ * `builtin` (immer da), `thing` (was ein Ding einer Welt von sich weiss), `set` und `relation` (Mengen und Beziehungen in einer Welt).
+ */
+export type ReservedGroup = 'builtin' | 'thing' | 'set' | 'relation';
+
+export function reservedGroup(name: string): ReservedGroup | null {
+  if ((BUILTINS as readonly string[]).includes(name)) return 'builtin';
+  if ((THING_BUILTINS as readonly string[]).includes(name)) return 'thing';
+  if ((SETS as readonly string[]).includes(name)) return 'set';
+  if ((RELATIONS as readonly string[]).includes(name)) return 'relation';
+  return null;
+}
+
+export interface ReservedHit {
+  readonly name: string;
+  readonly group: ReservedGroup;
+  /** Die Stelle im JSON (`vars[1].name`, `sim.state[0].name`, `rules[2].set`). */
+  readonly where: string;
+}
+
+/**
+ * JEDER VERGEBENE NAME, DEN EINE ZEICHNUNG SELBST DEFINIERT — in jedem Fach mit eigenem Namen: `vars`, `let`, `sim.state`,
+ * die Schlüssel jedes `set` (Ereignisse, Regeln, Knöpfe, Antippen, Ziehen), `controls[].var`, `drag` x/y, in einer Welt die
+ * Arten, ihre `props`/`let`/`state`/`drag`/`can.edit`. Der Lauf einer Kurve (`plot.var`) darf einen Namen verdecken — er fehlt hier.
+ */
+export function reservedNameHits(value: unknown): ReservedHit[] {
+  const out: ReservedHit[] = [];
+  const seen = new Set<string>();
+  const hit = (raw: unknown, where: string) => {
+    if (typeof raw !== 'string') return;
+    const name = raw.trim();
+    const group = reservedGroup(name);
+    if (group === null || seen.has(`${where}|${name}`) || out.length >= 40) return;
+    seen.add(`${where}|${name}`);
+    out.push({ name, group, where });
+  };
+  const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+  const keys = (v: unknown, where: string) => { if (isObject(v)) for (const k of Object.keys(v)) hit(k, where); };
+  const named = (v: unknown, where: string) => list(v).forEach((x, i) => hit(record(x).name, `${where}[${i}].name`));
+  const shapes = (v: unknown, where: string, depth: number) => {
+    if (depth > 8) return;
+    list(v).forEach((raw, i) => {
+      const s = record(raw);
+      const at = `${where}[${i}]`;
+      if (typeof s.drag === 'string') hit(s.drag, `${at}.drag`);
+      else if (isObject(s.drag)) { hit(s.drag.x, `${at}.drag.x`); hit(s.drag.y, `${at}.drag.y`); keys(s.drag.set, `${at}.drag.set`); }
+      if (isObject(s.tap)) keys(s.tap.set, `${at}.tap.set`);
+      shapes(s.children, `${at}.children`, depth + 1);
+    });
+  };
+  const one = record(value);
+  named(one.vars, 'vars');
+  named(one.let, 'let');
+  const sim = record(one.sim);
+  named(sim.state, 'sim.state');
+  list(sim.events).forEach((e, i) => keys(record(e).set, `sim.events[${i}].set`));
+  list(one.rules).forEach((r, i) => keys(record(r).set, `rules[${i}].set`));
+  list(one.controls).forEach((c, i) => { hit(record(c).var, `controls[${i}].var`); keys(record(c).set, `controls[${i}].set`); });
+  shapes(one.elements, 'elements', 0);
+  list(one.symbols).forEach((s, i) => shapes(record(s).shapes, `symbols[${i}].shapes`, 1));
+  list(record(one.world).kinds).forEach((raw, i) => {
+    const k = record(raw);
+    const at = `world.kinds[${i}]`;
+    hit(k.name, `${at}.name`);
+    named(k.props, `${at}.props`);
+    named(k.let, `${at}.let`);
+    named(k.state, `${at}.state`);
+    list(k.events).forEach((e, j) => keys(record(e).set, `${at}.events[${j}].set`));
+    keys(k.drag, `${at}.drag`);
+    if (isObject(k.tap)) keys(k.tap.set, `${at}.tap.set`);
+    list(record(k.can).edit).forEach((e) => hit(e, `${at}.can.edit`));
+    shapes(k.shapes, `${at}.shapes`, 1);
+  });
+  return out;
+}
+
 /** Ein eigener Name: das Muster, nicht zu lang, keiner der vergebenen. */
 export function nameOf(value: unknown): string | null {
   if (typeof value !== 'string') return null;

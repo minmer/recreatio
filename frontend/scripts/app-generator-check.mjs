@@ -327,6 +327,32 @@ const seeds = Array.from({ length: 40 }, (_, i) => `s${i}`);
     [gen.length, gen.some((w) => w.includes('zz')), gen.some((w) => w.includes('20 z 20')), gen.some((w) => w.includes('„{a}”') && !w.includes('a > 5'))], [2, true, true, false]);
 }
 
+/* ── 2026-12-10 — Parameter, die nirgends erscheinen; "params": null entfernt sie ── */
+
+{
+  const shown = (data) => [...G.shownNames(data, G.readParamsSpec(data))].sort();
+  check('shownNames: a placeholder reads a parameter directly, through an expression, a record field or a chain of "let"; LaTeX groups and other names do not count',
+    [shown({ prompt: 'Ile to {a + b}?', params: [{ name: 'a', random: [1, 3] }, { name: 'b', random: [1, 3] }, { name: 'c', random: [1, 3] }] }),
+      shown({ prompt: '$x^{2}$ i \\mathbb{N}', answers: ['{r}'], params: [{ name: 'a', random: [1, 3] }, { name: 'n', random: [2, 3] }], let: [{ name: 'q', value: 'a * 2' }, { name: 'r', value: 'mod(q, n)' }] }),
+      shown({ options: ['{k.label}', 'inne'], params: [{ name: 'k', values: ['x'] }] }),
+      shown({ prompt: 'Stałe pytanie', params: [{ name: 'a', random: [1, 3] }], require: ['a > 1'] })],
+    [['a', 'b'], ['a', 'n', 'q', 'r'], ['k'], []]);
+  const lib3 = new So.CogitaLibrary(fake('U', []), true);
+  const doc = (data) => ({ format: 'recreatio.cogita.course', version: 1, name: 'params', entities: [{ ref: '@pp/q', kinds: ['question'], data }] });
+  const unused = (p) => p.warnings.filter((w) => w.includes('params": null'));
+  const first = Js.planImport(lib3, doc({ form: 'number', prompt: 'Ile to {a} + 1?', params: [{ name: 'a', random: [1, 9] }], answers: ['{a + 1}'] }));
+  await Js.applyImport(lib3, first, () => undefined);
+  check('a generator whose parameters appear makes no "unused" warning', unused(first).length, 0);
+  /* Neu importiert ohne "params": der Import ergänzt — die gespeicherten params bleiben, und keiner erscheint mehr. */
+  const kept = Js.planImport(lib3, doc({ form: 'number', prompt: 'Ile to 2 + 1?', answers: ['3'] }));
+  check('an import that leaves "params" out keeps the stored params — and the preview warns that none of them appears (names listed)',
+    [kept.entities[0].data.params?.length, unused(kept).length, unused(kept)[0]?.includes('(a)')], [1, 1, true]);
+  const removed = Js.planImport(lib3, doc({ form: 'number', prompt: 'Ile to 2 + 1?', answers: ['3'], params: null }));
+  await Js.applyImport(lib3, removed, () => undefined);
+  const q = lib3.entity(lib3.byImportRef('pp/q').id);
+  check('"params": null removes them (planned and stored) — no warning, the other fields stay', ['params' in removed.entities[0].data, unused(removed).length, 'params' in q.data, q.data.prompt], [false, 0, false, 'Ile to 2 + 1?']);
+}
+
 /* ── Export und wieder Import: die bleibenden Namen tragen ────────────────── */
 
 {

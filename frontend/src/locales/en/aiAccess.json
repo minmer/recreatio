@@ -240,5 +240,18 @@
     "refreshing": "Refreshing…",
     "refreshed": "The AI now sees this state.",
     "hint": "What an AI assistant reads over the link (MCP) is a copy built in this browser. It is rebuilt after every import and when something changed — this shows which state it carries."
+  },
+  "upload": {
+    "title": "A file for the AI assistant",
+    "lede": "An AI assistant asked for this file to check an import (check_import). Choose the JSON file you got from it — it is only checked; nothing is saved or imported.",
+    "choose": "Choose a JSON file",
+    "sending": "Sending “{name}”…",
+    "sent": "Sent “{name}” ({count} characters).",
+    "next": "Tell the assistant the file is there — it checks it as upload “{upload}”.",
+    "notJson": "This is not a valid JSON file.",
+    "expired": "This link is unknown or has expired (valid 30 minutes, once). Ask the assistant for a new one (start_upload).",
+    "tooLarge": "The file is too large to check.",
+    "failed": "The file could not be sent. Try again.",
+    "privacy": "The link works for 30 minutes and only for this assistant; the file is not stored in Recreatio."
   }
 }

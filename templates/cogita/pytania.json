@@ -837,6 +837,12 @@
           "says": "Pytania z tą samą nazwą grupy sprawdzają to samo, tylko inaczej zapytane: mają wspólną znajomość (decyduje ostatnia odpowiedź na którekolwiek), liczą się jako JEDNA karta w powtórkach, liczbach do powtórki i przy zdobywaniu wieży, a uczący się dostaje wariant znany najsłabiej. Puste: bez grupy."
         },
         {
+          "key": "time",
+          "label": "Wartość czasu",
+          "type": "number",
+          "says": "Ile czasu zajmuje to pytanie w porównaniu z innymi (domyślnie 1; np. 0,5 – szybkie, 2 – dwa razy dłuższe, od 0,2 do 10). W zawodach każdy zegar pytania rośnie razem z nią: czas na pytanie, czas pozostały po pierwszej odpowiedzi i okno premii za szybkość."
+        },
+        {
           "key": "map",
           "label": "Mapa",
           "type": "text",
