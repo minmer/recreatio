@@ -74,6 +74,48 @@ function firstOpen(flow: Flow, visited: ReadonlySet<string>): string | null {
   return null;
 }
 
+/**
+ * 2026-12-10 (Pismo Święte, @ap/f/t-ap-obrazy) — DER FINGERABDRUCK EINES GRAPHEN: Anfang, Schritte (Kennung + Art) und Kanten,
+ * sortiert, als FNV-1a. Er steht bei der gemerkten Stelle (`FlowPosition.sig`); ändert der Eigentümer den Graphen, passt sie nicht mehr.
+ */
+export function graphSig(flow: Pick<Flow, 'graph' | 'start'>): string {
+  const parts = [
+    `s:${flow.start ?? ''}`,
+    ...flow.graph.nodes.map((n) => `n:${n.id}:${n.type}`).sort(),
+    ...flow.graph.edges.map((e) => `e:${e.from}:${e.out}:${e.to ?? ''}`).sort()
+  ];
+  let h = 0x811c9dc5;
+  for (const ch of parts.join('|')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36);
+}
+
+/**
+ * 2026-12-10 — PASST EINE GEMERKTE STELLE NOCH ZUM GRAPHEN? Mit Fingerabdruck: genau dann, wenn er gleich ist. Ohne (ältere Stellen):
+ * der Schritt existiert und ist vom Anfang aus erreichbar, der Anfang wurde besucht (ein neuer Anfang — etwa eine neue Wahl
+ * „Którą drogą?" — heisst: der Lernende war noch nie hier), jeder besuchte Schritt existiert, und jede besuchte Wahl führt noch zu
+ * einem besuchten Schritt (die gewählte Möglichkeit gibt es noch). Passt sie nicht, beginnt der Lauf sauber am Anfang.
+ */
+export function positionFits(flow: Flow, kept: { readonly step: string; readonly visited: readonly string[]; readonly sig?: string } | undefined): boolean {
+  if (kept === undefined) return true;
+  if (kept.sig !== undefined && kept.sig !== '') return kept.sig === graphSig(flow);
+  if (flow.start === null) return false;
+  const nodes = new Map(flow.graph.nodes.map((n) => [n.id, n] as const));
+  if (!nodes.has(kept.step) || kept.visited.some((id) => !nodes.has(id)) || !kept.visited.includes(flow.start)) return false;
+  const reach = new Set<string>([flow.start]);
+  const queue = [flow.start];
+  while (queue.length > 0) {
+    const at = queue.shift()!;
+    for (const e of flow.graph.edges) if (e.from === at && e.to !== null && nodes.has(e.to) && !reach.has(e.to)) { reach.add(e.to); queue.push(e.to); }
+  }
+  if (!reach.has(kept.step)) return false;
+  const been = new Set([...kept.visited, kept.step]);
+  for (const id of kept.visited) {
+    if (id === kept.step || nodes.get(id)?.type !== 'choice') continue;
+    if (!flow.graph.edges.some((e) => e.from === id && e.to !== null && been.has(e.to))) return false;
+  }
+  return true;
+}
+
 /** Ein Lauf vom Anfang einer Erzählung (oder einer gemerkten Stelle), mit den Kapiteln, die schon durch sind. */
 export function startRun(flow: Flow, from: { readonly values?: Readonly<Record<string, number>>; readonly at?: string | null; readonly chapters?: FlowState['chapters']; readonly visited?: readonly string[] }, ctx: PlayContext): StoryRun {
   /*

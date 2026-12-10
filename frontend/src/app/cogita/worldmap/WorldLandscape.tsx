@@ -97,7 +97,7 @@ const REPLAY_MS = 20_000;
 
 /** Was an Stelle der Karte läuft: eine Erzählung, Karten (lernen, wiederholen) oder ein Durchgang. */
 type Running =
-  | { readonly kind: 'story'; readonly key: string; readonly flow: Flow; readonly jump: { readonly step: string; readonly at: number; readonly exit?: string } | null }
+  | { readonly kind: 'story'; readonly key: string; readonly flow: Flow; readonly jump: { readonly step: string; readonly at: number; readonly exit?: string } | null; readonly fresh?: boolean }
   | { readonly kind: 'cards'; readonly key: string; readonly source: RunSource }
   | { readonly kind: 'run'; readonly key: string; readonly place: string };
 
@@ -451,7 +451,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   /* Einen Abschnitt fahren: die Erzählung an seinem Anfang — an einer Wahl gleich im Zweig (`jumpTo.exit`). */
   /* 2026-11-14 — welcher Abschnitt eben gefahren wurde (nach seiner Erzählung zeigt die Karte, wie es von dort weitergeht). */
   const lastTravel = useRef<string | null>(null);
-  const travel = (sectionId: string) => {
+  const travel = (sectionId: string, again = false) => {
     lastTravel.current = sectionId;
     const s = lines.sections.get(sectionId);
     if (s === undefined) return;
@@ -460,8 +460,14 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     const full = resolveFlow(given, findFlow);
     const raw = s.start ?? (s.steps[0] !== undefined ? { step: s.steps[0] } : null);
     const step = raw === null ? null : outerStep(raw.step);
-    const exit = raw !== null && step === raw.step ? raw.exit : undefined;
+    /*
+      2026-12-10 (Pismo Święte) — eine Wahl mit "hold": true entscheidet der Lernende immer selbst: die Karte nimmt dort keinen Ausgang
+      vorweg (sonst sah er den Eröffnungsbildschirm und „Którą drogą?" nie). „Odkryj jeszcze raz" (`again`): vom Anfang des Ablaufs, sauber.
+    */
+    const held = step !== null && full.graph.nodes.some((n) => n.id === step && n.type === 'choice' && n.config.hold === true);
+    const exit = raw !== null && step === raw.step && !held ? raw.exit : undefined;
     setNote(null);
+    if (again) { setRunning({ kind: 'story', key: `story:${full.id}:${Date.now()}`, flow: full, jump: null, fresh: true }); return; }
     setRunning({ kind: 'story', key: `story:${full.id}:${Date.now()}`, flow: full, jump: step === null ? null : { step, at: Date.now(), ...(exit === undefined ? {} : { exit }) } });
   };
   /*
@@ -1113,7 +1119,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       <div className="cg-ls-run" data-world-running="story" data-world-running-flow={running.flow.id}>
         {/* 2026-11-24 (Tryb prowadzony) — auch während einer Erzählung: wie viele geantwortet haben, „Pokaż wyniki". */}
         {followHost.runBar}
-        <FlowPlayer key={running.key} flow={running.flow} content={contentOfLibrary(lib, cards)} learner={learner} onClose={backToMap} backLabel={t('cogitaWorld.panel.mapShort')} jumpTo={running.jump} gate={false} endToClose {...(followHost.lessonLink === null ? {} : { lesson: followHost.lessonLink })} />
+        <FlowPlayer key={running.key} flow={running.flow} content={contentOfLibrary(lib, cards)} learner={learner} onClose={backToMap} backLabel={t('cogitaWorld.panel.mapShort')} jumpTo={running.jump} fresh={running.fresh === true} gate={false} endToClose {...(followHost.lessonLink === null ? {} : { lesson: followHost.lessonLink })} />
       </div>
     ) : running.kind === 'run' && learner !== null ? (
       <div className="cg-ls-run" data-world-running="run">

@@ -41,6 +41,8 @@ public static partial class Library
         app.MapDelete("/workspace/library/{id:guid}", DeleteAsync);
 
         app.MapGet("/workspace/library/{id:guid}/entries", EntriesAsync);
+        /* 2026-12-10 — viele Einträge ganz, nach Kennung (eine Welt in Teilen, Cogita `worldScope.ts`): bis MaxPick, im Körper statt in der Adresse. */
+        app.MapPost("/workspace/library/{id:guid}/entries/pick", PickAsync);
         app.MapPut("/workspace/library/{id:guid}/entry/{entryId:guid}", SaveAsync);
         app.MapDelete("/workspace/library/{id:guid}/entry/{entryId:guid}", RemoveAsync);
         /* 2026-10-23 — viele auf einmal (Zaznaczone → Usuń, „Stare wpisy"): wie einzeln, in einer Transaktion. */
@@ -363,9 +365,15 @@ public static partial class Library
     /// Browser fragt beim nächsten Mal ab diesem Stand, und zwei Sekunden
     /// Überlappung fangen ab, was gleichzeitig geschrieben wurde.
     /// </summary>
-    private static async Task EntriesAsync(HttpContext ctx, Db db, Guid id, string? since, string? light, string? ids)
+    private static async Task EntriesAsync(HttpContext ctx, Db db, Guid id, string? since, string? light, string? ids, string? kinds)
     {
         var only = ids is null ? null : ParseIds(ids);
+        var ofKinds = kinds is null ? null : ParseKinds(kinds);
+        if (kinds is not null && ofKinds is null)
+        {
+            await Fail(ctx, StatusCodes.Status400BadRequest, $"Podaj od 1 do {MaxKinds} rodzajów.");
+            return;
+        }
         if (ids is not null && (only is null || only.Count > MaxHeavyBatch))
         {
             await Fail(ctx, StatusCodes.Status400BadRequest, $"Podaj od 1 do {MaxHeavyBatch} identyfikatorów.");
@@ -384,7 +392,61 @@ public static partial class Library
         if (caller is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
         if (await ReadableAsync(ctx, connection, caller, id) is null) return;
 
-        await WriteEntriesAsync(ctx, connection, id, from, light == "1", only);
+        await WriteEntriesAsync(ctx, connection, id, from, light == "1", only, ofKinds);
+    }
+
+    /// <summary>2026-12-10 — der Körper von <c>…/entries/pick</c>: die Kennungen der Einträge, die ganz kommen sollen.</summary>
+    public sealed record PickRequest(List<string>? Ids);
+
+    /// <summary>
+    /// 2026-12-10 — EINE WELT IN TEILEN (Cogita, COGITA.md §19): der Browser kennt aus dem versiegelten Verzeichnis der Welt
+    /// (<c>worldindex</c>) die Kennungen dessen, was er laden will, und holt sie hier ganz — bis <see cref="MaxPick"/> je Anfrage,
+    /// im Körper (500 Kennungen passen in keine Adresse). Der Dienst erfährt nur Kennungen, wie bei <c>ids=…</c>.
+    /// </summary>
+    private static async Task PickAsync(HttpContext ctx, Db db, Guid id, PickRequest body)
+    {
+        var only = ReadPick(body);
+        if (only is null) { await Fail(ctx, StatusCodes.Status400BadRequest, $"Podaj od 1 do {MaxPick} identyfikatorów."); return; }
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        var caller = await Callers.OfAsync(ctx, db, connection);
+        if (caller is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+        if (await ReadableAsync(ctx, connection, caller, id) is null) return;
+        await WriteEntriesAsync(ctx, connection, id, null, false, only);
+    }
+
+    /// <summary>Höchstens so viele Kennungen in einem <c>…/entries/pick</c>.</summary>
+    public const int MaxPick = 1000;
+
+    /// <summary>Die Kennungen eines <c>…/entries/pick</c>, jede einmal — <c>null</c>: keine, zu viele oder eine, die keine ist.</summary>
+    public static List<Guid>? ReadPick(PickRequest? body)
+    {
+        if (body?.Ids is null || body.Ids.Count is 0 or > MaxPick) return null;
+        var seen = new HashSet<Guid>();
+        var out_ = new List<Guid>();
+        foreach (var raw in body.Ids)
+        {
+            if (!Guid.TryParse(raw, out var one)) return null;
+            if (seen.Add(one)) out_.Add(one);
+        }
+        return out_;
+    }
+
+    /// <summary>Höchstens so viele Arten in <c>kinds=…</c>.</summary>
+    public const int MaxKinds = 30;
+
+    /// <summary>
+    /// 2026-12-10 — <c>kinds=a,b</c>: nur Einträge dieser Arten (die Art im Klartext, wie sie der Dienst ohnehin kennt — etwa
+    /// <c>worldindex</c>, das versiegelte Verzeichnis einer Welt in Teilen). Jede Art einmal; <c>null</c>: leer, zu viele oder keine Art.
+    /// </summary>
+    public static List<string>? ParseKinds(string? kinds)
+    {
+        var out_ = new List<string>();
+        foreach (var part in (kinds ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!IsKind(part)) return null;
+            if (!out_.Contains(part)) out_.Add(part);
+        }
+        return out_.Count is 0 or > MaxKinds ? null : out_;
     }
 
     /// <summary>`since` gelesen — zwei Sekunden früher, damit Gleichzeitiges nicht durchfällt; leer: alles.</summary>
@@ -408,12 +470,14 @@ public static partial class Library
     private const int MaxHeavyBatch = 50;
     private static readonly string HeavyList = string.Join(", ", HeavyKinds.Select(k => $"N'{k}'"));
 
-    private static async Task WriteEntriesAsync(HttpContext ctx, SqlConnection connection, Guid id, DateTimeOffset? from, bool light = false, List<Guid>? only = null)
+    private static async Task WriteEntriesAsync(HttpContext ctx, SqlConnection connection, Guid id, DateTimeOffset? from, bool light = false, List<Guid>? only = null, List<string>? kinds = null)
     {
         var now = DateTimeOffset.UtcNow;
         var where = only is not null
             ? $"deleted_at IS NULL AND id IN ({string.Join(", ", only.Select((_, i) => $"@e{i}"))})"
             : from is null ? "deleted_at IS NULL" : "updated_at >= @since";
+        /* 2026-12-10 — nur diese Arten (`kinds=`); die Kennungen eines `ids`/`pick` gelten ohne. */
+        if (kinds is not null && only is null) where += $" AND kind IN ({string.Join(", ", kinds.Select((_, i) => $"@k{i}"))})";
         var sealedColumn = light && only is null ? $"CASE WHEN kind IN ({HeavyList}) THEN NULL ELSE sealed END" : "sealed";
         /* 0130 — ein nach einer Meldung gesperrter Eintrag geht als Grabstein hinaus; wiederhergestellt kommt er zurück. */
         var blocked = Takedowns.Exists("entry", "library_entry.id");
@@ -428,6 +492,7 @@ public static partial class Library
         cmd.Parameters.AddWithValue("@id", id);
         if (only is not null) for (var i = 0; i < only.Count; i++) cmd.Parameters.AddWithValue($"@e{i}", only[i]);
         else if (from is not null) cmd.Parameters.AddWithValue("@since", from.Value);
+        if (kinds is not null && only is null) for (var i = 0; i < kinds.Count; i++) cmd.Parameters.AddWithValue($"@k{i}", kinds[i]);
 
         var entries = new List<object>();
         await using (var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted))
@@ -452,7 +517,7 @@ public static partial class Library
         }
 
         /* 2026-10-22 — was seitdem in einen anderen Bereich zog, ist HIER fort: es kommt als gelöscht. */
-        if (from is not null && only is null) await MovedAwayAsync(connection, id, from.Value, entries, ctx.RequestAborted);
+        if (from is not null && only is null && kinds is null) await MovedAwayAsync(connection, id, from.Value, entries, ctx.RequestAborted);
 
         await ctx.Response.WriteAsJsonAsync(new { now, entries });
     }

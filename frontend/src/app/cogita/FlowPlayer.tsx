@@ -78,7 +78,7 @@ import { morphGraphic, slideGraphicOf, type SlideGraphic } from './slideGraphics
 import { readDrawingAt, readTransition } from './slideTransition';
 import { reviewCards } from './reviewRound';
 import { RevisionRun, type RunSource } from './RevisionRun';
-import { backDepths, backTo, decideBy, detourIn, enterAt, insideOf, resumeInside, startRun, stepRun, type RunStep, type StoryFinished, type StoryRun } from './runningStory';
+import { backDepths, backTo, decideBy, detourIn, enterAt, graphSig, insideOf, positionFits, resumeInside, startRun, stepRun, type RunStep, type StoryFinished, type StoryRun } from './runningStory';
 import { directStartLock, learnerGauge, OPEN_LOCK, storyAround } from './storyLock';
 import { storyWork } from './storyNext';
 import { StoryNextChoices } from './StoryNextChoices';
@@ -246,7 +246,7 @@ export function FlowPlayer(props: FlowPlayerProps) {
   return <LangScope lang={props.content.lang ?? null}><FlowPlayerIn {...props} /></LangScope>;
 }
 
-function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer, presentationAs = 'play', gate = true, backLabel, endToClose = false, lesson, mode }: {
+function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer, presentationAs = 'play', gate = true, backLabel, endToClose = false, lesson, mode, fresh = false }: {
   flow: Flow;
   content: FlowContent;
   learner: Learner | null;
@@ -258,6 +258,8 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
    * hinführen (`link` — ein Baustein auf einer Seite: die Präsentation IST eine Seite).
    */
   presentationAs?: 'play' | 'link';
+  /** 2026-12-10 — „Odkryj jeszcze raz": vom Anfang (`start`), ohne die gemerkte Stelle (die wird beim ersten Schritt überschrieben). */
+  fresh?: boolean;
   /** Ein Schritt, der von aussen geöffnet wird (ein Auslöser im Spiel [J6]). */
   jumpTo?: { readonly step: string; readonly at: number; readonly exit?: string } | null;
   /** Jede Antwort auch nach aussen (eine Sitzung mit Code sammelt sie für den Gastgeber). */
@@ -358,11 +360,13 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     2026-11-03 (G) — wer wiederkommt, steht, wo er war — mit den Kapiteln, die er schon durch hat. 2026-11-04 (Prompt 13):
     und in den Abstechern, die offen waren (`inside` — jede innere Erzählung mit ihren eigenen besuchten Schritten).
   */
-  const openRun = (target: Flow, kept: FlowPosition | undefined, values: Readonly<Record<string, number>>): StoryRun => {
+  const openRun = (target: Flow, given: FlowPosition | undefined, values: Readonly<Record<string, number>>): StoryRun => {
+    /* 2026-12-10 — eine Stelle aus einem anderen Graphen (neu eingespielt): sauber am Anfang (`positionFits`). */
+    const kept = positionFits(target, given) ? given : undefined;
     const r = startRun(target, { values, at: kept?.step ?? null, chapters: chaptersOf(kept?.chapters), visited: kept?.visited ?? [] }, ctx);
     return kept?.inside === undefined || kept.inside.length === 0 ? r : resumeInside(r, kept.inside, flowOf, ctx, posOf);
   };
-  const [run, setRun] = useState<StoryRun>(() => openRun(flow, posOf(flow.id), learner?.progress.values ?? {}));
+  const [run, setRun] = useState<StoryRun>(() => (fresh ? startRun(flow, { values: learner?.progress.values ?? {} }, ctx) : openRun(flow, posOf(flow.id), learner?.progress.values ?? {})));
   const runRef = useRef(run);
   const state = run.state;
   const running = flowOf(state.flow) ?? flow;
@@ -471,7 +475,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     2026-11-04 (Prompt 13) — DER LERNENDE KOMMT NACH (der Spieler war schon da, sein Fortschritt noch nicht): solange hier
     noch nichts getan wurde, dorthin, wo er war — sonst schrieb der Spieler den Anfang über die gemerkte Stelle.
   */
-  const moved = useRef(false);
+  const moved = useRef(fresh);
   const seenLearner = useRef(learner);
   useEffect(() => {
     if (seenLearner.current === learner) return;
@@ -541,10 +545,10 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     const done = state.ended && state.stack.length === 0 && requiredLeft.length === 0;
     keepTimer.current = window.setTimeout(() => {
       /* 2026-11-04 (Prompt 13) — im Abstecher: auch die eigene Erzählung merkt sich, wo sie wartet und worin er steht. */
-      if (inside !== null) void learner.keepPosition({ flow: root.id, step: inside.step, visited: inside.visited, at: Date.now(), inside: inside.inside, ...(root.ref === undefined ? {} : { ref: root.ref }) }).catch(() => undefined);
+      if (inside !== null) void learner.keepPosition({ flow: root.id, step: inside.step, visited: inside.visited, at: Date.now(), inside: inside.inside, sig: graphSig(root), ...(root.ref === undefined ? {} : { ref: root.ref }) }).catch(() => undefined);
       const had = posOf(running.id);
       void learner.keepPosition({
-        flow: running.id, step: state.step ?? '', visited: state.visited, at: Date.now(), ...(running.ref === undefined ? {} : { ref: running.ref }),
+        flow: running.id, step: state.step ?? '', visited: state.visited, at: Date.now(), sig: graphSig(running), ...(running.ref === undefined ? {} : { ref: running.ref }),
         chapters: chaptersKept(state.chapters),
         ...(done || had?.done === true ? { done: true } : {}),
         ...(reachedNow.length > 0 || (had?.goals?.length ?? 0) > 0 ? { goals: mergeGoals(had?.goals, reachedNow) } : {})

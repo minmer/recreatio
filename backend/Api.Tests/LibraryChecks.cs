@@ -33,6 +33,14 @@ internal static class LibraryChecks
         check(Library.ParseIds("kein-guid") is null && Library.ParseIds("") is null && Library.ParseIds(null) is null, "where: only ids, at least one");
         check(Library.ParseIds(string.Join(",", Enumerable.Range(0, 401).Select(_ => Guid.NewGuid()))) is null, "where: at most 400");
 
+        /* 2026-12-10 — eine Welt in Teilen: nur bestimmte Arten (das versiegelte Verzeichnis `worldindex`), viele Kennungen im Körper. */
+        check(Library.ParseKinds("worldindex") is ["worldindex"] && Library.ParseKinds("worldindex, settings,worldindex") is { Count: 2 }, "kinds: lowercase kinds, each once, spaces allowed");
+        check(Library.ParseKinds("") is null && Library.ParseKinds(null) is null && Library.ParseKinds("World") is null && Library.ParseKinds("a b") is null, "kinds: only kinds, at least one");
+        check(Library.ParseKinds(string.Join(",", Enumerable.Range(0, Library.MaxKinds + 1).Select(i => $"k{i:00}"))) is null, "kinds: at most MaxKinds");
+        check(Library.ReadPick(new Library.PickRequest([a, b, a.ToUpperInvariant()])) is { Count: 2 }, "pick: ids, each once (any case)");
+        check(Library.ReadPick(new Library.PickRequest([])) is null && Library.ReadPick(new Library.PickRequest(null)) is null && Library.ReadPick(null) is null && Library.ReadPick(new Library.PickRequest([a, "kein-guid"])) is null, "pick: only ids, at least one");
+        check(Library.ReadPick(new Library.PickRequest(Enumerable.Range(0, Library.MaxPick + 1).Select(_ => Guid.NewGuid().ToString()).ToList())) is null && Library.ReadPick(new Library.PickRequest(Enumerable.Range(0, Library.MaxPick).Select(_ => Guid.NewGuid().ToString()).ToList())) is { Count: Library.MaxPick }, "pick: at most MaxPick");
+
         /* 2026-11-03 — viele in einem Zug (ein Import): alle oder keiner. Was hereinkommt … */
         var sealedOk = Kernel.Base64Url.Encode(new byte[64]);
         Library.SaveManyEntry Row(string id, int version = 0, string kind = "entity", string? seal = null, int epoch = 1) => new(id, kind, epoch, seal ?? sealedOk, version);

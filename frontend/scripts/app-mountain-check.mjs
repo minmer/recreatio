@@ -388,5 +388,26 @@ check('… a base marks its stories with forks', FF.flowRefsOf({ docs: () => [{ 
   check('a fork whose branch only has an explore: no "no check" warning for it', [MT.forkChoices(two).size, texts(two, { T: two })], [1, []]);
 }
 
+/* -- 2026-12-10 (Pismo Święte, @ap/f/t-ap-obrazy) — eine gemerkte Stelle aus einem Graphen, den der Eigentümer danach geändert hat -- */
+{
+  const oldFlow = flowOf('AP', { name: 'Apokalipsa', graph: {
+    nodes: [node('s1', 'show', { of: 'F1' }), node('s2', 'show', { of: 'F2' }), node('q', 'question', { of: 'Q1' }), node('z', 'end')],
+    edges: [edge('s1', 'next', 's2'), edge('s2', 'next', 'q'), ...asked('q', 'z')] } });
+  /* Neu eingespielt: ein neuer Anfang (eine Wahl mit "hold" und drei Möglichkeiten), s1 bleibt, s2 fällt weg. */
+  const newFlow = flowOf('AP', { name: 'Apokalipsa', graph: {
+    nodes: [node('droga', 'choice', { hold: true, options: [{ label: 'A' }, { label: 'B' }, { label: 'C' }] }), node('s1', 'show', { of: 'F1' }), node('n1', 'show', { of: 'N1' }), node('q', 'question', { of: 'Q1' }), node('z', 'end')],
+    edges: [edge('droga', 'o0', 's1'), edge('droga', 'o1', 'n1'), edge('droga', 'o2', 'q'), edge('s1', 'next', 'q'), edge('n1', 'next', 'q'), ...asked('q', 'z')] } });
+  const kept = { flow: 'AP', step: 's1', visited: ['s1', 's2', 'q', 'z'], at: 1 };
+  check('graph changed: the fingerprint differs, the same graph keeps it', [RS.graphSig(oldFlow) === RS.graphSig(newFlow), RS.graphSig(oldFlow) === RS.graphSig(flowOf('AP', { name: 'x', graph: oldFlow.graph }))], [false, true]);
+  check('a position with the old fingerprint does not fit the new graph; with the new one it does', [RS.positionFits(newFlow, { ...kept, sig: RS.graphSig(oldFlow) }), RS.positionFits(newFlow, { ...kept, visited: ['droga', 's1'], sig: RS.graphSig(newFlow) })], [false, true]);
+  check('… an older position without fingerprint: does not fit (a step it visited is gone; the new start was never visited)', [RS.positionFits(newFlow, kept), RS.positionFits(newFlow, { ...kept, visited: ['s1'] })], [false, false]);
+  check('… an older position on the unchanged graph still fits', RS.positionFits(oldFlow, { flow: 'AP', step: 's2', visited: ['s1', 's2'], at: 1 }), true);
+  check('… a visited choice whose chosen option still leads to a visited step: fits', RS.positionFits(newFlow, { flow: 'AP', step: 'q', visited: ['droga', 'q'], at: 1 }), true);
+  check('… nor a step that is no longer reachable from the start', RS.positionFits(flowOf('AP', { name: 'x', graph: { nodes: [...newFlow.graph.nodes, node('lost', 'show', { of: 'F9' })], edges: newFlow.graph.edges } }), { flow: 'AP', step: 'lost', visited: ['droga', 'lost'], at: 1 }), false);
+  /* Was der Spieler daraus macht (FlowPlayer.openRun): passt sie nicht, ein sauberer Lauf am Anfang — die Wahl erscheint, nichts gilt als besucht. */
+  const run = RS.startRun(newFlow, RS.positionFits(newFlow, kept) ? { at: kept.step, visited: kept.visited } : {}, playCtx());
+  check('… so the run starts clean at the new start choice, nothing visited from the old graph', [run.state.step, run.state.visited, run.state.ended], ['droga', ['droga'], false]);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

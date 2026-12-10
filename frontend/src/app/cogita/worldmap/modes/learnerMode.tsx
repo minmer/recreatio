@@ -55,7 +55,7 @@ export function learnerButtons(c: {
   readonly levels: ReadonlyMap<string, LevelProgress>;
   readonly pathsAt: (key: string) => readonly QPath[];
   readonly leadPath: (id: string) => void;
-  readonly travel: (section: string) => void;
+  readonly travel: (section: string, again?: boolean) => void;
   readonly peekRoad: (road: readonly string[] | null) => void;
   readonly toggleMore: () => void;
   readonly conquerFully: (id: string) => void;
@@ -91,7 +91,7 @@ export function learnerButtons(c: {
     const sec = lines.sections.get(id), st = bs.sections.get(id);
     if (sec === undefined || st === undefined) return [moreButton(id)];
     const out: TowerButton[] = [];
-    if (st.ticket.met && st.open) out.push({ key: 'go', label: st.travelled ? t('cogitaWorld.panel.travelAgain') : t('cogitaWorld.panel.travel'), line: st.travelled, onClick: () => c.travel(id), data: { 'world-travel': id } });
+    if (st.ticket.met && st.open) out.push({ key: 'go', label: st.travelled ? t('cogitaWorld.panel.travelAgain') : t('cogitaWorld.panel.travel'), line: st.travelled, onClick: () => c.travel(id, st.travelled), data: { 'world-travel': id } });
     else {
       if (bs.places.get(sec.to)?.conquered !== true) out.push({ key: 'lead', label: t('cogitaWorld.panel.leadMe'), onClick: () => act.lead(sec.to, id), data: { 'world-lead': sec.to } });
       /* 2026-12-03 — den Pfad gleich gehen, ohne die Wiederholung seiner Fahrkarte. */

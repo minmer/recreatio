@@ -465,6 +465,11 @@ const removalIds = (plan) => (plan.removals ?? []).map((r) => r.id).sort();
   check('whole world: the doc kinds it deletes are the course\'s (no settings, no feedback, no kinds)', ['settings', 'feedback', 'kind', 'worldmap'].some((k) => A.WHOLE_WORLD_DOCS.includes(k)), false);
   const { s, d } = decideAll(lib, doc);
   check('whole world: removals start ticked and nothing blocks', [A.defaultDecisions(s.changes()).accepted.has(`x:${e3}`), d.blocked], [true, []]);
+  /* 2026-12-10 — eine Uwaga zu einem Eintrag, den "wholeWorld" löscht, im selben Dokument erledigt: die Vorschau blockiert nicht (wie check_import). */
+  const fbOnGone = await lib.saveDoc('feedback', { target: { kind: 'question', entity: e3, label: 'Etap 3' }, category: 'wrong', text: 'Źle.', at: '2026-12-09T10:00:00Z', state: 'open' });
+  const withDone = decideAll(lib, courseDoc({ wholeWorld: true, kinds: [TEMAT], entities: STAGES.slice(0, 2), views: [VIEW], feedback: [{ id: fbOnGone.id, state: 'done', note: 'Usunięte.' }] }));
+  check('whole world + feedback "done" on a removed entry: nothing blocks, the note is planned', [withDone.d.blocked, withDone.d.plan.docs.filter((x) => x.kind === 'feedback').map((x) => x.data.state)], [[], ['done']]);
+  await lib.removeDoc?.(fbOnGone.id);
   const saves = countSaves(lib);
   await A.applyImport(lib, d.plan, () => undefined);
   check('whole world: one save; only the file\'s entries remain, with their ids', [saves(), lib.ofKind(temat(lib).id).map((e) => e.id).sort()], [1, [e1, e2].sort()]);

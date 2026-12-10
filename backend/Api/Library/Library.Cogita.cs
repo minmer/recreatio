@@ -51,6 +51,7 @@ public static partial class Library
         /* Ein Platz liest die Bibliothek eines Bereichs, den seine Rollen lesen. */
         app.MapGet("/seat/{token}/library/{id:guid}", SeatLibraryRowAsync);
         app.MapGet("/seat/{token}/library/{id:guid}/entries", SeatEntriesAsync);
+        app.MapPost("/seat/{token}/library/{id:guid}/entries/pick", SeatPickAsync);
         app.MapGet("/seat/{token}/library/{id:guid}/file/{fileId:guid}", SeatFileAsync);
     }
 
@@ -146,14 +147,26 @@ public static partial class Library
     }
 
     /// <summary>Der Abgleich für einen Platz — dieselbe Antwort wie für ein Konto (<see cref="EntriesAsync"/>).</summary>
-    private static async Task SeatEntriesAsync(HttpContext ctx, Db db, string token, Guid id, string? since, string? light, string? ids)
+    private static async Task SeatEntriesAsync(HttpContext ctx, Db db, string token, Guid id, string? since, string? light, string? ids, string? kinds)
     {
         var only = ids is null ? null : ParseIds(ids);
         if (ids is not null && (only is null || only.Count > MaxHeavyBatch)) { await Fail(ctx, StatusCodes.Status400BadRequest, $"Podaj od 1 do {MaxHeavyBatch} identyfikatorów."); return; }
+        var ofKinds = kinds is null ? null : ParseKinds(kinds);
+        if (kinds is not null && ofKinds is null) { await Fail(ctx, StatusCodes.Status400BadRequest, $"Podaj od 1 do {MaxKinds} rodzajów."); return; }
         if (!SinceOf(since, out var from)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny stan."); return; }
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (await SeatLibraryAsync(ctx, connection, token, id) is null) return;
-        await WriteEntriesAsync(ctx, connection, id, from, light == "1", only);
+        await WriteEntriesAsync(ctx, connection, id, from, light == "1", only, ofKinds);
+    }
+
+    /// <summary>2026-12-10 — viele Einträge ganz für einen Platz (<see cref="PickAsync"/>): eine Welt in Teilen.</summary>
+    private static async Task SeatPickAsync(HttpContext ctx, Db db, string token, Guid id, PickRequest body)
+    {
+        var only = ReadPick(body);
+        if (only is null) { await Fail(ctx, StatusCodes.Status400BadRequest, $"Podaj od 1 do {MaxPick} identyfikatorów."); return; }
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        if (await SeatLibraryAsync(ctx, connection, token, id) is null) return;
+        await WriteEntriesAsync(ctx, connection, id, null, false, only);
     }
 
     /* -- Fassungen ---------------------------------------------------------------------------- */

@@ -23,7 +23,8 @@ import './worldmap.css';
 /** Was die Felder tun lassen (die Landschaft führt es aus). */
 export interface PanelActions {
   /** Die Erzählung am Anfang dieses Abschnitts öffnen (die Karte hat seine Fahrkarte geprüft). */
-  travel(section: string): void;
+  /** 2026-12-10 — `again`: „Odkryj jeszcze raz" — die Erzählung vom Anfang, ohne die gemerkte Stelle. */
+  travel(section: string, again?: boolean): void;
   learn(cards: readonly string[], title: string): void;
   /** Nur Karten, die wiederholt werden dürfen (`reviewable`). */
   review(cards: readonly string[], title: string): void;
@@ -238,7 +239,7 @@ export function SectionPanel({ id, ctx, onClose }: { id: string; ctx: PanelCtx; 
       {ctx.canLearn && (
         <div className="wk-actions">
           {st.ticket.met && st.open
-            ? <button type="button" className={st.travelled ? 'wk-btn wk-btn-line' : 'wk-btn'} onClick={() => act.travel(id)} data-world-travel={id}>{st.travelled ? t('cogitaWorld.panel.travelAgain') : t('cogitaWorld.panel.travel')}</button>
+            ? <button type="button" className={st.travelled ? 'wk-btn wk-btn-line' : 'wk-btn'} onClick={() => act.travel(id, st.travelled)} data-world-travel={id}>{st.travelled ? t('cogitaWorld.panel.travelAgain') : t('cogitaWorld.panel.travel')}</button>
             : (
               <>
                 {state.places.get(s.to)?.conquered !== true && <button type="button" className="wk-btn" onClick={() => act.lead(s.to, id)} data-world-lead={s.to}>{t('cogitaWorld.panel.leadMe')}</button>}

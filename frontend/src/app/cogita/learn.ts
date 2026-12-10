@@ -120,6 +120,8 @@ export interface FlowPosition {
    * ihrer Kennung. Wie Schritt und Besuchtes: die jüngere Stelle gilt (fehlt es dort, ist kein Abstecher mehr offen).
    */
   readonly inside?: readonly { readonly flow: string; readonly step: string }[];
+  /** 2026-12-10 — der Fingerabdruck des Graphen, zu dem die Stelle gehört (`graphSig`); passt er nicht mehr, beginnt der Lauf am Anfang. */
+  readonly sig?: string;
 }
 
 /** Die Stelle eines Ablaufs: unter seiner Kennung — sonst unter seinem bleibenden Namen (ein neu eingespielter Ablauf). */
