@@ -275,6 +275,7 @@
   },
   "store": {
     "readOnly": "This library can only be read here.",
+    "partial": "Only some parts of this world are loaded. Editing, importing and deleting need the whole world — load it first (“Load the whole world”).",
     "noKey": "You do not have this area's key — nothing can be saved here.",
     "otherLibraryChange": "This entry belongs to another library — change it there.",
     "tooMany": "Nothing saved: {n} items are too many for one save (at most {max}) — split the file into smaller parts.",

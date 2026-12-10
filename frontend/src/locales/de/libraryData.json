@@ -275,6 +275,7 @@
   },
   "store": {
     "readOnly": "Diese Bibliothek kann hier nur gelesen werden.",
+    "partial": "Von dieser Welt sind nur einige Teile geladen. Ändern, Importieren und Löschen brauchen die ganze Welt — lade sie zuerst („Ganze Welt laden“).",
     "noKey": "Du hast den Schlüssel dieses Bereichs nicht — hier lässt sich nichts speichern.",
     "otherLibraryChange": "Dieser Eintrag gehört zu einer anderen Bibliothek — ändere ihn dort.",
     "tooMany": "Nichts gespeichert: {n} Elemente sind zu viele für ein Speichern (höchstens {max}) — teile die Datei in kleinere Teile.",

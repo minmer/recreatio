@@ -560,7 +560,8 @@ function ClassLearnBody({ where, title: known, who, asSeat, onAsMe }: { where: W
   const t = useT();
   const seat = useSeatHereNow(asSeat, where.areaId);
   const title = known ?? seat?.klass ?? t('cogitaClass.page.aClass');
-  const { lib } = usePageBase(where.libraryId);
+  /* 2026-12-10 — ein Schüler lädt nur, was die Klasse hat (ihre Teilwelt und, grau, was sie voraussetzt — `worldScope.ts`). */
+  const { lib } = usePageBase(where.libraryId, where.areaId);
   /* 2026-11-24 — die Teilwelt der Klasse (`subWorld.ts`), sonst die Weltkarte der Baza. */
   const view = useMemo(() => (lib == null ? null : classViewOf(lib, where.areaId)), [lib, lib?.revision, where.areaId]); // eslint-disable-line react-hooks/exhaustive-deps
   const aim = classAim(where.areaId, where.libraryId);

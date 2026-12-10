@@ -22,6 +22,7 @@ import { runPython } from './python';
 import { loadSources, useSources, type OpenSource } from './sources';
 import { labelOf, type Entity } from './schema';
 import { CogitaLibrary } from './store';
+import { classPlan, followClass } from './worldScope';
 import { DOC_KINDS, type DocKind } from './kinds';
 import type { CogitaCtx } from './ui';
 
@@ -39,9 +40,10 @@ const openForPage: OpenSource = (ref) => pageLibrary(ref.id);
  * Eine Baza wiedzy so öffnen, wie dieser Leser sie lesen darf — `null`: gar
  * nicht. Mit `withSources` auch ihre Quellen (einmal, ohne Mitzeichnen).
  */
-export async function openPageBase(libraryId: string, withSources = true): Promise<CogitaLibrary | null> {
+export async function openPageBase(libraryId: string, withSources = true, classArea?: string): Promise<CogitaLibrary | null> {
   if (libraryId === '') return null;
-  const store = await pageLibrary(libraryId).catch(() => null);
+  /* 2026-12-10 — für eine Klasse mit Teilwelt nur, was sie hat (und was sie voraussetzt), wenn die Welt ein Verzeichnis hat (`worldScope.ts`). */
+  const store = await pageLibrary(libraryId, classArea === undefined ? undefined : classPlan(classArea)).catch(() => null);
   if (store === null) return null;
   const lib = new CogitaLibrary(store, false);
   lib.python = runPython;
@@ -52,7 +54,7 @@ export async function openPageBase(libraryId: string, withSources = true): Promi
   return lib;
 }
 
-export function usePageBase(libraryId: string): PageBase {
+export function usePageBase(libraryId: string, classArea?: string): PageBase {
   const [lib, setLib] = useState<CogitaLibrary | null | undefined>(undefined);
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -60,14 +62,18 @@ export function usePageBase(libraryId: string): PageBase {
     let alive = true;
     let off = () => undefined as void;
     setLib(undefined);
-    void openPageBase(libraryId, false).then((made) => {
+    void openPageBase(libraryId, false, classArea).then((made) => {
       if (!alive) return;
       if (made === null) { setLib(null); return; }
-      off = made.store.subscribe(() => setTick((n) => n + 1));
+      off = made.store.subscribe(() => {
+        setTick((n) => n + 1);
+        /* Die Lehrerin hat die Teilwelt geändert (ein neuer Widok kam mit dem Abgleich): die neue Wahl laden. */
+        if (classArea !== undefined && made.store.loaded && followClass(made.store, classArea)) void made.store.sync().catch(() => undefined);
+      });
       setLib(made);
     }, () => { if (alive) setLib(null); });
     return () => { alive = false; off(); };
-  }, [libraryId]);
+  }, [libraryId, classArea]);
 
   const sources = useSources(lib ?? null, openForPage);
   const keyOf = useMemo(() => (epoch: number) => (lib == null ? Promise.resolve(undefined) : pageKey(lib.areaId, epoch)), [lib]);

@@ -633,6 +633,8 @@ export class LibraryStore implements Lookup {
   get partial(): boolean { return this.scope !== null; }
   /** Was der Teil über sich sagt (Cogita: die Wahl, die Türme ausserhalb) — `null`: alles geladen. */
   get scopeInfo(): unknown { return this.scope?.info ?? null; }
+  /** Welche Wahl (`StoreScope.key`) — `null`: alles. */
+  get scopeKey(): string | null { return this.scope?.key ?? null; }
 
   private inScope(entryId: string): boolean {
     const s = this.scope;

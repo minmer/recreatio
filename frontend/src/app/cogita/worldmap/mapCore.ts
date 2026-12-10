@@ -47,9 +47,12 @@ export function useFullWorld(lib: CogitaLibrary, view: ViewDoc, cards: readonly 
  * Türme ausserhalb fehlen im Modell, darum führt kein Weg, Ziel, keine Wiederholung und keine Zahl hinaus (`classes/subWorld.ts`).
  * `only` = null: die ganze Welt.
  */
-export function useShownWorld(full: { readonly input: WorldInput; readonly world: World }, only: LandscapeOnly | null, mode: PlayMode = 'self'): { readonly input: WorldInput; readonly world: World; readonly lines: Lines } {
+export function useShownWorld(full: { readonly input: WorldInput; readonly world: World }, only: LandscapeOnly | null, mode: PlayMode = 'self', inside: ReadonlySet<string> | null = null): { readonly input: WorldInput; readonly world: World; readonly lines: Lines } {
   const onlyKey = JSON.stringify(only);
-  const input = useMemo(() => classWorldInput(full.input, full.world, worldTags(full.world), only) ?? full.input, [full.input, full.world, onlyKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const input = useMemo(() => {
+    const shown = classWorldInput(full.input, full.world, worldTags(full.world), only) ?? full.input;
+    return inside === null ? shown : loadedWorldInput(shown, shown === full.input ? full.world : readWorld(shown), inside);
+  }, [full.input, full.world, onlyKey, inside]); // eslint-disable-line react-hooks/exhaustive-deps
   const world = useMemo(() => (input === full.input ? full.world : readWorld(input)), [full.input, full.world, input]);
   /*
     2026-11-26 — DIE TÜRME SIND GEMEINSAM, DIE PFADE NICHT: dieselbe Welt (dieselben Türme an denselben Orten) — aber die Linien nur
@@ -57,6 +60,17 @@ export function useShownWorld(full: { readonly input: WorldInput; readonly world
   */
   const lines = useMemo(() => linesOf(world, input.flows.filter((f) => flowFitsMode(f, mode)), { mode }), [world, input, mode]);
   return { input, world, lines };
+}
+
+/**
+ * 2026-12-10 — EINE WELT IN TEILEN (`worldScope.ts`): nur die Türme der geladenen Teile stehen im Modell (`inside`, klein geschrieben);
+ * die geladenen Türme anderer Teile, die sie voraussetzen, fallen wie bei einer Teilwelt heraus — Abschnitte zu ihnen enden davor
+ * (`classWorldInput`), kein Weg, Ziel und keine Zahl führt hinaus. Gezeichnet werden sie grau daneben (`wmParts.ts`).
+ */
+export function loadedWorldInput(input: WorldInput, world: World, inside: ReadonlySet<string>): WorldInput {
+  const places = [...world.places.keys()].filter((id) => inside.has(id.toLowerCase()));
+  if (places.length === world.places.size) return input;
+  return classWorldInput(input, world, worldTags(world), { tags: [], places, withBase: false, hidePlaces: [...world.places.keys()].filter((id) => !inside.has(id.toLowerCase())) }) ?? input;
 }
 
 interface MapLook {

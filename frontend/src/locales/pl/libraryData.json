@@ -283,6 +283,7 @@
   },
   "store": {
     "readOnly": "Tę bibliotekę można tu tylko czytać.",
+    "partial": "Z tego świata wczytano tylko niektóre części. Zmiany, import i usuwanie wymagają całego świata — najpierw go wczytaj („Wczytaj cały świat”).",
     "noKey": "Nie masz klucza tego obszaru — nie da się tu zapisać.",
     "otherLibraryChange": "Ten wpis należy do innej biblioteki — zmień go tam.",
     "tooMany": "Nic nie zapisano: {n} elementów to za dużo na jeden zapis (najwyżej {max}) — podziel plik na mniejsze części.",

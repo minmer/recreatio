@@ -71,6 +71,9 @@ import { keepSlice, keptSlice, SLICE_FROM, validSlice, worldTags } from './wmTag
 import { reachableTags, startTag, tagCount } from '../tags';
 import { TagSlicePicker } from './WorldTags';
 import { MapMenu } from './MapMenu';
+import { useLoadedParts } from './useLoadedParts';
+import { askParts, scopeOf } from '../worldScope';
+import { partName } from '../WorldParts';
 import { useClassSelect } from './ClassSelect';
 import { MapStartsFull, useFullScreen, useFullWorld, useMapLook, useShownWorld } from './mapCore';
 import { composeModes } from './mapMode';
@@ -179,7 +182,9 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const { live: liveNow } = useFollowLive();
   const leadingNow = hosting && leadMe !== null && !following && liveNow !== null && !liveNow.displaced && liveNow.libraryId.toLowerCase() === lib.libraryId.toLowerCase();
   const pathMode: PlayMode = following || leadingNow || (canTeach && teachChoice === 'lead') ? 'lesson' : 'self';
-  const { input, world, lines } = useShownWorld(fullModel, onlyNow, pathMode);
+  /* 2026-12-10 — eine Welt in Teilen (`worldScope.ts`): nur die Türme der geladenen Teile im Modell; die vorausgesetzten anderer Teile grau daneben. */
+  const partScope = scopeOf(lib);
+  const { input, world, lines } = useShownWorld(fullModel, onlyNow, pathMode, partScope?.inside ?? null);
   const flowById = useMemo(() => new Map(input.flows.map((f) => [f.id, f] as const)), [input]);
   /* 2026-12-02 — Zawody aus dem Menü: Einstellungen, dann Türme auf DIESER Karte wählen (nicht im Verzeichnis, nicht gefolgt). */
   const contest = useContestPick({ lib, me: me ?? ownMe ?? null, world, cards, viewKey, enabled: hosting && onPick === null && !following && !asSeat, t, onMade: (id) => { window.location.hash = href('zawody', id); } });
@@ -383,6 +388,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     return out;
   }, [sliceTag, tagNet, navPlan, world]);
   const scene = useMemo(() => (geometry === null ? null : sceneOf(world, lines, state, geometry, { placeColour, lineColour: colours, fallback: oklch(0.5, 0.05, 250), only: slice })), [world, lines, state, geometry, placeColour, colours, slice]);
+  const parts = useLoadedParts(lib, partScope, scene, t);
+  const [ghostNote, setGhostNote] = useState<{ readonly label: string; readonly part: string } | null>(null);
   /* Je Tag: erobert / alle Türme unter ihm. */
   const tagCounts = useMemo(() => new Map(tagNet.order.map((id) => [id, tagCount(tagNet, id, (x) => state.places.get(x)?.conquered === true)] as const)), [tagNet, state]);
   const countOfTag = (id: string) => tagCounts.get(id) ?? { done: 0, total: 0 };
@@ -1250,6 +1257,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
             modes={modes.map((m) => ({ key: m, label: `${m === 'all' ? T.modeAll : m === 'known' ? T.modeKnown : m === 'discover' ? T.modeDiscover : m === 'due' ? T.modeDue : SC.gaps}${m === 'gaps' && gapsNow.gaps.size > 0 ? ` (${gapsNow.gaps.size})` : ''}` }))}
             onCheck={learner !== null ? checkAll : null} checkLabel={SC.check} onFull={mm.suppress.full ? null : enterFull} full={full} onExit={exitFull}
             classes={mm.menu.classes} live={mm.menu.live} contest={mm.menu.contest}
+            parts={me !== null && parts.canPick ? { now: parts.label, onPick: () => askParts(lib.libraryId) } : null}
             topic={tagNet.tags.size === 0 ? null : {
               now: sliceTag === null ? null : tagNet.tags.get(sliceTag)?.label ?? sliceTag,
               /* 2026-11-22 (C2), seit 2026-11-26 im Menü — der Tag-Filter des Lernenden: nur der Ausschnitt wird gebaut und gezeichnet. */
@@ -1293,7 +1301,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
               onHover={(id, at) => setHover(mm.suppress.hover || id === null || at === null ? null : { id, x: at.x, y: at.y })}
               onHoverLane={(id, at) => setHoverLane((was) => (mm.suppress.hover || id === null || at === null ? (was === null ? was : null) : { id, x: at.x, y: at.y }))}
               onPick={mm.pick.place} onPickLane={mm.pick.section} onPickHome={() => mm.pick.home(HOME)} onPickJunction={mm.pick.junction} onLead={mm.pick.lead} onPlain={mm.pick.plain}
-              full={full !== null} squeeze={hasSide} under={mm.draw.under ?? null} towerActions={mm.draw.towerActions ?? null} startAction={mm.draw.startAction ?? null} />}
+              full={full !== null} squeeze={hasSide} under={mm.draw.under ?? null} towerActions={mm.draw.towerActions ?? null} startAction={mm.draw.startAction ?? null}
+              ghosts={parts.ghosts} outlines={parts.outlines} onPickGhost={(id) => { const g = parts.ghosts.find((x) => x.id === id); if (g !== undefined) setGhostNote({ label: g.label, part: g.part }); }} />}
           {scene !== null && full === null && (
             <div className="cg-wm-fullbtns" role="group" aria-label={t('cogitaWorld.map.fullOn')}>
               <button type="button" className="cg-wm-fullbtn" onClick={() => enterFull('screen')} title={t('cogitaWorld.map.fullSays')} data-world-full="screen">⛶ <span>{t('cogitaWorld.map.fullOn')}</span></button>
@@ -1372,6 +1381,13 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       {sideShown && (
         <div className="cg-wm-side" data-world-side="">
           {note !== null && <p className="wk-note" role="status" data-world-note="">{note}</p>}
+          {ghostNote !== null && (
+            <p className="wk-note" role="status" data-world-ghost-note={ghostNote.part}>
+              {t('cogitaParts.map.outside', { name: ghostNote.label, part: partName(ghostNote.part, t) })}
+              {me !== null && partScope?.via === 'parts' && <button type="button" className="wk-link-btn" onClick={() => askParts(lib.libraryId)} data-world-ghost-load="">{t('cogitaParts.map.load')}</button>}
+              <button type="button" className="cg-ls-qclose" aria-label={t('common.close')} onClick={() => setGhostNote(null)}>×</button>
+            </p>
+          )}
           {chosen?.kind === 'place' && (
             <PlacePanel id={chosen.id} ctx={panel} levels={levels} onClose={() => setChosen(null)} onSettings={() => setMine((v) => !v)}
               settings={mine ? <OwnWorldSettings lib={lib} learner={learner} onPillarLive={setPillarLive} /> : null}

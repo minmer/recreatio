@@ -1,0 +1,35 @@
+{
+  "noPart": "Bez części",
+  "checking": "Sprawdzanie części tego świata…",
+  "pick": {
+    "title": "Które części tego świata wczytać?",
+    "lede": "Ten świat jest duży ({towers} wież w {parts} częściach). Wczytaj tylko części, z którymi pracujesz — otworzy się dużo szybciej. Wieże innych części, których wymagają twoje, stoją szare poza nimi.",
+    "list": "Części świata",
+    "towers": { "one": "{count} wieża", "few": "{count} wieże", "many": "{count} wież", "other": "{count} wieży" },
+    "needs": "Wymaga wież z: {list}",
+    "needsOne": { "one": "{part} ({count} wieża)", "few": "{part} ({count} wieże)", "many": "{part} ({count} wież)", "other": "{part} ({count} wieży)" },
+    "none": "Wybierz co najmniej jedną część — albo wczytaj cały świat.",
+    "load": { "one": "Wczyta {count} z {total} wpisów.", "few": "Wczyta {count} z {total} wpisów.", "many": "Wczyta {count} z {total} wpisów.", "other": "Wczyta {count} z {total} wpisów." },
+    "loadChosen": "Wczytaj wybrane części",
+    "all": "Wczytaj cały świat",
+    "remembered": "To urządzenie zapamięta twój wybór dla tego świata. Zmienisz go w menu mapy."
+  },
+  "banner": {
+    "parts": { "one": "Wczytano: {list} ({count} wieża).", "few": "Wczytano: {list} ({count} wieże).", "many": "Wczytano: {list} ({count} wież).", "other": "Wczytano: {list} ({count} wieży)." },
+    "class": { "one": "Wczytano to, nad czym pracuje twoja klasa ({count} wieża).", "few": "Wczytano to, nad czym pracuje twoja klasa ({count} wieże).", "many": "Wczytano to, nad czym pracuje twoja klasa ({count} wież).", "other": "Wczytano to, nad czym pracuje twoja klasa ({count} wieży)." },
+    "readOnly": "Zmiany, import i usuwanie wymagają całego świata.",
+    "choose": "Wybierz części",
+    "whole": "Wczytaj cały świat"
+  },
+  "map": {
+    "outside": "{name} leży w części „{part}”, która nie jest wczytana — stoi tu, bo wymagają jej wczytane wieże.",
+    "load": "Wczytaj części…",
+    "classOutline": "Twoja klasa",
+    "allLoaded": "Cały świat"
+  },
+  "menu": {
+    "title": "Części świata",
+    "now": "Wczytano: {list}",
+    "choose": "Wybierz części…"
+  }
+}

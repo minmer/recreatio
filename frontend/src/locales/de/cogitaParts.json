@@ -1,0 +1,35 @@
+{
+  "noPart": "Ohne Teil",
+  "checking": "Die Teile dieser Welt werden angesehen…",
+  "pick": {
+    "title": "Welche Teile dieser Welt sollen geladen werden?",
+    "lede": "Diese Welt ist groß ({towers} Türme in {parts} Teilen). Lade nur die Teile, mit denen du arbeitest — dann öffnet sie sich viel schneller. Türme anderer Teile, die deine Teile voraussetzen, stehen grau außerhalb.",
+    "list": "Teile der Welt",
+    "towers": { "one": "{count} Turm", "other": "{count} Türme" },
+    "needs": "Setzt Türme voraus aus: {list}",
+    "needsOne": { "one": "{part} ({count} Turm)", "other": "{part} ({count} Türme)" },
+    "none": "Wähle mindestens einen Teil — oder lade die ganze Welt.",
+    "load": { "one": "Lädt {count} von {total} Einträgen.", "other": "Lädt {count} von {total} Einträgen." },
+    "loadChosen": "Gewählte Teile laden",
+    "all": "Ganze Welt laden",
+    "remembered": "Dieses Gerät merkt sich deine Wahl für diese Welt. Ändern kannst du sie im Menü der Karte."
+  },
+  "banner": {
+    "parts": { "one": "Geladen: {list} ({count} Turm).", "other": "Geladen: {list} ({count} Türme)." },
+    "class": { "one": "Geladen: womit deine Klasse arbeitet ({count} Turm).", "other": "Geladen: womit deine Klasse arbeitet ({count} Türme)." },
+    "readOnly": "Ändern, Importieren und Löschen brauchen die ganze Welt.",
+    "choose": "Teile wählen",
+    "whole": "Ganze Welt laden"
+  },
+  "map": {
+    "outside": "{name} liegt im Teil „{part}“, der nicht geladen ist — er steht hier, weil geladene Türme ihn voraussetzen.",
+    "load": "Teile laden…",
+    "classOutline": "Deine Klasse",
+    "allLoaded": "Die ganze Welt"
+  },
+  "menu": {
+    "title": "Teile der Welt",
+    "now": "Geladen: {list}",
+    "choose": "Teile wählen…"
+  }
+}

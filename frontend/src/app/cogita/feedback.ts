@@ -139,7 +139,9 @@ export const FEEDBACK_FORMAT = 'recreatio.cogita.feedback';
 const FEEDBACK_HOW_TO_RESOLVE =
   'Improve the knowledge base according to the open feedback. Targets use the lasting names (@…) of the course JSON. ' +
   'In the course file you return ("format": "recreatio.cogita.course"), add "feedback": [{"id": "<feedback id>", "state": "done", "note": "what was changed"}] ' +
-  'for every feedback you resolved; the owner confirms it with the import.';
+  'for every feedback you resolved, or "state": "remove" to delete feedback that is no longer relevant (answered, obsolete, about something you removed). ' +
+  'Every feedback you acted on must be marked or deleted: the import preview warns about open feedback on entries the file changes or deletes but does not name. ' +
+  'The owner confirms it with the import.';
 
 /**
  * 2026-12-03 (Eigentümer: „Kommentare einer privaten Welt exportieren") — DIE RÜCKMELDUNGEN ALS DATEI, für eine Baza ohne

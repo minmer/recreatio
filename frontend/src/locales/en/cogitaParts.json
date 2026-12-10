@@ -1,0 +1,35 @@
+{
+  "noPart": "Without a part",
+  "checking": "Looking at the parts of this world…",
+  "pick": {
+    "title": "Which parts of this world should be loaded?",
+    "lede": "This world is large ({towers} towers in {parts} parts). Load only the parts you work with — it opens much faster. Towers of other parts that your parts require are shown in grey outside them.",
+    "list": "Parts of the world",
+    "towers": { "one": "{count} tower", "other": "{count} towers" },
+    "needs": "Requires towers from: {list}",
+    "needsOne": { "one": "{part} ({count} tower)", "other": "{part} ({count} towers)" },
+    "none": "Choose at least one part — or load the whole world.",
+    "load": { "one": "Loads {count} of {total} entries.", "other": "Loads {count} of {total} entries." },
+    "loadChosen": "Load the chosen parts",
+    "all": "Load the whole world",
+    "remembered": "This device remembers your choice for this world. You can change it in the map menu."
+  },
+  "banner": {
+    "parts": { "one": "Loaded: {list} ({count} tower).", "other": "Loaded: {list} ({count} towers)." },
+    "class": { "one": "Loaded: what your class works with ({count} tower).", "other": "Loaded: what your class works with ({count} towers)." },
+    "readOnly": "Editing, importing and deleting need the whole world.",
+    "choose": "Choose parts",
+    "whole": "Load the whole world"
+  },
+  "map": {
+    "outside": "{name} is in the part “{part}”, which is not loaded — it is shown because loaded towers require it.",
+    "load": "Load parts…",
+    "classOutline": "Your class",
+    "allLoaded": "The whole world"
+  },
+  "menu": {
+    "title": "Parts of the world",
+    "now": "Loaded: {list}",
+    "choose": "Choose parts…"
+  }
+}

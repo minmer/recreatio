@@ -63,22 +63,35 @@ const opened = new Map<string, Promise<LibraryStore | null>>();
 const ready = new Map<string, LibraryStore>();
 const pagePeers = (): LibraryStore[] => [...ready.values()];
 
+/**
+ * 2026-12-10 — EIN PLAN VOR DEM ERSTEN ABGLEICH (eine Welt in Teilen, `cogita/worldScope.ts` `classPlan`): er darf den Speicher auf einen
+ * Teil beschränken. Ein Speicher mit Plan ist ein eigener (neben dem ganzen derselben Bibliothek); der öffentliche Weg lädt beim
+ * ersten Mal ohnehin alles — dort gilt kein Plan.
+ */
+export interface PagePlan {
+  readonly key: string;
+  readonly apply: (store: LibraryStore) => Promise<void>;
+}
+
 /** Eine Bibliothek für die Seite öffnen — `null`: dieser Browser darf sie nicht lesen. */
-export function pageLibrary(libraryId: string): Promise<LibraryStore | null> {
-  let found = opened.get(libraryId);
+export function pageLibrary(libraryId: string, plan?: PagePlan): Promise<LibraryStore | null> {
+  const key = plan === undefined ? libraryId : `${libraryId}|${plan.key}`;
+  let found = opened.get(key);
   if (found === undefined) {
-    found = openOne(libraryId).catch(() => null);
-    opened.set(libraryId, found);
+    found = openOne(libraryId, plan).catch(() => null);
+    opened.set(key, found);
   }
   return found;
 }
 
-async function openOne(libraryId: string): Promise<LibraryStore | null> {
+async function openOne(libraryId: string, plan?: PagePlan): Promise<LibraryStore | null> {
+  let open = false;
   let store: LibraryStore | null = null;
 
   /* Der öffentliche Weg: die erste Antwort dient gleich als erster Abgleich. */
   const first = await loadOpen(libraryId, null).catch(() => null);
   if (first !== null) {
+    open = true;
     let pending: OpenRead | null = first;
     store = readOnlyStore({ libraryId, areaId: first.areaId }, async (since, ids, kinds) => {
       if (pending !== null && since === null && ids === undefined && kinds === undefined) { const r = pending; pending = null; return r; }
@@ -101,11 +114,13 @@ async function openOne(libraryId: string): Promise<LibraryStore | null> {
   }
 
   store.setPeers(pagePeers);
-  ready.set(libraryId, store);
+  const readyKey = plan === undefined ? libraryId : `${libraryId}|${plan.key}`;
+  ready.set(readyKey, store);
   try {
+    if (plan !== undefined && !open) await plan.apply(store);
     await store.sync();
   } catch {
-    ready.delete(libraryId);
+    ready.delete(readyKey);
     return null;
   }
   void reach(store);

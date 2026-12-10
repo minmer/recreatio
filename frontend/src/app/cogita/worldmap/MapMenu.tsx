@@ -16,7 +16,7 @@ interface MapMenuMode {
   readonly label: string;
 }
 
-export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, full = null, onExit, classBody, teaching, classes = [], live = null, contest = null, topic = null, t }: {
+export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, full = null, onExit, classBody, teaching, classes = [], live = null, contest = null, topic = null, parts = null, t }: {
   modes: readonly MapMenuMode[];
   shown: string;
   onMode: (key: string) => void;
@@ -39,6 +39,8 @@ export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, ful
   teaching: boolean;
   /** 2026-11-26 — der Tag-Filter: der gewählte Temat (null: alle) und der Wähler; null: die Welt hat keine Tags. */
   topic?: { readonly now: string | null; readonly body: ReactNode } | null;
+  /** 2026-12-10 — eine Welt in Teilen (`worldScope.ts`): was geladen ist, und „Teile wählen". */
+  parts?: { readonly now: string; readonly onPick: () => void } | null;
   t: T;
 }) {
   const [open, setOpen] = useState(false);
@@ -77,6 +79,15 @@ export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, ful
             <section className="cg-wm-menusec" data-world-menu-topic="">
               <h3>{t('cogitaWorld.tags.label')}</h3>
               {topic.body}
+            </section>
+          )}
+          {parts !== null && (
+            <section className="cg-wm-menusec" data-world-menu-parts="">
+              <h3>{t('cogitaParts.menu.title')}</h3>
+              <p className="wk-note">{t('cogitaParts.menu.now', { list: parts.now })}</p>
+              <div className="cg-wm-menulist">
+                <button type="button" className="cg-wm-menuitem" onClick={pick(parts.onPick)} data-world-menu-parts-pick="">{t('cogitaParts.menu.choose')}</button>
+              </div>
             </section>
           )}
           {onCheck !== null && (

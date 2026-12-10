@@ -335,7 +335,7 @@ short situation (without the answer) → class question: everyone votes ("predic
 ## 1.10 Improving a world
 
 - **Read the intake and the feedback first:** `settings.audience` (if it is empty, ask the questions of 1.0a), then `get_feedback` for the base, with `state: "open"`. Fix what users reported. Keep what they marked as good.
-- **Mark what you fixed.** Put every addressed feedback id into the import file as resolved (I6) and name the ids in your report.
+- **Mark or delete what you handled — always.** Every feedback item you acted on goes into the import file (I6): `{"id": "<id>", "state": "done", "note": "what changed"}` when you fixed it (it stays, with the note), or `{"id": "<id>", "state": "remove"}` when it is no longer relevant (obsolete, about something you removed, a duplicate) — the item is deleted in the same save. An item may point at an entry the same file removes. The preview and `check_import` warn about open feedback on entries your file changes or deletes but does not name. Name the ids in your report.
 - Run `get_world_checks` and treat its findings as the to-do list next to the feedback; start with `path.wrongSameAsRight`, `mistakeTag.noHelp`, `path.noOpening` and `tower.longConquest`. Where the world differs from the recommended standard (for example three conquest levels), ask the owner whether to switch, and do not switch silently.
 - Apply a fix in one world to another world only after asking. Propose it, though.
 
@@ -422,7 +422,7 @@ The guide was written together with a list of app features; their numbers appear
 | I3 | `"predict": true` on a `question` step — shown and branching but never counted: a class vote on a teaching path, the opening task on a `"use": "self"` path | `knowledge-base`, flows |
 | I4 | the use flag `"use": "self" \| "lesson" \| "both"` on slides, questions and steps, the condition `{"type": "mode", "is": "lesson" \| "self"}`, and `"use": "self" \| "lesson"` at the top of a flow — a whole path for one mode | `knowledge-base`, flows; `guide-stories` §8i |
 | I5 | the tag list of a world: `get_knowledge_setup`, section `"tags"` (`ref`, `name`, `parents`, `level`, `towers`, `towersBelow`) | `guide-world-map` §5b |
-| I6 | `"feedback": [{"id": "<feedback id>", "state": "done", "note": "…"}]` in the knowledge-base import — marks addressed feedback as done in the same write | `knowledge-base` |
+| I6 | `"feedback": [{"id": "<feedback id>", "state": "done", "note": "…"}]` in the knowledge-base import — marks addressed feedback as done in the same write; `"state": "remove"` deletes an item that is no longer relevant | `knowledge-base` |
 | I8 | drawing examples with "when to use" — suggestions, never templates | `guide-visuals` §9 |
 | I12 | MCP tool `check_import(format, document)` — the app's import preview for every format, nothing written | the tool's own description |
 | C2 | drawing only the chosen slice of a large world (tags) | `guide-world-map` §5b |

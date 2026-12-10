@@ -538,6 +538,7 @@
     "contribution": "Proposal",
     "reward": "Rewards",
     "worldmap": "World map positions",
+    "worldindex": "Index of a world in parts",
     "qpath": "Question path",
     "feedback": "Feedback",
     "unit": "Lesson unit",

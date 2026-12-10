@@ -68,16 +68,44 @@ export function classViewIn(views: readonly Entry[], areaId: string): Entry | un
 }
 
 /**
- * Die Wahl einer Klasse: ihre Teilwelt (`landscape.only`) aus dem Verzeichnis — `null`: keine Teilwelt (oder eine, die keinen Turm
- * hat): dann lädt man wie ohne Klasse.
+ * Die Wahl einer Klasse: ihre Teilwelt (`landscape.only`) aus dem Verzeichnis — `null`: keine Teilwelt (die ganze Welt): dann lädt
+ * man wie ohne Klasse. Eine Teilwelt ohne Turm (die Lehrerin hat noch nichts gewählt) lädt nur, was alle brauchen.
  */
 export function classScope(index: WorldIndex, views: readonly Entry[], areaId: string): StoreScope | null {
   const doc = classViewIn(views, areaId);
   if (doc === undefined) return null;
   const towers = classTowers(index, readView(doc.data).landscape?.only ?? null);
-  if (towers === null || towers.size === 0) return null;
+  if (towers === null) return null;
   const parts = [...new Set([...towers].map((id) => index.towers.get(id)?.part ?? ''))].sort();
   return scopeWith(index, towers, 'class', parts, `class:${areaId.toLowerCase()}:${doc.version}`);
+}
+
+/**
+ * 2026-12-10 — DIE KLASSENSEITE (`pageBase.ts`): vor dem ersten Abgleich das Verzeichnis und die Widoki holen und, hat die Klasse eine
+ * Teilwelt, nur sie laden. Ändert die Lehrerin die Teilwelt, lädt `followClass` neu.
+ */
+export function classPlan(areaId: string): { readonly key: string; readonly apply: (store: LibraryStore) => Promise<void> } {
+  return {
+    key: `class:${areaId.toLowerCase()}`,
+    apply: async (store) => {
+      const peek = await peekIndex(store).catch(() => null);
+      if (peek === null || peek.full || peek.index === null) return;
+      const scope = classScope(peek.index, peek.views, areaId);
+      if (scope !== null) store.setScope(scope);
+    }
+  };
+}
+
+/** Nach einem Abgleich der Klassenseite: hat sich die Teilwelt (ihr Widok) oder das Verzeichnis geändert, gilt die neue Wahl. `true`: neu. */
+export function followClass(store: LibraryStore, areaId: string): boolean {
+  if (!store.partial || (store.scopeInfo as ScopeInfo | null)?.via !== 'class') return false;
+  const doc = store.all().find((e) => e.kind === INDEX_KIND);
+  const index = doc === undefined ? null : readWorldIndex(doc.data);
+  if (index === null) return false;
+  const next = classScope(index, store.all().filter((e) => e.kind === 'view'), areaId);
+  if (next?.key === store.scopeKey) return false;
+  store.setScope(next);
+  return true;
 }
 
 /* -- Gemerkt je Gerät und Baza ------------------------------------------------------------------------------------------------- */
