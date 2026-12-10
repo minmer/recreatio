@@ -156,9 +156,30 @@ interface Cached {
   readonly v: 1;
   readonly since: string;
   readonly rows: readonly SealedEntry[];
+  /** 2026-12-10 — die Abschrift eines Teils: welcher (`StoreScope.key`). */
+  readonly scope?: string;
 }
 
 const cacheKey = (libraryId: string) => `entries:${libraryId}`;
+/** 2026-12-10 — die Abschrift eines Teils liegt daneben, nie unter dem Schlüssel des Ganzen. */
+const partKey = (libraryId: string) => `entries-part:${libraryId}`;
+
+/**
+ * 2026-12-10 — EIN TEIL EINER BIBLIOTHEK (eine Welt in Teilen, `cogita/worldScope.ts`): welche Einträge geladen werden. Der Dienst
+ * erfährt dabei nur Kennungen (wie bei jedem `ids=`); was ein Teil ist, steht im versiegelten Verzeichnis.
+ */
+export interface StoreScope {
+  /** Dieselbe Wahl über demselben Verzeichnis — für die Abschrift auf dem Gerät. */
+  readonly key: string;
+  /** Was geladen wird (Kennungen, klein geschrieben). */
+  readonly ids: ReadonlySet<string>;
+  /** Alles, was das Verzeichnis kannte (klein geschrieben) — was nicht darin steht, ist neuer und kommt immer mit. */
+  readonly known: ReadonlySet<string>;
+  /** Der Stand des Verzeichnisses (Zeit des Dienstes): was sich seither geändert hat, wird nach `ids`/`known` gesiebt geholt. */
+  readonly since: string;
+  /** Was der Teil über sich sagt (Cogita liest es: Teile, Türme ausserhalb). */
+  readonly info?: unknown;
+}
 
 /** Die Zeile einer schweren Art, ohne Hülle. */
 const thinRow = (row: SealedEntry): SealedEntry => ({ ...row, sealed: null, heavy: true });
@@ -564,6 +585,7 @@ export class LibraryStore implements Lookup {
     let unreadable = 0;
     for (const row of rows) {
       const heavy = HEAVY_KINDS.has(row.kind);
+      if (row.deletedAt !== null) this.rowIds.delete(row.entryId.toLowerCase()); else this.rowIds.add(row.entryId.toLowerCase());
       if (this.copies) {
         if (row.deletedAt !== null) this.sealedRows.delete(row.entryId);
         /* Schwere Arten nur als Zeile auf dem Gerät — gelesen wird über das Netz. */
@@ -589,11 +611,96 @@ export class LibraryStore implements Lookup {
    * Woher die Hüllen kommen — der Weg eines Kontos oder Links; ein Platz
    * (`/seat/…/library`) setzt seinen eigenen (`readVia`).
    */
-  private source: EntrySource = (since, ids) => loadEntries(this.libraryId, since, ids);
+  private source: EntrySource = (since, ids, kinds) => loadEntries(this.libraryId, since, ids, kinds);
 
   /** 0109 — die Hüllen über einen anderen Weg holen (ein Platz ohne Konto). */
   readVia(source: EntrySource): void {
     this.source = source;
+  }
+
+  /* -- 2026-12-10: ein Teil der Bibliothek (eine Welt in Teilen) ------------------------------------------------------ */
+
+  /**
+   * 2026-12-10 — NUR EIN TEIL IST GELADEN (`cogita/worldScope.ts`, COGITA.md §19): die Kennungen aus dem versiegelten Verzeichnis
+   * einer grossen Welt (`worldindex`) — die gewählten Teile mit dem, was sie brauchen. `null`: alles, wie immer.
+   * Ein Teil ist nur zum Lesen: wer schreibt, löscht oder importiert, braucht das Ganze (`mustBeWhole`).
+   */
+  private scope: StoreScope | null = null;
+  /** Die Kennungen der Zeilen, die hier stehen (klein geschrieben) — was einem Teil noch fehlt. */
+  private readonly rowIds = new Set<string>();
+
+  /** Ist nur ein Teil geladen? */
+  get partial(): boolean { return this.scope !== null; }
+  /** Was der Teil über sich sagt (Cogita: die Wahl, die Türme ausserhalb) — `null`: alles geladen. */
+  get scopeInfo(): unknown { return this.scope?.info ?? null; }
+
+  private inScope(entryId: string): boolean {
+    const s = this.scope;
+    if (s === null) return true;
+    const id = entryId.toLowerCase();
+    return s.ids.has(id) || !s.known.has(id);
+  }
+
+  private mustBeWhole(): void {
+    if (this.scope !== null) throw new WorkspaceError(t('libraryData.store.partial'));
+  }
+
+  /**
+   * 2026-12-10 — NUR DIESE ARTEN, OHNE SIE EINZUTRAGEN (das Verzeichnis einer Welt, bevor jemand wählt): geöffnet zurück. Ein
+   * älterer Dienst kennt `kinds` nicht und schickt ALLES — dann ist das der erste Abgleich (eingetragen, `full`), nichts doppelt geholt.
+   */
+  async peek(kinds: readonly string[]): Promise<{ readonly entries: readonly Entry[]; readonly full: boolean }> {
+    if (this.loaded) return { entries: this.all().filter((e) => kinds.includes(e.kind)), full: true };
+    const read = await this.source(null, undefined, kinds);
+    if (read.entries.some((r) => !kinds.includes(r.kind))) {
+      if (!this.loaded && this.scope === null) {
+        await this.absorb(read.entries);
+        this.since = read.now;
+        this.loaded = true;
+        this.changed();
+        this.keepCopy();
+      }
+      return { entries: this.all().filter((e) => kinds.includes(e.kind)), full: true };
+    }
+    const rows = read.entries.filter((r) => r.deletedAt === null);
+    const keys = await this.keysFor(rows.filter((r) => r.sealed !== null).map((r) => r.epoch));
+    const out: Entry[] = [];
+    for (const row of rows) { const e = await this.opened(keys, row); if (e !== null) out.push(e); }
+    return { entries: out, full: false };
+  }
+
+  /**
+   * 2026-12-10 — EINEN TEIL WÄHLEN (oder `null`: das Ganze). Stand hier schon etwas, beginnt der Speicher von vorn (der nächste
+   * `sync` lädt, was die Wahl verlangt); ein grösserer Teil derselben Art (`extend`) holt nur, was fehlt.
+   */
+  setScope(scope: StoreScope | null): void {
+    if (scope === null && this.scope === null) return;
+    if (scope !== null && this.scope !== null && scope.key === this.scope.key) { this.scope = scope; return; }
+    this.scope = scope;
+    this.reset();
+  }
+
+  /** 2026-12-10 — derselbe Teil, mehr Kennungen (ein neues Verzeichnis): nur, was fehlt, wird geholt. */
+  async extendScope(scope: StoreScope): Promise<void> {
+    if (this.scope === null) return;
+    this.scope = scope;
+    if (!this.loaded) return;
+    const missing = [...scope.ids].filter((id) => !this.rowIds.has(id));
+    if (missing.length === 0) return;
+    const got = await this.source(null, missing);
+    await this.absorb(got.entries.filter((r) => this.inScope(r.entryId)));
+    this.changed();
+    this.keepCopy();
+  }
+
+  /** Alles vergessen, was hier stand (ein anderer Teil) — der nächste Abgleich beginnt von vorn. */
+  private reset(): void {
+    this.entries.clear(); this.keys.clear(); this.aliases.clear(); this.redirects.clear();
+    this.sealedRows.clear(); this.heavyRows.clear(); this.heavyOpen.clear(); this.rowIds.clear();
+    this.since = null;
+    this.loaded = false;
+    this.unreadable = 0;
+    this.changed();
   }
 
   /** Holen, was sich geändert hat — beim ersten Mal alles. Gleichzeitige Aufrufe teilen sich einen Gang. */
@@ -601,17 +708,32 @@ export class LibraryStore implements Lookup {
     if (this.syncing !== null) return this.syncing;
     this.syncing = (async () => {
       try {
-        /* 0109 — zuerst die Abschrift, dann nur, was seither geschah. */
+        /* 0109 — zuerst die Abschrift, dann nur, was seither geschah. 2026-12-10 — ein Teil hat seine eigene (dieselbe Wahl). */
         if (this.since === null && this.copies) {
-          const cached = await idbGet<Cached>('library', cacheKey(this.libraryId));
-          if (cached !== null && cached.v === 1 && Array.isArray(cached.rows) && typeof cached.since === 'string') {
+          const scope = this.scope;
+          const cached = await idbGet<Cached>('library', scope === null ? cacheKey(this.libraryId) : partKey(this.libraryId));
+          if (cached !== null && cached.v === 1 && Array.isArray(cached.rows) && typeof cached.since === 'string' && (cached.scope ?? null) === (scope?.key ?? null)) {
             await this.absorb(cached.rows);
             this.since = cached.since;
             this.loaded = true;
             this.changed();
           }
         }
-        const { now, entries } = await this.source(this.since);
+        let read: { now: string; entries: readonly SealedEntry[] };
+        if (this.since === null && this.scope !== null) {
+          /*
+            2026-12-10 — DER ERSTE ABGLEICH EINES TEILS: was sich seit dem Verzeichnis geändert hat (gesiebt: im Teil, oder neuer als
+            das Verzeichnis), dann die übrigen Kennungen des Teils ganz (`pickEntries`). Danach gleicht er ab wie jeder Speicher — gesiebt.
+          */
+          const scope = this.scope;
+          const delta = await this.source(scope.since);
+          const seen = new Set(delta.entries.map((r) => r.entryId.toLowerCase()));
+          const missing = [...scope.ids].filter((id) => !seen.has(id) && !this.rowIds.has(id));
+          const picked = missing.length === 0 ? [] : (await this.source(null, missing)).entries;
+          read = { now: delta.now, entries: [...delta.entries, ...picked] };
+        } else read = await this.source(this.since);
+        const { now } = read;
+        const entries = this.scope === null ? read.entries : read.entries.filter((r) => this.inScope(r.entryId));
         const first = !this.loaded;
         await this.absorb(entries);
         this.since = now;
@@ -625,9 +747,11 @@ export class LibraryStore implements Lookup {
           this.keepCopy();
         }
         /* 2026-12-06 — beim ersten Öffnen: fehlt die Abschrift für AI, ist sie alt oder aus älterer Fassung, entsteht sie (`aiCatchUp`). */
-        if (first && this.ring !== null && this.peerSource === null) {
+        if (first && this.ring !== null && this.peerSource === null && this.scope === null) {
           const ring = this.ring;
           void import('../aiAccess/aiAccess').then((m) => m.aiCatchUp(ring, this.areaId, this.libraryId)).catch(() => undefined);
+          /* 2026-12-10 — eine grosse Welt ohne (aktuelles) Verzeichnis bekommt eines, wenn ein Schreibender sie ganz öffnet. */
+          if (openedLibraryKind(this.libraryId) === 'knowledge') void import('../cogita/worldIndexKeeper').then((m) => m.indexCatchUp(this)).catch(() => undefined);
         }
       } finally {
         this.syncing = null;
@@ -643,14 +767,17 @@ export class LibraryStore implements Lookup {
     this.cacheWrite = window.setTimeout(() => {
       this.cacheWrite = null;
       if (!this.copies || this.since === null) return;
-      const doc: Cached = { v: 1, since: this.since, rows: [...this.sealedRows.values()] };
-      void idbPut('library', cacheKey(this.libraryId), doc);
+      /* 2026-12-10 — ein Teil legt seine Abschrift getrennt ab, mit seiner Wahl: nie für das Ganze gehalten. */
+      const scope = this.scope;
+      const doc: Cached = { v: 1, since: this.since, rows: [...this.sealedRows.values()], ...(scope === null ? {} : { scope: scope.key }) };
+      void idbPut('library', scope === null ? cacheKey(this.libraryId) : partKey(this.libraryId), doc);
     }, 1500);
   }
 
   /** Die Abschrift dieser Bibliothek wegwerfen (sie wurde gelöscht). */
   dropCopy(): void {
     void idbDelete('library', cacheKey(this.libraryId));
+    void idbDelete('library', partKey(this.libraryId));
   }
 
   /* -- Schreiben -------------------------------------------------------------------------- */
@@ -731,11 +858,14 @@ export class LibraryStore implements Lookup {
    */
   private written(): void {
     const ring = this.ring;
-    if (ring === null) return;
+    if (ring === null || this.scope !== null) return;
+    /* 2026-12-10 — eine grosse Welt: ihr versiegeltes Verzeichnis neu, wenn Ruhe ist (`cogita/worldIndexKeeper.ts`; nur Bazy wiedzy). */
+    if (openedLibraryKind(this.libraryId) === 'knowledge') void import('../cogita/worldIndexKeeper').then((m) => m.indexWritten(this)).catch(() => undefined);
     void import('../aiAccess/aiAccess').then((m) => m.libraryWritten(ring, this.areaId, this.libraryId)).catch(() => undefined);
   }
 
   private async writeKey(): Promise<{ epoch: number; key: Uint8Array }> {
+    this.mustBeWhole();
     if (this.ring === null) throw new WorkspaceError(t('libraryData.store.readOnly'));
     const newest = newestKey(await areaKeys(this.ring, this.areaId, true));
     if (newest === null) throw new WorkspaceError(t('libraryData.store.noKey'));
@@ -867,12 +997,13 @@ export class LibraryStore implements Lookup {
    */
   async refreshAiNow(all = false): Promise<{ refreshed: number; failed: number; reason?: string } | null> {
     const ring = this.ring;
-    if (ring === null) return null;
+    if (ring === null || this.scope !== null) return null;
     const m = await import('../aiAccess/aiAccess');
     return m.libraryWrittenNow(ring, this.areaId, this.libraryId, all);
   }
 
   async remove(id: string): Promise<void> {
+    this.mustBeWhole();
     const files = this.ownFiles(this.entries.get(id));
     await removeEntry(this.libraryId, id);
     this.drop(id);
@@ -948,6 +1079,7 @@ export class LibraryStore implements Lookup {
    * der nächste Abgleich ab.
    */
   async removeMany(ids: readonly string[], progress?: (done: number, total: number) => void): Promise<number> {
+    this.mustBeWhole();
     const own = ids.filter((id) => this.entries.has(id) || this.heavyRows.has(id));
     let done = 0;
     for (let at = 0; at < own.length; at += 200) {
@@ -976,6 +1108,7 @@ export class LibraryStore implements Lookup {
    * werden drüben Kennungen wie bei jedem Speichern.
    */
   async moveTo(id: string, target: LibraryStore, as?: { readonly kind: string; readonly data: EntryData }): Promise<{ entry: Entry; keyChanged: boolean; from?: string; pinned: number }> {
+    this.mustBeWhole();
     if (this.entries.get(id) === undefined) throw new WorkspaceError(t('libraryData.store.otherLibrary'));
     if (target === this) return { entry: this.entries.get(id)!, keyChanged: false, pinned: 0 };
     /* Erst die Texte, die ihn noch über den Schlüssel nennen, auf seine Kennung — drüben könnte der Schlüssel einem anderen gehören. */
@@ -1030,6 +1163,7 @@ export class LibraryStore implements Lookup {
    * </ol>
    */
   async mergeInto(keepId: string, dropId: string): Promise<{ rewritten: number; failed: number }> {
+    this.mustBeWhole();
     const keep = this.entries.get(keepId);
     const drop = this.entries.get(dropId);
     if (keep === undefined || drop === undefined || keepId === dropId) throw new WorkspaceError(t('libraryData.store.otherLibrary'));
@@ -1116,6 +1250,7 @@ export class LibraryStore implements Lookup {
    * Hinaus geht nichts mehr: wer liest, sagt der Bereich.
    */
   async withdraw(ids: readonly string[]): Promise<number> {
+    this.mustBeWhole();
     let done = 0;
     for (let i = 0; i < ids.length; i += 400) done += (await withdrawEntries(this.libraryId, ids.slice(i, i + 400))).unpublished;
     for (const id of ids) {
@@ -1176,6 +1311,7 @@ export function forgetLibrary(libraryId: string): void {
   const store = stores.get(libraryId);
   stores.delete(libraryId);
   void idbDelete('library', cacheKey(libraryId)).catch(() => undefined);
+  void idbDelete('library', partKey(libraryId)).catch(() => undefined);
   if (store !== undefined) for (const other of stores.values()) other.peerGone();
 }
 onLibraryGone(forgetLibrary);
@@ -1191,7 +1327,7 @@ export function storeOf(ring: Ring, library: Pick<LibraryRow, 'libraryId' | 'are
 }
 
 /** Den Speicher abonnieren — und beim ersten Mal (und bei jedem Öffnen) abgleichen. */
-export function useLibraryStore(ring: Ring | null, library: Pick<LibraryRow, 'libraryId' | 'areaId'> | null): {
+export function useLibraryStore(ring: Ring | null, library: Pick<LibraryRow, 'libraryId' | 'areaId'> | null, hold = false): {
   readonly store: LibraryStore | null;
   readonly revision: number;
   readonly failed: string | null;
@@ -1208,6 +1344,8 @@ export function useLibraryStore(ring: Ring | null, library: Pick<LibraryRow, 'li
   useEffect(() => {
     if (store === null) return undefined;
     const off = store.subscribe(() => setTick((n) => n + 1));
+    /* 2026-12-10 — `hold`: noch nicht abgleichen (eine grosse Welt fragt zuerst, welche Teile — `cogita/worldScope.ts`). */
+    if (hold) return off;
     let alive = true;
     store.sync().then(() => { if (alive) { setFailed(null); setTick((n) => n + 1); } }, (e: unknown) => {
       if (alive) setFailed(e instanceof WorkspaceError ? e.message : t('libraryData.store.loadFailed'));
@@ -1215,7 +1353,7 @@ export function useLibraryStore(ring: Ring | null, library: Pick<LibraryRow, 'li
     const again = () => { if (document.visibilityState === 'visible') void store.sync().catch(() => undefined); };
     document.addEventListener('visibilitychange', again);
     return () => { alive = false; off(); document.removeEventListener('visibilitychange', again); };
-  }, [store]);
+  }, [store, hold]);
 
   return { store, revision, failed };
 }

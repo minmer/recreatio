@@ -20,7 +20,7 @@ import { newId } from '../core/ids';
 import { t } from '../core/i18n';
 import type { Ring } from '../core/keys';
 import type { EntryData } from './libraryKinds';
-import { call, WorkspaceError } from '../core/session';
+import { call, Unreachable, WorkspaceError } from '../core/session';
 import { viewPath } from '../routes';
 
 /* -- Bibliotheken --------------------------------------------------------------------- */
@@ -195,12 +195,67 @@ export interface SealedEntry {
 /**
  * 2026-10-24 — WAS DER ABGLEICH FRAGT: `light=1` (schwere Arten nur als Zeile) und seit wann;
  * oder, mit `ids`, genau diese Einträge ganz (höchstens 50 — so holt der Leser einen Teil).
+ * 2026-12-10 — `kinds`: nur Einträge dieser Arten (das versiegelte Verzeichnis einer Welt in Teilen, `cogita/worldIndex.ts`).
  */
-const entriesQuery = (since: string | null, ids?: readonly string[]): string =>
-  ids !== undefined ? `?ids=${encodeURIComponent(ids.join(','))}` : `?light=1${since === null ? '' : `&since=${encodeURIComponent(since)}`}`;
+const entriesQuery = (since: string | null, ids?: readonly string[], kinds?: readonly string[]): string =>
+  ids !== undefined
+    ? `?ids=${encodeURIComponent(ids.join(','))}`
+    : `?light=1${since === null ? '' : `&since=${encodeURIComponent(since)}`}${kinds === undefined || kinds.length === 0 ? '' : `&kinds=${encodeURIComponent(kinds.join(','))}`}`;
 
-/** Woher ein Speicher seine Hüllen holt — mit `ids` genau diese, ganz. */
-export type EntrySource = (since: string | null, ids?: readonly string[]) => Promise<{ now: string; entries: readonly SealedEntry[] }>;
+/**
+ * Woher ein Speicher seine Hüllen holt — mit `ids` genau diese, ganz (beliebig viele: die Wege teilen sie auf, `pickEntries`);
+ * mit `kinds` nur Einträge dieser Arten (ein älterer Dienst kennt das nicht und schickt alle — wer fragt, prüft es).
+ */
+export type EntrySource = (since: string | null, ids?: readonly string[], kinds?: readonly string[]) => Promise<{ now: string; entries: readonly SealedEntry[] }>;
+
+/** Wie viele Kennungen eine Adresse trägt (`ids=`, die Grenze des Dienstes und der Adresse) und wie viele ein `…/entries/pick`. */
+export const IDS_PER_GET = 50;
+export const IDS_PER_PICK = 500;
+
+/** 2026-12-10 — kennt der Dienst `…/entries/pick`? Ein älterer nicht: dann einmal gemerkt, und es geht in Stücken zu 50. */
+let pickKnown: boolean | null = null;
+
+type EntriesRead = { readonly now: string; readonly entries: readonly SealedEntry[] };
+
+/**
+ * 2026-12-10 — VIELE EINTRÄGE GANZ, NACH KENNUNG (eine Welt in Teilen): in Stücken zu `IDS_PER_PICK` über `POST …/pick`; bei
+ * einem Dienst ohne diesen Weg (404 ohne Grund) in Stücken zu `IDS_PER_GET` über die Adresse. Die Antworten zusammen; `now`: die erste.
+ */
+export async function pickEntries(
+  ids: readonly string[],
+  viaPost: ((chunk: readonly string[]) => Promise<EntriesRead>) | null,
+  viaGet: (chunk: readonly string[]) => Promise<EntriesRead>
+): Promise<EntriesRead> {
+  const out: SealedEntry[] = [];
+  let now: string | null = null;
+  let at = 0;
+  while (at < ids.length) {
+    const post = viaPost !== null && pickKnown !== false && ids.length - at > IDS_PER_GET;
+    const chunk = ids.slice(at, at + (post ? IDS_PER_PICK : IDS_PER_GET));
+    let got: EntriesRead;
+    if (post) {
+      try {
+        got = await viaPost(chunk);
+        pickKnown = true;
+      } catch (e) {
+        /* Nicht „kein Netz" und kein Nein mit Grund, und der Weg war noch nie da: ein älterer Dienst — in Stücken über die Adresse. */
+        if (pickKnown === true || !(e instanceof WorkspaceError) || e.verdict !== null || e.detail !== null || e instanceof Unreachable) throw e;
+        pickKnown = false;
+        continue;
+      }
+    } else got = await viaGet(chunk);
+    now ??= got.now;
+    out.push(...got.entries);
+    at += chunk.length;
+  }
+  return { now: now ?? new Date().toISOString(), entries: out };
+}
+
+/** Ein Weg mit `…/entries` und `…/entries/pick` unter `base`. */
+const readEntries = (base: string, since: string | null, ids?: readonly string[], kinds?: readonly string[]): Promise<EntriesRead> =>
+  ids !== undefined && ids.length > IDS_PER_GET
+    ? pickEntries(ids, (chunk) => call(`${base}/pick`, { method: 'POST', body: JSON.stringify({ ids: chunk }) }), (chunk) => call(`${base}${entriesQuery(null, chunk)}`))
+    : call(`${base}${entriesQuery(since, ids, kinds)}`);
 
 /** Was in der Hülle steht. */
 export interface EntryDoc {
@@ -211,15 +266,15 @@ export interface EntryDoc {
   readonly data: EntryData;
 }
 
-export const loadEntries = (libraryId: string, since: string | null, ids?: readonly string[]): Promise<{ now: string; entries: readonly SealedEntry[] }> =>
-  call(`/workspace/library/${encodeURIComponent(libraryId)}/entries${entriesQuery(since, ids)}`);
+export const loadEntries = (libraryId: string, since: string | null, ids?: readonly string[], kinds?: readonly string[]): Promise<{ now: string; entries: readonly SealedEntry[] }> =>
+  readEntries(`/workspace/library/${encodeURIComponent(libraryId)}/entries`, since, ids, kinds);
 
 /** 0109 — dieselben Wege für einen Platz: seine Bibliothek (ihr Bereich, ihr versiegelter Name) und ihre Hüllen. */
 export const loadSeatLibrary = (token: string, libraryId: string): Promise<LibraryRow> =>
   call(`/seat/${encodeURIComponent(token)}/library/${encodeURIComponent(libraryId)}`);
 
-export const loadSeatEntries = (token: string, libraryId: string, since: string | null, ids?: readonly string[]): Promise<{ now: string; entries: readonly SealedEntry[] }> =>
-  call(`/seat/${encodeURIComponent(token)}/library/${encodeURIComponent(libraryId)}/entries${entriesQuery(since, ids)}`);
+export const loadSeatEntries = (token: string, libraryId: string, since: string | null, ids?: readonly string[], kinds?: readonly string[]): Promise<{ now: string; entries: readonly SealedEntry[] }> =>
+  readEntries(`/seat/${encodeURIComponent(token)}/library/${encodeURIComponent(libraryId)}/entries`, since, ids, kinds);
 
 /** 0109 — den Namen mit einem Schlüssel öffnen, der nicht aus einem Bund kommt (ein Platz). */
 export async function libraryNameWith(key: Uint8Array, row: Pick<LibraryRow, 'libraryId' | 'nameSealed'>): Promise<string> {
@@ -402,8 +457,15 @@ export interface OpenRead {
   readonly entries: readonly SealedEntry[];
 }
 
-export const loadOpen = (libraryId: string, since: string | null, ids?: readonly string[]): Promise<OpenRead> =>
-  call(`/library/${encodeURIComponent(libraryId)}/open${entriesQuery(since, ids)}`);
+/** Eine öffentliche Bibliothek lesen — viele Kennungen in Stücken zu 50 (der öffentliche Weg kennt kein `pick`). */
+export async function loadOpen(libraryId: string, since: string | null, ids?: readonly string[], kinds?: readonly string[]): Promise<OpenRead> {
+  const path = (q: string) => `/library/${encodeURIComponent(libraryId)}/open${q}`;
+  if (ids === undefined || ids.length <= IDS_PER_GET) return call(path(entriesQuery(since, ids, kinds)));
+  let head: OpenRead | null = null;
+  const got = await pickEntries(ids, null, async (chunk) => { const r = await call<OpenRead>(path(entriesQuery(null, chunk))); head ??= r; return r; });
+  const first = head as OpenRead | null;
+  return { libraryId, areaId: first?.areaId ?? '', nameSealed: first?.nameSealed ?? '', nameEpoch: first?.nameEpoch ?? 0, now: got.now, entries: got.entries };
+}
 
 /** Wo diese Einträge liegen — nur die, die dieser Browser lesen darf; die anderen fehlen in der Antwort. */
 export const libraryWhere = (ids: readonly string[]): Promise<{ found: readonly { entryId: string; libraryId: string }[] }> =>

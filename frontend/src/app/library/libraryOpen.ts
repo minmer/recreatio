@@ -80,14 +80,14 @@ async function openOne(libraryId: string): Promise<LibraryStore | null> {
   const first = await loadOpen(libraryId, null).catch(() => null);
   if (first !== null) {
     let pending: OpenRead | null = first;
-    store = readOnlyStore({ libraryId, areaId: first.areaId }, async (since, ids) => {
-      if (pending !== null && since === null && ids === undefined) { const r = pending; pending = null; return r; }
-      return loadOpen(libraryId, since, ids);
+    store = readOnlyStore({ libraryId, areaId: first.areaId }, async (since, ids, kinds) => {
+      if (pending !== null && since === null && ids === undefined && kinds === undefined) { const r = pending; pending = null; return r; }
+      return loadOpen(libraryId, since, ids, kinds);
     }, keysOf);
   } else {
     /* Der Weg eines Mitglieds (oder eines Links): die Liste der Bibliotheken nennt den Bereich — 2026-10-22 auch einer Baza wiedzy. */
     const row = await memberRow(libraryId);
-    if (row !== undefined) store = readOnlyStore(row, (since, ids) => loadEntries(libraryId, since, ids), keysOf);
+    if (row !== undefined) store = readOnlyStore(row, (since, ids, kinds) => loadEntries(libraryId, since, ids, kinds), keysOf);
     else {
       /*
         2026-11-24 — DER WEG EINES PLATZES (eine Person ohne Konto, etwa einer Klasse, auf einem neuen Gerät mit nur ihrem
@@ -96,7 +96,7 @@ async function openOne(libraryId: string): Promise<LibraryStore | null> {
       */
       const seat = await seatRowOf(libraryId);
       if (seat === null) return null;
-      store = readOnlyStore(seat.row, (since, ids) => loadSeatEntries(seat.token, libraryId, since, ids), keysOf);
+      store = readOnlyStore(seat.row, (since, ids, kinds) => loadSeatEntries(seat.token, libraryId, since, ids, kinds), keysOf);
     }
   }
 

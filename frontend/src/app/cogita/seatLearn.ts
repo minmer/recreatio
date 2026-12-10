@@ -48,7 +48,7 @@ async function seatStore(token: string, libraryId: string, reader: AreaReader): 
     }
     return out;
   };
-  const store = readOnlyStore(row, (since, ids) => loadSeatEntries(token, row.libraryId, since, ids), keys);
+  const store = readOnlyStore(row, (since, ids, kinds) => loadSeatEntries(token, row.libraryId, since, ids, kinds), keys);
   await store.sync();
   return { row, store };
 }
