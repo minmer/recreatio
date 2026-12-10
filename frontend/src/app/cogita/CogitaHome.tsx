@@ -103,18 +103,20 @@ function useClassArea(libraryId: string, writes: boolean): string | null | undef
 }
 
 export function CogitaHome({ me, who, library, store, trail, part = 'knowledge' }: { me: Me; who: Who; library: OpenLibrary; store: LibraryStore; trail: readonly string[]; part?: CogitaPart }) {
-  const lib = useCogita(store, library.writes);
+  /* 2026-12-10 — nur ein Teil einer grossen Welt geladen (`worldScope.ts`): nur zum Lesen. */
+  const writes = library.writes && !store.partial;
+  const lib = useCogita(store, writes);
   /* 0110 — die Quellen mit dem Zugang dieses Kontos: was es nicht liest, fehlt. */
   const open = useMemo(() => accountSources(me), [me]);
   const sources = useSources(lib, open);
   const keyIn = useCallback((areaId: string, epoch: number) =>
     areaKeys(me.ring, areaId).then((m) => m.get(epoch) ?? areaKeys(me.ring, areaId, true).then((f) => f.get(epoch))), [me]);
   const ctx = useMemo<CogitaCtx | null>(() => lib === null ? null : ({
-    lib, name: library.name, writes: library.writes, me, who, sources, keyIn,
+    lib, name: library.name, writes, me, who, sources, keyIn,
     keyOf: (epoch) => keyIn(library.areaId, epoch),
     /* 2026-10-24 — jeder Weg in den richtigen Teil, auch ein alter („schemat", „wpisy/dodaj/…"). */
     href: (...tail) => cogitaPath(library.libraryId, ...tail)
-  }), [lib, library, me, who, sources, keyIn]);
+  }), [lib, library, writes, me, who, sources, keyIn]);
   if (ctx === null) return null;
   return (
     <CogitaContext.Provider value={ctx}>

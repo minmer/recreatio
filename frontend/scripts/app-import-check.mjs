@@ -468,7 +468,22 @@ const removalIds = (plan) => (plan.removals ?? []).map((r) => r.id).sort();
   /* 2026-12-10 — eine Uwaga zu einem Eintrag, den "wholeWorld" löscht, im selben Dokument erledigt: die Vorschau blockiert nicht (wie check_import). */
   const fbOnGone = await lib.saveDoc('feedback', { target: { kind: 'question', entity: e3, label: 'Etap 3' }, category: 'wrong', text: 'Źle.', at: '2026-12-09T10:00:00Z', state: 'open' });
   const withDone = decideAll(lib, courseDoc({ wholeWorld: true, kinds: [TEMAT], entities: STAGES.slice(0, 2), views: [VIEW], feedback: [{ id: fbOnGone.id, state: 'done', note: 'Usunięte.' }] }));
+  { const sd = A.importSession(lib, courseDoc({ wholeWorld: true, kinds: [TEMAT], entities: STAGES.slice(0, 2), views: [VIEW], feedback: [{ id: fbOnGone.id, state: 'done', note: 'Usunięte.' }] })); const dd = sd.decide(A.defaultDecisions(sd.changes())); check('… … also with the default decisions of the review', dd.blocked, []); const dn = sd.decide(null); check('… and with decide(null)', dn.blocked, []); }
   check('whole world + feedback "done" on a removed entry: nothing blocks, the note is planned', [withDone.d.blocked, withDone.d.plan.docs.filter((x) => x.kind === 'feedback').map((x) => x.data.state)], [[], ['done']]);
+  /* 2026-12-10 — "state": "remove" löscht die Uwaga im selben Zapis; eine offene, die die Datei übergeht, ist eine Warnung. */
+  const base = { wholeWorld: true, kinds: [TEMAT], entities: STAGES.slice(0, 2), views: [VIEW] };
+  const silent = A.planImport(lib, courseDoc(base));
+  truth('whole world: open feedback on a removed entry the file does not name is a warning naming its id', silent.warnings.some((w) => w.includes(fbOnGone.id) && w.includes('remove')), silent.warnings);
+  const rmPlan = A.planImport(lib, courseDoc({ ...base, feedback: [{ id: fbOnGone.id, state: 'remove' }] }));
+  check('feedback state: remove: a removal of that feedback doc, no warning about it', [(rmPlan.removals ?? []).some((r) => r.id === fbOnGone.id && r.kind === 'feedback'), rmPlan.warnings.some((w) => w.includes(fbOnGone.id))], [true, false]);
+  const rmd = decideAll(lib, courseDoc({ ...base, feedback: [{ id: fbOnGone.id, state: 'remove' }] })).d;
+  check('… nothing blocks in the review', rmd.blocked, []);
+  const keepLib = await freshBase();
+  const k3 = stageIds(keepLib)[2];
+  const fbK = await keepLib.saveDoc('feedback', { target: { kind: 'entry', entity: k3, label: 'Etap 3' }, category: 'other', text: 'x', at: '2026-12-09T10:00:00Z', state: 'open' });
+  const keepOther = await keepLib.saveDoc('feedback', { target: { kind: 'entry', entity: stageIds(keepLib)[0], label: 'Etap 1' }, category: 'good', text: 'y', at: '2026-12-09T10:00:00Z', state: 'open' });
+  await A.applyImport(keepLib, decideAll(keepLib, courseDoc({ ...base, feedback: [{ id: fbK.id, state: 'remove' }] })).d.plan, () => undefined);
+  check('… applied: that feedback is gone, the other stays', [keepLib.docs('feedback').some((d) => d.id === fbK.id), keepLib.docs('feedback').some((d) => d.id === keepOther.id)], [false, true]);
   await lib.remove(fbOnGone.id);
   const saves = countSaves(lib);
   await A.applyImport(lib, d.plan, () => undefined);

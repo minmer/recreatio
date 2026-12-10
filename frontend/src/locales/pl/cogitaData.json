@@ -1414,6 +1414,18 @@
       "other": "Uwagi oznaczone jako załatwione: {count} (otwarte ponownie: {reopened})"
     },
     "title": "Uwaga „{category}” do „{label}”",
-    "titlePlain": "Uwaga"
+    "titlePlain": "Uwaga",
+    "removed": {
+      "one": "Uwagi usunięte: {count}",
+      "few": "Uwagi usunięte: {count}",
+      "many": "Uwagi usunięte: {count}",
+      "other": "Uwagi usunięte: {count}"
+    },
+    "leftOpen": {
+      "one": "{count} otwarta uwaga dotyczy wpisu, który ten plik zmienia lub usuwa, ale plik jej nie wymienia — oznacz ją w \"feedback\" (\"state\": \"done\") albo usuń (\"state\": \"remove\"): {list}",
+      "few": "{count} otwarte uwagi dotyczą wpisów, które ten plik zmienia lub usuwa, ale plik ich nie wymienia — oznacz je w \"feedback\" (\"state\": \"done\") albo usuń (\"state\": \"remove\"): {list}",
+      "many": "{count} otwartych uwag dotyczy wpisów, które ten plik zmienia lub usuwa, ale plik ich nie wymienia — oznacz je w \"feedback\" (\"state\": \"done\") albo usuń (\"state\": \"remove\"): {list}",
+      "other": "{count} otwartej uwagi dotyczy wpisów, które ten plik zmienia lub usuwa, ale plik ich nie wymienia — oznacz je w \"feedback\" (\"state\": \"done\") albo usuń (\"state\": \"remove\"): {list}"
+    }
   }
 }

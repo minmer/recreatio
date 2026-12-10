@@ -1356,6 +1356,14 @@
       "other": "Rückmeldungen erledigt: {count} (wieder geöffnet: {reopened})"
     },
     "title": "Rückmeldung „{category}“ zu „{label}“",
-    "titlePlain": "Rückmeldung"
+    "titlePlain": "Rückmeldung",
+    "removed": {
+      "one": "Rückmeldungen gelöscht: {count}",
+      "other": "Rückmeldungen gelöscht: {count}"
+    },
+    "leftOpen": {
+      "one": "{count} offene Rückmeldung steht an einem Eintrag, den diese Datei ändert oder löscht, doch die Datei nennt sie nicht — markiere sie in \"feedback\" (\"state\": \"done\") oder lösche sie (\"state\": \"remove\"): {list}",
+      "other": "{count} offene Rückmeldungen stehen an Einträgen, die diese Datei ändert oder löscht, doch die Datei nennt sie nicht — markiere sie in \"feedback\" (\"state\": \"done\") oder lösche sie (\"state\": \"remove\"): {list}"
+    }
   }
 }

@@ -106,6 +106,9 @@ const openedKinds = new Map<string, LibraryKind>();
 export const openedLibraryNames = (): ReadonlyMap<string, string> => openedNames;
 /** 0110 — ob eine geöffnete Bibliothek eine Bibliothek ist oder eine Baza wiedzy (für die Wege der Suche). */
 export const openedLibraryKind = (libraryId: string): LibraryKind | undefined => openedKinds.get(libraryId);
+/** 2026-12-10 — ob dieses Konto in einer geöffneten Bibliothek schreibt (das Verzeichnis einer Welt legt nur ein Schreibender ab). */
+const openedWrites = new Set<string>();
+export const openedLibraryWrites = (libraryId: string): boolean => openedWrites.has(libraryId);
 
 /**
  * 2026-10-23 — DREI TEILE, EIN SPEICHER: wo im Arbeitsbereich ein Behälter
@@ -118,7 +121,7 @@ export const partOf = (row: { readonly kind?: string | null }): PartView => (lib
 /** Eine Adresse in einem Behälter, nach seiner Art (wie er geöffnet wurde) — Bibliothek oder Skryptorium. */
 export const containerPath = (libraryId: string, ...trail: readonly string[]): string =>
   viewPath(openedLibraryKind(libraryId) === 'writing' ? 'scriptorium' : 'library', libraryId, ...trail);
-export const forgetLibraryNames = (): void => { openedNames.clear(); openedKinds.clear(); };
+export const forgetLibraryNames = (): void => { openedNames.clear(); openedKinds.clear(); openedWrites.clear(); };
 
 export async function openLibraries(ring: Ring, rows: readonly LibraryRow[]): Promise<OpenLibrary[]> {
   const out: OpenLibrary[] = [];
@@ -133,6 +136,7 @@ export async function openLibraries(ring: Ring, rows: readonly LibraryRow[]): Pr
     out.push({ ...row, name });
     openedNames.set(row.libraryId, name);
     openedKinds.set(row.libraryId, libraryKindOf(row));
+    if (row.writes) openedWrites.add(row.libraryId); else openedWrites.delete(row.libraryId);
   }
   return out;
 }

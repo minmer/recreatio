@@ -671,26 +671,13 @@ export class LibraryStore implements Lookup {
 
   /**
    * 2026-12-10 — EINEN TEIL WÄHLEN (oder `null`: das Ganze). Stand hier schon etwas, beginnt der Speicher von vorn (der nächste
-   * `sync` lädt, was die Wahl verlangt); ein grösserer Teil derselben Art (`extend`) holt nur, was fehlt.
+   * `sync` lädt, was die Wahl verlangt).
    */
   setScope(scope: StoreScope | null): void {
     if (scope === null && this.scope === null) return;
     if (scope !== null && this.scope !== null && scope.key === this.scope.key) { this.scope = scope; return; }
     this.scope = scope;
     this.reset();
-  }
-
-  /** 2026-12-10 — derselbe Teil, mehr Kennungen (ein neues Verzeichnis): nur, was fehlt, wird geholt. */
-  async extendScope(scope: StoreScope): Promise<void> {
-    if (this.scope === null) return;
-    this.scope = scope;
-    if (!this.loaded) return;
-    const missing = [...scope.ids].filter((id) => !this.rowIds.has(id));
-    if (missing.length === 0) return;
-    const got = await this.source(null, missing);
-    await this.absorb(got.entries.filter((r) => this.inScope(r.entryId)));
-    this.changed();
-    this.keepCopy();
   }
 
   /** Alles vergessen, was hier stand (ein anderer Teil) — der nächste Abgleich beginnt von vorn. */

@@ -1356,6 +1356,14 @@
       "other": "Feedback marked done: {count} (reopened: {reopened})"
     },
     "title": "Feedback “{category}” on “{label}”",
-    "titlePlain": "Feedback"
+    "titlePlain": "Feedback",
+    "removed": {
+      "one": "Feedback deleted: {count}",
+      "other": "Feedback deleted: {count}"
+    },
+    "leftOpen": {
+      "one": "{count} open feedback item is on an entry this file changes or deletes, but the file does not name it — mark it in \"feedback\" (\"state\": \"done\") or delete it (\"state\": \"remove\"): {list}",
+      "other": "{count} open feedback items are on entries this file changes or deletes, but the file does not name them — mark them in \"feedback\" (\"state\": \"done\") or delete them (\"state\": \"remove\"): {list}"
+    }
   }
 }

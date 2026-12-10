@@ -33,6 +33,7 @@ import { rich, useT } from '../core/i18n';
 import { viewPath } from '../routes';
 import { WorkspaceError, type Who } from '../core/session';
 import { CogitaHome } from './CogitaHome';
+import { PartialBanner, useWorldGate } from './WorldParts';
 import { cogitaTrail, type CogitaPart } from './parts';
 import { wholeBase } from './visibility';
 import { BASES_CHANGED } from './sources';
@@ -122,9 +123,12 @@ function LearnHome({ me, who, trail, part }: { me: Me; who: Who; trail: readonly
 
 /** Eine Baza wiedzy: ihr Speicher, abgeglichen, und darin Cogita — der Teil Wiedza oder Nauka. */
 function KnowledgeBase({ me, who, base, trail, part }: { me: Me; who: Who; base: OpenLibrary; trail: readonly string[]; part: CogitaPart }) {
-  const { store, failed } = useLibraryStore(me.ring, base);
+  /* 2026-12-10 — eine grosse Welt in Teilen: vor dem Laden fragen, welche Teile (`WorldParts.tsx`); bis dahin gleicht der Speicher nicht ab. */
+  const gate = useWorldGate(storeOf(me.ring, base), base.libraryId, base.writes, part);
+  const { store, failed } = useLibraryStore(me.ring, base, gate.hold);
   const t = useT();
   if (store === null) return null;
+  if (gate.screen !== null) return <>{gate.screen}</>;
   if (failed !== null && !store.loaded) return <p className="wk-error">{failed}</p>;
   if (!store.loaded) return <p className="wk-lede">{t('cogitaLearnRun.learnView.opening')}</p>;
   /* 2026-10-17 — gezählt im Speicher, nicht aus der Liste beim Öffnen: die Zahl wächst mit, während man hinzufügt (Formularze dodawania). */
@@ -132,6 +136,7 @@ function KnowledgeBase({ me, who, base, trail, part }: { me: Me; who: Who; base:
   return (
     <>
       <PageHeader title={base.name} meta={base.writes ? t('cogitaLearnRun.learnView.entries', { count: entries }) : t('cogitaLearnRun.learnView.entriesLearning', { count: entries })} />
+      {store.partial && <PartialBanner store={store} />}
       <CogitaHome me={me} who={who} library={base} store={store} trail={trail} part={part} />
     </>
   );

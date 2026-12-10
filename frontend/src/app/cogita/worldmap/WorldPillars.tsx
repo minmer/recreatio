@@ -36,6 +36,10 @@ import { scoreColour, scoreHue } from '../scoreColour';
 import { hourOf, keepLight, keptLight, mapPalette, MAP_LIGHTS, type MapLight, type MapPalette } from './wmDaylight';
 import { clamp01, DOT_OF, easeInOut, FLASH_MS, PTS_MS, scheduleOf, type PlaySchedule, type WorldPlayback } from './wmViews';
 import { zoomFor, type SharedCam } from '../follow/followModel';
+import type { Ghost, Outline } from './wmParts';
+
+const NO_GHOSTS: readonly Ghost[] = [];
+const NO_OUTLINES: readonly Outline[] = [];
 
 const FORE_FIRST = Math.sin((50 * Math.PI) / 180);
 /** Ab diesem Zoom (Bildpunkte je Einheit) sind Vertiefungen zu sehen. */
@@ -294,6 +298,13 @@ interface PillarsProps {
   readonly onCamera?: (cam: SharedCam) => void;
   readonly follow?: SharedCam | null;
   readonly following?: boolean;
+  /**
+   * 2026-12-10 (eine Welt in Teilen, `wmParts.ts`) — graue Türme ausserhalb der geladenen Teile (an ihrer gespeicherten Stelle, nur zum
+   * Sehen; ein Klick: `onPickGhost`) und die Umrisse der geladenen Teile mit ihren Namen.
+   */
+  readonly ghosts?: readonly Ghost[];
+  readonly outlines?: readonly Outline[];
+  readonly onPickGhost?: (id: string) => void;
 }
 
 interface MapSign {
@@ -502,6 +513,47 @@ function drawStar(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
 }
 
 /** Das Gabelzeichen an einem Umsteigeort, an dem man abbiegen kann (§8.3). */
+/**
+ * 2026-12-10 — EINE WELT IN TEILEN: je geladener Teil ein gestrichelter Umriss mit seinem Namen; ausserhalb graue Scheiben (die Türme
+ * anderer Teile, die hier vorausgesetzt werden), ihr Name erst, wenn sie gross genug sind.
+ */
+function drawParts(ctx: CanvasRenderingContext2D, v: ReturnType<typeof viewOf>, outlines: readonly Outline[], ghosts: readonly Ghost[], pal: Palette, w: number, h: number): void {
+  ctx.save();
+  ctx.setLineDash([7, 5]);
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = rgbCss(mix(pal.ink, pal.land, 0.35));
+  ctx.font = '600 12px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  for (const o of outlines) {
+    ctx.beginPath();
+    for (let i = 0; i < o.points.length; i += 2) { const [x, y] = toScr(v, o.points[i]!, o.points[i + 1]!, 0); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+    ctx.closePath();
+    ctx.stroke();
+    const [lx, ly] = toScr(v, o.label.x, o.label.y, 0);
+    if (lx < -200 || lx > w + 200 || ly < -40 || ly > h + 40) continue;
+    const tw = ctx.measureText(o.name).width;
+    ctx.fillStyle = rgbCss(pal.surface);
+    ctx.fillRect(lx - tw / 2 - 6, ly - 18, tw + 12, 18);
+    ctx.fillStyle = rgbCss(pal.ink);
+    ctx.fillText(o.name, lx, ly - 5);
+  }
+  ctx.setLineDash([3, 3]);
+  ctx.lineWidth = 1.2;
+  for (const g of ghosts) {
+    const [x, y] = toScr(v, g.x, g.y, 0);
+    const R = Math.max(5, g.r * v.s);
+    if (x + R < 0 || x - R > w || y + R < 0 || y - R > h) continue;
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = rgbCss(mix(pal.land, pal.ink, 0.18));
+    ctx.beginPath(); ctx.ellipse(x, y, R, R * v.fore, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = rgbCss(mix(pal.ink, pal.land, 0.5));
+    ctx.stroke();
+    if (R >= 14 && g.label !== '') { ctx.globalAlpha = 0.75; ctx.fillStyle = rgbCss(pal.ink); ctx.font = '500 11px system-ui, sans-serif'; ctx.fillText(g.label, x, y + R * v.fore + 13); }
+  }
+  ctx.restore();
+}
+
 function drawFork(ctx: CanvasRenderingContext2D, x: number, y: number, pal: Palette): void {
   ctx.save();
   ctx.fillStyle = rgbCss(pal.surface);
@@ -514,7 +566,7 @@ function drawFork(ctx: CanvasRenderingContext2D, x: number, y: number, pal: Pale
 
 export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function WorldPillars(props, ref) {
   const { scene, pillarWidth, heightScale, route = null, faint = null, chosen = null, marks = null, memoryKey, t, onHover, onPick, onPickLane, onPickHome, onPickJunction, onHoverLane, onLead, onPlain, under = null, startAction = null, towerActions = null, compact = false, full = false, squeeze = false,
-    lit = null, portals = null, goal = null, tasks = null, playback = null, onPlayback, focus = null, hold = false, playAfter = 0, signs = [], chosenSign = null, onPickSign, hiddenLanes = null, onCamera, follow = null, following = false } = props;
+    lit = null, portals = null, goal = null, tasks = null, playback = null, onPlayback, focus = null, hold = false, playAfter = 0, signs = [], chosenSign = null, onPickSign, hiddenLanes = null, onCamera, follow = null, following = false, ghosts = NO_GHOSTS, outlines = NO_OUTLINES, onPickGhost } = props;
   const onCameraRef = useRef(onCamera);
   onCameraRef.current = onCamera;
   const followingRef = useRef(following);
@@ -956,6 +1008,10 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       ctx.beginPath(); ctx.ellipse(x, y, hm.r * vs, hm.r * vs * fore, 0, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = rgbCss(pal.casing); ctx.lineWidth = 2; ctx.stroke();
     }
+    /* 2026-12-10 — eine Welt in Teilen: die Umrisse der geladenen Teile und die grauen Türme ausserhalb (`wmParts.ts`). */
+    if (outlines.length > 0 || ghosts.length > 0) drawParts(ctx, v, outlines, ghosts, pal, size.w, size.h);
+    canvas.dataset.wmGhosts = String(ghosts.length);
+    canvas.dataset.wmOutlines = outlines.map((o) => o.key).join('|');
     canvas.dataset.wmLanesShown = String(lanesShown);
     canvas.dataset.wmMoving = moving ? '1' : '';
     canvas.dataset.wmLaneStyles = laneStyles.join(' ');
@@ -1779,7 +1835,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     canvas.dataset.wmHeld = play !== null && play.t0 === Infinity ? String(play.pb.id) : '';
     canvas.dataset.wmCovered = '0';
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [palette, size, scene, pillarWidth, heightScale, route, faint, chosen, marks, t, lit, portals, goal, tasks, focus, hoverLane, signs, chosenSign, hoverMark, markStates, hiddenLanes, laneStrokes, strokeKeys, hubSets, lanesIx, loopLanes, hoverPlace, phone]);
+  }, [palette, size, scene, pillarWidth, heightScale, route, faint, chosen, marks, t, lit, portals, goal, tasks, focus, hoverLane, signs, chosenSign, hoverMark, markStates, hiddenLanes, laneStrokes, strokeKeys, hubSets, lanesIx, loopLanes, hoverPlace, phone, ghosts, outlines]);
 
   const request = useCallback(() => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(draw); }, [draw]);
   useEffect(() => { request(); }, [request, cam]);
@@ -1854,6 +1910,14 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     if (scene.home === null || c === null) return false;
     const [hx, hy] = toScr(viewOf(c, size.w, size.h), scene.home.x, scene.home.y, 0);
     return Math.hypot(x - hx, y - hy) < Math.max(14, scene.home.r * c.s);
+  };
+  /** 2026-12-10 — ein grauer Turm unter dem Zeiger (eine Welt in Teilen). */
+  const hitGhost = (x: number, y: number): string | null => {
+    const c = camRef.current;
+    if (c === null || ghosts.length === 0) return null;
+    const v = viewOf(c, size.w, size.h);
+    for (const g of ghosts) { const [gx, gy] = toScr(v, g.x, g.y, 0); const R = Math.max(10, g.r * c.s); if (Math.hypot((x - gx) / R, (y - gy) / (R * v.fore)) <= 1) return g.id; }
+    return null;
   };
   const hitSign = (x: number, y: number): string | null => signsRef.current.find((b) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1)?.key ?? null;
   /** 2026-11-10 — eine Gabelung oder ein Tor unter dem Zeiger. */
@@ -1980,6 +2044,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     /* Eine Gabelung oder ein Tor ist über den Säulen gezeichnet: ihr Zeichen gewinnt. */
     const jn0 = hitJunction(p.x, p.y);
     if (jn0 !== null && onPickJunction !== undefined) { onPickJunction(jn0); return; }
+    const gh0 = onPickGhost === undefined ? null : hitGhost(p.x, p.y);
+    if (gh0 !== null) { onPickGhost!(gh0); return; }
     const seenNow = seenGrid.current ?? gridRef.current;
     let id = hit(p.x, p.y, seenNow);
     /* 2026-12-04 — ein Finger neben einer fernen, schmalen Säule trifft sie trotzdem (`nearSmall`): fern sind Säulen nur Stäbe. */

@@ -63,7 +63,7 @@ import { IMPLIED_EXAMPLE } from './impliedExample';
 export { IMPLIED_EXAMPLE } from './impliedExample';
 import { VARIANTS_EXAMPLE } from './variantsExample';
 export { VARIANTS_EXAMPLE } from './variantsExample';
-import { feedbackResolutions } from './feedbackImport';
+import { feedbackLeftOpen, feedbackResolutions } from './feedbackImport';
 import { isCross } from './worlds';
 import { quantitiesDescription } from '../core/quantities';
 import { generatorExprDescription } from '../pages/motion/expr';
@@ -86,6 +86,8 @@ const LIST_OF: Record<DocKind, string> = {
   reward: 'rewards',
   /* 2026-11-09 — die Lage der Weltkarte: gerechnet, nie exportiert oder eingespielt (spec §9.7). */
   worldmap: 'worldmaps',
+  /* 2026-12-10 — das Verzeichnis einer Welt in Teilen: gerechnet, nie exportiert oder eingespielt (`worldIndex.ts`). */
+  worldindex: 'worldindexes',
   /* 2026-11-12 (Prompt 25) — Wege zu einer Frage („Czego chcesz się dowiedzieć?", `worldmap/wmPaths.ts`). */
   qpath: 'paths',
   /* 2026-11-22 (Homer) — Unterrichtseinheiten (`unit/unitModel.ts`). */
@@ -219,7 +221,7 @@ export function exportCourse(lib: CogitaLibrary, name: string, only?: { entities
   const docs: Record<string, unknown[]> = {};
   for (const kind of DOC_KINDS) {
     /* 2026-11-09 — die Lage der Weltkarte ist gerechnet (nie im JSON eines Kurses, spec §9.7). */
-    if (kind === 'kind' || kind === 'merge' || kind === 'contribution' || kind === 'worldmap' || kind === 'feedback') continue;
+    if (kind === 'kind' || kind === 'merge' || kind === 'contribution' || kind === 'worldmap' || kind === 'worldindex' || kind === 'feedback') continue;
     if (only?.docs !== undefined && !only.docs.has(kind)) continue;
     docs[LIST_OF[kind]] = lib.docs(kind).filter((e) => lib.isOwn(e.id)).map((e) => docJson(lib, kind, e.id, e.data));
   }
@@ -452,8 +454,14 @@ export interface ImportPlan {
   readonly removals?: readonly ImportRemoval[];
 }
 
+/** 2026-12-10 — ändert der Plan die Daten eines Eintrags (ohne die Buchhaltung `_…`)? */
+const changedData = (before: Readonly<Record<string, unknown>> | undefined, after: Readonly<Record<string, unknown>>): boolean => {
+  const plain = (d: Readonly<Record<string, unknown>> | undefined) => JSON.stringify(Object.entries(d ?? {}).filter(([k]) => !k.startsWith('_')).sort(([x], [y]) => (x < y ? -1 : 1)));
+  return plain(before) !== plain(after);
+};
+
 /** 2026-11-03 — eine Löschung eines Imports. */
-interface ImportRemoval {
+export interface ImportRemoval {
   readonly id: string;
   readonly target: 'entity' | 'doc';
   /** Bei einem Dokument: seine Art. */
@@ -1111,6 +1119,9 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
   const resolved = feedbackResolutions(lib, doc, format === COURSE_FORMAT);
   docs.push(...resolved.docs);
   warnings.push(...resolved.warnings);
+  /* 2026-12-10 — "state": "remove": die Uwaga geht im selben Zapis; offene Uwagi an Geändertem/Gelöschtem, die die Datei nicht nennt: Warnung. */
+  for (const r of resolved.removals) if (!removing.has(r.id)) { removing.add(r.id); removals.push(r); }
+  if (format === COURSE_FORMAT) warnings.push(...feedbackLeftOpen(lib, new Set([...removing, ...entities.filter((e) => !e.isNew && changedData(lib.entry(e.id)?.data, e.data)).map((e) => e.id)]), resolved.named));
 
   /* 2026-10-25 — fremde Namen: ein anderes Dokument hat diese Einträge angelegt. */
   for (const [owner, names] of foreign) {
@@ -1770,12 +1781,15 @@ export function removalEffects(lib: CogitaLibrary, plan: Pick<ImportPlan, 'kinds
     darf auf eine Frage zeigen, die dieselbe Datei löscht — die Uwaga bleibt mit ihrer Notiz, ihr Ziel fehlt dann (wie bei jeder
     gespeicherten Uwaga, deren Eintrag gelöscht wurde).
   */
-  const historyKind = (k: DocKind) => k === 'merge' || k === 'contribution' || k === 'kind' || k === 'worldmap' || k === 'feedback';
+  const historyKind = (k: DocKind) => k === 'merge' || k === 'contribution' || k === 'kind' || k === 'worldmap' || k === 'worldindex' || k === 'feedback';
   for (const k of DOC_KINDS) {
     if (historyKind(k)) continue;
     for (const d of lib.docs(k)) if (lib.isOwn(d.id) && !gone.has(d.id)) afterDocs.set(d.id, { kind: k, data: d.data });
   }
-  for (const d of plan.docs) if (!gone.has(d.id) && d.kind !== 'feedback') afterDocs.set(d.id, { kind: d.kind, data: d.data });
+  /* 2026-12-10 — eine Uwaga erkennt man auch an ihrer Form (worauf + Art), falls sie unter einer anderen Art ankommt. */
+  const isFeedback = (d: { readonly kind: DocKind; readonly data: Readonly<Record<string, unknown>> }) => d.kind === 'feedback' || (isObject(d.data.target) && typeof d.data.category === 'string' && typeof d.data.state === 'string');
+  for (const [id, d] of [...afterDocs]) if (isFeedback(d)) afterDocs.delete(id);
+  for (const d of plan.docs) if (!gone.has(d.id) && !isFeedback(d)) afterDocs.set(d.id, { kind: d.kind, data: d.data });
   for (const [id, d] of afterDocs) {
     const title = docTitle(d.kind, d.data);
     if (d.kind === 'collection' && Array.isArray(d.data.list)) {
@@ -1821,7 +1835,7 @@ export function withRemovals(lib: CogitaLibrary, plan: ImportPlan): { plan: Impo
 /** In welcher Reihenfolge Dokumente einer Art nach den anderen kommen: was andere nennen, zuerst. */
 const DOC_ORDER: Readonly<Record<DocKind, number>> = {
   collection: 0, graphic: 0, template: 1, addform: 1, look: 1, rules: 1, values: 1, settings: 1, reward: 1, kind: 1,
-  view: 2, revision: 3, flow: 4, anchor: 5, qpath: 5, unit: 6, merge: 6, contribution: 6, worldmap: 7, feedback: 7
+  view: 2, revision: 3, flow: 4, anchor: 5, qpath: 5, unit: 6, merge: 6, contribution: 6, worldmap: 7, worldindex: 7, feedback: 7
 };
 
 /**
