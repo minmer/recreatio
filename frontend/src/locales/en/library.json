@@ -431,5 +431,22 @@
     "mergeHere": "Merge into this one",
     "pickOther": "Merge another entry into this one",
     "pickPlaceholder": "Search by title or key"
+  },
+  "join": {
+    "same": "A library cannot be joined into itself.",
+    "title": "Join into another library",
+    "hint": "Moves every entry of this library — works, quotes, persons, full texts with all their parts — into the chosen library, each with its id, so every reference (quotes, texts, Scriptorium, knowledge bases) keeps pointing at it. Works that are surely the same (same ISBN, ISMN or DOI) are merged; other editions stay separate works. This library is empty afterwards.",
+    "into": "Into",
+    "choose": "— choose a library —",
+    "understood": "I understand: all {count} entries move to “{name}”, which {who} can read.",
+    "run": "Join",
+    "starting": "Starting…",
+    "progress": "Moving {done} of {total}…",
+    "done": "Done: {moved} entries and {parts} text parts moved, {merged} works merged.",
+    "keys": "Keys taken there got new ones (the old keys keep working): {list}.",
+    "keptApart": "Same ISBN, but both have a full text — not merged, check them: {list}.",
+    "unsure": "Possible duplicates to check: {n}",
+    "failed": "Not moved: {list}. Run it again to move the rest.",
+    "empty": "This library is now empty — you can delete it below."
   }
 }

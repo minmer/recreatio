@@ -463,5 +463,22 @@
     "mergeHere": "Scal z tym wpisem",
     "pickOther": "Scal inny wpis z tym",
     "pickPlaceholder": "Szukaj po tytule lub kluczu"
+  },
+  "join": {
+    "same": "Biblioteki nie można połączyć z nią samą.",
+    "title": "Połącz z inną biblioteką",
+    "hint": "Przenosi każdy wpis tej biblioteki — dzieła, cytaty, osoby, pełne teksty ze wszystkimi częściami — do wybranej biblioteki, każdy z jego identyfikatorem, więc każde odwołanie (cytaty, teksty, Skryptorium, bazy wiedzy) dalej na niego wskazuje. Dzieła na pewno te same (ten sam ISBN, ISMN albo DOI) zostają scalone; inne wydania pozostają osobnymi dziełami. Potem ta biblioteka jest pusta.",
+    "into": "Do",
+    "choose": "— wybierz bibliotekę —",
+    "understood": "Rozumiem: wszystkie wpisy ({count}) przejdą do „{name}”, którą czyta {who}.",
+    "run": "Połącz",
+    "starting": "Zaczynam…",
+    "progress": "Przenoszę {done} z {total}…",
+    "done": "Gotowe: przeniesione wpisy: {moved}, części tekstów: {parts}; scalone dzieła: {merged}.",
+    "keys": "Klucze zajęte tam dostały nowe (stare dalej działają): {list}.",
+    "keptApart": "Ten sam ISBN, ale oba mają pełny tekst — nie scalono, sprawdź: {list}.",
+    "unsure": "Możliwe duplikaty do sprawdzenia: {n}",
+    "failed": "Nie przeniesiono: {list}. Uruchom ponownie, aby przenieść resztę.",
+    "empty": "Ta biblioteka jest teraz pusta — możesz ją usunąć poniżej."
   }
 }

@@ -61,8 +61,10 @@ import {
 } from '../library/libraryKinds';
 import { citedKeys } from '../library/libraryMarkup';
 import { texSource } from '../core/tex';
-import { blockLabels, blockPages, boxesOf, pageSeriesIn, pieces, placeLabel, readManifest, readPart, statementHead, texSearchText, type SourceBlock } from '../library/sourceText';
+import { blockLabels, blockPages, boxesOf, pageSeriesIn, pieces, placeInManifest, placeLabel, readManifest, readPart, statementHead, texSearchText, type SourceBlock } from '../library/sourceText';
 import type { LibraryStore } from '../library/libraryStore';
+import { partRev, textRev } from '../library/textEdit';
+import { checkQuote } from '../library/quoteCheck';
 import { workBriefs, type WorkBrief } from '../scriptorium/work/workBrief';
 import { knowledgeFrom, knowledgeOf, type WorkEntity } from '../scriptorium/work/workKnowledge';
 
@@ -173,6 +175,8 @@ export interface SnapshotBlock {
   readonly within?: readonly string[];
   /** 2026-11-01 — die Wzory als Zeile Text (α, ∫, ℝ) — damit `search_text` sie auch so findet. */
   readonly search?: string;
+  /** 2026-12-10 — der Block, wie gespeichert (flach, Aussagen mit `id`/`in`) — nur in Format 2, für `export_text`. */
+  readonly src?: SourceBlock;
 }
 
 export interface SnapshotText {
@@ -183,7 +187,9 @@ export interface SnapshotText {
   readonly scheme: string;
   readonly edition?: Readonly<Record<string, unknown>>;
   readonly pageSeries?: readonly string[];
-  readonly parts: readonly { readonly key: string; readonly label: string; readonly order: number; readonly first?: string; readonly last?: string; readonly pages?: readonly [number, number]; readonly blocks: readonly SnapshotBlock[] }[];
+  readonly parts: readonly { readonly key: string; readonly label: string; readonly order: number; readonly first?: string; readonly last?: string; readonly pages?: readonly [number, number]; readonly rev?: string; readonly blocks: readonly SnapshotBlock[] }[];
+  /** 2026-12-10 — der Stand des ganzen Textes (`textRev`); je Teil `rev` (`partRev`) — Korrekturen nennen ihn. */
+  readonly rev?: string;
 }
 
 export interface SnapshotEntry {
@@ -331,7 +337,7 @@ export function refsOf(entry: { readonly id: string; readonly data: Readonly<Rec
 /* -- Die Abschrift -------------------------------------------------------------------------- */
 
 /** Bibliothek oder Skryptorium: die Einträge der Arten dieses Teils (alte Arten bleiben unter „Stare wpisy", nicht hier). */
-function sourceEntries(part: ScopePart, look: Lookup): SnapshotEntry[] {
+function sourceEntries(part: ScopePart, look: Lookup, quoteCheck: QuoteChecker = () => undefined): SnapshotEntry[] {
   const own = new Set((part.kind === 'liturgy' ? LITURGY_KINDS : part.kind === 'books' ? LIBRARY_KINDS : WRITING_KINDS).map((k) => k.kind));
   const out: SnapshotEntry[] = [];
   /* 2026-11-09 — kanonisch heisst: wie die App exportiert (Teilungen als Stücke, ohne was die App zählt) — importierbar wie es ist. */
@@ -354,10 +360,44 @@ function sourceEntries(part: ScopePart, look: Lookup): SnapshotEntry[] {
       ...(entry.key === undefined || entry.key === '' ? {} : { key: entry.key }),
       ...(updatedOf(entry) === undefined ? {} : { updatedAt: updatedOf(entry) }),
       ...(refs.length === 0 ? {} : { refs }),
-      data: fieldData(shownMarkup(entry.kind, entry.data, look))
+      data: withTextCheck(fieldData(shownMarkup(entry.kind, entry.data, look)), entry.kind === 'quote' ? quoteCheck(entry) : undefined)
     });
   }
   return out;
+}
+
+/* -- 2026-12-10 — Zitate gegen die vollen Texte (quoteCheck.ts), für MCP: get_entry zeigt `textCheck` ---------------------- */
+
+type QuoteChecker = (entry: LibEntry) => Record<string, unknown> | undefined;
+
+const withTextCheck = (data: Readonly<Record<string, unknown>>, check: Record<string, unknown> | undefined): Readonly<Record<string, unknown>> =>
+  check === undefined ? data : { ...data, textCheck: check };
+
+/** Ein Zitat gegen den Text seines Werks in diesem Link (nur dasselbe Werk; Texte anderer Ausgaben weichen natürlich ab). */
+export function quoteCheckerOf(parts: readonly ScopePart[]): QuoteChecker {
+  const byWork = new Map<string, ScopeText>();
+  for (const p of parts) for (const text of p.texts ?? []) {
+    const work = readManifest(text.entry.data).work;
+    if (work !== '' && !byWork.has(work)) byWork.set(work, text);
+  }
+  return (entry) => {
+    const workId = ids(entry.data, 'work')[0];
+    const quote = typeof entry.data.text === 'string' ? entry.data.text : '';
+    const locator = typeof entry.data.locator === 'string' ? entry.data.locator : '';
+    const text = workId === undefined ? undefined : byWork.get(workId);
+    if (text === undefined || quote.trim() === '') return undefined;
+    const manifest = readManifest(text.entry.data);
+    const at = locator.trim() === '' ? undefined : placeInManifest(manifest, locator);
+    const part = at?.status === 'found' ? at.part : undefined;
+    const stored = part === undefined ? undefined : text.parts.find((x) => x.id === part.id);
+    if (part === undefined || stored === undefined) return { state: 'placeNotInText' };
+    const v = checkQuote(quote, readPart(stored.data).blocks, locator, manifest.scheme, manifest.edition);
+    return {
+      state: v.state, part: part.key, similarity: v.similarity,
+      ...(v.found === undefined ? {} : { textReads: v.found }),
+      ...(v.missing === undefined || v.missing.length === 0 ? {} : { missing: v.missing })
+    };
+  };
 }
 
 const updatedOf = (entry: LibEntry): string | undefined => {
@@ -434,7 +474,7 @@ function blockText(b: SourceBlock): string {
  * das Werk im Link ist), seine Regel der Stellen und seine Teile Block für Block. `at` ist die
  * Stelle, zu der ein Block gehört — auch geerbt —, so geschrieben, wie die App sie schreibt.
  */
-export function snapshotTexts(texts: readonly ScopeText[], look: Lookup): SnapshotText[] {
+export function snapshotTexts(texts: readonly ScopeText[], look: Lookup, raw = false): SnapshotText[] {
   const out: SnapshotText[] = [];
   for (const text of texts) {
     const manifest = readManifest(text.entry.data);
@@ -442,7 +482,9 @@ export function snapshotTexts(texts: readonly ScopeText[], look: Lookup): Snapsh
     const series = new Set<string>(manifest.parts.flatMap((p) => p.series ?? []));
     const parts = manifest.parts.map((p) => {
       const found = text.parts.find((x) => x.id === p.id);
-      const blocks = found === undefined ? [] : readPart(found.data).blocks;
+      const read = found === undefined ? undefined : readPart(found.data);
+      const blocks = read?.blocks ?? [];
+      const rev = raw && read !== undefined ? partRev({ label: read.label, order: read.order, blocks }) : undefined;
       const pages = blockPages(blocks);
       for (const key of pageSeriesIn(blocks)) series.add(key);
       /* 2026-11-01 — Aussagen: in welchen ein Block steht (ihre Art), wo eine endet. */
@@ -455,6 +497,7 @@ export function snapshotTexts(texts: readonly ScopeText[], look: Lookup): Snapsh
       return {
         key: p.key, label: p.label, order: p.order,
         ...(p.first === undefined ? {} : { first: p.first }), ...(p.last === undefined ? {} : { last: p.last }), ...(p.pages === undefined ? {} : { pages: p.pages }),
+        ...(rev === undefined ? {} : { rev }),
         blocks: blocks.map((b, i): SnapshotBlock => {
           const own = b.loc !== undefined && b.loc.trim() !== '' ? b.loc.trim() : undefined;
           if (own !== undefined && b.type !== 'note' && b.type !== 'page') current = own;
@@ -474,7 +517,8 @@ export function snapshotTexts(texts: readonly ScopeText[], look: Lookup): Snapsh
             ...(labels.length === 0 ? {} : { labels }),
             ...(end === undefined ? {} : { end }),
             ...(within.length === 0 ? {} : { within }),
-            ...(search === '' ? {} : { search })
+            ...(search === '' ? {} : { search }),
+            ...(raw ? { src: b } : {})
           };
         })
       };
@@ -486,6 +530,7 @@ export function snapshotTexts(texts: readonly ScopeText[], look: Lookup): Snapsh
       scheme: manifest.scheme,
       ...(Object.keys(manifest.edition).length === 0 ? {} : { edition: { ...manifest.edition } }),
       ...(series.size === 0 ? {} : { pageSeries: [...series] }),
+      ...(raw && parts.every((p) => p.rev !== undefined) ? { rev: textRev(parts.map((p) => ({ key: p.key, rev: p.rev! }))) } : {}),
       parts
     });
   }
@@ -499,6 +544,7 @@ export interface IndexChunk { readonly hash: string; readonly from: number; read
 export interface IndexPart {
   readonly key: string; readonly label: string; readonly order: number;
   readonly first?: string; readonly last?: string; readonly pages?: readonly [number, number];
+  readonly rev?: string;
   readonly blocks: number; readonly words: number; readonly chunks: readonly IndexChunk[];
 }
 export interface IndexText extends Omit<SnapshotText, 'parts'> {
@@ -546,7 +592,7 @@ export function chunkBlocks(blocks: readonly SnapshotBlock[], max = CHUNK_JSON):
  */
 export async function snapshotTextObjects(scope: readonly ScopePart[], libraryId: string, hash: (json: string) => Promise<string> = sha256Hex): Promise<TextObjects> {
   const texts = scope.find((p) => p.store.libraryId === libraryId)?.texts ?? [];
-  const full = snapshotTexts(texts, scopeLookup(scope, basesOf(scope)));
+  const full = snapshotTexts(texts, scopeLookup(scope, basesOf(scope)), true);
   const chunks = new Map<string, string>();
   const index: IndexText[] = [];
   for (const [i, t] of full.entries()) {
@@ -611,7 +657,7 @@ export function snapshotDoc(parts: readonly ScopePart[], libraryId: string, made
   const bases = basesOf(parts);
   const look = scopeLookup(parts, bases);
   const lib = bases.get(libraryId);
-  const entries = part.kind === 'knowledge' && lib !== undefined ? baseEntries(part, lib, look) : sourceEntries(part, look);
+  const entries = part.kind === 'knowledge' && lib !== undefined ? baseEntries(part, lib, look) : sourceEntries(part, look, quoteCheckerOf(parts));
   const worked = part.kind === 'writing' ? worksOf(part, look, basesOf(parts, true)) : { works: [] as WorkBrief[] };
   const works = worked.works;
   return {

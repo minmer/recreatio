@@ -78,6 +78,45 @@ internal static class ImportCheckChecks
         check(text.Ok && !textSays.Contains("overlap") && textSays.Contains("\\Delta S") && !textSays.Contains("still running"),
             $"source-text on the server: no false overlap between branches, formulas typeset with a split suggested: {textSays}");
 
+        /* 2026-12-10 — Korrekturen an einem gespeicherten Text: was das Dokument braucht, der Export verschachtelt, die Prüfung dagegen. */
+        var needs = AiMcpTools.TextNeeds("""
+            { "format": "recreatio/source-text", "version": 1, "work": "@mszal", "portions": [
+              { "portion": { "key": "r9", "oldKey": "r1" } },
+              { "portion": { "key": "r2" }, "take": [ { "key": "r2" }, { "key": "x1", "work": "@inne" } ] } ] }
+            """);
+        check(needs.Count == 2 && needs["@mszal"]!.SetEquals(["r9", "r1", "r2"]) && needs["@inne"]!.SetEquals(["x1"]), "TextNeeds: keys, old keys and taken parts per work");
+        check(AiMcpTools.TextNeeds("""{ "work": "@mszal", "base": "x", "replace": [] }""")["@mszal"] is null, "TextNeeds: base/replace need the whole text");
+        static AiAccess.TextBlock Raw(int i, string json) { using var d = JsonDocument.Parse(json); return new AiAccess.TextBlock { Index = i, Type = "x", Text = "", Src = d.RootElement.Clone() }; }
+        var nested = AiMcpTools.NestedBlocks([
+            Raw(0, """{ "type": "heading", "text": "H" }"""),
+            Raw(1, """{ "type": "statement", "id": "s1", "kind": "theorem", "label": "T 1" }"""),
+            Raw(2, """{ "type": "paragraph", "text": "in", "in": "s1" }"""),
+            Raw(3, """{ "type": "paragraph", "text": "after" }""")]).ToJsonString();
+        check(nested == """[{"type":"heading","text":"H"},{"type":"statement","kind":"theorem","label":"T 1","blocks":[{"type":"paragraph","text":"in"}]},{"type":"paragraph","text":"after"}]""",
+            $"export_text nests statements like nestBlocks (no id/in left): {nested}");
+        using (var chunk = JsonDocument.Parse("""{ "blocks": [ { "type": "paragraph", "text": "a", "src": { "type": "paragraph", "text": "a", "loc": "1" } }, { "type": "paragraph", "text": "b" } ] }"""))
+        {
+            var read = AiAccess.BlocksOf(chunk.RootElement.GetProperty("blocks"), 5);
+            check(read[0].Src?.GetProperty("loc").GetString() == "1" && read[0].Index == 5 && read[1].Src is null, "snapshot blocks carry the stored block (src); an older chunk has none (export_text then asks for a rebuild)");
+        }
+        const string stored = """
+            { "texts": [ { "ref": "@mszal", "workId": "w-mszal", "workKey": "mszal", "workTitle": "Mszał", "scheme": "pages", "collection": "Test", "parts": [
+              { "key": "r1", "label": "Rozdział 1", "order": 1, "blocks": [ { "type": "heading", "text": "Rozdział 1" }, { "type": "paragraph", "text": "Tekst z błendem." } ] },
+              { "key": "r2", "label": "Rozdział 2", "order": 2 } ] } ] }
+            """;
+        var relabel = AiMcpTools.CheckResultOf((await ImportCheck.RunAsync("source-text", """
+            { "format": "recreatio/source-text", "version": 1, "work": "@mszal", "portions": [ { "portion": { "key": "r1", "label": "Rozdział pierwszy" } } ] }
+            """, null, "en", CancellationToken.None, stored)).Json, null, null, null, 0);
+        check(relabel.Ok && relabel.Note!.Contains("Mszał") && relabel.Changes.Any(c => c.Contains("Rozdział pierwszy")), $"check_import against the stored text: a relabel keeps the stored blocks: {string.Join(" | ", relabel.Changes)} {relabel.Note}");
+        var noRev = AiMcpTools.CheckResultOf((await ImportCheck.RunAsync("source-text", """
+            { "format": "recreatio/source-text", "version": 1, "work": "@mszal", "portions": [ { "portion": { "key": "r1" }, "edits": [ { "n": 1, "delete": true } ] } ] }
+            """, null, "en", CancellationToken.None, stored)).Json, null, null, null, 0);
+        check(!noRev.Ok && noRev.Errors.Any(e => e.Text.Contains("rev")), "check_import: edits without rev are blocked");
+        var notLoaded = AiMcpTools.CheckResultOf((await ImportCheck.RunAsync("source-text", """
+            { "format": "recreatio/source-text", "version": 1, "work": "@mszal", "portions": [ { "portion": { "key": "r2" }, "remove": true, "rev": "0" } ] }
+            """, null, "en", CancellationToken.None, stored)).Json, null, null, null, 0);
+        check(!notLoaded.Ok && notLoaded.Errors.Any(e => e.Text.Contains("could not be loaded")), "check_import: a part without blocks is never treated as empty");
+
         /* 5. Die Form der Antwort: Zahlen ganz, Zeilen und Beispiele gekürzt. */
         var many = JsonSerializer.Serialize(new
         {

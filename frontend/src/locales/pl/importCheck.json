@@ -30,5 +30,8 @@
   "combinedEmpty": "Sekcja wiedzy została zaplanowana wobec PUSTEJ bazy wiedzy (rodzaje i wpisy, które już ma, są tu nieznane) — podaj collection = bazę wiedzy dzieła, by sprawdzić dokładnie.",
   "combinedBase": "Sekcja wiedzy została zaplanowana wobec bazy wiedzy „{base}” tak, jak pokazuje ją jej odpis dla AI.",
   "workTemplateRead": "Szablon dzieła „{name}”: poziomy {levels}, rodzaje fragmentów {kinds}, reguły {rules}, szablony jednostek {units}, rodzaje wiedzy {knowledge}.",
-  "workTemplateNote": "Odczytany i sprawdzony jak w aplikacji (nowe dzieło z szablonu albo Skryptorium → Szablony → własny szablon); sprawdzenie niczego nie tworzy."
+  "workTemplateNote": "Odczytany i sprawdzony jak w aplikacji (nowe dzieło z szablonu albo Skryptorium → Szablony → własny szablon); sprawdzenie niczego nie tworzy.",
+  "storedText": "Sprawdzono względem zapisanego tekstu „{title}” ({parts} części, zbiór „{collection}”) tak, jak pokazuje go jego odpis dla AI — jeśli właściciel go od tego czasu zmienił, import w aplikacji odmówi przez „rev”/„base”.",
+  "storedTextNote": "Nie wszystko dało się przeczytać: {note}.",
+  "noStoredText": "Ten dokument zmienia zapisany tekst, ale w udostępnionych zbiorach nie ma czytelnego tekstu „{work}” — sprawdzono względem pustego tekstu (list_texts pokazuje teksty; „work” jak tam)."
 }

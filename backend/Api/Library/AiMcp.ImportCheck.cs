@@ -160,10 +160,18 @@ public sealed partial class AiMcpTools
             }
         }
 
+        /* 2026-12-10 — ein Text der Bibliothek: gegen den gespeicherten Text (Korrekturen, Teilen, Zusammenlegen), wie die Abschrift ihn zeigt. */
+        string? textsJson = null;
+        if (string.Equals(format.Trim(), "source-text", StringComparison.OrdinalIgnoreCase))
+        {
+            using var o = await OpenAsync(http, db, config, cancellationToken);
+            textsJson = await StoredTextsJsonAsync(o, documentJson, cancellationToken);
+        }
+
         ImportCheck.Outcome outcome;
         try
         {
-            outcome = await ImportCheck.RunAsync(format.Trim(), documentJson, baseJson, language ?? "pl", cancellationToken);
+            outcome = await ImportCheck.RunAsync(format.Trim(), documentJson, baseJson, language ?? "pl", cancellationToken, textsJson);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (ImportCheck.BusyException busy) { throw new McpException(busy.Message); }

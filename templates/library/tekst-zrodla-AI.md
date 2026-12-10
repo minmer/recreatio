@@ -53,7 +53,8 @@ Wniosek: **każdy fragment, który ktoś może chcieć zacytować, musi mieć ad
 
 - `get_import_format("work-with-text")` / `("source-text")` — format; ten przewodnik osobno: `guide-source-text`.
 - **Sprawdzenie przed oddaniem**: `check_import` z formatem `work-with-text` (nowe dzieło, cały dokument, także z `"portions"`) — uruchamia ten sam plan importu co aplikacja, nic nie zapisuje. Dokument większy niż ok. 100 kB: najpierw `start_upload`, potem `check_import` z `upload`. Limit `check_import`: 32 MiB znaków.
-  - `check_import` z formatem `source-text` czyta też dokument z `"portions"` i pokazuje ten sam podgląd co aplikacja (jedna linia na część, ostrzeżenia o nakładaniu się między częściami). Sprawdza na przykładowym dziele bez tekstu: nakładania z częściami, które już są w Bibliotece, nie zobaczy — to pokaże dopiero podgląd importu w aplikacji.
+  - `check_import` z formatem `source-text` czyta też dokument z `"portions"` i pokazuje ten sam podgląd co aplikacja (jedna linia na część, ostrzeżenia o nakładaniu się między częściami). Od 2026-12-10: jeśli `"work"` wskazuje dzieło, którego pełny tekst jest w udostępnionych zbiorach, sprawdza **względem tego zapisanego tekstu** (zastąpienia, nakładanie z istniejącymi częściami, poprawki z § 14.1; `note` mówi, z jakim tekstem). Bez takiego tekstu — na przykładowym dziele bez tekstu.
+  - **`export_text(text, part?, start?, indexed?, maxChars?)`** — zapisany tekst w formacie importu, z `base` i `rev` (§ 14.1).
   - `check_import` z `work-with-text` sprawdza na pustej Bibliotece: nie wie, czy dzieło o tym kluczu już istnieje (§ 2.1).
   - Oba składają każdy wzór tym samym KaTeX co czytnik, z `edition.macros` (§ 9.1) i tymi samymi regułami miejsc (§ 6.4–6.5) — kod aplikacji uruchomiony na serwerze.
   - **Wywołanie**: `check_import(format: "source-text" | "work-with-text", document: <obiekt JSON albo tekst JSON>, language: "pl" | "en" | "de")` → `ok`, `summary`, `changes` (linie podglądu), `errors` (blokują import), `warnings` (jednakowe zgrupowane: `text`, `count`, `examples`), `note` (na czym sprawdzono). Długi tekst w kawałkach: `document` = kawałek tekstu JSON, `part` = 1…`of` (≤ 500), wspólne `upload` (własny identyfikator); sprawdzenie rusza po ostatnim kawałku (`partsMissing` do tego czasu).
@@ -303,9 +304,39 @@ Konwertery EPUB rozbijają matematykę na elementy HTML: `<i>v</i><sup>2</sup>`,
 
 - To samo dzieło: ten sam klucz (`"work": "@klucz"`), te same klucze części, ten sam `scheme`.
 - Część z tym samym `key` **zastępuje** poprzednią w całości [sprawdzone]; identyczna — nic się nie zapisuje. Części **niewymienione w dokumencie zostają bez zmian** [sprawdzone]. Nowy `key` — dochodzi nowa część.
-- **[ograniczenie]** Import nie usuwa i nie zmienia nazwy klucza części. Podział części: zastąp starą część pierwszą połową (ten sam `key`), drugą dodaj z nowym kluczem. Połączenie: zastąp jedną część całością; drugiej import nie usunie — trzeba ją usunąć w aplikacji (inaczej podgląd ostrzeże o nakładaniu). Zmiana klucza = nowa część + usunięcie starej w aplikacji.
+- Od 2026-12-10 import także **poprawia, usuwa, przemianowuje, dzieli i łączy** zapisane części — § 14.1.
 - Odwołania (cytaty, Cogita, Skryptorium) wskazują **miejsca i strony**, nie klucze części ani numery bloków — przetrwają poprawkę, dopóki te same miejsca i strony są w tekście. Nie zmieniaj więc `loc`, reguły numeracji redakcyjnej ani numerów stron bez powodu w źródle.
 - Porównanie miejsc w `outline` uwzględnia rodzaj poziomu (§ 6.5) od 2026-12-08. **Żadne zapisane `loc` nie zmienia przez to znaczenia** i nic nie trzeba importować ponownie: zmieniło się tylko to, które pary miejsc uznaje się za nakładające — fałszywe ostrzeżenia między gałęziami znikają, cytaty trafiają jak wcześniej. Dodanie poziomu redakcyjnego nad istniejącymi `loc` (np. `cz. 3, …`) zmienia już adresy — rób to tylko przy pierwszym imporcie, nie w aktualizacji.
+
+### 14.1. Poprawki istniejącego tekstu (export_text → zmiany → check_import)
+
+1. **Pobierz tekst**: `export_text(text)` zwraca dokument dokładnie w formacie importu — bloki tak, jak są zapisane, `"base"` (stan całego tekstu) i przy każdej części `"rev"` (stan tej części). `indexed: true` daje bloki płasko z numerem `"n"` (do `edits` i `take`), domyślnie zagnieżdżone. Długi tekst przychodzi stronami (`NextPart`, `NextStart`); część niepełna ma `"partial"` i **nigdy** nie wraca jako `"blocks"` (import ją odrzuci — usunąłby resztę).
+2. **Napisz tylko zmiany** — ten sam `"work"`, ten sam `"base"`; przy każdej części dokładnie jeden rodzaj treści:
+
+| przy części | co robi | wymaga |
+|---|---|---|
+| `"blocks": […]` | część w całości (nowa albo zastąpiona) — jak dotąd | — (`rev` zalecany) |
+| `"edits": [ … ]` | poprawki zapisanych bloków; `n` liczone w stanie **przed** poprawkami | `"rev"` |
+| `"take": [ … ]` | część złożona z zapisanych części: podział, połączenie, przeniesienie z innego dzieła | — |
+| `"remove": true` | część znika | `"rev"` |
+| nic | bloki zostają; zmienia się `label`, `order` albo klucz (`"portion": {"key": "nowy", "oldKey": "stary"}`, identyfikator zostaje) | — |
+
+`edits`: `{"n": 12, "block": {…}, "was": "słowa, które teraz tam stoją"}` (zastąp; `was` — zabezpieczenie: blok musi je zawierać), `{"n": 12, "delete": true}`, `{"after": 12, "blocks": […]}` (wstaw za blokiem; `-1` = na początek), `{"into": 12, "blocks": […]}` (dopisz wewnątrz twierdzenia/dowodu). Blok w twierdzeniu, za którym coś wstawiasz, zostaje w twierdzeniu.
+
+`take`: `{"key": "rozdz-1", "first": 0, "last": 9}` — bloki 0–9 części `rozdz-1` (bez `first`/`last` — cała); z innego dzieła: `"work": "@inne"`; `"move": true` zabiera całą część z tamtego tekstu (w jednym zapisie: tu dochodzi, tam znika). Zakres nigdy nie tnie twierdzenia. Wszystko liczy się względem stanu przed importem, więc część może się podzielić sama: `rozdz-1` bierze bloki 0–9 siebie samej, nowa `rozdz-1b` — bloki od 10.
+
+Na poziomie dokumentu: `"replace": [{"find": "błendem", "with": "błędem", "count": 3, "parts": ["rozdz-1"]}]` — zamiana w całym tekście (w `text`, `title`, `alt`, listach, tabelach; nie w etykietach); **wymaga `"base"`**; `count` — ile razy ma wystąpić (inna liczba = błąd, nic się nie zmienia).
+
+3. **`check_import` (format `source-text`)** liczy zmiany względem zapisanego tekstu (z odpisu dla AI): podaje wiersz na część (np. „poprawki: 2 zmienione, 1 usunięty, 0 dodanych”), usunięcia, przeniesienia, i wszystkie błędy naraz. Gdy właściciel zmienił tekst po odczycie, `rev`/`base` się nie zgadzają — import w aplikacji odmawia; przeczytaj ponownie (`export_text`) i powtórz zmianę. Nic nie ginie po cichu.
+4. Każda nowa treść przechodzi te same sprawdzenia co zwykły import (miejsca, strony, przypisy, wzory, nakładanie) — przykład w § 18.11.
+
+### 14.2. Wydania, przekłady i cytaty bez pełnego tekstu
+
+- **Dzieło bez tekstu jest pełnoprawne.** Cytat (`quote`: `text`, `work`, `locator`) wskazuje dzieło także wtedy, gdy pełnego tekstu nie ma — utwórz dzieło (`library`), choćby tylko z tytułem, autorem i rokiem.
+- **Inne wydanie** (wydawnictwo, rok, przekład, opracowanie) to **osobne dzieło** z `"editionOf"` wskazującym oryginał; każde może mieć własny pełny tekst. Stron jednego wydania nigdy nie szuka się w innym; miejsca struktury (werset, numer, rozdział) — tak, z dopiskiem, że to tekst innego wydania.
+- **Cytat a pełny tekst**: gdy dzieło ma tekst, aplikacja porównuje cytat z tekstem w jego miejscu — zgodny / jest, ale gdzie indziej / różni się (z tym, co stoi w tekście) / nie znaleziono. Wielkość liter, interpunkcja i cudzysłowy się nie liczą, litery (z diakrytykami) tak; `…` i `[…]` to luki. Import tekstu ostrzega o cytatach dzieła, które różnią się od nowego tekstu; `get_entry` cytatu ma `textCheck`. Cytat się **nie** zmienia sam — to, co zapisał cytujący, zostaje; poprawia człowiek.
+- Dwa teksty tego samego wydania w jednej bibliotece to błąd (dwa wpisy dzieła o tym samym ISBN): połącz dzieła (zakładka „Duplikaty”) albo przenieś części przez `take` z `"move": true`.
+- **Łączenie bibliotek** (Ustawienia biblioteki → „Połącz z inną biblioteką”): wszystkie wpisy z identyfikatorami przechodzą do drugiej biblioteki, odwołania zostają; dzieła na pewno te same (ISBN/ISMN/DOI) są scalane, chyba że oba mają pełny tekst.
 
 ## 15. Rodzaje sprawdzania
 
@@ -351,10 +382,10 @@ Konwertery EPUB rozbijają matematykę na elementy HTML: `<i>v</i><sup>2</sup>`,
 ## 17. Ograniczenia obecnej wersji
 
 - Brak pola autora części (prace zbiorowe — § 13); brak pliku obrazu (tylko podpis i opis — § 10); brak oznaczenia numeracji redakcyjnej w danych (tylko `edition.note`).
-- Import nie usuwa części ani nie zmienia ich kluczy (§ 14).
+- Poprawki (§ 14.1) widzą tekst tak, jak pokazuje go odpis dla AI; odpis sprzed 2026-12-10 nie ma bloków w postaci zapisanej — `export_text` prosi wtedy, by właściciel raz otworzył Bibliotekę.
 - Nieznane pola bloków są pomijane bez ostrzeżenia (§ 5).
 - `numbered` po cichu odrzuca dalsze poziomy („nr 5, ak. 2” = „nr 5”).
-- `check_import` dla `source-text` nie zna tekstu, który już jest w Bibliotece (§ 2).
+- `check_import` dla `source-text` zna tekst, który już jest w Bibliotece, tylko gdy jest on w udostępnionych zbiorach (inaczej sprawdza względem pustego tekstu i mówi to w uwadze).
 - Ostrzeżenie o kolejności stron przy przeplatanych seriach bywa fałszywe (§ 7.3).
 - Numer przypisu powtarzający się w jednej części wymaga sztucznego `id` (§ 8); przypis wspólny dla dwóch części trzeba powielić (§ 8).
 - `outline`: zakres tylko na jednym poziomie w jednym `loc` („ak. 1–8”, nie „rozdz. 1, ak. 3 – rozdz. 2, ak. 4”); brak liter jako numerów; pojedyncza litera i/v/x/l/c/d/m czytana jako liczba rzymska (§ 6.4).
@@ -728,6 +759,35 @@ Format „source-text”: `rozdz-2` zastępuje poprzednią wersję (ten sam kluc
         { "type": "paragraph", "text": "Pod murem stoi kamienna ławka. Nikt nie pamięta, kto ją postawił." }
       ]
     }
+  ]
+}
+```
+
+### 18.11. Poprawki zapisanego tekstu (po `export_text` z `indexed: true`)
+
+Literówka w całym tekście, poprawka jednego akapitu, podział `rozdz-2` na dwie części, usunięcie zbędnej części i nowa nazwa `rozdz-3`. Wartości `base` i `rev` są przykładowe — biorą się z `export_text`.
+
+```json
+{
+  "format": "recreatio/source-text",
+  "version": 1,
+  "work": "@przyklad-ksiazka-1931",
+  "scheme": "pages",
+  "base": "3f2a9c41d07be815",
+  "replace": [ { "find": "wirydaża", "with": "wirydarza", "count": 2 } ],
+  "portions": [
+    {
+      "portion": { "key": "rozdz-1" },
+      "rev": "a1b2c3d4e5f60718",
+      "edits": [
+        { "n": 3, "block": { "type": "paragraph", "text": "Ogród zaczyna się od furtki, nie od muru." }, "was": "Ogród zaczyna się od muru" },
+        { "after": 3, "blocks": [ { "type": "paragraph", "text": "Akapit pominięty w pierwszym imporcie." } ] }
+      ]
+    },
+    { "portion": { "key": "rozdz-2" }, "rev": "0f1e2d3c4b5a6978", "take": [ { "key": "rozdz-2", "first": 0, "last": 3 } ] },
+    { "portion": { "key": "rozdz-2b", "label": "Rozdział II (dokończenie)", "order": 2.5 }, "take": [ { "key": "rozdz-2", "first": 4 } ] },
+    { "portion": { "key": "dodatek-roboczy" }, "rev": "9988776655443322", "remove": true },
+    { "portion": { "key": "rozdz-3-lawka", "oldKey": "rozdz-3", "label": "Rozdział III. Ławka" } }
   ]
 }
 ```

@@ -54,6 +54,7 @@ import { PickBar, PickBox, usePicked } from './EntryPick';
 import { OldEntries, oldEntriesOf } from './OldEntries';
 import { Duplicates } from './DuplicateBoxes';
 import { duplicatePairs } from './libraryDuplicates';
+import type { JoinReport } from './libraryJoin';
 import { WorkspaceError, type Who } from '../core/session';
 import { Loading } from '../ui/Loading';
 import { later } from '../ui/later';
@@ -288,7 +289,7 @@ function LibraryHome({ me, library, libraries, areas, trail, onChanged }: {
         {(old > 0 || tab === 'stare') && <a className={tab === 'stare' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={viewPath('library', library.libraryId, 'stare')}>{t('library.home.old')} <span className="lib-count">{old}</span></a>}
       </nav>
       <div className="wk-panel">
-        {tab === 'ustawienia' ? <Settings me={me} store={store} library={library} areas={areas} onChanged={onChanged} />
+        {tab === 'ustawienia' ? <Settings me={me} store={store} library={library} areas={areas} onChanged={onChanged} libraries={libraries} />
           : tab === 'json' ? <LibraryJson store={store} library={library} />
           : tab === 'mapa' ? <LibraryMap store={store} libraryId={library.libraryId} />
           : tab === 'duplikaty' ? <Duplicates store={store} libraryId={library.libraryId} writes={library.writes} />
@@ -433,7 +434,7 @@ function metaOf(entry: Entry, store: LibraryStore): string {
 
 /* -- Einstellungen ---------------------------------------------------------------------------- */
 
-function Settings({ me, store, library, areas, onChanged }: { me: Me; store: LibraryStore; library: OpenLibrary; areas: readonly AreaRow[]; onChanged: () => void }) {
+function Settings({ me, store, library, areas, onChanged, libraries = [] }: { me: Me; store: LibraryStore; library: OpenLibrary; areas: readonly AreaRow[]; onChanged: () => void; libraries?: readonly OpenLibrary[] }) {
   const [name, setName] = useState(library.name);
   const [understood, setUnderstood] = useState(false);
   const published = store.all().filter((e) => e.publishedAs !== null);
@@ -470,6 +471,8 @@ function Settings({ me, store, library, areas, onChanged }: { me: Me; store: Lib
         )}
       </section>
 
+      {library.writes && <JoinBox me={me} store={store} library={library} libraries={libraries} />}
+
       {library.writes && (
         <section className="wk-form lib-danger">
           <h2 className="wk-h2">{t('library.settings.delete')}</h2>
@@ -485,6 +488,67 @@ function Settings({ me, store, library, areas, onChanged }: { me: Me; store: Lib
       )}
       {failed !== null && <p className="wk-error">{failed}</p>}
     </>
+  );
+}
+
+/**
+ * 2026-12-10 — DIESE BIBLIOTHEK IN EINE ANDERE ÜBERFÜHREN (`libraryJoin.ts`): alles zieht mit seiner Kennung um, sicher gleiche
+ * Werke werden zusammengeführt; danach ist diese leer (löschen kann man sie unten). Vorher wird gesagt, wer drüben liest.
+ */
+function JoinBox({ me, store, library, libraries }: { me: Me; store: LibraryStore; library: OpenLibrary; libraries: readonly OpenLibrary[] }) {
+  const t = useT();
+  const targets = libraries.filter((l) => l.writes && l.libraryId !== library.libraryId && libraryKindOf(l) === libraryKindOf(library));
+  const [to, setTo] = useState('');
+  const [understood, setUnderstood] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [report, setReport] = useState<JoinReport | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const target = targets.find((l) => l.libraryId === to);
+  if (targets.length === 0) return null;
+  const run = async () => {
+    if (target === undefined) return;
+    setFailed(null);
+    setReport(null);
+    setBusy(t('library.join.starting'));
+    try {
+      const { joinLibrary } = await import('./libraryJoin');
+      setReport(await joinLibrary(store, storeOf(me.ring, target), (done, total) => setBusy(t('library.join.progress', { done, total }))));
+    } catch (e) {
+      setFailed(e instanceof WorkspaceError ? e.message : t('library.settings.failed'));
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <section className="wk-form">
+      <h2 className="wk-h2">{t('library.join.title')}</h2>
+      <p className="wk-hint">{t('library.join.hint')}</p>
+      <label className="wk-field"><span>{t('library.join.into')}</span>
+        <select value={to} disabled={busy !== null} onChange={(e) => { setTo(e.target.value); setUnderstood(false); }}>
+          <option value="">{t('library.join.choose')}</option>
+          {targets.map((l) => <option key={l.libraryId} value={l.libraryId}>{l.name}</option>)}
+        </select>
+      </label>
+      {target !== undefined && (
+        <label className="wk-check"><input type="checkbox" checked={understood} disabled={busy !== null} onChange={(e) => setUnderstood(e.target.checked)} />
+          {' '}{t('library.join.understood', { count: store.all().length, name: target.name, who: audienceWords(target) })}</label>
+      )}
+      <div className="wk-actions">
+        <button type="button" className="wk-btn" disabled={busy !== null || target === undefined || !understood} onClick={() => void run()}>{t('library.join.run')}</button>
+      </div>
+      {busy !== null && <p className="wk-note" role="status">{busy}</p>}
+      {report !== null && (
+        <div className="wk-note" role="status">
+          <p>{t('library.join.done', { moved: report.moved, parts: report.parts, merged: report.merged })}</p>
+          {report.keysChanged.length > 0 && <p>{t('library.join.keys', { list: report.keysChanged.map((k) => `${k.from} → ${k.to}`).join(', ') })}</p>}
+          {report.keptApart.length > 0 && <p>{t('library.join.keptApart', { list: report.keptApart.join('; ') })}</p>}
+          {report.unsure > 0 && target !== undefined && <p><a href={viewPath('library', target.libraryId, 'duplikaty')}>{t('library.join.unsure', { n: report.unsure })}</a></p>}
+          {report.failed.length > 0 && <p className="wk-error">{t('library.join.failed', { list: report.failed.slice(0, 8).map((f) => `${f.title}: ${f.error}`).join('; ') })}</p>}
+          {report.failed.length === 0 && <p>{t('library.join.empty')}</p>}
+        </div>
+      )}
+      {failed !== null && <p className="wk-error">{failed}</p>}
+    </section>
   );
 }
 

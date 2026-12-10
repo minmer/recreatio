@@ -60,7 +60,7 @@ let manifest;
 let workAfter;
 if (!('error' in firstPlan)) {
   workAfter = firstPlan.work;
-  for (const [i, d] of firstPlan.docs.entries()) {
+  for (const [i, d] of S.portionDocs(firstPlan.doc).entries()) {
     const p = S.planSourceImport(d, { work: workAfter, ...(manifest === undefined ? {} : { manifest }) });
     manifest = S.readManifest(S.nextManifest(manifest, workAfter.id, p, `part-${i}`));
   }

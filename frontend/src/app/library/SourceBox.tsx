@@ -16,7 +16,7 @@
  * (`sourceImport.ts`). Ein Dokument trägt einen Teil oder alle (`portions`).
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { WorkspaceError } from '../core/session';
 import { t as tApp, useT } from '../core/i18n';
@@ -26,12 +26,13 @@ import { Modal } from '../ui/Modal';
 import { useTexApi } from '../ui/tex/Tex';
 import { viewPath } from '../routes';
 import { libraryKindOf, type OpenLibrary } from './library';
-import { kindOf } from './libraryKinds';
+import { ids, kindOf, str } from './libraryKinds';
 import type { Entry, LibraryStore } from './libraryStore';
 import { workScheme } from './locations';
 import { finderOf } from './sourceFind';
-import { planWorkWithText, previewPortions, WORK_WITH_TEXT_EXAMPLE, workWithTextPrompt, writePortions } from './sourceImport';
-import { exportSourceText, portionDocs, readManifest, readPart, SOURCE_EXAMPLES, sourceTextPrompt, textsOfWork, type TextManifest } from './sourceText';
+import { keysNeeded, loadParts, planWorkWithText, previewPortions, WORK_WITH_TEXT_EXAMPLE, workWithTextPrompt, writePortions, type OtherText } from './sourceImport';
+import { readManifest, readPart, SOURCE_EXAMPLES, sourceTextPrompt, textsOfWork, type TextManifest } from './sourceText';
+import { exportForChanges, partsNeeded, type StoredPart, type TextHome } from './textEdit';
 import { isObject } from '../core/jsonKit';
 
 /** Wohin ein Text gehen kann: Bibliotheken (keine Bazy wiedzy, keine Skryptoria), in die man schreibt. */
@@ -148,10 +149,55 @@ function SourceImport({ store, library, work, writable, storeFor }: {
   const tex = useTexApi()?.checkTex;
   const t = useT();
 
+  /*
+   * 2026-12-10 — KORREKTUREN AM GESPEICHERTEN TEXT (`textEdit.ts`) brauchen dessen Teile: die das Dokument nennt, werden
+   * geladen, sobald es eingefügt ist (die Vorschau sagt so lange „lade …"), auch Teile anderer Werke (`take` mit `work`).
+   */
+  const [loaded, setLoaded] = useState<ReadonlyMap<string, StoredPart>>(new Map());
+  const loading = useRef(new Set<string>());
+  const otherText = (ref: string): OtherText | undefined => {
+    const clean = ref.trim().replace(/^@/, '');
+    const other = store.get(clean) ?? store.byKey(clean);
+    if (other === undefined || other.kind !== 'work') return undefined;
+    const text = textsOfWork(finderOf(store), other.id)[0]?.entry as Entry | undefined;
+    if (text === undefined) return undefined;
+    const row = writable.find((l) => l.libraryId === text.libraryId);
+    const home = row !== undefined ? (row.libraryId === library.libraryId ? store : storeFor(row)) : store.homeOf(text.id) ?? store;
+    return { store: home, work: other, text, writable: row !== undefined };
+  };
+  const otherHome = (ref: string): TextHome | undefined => {
+    const o = otherText(ref);
+    if (o === undefined) return undefined;
+    const m = readManifest(o.text.data);
+    return { work: o.work, textId: o.text.id, manifest: m, part: (k) => loaded.get(`${ref}|${k}`), writable: o.writable };
+  };
+  const ensure = (doc: unknown): number => {
+    const own = keysNeeded(doc, manifest).filter((k) => !loaded.has(k));
+    const others = partsNeeded(doc, manifest).other.filter((x) => !loaded.has(`${x.work}|${x.key}`) && otherText(x.work) !== undefined);
+    const missing = [...own, ...others.map((x) => `${x.work}|${x.key}`)];
+    const fresh = missing.filter((k) => !loading.current.has(k));
+    if (fresh.length > 0) {
+      fresh.forEach((k) => loading.current.add(k));
+      void (async () => {
+        const got = new Map<string, StoredPart>(await loadParts(targetStore, manifest, own));
+        for (const x of others) {
+          const o = otherText(x.work)!;
+          for (const [k, v] of await loadParts(o.store, readManifest(o.text.data), [x.key])) got.set(`${x.work}|${k}`, v);
+        }
+        setLoaded((was) => new Map([...was, ...got]));
+      })().catch(() => toast(t('common.failed'))).finally(() => fresh.forEach((k) => loading.current.delete(k)));
+    }
+    return missing.length;
+  };
+
   const preview = (doc: unknown): JsonPreview | { error: string } => {
     const meta = metaOf(doc, work);
     if (meta.error !== undefined) return { error: meta.error };
-    const said = previewPortions(work, manifest, portionDocs(doc), tex);
+    const waiting = ensure(doc);
+    if (waiting > 0) return { error: t('librarySource.change.loadingParts', { count: waiting }) };
+    const quotes = store.readable().filter((e) => e.kind === 'quote' && ids(e.data, 'work')[0] === work.id)
+      .map((e) => ({ title: e.key ?? str(e.data, 'text').slice(0, 40), text: str(e.data, 'text'), locator: str(e.data, 'locator') }));
+    const said = previewPortions(work, manifest, doc, tex, { part: (k) => loaded.get(k), other: otherHome, quotes });
     if ('error' in said) return said;
     return { lines: said.lines, warnings: [...(meta.warning === undefined ? [] : [meta.warning]), ...said.warnings] };
   };
@@ -161,13 +207,19 @@ function SourceImport({ store, library, work, writable, storeFor }: {
     const meta = metaOf(doc, work);
     if (meta.error !== undefined) throw new WorkspaceError(meta.error);
     if (!(await publicOk(target))) return { lines: [t('librarySource.write.nothing')], warnings: [] };
-    return writePortions({ target: targetStore, work, docs: portionDocs(doc), stage, ...(library.writes ? { workStore: store } : {}), ...(tex === undefined ? {} : { tex }) });
+    return writePortions({ target: targetStore, work, doc, stage, otherText, ...(library.writes ? { workStore: store } : {}), ...(tex === undefined ? {} : { tex }) });
   };
 
+  /* 2026-12-10 — der Export ist das Dokument zum Korrigieren: mit dem Stand jedes Teils (`rev`) und des Textes (`base`). */
   const exportDoc = async (): Promise<unknown> => {
     if (manifest === undefined || manifestEntry === undefined) return SOURCE_EXAMPLES[scheme === 'time' ? 'pages' : scheme];
     const parts = await targetStore.heavyMany(manifest.parts.map((p) => p.id));
-    return exportSourceText(work, manifest, parts.filter((p): p is Entry => p !== null).map((p) => readPart(p.data)));
+    const stored = parts.flatMap((p, i): StoredPart[] => {
+      if (p === null) return [];
+      const d = readPart(p.data);
+      return [{ id: manifest.parts[i]!.id, key: manifest.parts[i]!.key, label: d.label, order: d.order, blocks: d.blocks }];
+    });
+    return exportForChanges(work, manifest, stored);
   };
 
   const remove = async () => {
@@ -252,7 +304,7 @@ function WorkWithTextImport({ store, library, writable, storeFor }: {
   const onImport = async (doc: unknown, stage: (what: string) => void): Promise<JsonPreview> => {
     const plan = planWorkWithText(doc, store, manifestOf, tex);
     if ('error' in plan) throw new WorkspaceError(plan.error);
-    if (plan.docs.length > 0 && !(await publicOk(target))) return { lines: [t('librarySource.write.nothing')], warnings: [] };
+    if (plan.doc !== undefined && !(await publicOk(target))) return { lines: [t('librarySource.write.nothing')], warnings: [] };
     /* Erst das Werk und wen es nennt (wie der Import der Bibliothek), dann sein Text. */
     let work: Entry | undefined = store.own(plan.work.id);
     for (const [i, draft] of plan.library.drafts.entries()) {
@@ -262,7 +314,7 @@ function WorkWithTextImport({ store, library, writable, storeFor }: {
     }
     work ??= store.get(plan.work.id);
     if (work === undefined) throw new WorkspaceError(t('librarySource.box.workElsewhere'));
-    const text = plan.docs.length === 0 ? { lines: [], warnings: [] } : await writePortions({ target: targetStore, work, docs: plan.docs, stage, workStore: store, ...(tex === undefined ? {} : { tex }) });
+    const text = plan.doc === undefined ? { lines: [], warnings: [] } : await writePortions({ target: targetStore, work, doc: plan.doc, stage, workStore: store, ...(tex === undefined ? {} : { tex }) });
     const opened = work.id;
     window.setTimeout(() => { window.location.hash = viewPath('library', library.libraryId, opened); }, 1200);
     return { lines: [...plan.lines.slice(0, 1), ...text.lines, t('librarySource.box.opening')], warnings: [...plan.library.warnings, ...text.warnings] };

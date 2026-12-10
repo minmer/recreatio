@@ -2068,6 +2068,7 @@ ${t('cogitaDataFormat.course.head.s10Pole')}
 ${t('cogitaDataFormat.course.head.s11Ref')}
 ${t('cogitaDataFormat.course.head.s12Ref')}
 ${t('cogitaDataFormat.course.head.s12Whole')}
+${t('cogitaDataFormat.course.head.s12Split')}
 ${t('cogitaDataFormat.course.head.s12Feedback')}
 ${t('cogitaDataFormat.course.head.s13')}
 ${t('cogitaDataFormat.course.head.s14')}

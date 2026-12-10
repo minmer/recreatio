@@ -88,7 +88,7 @@ export interface SourceBlock {
   readonly uncertain?: boolean;
 }
 
-interface Edition {
+export interface Edition {
   /** Gedruckte Seite = PDF-Seite − dieser Abstand (wo er überall gilt). */
   readonly pdfPageOffset?: number;
   readonly language?: string;
@@ -547,7 +547,7 @@ interface ImportContext {
 /** Lässt sich der Wzór setzen? Die Meldung, wenn nicht. */
 export type TexCheck = (tex: string, display: boolean, macros: TexMacros) => string | null;
 
-interface SourcePlan {
+export interface SourcePlan {
   readonly portion: { readonly key: string; readonly label: string; readonly order: number };
   readonly scheme: SchemeId;
   /** Die Regel des Werks soll so gesetzt werden (es hatte noch keine ausdrückliche). */
@@ -941,7 +941,7 @@ export function portionDocs(raw: unknown): unknown[] {
  * 2026-11-01 — DIE AUSSAGEN WIEDER VERSCHACHTELT, wie man sie schreibt: der Kopf mit `blocks`, darin, was
  * `in` ihm stand. Ihre Kennungen fallen weg — der Import vergibt sie in derselben Reihenfolge wieder.
  */
-function nestBlocks(blocks: readonly SourceBlock[]): Record<string, unknown>[] {
+export function nestBlocks(blocks: readonly SourceBlock[]): Record<string, unknown>[] {
   const top: Record<string, unknown>[] = [];
   const open = new Map<string, Record<string, unknown>[]>();
   for (const b of blocks) {
@@ -1306,7 +1306,7 @@ export const partData = (textId: string, work: string, plan: SourcePlan): EntryD
   ({ text: textId, work, key: plan.portion.key, label: plan.portion.label, order: plan.portion.order, blocks: plan.blocks });
 
 /** Hat sich an einem Teil etwas geändert? (Derselbe Teil noch einmal importiert — nichts zu schreiben.) */
-export const samePart = (before: PartData, plan: SourcePlan): boolean =>
+export const samePart = (before: Pick<PartData, 'label' | 'order' | 'blocks'>, plan: SourcePlan): boolean =>
   before.label === plan.portion.label && before.order === plan.portion.order && JSON.stringify(before.blocks) === JSON.stringify(plan.blocks);
 
 /* -- Aus einer Auswahl: das Zitat mit seiner Stelle ----------------------------------------------- */

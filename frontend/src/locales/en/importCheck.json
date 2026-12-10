@@ -30,5 +30,8 @@
   "combinedEmpty": "The knowledge section was planned against an EMPTY knowledge base (kinds and entries it already has are unknown here) — give collection = the work's knowledge base for an exact check.",
   "combinedBase": "The knowledge section was planned against the knowledge base „{base}” as its AI snapshot shows it.",
   "workTemplateRead": "Work template „{name}”: {levels} levels, {kinds} passage kinds, {rules} rules, {units} unit templates, {knowledge} knowledge kinds.",
-  "workTemplateNote": "Read and checked like in the app (a new work from a template, or Scriptorium → Templates → own template); nothing is created by the check."
+  "workTemplateNote": "Read and checked like in the app (a new work from a template, or Scriptorium → Templates → own template); nothing is created by the check.",
+  "storedText": "Checked against the stored text of “{title}” ({parts} parts, collection “{collection}”) as its AI snapshot shows it — if the owner changed it since, the import in the app refuses with \"rev\"/\"base\".",
+  "storedTextNote": "Not everything could be read: {note}.",
+  "noStoredText": "This document changes a stored text, but no readable text of “{work}” is in the authorized collections — it was checked against an empty text (list_texts shows the texts; \"work\" as there)."
 }

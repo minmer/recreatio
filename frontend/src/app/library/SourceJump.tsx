@@ -19,6 +19,7 @@ import { parsePlace } from './locations';
 import { SourceFlow } from './SourceBlocks';
 import { openPart, placeFor } from './sourceFind';
 import { findBlocks, labelBlocks, placeOptions, readPart, type SourceBlock, type TextLink } from './sourceText';
+import { checkQuote, type QuoteVerdict } from './quoteCheck';
 import { looksLikeLabel } from './textLabels';
 
 const NO_MACROS: TexMacros = {};
@@ -86,5 +87,46 @@ export function Passage({ look, link }: { look: Lookup | undefined; link: TextLi
       </TexMacrosContext.Provider>
       {hit.length > SHOWN && <p className="src-more">{t('librarySource.jump.more', { count: hit.length - SHOWN })}</p>}
     </div>
+  );
+}
+
+/**
+ * 2026-12-10 — STIMMT DAS ZITAT MIT DEM TEXT? Gibt es zum Werk einen Text, den dieser Leser lesen darf, wird das Zitat an seiner
+ * Stelle damit verglichen (`quoteCheck.ts`): gleich, an anderer Stelle, abweichend (mit dem, was dort steht) oder nicht gefunden.
+ * Ein Text einer ANDEREN Ausgabe (nur Stellen der Struktur) wird genannt — eine Übersetzung weicht dort natürlich ab.
+ */
+export function QuoteTextCheck({ look, workId, locator, text }: { look: Lookup | undefined; workId: string; locator: string; text: string }) {
+  const t = useT();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const link = useMemo(() => placeFor(look, workId, locator), [look, look?.revision, workId, locator]);
+  const [verdict, setVerdict] = useState<QuoteVerdict | null | undefined>(undefined);
+  const [open, setOpen] = useState(false);
+  const partId = link?.status === 'found' ? link.part?.id : undefined;
+  useEffect(() => {
+    let alive = true;
+    if (partId === undefined || link?.text === undefined || text.trim() === '') { setVerdict(null); return undefined; }
+    const manifest = link.text.manifest;
+    setVerdict(undefined);
+    void openPart(look, partId).then((entry) => {
+      if (alive) setVerdict(entry === null ? null : checkQuote(text, readPart(entry.data).blocks, link.locator, manifest.scheme, manifest.edition));
+    });
+    return () => { alive = false; };
+  }, [look, partId, link, text]);
+  if (verdict === undefined || verdict === null) return null;
+  const other = link?.edition === undefined ? '' : t('librarySource.quoteCheck.otherEdition', { title: workTitle(link.edition.data) });
+  const says = t(`librarySource.quoteCheck.${verdict.state}`, { percent: Math.round(verdict.similarity * 100) }) + other;
+  return (
+    <span className={`src-quote-check is-${verdict.state}`}>
+      {' '}
+      {verdict.state === 'differs'
+        ? <button type="button" className="src-jump" aria-expanded={open} onClick={() => setOpen(!open)}>{says}</button>
+        : <span title={says}>{says}</span>}
+      {open && verdict.found !== undefined && (
+        <span className="src-quote-found">
+          {t('librarySource.quoteCheck.textReads')} „{verdict.found}”
+          {(verdict.missing?.length ?? 0) > 0 && <> — {t('librarySource.quoteCheck.missing', { words: verdict.missing!.join(', ') })}</>}
+        </span>
+      )}
+    </span>
   );
 }

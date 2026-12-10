@@ -27,6 +27,8 @@ export * as srcImp from '${app}library/sourceImport';
 export * as lab from '${app}library/textLabels';
 export { checkSourceText } from '${app}importCheck/parts';
 export { checkTex } from '${app}ui/tex/katexCore';
+export * as te from '${app}library/textEdit';
+export * as qc from '${app}library/quoteCheck';
 `);
 await build({
   entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic',
@@ -230,6 +232,136 @@ try {
   const shared = (k, o) => doc(k, o, [{ type: 'paragraph', text: `${k}{{note 12}}` }, { type: 'note', id: '12', text: 'one note for both portions' }]);
   assert.deepEqual([plan(shared('s1', 1)).warnings, plan(shared('s2', 2)).warnings], [[], []], 'a note shared by two portions is written into each, with the same id');
   ok('footnotes: nested statements, tables, captions; a shared note copied into each portion');
+
+  /* -- 10. Einen gespeicherten Text ändern (textEdit): export → Korrektur → Plan ------------------- */
+  const te = m.te;
+  const store = (docs, work = W) => {
+    let mf;
+    const parts = new Map();
+    for (const [i, d] of docs.entries()) {
+      const p = src.planSourceImport(d, { work, ...(mf === undefined ? {} : { manifest: mf }) });
+      assert.ok(!('error' in p), `stored portion plans: ${p.error}`);
+      const id = `${work.id}-p${i}`;
+      mf = src.readManifest(src.nextManifest(mf, work.id, p, id));
+      parts.set(p.portion.key, { id, key: p.portion.key, label: p.portion.label, order: p.portion.order, blocks: p.blocks });
+    }
+    return { work, manifest: mf, part: (k) => parts.get(k), parts, writable: true };
+  };
+  const ED = (k, order, blocks) => doc(k, order, blocks);
+  const thm = { type: 'statement', kind: 'theorem', label: 'Twierdzenie 1', blocks: [{ type: 'paragraph', text: 'inside' }, { type: 'paragraph', text: 'inside two' }] };
+  const H = store([
+    ED('r1', 1, [{ type: 'heading', text: 'Rozdział 1' }, { type: 'paragraph', text: 'Pierwszy akapit z błendem.' }, { type: 'paragraph', text: 'Drugi akapit z błendem.' }]),
+    ED('r2', 2, [{ type: 'heading', text: 'Rozdział 2' }, thm, { type: 'paragraph', text: 'Po twierdzeniu.' }]),
+    ED('r3', 3, [{ type: 'heading', text: 'Rozdział 3' }, { type: 'paragraph', text: 'Trzeci.' }])
+  ]);
+  const PL = (d, home = H, other) => te.planTextChanges(d, { here: home, ...(other === undefined ? {} : { other }) });
+  const err = (r) => ('error' in r ? r.error : '');
+  const rev = (k, home = H) => te.partRev(home.part(k));
+  const exported = te.exportForChanges(W, H.manifest, [...H.parts.values()]);
+  const flat = te.exportForChanges(W, H.manifest, [...H.parts.values()], true);
+  assert.ok(typeof exported.base === 'string' && exported.portions.every((p) => typeof p.rev === 'string'), 'export carries base and a rev per part');
+  assert.deepEqual(flat.portions[1].blocks.map((b) => b.n), [0, 1, 2, 3, 4], 'indexed export numbers the stored (flat) blocks from 0');
+  const again = PL(exported);
+  assert.ok(!('error' in again) && again.writes.length === 0 && again.removes.length === 0 && again.manifest === null, `export → re-import changes nothing: ${err(again)}${JSON.stringify(again.lines)}`);
+  const head = (r1) => ({ format: src.SOURCE_FORMAT, version: 1, work: '@mszal', ...r1 });
+  const ed = (k, edits, extra = {}) => head({ portions: [{ portion: { key: k }, rev: rev(k), edits, ...extra }] });
+  const fixed = PL(ed('r1', [{ n: 1, block: { type: 'paragraph', text: 'Pierwszy akapit z błędem.' }, was: 'z błendem' }, { n: 2, delete: true }, { after: -1, blocks: [{ type: 'page', page: '3' }] }]));
+  assert.ok(!('error' in fixed), err(fixed));
+  assert.deepEqual(fixed.writes[0].plan.blocks.map((b) => b.text ?? b.page), ['3', 'Rozdział 1', 'Pierwszy akapit z błędem.'], 'set, delete and "after -1" (at the start) against the stored blocks');
+  assert.ok(fixed.writes[0].replaces && fixed.writes[0].id === H.manifest.parts[0].id, 'a corrected part keeps its id');
+  const into = PL(ed('r2', [{ into: 1, blocks: [{ type: 'paragraph', text: 'third inside' }] }, { after: 2, blocks: [{ type: 'paragraph', text: 'between' }] }]));
+  assert.ok(!('error' in into), err(into));
+  const nested = src.nestBlocks(into.writes[0].plan.blocks);
+  assert.deepEqual([nested[1].blocks.map((b) => b.text), nested.length], [['inside', 'between', 'inside two', 'third inside'], 3], '"into" appends inside the statement, "after" a block inside it stays inside');
+  assert.match(err(PL(ed('r2', [{ into: 0, blocks: [] }]))), /not a statement/, '"into" a heading is refused');
+  assert.match(err(PL(head({ portions: [{ portion: { key: 'r1' }, edits: [{ n: 1, delete: true }] }] }))), /need "rev"/, 'edits without rev are refused');
+  assert.match(err(PL(head({ portions: [{ portion: { key: 'r1' }, rev: '0000000000000000', edits: [{ n: 1, delete: true }] }] }))), /changed since it was read/, 'edits against an old rev are refused');
+  assert.match(err(PL(ed('r1', [{ n: 1, delete: true, was: 'zupełnie inny' }]))), /"was" says/, 'a "was" that does not match is refused');
+  assert.match(err(PL(ed('r1', [{ n: 9, delete: true }]))), /no block n = 9/, 'a block number that does not exist is refused');
+  assert.match(err(PL(ed('r1', [{ n: 1, delete: true }, { n: 1, delete: true }]))), /twice/, 'the same block changed twice is refused');
+  ok('edits: set/delete/after/into against stored blocks, guarded by rev and was; export → import is no change');
+
+  const rm1 = PL(head({ portions: [{ portion: { key: 'r3' }, rev: rev('r3'), remove: true }] }));
+  assert.ok(!('error' in rm1) && rm1.removes.length === 1 && rm1.removes[0].key === 'r3' && rm1.manifest.parts.length === 2 && !rm1.emptied, `remove with rev: ${err(rm1)}`);
+  assert.match(err(PL(head({ portions: [{ portion: { key: 'r3' }, remove: true }] }))), /need "rev"/, 'remove without rev is refused');
+  const all = PL(head({ portions: ['r1', 'r2', 'r3'].map((k) => ({ portion: { key: k }, rev: rev(k), remove: true })) }));
+  assert.ok(!('error' in all) && all.emptied && all.removes.length === 3, 'removing every part empties the text');
+  const ren = PL(head({ portions: [{ portion: { key: 'rozdzial-3', oldKey: 'r3', label: 'Rozdział trzeci' } }] }));
+  assert.ok(!('error' in ren) && ren.writes.length === 1 && ren.writes[0].id === H.part('r3').id && ren.removes.length === 0 && ren.manifest.parts.some((p) => p.key === 'rozdzial-3') && !ren.manifest.parts.some((p) => p.key === 'r3'),
+    `a rename keeps the id and the blocks: ${err(ren)}`);
+  assert.match(err(PL(head({ portions: [{ portion: { key: 'r1', oldKey: 'r3' } }] }))), /belongs to another stored part/, 'renaming onto a key in use is refused');
+  const rel = PL(head({ portions: [{ portion: { key: 'r2', label: 'Rozdział drugi', order: 7 } }] }));
+  assert.ok(!('error' in rel) && rel.writes[0].plan.portion.label === 'Rozdział drugi' && rel.writes[0].plan.blocks.length === H.part('r2').blocks.length, 'relabel and reorder without blocks keeps the blocks');
+  ok('remove (rev), emptied text, rename via oldKey (same id), relabel without blocks');
+
+  const split = PL(head({ portions: [
+    { portion: { key: 'r1' }, rev: rev('r1'), take: [{ key: 'r1', first: 0, last: 1 }] },
+    { portion: { key: 'r1b', label: 'Rozdział 1 (dalej)', order: 1.5 }, take: [{ key: 'r1', first: 2 }] }
+  ] }));
+  assert.ok(!('error' in split), err(split));
+  assert.deepEqual(split.writes.map((w) => [w.key, w.plan.blocks.length, w.replaces]), [['r1', 2, true], ['r1b', 1, false]], 'split: a part takes its own first blocks, a new part the rest (computed against the state before)');
+  const merge = PL(head({ portions: [
+    { portion: { key: 'r2' }, rev: rev('r2'), take: [{ key: 'r2' }, { key: 'r3', first: 1 }] },
+    { portion: { key: 'r3' }, rev: rev('r3'), remove: true }
+  ] }));
+  assert.ok(!('error' in merge) && merge.writes[0].plan.blocks.length === 6 && merge.removes[0].key === 'r3', `merge: r2 + the text of r3, r3 removed: ${err(merge)}`);
+  assert.match(err(PL(head({ portions: [{ portion: { key: 'cut', order: 9 }, take: [{ key: 'r2', first: 2 }] }] }))), /cuts the statement/, 'a take that cuts a statement is refused');
+  const W2 = { id: 'w-other', kind: 'work', key: 'inne', data: { workType: 'book', title: 'Inne' } };
+  const H2 = store([{ ...ED('x1', 1, [{ type: 'paragraph', text: 'Z innego wydania.' }]), work: '@inne' }], W2);
+  const other = (ref) => (ref === '@inne' ? H2 : undefined);
+  const moved = PL(head({ portions: [{ portion: { key: 'x1', order: 4 }, take: [{ work: '@inne', key: 'x1', move: true, rev: rev('x1', H2) }] }] }), H, other);
+  assert.ok(!('error' in moved) && moved.moves.length === 1 && moved.moves[0].home === H2 && moved.moves[0].parts[0].key === 'x1' && moved.writes[0].key === 'x1', `take with move from another work: ${err(moved)}`);
+  assert.match(err(PL(head({ portions: [{ portion: { key: 'x1', order: 4 }, take: [{ work: '@inne', key: 'x1', move: true, first: 0 }] }] }), H, other)), /whole part/, 'move takes whole parts only');
+  assert.match(err(PL(head({ portions: [{ portion: { key: 'x1', order: 4 }, take: [{ work: '@brak', key: 'x1' }] }] }), H, other)), /no readable text/, 'take from an unknown work is refused');
+  ok('take: split, merge + remove, never cutting a statement, from another work with move');
+
+  const base = exported.base;
+  const rep = PL(head({ base, replace: [{ find: 'błendem', with: 'błędem', count: 2 }] }));
+  assert.ok(!('error' in rep) && rep.writes.length === 1 && rep.writes[0].key === 'r1' && rep.lines.some((l) => l.includes('2×')), `replace in the whole text with base and count: ${err(rep)}`);
+  assert.ok(JSON.stringify(rep.writes[0].plan.blocks).includes('Drugi akapit z błędem.'), '… the text is corrected');
+  assert.match(err(PL(head({ replace: [{ find: 'błendem', with: 'błędem' }] }))), /give "base"/, 'replace without base is refused');
+  assert.match(err(PL(head({ base, replace: [{ find: 'błendem', with: 'błędem', count: 3 }] }))), /"count" says 3/, 'a count that does not match is refused');
+  assert.match(err(PL(head({ base: '0000000000000000', replace: [{ find: 'błendem', with: 'błędem' }] }))), /text changed since/, 'a base that does not match is refused');
+  const both2 = PL(head({ base, replace: [{ find: 'błendem', with: 'błędem', parts: ['r1'] }], portions: [{ portion: { key: 'r1' }, rev: rev('r1'), edits: [{ n: 2, delete: true }] }] }));
+  assert.ok(!('error' in both2) && both2.writes.length === 1 && JSON.stringify(both2.writes[0].plan.blocks).includes('Pierwszy akapit z błędem.') && !JSON.stringify(both2.writes[0].plan.blocks).includes('Drugi'), `edits and replace together in one part: ${err(both2)}`);
+  const pv = srcImp.previewPortions(W, H.manifest, head({ base, replace: [{ find: 'błendem', with: 'błędem' }] }), undefined, { part: H.part });
+  assert.ok(!('error' in pv) && pv.lines.length >= 2, `the preview shows the same plan: ${JSON.stringify(pv)}`);
+  ok('replace across the whole text: needs base, count checked, combined with edits; the preview uses the same plan');
+
+  /* -- 11. check_import im Dienst: gegen die Texte, die der Dienst mitgibt (AiMcpTools.StoredTextsJsonAsync) ---------- */
+  const textsJson = (home, ref, keys) => ({ texts: [{ ref, workId: home.work.id, workKey: home.work.key, workTitle: home.work.data.title, scheme: 'pages', collection: 'Test',
+    parts: home.manifest.parts.map((p) => ({ key: p.key, label: p.label, order: p.order, ...(keys === undefined || keys.includes(p.key) ? { blocks: home.part(p.key).blocks } : {}) })) }] });
+  const viaServer = m.checkSourceText(ed('r1', [{ n: 1, block: { type: 'paragraph', text: 'Pierwszy akapit z błędem.' } }]), textsJson(H, '@mszal', ['r1']));
+  assert.ok((viaServer.errors ?? []).length === 0 && viaServer.note.includes('Mszał') && viaServer.changes.some((l) => l.includes('corrections: 1 changed')), `check_import: edits checked against the stored text: ${JSON.stringify(viaServer)}`);
+  const stale = m.checkSourceText(head({ portions: [{ portion: { key: 'r1' }, rev: '0000000000000000', edits: [{ n: 1, delete: true }] }] }), textsJson(H, '@mszal', ['r1']));
+  assert.ok(stale.errors.some((e) => e.includes('changed since it was read')), `check_import: an old rev is an error: ${JSON.stringify(stale.errors)}`);
+  const noText = m.checkSourceText(ed('r1', [{ n: 1, delete: true }]));
+  assert.ok(noText.note.includes('no readable text') && noText.errors.length > 0, `check_import without the stored text says so: ${JSON.stringify(noText)}`);
+  const unloaded = m.checkSourceText(head({ base, replace: [{ find: 'błendem', with: 'błędem' }] }), textsJson(H, '@mszal', ['r1']));
+  assert.ok(unloaded.errors.some((e) => e.includes('could not be loaded')), 'a part the service could not give is an error, never silently skipped');
+  assert.match(err(PL(head({ portions: [{ portion: { key: 'r1' }, partial: { first: 0, last: 1, of: 3 }, blocks: [{ type: 'paragraph', text: 'x' }] }] }))), /only a piece/, 'a "partial" page of export_text is never taken back as the whole part');
+  ok('check_import source-text: against the stored text the service gives (edits, stale rev, missing text, missing parts)');
+
+  /* -- 12. Zitate gegen den vollen Text (quoteCheck) ---------------------------------------------------------------------- */
+  const QB = plan(doc('q', 1, [
+    { type: 'page', page: '10' }, { type: 'paragraph', text: 'Modlitwa jest rozmową z Bogiem, w której człowiek staje się sobą.' },
+    { type: 'paragraph', text: 'Kto się modli, ten nie jest sam; jego słowo trafia do Kogoś, kto słucha.' },
+    { type: 'page', page: '11' }, { type: 'paragraph', text: 'Inny akapit na stronie jedenastej, o czym innym zupełnie.' }
+  ])).blocks;
+  const Q = (text, locator = 's. 10') => m.qc.checkQuote(text, QB, locator, 'pages');
+  assert.equal(Q('„Modlitwa jest rozmową z Bogiem, w której człowiek staje się sobą”.').state, 'same', 'the same words, other quotation marks and punctuation: same');
+  assert.equal(Q('Modlitwa jest rozmową z Bogiem […] staje się sobą').state, 'same', 'an ellipsis is a gap');
+  assert.equal(Q('w której człowiek staje się sobą. Kto się modli').state, 'same', 'a quote running into the next paragraph');
+  assert.equal(Q('Inny akapit na stronie jedenastej').state, 'elsewhere', 'verbatim, but on another page than cited: elsewhere');
+  assert.equal(Q('Inny akapit na stronie jedenastej', 's. 11').state, 'same', '… and same at the right page');
+  const dif = Q('Modlitwa jest rozmową z Panem, w której człowiek staje się sobą.');
+  assert.ok(dif.state === 'differs' && dif.found.includes('Bogiem') && dif.missing.includes('panem') && dif.similarity > 0.8, `one word changed: differs, with what the text reads: ${JSON.stringify(dif)}`);
+  assert.equal(Q('Zupełnie inne zdanie, którego nie ma nigdzie w tej książce.').state, 'notFound', 'nothing similar: notFound');
+  assert.equal(Q('modlitwa jest rozmowa z bogiem').state, 'differs', 'diacritics count (rozmowa ≠ rozmową)');
+  const qw = srcImp.previewPortions(W, undefined, doc('q', 1, [{ type: 'page', page: '10' }, { type: 'paragraph', text: 'Modlitwa jest rozmową z Bogiem, w której człowiek odnajduje siebie.' }]), undefined,
+    { quotes: [{ title: 'ratzinger-1', text: 'Modlitwa jest rozmową z Bogiem, w której człowiek staje się sobą.', locator: 's. 10' }, { title: 'ok', text: 'rozmową z Bogiem', locator: 's. 10' }] });
+  assert.ok(qw.warnings.length === 1 && qw.warnings[0].includes('ratzinger-1') && qw.warnings[0].includes('odnajduje siebie'), `importing a text names the quotes of the work that differ from it: ${JSON.stringify(qw.warnings)}`);
+  ok('quotes against the full text: same (gaps, punctuation, across paragraphs), elsewhere, differs with the text, notFound; warnings on text import');
 
   console.log(`\n${passed} checks passed`);
 } finally {

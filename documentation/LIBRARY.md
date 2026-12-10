@@ -303,6 +303,31 @@ formula are moved there.
   `scripts/fixtures/podrecznik-wzory.json` clean and spoiled four ways → the same blocks), `Api.Tests` (labels,
   statement ranges, rendering, symbol search).
 
+### Correcting a stored text, editions, quotes against the text (2026-12-10)
+
+- **Changes through the import** (`library/textEdit.ts`, `planTextChanges`): per part one of `blocks` (whole, as
+  before), `edits` (set / delete / after / into, numbers in the stored state, guard `was`), `take` (blocks of stored
+  parts — split, merge, from another work with `move`), `remove`, or nothing (relabel, rename via `oldKey`, id kept);
+  at the document `base` + `replace` (find/with/count/parts in the whole text). `rev` = `partRev` (cyrb53-like hash of
+  label, order, blocks), `base` = `textRev`; both computed, never stored. `edits`/`remove` need `rev`, `replace`
+  needs `base`; a stale one is refused. Everything is computed against the state before the import; every new
+  content goes through `planSourceImport`. A portion with `partial` (a page of `export_text`) cannot come back as
+  `blocks`. Writes in batches; moves in one transaction (`saveTogether`).
+- **Preview and save** (`sourceImport.ts` `previewPortions` / `writePortions`, `SourceBox.tsx`): the stored parts a
+  document needs are loaded lazily (`partsNeeded`, `loadParts`); the preview says "loading" until they are there.
+- **MCP:** the snapshot (format 2) carries per block `src` (the stored block), per part `rev`, per text `rev`;
+  `export_text` returns the import document (nested or indexed, paged at top-level units); `check_import`
+  `source-text` gets the stored texts it touches (`AiMcpTools.StoredTextsJsonAsync` → `importCheck/storedTexts.ts`).
+- **Editions:** another publisher, year or translation is its own work with `editionOf`; each may have a text. A work
+  without a text is complete — quotes point at it.
+- **Quotes against the text** (`library/quoteCheck.ts`): same / elsewhere / differs (with what the text reads and the
+  missing words) / notFound — words compared, case and punctuation ignored, ellipses are gaps. Shown on a quote
+  (`SourceJump.tsx` `QuoteTextCheck`), warned on a text import (`quoteWarnings`), in the AI snapshot as
+  `data.textCheck`.
+- **Joining libraries** (`library/libraryJoin.ts`, Settings → "Join into another library"): every entry moves with
+  its id (`moveTo`; text parts `moveHeavyTo`); sure duplicates (ISBN/ISMN/DOI) merged unless both have a text;
+  unsure ones left for the Duplicates tab.
+
 ## Reading on pages
 
 The service never decrypts. A page opens libraries in the browser (`libraryOpen.ts`):
@@ -313,6 +338,13 @@ The service never decrypts. A page opens libraries in the browser (`libraryOpen.
   knowledge base must also be opened explicitly by a writer (COGITA.md §13).
 - **otherwise, as a member** (or through a link or seat): `/workspace/library/{id}/entries` with the keys this
   browser holds.
+  - `?since=` — only what changed since; `?ids=a,b` — exactly these (at most 50, the URL length);
+    `?kinds=worldindex,view` (2026-12-10) — only rows of these plaintext kinds (at most 30; an invalid list → 400;
+    with `ids` the kinds are ignored). The kind is already visible to the service, so nothing new is revealed.
+  - `POST /workspace/library/{id}/entries/pick` with `{"ids": [...]}` (2026-12-10) — the same rows as `?ids=`, up to
+    1 000 per call, for loading one part of a large world (COGITA.md §19, "A world in parts"). Seat twin:
+    `POST /seat/{token}/library/{id}/entries/pick`; `GET /seat/{token}/library/{id}/entries` takes `kinds` too.
+    The browser falls back to `?ids=` chunks of 50 when an older service has no pick route.
 - **references outside**: ids not found are looked up with `GET /library/where?ids=` (only entries the caller can
   read, or that lie in a public area); those libraries are opened too. What remains is unreadable.
 - An entry that moved to another library is found there (`findOnPage`), so a page configured with the old library
@@ -564,6 +596,8 @@ area, and nothing of other areas), chooses how long it lasts (a week, a month, t
   portions with a reader, imported as JSON (IMPLEMENTATION-LOG, L1).
 - 2026-10-26: music — pieces, scores with their files, recordings with their tracks (voices and instruments), albums;
   places in time (IMPLEMENTATION-LOG, M1).
+- 2026-12-10: corrections of stored texts through the import, `export_text`, quotes checked against texts, joining
+  libraries (IMPLEMENTATION-LOG, C54).
 
 ## Adding a kind
 

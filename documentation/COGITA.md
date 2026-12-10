@@ -1926,6 +1926,53 @@ The full `tsc -p tsconfig.json` is clean now that the legacy tree is gone.
 
 Done on 2026-10-17: the dead `package.json` scripts (`api:types`, `rc:*`, `public:check`, `events:check`) and `_reference/` are removed.
 
+### A world in parts (2026-12-10)
+
+A huge world (thousands of towers) loads only the parts someone wants. A part is the `_part` mark an import with
+`"part": "<name>"` stamps (the AI guides `dobry-swiat-AI.md` §1.8 and `weltkarte-AI.md` §5b tell how to split).
+
+- **The index.** Doc kind `worldindex`, sealed like every entry; the service sees one more row, never part names,
+  tags or ids inside. `cogita/worldIndex.ts` builds it from the world map's model (`worldInputOf` → `readWorld`):
+  per tower its part, direct prerequisites, tags and *attached* entries; plus `shared` (what everyone needs) and the
+  tag tree. Compact: every UUID once as 22 characters, then numbers (3 000 towers / 15 000 entries ≈ 480 KiB before
+  sealing; the entry limit is 4 MiB).
+  - Attached to a tower: entries pointing at it directly (questions, slides, details); an entry without a direct
+    pointer inherits the towers of whoever points at it. More than `SPREAD` (12) towers → shared.
+  - A flow is attached to the towers of what it names (ids or `@name`), with the entries and subflows it names
+    (one level). No tower or more than `FLOW_SPREAD` (40) → shared.
+  - Tags, templates, settings, views, graphics and anything unowned → shared.
+  - Towers without a part go to part `""` ("Without a part", listed last). Parts are never derived from tags.
+- **Who keeps it.** `worldIndexKeeper.ts`, only in a writer's browser with the whole world loaded: 45 s after own
+  writes, and 8 s after a writer's first full open if it is missing or stale (`at` = newest change, `count` =
+  entries). Built only when the world has ≥ 2 parts, ≥ 400 towers or ≥ 5 000 entries (or already has an index).
+  Excluded from the course export and from history.
+- **Loading a part.** `LibraryStore.setScope(scope)`; `cogita/worldScope.ts` makes the scope: the chosen towers with
+  everything attached, the shared entries, and the towers they need from other parts (prerequisite closure, at most
+  `OUTSIDE_CAP` 2 000 — only the towers themselves). First sync: the delta since the index (`since=index.at`), then
+  the remaining ids (`POST …/entries/pick`). Every sync keeps only scope ids **or ids the index does not know**
+  (new entries always come). The device copy of a part has its own IndexedDB key with the scope key. A partial store
+  is read-only: save, delete, move, import throw `libraryData.store.partial`; Cogita shows `writes = false`.
+  The AI snapshot and the index keeper skip partial stores. `store.peek(kinds)` reads the index and views before
+  anything else (`?kinds=`); an old service that ignores `kinds` returns everything, which then counts as the first
+  full sync.
+- **The picker.** Nauka (`LearnView` → `WorldParts.tsx` `useWorldGate`) asks before the first load when the index
+  has ≥ 2 parts and (≥ 400 towers or ≥ 5 000 entries): checkboxes with tower counts, what each part needs from
+  others, the estimated share, "Load chosen" / "Whole world". The choice is kept per device
+  (`localStorage cg-world-parts:<library>`). A banner offers "Choose parts" / "Load whole world". Wiedza always
+  loads the whole world. The public `/library/{id}/open` route has no partial loading.
+- **The map.** `mapCore.loadedWorldInput` removes towers outside the loaded parts from the model (like a class slice:
+  no path, goal or count leads there). `worldmap/wmParts.ts` draws them grey (dashed) at their stored `worldmap`
+  positions, and a dashed outline with the name around each loaded part; clicking a grey tower names its part and
+  offers "Load parts…". Map menu: section "Parts of this world".
+- **Students.** A class page (`ClassPage` → `usePageBase(library, area)` → `classPlan`) with a class slice
+  (`landscape.only` in the class view) loads only the slice's towers (`classTowers`, same rules as
+  `subWorldPlaces`) plus their prerequisites grey; no picker, no new keys or roles — only a load/show restriction.
+  When the teacher changes the slice, `followClass` rescopes.
+- **Check:** `node scripts/app-world-index-check.mjs` (index, scopes, class slice, partial store with a fake service,
+  map helpers, and a measurement: 3 000 towers in 20 parts — one part loads ≈ 884 of 15 346 entries, 5.8 %).
+- **Open:** the teacher's class tools (`ClassLead`) and other `usePageBase` users still load the whole world; a scope
+  is not widened when the index changes during a session (the next open uses the new one).
+
 ## World tags (2026-11-22, change package C2/A5)
 
 **Model.** A reference field with `"tag": "up"` (`schema.ts`, editor checkbox in `KindForm.tsx`) names an entry's tags. A tag is any entry such a field points to, plus every entry of the same kind (a new subtag without towers). A tag's own tag fields name its **parent** tags: a network with levels, a subtag may have several parents. A tower carries the tags of its entry and of its block (`"part": "up"`). Pure code: `cogita/tags.ts` (`tagNetwork`: parents, children, level = longest way from a root, `below` = all towers under a tag across levels, `cut` = edges dropped to break circles; `reachableTags`, `tagCount`, `startTag`, `tagList`, `tagSourcesOf`), `worldmap/wmTags.ts` (`worldTags(world)`, once per world; the kept slice). Mistake tags of questions (field `tags`) are a different thing.

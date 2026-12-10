@@ -431,5 +431,22 @@
     "mergeHere": "In diesen zusammenführen",
     "pickOther": "Einen anderen Eintrag in diesen zusammenführen",
     "pickPlaceholder": "Nach Titel oder Schlüssel suchen"
+  },
+  "join": {
+    "same": "Eine Bibliothek lässt sich nicht in sich selbst überführen.",
+    "title": "In eine andere Bibliothek überführen",
+    "hint": "Überführt jeden Eintrag dieser Bibliothek — Werke, Zitate, Personen, volle Texte mit allen Teilen — in die gewählte Bibliothek, jeden mit seiner Kennung, sodass jeder Verweis (Zitate, Texte, Skriptorium, Wissensbasen) weiter auf ihn zeigt. Sicher gleiche Werke (dieselbe ISBN, ISMN oder DOI) werden zusammengeführt; andere Ausgaben bleiben eigene Werke. Danach ist diese Bibliothek leer.",
+    "into": "In",
+    "choose": "— Bibliothek wählen —",
+    "understood": "Ich verstehe: alle {count} Einträge ziehen nach „{name}“, das {who} lesen kann.",
+    "run": "Überführen",
+    "starting": "Beginne…",
+    "progress": "Überführe {done} von {total}…",
+    "done": "Fertig: {moved} Einträge und {parts} Textteile überführt, {merged} Werke zusammengeführt.",
+    "keys": "Dort vergebene Schlüssel bekamen neue (die alten funktionieren weiter): {list}.",
+    "keptApart": "Dieselbe ISBN, aber beide mit vollem Text — nicht zusammengeführt, bitte prüfen: {list}.",
+    "unsure": "Mögliche Duplikate zum Prüfen: {n}",
+    "failed": "Nicht überführt: {list}. Erneut ausführen, um den Rest zu überführen.",
+    "empty": "Diese Bibliothek ist jetzt leer — Sie können sie unten löschen."
   }
 }

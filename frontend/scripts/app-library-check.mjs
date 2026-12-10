@@ -1278,7 +1278,7 @@ try {
     const periodical = byKind('work').find((d) => d.key === 'przeglad');
     assert.deepEqual([plan.workIsNew, plan.work.key, plan.work.data.workType, plan.library.drafts.length], [true, 'kowalski2020', 'article', 3], 'a new article, its author and its journal');
     assert.deepEqual([plan.work.data.authors, plan.work.data.container], [[person.id], periodical.id], 'the article points at its author and journal by id (keys of the same document resolved)');
-    assert.deepEqual([plan.docs.length, plan.lines.filter((l) => l.startsWith('Doda część')).length], [2, 2], 'its text: two parts from "portions"');
+    assert.deepEqual([m.src.portionDocs(plan.doc).length, plan.lines.filter((l) => l.startsWith('Doda część')).length], [2, 2], 'its text: two parts from "portions"');
     assert.ok(plan.lines[0].startsWith('Nowe dzieło: „Miłość, która pyta. O J 21,15-17”') && plan.lines[1].includes('Osoba') && plan.lines[1].includes('Źródło „Przegląd Biblijny”'), plan.lines.join(' | '));
 
     /* Known by key: completed, not doubled; the text checks against it. */
@@ -1287,11 +1287,11 @@ try {
     const again = I.planWorkWithText(ex, base);
     assert.deepEqual([again.workIsNew, again.work.id, again.lines[0].startsWith('Uzupełni dzieło')], [false, known.id, true], 'a work with a known key is completed, not doubled');
     const onlyText = I.planWorkWithText({ ...ex, work: '@kowalski2020', entries: [] }, base);
-    assert.deepEqual([onlyText.work.id, onlyText.library.drafts.length, onlyText.docs.length], [known.id, 0, 2], '"work": "@key" of a known work: only its text');
+    assert.deepEqual([onlyText.work.id, onlyText.library.drafts.length, S.portionDocs(onlyText.doc).length], [known.id, 0, 2], '"work": "@key" of a known work: only its text');
     assert.match(I.planWorkWithText({ ...ex, work: '@nieznane' }, empty).error, /Nie ma w bibliotece dzieła/, 'an unknown work key is refused with how to describe it');
     assert.match(I.planWorkWithText({ ...ex, work: undefined }, empty).error, /"work"/, 'no work: said what is missing');
     const bare = I.planWorkWithText({ format: S.SOURCE_FORMAT, version: 1, work: { key: 'sam', workType: 'book', title: 'Sama książka' } }, empty);
-    assert.deepEqual([bare.work.data.title, bare.docs.length, bare.warnings.some((w) => /tylko dzieło/.test(w))], ['Sama książka', 0, true], 'a flat work object without text: only the work, said so');
+    assert.deepEqual([bare.work.data.title, bare.doc === undefined ? 0 : 1, bare.warnings.some((w) => /tylko dzieło/.test(w))], ['Sama książka', 0, true], 'a flat work object without text: only the work, said so');
     const tractatus = I.planWorkWithText({ format: S.SOURCE_FORMAT, version: 1, work: { key: 'tlp', data: { workType: 'book', title: 'Traktat' } }, scheme: 'decimal', portions: [{ portion: S.SOURCE_EXAMPLES.decimal.portion, blocks: S.SOURCE_EXAMPLES.decimal.blocks }] }, empty);
     assert.deepEqual([tractatus.work.data.scheme, tractatus.warnings], ['decimal', []], 'a new work takes the scheme of its text (not derived from its kind)');
 

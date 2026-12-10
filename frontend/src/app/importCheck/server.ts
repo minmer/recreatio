@@ -21,6 +21,7 @@ interface Input {
   readonly document?: unknown;
   readonly base?: unknown;
   readonly lang?: unknown;
+  readonly texts?: unknown;
 }
 
 interface I18nStore {
@@ -43,7 +44,7 @@ export async function recreatioImportCheck(input: string, dicts: string): Promis
   const lang: Lang = isLang(req.lang) ? req.lang : 'pl';
   useDicts(lang, JSON.parse(dicts) as Partial<Record<Lang, Record<string, Dictionary>>>);
   const base = typeof req.base === 'object' && req.base !== null ? req.base as KnowledgeSnapshot : undefined;
-  const result = await checkImport(typeof req.format === 'string' ? req.format : '', req.document, base === undefined ? {} : { base });
+  const result = await checkImport(typeof req.format === 'string' ? req.format : '', req.document, { ...(base === undefined ? {} : { base }), ...(req.texts === undefined ? {} : { texts: req.texts }) });
   return JSON.stringify(result);
 }
 

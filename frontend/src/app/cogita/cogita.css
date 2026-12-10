@@ -1562,3 +1562,13 @@ span.cg-wy-twist { cursor: auto; min-height: 0; margin: 0; }
 .cg-sess-join { display: grid; gap: var(--wk-space-1); margin: 0; border: 0; padding: 0; }
 .cg-sess-join > legend { padding: 0; font-weight: 700; }
 .cg-sess-join > p { margin: 0; }
+
+/* 2026-12-10 — eine Welt in Teilen: die Wahl vor dem Laden und der Streifen (`WorldParts.tsx`). */
+.cg-parts-list { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: 0.5rem; }
+.cg-parts-list > li { border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); padding: 0.5rem 0.75rem; }
+.cg-parts-row { display: flex; align-items: center; gap: 0.6rem; cursor: pointer; }
+.cg-parts-name { font-weight: 600; flex: 1; }
+.cg-parts-count { opacity: 0.75; font-size: var(--wk-text-sm); }
+.cg-parts-needs { margin: 0.25rem 0 0 1.8rem; font-size: var(--wk-text-sm); opacity: 0.8; }
+.cg-parts-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.75rem; }
+.cg-parts-banner p { margin: 0; }

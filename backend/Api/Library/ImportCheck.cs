@@ -74,13 +74,15 @@ public static class ImportCheck
     }
 
     /// <summary>Was das Skript bekommt: <c>{format, lang, document, base?}</c> — das Dokument als Text oder als Wert.</summary>
-    public static string InputOf(string format, string documentJson, string? baseJson, string lang)
+    public static string InputOf(string format, string documentJson, string? baseJson, string lang, string? textsJson = null)
     {
-        var sb = new StringBuilder(documentJson.Length + (baseJson?.Length ?? 0) + 128);
+        var sb = new StringBuilder(documentJson.Length + (baseJson?.Length ?? 0) + (textsJson?.Length ?? 0) + 128);
         sb.Append("{\"format\":").Append(JsonSerializer.Serialize(format))
           .Append(",\"lang\":").Append(JsonSerializer.Serialize(lang))
           .Append(",\"document\":").Append(documentJson);
         if (baseJson is not null) sb.Append(",\"base\":").Append(baseJson);
+        /* 2026-12-10 — die gespeicherten Texte, die ein Dokument "source-text" ändert (AiMcp.StoredTextsJson). */
+        if (textsJson is not null) sb.Append(",\"texts\":").Append(textsJson);
         return sb.Append('}').ToString();
     }
 
@@ -92,12 +94,12 @@ public static class ImportCheck
     /// <paramref name="baseJson"/> die Abschrift einer Baza wiedzy (nur für <c>knowledge-base</c>, <c>knowledge-forms</c>).
     /// Zurück kommt das JSON von <c>ImportCheck</c> (frontend/src/app/importCheck/check.ts). Ohne Datenbank, ohne Netz.
     /// </summary>
-    public static async Task<Outcome> RunAsync(string format, string documentJson, string? baseJson, string lang, CancellationToken ct)
+    public static async Task<Outcome> RunAsync(string format, string documentJson, string? baseJson, string lang, CancellationToken ct, string? textsJson = null)
     {
         lang = LanguageOf(lang);
         var locales = Locales.Value;
         var dicts = $"{{\"{lang}\":{locales[lang]}{(lang == "en" ? "" : $",\"en\":{locales["en"]}")}}}";
-        return await InvokeAsync("recreatioImportCheck", () => InputOf(format, documentJson, baseJson, lang), dicts, ct);
+        return await InvokeAsync("recreatioImportCheck", () => InputOf(format, documentJson, baseJson, lang, textsJson), dicts, ct);
     }
 
     /// <summary>

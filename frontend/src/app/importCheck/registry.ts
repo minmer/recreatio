@@ -26,6 +26,8 @@ import {
 interface CheckContext {
   /** Die Abschrift der Baza wiedzy, in die importiert würde (nur `knowledge-base`, `knowledge-forms`). */
   readonly base?: KnowledgeSnapshot;
+  /** 2026-12-10 — die gespeicherten Texte, die ein Dokument `source-text` ändert (storedTexts.ts). */
+  readonly texts?: unknown;
 }
 
 type Checker = (doc: unknown, ctx: CheckContext) => RawCheck | Promise<RawCheck>;
@@ -42,7 +44,7 @@ export const CHECKERS: Readonly<Record<string, Checker>> = {
   addresses: checkAddresses,
   library: checkLibrary,
   'work-with-text': checkWorkWithText,
-  'source-text': checkSourceText,
+  'source-text': (doc, ctx) => checkSourceText(doc, ctx.texts),
   quotes: checkQuotes,
   liturgy: checkLiturgy,
   /* 2026-12-06 (C49) — mit dem Abschnitt `knowledge`: gegen die genannte Baza (`collection`), sonst eine leere. */

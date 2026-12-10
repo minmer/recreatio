@@ -1139,6 +1139,37 @@ export class LibraryStore implements Lookup {
     return { entry: moved, keyChanged: key !== entry.key, ...(entry.key === undefined ? {} : { from: entry.key }), pinned };
   }
 
+  /** 2026-12-10 — die schweren Einträge dieser Bibliothek (Teile der Texte), ohne sie zu öffnen. */
+  heavyIds(): string[] { return [...this.heavyRows.keys()]; }
+
+  /**
+   * 2026-12-10 — EINEN SCHWEREN EINTRAG (einen Teil eines Textes) in eine andere Bibliothek tragen, wie `moveTo`: die Kennung
+   * bleibt (das Verzeichnis des Textes zeigt weiter auf ihn), drüben neu versiegelt. Für das Zusammenlegen von Bibliotheken.
+   */
+  async moveHeavyTo(id: string, target: LibraryStore): Promise<void> {
+    this.mustBeWhole();
+    if (target === this) return;
+    if (!this.heavyRows.has(id)) throw new WorkspaceError(t('libraryData.store.otherLibrary'));
+    const entry = await this.heavy(id);
+    if (entry === null) throw new WorkspaceError(t('libraryData.store.otherLibrary'));
+    const newest = await target.writeKey();
+    const doc: EntryDoc = { v: 1, id, kind: entry.kind, ...(entry.key === undefined ? {} : { key: entry.key }), data: entry.data };
+    const done = await moveEntry(this.libraryId, id, {
+      toLibrary: target.libraryId, kind: entry.kind, epoch: newest.epoch, sealed: await sealEntry(newest.key, doc), version: entry.version
+    });
+    this.drop(id);
+    const moved: Entry = { ...entry, libraryId: target.libraryId, version: done.version, epoch: newest.epoch, updatedAt: done.updatedAt, publishedAt: null, publishedAs: null };
+    target.heavyOpen.set(id, moved);
+    target.heavyRows.set(id, {
+      entryId: id, kind: entry.kind, epoch: newest.epoch, sealed: null, version: done.version, createdAt: entry.createdAt, updatedAt: done.updatedAt,
+      deletedAt: null, publishedAt: null, publishedAs: null, heavy: true
+    });
+    this.changed();
+    target.changed();
+    this.written();
+    target.written();
+  }
+
   /**
    * 2026-12-08 (Eigentümer: „zwei Einträge über dasselbe Werk zusammenführen; alle Verweise sollen es berücksichtigen") —
    * ZUSAMMENFÜHREN: `dropId` geht in `keepId` auf (beide in dieser Bibliothek, dieselbe Art).

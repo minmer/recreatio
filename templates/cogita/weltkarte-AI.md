@@ -100,6 +100,8 @@ Duży świat uczący się ogląda **po kawałku**: wybiera tag, mapa rysuje tylk
 - **Najpierw przeczytaj tagi świata:** `get_knowledge_setup`, sekcja `"tags"` (`ref, name, parents, level, towers, towersBelow`) — używaj istniejących.
 - To nie **znaczniki błędów** pytania (pole `"tags"`, guide-stories §8g).
 
+**Ogromny świat w częściach (2026-12-10).** Tag zawęża tylko rysunek; ładuje się wtedy cały świat. Świat z więcej niż ~400 wieżami albo 20 000 elementów dzieli się na **części** (`"part": "<name>"` w nagłówku pliku, jeden plik na część z `"wholeWorld": true`; wspólne rzeczy — rodzaje, widoki z widokiem mapy, wpisy tagów, ustawienia… — w jednym pliku bez `"part"` i bez `"wholeWorld"`, importowanym najpierw; szczegóły: guide-good-world §1.8 i format `knowledge-base`). Świat z co najmniej 2 częściami i 400 wieżami (albo 5000 wpisami) najpierw pyta uczącego się, które części załadować; wieże innych części, których wybrane wymagają, są szare poza przerywanymi obrysami załadowanych części, a linie do niezaładowanych części kończą się na granicy.
+
 ```json
 {"kinds": [
   {"ref": "@k/tag", "name": "Tag", "label": "{name}", "fields": [{"key": "name", "label": "Nazwa", "type": "line"}, {"key": "nad", "label": "Należy do", "type": "ref", "multi": true, "tag": "up", "to": ["@k/tag"]}]},

@@ -218,7 +218,7 @@ internal static class AiAccessChecks
                 "MCP get_page: a module's readable text keeps its words, drops ids, tags, links, images, colours and repeats");
             /* 2026-11-09 — die Weltkarte: ihr Leitfaden über MCP (spec §9, §13 Teil 6). */
             var worldGuide = AiMcpTools.GetImportFormat("guide-world-map");
-            check(formatList.Formats.Any(f => f.Id == "guide-world-map" && f.Group == "Przewodniki dla AI") && worldGuide.Parts == 1 && worldGuide.Text.Contains("\"style\": \"world\"") && worldGuide.Text.Contains("\"part\": \"up\"") && worldGuide.Text.Contains("levelsSetup")
+            check(formatList.Formats.Any(f => f.Id == "guide-world-map" && f.Group == "Przewodniki dla AI") && worldGuide.Parts >= 1 && worldGuide.Text.Contains("\"style\": \"world\"") && worldGuide.Text.Contains("\"part\": \"up\"") && worldGuide.Text.Contains("levelsSetup")
                 && ImportFormats.Find("guide-stories")!.Parts.Any(p => p.Contains("guide-world-map")) && ImportFormats.Find("guide-schemes")!.Parts.Any(p => p.Contains("\"part\": \"up\"")),
                 "MCP get_import_format: the world map guide (places, part blocks, lines, tickets, levels), linked from the stories guide; the schemes guide documents \"part\"");
             /* 2026-11-22 (guide-good-world, I1) — was eine gute Welt ist: zuerst in seiner Gruppe, von den Leitfäden verlinkt, in den Anweisungen genannt. */

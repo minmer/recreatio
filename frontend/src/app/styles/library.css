@@ -422,6 +422,10 @@ span.lib-own-ref { color: inherit; text-decoration: none; font-style: italic; }
 .src-passage { margin: var(--wk-space-2) 0; padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); font-size: var(--wk-text-sm); }
 .src-jump { all: unset; cursor: pointer; color: var(--wk-accent); font-family: "Segoe UI", system-ui, sans-serif; font-size: var(--wk-text-xs); text-decoration: underline; text-underline-offset: 0.15em; }
 .src-jump:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 1px; }
+.src-quote-check { font-family: "Segoe UI", system-ui, sans-serif; font-size: var(--wk-text-xs); color: var(--wk-muted); }
+.src-quote-check.is-same { color: var(--wk-ok, var(--wk-muted)); }
+.src-quote-check.is-differs .src-jump, .src-quote-check.is-notFound, .src-quote-check.is-elsewhere { color: var(--wk-warn); }
+.src-quote-found { display: block; margin-top: 0.25rem; font-style: normal; color: var(--wk-text); }
 .src-jump.is-ambiguous { cursor: help; color: var(--wk-warn); text-decoration: underline dotted; }
 
 /* 2026-11-01 — Lehrbücher: Twierdzenia, Definicje, Dowody im Kasten, Rysunki, Kod, Verweise (SourceBlocks.tsx). */

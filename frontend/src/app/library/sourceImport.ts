@@ -19,20 +19,16 @@ import { t } from '../core/i18n';
 import { kindsDoc, LIBRARY_FORMAT, LIBRARY_VERSION, planLibraryImport, type ImportBase, type LibraryImportPlan } from './libraryJson';
 import { kindOf, MUSIC_TYPES, WORK_TYPES, workTitle, type LibEntry, type LibKind } from './libraryKinds';
 import type { LibraryStore } from './libraryStore';
-import { SCHEMES, schemeOf, workScheme, type SchemeId } from './locations';
+import { SCHEMES, workScheme, type SchemeId } from './locations';
 import {
-  mathAsk, nextManifest, overlapFindings, PART_KIND, pageRangeLabel, partData, planSourceImport, portionDocs, readManifest, readPart, samePart,
-  SOURCE_FORMAT, sourceTextUse, SOURCE_VERSION, sourceTextDescription, TEXT_KIND, type OverlapFinding, type SourceBlock, type TexCheck, type TextManifest
+  mathAsk, PART_KIND, partData, placeInManifest, portionDocs, readManifest, readPart,
+  SOURCE_FORMAT, sourceTextUse, SOURCE_VERSION, sourceTextDescription, TEXT_KIND, type TexCheck, type TextManifest
 } from './sourceText';
+import { manifestWithout, partsNeeded, planTextChanges, type StoredPart, type TextChangePlan, type TextHome } from './textEdit';
+import { checkQuote } from './quoteCheck';
+import { saveTogether } from './libraryStore';
+import { WorkspaceError } from '../core/session';
 import { isObject } from '../core/jsonKit';
-
-/** 2026-12-08 — warum ein anderer Teil doppelt scheint (`overlapFindings`). */
-const OVERLAP_SAYS: Readonly<Record<OverlapFinding['reason'], string>> = {
-  sameContent: 'librarySource.preview.overlapSameContent',
-  samePlaces: 'librarySource.preview.overlapSamePlaces',
-  places: 'librarySource.preview.overlapPlaces',
-  pages: 'librarySource.preview.overlapPages'
-};
 
 interface ImportSay {
   readonly lines: string[];
@@ -41,104 +37,179 @@ interface ImportSay {
 
 /* -- Die Teile zu einem Werk ------------------------------------------------------------------- */
 
+/** 2026-12-10 — was der Planer über gespeicherte Teile wissen darf: die geladenen dieses Textes und die Texte anderer Werke. */
+export interface StoredTexts {
+  readonly part?: (key: string) => StoredPart | undefined;
+  readonly other?: (workRef: string) => TextHome | undefined;
+  /** 2026-12-10 — die Zitate dieses Werks: weicht eines vom neuen Text ab, sagt die Vorschau es. */
+  readonly quotes?: readonly QuoteOfWork[];
+}
+
+export interface QuoteOfWork { readonly title: string; readonly text: string; readonly locator: string }
+
 /**
- * Was die Teile ändern würden — vor dem Speichern, ohne etwas zu speichern. 2026-11-01 — `tex`: der Prüfer der
- * Wzory (KaTeX), sobald er geladen ist; bis dahin sagt die Vorschau, dass sie die Wzory noch nicht gesetzt hat.
+ * 2026-12-10 — ZITATE GEGEN DEN NEUEN TEXT: jedes Zitat des Werks, dessen Stelle in einem geschriebenen Teil liegt, wird mit dessen
+ * neuen Blöcken verglichen (`quoteCheck.ts`); was nicht gleich ist, wird eine Warnung — gespeichert wird trotzdem (das Zitat ist,
+ * was der Zitierende schrieb; der Text, was dasteht).
  */
-export function previewPortions(work: LibEntry, manifest: TextManifest | undefined, docs: readonly unknown[], tex?: TexCheck): ImportSay | { error: string } {
-  const lines: string[] = [];
-  const warnings: string[] = [];
-  let running = manifest;
-  let unchecked = 0;
-  /* 2026-12-08 — die Blöcke der Teile dieser Datei: doppelt ist derselbe Inhalt, nicht nur dieselbe Zahl von Blöcken und Wörtern. */
-  const seen = new Map<string, readonly SourceBlock[]>();
-  for (const [i, raw] of docs.entries()) {
-    const plan = planSourceImport(raw, { work, ...(running === undefined ? {} : { manifest: running }), ...(tex === undefined ? {} : { tex }) });
-    const label = docs.length > 1 ? t('librarySource.preview.partPrefix', { n: i + 1 }) : '';
-    if ('error' in plan) { if (docs.length === 1) return plan; warnings.push(`${label}${plan.error}`); continue; }
-    const s = plan.summary;
-    const items: string[] = [t('librarySource.preview.blocks', { count: s.blocks }), t('librarySource.preview.words', { count: s.words })];
-    if (s.first !== undefined) items.push(s.last !== s.first ? t('librarySource.preview.placesRange', { first: s.first, last: s.last ?? '' }) : t('librarySource.preview.places', { first: s.first }));
-    if (s.pages !== undefined) items.push(pageRangeLabel(s.pages));
-    if (s.notes > 0) items.push(t('librarySource.preview.notes', { count: s.notes }));
-    if (s.formulas !== undefined) {
-      const f = t('librarySource.preview.formulas', { count: s.formulas });
-      items.push(!s.checked ? f : s.texErrors === 0 ? t('librarySource.preview.formulasOk', { formulas: f }) : t('librarySource.preview.formulasBad', { formulas: f, errors: s.texErrors }));
-    }
-    if (s.statements !== 0) items.push(t('librarySource.preview.frames', { count: s.statements }));
-    if (s.formulas !== undefined && !s.checked) unchecked += s.formulas;
-    lines.push(t(plan.replaces ? 'librarySource.preview.replaces' : 'librarySource.preview.adds', { label: plan.portion.label, key: plan.portion.key, items: items.join(', ') }));
-    if (plan.setScheme !== undefined) lines.push(`${label}${t('librarySource.preview.setScheme', { label: schemeOf(plan.setScheme).label, scheme: plan.setScheme })}`);
-    for (const f of overlapFindings(running, plan, (k) => seen.get(k))) warnings.push(`${label}${t(OVERLAP_SAYS[f.reason], { key: plan.portion.key, label: plan.portion.label, otherKey: f.key, other: f.label, shared: f.shared })}`);
-    warnings.push(...plan.warnings.map((w) => `${label}${w}`));
-    /* 2026-10-27 — je Teil eine eigene vorläufige Kennung: mit einer gemeinsamen verdrängte jeder Teil den vorigen, und ein Teil wurde nur mit dem davor verglichen. */
-    seen.set(plan.portion.key, plan.blocks);
-    running = readManifest(nextManifest(running, work.id, plan, `preview-${i}`));
+export function quoteWarnings(plan: TextChangePlan, quotes: readonly QuoteOfWork[]): string[] {
+  if (plan.manifest === null || quotes.length === 0) return [];
+  const after = readManifest(plan.manifest);
+  const out: string[] = [];
+  for (const q of quotes) {
+    if (q.text.trim() === '' || q.locator.trim() === '') continue;
+    const at = placeInManifest(after, q.locator);
+    if (at.status !== 'found' || at.part === undefined) continue;
+    const write = plan.writes.find((w) => w.key === at.part!.key);
+    if (write === undefined) continue;
+    const v = checkQuote(q.text, write.plan.blocks, q.locator, write.plan.scheme, write.plan.edition);
+    if (v.state === 'same') continue;
+    out.push(t(`librarySource.quoteCheck.warn.${v.state}`, { title: q.title, locator: q.locator, key: write.key, found: v.found ?? '', percent: Math.round(v.similarity * 100) }));
   }
-  if (lines.length === 0) return { error: warnings[0] ?? t('librarySource.preview.nothing') };
-  if (unchecked > 0) lines.push(t('librarySource.preview.typesetting', { n: unchecked }));
-  return { lines, warnings };
+  return out;
 }
 
 /**
- * DIE TEILE SCHREIBEN — in `target` (die Bibliothek des Textes): je Teil erst der Teil, dann
- * das Verzeichnis; derselbe Teil noch einmal schreibt nichts. Bekommt das Werk dabei seine
- * Regel der Stellen und schreibt man in seiner Bibliothek (`workStore`), steht sie danach dort.
+ * Was das Dokument ändern würde — vor dem Speichern, ohne etwas zu speichern. 2026-11-01 — `tex`: der Prüfer der
+ * Wzory (KaTeX), sobald er geladen ist; bis dahin sagt die Vorschau, dass sie die Wzory noch nicht gesetzt hat.
+ * 2026-12-10 — `doc` ist das Dokument, wie es kam (ein Teil, `portions` oder eine Liste); Korrekturen an gespeicherten
+ * Teilen (`textEdit.ts`) brauchen deren Blöcke (`stored`).
+ */
+export function previewPortions(work: LibEntry, manifest: TextManifest | undefined, doc: unknown, tex?: TexCheck, stored: StoredTexts = {}): ImportSay | { error: string } {
+  const plan = planTextChanges(doc, {
+    here: { work, ...(manifest === undefined ? {} : { manifest }), part: stored.part ?? (() => undefined) },
+    ...(stored.other === undefined ? {} : { other: stored.other }),
+    ...(tex === undefined ? {} : { tex })
+  });
+  if ('error' in plan) return plan;
+  const lines = [...plan.lines];
+  if (plan.writes.length === 0 && plan.removes.length === 0 && !lines.some((l) => l !== '')) return { error: plan.warnings[0] ?? t('librarySource.preview.nothing') };
+  if (plan.unchecked > 0) lines.push(t('librarySource.preview.typesetting', { n: plan.unchecked }));
+  return { lines, warnings: [...plan.warnings, ...quoteWarnings(plan, stored.quotes ?? [])] };
+}
+
+/** Die Teile eines Textes, die ein Dokument braucht, aus ihrem Speicher (nach Schlüssel). */
+export async function loadParts(store: LibraryStore, manifest: TextManifest | undefined, keys: readonly string[]): Promise<Map<string, StoredPart>> {
+  const out = new Map<string, StoredPart>();
+  const wanted = (manifest?.parts ?? []).filter((p) => keys.includes(p.key));
+  if (wanted.length === 0) return out;
+  const loaded = await store.heavyMany(wanted.map((p) => p.id));
+  wanted.forEach((m, i) => {
+    const entry = loaded[i];
+    if (entry === null || entry === undefined) return;
+    const part = readPart(entry.data);
+    out.set(m.key, { id: m.id, key: m.key, label: part.label, order: part.order, blocks: part.blocks });
+  });
+  return out;
+}
+
+/** Was ein Dokument an gespeicherten Teilen braucht (dieser Text; `all`: jeder Teil). */
+export function keysNeeded(doc: unknown, manifest: TextManifest | undefined): string[] {
+  const needs = partsNeeded(doc, manifest);
+  return needs.all ? (manifest?.parts ?? []).map((p) => p.key) : [...needs.keys];
+}
+
+/** Ein anderer Text, aus dem Teile kommen (`take` mit `work`): wo er liegt und ob man dort schreiben darf. */
+export interface OtherText {
+  readonly store: LibraryStore;
+  readonly work: LibEntry;
+  readonly text: LibEntry;
+  readonly writable: boolean;
+}
+
+/**
+ * DIE TEILE SCHREIBEN — in `target` (die Bibliothek des Textes). 2026-12-10 — alles, was das Dokument ändert (ersetzen,
+ * korrigieren, zusammensetzen, umbenennen, entfernen, aus einem anderen Werk holen), wird erst ganz geplant (`textEdit.ts`),
+ * dann gespeichert: Teile und Verzeichnis in wenigen Zapisy, das Entfernen und Umziehen im letzten — zusammen mit dem anderen
+ * Text in EINER Transaktion (`saveTogether`). Ein Fehler im Plan speichert nichts. Bekommt das Werk dabei seine Regel der
+ * Stellen und schreibt man in seiner Bibliothek (`workStore`), steht sie danach dort.
  */
 export async function writePortions(opts: {
   readonly target: LibraryStore;
   readonly work: LibEntry;
-  readonly docs: readonly unknown[];
+  readonly doc: unknown;
   readonly stage: (what: string) => void;
   readonly workStore?: LibraryStore;
   readonly tex?: TexCheck;
+  readonly otherText?: (workRef: string) => OtherText | undefined;
 }): Promise<ImportSay> {
-  const { target, work, docs, stage, workStore, tex } = opts;
-  const lines: string[] = [];
-  const warnings: string[] = [];
-  let current = target.ownTexts(work.id)[0];
-  let read = current === undefined ? undefined : readManifest(current.data);
+  const { target, work, doc, stage, workStore, tex, otherText } = opts;
+  const current = target.ownTexts(work.id)[0];
+  const manifest = current === undefined ? undefined : readManifest(current.data);
   const textId = current?.id ?? newId();
+  stage(t('librarySource.change.loading'));
+  const here = await loadParts(target, manifest, keysNeeded(doc, manifest));
+  /* Die anderen Texte, aus denen Teile kommen: je Werk geladen, was genannt ist. */
+  const others = new Map<string, { home: TextHome; source: OtherText; manifest: TextManifest }>();
+  const wanted = new Map<string, string[]>();
+  for (const { work: ref, key } of partsNeeded(doc, manifest).other) wanted.set(ref, [...(wanted.get(ref) ?? []), key]);
+  for (const [ref, keys] of wanted) {
+    const source = otherText?.(ref);
+    if (source === undefined) continue;
+    const m = readManifest(source.text.data);
+    const parts = await loadParts(source.store, m, keys);
+    others.set(ref, { source, manifest: m, home: { work: source.work, textId: source.text.id, manifest: m, part: (k) => parts.get(k), writable: source.writable } });
+  }
+  const plan = planTextChanges(doc, {
+    here: { work, textId, ...(manifest === undefined ? {} : { manifest }), part: (k) => here.get(k), writable: true },
+    other: (ref) => others.get(ref)?.home,
+    ...(tex === undefined ? {} : { tex }),
+    newId
+  });
+  if ('error' in plan) throw new WorkspaceError(plan.error);
+  if (plan.manifest === null && plan.moves.length === 0) return { lines: [...plan.lines, t('librarySource.write.nothing')], warnings: [...plan.warnings] };
+
+  /* Die Teile in Zapisy zu höchstens FLUSH_PARTS / FLUSH_BYTES; jeder mit dem Verzeichnis, wie es nach ihm steht. */
   const FLUSH_PARTS = 400;
   const FLUSH_BYTES = 6 * 1024 * 1024;
-  let pending: { id: string; kind: string; data: Record<string, unknown> }[] = [];
-  let pendingBytes = 0;
-  let manifest: Record<string, unknown> | null = null;
-  /* Die gesammelten Teile und das Verzeichnis, wie es nach ihnen steht, in EINEM Zapis. */
-  const flush = async () => {
-    if (pending.length === 0 || manifest === null) return;
-    const saved = await target.saveAll([...pending, { id: textId, kind: TEXT_KIND, data: manifest }]);
-    current = saved.find((e) => e.id === textId) ?? current;
-    pending = [];
-    pendingBytes = 0;
-  };
-  for (const [i, raw] of docs.entries()) {
-    const plan = planSourceImport(raw, { work, ...(read === undefined ? {} : { manifest: read }), ...(tex === undefined ? {} : { tex }) });
-    if ('error' in plan) { warnings.push(`${t('librarySource.preview.partPrefix', { n: i + 1 })}${plan.error}`); continue; }
-    const had = read?.parts.find((p) => p.key === plan.portion.key);
-    if (had !== undefined) {
-      const before = await target.heavy(had.id);
-      if (before !== null && samePart(readPart(before.data), plan)) { lines.push(t('librarySource.write.unchanged', { label: plan.portion.label })); continue; }
-    }
-    stage(t('librarySource.write.saving', { n: i + 1, total: docs.length }));
-    const partId = had?.id ?? newId();
-    /* 2026-11-16 — die Teile sammeln und in wenigen Zapisy speichern (mit dem Verzeichnis, wie es danach steht), nicht zwei Anfragen je Teil. */
-    const partInput = { id: partId, kind: PART_KIND, data: partData(textId, work.id, plan) };
-    pending.push(partInput);
-    pendingBytes += JSON.stringify(partInput.data).length;
-    manifest = nextManifest(read, work.id, plan, partId);
-    read = readManifest(manifest);
-    if (pending.length >= FLUSH_PARTS || pendingBytes >= FLUSH_BYTES) await flush();
-    lines.push(t(had === undefined ? 'librarySource.write.added' : 'librarySource.write.replaced', { label: plan.portion.label }));
-    warnings.push(...plan.warnings);
-    if (plan.setScheme !== undefined && typeof work.data.scheme !== 'string' && workStore?.own(work.id) !== undefined) {
-      await workStore.save({ id: work.id, kind: 'work', ...(work.key === undefined ? {} : { key: work.key }), data: { ...work.data, scheme: plan.setScheme } }).catch(() => {
-        warnings.push(t('librarySource.write.schemeFailed'));
-      });
-    }
+  const final = plan.manifest ?? {};
+  const finalParts = Array.isArray(final.parts) ? final.parts as { id: string }[] : [];
+  const beforeIds = new Set((manifest?.parts ?? []).map((p) => p.id));
+  const removedIds = new Set(plan.removes.map((r) => r.id));
+  const batches: { id: string; kind: string; data: Record<string, unknown> }[][] = [[]];
+  let bytes = 0;
+  for (const w of plan.writes) {
+    const input = { id: w.id, kind: PART_KIND, data: partData(textId, work.id, w.plan) };
+    const size = JSON.stringify(input.data).length;
+    const open = batches[batches.length - 1]!;
+    if (open.length > 0 && (open.length >= FLUSH_PARTS || bytes + size >= FLUSH_BYTES)) { batches.push([]); bytes = 0; }
+    batches[batches.length - 1]!.push(input);
+    bytes += size;
   }
-  await flush();
-  return { lines: lines.length === 0 ? [t('librarySource.write.nothing')] : lines, warnings };
+  const done = new Set<string>();
+  for (const [i, batch] of batches.entries()) {
+    const last = i === batches.length - 1;
+    for (const x of batch) done.add(x.id);
+    stage(t('librarySource.write.saving', { n: i + 1, total: batches.length }));
+    const manifestNow = last ? final : {
+      ...final,
+      parts: [...finalParts.filter((p) => beforeIds.has(p.id) || done.has(p.id)), ...(manifest?.parts ?? []).filter((p) => removedIds.has(p.id))]
+    };
+    const remove = last ? [...plan.removes.map((r) => r.id), ...(plan.emptied && current !== undefined ? [textId] : [])] : [];
+    const inputs = [...batch, ...(last && plan.emptied ? [] : [{ id: textId, kind: TEXT_KIND, data: manifestNow }])];
+    if (!last || plan.moves.length === 0) { await target.saveAll(inputs, undefined, remove); continue; }
+    /* Mit dem Umziehen: beide Texte in einer Transaktion. */
+    const prepared = [await target.prepareSave(inputs, remove)];
+    for (const move of plan.moves) {
+      const other = [...others.values()].find((o) => o.home === move.home);
+      if (other === undefined) continue;
+      const keys = new Set(move.parts.map((p) => p.key));
+      const left = other.manifest.parts.filter((p) => !keys.has(p.key));
+      const otherInputs = left.length === 0 ? [] : [{ id: other.source.text.id, kind: TEXT_KIND, data: manifestWithout(other.manifest, keys, other.source.work.id) }];
+      const otherRemove = [...move.parts.map((p) => p.id), ...(left.length === 0 ? [other.source.text.id] : [])];
+      if (other.source.store === target) throw new WorkspaceError(t('librarySource.change.moveSameLibrary'));
+      prepared.push(await other.source.store.prepareSave(otherInputs, otherRemove));
+    }
+    await saveTogether(prepared);
+  }
+  const schemeOfPlan = plan.writes.find((w) => w.plan.setScheme !== undefined)?.plan.setScheme;
+  const warnings = [...plan.warnings];
+  if (schemeOfPlan !== undefined && typeof work.data.scheme !== 'string' && workStore?.own(work.id) !== undefined) {
+    await workStore.save({ id: work.id, kind: 'work', ...(work.key === undefined ? {} : { key: work.key }), data: { ...work.data, scheme: schemeOfPlan } }).catch(() => {
+      warnings.push(t('librarySource.write.schemeFailed'));
+    });
+  }
+  return { lines: [...plan.lines], warnings };
 }
 
 /* -- Ein Werk mit seinem Text ------------------------------------------------------------------ */
@@ -149,8 +220,8 @@ interface WorkWithTextPlan {
   /** Das Werk, an das der Text kommt (neu, ergänzt oder unverändert). */
   readonly work: LibEntry;
   readonly workIsNew: boolean;
-  /** Die Teile, je eines ein Dokument der einfachen Gestalt. */
-  readonly docs: readonly unknown[];
+  /** Das Dokument mit seinem Text (`undefined`: nur das Werk). */
+  readonly doc?: unknown;
   readonly lines: readonly string[];
   readonly warnings: readonly string[];
 }
@@ -210,7 +281,7 @@ export function planWorkWithText(
 
   const docs = portionDocs(raw);
   const hasText = docs.some((d) => isObject(d) && (Array.isArray(d.blocks) || isObject(d.portion)));
-  const text = hasText ? previewPortions(work, textManifest(work.id), docs, tex) : { lines: [], warnings: [t('librarySource.withWork.noText')] };
+  const text = hasText ? previewPortions(work, textManifest(work.id), raw, tex) : { lines: [], warnings: [t('librarySource.withWork.noText')] };
   if ('error' in text) return text;
 
   const title = workTitle(work.data);
@@ -219,7 +290,7 @@ export function planWorkWithText(
     library,
     work,
     workIsNew: isNew,
-    docs: hasText ? docs : [],
+    ...(hasText ? { doc: raw } : {}),
     lines: [
       t(isNew ? 'librarySource.withWork.newWork' : library.drafts.some((d) => d.id === work!.id) ? 'librarySource.withWork.fillWork' : 'librarySource.withWork.work', { title, key: work.key === undefined ? '' : ` [@${work.key}]` }),
       ...(library.drafts.filter((d) => d.id !== work!.id).length > 0 ? [t('librarySource.withWork.besides', { list: library.drafts.filter((d) => d.id !== work!.id).map((d) => t(d.existing ? 'librarySource.withWork.otherChanged' : 'librarySource.withWork.other', { kind: kindOf(d.kind)?.label ?? d.kind, title: String(d.data.title ?? d.data.surname ?? d.data.name ?? d.key ?? '') })).join(', ') })] : []),

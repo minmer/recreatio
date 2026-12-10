@@ -3891,3 +3891,27 @@ From a real Principia import (warnings between `ks. 1, § 1, ak. 1–2` and `cz.
   table, § 16 the 17-step workflow (replaces the 19-point list). Regenerated ImportFormats.json and ImportCheck.js.
 - Checks: `app-source-text-check.mjs` 7 → 10 (sections 7–9); Api.Tests 833 (source-text in Jint).
 - Deploy: the API (bundle + formats) for MCP; the site for the import preview.
+
+## C54 — Correcting stored texts, quotes against texts, editions, joining libraries (2026-12-10)
+
+Owner: "check out the books that are already there, also the full text, correct the whole text, merge, join … multiple
+versions of the same text … a citation differing from the real text should be claimed as different … join libraries".
+- `library/textEdit.ts` (new): the change model of the import (`blocks` / `edits` / `take` / `remove` / rename via
+  `oldKey`, document `base` + `replace`), `partRev`/`textRev`, `planTextChanges`, `exportForChanges`. A document
+  with only `base` + `replace` is no empty part. `partial` portions are refused as `blocks`.
+- `sourceImport.ts`: `previewPortions` and `writePortions` run on `planTextChanges` (lazy stored parts, batches,
+  moves in one `saveTogether`); `quoteWarnings`. `SourceBox.tsx`: lazy loading, export with `rev`/`base`, quotes of
+  the work passed to the preview.
+- Snapshot format 2: blocks carry `src`, parts and texts `rev` (format 1 unchanged); quotes carry `data.textCheck`.
+  C#: `TextBlock.Src`, `TextPart.Rev`, `TextDoc.Rev`; MCP `export_text` (`AiMcp.TextExport.cs`); `check_import`
+  `source-text` passes the touched stored texts (`TextNeeds`, `StoredTextsJsonAsync` → `ImportCheck.RunAsync(…, texts)`
+  → `importCheck/storedTexts.ts`).
+- `library/quoteCheck.ts` (new), `QuoteTextCheck` on a quote. `library/libraryJoin.ts` (new), `moveHeavyTo` /
+  `heavyIds` in `libraryStore.ts`, `JoinBox` in the library settings.
+- Guide `tekst-zrodla-AI.md` § 2, § 14.1 (corrections), § 14.2 (editions, quotes, joining), § 17, § 18.11. Regenerated
+  ImportFormats.json and ImportCheck.js.
+- Checks: `app-source-text-check.mjs` 10 → 16 (sections 10–12), `app-ai-texts-check.mjs` 12 → 13; Api.Tests 847
+  (TextNeeds, nesting, src in chunks, check against a stored text in Jint).
+- Not built: joining Scriptoria or knowledge bases (books libraries only); `work-with-text` with a string work is still
+  checked against an empty library; a merged work's heavy parts keep the old work id inside (the manifest is rewritten).
+- Deploy: the API (MCP tool, bundle, formats) and the site; snapshots get `src`/`rev` at their next rebuild.

@@ -20,8 +20,9 @@ import { planLibraryImport, type ImportBase } from '../library/libraryJson';
 import { planLiturgyImport, problemLine } from '../library/liturgy/liturgyJson';
 import { effectiveEntities } from '../library/liturgy/defaults';
 import { planWorkWithText, previewPortions } from '../library/sourceImport';
+import { usesChanges } from '../library/textEdit';
+import { storedHomes } from './storedTexts';
 import { checkTex } from '../ui/tex/katexCore';
-import { portionDocs } from '../library/sourceText';
 import { planQuotes, type QuoteBase } from '../library/libraryQuotes';
 import { planScriptoriumImport } from '../scriptorium/scriptoriumJson';
 import { candidateOf, planCombinedImport, splitKnowledge } from '../scriptorium/work/combinedImport';
@@ -214,15 +215,24 @@ export const checkWorkWithText = (doc: unknown): RawCheck => {
   });
 };
 
-export const checkSourceText = (doc: unknown): RawCheck => {
+export const checkSourceText = (doc: unknown, texts?: unknown): RawCheck => {
   const read = readDoc(doc);
   if ('error' in read) return { errors: [read.error] };
-  return planned(t('importCheck.sampleWork'), () => {
+  const named = isObject(read.value) && typeof read.value.work === 'string' ? read.value.work.trim().replace(/^@/, '') : '';
+  /* 2026-12-10 — der gespeicherte Text des Werks (MCP: aus der Abschrift): Korrekturen, Teilen, Zusammenlegen werden dagegen gerechnet. */
+  const homes = storedHomes(texts);
+  const here = named === '' ? undefined : homes?.find(named);
+  const extra = homes?.note === undefined ? '' : ` ${t('importCheck.storedTextNote', { note: homes.note })}`;
+  if (here !== undefined) {
+    return planned(t('importCheck.storedText', { title: here.title, parts: here.manifest?.parts.length ?? 0, collection: here.collection ?? '—' }) + extra,
+      () => previewPortions(here.work, here.manifest, read.value, checkTex, { part: here.part, other: (ref) => homes?.find(ref) }));
+  }
+  const changes = usesChanges(read.value);
+  return planned((changes ? t('importCheck.noStoredText', { work: named || '—' }) : t('importCheck.sampleWork')) + extra, () => {
     /* Das Werk, das das Dokument nennt ("work": "@klucz") — sonst ein Beispielwerk. */
-    const named = isObject(read.value) && typeof read.value.work === 'string' ? read.value.work.trim().replace(/^@/, '') : '';
     const work = named === '' ? SAMPLE_WORK : { ...SAMPLE_WORK, id: named, key: named } as LibEntry;
     /* 2026-12-08 — wie der Import: auch ein Dokument mit "portions" (vorher Fehler „blocks"), mit Überschneidungen zwischen den Teilen und je Teil einer Zeile. */
-    return previewPortions(work, undefined, portionDocs(read.value), checkTex);
+    return previewPortions(work, undefined, read.value, checkTex, homes === undefined ? {} : { other: (ref) => homes.find(ref) });
   });
 };
 

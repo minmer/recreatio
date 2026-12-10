@@ -65,8 +65,13 @@ try {
     for (const t of objects.texts) for (const p of t.parts) { assert.equal(typeof p.blocks, 'number'); assert.ok(Array.isArray(p.chunks) && p.chunks.length >= 1); }
     assert.ok(!JSON.stringify(objects.texts).includes('"text":'), 'no block text in the index');
   });
-  check('1. the chunks together are exactly the blocks of format 1 (old and new read the same)', () => {
-    objects.texts.forEach((t, i) => assert.deepEqual(chunkBlocksOf(objects, t), old[i].parts.map((p) => p.blocks)));
+  check('1. the chunks together are exactly the blocks of format 1 (old and new read the same) — plus, since 2026-12-10, each block as stored (src)', () => {
+    objects.texts.forEach((t, i) => assert.deepEqual(chunkBlocksOf(objects, t).map((part) => part.map(({ src: _src, ...rest }) => rest)), old[i].parts.map((p) => p.blocks)));
+    objects.texts.forEach((t) => assert.ok(chunkBlocksOf(objects, t).every((part) => part.every((b) => typeof b.src === 'object' && b.src.type === b.type))));
+  });
+  check('1. export_text: every part carries its rev, every text its base (textEdit partRev/textRev, computed from the stored blocks)', () => {
+    for (const t of objects.texts) { assert.match(t.rev, /^[0-9a-f]{16}$/); for (const p of t.parts) assert.match(p.rev, /^[0-9a-f]{16}$/); }
+    assert.ok(old.every((t) => t.rev === undefined), 'format 1 (inline texts) stays as it was');
   });
   check('1. the index keeps work, title, key, scheme, places, pages; words and bytes counted', () => {
     const [b, p] = objects.texts;

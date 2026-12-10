@@ -30,5 +30,8 @@
   "combinedEmpty": "Der Abschnitt Wissen wurde gegen eine LEERE Wissensbasis geplant (Arten und Einträge, die sie schon hat, sind hier unbekannt) — gib collection = die Wissensbasis des Werks für eine genaue Prüfung.",
   "combinedBase": "Der Abschnitt Wissen wurde gegen die Wissensbasis „{base}“ geplant, wie ihre Abschrift für KI sie zeigt.",
   "workTemplateRead": "Vorlage eines Werks „{name}“: {levels} Ebenen, {kinds} Arten von Abschnitten, {rules} Regeln, {units} Vorlagen von Einheiten, {knowledge} Arten des Wissens.",
-  "workTemplateNote": "Gelesen und geprüft wie in der App (ein neues Werk aus einer Vorlage, oder Skriptorium → Vorlagen → eigene Vorlage); die Prüfung legt nichts an."
+  "workTemplateNote": "Gelesen und geprüft wie in der App (ein neues Werk aus einer Vorlage, oder Skriptorium → Vorlagen → eigene Vorlage); die Prüfung legt nichts an.",
+  "storedText": "Geprüft gegen den gespeicherten Text von „{title}“ ({parts} Teile, Sammlung „{collection}“), wie seine KI-Abschrift ihn zeigt — hat der Besitzer ihn seitdem geändert, lehnt der Import in der App über „rev“/„base“ ab.",
+  "storedTextNote": "Nicht alles konnte gelesen werden: {note}.",
+  "noStoredText": "Dieses Dokument ändert einen gespeicherten Text, aber kein lesbarer Text von „{work}“ liegt in den freigegebenen Sammlungen — geprüft gegen einen leeren Text (list_texts zeigt die Texte; „work“ wie dort)."
 }

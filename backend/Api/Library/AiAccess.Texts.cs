@@ -43,6 +43,8 @@ public static partial class AiAccess
         public List<string> Within { get; init; } = [];
         /// <summary>2026-11-01 — seine Wzory als Zeile Text (α, ∫, ℝ): die Suche findet sie auch so.</summary>
         public string? Search { get; init; }
+        /// <summary>2026-12-10 — der Block, wie gespeichert (flach, Aussagen mit <c>id</c>/<c>in</c>) — für <c>export_text</c>; ältere Abschriften: keiner.</summary>
+        public JsonElement? Src { get; init; }
 
         private string? folded;
         public string Folded => folded ??= Fold(Search is null ? Text : Text + " " + Search);
@@ -64,6 +66,8 @@ public static partial class AiAccess
         /// <summary>Format 2: aus dem Verzeichnis — wie viele Blöcke und Wörter.</summary>
         public int? IndexBlocks { get; init; }
         public int? IndexWords { get; init; }
+        /// <summary>2026-12-10 — der Stand des Teils (<c>partRev</c>, textEdit.ts) — Korrekturen nennen ihn.</summary>
+        public string? Rev { get; init; }
         public long Bytes => Chunks.Sum(c => (long)c.Bytes);
         public int BlockCount => Loaded ? Blocks.Count : IndexBlocks ?? 0;
         public int Words => !Loaded && IndexWords is int w ? w : Blocks.Sum(b => b.Text.Split((char[])[' ', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries).Length);
@@ -92,6 +96,8 @@ public static partial class AiAccess
         public long? IndexBytes { get; init; }
         public long Limit { get; init; } = MaxTextObject;
         public bool Readable => State == "readable";
+        /// <summary>2026-12-10 — der Stand des ganzen Textes (<c>textRev</c>).</summary>
+        public string? Rev { get; init; }
     }
 
     private static List<string> Strings(JsonElement e, string name) =>
@@ -125,7 +131,8 @@ public static partial class AiAccess
                 State = Str(t, "state") is string st && st is "readable" or "too_large" or "excluded" or "not_uploaded" ? st : "readable",
                 IndexWords = IntOf(t, "words"),
                 IndexBytes = LongOf(t, "bytes"),
-                Limit = LongOf(t, "limit") ?? MaxTextObject
+                Limit = LongOf(t, "limit") ?? MaxTextObject,
+                Rev = Str(t, "rev")
             };
             /* 2026-10-27 — die Muster der Seiten-Serien dieses Textes: so werden seine Seiten wieder geschrieben, wie sie gedruckt sind. */
             if (t.TryGetProperty("pageSeries", out var series) && series.ValueKind == JsonValueKind.Array)
@@ -144,7 +151,8 @@ public static partial class AiAccess
                         Last = Str(p, "last"),
                         Pages = p.TryGetProperty("pages", out var pp) && IntAt(pp, 0) is int a && IntAt(pp, 1) is int b ? [a, b] : null,
                         IndexBlocks = IntOf(p, "blocks"),
-                        IndexWords = IntOf(p, "words")
+                        IndexWords = IntOf(p, "words"),
+                        Rev = Str(p, "rev")
                     };
                     /* 2026-11-22 (0145) — Format 2: statt der Blöcke ihre Stücke; geholt erst, wenn sie gebraucht werden. */
                     if (p.TryGetProperty("chunks", out var chunks) && chunks.ValueKind == JsonValueKind.Array)
@@ -185,7 +193,8 @@ public static partial class AiAccess
                 Labels = Strings(bl, "labels"),
                 End = bl.TryGetProperty("end", out var end) && end.ValueKind == JsonValueKind.Number && end.TryGetInt32(out var last) ? last : null,
                 Within = Strings(bl, "within"),
-                Search = Str(bl, "search")
+                Search = Str(bl, "search"),
+                Src = bl.TryGetProperty("src", out var raw) && raw.ValueKind == JsonValueKind.Object ? raw.Clone() : null
             });
         }
         return list;
