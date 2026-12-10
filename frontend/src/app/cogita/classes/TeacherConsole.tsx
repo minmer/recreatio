@@ -17,6 +17,7 @@
 
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { QrCode } from '../../ui/QrCode';
 
 import { myEpochKeys } from '../../areas/area';
 import { loadAreaControllerState } from '../../areas/controllers';
@@ -443,7 +444,7 @@ function PersonalLink({ url, fresh, name, onClose }: { url: string; fresh: boole
   return (
     <div className="cl-own-link" data-class-student-url={url} data-class-student-fresh={fresh ? '1' : '0'}>
       <p className="cl-note">{fresh ? t('cogitaClass.roster.freshSays', { name }) : t('cogitaClass.roster.showSays', { name })}</p>
-      <div className="cl-own-qr"><QRCodeSVG value={url} size={200} marginSize={2} /></div>
+      <div className="cl-own-qr"><QrCode value={url} size={200} marginSize={2} /></div>
       <div className="wk-actions">
         <button type="button" className="wk-btn" onClick={() => { void navigator.clipboard?.writeText(url).then(() => setCopied(true), () => undefined); }}><Icon name="copy" />{copied ? t('common.copied') : t('cogitaClass.roster.copy')}</button>
         <button type="button" className="wk-btn wk-btn-line" onClick={onClose}>{t('common.close')}</button>
@@ -461,7 +462,7 @@ function ClassJoin({ klass, url, count, busy, onShow, onRenew, onClose }: {
   return (
     <div className="cl-join" data-class-join-tab="">
       <p className="cl-note">{klass.joinInvitationId === null ? t('cogitaClass.console.joinClosed') : t('cogitaClass.console.joinOpen', { count: count ?? 0 })}</p>
-      {url !== null && url !== undefined && <div className="cl-own-qr"><QRCodeSVG value={url} size={180} marginSize={2} /></div>}
+      {url !== null && url !== undefined && <div className="cl-own-qr"><QrCode value={url} size={180} marginSize={2} /></div>}
       <div className="wk-actions">
         {url !== null && url !== undefined && <button type="button" className="wk-btn" onClick={() => onShow(url)}><Icon name="fit" />{t('cogitaClass.card.showQr')}</button>}
         <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={onRenew}><Icon name="refresh" />{klass.joinInvitationId === null ? t('cogitaClass.card.open') : t('cogitaClass.card.renew')}</button>

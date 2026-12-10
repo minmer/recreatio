@@ -92,5 +92,9 @@
     "copyDoc": "Copy description (for AI)",
     "fold": "Collapse",
     "unfold": "Show"
+  },
+  "qr": {
+    "enlarge": "Show full screen to scan",
+    "title": "Scan this code"
   }
 }

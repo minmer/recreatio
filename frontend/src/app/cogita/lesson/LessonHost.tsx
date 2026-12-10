@@ -18,7 +18,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../core/i18n';
 import { TexText } from '../../ui/tex/Tex';
 import { Loading } from '../../ui/Loading';
-import { AnswerInput, answerText, givenText, Verdict } from '../CardFace';
+import { AnswerInput, answerText, givenText, RichText, Verdict } from '../CardFace';
+import { PromptText } from '../contest/ContestBits';
 import { checkCard } from '../cards';
 import { inScreenOrder, type Card } from '../cardBasics';
 import { contentOfLibrary, EntityView, FlowPlayer } from '../FlowPlayer';
@@ -580,9 +581,9 @@ function QuestionsRound({ part, index, cards, name, lesson, follow }: {
       <p className="cg-muted">{card === undefined ? t('cogitaLesson.round.done', { name }) : t('cogitaLesson.round.of', { n: at + 1, all: list.length, name })}</p>
       {card !== undefined && (
         <>
-          <div className="cg-prompt"><TexText text={card.prompt.map((p) => p.text).join(' ')} /></div>
+          <div className="cg-prompt"><PromptText card={card} /></div>
           {(card.answer.form === 'one' || card.answer.form === 'many') && (
-            <ol className="cg-lesson-options" type="A">{inScreenOrder(card, card.answer.options).map((o, i) => <li key={i}><TexText text={o} /></li>)}</ol>
+            <ol className="cg-lesson-options" type="A">{inScreenOrder(card, card.answer.options).map((o, i) => <li key={i}><RichText text={o} /></li>)}</ol>
           )}
           <div className="wk-actions">
             <button type="button" className="wk-btn wk-btn-line" onClick={() => setAt((n) => n + 1)} data-lesson-round-next="">

@@ -4,7 +4,7 @@
  * sein Titel und „18 / 26 gotowe". Eine offene Frage: die Wand, die der Lehrer freigab; eine Umfrage: ihre Balken (vorher/nachher).
  */
 
-import { QRCodeSVG } from 'qrcode.react';
+import { QrCode } from '../../ui/QrCode';
 import { useEffect, useState } from 'react';
 
 import { useT } from '../../core/i18n';
@@ -33,7 +33,7 @@ export function UnitScreen({ session, config, opened, link, code }: { session: S
   const people = participantsOf(opened).size;
   const qr = (link !== null || code !== null) && (now.phase === 'lobby' || stage?.led === true) ? (
     <aside className="cg-unit-qr" data-unit-screen-qr="">
-      {link !== null && <QRCodeSVG value={link} size={120} />}
+      {link !== null && <QrCode value={link} size={120} />}
       {code !== null && <span className="cg-live-code">{code}</span>}
     </aside>
   ) : null;

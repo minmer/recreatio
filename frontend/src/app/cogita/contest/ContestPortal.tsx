@@ -33,7 +33,7 @@ import type { Card } from '../cardBasics';
 import { checkCard } from '../cards';
 import { clipTex } from '../texClip';
 import { ContestCharts, usePicked } from './ContestCharts';
-import { QuestionView, shownGiven } from './ContestBits';
+import { PromptText, QuestionView, shownGiven } from './ContestBits';
 import type { ContestState, ContestTheme, Tally } from './contestModel';
 import { SortHead, useSort, type SortCol } from './ContestSort';
 import { rawCsv, rawRows, sessionStats, type PersonStats, type QuestionStats, type RawRow } from './contestStats';
@@ -319,7 +319,7 @@ function QuestionRow({ q, card, tally, open, onToggle, theme }: { q: QuestionSta
       {open && card !== undefined && (
         <tr className="cg-ct-detail"><td colSpan={9}>
           <div className="cg-ct-qdetail">
-            <div className="cg-prompt"><TexText text={card.prompt.map((p) => p.text).join(' ')} lines /></div>
+            <div className="cg-prompt"><PromptText card={card} /></div>
             <div className="ct-theme cg-ct-preview" data-ct-theme={theme}><QuestionView card={card} tally={tally} show="reveal" size="panel" /></div>
           </div>
         </td></tr>

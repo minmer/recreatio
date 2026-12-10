@@ -645,3 +645,9 @@ a.wk-line:hover { background: var(--wk-sunk); color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .wk-modal-back, .wk-modal, .ui-toast { animation: none; }
 }
+
+/* 2026-12-10 — ein QR-Code vergrössert sich mit einem Klick (`QrCode.tsx`): klein ein Knopf ohne Rahmen, gross so weit der Bildschirm reicht, auf Weiss. */
+.wk-qr-open { display: inline-block; padding: 0; border: 0; background: none; cursor: zoom-in; line-height: 0; border-radius: var(--wk-radius-sm, 4px); }
+.wk-qr-open:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 3px; }
+.wk-qr-full { display: flex; align-items: center; justify-content: center; min-height: 100%; background: #fff; border-radius: var(--wk-radius-md, 8px); padding: var(--wk-space-3); cursor: zoom-out; }
+.wk-qr-full svg { width: min(92vw, calc(100dvh - 8rem)); height: auto; max-width: 100%; }

@@ -13,7 +13,8 @@ import { useState, type ReactNode } from 'react';
 import { useT } from '../../core/i18n';
 import { Icon } from '../../ui/icons';
 import { TexText } from '../../ui/tex/Tex';
-import { answerText, givenText } from '../CardFace';
+import { answerText, givenText, RichText } from '../CardFace';
+import { Markup } from '../ui';
 import type { Card } from '../cardBasics';
 import { checkCard } from '../cards';
 import { Shape } from './ContestBoard';
@@ -24,6 +25,8 @@ import { answeredIn, gapCounts, optionCounts, orderCounts, pairCounts, picks, ri
 export const secondsLeft = (at: number | null, now: number): number | null => (at === null ? null : Math.max(0, Math.ceil((at - now) / 1000)));
 
 export function PromptText({ card }: { card: Card }) {
+  /* 2026-12-10 — eine Frage mit Grafik oder Tabelle wird gezeichnet (`markup`), nie als ihre Beschreibung. */
+  if (card.prompt.some((p) => p.markup !== undefined)) return <>{card.prompt.map((p, i) => <Markup key={i} text={p.markup ?? p.text} />)}</>;
   return <TexText text={card.prompt.map((p) => p.text).join(' ')} lines />;
 }
 
@@ -34,7 +37,7 @@ function OptionText({ card, i }: { card: Card; i: number }) {
   const t = useT();
   const a = card.answer;
   if (a.form === 'truefalse') return <>{i === 0 ? t('contest.true') : t('contest.false')}</>;
-  return <TexText text={a.form === 'one' || a.form === 'many' ? a.options[i] ?? '' : ''} lines />;
+  return <RichText text={a.form === 'one' || a.form === 'many' ? a.options[i] ?? '' : ''} />;
 }
 
 /** Lange Möglichkeiten stehen untereinander (eine Spalte) — nie in schmalen Spalten Buchstabe für Buchstabe. */

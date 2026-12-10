@@ -524,6 +524,25 @@ const pick = Cards.questionCard(e('hc', ['q'], { form: 'one', prompt: 'Stolica?'
 check('a hand-written choice keeps its right answer when shuffled', pick.answer.options[pick.answer.correct], 'Gniezno');
 check('a question without its answer is no card', Cards.questionCard(e('hx', ['q'], { form: 'text', prompt: 'Co?' })), null);
 
+/*
+ * 2026-12-10 — EINE GRAFIK IN DER FRAGE wird gezeichnet, nie als ihre Beschreibung gezeigt („Wykres funkcji: … y = 40 + 10*x /
+ * (4; 80) A" verriet die Antwort): die Karte trägt die Frage, wie sie geschrieben ist (`markup`), die Zeile in Worten bleibt für Listen.
+ */
+{
+  const plot = 'Ile wody jest w wannie po 4 min?\n\n```plot Woda w wannie\ny = 40 + 10*x\nx: 0..6\npoint: 4, 80 A\n```';
+  const vis = Cards.questionCard(e('hv', ['q'], { form: 'number', prompt: plot, answers: ['80'] }), 's');
+  check('a question with a plot keeps it as written for the card', vis.prompt[0].markup, plot);
+  check('… and its words only for lists', vis.prompt[0].text.includes('Ile wody'), true);
+  const plain = Cards.questionCard(e('hp', ['q'], { form: 'number', prompt: 'Ile to 2 + 2?', answers: ['4'] }), 's');
+  check('a question without a drawing has no separate markup', plain.prompt[0].markup, undefined);
+  const table = 'Przeczytaj z tabeli.\n\n| t | V |\n|---|---|\n| 0 | 40 |\n| 4 | 80 |\n\nPo 4 min jest [[80]] l.';
+  const gap = Cards.questionCard(e('hg', ['q'], { form: 'gap', prompt: table }), 's');
+  check('a gap text with a table: the table drawn above it', gap.prompt.map((p) => [p.text, p.markup]), [['', '| t | V |\n|---|---|\n| 0 | 40 |\n| 4 | 80 |']]);
+  check('… and never inside the gap text', [gap.answer.shown.includes('|'), gap.answer.shown.includes('Po 4 min jest …')], [false, true]);
+  const opt = Cards.questionCard(e('ho', ['q'], { form: 'one', prompt: 'Który?', options: ['| a |\n|---|\n| 1 |', 'nic'], correct: 0 }), 's');
+  check('an option with a table stays as written (drawn by RichText)', opt.answer.options.includes('| a |\n|---|\n| 1 |'), true);
+}
+
 /* 2026-10-18 — Wörter mehrerer Sprachen in EINEM Eintrag: je Sprache eine Karte, die Richtung vorn. */
 {
   const LANG = kind('k-lang2', { name: 'Język', label: '{name}', fields: [{ key: 'name', label: 'Nazwa', type: 'line' }] });

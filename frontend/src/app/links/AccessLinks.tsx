@@ -25,7 +25,7 @@
  */
 
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
-import { QRCodeSVG } from 'qrcode.react';
+import { QrCode } from '../ui/QrCode';
 
 import {
   accessWords, aimOf, createLink, heldLinkKeys, linkState, linkStateWord, linkUrl, linkUrlOf, loadLinks, revokeLink, setLinkAim,
@@ -541,7 +541,7 @@ export function LinkShare({ url }: { url: string }) {
           </button>
         )}
       </div>
-      <div className="wk-link-qr"><QRCodeSVG value={url} size={168} marginSize={2} /></div>
+      <div className="wk-link-qr"><QrCode value={url} size={168} marginSize={2} /></div>
       <p className="wk-hint">{t('links.share.warn')}</p>
     </div>
   );

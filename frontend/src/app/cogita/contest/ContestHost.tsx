@@ -18,7 +18,7 @@
  * Person zusammen — ihre Punkte und Antworten bleiben eins. Während das geschieht, hält die Pause alle Uhren an.
  */
 
-import { QRCodeSVG } from 'qrcode.react';
+import { QrCode } from '../../ui/QrCode';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { myEpochKeys } from '../../areas/area';
@@ -287,7 +287,7 @@ function ContestPanel({ session, title, cards, klass, onBack }: { session: Sessi
           <section className="cg-card cg-ct-join" data-contest-join="">
             <h3>{t('contest.panel.joinTitle')}</h3>
             {session.joinCode !== null && <p><span className="cg-muted">{t('contest.panel.code')}</span> <span className="cg-live-code" data-contest-code={session.joinCode}>{session.joinCode}</span></p>}
-            {link !== null && <div className="cg-qr"><QRCodeSVG value={link} size={168} /></div>}
+            {link !== null && <div className="cg-qr"><QrCode value={link} size={168} /></div>}
             {link !== null && <button type="button" className="wk-link-btn" onClick={() => void navigator.clipboard?.writeText(link)}>{t('contest.panel.copyLink')}</button>}
             {link === null && <p className="cg-muted">{t('contest.panel.noLink')}</p>}
             <p className="cg-muted">{t('contest.panel.codeSays', { where: `${window.location.origin}${window.location.pathname}#/zawody` })}</p>
@@ -555,7 +555,7 @@ function JoinCard({ link, code, size, title }: { link: string | null; code: stri
   const t = useT();
   return (
     <div className="ct-lobby-join ct-panel">
-      {link !== null && <div className="ct-qr"><QRCodeSVG value={link} size={size} /></div>}
+      {link !== null && <div className="ct-qr"><QrCode value={link} size={size} /></div>}
       <div className="ct-lobby-code">
         {title !== undefined && <strong className="ct-join-title">{title}</strong>}
         {code !== null && <><span className="ct-muted">{t('contest.screen.code')}</span><span className="ct-code">{code}</span></>}
@@ -686,7 +686,7 @@ function screenMain(s: ContestState, deck: readonly Card[], link: string | null,
         </header>
         {phase === 'countdown' ? <Countdown seconds={secondsLeft(q.startsAt, now) ?? 0} /> : (
           <>
-            <div className={`ct-prompt${card.prompt.every((p) => p.text.trim() === '') ? ' is-empty' : ''}`}><PromptText card={card} /></div>
+            <div className={`ct-prompt${card.prompt.every((p) => (p.markup ?? p.text).trim() === '') ? ' is-empty' : ''}`}><PromptText card={card} /></div>
             <QuestionView card={card} tally={tally} show={reveal === null ? 'ask' : 'reveal'} size="screen" />
             {reveal === null ? (
               <div className="ct-answered" data-contest-answered={count}>

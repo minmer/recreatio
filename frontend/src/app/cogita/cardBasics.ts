@@ -156,7 +156,13 @@ export function stable(value: unknown): string {
 /* -- Die Karte --------------------------------------------------------------------- */
 
 export interface PromptPart {
+  /** Die Frage in Worten — für Listen, Suche und Titel (eine Grafik steht hier als ihre Beschreibung). */
   readonly text: string;
+  /**
+   * 2026-12-10 — die Frage, wie sie geschrieben ist, wenn sie Grafiken oder Tabellen hat (`richBlocks`): so zeichnet sie die
+   * Karte, die man beantwortet (wie eine Folie). Fehlt sie, zeichnet die Karte `text`.
+   */
+  readonly markup?: string;
   readonly media?: MediaRef;
 }
 

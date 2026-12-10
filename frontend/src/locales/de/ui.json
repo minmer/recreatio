@@ -92,5 +92,9 @@
     "copyDoc": "Beschreibung kopieren (für KI)",
     "fold": "Zuklappen",
     "unfold": "Zeigen"
+  },
+  "qr": {
+    "enlarge": "Im ganzen Fenster zeigen, zum Scannen",
+    "title": "Diesen Code scannen"
   }
 }

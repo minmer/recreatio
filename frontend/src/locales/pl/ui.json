@@ -98,5 +98,9 @@
     "copyDoc": "Kopiuj opis (dla AI)",
     "fold": "Zwiń",
     "unfold": "Pokaż"
+  },
+  "qr": {
+    "enlarge": "Pokaż na cały ekran do zeskanowania",
+    "title": "Zeskanuj ten kod"
   }
 }

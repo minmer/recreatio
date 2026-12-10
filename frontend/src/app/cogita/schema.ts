@@ -934,6 +934,39 @@ export function plainOf(markup: string, tex: TexMode = 'plain', lines = false): 
 }
 
 /**
+ * 2026-12-10 (Eigentümer: „eine Grafik in der Frage wird als ihre Beschreibung gezeigt — „Wykres funkcji: … y = 40 + 10*x /
+ * (4; 80) A" — das verrät die Antwort") — DIE BLÖCKE, DIE GEZEICHNET WERDEN MÜSSEN: Zäune (```plot, ```chart, … und Code) und
+ * Tabellen. `plainOf` macht aus ihnen Worte (für Suche, Titel, Listen); auf einer Karte, die man beantwortet, stehen sie
+ * gezeichnet wie auf einer Folie. Zeile für Zeile wie `parseMarkup`: ein Zaun beginnt am Zeilenanfang und endet mit einer Zeile
+ * aus demselben Zeichen; eine Tabelle sind Zeilen mit „|" am Anfang, die keinen Absatz fortsetzen. `null` = nichts davon.
+ */
+export function richBlocks(markup: string): { readonly rest: string; readonly rich: string } | null {
+  if (!markup.includes('|') && !markup.includes('```') && !markup.includes('~~~')) return null;
+  const rest: string[] = [];
+  const rich: string[] = [];
+  let fence: string | null = null;
+  let table = false;
+  let paragraph = false;
+  for (const raw of markup.replace(/\r\n?/g, '\n').split('\n')) {
+    const line = raw.replace(/\s+$/, '');
+    if (fence !== null) {
+      rich.push(line);
+      const close = line.trim();
+      if (close.length >= fence.length && close[0] === fence[0] && close === close[0].repeat(close.length)) { fence = null; rich.push(''); }
+      continue;
+    }
+    const opens = /^(`{3,}|~{3,})/.exec(line);
+    if (opens !== null) { fence = opens[1]; rich.push(line); table = false; paragraph = false; continue; }
+    if (line.trimStart().startsWith('|') && (table || !paragraph)) { rich.push(line.trim()); table = true; continue; }
+    if (table) { rich.push(''); table = false; }
+    rest.push(line);
+    paragraph = line.trim() !== '';
+  }
+  if (rich.length === 0) return null;
+  return { rest: rest.join('\n').replace(/\n{3,}/g, '\n\n').trim(), rich: rich.join('\n').replace(/\n{3,}/g, '\n\n').trim() };
+}
+
+/**
  * 2026-12-03 (Eigentümer: „eine Zeilenwende in einer Frage soll eine Zeilenwende sein") — LEERRAUM WIE IMMER ZUSAMMEN, ABER JE
  * ZEILE: in einer Zeile wird jeder Leerraum ein Leerzeichen, die Zeilen bleiben, mehr als eine Leerzeile wird eine (ein Absatz).
  */

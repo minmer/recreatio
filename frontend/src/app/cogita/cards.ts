@@ -33,7 +33,7 @@
 
 import { checkBuild, checkCode, checkDate, checkFlash, checkGaps, checkMany, checkMatch, checkNumber, checkOne, checkOrder, checkPoint, checkText, checkTrueFalse, GAP_RULE, readDateAnswer, readRule, TEXT_RULE, type AnswerForm, type FlashGrade, type Outcome, type PointGiven, type TextRule } from './check';
 import { ancestors, evaluate, readGraph, upstreamFailed, type Graph, type RunOutput } from './graph';
-import { dateKey, fieldsOf, plainOf, readNumber, valuesOf, type DatePrecision, type Entity, type Lookup } from './schema';
+import { dateKey, fieldsOf, plainOf, richBlocks, readNumber, valuesOf, type DatePrecision, type Entity, type Lookup } from './schema';
 import { type AnswerSpec, type Card, type CardTest, type CodeTest, type Fragment, type GapSlot, type Item, type ParamValue, type PromptPart, type TemplateContext, cardKey, hashOf, lines, num, readParams, rngOf, shuffle, shuffleAway, shuffledPairs, stable, str } from './cardBasics';
 import { type Draft, gapPiece, type GeneratorRun, TEMPLATE_PALETTE } from './cardPalette';
 import { checkInteractive, interactiveExpected, interactiveSpec } from './interactive';
@@ -547,15 +547,21 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
       const plain = plainOf(raw.replace(GAP, '…'));
       const flatShown = plainOf(raw.replace(GAP, '…'), 'keep');
       /* 2026-12-03 — gezeigt mit seinen Zeilen; der Fingerabdruck bleibt der der einen Zeile (die Geschichte bleibt). */
-      const shown = plainOf(raw.replace(GAP, '…'), 'keep', true);
+      const lined = plainOf(raw.replace(GAP, '…'), 'keep', true);
       if (flatShown !== plain) print = { f: 'gap', a: accepted.map((a) => a.toLowerCase()).sort(), s: plain };
-      else if (shown !== flatShown) print = { f: 'gap', a: accepted.map((a) => a.toLowerCase()).sort(), s: flatShown };
+      else if (lined !== flatShown) print = { f: 'gap', a: accepted.map((a) => a.toLowerCase()).sort(), s: flatShown };
       /*
        * 2026-11-01 — MEHRERE LÜCKEN (oder Lücken zum Wählen, `choices`): jede Lücke an ihrer Stelle im Text, jede für
        * sich geprüft — getippt oder gewählt. Mit eigenen „answers" bleibt es eine Antwort für alles (wie bisher).
        */
+      /*
+       * 2026-12-10 — Grafiken und Tabellen des Textes stehen gezeichnet über ihm (`prompt`, `richBlocks`), nie als ihre
+       * Beschreibung in der Lücke; der Fingerabdruck oben bleibt der des ganzen Textes.
+       */
+      const body = richBlocks(raw)?.rest ?? raw;
+      const shown = body === raw ? lined : plainOf(body.replace(GAP, '…'), 'keep', true);
       const choices = readChoices(d.choices);
-      const words = raw.split(GAP);
+      const words = body.split(GAP);
       if (answers.length === 0 && gaps.length > 0 && (gaps.length >= 2 || choices.some((c) => c.length > 0)) && words.length === gaps.length * 2 + 1) {
         const slots: GapSlot[] = gaps.map((word, i) => (choices[i] !== undefined && choices[i]!.length > 0 ? { accepted: [word], choices: choices[i]! } : { accepted: [word] }));
         const pieces = words.filter((_w, i) => i % 2 === 0).map((w) => gapPiece(w, true));
@@ -678,7 +684,11 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
     direction: '',
     key: cardKey(entity.id, ''),
     entity: entity.id,
-    prompt: form === 'gap' || prompt === '' ? [] : [{ text: prompt }],
+    /*
+     * 2026-12-10 — mit Grafik oder Tabelle (`richBlocks`) zeichnet die Karte die Frage, wie sie geschrieben ist (`markup`);
+     * `text` bleibt die Zeile in Worten für Listen, Suche und Titel. Eine Lücke zeigt nur die Grafiken über ihrem Text.
+     */
+    prompt: promptParts(form, prompt, rawPrompt),
     answer,
     explain: lines(d.explain),
     fingerprint: hashOf(stable(print ?? expectedOf(answer))),
@@ -930,4 +940,12 @@ function sentenceCards(entity: Entity, whole: Card, seed: string): Card[] {
       ...(feedback === undefined ? {} : { feedback })
     };
   });
+}
+
+/** 2026-12-10 — die Teile der Frage einer Karte: in Worten (`text`) und, wenn etwas gezeichnet werden muss, wie geschrieben (`markup`). */
+function promptParts(form: string, prompt: string, raw: string): PromptPart[] {
+  const rich = richBlocks(raw);
+  if (form === 'gap') return rich === null ? [] : [{ text: '', markup: rich.rich }];
+  if (prompt === '') return [];
+  return [rich === null ? { text: prompt } : { text: prompt, markup: raw }];
 }

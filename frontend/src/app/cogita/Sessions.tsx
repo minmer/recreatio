@@ -15,7 +15,7 @@
  * hinaus [L3]; die richtige Antwort erst mit dem Aufdecken.
  */
 
-import { QRCodeSVG } from 'qrcode.react';
+import { QrCode } from '../ui/QrCode';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { saveEvent } from '../calendar/agenda';
@@ -276,7 +276,7 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
       {!screen && (session.joinCode !== null || link !== null) && (
         <div className="cg-row">
           {session.joinCode !== null && <div className="cg-card"><span className="cg-muted">{t('cogitaViewsStats.sess.codeLabel')}</span><span className="cg-live-code">{session.joinCode}</span></div>}
-          {link !== null && <div className="cg-card"><span className="cg-muted">{t('cogitaViewsStats.sess.keyLink')}</span><div className="cg-qr"><QRCodeSVG value={link} size={150} /></div><button type="button" className="wk-link-btn" onClick={() => void navigator.clipboard?.writeText(link)}>{t('cogitaViewsStats.sess.copyLink')}</button></div>}
+          {link !== null && <div className="cg-card"><span className="cg-muted">{t('cogitaViewsStats.sess.keyLink')}</span><div className="cg-qr"><QrCode value={link} size={150} /></div><button type="button" className="wk-link-btn" onClick={() => void navigator.clipboard?.writeText(link)}>{t('cogitaViewsStats.sess.copyLink')}</button></div>}
           {link === null && secret !== null && <p className="wk-hint">{t('cogitaViewsStats.sess.joinPageHint')}</p>}
         </div>
       )}

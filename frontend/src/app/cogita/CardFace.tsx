@@ -23,7 +23,7 @@ import { MapView } from '../ui/geo/MapView';
 import { DEFAULT_POINT_MAP } from '../ui/geo/mapSpec';
 import { InteractiveAnswer, InteractiveReplay } from './InteractiveAnswer';
 import { givenValuesText, solutionText } from './interactive';
-import { datePartText, dateText, fieldText, fieldsOf, labelOf, readDate, type Entity } from './schema';
+import { datePartText, dateText, fieldText, fieldsOf, labelOf, readDate, richBlocks, type Entity } from './schema';
 import type { CogitaLibrary } from './store';
 import { CogitaContext, Markup, MediaView, percent } from './ui';
 import { FeedbackButton } from './FeedbackButton';
@@ -49,19 +49,27 @@ export interface CardStats { readonly marks: () => readonly Mark[]; readonly spa
 
 /* -- Die Frage ----------------------------------------------------------------------- */
 
+/**
+ * 2026-12-10 — EIN TEXT DER KARTE (Möglichkeit, Paar): eine Zeile mit Wzory wie bisher (`TexText`); hat er eine Grafik oder
+ * Tabelle (`richBlocks`), wird er gezeichnet wie auf einer Folie — nie als ihre Beschreibung.
+ */
+export function RichText({ text }: { text: string }) {
+  return richBlocks(text) === null ? <TexText text={text} lines /> : <Markup text={text} />;
+}
+
 export function CardPrompt({ parts }: { parts: readonly PromptPart[] }) {
   if (parts.length === 0) return null;
   /*
    * 2026-12-03 — eine Frage mit Zeilen („\n", von ihrem Autor gesetzt) steht als Block linksbündig (zentrierte Zeilen verschiedener
    * Länge lesen sich schlecht); ein Wzór für sich bleibt in der Mitte (`tex.css`). Ohne Zeilenwende bleibt alles wie bisher.
    */
-  const multi = parts.some((p) => p.text.includes('\n'));
+  const multi = parts.some((p) => p.text.includes('\n') || p.markup !== undefined);
   return (
     <div className={`cg-prompt${multi ? ' is-lines' : ''}`} data-prompt-lines={multi ? '' : undefined}>
       {parts.map((p, i) => (
         <div key={i} className="cg-prompt-media">
           {p.media !== undefined && <MediaView media={p.media} />}
-          {p.text !== '' && <Markup text={p.text} />}
+          {(p.markup ?? p.text) !== '' && <Markup text={p.markup ?? p.text} />}
         </div>
       ))}
     </div>
@@ -350,7 +358,7 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
               const g = reveal === undefined ? '' : glyph(i === a.correct, reveal.given === i);
               const button = (
                 <button key={i} type="button" role="radio" aria-checked={(reveal?.given ?? chosen) === i} className={`cg-option${mark(i === a.correct, reveal?.given === i)}${reveal === undefined && chosen === i ? ' is-on' : ''}`} disabled={shut} onClick={() => submit(i)}>
-                  <span className="cg-option-text"><TexText text={a.options[i] ?? ''} lines /></span>
+                  <span className="cg-option-text"><RichText text={a.options[i] ?? ''} /></span>
                   {g !== '' && <span className="cg-option-mark" aria-label={g === '✓' ? answerWords(lang).right : answerWords(lang).wrong}>{g}</span>}
                 </button>
               );
@@ -374,7 +382,7 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
                 <button key={i} type="button" className={`cg-option${m === null ? (many.has(i) ? ' is-on' : '') : CHOICE_CLASS[m]}`} aria-pressed={many.has(i)} disabled={shut}
                   data-choice={m ?? undefined} onClick={() => setMany((was) => { const next2 = new Set(was); if (next2.has(i)) next2.delete(i); else next2.add(i); return next2; })}>
                   <span aria-hidden>{many.has(i) ? '☑' : '☐'}</span>
-                  <span className="cg-option-text"><TexText text={a.options[i] ?? ''} lines />
+                  <span className="cg-option-text"><RichText text={a.options[i] ?? ''} />
                     {(m === 'missed' || m === 'left') && <span className={`cg-option-note${m === 'left' ? ' is-quiet' : ''}`}>{choiceWords(lang)[m]}</span>}
                   </span>
                   {m !== null && g !== '' && <span className="cg-option-mark" aria-label={choiceWords(lang)[m]}>{g}</span>}
@@ -425,7 +433,7 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
         return (
           <button key={at} type="button" className={`cg-option${on ? ' is-on' : ''}${n > 0 ? ' is-paired' : ''}`} aria-pressed={on} disabled={shut}
             aria-label={n > 0 ? t('cogitaLearnRun.card.pairOf', { label, n }) : label} onClick={() => tap(side, at)}>
-            {/* 2026-11-14 (Eigentümer: „das Skalieren“) — der Platz der Nummer ist immer da: ein Paar macht die Zeilen nicht breiter oder höher. */}<span className={`cg-match-n${n > 0 ? '' : ' is-empty'}`} aria-hidden>{n > 0 ? n : ''}</span><span className="cg-option-text"><TexText text={label} lines /></span>
+            {/* 2026-11-14 (Eigentümer: „das Skalieren“) — der Platz der Nummer ist immer da: ein Paar macht die Zeilen nicht breiter oder höher. */}<span className={`cg-match-n${n > 0 ? '' : ' is-empty'}`} aria-hidden>{n > 0 ? n : ''}</span><span className="cg-option-text"><RichText text={label} /></span>
           </button>
         );
       };
@@ -521,10 +529,10 @@ function MatchResult({ card, given, leftOrder, next }: { card: Card; given: unkn
           return (
             <li key={l} className={`cg-match-row ${ok ? 'is-right' : 'is-wrong'}`} data-match-pair={ok ? 'right' : chosen === undefined ? 'missing' : 'wrong'}>
               <span className="cg-option-mark" aria-label={ok ? t('cogitaLearnRun.card.right') : t('cogitaLearnRun.card.wrong')}>{ok ? '✓' : '✗'}</span>
-              <span className="cg-match-left"><TexText text={a.left[l] ?? ''} lines /></span>
+              <span className="cg-match-left"><RichText text={a.left[l] ?? ''} /></span>
               <span className="cg-match-right">
-                {chosen === undefined ? <em className="cg-muted">{t('cogitaLearnRun.card.noPair')}</em> : <span className={ok ? undefined : 'cg-struck'}><TexText text={a.right[chosen] ?? ''} lines /></span>}
-                {!ok && want !== undefined && <span className="cg-match-fix">{t('cogitaLearnRun.card.rightIs')}<strong><TexText text={a.right[want] ?? ''} lines /></strong></span>}
+                {chosen === undefined ? <em className="cg-muted">{t('cogitaLearnRun.card.noPair')}</em> : <span className={ok ? undefined : 'cg-struck'}><RichText text={a.right[chosen] ?? ''} /></span>}
+                {!ok && want !== undefined && <span className="cg-match-fix">{t('cogitaLearnRun.card.rightIs')}<strong><RichText text={a.right[want] ?? ''} /></strong></span>}
               </span>
             </li>
           );
