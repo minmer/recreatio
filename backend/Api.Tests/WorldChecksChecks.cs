@@ -124,6 +124,64 @@ internal static class WorldChecksChecks
         var foreign = false;
         try { await AiMcpTools.CheckImport(otherCaller, null!, null!, "page", upload: second.Upload); } catch (McpException) { foreign = true; }
         check(foreign, "another connection cannot use the upload");
+        /* 6a. 2026-12-11 (Schichten, P6) — ein ZIP-Paket (course.json + media/…) an dieselbe Adresse: der Dienst liest course.json und die
+           Liste der Dateien, nie die Medien; check_import nennt die Pfade aus "media[].package", die das Paket nicht enthält. */
+        const string packCourse = """
+            { "format": "recreatio.cogita.course", "version": 1, "name": "Paket", "kinds": [], "entities": [],
+              "media": [ { "ref": "@p/m/a", "name": "A", "type": "audio", "package": "media/a.mp3" }, { "ref": "@p/m/b", "name": "B", "type": "audio", "package": "media/b.mp3" },
+                         { "ref": "@p/m/c", "name": "C", "type": "audio" } ] }
+            """;
+        var packZip = new MemoryStream();
+        using (var archive = new System.IO.Compression.ZipArchive(packZip, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using (var w = new StreamWriter(archive.CreateEntry("course.json").Open())) w.Write(packCourse);
+            using (var w = archive.CreateEntry("media/a.mp3").Open()) w.Write(new byte[] { 1, 2, 3 });
+            using (var w = archive.CreateEntry("media/extra.mp3").Open()) w.Write(new byte[] { 4 });
+        }
+        var packBytes = packZip.ToArray();
+        var (readCourse, readFiles, readError) = AiMcpTools.ReadPackage(new MemoryStream(packBytes));
+        check(readError is null && readCourse == packCourse && readFiles.Count == 2 && readFiles.Any(f => f.Path == "media/a.mp3" && f.Size == 3),
+            "ZIP package: course.json at the top and the other files (path, size) are read");
+        check(AiMcpTools.ReadPackage(new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{}"))).Error is not null && AiMcpTools.IsZipHead(packBytes) && !AiMcpTools.IsZipHead("{ "u8),
+            "ZIP package: a JSON is no package; the head tells them apart");
+        var (packErrors, packWarnings) = AiMcpTools.PackageProblems(packCourse, readFiles, "en");
+        check(packErrors.Count == 1 && packErrors[0].Examples.Single().StartsWith("media/b.mp3") && packErrors[0].Text.Contains("layer.mediaMissing")
+            && packWarnings.Count == 2 && packWarnings.Any(g => g.Examples.Contains("@p/m/c")) && packWarnings.Any(g => g.Examples.Contains("media/extra.mp3")),
+            "ZIP package: a missing package path is an error; a medium without package and an unused file are warnings");
+        var packed = AiMcpTools.StartUpload(http);
+        var packPost = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        packPost.Request.Body = new MemoryStream(packBytes);
+        await AiMcpTools.ReceiveUploadAsync(packPost, packed.Url[(packed.Url.LastIndexOf('/') + 1)..]);
+        /* a format without a base (no database here): only the package part is looked at */
+        var viaPackage = await AiMcpTools.CheckImport(http, null!, null!, "calendar", upload: packed.Upload, language: "en");
+        check(!viaPackage.Ok && (viaPackage.Note ?? "").StartsWith("ZIP package") && viaPackage.Errors.Any(g => g.Text.Contains("(\"package\") the ZIP package does not contain") && g.Examples.Any(x => x.StartsWith("media/b.mp3"))),
+            "check_import of an uploaded ZIP: course.json checked, the missing package file named");
+        /* 6b. 2026-12-11 (P7) — eine Baza wiedzy: die Prüfung kennt die Pfade des Pakets (packageFiles); ein Medium, das ein Odcinek nennt
+           und das im Paket fehlt, meldet sie selbst (layer.mediaMissing) — das Paket meldet es dann nicht noch einmal. */
+        const string epCourse = """
+            { "format": "recreatio.cogita.course", "version": 1, "name": "Paket", "kinds": [], "entities": [],
+              "media": [ { "ref": "@p/m/a", "name": "A", "mime": "audio/mpeg", "duration": 60, "package": "media/a.mp3" }, { "ref": "@p/m/b", "name": "B", "mime": "audio/mpeg", "duration": 60, "package": "media/b.mp3" },
+                         { "ref": "@p/m/d", "name": "D", "mime": "audio/mpeg", "package": "media/d.mp3" } ],
+              "episodes": [ { "ref": "@p/ep", "name": "Odcinek", "kind": "audio", "segments": [ { "id": "s1", "name": "1", "media": "@p/m/a" }, { "id": "s2", "name": "2", "media": "@p/m/b" } ] } ] }
+            """;
+        var withPaths = await ImportCheck.RunAsync("knowledge-base", epCourse, null, "en", CancellationToken.None, null, """["media/a.mp3"]""");
+        var blind = await ImportCheck.RunAsync("knowledge-base", epCourse, null, "en", CancellationToken.None);
+        check(withPaths.Json.Contains("media/b.mp3") && !withPaths.Json.Contains("media/a.mp3") && blind.Json.Contains("media/a.mp3"),
+            "check_import of a knowledge base: the package paths reach the bundle — a medium in the ZIP is there, the one missing is named");
+        var (epErrors, _) = AiMcpTools.PackageProblems(epCourse, [new AiMcpTools.PackageFile("media/a.mp3", 3)], "en", skipUsed: true);
+        check(epErrors.Count == 1 && epErrors[0].Examples.Single().StartsWith("media/d.mp3"),
+            "ZIP package of a knowledge base: a missing file of a medium an episode names is not reported twice (the bundle names it); one no episode names still is");
+        /* 6c. Der Zustand der Dateizeilen für get_world_checks: aus setup.course.media (id + file.file), nur Dateien dieser Bibliothek. */
+        var withMedia = AiAccess.ReadSnapshot(Guid.Parse("01a16af6-5a94-718f-b8b5-abdb3ab69305"), "knowledge", JsonDocument.Parse("""
+            { "v": 2, "library": "01a16af6-5a94-718f-b8b5-abdb3ab69305", "name": "M", "kinds": [], "entries": [],
+              "setup": { "course": { "media": [
+                { "id": "m1", "ref": "@x/m1", "file": { "file": "0193a9a0-0000-7000-8000-000000000001", "pieced": true } },
+                { "id": "m2", "ref": "@x/m2", "file": { "file": "0193a9a0-0000-7000-8000-000000000002", "library": "01a16af6-5a94-718f-b8b5-abdb3ab69399" } },
+                { "id": "m3", "ref": "@x/m3", "package": "media/m3.mp3" } ] } } }
+            """).RootElement)!;
+        var mediaFiles = AiMcpTools.MediaFilesOf(withMedia);
+        check(mediaFiles.Count == 1 && mediaFiles[0].DocId == "m1" && mediaFiles[0].File == Guid.Parse("0193a9a0-0000-7000-8000-000000000001"),
+            "get_world_checks: the media docs with a file of this library are looked up (another library's file and a package-only medium are not)");
 
         /* 7. Viele Kontrollen zugleich: höchstens MaxParallel rechnen, MaxWaiting warten, der Rest hört „busy" — kein Absturz. */
         var many = Enumerable.Range(0, ImportCheck.MaxParallel + ImportCheck.MaxWaiting + 4)

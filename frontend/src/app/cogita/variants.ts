@@ -28,9 +28,14 @@ export const groupId = (name: string): string => `group:${name}`;
 /** Die Einheit einer Karte: ihre Gruppe, sonst sie selbst. */
 export const unitOf = (card: Pick<Card, 'key' | 'group'>): string => card.group ?? card.key;
 
-type GroupCard = Pick<Card, 'key' | 'group'>;
+/* 2026-12-11 (Schichten) — `bound`: die gebundenen Fassungen derselben Gruppe, die eine Basisfassung mitträgt (`Card.bound`). */
+type GroupCard = Pick<Card, 'key' | 'group'> & { readonly bound?: Card['bound'] };
 
-/** Je Gruppe ihre Fassungen (Schlüssel, ohne doppelte, in der Reihenfolge der Karten). Gemerkt je Liste. */
+/**
+ * Je Gruppe ihre Fassungen (Schlüssel, ohne doppelte, in der Reihenfolge der Karten). Gemerkt je Liste. 2026-12-11 (Schichten): dazu
+ * die gebundenen Fassungen, die eine Karte der Gruppe trägt (`Card.bound`) — ihre Antworten zählen für die Gruppe (`groupMarks`),
+ * gewählt werden sie nie (sie stehen in keiner Liste von Karten).
+ */
 const INDEX = new WeakMap<readonly GroupCard[], ReadonlyMap<string, readonly string[]>>();
 export function groupIndex(cards: readonly GroupCard[]): ReadonlyMap<string, readonly string[]> {
   let out = INDEX.get(cards);
@@ -41,8 +46,32 @@ export function groupIndex(cards: readonly GroupCard[]): ReadonlyMap<string, rea
     const list = m.get(c.group);
     if (list === undefined) m.set(c.group, [c.key]); else if (!list.includes(c.key)) list.push(c.key);
   }
+  for (const c of cards) {
+    if (c.group === undefined || c.bound === undefined) continue;
+    const list = m.get(c.group)!;
+    for (const b of c.bound) if (!list.includes(b.key)) list.push(b.key);
+  }
   out = m;
   INDEX.set(cards, out);
+  return out;
+}
+
+/**
+ * 2026-12-11 (Schichten) — WIE VIELE KARTEN DER LISTE je Gruppe (ohne die mitgetragenen gebundenen): eine Gruppe wiegt in der Kenntnis
+ * eines Themas 1/n über die Karten, die die Messung sieht — so bleibt das Ergebnis dasselbe wie ohne gebundene Fassungen.
+ */
+const SIZES = new WeakMap<readonly GroupCard[], ReadonlyMap<string, number>>();
+export function groupSizes(cards: readonly GroupCard[]): ReadonlyMap<string, number> {
+  let out = SIZES.get(cards);
+  if (out !== undefined) return out;
+  const keys = new Map<string, Set<string>>();
+  for (const c of cards) {
+    if (c.group === undefined) continue;
+    const set = keys.get(c.group);
+    if (set === undefined) keys.set(c.group, new Set([c.key])); else set.add(c.key);
+  }
+  out = new Map([...keys].map(([g, s]) => [g, s.size] as const));
+  SIZES.set(cards, out);
   return out;
 }
 
@@ -176,10 +205,17 @@ export function oneVariantEach(keys: readonly string[], byKey: ReadonlyMap<strin
 }
 
 /** Der Fingerabdruck einer Karte nach ihrem Schlüssel (gemerkt je Liste) — für `learner.marks` in Zählungen über Schlüssel. */
-const FP = new WeakMap<readonly Pick<Card, 'key' | 'fingerprint'>[], ReadonlyMap<string, string>>();
-export function fpOf(cards: readonly Pick<Card, 'key' | 'fingerprint'>[], key: string): string | undefined {
+/* 2026-12-11 (Schichten) — auch die Fingerabdrücke der gebundenen Fassungen, die eine Karte mitträgt (`Card.bound`). */
+type FpCard = Pick<Card, 'key' | 'fingerprint'> & { readonly bound?: Card['bound'] };
+const FP = new WeakMap<readonly FpCard[], ReadonlyMap<string, string>>();
+export function fpOf(cards: readonly FpCard[], key: string): string | undefined {
   let m = FP.get(cards);
-  if (m === undefined) { m = new Map(cards.map((c) => [c.key, c.fingerprint] as const)); FP.set(cards, m); }
+  if (m === undefined) {
+    const out = new Map(cards.map((c) => [c.key, c.fingerprint] as const));
+    for (const c of cards) for (const b of c.bound ?? []) if (!out.has(b.key)) out.set(b.key, b.fingerprint);
+    m = out;
+    FP.set(cards, m);
+  }
   return m.get(key);
 }
 

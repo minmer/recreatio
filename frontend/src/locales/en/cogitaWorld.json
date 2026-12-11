@@ -323,10 +323,11 @@
       "other": "{count} places have no path (learned directly): {names}"
     },
     "cardsWithoutSlide": {
-      "one": "{count} card without a slide (learned directly): {names}",
-      "other": "{count} cards without a slide (learned directly): {names}"
+      "one": "{count} card in a tower no slide leads to (learned directly): {names}",
+      "other": "{count} cards in a tower no slide leads to (learned directly): {names}"
     },
-    "lineStartsMid": "The path starts in the middle of the world (a junction there): {names}",
+    "cardsTaughtByUnit": "Cards without a slide of their own ({count} in {towers} towers) are taught by the slides of their tower’s story as a whole — intended: {names}",
+    "lineStartsMid": "Paths starting in the middle of the world ({count}), at a tower their part requires — intended when a part builds on earlier towers: {names}",
     "noRoute": "No way found — drawn as a straight line: {names}",
     "mislabelledRegion": "Colour area named after a topic that is not its centre: „{name}” (centre: {names}) — name it in the view",
     "unitMissing": "The story’s part does not exist: {names}"

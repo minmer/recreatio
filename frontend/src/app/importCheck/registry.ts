@@ -28,13 +28,15 @@ interface CheckContext {
   readonly base?: KnowledgeSnapshot;
   /** 2026-12-10 — die gespeicherten Texte, die ein Dokument `source-text` ändert (storedTexts.ts). */
   readonly texts?: unknown;
+  /** 2026-12-11 (Schichten) — die Pfade der Dateien eines ZIP-Pakets (`media/…`): ein Medium, dessen "package" darin steht, gilt als da. */
+  readonly packageFiles?: readonly string[];
 }
 
 type Checker = (doc: unknown, ctx: CheckContext) => RawCheck | Promise<RawCheck>;
 
 /** Format → Adapter. Die Kennungen sind die von `list_import_formats` (ohne Leitfäden und Beispiele). */
 export const CHECKERS: Readonly<Record<string, Checker>> = {
-  'knowledge-base': (doc, ctx) => checkKnowledge(doc, ctx.base),
+  'knowledge-base': (doc, ctx) => checkKnowledge(doc, ctx.base, ctx.packageFiles),
   'knowledge-forms': (doc, ctx) => checkKnowledgeForms(doc, ctx.base),
   'learn-progress': checkProgress,
   page: checkPage,

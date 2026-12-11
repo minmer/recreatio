@@ -1,0 +1,87 @@
+{
+  "back": "Back",
+  "edit": "Edit",
+  "kind": {
+    "slides": "Slides",
+    "flow": "Part of a story",
+    "episode": "Episode",
+    "worksheet": "Worksheet",
+    "question": "Class question"
+  },
+  "list": {
+    "says": "A class session is a series of items you present one at a time: base slides, parts of a story, episodes, worksheet phases and class questions. Every item is linked to towers and question groups.",
+    "new": "New class session",
+    "missing": "This class session no longer exists.",
+    "items": {
+      "one": "{count} item",
+      "other": "{count} items"
+    },
+    "present": "Present",
+    "self": "Go through it myself"
+  },
+  "present": {
+    "of": "Item {n} of {all}",
+    "page": "Page {n} of {all}",
+    "prev": "Previous",
+    "next": "Next",
+    "screen": "Full screen",
+    "leaveScreen": "Leave full screen",
+    "items": "Items of the class session",
+    "empty": "This class session has no items yet.",
+    "failed": "The base could not be read.",
+    "notCounted": "On the projector nobody answers for themselves: answers here do not count towards anyone's knowledge.",
+    "noSlides": "This part of the story has no slides.",
+    "voteOnly": "A question without a correct answer: a vote, it never counts towards knowledge.",
+    "gone": "Not found: {ref}"
+  },
+  "withClass": {
+    "start": "Start with a class",
+    "title": "Start with a class",
+    "says": "Starts an ordinary lesson in the class with the questions of this session. Students vote as in every lesson; an answer counts only for a student the app knows (account or class link) — anonymous votes never count.",
+    "loading": "Looking for your classes…",
+    "noClass": "You do not lead a class with this base.",
+    "class": "Class",
+    "noQuestions": "This session has no class questions with a correct answer to vote on.",
+    "questions": {
+      "one": "{count} question goes to the class.",
+      "other": "{count} questions go to the class."
+    },
+    "go": "Start the lesson"
+  },
+  "editor": {
+    "title": "Edit class session",
+    "newTitle": "New class session",
+    "untitled": "Class session",
+    "name": "Name",
+    "forClass": "Class",
+    "classAtStart": "Chosen when starting",
+    "ownerHint": "Questions only for this session: in the question editor choose the context \"class\" and the owner {id}.",
+    "readOnly": "Only writers of this base edit class sessions.",
+    "noItems": "No items yet. Add the first one below.",
+    "addKind": "Kind of the new item",
+    "add": "Add item",
+    "up": "Move up",
+    "down": "Move down",
+    "removeItem": "Remove",
+    "incomplete": {
+      "one": "{count} item has no target yet and will not be saved.",
+      "other": "{count} items have no target yet and will not be saved."
+    },
+    "choose": "Choose…",
+    "from": "From",
+    "to": "To",
+    "fromStart": "From the start",
+    "toEnd": "To the end",
+    "phase": "Phase",
+    "allPhases": "All phases",
+    "towers": "Towers",
+    "groups": "Question groups",
+    "note": "Note for the presenter",
+    "addRef": "Add",
+    "removeRef": "Remove {name}",
+    "noLinks": "This item links to no tower or question group yet.",
+    "links": "Linked: towers {towers} · groups {groups}",
+    "deleteAsk": "Delete the class session \"{name}\"?",
+    "deleteSays": "Its own class questions stay in the base, without an owner."
+  }
+}

@@ -1973,6 +1973,34 @@ A huge world (thousands of towers) loads only the parts someone wants. A part is
 - **Open:** the teacher's class tools (`ClassLead`) and other `usePageBase` users still load the whole world; a scope
   is not widened when the index changes during a session (the next open uses the new one).
 
+## Layers: narrative, worksheets, class sessions, media (2026-12-11)
+
+Spec, design, decisions and the summary: [cogita-layers/](cogita-layers/SUMMARY.md). As built:
+
+- **Knowledge model.** A question key `scope` (`base` default | `narrative` | `worksheet` | `class`) and `owner` (doc id,
+  `@name` in JSON). `CogitaLibrary.cards()` returns `{cards, problems, context}`: `cards` base only (every scheduler
+  reads it), `context` the bound cards, which only their own player gets (`lib.contextCards(owner)`). Base members of a
+  group carry `Card.bound`, so a bound answer credits the group (`variants.ts`). Guard 2: `contentOfLibrary(…, {owner})`.
+- **Doc kinds** `episode`, `worksheet`, `classsession`, `media` (JSON lists `episodes`, `worksheets`, `classSessions`,
+  `media`); shared types and readers `layers/layers.ts`; base help after a wrong answer `layers/baseHelp.ts`;
+  one rule set for import, `check_import` and world checks `layers/layerChecks.ts` (codes `layer.*`).
+- **Routes** (Nauka, under „Więcej” for writers): `…/learn/<base>/odcinki[/<id>[/edytuj]]` (episode player
+  `episode/`), `…/arkusze[/nowy | /<id>[/edytuj | /druk[/klucz]]]` (worksheet run, print, answer key `worksheet/`),
+  `…/zajecia[/nowe | /<id>[/sam | /edytuj]]` (presenter, self-run, editor `classSession/`).
+- **Learner positions**: `episode:<id>` (heard items, asked groups, pending checkpoint queue derived from them) and
+  `worksheet:<id>` (finished tasks) — ordinary `position` batches, monotone merge. Context answers carry
+  `via: "episode:<id>" | "worksheet:<id>" | "class:<id>"`.
+- **Media** (`media/`): pieced sealed files (RCP2 layout, 4 MiB pieces, key HKDF of the area epoch key per file),
+  upload/finish/Range in `backend/Api/Library/Library.Media.cs`, played through the service worker `media-sw.js`
+  (built from `src/mediaSw.ts` by the `media-sw` plugin in `vite.config.ts`, lands next to `index.html`); offline
+  copies when the episode or medium is in `settings.offline`; ZIP package import/export (`mediaPackage.ts`, `zipRead.ts`).
+- **Changed world-check codes**: `question.*` skip bound questions; `map.cardsWithoutSlide` only for towers no slide
+  leads to, the rest one info line `map.cardsTaughtByUnit`; `map.lineStartsMid` one info line; import group warnings
+  (`variantsImport.ts`) compare `about`/`core` over base members only.
+- **Checks:** `app-layers-scope-check`, `app-layers-checks-check`, `app-layers-format-check`, `app-episode-check`,
+  `app-worksheet-check`, `app-class-layer-check`, `app-media-check`; Api.Tests `MediaChecks`, `WorldChecksChecks` (ZIP).
+  Sample world: `frontend/scripts/fixtures/layers-sample.json`.
+
 ## World tags (2026-11-22, change package C2/A5)
 
 **Model.** A reference field with `"tag": "up"` (`schema.ts`, editor checkbox in `KindForm.tsx`) names an entry's tags. A tag is any entry such a field points to, plus every entry of the same kind (a new subtag without towers). A tag's own tag fields name its **parent** tags: a network with levels, a subtag may have several parents. A tower carries the tags of its entry and of its block (`"part": "up"`). Pure code: `cogita/tags.ts` (`tagNetwork`: parents, children, level = longest way from a root, `below` = all towers under a tag across levels, `cut` = edges dropped to break circles; `reachableTags`, `tagCount`, `startTag`, `tagList`, `tagSourcesOf`), `worldmap/wmTags.ts` (`worldTags(world)`, once per world; the kept slice). Mistake tags of questions (field `tags`) are a different thing.

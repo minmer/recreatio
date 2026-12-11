@@ -1,0 +1,139 @@
+{
+  "taskN": "Zadanie {n}",
+  "taskTitle": "{n}. {title}",
+  "check": {
+    "sigFigs": "Wartość się zgadza, ale podaj ją z {range} cyframi znaczącymi (napisano {given})."
+  },
+  "purpose": {
+    "legend": "Cel faz",
+    "review": "Powtórka",
+    "core": "Rdzeń",
+    "application": "Zastosowanie"
+  },
+  "data": {
+    "title": {
+      "one": "Dane do całego arkusza ({count} wartość)",
+      "few": "Dane do całego arkusza ({count} wartości)",
+      "many": "Dane do całego arkusza ({count} wartości)",
+      "other": "Dane do całego arkusza ({count} wartości)"
+    },
+    "heading": "Stałe i dane"
+  },
+  "list": {
+    "add": "Nowy arkusz",
+    "meta": {
+      "one": "Fazy: {phases} · {count} zadanie",
+      "few": "Fazy: {phases} · {count} zadania",
+      "many": "Fazy: {phases} · {count} zadań",
+      "other": "Fazy: {phases} · {count} zadania"
+    },
+    "progress": {
+      "one": "Zrobione {done} z {count} zadania",
+      "few": "Zrobione {done} z {count} zadań",
+      "many": "Zrobione {done} z {count} zadań",
+      "other": "Zrobione {done} z {count} zadania"
+    }
+  },
+  "run": {
+    "start": "Zacznij arkusz",
+    "continue": "Dalej: zadanie {n}",
+    "again": "Rozwiąż jeszcze raz",
+    "finished": "Arkusz ukończony",
+    "noQuestions": "jeszcze bez pytań",
+    "done": "zrobione",
+    "steps": {
+      "one": "{count} krok",
+      "few": "{count} kroki",
+      "many": "{count} kroków",
+      "other": "{count} kroku"
+    },
+    "hintN": "Wskazówka {n}:",
+    "showHint": "Pokaż wskazówkę {n} z {count}",
+    "howTitle": "Jak chcesz rozwiązać?",
+    "howSteps": "Krok po kroku w aplikacji",
+    "howSelf": "Na kartce — wpisz tylko wynik",
+    "selfResult": "Twój wynik z kartki",
+    "stageOf": "Krok {n} z {count}",
+    "stepN": "Krok {n}",
+    "formula": "Wzór",
+    "final": "Wynik",
+    "nextStep": "Następny krok",
+    "toSummary": "Zakończ zadanie",
+    "carryOn": "Licz dalej z poprawną wartością pokazaną wyżej.",
+    "verdict": {
+      "right": "Wszystkie kroki dobrze.",
+      "partly": "Częściowo dobrze.",
+      "wrong": "Jeszcze nie — przeczytaj pomoc i rozwiązanie wzorcowe.",
+      "open": "Nic nie odpowiedziano."
+    },
+    "failedAt": "Pierwszy błąd był w: {step}",
+    "values": "Wartości pośrednie",
+    "compareTitle": "Porównaj swoje rozwiązanie",
+    "solution": "Rozwiązanie wzorcowe",
+    "compareAsk": "Czy Twoje rozwiązanie na kartce zgadza się z wzorcowym?",
+    "compareSame": "Tak, zgadza się",
+    "compareDiffers": "Widzę różnicę",
+    "compareSameSays": "Brawo.",
+    "compareDiffersSays": "Znajdź pierwszy krok, który się różni, i przelicz go jeszcze raz.",
+    "right": "dobrze",
+    "wrong": "źle",
+    "nextTask": "Dalej: zadanie {n}",
+    "toSheet": "Wróć do arkusza"
+  },
+  "key": {
+    "tolerance": "{value} (± {tolerance})",
+    "true": "prawda",
+    "false": "fałsz"
+  },
+  "print": {
+    "open": "Drukuj arkusz",
+    "openKey": "Klucz odpowiedzi",
+    "openSheet": "Arkusz",
+    "print": "Drukuj",
+    "howPdf": "Aby dostać PDF, wybierz w oknie drukowania „Zapisz jako PDF”.",
+    "nameLine": "Imię i nazwisko:",
+    "dateLine": "Data:",
+    "hints": "Wskazówki:",
+    "keyTitle": "{name} — klucz odpowiedzi",
+    "keyNote": "Dla nauczyciela: wartości pośrednie, wyniki i rozwiązania wzorcowe."
+  },
+  "edit": {
+    "newName": "Nowy arkusz",
+    "subject": "Przedmiot",
+    "story": "Historia wprowadzająca",
+    "phaseN": "Faza {n}",
+    "purpose": "Cel",
+    "intro": "Wstęp do fazy",
+    "addPhase": "Dodaj fazę",
+    "removePhase": "Usuń fazę",
+    "up": "W górę",
+    "addTask": "Dodaj zadanie",
+    "removeTask": "Usuń zadanie",
+    "text": "Treść zadania",
+    "towers": "Wieże (po przecinku)",
+    "groups": "Grupy pytań (po przecinku)",
+    "steps": "Wartości pośrednie",
+    "stepLabel": "Co jest liczone",
+    "questionRef": "Pytanie (@nazwa lub identyfikator)",
+    "addStep": "Dodaj krok",
+    "newQuestion": "Nowe pytanie liczbowe",
+    "hints": "Wskazówki (jedna w linii)",
+    "selfCheck": "Samosprawdzenie (rozwiąż na kartce, wpisz wynik)",
+    "space": "Linie na obliczenia",
+    "symbol": "Symbol",
+    "value": "Wartość",
+    "unit": "Jednostka",
+    "addValue": "Dodaj wartość",
+    "json": "Edytuj jako JSON",
+    "badJson": "Nie da się odczytać JSON.",
+    "needName": "Arkusz potrzebuje nazwy.",
+    "saveFirst": "Najpierw zapisz arkusz — nowe pytanie należy do niego.",
+    "removeAsk": "Usunąć arkusz „{name}”?",
+    "removeSays": "Jego pytania zostają w bazie; nigdzie nie będą już zadawane."
+  },
+  "layers": {
+    "title": "Arkusze i odcinki",
+    "worksheet": "Arkusz: {name}",
+    "episode": "Odcinek: {name}"
+  }
+}

@@ -57,6 +57,10 @@ import { crossImportWarnings } from './worldsImport';
 import { impliedImportWarnings, impliedSettingsIn } from './impliedImport';
 import { variantImportWarnings } from './variantsImport';
 import { readGroup, refList } from './variants';
+import { layerProblems, stampsFor, type LayerMedia } from './layers/layerChecks';
+import { LAYER_DOC_KINDS, OWNER_DOC_KINDS, mediaIn, mediaOut } from './layers/layersImport';
+import { layersDescription } from './layers/layersFormat';
+import type { OwnerKind } from './layers/layers';
 import { readMap } from '../ui/geo/mapSpec';
 import { readTime, TIME_MAX, TIME_MIN } from './rules';
 import { IMPLIED_DEFAULTS } from './implied';
@@ -94,7 +98,9 @@ const LIST_OF: Record<DocKind, string> = {
   /* 2026-11-22 (Homer) — Unterrichtseinheiten (`unit/unitModel.ts`). */
   unit: 'units',
   /* 2026-11-26 — Grafiken, die mehrere Folien zeigen (`slideGraphics.ts`). */
-  graphic: 'graphics'
+  graphic: 'graphics',
+  /* 2026-12-11 (Schichten, `layers/layers.ts`) — Medien, Odcinki, Arkusze, Zajęcia. */
+  media: 'media', episode: 'episodes', worksheet: 'worksheets', classsession: 'classSessions'
 };
 
 /** Wie ein Dokument in Meldungen heisst: seine Art und sein Name. */
@@ -120,10 +126,13 @@ export const nameIn = (lib: CogitaLibrary) => (id: string): string => {
 /** Ein Eintrag als JSON: sein Name als `ref`, Verweise als `@name`. */
 function entityJson(lib: CogitaLibrary, entity: Entity): Record<string, unknown> {
   const name = nameIn(lib);
+  const data = refsOut(lib, entity, name);
+  /* 2026-12-11 (Schichten, D47) — der Besitzer einer gebundenen Frage (die Kennung eines Odcinek, Arkusz, einer Zajęcia) als @name. */
+  if (entity.kinds.includes('question') && typeof data.owner === 'string' && data.owner !== '' && !data.owner.startsWith('@') && lib.isOwn(data.owner)) data.owner = `@${name(data.owner)}`;
   return {
     ref: `@${name(entity.id)}`,
     kinds: entity.kinds.map((k) => (isBaseKind(k) ? k : lib.kind(k)?.name ?? k)),
-    data: refsOut(lib, entity, name)
+    data
   };
 }
 
@@ -166,11 +175,13 @@ const graphOut = (graph: Graph, walk: (v: unknown) => unknown): Record<string, u
 const plainData = (data: Readonly<Record<string, unknown>>): Record<string, unknown> =>
   Object.fromEntries(Object.entries(data).filter(([key]) => !key.startsWith('_')));
 
-const docJson = (lib: CogitaLibrary, kind: DocKind, id: string, data: Readonly<Record<string, unknown>>): Record<string, unknown> => {
+const docJson = (lib: CogitaLibrary, kind: DocKind, id: string, data: Readonly<Record<string, unknown>>, keepFiles = false): Record<string, unknown> => {
   const name = nameIn(lib);
   const walk = idsOut(lib, name);
   const { public: _public, ...rest } = plainData(data);
   if (kind === 'addform') return formJson(lib, id, data);
+  /* 2026-12-11 (Schichten) — ein Medium: sein Pfad im ZIP-Paket ("package") statt der Datei dieser Baza (die Abschrift für MCP behält sie). */
+  if (kind === 'media') return { ref: `@${name(id)}`, ...(walk(plainData(mediaOut(id, data, keepFiles))) as Record<string, unknown>) };
   /* 2026-10-25 (Wywód) — ein Wejście: sein Eintrag und sein Widok unter ihren Namen, das Werk unter seiner Kennung. */
   if (kind === 'anchor') {
     const a = readAnchor(id, data);
@@ -217,14 +228,19 @@ const kindJson = (lib: CogitaLibrary, k: KindDef): Record<string, unknown> => ({
  * Die ganze Baza wiedzy als Kurs — oder, mit `only`, ein Teil davon. 0110:
  * nur, was ihr selbst gehört; ihre Quellen stehen als Verweise in den
  * Einstellungen (`settings.sources`), nicht als Kopie.
+ *
+ * 2026-12-11 (Schichten, P5) — Medien tragen "package" (den Pfad im ZIP), ihre Datei nicht (sie gehört dieser Baza); `keepFiles`
+ * behält sie (die Abschrift für die KI, das ZIP-Paket `packCourse`), `docIds` gibt Medien und Besitzer-Dokumenten ihre Kennung.
  */
-export function exportCourse(lib: CogitaLibrary, name: string, only?: { entities?: ReadonlySet<string>; docs?: ReadonlySet<DocKind> }): Record<string, unknown> {
+export function exportCourse(lib: CogitaLibrary, name: string, only?: { entities?: ReadonlySet<string>; docs?: ReadonlySet<DocKind>; keepFiles?: boolean; docIds?: boolean }): Record<string, unknown> {
   const docs: Record<string, unknown[]> = {};
   for (const kind of DOC_KINDS) {
     /* 2026-11-09 — die Lage der Weltkarte ist gerechnet (nie im JSON eines Kurses, spec §9.7). */
     if (kind === 'kind' || kind === 'merge' || kind === 'contribution' || kind === 'worldmap' || kind === 'worldindex' || kind === 'feedback') continue;
     if (only?.docs !== undefined && !only.docs.has(kind)) continue;
-    docs[LIST_OF[kind]] = lib.docs(kind).filter((e) => lib.isOwn(e.id)).map((e) => docJson(lib, kind, e.id, e.data));
+    /* 2026-12-11 (Schichten) — in der Abschrift (`docIds`) tragen Odcinki, Arkusze, Zajęcia auch ihre Kennung: der "owner" ihrer Fragen nennt sie (`restoreBase`); Medien ebenso — der Dienst kennt ihre Dateien nach der Kennung. */
+    const withId = only?.docIds === true && (kind === 'media' || (OWNER_DOC_KINDS as readonly DocKind[]).includes(kind));
+    docs[LIST_OF[kind]] = lib.docs(kind).filter((e) => lib.isOwn(e.id)).map((e) => ({ ...docJson(lib, kind, e.id, e.data, only?.keepFiles === true), ...(withId ? { id: e.id } : {}) }));
   }
   return {
     format: COURSE_FORMAT,
@@ -304,7 +320,8 @@ const withoutPrivate = (v: unknown, named = false): unknown => {
  * entstehen. Für die Abschrift des Links (`aiAccess/aiSnapshot.ts`) — ein Assistent vergleicht es mit dem Importformat.
  */
 export async function exportSetup(lib: CogitaLibrary, name: string): Promise<KnowledgeSetup> {
-  const course = exportCourse(lib, name, { entities: new Set() });
+  /* 2026-12-11 (Schichten) — die Medien behalten hier ihre Datei: der Dienst prüft, ob es sie gibt (`layer.mediaMissing`). */
+  const course = exportCourse(lib, name, { entities: new Set(), keepFiles: true, docIds: true });
   const { entities: _none, settings, ...others } = course;
   const kept = (Array.isArray(settings) ? settings : []).map((one) => (isObject(one)
     ? Object.fromEntries(Object.entries(one).filter(([k]) => k === 'ref' || (SETUP_SETTINGS as readonly string[]).includes(k)))
@@ -313,7 +330,7 @@ export async function exportSetup(lib: CogitaLibrary, name: string): Promise<Kno
   /* Die Karten zu rechnen darf die Abschrift nicht kosten: misslingt es, kommt der Rest — mit dem Grund. */
   let made: Awaited<ReturnType<CogitaLibrary['cards']>>;
   let failed: string | undefined;
-  try { made = await lib.cards(); } catch (e) { made = { cards: [], problems: new Map() }; failed = e instanceof Error && e.message !== '' ? e.message : t('cogitaData.import.cardsFailed'); }
+  try { made = await lib.cards(); } catch (e) { made = { cards: [], problems: new Map(), context: [] }; failed = e instanceof Error && e.message !== '' ? e.message : t('cogitaData.import.cardsFailed'); }
   const named = nameIn(lib);
   const kindName = (k: string): string => (isBaseKind(k) ? k : lib.kind(k)?.name ?? k);
   const templates = lib.templates().map((t): TemplateCards => {
@@ -540,7 +557,9 @@ const PREFER: Readonly<Record<string, DocKind>> = {
   /* 2026-11-12 (Prompt 25) — „Głębiej": der tiefere Weg zu einer Frage. */
   deeper: 'qpath',
   /* 2026-11-26 — die Grafik einer Folie ("drawing": "@atom" oder { "graphic": "@atom", … }). */
-  graphic: 'graphic', drawing: 'graphic'
+  graphic: 'graphic', drawing: 'graphic',
+  /* 2026-12-11 (Schichten) — das Medium eines Odcinek/Segments, ein Odcinek oder Arkusz in Zajęcia (und in Wegen zu einer Frage). */
+  media: 'media', episode: 'episode', worksheet: 'worksheet'
 };
 /** Wo in einem Dokument freier Text steht — ein „@a/b" dort ist Text, kein Verweis. */
 const FREE_TEXT = new Set(['name', 'query', 'says', 'note', 'label', 'text', 'title', 'summary', 'description', 'prompt', 'direction', 'hint', 'promise', 'why', 'poll']);
@@ -551,7 +570,7 @@ const FREE_TEXT = new Set(['name', 'query', 'says', 'note', 'label', 'text', 'ti
  * Vorschläge, die Lage der Weltkarte (gerechnet), Uwagi (`feedback`) — und nie, was Lernende tun (das liegt nicht in der Baza).
  * Ein Export, als ganze Welt wieder eingelesen, löscht darum nichts.
  */
-export const WHOLE_WORLD_DOCS: readonly DocKind[] = ['template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'view', 'addform', 'anchor', 'reward', 'qpath', 'unit', 'graphic'];
+export const WHOLE_WORLD_DOCS: readonly DocKind[] = ['template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'view', 'addform', 'anchor', 'reward', 'qpath', 'unit', 'graphic', 'media', 'episode', 'worksheet', 'classsession'];
 /** Wie lang der Name eines Teils höchstens ist. */
 const PART_MAX = 100;
 
@@ -859,6 +878,8 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     : t('cogitaData.import.refNowhereLibrary', { name });
   const entities: ImportPlan['entities'] = [];
   const planned = new Map<string, number>();
+  /* Der rohe "owner" je Eintrag (gebundene Fragen) — `null` nimmt ihn ab. */
+  const owners = new Map<string, unknown>();
   /* Welche geplanten Einträge eine Zeile mit ihrem eigenen Namen haben (nicht nur über einen mitgetragenen). */
   const primary = new Set<string>();
   rawEntities.forEach((raw, i) => {
@@ -880,8 +901,11 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     };
     /* 2026-11-03 — was wegfällt, mit dem Eintrag UND dem Feld (auf dem Bildschirm nach dem Zapis steht es so). */
     const fieldName = (path: readonly string[]) => { const f = path[0] === undefined ? undefined : fieldOf(entityKinds, path[0]); return f === undefined ? path.join('.') : `${f.label} (${f.key})`; };
-    const data = isObject(raw.data) ? refsIn(raw.data, (r) => resolveRef(r), (missing, path) => warnings.push(t('cogitaData.import.entryFieldMissing', { entry: str(raw.ref) || i + 1, field: fieldName(path), why: missingWhy(missing) })), modeAt) : {};
+    /* 2026-12-11 (Schichten, D47) — "owner" einer gebundenen Frage nennt ein Dokument (Odcinek, Arkusz, Zajęcia): aufgelöst, wenn die Dokumente geplant sind. */
+    const { owner: rawOwner, ...rawData } = (isObject(raw.data) ? raw.data : {}) as Record<string, unknown>;
+    const data = isObject(raw.data) ? refsIn(rawData, (r) => resolveRef(r), (missing, path) => warnings.push(t('cogitaData.import.entryFieldMissing', { entry: str(raw.ref) || i + 1, field: fieldName(path), why: missingWhy(missing) })), modeAt) : {};
     const { id, isNew, marks, alias } = ids[i]!;
+    if (rawOwner !== undefined) owners.set(id, rawOwner);
     /* Zwei Zeilen, ein Eintrag (derselbe Name zweimal, zusammengeführte): einer — die Zeile mit dem eigenen Namen gilt, die anderen füllen nur Leeres. */
     const at = planned.get(id);
     if (at !== undefined) {
@@ -925,7 +949,9 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     /* 2026-11-12 (Prompt 25) — nach Einträgen und Abläufen: ein Weg nennt Orte, Erzählungen und andere Wege beim Namen. */
     ['qpath', doc.paths],
     /* 2026-11-22 (Homer) — zuletzt: eine Einheit nennt Erzählungen und Fragen beim Namen. */
-    ['unit', doc.units]
+    ['unit', doc.units],
+    /* 2026-12-11 (Schichten) — zuerst die Medien, dann Odcinki und Arkusze (sie nennen Medien, Fragen, Türme), zuletzt Zajęcia (sie nennen alles). */
+    ['media', doc.media], ['episode', doc.episodes], ['worksheet', doc.worksheets], ['classsession', doc.classSessions]
   ];
   type Incoming = { kind: DocKind; raw: Record<string, unknown>; r: string | null; at: number; lastingRef?: string; id?: string; isNew?: boolean; byName?: true };
   const incoming: Incoming[] = [];
@@ -1024,6 +1050,10 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
         view: (r) => docRefsOf('view').get(refKey(r)) ?? null,
         planned: docs
       }, warnings);
+    } else if (LAYER_DOC_KINDS.includes(kind)) {
+      /* 2026-12-11 (Schichten, D37) — ein Verweis ins Leere bleibt als "@name" stehen: die Prüfung nennt ihn (layer.linkGone), und der Zapis geht nicht. */
+      data = refsIn(rest, resolveDocRef, () => 'keep', docModeAt);
+      if (kind === 'media') data = mediaIn(isNew ? undefined : lib.docs('media').find((x) => x.id === id)?.data, data);
     } else {
       data = refsIn(rest, resolveDocRef, (missing, path) => warnings.push(t('cogitaData.import.docFieldMissing', { label, path: path.filter((p) => !/^\d+$/.test(p)).join('.') || '—', why: missingWhy(missing) })), docModeAt);
     }
@@ -1070,6 +1100,25 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     const twice = docs.findIndex((x) => x.id === id && x.kind === kind);
     if (twice >= 0) docs[twice] = { ...docs[twice]!, data };
     else docs.push({ id, kind, data, isNew });
+  }
+
+  /*
+    2026-12-11 (Schichten, D47) — DER BESITZER EINER GEBUNDENEN FRAGE: "@name" eines Odcinek / Arkusz / einer Zajęcia aus diesem Dokument,
+    ein bleibender Name eines früheren Imports oder die Kennung eines Dokuments dieser Baza → seine Kennung. Was nicht aufgeht, bleibt
+    stehen (die Prüfung sagt `layer.boundNoOwner`, der Zapis geht nicht); `null` nimmt den Besitzer ab.
+  */
+  for (const [id, raw] of owners) {
+    const at = planned.get(id);
+    if (at === undefined) continue;
+    const e = entities[at]!;
+    if (raw === null) { const { owner: _gone, ...without } = e.data; entities[at] = { ...e, data: without }; continue; }
+    const r = ref(raw);
+    let hit: string | undefined;
+    for (const kind of r === null ? [] : OWNER_DOC_KINDS) {
+      hit = docRefsOf(kind).get(refKey(r!)) ?? lib.docs(kind).find((d) => d.id === r)?.id ?? (lasting(r!) ? lib.byImportRef(r!.toLowerCase(), kind)?.id : undefined);
+      if (hit !== undefined) break;
+    }
+    entities[at] = { ...e, data: { ...e.data, owner: hit ?? str(raw) } };
   }
 
   /*
@@ -1179,6 +1228,24 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     2026-11-22 (guide-good-world §1.3, I7) — ANDERE STUFEN DER EROBERUNG (z. B. 3 → 2): klar gesagt, und was das für die Lernenden
     heisst (`levelsChange.ts`: Stufen werden aus den Durchgängen gerechnet — was die neuen Regeln geben, geht nie verloren).
   */
+  /*
+    2026-12-11 (Schichten, D31) — DER STEMPEL BEIM VERFASSEN: ein neues oder geändertes Odcinek, Arkusz, Zajęcia bekommt `_authored` (Gruppen
+    und Türme, wie sie nach diesem Zapis sind); ein unverändertes behält seinen — so meldet `layer.baseChanged` eine Änderung der Basis
+    auch dann, wenn dieselbe Datei sie bringt.
+  */
+  const authoredKinds: readonly DocKind[] = OWNER_DOC_KINDS;
+  const toStamp: { id: string; kind: OwnerKind; data: Record<string, unknown> }[] = [];
+  docs.forEach((d, i) => {
+    if (!authoredKinds.includes(d.kind)) return;
+    const before = d.isNew ? undefined : lib.docs(d.kind).find((x) => x.id === d.id)?.data;
+    if (before !== undefined && !changedData(before, d.data)) { if (before._authored !== undefined) docs[i] = { ...d, data: { ...d.data, _authored: before._authored } }; return; }
+    toStamp.push({ id: d.id, kind: d.kind as OwnerKind, data: d.data });
+  });
+  if (toStamp.length > 0) {
+    const stamps = stampsFor(lib, { entities, docs, removals }, toStamp);
+    docs.forEach((d, i) => { const s = stamps.get(d.id); if (s !== undefined && toStamp.some((x) => x.id === d.id)) docs[i] = { ...d, data: { ...d.data, _authored: s } }; });
+  }
+
   const settingsPlanned = docs.find((d) => d.kind === 'settings');
   const levelsChanged = settingsPlanned === undefined ? null : levelsChange(lib.settings().levelsSetup, readLevelsSetup(settingsPlanned.data.levelsSetup));
   const levelsSaid = levelsChanged === null ? null : levelsChangeWords(levelsChanged, t);
@@ -1273,7 +1340,7 @@ type RefMode = 'all' | 'short' | 'none';
  */
 function refsIn(
   data: Record<string, unknown>, resolve: (ref: string, path: readonly string[]) => string | null,
-  missing: (ref: string, path: readonly string[]) => void, modeAt: (path: readonly string[]) => RefMode
+  missing: (ref: string, path: readonly string[]) => unknown, modeAt: (path: readonly string[]) => RefMode
 ): Record<string, unknown> {
   const walk = (v: unknown, path: readonly string[]): unknown => {
     if (typeof v === 'string' && /^@[A-Za-z0-9_.:/-]{1,120}$/.test(v)) {
@@ -1282,7 +1349,8 @@ function refsIn(
       if (mode === 'none' || (mode === 'short' && lasting(name))) return v;
       const id = resolve(name, path);
       if (id !== null) return id;
-      missing(name, path);
+      /* 2026-12-11 — `keep`: der Wert bleibt, wie er steht (die Schichten melden ihn selbst, `layerChecks.ts`). */
+      if (missing(name, path) === 'keep') return v;
       return undefined;
     }
     if (Array.isArray(v)) return v.map((x) => walk(x, path)).filter((x) => x !== undefined);
@@ -1624,7 +1692,7 @@ function viewKindRefs(data: Readonly<Record<string, unknown>>): { where: string;
  * bleibt, steht als Hinweis da (`kept`). Ein Verweis, den diese Baza nicht kennen kann, weil eine erklärte Quelle noch
  * nicht geladen ist, wird nicht blockiert (`unchecked`).
  */
-export function importProblems(lib: CogitaLibrary, plan: ImportPlan): { blocked: string[]; kept: string[]; unchecked: number } {
+export function importProblems(lib: CogitaLibrary, plan: ImportPlan, media?: LayerMedia): { blocked: string[]; kept: string[]; unchecked: number } {
   const blocked: string[] = [];
   const kept: string[] = [];
   let unchecked = 0;
@@ -1679,6 +1747,8 @@ export function importProblems(lib: CogitaLibrary, plan: ImportPlan): { blocked:
   for (const p of flowIssues(lib, plan.docs, plan.entities)) if (p.level === 'error') blocked.push(p.text);
   /* 2026-11-22 (Homer) — eine Einheit, deren Etap ins Leere zeigt oder unlesbar ist: kein Zapis. */
   for (const p of unitIssues(lib, plan.docs, plan.entities)) if (p.error) blocked.push(p.text);
+  /* 2026-12-11 (Schichten, D37) — dieselben Regeln wie die Kontrolle der Welt (`layerChecks.ts`): `must` blockiert, der Rest ist ein Hinweis. */
+  for (const p of layerProblems(lib, plan, media)) (p.weight === 'must' ? blocked : kept).push(p.message);
   for (const d of plan.docs) {
     if (d.kind !== 'view') continue;
     const title = docTitle(d.kind, d.data);
@@ -1838,7 +1908,9 @@ export function withRemovals(lib: CogitaLibrary, plan: ImportPlan): { plan: Impo
 /** In welcher Reihenfolge Dokumente einer Art nach den anderen kommen: was andere nennen, zuerst. */
 const DOC_ORDER: Readonly<Record<DocKind, number>> = {
   collection: 0, graphic: 0, template: 1, addform: 1, look: 1, rules: 1, values: 1, settings: 1, reward: 1, kind: 1,
-  view: 2, revision: 3, flow: 4, anchor: 5, qpath: 5, unit: 6, merge: 6, contribution: 6, worldmap: 7, worldindex: 7, feedback: 7
+  view: 2, revision: 3, flow: 4, anchor: 5, qpath: 5, unit: 6, merge: 6, contribution: 6, worldmap: 7, worldindex: 7, feedback: 7,
+  /* 2026-12-11 (Schichten) — Medien vor den Odcinki, Zajęcia zuletzt. */
+  media: 0, episode: 6, worksheet: 6, classsession: 7
 };
 
 /**
@@ -1860,13 +1932,13 @@ export interface AlsoSave {
   readonly store: LibraryStore;
 }
 
-export async function applyImport(lib: CogitaLibrary, planIn: ImportPlan, stage: (text: string) => void, also: readonly AlsoSave[] = []): Promise<{ lines: string[]; warnings: string[] }> {
+export async function applyImport(lib: CogitaLibrary, planIn: ImportPlan, stage: (text: string) => void, also: readonly AlsoSave[] = [], media?: LayerMedia): Promise<{ lines: string[]; warnings: string[] }> {
   /* 2026-11-03 — Löschungen: was darauf zeigt, wird im selben Zapis mitgeschrieben — oder es blockiert. */
   const removed = withRemovals(lib, planIn);
   if (removed.blocked.length > 0) throw new ImportBlocked(removed.blocked, t('cogitaData.import.removalBlockedLead'));
   const plan = removed.plan;
   const gone = (plan.removals ?? []).map((r) => r.id);
-  const checked = importProblems(lib, plan);
+  const checked = importProblems(lib, plan, media);
   if (checked.blocked.length > 0) throw new ImportBlocked(checked.blocked);
   const warnings = [...plan.warnings, ...checked.kept];
   if (checked.unchecked > 0) warnings.push(t('cogitaData.import.unchecked', { count: checked.unchecked }));
@@ -2170,6 +2242,7 @@ ${rewardsSection()}
 ${pathsSection()}
 ${impliedSection()}
 ${variantsSection()}
+${layersDescription()}
 ${t('cogitaDataFormat.course.anchors.s01Anchors')}
 ${t('cogitaDataFormat.course.anchors.s02')}
 ${t('cogitaDataFormat.course.anchors.s03')}

@@ -1,0 +1,48 @@
+{
+  "player": {
+    "opening": "Otwieranie nagrania…",
+    "failed": "Nie udało się odtworzyć nagrania.",
+    "noBase": "Nagranie można odtworzyć tylko w jego bazie wiedzy.",
+    "noFile": "„{name}” nie ma jeszcze przesłanego pliku.",
+    "play": "Odtwórz",
+    "pause": "Pauza",
+    "back": "{n} sekund wstecz",
+    "ahead": "{n} sekund naprzód",
+    "position": "Miejsce",
+    "timeOf": "{time} z {end}",
+    "rate": "Prędkość odtwarzania",
+    "rateValue": "{rate}×",
+    "fullscreen": "Pełny ekran",
+    "buffering": "Wczytywanie…"
+  },
+  "upload": {
+    "pick": "Prześlij nagranie",
+    "pickMany": "Prześlij nagrania",
+    "replace": "Zastąp plik",
+    "hint": "Dźwięk lub film, do {mb} MB na plik. Jest szyfrowany na tym urządzeniu, zanim zostanie wysłany.",
+    "progress": "Przesyłanie „{name}”: {percent}%",
+    "progressMany": "Przesyłanie „{name}” ({index} z {count}): {percent}%",
+    "cancelled": "Przesyłanie przerwane.",
+    "failed": "Nie udało się przesłać pliku.",
+    "noDuration": "długość nieznana"
+  },
+  "errors": {
+    "readOnly": "Nagrania mogą przesyłać tylko autorzy tej bazy.",
+    "tooBig": "Nagranie może mieć najwyżej {mb} MB. Podziel długie nagrania na segmenty.",
+    "noFile": "To nagranie nie ma przesłanego pliku.",
+    "missing": "Brakuje pliku tego nagrania.",
+    "unreadable": "Nie da się otworzyć pliku tego nagrania.",
+    "offline": "Brak połączenia, a to nagranie nie jest zapisane na tym urządzeniu.",
+    "needsWorker": "Ta przeglądarka odtwarza nagrania do {mb} MB. Do dłuższych potrzebna jest nowsza przeglądarka.",
+    "zip": {
+      "notZip": "To nie jest paczka ZIP.",
+      "zip64": "Paczka jest za duża (ponad 4 GB).",
+      "method": "Ta przeglądarka nie umie rozpakować tej paczki. Spakuj ją bez kompresji.",
+      "broken": "Paczka jest uszkodzona albo nie ma pliku course.json."
+    }
+  },
+  "size": {
+    "mb": "{n} MB",
+    "kb": "{n} KB"
+  }
+}

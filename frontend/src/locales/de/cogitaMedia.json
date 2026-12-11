@@ -1,0 +1,48 @@
+{
+  "player": {
+    "opening": "Die Aufnahme wird geöffnet…",
+    "failed": "Die Aufnahme lässt sich nicht abspielen.",
+    "noBase": "Die Aufnahme lässt sich nur in ihrer Wissensbasis abspielen.",
+    "noFile": "„{name}“ hat noch keine hochgeladene Datei.",
+    "play": "Abspielen",
+    "pause": "Pause",
+    "back": "{n} Sekunden zurück",
+    "ahead": "{n} Sekunden vor",
+    "position": "Stelle",
+    "timeOf": "{time} von {end}",
+    "rate": "Geschwindigkeit",
+    "rateValue": "{rate}×",
+    "fullscreen": "Vollbild",
+    "buffering": "Lädt…"
+  },
+  "upload": {
+    "pick": "Aufnahme hochladen",
+    "pickMany": "Aufnahmen hochladen",
+    "replace": "Datei ersetzen",
+    "hint": "Ton oder Film, bis {mb} MB je Datei. Sie wird auf diesem Gerät verschlüsselt, bevor sie hinausgeht.",
+    "progress": "„{name}“ wird hochgeladen: {percent} %",
+    "progressMany": "„{name}“ wird hochgeladen ({index} von {count}): {percent} %",
+    "cancelled": "Hochladen abgebrochen.",
+    "failed": "Das Hochladen ist fehlgeschlagen.",
+    "noDuration": "Länge unbekannt"
+  },
+  "errors": {
+    "readOnly": "Nur Autoren dieser Basis können Aufnahmen hochladen.",
+    "tooBig": "Eine Aufnahme darf höchstens {mb} MB haben. Teile lange Aufnahmen in Segmente.",
+    "noFile": "Diese Aufnahme hat keine hochgeladene Datei.",
+    "missing": "Die Datei dieser Aufnahme fehlt.",
+    "unreadable": "Die Datei dieser Aufnahme lässt sich nicht öffnen.",
+    "offline": "Keine Verbindung, und diese Aufnahme ist nicht auf diesem Gerät gespeichert.",
+    "needsWorker": "Dieser Browser spielt Aufnahmen bis {mb} MB. Für längere braucht es einen neueren Browser.",
+    "zip": {
+      "notZip": "Das ist kein ZIP-Paket.",
+      "zip64": "Das Paket ist zu gross (über 4 GB).",
+      "method": "Dieser Browser kann das Paket nicht entpacken. Packe es ohne Kompression.",
+      "broken": "Das Paket ist beschädigt oder hat keine course.json."
+    }
+  },
+  "size": {
+    "mb": "{n} MB",
+    "kb": "{n} KB"
+  }
+}

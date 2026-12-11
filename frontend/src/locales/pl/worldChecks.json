@@ -228,5 +228,89 @@
       "message": "Wymiary świata (wież: {total}, w łańcuchu: {chain}): poziomy szczegółowości {levels} (bloki {blocks}, pogłębione wieże {deepenings}, przeglądy {overviews}); wątki w poprzek porządku: drogi do pytania {paths}, tagi przez części {tags}, wieże łączące {joins}.",
       "fix": "Dobry świat korzysta z kilku wymiarów na tych samych wieżach: porządku źródła, poziomów szczegółowości i wątków (postać, temat) — guide-good-world 1.2a."
     }
+  },
+  "layer": {
+    "doc": "{kind} {name}",
+    "inSegment": "{doc}, segment {segment}",
+    "what": {
+      "tower": "wieża {name}",
+      "group": "grupa {name}",
+      "slide": "slajd {name}",
+      "question": "pytanie {name}",
+      "segment": "segment {name}",
+      "flow": "ścieżka {name}",
+      "step": "krok {name}",
+      "episode": "odcinek {name}",
+      "worksheet": "arkusz {name}",
+      "phase": "faza {name}"
+    },
+    "timed": {
+      "marker": "znacznik {id} w {at}",
+      "checkpoint": "punkt kontrolny {id} w {at}",
+      "question": "pytanie {id} w {at}",
+      "segment": "segment {id} w {at}"
+    },
+    "boundNoOwner": {
+      "message": "{name} jest związane z kontekstem ({scope}), ale nie ma właściciela — nigdy nie zostanie zadane.",
+      "messageGone": "{name} wskazuje właściciela {owner}, którego nie ma — nigdy nie zostanie zadane.",
+      "fix": "Ustaw „owner” na @nazwę odcinka (scope narrative), arkusza (worksheet) lub zajęć (class), które je zadają — albo usuń „scope”, a stanie się pytaniem podstawowym."
+    },
+    "ownerMismatch": {
+      "message": "{name} ma kontekst „{scope}”, ale jego właścicielem jest {owner} — pytanie tego kontekstu należy do: {want}.",
+      "fix": "Dopasuj „scope” do właściciela (narrative → odcinek, worksheet → arkusz, class → zajęcia) albo wskaż właściciela właściwego rodzaju."
+    },
+    "boundNoGroup": {
+      "message": "{name} to pytanie związane z kontekstem, z poprawną odpowiedzią, ale bez grupy — jego odpowiedzi nigdzie się nie liczą.",
+      "fix": "Nadaj mu „group” pytań podstawowych, które pytają o tę samą zasadę na innych danych."
+    },
+    "boundNoBase": {
+      "message": "{name}: jego grupa {group} nie ma pytania podstawowego — tego, co buduje, nie da się powtórzyć w warstwie podstawowej.",
+      "fix": "Dodaj do tej grupy co najmniej jedno pytanie podstawowe (bez „scope”) w wieży — ta sama zasada na innych danych."
+    },
+    "otherOwner": {
+      "message": "{doc} zadaje pytania związane z innym właścicielem — jego odtwarzacz ich nie dostanie: {list}.",
+      "fix": "Zadaj pytanie w jego własnym odcinku, arkuszu lub zajęciach, przenieś je tutaj („owner”) albo zadaj podstawowe pytanie jego grupy."
+    },
+    "markerPastEnd": {
+      "message": "{doc}: za końcem nagrania ({duration}): {list}.",
+      "fix": "Przesuń czasy do wnętrza nagrania albo wgraj cały plik (jego długość mierzy się przy wgrywaniu)."
+    },
+    "mediaMissing": {
+      "messageNone": "{doc} nie ma nagrania: odcinek audio lub wideo potrzebuje jednego pliku („media”) albo pliku dla każdego segmentu.",
+      "messageSegments": "{doc}: segmenty bez pliku: {list} — odcinek z segmentów odtwarza plik każdego segmentu.",
+      "messageGone": "{where}: nagranie {media} nie istnieje.",
+      "messageNoFile": "{where}: nagranie {media} nie ma jeszcze pliku (ścieżka w paczce: {path}).",
+      "fix": "Wgraj plik albo zaimportuj paczkę ZIP, która zawiera go pod ścieżką „package”; odcinek z samego tekstu i slajdów ma rodzaj „story”."
+    },
+    "mediaUnreadable": {
+      "message": "{where}: pliku {media} nie da się otworzyć (uszkodzony albo zaszyfrowany kluczem, którego ta baza nie ma).",
+      "fix": "Wgraj plik ponownie."
+    },
+    "checkpointEmpty": {
+      "message": "{doc}: punkt kontrolny {checkpoint} nie ma grup — od poprzedniego punktu nic nie powiązano, a on sam żadnych nie wymienia.",
+      "fix": "Powiąż segmenty lub znaczniki przed nim z grupami pytań albo podaj w punkcie jego „groups”."
+    },
+    "checkpointUnlinked": {
+      "message": "{doc}: punkt kontrolny {checkpoint} pyta o grupy, których wcześniej w odcinku nic nie wiąże: {list}.",
+      "fix": "Powiąż grupę w segmencie lub znaczniku przed punktem (żeby „posłuchaj jeszcze raz” miało dokąd wrócić) albo usuń ją z punktu."
+    },
+    "unlinked": {
+      "message": "{doc}: segmenty lub znaczniki bez żadnego powiązania: {list}.",
+      "fix": "Powiąż je z wieżami, grupami pytań lub slajdami warstwy podstawowej — powiązania wybierają pytania punktów kontrolnych i miejsce „posłuchaj jeszcze raz”."
+    },
+    "linkGone": {
+      "message": "{doc} wskazuje na coś, czego nie ma: {list}.",
+      "fix": "Popraw @nazwę (albo nazwę grupy) lub usuń powiązanie."
+    },
+    "baseChanged": {
+      "message": "{doc}: baza zmieniła się po napisaniu ({at}): {list}.",
+      "group": "grupa {group} miała {before} pytań, teraz {now}",
+      "tower": "wieża {tower}: zmieniło się {share} % jej pytań",
+      "fix": "Sprawdź opowieść jeszcze raz względem bazy; ponowne zapisanie odnawia tę kontrolę."
+    },
+    "boundInBaseFlow": {
+      "message": "Ścieżka {path} zadaje {name}, pytanie związane z kontekstem — ten krok jest pomijany.",
+      "fix": "Zadaj na ścieżce podstawowe pytanie tej samej grupy albo usuń krok."
+    }
   }
 }

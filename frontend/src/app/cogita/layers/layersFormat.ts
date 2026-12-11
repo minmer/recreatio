@@ -1,0 +1,184 @@
+/* i18n-ignore-file */
+/**
+ * 2026-12-11 — DER TEIL „Warstwy" der Beschreibung des Kursformats (`courseDescription` in `json.ts`, D36; MCP `get_import_format`
+ * "knowledge-base"): der Kontext einer Frage ("scope", "owner"), Medien, Odcinki (Segmente, Marken, Haltepunkte, Fragen an Zeitpunkten),
+ * Arkusze (gemeinsame Daten, Phasen, Aufgaben mit Schritten), Zajęcia (Punkte der Reihe nach), das ZIP-Paket, die Prüfungen und die
+ * Abschrift für MCP — jeder Schlüssel mit seiner Bedeutung und EIN vollständiges Beispiel (`LAYERS_EXAMPLE`, geprüft in
+ * `scripts/app-layers-format-check.mjs`). Die Sätze stehen in `locales/<lang>/cogitaDataFormat.json` unter `layers.*`; das Beispiel
+ * ist Daten (polnischer Inhalt wie die übrigen Beispiele des Formats), keine Oberfläche.
+ */
+
+import { t } from '../../core/i18n';
+
+const COURSE_FORMAT = 'recreatio.cogita.course';
+
+/* -- Das Beispiel ---------------------------------------------------------------------------------------------------------------- */
+
+const P = '@warstwy';
+const T_NEWTON = `${P}/t/newton2`;
+const T_ORBITA = `${P}/t/orbita`;
+const S_NEWTON = `${P}/s/newton2`;
+const S_ORBITA = `${P}/s/orbita`;
+const EP = `${P}/ep/iss`;
+const EP_FILM = `${P}/ep/iss-film`;
+const WS = `${P}/ark/iss`;
+const CS = `${P}/zaj/iss`;
+const G_SILA = 'warstwy/sila';
+const G_PRZYSP = 'warstwy/przyspieszenie';
+const G_ORBITA = 'warstwy/orbita';
+
+type Data = Record<string, unknown>;
+const question = (ref: string, data: Data) => ({ ref: `${P}/q/${ref}`, kind: 'question', data });
+
+/**
+ * Eine kleine, vollständige Welt mit allen drei Schichten: zwei Türme mit je einer Folie, drei Gruppen mit je einer Basisfassung,
+ * gebundene Fassungen der Erzählung (Odcinek), des Arbeitsblatts (Arkusz) und der Stunde (Zajęcia), eine Abstimmung ohne richtige
+ * Antwort, drei Medien (zwei Segmente und ein Film mit Marken) — das `course.json` eines ZIP-Pakets mit `media/…`.
+ */
+export const LAYERS_EXAMPLE: Readonly<Record<string, unknown>> = {
+  format: COURSE_FORMAT,
+  version: 1,
+  name: 'Misja ISS — przykład warstw',
+  kinds: [
+    { ref: `${P}/k/temat`, name: 'Temat nauki', label: '{nazwa}', fields: [
+      { key: 'nazwa', label: 'Nazwa', type: 'line' },
+      { key: 'wymaga', label: 'Wymaga', type: 'ref', to: [`${P}/k/temat`], multi: true, prerequisite: 'up' }
+    ] },
+    { ref: `${P}/k/slajd`, name: 'Slajd', label: '{tytul}', fields: [
+      { key: 'tytul', label: 'Tytuł', type: 'line' },
+      { key: 'tekst', label: 'Tekst', type: 'markup' },
+      { key: 'o_czym', label: 'O czym', type: 'ref', to: [`${P}/k/temat`], multi: true }
+    ] }
+  ],
+  entities: [
+    /* Warstwa podstawowa: wieże, slajdy, pytania "base" (bez "scope"). */
+    { ref: T_NEWTON, kind: `${P}/k/temat`, data: { nazwa: 'Druga zasada dynamiki' } },
+    { ref: T_ORBITA, kind: `${P}/k/temat`, data: { nazwa: 'Ruch po orbicie', wymaga: [T_NEWTON] } },
+    { ref: S_NEWTON, kind: `${P}/k/slajd`, data: { tytul: 'Siła, masa i przyspieszenie', tekst: 'Wypadkowa siła nadaje ciału przyspieszenie: $F = m \\cdot a$. Ta sama siła rozpędza lekkie ciało szybciej niż ciężkie.', o_czym: [T_NEWTON] } },
+    { ref: S_ORBITA, kind: `${P}/k/slajd`, data: { tytul: 'Dlaczego stacja nie spada', tekst: 'Stacja spada cały czas — ale leci tak szybko w bok, że Ziemia „ucieka” spod niej. Grawitacja nie znika: zakrzywia tor w okrąg.', o_czym: [T_ORBITA] } },
+    question('winda', {
+      form: 'number', prompt: 'Winda o masie 800 kg przyspiesza w górę o 1,5 m/s². Jaka wypadkowa siła na nią działa?', answers: ['1200'], unit: 'N', tolerance: 0.02, relative: true,
+      explanation: '$F = m \\cdot a = 800 \\cdot 1{,}5 = 1200$ N.', explain: [S_NEWTON], about: [T_NEWTON], group: G_SILA
+    }),
+    question('wozek', {
+      form: 'one', prompt: 'Na wózek o masie 2 kg działa wypadkowa siła 6 N. Jakie ma przyspieszenie?', options: ['3 m/s²', '12 m/s²', '0,33 m/s²'], correct: [0],
+      feedback: ['Tak: $a = F / m = 6 / 2$.', 'To iloczyn siły i masy — przyspieszenie to iloraz.', 'To masa przez siłę — odwrotnie.'], tags: ['', 'mnozy-zamiast-dzielic', 'odwraca-iloraz'],
+      explain: [S_NEWTON], about: [T_NEWTON], group: G_PRZYSP
+    }),
+    question('orbita', {
+      form: 'one', prompt: 'Dlaczego satelita na orbicie nie spada na Ziemię?', options: ['Spada, ale leci tak szybko w bok, że stale mija Ziemię', 'Na tej wysokości nie ma grawitacji', 'Silniki stale go podtrzymują'], correct: [0],
+      feedback: ['Tak: grawitacja zakrzywia jego tor w okrąg.', 'Grawitacja na wysokości ISS to ok. 90 % ziemskiej.', 'Na orbicie silniki są wyłączone — korekty to rzadkie impulsy.'], tags: ['', 'brak-grawitacji', 'silniki-podtrzymuja'],
+      explain: [S_ORBITA], about: [T_ORBITA], group: G_ORBITA
+    }),
+    /* Warstwa narracyjna: konkretny przypadek z opowieści — ta sama zasada, inne dane; liczy się dla grupy. */
+    question('iss-rakieta', {
+      form: 'number', prompt: 'Rakieta z załogą na ISS ma masę 300 t i tuż po starcie przyspiesza o 5 m/s². Jaka wypadkowa siła na nią działa?', answers: ['1500'], unit: 'kN', tolerance: 0.02, relative: true,
+      explanation: '$F = 300\\,000 \\cdot 5 = 1\\,500\\,000$ N = 1500 kN.', about: [T_NEWTON], group: G_SILA, scope: 'narrative', owner: EP
+    }),
+    question('iss-silniki', {
+      form: 'one', prompt: 'Załoga wyłącza silniki stacji na orbicie. Co dzieje się ze stacją?', options: ['Dalej okrąża Ziemię', 'Zaczyna spadać prosto w dół', 'Zatrzymuje się w miejscu'], correct: [0],
+      feedback: ['Tak — nic jej nie hamuje, a grawitacja dalej zakrzywia tor.', 'Leci tak szybko w bok, że stale mija Ziemię.', 'Bez siły hamującej prędkość zostaje.'], tags: ['', 'silniki-podtrzymuja', 'brak-ruchu-bez-sily'],
+      about: [T_ORBITA], group: G_ORBITA, scope: 'narrative', owner: EP
+    }),
+    /* Arkusz: kroki pośrednie, wartość końcowa, wzór z klocków, samosprawdzenie — każde pytanie raz, druk i aplikacja czytają te same. */
+    question('ark-sila', {
+      form: 'number', prompt: 'Rakieta o masie 300 t przyspiesza o 4 m/s². Jaka wypadkowa siła na nią działa?', answers: ['1200'], unit: 'kN', tolerance: 0.02, relative: true, sigFigs: [2, 4],
+      about: [T_NEWTON], group: G_SILA, scope: 'worksheet', owner: WS
+    }),
+    question('ark-przyspieszenie', {
+      form: 'number', prompt: 'Po odrzuceniu zbiorników masa rakiety spada do 200 t, a wypadkowa siła zostaje ta sama (1200 kN). Jakie jest teraz przyspieszenie?', answers: ['6'], unit: 'm/s²', tolerance: 0.05, relative: true, sigFigs: [1, 3],
+      about: [T_NEWTON], group: G_PRZYSP, scope: 'worksheet', owner: WS
+    }),
+    question('ark-wzor', {
+      form: 'build', prompt: 'Ułóż wzór na przyspieszenie z siły i masy.', items: ['$a$', '$=$', '$F$', '$/$', '$m$'], extra: ['$\\cdot$'], preview: 'math',
+      about: [T_NEWTON], group: G_PRZYSP, scope: 'worksheet', owner: WS
+    }),
+    question('ark-kapsula', {
+      form: 'number', prompt: 'Ta sama siła 1200 kN działałaby na samą kapsułę o masie 12 t. Jakie byłoby przyspieszenie?', answers: ['100'], unit: 'm/s²', tolerance: 0.05, relative: true,
+      about: [T_NEWTON], group: G_PRZYSP, scope: 'worksheet', owner: WS
+    }),
+    /* Zajęcia: pytanie klasy oceniane (scope "class") i głosowanie bez dobrej odpowiedzi ("use": "lesson", bez grupy i bez "about"). */
+    question('lekcja-grawitacja', {
+      form: 'one', prompt: 'Astronauta unosi się w stacji kosmicznej. Czy działa na niego grawitacja Ziemi?', options: ['Tak, prawie tak samo jak na Ziemi', 'Nie, w kosmosie jej nie ma', 'Tylko gdy stacja stoi'], correct: [0],
+      feedback: ['Tak — unosi się, bo spada razem ze stacją.', 'Grawitacja sięga daleko; na wysokości ISS to ok. 90 %.', 'Stacja nigdy nie stoi — gdyby stała, spadłaby.'], tags: ['', 'brak-grawitacji', 'brak-ruchu-bez-sily'],
+      about: [T_ORBITA], group: G_ORBITA, scope: 'class', owner: CS
+    }),
+    question('lekcja-glosowanie', {
+      form: 'one', prompt: 'Jak myślisz: co czuje astronauta, gdy rakieta startuje?', options: ['Wciska go w fotel', 'Nic szczególnego', 'Unosi się'], use: 'lesson'
+    })
+  ],
+  media: [
+    { ref: `${P}/m/iss-1`, name: 'Misja ISS — część 1: start', mime: 'audio/mpeg', duration: 84, package: 'media/iss-1.mp3' },
+    { ref: `${P}/m/iss-2`, name: 'Misja ISS — część 2: orbita', mime: 'audio/mpeg', duration: 95, package: 'media/iss-2.mp3' },
+    { ref: `${P}/m/iss-film`, name: 'Misja ISS — film', mime: 'video/mp4', duration: 240, package: 'media/iss-film.mp4' }
+  ],
+  episodes: [
+    {
+      ref: EP, name: 'Misja ISS', kind: 'audio', description: 'Słuchowisko: start rakiety i pierwsza doba na orbicie.', towers: [T_NEWTON, T_ORBITA],
+      segments: [
+        { id: 's1', name: 'Start', media: `${P}/m/iss-1`, links: { towers: [T_NEWTON], groups: [G_SILA, G_PRZYSP], slides: [S_NEWTON] } },
+        { id: 's2', name: 'Na orbicie', media: `${P}/m/iss-2`, links: { towers: [T_ORBITA], groups: [G_ORBITA], slides: [S_ORBITA] } }
+      ],
+      checkpoints: [{ id: 'c1', after: 's1', name: 'Po starcie' }, { id: 'c2', after: 's2', name: 'Na orbicie' }],
+      questions: [{ question: `${P}/q/iss-rakieta`, after: 's1' }, { question: `${P}/q/iss-silniki`, at: '2:30' }]
+    },
+    {
+      ref: EP_FILM, name: 'Misja ISS — film', kind: 'video', towers: [T_NEWTON, T_ORBITA], media: `${P}/m/iss-film`,
+      segments: [{ id: 'start', name: 'Start', from: '0:00', to: '1:50' }, { id: 'orbita', name: 'Orbita', from: '1:50', to: '4:00' }],
+      markers: [
+        { id: 'k1', at: '0:40', links: { towers: [T_NEWTON], groups: [G_SILA], slides: [S_NEWTON] } },
+        { id: 'k2', at: '2:10', links: { towers: [T_ORBITA], groups: [G_ORBITA], slides: [S_ORBITA] } }
+      ],
+      checkpoints: [{ id: 'c1', at: '1:50', name: 'Po starcie' }, { id: 'c2', at: '3:50', groups: [G_ORBITA] }]
+    }
+  ],
+  worksheets: [
+    {
+      ref: WS, name: 'Misja ISS — arkusz', subject: 'fizyka', story: 'Jesteś inżynierem lotu. Zanim rakieta wystartuje do stacji, sprawdź jej liczby.',
+      data: [
+        { symbol: 'g', name: 'przyspieszenie ziemskie', value: 9.81, unit: 'm/s²' },
+        { symbol: 'm', name: 'masa rakiety przy starcie', value: 300, unit: 't' }
+      ],
+      phases: [
+        {
+          id: 'p1', name: 'Start', purpose: 'core', intro: 'Druga zasada dynamiki: $F = m \\cdot a$.',
+          tasks: [{
+            id: 't1', title: 'Siła i przyspieszenie', text: 'Rakieta przyspiesza o 4 m/s², potem odrzuca zbiorniki.', towers: [T_NEWTON], groups: [G_SILA, G_PRZYSP],
+            steps: [{ label: 'wypadkowa siła', question: `${P}/q/ark-sila` }], final: `${P}/q/ark-przyspieszenie`, formula: `${P}/q/ark-wzor`,
+            hints: ['Najpierw zamień tony na kilogramy.'], solution: '$F = 300\\,000 \\cdot 4 = 1\\,200\\,000$ N; $a = 1\\,200\\,000 / 200\\,000 = 6$ m/s².', space: 6
+          }]
+        },
+        {
+          id: 'p2', name: 'Kapsuła', purpose: 'application',
+          tasks: [{
+            id: 't2', title: 'Sama kapsuła', text: 'Policz na kartce, wpisz tylko wynik i porównaj z rozwiązaniem.', towers: [T_NEWTON], groups: [G_PRZYSP],
+            steps: [], final: `${P}/q/ark-kapsula`, solution: '$a = 1\\,200\\,000 / 12\\,000 = 100$ m/s².', selfCheck: true
+          }]
+        }
+      ]
+    }
+  ],
+  classSessions: [
+    {
+      ref: CS, name: 'Lekcja: Misja ISS',
+      items: [
+        { id: 'i1', question: `${P}/q/lekcja-glosowanie`, towers: [T_NEWTON], note: 'Najpierw głosowanie — nic się nie liczy.' },
+        { id: 'i2', slides: [S_NEWTON] },
+        { id: 'i3', episode: EP, from: 's1', to: 's1' },
+        { id: 'i4', worksheet: WS, phase: 'p1' },
+        { id: 'i5', question: `${P}/q/lekcja-grawitacja`, towers: [T_ORBITA], groups: [G_ORBITA] }
+      ]
+    }
+  ]
+};
+
+/* -- Der Text ---------------------------------------------------------------------------------------------------------------------- */
+
+const KEYS = [
+  's00Title', 's01Head', 's02Scope', 's03Credit', 's04Never', 's05Media', 's06Package', 's07Episode', 's08Segments', 's09Markers',
+  's10Checkpoints', 's11Questions', 's12Times', 's13Worksheet', 's14Tasks', 's15Grading', 's16Session', 's17Items', 's18Elsewhere',
+  's19Checks', 's20Setup', 's21Export', 's22Migrate', 's23Example'
+] as const;
+
+/** Der Teil „Warstwy" (in der Sprache, die beim Lesen gilt — nie beim Laden des Moduls). */
+export const layersDescription = (): string => [...KEYS.map((key) => t(`cogitaDataFormat.layers.${key}`)), JSON.stringify(LAYERS_EXAMPLE)].join('\n');

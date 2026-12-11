@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
@@ -30,7 +31,15 @@ public sealed partial class AiMcpTools
         public readonly string Id = id;
         public readonly DateTime At = DateTime.UtcNow;
         public string? Text;
+        /// <summary>2026-12-11 (Schichten) — kam ein ZIP-Paket: die Dateien darin (ohne course.json), nur Pfad und Grösse.</summary>
+        public IReadOnlyList<PackageFile>? Package;
     }
+
+    /// <summary>2026-12-11 — eine Datei eines ZIP-Pakets (Pfad mit „/", Bytes unverpackt). Der Inhalt wird nie gelesen.</summary>
+    public sealed record PackageFile(string Path, long Size);
+
+    /// <summary>So gross darf ein ZIP-Paket sein (Medien eines Kurses; die Bibliothek fasst 2 GB).</summary>
+    public const long MaxPackage = 2L * 1024 * 1024 * 1024;
 
     /// <summary>Nach Geheimnis (für die Adresse) — die Kennung <c>Id</c> nennt <c>check_import</c>.</summary>
     private static readonly ConcurrentDictionary<string, StoredUpload> StoredUploads = new();
@@ -41,7 +50,8 @@ public sealed partial class AiMcpTools
     }
 
     [McpServerTool(Name = "start_upload", Title = "Adres do wysłania dużego dokumentu", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
-    [Description("For a LARGE JSON document (more than ~100 kB) that check_import should check: returns a one-time address. Send the file there with an HTTP POST from a shell — e.g. curl -X POST --data-binary @world.json \"<url>\" (add -H \"Content-Encoding: gzip\" for a gzipped file) — then call check_import with format and upload (this id) and WITHOUT document. Valid 30 minutes, for this connection only, used once by check_import; the address itself is the permission (no Authorization header). Nothing is saved in Recreatio. If the POST is blocked (a cloud session without access to the API host) or there is no shell: give the owner BrowserUrl — a page of the app where they choose the file in their browser and it is sent to the same address; then check_import(format, upload) as above. Or send the document in parts through check_import itself (part/of/upload: 2…500 parts, any size each, up to " + "32 MiB in total).")]
+    [Description("For a LARGE JSON document (more than ~100 kB) that check_import should check: returns a one-time address. Send the file there with an HTTP POST from a shell — e.g. curl -X POST --data-binary @world.json \"<url>\" (add -H \"Content-Encoding: gzip\" for a gzipped file) — then call check_import with format and upload (this id) and WITHOUT document. Valid 30 minutes, for this connection only, used once by check_import; the address itself is the permission (no Authorization header). Nothing is saved in Recreatio. If the POST is blocked (a cloud session without access to the API host) or there is no shell: give the owner BrowserUrl — a page of the app where they choose the file in their browser and it is sent to the same address; then check_import(format, upload) as above. Or send the document in parts through check_import itself (part/of/upload: 2…500 parts, any size each, up to " + "32 MiB in total). " +
+        "A ZIP PACKAGE works too (a knowledge base with media, guide-layers: course.json at the top + the media files at the paths of media[].package, up to 2 GB): POST the .zip the same way (curl -X POST --data-binary @course.zip \"<url>\") or let the owner choose it at BrowserUrl; check_import then checks course.json and reports every media file the package lacks. Only course.json and the list of file names are read — the media are encrypted and stored only when the owner imports the ZIP in the app.")]
     public static StartUploadResult StartUpload(IHttpContextAccessor http)
     {
         var ctx = http.HttpContext ?? throw new McpException("unauthorized: brak kontekstu żądania.");
@@ -54,7 +64,7 @@ public sealed partial class AiMcpTools
         StoredUploads[token] = new StoredUpload(caller, id);
         var url = $"{AiAccess.PublicRoot(ctx.Request)}/ai/upload/{token}";
         return new StartUploadResult(id, url, DateTime.UtcNow.Add(UploadKeep).ToString("O"), ImportCheck.MaxDocument,
-            $"curl -X POST --data-binary @<file.json> \"{url}\"  — then check_import(format, upload: \"{id}\") without document. Without a shell or when the POST is blocked: ask the owner to open BrowserUrl and choose the file there.",
+            $"curl -X POST --data-binary @<file.json or course.zip> \"{url}\"  — then check_import(format, upload: \"{id}\") without document. Without a shell or when the POST is blocked: ask the owner to open BrowserUrl and choose the file there.",
             BrowserUrl(http, token));
     }
 
@@ -70,14 +80,145 @@ public sealed partial class AiMcpTools
     }
 
     /// <summary>Den abgelegten Text einer Kennung dieser Verbindung nehmen (einmal) — oder <c>null</c>, wenn es keine gibt.</summary>
-    public static string TakeUpload(string caller, string id, out bool started)
+    public static string TakeUpload(string caller, string id, out bool started) => TakeUpload(caller, id, out started, out _);
+
+    /// <summary>Dasselbe, dazu die Dateien eines ZIP-Pakets (<c>null</c>: es kam ein JSON).</summary>
+    public static string TakeUpload(string caller, string id, out bool started, out IReadOnlyList<PackageFile>? package)
     {
         DropOldUploads();
         var hit = StoredUploads.FirstOrDefault(kv => kv.Value.Caller == caller && kv.Value.Id == id.Trim());
         started = hit.Value is not null;
+        package = null;
         if (hit.Value?.Text is not string text) return "";
+        package = hit.Value.Package;
         StoredUploads.TryRemove(hit.Key, out _);
         return text;
+    }
+
+    /*
+      2026-12-11 (Schichten, D30) — EIN ZIP-PAKET (course.json + media/…) AN DIESELBE ADRESSE. Der Dienst liest nur course.json und
+      die Liste der Dateien (Pfad, Grösse) — die Medien selbst nie: versiegelt und gespeichert werden sie erst im Browser des
+      Eigentümers, der das Paket in der App importiert. Das Paket liegt dafür kurz in einer temporären Datei, die sich beim
+      Schliessen selbst löscht (ein ZIP lässt sich nur mit Sprüngen lesen); nichts bleibt liegen.
+    */
+
+    /// <summary>Ist das der Anfang eines ZIP (<c>PK\x03\x04</c>; ein leeres ZIP: <c>PK\x05\x06</c>)?</summary>
+    public static bool IsZipHead(ReadOnlySpan<byte> head) =>
+        head.Length >= 4 && head[0] == 0x50 && head[1] == 0x4B && ((head[2] == 3 && head[3] == 4) || (head[2] == 5 && head[3] == 6));
+
+    private static string PackagePath(string name) => name.Replace('\\', '/').TrimStart('/').TrimStart('.', '/');
+
+    /// <summary>
+    /// course.json eines Pakets (oben im ZIP; sonst die einzige .json-Datei oben) und die übrigen Dateien — ohne Netz prüfbar
+    /// (<c>Api.Tests</c>). <c>Error</c>: kein ZIP, kein course.json, zu gross.
+    /// </summary>
+    public static (string? Course, IReadOnlyList<PackageFile> Files, string? Error) ReadPackage(Stream zip)
+    {
+        try
+        {
+            using var archive = new ZipArchive(zip, ZipArchiveMode.Read, leaveOpen: true);
+            var entries = archive.Entries.Where(e => !e.FullName.EndsWith('/') && !e.FullName.EndsWith('\\')).ToList();
+            var top = entries.Where(e => !PackagePath(e.FullName).Contains('/')).ToList();
+            var course = top.FirstOrDefault(e => string.Equals(PackagePath(e.FullName), "course.json", StringComparison.OrdinalIgnoreCase))
+                ?? (top.Count(e => e.FullName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) == 1 ? top.First(e => e.FullName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) : null);
+            if (course is null) return (null, [], "The ZIP package has no course.json at its top level — put the course document there as course.json.");
+            if (course.Length > 4L * ImportCheck.MaxDocument) return (null, [], $"course.json has more than {ImportCheck.MaxDocument} characters.");
+            string text;
+            using (var reader = new StreamReader(course.Open(), Encoding.UTF8)) text = reader.ReadToEnd().TrimStart((char)0xFEFF);
+            if (text.Length > ImportCheck.MaxDocument) return (null, [], $"course.json has more than {ImportCheck.MaxDocument} characters.");
+            var files = entries.Where(e => e != course).Select(e => new PackageFile(PackagePath(e.FullName), e.Length)).ToList();
+            return (text, files, null);
+        }
+        catch (InvalidDataException) { return (null, [], "The file is not a readable ZIP package."); }
+    }
+
+    /// <summary>
+    /// Was ein Paket den Medien des Dokuments schuldet: jedes <c>media[].package</c> muss im Paket stehen (sonst Fehler); ein Medium
+    /// ohne <c>package</c> und ohne <c>file</c>, und eine Datei, die kein Medium nennt, sind Warnungen. In der Sprache der Meldungen.
+    /// 2026-12-11 (P7) — <paramref name="skipUsed"/>: ein fehlender Pfad eines Mediums, das ein Odcinek nennt, fällt hier weg — das meldet
+    /// die Prüfung der Baza wiedzy schon (<c>packageFiles</c> → <c>layer.mediaMissing</c>), sonst stünde er zweimal da.
+    /// </summary>
+    public static (IReadOnlyList<CheckGroupInfo> Errors, IReadOnlyList<CheckGroupInfo> Warnings) PackageProblems(string documentText, IReadOnlyList<PackageFile> files, string? language, bool skipUsed = false)
+    {
+        var lang = ImportCheck.LanguageOf(language);
+        var have = files.Select(f => f.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var missing = new List<string>();
+        var noPackage = new List<string>();
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            using var doc = JsonDocument.Parse(documentText);
+            HashSet<string> inEpisodes = skipUsed ? MediaNamedByEpisodes(doc.RootElement) : [];
+            if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("media", out var media) && media.ValueKind == JsonValueKind.Array)
+                foreach (var m in media.EnumerateArray())
+                {
+                    if (m.ValueKind != JsonValueKind.Object || (m.TryGetProperty("remove", out var rm) && rm.ValueKind == JsonValueKind.True)) continue;
+                    var name = m.TryGetProperty("ref", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() ?? "" : m.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() ?? "" : "?";
+                    if (m.TryGetProperty("package", out var pk) && pk.ValueKind == JsonValueKind.String && (pk.GetString() ?? "").Trim().Length > 0)
+                    {
+                        var path = PackagePath(pk.GetString()!.Trim());
+                        used.Add(path);
+                        if (!have.Contains(path) && !inEpisodes.Contains(name)) missing.Add($"{path} ({name})");
+                    }
+                    else if (!m.TryGetProperty("file", out _)) noPackage.Add(name);
+                }
+        }
+        catch (JsonException) { return ([], []); }
+        var unused = files.Where(f => !used.Contains(f.Path)).Select(f => f.Path).ToList();
+        CheckGroupInfo Group(string text, List<string> list) => new(text, list.Count, list.Take(CheckExamples).ToList(), Math.Min(list.Count, CheckExamples));
+        var errors = new List<CheckGroupInfo>();
+        var warnings = new List<CheckGroupInfo>();
+        if (missing.Count > 0) errors.Add(Group(lang switch
+        {
+            "en" => "Media whose file (\"package\") the ZIP package does not contain — add the files to the package or correct the paths (layer.mediaMissing)",
+            "de" => "Medien, deren Datei („package“) das ZIP-Paket nicht enthält — die Dateien ins Paket legen oder die Pfade berichtigen (layer.mediaMissing)",
+            _ => "Media, których pliku („package”) paczka ZIP nie zawiera — dodaj pliki do paczki albo popraw ścieżki (layer.mediaMissing)"
+        }, missing));
+        if (noPackage.Count > 0) warnings.Add(Group(lang switch
+        {
+            "en" => "Media without \"package\" — the import in the app asks for their file unless the medium is already in the base",
+            "de" => "Medien ohne „package“ — der Import in der App fragt nach ihrer Datei, ausser das Medium steht schon in der Basis",
+            _ => "Media bez „package” — import w aplikacji poprosi o ich plik, chyba że medium jest już w bazie"
+        }, noPackage));
+        if (unused.Count > 0) warnings.Add(Group(lang switch
+        {
+            "en" => "Files in the package that no medium names (\"package\") — the import skips them",
+            "de" => "Dateien im Paket, die kein Medium nennt („package“) — der Import übergeht sie",
+            _ => "Pliki w paczce, których żadne medium nie wskazuje („package”) — import je pominie"
+        }, unused));
+        return (errors, warnings);
+    }
+
+    /// <summary>Die Medien (<c>@name</c>), die Odcinki des Dokuments nennen — als ganze Datei oder je Segment.</summary>
+    private static HashSet<string> MediaNamedByEpisodes(JsonElement root)
+    {
+        var named = new HashSet<string>(StringComparer.Ordinal);
+        void Take(JsonElement x) { if (x.ValueKind == JsonValueKind.Object && x.TryGetProperty("media", out var m) && m.ValueKind == JsonValueKind.String && m.GetString() is { Length: > 0 } v) named.Add(v); }
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("episodes", out var eps) || eps.ValueKind != JsonValueKind.Array) return named;
+        foreach (var ep in eps.EnumerateArray())
+        {
+            Take(ep);
+            if (ep.ValueKind == JsonValueKind.Object && ep.TryGetProperty("segments", out var segs) && segs.ValueKind == JsonValueKind.Array)
+                foreach (var seg in segs.EnumerateArray()) Take(seg);
+        }
+        return named;
+    }
+
+    /// <summary>
+    /// Das Ergebnis von check_import um die Prüfung des Pakets ergänzt (Fehler blockieren wie die des Imports). 2026-12-11 (P7):
+    /// <paramref name="mediaChecked"/> — die Prüfung der Baza wiedzy kannte die Pfade (<c>packageFiles</c>) und nannte fehlende Medien,
+    /// die Odcinki nennen, schon selbst (<c>layer.mediaMissing</c>); hier dann nur die übrigen, damit kein fehlender Pfad zweimal dasteht.
+    /// </summary>
+    public static CheckImportResult WithPackage(CheckImportResult result, string documentText, IReadOnlyList<PackageFile> files, string? language, bool mediaChecked = false)
+    {
+        var (errors, warnings) = PackageProblems(documentText, files, language, skipUsed: mediaChecked);
+        var errorCount = result.ErrorCount + errors.Sum(g => g.Count);
+        var warningCount = result.WarningCount + warnings.Sum(g => g.Count);
+        var ok = result.Ok && errors.Count == 0;
+        var summary = (ok ? "OK — the import would go through" : $"BLOCKED — {errorCount} error(s) stop the import") +
+            $"; {result.ChangesTotal} change line(s), {result.RemovalsTotal} removal(s), {warningCount} warning(s). Nothing was written.";
+        var note = $"ZIP package: course.json checked, {files.Count} other file(s) listed (paths and sizes only — the media are never read here; they are encrypted and stored when the owner imports the ZIP in the app). {result.Note}".TrimEnd();
+        return result with { Ok = ok, Summary = summary, Note = note, ErrorCount = errorCount, Errors = [.. result.Errors, .. errors], WarningCount = warningCount, Warnings = [.. result.Warnings, .. warnings] };
     }
 
     /// <summary>Die Adresse, an die die Datei geht: der Körper ist der JSON-Text (UTF-8, auch gzip).</summary>
@@ -93,11 +234,16 @@ public sealed partial class AiMcpTools
         if (!StoredUploads.TryGetValue(token, out var slot))
             return Results.Json(new { error = "not_found", message = "This upload address is unknown or expired — call start_upload again." }, statusCode: 404);
         var limit = ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
-        if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = 4L * ImportCheck.MaxDocument;
+        /* 2026-12-11 — ein ZIP-Paket mit Medien darf grösser sein als ein JSON; der Text bleibt durch MaxDocument begrenzt. */
+        if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = MaxPackage;
         Stream body = ctx.Request.Body;
         var encoding = ctx.Request.Headers.ContentEncoding.ToString();
         if (encoding.Contains("gzip", StringComparison.OrdinalIgnoreCase)) body = new GZipStream(body, CompressionMode.Decompress);
-        using var reader = new StreamReader(body, Encoding.UTF8);
+        var head = new byte[4];
+        var got = 0;
+        while (got < head.Length) { var r = await body.ReadAsync(head.AsMemory(got), ctx.RequestAborted); if (r == 0) break; got += r; }
+        if (IsZipHead(head.AsSpan(0, got))) return await ReceivePackageAsync(ctx, slot, head, body);
+        using var reader = new StreamReader(new PrefixStream(head[..got], body), Encoding.UTF8);
         var buffer = new char[81920];
         var sb = new StringBuilder();
         int n;
@@ -111,5 +257,56 @@ public sealed partial class AiMcpTools
         if (text.Trim().Length == 0) return Results.Json(new { error = "empty", message = "The body is empty — send the JSON file as the body." }, statusCode: 400);
         slot.Text = text;
         return Results.Json(new { ok = true, upload = slot.Id, characters = text.Length, next = $"check_import(format, upload: \"{slot.Id}\") without document" });
+    }
+
+    /// <summary>Ein ZIP-Paket: in eine temporäre, sich selbst löschende Datei, dann course.json und die Liste der Dateien.</summary>
+    private static async Task<IResult> ReceivePackageAsync(HttpContext ctx, StoredUpload slot, byte[] head, Stream body)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"rc-ai-{Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant()}.zip");
+        await using var file = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.DeleteOnClose | FileOptions.Asynchronous);
+        await file.WriteAsync(head, ctx.RequestAborted);
+        var buffer = new byte[81920];
+        long total = head.Length;
+        int n;
+        while ((n = await body.ReadAsync(buffer, ctx.RequestAborted)) > 0)
+        {
+            total += n;
+            if (total > MaxPackage)
+                return Results.Json(new { error = "too_large", message = $"The package has more than {MaxPackage} bytes." }, statusCode: 413);
+            await file.WriteAsync(buffer.AsMemory(0, n), ctx.RequestAborted);
+        }
+        file.Position = 0;
+        var (course, files, error) = ReadPackage(file);
+        if (course is null) return Results.Json(new { error = "invalid_package", message = error }, statusCode: 400);
+        if (course.Trim().Length == 0) return Results.Json(new { error = "empty", message = "course.json is empty." }, statusCode: 400);
+        slot.Text = course;
+        slot.Package = files;
+        return Results.Json(new { ok = true, upload = slot.Id, characters = course.Length, package = true, files = files.Count, next = $"check_import(format, upload: \"{slot.Id}\") without document — it checks course.json and lists media the package lacks" });
+    }
+
+    /// <summary>Zuerst die schon gelesenen Bytes, dann der Rest des Körpers.</summary>
+    private sealed class PrefixStream(byte[] prefix, Stream inner) : Stream
+    {
+        private int at;
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            if (at < prefix.Length) { var k = Math.Min(count, prefix.Length - at); Array.Copy(prefix, at, buffer, offset, k); at += k; return k; }
+            return inner.Read(buffer, offset, count);
+        }
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (at < prefix.Length) { var k = Math.Min(buffer.Length, prefix.Length - at); prefix.AsMemory(at, k).CopyTo(buffer); at += k; return k; }
+            return await inner.ReadAsync(buffer, cancellationToken);
+        }
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }

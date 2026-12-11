@@ -262,6 +262,30 @@ forgets the token on ChatGPT's side.
   form, and the three text tools) and `mcp-consent-browser.mjs` (the consent page in a headless browser);
   `scratchpad/ai/follow-texts-api.mjs` (a link following its area, full texts over MCP, privacy of another area's text).
 
+## Cogita layers (2026-12-11)
+
+How an AI builds or migrates a world with layers ([cogita-layers/](cogita-layers/SUMMARY.md)):
+
+- **Guides and formats.** `get_import_format guide-layers` (`templates/cogita/warstwy-AI.md`: base / narrative /
+  worksheet / class layer, the knowledge model — `scope` + `owner`, every bound question in a group with a base member —,
+  when to use which layer, how to migrate story units, parts and lines); `example-layers` (one whole course, Misja ISS:
+  media, two episodes, a worksheet, a class session — the same object as `LAYERS_EXAMPLE` in `layers/layersFormat.ts`);
+  `knowledge-base` has a part „Warstwy” with every key. `guide-good-world` and `guide-world-map` point to them.
+- **`get_knowledge_setup`** has sections `media`, `episodes`, `worksheets`, `classSessions` (Polish `nagrania`, `odcinki`,
+  `arkusze`, `zajecia`), paged like the others, and `cards.scopes` (counts per scope, owners with their questions,
+  orphans). Old bases without layers show none of this (snapshots stay byte-equal).
+- **`check_import`** runs the layer rules (`layer.*`, the same `layerChecks.ts` as the app: `must` blocks). Media come
+  by `"package": "media/<file>"`; `start_upload` also takes a **ZIP** (`course.json` + `media/…`, ≤ 2 GB, read from a
+  self-deleting temp file — only `course.json` and the file list, never the media). The ZIP's paths go to the
+  bundle as `packageFiles`: a medium an episode names and the ZIP lacks is `layer.mediaMissing` (once); a missing path
+  of a medium no episode names, a medium without `package`/`file`, and files no medium names are listed by
+  `AiMcp.Upload.cs`. The media are sealed only when the owner imports the ZIP in the app.
+- **`get_world_checks`** lists the `layer.*` codes with fix hints and the narrowed `map.cardsWithoutSlide` /
+  `map.cardsTaughtByUnit` / `map.lineStartsMid`. When the service computes them itself (older snapshot, small base) it
+  passes the state of each medium's `app.library_file` row (`MediaStatesAsync` → input `media`), so a deleted file is
+  `layer.mediaMissing`; "unreadable" is known only to the browser.
+- Needs the API deploy (new bundle `ImportCheck.js`, `Library.Media.cs`, ZIP upload). No migration.
+
 ## Snapshot state (2026-12-06)
 
 - **Built without the owner doing anything:** right after a collection is created (`ensureAiSnapshot`, up to four tries),

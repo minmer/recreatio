@@ -329,11 +329,50 @@ interface NumberExpected {
   readonly unit?: string;
   /** 2026-10-23 (Schritt 13) — welche Grösse gefragt ist (`core/quantities.ts`): dann zählt die Einheit der Antwort. */
   readonly quantity?: string;
+  /** 2026-12-11 (Arkusze, D17) — wie viele gültige Ziffern die getippte Zahl haben darf, [min, max]; fehlt: keine Prüfung. */
+  readonly sigFigs?: readonly [number, number];
+}
+
+/**
+ * 2026-12-11 (Arkusze, D17) — DIE GÜLTIGEN ZIFFERN einer getippten Zahl (nur die Mantisse: „7,60·10⁶ N" → 3): mit Komma oder Punkt
+ * genau; ohne sind Nullen am Ende offen („7600" → 2 bis 4). `null`: keine Zahl.
+ */
+export function significantFigures(text: string): readonly [number, number] | null {
+  const m = /^[-+−]?\s*(\d{1,3}(?:[  ]\d{3})+(?:[.,]\d+)?|\d*[.,]?\d+)/.exec(text.normalize('NFC').trim());
+  if (m === null) return null;
+  const raw = m[1]!.replace(/[  ]/g, '');
+  const dotted = /[.,]/.test(raw);
+  const digits = raw.replace(/[.,]/g, '').replace(/^0+/, '');
+  if (digits === '') return [1, 1];
+  if (dotted) return [digits.length, digits.length];
+  const trailing = digits.length - digits.replace(/0+$/, '').length;
+  return [Math.max(1, digits.length - trailing), digits.length];
+}
+
+/** `sigFigs` aus dem Gespeicherten: `[min, max]`, eine Zahl (genau so viele) oder `{min, max}`; sonst `undefined`. */
+export function readSigFigs(raw: unknown): readonly [number, number] | undefined {
+  const n = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 1 ? Math.round(v) : typeof v === 'string' && /^\d+$/.test(v.trim()) && Number(v) >= 1 ? Number(v) : null);
+  let lo: number | null = null, hi: number | null = null;
+  if (Array.isArray(raw)) { lo = n(raw[0]); hi = raw.length > 1 ? n(raw[1]) : lo; }
+  else if (isObject(raw)) { lo = n(raw.min) ?? 1; hi = n(raw.max) ?? 30; }
+  else { lo = n(raw); hi = lo; }
+  if (lo === null || hi === null) return undefined;
+  return lo <= hi ? [lo, hi] : [hi, lo];
+}
+
+/** Ein richtiger Wert mit zu vielen oder zu wenigen gültigen Ziffern: falsch, mit Hinweis (halbe Richtigkeit — die Physik stimmt). */
+function withSigFigs(outcome: Outcome, expected: NumberExpected, given: unknown): Outcome {
+  if (!outcome.correct || expected.sigFigs === undefined || typeof given !== 'string') return outcome;
+  const had = significantFigures(given);
+  const [min, max] = expected.sigFigs;
+  if (had === null || (had[1] >= min && had[0] <= max)) return outcome;
+  const range = min === max ? String(min) : `${min}–${max}`;
+  return { ...outcome, correct: false, correctness: 0.5, near: true, note: t('cogitaWorksheet.check.sigFigs', { range, given: had[0] === had[1] ? String(had[0]) : `${had[0]}–${had[1]}` }) };
 }
 
 export function checkNumber(expected: NumberExpected, given: unknown): Outcome {
   const kind = kindById(expected.quantity);
-  if (kind !== undefined && typeof given === 'string') return checkQuantity(expected, kind, given);
+  if (kind !== undefined && typeof given === 'string') return withSigFigs(checkQuantity(expected, kind, given), expected, given);
   const value = readNumber(given);
   if (value === null) return typeof given === 'string' && given.trim() !== '' ? { correct: false, correctness: 0, answered: true } : NOTHING;
   if (expected.values.length === 0) return { correct: false, correctness: 0, answered: true };
@@ -341,7 +380,7 @@ export function checkNumber(expected: NumberExpected, given: unknown): Outcome {
     const allowed = expected.relative ? Math.abs(v) * Math.max(0, expected.tolerance) : Math.max(0, expected.tolerance);
     return Math.abs(v - value) <= allowed + 1e-9;
   });
-  return { correct, correctness: correct ? 1 : 0, answered: true };
+  return withSigFigs({ correct, correctness: correct ? 1 : 0, answered: true }, expected, given);
 }
 
 /**

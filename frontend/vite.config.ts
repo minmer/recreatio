@@ -1,5 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { build as esbuild, type Plugin as EsbuildPlugin } from 'esbuild';
+import { fileURLToPath } from 'node:url';
 
 /*
  * 2026-11-01 — KaTeX (Wzory, `ui/tex/`) bringt jede seiner 20 Schriften dreimal: woff2, woff, ttf. Jeder
@@ -18,8 +20,44 @@ const katexWoff2: Plugin = {
   }
 };
 
+/*
+ * 2026-12-11 — DER SERVICE WORKER DER MEDIEN (`src/mediaSw.ts` → `media-sw.js`, documentation/cogita-layers/DESIGN.md §5):
+ * EINE Datei ohne Importe unter festem Namen an der Wurzel (ein Service Worker als Modul geht nicht in jedem Browser, und
+ * sein Name darf sich nicht mit jedem Bau ändern). esbuild bündelt ihn mit dem Kernel (`core/crypto.ts`); die Sprachen der
+ * App braucht er nicht — `./i18n` des Kernels wird durch einen Platzhalter ersetzt (sonst käme React mit).
+ */
+const noI18n: EsbuildPlugin = {
+  name: 'media-sw-no-i18n',
+  setup(b) {
+    b.onResolve({ filter: /^\.\/i18n$/ }, () => ({ path: 'i18n', namespace: 'media-sw-i18n' }));
+    b.onLoad({ filter: /.*/, namespace: 'media-sw-i18n' }, () => ({ contents: 'export const t = (k) => k;', loader: 'js' }));
+  }
+};
+async function mediaWorkerCode(minify: boolean): Promise<string> {
+  const out = await esbuild({
+    entryPoints: [fileURLToPath(new URL('./src/mediaSw.ts', import.meta.url))],
+    bundle: true, write: false, format: 'iife', target: 'es2020', minify, plugins: [noI18n], logLevel: 'error'
+  });
+  return out.outputFiles[0]?.text ?? '';
+}
+const mediaWorker: Plugin = {
+  name: 'media-sw',
+  configureServer(server) {
+    server.middlewares.use('/media-sw.js', (_req, res) => {
+      void mediaWorkerCode(false).then((code) => {
+        res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        res.end(code);
+      }, (error: unknown) => { res.statusCode = 500; res.end(String(error)); });
+    });
+  },
+  async generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'media-sw.js', source: await mediaWorkerCode(true) });
+  }
+};
+
 export default defineConfig({
-  plugins: [katexWoff2, react()],
+  plugins: [katexWoff2, mediaWorker, react()],
   base: '/',
   server: {
     proxy: {

@@ -1,0 +1,30 @@
+{
+  "back": "Wróć",
+  "open": "Otwórz",
+  "help": {
+    "title": "Pomoc z bazy",
+    "slides": "Przeczytaj jeszcze raz",
+    "forMistake": "Do tego błędu",
+    "none": "Do tego pytania nie ma jeszcze pomocy."
+  },
+  "ask": {
+    "next": "Dalej",
+    "notCounted": "Ta odpowiedź nie liczy się do twojej wiedzy."
+  },
+  "stub": {
+    "notBuilt": "Ta część jest jeszcze budowana.",
+    "notBuiltError": "Jeszcze niezbudowane: {what}"
+  },
+  "episode": {
+    "title": "Odcinki",
+    "empty": "Ta baza nie ma jeszcze odcinków."
+  },
+  "worksheet": {
+    "title": "Arkusze",
+    "empty": "Ta baza nie ma jeszcze arkuszy."
+  },
+  "session": {
+    "title": "Zajęcia",
+    "empty": "Ta baza nie ma jeszcze zajęć."
+  }
+}

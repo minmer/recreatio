@@ -1,0 +1,87 @@
+{
+  "back": "Zurück",
+  "edit": "Bearbeiten",
+  "kind": {
+    "slides": "Folien",
+    "flow": "Teil einer Erzählung",
+    "episode": "Folge",
+    "worksheet": "Arbeitsblatt",
+    "question": "Klassenfrage"
+  },
+  "list": {
+    "says": "Eine Unterrichtsstunde ist eine Reihe von Punkten, die du nacheinander zeigst: Folien der Basis, Teile einer Erzählung, Folgen, Phasen eines Arbeitsblatts und Klassenfragen. Jeder Punkt ist mit Türmen und Fragegruppen verbunden.",
+    "new": "Neue Unterrichtsstunde",
+    "missing": "Diese Unterrichtsstunde gibt es nicht mehr.",
+    "items": {
+      "one": "{count} Punkt",
+      "other": "{count} Punkte"
+    },
+    "present": "Vorführen",
+    "self": "Selbst durchgehen"
+  },
+  "present": {
+    "of": "Punkt {n} von {all}",
+    "page": "Seite {n} von {all}",
+    "prev": "Zurück",
+    "next": "Weiter",
+    "screen": "Vollbild",
+    "leaveScreen": "Vollbild verlassen",
+    "items": "Punkte der Unterrichtsstunde",
+    "empty": "Diese Unterrichtsstunde hat noch keine Punkte.",
+    "failed": "Die Basis ließ sich nicht lesen.",
+    "notCounted": "Auf der Leinwand antwortet niemand für sich: Antworten hier zählen für niemandes Wissen.",
+    "noSlides": "Dieser Teil der Erzählung hat keine Folien.",
+    "voteOnly": "Eine Frage ohne richtige Antwort: eine Abstimmung, sie zählt nie für das Wissen.",
+    "gone": "Nicht gefunden: {ref}"
+  },
+  "withClass": {
+    "start": "Mit einer Klasse starten",
+    "title": "Mit einer Klasse starten",
+    "says": "Startet eine gewöhnliche Stunde in der Klasse mit den Fragen dieser Unterrichtsstunde. Die Schüler stimmen ab wie in jeder Stunde; eine Antwort zählt nur für einen Schüler, den die App kennt (Konto oder Klassenlink) — anonyme Stimmen zählen nie.",
+    "loading": "Deine Klassen werden gesucht…",
+    "noClass": "Du leitest keine Klasse mit dieser Basis.",
+    "class": "Klasse",
+    "noQuestions": "Diese Unterrichtsstunde hat keine Klassenfragen mit richtiger Antwort zum Abstimmen.",
+    "questions": {
+      "one": "{count} Frage geht an die Klasse.",
+      "other": "{count} Fragen gehen an die Klasse."
+    },
+    "go": "Stunde starten"
+  },
+  "editor": {
+    "title": "Unterrichtsstunde bearbeiten",
+    "newTitle": "Neue Unterrichtsstunde",
+    "untitled": "Unterrichtsstunde",
+    "name": "Name",
+    "forClass": "Klasse",
+    "classAtStart": "Beim Start gewählt",
+    "ownerHint": "Fragen nur für diese Unterrichtsstunde: im Frageneditor den Kontext „class“ und den Besitzer {id} wählen.",
+    "readOnly": "Nur wer in dieser Basis schreibt, bearbeitet Unterrichtsstunden.",
+    "noItems": "Noch keine Punkte. Füge unten den ersten hinzu.",
+    "addKind": "Art des neuen Punkts",
+    "add": "Punkt hinzufügen",
+    "up": "Nach oben",
+    "down": "Nach unten",
+    "removeItem": "Entfernen",
+    "incomplete": {
+      "one": "{count} Punkt hat noch kein Ziel und wird nicht gespeichert.",
+      "other": "{count} Punkte haben noch kein Ziel und werden nicht gespeichert."
+    },
+    "choose": "Wählen…",
+    "from": "Von",
+    "to": "Bis",
+    "fromStart": "Vom Anfang",
+    "toEnd": "Bis zum Ende",
+    "phase": "Phase",
+    "allPhases": "Alle Phasen",
+    "towers": "Türme",
+    "groups": "Fragegruppen",
+    "note": "Notiz für die Leitung",
+    "addRef": "Hinzufügen",
+    "removeRef": "{name} entfernen",
+    "noLinks": "Dieser Punkt ist noch mit keinem Turm und keiner Fragegruppe verbunden.",
+    "links": "Verbunden: Türme {towers} · Gruppen {groups}",
+    "deleteAsk": "Die Unterrichtsstunde „{name}“ löschen?",
+    "deleteSays": "Ihre eigenen Klassenfragen bleiben in der Basis, ohne Besitzer."
+  }
+}

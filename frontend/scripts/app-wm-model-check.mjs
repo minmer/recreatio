@@ -109,7 +109,7 @@ const lineSecs = (line) => lines.lines.get(line).sections.map(sec);
   const introduced = new Set(lines.introducedBy.keys());
   const touched = new Set([...lines.sections.values()].flatMap((s) => [s.from, s.to]));
   const unexplained = world.order.filter((p) => touched.has(p) && world.places.get(p).cards.some((k) => !introduced.has(k)))
-    .filter((p) => !lines.issues.some((i) => i.code === 'cardsWithoutSlide' && i.ids[0] === p));
+    .filter((p) => !lines.issues.some((i) => (i.code === 'cardsWithoutSlide' && i.ids[0] === p) || (i.code === 'cardsTaughtByUnit' && i.ids.includes(p))));
   check('cards without a slide are listed for authors', unexplained, []);
 }
 
@@ -379,7 +379,7 @@ for (const [n, m, budget] of [[1000, 40, 2500], [5000, 150, 8000]]) {
   const w = G.readWorld(input);
   const ls = L.linesOf(w, input.flows);
   const codes = new Set([...w.issues, ...ls.issues].map((i) => i.code));
-  const want = ['cycle', 'dangling', 'partAndPrerequisite', 'flowNoPlaces', 'unknownCondition', 'unreachableSteps', 'flowStartsLate', 'membersNotDetoured', 'requiresSiblingPrerequisite', 'placesWithoutLine', 'cardsWithoutSlide', 'lineStartsMid', 'unitMissing'];
+  const want = ['cycle', 'dangling', 'partAndPrerequisite', 'flowNoPlaces', 'unknownCondition', 'unreachableSteps', 'flowStartsLate', 'membersNotDetoured', 'requiresSiblingPrerequisite', 'placesWithoutLine', 'cardsTaughtByUnit', 'lineStartsMid', 'unitMissing'];
   check('broken: every case is in the author list', want.filter((c) => !codes.has(c)), []);
   check('broken: a cycle becomes one group', w.groups, [['X', 'Y', 'Z']]);
   check('broken: a cycle group shares its base', [...w.base('X')].sort(), ['Y', 'Z']);

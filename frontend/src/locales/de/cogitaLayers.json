@@ -1,0 +1,30 @@
+{
+  "back": "Zurück",
+  "open": "Öffnen",
+  "help": {
+    "title": "Hilfe aus der Basis",
+    "slides": "Noch einmal lesen",
+    "forMistake": "Zu diesem Fehler",
+    "none": "Zu dieser Frage gibt es noch keine Hilfe."
+  },
+  "ask": {
+    "next": "Weiter",
+    "notCounted": "Diese Antwort zählt nicht für dein Wissen."
+  },
+  "stub": {
+    "notBuilt": "Dieser Teil wird noch gebaut.",
+    "notBuiltError": "Noch nicht gebaut: {what}"
+  },
+  "episode": {
+    "title": "Episoden",
+    "empty": "Diese Basis hat noch keine Episoden."
+  },
+  "worksheet": {
+    "title": "Arbeitsblätter",
+    "empty": "Diese Basis hat noch keine Arbeitsblätter."
+  },
+  "session": {
+    "title": "Unterrichtsstunden",
+    "empty": "Diese Basis hat noch keine Unterrichtsstunden."
+  }
+}

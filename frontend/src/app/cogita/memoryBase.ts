@@ -21,6 +21,7 @@ import type { AnswerSpec, Card } from './cardBasics';
 import { rngOf } from './cardBasics';
 import { readingAnswerText } from './reading/readingSpec';
 import { applyImport, planImport } from './json';
+import type { LayerMedia } from './layers/layerChecks';
 import { Learner, type AnswerRecord } from './learn';
 import { drawParams, PARAM_TRIES, readParamsSpec } from './generator';
 import { cardLevel } from './prerequisites';
@@ -162,10 +163,16 @@ function readKnowledgeDoc(doc: unknown): { value: Record<string, unknown> } | { 
 }
 
 /**
+ * 2026-12-11 — Medien in der Vorschau: hier wird nichts hochgeladen, also gilt jedes Medium als da (auch eines, das erst per
+ * `package` im ZIP käme) — sonst liesse sich ein Kurs mit Medien nie ansehen. Wer die Medien prüfen will, gibt `media` mit.
+ */
+const EVERY_MEDIUM_OK: LayerMedia = { get: () => 'ok' };
+
+/**
  * DIE BAZA AUS DEM DOKUMENT — über den Import der App in einen Speicher ohne Dienst. Ein Fehler des Plans (falsches
  * Format) ist ein Fehler in Worten, alles andere steht in `warnings`.
  */
-export async function memoryBase(doc: unknown, { libraryId = 'podglad-bazy-wiedzy', areaId = 'podglad-obszaru' }: { libraryId?: string; areaId?: string } = {}): Promise<MemoryBase | { error: string }> {
+export async function memoryBase(doc: unknown, { libraryId = 'podglad-bazy-wiedzy', areaId = 'podglad-obszaru', media = EVERY_MEDIUM_OK }: { libraryId?: string; areaId?: string; media?: LayerMedia } = {}): Promise<MemoryBase | { error: string }> {
   const read = readKnowledgeDoc(doc);
   if ('error' in read) return read;
   const store = new MemoryStore(libraryId, areaId);
@@ -175,7 +182,7 @@ export async function memoryBase(doc: unknown, { libraryId = 'podglad-bazy-wiedz
   /* 2026-11-03 — was der Import der App ablehnen würde (ein Verweis ins Leere), lehnt auch die Vorschau ab — mit demselben Grund. */
   let applied: Awaited<ReturnType<typeof applyImport>>;
   try {
-    applied = await applyImport(writer, plan, () => undefined);
+    applied = await applyImport(writer, plan, () => undefined, [], media);
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }

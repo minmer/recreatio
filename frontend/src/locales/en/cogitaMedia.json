@@ -1,0 +1,48 @@
+{
+  "player": {
+    "opening": "Opening the recording…",
+    "failed": "The recording could not be played.",
+    "noBase": "The recording can only be played inside its knowledge base.",
+    "noFile": "„{name}” has no uploaded file yet.",
+    "play": "Play",
+    "pause": "Pause",
+    "back": "Back {n} seconds",
+    "ahead": "Forward {n} seconds",
+    "position": "Position",
+    "timeOf": "{time} of {end}",
+    "rate": "Playback speed",
+    "rateValue": "{rate}×",
+    "fullscreen": "Full screen",
+    "buffering": "Loading…"
+  },
+  "upload": {
+    "pick": "Upload a recording",
+    "pickMany": "Upload recordings",
+    "replace": "Replace the file",
+    "hint": "Audio or video, up to {mb} MB per file. It is encrypted on this device before it is sent.",
+    "progress": "Uploading „{name}”: {percent}%",
+    "progressMany": "Uploading „{name}” ({index} of {count}): {percent}%",
+    "cancelled": "Upload cancelled.",
+    "failed": "The upload failed.",
+    "noDuration": "length unknown"
+  },
+  "errors": {
+    "readOnly": "Only authors of this base can upload recordings.",
+    "tooBig": "A recording may have at most {mb} MB. Split long recordings into segments.",
+    "noFile": "This recording has no uploaded file.",
+    "missing": "The file of this recording is missing.",
+    "unreadable": "The file of this recording cannot be opened.",
+    "offline": "No connection, and this recording is not kept on this device.",
+    "needsWorker": "This browser can play recordings of at most {mb} MB. Use a newer browser for longer ones.",
+    "zip": {
+      "notZip": "This is not a ZIP package.",
+      "zip64": "The package is too large (over 4 GB).",
+      "method": "This browser cannot unpack this package. Pack it without compression.",
+      "broken": "The package is damaged or has no course.json."
+    }
+  },
+  "size": {
+    "mb": "{n} MB",
+    "kb": "{n} KB"
+  }
+}

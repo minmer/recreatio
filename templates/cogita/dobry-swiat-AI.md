@@ -1,10 +1,10 @@
 # The guide: what a good world is
 
-*Guide `guide-good-world` for every AI agent that builds or improves a knowledge world in Recreatio/Cogita. State: 10 December 2026 (roads, the common part and what completing a hexagon needs; an opening task about the path's own tower counts and needs no warning, 1.6; stories told, not summarised; two sources per disputed claim; web footnotes, 1.5; the "I know it" road asks all questions with help, 1.6; zero import errors ≠ quality, 1.9; ask the owner first, 1.0a; every self-study path opens with an introductory screen and a choice of road, 1.6; every wrong answer reaches its own explaining slide, 1.6; a conquest asks 8–12 units thanks to variant groups, 1.3; self-study and teaching paths are never mixed, 1.7). Read it before building or improving a world; the format guides give the exact syntax. The numbers I2 … I12 in the text name app features — the key is at the end.*
+*Guide `guide-good-world` for every AI agent that builds or improves a knowledge world in Recreatio/Cogita. State: 11 December 2026 (layers: episodes, worksheets and class sessions over the same towers, context-bound question variants, 1.7a and `guide-layers`; roads, the common part and what completing a hexagon needs; an opening task about the path's own tower counts and needs no warning, 1.6; stories told, not summarised; two sources per disputed claim; web footnotes, 1.5; the "I know it" road asks all questions with help, 1.6; zero import errors ≠ quality, 1.9; ask the owner first, 1.0a; every self-study path opens with an introductory screen and a choice of road, 1.6; every wrong answer reaches its own explaining slide, 1.6; a conquest asks 8–12 units thanks to variant groups, 1.3; self-study and teaching paths are never mixed, 1.7). Read it before building or improving a world; the format guides give the exact syntax. The numbers I2 … I12 in the text name app features — the key is at the end.*
 
 ## 1.0 How to use this guide
 
-- **Precedence.** The owner's explicit instructions come first, then this guide; the format guides (`knowledge-base`, `guide-stories`, `guide-world-map`, `guide-schemes`, `guide-visuals`, `guide-generators`, `guide-parts`) give the exact syntax.
+- **Precedence.** The owner's explicit instructions come first, then this guide; the format guides (`knowledge-base`, `guide-stories`, `guide-world-map`, `guide-schemes`, `guide-visuals`, `guide-generators`, `guide-parts`) give the exact syntax; `guide-layers` says how episodes, worksheets and class sessions sit on top of a world and how to migrate one.
 - **Ask before you plan** (1.0a). No plan, no tower and no file before the owner has answered.
 - **Read before you build:** `get_import_format` for every format you use, `get_knowledge_setup` (including `settings.audience`), `get_feedback`, one imported world, and the library sources. Use a feature only if a format describes it as live; never invent syntax.
 - **Data, not settings.** Never write coordinates, colours or heights into an import. The app computes them.
@@ -64,6 +64,10 @@ A good world brings a learner **as fast as possible, but safely,** to knowledge 
 | Deepening | `detour` to another path, also into another world (`@@handle:`) | loop at the line | "Do you want to know more?" |
 | Question path | `paths` | signpost "?" | a real question answered in 3–8 steps |
 | Placement | `explore` | one step | finds what the learner already knows |
+| Episode (narrative layer) | `episodes`: segments or one file with markers, checkpoints; `media` | not a place; listed in the towers' panels | a story, podcast or film through many towers (1.7a) |
+| Worksheet | `worksheets`: shared data, phases, tasks with steps | not a place; listed in the towers' panels | a printable task sheet, also played in the app (1.7a) |
+| Class session | `classSessions`: items in order | nothing | what a presenter shows in a lesson (1.7a) |
+| Context-bound variant | question with `"scope": "narrative"`, `"worksheet"` or `"class"` and `"owner"`, in a group with a base member | nothing | the story's concrete case; counts for the group, asked only in its owner (1.7a) |
 
 Two links hold a world together:
 - **"Wymaga"** (`"prerequisite": "up"`) holds only **direct** prerequisites and must have no cycles. It decides order, tower height, the discs under locked towers and tickets.
@@ -294,6 +298,21 @@ short situation (without the answer) → class question: everyone votes ("predic
 
 **Projector rule.** Every teaching path can be led on a projector: each slide is understandable without clicking, and each question fits on the screen. A lesson ends with three individual tower questions (exit ticket).
 
+## 1.7a Layers: episodes, worksheets and class sessions (11 December 2026)
+
+The towers and their question groups are the **one core** of a world. Besides the base (towers, slides, self-study and teaching paths), a world may have **layers** that walk through the same core differently — read `guide-layers` before building one:
+
+- **Episodes** (narrative layer): an audio play, film or story of slides that carries the learner through **several towers in one go**, with checkpoints ("Check what stuck" / "Keep listening") that ask the groups linked so far. Help after a wrong answer always comes from the base.
+- **Worksheets**: a printable sheet (A4, answer key separately) that the app also plays, phone first — intermediate steps, number + unit with tolerance, formulas from blocks, self-check.
+- **Class sessions**: an ordered list of items a presenter shows (slides, a path, part of an episode, a worksheet phase, class questions).
+
+Rules that keep the world good:
+- **The base comes first and stays the fallback.** A layer without good base help after mistakes is worse than none.
+- **Nothing is copied** (1.1, 5): layers point at towers, groups, slides and questions by `@name`.
+- **Knowledge is per group.** A story's concrete question ("How heavy is the rocket?") becomes a **context-bound variant** — `"scope": "narrative"`, `"owner": "@episode"`, the same `"group"` and `about` as the base question that asks the principle with other data. It counts for the group, but it is **never** asked in reviews, conquests, placement or games — only in its episode. Every such group needs a base member (`layer.boundNoBase`).
+- **One path to one tower stays base.** A story that teaches one tower is that tower's self-study path; an episode is for what crosses towers. Story units ("Jednostka opowieści", "Część opowieści", "Linia (opowieść)") and their flows are base; migrating a world adds episodes next to them (`guide-layers` 8).
+- **Class questions** stay outside towers (1.7): votes without a correct answer use `"use": "lesson"`; a graded class question that should count uses `"scope": "class"` with its session as owner.
+
 ## 1.8 Map, tags and world size
 
 **Rules for every world.**
@@ -336,7 +355,7 @@ short situation (without the answer) → class question: everyone votes ("predic
 2. **Plan the towers**: goal, direct prerequisites, area and tags per tower, the dimensions (1.2a), the roads of the opening. Check for equal steps and for no cycles.
 3. **Pilot.** Write a few complete towers — opening, help slides, variant groups, closing — and let the owner walk them in the app (on a phone) before the rest is written. Then write the first 20 towers completely, then grow. **Also when the request says "final JSON"** or the world is small: deliver the pilot first and say why. In one five-tower world every content defect the owner found later would have shown in a one-tower pilot.
 4. **A new base:** connect its library sources (Settings → sources, `settings.sources`) **before** the world import; otherwise references to library works are blocking errors.
-5. **Check the import before delivering.** Send the finished file through the MCP import check (I12). It writes nothing and returns exactly what the app's import would say. Deliver only a file with zero errors, and explain the remaining warnings. **Zero errors proves only that the file imports** — not that a slide explains anything, that a story is worth reading or that a question was prepared. Content is tested by the review (9) and the owner's walk (3). **Expected map notes:** `map.unreachableSteps` and `map.lineStartsMid` appear on paths with help steps (help is reached only from wrong answers) — also in Fizyka. They are not defects; report them only when a step of the main way is listed. This applies to every Recreatio import you prepare.
+5. **Check the import before delivering.** Send the finished file through the MCP import check (I12). It writes nothing and returns exactly what the app's import would say. Deliver only a file with zero errors, and explain the remaining warnings. **Zero errors proves only that the file imports** — not that a slide explains anything, that a story is worth reading or that a question was prepared. Content is tested by the review (9) and the owner's walk (3). **Expected map notes:** `map.unreachableSteps` appears on paths with help steps (help is reached only from wrong answers) — also in Fizyka; it is not a defect — report it only when a step of the main way is listed. Since 11 December 2026 `map.lineStartsMid` is reported per path only when the mid start is on the main way (help steps excluded; the rest is one aggregated info line), and `map.cardsWithoutSlide` only for towers where no slide of the tower's story unit comes before a question group at all (the rest is one world-level info line): a group is taught by the slides of its unit as a whole, not by one slide per question. This applies to every Recreatio import you prepare.
 6. **Deliver one idempotent file** that holds the whole world, not a chain of patches (`"wholeWorld": true` when the file is the whole base). Removals go into it explicitly (`{"ref": …, "remove": true}`); before removing, check with `get_entry` that nothing else points to the entry. A file holds at most **20,000 elements, removals included** (the format's limit; Fizyka is one file of about 10,500). A world above that, or above about 400 towers, is split: one shared file without `"part"` and `"wholeWorld"`, then one idempotent file per part with `"part"` and `"wholeWorld": true` (1.8, "Splitting a huge world into parts"). Never import yourself: the owner imports, and the MCP is read-only. **Tell the owner** that changes to existing elements are unticked in the import preview until he accepts them: he presses „Przyjmij wszystkie” (or reviews each).
 7. **Change through the builder.** Keep the world's source in a builder script, never hand-edit output JSON, and rebuild after every change.
 8. **Check automatically.** Every rule that can be tested gets a validator: slide length by kind, question after slide, flash, option-length statistics, quotes equal to the library text, prerequisite chain for every question, every wrong edge reaching help, the opening of every path, conquest units per tower. Also test the flows for dead ends. Run `get_world_checks` (I2) on the live base before you start and after the owner's import.
@@ -389,6 +408,7 @@ short situation (without the answer) → class question: everyone votes ("predic
 - [ ] Feedback on every answer: `"feedback"` per option, `"explanation"` for the other forms; the correct option is longest in ≤ 30 %.
 - [ ] Every wrong answer reaches its own explaining slide (no `path.wrongSameAsRight`, no `path.helpRepeatsMain`); frequent tags have their own help (`byTag`); `then: "continue"` unless the owner wants `retry`.
 - [ ] No class question in a tower.
+- [ ] Context-bound questions (episodes, worksheets, sessions) have `scope`, an `owner` of the right kind and a group with a base member; none sits in a base flow (no `layer.*` must findings).
 
 **Text**
 - [ ] One thought per task or explanation slide; story slides hold the learner; alternation kept.
@@ -438,3 +458,4 @@ The guide was written together with a list of app features; their numbers appear
 | I8 | drawing examples with "when to use" — suggestions, never templates | `guide-visuals` §9 |
 | I12 | MCP tool `check_import(format, document)` — the app's import preview for every format, nothing written | the tool's own description |
 | C2 | drawing only the chosen slice of a large world (tags) | `guide-world-map` §5b |
+| L1 | layers: `episodes`, `worksheets`, `classSessions`, `media`; question keys `scope`, `owner`, `sigFigs`; checks `layer.*` | `knowledge-base`, section "Warstwy"; `guide-layers`; example `example-layers` |

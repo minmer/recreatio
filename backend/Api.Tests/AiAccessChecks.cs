@@ -297,6 +297,37 @@ internal static class AiAccessChecks
                 "MCP get_knowledge_setup: the world's tags (ref, name, several parents, level, towers, towers below) whole and as section \"tags\"/\"tagi\"; learner data scrubbed; none without tags");
             var setupTool = typeof(AiMcpTools).GetMethod(nameof(AiMcpTools.GetKnowledgeSetup))!.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false).Cast<System.ComponentModel.DescriptionAttribute>().First().Description;
             check(setupTool.Contains("BEFORE tagging") && AiMcp.Instructions.Contains("\"tag\": \"up\""), "MCP get_knowledge_setup: the tool description and the instructions say to read the tag list before tagging");
+            /* 2026-12-11 (Schichten, P6) — guide-layers und example-layers; die Abschnitte media/episodes/worksheets/classSessions (auch polnisch)
+               mit cards.scopes: welche Fragen an welchen Odcinek / Arkusz / Zajęcia gebunden sind. */
+            var layersGuide = string.Join("\n", ImportFormats.Find("guide-layers")!.Parts);
+            check(new[] { "Jednostka opowieści", "Część opowieści", "Linia (opowieść)", "## 8. Migrating an existing world", "layer.boundNoBase", "layer.otherOwner" }.All(layersGuide.Contains)
+                && AiMcp.Instructions.Contains("guide-layers"),
+                "MCP guide-layers: the layers, the knowledge model and the migration of the three story kinds; named in the instructions");
+            using (var layersExample = JsonDocument.Parse(string.Join("", ImportFormats.Find("example-layers")!.Parts)))
+                check(layersExample.RootElement.GetProperty("episodes").GetArrayLength() == 2 && layersExample.RootElement.GetProperty("worksheets").GetArrayLength() == 1
+                    && layersExample.RootElement.GetProperty("classSessions").GetArrayLength() == 1 && layersExample.RootElement.GetProperty("media").GetArrayLength() == 3,
+                    "MCP example-layers: one whole course with media, episodes, a worksheet and a class session");
+            using var layerDoc = JsonDocument.Parse("""
+                { "v": 1, "library": "01a16af6-5a94-718f-b8b5-abdb3ab69200", "name": "Fizyka", "entries": [],
+                  "setup": { "course": { "format": "recreatio.cogita.course", "version": 1, "name": "Fizyka", "views": [],
+                      "media": [ { "ref": "@w/m/1", "name": "Nagranie", "type": "audio", "duration": 84 } ],
+                      "episodes": [ { "ref": "@w/ep/iss", "name": "ISS", "kind": "audio", "segments": [] }, { "ref": "@w/ep/b", "name": "B", "kind": "audio", "segments": [] } ],
+                      "worksheets": [ { "ref": "@w/ark/iss", "name": "Arkusz", "phases": [] } ],
+                      "classSessions": [ { "ref": "@w/zaj/iss", "name": "Zajęcia", "items": [] } ] },
+                    "cards": { "total": 3, "questions": 3, "templates": [],
+                      "scopes": { "counts": { "base": 1, "narrative": 2 }, "owners": [ { "owner": "@w/ep/iss", "kind": "episode", "scope": "narrative", "name": "ISS", "questions": ["@w/q/a", "@w/q/b"] } ] } } } }
+                """);
+            var layerSnap = AiAccess.ReadSnapshot(Guid.Parse("01a16af6-5a94-718f-b8b5-abdb3ab69200"), "knowledge", layerDoc.RootElement)!;
+            var layerWhole = AiMcpTools.SetupOf(layerSnap, null, 0);
+            var episodesOnly = AiMcpTools.SetupOf(layerSnap, "odcinki", 0);
+            var episodesLater = AiMcpTools.SetupOf(layerSnap, "episodes", 1);
+            check(layerWhole.Complete && layerWhole.Document["episodes"]?.AsArray().Count == 2 && layerWhole.Cards?["scopes"]?["owners"]?[0]?["questions"]?.AsArray().Count == 2
+                && new[] { "media", "episodes", "worksheets", "classSessions" }.All(n => layerWhole.Sections.Any(x => x.Name == n))
+                && episodesOnly.Section == "episodes" && episodesOnly.Document["episodes"]?.AsArray().Count == 2 && episodesOnly.Document["worksheets"] is null
+                && episodesOnly.Cards?["scopes"]?["counts"]?["narrative"]?.GetValue<int>() == 2 && episodesOnly.Cards?["templates"] is null
+                && AiMcpTools.SetupOf(layerSnap, "arkusze", 0).Section == "worksheets" && AiMcpTools.SetupOf(layerSnap, "zajecia", 0).Section == "classSessions" && AiMcpTools.SetupOf(layerSnap, "nagrania", 0).Section == "media"
+                && episodesLater.Document["episodes"]?.AsArray().Count == 1,
+                "MCP get_knowledge_setup: media, episodes, worksheets and class sessions as sections (Polish names too, paged), with cards.scopes — which questions are bound to which owner");
             using var oldBase = JsonDocument.Parse("""{ "v": 1, "library": "01a16af6-5a94-718f-b8b5-abdb3ab69200", "name": "Stara", "entries": [] }""");
             check(Fails(() => AiMcpTools.SetupOf(AiAccess.ReadSnapshot(Guid.Parse("01a16af6-5a94-718f-b8b5-abdb3ab69200"), "knowledge", oldBase.RootElement)!, null, 0)) == "not_ready"
                 && AiAccess.ReadSnapshot(Guid.Parse("01a16af6-5a94-718f-b8b5-abdb3ab69200"), "books", setupDoc.RootElement)!.Setup.ValueKind == JsonValueKind.Undefined,

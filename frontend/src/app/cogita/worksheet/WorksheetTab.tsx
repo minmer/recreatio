@@ -1,0 +1,77 @@
+/**
+ * 2026-12-11 — DER REITER „Arkusze" der Nauka (`…/learn/<baza>/arkusze[/<arkusz>[/druk[/klucz]|/edytuj]]`, documentation/cogita-layers
+ * DESIGN.md §4.4): die Liste der Arkusze (mit dem eigenen Stand), der Lauf (`WorksheetRun`), der Druck und der Antwortschlüssel
+ * (`WorksheetPrint`), für Schreibende der Editor (`WorksheetEditor`, `nowy` = ein neuer).
+ */
+
+import { useEffect, useMemo, useState } from 'react';
+import { useT } from '../../core/i18n';
+import { Icon } from '../../ui/icons';
+import type { Learner } from '../learn';
+import { readWorksheet } from '../layers/layers';
+import { useCtx } from '../ui';
+import { WorksheetEditor } from './WorksheetEditor';
+import { WorksheetPrint } from './WorksheetPrint';
+import { WorksheetRun } from './WorksheetRun';
+import { WORKSHEET_POSITION } from './worksheetModel';
+import './worksheet.css';
+
+export interface WorksheetTabProps {
+  /** Der Weg nach `arkusze`: `[]` die Liste, `[<arkusz>]` der Lauf, `[<arkusz>, 'druk']` der Druck, `[<arkusz>, 'druk', 'klucz']` der Antwortschlüssel. */
+  readonly trail: readonly string[];
+  readonly learner: Learner | null;
+  readonly go: (...tail: string[]) => void;
+}
+
+/** Ein neuer Arkusz (`arkusze/nowy`) und das Ändern eines Arkusz (`arkusze/<id>/edytuj`). */
+const NEW = 'nowy';
+const EDIT = 'edytuj';
+
+export function WorksheetTab({ trail, learner, go }: WorksheetTabProps) {
+  const t = useT();
+  const { lib, writes } = useCtx();
+  const sheets = useMemo(() => lib.docs('worksheet').map((e) => readWorksheet(e.id, e.data)), [lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [, setTick] = useState(0);
+  useEffect(() => (learner === null ? undefined : learner.subscribe(() => setTick((n) => n + 1))), [learner]);
+  /* Ein Arkusz auch unter seinem bleibenden Namen (`arkusze/@ws-iss`). */
+  const chosen = trail[0] === undefined ? undefined : sheets.find((w) => w.id === trail[0] || (w.ref !== undefined && `@${w.ref}`.toLowerCase() === trail[0]!.toLowerCase()));
+
+  if (writes && trail[0] === NEW) return <WorksheetEditor worksheet={null} onSaved={(id) => go(id, EDIT)} onClose={() => go()} />;
+  if (chosen !== undefined) {
+    if (trail[1] === 'druk') return <WorksheetPrint worksheet={chosen} answers={trail[2] === 'klucz'} onBack={() => go(chosen.id)} />;
+    if (trail[1] === EDIT && writes) return <WorksheetEditor key={chosen.id} worksheet={chosen} onSaved={(id) => go(id)} onClose={() => go()} />;
+    return <WorksheetRun worksheet={chosen} mode="learn" learner={learner} onClose={() => go()} backLabel={t('cogitaLayers.worksheet.title')} />;
+  }
+  return (
+    <div className="cg ws-list" data-layer-tab="worksheets" data-worksheets={sheets.length}>
+      <div className="cg-row-between">
+        <h2 className="ws-title">{t('cogitaLayers.worksheet.title')}</h2>
+        {writes && <button type="button" className="wk-btn" onClick={() => go(NEW)} data-worksheet-new=""><Icon name="plus" />{t('cogitaWorksheet.list.add')}</button>}
+      </div>
+      {sheets.length === 0 ? <p className="wk-empty">{t('cogitaLayers.worksheet.empty')}</p> : (
+        <ul className="ws-cards">
+          {sheets.map((w) => {
+            const tasks = w.phases.reduce((n, p) => n + p.tasks.length, 0);
+            const done = learner?.progress.positions.get(WORKSHEET_POSITION(w.id));
+            return (
+              <li key={w.id} className="cg-card ws-card" data-worksheet={w.id} data-done={done?.done === true || undefined}>
+                <button type="button" className="ws-card-open" onClick={() => go(w.id)}>
+                  <strong>{w.name}</strong>
+                  {w.subject !== undefined && <span className="cg-muted">{w.subject}</span>}
+                  <span className="ws-card-meta">{t('cogitaWorksheet.list.meta', { phases: w.phases.length, count: tasks })}</span>
+                  {done !== undefined && <span className="ws-card-meta">{done.done === true ? `✓ ${t('cogitaWorksheet.run.finished')}` : t('cogitaWorksheet.list.progress', { done: done.visited.length, count: tasks })}</span>}
+                  <span className="ws-purpose-bar" aria-hidden="true">{w.phases.map((p) => <span key={p.id} className={`ws-purpose-${p.purpose}`} />)}</span>
+                </button>
+                <div className="ws-card-acts">
+                  <button type="button" className="wk-link-btn" onClick={() => go(w.id, 'druk')}>{t('cogitaWorksheet.print.open')}</button>
+                  <button type="button" className="wk-link-btn" onClick={() => go(w.id, 'druk', 'klucz')}>{t('cogitaWorksheet.print.openKey')}</button>
+                  {writes && <button type="button" className="wk-link-btn" onClick={() => go(w.id, EDIT)} data-worksheet-edit={w.id}>{t('common.edit')}</button>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

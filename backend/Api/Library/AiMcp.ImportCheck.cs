@@ -91,7 +91,7 @@ public sealed partial class AiMcpTools
     }
 
     [McpServerTool(Name = "check_import", Title = "Sprawdź import JSON", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Check a JSON document BEFORE the user imports it — for every import format (ids from list_import_formats: knowledge-base, knowledge-forms, page, form, area, community, library, work-with-text, source-text, quotes, liturgy, scriptorium, calendar, calendar-scheme, calendar-plan, tasks, masses, bookings, registry, form-entries, contacts, roles, chat, lamps, persons, addresses, workspace-view, learn-progress; schemes and examples are checked as their format). It runs the app's own import preview on the server and returns what the import would do (changes: the preview's lines, also every changed field of an existing item; removals: every item it would delete, by name), ALL errors at once (an error blocks the import) and all warnings, identical messages grouped with a count and examples. Nothing is written. A knowledge-base document is checked against that knowledge base as its AI snapshot shows it (collection: id, name or handle; may be empty when only one knowledge base is authorized) — if SnapshotCurrent is false the base changed after the snapshot and the check may miss the newest changes; without an authorized base, or for other formats, it is checked against an empty state (the note says what was checked against). Check, fix every error, check again, then hand the document to the user. ImportIn says where in the app the user imports it — and so what they choose there (the calendar, the library, the page, the form …); the check itself assumes what the note says. A document too long for one call goes as its JSON text in parts: document = a string with one piece, part = 1…of (2…500 parts, any size each — as large as one call of yours can carry, e.g. 50–200 kB; in any order; sending a part again replaces it), the same upload id; the check runs when the last part arrives (PartsMissing until then); up to 32 MiB in total. Instead of parts: start_upload gives an address — POST the file there from a shell, or, when that is blocked, let the owner send it from their browser (BrowserUrl of start_upload) — then check_import with upload and without document.")]
+    [Description("Check a JSON document BEFORE the user imports it — for every import format (ids from list_import_formats: knowledge-base, knowledge-forms, page, form, area, community, library, work-with-text, source-text, quotes, liturgy, scriptorium, calendar, calendar-scheme, calendar-plan, tasks, masses, bookings, registry, form-entries, contacts, roles, chat, lamps, persons, addresses, workspace-view, learn-progress; schemes and examples are checked as their format). It runs the app's own import preview on the server and returns what the import would do (changes: the preview's lines, also every changed field of an existing item; removals: every item it would delete, by name), ALL errors at once (an error blocks the import) and all warnings, identical messages grouped with a count and examples. Nothing is written. A knowledge-base document is checked against that knowledge base as its AI snapshot shows it (collection: id, name or handle; may be empty when only one knowledge base is authorized) — if SnapshotCurrent is false the base changed after the snapshot and the check may miss the newest changes; without an authorized base, or for other formats, it is checked against an empty state (the note says what was checked against). Check, fix every error, check again, then hand the document to the user. ImportIn says where in the app the user imports it — and so what they choose there (the calendar, the library, the page, the form …); the check itself assumes what the note says. A document too long for one call goes as its JSON text in parts: document = a string with one piece, part = 1…of (2…500 parts, any size each — as large as one call of yours can carry, e.g. 50–200 kB; in any order; sending a part again replaces it), the same upload id; the check runs when the last part arrives (PartsMissing until then); up to 32 MiB in total. Instead of parts: start_upload gives an address — POST the file there from a shell, or, when that is blocked, let the owner send it from their browser (BrowserUrl of start_upload) — then check_import with upload and without document. A ZIP package sent there (course.json + media files, guide-layers) is checked as its course.json, and every media file it names in media[].package but does not contain is an error.")]
     public static async Task<CheckImportResult> CheckImport(
         IHttpContextAccessor http, Db db, IConfiguration config,
         [Description("Format id from list_import_formats, e.g. knowledge-base, page, calendar, scriptorium.")] string format,
@@ -106,6 +106,9 @@ public sealed partial class AiMcpTools
         if (string.IsNullOrWhiteSpace(format)) throw new McpException("invalid: podaj format (id z list_import_formats).");
         var importIn = ImportFormats.Find(format.Trim())?.Where;
         string documentJson;
+        /* 2026-12-11 (Schichten) — kam an die Adresse von start_upload ein ZIP-Paket: seine Dateien (ohne course.json). */
+        IReadOnlyList<PackageFile>? package = null;
+        string? packageCourse = null;
         if (of is > 1)
         {
             if (document is not { ValueKind: JsonValueKind.String } piece) throw new McpException("invalid: in parts, document is a string with a piece of the JSON text.");
@@ -119,12 +122,13 @@ public sealed partial class AiMcpTools
         {
             /* 2026-11-22 — die Datei kam an die Adresse von start_upload: als JSON-Text (ein String), wie ein Dokument in Teilen. */
             if (string.IsNullOrWhiteSpace(upload)) throw new McpException("invalid: give document — or, for a large file, call start_upload, send the file to its address and give upload here.");
-            var text = TakeUpload(CallerKey(http), upload, out var started);
+            var text = TakeUpload(CallerKey(http), upload, out var started, out package);
             if (text.Length == 0)
                 throw new McpException(started
                     ? $"invalid: nothing has arrived yet at the address of upload „{upload}” — send the file first (POST the JSON as the body)."
                     : $"invalid: no upload „{upload}” for this connection (unknown, already checked, or expired after 30 minutes) — call start_upload again.");
             documentJson = JsonSerializer.Serialize(text);
+            if (package is not null) packageCourse = text;
         }
         else
         {
@@ -171,7 +175,8 @@ public sealed partial class AiMcpTools
         ImportCheck.Outcome outcome;
         try
         {
-            outcome = await ImportCheck.RunAsync(format.Trim(), documentJson, baseJson, language ?? "pl", cancellationToken, textsJson);
+            outcome = await ImportCheck.RunAsync(format.Trim(), documentJson, baseJson, language ?? "pl", cancellationToken, textsJson,
+                package is null ? null : JsonSerializer.Serialize(package.Select(f => f.Path)));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (ImportCheck.BusyException busy) { throw new McpException(busy.Message); }
@@ -179,7 +184,9 @@ public sealed partial class AiMcpTools
         {
             throw new McpException($"check_failed: sprawdzenie nie powiodło się ({e.GetType().Name}: {e.Message}). Dokument nie został zapisany.");
         }
-        return CheckResultOf(outcome.Json, name, id, current, outcome.Milliseconds) with { ImportIn = importIn, Upload = of is > 1 ? upload : null };
+        var result = CheckResultOf(outcome.Json, name, id, current, outcome.Milliseconds) with { ImportIn = importIn, Upload = of is > 1 ? upload : null };
+        /* 2026-12-11 (P7) — eine Baza wiedzy prüft die Pfade des Pakets schon selbst (`packageFiles`, layer.mediaMissing je Medium): nicht doppelt. */
+        return package is not null && packageCourse is not null ? WithPackage(result, packageCourse, package, language, mediaChecked: IsKnowledgeFormat(format) && !format.Trim().Equals("knowledge-forms", StringComparison.OrdinalIgnoreCase)) : result;
     }
 
     /// <summary>

@@ -1,0 +1,42 @@
+/* 2026-12-11 — Odcinki (Erzählschicht): Spieler, Haltepunkte, Liste, Editor. Telefon zuerst. */
+
+.cg-ep { max-width: 48rem; }
+.cg-ep-head { display: grid; gap: var(--wk-space-1); }
+.cg-ep-head h2 { margin: 0; font-size: var(--wk-text-lg); }
+.cg-ep-stage { display: grid; gap: var(--wk-space-2); }
+.cg-ep-stage[hidden] { display: none; }
+.cg-ep-slide h3 { margin: 0; }
+
+/* Der Haltepunkt: über dem (angehaltenen) Spieler, gut zu treffen. */
+.cg-ep-sheet { border-color: var(--wk-accent); }
+.cg-ep-sheet p { margin: 0; }
+.cg-ep-sheet-acts .wk-btn { min-height: 2.75rem; }
+.cg-ep-ask { display: grid; gap: var(--wk-space-2); }
+@media (max-width: 40rem) {
+  .cg-ep-sheet-acts .wk-btn { flex: 1 1 100%; justify-content: center; }
+}
+
+.cg-ep-chapters ol { margin: var(--wk-space-1) 0 0; padding-left: var(--wk-space-4); display: grid; gap: var(--wk-space-1); }
+.cg-ep-chapters li.is-on > .wk-link-btn { font-weight: 700; }
+
+.cg-ep-item { align-content: start; }
+.cg-ep-item > .wk-btn { justify-self: start; }
+.cg-ep-desc { margin: 0; overflow-wrap: anywhere; }
+
+/* Editor */
+.cg-ep-editor { max-width: 56rem; }
+.cg-ep-item-edit { border-top: 1px solid var(--wk-line); padding-top: var(--wk-space-2); }
+.cg-ep-item-edit > summary { cursor: pointer; }
+.cg-ep-item-edit > .cg { padding: var(--wk-space-2) 0 0 var(--wk-space-3); }
+.cg-ep-links { border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); padding: var(--wk-space-2) var(--wk-space-3); display: grid; gap: var(--wk-space-2); min-width: 0; }
+.cg-ep-links legend { font-size: var(--wk-text-sm); color: var(--wk-muted); }
+.cg-ep-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--wk-space-1); }
+.cg-ep-chips li { display: inline-flex; align-items: center; gap: var(--wk-space-1); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-pill); padding: 0 var(--wk-space-2); font-size: var(--wk-text-sm); }
+.cg-ep-chips li.is-missing { border-style: dashed; color: var(--wk-muted); }
+.cg-ep-times, .cg-ep-place { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); }
+.cg-ep-time { width: 7rem; }
+.cg-ep-choice { display: flex; flex-wrap: wrap; gap: var(--wk-space-3); }
+.cg-ep-media { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); }
+.cg-ep-json { width: 100%; font-family: var(--wk-font-mono, monospace); font-size: var(--wk-text-sm); }
+.cg-ep-upload { flex: 1 1 100%; }
+.cg-ep-upload > summary { cursor: pointer; color: var(--wk-accent); font-size: var(--wk-text-sm); }

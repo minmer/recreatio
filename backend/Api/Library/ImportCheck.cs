@@ -74,7 +74,7 @@ public static class ImportCheck
     }
 
     /// <summary>Was das Skript bekommt: <c>{format, lang, document, base?}</c> — das Dokument als Text oder als Wert.</summary>
-    public static string InputOf(string format, string documentJson, string? baseJson, string lang, string? textsJson = null)
+    public static string InputOf(string format, string documentJson, string? baseJson, string lang, string? textsJson = null, string? packageFilesJson = null)
     {
         var sb = new StringBuilder(documentJson.Length + (baseJson?.Length ?? 0) + (textsJson?.Length ?? 0) + 128);
         sb.Append("{\"format\":").Append(JsonSerializer.Serialize(format))
@@ -83,6 +83,8 @@ public static class ImportCheck
         if (baseJson is not null) sb.Append(",\"base\":").Append(baseJson);
         /* 2026-12-10 — die gespeicherten Texte, die ein Dokument "source-text" ändert (AiMcp.StoredTextsJson). */
         if (textsJson is not null) sb.Append(",\"texts\":").Append(textsJson);
+        /* 2026-12-11 (Schichten) — die Pfade eines ZIP-Pakets: ein Medium mit "package" darunter gilt als da (importCheck/knowledge.ts). */
+        if (packageFilesJson is not null) sb.Append(",\"packageFiles\":").Append(packageFilesJson);
         return sb.Append('}').ToString();
     }
 
@@ -94,24 +96,27 @@ public static class ImportCheck
     /// <paramref name="baseJson"/> die Abschrift einer Baza wiedzy (nur für <c>knowledge-base</c>, <c>knowledge-forms</c>).
     /// Zurück kommt das JSON von <c>ImportCheck</c> (frontend/src/app/importCheck/check.ts). Ohne Datenbank, ohne Netz.
     /// </summary>
-    public static async Task<Outcome> RunAsync(string format, string documentJson, string? baseJson, string lang, CancellationToken ct, string? textsJson = null)
+    public static async Task<Outcome> RunAsync(string format, string documentJson, string? baseJson, string lang, CancellationToken ct, string? textsJson = null, string? packageFilesJson = null)
     {
         lang = LanguageOf(lang);
         var locales = Locales.Value;
         var dicts = $"{{\"{lang}\":{locales[lang]}{(lang == "en" ? "" : $",\"en\":{locales["en"]}")}}}";
-        return await InvokeAsync("recreatioImportCheck", () => InputOf(format, documentJson, baseJson, lang, textsJson), dicts, ct);
+        return await InvokeAsync("recreatioImportCheck", () => InputOf(format, documentJson, baseJson, lang, textsJson, packageFilesJson), dicts, ct);
     }
 
     /// <summary>
     /// 2026-11-22 (I2) — DIE KONTROLLE EINER WELT (MCP <c>get_world_checks</c>): die Baza aus ihrer Abschrift (mit ihren Uwagi),
     /// ihre Karten, dann <c>worldChecks</c> (frontend/src/app/cogita/worldChecks.ts) — dieselbe Rechnung wie in der App. Mit
     /// allen drei Sprachen: die Worte mancher Prüfungen (Folien) kommen in der Sprache der Baza.
+    /// 2026-12-11 (Schichten) — <paramref name="mediaJson"/>: <c>{"&lt;Medien-Dokument&gt;": "ok" | "missing"}</c>, was der Dienst über die
+    /// Dateizeilen weiss (<c>AiMcpTools.MediaStatesAsync</c>); fehlt es, gilt ein Medium mit Datei als da.
     /// </summary>
-    public static Task<Outcome> RunWorldChecksAsync(string baseJson, string lang, CancellationToken ct)
+    public static Task<Outcome> RunWorldChecksAsync(string baseJson, string lang, CancellationToken ct, string? mediaJson = null)
     {
         lang = LanguageOf(lang);
         var dicts = $"{{{string.Join(",", Languages.Select(l => $"\"{l}\":{Locales.Value[l]}"))}}}";
-        return InvokeAsync("recreatioWorldChecks", () => $"{{\"lang\":{JsonSerializer.Serialize(lang)},\"base\":{baseJson}}}", dicts, ct);
+        var media = mediaJson is null ? "" : $",\"media\":{mediaJson}";
+        return InvokeAsync("recreatioWorldChecks", () => $"{{\"lang\":{JsonSerializer.Serialize(lang)},\"base\":{baseJson}{media}}}", dicts, ct);
     }
 
     /// <summary>

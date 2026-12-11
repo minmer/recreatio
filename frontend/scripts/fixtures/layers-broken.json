@@ -1,0 +1,71 @@
+{
+  "format": "recreatio.cogita.course",
+  "version": 1,
+  "name": "Warstwy — zepsuty świat",
+  "kinds": [
+    { "ref": "@lb/k/temat", "name": "Temat nauki", "label": "{nazwa}", "fields": [{ "key": "nazwa", "label": "Nazwa", "type": "line" }] },
+    { "ref": "@lb/k/slajd", "name": "Slajd", "label": "{tytul}", "fields": [{ "key": "tytul", "label": "Tytuł", "type": "line" }, { "key": "o_czym", "label": "O czym", "type": "ref", "to": ["@lb/k/temat"] }] }
+  ],
+  "entities": [
+    { "ref": "@lb/t/newton", "kinds": ["@lb/k/temat"], "data": { "nazwa": "Siła" } },
+    { "ref": "@lb/t/orbita", "kinds": ["@lb/k/temat"], "data": { "nazwa": "Orbita" } },
+    { "ref": "@lb/s/newton", "kinds": ["@lb/k/slajd"], "data": { "tytul": "Siła", "o_czym": "@lb/t/newton" } },
+    { "ref": "@lb/q/sila", "kinds": ["question"], "data": { "form": "number", "prompt": "Siła windy?", "answers": ["1200"], "about": ["@lb/t/newton"], "group": "lb/sila" } },
+    { "ref": "@lb/q/orbita", "kinds": ["question"], "data": { "form": "truefalse", "prompt": "Satelita spada?", "value": true, "about": ["@lb/t/orbita"], "group": "lb/orbita" } },
+
+    { "ref": "@lb/q/bez-wlasciciela", "kinds": ["question"], "data": { "form": "number", "prompt": "Bez właściciela?", "answers": ["1"], "group": "lb/sila", "scope": "narrative" } },
+    { "ref": "@lb/q/duch", "kinds": ["question"], "data": { "form": "number", "prompt": "Właściciel, którego nie ma?", "answers": ["1"], "group": "lb/sila", "scope": "narrative", "owner": "@lb/ep/nie-ma" } },
+    { "ref": "@lb/q/zly-rodzaj", "kinds": ["question"], "data": { "form": "number", "prompt": "Arkusz w odcinku?", "answers": ["1"], "group": "lb/sila", "scope": "worksheet", "owner": "@lb/ep/film" } },
+    { "ref": "@lb/q/bez-grupy", "kinds": ["question"], "data": { "form": "number", "prompt": "Bez grupy?", "answers": ["1"], "scope": "narrative", "owner": "@lb/ep/film" } },
+    { "ref": "@lb/q/samotna", "kinds": ["question"], "data": { "form": "number", "prompt": "Grupa bez pytania podstawowego?", "answers": ["1"], "group": "lb/samotna", "scope": "narrative", "owner": "@lb/ep/film" } },
+    { "ref": "@lb/q/obca", "kinds": ["question"], "data": { "form": "number", "prompt": "Pytanie innego arkusza?", "answers": ["1"], "group": "lb/sila", "scope": "worksheet", "owner": "@lb/ark/drugi" } }
+  ],
+  "flows": [
+    { "ref": "@lb/f/sila", "name": "Siła", "look": "reading", "start": "s1", "graph": {
+      "nodes": [
+        { "id": "s1", "type": "show", "config": { "of": "@lb/s/newton" } },
+        { "id": "q1", "type": "question", "config": { "of": "@lb/q/samotna" } },
+        { "id": "koniec", "type": "end", "config": {} }
+      ],
+      "edges": [
+        { "id": "e1", "from": "s1", "out": "next", "to": "q1", "in": "in" },
+        { "id": "e2", "from": "q1", "out": "right", "to": "koniec", "in": "in" },
+        { "id": "e3", "from": "q1", "out": "wrong", "to": "koniec", "in": "in" }
+      ] } }
+  ],
+  "paths": [
+    { "ref": "@lb/p/droga", "name": "Droga do odcinka, którego nie ma", "steps": [{ "place": "@lb/t/newton" }, { "episode": "@lb/ep/zaginiony" }] }
+  ],
+  "media": [
+    { "ref": "@lb/m/film", "name": "Film bez pliku", "mime": "video/mp4", "duration": 120, "package": "media/film.mp4" }
+  ],
+  "episodes": [
+    { "ref": "@lb/ep/film", "name": "Film", "kind": "video", "towers": ["@lb/t/newton", "@lb/t/nie-ma"], "media": "@lb/m/film",
+      "markers": [
+        { "id": "k1", "at": "0:30", "links": { "groups": ["lb/sila"] } },
+        { "id": "k2", "at": "1:40", "links": { "groups": ["lb/orbita"] } },
+        { "id": "k3", "at": "1:50" },
+        { "id": "k4", "at": "3:20", "links": { "groups": ["lb/sila"] } }
+      ],
+      "checkpoints": [
+        { "id": "c1", "at": "1:00", "groups": [] },
+        { "id": "c2", "at": "1:10", "groups": ["lb/orbita"] },
+        { "id": "c3", "after": "s9" }
+      ] },
+    { "ref": "@lb/ep/cisza", "name": "Odcinek bez nagrania", "kind": "audio", "segments": [{ "id": "s1", "name": "Pusty", "links": { "groups": ["lb/sila"] } }] },
+    { "ref": "@lb/ep/zgubiony", "name": "Segment z nagraniem, którego nie ma", "kind": "audio", "segments": [{ "id": "s1", "name": "Zgubiony", "media": "@lb/m/nie-ma", "links": { "groups": ["lb/sila", "lb/nie-ma-grupy"] } }] }
+  ],
+  "worksheets": [
+    { "ref": "@lb/ark/pierwszy", "name": "Pierwszy arkusz", "phases": [{ "id": "p1", "name": "Faza", "purpose": "core", "tasks": [
+      { "id": "t1", "title": "Zadanie", "towers": ["@lb/t/newton"], "groups": ["lb/sila"], "steps": [{ "label": "obce", "question": "@lb/q/obca" }], "final": "@lb/q/nie-ma" } ] }] },
+    { "ref": "@lb/ark/drugi", "name": "Drugi arkusz", "phases": [] }
+  ],
+  "classSessions": [
+    { "ref": "@lb/zaj/lekcja", "name": "Lekcja", "items": [
+      { "id": "i1", "flow": "@lb/f/sila", "from": "s1", "to": "zly-krok" },
+      { "id": "i2", "worksheet": "@lb/ark/pierwszy", "phase": "p7" },
+      { "id": "i3", "episode": "@lb/ep/nie-ma" },
+      { "id": "i4", "slides": ["@lb/s/nie-ma"], "groups": ["lb/nie-ma-grupy"] }
+    ] }
+  ]
+}

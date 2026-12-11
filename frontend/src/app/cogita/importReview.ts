@@ -9,7 +9,7 @@
  *   changesOf(lib, plan)             die Liste der Änderungen eines Plans
  *   defaultDecisions(changes)        Neues an, Änderungen an Bestehendem aus
  *   decidedPlan(lib, plan, …)        der Plan mit nur dem Angenommenen (und den geänderten Werten) — und was ihn blockiert
- *   importSession(lib, doc)          EIN Plan je Dokument und Stand: Vorschau, Durchsicht und Speichern sehen dieselben Kennungen
+ *   importSession(lib, doc, media?) EIN Plan je Dokument und Stand: Vorschau, Durchsicht und Speichern sehen dieselben Kennungen
  *   changeSummary(changes)           in Worten: wie viel neu ist und wie viel sich ändert
  * </code>
  *
@@ -26,6 +26,7 @@ import { importIds, importProblems, planImport, removalEffects, withRemovals, ty
 import { t } from '../core/i18n';
 import { fieldsOf, fieldText, labelOf, type Entity, type FieldDef, type KindDef, type Lookup } from './schema';
 import type { CogitaLibrary } from './store';
+import type { LayerMedia } from './layers/layerChecks';
 
 /** Was geändert wird: ein Eintrag (ein Feld, seine Rodzaje), ein Dokument (ein Schlüssel), ein Rodzaj (als Ganzes). */
 export interface ImportChange {
@@ -268,7 +269,7 @@ export function defaultDecisions(changes: readonly ImportChange[]): Decisions {
  * Rodzaj zeigte auf einen, den es nie gab): zeigt Angenommenes darauf, sagt der Plan es und speichert nichts.
  * `kept`: Verweise ins Leere, die schon vorher gespeichert waren und bleiben — ein Hinweis, kein Halt.
  */
-export function decidedPlan(lib: CogitaLibrary, plan: ImportPlan, changes: readonly ImportChange[], decisions: Decisions): { plan: ImportPlan; invalid: string[]; blocked: string[]; kept: string[] } {
+export function decidedPlan(lib: CogitaLibrary, plan: ImportPlan, changes: readonly ImportChange[], decisions: Decisions, media?: LayerMedia): { plan: ImportPlan; invalid: string[]; blocked: string[]; kept: string[] } {
   const ok = (id: string) => decisions.accepted.has(id);
   const invalid: string[] = [];
   const valueOf = (c: ImportChange): { value: unknown } | null => {
@@ -365,7 +366,7 @@ export function decidedPlan(lib: CogitaLibrary, plan: ImportPlan, changes: reado
   const raw: ImportPlan = { kinds, entities, docs, lines: lines.length === 0 ? [t('cogitaData.review.nothingToSave')] : lines, warnings: plan.warnings, unsaved, titles, ...(removals.length === 0 ? {} : { removals }) };
   const withGone = withRemovals(lib, raw);
   const decided = withGone.plan;
-  const { blocked, kept } = importProblems(lib, decided);
+  const { blocked, kept } = importProblems(lib, decided, media);
   return { plan: decided, invalid, blocked: [...withGone.blocked, ...blocked], kept };
 }
 
@@ -385,7 +386,7 @@ export interface ImportSession {
  * der Baza, mit den Kennungen dieses Dokuments (`importIds`): ändert sich der Stand (ein Abgleich), wird neu geplant —
  * mit denselben Kennungen, und die Annahmen gelten weiter.
  */
-export function importSession(lib: CogitaLibrary, doc: unknown): ImportSession {
+export function importSession(lib: CogitaLibrary, doc: unknown, media?: () => LayerMedia | undefined): ImportSession {
   const ids = importIds(lib, doc);
   let at: { revision: number; plan: ImportPlan | { error: string }; changes: readonly ImportChange[] } | null = null;
   const now = () => {
@@ -401,7 +402,7 @@ export function importSession(lib: CogitaLibrary, doc: unknown): ImportSession {
     decide: (decisions) => {
       const { plan, changes } = now();
       if ('error' in plan) return plan;
-      return decidedPlan(lib, plan, changes, decisions ?? defaultDecisions(changes));
+      return decidedPlan(lib, plan, changes, decisions ?? defaultDecisions(changes), media?.());
     }
   };
 }

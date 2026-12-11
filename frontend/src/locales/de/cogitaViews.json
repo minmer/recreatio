@@ -412,7 +412,10 @@
     "explore": "Übersicht",
     "world": "Weltkarte",
     "graphics": "Grafiken",
-    "contests": "Wettbewerbe"
+    "contests": "Wettbewerbe",
+    "episodes": "Episoden",
+    "worksheets": "Arbeitsblätter",
+    "classSessions": "Unterrichtsstunden"
   },
   "home": {
     "oldEntries": "Alte Einträge ({count})",

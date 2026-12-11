@@ -876,6 +876,48 @@
           "says": "Kiedy pytanie się pojawia: w nauce samodzielnej i na lekcji (domyślnie), tylko w nauce samodzielnej albo tylko na lekcji. Krok przebiegu może to zmienić polem \"use\"."
         },
         {
+          "key": "scope",
+          "label": "Kontekst",
+          "type": "choice",
+          "options": [
+            {
+              "value": "base",
+              "label": "baza"
+            },
+            {
+              "value": "narrative",
+              "label": "opowieść (odcinek)"
+            },
+            {
+              "value": "worksheet",
+              "label": "arkusz"
+            },
+            {
+              "value": "class",
+              "label": "zajęcia"
+            }
+          ],
+          "says": "Gdzie pytanie jest zadawane: base (domyślnie) — wszędzie, jak każde dotychczasowe pytanie; narrative, worksheet albo class — tylko w odcinku, arkuszu lub zajęciach wskazanych w „Właściciel”. Pytanie związane liczy się dla swojej grupy jak każda inna wersja, ale powtórki, zdobywanie, sprawdzenie poziomu i wyrywkowe pytania nigdy go nie zadają; jego grupa potrzebuje co najmniej jednego pytania bazy."
+        },
+        {
+          "key": "owner",
+          "label": "Właściciel (odcinek, arkusz, zajęcia)",
+          "type": "line",
+          "says": "Odcinek, arkusz lub zajęcia, które zadają to pytanie (jego identyfikator; w JSON jego @nazwa) — wymagany, gdy kontekst nie jest base, i odpowiedniego rodzaju."
+        },
+        {
+          "key": "sigFigs",
+          "label": "Cyfry znaczące",
+          "type": "json",
+          "when": {
+            "field": "form",
+            "values": [
+              "number"
+            ]
+          },
+          "says": "Ile cyfr znaczących może mieć odpowiedź, [min, max], np. [2, 4] (number); puste: nie sprawdzane"
+        },
+        {
           "key": "about",
           "label": "O czym",
           "type": "ref",

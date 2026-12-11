@@ -31,7 +31,7 @@ import { impliedOf, type ImpliedSetup, type ImpliedVerdict } from './implied';
 import { cardEntities, nearestNeeds, prerequisiteGraph, type PrerequisiteGraph } from './prerequisites';
 import { fieldsOf, valuesOf, type Entity, type Lookup } from './schema';
 import { parentsOf } from './structure';
-import { groupIndex, groupMarks } from './variants';
+import { groupMarks, groupSizes } from './variants';
 
 /** Was eine Karte prüft, und wie stark — ohne Erklärung ihr Eintrag (und bei einem Pytanie „O czym") mit 1. */
 export const cardTests = (card: Pick<Card, 'entity' | 'question' | 'about' | 'tests'>): readonly CardTest[] =>
@@ -84,14 +84,14 @@ export function gauge(cards: readonly Card[], state: (key: string) => CardState 
   const seen = new Set<string>();
   const core = new Map<string, string[]>();
   /* 2026-12-06 (Fassungen, `variants.ts`) — eine Gruppe ist EIN Zeugnis: jede ihrer n Fassungen zählt mit 1/n (alle haben den Zustand der Gruppe). */
-  const groups = groupIndex(cards);
+  const groups = groupSizes(cards);
   for (const card of cards) {
     if (seen.has(card.key)) continue;
     seen.add(card.key);
     if (card.core === true) for (const t of card.about ?? []) { const list = core.get(t); if (list === undefined) core.set(t, [card.question]); else if (!list.includes(card.question)) list.push(card.question); }
     /* 2026-11-03 (G) — eine Karte aus einer Antwort auf einer Seite zählt mit, macht aber nichts fragbar. */
     if (card.template !== '~page') for (const id of cardEntities(card)) askable.add(id);
-    const share = card.group === undefined ? 1 : 1 / Math.max(1, groups.get(card.group)?.length ?? 1);
+    const share = card.group === undefined ? 1 : 1 / Math.max(1, groups.get(card.group) ?? 1);
     const tests = share === 1 ? cardTests(card).filter((t) => t.weight > 0) : cardTests(card).filter((t) => t.weight > 0).map((t) => ({ id: t.id, weight: t.weight * share }));
     for (const t of tests) {
       const list = testing.get(t.id);

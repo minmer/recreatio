@@ -1,0 +1,30 @@
+{
+  "back": "Back",
+  "open": "Open",
+  "help": {
+    "title": "Help from the base",
+    "slides": "Read again",
+    "forMistake": "For this mistake",
+    "none": "There is no help for this question yet."
+  },
+  "ask": {
+    "next": "Continue",
+    "notCounted": "This answer does not count towards your knowledge."
+  },
+  "stub": {
+    "notBuilt": "This part is still being built.",
+    "notBuiltError": "Not built yet: {what}"
+  },
+  "episode": {
+    "title": "Episodes",
+    "empty": "This base has no episodes yet."
+  },
+  "worksheet": {
+    "title": "Worksheets",
+    "empty": "This base has no worksheets yet."
+  },
+  "session": {
+    "title": "Class sessions",
+    "empty": "This base has no class sessions yet."
+  }
+}

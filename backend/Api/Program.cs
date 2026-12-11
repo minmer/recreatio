@@ -90,7 +90,8 @@ builder.Services.AddCors(options =>
          * der Browser eine Kopfzeile nur, wenn sie hier freigegeben ist — sonst
          * liest er `null`, und die Datei bleibt zu.
          */
-        policy.WithOrigins(origins).AllowCredentials().AllowAnyHeader().AllowAnyMethod().WithExposedHeaders("X-Epoch");
+        /* 2026-12-11 — Medien in Bereichen (Library.Media.cs): der Browser muss sehen, welcher Teil kam. */
+        policy.WithOrigins(origins).AllowCredentials().AllowAnyHeader().AllowAnyMethod().WithExposedHeaders("X-Epoch", "Content-Range", "Accept-Ranges", "Content-Length");
     }));
 
 var app = builder.Build();

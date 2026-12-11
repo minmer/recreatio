@@ -551,6 +551,15 @@ export class LibraryStore implements Lookup {
     return openVersion(this.libraryId, id, revision.version, await this.keysFor([revision.epoch]));
   }
 
+  /**
+   * 2026-12-11 (Cogita-Schichten, Medien) — die Schlüssel dieser Bibliothek für Code ausserhalb einer Ansicht (`cogita/media/mediaStore.ts`:
+   * eine Datei in Stücken versiegeln und öffnen). Dieselben wie intern; nichts wird gespeichert.
+   */
+  keysOf(epochs: Iterable<number>): Promise<ReadonlyMap<number, Uint8Array>> { return this.keysFor(epochs); }
+
+  /** Der jüngste Schlüssel zum Schreiben (wie `upload`); wirft ohne Schreibrecht. */
+  writeKeyNow(): Promise<{ epoch: number; key: Uint8Array }> { return this.writeKey(); }
+
   private async keysFor(epochs: Iterable<number>): Promise<ReadonlyMap<number, Uint8Array>> {
     if (this.keySource !== null) return this.keySource(this.areaId, [...new Set(epochs)]);
     if (this.ring === null) return new Map();

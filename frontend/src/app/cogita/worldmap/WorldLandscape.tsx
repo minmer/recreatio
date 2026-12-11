@@ -44,6 +44,7 @@ import { crossRefsIn, resolveCross } from '../worlds';
 import { OwnWorldSettings, PillarSlider, FullConquerSheet } from './WorldLevels';
 import { FinishShow } from './WorldFinish';
 import { PathList, PathPanel } from './WorldPaths';
+import { PathLayerSteps, TowerLayers } from '../worksheet/LayerLinks';
 import { isPathTarget, PATH_DONE, PATH_TARGET, pathOfTarget, pathPlan, pathCards, pathStatus, readPath, signsOf, stepsDone, flowSections, type PathCtx, type QPath } from './wmPaths';
 import { flightsOf, PLAY_AFTER_MS, WorldFlight, type Flight } from './WorldFlight';
 import { inviteWanted, WorldInvite } from './WorldInvite';
@@ -1412,6 +1413,9 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
               onRepeat={(() => { const cards = pathCards(state, lines, chosenPath).filter((k) => state.band(k) !== 'unseen'); return cards.length === 0 ? null : () => panel.act.review(cards, chosenPath.title); })()}
               deeper={chosenPath.deeper === null ? null : pathById.get(chosenPath.deeper) ?? null} onOpen={(id) => setChosen({ kind: 'qpath', id })} />
           )}
+          {/* 2026-12-11 (Schichten, D21) — Arkusze und Odcinki: im Feld eines Turms die, die ihn verlinken; im Feld eines Weges seine Schritte. */}
+          {chosenPath !== null && <PathLayerSteps path={chosenPath} pctx={pctx} />}
+          {chosen?.kind === 'place' && <TowerLayers place={chosen.id} />}
           {chosen?.kind === 'junction' && <JunctionPanel id={chosen.id} ctx={panel} onClose={() => setChosen(null)} />}
         </div>
       )}

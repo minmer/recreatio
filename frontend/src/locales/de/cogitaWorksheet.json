@@ -1,0 +1,131 @@
+{
+  "taskN": "Aufgabe {n}",
+  "taskTitle": "{n}. {title}",
+  "check": {
+    "sigFigs": "Der Wert stimmt, aber gib ihn mit {range} gültigen Ziffern an (du hast {given} geschrieben)."
+  },
+  "purpose": {
+    "legend": "Zweck der Phasen",
+    "review": "Wiederholung",
+    "core": "Kern",
+    "application": "Anwendung"
+  },
+  "data": {
+    "title": {
+      "one": "Daten für das ganze Blatt ({count} Wert)",
+      "other": "Daten für das ganze Blatt ({count} Werte)"
+    },
+    "heading": "Konstanten und gegebene Werte"
+  },
+  "list": {
+    "add": "Neues Arbeitsblatt",
+    "meta": {
+      "one": "{phases} Phasen · {count} Aufgabe",
+      "other": "{phases} Phasen · {count} Aufgaben"
+    },
+    "progress": {
+      "one": "{done} von {count} Aufgabe erledigt",
+      "other": "{done} von {count} Aufgaben erledigt"
+    }
+  },
+  "run": {
+    "start": "Arbeitsblatt beginnen",
+    "continue": "Weiter mit Aufgabe {n}",
+    "again": "Noch einmal lösen",
+    "finished": "Arbeitsblatt erledigt",
+    "noQuestions": "noch keine Fragen",
+    "done": "erledigt",
+    "steps": {
+      "one": "{count} Schritt",
+      "other": "{count} Schritte"
+    },
+    "hintN": "Hinweis {n}:",
+    "showHint": "Hinweis {n} von {count} zeigen",
+    "howTitle": "Wie möchtest du lösen?",
+    "howSteps": "Schritt für Schritt in der App",
+    "howSelf": "Auf Papier — nur das Ergebnis eingeben",
+    "selfResult": "Dein Ergebnis vom Papier",
+    "stageOf": "Schritt {n} von {count}",
+    "stepN": "Schritt {n}",
+    "formula": "Formel",
+    "final": "Ergebnis",
+    "nextStep": "Nächster Schritt",
+    "toSummary": "Aufgabe abschliessen",
+    "carryOn": "Rechne mit dem richtigen Wert oben weiter.",
+    "verdict": {
+      "right": "Alle Schritte richtig.",
+      "partly": "Teilweise richtig.",
+      "wrong": "Noch nicht richtig — lies die Hilfe und die Musterlösung.",
+      "open": "Nichts beantwortet."
+    },
+    "failedAt": "Der erste Fehler war bei: {step}",
+    "values": "Zwischenwerte",
+    "compareTitle": "Vergleiche deine Rechnung",
+    "solution": "Musterlösung",
+    "compareAsk": "Stimmt deine Rechnung auf Papier mit der Musterlösung überein?",
+    "compareSame": "Ja, sie stimmt",
+    "compareDiffers": "Ich sehe einen Unterschied",
+    "compareSameSays": "Gut gemacht.",
+    "compareDiffersSays": "Suche den ersten Schritt, der abweicht, und rechne ihn noch einmal.",
+    "right": "richtig",
+    "wrong": "falsch",
+    "nextTask": "Weiter: Aufgabe {n}",
+    "toSheet": "Zurück zum Arbeitsblatt"
+  },
+  "key": {
+    "tolerance": "{value} (± {tolerance})",
+    "true": "wahr",
+    "false": "falsch"
+  },
+  "print": {
+    "open": "Arbeitsblatt drucken",
+    "openKey": "Lösungsschlüssel",
+    "openSheet": "Das Arbeitsblatt",
+    "print": "Drucken",
+    "howPdf": "Für ein PDF im Druckdialog „Als PDF speichern“ wählen.",
+    "nameLine": "Name:",
+    "dateLine": "Datum:",
+    "hints": "Hinweise:",
+    "keyTitle": "{name} — Lösungsschlüssel",
+    "keyNote": "Für die Lehrkraft: Zwischenwerte, Ergebnisse und Musterlösungen."
+  },
+  "edit": {
+    "newName": "Neues Arbeitsblatt",
+    "subject": "Fach",
+    "story": "Rahmengeschichte",
+    "phaseN": "Phase {n}",
+    "purpose": "Zweck",
+    "intro": "Einleitung der Phase",
+    "addPhase": "Phase hinzufügen",
+    "removePhase": "Phase entfernen",
+    "up": "Nach oben",
+    "addTask": "Aufgabe hinzufügen",
+    "removeTask": "Aufgabe entfernen",
+    "text": "Aufgabentext",
+    "towers": "Türme (durch Kommas getrennt)",
+    "groups": "Fragegruppen (durch Kommas getrennt)",
+    "steps": "Zwischenwerte",
+    "stepLabel": "Was berechnet wird",
+    "questionRef": "Frage (@name oder Kennung)",
+    "addStep": "Schritt hinzufügen",
+    "newQuestion": "Neue Zahlfrage",
+    "hints": "Hinweise (einer je Zeile)",
+    "selfCheck": "Selbstkontrolle anbieten (auf Papier lösen, Ergebnis eingeben)",
+    "space": "Zeilen für die Rechnung",
+    "symbol": "Symbol",
+    "value": "Wert",
+    "unit": "Einheit",
+    "addValue": "Wert hinzufügen",
+    "json": "Als JSON bearbeiten",
+    "badJson": "Das JSON lässt sich nicht lesen.",
+    "needName": "Das Arbeitsblatt braucht einen Namen.",
+    "saveFirst": "Speichere zuerst das Arbeitsblatt — die neue Frage gehört zu ihm.",
+    "removeAsk": "Arbeitsblatt „{name}“ löschen?",
+    "removeSays": "Seine Fragen bleiben in der Basis; sie werden nirgends mehr gefragt."
+  },
+  "layers": {
+    "title": "Arbeitsblätter und Folgen",
+    "worksheet": "Arbeitsblatt: {name}",
+    "episode": "Folge: {name}"
+  }
+}

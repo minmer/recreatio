@@ -45,12 +45,22 @@ public sealed partial class AiMcpTools
         "uses it), its tower and path, the step of the path, and how to fix it. Nothing is blocked: the owner can import anyway — treat the list as your to-do list " +
         "next to get_feedback. Codes: world.* (linear: the towers form one line like a text; oneLevel: no levels of detail; noThreads: no order across the source — no character or topic threads; dimensions: info, what the world has), question.* (flash, untaught, noTower, noFeedback, noExplanation: a form without options has no \"explanation\", noExplainSlide: a tower question names no slide in \"explain\", classInTower), tower.* (noCore, longestCorrect, longConquest: one conquest run still asks more than 12 questions — one per variant group or ungrouped question; put variants of a step into one \"group\"), slide.long, path.* " +
         "(severalTowers, slidesInRow, questionsInRow, longClosing, noQuestions, noOpening: a self-study path does not open with the introductory choice (\"of\" + \"hold\"), wrongSameAsRight: a wrong answer leads where a right one does — no help, helpRepeatsMain: help shows a main-path slide), line.ticket, fork.*, mistakeTag.*, tag.*, levels.standard, feedback.open, " +
-        "flow.preview and preview.* (the import preview's own messages for the whole base), map.* (the world map's notes for authors). The findings are " +
+        "flow.preview and preview.* (the import preview's own messages for the whole base), map.* (the world map's notes for authors; since 2026-12-11 map.cardsWithoutSlide " +
+        "is reported only for towers where no slide of the tower's story unit precedes a question group at all — a group is taught by its unit's slides as a whole — and the rest is ONE world-level info line; " +
+        "map.lineStartsMid only when the mid start is on the main way, help steps excluded, the rest aggregated), and layer.* — the layers of guide-layers (episodes, worksheets, class sessions, media; " +
+        "context-bound questions with \"scope\" narrative/worksheet/class): must — layer.boundNoOwner (a bound question without \"owner\": name its episode/worksheet/session), layer.otherOwner (an episode, worksheet or session names a question bound to another owner: remove it there or change its \"owner\"), layer.ownerMismatch " +
+        "(the owner is missing or of another kind than the scope: narrative → episode, worksheet → worksheet, class → class session), layer.boundNoGroup (no \"group\": put it into the group of its base principle), " +
+        "layer.boundNoBase (its group has no base question: write a base variant with other data), layer.markerPastEnd (a marker after the medium's duration: correct \"at\"), layer.mediaMissing / " +
+        "layer.mediaUnreadable (a referenced medium is not in the base or cannot be opened: upload it again / add it to the ZIP package), layer.linkGone (a link to a tower, group, slide, question or medium that no " +
+        "longer exists: relink or remove it); should — layer.checkpointEmpty (a checkpoint with no groups: link segments/markers before it), layer.checkpointUnlinked (its groups are linked nowhere earlier), " +
+        "layer.baseChanged (since the episode/worksheet/session was saved a linked group lost members or a linked tower's cards changed by at least 25 %: re-read the story against the base and save it again), " +
+        "layer.boundInBaseFlow (a base flow step names a bound question, which is skipped there: ask a base member); info — layer.unlinked (a segment or marker links nothing). Context-bound questions are " +
+        "never question.noTower, question.untaught, question.flash or question.noExplainSlide because of their scope. The findings are " +
         "computed together with the base's AI snapshot in the browser of someone who writes there (rebuilt 45 s after a change while such a tab is open, and " +
         "right after an import) — they are the state of MadeAt; when SnapshotCurrent is false, run it again after the snapshot is rebuilt. Filter with weight, code (exact or a prefix such as \"tower.\"), entity; page with offset.";
 
     [McpServerTool(Name = "get_world_checks", Title = "Kontrola świata", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Check a knowledge base (a Cogita world) against the guide for good worlds (guide-good-world) — exactly as the app computes it (one implementation): every finding with code, weight (must / should / info), the entity with its lasting name, its tower and path (and step), the message and a fix hint. Checks: first whether the world is many-dimensional, not a text (world.linear, world.oneLevel, world.noThreads, and world.dimensions as info — levels of detail, blocks, deepenings, overviews, question paths, tags across parts, joining towers), flash questions (the app must grade every question), questions no slide teaches in their prerequisite chain, questions belonging to no tower, one/many options without feedback, towers without a key question (core), class questions (votes, predictions: 'use': 'lesson' or asked as 'predict') that sit in a tower instead of only in teaching paths, help after a wrong answer that shows a slide of the main path again (import warning repeatsMain), the correct option longest in more than 30 % of a tower's choice questions or always at the same position, slides over ~130 words, paths through more than one tower, more than 3 slides or 2 questions in a row outside the closing block, closing blocks over 4 questions, line tickets requiring more than the first tower, fork labels over 32 / hints over 100 characters, error tags without help in the path, map tags and error tags used once or nearly duplicated, conquest levels different from the recommended standard (info), open feedback items, plus the import preview's messages for the whole base and the world map's notes for authors. Never blocks anything. Run it before you start improving a world and again after the owner's import. The findings are computed in the browser together with the base's AI snapshot (the same code as the app, the state of SnapshotMadeAt, all three languages) — the server only filters and pages them, so it works for bases of any size; for an older snapshot without them the server computes them itself only for small bases (up to 3000 entries), otherwise the tool says how to get the snapshot rebuilt.")]
+    [Description("Check a knowledge base (a Cogita world) against the guide for good worlds (guide-good-world) — exactly as the app computes it (one implementation): every finding with code, weight (must / should / info), the entity with its lasting name, its tower and path (and step), the message and a fix hint. Checks: first whether the world is many-dimensional, not a text (world.linear, world.oneLevel, world.noThreads, and world.dimensions as info — levels of detail, blocks, deepenings, overviews, question paths, tags across parts, joining towers), flash questions (the app must grade every question), questions no slide teaches in their prerequisite chain, questions belonging to no tower, one/many options without feedback, towers without a key question (core), class questions (votes, predictions: 'use': 'lesson' or asked as 'predict') that sit in a tower instead of only in teaching paths, help after a wrong answer that shows a slide of the main path again (import warning repeatsMain), the correct option longest in more than 30 % of a tower's choice questions or always at the same position, slides over ~130 words, paths through more than one tower, more than 3 slides or 2 questions in a row outside the closing block, closing blocks over 4 questions, line tickets requiring more than the first tower, fork labels over 32 / hints over 100 characters, error tags without help in the path, map tags and error tags used once or nearly duplicated, conquest levels different from the recommended standard (info), open feedback items, plus the import preview's messages for the whole base and the world map's notes for authors (map.cardsWithoutSlide per tower only where no slide of its story unit precedes a question group, the rest one info line; map.lineStartsMid only on the main way), and the layers (guide-layers: episodes, worksheets, class sessions, media — layer.* codes: bound questions without owner, group or base member, markers past the media end, missing or unreadable media, links to things that no longer exist, empty or unlinked checkpoints, base changed since authoring, bound questions in base flows, unlinked segments). Never blocks anything. Run it before you start improving a world and again after the owner's import. The findings are computed in the browser together with the base's AI snapshot (the same code as the app, the state of SnapshotMadeAt, all three languages) — the server only filters and pages them, so it works for bases of any size; for an older snapshot without them the server computes them itself only for small bases (up to 3000 entries), otherwise the tool says how to get the snapshot rebuilt.")]
     public static async Task<WorldChecksResult> GetWorldChecks(
         IHttpContextAccessor http, Db db, IConfiguration config,
         [Description("Knowledge base id, name or handle; empty when only one knowledge base is authorized.")] string? collection = null,
@@ -65,13 +75,61 @@ public sealed partial class AiMcpTools
         using var o = await OpenAsync(http, db, config, cancellationToken);
         var p = KnowledgeBaseFor(o, collection)
             ?? throw new McpException("not_found: no knowledge base given — several (or none) are authorized. Give collection (see list_collections).");
-        return await WorldChecksFor(p, weight, code, entity, offset, limit, language, cancellationToken);
+        var media = await MediaStatesAsync(db, p, cancellationToken);
+        return await WorldChecksFor(p, weight, code, entity, offset, limit, language, cancellationToken, media);
+    }
+
+    /// <summary>
+    /// 2026-12-11 (Schichten, DECISIONS 32 / P6-5) — die Medien-Dokumente der Abschrift (<c>setup.course.media</c>: <c>id</c> und
+    /// <c>file.file</c>) mit ihrer Datei IN DIESER Bibliothek. Eine Datei einer anderen Bibliothek bleibt aussen vor (dort fragt der
+    /// Dienst nicht nach).
+    /// </summary>
+    public static List<(string DocId, Guid File)> MediaFilesOf(AiAccess.Snapshot p)
+    {
+        var list = new List<(string, Guid)>();
+        if (p.Setup.ValueKind != JsonValueKind.Object || !p.Setup.TryGetProperty("course", out var course) || course.ValueKind != JsonValueKind.Object
+            || !course.TryGetProperty("media", out var media) || media.ValueKind != JsonValueKind.Array) return list;
+        var own = Ids.ToText(p.LibraryId);
+        foreach (var m in media.EnumerateArray())
+        {
+            if (m.ValueKind != JsonValueKind.Object || !m.TryGetProperty("id", out var idEl) || idEl.ValueKind != JsonValueKind.String) continue;
+            if (!m.TryGetProperty("file", out var file) || file.ValueKind != JsonValueKind.Object) continue;
+            if (!file.TryGetProperty("file", out var fileEl) || fileEl.ValueKind != JsonValueKind.String) continue;
+            if (file.TryGetProperty("library", out var lib) && lib.ValueKind == JsonValueKind.String && lib.GetString() != own) continue;
+            try { list.Add((idEl.GetString()!, Ids.Parse(fileEl.GetString()!))); } catch (FormatException) { /* keine Kennung: nicht zu prüfen */ }
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// 2026-12-11 — ob die Zeile <c>app.library_file</c> jedes Mediums da ist: <c>ok</c> oder <c>missing</c> je Dokument (für
+    /// <c>layer.mediaMissing</c>). Öffnen kann der Dienst die Datei nicht (kein Schlüssel) — „unlesbar" sagt nur der Browser.
+    /// </summary>
+    public static async Task<Dictionary<string, string>?> MediaStatesAsync(Db db, AiAccess.Snapshot p, CancellationToken ct)
+    {
+        var files = MediaFilesOf(p);
+        if (files.Count == 0) return null;
+        var there = new HashSet<Guid>();
+        await using var connection = await db.OpenAsync(ct);
+        foreach (var chunk in files.Select(f => f.File).Distinct().Chunk(500))
+        {
+            await using var cmd = new Microsoft.Data.SqlClient.SqlCommand(
+                $"SELECT id FROM app.library_file WHERE library_id = @library AND id IN ({string.Join(",", chunk.Select((_, i) => $"@f{i}"))});", connection);
+            cmd.Parameters.AddWithValue("@library", p.LibraryId);
+            for (var i = 0; i < chunk.Length; i++) cmd.Parameters.AddWithValue($"@f{i}", chunk[i]);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct)) there.Add(reader.GetGuid(0));
+        }
+        return files.ToDictionary(f => f.DocId, f => there.Contains(f.File) ? "ok" : "missing");
     }
 
     /// <summary>Der Kern von <c>get_world_checks</c> für eine geöffnete Abschrift — ohne Link prüfbar (<c>Api.Tests</c>).</summary>
+    /// <param name="media">2026-12-11 — der Zustand der Dateien je Medien-Dokument (<see cref="MediaStatesAsync"/>); nur wenn der Dienst selbst rechnet.</param>
     public static async Task<WorldChecksResult> WorldChecksFor(AiAccess.Snapshot p, string? weight = null, string? code = null, string? entity = null,
-        int offset = 0, int limit = WorldChecksDefault, string? language = null, CancellationToken cancellationToken = default)
+        int offset = 0, int limit = WorldChecksDefault, string? language = null, CancellationToken cancellationToken = default,
+        IReadOnlyDictionary<string, string>? media = null)
     {
+        var mediaJson = media is null || media.Count == 0 ? null : JsonSerializer.Serialize(media);
         var lang = ImportCheck.LanguageOf(language);
 
         /* 2026-12-06 — mit der Abschrift im Browser gerechnet (aiSnapshot.ts, setup.worldChecks): nur lesen, filtern, blättern. */
@@ -85,7 +143,7 @@ public sealed partial class AiMcpTools
           für kleine Bazy. Eine grosse (Science: ~10 000 Einträge) lief hier in Zeitgrenzen, Bad Gateway und OutOfMemory.
         */
         if (p.Items.Count > WorldChecksServerMaxEntries) throw new McpException(NoChecksMessage(p, failedInBrowser));
-        var key = $"{Ids.ToText(p.LibraryId)}|{p.MadeAt}|{lang}";
+        var key = $"{Ids.ToText(p.LibraryId)}|{p.MadeAt}|{lang}|{mediaJson}";
         var cached = WorldChecksMemo.TryGetValue(key, out var had) && DateTime.UtcNow - had.At < WorldChecksKeep;
         string json;
         long ms;
@@ -101,7 +159,7 @@ public sealed partial class AiMcpTools
                 {
                     var baseJson = ImportCheck.BaseJsonOf(p);
                     if (baseJson.Length > WorldChecksServerMaxChars) throw new McpException(NoChecksMessage(p, failedInBrowser));
-                    return await ImportCheck.RunWorldChecksAsync(baseJson, lang, CancellationToken.None);
+                    return await ImportCheck.RunWorldChecksAsync(baseJson, lang, CancellationToken.None, mediaJson);
                 }
                 finally { WorldChecksRunning.TryRemove(k, out var _); }
             }));

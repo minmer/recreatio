@@ -14,6 +14,9 @@ import { aiPrompt, applyImport, courseDescription, exportCourse, exportFlow, nam
 import { scriptoriaOf, worksFollowing, type LinkedScriptorium } from '../scriptorium/work/linkedWorks';
 import { feedbackExport, feedbackOf } from './feedback';
 import { useImportReview } from './ImportReviewPanel';
+import { packageFile } from './media/mediaPackage';
+import { mediaNeeds, withUploaded, type MediaNeed } from './layers/layersImport';
+import type { LayerMedia } from './layers/layerChecks';
 import { useCtx } from './ui';
 
 function downloadJson(fileName: string, doc: unknown): void {
@@ -56,6 +59,38 @@ function FeedbackExport({ file }: { readonly file: string }) {
   );
 }
 
+/**
+ * 2026-12-11 (Schichten, P5) — WAS DER IMPORT AN DATEIEN BRAUCHT: jedes Medium, das danach keine Datei hätte, mit seinem Pfad im Paket;
+ * die Dateien lassen sich hier wählen (mehrere auf einmal, nach dem Dateinamen zugeordnet) — oder das ganze ZIP-Paket oben laden.
+ */
+function MediaFiles({ needs, onAdd }: { readonly needs: readonly MediaNeed<File>[]; readonly onAdd: (files: ReadonlyMap<string, File>) => void }) {
+  const t = useT();
+  if (needs.length === 0) return null;
+  const ready = needs.filter((n) => n.file !== null).length;
+  const open = needs.filter((n) => n.file === null);
+  return (
+    <div className="wk-json-media" data-media-needs={needs.length} data-media-ready={ready}>
+      <p className="wk-json-h">{t('cogitaData.json.mediaTitle')}</p>
+      <p className="cg-muted">{t('cogitaData.json.mediaReady', { ready, count: needs.length })}</p>
+      {open.length > 0 && (
+        <ul>
+          {open.map((n) => <li key={n.id}>{n.path === '' ? t('cogitaData.json.mediaNoPath', { name: n.name }) : t('cogitaData.json.mediaMissing', { name: n.name, path: n.path })}</li>)}
+        </ul>
+      )}
+      {open.some((n) => n.path !== '') && (
+        <label className="wk-link-btn">
+          {t('cogitaData.json.mediaPick')}
+          <input type="file" multiple accept="audio/*,video/*" hidden onChange={(e) => {
+            const picked = [...(e.target.files ?? [])];
+            e.target.value = '';
+            if (picked.length > 0) onAdd(new Map(picked.map((f) => [`media/${f.name}`, f] as const)));
+          }} />
+        </label>
+      )}
+    </div>
+  );
+}
+
 export function CogitaJson() {
   const t = useT();
   const { lib, name, writes, me } = useCtx();
@@ -65,7 +100,19 @@ export function CogitaJson() {
   const [flow, setFlow] = useState(lib.docs('flow')[0]?.id ?? '');
   const file = name.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
   /* 2026-10-25 — jede Änderung an Bestehendem einzeln annehmen (und vorher korrigieren), Neues abwählen. */
-  const review = useImportReview(lib);
+  /*
+   * 2026-12-11 (Schichten, P5) — DIE DATEIEN DER MEDIEN: aus einem ZIP-Paket (course.json + media/) oder hier gewählt, nach dem Pfad
+   * "package" (genau oder nach dem Dateinamen). Gewählte gelten der Prüfung als da; hochgeladen wird erst beim Speichern, nach der Durchsicht.
+   */
+  const [files, setFiles] = useState<ReadonlyMap<string, File>>(new Map());
+  const chosen: LayerMedia = { get: (key) => (packageFile(files, key) === undefined ? undefined : 'ok') };
+  const review = useImportReview(lib, chosen);
+  const needsOf = (doc: unknown): MediaNeed<File>[] => {
+    const plan = review.plan(doc);
+    return 'error' in plan ? [] : mediaNeeds(plan.docs, (path) => packageFile(files, path));
+  };
+  const [packing, setPacking] = useState<string | null>(null);
+  const [packFailed, setPackFailed] = useState<string | null>(null);
   /*
    * 2026-12-08 — DIE WERKE DIESER BAZA (scriptorium/work/linkedWorks.ts): löscht ein Import Einträge, auf die ein Werk zeigt,
    * ändert derselbe Zapis das Werk mit (eine Transaktion) — die Vorschau sagt es, sobald die Skryptoria geladen sind.
@@ -97,11 +144,34 @@ export function CogitaJson() {
           if (follow.lines.length === 0 && follow.blocked.length === 0) return shown;
           return { lines: [...shown.lines, ...follow.lines], warnings: [...follow.blocked.map((b) => t('workLinked.blocked', { text: b })), ...shown.warnings] };
         }}
-        options={review.options}
+        options={(doc) => <>{writes && <MediaFiles needs={needsOf(doc)} onAdd={(more) => setFiles(new Map([...files, ...more]))} />}{review.options(doc)}</>}
+        load={{
+          accept: '.zip,application/zip',
+          read: async (picked) => {
+            const { readPackage, packageErrorText } = await import('./media/mediaPackage');
+            try {
+              const pkg = await readPackage(picked);
+              setFiles(pkg.files);
+              return JSON.stringify(pkg.course, null, 2);
+            } catch (e) {
+              throw new WorkspaceError(packageErrorText(e));
+            }
+          }
+        }}
         importLabel={t('cogitaData.json.saveAccepted')}
         onImport={async (doc, stage) => {
           if (!writes) throw new WorkspaceError(t('cogitaData.json.readOnly'));
-          const plan = review.decide(doc);
+          const decided = review.decide(doc);
+          /* Erst nach der Durchsicht hochladen: was blockiert, lädt nichts hoch. Hochgeladen wird nur, was der Plan speichert. */
+          const todo = mediaNeeds(decided.docs, (path) => packageFile(files, path)).filter((n): n is MediaNeed<File> & { file: File } => n.file !== null);
+          const uploaded = new Map<string, Awaited<ReturnType<typeof import('./media/mediaStore')['uploadMedia']>>>();
+          if (todo.length > 0) {
+            const { uploadMedia } = await import('./media/mediaStore');
+            for (const [i, need] of todo.entries()) {
+              uploaded.set(need.id, await uploadMedia(lib, need.file, (done, total) => stage(t('cogitaMedia.upload.progressMany', { name: need.file.name, index: i + 1, count: todo.length, percent: total === 0 ? 100 : Math.round((done / total) * 100) }))));
+            }
+          }
+          const plan = withUploaded(decided, uploaded);
           const gone = goneOf(plan);
           if (gone.length === 0) return applyImport(lib, plan, stage);
           stage(t('workLinked.lookingForWorks'));
@@ -110,6 +180,30 @@ export function CogitaJson() {
           return applyImport(lib, plan, stage, follow.parts);
         }}
       />
+
+      {/* 2026-12-11 (Schichten, P5) — der Kurs mit seinen Medien als EIN Paket: course.json + media/<Pfad> (`packCourse`, P1). */}
+      {lib.docs('media').some((d) => lib.isOwn(d.id)) && (
+        <section className="cg-card">
+          <h3>{t('cogitaData.json.packageTitle')}</h3>
+          <p className="cg-muted">{t('cogitaData.json.packageLead')}</p>
+          <div className="cg-row">
+            <button type="button" className="wk-btn" disabled={packing !== null} onClick={() => {
+              setPackFailed(null);
+              setPacking(t('cogitaData.json.packagePacking', { percent: 0 }));
+              void (async () => {
+                const { packCourse } = await import('./media/mediaPackage');
+                const zip = await packCourse(lib, exportCourse(lib, name, { keepFiles: true }), (done, total) => setPacking(t('cogitaData.json.packagePacking', { percent: total === 0 ? 100 : Math.round((done / total) * 100) })));
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(zip);
+                a.download = t('cogitaData.json.packageFile', { name: file });
+                a.click();
+                window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+              })().catch((e: unknown) => setPackFailed(e instanceof Error ? e.message : String(e))).finally(() => setPacking(null));
+            }}>{packing ?? t('cogitaData.json.packageDownload')}</button>
+          </div>
+          {packFailed !== null && <p className="wk-error">{packFailed}</p>}
+        </section>
+      )}
 
       {lib.docs('flow').length > 0 && (
         <section className="cg-card">

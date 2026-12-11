@@ -1,0 +1,579 @@
+/**
+ * 2026-12-11 — DIE PRÜFUNGEN DER SCHICHTEN (documentation/cogita-layers/SPEC.md §7, DESIGN.md §7, D31–D37): EIN Regelsatz für den
+ * Import (`layerProblems` → `importProblems` in `json.ts`: `must` blockiert, der Rest warnt) und für die Kontrolle einer Welt
+ * (`layerFindings` → `worldChecks.ts`, MCP `get_world_checks`). Rein: keine Anfrage, kein DOM — auch im Jint-Bündel des Dienstes.
+ * <code>
+ *   layer.boundNoOwner      must    gebundene Frage ohne Besitzer (oder ihr Besitzer ist fort)
+ *   layer.ownerMismatch     must    der Besitzer ist von der falschen Art (narrative → Odcinek, worksheet → Arkusz, class → Zajęcia)
+ *   layer.boundNoGroup      must    gebundene Frage mit richtiger Antwort ohne Gruppe
+ *   layer.boundNoBase       must    ihre Gruppe hat keine Basisfassung
+ *   layer.otherOwner        must    ein Odcinek / Arkusz / Zajęcia nennt eine Frage, die an einen anderen Besitzer gebunden ist
+ *   layer.markerPastEnd     must    eine Marke, ein Haltepunkt, eine Frage oder ein Kapitel liegt hinter dem Ende des Mediums
+ *   layer.mediaMissing      must    ein Medium fehlt (kein Dokument, keine Datei, ein Segment ohne Datei, ein Odcinek ohne Ton/Bild)
+ *   layer.mediaUnreadable   must    die Datei öffnet sich nicht (nur, wo der Aufrufer es geprüft hat — die App, D32)
+ *   layer.linkGone          must    ein Verweis auf einen Turm, eine Gruppe, eine Folie, eine Frage, ein Segment …, auch ein Schritt eines Fragenwegs, ins Leere
+ *   layer.checkpointEmpty   should  ein Haltepunkt ohne Gruppen
+ *   layer.checkpointUnlinked should Gruppen eines Haltepunkts, die vorher im Odcinek nirgends verlinkt sind
+ *   layer.baseChanged       should  die Basis änderte sich nach dem Verfassen (eine Gruppe verlor Fassungen, ein Turm ≥ 25 % seiner Fragen)
+ *   layer.boundInBaseFlow   should  ein Ablauf der Basis fragt eine gebundene Frage (der Schritt wird übersprungen, D38)
+ *   layer.unlinked          info    Segmente und Marken ohne Verweis (je Odcinek eine Zeile)
+ * </code>
+ * Eine Frage ohne richtige Antwort (Abstimmung, Vorhersage) zählt nie für eine Gruppe — sie braucht keine (SPEC §2.4, D40).
+ */
+
+import { t } from '../../core/i18n';
+import { isObject, trimmed as str } from '../../core/jsonKit';
+import { DOC_LABEL, type DocKind } from '../kinds';
+import { choicesOf, rawList } from '../questionTypes';
+import type { CogitaLibrary } from '../store';
+import {
+  isBoundScope, ownerKindOf, readClassSession, readEpisode, readMediaDoc, readOwner, readScope, readWorksheet, timeText,
+  type AuthoredStamp, type ClassSession, type Episode, type Links, type MediaDoc, type OwnerKind, type Scope, type Worksheet
+} from './layers';
+
+export type LayerWeight = 'must' | 'should' | 'info';
+/** Ob ein Medium da ist und sich öffnen lässt — wie `media/mediaStore.ts` `MediaState`. */
+export type LayerMediaState = 'ok' | 'missing' | 'unreadable';
+/**
+ * Was der Aufrufer über Medien weiss: je Kennung des Dokuments ODER je Pfad im ZIP-Paket (`media/iss-1.mp3`) ein Zustand. Fehlt ein
+ * Medium darin: mit Datei (`file`) gilt es als da, ohne Datei als fehlend.
+ * Eine `Map` genügt; die Auswahl beim Import fragt nach dem Pfad (`packageFile`: genau oder nach dem Dateinamen).
+ */
+export type LayerMedia = { get(key: string): LayerMediaState | undefined };
+
+/** Ein Ding in einem Befund: Kennung, bleibender Name (`@…`), wie es heisst. */
+export interface LayerRef {
+  readonly id: string;
+  readonly name: string;
+  readonly label: string;
+}
+
+export interface LayerIssue {
+  readonly code: string;
+  readonly weight: LayerWeight;
+  readonly message: string;
+  readonly fix: string;
+  /** Was es betrifft: Kennungen von Fragen und Dokumenten, dazu `group:<name>` — der Import meldet nur, was er berührt. */
+  readonly ids: readonly string[];
+  /** Was zu ändern ist. */
+  readonly entity?: LayerRef;
+}
+
+/* -- Der Stand nach einem Plan ---------------------------------------------------------------------------------------------- */
+
+type Data = Readonly<Record<string, unknown>>;
+interface Row { readonly id: string; readonly kinds: readonly string[]; readonly data: Data }
+
+/** Was ein Plan ändert (Teil von `ImportPlan`, ohne ihn zu importieren — `json.ts` ruft hierher). */
+export interface LayerPlan {
+  readonly entities: readonly { readonly id: string; readonly kinds: readonly string[]; readonly data: Data; readonly marks?: Data }[];
+  readonly docs: readonly { readonly id: string; readonly kind: DocKind; readonly data: Data }[];
+  readonly removals?: readonly { readonly id: string }[];
+}
+
+const LAYER_DOCS = ['media', 'episode', 'worksheet', 'classsession', 'flow', 'qpath'] as const;
+type LayerDocKind = (typeof LAYER_DOCS)[number];
+const OWNER_KINDS: readonly OwnerKind[] = ['episode', 'worksheet', 'classsession'];
+
+interface Question {
+  readonly id: string;
+  readonly data: Data;
+  readonly scope: Scope;
+  readonly owner?: string;
+  readonly group?: string;
+}
+
+interface State {
+  readonly entity: (id: string) => Row | undefined;
+  readonly questions: readonly Question[];
+  readonly question: (id: string) => Question | undefined;
+  /** Je Gruppe ihre Fassungen: Basis und gebundene. */
+  readonly groups: ReadonlyMap<string, { readonly base: string[]; readonly bound: string[] }>;
+  readonly docs: (kind: LayerDocKind) => readonly { readonly id: string; readonly data: Data }[];
+  readonly doc: (kind: LayerDocKind, id: string) => Data | undefined;
+  readonly ownerKind: (id: string) => OwnerKind | undefined;
+  readonly own: (id: string) => boolean;
+  readonly ref: (id: string) => LayerRef;
+  readonly docRef: (kind: DocKind, id: string) => LayerRef;
+}
+
+const readGroup = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined);
+const short = (s: string, n = 70): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+const quoted = (s: string): string => t('worldChecks.quoted', { name: short(s) });
+const listOf = (names: readonly string[], max = 6): string => {
+  const list = [...new Set(names)];
+  return list.length > max ? t('worldChecks.listMore', { list: list.slice(0, max).join(', '), count: list.length - max }) : list.join(', ');
+};
+
+/** Der Stand der Baza — mit `plan`: so, wie er nach diesem Zapis wäre. */
+function stateOf(lib: CogitaLibrary, plan?: LayerPlan): State {
+  const gone = new Set((plan?.removals ?? []).map((r) => r.id));
+  const planned = new Map((plan?.entities ?? []).map((e) => [e.id, e] as const));
+  const entities = new Map<string, Row>();
+  for (const e of lib.entities()) if (!gone.has(e.id)) entities.set(e.id, e);
+  for (const e of planned.values()) if (!gone.has(e.id)) entities.set(e.id, { id: e.id, kinds: e.kinds, data: e.data });
+  const docs = new Map<LayerDocKind, Map<string, Data>>();
+  for (const k of LAYER_DOCS) {
+    const m = new Map<string, Data>();
+    for (const d of lib.docs(k)) if (!gone.has(d.id)) m.set(d.id, d.data);
+    docs.set(k, m);
+  }
+  const plannedDocs = new Map<string, Data>();
+  for (const d of plan?.docs ?? []) {
+    if (gone.has(d.id)) continue;
+    plannedDocs.set(d.id, d.data);
+    if ((LAYER_DOCS as readonly string[]).includes(d.kind)) docs.get(d.kind as LayerDocKind)!.set(d.id, d.data);
+  }
+  const questions: Question[] = [];
+  const byQuestion = new Map<string, Question>();
+  const groups = new Map<string, { base: string[]; bound: string[] }>();
+  for (const e of entities.values()) {
+    if (!e.kinds.includes('question')) continue;
+    const scope = readScope(e.data.scope);
+    const owner = readOwner(e.data.owner);
+    const group = readGroup(e.data.group);
+    const q: Question = { id: e.id, data: e.data, scope, ...(owner === undefined ? {} : { owner }), ...(group === undefined ? {} : { group }) };
+    questions.push(q);
+    byQuestion.set(e.id, q);
+    if (group === undefined) continue;
+    const g = groups.get(group) ?? { base: [], bound: [] };
+    (isBoundScope(scope) ? g.bound : g.base).push(e.id);
+    groups.set(group, g);
+  }
+  const lasting = (id: string, data: Data | undefined, marks?: Data): string => {
+    const r = str(marks?._ref) || str(data?._ref);
+    return `@${r === '' ? id : r}`;
+  };
+  const entityLabel = (e: Row): string => {
+    if (e.kinds.includes('question')) return str(e.data.prompt) || str(e.data.name) || e.id;
+    try { return lib.label({ id: e.id, kinds: [...e.kinds], data: { ...e.data } }) || e.id; } catch { return e.id; }
+  };
+  return {
+    entity: (id) => entities.get(id),
+    questions,
+    question: (id) => byQuestion.get(id),
+    groups,
+    docs: (kind) => [...docs.get(kind)!].map(([id, data]) => ({ id, data })),
+    doc: (kind, id) => docs.get(kind)!.get(id),
+    ownerKind: (id) => OWNER_KINDS.find((k) => docs.get(k)!.has(id)),
+    own: (id) => !gone.has(id) && (planned.has(id) || plannedDocs.has(id) || lib.isOwn(id)),
+    ref: (id) => {
+      const e = entities.get(id);
+      return { id, name: lasting(id, e?.data, planned.get(id)?.marks), label: e === undefined ? id : entityLabel(e) };
+    },
+    docRef: (kind, id) => {
+      const data = (LAYER_DOCS as readonly string[]).includes(kind) ? docs.get(kind as LayerDocKind)!.get(id) : plannedDocs.get(id) ?? lib.docs(kind).find((d) => d.id === id)?.data;
+      return { id, name: lasting(id, data), label: str(data?.name) || id };
+    }
+  };
+}
+
+/* -- Hilfen ------------------------------------------------------------------------------------------------------------------ */
+
+/**
+ * Hat die Frage eine richtige Antwort, die die App bewertet? Eine Wahl ohne "correct" (Abstimmung, Vorhersage) und eine Karteikarte
+ * nicht — ihre Antworten zählen nie für eine Gruppe (SPEC §2.4).
+ */
+export function hasCorrectAnswer(d: Data): boolean {
+  const form = str(d.form) || 'text';
+  if (form === 'flash') return false;
+  if (form === 'one' || form === 'many') return choicesOf(d).correct.length > 0;
+  if (form === 'text' || form === 'number' || form === 'date') return rawList(d.answers).length > 0 || d.params !== undefined || d.generate !== undefined;
+  return true;
+}
+
+/** Ein kurzer Fingerabdruck (FNV-1a, 32 Bit, Basis 36) — für die Fragen eines Turms im Stempel (D31). */
+const hash = (s: string): string => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i += 1) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36).padStart(7, '0').slice(-7);
+};
+
+const idsOf = (v: unknown): string[] => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v])
+  .map((x) => (typeof x === 'string' ? x : isObject(x) && typeof x.value === 'string' ? x.value : '')).map((x) => x.trim()).filter((x) => x !== '');
+
+/** Die Basisfragen eines Turms ("about" nennt ihn), als Fingerabdrücke — sortiert, mit „." verbunden. */
+function towerPrint(state: State, tower: string): string {
+  return state.questions.filter((q) => !isBoundScope(q.scope) && idsOf(q.data.about).includes(tower)).map((q) => hash(q.id)).sort().join('.');
+}
+
+/** Wie viele Fassungen (alle Kontexte) eine Gruppe hat. */
+const groupCount = (state: State, group: string): number => { const g = state.groups.get(group); return g === undefined ? 0 : g.base.length + g.bound.length; };
+
+/** Was ein Dokument einer Schicht an Türmen und Gruppen verlinkt (für den Stempel). */
+function linkedOf(state: State, kind: OwnerKind, data: Data, id: string): { towers: string[]; groups: string[] } {
+  const towers = new Set<string>();
+  const groups = new Set<string>();
+  const add = (l: Links) => { for (const x of l.towers) towers.add(x); for (const g of l.groups) groups.add(g); };
+  const question = (q: string | undefined) => { const g = q === undefined ? undefined : state.question(q)?.group; if (g !== undefined) groups.add(g); };
+  if (kind === 'episode') {
+    const ep = readEpisode(id, data);
+    for (const x of ep.towers) towers.add(x);
+    for (const s of ep.segments) add(s.links);
+    for (const m of ep.markers) add(m.links);
+    for (const c of ep.checkpoints) for (const g of c.groups ?? []) groups.add(g);
+    for (const q of ep.questions) question(q.question);
+  } else if (kind === 'worksheet') {
+    for (const p of readWorksheet(id, data).phases) for (const k of p.tasks) { add(k.links); for (const s of k.steps) question(s.question); question(k.final); question(k.formula); }
+  } else {
+    for (const it of readClassSession(id, data).items) { add(it.links); if (it.kind === 'question') question(it.question); }
+  }
+  return { towers: [...towers], groups: [...groups] };
+}
+
+/**
+ * DER STEMPEL BEIM VERFASSEN (D31, `data._authored`): je verlinkter Gruppe die Zahl ihrer Fassungen, je verlinktem Turm der
+ * Fingerabdruck seiner Basisfragen — auf dem Stand nach `plan`. Der Import schreibt ihn für jedes neue oder geänderte Odcinek,
+ * Arkusz und Zajęcia; die Editoren (P2–P4) nach dem Speichern: `{ ...data, _authored: authoredStamp(lib, kind, data, id) }`.
+ */
+export function authoredStamp(lib: CogitaLibrary, kind: OwnerKind, data: Data, id: string, plan?: LayerPlan, at = new Date().toISOString()): AuthoredStamp {
+  return stampIn(stateOf(lib, plan), kind, data, id, at);
+}
+
+function stampIn(state: State, kind: OwnerKind, data: Data, id: string, at: string): AuthoredStamp {
+  const linked = linkedOf(state, kind, data, id);
+  const groups: Record<string, number> = {};
+  const towers: Record<string, string> = {};
+  for (const g of linked.groups) groups[g] = groupCount(state, g);
+  for (const x of linked.towers) if (state.entity(x) !== undefined) towers[x] = towerPrint(state, x);
+  return { at, groups, towers };
+}
+
+/** Wie stark sich zwei Fingerabdrücke eines Turms unterscheiden (0…1): Geänderte durch die grössere Menge. */
+const towerShift = (before: string, now: string): number => {
+  const a = new Set(before === '' ? [] : before.split('.'));
+  const b = new Set(now === '' ? [] : now.split('.'));
+  if (a.size === 0 && b.size === 0) return 0;
+  let differ = 0;
+  for (const x of a) if (!b.has(x)) differ += 1;
+  for (const x of b) if (!a.has(x)) differ += 1;
+  return differ / Math.max(a.size, b.size, 1);
+};
+/** Ab diesem Anteil hat sich ein Turm „wesentlich" geändert (D31). */
+export const TOWER_SHIFT = 0.25;
+
+/* -- Die Zeitleiste eines Odcinek -------------------------------------------------------------------------------------------- */
+
+interface Placed { readonly key: number | null; readonly groups: readonly string[] }
+
+/**
+ * Wo im Odcinek etwas liegt: in Sekunden, wenn alle Segmente ihre Zeit haben (eine Datei mit Kapiteln oder Segmente mit bekannter
+ * Dauer), sonst nach der Folge der Segmente (Zeitpunkte sind dann unbekannt: `null` — sie zählen überall, damit nichts falsch fällt).
+ */
+function timelineOf(ep: Episode, durationOf: (media: string | undefined) => number | null): {
+  segment: (i: number) => number | null; segmentEnd: (i: number) => number | null; at: (t: number) => number | null; total: number | null;
+} {
+  const single = ep.media !== undefined;
+  const n = ep.segments.length;
+  const start: (number | null)[] = new Array(n).fill(null);
+  const end: (number | null)[] = new Array(n).fill(null);
+  const fileTotal = single ? durationOf(ep.media) : null;
+  for (let i = 0; i < n; i += 1) {
+    const s = ep.segments[i]!;
+    if (single) {
+      start[i] = s.from ?? (i === 0 ? 0 : end[i - 1] ?? null);
+    } else {
+      start[i] = i === 0 ? 0 : end[i - 1] ?? null;
+    }
+    if (single) end[i] = s.to ?? null;
+    else { const d = durationOf(s.media); end[i] = start[i] === null || d === null ? null : start[i]! + d; }
+  }
+  if (single) for (let i = 0; i < n; i += 1) if (end[i] === null) end[i] = i + 1 < n ? ep.segments[i + 1]!.from ?? null : fileTotal;
+  const timed = ep.kind !== 'story' && (n === 0 ? single : start.every((x) => x !== null));
+  const total = single ? fileTotal : n > 0 && end.every((x) => x !== null) ? end[n - 1]! : null;
+  return {
+    segment: (i) => (timed ? start[i] ?? null : i),
+    segmentEnd: (i) => (timed ? end[i] ?? Number.POSITIVE_INFINITY : i + 0.5),
+    at: (tm) => (timed ? tm : null),
+    total
+  };
+}
+
+/* -- Die Prüfung ------------------------------------------------------------------------------------------------------------- */
+
+function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
+  const out: LayerIssue[] = [];
+  const add = (code: string, weight: LayerWeight, message: string, ids: readonly string[], entity?: LayerRef, fixParams?: Record<string, string | number>) => {
+    out.push({ code, weight, message, fix: t(`worldChecks.${code}.fix`, fixParams), ids, ...(entity === undefined ? {} : { entity }) });
+  };
+  const what = (sort: string, name: string): string => t(`worldChecks.layer.what.${sort}`, { name });
+  const docTitle = (kind: DocKind, id: string): string => t('worldChecks.layer.doc', { kind: DOC_LABEL[kind], name: quoted(state.docRef(kind, id).label) });
+  const nameOfEntity = (id: string): string => (state.entity(id) === undefined ? id : quoted(state.ref(id).label));
+
+  /* -- Gebundene Fragen ------------------------------------------------------------------------------------------------------ */
+  for (const q of state.questions) {
+    if (!isBoundScope(q.scope) || !state.own(q.id)) continue;
+    const me = state.ref(q.id);
+    const name = quoted(me.label);
+    const groupIds = q.group === undefined ? [] : [`group:${q.group}`];
+    const ownerKind = q.owner === undefined ? undefined : state.ownerKind(q.owner);
+    if (q.owner === undefined) add('layer.boundNoOwner', 'must', t('worldChecks.layer.boundNoOwner.message', { name, scope: q.scope }), [q.id, ...groupIds], me);
+    else if (ownerKind === undefined) add('layer.boundNoOwner', 'must', t('worldChecks.layer.boundNoOwner.messageGone', { name, owner: q.owner }), [q.id, q.owner, ...groupIds], me);
+    else if (ownerKind !== ownerKindOf(q.scope)) {
+      add('layer.ownerMismatch', 'must', t('worldChecks.layer.ownerMismatch.message', { name, scope: q.scope, owner: docTitle(ownerKind, q.owner!), want: DOC_LABEL[ownerKindOf(q.scope)] }), [q.id, q.owner!, ...groupIds], me);
+    }
+    if (!hasCorrectAnswer(q.data)) continue;
+    if (q.group === undefined) add('layer.boundNoGroup', 'must', t('worldChecks.layer.boundNoGroup.message', { name }), [q.id], me);
+    else if ((state.groups.get(q.group)?.base.length ?? 0) === 0) add('layer.boundNoBase', 'must', t('worldChecks.layer.boundNoBase.message', { name, group: quoted(q.group) }), [q.id, `group:${q.group}`], me);
+  }
+
+  /* -- Abläufe der Basis, die eine gebundene Frage nennen (D38) ---------------------------------------------------------------- */
+  for (const f of state.docs('flow')) {
+    if (!state.own(f.id)) continue;
+    const graph = isObject(f.data.graph) ? f.data.graph : {};
+    const named = new Set<string>();
+    for (const n of Array.isArray(graph.nodes) ? graph.nodes : []) {
+      if (!isObject(n) || !isObject(n.config)) continue;
+      const ids = n.type === 'question' ? [str(n.config.of), str(n.config.card)] : n.type === 'scene' ? idsOf(n.config.asks) : [];
+      for (const id of ids) if (id !== '' && isBoundScope(state.question(id)?.scope ?? 'base')) named.add(id);
+    }
+    const path = state.docRef('flow', f.id);
+    for (const id of named) add('layer.boundInBaseFlow', 'should', t('worldChecks.layer.boundInBaseFlow.message', { name: nameOfEntity(id), path: quoted(path.label) }), [id, f.id], state.ref(id));
+  }
+
+  /* -- Gemeinsam: Verweise und Fragen eines Dokuments ------------------------------------------------------------------------- */
+  const goneLinks = (l: Links, into: string[]) => {
+    for (const x of l.towers) if (state.entity(x) === undefined) into.push(what('tower', x));
+    for (const g of l.groups) if (!state.groups.has(g)) into.push(what('group', quoted(g)));
+    for (const s of l.slides) if (state.entity(s) === undefined) into.push(what('slide', s));
+  };
+  /** Eine Frage, die ein Dokument nennt: es gibt sie, und ist sie gebunden, dann an dieses Dokument. */
+  const askedQuestion = (q: string | undefined, docId: string, gone: string[], foreign: string[]) => {
+    if (q === undefined) return;
+    const hit = state.question(q);
+    if (hit === undefined) { gone.push(what('question', q)); return; }
+    if (isBoundScope(hit.scope) && hit.owner !== undefined && hit.owner !== docId) foreign.push(quoted(state.ref(q).label));
+  };
+  const report = (kind: OwnerKind, id: string, gone: readonly string[], foreign: readonly string[]) => {
+    const me = state.docRef(kind, id);
+    if (gone.length > 0) add('layer.linkGone', 'must', t('worldChecks.layer.linkGone.message', { doc: docTitle(kind, id), list: listOf(gone, 8), count: gone.length }), [id], me);
+    if (foreign.length > 0) add('layer.otherOwner', 'must', t('worldChecks.layer.otherOwner.message', { doc: docTitle(kind, id), list: listOf(foreign), count: foreign.length }), [id], me);
+  };
+  /* Der Stempel beim Verfassen gegen heute (D31). */
+  const baseChanged = (kind: OwnerKind, id: string, stamp: AuthoredStamp | undefined) => {
+    if (stamp === undefined) return;
+    const lines: string[] = [];
+    const groups: string[] = [];
+    for (const [g, before] of Object.entries(stamp.groups)) {
+      const now = groupCount(state, g);
+      if (now < before) { lines.push(t('worldChecks.layer.baseChanged.group', { group: quoted(g), before, now })); groups.push(`group:${g}`); }
+    }
+    for (const [tower, before] of Object.entries(stamp.towers)) {
+      if (state.entity(tower) === undefined) continue;
+      const shift = towerShift(before, towerPrint(state, tower));
+      if (shift >= TOWER_SHIFT) lines.push(t('worldChecks.layer.baseChanged.tower', { tower: nameOfEntity(tower), share: Math.round(shift * 100) }));
+    }
+    if (lines.length > 0) add('layer.baseChanged', 'should', t('worldChecks.layer.baseChanged.message', { doc: docTitle(kind, id), list: lines.join('; '), at: stamp.at.slice(0, 10) }), [id, ...groups], state.docRef(kind, id));
+  };
+
+  /* -- Medien ---------------------------------------------------------------------------------------------------------------- */
+  const mediaDoc = (id: string): MediaDoc | null => { const d = state.doc('media', id); return d === undefined ? null : readMediaDoc(id, d); };
+  const mediaState = (m: MediaDoc): LayerMediaState => media?.get(m.id) ?? (m.package === undefined ? undefined : media?.get(m.package)) ?? (m.file === undefined ? 'missing' : 'ok');
+  const durationOf = (id: string | undefined): number | null => (id === undefined ? null : mediaDoc(id)?.duration ?? null);
+
+  /* -- Odcinki --------------------------------------------------------------------------------------------------------------- */
+  for (const d of state.docs('episode')) {
+    if (!state.own(d.id)) continue;
+    const ep = readEpisode(d.id, d.data);
+    const me = state.docRef('episode', d.id);
+    const doc = docTitle('episode', d.id);
+    const gone: string[] = [];
+    const foreign: string[] = [];
+    for (const x of ep.towers) if (state.entity(x) === undefined) gone.push(what('tower', x));
+    const segIds = new Set(ep.segments.map((s) => s.id));
+    for (const s of ep.segments) { goneLinks(s.links, gone); for (const sl of s.slides) if (state.entity(sl) === undefined) gone.push(what('slide', sl)); }
+    for (const m of ep.markers) goneLinks(m.links, gone);
+    for (const c of ep.checkpoints) {
+      if (c.after !== undefined && !segIds.has(c.after)) gone.push(what('segment', c.after));
+      for (const g of c.groups ?? []) if (!state.groups.has(g)) gone.push(what('group', quoted(g)));
+    }
+    for (const q of ep.questions) {
+      askedQuestion(q.question, d.id, gone, foreign);
+      if (q.after !== undefined && !segIds.has(q.after)) gone.push(what('segment', q.after));
+    }
+
+    /* Medien: eine Datei mit Marken, oder je Segment eine; Text und Folien (`story`) brauchen keine. */
+    const used: { ref: string; where: string }[] = [];
+    if (ep.media !== undefined) used.push({ ref: ep.media, where: '' });
+    for (const s of ep.segments) if (s.media !== undefined) used.push({ ref: s.media, where: s.id });
+    if (ep.kind !== 'story') {
+      if (used.length === 0) add('layer.mediaMissing', 'must', t('worldChecks.layer.mediaMissing.messageNone', { doc }), [d.id], me);
+      else if (ep.media === undefined) {
+        const bare = ep.segments.filter((s) => s.media === undefined).map((s) => s.id);
+        if (bare.length > 0) add('layer.mediaMissing', 'must', t('worldChecks.layer.mediaMissing.messageSegments', { doc, list: listOf(bare), count: bare.length }), [d.id], me);
+      }
+    }
+    for (const u of used) {
+      const m = mediaDoc(u.ref);
+      const where = u.where === '' ? doc : t('worldChecks.layer.inSegment', { doc, segment: u.where });
+      if (m === null) { add('layer.mediaMissing', 'must', t('worldChecks.layer.mediaMissing.messageGone', { where, media: u.ref }), [d.id], me); continue; }
+      const st = mediaState(m);
+      const mediaName = quoted(m.name);
+      if (st === 'missing') add('layer.mediaMissing', 'must', t('worldChecks.layer.mediaMissing.messageNoFile', { where, media: mediaName, path: m.package ?? '—' }), [d.id, m.id], me);
+      if (st === 'unreadable') add('layer.mediaUnreadable', 'must', t('worldChecks.layer.mediaUnreadable.message', { where, media: mediaName }), [d.id, m.id], me);
+    }
+
+    /* Zeiten hinter dem Ende des Mediums. */
+    const line = timelineOf(ep, durationOf);
+    if (line.total !== null && ep.kind !== 'story') {
+      const end = Math.ceil(line.total);
+      const late: string[] = [];
+      for (const m of ep.markers) if (m.at > end) late.push(t('worldChecks.layer.timed.marker', { id: m.id, at: timeText(m.at) }));
+      for (const c of ep.checkpoints) if (c.at !== undefined && c.at > end) late.push(t('worldChecks.layer.timed.checkpoint', { id: c.id, at: timeText(c.at) }));
+      for (const q of ep.questions) if (q.at !== undefined && q.at > end) late.push(t('worldChecks.layer.timed.question', { id: q.question, at: timeText(q.at) }));
+      if (ep.media !== undefined) for (const s of ep.segments) for (const x of [s.from, s.to]) if (x !== undefined && x > end) late.push(t('worldChecks.layer.timed.segment', { id: s.id, at: timeText(x) }));
+      if (late.length > 0) add('layer.markerPastEnd', 'must', t('worldChecks.layer.markerPastEnd.message', { doc, list: listOf(late, 8), duration: timeText(line.total) }), [d.id], me);
+    }
+
+    /* Haltepunkte: was seit dem vorigen verlinkt wurde (D10); genannte Gruppen müssen vorher verlinkt sein. */
+    const placed: Placed[] = [];
+    ep.segments.forEach((s, i) => placed.push({ key: line.segment(i), groups: s.links.groups }));
+    for (const m of ep.markers) placed.push({ key: line.at(m.at), groups: m.links.groups });
+    const segIndex = new Map(ep.segments.map((s, i) => [s.id, i] as const));
+    const keyOfPoint = (p: { after?: string; at?: number }): number | null => {
+      if (p.after !== undefined) { const i = segIndex.get(p.after); return i === undefined ? null : line.segmentEnd(i); }
+      return p.at === undefined ? Number.POSITIVE_INFINITY : line.at(p.at);
+    };
+    for (const q of ep.questions) { const g = state.question(q.question)?.group; if (g !== undefined) placed.push({ key: keyOfPoint(q), groups: [g] }); }
+    const cps = ep.checkpoints.map((c, i) => ({ c, i, key: keyOfPoint(c) }))
+      .sort((a, b) => (a.key ?? Number.POSITIVE_INFINITY) - (b.key ?? Number.POSITIVE_INFINITY) || a.i - b.i);
+    let prev = Number.NEGATIVE_INFINITY;
+    for (const { c, key } of cps) {
+      const k = key ?? Number.POSITIVE_INFINITY;
+      const upTo = placed.filter((p) => p.key === null || p.key <= k);
+      const window = upTo.filter((p) => p.key === null || p.key > prev);
+      const groups = c.groups ?? [...new Set(window.flatMap((p) => p.groups))];
+      const label = c.name === undefined ? c.id : `${c.id} (${c.name})`;
+      if (groups.length === 0) add('layer.checkpointEmpty', 'should', t('worldChecks.layer.checkpointEmpty.message', { doc, checkpoint: quoted(label) }), [d.id], me);
+      else if (c.groups !== undefined) {
+        const earlier = new Set(upTo.flatMap((p) => p.groups));
+        const loose = c.groups.filter((g) => !earlier.has(g) && state.groups.has(g));
+        if (loose.length > 0) add('layer.checkpointUnlinked', 'should', t('worldChecks.layer.checkpointUnlinked.message', { doc, checkpoint: quoted(label), list: listOf(loose.map(quoted)), count: loose.length }), [d.id, ...loose.map((g) => `group:${g}`)], me);
+      }
+      if (key !== null) prev = Math.max(prev, k);
+    }
+
+    /* Segmente und Marken ohne Verweis — ein Hinweis je Odcinek. */
+    const empty = (l: Links) => l.towers.length === 0 && l.groups.length === 0 && l.slides.length === 0;
+    /* Ein Kapitel einer Datei ist verlinkt, wenn eine verlinkte Marke in ihm liegt (dann tragen die Marken die Verweise). */
+    const markedIn = (i: number): boolean => {
+      const from = line.segment(i);
+      const to = line.segmentEnd(i);
+      return ep.media !== undefined && from !== null && to !== null && ep.markers.some((m) => !empty(m.links) && m.at >= from && m.at < to);
+    };
+    const bare = [...ep.segments.filter((s, i) => empty(s.links) && s.slides.length === 0 && !markedIn(i)).map((s) => s.id), ...ep.markers.filter((m) => empty(m.links)).map((m) => `${m.id} (${timeText(m.at)})`)];
+    if (bare.length > 0) add('layer.unlinked', 'info', t('worldChecks.layer.unlinked.message', { doc, list: listOf(bare, 8), count: bare.length }), [d.id], me);
+
+    report('episode', d.id, gone, foreign);
+    baseChanged('episode', d.id, ep.authored);
+  }
+
+  /* -- Arkusze --------------------------------------------------------------------------------------------------------------- */
+  for (const d of state.docs('worksheet')) {
+    if (!state.own(d.id)) continue;
+    const ws: Worksheet = readWorksheet(d.id, d.data);
+    const gone: string[] = [];
+    const foreign: string[] = [];
+    for (const p of ws.phases) for (const k of p.tasks) {
+      goneLinks(k.links, gone);
+      for (const s of k.steps) askedQuestion(s.question, d.id, gone, foreign);
+      askedQuestion(k.final, d.id, gone, foreign);
+      askedQuestion(k.formula, d.id, gone, foreign);
+    }
+    report('worksheet', d.id, gone, foreign);
+    baseChanged('worksheet', d.id, ws.authored);
+  }
+
+  /* -- Zajęcia --------------------------------------------------------------------------------------------------------------- */
+  for (const d of state.docs('classsession')) {
+    if (!state.own(d.id)) continue;
+    const cs: ClassSession = readClassSession(d.id, d.data);
+    const gone: string[] = [];
+    const foreign: string[] = [];
+    for (const it of cs.items) {
+      goneLinks(it.links, gone);
+      if (it.kind === 'slides') for (const s of it.slides) if (state.entity(s) === undefined) gone.push(what('slide', s));
+      if (it.kind === 'question') askedQuestion(it.question, d.id, gone, foreign);
+      if (it.kind === 'flow') {
+        const f = state.doc('flow', it.flow);
+        if (f === undefined) gone.push(what('flow', it.flow));
+        else {
+          const steps = new Set((isObject(f.graph) && Array.isArray(f.graph.nodes) ? f.graph.nodes : []).map((n) => (isObject(n) ? str(n.id) : '')));
+          for (const x of [it.from, it.to]) if (x !== undefined && !steps.has(x)) gone.push(what('step', x));
+        }
+      }
+      if (it.kind === 'episode') {
+        const e = state.doc('episode', it.episode);
+        if (e === undefined) gone.push(what('episode', it.episode));
+        else {
+          const segs = new Set(readEpisode(it.episode, e).segments.map((s) => s.id));
+          for (const x of [it.from, it.to]) if (x !== undefined && !segs.has(x)) gone.push(what('segment', x));
+        }
+      }
+      if (it.kind === 'worksheet') {
+        const w = state.doc('worksheet', it.worksheet);
+        if (w === undefined) gone.push(what('worksheet', it.worksheet));
+        else if (it.phase !== undefined && !readWorksheet(it.worksheet, w).phases.some((p) => p.id === it.phase)) gone.push(what('phase', it.phase));
+      }
+    }
+    report('classsession', d.id, gone, foreign);
+    baseChanged('classsession', d.id, cs.authored);
+  }
+
+  /* -- Fragenwege (P3-3): ein Schritt {"episode"} / {"worksheet"} auf ein Dokument, das es nicht gibt ----------------------------------- */
+  for (const d of state.docs('qpath')) {
+    if (!state.own(d.id)) continue;
+    const gone: string[] = [];
+    for (const s of Array.isArray(d.data.steps) ? d.data.steps : []) {
+      if (!isObject(s)) continue;
+      for (const kind of ['episode', 'worksheet'] as const) {
+        const v = str(s[kind]);
+        if (v !== '' && state.doc(kind, v) === undefined) gone.push(what(kind, v));
+      }
+    }
+    if (gone.length > 0) add('layer.linkGone', 'must', t('worldChecks.layer.linkGone.message', { doc: docTitle('qpath', d.id), list: listOf(gone, 8), count: gone.length }), [d.id], state.docRef('qpath', d.id));
+  }
+  return out;
+}
+
+/* -- Für den Import und für die Kontrolle ------------------------------------------------------------------------------------ */
+
+/**
+ * DIE PROBLEME EINES IMPORTS (D37): dieselben Regeln auf dem Stand nach dem Zapis — gemeldet wird nur, was dieser Plan berührt
+ * (seine Einträge und Dokumente, was er löscht, und die Gruppen seiner Fragen vorher und nachher). `must` blockiert den Zapis.
+ */
+export function layerProblems(lib: CogitaLibrary, plan: LayerPlan, media?: LayerMedia): LayerIssue[] {
+  const touched = new Set<string>([...plan.entities.map((e) => e.id), ...plan.docs.map((d) => d.id), ...(plan.removals ?? []).map((r) => r.id)]);
+  for (const e of plan.entities) {
+    for (const g of [readGroup(e.data.group), readGroup(lib.entity(e.id)?.data.group)]) if (g !== undefined) touched.add(`group:${g}`);
+  }
+  /* Ohne eine Spur der Schichten im Plan und in der Baza: nichts zu prüfen (alte Bazy bleiben so schnell wie bisher). */
+  const layered = plan.docs.some((d) => d.kind === 'media' || d.kind === 'episode' || d.kind === 'worksheet' || d.kind === 'classsession'
+      || (d.kind === 'qpath' && Array.isArray(d.data.steps) && d.data.steps.some((s) => isObject(s) && (s.episode !== undefined || s.worksheet !== undefined))))
+    || plan.entities.some((e) => e.data.scope !== undefined || e.data.owner !== undefined)
+    || lib.docs('episode').length + lib.docs('worksheet').length + lib.docs('classsession').length > 0
+    || lib.entities().some((e) => e.kinds.includes('question') && isBoundScope(readScope(e.data.scope)));
+  if (!layered) return [];
+  return check(stateOf(lib, plan), media).filter((i) => i.ids.some((id) => touched.has(id)));
+}
+
+/** DIE BEFUNDE DER SCHICHTEN für die Kontrolle einer Welt (`worldChecks.ts`) — alles Eigene der Baza. */
+export function layerFindings(lib: CogitaLibrary, media?: LayerMedia): LayerIssue[] {
+  return check(stateOf(lib), media);
+}
+
+/** Welche Kennungen von Fragen gebunden sind (für `worldChecks.ts`: diese Fragen prüft der Regelsatz hier, nicht `question.*`). */
+export function boundQuestionIds(lib: CogitaLibrary): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const e of lib.entities()) if (e.kinds.includes('question') && isBoundScope(readScope(e.data.scope))) out.add(e.id);
+  return out;
+}
+
+/** Für den Import: der Stempel eines Dokuments auf dem Stand nach dem Plan (D31). */
+export function stampsFor(lib: CogitaLibrary, plan: LayerPlan, docs: readonly { readonly id: string; readonly kind: OwnerKind; readonly data: Data }[], at = new Date().toISOString()): Map<string, AuthoredStamp> {
+  const out = new Map<string, AuthoredStamp>();
+  if (docs.length === 0) return out;
+  const state = stateOf(lib, plan);
+  for (const d of docs) out.set(d.id, stampIn(state, d.kind, d.data, d.id, at));
+  return out;
+}

@@ -17,6 +17,7 @@ import type { JsonPreview } from '../ui/JsonPanel';
 import { ImportBlocked, structurePreview, type ImportPlan } from './json';
 import { changeSummary, defaultDecisions, editedValue, editText, importSession, type Decisions, type ImportChange, type ImportSession } from './importReview';
 import type { CogitaLibrary } from './store';
+import type { LayerMedia } from './layers/layerChecks';
 import { TexText } from '../ui/tex/Tex';
 import { MessageList } from '../ui/MessageList';
 import { CogitaContext } from './ui';
@@ -35,12 +36,17 @@ interface CrossFound {
  * `options` zeichnet die Durchsicht unter den Plan, `decide` gibt beim Speichern DENSELBEN Plan mit nur dem
  * Angenommenen — oder sagt, was ihn blockiert. Was angenommen ist, gilt für genau dieses Dokument.
  */
-export function useImportReview(lib: CogitaLibrary): {
+export function useImportReview(lib: CogitaLibrary, media?: LayerMedia): {
   preview: (doc: unknown, extra?: boolean) => JsonPreview | { error: string };
   options: (doc: unknown) => ReactNode;
   decide: (doc: unknown) => ImportPlan;
+  /** 2026-12-11 — der Plan des Dokuments, wie vorgeschlagen (dieselben Kennungen): was er an Dateien braucht. */
+  plan: (doc: unknown) => ImportPlan | { error: string };
 } {
   const t = useT();
+  /* 2026-12-11 (Schichten, P5) — die Dateien eines Pakets, die schon gewählt sind: ein Medium mit Datei dort fehlt nicht (`layer.mediaMissing`). */
+  const mediaNow = useRef(media);
+  mediaNow.current = media;
   const [review, setReview] = useState<{ doc: unknown; decisions: Decisions } | null>(null);
   /*
     2026-11-05 (Prompt 24) — VERWEISE IN ANDERE BAZY: nach der Vorschau einmal je Dokument und Stand der Baza gegen jene geprüft
@@ -68,10 +74,10 @@ export function useImportReview(lib: CogitaLibrary): {
   };
   const sessions = useRef<{ lib: CogitaLibrary; map: WeakMap<object, ImportSession> } | null>(null);
   const session = (doc: unknown): ImportSession => {
-    if (typeof doc !== 'object' || doc === null) return importSession(lib, doc);
+    if (typeof doc !== 'object' || doc === null) return importSession(lib, doc, () => mediaNow.current);
     if (sessions.current === null || sessions.current.lib !== lib) sessions.current = { lib, map: new WeakMap() };
     let one = sessions.current.map.get(doc);
-    if (one === undefined) { one = importSession(lib, doc); sessions.current.map.set(doc, one); }
+    if (one === undefined) { one = importSession(lib, doc, () => mediaNow.current); sessions.current.map.set(doc, one); }
     return one;
   };
   const decisionsFor = (doc: unknown): Decisions | null => (review !== null && review.doc === doc ? review.decisions : null);
@@ -99,7 +105,7 @@ export function useImportReview(lib: CogitaLibrary): {
     const add = typeof doc === 'object' && doc !== null ? crossDone.current.get(doc)?.check?.add ?? [] : [];
     return withWorlds(lib, { ...decided.plan, warnings: [...decided.plan.warnings, ...decided.kept] }, add);
   };
-  return { preview, options, decide };
+  return { preview, options, decide, plan: (doc) => session(doc).plan() };
 }
 
 function ImportReview({ session, decisions, onDecisions, incoming }: { session: ImportSession; decisions: Decisions | null; onDecisions: (d: Decisions) => void; incoming: string }) {

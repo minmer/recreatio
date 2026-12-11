@@ -84,7 +84,7 @@ function FormatTree({ sections, onJump }: { sections: readonly JsonSection[]; on
 }
 
 export function JsonPanel({
-  summary, lead, fileName, exportDoc, description, format, preview, options, importLabel, onImport, note, busy = false, open = false
+  summary, lead, fileName, exportDoc, description, format, preview, options, importLabel, onImport, note, busy = false, open = false, load
 }: {
   /** Die Überschrift des Fachs. */
   summary: string;
@@ -107,6 +107,8 @@ export function JsonPanel({
   busy?: boolean;
   /** Gleich offen — etwa in einem Dialog, der nur dafür da ist. */
   open?: boolean;
+  /** 2026-12-11 — noch andere Dateien zum Laden (etwa ein ZIP-Paket): `read` gibt den Text des Dokuments (`null`: nichts). */
+  load?: { readonly accept: string; readonly read: (file: File) => Promise<string | null> };
 }) {
   const t = useT();
   const [exported, setExported] = useState<string | null>(null);
@@ -249,11 +251,16 @@ export function JsonPanel({
                 <button type="button" className="wk-link-btn" disabled={working} onClick={() => file.current?.click()}>{t('ui.json.loadFile')}</button>
                 {text !== '' && <button type="button" className="wk-link-btn" disabled={working} onClick={() => setText('')}>{t('ui.json.clear')}</button>}
                 <input
-                  ref={file} type="file" accept=".json,application/json" hidden
+                  ref={file} type="file" accept={load === undefined ? '.json,application/json' : `.json,application/json,${load.accept}`} hidden
                   onChange={(e) => {
                     const one = e.target.files?.[0];
                     e.target.value = '';
-                    if (one !== undefined) void one.text().then((value) => { setText(value); setDone(null); });
+                    if (one === undefined) return;
+                    if (load !== undefined && !one.name.toLowerCase().endsWith('.json')) {
+                      void load.read(one).then((value) => { if (value !== null) { setText(value); setDone(null); setFailed(null); } }, (err: unknown) => setFailed(err instanceof Error ? err.message : t('ui.json.importFailed')));
+                      return;
+                    }
+                    void one.text().then((value) => { setText(value); setDone(null); });
                   }}
                 />
               </div>

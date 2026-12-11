@@ -323,10 +323,11 @@
       "other": "{count} Orte ohne Pfad (direkt gelernt): {names}"
     },
     "cardsWithoutSlide": {
-      "one": "{count} Karte ohne Folie (direkt gelernt): {names}",
-      "other": "{count} Karten ohne Folie (direkt gelernt): {names}"
+      "one": "{count} Karte in einem Turm, zu dem keine Folie führt (direkt gelernt): {names}",
+      "other": "{count} Karten in einem Turm, zu dem keine Folie führt (direkt gelernt): {names}"
     },
-    "lineStartsMid": "Der Pfad beginnt mitten in der Welt (dort eine Kreuzung): {names}",
+    "cardsTaughtByUnit": "Karten ohne eigene Folie ({count} in {towers} Türmen) lehren die Folien der Erzählung ihres Turms als Ganzes — beabsichtigt: {names}",
+    "lineStartsMid": "Pfade, die mitten in der Welt beginnen ({count}), an einem Turm, den ihre Einheit verlangt — beabsichtigt, wenn eine Einheit auf früheren Türmen aufbaut: {names}",
     "noRoute": "Kein Weg gefunden — gerade gezogen: {names}",
     "mislabelledRegion": "Farbgebiet nach einem Thema benannt, das nicht seine Mitte ist: „{name}” (Mitte: {names}) — im Widok selbst benennen",
     "unitMissing": "Der Teil der Geschichte existiert nicht: {names}"

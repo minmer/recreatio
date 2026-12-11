@@ -31,7 +31,7 @@
  * und das Thema als Frage, dessen Wissen sich aufdecken lässt [C4].
  */
 
-import { checkBuild, checkCode, checkDate, checkFlash, checkGaps, checkMany, checkMatch, checkNumber, checkOne, checkOrder, checkPoint, checkText, checkTrueFalse, GAP_RULE, readDateAnswer, readRule, TEXT_RULE, type AnswerForm, type FlashGrade, type Outcome, type PointGiven, type TextRule } from './check';
+import { checkBuild, checkCode, checkDate, checkFlash, checkGaps, checkMany, checkMatch, checkNumber, checkOne, checkOrder, checkPoint, checkText, checkTrueFalse, GAP_RULE, readDateAnswer, readRule, readSigFigs, TEXT_RULE, type AnswerForm, type FlashGrade, type Outcome, type PointGiven, type TextRule } from './check';
 import { ancestors, evaluate, readGraph, upstreamFailed, type Graph, type RunOutput } from './graph';
 import { dateKey, fieldsOf, plainOf, richBlocks, readNumber, valuesOf, type DatePrecision, type Entity, type Lookup } from './schema';
 import { type AnswerSpec, type Card, type CardTest, type CodeTest, type Fragment, type GapSlot, type Item, type ParamValue, type PromptPart, type TemplateContext, cardKey, hashOf, lines, num, readParams, rngOf, shuffle, shuffleAway, shuffledPairs, stable, str } from './cardBasics';
@@ -48,6 +48,7 @@ import { isObject } from '../core/jsonKit';
 import { groupId, readGroup } from './variants';
 import { readMap } from '../ui/geo/mapSpec';
 import { readTime } from './rules';
+import { isBoundScope, readOwner, readScope } from './layers/layers';
 
 /** Was als richtig gilt, ohne die Reihenfolge, in der es gezeigt wird — gemischte Wahlmöglichkeiten ändern nichts. */
 function expectedOf(answer: AnswerSpec): unknown {
@@ -580,7 +581,7 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
       /* 2026-10-23 (Schritt 13) — die Grösse: genannt, sonst die der Einheit, wenn diese eindeutig ist. */
       const quantity = kindById(str(d.quantity))?.id ?? guessKind(str(d.unit));
       const values = answers.map((one) => numberAnswer(one, str(d.unit), quantity)).filter((n): n is number => n !== null);
-      answer = values.length === 0 ? null : { form, values, tolerance: Math.max(0, num(d.tolerance, 0)), relative: d.relative === true, unit: str(d.unit), ...(quantity === undefined ? {} : { quantity }) };
+      answer = values.length === 0 ? null : { form, values, tolerance: Math.max(0, num(d.tolerance, 0)), relative: d.relative === true, unit: str(d.unit), ...(quantity === undefined ? {} : { quantity }), ...(readSigFigs(d.sigFigs) === undefined ? {} : { sigFigs: readSigFigs(d.sigFigs)! }) };
       break;
     }
     case 'date': {
@@ -668,6 +669,9 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
   const facts = partFacts(entity.id, d, answer, flatPrompt);
   const hints = hintsOf(d);
   const group = readGroup(d.group);
+  /* 2026-12-11 (Schichten, `layers/layers.ts`) — eine gebundene Frage (Odcinek, Arkusz, Zajęcia) und ihr Besitzer; fehlt "scope": Basis. */
+  const scope = readScope(d.scope);
+  const owner = readOwner(d.owner);
   /* 2026-12-07 — wie lange sie im Vergleich braucht (Zawody: ihre Uhren und das Bonusfenster wachsen mit). */
   const time = readTime(d.time);
   /* 2026-12-06 — die Karte der Frage (`ui/geo/mapSpec.ts`); was nicht stimmt, sagt die Vorschau des Imports. */
@@ -710,6 +714,7 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
     ...(d.alwaysAsk === true || d.alwaysAsk === 'true' ? { alwaysAsk: true as const } : {}),
     /* 2026-12-06 (Fassungen, `variants.ts`) — Fragen derselben Gruppe prüfen dasselbe. */
     ...(group === undefined ? {} : { group: groupId(group) }),
+    ...(isBoundScope(scope) ? { scope, ...(owner === undefined ? {} : { owner }) } : {}),
     ...(time === undefined ? {} : { time }),
     ...(map === undefined ? {} : { map }),
     ...(drawing === undefined ? {} : { drawing }),

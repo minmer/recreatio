@@ -438,7 +438,10 @@
     "explore": "Przegląd",
     "world": "Mapa świata",
     "graphics": "Grafiki",
-    "contests": "Zawody"
+    "contests": "Zawody",
+    "episodes": "Odcinki",
+    "worksheets": "Arkusze",
+    "classSessions": "Zajęcia"
   },
   "home": {
     "oldEntries": "Stare wpisy ({count})",

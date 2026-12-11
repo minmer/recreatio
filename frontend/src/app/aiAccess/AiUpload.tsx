@@ -26,9 +26,11 @@ export function AiUpload({ secret }: { secret: string }) {
   const send = async (file: File) => {
     setState({ step: 'sending', name: file.name });
     try {
-      const text = await file.text();
-      try { JSON.parse(text); } catch { setState({ step: 'failed', message: t('aiAccess.upload.notJson') }); return; }
-      const res = await fetch(`${API}/ai/upload/${encodeURIComponent(token)}`, { method: 'POST', body: text, headers: { 'Content-Type': 'application/json' } });
+      /* 2026-12-11 (Schichten) — ein ZIP-Paket (course.json + Medien) geht unverändert hin; der Dienst liest nur course.json und die Dateinamen. */
+      const zip = /\.zip$/i.test(file.name) || file.type === 'application/zip' || file.type === 'application/x-zip-compressed';
+      const text = zip ? '' : await file.text();
+      if (!zip) { try { JSON.parse(text); } catch { setState({ step: 'failed', message: t('aiAccess.upload.notJson') }); return; } }
+      const res = await fetch(`${API}/ai/upload/${encodeURIComponent(token)}`, { method: 'POST', body: zip ? file : text, headers: { 'Content-Type': zip ? 'application/zip' : 'application/json' } });
       const body = await res.json().catch(() => null) as { upload?: string; characters?: number } | null;
       if (res.status === 404) { setState({ step: 'failed', message: t('aiAccess.upload.expired') }); return; }
       if (res.status === 413) { setState({ step: 'failed', message: t('aiAccess.upload.tooLarge') }); return; }
@@ -47,7 +49,7 @@ export function AiUpload({ secret }: { secret: string }) {
       {(state.step === 'pick' || state.step === 'failed') && (
         <label className="wk-btn">
           {t('aiAccess.upload.choose')}
-          <input type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f !== undefined) void send(f); e.target.value = ''; }} />
+          <input type="file" accept=".json,application/json,.zip,application/zip" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f !== undefined) void send(f); e.target.value = ''; }} />
         </label>
       )}
       {state.step === 'sending' && <p role="status">{t('aiAccess.upload.sending', { name: state.name })}</p>}

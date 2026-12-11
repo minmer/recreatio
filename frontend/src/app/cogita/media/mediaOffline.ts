@@ -1,0 +1,65 @@
+/**
+ * 2026-12-11 — MEDIEN OHNE NETZ (documentation/cogita-layers/DESIGN.md §5, D23).
+ *
+ * Wie die Wiederholungen einer Baza (`settings.offline`, `offline.ts`): was dort genannt ist, hält das Gerät bereit. Für Medien
+ * heisst das — ein Odcinek (oder ein Medium selbst) steht in `settings.offline` — seine Dateien liegen im Cache des Browsers
+ * (`rc-media-<baza>`), VERSIEGELT, Stück für Stück, wie sie vom Dienst kommen. Der Service Worker (`media-sw.js`) und das
+ * Abspielen ohne Worker sehen zuerst dort nach. Offene Bytes und Schlüssel kommen nie auf die Platte. Im strengen Betrieb
+ * („tab": das Gerät behält nichts) bleibt auch der Cache leer.
+ */
+
+import type { MediaDoc } from '../layers/layers';
+import type { CogitaLibrary } from '../store';
+import { mediaCacheName, mediaCacheUrl, MEDIA_CACHE_ORIGIN } from './mediaSeal';
+import { fetchSealedPiece, mediaAccessOf, openMedia } from './mediaStore';
+
+const hasCache = (): boolean => typeof caches !== 'undefined';
+
+/** Soll das Gerät diese Dinge ohne Netz halten? — ein Odcinek, ein Medium (seine Kennung in `settings.offline`). */
+export function offlineWanted(lib: CogitaLibrary, ids: readonly string[]): boolean {
+  const kept = lib.settings().offline;
+  return ids.some((id) => id !== '' && kept.includes(id));
+}
+
+/** Die Medien einer Baza bereithalten (fehlende Stücke holen). `onProgress(Stücke, alle)`. */
+export async function keepOffline(lib: CogitaLibrary, media: readonly MediaDoc[], onProgress?: (done: number, total: number) => void): Promise<void> {
+  if (!hasCache() || mediaAccessOf(lib)?.keeps === false) return;
+  const list = media.filter((m) => m.file !== undefined);
+  const total = list.reduce((n, m) => n + (m.file?.pieces ?? 0) + 1, 0);
+  let done = 0;
+  void (navigator.storage?.persist?.() ?? Promise.resolve(false)).catch(() => false);
+  for (const m of list) {
+    const o = await openMedia(lib, m);
+    const cache = await caches.open(mediaCacheName(o.libraryId));
+    await cache.put(mediaCacheUrl(o.fileId, 'head'), new Response(o.start as BlobPart, { headers: { 'X-Epoch': String(o.epoch), 'Content-Type': 'application/octet-stream' } }));
+    onProgress?.(++done, total);
+    for (let i = 0; i < o.layout.pieces; i++) {
+      if ((await cache.match(mediaCacheUrl(o.fileId, i))) === undefined) {
+        const sealed = await fetchSealedPiece(o, i);
+        await cache.put(mediaCacheUrl(o.fileId, i), new Response(sealed as BlobPart, { headers: { 'Content-Type': 'application/octet-stream' } }));
+      }
+      onProgress?.(++done, total);
+    }
+  }
+}
+
+/** Wie viel eines Mediums das Gerät hält: Stücke (mit dem Kopf) und alle. */
+export async function offlineState(lib: CogitaLibrary, media: MediaDoc): Promise<{ readonly kept: number; readonly total: number }> {
+  const file = media.file;
+  if (file === undefined || !hasCache()) return { kept: 0, total: 0 };
+  const cache = await caches.open(mediaCacheName(file.library ?? lib.libraryId));
+  let kept = (await cache.match(mediaCacheUrl(file.file, 'head'))) === undefined ? 0 : 1;
+  for (let i = 0; i < file.pieces; i++) if ((await cache.match(mediaCacheUrl(file.file, i))) !== undefined) kept += 1;
+  return { kept, total: file.pieces + 1 };
+}
+
+/** Was nicht mehr gehalten werden soll, fort — alles ausser den Dateien in `keep` (ohne `keep`: alles der Baza). */
+export async function dropOffline(lib: CogitaLibrary, keep: readonly MediaDoc[] = []): Promise<void> {
+  if (!hasCache()) return;
+  const keepIds = new Set(keep.map((m) => m.file?.file).filter((x): x is string => x !== undefined));
+  const cache = await caches.open(mediaCacheName(lib.libraryId));
+  for (const request of await cache.keys()) {
+    const fileId = request.url.startsWith(MEDIA_CACHE_ORIGIN) ? request.url.slice(MEDIA_CACHE_ORIGIN.length).split('/')[0] ?? '' : '';
+    if (!keepIds.has(fileId)) await cache.delete(request);
+  }
+}

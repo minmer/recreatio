@@ -89,6 +89,10 @@ const Explore = lazy(() => import('./explore/Explore').then((m) => ({ default: m
 const GraphicsTab = lazy(() => import('./GraphicsTab').then((m) => ({ default: m.GraphicsTab })));
 const ContestTab = lazy(() => import('./contest/ContestHost').then((m) => ({ default: m.ContestTab })));
 const WorldScreen = lazy(() => import('./worldmap/WorldScreen').then((m) => ({ default: m.WorldScreen })));
+/* 2026-12-11 (Schichten, documentation/cogita-layers/DESIGN.md) — Odcinki, Arkusze, Zajęcia: je ein eigenes Bündel. */
+const EpisodeTab = lazy(() => import('./episode/EpisodeTab').then((m) => ({ default: m.EpisodeTab })));
+const WorksheetTab = lazy(() => import('./worksheet/WorksheetTab').then((m) => ({ default: m.WorksheetTab })));
+const ClassSessionTab = lazy(() => import('./classSession/ClassSessionTab').then((m) => ({ default: m.ClassSessionTab })));
 
 /** Die Klasse, in der ich (als Schüler) mit dieser Baza lerne — `null`: keine; `undefined`: wird nachgesehen. Autoren: keine. */
 function useClassArea(libraryId: string, writes: boolean): string | null | undefined {
@@ -147,7 +151,8 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
   const old = useMemo(() => (writes && part === 'knowledge' ? oldEntriesOf(lib.store, known).length : 0), [writes, part, lib.store, lib.revision, known]);
   /* 2026-11-02 — wer nur liest, sieht „Nagrody" nur, wenn die Nauka Punkte zählt (Motywacja „Punkty i nagrody"). */
   const rewardsOn = lib.settings().motivation === 'rewards';
-  const readerLearn = rewardsOn ? LEARN_READER_TABS : LEARN_READER_TABS.filter(([slug]) => slug !== 'nagrody');
+  /* 2026-12-11 (Schichten) — Odcinki und Arkusze nur, wenn die Baza welche hat. */
+  const readerLearn = LEARN_READER_TABS.filter(([slug]) => (slug !== 'nagrody' || rewardsOn) && (slug !== 'odcinki' || lib.docs('episode').length > 0) && (slug !== 'arkusze' || lib.docs('worksheet').length > 0));
   const tabs: readonly (readonly [string, string])[] = part === 'knowledge' ? (writes ? KNOWLEDGE_TABS : KNOWLEDGE_READER_TABS) : (writes ? LEARN_TABS : readerLearn);
   const more: readonly (readonly [string, string])[] = !writes ? [] : part === 'knowledge'
     ? (old > 0 || trail[0] === 'stare' ? [...KNOWLEDGE_MORE, ['stare', t('cogitaViews.home.oldEntries', { count: old })]] : KNOWLEDGE_MORE)
@@ -209,6 +214,10 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
       {tab === 'przeglad' && <Suspense fallback={<Loading />}><Explore /></Suspense>}
       {/* 2026-12-02 — Zawody: das Pult und (…/ekran) die Leinwand, die entscheidet. */}
       {tab === 'zawody' && <Suspense fallback={<Loading />}><ContestTab trail={trail.slice(1)} cards={cards ?? null} go={(...rest) => go('zawody', ...rest)} /></Suspense>}
+      {/* 2026-12-11 (Schichten) — Odcinki (Erzählschicht), Arkusze (Druck und Lauf), Zajęcia (die Leinwand der Stunde). */}
+      {tab === 'odcinki' && <Suspense fallback={<Loading />}><EpisodeTab trail={trail.slice(1)} learner={learner} go={(...rest) => go('odcinki', ...rest)} /></Suspense>}
+      {tab === 'arkusze' && <Suspense fallback={<Loading />}><WorksheetTab trail={trail.slice(1)} learner={learner} go={(...rest) => go('arkusze', ...rest)} /></Suspense>}
+      {tab === 'zajecia' && <Suspense fallback={<Loading />}><ClassSessionTab trail={trail.slice(1)} learner={learner} go={(...rest) => go('zajecia', ...rest)} /></Suspense>}
       {tab === 'sesje' && <SessionsTab trail={trail.slice(1)} go={(...rest) => go('sesje', ...rest)} />}
       {/* 2026-12-03 — Postępy neu geordnet: Uczący się | Moje postępy, Abschnitte statt zehn Klappen (`Progress.tsx`). */}
       {tab === 'postepy' && <ProgressTab learner={learner} cards={cards ?? null} trail={trail.slice(1)} go={(...rest) => go('postepy', ...rest)} />}

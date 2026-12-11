@@ -10,9 +10,34 @@ import { useT } from '../core/i18n';
 import { Loading } from '../ui/Loading';
 import { useAsyncKeep, useCtx } from './ui';
 import { worldChecks, type CheckWeight, type WorldCheckReport, type WorldFinding } from './worldChecks';
+import type { CogitaLibrary } from './store';
+import { readMediaDoc } from './layers/layers';
+import type { LayerMedia, LayerMediaState } from './layers/layerChecks';
 
 /** So viele Befunde je Code stehen offen da (die übrigen gezählt). */
 const SHOWN = 40;
+
+/**
+ * 2026-12-11 (Schichten, P5, D32) — OB SICH DIE DATEIEN ÖFFNEN: nur der Browser hat die Schlüssel; der Kopf jeder hochgeladenen Datei
+ * wird geöffnet (`mediaReadable`). Ohne Netz wird nichts gefragt — „nicht zu öffnen" hiesse dort nur „kein Netz"; dann gilt ein
+ * Medium mit Datei als da, wie beim Dienst.
+ */
+async function probeMedia(lib: CogitaLibrary): Promise<LayerMedia | undefined> {
+  const docs = lib.docs('media').filter((d) => lib.isOwn(d.id)).map((d) => readMediaDoc(d.id, d.data)).filter((m) => m.file !== undefined);
+  if (docs.length === 0 || (typeof navigator !== 'undefined' && navigator.onLine === false)) return undefined;
+  const { mediaReadable } = await import('./media/mediaStore');
+  const known = probed.get(lib) ?? new Map<string, LayerMediaState>();
+  probed.set(lib, known);
+  const states = await Promise.all(docs.map(async (m) => {
+    const key = `${m.file!.library ?? ''}/${m.file!.file}`;
+    const state = known.get(key) ?? await mediaReadable(lib, m).catch(() => 'ok' as const);
+    if (state !== 'missing') known.set(key, state);
+    return [m.id, state] as const;
+  }));
+  return new Map(states);
+}
+/** Eine Datei wird je Sitzung einmal geöffnet (eine neue Datei hat eine neue Kennung); „fehlt" wird jedes Mal neu gefragt. */
+const probed = new WeakMap<CogitaLibrary, Map<string, LayerMediaState>>();
 
 export function WorldChecksPanel({ onOpen }: { onOpen: (id: string) => void }) {
   const t = useT();
@@ -21,8 +46,9 @@ export function WorldChecksPanel({ onOpen }: { onOpen: (id: string) => void }) {
   const [report] = useAsyncKeep<WorldCheckReport | null>(async () => {
     try {
       const { cards } = await lib.cards();
+      const media = await probeMedia(lib);
       setFailed(null);
-      return worldChecks(lib, { cards });
+      return worldChecks(lib, { cards, ...(media === undefined ? {} : { media }) });
     } catch (e) {
       setFailed(e instanceof Error ? e.message : String(e));
       return null;

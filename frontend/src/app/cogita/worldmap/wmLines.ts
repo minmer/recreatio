@@ -963,11 +963,28 @@ export function linesOf(world: World, given: readonly Flow[], opts: { readonly m
   for (const s of sections.values()) { touched.add(s.from); touched.add(s.to); }
   const lonely = world.order.filter((p) => !touched.has(p));
   if (lonely.length > 0) issues.push({ code: 'placesWithoutLine', level: 'info', ids: lonely.slice(0, 40), data: { count: lonely.length } });
+  /*
+    2026-12-11 (Schichten, SPEC §7.1, D33/D50) — KARTEN OHNE EIGENE FOLIE: die Fragen eines Turms (und ihre Gruppen) lehrt die Erzählung
+    seiner Einheit als Ganzes — eine Gruppe braucht keine Folie, die jede Frage beantwortet. Einzeln gemeldet wird nur ein Turm, zu dem
+    kein Abschnitt mit Folien führt (keine Folie kommt vor seinen Karten); alle anderen stehen in EINER Zeile für die ganze Welt.
+  */
+  const slidesTo = new Set<string>();
+  for (const s of sections.values()) if (s.slides > 0) slidesTo.add(s.to);
+  const taughtByUnit: string[] = [];
+  let taughtCards = 0;
   for (const p of world.order) {
     const without = (world.places.get(p)?.cards ?? []).filter((k) => !introducedBy.has(k)).length;
-    if (without > 0 && touched.has(p)) issues.push({ code: 'cardsWithoutSlide', level: 'info', ids: [p], data: { count: without } });
+    if (without === 0 || !touched.has(p)) continue;
+    if (slidesTo.has(p)) { taughtByUnit.push(p); taughtCards += without; continue; }
+    issues.push({ code: 'cardsWithoutSlide', level: 'info', ids: [p], data: { count: without } });
   }
-  for (const l of lines.values()) if (l.start !== null && l.start !== HOME) issues.push({ code: 'lineStartsMid', level: 'info', ids: [l.id, l.start] });
+  if (taughtByUnit.length > 0) issues.push({ code: 'cardsTaughtByUnit', level: 'info', ids: taughtByUnit.slice(0, 40), data: { count: taughtCards, towers: taughtByUnit.length } });
+  /*
+    2026-12-11 (D34/D50) — EINE LINIE MITTEN IN DER WELT: ihre Einheit verlangt Türme, sie beginnt am tiefsten davon (R3) — so, wie der
+    Leitfaden Einheiten baut. Kein Fehler je Linie, sondern EINE Zeile für die ganze Welt.
+  */
+  const midLines = [...lines.values()].filter((l) => l.start !== null && l.start !== HOME).map((l) => l.id);
+  if (midLines.length > 0) issues.push({ code: 'lineStartsMid', level: 'info', ids: midLines.slice(0, 40), data: { count: midLines.length } });
 
   /* Korrektur 7 — Mitglieder einer Einheit (Struktur „up" auf sie), die ihre Erzählung nicht als Abstecher ruft. */
   const unitOfLine = new Map([...lines.values()].filter((l) => l.unit !== undefined).map((l) => [l.id, l.unit!] as const));

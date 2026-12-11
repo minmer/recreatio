@@ -15,6 +15,7 @@
 import { t } from '../core/i18n';
 import { readGroup, refList as refIds } from './variants';
 import { labelOf, type Entity, type KindDef, type Lookup } from './schema';
+import { readScope } from './layers/layers';
 
 const LIMIT = 10;
 
@@ -65,11 +66,18 @@ export function variantImportWarnings(lib: BaseLike, plan: Planned): string[] {
     if (!touched.has(group)) continue;
     if (members.length === 1) { push('single', t('cogitaData.import.variants.single', { group, name: nameOf(members[0].id) })); continue; }
     const aboutOf = (d: Readonly<Record<string, unknown>>) => [...new Set(refIds(d.about))].sort().join('|');
-    if (new Set(members.map((m) => aboutOf(m.data))).size > 1) {
-      push('about', t('cogitaData.import.variants.about', { group, list: members.map((m) => `${nameOf(m.id)} (${refIds(m.data.about).map(nameOf).join(', ') || '—'})`).join('; ') }));
+    /*
+      2026-12-11 (Schichten, SPEC §7.1) — eine gebundene Fassung (Odcinek, Arkusz, Zajęcia) wird nie in einem Turm gefragt: ohne "about"
+      und ohne "core" ist sie so gewollt. Verglichen werden die Basisfassungen und gebundene nur, wenn sie selbst "about" nennen.
+    */
+    const isBase = (d: Readonly<Record<string, unknown>>) => readScope(d.scope) === 'base';
+    const aboutMembers = members.filter((m) => isBase(m.data) || refIds(m.data.about).length > 0);
+    const coreMembers = members.filter((m) => isBase(m.data));
+    if (new Set(aboutMembers.map((m) => aboutOf(m.data))).size > 1) {
+      push('about', t('cogitaData.import.variants.about', { group, list: aboutMembers.map((m) => `${nameOf(m.id)} (${refIds(m.data.about).map(nameOf).join(', ') || '—'})`).join('; ') }));
     }
-    const differs = (key: string, on: (v: unknown) => boolean) => { const n = members.filter((m) => on(m.data[key])).length; return n > 0 && n < members.length; };
-    if (differs('core', (v) => v === true || v === 'true')) push('core', t('cogitaData.import.variants.core', { group }));
+    const differs = (key: string, on: (v: unknown) => boolean, among = members) => { const n = among.filter((m) => on(m.data[key])).length; return n > 0 && n < among.length; };
+    if (differs('core', (v) => v === true || v === 'true', coreMembers)) push('core', t('cogitaData.import.variants.core', { group }));
     if (differs('evidence', (v) => v === false || v === 'false')) push('flags', t('cogitaData.import.variants.evidence', { group }));
     if (differs('alwaysAsk', (v) => v === true || v === 'true')) push('flags', t('cogitaData.import.variants.alwaysAsk', { group }));
   }

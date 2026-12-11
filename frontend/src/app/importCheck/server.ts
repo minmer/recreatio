@@ -24,6 +24,9 @@ interface Input {
   readonly base?: unknown;
   readonly lang?: unknown;
   readonly texts?: unknown;
+  /** 2026-12-11 (Schichten) — check_import: die Dateien eines ZIP-Pakets; get_world_checks: je Medium (Kennung) "ok" | "missing" | "unreadable". */
+  readonly packageFiles?: unknown;
+  readonly media?: unknown;
 }
 
 interface I18nStore {
@@ -46,7 +49,7 @@ export async function recreatioImportCheck(input: string, dicts: string): Promis
   const lang: Lang = isLang(req.lang) ? req.lang : 'pl';
   useDicts(lang, JSON.parse(dicts) as Partial<Record<Lang, Record<string, Dictionary>>>);
   const base = typeof req.base === 'object' && req.base !== null ? req.base as KnowledgeSnapshot : undefined;
-  const result = await checkImport(typeof req.format === 'string' ? req.format : '', req.document, { ...(base === undefined ? {} : { base }), ...(req.texts === undefined ? {} : { texts: req.texts }) });
+  const result = await checkImport(typeof req.format === 'string' ? req.format : '', req.document, { ...(base === undefined ? {} : { base }), ...(req.texts === undefined ? {} : { texts: req.texts }), ...(Array.isArray(req.packageFiles) ? { packageFiles: req.packageFiles.filter((x): x is string => typeof x === 'string') } : {}) });
   return JSON.stringify(result);
 }
 
@@ -64,7 +67,8 @@ export async function recreatioWorldChecks(input: string, dicts: string): Promis
   if (typeof req.base !== 'object' || req.base === null) throw new Error('no base');
   const made = await restoreBase(req.base as KnowledgeSnapshot);
   const { cards } = await made.lib.cards();
-  return JSON.stringify({ ...worldChecks(made.lib, { cards }), restored: { entries: made.entries, kinds: made.kinds, docs: made.docs, missing: made.missing } });
+  const media = typeof req.media === 'object' && req.media !== null ? new Map(Object.entries(req.media).filter((e): e is [string, 'ok' | 'missing' | 'unreadable'] => e[1] === 'ok' || e[1] === 'missing' || e[1] === 'unreadable')) : undefined;
+  return JSON.stringify({ ...worldChecks(made.lib, { cards, ...(media === undefined ? {} : { media }) }), restored: { entries: made.entries, kinds: made.kinds, docs: made.docs, missing: made.missing } });
 }
 
 (globalThis as { recreatioWorldChecks?: typeof recreatioWorldChecks }).recreatioWorldChecks = recreatioWorldChecks;

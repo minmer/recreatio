@@ -434,7 +434,10 @@
       "lines": "Richtige Zeilen",
       "roles": "Rollen",
       "labels": "Zeilen und Rollen",
-      "spans": "Richtige Bereiche"
+      "spans": "Richtige Bereiche",
+      "scope": "Kontext",
+      "owner": "Besitzer (Episode, Arbeitsblatt, Stunde)",
+      "sigFigs": "Gültige Ziffern"
     },
     "says": {
       "prompt": "Text der Frage; bei „Wahr oder falsch“ — die Aussage, bei einer Karteikarte — ihre Vorderseite, bei einer Lücke — der Text mit der Lücke [[Wort]] (mehrere Lücken: jede einzeln). Formeln: $…$ im Satz, $$…$$ abgesetzt",
@@ -495,7 +498,10 @@
       "lines": "Die Zeilen des Abschnitts, die die Aufgabe beantworten, z. B. \"3-5, 9\" (Art lines)",
       "roles": "Die Rollen zur Auswahl, eine je Zeile, z. B. Erzähler, Hektor, Achilles (Art label)",
       "labels": "Eine Zeile je markierte Zeile oder Bereich: \"1: Hektor\", \"3-4: Achilles\" (Art label)",
-      "spans": "Die Bereiche, die als gefunden zählen, z. B. \"12-15; 30-31\" (Art span)"
+      "spans": "Die Bereiche, die als gefunden zählen, z. B. \"12-15; 30-31\" (Art span)",
+      "scope": "Wo die Frage gestellt wird: base (Vorgabe) — überall, wie jede bisherige Frage; narrative, worksheet oder class — nur in der Episode, dem Arbeitsblatt oder der Unterrichtsstunde unter „Besitzer“. Eine gebundene Frage zählt für ihre Gruppe wie jede andere Fassung, aber Wiederholungen, Eroberung, Einstufung und Stichproben stellen sie nie; ihre Gruppe braucht mindestens eine Frage der Basis.",
+      "owner": "Die Episode, das Arbeitsblatt oder die Unterrichtsstunde, die diese Frage stellt (ihre Kennung; im JSON ihr @name) — nötig, wenn der Kontext nicht base ist, und von der passenden Art.",
+      "sigFigs": "Wie viele gültige Ziffern die Antwort haben darf, [min, max], z. B. [2, 4] (number); leer: nicht geprüft"
     },
     "inverse": {
       "about": "Fragen",
@@ -519,6 +525,12 @@
         "both": "beides",
         "self": "nur allein",
         "lesson": "nur im Unterricht"
+      },
+      "scope": {
+        "base": "Basis",
+        "narrative": "Erzählung (Episode)",
+        "worksheet": "Arbeitsblatt",
+        "class": "Unterrichtsstunde"
       }
     },
     "name": "Frage"
@@ -544,7 +556,11 @@
     "qpath": "Weg zu einer Frage",
     "feedback": "Rückmeldung",
     "unit": "Unterrichtseinheit",
-    "graphic": "Grafik"
+    "graphic": "Grafik",
+    "media": "Mediendatei",
+    "episode": "Episode",
+    "worksheet": "Arbeitsblatt",
+    "classsession": "Unterrichtsstunde"
   },
   "questionGroup": {
     "write": "Du schreibst die Antwort",
@@ -884,7 +900,17 @@
     "progressSummary": "Mein Fortschritt als JSON",
     "progressLead": "Deine Antworten in dieser Wissensbasis — Karte, wie gut, wann, wie lange und was angegeben wurde — zum Aufbewahren oder zur Auswertung mit KI. Der Import fügt deinem Fortschritt Antworten hinzu, die noch fehlen; er ändert und löscht nichts und speichert nie für jemand anderen.",
     "progressFile": "fortschritt-{name}.json",
-    "progressImport": "Zu meinem Fortschritt hinzufügen"
+    "progressImport": "Zu meinem Fortschritt hinzufügen",
+    "packageTitle": "Kurs mit Medien als ZIP-Paket",
+    "packageLead": "Das JSON nennt jede Aufnahme nur mit ihrem Pfad im Paket („package“). Das ZIP enthält course.json und die Dateien unter media/ — lade es oben im Import („Datei laden“), um den Kurs mit seinen Aufnahmen in eine andere Basis zu bringen.",
+    "packageDownload": "ZIP-Paket herunterladen",
+    "packagePacking": "Wird gepackt… {percent} %",
+    "packageFile": "kurs-{name}.zip",
+    "mediaTitle": "Mediendateien",
+    "mediaReady": "{ready} von {count} Dateien sind gewählt. Hochgeladen (verschlüsselt) werden sie erst beim Speichern.",
+    "mediaMissing": "„{name}“ braucht die Datei {path}.",
+    "mediaNoPath": "„{name}“ nennt keine Datei („package“) — lade sie nach dem Import in ihrer Episode hoch.",
+    "mediaPick": "Dateien wählen…"
   },
   "kindRemoval": {
     "foreign": "Die Art „{name}“ stammt aus einer anderen Wissensbasis (einer Quelle) — lösche sie dort oder trenne diese Quelle in den Einstellungen.",

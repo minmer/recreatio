@@ -47,6 +47,7 @@ import { RECOMMENDED_LEVELS } from './worldmap/wmRuns';
 import type { Lines, World, WmIssue } from './worldmap/wmTypes';
 import { trimmed as str } from '../core/jsonKit';
 import { unitOf } from './variants';
+import { boundQuestionIds, layerFindings, type LayerMedia } from './layers/layerChecks';
 
 export type CheckWeight = 'must' | 'should' | 'info';
 
@@ -171,6 +172,11 @@ const readName = (data: Readonly<Record<string, unknown>>, fallback: string): st
 interface WorldCheckInput {
   /** Die Karten der Baza (`lib.cards()`): woraus die Karte Türme und ihre Fragen liest. */
   readonly cards: readonly Card[];
+  /**
+   * 2026-12-11 (Schichten) — was der Aufrufer über die Medien weiss (je Kennung des Medium-Dokuments): die App prüft ihre Köpfe
+   * (`mediaReadable`), der Dienst kennt nur, ob es die Datei gibt (D32). Fehlt es: mit Datei gilt ein Medium als da.
+   */
+  readonly media?: LayerMedia;
 }
 
 /** Der Widok, der die Türme nennt: der erste mit `"style": "world"`, sonst keiner (dann abgeleitet, wie die Karte). */
@@ -243,10 +249,24 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   /* 2026-12-06 (Eigentümer) — eine Vorhersage auf einem Pfad zum Selbstlernen (`"use": "self"`) ist die angekündigte Aufgabe der Eröffnung, die nicht zählt: eine Frage des Turms, keine der Klasse. */
   for (const f of winput.flows) if (f.use !== 'self') for (const n of f.graph.nodes) if (isPredict(n)) { const e = stepEntryOf(n); if (e !== null) predicted.add(e); }
 
-  /* -- Fragen ----------------------------------------------------------------------------------------------------------------- */
+  /*
+    -- Fragen -----------------------------------------------------------------------------------------------------------------
+    2026-12-11 (Schichten, SPEC §7.1) — eine gebundene Frage (`scope` narrative / worksheet / class) steht absichtlich in keinem Turm und
+    lehrt über ihre Gruppe: kein `question.noTower` / `untaught` / `flash` / `noExplainSlide` / `classInTower` / `noExplanation` (Hilfe
+    nach einem Fehler kommt aus der Basis). Was für sie gilt, prüft `layerChecks.ts` (`layer.*`); ihre Rückmeldungen je Möglichkeit bleiben.
+  */
+  const bound = boundQuestionIds(lib);
   for (const q of questions) {
     const d = q.data;
     const form = str(d.form) || 'text';
+    if (bound.has(q.id)) {
+      if (form === 'one' || form === 'many') {
+        const c = choicesOf(d);
+        const without = c.feedback.filter((x) => x === '').length;
+        if (c.options.length > 0 && without > 0 && c.correct.length > 0) add({ code: 'question.noFeedback', weight: 'should', message: t('worldChecks.question.noFeedback.message', { name: quoted(labelOf(q.id)), count: without, total: c.options.length }), fix: t('worldChecks.question.noFeedback.fix'), entity: ref(q.id) });
+      }
+      continue;
+    }
     const forClass = readUse(d.use) === 'lesson' || predicted.has(q.id);
     const towers = forClass ? [...new Set(strings(d.about).filter((x) => isPlace(x)))] : towersOfQuestion(q.id);
     const tower = towers[0] === undefined ? undefined : ref(towers[0]);
@@ -567,6 +587,9 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
     add({ code: `map.${i.code}`, weight: i.level === 'error' ? 'must' : i.level === 'warning' ? 'should' : 'info', message, fix: t('worldChecks.map.fix'), ...(what === undefined ? {} : { entity: what }) });
   };
   for (const i of [...world.issues, ...lines.issues]) mapIssue(i);
+
+  /* -- 2026-12-11 — Die Schichten: Odcinki, Arkusze, Zajęcia, Medien, gebundene Fragen (`layerChecks.ts`, derselbe Regelsatz wie der Import) -- */
+  for (const i of layerFindings(lib, input.media)) add({ code: i.code, weight: i.weight, message: i.message, fix: i.fix, ...(i.entity === undefined ? {} : { entity: i.entity }) });
 
   /* Ordnung: must, should, info; darin nach Code; je Code in der Reihenfolge der Welt. */
   const order = new Map<string, number>();

@@ -8,6 +8,8 @@
  *   anchors   wo er angeboten wird: "home", ein Ort, oder {"flow", "step"} (eine Gabelung, ein Schritt auf einem Pfad) — auf
  *             der Karte steht dort ein Wegweiser (ohne eigene Karten; sein Text ist die Frage); das Haus listet alle Wege
  *   check     der Abschluss: 1–3 Fragen ({"questions": [...]}) oder eine Folie ({"slide": …})
+ *   (2026-12-11, Schichten) Schritte {"worksheet": …} / {"episode": …}: ein Arkusz, ein Odcinek — erledigt, wenn er in seinem eigenen
+ *             Spieler zu Ende ist (die Stelle `worksheet:<id>` / `episode:<id>` beim Lernenden); keine Orte, also ohne Plan auf der Karte
  *   deeper    ein tieferer Weg, angeboten, wenn dieser erledigt ist („Głębiej")
  * </code>
  * Er ändert NIE Voraussetzungen, Reihenfolge, Höhen, Kenntnis oder Stufen; wer ihn auslässt, verliert nichts (der Fortschritt
@@ -33,6 +35,16 @@ export const PATH_DONE = '~qpath.';
 type QStep =
   | { readonly kind: 'place'; readonly place: string; readonly level?: number; readonly why?: string }
   | { readonly kind: 'flow'; readonly flow: string; readonly from?: string; readonly why?: string };
+/** 2026-12-11 (Schichten, D21) — ein Schritt, der kein Ort der Karte ist: ein Arkusz oder ein Odcinek; `at`: wie viele Kartenschritte davor stehen. */
+export interface LayerStep {
+  readonly kind: 'worksheet' | 'episode';
+  /** Die Kennung des Dokuments (der Import löst `@name` auf). */
+  readonly id: string;
+  readonly at: number;
+  readonly why?: string;
+}
+/** Die Stelle eines Arkusz / Odcinek beim Lernenden (`FlowPosition.flow`) — dieselbe, die `episode/` und `worksheet/` schreiben. */
+export const layerPosition = (kind: LayerStep['kind'], id: string): string => `${kind}:${id}`;
 export type QAnchor = { readonly kind: 'home' } | { readonly kind: 'place'; readonly place: string } | { readonly kind: 'track'; readonly flow: string; readonly step: string };
 type QCheck = { readonly kind: 'questions'; readonly questions: readonly string[] } | { readonly kind: 'slide'; readonly slide: string };
 
@@ -42,6 +54,8 @@ export interface QPath {
   readonly title: string;
   readonly promise: string;
   readonly steps: readonly QStep[];
+  /** 2026-12-11 — Arkusze und Odcinki zwischen den Schritten (fehlt: keine). */
+  readonly layerSteps?: readonly LayerStep[];
   readonly anchors: readonly QAnchor[];
   readonly check: QCheck | null;
   readonly deeper: string | null;
@@ -54,11 +68,15 @@ const CHECK_MAX = 3;
 /** Ein Weg aus seinem Dokument (fehlerhafte Teile fallen weg; `pathProblems` nennt sie). */
 export function readPath(id: string, data: Readonly<Record<string, unknown>>): QPath {
   const steps: QStep[] = [];
+  const layerSteps: LayerStep[] = [];
   for (const s of Array.isArray(data.steps) ? data.steps : []) {
     if (!obj(s)) continue;
     const why = str(s.why);
     const w = why === '' ? {} : { why };
-    if (str(s.place) !== '') {
+    if (str(s.worksheet) !== '' || str(s.episode) !== '') {
+      const kind = str(s.worksheet) !== '' ? 'worksheet' as const : 'episode' as const;
+      layerSteps.push({ kind, id: str(s[kind]), at: steps.length, ...w });
+    } else if (str(s.place) !== '') {
       const level = typeof s.level === 'number' && Number.isFinite(s.level) && s.level >= 1 ? Math.round(s.level) : undefined;
       steps.push({ kind: 'place', place: str(s.place), ...(level === undefined ? {} : { level }), ...w });
     } else if (str(s.flow) !== '') steps.push({ kind: 'flow', flow: str(s.flow), ...(str(s.from) === '' ? {} : { from: str(s.from) }), ...w });
@@ -74,7 +92,7 @@ export function readPath(id: string, data: Readonly<Record<string, unknown>>): Q
   const check: QCheck | null = obj(c) && Array.isArray(c.questions) && c.questions.some((q) => str(q) !== '')
     ? { kind: 'questions', questions: c.questions.map(str).filter((q) => q !== '').slice(0, CHECK_MAX) }
     : obj(c) && str(c.slide) !== '' ? { kind: 'slide', slide: str(c.slide) } : null;
-  return { id, title: str(data.name) || str(data.title), promise: str(data.promise), steps, anchors, check, deeper: str(data.deeper) || null };
+  return { id, title: str(data.name) || str(data.title), promise: str(data.promise), steps, ...(layerSteps.length === 0 ? {} : { layerSteps }), anchors, check, deeper: str(data.deeper) || null };
 }
 
 /** Wo ein Anker steht (ein Schlüssel je Stelle: mehrere Wege an derselben Stelle teilen einen Wegweiser). */
@@ -124,18 +142,21 @@ export function stepState(ctx: PathCtx, step: QStep): StepState {
   return first !== undefined && state.sections.get(first)?.open === true ? 'open' : 'locked';
 }
 
+/** 2026-12-11 — ein Arkusz / Odcinek ist erledigt, wenn er in seinem Spieler zu Ende ist; sonst immer offen (er hat keine Voraussetzung). */
+export const layerStepState = (ctx: PathCtx, step: LayerStep): StepState => (ctx.flowDone(layerPosition(step.kind, step.id)) ? 'done' : 'open');
+
 export type PathStatus = 'new' | 'going' | 'done';
 
 /** Nicht begonnen · unterwegs · erledigt (erledigt bleibt, was einmal bestanden ist; ohne Abschluss: alle Schritte erledigt). */
 export function pathStatus(ctx: PathCtx, path: QPath): PathStatus {
   if (ctx.checkPassed(path.id)) return 'done';
-  const states = path.steps.map((s) => stepState(ctx, s));
+  const states = [...path.steps.map((s) => stepState(ctx, s)), ...(path.layerSteps ?? []).map((s) => layerStepState(ctx, s))];
   if (path.check === null && states.length > 0 && states.every((s) => s === 'done')) return 'done';
   return states.some((s) => s === 'done') ? 'going' : 'new';
 }
 
 /** Alle Schritte erledigt — jetzt der Abschluss (oder, ohne ihn, erledigt). */
-export const stepsDone = (ctx: PathCtx, path: QPath): boolean => path.steps.every((s) => stepState(ctx, s) === 'done');
+export const stepsDone = (ctx: PathCtx, path: QPath): boolean => path.steps.every((s) => stepState(ctx, s) === 'done') && (path.layerSteps ?? []).every((s) => layerStepState(ctx, s) === 'done');
 
 /**
  * DER GEFÜHRTE WEG: je offener Schritt sein Plan (der Weg dorthin, Bekanntes fällt weg), aneinandergereiht; ein Schritt, den ein
@@ -281,7 +302,7 @@ export function pathProblems(path: QPath, raw: Readonly<Record<string, unknown>>
   const name = path.title || path.id;
   const add = (key: string, params: Record<string, string | number> = {}) => out.push({ path: path.id, key, params: { name, ...params } });
   if (path.title === '') add('qpathNoTitle');
-  if (path.steps.length === 0) add('qpathNoSteps');
+  if (path.steps.length === 0 && (path.layerSteps ?? []).length === 0) add('qpathNoSteps');
   path.steps.forEach((s, i) => {
     const n = i + 1;
     if (s.kind === 'place') {

@@ -47,6 +47,8 @@ public static partial class Library
         app.MapDelete("/workspace/library/{id:guid}/file/{fileId:guid}", DropFileAsync);
         /* 2026-10-22 (Schritt 8) — nur noch zurückziehen: eine alte offene Kopie verlässt den Dienst. */
         app.MapDelete("/workspace/library/{id:guid}/file/{fileId:guid}/public", UnpublishFileAsync);
+        /* 2026-12-11 — Medien in Stücken (Odcinki; Library.Media.cs). */
+        MapMedia(app);
 
         /* Ein Platz liest die Bibliothek eines Bereichs, den seine Rollen lesen. */
         app.MapGet("/seat/{token}/library/{id:guid}", SeatLibraryRowAsync);
@@ -430,12 +432,8 @@ public static partial class Library
         var row = await FileRowAsync(connection, id, fileId, ctx.RequestAborted);
         var path = SealedPath(config, id, fileId);
         if (row is null || !File.Exists(path)) { ctx.Response.StatusCode = StatusCodes.Status404NotFound; return; }
-        ctx.Response.Headers.CacheControl = "private, max-age=86400";
-        ctx.Response.Headers.XContentTypeOptions = "nosniff";
-        ctx.Response.Headers["X-Epoch"] = row.Value.Epoch.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        ctx.Response.ContentType = "application/octet-stream";
-        ctx.Response.ContentLength = row.Value.Size;
-        await ctx.Response.SendFileAsync(path, ctx.RequestAborted);
+        /* 2026-12-11 — mit Range (Library.Media.cs): ein Spieler holt nur die Stücke, die er spielt. */
+        await SendSealedFileAsync(ctx, path, row.Value.Epoch);
     }
 
     private static async Task DownloadAsync(HttpContext ctx, Db db, IConfiguration config, Guid id, Guid fileId)

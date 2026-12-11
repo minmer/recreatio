@@ -21,7 +21,7 @@ Widok w trybie "landscape" z `"style": "world"`; miejsca to wpisy rodzaju z krok
 ## 1. Miejsca: jeden temat = jedno miejsce
 
 - **Jeden temat = ok. 4–8 minut nauki**: liczba pytań zależy od czasu jednego pytania, zwykle 10–15; ich "about" wskazuje ten temat. Wysokość filaru = karty, których jeszcze brakuje do tego miejsca (jego własne i całej jego podstawy); zdobyte miejsce jest płaskie.
-- **Nie są miejscami**: jednostka opowieści ("unit" przebiegu), slajdy (pokazuje je krok "show"), pytania, węzły obszarów mapy ("nest").
+- **Nie są miejscami**: jednostka opowieści ("unit" przebiegu), slajdy (pokazuje je krok "show"), pytania, węzły obszarów mapy ("nest"), a także odcinki, arkusze i zajęcia (warstwy, §5c).
 - **Większy temat jako blok z częściami** — tylko wtedy, gdy schemat mówi to wprost: pole-odwołanie z `"part": "up"` w rodzaju części wskazuje blok, do którego część należy (czytane jak `"prerequisite": "up"`); `"part": "down"` w rodzaju bloku wskazuje jego części. Na mapie blok to płaski dysk tuż nad ziemią, a części stoją na nim jako stykające się filary.
 
 ```json
@@ -115,9 +115,20 @@ Duży świat uczący się ogląda **po kawałku**: wybiera tag, mapa rysuje tylk
  ]}
 ```
 
+## 5c. Warstwy: odcinki, arkusze, zajęcia (2026-12-11)
+
+Warstwy (przewodnik **guide-layers**, format „knowledge-base”, część „Warstwy”) chodzą przez te same wieże, ale **nie zmieniają mapy**:
+
+- **Odcinek, arkusz i zajęcia nie są miejscami ani liniami.** Wieże zostają jedynymi miejscami, przebiegi z jednostką — jedynymi liniami. Panel wieży wymienia odcinki i arkusze, które ją linkują ("towers", "links" segmentów i znaczników, "towers"/"groups" zadań).
+- **Pytania związane** ("scope": "narrative" | "worksheet" | "class") nie są kropkami na torach, nie liczą się do kart wieży przy zdobywaniu ani do jej wysokości i nigdy nie padają w przebiegu wieży, powtórce ani w „Sprawdź, ile już umiesz”. Ich odpowiedzi liczą się jednak dla grupy — więc wieża rośnie i maleje także od odpowiedzi w odcinku.
+- **Jednostka opowieści zostaje linią.** Przy przenoszeniu świata („Jednostka opowieści”, „Część opowieści”, „Linia (opowieść)”) przebiegi i ich jednostki zostają; odcinek dochodzi obok i wskazuje te same slajdy. Linia nie znika z mapy, bo powstał odcinek.
+- **Drogi do pytań** mogą mieć kroki {"episode": "@odcinek"} i {"worksheet": "@arkusz"} — znak drogi stoi przy jej kotwicy jak dotąd.
+
 ## 6. Karty bez slajdu
 
 Karta jest wprowadzona, gdy w opowieści **pada po slajdzie, który ją wyjaśnia** — jako krok "question" albo przez swoje `"explain"` wskazujące slajd, który jest pokazany. Karta, której nie wprowadza żadna opowieść, jest uczona **bezpośrednio** („Ucz się bezpośrednio”) — ale tylko taka: gdzie opowieść istnieje, droga prowadzi przez nią. Miejsce bez żadnej linii stoi wolno.
+
+Uwaga dla autorów `map.cardsWithoutSlide` (od 2026-12-11): grupę pytań uczą slajdy jednostki jej wieży jako całość — nie trzeba slajdu, który odpowiada na każde pytanie wprost. Zgłaszana jest tylko wieża, w której żaden slajd jej jednostki nie stoi przed pytaniami jakiejś grupy (pytanie bez grupy to grupa z jednego); reszta to jedna linia informacyjna dla całego świata. Podobnie `map.lineStartsMid`: tylko początek w środku na głównej drodze (kroki pomocy się nie liczą), reszta zbiorczo.
 
 ## 7. Bez położeń, kolorów i wysokości w imporcie
 
@@ -240,6 +251,7 @@ Widok `"style": "world"` rysuje mapę: filary w kolorze tematu (nasycenie: nigdy
 - [ ] Wątek, który wymienia swoje części, ma do każdej zagłębienie; jednostka wymaga etapu, a nie wymagań etapu sąsiedniego.
 - [ ] „Wymaga” jednostki wskazuje istniejące tematy albo jednostki; "unit" przebiegu istnieje.
 - [ ] Miejsca bez linii i karty bez slajdu są zamierzone (uczy się ich bezpośrednio).
+- [ ] Odcinki, arkusze i zajęcia (jeśli są) wskazują istniejące wieże i grupy; ich pytania związane nie stoją w przebiegach wież; linie jednostek opowieści zostały.
 - [ ] Obszary kolorów mają sensowne nazwy (obszar nazwany od innego tematu niż jego środek — nazwij go w widoku).
 - [ ] Bez współrzędnych, kolorów i wysokości w imporcie.
 - [ ] Poziomy: 2 zalecane (75 % "any", 90 % "one", "openAt": 1) albo inne z decyzji właściciela.

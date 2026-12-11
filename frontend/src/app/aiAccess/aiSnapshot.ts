@@ -44,6 +44,7 @@ import { docEntity as liturgicalDoc } from '../library/liturgy/liturgyJson';
 import { landscapeLayouts, type LandscapeLayoutDoc } from '../cogita/landscapeExport';
 import { tagsForAi, worldLayouts, type TagRowForAi, type WorldLayoutDoc } from '../cogita/worldmap/wmExport';
 import { exportSetup, nameIn, type KnowledgeSetup } from '../cogita/json';
+import { isBoundScope, readOwner, readScope, scopeOfOwnerKind, type BoundScope, type OwnerKind, type Scope } from '../cogita/layers/layers';
 import { feedbackForAi } from '../cogita/feedback';
 import { CogitaLibrary, readSettings } from '../cogita/store';
 import { MAX_SOURCES } from '../cogita/sources';
@@ -98,6 +99,8 @@ export type Readers = 'members' | 'everyone' | 'members-until-opened';
  * Exports (`exportSetup`), wie viele Karten jede Vorlage gibt, und wer liest. Keine Antworten, kein Fortschritt.
  */
 export interface SnapshotSetup extends KnowledgeSetup {
+  /** 2026-12-11 (Schichten) — dazu `scopes`: Kontext und Besitzer der gebundenen Fragen (`scopesForAi`). */
+  readonly cards: KnowledgeSetup['cards'] & { readonly scopes?: ScopeSetupInfo };
   readonly readers?: Readers;
   /**
    * 2026-11-03 (H) — die feste Karte jedes Widoku im Modus „landscape" (Zellen, Bereiche, Werte — ohne Höhen); 2026-11-09 — ein
@@ -768,10 +771,56 @@ export async function snapshotSetup(
     checks = await worldChecksForAi(lib, cards, opts.worldChecks ?? worldChecks);
   }
   const feedback = feedbackForAi(lib, nameIn(lib));
+  const scopes = scopesForAi(lib);
   return {
-    ...setup, ...(landscapes.length === 0 ? {} : { landscapes }), ...(tags.length === 0 ? {} : { tags }), ...(feedback.length === 0 ? {} : { feedback }),
+    ...setup, ...(scopes === null ? {} : { cards: { ...setup.cards, scopes } }), ...(landscapes.length === 0 ? {} : { landscapes }), ...(tags.length === 0 ? {} : { tags }), ...(feedback.length === 0 ? {} : { feedback }),
     ...(part.readers === undefined ? {} : { readers: part.readers }), ...(checks === undefined ? {} : { worldChecks: checks })
   };
+}
+
+/**
+ * 2026-12-11 (Schichten, `get_knowledge_setup` → `cards.scopes`) — DER KONTEXT DER FRAGEN: wie viele eigene Fragen je Kontext
+ * (`base`, `narrative`, `worksheet`, `class`), je Besitzer (Odcinek, Arkusz, Zajęcia — als @name) seine gebundenen Fragen, und
+ * gebundene Fragen, deren Besitzer fehlt (`orphans`). `null`, solange die Baza weder gebundene Fragen noch Schichten hat — dann
+ * bleibt die Abschrift, wie sie war.
+ */
+export interface ScopeSetupInfo {
+  readonly counts: Readonly<Record<Scope, number>>;
+  readonly owners: readonly { readonly owner: string; readonly kind: OwnerKind; readonly scope: BoundScope; readonly name: string; readonly questions: readonly string[] }[];
+  readonly orphans?: readonly string[];
+}
+
+const OWNER_KINDS: readonly OwnerKind[] = ['episode', 'worksheet', 'classsession'];
+
+export function scopesForAi(lib: CogitaLibrary): ScopeSetupInfo | null {
+  const named = nameIn(lib);
+  const counts: Record<Scope, number> = { base: 0, narrative: 0, worksheet: 0, class: 0 };
+  const owners = new Map<string, { owner: string; kind: OwnerKind; scope: BoundScope; name: string; questions: string[] }>();
+  /* Die Besitzer nach Kennung und nach bleibendem Namen (ein Import, dessen Besitzer noch als @name steht). */
+  const ownerDocs = new Map<string, { id: string; kind: OwnerKind; name: string }>();
+  for (const kind of OWNER_KINDS) {
+    for (const e of lib.docs(kind)) {
+      const doc = { id: e.id, kind, name: typeof e.data.name === 'string' && e.data.name !== '' ? e.data.name : e.id };
+      ownerDocs.set(e.id, doc);
+      ownerDocs.set(`@${named(e.id)}`.toLowerCase(), doc);
+      const own = owners.get(e.id);
+      if (own === undefined) owners.set(e.id, { owner: `@${named(e.id)}`, kind, scope: scopeOfOwnerKind(kind), name: doc.name, questions: [] });
+    }
+  }
+  const orphans: string[] = [];
+  for (const e of lib.entities()) {
+    if (!e.kinds.includes('question') || !lib.isOwn(e.id)) continue;
+    const scope = readScope(e.data.scope);
+    counts[scope] += 1;
+    if (!isBoundScope(scope)) continue;
+    const raw = readOwner(e.data.owner);
+    const doc = raw === undefined ? undefined : ownerDocs.get(raw) ?? ownerDocs.get(raw.toLowerCase());
+    if (doc === undefined) { orphans.push(`@${named(e.id)}`); continue; }
+    owners.get(doc.id)!.questions.push(`@${named(e.id)}`);
+  }
+  const bound = counts.narrative + counts.worksheet + counts.class;
+  if (bound === 0 && owners.size === 0) return null;
+  return { counts, owners: [...owners.values()], ...(orphans.length === 0 ? {} : { orphans }) };
 }
 
 /**

@@ -1,0 +1,131 @@
+{
+  "taskN": "Task {n}",
+  "taskTitle": "{n}. {title}",
+  "check": {
+    "sigFigs": "The value is right, but give it with {range} significant figures (you wrote {given})."
+  },
+  "purpose": {
+    "legend": "Purpose of the phases",
+    "review": "Review",
+    "core": "Core",
+    "application": "Application"
+  },
+  "data": {
+    "title": {
+      "one": "Data for the whole sheet ({count} value)",
+      "other": "Data for the whole sheet ({count} values)"
+    },
+    "heading": "Constants and given values"
+  },
+  "list": {
+    "add": "New worksheet",
+    "meta": {
+      "one": "{phases} phases · {count} task",
+      "other": "{phases} phases · {count} tasks"
+    },
+    "progress": {
+      "one": "{done} of {count} task done",
+      "other": "{done} of {count} tasks done"
+    }
+  },
+  "run": {
+    "start": "Start the worksheet",
+    "continue": "Continue with task {n}",
+    "again": "Solve again",
+    "finished": "Worksheet finished",
+    "noQuestions": "no questions yet",
+    "done": "done",
+    "steps": {
+      "one": "{count} step",
+      "other": "{count} steps"
+    },
+    "hintN": "Hint {n}:",
+    "showHint": "Show hint {n} of {count}",
+    "howTitle": "How do you want to solve it?",
+    "howSteps": "Step by step in the app",
+    "howSelf": "On paper — enter only the result",
+    "selfResult": "Your result from the paper",
+    "stageOf": "Step {n} of {count}",
+    "stepN": "Step {n}",
+    "formula": "Formula",
+    "final": "Result",
+    "nextStep": "Next step",
+    "toSummary": "Finish the task",
+    "carryOn": "Carry on with the correct value shown above.",
+    "verdict": {
+      "right": "All steps right.",
+      "partly": "Partly right.",
+      "wrong": "Not right yet — read the help and the model solution.",
+      "open": "Nothing answered."
+    },
+    "failedAt": "The first mistake was at: {step}",
+    "values": "Intermediate values",
+    "compareTitle": "Compare your work",
+    "solution": "Model solution",
+    "compareAsk": "Does your work on paper match the model solution?",
+    "compareSame": "Yes, it matches",
+    "compareDiffers": "I see a difference",
+    "compareSameSays": "Well done.",
+    "compareDiffersSays": "Find the first step that differs and work it through again.",
+    "right": "right",
+    "wrong": "wrong",
+    "nextTask": "Next: task {n}",
+    "toSheet": "Back to the worksheet"
+  },
+  "key": {
+    "tolerance": "{value} (± {tolerance})",
+    "true": "true",
+    "false": "false"
+  },
+  "print": {
+    "open": "Print the worksheet",
+    "openKey": "Answer key",
+    "openSheet": "The worksheet",
+    "print": "Print",
+    "howPdf": "To get a PDF, choose \"Save as PDF\" in the print dialog.",
+    "nameLine": "Name:",
+    "dateLine": "Date:",
+    "hints": "Hints:",
+    "keyTitle": "{name} — answer key",
+    "keyNote": "For the teacher: intermediate values, results and model solutions."
+  },
+  "edit": {
+    "newName": "New worksheet",
+    "subject": "Subject",
+    "story": "Framing story",
+    "phaseN": "Phase {n}",
+    "purpose": "Purpose",
+    "intro": "Introduction to the phase",
+    "addPhase": "Add a phase",
+    "removePhase": "Remove the phase",
+    "up": "Move up",
+    "addTask": "Add a task",
+    "removeTask": "Remove the task",
+    "text": "Task text",
+    "towers": "Towers (comma-separated)",
+    "groups": "Question groups (comma-separated)",
+    "steps": "Intermediate values",
+    "stepLabel": "What is computed",
+    "questionRef": "Question (@name or id)",
+    "addStep": "Add a step",
+    "newQuestion": "New number question",
+    "hints": "Hints (one per line)",
+    "selfCheck": "Offer a self-check (solve on paper, enter the result)",
+    "space": "Lines for working",
+    "symbol": "Symbol",
+    "value": "Value",
+    "unit": "Unit",
+    "addValue": "Add a value",
+    "json": "Edit as JSON",
+    "badJson": "The JSON cannot be read.",
+    "needName": "The worksheet needs a name.",
+    "saveFirst": "Save the worksheet first — the new question belongs to it.",
+    "removeAsk": "Delete the worksheet \"{name}\"?",
+    "removeSays": "Its questions stay in the base; they are no longer asked anywhere."
+  },
+  "layers": {
+    "title": "Worksheets and episodes",
+    "worksheet": "Worksheet: {name}",
+    "episode": "Episode: {name}"
+  }
+}

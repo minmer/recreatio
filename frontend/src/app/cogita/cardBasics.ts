@@ -8,6 +8,7 @@ import type { ReadingSpec } from './reading/readingSpec';
 import type { DatePrecision, Entity, Lookup, MediaRef, ValueState } from './schema';
 import { isObject } from '../core/jsonKit';
 import type { MapSpec } from '../ui/geo/mapSpec';
+import type { BoundMember, BoundScope } from './layers/layers';
 
 /* -- Was auf den Leitungen fliesst ------------------------------------------------- */
 
@@ -194,7 +195,7 @@ export type AnswerSpec =
    * richtige Folgen; die Vorschau setzt das Gebaute als Wzór (`math`) oder als Text, `join` steht zwischen den Kacheln.
    */
   | { readonly form: 'build'; readonly items: readonly string[]; readonly extra: readonly string[]; readonly alternatives: readonly (readonly string[])[]; readonly preview: 'math' | 'text'; readonly join: string }
-  | { readonly form: 'number'; readonly values: readonly number[]; readonly tolerance: number; readonly relative: boolean; readonly unit: string; readonly quantity?: string }
+  | { readonly form: 'number'; readonly values: readonly number[]; readonly tolerance: number; readonly relative: boolean; readonly unit: string; readonly quantity?: string; readonly sigFigs?: readonly [number, number] }
   | { readonly form: 'date'; readonly values: readonly string[]; readonly precision: DatePrecision; readonly tolerance: number }
   | { readonly form: 'one'; readonly options: readonly string[]; readonly correct: number }
   /* 2026-11-01 — `set`: wessen Sätze es sind (die Frage, oder ein gemeinsamer Satz `share`) — jeder Satz ein Fakt. */
@@ -296,6 +297,18 @@ export interface Card {
   readonly params?: Readonly<Record<string, ParamValue>>;
   /** 2026-11-03 — der Same dieser Fassung: mit ihm entsteht genau dieselbe Aufgabe wieder (`questionCards`, `cardsOf`). */
   readonly seed?: string;
+  /**
+   * 2026-12-11 (Schichten, `layers/layers.ts`) — der Kontext einer gebundenen Frage ("scope": narrative | worksheet | class); fehlt es: eine
+   * Frage der Basis. Gebundene Karten stehen nie in `lib.cards()` — nur `lib.contextCards(owner)` gibt sie ihrem Besitzer.
+   */
+  readonly scope?: BoundScope;
+  /** 2026-12-11 — der Besitzer einer gebundenen Frage: die Kennung des Odcinek, Arkusz oder der Zajęcia ("owner"). */
+  readonly owner?: string;
+  /**
+   * 2026-12-11 — an jeder Basisfassung einer Gruppe: die gebundenen Fassungen derselben Gruppe (Schlüssel, Fingerabdruck). `variants.ts`
+   * zählt ihre Antworten zur Gruppe (`groupIndex`, `fpOf`) — so wirkt eine Antwort im Kontext auf die Gruppe, ohne dass die Karte je gewählt wird.
+   */
+  readonly bound?: readonly BoundMember[];
 }
 
 /** 2026-11-03 — ein gezogener Wert, wie ihn Karte und Antwort tragen: Zahl, Text, Eintrag (`@kennung`), kurze Liste. */

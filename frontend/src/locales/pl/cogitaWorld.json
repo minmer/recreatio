@@ -371,12 +371,13 @@
       "other": "{count} miejsca bez ścieżki (nauka bezpośrednia): {names}"
     },
     "cardsWithoutSlide": {
-      "one": "{count} karta bez slajdu (nauka bezpośrednia): {names}",
-      "few": "{count} karty bez slajdu (nauka bezpośrednia): {names}",
-      "many": "{count} kart bez slajdu (nauka bezpośrednia): {names}",
-      "other": "{count} karty bez slajdu (nauka bezpośrednia): {names}"
+      "one": "{count} karta w wieży, do której nie prowadzi żaden slajd (nauka bezpośrednia): {names}",
+      "few": "{count} karty w wieży, do której nie prowadzi żaden slajd (nauka bezpośrednia): {names}",
+      "many": "{count} kart w wieży, do której nie prowadzi żaden slajd (nauka bezpośrednia): {names}",
+      "other": "{count} karty w wieży, do której nie prowadzi żaden slajd (nauka bezpośrednia): {names}"
     },
-    "lineStartsMid": "Ścieżka zaczyna się w środku świata (tam rozdroże): {names}",
+    "cardsTaughtByUnit": "Karty bez własnego slajdu ({count} w wieżach: {towers}) uczą slajdy opowieści ich wieży jako całość — zamierzone: {names}",
+    "lineStartsMid": "Ścieżki zaczynające się w środku świata ({count}), przy wieży, której wymaga ich część — zamierzone, gdy część buduje na wcześniejszych wieżach: {names}",
     "noRoute": "Nie znaleziono drogi — narysowana prosto: {names}",
     "mislabelledRegion": "Obszar koloru nazwany od tematu, który nie jest jego środkiem: „{name}” (środek: {names}) — nadaj mu nazwę w widoku",
     "unitMissing": "Część opowieści nie istnieje: {names}"

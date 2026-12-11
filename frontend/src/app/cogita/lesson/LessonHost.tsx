@@ -35,6 +35,7 @@ import { linesHeat } from '../reading/linesHeat';
 import { LinesHeat } from '../reading/LinesHeatView';
 import { chapterOrders, partOfStep, roundAtOf, shouldFollow, stepDecision, stepKeyOf, streamSteps, streamVotes, type StreamStep, type StreamVote } from '../hostSync';
 import { LessonFit } from './LessonFit';
+import { lessonLookupCards } from '../classSession/sessionModel';
 import './lesson.css';
 
 /** 2026-11-22 (Homer-Einheit) — eine Lektüre-Frage, deren Antworten sich als Wärmekarte je Zeile zeigen lassen. */
@@ -235,7 +236,10 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
   const now = lessonNow(opened);
   const config: LessonConfig | null = parts === undefined ? now.config
     : { title: '', showVotes: 'after', thresholds: { high: 0.7, low: 0.3 }, ...(now.config ?? {}), parts };
-  const cards = useAsync(() => lib.cards('flow').then((r) => r.cards), [lib, lib.revision]);
+  const cardSet = useAsync(() => lib.cards('flow'), [lib, lib.revision]);
+  const cards = cardSet?.cards;
+  /* 2026-12-11 (P7, DECISIONS P4-5) — die Schlüssel der Fragen-Teile auch unter den Klassenfragen (`scope: "class"`) der Zajęcia; die Abläufe bekommen nur Basiskarten. */
+  const roundCards = useMemo(() => (cardSet == null ? null : lessonLookupCards(cardSet)), [cardSet]);
   const content = useMemo(() => (cards == null ? null : contentOfLibrary(lib, cards)), [lib, cards]);
   const [partAt, setPartAt] = useState(0);
   const [decide, setDecide] = useState<LessonDecision | null>(null);
@@ -268,7 +272,7 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
   const orders = useMemo(() => chapterOrders(opened), [opened]);
   const latestStep: StreamStep | null = lastOf(steps) ?? null;
   const toOpen = (v: StreamVote): OpenVote => {
-    const card = v.cardKey === null || content === null ? undefined : content.card(v.cardKey) ?? undefined;
+    const card = v.cardKey === null || content === null ? undefined : content.card(v.cardKey) ?? roundCards?.find((c) => c.key === v.cardKey) ?? undefined;
     return {
       index: v.index, round: v.round, step: v.step, kind: v.kind, closed: v.closed || closing.current.has(v.index),
       ...(card === undefined ? {} : { card, data: content?.questionData?.(card.question) ?? null }),
@@ -537,7 +541,7 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
       <div className="cg-lesson-main">
         {!panel && <button type="button" className="wk-link-btn cg-lesson-showpanel" onClick={() => setPanel(true)} data-lesson-show-panel="">{t('cogitaLesson.host.showPanel', { count: open !== null && !open.closed ? new Set(given.map((g) => g.participant)).size : 0 })}</button>}
         {part !== undefined && !isFlowPart(part)
-          ? <QuestionsRound key={`${partAt}:q`} part={part} index={partAt} cards={cards ?? []} name={partName(part)} lesson={lesson} follow={followAt !== null && followAt.part === partAt ? followAt : null} />
+          ? <QuestionsRound key={`${partAt}:q`} part={part} index={partAt} cards={roundCards ?? []} name={partName(part)} lesson={lesson} follow={followAt !== null && followAt.part === partAt ? followAt : null} />
           : flow === undefined ? <p className="wk-error">{t('cogitaViewsStats.sess.noFlow')}</p>
           : <FlowPlayer key={`${partAt}:${flow.id}`} flow={flow} content={content} learner={null} gate={false} jumpTo={jump} lesson={lesson} />}
       </div>

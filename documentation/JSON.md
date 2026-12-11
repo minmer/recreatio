@@ -120,6 +120,12 @@ What each import may do, in short (the descriptions say it in full):
   missing axis kind and a landscape view in a base without prerequisites. How to build a base for it:
   `guide-schemes` §2.5; an example world `example-world` (`przyklad-swiat.json`) with its page `example-world-page`
   (`przyklad-swiat-strona.json`). Both can be checked before the import with `preview_knowledge` (PREVIEW-MCP.md).
+- **knowledge-base layers** (2026-12-11, [cogita-layers/](cogita-layers/SUMMARY.md)) — lists `media`, `episodes`, `worksheets`,
+  `classSessions` and the question keys `scope` (`base` default | `narrative` | `worksheet` | `class`), `owner` (`@name` of the
+  episode / worksheet / class session) and `sigFigs`; a medium travels as `"package": "media/<file>"` inside a ZIP (`course.json`
+  + files), the app's „Load file” takes the ZIP. Old exports import unchanged (absent = base / nothing). Format text part
+  „Warstwy” (`layers/layersFormat.ts`), guide `guide-layers`, example `example-layers`; sample fixture
+  `frontend/scripts/fixtures/layers-sample.json`.
 - **knowledge-base whole world and parts** (2026-11-22, A2) — `"wholeWorld": true` in the head of a course: everything
   of the base the file does not contain is deleted in the same save (entries and the doc kinds of `WHOLE_WORLD_DOCS`
   in `cogita/json.ts` — templates, revisions, flows, looks, rules, values, collections, views, forms, anchors, rewards,

@@ -31,6 +31,7 @@ import { statementTokens } from '../library/statement';
 import { citedKeys } from '../library/libraryMarkup';
 import { entityBlocks } from './statements';
 import { type Card } from './cardBasics';
+import { isBoundScope, readScope, type BoundMember } from './layers/layers';
 import { DOC_KINDS, entityOf, entryData, isBaseKind, isDocKind, kindDefs, kindDoc, overrideEntryOf, plainKindOf, textTypeKind, type DocKind } from './kinds';
 import { planKindRemoval, type KindRemoval } from './kindRemoval';
 import type { Dependency, DependencyKind, Mark, Spacing } from './knowness';
@@ -265,7 +266,8 @@ export function readSources(raw: unknown): SourceRef[] {
 export const BOOK_KINDS: ReadonlySet<string> = new Set(LIBRARY_KINDS.map((k) => k.kind));
 
 /** Was eine wiederverwendete Baza wiedzy mitbringt — Einstellungen, Widoki, Vorschläge und Arten (die kommen über das Schema) bleiben ihre. */
-const SHARED_DOCS: ReadonlySet<string> = new Set<DocKind>(['template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'merge', 'addform', 'reward', 'qpath', 'unit', 'graphic']);
+/* 2026-12-11 (Schichten) — auch Odcinki, Arkusze, Zajęcia und Medien: ihre gebundenen Fragen kommen als Einträge mit. */
+const SHARED_DOCS: ReadonlySet<string> = new Set<DocKind>(['template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'merge', 'addform', 'reward', 'qpath', 'unit', 'graphic', 'episode', 'worksheet', 'classsession', 'media']);
 
 /* -- Zbiory: gespeicherte Filter und Listen [F1, F19] -------------------------------------- */
 
@@ -284,10 +286,47 @@ export const readCollection = (id: string, raw: unknown): Collection => {
 };
 
 /**
+ * DIE KARTEN EINER BAZA (`CogitaLibrary.cards`). 2026-12-11 (Schichten, documentation/cogita-layers/DESIGN.md §3): `cards` sind nur die
+ * Karten der Basis — die EINE Quelle jedes Planers (Wiederholungen, fällige Zahlen, Türme, Einstufung, Spiele, Prüfungen); die gebundenen
+ * Karten (Fragen mit "scope" narrative | worksheet | class) stehen in `context` und gehen nur an ihren Besitzer (`contextCards`).
+ */
+export interface CardSet {
+  readonly cards: Card[];
+  readonly problems: Map<string, string[]>;
+  readonly context: Card[];
+}
+
+/**
+ * 2026-12-11 (Schichten) — DIE GEBUNDENEN KARTEN AUS DER LISTE NEHMEN und jeder Basisfassung ihrer Gruppe als `bound` mitgeben (Schlüssel,
+ * Fingerabdruck): `variants.ts` zählt ihre Antworten zur Gruppe. Eine Gruppe ohne Basisfassung trägt sie nirgends hin (ein Befund der
+ * Prüfung). Ohne gebundene Karten: die Liste, wie sie ist.
+ */
+export function splitBound(all: Card[], problems: Map<string, string[]>): CardSet {
+  if (!all.some((c) => c.scope !== undefined)) return { cards: all, problems, context: [] };
+  const cards: Card[] = [];
+  const context: Card[] = [];
+  const byGroup = new Map<string, BoundMember[]>();
+  for (const c of all) {
+    if (c.scope === undefined) { cards.push(c); continue; }
+    context.push(c);
+    if (c.group === undefined) continue;
+    const list = byGroup.get(c.group);
+    const one: BoundMember = { key: c.key, fingerprint: c.fingerprint };
+    if (list === undefined) byGroup.set(c.group, [one]); else if (!list.some((b) => b.key === c.key)) list.push(one);
+  }
+  for (let i = 0; i < cards.length; i += 1) {
+    const c = cards[i]!;
+    const bound = c.group === undefined ? undefined : byGroup.get(c.group);
+    if (bound !== undefined) cards[i] = { ...c, bound };
+  }
+  return { cards, problems, context };
+}
+
+/**
  * 2026-11-03 — GERECHNETE KARTEN JE SPEICHER (über Bilder hinweg: eine `CogitaLibrary` lebt mit ihrem Bild, der Speicher
  * länger) — je Samen das Ergebnis und der Stand, aus dem es kam.
  */
-const cardsDone = new WeakMap<LibraryStore, Map<string, { readonly stamp: string; readonly result: { cards: Card[]; problems: Map<string, string[]> } }>>();
+const cardsDone = new WeakMap<LibraryStore, Map<string, { readonly stamp: string; readonly result: CardSet }>>();
 
 /** 2026-11-03 — was ein Import in einem Zug speichert (`saveBatch`): ein Rodzaj, eine Entität, ein Dokument. */
 export type BatchItem =
@@ -353,7 +392,7 @@ export class CogitaLibrary {
   constructor(readonly store: LibraryStore, readonly writes: boolean) {}
 
   private memo: Memo | null = null;
-  private cardMemo: { revision: number; seed: string; made: Promise<{ cards: Card[]; problems: Map<string, string[]> }> } | null = null;
+  private cardMemo: { revision: number; seed: string; made: Promise<CardSet> } | null = null;
   private sources: readonly Source[] = [];
   private round = 0;
 
@@ -994,7 +1033,7 @@ export class CogitaLibrary {
    * (Themen mit Odpowiedzi gaben bis 2026-10-23 eigene Karten — Themen gibt
    * es nicht mehr.) Je Stand der Speicher und Samen einmal gerechnet.
    */
-  cards(seed = ''): Promise<{ cards: Card[]; problems: Map<string, string[]> }> {
+  cards(seed = ''): Promise<CardSet> {
     const revision = this.revision;
     if (this.cardMemo !== null && this.cardMemo.revision === revision && this.cardMemo.seed === seed) return this.cardMemo.made;
     /* 2026-11-03 — dieselbe Baza in einem neuen Bild (ein anderer Reiter und zurück): die Karten desselben Standes sind schon da. */
@@ -1013,7 +1052,9 @@ export class CogitaLibrary {
       const kindOf = (ref: string) => this.kindOf(ref);
       const world = this.genWorld();
       for (const entity of this.entities()) {
-        for (const template of templatesFor(entity, templates)) {
+        /* 2026-12-11 (Schichten) — eine gebundene Frage gibt keine Karten einer Vorlage: Karten aus Vorlagen sind immer Basis. */
+        const boundQuestion = entity.kinds.includes('question') && isBoundScope(readScope(entity.data.scope));
+        if (!boundQuestion) for (const template of templatesFor(entity, templates)) {
           const done = await cardsOf(template, { look, entity, pool, seed, kindOf, ...(this.python === undefined ? {} : { python: this.python }) });
           cards.push(...done.cards);
           if (done.problems.length > 0) problems.set(template.id, [...(problems.get(template.id) ?? []), ...done.problems]);
@@ -1035,7 +1076,7 @@ export class CogitaLibrary {
           if (done.problems.length > 0) problems.set(template.id, [...(problems.get(template.id) ?? []), ...done.problems]);
         }
       }
-      return { cards, problems };
+      return splitBound(cards, problems);
     })();
     this.cardMemo = { revision, seed, made };
     const stamp = this.cardStamp();
@@ -1061,9 +1102,24 @@ export class CogitaLibrary {
     return done !== undefined && done.stamp === this.cardStamp() ? done.result.cards : undefined;
   }
 
-  /** Die Karten eines Eintrags — für seine Seite und die Vorschau einer Vorlage. */
+  /**
+   * Die Karten eines Eintrags — für seine Seite und die Vorschau einer Vorlage. 2026-12-11 (Schichten): auch die einer gebundenen
+   * Frage (die Vorschau zeigt sie; gefragt werden sie nur im Kontext ihres Besitzers).
+   */
   async cardsFor(entityId: string, seed = ''): Promise<Card[]> {
-    return (await this.cards(seed)).cards.filter((c) => c.entity === entityId);
+    const made = await this.cards(seed);
+    return [...made.cards, ...made.context].filter((c) => c.entity === entityId);
+  }
+
+  /**
+   * 2026-12-11 (Schichten, documentation/cogita-layers/DESIGN.md §3) — DIE GEBUNDENEN KARTEN EINES BESITZERS: die Fragen mit "scope"
+   * narrative | worksheet | class und "owner" = diese Kennung (eines Odcinek, Arkusz, der Zajęcia) — nur für dessen Spieler, den Lauf
+   * eines Arkusz und die Leinwand der Zajęcia. Ohne `owner`: alle gebundenen (für Prüfungen und die Abschrift, nie zum Fragen).
+   * Kein Plan, keine Wiederholung, kein Turm und keine Einstufung sieht sie: `cards()` lässt sie aus.
+   */
+  async contextCards(owner?: string, seed = ''): Promise<Card[]> {
+    const { context } = await this.cards(seed);
+    return owner === undefined ? [...context] : context.filter((c) => c.owner === owner);
   }
 
   newId(): string { return newId(); }

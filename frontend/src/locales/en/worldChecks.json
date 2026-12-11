@@ -220,5 +220,89 @@
       "message": "Dimensions of the world ({total} towers, {chain} in a chain): levels of detail {levels} (blocks {blocks}, deepened towers {deepenings}, overviews {overviews}); threads across the order: question paths {paths}, tags across parts {tags}, joining towers {joins}.",
       "fix": "A good world uses several dimensions over the same towers: the order of the source, levels of detail, and threads (a character, a topic) — guide-good-world 1.2a."
     }
+  },
+  "layer": {
+    "doc": "{kind} {name}",
+    "inSegment": "{doc}, segment {segment}",
+    "what": {
+      "tower": "tower {name}",
+      "group": "group {name}",
+      "slide": "slide {name}",
+      "question": "question {name}",
+      "segment": "segment {name}",
+      "flow": "path {name}",
+      "step": "step {name}",
+      "episode": "episode {name}",
+      "worksheet": "worksheet {name}",
+      "phase": "phase {name}"
+    },
+    "timed": {
+      "marker": "marker {id} at {at}",
+      "checkpoint": "checkpoint {id} at {at}",
+      "question": "question {id} at {at}",
+      "segment": "segment {id} at {at}"
+    },
+    "boundNoOwner": {
+      "message": "{name} is bound to a context ({scope}) but names no owner — it can never be asked.",
+      "messageGone": "{name} names the owner {owner}, which does not exist — it can never be asked.",
+      "fix": "Set “owner” to the @name of the episode (scope narrative), worksheet (worksheet) or class session (class) that asks it — or remove “scope” to make it a base question."
+    },
+    "ownerMismatch": {
+      "message": "{name} has scope “{scope}”, but its owner is {owner} — a question of this scope belongs to: {want}.",
+      "fix": "Make “scope” match the owner (narrative → episode, worksheet → worksheet, class → class session) or name an owner of the right kind."
+    },
+    "boundNoGroup": {
+      "message": "{name} is a context-bound question with a correct answer but belongs to no group — its answers count nowhere.",
+      "fix": "Give it the “group” of the base questions that ask the same principle with other data."
+    },
+    "boundNoBase": {
+      "message": "{name}: its group {group} has no base question — what it builds can never be reviewed in the base layer.",
+      "fix": "Add at least one base question (without “scope”) in a tower to this group — the same principle with other data."
+    },
+    "otherOwner": {
+      "message": "{doc} asks questions bound to another owner — its player never gets them: {list}.",
+      "fix": "Ask the question in its own episode, worksheet or session, move it here (“owner”), or ask a base member of its group."
+    },
+    "markerPastEnd": {
+      "message": "{doc}: past the end of the media ({duration}): {list}.",
+      "fix": "Move the times inside the media, or upload the full file (its duration is measured at upload)."
+    },
+    "mediaMissing": {
+      "messageNone": "{doc} has no media: an audio or video episode needs one file (“media”) or one per segment.",
+      "messageSegments": "{doc}: segments without a file: {list} — a segmented episode plays one file per segment.",
+      "messageGone": "{where}: the media {media} does not exist.",
+      "messageNoFile": "{where}: the media {media} has no file yet (package path: {path}).",
+      "fix": "Upload the file, or import the ZIP package that contains it under its “package” path; an episode of text and slides only is kind “story”."
+    },
+    "mediaUnreadable": {
+      "message": "{where}: the file of {media} cannot be opened (damaged, or sealed with a key this base does not have).",
+      "fix": "Upload the file again."
+    },
+    "checkpointEmpty": {
+      "message": "{doc}: checkpoint {checkpoint} has no groups — nothing was linked since the previous checkpoint and it names none.",
+      "fix": "Link the segments or markers before it to question groups, or give the checkpoint its “groups”."
+    },
+    "checkpointUnlinked": {
+      "message": "{doc}: checkpoint {checkpoint} asks groups never linked earlier in the episode: {list}.",
+      "fix": "Link the group in a segment or marker before the checkpoint (so “listen again” has a place to go), or drop it from the checkpoint."
+    },
+    "unlinked": {
+      "message": "{doc}: segments or markers without any link: {list}.",
+      "fix": "Link them to towers, question groups or base slides — links choose the checkpoint questions and the place for “listen again”."
+    },
+    "linkGone": {
+      "message": "{doc} links to what does not exist: {list}.",
+      "fix": "Correct the @name (or the group name), or remove the link."
+    },
+    "baseChanged": {
+      "message": "{doc}: the base changed after it was written ({at}): {list}.",
+      "group": "group {group} had {before} questions, now {now}",
+      "tower": "tower {tower}: {share} % of its questions changed",
+      "fix": "Check the story against the base again; saving it again renews this check."
+    },
+    "boundInBaseFlow": {
+      "message": "The path {path} asks {name}, a context-bound question — that step is skipped.",
+      "fix": "Ask a base member of the same group in the path, or remove the step."
+    }
   }
 }

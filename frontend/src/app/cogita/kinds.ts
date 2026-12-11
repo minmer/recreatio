@@ -62,7 +62,7 @@ export const LEGACY_KNOWLEDGE = 'knowledge';
 
 /** Was das Schema, die Karten, die Abläufe und die Einstellungen beschreibt — kein Eintrag, den man lernt. */
 /* 2026-11-09 — `worldmap`: die gespeicherte Lage der Weltkarte (nur Schreibende legen sie ab; nie im JSON des Kurses). */
-export const DOC_KINDS = ['kind', 'template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'view', 'settings', 'merge', 'contribution', 'addform', 'anchor', 'reward', 'worldmap', 'qpath', 'feedback', 'unit', 'graphic', 'worldindex'] as const;
+export const DOC_KINDS = ['kind', 'template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'view', 'settings', 'merge', 'contribution', 'addform', 'anchor', 'reward', 'worldmap', 'qpath', 'feedback', 'unit', 'graphic', 'worldindex', 'media', 'episode', 'worksheet', 'classsession'] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
 
 export const DOC_LABEL: Readonly<Record<DocKind, string>> = texts({
@@ -93,7 +93,12 @@ export const DOC_LABEL: Readonly<Record<DocKind, string>> = texts({
   /* 2026-11-26 — eine Grafik, die mehrere Folien zeigen (`slideGraphics.ts`). */
   graphic: 'cogitaData.docKind.graphic',
   /* 2026-12-10 — das versiegelte Verzeichnis einer Welt in Teilen (`worldIndex.ts`): gerechnet, nie im JSON. */
-  worldindex: 'cogitaData.docKind.worldindex'
+  worldindex: 'cogitaData.docKind.worldindex',
+  /* 2026-12-11 (Schichten, `layers/layers.ts`) — ein Medium (versiegelt in Stücken), ein Odcinek, ein Arkusz, Zajęcia. */
+  media: 'cogitaData.docKind.media',
+  episode: 'cogitaData.docKind.episode',
+  worksheet: 'cogitaData.docKind.worksheet',
+  classsession: 'cogitaData.docKind.classsession'
 });
 
 export const isDocKind = (kind: string): kind is DocKind => (DOC_KINDS as readonly string[]).includes(kind);
@@ -257,6 +262,14 @@ export const QUESTION: KindDef = {
     qf('map', 'text'),
     /* 2026-11-22 (I4) — wann die Frage gespielt wird: allein, in einer Stunde, oder beides (Vorgabe; `modes.ts`). */
     qf('use', 'choice', { options: options('use', ['both', 'self', 'lesson']) }),
+    /*
+     * 2026-12-11 (Schichten, `layers/layers.ts`) — der Kontext: Basis (Vorgabe) oder gebunden an einen Odcinek, einen Arkusz, Zajęcia
+     * (`owner`: die Kennung des Besitzers); gebundene Fragen zählen für ihre Gruppe und werden nur dort gefragt.
+     */
+    qf('scope', 'choice', { options: options('scope', ['base', 'narrative', 'worksheet', 'class']) }),
+    qf('owner', 'line'),
+    /* 2026-12-11 — Zahl: wie viele gültige Ziffern gelten, [min, max] (D17, `check.ts`). */
+    qf('sigFigs', 'json', { when: { field: 'form', values: ['number'] } }),
     qf('about', 'ref', { multi: true }, undefined, true),
     qf('needs', 'ref', { multi: true, prerequisite: 'up' }, undefined, true)
   ]

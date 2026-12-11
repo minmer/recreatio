@@ -462,7 +462,10 @@
       "lines": "Dobre wersy",
       "roles": "Role",
       "labels": "Wersy i role",
-      "spans": "Dobre zakresy"
+      "spans": "Dobre zakresy",
+      "scope": "Kontekst",
+      "owner": "Właściciel (odcinek, arkusz, zajęcia)",
+      "sigFigs": "Cyfry znaczące"
     },
     "says": {
       "prompt": "Treść pytania; przy „Prawda czy fałsz” — zdanie, przy fiszce — jej przód, przy luce — tekst z luką [[słowo]] (kilka luk: każda osobno). Wzory: $…$ w zdaniu, $$…$$ osobno",
@@ -523,7 +526,10 @@
       "lines": "Wersy fragmentu, które odpowiadają na polecenie, np. \"3-5, 9\" (rodzaj lines)",
       "roles": "Role do wyboru, po jednej w wierszu, np. narrator, Hektor, Achilles (rodzaj label)",
       "labels": "Jeden wiersz na zaznaczony wers lub zakres: \"1: Hektor\", \"3-4: Achilles\" (rodzaj label)",
-      "spans": "Zakresy, które liczą się jako znalezione, np. \"12-15; 30-31\" (rodzaj span)"
+      "spans": "Zakresy, które liczą się jako znalezione, np. \"12-15; 30-31\" (rodzaj span)",
+      "scope": "Gdzie pytanie jest zadawane: base (domyślnie) — wszędzie, jak każde dotychczasowe pytanie; narrative, worksheet albo class — tylko w odcinku, arkuszu lub zajęciach wskazanych w „Właściciel”. Pytanie związane liczy się dla swojej grupy jak każda inna wersja, ale powtórki, zdobywanie, sprawdzenie poziomu i wyrywkowe pytania nigdy go nie zadają; jego grupa potrzebuje co najmniej jednego pytania bazy.",
+      "owner": "Odcinek, arkusz lub zajęcia, które zadają to pytanie (jego identyfikator; w JSON jego @nazwa) — wymagany, gdy kontekst nie jest base, i odpowiedniego rodzaju.",
+      "sigFigs": "Ile cyfr znaczących może mieć odpowiedź, [min, max], np. [2, 4] (number); puste: nie sprawdzane"
     },
     "inverse": {
       "about": "pytania",
@@ -547,6 +553,12 @@
         "both": "oba",
         "self": "tylko samodzielnie",
         "lesson": "tylko na lekcji"
+      },
+      "scope": {
+        "base": "baza",
+        "narrative": "opowieść (odcinek)",
+        "worksheet": "arkusz",
+        "class": "zajęcia"
       }
     },
     "name": "Pytanie"
@@ -572,7 +584,11 @@
     "qpath": "Droga do pytania",
     "feedback": "Uwaga",
     "unit": "Jednostka lekcji",
-    "graphic": "Grafika"
+    "graphic": "Grafika",
+    "media": "Plik multimedialny",
+    "episode": "Odcinek",
+    "worksheet": "Arkusz",
+    "classsession": "Zajęcia"
   },
   "questionGroup": {
     "write": "Piszesz odpowiedź",
@@ -930,7 +946,17 @@
     "progressSummary": "Moje postępy jako JSON",
     "progressLead": "Twoje odpowiedzi w tej bazie wiedzy — karta, jak dobrze, kiedy, jak długo i co podano — do zachowania albo do analizy przez AI. Import dopisuje do Twoich postępów odpowiedzi, których jeszcze nie ma; niczego nie zmienia ani nie usuwa i nigdy nie zapisuje za kogoś innego.",
     "progressFile": "postepy-{name}.json",
-    "progressImport": "Dopisz do moich postępów"
+    "progressImport": "Dopisz do moich postępów",
+    "packageTitle": "Kurs z multimediami jako pakiet ZIP",
+    "packageLead": "JSON nazywa każde nagranie tylko ścieżką w pakiecie („package”). ZIP zawiera course.json i pliki w media/ — wczytaj go wyżej w imporcie („Wczytaj plik”), aby przenieść kurs z nagraniami do innej bazy.",
+    "packageDownload": "Pobierz pakiet ZIP",
+    "packagePacking": "Pakowanie… {percent}%",
+    "packageFile": "kurs-{name}.zip",
+    "mediaTitle": "Pliki multimediów",
+    "mediaReady": "Wybrano {ready} z {count} plików. Zostaną wysłane (zaszyfrowane) dopiero przy zapisie.",
+    "mediaMissing": "„{name}” potrzebuje pliku {path}.",
+    "mediaNoPath": "„{name}” nie wskazuje pliku („package”) — wgraj go w odcinku po imporcie.",
+    "mediaPick": "Wybierz pliki…"
   },
   "kindRemoval": {
     "foreign": "Rodzaj „{name}” pochodzi z innej bazy wiedzy (źródła) — usuń go tam albo odłącz to źródło w Ustawieniach.",

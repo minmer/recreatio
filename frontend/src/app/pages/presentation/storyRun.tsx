@@ -259,7 +259,10 @@ export function useStoryRun(show: Show, pageId: string | null, given: CogitaLear
           const own = baseOpen.cards.find((c) => c.question === id && (c.entity === undefined || c.entity === id));
           if (own !== undefined) return own;
           const e = baseOpen.lib.entity(id);
-          return e !== undefined && e.kinds.includes('question') ? loaded.cards.questionCard(e, 'page') : null;
+          if (e === undefined || !e.kinds.includes('question')) return null;
+          /* 2026-12-11 (Schichten) — eine gebundene Frage (Odcinek, Arkusz, Zajęcia) fragt nur ihr Besitzer, nie eine Präsentation. */
+          const made = loaded.cards.questionCard(e, 'page');
+          return made !== null && made.scope !== undefined ? null : made;
         },
         resolve
       }),

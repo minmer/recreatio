@@ -130,7 +130,16 @@ export interface FlowContent {
 /* 2026-12-04 — je Stand des Lernenden (ein neues Objekt nach jeder Antwort) einmal gerechnet. */
 const IMPLIED_MEMO = new WeakMap<object, { readonly rev: number; readonly cards: readonly Card[]; readonly g: Gauge }>();
 
-export function contentOfLibrary(lib: CogitaLibrary, cards: readonly Card[]): FlowContent {
+/**
+ * 2026-12-11 (Schichten, documentation/cogita-layers/DESIGN.md §3.3) — `context.owner`: der Odcinek, Arkusz oder die Zajęcia, in deren
+ * Rahmen ein Ablauf läuft. Eine gebundene Frage, die ein Schritt beim Namen nennt, gibt es nur dort (sonst `null`: der Schritt wird
+ * übersprungen — die Prüfung meldet ihn, `layer.boundInBaseFlow`).
+ */
+export interface FlowScope {
+  readonly owner?: string;
+}
+
+export function contentOfLibrary(lib: CogitaLibrary, cards: readonly Card[], context?: FlowScope): FlowContent {
   const find = (id: string) => {
     const e = lib.docs('flow').find((one) => one.id === id);
     return e === undefined ? undefined : resolveFlow(readFlow(e.id, e.data), (x) => { const f = lib.docs('flow').find((one) => one.id === x); return f === undefined ? undefined : readFlow(f.id, f.data); });
@@ -139,7 +148,11 @@ export function contentOfLibrary(lib: CogitaLibrary, cards: readonly Card[]): Fl
     entity: (id) => { const e = lib.entity(id); return e === undefined ? null : publicEntity(lib, e); },
     card: (id) => {
       const e = lib.entity(id);
-      if (e !== undefined && e.kinds.includes('question')) return questionCard(e, 'flow');
+      if (e !== undefined && e.kinds.includes('question')) {
+        const made = questionCard(e, 'flow');
+        /* 2026-12-11 — die zweite Wache: eine gebundene Frage nur im Rahmen ihres Besitzers. */
+        return made !== null && made.scope !== undefined && (context?.owner === undefined || made.owner !== context.owner) ? null : made;
+      }
       return cards.find((c) => c.key === id || c.question === id) ?? null;
     },
     flow: find,

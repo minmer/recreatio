@@ -220,5 +220,89 @@
       "message": "Dimensionen der Welt ({total} Türme, {chain} in einer Kette): Ebenen der Ausführlichkeit {levels} (Blöcke {blocks}, vertiefte Türme {deepenings}, Überblicke {overviews}); Fäden quer zur Ordnung: Wege zu einer Frage {paths}, Tags über Teile {tags}, verbindende Türme {joins}.",
       "fix": "Eine gute Welt nutzt mehrere Dimensionen über dieselben Türme: die Ordnung der Quelle, Ebenen der Ausführlichkeit und Fäden (eine Figur, ein Thema) — guide-good-world 1.2a."
     }
+  },
+  "layer": {
+    "doc": "{kind} {name}",
+    "inSegment": "{doc}, Segment {segment}",
+    "what": {
+      "tower": "Turm {name}",
+      "group": "Gruppe {name}",
+      "slide": "Folie {name}",
+      "question": "Frage {name}",
+      "segment": "Segment {name}",
+      "flow": "Pfad {name}",
+      "step": "Schritt {name}",
+      "episode": "Folge {name}",
+      "worksheet": "Arbeitsblatt {name}",
+      "phase": "Phase {name}"
+    },
+    "timed": {
+      "marker": "Marke {id} bei {at}",
+      "checkpoint": "Haltepunkt {id} bei {at}",
+      "question": "Frage {id} bei {at}",
+      "segment": "Segment {id} bei {at}"
+    },
+    "boundNoOwner": {
+      "message": "{name} ist an einen Kontext gebunden ({scope}), nennt aber keinen Besitzer — sie wird nie gefragt.",
+      "messageGone": "{name} nennt den Besitzer {owner}, den es nicht gibt — sie wird nie gefragt.",
+      "fix": "Setze „owner“ auf den @Namen der Folge (scope narrative), des Arbeitsblatts (worksheet) oder der Stunde (class), die sie fragt — oder entferne „scope“, dann ist sie eine Basisfrage."
+    },
+    "ownerMismatch": {
+      "message": "{name} hat den Kontext „{scope}“, ihr Besitzer ist aber {owner} — eine Frage dieses Kontexts gehört zu: {want}.",
+      "fix": "Passe „scope“ an den Besitzer an (narrative → Folge, worksheet → Arbeitsblatt, class → Stunde) oder nenne einen Besitzer der richtigen Art."
+    },
+    "boundNoGroup": {
+      "message": "{name} ist eine gebundene Frage mit richtiger Antwort, gehört aber zu keiner Gruppe — ihre Antworten zählen nirgends.",
+      "fix": "Gib ihr die „group“ der Basisfragen, die dasselbe Prinzip mit anderen Daten fragen."
+    },
+    "boundNoBase": {
+      "message": "{name}: ihre Gruppe {group} hat keine Basisfrage — was sie aufbaut, lässt sich in der Basis nie wiederholen.",
+      "fix": "Füge der Gruppe mindestens eine Basisfrage (ohne „scope“) in einem Turm hinzu — dasselbe Prinzip mit anderen Daten."
+    },
+    "otherOwner": {
+      "message": "{doc} fragt Fragen, die an einen anderen Besitzer gebunden sind — sein Abspieler bekommt sie nie: {list}.",
+      "fix": "Frage sie in ihrer eigenen Folge, ihrem Arbeitsblatt oder ihrer Stunde, verschiebe sie hierher („owner“) oder frage eine Basisfassung ihrer Gruppe."
+    },
+    "markerPastEnd": {
+      "message": "{doc}: hinter dem Ende des Mediums ({duration}): {list}.",
+      "fix": "Lege die Zeiten in das Medium oder lade die ganze Datei hoch (ihre Dauer wird beim Hochladen gemessen)."
+    },
+    "mediaMissing": {
+      "messageNone": "{doc} hat kein Medium: eine Audio- oder Videofolge braucht eine Datei („media“) oder eine je Segment.",
+      "messageSegments": "{doc}: Segmente ohne Datei: {list} — eine Folge in Segmenten spielt je Segment eine Datei.",
+      "messageGone": "{where}: das Medium {media} gibt es nicht.",
+      "messageNoFile": "{where}: das Medium {media} hat noch keine Datei (Pfad im Paket: {path}).",
+      "fix": "Lade die Datei hoch oder importiere das ZIP-Paket, das sie unter ihrem „package“-Pfad enthält; eine Folge nur aus Text und Folien hat die Art „story“."
+    },
+    "mediaUnreadable": {
+      "message": "{where}: die Datei von {media} lässt sich nicht öffnen (beschädigt oder mit einem Schlüssel versiegelt, den diese Basis nicht hat).",
+      "fix": "Lade die Datei erneut hoch."
+    },
+    "checkpointEmpty": {
+      "message": "{doc}: Haltepunkt {checkpoint} hat keine Gruppen — seit dem vorigen Haltepunkt wurde nichts verlinkt, und er nennt keine.",
+      "fix": "Verlinke die Segmente oder Marken davor mit Fragegruppen oder gib dem Haltepunkt seine „groups“."
+    },
+    "checkpointUnlinked": {
+      "message": "{doc}: Haltepunkt {checkpoint} fragt Gruppen, die vorher in der Folge nirgends verlinkt sind: {list}.",
+      "fix": "Verlinke die Gruppe in einem Segment oder einer Marke vor dem Haltepunkt (damit „noch einmal hören“ ein Ziel hat) oder nimm sie aus dem Haltepunkt."
+    },
+    "unlinked": {
+      "message": "{doc}: Segmente oder Marken ohne Verweis: {list}.",
+      "fix": "Verlinke sie mit Türmen, Fragegruppen oder Folien der Basis — die Verweise wählen die Fragen der Haltepunkte und die Stelle für „noch einmal hören“."
+    },
+    "linkGone": {
+      "message": "{doc} verweist auf, was es nicht gibt: {list}.",
+      "fix": "Korrigiere den @Namen (oder den Gruppennamen) oder entferne den Verweis."
+    },
+    "baseChanged": {
+      "message": "{doc}: die Basis hat sich nach dem Verfassen geändert ({at}): {list}.",
+      "group": "Gruppe {group} hatte {before} Fragen, jetzt {now}",
+      "tower": "Turm {tower}: {share} % seiner Fragen geändert",
+      "fix": "Prüfe die Geschichte noch einmal gegen die Basis; erneutes Speichern erneuert diese Prüfung."
+    },
+    "boundInBaseFlow": {
+      "message": "Der Pfad {path} fragt {name}, eine gebundene Frage — dieser Schritt wird übersprungen.",
+      "fix": "Frage im Pfad eine Basisfassung derselben Gruppe oder entferne den Schritt."
+    }
   }
 }

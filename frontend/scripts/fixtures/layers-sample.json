@@ -1,0 +1,103 @@
+{
+  "format": "recreatio.cogita.course",
+  "version": 1,
+  "name": "Warstwy — mały świat",
+  "kinds": [
+    { "ref": "@ls/k/temat", "name": "Temat nauki", "label": "{nazwa}", "fields": [
+      { "key": "nazwa", "label": "Nazwa", "type": "line" },
+      { "key": "wymaga", "label": "Wymaga", "type": "ref", "to": ["@ls/k/temat"], "multi": true, "prerequisite": "up" }
+    ] },
+    { "ref": "@ls/k/slajd", "name": "Slajd", "label": "{tytul}", "fields": [
+      { "key": "tytul", "label": "Tytuł", "type": "line" },
+      { "key": "tekst", "label": "Tekst", "type": "markup" },
+      { "key": "o_czym", "label": "O czym", "type": "ref", "to": ["@ls/k/temat"] }
+    ] },
+    { "ref": "@ls/k/jednostka", "name": "Jednostka opowieści", "label": "{nazwa}", "fields": [
+      { "key": "nazwa", "label": "Nazwa", "type": "line" },
+      { "key": "wymaga", "label": "Wymaga", "type": "ref", "to": ["@ls/k/temat"], "multi": true, "prerequisite": "up" }
+    ] }
+  ],
+  "entities": [
+    { "ref": "@ls/t/newton", "kinds": ["@ls/k/temat"], "data": { "nazwa": "Druga zasada dynamiki" } },
+    { "ref": "@ls/t/orbita", "kinds": ["@ls/k/temat"], "data": { "nazwa": "Ruch po orbicie", "wymaga": ["@ls/t/newton"] } },
+    { "ref": "@ls/u/newton", "kinds": ["@ls/k/jednostka"], "data": { "nazwa": "Jednostka: siła" } },
+    { "ref": "@ls/u/orbita", "kinds": ["@ls/k/jednostka"], "data": { "nazwa": "Jednostka: orbita", "wymaga": ["@ls/t/newton"] } },
+    { "ref": "@ls/s/newton", "kinds": ["@ls/k/slajd"], "data": { "tytul": "Siła, masa i przyspieszenie", "tekst": "Wypadkowa siła nadaje ciału przyspieszenie: $F = m \\cdot a$.", "o_czym": "@ls/t/newton" } },
+    { "ref": "@ls/s/orbita", "kinds": ["@ls/k/slajd"], "data": { "tytul": "Dlaczego stacja nie spada", "tekst": "Stacja spada cały czas, ale leci tak szybko w bok, że stale mija Ziemię.", "o_czym": "@ls/t/orbita" } },
+
+    { "ref": "@ls/q/winda", "kinds": ["question"], "data": { "form": "number", "prompt": "Winda o masie 800 kg przyspiesza o 1,5 m/s². Jaka wypadkowa siła na nią działa?", "answers": ["1200"], "unit": "N", "tolerance": 0.02, "relative": true, "explanation": "F = m · a = 800 · 1,5 = 1200 N.", "explain": ["@ls/s/newton"], "about": ["@ls/t/newton"], "group": "ls/sila", "core": true } },
+    { "ref": "@ls/q/wozek", "kinds": ["question"], "data": { "form": "number", "prompt": "Na wózek o masie 2 kg działa siła 6 N. Jakie ma przyspieszenie?", "answers": ["3"], "unit": "m/s²", "tolerance": 0.02, "relative": true, "explanation": "a = F / m = 6 / 2 = 3 m/s².", "about": ["@ls/t/newton"], "group": "ls/przyspieszenie" } },
+    { "ref": "@ls/q/orbita", "kinds": ["question"], "data": { "form": "one", "prompt": "Dlaczego satelita nie spada na Ziemię?", "options": ["Spada, ale stale mija Ziemię", "Nie ma tam grawitacji", "Silniki go podtrzymują"], "correct": [0], "feedback": ["Tak.", "Grawitacja na orbicie to ok. 90 % ziemskiej.", "Silniki są wyłączone."], "explain": ["@ls/s/orbita"], "about": ["@ls/t/orbita"], "group": "ls/orbita", "core": true } },
+
+    { "ref": "@ls/q/iss-rakieta", "kinds": ["question"], "data": { "form": "number", "prompt": "Rakieta ma masę 300 t i przyspiesza o 5 m/s². Jaka wypadkowa siła na nią działa?", "answers": ["1500"], "unit": "kN", "tolerance": 0.02, "relative": true, "about": ["@ls/t/newton"], "group": "ls/sila", "scope": "narrative", "owner": "@ls/ep/iss" } },
+    { "ref": "@ls/q/iss-silniki", "kinds": ["question"], "data": { "form": "one", "prompt": "Załoga wyłącza silniki stacji. Co się dzieje?", "options": ["Dalej okrąża Ziemię", "Spada prosto w dół", "Zatrzymuje się"], "correct": [0], "feedback": ["Tak.", "Leci tak szybko w bok, że mija Ziemię.", "Nic jej nie hamuje."], "about": ["@ls/t/orbita"], "group": "ls/orbita", "scope": "narrative", "owner": "@ls/ep/iss" } },
+    { "ref": "@ls/q/iss-przewidywanie", "kinds": ["question"], "data": { "form": "one", "prompt": "Jak myślisz: co poczuje załoga przy starcie?", "options": ["Wciśnie ją w fotele", "Nic", "Uniesie się"], "scope": "narrative", "owner": "@ls/ep/iss" } },
+    { "ref": "@ls/q/ark-sila", "kinds": ["question"], "data": { "form": "number", "prompt": "Rakieta o masie 300 t przyspiesza o 4 m/s². Jaka wypadkowa siła na nią działa?", "answers": ["1200"], "unit": "kN", "tolerance": 0.02, "relative": true, "sigFigs": [2, 4], "group": "ls/sila", "scope": "worksheet", "owner": "@ls/ark/iss" } },
+    { "ref": "@ls/q/ark-a", "kinds": ["question"], "data": { "form": "number", "prompt": "Masa spada do 200 t, siła zostaje 1200 kN. Jakie jest przyspieszenie?", "answers": ["6"], "unit": "m/s²", "tolerance": 0.05, "relative": true, "group": "ls/przyspieszenie", "scope": "worksheet", "owner": "@ls/ark/iss" } },
+    { "ref": "@ls/q/lekcja", "kinds": ["question"], "data": { "form": "one", "prompt": "Czy na astronautę w stacji działa grawitacja?", "options": ["Tak, prawie jak na Ziemi", "Nie", "Tylko gdy stacja stoi"], "correct": [0], "feedback": ["Tak.", "Działa: on spada razem ze stacją.", "Stacja nigdy nie stoi."], "group": "ls/orbita", "scope": "class", "owner": "@ls/zaj/iss" } },
+    { "ref": "@ls/q/glosowanie", "kinds": ["question"], "data": { "form": "one", "prompt": "Kto z was oglądał start rakiety?", "options": ["Ja", "Nie ja"], "use": "lesson" } }
+  ],
+  "flows": [
+    { "ref": "@ls/f/newton", "name": "Siła", "look": "reading", "unit": "@ls/u/newton", "start": "s1", "graph": {
+      "nodes": [
+        { "id": "s1", "type": "show", "config": { "of": "@ls/s/newton" } },
+        { "id": "q1", "type": "question", "config": { "of": "@ls/q/winda" } },
+        { "id": "h1", "type": "show", "config": { "of": "@ls/s/newton", "remedial": true } },
+        { "id": "koniec", "type": "end", "config": {} }
+      ],
+      "edges": [
+        { "id": "e1", "from": "s1", "out": "next", "to": "q1", "in": "in" },
+        { "id": "e2", "from": "q1", "out": "right", "to": "koniec", "in": "in" },
+        { "id": "e3", "from": "q1", "out": "wrong", "to": "h1", "in": "in" },
+        { "id": "e4", "from": "h1", "out": "next", "to": "koniec", "in": "in" }
+      ] } },
+    { "ref": "@ls/f/orbita", "name": "Orbita", "look": "reading", "unit": "@ls/u/orbita", "start": "s1", "graph": {
+      "nodes": [
+        { "id": "s1", "type": "show", "config": { "of": "@ls/s/orbita" } },
+        { "id": "q1", "type": "question", "config": { "of": "@ls/q/orbita" } },
+        { "id": "koniec", "type": "end", "config": {} }
+      ],
+      "edges": [
+        { "id": "e1", "from": "s1", "out": "next", "to": "q1", "in": "in" },
+        { "id": "e2", "from": "q1", "out": "right", "to": "koniec", "in": "in" },
+        { "id": "e3", "from": "q1", "out": "wrong", "to": "koniec", "in": "in" }
+      ] } }
+  ],
+  "views": [
+    { "ref": "@ls/mapa", "name": "Mapa", "mode": "landscape", "steps": [{ "type": "source.kind", "config": { "kind": "@ls/k/temat" } }], "landscape": { "style": "world" } }
+  ],
+  "paths": [
+    { "ref": "@ls/p/iss", "name": "Misja ISS", "promise": "Od siły do orbity — z nagraniem i arkuszem", "steps": [{ "place": "@ls/t/newton" }, { "episode": "@ls/ep/iss" }, { "worksheet": "@ls/ark/iss" }, { "place": "@ls/t/orbita" }] }
+  ],
+  "media": [
+    { "ref": "@ls/m/iss-1", "name": "Misja ISS — start", "mime": "audio/mpeg", "duration": 84, "package": "media/iss-1.mp3" },
+    { "ref": "@ls/m/iss-2", "name": "Misja ISS — orbita", "mime": "audio/mpeg", "duration": 95, "package": "media/iss-2.mp3" }
+  ],
+  "episodes": [
+    { "ref": "@ls/ep/iss", "name": "Misja ISS", "kind": "audio", "description": "Start rakiety i pierwsza doba na orbicie.", "towers": ["@ls/t/newton", "@ls/t/orbita"],
+      "segments": [
+        { "id": "s1", "name": "Start", "media": "@ls/m/iss-1", "links": { "towers": ["@ls/t/newton"], "groups": ["ls/sila", "ls/przyspieszenie"], "slides": ["@ls/s/newton"] } },
+        { "id": "s2", "name": "Na orbicie", "media": "@ls/m/iss-2", "links": { "towers": ["@ls/t/orbita"], "groups": ["ls/orbita"], "slides": ["@ls/s/orbita"] } }
+      ],
+      "checkpoints": [ { "id": "c1", "after": "s1", "name": "Po starcie" }, { "id": "c2", "after": "s2", "name": "Na orbicie", "groups": ["ls/orbita", "ls/sila"] } ],
+      "questions": [ { "question": "@ls/q/iss-przewidywanie", "at": "0:05" }, { "question": "@ls/q/iss-rakieta", "after": "s1" }, { "question": "@ls/q/iss-silniki", "at": "2:30" } ] }
+  ],
+  "worksheets": [
+    { "ref": "@ls/ark/iss", "name": "Misja ISS — arkusz", "subject": "fizyka", "story": "Jesteś inżynierem lotu.",
+      "data": [ { "symbol": "m", "name": "masa rakiety", "value": 300, "unit": "t" } ],
+      "phases": [ { "id": "p1", "name": "Start", "purpose": "core", "tasks": [
+        { "id": "t1", "title": "Siła i przyspieszenie", "text": "Policz siłę, potem przyspieszenie.", "towers": ["@ls/t/newton"], "groups": ["ls/sila", "ls/przyspieszenie"],
+          "steps": [ { "label": "wypadkowa siła", "question": "@ls/q/ark-sila" } ], "final": "@ls/q/ark-a", "hints": ["Zamień tony na kilogramy."], "solution": "F = 300 000 · 4 = 1 200 000 N; a = 1 200 000 / 200 000 = 6 m/s²." } ] } ] }
+  ],
+  "classSessions": [
+    { "ref": "@ls/zaj/iss", "name": "Lekcja: Misja ISS",
+      "items": [
+        { "id": "i1", "question": "@ls/q/glosowanie", "note": "Na rozgrzewkę — nic się nie liczy." },
+        { "id": "i2", "slides": ["@ls/s/newton"], "towers": ["@ls/t/newton"] },
+        { "id": "i3", "flow": "@ls/f/orbita", "from": "s1", "to": "q1" },
+        { "id": "i4", "episode": "@ls/ep/iss", "from": "s1", "to": "s1" },
+        { "id": "i5", "worksheet": "@ls/ark/iss", "phase": "p1" },
+        { "id": "i6", "question": "@ls/q/lekcja", "towers": ["@ls/t/orbita"], "groups": ["ls/orbita"] }
+      ] }
+  ]
+}

@@ -23,6 +23,7 @@ import { CogitaLibrary, type BatchItem } from '../cogita/store';
 import { t } from '../core/i18n';
 import { thrown, type RawCheck } from './check';
 import { isObject, trimmed as str } from '../core/jsonKit';
+import { layerProblems } from '../cogita/layers/layerChecks';
 
 /** Die Abschrift einer Baza wiedzy, wie der Dienst sie hat (Format 1, `aiSnapshot.ts`) — nur, was die Prüfung braucht. */
 export interface KnowledgeSnapshot {
@@ -39,10 +40,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const refOf = (v: unknown): string => str(v).replace(/^@/, '');
 
 /** Die Listen der Dokumente eines Kurses — in der Reihenfolge, in der `planImport` sie liest (davon hängt `d:<art>:<Stelle>` ab). */
+/* 2026-12-11 (Schichten) — vollständig wie in `planImport`: zuerst die Grafiken, nach den Wegen die Einheiten, dann Medien, Odcinki, Arkusze, Zajęcia. */
 const DOC_LISTS: readonly (readonly [string, string])[] = [
+  ['graphic', 'graphics'],
   ['template', 'templates'], ['revision', 'revisions'], ['flow', 'flows'], ['look', 'looks'], ['rules', 'rules'], ['values', 'values'],
   ['collection', 'collections'], ['view', 'views'], ['settings', 'settings'], ['addform', 'forms'], ['anchor', 'anchors'], ['reward', 'rewards'],
-  ['qpath', 'paths']
+  ['qpath', 'paths'], ['unit', 'units'],
+  ['media', 'media'], ['episode', 'episodes'], ['worksheet', 'worksheets'], ['classsession', 'classSessions']
 ];
 
 /** Eine leere Baza im Speicher. */
@@ -103,7 +107,9 @@ export async function restoreBase(snap: KnowledgeSnapshot): Promise<{ lib: Cogit
     docDoc[key] = list;
     for (const raw of Array.isArray(list) ? list : isObject(list) ? [list] : []) {
       if (!isObject(raw) || raw.remove === true) continue;
-      const r = refOf(raw.ref ?? raw.id);
+      /* 2026-12-11 — ein Dokument mit bleibendem Namen trägt in der Abschrift auch seine Kennung ("id"; Odcinki, Arkusze, Zajęcia — ihre Fragen nennen sie als "owner"). */
+      const named = refOf(raw.ref ?? raw.id);
+      const r = UUID.test(named) ? named : refOf(raw.id);
       if (UUID.test(r)) { docIds.set(`d:${kind}:${at}`, r); wantDocs.push(r); }
       at += 1;
     }
@@ -167,7 +173,7 @@ async function baseFor(base: KnowledgeSnapshot | undefined): Promise<{ lib: Cogi
 }
 
 /** `knowledge-base`: ein Kurs, ein Schemat, Einträge, ein Ablauf — gegen die Baza (oder eine leere). */
-export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot): Promise<RawCheck> {
+export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot, packageFiles?: readonly string[]): Promise<RawCheck> {
   const read = readDoc(doc);
   if ('error' in read) return { errors: [read.error] };
   const { lib, note, warnings: baseWarnings } = await baseFor(base);
@@ -175,7 +181,22 @@ export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot): Pr
   const plan = session.plan();
   if ('error' in plan) return { errors: [plan.error], note };
   const changes = session.changes();
-  const decided = session.decide(acceptAll(changes));
+  const decidedFirst = session.decide(acceptAll(changes));
+  /*
+    2026-12-11 (Schichten) — EIN ZIP-PAKET: ein Medium, dessen "package" unter den Dateien des Pakets steht, gilt als da; was das Dokument
+    nennt und das Paket nicht enthält, bleibt `layer.mediaMissing` (D30). Dieselben Regeln, nur mit diesem Wissen neu gerechnet.
+  */
+  const decided = packageFiles === undefined || 'error' in decidedFirst ? decidedFirst : (() => {
+    const media = new Map(packageFiles.map((p) => [p.replace(/\\/g, '/').replace(/^\.?\//, ''), 'ok' as const]));
+    const blind = layerProblems(lib, decidedFirst.plan);
+    const seen = new Set(blind.map((p) => p.message));
+    const knowing = layerProblems(lib, decidedFirst.plan, media);
+    return {
+      ...decidedFirst,
+      blocked: [...decidedFirst.blocked.filter((m) => !seen.has(m)), ...knowing.filter((p) => p.weight === 'must').map((p) => p.message)],
+      kept: [...decidedFirst.kept.filter((m) => !seen.has(m)), ...knowing.filter((p) => p.weight !== 'must').map((p) => p.message)]
+    };
+  })();
   const edits = changes.filter((c) => !c.isNew && c.remove !== true);
   const changed = new Set(edits.map((c) => c.targetId));
   const lines = [

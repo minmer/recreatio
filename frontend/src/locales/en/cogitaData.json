@@ -434,7 +434,10 @@
       "lines": "Right lines",
       "roles": "Roles",
       "labels": "Lines and roles",
-      "spans": "Right ranges"
+      "spans": "Right ranges",
+      "scope": "Context",
+      "owner": "Owner (episode, worksheet, session)",
+      "sigFigs": "Significant figures"
     },
     "says": {
       "prompt": "The question text; for “True or false” — the statement, for a flashcard — its front, for a gap — the text with the gap [[word]] (several gaps: each on its own). Formulas: $…$ inline, $$…$$ on their own",
@@ -495,7 +498,10 @@
       "lines": "The lines of the passage that answer the task, e.g. \"3-5, 9\" (form lines)",
       "roles": "The roles to choose from, one per row, e.g. narrator, Hector, Achilles (form label)",
       "labels": "One row per marked line or range: \"1: Hector\", \"3-4: Achilles\" (form label)",
-      "spans": "The ranges that count as found, e.g. \"12-15; 30-31\" (form span)"
+      "spans": "The ranges that count as found, e.g. \"12-15; 30-31\" (form span)",
+      "scope": "Where the question is asked: base (default) — everywhere, like every question so far; narrative, worksheet or class — only inside the episode, worksheet or class session named in “Owner”. A bound question counts for its group like any other variant, but reviews, conquest, placement and spot checks never ask it; its group needs at least one base question.",
+      "owner": "The episode, worksheet or class session that asks this question (its id; in JSON its @name) — required when the context is not base, and of the matching kind.",
+      "sigFigs": "How many significant figures the answer may have, [min, max], e.g. [2, 4] (number); empty: not checked"
     },
     "inverse": {
       "about": "questions",
@@ -519,6 +525,12 @@
         "both": "both",
         "self": "self-study only",
         "lesson": "lessons only"
+      },
+      "scope": {
+        "base": "base",
+        "narrative": "narrative (episode)",
+        "worksheet": "worksheet",
+        "class": "class session"
       }
     },
     "name": "Question"
@@ -544,7 +556,11 @@
     "qpath": "Question path",
     "feedback": "Feedback",
     "unit": "Lesson unit",
-    "graphic": "Graphic"
+    "graphic": "Graphic",
+    "media": "Media file",
+    "episode": "Episode",
+    "worksheet": "Worksheet",
+    "classsession": "Class session"
   },
   "questionGroup": {
     "write": "You write the answer",
@@ -884,7 +900,17 @@
     "progressSummary": "My progress as JSON",
     "progressLead": "Your answers in this knowledge base — card, how well, when, how long and what was given — to keep or to analyse with AI. The import adds to your progress the answers that are not there yet; it changes and deletes nothing and never saves for anyone else.",
     "progressFile": "progress-{name}.json",
-    "progressImport": "Add to my progress"
+    "progressImport": "Add to my progress",
+    "packageTitle": "Course with media as a ZIP package",
+    "packageLead": "The JSON names each recording only by its path in the package (“package”). The ZIP holds course.json and the files under media/ — load it in the import above (“Load file”) to bring the course with its recordings into another base.",
+    "packageDownload": "Download ZIP package",
+    "packagePacking": "Packing… {percent}%",
+    "packageFile": "course-{name}.zip",
+    "mediaTitle": "Media files",
+    "mediaReady": "{ready} of {count} files are chosen. They are uploaded (encrypted) only when you save.",
+    "mediaMissing": "„{name}” needs the file {path}.",
+    "mediaNoPath": "„{name}” names no file (“package”) — upload it in its episode after the import.",
+    "mediaPick": "Choose files…"
   },
   "kindRemoval": {
     "foreign": "The kind “{name}” comes from another knowledge base (a source) — delete it there or disconnect that source in Settings.",

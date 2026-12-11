@@ -1,0 +1,93 @@
+{
+  "back": "Wróć",
+  "edit": "Edytuj",
+  "kind": {
+    "slides": "Slajdy",
+    "flow": "Część opowieści",
+    "episode": "Odcinek",
+    "worksheet": "Arkusz",
+    "question": "Pytanie do klasy"
+  },
+  "list": {
+    "says": "Zajęcia to szereg punktów pokazywanych po kolei: slajdy bazy, części opowieści, odcinki, fazy arkuszy i pytania do klasy. Każdy punkt jest połączony z wieżami i grupami pytań.",
+    "new": "Nowe zajęcia",
+    "missing": "Tych zajęć już nie ma.",
+    "items": {
+      "one": "{count} punkt",
+      "few": "{count} punkty",
+      "many": "{count} punktów",
+      "other": "{count} punktu"
+    },
+    "present": "Prowadź",
+    "self": "Przejdź samodzielnie"
+  },
+  "present": {
+    "of": "Punkt {n} z {all}",
+    "page": "Strona {n} z {all}",
+    "prev": "Wstecz",
+    "next": "Dalej",
+    "screen": "Pełny ekran",
+    "leaveScreen": "Zamknij pełny ekran",
+    "items": "Punkty zajęć",
+    "empty": "Te zajęcia nie mają jeszcze punktów.",
+    "failed": "Nie udało się odczytać bazy.",
+    "notCounted": "Na ekranie nikt nie odpowiada za siebie: odpowiedzi tutaj nie liczą się do niczyjej wiedzy.",
+    "noSlides": "Ta część opowieści nie ma slajdów.",
+    "voteOnly": "Pytanie bez poprawnej odpowiedzi: głosowanie, nigdy nie liczy się do wiedzy.",
+    "gone": "Nie znaleziono: {ref}"
+  },
+  "withClass": {
+    "start": "Start z klasą",
+    "title": "Start z klasą",
+    "says": "Rozpoczyna zwykłą lekcję w klasie z pytaniami tych zajęć. Uczniowie głosują jak na każdej lekcji; odpowiedź liczy się tylko uczniowi, którego aplikacja zna (konto lub link klasy) — anonimowe głosy nie liczą się nigdy.",
+    "loading": "Szukam Twoich klas…",
+    "noClass": "Nie prowadzisz klasy z tą bazą.",
+    "class": "Klasa",
+    "noQuestions": "Te zajęcia nie mają pytań do klasy z poprawną odpowiedzią do głosowania.",
+    "questions": {
+      "one": "{count} pytanie trafi do klasy.",
+      "few": "{count} pytania trafią do klasy.",
+      "many": "{count} pytań trafi do klasy.",
+      "other": "{count} pytania trafi do klasy."
+    },
+    "go": "Rozpocznij lekcję"
+  },
+  "editor": {
+    "title": "Edytuj zajęcia",
+    "newTitle": "Nowe zajęcia",
+    "untitled": "Zajęcia",
+    "name": "Nazwa",
+    "forClass": "Klasa",
+    "classAtStart": "Wybierana przy starcie",
+    "ownerHint": "Pytania tylko dla tych zajęć: w edytorze pytania wybierz kontekst „class” i właściciela {id}.",
+    "readOnly": "Zajęcia edytują tylko piszący w tej bazie.",
+    "noItems": "Nie ma jeszcze punktów. Dodaj pierwszy poniżej.",
+    "addKind": "Rodzaj nowego punktu",
+    "add": "Dodaj punkt",
+    "up": "W górę",
+    "down": "W dół",
+    "removeItem": "Usuń",
+    "incomplete": {
+      "one": "{count} punkt nie ma jeszcze celu i nie zostanie zapisany.",
+      "few": "{count} punkty nie mają jeszcze celu i nie zostaną zapisane.",
+      "many": "{count} punktów nie ma jeszcze celu i nie zostanie zapisanych.",
+      "other": "{count} punktu nie ma jeszcze celu i nie zostanie zapisane."
+    },
+    "choose": "Wybierz…",
+    "from": "Od",
+    "to": "Do",
+    "fromStart": "Od początku",
+    "toEnd": "Do końca",
+    "phase": "Faza",
+    "allPhases": "Wszystkie fazy",
+    "towers": "Wieże",
+    "groups": "Grupy pytań",
+    "note": "Notatka dla prowadzącego",
+    "addRef": "Dodaj",
+    "removeRef": "Usuń {name}",
+    "noLinks": "Ten punkt nie jest jeszcze połączony z żadną wieżą ani grupą pytań.",
+    "links": "Połączone: wieże {towers} · grupy {groups}",
+    "deleteAsk": "Usunąć zajęcia „{name}”?",
+    "deleteSays": "Ich własne pytania do klasy zostają w bazie, bez właściciela."
+  }
+}
