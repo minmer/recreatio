@@ -27,10 +27,12 @@ import { datePartText, dateText, fieldText, fieldsOf, labelOf, readDate, richBlo
 import type { CogitaLibrary } from './store';
 import { CogitaContext, Markup, MediaView, percent } from './ui';
 import { FeedbackButton } from './FeedbackButton';
+import { CardDrawing, OptionDrawing } from './CardDrawing';
 import { cardTarget } from './feedback';
 import { StatementCard } from '../library/markupView';
 import { blocksField } from './statements';
 import { TexText } from '../ui/tex/Tex';
+import { VisualInQuestion } from '../library/visualPlace';
 import { answerWords, CHOICE_CLASS, CHOICE_GLYPH, choiceMark, choiceWords, type ChoiceMark } from './choiceMarks';
 import { baseLang, type Lang } from './lang';
 import { motionWords } from './motionWords';
@@ -54,7 +56,7 @@ export interface CardStats { readonly marks: () => readonly Mark[]; readonly spa
  * Tabelle (`richBlocks`), wird er gezeichnet wie auf einer Folie — nie als ihre Beschreibung.
  */
 export function RichText({ text }: { text: string }) {
-  return richBlocks(text) === null ? <TexText text={text} lines /> : <Markup text={text} />;
+  return richBlocks(text) === null ? <TexText text={text} lines /> : <VisualInQuestion.Provider value><Markup text={text} /></VisualInQuestion.Provider>;
 }
 
 export function CardPrompt({ parts }: { parts: readonly PromptPart[] }) {
@@ -69,7 +71,8 @@ export function CardPrompt({ parts }: { parts: readonly PromptPart[] }) {
       {parts.map((p, i) => (
         <div key={i} className="cg-prompt-media">
           {p.media !== undefined && <MediaView media={p.media} />}
-          {(p.markup ?? p.text) !== '' && <Markup text={p.markup ?? p.text} />}
+          {/* 2026-12-10 — in der Frage verrät ein Wykres nichts (ohne „Dane“, Zeiger, Formel; `visualPlace.ts`). */}
+          {(p.markup ?? p.text) !== '' && <VisualInQuestion.Provider value><Markup text={p.markup ?? p.text} /></VisualInQuestion.Provider>}
         </div>
       ))}
     </div>
@@ -272,6 +275,8 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
     start: a.form === 'order' ? (a.items.length > 0 ? shuffleAway(a.items, Math.random) : [...a.shown]) : []
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [card.key, card.fingerprint]);
+  /* 2026-12-10 — pictures on the options (`optionDrawings`, in the order of `a.options` — the shown order follows `view.options`). */
+  const pictured = (a.form === 'one' || a.form === 'many') && (card.optionDrawings?.some((x) => x !== '') ?? false);
 
   useEffect(() => {
     setText(''); setUnread(false); setMany(new Set()); setOrder(view.start); setPairing(NO_PAIRS); setFlipped(false);
@@ -353,12 +358,12 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
     case 'one':
       return (
         <div className={`cg-answer${revealed}`}>
-          <div className="cg-options" role="radiogroup">
+          <div className={`cg-options${pictured ? ' has-drawings' : ''}`} role="radiogroup">
             {view.options.map((i) => {
               const g = reveal === undefined ? '' : glyph(i === a.correct, reveal.given === i);
               const button = (
                 <button key={i} type="button" role="radio" aria-checked={(reveal?.given ?? chosen) === i} className={`cg-option${mark(i === a.correct, reveal?.given === i)}${reveal === undefined && chosen === i ? ' is-on' : ''}`} disabled={shut} onClick={() => submit(i)}>
-                  <span className="cg-option-text"><RichText text={a.options[i] ?? ''} /></span>
+                  <span className="cg-option-text">{pictured && <OptionDrawing text={card.optionDrawings?.[i] ?? ''} identity={`${card.key}:o${i}`} />}<RichText text={a.options[i] ?? ''} /></span>
                   {g !== '' && <span className="cg-option-mark" aria-label={g === '✓' ? answerWords(lang).right : answerWords(lang).wrong}>{g}</span>}
                 </button>
               );
@@ -373,7 +378,7 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
     case 'many':
       return (
         <div className={`cg-answer${revealed}`}>
-          <div className="cg-options">
+          <div className={`cg-options${pictured ? ' has-drawings' : ''}`}>
             {view.options.map((i) => {
               /* 2026-11-04 (Prompt 15) — nach der Prüfung die Entscheidung des Lernenden: übersehen ist bernsteinfarben, ohne ✓ (`choiceMarks.ts`). */
               const m = reveal === undefined ? null : choiceMark(a.correct.includes(i), many.has(i));
@@ -382,7 +387,7 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
                 <button key={i} type="button" className={`cg-option${m === null ? (many.has(i) ? ' is-on' : '') : CHOICE_CLASS[m]}`} aria-pressed={many.has(i)} disabled={shut}
                   data-choice={m ?? undefined} onClick={() => setMany((was) => { const next2 = new Set(was); if (next2.has(i)) next2.delete(i); else next2.add(i); return next2; })}>
                   <span aria-hidden>{many.has(i) ? '☑' : '☐'}</span>
-                  <span className="cg-option-text"><RichText text={a.options[i] ?? ''} />
+                  <span className="cg-option-text">{pictured && <OptionDrawing text={card.optionDrawings?.[i] ?? ''} identity={`${card.key}:o${i}`} />}<RichText text={a.options[i] ?? ''} />
                     {(m === 'missed' || m === 'left') && <span className={`cg-option-note${m === 'left' ? ' is-quiet' : ''}`}>{choiceWords(lang)[m]}</span>}
                   </span>
                   {m !== null && g !== '' && <span className="cg-option-mark" aria-label={choiceWords(lang)[m]}>{g}</span>}
@@ -720,6 +725,8 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
       {/* 2026-11-12 — zwei Teile (sonst display: contents, wie bisher): im Vollbild der Weltkarte zwei feste Spalten, die Frage bleibt stehen (wmRunFit.ts). */}
       <div className="cg-face-main">
       {head}
+      {/* 2026-12-10 — the picture of the question (`questionDrawing.ts`): above the prompt, full screen on request, never graded. */}
+      {card.drawing !== undefined && <CardDrawing text={card.drawing} identity={card.key} />}
       <CardPrompt parts={card.prompt} />
       {/* 2026-12-06 — eine Karte zur Frage („Co to za miejsce?"): unter der Frage; eine Frage „Pokaż na mapie" zeigt sie als Antwortfeld. */}
       {card.map !== undefined && card.answer.form !== 'point' && <MapView spec={card.map} />}
@@ -753,6 +760,8 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
       </div>
       <div className="cg-face-after">
       {done !== null && <Verdict card={card} outcome={done.outcome} given={done.given} lib={lib} showGiven={false} marked />}
+      {/* 2026-12-10 — nach der Antwort ein Kommentar zu dieser Karte (nur wer in der Baza schreibt; dasselbe Fenster wie das Zeichen oben). */}
+      {done !== null && <FeedbackButton lib={lib ?? fbCtx?.lib} target={cardTarget(card)} after />}
       {foot}
       </div>
     </section>

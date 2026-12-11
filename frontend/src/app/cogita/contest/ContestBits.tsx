@@ -13,7 +13,9 @@ import { useState, type ReactNode } from 'react';
 import { useT } from '../../core/i18n';
 import { Icon } from '../../ui/icons';
 import { TexText } from '../../ui/tex/Tex';
+import { VisualInQuestion } from '../../library/visualPlace';
 import { answerText, givenText, RichText } from '../CardFace';
+import { CardDrawing, OptionDrawing } from '../CardDrawing';
 import { Markup } from '../ui';
 import type { Card } from '../cardBasics';
 import { checkCard } from '../cards';
@@ -24,9 +26,15 @@ import { answeredIn, gapCounts, optionCounts, orderCounts, pairCounts, picks, ri
 /** Sekunden bis `at` (Dienstzeit), aufgerundet, nie unter 0. */
 export const secondsLeft = (at: number | null, now: number): number | null => (at === null ? null : Math.max(0, Math.ceil((at - now) / 1000)));
 
+/** 2026-12-10 — the question with its picture (`questionDrawing.ts`) above it, as on every card. */
 export function PromptText({ card }: { card: Card }) {
+  if (card.drawing === undefined) return <PromptWords card={card} />;
+  return <><CardDrawing text={card.drawing} identity={card.key} /><PromptWords card={card} /></>;
+}
+
+function PromptWords({ card }: { card: Card }) {
   /* 2026-12-10 — eine Frage mit Grafik oder Tabelle wird gezeichnet (`markup`), nie als ihre Beschreibung. */
-  if (card.prompt.some((p) => p.markup !== undefined)) return <>{card.prompt.map((p, i) => <Markup key={i} text={p.markup ?? p.text} />)}</>;
+  if (card.prompt.some((p) => p.markup !== undefined)) return <VisualInQuestion.Provider value>{card.prompt.map((p, i) => <Markup key={i} text={p.markup ?? p.text} />)}</VisualInQuestion.Provider>;
   return <TexText text={card.prompt.map((p) => p.text).join(' ')} lines />;
 }
 
@@ -37,7 +45,9 @@ function OptionText({ card, i }: { card: Card; i: number }) {
   const t = useT();
   const a = card.answer;
   if (a.form === 'truefalse') return <>{i === 0 ? t('contest.true') : t('contest.false')}</>;
-  return <RichText text={a.form === 'one' || a.form === 'many' ? a.options[i] ?? '' : ''} />;
+  const picture = card.optionDrawings?.[i] ?? '';
+  const words = <RichText text={a.form === 'one' || a.form === 'many' ? a.options[i] ?? '' : ''} />;
+  return picture === '' ? words : <><OptionDrawing text={picture} identity={`${card.key}:o${i}`} />{words}</>;
 }
 
 /** Lange Möglichkeiten stehen untereinander (eine Spalte) — nie in schmalen Spalten Buchstabe für Buchstabe. */

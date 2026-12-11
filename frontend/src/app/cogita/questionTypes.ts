@@ -60,8 +60,8 @@ export const QUESTION_TYPES: readonly QuestionType[] = [
   qt('number', 'write', ['answers', 'unit', 'quantity', 'tolerance', 'relative']),
   qt('date', 'write', ['answers', 'precision', 'tolerance']),
   qt('gap', 'write', ['answers', 'choices', 'tags']),
-  qt('one', 'choose', ['options', 'correct', 'feedback', 'tags']),
-  qt('many', 'choose', ['options', 'correct', 'feedback', 'show', 'tags']),
+  qt('one', 'choose', ['options', 'correct', 'feedback', 'optionDrawings', 'tags']),
+  qt('many', 'choose', ['options', 'correct', 'feedback', 'optionDrawings', 'show', 'tags']),
   qt('truefalse', 'choose', ['value']),
   qt('match', 'connect', ['left', 'right', 'leftLabel', 'rightLabel', 'show', 'tags']),
   qt('order', 'connect', ['items', 'extra', 'preview', 'join', 'tags']),
@@ -107,7 +107,7 @@ const filledList = (v: unknown): string[] => rawList(v).map((x) => x.trim()).fil
  * DIE MÖGLICHKEITEN einer Wahl, mit den richtigen — leere fallen weg und die Nummern der
  * richtigen rücken mit (eine leere Zeile mitten in der Liste verschiebt sonst, was richtig ist).
  */
-export function choicesOf(d: Readonly<Record<string, unknown>>): { options: string[]; correct: number[]; feedback: string[]; tags: string[] } {
+export function choicesOf(d: Readonly<Record<string, unknown>>): { options: string[]; correct: number[]; feedback: string[]; tags: string[]; kept: number[] } {
   const raw = rawList(d.options);
   /* 2026-11-01 — ein Satz je Möglichkeit, an derselben Stelle wie sie: er rückt mit, wenn eine leere wegfällt. */
   const said = rawList(d.feedback);
@@ -119,15 +119,18 @@ export function choicesOf(d: Readonly<Record<string, unknown>>): { options: stri
   const correct: number[] = [];
   const feedback: string[] = [];
   const tags: string[] = [];
+  /* 2026-12-10 — where each kept option stood as written (`optionDrawings` follow them, `questionDrawing.ts`). */
+  const kept: number[] = [];
   raw.forEach((text, i) => {
     const t = text.trim();
     if (t === '') return;
     if (marked.has(i)) correct.push(options.length);
+    kept.push(i);
     options.push(t);
     feedback.push((said[i] ?? '').trim());
     tags.push((tagged[i] ?? '').trim());
   });
-  return { options, correct, feedback, tags };
+  return { options, correct, feedback, tags, kept };
 }
 
 /** DIE PAARE (match): Stelle für Stelle aus beiden Seiten; ein Paar, dem eine Seite fehlt, fällt weg. */

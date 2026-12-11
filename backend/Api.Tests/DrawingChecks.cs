@@ -91,5 +91,20 @@ internal static class DrawingChecks
         /* 5. Die Folie aus der Abschrift: die Grafik der Baza, der lange Text neben der Bedienung. */
         var slide = AiMcpTools.DrawingResultOf((await ImportCheck.RunDrawingAsync($$"""{{{body}},"lang":"en","devices":["phone"],"maxBoxes":0}""", "en", CancellationToken.None)).Json, "Fale", flow, step, true, 0);
         check(slide.Problems.Any(p => p.Contains("words")) && slide.Problems.Any(p => p.Contains("overlap")), $"the stored slide: its graphic and its long text: {string.Join(" | ", slide.Problems)}");
+
+        /* 6. 2026-12-10 — the picture of a question: laid out on the card, the answer written on it is reported (question.answerShown). */
+        const string leaking = """
+            { "form": "number", "prompt": "How long is the arrow?", "answers": ["5"], "unit": "cm",
+              "drawing": { "size": [200, 120], "elements": [ { "type": "arrow", "x": 20, "y": 100, "x2": 120, "y2": 100, "head": 8 }, { "type": "text", "x": 150, "y": 20, "size": 14, "text": "5 cm" } ] } }
+            """;
+        var q = AiMcpTools.DrawingResultOf((await ImportCheck.RunDrawingAsync($$"""{"question":{{leaking}},"lang":"en","devices":["phone"],"maxBoxes":0}""", "en", CancellationToken.None)).Json, null, null, null, null, 0);
+        check(!q.Ok && q.Problems.Any(p => p.Contains("5 cm") && p.Contains("answer")), $"a question's picture that shows its answer: {string.Join(" | ", q.Problems)}");
+        check(q.Layout?["place"]?.GetValue<string>() == "card", "a question's picture is laid out on the card");
+        const string options = """
+            { "form": "one", "prompt": "Which arrow points up?", "options": ["up", "down"], "correct": [0],
+              "optionDrawings": [ { "size": [120, 120], "elements": [ { "type": "arrow", "x": 60, "y": 100, "x2": 60, "y2": 20, "head": 8 } ] }, null ] }
+            """;
+        var o = AiMcpTools.DrawingResultOf((await ImportCheck.RunDrawingAsync($$"""{"question":{{options}},"option":1,"lang":"en","devices":["phone"],"maxBoxes":0}""", "en", CancellationToken.None)).Json, null, null, null, null, 0);
+        check(o.Ok && o.Layout?["place"]?.GetValue<string>() == "option", $"the picture of option 1: {o.Summary}");
     }
 }

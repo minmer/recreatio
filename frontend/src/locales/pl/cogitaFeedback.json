@@ -21,5 +21,6 @@
     "display": "Wyświetlanie",
     "other": "Inne"
   },
-  "note": "Załatwione: {note}"
+  "note": "Załatwione: {note}",
+  "addAfter": "Dodaj komentarz"
 }

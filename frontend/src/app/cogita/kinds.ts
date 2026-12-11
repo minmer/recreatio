@@ -200,6 +200,8 @@ export const QUESTION: KindDef = {
     q('options', 'list'),
     q('correct', 'list'),
     q('feedback', 'list'),
+    /* 2026-12-10 — a picture per option of `one`/`many` (`questionDrawing.ts`). */
+    q('optionDrawings', 'json'),
     /* 2026-11-20 — Fehler-Tags (`adaptive.ts`): je Möglichkeit, Paar, Lücke oder Stelle einer; ein Ablauf verzweigt danach (`wrong:<tag>`). */
     q('tags', 'list'),
     /* 2026-11-22 (Homer-Einheit) — Lektüre: {work, locator} eines Textes der Bibliothek (nie der Text selbst), Zeilen, Rollen, Bereiche. */
@@ -236,7 +238,8 @@ export const QUESTION: KindDef = {
     q('tests', 'json'),
     q('place', 'geo'),
     q('radius', 'number'),
-    q('drawing', 'text'),
+    /* 2026-12-10 — on every form: in `interactive` the drawing to answer on, elsewhere a picture above the prompt (`questionDrawing.ts`). */
+    qf('drawing', 'text'),
     q('goal', 'line'),
     q('solution', 'line'),
     q('goals', 'list'),

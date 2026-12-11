@@ -10,6 +10,7 @@
  *   controls.phone        Zeichnung und Bedienung passen auf einem Telefon nicht auf einen Bildschirm
  *   text.small            ein Text ist auf dem Gerät kleiner als 11 px
  *   name.builtin          ein eigener Name (vars, let, sim.state, set …) ist ein eingebauter — die App lässt ihn fallen (2026-12-10)
+ *   question.answerShown  (2026-12-10, only from `questionDrawingCheck.ts`) the picture of a question shows its answer as text
  * </code>
  * Rein (kein DOM): läuft in node (`scripts/app-drawing-layout-check.mjs`), im Import (`interactiveCheck.ts`) und im Dienst mit
  * Jint (`importCheck/server.ts` → MCP `check_drawing`). Geprüft wird bei den Anfangswerten, bei Minimum und Maximum jedes
@@ -86,6 +87,23 @@ export function stageMax(device: Device, panelUnder: number): { readonly max: nu
   return { max: Math.max(MIN_STAGE, Math.floor(raw)), floor: raw < MIN_STAGE };
 }
 
+/**
+ * 2026-12-10 — WHERE THE PICTURE OF A QUESTION STANDS (CardDrawing.tsx, slideDrawing.css): on a card (`.cg-face`: as wide as the
+ * slide's column, at most 34rem; its controls under it) at most 45 % of the screen high; on an option of `one`/`many` in one of two
+ * columns of options (gap 0.5rem, the option's padding 0.75rem and border), at most 9rem high, still (no controls).
+ */
+export function cardSlot(device: Device, place: 'card' | 'option'): { readonly width: number; readonly beside: boolean; readonly panelBeside: boolean; readonly inner: number } {
+  const inner = slideSlot(device).inner;
+  const card = Math.min(inner, 34 * REM);
+  return { width: place === 'card' ? card : (card - 0.5 * REM) / 2 - 1.5 * REM - 2, beside: false, panelBeside: false, inner };
+}
+/** The height the picture of a question gets at most (slideDrawing.css: `max-height: 45dvh` on a card, 9rem on an option). */
+export function cardStageMax(device: Device, place: 'card' | 'option'): { readonly max: number; readonly floor: boolean } {
+  return { max: place === 'card' ? Math.floor(DEVICES[device].height * 0.45) : 9 * REM, floor: false };
+}
+/** A card's picture with its controls should leave room for the prompt and the answer: at most this share of a phone's height. */
+const CARD_SHARE = 0.7;
+
 /* -- Was herauskommt ----------------------------------------------------------------------------------------------- */
 
 export type BoxKind = 'drawing' | 'frame' | 'text' | 'tick' | 'axisTitle' | 'shape' | 'plot';
@@ -110,7 +128,7 @@ export interface LayoutBox {
   readonly clip?: boolean;
 }
 
-export type ProblemCode = 'text.overlap' | 'text.axisTitle' | 'element.outsideDrawing' | 'element.outsideFrame' | 'controls.phone' | 'text.small' | 'slide.longText' | 'name.builtin';
+export type ProblemCode = 'text.overlap' | 'text.axisTitle' | 'element.outsideDrawing' | 'element.outsideFrame' | 'controls.phone' | 'text.small' | 'slide.longText' | 'name.builtin' | 'question.answerShown';
 
 export interface LayoutProblem {
   readonly code: ProblemCode;
@@ -610,6 +628,8 @@ export interface LayoutOptions {
    * (das kostet je Zeichnung bis zu 4 000 Schritte); Start, die Enden der Regler und `time` bleiben. `check_drawing` prüft alles.
    */
   readonly quick?: boolean;
+  /** 2026-12-10 — where the drawing stands: a slide (default), the picture above a question (`card`), the picture of an option (`option`). */
+  readonly place?: 'slide' | 'card' | 'option';
 }
 
 /** Ein fester Same (dieselben Zufallswerte bei jeder Prüfung). */
@@ -819,15 +839,17 @@ export function layoutDrawing(value: unknown, options: LayoutOptions = {}): Draw
   const out: DeviceLayout[] = [];
   for (const device of devices) {
     const spec = DEVICES[device];
-    const slot = slideSlot(device);
+    /* 2026-12-10 — on a question card (`place`): its own place, not the slide's (cardSlot). */
+    const place = options.place ?? 'slide';
+    const slot = place === 'slide' ? slideSlot(device) : cardSlot(device, place);
     const width = drawing.max === null ? slot.width : Math.min(slot.width, drawing.max * REM);
-    /* Die Bedienung: unter dem Bild (so breit wie es) — auf einem Telefon quer daneben (die zweite Spalte). */
+    /* Die Bedienung: unter dem Bild (so breit wie es) — auf einem Telefon quer daneben (die zweite Spalte). An einer Möglichkeit: keine (still). */
     const panelWidth = slot.panelBeside ? slot.inner - 0.75 * REM - slot.width : width;
-    const panel = panelLayout(base, panelWidth, spec.coarse, says);
+    const panel = place === 'option' ? { height: 0, boxes: [], rows: 0 } : panelLayout(base, panelWidth, spec.coarse, says);
     const under = !slot.panelBeside && panel.height > 0 ? 12 + panel.height : 0;
     /* So gross, wie die Breite erlaubt — und höchstens so hoch, wie der Bildschirm über der Leiste „Dalej" lässt (useStageFit). */
     const natural = width / (viewBox[2] || 1);
-    const stage = stageMax(device, under);
+    const stage = place === 'slide' ? stageMax(device, under) : cardStageMax(device, place);
     const unitPx = Math.min(natural, stage.max / (viewBox[3] || 1));
     const drawingPx: [number, number] = [Math.round(viewBox[2] * unitPx), Math.round(viewBox[3] * unitPx)];
     const needed = Math.round(viewBox[3] * natural + under);
@@ -835,7 +857,10 @@ export function layoutDrawing(value: unknown, options: LayoutOptions = {}): Draw
     const problems: LayoutProblem[] = [];
     const count = base.controls.length;
     /* Zu viel Bedienung: das Bild wird unter zwei Drittel seiner Grösse gedrückt (oder an die Untergrenze von 140 px). */
-    if (device === 'phone' && count > 0 && (unitPx < natural * (2 / 3) || stage.floor)) {
+    if (place === 'card' && device === 'phone' && count > 0 && drawingPx[1] + under > spec.height * CARD_SHARE) {
+      problems.push({ code: 'controls.phone', a: '', at: t('pageMotion.layout.atStart'), device, message: t('pageMotion.layout.tooManyControlsCard', { count, panel: Math.round(panel.height), drawing: drawingPx[1], pct: Math.round(((drawingPx[1] + under) / spec.height) * 100), max: Math.round(CARD_SHARE * 100) }) });
+    }
+    if (place === 'slide' && device === 'phone' && count > 0 && (unitPx < natural * (2 / 3) || stage.floor)) {
       problems.push({ code: 'controls.phone', a: '', at: t('pageMotion.layout.atStart'), device, message: t('pageMotion.layout.tooManyControls', { count, panel: Math.round(panel.height), free: stage.max, pct: Math.round((unitPx / natural) * 100), drawing: drawingPx[1] }) });
     }
     let smallest: number | null = null;

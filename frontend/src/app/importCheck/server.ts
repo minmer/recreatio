@@ -14,7 +14,9 @@ import { checkImport } from './registry';
 import { restoreBase, type KnowledgeSnapshot } from './knowledge';
 import { worldChecks } from '../cogita/worldChecks';
 import { entryWords, stepDrawing } from '../cogita/drawingLayoutImport';
-import { DEVICE_NAMES, layoutDrawing, type Device } from '../pages/motion/drawingLayout';
+import { DEVICE_NAMES, layoutDrawing, type Device, type LayoutProblem } from '../pages/motion/drawingLayout';
+import { pictureLayout, questionPictureFor } from '../cogita/questionDrawingCheck';
+import { t } from '../core/i18n';
 
 interface Input {
   readonly format?: unknown;
@@ -72,9 +74,11 @@ export async function recreatioWorldChecks(input: string, dicts: string): Promis
  * Bedienung stehen — je Gerät und je geprüftem Wertesatz — und was daran nicht stimmt (`pages/motion/drawingLayout.ts`).
  * `input`: JSON `{drawing}` (das Bild, Objekt oder Text) ODER `{step, graphics?, entity?}` (die Einstellung eines Schrittes einer
  * Abschrift, die Grafiken der Baza `[{ref, name, drawing}]`, die Daten des gezeigten Eintrags); dazu `devices?`, `vars?`, `lang?`.
+ * 2026-12-10 — ODER `{question, option?}`: the data of a question (`questionDrawing.ts`) — its picture (or that of option `option`,
+ * 1-based), drawn with a fixed seed, laid out in its place on the card; plus `question.answerShown` when it shows the answer as text.
  */
 export async function recreatioDrawingCheck(input: string, dicts: string): Promise<string> {
-  const req = JSON.parse(input) as Input & { drawing?: unknown; step?: unknown; graphics?: unknown; entity?: unknown; devices?: unknown; vars?: unknown; maxBoxes?: unknown };
+  const req = JSON.parse(input) as Input & { drawing?: unknown; step?: unknown; graphics?: unknown; entity?: unknown; devices?: unknown; vars?: unknown; maxBoxes?: unknown; question?: unknown; option?: unknown };
   const lang: Lang = isLang(req.lang) ? req.lang : 'pl';
   useDicts(lang, JSON.parse(dicts) as Partial<Record<Lang, Record<string, Dictionary>>>);
   const devices = Array.isArray(req.devices) ? req.devices.filter((d): d is Device => typeof d === 'string' && (DEVICE_NAMES as readonly string[]).includes(d)) : undefined;
@@ -97,6 +101,17 @@ export async function recreatioDrawingCheck(input: string, dicts: string): Promi
     words = entity === null ? null : entryWords(entity);
   }
   const maxBoxes = typeof req.maxBoxes === 'number' && Number.isFinite(req.maxBoxes) ? Math.max(0, Math.min(2000, Math.round(req.maxBoxes))) : 300;
+  if (typeof req.question === 'object' && req.question !== null && !Array.isArray(req.question)) {
+    const option = typeof req.option === 'number' && Number.isInteger(req.option) && req.option > 0 ? req.option : null;
+    const found = questionPictureFor(req.question as Record<string, unknown>, option);
+    if (found === null) return JSON.stringify(layoutDrawing(null, {}));
+    const report = pictureLayout(found.picture, { ...(devices === undefined || devices.length === 0 ? {} : { devices }), vars, maxBoxes: Math.max(maxBoxes, 400) });
+    const shown: LayoutProblem[] = found.shown(report).map((message) => ({ code: 'question.answerShown', message, a: '', at: t('pageMotion.layout.atStart') }));
+    const problems = [...shown, ...report.problems];
+    /* The boxes were laid out at least 400 per value set to find the texts — handed back as asked. */
+    const cases = report.cases.map((c) => ({ ...c, boxes: c.boxes.slice(0, maxBoxes) }));
+    return JSON.stringify({ ...report, cases, problems, ok: problems.length === 0, place: found.picture.place });
+  }
   return JSON.stringify(layoutDrawing(value, { ...(devices === undefined || devices.length === 0 ? {} : { devices }), vars, slideWords: words, maxBoxes }));
 }
 

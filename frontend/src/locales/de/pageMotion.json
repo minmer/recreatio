@@ -477,6 +477,7 @@
     "outsideFrame": "{a} reicht {by} Einheiten über die Fläche von {frame} ({at}) — es liegt über den Achsenzahlen; setze \"clip\": true oder erweitere \"view\".",
     "cutByFrame": "{a} reicht {by} Einheiten über die Fläche von {frame} ({at}) — der Rahmen schneidet es ab (\"clip\": true).",
     "tooManyControls": "Auf einem Telefon (390×844) lässt die Bedienung ({count}, {panel} px hoch) der Zeichnung über der Leiste „Dalej” nur {free} px: sie wird auf {pct} % verkleinert ({drawing} px hoch, ihre Texte mit) — weniger Bedienelemente, eine niedrigere Zeichnung oder die Folie teilen.",
+    "tooManyControlsCard": "Auf einem Telefon (390×844) nehmen das Bild der Frage ({drawing} px hoch) und seine Bedienung ({count}, {panel} px hoch) {pct} % des Bildschirms ein — mehr als {max} %: Frage und Antwort rutschen aus dem Blick; weniger Bedienung oder ein niedrigeres Bild.",
     "smallText": "{a} ist auf einem {device} {px} px gross — kleiner als {min} px und schwer lesbar; gib ihm size {size} oder mehr (oder verkleinere \"size\" der Zeichnung).",
     "longText": "Die Folie hat {words} Wörter Text neben einer Zeichnung mit Bedienung — mehr als {max}: auf einem Telefon steht die Bedienung weit unter dem Text; kürze den Text oder gib der Zeichnung eine eigene Folie.",
     "unknownVar": "Der Wert „{name}” ist kein Wert der Zeichnung (\"vars\") — nicht beachtet.",

@@ -47,18 +47,23 @@ public sealed partial class AiMcpTools
         "let, sim.state, a \"set\", controls var, drag or a world kind's props/let/state is a reserved one — the app DROPS that definition " +
         "silently: t, time, step, i, n, u, px, py, edits, nthings, held, tries are built in (expressions read the built-in value); isroot, " +
         "depth, index, selected, nchildren, can exist only for the things of a world (elsewhere \"unknown name\"); children, descendants, " +
-        "siblings, others, things, parent, root, outer, self are words of worlds; \"at\" is the JSON place, the message suggests a new name). " +
+        "siblings, others, things, parent, root, outer, self are words of worlds; \"at\" is the JSON place, the message suggests a new name), " +
+        "question.answerShown (only with question: a text of the picture shows the asked value — the expected number, a right option, an accepted answer). " +
+        "With question the picture stands where a card shows it (layout.place = card: as wide as the options, at most 45 % of the screen high, controls under it; " +
+        "option: one of two columns of options, at most 9rem high, still — no controls). " +
         "Not laid out: things of a world, traces, motions. The same problems (without text.small; without running the simulation) appear as " +
         "warnings of check_import for every slide with a drawing, name.builtin first.";
 
     [McpServerTool(Name = "check_drawing", Title = "Sprawdź układ rysunku", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Check the LAYOUT of a drawing (the \"drawing\" of a slide — a show step of a flow —, a graphic, an interactive question or a page animation) without a browser: it is laid out exactly as the app draws it, for a phone (390×844), a phone held sideways (844×390) and a desktop (1280×800), at the start values, at the minimum and maximum of every slider and toggle, after pressing every button that sets values, and for a simulation shortly after its start, halfway and at its end — started like a person starts it (its run button, or the button/toggle without which it stops at once; a looping one at t = 1 and 3 s); at most 24 value sets. It returns per device and per tested value set the boxes of every text, tick number, axis title, shape, frame and control, plus the problems: two texts overlap, a text lies on an axis title, an element leaves the drawing or its frame, more controls than fit on a phone screen with the drawing, texts under 11 px on a phone, a slide with controls and a long text (> 60 words), an own name (vars, let, sim.state, set …) that is a built-in or reserved one (name.builtin — the app drops that definition silently). The server cannot render an IMAGE (no browser) — it returns geometry; the local preview MCP (preview_drawing) shows a picture. Give the drawing as JSON (object or text) — or collection + flow (\"@name\") + step (step id) to check the drawing of a stored slide from the knowledge base's AI snapshot (with its graphic, the shown entry's field and the slide text). Run it after writing a drawing and fix every problem before handing it over.")]
+    [Description("Check the LAYOUT of a drawing (the \"drawing\" of a slide — a show step of a flow —, a graphic, an interactive question or a page animation) without a browser: it is laid out exactly as the app draws it, for a phone (390×844), a phone held sideways (844×390) and a desktop (1280×800), at the start values, at the minimum and maximum of every slider and toggle, after pressing every button that sets values, and for a simulation shortly after its start, halfway and at its end — started like a person starts it (its run button, or the button/toggle without which it stops at once; a looping one at t = 1 and 3 s); at most 24 value sets. It returns per device and per tested value set the boxes of every text, tick number, axis title, shape, frame and control, plus the problems: two texts overlap, a text lies on an axis title, an element leaves the drawing or its frame, more controls than fit on a phone screen with the drawing, texts under 11 px on a phone, a slide with controls and a long text (> 60 words), an own name (vars, let, sim.state, set …) that is a built-in or reserved one (name.builtin — the app drops that definition silently). The server cannot render an IMAGE (no browser) — it returns geometry; the local preview MCP (preview_drawing) shows a picture. Give the drawing as JSON (object or text) — or collection + flow (\"@name\") + step (step id) to check the drawing of a stored slide from the knowledge base's AI snapshot (with its graphic, the shown entry's field and the slide text) — or question (the data of a question with \"drawing\" or \"optionDrawings\", optionally option = n) to check the picture of a question where a card shows it, with its drawn parameters and the problem question.answerShown when the picture shows the asked value as text. Run it after writing a drawing and fix every problem before handing it over.")]
     public static async Task<CheckDrawingResult> CheckDrawing(
         IHttpContextAccessor http, Db db, IConfiguration config,
         [Description("The drawing: a JSON object (size, vars, controls, sim, elements …) or a string with its JSON text. Leave it out to check a stored slide (collection + flow + step).")] JsonElement? drawing = null,
         [Description("A stored slide: the knowledge base (id, name or handle; empty when only one is authorized).")] string? collection = null,
         [Description("A stored slide: the flow — its lasting name (\"@…\"), id or name.")] string? flow = null,
         [Description("A stored slide: the id of the show step in the flow's graph.")] string? step = null,
+        [Description("A question instead (2026-12-10): its \"data\" (form, prompt, options, params, let, drawing, optionDrawings …). The picture above the question is laid out where a card shows it (a phone: at most 45 % of the screen high, as wide as the options), with the drawn values of \"params\"/\"let\" filled in (a fixed draw), plus the problem question.answerShown when a text of the picture shows the asked value.")] JsonElement? question = null,
+        [Description("With question: lay out the picture of this option instead (1-based, the place in \"options\" as written; shown still, two options per row).")] int? option = null,
         [Description("phone, phone-landscape or desktop (default: all three).")] string? device = null,
         [Description("Optional values instead of the start values: {\"name\": number} (also \"time\").")] JsonElement? vars = null,
         [Description("At most so many boxes per value set (default 300, 0 = only the problems and the device summaries).")] int maxBoxes = 300,
@@ -73,10 +78,14 @@ public sealed partial class AiMcpTools
         {
             body = $"\"drawing\":{d.GetRawText()}";
         }
+        else if (question is { ValueKind: JsonValueKind.Object } q)
+        {
+            body = $"\"question\":{q.GetRawText()}" + (option is int n && n > 0 ? $",\"option\":{n}" : "");
+        }
         else
         {
             if (string.IsNullOrWhiteSpace(flow) || string.IsNullOrWhiteSpace(step))
-                throw new McpException("invalid: give drawing (the JSON of a drawing) — or collection + flow + step to check a stored slide.");
+                throw new McpException("invalid: give drawing (the JSON of a drawing), question (the data of a question with a picture) — or collection + flow + step to check a stored slide.");
             using var o = await OpenAsync(http, db, config, cancellationToken);
             var p = KnowledgeBaseFor(o, collection)
                 ?? throw new McpException("not_found: no knowledge base given — several (or none) are authorized. Give collection (see list_collections).");

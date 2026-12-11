@@ -51,6 +51,7 @@ import { generatorImportWarnings } from './generatorImport';
 import { readingImportWarnings } from './reading/readingImport';
 import { slideImportWarnings } from './slideLint';
 import { interactiveImportWarnings } from './interactiveCheck';
+import { questionDrawingImportWarnings } from './questionDrawingCheck';
 import { drawingLayoutImportWarnings } from './drawingLayoutImport';
 import { crossImportWarnings } from './worldsImport';
 import { impliedImportWarnings, impliedSettingsIn } from './impliedImport';
@@ -1150,6 +1151,8 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
   warnings.push(...slideImportWarnings(lib, { kinds, entities }));
   /* 2026-11-05 (Prompt 23, D3) — die Rysunki do poruszania: unbekannte Namen in Ausdrücken, eine Lösung, die ihr Ziel verfehlt. */
   warnings.push(...interactiveImportWarnings({ entities }));
+  /* 2026-12-10 — the pictures of questions (`questionDrawingCheck.ts`): broken JSON, option pictures, layout like a slide, the answer shown as text. */
+  warnings.push(...questionDrawingImportWarnings({ entities }));
   /* 2026-12-06 — die Lage der Rysunki auf Folien (`drawingLayoutImport.ts`): Texte übereinander, über den Rand, zu viel Bedienung fürs Telefon, langer Text. */
   warnings.push(...drawingLayoutImportWarnings(lib, { entities, docs }));
   /* 2026-11-05 (Prompt 24) — Verweise in andere Bazy: angenommen; hier nur ein "@@…" in einem Verweisfeld ohne "external": true (der Rest nach dem Öffnen jener Bazy, `crossCheckFor`). */
@@ -1944,6 +1947,8 @@ const QUESTION_EXAMPLE: Readonly<Record<string, string>> = {
   items: '["1s", "2s", "2p", "3s"]', tolerance: '0.5', relative: 'false', unit: '"N·m"', quantity: '"Torque"', precision: '"year"',
   task: '"…"', starter: '"def transform(x): …"', createInput: '"def create_input(seed): …"', reference: '"def reference(x): …"', cases: '5',
   place: '{"lat": 53.49, "lon": 20.1}', radius: '20000', solution: '"v0 = 12"',
+  /* 2026-12-10 — a picture per option (`questionDrawing.ts`). */
+  optionDrawings: '[{"size": [120, 120], "elements": [{"type": "arrow", "x": 20, "y": 100, "x2": 68, "y2": 36}]}, null, …]',
   /* 2026-11-01 (Lemma) */
   'gap.choices': '[["Satz 2.1", "Lemma 3.4"], []]', choices: '[["…"]]',
   'build.items': '["$\\\\exists a\\\\in A$", "$:$", "$\\\\neg P(a)$"]', extra: '["$\\\\forall a\\\\in A$", "$P(a)$"]', alternatives: '[["…", "…"]]', preview: '"math"', 'order.preview': '"math"', join: '" "',
@@ -1991,6 +1996,8 @@ ${t('cogitaDataFormat.question.body.s11Feedback')}
 ${t('cogitaDataFormat.question.body.s12Build')}
 ${t('cogitaDataFormat.question.body.s16Reading')}
 ${t('cogitaDataFormat.question.body.s17Map')}
+${t('cogitaDataFormat.question.body.s19Drawing')}
+${t('cogitaDataFormat.question.body.s20Interactive')}
 ${t('cogitaDataFormat.question.body.s18Time')}
 ${t('cogitaDataFormat.question.body.s13Code')}
 ${t('cogitaDataFormat.question.body.s14Generate')}

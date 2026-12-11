@@ -177,6 +177,13 @@ try {
     assert.equal(bad.warnings.length, 3, bad.warnings.join('; '));
     assert.deepEqual([bad.visual.xStep, bad.visual.grid, bad.visual.yStep, bad.visual.xRange], [null, true, null, [0, 10]]);
     ok('a step that is no number, an unknown grid word and a step giving over 60 ticks warn (and fall back)');
+    /* 2026-12-10 — `data:` / `pointer:` (auch dane/wskaźnik); ohne sie `null` = wie der Ort will (Frage: aus, Folie: an). */
+    const sw = V.readVisual('plot', '', 'f(x) = 40 + 10*x\ndata: on\nwskaźnik: off');
+    assert.deepEqual([sw.warnings, sw.visual.data, sw.visual.pointer, sw.visual.functions[0].name], [[], true, false, 'f(x)']);
+    assert.deepEqual([old.visual.data, old.visual.pointer], [null, null]);
+    const swBad = V.readVisual('plot', '', 'y = x\npointer: może');
+    assert.deepEqual([swBad.warnings.length, swBad.visual.pointer], [1, null]);
+    ok('plot switches data: on|off and pointer: on|off (also dane, wskaźnik); unset = decided by the place; an unknown word warns');
     assert.deepEqual(PL.stepTicks(0, 10, 2), [0, 2, 4, 6, 8, 10]);
     assert.deepEqual(PL.stepTicks(-1.5, 1.4, 0.5), [-1.5, -1, -0.5, 0, 0.5, 1]);
     assert.deepEqual(PL.stepTicks(0.1, 0.35, 0.1), [0.1, 0.2, 0.3]);

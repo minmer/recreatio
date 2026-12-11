@@ -85,3 +85,16 @@
 .cg-graphic { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); }
 .cg-graphic-view { margin: 0; max-width: 32rem; }
 .cg-graphic-json { width: 100%; font-family: var(--wk-mono, monospace); }
+
+/*
+  2026-12-10 — the picture of a question on a card (CardDrawing.tsx, `questionDrawing.ts`): above the prompt, never wider than the
+  options, at most 45 % of the screen high (a phone keeps the prompt and the answer in view); the full-screen button in its corner.
+*/
+.cg-card-drawing { position: relative; width: 100%; max-width: 34rem; min-width: 0; margin: 0 auto; }
+.cg-card-drawing .lv-stage { max-height: 45dvh; }
+.cg-card-drawing .lv-panel { text-align: left; }
+/* The picture of an option: still, the tap goes to the option; two columns of options on every screen (2 × 2 on a phone). */
+.cg-option-drawing { display: block; width: 100%; margin-bottom: var(--wk-space-1); pointer-events: none; }
+.cg-option-drawing .lv-stage { max-height: 9rem; }
+.cg-options.has-drawings { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.cg-options.has-drawings .cg-option { align-items: flex-start; }

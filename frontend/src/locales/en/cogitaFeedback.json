@@ -21,5 +21,6 @@
     "display": "Display",
     "other": "Other"
   },
-  "note": "Done: {note}"
+  "note": "Done: {note}",
+  "addAfter": "Add a comment"
 }

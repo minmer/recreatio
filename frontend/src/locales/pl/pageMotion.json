@@ -479,6 +479,7 @@
     "outsideFrame": "{a} wychodzi {by} jednostek poza pole wykresu {frame} ({at}) — rysuje się na liczbach osi; dodaj \"clip\": true albo poszerz \"view\".",
     "cutByFrame": "{a} wychodzi {by} jednostek poza pole wykresu {frame} ({at}) — ramka go obcina (\"clip\": true).",
     "tooManyControls": "Na telefonie (390×844) sterowanie ({count}, {panel} px wysokości) zostawia rysunkowi nad paskiem „Dalej” tylko {free} px: odtwarzacz zmniejsza go do {pct} % ({drawing} px wysokości, razem z tekstami) — mniej elementów, niższy rysunek albo podziel slajd.",
+    "tooManyControlsCard": "Na telefonie (390×844) rysunek pytania ({drawing} px wysokości) i jego sterowanie ({count}, {panel} px) zajmują {pct} % ekranu — więcej niż {max} %: treść pytania i odpowiedź wypadają z widoku; użyj mniej elementów sterowania albo niższego rysunku.",
     "smallText": "{a} ma na urządzeniu {device} {px} px — mniej niż {min} px, trudno to przeczytać; daj mu size {size} lub więcej (albo zmniejsz \"size\" rysunku).",
     "longText": "Slajd ma {words} słów tekstu obok rysunku ze sterowaniem — więcej niż {max}: na telefonie sterowanie stoi daleko pod tekstem; skróć tekst albo daj rysunkowi osobny slajd.",
     "unknownVar": "Wartość „{name}” nie jest wartością rysunku (\"vars\") — pominięta.",

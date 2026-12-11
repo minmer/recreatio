@@ -74,7 +74,8 @@
       "unknownKey": "„map”: nieznany klucz „{key}” — znane: view, area, zoom, layers, style, shapes, title, source.",
       "tooMany": "Rysowane jest tylko pierwszych {max} kształtów.",
       "viewOutside": "Widok zaczyna się poza obszarem, do którego można dojść („area”)."
-    }
+    },
+    "badSwitch": "Nie rozumiem „{key}: {text}” — napisz {key}: on albo {key}: off."
   },
   "template": {
     "chartTitle": "Tytuł wykresu",

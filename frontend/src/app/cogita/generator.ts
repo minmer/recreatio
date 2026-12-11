@@ -38,6 +38,7 @@ import { dateOrdinal, dateText, fieldsOf, fieldUnit, labelOf, plainOf, readDate,
 import { readRule, ruleMatches, type RuleGroup } from './selection';
 import { str, clip } from './cardBasics';
 import { isObject } from '../core/jsonKit';
+import { drawingWords } from './questionDrawing';
 
 /* -- Die Beschreibung ----------------------------------------------------------------------------------------- */
 
@@ -610,6 +611,8 @@ export function shownNames(d: Readonly<Record<string, unknown>>, spec: ParamsSpe
     const parsed = (key === 'alternatives' || key === 'choices') && typeof raw === 'string' ? (() => { try { return JSON.parse(raw) as unknown; } catch { return raw; } })() : raw;
     visit(parsed, 0);
   }
+  /* 2026-12-10 — a picture of the question (`questionDrawing.ts`) shows the names it reads, by name or as a placeholder. */
+  if (d.form !== 'interactive') for (const w of [...drawingWords(d.drawing), ...drawingWords(d.optionDrawings)]) if (names.has(w)) used.add(w);
   /* Rückwärts: ein "let" darf frühere lesen — so reicht ein Durchgang für Ketten. */
   for (let i = spec.lets.length - 1; i >= 0; i -= 1) if (used.has(spec.lets[i]!.name)) readsOf(spec.lets[i]!.value);
   return used;

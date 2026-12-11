@@ -70,7 +70,26 @@ point: 2, 8 tu się zrównują
 - **Punkty.** Wszystkie wyglądają tak samo (ciemna kropka, nie w kolorze funkcji). Opis stoi 7 px na prawo i nad punktem; punkt w prawych 40 % szerokości ma opis po lewej. **Aplikacja nie rozsuwa opisów** — dwa bliskie punkty z opisami nachodzą na siebie, a opis punktu przy górnym brzegu wychodzi poza grafikę. Opis to zwykły tekst (wzór `$…$` czytelnie, bez pogrubień); krótko — 1–3 słowa.
 - **Przycinanie.** Linie funkcji i punkty są przycięte do pola wykresu: punkt poza zakresem `x:`/`y:` znika. Opisy punktów nie są przycinane do pola, tylko do brzegu całej grafiki. Funkcja liczona w 240 miejscach zakresu x; skok o ponad pół wysokości wykresu między sąsiednimi miejscami to biegun — linia się przerywa; tam, gdzie funkcja nie jest określona (`sqrt(-1)`), też. Bez `y:` zakres pionowy pokazuje wartości od 2. do 98. percentyla — ostre szczyty są ucięte; gdy szczyt jest ważny, podaj `y: od..do`.
 
-**Sprawdzenie w imporcie** (podgląd importu i `check_import`): każda grafika w tekstach jest czytana jak przy rysowaniu — ostrzeżenia czytnika (niezrozumiała linia, zakres, punkt, krok, `grid`) stoją jako ostrzeżenia importu; dla ```` ```plot ```` dodatkowo: funkcja, której nie da się policzyć; punkt poza zakresem; opis punktu wychodzący poza brzeg; opisy nachodzące na siebie albo zakrywające inny punkt; liczby podziałki ze `step` stłoczone — sprawdzane przy szerokości 640 px i 320 px (telefon).
+**Wykres w PYTANIU nie zdradza odpowiedzi (2026-12-10).** Gdzie stoi wykres, decyduje o tym, co aplikacja dokłada:
+
+| Gdzie | tabela „Dane” | wskaźnik z wartością | wzór funkcji |
+|---|---|---|---|
+| treść pytania (`prompt`) i jego możliwości (`options`, pary) — na każdej karcie, w zawodach i na ekranie lekcji | **nie** | **nie** | **nie** — legenda i opis dla czytnika ekranu pokazują tylko nazwę (`y`, `f(x)`, `s(x)`); bez tytułu opis brzmi „Wykres funkcji” |
+| slajd, krok `show`, wyjaśnienie (`explanation`) i podpowiedź po odpowiedzi, wpis, tekst | tak | tak | tak (jak dotąd) |
+
+Przełączniki w płocie (każdy opcjonalny): `data: on` / `data: off` — tabela „Dane”; `pointer: on` / `pointer: off` — wskaźnik. W pytaniu domyślnie oba `off` — włącz je tylko, gdy odczyt wartości NIE jest tym, o co pytasz. Na slajdzie domyślnie oba `on` — `off`, gdy slajd ma dać coś do odczytania samemu. Zadanie „ile litrów po 6 min?” z wykresem: wykres w `prompt` bez przełączników; ten sam wykres z `data: on` i `pointer: on` (albo bez przełączników) w `explanation` — po odpowiedzi uczeń sprawdza odczyt.
+
+````
+```plot Woda w wannie
+y = 40 + 10*x
+x: 0..8 czas [min] step 1
+y: 0..140 woda [l] step 20
+```
+````
+
+Wzór funkcji nigdy nie stoi na karcie pytania — gdy pytanie ma być o wzorze, napisz go w treści sam. Punkt z opisem (`point: 4, 80 A`) jest widoczny zawsze: nie zaznaczaj punktu, którego wartość jest odpowiedzią.
+
+**Sprawdzenie w imporcie** (podgląd importu i `check_import`): każda grafika w tekstach jest czytana jak przy rysowaniu — ostrzeżenia czytnika (niezrozumiała linia, zakres, punkt, krok, `grid`, `data`, `pointer`) stoją jako ostrzeżenia importu; dla ```` ```plot ```` dodatkowo: funkcja, której nie da się policzyć; punkt poza zakresem; opis punktu wychodzący poza brzeg; opisy nachodzące na siebie albo zakrywające inny punkt; liczby podziałki ze `step` stłoczone — sprawdzane przy szerokości 640 px i 320 px (telefon).
 
 ## 4. Schemat — ```diagram
 
@@ -184,6 +203,7 @@ Gdy coś trzeba **narysować** (siły, promienie, obwód, dźwignię), a nie pol
 
 - krok "show" przebiegu: `{"id": "s4", "type": "show", "config": {"of": "@kurs/s/rownia", "drawing": {…}}}` — rysunek obok tekstu slajdu (na telefonie pod nim);
 - pytanie `"form": "interactive"` (pole "drawing", z celem i rozwiązaniem — format „knowledge-base”);
+- (2026-12-10) pytanie KAŻDEJ innej formy: `"drawing"` to obrazek nad treścią pytania (nic w nim nie jest oceniane; z `"params"` czyta wylosowane wartości po nazwie), a przy `one`/`many` `"optionDrawings"` — jeden nieruchomy rysunek na odpowiedź (format „knowledge-base”, „RYSUNKI W PYTANIACH”); nigdy nie wpisuj w nim pytanej wartości;
 - moduł strony „Animacja” (format „page”): jego `"config"` to ten sam obiekt.
 
 **Układ i kształty**

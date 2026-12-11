@@ -665,6 +665,7 @@
     "lintCitePrompt": "{who}: citation [@…] in a question prompt — learners would see the key; move the source to the explanation.",
     "drawingFull": "Show the drawing on the whole screen",
     "drawingClose": "Back to the slide (Esc)",
+    "questionDrawing": "The picture of the question",
     "lintListRestart": "{who}: a numbered list starts again at {n} right after item {last} — the reader sees “{last}. … {n}. …”. Number the items one after another (1., 2., 3. — one item per line or per paragraph).",
     "groupState": {
       "known": "known",

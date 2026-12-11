@@ -72,7 +72,8 @@
       "unknownKey": "„map“: unbekannter Schlüssel „{key}“ — bekannt: view, area, zoom, layers, style, shapes, title, source.",
       "tooMany": "Nur die ersten {max} Formen werden gezeichnet.",
       "viewOutside": "Der Blick beginnt ausserhalb des erreichbaren Bereichs („area“)."
-    }
+    },
+    "badSwitch": "„{key}: {text}“ nicht verstanden — schreibe {key}: on oder {key}: off."
   },
   "template": {
     "chartTitle": "Titel des Diagramms",

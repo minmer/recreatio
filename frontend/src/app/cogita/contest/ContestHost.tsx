@@ -686,7 +686,7 @@ function screenMain(s: ContestState, deck: readonly Card[], link: string | null,
         </header>
         {phase === 'countdown' ? <Countdown seconds={secondsLeft(q.startsAt, now) ?? 0} /> : (
           <>
-            <div className={`ct-prompt${card.prompt.every((p) => (p.markup ?? p.text).trim() === '') ? ' is-empty' : ''}`}><PromptText card={card} /></div>
+            <div className={`ct-prompt${card.drawing === undefined && card.prompt.every((p) => (p.markup ?? p.text).trim() === '') ? ' is-empty' : ''}`}><PromptText card={card} /></div>
             <QuestionView card={card} tally={tally} show={reveal === null ? 'ask' : 'reveal'} size="screen" />
             {reveal === null ? (
               <div className="ct-answered" data-contest-answered={count}>

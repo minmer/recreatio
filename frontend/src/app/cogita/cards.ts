@@ -43,6 +43,7 @@ import { hasTex, plainWithTex } from '../core/tex';
 import { choicesOf, GAP, pairsOf, rawList, showOf } from './questionTypes';
 import { checkReading, readingExpected, readingSpecOf } from './reading/readingSpec';
 import { drawInstance, drawsEntries, readParamsSpec, storedValues, withParams, type GenWorld } from './generator';
+import { optionDrawingTexts, questionDrawingText } from './questionDrawing';
 import { isObject } from '../core/jsonKit';
 import { groupId, readGroup } from './variants';
 import { readMap } from '../ui/geo/mapSpec';
@@ -533,6 +534,8 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
   let print: unknown;
   /* 2026-11-01 — ein Satz je Möglichkeit, in der gezeigten Folge. */
   let feedback: string[] | undefined;
+  /* 2026-12-10 — a picture per option (`optionDrawings`), in the shown order. */
+  let optionDrawings: string[] | undefined;
   /* Fragt jedes Mal anderes (eine lange Liste von Paaren, gezogene Parameter). */
   let varied = false;
   switch (form) {
@@ -589,7 +592,7 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
     case 'one':
     case 'many': {
       /* 2026-10-27 — leere Möglichkeiten fallen weg, die Nummern der richtigen rücken mit (`choicesOf`) — 2026-11-01 ihre Sätze auch. */
-      const { options, correct, feedback: said } = choicesOf(d);
+      const { options, correct, feedback: said, kept } = choicesOf(d);
       if (options.length < 2 || correct.length === 0) break;
       const order = shuffle(options.map((_o, i) => i), rng);
       const shown = order.map((i) => options[i]);
@@ -597,6 +600,8 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
         ? { form, options: shown, correct: order.indexOf(correct[0]) }
         : { form, options: shown, correct: correct.map((c) => order.indexOf(c)).sort((a, b) => a - b), set: sentenceSet(d, entity.id) };
       if (said.some((x) => x !== '')) feedback = order.map((i) => said[i] ?? '');
+      const pictures = optionDrawingTexts(entity.data, kept, drawn);
+      if (pictures !== undefined) optionDrawings = order.map((i) => pictures[i] ?? '');
       break;
     }
     case 'truefalse': answer = typeof d.value === 'boolean' ? { form, value: d.value } : null; break;
@@ -667,6 +672,8 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
   const time = readTime(d.time);
   /* 2026-12-06 — die Karte der Frage (`ui/geo/mapSpec.ts`); was nicht stimmt, sagt die Vorschau des Imports. */
   const map = readMap(d.map).spec ?? undefined;
+  /* 2026-12-10 — the picture of the question (`questionDrawing.ts`), the drawn values filled in; never part of the fingerprint. */
+  const drawing = questionDrawingText(entity.data, drawn);
   const explanation = str(d.explanation).trim();
   /* 2026-11-03 — die Werte, wie die Antwort sie mitnimmt: Zahlen, Texte, Einträge als `@kennung`, kurze Listen. */
   const params = drawn === null || spec === null ? undefined : readParams(storedValues(spec, drawn));
@@ -705,6 +712,8 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
     ...(group === undefined ? {} : { group: groupId(group) }),
     ...(time === undefined ? {} : { time }),
     ...(map === undefined ? {} : { map }),
+    ...(drawing === undefined ? {} : { drawing }),
+    ...(optionDrawings === undefined ? {} : { optionDrawings }),
     ...(facts.length > 0 ? { facts } : {}),
     ...(hints.length > 0 ? { hints } : {}),
     ...(explanation === '' ? {} : { explanation }),
@@ -910,10 +919,11 @@ export function questionCards(entity: Entity, seed = '', world?: GenWorld): Card
  */
 function sentenceCards(entity: Entity, whole: Card, seed: string): Card[] {
   const d = entity.data;
-  const { options, correct, feedback: said } = choicesOf(d);
+  const { options, correct, feedback: said, kept } = choicesOf(d);
   const show = showOf(d, options.length);
   if (show === null || options.length < 3) return [whole];
   const set = sentenceSet(d, entity.id);
+  const pictures = optionDrawingTexts(d, kept, null);
   const good = new Set(correct);
   const seen = new Map<string, number>();
   return options.map((text, i) => {
@@ -927,7 +937,9 @@ function sentenceCards(entity: Entity, whole: Card, seed: string): Card[] {
     const order = shuffle(picked, rng);
     const question = `${entity.id}:${variant}`;
     const feedback = said.some((x) => x !== '') ? order.map((j) => said[j] ?? '') : undefined;
-    const { feedback: _whole, ...rest0 } = whole;
+    /* 2026-12-10 — the option pictures follow their sentences. */
+    const optionDrawings = pictures === undefined ? undefined : order.map((j) => pictures[j] ?? '');
+    const { feedback: _whole, optionDrawings: _pictures, ...rest0 } = whole;
     return {
       ...rest0,
       question,
@@ -937,7 +949,8 @@ function sentenceCards(entity: Entity, whole: Card, seed: string): Card[] {
       varies: true,
       label: text,
       facts: [sentenceFact(set, text)],
-      ...(feedback === undefined ? {} : { feedback })
+      ...(feedback === undefined ? {} : { feedback }),
+      ...(optionDrawings === undefined ? {} : { optionDrawings })
     };
   });
 }

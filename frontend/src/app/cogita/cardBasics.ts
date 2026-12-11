@@ -247,6 +247,13 @@ export interface Card {
    * jeder anderen Form unter der Frage gezeigt („Co to za miejsce?"). Fehlt es: keine (bei „Pokaż na mapie" Polen ohne Namen).
    */
   readonly map?: MapSpec;
+  /**
+   * 2026-12-10 (`questionDrawing.ts`) — the picture of the question ("drawing" on any form but `interactive`) as JSON text, the drawn
+   * values filled in: drawn above the prompt, full screen on request, never graded.
+   */
+  readonly drawing?: string;
+  /** 2026-12-10 — a picture per option (`one`/`many`, "optionDrawings"), in the order of `answer.options` — '' where none. */
+  readonly optionDrawings?: readonly string[];
   /** Fingerabdruck dessen, was als richtig gilt [D7]. */
   readonly fingerprint: string;
   /** Fragt jedes Mal anderes (Zufall); der Fingerabdruck ist dann der der Vorlage. */

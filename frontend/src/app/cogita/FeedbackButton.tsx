@@ -56,7 +56,11 @@ function usePinned(open: boolean, anchor: Held, box: Held, close: () => void): v
   }, [open, anchor, box, close]);
 }
 
-export function FeedbackButton({ lib: given, target }: { lib: CogitaLibrary | null | undefined; target: FeedbackTarget }) {
+/**
+ * 2026-12-10 (Eigentümer: „nach dem Antworten soll man kommentieren können“) — `after`: dasselbe Fenster hinter einem Knopf mit
+ * Wort („Kommentar hinzufügen“) unter dem Urteil, nicht nur hinter dem kleinen Zeichen oben an der Karte.
+ */
+export function FeedbackButton({ lib: given, target, after = false }: { lib: CogitaLibrary | null | undefined; target: FeedbackTarget; after?: boolean }) {
   const t = useT();
   /* Die Baza, in die man schreiben darf: die gegebene, sonst die des Rahmens (ein Lauf liest oft aus einer Kopie nur zum Lesen). */
   const ctx = useContext(CogitaContext);
@@ -94,12 +98,18 @@ export function FeedbackButton({ lib: given, target }: { lib: CogitaLibrary | nu
   };
   const remove = async (id: string) => { await lib.remove(id).catch(() => undefined); setTick((n) => n + 1); };
   return (
-    <span className={`cg-fb${open ? ' is-open' : ''}`} data-feedback={target.card ?? target.entity ?? ''}>
+    <span className={`cg-fb${after ? ' is-after' : ''}${open ? ' is-open' : ''}`} data-feedback={target.card ?? target.entity ?? ''}>
+      {after ? (
+        <button ref={button} type="button" className="wk-btn wk-btn-line is-small cg-fb-after" aria-expanded={open} onClick={() => { setOpen((v) => !v); setSent(false); }} data-feedback-after="">
+          {t('cogitaFeedback.addAfter')}{openCount > 0 ? ` (${openCount})` : ''}
+        </button>
+      ) : (
       <button ref={button} type="button" className={`cg-fb-btn${openCount > 0 ? ' has-notes' : ''}`} aria-expanded={open} onClick={() => { setOpen((v) => !v); setSent(false); }}
         title={t('cogitaFeedback.button')} aria-label={t('cogitaFeedback.button')} data-feedback-open="">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" /><path d="M5 6.2h6M5 8.2h4" /></svg>
         {openCount > 0 && <span className="cg-fb-n">{openCount}</span>}
       </button>
+      )}
       {open && createPortal(
         <div ref={box} className="cg-fb-box" role="dialog" aria-label={t('cogitaFeedback.title')} data-feedback-box="">
           <p className="cg-fb-head"><strong>{t('cogitaFeedback.title')}</strong> <span className="cg-muted">{t('cogitaFeedback.forAi')}</span></p>

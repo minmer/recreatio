@@ -83,7 +83,8 @@ export interface ChartVisual {
   readonly rows: readonly { readonly label: string; readonly at: number | null; readonly values: readonly (number | null)[] }[];
 }
 
-interface PlotFunction { readonly label: string; readonly expr: string }
+/** `label` die ganze Zeile („y = 40 + 10*x"), `name` nur ihr Name („y", „f(x)") — eine Frage zeigt nie die Formel (2026-12-10). */
+interface PlotFunction { readonly label: string; readonly name: string; readonly expr: string }
 interface PlotPoint { readonly x: number; readonly y: number; readonly label: string }
 export interface PlotVisual {
   readonly kind: 'plot';
@@ -100,6 +101,13 @@ export interface PlotVisual {
   readonly yStep: number | null;
   /** `grid: off` — ohne Gitterlinien (dann Achsen am Rand, kurze Striche). */
   readonly grid: boolean;
+  /**
+   * 2026-12-10 (Eigentümer: „ein Wykres in einer Frage darf die Antwort nicht verraten") — `data: on|off` die Tabelle „Dane",
+   * `pointer: on|off` der Zeiger mit dem Wert an jeder Stelle. `null`: wie es der Ort will — auf einer Folie an, in einer Frage
+   * (und ihren Möglichkeiten) aus (`visualPlace.ts`).
+   */
+  readonly data: boolean | null;
+  readonly pointer: boolean | null;
 }
 
 type EdgeStyle = 'arrow' | 'line' | 'dashed' | 'both';
@@ -142,7 +150,9 @@ const OPTION_KEYS: Readonly<Record<string, string>> = {
   source: 'source', źródło: 'source', zrodlo: 'source', quelle: 'source', // i18n-ignore (Schreibweisen, keine Anzeige)
   direction: 'direction', kierunek: 'direction', richtung: 'direction',
   point: 'point', punkt: 'point',
-  grid: 'grid', siatka: 'grid', gitter: 'grid'
+  grid: 'grid', siatka: 'grid', gitter: 'grid',
+  data: 'data', dane: 'data', daten: 'data',
+  pointer: 'pointer', wskaźnik: 'pointer', wskaznik: 'pointer', zeiger: 'pointer' // i18n-ignore (Schreibweisen, keine Anzeige)
 };
 
 /** 2026-12-10 — `grid: on|off` (auch polnisch und deutsch); `null`: nicht verstanden. */
@@ -257,10 +267,11 @@ function readPlot(info: string, lines: readonly string[], warnings: string[]): P
   let yRange: [number, number] | null = null;
   const steps: { x: number | null; y: number | null } = { x: null, y: null };
   let grid = true;
+  const shows: { data: boolean | null; pointer: boolean | null } = { data: null, pointer: null };
   for (const raw of lines) {
     const line = raw.trim();
     if (line === '') continue;
-    const o = optionOf(line, ['title', 'x', 'y', 'source', 'point', 'grid']);
+    const o = optionOf(line, ['title', 'x', 'y', 'source', 'point', 'grid', 'data', 'pointer']);
     if (o !== null) {
       if (o.key === 'x' || o.key === 'y') {
         /* 2026-12-10 — `… step 2` am Ende: ein Strich je Vielfaches von 2. */
@@ -289,6 +300,12 @@ function readPlot(info: string, lines: readonly string[], warnings: string[]): P
         else grid = said;
         continue;
       }
+      if (o.key === 'data' || o.key === 'pointer') {
+        const said = GRID_WORDS[o.value.trim().toLowerCase()];
+        if (said === undefined) warnings.push(t('visuals.warn.badSwitch', { key: o.key, text: o.value }));
+        else shows[o.key] = said;
+        continue;
+      }
       if (o.key === 'point') {
         const p = /^\(?\s*([-−\d.,]+)\s*[,;]\s*([-−\d.,]+)\s*\)?\s*(.*)$/.exec(o.value.replace(/,(?=\s*[-−\d])/, ';'));
         const x = p === null ? null : numberOf(p[1], false);
@@ -304,7 +321,7 @@ function readPlot(info: string, lines: readonly string[], warnings: string[]): P
     const f = /^([A-Za-zα-ω][\w']*(?:\(x\))?)\s*=\s*(.+)$/.exec(line);
     if (f !== null) {
       if (functions.length >= MAX_FUNCTIONS) { warnings.push(t('visuals.warn.tooManyFunctions', { count: MAX_FUNCTIONS })); continue; }
-      functions.push({ label: f[1] === 'y' ? `y = ${f[2].trim()}` : `${f[1]} = ${f[2].trim()}`, expr: f[2].trim() });
+      functions.push({ label: f[1] === 'y' ? `y = ${f[2].trim()}` : `${f[1]} = ${f[2].trim()}`, name: f[1], expr: f[2].trim() });
       continue;
     }
     warnings.push(t('visuals.warn.badLine', { text: line }));
@@ -319,7 +336,7 @@ function readPlot(info: string, lines: readonly string[], warnings: string[]): P
   };
   tooFine('x', xRange);
   tooFine('y', yRange);
-  return { kind: 'plot', title: opts.title ?? '', x: opts.x ?? 'x', y: opts.y ?? 'y', source: opts.source ?? '', functions, points, xRange, yRange, xStep: steps.x, yStep: steps.y, grid };
+  return { kind: 'plot', title: opts.title ?? '', x: opts.x ?? 'x', y: opts.y ?? 'y', source: opts.source ?? '', functions, points, xRange, yRange, xStep: steps.x, yStep: steps.y, grid, data: shows.data, pointer: shows.pointer };
 }
 
 /* -- Schema und Baum -------------------------------------------------------------------------------------- */

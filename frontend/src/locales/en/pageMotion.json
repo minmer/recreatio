@@ -477,6 +477,7 @@
     "outsideFrame": "{a} goes {by} units beyond the plot area of {frame} ({at}) — it is drawn over the axis numbers; add \"clip\": true or widen \"view\".",
     "cutByFrame": "{a} goes {by} units beyond the plot area of {frame} ({at}) — the frame clips it (\"clip\": true), so it is cut off.",
     "tooManyControls": "On a phone (390×844) the controls ({count}, {panel} px high) leave {free} px for the drawing above the bar „Dalej”: the player shrinks it to {pct} % ({drawing} px high, its texts with it) — use fewer controls, a lower drawing, or split the slide.",
+    "tooManyControlsCard": "On a phone (390×844) the picture of the question ({drawing} px high) and its controls ({count}, {panel} px high) take {pct} % of the screen — more than {max} %: the prompt and the answer are pushed out of view; use fewer controls or a lower drawing.",
     "smallText": "{a} is {px} px on a {device} — smaller than {min} px and hard to read; give it size {size} or more (or make \"size\" of the drawing smaller).",
     "longText": "The slide has {words} words of text next to a drawing with controls — more than {max}: on a phone the controls stand far below the text; shorten the text or move the drawing to its own slide.",
     "unknownVar": "The value „{name}” is not a variable of the drawing (\"vars\") — ignored.",

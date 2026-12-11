@@ -665,6 +665,7 @@
     "lintCitePrompt": "{who}: Zitierschlüssel [@…] in der Frage — Lernende sähen den Schlüssel; die Quelle gehört in die Erklärung.",
     "drawingFull": "Die Zeichnung im Vollbild zeigen",
     "drawingClose": "Zurück zur Folie (Esc)",
+    "questionDrawing": "Das Bild zur Frage",
     "lintListRestart": "{who}: eine nummerierte Liste beginnt direkt nach Punkt {last} wieder bei {n} — man liest „{last}. … {n}. …“. Nummeriere die Punkte fortlaufend (1., 2., 3. — ein Punkt je Zeile oder je Absatz).",
     "groupState": {
       "known": "kannst du",

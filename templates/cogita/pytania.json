@@ -160,6 +160,19 @@
           "says": "Po jednym zdaniu do każdej możliwości, w tej samej kolejności co „Do wyboru” (puste: bez zdania) — po odpowiedzi stoi pod wybraną i pod dobrymi (one, many)"
         },
         {
+          "key": "optionDrawings",
+          "label": "Rysunki odpowiedzi (JSON)",
+          "type": "json",
+          "when": {
+            "field": "form",
+            "values": [
+              "one",
+              "many"
+            ]
+          },
+          "says": "Jeden rysunek na odpowiedź, w kolejności odpowiedzi (null tam, gdzie go nie ma) — ten sam JSON co \"drawing\"; pokazany nieruchomo w odpowiedzi, po dwie odpowiedzi w wierszu (2 × 2 na telefonie). Odpowiedź zachowuje swój tekst (krótki podpis)."
+        },
+        {
           "key": "tags",
           "label": "Znaczniki błędów",
           "type": "list",
@@ -733,13 +746,7 @@
           "key": "drawing",
           "label": "Rysunek (JSON)",
           "type": "text",
-          "when": {
-            "field": "form",
-            "values": [
-              "interactive"
-            ]
-          },
-          "says": "Rysunek do poruszania — ten sam JSON co w module „Animacja” strony: vars, sim, controls, rules (z \"goal\": true — cel), world (rzeczy do budowania, np. waga), elements (interactive)"
+          "says": "Rysunek — ten sam JSON co w module strony „Animacja” i na slajdzie: vars, let, sim, controls, rules, world, elements. Przy „interactive” to on jest odpowiedzią (rules z \"goal\": true — cel); przy każdej innej formie obrazek nad pytaniem (nieruchomy albo z suwakami do próbowania — nic w nim nie jest oceniane); z \"params\" czyta wylosowane wartości po nazwie."
         },
         {
           "key": "goal",

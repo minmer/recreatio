@@ -14,12 +14,13 @@
  * passt, rollt in seinem Kasten seitwärts, nie die Seite.
  */
 
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useContext, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 
 import { useT } from '../../core/i18n';
 import { texPlain } from '../../core/tex';
 import { isExprError, toNum } from '../../pages/motion/expr';
 import { niceTicks, plotFrame, plotSamples, pointLabel } from '../plotLayout';
+import { VisualInQuestion } from '../visualPlace';
 import { readVisual, type ChartVisual, type DiagramVisual, type PlotVisual, type TimelineVisual } from '../visual';
 import './visuals.css';
 import { MapView } from '../../ui/geo/MapView';
@@ -184,7 +185,7 @@ function Chart({ v, label }: { v: ChartVisual; label: LabelOf }) {
   const cx = (i: number) => (numericX ? padL + (plotW * (v.rows[i]!.at! - xLo)) / (xHi - xLo || 1) : padL + band * (i + 0.5));
   const nth = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(plotW / 56))));
   const pick = (e: PointerEvent<SVGSVGElement>) => {
-    const px = e.clientX - e.currentTarget.getBoundingClientRect().left;
+    const px = svgX(e);
     if (numericX) { let best = 0; for (let i = 1; i < n; i += 1) if (Math.abs(cx(i) - px) < Math.abs(cx(best) - px)) best = i; setAt(best); }
     else setAt(Math.max(0, Math.min(n - 1, Math.floor((px - padL) / Math.max(1, band)))));
   };
@@ -318,6 +319,20 @@ function ShareBars({ v, label, fmt }: { v: ChartVisual; label: LabelOf; fmt: (n:
   );
 }
 
+/**
+ * 2026-12-10 (Eigentümer: „der Abstand der Maus zur Linie stimmt nicht“) — DIE STELLE DES ZEIGERS IN DEN EINHEITEN DER GRAFIK.
+ * Eine Grafik in einem eingepassten Teil (`zoom: var(--run-zoom)` im Lauf auf der Weltkarte, `transform: scale` einer Folie)
+ * steht auf dem Bildschirm grösser oder kleiner, als sie rechnet: der Abstand in Bildschirmpunkten wird durch dieses Verhältnis
+ * (gezeigte Breite / eigene Breite) geteilt — sonst lief die Linie dem Zeiger davon, umso weiter, je weiter rechts.
+ */
+function svgX(e: PointerEvent<SVGSVGElement>): number {
+  const svg = e.currentTarget;
+  const box = svg.getBoundingClientRect();
+  const own = svg.width.baseVal.value;
+  const scale = own > 0 && box.width > 0 ? box.width / own : 1;
+  return (e.clientX - box.left) / scale;
+}
+
 /* -- Funktionen ---------------------------------------------------------------------------------------------- */
 
 function Plot({ v, label }: { v: PlotVisual; label: LabelOf }) {
@@ -325,10 +340,22 @@ function Plot({ v, label }: { v: PlotVisual; label: LabelOf }) {
   const fmt = useNumber();
   const [ref, width] = useWidth();
   const [hoverX, setHoverX] = useState<number | null>(null);
+  /*
+   * 2026-12-10 — in einer Frage (`visualPlace.ts`): ohne Tabelle „Dane", ohne Zeiger, die Funktionen nur mit ihrem Namen („y",
+   * „f(x)"), nie mit der Formel — sie verrieten die Antwort. `data: on` / `pointer: on` schalten sie dort ein, `… off` auf Folien aus.
+   */
+  const inQuestion = useContext(VisualInQuestion);
+  const showData = v.data ?? !inQuestion;
+  const showPointer = v.pointer ?? !inQuestion;
+  const fnName = (i: number): string => {
+    const f = v.functions[i]!;
+    if (!inQuestion) return f.label;
+    return v.functions.filter((g) => g.name === f.name).length > 1 ? `${f.name} (${i + 1})` : f.name;
+  };
   const [x0, x1] = v.xRange;
   /* Die Werte je Funktion (NaN: nicht definiert — dort bricht die Linie); Rahmen, Striche, Bereich: `plotLayout.ts` (dieselbe Rechnung prüft der Import). */
   const { compiled, samples } = useMemo(() => plotSamples(v), [v]);
-  const errors = compiled.map((c, i) => (isExprError(c) ? t('visuals.warn.badExpr', { f: v.functions[i]!.label, error: c.error }) : null)).filter((e): e is string => e !== null);
+  const errors = compiled.map((c, i) => (isExprError(c) ? t('visuals.warn.badExpr', { f: fnName(i), error: c.error }) : null)).filter((e): e is string => e !== null);
   const frame = plotFrame(v, width, samples, fmt);
   const { H, padL, plotW, lo, hi, X, Y, yTicks } = frame;
   const tableXs = frame.xTicks;
@@ -362,9 +389,9 @@ function Plot({ v, label }: { v: PlotVisual; label: LabelOf }) {
     e.preventDefault();
     setHoverX((h) => Math.max(x0, Math.min(x1, (h ?? (x0 + x1) / 2) + d)));
   };
-  const name = v.title === '' ? v.functions.map((f) => f.label).join(', ') : plain(v.title);
+  const name = v.title === '' ? (inQuestion ? t('visuals.plain.plot') : v.functions.map((f) => f.label).join(', ')) : plain(v.title);
   return (
-    <Figure kind="plot" title={v.title} source={v.source} label={label} table={v.functions.length === 0 ? undefined : (
+    <Figure kind="plot" title={v.title} source={v.source} label={label} table={v.functions.length === 0 || !showData ? undefined : (
       <table className="lib-table vz-table">
         <thead><tr><th>{label(v.x)}</th>{v.functions.map((f, i) => <th key={i}><span className="vz-fn">{f.label}</span></th>)}</tr></thead>
         <tbody>{tableXs.map((x) => <tr key={x}><th scope="row">{fmt(x)}</th>{v.functions.map((_f, i) => { const yv = valueAt(i, x); return <td key={i} className="vz-num">{yv === null ? '–' : fmt(yv)}</td>; })}</tr>)}</tbody>
@@ -372,15 +399,17 @@ function Plot({ v, label }: { v: PlotVisual; label: LabelOf }) {
     )}>
       {v.functions.length > 1 && (
         <ul className="vz-legend" data-visual-legend={v.functions.length}>
-          {v.functions.map((f, i) => <li key={i}><Swatch slot={(i % 8) + 1} line /><span><span className="vz-fn">{f.label}</span></span></li>)}
+          {v.functions.map((_f, i) => <li key={i}><Swatch slot={(i % 8) + 1} line /><span><span className="vz-fn">{fnName(i)}</span></span></li>)}
         </ul>
       )}
       {v.y !== '' && <p className="vz-yname">{label(v.y)}</p>}
       <div className="vz-plot" ref={ref}>
         {width > 0 && (
-          <svg width={width} height={H + AXIS_H} role="img" aria-label={name} tabIndex={0} className="vz-svg"
-            onPointerMove={(e) => { const px = e.clientX - e.currentTarget.getBoundingClientRect().left; setHoverX(Math.max(x0, Math.min(x1, x0 + ((px - padL) / Math.max(1, plotW)) * (x1 - x0)))); }}
-            onPointerLeave={() => setHoverX(null)} onBlur={() => setHoverX(null)} onKeyDown={onKey}>
+          <svg width={width} height={H + AXIS_H} role="img" aria-label={name} tabIndex={showPointer ? 0 : undefined} className="vz-svg" data-visual-pointer={showPointer ? 'on' : 'off'}
+            {...(showPointer ? {
+              onPointerMove: (e: PointerEvent<SVGSVGElement>) => { const px = svgX(e); setHoverX(Math.max(x0, Math.min(x1, x0 + ((px - padL) / Math.max(1, plotW)) * (x1 - x0)))); },
+              onPointerLeave: () => setHoverX(null), onBlur: () => setHoverX(null), onKeyDown: onKey
+            } : {})}>
             <defs><clipPath id={clip}><rect x={padL} y={PAD_T} width={plotW} height={H - PAD_T} /></clipPath></defs>
             {/* 2026-12-10 — `grid: off`: keine Gitterlinien; die Achsen am linken und unteren Rand mit kurzen Strichen (die Null bleibt Achse). */}
             {!v.grid && <line className="vz-axis" x1={padL} x2={width - PAD_R} y1={H} y2={H} aria-hidden />}
@@ -407,9 +436,9 @@ function Plot({ v, label }: { v: PlotVisual; label: LabelOf }) {
             {v.points.map((p, i) => { if (p.label === '') return null; const at = pointLabel(frame, p, plain(p.label)); return <text key={`pl${i}`} className="vz-point-label" x={at.x} y={at.y} textAnchor={at.anchor}>{plain(p.label)}</text>; })}
           </svg>
         )}
-        {hoverX !== null && v.functions.length > 0 && (
+        {showPointer && hoverX !== null && v.functions.length > 0 && (
           <Tip x={X(hoverX)} y={PAD_T + 8} width={width} title={<>{plain(v.x)} = {fmt(hoverX)}</>}
-            lines={v.functions.map((f, i) => ({ key: String(i), slot: v.functions.length > 1 ? (i % 8) + 1 : null, value: (() => { const yv = valueAt(i, hoverX); return yv === null ? '–' : fmt(yv); })(), name: <span className="vz-fn">{f.label}</span> }))} />
+            lines={v.functions.map((_f, i) => ({ key: String(i), slot: v.functions.length > 1 ? (i % 8) + 1 : null, value: (() => { const yv = valueAt(i, hoverX); return yv === null ? '–' : fmt(yv); })(), name: <span className="vz-fn">{fnName(i)}</span> }))} />
         )}
       </div>
       {errors.length > 0 && <Warnings list={errors} />}

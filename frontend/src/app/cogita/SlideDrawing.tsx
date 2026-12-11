@@ -28,6 +28,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal } from 'react-dom';
 
 import { drawingOfText } from './interactive';
+import type { Drawing } from '../pages/motion/drawing';
 import type { PublicEntity } from './publish';
 import type { CogitaLibrary } from './store';
 import { NotesSlot } from '../library/markupView';
@@ -120,23 +121,23 @@ function useStageFit(pair: HTMLElement | null, on: boolean): void {
   }, [pair, on]);
 }
 
-/** Text und Bild nebeneinander (`text` links); ohne brauchbares Bild nur der Text — und ein Hinweis, warum. */
-export function WithSlideDrawing({ text, identity, children, broken, continued = false, graphic = null, at = 'below' }: {
-  text: string | null; identity: string; children: ReactNode; broken: string; continued?: boolean; graphic?: string | null; at?: DrawingAt;
-}) {
+/**
+ * 2026-12-10 — THE DRAWING WITH ITS FULL-SCREEN BUTTON, for whoever shows one (a slide, a question card): the drawing is rendered
+ * into its own box, which moves between its place (`home`) and the full screen — the same instance, its values stay. The parent
+ * gives the figure (`position: relative`, the button stands in its corner). `onFull`: told when the full screen opens or closes.
+ */
+export function FullDrawing({ drawing, identity, onFull }: { drawing: Drawing; identity: string; onFull?: (full: boolean) => void }) {
   const t = useT();
-  const drawing = useMemo(() => (text === null ? null : drawingOfText(text)), [text]);
-  const [pair, setPair] = useState<HTMLDivElement | null>(null);
-  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const [full, setFull] = useState(false);
-  /* THE ONE DRAWING: rendered into its own box, which moves between the slide and the full screen (state stays). */
   const [host] = useState<HTMLDivElement | null>(() => (typeof document === 'undefined' ? null : document.createElement('div')));
   const home = useRef<HTMLDivElement | null>(null);
   const fullBody = useRef<HTMLDivElement | null>(null);
   const fullBox = useRef<HTMLDivElement | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const closer = useRef<HTMLButtonElement | null>(null);
-  useStageFit(pair, drawing !== null && !full);
+  const told = useRef(onFull);
+  told.current = onFull;
+  useEffect(() => { told.current?.(full); }, [full]);
 
   useLayoutEffect(() => {
     if (host === null) return;
@@ -169,27 +170,15 @@ export function WithSlideDrawing({ text, identity, children, broken, continued =
     return () => { window.removeEventListener('keydown', esc, true); document.removeEventListener('fullscreenchange', left); };
   }, [full, close]);
 
-  if (text === null) return <>{children}</>;
   const label = t('cogitaLearn.slide.drawingFull');
   /* In the browser's full screen only that element is shown: the view goes into it. */
   const fullParent = typeof document === 'undefined' ? null : (document.fullscreenElement as HTMLElement | null) ?? document.body;
   return (
-    <div ref={setPair} className={`cg-slide-pair${continued ? ' is-continued' : ''}${at === 'above' ? ' is-above' : ''}`} data-slide-drawing={drawing === null ? 'broken' : 'ok'}
-      data-slide-graphic={graphic ?? ''} data-slide-continued={continued ? '1' : '0'} data-slide-at={at}>
-      <div className="cg-slide-pair-grid">
-        <div className="cg-slide-pair-text"><NotesSlot.Provider value={slot}>{children}</NotesSlot.Provider></div>
-        <figure className="cg-slide-pair-drawing">
-          {drawing === null ? <p className="wk-note">{broken}</p> : (
-            <>
-              <div ref={home} className="cg-slide-pair-home" />
-              <button ref={opener} type="button" className="cg-slide-full-open" onClick={() => setFull(true)} aria-label={label} title={label} aria-haspopup="dialog" aria-expanded={full} data-slide-full="">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
-              </button>
-            </>
-          )}
-        </figure>
-      </div>
-      <div ref={setSlot} className="cg-slide-pair-notes" />
+    <>
+      <div ref={home} className="cg-slide-pair-home" />
+      <button ref={opener} type="button" className="cg-slide-full-open" onClick={() => setFull(true)} aria-label={label} title={label} aria-haspopup="dialog" aria-expanded={full} data-slide-full="">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+      </button>
       {full && fullParent !== null && createPortal(
         <div ref={fullBox} className="cg-slide-full" role="dialog" aria-modal="true" aria-label={label} data-slide-full-view="">
           <div className="cg-slide-full-head">
@@ -201,7 +190,32 @@ export function WithSlideDrawing({ text, identity, children, broken, continued =
         </div>,
         fullParent
       )}
-      {drawing !== null && host !== null && createPortal(<Live drawing={drawing} identity={identity} />, host)}
+      {host !== null && createPortal(<Live drawing={drawing} identity={identity} />, host)}
+    </>
+  );
+}
+
+/** Text und Bild nebeneinander (`text` links); ohne brauchbares Bild nur der Text — und ein Hinweis, warum. */
+export function WithSlideDrawing({ text, identity, children, broken, continued = false, graphic = null, at = 'below' }: {
+  text: string | null; identity: string; children: ReactNode; broken: string; continued?: boolean; graphic?: string | null; at?: DrawingAt;
+}) {
+  const drawing = useMemo(() => (text === null ? null : drawingOfText(text)), [text]);
+  const [pair, setPair] = useState<HTMLDivElement | null>(null);
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  const [full, setFull] = useState(false);
+  useStageFit(pair, drawing !== null && !full);
+
+  if (text === null) return <>{children}</>;
+  return (
+    <div ref={setPair} className={`cg-slide-pair${continued ? ' is-continued' : ''}${at === 'above' ? ' is-above' : ''}`} data-slide-drawing={drawing === null ? 'broken' : 'ok'}
+      data-slide-graphic={graphic ?? ''} data-slide-continued={continued ? '1' : '0'} data-slide-at={at}>
+      <div className="cg-slide-pair-grid">
+        <div className="cg-slide-pair-text"><NotesSlot.Provider value={slot}>{children}</NotesSlot.Provider></div>
+        <figure className="cg-slide-pair-drawing">
+          {drawing === null ? <p className="wk-note">{broken}</p> : <FullDrawing drawing={drawing} identity={identity} onFull={setFull} />}
+        </figure>
+      </div>
+      <div ref={setSlot} className="cg-slide-pair-notes" />
     </div>
   );
 }
