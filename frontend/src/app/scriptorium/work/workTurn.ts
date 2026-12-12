@@ -105,16 +105,13 @@ function itemsIn(model: WorkModel, look: WorkLook, walk: Walk, scope: WorkNode |
   return list.filter((n) => walk.pos.has(n.id)).map((node) => ({ node, number: walk.number.get(node.id) ?? '', status: nodeStatus(node, look), ...textState(node, look) }));
 }
 
-/** Die Stücke eines Bereichs in Lesereihenfolge (für die Schlange: wartende zuerst, `queueOrder`). */
+/** Die Stücke eines Bereichs in Lesereihenfolge — so stehen sie auch in der Durchsicht (2026-12-13: nicht mehr wartende zuerst). */
 export function scopeItems(model: WorkModel, look: WorkLook, scopeId: string | null, pathKey: string): ScopeItem[] {
   const walk = walkOf(model, pathKey);
   const scope = scopeId === null ? null : model.nodes.get(scopeId) ?? null;
   return itemsIn(model, look, walk, scope);
 }
 
-/** Die Schlange: wartende zuerst, dann der Rest — jeweils in Lesereihenfolge. */
-export const queueOrder = (items: readonly ScopeItem[]): ScopeItem[] =>
-  [...items.filter((i) => i.status === 'waiting'), ...items.filter((i) => i.status !== 'waiting')];
 
 /* -- Wer dran ist ----------------------------------------------------------------------------------------- */
 
@@ -298,7 +295,9 @@ export function decidePatch(data: EntryData, verdict: Verdict, note = '', now: s
   const patch: EntryData = {};
   const sig = describeSig(data);
   if (verdict !== 'comment') {
-    if (verdict === review && note.trim() === '') return { review: '', acceptedSig: '' };
+    /* 2026-12-13 — jedes Urteil ist eine Prüfung: die Marke „von der KI verbessert, nicht geprüft" fällt weg. */
+    if (verdict === review && note.trim() === '') return { review: '', acceptedSig: '', ...CHECKED };
+    Object.assign(patch, CHECKED);
     patch.review = verdict;
     patch.acceptedSig = sig;
     if (verdict === 'accepted') {
@@ -312,6 +311,33 @@ export function decidePatch(data: EntryData, verdict: Verdict, note = '', now: s
     patch.thread = thread.map(storedNote);
   }
   return patch;
+}
+
+/**
+ * 2026-12-13 — EINE OFFENE FRAGE BEANTWORTEN (aus dem Abschnitt „Fragen und Entscheidungen" der Durchsicht): die
+ * Antwort geht als Notiz des Autors ins Gespräch (die KI liest sie wie jeden Kommentar), die Frage ist erledigt.
+ * Ohne Antwort nur erledigt.
+ */
+export function answerPatch(data: EntryData, question: string, note: string, now: string = new Date().toISOString(), id?: string): EntryData {
+  let hit = false;
+  const questions = itemsOf(data, 'questions').map((q) => {
+    if (hit || str(q, 'text').trim() !== question.trim() || str(q, 'done') === 'yes') return q;
+    hit = true;
+    return { ...q, done: 'yes' };
+  });
+  const patch = note.trim() === '' ? {} : decidePatch(data, 'comment', note, now, id);
+  return hit ? { ...patch, questions } : patch;
+}
+
+/** 2026-12-13 — „Geprüft": löscht die Marke der KI (`patchNode` entfernt leere Werte). */
+export const CHECKED: EntryData = { aiUnchecked: '', aiFields: '' };
+
+/** Setzt oder löscht die Marke „von der KI verbessert, nicht geprüft" von Hand. */
+export async function markAi(store: DecideStore, node: Pick<WorkNode, 'id' | 'virtual'>, on: boolean): Promise<boolean> {
+  const entry = node.virtual ? undefined : store.get(node.id);
+  if (entry === undefined) return false;
+  await store.save(patchNode(entry, on ? { aiUnchecked: 'yes' } : CHECKED));
+  return true;
 }
 
 /** Was ein Speicher dafür braucht (der LibraryStore — oder einer in einer Prüfung). */

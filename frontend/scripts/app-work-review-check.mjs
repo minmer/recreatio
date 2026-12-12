@@ -10,7 +10,7 @@
  *   3. Die KI antwortet (Import: Beschreibung geändert + Antwort im Gespräch; `review` bleibt) → der Autor ist dran,
  *      nimmt beide an → die KI bereitet die Kapitel vor; dann der Import der Kapitel → der Autor ist für die Kapitel dran.
  *   4. Alles angenommen → Ende der Ebene + Bitte „Section"; die unterste Ebene angenommen ohne Text → die KI schreibt.
- *   Jeder Stand gezeichnet: Satz, Reihenfolge der Schlange (wartende zuerst), Entschiedenes als eine Zeile, kein
+ *   Jeder Stand gezeichnet: Satz, Schlange in Reihenfolge des Dokuments (Wartendes offen), Entschiedenes als eine Zeile, kein
  *   Textfeld in den Karten, das „Mehr"-Menü. Am Ende die Klicks/Tasten gegen den alten Weg.
  */
 import { useLocale } from './i18n-node.mjs';
@@ -30,7 +30,7 @@ export * as M from '${app}scriptorium/work/workModel';
 export * as S from '${app}scriptorium/work/workStand';
 export * as TU from '${app}scriptorium/work/workTurn';
 export * as IC from '${app}scriptorium/work/ImportChanges';
-export { importLogs } from '${app}scriptorium/scriptoriumJson';
+export { importLogs, aiImproved } from '${app}scriptorium/scriptoriumJson';
 export { EMPTY_KNOWLEDGE } from '${app}scriptorium/work/workKnowledge';
 export { ReviewView, keyAction, nextWaiting } from '${app}scriptorium/work/ReviewView';
 export { WorkTabs } from '${app}scriptorium/work/WorkView';
@@ -49,7 +49,7 @@ await build({
 });
 globalThis.BroadcastChannel = undefined;
 const X = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
-const { M, S, TU, IC, importLogs, EMPTY_KNOWLEDGE, ReviewView, keyAction, nextWaiting, WorkTabs, GuideBar, renderToStaticMarkup, createElement, tFor } = X;
+const { M, S, TU, IC, importLogs, aiImproved, EMPTY_KNOWLEDGE, ReviewView, keyAction, nextWaiting, WorkTabs, GuideBar, renderToStaticMarkup, createElement, tFor } = X;
 const t = tFor('en');
 
 let checks = 0;
@@ -84,7 +84,9 @@ const accept = (e) => { e.data = { ...e.data, ...M.acceptPatch(e.data) }; return
 /* Ein Import: nur die gesendeten Felder ändern sich; `review`/`acceptedSig` bleiben (scriptoriumJson.ts). */
 const importNode = (e, patch, aiNote) => {
   const thread = aiNote === undefined ? e.data.thread : [...(e.data.thread ?? []), { id: `ai${uuid().slice(-4)}`, by: 'ai', text: aiNote, at: NOW.toISOString() }];
-  e.data = { ...e.data, ...patch, ...(thread === undefined ? {} : { thread }) };
+  /* Wie der Import: was die KI an der Beschreibung ändert, trägt die Marke „von der KI verbessert, nicht geprüft". */
+  const improved = aiImproved(e.data, { ...e.data, ...patch });
+  e.data = { ...e.data, ...patch, ...(thread === undefined ? {} : { thread }), ...(improved.length === 0 ? {} : { aiUnchecked: 'yes', aiFields: improved.join(', ') }) };
   look.revision += 1;
 };
 
@@ -109,7 +111,7 @@ const turn = (project, scope = null) => TU.turnOf(M.readWork(project, look), loo
 const tally = { keys: 0, typed: 0, old: 0, scrolls: 0 };
 async function press(project, key, note) {
   const ctx = ctxOf(project);
-  const items = TU.queueOrder(TU.scopeItems(ctx.work.model, look, null, ''));
+  const items = TU.scopeItems(ctx.work.model, look, null, '');
   const order = items.map((i) => ({ id: i.node.id, waiting: i.status === 'waiting' }));
   const focus = pressFocus ?? order.find((o) => o.waiting)?.id;
   const action = keyAction(key);
@@ -159,7 +161,13 @@ for (const log of importLogs(changes, NOW.toISOString())) add(log.kind, log.data
   eq(ids, ['whole', ...parts.map((p) => p.id)], '1: das Ganze, dann die fünf in Lesereihenfolge');
   ok(queueOf(html).includes('rv-card is-accepted is-closed'), '1: das angenommene Ganze ist eine Zeile');
   ok(!queueOf(html).includes('<textarea'), '1: kein Textfeld in den Karten');
-  ok(queueOf(html).includes('Purpose of part 3.') && queueOf(html).includes('Why part 3 stands here.') && queueOf(html).includes('Decision 3 — Because 3') && queueOf(html).includes('Question 3?'), '1: der Inhalt ganz, als Text');
+  ok(queueOf(html).includes('Purpose of part 3.') && queueOf(html).includes('Why part 3 stands here.'), '1: der Inhalt ganz, als Text');
+  /* 2026-12-13 — Fragen und Entscheidungen stehen nicht in den Karten, sondern in einem eigenen Abschnitt davor. */
+  const cards = queueOf(html).slice(queueOf(html).indexOf('rv-card-'));
+  ok(!cards.includes('Decision 3') && !cards.includes('Question 3?'), '1: Fragen und Entscheidungen nicht in den Karten');
+  const qd = html.slice(html.indexOf('class="rv-qd"'), html.indexOf('class="rv-queue"'));
+  ok(html.indexOf('class="rv-qd"') > 0 && qd.includes('Question 3?') && qd.includes('Decision 3 — Because 3') && qd.includes('5 questions wait for your answer'), '1: der Abschnitt „Fragen und Entscheidungen" nennt alle fünf');
+  ok(qd.indexOf('Question 1?') < qd.indexOf('Question 5?') && qd.includes('<details class="rv-qd-decisions">') && !qd.includes('<details class="rv-qd-decisions" open'), '1: Fragen in Lesereihenfolge offen, Entscheidungen zugeklappt');
   ok(queueOf(html).includes('20 pages') && queueOf(html).includes('>Role<'), '1: Umfang und Rolle');
   eq((queueOf(html).match(/class="rv-actions"/g) ?? []).length, 5, '1: eine Reihe Entscheidungen je wartender Karte');
   ok(['Accept', 'Revise', 'Not satisfied', 'Remove', 'Comment'].every((w) => queueOf(html).includes(w)), '1: Annehmen · Überarbeiten · Nicht zufrieden · Streichen · Kommentar');
@@ -214,12 +222,31 @@ importNode(unhappy, {}, 'I sharpened the key thought — see the note.');
   eq([tu.owner, tu.kind, tu.count], ['author', 'decide', 2], '3: die KI hat geantwortet → der Autor ist dran (2 warten)');
   const html = render(ctxOf(project));
   const ids = cardIds(html);
-  eq(ids.slice(0, 3), ['whole', revised.id, unhappy.id], '3: die wartenden zuerst in der Schlange');
+  eq(ids, ['whole', ...parts.map((p) => p.id)], '3: die Schlange in der Reihenfolge des Dokuments (nicht wartende zuerst)');
+  const cardHtml = (id) => { const h = queueOf(html); const at = h.indexOf(`id="rv-card-${id}"`); const next = h.indexOf('<article', at + 1); return h.slice(at, next < 0 ? undefined : next); };
+  ok(cardHtml(revised.id).includes('is-open') && cardHtml(unhappy.id).includes('is-open') && cardHtml(parts[0].id).includes('is-closed'), '3: Wartendes offen, Entschiedenes zu');
   ok(queueOf(html).includes('Rewritten for the city.') && queueOf(html).includes('Walking in the city'), '3: die Antwort der KI steht in der Karte');
+  ok(/<details class="rv-field rv-wide rv-history"><summary>Conversation with the AI \(2 notes\)/.test(cardHtml(revised.id)) && !cardHtml(revised.id).includes('rv-history" open'), '3: das Gespräch zugeklappt, mit Zahl');
+  ok(cardHtml(revised.id).includes('AI-improved · not checked') && cardHtml(revised.id).includes('>Checked<') && !cardHtml(unhappy.id).includes('rv-ai-mark') && cardHtml(unhappy.id).includes('Mark as AI-improved'), '3: die Marke „von der KI verbessert, nicht geprüft" nur, wo die KI die Beschreibung änderte');
 }
 pressFocus = null;
 await press(project, 'a');
 await press(project, 'a');
+eq([look.get(revised.id).data.aiUnchecked, look.get(revised.id).data.aiFields], [undefined, undefined], '3: ein Urteil ist eine Prüfung — die Marke fällt weg');
+{
+  /* Von Hand: markieren, „Geprüft". */
+  const node = M.readWork(project, look).nodes.get(parts[0].id);
+  await TU.markAi(look, node, true);
+  ok(M.readWork(project, look).nodes.get(parts[0].id).aiUnchecked, '3: von Hand als „von der KI verbessert" markiert');
+  await TU.markAi(look, node, false);
+  eq(look.get(parts[0].id).data.aiUnchecked, undefined, '3: „Geprüft" löscht die Marke');
+  /* Eine Frage beantworten: Notiz ins Gespräch, Frage erledigt. */
+  const before = look.get(parts[0].id).data;
+  const patch = TU.answerPatch(before, 'Question 1?', 'Yes, keep it short.', NOW.toISOString(), 'nq1');
+  eq(patch.questions, [{ text: 'Question 1?', done: 'yes' }], '3: die Frage ist beantwortet');
+  ok(patch.thread.at(-1).by === 'author' && patch.thread.at(-1).text === 'Yes, keep it short.' && patch.review === undefined, '3: die Antwort steht als Notiz des Autors im Gespräch, ohne Urteil');
+  eq(Object.keys(TU.answerPatch(before, 'Question 1?', '')), ['questions'], '3: ohne Antwort nur erledigt');
+}
 {
   const tu = turn(project);
   eq([tu.owner, tu.kind, tu.count, tu.decided, tu.total], ['ai', 'proposeBelow', 4, 5, 5], '3: alles entschieden → die KI bereitet die Kapitel vor');
@@ -263,6 +290,9 @@ look.revision += 1;
   ok(tu.request.includes('Chapter 1.1') && tu.request.includes('Chapter 1.2'), '4: die Bitte nennt die Kapitel');
   const html = render(ctxOf(project), parts[0].id);
   ok(html.includes('rv-turn is-ai is-end') && html.includes('2 of 2 decided'), '4: das Ende der Ebene, „2 of 2 decided"');
+  /* 2026-12-13 — der gewählte Teil steht selbst oben (mit seiner Beschreibung, angenommen = zu), dann seine Kapitel in Reihenfolge. */
+  eq(cardIds(html), [parts[0].id, chapters[0].id, chapters[1].id], '4: oben der gewählte Teil selbst, dann seine Kapitel');
+  ok(html.includes(`id="rv-card-${parts[0].id}" class="rv-card is-accepted is-closed`), '4: der angenommene Teil oben als eine Zeile');
 }
 const sections = [1, 2, 3].map((s) => accept(add('node', { project: project.id, parent: chapters[0].id, title: `Section 1.1.${s}`, order: s, purpose: `Section purpose ${s}.` })));
 {

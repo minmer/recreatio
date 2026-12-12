@@ -76,15 +76,24 @@ The owner's day: the AI proposes a level → he goes through it item by item and
 prepares the next level down. The work opens on **Review** (`ReviewView.tsx`, tab `przeglad`; old `poziomy` addresses
 open it too). On top one sentence with one owner (`workTurn.ts` `turnOf`): *your turn* („Part II: 3 of 5 waiting for
 your decision") or *the AI's turn* (propose the next level, revise the items marked revise / not satisfied, write the
-text) with a ready **request for the AI** and Copy — the author never gets a „plan the parts" button. Below, the queue of
-the level, waiting items first: each card fully readable (`ReviewCard.tsx`: purpose, key thought, why here, brings,
-role, budget, concepts and how, sources, decisions, questions, open notes) with one action row ✓ Accept · ✎ Revise ·
+text) with a ready **request for the AI** and Copy — the author never gets a „plan the parts" button. Below, in their
+own section (`ReviewQuestions.tsx`, 2026-12-13), the open **questions and decisions** of the scope (the chosen node
+and everything under it; on the whole also the whole), grouped by item in reading order: questions open, each with
+*Answer* (the answer goes into the item's conversation as the author's note and the question is done; empty = only
+done), decisions made folded. Then the card of the chosen node itself (its description, like its parts) and the cards of
+its parts **in the order of the document** — waiting items open, decided ones one line. Each card is fully readable
+(`ReviewCard.tsx`: purpose, key thought, why here, brings, role, budget, concepts and how, sources, and the
+conversation with the AI folded with its count) with one action row ✓ Accept · ✎ Revise ·
 ↻ Not satisfied · ✕ Remove · 💬 Comment (Revise / Comment open a field inline; keys A R N X C, J/K, Ctrl+Enter saves);
 a decided item collapses to one line with one mark and focus moves on; one bar „4 of 5 decided"; a complete level ends
 with „… now the AI prepares the <next level>" and the request. Breadcrumb and a collapsible tree with one mark per node;
 going into a part shows its children. The AI's answer comes in through the fold „Import the AI's answer" under the
 queue; „what the last import changed" (`ImportChanges.tsx`) is one line, grouped by kind with human titles, rules
 folded, never technical keys. Tabs: **Review · Read · Plan** (the progress tree) and one **More** menu for the rest.
+**AI-improved, not checked** (2026-12-13): when an import changes the description of an existing node or of the whole
+(any field except conversation, text, status, passages and the author's own fields), it sets `aiUnchecked: "yes"` and
+`aiFields` (merged over imports; the AI cannot set or clear them); the card and the tree show the mark with the fields;
+any verdict clears it, and so does *Checked*; the author can also set it by hand.
 Decisions as built: Revise / Not satisfied store the description's shape (`acceptedSig`), so a re-import that changes
 the item, or an AI note, counts as the AI's answer; accepting closes the item's open notes; level names have no plural
 form, so counts read „Part: 5". Walk-through of five parts (`app-work-review-check.mjs`): 8 keystrokes and no scrolling

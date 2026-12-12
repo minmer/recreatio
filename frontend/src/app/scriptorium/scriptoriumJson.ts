@@ -360,6 +360,18 @@ function detachedWarnings(drafts: readonly LibraryImportPlan['drafts'][number][]
 }
 
 /** Herein: was ein Dokument für dieses Skryptorium bedeuten würde. */
+/** Nur der Autor setzt sie (in der App), nie ein Import: Urteil, Wörter, gelesen, und die Marke „von der KI, nicht geprüft". */
+const AUTHOR_ONLY = ['review', 'acceptedSig', 'wordForms', 'readAt', 'readSig', 'aiUnchecked', 'aiFields'] as const;
+/** Was nie als Verbesserung der KI zählt: Gespräch, Text, Stand, Abschnitte, was nur der Autor setzt, die Zugehörigkeit. */
+const NOT_AI_CONTENT: ReadonlySet<string> = new Set(['thread', 'text', 'status', 'passages', 'project', ...AUTHOR_ONLY]);
+
+/** 2026-12-13 — die Felder einer Beschreibung, die ein Import ändert (für die Marke „von der KI verbessert, nicht geprüft"). */
+export function aiImproved(before: Readonly<Record<string, unknown>>, after: Readonly<Record<string, unknown>>): string[] {
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .filter((k) => !k.startsWith('_') && !NOT_AI_CONTENT.has(k) && JSON.stringify(emptyAsNull(before[k])) !== JSON.stringify(emptyAsNull(after[k])));
+}
+const emptyAsNull = (v: unknown): unknown => (v === undefined || v === '' || (Array.isArray(v) && v.length === 0) ? null : v);
+
 export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: ScriptoriumContext = {}): ScriptoriumImportPlan | { error: string } {
   /* 2026-11-15 — ein Verweis eines Werks auf Nauka („@anna" an einem Knoten) geht durch die Linse, wenn das Skryptorium ihn nicht kennt. */
   const wide: ImportBase = ctx.entryRef === undefined ? base : {
@@ -433,12 +445,21 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
     const before: Record<string, unknown> = draft.existing ? { ...(base.get(draft.id)?.data ?? {}) } : {};
     const data = draft.data as Record<string, unknown>;
     /* Nur der Autor: das Urteil, die Wörter, und ob er gelesen hat (`readAt`/`readSig`, 2026-12-06). */
-    for (const k of ['review', 'acceptedSig', 'wordForms', 'readAt', 'readSig']) { if (before[k] === undefined) delete data[k]; else data[k] = before[k]; }
+    for (const k of AUTHOR_ONLY) { if (before[k] === undefined) delete data[k]; else data[k] = before[k]; }
     if (draft.existing && str(before, 'review') === 'accepted') {
       const touched = [...new Set([...Object.keys(before), ...Object.keys(data)])]
         .filter((k) => !k.startsWith('_') && !OPEN_FIELDS.has(k) && JSON.stringify(before[k] ?? null) !== JSON.stringify(data[k] ?? null));
       for (const k of touched) { if (before[k] === undefined) delete data[k]; else data[k] = before[k]; }
       if (touched.length > 0) protectWarnings.push(t('scriptorium.json.warn.accepted', { title: str(before, 'title') || str(before, 'name'), fields: touched.join(', ') }));
+    }
+    /* 2026-12-13 — was die KI an einer schon bestehenden Beschreibung ändert, trägt die Marke „von der KI verbessert, nicht geprüft". */
+    if (draft.existing) {
+      const improved = aiImproved(before, data);
+      if (improved.length > 0) {
+        const had = str(before, 'aiUnchecked') === 'yes' ? str(before, 'aiFields').split(',').map((f) => f.trim()).filter((f) => f !== '') : [];
+        data.aiUnchecked = 'yes';
+        data.aiFields = [...new Set([...had, ...improved])].join(', ');
+      }
     }
     if (draft.existing && JSON.stringify(before) === JSON.stringify(data)) continue;
     keep.push(draft);
@@ -450,7 +471,7 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
     kind === 'project' ? id : ids(data, 'project')[0];
   const changes: ImportChange[] = planned.drafts.map((d) => {
     const before = base.get(d.id)?.data ?? {};
-    const keys = [...new Set([...Object.keys(before), ...Object.keys(d.data)])].filter((k) => !k.startsWith('_'));
+    const keys = [...new Set([...Object.keys(before), ...Object.keys(d.data)])].filter((k) => !k.startsWith('_') && k !== 'aiUnchecked' && k !== 'aiFields');
     const fields = d.existing ? keys.filter((k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(d.data[k] ?? null)) : Object.keys(d.data).filter((k) => !k.startsWith('_'));
     const project = projectOf(d.kind, d.data, d.id);
     return { id: d.id, kind: d.kind, /* 2026-12-06 — ein Mensch liest es: der Titel, der Name, der Wortlaut einer Regel — nie der technische Schlüssel. */ title: String(d.data.title ?? d.data.name ?? (typeof d.data.rule === 'string' ? d.data.rule.slice(0, 120) : '')), change: d.existing ? 'changed' as const : 'new' as const, fields, ...(project === undefined ? {} : { project }) };

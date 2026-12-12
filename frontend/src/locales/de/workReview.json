@@ -163,11 +163,7 @@
     "concepts": "Begriffe",
     "sources": "Quellen",
     "decisions": "Entscheidungen",
-    "questions": "Offene Fragen",
-    "notes": {
-      "one": "Gespräch ({count} offene Notiz)",
-      "other": "Gespräch ({count} offene Notizen)"
-    }
+    "questions": "Offene Fragen"
   },
   "budget": {
     "words": {
@@ -225,5 +221,38 @@
     "more": "Mehr",
     "moreOn": "Mehr: {tab}"
   },
-  "decision": "{text} — {why}"
+  "decision": "{text} — {why}",
+  "ai": {
+    "badge": "Von der KI verbessert · nicht geprüft",
+    "hint": "Die KI hat das geändert, und du hast es noch nicht geprüft.",
+    "hintFields": "Die KI hat geändert: {fields}. Du hast es noch nicht geprüft.",
+    "mark": "Als von der KI verbessert, nicht geprüft markieren",
+    "checked": "Geprüft"
+  },
+  "history": {
+    "one": "Gespräch mit der KI ({count} Notiz)",
+    "other": "Gespräch mit der KI ({count} Notizen)"
+  },
+  "historyOpen": {
+    "one": "{count} offen",
+    "other": "{count} offen"
+  },
+  "qd": {
+    "label": "Fragen und Entscheidungen dieses Teils",
+    "title": "Fragen und Entscheidungen",
+    "noQuestions": "Hier sind keine Fragen offen.",
+    "open": {
+      "one": "{count} Frage wartet auf deine Antwort",
+      "other": "{count} Fragen warten auf deine Antwort"
+    },
+    "answer": "Antworten",
+    "answerLabel": "Deine Antwort (geht als Notiz an die KI)",
+    "save": "Antwort speichern",
+    "done": "Als beantwortet markieren",
+    "hint": "Strg+Enter speichert · Esc bricht ab · leer = nur als beantwortet markieren",
+    "decisions": {
+      "one": "Getroffene Entscheidungen ({count})",
+      "other": "Getroffene Entscheidungen ({count})"
+    }
+  }
 }

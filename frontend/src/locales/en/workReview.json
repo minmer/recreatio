@@ -163,11 +163,7 @@
     "concepts": "Concepts",
     "sources": "Sources",
     "decisions": "Decisions",
-    "questions": "Open questions",
-    "notes": {
-      "one": "Conversation ({count} open note)",
-      "other": "Conversation ({count} open notes)"
-    }
+    "questions": "Open questions"
   },
   "budget": {
     "words": {
@@ -225,5 +221,38 @@
     "more": "More",
     "moreOn": "More: {tab}"
   },
-  "decision": "{text} — {why}"
+  "decision": "{text} — {why}",
+  "ai": {
+    "badge": "AI-improved · not checked",
+    "hint": "The AI changed this and you have not checked it yet.",
+    "hintFields": "The AI changed: {fields}. You have not checked it yet.",
+    "mark": "Mark as AI-improved, not checked",
+    "checked": "Checked"
+  },
+  "history": {
+    "one": "Conversation with the AI ({count} note)",
+    "other": "Conversation with the AI ({count} notes)"
+  },
+  "historyOpen": {
+    "one": "{count} open",
+    "other": "{count} open"
+  },
+  "qd": {
+    "label": "Questions and decisions of this part",
+    "title": "Questions and decisions",
+    "noQuestions": "No open questions here.",
+    "open": {
+      "one": "{count} question waits for your answer",
+      "other": "{count} questions wait for your answer"
+    },
+    "answer": "Answer",
+    "answerLabel": "Your answer (goes to the AI as a note)",
+    "save": "Save the answer",
+    "done": "Mark as answered",
+    "hint": "Ctrl+Enter saves · Esc cancels · empty = only mark as answered",
+    "decisions": {
+      "one": "Decisions made ({count})",
+      "other": "Decisions made ({count})"
+    }
+  }
 }

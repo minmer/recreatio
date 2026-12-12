@@ -1,7 +1,7 @@
 /**
  * EINE KARTE DER DURCHSICHT (2026-12-06) — ein Stück einer Ebene (oder das Ganze), GANZ als lesbarer Text: Nummer und
- * Titel, Zweck, Kernsatz, warum hier, was es bringt, Rolle, Umfang, Begriffe mit dem Wie, Quellen, Entscheidungen,
- * offene Fragen, das Gespräch. Darunter EINE feste Reihe: Annehmen · Überarbeiten · Nicht zufrieden · Streichen ·
+ * Titel, Zweck, Kernsatz, warum hier, was es bringt, Rolle, Umfang, Begriffe mit dem Wie, Quellen, und zugeklappt das
+ * Gespräch mit der KI (Fragen und Entscheidungen stehen seit 2026-12-13 in einem eigenen Abschnitt). Darunter EINE feste Reihe: Annehmen · Überarbeiten · Nicht zufrieden · Streichen ·
  * Kommentar. Überarbeiten und Kommentar öffnen ein Feld in der Karte (Strg/Cmd+Enter speichert, Esc bricht ab).
  * Entschieden: eine Zeile mit EINEM Zeichen; ein Klick klappt sie auf.
  */
@@ -14,7 +14,7 @@ import { Icon } from '../../ui/icons';
 import { entityLabel } from './EntityPick';
 import { StateMark } from './OverviewView';
 import type { NodeState } from './workProgress';
-import { readDecisions, readQuestions, readThread, roleLabel, targetOf, type NodeMark, type ReviewState, type ThreadNote, type WorkNode } from './workModel';
+import { readThread, roleLabel, targetOf, type NodeMark, type ReviewState, type ThreadNote, type WorkNode } from './workModel';
 import type { Verdict } from './workTurn';
 import type { WorkCtx } from './WorkView';
 
@@ -47,6 +47,10 @@ export interface CardProps {
   readonly links: { readonly into?: string; readonly intoCount?: number; readonly read?: string; readonly edit?: string };
   /** Statt eines Verweises: in der Karte bearbeiten (das Ganze). */
   readonly onEdit?: () => void;
+  /** 2026-12-13 — von der KI verbessert, noch nicht geprüft: die geänderten Felder (leer = ohne Angabe), sonst null. */
+  readonly ai: readonly string[] | null;
+  /** „Geprüft" (die Marke fällt weg) bzw. von Hand „von der KI verbessert, nicht geprüft". */
+  readonly onAiMark?: (on: boolean) => void;
   readonly children: ReactNode;
 }
 
@@ -62,6 +66,7 @@ export function CardShell(p: CardProps) {
         <span className="rv-visually-hidden">{stateWord}</span>
         {p.number !== '' && <span className="work-num">{p.number}</span>}
         <span className="rv-card-title">{p.title || t('workReview.untitled')}</span>
+        {p.ai !== null && <AiMark fields={p.ai} t={t} />}
       </button>
       {p.expanded && (
         <>
@@ -91,6 +96,11 @@ export function CardShell(p: CardProps) {
               {p.links.read !== undefined && <a href={p.links.read}>{t('workReview.actions.read')}</a>}
               {!ro && p.links.edit !== undefined && <a className="rv-edit" href={p.links.edit}>{t('workReview.actions.edit')}</a>}
               {!ro && p.onEdit !== undefined && <button type="button" className="wk-link-btn rv-edit" onClick={p.onEdit}>{t('workReview.actions.edit')}</button>}
+              {!ro && p.onAiMark !== undefined && (
+                <button type="button" className="wk-link-btn rv-ai-toggle" disabled={p.busy} onClick={() => p.onAiMark?.(p.ai === null)}>
+                  {t(p.ai === null ? 'workReview.ai.mark' : 'workReview.ai.checked')}
+                </button>
+              )}
             </span>
           </div>
           {!ro && p.compose !== null && <Composer what={p.compose} busy={p.busy} onCancel={() => p.onCompose(null)} onSave={(text) => p.onDecide(p.compose === 'comment' ? 'comment' : 'revise', text)} />}
@@ -158,25 +168,41 @@ function ListField({ label, items }: { label: string; items: readonly ReactNode[
   return <div className="rv-field rv-wide"><dt>{label}</dt><dd><ul className="rv-list">{items.map((x, i) => <li key={i}>{x}</li>)}</ul></dd></div>;
 }
 
-/** Das offene Gespräch: wer was sagte, Antworten darunter. */
-export function Notes({ thread, t }: { thread: readonly ThreadNote[]; t: T }) {
-  const open = thread.filter((n) => !n.done);
-  if (open.length === 0) return null;
+/** Die Marke „von der KI verbessert, nicht geprüft" — mit den Feldern als Hinweis. */
+export function AiMark({ fields, t, compact = false }: { fields: readonly string[]; t: T; compact?: boolean }) {
+  const names = fields.map((f) => tOr(`workReview.fields.${f}`, f, undefined, t.lang)).join(', ');
   return (
-    <div className="rv-field rv-wide">
-      <dt>{t('workReview.fields.notes', { count: open.length })}</dt>
-      <dd>
+    <span className={compact ? 'rv-ai-mark is-compact' : 'rv-ai-mark'} title={names === '' ? t('workReview.ai.hint') : t('workReview.ai.hintFields', { fields: names })}>
+      <Icon name="star" />{compact ? <span className="rv-visually-hidden">{t('workReview.ai.badge')}</span> : t('workReview.ai.badge')}
+    </span>
+  );
+}
+
+/**
+ * Das Gespräch mit der KI — 2026-12-13 zugeklappt (der Autor öffnet es, wenn er will): alle Notizen, die offenen
+ * hervorgehoben; die Zeile sagt, wie viele noch offen sind.
+ */
+export function Notes({ thread, t }: { thread: readonly ThreadNote[]; t: T }) {
+  if (thread.length === 0) return null;
+  const open = thread.filter((n) => !n.done).length;
+  return (
+    <details className="rv-field rv-wide rv-history">
+      <summary>
+        {t('workReview.history', { count: thread.length })}
+        {open > 0 && <span className="rv-meta"> · {t('workReview.historyOpen', { count: open })}</span>}
+      </summary>
+      <div>
         <ul className="rv-notes">
-          {open.map((n) => (
-            <li key={n.id} className={`rv-note is-${n.by}${n.reply !== undefined ? ' is-reply' : ''}`}>
+          {thread.map((n) => (
+            <li key={n.id} className={`rv-note is-${n.by}${n.reply !== undefined ? ' is-reply' : ''}${n.done ? ' is-done' : ''}`}>
               <span className="rv-note-by">{t(n.by === 'ai' ? 'workReview.byAi' : 'workReview.byAuthor')}</span>{' '}
               {n.para !== undefined && <span className="rv-meta">{t('workReview.para', { n: n.para + 1 })} </span>}
               <span className="rv-note-text">{n.text}</span>
             </li>
           ))}
         </ul>
-      </dd>
-    </div>
+      </div>
+    </details>
   );
 }
 
@@ -206,8 +232,6 @@ export function NodeBody({ ctx, node }: { ctx: WorkCtx; node: WorkNode }) {
       <Field label={t('workReview.fields.budget')} value={budget} />
       <Concepts ctx={ctx} marks={node.marks} t={t} />
       <ListField label={t('workReview.fields.sources')} items={sources} />
-      <ListField label={t('workReview.fields.decisions')} items={node.decisions.map((d) => (d.why === '' ? d.text : t('workReview.decision', { text: d.text, why: d.why })))} />
-      <ListField label={t('workReview.fields.questions')} items={node.questions.filter((q) => !q.done).map((q) => q.text)} />
       <Notes thread={node.thread} t={t} />
     </dl>
   );
@@ -242,8 +266,6 @@ export function WholeBody({ ctx, data }: { ctx: WorkCtx; data: EntryData }) {
       <Field label={t('workReview.fields.synopsis')} value={str(data, 'synopsis')} />
       <Field label={t('workReview.fields.approach')} value={str(data, 'approach')} />
       <Concepts ctx={ctx} marks={ctx.work.model.wholeMarks} t={t} />
-      <ListField label={t('workReview.fields.decisions')} items={readDecisions(data).map((d) => (d.why === '' ? d.text : t('workReview.decision', { text: d.text, why: d.why })))} />
-      <ListField label={t('workReview.fields.questions')} items={readQuestions(data).filter((q) => !q.done).map((q) => q.text)} />
       <Notes thread={readThread(data)} t={t} />
     </dl>
   );

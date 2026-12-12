@@ -788,6 +788,30 @@ const byKey = (w, key) => w.look.byKey(key);
   ok(removePlan.warnings.some((x) => x.includes('Część przyjęta')), 'Geschützt: die Weigerung wird gemeldet');
 }
 
+/* -- 9e. Von der KI verbessert, nicht geprüft (2026-12-13): der Import setzt die Marke, nur der Autor löscht sie ------ */
+{
+  const w = world();
+  importInto(w, doc([
+    { kind: 'project', key: 'ap', data: { title: 'Marka', lang: 'pl', purpose: 'Cel.' } },
+    { kind: 'node', key: 'a1', data: { project: '@ap', order: 1, title: 'Pierwsza', purpose: 'Stary cel.', synopsis: 'Stara myśl.' } },
+    { kind: 'node', key: 'a2', data: { project: '@ap', order: 2, title: 'Druga', purpose: 'Cel drugiej.' } }
+  ]));
+  ok(byKey(w, 'a1').data.aiUnchecked === undefined, 'KI-Marke: ein neuer Teil trägt sie nicht (er wartet ohnehin)');
+  /* Die KI ändert Zweck von a1, schickt a2 unverändert mit einer Notiz, und versucht, die Marke selbst zu setzen bzw. zu löschen. */
+  const plan = importInto(w, doc([
+    { kind: 'node', key: 'a1', data: { purpose: 'Nowy cel.', aiUnchecked: '', aiFields: '' } },
+    { kind: 'node', key: 'a2', data: { purpose: 'Cel drugiej.', aiUnchecked: 'yes', thread: [{ id: 'ai2', by: 'ai', text: 'Bez zmian.', at: '2026-12-13T10:00:00Z' }] } }
+  ]));
+  const a1 = byKey(w, 'a1');
+  eq([a1.data.aiUnchecked, a1.data.aiFields], ['yes', 'purpose'], 'KI-Marke: die geänderte Beschreibung ist markiert, mit dem Feld');
+  eq(byKey(w, 'a2').data.aiUnchecked, undefined, 'KI-Marke: eine Notiz allein ist keine Verbesserung — und die KI setzt die Marke nicht selbst');
+  ok(!plan.changes.some((c) => c.fields.includes('aiUnchecked') || c.fields.includes('aiFields')), 'KI-Marke: sie erscheint nicht als geändertes Feld im Protokoll');
+  importInto(w, doc([{ kind: 'node', key: 'a1', data: { synopsis: 'Nowa myśl.' } }]));
+  eq(byKey(w, 'a1').data.aiFields, 'purpose, synopsis', 'KI-Marke: ein zweiter Import ergänzt die Felder');
+  const node = M.readWork(byKey(w, 'ap'), w.look).nodes.get(a1.id);
+  eq([node.aiUnchecked, node.aiFields], [true, ['purpose', 'synopsis']], 'KI-Marke: das Modell liest sie');
+}
+
 /* == 6. Was es schon gab ============================================================================= */
 {
   const { add, look } = world();

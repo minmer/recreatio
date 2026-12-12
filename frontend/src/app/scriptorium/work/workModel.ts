@@ -95,6 +95,9 @@ export interface WorkNode {
   /** 2026-12-06 — vom Autor gelesen (ISO-Zeit) und die Fassung des Textes, die er las (`readSig`). */
   readonly readAt: string;
   readonly readSig: string;
+  /** 2026-12-13 — von der KI verbessert, vom Autor noch nicht geprüft (`aiUnchecked`), und welche Felder (`aiFields`). */
+  readonly aiUnchecked: boolean;
+  readonly aiFields: readonly string[];
   readonly depth: number;
   readonly children: readonly WorkNode[];
   /** Aus der alten Gliederung gedacht, noch nicht gespeichert. */
@@ -196,6 +199,15 @@ export function readDecisions(data: EntryData): Decision[] {
 }
 export function readQuestions(data: EntryData): OpenQuestion[] {
   return itemsOf(data, 'questions').map((q) => ({ text: str(q, 'text').trim(), done: str(q, 'done') === 'yes' })).filter((q) => q.text !== '');
+}
+
+/**
+ * 2026-12-13 — VON DER KI VERBESSERT, NOCH NICHT GEPRÜFT: der Import setzt `aiUnchecked: "yes"` und die geänderten
+ * Felder (`aiFields`, mit Komma); ein Urteil des Autors oder „Geprüft" löscht beides. Gilt für Knoten und das Ganze.
+ */
+export function readAiMark(data: EntryData): { aiUnchecked: boolean; aiFields: string[] } {
+  const on = str(data, 'aiUnchecked') === 'yes';
+  return { aiUnchecked: on, aiFields: on ? str(data, 'aiFields').split(',').map((f) => f.trim()).filter((f) => f !== '') : [] };
 }
 
 /** Offene Notizen: noch nicht erledigt. */
@@ -301,6 +313,7 @@ function readNode(entry: LibEntry, depth = 0, children: readonly WorkNode[] = []
     passages: readPassages(d),
     readAt: str(d, 'readAt'),
     readSig: str(d, 'readSig'),
+    ...readAiMark(d),
     depth,
     children,
     virtual: false

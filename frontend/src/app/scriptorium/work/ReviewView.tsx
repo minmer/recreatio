@@ -2,8 +2,10 @@
  * DIE DURCHSICHT (2026-12-06) — der tägliche Schirm eines Werks (`przeglad`, auch die alten Adressen `poziomy[/<knoten>]`).
  *
  * Oben EIN Satz und wer dran ist (`workTurn.ts`): der Autor („Teil II: 3 von 5 warten auf deine Entscheidung") oder die
- * KI („Warten auf die KI: …") — dann mit der fertigen Bitte zum Kopieren. Darunter die Schlange der Karten der Ebene,
- * wartende zuerst, jede ganz lesbar, mit EINER festen Reihe Entscheidungen; Entschiedenes ist eine Zeile. EIN Balken
+ * KI („Warten auf die KI: …") — dann mit der fertigen Bitte zum Kopieren. Darunter (2026-12-13) die offenen Fragen und
+ * die Entscheidungen des Bereichs in EINEM eigenen Abschnitt (`ReviewQuestions.tsx`), dann die Karte des gewählten
+ * Knotens selbst und die Karten seiner Teile in der Reihenfolge des Dokuments, jede ganz lesbar, mit EINER festen Reihe
+ * Entscheidungen; Wartendes offen, Entschiedenes eine Zeile; „von der KI verbessert, nicht geprüft" als Marke. EIN Balken
  * „4 von 5 entschieden". Ist die Ebene fertig: was jetzt die KI tut, mit der Bitte. Links (breit) bzw. aufklappbar
  * (Telefon) der Baum mit einem Zeichen je Knoten. Unten zugeklappt: was der letzte Import geändert hat, und der Import
  * der Antwort der KI.
@@ -23,16 +25,17 @@ import { WorkspaceError } from '../../core/session';
 import { str } from '../../library/libraryKinds';
 import { toast } from '../../ui/dialogs';
 import { Icon } from '../../ui/icons';
-import { CardShell, NodeBody, WholeBody, WholeEditor } from './ReviewCard';
+import { AiMark, CardShell, NodeBody, WholeBody, WholeEditor } from './ReviewCard';
+import { QuestionsBox } from './ReviewQuestions';
 import { ImportChanges } from './ImportChanges';
 import { KnowledgeBox } from './KnowledgeBox';
 import { LevelImport } from './LevelView';
 import { StateMark } from './OverviewView';
 import { ShapePick } from './ShapePick';
-import { ancestors, linear, pathOf, readReview, type WorkNode } from './workModel';
+import { ancestors, linear, pathOf, readAiMark, readReview, type WorkNode } from './workModel';
 import { NODE_STATES, type NodeState } from './workProgress';
 import type { Stand } from './workStand';
-import { decide, decidePatch, focusScope, queueOrder, scopeItems, turnOf, wholeStatus, type ScopeItem, type Turn, type Verdict } from './workTurn';
+import { CHECKED, decide, decidePatch, focusScope, markAi, nodeStatus, scopeItems, turnOf, wholeStatus, type Turn, type Verdict } from './workTurn';
 import { PathPick, pathKeyOf, type WorkCtx } from './WorkView';
 
 /** Die Adresse des Ganzen als Bereich. */
@@ -102,14 +105,18 @@ export function ReviewView({ ctx, selected, stand }: { ctx: WorkCtx; selected: s
   const whole = wholeStatus(model);
   const showWhole = scopeId === null;
   const wholeWaiting = showWhole && whole === 'waiting';
-  /* Ein Blatt als Bereich: seine eigene Karte. */
+  /*
+   * 2026-12-13 — der gewählte Knoten selbst steht OBEN als Karte (wie seine Teile, mit seiner Beschreibung), darunter
+   * seine Teile in der Reihenfolge des Dokuments. Wartendes ist offen, Entschiedenes zu.
+   */
   const leaf = scope !== undefined && items.length === 0;
-  const queue: ScopeItem[] = useMemo(() => queueOrder(items), [items]);
+  const selfWaiting = scope !== undefined && (nodeStatus(scope, store) === 'waiting' || (leaf && turn.kind === 'decideSelf'));
   const order = useMemo(() => [
     ...(showWhole ? [{ id: WHOLE_ID, waiting: wholeWaiting }] : []),
-    ...(leaf && scope !== undefined ? [{ id: scope.id, waiting: turn.kind === 'decideSelf' }] : []),
-    ...queue.map((q) => ({ id: q.node.id, waiting: q.status === 'waiting' }))
-  ], [showWhole, wholeWaiting, leaf, scope, queue, turn.kind]);
+    ...(scope !== undefined ? [{ id: scope.id, waiting: selfWaiting }] : []),
+    ...items.map((q) => ({ id: q.node.id, waiting: q.status === 'waiting' }))
+  ], [showWhole, wholeWaiting, scope, selfWaiting, items]);
+  const shown = useMemo(() => new Set(order.map((o) => o.id)), [order]);
 
   const [expanded, setExpanded] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [focus, setFocus] = useState<string | null>(null);
@@ -151,6 +158,32 @@ export function ReviewView({ ctx, selected, stand }: { ctx: WorkCtx; selected: s
     }
   };
 
+  /* 2026-12-13 — „von der KI verbessert, nicht geprüft": von Hand setzen oder als geprüft löschen. */
+  const aiMark = async (id: string, on: boolean) => {
+    if (ctx.readOnly) return;
+    setBusy(id);
+    try {
+      if (id === WHOLE_ID) ctx.setProject(on ? { aiUnchecked: 'yes' } : CHECKED);
+      else {
+        const node = model.nodes.get(id);
+        if (node !== undefined) await markAi(store, node, on);
+      }
+    } catch (e) {
+      toast(e instanceof WorkspaceError ? e.message : t('workReview.saveFailed'), { kind: 'error' });
+    } finally {
+      setBusy(null);
+    }
+  };
+  const aiOf = (id: string): readonly string[] | null => {
+    const m = id === WHOLE_ID ? readAiMark(ctx.project.data) : model.nodes.get(id);
+    return m === undefined || !m.aiUnchecked ? null : m.aiFields;
+  };
+  const show = (id: string) => {
+    setFocus(id);
+    setExpanded(new Map(expanded).set(id, true));
+    if (typeof document !== 'undefined') document.getElementById(`rv-card-${id}`)?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  };
+
   const reviewOf = (id: string) => (id === WHOLE_ID ? readReview(ctx.project.data) : model.nodes.get(id)?.review ?? '');
 
   /* Tasten. */
@@ -190,7 +223,8 @@ export function ReviewView({ ctx, selected, stand }: { ctx: WorkCtx; selected: s
       onFocus={() => setFocus(id)}
       onCompose={(what) => setCompose(what === null ? null : { id, what })}
       onDecide={(v, note) => void run(id, v, note)}
-      links={links} {...(onEdit === undefined ? {} : { onEdit })}>
+      links={links} {...(onEdit === undefined ? {} : { onEdit })}
+      ai={aiOf(id)} onAiMark={(on) => void aiMark(id, on)}>
       {body}
     </CardShell>
   );
@@ -238,10 +272,12 @@ export function ReviewView({ ctx, selected, stand }: { ctx: WorkCtx; selected: s
             </div>
           )}
 
+          <QuestionsBox ctx={ctx} scopeId={scopeId} wholeId={WHOLE_ID} shown={shown} onShow={show} />
+
           <div className="rv-queue">
             {showWhole && card(WHOLE_ID, wholeWaiting, '', str(ctx.project.data, 'title') || t('workReview.untitled'), editWhole ? <WholeEditor ctx={ctx} /> : <WholeBody ctx={ctx} data={ctx.project.data} />, {}, () => setEditWhole(!editWhole))}
-            {leaf && scope !== undefined && nodeCard(scope, turn.kind === 'decideSelf')}
-            {queue.map((q) => nodeCard(q.node, q.status === 'waiting'))}
+            {scope !== undefined && nodeCard(scope, selfWaiting)}
+            {items.map((q) => nodeCard(q.node, q.status === 'waiting'))}
           </div>
 
           {model.nodes.size === 0 && !ctx.readOnly && (
@@ -351,6 +387,7 @@ function TreeNav({ ctx, stand, numbers, current }: { ctx: WorkCtx; stand: Stand;
                   </button>
                 ) : <span className="ov-toggle-gap" />}
                 <StateMark state={state} t={t} />
+                {n.aiUnchecked && <AiMark fields={n.aiFields} t={t} compact />}
                 <a href={ctx.href('przeglad', n.id)} aria-current={n.id === current ? 'page' : undefined} title={t(`workOverview.state.${state}`)}>
                   <span className="work-num">{numbers.get(n.id) ?? ''}</span> {n.title || t('workReview.untitled')}
                 </a>

@@ -3915,3 +3915,19 @@ versions of the same text … a citation differing from the real text should be 
 - Not built: joining Scriptoria or knowledge bases (books libraries only); `work-with-text` with a string work is still
   checked against an empty library; a merged work's heavy parts keep the old work id inside (the manifest is rewritten).
 - Deploy: the API (MCP tool, bundle, formats) and the site; snapshots get `src`/`rev` at their next rebuild.
+
+## C55 — Review: AI-improved marks, the chosen part on top, document order, questions apart (2026-12-13)
+
+Owner: "mark something like improved by the AI, but not checked … the main part I had clicked on … the lower parts in
+the order they are in the document … done not expanded, for decision expanded … the history of my discussion with the
+AI collapsed … questions and decisions in a different part so that I can quickly review them".
+- `scriptoriumJson.ts`: `AUTHOR_ONLY` (+ `aiUnchecked`, `aiFields`), `aiImproved(before, after)` — an import that
+  changes an existing node's / the whole's description sets the mark with the fields (merged); not in the import log.
+- `workModel.ts` `readAiMark`, `WorkNode.aiUnchecked`/`aiFields`; `workTurn.ts`: `decidePatch` clears the mark on every
+  verdict (`CHECKED`), `markAi`, `answerPatch`; `queueOrder` removed (the queue is in reading order).
+- `ReviewView.tsx`: the scope's own card on top for every node, children in document order, `QuestionsBox`; the tree
+  shows the mark. `ReviewCard.tsx`: `AiMark`, *Checked* / *Mark as AI-improved*, conversation in a closed
+  `<details>` with all notes, decisions and questions out of the cards. `ReviewQuestions.tsx` (new).
+- Checks: `app-work-review-check.mjs` now 86 (order, open/closed, folded conversation, mark, answer), `app-work-check.mjs`
+  9e (the mark through the real import).
+- Not built: a text change by the AI does not set the mark (the read state of the text already shows it as unread).

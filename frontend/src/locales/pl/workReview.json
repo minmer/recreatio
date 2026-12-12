@@ -193,13 +193,7 @@
     "concepts": "Pojęcia",
     "sources": "Źródła",
     "decisions": "Decyzje",
-    "questions": "Otwarte pytania",
-    "notes": {
-      "one": "Rozmowa ({count} otwarta uwaga)",
-      "few": "Rozmowa ({count} otwarte uwagi)",
-      "many": "Rozmowa ({count} otwartych uwag)",
-      "other": "Rozmowa ({count} otwartej uwagi)"
-    }
+    "questions": "Otwarte pytania"
   },
   "budget": {
     "words": {
@@ -265,5 +259,46 @@
     "more": "Więcej",
     "moreOn": "Więcej: {tab}"
   },
-  "decision": "{text} — {why}"
+  "decision": "{text} — {why}",
+  "ai": {
+    "badge": "Poprawione przez AI · niesprawdzone",
+    "hint": "AI to zmieniła i nie zostało to jeszcze sprawdzone.",
+    "hintFields": "AI zmieniła: {fields}. Nie zostało to jeszcze sprawdzone.",
+    "mark": "Oznacz jako poprawione przez AI, niesprawdzone",
+    "checked": "Sprawdzone"
+  },
+  "history": {
+    "one": "Rozmowa z AI ({count} notatka)",
+    "few": "Rozmowa z AI ({count} notatki)",
+    "many": "Rozmowa z AI ({count} notatek)",
+    "other": "Rozmowa z AI ({count} notatki)"
+  },
+  "historyOpen": {
+    "one": "{count} otwarta",
+    "few": "{count} otwarte",
+    "many": "{count} otwartych",
+    "other": "{count} otwartej"
+  },
+  "qd": {
+    "label": "Pytania i decyzje tej części",
+    "title": "Pytania i decyzje",
+    "noQuestions": "Nie ma tu otwartych pytań.",
+    "open": {
+      "one": "{count} pytanie czeka na Twoją odpowiedź",
+      "few": "{count} pytania czekają na Twoją odpowiedź",
+      "many": "{count} pytań czeka na Twoją odpowiedź",
+      "other": "{count} pytania czeka na Twoją odpowiedź"
+    },
+    "answer": "Odpowiedz",
+    "answerLabel": "Twoja odpowiedź (trafi do AI jako notatka)",
+    "save": "Zapisz odpowiedź",
+    "done": "Oznacz jako odpowiedziane",
+    "hint": "Ctrl+Enter zapisuje · Esc anuluje · puste = tylko oznacz jako odpowiedziane",
+    "decisions": {
+      "one": "Podjęte decyzje ({count})",
+      "few": "Podjęte decyzje ({count})",
+      "many": "Podjęte decyzje ({count})",
+      "other": "Podjęte decyzje ({count})"
+    }
+  }
 }
