@@ -75,3 +75,10 @@
 .wse-condition { display: grid; gap: var(--wk-space-2); padding-left: var(--wk-space-3); border-left: 2px solid var(--wk-line); }
 .wse-alt { display: grid; gap: var(--wk-space-1); }
 .wse-preview { border: 1px dashed var(--wk-line); border-radius: var(--wk-radius); padding: var(--wk-space-2); }
+
+/* 2026-12-13 (T8) — der Lernweg einer Aufgabe im Editor. */
+.wse-teach { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-2); border: 1px dashed var(--wk-line); border-radius: var(--wk-radius); }
+.wse-teach > summary { cursor: pointer; font-weight: 600; }
+.wse-teach-derived { display: grid; gap: var(--wk-space-1); margin: 0; border: 1px solid var(--wk-line); border-radius: var(--wk-radius); }
+.wse-teach-preview ol { margin: var(--wk-space-1) 0 0; padding-left: 1.2rem; font-size: var(--wk-text-sm); }
+.wse-teach-dropped { color: var(--wk-warn); }

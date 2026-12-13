@@ -296,6 +296,9 @@ Workspaces = worksheets with brief, resources, methods, a task graph, findings a
 - **`get_knowledge_setup`** section `worksheets` (`arkusze`) passes the new keys as stored.
 - **`check_import` / `get_world_checks`** run the `workspace.*` rules (same `layerChecks.ts` as the app; `must` blocks the import).
 - Needs the API deploy (regenerated `ImportFormats.json`, `ImportCheck.js`, `ImportCheck.locales.json`). No migration.
+- **Learning path per task** (2026-12-13, „Teach me how to solve this task”): format section `s24Teach`, `guide-workspaces` §16,
+  codes `workspace.teachTowerUnknown` / `teachGroupUnknown` / `teachGivesAnswer` (should), `teachNothing` / `teachCycle` (info) in
+  `check_import` and `get_world_checks` (only tasks with `teach`); `get_knowledge_setup` passes `teach` as stored.
 
 ## Cogita story episodes (2026-12-13)
 

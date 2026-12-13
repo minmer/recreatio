@@ -35,6 +35,7 @@ import { MethodsTab } from './MethodsTab';
 import { Notebook } from './Notebook';
 import { ResourcesTab } from './ResourcesTab';
 import { TaskList } from './TaskList';
+import { usePrepared } from './TeachPath';
 import { TaskRun, type RunCtx } from './TaskRun';
 import { HOME, recordsTo, WS_TABS, type RunAt, type WsTab } from './taskRunModel';
 import './workspace.css';
@@ -96,6 +97,8 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
   const at = routed ?? localAt;
   const go = useCallback((next: RunAt) => { if (onAt !== undefined) onAt(next); else setLocalAt(next); }, [onAt]);
   const tabs = useMemo(() => tabsOf(ws), [ws]);
+  /* 2026-12-13 (T7) — wie vorbereitet je Aufgabe (nur im Lernen mit Konto). */
+  const prepared = usePrepared(mode === 'learn' ? whole : null, cards, mode === 'learn' ? learner : null);
   const tab: WsTab = tabs.includes(at.tab) ? at.tab : 'zadania';
   const back = onClose === undefined ? null : <button type="button" className="wk-link-btn ws-back" onClick={onClose}>← {backLabel ?? t('cogitaLayers.back')}</button>;
 
@@ -126,7 +129,7 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
       <div className="wsp-body">
         {tab === 'zadania' && (current !== undefined
           ? <TaskRun key={current.id} ctx={ctx} task={current} />
-          : <TaskList plan={plan} whole={whole} state={state} progress={progress} keep={keep} ignoreLocks={ignoreLocks} onOpen={ctx.openTask}
+          : <TaskList plan={plan} whole={whole} state={state} progress={progress} keep={keep} ignoreLocks={ignoreLocks} onOpen={ctx.openTask} prepared={prepared}
             {...(tabs.includes('zlecenie') && ws.extended ? { onBrief: () => ctx.openTab('zlecenie') } : {})} />)}
         {tab === 'zlecenie' && <BriefView ws={ws} onStart={ctx.toList} />}
         {tab === 'materialy' && <ResourcesTab plan={whole} state={state} avail={resAvail} onOpenTask={ctx.openTask} />}

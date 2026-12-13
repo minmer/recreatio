@@ -263,3 +263,58 @@ X9. **MCP and guide.** `cogitaDataFormat.workspaces.s20Provenance` … `s23Assem
 X10. **Scale.** `app-workspace-evidence-check` builds per discipline a 3-task worksheet and a ~90-minute investigation (24 tasks in four
     phases, 12 resources, 24 findings with statuses, provenance, criteria and three sections): import check, load, solve, reload, two
     devices merged (`mergePosition`), the newer assembly wins — under 8 s each.
+
+## K — "Teach me how to solve this task": a learning path per task (2026-12-13)
+
+K1. **Declaration = what is already there.** No new required key: a task needs the towers and groups in its `towers` / `groups`, those
+    of its `methods`, and its questions — their `group` (the *base* members of that group give towers through `about`) and their
+    `about`. The optional refinement is `"teach": {"remove": ["@tower", "group:<name>"], "basics": false, "depth": n, "off": true}`
+    (`"teach": false` = off; `readTeach`/`teachJson` in `workspace.ts`). `teach` is not one of the keys that make a sheet `extended`:
+    an old worksheet with only `teach` still prints and runs as before.
+K2. **A tower here = an entry (not a question) with at least one unbound base question about it.** Bound questions never define towers
+    or groups — they are the task's own. A group without base questions cannot be taught (`teachGroupUnknown`).
+K3. **Order.** The prerequisite graph of the base (`lib.prerequisites()`: settings dependencies + `"prerequisite"` fields), depth first,
+    prerequisites before what builds on them. Needed towers always show (mastered ones marked, revisitable); the descent stops at a
+    mastered tower (also below a mastered needed one) and at `depth` levels (`basics: false` = 0). The list is frozen while the path is
+    open, so a tower that becomes mastered does not jump away under the finger.
+K4. **Mastered = the world map's rule, computed, never stored** (`masteryOf` in `teachLib.ts`): `stateOf(...).places.get(t).conquered`
+    over `readWorld` with empty lines — levels from conquest runs, placement `~placed.<tower>`, known share, variants once, suspended
+    never; a tower that is no place of the map counts by the known share of its cards. Learned and skipped never feed it.
+K5. **Storage.** Learner choices are events in `chapters` of the position `teach:<sheet>:<task>` (`tc:s|tower|ms|1/0` choose,
+    `tc:k|…` skip, `tc:l|tower|ms` learned); every route keeps its own FlowPlayer position `teach:<sheet>:<task>:<tower>`. Nothing is
+    written into `worksheet:<id>`, so the return to the task finds answers, resources, notebook and findings untouched. Two devices:
+    `mergePosition` unites the lines; per key the newest wins. Default choice = the towers that are still open. Preview / no account:
+    the state lives only in the window and the list says "not counted".
+K6. **Learned** = the route was played to its end (FlowPlayer position `done`); without an account, when every question of the route
+    was answered in the window.
+K7. **Status precedence:** mastered > skipped (when the skip is newer than the last learned) > learned > open.
+K8. **The route** (`teachRoute`): the best flow of the base for the tower (rank: has steps of the needed groups, `unit` = the tower,
+    number of such steps, slides), followed along its main exits; kept are the question steps of the needed groups (or about the tower
+    when no group is needed), each with the slides that explain it before and the help chain after `wrong` (show nodes that are
+    `remedial` or whose `wrong` target differs from `right`). Without a flow: the tower's explanation slides (at most 6). Then a check:
+    per needed group one allowed base question not yet asked (no group: up to two about the tower). Played as an ad-hoc flow
+    (`routeFlowData`, help nodes `remedial`) by `FlowPlayer` with `gate={false}`, `endToClose`. Never a full conquest.
+K9. **The answer guard.** Dropped from every route: the task's own questions and any bound question (`owned`; also `contentOfLibrary`
+    without owner cannot show them); base questions of a group the task asks with the *same answer* (`answerSig`: options/values/
+    normalized answers + unit; `answer`); slides containing `{{finding:` (`finding`). The task's text, feedback, conclusions, model and
+    solution are workspace content, never base entries, so no route can reach them. Not detected: the same numbers in another group or
+    inside a slide's prose — `teachGivesAnswer` reports only what was dropped.
+K10. **Checks are opt-in per task**: only tasks with `teach` (and not off) get `workspace.teach*` findings (old sheets stay silent;
+    "old worksheets unchanged"). Levels: `teachTowerUnknown`, `teachGroupUnknown`, `teachGivesAnswer` should; `teachNothing`,
+    `teachCycle` info — none blocks an import. ids of these problems are labels (said as names, not ids). A group named by the task
+    that does not exist at all is already `layer.linkGone` (must); `teachGroupUnknown` adds the learning-path consequence.
+K11. **One implementation** `teachProblems(ws, base)` for the editor (base from the library), the import preview / `check_import` /
+    world checks (`layerChecks.ts` builds the same `teachBaseOf` from the state after the import, with the import's own kinds for the
+    `"prerequisite"` fields and without episode flows).
+K12. **UI.** The action shows in a task (learn and preview, never in present mode) only when the path has a tower; also in a locked task
+    and, after a wrong answer, in the help area (replacing the plain button). The path replaces the task view while the task stays
+    mounted (hidden), so the return is instant and keeps the run state. "Check if I know this" = `WorldRun` of the tower (needs a
+    signed-in learner; disabled with a reason otherwise); "Teach me" (or "Go through again" for mastered/learned); "Skip" / "Don't
+    skip". Guided mode: chosen towers one at a time with a progress bar, previous, next, leave; then the summary by status and "Back to
+    the task". The badges carry the status as text (not only colour: ✓ filled, ◐ outlined, dashed for skipped). The task list shows
+    "k of n ready" per task (learn mode with an account, needed towers only).
+K13. **Editor.** Per task "Learning path": the derived towers and groups with where they come from (read only) and "leave out"
+    (→ `teach.remove`), prerequisites yes/no and depth, "no learning path", "check this path when importing" (= `teach` present), and
+    a preview of the path (towers, steps per route, steps kept out by the guard). The editor's problem list includes `teachProblems`.
+K14. **MCP.** Format section `cogitaDataFormat.workspaces.s24Teach`, guide `guide-workspaces` §16 (+ one line in `guide-layers`),
+    `get_world_checks` describes the five codes. `WORKSPACE_EXAMPLE` unchanged.

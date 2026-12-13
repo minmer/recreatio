@@ -26,12 +26,14 @@ export interface TaskListProps {
   readonly ignoreLocks: boolean;
   readonly onOpen: (task: string) => void;
   readonly onBrief?: () => void;
+  /** 2026-12-13 (T7) — wie vorbereitet: gekonnte / gebrauchte Türme je Aufgabe (nur im Lernen; leer = nichts gezeigt). */
+  readonly prepared?: ReadonlyMap<string, { readonly mastered: number; readonly total: number }>;
 }
 
 /** Wie viele Fragen eine Aufgabe stellt (die alten Stufen und der neue Inhalt). */
 const askedCount = (p: WsTaskPlan): number => askedItems(p).length;
 
-export function TaskList({ plan, whole, state, progress, keep, ignoreLocks, onOpen, onBrief }: TaskListProps) {
+export function TaskList({ plan, whole, state, progress, keep, ignoreLocks, onOpen, onBrief, prepared }: TaskListProps) {
   const t = useT();
   const { href } = useCtx();
   const ws = plan.ws;
@@ -79,6 +81,7 @@ export function TaskList({ plan, whole, state, progress, keep, ignoreLocks, onOp
                 const locked = !isDone && a?.state === 'locked';
                 const can = tp.answerable;
                 const count = askedCount(tp);
+                const prep = prepared?.get(tp.id);
                 const stateText = !can ? t('cogitaWorksheet.run.noQuestions') : isDone ? t('cogitaWorkspace.list.done') : locked ? t('cogitaWorkspace.list.locked')
                   : count === 0 ? t('cogitaWorkspace.list.read') : t('cogitaWorksheet.run.steps', { count });
                 return (
@@ -89,6 +92,11 @@ export function TaskList({ plan, whole, state, progress, keep, ignoreLocks, onOp
                       <span className="ws-task-title">{tp.task?.title || t('cogitaWorksheet.taskN', { n: tp.n })}</span>
                       <span className="ws-task-state">{stateText}</span>
                     </button>
+                    {prep !== undefined && (
+                      <span className="wsp-prepared" data-wsp-prepared={`${prep.mastered}/${prep.total}`} title={t('cogitaTeach.preparedLabel')}>
+                        {prep.mastered >= prep.total ? `✓ ${t('cogitaTeach.preparedAll')}` : t('cogitaTeach.prepared', { n: prep.mastered, count: prep.total })}
+                      </span>
+                    )}
                     {locked && a !== undefined && (
                       <div className={`wsp-lock-note${ignoreLocks ? ' is-quiet' : ''}`} data-wsp-lock-note={tp.id}>
                         <span className="cg-muted">{t('cogitaWorkspace.lock.opensWhen')}</span>

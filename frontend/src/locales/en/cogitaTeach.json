@@ -1,0 +1,89 @@
+{
+  "action": "Teach me how to solve this task",
+  "hint": {
+    "locked": "Not ready yet? Learn what this task needs first.",
+    "wrong": "Stuck? Learn the knowledge behind this task, then come back."
+  },
+  "title": "What this task needs",
+  "lede": "The topics below, in the order they build on each other. Choose what you want to go through — your work on the task stays where it is.",
+  "back": "Back to the task",
+  "selectAll": "Select all",
+  "selectNone": "Select none",
+  "selected": {
+    "one": "{count} topic chosen",
+    "other": "{count} topics chosen"
+  },
+  "start": {
+    "one": "Go through {count} topic",
+    "other": "Go through {count} topics"
+  },
+  "needed": "This task uses it directly.",
+  "basis": "Comes before: {name}",
+  "status": {
+    "mastered": "Mastered",
+    "learned": "Learned",
+    "skipped": "Skipped",
+    "open": "Not yet"
+  },
+  "statusLong": {
+    "mastered": "Mastered — shown in your answers",
+    "learned": "Learned — gone through, not yet shown in answers",
+    "skipped": "Skipped — left out, not mastered",
+    "open": "Not yet — neither mastered nor gone through"
+  },
+  "check": "Check if I know this",
+  "checkNoLearner": "Sign in to check what you know.",
+  "teach": "Teach me",
+  "revisit": "Go through again",
+  "teachNothing": "There is nothing to go through for this topic yet.",
+  "teachSteps": {
+    "one": "{count} step",
+    "other": "{count} steps"
+  },
+  "skip": "Skip",
+  "unskip": "Don't skip",
+  "guide": {
+    "of": "Topic {n} of {count}",
+    "next": "Next topic",
+    "prev": "Previous topic",
+    "finish": "Finish",
+    "leave": "Leave the path"
+  },
+  "finish": {
+    "title": "Your path",
+    "says": "Mastered counts only from your answers. Learned and skipped topics stay open on the map."
+  },
+  "routeBack": "Back to the path",
+  "empty": "This task needs no topics from the knowledge world.",
+  "prepared": "{n} of {count} ready",
+  "preparedAll": "ready",
+  "preparedLabel": "Topics of the knowledge world this task needs that you have mastered",
+  "editor": {
+    "title": "Learning path",
+    "lede": "What „Teach me how to solve this task” offers: the topics this task needs, derived from its topics, groups, methods and questions, with their prerequisites.",
+    "on": "Check this path when importing",
+    "derived": "Derived topics",
+    "groups": "Derived groups",
+    "leaveOut": "Leave out",
+    "basics": "Add prerequisites",
+    "depth": "Prerequisite levels (empty: all)",
+    "off": "No learning path for this task",
+    "preview": "Path preview",
+    "previewEmpty": "The path is empty.",
+    "steps": {
+      "one": "{count} step",
+      "other": "{count} steps"
+    },
+    "noRoute": "no route",
+    "dropped": {
+      "one": "{count} step kept out (it would give away the answer)",
+      "other": "{count} steps kept out (they would give away the answer)"
+    }
+  },
+  "via": {
+    "task": "task",
+    "method": "method",
+    "question": "question",
+    "group": "group"
+  }
+}

@@ -13,6 +13,7 @@ import { ContentItems } from './ContentItems';
 import { CriteriaFields } from './CriteriaFields';
 import { GroupsField, IdField, LinesField, NeedsField, PickMany, ProblemList, QuestionField, RefList, reasonText, RowTools } from './pickers';
 import { moveItem } from './editModel';
+import { TeachFields } from './TeachFields';
 
 export function TaskFields({ ws, task, n, focus, reasons, problems, onChange, onRename, onNewStep, onRemove, onMove, count, i }: {
   ws: Workspace; task: WsTask; n: number; focus: boolean; reasons: readonly LockReason[]; problems: readonly WorkspaceProblem[];
@@ -69,6 +70,7 @@ export function TaskFields({ ws, task, n, focus, reasons, problems, onChange, on
         <RefList label={t('cogitaWorksheet.edit.towers')} values={task.links.towers} onChange={(towers) => onChange({ links: mergeLinks({ ...task.links, towers }) })} />
         <GroupsField label={t('cogitaWorksheet.edit.groups')} values={task.links.groups} onChange={(groups) => onChange({ links: mergeLinks({ ...task.links, groups }) })} />
       </div>
+      <TeachFields ws={ws} task={task} onChange={(teach) => onChange({ teach } as Partial<WsTask>)} />
       <LinesField label={t('cogitaWorksheet.edit.hints')} values={task.hints} onChange={(hints) => onChange({ hints })} />
       <label className="wk-field"><span>{t('cogitaWorksheet.run.solution')}</span><textarea rows={4} value={task.solution ?? ''} onChange={(e) => onChange({ solution: e.target.value || undefined } as Partial<WsTask>)} /></label>
       <div className="ws-edit-row">

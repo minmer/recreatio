@@ -130,7 +130,7 @@ export const WORKSPACE_EXAMPLE: Readonly<Record<string, unknown>> = {
 
 const KEYS = [
   's00Title', 's01Head', 's02Layers', 's03Brief', 's04Resources', 's05Methods', 's06Tasks', 's07Content', 's08Findings', 's09Verified',
-  's10Deliverable', 's11Assessment', 's20Provenance', 's21Status', 's22Criteria', 's23Assembly', 's12Graph', 's13Ids', 's14Questions', 's15Print', 's16Checks', 's17Setup', 's18Guide', 's19Example'
+  's10Deliverable', 's11Assessment', 's20Provenance', 's21Status', 's22Criteria', 's23Assembly', 's24Teach', 's12Graph', 's13Ids', 's14Questions', 's15Print', 's16Checks', 's17Setup', 's18Guide', 's19Example'
 ] as const;
 
 /** Der Abschnitt „Workspaces" (in der Sprache, die beim Lesen gilt — nie beim Laden des Moduls). */

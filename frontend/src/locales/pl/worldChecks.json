@@ -548,6 +548,27 @@
     "sectionInvalid": {
       "message": "{doc}: sekcje wyniku, których nie da się poprawnie wypełnić: {list}.",
       "fix": "Sprawdź „min”/„max”, „accepts” (statusy, typy ustaleń lub „resource”) i czy pula ma dość pasujących kart."
+    },
+    "teachTowerUnknown": {
+      "message": "{doc}, {at}: ścieżka nauki pomija coś, co nie jest tematem tego świata wiedzy: {list}.",
+      "fix": "W „teach.remove” podaj temat (wpis, o którym są pytania bazy) albo „group:…”, albo usuń tę nazwę."
+    },
+    "teachGroupUnknown": {
+      "message": "{doc}, {at}: grupy, na których opiera się to zadanie, nie mają pytań w świecie wiedzy: {list} — ścieżka nauki nie może ich uczyć.",
+      "fix": "Dodaj do tych grup pytania bazy (niezwiązane z warsztatem) albo pomiń je przez „teach.remove”: [„group:…”]."
+    },
+    "teachNothing": {
+      "message": "{doc}, {at}: ścieżka nauki nie ma nic do przejścia dla {list}.",
+      "messageNone": "{doc}, {at}: zadanie o coś pyta, ale nie wyprowadzono żadnego tematu świata wiedzy — „Naucz mnie, jak rozwiązać to zadanie” pozostaje ukryte.",
+      "fix": "Daj tematowi przebieg („unit”), slajdy wyjaśnień („explain”) albo pytania bazy o nim; albo wpisz tematy zadania w „towers”."
+    },
+    "teachCycle": {
+      "message": "{doc}, {at}: wymagania wstępne ścieżki nauki tworzą koło ({list}) — ich kolejność jest zgadywana.",
+      "fix": "Usuń w świecie wiedzy jedno wymaganie wstępne w tym kole."
+    },
+    "teachGivesAnswer": {
+      "message": "{doc}, {at}: ścieżka nauki pominęła kroki, które zdradziłyby odpowiedź zadania: {list}.",
+      "fix": "Daj tym pytaniom bazy inną wartość niż w zadaniu albo usuń {{finding:…}} ze slajdu — ścieżka ma uczyć metody, nie odpowiedzi."
     }
   }
 }

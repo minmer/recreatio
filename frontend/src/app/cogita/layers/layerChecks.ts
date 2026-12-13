@@ -47,6 +47,11 @@ import {
 } from '../workspace/workspace';
 import { materialProblems, validateWorkspace, type WorkspaceLevel, type WorkspaceProblem } from '../workspace/workspaceGraph';
 import { contentProblems } from '../workspace/workspacePlan';
+import { teachBaseOf, teachFlowOf, teachProblems, type TeachBase } from '../workspace/teach';
+import { readFlow, resolveFlow, type Flow } from '../flow';
+import { fieldDependencies, prerequisiteGraph } from '../prerequisites';
+import type { Dependency } from '../knowness';
+import type { KindDef } from '../schema';
 
 export type LayerWeight = 'must' | 'should' | 'info';
 /** Ob ein Medium da ist und sich öffnen lässt — wie `media/mediaStore.ts` `MediaState`. */
@@ -86,6 +91,8 @@ export interface LayerPlan {
   readonly entities: readonly { readonly id: string; readonly kinds: readonly string[]; readonly data: Data; readonly marks?: Data }[];
   readonly docs: readonly { readonly id: string; readonly kind: DocKind; readonly data: Data }[];
   readonly removals?: readonly { readonly id: string }[];
+  /** 2026-12-13 (T9) — die Arten dieses Zapis (ihre Felder "prerequisite" für den Graphen des Lernwegs). */
+  readonly kinds?: readonly { readonly id: string; readonly def: KindDef }[];
 }
 
 /* 2026-12-13 (Arbeitsräume, P3) — dazu die Grafiken: Material eines Arbeitsraums nennt sie (`layer.linkGone`). */
@@ -113,6 +120,8 @@ interface State {
   readonly own: (id: string) => boolean;
   readonly ref: (id: string) => LayerRef;
   readonly docRef: (kind: DocKind, id: string) => LayerRef;
+  /** 2026-12-13 (T9) — die Basis des Lernwegs (Einträge, Graph, Abläufe) nach diesem Zapis; erst bei Bedarf gebaut. */
+  readonly teach: () => TeachBase;
 }
 
 const readGroup = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined);
@@ -166,7 +175,35 @@ function stateOf(lib: CogitaLibrary, plan?: LayerPlan): State {
     if (e.kinds.includes('question')) return str(e.data.prompt) || str(e.data.name) || e.id;
     try { return lib.label({ id: e.id, kinds: [...e.kinds], data: { ...e.data } }) || e.id; } catch { return e.id; }
   };
+  /* Der Lernweg: dieselbe Basis wie in der App (`teachBaseOf`), über den Einträgen und Abläufen nach dem Zapis; der Graph aus den
+     Abhängigkeiten der Einstellungen und den Feldern der Einträge (wie `lib.prerequisites()`). */
+  let teachMemo: TeachBase | null = null;
+  const teach = (): TeachBase => {
+    if (teachMemo !== null) return teachMemo;
+    const deps = new Map<string, Dependency>();
+    for (const d of lib.dependencies()) deps.set(`${d.parent}>${d.child}`, d);
+    /* Arten aus diesem Zapis kennt `lib.look` noch nicht: ihre Felder ("prerequisite") aus dem Plan. */
+    const plannedKinds = new Map((plan?.kinds ?? []).map((k) => [k.id, k.def] as const));
+    const look = { kind: (k: string) => plannedKinds.get(k) ?? lib.look.kind(k), entity: (e: string) => entities.get(e) ?? lib.look.entity(e) };
+    for (const d of fieldDependencies(entities.values(), look)) deps.set(`${d.parent}>${d.child}`, d);
+    const graph = prerequisiteGraph([...deps.values()].filter((d) => entities.has(d.parent) && entities.has(d.child)));
+    const flowDocs = [...docs.get('flow')!].map(([id, data]) => ({ id, data }));
+    const bound = episodeBindings([...docs.get('episode')!].map(([id, data]) => ({ id, data })), flowDocs);
+    const raw = flowDocs.map((d) => readFlow(d.id, d.data));
+    const byId = new Map(raw.map((f) => [f.id, f] as const));
+    const flows: Flow[] = raw.filter((f) => !isEpisodeFlow(bound, f.id)).map((f) => resolveFlow(f, (id) => byId.get(id)));
+    teachMemo = teachBaseOf({
+      entries: [...entities.values()],
+      resolve: (ref) => (entities.has(ref) ? ref : lib.resolve(ref) ?? null),
+      label: (id) => { const e = entities.get(id); return e === undefined ? id : short(entityLabel(e), 60); },
+      needs: (id) => graph.needs.get(id) ?? [],
+      circles: graph.circles.map((d) => [d.parent, d.child] as const),
+      flows: flows.map(teachFlowOf)
+    });
+    return teachMemo;
+  };
   return {
+    teach,
     entity: (id) => entities.get(id),
     questions,
     question: (id) => byQuestion.get(id),
@@ -574,6 +611,15 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
       const type = ws.findings.find((f) => f.id === p.at)?.type ?? '';
       const key = p.code === 'workspace.findingNoTask' && p.ids.length === 0 ? 'messageNone' : 'message';
       put(p.code, p.level, t(`worldChecks.${p.code}.${key}`, { doc, at: place(p.at), list, type }));
+    }
+
+    /* 2026-12-13 (T9) — der Lernweg (nur Aufgaben mit "teach"): `teachProblems`, dieselbe Umsetzung wie im Editor. Seine ids sind Namen. */
+    if (tasksOf(ws).some((k) => k.teach !== undefined && k.teach.off !== true)) {
+      for (const p of teachProblems(ws, state.teach())) {
+        const list = p.code === 'workspace.teachCycle' ? listOf(p.ids.map((x) => x), 4) : listOf(p.ids.map((x) => quoted(x)), 8);
+        const key = p.code === 'workspace.teachNothing' && p.ids.length === 0 ? 'messageNone' : 'message';
+        put(p.code, p.level, t(`worldChecks.${p.code}.${key}`, { doc, at: place(p.at), list }));
+      }
     }
 
     /* Stellen der Bibliothek und leeres Material (`materialProblems`, P7-1 — dieselbe Regel wie im Editor): ohne Werk fällt die Stelle

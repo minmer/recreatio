@@ -1,0 +1,99 @@
+{
+  "action": "Naucz mnie, jak rozwiązać to zadanie",
+  "hint": {
+    "locked": "Jeszcze nie gotowe? Najpierw naucz się tego, czego to zadanie wymaga.",
+    "wrong": "Utknąłeś? Naucz się wiedzy stojącej za tym zadaniem i wróć."
+  },
+  "title": "Czego wymaga to zadanie",
+  "lede": "Tematy poniżej, w kolejności, w jakiej na sobie się opierają. Wybierz, przez co chcesz przejść — Twoja praca nad zadaniem zostaje tam, gdzie jest.",
+  "back": "Wróć do zadania",
+  "selectAll": "Zaznacz wszystkie",
+  "selectNone": "Odznacz wszystkie",
+  "selected": {
+    "one": "Wybrano {count} temat",
+    "few": "Wybrano {count} tematy",
+    "many": "Wybrano {count} tematów",
+    "other": "Wybrano {count} tematu"
+  },
+  "start": {
+    "one": "Przejdź {count} temat",
+    "few": "Przejdź {count} tematy",
+    "many": "Przejdź {count} tematów",
+    "other": "Przejdź {count} tematu"
+  },
+  "needed": "To zadanie korzysta z niego bezpośrednio.",
+  "basis": "Potrzebne przed: {name}",
+  "status": {
+    "mastered": "Opanowane",
+    "learned": "Przerobione",
+    "skipped": "Pominięte",
+    "open": "Jeszcze nie"
+  },
+  "statusLong": {
+    "mastered": "Opanowane — pokazane w Twoich odpowiedziach",
+    "learned": "Przerobione — przejrzane, jeszcze niepokazane w odpowiedziach",
+    "skipped": "Pominięte — opuszczone, nieopanowane",
+    "open": "Jeszcze nie — ani opanowane, ani przerobione"
+  },
+  "check": "Sprawdź, czy to umiem",
+  "checkNoLearner": "Zaloguj się, aby sprawdzić, co umiesz.",
+  "teach": "Naucz mnie",
+  "revisit": "Przejdź jeszcze raz",
+  "teachNothing": "Do tego tematu nie ma jeszcze nic do przejścia.",
+  "teachSteps": {
+    "one": "{count} krok",
+    "few": "{count} kroki",
+    "many": "{count} kroków",
+    "other": "{count} kroku"
+  },
+  "skip": "Pomiń",
+  "unskip": "Nie pomijaj",
+  "guide": {
+    "of": "Temat {n} z {count}",
+    "next": "Następny temat",
+    "prev": "Poprzedni temat",
+    "finish": "Zakończ",
+    "leave": "Opuść ścieżkę"
+  },
+  "finish": {
+    "title": "Twoja ścieżka",
+    "says": "Opanowanie liczy się tylko z Twoich odpowiedzi. Tematy przerobione i pominięte zostają otwarte na mapie."
+  },
+  "routeBack": "Wróć do ścieżki",
+  "empty": "To zadanie nie wymaga tematów ze świata wiedzy.",
+  "prepared": "{n} z {count} gotowe",
+  "preparedAll": "gotowe",
+  "preparedLabel": "Tematy świata wiedzy potrzebne w tym zadaniu, które już opanowałeś",
+  "editor": {
+    "title": "Ścieżka nauki",
+    "lede": "Co oferuje „Naucz mnie, jak rozwiązać to zadanie”: tematy potrzebne w tym zadaniu, wyprowadzone z jego tematów, grup, metod i pytań, razem z ich wymaganiami wstępnymi.",
+    "on": "Sprawdzaj tę ścieżkę przy imporcie",
+    "derived": "Wyprowadzone tematy",
+    "groups": "Wyprowadzone grupy",
+    "leaveOut": "Pomiń",
+    "basics": "Dodaj wymagania wstępne",
+    "depth": "Poziomy wymagań wstępnych (puste: wszystkie)",
+    "off": "Bez ścieżki nauki dla tego zadania",
+    "preview": "Podgląd ścieżki",
+    "previewEmpty": "Ścieżka jest pusta.",
+    "steps": {
+      "one": "{count} krok",
+      "few": "{count} kroki",
+      "many": "{count} kroków",
+      "other": "{count} kroku"
+    },
+    "noRoute": "brak trasy",
+    "dropped": {
+      "one": "Pominięto {count} krok (zdradzałby odpowiedź)",
+      "few": "Pominięto {count} kroki (zdradzałyby odpowiedź)",
+      "many": "Pominięto {count} kroków (zdradzałyby odpowiedź)",
+      "other": "Pominięto {count} kroku (zdradzałyby odpowiedź)"
+    }
+  },
+  "via": {
+    "task": "zadanie",
+    "method": "metoda",
+    "question": "pytanie",
+    "group": "grupa"
+  }
+}

@@ -11,7 +11,7 @@
  * </code>
  */
 
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState, type ReactElement } from 'react';
 import { useT, type T } from '../../../core/i18n';
 import { Loading } from '../../../ui/Loading';
 import { TexText } from '../../../ui/tex/Tex';
@@ -27,6 +27,7 @@ import { hintEvent, inputsFor, verifiedValue, withFindings, type WorkspaceState 
 import { answerText } from '../worksheetModel';
 import { DoFirst, LockReasons, MarkChip, SlidesView, taskName, ValueText } from './bits';
 import { ResourceCard } from './ResourcesTab';
+import { TeachButton, TeachPath } from './TeachPath';
 import { SharedData } from './sheetBits';
 import {
   firstWrong, itemLog, nextTaskAfter, offersSelfCheck, positionAfterAnswer, positionDone, positionHint, runItems, runVerdict, runView,
@@ -177,7 +178,7 @@ function Inputs({ ctx, task }: { ctx: RunCtx; task: string }) {
 }
 
 /** Eine Aufgabe, die noch zu ist: was fehlt, was zuerst. */
-function LockedTask({ ctx, task, avail }: { ctx: RunCtx; task: WsTaskPlan; avail: Availability }) {
+function LockedTask({ ctx, task, avail, onTeach }: { ctx: RunCtx; task: WsTaskPlan; avail: Availability; onTeach: () => void }) {
   const t = useT();
   return (
     <article className={`ws-task ws-purpose-${task.phase?.purpose ?? 'core'} is-locked`} data-worksheet-task-run={task.id} data-wsp-locked="">
@@ -187,6 +188,7 @@ function LockedTask({ ctx, task, avail }: { ctx: RunCtx; task: WsTaskPlan; avail
       <p>{t('cogitaWorkspace.lock.taskSays')}</p>
       <LockReasons reasons={avail.reasons} plan={ctx.whole} onOpen={ctx.openTask} />
       <DoFirst tasks={unlockFrontier(ctx.whole.ws, ctx.state.done, task.id)} plan={ctx.whole} onOpen={ctx.openTask} />
+      {task.task !== null && <TeachButton ctx={ctx} task={task.task} onOpen={onTeach} hint="locked" />}
       <button type="button" className="wk-btn wk-btn-line ws-wide" onClick={ctx.toList} data-worksheet-back="">{t('cogitaWorksheet.run.toSheet')}</button>
     </article>
   );
@@ -218,11 +220,21 @@ export function TaskRun({ ctx, task }: { ctx: RunCtx; task: WsTaskPlan }) {
   const methods = w.methods.map((m) => ws.methods.find((x) => x.id === m)).filter((m) => m !== undefined);
   const resAvail = useMemo(() => resourceAvailability(ws, ctx.state.done), [ws, ctx.state.done]);
   const avail = useMemo(() => taskAvailability(ws, ctx.state.done), [ws, ctx.state.done]);
+  /* 2026-12-13 (T5) — „Teach me how to solve this task": der Lernweg legt sich darüber, die Aufgabe bleibt eingehängt (nur verborgen). */
+  const [teaching, setTeaching] = useState(false);
+  const teach = () => setTeaching(true);
+  const lastWrong = useMemo(() => [...logAll.values()].sort((a, b) => b.at - a.at)[0]?.last === 'wrong', [logAll]);
+  const withTeach = (body: ReactElement) => (!teaching ? body : (
+    <>
+      <TeachPath ctx={ctx} task={w} onClose={() => setTeaching(false)} />
+      <div hidden data-wsp-teach-kept={id}>{body}</div>
+    </>
+  ));
 
   const lock = isDone || ctx.ignoreLocks ? undefined : avail.get(id);
-  if (lock !== undefined && lock.state === 'locked') return <LockedTask ctx={ctx} task={task} avail={lock} />;
+  if (lock !== undefined && lock.state === 'locked') return withTeach(<LockedTask ctx={ctx} task={task} avail={lock} onTeach={teach} />);
 
-  return (
+  return withTeach(
     <article className={`ws-task ws-purpose-${task.phase?.purpose ?? 'core'}`} data-worksheet-task-run={id} data-worksheet-how={how ?? 'choose'} data-wsp-summary={showSummary || undefined}>
       <header className="ws-task-head">
         {task.phase !== null && <span className="ws-chip">{task.phase.name} · {t(`cogitaWorksheet.purpose.${task.phase.purpose}`)}</span>}
@@ -243,6 +255,7 @@ export function TaskRun({ ctx, task }: { ctx: RunCtx; task: WsTaskPlan }) {
           {methods.map((m) => <button key={m.id} type="button" className="wsp-chip is-method" onClick={() => ctx.openTab('metody')} data-wsp-method-link={m.id}>{m.name}</button>)}
         </p>
       )}
+      {!showSummary && !lastWrong && <TeachButton ctx={ctx} task={w} onOpen={teach} />}
       {w.hints.length > 0 && !showSummary && (
         <div className="ws-hints" data-worksheet-hints={hints}>
           {w.hints.slice(0, hints).map((h, i) => <p key={i} className="ws-hint"><strong>{t('cogitaWorksheet.run.hintN', { n: i + 1 })}</strong> <TexText text={h} /></p>)}
@@ -260,6 +273,7 @@ export function TaskRun({ ctx, task }: { ctx: RunCtx; task: WsTaskPlan }) {
         <RunEntries ctx={ctx} task={task} items={items} view={view} log={log} logAll={logAll} since={since} hints={hints} round={run.round} held={run.held}
           self={how === 'self'} onHold={run.hold} onRelease={run.release} />
       )}
+      {how !== null && !showSummary && lastWrong && <TeachButton ctx={ctx} task={w} onOpen={teach} hint="wrong" />}
       {how !== null && !showSummary && view.complete && run.held === null && view.asked === 0 && (
         <div className="ws-actions">
           {!isDone

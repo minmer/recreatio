@@ -140,6 +140,10 @@ What each import may do, in short (the descriptions say it in full):
   accepts the list name `workspaces`; export writes `worksheets`. Old worksheets import and export unchanged. Format section in
   „Warstwy” (`workspace/workspaceFormat.ts`), guide `guide-workspaces`, example `example-workspace`; fixture
   `frontend/scripts/fixtures/workspace-sample.json`.
+- **knowledge-base workspace task `teach`** (2026-12-13, [cogita-workspaces/](cogita-workspaces/DECISIONS.md) K1) — optional on a task:
+  `{"remove": ["@tower", "group:<name>"], "basics": false, "depth": 1, "off": true}` or `false`; refines the derived learning path of
+  „Teach me how to solve this task”; `@name`s resolved and exported like the other task references; without it nothing changes.
+  Fixture `frontend/scripts/fixtures/workspace-teach.json`.
 - **page module `cogita-choose`** „Wybór nauki” (2026-12-13, COGITA.md „Choosing how to learn on a page”) — flat keys like every
   module: `title`, `library`, `answers`, `rewards` (a `reward` doc; empty: the page's or the base's), and `items` — the ways in
   order, exported as a real JSON list: `"world"`, `"world:@view"`, `"episode:@name"`, `"worksheet:@name"`, `"episode:*"`/`"worksheet:*"`,

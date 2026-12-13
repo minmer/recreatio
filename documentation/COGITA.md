@@ -2040,6 +2040,16 @@ Spec, design, decisions and the summary: [cogita-workspaces/](cogita-workspaces/
 - **Checks** `workspace.*` (one rule set for import, `check_import`, world checks; `layers/layerChecks.ts` over `workspace/`).
   Fixtures `frontend/scripts/fixtures/workspace-sample.json` (physics, chemistry, history, literature), `workspace-broken.json`;
   checks `app-workspace-{core,checks,editor,print,run}-check.mjs`.
+- **„Teach me how to solve this task"** (2026-12-13, decisions K1–K14): from a task (also a locked one, and after a wrong answer) a
+  personal, minimal path through the knowledge world, then straight back to the task. What the task needs is derived
+  (`workspace/teach.ts` `teachNeeds`: task/method towers and groups, its questions' groups and `about`; refined by the task's
+  `teach` {remove, basics, depth, off}); towers in prerequisite order (`teachPath`), each with **Check** (`WorldRun`), **Teach me**
+  (`teachRoute`: the steps of the needed groups from the tower's flow with explanations and help, else its slides, then one base
+  question per group — played by `FlowPlayer`, `worksheet/run/TeachRoute.tsx`) and **Skip**; guided one at a time
+  (`worksheet/run/TeachPath.tsx`). Status mastered (world-map rule, `teachLib.ts` `masteryOf`, computed) / learned / skipped; choices
+  in the position `teach:<sheet>:<task>`, never in `worksheet:<id>`. The route never shows the task's questions, answers or findings
+  (guard + `workspace.teachGivesAnswer`). Checks `workspace.teach*` only for tasks with `teach`; editor `worksheet/editor/TeachFields.tsx`;
+  check `app-workspace-teach-check.mjs`, fixture `workspace-teach.json`.
 
 ## Choosing how to learn on a page (2026-12-13)
 

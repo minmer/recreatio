@@ -1,0 +1,856 @@
+{
+  "format": "recreatio.cogita.course",
+  "version": 1,
+  "name": "Teach me how to solve this task — validation fixture (2026-12-13, T1–T9)",
+  "kinds": [
+    {
+      "ref": "@tc/k/topic",
+      "name": "Topic",
+      "label": "{name}",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Name",
+          "type": "line"
+        },
+        {
+          "key": "desc",
+          "label": "Description",
+          "type": "markup"
+        },
+        {
+          "key": "needs",
+          "label": "Needs first",
+          "type": "ref",
+          "to": [
+            "@tc/k/topic"
+          ],
+          "multi": true,
+          "prerequisite": "up"
+        }
+      ]
+    },
+    {
+      "ref": "@tc/k/slide",
+      "name": "Slide",
+      "label": "{title}",
+      "fields": [
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "line"
+        },
+        {
+          "key": "text",
+          "label": "Text",
+          "type": "markup"
+        },
+        {
+          "key": "about",
+          "label": "About",
+          "type": "ref",
+          "to": [
+            "@tc/k/topic"
+          ]
+        }
+      ]
+    }
+  ],
+  "entities": [
+    {
+      "ref": "@tc/t/units",
+      "kind": "@tc/k/topic",
+      "data": {
+        "name": "Units and measurement",
+        "desc": "Every quantity is a number with a unit; convert before you compute."
+      }
+    },
+    {
+      "ref": "@tc/t/kin",
+      "kind": "@tc/k/topic",
+      "data": {
+        "name": "Kinematics",
+        "desc": "How position, velocity and acceleration change in time.",
+        "needs": [
+          "@tc/t/units"
+        ]
+      }
+    },
+    {
+      "ref": "@tc/t/newton",
+      "kind": "@tc/k/topic",
+      "data": {
+        "name": "Newton's second law",
+        "desc": "The net force gives a mass its acceleration: F = m · a.",
+        "needs": [
+          "@tc/t/kin"
+        ]
+      }
+    },
+    {
+      "ref": "@tc/t/energy",
+      "kind": "@tc/k/topic",
+      "data": {
+        "name": "Energy",
+        "desc": "Work, kinetic and potential energy.",
+        "needs": [
+          "@tc/t/units"
+        ]
+      }
+    },
+    {
+      "ref": "@tc/t/acid",
+      "kind": "@tc/k/topic",
+      "data": {
+        "name": "Acids and bases",
+        "desc": "Indicators show whether a solution is acidic or basic."
+      }
+    },
+    {
+      "ref": "@tc/t/source",
+      "kind": "@tc/k/topic",
+      "data": {
+        "name": "Source criticism",
+        "desc": "Who wrote a source, when, and why."
+      }
+    },
+    {
+      "ref": "@tc/t/metaphor",
+      "kind": "@tc/k/topic",
+      "data": {
+        "name": "Metaphor",
+        "desc": "Speaking of one thing in terms of another."
+      }
+    },
+    {
+      "ref": "@tc/s/units",
+      "kind": "@tc/k/slide",
+      "data": {
+        "title": "Units first",
+        "text": "Write every value with its unit; 1 km = 1000 m.",
+        "about": "@tc/t/units"
+      }
+    },
+    {
+      "ref": "@tc/s/kin1",
+      "kind": "@tc/k/slide",
+      "data": {
+        "title": "Velocity",
+        "text": "Velocity is the change of position per time: v = Δx / Δt.",
+        "about": "@tc/t/kin"
+      }
+    },
+    {
+      "ref": "@tc/s/kin2",
+      "kind": "@tc/k/slide",
+      "data": {
+        "title": "Acceleration",
+        "text": "Acceleration is the change of velocity per time: a = Δv / Δt.",
+        "about": "@tc/t/kin"
+      }
+    },
+    {
+      "ref": "@tc/s/kin-help",
+      "kind": "@tc/k/slide",
+      "data": {
+        "title": "Mind the time",
+        "text": "Divide the change of velocity by the time it took.",
+        "about": "@tc/t/kin"
+      }
+    },
+    {
+      "ref": "@tc/s/newton",
+      "kind": "@tc/k/slide",
+      "data": {
+        "title": "Force and acceleration",
+        "text": "The net force is mass times acceleration: $F = m \\cdot a$.",
+        "about": "@tc/t/newton"
+      }
+    },
+    {
+      "ref": "@tc/s/newton-leak",
+      "kind": "@tc/k/slide",
+      "data": {
+        "title": "Our braking car",
+        "text": "The braking force is {{finding:f-force}}.",
+        "about": "@tc/t/newton"
+      }
+    },
+    {
+      "ref": "@tc/s/acid",
+      "kind": "@tc/k/slide",
+      "data": {
+        "title": "Litmus",
+        "text": "Litmus turns red in an acid and blue in a base.",
+        "about": "@tc/t/acid"
+      }
+    },
+    {
+      "ref": "@tc/s/source",
+      "kind": "@tc/k/slide",
+      "data": {
+        "title": "Dating a source",
+        "text": "Look for named rulers, witnesses and the formula of the date.",
+        "about": "@tc/t/source"
+      }
+    },
+    {
+      "ref": "@tc/s/metaphor",
+      "kind": "@tc/k/slide",
+      "data": {
+        "title": "Metaphor",
+        "text": "A metaphor says one thing is another: “time is a thief”.",
+        "about": "@tc/t/metaphor"
+      }
+    },
+    {
+      "ref": "@tc/q/units",
+      "kind": "question",
+      "data": {
+        "prompt": "How many metres are 2,5 km?",
+        "form": "number",
+        "answers": [
+          "2500"
+        ],
+        "unit": "m",
+        "about": [
+          "@tc/t/units"
+        ],
+        "group": "tc/units"
+      }
+    },
+    {
+      "ref": "@tc/q/kin-v",
+      "kind": "question",
+      "data": {
+        "prompt": "A runner covers 100 m in 20 s. Speed?",
+        "form": "number",
+        "answers": [
+          "5"
+        ],
+        "unit": "m/s",
+        "about": [
+          "@tc/t/kin"
+        ],
+        "group": "tc/kin-v"
+      }
+    },
+    {
+      "ref": "@tc/q/kin-a",
+      "kind": "question",
+      "data": {
+        "prompt": "A bike speeds up from 0 to 6 m/s in 3 s. Acceleration?",
+        "form": "number",
+        "answers": [
+          "2"
+        ],
+        "unit": "m/s²",
+        "about": [
+          "@tc/t/kin"
+        ],
+        "group": "tc/kin-a",
+        "explain": [
+          "@tc/s/kin2"
+        ]
+      }
+    },
+    {
+      "ref": "@tc/q/newton-m",
+      "kind": "question",
+      "data": {
+        "prompt": "Which quantity resists acceleration?",
+        "form": "one",
+        "options": [
+          "mass",
+          "speed",
+          "time"
+        ],
+        "correct": [
+          0
+        ],
+        "about": [
+          "@tc/t/newton"
+        ],
+        "group": "tc/newton-m"
+      }
+    },
+    {
+      "ref": "@tc/q/newton-f",
+      "kind": "question",
+      "data": {
+        "prompt": "A 2 kg cart accelerates at 3 m/s². Net force?",
+        "form": "number",
+        "answers": [
+          "6"
+        ],
+        "unit": "N",
+        "about": [
+          "@tc/t/newton"
+        ],
+        "group": "tc/brake",
+        "explain": [
+          "@tc/s/newton"
+        ]
+      }
+    },
+    {
+      "ref": "@tc/q/newton-f-same",
+      "kind": "question",
+      "data": {
+        "prompt": "A 1200 kg car brakes at 3 m/s². Braking force? (base)",
+        "form": "number",
+        "answers": [
+          "3600"
+        ],
+        "unit": "N",
+        "about": [
+          "@tc/t/newton"
+        ],
+        "group": "tc/brake"
+      }
+    },
+    {
+      "ref": "@tc/q/energy",
+      "kind": "question",
+      "data": {
+        "prompt": "Kinetic energy of 2 kg at 3 m/s?",
+        "form": "number",
+        "answers": [
+          "9"
+        ],
+        "unit": "J",
+        "about": [
+          "@tc/t/energy"
+        ],
+        "group": "tc/energy"
+      }
+    },
+    {
+      "ref": "@tc/q/acid",
+      "kind": "question",
+      "data": {
+        "prompt": "Litmus turns blue. The solution is …",
+        "form": "one",
+        "options": [
+          "acidic",
+          "basic",
+          "neutral"
+        ],
+        "correct": [
+          1
+        ],
+        "about": [
+          "@tc/t/acid"
+        ],
+        "group": "tc/acid",
+        "explain": [
+          "@tc/s/acid"
+        ]
+      }
+    },
+    {
+      "ref": "@tc/q/source",
+      "kind": "question",
+      "data": {
+        "prompt": "A charter names Bishop Thomas (in office 1232–1267). It was written …",
+        "form": "one",
+        "options": [
+          "between 1232 and 1267",
+          "before 1232",
+          "after 1267"
+        ],
+        "correct": [
+          0
+        ],
+        "about": [
+          "@tc/t/source"
+        ],
+        "group": "tc/date",
+        "explain": [
+          "@tc/s/source"
+        ]
+      }
+    },
+    {
+      "ref": "@tc/q/metaphor",
+      "kind": "question",
+      "data": {
+        "prompt": "Which line is a metaphor?",
+        "form": "one",
+        "options": [
+          "The city is a beehive.",
+          "The city is large.",
+          "The city lies by a river."
+        ],
+        "correct": [
+          0
+        ],
+        "about": [
+          "@tc/t/metaphor"
+        ],
+        "group": "tc/metaphor",
+        "explain": [
+          "@tc/s/metaphor"
+        ]
+      }
+    },
+    {
+      "ref": "@tc/w/force",
+      "kind": "question",
+      "data": {
+        "prompt": "A 1200 kg car brakes at 3 m/s². Braking force?",
+        "form": "number",
+        "answers": [
+          "3600"
+        ],
+        "unit": "N",
+        "about": [
+          "@tc/t/newton"
+        ],
+        "group": "tc/brake",
+        "scope": "worksheet",
+        "owner": "@tc/ws/brake"
+      }
+    },
+    {
+      "ref": "@tc/w/decel",
+      "kind": "question",
+      "data": {
+        "prompt": "It slows from 30 to 0 m/s in 10 s. Deceleration?",
+        "form": "number",
+        "answers": [
+          "3"
+        ],
+        "unit": "m/s²",
+        "about": [
+          "@tc/t/kin"
+        ],
+        "group": "tc/kin-a",
+        "scope": "worksheet",
+        "owner": "@tc/ws/brake"
+      }
+    },
+    {
+      "ref": "@tc/w/titr",
+      "kind": "question",
+      "data": {
+        "prompt": "The sample turns litmus red. It is …",
+        "form": "one",
+        "options": [
+          "basic",
+          "acidic",
+          "neutral"
+        ],
+        "correct": [
+          1
+        ],
+        "about": [
+          "@tc/t/acid"
+        ],
+        "group": "tc/acid",
+        "scope": "worksheet",
+        "owner": "@tc/ws/lab"
+      }
+    },
+    {
+      "ref": "@tc/w/charter",
+      "kind": "question",
+      "data": {
+        "prompt": "Our charter names Bishop Thomas. When was it written?",
+        "form": "one",
+        "options": [
+          "1232–1267",
+          "before 1232",
+          "after 1267"
+        ],
+        "correct": [
+          0
+        ],
+        "about": [
+          "@tc/t/source"
+        ],
+        "group": "tc/date",
+        "scope": "worksheet",
+        "owner": "@tc/ws/charter"
+      }
+    },
+    {
+      "ref": "@tc/w/poem",
+      "kind": "question",
+      "data": {
+        "prompt": "Which line of the poem is a metaphor?",
+        "form": "one",
+        "options": [
+          "“the moon, a silver coin”",
+          "“the night was cold”",
+          "“we walked home”"
+        ],
+        "correct": [
+          0
+        ],
+        "about": [
+          "@tc/t/metaphor"
+        ],
+        "group": "tc/metaphor",
+        "scope": "worksheet",
+        "owner": "@tc/ws/poem"
+      }
+    }
+  ],
+  "flows": [
+    {
+      "ref": "@tc/f/kin",
+      "name": "Motion",
+      "look": "reading",
+      "start": "s1",
+      "graph": {
+        "nodes": [
+          {
+            "id": "s1",
+            "type": "show",
+            "config": {
+              "of": "@tc/s/kin1"
+            }
+          },
+          {
+            "id": "q1",
+            "type": "question",
+            "config": {
+              "of": "@tc/q/kin-v"
+            }
+          },
+          {
+            "id": "s2",
+            "type": "show",
+            "config": {
+              "of": "@tc/s/kin2"
+            }
+          },
+          {
+            "id": "q2",
+            "type": "question",
+            "config": {
+              "of": "@tc/q/kin-a"
+            }
+          },
+          {
+            "id": "h2",
+            "type": "show",
+            "config": {
+              "of": "@tc/s/kin-help",
+              "remedial": true
+            }
+          },
+          {
+            "id": "end",
+            "type": "end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "from": "s1",
+            "out": "next",
+            "to": "q1",
+            "in": "in"
+          },
+          {
+            "id": "e2",
+            "from": "q1",
+            "out": "right",
+            "to": "s2",
+            "in": "in"
+          },
+          {
+            "id": "e3",
+            "from": "q1",
+            "out": "wrong",
+            "to": "s2",
+            "in": "in"
+          },
+          {
+            "id": "e4",
+            "from": "s2",
+            "out": "next",
+            "to": "q2",
+            "in": "in"
+          },
+          {
+            "id": "e5",
+            "from": "q2",
+            "out": "right",
+            "to": "end",
+            "in": "in"
+          },
+          {
+            "id": "e6",
+            "from": "q2",
+            "out": "wrong",
+            "to": "h2",
+            "in": "in"
+          },
+          {
+            "id": "e7",
+            "from": "h2",
+            "out": "next",
+            "to": "end",
+            "in": "in"
+          }
+        ]
+      }
+    },
+    {
+      "ref": "@tc/f/newton",
+      "name": "Force",
+      "look": "reading",
+      "start": "s1",
+      "graph": {
+        "nodes": [
+          {
+            "id": "s1",
+            "type": "show",
+            "config": {
+              "of": "@tc/s/newton"
+            }
+          },
+          {
+            "id": "q1",
+            "type": "question",
+            "config": {
+              "of": "@tc/q/newton-m"
+            }
+          },
+          {
+            "id": "s2",
+            "type": "show",
+            "config": {
+              "of": "@tc/s/newton-leak"
+            }
+          },
+          {
+            "id": "q2",
+            "type": "question",
+            "config": {
+              "of": "@tc/q/newton-f-same"
+            }
+          },
+          {
+            "id": "end",
+            "type": "end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "from": "s1",
+            "out": "next",
+            "to": "q1",
+            "in": "in"
+          },
+          {
+            "id": "e2",
+            "from": "q1",
+            "out": "right",
+            "to": "s2",
+            "in": "in"
+          },
+          {
+            "id": "e3",
+            "from": "q1",
+            "out": "wrong",
+            "to": "s2",
+            "in": "in"
+          },
+          {
+            "id": "e4",
+            "from": "s2",
+            "out": "next",
+            "to": "q2",
+            "in": "in"
+          },
+          {
+            "id": "e5",
+            "from": "q2",
+            "out": "right",
+            "to": "end",
+            "in": "in"
+          },
+          {
+            "id": "e6",
+            "from": "q2",
+            "out": "wrong",
+            "to": "end",
+            "in": "in"
+          }
+        ]
+      }
+    }
+  ],
+  "worksheets": [
+    {
+      "ref": "@tc/ws/brake",
+      "name": "Braking distance",
+      "subject": "physics",
+      "brief": {
+        "role": "Road-safety engineer",
+        "objective": "Find the braking force of a test car."
+      },
+      "findings": [
+        {
+          "id": "f-decel",
+          "name": "Deceleration",
+          "type": "number",
+          "unit": "m/s²",
+          "task": "t-decel",
+          "question": "@tc/w/decel"
+        },
+        {
+          "id": "f-force",
+          "name": "Braking force",
+          "type": "number",
+          "unit": "N",
+          "task": "t-force",
+          "question": "@tc/w/force"
+        }
+      ],
+      "phases": [
+        {
+          "id": "p1",
+          "name": "Test drive",
+          "purpose": "core",
+          "tasks": [
+            {
+              "id": "t-decel",
+              "title": "Deceleration",
+              "towers": [
+                "@tc/t/kin"
+              ],
+              "content": [
+                {
+                  "text": "The car slows from 30 to 0 m/s in 10 s."
+                },
+                {
+                  "question": "@tc/w/decel",
+                  "finding": "f-decel"
+                }
+              ],
+              "teach": {
+                "remove": [
+                  "@tc/t/energy"
+                ]
+              }
+            },
+            {
+              "id": "t-force",
+              "title": "Braking force",
+              "needs": [
+                "f-decel"
+              ],
+              "towers": [
+                "@tc/t/kin"
+              ],
+              "content": [
+                {
+                  "text": "With a = {{finding:f-decel}} and m = 1200 kg …"
+                },
+                {
+                  "question": "@tc/w/force",
+                  "finding": "f-force"
+                },
+                {
+                  "text": "F = m · a",
+                  "role": "conclusion"
+                }
+              ],
+              "solution": "F = 1200 · 3 = 3600 N"
+            }
+          ]
+        }
+      ],
+      "deliverable": {
+        "title": "Test report",
+        "text": "State the braking force of the test car.",
+        "findings": [
+          "f-decel",
+          "f-force"
+        ]
+      }
+    },
+    {
+      "ref": "@tc/ws/lab",
+      "name": "Unknown sample",
+      "subject": "chemistry",
+      "phases": [
+        {
+          "id": "p1",
+          "name": "Lab",
+          "purpose": "core",
+          "tasks": [
+            {
+              "id": "t-test",
+              "title": "Test with litmus",
+              "content": [
+                {
+                  "question": "@tc/w/titr"
+                }
+              ],
+              "teach": {}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "ref": "@tc/ws/charter",
+      "name": "Town charter",
+      "subject": "history",
+      "phases": [
+        {
+          "id": "p1",
+          "name": "Archive",
+          "purpose": "core",
+          "tasks": [
+            {
+              "id": "t-date",
+              "title": "Date the charter",
+              "content": [
+                {
+                  "question": "@tc/w/charter"
+                }
+              ],
+              "teach": {}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "ref": "@tc/ws/poem",
+      "name": "Night poem",
+      "subject": "literature",
+      "phases": [
+        {
+          "id": "p1",
+          "name": "Reading",
+          "purpose": "core",
+          "tasks": [
+            {
+              "id": "t-figure",
+              "title": "Find the figure",
+              "content": [
+                {
+                  "question": "@tc/w/poem"
+                }
+              ],
+              "teach": {
+                "basics": false
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

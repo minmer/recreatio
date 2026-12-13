@@ -1,0 +1,89 @@
+{
+  "action": "Bring mir bei, diese Aufgabe zu lösen",
+  "hint": {
+    "locked": "Noch nicht so weit? Lerne zuerst, was diese Aufgabe braucht.",
+    "wrong": "Festgefahren? Lerne das Wissen hinter dieser Aufgabe und komm dann zurück."
+  },
+  "title": "Was diese Aufgabe braucht",
+  "lede": "Die Themen unten, in der Reihenfolge, in der sie aufeinander aufbauen. Wähle, was du durchgehen willst — deine Arbeit an der Aufgabe bleibt, wo sie ist.",
+  "back": "Zurück zur Aufgabe",
+  "selectAll": "Alle wählen",
+  "selectNone": "Keine wählen",
+  "selected": {
+    "one": "{count} Thema gewählt",
+    "other": "{count} Themen gewählt"
+  },
+  "start": {
+    "one": "{count} Thema durchgehen",
+    "other": "{count} Themen durchgehen"
+  },
+  "needed": "Diese Aufgabe braucht es direkt.",
+  "basis": "Kommt vor: {name}",
+  "status": {
+    "mastered": "Beherrscht",
+    "learned": "Gelernt",
+    "skipped": "Übersprungen",
+    "open": "Noch nicht"
+  },
+  "statusLong": {
+    "mastered": "Beherrscht — in deinen Antworten gezeigt",
+    "learned": "Gelernt — durchgegangen, noch nicht in Antworten gezeigt",
+    "skipped": "Übersprungen — ausgelassen, nicht beherrscht",
+    "open": "Noch nicht — weder beherrscht noch durchgegangen"
+  },
+  "check": "Prüfen, ob ich das kann",
+  "checkNoLearner": "Melde dich an, um zu prüfen, was du kannst.",
+  "teach": "Bring es mir bei",
+  "revisit": "Noch einmal durchgehen",
+  "teachNothing": "Zu diesem Thema gibt es noch nichts zum Durchgehen.",
+  "teachSteps": {
+    "one": "{count} Schritt",
+    "other": "{count} Schritte"
+  },
+  "skip": "Überspringen",
+  "unskip": "Nicht überspringen",
+  "guide": {
+    "of": "Thema {n} von {count}",
+    "next": "Nächstes Thema",
+    "prev": "Voriges Thema",
+    "finish": "Abschließen",
+    "leave": "Weg verlassen"
+  },
+  "finish": {
+    "title": "Dein Weg",
+    "says": "Beherrscht zählt nur aus deinen Antworten. Gelernte und übersprungene Themen bleiben auf der Karte offen."
+  },
+  "routeBack": "Zurück zum Weg",
+  "empty": "Diese Aufgabe braucht keine Themen aus der Wissenswelt.",
+  "prepared": "{n} von {count} bereit",
+  "preparedAll": "bereit",
+  "preparedLabel": "Themen der Wissenswelt, die diese Aufgabe braucht und die du beherrschst",
+  "editor": {
+    "title": "Lernweg",
+    "lede": "Was „Bring mir bei, diese Aufgabe zu lösen” anbietet: die Themen, die diese Aufgabe braucht, abgeleitet aus ihren Themen, Gruppen, Methoden und Fragen, mit ihren Voraussetzungen.",
+    "on": "Diesen Weg beim Import prüfen",
+    "derived": "Abgeleitete Themen",
+    "groups": "Abgeleitete Gruppen",
+    "leaveOut": "Weglassen",
+    "basics": "Voraussetzungen dazunehmen",
+    "depth": "Stufen der Voraussetzungen (leer: alle)",
+    "off": "Kein Lernweg für diese Aufgabe",
+    "preview": "Vorschau des Wegs",
+    "previewEmpty": "Der Weg ist leer.",
+    "steps": {
+      "one": "{count} Schritt",
+      "other": "{count} Schritte"
+    },
+    "noRoute": "keine Route",
+    "dropped": {
+      "one": "{count} Schritt ausgelassen (er würde die Antwort verraten)",
+      "other": "{count} Schritte ausgelassen (sie würden die Antwort verraten)"
+    }
+  },
+  "via": {
+    "task": "Aufgabe",
+    "method": "Methode",
+    "question": "Frage",
+    "group": "Gruppe"
+  }
+}

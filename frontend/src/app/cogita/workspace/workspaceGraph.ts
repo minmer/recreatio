@@ -131,7 +131,9 @@ export const EVIDENCE_CODES = [
   'workspace.restsOnHypotheses', 'workspace.conflictOpen', 'workspace.criterionUnknown', 'workspace.criterionInvalid', 'workspace.criteriaImpossible',
   'workspace.sectionInvalid'
 ] as const;
-export type WorkspaceCode = (typeof WORKSPACE_CODES)[number] | (typeof MATERIAL_CODES)[number] | (typeof EVIDENCE_CODES)[number];
+/** 2026-12-13 (T1) — der Lernweg einer Aufgabe („Zeig mir, wie man das löst“, `teach.ts` `teachProblems`; nur Aufgaben mit "teach"). */
+export const TEACH_CODES = ['workspace.teachTowerUnknown', 'workspace.teachGroupUnknown', 'workspace.teachNothing', 'workspace.teachCycle', 'workspace.teachGivesAnswer'] as const;
+export type WorkspaceCode = (typeof WORKSPACE_CODES)[number] | (typeof MATERIAL_CODES)[number] | (typeof EVIDENCE_CODES)[number] | (typeof TEACH_CODES)[number];
 
 /** Ein Befund der Prüfung (die Worte macht `layers/layerChecks.ts` daraus, `worldChecks.workspace.<code>`). */
 export interface WorkspaceProblem {
@@ -151,7 +153,9 @@ export const LEVEL_OF: Readonly<Record<WorkspaceCode, WorkspaceLevel>> = {
   'workspace.passageInvalid': 'must', 'workspace.resourceEmpty': 'should',
   'workspace.unreachable': 'must', 'workspace.fromUnknown': 'must', 'workspace.fromCycle': 'must', 'workspace.fromLater': 'should', 'workspace.fromMissing': 'should',
   'workspace.statusUnknown': 'should', 'workspace.restsOnHypotheses': 'should', 'workspace.conflictOpen': 'info', 'workspace.criterionUnknown': 'must',
-  'workspace.criterionInvalid': 'must', 'workspace.criteriaImpossible': 'must', 'workspace.sectionInvalid': 'should'
+  'workspace.criterionInvalid': 'must', 'workspace.criteriaImpossible': 'must', 'workspace.sectionInvalid': 'should',
+  'workspace.teachTowerUnknown': 'should', 'workspace.teachGroupUnknown': 'should', 'workspace.teachNothing': 'info', 'workspace.teachCycle': 'info',
+  'workspace.teachGivesAnswer': 'should'
 };
 
 /**

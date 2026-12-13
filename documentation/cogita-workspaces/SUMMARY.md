@@ -89,6 +89,45 @@ Not tried in a real browser or on a phone (rendered in Node only).
 Open (X): criteria do not enter the computed assessment or `finished` (X3) — say if they should; a task whose only questions have no
 card is not `unreachable` (the plan's `answerable` covers it, X5); passages and outside sources in `from` are edited in JSON only (X6).
 
+## Third round: „Teach me how to solve this task” (2026-12-13, K1–K14)
+
+From a task — also a locked one, and in the help area after a wrong answer — the learner opens a personal, minimal learning path
+through the knowledge world and returns to the task exactly where he was. Domain-independent; nothing new is required from authors.
+
+- **What the task needs** is derived (`workspace/teach.ts` `teachNeeds`): the task's `towers` / `groups`, those of its `methods`, its
+  questions' groups (their base members' `about`) and `about`; the author refines with `"teach": {remove, basics, depth, off}`.
+- **The path** (`teachPath`): the needed towers and their prerequisites, prerequisites first, down to what the learner has mastered;
+  name, short description, why it is there, and a status: **mastered** (the world-map rule, computed from answers — `teachLib.ts`
+  `masteryOf`), **learned** (route gone through), **skipped** — learned and skipped never count as mastered.
+- **Per tower** „Check if I know this” (the world map's conquest run `WorldRun`), „Teach me” (`teachRoute`: from the tower's flow only
+  the steps of the needed groups with their explanations and help after a mistake, else its slides; then one base question per group;
+  played by `FlowPlayer`), „Skip”. Choose all / none, a guided mode one tower at a time (progress bar, back, leave), a summary, „Back to
+  the task”. The task view stays mounted underneath; the path writes only `teach:<sheet>:<task>` (and its route positions), never
+  `worksheet:<id>`, so answers, resources, notebook and findings are untouched; two devices merge.
+- **Never the answer:** routes drop the task's own and any bound question, base questions of the task's group with the same answer,
+  and slides with `{{finding:…}}`; the task's feedback, conclusions, model and solution are not base entries at all.
+- **Authoring:** per task „Learning path” in the editor (derived towers/groups read only, leave out, prerequisites, depth, off,
+  preview of the path with steps and what the guard kept out); the Preview tab runs it like a learner. Task list: „k of n ready”.
+- **Checks** (only tasks with `teach`; editor, import preview, `check_import`, `get_world_checks` — one implementation
+  `teachProblems`): `workspace.teachTowerUnknown`, `teachGroupUnknown`, `teachGivesAnswer` (should), `teachNothing`, `teachCycle` (info).
+- **MCP:** format `s24Teach`, `guide-workspaces` §16, a line in `guide-layers`, descriptions in `AiMcp.WorldChecks.cs`; regenerated
+  `ImportFormats.json`, `ImportCheck.js`, `ImportCheck.locales.json`, `ksiazka-AI.md`.
+
+New files: `workspace/teach.ts`, `workspace/teachLib.ts`, `worksheet/run/TeachPath.tsx`, `worksheet/run/TeachRoute.tsx`,
+`worksheet/editor/TeachFields.tsx`, `locales/{en,de,pl}/cogitaTeach.json`, `frontend/scripts/app-workspace-teach-check.mjs`,
+`frontend/scripts/fixtures/workspace-teach.json` (physics, chemistry, history, literature).
+
+Verification (K): `tsc` clean; `app:i18n` 27 217 keys × 3, hard-coded 1; `app-workspace-teach-check` 52 passed;
+`check.mjs worksheet workspace layers class learn-choice json import world story` 49 of 50 (known I1); `npm run app:check` 147 of 153 — the six
+known failures only; `dotnet build` 0/0, `Api.Tests` passed (896 checks).
+HEAD vs working tree on every `przyklad-*.json`, `layers-sample`, `workspace-sample`, `workspace-evidence`, `story-sample`,
+`LAYERS_EXAMPLE`, `WORKSPACE_EXAMPLE`: identical import preview, world-check findings, workspace JSON, stages and print models.
+Not tried in a real browser or on a phone (rendered in Node only).
+
+Open (K): the guard does not see the task's numbers in another group or in a slide's prose (only same group + same answer, and
+`{{finding:}}`); „Check” needs a signed-in learner; without an account „learned”/„skipped” last only while the window is open; the
+quality of „Teach me” depends on the world having a flow per tower (`unit`) with explanation slides — otherwise slides only.
+
 ## Open points for the owner
 
 - **W9 kept:** a bound workspace question still needs a base question in its group (`layer.boundNoGroup` / `boundNoBase`, must).
@@ -102,4 +141,4 @@ card is not `unreachable` (the plan's `answerable` covers it, X5); passages and 
 - **API deploy needed** for the MCP: regenerated `ImportFormats.json`, `ImportCheck.js` + `ImportCheck.locales.json`, and the
   `AiMcp.cs` / `AiMcp.WorldChecks.cs` descriptions.
 - **Frontend**: the usual build into `docs/` by the owner.
-- **No migration**, no new store, no new doc kind.
+- **No migration**, no new store, no new doc kind (also for the learning path: positions only).

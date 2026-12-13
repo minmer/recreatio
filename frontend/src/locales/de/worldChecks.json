@@ -540,6 +540,27 @@
     "sectionInvalid": {
       "message": "{doc}: Abschnitte des Ergebnisses, die sich nie richtig füllen lassen: {list}.",
       "fix": "Prüfe „min“/„max“, „accepts“ (Stände, Arten der Befunde oder „resource“) und ob die Auswahl genug passende Karten hat."
+    },
+    "teachTowerUnknown": {
+      "message": "{doc}, {at}: Der Lernweg lässt etwas weg, das kein Thema dieser Wissenswelt ist: {list}.",
+      "fix": "Nenne in „teach.remove“ ein Thema (einen Eintrag mit Basisfragen darüber) oder „group:…“, oder entferne den Namen."
+    },
+    "teachGroupUnknown": {
+      "message": "{doc}, {at}: Gruppen, auf die diese Aufgabe baut, haben keine Frage in der Wissenswelt: {list} — der Lernweg kann sie nicht lehren.",
+      "fix": "Gib diesen Gruppen Basisfragen (nicht an den Arbeitsraum gebunden) oder lass sie mit „teach.remove“: [„group:…“] weg."
+    },
+    "teachNothing": {
+      "message": "{doc}, {at}: Der Lernweg hat für {list} nichts zum Durchgehen.",
+      "messageNone": "{doc}, {at}: Die Aufgabe fragt etwas, aber kein Thema der Wissenswelt wird abgeleitet — „Bring mir bei, diese Aufgabe zu lösen“ bleibt verborgen.",
+      "fix": "Gib dem Thema einen Ablauf („unit“), Erklärfolien („explain“) oder Basisfragen darüber; oder nenne die Themen der Aufgabe in „towers“."
+    },
+    "teachCycle": {
+      "message": "{doc}, {at}: Die Voraussetzungen des Lernwegs gehen im Kreis ({list}) — ihre Reihenfolge ist geraten.",
+      "fix": "Entferne in der Wissenswelt eine Voraussetzung im Kreis."
+    },
+    "teachGivesAnswer": {
+      "message": "{doc}, {at}: Der Lernweg ließ Schritte weg, die die Antwort der Aufgabe verraten würden: {list}.",
+      "fix": "Gib diesen Basisfragen einen anderen Wert als die Aufgabe, oder nimm das {{finding:…}} aus der Folie — der Weg muss die Methode lehren, nicht die Antwort."
     }
   }
 }

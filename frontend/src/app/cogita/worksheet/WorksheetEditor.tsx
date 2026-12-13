@@ -24,6 +24,8 @@ import { useAsyncKeep, useBusy, useCtx } from '../ui';
 import { DELIVERABLE, readWorkspace, tasksOf, workspaceJson, type Workspace, type WsPhase, type WsTask } from '../workspace/workspace';
 import { materialProblems, taskAvailability, validateWorkspace, type WorkspaceProblem } from '../workspace/workspaceGraph';
 import { planProblems, planWorkspace } from '../workspace/workspacePlan';
+import { teachProblems } from '../workspace/teach';
+import { teachBaseOfLib } from '../workspace/teachLib';
 import { cardLookup, promptOf } from './worksheetModel';
 import {
   emptyFinding, emptyMethod, emptyResource, emptyTask, emptyWorkspace, forChecks, freshId, moveItem, patchTask, problemsAt, removeId, renameId, saveData, type IdKind
@@ -104,7 +106,9 @@ export function WorksheetEditor({ worksheet, onSaved, onClose }: WorksheetEditor
     const parsed = asJson ? parseJson(json) : undefined;
     const raw = isObject(parsed) ? parsed : workspaceJson(shown);
     const notWork = (work: string): boolean => { const e = lib.entity(work); return e !== undefined && (e.kinds.includes('question') || !e.kinds.some(isBaseKind)); };
-    return [...validateWorkspace(checked), ...materialProblems(checked, raw, notWork), ...(look === null ? [] : planProblems(planWorkspace(checked, look)))];
+    /* 2026-12-13 (T9) — der Lernweg (nur Aufgaben mit "teach"): dieselben Regeln wie Import und Prüfung der Welt. */
+    return [...validateWorkspace(checked), ...materialProblems(checked, raw, notWork), ...(look === null ? [] : planProblems(planWorkspace(checked, look))),
+      ...teachProblems(checked, teachBaseOfLib(lib))];
   }, [shown, look, asJson, json, lib, lib.revision]);
   const locks = useMemo(() => taskAvailability(draft, new Set()), [draft]);
 

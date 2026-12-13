@@ -168,3 +168,32 @@ button.wsp-chip, a.wsp-chip { cursor: pointer; min-height: 2rem; }
 .wsp-place { min-height: 2.75rem; }
 .wsp-preview-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); padding: var(--wk-space-2); border: 1px dashed var(--wk-info); border-radius: var(--wk-radius); background: var(--wk-info-soft); }
 .wsp-preview-bar > span { flex: 1 1 12rem; font-size: var(--wk-text-sm); }
+
+/* 2026-12-13 (T4–T7) — „Teach me how to solve this task": der Lernweg über der verborgenen Aufgabe. */
+.wsp-teach { display: grid; gap: var(--wk-space-3); }
+.wsp-teach-title { margin: 0; font-size: var(--wk-text-lg); }
+.wsp-teach-cta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); }
+.wsp-teach-cta.is-locked, .wsp-teach-cta.is-wrong { padding: var(--wk-space-2); border: 1px dashed var(--wk-info); border-radius: var(--wk-radius); background: var(--wk-info-soft); font-size: var(--wk-text-sm); }
+.wsp-teach-select { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); font-size: var(--wk-text-sm); }
+.wsp-teach-list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--wk-space-2); }
+.wsp-teach-row, .wsp-teach-card { display: grid; gap: var(--wk-space-1); padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); }
+.wsp-teach-row.is-skipped, .wsp-teach-card.is-skipped { border-style: dashed; color: var(--wk-muted); }
+.wsp-teach-row.is-mastered, .wsp-teach-card.is-mastered { border-color: var(--wk-ok); }
+.wsp-teach-pick { display: flex; align-items: center; gap: var(--wk-space-2); min-height: 2.75rem; font-weight: 600; cursor: pointer; }
+.wsp-teach-pick input { width: 1.25rem; height: 1.25rem; }
+.wsp-teach-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--wk-space-2); }
+.wsp-teach-head h3 { margin: 0; font-size: var(--wk-text-lg); }
+.wsp-teach-why, .wsp-teach-desc { margin: 0; font-size: var(--wk-text-sm); }
+.wsp-teach-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); }
+.wsp-teach-badge { justify-self: start; display: inline-flex; align-items: center; gap: 0.3em; padding: 0.1rem 0.55rem; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-pill); font-size: var(--wk-text-xs); }
+.wsp-teach-badge.is-mastered { background: var(--wk-ok); border-color: var(--wk-ok); color: var(--wk-surface); }
+.wsp-teach-badge.is-learned { background: var(--wk-surface); border: 2px solid var(--wk-ok); }
+.wsp-teach-badge.is-skipped { border-style: dashed; color: var(--wk-muted); }
+.wsp-teach-badge.is-open { color: var(--wk-muted); }
+.wsp-teach-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wsp-teach-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--wk-space-2); }
+.wsp-teach-bar { display: block; height: 0.4rem; border-radius: var(--wk-radius-pill); background: var(--wk-line); overflow: hidden; }
+.wsp-teach-bar > i { display: block; height: 100%; width: 0; background: var(--wk-ok); }
+.wsp-teach-sum h4 { display: flex; align-items: center; gap: var(--wk-space-2); margin: 0; font-size: var(--wk-text-sm); }
+.wsp-teach-sum ul { margin: var(--wk-space-1) 0 0; padding-left: 1.2rem; font-size: var(--wk-text-sm); }
+.wsp-prepared { color: var(--wk-muted); font-size: var(--wk-text-xs); }

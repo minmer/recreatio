@@ -246,3 +246,29 @@ Give each criterion a `name`, optionally `weight`, `required` and feedback `met`
 **Assembling the deliverable.** `"sections": [{"id": "s-claim", "title": "Claim", "accepts": ["conclusion"], "min": 1, "max": 1}, {"id": "s-ev", "title": "Evidence", "accepts": ["observation", "evidence", "resource"], "min": 2}]` lets the learner place verified findings (never an unverified entry) and open resources into sections and order them; `"pick": true` is one list; `"pool"` limits the cards. The assembly is saved with his progress on every device; he hands in when every section has its `min`. Combine it with `assembled` / `before` criteria to grade the structure of the argument.
 
 **Scale.** A three-task worksheet needs none of this. A 90-minute investigation might use statuses on the key findings, provenance on the calculated and interpreted ones, one `conflicts` pair, two sections and four criteria on the deliverable — test it in the editor's **Preview** tab before saving.
+
+## 16. "Teach me how to solve this task" — a learning path per task
+
+A learner stuck on a task (or before a locked one, or after a wrong answer) opens **"Teach me how to solve this task"**: a personal, minimal path through the knowledge world, and afterwards returns to the task exactly where he was — answers, resources, notebook and findings are untouched (the path is stored apart, never in the workspace's position). Nothing new to author for the common case; the path is derived:
+
+- **What the task needs** — the task's `towers` and `groups`, the towers and groups of its `methods`, and its questions: their `group` (the *base* questions of that group say which towers via `about`) and their `about`. A *tower* here is an entry with base questions about it.
+- **In which order** — before every needed tower its prerequisites (fields with `"prerequisite": "up"`), prerequisites first. A tower the learner has conquered stops the descent; needed towers always show (mastered ones marked, still open to revisit).
+- **Refine** with `"teach"` on the task: `{"remove": ["@tower", "group:<name>"]}` leaves out, `"basics": false` drops prerequisites, `"depth": 1` keeps one level of them, `"off": true` (or `"teach": false`) hides the path. Setting `"teach"` (even `{}`) also turns on the checks below for this task.
+
+Per tower the learner chooses **Check if I know this** (the conquest run of the world map — mastered only from answers), **Teach me** (the shortest route: from the tower's flow — `"unit"` — only the steps of the needed groups, each with its `explain` slides and the help after `wrong`; without a flow its explanation slides; then one base question per needed group as a check — never a whole conquest) or **Skip**. Three states stay apart: **mastered** (from answers, the map's rule), **learned** (route gone through — not mastery) and **skipped**.
+
+**Teach the method, never the answer.** The route never shows the task's own (bound) questions, feedback, conclusions, model, solution or values. Base questions in the task's group *with the same answer* and slides containing `{{finding:…}}` are kept out automatically and reported as `workspace.teachGivesAnswer`. So:
+
+- give the base questions of a group the task uses **other numbers / other cases** than the task (physics: another mass; chemistry: another indicator; history: another charter; literature: another poem);
+- give each tower a short flow with `"unit": "@tower"` and explanation slides (`explain` on its questions), so that "Teach me" has something to go through;
+- keep the task's facts out of the world's slides.
+
+| code | weight | what | fix |
+|---|---|---|---|
+| `workspace.teachTowerUnknown` | should | `teach.remove` names no tower of this world | name a tower or `group:<name>` |
+| `workspace.teachGroupUnknown` | should | a group the task relies on has no base question | add one, or remove the group |
+| `workspace.teachGivesAnswer` | should | steps kept out because they would give the answer away | other values in the base question / no `{{finding:…}}` in the slide |
+| `workspace.teachNothing` | info | a tower of the path has nothing to go through, or nothing is derived | a flow, explanation slides or base questions about it |
+| `workspace.teachCycle` | info | the prerequisites of the path go in a circle | remove one prerequisite |
+
+Look at the path in the editor (task → "Learning path": derived towers and groups, what to leave out, a preview with the steps per tower) and in the **Preview** tab.

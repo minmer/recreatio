@@ -436,7 +436,39 @@ export interface WsTask extends WorksheetTask {
   readonly weight: number;
   /** X3 — Kriterien, die mehrere richtige Lösungen zulassen (automatisch ausgewertet). */
   readonly criteria?: Criteria;
+  /** T1 — wie „Zeig mir, wie man das löst" verfeinert wird (`teach.ts`); fehlt es: abgeleitet, ohne Verfeinerung. */
+  readonly teach?: TeachSpec;
 }
+
+/**
+ * 2026-12-13 (T1) — DIE VERFEINERUNG DES LERNWEGS EINER AUFGABE ("teach"). Gebraucht wird, was die Aufgabe nennt (Türme und Gruppen der
+ * Aufgabe und ihrer Methoden) und was ihre Fragen verlangen (Gruppe, „about"), mit den Voraussetzungen davor; hier nimmt der Autor
+ * weg (`remove`: Türme als `@name`/Kennung, Gruppen als `group:<name>` oder Name — auch ihre Voraussetzungen fallen weg), schaltet die
+ * Voraussetzungen ab (`basics: false`) oder begrenzt ihre Tiefe (`depth`), oder schaltet den Weg ganz ab (`off`, auch `"teach": false`).
+ */
+export interface TeachSpec {
+  readonly remove: readonly string[];
+  readonly basics: boolean;
+  readonly depth?: number;
+  readonly off?: true;
+}
+
+/** Der gespeicherte "teach" (`undefined`: nichts gesetzt). */
+export function readTeach(raw: unknown): TeachSpec | undefined {
+  if (raw === false) return { remove: [], basics: true, off: true };
+  if (!isObject(raw)) return undefined;
+  const depth = finite(raw.depth);
+  return {
+    remove: strings(raw.remove), basics: raw.basics !== false,
+    ...(depth === null ? {} : { depth: Math.max(0, Math.round(depth)) }), ...(raw.off === true ? { off: true as const } : {})
+  };
+}
+
+/** Wie "teach" gespeichert wird (nur, was gesetzt ist). */
+export const teachJson = (s: TeachSpec): Record<string, unknown> => ({
+  ...(s.remove.length === 0 ? {} : { remove: [...s.remove] }), ...(s.basics ? {} : { basics: false }),
+  ...(s.depth === undefined ? {} : { depth: s.depth }), ...(s.off === true ? { off: true } : {})
+});
 
 export interface WsPhase extends Phase {
   readonly tasks: readonly WsTask[];
@@ -631,10 +663,12 @@ export function readWorkspace(id: string, data: unknown): Workspace {
         if (NEW_TASK.some((k) => o[k] !== undefined)) extended = true;
         const weight = finite(o.weight);
         const criteria = readCriteria(o.criteria);
+        /* T1 — "teach" allein macht einen alten Arkusz nicht zum Arbeitsraum (seine Ansicht und sein Druck bleiben). */
+        const teach = readTeach(o.teach);
         return {
           ...task, needs: strings(o.needs), uses: strings(o.uses), methods: strings(o.methods), content: readContent(o.content),
           complete: o.complete === 'correct' ? 'correct' : 'answered', weight: weight === null ? 1 : Math.max(0, weight),
-          ...(criteria === undefined ? {} : { criteria })
+          ...(criteria === undefined ? {} : { criteria }), ...(teach === undefined ? {} : { teach })
         };
       })
     };
@@ -660,7 +694,8 @@ export function workspaceJson(w: Workspace): Record<string, unknown> {
         ...k, ...(task.needs.length === 0 ? {} : { needs: [...task.needs] }), ...(task.uses.length === 0 ? {} : { uses: [...task.uses] }),
         ...(task.methods.length === 0 ? {} : { methods: [...task.methods] }), ...(task.content.length === 0 ? {} : { content: contentJson(task.content) }),
         ...(task.complete === 'answered' ? {} : { complete: task.complete }), ...(task.weight === 1 ? {} : { weight: task.weight }),
-        ...(task.criteria === undefined ? {} : { criteria: criteriaJson(task.criteria) })
+        ...(task.criteria === undefined ? {} : { criteria: criteriaJson(task.criteria) }),
+        ...(task.teach === undefined ? {} : { teach: teachJson(task.teach) })
       };
     })
   }));

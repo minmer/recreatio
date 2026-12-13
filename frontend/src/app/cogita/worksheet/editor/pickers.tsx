@@ -69,12 +69,15 @@ export function problemText(t: T, w: Workspace, p: WorkspaceProblem): string {
     if (m !== undefined) return t('worldChecks.workspace.at.method', { name: quoted(m.name || m.id) });
     return quoted(id);
   };
-  let list = p.code === 'workspace.cycle' || p.code === 'workspace.fromCycle' ? p.ids.map((id) => placeName(t, w, id)).join(' → ') : p.code === 'workspace.criteriaImpossible' ? p.ids.join('') : p.ids.map((id) => quoted(placeName(t, w, id))).join(', ');
+  /* Die Codes des Lernwegs nennen Namen (keine Kennungen des Raums). */
+  const named = p.code.startsWith('workspace.teach');
+  let list = p.code === 'workspace.cycle' || p.code === 'workspace.fromCycle' ? p.ids.map((id) => placeName(t, w, id)).join(' → ') : p.code === 'workspace.criteriaImpossible' ? p.ids.join('')
+    : named ? p.ids.map((id) => quoted(id)).join(', ') : p.ids.map((id) => quoted(placeName(t, w, id))).join(', ');
   if (p.code === 'workspace.passageInvalid') {
     list = p.ids.length === 0 ? t('worldChecks.workspace.passage.noWork', { where: at(p.at) }) : t('worldChecks.workspace.passage.notWork', { where: at(p.at), name: quoted(p.ids[0] ?? '') });
   }
   const type = w.findings.find((f) => f.id === p.at)?.type ?? '';
-  const key = p.code === 'workspace.findingNoTask' && p.ids.length === 0 ? 'messageNone' : 'message';
+  const key = (p.code === 'workspace.findingNoTask' || p.code === 'workspace.teachNothing') && p.ids.length === 0 ? 'messageNone' : 'message';
   return t(`worldChecks.${p.code}.${key}`, { doc, at: at(p.at), list, type });
 }
 

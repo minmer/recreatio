@@ -540,6 +540,27 @@
     "sectionInvalid": {
       "message": "{doc}: sections of the deliverable that can never be filled correctly: {list}.",
       "fix": "Check “min”/“max”, “accepts” (statuses, finding types or “resource”) and that the pool holds enough cards that fit."
+    },
+    "teachTowerUnknown": {
+      "message": "{doc}, {at}: the learning path leaves out something that is not a topic of this knowledge world: {list}.",
+      "fix": "In “teach.remove” name a topic (an entry with base questions about it) or “group:…”, or remove the name."
+    },
+    "teachGroupUnknown": {
+      "message": "{doc}, {at}: groups this task relies on have no question in the knowledge world: {list} — the learning path cannot teach them.",
+      "fix": "Add base questions to these groups (not bound to the workspace), or leave them out with “teach.remove”: [“group:…”]."
+    },
+    "teachNothing": {
+      "message": "{doc}, {at}: the learning path has nothing to go through for {list}.",
+      "messageNone": "{doc}, {at}: the task asks something, but no topic of the knowledge world is derived — “Teach me how to solve this task” stays hidden.",
+      "fix": "Give the topic a flow (“unit”), explanation slides (“explain”) or base questions about it; or name the task’s topics in “towers”."
+    },
+    "teachCycle": {
+      "message": "{doc}, {at}: the prerequisites of the learning path go in a circle ({list}) — their order is a guess.",
+      "fix": "Remove one prerequisite in the circle in the knowledge world."
+    },
+    "teachGivesAnswer": {
+      "message": "{doc}, {at}: the learning path kept out steps that would give away the task’s answer: {list}.",
+      "fix": "Give these base questions another value than the task, or remove the {{finding:…}} from the slide — the path must teach the method, not the answer."
     }
   }
 }
