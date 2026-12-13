@@ -286,6 +286,17 @@ How an AI builds or migrates a world with layers ([cogita-layers/](cogita-layers
   `layer.mediaMissing`; "unreadable" is known only to the browser.
 - Needs the API deploy (new bundle `ImportCheck.js`, `Library.Media.cs`, ZIP upload). No migration.
 
+## Cogita problem-solving workspaces (2026-12-13)
+
+Workspaces = worksheets with brief, resources, methods, a task graph, findings and a deliverable ([cogita-workspaces/](cogita-workspaces/SUMMARY.md)):
+
+- **Formats and guides.** `knowledge-base` part „Warstwy” has the workspace section (`workspacesDescription`); `guide-workspaces`
+  (`templates/cogita/warsztaty-AI.md`: when a workspace, the parts, the DAG and verified values, four disciplines, checks, checklist);
+  `example-workspace` = `WORKSPACE_EXAMPLE`; `guide-layers` points to them.
+- **`get_knowledge_setup`** section `worksheets` (`arkusze`) passes the new keys as stored.
+- **`check_import` / `get_world_checks`** run the `workspace.*` rules (same `layerChecks.ts` as the app; `must` blocks the import).
+- Needs the API deploy (regenerated `ImportFormats.json`, `ImportCheck.js`, `ImportCheck.locales.json`). No migration.
+
 ## Cogita story episodes (2026-12-13)
 
 Interactive stories and audiobooks as episodes played through a flow ([cogita-stories/](cogita-stories/SUMMARY.md)):

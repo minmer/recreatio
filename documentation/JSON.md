@@ -134,6 +134,12 @@ What each import may do, in short (the descriptions say it in full):
   the same import (matched by `package` path or file name), later by importing the same JSON with the files, or in a ZIP. Format
   text section in „Warstwy” (`storiesDescription`), guide `guide-stories` part 12, example `example-story` (`STORY_EXAMPLE`); the old
   story-unit example is `example-story-unit`. Fixture `frontend/scripts/fixtures/story-sample.json` (+ `story-sample/media/`).
+- **knowledge-base workspaces** (2026-12-13, [cogita-workspaces/](cogita-workspaces/SUMMARY.md)) — a worksheet may carry `brief`,
+  `resources` (with `needs`), `methods`, `findings`, `deliverable` and per task `needs`, `uses`, `methods`, `content`, `complete`,
+  `weight`; local ids stay plain strings, `@name` references are resolved as before, library works stay as written. Import also
+  accepts the list name `workspaces`; export writes `worksheets`. Old worksheets import and export unchanged. Format section in
+  „Warstwy” (`workspace/workspaceFormat.ts`), guide `guide-workspaces`, example `example-workspace`; fixture
+  `frontend/scripts/fixtures/workspace-sample.json`.
 - **page module `cogita-choose`** „Wybór nauki” (2026-12-13, COGITA.md „Choosing how to learn on a page”) — flat keys like every
   module: `title`, `library`, `answers`, `rewards` (a `reward` doc; empty: the page's or the base's), and `items` — the ways in
   order, exported as a real JSON list: `"world"`, `"world:@view"`, `"episode:@name"`, `"worksheet:@name"`, `"episode:*"`/`"worksheet:*"`,

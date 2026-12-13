@@ -2020,6 +2020,27 @@ Spec, design, decisions and the summary: [cogita-stories/](cogita-stories/SUMMAR
   report a declared medium without a file as `layer.mediaNoFile` (info). Check scripts `app-story-*-check.mjs`.
   Sample world: `frontend/scripts/fixtures/layers-sample.json`.
 
+## Problem-solving workspaces (2026-12-13)
+
+Spec, design, decisions and the summary: [cogita-workspaces/](cogita-workspaces/SUMMARY.md). As built:
+
+- **A workspace is a worksheet** (doc kind `worksheet`, list `worksheets`, import also `workspaces`; no migration): new optional keys
+  `brief`, `resources` (text, passage, media, graphic, slides, table, values; `needs` = opened later), `methods`, task `needs` /
+  `uses` / `methods` / `content` / `complete` / `weight`, `findings`, `deliverable`. One pure core `workspace/` (`workspace.ts`
+  model, `workspaceGraph.ts` DAG + rules, `workspacePlan.ts` cards, `workspaceState.ts` events/verified values/assessment); an old
+  sheet reads, writes, runs and prints exactly as before.
+- **Graph.** Tasks consume resources and findings and produce findings; independent tasks in any order; locked tasks stay visible
+  with only the missing reasons. **Submitted ≠ verified**: later tasks see only verified values (the key once the producing task is
+  done), so mistakes do not cascade. Learner state = events in `chapters` of the position `worksheet:<id>`, written at every answer.
+- **Assessment** computed per question (first/best: independent, assisted, wrong), per task and by `weight`.
+- **Learner UI** (`worksheet/run/*`, phone first): tabs Brief/Tasks/Resources/Methods/Notebook/Result, routes
+  `arkusze/<id>[/zlecenie|zadania[/<task>]|materialy|metody|notatnik|wynik]`. **Editor** (`worksheet/editor/*`): tabs incl. Graph, live
+  checks in the world-check words. **Print** (`worksheet/print/workspacePrint.ts`): old sheets unchanged, extended ones with brief,
+  resources, notebook table and a key with findings and the model.
+- **Checks** `workspace.*` (one rule set for import, `check_import`, world checks; `layers/layerChecks.ts` over `workspace/`).
+  Fixtures `frontend/scripts/fixtures/workspace-sample.json` (physics, chemistry, history, literature), `workspace-broken.json`;
+  checks `app-workspace-{core,checks,editor,print,run}-check.mjs`.
+
 ## Choosing how to learn on a page (2026-12-13)
 
 Page module `cogita-choose` „Wybór nauki” / „Ways of learning” (`pages/parts/choose.tsx`, editor `chooseEditor.tsx`, view
