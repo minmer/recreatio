@@ -286,6 +286,25 @@ How an AI builds or migrates a world with layers ([cogita-layers/](cogita-layers
   `layer.mediaMissing`; "unreadable" is known only to the browser.
 - Needs the API deploy (new bundle `ImportCheck.js`, `Library.Media.cs`, ZIP upload). No migration.
 
+## Cogita story episodes (2026-12-13)
+
+Interactive stories and audiobooks as episodes played through a flow ([cogita-stories/](cogita-stories/SUMMARY.md)):
+
+- **Formats and guides.** `knowledge-base` part „Warstwy” has the section on episode flows and media on slides (every key, a small
+  example); `guide-layers` §4a (an episode can be a flow); `guide-stories` part 12 teaches writing such a story (stages, opening,
+  stakes, interactions as the characters, radio-play rhythm, writing for the ear, checks, checklist); `example-story` =
+  `STORY_EXAMPLE` („Herbata w schronisku”, a short syntax example). The former story-unit course is `example-story-unit`.
+- **`get_knowledge_setup`**: episodes show their `flow`, flows their `use`; `cards.episodeMedia` per episode (steps with/without
+  audio, sync coverage, declared/attached media, duration). SNAPSHOT_FORMAT was not raised: old snapshots gain it at their next
+  rebuild (any change or import).
+- **`check_import`** runs the `story.*` rules with the layer rules (one implementation, `layers/storyChecks.ts`); the JSON alone is
+  enough — a declared medium without a file is `story.mediaNoFile` (info). A ZIP upload keeps the text of its `.vtt` files (≤ 2 MiB)
+  and hands them to the bundle as `packageFiles` items `{path, text}`, so a `syncFile` is read into `sync` as in the app; a declared
+  file the ZIP lacks is a warning.
+- **`get_world_checks`** lists the `story.*` codes with fix hints; episode flows never get `path.*`, `line.*`, `fork.*`,
+  `mistakeTag.*` or map line findings.
+- Needs the API deploy (regenerated `ImportCheck.js`, `ImportCheck.locales.json`, `ImportFormats.json`, `AiMcp*.cs`). No migration.
+
 ## Snapshot state (2026-12-06)
 
 - **Built without the owner doing anything:** right after a collection is created (`ensureAiSnapshot`, up to four tries),

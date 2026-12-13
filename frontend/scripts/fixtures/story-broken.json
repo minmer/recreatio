@@ -1,0 +1,88 @@
+{
+  "format": "recreatio.cogita.course",
+  "version": 1,
+  "name": "Opowieść z błędami (P4)",
+  "kinds": [
+    { "ref": "@b/k/temat", "name": "Temat nauki", "label": "{nazwa}", "fields": [{ "key": "nazwa", "label": "Nazwa", "type": "line" }] },
+    { "ref": "@b/k/slajd", "name": "Slajd", "label": "{tytul}", "fields": [{ "key": "tytul", "label": "Tytuł", "type": "line" }, { "key": "tekst", "label": "Tekst", "type": "markup" }, { "key": "o_czym", "label": "O czym", "type": "ref", "to": ["@b/k/temat"] }] },
+    { "ref": "@b/k/postac", "name": "Postać", "label": "{imie}", "fields": [{ "key": "imie", "label": "Imię", "type": "line" }, { "key": "image", "label": "Portret", "type": "line" }] }
+  ],
+  "entities": [
+    { "ref": "@b/t1", "kinds": ["@b/k/temat"], "data": { "nazwa": "Wapień" } },
+    { "ref": "@b/s-jaskinia", "kinds": ["@b/k/slajd"], "data": { "tytul": "Jaskinia", "tekst": "Klasa stoi w Jaskini Łokietka. Przewodnik świeci latarką.", "o_czym": "@b/t1" } },
+    { "ref": "@b/s-zbocze", "kinds": ["@b/k/slajd"], "data": { "tytul": "Zbocze", "tekst": "Chłopcy schodzą do strumienia.", "o_czym": "@b/t1" } },
+    { "ref": "@b/s-dom", "kinds": ["@b/k/slajd"], "data": { "tytul": "W domu", "tekst": "Adrian waży sowę.", "o_czym": "@b/t1" } },
+    { "ref": "@b/p/jan", "kinds": ["@b/k/postac"], "data": { "imie": "Jan", "image": "@b/m/nie-ma-portretu" } },
+    { "ref": "@b/q-base", "kind": "question", "data": { "form": "one", "prompt": "Z czego jest wapień?", "options": ["z węglanu wapnia", "z gipsu"], "correct": [0], "group": "wapien", "about": ["@b/t1"], "explain": ["@b/s-jaskinia"] } },
+    { "ref": "@b/q-jan", "kind": "question", "data": { "form": "one", "prompt": "Jan, z czego jest ta skała?", "options": ["z węglanu wapnia", "z granitu"], "correct": [0], "group": "wapien", "scope": "narrative", "owner": "@b/ep/zly" } },
+    { "ref": "@b/q-obcy", "kind": "question", "data": { "form": "one", "prompt": "Pytanie innego odcinka", "options": ["tak", "nie"], "correct": [0], "group": "wapien", "scope": "narrative", "owner": "@b/ep/inny" } }
+  ],
+  "media": [
+    { "ref": "@b/m/a1", "name": "Scena 1", "mime": "audio/mpeg", "duration": 10, "package": "media/a1.mp3" },
+    { "ref": "@b/m/img", "name": "Jaskinia (obraz)", "mime": "image/png", "package": "media/img.png" },
+    { "ref": "@b/m/muzyka", "name": "Muzyka jaskini", "mime": "audio/mpeg", "duration": 120, "package": "media/muzyka.mp3" },
+    { "ref": "@b/m/dlugi", "name": "Długi monolog", "mime": "audio/mpeg", "duration": 400, "package": "media/dlugi.mp3" },
+    { "ref": "@b/m/calosc", "name": "Całe nagranie", "mime": "audio/mpeg", "duration": 60, "package": "media/calosc.mp3" }
+  ],
+  "flows": [
+    {
+      "ref": "@b/f/zly", "name": "Zła opowieść", "use": "episode", "start": "s1",
+      "graph": {
+        "nodes": [
+          { "id": "s1", "type": "show", "x": 0, "y": 0, "config": { "of": "@b/s-jaskinia", "audio": "@b/m/a1", "image": "@b/m/img", "music": "@b/m/muzyka", "speaker": "@b/p/jan",
+            "sync": [ { "t": [0, 2], "text": "Klasa stoi w Jaskini Łokietka." }, { "t": [5, 4], "text": "Przewodnik świeci" }, { "t": [6, 12], "text": "latarką" }, { "t": [8, 9], "text": "Tego zdania nie ma na slajdzie." } ] } },
+          { "id": "s2", "type": "show", "x": 0, "y": 0, "config": { "of": "@b/s-zbocze", "audio": "@b/m/brak", "video": "@b/m/img" } },
+          { "id": "s3", "type": "show", "x": 0, "y": 0, "config": { "of": "@b/s-dom", "audio": "@b/m/dlugi", "syncFile": "media/s3.vtt" } },
+          { "id": "q1", "type": "question", "x": 0, "y": 0, "config": { "of": "@b/q-jan" } },
+          { "id": "q2", "type": "question", "x": 0, "y": 0, "config": { "of": "@b/q-obcy" } },
+          { "id": "ch", "type": "choice", "x": 0, "y": 0, "config": { "of": "@b/s-dom", "options": [ { "label": "Kupić drugą sowę" }, { "label": "Rozbić sowę" } ] } },
+          { "id": "d1", "type": "show", "x": 0, "y": 0, "config": { "of": "@b/s-dom" } },
+          { "id": "d2", "type": "show", "x": 0, "y": 0, "config": { "of": "@b/s-zbocze" } },
+          { "id": "x", "type": "show", "x": 0, "y": 0, "config": { "of": "@b/s-zbocze" } },
+          { "id": "z", "type": "end", "x": 0, "y": 0, "config": {} }
+        ],
+        "edges": [
+          { "id": "e1", "from": "s1", "out": "next", "to": "s2", "in": "in" },
+          { "id": "e2", "from": "s2", "out": "next", "to": "s3", "in": "in" },
+          { "id": "e3", "from": "s3", "out": "next", "to": "q1", "in": "in" },
+          { "id": "e4", "from": "q1", "out": "right", "to": "q2", "in": "in" },
+          { "id": "e5", "from": "q2", "out": "right", "to": "ch", "in": "in" },
+          { "id": "e6", "from": "q2", "out": "wrong", "to": "z", "in": "in" },
+          { "id": "e7", "from": "ch", "out": "o0", "to": "d1", "in": "in" },
+          { "id": "e8", "from": "ch", "out": "o1", "to": "d2", "in": "in" },
+          { "id": "e9", "from": "d1", "out": "next", "to": "ch", "in": "in" },
+          { "id": "e10", "from": "d2", "out": "next", "to": "ch", "in": "in" },
+          { "id": "e11", "from": "x", "out": "next", "to": "z", "in": "in" }
+        ]
+      }
+    },
+    {
+      "ref": "@b/f/dlugi", "name": "Jedno nagranie", "use": "episode", "start": "a",
+      "graph": {
+        "nodes": [
+          { "id": "a", "type": "show", "x": 0, "y": 0, "config": { "of": "@b/s-jaskinia", "at": "0:00" } },
+          { "id": "b", "type": "show", "x": 0, "y": 0, "config": { "of": "@b/s-zbocze", "at": "2:00" } },
+          { "id": "z", "type": "end", "x": 0, "y": 0, "config": {} }
+        ],
+        "edges": [ { "id": "e1", "from": "a", "out": "next", "to": "b", "in": "in" }, { "id": "e2", "from": "b", "out": "next", "to": "z", "in": "in" } ]
+      }
+    },
+    {
+      "ref": "@b/f/inny", "name": "Inny odcinek", "use": "episode",
+      "graph": { "nodes": [ { "id": "a", "type": "show", "x": 0, "y": 0, "config": { "of": "@b/s-zbocze" } }, { "id": "z", "type": "end", "x": 0, "y": 0, "config": {} } ],
+        "edges": [ { "id": "e1", "from": "a", "out": "next", "to": "z", "in": "in" } ] }
+    },
+    {
+      "ref": "@b/f/zwykly", "name": "Zwykła ścieżka z obrazem",
+      "graph": { "nodes": [ { "id": "a", "type": "show", "x": 0, "y": 0, "config": { "of": "@b/s-jaskinia", "image": "@b/m/img" } }, { "id": "q", "type": "question", "x": 0, "y": 0, "config": { "of": "@b/q-base" } }, { "id": "z", "type": "end", "x": 0, "y": 0, "config": {} } ],
+        "edges": [ { "id": "e1", "from": "a", "out": "next", "to": "q", "in": "in" }, { "id": "e2", "from": "q", "out": "right", "to": "z", "in": "in" }, { "id": "e3", "from": "q", "out": "wrong", "to": "a", "in": "in" } ] }
+    }
+  ],
+  "episodes": [
+    { "ref": "@b/ep/zly", "name": "Zły odcinek", "kind": "audio", "towers": ["@b/t1"], "flow": "@b/f/zly", "checkpoints": [ { "id": "c1", "after": "nie-ma-kroku", "name": "Po jaskini" } ] },
+    { "ref": "@b/ep/dlugi", "name": "Jedno nagranie", "kind": "audio", "flow": "@b/f/dlugi", "media": "@b/m/calosc", "syncFile": "media/calosc.vtt",
+      "sync": [ { "t": [3, 4], "text": "Klasa stoi w Jaskini Łokietka." }, { "t": [1, 2], "text": "Przewodnik" } ] },
+    { "ref": "@b/ep/inny", "name": "Inny", "kind": "story", "flow": "@b/f/inny" },
+    { "ref": "@b/ep/bez-sciezki", "name": "Bez ścieżki", "kind": "story", "flow": "@b/f/nie-ma" }
+  ]
+}

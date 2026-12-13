@@ -1,6 +1,6 @@
 # The guide: layers — base, narrative, class and worksheets
 
-*Guide `guide-layers` for every AI agent that adds episodes (audio plays, films, stories), worksheets or class sessions to a knowledge world in Recreatio/Cogita, or migrates an existing world to layers. State: 11 December 2026. Read `guide-good-world` first (what a good world is); the exact syntax of every key is in the `knowledge-base` format, section "Warstwy" — this guide says what to build and why. A complete importable example: `example-layers`.*
+*Guide `guide-layers` for every AI agent that adds episodes (audio plays, films, stories), worksheets or class sessions to a knowledge world in Recreatio/Cogita, or migrates an existing world to layers. State: 11 December 2026. Read `guide-good-world` first (what a good world is); the exact syntax of every key is in the `knowledge-base` format, section "Warstwy" — this guide says what to build and why. A complete importable example: `example-layers`. Since 13 December 2026 an episode can also be played through a flow (4a; writing such a story: `guide-stories` part 12, example `example-story`).*
 
 ## 1. One core, several ways through it
 
@@ -41,6 +41,7 @@ Consequences for writing:
 | precise, step-by-step learning with help after every mistake | **base** (towers, self-study paths, variant groups) — always first |
 | a story, audio play, podcast or film that passes several towers, to be listened to on the way | **narrative**: an episode with segments (or one file with markers), checkpoints and a few narrative variants |
 | a story of slides (no audio) through several towers, read like a chapter | **narrative**, `"kind": "story"`: segments with `slides` / `text` |
+| an interactive story or audiobook: slides with narration, music, images, karaoke text, questions the learner answers as a character, paths that split and rejoin | **narrative**, an episode **played through a flow** (`"flow"`, 4a) |
 | a printable sheet for a lesson or homework, solvable also on a phone | **worksheet**: shared data, phases (`review` → `core` → `application`), tasks with intermediate steps |
 | a lesson a teacher leads with a projector: slides, a piece of a story, a phase of a sheet, a vote | **class session**: items in order, class questions |
 | votes and predictions of a class | `"use": "lesson"` questions without a correct answer (no group), or `"scope": "class"` graded questions in a group with a base member |
@@ -59,7 +60,21 @@ Rules of thumb:
 - **Checkpoints** after a segment (`"after": "s3"`) or at a time (`"at": "15:00"`). Without `groups` a checkpoint asks every group linked since the previous checkpoint — usually the right choice. List `groups` only to narrow or reorder. A checkpoint whose groups nothing earlier links is a warning (`layer.checkpointUnlinked`).
 - **Narrative questions** (`"scope": "narrative"`, `"owner"` = the episode) are asked at checkpoints in place of a base member of their group, or at a moment of their own: `"questions": [{"question": "@…", "at": "6:10"}]` or `{"after": "s2"}` — playback pauses, the question is asked, playback continues.
 - **After a wrong answer** the app shows the base help and offers "Listen again from 14:20" — from the latest marker or segment that links the failed group. Link generously, or "listen again" has nowhere to go.
-- **Media** live in `media` (one item per file: `name`, `mime`, `duration`, `package`). The files travel in a ZIP package with `course.json` (7). Markers beyond `duration` are errors (`layer.markerPastEnd`).
+- **At the end: the revision ("Powtórka", 2026-12-13).** There is no separate closing check. At the end of an episode (segments or flow) the app offers a revision that is independent of the story: every group the learner met in the episode — linked by heard segments, markers or walked steps, asked or not, right or wrong — once, always with a **base** question of the group (never a narrative variant, never a class-only question), preferring a variant the story did not show. Answers count like in any revision; the finished episode offers it again (also from the episode list). Write base questions that need nothing from the story; a group without a base question is skipped (`layer.boundNoBase` already blocks such a bound question).
+- **Media** live in `media` (one item per file: `name`, `mime`, `duration`, `package`). The files are attached in the JSON import or travel in a ZIP package with `course.json` (7). Markers beyond the duration of an attached file are errors (`layer.markerPastEnd`).
+
+## 4a. An episode can be a flow (2026-12-13)
+
+Instead of segments, an episode can be **played through a flow** — an ordinary flow of steps with exits, choices, conditions and help steps: `{"ref": "@sowa/ep", "kind": "story" | "audio" | "video", "towers": [...], "flow": "@sowa/f/opowiesc", "pause": 1.2, "checkpoints": [{"id": "c1", "after": "jaskinia-koniec"}]}`. Use it for interactive stories and audiobooks: questions the learner answers on behalf of the characters, reaction slides after right and wrong answers, retries, dead-end choices that return, short branches that rejoin.
+
+- **The binding is the source of truth**; the flow also says `"use": "episode"`. With `"flow"` the episode's `segments`, `markers` and timed `questions` are not played — the flow's own question steps ask.
+- **An episode flow is not a tower path**: no world-map line, no unit, no tower completion or conquest, no self-study path checks (`path.*`, `line.ticket`, `fork.*`, `mistakeTag.*`); it has its own checks (`story.*`). Base help slides are never taken from it.
+- **Its narrative questions may stand in it**: a question step naming a question of THIS episode (`"scope": "narrative"`, `"owner"` = the episode) is not `layer.boundInBaseFlow`; a narrative question of another episode is `story.otherOwner`. Base questions may be asked too. Questions the learner already knows are not skipped in an episode flow.
+- **Links come from the steps**: a question step links its question's group, a slide step its slide and the towers the slide is about; `"links"` in a step's `config` adds more. **Checkpoints** say `"after": "<step id>"` (a step of the bound flow, not `"at"`); without `groups` they offer what the learner's walk linked since the previous checkpoint; "Listen again" jumps back to the latest walked step that linked the failed group.
+- **Media on steps**: `"audio"` (narration; on a question or choice the question read aloud), `"music"` (until another `"music"` or `"music": null`), `"video"`, `"image"` + `"alt"` (images are media items too: png, jpeg, webp, sanitized svg), `"speaker"` (a character entry of the story with name and portrait), `"sync"` / `"syncFile"` (karaoke: spans of the slide text with times; a VTT in the package), or one long recording on the episode (`"media"`) with `"at": "m:ss"` on the steps. All media are optional and only declared in the JSON; the owner attaches the files later (7).
+- **Two ways to play the same flow**: read mode (text, images, karaoke tap-to-play) and listen mode (each step's audio, auto-advance after `"pause"`, stop at every question, choice and prediction). The place is the step plus the second within it.
+
+The exact keys: the `knowledge-base` format, section "Episode flows and media on slides". How to WRITE such a story (stages, opening, stakes, what goes wrong, interactions as the characters, radio-play rhythm, writing for the ear): `guide-stories`, part 12. A short syntax example: `example-story`.
 
 ## 5. Worksheets in detail
 
@@ -79,9 +94,10 @@ Rules of thumb:
 
 ## 7. Media and packages
 
+- **JSON first, files optional (2026-12-13).** You write the JSON: text, questions, flows, episodes and the media items as declarations (`name`, `mime`, `package` — the file name the owner will attach, `duration` if known). The owner imports that JSON as it is and attaches the files later — in the same JSON import (each media item offers its file, matched by the `package` path or the file name) or by importing the same JSON again with the files. A ZIP is accepted but never required. A declared medium without its file is only an info (`layer.mediaNoFile` for segment episodes, `story.mediaNoFile` for story media — "file not attached yet"): the story plays in read mode, listen mode plays what has audio. Still errors: a step or segment naming a medium that is not declared at all, and an attached file that cannot be read; time checks (markers, `at`, `sync` past the end) run only once the file and its duration are known. Never invent recordings — declare what the owner will record and tell him which files are expected.
 - Media are stored by Recreatio itself, encrypted like all user data, streamed in pieces; never external links.
 - **Package:** one ZIP with `course.json` at the top and the files at the paths named by `media[].package` (e.g. `media/iss-1.mp3`). The owner imports the ZIP in the app (Knowledge → base → "More" → "Import and export (JSON)"); the browser encrypts and uploads every file, then saves the plan in one step.
-- **Checking:** `start_upload` accepts the ZIP (POST the `.zip` as the body) — `check_import(format: "knowledge-base", upload)` then checks `course.json` and reports every `package` path the ZIP lacks (and files the document does not use). A JSON without the ZIP can be checked as usual; media items without their file are reported as missing until the owner supplies them.
+- **Checking:** `start_upload` accepts the ZIP (POST the `.zip` as the body) — `check_import(format: "knowledge-base", upload)` then checks `course.json` and reports every `package` path the ZIP lacks (and files the document does not use). A JSON without the ZIP can be checked as usual; media items without their file are an info (`layer.mediaNoFile` / `story.mediaNoFile`) until the owner attaches them; with a ZIP, a declared `package` path the ZIP lacks is a warning.
 - **Duration** in a media item lets checks validate markers before the upload; the browser replaces it with the measured value.
 
 ## 8. Migrating an existing world
@@ -148,14 +164,16 @@ The same for a worksheet task (`"scope": "worksheet"`, owner = the sheet) and a 
 | `layer.otherOwner` | must | an episode, worksheet or session names a question bound to another owner | remove it from that list, or change the question's `owner` |
 | `layer.boundNoGroup` | must | a bound question without `group` | put it into the group of its base principle |
 | `layer.boundNoBase` | must | its group has no `base` member | write a base variant with other data (8.3) |
-| `layer.markerPastEnd` | must | a marker after the end of the medium | correct `at` or the medium |
-| `layer.mediaMissing` / `layer.mediaUnreadable` | must | a referenced medium is missing (not in the base, not in the package) or cannot be read | add the file to the package / upload it again |
+| `layer.markerPastEnd` | must | a marker after the end of the medium (checked only when its file is attached) | correct `at` or the medium |
+| `layer.mediaMissing` / `layer.mediaUnreadable` | must | a referenced medium is not declared at all, or its attached file cannot be read (a declared medium whose file is not attached yet is `layer.mediaNoFile`, info) | declare it in `media` / attach the file again |
 | `layer.linkGone` | must | a link to a tower, group, slide, question or medium that no longer exists | relink or remove the link |
 | `layer.checkpointEmpty` | should | a checkpoint with no groups (nothing linked before it) | link segments/markers before it, or remove it |
 | `layer.checkpointUnlinked` | should | a checkpoint names groups nothing earlier links | link them earlier or drop them from the checkpoint |
 | `layer.baseChanged` | should | since the item was last saved, a linked group lost members or a linked tower's cards changed by ≥ 25 % | re-read the story against the base; save it again |
 | `layer.boundInBaseFlow` | should | a base flow step names a bound question (it is skipped) | ask a base member there |
+| `layer.mediaNoFile` | info | a declared medium whose file is not attached yet | nothing — attach it later by importing the same JSON with the file |
 | `layer.unlinked` | info | a segment or marker links nothing | link what it talks about |
+| `story.*` | must / should / info | an episode played through a flow (4a) — must: `story.flowMissing`, `story.unreachable`, `story.choiceNoWayOn`, `story.otherOwner` (does not block the import), `story.checkpointStep`, `story.mediaMissing`, `story.mediaUnreadable`, `story.pastEnd`, `story.syncOrder`; should: `story.imageNoAlt`, `story.longListening`, `story.wrongNowhere`, `story.syncUnmatched`, `story.mediaKind`; info: `story.mediaNoFile`, `story.vtt`, `story.noAudio`, `story.musicNeverStops`, `story.branchNoRejoin` | `guide-stories` 12.10 and the `knowledge-base` section "Episode flows and media on slides" |
 
 ## 10. Checklist
 
@@ -165,6 +183,6 @@ The same for a worksheet task (`"scope": "worksheet"`, owner = the sheet) and a 
 - [ ] Every segment and marker links its towers, groups and base slides; checkpoints every 5–15 minutes; no marker past the medium's end.
 - [ ] Episodes, worksheets and sessions point at base content by `@name` — nothing copied.
 - [ ] Worksheet tasks: intermediate steps, final value with unit and tolerance, formula as `build` where useful, solution for the key.
-- [ ] Media in a ZIP with `course.json`; every `package` path present; `check_import` via `start_upload` shows no missing media.
+- [ ] Every medium a step, segment or slide names is declared in `media` with its `package` file name; the owner knows which files to attach (in the JSON import or a ZIP — optional).
 - [ ] Migration was additive: unit flows, slides, base questions and their `ref`s unchanged.
 - [ ] `get_world_checks` after the import: no `layer.*` must findings.

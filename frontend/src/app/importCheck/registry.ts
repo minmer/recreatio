@@ -30,13 +30,15 @@ interface CheckContext {
   readonly texts?: unknown;
   /** 2026-12-11 (Schichten) — die Pfade der Dateien eines ZIP-Pakets (`media/…`): ein Medium, dessen "package" darin steht, gilt als da. */
   readonly packageFiles?: readonly string[];
+  /** 2026-12-13 (Geschichten, S7) — die Texte der VTT-Dateien eines ZIP-Pakets (Pfad → Text): der Import liest sie in "sync". */
+  readonly packageTexts?: ReadonlyMap<string, string>;
 }
 
 type Checker = (doc: unknown, ctx: CheckContext) => RawCheck | Promise<RawCheck>;
 
 /** Format → Adapter. Die Kennungen sind die von `list_import_formats` (ohne Leitfäden und Beispiele). */
 export const CHECKERS: Readonly<Record<string, Checker>> = {
-  'knowledge-base': (doc, ctx) => checkKnowledge(doc, ctx.base, ctx.packageFiles),
+  'knowledge-base': (doc, ctx) => checkKnowledge(doc, ctx.base, ctx.packageFiles, ctx.packageTexts),
   'knowledge-forms': (doc, ctx) => checkKnowledgeForms(doc, ctx.base),
   'learn-progress': checkProgress,
   page: checkPage,

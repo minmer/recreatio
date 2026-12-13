@@ -172,6 +172,87 @@ export const LAYERS_EXAMPLE: Readonly<Record<string, unknown>> = {
   ]
 };
 
+/* -- Das kleine Beispiel der Geschichten ------------------------------------------------------------------------------------------- */
+
+/*
+ * 2026-12-13 (Geschichten, documentation/cogita-stories, P5) — EIN ODCINEK, DER EINEN ABLAUF SPIELT: ein Turm, eine Folie mit Ton, Bild,
+ * Musik, Sprecher und Karaoke-Spannen, eine Frage der Erzählung im Namen einer Gestalt (vorgelesen), eine Reaktionsfolie nach „richtig",
+ * eine Hilfe nach „falsch" zurück zur Frage, der Haltepunkt nach einem Schritt — das `course.json` eines ZIP-Pakets mit `media/…`.
+ * Die Medien sind Angaben (S15: Dateien hängt der Eigentümer später an); ein zweites, kurzes Beispiel ist `example-story` (`story/storyExample.ts`).
+ */
+const O = '@jaskinia';
+const T_WAPIEN = `${O}/t/wapien`;
+const EP_STORY = `${O}/ep/jaskinia`;
+const G_KWAS = 'jaskinia/rozpuszczanie';
+const STORY_TEXT = 'Przewodnik świeci latarką na naciek. Skąd się tu wziął? — pyta Jan.';
+
+export const STORY_FORMAT_EXAMPLE: Readonly<Record<string, unknown>> = {
+  format: COURSE_FORMAT,
+  version: 1,
+  name: 'W jaskini — odcinek na przebiegu',
+  kinds: [
+    { ref: `${O}/k/temat`, name: 'Temat nauki', label: '{nazwa}', fields: [{ key: 'nazwa', label: 'Nazwa', type: 'line' }] },
+    { ref: `${O}/k/slajd`, name: 'Slajd', label: '{tytul}', fields: [
+      { key: 'tytul', label: 'Tytuł', type: 'line' },
+      { key: 'tekst', label: 'Tekst', type: 'markup' },
+      { key: 'o_czym', label: 'O czym', type: 'ref', to: [`${O}/k/temat`], multi: true }
+    ] },
+    { ref: `${O}/k/postac`, name: 'Postać', label: '{imie}', fields: [
+      { key: 'imie', label: 'Imię', type: 'line' },
+      { key: 'opis', label: 'Opis', type: 'markup' },
+      { key: 'image', label: 'Portret', type: 'line' }
+    ] }
+  ],
+  entities: [
+    { ref: T_WAPIEN, kind: `${O}/k/temat`, data: { nazwa: 'Wapień i kwas' } },
+    { ref: `${O}/s/naciek`, kind: `${O}/k/slajd`, data: { tytul: 'Naciek', tekst: STORY_TEXT, o_czym: [T_WAPIEN] } },
+    { ref: `${O}/s/dobrze`, kind: `${O}/k/slajd`, data: { tytul: 'Właśnie tak', tekst: '— Właśnie tak — kiwa głową przewodnik. — Deszcz niesie dwutlenek węgla i powoli rozpuszcza skałę.', o_czym: [T_WAPIEN] } },
+    { ref: `${O}/s/pomoc`, kind: `${O}/k/slajd`, data: { tytul: 'Pomyśl o deszczu', tekst: 'Adrian szepcze: — Pomyśl, co deszcz zabiera z powietrza, zanim wsiąknie w skałę.', o_czym: [T_WAPIEN] } },
+    { ref: `${O}/p/przewodnik`, kind: `${O}/k/postac`, data: { imie: 'Przewodnik', opis: 'Prowadzi klasę po jaskini.', image: `${O}/m/portret` } },
+    { ref: `${O}/q/deszcz`, kind: 'question', data: {
+      form: 'one', prompt: 'Co sprawia, że woda deszczowa rozpuszcza wapień?', options: ['Rozpuszczony w niej dwutlenek węgla', 'Sól z powietrza', 'Niska temperatura'], correct: [0],
+      feedback: ['Tak: woda z CO₂ to słaby kwas.', 'W deszczu prawie nie ma soli.', 'Zimno nie rozpuszcza skały.'], about: [T_WAPIEN], group: G_KWAS
+    } },
+    { ref: `${O}/q/jan-naciek`, kind: 'question', data: {
+      form: 'one', prompt: 'Jan, co wydrążyło tę jaskinię?', options: ['Woda deszczowa z dwutlenkiem węgla', 'Lawa wulkanu', 'Ludzie z kilofami'], correct: [0],
+      feedback: ['Tak — przez tysiące lat.', 'W Ojcowie nie było wulkanów.', 'To naturalna jaskinia.'], about: [T_WAPIEN], group: G_KWAS, scope: 'narrative', owner: EP_STORY
+    } }
+  ],
+  media: [
+    { ref: `${O}/m/s01`, name: 'Naciek — narracja', mime: 'audio/mpeg', duration: 6, package: 'media/s01.mp3' },
+    { ref: `${O}/m/q01`, name: 'Pytanie przewodnika', mime: 'audio/mpeg', duration: 4, package: 'media/q01.mp3' },
+    { ref: `${O}/m/tlo`, name: 'Kapanie wody', mime: 'audio/mpeg', duration: 60, package: 'media/tlo.mp3' },
+    { ref: `${O}/m/naciek`, name: 'Naciek w świetle latarki', mime: 'image/webp', package: 'media/naciek.webp' },
+    { ref: `${O}/m/portret`, name: 'Przewodnik', mime: 'image/png', package: 'media/przewodnik.png' }
+  ],
+  flows: [{
+    ref: `${O}/f/jaskinia`, name: 'W jaskini', use: 'episode', look: 'reading', start: 'naciek',
+    graph: {
+      nodes: [
+        { id: 'naciek', type: 'show', x: 0, y: 0, config: {
+          of: `${O}/s/naciek`, audio: `${O}/m/s01`, music: `${O}/m/tlo`, image: `${O}/m/naciek`, alt: 'Latarka oświetla biały naciek na ścianie jaskini',
+          speaker: `${O}/p/przewodnik`, sync: [{ t: [0, 2.6], text: 'Przewodnik świeci latarką na naciek.' }, { t: [2.6, 5.4], text: 'Skąd się tu wziął? — pyta Jan.' }]
+        } },
+        { id: 'pytanie', type: 'question', x: 0, y: 120, config: { of: `${O}/q/jan-naciek`, audio: `${O}/m/q01`, speaker: `${O}/p/przewodnik` } },
+        { id: 'pomoc', type: 'show', x: 200, y: 180, config: { of: `${O}/s/pomoc` } },
+        { id: 'dobrze', type: 'show', x: 0, y: 240, config: { of: `${O}/s/dobrze`, speaker: `${O}/p/przewodnik`, music: null } },
+        { id: 'koniec', type: 'end', x: 0, y: 360, config: {} }
+      ],
+      edges: [
+        { id: 'e1', from: 'naciek', out: 'next', to: 'pytanie', in: 'in' },
+        { id: 'e2', from: 'pytanie', out: 'right', to: 'dobrze', in: 'in' },
+        { id: 'e3', from: 'pytanie', out: 'wrong', to: 'pomoc', in: 'in' },
+        { id: 'e4', from: 'pomoc', out: 'next', to: 'pytanie', in: 'in' },
+        { id: 'e5', from: 'dobrze', out: 'next', to: 'koniec', in: 'in' }
+      ]
+    }
+  }],
+  episodes: [{
+    ref: EP_STORY, name: 'W jaskini', kind: 'story', description: 'Klasa w Jaskini Łokietka.', towers: [T_WAPIEN], flow: `${O}/f/jaskinia`, pause: 1,
+    checkpoints: [{ id: 'c1', after: 'dobrze', name: 'Po jaskini' }]
+  }]
+};
+
 /* -- Der Text ---------------------------------------------------------------------------------------------------------------------- */
 
 const KEYS = [
@@ -180,5 +261,15 @@ const KEYS = [
   's19Checks', 's20Setup', 's21Export', 's22Migrate', 's23Example'
 ] as const;
 
-/** Der Teil „Warstwy" (in der Sprache, die beim Lesen gilt — nie beim Laden des Moduls). */
-export const layersDescription = (): string => [...KEYS.map((key) => t(`cogitaDataFormat.layers.${key}`)), JSON.stringify(LAYERS_EXAMPLE)].join('\n');
+/** 2026-12-13 — der Abschnitt „Episode flows and media on slides" (`cogitaDataFormat.stories.*`), nach dem Beispiel der Schichten. */
+const STORY_KEYS = [
+  's00Title', 's01Head', 's02Binding', 's03Questions', 's04Links', 's05StepKeys', 's06Speaker', 's07Images', 's08Sync', 's09LongFile',
+  's10Play', 's11Package', 's12Checks', 's13Setup', 's14Guide', 's15Example'
+] as const;
+
+/** Der Abschnitt der Geschichten allein (die Prüfung liest ihn so). */
+export const storiesDescription = (): string => [...STORY_KEYS.map((key) => t(`cogitaDataFormat.stories.${key}`)), JSON.stringify(STORY_FORMAT_EXAMPLE)].join('\n');
+
+/** Der Teil „Warstwy" mit dem Abschnitt der Geschichten (in der Sprache, die beim Lesen gilt — nie beim Laden des Moduls). */
+export const layersDescription = (): string =>
+  [...KEYS.map((key) => t(`cogitaDataFormat.layers.${key}`)), JSON.stringify(LAYERS_EXAMPLE), '', storiesDescription()].join('\n');

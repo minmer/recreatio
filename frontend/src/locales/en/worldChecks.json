@@ -271,7 +271,6 @@
       "messageNone": "{doc} has no media: an audio or video episode needs one file (“media”) or one per segment.",
       "messageSegments": "{doc}: segments without a file: {list} — a segmented episode plays one file per segment.",
       "messageGone": "{where}: the media {media} does not exist.",
-      "messageNoFile": "{where}: the media {media} has no file yet (package path: {path}).",
       "fix": "Upload the file, or import the ZIP package that contains it under its “package” path; an episode of text and slides only is kind “story”."
     },
     "mediaUnreadable": {
@@ -303,6 +302,102 @@
     "boundInBaseFlow": {
       "message": "The path {path} asks {name}, a context-bound question — that step is skipped.",
       "fix": "Ask a base member of the same group in the path, or remove the step."
+    },
+    "mediaNoFile": {
+      "message": "{where}: the medium {media} is declared, but its file is not attached yet ({path}) — attach it later by importing the same JSON with it.",
+      "fix": "Attach the file in the import (per medium, several matched by name, or a ZIP)."
+    }
+  },
+  "story": {
+    "where": {
+      "step": "{path}, step {step}",
+      "episode": "Episode {name}"
+    },
+    "kind": {
+      "audio": "audio",
+      "video": "video",
+      "image": "an image",
+      "other": "another file"
+    },
+    "flowMissing": {
+      "message": "{doc} plays the path {flow}, which does not exist — the episode cannot start.",
+      "fix": "Set “flow” to the @name of the episode’s path (a flow with \"use\": \"episode\") in the same import."
+    },
+    "unreachable": {
+      "message": "{path}: no way from the start leads to these steps: {list}.",
+      "fix": "Connect the steps (an exit of an earlier step) or delete them — the learner never reaches them."
+    },
+    "choiceNoWayOn": {
+      "message": "{path}: every option of the choice {step} leads back to it — the story cannot go on.",
+      "fix": "Let at least one option lead on (towards the end); dead ends that return to the choice are fine next to it."
+    },
+    "otherOwner": {
+      "message": "{path}, step {step}: asks {name}, which is bound to {owner} — this episode’s player never asks it.",
+      "fix": "Ask a question owned by this episode (scope narrative, “owner” = this episode) or a base question of the same group."
+    },
+    "checkpointStep": {
+      "message": "{doc}: the checkpoint {checkpoint} stands after the step {step}, which the path {path} does not have.",
+      "fix": "Set “after” to the id of a step of the episode’s path."
+    },
+    "mediaMissing": {
+      "messageGone": "{where}: the medium {media} is not declared in “media”.",
+      "fix": "Declare the medium in “media” (ref, name, mime, package) or correct the @name."
+    },
+    "mediaUnreadable": {
+      "message": "{where}: the file of the medium {media} cannot be opened.",
+      "fix": "Upload the file again (a supported audio, video or image format)."
+    },
+    "pastEnd": {
+      "message": "{where}: past the end of {media} ({duration}): {list}.",
+      "span": "sync span {n} ends at {at}",
+      "at": "step {step} starts at {at}",
+      "fix": "Move the times inside the recording, or import the full file (its duration is measured at upload)."
+    },
+    "syncOrder": {
+      "message": "{where}: the sync times are not in order: {list}.",
+      "reversed": "span {n} ends before it starts ({at})",
+      "order": "span {n} starts before the previous one ({at})",
+      "fix": "Give every span [start, end] with end ≥ start and the spans in the order they are spoken."
+    },
+    "imageNoAlt": {
+      "message": "{where}: the image {media} has no “alt” — a learner without the picture (or listening) learns nothing from it.",
+      "fix": "Add “alt” to the step: one sentence of what the image shows."
+    },
+    "longListening": {
+      "message": "{doc}: about {minutes} min of listening from the step {step} without a question, choice or prediction ({path}).",
+      "fix": "Put a short question, a choice or a prediction into the stretch — about every 3–6 minutes."
+    },
+    "wrongNowhere": {
+      "message": "{path}, step {step}: a wrong answer has no way on — the story stops there.",
+      "fix": "Give the “wrong” exit a reaction slide (a character helps) that leads back to the question or on."
+    },
+    "syncUnmatched": {
+      "message": "{where}: sync span {n} {text} is not in the text of the slide — it will not be highlighted.",
+      "fix": "Make the span’s text the same as the slide’s sentence (spaces, punctuation and capitals do not matter), in the order of the text."
+    },
+    "vtt": {
+      "notRead": "{where}: the VTT file {path} is not attached — the text is shown without highlighting until it is.",
+      "fix": "Attach the VTT file in the import (or give “sync” inline); importing the same JSON again with it adds the timing in place."
+    },
+    "mediaKind": {
+      "message": "{where}: “{key}” names {media}, which is {kind} — it needs {want}.",
+      "fix": "Name a medium of the right kind (audio under “audio”/“music”, a video under “video”, an image under “image”)."
+    },
+    "noAudio": {
+      "message": "{doc} ({path}): steps without audio — in listen mode they show their text and wait for “Continue”: {list}.",
+      "fix": "Give these steps their “audio” (or “at” in the one long recording) when the audiobook is ready."
+    },
+    "musicNeverStops": {
+      "message": "{path}: the music {media} started at the step {step} plays to the end — no later step stops it.",
+      "fix": "End the music where the scene ends: \"music\": null on a later step (or another “music”)."
+    },
+    "branchNoRejoin": {
+      "message": "{path}: after the step {step} the branch {list} never rejoins the other ways.",
+      "fix": "Fine for an alternative ending; otherwise let the branch lead back to the main way after a few steps."
+    },
+    "mediaNoFile": {
+      "message": "{where}: the medium {media} is declared, but its file is not attached yet ({path}) — read mode works; attach the file later by importing the same JSON with it.",
+      "fix": "Attach the file in the import (per medium, or several files matched by name, or a ZIP) — the same JSON again fills the medium in place."
     }
   }
 }

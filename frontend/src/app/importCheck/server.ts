@@ -24,7 +24,10 @@ interface Input {
   readonly base?: unknown;
   readonly lang?: unknown;
   readonly texts?: unknown;
-  /** 2026-12-11 (Schichten) — check_import: die Dateien eines ZIP-Pakets; get_world_checks: je Medium (Kennung) "ok" | "missing" | "unreadable". */
+  /**
+   * 2026-12-11 (Schichten) — check_import: die Dateien eines ZIP-Pakets; get_world_checks: je Medium (Kennung) "ok" | "missing" | "unreadable".
+   * 2026-12-13 (Geschichten) — dazu je VTT-Datei `{path, text}` (der Dienst liest nur diese Texte; der Import legt sie als "sync" an).
+   */
   readonly packageFiles?: unknown;
   readonly media?: unknown;
 }
@@ -49,7 +52,11 @@ export async function recreatioImportCheck(input: string, dicts: string): Promis
   const lang: Lang = isLang(req.lang) ? req.lang : 'pl';
   useDicts(lang, JSON.parse(dicts) as Partial<Record<Lang, Record<string, Dictionary>>>);
   const base = typeof req.base === 'object' && req.base !== null ? req.base as KnowledgeSnapshot : undefined;
-  const result = await checkImport(typeof req.format === 'string' ? req.format : '', req.document, { ...(base === undefined ? {} : { base }), ...(req.texts === undefined ? {} : { texts: req.texts }), ...(Array.isArray(req.packageFiles) ? { packageFiles: req.packageFiles.filter((x): x is string => typeof x === 'string') } : {}) });
+  const packageTexts = new Map<string, string>();
+  for (const x of Array.isArray(req.packageFiles) ? req.packageFiles : []) {
+    if (typeof x === 'object' && x !== null && typeof (x as { path?: unknown }).path === 'string' && typeof (x as { text?: unknown }).text === 'string') packageTexts.set((x as { path: string }).path, (x as { text: string }).text);
+  }
+  const result = await checkImport(typeof req.format === 'string' ? req.format : '', req.document, { ...(base === undefined ? {} : { base }), ...(req.texts === undefined ? {} : { texts: req.texts }), ...(Array.isArray(req.packageFiles) ? { packageFiles: req.packageFiles.filter((x): x is string => typeof x === 'string') } : {}), ...(packageTexts.size === 0 ? {} : { packageTexts }) });
   return JSON.stringify(result);
 }
 

@@ -10,6 +10,7 @@
  *   layer.otherOwner        must    ein Odcinek / Arkusz / Zajęcia nennt eine Frage, die an einen anderen Besitzer gebunden ist
  *   layer.markerPastEnd     must    eine Marke, ein Haltepunkt, eine Frage oder ein Kapitel liegt hinter dem Ende des Mediums
  *   layer.mediaMissing      must    ein Medium fehlt (kein Dokument, keine Datei, ein Segment ohne Datei, ein Odcinek ohne Ton/Bild)
+ *   layer.mediaNoFile       info    2026-12-13 (S15) — ein erklärtes Medium ohne Datei (noch nicht angehängt); Zeiten werden dann nicht geprüft
  *   layer.mediaUnreadable   must    die Datei öffnet sich nicht (nur, wo der Aufrufer es geprüft hat — die App, D32)
  *   layer.linkGone          must    ein Verweis auf einen Turm, eine Gruppe, eine Folie, eine Frage, ein Segment …, auch ein Schritt eines Fragenwegs, ins Leere
  *   layer.checkpointEmpty   should  ein Haltepunkt ohne Gruppen
@@ -17,6 +18,7 @@
  *   layer.baseChanged       should  die Basis änderte sich nach dem Verfassen (eine Gruppe verlor Fassungen, ein Turm ≥ 25 % seiner Fragen)
  *   layer.boundInBaseFlow   should  ein Ablauf der Basis fragt eine gebundene Frage (der Schritt wird übersprungen, D38)
  *   layer.unlinked          info    Segmente und Marken ohne Verweis (je Odcinek eine Zeile)
+ *   story.*                         2026-12-13 — Abläufe eines Odcinek und Medien an Schritten (`storyChecks.ts`, hier gerufen)
  * </code>
  * Eine Frage ohne richtige Antwort (Abstimmung, Vorhersage) zählt nie für eine Gruppe — sie braucht keine (SPEC §2.4, D40).
  */
@@ -30,6 +32,8 @@ import {
   isBoundScope, ownerKindOf, readClassSession, readEpisode, readMediaDoc, readOwner, readScope, readWorksheet, timeText,
   type AuthoredStamp, type ClassSession, type Episode, type Links, type MediaDoc, type OwnerKind, type Scope, type Worksheet
 } from './layers';
+import { episodeBindings, episodesOfFlow, isEpisodeFlow, isFlowEpisode } from '../story/storyCore';
+import { flowHasStory, storyIssues } from './storyChecks';
 
 export type LayerWeight = 'must' | 'should' | 'info';
 /** Ob ein Medium da ist und sich öffnen lässt — wie `media/mediaStore.ts` `MediaState`. */
@@ -317,15 +321,28 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
     else if ((state.groups.get(q.group)?.base.length ?? 0) === 0) add('layer.boundNoBase', 'must', t('worldChecks.layer.boundNoBase.message', { name, group: quoted(q.group) }), [q.id, `group:${q.group}`], me);
   }
 
-  /* -- Abläufe der Basis, die eine gebundene Frage nennen (D38) ---------------------------------------------------------------- */
+  /*
+    -- Abläufe der Basis, die eine gebundene Frage nennen (D38) ----------------------------------------------------------------
+    2026-12-13 (Geschichten) — der Ablauf eines Odcinek darf dessen eigene gebundene Fragen stellen (`askableInFlow`): für sie keine
+    Meldung. Eine gebundene Frage eines ANDEREN Besitzers bleibt hier gemeldet, bis die Prüfungen der Geschichten sie übernehmen.
+  */
+  const bindings = episodeBindings(state.docs('episode'), state.docs('flow'));
   for (const f of state.docs('flow')) {
     if (!state.own(f.id)) continue;
+    /* 2026-12-13 (Geschichten, P4) — im Ablauf eines Odcinek meldet `story.otherOwner` (storyChecks.ts) die Fragen fremder Besitzer. */
+    if (isEpisodeFlow(bindings, f.id)) continue;
+    const mine = episodesOfFlow(bindings, f.id);
     const graph = isObject(f.data.graph) ? f.data.graph : {};
     const named = new Set<string>();
     for (const n of Array.isArray(graph.nodes) ? graph.nodes : []) {
       if (!isObject(n) || !isObject(n.config)) continue;
       const ids = n.type === 'question' ? [str(n.config.of), str(n.config.card)] : n.type === 'scene' ? idsOf(n.config.asks) : [];
-      for (const id of ids) if (id !== '' && isBoundScope(state.question(id)?.scope ?? 'base')) named.add(id);
+      for (const id of ids) {
+        const q = id === '' ? undefined : state.question(id);
+        if (q === undefined || !isBoundScope(q.scope)) continue;
+        if (q.scope === 'narrative' && q.owner !== undefined && mine.includes(q.owner)) continue;
+        named.add(id);
+      }
     }
     const path = state.docRef('flow', f.id);
     for (const id of named) add('layer.boundInBaseFlow', 'should', t('worldChecks.layer.boundInBaseFlow.message', { name: nameOfEntity(id), path: quoted(path.label) }), [id, f.id], state.ref(id));
@@ -369,7 +386,8 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
   /* -- Medien ---------------------------------------------------------------------------------------------------------------- */
   const mediaDoc = (id: string): MediaDoc | null => { const d = state.doc('media', id); return d === undefined ? null : readMediaDoc(id, d); };
   const mediaState = (m: MediaDoc): LayerMediaState => media?.get(m.id) ?? (m.package === undefined ? undefined : media?.get(m.package)) ?? (m.file === undefined ? 'missing' : 'ok');
-  const durationOf = (id: string | undefined): number | null => (id === undefined ? null : mediaDoc(id)?.duration ?? null);
+  /* 2026-12-13 (S15) — Zeiten nur gegen ein Medium, dessen Datei da ist. */
+  const durationOf = (id: string | undefined): number | null => { const m = id === undefined ? null : mediaDoc(id); return m === null || mediaState(m) !== 'ok' ? null : m.duration; };
 
   /* -- Odcinki --------------------------------------------------------------------------------------------------------------- */
   for (const d of state.docs('episode')) {
@@ -380,6 +398,16 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
     const gone: string[] = [];
     const foreign: string[] = [];
     for (const x of ep.towers) if (state.entity(x) === undefined) gone.push(what('tower', x));
+    /*
+      2026-12-13 (Geschichten) — ein Odcinek, der einen Ablauf spielt: seine Haltepunkte stehen nach Schritten, seine Medien an den Schritten.
+      Hier nur, was für jeden Odcinek gilt (Türme, gestellte Fragen, Stand beim Verfassen); den Rest prüfen die Prüfungen der Geschichten.
+    */
+    if (isFlowEpisode(ep)) {
+      for (const q of ep.questions) askedQuestion(q.question, d.id, gone, foreign);
+      report('episode', d.id, gone, foreign);
+      baseChanged('episode', d.id, ep.authored);
+      continue;
+    }
     const segIds = new Set(ep.segments.map((s) => s.id));
     for (const s of ep.segments) { goneLinks(s.links, gone); for (const sl of s.slides) if (state.entity(sl) === undefined) gone.push(what('slide', sl)); }
     for (const m of ep.markers) goneLinks(m.links, gone);
@@ -409,7 +437,8 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
       if (m === null) { add('layer.mediaMissing', 'must', t('worldChecks.layer.mediaMissing.messageGone', { where, media: u.ref }), [d.id], me); continue; }
       const st = mediaState(m);
       const mediaName = quoted(m.name);
-      if (st === 'missing') add('layer.mediaMissing', 'must', t('worldChecks.layer.mediaMissing.messageNoFile', { where, media: mediaName, path: m.package ?? '—' }), [d.id, m.id], me);
+      /* 2026-12-13 (S15) — erklärt, aber ohne Datei: ein Hinweis (die Datei kommt mit demselben JSON später). */
+      if (st === 'missing') add('layer.mediaNoFile', 'info', t('worldChecks.layer.mediaNoFile.message', { where, media: mediaName, path: m.package ?? '—' }), [d.id, m.id], me);
       if (st === 'unreadable') add('layer.mediaUnreadable', 'must', t('worldChecks.layer.mediaUnreadable.message', { where, media: mediaName }), [d.id, m.id], me);
     }
 
@@ -533,8 +562,27 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
     }
     if (gone.length > 0) add('layer.linkGone', 'must', t('worldChecks.layer.linkGone.message', { doc: docTitle('qpath', d.id), list: listOf(gone, 8), count: gone.length }), [d.id], state.docRef('qpath', d.id));
   }
+
+  /* -- 2026-12-13 (Geschichten, P4) — Abläufe eines Odcinek, Medien an Schritten (`storyChecks.ts`, derselbe Stand) ------------------- */
+  storyIssues({
+    docs: (kind) => state.docs(kind),
+    doc: (kind, id) => state.doc(kind, id),
+    entity: (id) => state.entity(id),
+    question: (id) => state.question(id),
+    graded: hasCorrectAnswer,
+    own: (id) => state.own(id),
+    docRef: (kind, id) => state.docRef(kind, id),
+    label: (id) => state.ref(id).label,
+    mediaState
+  }, (code, weight, message, ids, entity, fixParams) => add(code, weight, message, ids, entity, fixParams), bindings);
   return out;
 }
+
+/**
+ * 2026-12-13 (Geschichten, P4-2) — BLOCKIERT EIN BEFUND DEN IMPORT? Jedes `must` — ausser `story.otherOwner`: der Spieler überspringt einen
+ * solchen Schritt sicher (wie bisher bei `layer.boundInBaseFlow`); die Kontrolle der Welt zeigt ihn als must, der Import warnt.
+ */
+export const blocksImport = (i: Pick<LayerIssue, 'code' | 'weight'>): boolean => i.weight === 'must' && i.code !== 'story.otherOwner';
 
 /* -- Für den Import und für die Kontrolle ------------------------------------------------------------------------------------ */
 
@@ -551,6 +599,8 @@ export function layerProblems(lib: CogitaLibrary, plan: LayerPlan, media?: Layer
   const layered = plan.docs.some((d) => d.kind === 'media' || d.kind === 'episode' || d.kind === 'worksheet' || d.kind === 'classsession'
       || (d.kind === 'qpath' && Array.isArray(d.data.steps) && d.data.steps.some((s) => isObject(s) && (s.episode !== undefined || s.worksheet !== undefined))))
     || plan.entities.some((e) => e.data.scope !== undefined || e.data.owner !== undefined)
+    /* 2026-12-13 (Geschichten) — ein Ablauf mit Medien an Schritten oder "use": "episode" (`storyChecks.ts`). */
+    || plan.docs.some((d) => d.kind === 'flow' && flowHasStory(d.data))
     || lib.docs('episode').length + lib.docs('worksheet').length + lib.docs('classsession').length > 0
     || lib.entities().some((e) => e.kinds.includes('question') && isBoundScope(readScope(e.data.scope)));
   if (!layered) return [];

@@ -1,6 +1,6 @@
 # Opowieść, która liczy się w Cogicie — przewodnik dla AI
 
-Ten przewodnik mówi, jak zbudować kurs w formie opowieści tak, żeby każda odpowiedź liczyła się w bazie wiedzy: w krajobrazie, na ścieżce, w powtórkach i w postępach. Kompletny przykład do zaimportowania: **example-story** (baza wiedzy) i **example-story-page** (strona). Formaty: **knowledge-base** (sekcja "flows") i **page** (prezentacja, "story", moduły "question" i "path").
+Ten przewodnik mówi, jak zbudować kurs w formie opowieści tak, żeby każda odpowiedź liczyła się w bazie wiedzy: w krajobrazie, na ścieżce, w powtórkach i w postępach. Kompletny przykład do zaimportowania: **example-story-unit** (baza wiedzy) i **example-story-page** (strona). Opowieść-odcinek przez kilka wież (słuchowisko, audiobook, interaktywna historia ze slajdami i pytaniami w imieniu postaci) i jak ją dobrze napisać: **część 12**, krótki przykład zapisu **example-story**. Formaty: **knowledge-base** (sekcja "flows") i **page** (prezentacja, "story", moduły "question" i "path").
 
 > **Najpierw przeczytaj „guide-good-world”** (`get_import_format guide-good-world`) — co to jest dobry świat: jedna opowieść prowadzi do jednej wieży, krótka główna droga z pomocą po błędach, pytania oceniane tylko przez komputer, samodzielna nauka i lekcja z tej samej treści. Ten przewodnik mówi, jak to zapisać.
 
@@ -378,3 +378,159 @@ Pola "markup" (tekst wpisu, który krok pokazuje) czyta się na ekranie kroku �
 - **Tytuł slajdu.** Odtwarzacz pokazuje "title" kroku "show"; bez niego — nazwę slajdu (jego etykietę, np. „tytul”). Nie powtarzaj tytułu w tekście.
 - **Pisownia bloków.** Pusta linia w akapicie = nowy akapit. Cytat: wiersze „> …” i ostatni „> — Autor, Dzieło”. Przypisy: [^1] w tekście i „[^1]: …” na końcu (lista „Przypisy” powstaje sama). Import ostrzega przed: „Cytat (…):”, ręcznie pisaną listą „Przypisy”, „kliknij dalej”, cytatem bez „> —” i cytowaniem [@…] w treści pytania.
 - **Miejsce w opowieści** jest w postępie uczącego się (krok, odwiedzone, ukończona, cele). Import, który zmienia identyfikatory kroków, nie kasuje postępu: odtwarzacz zaczyna od pierwszego nieodwiedzonego kroku, „ukończona”, cele i przebyte drogi zostają. Dawaj krokom stałe "id" (np. "s<klucz slajdu>").
+
+## 12. Opowieść-odcinek: słuchowisko i interaktywna historia na przebiegu (2026-12-13)
+
+Części 1–11 mówią o opowieści, która jest **ścieżką jednej wieży** (jednostka + przebieg, linia na mapie). Ta część mówi o czymś innym: o **odcinku** — opowieści, która prowadzi przez **kilka wież naraz**, czytanej jak rozdział albo słuchanej jak audiobook, ze slajdami, obrazami, muzyką, filmem, tekstem podświetlanym w rytm nagrania i pytaniami, na które uczący się odpowiada **w imieniu postaci**. Technicznie to odcinek (warstwa opowieści, `guide-layers`) odtwarzany **przez przebieg**: `"episodes": [{"ref": "@sowa/ep", "kind": "story", "flow": "@sowa/f/opowiesc", …}]`, a przebieg ma `"use": "episode"`. Dokładna składnia każdego klucza: format `knowledge-base`, część „Warstwy” → „Episode flows and media on slides”. Krótki przykład zapisu do zaimportowania: **`example-story`** (każdy klucz na kilku krokach). Przykłady w tej części to małe ilustracje z jednej wymyślonej opowieści („Sowa z rysą”: trzech chłopców, sowy z wapienia w Ojcowie, nieuczciwy sprzedawca) — nie gotowy kurs do skopiowania; nazwy w fragmentach JSON są poglądowe.
+
+Kiedy odcinek, a kiedy jednostka (1–11):
+
+| Właściciel chce … | Buduj |
+|---|---|
+| nauczyć jednej wieży krok po kroku, z pomocą po każdym błędzie | ścieżkę wieży (części 1–11, `guide-good-world`) — zawsze najpierw |
+| opowieść, słuchowisko albo audiobook, które przechodzą przez kilka wież i których się słucha „w drodze” | **odcinek na przebiegu** (ta część) |
+| to samo bez interakcji, z jednym nagraniem i znacznikami | odcinek z segmentami (`guide-layers` §4) |
+
+Odcinek **nie jest ścieżką wieży**: nie jest linią na mapie, nie zalicza wieży, nie wchodzi do „Sprawdź, ile już umiesz” ani do lekcji, a kontrole ścieżek (`path.*`, `line.ticket`, `fork.*`, `mistakeTag.*`) go nie dotyczą. Liczy się przez **grupy pytań**: każda dobra albo zła odpowiedź w odcinku liczy się dla grupy pytania dokładnie tak jak w bazie, a wiedza wraca później w powtórkach bazy z innymi danymi. Dlatego pod odcinkiem musi stać dobra baza (wieże, grupy z pytaniem "base", pomoc po błędach) — `guide-layers` §1–§2.
+
+Audiobook nagrywa właściciel **poza Recreatio**. Nie ma syntezy mowy, ustawień głosu ani nagrywania w aplikacji. **Najpierw JSON, pliki nieobowiązkowe**: ty piszesz JSON — tekst, postacie, slajdy, pytania, przebieg, odcinek i pozycje `media` jako deklaracje (`"name"`, `"mime"`, `"package"`: nazwa pliku, który właściciel dołączy) — a właściciel importuje go tak, jak jest. Pliki (nagrania, muzykę, obrazy, filmy, VTT) dołącza później: w tym samym imporcie JSON (każda pozycja media proponuje swój plik) albo importując ten sam JSON jeszcze raz z plikami; ZIP jest przyjmowany, ale nigdy nie jest wymagany. Zadeklarowane medium bez pliku to tylko informacja — opowieść działa w trybie czytania od pierwszego importu. Nie wymyślaj nagrań: piszesz tekst tak, żeby dało się go dobrze przeczytać na głos (12.8), deklarujesz, co właściciel nagra, i mówisz mu, jakich plików się spodziewasz.
+
+### 12.1 Pisz etapami i pokazuj każdy etap właścicielowi
+
+Nie pisz od razu JSON-a ani całej opowieści. Po każdym etapie pokaż wynik właścicielowi i poczekaj na odpowiedź — poprawka na etapie jednego zdania kosztuje minutę, na etapie gotowego przebiegu cały dzień.
+
+1. **Jedno zdanie**: kto chce czego, co mu przeszkadza, czego uczący się nauczy się po drodze. *„Trzech chłopców odkrywa, że sprzedawca pamiątek w Ojcowie odlewa „wapienne” sowy z gipsu i niszczy tym starego rzeźbiarza — a żeby to udowodnić, muszą naprawdę zrozumieć wapień, gęstość i reakcję z kwasem.”*
+2. **Trzy zdania**: początek — komplikacja — rozwiązanie.
+3. **Trzy akapity**: to samo z głównymi zwrotami akcji i z tym, gdzie stoją momenty wiedzy.
+4. **Cała opowieść**: sceny po kolei, dialogi, bez interakcji. Na tym etapie właściciel czyta historię jak historię.
+5. **Interakcje**: dla każdej sceny — kim jest uczący się (którą postacią), co robi (dialog pytań, przewidywanie, wybór), które grupy pytań to ćwiczy, co się dzieje po złej odpowiedzi. Tabela wystarczy.
+6. Dopiero teraz **JSON** (12.9), `check_import`, poprawki.
+
+Na każdym etapie **tnij, co nie niesie historii**: scenę, która niczego nie zmienia, postać, która tylko „jest”, wyjaśnienie, którego nikt w historii nie potrzebuje. **Każda postać poboczna ma funkcję** — w „Sowie”: przewodnik daje wiedzę o jaskini (beat 1), pani Nowak daje powód do szukania skały i do pytania przy tablicy, Pan Zenon jest osobą, która ma coś do stracenia, Lisek jest przeciwnikiem, wujek Staszek daje dorosłą obecność na konfrontacji, mama Adriana (dziennikarka) daje termin (artykuł w poniedziałek) i stawkę (fałszywy zarzut w gazecie), policjant daje ostateczny sprawdzian argumentu. Gdy postaci nie da się tak opisać jednym zdaniem — wytnij ją albo połącz z inną.
+
+### 12.2 Początek: konkretne miejsce, coś się dzieje
+
+- Zacznij **w konkretnym miejscu, w którym coś się dzieje**: „Klasa stoi w Jaskini Łokietka. Przewodnik świeci latarką na naciek.” — nie „Jan był ciekawskim chłopcem, który lubił przyrodę”.
+- **Nigdy nie otwieraj opisem postaci.** Postacie pokazują się przez to, co robią i mówią: Piotrek, który bierze najbłyszczący kamień, bo „ten na pewno jest cenny”, mówi o sobie więcej niż akapit charakterystyki.
+- Opisy postaci (pole „opis” wpisu postaci) możesz napisać **po** opowieści — dla właściciela i dla portretów, nie dla słuchacza.
+- Pierwsza scena ma już zawierać pierwszy moment wiedzy (beat 1: jak powstała jaskinia) — ale jako coś, co dzieje się w scenie, nie jako wykład przed nią.
+
+### 12.3 Stawka: ktoś sympatyczny ma coś do stracenia, i jest termin
+
+- Potrzebna jest **sympatyczna osoba, która może coś stracić**: Pan Zenon od 45 lat rzeźbi sowy z wapienia z doliny, pozwala Piotrkowi potrzymać dłuto — i mimochodem mówi, że po sezonie chyba da sobie spokój. Od tej chwili słuchacz wie, o co toczy się gra, zanim bohaterowie to zrozumieją.
+- Potrzebny jest **termin**: artykuł ukaże się w poniedziałek; jeśli do tego czasu prawda nie wyjdzie na jaw, gazeta napisze, że obaj sprzedawcy sprzedają gips.
+- Stawka rośnie w trakcie: najpierw chodzi o sowę za kieszonkowe, potem o rzeźbiarza, potem o jego dobre imię w gazecie, na końcu o Piotrka trzymanego za kołnierz.
+
+### 12.4 Coś musi pójść źle — i bohaterowie to pogarszają
+
+Opowieść, w której każda próba się udaje, jest wykładem. Zaplanuj porażki:
+
+- **Test, który zawodzi z powodu, który później okaże się kluczem.** Ocet na sowie Liska nie musuje — bo sowa jest szkliwiona. Szkliwo wraca w beat 7 jako odpowiedź: uczciwy test potrzebuje niepokrytego kawałka.
+- **Niewinny cierpi przez błąd bohaterów.** Lisek kapie octem na sowę Zenona — też nic. Dziennikarka notuje, że „widocznie obaj sprzedają gips”. Chłopcy, którzy chcieli pomóc, właśnie zaszkodzili.
+- **Fałszywe oskarżenie i przyłapanie.** Piotrek zakrada się do furgonetki Liska i zostaje złapany; Lisek wzywa policję na „włamywacza”.
+- **Sprytny przeciwnik używa półwiedzy bohaterów przeciwko nim.** Lisek wie, że dzieci znają test z octem, i robi z niego przedstawienie; wielkodusznie zwraca chłopcom pieniądze i zabiera ich sowę — usuwając dowód. Przeciwnik, który jest głupi, nic nie uczy.
+- Rozwiązanie przychodzi z **wiedzy, którą uczący się właśnie zdobył** (świeży surowy odlew nie musuje), nie z przypadku.
+
+### 12.5 Każdy moment wiedzy ma powód w fabule
+
+- **Wiedza nigdy nie pada „bo tak”.** Każde pytanie ma powód w historii: Piotrek zostaje wywołany do tablicy, bo szeptał na lekcji (beat 4); chłopcy szukają skały, bo pani Nowak zadała projekt; Adrian mierzy gęstość, bo sowa wydała mu się dziwnie lekka (beat 3).
+- **Każdy rekwizyt ma wiarygodne źródło**: ocet z kuchni, waga kuchenna i garnek z wodą do pomiaru objętości przez wyparcie, kamień ze strumienia (bo starszy pan powiedział, gdzie leżą dobre), woda wapienna — tylko tam, gdzie da się ją sensownie zdobyć.
+- **Sprawdź naukę**, zanim napiszesz scenę: wapienia nie da się odlać, gipsu tak; wapień ma gęstość ok. 2,6–2,7 g/cm³, gips ok. 2,3, odlew gipsowy ok. 1,0–1,3; kwas octowy z kuchni jest słaby, ale z wapieniem musuje; szkliwo zatrzymuje reakcję; CO₂ wykrywa woda wapienna. Liczby, które padają w historii, muszą pasować do odpowiedzi pytań.
+- Prowadź **tabelę momentów wiedzy**: scena → powód w fabule → grupy pytań → co z tego wraca później. Każdy wiersz bez powodu w fabule to scena do przepisania.
+
+### 12.6 Interakcje: uczący się działa jako postać
+
+- **Uczący się jest jedną z postaci** („jako Jan”, „jako Piotrek”, „jako szepczący pomocnik Piotrka”) i odpowiada na to, co ta postać właśnie musi wiedzieć. Pytanie mówi głosem sceny: „Jan, co wydrążyło tę jaskinię?” — nie „Wybierz poprawną odpowiedź”.
+- **Wolę krótkie dialogi kilku pytań niż pojedyncze pytania**: przewodnik pyta, Jan odpowiada, przewodnik dopytuje (beat 1: co to za skała i skąd → jak deszcz z CO₂ ją rozpuszcza → jak rosną nacieki). Każde pytanie ma wyjścia `"right"` i `"wrong"` do krótkich slajdów-reakcji wypowiadanych przez postać.
+- **Zła odpowiedź to pech postaci, a pomaga inna postać**: Adrian szepcze podpowiedź, przewodnik mówi „pomyśl o deszczu”. Potem druga próba: `{"retry": {"after": ["@sowa/s/pomoc-deszcz"], "max": 1}}` w kroku pytania. Po **drugiej** porażce historia rozwiązuje to sama — wyjście `"wrong"` prowadzi do slajdu, w którym inna postać wyjaśnia, i opowieść idzie dalej. Nikt nie utyka w pętli; nikogo nie karze się powtarzaniem.
+- **Ślepe uliczki uczą i wracają.** W wyborze (beat 8: kupić drugą sowę / rozbić naszą / znowu policja / zdobyć jego surowy materiał) każda zła opcja prowadzi do krótkiego slajdu, który mówi, *dlaczego* to nie zadziała (Lisek nie sprzeda, Lisek zabrał naszą sowę, policja nie ma nic nowego) — i z powrotem do wyboru. Przynajmniej jedna opcja prowadzi dalej (inaczej `story.choiceNoWayOn`).
+- **Gałęzie są krótkie i się schodzą.** Dwie, trzy sceny, potem wspólna droga. Długie osobne zakończenia to dwa razy więcej nagrań i połowa słuchaczy, która ich nie usłyszy.
+- **Przewidywania** (`{"type": "question", "config": {"of": "@…", "predict": true}}`) przed rozstrzygnięciem: „co się stanie, gdy Lisek poleje octem sowę Zenona?” (beat 6). Nigdy się nie liczą — służą napięciu. Rozwiązanie pokazuje następna scena.
+- **Każde pytanie jest oceniane przez komputer** i należy do grupy z pytaniem "base" (to samo zjawisko z innymi danymi): pytanie opowieści `"scope": "narrative"`, `"owner": "@sowa/ep"`, ta sama `"group"` i to samo `"about"` co pytanie bazy (`guide-layers` §2, §8.3). Każda możliwość ma `"feedback"`.
+- **Odpowiedzi z klocków** (`"form": "build"`, `"order"`) dobrze robią argumentację (beat 10: argument dla policjanta) i kolejność czynności (beat 9: odlewanie gipsu). Przy złej kolejności reakcja postaci pyta o brakujące ogniwo („a dlaczego u starszego pana też nie musowało?”) i daje drugą próbę.
+- Interakcja co kilka minut słuchania: w odcinku `"audio"` ponad ok. 6 minut bez pytania, wyboru ani przewidywania to `story.longListening`.
+
+### 12.7 Rytm klasycznego słuchowiska kryminalnego
+
+- **Od razu w akcję** — pierwsza scena już się dzieje (12.2).
+- **Spokojne sceny między szczytami**: po konfrontacji wieczór u Zenona, herbata, szkliwo. Słuchacz musi odetchnąć, a ty masz miejsce na wiedzę.
+- **Wskazówki leżą otwarcie w dialogu**: sowa „dziwnie lekka”, „ta sama rysa na uchu”, Lisek, który chętnie sam kapie octem. Słuchacz może zgadnąć — i powinien móc.
+- **Podsumowanie przed każdym decydującym momentem**: zanim chłopcy pójdą do furgonetki, Adrian krótko mówi, co wiedzą, a czego nie. To także naturalne miejsce na punkt kontrolny (`"after": "<ten krok>"`).
+- **Rozwiązanie wyjaśnia każdą wskazówkę.** Zrób listę wskazówek: gdzie podana → gdzie wyjaśniona. Wskazówka bez wyjaśnienia to dziura; wyjaśnienie bez wcześniejszej wskazówki to oszustwo wobec słuchacza.
+
+### 12.8 Pisz dla ucha
+
+- **Prawdziwe czynności i dźwięki zamiast streszczeń**: „Ocet syczy na kamieniu. Na sowie — nic. Kropla spływa po szkliwie.” zamiast „Przeprowadzili test, który nie dał wyniku”.
+- **Krótkie, mówione zdania.** Jedno zdanie = jeden oddech. Liczby tak, jak się je mówi („dwa i siedem dziesiątych grama na centymetr sześcienny” w tekście czytanym, „2,7 g/cm³” na slajdzie — gdy obie wersje się różnią, slajd pokazuje to, co słychać, inaczej karaoke nie trafi; patrz niżej).
+- **Rozróżnialne głosy**: każda postać ma swój nawyk mowy (Piotrek przesadza, Adrian liczy, Jan pyta, Lisek mówi „proszę pana” i się śmieje). Słuchacz bez obrazu musi wiedzieć, kto mówi, po dwóch słowach; `"speaker"` pokazuje to na ekranie.
+- **Narrator mówi mało** — miejsce, czas, czynność; resztę niosą dialogi.
+- **Tekst slajdu = to, co słychać.** Karaoke dopasowuje fragmenty nagrania do tekstu slajdu (litery i cyfry); didaskalia, które lektor pomija, psują dopasowanie (`story.syncUnmatched`). Uwagi dla lektora pisz w osobnej notatce dla właściciela, nie w tekście slajdu.
+- Jeden slajd to ok. 20–40 sekund mówienia; dłuższa scena to kilka slajdów (każdy z własnym obrazem albo bez).
+
+### 12.9 Zapis: od opowieści do paczki
+
+Kolejność w jednym dokumencie `recreatio.cogita.course` (import sam układa kolejność zapisu):
+
+1. **Wieże i pytania bazy**, jeśli nie ma ich jeszcze w świecie — każda grupa pytań opowieści musi mieć pytanie "base".
+2. **Rodzaje**: slajd opowieści (tytuł, tekst, „O czym” → wieże) i **postać** (imię, opis, portret: `"image": "@sowa/m/portret-zenon"` w danych). Postacie to zwykłe wpisy tej opowieści, nie rejestr; narrator też jest postacią.
+3. **Slajdy** — tekst dokładnie taki, jaki przeczyta lektor (12.8); „O czym” linkuje wieże, więc kroki slajdów same linkują ich grupy.
+4. **Pytania opowieści**: `"scope": "narrative"`, `"owner"` = odcinek, `"group"` i `"about"` jak pytanie bazy, `"feedback"` dla każdej możliwości.
+5. **Przebieg odcinka**: `"use": "episode"`, bez `"unit"`; kroki z **stałymi `"id"`** (np. `"jaskinia-1"`, `"tablica-3"` — postęp uczących się i punkty kontrolne wiszą na nich, ponowny import ich nie zmienia). W `"config"` kroków: `"audio"`, `"music"` / `"music": null`, `"image"` + `"alt"`, `"video"`, `"speaker"`, `"sync"` / `"syncFile"`, ewentualnie `"links"`. Pytania z `"audio"` (pytanie przeczytane), reakcje jako zwykłe kroki `"show"`.
+6. **Odcinek**: `{"ref": "@sowa/ep", "name": "Sowa z rysą", "kind": "story", "towers": [...], "flow": "@sowa/f/opowiesc", "pause": 1.2, "checkpoints": [{"id": "c1", "after": "jaskinia-koniec", "name": "Po jaskini"}]}`. `"kind": "story"`, dopóki nie ma nagrań (czytanie najpierw); `"audio"`, gdy audiobook jest gotowy. Punkt kontrolny po każdej większej scenie; bez `"groups"` proponuje grupy przebytych kroków. **Na końcu odcinka** nie ma osobnego sprawdzenia zamykającego: aplikacja proponuje **Powtórkę** — każdą grupę, którą uczący się spotkał w odcinku (zadaną lub nie, dobrze lub źle), raz, zawsze **pytaniem bazy**, nigdy pytaniem opowieści, najchętniej wariantem, którego opowieść nie pokazała; odpowiedzi liczą się jak w każdej powtórce, a ukończony odcinek proponuje ją ponownie. Dlatego pytania bazy piszesz tak, by nie potrzebowały niczego z fabuły (bez imion postaci, bez „ta sowa”), a grupa bez pytania bazy w Powtórce odpada (`layer.boundNoBase`).
+7. **Media jako deklaracje**: obrazy (`image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`), nagrania, muzyka, filmy — każde z `"name"`, `"mime"` i `"package"` (nazwa pliku). Deklaruj tylko to, co właściciel naprawdę dołączy; kroki bez nagrań po prostu ich nie mają (w odcinku `"story"` to nie jest uwaga).
+8. **Pliki później i nieobowiązkowo**: właściciel dołącza je w imporcie JSON (dopasowanie po `"package"` albo nazwie pliku) albo w ZIP-ie (`course.json` + pliki + VTT z `"syncFile"`). `check_import` sprawdza sam JSON; z ZIP-em przez `start_upload` także pliki.
+
+Fragment — dialog z reakcjami i drugą próbą (beat 1):
+
+```json
+{"id": "jaskinia-q1", "type": "question", "config": {"of": "@sowa/q/jan-skala", "audio": "@sowa/m/q01", "speaker": "@sowa/p/przewodnik",
+  "retry": {"after": ["@sowa/s/pomoc-skala"], "max": 1}}},
+{"id": "jaskinia-q1-dobrze", "type": "show", "config": {"of": "@sowa/s/q1-dobrze", "speaker": "@sowa/p/przewodnik"}},
+{"id": "jaskinia-q1-adrian", "type": "show", "config": {"of": "@sowa/s/q1-adrian-wyjasnia", "speaker": "@sowa/p/adrian"}}
+```
+
+z krawędziami `"right"` i `"rightOnRetry"` → `jaskinia-q1-dobrze`, `"wrong"` (po drugiej porażce) → `jaskinia-q1-adrian`, a oba slajdy → następne pytanie dialogu.
+
+**Audiobook później.** Właściciel nagrywa poza aplikacją i importuje ten sam dokument jeszcze raz z dołączonymi plikami (i ewentualnie dopisanymi `"audio"`, albo jednym długim plikiem: `"media"` przy odcinku i `"at": "m:ss"` przy krokach, oraz VTT). Te same `ref` i `id` kroków = postęp i odpowiedzi uczących się zostają; media i synchronizacja są zastępowane w miejscu. Gdy odcinek ma nagrania, zmień `"kind"` na `"audio"`.
+
+### 12.10 Kontrole i lista kontrolna
+
+Kontrole (podgląd importu, `check_import`, `get_world_checks` — jedna implementacja):
+
+| Kod | Waga | Znaczy | Popraw |
+|---|---|---|---|
+| `story.flowMissing` | must | `"flow"` odcinka nie wskazuje przebiegu | popraw @nazwę albo dodaj przebieg |
+| `story.unreachable` | must | do kroku nie prowadzi żadna droga | dodaj krawędź albo usuń krok |
+| `story.choiceNoWayOn` | must | każda opcja wyboru wraca do niego | jedna opcja musi prowadzić dalej |
+| `story.otherOwner` | must | krok pyta pytanie opowieści innego odcinka (nie blokuje importu — odtwarzacz pomija ten krok) | zmień `"owner"` albo pytanie |
+| `story.checkpointStep` | must | `"after"` nie wskazuje kroku | wpisz `"id"` kroku przebiegu |
+| `story.mediaMissing` / `story.mediaUnreadable` | must | wskazane medium nie jest w ogóle zadeklarowane w `"media"` / dołączonego pliku nie da się odczytać | zadeklaruj je / dołącz plik jeszcze raz |
+| `story.pastEnd` | must | `"at"` albo fragment `"sync"` po końcu medium (tylko gdy plik i jego długość są znane) | popraw czasy albo plik |
+| `story.syncOrder` | must | fragmenty `"sync"` nie rosną | uporządkuj czasy |
+| `story.imageNoAlt` | should | obraz bez `"alt"` | opisz, co pokazuje |
+| `story.longListening` | should | ponad ok. 6 min nagrania bez interakcji (odcinek `"audio"`) | dodaj pytanie, przewidywanie albo wybór |
+| `story.wrongNowhere` | should | wyjście `"wrong"` pytania prowadzi donikąd | reakcja postaci i droga dalej |
+| `story.syncUnmatched` | should | fragment nagrania nie pasuje do tekstu slajdu | wyrównaj tekst slajdu z nagraniem |
+| `story.mediaKind` | should | obraz pod `"audio"`, nagranie pod `"image"` … | wskaż medium właściwego rodzaju |
+| `story.mediaNoFile` | info | zadeklarowane medium czeka na swój plik (opowieść da się czytać, tryb słuchania gra kroki, które mają nagranie) | nic — właściciel dołączy plik później, importując ten sam JSON z plikiem |
+| `story.vtt` | info | `"syncFile"`, którego VTT nie jest jeszcze dołączony albo nie dał fragmentów | dołącz plik VTT |
+| `story.noAudio` | info | mówione kroki bez nagrania w odcinku `"audio"` | dograj albo zostaw `"kind": "story"` |
+| `story.musicNeverStops` | info | muzyka nigdy nie wyłączona | `"music": null` przy kroku, gdzie ma ucichnąć |
+| `story.branchNoRejoin` | info | gałąź nie wraca na główną drogę | połącz ją z dalszą sceną |
+
+Lista kontrolna:
+
+- [ ] Etapy pokazane właścicielowi: zdanie → trzy zdania → trzy akapity → opowieść → interakcje; dopiero potem JSON.
+- [ ] Początek w konkretnym miejscu w środku akcji; żadnego opisu postaci na początku.
+- [ ] Sympatyczna osoba, która ma coś do stracenia, i termin; stawka rośnie.
+- [ ] Coś idzie źle i bohaterowie to pogarszają; przeciwnik jest sprytny; rozwiązanie wynika z wiedzy uczącego się.
+- [ ] Każdy moment wiedzy ma powód w fabule, każdy rekwizyt źródło; nauka sprawdzona, liczby zgodne z pytaniami.
+- [ ] Każda postać poboczna ma funkcję; zbędne wycięte.
+- [ ] Interakcje w roli postaci, krótkie dialogi; zła odpowiedź → pomoc innej postaci → druga próba → rozwiązanie przez historię; ślepe uliczki wracają; gałęzie krótkie i się schodzą.
+- [ ] Wskazówki otwarcie w dialogu, podsumowanie przed decydującym momentem, rozwiązanie wyjaśnia każdą wskazówkę.
+- [ ] Tekst dla ucha: czynności i dźwięki, krótkie zdania, rozróżnialne głosy, tekst slajdu = to, co słychać.
+- [ ] Każde pytanie opowieści: `"scope": "narrative"`, `"owner"`, grupa z pytaniem "base", to samo `"about"`, `"feedback"`.
+- [ ] Każda grupa spotkana w odcinku ma pytanie bazy, na które da się odpowiedzieć bez fabuły — o nie pyta Powtórka na końcu odcinka.
+- [ ] Przebieg `"use": "episode"`, stałe `"id"` kroków; odcinek z `"flow"` i punktami kontrolnymi `"after"`.
+- [ ] Każdy obraz z `"alt"`; muzyka wyłączona `"music": null`, gdzie ma ucichnąć; każde wskazane medium zadeklarowane w `"media"` z nazwą pliku w `"package"`; właściciel wie, jakie pliki może dołączyć (nieobowiązkowo).
+- [ ] `check_import` (sam JSON; z plikami — ZIP przez `start_upload`): zero błędów; uwagi `story.*` wyjaśnione właścicielowi.

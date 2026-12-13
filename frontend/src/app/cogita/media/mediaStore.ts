@@ -26,15 +26,19 @@ import {
   fileKeyFor, HEAD_MAX, headEnd, isPieced, MEDIA_MAX, MEDIA_PIECE, mediaCacheName, mediaCacheUrl, openMediaHead, openMediaPiece,
   pieceSpan, piecesFor, sealMediaHead, sealMediaPiece, type FileKey, type MediaLayout
 } from './mediaSeal';
+import { cleanSvgFile } from './svgClean';
 
-export { keepOffline, dropOffline, offlineWanted, offlineState } from './mediaOffline';
-export { packCourse, readPackage } from './mediaPackage';
+export { keepOffline, dropOffline, offlineWanted, offlineState, storyMediaDocs, keepStoryOffline } from './mediaOffline';
+export { packCourse, readPackage, packageText } from './mediaPackage';
 
 /** Was beim Hochladen im Browser gemessen wird (nie aus einem Import übernommen). */
 export interface MediaProbe {
   readonly duration: number | null;
   readonly mime: string;
   readonly size: number;
+  /** Bei einem Bild (2026-12-13): Pixel, wenn der Browser es öffnen konnte. Nicht im Doc gespeichert. */
+  readonly width?: number;
+  readonly height?: number;
 }
 
 /** Ob ein Medium da ist und sich öffnen lässt (`layer.mediaMissing`, `layer.mediaUnreadable`). */
@@ -82,16 +86,26 @@ async function writeKeyOf(lib: CogitaLibrary): Promise<{ epoch: number; key: Uin
 
 /* -- Messen ---------------------------------------------------------------------------------------------------------------- */
 
-const BY_EXTENSION: Readonly<Record<string, string>> = {
+/**
+ * Die Art nach der Endung. 2026-12-13 (Geschichten, P1): auch Bilder (png, jpeg, webp, svg — `story/storyCore.ts` `IMAGE_MIMES`;
+ * gif/avif werden genannt, aber von den Prüfungen nicht als Bild einer Folie gezählt) und WebVTT (Text zum Ton, im Paket).
+ */
+export const MEDIA_EXTENSIONS: Readonly<Record<string, string>> = {
   mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav', flac: 'audio/flac',
-  weba: 'audio/webm', mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', mov: 'video/quicktime'
+  weba: 'audio/webm', mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', mov: 'video/quicktime',
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', jpe: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml',
+  gif: 'image/gif', avif: 'image/avif', vtt: 'text/vtt'
 };
 
-/** Die Art einer Datei — wie sie der Browser sagt, sonst nach der Endung. */
+/* Was Browser und Werkzeuge manchmal anders schreiben. */
+const MIME_ALIASES: Readonly<Record<string, string>> = { 'image/jpg': 'image/jpeg', 'image/pjpeg': 'image/jpeg', 'image/svg': 'image/svg+xml', 'image/x-png': 'image/png' };
+
+/** Die Art einer Datei — wie sie der Browser sagt (nicht das nichtssagende octet-stream), sonst nach der Endung. */
 export function mimeOf(name: string, type: string): string {
-  if (type !== '') return type;
+  const said = type.trim().toLowerCase();
+  if (said !== '' && said !== 'application/octet-stream') return MIME_ALIASES[said] ?? type;
   const ext = name.toLowerCase().split('.').pop() ?? '';
-  return BY_EXTENSION[ext] ?? 'application/octet-stream';
+  return MEDIA_EXTENSIONS[ext] ?? 'application/octet-stream';
 }
 
 export const mediaTypeOf = (mime: string): MediaType =>
@@ -105,11 +119,32 @@ export function cleanName(name: string): string {
   return (clean === '' ? 'media' : clean).slice(0, 200);
 }
 
-/** Dauer, Art und Grösse einer Datei (über ein losgelöstes Medienelement). */
+/** Breite und Höhe eines Bildes (über ein losgelöstes `<img>`); `null`, wenn es sich nicht öffnen lässt. */
+async function imageSize(file: File): Promise<{ width: number; height: number } | null> {
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return null;
+  const url = URL.createObjectURL(file);
+  try {
+    return await new Promise((resolve) => {
+      const img = new Image();
+      const timer = setTimeout(() => resolve(null), 10000);
+      img.onload = () => { clearTimeout(timer); resolve(img.naturalWidth > 0 && img.naturalHeight > 0 ? { width: img.naturalWidth, height: img.naturalHeight } : null); };
+      img.onerror = () => { clearTimeout(timer); resolve(null); };
+      img.src = url;
+    });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** Dauer, Art und Grösse einer Datei (über ein losgelöstes Medienelement); bei einem Bild Breite und Höhe, wenn es sich öffnen lässt. */
 export async function probeMedia(file: File): Promise<MediaProbe> {
   const mime = mimeOf(file.name, file.type);
   const size = file.size;
   const kind = mediaTypeOf(mime);
+  if (kind === 'image') {
+    const box = await imageSize(file).catch(() => null);
+    return { duration: null, mime, size, ...(box === null ? {} : box) };
+  }
   if ((kind !== 'audio' && kind !== 'video') || typeof document === 'undefined') return { duration: null, mime, size };
   const url = URL.createObjectURL(file);
   try {
@@ -162,8 +197,15 @@ async function putPart(libraryId: string, fileId: string, n: number, bytes: Uint
  * Eine Datei versiegelt in Stücken hochladen; gibt das Medium mit `file`, `duration`, `mime`, `size` (noch nicht gespeichert:
  * `id` ist leer — wer es braucht, speichert `mediaJson(…)` als Doc `media`). `onProgress(bytes, alle)`.
  */
-export async function uploadMedia(lib: CogitaLibrary, file: File, onProgress?: (done: number, total: number) => void, signal?: AbortSignal): Promise<MediaDoc> {
-  if (file.size > MEDIA_MAX) throw new WorkspaceError(t('cogitaMedia.errors.tooBig', { mb: MEDIA_MAX / 1024 / 1024 }));
+export async function uploadMedia(lib: CogitaLibrary, given: File, onProgress?: (done: number, total: number) => void, signal?: AbortSignal): Promise<MediaDoc> {
+  if (given.size > MEDIA_MAX) throw new WorkspaceError(t('cogitaMedia.errors.tooBig', { mb: MEDIA_MAX / 1024 / 1024 }));
+  /* 2026-12-13 — ein SVG wird vor dem Versiegeln bereinigt (`svgClean.ts`); ist es keines, geht es nicht hinauf. */
+  let file = given;
+  if (mimeOf(given.name, given.type) === 'image/svg+xml') {
+    const cleaned = await cleanSvgFile(given);
+    if (cleaned === null) throw new WorkspaceError(t('cogitaMedia.errors.badSvg'));
+    file = cleaned.file;
+  }
   const probe = await probeMedia(file);
   const newest = await writeKeyOf(lib);
   const fileId = newId();
@@ -366,15 +408,22 @@ const streamId = (): string => {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 };
 
-/** Eine Adresse, die `<audio>`/`<video>` abspielen (über den Service Worker, sonst ein Blob); `release` gibt sie frei. */
+/** 2026-12-13 — warum `mediaSource` nicht ging (der Ton einer Geschichte meldet es weiter); weiterhin ein `WorkspaceError`. */
+export class MediaSourceError extends WorkspaceError {
+  constructor(readonly reason: 'missing' | 'unreadable' | 'offline', message: string) {
+    super(message);
+  }
+}
+
+/** Eine Adresse, die `<audio>`/`<video>`/`<img>` abspielen/zeigen (über den Service Worker, sonst ein Blob); `release` gibt sie frei. */
 export async function mediaSource(lib: CogitaLibrary, media: MediaDoc): Promise<{ readonly url: string; release(): void }> {
-  if (media.file === undefined) throw new WorkspaceError(t('cogitaMedia.errors.noFile'));
+  if (media.file === undefined) throw new MediaSourceError('missing', t('cogitaMedia.errors.noFile'));
   let o: OpenedMedia;
   try {
     o = await openMedia(lib, media);
   } catch (error) {
-    if (error instanceof WorkspaceError) throw error;
-    throw new WorkspaceError(t(error instanceof MissingMedia ? 'cogitaMedia.errors.missing' : 'cogitaMedia.errors.unreadable'));
+    if (error instanceof WorkspaceError) throw new MediaSourceError('offline', error.message);
+    throw new MediaSourceError(error instanceof MissingMedia ? 'missing' : 'unreadable', t(error instanceof MissingMedia ? 'cogitaMedia.errors.missing' : 'cogitaMedia.errors.unreadable'));
   }
   const sw = await mediaWorker();
   if (sw !== null) {

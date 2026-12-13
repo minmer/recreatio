@@ -64,7 +64,7 @@ try {
     const plan = M.planImport(lib, sample);
     check('sample: plans', 'error' in plan ? plan.error : 'ok', 'ok');
     check('sample: no layer problem when the package holds the media', M.layerProblems(lib, plan, packaged(sample)).map((i) => i.message), []);
-    check('sample: without the package only the media files are missing (one per media)', [codes(M.layerProblems(lib, plan)), M.layerProblems(lib, plan).length], [['layer.mediaMissing'], 2]);
+    check('sample: without the package only the media files are missing (one per media)', [codes(M.layerProblems(lib, plan)), M.layerProblems(lib, plan).length], [['layer.mediaNoFile'], 2]); /* 2026-12-13 (S15): a note, not a must */
     const ex = M.planImport(empty('ls-ex'), M.LAYERS_EXAMPLE);
     check('format example: no layer problem when the package holds the media', 'error' in ex ? ex.error : M.layerProblems(empty('ls-ex'), ex, packaged(M.LAYERS_EXAMPLE)).map((i) => i.message), []);
     const owner = (p, ref) => p.entities.find((e) => e.data.prompt !== undefined && e.marks?._ref === ref.replace(/^@/, '').toLowerCase())?.data.owner;
@@ -139,13 +139,13 @@ try {
     const epNew = fresh.docs.find((d) => d.kind === 'episode').id;
     const rak = fresh.entities.find((e) => e.marks?._ref === 'ls/q/iss-rakieta');
     check('import into another base: the owner resolves to the new episode', [rak.data.owner === epNew, epNew !== ep.id], [true, true]);
-    check('import into another base: only the media files are missing', codes(M.layerProblems(other, fresh)), ['layer.mediaMissing']);
+    check('import into another base: only the media files are missing', codes(M.layerProblems(other, fresh)), ['layer.mediaNoFile']);
     /* Die Auswahl beim Import (CogitaJson): Dateien nach dem Pfad — gewählte gelten als da; nach dem Hochladen stehen sie im Plan. */
     const chosen = new Map([['media/iss-1.mp3', 'plik-a']]);
     const needs = M.mediaNeeds(fresh.docs, (path) => chosen.get(path));
     check('import picker: what the plan needs, with the chosen file', needs.map((n) => [n.path, n.file]), [['media/iss-1.mp3', 'plik-a'], ['media/iss-2.mp3', null]]);
     const asked = { get: (key) => (chosen.has(key) ? 'ok' : undefined) };
-    check('import picker: a chosen file is not missing; the other still is (and blocks)', [M.layerProblems(other, fresh, asked).length, M.importProblems(other, fresh, asked).blocked.length], [1, 1]);
+    check('import picker: a chosen file is not missing; the other is a note and does not block (S15)', [M.layerProblems(other, fresh, asked).length, M.importProblems(other, fresh, asked).blocked.length], [1, 0]);
     const up = M.withUploaded(fresh, new Map([[needs[0].id, { file: { file: 'f-9', type: 'audio', pieced: true, piece: 4194304, pieces: 1 }, mime: 'audio/mpeg', size: 1000, duration: 84 }]]));
     check('import picker: after the upload the plan carries the file', [M.mediaNeeds(up.docs, () => undefined).length, M.layerProblems(other, up).length], [1, 1]);
     check('import in the same base needs no file (kept from the stored media)', M.mediaNeeds(again.docs, () => undefined).length, 0);
@@ -159,7 +159,7 @@ try {
     const filmId = plan.docs.find((d) => d.kind === 'media').id;
     const found = M.layerProblems(blib, plan, new Map([[filmId, 'unreadable']]));
     const want = ['layer.boundInBaseFlow', 'layer.boundNoBase', 'layer.boundNoGroup', 'layer.boundNoOwner', 'layer.checkpointEmpty', 'layer.checkpointUnlinked',
-      'layer.linkGone', 'layer.markerPastEnd', 'layer.mediaMissing', 'layer.mediaUnreadable', 'layer.otherOwner', 'layer.ownerMismatch', 'layer.unlinked'];
+      'layer.linkGone', 'layer.mediaMissing', 'layer.mediaUnreadable', 'layer.otherOwner', 'layer.ownerMismatch', 'layer.unlinked'];
     check('broken: every new rule fires', codes(found), want);
     const weight = (c) => [...new Set(found.filter((i) => i.code === c).map((i) => i.weight))];
     check('broken: weights (must / should / info)', want.map((c) => [c, weight(c)]), want.map((c) => [c, [['layer.checkpointEmpty', 'layer.checkpointUnlinked', 'layer.boundInBaseFlow'].includes(c) ? 'should' : c === 'layer.unlinked' ? 'info' : 'must']]));
@@ -168,8 +168,10 @@ try {
     check('broken: a question path to an episode that does not exist — the import skips that step with a warning (as for every doc)', plan.warnings.some((w) => w.includes('@lb/ep/zaginiony')), true);
     check('broken: what links to nothing is named (tower, segment, question, step, phase, episode, slide, group)',
       ['@lb/t/nie-ma', 's9', '@lb/q/nie-ma', 'zly-krok', 'p7', '@lb/ep/nie-ma', '@lb/s/nie-ma', 'lb/nie-ma-grupy'].map((x) => msg('layer.linkGone').includes(x)), new Array(8).fill(true));
-    check('broken: media — none at all, a segment media that does not exist, a media without file', [/has no media/.test(msg('layer.mediaMissing')), /@lb\/m\/nie-ma/.test(msg('layer.mediaMissing')), M.layerProblems(blib, plan).some((i) => i.code === 'layer.mediaMissing' && i.message.includes('media/film.mp4'))], [true, true, true]);
-    check('broken: the marker past the end is named with its time', [/k4 at 3:20/.test(msg('layer.markerPastEnd')), /2:00/.test(msg('layer.markerPastEnd'))], [true, true]);
+    check('broken: media — none at all, a segment media that does not exist, a media without file', [/has no media/.test(msg('layer.mediaMissing')), /@lb\/m\/nie-ma/.test(msg('layer.mediaMissing')), M.layerProblems(blib, plan).some((i) => i.code === 'layer.mediaNoFile' && i.weight === 'info' && i.message.includes('media/film.mp4'))], [true, true, true]);
+    /* 2026-12-13 (S15) — times are checked only against a medium whose file is there. */
+    const withFile = M.layerProblems(blib, plan, new Map([[filmId, 'ok']])).filter((i) => i.code === 'layer.markerPastEnd').map((i) => i.message).join(' | ');
+    check('broken: the marker past the end is named with its time (file there); without the file no time check', [/k4 at 3:20/.test(withFile), /2:00/.test(withFile), found.some((i) => i.code === 'layer.markerPastEnd')], [true, true, false]);
     check('broken: checkpoint c2 asks a group linked only later (k2 at 1:40)', /c2/.test(msg('layer.checkpointUnlinked')) && /lb\/orbita/.test(msg('layer.checkpointUnlinked')), true);
     check('broken: the marker without links is a note', /k3/.test(msg('layer.unlinked')), true);
     const blocked = M.importProblems(blib, plan).blocked;
@@ -200,8 +202,8 @@ try {
   /* == 6. check_import und der Dienst =================================================================================================== */
   {
     const plain = await M.checkKnowledge(sample);
-    const missing = (r) => (r.errors ?? []).filter((e) => /no file yet/.test(e));
-    check('check_import: a plain JSON names the media it lacks', missing(plain).length, 2);
+    const missing = (r) => (r.warnings ?? []).filter((e) => /not attached yet/.test(e));
+    check('check_import: a plain JSON names the media it lacks — as notes, no error (S15)', [missing(plain).length, (plain.errors ?? []).length], [2, 0]);
     const zip = await M.checkKnowledge(sample, undefined, ['media/iss-1.mp3', 'media/iss-2.mp3']);
     check('check_import: a ZIP package with both files — no errors', zip.errors ?? [], []);
     const half = await M.checkKnowledge(sample, undefined, ['media/iss-1.mp3']);
@@ -227,7 +229,7 @@ try {
     check('server: same layer and question findings as the app (no owner lost on the way)', there.findings.filter((f) => f.code.startsWith('layer.') || f.code.startsWith('question.')).map(key).sort(), here.findings.filter((f) => f.code.startsWith('layer.') || f.code.startsWith('question.')).map(key).sort());
     const m1 = lib.docs('media').find((d) => d.data._ref === 'ls/m/iss-1');
     const told = JSON.parse(await ctx.recreatioWorldChecks(JSON.stringify({ base: snapshot, lang: 'en', media: { [m1.id]: 'missing' } }), JSON.stringify(locales)));
-    check('server: the file rows it knows (media states) reach the check', codes(told.findings.filter((f) => f.code.startsWith('layer.'))), ['layer.mediaMissing']);
+    check('server: the file rows it knows (media states) reach the check', codes(told.findings.filter((f) => f.code.startsWith('layer.'))), ['layer.mediaNoFile']);
     const chk = JSON.parse(await ctx.recreatioImportCheck(JSON.stringify({ format: 'knowledge-base', document: sample, lang: 'en', packageFiles: ['media/iss-1.mp3', 'media/iss-2.mp3'] }), JSON.stringify(locales)));
     check('server: check_import with the package listing', chk.errors ?? [], []);
   }

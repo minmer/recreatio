@@ -68,7 +68,7 @@ import { exploreOnBranch, hasOpen, scopeKey, scopeTowers } from './worldmap/wmPl
 import type { MediaRef } from './schema';
 import type { CogitaLibrary } from './store';
 import { CogitaContext, Markup, MediaView, originPath } from './ui';
-import { FeedbackButton } from './FeedbackButton';
+import { FeedbackButton, FeedbackPlace } from './FeedbackButton';
 import { CrossCrumbs, CrossDetourStep, CrossRun, WorldsSection } from './WorldLinks';
 import { crossOf } from './worlds';
 import { readPlan } from './revision';
@@ -87,6 +87,8 @@ import { isSlideEntity, slideQuestionIds } from './slideLib';
 import { slideWords } from './slideWords';
 import { Loading } from '../ui/Loading';
 import { TexText } from '../ui/tex/Tex';
+import type { StoryPlay } from './story/storyCore';
+import { useStoryStage } from './story/StoryStage';
 import './story.css';
 
 /* 2026-10-22 (Schritt 12) — erst geladen, wenn jemand ein Storyboard spielt (es bringt die Bausteine der Seiten mit). */
@@ -259,8 +261,14 @@ export function FlowPlayer(props: FlowPlayerProps) {
   return <LangScope lang={props.content.lang ?? null}><FlowPlayerIn {...props} /></LangScope>;
 }
 
-function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer, presentationAs = 'play', gate = true, backLabel, endToClose = false, lesson, mode, fresh = false }: {
+function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer, presentationAs = 'play', gate = true, backLabel, endToClose = false, lesson, mode, fresh = false, story }: {
   flow: Flow;
+  /**
+   * 2026-12-13 (Geschichten, documentation/cogita-stories DESIGN.md §4) — DER ABLAUF EINES ODCINEK: der Besitzer seiner gebundenen
+   * Fragen (der Aufrufer gibt `contentOfLibrary(lib, cards, { owner })`), keine still übersprungenen Fragen, jeder Schritt gemeldet
+   * (`onStep` — die Haltepunkte "after"), Lesen/Hören (`story/storyCore.ts` `StoryPlay`). Fehlt es: wie bisher.
+   */
+  story?: StoryPlay;
   content: FlowContent;
   learner: Learner | null;
   onClose?: () => void;
@@ -365,7 +373,8 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     mode: playMode
   });
   /* Die Regel des Spielers: was der Lernende kann, wird nicht gefragt (still, über „dobrze"). */
-  const ctx: PlayContext = { facts, flows: flowOf, members: content.members, skip: (node) => skipStep(node, content.card, marksOf), ...(content.useOf === undefined ? {} : { useOf: content.useOf }) };
+  /* 2026-12-13 (Geschichten) — in einem Odcinek wird nichts still übersprungen: ein Dialog der Geschichte bleibt ganz (die Antwort zählt wie überall). */
+  const ctx: PlayContext = { facts, flows: flowOf, members: content.members, ...(story === undefined ? { skip: (node: GraphNode) => skipStep(node, content.card, marksOf) } : {}), ...(content.useOf === undefined ? {} : { useOf: content.useOf }) };
 
   /* 2026-11-04 (Prompt 13) — die Stelle eines Ablaufs, auch nach dem Neu-Einspielen (über seinen bleibenden Namen). */
   const posOf = (id: string) => (learner === null ? undefined : positionFor(learner.progress.positions, flowOf(id) ?? { id }));
@@ -416,10 +425,14 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     tut es selbst). Nur, solange dieser Spieler zu sehen ist. Wischen nach links / rechts tut dasselbe.
   */
   const keys = useRef<{ next: (() => void) | null; back: (() => void) | null }>({ next: null, back: null });
+  const storyPaused = useRef(false);
+  storyPaused.current = story?.paused === true;
   const touchAt = useRef<{ x: number; y: number } | null>(null);
   const stage = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
+      /* 2026-12-13 (Geschichten) — ein Haltepunkt liegt über dem Spieler (er bleibt verborgen stehen): die Tasten gehören ihm nicht. */
+      if (storyPaused.current) return;
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const t = e.target instanceof HTMLElement ? e.target : null;
       if (t !== null && (t.isContentEditable || t.closest('input, textarea, select, .cg-story-mapview, .cg-story-menu, [role="dialog"]') !== null)) return;
@@ -526,9 +539,18 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
 
   /* 2026-11-04 (Prompt 10) — steht der Lernende (Anfang, gemerkte Stelle, Sprung) auf einer Frage, die er kann: still weiter. */
   useEffect(() => {
-    if (current !== undefined && current.type === 'question' && skipStep(current, content.card, marksOf)) commit(stepRun(runRef.current, flowOf, 'right', ctx));
+    if (story === undefined && current !== undefined && current.type === 'question' && skipStep(current, content.card, marksOf)) commit(stepRun(runRef.current, flowOf, 'right', ctx));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.step, state.flow]);
+
+  /* 2026-12-13 (Geschichten) — jeder neue Schritt eines Odcinek an seinen Spieler (die Haltepunkte "after" und die Stelle). */
+  const storyFrom = useRef<string | null>(null);
+  useEffect(() => {
+    if (story?.onStep === undefined) return;
+    story.onStep({ flow: state.flow, step: state.step, from: storyFrom.current, visited: state.visited, ended: state.ended });
+    storyFrom.current = state.step;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.step, state.flow, state.ended]);
 
   /* Unterabläufe, Übergaben und „dla każdego" gehen von selbst hinein. */
   useEffect(() => {
@@ -587,6 +609,17 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     commit({ ...step, run: { ...step.run, state: said } });
   };
   const lines = linesNow(running, state, facts(state));
+
+  /*
+    2026-12-13 (Geschichten, P2) — DIE BÜHNE (`story/StoryStage.tsx`): wer spricht, Bild, Film, Lesen | Hören, Musik und Mitlesen. Hören
+    geht nach dem Ausschnitt einer Folie von selbst weiter ("next"), hält an Fragen und Wahlen. Ohne Medien und ohne Odcinek: nichts.
+  */
+  const storyKey = [state.flow, state.step ?? '', visit, state.visited.length, state.ended ? 'e' : ''].join(':');
+  const storyStage = useStoryStage({
+    lib: cg?.lib ?? null, flow: running, node: state.ended ? undefined : current, visited: state.visited, story, viewingPast: backBy !== 0,
+    stepKey: storyKey, resumable: !moved.current,
+    onAdvance: (exit) => go(exit), entity: (r) => content.entity(content.resolve?.(r) ?? r), title: root.name
+  });
 
   /*
     2026-11-22 (Part B) — DIE STUNDE: jeder Schritt geht an die Klasse (eine Folie mit ihrem Eintrag, eine Frage mit ihrer Karte, eine
@@ -1024,7 +1057,8 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
         {isRemedialNode(node) && <p className="cg-muted cg-flow-remedial" data-flow-remedial="">{t('cogitaLearnPath.flow.remedial')}</p>}
         {node.type === 'opening' && <p className="cg-muted">{k.mode === 'discovery' ? t('cogitaLearnPath.flow.guess') : t('cogitaLearnPath.flow.recall')}</p>}
         {media !== null && <MediaView media={media} />}
-        {id !== '' && <EntityView entity={shownEntity} />}
+        {/* 2026-12-13 (Geschichten) — mit Spannen ("sync"): der Text zum Mitlesen (nur der laufende Schritt). */}
+        {id !== '' && <EntityView entity={shownEntity} {...(past ? {} : { karaoke: storyStage.karaoke })} />}
       </WithSlideDrawing>
     );
   };
@@ -1106,7 +1140,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
         );
       }
       case 'line':
-        return <Bubble who={typeof k.character === 'string' ? content.entity(k.character) : null} text={typeof k.of === 'string' ? content.entity(k.of) : null} mood={typeof k.mood === 'string' ? k.mood : null} />;
+        return <Bubble who={typeof k.character === 'string' ? content.entity(k.character) : null} text={typeof k.of === 'string' ? content.entity(k.of) : null} mood={typeof k.mood === 'string' ? k.mood : null} feedback />;
       default:
         return null;
     }
@@ -1446,7 +1480,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
         const said = typeof c.of === 'string' ? content.entity(c.of) : null;
         return (
           <>
-            <Bubble who={who} text={said} mood={typeof c.mood === 'string' ? c.mood : null} />
+            <Bubble who={who} text={said} mood={typeof c.mood === 'string' ? c.mood : null} karaoke={storyStage.karaoke} feedback />
             {next(() => go('next'))}
           </>
         );
@@ -1499,6 +1533,31 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
       default:
         return <><p className="cg-muted">{STEP_LABEL[current.type as keyof typeof STEP_LABEL] ?? current.type}</p>{next(() => go('next'))}</>;
     }
+  })();
+
+  /*
+    2026-12-13 (Eigentümer: „auf jeder Folie die Möglichkeit, für die KI zu kommentieren, ob sie gut gebaut ist") — JEDER SCHRITT, der
+    etwas zeigt, hat das Zeichen: eine Folie, ein Eintrag, eine Frage und ein Satz (`line`) tragen ihr eigenes (`EntityView`, `CardFace`,
+    `Bubble`) — die übrigen (eine Wahl ohne Folie, Kapitel, ein Abstecher, ein Schritt nur mit Bild/Ton/Film, eine Szene …) eines für den
+    Schritt. Alle tragen Ablauf und Schritt (`FeedbackPlace`).
+  */
+  const placeNow = { flow: running.id, step: current.id };
+  const stepFeedback = (() => {
+    const entityOf = (raw: unknown): PublicEntity | null => (typeof raw === 'string' && raw !== '' ? content.entity(raw) : null);
+    switch (current.type) {
+      case 'show': case 'expand': case 'opening': {
+        const id = typeof c.of === 'string' ? c.of : typeof c.explain === 'string' ? c.explain : state.item ?? '';
+        if (entityOf(current.type === 'expand' && typeof c.explain === 'string' ? c.explain : id) !== null) return null;
+        break;
+      }
+      case 'choice': case 'explore': if (entityOf(c.of) !== null) return null; break;
+      case 'question': if (askedCardOf(current, content.card) !== null) return null; break;
+      case 'line': if (entityOf(c.of) !== null) return null; break;
+      case 'review': case 'condition': case 'set': return null;
+      default: break;
+    }
+    const label = title ?? STEP_LABEL[current.type as keyof typeof STEP_LABEL] ?? current.type;
+    return <FeedbackButton lib={null} target={{ kind: 'step', label: `${label} · ${current.id}`.slice(0, 300) }} />; // i18n-ignore — what the AI reads as shownAs: the step's title and id
   })();
 
   /*
@@ -1605,7 +1664,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
             <div className="cg-flow-step">
               {pTitle !== null && <h2 className="cg-flow-step-title"><TexText text={pTitle} /></h2>}
               <p className="cg-flow-past-note">{W.pastStep}</p>
-              {node === undefined ? null : pastBody(node, shownPast, r.state.item)}
+              {node === undefined ? null : <FeedbackPlace.Provider value={{ flow: r.state.flow, step: node.id }}>{pastBody(node, shownPast, r.state.item)}</FeedbackPlace.Provider>}
               {controls(stepForward)}
             </div>
           </section>
@@ -1614,21 +1673,26 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
       <section className={`${lookClass}${shownPast !== undefined ? ' is-behind' : ''}`} data-flow-running={running.id} data-flow-step={state.step ?? ''} data-flow-visited={state.visited.length} data-flow-depth={state.stack.length} data-flow-kept-done={posOf(running.id)?.done === true ? '1' : '0'} data-flow-kept-goals={posOf(running.id)?.goals?.length ?? 0}
         data-flow-trail={trail.length} {...(inDetour ? { 'data-flow-back-detour': trail[trail.length - 1].id } : {})}>
         {head(crumbsOf(run, title, true))}
+        {storyStage.bar}
         {notice !== null && <p className="cg-muted" role="status" data-flow-returned="">{notice}</p>}
+        <FeedbackPlace.Provider value={placeNow}>
         {lines.length > 0 && (
           <div className="cg-bubbles">
-            {lines.map((l) => <Bubble key={`${l.character}:${l.of}`} who={content.entity(l.character)} text={content.entity(l.of)} mood={null} />)}
+            {lines.map((l) => <Bubble key={`${l.character}:${l.of}`} who={content.entity(l.character)} text={content.entity(l.of)} mood={null} feedback />)}
           </div>
         )}
         <div className={`cg-flow-step${c.open === 'inline' ? ' cg-flow-inline' : ''}`}>
           {/* 2026-11-26 — der Übergang der Folie: je Schritt neu ("transition" am Schritt, sonst am Ablauf; Vorgabe "fade"). */}
           <div key={`${state.step ?? ''}:${state.visited.length}`} className="cg-flow-enter" data-flow-transition={readTransition(c.transition) ?? running.transition ?? 'fade'}>
+            {stepFeedback}
             {title !== null && <h2 className="cg-flow-step-title" data-flow-title={running.id}><TexText text={title} /></h2>}
             {item !== null && <p className="cg-muted"><TexText text={item.label} /></p>}
+            {storyStage.top}
             {body}
           </div>
           {controls(nextAct)}
         </div>
+        </FeedbackPlace.Provider>
       </section>
     </div>
   );
@@ -1786,7 +1850,11 @@ const chapterLabel = (one: unknown): string => (typeof one === 'object' && one !
 const optionHint = (o: unknown): string => (typeof o === 'object' && o !== null && typeof (o as { hint?: unknown }).hint === 'string' ? (o as { hint: string }).hint.trim() : '');
 
 /** Ein Eintrag im Ablauf: eine Aussage ganz, andere mit ihren Feldern und Bildern. */
-export function EntityView({ entity }: { entity: PublicEntity | null }) {
+export function EntityView({ entity, karaoke }: {
+  entity: PublicEntity | null;
+  /** 2026-12-13 (Geschichten) — der Text einer Folie zum Mitlesen (`null`: wie bisher). */
+  karaoke?: (text: string) => ReactNode | null;
+}) {
   const cg = useContext(CogitaContext);
   const t = useT();
   if (entity === null) return <p className="wk-hint">{t('cogitaLearnPath.flow.entryMissing')}</p>;
@@ -1804,11 +1872,12 @@ export function EntityView({ entity }: { entity: PublicEntity | null }) {
   /* 2026-11-20 (Eigentümer) — eine Rückmeldung zu dieser Folie (oder diesem Eintrag) für die KI. */
   const fb = <FeedbackButton lib={cg?.lib} target={{ kind: text !== null ? 'slide' : 'entry', entity: entity.id, label: entity.label.slice(0, 300) }} />;
   if (text !== null) {
+    const sung = karaoke?.(text.text) ?? null;
     return (
       <>
         {fb}
         {!text.blocks && entity.media.slice(0, 3).map((m) => <MediaView key={m.file} media={m} />)}
-        <Markup text={text.text} />
+        {sung ?? <Markup text={text.text} />}
         {worlds}
       </>
     );
@@ -1829,18 +1898,23 @@ export function EntityView({ entity }: { entity: PublicEntity | null }) {
   );
 }
 
-function Bubble({ who, text, mood }: { who: PublicEntity | null; text: PublicEntity | null; mood: string | null }) {
+function Bubble({ who, text, mood, karaoke, feedback = false }: {
+  who: PublicEntity | null; text: PublicEntity | null; mood: string | null; karaoke?: (text: string) => ReactNode | null;
+  /** 2026-12-13 — eine Rückmeldung für die KI zu diesem Satz (sein Eintrag; Ablauf und Schritt aus `FeedbackPlace`). */
+  feedback?: boolean;
+}) {
   const portrait = who?.media.find((m) => m.type === 'image');
   const line = text?.fields.find((f) => f.key === 'text' || f.type === 'blocks')?.text ?? text?.label ?? '';
   const t = useT();
   return (
-    <div className="cg-bubble">
+    <div className="cg-bubble" data-bubble={text?.id ?? ''}>
+      {feedback && text !== null && <FeedbackButton lib={null} target={{ kind: 'entry', entity: text.id, label: `${who?.label ?? ''}: ${line}`.slice(0, 300) }} />}
       <span className="cg-bubble-face" title={who?.label ?? ''}>
         {portrait !== undefined ? <MediaView media={portrait} /> : (who?.label ?? '?').slice(0, 1)}
       </span>
       <span className="cg-bubble-text">
         <strong><TexText text={who?.label ?? t('cogitaLearnPath.flow.character')} />{mood !== null && mood !== '' ? <span className="cg-muted"> ({mood})</span> : null}</strong>
-        <Markup text={line} />
+        {karaoke?.(line) ?? <Markup text={line} />}
       </span>
     </div>
   );

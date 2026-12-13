@@ -36,7 +36,9 @@ const FEEDBACK_MEANS: Readonly<Record<FeedbackKind, string>> = {
 };
 const isFeedbackKind = (v: unknown): v is FeedbackKind => typeof v === 'string' && (FEEDBACK_KINDS as readonly string[]).includes(v);
 
-type FeedbackTargetKind = 'card' | 'question' | 'slide' | 'entry';
+/** 2026-12-13 — `step`: ein Schritt eines Ablaufs ohne eigenen Eintrag (eine Wahl, Kapitel, ein Schritt nur mit Bild/Ton/Film …). */
+type FeedbackTargetKind = 'card' | 'question' | 'slide' | 'entry' | 'step';
+const TARGET_KINDS: readonly FeedbackTargetKind[] = ['card', 'question', 'slide', 'entry', 'step'];
 
 /** Worauf eine Rückmeldung zeigt: die Kennungen, die die Baza kennt, und wie es hiess (zum Lesen, falls es sich ändert). */
 export interface FeedbackTarget {
@@ -47,6 +49,12 @@ export interface FeedbackTarget {
   readonly template?: string;
   /** Der Schlüssel der Karte (eine Fassung einer Frage, ein Paar einer Liste …). */
   readonly card?: string;
+  /**
+   * 2026-12-13 (Eigentümer: „auf jeder Folie kommentieren, ob sie gut gebaut ist") — WO im Ablauf: die Kennung des Ablaufs und des
+   * Schrittes (Schritt-Kennungen bleiben bei einem neuen Import desselben JSON). Fehlt bei Rückmeldungen ausserhalb eines Ablaufs.
+   */
+  readonly flow?: string;
+  readonly step?: string;
   /** Wie es dastand. */
   readonly label: string;
 }
@@ -69,12 +77,14 @@ export const FEEDBACK_TEXT_MAX = 4000;
 export function readFeedback(id: string, data: Readonly<Record<string, unknown>>): Feedback | null {
   const tg = typeof data.target === 'object' && data.target !== null ? data.target as Record<string, unknown> : null;
   if (tg === null || !isFeedbackKind(data.category)) return null;
-  const kind = (['card', 'question', 'slide', 'entry'] as const).find((k) => k === tg.kind) ?? 'entry';
+  const kind = TARGET_KINDS.find((k) => k === tg.kind) ?? 'entry';
   const target: FeedbackTarget = {
     kind,
     ...(str(tg.entity) === '' ? {} : { entity: str(tg.entity) }),
     ...(str(tg.template) === '' ? {} : { template: str(tg.template) }),
     ...(str(tg.card) === '' ? {} : { card: str(tg.card) }),
+    ...(str(tg.flow) === '' ? {} : { flow: str(tg.flow) }),
+    ...(str(tg.step) === '' ? {} : { step: str(tg.step) }),
     label: str(tg.label).slice(0, 300)
   };
   return {
@@ -98,14 +108,29 @@ export function cardTarget(card: Card): FeedbackTarget {
     : { kind: 'card', ...(card.entity === undefined ? {} : { entity: card.entity }), template: card.template, card: card.key, label };
 }
 
-/** Gehört eine Rückmeldung zu diesem Ziel? Dieselbe Karte — oder (bei einer Frage, einer Folie) derselbe Eintrag. */
+/**
+ * Gehört eine Rückmeldung zu diesem Ziel? Dieselbe Karte — oder (bei einer Frage, einer Folie) derselbe Eintrag — oder (2026-12-13,
+ * ein Schritt ohne Eintrag) derselbe Schritt desselben Ablaufs.
+ */
 export function sameTarget(a: FeedbackTarget, b: FeedbackTarget): boolean {
   if (a.card !== undefined && b.card !== undefined) return a.card === b.card;
-  return a.entity !== undefined && a.entity === b.entity && (a.template ?? '') === (b.template ?? '');
+  if (a.entity !== undefined || b.entity !== undefined) return a.entity !== undefined && a.entity === b.entity && (a.template ?? '') === (b.template ?? '');
+  return a.flow !== undefined && a.step !== undefined && a.flow === b.flow && a.step === b.step;
+}
+
+/** 2026-12-13 — ein Ziel an seiner Stelle im Ablauf (`FeedbackPlace` in `FeedbackButton.tsx`); ein Ziel mit eigener Stelle bleibt. */
+export function placedTarget(target: FeedbackTarget, place: { readonly flow: string; readonly step: string } | null): FeedbackTarget {
+  if (place === null || target.flow !== undefined) return target;
+  return { ...target, flow: place.flow, step: place.step };
 }
 
 export const feedbackOf = (lib: CogitaLibrary): Feedback[] =>
   lib.docs('feedback').map((d) => readFeedback(d.id, d.data)).filter((f): f is Feedback => f !== null).sort((a, b) => (a.at < b.at ? 1 : -1));
+
+const flowNameOf = (lib: CogitaLibrary, id: string): string | null => {
+  const name = lib.docs('flow').find((d) => d.id === id)?.data.name;
+  return typeof name === 'string' && name !== '' ? name : null;
+};
 
 /**
  * FÜR DIE KI (Abschrift → MCP `get_feedback`): jede Rückmeldung mit bleibenden Namen (`named`: Kennung → Name ohne „@"), der Art
@@ -123,6 +148,9 @@ export function feedbackForAi(lib: CogitaLibrary, named: (id: string) => string)
       ...(f.target.entity === undefined ? {} : { entity: `@${named(f.target.entity)}`, entityTitle: lib.entity(f.target.entity) === undefined ? null : lib.label(lib.entity(f.target.entity)!) }),
       ...(f.target.template === undefined ? {} : { template: `@${named(f.target.template)}`, templateName: lib.templates().find((x) => x.id === f.target.template)?.name ?? null }),
       ...(f.target.card === undefined ? {} : { card: f.target.card }),
+      /* 2026-12-13 — wo im Ablauf: der Ablauf beim bleibenden Namen, der Schritt bei seiner Kennung (wie im JSON des Ablaufs). */
+      ...(f.target.flow === undefined ? {} : { flow: `@${named(f.target.flow)}`, flowName: flowNameOf(lib, f.target.flow) }),
+      ...(f.target.step === undefined ? {} : { step: f.target.step }),
       shownAs: f.target.label
     },
     text: f.text,

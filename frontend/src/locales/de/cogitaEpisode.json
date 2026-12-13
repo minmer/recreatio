@@ -30,7 +30,13 @@
   "stillOpen": { "one": "{count} Gruppe ist noch nicht geprüft.", "other": "{count} Gruppen sind noch nicht geprüft." },
   "restart": "Von vorn beginnen",
   "toList": "Alle Episoden",
+  "revision": "Wiederholung",
+  "revisionHint": "Fragt jedes Thema dieser Episode noch einmal — mit den eigenen Fragen der Basis, ohne die Geschichte.",
   "sheet": {
+    "revisionTitle": "Wiederholung: alles, was dir begegnet ist",
+    "revisionSays": { "one": "{count} Thema aus dieser Episode, gefragt mit den eigenen Fragen der Basis — von der Geschichte brauchst du nichts.", "other": "{count} Themen aus dieser Episode, gefragt mit den eigenen Fragen der Basis — von der Geschichte brauchst du nichts." },
+    "revisionStart": "Wiederholung starten",
+    "revisionCounts": "Deine Antworten zählen für dein Wissen, wie in jeder Wiederholung.",
     "checkpointTitle": "Ein guter Moment zum Prüfen",
     "checkpointNamed": "Haltepunkt: {name}",
     "closingTitle": "Abschlussprüfung",
@@ -46,6 +52,19 @@
     "stop": "Prüfen beenden",
     "next": "Nächste Frage",
     "finish": "Fertig"
+  },
+  "flow": {
+    "missing": "Der Ablauf dieser Folge fehlt. Wähle ihn im Editor der Folge oder importiere ihn erneut.",
+    "walked": "Gegangen: {percent} %",
+    "steps": { "one": "{count} Schritt", "other": "{count} Schritte" },
+    "listenAgain": "Zurück zu „{name}“",
+    "listenAgainHere": "Zurück in die Geschichte",
+    "field": "Ablauf der Geschichte",
+    "none": "— Teile (kein Ablauf) —",
+    "editHint": "Die Folge spielt diesen Ablauf: seine Schritte tragen Text, Ton und Fragen. Teile, Marken und Fragen an Zeitpunkten werden nicht verwendet; Haltepunkte stehen nach Schritten.",
+    "longFileHint": "Optional: eine lange Aufnahme der ganzen Geschichte; jeder Schritt sagt dann, wo er beginnt („at“).",
+    "checkpointsHint": "Ein Haltepunkt wird angeboten, wenn der Lernende seinen Schritt verlässt. Ohne eigene Gruppen: alles, was die gegangenen Schritte seit dem vorigen Haltepunkt verlinkt haben.",
+    "afterStep": "Nach dem Schritt {name}"
   },
   "edit": {
     "gone": "Diese Episode gibt es nicht mehr.",

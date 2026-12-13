@@ -23,7 +23,8 @@ const workspace = await mkdtemp(join(tmpdir(), 'app-layers-format-'));
 const entry = join(workspace, 'entry.ts');
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(entry, `
-export { LAYERS_EXAMPLE, layersDescription } from '${app}cogita/layers/layersFormat';
+export { LAYERS_EXAMPLE, layersDescription, STORY_FORMAT_EXAMPLE, storiesDescription } from '${app}cogita/layers/layersFormat';
+export { episodeMediaForAi } from '${app}aiAccess/aiSnapshot';
 export { planImport, importProblems, applyImport, exportCourse, courseDescription } from '${app}cogita/json';
 export { layerFindings } from '${app}cogita/layers/layerChecks';
 export { MemoryStore, memoryBase } from '${app}cogita/memoryBase';
@@ -69,7 +70,8 @@ const packaged = new Map(EX.media.map((m) => [m.package, 'ok']));
   check('the example plans without an error', 'error' in plan ? plan.error : null, null);
   if (!('error' in plan)) {
     const without = M.importProblems(writer, plan);
-    check('without the package the import reports the three media as missing (blocked)', without.blocked.filter((m) => /media|nagra|plik|Medi/i.test(m)).length >= 3, true);
+    /* 2026-12-13 (S15, documentation/cogita-stories) — zuerst JSON, Dateien freiwillig: ein angegebenes Medium ohne Datei blockiert nie. */
+    check('without the package the import is not blocked by the media (declared, files attached later — S15)', without.blocked.filter((m) => /media|nagra|plik|Medi/i.test(m)), []);
     const withPackage = M.importProblems(writer, plan, packaged);
     check('with the package (every "package" path present) the example has no blocking problem', withPackage.blocked, []);
     if (withPackage.kept.length > 0) console.log(`     warnings kept: ${withPackage.kept.join(' | ')}`);
@@ -115,6 +117,82 @@ const packaged = new Map(EX.media.map((m) => [m.package, 'ok']));
   check('guide-good-world and guide-world-map name the layers', [good.includes('## 1.7a Layers') && good.includes('guide-layers'), map.includes('## 5c. Warstwy')], [true, true]);
   const formats = await readFile('scripts/import-formats.mjs', 'utf8');
   check('import-formats registers guide-layers and example-layers', [formats.includes("id: 'guide-layers'"), formats.includes("id: 'example-layers'")], [true, true]);
+}
+
+/* == 6. Odcinki auf Abläufen (2026-12-13, documentation/cogita-stories P5) ======================================================== */
+{
+  const part = M.storiesDescription();
+  const SX = M.STORY_FORMAT_EXAMPLE;
+  check('stories: the course description carries the section "Episode flows and media on slides" (inside the part „Warstwy")', [M.layersDescription().includes(part), M.courseDescription().includes(part)], [true, true]);
+  check('stories: the section carries its small example verbatim', part.includes(JSON.stringify(SX)), true);
+  const keys = ['"flow"', '"use": "episode"', '"audio"', '"music"', '"music": null', '"video"', '"image"', '"alt"', '"sync"', '"syncFile"', '"at"', '"speaker"', '"links"', '"pause"', '"after"', '"predict": true',
+    'image/webp', 'image/svg+xml', 'WEBVTT', 'start_upload', 'check_import', 'cards.episodeMedia', '"syncCoverage"', '"notAttached"', 'guide-stories', 'example-story',
+    'story.flowMissing', 'story.unreachable', 'story.choiceNoWayOn', 'story.otherOwner', 'story.checkpointStep', 'story.mediaMissing', 'story.mediaUnreadable', 'story.pastEnd', 'story.syncOrder',
+    'story.imageNoAlt', 'story.longListening', 'story.wrongNowhere', 'story.syncUnmatched', 'story.vtt', 'story.mediaKind', 'story.noAudio', 'story.musicNeverStops', 'story.branchNoRejoin'];
+  check('stories: the section names every step key, the media kinds, the checks, the setup field, the guide and the example', keys.filter((k) => !part.includes(k)), []);
+  const langs = {};
+  for (const l of ['en', 'de', 'pl']) langs[l] = Object.keys(JSON.parse(await readFile(`src/locales/${l}/cogitaDataFormat.json`, 'utf8')).stories ?? {});
+  check('stories: the same keys in en, de and pl', [langs.de, langs.pl], [langs.en, langs.en]);
+
+  const packagedStory = new Map(SX.media.map((m) => [m.package, 'ok']));
+  const store = new M.MemoryStore('opowiesc-test', 'opowiesc-obszar');
+  const writer = new M.CogitaLibrary(store, true);
+  const plan = M.planImport(writer, SX);
+  check('stories: the small example plans without an error', 'error' in plan ? plan.error : null, null);
+  if (!('error' in plan)) {
+    check('stories: the JSON alone (no files) has no blocking problem (S15)', M.importProblems(writer, plan).blocked, []);
+    const problems = M.importProblems(writer, plan, packagedStory);
+    check('stories: with the package the small example has no blocking problem', problems.blocked, []);
+    if (problems.kept.length > 0) console.log(`     warnings kept: ${problems.kept.join(' | ')}`);
+    await M.applyImport(writer, plan, () => undefined, [], packagedStory);
+    const lib = new M.CogitaLibrary(store, false);
+    const out = M.exportCourse(lib, 'opowiesc');
+    const flow = out.flows?.find((f) => f.ref === '@jaskinia/f/jaskinia');
+    const ep = out.episodes?.find((e) => e.ref === '@jaskinia/ep/jaskinia');
+    check('stories: export keeps "use": "episode" on the flow and "flow" (@name), "pause" and the checkpoint "after" on the episode',
+      [flow?.use, ep?.flow, ep?.pause, ep?.checkpoints?.[0]?.after], ['episode', '@jaskinia/f/jaskinia', 1, 'dobrze']);
+    const naciek = flow?.graph?.nodes?.find((n) => n.id === 'naciek')?.config ?? {};
+    check('stories: export keeps the step keys (media as @name, alt, sync, speaker)',
+      [naciek.audio, naciek.music, naciek.image, naciek.alt, naciek.speaker, (naciek.sync ?? []).length],
+      ['@jaskinia/m/s01', '@jaskinia/m/tlo', '@jaskinia/m/naciek', 'Latarka oświetla biały naciek na ścianie jaskini', '@jaskinia/p/przewodnik', 2]);
+    check('stories: "music": null survives the round trip', flow?.graph?.nodes?.find((n) => n.id === 'dobrze')?.config?.music, null);
+    const findings = M.layerFindings(lib, packagedStory);
+    check('stories: the layer checks find nothing that must be fixed, and the episode\'s own question in its flow is not layer.boundInBaseFlow',
+      [findings.filter((f) => f.weight === 'must').map((f) => f.code), findings.some((f) => f.code === 'layer.boundInBaseFlow')], [[], false]);
+    if (findings.length > 0) console.log(`     findings: ${findings.map((f) => `${f.code}(${f.weight})`).join(', ')}`);
+
+    /* cards.episodeMedia: Schritte mit/ohne Ton, Karaoke, Dauer, Bilder, Musik. */
+    check('cards.episodeMedia: the small example — 4 steps, 2 with audio (narration, the question read aloud), 1 with sync, 10 s, 1 image, 1 music start', M.episodeMediaForAi(lib), [{
+      episode: '@jaskinia/ep/jaskinia', name: 'W jaskini', kind: 'story', flow: '@jaskinia/f/jaskinia', longFile: null,
+      steps: 4, withAudio: 2, withoutAudio: 2, withSync: 1, syncCoverage: 0.5,
+      declared: 5, withFile: 0, notAttached: ['@jaskinia/m/s01', '@jaskinia/m/tlo', '@jaskinia/m/naciek', '@jaskinia/m/portret', '@jaskinia/m/q01'], duration: 10, images: 1, music: 1
+    }]);
+  }
+  {
+    const storeL = new M.MemoryStore('warstwy-test-2', 'warstwy-obszar');
+    const writerL = new M.CogitaLibrary(storeL, true);
+    const planL = M.planImport(writerL, EX);
+    if (!('error' in planL)) await M.applyImport(writerL, planL, () => undefined, [], packaged);
+    const libL = new M.CogitaLibrary(storeL, false);
+    check('cards.episodeMedia: segment episodes — segments with their clips added up; one file with markers counts its long file', M.episodeMediaForAi(libL), [
+      { episode: '@warstwy/ep/iss', name: 'Misja ISS', kind: 'audio', flow: null, longFile: null, steps: 2, withAudio: 2, withoutAudio: 0, withSync: 0, syncCoverage: 0, declared: 2, withFile: 0, notAttached: ['@warstwy/m/iss-1', '@warstwy/m/iss-2'], duration: 179 },
+      { episode: '@warstwy/ep/iss-film', name: 'Misja ISS — film', kind: 'video', flow: null, longFile: '@warstwy/m/iss-film', steps: 2, withAudio: 2, withoutAudio: 0, withSync: 0, syncCoverage: 0, declared: 1, withFile: 0, notAttached: ['@warstwy/m/iss-film'], duration: 240 }
+    ]);
+    const none = await M.memoryBase({ format: 'recreatio.cogita.course', kinds: EX.kinds, entities: EX.entities.filter((e) => e.data.scope === undefined) });
+    check('cards.episodeMedia: nothing for a base without episodes', 'error' in none ? none.error : M.episodeMediaForAi(none.lib), null);
+  }
+
+  /* Die Leitfäden und die Anmeldung der Formate. */
+  const stories = await readFile('../templates/cogita/opowiesci-AI.md', 'utf8');
+  check('guide-stories: part 12 teaches writing a story (stages, opening, stakes, what goes wrong, reasons, interactions, rhythm, ear) and keeps the old parts',
+    ['## 12. ', '### 12.1', '### 12.2', '### 12.3', '### 12.4', '### 12.5', '### 12.6', '### 12.7', '### 12.8', '### 12.9', 'guide-good-world', 'guide-world-map', '## 8g.', 'example-story-unit', '"use": "episode"', 'story.choiceNoWayOn', 'nieobowiązkowe']
+      .filter((k) => !stories.includes(k)), []);
+  check('guide-stories keeps CRLF line ends', stories.includes('\r\n') && !/[^\r]\n/.test(stories), true);
+  const layersGuide = await readFile('../templates/cogita/warstwy-AI.md', 'utf8');
+  check('guide-layers: an episode can be a flow', ['"flow"', '"after": "<step id>"', 'guide-stories', 'example-story', 'JSON first, files optional'].filter((k) => !layersGuide.includes(k)), []);
+  const formats = await readFile('scripts/import-formats.mjs', 'utf8');
+  check('import-formats registers example-story from STORY_EXAMPLE, keeps the old story course as example-story-unit, and guide-stories',
+    [formats.includes("export { STORY_EXAMPLE } from"), formats.includes("id: 'example-story', group"), formats.includes("['example-story-unit', 'przyklad-opowiesc.json']"), formats.includes("id: 'guide-stories'")], [true, true, true, true]);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

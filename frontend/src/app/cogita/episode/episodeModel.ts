@@ -16,7 +16,8 @@
 
 import type { Card } from '../cardBasics';
 import type { FlowPosition } from '../learn';
-import { EPISODE_POSITION, NO_LINKS, type Checkpoint, type Episode, type EpisodeQuestion, type Links, type Segment } from '../layers/layers';
+import { EPISODE_POSITION, NO_LINKS, readLinks, type Checkpoint, type Episode, type EpisodeQuestion, type Links, type Segment } from '../layers/layers';
+import { latestLinkingStep, storySpotOf, storySpotText, walkGroups, type StorySpot } from '../story/storyCore';
 
 /* -- Zeitleiste ----------------------------------------------------------------------------------------------------------- */
 
@@ -416,3 +417,269 @@ export function listenAgainFor(tl: Timeline, cursor: Cursor, group: string | nul
   const c = { seg: hit.seg, local: hit.local };
   return { cursor: c, at: at(c), segment: tl.spans[hit.seg]!.segment, from: hit.kind === 'marker' ? 'marker' : 'segment' };
 }
+
+/* == 2026-12-13 — EIN ODCINEK AUF EINEM ABLAUF (documentation/cogita-stories/SPEC.md §1, DESIGN.md §2.6/§3.3, P3) ================== */
+/*
+  Dieselbe Bedeutung wie oben, nur ist die Zeitleiste der GEGANGENE WEG: die Schritte des Ablaufs in der Reihenfolge des ersten Besuchs.
+  <code>
+    Verweise     was ein Schritt verlinkt (`stepLinks`: die Gruppe seiner Frage, seine Folie, worüber sie ist, "links")
+    Haltepunkt   "after": "<schritt>" — angeboten, wenn der Lernende den Schritt verlässt; Gruppen genannt oder alles seit dem
+                 vorigen Haltepunkt des Weges (`walkGroups`)
+    Fällig       die Gruppen vorbeigegangener Haltepunkte und verlassener Frage-Schritte (keine Vorhersage); am Ende alles Verlinkte
+    Gefragt      `asked:<gruppe>@<schritt>` — der letzte gegangene Schritt, der sie bis dahin verlinkte; offen ist, was seit seinem
+                 letzten Verweis nicht gefragt wurde (eine Antwort im Ablauf selbst zählt wie eine am Haltepunkt)
+    Stelle       `episode:<id>` mit step "<schritt>@<sekunde>", visited = der Weg, chapters = p:cp:<id> / asked:… (nur wachsend)
+  </code>
+*/
+
+/** Was ein Schritt verlinkt (Kennung des Schrittes → Verweise). */
+export type StepLinksOf = (step: string) => Links;
+
+/** Der Ablauf eines Odcinek, wie das Modell ihn braucht. */
+export interface WalkModel {
+  readonly episode: Episode;
+  /** Die Kennung des Ablaufs. */
+  readonly flow: string;
+  /** Die Schritte des Graphen (in seiner Reihenfolge). */
+  readonly steps: readonly string[];
+  readonly linksOf: StepLinksOf;
+  /** Schritte, die eine Frage stellen, die zählt (eine Vorhersage nicht). */
+  readonly asking: ReadonlySet<string>;
+}
+
+/** Ein Schritt, wie das Modell ihn liest (`GraphNode` genügt). */
+export interface WalkNode {
+  readonly id: string;
+  readonly type: string;
+  readonly config: Readonly<Record<string, unknown>>;
+}
+
+/** Das Modell: Verweise je Schritt (`linksOf`, z. B. aus `flowStepLinks`). */
+export function walkModel(episode: Episode, flow: string, nodes: readonly WalkNode[], linksOf: StepLinksOf): WalkModel {
+  const asking = new Set(nodes.filter((n) => (n.type === 'question' && n.config.predict !== true) || (n.type === 'scene' && n.config.question === true)).map((n) => n.id));
+  /* Eine Vorhersage zählt nie: sie verlinkt die Gruppe ihrer Frage nicht (sonst öffnete sie eine eben gefragte Gruppe wieder) — nur ihre "links". */
+  const predicts = new Map(nodes.filter((n) => n.type === 'question' && n.config.predict === true).map((n) => [n.id, new Set(readLinks(n.config.links).groups.map(bareGroup))] as const));
+  const of = (s: string): Links => {
+    const l = linksOf(s) ?? NO_LINKS;
+    const own = predicts.get(s);
+    return own === undefined ? l : { ...l, groups: l.groups.filter((g) => own.has(bareGroup(g))) };
+  };
+  return { episode, flow, steps: nodes.map((n) => n.id), linksOf: of, asking };
+}
+
+export interface WalkState {
+  /** Die gegangenen Schritte (erster Besuch). */
+  readonly walked: readonly string[];
+  /** Vorbeigegangene Haltepunkte (`cp:<id>`). */
+  readonly passed: ReadonlySet<string>;
+  /** Je Gruppe: nach welchem Schritt sie gefragt wurde (`''`: vor jedem Verweis). */
+  readonly asked: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Wo der Lernende steht: Schritt und Sekunde der Wiedergabe in ihm. */
+  readonly spot: StorySpot;
+  readonly done: boolean;
+}
+
+export const freshWalk = (): WalkState => ({ walked: [], passed: new Set(), asked: new Map(), spot: { step: null, second: 0 }, done: false });
+
+const unionOrdered = (a: readonly string[], b: readonly string[]): string[] => { const seen = new Set(a); return [...a, ...b.filter((x) => !seen.has(x) && (seen.add(x), true))]; };
+
+/**
+ * Der Stand aus der Stelle des Odcinek (`episode:<id>`) — dazu der Weg aus der Stelle des Ablaufs selbst (`FlowPlayer` schreibt sie;
+ * beide wachsen, sie werden vereint). Schritte, die es im Graphen nicht mehr gibt, fallen aus dem Weg.
+ */
+export function readWalk(m: WalkModel, pos: FlowPosition | undefined, flowPos?: FlowPosition): WalkState {
+  const known = new Set(m.steps);
+  const walked = unionOrdered((pos?.visited ?? []).filter((s) => known.has(s)), (flowPos?.visited ?? []).filter((s) => known.has(s)));
+  if (pos === undefined) return { ...freshWalk(), walked };
+  const passed = new Set<string>();
+  const asked = new Map<string, Set<string>>();
+  for (const c of pos.chapters ?? []) {
+    if (c.startsWith(PASSED)) passed.add(c.slice(PASSED.length));
+    else if (c.startsWith(ASKED)) {
+      const rest = c.slice(ASKED.length);
+      const k = rest.lastIndexOf('@');
+      const g = k < 0 ? rest : rest.slice(0, k);
+      asked.set(g, new Set([...(asked.get(g) ?? []), k < 0 ? '' : rest.slice(k + 1)]));
+    }
+  }
+  const spot = storySpotOf(pos.step);
+  return { walked, passed, asked, spot: spot.step !== null && known.has(spot.step) ? spot : { step: null, second: 0 }, done: pos.done === true };
+}
+
+/** Die Stelle zum Speichern (`Learner.keepPosition`). */
+export function walkPositionOf(m: WalkModel, s: WalkState, now = Date.now()): FlowPosition {
+  const chapters = [...[...s.passed].map((id) => `${PASSED}${id}`), ...[...s.asked].flatMap(([g, after]) => [...after].map((a) => `${ASKED}${g}@${a}`))];
+  return {
+    flow: EPISODE_POSITION(m.episode.id), step: storySpotText(s.spot), visited: [...s.walked], chapters, at: now,
+    ...(s.done ? { done: true } : {}), ...(m.episode.ref === undefined ? {} : { ref: positionRef(m.episode.ref) })
+  };
+}
+
+/** Ein neuer Schritt (Meldung des Ablauf-Spielers): der Weg wächst, die Stelle wandert (Sekunde 0 auf einem anderen Schritt). */
+export function walkTo(m: WalkModel, s: WalkState, step: string | null, visited: readonly string[]): WalkState {
+  const known = new Set(m.steps);
+  const walked = unionOrdered(s.walked, [...visited, ...(step === null ? [] : [step])].filter((x) => known.has(x)));
+  const spot = step === null || !known.has(step) ? s.spot : step === s.spot.step ? s.spot : { step, second: 0 };
+  return walked.length === s.walked.length && spot === s.spot ? s : { ...s, walked, spot };
+}
+
+/** Die Sekunde im laufenden Schritt. */
+export const walkSecond = (s: WalkState, step: string, second: number): WalkState =>
+  (s.spot.step === step && Math.abs(s.spot.second - second) < 0.05 ? s : { ...s, spot: { step, second: Math.max(0, second) } });
+
+/** Ein Haltepunkt ist vorbei. */
+export const walkPass = (s: WalkState, cpIds: readonly string[]): WalkState =>
+  (cpIds.every((x) => s.passed.has(x)) ? s : { ...s, passed: new Set([...s.passed, ...cpIds]) });
+
+/** Der Schritt, an dem ein Haltepunkt steht — `null`: keiner auf dem Weg. */
+const cpIndex = (s: WalkState, cp: Checkpoint): number => (cp.after === undefined ? -1 : s.walked.indexOf(cp.after));
+
+/** Die Gruppen eines Haltepunkts auf diesem Weg. */
+export const walkCheckpointGroups = (m: WalkModel, s: WalkState, cp: Checkpoint): string[] => walkGroups(m.episode, cp, s.walked, m.linksOf).map(bareGroup);
+
+/** Der letzte gegangene Schritt, der die Gruppe verlinkt (Index im Weg; -1: keiner). */
+function latestWalkLink(m: WalkModel, s: WalkState, group: string): number {
+  for (let i = s.walked.length - 1; i >= 0; i -= 1) if (m.linksOf(s.walked[i]!).groups.map(bareGroup).includes(group)) return i;
+  return -1;
+}
+
+/** Die Gruppe ist gefragt (richtig oder falsch) — gemerkt mit dem Schritt, der sie zuletzt verlinkte. */
+export function walkAsked(m: WalkModel, s: WalkState, group: string): WalkState {
+  const g = bareGroup(group);
+  if (g === '') return s;
+  const i = latestWalkLink(m, s, g);
+  const after = i < 0 ? '' : s.walked[i]!;
+  if (s.asked.get(g)?.has(after) === true) return s;
+  const asked = new Map(s.asked);
+  asked.set(g, new Set([...(s.asked.get(g) ?? []), after]));
+  return { ...s, asked };
+}
+
+/** Wurde die Gruppe seit ihrem letzten Verweis auf dem Weg gefragt? */
+export function walkAskedSinceLinked(m: WalkModel, s: WalkState, group: string): boolean {
+  const marks = s.asked.get(group);
+  if (marks === undefined || marks.size === 0) return false;
+  const need = latestWalkLink(m, s, group);
+  for (const a of marks) if ((a === '' ? -1 : s.walked.indexOf(a)) >= need) return true;
+  return false;
+}
+
+/** Fällig: die Gruppen vorbeigegangener Haltepunkte (in der Reihenfolge ihrer Schritte) und gegangener Frage-Schritte; am Ende alles. */
+function walkDue(m: WalkModel, s: WalkState, atEnd: boolean): string[] {
+  type Item = { readonly at: number; readonly groups: readonly string[] };
+  const items: Item[] = [];
+  for (const cp of m.episode.checkpoints) {
+    if (!s.passed.has(`cp:${cp.id}`)) continue;
+    const at = cpIndex(s, cp);
+    items.push({ at: at < 0 ? s.walked.length : at + 0.5, groups: walkCheckpointGroups(m, s, cp) });
+  }
+  /* Der Frage-Schritt, auf dem der Lernende steht, ist noch nicht vorbei. */
+  s.walked.forEach((step, at) => { if (m.asking.has(step) && step !== s.spot.step) items.push({ at, groups: m.linksOf(step).groups.map(bareGroup) }); });
+  const out = items.sort((a, b) => a.at - b.at).flatMap((x) => x.groups);
+  if (atEnd || s.done) for (const step of s.walked) out.push(...m.linksOf(step).groups.map(bareGroup));
+  return uniq(out);
+}
+
+/** DIE OFFENEN GRUPPEN des Weges: fällig und seit dem letzten Verweis nicht gefragt. */
+export const walkPending = (m: WalkModel, s: WalkState, atEnd = false): string[] => walkDue(m, s, atEnd).filter((g) => !walkAskedSinceLinked(m, s, g));
+
+/** Was ein Haltepunkt (oder mehrere nach demselben Schritt) anbietet: die mitgenommenen Gruppen (schon vorher offen), dann die neuen. */
+export function walkOffer(m: WalkModel, s: WalkState, cpIds: string | readonly string[]): { carried: string[]; fresh: string[] } {
+  const keys = (typeof cpIds === 'string' ? [cpIds] : cpIds).map((id) => `cp:${id}`);
+  const before = new Set(walkPending(m, { ...s, passed: new Set([...s.passed].filter((x) => !keys.includes(x))) }));
+  const all = walkPending(m, walkPass(s, keys));
+  return { carried: all.filter((g) => before.has(g)), fresh: all.filter((g) => !before.has(g)) };
+}
+
+/** Die Schlussprüfung: alles noch Offene am Ende des Ablaufs. */
+export const walkClosing = (m: WalkModel, s: WalkState): string[] => walkPending(m, s, true);
+
+/**
+ * WELCHE SCHRITTE EBEN VERLASSEN WURDEN — nach ihnen stehen die Haltepunkte ("after"). `prev`: der vorige Schritt DIESES Ablaufs (ein
+ * Unterablauf dazwischen zählt nicht); er ist verlassen, wenn der neue über eine Kante des Graphen folgt (ein Weitergehen — kein
+ * Sprung „posłuchaj jeszcze raz", kein Zurückholen der gemerkten Stelle) oder der Ablauf endet; am Ende auch der letzte Schritt.
+ */
+export function leftSteps(prev: string | null, e: { readonly step: string | null; readonly ended: boolean }, isEdge: (from: string, to: string) => boolean): string[] {
+  const out: string[] = [];
+  if (prev !== null && prev !== e.step && (e.ended || (e.step !== null && isEdge(prev, e.step)))) out.push(prev);
+  if (e.ended && e.step !== null && !out.includes(e.step)) out.push(e.step);
+  return out;
+}
+
+/**
+ * Die Haltepunkte, die nach diesen Schritten kommen und noch nicht vorbei sind (in der Reihenfolge der Schritte, dann der Liste); am
+ * Ende (`atEnd`) dazu die ohne "after" („am Ende").
+ */
+export const checkpointsDue = (m: WalkModel, s: WalkState, left: readonly string[], atEnd = false): Checkpoint[] => [
+  ...left.flatMap((step) => m.episode.checkpoints.filter((c) => c.after === step && !s.passed.has(`cp:${c.id}`))),
+  ...(atEnd ? m.episode.checkpoints.filter((c) => c.after === undefined && !s.passed.has(`cp:${c.id}`)) : [])
+];
+
+/** „Posłuchaj jeszcze raz" auf dem Weg: der letzte gegangene Schritt, der die Gruppe (oder einen Turm der Frage) verlinkt — sonst die Stelle. */
+export function walkListenAgain(m: WalkModel, s: WalkState, group: string | null, towers: readonly string[] = []): { readonly step: string; readonly from: 'linked' | 'current' } | null {
+  const hit = latestLinkingStep(s.walked, group === null ? null : bareGroup(group), (x) => ({ ...m.linksOf(x), groups: m.linksOf(x).groups.map(bareGroup) }), towers);
+  if (hit !== null) return { step: hit, from: 'linked' };
+  return s.spot.step === null ? null : { step: s.spot.step, from: 'current' };
+}
+
+/** Die Schritte in der Reihenfolge eines Weges ohne Lernenden (Breite zuerst ab dem Anfang, dann der Rest) — für Vorgaben im Editor. */
+export function graphOrder(start: string | null, nodes: readonly { readonly id: string }[], edges: readonly { readonly from: string; readonly to: string }[]): string[] {
+  const ids = nodes.map((n) => n.id);
+  const seen = new Set<string>();
+  const queue = start !== null && ids.includes(start) ? [start] : ids.slice(0, 1);
+  const out: string[] = [];
+  while (queue.length > 0) {
+    const x = queue.shift()!;
+    if (seen.has(x)) continue;
+    seen.add(x);
+    out.push(x);
+    for (const e of edges) if (e.from === x && !seen.has(e.to)) queue.push(e.to);
+  }
+  return [...out, ...ids.filter((x) => !seen.has(x))];
+}
+
+/** Wie viel gegangen ist (0…1) — Fortschritt, nie Kenntnis; Zweige werden nicht alle gegangen, so ist erst das Ende 1. */
+export const walkShare = (m: WalkModel, s: WalkState): number => (s.done ? 1 : m.steps.length === 0 ? 0 : Math.min(0.99, s.walked.length / m.steps.length));
+
+/** Die Sekunde, an der der Ablauf-Spieler weiterspielt: nur wenn er am selben Schritt beginnt (seine eigene Stelle), sonst 0. */
+export const resumeSecond = (s: WalkState, flowStep: string | undefined): number => (s.spot.step !== null && s.spot.step === flowStep ? s.spot.second : 0);
+
+/* == 2026-12-13 (S16, Eigentümer: „am Ende eine Powtórka über alles, was gefragt wurde — nicht in der Form der Geschichte") ========== */
+/*
+  DIE POWTÓRKA AM ENDE EINES ODCINEK ist unabhängig von der Geschichte: jede Gruppe, der der Lernende begegnet ist, einmal — gefragt
+  mit einer Frage der BASIS (`revisionAsks` in `episodeLib.ts`). Hier nur, welche Gruppen das sind und welche Fragen die Geschichte
+  schon zeigte (sie kommen als Fassung zuletzt).
+*/
+
+/**
+ * Die Gruppen, denen der Lernende auf dem Weg begegnet ist: was gegangene Schritte verlinken (die Gruppe einer gestellten Frage, die
+ * "links" einer Folie …) und die Gruppen vorbeigegangener Haltepunkte — in der Reihenfolge der ersten Begegnung, gefragt oder nicht.
+ */
+export function walkMet(m: WalkModel, s: WalkState): string[] {
+  const out: string[] = [];
+  for (const step of s.walked) out.push(...m.linksOf(step).groups.map(bareGroup));
+  for (const cp of m.episode.checkpoints) if (s.passed.has(`cp:${cp.id}`)) out.push(...walkCheckpointGroups(m, s, cp));
+  return uniq(out.filter((g) => g !== ''));
+}
+
+/** Dasselbe für ein Odcinek aus Segmenten: was vorbeigegangene Segmente, Marken, Fragen und Haltepunkte verlinken. */
+export function timelineMet(tl: Timeline, s: EpisodeState, groupOf: GroupOf): string[] {
+  const out: string[] = [];
+  for (const e of tl.events) {
+    if (!s.passed.has(e.id)) continue;
+    out.push(...(e.kind === 'checkpoint' ? checkpointGroups(tl, e, groupOf) : groupsLinkedBy(e, groupOf)));
+  }
+  return uniq(out.map(bareGroup).filter((g) => g !== ''));
+}
+
+/** Die Fragen (Einträge, wie im Ablauf geschrieben: Kennung oder `@name`), die gegangene Frage-Schritte stellten — auch Vorhersagen. */
+export const walkQuestions = (nodes: readonly WalkNode[], walked: readonly string[]): string[] => {
+  const on = new Set(walked);
+  return uniq(nodes.filter((n) => n.type === 'question' && on.has(n.id))
+    .map((n) => (typeof n.config.of === 'string' && n.config.of !== '' ? n.config.of : typeof n.config.card === 'string' ? n.config.card : ''))
+    .filter((q) => q !== ''));
+};
+
+/** Die Fragen vorbeigegangener Fragen an Zeitpunkten (Segmente). */
+export const timelineQuestions = (tl: Timeline, s: EpisodeState): string[] =>
+  uniq(tl.events.filter((e) => e.kind === 'question' && s.passed.has(e.id)).map((e) => e.question!.question));

@@ -1,0 +1,54 @@
+/*
+ * 2026-12-13 — DIE BÜHNE EINER GESCHICHTE (`story/StoryStage.tsx`, `story/Karaoke.tsx`): die Leiste Lesen | Hören unter der Kopfzeile,
+ * wer spricht, Bild und Film über dem Text, der gesprochene Satz hervorgehoben.
+ */
+
+.cg-stage-tools { display: grid; gap: var(--wk-space-2); min-width: 0; }
+.cg-stage-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); min-width: 0; }
+.cg-stage-modes { display: inline-flex; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); overflow: hidden; }
+.cg-stage-mode {
+  border: 0;
+  background: transparent;
+  color: var(--wk-muted);
+  font: inherit;
+  font-size: var(--wk-text-sm);
+  padding: 0.35rem 0.8rem;
+  cursor: pointer;
+}
+.cg-stage-modes .cg-stage-mode + .cg-stage-mode { border-left: 1px solid var(--wk-line); }
+.cg-stage-bar > .cg-stage-mode { border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); }
+.cg-stage-mode.is-on { background: var(--wk-soft); color: var(--wk-ink); font-weight: 600; }
+.cg-stage-mode:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 1px; }
+.cg-stage-speed { display: inline-flex; align-items: center; gap: 0.375rem; font-size: var(--wk-text-sm); }
+.cg-stage-speed select { font: inherit; }
+.cg-stage-time { font-size: var(--wk-text-sm); font-variant-numeric: tabular-nums; }
+.cg-stage-note { margin: 0; }
+
+/* -- Wer spricht, Bild, Film ------------------------------------------------------------------- */
+.cg-stage-top { display: grid; gap: var(--wk-space-3); min-width: 0; margin-bottom: var(--wk-space-3); }
+.cg-stage-speaker { display: flex; align-items: center; gap: var(--wk-space-2); min-width: 0; }
+.cg-stage-face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--wk-soft);
+  color: var(--wk-muted);
+  font-weight: 700;
+}
+.cg-stage-face img { width: 100%; height: 100%; object-fit: cover; }
+.cg-stage-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cg-stage-figure { margin: 0; min-width: 0; }
+.cg-stage-image, .cg-stage-figure img { display: block; max-width: 100%; max-height: 60vh; height: auto; margin: 0 auto; border-radius: var(--wk-radius-sm); }
+.cg-stage-video { min-width: 0; }
+
+/* -- Mitlesen ---------------------------------------------------------------------------------- */
+.cg-karaoke { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.cg-karaoke-span { cursor: pointer; border-radius: var(--wk-radius-sm); transition: background-color 0.2s ease, color 0.2s ease; }
+.cg-karaoke-span:hover { background: var(--wk-soft); }
+.cg-karaoke-span:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 1px; }
+.cg-karaoke-span.is-live { background: var(--wk-accent-soft, var(--wk-soft)); color: var(--wk-ink); box-shadow: 0 0 0 0.15rem var(--wk-accent-soft, var(--wk-soft)); }
+@media (prefers-reduced-motion: reduce) { .cg-karaoke-span { transition: none; } }

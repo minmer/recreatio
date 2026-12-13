@@ -6,10 +6,16 @@
  * (`rc-media-<baza>`), VERSIEGELT, Stück für Stück, wie sie vom Dienst kommen. Der Service Worker (`media-sw.js`) und das
  * Abspielen ohne Worker sehen zuerst dort nach. Offene Bytes und Schlüssel kommen nie auf die Platte. Im strengen Betrieb
  * („tab": das Gerät behält nichts) bleibt auch der Cache leer.
+ *
+ * 2026-12-13 (Geschichten, P1): ein Odcinek auf einem Ablauf (oder ein Ablauf mit Medien an den Schritten) hält ALLE seine Medien —
+ * die lange Aufnahme, Ton/Musik/Film/Bild jedes Schrittes und der Folie, die er zeigt, die Bilder der Sprecher
+ * (`story/storyCore.ts` `episodeMediaRefs`): `storyMediaDocs`, `keepStoryOffline`.
  */
 
-import type { MediaDoc } from '../layers/layers';
+import { readGraph } from '../graph';
+import type { Episode, MediaDoc } from '../layers/layers';
 import type { CogitaLibrary } from '../store';
+import { episodeBindingsOf, episodeMediaRefs, lookupOfLib, mediaDocOf } from '../story/storyCore';
 import { mediaCacheName, mediaCacheUrl, MEDIA_CACHE_ORIGIN } from './mediaSeal';
 import { fetchSealedPiece, mediaAccessOf, openMedia } from './mediaStore';
 
@@ -62,4 +68,36 @@ export async function dropOffline(lib: CogitaLibrary, keep: readonly MediaDoc[] 
     const fileId = request.url.startsWith(MEDIA_CACHE_ORIGIN) ? request.url.slice(MEDIA_CACHE_ORIGIN.length).split('/')[0] ?? '' : '';
     if (!keepIds.has(fileId)) await cache.delete(request);
   }
+}
+
+/**
+ * Die Medien einer Geschichte: eines Odcinek (mit seinem gebundenen Ablauf) oder eines Ablaufs allein (`episode` null) — als Docs,
+ * ohne Doppelte, nur die mit einer Datei. `flowId`: der Ablauf, wenn der Aufrufer ihn schon kennt (sonst aus der Bindung).
+ */
+export function storyMediaDocs(lib: CogitaLibrary, episode: Pick<Episode, 'id' | 'media' | 'segments' | 'flow'> | null, flowId?: string | null): MediaDoc[] {
+  const flow = flowId ?? (episode === null ? undefined : episodeBindingsOf(lib).byEpisode.get(episode.id)) ?? null;
+  const doc = flow === null ? undefined : lib.docs('flow').find((d) => d.id === flow);
+  const graph = doc === undefined ? null : readGraph((doc.data as { graph?: unknown }).graph, true);
+  const refs = episodeMediaRefs(episode ?? { segments: [] }, graph, lookupOfLib(lib));
+  const out = new Map<string, MediaDoc>();
+  for (const ref of refs) {
+    const m = mediaDocOf(lib, ref);
+    if (m !== null && m.file !== undefined && !out.has(m.id)) out.set(m.id, m);
+  }
+  return [...out.values()];
+}
+
+/**
+ * Die Medien einer Geschichte bereithalten, wenn sie gewünscht ist (`settings.offline` nennt den Odcinek, den Ablauf oder eines
+ * seiner Medien). Gibt zurück, ob gehalten wird.
+ */
+export async function keepStoryOffline(
+  lib: CogitaLibrary, episode: Pick<Episode, 'id' | 'media' | 'segments' | 'flow'> | null, flowId?: string | null,
+  onProgress?: (done: number, total: number) => void
+): Promise<boolean> {
+  const docs = storyMediaDocs(lib, episode, flowId);
+  const flow = flowId ?? (episode === null ? undefined : episodeBindingsOf(lib).byEpisode.get(episode.id)) ?? '';
+  if (docs.length === 0 || !offlineWanted(lib, [episode?.id ?? '', flow, ...docs.map((d) => d.id)])) return false;
+  await keepOffline(lib, docs, onProgress);
+  return true;
 }

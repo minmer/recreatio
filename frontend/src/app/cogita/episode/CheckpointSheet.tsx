@@ -2,7 +2,7 @@
  * 2026-12-11 — DER HALTEPUNKT EINES ODCINEK (documentation/cogita-layers/SPEC.md §3.2, DESIGN.md §4.2): das Angebot „Sprawdź, co
  * zostało" / „Słuchaj dalej" (nie erzwungen), dann die Gruppen der Reihe nach — je eine Fassung (`asksFor`), die Antwort zählt für
  * die Gruppe (`ContextQuestion`), nach einem Fehler die Hilfe der Basis und „Posłuchaj jeszcze raz od 14:20". Dieselbe Bahn für
- * die Schlussprüfung und für eine Frage an einem Zeitpunkt.
+ * die Powtórka am Ende (2026-12-13, S16: Fragen der Basis, ohne „Posłuchaj jeszcze raz") und für eine Frage an einem Zeitpunkt.
  */
 
 import { useState, type ReactNode } from 'react';
@@ -13,8 +13,11 @@ import type { CogitaLibrary } from '../store';
 import type { Ask } from './episodeLib';
 
 export interface CheckpointOfferProps {
-  /** `checkpoint`: unterwegs; `closing`: am Ende; `now`: der Lernende will jetzt prüfen. */
-  readonly kind: 'checkpoint' | 'closing' | 'now';
+  /**
+   * `checkpoint`: unterwegs; `now`: der Lernende will jetzt prüfen; `revision` (2026-12-13, S16): am Ende die Powtórka — jede getroffene
+   * Gruppe mit einer Frage der Basis (sie ersetzt die frühere Schlussprüfung `closing`).
+   */
+  readonly kind: 'checkpoint' | 'revision' | 'now';
   readonly name?: string;
   /** Mitgenommene Gruppen (von früheren Haltepunkten) und neue. */
   readonly carried: number;
@@ -26,20 +29,20 @@ export interface CheckpointOfferProps {
 /** Das Angebot: wie viel offen ist, und die zwei Wege. */
 export function CheckpointOffer({ kind, name, carried, fresh, onCheck, onLater }: CheckpointOfferProps) {
   const t = useT();
-  const title = kind === 'closing' ? t('cogitaEpisode.sheet.closingTitle') : kind === 'now' ? t('cogitaEpisode.sheet.nowTitle')
+  const title = kind === 'revision' ? t('cogitaEpisode.sheet.revisionTitle') : kind === 'now' ? t('cogitaEpisode.sheet.nowTitle')
     : name === undefined ? t('cogitaEpisode.sheet.checkpointTitle') : t('cogitaEpisode.sheet.checkpointNamed', { name });
   return (
     <section className="cg-card cg-ep-sheet" data-ep-offer={kind} aria-label={title}>
       <strong>{title}</strong>
-      <p>{kind === 'closing' ? t('cogitaEpisode.sheet.closingSays', { count: carried + fresh }) : t('cogitaEpisode.sheet.says', { count: carried + fresh })}</p>
-      {carried > 0 && fresh > 0 && <p className="cg-muted" data-ep-carried={carried}>{t('cogitaEpisode.sheet.carried', { count: carried })}</p>}
+      <p>{kind === 'revision' ? t('cogitaEpisode.sheet.revisionSays', { count: carried + fresh }) : t('cogitaEpisode.sheet.says', { count: carried + fresh })}</p>
+      {kind !== 'revision' && carried > 0 && fresh > 0 && <p className="cg-muted" data-ep-carried={carried}>{t('cogitaEpisode.sheet.carried', { count: carried })}</p>}
       <div className="wk-actions cg-ep-sheet-acts">
-        <button type="button" className="wk-btn" onClick={onCheck} data-ep-check="">{t('cogitaEpisode.sheet.check')}</button>
+        <button type="button" className="wk-btn" onClick={onCheck} data-ep-check={kind}>{kind === 'revision' ? t('cogitaEpisode.sheet.revisionStart') : t('cogitaEpisode.sheet.check')}</button>
         <button type="button" className="wk-btn wk-btn-line" onClick={onLater} data-ep-later="">
           {kind === 'checkpoint' ? t('cogitaEpisode.sheet.keepListening') : t('cogitaEpisode.sheet.later')}
         </button>
       </div>
-      <p className="cg-muted">{t('cogitaEpisode.sheet.noCredit')}</p>
+      <p className="cg-muted">{kind === 'revision' ? t('cogitaEpisode.sheet.revisionCounts') : t('cogitaEpisode.sheet.noCredit')}</p>
     </section>
   );
 }

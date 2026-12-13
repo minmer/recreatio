@@ -1607,8 +1607,10 @@ Replaces the parts of "Regions within regions" about how a level is laid out, ho
 - Format text (`json.ts`, → `ksiazka-AI.md`, MCP `knowledge-base`): the flows section complete — steps and exits,
   chapters that merge, goals, narrators, `unit`, presentation flows, the learner's position and the `flow` condition,
   the path beside a story and the module `path`, and `recreatio.cogita.flow` (one flow with what it shows, its unit).
-- Guide `guide-stories` (`templates/cogita/opowiesci-AI.md`), examples `example-story` (`przyklad-opowiesc.json`) and
-  `example-story-page` (`przyklad-opowiesc-strona.json`) in `ImportFormats.json`.
+- Guide `guide-stories` (`templates/cogita/opowiesci-AI.md`; part 12 since 2026-12-13: story episodes on flows), examples
+  `example-story-unit` (`przyklad-opowiesc.json`, the story-unit course; was `example-story` until 2026-12-13) and
+  `example-story-page` (`przyklad-opowiesc-strona.json`) in `ImportFormats.json`; `example-story` is now `STORY_EXAMPLE`
+  (`story/storyExample.ts`, „Herbata w schronisku", a short syntax example of a story episode on a flow).
 - `get_knowledge_setup`: flows in full (as exported); a section `landscapes` (`krajobrazy`) — per landscape view its
   fixed map from `landscapeExport.ts` (cells `[q, r, "@entry", area]`, ground count, areas, regions; no heights, no
   bands; filter.when steps ignored), computed in the browser into the snapshot; descriptions and the note state the
@@ -1999,6 +2001,23 @@ Spec, design, decisions and the summary: [cogita-layers/](cogita-layers/SUMMARY.
   (`variantsImport.ts`) compare `about`/`core` over base members only.
 - **Checks:** `app-layers-scope-check`, `app-layers-checks-check`, `app-layers-format-check`, `app-episode-check`,
   `app-worksheet-check`, `app-class-layer-check`, `app-media-check`; Api.Tests `MediaChecks`, `WorldChecksChecks` (ZIP).
+
+## Story episodes on flows (2026-12-13)
+
+Spec, design, decisions and the summary: [cogita-stories/](cogita-stories/SUMMARY.md). As built:
+
+- **Binding.** `episode.flow` names an ordinary flow (`"use": "episode"` marks it); such a flow is no tower path: one choke
+  point, `worldmap/wmInput.ts` `flowsOf`, drops it for map lines, units, conquest, placement, lessons and the path checks.
+  Narrative questions of that episode may be asked in it; known questions are not skipped there. Checkpoints `after: <step>`,
+  links from the steps (`story/storyCore.ts`), „listen again” jumps to the latest walked step that linked the failed group.
+- **Player.** `episode/EpisodePlayer.tsx` mounts `FlowPlayer` with `story`; read and listen mode, speaker, image, video, music
+  (ducked), karaoke (plain slide text only — a slide with markup shows as before), speed, −10 s, resume at step and second
+  (`story/StoryStage.tsx`, `story/listenModel.ts`, `media/storyAudio.ts`). A video-only slide advances after the video in
+  listen mode. Images are media (`media/MediaImage.tsx`, SVG cleaned by `media/svgClean.ts` before sealing).
+- **Import.** JSON first, files optional (S15): media are declarations; files and VTTs are attached in the same import
+  (`CogitaJson.tsx`), later with the same JSON, or in a ZIP; a VTT is read into `sync` at import (`layersImport.ts` `withSyncFiles`).
+- **Checks** `story.*` (`layers/storyChecks.ts`, one rule set for import, `check_import`, world checks); segment episodes now
+  report a declared medium without a file as `layer.mediaNoFile` (info). Check scripts `app-story-*-check.mjs`.
   Sample world: `frontend/scripts/fixtures/layers-sample.json`.
 
 ## World tags (2026-11-22, change package C2/A5)

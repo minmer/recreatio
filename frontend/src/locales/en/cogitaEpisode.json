@@ -30,7 +30,13 @@
   "stillOpen": { "one": "{count} group is still unchecked.", "other": "{count} groups are still unchecked." },
   "restart": "Start from the beginning",
   "toList": "All episodes",
+  "revision": "Revision",
+  "revisionHint": "Asks every topic you met in this episode once more — with the base's own questions, without the story.",
   "sheet": {
+    "revisionTitle": "Revision: everything you met",
+    "revisionSays": { "one": "{count} topic from this episode, asked with the base's own questions — you need nothing from the story.", "other": "{count} topics from this episode, asked with the base's own questions — you need nothing from the story." },
+    "revisionStart": "Start the revision",
+    "revisionCounts": "Your answers count for your knowledge, like in any revision.",
     "checkpointTitle": "A good moment to check",
     "checkpointNamed": "Checkpoint: {name}",
     "closingTitle": "Closing check",
@@ -46,6 +52,19 @@
     "stop": "Stop checking",
     "next": "Next question",
     "finish": "Done"
+  },
+  "flow": {
+    "missing": "The story flow of this episode is missing. Choose it in the episode editor or import it again.",
+    "walked": "Walked: {percent}%",
+    "steps": { "one": "{count} step", "other": "{count} steps" },
+    "listenAgain": "Back to \"{name}\"",
+    "listenAgainHere": "Back into the story",
+    "field": "Story flow",
+    "none": "— parts (no flow) —",
+    "editHint": "The episode plays this flow: its steps carry the text, audio and questions. Parts, markers and timed questions are not used; checkpoints stand after steps.",
+    "longFileHint": "Optional: one long recording of the whole story; each step then says where it starts (\"at\").",
+    "checkpointsHint": "A checkpoint is offered when the learner leaves its step. Without own groups: everything the walked steps linked since the previous checkpoint.",
+    "afterStep": "After step {name}"
   },
   "edit": {
     "gone": "This episode no longer exists.",

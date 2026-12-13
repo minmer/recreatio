@@ -55,6 +55,7 @@ import { t, texts } from '../core/i18n';
 import { apply, holds, readAction, readCondition, type Action, type Condition, type Facts, type SessionAnswer, type SessionFacts, type ValueLimit } from './logic';
 import { adaptiveOf, declareExits, decideAnswer, expandAdaptive, type AnswerDecision, type AnswerInput } from './adaptive';
 import { branchFits, modeSkips, PLAY_MODES, readUse, skipExitsOf, type PlayMode, type UseOf } from './modes';
+import { isEpisodeUse } from './modeWords';
 import { readTransition, type SlideTransition } from './slideTransition';
 import { isObject, str } from '../core/jsonKit';
 
@@ -227,7 +228,11 @@ export interface Flow {
    * — FÜR WEN DIESER PFAD IST: `self` (nur das Selbstlernen), `lesson` (nur, wer unterrichtet — und die Klasse, die ihm folgt);
    * fehlt er: beide. Die Weltkarte zeigt je Modus nur ihre Pfade (`worldmap/mapCore.ts`).
    */
-  readonly use?: 'self' | 'lesson';
+  /*
+    2026-12-13 (Geschichten) — `episode`: der Ablauf eines Odcinek ("use": "episode"; gebunden über `episode.flow`) — kein Pfad eines
+    Turms, in keinem Modus eine Linie der Karte (`flowFitsMode`), ohne `unit` (`story/storyCore.ts`).
+  */
+  readonly use?: 'self' | 'lesson' | 'episode';
   /** 2026-11-26 — wie eine Folie kommt, wenn der Schritt nichts sagt (`slideGraphics.ts`: fade, slide, zoom, none). */
   readonly transition?: SlideTransition;
   /**
@@ -306,6 +311,8 @@ export function readFlow(id: string, raw: unknown, options: { readonly authored?
   const rc = reviewNode === undefined ? null : reviewOf(self, reviewNode);
   if (rc !== null && goals.length === 0) goals.push({ id: 'przeglad', title: rc.goal, condition: { type: 'value', value: rc.value, op: 'ge', than: 1 } as Condition });
   const reviewAt = str(d.review).trim() || (reviewNode?.id ?? '');
+  /* 2026-12-13 (Geschichten) — ein Ablauf eines Odcinek ist keine Einheit (kein Feld im Krajobraz, kein Pfad eines Turms). */
+  const episode = isEpisodeUse(d.use);
   return {
     ...self,
     name: str(d.name).trim() || 'Przebieg',
@@ -322,9 +329,9 @@ export function readFlow(id: string, raw: unknown, options: { readonly authored?
     lines: (Array.isArray(d.lines) ? d.lines : []).flatMap((l): CharacterLine[] => (isObject(l) && str(l.character) !== '' && str(l.of) !== '' ? [{ character: str(l.character), of: str(l.of), condition: readCondition(l.condition), once: l.once !== false }] : [])),
     narrators: (Array.isArray(d.narrators) ? d.narrators : []).flatMap((n): Narrator[] => (isObject(n) && str(n.character) !== '' ? [{ character: str(n.character), condition: readCondition(n.condition) }] : [])).slice(0, 12),
     ...(str(d.presentation).trim() === '' ? {} : { presentation: str(d.presentation).trim().replace(/^#?\/?/, '') }),
-    ...(str(d.unit).trim() === '' ? {} : { unit: str(d.unit).trim() }),
+    ...(str(d.unit).trim() === '' || episode ? {} : { unit: str(d.unit).trim() }),
     ...(reviewAt === '' ? {} : { review: reviewAt }),
-    ...((u) => (u === 'self' || u === 'lesson' ? { use: u } : {}))(readUse(d.use)),
+    ...(episode ? { use: 'episode' as const } : ((u) => (u === 'self' || u === 'lesson' ? { use: u } : {}))(readUse(d.use))),
     ...((tr) => (tr === null ? {} : { transition: tr }))(readTransition(d.transition))
   };
 }

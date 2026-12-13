@@ -27,6 +27,8 @@ import { readTemplate } from './cards';
 import { migratePrerequisites, readFlow } from './flow';
 import { adaptiveProblems, branchSummaries, branchWords, checkContext } from './adaptive';
 import { isPredict, modeProblems, readUse } from './modes';
+import { isEpisodeUse } from './modeWords';
+import { episodeBindings, isEpisodeFlow } from './story/storyCore';
 import { readDrawingAt, readTransition } from './slideTransition';
 import { flowProblems } from './flowCheck';
 import { pathProblems, readPath, type PathCheckCtx } from './worldmap/wmPaths';
@@ -57,7 +59,7 @@ import { crossImportWarnings } from './worldsImport';
 import { impliedImportWarnings, impliedSettingsIn } from './impliedImport';
 import { variantImportWarnings } from './variantsImport';
 import { readGroup, refList } from './variants';
-import { layerProblems, stampsFor, type LayerMedia } from './layers/layerChecks';
+import { blocksImport, layerProblems, stampsFor, type LayerMedia } from './layers/layerChecks';
 import { LAYER_DOC_KINDS, OWNER_DOC_KINDS, mediaIn, mediaOut } from './layers/layersImport';
 import { layersDescription } from './layers/layersFormat';
 import type { OwnerKind } from './layers/layers';
@@ -559,10 +561,15 @@ const PREFER: Readonly<Record<string, DocKind>> = {
   /* 2026-11-26 — die Grafik einer Folie ("drawing": "@atom" oder { "graphic": "@atom", … }). */
   graphic: 'graphic', drawing: 'graphic',
   /* 2026-12-11 (Schichten) — das Medium eines Odcinek/Segments, ein Odcinek oder Arkusz in Zajęcia (und in Wegen zu einer Frage). */
-  media: 'media', episode: 'episode', worksheet: 'worksheet'
+  media: 'media', episode: 'episode', worksheet: 'worksheet',
+  /* 2026-12-13 (Geschichten, P4) — die Medien eines Schrittes (und einer Folie): Erzählung, Musik, Film, Bild. */
+  audio: 'media', music: 'media', video: 'media', image: 'media'
 };
 /** Wo in einem Dokument freier Text steht — ein „@a/b" dort ist Text, kein Verweis. */
-const FREE_TEXT = new Set(['name', 'query', 'says', 'note', 'label', 'text', 'title', 'summary', 'description', 'prompt', 'direction', 'hint', 'promise', 'why', 'poll']);
+/* 2026-12-13 (Geschichten) — "alt": was ein Bild zeigt; "syncFile": ein Pfad im Paket. */
+const FREE_TEXT = new Set(['name', 'query', 'says', 'note', 'label', 'text', 'title', 'summary', 'description', 'prompt', 'direction', 'hint', 'promise', 'why', 'poll', 'alt', 'syncFile']);
+/** 2026-12-13 (Geschichten, P4) — ein Medium eines Schrittes, das es nicht gibt, bleibt als "@name" stehen: `story.mediaMissing` meldet es (statt still zu fallen). */
+const STEP_MEDIA_REF = new Set(['audio', 'music', 'video', 'image']);
 
 /**
  * 2026-11-22 (A2) — WELCHE DOKUMENTE „DIE GANZE WELT" MITLÖSCHT: genau die, die ein Kurs trägt und `exportCourse`
@@ -1055,7 +1062,8 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
       data = refsIn(rest, resolveDocRef, () => 'keep', docModeAt);
       if (kind === 'media') data = mediaIn(isNew ? undefined : lib.docs('media').find((x) => x.id === id)?.data, data);
     } else {
-      data = refsIn(rest, resolveDocRef, (missing, path) => warnings.push(t('cogitaData.import.docFieldMissing', { label, path: path.filter((p) => !/^\d+$/.test(p)).join('.') || '—', why: missingWhy(missing) })), docModeAt);
+      data = refsIn(rest, resolveDocRef, (missing, path) => (kind === 'flow' && path.includes('config') && STEP_MEDIA_REF.has(path[path.length - 1] ?? '') ? 'keep'
+        : warnings.push(t('cogitaData.import.docFieldMissing', { label, path: path.filter((p) => !/^\d+$/.test(p)).join('.') || '—', why: missingWhy(missing) }))), docModeAt);
     }
     if (kind === 'template') {
       const t = readTemplate(id, data);
@@ -1516,6 +1524,14 @@ export function flowIssues(lib: CogitaLibrary, docs: ImportPlan['docs'], entitie
     return all.find((f) => f.ref !== undefined && f.ref.toLowerCase() === name.toLowerCase())?.id ?? lib.byImportRef(name, 'flow')?.id ?? null;
   };
   const said = new Set<string>();
+  /*
+    2026-12-13 (Geschichten, P4) — DIE ABLÄUFE EINES ODCINEK (gebunden oder "use": "episode"): ihre eigenen Prüfungen (`layers/storyChecks.ts`)
+    melden Unerreichbares; Modi, Einheit und „Nachhilfe neben dem Thema / wiederholt den Hauptweg" gelten für Pfade eines Turms — eine
+    Reaktion der Geschichte darf eine Folie wiederholen und von einer Gestalt gesprochen sein.
+  */
+  const plannedEpisodes = docs.filter((d) => d.kind === 'episode');
+  const episodeDocs = [...plannedEpisodes, ...lib.docs('episode').filter((e) => !plannedEpisodes.some((p) => p.id === e.id))];
+  const bindings = episodeBindings(episodeDocs, [...docs.filter((d) => d.kind === 'flow'), ...lib.docs('flow').filter((e) => !planned.some((f) => f.id === e.id))], (name) => lib.byImportRef(name, 'flow')?.id);
   /* 2026-11-06 — ein Sechseck mit inneren Wegen (`mountain.ts`): Einträge aus dem Plan und der Baza, beim Kennung oder @Namen. */
   const entityOf = (ref: string): string | null => {
     const r = ref.trim();
@@ -1567,6 +1583,7 @@ export function flowIssues(lib: CogitaLibrary, docs: ImportPlan['docs'], entitie
   });
   return [...docs.filter((d) => d.kind === 'flow').flatMap((d) => {
     const flow = readFlow(d.id, d.data);
+    const episodic = isEpisodeFlow(bindings, d.id);
     const detours = detourProblems(flow, all, resolve).filter((p) => { if (p.step !== undefined) return true; if (said.has(p.text)) return false; said.add(p.text); return true; });
     /* 2026-11-11 — "hint" einer Möglichkeit: eine kurze Zeile (über HINT_MAX Zeichen: Warnung); 2026-11-22 — ihr Name höchstens OPTION_LABEL_MAX. */
     const hints = flow.graph.nodes.filter((n) => n.type === 'choice').flatMap((n) => (Array.isArray(n.config.options) ? n.config.options : []).flatMap((o) => {
@@ -1574,7 +1591,8 @@ export function flowIssues(lib: CogitaLibrary, docs: ImportPlan['docs'], entitie
       const name = isObject(o) ? str(o.label) : '';
       return [
         ...(h.length > HINT_MAX ? [{ level: 'warning' as const, text: t('cogitaData.import.hintLong', { label: name, count: h.length, max: HINT_MAX }), step: n.id }] : []),
-        ...(name.length > OPTION_LABEL_MAX ? [{ level: 'warning' as const, text: t('cogitaData.import.labelLong', { label: name, count: name.length, max: OPTION_LABEL_MAX }), step: n.id }] : [])
+        /* 2026-12-13 (Geschichten) — die Möglichkeiten eines Odcinek-Ablaufs sind nie Linien der Karte: ihre Länge ist frei. */
+        ...(name.length > OPTION_LABEL_MAX && !episodic ? [{ level: 'warning' as const, text: t('cogitaData.import.labelLong', { label: name, count: name.length, max: OPTION_LABEL_MAX }), step: n.id }] : [])
       ];
     }));
     /*
@@ -1601,7 +1619,7 @@ export function flowIssues(lib: CogitaLibrary, docs: ImportPlan['docs'], entitie
     const isQuestion = (id: string): boolean => (entities.find((e) => e.id === id)?.kinds ?? lib.entity(id)?.kinds ?? []).includes('question');
     const authored = readFlow(d.id, d.data, { authored: true });
     const stepLabel = (id: string) => { const n = flow.graph.nodes.find((x) => x.id === id); const of = str(n?.config.of); return str(n?.config.title) || (of === '' ? id : label(of)); };
-    const adaptive = adaptiveProblems(authored.graph, flow.graph, checkContext(dataOf, isQuestion)).map((p) => ({ level: 'warning' as const, text: t(`cogitaData.adaptive.${p.key}`, { ...p.params, step: stepLabel(p.step), ...(p.params.slide === undefined ? {} : { slide: label(String(p.params.slide)) }) }) }));
+    const adaptive = adaptiveProblems(authored.graph, flow.graph, checkContext(dataOf, isQuestion)).filter((p) => !episodic || (p.key !== 'offTopic' && p.key !== 'repeatsMain')).map((p) => ({ level: 'warning' as const, text: t(`cogitaData.adaptive.${p.key}`, { ...p.params, step: stepLabel(p.step), ...(p.params.slide === undefined ? {} : { slide: label(String(p.params.slide)) }) }) }));
     /* 2026-11-22 (I4) — die Modi: ein unbekannter Wert "use" oder "is", ein Zweig, in den kein Modus kommt, ein Modus, in dem nichts bleibt. */
     const branchName = (step: string, exit: string): string => {
       const n = flow.graph.nodes.find((x) => x.id === step);
@@ -1609,7 +1627,7 @@ export function flowIssues(lib: CogitaLibrary, docs: ImportPlan['docs'], entitie
       const one: unknown = list[Number(exit.slice(1))];
       return (isObject(one) ? str(one.label) || str(one.title) : str(one)) || exit;
     };
-    const modes = modeProblems(flow.graph, flow.start, useOf).map((p) => ({ level: 'warning' as const, ...(p.step === undefined ? {} : { step: p.step }), text: t(`cogitaData.modes.${p.key}`, {
+    const modes = (episodic ? [] : modeProblems(flow.graph, flow.start, useOf)).map((p) => ({ level: 'warning' as const, ...(p.step === undefined ? {} : { step: p.step }), text: t(`cogitaData.modes.${p.key}`, {
       step: p.step === undefined ? '' : stepLabel(p.step), value: p.params.value ?? '',
       branch: p.step === undefined || p.params.exit === undefined ? '' : branchName(p.step, p.params.exit),
       mode: p.params.mode === undefined ? '' : t(`cogitaData.logic.mode.${p.params.mode}`)
@@ -1618,7 +1636,8 @@ export function flowIssues(lib: CogitaLibrary, docs: ImportPlan['docs'], entitie
     const rawUse = d.data.use;
     const rawTr = d.data.transition;
     const looks = [
-      ...(rawUse !== undefined && rawUse !== null && rawUse !== '' && readUse(rawUse) === null ? [{ level: 'warning' as const, text: t('cogitaData.import.flowUseUnknown', { value: String(rawUse) }) }] : []),
+      /* 2026-12-13 (Geschichten) — "use": "episode" ist der Ablauf eines Odcinek (`modeWords.ts` `isEpisodeUse`). */
+      ...(rawUse !== undefined && rawUse !== null && rawUse !== '' && readUse(rawUse) === null && !isEpisodeUse(rawUse) ? [{ level: 'warning' as const, text: t('cogitaData.import.flowUseUnknown', { value: String(rawUse) }) }] : []),
       ...(rawTr !== undefined && rawTr !== null && rawTr !== '' && readTransition(rawTr) === null ? [{ level: 'warning' as const, text: t('cogitaData.import.transitionUnknown', { value: String(rawTr), step: '—' }) }] : []),
       ...flow.graph.nodes.filter((n) => n.config.transition !== undefined && readTransition(n.config.transition) === null)
         .map((n) => ({ level: 'warning' as const, step: n.id, text: t('cogitaData.import.transitionUnknown', { value: String(n.config.transition), step: stepLabel(n.id) }) })),
@@ -1626,12 +1645,23 @@ export function flowIssues(lib: CogitaLibrary, docs: ImportPlan['docs'], entitie
       ...flow.graph.nodes.filter((n) => n.config.drawingAt !== undefined && readDrawingAt(n.config.drawingAt) === null)
         .map((n) => ({ level: 'warning' as const, step: n.id, text: t('cogitaData.import.drawingAtUnknown', { value: String(n.config.drawingAt), step: stepLabel(n.id) }) }))
     ];
-    return [...flowProblems(flow, label, d.data), ...detours, ...mountainProblems(flow, mountain), ...hints, ...explores, ...adaptive, ...modes, ...looks].map((p) => {
+    /* Ein Odcinek: was der Anfang nicht erreicht, sagt `story.unreachable` (must) — hier nicht noch einmal als Warnung. */
+    const lost = episodic ? unreachedSteps(flow) : new Set<string>();
+    const basic = flowProblems(flow, label, d.data).filter((p) => !(p.level === 'warning' && p.step !== undefined && lost.has(p.step)));
+    return [...basic, ...detours, ...(episodic ? [] : mountainProblems(flow, mountain)), ...hints, ...explores, ...adaptive, ...modes, ...looks].map((p) => {
       const step = (p as { step?: unknown }).step;
       return { level: p.level, text: t('cogitaData.import.flowIssue', { name: flow.name, text: p.text }), flow: d.id, ...(typeof step === 'string' && step !== '' ? { step } : {}) };
     });
   }), ...predictWarnings];
 }
+/** 2026-12-13 (Geschichten, P4) — die Schritte, zu denen vom Anfang über die Kanten kein Weg führt. */
+function unreachedSteps(flow: ReturnType<typeof readFlow>): Set<string> {
+  const seen = new Set<string>();
+  const stack = flow.start === null ? [] : [flow.start];
+  while (stack.length > 0) { const id = stack.pop()!; if (seen.has(id)) continue; seen.add(id); for (const e of flow.graph.edges) if (e.from === id) stack.push(e.to); }
+  return new Set(flow.graph.nodes.map((n) => n.id).filter((id) => !seen.has(id)));
+}
+
 /**
  * 2026-11-12 (Prompt 25) — DIE WEGE ZU EINER FRAGE prüfen (`wmPaths.ts` `pathProblems`): gegen die Einträge, Abläufe und Wege
  * nach dem Zapis (die des Dokuments ersetzen die der Baza) — ein unbekannter Ort, ein unbekannter Ablauf oder Schritt, ein Anker,
@@ -1748,7 +1778,7 @@ export function importProblems(lib: CogitaLibrary, plan: ImportPlan, media?: Lay
   /* 2026-11-22 (Homer) — eine Einheit, deren Etap ins Leere zeigt oder unlesbar ist: kein Zapis. */
   for (const p of unitIssues(lib, plan.docs, plan.entities)) if (p.error) blocked.push(p.text);
   /* 2026-12-11 (Schichten, D37) — dieselben Regeln wie die Kontrolle der Welt (`layerChecks.ts`): `must` blockiert, der Rest ist ein Hinweis. */
-  for (const p of layerProblems(lib, plan, media)) (p.weight === 'must' ? blocked : kept).push(p.message);
+  for (const p of layerProblems(lib, plan, media)) (blocksImport(p) ? blocked : kept).push(p.message);
   for (const d of plan.docs) {
     if (d.kind !== 'view') continue;
     const title = docTitle(d.kind, d.data);

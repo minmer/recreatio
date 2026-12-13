@@ -248,7 +248,18 @@
     },
     "questionMap": "Pytanie „{name}”: mapa — {warning}",
     "questionTime": "Pytanie „{name}”: \"time\" musi być liczbą większą od 0 (0,2–10, domyślnie 1) — {value} jest pomijane.",
-    "questionTimeClamped": "Pytanie „{name}”: \"time\" {value} jest poza zakresem 0,2–10 i liczy się jako {used}."
+    "questionTimeClamped": "Pytanie „{name}”: \"time\" {value} jest poza zakresem 0,2–10 i liczy się jako {used}.",
+    "syncFile": {
+      "whereStep": "ścieżka „{path}”, krok {step}",
+      "whereEpisode": "odcinek „{name}”",
+      "whereEntry": "wpis {name}",
+      "problem": "{where}: plik VTT {path}, wiersz {line}: {reason}.",
+      "reason": {
+        "header": "plik nie zaczyna się od „WEBVTT” (odcinki i tak wczytano)",
+        "time": "czasów tego fragmentu nie da się odczytać (pominięty)",
+        "empty": "fragment bez tekstu (pominięty)"
+      }
+    }
   },
   "progress": {
     "tallyOne": "Odpowiedź {n}: {text}",
@@ -953,10 +964,14 @@
     "packagePacking": "Pakowanie… {percent}%",
     "packageFile": "kurs-{name}.zip",
     "mediaTitle": "Pliki multimediów",
-    "mediaReady": "Wybrano {ready} z {count} plików. Zostaną wysłane (zaszyfrowane) dopiero przy zapisie.",
     "mediaMissing": "„{name}” potrzebuje pliku {path}.",
     "mediaNoPath": "„{name}” nie wskazuje pliku („package”) — wgraj go w odcinku po imporcie.",
-    "mediaPick": "Wybierz pliki…"
+    "mediaPick": "Dołącz kilka plików (dopasowanie po nazwie)…",
+    "mediaAttach": "Dołącz plik…",
+    "mediaOptional": "Pliki są opcjonalne: dołączono {ready} z {count}. JSON zaimportuje się bez nich; dołączone pliki są wgrywane (zaszyfrowane) dopiero przy zapisie.",
+    "mediaChosen": "„{name}”: {file}",
+    "vttChosen": "Czasy {path}: {file}",
+    "vttMissing": "Czasy {path} (VTT) — nie dołączono."
   },
   "kindRemoval": {
     "foreign": "Rodzaj „{name}” pochodzi z innej bazy wiedzy (źródła) — usuń go tam albo odłącz to źródło w Ustawieniach.",

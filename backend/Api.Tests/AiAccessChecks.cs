@@ -328,6 +328,32 @@ internal static class AiAccessChecks
                 && AiMcpTools.SetupOf(layerSnap, "arkusze", 0).Section == "worksheets" && AiMcpTools.SetupOf(layerSnap, "zajecia", 0).Section == "classSessions" && AiMcpTools.SetupOf(layerSnap, "nagrania", 0).Section == "media"
                 && episodesLater.Document["episodes"]?.AsArray().Count == 1,
                 "MCP get_knowledge_setup: media, episodes, worksheets and class sessions as sections (Polish names too, paged), with cards.scopes — which questions are bound to which owner");
+            /* 2026-12-13 (Geschichten, P5) — ein Odcinek auf einem Ablauf: "flow" am Odcinek, "use": "episode" am Ablauf, cards.episodeMedia
+               ganz, mit den Abschnitten der Schichten und mit „flows" (dort ohne scopes); „templates" behält alle cards. */
+            using var storyDoc = JsonDocument.Parse("""
+                { "v": 1, "library": "01a16af6-5a94-718f-b8b5-abdb3ab69200", "name": "Sowa", "entries": [],
+                  "setup": { "course": { "format": "recreatio.cogita.course", "version": 1, "name": "Sowa", "views": [],
+                      "flows": [ { "ref": "@sowa/f/opowiesc", "name": "Sowa z rysą", "use": "episode", "graph": { "nodes": [], "edges": [] } } ],
+                      "episodes": [ { "ref": "@sowa/ep", "name": "Sowa z rysą", "kind": "story", "flow": "@sowa/f/opowiesc", "checkpoints": [ { "id": "c1", "after": "jaskinia-koniec" } ] } ] },
+                    "cards": { "total": 1, "questions": 1, "templates": [],
+                      "scopes": { "counts": { "base": 1, "narrative": 1 }, "owners": [ { "owner": "@sowa/ep", "kind": "episode", "scope": "narrative", "name": "Sowa z rysą", "questions": ["@sowa/q/a"] } ] },
+                      "episodeMedia": [ { "episode": "@sowa/ep", "name": "Sowa z rysą", "kind": "story", "flow": "@sowa/f/opowiesc", "longFile": null, "steps": 40, "withAudio": 2, "withoutAudio": 38, "withSync": 2, "syncCoverage": 1, "duration": 21.5, "images": 12 } ] } } }
+                """);
+            var storySnap = AiAccess.ReadSnapshot(Guid.Parse("01a16af6-5a94-718f-b8b5-abdb3ab69200"), "knowledge", storyDoc.RootElement)!;
+            var storyWhole = AiMcpTools.SetupOf(storySnap, null, 0);
+            var storyEpisodes = AiMcpTools.SetupOf(storySnap, "odcinki", 0);
+            var storyFlows = AiMcpTools.SetupOf(storySnap, "przebiegi", 0);
+            var storyTemplates = AiMcpTools.SetupOf(storySnap, "templates", 0);
+            var setupDescription = typeof(AiMcpTools).GetMethod(nameof(AiMcpTools.GetKnowledgeSetup))!.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false).Cast<System.ComponentModel.DescriptionAttribute>().First().Description;
+            check(storyWhole.Document["episodes"]?[0]?["flow"]?.GetValue<string>() == "@sowa/f/opowiesc" && storyWhole.Document["flows"]?[0]?["use"]?.GetValue<string>() == "episode"
+                && storyWhole.Cards?["episodeMedia"]?[0]?["withAudio"]?.GetValue<int>() == 2
+                && storyEpisodes.Cards?["episodeMedia"]?[0]?["syncCoverage"]?.GetValue<double>() == 1 && storyEpisodes.Cards?["scopes"] is not null && storyEpisodes.Cards?["templates"] is null
+                && storyFlows.Cards?["episodeMedia"]?[0]?["episode"]?.GetValue<string>() == "@sowa/ep" && storyFlows.Cards?["scopes"] is null
+                && storyTemplates.Cards?["episodeMedia"] is not null && storyTemplates.Cards?["templates"] is not null
+                && AiMcpTools.SetupOf(layerSnap, "przebiegi", 0).Cards is null
+                && setupDescription.Contains("cards.episodeMedia") && setupDescription.Contains("\"use\": \"episode\"")
+                && AiMcp.Instructions.Contains("example-story") && AiMcp.Instructions.Contains("guide-stories part 12") && AiMcp.Instructions.Contains("example-story-unit"),
+                "MCP get_knowledge_setup: an episode shows its flow, the flow \"use\": \"episode\", cards.episodeMedia (whole, with episodes/media and with flows); descriptions and instructions name episode flows, guide-stories part 12, example-story");
             using var oldBase = JsonDocument.Parse("""{ "v": 1, "library": "01a16af6-5a94-718f-b8b5-abdb3ab69200", "name": "Stara", "entries": [] }""");
             check(Fails(() => AiMcpTools.SetupOf(AiAccess.ReadSnapshot(Guid.Parse("01a16af6-5a94-718f-b8b5-abdb3ab69200"), "knowledge", oldBase.RootElement)!, null, 0)) == "not_ready"
                 && AiAccess.ReadSnapshot(Guid.Parse("01a16af6-5a94-718f-b8b5-abdb3ab69200"), "books", setupDoc.RootElement)!.Setup.ValueKind == JsonValueKind.Undefined,

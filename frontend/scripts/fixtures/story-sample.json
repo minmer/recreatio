@@ -1,0 +1,118 @@
+{
+  "format": "recreatio.cogita.course",
+  "version": 1,
+  "name": "Bazylia na parapecie — mała opowieść testowa",
+  "description": "Mała, neutralna opowieść do testów (app-story-sample-check): dwie wieże z pytaniami bazowymi, trzy postaci, odcinek na przebiegu z mówcami, dźwiękiem, obrazem i synchronizacją tekstu, dialog z dwóch pytań z reakcjami, druga próba liczona wartością i rozwiązanie, ślepa uliczka wyboru, przewidywanie i punkt kontrolny po kroku. Media są tylko zadeklarowane; plik dźwięku i VTT pierwszego kroku leżą obok (story-sample/media/).",
+  "kinds": [
+    { "ref": "@ss/k/temat", "name": "Temat nauki", "label": "{nazwa}", "fields": [
+      { "key": "nazwa", "label": "Nazwa", "type": "line" },
+      { "key": "wymaga", "label": "Wymaga", "type": "ref", "to": ["@ss/k/temat"], "multi": true, "prerequisite": "up" }
+    ] },
+    { "ref": "@ss/k/slajd", "name": "Slajd", "label": "{tytul}", "fields": [
+      { "key": "tytul", "label": "Tytuł", "type": "line" },
+      { "key": "tekst", "label": "Tekst", "type": "markup" },
+      { "key": "o_czym", "label": "O czym", "type": "ref", "to": ["@ss/k/temat"], "multi": true }
+    ] },
+    { "ref": "@ss/k/postac", "name": "Postać", "label": "{imie}", "fields": [
+      { "key": "imie", "label": "Imię", "type": "line" },
+      { "key": "opis", "label": "Opis", "type": "markup" },
+      { "key": "image", "label": "Portret (medium)", "type": "line" }
+    ] }
+  ],
+  "entities": [
+    { "ref": "@ss/t/swiatlo", "kinds": ["@ss/k/temat"], "data": { "nazwa": "Światło i rośliny" } },
+    { "ref": "@ss/t/woda", "kinds": ["@ss/k/temat"], "data": { "nazwa": "Woda w roślinie", "wymaga": ["@ss/t/swiatlo"] } },
+    { "ref": "@ss/s/swiatlo", "kinds": ["@ss/k/slajd"], "data": { "tytul": "Roślina potrzebuje światła", "tekst": "Liście w świetle wytwarzają cukry z dwutlenku węgla i wody — to fotosynteza. W ciemnym kącie roślina słabnie i blednie.", "o_czym": ["@ss/t/swiatlo"] } },
+    { "ref": "@ss/s/woda", "kinds": ["@ss/k/slajd"], "data": { "tytul": "Za dużo wody szkodzi", "tekst": "Korzenie oddychają. W stale mokrej ziemi brakuje im powietrza i gniją — roślina więdnie, choć wody ma aż nadto.", "o_czym": ["@ss/t/woda"] } },
+    { "ref": "@ss/q/baza-swiatlo", "kinds": ["question"], "data": { "form": "one", "prompt": "Czego roślina potrzebuje do fotosyntezy oprócz wody i dwutlenku węgla?", "options": ["Światła", "Ciemności", "Soli"], "correct": [0], "feedback": ["Tak.", "W ciemności fotosynteza staje.", "Sól nie jest do niej potrzebna."], "explain": ["@ss/s/swiatlo"], "about": ["@ss/t/swiatlo"], "group": "ss/swiatlo", "core": true } },
+    { "ref": "@ss/q/baza-woda", "kinds": ["question"], "data": { "form": "one", "prompt": "Dlaczego stale mokra ziemia szkodzi korzeniom?", "options": ["Brakuje w niej powietrza i korzenie gniją", "Woda jest za zimna", "Korzenie nie piją wody"], "correct": [0], "feedback": ["Tak.", "Temperatura nie jest tu powodem.", "Piją — ale też oddychają."], "explain": ["@ss/s/woda"], "about": ["@ss/t/woda"], "group": "ss/woda", "core": true } },
+
+    { "ref": "@ss/p/narrator", "kinds": ["@ss/k/postac"], "data": { "imie": "Narrator", "opis": "Krótko, w czasie teraźniejszym." } },
+    { "ref": "@ss/p/ola", "kinds": ["@ss/k/postac"], "data": { "imie": "Ola", "opis": "Właścicielka bazylii. Szybko się martwi.", "image": "@ss/m/twarz-ola" } },
+    { "ref": "@ss/p/kuba", "kinds": ["@ss/k/postac"], "data": { "imie": "Kuba", "opis": "Brat Oli. Najpierw patrzy, potem mówi." } },
+
+    { "ref": "@ss/s/okno", "kinds": ["@ss/k/slajd"], "data": { "tytul": "Kuchnia", "tekst": "Wtorek rano. Bazylia w kącie kuchni zwiesza liście. Ola stoi nad nią z konewką." } },
+    { "ref": "@ss/s/ola", "kinds": ["@ss/k/slajd"], "data": { "tytul": "Ola", "tekst": "Podlewam ją codziennie! A ona więdnie coraz bardziej." } },
+    { "ref": "@ss/s/swiatlo-tak", "kinds": ["@ss/k/slajd"], "data": { "tytul": "Światło: tak", "tekst": "No właśnie. W tym kącie jest ciemno nawet w południe." } },
+    { "ref": "@ss/s/swiatlo-nie", "kinds": ["@ss/k/slajd"], "data": { "tytul": "Światło: nie", "tekst": "Spójrz na liście — są blade. Bez światła nie zrobią sobie jedzenia. Przestawimy ją." } },
+    { "ref": "@ss/s/woda-tak", "kinds": ["@ss/k/slajd"], "data": { "tytul": "Woda: tak", "tekst": "Czyli korzenie się duszą. Koniec z codziennym podlewaniem." } },
+    { "ref": "@ss/s/woda-pomoc", "kinds": ["@ss/k/slajd"], "data": { "tytul": "Woda: podpowiedź", "tekst": "Dotknij ziemi. Jest mokra jak gąbka. Czym korzenie oddychają, kiedy wszędzie jest woda?" } },
+    { "ref": "@ss/s/woda-razem", "kinds": ["@ss/k/slajd"], "data": { "tytul": "Woda: rozwiązanie", "tekst": "Korzenie też oddychają. W ciągle mokrej ziemi nie ma powietrza, więc gniją. Dlatego podlewamy dopiero, gdy wierzch przeschnie." } },
+    { "ref": "@ss/s/po-rozmowie", "kinds": ["@ss/k/slajd"], "data": { "tytul": "Dwa błędy", "tekst": "Za mało światła i za dużo wody. Ola odstawia konewkę." } },
+    { "ref": "@ss/s/wybor", "kinds": ["@ss/k/slajd"], "data": { "tytul": "Co teraz?", "tekst": "Co zrobić z bazylią?" } },
+    { "ref": "@ss/s/wiecej-wody", "kinds": ["@ss/k/slajd"], "data": { "tytul": "Więcej wody?", "tekst": "Jeszcze więcej wody? Przecież przed chwilą ustaliliśmy, że korzenie się duszą." } },
+    { "ref": "@ss/s/przewiduj-tak", "kinds": ["@ss/k/slajd"], "data": { "tytul": "Za tydzień: przewidziane", "tekst": "Tydzień później liście stoją prosto i znów są zielone. Tak, jak przewidziałeś." } },
+    { "ref": "@ss/s/przewiduj-nie", "kinds": ["@ss/k/slajd"], "data": { "tytul": "Za tydzień: niespodzianka", "tekst": "A jednak! Tydzień później liście stoją prosto i znów są zielone. Światło i sucha ziemia wystarczyły." } },
+    { "ref": "@ss/s/koniec", "kinds": ["@ss/k/slajd"], "data": { "tytul": "Koniec", "tekst": "Ola zrywa pierwszy listek do kanapki. Pachnie latem." } },
+
+    { "ref": "@ss/q/n-swiatlo", "kinds": ["question"], "data": { "form": "one", "prompt": "Kuba: „Popatrz, gdzie ona stoi. Czego jej tu brakuje?”", "options": ["Światła", "Wody", "Większej doniczki"], "correct": [0], "feedback": ["Tak.", "Wody ma aż za dużo.", "Doniczka jest w porządku."], "about": ["@ss/t/swiatlo"], "group": "ss/swiatlo", "scope": "narrative", "owner": "@ss/ep" } },
+    { "ref": "@ss/q/n-woda", "kinds": ["question"], "data": { "form": "one", "prompt": "Ola: „A codzienne podlewanie? Przecież woda jej pomaga!”", "options": ["Za dużo wody dusi korzenie — gniją", "Woda zawsze pomaga, im więcej, tym lepiej", "Woda z kranu jest trująca"], "correct": [0], "feedback": ["Tak.", "Korzenie potrzebują też powietrza.", "Woda z kranu jej nie szkodzi."], "about": ["@ss/t/woda"], "group": "ss/woda", "scope": "narrative", "owner": "@ss/ep" } },
+    { "ref": "@ss/q/n-przewiduj", "kinds": ["question"], "data": { "form": "one", "prompt": "Bazylia stoi na oknie, ziemia przesycha. Jak myślisz: co będzie za tydzień?", "options": ["Liście się podniosą i zazielenią", "Nic się nie zmieni", "Uschnie do końca"], "correct": [0], "feedback": ["Tak: światło i sucha ziemia wystarczą.", "Zmieniły się światło i woda — roślina to poczuje.", "Uschłaby bez wody, a dostaje jej tyle, ile trzeba."], "about": ["@ss/t/woda"], "group": "ss/woda", "scope": "narrative", "owner": "@ss/ep" } }
+  ],
+  "media": [
+    { "ref": "@ss/m/glos-1", "name": "Bazylia — krok 1 (demo)", "mime": "audio/wav", "duration": 6, "package": "media/glos-1.wav" },
+    { "ref": "@ss/m/glos-2", "name": "Bazylia — krok 2", "mime": "audio/mpeg", "duration": 4, "package": "media/glos-2.mp3" },
+    { "ref": "@ss/m/kuchnia", "name": "Kuchnia z bazylią", "mime": "image/png", "package": "media/kuchnia.png" },
+    { "ref": "@ss/m/twarz-ola", "name": "Portret: Ola", "mime": "image/png", "package": "media/twarz-ola.png" }
+  ],
+  "flows": [
+    {
+      "ref": "@ss/f/bazylia", "name": "Bazylia na parapecie", "use": "episode", "look": "dialogue", "start": "okno",
+      "graph": {
+        "nodes": [
+          { "id": "okno", "type": "show", "x": 0, "y": 0, "config": { "of": "@ss/s/okno", "speaker": "@ss/p/narrator", "audio": "@ss/m/glos-1", "syncFile": "media/glos-1.vtt", "image": "@ss/m/kuchnia", "alt": "Bazylia ze zwieszonymi liśćmi w ciemnym kącie kuchni; dziewczynka z konewką." } },
+          { "id": "ola", "type": "show", "x": 0, "y": 120, "config": { "of": "@ss/s/ola", "speaker": "@ss/p/ola", "audio": "@ss/m/glos-2", "sync": [{ "t": [0, 1.6], "text": "Podlewam ją codziennie!" }, { "t": [1.6, 3.8], "text": "A ona więdnie coraz bardziej." }] } },
+          { "id": "q-swiatlo", "type": "question", "x": 0, "y": 240, "config": { "of": "@ss/q/n-swiatlo", "speaker": "@ss/p/kuba" } },
+          { "id": "swiatlo-tak", "type": "show", "x": 300, "y": 300, "config": { "of": "@ss/s/swiatlo-tak", "speaker": "@ss/p/kuba" } },
+          { "id": "swiatlo-nie", "type": "show", "x": -300, "y": 300, "config": { "of": "@ss/s/swiatlo-nie", "speaker": "@ss/p/kuba" } },
+          { "id": "q-woda", "type": "question", "x": 0, "y": 400, "config": { "of": "@ss/q/n-woda", "speaker": "@ss/p/ola" } },
+          { "id": "woda-tak", "type": "show", "x": 300, "y": 460, "config": { "of": "@ss/s/woda-tak", "speaker": "@ss/p/ola" } },
+          { "id": "woda-zle", "type": "set", "x": -300, "y": 460, "config": { "actions": [{ "type": "add", "value": "ss.proby.woda", "by": 1 }] } },
+          { "id": "woda-ile", "type": "condition", "x": -300, "y": 540, "config": { "condition": { "type": "value", "value": "ss.proby.woda", "op": "ge", "than": 2 } } },
+          { "id": "woda-pomoc", "type": "show", "x": -600, "y": 540, "config": { "of": "@ss/s/woda-pomoc", "speaker": "@ss/p/kuba" } },
+          { "id": "woda-razem", "type": "show", "x": -300, "y": 620, "config": { "of": "@ss/s/woda-razem", "speaker": "@ss/p/kuba" } },
+          { "id": "po-rozmowie", "type": "show", "x": 0, "y": 700, "config": { "of": "@ss/s/po-rozmowie", "speaker": "@ss/p/narrator" } },
+          { "id": "wybor", "type": "choice", "x": 0, "y": 820, "config": { "of": "@ss/s/wybor", "hold": true, "speaker": "@ss/p/ola", "options": [{ "label": "Podlać jeszcze więcej" }, { "label": "Na okno, podlewać rzadziej" }] } },
+          { "id": "wiecej-wody", "type": "show", "x": 300, "y": 880, "config": { "of": "@ss/s/wiecej-wody", "speaker": "@ss/p/kuba" } },
+          { "id": "przewiduj", "type": "question", "x": 0, "y": 960, "config": { "of": "@ss/q/n-przewiduj", "predict": true, "speaker": "@ss/p/narrator" } },
+          { "id": "przewiduj-tak", "type": "show", "x": 300, "y": 1020, "config": { "of": "@ss/s/przewiduj-tak", "speaker": "@ss/p/narrator" } },
+          { "id": "przewiduj-nie", "type": "show", "x": -300, "y": 1020, "config": { "of": "@ss/s/przewiduj-nie", "speaker": "@ss/p/narrator" } },
+          { "id": "koniec-slajd", "type": "show", "x": 0, "y": 1100, "config": { "of": "@ss/s/koniec", "speaker": "@ss/p/narrator" } },
+          { "id": "koniec", "type": "end", "x": 0, "y": 1220, "config": {} }
+        ],
+        "edges": [
+          { "id": "e1", "from": "okno", "out": "next", "to": "ola", "in": "in" },
+          { "id": "e2", "from": "ola", "out": "next", "to": "q-swiatlo", "in": "in" },
+          { "id": "e3", "from": "q-swiatlo", "out": "right", "to": "swiatlo-tak", "in": "in" },
+          { "id": "e4", "from": "q-swiatlo", "out": "wrong", "to": "swiatlo-nie", "in": "in" },
+          { "id": "e5", "from": "swiatlo-tak", "out": "next", "to": "q-woda", "in": "in" },
+          { "id": "e6", "from": "swiatlo-nie", "out": "next", "to": "q-woda", "in": "in" },
+          { "id": "e7", "from": "q-woda", "out": "right", "to": "woda-tak", "in": "in" },
+          { "id": "e8", "from": "q-woda", "out": "wrong", "to": "woda-zle", "in": "in" },
+          { "id": "e9", "from": "woda-zle", "out": "next", "to": "woda-ile", "in": "in" },
+          { "id": "e10", "from": "woda-ile", "out": "no", "to": "woda-pomoc", "in": "in" },
+          { "id": "e11", "from": "woda-pomoc", "out": "next", "to": "q-woda", "in": "in" },
+          { "id": "e12", "from": "woda-ile", "out": "yes", "to": "woda-razem", "in": "in" },
+          { "id": "e13", "from": "woda-tak", "out": "next", "to": "po-rozmowie", "in": "in" },
+          { "id": "e14", "from": "woda-razem", "out": "next", "to": "po-rozmowie", "in": "in" },
+          { "id": "e15", "from": "po-rozmowie", "out": "next", "to": "wybor", "in": "in" },
+          { "id": "e16", "from": "wybor", "out": "o0", "to": "wiecej-wody", "in": "in" },
+          { "id": "e17", "from": "wiecej-wody", "out": "next", "to": "wybor", "in": "in" },
+          { "id": "e18", "from": "wybor", "out": "o1", "to": "przewiduj", "in": "in" },
+          { "id": "e19", "from": "przewiduj", "out": "right", "to": "przewiduj-tak", "in": "in" },
+          { "id": "e20", "from": "przewiduj", "out": "wrong", "to": "przewiduj-nie", "in": "in" },
+          { "id": "e21", "from": "przewiduj-tak", "out": "next", "to": "koniec-slajd", "in": "in" },
+          { "id": "e22", "from": "przewiduj-nie", "out": "next", "to": "koniec-slajd", "in": "in" },
+          { "id": "e23", "from": "koniec-slajd", "out": "next", "to": "koniec", "in": "in" }
+        ]
+      }
+    }
+  ],
+  "episodes": [
+    {
+      "ref": "@ss/ep", "name": "Bazylia na parapecie", "kind": "story", "flow": "@ss/f/bazylia", "pause": 1,
+      "towers": ["@ss/t/swiatlo", "@ss/t/woda"],
+      "checkpoints": [{ "id": "c1", "after": "po-rozmowie", "name": "Po rozmowie" }]
+    }
+  ]
+}

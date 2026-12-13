@@ -55,6 +55,7 @@ import { AddHub, LearnFrom, SchemaHub } from './KnowledgeParts';
 import type { Learner } from './learn';
 import { positionFor, renamer } from './learn';
 import { readUse } from './modes';
+import { episodeBindingsOf } from './story/storyCore';
 import { reviewScopeFor } from './worldmap/wmReview';
 import { reviewable } from './worldmap/wmState';
 import { cogitaPath, tabLabel, KNOWLEDGE_MORE, KNOWLEDGE_READER_TABS, KNOWLEDGE_TABS, LEARN_MORE, LEARN_READER_TABS, LEARN_TABS, type CogitaPart } from './parts';
@@ -378,7 +379,7 @@ function FlowsTab({ trail, learner, cards, go }: { trail: readonly string[]; lea
   if (!writes) {
     return (
       <div className="cg-grid">
-        {lib.docs('flow').filter((e) => readUse(e.data.use) !== 'lesson').map((e) => <div key={e.id} className="cg-card"><strong><TexText text={String(e.data.name ?? t('cogitaViews.home.flowDefault'))} /></strong><button type="button" className="wk-btn" onClick={() => go('przebiegi', e.id, 'graj')}>{t('cogitaViews.home.start')}</button></div>)}
+        {lib.docs('flow').filter((e) => readUse(e.data.use) !== 'lesson').map((e) => <div key={e.id} className="cg-card"><strong><TexText text={String(e.data.name ?? t('cogitaViews.home.flowDefault'))} /></strong><button type="button" className="wk-btn" onClick={() => { const ep = episodeBindingsOf(lib).byFlow.get(e.id)?.[0]; if (ep !== undefined) go('odcinki', ep); else go('przebiegi', e.id, 'graj'); }}>{t('cogitaViews.home.start')}</button></div>)}
         {lib.docs('flow').length === 0 && <p className="wk-empty">{t('cogitaViews.home.noFlows')}</p>}
       </div>
     );

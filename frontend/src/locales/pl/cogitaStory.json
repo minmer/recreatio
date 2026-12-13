@@ -1,0 +1,26 @@
+{
+  "bar": {
+    "label": "Czytanie i słuchanie",
+    "play": "Odtwórz",
+    "pause": "Pauza",
+    "listenHere": "Posłuchaj",
+    "back10": "−10 s",
+    "back10Hint": "10 sekund wstecz",
+    "speed": "Tempo",
+    "speedValue": "{rate}×",
+    "music": "Muzyka"
+  },
+  "mode": {
+    "label": "Jak śledzić historię",
+    "read": "Czytaj",
+    "listen": "Słuchaj"
+  },
+  "problem": {
+    "blocked": "Dotknij, aby zacząć słuchać",
+    "missing": "Nagranie tego kroku jest niedostępne. Czytaj dalej i przejdź dalej."
+  },
+  "noAudio": "Ten krok nie ma nagrania. Przeczytaj go i dotknij „Dalej”.",
+  "karaoke": {
+    "playFrom": "Odtwórz od tego miejsca"
+  }
+}

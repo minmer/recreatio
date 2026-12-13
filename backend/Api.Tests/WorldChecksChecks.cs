@@ -145,17 +145,17 @@ internal static class WorldChecksChecks
         check(AiMcpTools.ReadPackage(new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{}"))).Error is not null && AiMcpTools.IsZipHead(packBytes) && !AiMcpTools.IsZipHead("{ "u8),
             "ZIP package: a JSON is no package; the head tells them apart");
         var (packErrors, packWarnings) = AiMcpTools.PackageProblems(packCourse, readFiles, "en");
-        check(packErrors.Count == 1 && packErrors[0].Examples.Single().StartsWith("media/b.mp3") && packErrors[0].Text.Contains("layer.mediaMissing")
-            && packWarnings.Count == 2 && packWarnings.Any(g => g.Examples.Contains("@p/m/c")) && packWarnings.Any(g => g.Examples.Contains("media/extra.mp3")),
-            "ZIP package: a missing package path is an error; a medium without package and an unused file are warnings");
+        check(packErrors.Count == 0 && packWarnings.Any(g => g.Examples.Count == 1 && g.Examples[0].StartsWith("media/b.mp3") && g.Text.Contains("imports without them"))
+            && packWarnings.Count == 3 && packWarnings.Any(g => g.Examples.Contains("@p/m/c")) && packWarnings.Any(g => g.Examples.Contains("media/extra.mp3")),
+            "ZIP package (S15): a missing package path, a medium without package and an unused file are warnings — files are optional");
         var packed = AiMcpTools.StartUpload(http);
         var packPost = new Microsoft.AspNetCore.Http.DefaultHttpContext();
         packPost.Request.Body = new MemoryStream(packBytes);
         await AiMcpTools.ReceiveUploadAsync(packPost, packed.Url[(packed.Url.LastIndexOf('/') + 1)..]);
         /* a format without a base (no database here): only the package part is looked at */
         var viaPackage = await AiMcpTools.CheckImport(http, null!, null!, "calendar", upload: packed.Upload, language: "en");
-        check(!viaPackage.Ok && (viaPackage.Note ?? "").StartsWith("ZIP package") && viaPackage.Errors.Any(g => g.Text.Contains("(\"package\") the ZIP package does not contain") && g.Examples.Any(x => x.StartsWith("media/b.mp3"))),
-            "check_import of an uploaded ZIP: course.json checked, the missing package file named");
+        check((viaPackage.Note ?? "").StartsWith("ZIP package") && !viaPackage.Errors.Any(g => g.Text.Contains("(\"package\") the ZIP package does not contain")) && viaPackage.Warnings.Any(g => g.Text.Contains("(\"package\") the ZIP package does not contain") && g.Examples.Any(x => x.StartsWith("media/b.mp3"))),
+            "check_import of an uploaded ZIP: course.json checked, the missing package file named as a warning (S15)");
         /* 6b. 2026-12-11 (P7) — eine Baza wiedzy: die Prüfung kennt die Pfade des Pakets (packageFiles); ein Medium, das ein Odcinek nennt
            und das im Paket fehlt, meldet sie selbst (layer.mediaMissing) — das Paket meldet es dann nicht noch einmal. */
         const string epCourse = """
@@ -168,9 +168,37 @@ internal static class WorldChecksChecks
         var blind = await ImportCheck.RunAsync("knowledge-base", epCourse, null, "en", CancellationToken.None);
         check(withPaths.Json.Contains("media/b.mp3") && !withPaths.Json.Contains("media/a.mp3") && blind.Json.Contains("media/a.mp3"),
             "check_import of a knowledge base: the package paths reach the bundle — a medium in the ZIP is there, the one missing is named");
-        var (epErrors, _) = AiMcpTools.PackageProblems(epCourse, [new AiMcpTools.PackageFile("media/a.mp3", 3)], "en", skipUsed: true);
-        check(epErrors.Count == 1 && epErrors[0].Examples.Single().StartsWith("media/d.mp3"),
+        var (_, epWarnings) = AiMcpTools.PackageProblems(epCourse, [new AiMcpTools.PackageFile("media/a.mp3", 3)], "en", skipUsed: true);
+        check(epWarnings.Any(g => g.Examples.Count == 1 && g.Examples[0].StartsWith("media/d.mp3")),
             "ZIP package of a knowledge base: a missing file of a medium an episode names is not reported twice (the bundle names it); one no episode names still is");
+        /* 6b'. 2026-12-13 (Geschichten, P4) — eine VTT-Datei im Paket: ihr Text kommt mit (der Import liest sie in "sync"), sie ist keine
+           „ungenutzte Datei"; ein Medium, das ein Schritt eines Ablaufs nennt, meldet die Prüfung der Baza (story.mediaMissing), nicht das Paket. */
+        const string storyCourse = """
+            { "format": "recreatio.cogita.course", "version": 1, "name": "Sowa", "kinds": [], "entities": [],
+              "media": [ { "ref": "@s/m/a1", "name": "A1", "mime": "audio/mpeg", "package": "media/a1.mp3" }, { "ref": "@s/m/img", "name": "Img", "mime": "image/png", "package": "media/img.png" } ],
+              "flows": [ { "ref": "@s/f", "name": "Sowa", "use": "episode", "graph": { "nodes": [ { "id": "s1", "type": "show", "config": { "audio": "@s/m/a1", "image": "@s/m/img", "alt": "Jaskinia", "syncFile": "media/s1.vtt" } } ], "edges": [] } } ] }
+            """;
+        var storyZip = new MemoryStream();
+        using (var archive = new System.IO.Compression.ZipArchive(storyZip, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using (var w = new StreamWriter(archive.CreateEntry("course.json").Open())) w.Write(storyCourse);
+            using (var w = archive.CreateEntry("media/a1.mp3").Open()) w.Write(new byte[] { 1, 2, 3 });
+            using (var w = new StreamWriter(archive.CreateEntry("media/s1.vtt").Open())) w.Write("WEBVTT\n\n00:00.000 --> 00:02.400\nKlasa stoi w Jaskini Łokietka.\n");
+        }
+        var (_, storyFiles, storyError) = AiMcpTools.ReadPackage(new MemoryStream(storyZip.ToArray()));
+        var vttFile = storyFiles.SingleOrDefault(x => x.Path == "media/s1.vtt");
+        check(storyError is null && vttFile?.Text is string vttText && vttText.StartsWith("WEBVTT") && vttText.Contains("Łokietka") && storyFiles.Single(x => x.Path == "media/a1.mp3").Text is null,
+            "ZIP package: the text of a .vtt file is read (UTF-8), the media stay unread");
+        using (var pf = JsonDocument.Parse(AiMcpTools.PackageFilesJson(storyFiles)))
+            check(pf.RootElement.EnumerateArray().Count(x => x.ValueKind == JsonValueKind.String) == 2
+                && pf.RootElement.EnumerateArray().Any(x => x.ValueKind == JsonValueKind.Object && x.GetProperty("path").GetString() == "media/s1.vtt" && x.GetProperty("text").GetString()!.Contains("Łokietka")),
+                "check_import hands the bundle every path, and each VTT file as {path, text}");
+        var (storyErrors, storyWarnings) = AiMcpTools.PackageProblems(storyCourse, storyFiles, "en", skipUsed: true);
+        check(storyErrors.Count == 0 && !storyWarnings.Any(g => g.Examples.Contains("media/s1.vtt")),
+            "ZIP package of a story: the VTT file is no unused file; the image a step names (missing in the ZIP) is left to story.mediaMissing");
+        var (storyErrorsBlind, storyWarningsBlind) = AiMcpTools.PackageProblems(storyCourse, storyFiles, "en");
+        check(storyErrorsBlind.Count == 0 && storyWarningsBlind.Any(g => g.Examples.Count == 1 && g.Examples[0].StartsWith("media/img.png")),
+            "ZIP package (any format): the image a step names and the package lacks is a warning without the bundle's check (S15)");
         /* 6c. Der Zustand der Dateizeilen für get_world_checks: aus setup.course.media (id + file.file), nur Dateien dieser Bibliothek. */
         var withMedia = AiAccess.ReadSnapshot(Guid.Parse("01a16af6-5a94-718f-b8b5-abdb3ab69305"), "knowledge", JsonDocument.Parse("""
             { "v": 2, "library": "01a16af6-5a94-718f-b8b5-abdb3ab69305", "name": "M", "kinds": [], "entries": [],

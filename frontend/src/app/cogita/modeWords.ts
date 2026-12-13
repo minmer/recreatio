@@ -23,3 +23,12 @@ export function readMode(v: unknown): PlayMode | null {
   const use = readUse(v);
   return use === 'self' || use === 'lesson' ? use : null;
 }
+
+/**
+ * 2026-12-13 (Geschichten, documentation/cogita-stories) — "use": "episode" an einem ABLAUF: er ist der Ablauf eines Odcinek (gebunden
+ * über `episode.flow`, das die Quelle der Wahrheit ist) — kein Pfad eines Turms, keine Linie der Karte (`story/storyCore.ts`).
+ */
+const EPISODE_WORDS: ReadonlySet<string> = new Set(['episode', 'odcinek', 'folge', 'story-episode']);
+
+/** Ist dieser Wert "use" eines Ablaufs die Markierung „Ablauf eines Odcinek"? */
+export const isEpisodeUse = (v: unknown): boolean => typeof v === 'string' && EPISODE_WORDS.has(v.trim().toLowerCase());

@@ -24,7 +24,13 @@
     "progressMany": "Przesyłanie „{name}” ({index} z {count}): {percent}%",
     "cancelled": "Przesyłanie przerwane.",
     "failed": "Nie udało się przesłać pliku.",
-    "noDuration": "długość nieznana"
+    "noDuration": "długość nieznana",
+    "pickImage": "Wgraj obraz",
+    "pickImages": "Wgraj obrazy",
+    "hintImage": "PNG, JPEG, WebP lub SVG, do {mb} MB na plik. Z plików SVG usuwane są skrypty i odnośniki na zewnątrz, potem wszystko jest szyfrowane na tym urządzeniu przed wysłaniem.",
+    "pickAny": "Wgraj plik",
+    "pickAnyMany": "Wgraj pliki",
+    "hintAny": "Dźwięk, film lub obraz (PNG, JPEG, WebP, SVG), do {mb} MB na plik. Plik jest szyfrowany na tym urządzeniu przed wysłaniem."
   },
   "errors": {
     "readOnly": "Nagrania mogą przesyłać tylko autorzy tej bazy.",
@@ -39,10 +45,15 @@
       "zip64": "Paczka jest za duża (ponad 4 GB).",
       "method": "Ta przeglądarka nie umie rozpakować tej paczki. Spakuj ją bez kompresji.",
       "broken": "Paczka jest uszkodzona albo nie ma pliku course.json."
-    }
+    },
+    "badSvg": "Ten plik nie jest obrazem SVG."
   },
   "size": {
     "mb": "{n} MB",
     "kb": "{n} KB"
+  },
+  "image": {
+    "missing": "Brak obrazu",
+    "loading": "Wczytywanie obrazu…"
   }
 }

@@ -19,6 +19,7 @@ import { readFlow, type Flow } from '../flow';
 import { lines } from '../cardBasics';
 import { readGroup } from '../variants';
 import { isBoundScope, readScope } from './layers';
+import { episodeBindingsOf, isEpisodeFlow } from '../story/storyCore';
 
 /** Woher die Hilfe kommt. */
 export type HelpSource = 'question' | 'tag' | 'step' | 'member' | 'none';
@@ -74,7 +75,10 @@ function chainSlides(lib: CogitaLibrary, flow: Flow, start: string | null): stri
 /** Die Hilfe der Abläufe für eine dieser Fragen: zuerst je Tag, dann die allgemeine. */
 function flowHelp(lib: CogitaLibrary, asks: ReadonlySet<string>, tags: readonly string[]): { slides: string[]; from: 'tag' | 'step'; flow: string; step: string; member: string } | null {
   let generic: { slides: string[]; from: 'step'; flow: string; step: string; member: string } | null = null;
+  /* 2026-12-13 (Geschichten) — die Reaktionsfolien eines Odcinek-Ablaufs sind Teil SEINER Geschichte, keine Hilfe der Basis. */
+  const bindings = episodeBindingsOf(lib);
   for (const doc of lib.docs('flow')) {
+    if (isEpisodeFlow(bindings, doc.id)) continue;
     const flow = readFlow(doc.id, doc.data);
     for (const node of flow.graph.nodes) {
       if (node.type !== 'question') continue;

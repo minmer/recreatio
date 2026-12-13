@@ -12,6 +12,7 @@ import { readFlow, resolveFlow, type Flow } from '../flow';
 import { readUse } from '../modeWords';
 import { fieldsOf, labelOf, valuesOf } from '../schema';
 import type { CogitaLibrary } from '../store';
+import { episodeBindingsOf, isEpisodeFlow } from '../story/storyCore';
 import type { ViewDoc } from '../views';
 import type { WmCardInput, WmEntry, WmRef, WorldInput } from './wmTypes';
 
@@ -31,12 +32,18 @@ interface InputOptions {
 
 const MEMO = new WeakMap<object, { revision: number; cards: readonly Card[]; key: string; input: WorldInput }>();
 
-/** Die Abläufe einer Baza, Vorlagen aufgelöst; Präsentationen nur mit gereichtem Graphen. */
+/**
+ * Die Abläufe einer Baza, Vorlagen aufgelöst; Präsentationen nur mit gereichtem Graphen. 2026-12-13 (Geschichten,
+ * documentation/cogita-stories DESIGN.md §3) — OHNE die Abläufe der Odcinki (gebunden über `episode.flow` oder `"use": "episode"`):
+ * sie sind keine Pfade eines Turms — keine Linie der Karte, kein Pfad einer Einheit, keine Eroberung, keine Pfad-Prüfungen.
+ */
 export function flowsOf(lib: CogitaLibrary, given?: ReadonlyMap<string, Flow>): Flow[] {
   const raw = lib.docs('flow').map((d) => readFlow(d.id, d.data));
   const byId = new Map(raw.map((f) => [f.id, f] as const));
+  const bindings = episodeBindingsOf(lib);
   const out: Flow[] = [];
   for (const f of raw) {
+    if (isEpisodeFlow(bindings, f.id)) continue;
     const resolved = given?.get(f.id) ?? resolveFlow(f, (id) => byId.get(id));
     if (resolved.presentation !== undefined && resolved.graph.nodes.length === 0) continue;
     out.push(resolved);

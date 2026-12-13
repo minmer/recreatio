@@ -24,7 +24,13 @@
     "progressMany": "„{name}“ wird hochgeladen ({index} von {count}): {percent} %",
     "cancelled": "Hochladen abgebrochen.",
     "failed": "Das Hochladen ist fehlgeschlagen.",
-    "noDuration": "Länge unbekannt"
+    "noDuration": "Länge unbekannt",
+    "pickImage": "Ein Bild hochladen",
+    "pickImages": "Bilder hochladen",
+    "hintImage": "PNG, JPEG, WebP oder SVG, bis zu {mb} MB je Datei. SVG-Dateien werden von Skripten und Verweisen nach außen befreit, dann wird alles auf diesem Gerät verschlüsselt, bevor es gesendet wird.",
+    "pickAny": "Eine Datei hochladen",
+    "pickAnyMany": "Dateien hochladen",
+    "hintAny": "Ton, Video oder ein Bild (PNG, JPEG, WebP, SVG), bis zu {mb} MB je Datei. Sie wird auf diesem Gerät verschlüsselt, bevor sie gesendet wird."
   },
   "errors": {
     "readOnly": "Nur Autoren dieser Basis können Aufnahmen hochladen.",
@@ -39,10 +45,15 @@
       "zip64": "Das Paket ist zu gross (über 4 GB).",
       "method": "Dieser Browser kann das Paket nicht entpacken. Packe es ohne Kompression.",
       "broken": "Das Paket ist beschädigt oder hat keine course.json."
-    }
+    },
+    "badSvg": "Diese Datei ist kein SVG-Bild."
   },
   "size": {
     "mb": "{n} MB",
     "kb": "{n} KB"
+  },
+  "image": {
+    "missing": "Bild fehlt",
+    "loading": "Das Bild wird geladen…"
   }
 }

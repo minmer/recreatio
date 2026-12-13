@@ -279,7 +279,6 @@
       "messageNone": "{doc} nie ma nagrania: odcinek audio lub wideo potrzebuje jednego pliku („media”) albo pliku dla każdego segmentu.",
       "messageSegments": "{doc}: segmenty bez pliku: {list} — odcinek z segmentów odtwarza plik każdego segmentu.",
       "messageGone": "{where}: nagranie {media} nie istnieje.",
-      "messageNoFile": "{where}: nagranie {media} nie ma jeszcze pliku (ścieżka w paczce: {path}).",
       "fix": "Wgraj plik albo zaimportuj paczkę ZIP, która zawiera go pod ścieżką „package”; odcinek z samego tekstu i slajdów ma rodzaj „story”."
     },
     "mediaUnreadable": {
@@ -311,6 +310,102 @@
     "boundInBaseFlow": {
       "message": "Ścieżka {path} zadaje {name}, pytanie związane z kontekstem — ten krok jest pomijany.",
       "fix": "Zadaj na ścieżce podstawowe pytanie tej samej grupy albo usuń krok."
+    },
+    "mediaNoFile": {
+      "message": "{where}: medium {media} jest zadeklarowane, ale jego plik nie jest jeszcze dołączony ({path}) — dołącz go później, importując ten sam JSON.",
+      "fix": "Dołącz plik przy imporcie (do każdego medium, kilka po nazwie albo ZIP)."
+    }
+  },
+  "story": {
+    "where": {
+      "step": "{path}, krok {step}",
+      "episode": "Odcinek {name}"
+    },
+    "kind": {
+      "audio": "dźwięk",
+      "video": "film",
+      "image": "obraz",
+      "other": "inny plik"
+    },
+    "flowMissing": {
+      "message": "{doc} odtwarza ścieżkę {flow}, której nie ma — odcinek nie może się zacząć.",
+      "fix": "Ustaw „flow” na @nazwę ścieżki odcinka (przebieg z \"use\": \"episode\") w tym samym imporcie."
+    },
+    "unreachable": {
+      "message": "{path}: od początku nie prowadzi żadna droga do tych kroków: {list}.",
+      "fix": "Połącz kroki (wyjście wcześniejszego kroku) albo je usuń — uczeń nigdy do nich nie dojdzie."
+    },
+    "choiceNoWayOn": {
+      "message": "{path}: każda możliwość wyboru {step} prowadzi z powrotem do niego — opowieść nie może iść dalej.",
+      "fix": "Niech przynajmniej jedna możliwość prowadzi dalej (ku końcowi); ślepe uliczki wracające do wyboru mogą stać obok."
+    },
+    "otherOwner": {
+      "message": "{path}, krok {step}: pyta o {name}, związane z {owner} — odtwarzacz tego odcinka nigdy go nie zada.",
+      "fix": "Zadaj pytanie tego odcinka (scope narrative, „owner” = ten odcinek) albo pytanie bazowe tej samej grupy."
+    },
+    "checkpointStep": {
+      "message": "{doc}: punkt kontrolny {checkpoint} stoi po kroku {step}, którego ścieżka {path} nie ma.",
+      "fix": "Ustaw „after” na id kroku ścieżki odcinka."
+    },
+    "mediaMissing": {
+      "messageGone": "{where}: medium {media} nie jest zadeklarowane w „media”.",
+      "fix": "Zadeklaruj medium w „media” (ref, name, mime, package) albo popraw @nazwę."
+    },
+    "mediaUnreadable": {
+      "message": "{where}: pliku medium {media} nie da się otworzyć.",
+      "fix": "Wgraj plik ponownie (obsługiwany format dźwięku, filmu albo obrazu)."
+    },
+    "pastEnd": {
+      "message": "{where}: za końcem {media} ({duration}): {list}.",
+      "span": "odcinek „sync” {n} kończy się w {at}",
+      "at": "krok {step} zaczyna się w {at}",
+      "fix": "Przesuń czasy do wnętrza nagrania albo zaimportuj cały plik (jego długość mierzy się przy wgrywaniu)."
+    },
+    "syncOrder": {
+      "message": "{where}: czasy „sync” nie są po kolei: {list}.",
+      "reversed": "odcinek {n} kończy się przed początkiem ({at})",
+      "order": "odcinek {n} zaczyna się przed poprzednim ({at})",
+      "fix": "Każdy odcinek [początek, koniec] z końcem ≥ początek, odcinki w kolejności, w jakiej są mówione."
+    },
+    "imageNoAlt": {
+      "message": "{where}: obraz {media} nie ma „alt” — kto obrazu nie widzi (albo słucha), nic się z niego nie dowie.",
+      "fix": "Dodaj „alt” do kroku: jedno zdanie, co pokazuje obraz."
+    },
+    "longListening": {
+      "message": "{doc}: około {minutes} min słuchania od kroku {step} bez pytania, wyboru czy przewidywania ({path}).",
+      "fix": "Wstaw w ten odcinek krótkie pytanie, wybór albo przewidywanie — mniej więcej co 3–6 minut."
+    },
+    "wrongNowhere": {
+      "message": "{path}, krok {step}: zła odpowiedź nie ma drogi dalej — opowieść się tam zatrzymuje.",
+      "fix": "Daj wyjściu „wrong” slajd reakcji (pomaga któraś postać), który wraca do pytania albo prowadzi dalej."
+    },
+    "syncUnmatched": {
+      "message": "{where}: odcinek „sync” {n} {text} nie występuje w tekście slajdu — nie zostanie podświetlony.",
+      "fix": "Napisz tekst odcinka tak jak zdanie slajdu (spacje, interpunkcja i wielkość liter się nie liczą), w kolejności tekstu."
+    },
+    "vtt": {
+      "notRead": "{where}: plik VTT {path} nie jest dołączony — tekst jest pokazywany bez podświetlania, dopóki go nie dołączysz.",
+      "fix": "Dołącz plik VTT przy imporcie (albo podaj „sync” bezpośrednio); ten sam JSON zaimportowany z nim doda czasy w tym samym miejscu."
+    },
+    "mediaKind": {
+      "message": "{where}: „{key}” wskazuje {media}, a to jest {kind} — potrzebny jest {want}.",
+      "fix": "Wskaż medium właściwego rodzaju (dźwięk pod „audio”/„music”, film pod „video”, obraz pod „image”)."
+    },
+    "noAudio": {
+      "message": "{doc} ({path}): kroki bez dźwięku — w trybie słuchania pokazują tekst i czekają na „Dalej”: {list}.",
+      "fix": "Daj tym krokom „audio” (albo „at” w jednym długim nagraniu), gdy audiobook będzie gotowy."
+    },
+    "musicNeverStops": {
+      "message": "{path}: muzyka {media} rozpoczęta w kroku {step} gra do końca — żaden późniejszy krok jej nie zatrzymuje.",
+      "fix": "Zakończ muzykę tam, gdzie kończy się scena: \"music\": null w późniejszym kroku (albo inna „music”)."
+    },
+    "branchNoRejoin": {
+      "message": "{path}: po kroku {step} gałąź {list} nigdy nie wraca do pozostałych dróg.",
+      "fix": "W porządku przy innym zakończeniu; w przeciwnym razie niech gałąź po kilku krokach wróci na główną drogę."
+    },
+    "mediaNoFile": {
+      "message": "{where}: medium {media} jest zadeklarowane, ale jego plik nie jest jeszcze dołączony ({path}) — czytanie działa; dołącz plik później, importując ten sam JSON z plikiem.",
+      "fix": "Dołącz plik przy imporcie (do każdego medium, kilka plików dopasowanych po nazwie albo ZIP) — ten sam JSON jeszcze raz uzupełni medium w tym samym miejscu."
     }
   }
 }

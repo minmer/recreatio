@@ -35,8 +35,18 @@ public sealed partial class AiMcpTools
         public IReadOnlyList<PackageFile>? Package;
     }
 
-    /// <summary>2026-12-11 — eine Datei eines ZIP-Pakets (Pfad mit „/", Bytes unverpackt). Der Inhalt wird nie gelesen.</summary>
-    public sealed record PackageFile(string Path, long Size);
+    /// <summary>
+    /// 2026-12-11 — eine Datei eines ZIP-Pakets (Pfad mit „/", Bytes unverpackt). Der Inhalt der Medien wird nie gelesen.
+    /// 2026-12-13 (Geschichten, S7) — nur eine WebVTT-Datei (<c>.vtt</c>, Text, höchstens <see cref="MaxVtt"/> Bytes) bringt ihren
+    /// <paramref name="Text"/> mit: die Prüfung liest sie wie der Import der App in "sync".
+    /// </summary>
+    public sealed record PackageFile(string Path, long Size, string? Text = null);
+
+    /// <summary>So gross darf eine VTT-Datei sein, deren Text die Prüfung liest (Zeitangaben eines Hörbuchs).</summary>
+    public const long MaxVtt = 2L * 1024 * 1024;
+
+    /// <summary>Ist das eine VTT-Datei (Text–Ton-Zeiten), deren Text die Prüfung braucht?</summary>
+    public static bool IsVtt(string path) => path.EndsWith(".vtt", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>So gross darf ein ZIP-Paket sein (Medien eines Kurses; die Bibliothek fasst 2 GB).</summary>
     public const long MaxPackage = 2L * 1024 * 1024 * 1024;
@@ -126,11 +136,24 @@ public sealed partial class AiMcpTools
             string text;
             using (var reader = new StreamReader(course.Open(), Encoding.UTF8)) text = reader.ReadToEnd().TrimStart((char)0xFEFF);
             if (text.Length > ImportCheck.MaxDocument) return (null, [], $"course.json has more than {ImportCheck.MaxDocument} characters.");
-            var files = entries.Where(e => e != course).Select(e => new PackageFile(PackagePath(e.FullName), e.Length)).ToList();
+            var files = entries.Where(e => e != course).Select(e => new PackageFile(PackagePath(e.FullName), e.Length, IsVtt(e.FullName) && e.Length <= MaxVtt ? ReadText(e) : null)).ToList();
             return (text, files, null);
         }
         catch (InvalidDataException) { return (null, [], "The file is not a readable ZIP package."); }
     }
+
+    private static string ReadText(ZipArchiveEntry entry)
+    {
+        using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
+        return reader.ReadToEnd().TrimStart((char)0xFEFF);
+    }
+
+    /// <summary>
+    /// 2026-12-13 (Geschichten) — was <c>check_import</c> dem Skript als <c>packageFiles</c> gibt: jeden Pfad als Text, dazu je VTT-Datei
+    /// <c>{path, text}</c> (importCheck/server.ts liest beides).
+    /// </summary>
+    public static string PackageFilesJson(IReadOnlyList<PackageFile> files) =>
+        JsonSerializer.Serialize(files.Select(f => (object)f.Path).Concat(files.Where(f => f.Text is not null).Select(f => (object)new Dictionary<string, string> { ["path"] = f.Path, ["text"] = f.Text! })).ToList());
 
     /// <summary>
     /// Was ein Paket den Medien des Dokuments schuldet: jedes <c>media[].package</c> muss im Paket stehen (sonst Fehler); ein Medium
@@ -164,15 +187,17 @@ public sealed partial class AiMcpTools
                 }
         }
         catch (JsonException) { return ([], []); }
-        var unused = files.Where(f => !used.Contains(f.Path)).Select(f => f.Path).ToList();
+        /* 2026-12-13 (Geschichten) — eine VTT-Datei nennt kein Medium: der Import liest sie in "sync" ("syncFile"). */
+        var unused = files.Where(f => !used.Contains(f.Path) && !IsVtt(f.Path)).Select(f => f.Path).ToList();
         CheckGroupInfo Group(string text, List<string> list) => new(text, list.Count, list.Take(CheckExamples).ToList(), Math.Min(list.Count, CheckExamples));
         var errors = new List<CheckGroupInfo>();
         var warnings = new List<CheckGroupInfo>();
-        if (missing.Count > 0) errors.Add(Group(lang switch
+        /* 2026-12-13 (Geschichten, S15) — Dateien sind eine Zugabe: ein erklärtes Medium ohne Datei im Paket ist ein Hinweis, kein Fehler. */
+        if (missing.Count > 0) warnings.Add(Group(lang switch
         {
-            "en" => "Media whose file (\"package\") the ZIP package does not contain — add the files to the package or correct the paths (layer.mediaMissing)",
-            "de" => "Medien, deren Datei („package“) das ZIP-Paket nicht enthält — die Dateien ins Paket legen oder die Pfade berichtigen (layer.mediaMissing)",
-            _ => "Media, których pliku („package”) paczka ZIP nie zawiera — dodaj pliki do paczki albo popraw ścieżki (layer.mediaMissing)"
+            "en" => "Media whose file (\"package\") the ZIP package does not contain — the JSON imports without them; attach the files later (the same JSON again) or correct the paths",
+            "de" => "Medien, deren Datei („package“) das ZIP-Paket nicht enthält — das JSON lässt sich ohne sie importieren; die Dateien später anhängen (dasselbe JSON noch einmal) oder die Pfade berichtigen",
+            _ => "Media, których pliku („package”) paczka ZIP nie zawiera — JSON zaimportuje się bez nich; dołącz pliki później (ten sam JSON jeszcze raz) albo popraw ścieżki"
         }, missing));
         if (noPackage.Count > 0) warnings.Add(Group(lang switch
         {
@@ -189,18 +214,33 @@ public sealed partial class AiMcpTools
         return (errors, warnings);
     }
 
-    /// <summary>Die Medien (<c>@name</c>), die Odcinki des Dokuments nennen — als ganze Datei oder je Segment.</summary>
+    /// <summary>
+    /// Die Medien (<c>@name</c>), die Odcinki des Dokuments nennen — als ganze Datei oder je Segment. 2026-12-13 (Geschichten): dazu die
+    /// Medien der Schritte der Abläufe (<c>audio</c>, <c>music</c>, <c>video</c>, <c>image</c>) — fehlt ihre Datei, sagt es <c>story.mediaMissing</c>.
+    /// </summary>
     private static HashSet<string> MediaNamedByEpisodes(JsonElement root)
     {
         var named = new HashSet<string>(StringComparer.Ordinal);
         void Take(JsonElement x) { if (x.ValueKind == JsonValueKind.Object && x.TryGetProperty("media", out var m) && m.ValueKind == JsonValueKind.String && m.GetString() is { Length: > 0 } v) named.Add(v); }
-        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("episodes", out var eps) || eps.ValueKind != JsonValueKind.Array) return named;
-        foreach (var ep in eps.EnumerateArray())
-        {
-            Take(ep);
-            if (ep.ValueKind == JsonValueKind.Object && ep.TryGetProperty("segments", out var segs) && segs.ValueKind == JsonValueKind.Array)
-                foreach (var seg in segs.EnumerateArray()) Take(seg);
-        }
+        if (root.ValueKind != JsonValueKind.Object) return named;
+        if (root.TryGetProperty("episodes", out var eps) && eps.ValueKind == JsonValueKind.Array)
+            foreach (var ep in eps.EnumerateArray())
+            {
+                Take(ep);
+                if (ep.ValueKind == JsonValueKind.Object && ep.TryGetProperty("segments", out var segs) && segs.ValueKind == JsonValueKind.Array)
+                    foreach (var seg in segs.EnumerateArray()) Take(seg);
+            }
+        if (root.TryGetProperty("flows", out var flows) && flows.ValueKind == JsonValueKind.Array)
+            foreach (var f in flows.EnumerateArray())
+            {
+                if (f.ValueKind != JsonValueKind.Object || !f.TryGetProperty("graph", out var g) || g.ValueKind != JsonValueKind.Object || !g.TryGetProperty("nodes", out var nodes) || nodes.ValueKind != JsonValueKind.Array) continue;
+                foreach (var n in nodes.EnumerateArray())
+                {
+                    if (n.ValueKind != JsonValueKind.Object || !n.TryGetProperty("config", out var c) || c.ValueKind != JsonValueKind.Object) continue;
+                    foreach (var key in new[] { "audio", "music", "video", "image" })
+                        if (c.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 } s) named.Add(s);
+                }
+            }
         return named;
     }
 

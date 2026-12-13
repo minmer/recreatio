@@ -126,6 +126,14 @@ What each import may do, in short (the descriptions say it in full):
   + files), the app's „Load file” takes the ZIP. Old exports import unchanged (absent = base / nothing). Format text part
   „Warstwy” (`layers/layersFormat.ts`), guide `guide-layers`, example `example-layers`; sample fixture
   `frontend/scripts/fixtures/layers-sample.json`.
+- **knowledge-base story episodes** (2026-12-13, [cogita-stories/](cogita-stories/SUMMARY.md)) — an episode with `"flow": "@…"`
+  plays that flow (`"use": "episode"` on the flow; `segments`/`markers`/timed `questions` then unused), checkpoints `"after":
+  "<step id>"`, `"pause"`, optional one long recording `"media"` + per-step `"at"`; step (or slide entry) keys `audio`, `music`
+  (`null` stops), `video`, `image` + `alt`, `speaker`, `sync` (`[{"t": [from, to], "text"}]`), `syncFile` (a VTT, read into `sync` at
+  import), `links`; media may be images (png/jpeg/webp/svg). JSON first: media are declarations, files are attached optionally in
+  the same import (matched by `package` path or file name), later by importing the same JSON with the files, or in a ZIP. Format
+  text section in „Warstwy” (`storiesDescription`), guide `guide-stories` part 12, example `example-story` (`STORY_EXAMPLE`); the old
+  story-unit example is `example-story-unit`. Fixture `frontend/scripts/fixtures/story-sample.json` (+ `story-sample/media/`).
 - **knowledge-base whole world and parts** (2026-11-22, A2) — `"wholeWorld": true` in the head of a course: everything
   of the base the file does not contain is deleted in the same save (entries and the doc kinds of `WHOLE_WORLD_DOCS`
   in `cogita/json.ts` — templates, revisions, flows, looks, rules, values, collections, views, forms, anchors, rewards,

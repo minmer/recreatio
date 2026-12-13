@@ -1,0 +1,26 @@
+{
+  "bar": {
+    "label": "Lesen und Hören",
+    "play": "Abspielen",
+    "pause": "Pause",
+    "listenHere": "Anhören",
+    "back10": "−10 s",
+    "back10Hint": "10 Sekunden zurück",
+    "speed": "Tempo",
+    "speedValue": "{rate}×",
+    "music": "Musik"
+  },
+  "mode": {
+    "label": "Wie du der Geschichte folgst",
+    "read": "Lesen",
+    "listen": "Hören"
+  },
+  "problem": {
+    "blocked": "Tippen, um das Hören zu starten",
+    "missing": "Die Aufnahme dieses Schritts ist nicht verfügbar. Lies weiter und mach weiter."
+  },
+  "noAudio": "Dieser Schritt hat keine Aufnahme. Lies ihn und tippe auf Weiter.",
+  "karaoke": {
+    "playFrom": "Ab hier abspielen"
+  }
+}

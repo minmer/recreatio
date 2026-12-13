@@ -5,7 +5,7 @@
  * erst nach dem Blick darauf gespeichert.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { JsonPanel } from '../ui/JsonPanel';
 import { WorkspaceError } from '../core/session';
@@ -14,8 +14,8 @@ import { aiPrompt, applyImport, courseDescription, exportCourse, exportFlow, nam
 import { scriptoriaOf, worksFollowing, type LinkedScriptorium } from '../scriptorium/work/linkedWorks';
 import { feedbackExport, feedbackOf } from './feedback';
 import { useImportReview } from './ImportReviewPanel';
-import { packageFile } from './media/mediaPackage';
-import { mediaNeeds, withUploaded, type MediaNeed } from './layers/layersImport';
+import { packageFile, packageText as packageFileText } from './media/mediaPackage';
+import { mediaNeeds, packageText, syncFilesOf, syncProblemText, withSyncFiles, withUploaded, type MediaNeed } from './layers/layersImport';
 import type { LayerMedia } from './layers/layerChecks';
 import { useCtx } from './ui';
 
@@ -60,33 +60,57 @@ function FeedbackExport({ file }: { readonly file: string }) {
 }
 
 /**
- * 2026-12-11 (Schichten, P5) — WAS DER IMPORT AN DATEIEN BRAUCHT: jedes Medium, das danach keine Datei hätte, mit seinem Pfad im Paket;
- * die Dateien lassen sich hier wählen (mehrere auf einmal, nach dem Dateinamen zugeordnet) — oder das ganze ZIP-Paket oben laden.
+ * 2026-12-11 (Schichten, P5) — WAS DER IMPORT AN DATEIEN BRAUCHT: jedes Medium, das danach keine Datei hätte, mit seinem Pfad im Paket.
+ * 2026-12-13 (Geschichten, S15/P4-4) — DATEIEN SIND EINE ZUGABE: das JSON allein ist der Import; jedes erklärte Medium und jede VTT-Datei
+ * ("syncFile") lässt sich hier einzeln anhängen (oder mehrere auf einmal, nach dem Dateinamen zugeordnet; oder ein ZIP oben). Ohne Datei
+ * bleibt das Medium erklärt (Hinweis `story.mediaNoFile`) — ein späterer Import desselben JSON mit Dateien füllt es an derselben Stelle.
  */
-function MediaFiles({ needs, onAdd }: { readonly needs: readonly MediaNeed<File>[]; readonly onAdd: (files: ReadonlyMap<string, File>) => void }) {
+function MediaFiles({ needs, vtts, onAdd }: {
+  readonly needs: readonly MediaNeed<File>[];
+  readonly vtts: readonly { readonly path: string; readonly file: File | null }[];
+  readonly onAdd: (files: ReadonlyMap<string, File>) => void;
+}) {
   const t = useT();
-  if (needs.length === 0) return null;
-  const ready = needs.filter((n) => n.file !== null).length;
-  const open = needs.filter((n) => n.file === null);
+  if (needs.length === 0 && vtts.length === 0) return null;
+  const ready = needs.filter((n) => n.file !== null).length + vtts.filter((v) => v.file !== null).length;
+  const count = needs.length + vtts.length;
+  const attach = (key: string, accept: string) => (
+    <label className="wk-link-btn">
+      {t('cogitaData.json.mediaAttach')}
+      <input type="file" accept={accept} hidden onChange={(e) => {
+        const one = e.target.files?.[0];
+        e.target.value = '';
+        if (one !== undefined) onAdd(new Map([[key, one]]));
+      }} />
+    </label>
+  );
   return (
-    <div className="wk-json-media" data-media-needs={needs.length} data-media-ready={ready}>
+    <div className="wk-json-media" data-media-needs={count} data-media-ready={ready}>
       <p className="wk-json-h">{t('cogitaData.json.mediaTitle')}</p>
-      <p className="cg-muted">{t('cogitaData.json.mediaReady', { ready, count: needs.length })}</p>
-      {open.length > 0 && (
-        <ul>
-          {open.map((n) => <li key={n.id}>{n.path === '' ? t('cogitaData.json.mediaNoPath', { name: n.name }) : t('cogitaData.json.mediaMissing', { name: n.name, path: n.path })}</li>)}
-        </ul>
-      )}
-      {open.some((n) => n.path !== '') && (
-        <label className="wk-link-btn">
-          {t('cogitaData.json.mediaPick')}
-          <input type="file" multiple accept="audio/*,video/*" hidden onChange={(e) => {
-            const picked = [...(e.target.files ?? [])];
-            e.target.value = '';
-            if (picked.length > 0) onAdd(new Map(picked.map((f) => [`media/${f.name}`, f] as const)));
-          }} />
-        </label>
-      )}
+      <p className="cg-muted">{t('cogitaData.json.mediaOptional', { ready, count })}</p>
+      <ul>
+        {needs.map((n) => (
+          <li key={n.id}>
+            {n.file !== null ? t('cogitaData.json.mediaChosen', { name: n.name, file: n.file.name })
+              : n.path === '' ? t('cogitaData.json.mediaNoPath', { name: n.name }) : t('cogitaData.json.mediaMissing', { name: n.name, path: n.path })}
+            {' '}{attach(n.path === '' ? n.id : n.path, 'audio/*,video/*,image/*')}
+          </li>
+        ))}
+        {vtts.map((v) => (
+          <li key={v.path}>
+            {v.file !== null ? t('cogitaData.json.vttChosen', { path: v.path, file: v.file.name }) : t('cogitaData.json.vttMissing', { path: v.path })}
+            {' '}{attach(v.path, '.vtt,text/vtt')}
+          </li>
+        ))}
+      </ul>
+      <label className="wk-link-btn">
+        {t('cogitaData.json.mediaPick')}
+        <input type="file" multiple accept="audio/*,video/*,image/*,.vtt,text/vtt" hidden onChange={(e) => {
+          const picked = [...(e.target.files ?? [])];
+          e.target.value = '';
+          if (picked.length > 0) onAdd(new Map(picked.map((f) => [`media/${f.name}`, f] as const)));
+        }} />
+      </label>
     </div>
   );
 }
@@ -107,10 +131,24 @@ export function CogitaJson() {
   const [files, setFiles] = useState<ReadonlyMap<string, File>>(new Map());
   const chosen: LayerMedia = { get: (key) => (packageFile(files, key) === undefined ? undefined : 'ok') };
   const review = useImportReview(lib, chosen);
+  /*
+   * 2026-12-13 (Geschichten, S7/S15) — DIE VTT-DATEIEN unter den gewählten Dateien (aus dem ZIP oder angehängt): gelesen, sobald sie gewählt
+   * sind; jede Vorschau und der Zapis legen ihre Spannen als "sync" an die Stellen mit "syncFile" (`withSyncFiles`).
+   */
+  const [vttTexts, setVttTexts] = useState<ReadonlyMap<string, string>>(new Map());
+  useEffect(() => {
+    let alive = true;
+    const vtt = [...files.keys()].filter((k) => /\.vtt$/i.test(k));
+    void Promise.all(vtt.map(async (k) => [k, (await packageFileText(files, k)) ?? ''] as const)).then((read) => { if (alive) setVttTexts(new Map(read)); });
+    return () => { alive = false; };
+  }, [files]);
+  const synced = useMemo(() => (doc: unknown) => withSyncFiles(doc, (path) => packageText(vttTexts, path)), [vttTexts]);
+  const docOf = (doc: unknown): unknown => synced(doc).course;
   const needsOf = (doc: unknown): MediaNeed<File>[] => {
-    const plan = review.plan(doc);
-    return 'error' in plan ? [] : mediaNeeds(plan.docs, (path) => packageFile(files, path));
+    const plan = review.plan(docOf(doc));
+    return 'error' in plan ? [] : mediaNeeds(plan.docs, (path, id) => (path === '' ? undefined : packageFile(files, path)) ?? files.get(id));
   };
+  const vttsOf = (doc: unknown) => syncFilesOf(doc).map((path) => ({ path, file: packageFile(files, path) ?? null }));
   const [packing, setPacking] = useState<string | null>(null);
   const [packFailed, setPackFailed] = useState<string | null>(null);
   /*
@@ -136,15 +174,17 @@ export function CogitaJson() {
         description={() => courseDescription(lib)}
         /* 2026-11-03 — derselbe Plan wie in der Durchsicht und beim Speichern (dieselben Kennungen für das Neue). */
         preview={(doc) => {
-          const shown = review.preview(doc);
+          const withSync = synced(doc);
+          const read = review.preview(withSync.course);
+          const shown = 'error' in read || withSync.problems.length === 0 ? read : { ...read, warnings: [...withSync.problems.map(syncProblemText), ...read.warnings] };
           if ('error' in shown || works === null) return shown;
           let plan: ImportPlan;
-          try { plan = review.decide(doc); } catch { return shown; }
+          try { plan = review.decide(withSync.course); } catch { return shown; }
           const follow = worksFollowing(works, goneOf(plan));
           if (follow.lines.length === 0 && follow.blocked.length === 0) return shown;
           return { lines: [...shown.lines, ...follow.lines], warnings: [...follow.blocked.map((b) => t('workLinked.blocked', { text: b })), ...shown.warnings] };
         }}
-        options={(doc) => <>{writes && <MediaFiles needs={needsOf(doc)} onAdd={(more) => setFiles(new Map([...files, ...more]))} />}{review.options(doc)}</>}
+        options={(doc) => <>{writes && <MediaFiles needs={needsOf(doc)} vtts={vttsOf(doc)} onAdd={(more) => setFiles(new Map([...files, ...more]))} />}{review.options(docOf(doc))}</>}
         load={{
           accept: '.zip,application/zip',
           read: async (picked) => {
@@ -152,6 +192,7 @@ export function CogitaJson() {
             try {
               const pkg = await readPackage(picked);
               setFiles(pkg.files);
+              /* 2026-12-13 (Geschichten) — die VTT-Dateien des Pakets liest die Vorschau wie angehängte (`vttTexts`). */
               return JSON.stringify(pkg.course, null, 2);
             } catch (e) {
               throw new WorkspaceError(packageErrorText(e));
@@ -161,9 +202,9 @@ export function CogitaJson() {
         importLabel={t('cogitaData.json.saveAccepted')}
         onImport={async (doc, stage) => {
           if (!writes) throw new WorkspaceError(t('cogitaData.json.readOnly'));
-          const decided = review.decide(doc);
+          const decided = review.decide(docOf(doc));
           /* Erst nach der Durchsicht hochladen: was blockiert, lädt nichts hoch. Hochgeladen wird nur, was der Plan speichert. */
-          const todo = mediaNeeds(decided.docs, (path) => packageFile(files, path)).filter((n): n is MediaNeed<File> & { file: File } => n.file !== null);
+          const todo = mediaNeeds(decided.docs, (path, id) => (path === '' ? undefined : packageFile(files, path)) ?? files.get(id)).filter((n): n is MediaNeed<File> & { file: File } => n.file !== null);
           const uploaded = new Map<string, Awaited<ReturnType<typeof import('./media/mediaStore')['uploadMedia']>>>();
           if (todo.length > 0) {
             const { uploadMedia } = await import('./media/mediaStore');

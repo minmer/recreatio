@@ -15,6 +15,7 @@
 
 import type { MediaRef } from '../schema';
 import { isObject } from '../../core/jsonKit';
+import { readSync, syncJson, type SyncSpan } from '../story/sync';
 
 /* -- Der Kontext einer Frage ------------------------------------------------------------------------------------------------ */
 
@@ -240,6 +241,16 @@ export interface Episode {
   readonly checkpoints: readonly Checkpoint[];
   readonly questions: readonly EpisodeQuestion[];
   readonly authored?: AuthoredStamp;
+  /**
+   * 2026-12-13 (Geschichten, documentation/cogita-stories) — DER ABLAUF, DEN DIESER ODCINEK SPIELT (Kennung, im JSON "@name"): statt
+   * Segmenten Schritte; `checkpoints[].after` nennt dann einen Schritt. Fehlt er: Segmente wie bisher.
+   */
+  readonly flow?: string;
+  /** 2026-12-13 — eine lange Aufnahme (`media`): ihre Text–Ton-Spannen in Sekunden der ganzen Datei (aus "sync" oder der VTT "syncFile"). */
+  readonly sync?: readonly SyncSpan[];
+  readonly syncFile?: string;
+  /** 2026-12-13 — Hören: die Pause zwischen zwei Schritten (Sekunden, 0–10; fehlt: die Vorgabe des Spielers). */
+  readonly pause?: number;
 }
 
 export function readEpisode(id: string, data: unknown): Episode {
@@ -261,9 +272,15 @@ export function readEpisode(id: string, data: unknown): Episode {
   const cpIds = idsFor(cps, 'c');
   const kind: EpisodeKind = d.kind === 'video' || d.kind === 'story' || d.kind === 'audio' ? d.kind : 'audio';
   const authored = readAuthored(d._authored);
+  const sync = readSync(d.sync);
+  const pause = finite(d.pause);
   return {
     id, ...refOf(d), name: text(d.name) || id, kind, description: text(d.description), towers: strings(d.towers),
     ...(opt(d.media) === undefined ? {} : { media: opt(d.media)! }),
+    ...(opt(d.flow) === undefined ? {} : { flow: opt(d.flow)! }),
+    ...(sync.length === 0 ? {} : { sync }),
+    ...(opt(d.syncFile) === undefined ? {} : { syncFile: opt(d.syncFile)! }),
+    ...(pause === null ? {} : { pause: Math.max(0, Math.min(10, pause)) }),
     segments,
     markers: marks.map((x, i) => ({ id: markIds[i]!, at: x.at, links: readLinks(x.o.links) })),
     checkpoints: cps.map((o, i): Checkpoint => {
@@ -287,6 +304,10 @@ export function readEpisode(id: string, data: unknown): Episode {
 export const episodeJson = (e: Episode): Record<string, unknown> => ({
   name: e.name, kind: e.kind, ...(e.description === '' ? {} : { description: e.description }), towers: [...e.towers],
   ...(e.media === undefined ? {} : { media: e.media }),
+  ...(e.flow === undefined ? {} : { flow: e.flow }),
+  ...(e.sync === undefined ? {} : { sync: syncJson(e.sync) }),
+  ...(e.syncFile === undefined ? {} : { syncFile: e.syncFile }),
+  ...(e.pause === undefined ? {} : { pause: e.pause }),
   segments: e.segments.map((s) => ({
     id: s.id, name: s.name, ...(s.media === undefined ? {} : { media: s.media }), ...(s.from === undefined ? {} : { from: s.from }), ...(s.to === undefined ? {} : { to: s.to }),
     ...(s.slides.length === 0 ? {} : { slides: [...s.slides] }), ...(s.text === undefined ? {} : { text: s.text }), ...(isEmptyLinks(s.links) ? {} : { links: linksJson(s.links) })

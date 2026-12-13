@@ -94,6 +94,15 @@ export function packageFile(files: ReadonlyMap<string, File>, path: string): Fil
   return undefined;
 }
 
+/**
+ * 2026-12-13 (Geschichten) — der Text einer Datei im Paket (eine WebVTT-Datei, `syncFile`), wie `packageFile` sie findet;
+ * `undefined`: nicht da. Ein BOM am Anfang fällt fort.
+ */
+export async function packageText(files: ReadonlyMap<string, File>, path: string): Promise<string | undefined> {
+  const f = packageFile(files, path);
+  return f === undefined ? undefined : (await f.text()).replace(/^\uFEFF/, '');
+}
+
 /** Ein Problem eines Pakets: ein Medium nennt eine Datei, die fehlt — oder gar keine. */
 export interface PackageProblem {
   readonly ref: string;

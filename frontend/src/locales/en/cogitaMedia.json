@@ -24,7 +24,13 @@
     "progressMany": "Uploading „{name}” ({index} of {count}): {percent}%",
     "cancelled": "Upload cancelled.",
     "failed": "The upload failed.",
-    "noDuration": "length unknown"
+    "noDuration": "length unknown",
+    "pickImage": "Upload an image",
+    "pickImages": "Upload images",
+    "hintImage": "PNG, JPEG, WebP or SVG, up to {mb} MB per file. SVG files are cleaned of scripts and outside links, then everything is encrypted on this device before it is sent.",
+    "pickAny": "Upload a file",
+    "pickAnyMany": "Upload files",
+    "hintAny": "Audio, video or an image (PNG, JPEG, WebP, SVG), up to {mb} MB per file. It is encrypted on this device before it is sent."
   },
   "errors": {
     "readOnly": "Only authors of this base can upload recordings.",
@@ -39,10 +45,15 @@
       "zip64": "The package is too large (over 4 GB).",
       "method": "This browser cannot unpack this package. Pack it without compression.",
       "broken": "The package is damaged or has no course.json."
-    }
+    },
+    "badSvg": "This file is not an SVG image."
   },
   "size": {
     "mb": "{n} MB",
     "kb": "{n} KB"
+  },
+  "image": {
+    "missing": "Image missing",
+    "loading": "Loading the image…"
   }
 }

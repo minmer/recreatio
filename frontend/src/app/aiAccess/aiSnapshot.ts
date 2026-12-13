@@ -44,7 +44,10 @@ import { docEntity as liturgicalDoc } from '../library/liturgy/liturgyJson';
 import { landscapeLayouts, type LandscapeLayoutDoc } from '../cogita/landscapeExport';
 import { tagsForAi, worldLayouts, type TagRowForAi, type WorldLayoutDoc } from '../cogita/worldmap/wmExport';
 import { exportSetup, nameIn, type KnowledgeSetup } from '../cogita/json';
-import { isBoundScope, readOwner, readScope, scopeOfOwnerKind, type BoundScope, type OwnerKind, type Scope } from '../cogita/layers/layers';
+import { isBoundScope, readEpisode, readOwner, readScope, scopeOfOwnerKind, type BoundScope, type EpisodeKind, type MediaDoc, type OwnerKind, type Scope } from '../cogita/layers/layers';
+import { episodeBindingsOf, episodeMediaRefs, longFileSpans, lookupOfLib, mediaDocOf, readStepMedia, shownSlideOf } from '../cogita/story/storyCore';
+import { spansWithin } from '../cogita/story/sync';
+import { readFlow } from '../cogita/flow';
 import { feedbackForAi } from '../cogita/feedback';
 import { CogitaLibrary, readSettings } from '../cogita/store';
 import { MAX_SOURCES } from '../cogita/sources';
@@ -99,8 +102,11 @@ export type Readers = 'members' | 'everyone' | 'members-until-opened';
  * Exports (`exportSetup`), wie viele Karten jede Vorlage gibt, und wer liest. Keine Antworten, kein Fortschritt.
  */
 export interface SnapshotSetup extends KnowledgeSetup {
-  /** 2026-12-11 (Schichten) — dazu `scopes`: Kontext und Besitzer der gebundenen Fragen (`scopesForAi`). */
-  readonly cards: KnowledgeSetup['cards'] & { readonly scopes?: ScopeSetupInfo };
+  /**
+   * 2026-12-11 (Schichten) — dazu `scopes`: Kontext und Besitzer der gebundenen Fragen (`scopesForAi`); 2026-12-13 (Geschichten) —
+   * `episodeMedia`: je Odcinek die Medien seiner Schritte (`episodeMediaForAi`).
+   */
+  readonly cards: KnowledgeSetup['cards'] & { readonly scopes?: ScopeSetupInfo; readonly episodeMedia?: readonly EpisodeMediaInfo[] };
   readonly readers?: Readers;
   /**
    * 2026-11-03 (H) — die feste Karte jedes Widoku im Modus „landscape" (Zellen, Bereiche, Werte — ohne Höhen); 2026-11-09 — ein
@@ -772,8 +778,11 @@ export async function snapshotSetup(
   }
   const feedback = feedbackForAi(lib, nameIn(lib));
   const scopes = scopesForAi(lib);
+  let episodeMedia: EpisodeMediaInfo[] | null = null;
+  try { episodeMedia = episodeMediaForAi(lib); } catch { /* ohne Übersicht der Medien: der Rest kommt */ }
+  const extra = { ...(scopes === null ? {} : { scopes }), ...(episodeMedia === null ? {} : { episodeMedia }) };
   return {
-    ...setup, ...(scopes === null ? {} : { cards: { ...setup.cards, scopes } }), ...(landscapes.length === 0 ? {} : { landscapes }), ...(tags.length === 0 ? {} : { tags }), ...(feedback.length === 0 ? {} : { feedback }),
+    ...setup, ...(Object.keys(extra).length === 0 ? {} : { cards: { ...setup.cards, ...extra } }), ...(landscapes.length === 0 ? {} : { landscapes }), ...(tags.length === 0 ? {} : { tags }), ...(feedback.length === 0 ? {} : { feedback }),
     ...(part.readers === undefined ? {} : { readers: part.readers }), ...(checks === undefined ? {} : { worldChecks: checks })
   };
 }
@@ -821,6 +830,118 @@ export function scopesForAi(lib: CogitaLibrary): ScopeSetupInfo | null {
   const bound = counts.narrative + counts.worksheet + counts.class;
   if (bound === 0 && owners.size === 0) return null;
   return { counts, owners: [...owners.values()], ...(orphans.length === 0 ? {} : { orphans }) };
+}
+
+/**
+ * 2026-12-13 (Geschichten, `get_knowledge_setup` → `cards.episodeMedia`, documentation/cogita-stories P5) — DIE MEDIEN JE ODCINEK: wie
+ * viele Schritte (Segmente) etwas zeigen oder fragen, wie viele davon Ton haben, wie viele mit Ton auch Karaoke-Spannen (`syncCoverage`),
+ * wie lange der Ton ist (die lange Datei oder die verschiedenen Ausschnitte zusammen; `unknownDuration`: Ausschnitte ohne gemessene
+ * Dauer), angegebene Medien mit und ohne angehängte Datei (S15: Dateien sind freiwillig), Bilder, Videos, Musikanfänge und genannte
+ * Medien, die gar nicht angegeben sind (`missing`). Nur Bau — nichts vom Lernen. `null` ohne Odcinki.
+ */
+export interface EpisodeMediaInfo {
+  readonly episode: string;
+  readonly name: string;
+  readonly kind: EpisodeKind;
+  readonly flow: string | null;
+  readonly longFile: string | null;
+  readonly steps: number;
+  readonly withAudio: number;
+  readonly withoutAudio: number;
+  readonly withSync: number;
+  readonly syncCoverage: number | null;
+  /** 2026-12-13 (S15: zuerst JSON, Dateien freiwillig) — genannte und angegebene Medien, davon mit angehängter Datei, und die ohne. */
+  readonly declared: number;
+  readonly withFile: number;
+  readonly notAttached?: readonly string[];
+  readonly duration: number | null;
+  readonly unknownDuration?: number;
+  readonly images?: number;
+  readonly videos?: number;
+  readonly music?: number;
+  readonly missing?: readonly string[];
+}
+
+/** Schritte, die nichts zeigen und nichts fragen — sie zählen nicht als Schritte der Geschichte. */
+const QUIET_STEPS: ReadonlySet<string> = new Set(['condition', 'set', 'end', 'return', 'restart', 'chapterEnd', 'subflow', 'each', 'handoff']);
+
+export function episodeMediaForAi(lib: CogitaLibrary): EpisodeMediaInfo[] | null {
+  const episodes = lib.docs('episode');
+  if (episodes.length === 0) return null;
+  const named = nameIn(lib);
+  const look = lookupOfLib(lib);
+  const bindings = episodeBindingsOf(lib);
+  const flows = new Map(lib.docs('flow').map((f) => [f.id, f]));
+  const round = (x: number): number => Math.round(x * 10) / 10;
+  return episodes.map((doc): EpisodeMediaInfo => {
+    const e = readEpisode(doc.id, doc.data);
+    const flowId = bindings.byEpisode.get(doc.id) ?? null;
+    const flowDoc = flowId === null ? undefined : flows.get(flowId);
+    const longDoc = e.media === undefined ? null : mediaDocOf(lib, e.media);
+    const missing = new Set<string>();
+    const clips = new Map<string, number | null>();
+    const clip = (ref: string): void => {
+      const m = mediaDocOf(lib, ref);
+      if (m === null) return;
+      clips.set(m.id, m.duration);
+    };
+    let steps = 0;
+    let withAudio = 0;
+    let withSync = 0;
+    let images = 0;
+    let videos = 0;
+    let music = 0;
+    if (flowDoc !== undefined) {
+      const graph = readFlow(flowDoc.id, flowDoc.data).graph;
+      const spans = longFileSpans(graph.nodes.map((n) => ({ id: n.id, ...((t) => (t === undefined ? {} : { at: t }))(readStepMedia(n.config).at) })), longDoc?.duration ?? null);
+      for (const n of graph.nodes) {
+        if (QUIET_STEPS.has(n.type)) continue;
+        steps += 1;
+        const slide = shownSlideOf(n);
+        const m = readStepMedia(n.config, slide === null ? null : look.entity(slide)?.data ?? null);
+        const span = spans.get(n.id);
+        const audible = m.audio !== undefined || (longDoc !== null && span !== undefined);
+        if (m.audio !== undefined) clip(m.audio);
+        if (audible) {
+          withAudio += 1;
+          const synced = (m.sync?.length ?? 0) > 0 || (span !== undefined && spansWithin(e.sync ?? [], span.from, span.to).length > 0);
+          if (synced) withSync += 1;
+        }
+        if (m.image !== undefined) images += 1;
+        if (m.video !== undefined) videos += 1;
+        if (typeof m.music === 'string') music += 1;
+      }
+    } else {
+      for (const s of e.segments) {
+        steps += 1;
+        if (s.media !== undefined) { withAudio += 1; clip(s.media); }
+        else if (longDoc !== null) withAudio += 1;
+      }
+    }
+    /* Alles, was der Odcinek nennt (lange Aufnahme, Segmente, Schritte, Folien, Porträts der Sprecher): angegeben oder nicht, mit Datei oder ohne. */
+    const declared = new Map<string, MediaDoc>();
+    for (const ref of episodeMediaRefs(e, flowDoc === undefined ? null : readFlow(flowDoc.id, flowDoc.data).graph, look)) {
+      const m = mediaDocOf(lib, ref);
+      if (m === null) missing.add(ref); else declared.set(m.id, m);
+    }
+    const waiting = [...declared.values()].filter((m) => m.file === undefined).map((m) => `@${named(m.id)}`);
+    const known = [...clips.values()];
+    const unknown = known.filter((d) => d === null).length + (longDoc !== null && longDoc.duration === null ? 1 : 0);
+    const sum = longDoc !== null ? longDoc.duration : known.reduce<number>((a, d) => a + (d ?? 0), 0);
+    const duration = longDoc === null && known.length === 0 ? null : sum === null ? null : round(sum);
+    return {
+      episode: `@${named(doc.id)}`, name: e.name || doc.id, kind: e.kind,
+      flow: flowId !== null ? `@${named(flowId)}` : e.flow === undefined ? null : e.flow,
+      longFile: longDoc === null ? (e.media ?? null) : `@${named(longDoc.id)}`,
+      steps, withAudio, withoutAudio: steps - withAudio, withSync,
+      syncCoverage: withAudio === 0 ? null : Math.round((withSync / withAudio) * 100) / 100,
+      declared: declared.size, withFile: declared.size - waiting.length, ...(waiting.length === 0 ? {} : { notAttached: waiting }),
+      duration,
+      ...(unknown === 0 ? {} : { unknownDuration: unknown }),
+      ...(images === 0 ? {} : { images }), ...(videos === 0 ? {} : { videos }), ...(music === 0 ? {} : { music }),
+      ...(missing.size === 0 ? {} : { missing: [...missing] })
+    };
+  });
 }
 
 /**

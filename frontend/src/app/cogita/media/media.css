@@ -83,3 +83,24 @@
 @media (max-width: 30rem) {
   .cg-media-seek { flex-basis: 100%; order: 10; }
 }
+
+/* 2026-12-13 — ein Bild als Medium (MediaImage.tsx, Geschichten P1). */
+.cg-media-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--wk-radius-xs);
+}
+
+.cg-media-image.is-loading {
+  min-height: 6rem;
+  background: var(--wk-line);
+  opacity: 0.4;
+}
+
+.cg-media-image.is-missing {
+  padding: var(--wk-space-2);
+  border: 1px dashed var(--wk-line);
+  font-size: var(--wk-text-sm);
+  color: var(--wk-muted);
+}

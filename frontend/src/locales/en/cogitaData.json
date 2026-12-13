@@ -230,7 +230,18 @@
     },
     "questionMap": "Question “{name}”: map — {warning}",
     "questionTime": "Question “{name}”: \"time\" must be a number greater than 0 (0.2–10, default 1) — {value} is ignored.",
-    "questionTimeClamped": "Question “{name}”: \"time\" {value} is outside 0.2–10 and counts as {used}."
+    "questionTimeClamped": "Question “{name}”: \"time\" {value} is outside 0.2–10 and counts as {used}.",
+    "syncFile": {
+      "whereStep": "path “{path}”, step {step}",
+      "whereEpisode": "episode “{name}”",
+      "whereEntry": "entry {name}",
+      "problem": "{where}: VTT file {path}, line {line}: {reason}.",
+      "reason": {
+        "header": "the file does not start with “WEBVTT” (the cues were read anyway)",
+        "time": "the times of this cue cannot be read (the cue is skipped)",
+        "empty": "a cue without text (skipped)"
+      }
+    }
   },
   "progress": {
     "tallyOne": "Answer {n}: {text}",
@@ -907,10 +918,14 @@
     "packagePacking": "Packing… {percent}%",
     "packageFile": "course-{name}.zip",
     "mediaTitle": "Media files",
-    "mediaReady": "{ready} of {count} files are chosen. They are uploaded (encrypted) only when you save.",
     "mediaMissing": "„{name}” needs the file {path}.",
     "mediaNoPath": "„{name}” names no file (“package”) — upload it in its episode after the import.",
-    "mediaPick": "Choose files…"
+    "mediaPick": "Attach several files (matched by name)…",
+    "mediaAttach": "Attach file…",
+    "mediaOptional": "Files are optional: {ready} of {count} attached. The JSON imports without them; attached files are uploaded (encrypted) only when you save.",
+    "mediaChosen": "„{name}”: {file}",
+    "vttChosen": "Timing {path}: {file}",
+    "vttMissing": "Timing {path} (VTT) — not attached."
   },
   "kindRemoval": {
     "foreign": "The kind “{name}” comes from another knowledge base (a source) — delete it there or disconnect that source in Settings.",

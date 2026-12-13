@@ -23,8 +23,9 @@ import {
 import { authoredStamp } from '../layers/layerChecks';
 import { MediaUpload } from '../media/MediaUpload';
 import { EntityPicker, useAsync, useBusy, useCtx } from '../ui';
-import { durationIn, mediaOf, resolveEpisode } from './episodeLib';
-import { bareGroup, checkpointGroups, groupLookup, timelineOf } from './episodeModel';
+import { durationIn, episodeFlowOf, mediaOf, resolveEpisode, walkModelOf } from './episodeLib';
+import { bareGroup, checkpointGroups, graphOrder, groupLookup, timelineOf } from './episodeModel';
+import { shownSlideOf, walkGroups } from '../story/storyCore';
 import './episode.css';
 
 const KINDS: readonly EpisodeKind[] = ['audio', 'video', 'story'];
@@ -64,11 +65,23 @@ export function EpisodeEditor({ id, onClose, onRemoved }: { id: string; onClose:
   /* Die Vorgabe der Haltepunkte (D10), wie der Spieler sie rechnet. */
   const tl = timelineOf(resolveEpisode(lib, e), durationIn(media));
   const groupOf = groupLookup([...(set?.context ?? []), ...(set?.cards ?? [])]);
+  /* 2026-12-13 (Geschichten) — ein Odcinek auf einem Ablauf: Haltepunkte nach Schritten, ihre Vorgabe auf dem Weg ohne Lernenden. */
+  const flow = e.flow === undefined ? null : episodeFlowOf(lib, { id, flow: e.flow });
+  const onFlow = e.flow !== undefined;
+  const walkModel = flow === null ? null : walkModelOf(lib, resolveEpisode(lib, e), flow);
+  const mainWay = flow === null ? [] : graphOrder(flow.start, flow.graph.nodes, flow.graph.edges);
+  const stepOptions = (flow?.graph.nodes ?? []).map((n) => {
+    const slide = shownSlideOf(n);
+    const s = slide === null ? undefined : lib.entity(slide) ?? (() => { const hit = lib.byImportRef(slide.replace(/^@/, ''), 'entity'); return hit === undefined ? undefined : lib.entity(hit.id); })();
+    return { id: n.id, name: s === undefined ? `${n.id} (${n.type})` : `${n.id} · ${lib.label(s)}` };
+  });
   const defaultGroups = (cp: Checkpoint): string[] => {
-    const ev = tl.byId.get(`cp:${cp.id}`);
     const { groups: _g, ...plain } = cp;
+    if (walkModel !== null) return walkGroups(walkModel.episode, plain, mainWay, walkModel.linksOf);
+    const ev = tl.byId.get(`cp:${cp.id}`);
     return ev === undefined ? [] : checkpointGroups(tl, { ...ev, checkpoint: plain }, groupOf);
   };
+  const flows = lib.docs('flow').filter((d) => d.data.presentation === undefined).map((d) => ({ id: d.id, name: typeof d.data.name === 'string' && d.data.name !== '' ? d.data.name : d.id }));
 
   const save = () => run(async () => {
     const data = episodeJson({ ...e, name: e.name.trim() || t('cogitaEpisode.newName') });
@@ -103,12 +116,28 @@ export function EpisodeEditor({ id, onClose, onRemoved }: { id: string; onClose:
             {KINDS.map((k) => <option key={k} value={k}>{t(`cogitaEpisode.kind.${k}`)}</option>)}
           </select>
         </label>
+        <label className="wk-field"><span>{t('cogitaEpisode.flow.field')}</span>
+          <select value={flow?.id ?? e.flow ?? ''} onChange={(ev) => { const { flow: _f, ...rest } = e; setDraft(ev.target.value === '' ? rest : { ...rest, flow: ev.target.value }); }} data-ep-flow-pick="">
+            <option value="">{t('cogitaEpisode.flow.none')}</option>
+            {e.flow !== undefined && flow === null && <option value={e.flow}>{e.flow}</option>}
+            {flows.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+          </select>
+        </label>
+        {onFlow && <p className="cg-muted" data-ep-flow-hint="">{flow === null ? t('cogitaEpisode.flow.missing') : t('cogitaEpisode.flow.editHint')}</p>}
         <label className="wk-field"><span>{t('common.description')}</span><textarea rows={3} value={e.description} onChange={(ev) => patch({ description: ev.target.value })} /></label>
         <RefList label={t('cogitaEpisode.edit.towers')} values={e.towers} onChange={(towers) => patch({ towers })} />
         <p className="cg-muted">{t('cogitaEpisode.edit.ownerHint', { id })}</p>
       </section>
 
-      {e.kind !== 'story' && (
+      {onFlow && e.kind !== 'story' && (
+        <section className="cg-card" data-ep-edit="media">
+          <h3>{t('cogitaEpisode.edit.media')}</h3>
+          <p className="cg-muted">{t('cogitaEpisode.flow.longFileHint')}</p>
+          <MediaSelect value={e.media ?? ''} onChange={(m) => { const { media: _m, ...rest } = e; setDraft(m === '' ? rest : { ...rest, media: m }); }} />
+        </section>
+      )}
+
+      {!onFlow && e.kind !== 'story' && (
         <section className="cg-card" data-ep-edit="media">
           <h3>{t('cogitaEpisode.edit.media')}</h3>
           <div className="cg-ep-choice" role="radiogroup">
@@ -125,7 +154,7 @@ export function EpisodeEditor({ id, onClose, onRemoved }: { id: string; onClose:
         </section>
       )}
 
-      <section className="cg-card" data-ep-edit="segments">
+      {!onFlow && <section className="cg-card" data-ep-edit="segments">
         <h3>{t('cogitaEpisode.edit.segments')}</h3>
         {e.segments.map((s, i) => (
           <Item key={s.id} title={`${i + 1}. ${s.name}`} sub={s.id}
@@ -139,9 +168,9 @@ export function EpisodeEditor({ id, onClose, onRemoved }: { id: string; onClose:
         <button type="button" className="wk-btn wk-btn-line is-small" onClick={() => patch({ segments: [...e.segments, { id: nextId(e.segments, 's'), name: t('cogitaEpisode.edit.newSegment', { n: e.segments.length + 1 }), slides: [], links: NO_LINKS }] })} data-ep-add-segment="">
           <Icon name="plus" />{t('cogitaEpisode.edit.addSegment')}
         </button>
-      </section>
+      </section>}
 
-      {single && (
+      {!onFlow && single && (
         <section className="cg-card" data-ep-edit="markers">
           <h3>{t('cogitaEpisode.edit.markers')}</h3>
           <p className="cg-muted">{t('cogitaEpisode.edit.markersHint')}</p>
@@ -159,14 +188,14 @@ export function EpisodeEditor({ id, onClose, onRemoved }: { id: string; onClose:
 
       <section className="cg-card" data-ep-edit="checkpoints">
         <h3>{t('cogitaEpisode.edit.checkpoints')}</h3>
-        <p className="cg-muted">{t('cogitaEpisode.edit.checkpointsHint')}</p>
+        <p className="cg-muted">{onFlow ? t('cogitaEpisode.flow.checkpointsHint') : t('cogitaEpisode.edit.checkpointsHint')}</p>
         {e.checkpoints.map((c) => {
           const update = (next: Checkpoint) => patch({ checkpoints: e.checkpoints.map((x) => (x.id === c.id ? next : x)) });
           const fallback = defaultGroups(c);
           return (
             <Item key={c.id} title={c.name ?? c.id} sub={c.id} onRemove={() => patch({ checkpoints: e.checkpoints.filter((x) => x.id !== c.id) })}>
               <label className="wk-field"><span>{t('common.name')}</span><input value={c.name ?? ''} onChange={(ev) => { const { name: _n, ...rest } = c; update(ev.target.value === '' ? rest : { ...rest, name: ev.target.value }); }} /></label>
-              <Place after={c.after} at={c.at} segments={segOptions} timed={e.kind !== 'story'} onChange={(p) => { const { after: _a, at: _t, ...rest } = c; update({ ...rest, ...p }); }} />
+              <Place after={c.after} at={c.at} segments={onFlow ? stepOptions : segOptions} timed={!onFlow && e.kind !== 'story'} steps={onFlow} onChange={(p) => { const { after: _a, at: _t, ...rest } = c; update({ ...rest, ...p }); }} />
               <label className="cg-ep-check"><input type="checkbox" checked={c.groups !== undefined} onChange={(ev) => { const { groups: _g, ...rest } = c; update(ev.target.checked ? { ...rest, groups: fallback } : rest); }} /> {t('cogitaEpisode.edit.ownGroups')}</label>
               {c.groups !== undefined
                 ? <GroupsInput values={c.groups} groups={groups} onChange={(gs) => update({ ...c, groups: gs })} />
@@ -174,12 +203,15 @@ export function EpisodeEditor({ id, onClose, onRemoved }: { id: string; onClose:
             </Item>
           );
         })}
-        <button type="button" className="wk-btn wk-btn-line is-small" onClick={() => patch({ checkpoints: [...e.checkpoints, { id: nextId(e.checkpoints, 'c'), ...(e.segments.length > 0 ? { after: e.segments[e.segments.length - 1]!.id } : {}) }] })} data-ep-add-checkpoint="">
+        <button type="button" className="wk-btn wk-btn-line is-small" onClick={() => {
+          const last = onFlow ? mainWay[mainWay.length - 1] : e.segments[e.segments.length - 1]?.id;
+          patch({ checkpoints: [...e.checkpoints, { id: nextId(e.checkpoints, 'c'), ...(last === undefined ? {} : { after: last }) }] });
+        }} data-ep-add-checkpoint="">
           <Icon name="plus" />{t('cogitaEpisode.edit.addCheckpoint')}
         </button>
       </section>
 
-      <section className="cg-card" data-ep-edit="questions">
+      {!onFlow && <section className="cg-card" data-ep-edit="questions">
         <h3>{t('cogitaEpisode.edit.questions')}</h3>
         <p className="cg-muted">{t('cogitaEpisode.edit.questionsHint')}</p>
         {e.questions.map((q, i) => {
@@ -197,7 +229,7 @@ export function EpisodeEditor({ id, onClose, onRemoved }: { id: string; onClose:
         <div className="wk-field"><span>{t('cogitaEpisode.edit.addQuestion')}</span>
           <EntityPicker lib={lib} kinds={['question']} value={null} onPick={(q) => { if (q !== null) patch({ questions: [...e.questions, { question: q, ...(e.segments.length > 0 ? { after: e.segments[e.segments.length - 1]!.id } : {}) }] }); }} />
         </div>
-      </section>
+      </section>}
 
       <details className="cg-card" data-ep-edit="json" open={json !== null} onToggle={(ev) => { if ((ev.target as HTMLDetailsElement).open && json === null) setJson(JSON.stringify(episodeJson(e), null, 2)); }}>
         <summary>{t('cogitaEpisode.edit.json')}</summary>
@@ -321,7 +353,7 @@ function TimeInput({ value, onChange }: { value: number | null; onChange: (v: nu
 }
 
 /** Wo ein Haltepunkt oder eine Frage steht: nach einem Segment — oder an einem Zeitpunkt. */
-function Place({ after, at, segments, timed, onChange }: { after?: string | undefined; at?: number | undefined; segments: readonly { id: string; name: string }[]; timed: boolean; onChange: (p: { after?: string; at?: number }) => void }) {
+function Place({ after, at, segments, timed, steps = false, onChange }: { after?: string | undefined; at?: number | undefined; segments: readonly { id: string; name: string }[]; timed: boolean; steps?: boolean; onChange: (p: { after?: string; at?: number }) => void }) {
   const t = useT();
   const byTime = timed && at !== undefined && after === undefined;
   return (
@@ -329,7 +361,7 @@ function Place({ after, at, segments, timed, onChange }: { after?: string | unde
       <label className="wk-field"><span>{t('cogitaEpisode.edit.place')}</span>
         <select value={byTime ? '@time' : after ?? ''} onChange={(ev) => onChange(ev.target.value === '@time' ? { at: at ?? 0 } : ev.target.value === '' ? {} : { after: ev.target.value })}>
           <option value="">{t('cogitaEpisode.edit.atEnd')}</option>
-          {segments.map((s) => <option key={s.id} value={s.id}>{t('cogitaEpisode.edit.afterSegment', { name: s.name })}</option>)}
+          {segments.map((s) => <option key={s.id} value={s.id}>{steps ? t('cogitaEpisode.flow.afterStep', { name: s.name }) : t('cogitaEpisode.edit.afterSegment', { name: s.name })}</option>)}
           {timed && <option value="@time">{t('cogitaEpisode.edit.atTime')}</option>}
         </select>
       </label>

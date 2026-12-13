@@ -5,11 +5,11 @@
  * von der KI über MCP (`get_feedback`, `feedback.ts`).
  */
 
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useT } from '../core/i18n';
-import { FEEDBACK_KINDS, FEEDBACK_LABEL, FEEDBACK_TEXT_MAX, feedbackData, feedbackOf, sameTarget, type FeedbackKind, type FeedbackTarget } from './feedback';
+import { FEEDBACK_KINDS, FEEDBACK_LABEL, FEEDBACK_TEXT_MAX, feedbackData, feedbackOf, placedTarget, sameTarget, type FeedbackKind, type FeedbackTarget } from './feedback';
 import type { CogitaLibrary } from './store';
 import { CogitaContext } from './ui';
 
@@ -18,6 +18,12 @@ import { CogitaContext } from './ui';
  * Zeichen: darunter, sonst darüber, nie ausserhalb des Bildschirms; folgt beim Rollen. Esc und ein Klick daneben schliessen.
  */
 type Held = RefObject<HTMLElement | null>;
+
+/**
+ * 2026-12-13 (Eigentümer: „auf jeder Folie kommentieren, ob sie gut gebaut ist“) — WO IM ABLAUF: der Ablauf-Spieler setzt Ablauf und
+ * Schritt; jede Rückmeldung darin (Folie, Karte, Schritt) trägt sie mit (`placedTarget`), so weiss die KI, welcher Schritt gemeint ist.
+ */
+export const FeedbackPlace = createContext<{ readonly flow: string; readonly step: string } | null>(null);
 
 function usePinned(open: boolean, anchor: Held, box: Held, close: () => void): void {
   useLayoutEffect(() => {
@@ -60,10 +66,12 @@ function usePinned(open: boolean, anchor: Held, box: Held, close: () => void): v
  * 2026-12-10 (Eigentümer: „nach dem Antworten soll man kommentieren können“) — `after`: dasselbe Fenster hinter einem Knopf mit
  * Wort („Kommentar hinzufügen“) unter dem Urteil, nicht nur hinter dem kleinen Zeichen oben an der Karte.
  */
-export function FeedbackButton({ lib: given, target, after = false }: { lib: CogitaLibrary | null | undefined; target: FeedbackTarget; after?: boolean }) {
+export function FeedbackButton({ lib: given, target: bare, after = false }: { lib: CogitaLibrary | null | undefined; target: FeedbackTarget; after?: boolean }) {
   const t = useT();
   /* Die Baza, in die man schreiben darf: die gegebene, sonst die des Rahmens (ein Lauf liest oft aus einer Kopie nur zum Lesen). */
   const ctx = useContext(CogitaContext);
+  const place = useContext(FeedbackPlace);
+  const target = useMemo(() => placedTarget(bare, place), [bare, place]);
   const lib = given?.writes === true ? given : ctx?.lib.writes === true ? ctx.lib : null;
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<FeedbackKind | null>(null);
@@ -98,7 +106,7 @@ export function FeedbackButton({ lib: given, target, after = false }: { lib: Cog
   };
   const remove = async (id: string) => { await lib.remove(id).catch(() => undefined); setTick((n) => n + 1); };
   return (
-    <span className={`cg-fb${after ? ' is-after' : ''}${open ? ' is-open' : ''}`} data-feedback={target.card ?? target.entity ?? ''}>
+    <span className={`cg-fb${after ? ' is-after' : ''}${open ? ' is-open' : ''}`} data-feedback={target.card ?? target.entity ?? target.step ?? ''}{...(target.step === undefined ? {} : { 'data-feedback-step': target.step })}>
       {after ? (
         <button ref={button} type="button" className="wk-btn wk-btn-line is-small cg-fb-after" aria-expanded={open} onClick={() => { setOpen((v) => !v); setSent(false); }} data-feedback-after="">
           {t('cogitaFeedback.addAfter')}{openCount > 0 ? ` (${openCount})` : ''}

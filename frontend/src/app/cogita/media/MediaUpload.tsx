@@ -19,8 +19,8 @@ import './media.css';
 export interface MediaUploadProps {
   /** Die Baza — sonst die aus dem Zusammenhang. */
   readonly lib?: CogitaLibrary;
-  /** Welche Dateien zur Wahl stehen. */
-  readonly accept?: 'audio' | 'video' | 'media';
+  /** Welche Dateien zur Wahl stehen: Ton, Film, beides (Vorgabe), Bilder (2026-12-13: png, jpeg, webp, svg) oder alles davon. */
+  readonly accept?: 'audio' | 'video' | 'media' | 'image' | 'any';
   /** Mehrere auf einmal (Segmente). */
   readonly multiple?: boolean;
   /** Als Doc `media` speichern (Vorgabe) — `false`: nur hochladen, der Aufrufer speichert. */
@@ -39,7 +39,12 @@ interface Progress {
   readonly count: number;
 }
 
-const ACCEPT = { audio: 'audio/*', video: 'video/*', media: 'audio/*,video/*' } as const;
+const IMAGES = 'image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg';
+const ACCEPT = { audio: 'audio/*', video: 'video/*', media: 'audio/*,video/*', image: IMAGES, any: `audio/*,video/*,${IMAGES}` } as const;
+/* Die Texte je Auswahl: Bilder heissen nicht „Aufnahme". */
+const PICK = { one: 'cogitaMedia.upload.pick', many: 'cogitaMedia.upload.pickMany', hint: 'cogitaMedia.upload.hint' } as const;
+const PICK_IMAGE = { one: 'cogitaMedia.upload.pickImage', many: 'cogitaMedia.upload.pickImages', hint: 'cogitaMedia.upload.hintImage' } as const;
+const PICK_ANY = { one: 'cogitaMedia.upload.pickAny', many: 'cogitaMedia.upload.pickAnyMany', hint: 'cogitaMedia.upload.hintAny' } as const;
 
 export function MediaUpload({ lib: given, accept = 'media', multiple = false, save = true, replace, onUploaded }: MediaUploadProps) {
   const t = useT();
@@ -82,15 +87,16 @@ export function MediaUpload({ lib: given, accept = 'media', multiple = false, sa
     }
   };
 
+  const words = accept === 'image' ? PICK_IMAGE : accept === 'any' ? PICK_ANY : PICK;
   const percent = progress === null || progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100);
   return (
     <div className="cg-media-upload" data-media-upload="">
       <label className="wk-field">
-        <span>{t(replace === undefined ? (multiple ? 'cogitaMedia.upload.pickMany' : 'cogitaMedia.upload.pick') : 'cogitaMedia.upload.replace')}</span>
+        <span>{t(replace === undefined ? (multiple ? words.many : words.one) : 'cogitaMedia.upload.replace')}</span>
         <input ref={input} type="file" accept={ACCEPT[accept]} multiple={multiple} disabled={progress !== null}
           onChange={(e) => { const files = [...(e.target.files ?? [])]; if (files.length > 0) void run(files); }} />
       </label>
-      <p className="cg-media-meta">{t('cogitaMedia.upload.hint', { mb: MEDIA_MAX / 1024 / 1024 })}</p>
+      <p className="cg-media-meta">{t(words.hint, { mb: MEDIA_MAX / 1024 / 1024 })}</p>
       {progress !== null && (
         <div role="status">
           <p className="cg-media-meta">

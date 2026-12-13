@@ -23,7 +23,8 @@ import { CogitaLibrary, type BatchItem } from '../cogita/store';
 import { t } from '../core/i18n';
 import { thrown, type RawCheck } from './check';
 import { isObject, trimmed as str } from '../core/jsonKit';
-import { layerProblems } from '../cogita/layers/layerChecks';
+import { blocksImport, layerProblems } from '../cogita/layers/layerChecks';
+import { packageText, syncProblemText, withSyncFiles } from '../cogita/layers/layersImport';
 
 /** Die Abschrift einer Baza wiedzy, wie der Dienst sie hat (Format 1, `aiSnapshot.ts`) — nur, was die Prüfung braucht. */
 export interface KnowledgeSnapshot {
@@ -135,8 +136,14 @@ export async function restoreBase(snap: KnowledgeSnapshot): Promise<{ lib: Cogit
     const tg = isObject(raw.target) ? raw.target : {};
     const entity = back(tg.entity, 'entity');
     const template = back(tg.template, 'template');
+    /* 2026-12-13 — eine Uwaga an einem Schritt eines Ablaufs: der Ablauf beim bleibenden Namen zurück zur Kennung, der Schritt wie er ist. */
+    const flowRef = refOf(tg.flow);
+    const flow = flowRef === '' ? undefined : lib.docs('flow').find((d) => d.id === flowRef)?.id ?? lib.byImportRef(flowRef.toLowerCase(), 'flow')?.id ?? flowRef;
     notes.push({ sort: 'doc', kind: 'feedback', id: str(raw.id), data: {
-      target: { kind: str(tg.kind) || 'entry', ...(entity === undefined ? {} : { entity }), ...(template === undefined ? {} : { template }), ...(str(tg.card) === '' ? {} : { card: str(tg.card) }), label: str(tg.shownAs) },
+      target: {
+        kind: str(tg.kind) || 'entry', ...(entity === undefined ? {} : { entity }), ...(template === undefined ? {} : { template }), ...(str(tg.card) === '' ? {} : { card: str(tg.card) }),
+        ...(flow === undefined ? {} : { flow }), ...(str(tg.step) === '' ? {} : { step: str(tg.step) }), label: str(tg.shownAs)
+      },
       category: str(raw.category), text: str(raw.text), at: str(raw.at), state: raw.state === 'done' ? 'done' : 'open',
       ...(str(raw.note) === '' ? {} : { note: str(raw.note) }), ...(str(raw.doneAt) === '' ? {} : { doneAt: str(raw.doneAt) })
     } });
@@ -173,11 +180,17 @@ async function baseFor(base: KnowledgeSnapshot | undefined): Promise<{ lib: Cogi
 }
 
 /** `knowledge-base`: ein Kurs, ein Schemat, Einträge, ein Ablauf — gegen die Baza (oder eine leere). */
-export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot, packageFiles?: readonly string[]): Promise<RawCheck> {
+export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot, packageFiles?: readonly string[], packageTexts?: ReadonlyMap<string, string>): Promise<RawCheck> {
   const read = readDoc(doc);
   if ('error' in read) return { errors: [read.error] };
-  const { lib, note, warnings: baseWarnings } = await baseFor(base);
-  const session = importSession(lib, read.value);
+  const { lib, note, warnings: baseWarnings0 } = await baseFor(base);
+  /*
+    2026-12-13 (Geschichten, S7) — die VTT-Dateien eines ZIP-Pakets: wie der Import der App liest die Prüfung sie in "sync" (Schritte,
+    Folien, Odcinki), bevor sie plant; was an ihnen nicht stimmt, warnt (Zeile und Grund).
+  */
+  const synced = packageTexts === undefined ? { course: read.value, problems: [] } : withSyncFiles(read.value, (path) => packageText(packageTexts, path));
+  const baseWarnings = [...baseWarnings0, ...synced.problems.map(syncProblemText)];
+  const session = importSession(lib, synced.course);
   const plan = session.plan();
   if ('error' in plan) return { errors: [plan.error], note };
   const changes = session.changes();
@@ -193,8 +206,8 @@ export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot, pac
     const knowing = layerProblems(lib, decidedFirst.plan, media);
     return {
       ...decidedFirst,
-      blocked: [...decidedFirst.blocked.filter((m) => !seen.has(m)), ...knowing.filter((p) => p.weight === 'must').map((p) => p.message)],
-      kept: [...decidedFirst.kept.filter((m) => !seen.has(m)), ...knowing.filter((p) => p.weight !== 'must').map((p) => p.message)]
+      blocked: [...decidedFirst.blocked.filter((m) => !seen.has(m)), ...knowing.filter(blocksImport).map((p) => p.message)],
+      kept: [...decidedFirst.kept.filter((m) => !seen.has(m)), ...knowing.filter((p) => !blocksImport(p)).map((p) => p.message)]
     };
   })();
   const edits = changes.filter((c) => !c.isNew && c.remove !== true);

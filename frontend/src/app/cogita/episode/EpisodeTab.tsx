@@ -12,14 +12,15 @@ import { positionFor, type Learner } from '../learn';
 import { EPISODE_POSITION, timeText, type Episode } from '../layers/layers';
 import { useAsync, useBusy, useCtx } from '../ui';
 import { EpisodePlayer } from './EpisodePlayer';
-import { durationIn, episodesOf, mediaOf } from './episodeLib';
-import { groupLookup, heardShare, pending, positionRef, readState, timelineOf } from './episodeModel';
+import { durationIn, episodeFlowOf, episodesOf, mediaOf, walkModelOf } from './episodeLib';
+import { groupLookup, heardShare, pending, positionRef, readState, readWalk, timelineOf, walkPending, walkShare } from './episodeModel';
+import { isFlowEpisode } from '../story/storyCore';
 import './episode.css';
 
 const EpisodeEditor = lazy(() => import('./EpisodeEditor').then((m) => ({ default: m.EpisodeEditor })));
 
 export interface EpisodeTabProps {
-  /** Der Weg nach `odcinki`: `[]` die Liste, `[<odcinek>]` der Spieler, `[<odcinek>, 'edytuj']` der Editor. */
+  /** Der Weg nach `odcinki`: `[]` die Liste, `[<odcinek>]` der Spieler, `[<odcinek>, 'edytuj']` der Editor, `[<odcinek>, 'powtorka']` (S16) gleich die Powtórka. */
   readonly trail: readonly string[];
   readonly learner: Learner | null;
   /** Ein Weg innerhalb des Reiters (`go()` die Liste, `go(id)` ein Odcinek). */
@@ -44,7 +45,7 @@ export function EpisodeTab({ trail, learner, go }: EpisodeTabProps) {
     return (
       <div className="cg" data-layer-tab="episodes">
         {writes && <div className="wk-actions"><button type="button" className="wk-btn wk-btn-line is-small" onClick={() => go(chosen.id, 'edytuj')} data-ep-edit=""><Icon name="edit" />{t('common.edit')}</button></div>}
-        <EpisodePlayer key={chosen.id} episode={chosen} mode="learn" learner={learner} onClose={() => go()} backLabel={t('cogitaLayers.episode.title')} />
+        <EpisodePlayer key={`${chosen.id}:${trail[1] ?? ''}`} episode={chosen} mode="learn" learner={learner} onClose={() => go()} backLabel={t('cogitaLayers.episode.title')} revision={trail[1] === REVISION_WORD} />
       </div>
     );
   }
@@ -55,12 +56,15 @@ export function EpisodeTab({ trail, learner, go }: EpisodeTabProps) {
         {writes && <button type="button" className="wk-btn" disabled={busy} onClick={() => void make()} data-ep-new=""><Icon name="plus" />{t('cogitaEpisode.add')}</button>}
       </div>
       {failed !== null && <p className="wk-error">{failed}</p>}
-      {episodes.length === 0 ? <p className="wk-empty">{t('cogitaLayers.episode.empty')}</p> : <EpisodeList episodes={episodes} learner={learner} onOpen={(id) => go(id)} />}
+      {episodes.length === 0 ? <p className="wk-empty">{t('cogitaLayers.episode.empty')}</p> : <EpisodeList episodes={episodes} learner={learner} onOpen={(id, revision) => (revision ? go(id, REVISION_WORD) : go(id))} />}
     </div>
   );
 }
 
-function EpisodeList({ episodes, learner, onOpen }: { episodes: readonly Episode[]; learner: Learner | null; onOpen: (id: string) => void }) {
+/** 2026-12-13 (S16) — das Wort im Weg, das ein Odcinek gleich mit seiner Powtórka öffnet (ein Weg, kein gezeigter Text). */
+const REVISION_WORD = 'powtorka';
+
+function EpisodeList({ episodes, learner, onOpen }: { episodes: readonly Episode[]; learner: Learner | null; onOpen: (id: string, revision?: boolean) => void }) {
   const t = useT();
   const { lib } = useCtx();
   const [, setTick] = useState(0);
@@ -73,24 +77,37 @@ function EpisodeList({ episodes, learner, onOpen }: { episodes: readonly Episode
       {episodes.map((e) => {
         const tl = timelineOf(e, durationIn(media));
         const pos = learner === null ? undefined : positionFor(learner.progress.positions, { id: EPISODE_POSITION(e.id), ...(e.ref === undefined ? {} : { ref: positionRef(e.ref) }) });
+        /* 2026-12-13 — ein Odcinek auf einem Ablauf: der gegangene Weg statt der Zeitleiste. */
+        const flow = isFlowEpisode(e) ? episodeFlowOf(lib, e) : null;
+        const walk = flow === null ? null : (() => {
+          const m = walkModelOf(lib, e, flow);
+          const fpos = learner === null ? undefined : positionFor(learner.progress.positions, { id: flow.id, ...(flow.ref === undefined ? {} : { ref: flow.ref }) });
+          const w = readWalk(m, pos, fpos);
+          return { share: walkShare(m, w), open: walkPending(m, w).length, done: w.done };
+        })();
         const s = readState(tl, pos);
-        const heard = Math.round(heardShare(tl, s) * 100);
-        const open = set === undefined ? 0 : pending(tl, s, groupOf).length;
+        const heard = Math.round((walk?.share ?? heardShare(tl, s)) * 100);
+        const open = set === undefined ? 0 : walk?.open ?? pending(tl, s, groupOf).length;
+        const done = walk?.done ?? s.done;
         return (
           <div key={e.id} className="cg-card cg-ep-item" data-ep-item={e.id} data-ep-heard={heard} data-ep-open={open}>
             <strong>{e.name}</strong>
             <span className="cg-muted">
-              {t(`cogitaEpisode.kind.${e.kind}`)} · {t('cogitaEpisode.segments', { count: e.segments.length })}{tl.total === null || tl.mode === 'story' ? '' : ` · ${timeText(tl.total)}`}
+              {t(`cogitaEpisode.kind.${e.kind}`)} · {flow !== null ? t('cogitaEpisode.flow.steps', { count: flow.graph.nodes.length }) : t('cogitaEpisode.segments', { count: e.segments.length })}{flow !== null || tl.total === null || tl.mode === 'story' ? '' : ` · ${timeText(tl.total)}`}
             </span>
             {e.description !== '' && <p className="cg-ep-desc">{e.description}</p>}
             {pos !== undefined && (
               <span className="cg-muted">
-                {s.done ? t('cogitaEpisode.doneMark') : t('cogitaEpisode.heard', { percent: heard })}{open > 0 ? ` · ${t('cogitaEpisode.openMark', { count: open })}` : ''}
+                {done ? t('cogitaEpisode.doneMark') : flow !== null ? t('cogitaEpisode.flow.walked', { percent: heard }) : t('cogitaEpisode.heard', { percent: heard })}{open > 0 ? ` · ${t('cogitaEpisode.openMark', { count: open })}` : ''}
               </span>
             )}
             <button type="button" className="wk-btn" onClick={() => onOpen(e.id)} data-ep-open-btn="">
-              {pos === undefined ? t('cogitaEpisode.start') : s.done ? t('cogitaEpisode.again') : t('cogitaEpisode.continue')}
+              {pos === undefined ? t('cogitaEpisode.start') : done ? t('cogitaEpisode.again') : t('cogitaEpisode.continue')}
             </button>
+            {/* 2026-12-13 (S16) — ein beendetes Odcinek: die Powtórka über alles Getroffene, ohne die Geschichte noch einmal. */}
+            {pos !== undefined && done && (
+              <button type="button" className="wk-btn wk-btn-line" title={t('cogitaEpisode.revisionHint')} onClick={() => onOpen(e.id, true)} data-ep-revision-btn="">{t('cogitaEpisode.revision')}</button>
+            )}
           </div>
         );
       })}

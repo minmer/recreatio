@@ -271,7 +271,6 @@
       "messageNone": "{doc} hat kein Medium: eine Audio- oder Videofolge braucht eine Datei („media“) oder eine je Segment.",
       "messageSegments": "{doc}: Segmente ohne Datei: {list} — eine Folge in Segmenten spielt je Segment eine Datei.",
       "messageGone": "{where}: das Medium {media} gibt es nicht.",
-      "messageNoFile": "{where}: das Medium {media} hat noch keine Datei (Pfad im Paket: {path}).",
       "fix": "Lade die Datei hoch oder importiere das ZIP-Paket, das sie unter ihrem „package“-Pfad enthält; eine Folge nur aus Text und Folien hat die Art „story“."
     },
     "mediaUnreadable": {
@@ -303,6 +302,102 @@
     "boundInBaseFlow": {
       "message": "Der Pfad {path} fragt {name}, eine gebundene Frage — dieser Schritt wird übersprungen.",
       "fix": "Frage im Pfad eine Basisfassung derselben Gruppe oder entferne den Schritt."
+    },
+    "mediaNoFile": {
+      "message": "{where}: das Medium {media} ist erklärt, seine Datei aber noch nicht angehängt ({path}) — später mit demselben JSON anhängen.",
+      "fix": "Die Datei beim Import anhängen (je Medium, mehrere nach dem Namen, oder ein ZIP)."
+    }
+  },
+  "story": {
+    "where": {
+      "step": "{path}, Schritt {step}",
+      "episode": "Folge {name}"
+    },
+    "kind": {
+      "audio": "Ton",
+      "video": "ein Video",
+      "image": "ein Bild",
+      "other": "eine andere Datei"
+    },
+    "flowMissing": {
+      "message": "{doc} spielt den Pfad {flow}, den es nicht gibt — die Folge kann nicht beginnen.",
+      "fix": "„flow“ auf den @Namen des Pfades der Folge setzen (ein Ablauf mit \"use\": \"episode\") im selben Import."
+    },
+    "unreachable": {
+      "message": "{path}: vom Anfang führt kein Weg zu diesen Schritten: {list}.",
+      "fix": "Die Schritte anschliessen (ein Ausgang eines früheren Schrittes) oder löschen — der Lernende erreicht sie nie."
+    },
+    "choiceNoWayOn": {
+      "message": "{path}: jede Möglichkeit der Wahl {step} führt zu ihr zurück — die Geschichte geht nicht weiter.",
+      "fix": "Mindestens eine Möglichkeit weiterführen (zum Ende hin); Sackgassen, die zur Wahl zurückkehren, sind daneben in Ordnung."
+    },
+    "otherOwner": {
+      "message": "{path}, Schritt {step}: fragt {name}, gebunden an {owner} — der Spieler dieser Folge stellt sie nie.",
+      "fix": "Eine Frage dieser Folge stellen (scope narrative, „owner“ = diese Folge) oder eine Basisfrage derselben Gruppe."
+    },
+    "checkpointStep": {
+      "message": "{doc}: der Haltepunkt {checkpoint} steht nach dem Schritt {step}, den der Pfad {path} nicht hat.",
+      "fix": "„after“ auf die Kennung eines Schrittes des Pfades der Folge setzen."
+    },
+    "mediaMissing": {
+      "messageGone": "{where}: das Medium {media} ist unter „media“ nicht erklärt.",
+      "fix": "Das Medium unter „media“ erklären (ref, name, mime, package) oder den @Namen berichtigen."
+    },
+    "mediaUnreadable": {
+      "message": "{where}: die Datei des Mediums {media} lässt sich nicht öffnen.",
+      "fix": "Die Datei neu hochladen (ein unterstütztes Ton-, Video- oder Bildformat)."
+    },
+    "pastEnd": {
+      "message": "{where}: hinter dem Ende von {media} ({duration}): {list}.",
+      "span": "Spanne {n} endet bei {at}",
+      "at": "Schritt {step} beginnt bei {at}",
+      "fix": "Die Zeiten in die Aufnahme legen oder die ganze Datei importieren (ihre Dauer wird beim Hochladen gemessen)."
+    },
+    "syncOrder": {
+      "message": "{where}: die Zeiten von „sync“ sind nicht in Ordnung: {list}.",
+      "reversed": "Spanne {n} endet vor ihrem Anfang ({at})",
+      "order": "Spanne {n} beginnt vor der vorigen ({at})",
+      "fix": "Jede Spanne [Anfang, Ende] mit Ende ≥ Anfang, die Spannen in der Reihenfolge, in der sie gesprochen werden."
+    },
+    "imageNoAlt": {
+      "message": "{where}: das Bild {media} hat kein „alt“ — wer das Bild nicht sieht (oder hört), erfährt nichts davon.",
+      "fix": "„alt“ am Schritt ergänzen: ein Satz, was das Bild zeigt."
+    },
+    "longListening": {
+      "message": "{doc}: etwa {minutes} Min. Hören ab dem Schritt {step} ohne Frage, Wahl oder Vorhersage ({path}).",
+      "fix": "Eine kurze Frage, eine Wahl oder eine Vorhersage in die Strecke setzen — etwa alle 3–6 Minuten."
+    },
+    "wrongNowhere": {
+      "message": "{path}, Schritt {step}: eine falsche Antwort hat keinen Weg weiter — die Geschichte hält dort an.",
+      "fix": "Dem Ausgang „wrong“ eine Reaktionsfolie geben (eine Gestalt hilft), die zur Frage zurück oder weiter führt."
+    },
+    "syncUnmatched": {
+      "message": "{where}: die Spanne {n} {text} steht nicht im Text der Folie — sie wird nicht hervorgehoben.",
+      "fix": "Den Text der Spanne wie den Satz der Folie schreiben (Leerzeichen, Satzzeichen, Gross-/Kleinschreibung zählen nicht), in der Reihenfolge des Textes."
+    },
+    "vtt": {
+      "notRead": "{where}: die VTT-Datei {path} ist nicht angehängt — der Text erscheint ohne Hervorhebung, bis sie es ist.",
+      "fix": "Die VTT-Datei beim Import anhängen (oder „sync“ direkt angeben); dasselbe JSON noch einmal mit ihr ergänzt die Zeiten an derselben Stelle."
+    },
+    "mediaKind": {
+      "message": "{where}: „{key}“ nennt {media}, das ist {kind} — nötig ist {want}.",
+      "fix": "Ein Medium der richtigen Art nennen (Ton unter „audio“/„music“, ein Video unter „video“, ein Bild unter „image“)."
+    },
+    "noAudio": {
+      "message": "{doc} ({path}): Schritte ohne Ton — beim Hören zeigen sie ihren Text und warten auf „Weiter“: {list}.",
+      "fix": "Diesen Schritten ihr „audio“ (oder „at“ in der einen langen Aufnahme) geben, sobald das Hörbuch fertig ist."
+    },
+    "musicNeverStops": {
+      "message": "{path}: die Musik {media}, begonnen beim Schritt {step}, läuft bis zum Ende — kein späterer Schritt hält sie an.",
+      "fix": "Die Musik enden lassen, wo die Szene endet: \"music\": null an einem späteren Schritt (oder eine andere „music“)."
+    },
+    "branchNoRejoin": {
+      "message": "{path}: nach dem Schritt {step} findet der Zweig {list} nie zu den anderen Wegen zurück.",
+      "fix": "Für ein anderes Ende in Ordnung; sonst den Zweig nach wenigen Schritten zum Hauptweg zurückführen."
+    },
+    "mediaNoFile": {
+      "message": "{where}: das Medium {media} ist erklärt, seine Datei aber noch nicht angehängt ({path}) — Lesen geht; die Datei später mit demselben JSON importieren.",
+      "fix": "Die Datei beim Import anhängen (je Medium, mehrere nach dem Namen zugeordnet, oder ein ZIP) — dasselbe JSON noch einmal füllt das Medium an derselben Stelle."
     }
   }
 }

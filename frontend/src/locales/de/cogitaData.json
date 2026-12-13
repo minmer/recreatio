@@ -230,7 +230,18 @@
     },
     "questionMap": "Frage „{name}“: Karte — {warning}",
     "questionTime": "Frage „{name}“: \"time\" muss eine Zahl grösser als 0 sein (0,2–10, Vorgabe 1) — {value} wird übergangen.",
-    "questionTimeClamped": "Frage „{name}“: \"time\" {value} liegt ausserhalb von 0,2–10 und zählt als {used}."
+    "questionTimeClamped": "Frage „{name}“: \"time\" {value} liegt ausserhalb von 0,2–10 und zählt als {used}.",
+    "syncFile": {
+      "whereStep": "Pfad „{path}“, Schritt {step}",
+      "whereEpisode": "Folge „{name}“",
+      "whereEntry": "Eintrag {name}",
+      "problem": "{where}: VTT-Datei {path}, Zeile {line}: {reason}.",
+      "reason": {
+        "header": "die Datei beginnt nicht mit „WEBVTT“ (die Spannen wurden trotzdem gelesen)",
+        "time": "die Zeiten dieses Abschnitts lassen sich nicht lesen (übersprungen)",
+        "empty": "ein Abschnitt ohne Text (übersprungen)"
+      }
+    }
   },
   "progress": {
     "tallyOne": "Antwort {n}: {text}",
@@ -907,10 +918,14 @@
     "packagePacking": "Wird gepackt… {percent} %",
     "packageFile": "kurs-{name}.zip",
     "mediaTitle": "Mediendateien",
-    "mediaReady": "{ready} von {count} Dateien sind gewählt. Hochgeladen (verschlüsselt) werden sie erst beim Speichern.",
     "mediaMissing": "„{name}“ braucht die Datei {path}.",
     "mediaNoPath": "„{name}“ nennt keine Datei („package“) — lade sie nach dem Import in ihrer Episode hoch.",
-    "mediaPick": "Dateien wählen…"
+    "mediaPick": "Mehrere Dateien anhängen (nach dem Namen zugeordnet)…",
+    "mediaAttach": "Datei anhängen…",
+    "mediaOptional": "Dateien sind freiwillig: {ready} von {count} angehängt. Das JSON lässt sich ohne sie importieren; Angehängtes wird erst beim Speichern (verschlüsselt) hochgeladen.",
+    "mediaChosen": "„{name}“: {file}",
+    "vttChosen": "Zeiten {path}: {file}",
+    "vttMissing": "Zeiten {path} (VTT) — nicht angehängt."
   },
   "kindRemoval": {
     "foreign": "Die Art „{name}“ stammt aus einer anderen Wissensbasis (einer Quelle) — lösche sie dort oder trenne diese Quelle in den Einstellungen.",
