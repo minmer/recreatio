@@ -145,6 +145,8 @@ export const syncFilesOf = (course: unknown): string[] => (isObject(course) ? [.
  */
 export function withSyncFiles(course: unknown, textOf: (path: string) => string | undefined): { course: unknown; problems: SyncFileProblem[]; read: number } {
   if (!isObject(course)) return { course, problems: [], read: 0 };
+  /* 2026-12-13 — nichts zu lesen: das Dokument selbst (dasselbe Objekt — die Durchsicht hängt ihre Annahmen daran). */
+  if (!syncHolders(course as Json).some(({ holder }) => textOf(str(holder.syncFile)) !== undefined)) return { course, problems: [], read: 0 };
   const copy = JSON.parse(JSON.stringify(course)) as Json;
   const problems: SyncFileProblem[] = [];
   let read = 0;

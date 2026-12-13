@@ -142,7 +142,20 @@ export function CogitaJson() {
     void Promise.all(vtt.map(async (k) => [k, (await packageFileText(files, k)) ?? ''] as const)).then((read) => { if (alive) setVttTexts(new Map(read)); });
     return () => { alive = false; };
   }, [files]);
-  const synced = useMemo(() => (doc: unknown) => withSyncFiles(doc, (path) => packageText(vttTexts, path)), [vttTexts]);
+  /*
+   * 2026-12-13 — EIN DOKUMENT BLEIBT EIN OBJEKT: die Durchsicht merkt sich ihre Annahmen am Dokument (Identität) und plant je Dokument
+   * einmal (dieselben Kennungen). `withSyncFiles` kopiert; ohne diesen Speicher war jede Vorschau ein neues Objekt — „Przyjmij
+   * wszystkie" traf eine Kopie, die nie wieder gefragt wurde, und der Zapis plante mit neuen Kennungen ohne die Annahmen.
+   */
+  const synced = useMemo(() => {
+    const kept = new WeakMap<object, ReturnType<typeof withSyncFiles>>();
+    return (doc: unknown) => {
+      if (typeof doc !== 'object' || doc === null) return withSyncFiles(doc, (path) => packageText(vttTexts, path));
+      let one = kept.get(doc);
+      if (one === undefined) { one = withSyncFiles(doc, (path) => packageText(vttTexts, path)); kept.set(doc, one); }
+      return one;
+    };
+  }, [vttTexts]);
   const docOf = (doc: unknown): unknown => synced(doc).course;
   const needsOf = (doc: unknown): MediaNeed<File>[] => {
     const plan = review.plan(docOf(doc));

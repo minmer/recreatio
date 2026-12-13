@@ -76,6 +76,10 @@ const storyCodes = (list) => uniq(list.map((x) => x.code).filter((c) => c.starts
   check('a missing VTT leaves the step untouched (story.vtt reports it later)', 'sync' in flow[2].config, false);
   check('episode and entry VTT read', [r.course.episodes[0].sync, r.course.entities[0].data.sync, r.read], [[{ t: [0, 3], text: 'Raz' }], [{ t: [0, 1], text: 'Slajd.' }], 4]);
   check('the input course is not changed', course.flows[0].graph.nodes[0].config.sync, [{ t: [0, 1], text: 'stare' }]);
+  /* 2026-12-13 — the import review keeps its decisions on the document object: with no VTT to read, the SAME object comes back
+     (a copy on every preview made "Accept all" decide for a copy nobody asked again). */
+  const plain = { flows: [{ graph: { nodes: [{ id: 'a', type: 'show', config: { syncFile: 'media/none.vtt' } }] } }], entities: [] };
+  check('nothing to read → the same document object (import review keeps its decisions)', [M.withSyncFiles(plain, () => undefined).course === plain, M.withSyncFiles({ entities: [] }, () => undefined).course !== null], [true, true]);
   check('a VTT problem as a preview line names the place, file, line and reason', /V.*s2.*gdzies\/s2\.vtt.*3.*cannot be read/.test(M.syncProblemText(r.problems[1])), true);
   check('image media get their extension in the package', [M.mediaPackagePath('m', { _ref: 'w/m/img', mime: 'image/webp' }), M.mediaPackagePath('m', { _ref: 'w/m/svg', mime: 'image/svg+xml' })], ['media/w-m-img.webp', 'media/w-m-svg.svg']);
 }
