@@ -34,6 +34,8 @@ export { readFlow, startFlow, advance, answerStep, sessionOf, takenOptions, open
 export { flowsOf } from '${app}cogita/worldmap/wmInput';
 export { worldChecks } from '${app}cogita/worldChecks';
 export { memoryBase } from '${app}cogita/memoryBase';
+export { contentOfLibrary, episodeScoped } from '${app}cogita/FlowPlayer';
+export { askedCardOf } from '${app}cogita/flowAsk';
 `);
 await build({ entryPoints: { e: entry }, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty' }, jsx: 'automatic', define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) } });
 globalThis.BroadcastChannel = undefined;
@@ -161,6 +163,15 @@ for (const [label, doc] of [['story-sample', SAMPLE], ['STORY_EXAMPLE', M.STORY_
   console.log(`     should: ${f.should.join(', ') || '—'}; info: ${f.info.join(', ') || '—'}`);
   check(`${label}: no story.questionRepeated / story.choiceWayOnTaken (S18/S19)`, f.should.filter((c) => c === 'story.questionRepeated' || c === 'story.choiceWayOnTaken'), []);
   const withFiles = await findings(lib, { get: () => 'ok' });
+  /* 2026-12-13 (owner: „Tego pytania tu nie ma") — the story flow opened WITHOUT its episode (Przebiegi → Graj, a page module, a path) still finds its questions. */
+  {
+    const cards = (await lib.cards()).cards;
+    const plain = M.contentOfLibrary(lib, cards);
+    const scoped = M.episodeScoped(plain, lib, flowDoc.id);
+    const qsteps = M.readFlow(flowDoc.id, flowDoc.data).graph.nodes.filter((n) => n.type === 'question');
+    check(`${label}: opened without its episode, every question step finds its question`, qsteps.filter((n) => M.askedCardOf(n, scoped.card) === null).map((n) => n.id), []);
+    check(`${label}: a plain player without the scope would not (the bug)`, qsteps.some((n) => M.askedCardOf(n, plain.card) === null), true);
+  }
   check(`${label}: no must finding with every file present`, withFiles.must, []);
 }
 

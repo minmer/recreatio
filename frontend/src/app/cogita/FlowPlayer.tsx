@@ -89,7 +89,7 @@ import { isSlideEntity, slideQuestionIds } from './slideLib';
 import { slideWords } from './slideWords';
 import { Loading } from '../ui/Loading';
 import { TexText } from '../ui/tex/Tex';
-import type { StoryPlay } from './story/storyCore';
+import { episodeBindingsOf, episodesOfFlow, type StoryPlay } from './story/storyCore';
 import { useStoryStage } from './story/StoryStage';
 import './story.css';
 
@@ -260,7 +260,31 @@ type FlowPlayerProps = Parameters<typeof FlowPlayerIn>[0];
 
 /** 2026-11-05 — der Spieler spricht die Sprache der Baza (`content.lang`). */
 export function FlowPlayer(props: FlowPlayerProps) {
-  return <LangScope lang={props.content.lang ?? null}><FlowPlayerIn {...props} /></LangScope>;
+  const lib = useContext(CogitaContext)?.lib ?? null;
+  const content = useMemo(() => (lib === null ? props.content : episodeScoped(props.content, lib, props.flow.id)), [props.content, lib, lib?.revision, props.flow.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <LangScope lang={props.content.lang ?? null}><FlowPlayerIn {...props} content={content} /></LangScope>;
+}
+
+/**
+ * 2026-12-13 (owner: „Tego pytania tu nie ma" in „Sowa z rysą") — EIN ODCINEK-ABLAUF, OHNE SEIN ODCINEK GEÖFFNET (Przebiegi → Graj,
+ * ein Seitenbaustein, ein Weg): seine Schritte fragen die gebundenen Fragen seines Odcinek. Bisher gab nur der Odcinek-Spieler den
+ * Besitzer (`contentOfLibrary(…, { owner })`); jeder andere Spieler fand sie nicht und zeigte „Tego pytania tu nie ma". Fragen
+ * anderer Besitzer bleiben draussen (die zweite Wache), ein gewöhnlicher Ablauf ändert sich nicht.
+ */
+export function episodeScoped(content: FlowContent, lib: CogitaLibrary, flowId: string): FlowContent {
+  const owners = new Set(episodesOfFlow(episodeBindingsOf(lib), flowId));
+  if (owners.size === 0) return content;
+  return {
+    ...content,
+    card: (id) => {
+      const got = content.card(id);
+      if (got !== null) return got;
+      const e = lib.entity(id);
+      if (e === undefined || !e.kinds.includes('question')) return null;
+      const made = questionCard(e, 'flow');
+      return made !== null && made.owner !== undefined && owners.has(made.owner) ? made : null;
+    }
+  };
 }
 
 function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer, presentationAs = 'play', gate = true, backLabel, endToClose = false, lesson, mode, fresh = false, story }: {
