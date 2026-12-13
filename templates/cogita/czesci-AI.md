@@ -1,7 +1,7 @@
 # Pytania z części: przewodnik dla KI
 
 Ten przewodnik mówi, jak pisać pytania do bazy wiedzy (Cogita), żeby **każda część pytania liczyła się osobno** i żeby **odpowiedź na jedną kartę liczyła się dla każdej innej karty, która pyta o to samo**. Składnię dokumentu podaje format importu `knowledge-base` (MCP Recreatio: `get_import_format`), wspólne zasady schematów — przewodnik `guide-schemes` (`templates/cogita/schematy-AI.md`).
-
+ 
 ## 0. Zasady dla KI
 
 1. Piszesz **pytania** (rodzaj `"question"`) jako wpisy w `"entities"` dokumentu `{"format": "recreatio.cogita.course", "version": 1, "name", "entities": [...]}`; każdy wpis ma własny `"ref"` (`"@temat/q-nazwa"`), odniesienia piszesz jako `"@ref"`.
