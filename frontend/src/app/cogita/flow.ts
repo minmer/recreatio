@@ -12,7 +12,8 @@
  * <code>
  *   show        einen Eintrag, ein Wissen, ein Thema zeigen (oder ein Bild, einen Ton)
  *   question    eine Frage — mit Ausgang „dobrze" und „źle"
- *   choice      eine Wahl — je Möglichkeit ein Ausgang
+ *   choice      eine Wahl — je Möglichkeit ein Ausgang ("once": ein gegangener Weg steht beim Wiederkommen gesperrt — Vorgabe
+ *               in Abläufen eines Odcinek, S18)
  *   condition   eine Bedingung der einen Logik — „tak" / „nie"
  *   set         Werte setzen oder ändern
  *   chapters    Kapitel: nur, was noch fehlt, wird angeboten; „gotowe", wenn alle durch sind
@@ -400,6 +401,53 @@ export interface FlowState {
   readonly at?: Readonly<Record<string, number>>;
   readonly tries?: Readonly<Record<string, number>>;
   readonly skipped?: readonly string[];
+  /**
+   * 2026-12-13 (Geschichten, S18) — GEGANGENE WEGE EINER WAHL "once": je Ablauf und Wahl-Schritt die Indizes der genommenen
+   * Möglichkeiten. Kommt der Lernende zurück, stehen sie gesperrt da („już sprawdzone", `takenOptions`). Gemerkt in der Stelle
+   * (`FlowPosition.took`), ein Neubeginn leert es.
+   */
+  readonly took?: Readonly<Record<string, Readonly<Record<string, readonly number[]>>>>;
+}
+
+/**
+ * 2026-12-13 (S18) — GILT „EINMAL" FÜR DIESE WAHL? `"once": true|false` am Schritt; ohne: in einem Ablauf eines Odcinek ja (ein
+ * gegangener Weg ist vorbei), sonst nein (gewöhnliche Abläufe wie bisher: jede Möglichkeit bleibt wählbar).
+ */
+export const choiceOnce = (flow: Pick<Flow, 'use'>, node: Pick<GraphNode, 'type' | 'config'>): boolean =>
+  node.type === 'choice' && (node.config.once === true || (node.config.once !== false && flow.use === 'episode'));
+
+/** Die genommenen Möglichkeiten (`o<i>`) einer Wahl in diesem Stand — wie gemerkt, ohne Rücksicht auf „einmal". */
+export const tookAt = (state: Pick<FlowState, 'took'>, flow: string, step: string): Set<string> =>
+  new Set((state.took?.[flow]?.[step] ?? []).map((i) => `o${i}`));
+
+/**
+ * 2026-12-13 (S18) — WELCHE MÖGLICHKEITEN DIESER WAHL GESPERRT SIND, weil der Lernende sie schon ging ("once"). `open`: die
+ * Möglichkeiten, die sonst wählbar wären (Bedingung, Modus). Sind sie ALLE gegangen (ein Kreis, ein Fehler des Autors), ist keine
+ * gesperrt — eine Wahl wird nie zur Sackgasse.
+ */
+export function takenOptions(flow: Pick<Flow, 'id' | 'use'>, node: Pick<GraphNode, 'id' | 'type' | 'config'>, state: Pick<FlowState, 'took'>, open: Iterable<string>): Set<string> {
+  if (!choiceOnce(flow, node)) return new Set();
+  const took = tookAt(state, flow.id, node.id);
+  const list = [...open];
+  if (list.length === 0 || list.every((x) => took.has(x))) return new Set();
+  return took;
+}
+
+/** 2026-12-13 (S18) — die genommenen Möglichkeiten eines Ablaufs für die Stelle (`<schritt>:<index>`). */
+export const tookKept = (state: Pick<FlowState, 'took'>, flow: string): string[] =>
+  Object.entries(state.took?.[flow] ?? {}).flatMap(([step, list]) => list.map((i) => `${step}:${i}`));
+
+/** … und zurück in den Stand (`FlowState.took` eines Ablaufs). */
+export function tookOf(kept: readonly string[] | undefined): Record<string, number[]> {
+  const out: Record<string, number[]> = {};
+  for (const one of kept ?? []) {
+    const at = one.lastIndexOf(':');
+    const i = Number(one.slice(at + 1));
+    if (at <= 0 || !Number.isInteger(i) || i < 0) continue;
+    const list = (out[one.slice(0, at)] ??= []);
+    if (!list.includes(i)) list.push(i);
+  }
+  return out;
 }
 
 /** 2026-11-20 — was die Bedingungen des Laufs über einen Stand wissen. */
@@ -676,7 +724,20 @@ function takeOption(flow: Flow, state: FlowState, node: GraphNode, exit: string,
   const option = (Array.isArray(node.config.options) ? node.config.options : [])[Number(exit.slice(1))];
   const done = apply(isObject(option) ? actionsOf(option.actions) : [], state.values, ctx.limits);
   const to = follow(flow, node.id, exit);
-  return enter(flow, { ...state, values: done.values }, done.go ?? to, ctx, guard);
+  /*
+    2026-12-13 (S18) — eine Wahl "once" merkt den gegangenen Weg. Waren schon alle wählbaren gegangen (alle wieder offen), beginnt
+    die Liste neu: so steht beim nächsten Wiederkommen wieder gesperrt, was eben gegangen wurde.
+  */
+  let took = state.took;
+  if (choiceOnce(flow, node)) {
+    const index = Number(exit.slice(1));
+    const had = state.took?.[flow.id]?.[node.id] ?? [];
+    const open = openOptions(flow, node, ctx.facts(state), ctx).map((o) => o.exit);
+    const reset = open.length > 0 && open.every((x) => had.includes(Number(x.slice(1))));
+    const list = reset ? [index] : had.includes(index) ? had : [...had, index];
+    took = { ...state.took, [flow.id]: { ...state.took?.[flow.id], [node.id]: list } };
+  }
+  return enter(flow, { ...state, values: done.values, ...(took === undefined ? {} : { took }) }, done.go ?? to, ctx, guard);
 }
 
 /**

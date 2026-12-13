@@ -14,6 +14,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../core/i18n';
+import { FullFrame } from '../../ui/FullFrame';
 import { Loading } from '../../ui/Loading';
 import type { Card } from '../cardBasics';
 import { positionFor, type Learner } from '../learn';
@@ -64,9 +65,17 @@ const PLAY_STEP = 6;
 /** Die Stelle während des Spielens höchstens so oft speichern (ms); Ereignisse sofort. */
 const KEEP_EVERY = 15_000;
 
-/** 2026-12-13 — ein Odcinek mit `flow` spielt seinen Ablauf (`FlowEpisodePlayer`), sonst die Segmente wie bisher. */
+/**
+ * 2026-12-13 — ein Odcinek mit `flow` spielt seinen Ablauf (`FlowEpisodePlayer`), sonst die Segmente wie bisher.
+ * 2026-12-13 (Wybór nauki) — überall im ganzen Fenster zu haben (`FullFrame`): derselbe Spieler wandert nur ins Fenster, Hören
+ * und Stelle laufen weiter. Auf der Leinwand der Zajęcia (`InFullFrame`) und im Fenster des Bausteins ohne eigenen Knopf.
+ */
 export function EpisodePlayer(props: EpisodePlayerProps) {
-  return isFlowEpisode(props.episode) ? <FlowEpisodePlayer {...props} /> : <SegmentEpisodePlayer {...props} />;
+  return (
+    <FullFrame title={props.episode.name} button what="episode">
+      {isFlowEpisode(props.episode) ? <FlowEpisodePlayer {...props} /> : <SegmentEpisodePlayer {...props} />}
+    </FullFrame>
+  );
 }
 
 /* == 2026-12-13 — EIN ODCINEK AUF SEINEM ABLAUF (documentation/cogita-stories/SPEC.md §1, DESIGN.md §2.6/§3.3, P3) ===================== */

@@ -1,0 +1,70 @@
+/* 2026-12-13 — „Wybór nauki" (`pages/parts/chooseViews.tsx`): grosse Kacheln, im Streifen Knöpfe in einer Zeile. */
+.cg-choose { display: grid; gap: var(--wk-space-3); min-width: 0; }
+.cg-choose-chips { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); }
+.cg-choose-tiles { display: grid; gap: var(--wk-space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.cg-choose-tile { display: grid; align-content: start; gap: var(--wk-space-2); min-width: 0; }
+.cg-choose-tile-open {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "icon name" "icon says" "icon count";
+  align-items: center;
+  column-gap: var(--wk-space-3);
+  row-gap: var(--wk-space-1);
+  width: 100%;
+  min-height: 7rem;
+  padding: var(--wk-space-4);
+  border: 1px solid var(--wk-line-strong);
+  border-radius: var(--wk-radius);
+  background: var(--wk-surface);
+  color: var(--wk-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.cg-choose-tile-open:hover { border-color: var(--wk-accent); box-shadow: var(--wk-shadow-pop); }
+.cg-choose-tile-open:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--wk-ring); }
+.cg-choose-tile-open:active { transform: translateY(1px); }
+.cg-choose-icon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--wk-radius);
+  background: var(--wk-sunk);
+  color: var(--wk-accent);
+}
+.cg-choose-icon .ui-icon { width: 1.75rem; height: 1.75rem; }
+.cg-choose-name { grid-area: name; font-size: var(--wk-text-lg); line-height: 1.2; overflow-wrap: anywhere; }
+.cg-choose-says { grid-area: says; color: var(--wk-ink-2); font-size: var(--wk-text-sm); }
+.cg-choose-count { grid-area: count; color: var(--wk-ink-2); font-size: var(--wk-text-sm); font-weight: 600; }
+.cg-choose-peek { display: grid; gap: var(--wk-space-1); margin: 0; padding: 0; list-style: none; }
+.cg-choose-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wk-space-2);
+  width: 100%;
+  min-height: var(--wk-control-h-sm);
+  padding: var(--wk-space-1) var(--wk-space-3);
+  border: 1px solid var(--wk-line);
+  border-radius: var(--wk-radius-sm);
+  background: var(--wk-surface);
+  color: var(--wk-ink);
+  font: inherit;
+  font-size: var(--wk-text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.cg-choose-item:hover { background: var(--wk-sunk); }
+.cg-choose-item:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--wk-ring); }
+.cg-choose-item-name { min-width: 0; overflow-wrap: anywhere; }
+.cg-choose-mark { flex: 0 0 auto; color: var(--wk-ink-2); font-size: var(--wk-text-xs); }
+.cg-choose-mark.is-done { color: var(--wk-ok); font-weight: 600; }
+.cg-choose-all { justify-self: start; }
+.cg-choose-full { display: grid; gap: var(--wk-space-3); }
+@media (max-width: 40rem) {
+  .cg-choose-tile-open { min-height: 0; padding: var(--wk-space-3); }
+  .cg-choose-icon { width: 2.5rem; height: 2.5rem; }
+}

@@ -633,6 +633,19 @@ a.wk-line:hover { background: var(--wk-sunk); color: inherit; }
 .wk-full-body { overflow-y: auto; padding: var(--wk-space-4) clamp(1rem, 3vw, 2.5rem) var(--wk-space-6); }
 .wk-full-body > .wk-card.is-whole { max-width: 90rem; margin: 0 auto; }
 
+/* 2026-12-13 — FullFrame.tsx: derselbe Inhalt im ganzen Fenster (Spieler, Arkusz, „Wybór nauki"). */
+html.wk-fullframe-locked, html.wk-fullframe-locked body { overflow: hidden; }
+.wk-fullframe { height: 100dvh; }
+.wk-fullframe .wk-full-head { padding-left: max(var(--wk-space-4), env(safe-area-inset-left, 0px)); padding-right: max(var(--wk-space-4), env(safe-area-inset-right, 0px)); }
+.wk-fullframe-body { padding-bottom: calc(var(--wk-space-6) + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; }
+.wk-fullframe-body > .wk-fullframe-host { max-width: 64rem; margin: 0 auto; }
+.wk-fullframe-bar { display: flex; justify-content: flex-end; margin-bottom: var(--wk-space-2); }
+@media (max-width: 40rem) {
+  .wk-fullframe .wk-full-head { gap: var(--wk-space-2); padding-left: var(--wk-space-2); padding-right: var(--wk-space-2); }
+  .wk-fullframe-body { padding-left: var(--wk-space-2); padding-right: var(--wk-space-2); }
+  .wk-fullframe-word { display: none; }
+}
+
 @keyframes wk-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }

@@ -187,3 +187,9 @@ export function useFullScreen(): { readonly full: FullMode | null; readonly ente
  * die Karte gleich als ganze Seite (die Seite der Klasse); „Zurück“ der Karte führt zur Seite darunter.
  */
 export const MapStartsFull = createContext(false);
+
+/**
+ * 2026-12-13 (Wybór nauki, `pages/parts/chooseViews.tsx`) — wer die Karte gleich als Spiel öffnet (`MapStartsFull`), erfährt hier,
+ * dass sie verlassen wurde (×, Esc): dann geht es zur Seite zurück statt zur Karte im Baustein.
+ */
+export const MapFullLeave = createContext<(() => void) | null>(null);

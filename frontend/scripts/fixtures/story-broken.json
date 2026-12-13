@@ -68,9 +68,13 @@
       }
     },
     {
-      "ref": "@b/f/inny", "name": "Inny odcinek", "use": "episode",
-      "graph": { "nodes": [ { "id": "a", "type": "show", "x": 0, "y": 0, "config": { "of": "@b/s-zbocze" } }, { "id": "z", "type": "end", "x": 0, "y": 0, "config": {} } ],
-        "edges": [ { "id": "e1", "from": "a", "out": "next", "to": "z", "in": "in" } ] }
+      "ref": "@b/f/inny", "name": "Inny odcinek", "use": "episode", "start": "a",
+      "graph": { "nodes": [ { "id": "a", "type": "show", "x": 0, "y": 0, "config": { "of": "@b/s-zbocze" } }, { "id": "qa", "type": "question", "x": 0, "y": 0, "config": { "of": "@b/q-base" } }, { "id": "h", "type": "show", "x": 0, "y": 0, "config": { "of": "@b/s-dom" } },
+          { "id": "ch2", "type": "choice", "x": 0, "y": 0, "config": { "of": "@b/s-dom", "options": [ { "label": "Zajrzeć do domu" }, { "label": "Iść dalej" } ] } }, { "id": "p", "type": "show", "x": 0, "y": 0, "config": { "of": "@b/s-dom" } },
+          { "id": "qb", "type": "question", "x": 0, "y": 0, "config": { "of": "@b/q-base" } }, { "id": "z", "type": "end", "x": 0, "y": 0, "config": {} } ],
+        "edges": [ { "id": "e1", "from": "a", "out": "next", "to": "qa", "in": "in" }, { "id": "e2", "from": "qa", "out": "right", "to": "ch2", "in": "in" }, { "id": "e3", "from": "qa", "out": "wrong", "to": "h", "in": "in" }, { "id": "e4", "from": "h", "out": "next", "to": "qa", "in": "in" },
+          { "id": "e5", "from": "ch2", "out": "o0", "to": "p", "in": "in" }, { "id": "e6", "from": "p", "out": "next", "to": "ch2", "in": "in" }, { "id": "e7", "from": "ch2", "out": "o1", "to": "qb", "in": "in" },
+          { "id": "e8", "from": "qb", "out": "right", "to": "z", "in": "in" }, { "id": "e9", "from": "qb", "out": "wrong", "to": "ch2", "in": "in" } ] }
     },
     {
       "ref": "@b/f/zwykly", "name": "Zwykła ścieżka z obrazem",

@@ -128,7 +128,8 @@ const packaged = new Map(EX.media.map((m) => [m.package, 'ok']));
   const keys = ['"flow"', '"use": "episode"', '"audio"', '"music"', '"music": null', '"video"', '"image"', '"alt"', '"sync"', '"syncFile"', '"at"', '"speaker"', '"links"', '"pause"', '"after"', '"predict": true',
     'image/webp', 'image/svg+xml', 'WEBVTT', 'start_upload', 'check_import', 'cards.episodeMedia', '"syncCoverage"', '"notAttached"', 'guide-stories', 'example-story',
     'story.flowMissing', 'story.unreachable', 'story.choiceNoWayOn', 'story.otherOwner', 'story.checkpointStep', 'story.mediaMissing', 'story.mediaUnreadable', 'story.pastEnd', 'story.syncOrder',
-    'story.imageNoAlt', 'story.longListening', 'story.wrongNowhere', 'story.syncUnmatched', 'story.vtt', 'story.mediaKind', 'story.noAudio', 'story.musicNeverStops', 'story.branchNoRejoin'];
+    'story.imageNoAlt', 'story.longListening', 'story.wrongNowhere', 'story.syncUnmatched', 'story.vtt', 'story.mediaKind', 'story.noAudio', 'story.musicNeverStops', 'story.branchNoRejoin',
+    'story.questionRepeated', 'story.choiceWayOnTaken', '"once": false'];
   check('stories: the section names every step key, the media kinds, the checks, the setup field, the guide and the example', keys.filter((k) => !part.includes(k)), []);
   const langs = {};
   for (const l of ['en', 'de', 'pl']) langs[l] = Object.keys(JSON.parse(await readFile(`src/locales/${l}/cogitaDataFormat.json`, 'utf8')).stories ?? {});
@@ -162,9 +163,9 @@ const packaged = new Map(EX.media.map((m) => [m.package, 'ok']));
     if (findings.length > 0) console.log(`     findings: ${findings.map((f) => `${f.code}(${f.weight})`).join(', ')}`);
 
     /* cards.episodeMedia: Schritte mit/ohne Ton, Karaoke, Dauer, Bilder, Musik. */
-    check('cards.episodeMedia: the small example — 4 steps, 2 with audio (narration, the question read aloud), 1 with sync, 10 s, 1 image, 1 music start', M.episodeMediaForAi(lib), [{
+    check('cards.episodeMedia: the small example — 6 steps, 2 with audio (narration, the question read aloud), 1 with sync, 10 s, 1 image, 1 music start', M.episodeMediaForAi(lib), [{
       episode: '@jaskinia/ep/jaskinia', name: 'W jaskini', kind: 'story', flow: '@jaskinia/f/jaskinia', longFile: null,
-      steps: 4, withAudio: 2, withoutAudio: 2, withSync: 1, syncCoverage: 0.5,
+      steps: 6, withAudio: 2, withoutAudio: 4, withSync: 1, syncCoverage: 0.5,
       declared: 5, withFile: 0, notAttached: ['@jaskinia/m/s01', '@jaskinia/m/tlo', '@jaskinia/m/naciek', '@jaskinia/m/portret', '@jaskinia/m/q01'], duration: 10, images: 1, music: 1
     }]);
   }

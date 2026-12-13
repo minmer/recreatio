@@ -272,3 +272,42 @@ Every judgement call made while building SPEC.md. Append; re-read before writing
   (`feedbackForAi` → snapshot → MCP `get_feedback`): `flow: "@name"`, `flowName`, `step: "<step id>"`; `check_import`'s
   snapshot reader maps `flow` back to the doc id. Checkpoint sheets got no button (optional in the request). Visibility
   unchanged (writers only).
+- **S18. Owner's wish (2026-12-13): a way taken at a choice is gone on return.** *Shown disabled, not hidden*: back at the
+  choice, options already taken stand struck out (`<s>`, `.is-taken`: dashed, faded), disabled, with „Już sprawdzone" /
+  "Already explored" / „Schon erkundet" (`cogitaLearnPath.flow.optionTaken`) — the learner sees what he already explored and
+  that the story remembers it; hiding would make the choice look different each time and hide the dead ends' lesson. Rules
+  (`flow.ts`): `choiceOnce(flow, node)` = step key `"once"` if set, else `flow.use === "episode"` (ordinary flows keep the old
+  behaviour — every option stays choosable — unless a step says `"once": true`; an episode flow can opt out per step with
+  `"once": false`). `takeOption` records `FlowState.took[flow][step] = [indices]` (also an automatic single-option pick);
+  `takenOptions(flow, node, state, open)` gives the struck ones — and NONE when every open option is taken (author error or a
+  loop: never a dead end); the next pick after that fallback starts the list anew. Only `choice` steps: `chapters` already
+  mark done chapters, detours/scenes are not "ways" in this sense. *Persisted explicitly* (P0 rebuilt chosen ways from
+  `visited`, which cannot say which option was taken): `FlowPosition.took` (`"<step>:<index>"`) + `tookFrom` (ms, start of the
+  walk). `mergePosition`: same `tookFrom` → union (two devices in one walk), different → the newer walk's list wins (a restart
+  clears it on every device), `reset` → gone; old positions without the fields merge as `tookFrom` 0 (backward compatible).
+  `FlowPlayer`: `tookFrom` per flow (from the kept place; `Date.now()` for a fresh run, a place that no longer fits, „Od
+  początku" and the episode's restart, which remounts the player with `fresh`); `startRun`/`resumeInside`/`detourIn` read
+  `took`. A flow played by an episode (`story` prop) counts as `use: "episode"` even without the marker. "Wstecz" (view-only)
+  shows a past choice as it was (struck = taken at that time), and re-choosing from it is allowed only for options not taken
+  now. Listen mode: the choice waits as before, taken options disabled; a class lesson gets them as `open: false`. No editor
+  field for `"once"` (a checkbox cannot express "default"; JSON only — import/export round-trip it as a step key).
+  *Checks*: `story.choiceNoWayOn` unchanged (the all-taken fallback means `once` can never create a dead end). New
+  `story.choiceWayOnTaken` (should): a `once` choice whose EVERY way on can also loop back to it (way on → question → wrong →
+  back to the choice) — on return the way on is struck and the learner must re-walk the dead ends first (fallback) before it
+  reopens. Locale `worldChecks.story.choiceWayOnTaken`.
+- **S19. Owner's wish (2026-12-13): a question is never asked twice in the same form in a story.** Guidance everywhere
+  (opowiesci-AI §8g + §12.6/12.9/12.10/checklist, warstwy-AI §4a/§9, format `stories.s03/s12/s15`, `AiMcp.WorldChecks.cs`): a
+  second try asks a DIFFERENT question of the same group (another variant, said by another character, or easier step by step);
+  after the second failure the story resolves it. No `retry` shorthand / `onWrong.then: "retry"` / edge back to the same
+  question step in an episode flow. New check `story.questionRepeated` (should, `layers/storyChecks.ts`): a question entity named
+  by two steps of an episode flow (`messageTwice`), or a question step that can be reached again from itself (a graph loop,
+  incl. the expanded `retry`) or carries `retry` / `onWrong.then: "retry"` (`message`). *Player decision*: if an episode flow
+  still returns to a question step already asked in this run (`state.log` has it), `FlowPlayer` asks another variant of the
+  question's group instead (`story/retryVariant.ts`): first a narrative variant owned by THIS episode, then a base variant —
+  never one asked in this run, never another owner's, never a `"use": "lesson"` one; without such a variant, the named question.
+  Chosen once per visit (stable while answering). Ordinary flows unchanged (the adaptive retry there still repeats the same
+  question by design, §8g). Examples changed: `STORY_EXAMPLE` (q-2 wrong → help → `q-2b` Ania's easier question → right/
+  resolve; the counter `set`/`condition` is gone), `story-sample.json` (q-woda wrong → help → `q-woda-2` Kuba's step-by-step
+  question → right/resolve; 18 steps), `STORY_FORMAT_EXAMPLE` (wrong → help → the base question `znowu` → right/„Przewodnik
+  wyjaśnia" with `music: null`), the "good story" of `app-story-checks-check` and `story-broken.json` (new flow parts that
+  trigger both new codes).

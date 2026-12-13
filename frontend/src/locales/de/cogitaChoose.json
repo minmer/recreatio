@@ -1,0 +1,57 @@
+{
+  "part": {
+    "label": "Lernauswahl",
+    "use": "Große Kacheln zu einer Wissensbasis: die Welt erkunden, Geschichten oder Arbeitsblätter — jede öffnet sich im Vollbild.",
+    "titleHint": "z. B. Wie möchtest du heute lernen? (leer: keine Überschrift)",
+    "tiles": "Kacheln und ihre Reihenfolge",
+    "tilesHint": "world, stories, worksheets — in der gewünschten Reihenfolge; was nicht erscheinen soll, weglassen (leer: alle drei)",
+    "view": "Welche Weltkarte",
+    "viewNone": "die Weltkarte der Wissensbasis",
+    "worldTitle": "„Welt erkunden“: eigener Titel",
+    "worldText": "„Welt erkunden“: eigener Satz",
+    "storiesTitle": "„Geschichten“: eigener Titel",
+    "storiesText": "„Geschichten“: eigener Satz",
+    "worksheetsTitle": "„Arbeitsblätter“: eigener Titel",
+    "worksheetsText": "„Arbeitsblätter“: eigener Satz",
+    "ownHint": "leer: die Worte der App",
+    "exTitle": "Wie möchtest du heute lernen?",
+    "exStoriesTitle": "Abenteuer",
+    "exWorksheetsText": "Übungen zur Stunde, Schritt für Schritt.",
+    "showsStrip": "Eine Zeile: die Kacheln als Knöpfe — jede öffnet sich im Vollbild.",
+    "showsBlock": "Die Kacheln mit ihrem Inhalt (breit: die ersten Geschichten und Arbeitsblätter); ein Klick öffnet das Vollbild.",
+    "showsTall": "Die Kacheln mit den ersten Geschichten und Arbeitsblättern, dem eigenen Stand und als wer man lernt; ein Klick öffnet das Vollbild.",
+    "exWorldTitle": "Die Karte der Höhlen",
+    "exWorldText": "Geh tiefer, Turm für Turm.",
+    "exStoriesText": "Hör zu, wie sich die Klasse unter der Erde verirrte.",
+    "exWorksheetsTitle": "Übungen"
+  },
+  "tile": {
+    "world": "Welt erkunden",
+    "worldSays": "Über die Karte gehen, Türme erobern, den Weg finden.",
+    "stories": "Geschichten",
+    "storiesSays": "Hören oder lesen — und unterwegs antworten.",
+    "worksheets": "Arbeitsblätter",
+    "worksheetsSays": "Vorbereitete Übungen, eine Aufgabe nach der anderen."
+  },
+  "view": {
+    "worldOpen": "Öffnet die Karte als Spiel",
+    "storiesCount": {
+      "one": "{count} Geschichte",
+      "other": "{count} Geschichten"
+    },
+    "worksheetsCount": {
+      "one": "{count} Arbeitsblatt",
+      "other": "{count} Arbeitsblätter"
+    },
+    "withDone": "{what} · {done} fertig",
+    "all": "Alle ({count})",
+    "nothing": "Hier gibt es noch nichts zu wählen: diese Wissensbasis hat keine Weltkarte, keine Geschichten und keine Arbeitsblätter."
+  },
+  "mark": {
+    "started": "begonnen",
+    "done": "fertig"
+  },
+  "full": {
+    "toPage": "Zurück zur Seite"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "part": {
+    "label": "Wybór nauki",
+    "use": "Duże kafelki jednej bazy wiedzy: odkrywaj świat, opowieści albo karty pracy — każdy otwiera się na pełnym ekranie.",
+    "titleHint": "np. Jak chcesz się dziś uczyć? (puste: bez nagłówka)",
+    "tiles": "Kafelki i ich kolejność",
+    "tilesHint": "world, stories, worksheets — w wybranej kolejności; pomiń to, czego nie ma być widać (puste: wszystkie trzy)",
+    "view": "Która mapa świata",
+    "viewNone": "mapa świata bazy wiedzy",
+    "worldTitle": "„Odkrywaj świat”: własny tytuł",
+    "worldText": "„Odkrywaj świat”: własne zdanie",
+    "storiesTitle": "„Opowieści”: własny tytuł",
+    "storiesText": "„Opowieści”: własne zdanie",
+    "worksheetsTitle": "„Karty pracy”: własny tytuł",
+    "worksheetsText": "„Karty pracy”: własne zdanie",
+    "ownHint": "puste: słowa aplikacji",
+    "exTitle": "Jak chcesz się dziś uczyć?",
+    "exStoriesTitle": "Przygody",
+    "exWorksheetsText": "Ćwiczenia na lekcję, krok po kroku.",
+    "showsStrip": "Jedna linia: kafelki jako przyciski — każdy otwiera się na pełnym ekranie.",
+    "showsBlock": "Kafelki z tym, co w nich jest (szeroko: pierwsze opowieści i karty pracy); kliknięcie otwiera pełny ekran.",
+    "showsTall": "Kafelki z pierwszymi opowieściami i kartami pracy, własnym postępem i tym, jako kto się uczysz; kliknięcie otwiera pełny ekran.",
+    "exWorldTitle": "Mapa jaskiń",
+    "exWorldText": "Schodź głębiej, wieża po wieży.",
+    "exStoriesText": "Posłuchaj, jak klasa zgubiła się pod ziemią.",
+    "exWorksheetsTitle": "Ćwiczenia"
+  },
+  "tile": {
+    "world": "Odkrywaj świat",
+    "worldSays": "Idź po mapie, zdobywaj wieże, znajdź swoją drogę.",
+    "stories": "Opowieści",
+    "storiesSays": "Słuchaj albo czytaj — i odpowiadaj po drodze.",
+    "worksheets": "Karty pracy",
+    "worksheetsSays": "Przygotowane ćwiczenia, zadanie po zadaniu."
+  },
+  "view": {
+    "worldOpen": "Otwiera mapę jako grę",
+    "storiesCount": {
+      "one": "{count} opowieść",
+      "few": "{count} opowieści",
+      "many": "{count} opowieści",
+      "other": "{count} opowieści"
+    },
+    "worksheetsCount": {
+      "one": "{count} karta pracy",
+      "few": "{count} karty pracy",
+      "many": "{count} kart pracy",
+      "other": "{count} karty pracy"
+    },
+    "withDone": "{what} · ukończone: {done}",
+    "all": "Wszystkie ({count})",
+    "nothing": "Nie ma tu jeszcze czego wybrać: ta baza wiedzy nie ma mapy świata, opowieści ani kart pracy."
+  },
+  "mark": {
+    "started": "rozpoczęte",
+    "done": "ukończone"
+  },
+  "full": {
+    "toPage": "Wróć do strony"
+  }
+}

@@ -96,5 +96,15 @@
   "qr": {
     "enlarge": "Im ganzen Fenster zeigen, zum Scannen",
     "title": "Diesen Code scannen"
+  },
+  "fullFrame": {
+    "open": "Vollbild",
+    "openSays": "Im ganzen Fenster zeigen — es läuft dort weiter, wo es ist",
+    "back": "Vollbild verlassen",
+    "leaveSays": "Die ganze Ansicht verlassen (Esc)",
+    "screen": "Ganzer Bildschirm",
+    "screenSays": "Den ganzen Bildschirm nutzen, ohne die Leisten des Browsers",
+    "window": "Fenster",
+    "windowSays": "Zurück ins Fenster des Browsers (seine Leisten bleiben sichtbar)"
   }
 }

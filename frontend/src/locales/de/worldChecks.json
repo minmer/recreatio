@@ -395,6 +395,15 @@
       "message": "{path}: nach dem Schritt {step} findet der Zweig {list} nie zu den anderen Wegen zurück.",
       "fix": "Für ein anderes Ende in Ordnung; sonst den Zweig nach wenigen Schritten zum Hauptweg zurückführen."
     },
+    "questionRepeated": {
+      "message": "{path}, Schritt {step}: ein Weg führt zu diesem Schritt zurück, also würde {name} noch einmal genauso gefragt — in einer Geschichte ist das unnatürlich.",
+      "messageTwice": "{path}: die Frage {name} wird von mehreren Schritten gestellt ({list}) — in einer Geschichte wird eine Frage nie zweimal gleich gestellt.",
+      "fix": "Den neuen Versuch eine ANDERE Frage derselben Gruppe stellen lassen (eine andere Fassung, dasselbe von einer anderen Gestalt gesagt, oder eine leichtere Frage in Schritten); nach dem zweiten Fehler löst die Geschichte es (eine Gestalt erklärt) und geht weiter."
+    },
+    "choiceWayOnTaken": {
+      "message": "{path}: jeder Weg weiter von der Wahl {step} ({list}) kann auch zu ihr zurückführen — beim Wiederkommen ist er schon gegangen (durchgestrichen), und der Lernende muss erst die Sackgassen noch einmal gehen.",
+      "fix": "Den Weg weiter ohne Rückkehr zur Wahl weiterführen (ein Fehler auf ihm wird auf diesem Weg aufgefangen) oder an dieser Wahl \"once\": false setzen."
+    },
     "mediaNoFile": {
       "message": "{where}: das Medium {media} ist erklärt, seine Datei aber noch nicht angehängt ({path}) — Lesen geht; die Datei später mit demselben JSON importieren.",
       "fix": "Die Datei beim Import anhängen (je Medium, mehrere nach dem Namen zugeordnet, oder ein ZIP) — dasselbe JSON noch einmal füllt das Medium an derselben Stelle."

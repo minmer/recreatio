@@ -17,7 +17,7 @@
  * Rein (ohne React); `FlowPlayer` benutzt es, `scripts/app-story-check.mjs` und `app-detour-check.mjs` prüfen es.
  */
 
-import { advance, answerStep, detourRefused, exitAfter, follow, startFlow, type Flow, type FlowState, type PlayContext } from './flow';
+import { advance, answerStep, detourRefused, exitAfter, follow, startFlow, tookOf, type Flow, type FlowState, type PlayContext } from './flow';
 import type { AnswerInput } from './adaptive';
 import type { GraphNode } from './graph';
 import { holds, readCondition, type Condition, type Facts } from './logic';
@@ -117,7 +117,7 @@ export function positionFits(flow: Flow, kept: { readonly step: string; readonly
 }
 
 /** Ein Lauf vom Anfang einer Erzählung (oder einer gemerkten Stelle), mit den Kapiteln, die schon durch sind. */
-export function startRun(flow: Flow, from: { readonly values?: Readonly<Record<string, number>>; readonly at?: string | null; readonly chapters?: FlowState['chapters']; readonly visited?: readonly string[] }, ctx: PlayContext): StoryRun {
+export function startRun(flow: Flow, from: { readonly values?: Readonly<Record<string, number>>; readonly at?: string | null; readonly chapters?: FlowState['chapters']; readonly visited?: readonly string[]; readonly took?: readonly string[] }, ctx: PlayContext): StoryRun {
   /*
     2026-11-04 (Prompt 13) — WIEDER DA, WO ER WAR: mit den schon besuchten Schritten (sonst zeigte der Pfad nach dem Neuladen
     nichts, und die nächste Stelle überschrieb sie). Gibt es den gemerkten Schritt nicht mehr (der Ablauf wurde neu
@@ -128,7 +128,9 @@ export function startRun(flow: Flow, from: { readonly values?: Readonly<Record<s
   let at = from.at ?? null;
   if (at !== null && at !== '' && !nodes.has(at)) at = firstOpen(flow, new Set(visited));
   const s0 = startFlow(flow, from.values ?? {}, at);
-  const base: FlowState = { ...s0, visited, ...(from.chapters === undefined ? {} : { chapters: from.chapters }) };
+  /* 2026-12-13 (S18) — die gegangenen Wege der Wahlen "once" (aus der Stelle, `<schritt>:<index>`). */
+  const took = tookOf(from.took);
+  const base: FlowState = { ...s0, visited, ...(from.chapters === undefined ? {} : { chapters: from.chapters }), ...(Object.keys(took).length === 0 ? {} : { took: { [flow.id]: took } }) };
   return { state: s0.step === null ? s0 : enterAt(flow, base, s0.step, ctx), outer: [], root: flow.id };
 }
 
@@ -226,7 +228,7 @@ export function insideOf(run: StoryRun, flows: (id: string) => Flow | undefined)
  * (ein neu eingespielter Ablauf: so weit, wie es noch stimmt). Die besuchten Schritte jeder Erzählung kommen aus ihrer eigenen
  * Stelle (`keptOf`).
  */
-export function resumeInside(run: StoryRun, inside: readonly InsideFrame[], flows: (id: string) => Flow | undefined, ctx: PlayContext, keptOf: (flow: string) => { readonly visited?: readonly string[] } | undefined): StoryRun {
+export function resumeInside(run: StoryRun, inside: readonly InsideFrame[], flows: (id: string) => Flow | undefined, ctx: PlayContext, keptOf: (flow: string) => { readonly visited?: readonly string[]; readonly took?: readonly string[] } | undefined): StoryRun {
   let r = run;
   for (const frame of inside) {
     const s = r.state;
@@ -238,7 +240,7 @@ export function resumeInside(run: StoryRun, inside: readonly InsideFrame[], flow
     const nodes = new Set(inner.graph.nodes.map((n) => n.id));
     const visited = (keptOf(inner.id)?.visited ?? []).filter((id) => nodes.has(id));
     const state = enterAt(inner, {
-      ...s, flow: inner.id, chapter: null, item: undefined, queue: undefined, ended: false, visited,
+      ...s, flow: inner.id, chapter: null, item: undefined, queue: undefined, ended: false, visited, took: { ...s.took, [inner.id]: tookOf(keptOf(inner.id)?.took) },
       stack: [...s.stack, { flow: s.flow, step: s.step }]
     }, nodes.has(frame.step) ? frame.step : inner.start, ctx);
     r = { ...r, outer: [...r.outer, s.visited], state };
@@ -250,7 +252,7 @@ export function resumeInside(run: StoryRun, inside: readonly InsideFrame[], flow
  * „WEJDŹ" / „PRZYPOMNIJ": in die Erzählung des Abstechers — war der Lernende schon in ihr (und hat sie nicht beendet), dort,
  * wo er war; sonst (und bei „Przypomnij") von vorn.
  */
-export function detourIn(run: StoryRun, flows: (id: string) => Flow | undefined, ctx: PlayContext, kept?: { readonly step?: string; readonly visited?: readonly string[]; readonly done?: boolean } | null): RunStep {
+export function detourIn(run: StoryRun, flows: (id: string) => Flow | undefined, ctx: PlayContext, kept?: { readonly step?: string; readonly visited?: readonly string[]; readonly done?: boolean; readonly took?: readonly string[] } | null): RunStep {
   const step = stepRun(run, flows, 'enter', ctx);
   const s = step.run.state;
   if (s.stack.length <= run.state.stack.length || kept == null || kept.done === true || kept.step === undefined || kept.step === '') return step;
@@ -258,7 +260,7 @@ export function detourIn(run: StoryRun, flows: (id: string) => Flow | undefined,
   if (inner === undefined || !inner.graph.nodes.some((n) => n.id === kept.step)) return step;
   const nodes = new Set(inner.graph.nodes.map((n) => n.id));
   const visited = (kept.visited ?? []).filter((id) => nodes.has(id));
-  return { ...step, run: { ...step.run, state: enterAt(inner, { ...s, visited, ended: false }, kept.step, ctx) } };
+  return { ...step, run: { ...step.run, state: enterAt(inner, { ...s, visited, ended: false, took: { ...s.took, [inner.id]: tookOf(kept.took) } }, kept.step, ctx) } };
 }
 
 /**

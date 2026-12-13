@@ -3,8 +3,9 @@
  * 2026-12-13 — DAS BEISPIEL EINER GESCHICHTE (documentation/cogita-stories/SPEC.md §7.4, DECISIONS S14/S15, Paket P6): eine kurze,
  * allgemeine Vorlage der Syntax (`example-story` des MCP, registriert von P5) — keine echte Geschichte, nur jede Form einmal:
  * Figuren als Einträge der eigenen Art (Porträt im Datenschlüssel "image"), Folien mit "speaker", "audio", "image" + "alt", "sync",
- * "syncFile" und "music", ein Dialog aus zwei Fragen mit Reaktionsfolien, eine zweite Probe mit Zähler (`set` + `condition`) und
- * Auflösung, eine Sackgasse einer Wahl, die zurückführt, eine Vorhersage ("predict": true), der Ablauf des Odcinek ("use": "episode")
+ * "syncFile" und "music", ein Dialog aus zwei Fragen mit Reaktionsfolien, eine zweite Probe mit einer ANDEREN, leichteren Frage derselben
+ * Gruppe (S19: nie dieselbe Frage zweimal) und Auflösung nach dem zweiten Fehler, eine Sackgasse einer Wahl, die zurückführt (danach ist
+ * sie gesperrt, S18), eine Vorhersage ("predict": true), der Ablauf des Odcinek ("use": "episode")
  * und der Odcinek mit Bindung und einem Haltepunkt nach einem Schritt. Die Medien sind nur angemeldet (S15: Dateien kommen
  * wahlweise mit demselben Import oder später). Daten, keine Oberfläche: polnisch wie die übrigen Beispiele des Formats.
  * Geprüft in `scripts/app-story-sample-check.mjs` (zusammen mit `scripts/fixtures/story-sample.json`).
@@ -44,7 +45,7 @@ export const STORY_EXAMPLE: Readonly<Record<string, unknown>> = {
     slide('tak-1', 'Ciśnienie: tak', 'Właśnie. Tu, wysoko, powietrze mniej naciska na wodę.'),
     slide('nie-1', 'Ciśnienie: nie', 'Woda tu ta sama. Zmienia się powietrze nad nią — jest go mniej.'),
     slide('tak-2', 'Temperatura: tak', 'Dziewięćdziesiąt cztery stopnie. Dla czarnej herbaty trochę za mało.'),
-    slide('pomoc-2', 'Temperatura: podpowiedź', 'Przy morzu sto stopni. Tu niżej — o kilka stopni.'),
+    slide('pomoc-2', 'Temperatura: podpowiedź', 'Przy morzu sto stopni. Tu niżej — o kilka stopni. Ania, spróbuj policzyć po kolei.'),
     slide('razem-2', 'Temperatura: rozwiązanie', 'Ania, tu woda wrze w około dziewięćdziesięciu czterech stopniach. Stąd słaba herbata.'),
     slide('wybor', 'Co teraz?', 'Jak zaparzyć mocniejszą herbatę?'),
     slide('dluzej-gotowac', 'Dłużej gotować?', 'Dłużej gotować? Wrząca woda nie zrobi się cieplejsza — ucieknie tylko parą.'),
@@ -54,6 +55,8 @@ export const STORY_EXAMPLE: Readonly<Record<string, unknown>> = {
     /* Pytania z opowieści: "scope": "narrative" + "owner" = odcinek; liczą się dla swojej grupy, nigdzie poza odcinkiem. */
     { ref: `${P}/q/n-1`, kinds: ['question'], data: { form: 'one', prompt: 'Gospodarz: „A wiesz, czemu tu, w górach, woda wrze inaczej?”', options: ['Bo ciśnienie powietrza jest niższe', 'Bo woda z gór jest miękka'], correct: [0], feedback: ['Tak.', 'Twardość wody prawie nie zmienia temperatury wrzenia.'], about: [`${P}/t/wrzenie`], group: 'przyklad/wrzenie', scope: 'narrative', owner: `${P}/ep` } },
     { ref: `${P}/q/n-2`, kinds: ['question'], data: { form: 'number', prompt: 'Gospodarz: „Schronisko stoi na 1600 metrach. Ile mniej więcej stopni ma tu wrzątek?”', answers: ['94'], unit: '°C', tolerance: 1.5, explanation: 'Na każde ok. 300 m wysokości woda wrze o ok. 1 °C niżej: 100 − 1600 / 300 ≈ 94 °C.', about: [`${P}/t/wrzenie`], group: 'przyklad/wrzenie', scope: 'narrative', owner: `${P}/ep` } },
+    /* Druga próba: INNE pytanie tej samej grupy, łatwiejsze, krok po kroku, mówi je Ania — nigdy to samo pytanie drugi raz. */
+    { ref: `${P}/q/n-2b`, kinds: ['question'], data: { form: 'one', prompt: 'Ania: „Przy morzu sto stopni, a co 300 metrów w górę o stopień mniej. To ile tutaj, na 1600 metrach?”', options: ['Około 94 °C', 'Około 100 °C', 'Około 106 °C'], correct: [0], feedback: ['Tak: 1600 / 300 ≈ 5–6 stopni mniej.', 'Tyle jest przy morzu — tu jest wyżej.', 'W górach wrzątek jest chłodniejszy, nie cieplejszy.'], about: [`${P}/t/wrzenie`], group: 'przyklad/wrzenie', scope: 'narrative', owner: `${P}/ep` } },
     { ref: `${P}/q/n-3`, kinds: ['question'], data: { form: 'one', prompt: 'Ania parzy herbatę pod przykryciem trzy minuty dłużej. Jak myślisz: jaka wyjdzie?', options: ['Mocna', 'Tak samo słaba'], correct: [0], feedback: ['Tak: dłuższe parzenie nadrabia niższą temperaturę.', 'Dłuższe parzenie wyciąga z liści więcej.'], about: [`${P}/t/wrzenie`], group: 'przyklad/wrzenie', scope: 'narrative', owner: `${P}/ep` } }
   ],
   /* Media tylko zgłoszone: pliki (audio, obrazy, VTT) można dołączyć w tym samym imporcie (po "package") albo później. */
@@ -76,12 +79,11 @@ export const STORY_EXAMPLE: Readonly<Record<string, unknown>> = {
         node('nie-1', 'show', 300, { of: `${P}/s/nie-1`, speaker: `${P}/p/gospodarz` }),
         node('q-2', 'question', 400, { of: `${P}/q/n-2`, speaker: `${P}/p/gospodarz` }),
         node('tak-2', 'show', 460, { of: `${P}/s/tak-2`, speaker: `${P}/p/gospodarz` }),
-        /* Druga próba: licznik w wartości; po drugim błędzie przyjaciel rozwiązuje i opowieść idzie dalej. */
-        node('zle-2', 'set', 460, { actions: [{ type: 'add', value: 'przyklad.proby.q-2', by: 1 }] }),
-        node('ile-2', 'condition', 520, { condition: { type: 'value', value: 'przyklad.proby.q-2', op: 'ge', than: 2 } }),
-        node('pomoc-2', 'show', 580, { of: `${P}/s/pomoc-2`, speaker: `${P}/p/gospodarz` }),
+        /* Druga próba: podpowiedź, potem INNE, łatwiejsze pytanie tej samej grupy (mówi je Ania); po drugim błędzie gospodarz rozwiązuje i opowieść idzie dalej. */
+        node('pomoc-2', 'show', 460, { of: `${P}/s/pomoc-2`, speaker: `${P}/p/gospodarz` }),
+        node('q-2b', 'question', 520, { of: `${P}/q/n-2b`, speaker: `${P}/p/ania` }),
         node('razem-2', 'show', 580, { of: `${P}/s/razem-2`, speaker: `${P}/p/gospodarz` }),
-        /* Wybór: ślepa uliczka uczy i wraca do wyboru. */
+        /* Wybór: ślepa uliczka uczy i wraca do wyboru — po powrocie jest przekreślona („już sprawdzone”; w odcinku domyślnie "once"). */
         node('wybor', 'choice', 700, { of: `${P}/s/wybor`, hold: true, speaker: `${P}/p/ania`, options: [{ label: 'Gotować wodę dłużej' }, { label: 'Parzyć dłużej pod przykryciem' }] }),
         node('dluzej-gotowac', 'show', 760, { of: `${P}/s/dluzej-gotowac`, speaker: `${P}/p/gospodarz` }),
         /* Przewidywanie: pytanie z "predict": true — wybiera wyjście, nigdy się nie liczy. */
@@ -94,8 +96,8 @@ export const STORY_EXAMPLE: Readonly<Record<string, unknown>> = {
       edges: [
         edge('start', 'next', 'ania'), edge('ania', 'next', 'q-1'),
         edge('q-1', 'right', 'tak-1'), edge('q-1', 'wrong', 'nie-1'), edge('tak-1', 'next', 'q-2'), edge('nie-1', 'next', 'q-2'),
-        edge('q-2', 'right', 'tak-2'), edge('q-2', 'wrong', 'zle-2'), edge('zle-2', 'next', 'ile-2'),
-        edge('ile-2', 'no', 'pomoc-2'), edge('pomoc-2', 'next', 'q-2'), edge('ile-2', 'yes', 'razem-2'),
+        edge('q-2', 'right', 'tak-2'), edge('q-2', 'wrong', 'pomoc-2'), edge('pomoc-2', 'next', 'q-2b'),
+        edge('q-2b', 'right', 'tak-2'), edge('q-2b', 'wrong', 'razem-2'),
         edge('tak-2', 'next', 'wybor'), edge('razem-2', 'next', 'wybor'),
         edge('wybor', 'o0', 'dluzej-gotowac'), edge('dluzej-gotowac', 'next', 'wybor'), edge('wybor', 'o1', 'przewiduj'),
         edge('przewiduj', 'right', 'tak-3'), edge('przewiduj', 'wrong', 'nie-3'), edge('tak-3', 'next', 'koniec-slajd'), edge('nie-3', 'next', 'koniec-slajd'),

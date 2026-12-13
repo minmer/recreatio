@@ -122,6 +122,12 @@ export interface FlowPosition {
   readonly inside?: readonly { readonly flow: string; readonly step: string }[];
   /** 2026-12-10 — der Fingerabdruck des Graphen, zu dem die Stelle gehört (`graphSig`); passt er nicht mehr, beginnt der Lauf am Anfang. */
   readonly sig?: string;
+  /**
+   * 2026-12-13 (Geschichten, S18) — die gegangenen Wege der Wahlen "once" (`<schritt>:<index>`), und seit wann dieser Durchgang
+   * läuft (`tookFrom`, ms). Zwei Stellen desselben Durchgangs: vereinigt; ein jüngerer Durchgang (von vorn) ersetzt die Liste.
+   */
+  readonly took?: readonly string[];
+  readonly tookFrom?: number;
 }
 
 /** Die Stelle eines Ablaufs: unter seiner Kennung — sonst unter seinem bleibenden Namen (ein neu eingespielter Ablauf). */
@@ -146,8 +152,16 @@ export function mergePosition(had: FlowPosition | undefined, pos: FlowPosition):
   const done = older.done === true || newer.done === true;
   const goals = [...new Set([...(older.goals ?? []), ...(newer.goals ?? [])])];
   const chapters = [...new Set([...(older.chapters ?? []), ...(newer.chapters ?? [])])];
-  const { reset: _r, ...rest } = newer;
-  return { ...rest, ...(done ? { done: true } : {}), ...(goals.length > 0 ? { goals } : {}), ...(chapters.length > 0 ? { chapters } : {}) };
+  const { reset: _r, took: _t, tookFrom: _f, ...rest } = newer;
+  /* 2026-12-13 (S18) — gegangene Wege: derselbe Durchgang vereinigt, ein jüngerer ersetzt (ein Neubeginn leert sie). */
+  const fromOld = older.tookFrom ?? 0;
+  const fromNew = newer.tookFrom ?? 0;
+  const took = fromOld === fromNew ? [...new Set([...(older.took ?? []), ...(newer.took ?? [])])] : (fromOld > fromNew ? older.took : newer.took) ?? [];
+  const tookFrom = Math.max(fromOld, fromNew);
+  return {
+    ...rest, ...(done ? { done: true } : {}), ...(goals.length > 0 ? { goals } : {}), ...(chapters.length > 0 ? { chapters } : {}),
+    ...(took.length > 0 ? { took } : {}), ...(tookFrom > 0 ? { tookFrom } : {})
+  };
 }
 
 export interface Progress {

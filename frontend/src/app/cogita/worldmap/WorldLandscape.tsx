@@ -76,7 +76,7 @@ import { useLoadedParts } from './useLoadedParts';
 import { askParts, scopeOf } from '../worldScope';
 import { partName } from '../WorldParts';
 import { useClassSelect } from './ClassSelect';
-import { MapStartsFull, useFullScreen, useFullWorld, useMapLook, useShownWorld } from './mapCore';
+import { MapFullLeave, MapStartsFull, useFullScreen, useFullWorld, useMapLook, useShownWorld } from './mapCore';
 import { composeModes } from './mapMode';
 import { useAuthorMode } from './modes/authorMode';
 import { classSelectMode } from './modes/classSelectMode';
@@ -628,6 +628,13 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const startsFull = useContext(MapStartsFull) && !following && onPick === null;
   const startedFull = useRef(false);
   useEffect(() => { if (startsFull && scene !== null && !startedFull.current) { startedFull.current = true; enterFull('page'); } }, [startsFull, scene !== null]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* 2026-12-13 — aus dem Spiel heraus (×, Esc) zurück zur Seite, wenn der Öffnende das will (`MapFullLeave`). */
+  const leaveFull = useContext(MapFullLeave);
+  const wasFull = useRef(false);
+  useEffect(() => {
+    if (full !== null) { wasFull.current = true; return; }
+    if (wasFull.current && leaveFull !== null) { wasFull.current = false; leaveFull(); }
+  }, [full, leaveFull]);
   /* 2026-11-12 — beim Laden die Frage: Vollbild, ganze Seite oder als Teil der Seite (WorldInvite.tsx). */
   const [invite, setInvite] = useState(() => (following || onPick !== null || startsFull ? false : inviteWanted()));
   /* Ein Teil im Vollbild füllt den Platz und steht still (wmRunFit.ts). */

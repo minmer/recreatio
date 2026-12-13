@@ -181,7 +181,7 @@ Pytanie ma dziś nie tylko „dobrze” i „źle”. Każde nowe wyjście bez k
 
 - **Znaczniki błędów w pytaniu** (`"tags"`): jeden na możliwość (one, many), parę (match), lukę (gap) albo pozycję (order, build), w tej samej kolejności; pusty = bez znacznika. Przykład: `"options": ["Autor", "Chłopiec, który mówi „ja”", "Matka"], "correct": [1], "tags": ["myli-narratora-z-autorem", "", "myli-narratora-z-postacia"]`. Nazwy krótkie, małymi literami, z łącznikami — opisują BŁĄD MYŚLENIA, nie możliwość.
 - **Wyjścia kroku "question"**: `"right"`, `"wrong"`, `"wrong:<znacznik>"` (zła odpowiedź z tym znacznikiem), `"partial"` (wynik ≥ `"partialAt"`, np. `{"partialAt": 0.5}` — ma sens przy many, match, gap, order, build), `"rightOnRetry"` (dobrze w drugiej próbie), `"pick:<i>"` (wybrano możliwość i — pytania diagnostyczne i o opinię). Podpowiedzi już obniżają wynik.
-- **Jeszcze raz**: `{"retry": {"after": ["@slajd"], "max": 1}}` — po złej odpowiedzi slajdy, potem to samo pytanie (bez przerywnika). Obie próby trafiają do historii karty. `"max"` 1, najwyżej 2. Używaj tylko na wyraźne życzenie właściciela: to samo pytanie drugi raz od razu nuży; pytanie sprawdzające i powtórki wieży robią to lepiej.
+- **Jeszcze raz**: `{"retry": {"after": ["@slajd"], "max": 1}}` — po złej odpowiedzi slajdy, potem to samo pytanie (bez przerywnika). Obie próby trafiają do historii karty. `"max"` 1, najwyżej 2. Używaj tylko na wyraźne życzenie właściciela: to samo pytanie drugi raz od razu nuży; pytanie sprawdzające i powtórki wieży robią to lepiej. **W opowieści-odcinku (§12) nigdy** — tam druga próba zadaje INNE pytanie tej samej grupy (§12.6), a pętla do tego samego pytania to `story.questionRepeated`.
 - **Skrót pomocy** — zwykle wystarczy:
 
 ```json
@@ -442,8 +442,8 @@ Opowieść, w której każda próba się udaje, jest wykładem. Zaplanuj porażk
 
 - **Uczący się jest jedną z postaci** („jako Jan”, „jako Piotrek”, „jako szepczący pomocnik Piotrka”) i odpowiada na to, co ta postać właśnie musi wiedzieć. Pytanie mówi głosem sceny: „Jan, co wydrążyło tę jaskinię?” — nie „Wybierz poprawną odpowiedź”.
 - **Wolę krótkie dialogi kilku pytań niż pojedyncze pytania**: przewodnik pyta, Jan odpowiada, przewodnik dopytuje (beat 1: co to za skała i skąd → jak deszcz z CO₂ ją rozpuszcza → jak rosną nacieki). Każde pytanie ma wyjścia `"right"` i `"wrong"` do krótkich slajdów-reakcji wypowiadanych przez postać.
-- **Zła odpowiedź to pech postaci, a pomaga inna postać**: Adrian szepcze podpowiedź, przewodnik mówi „pomyśl o deszczu”. Potem druga próba: `{"retry": {"after": ["@sowa/s/pomoc-deszcz"], "max": 1}}` w kroku pytania. Po **drugiej** porażce historia rozwiązuje to sama — wyjście `"wrong"` prowadzi do slajdu, w którym inna postać wyjaśnia, i opowieść idzie dalej. Nikt nie utyka w pętli; nikogo nie karze się powtarzaniem.
-- **Ślepe uliczki uczą i wracają.** W wyborze (beat 8: kupić drugą sowę / rozbić naszą / znowu policja / zdobyć jego surowy materiał) każda zła opcja prowadzi do krótkiego slajdu, który mówi, *dlaczego* to nie zadziała (Lisek nie sprzeda, Lisek zabrał naszą sowę, policja nie ma nic nowego) — i z powrotem do wyboru. Przynajmniej jedna opcja prowadzi dalej (inaczej `story.choiceNoWayOn`).
+- **Zła odpowiedź to pech postaci, a pomaga inna postać**: Adrian szepcze podpowiedź, przewodnik mówi „pomyśl o deszczu”. Potem druga próba — ale **nigdy to samo pytanie w tej samej formie**: w opowieści pytanie zadane drugi raz tymi samymi słowami brzmi nienaturalnie (nikt tak nie rozmawia). Druga próba to **inne pytanie tej samej grupy** (`"group"`): inny wariant (inne dane, inna sytuacja), to samo zagadnienie powiedziane przez inną postać („Adrian: a jak myślisz, skąd w ogóle ta dziura w skale?”) albo łatwiejsze pytanie krok po kroku. W przebiegu: pytanie → `"wrong"` → slajd pomocy → **drugi krok pytania z innym pytaniem** → `"right"` dalej, `"wrong"` (druga porażka) → slajd, w którym inna postać wyjaśnia, i opowieść idzie dalej. Nie używaj skrótu `"retry"` ani `"onWrong"` z `"then": "retry"` i nie prowadź krawędzi z powrotem do tego samego kroku pytania; dwa kroki z tym samym pytaniem też nie (`story.questionRepeated`). Gdyby przebieg mimo to wrócił do tego samego kroku, odtwarzacz zada inny, jeszcze niepokazany wariant grupy (najpierw pytanie tego odcinka, potem pytanie bazy) — a bez niego to samo pytanie; nie polegaj na tym. Nikt nie utyka w pętli; nikogo nie karze się powtarzaniem.
+- **Ślepe uliczki uczą i wracają.** W wyborze (beat 8: kupić drugą sowę / rozbić naszą / znowu policja / zdobyć jego surowy materiał) każda zła opcja prowadzi do krótkiego slajdu, który mówi, *dlaczego* to nie zadziała (Lisek nie sprzeda, Lisek zabrał naszą sowę, policja nie ma nic nowego) — i z powrotem do wyboru. Przynajmniej jedna opcja prowadzi dalej (inaczej `story.choiceNoWayOn`). **Przebyta droga jest potem niedostępna**: po powrocie do wyboru opcja, którą uczący się już poszedł, stoi przekreślona i nieaktywna z dopiskiem „już sprawdzone” (widać, co już zbadał), a do wyboru zostają pozostałe. W przebiegu odcinka to zachowanie domyślne każdego `"choice"` (`"once": true`); `"once": false` przy kroku zostawia wszystkie opcje wybieralne (np. wybór, do którego się wraca, żeby powtórzyć scenę). Gdy przebyte są wszystkie opcje, wszystkie znów są dostępne — wybór nigdy nie staje się ślepym zaułkiem. Dlatego **opcja, która prowadzi dalej, nie powinna wracać do wyboru** (np. dalej → pytanie → `"wrong"` → z powrotem do wyboru): po powrocie byłaby już przekreślona, a uczący się musiałby najpierw jeszcze raz przejść ślepe uliczki (`story.choiceWayOnTaken`) — błąd na tej drodze obsłuż na niej samej. Początek odcinka od nowa znów otwiera wszystkie opcje.
 - **Gałęzie są krótkie i się schodzą.** Dwie, trzy sceny, potem wspólna droga. Długie osobne zakończenia to dwa razy więcej nagrań i połowa słuchaczy, która ich nie usłyszy.
 - **Przewidywania** (`{"type": "question", "config": {"of": "@…", "predict": true}}`) przed rozstrzygnięciem: „co się stanie, gdy Lisek poleje octem sowę Zenona?” (beat 6). Nigdy się nie liczą — służą napięciu. Rozwiązanie pokazuje następna scena.
 - **Każde pytanie jest oceniane przez komputer** i należy do grupy z pytaniem "base" (to samo zjawisko z innymi danymi): pytanie opowieści `"scope": "narrative"`, `"owner": "@sowa/ep"`, ta sama `"group"` i to samo `"about"` co pytanie bazy (`guide-layers` §2, §8.3). Każda możliwość ma `"feedback"`.
@@ -480,16 +480,17 @@ Kolejność w jednym dokumencie `recreatio.cogita.course` (import sam układa ko
 7. **Media jako deklaracje**: obrazy (`image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`), nagrania, muzyka, filmy — każde z `"name"`, `"mime"` i `"package"` (nazwa pliku). Deklaruj tylko to, co właściciel naprawdę dołączy; kroki bez nagrań po prostu ich nie mają (w odcinku `"story"` to nie jest uwaga).
 8. **Pliki później i nieobowiązkowo**: właściciel dołącza je w imporcie JSON (dopasowanie po `"package"` albo nazwie pliku) albo w ZIP-ie (`course.json` + pliki + VTT z `"syncFile"`). `check_import` sprawdza sam JSON; z ZIP-em przez `start_upload` także pliki.
 
-Fragment — dialog z reakcjami i drugą próbą (beat 1):
+Fragment — dialog z reakcjami i drugą próbą INNYM pytaniem tej samej grupy (beat 1):
 
 ```json
-{"id": "jaskinia-q1", "type": "question", "config": {"of": "@sowa/q/jan-skala", "audio": "@sowa/m/q01", "speaker": "@sowa/p/przewodnik",
-  "retry": {"after": ["@sowa/s/pomoc-skala"], "max": 1}}},
+{"id": "jaskinia-q1", "type": "question", "config": {"of": "@sowa/q/jan-skala", "audio": "@sowa/m/q01", "speaker": "@sowa/p/przewodnik"}},
+{"id": "jaskinia-q1-pomoc", "type": "show", "config": {"of": "@sowa/s/pomoc-skala", "speaker": "@sowa/p/adrian"}},
+{"id": "jaskinia-q1-znowu", "type": "question", "config": {"of": "@sowa/q/adrian-skala-krok", "speaker": "@sowa/p/adrian"}},
 {"id": "jaskinia-q1-dobrze", "type": "show", "config": {"of": "@sowa/s/q1-dobrze", "speaker": "@sowa/p/przewodnik"}},
 {"id": "jaskinia-q1-adrian", "type": "show", "config": {"of": "@sowa/s/q1-adrian-wyjasnia", "speaker": "@sowa/p/adrian"}}
 ```
 
-z krawędziami `"right"` i `"rightOnRetry"` → `jaskinia-q1-dobrze`, `"wrong"` (po drugiej porażce) → `jaskinia-q1-adrian`, a oba slajdy → następne pytanie dialogu.
+z krawędziami: `jaskinia-q1` `"right"` → `jaskinia-q1-dobrze`, `"wrong"` → `jaskinia-q1-pomoc` → `jaskinia-q1-znowu` (pytanie `@sowa/q/adrian-skala-krok` — ta sama `"group"` co `@sowa/q/jan-skala`, ale inne słowa, inna postać i łatwiej, krok po kroku); `jaskinia-q1-znowu` `"right"` → `jaskinia-q1-dobrze`, `"wrong"` (druga porażka) → `jaskinia-q1-adrian`; oba slajdy → następne pytanie dialogu. Żadna krawędź nie wraca do `jaskinia-q1`.
 
 **Audiobook później.** Właściciel nagrywa poza aplikacją i importuje ten sam dokument jeszcze raz z dołączonymi plikami (i ewentualnie dopisanymi `"audio"`, albo jednym długim plikiem: `"media"` przy odcinku i `"at": "m:ss"` przy krokach, oraz VTT). Te same `ref` i `id` kroków = postęp i odpowiedzi uczących się zostają; media i synchronizacja są zastępowane w miejscu. Gdy odcinek ma nagrania, zmień `"kind"` na `"audio"`.
 
@@ -512,6 +513,8 @@ Kontrole (podgląd importu, `check_import`, `get_world_checks` — jedna impleme
 | `story.wrongNowhere` | should | wyjście `"wrong"` pytania prowadzi donikąd | reakcja postaci i droga dalej |
 | `story.syncUnmatched` | should | fragment nagrania nie pasuje do tekstu slajdu | wyrównaj tekst slajdu z nagraniem |
 | `story.mediaKind` | should | obraz pod `"audio"`, nagranie pod `"image"` … | wskaż medium właściwego rodzaju |
+| `story.questionRepeated` | should | to samo pytanie może paść drugi raz: krawędź wraca do jego kroku (także `"retry"`, `"onWrong"` z `"then": "retry"`) albo dwa kroki pytają o to samo pytanie | druga próba = inne pytanie tej samej grupy; po drugiej porażce historia to rozwiązuje |
+| `story.choiceWayOnTaken` | should | każda droga dalej z wyboru może też wrócić do wyboru — po powrocie jest już przekreślona | niech droga dalej nie wraca do wyboru (albo `"once": false`) |
 | `story.mediaNoFile` | info | zadeklarowane medium czeka na swój plik (opowieść da się czytać, tryb słuchania gra kroki, które mają nagranie) | nic — właściciel dołączy plik później, importując ten sam JSON z plikiem |
 | `story.vtt` | info | `"syncFile"`, którego VTT nie jest jeszcze dołączony albo nie dał fragmentów | dołącz plik VTT |
 | `story.noAudio` | info | mówione kroki bez nagrania w odcinku `"audio"` | dograj albo zostaw `"kind": "story"` |
@@ -526,7 +529,7 @@ Lista kontrolna:
 - [ ] Coś idzie źle i bohaterowie to pogarszają; przeciwnik jest sprytny; rozwiązanie wynika z wiedzy uczącego się.
 - [ ] Każdy moment wiedzy ma powód w fabule, każdy rekwizyt źródło; nauka sprawdzona, liczby zgodne z pytaniami.
 - [ ] Każda postać poboczna ma funkcję; zbędne wycięte.
-- [ ] Interakcje w roli postaci, krótkie dialogi; zła odpowiedź → pomoc innej postaci → druga próba → rozwiązanie przez historię; ślepe uliczki wracają; gałęzie krótkie i się schodzą.
+- [ ] Interakcje w roli postaci, krótkie dialogi; zła odpowiedź → pomoc innej postaci → druga próba INNYM pytaniem tej samej grupy (nigdy to samo pytanie w tej samej formie, żadnej pętli do tego samego kroku pytania, bez `"retry"`) → rozwiązanie przez historię; ślepe uliczki wracają, a po powrocie przebyta opcja jest przekreślona („już sprawdzone”); droga dalej nie wraca do wyboru; gałęzie krótkie i się schodzą.
 - [ ] Wskazówki otwarcie w dialogu, podsumowanie przed decydującym momentem, rozwiązanie wyjaśnia każdą wskazówkę.
 - [ ] Tekst dla ucha: czynności i dźwięki, krótkie zdania, rozróżnialne głosy, tekst slajdu = to, co słychać.
 - [ ] Każde pytanie opowieści: `"scope": "narrative"`, `"owner"`, grupa z pytaniem "base", to samo `"about"`, `"feedback"`.

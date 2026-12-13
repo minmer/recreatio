@@ -395,6 +395,15 @@
       "message": "{path}: after the step {step} the branch {list} never rejoins the other ways.",
       "fix": "Fine for an alternative ending; otherwise let the branch lead back to the main way after a few steps."
     },
+    "questionRepeated": {
+      "message": "{path}, step {step}: a way leads back to this step, so {name} would be asked again in the same form — in a story that is abnormal.",
+      "messageTwice": "{path}: the question {name} is asked by several steps ({list}) — in a story a question is never asked twice in the same form.",
+      "fix": "Let the retry ask a DIFFERENT question of the same group (another variant, the same thing said by another character, or an easier step-by-step question); after the second mistake the story resolves it (a character explains) and goes on."
+    },
+    "choiceWayOnTaken": {
+      "message": "{path}: every way on from the choice {step} ({list}) can also lead back to it — after coming back, that way is already taken (struck out) and the learner has to walk the dead ends again first.",
+      "fix": "Let the way on lead on without returning to the choice (a mistake on it is handled on that way), or set \"once\": false on this choice."
+    },
     "mediaNoFile": {
       "message": "{where}: the medium {media} is declared, but its file is not attached yet ({path}) — read mode works; attach the file later by importing the same JSON with it.",
       "fix": "Attach the file in the import (per medium, or several files matched by name, or a ZIP) — the same JSON again fills the medium in place."

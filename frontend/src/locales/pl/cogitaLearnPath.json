@@ -65,6 +65,7 @@
     "option": "możliwość {n}",
     "closedBecause": "Zamknięte, bo: {why}",
     "closedUntil": "Zamknięte — otworzy się, gdy: {when}",
+    "optionTaken": "Już sprawdzone",
     "merged": "Ukończono {merged}.",
     "mergedNext": "Ukończono {merged} — wybierz następną (wszystkie, w dowolnej kolejności):",
     "chapter": "Rozdział {n}",

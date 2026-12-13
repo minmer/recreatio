@@ -1877,7 +1877,7 @@ ARCHITECTURE.md → Keys → AI access).
   - A revision becomes a daily task. A session goes into the area's calendar with its join link and code.
   - Ctrl K finds entries and documents of the libraries opened in the tab.
   - The starter **Kurs do nauki** creates an area, a knowledge base, the intake, a daily revision, a learners' role and a link.
-- **Pages.** Nine modules: `cogita-revision`, `cogita-flow`, `cogita-live`, `entity-card`, `entity-table`, `topic-explorer` (a notice since 2026-10-23), `knowledge-map`, `seat-learn`, and `view` (step 9). They pick a knowledge base (field kind `knowledge`).
+- **Pages.** Nine modules: `cogita-revision`, `cogita-flow`, `cogita-live`, `entity-card`, `entity-table`, `topic-explorer` (a notice since 2026-10-23), `knowledge-map`, `seat-learn`, and `view` (step 9). They pick a knowledge base (field kind `knowledge`). Later: `cogita-choose` „Wybór nauki” (2026-12-13, below „Choosing how to learn on a page”).
   - In a presentation: the module `question` and the storyboard (§8, built 2026-10-21).
   - The page subject **Wpis z bazy wiedzy** (`entity`).
   - `c/<8 characters>` addresses for pages with one module.
@@ -2019,6 +2019,30 @@ Spec, design, decisions and the summary: [cogita-stories/](cogita-stories/SUMMAR
 - **Checks** `story.*` (`layers/storyChecks.ts`, one rule set for import, `check_import`, world checks); segment episodes now
   report a declared medium without a file as `layer.mediaNoFile` (info). Check scripts `app-story-*-check.mjs`.
   Sample world: `frontend/scripts/fixtures/layers-sample.json`.
+
+## Choosing how to learn on a page (2026-12-13)
+
+Page module `cogita-choose` „Wybór nauki” (`pages/parts/choose.tsx`, view `chooseViews.tsx`, model `cogita/choose/chooseModel.ts`,
+full view `cogita/choose/ChooseFull.tsx`). As built:
+
+- **Tiles.** One base, three tiles: „Odkrywaj świat” (`world`: the base's first world-map view that is not a class sub-world, or
+  the module's `view`), „Opowieści” (`stories`: the episodes) and „Karty pracy” (`worksheets`). `tiles` gives order and choice
+  (empty: all three); each tile can carry its own title and sentence. A tile whose content the base lacks is not shown; nothing at
+  all: one sentence. Readers without access to the base see the usual „no access” sentence (`moduleDataCogita.v.closed`).
+- **Sizes.** Strip: the tiles as buttons in one line. Block: the tiles with counts (and, when not narrow, the first three items
+  with the learner's mark). Tall: up to six items per tile and the learner line. The learner is the page's (`usePageLearner`, the
+  same people who learn there: members, link holders, a seat, else this browser), answers to `answers` as in every Cogita module.
+- **Opening.** World: the map as its full game (`MapStartsFull`); leaving it (×, Esc) returns to the page (`MapFullLeave` in
+  `worldmap/mapCore.ts`). Stories/worksheets: a full view (`ui/FullFrame.tsx`, started open) with the list (`EpisodeList`,
+  `WorksheetList` — the same as the Nauka tabs), then the player / run in the same view. With exactly one item the tile opens
+  it directly; an item from the tile opens directly too. „‹” of an item: back to the list, or to the page when it came directly.
+  The browser/phone back closes the top layer (`chat/backStep.ts`): item, then the full view.
+- **Full screen everywhere.** `EpisodePlayer` and `WorksheetRun` wrap themselves in `FullFrame`: a „Pełny ekran” button above them,
+  page mode (fixed over the page, page scroll locked) or screen mode (Fullscreen API on the document, so dialogs stay visible;
+  without it — phones, the Android shell — page mode). The content is not re-mounted: its DOM node moves between the slot and the
+  overlay, so listening, the step and half-done answers continue. Esc (when the content does not use it) and back leave; a
+  frame inside a frame (the module, the class presenter via `InFullFrame`) draws nothing extra. Print links of a worksheet are
+  hidden on a page (no Nauka there). Check `app-learn-choice-check.mjs`.
 
 ## World tags (2026-11-22, change package C2/A5)
 

@@ -17,6 +17,8 @@
  *   story.wrongNowhere     should  ein bewerteter Frageschritt ohne Weg für die falsche Antwort
  *   story.syncUnmatched    should  eine Spanne, deren Text nicht im Text der Folie steht (je Spanne)
  *   story.mediaKind        should  ein Medium der falschen Art unter einem Schlüssel (ein Bild unter "audio" …)
+ *   story.questionRepeated should  dieselbe Frage kann zweimal gefragt werden (zwei Schritte nennen sie, ein Weg führt zu ihrem Schritt zurück) — S19
+ *   story.choiceWayOnTaken should  eine Wahl "once", deren jeder Weg weiter auch zu ihr zurückführt (beim Wiederkommen schon gegangen) — S18
  *   story.mediaNoFile      info    ein erklärtes Medium ohne Datei (noch nicht angehängt, S15) — gelesen wird trotzdem, gehört wird, was Ton hat
  *   story.vtt              info    "syncFile" nicht gelesen (die VTT ist nicht angehängt, oder ohne Spannen)
  *   story.noAudio          info    Odcinek "audio"/"video": Schritte ohne Ton
@@ -30,7 +32,8 @@
 
 import { t } from '../../core/i18n';
 import { isObject, trimmed as str } from '../../core/jsonKit';
-import { readFlow, type Flow } from '../flow';
+import { choiceOnce, readFlow, type Flow } from '../flow';
+import { adaptiveOf } from '../adaptive';
 import type { GraphNode } from '../graph';
 import { isPredict } from '../modes';
 import {
@@ -321,6 +324,37 @@ export function storyIssues(s: StoryState, add: StoryAdd, bindings: EpisodeBindi
       const options = Array.isArray(n.config.options) ? n.config.options.length : 0;
       if (options === 0 || targets.length < options) continue;
       if (!targets.some((to) => goesOn(to, n.id))) add('story.choiceNoWayOn', 'must', t('worldChecks.story.choiceNoWayOn.message', { path, step: quoted(n.id) }), ids, me);
+    }
+    /*
+      2026-12-13 (S18) — EINE WAHL "once" (in einem Odcinek die Vorgabe): ein gegangener Weg steht beim Wiederkommen gesperrt. Führt JEDER
+      Weg, der weitergeht, auch zur Wahl zurück (etwa: weiter → Frage → falsch → zurück zur Wahl), ist er beim Wiederkommen schon gegangen —
+      der Lernende muss erst die Sackgassen noch einmal gehen (sind alle gegangen, öffnet der Spieler alle wieder; eine Sackgasse entsteht nie).
+    */
+    const told = { ...flow, use: 'episode' as const };
+    for (const n of flow.graph.nodes) {
+      if (!choiceOnce(told, n)) continue;
+      const list = Array.isArray(n.config.options) ? n.config.options : [];
+      const on = ways(n.id).filter((w) => /^o\d+$/.test(w.out) && goesOn(w.to, n.id));
+      if (on.length === 0 || !on.every((w) => reachAvoiding(w.to, n.id, ways).back)) continue;
+      const labelOf = (out: string): string => { const o = list[Number(out.slice(1))]; const l = isObject(o) ? str(o.label) : typeof o === 'string' ? o.trim() : ''; return l === '' ? out : l; };
+      add('story.choiceWayOnTaken', 'should', t('worldChecks.story.choiceWayOnTaken.message', { path, step: quoted(n.id), list: listOf(on.map((w) => quoted(labelOf(w.out)))) }), ids, me);
+    }
+    /*
+      2026-12-13 (S19) — EINE FRAGE NIE ZWEIMAL GLEICH: zwei Frageschritte, die dieselbe Frage nennen, oder ein Frageschritt, zu dem ein Weg
+      zurückführt (ein Kreis, die Kurzform "retry", "onWrong" mit "then": "retry"). Ein neuer Versuch fragt eine ANDERE Frage derselben
+      Gruppe (eine andere Fassung, von einer anderen Gestalt gesagt, oder leichter in Schritten); nach dem zweiten Fehler löst die Geschichte es.
+    */
+    const askedAt = new Map<string, string[]>();
+    for (const n of flow.graph.nodes) for (const q of askedOf(n)) { const key = s.entity(q)?.id ?? q; askedAt.set(key, [...(askedAt.get(key) ?? []), n.id]); }
+    for (const [q, at] of askedAt) {
+      if (at.length > 1) add('story.questionRepeated', 'should', t('worldChecks.story.questionRepeated.messageTwice', { path, name: quoted(s.label(q)), list: listOf(at.map(quoted)) }), [...ids, q], me);
+    }
+    for (const n of flow.graph.nodes) {
+      const asks = askedOf(n);
+      if (asks.length === 0) continue;
+      const a = adaptiveOf(n.config);
+      const loop = a.retry !== null || a.onWrong?.then === 'retry' || ways(n.id).some((w) => reachAvoiding(w.to, n.id, ways).back);
+      if (loop) add('story.questionRepeated', 'should', t('worldChecks.story.questionRepeated.message', { path, step: quoted(n.id), name: quoted(s.label(s.entity(asks[0]!)?.id ?? asks[0]!)) }), [...ids, ...asks], me);
     }
     for (const n of flow.graph.nodes) {
       for (const q of askedOf(n)) {

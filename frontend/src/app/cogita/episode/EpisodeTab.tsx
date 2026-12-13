@@ -64,7 +64,8 @@ export function EpisodeTab({ trail, learner, go }: EpisodeTabProps) {
 /** 2026-12-13 (S16) — das Wort im Weg, das ein Odcinek gleich mit seiner Powtórka öffnet (ein Weg, kein gezeigter Text). */
 const REVISION_WORD = 'powtorka';
 
-function EpisodeList({ episodes, learner, onOpen }: { episodes: readonly Episode[]; learner: Learner | null; onOpen: (id: string, revision?: boolean) => void }) {
+/** 2026-12-13 — auch im Seitenbaustein „Wybór nauki" (die Liste im ganzen Fenster). */
+export function EpisodeList({ episodes, learner, onOpen }: { episodes: readonly Episode[]; learner: Learner | null; onOpen: (id: string, revision?: boolean) => void }) {
   const t = useT();
   const { lib } = useCtx();
   const [, setTick] = useState(0);

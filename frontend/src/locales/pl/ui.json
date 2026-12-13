@@ -102,5 +102,15 @@
   "qr": {
     "enlarge": "Pokaż na cały ekran do zeskanowania",
     "title": "Zeskanuj ten kod"
+  },
+  "fullFrame": {
+    "open": "Pełny ekran",
+    "openSays": "Pokaż w całym oknie — gra dalej od tego samego miejsca",
+    "back": "Zamknij pełny ekran",
+    "leaveSays": "Wyjdź z pełnego widoku (Esc)",
+    "screen": "Cały ekran",
+    "screenSays": "Użyj całego ekranu, bez pasków przeglądarki",
+    "window": "Okno",
+    "windowSays": "Wróć do okna przeglądarki (jej paski zostają widoczne)"
   }
 }

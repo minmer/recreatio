@@ -1,0 +1,57 @@
+{
+  "part": {
+    "label": "Choose how to learn",
+    "use": "Large tiles for one knowledge base: explore the world, stories or worksheets — each opens in full screen.",
+    "titleHint": "e.g. How do you want to learn today? (empty: no heading)",
+    "tiles": "Tiles and their order",
+    "tilesHint": "world, stories, worksheets — in the order you want; leave out what should not show (empty: all three)",
+    "view": "Which world map",
+    "viewNone": "the world map of the knowledge base",
+    "worldTitle": "“Explore the world”: own title",
+    "worldText": "“Explore the world”: own sentence",
+    "storiesTitle": "“Stories”: own title",
+    "storiesText": "“Stories”: own sentence",
+    "worksheetsTitle": "“Worksheets”: own title",
+    "worksheetsText": "“Worksheets”: own sentence",
+    "ownHint": "empty: the app’s own words",
+    "exTitle": "How do you want to learn today?",
+    "exStoriesTitle": "Adventures",
+    "exWorksheetsText": "Exercises for the lesson, step by step.",
+    "showsStrip": "One line: the tiles as buttons — each opens full screen.",
+    "showsBlock": "The tiles with what is in them (wide: the first stories and worksheets); a click opens full screen.",
+    "showsTall": "The tiles with the first stories and worksheets, your progress and as whom you learn; a click opens full screen.",
+    "exWorldTitle": "The map of the caves",
+    "exWorldText": "Go deeper, tower by tower.",
+    "exStoriesText": "Listen to how the class got lost underground.",
+    "exWorksheetsTitle": "Exercises"
+  },
+  "tile": {
+    "world": "Explore the world",
+    "worldSays": "Walk the map, conquer towers, find your way.",
+    "stories": "Stories",
+    "storiesSays": "Listen or read — and answer along the way.",
+    "worksheets": "Worksheets",
+    "worksheetsSays": "Prepared exercises, one task after another."
+  },
+  "view": {
+    "worldOpen": "Opens the map as a game",
+    "storiesCount": {
+      "one": "{count} story",
+      "other": "{count} stories"
+    },
+    "worksheetsCount": {
+      "one": "{count} worksheet",
+      "other": "{count} worksheets"
+    },
+    "withDone": "{what} · {done} finished",
+    "all": "All ({count})",
+    "nothing": "There is nothing to choose here yet: this knowledge base has no world map, no stories and no worksheets."
+  },
+  "mark": {
+    "started": "started",
+    "done": "finished"
+  },
+  "full": {
+    "toPage": "Back to the page"
+  }
+}

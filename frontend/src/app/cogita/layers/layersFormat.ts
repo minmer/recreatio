@@ -177,7 +177,8 @@ export const LAYERS_EXAMPLE: Readonly<Record<string, unknown>> = {
 /*
  * 2026-12-13 (Geschichten, documentation/cogita-stories, P5) — EIN ODCINEK, DER EINEN ABLAUF SPIELT: ein Turm, eine Folie mit Ton, Bild,
  * Musik, Sprecher und Karaoke-Spannen, eine Frage der Erzählung im Namen einer Gestalt (vorgelesen), eine Reaktionsfolie nach „richtig",
- * eine Hilfe nach „falsch" zurück zur Frage, der Haltepunkt nach einem Schritt — das `course.json` eines ZIP-Pakets mit `media/…`.
+ * nach „falsch" eine Hilfe und dann eine ANDERE Frage derselben Gruppe (S19: nie dieselbe Frage zweimal), nach dem zweiten Fehler eine Erklärung,
+ * der Haltepunkt nach einem Schritt — das `course.json` eines ZIP-Pakets mit `media/…`.
  * Die Medien sind Angaben (S15: Dateien hängt der Eigentümer später an); ein zweites, kurzes Beispiel ist `example-story` (`story/storyExample.ts`).
  */
 const O = '@jaskinia';
@@ -208,6 +209,7 @@ export const STORY_FORMAT_EXAMPLE: Readonly<Record<string, unknown>> = {
     { ref: `${O}/s/naciek`, kind: `${O}/k/slajd`, data: { tytul: 'Naciek', tekst: STORY_TEXT, o_czym: [T_WAPIEN] } },
     { ref: `${O}/s/dobrze`, kind: `${O}/k/slajd`, data: { tytul: 'Właśnie tak', tekst: '— Właśnie tak — kiwa głową przewodnik. — Deszcz niesie dwutlenek węgla i powoli rozpuszcza skałę.', o_czym: [T_WAPIEN] } },
     { ref: `${O}/s/pomoc`, kind: `${O}/k/slajd`, data: { tytul: 'Pomyśl o deszczu', tekst: 'Adrian szepcze: — Pomyśl, co deszcz zabiera z powietrza, zanim wsiąknie w skałę.', o_czym: [T_WAPIEN] } },
+    { ref: `${O}/s/wyjasnia`, kind: `${O}/k/slajd`, data: { tytul: 'Przewodnik wyjaśnia', tekst: '— Deszcz zabiera z powietrza dwutlenek węgla — mówi przewodnik. — Taka woda to słaby kwas. Przez tysiące lat rozpuściła tę skałę.', o_czym: [T_WAPIEN] } },
     { ref: `${O}/p/przewodnik`, kind: `${O}/k/postac`, data: { imie: 'Przewodnik', opis: 'Prowadzi klasę po jaskini.', image: `${O}/m/portret` } },
     { ref: `${O}/q/deszcz`, kind: 'question', data: {
       form: 'one', prompt: 'Co sprawia, że woda deszczowa rozpuszcza wapień?', options: ['Rozpuszczony w niej dwutlenek węgla', 'Sól z powietrza', 'Niska temperatura'], correct: [0],
@@ -235,6 +237,9 @@ export const STORY_FORMAT_EXAMPLE: Readonly<Record<string, unknown>> = {
         } },
         { id: 'pytanie', type: 'question', x: 0, y: 120, config: { of: `${O}/q/jan-naciek`, audio: `${O}/m/q01`, speaker: `${O}/p/przewodnik` } },
         { id: 'pomoc', type: 'show', x: 200, y: 180, config: { of: `${O}/s/pomoc` } },
+        /* Druga próba: INNE pytanie tej samej grupy (tu pytanie bazy), nigdy to samo drugi raz. */
+        { id: 'znowu', type: 'question', x: 200, y: 240, config: { of: `${O}/q/deszcz` } },
+        { id: 'wyjasnia', type: 'show', x: 200, y: 300, config: { of: `${O}/s/wyjasnia`, speaker: `${O}/p/przewodnik`, music: null } },
         { id: 'dobrze', type: 'show', x: 0, y: 240, config: { of: `${O}/s/dobrze`, speaker: `${O}/p/przewodnik`, music: null } },
         { id: 'koniec', type: 'end', x: 0, y: 360, config: {} }
       ],
@@ -242,8 +247,11 @@ export const STORY_FORMAT_EXAMPLE: Readonly<Record<string, unknown>> = {
         { id: 'e1', from: 'naciek', out: 'next', to: 'pytanie', in: 'in' },
         { id: 'e2', from: 'pytanie', out: 'right', to: 'dobrze', in: 'in' },
         { id: 'e3', from: 'pytanie', out: 'wrong', to: 'pomoc', in: 'in' },
-        { id: 'e4', from: 'pomoc', out: 'next', to: 'pytanie', in: 'in' },
-        { id: 'e5', from: 'dobrze', out: 'next', to: 'koniec', in: 'in' }
+        { id: 'e4', from: 'pomoc', out: 'next', to: 'znowu', in: 'in' },
+        { id: 'e5', from: 'dobrze', out: 'next', to: 'koniec', in: 'in' },
+        { id: 'e6', from: 'znowu', out: 'right', to: 'dobrze', in: 'in' },
+        { id: 'e7', from: 'znowu', out: 'wrong', to: 'wyjasnia', in: 'in' },
+        { id: 'e8', from: 'wyjasnia', out: 'next', to: 'koniec', in: 'in' }
       ]
     }
   }],

@@ -84,6 +84,8 @@
 .cg-flow-past-note { margin: 0; font-size: var(--wk-text-xs); color: var(--wk-muted); }
 .cg-flow.is-past .cg-flow-step { border-style: dashed; }
 .cg-choice-item.is-chosen { border-color: var(--wk-accent); box-shadow: inset 3px 0 0 var(--wk-accent); }
+/* 2026-12-13 (S18) — ein schon gegangener Weg einer Wahl "once": blass, gestrichelt, nicht wählbar. */
+.cg-choice-item.is-taken { opacity: 0.6; border-style: dashed; }
 
 @media (max-width: 30rem) {
   .cg-story-crumbs li:not(:nth-last-child(-n + 2)) { display: none; }

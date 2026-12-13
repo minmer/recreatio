@@ -5,7 +5,7 @@
  *      mit berichtigter VTT ersetzt die Spannen an derselben Stelle (dieselben Kennungen);
  *   2. `fixtures/story-broken.json`: jede Regel findet ihr wirkliches Problem — in der Vorschau des Imports (must blockiert) und in der
  *      Kontrolle der Welt (gespeichert ohne Prüfung) dieselben Codes;
- *   3. eine gewollte Geschichte (Sackgassen einer Wahl, die zurückkehren, ein neuer Versuch mit Zähler, Reaktionsfolien, Zweige, die wieder
+ *   3. eine gewollte Geschichte (Sackgassen einer Wahl, die zurückkehren, ein neuer Versuch mit einer ANDEREN Frage der Gruppe (S19), Reaktionsfolien, Zweige, die wieder
  *      zusammenlaufen, Musik, die aufhört, Vorhersage ohne Weg „źle", ein Bild mit alt, Spannen, die passen): KEIN story.*-Befund, keine
  *      Pfad-Prüfung, kein layer.boundInBaseFlow, kein question.untaught/noTower/flash für ihre gebundenen Fragen;
  *   4. die Vorschau der Abläufe (`flowIssues`): an einem Ablauf eines Odcinek keine Modi, kein offTopic/repeatsMain, Unerreichbares nur
@@ -84,7 +84,7 @@ const storyCodes = (list) => uniq(list.map((x) => x.code).filter((c) => c.starts
 const broken = JSON.parse(await readFile(join(process.cwd(), 'scripts/fixtures/story-broken.json'), 'utf8'));
 const brokenMedia = new Map([['media/a1.mp3', 'ok'], ['media/img.png', 'ok'], ['media/muzyka.mp3', 'unreadable'], ['media/dlugi.mp3', 'ok'], ['media/calosc.mp3', 'ok']]);
 const MUST = ['story.checkpointStep', 'story.choiceNoWayOn', 'story.flowMissing', 'story.mediaMissing', 'story.mediaUnreadable', 'story.otherOwner', 'story.pastEnd', 'story.syncOrder', 'story.unreachable'];
-const SHOULD = ['story.imageNoAlt', 'story.longListening', 'story.mediaKind', 'story.syncUnmatched', 'story.wrongNowhere'];
+const SHOULD = ['story.choiceWayOnTaken', 'story.imageNoAlt', 'story.longListening', 'story.mediaKind', 'story.questionRepeated', 'story.syncUnmatched', 'story.wrongNowhere'];
 const INFO = ['story.branchNoRejoin', 'story.musicNeverStops', 'story.noAudio', 'story.vtt'];
 {
   const lib = new M.CogitaLibrary(new M.MemoryStore('story-broken', 'area'), true);
@@ -112,6 +112,11 @@ const INFO = ['story.branchNoRejoin', 'story.musicNeverStops', 'story.noAudio', 
   check('longListening: 400 s without a question', msgs('story.longListening').some((m) => /Zły odcinek/.test(m)), true);
   check('wrongNowhere: q1 has no "wrong" exit', msgs('story.wrongNowhere').some((m) => /“q1”/.test(m)), true);
   check('branchNoRejoin: q2 right goes on, wrong ends — they never meet', msgs('story.branchNoRejoin').some((m) => /“q2”/.test(m)), true);
+  /* 2026-12-13 (S18/S19) — eine Frage nie zweimal gleich; eine Wahl "once", deren Weg weiter zu ihr zurückführt. */
+  check('questionRepeated: a loop back to the question step (qa ← h) and two steps naming the same question (qa, qb)',
+    [msgs('story.questionRepeated').some((m) => /“qa”/.test(m) && /way leads back/.test(m)), msgs('story.questionRepeated').some((m) => /“qa”, “qb”/.test(m) && /several steps/.test(m))], [true, true]);
+  check('choiceWayOnTaken: the only way on (Iść dalej → qb → wrong → back to ch2) is struck out on return', msgs('story.choiceWayOnTaken').some((m) => /“ch2”/.test(m) && /Iść dalej/.test(m)), true);
+  check('choiceWayOnTaken: not on a choice without any way on (ch — that is choiceNoWayOn)', msgs('story.choiceWayOnTaken').some((m) => /“ch”/.test(m)), false);
   check('no structure rule on a plain path (only its media)', found.filter((x) => /Zwykła ścieżka/.test(x.message)).map((x) => x.code), ['story.imageNoAlt']);
   check('an episode flow is never layer.boundInBaseFlow (story.otherOwner takes it)', found.filter((x) => x.code === 'layer.boundInBaseFlow').length, 0);
   /* S15 — das JSON allein (keine Datei angehängt): erklärte Medien ohne Datei sind ein Hinweis, Zeiten werden ohne Datei nicht geprüft. */
@@ -169,12 +174,11 @@ const good = {
     graph: {
       nodes: [
         node('s1', 'show', say('@g/s-jaskinia', { image: '@g/m/img', alt: 'Klasa w jaskini', music: '@g/m/muzyka', speaker: '@g/p/jan', sync: [{ t: [0, 2.4], text: 'Klasa stoi w Jaskini Łokietka.' }, { t: [2.4, 5], text: 'Przewodnik świeci latarką.' }] })),
-        /* Dialog: richtig → Reaktion; falsch → Zähler → zweimal falsch: ein Freund löst es, sonst Hilfe und noch einmal. */
+        /* Dialog (S19): richtig → Reaktion; falsch → Hilfe → eine ANDERE Frage derselben Gruppe; noch einmal falsch: die Geschichte löst es. */
         node('q1', 'question', say('@g/q-jan')),
         node('r1', 'show', say('@g/s-dobrze', { speaker: '@g/p/jan' })),
-        node('cnt', 'set', { actions: [{ type: 'add', value: 'proby', by: 1 }] }),
-        node('cond', 'condition', { condition: { type: 'value', value: 'proby', op: 'ge', than: 2 } }),
         node('help', 'show', say('@g/s-pomoc')),
+        node('q1b', 'question', say('@g/q-base')),
         node('solve', 'show', say('@g/s-rozwiazanie')),
         /* Vorhersage: zählt nie, braucht keinen Weg „źle" (beide Ausgänge gleich). */
         node('q2', 'question', say('@g/q-przewid', { predict: true })),
@@ -191,8 +195,7 @@ const good = {
         node('z', 'end')
       ],
       edges: [
-        edge('s1', 'next', 'q1'), edge('q1', 'right', 'r1'), edge('q1', 'wrong', 'cnt'), edge('cnt', 'next', 'cond'), edge('cond', 'yes', 'solve'), edge('cond', 'no', 'help'),
-        edge('help', 'next', 'q1'), edge('solve', 'next', 'q2'), edge('r1', 'next', 'q2'), edge('q2', 'right', 'ch'), edge('q2', 'wrong', 'ch'),
+        edge('s1', 'next', 'q1'), edge('q1', 'right', 'r1'), edge('q1', 'wrong', 'help'), edge('help', 'next', 'q1b'), edge('q1b', 'right', 'r1'), edge('q1b', 'wrong', 'solve'), edge('solve', 'next', 'q2'), edge('r1', 'next', 'q2'), edge('q2', 'right', 'ch'), edge('q2', 'wrong', 'ch'),
         edge('ch', 'o0', 'd1'), edge('d1', 'next', 'ch'), edge('ch', 'o1', 'd2'), edge('d2', 'next', 'ch'), edge('ch', 'o2', 'm1'), edge('m1', 'next', 'q3'),
         edge('q3', 'right', 'rt'), edge('q3', 'wrong', 'rf'), edge('rt', 'next', 'j'), edge('rf', 'next', 'j'), edge('j', 'next', 'z')
       ]
@@ -238,7 +241,7 @@ const goodMedia = new Map([['media/a1.mp3', 'ok'], ['media/muzyka.mp3', 'ok'], [
     [true, [{ t: [0, 3], text: 'Klasa stoi w Jaskini Łokietka.' }, { t: [3, 6], text: 'Przewodnik świeci latarką.' }], 'media/s1.vtt']);
 }
 
-/* == 3b. Plain retry loops (P5's report): a loop back to the question or to an earlier step is no branch ========================= */
+/* == 3b. Plain retry loops (P5's report): no branch — but since S19 (2026-12-13) each one asks the same question again: story.questionRepeated */
 {
   const loops = JSON.parse(JSON.stringify(good));
   loops.name = 'Pętle';
@@ -265,8 +268,9 @@ const goodMedia = new Map([['media/a1.mp3', 'ok'], ['media/muzyka.mp3', 'ok'], [
   };
   const made = await M.memoryBase(loops, { media: goodMedia });
   if ('error' in made) throw new Error(made.error);
-  check('retry loops (back to the question, back to an earlier step, the "retry" shorthand): no story.* finding',
-    M.layerFindings(made.lib, goodMedia).filter((x) => x.code.startsWith('story.')).map((x) => `${x.code}: ${x.message}`), []);
+  const found = M.layerFindings(made.lib, goodMedia).filter((x) => x.code.startsWith('story.'));
+  check('retry loops (back to the question, back to an earlier step, the "retry" shorthand): only story.questionRepeated (should), one per question step',
+    [uniq(found.map((x) => `${x.code}/${x.weight}`)), ['q1', 'q2', 'q3'].map((q) => found.filter((x) => x.code === 'story.questionRepeated' && x.message.includes(`“${q}”`)).length)], [['story.questionRepeated/should'], [1, 1, 1]]);
 }
 
 /* == 5. check_import ==================================================================================================================== */

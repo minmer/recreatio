@@ -96,5 +96,15 @@
   "qr": {
     "enlarge": "Show full screen to scan",
     "title": "Scan this code"
+  },
+  "fullFrame": {
+    "open": "Full screen",
+    "openSays": "Show this in the whole window — it keeps playing where it is",
+    "back": "Exit full screen",
+    "leaveSays": "Leave the full view (Esc)",
+    "screen": "Whole screen",
+    "screenSays": "Use the whole screen, without the browser’s bars",
+    "window": "Window",
+    "windowSays": "Back to the browser window (its bars stay visible)"
   }
 }

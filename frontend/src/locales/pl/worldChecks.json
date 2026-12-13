@@ -403,6 +403,15 @@
       "message": "{path}: po kroku {step} gałąź {list} nigdy nie wraca do pozostałych dróg.",
       "fix": "W porządku przy innym zakończeniu; w przeciwnym razie niech gałąź po kilku krokach wróci na główną drogę."
     },
+    "questionRepeated": {
+      "message": "{path}, krok {step}: droga prowadzi z powrotem do tego kroku, więc {name} padłoby jeszcze raz w tej samej postaci — w opowieści to nienaturalne.",
+      "messageTwice": "{path}: pytanie {name} zadaje kilka kroków ({list}) — w opowieści pytanie nigdy nie pada dwa razy w tej samej postaci.",
+      "fix": "Niech ponowna próba zada INNE pytanie tej samej grupy (inny wariant, to samo powiedziane przez inną postać albo łatwiejsze pytanie krok po kroku); po drugim błędzie opowieść to rozwiązuje (postać wyjaśnia) i idzie dalej."
+    },
+    "choiceWayOnTaken": {
+      "message": "{path}: każda droga dalej z wyboru {step} ({list}) może też wrócić do niego — po powrocie ta droga jest już przebyta (przekreślona) i uczeń musi najpierw jeszcze raz przejść ślepe uliczki.",
+      "fix": "Niech droga dalej prowadzi dalej bez powrotu do wyboru (błąd na niej obsłuż na tej drodze) albo ustaw przy tym wyborze \"once\": false."
+    },
     "mediaNoFile": {
       "message": "{where}: medium {media} jest zadeklarowane, ale jego plik nie jest jeszcze dołączony ({path}) — czytanie działa; dołącz plik później, importując ten sam JSON z plikiem.",
       "fix": "Dołącz plik przy imporcie (do każdego medium, kilka plików dopasowanych po nazwie albo ZIP) — ten sam JSON jeszcze raz uzupełni medium w tym samym miejscu."

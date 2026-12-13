@@ -32,6 +32,7 @@ import type { FieldDef, PartJson, PartModule } from '../part';
 import { animationPart } from './animation';
 import { calendarPart } from './calendar';
 import { chatPart } from './chat';
+import { cogitaChoosePart } from './choose';
 import { cogitaClassPart, cogitaFlowPart, cogitaLandscapePart, cogitaSettingsPart, cogitaLivePart, cogitaLiveStatsPart, cogitaRevisionPart, cogitaRewardsPart, cogitaTeacherPart, entityCardPart, entityTablePart, knowledgeMapPart, seatLearnPart, topicExplorerPart } from './cogita';
 import { contactPart } from './contact';
 import { costsPart } from './costs';
@@ -189,6 +190,8 @@ export const PARTS: readonly PartModule[] = ([
   cogitaSettingsPart,
   /* 2026-11-03 (F) — die Ścieżka als Karte: einer Erzählung, einer Einheit, eines Widoku, der ganzen Baza. */
   pathPart,
+  /* 2026-12-13 — Wybór nauki: Odkrywaj świat, Opowieści, Karty pracy — grosse Kacheln, jede öffnet im ganzen Fenster. */
+  cogitaChoosePart,
 
   /* Was seinen Inhalt woanders herholt. */
   massesPart,

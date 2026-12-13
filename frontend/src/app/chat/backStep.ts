@@ -36,7 +36,13 @@ function listen(): void {
 function drop(step: number): void {
   const i = steps.indexOf(step);
   if (i < 0) return;
-  owed += steps.length - i;
+  /*
+   * 2026-12-13 — ging die Adresse inzwischen woandershin (ein Knopf im Offenen wechselte die Ansicht: neuer Eintrag ohne
+   * Zeichen), steht man nicht mehr auf dem Schritt: zurückzugehen hiesse, die alte Ansicht wieder zu öffnen.
+   */
+  const here = stepOf(window.history.state);
+  const away = here === undefined || here < step;
+  if (!away) owed += steps.length - i;
   steps.splice(i);
   queueMicrotask(() => {
     if (owed === 0) return;

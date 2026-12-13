@@ -57,6 +57,7 @@
     "option": "Möglichkeit {n}",
     "closedBecause": "Gesperrt, weil: {why}",
     "closedUntil": "Gesperrt — öffnet sich, wenn: {when}",
+    "optionTaken": "Schon erkundet",
     "merged": "Erledigt: {merged}.",
     "mergedNext": "Erledigt: {merged} — wähle den nächsten (alle, in beliebiger Reihenfolge):",
     "chapter": "Kapitel {n}",

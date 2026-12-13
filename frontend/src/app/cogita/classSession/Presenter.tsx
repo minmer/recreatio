@@ -10,6 +10,7 @@
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../core/i18n';
+import { InFullFrame } from '../../ui/FullFrame';
 import { Loading } from '../../ui/Loading';
 import { RichText } from '../CardFace';
 import type { Learner } from '../learn';
@@ -162,12 +163,13 @@ function ItemView({ session, item, page, world, mode, learner, onNext }: {
     case 'episode': {
       const e = world.episode(item.episode);
       if (e === null) return <Gone what={item.episode} />;
-      return <Suspense fallback={<Loading />}><EpisodePlayer episode={e} mode={mode} learner={mode === 'learn' ? learner : null} {...(item.from === undefined ? {} : { from: item.from })} {...(item.to === undefined ? {} : { to: item.to })} /></Suspense>;
+      /* Die Leinwand der Zajęcia ist schon die Bühne: kein eigenes Vollbild des Spielers (`InFullFrame`). */
+      return <InFullFrame.Provider value><Suspense fallback={<Loading />}><EpisodePlayer episode={e} mode={mode} learner={mode === 'learn' ? learner : null} {...(item.from === undefined ? {} : { from: item.from })} {...(item.to === undefined ? {} : { to: item.to })} /></Suspense></InFullFrame.Provider>;
     }
     case 'worksheet': {
       const w = world.worksheet(item.worksheet);
       if (w === null) return <Gone what={item.worksheet} />;
-      return <Suspense fallback={<Loading />}><WorksheetRun worksheet={w} mode={mode} learner={mode === 'learn' ? learner : null} {...(item.phase === undefined ? {} : { phase: item.phase })} /></Suspense>;
+      return <InFullFrame.Provider value><Suspense fallback={<Loading />}><WorksheetRun worksheet={w} mode={mode} learner={mode === 'learn' ? learner : null} {...(item.phase === undefined ? {} : { phase: item.phase })} /></Suspense></InFullFrame.Provider>;
     }
     case 'question': {
       const q = world.question(item.question);

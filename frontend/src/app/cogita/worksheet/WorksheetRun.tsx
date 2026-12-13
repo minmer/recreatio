@@ -13,6 +13,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useT, type T } from '../../core/i18n';
+import { FullFrame } from '../../ui/FullFrame';
 import { Loading } from '../../ui/Loading';
 import { TexText } from '../../ui/tex/Tex';
 import type { Learner } from '../learn';
@@ -37,7 +38,16 @@ export interface WorksheetRunProps {
   readonly backLabel?: string;
 }
 
-export function WorksheetRun({ worksheet, phase, mode, learner = null, onClose, backLabel }: WorksheetRunProps) {
+/** 2026-12-13 (Wybór nauki) — ein Arkusz ist überall im ganzen Fenster zu haben (`FullFrame`); der Stand bleibt beim Wechsel. */
+export function WorksheetRun(props: WorksheetRunProps) {
+  return (
+    <FullFrame title={props.worksheet.name} button what="worksheet">
+      <WorksheetRunBody {...props} />
+    </FullFrame>
+  );
+}
+
+function WorksheetRunBody({ worksheet, phase, mode, learner = null, onClose, backLabel }: WorksheetRunProps) {
   const t = useT();
   const { plan, whole } = useSheetPlan(worksheet, phase);
   const [, setTick] = useState(0);
@@ -116,10 +126,13 @@ function Overview({ plan, done, next, finished, keep, onOpen }: { plan: SheetPla
           </ol>
         </section>
       ))}
-      <p className="ws-print-links">
-        <a className="wk-link-btn" href={href('arkusze', sheet.id, 'druk')} data-worksheet-print="">{t('cogitaWorksheet.print.open')}</a>
-        <a className="wk-link-btn" href={href('arkusze', sheet.id, 'druk', 'klucz')} data-worksheet-key="">{t('cogitaWorksheet.print.openKey')}</a>
-      </p>
+      {/* Auf einer Seite (Wybór nauki) gibt es keinen Weg in die Nauka — dort kein Druck. */}
+      {href('arkusze') !== '#' && (
+        <p className="ws-print-links">
+          <a className="wk-link-btn" href={href('arkusze', sheet.id, 'druk')} data-worksheet-print="">{t('cogitaWorksheet.print.open')}</a>
+          <a className="wk-link-btn" href={href('arkusze', sheet.id, 'druk', 'klucz')} data-worksheet-key="">{t('cogitaWorksheet.print.openKey')}</a>
+        </p>
+      )}
     </>
   );
 }

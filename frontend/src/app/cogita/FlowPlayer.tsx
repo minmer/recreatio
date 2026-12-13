@@ -37,6 +37,7 @@ import { type Card } from './cardBasics';
 import { appLang, LangScope, rich, useT } from '../core/i18n';
 import {
   branchFitsMode, chaptersLeftIn, detourRefused, follow, goalsReached, linesNow, markSaid, modeOptions, openOptions, previewAnswer, readFlow, resolveFlow, reviewOf, sessionOf, STEP_LABEL,
+  takenOptions, tookKept,
   type Flow, type FlowState, type LookType, type PlayContext
 } from './flow';
 import { isPredict, type PlayMode, type UseOf } from './modes';
@@ -52,6 +53,7 @@ import { mergeWords, type PathMarks } from './pathLayout';
 import { positionFor, renamer, type FlowPosition, type Learner } from './learn';
 import { ask } from '../ui/dialogs';
 import { membersOf, mergeMarks } from './variants';
+import { retryVariant } from './story/retryVariant';
 import type { Mark } from './knowness';
 import { askedCardOf, cardKnow, cardsInFlow, flowKnowness, isKnown, pickSpacer, questionsLeft, skipReason, skipStep, type MarksOf } from './flowAsk';
 import { checkCardFor, impliedOfBase } from './implied';
@@ -303,7 +305,9 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
    */
   mode?: PlayMode;
 }) {
-  const flow = useMemo(() => resolveFlow(given, content.flow), [given, content]);
+  /* 2026-12-13 (S18) — von einem Odcinek gespielt: ein Ablauf eines Odcinek (auch ohne "use": "episode" — die Bindung zählt, z. B. für "once"). */
+  const storyPlayed = story !== undefined;
+  const flow = useMemo(() => { const f = resolveFlow(given, content.flow); return storyPlayed && f.use !== 'episode' ? { ...f, use: 'episode' as const } : f; }, [given, content, storyPlayed]);
   const playMode: PlayMode = mode ?? (lesson !== undefined ? 'lesson' : 'self');
   /* Ein Ablauf beim Namen: der gegebene selbst (vielleicht ungespeichert), sonst der der Baza. */
   const flowOf = (id: string): Flow | undefined => (id === flow.id ? flow : content.flow(content.flowRef?.(id) ?? id));
@@ -382,13 +386,23 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     2026-11-03 (G) — wer wiederkommt, steht, wo er war — mit den Kapiteln, die er schon durch hat. 2026-11-04 (Prompt 13):
     und in den Abstechern, die offen waren (`inside` — jede innere Erzählung mit ihren eigenen besuchten Schritten).
   */
+  /*
+    2026-12-13 (S18) — SEIT WANN DER DURCHGANG EINES ABLAUFS LÄUFT (je Ablauf): mit der Stelle gemerkt (`tookFrom`); die gegangenen
+    Wege der Wahlen "once" gehören zu ihm. Von vorn (oder eine Stelle, die nicht mehr passt): ein neuer Durchgang, die Liste ist leer.
+  */
+  const tookFrom = useRef(new Map<string, number>());
   const openRun = (target: Flow, given: FlowPosition | undefined, values: Readonly<Record<string, number>>): StoryRun => {
     /* 2026-12-10 — eine Stelle aus einem anderen Graphen (neu eingespielt): sauber am Anfang (`positionFits`). */
     const kept = positionFits(target, given) ? given : undefined;
-    const r = startRun(target, { values, at: kept?.step ?? null, chapters: chaptersOf(kept?.chapters), visited: kept?.visited ?? [] }, ctx);
+    tookFrom.current.set(target.id, kept === undefined ? Date.now() : kept.tookFrom ?? 0);
+    const r = startRun(target, { values, at: kept?.step ?? null, chapters: chaptersOf(kept?.chapters), visited: kept?.visited ?? [], ...(kept?.took === undefined ? {} : { took: kept.took }) }, ctx);
     return kept?.inside === undefined || kept.inside.length === 0 ? r : resumeInside(r, kept.inside, flowOf, ctx, posOf);
   };
-  const [run, setRun] = useState<StoryRun>(() => (fresh ? startRun(flow, { values: learner?.progress.values ?? {} }, ctx) : openRun(flow, posOf(flow.id), learner?.progress.values ?? {})));
+  const [run, setRun] = useState<StoryRun>(() => {
+    if (!fresh) return openRun(flow, posOf(flow.id), learner?.progress.values ?? {});
+    tookFrom.current.set(flow.id, Date.now());
+    return startRun(flow, { values: learner?.progress.values ?? {} }, ctx);
+  });
   const runRef = useRef(run);
   const state = run.state;
   const running = flowOf(state.flow) ?? flow;
@@ -496,6 +510,23 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   /* 2026-12-04 (Mitgewusst) — nach einer falschen Antwort oben: EINE Karte eines direkt verlangten Themas, vor der nächsten Frage. */
   const [impliedCheck, setImpliedCheck] = useState<Card | null>(null);
   useEffect(() => { setAskedHere(0); setLastAsked(null); setSpacerDone(null); setImpliedCheck(null); }, [running.id]);
+  /*
+    2026-12-13 (S19) — EINE FRAGE NIE ZWEIMAL GLEICH (in einem Odcinek): kommt der Lauf zu einem Frageschritt zurück, den er schon
+    fragte, fragt er eine andere Fassung derselben Gruppe (`story/retryVariant.ts`: eine erzählte dieses Odcinek, sonst eine der Basis,
+    keine in diesem Lauf schon gefragte); ohne andere die genannte. Je Besuch einmal gewählt (die Antwort ändert sie nicht mehr).
+  */
+  const askedInRun = useRef(new Set<string>());
+  const variantMemo = useRef<{ sig: string; card: Card | null }>({ sig: '', card: null });
+  const storyAsk = (node: GraphNode, named: Card): Card => {
+    if (story === undefined || !(state.log ?? []).some((e) => e.flow === running.id && e.step === node.id)) return named;
+    const sig = `${running.id}:${node.id}:${visit}`;
+    if (variantMemo.current.sig !== sig) {
+      const bound = cg === null ? [] : cg.lib.ofKind('question').flatMap((e) => { const c = content.card(e.id); return c === null || c.scope === undefined ? [] : [c]; });
+      const lessonOnly = (c: Card) => c.entity !== undefined && content.useOf?.(c.entity) === 'lesson';
+      variantMemo.current = { sig, card: retryVariant(named, [...(content.cards ?? []), ...bound], new Set([...askedInRun.current, named.key]), story.episode, (c) => !lessonOnly(c)) };
+    }
+    return variantMemo.current.card ?? named;
+  };
 
   /*
     2026-11-04 (Prompt 13) — DER LERNENDE KOMMT NACH (der Spieler war schon da, sein Fortschritt noch nicht): solange hier
@@ -585,13 +616,15 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
       void learner.keepPosition({
         flow: running.id, step: state.step ?? '', visited: state.visited, at: Date.now(), sig: graphSig(running), ...(running.ref === undefined ? {} : { ref: running.ref }),
         chapters: chaptersKept(state.chapters),
+        /* 2026-12-13 (S18) — die gegangenen Wege der Wahlen "once" mit ihrem Durchgang. */
+        ...((took, from) => ({ ...(took.length > 0 ? { took } : {}), ...(from > 0 ? { tookFrom: from } : {}) }))(tookKept(state, running.id), tookFrom.current.get(running.id) ?? 0),
         ...(done || had?.done === true ? { done: true } : {}),
         ...(reachedNow.length > 0 || (had?.goals?.length ?? 0) > 0 ? { goals: mergeGoals(had?.goals, reachedNow) } : {})
       }).catch(() => undefined);
       if (JSON.stringify(state.values) !== JSON.stringify(learner.progress.values)) void learner.keepValues(state.values).catch(() => undefined);
     }, done ? 0 : 200);
     return () => { if (keepTimer.current !== null) window.clearTimeout(keepTimer.current); };
-  }, [learner, running.id, state.step, state.visited, state.values, state.ended, state.chapters, goalsKey, insideKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [learner, running.id, state.step, state.visited, state.values, state.ended, state.chapters, state.took, goalsKey, insideKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const go = (exit?: string, answer?: StepAnswer) => {
     moved.current = true;
@@ -640,10 +673,12 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     } else if (current.type === 'choice') {
       /* 2026-11-22 (I4) — Zweige, die der Modus nicht spielt, sieht die Klasse nicht. */
       const open = new Set(openOptions(running, current, facts(state), ctx).map((o) => o.exit));
+      /* 2026-12-13 (S18) — ein schon gegangener Weg einer Wahl "once" ist auch für die Klasse zu. */
+      const taken = takenOptions(running, current, state, open);
       const fits = modeOptions(running, current, playMode, ctx);
       const list = Array.isArray(c.options) ? c.options : [];
       step = { kind: 'choice', flow: flowId, step: current.id, title: titleOf, options: list.flatMap((o, i) => (!fits.has(`o${i}`) ? [] : [{
-        exit: `o${i}`, open: open.has(`o${i}`),
+        exit: `o${i}`, open: open.has(`o${i}`) && !taken.has(`o${i}`),
         label: optionLabel(o) || t('cogitaLearnPath.flow.option', { n: i + 1 })
       }])) };
     } else if (current.type === 'chapters') {
@@ -684,8 +719,11 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     setNotice(null);
     forgetPast();
     const s = runRef.current.state;
+    /* 2026-12-13 (S18) — ein neuer Durchgang: die gegangenen Wege der Wahlen "once" sind wieder offen. */
+    tookFrom.current.set(running.id, Date.now());
     if (s.stack.length === 0) { commit({ run: startRun(running, { values: learner?.progress.values ?? s.values }, ctx), finished: [] }); return; }
-    commit({ run: { ...runRef.current, state: enterAt(running, { ...s, visited: [], chapters: {}, chapter: null }, running.start, ctx) }, finished: [] });
+    const { [running.id]: _gone, ...tookRest } = s.took ?? {};
+    commit({ run: { ...runRef.current, state: enterAt(running, { ...s, visited: [], chapters: {}, chapter: null, took: tookRest }, running.start, ctx) }, finished: [] });
   };
   /* 2026-11-04 (Prompt 13) — „Wróć do …": zurück an den Abstecher (die verlassene Erzählung bleibt, wie sie war — nicht ukończona). */
   const goBack = (depth: number) => {
@@ -833,7 +871,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   const [routeShown, setRouteShown] = useState(true);
   useEffect(() => {
     if (!mapOpen) return undefined;
-    const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) setMapOpen(false); };
+    const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); setMapOpen(false); } };
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, [mapOpen]);
@@ -1102,6 +1140,13 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
         /* 2026-11-22 (I4) — was der Modus nicht spielt, steht nicht da. */
         const fitsPast = node.type === 'choice' ? modeOptions(running, node, playMode, ctx) : null;
         const pastOf = node.type === 'choice' && typeof k.of === 'string' && k.of !== '';
+        /*
+          2026-12-13 (S18) — eine Wahl "once": gesperrt steht, was damals schon gegangen war (der Stand, wie er war); neu wählen lässt sich
+          nur, was auch jetzt nicht gegangen ist.
+        */
+        const pastFlow = flowOf(entry.run.state.flow) ?? running;
+        const takenThen = node.type === 'choice' ? takenOptions(pastFlow, node, entry.run.state, openOptions(pastFlow, node, facts(entry.run.state), ctx).map((o) => o.exit)) : new Set<string>();
+        const takenNow = again ? takenOptions(running, node, state, open) : new Set<string>();
         return (
           <>
           {pastOf && showBody(node, stItem, true)}
@@ -1115,13 +1160,15 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
               const raw = typeof o === 'object' && o !== null ? (o as { label?: unknown; title?: unknown }) : null;
               const label = (typeof raw?.label === 'string' ? raw.label : typeof raw?.title === 'string' ? raw.title : typeof o === 'string' ? o : '') || `${i + 1}`;
               const chosen = entry.exit === exit;
-              const can = again && open.has(exit);
+              const can = again && open.has(exit) && !takenNow.has(exit);
+              const tookThen = takenThen.has(exit);
               return (
-                <button key={exit} type="button" className={`cg-option cg-choice-item${chosen ? ' is-chosen' : ''}`} disabled={!can}
-                  onClick={can ? () => { jumpToStep(node.id); go(exit); } : undefined} data-flow-past-option={exit}>
+                <button key={exit} type="button" className={`cg-option cg-choice-item${chosen ? ' is-chosen' : ''}${tookThen ? ' is-taken' : ''}`} disabled={!can}
+                  onClick={can ? () => { jumpToStep(node.id); go(exit); } : undefined} data-flow-past-option={exit} data-flow-option-taken={tookThen ? '1' : '0'}>
                   <TexText text={label} />
                   {optionHint(o) !== '' && <span className="cg-option-hint" data-flow-option-hint=""><Markup text={optionHint(o)} /></span>}
                   {chosen && <span className="cg-muted">{W.chosenHere}</span>}
+                  {tookThen && !chosen && <span className="cg-muted" data-flow-option-taken-note="">{t('cogitaLearnPath.flow.optionTaken')}</span>}
                 </button>
               );
             })}
@@ -1310,8 +1357,10 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
         );
       }
       case 'question': {
-        const card = askedCardOf(current, content.card);
-        if (card === null) return <><p className="wk-hint">{t('cogitaLearnPath.flow.noQuestion')}</p>{next(() => go('right'))}</>;
+        const named = askedCardOf(current, content.card);
+        if (named === null) return <><p className="wk-hint">{t('cogitaLearnPath.flow.noQuestion')}</p>{next(() => go('right'))}</>;
+        /* 2026-12-13 (S19) — in einem Odcinek wird eine Frage nie zweimal gleich gestellt: beim Wiederkommen eine andere Fassung. */
+        const card = storyAsk(current, named);
         const left = questionsLeft(running, current.id, content.card, marksOf).left;
         /* Dieselbe Frage wie eben, nach einer falschen Antwort: erst ein Przerywnik (eine gekonnte), dann sie wieder. */
         /* Nur beim Wiederkommen — nicht, solange die Rückmeldung zur eben falschen Antwort steht. */
@@ -1377,6 +1426,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
                 if (!predicting) {
                   setAskedHere((n) => n + 1);
                   setLastAsked({ key: card.key, wrong: !outcome.correct });
+                  askedInRun.current.add(card.key);
                   /* 2026-12-04 (Mitgewusst) — falsch oben straft die Grundlage nicht: EINE Frage eines direkt verlangten Themas prüft sie. */
                   if (!outcome.correct && impliedG !== null && content.cards !== undefined) {
                     setImpliedCheck(checkCardFor(card, content.cards, (key) => impliedG.states.get(key) ?? null, impliedG.graph, Date.now()));
@@ -1396,6 +1446,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
         const open = new Set(openOptions(running, current, facts(state), ctx).map((o) => o.exit));
         /* 2026-11-22 (I4) — ein Zweig, den der Modus nicht spielt, steht nicht da (wer leitet, sieht den Schalter nie). */
         const fits = modeOptions(running, current, playMode, ctx);
+        const taken = takenOptions(running, current, state, [...open].filter((x) => fits.has(x)));
         const list = Array.isArray(c.options) ? c.options : [];
         const fork = sp.parts[sp.partOfStep.get(current.id) ?? -1]?.fork;
         const withOf = typeof c.of === 'string' && c.of !== '';
@@ -1415,14 +1466,20 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
               const parts = branch === undefined ? [] : branchParts(sp, branch.to);
               const walked = parts.length > 0 && parts.every((v) => pathNow.state[v] === 'done');
               const cond = typeof o === 'object' && o !== null ? readCondition((o as { condition?: unknown }).condition) : null;
-              const locked = !open.has(exit);
+              /*
+                2026-12-13 (S18) — EIN SCHON GEGANGENER WEG einer Wahl "once" (in einem Odcinek die Vorgabe): er steht da, durchgestrichen und
+                gesperrt, mit „już sprawdzone" — so sieht der Lernende, was er schon erkundet hat. Sind alle gegangen, ist keiner gesperrt.
+              */
+              const took = taken.has(exit);
+              const locked = !open.has(exit) || took;
               return (
-                <button key={exit} type="button" className="cg-option cg-choice-item" disabled={locked} onClick={() => go(exit)} {...lightOf(current.id, exit)} data-flow-option={exit} data-flow-option-locked={locked ? '1' : '0'}>
-                  <TexText text={label} />
+                <button key={exit} type="button" className={`cg-option cg-choice-item${took ? ' is-taken' : ''}`} disabled={locked} onClick={() => go(exit)} {...lightOf(current.id, exit)} data-flow-option={exit} data-flow-option-locked={locked ? '1' : '0'} data-flow-option-taken={took ? '1' : '0'}>
+                  {took ? <s><TexText text={label} /></s> : <TexText text={label} />}
+                  {took && <span className="cg-muted" data-flow-option-taken-note="">{t('cogitaLearnPath.flow.optionTaken')}</span>}
                   {pushAt.has(exit) && <span className="cg-option-push" data-flow-option-push="">{t('cogitaWorld.placement.recommended')}</span>}
                   {optionHint(o) !== '' && <span className="cg-option-hint" data-flow-option-hint=""><Markup text={optionHint(o)} /></span>}
                   {wordsOf !== '' && <span className="cg-muted" data-flow-option-work="">{wordsOf}</span>}
-                  {walked && <span className="cg-muted" data-flow-option-done="">{W.done}</span>}
+                  {walked && !took && <span className="cg-muted" data-flow-option-done="">{W.done}</span>}
                   {locked && cond !== null && !holds(cond, facts(state)) && (
                     <span className="cg-muted" data-flow-option-why="">
                       {cond.type === 'not' && cond.items?.length === 1 ? t('cogitaLearnPath.flow.closedBecause', { why: conditionText(cond.items[0], name) }) : t('cogitaLearnPath.flow.closedUntil', { when: conditionText(cond, name) })}

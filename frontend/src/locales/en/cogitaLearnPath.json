@@ -57,6 +57,7 @@
     "option": "option {n}",
     "closedBecause": "Closed because: {why}",
     "closedUntil": "Closed — opens when: {when}",
+    "optionTaken": "Already explored",
     "merged": "Done: {merged}.",
     "mergedNext": "Done: {merged} — choose the next one (all of them, in any order):",
     "chapter": "Chapter {n}",

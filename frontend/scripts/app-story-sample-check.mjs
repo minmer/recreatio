@@ -30,7 +30,7 @@ export { episodeBindingsOf, isEpisodeFlow, readStepMedia } from '${app}cogita/st
 export { layerFindings } from '${app}cogita/layers/layerChecks';
 export { withSyncFiles, packageText } from '${app}cogita/layers/layersImport';
 export { packageProblems } from '${app}cogita/media/mediaPackage';
-export { readFlow, startFlow, advance, answerStep, sessionOf } from '${app}cogita/flow';
+export { readFlow, startFlow, advance, answerStep, sessionOf, takenOptions, openOptions } from '${app}cogita/flow';
 export { flowsOf } from '${app}cogita/worldmap/wmInput';
 export { worldChecks } from '${app}cogita/worldChecks';
 export { memoryBase } from '${app}cogita/memoryBase';
@@ -70,16 +70,21 @@ function play(flow, answer, pick) {
   let s = M.startFlow(flow);
   const seen = [];
   const count = new Map();
+  /* 2026-12-13 (S18) — an jeder Wahl: was gesperrt steht (schon gegangen), je Besuch. */
+  const struck = [];
   for (let guard = 0; guard < 400 && !s.ended && s.step !== null; guard++) {
     const node = flow.graph.nodes.find((n) => n.id === s.step);
     seen.push(node.id);
     const n = (count.get(node.id) ?? 0) + 1;
     count.set(node.id, n);
     if (node.type === 'question') { const ok = answer(node.id, n); s = M.answerStep(flow, s, { score: ok ? 1 : 0, correct: ok }, ctx); }
-    else if (node.type === 'choice') s = M.advance(flow, s, pick(node.id, n), ctx);
+    else if (node.type === 'choice') {
+      struck.push([...M.takenOptions(flow, node, s, M.openOptions(flow, node, ctx.facts(s), ctx).map((o) => o.exit))]);
+      s = M.advance(flow, s, pick(node.id, n), ctx);
+    }
     else s = M.advance(flow, s, undefined, ctx);
   }
-  return { ended: s.ended, seen };
+  return { ended: s.ended, seen, struck };
 }
 
 /* -- Bau einer Geschichte (aus dem JSON) ------------------------------------------------------------------------------------------------ */
@@ -115,12 +120,22 @@ for (const [label, doc] of [['story-sample', SAMPLE], ['STORY_EXAMPLE', M.STORY_
   const on = st.flow.graph.edges.filter((e) => e.from === choice.id).map((e) => e.out);
   const right = play(st.flow, () => true, (_id, n) => on[Math.min(n, on.length) - 1]);
   check(`${label}: played always right (the dead end first): ends, the dead end returns to the choice`, [right.ended, right.seen.filter((x) => x === choice.id).length], [true, 2]);
+  check(`${label}: S18 — back at the choice, the dead end just taken is struck out ("once" by default in an episode flow)`, right.struck, [[], [on[0]]]);
   const wrong = play(st.flow, () => false, () => on[on.length - 1]);
-  const counter = st.flow.graph.nodes.find((n) => n.type === 'condition');
-  const retried = st.flow.graph.edges.find((e) => e.from === counter.id && e.out === 'yes').to;
-  const help = st.flow.graph.edges.find((e) => e.from === counter.id && e.out === 'no').to;
-  check(`${label}: played always wrong: help once, then after the second failure the resolve slide, and the story still ends`,
-    [wrong.ended, wrong.seen.filter((x) => x === help).length, wrong.seen.includes(retried)], [true, 1, true]);
+  /* S19 — die zweite Probe: falsch → Hilfe → eine ANDERE Frage derselben Gruppe → falsch → die Auflösung. */
+  const edgeTo = (from, out) => st.flow.graph.edges.find((e) => e.from === from && e.out === out)?.to;
+  const kindOf = (id) => st.flow.graph.nodes.find((n) => n.id === id)?.type;
+  const groupOf = (step) => { const of = st.flow.graph.nodes.find((n) => n.id === step).config.of; return doc.entities.find((e) => e.ref === of)?.data.group; };
+  const retry = st.flow.graph.nodes.filter((n) => n.type === 'question').map((q) => {
+    const help = edgeTo(q.id, 'wrong');
+    const second = help === undefined ? undefined : edgeTo(help, 'next');
+    return second !== undefined && second !== q.id && kindOf(second) === 'question' ? { q: q.id, help, second, resolve: edgeTo(second, 'wrong') } : null;
+  }).find((x) => x !== null && groupOf(x.q) !== undefined && groupOf(x.q) === groupOf(x.second));
+  check(`${label}: the second try asks a DIFFERENT question of the same group (S19)`, retry === undefined ? null : [retry.q !== retry.second, groupOf(retry.q) === groupOf(retry.second)], [true, true]);
+  check(`${label}: played always wrong: help once, the other question once, after the second failure the resolve slide, and the story still ends`,
+    retry === undefined ? null : [wrong.ended, wrong.seen.filter((x) => x === retry.help).length, wrong.seen.filter((x) => x === retry.second).length, wrong.seen.includes(retry.resolve)], [true, 1, 1, true]);
+  const askedTwice = (run) => [...new Set(run.seen.filter((x, i) => kindOf(x) === 'question' && run.seen.indexOf(x) !== i))];
+  check(`${label}: no question step is asked twice, played right or wrong (S19)`, [askedTwice(right), askedTwice(wrong)], [[], []]);
   const predicts = st.flow.graph.nodes.filter((n) => n.config.predict === true).map((n) => n.id);
   check(`${label}: has a prediction, a speaker on every shown step, audio + sync/syncFile + image with alt on the first steps`, [
     predicts.length > 0,
@@ -144,6 +159,7 @@ for (const [label, doc] of [['story-sample', SAMPLE], ['STORY_EXAMPLE', M.STORY_
   const mediaCodes = f.layers.filter((x) => /media/i.test(x.code)).map((x) => `${x.code}:${x.weight}`);
   check(`${label}: declared media without a file are at most info (S15)`, [...new Set(mediaCodes)].filter((c) => !c.endsWith(':info')), []);
   console.log(`     should: ${f.should.join(', ') || '—'}; info: ${f.info.join(', ') || '—'}`);
+  check(`${label}: no story.questionRepeated / story.choiceWayOnTaken (S18/S19)`, f.should.filter((c) => c === 'story.questionRepeated' || c === 'story.choiceWayOnTaken'), []);
   const withFiles = await findings(lib, { get: () => 'ok' });
   check(`${label}: no must finding with every file present`, withFiles.must, []);
 }

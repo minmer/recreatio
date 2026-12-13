@@ -9,7 +9,10 @@
  *   6. die Stelle `episode:<id>` mit "<schritt>@<sekunde>": Rundweg, Vereinigung mit dem Weg des Ablaufs, Zusammenführen zweier Geräte,
  *      die Sekunde nur am selben Schritt, ein geänderter Graph;
  *   6b. S16 — die Powtórka am Ende: getroffene Gruppen (Weg und Segmente), nur Fragen der Basis, ungezeigte Fassungen zuerst, ohne Basisfrage nichts;
- *   7. Odcinki aus Segmenten bleiben, wie sie waren (dieselbe Zeitleiste, `isFlowEpisode` falsch).
+ *   7. Odcinki aus Segmenten bleiben, wie sie waren (dieselbe Zeitleiste, `isFlowEpisode` falsch);
+ *   8. S18 — gegangene Wege einer Wahl "once": gesperrt beim Wiederkommen, gemerkt (`took`/`tookFrom`) und über Geräte vereinigt, alle
+ *      gegangen → alle offen, von vorn → leer, gewöhnliche Abläufe wie bisher, "once" im Import und Export; S19 — eine andere Fassung
+ *      derselben Gruppe für einen wiederholten Frageschritt (`retryVariant`).
  *
  *   node scripts/app-story-episode-check.mjs
  */
@@ -30,6 +33,10 @@ export { asksFor, entityRef, episodeFlowOf, episodesOf, revisionAsks, walkModelO
 export { isFlowEpisode } from '${app}cogita/story/storyCore';
 export { readEpisode } from '${app}cogita/layers/layers';
 export { mergePosition } from '${app}cogita/learn';
+export { readFlow, startFlow, advance, openOptions, takenOptions, choiceOnce, tookKept, tookOf } from '${app}cogita/flow';
+export { startRun } from '${app}cogita/runningStory';
+export { retryVariant } from '${app}cogita/story/retryVariant';
+export { exportCourse } from '${app}cogita/json';
 export { memoryBase } from '${app}cogita/memoryBase';
 `);
 await build({ entryPoints: { e: entry }, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty' }, jsx: 'automatic', define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) } });
@@ -251,6 +258,66 @@ const step = (to, { ended = false, keepListening = true } = {}) => {
   const tl = M.timelineOf(old, (x) => lib.docs('media').find((d) => d.id === x)?.data.duration ?? null);
   const st = M.pass(M.freshState(tl), ['seg:a', 'cp:k1'], { seg: 1, local: 0 });
   check('segment timeline, checkpoint and pending unchanged', [tl.mode, tl.total, tl.events.map((e) => e.id), M.pending(tl, st, () => null)], ['segments', 90, ['seg:a', 'cp:k1', 'seg:b'], ['wapien']]);
+}
+
+/* == 8. S18 — gegangene Wege einer Wahl; S19 — eine Frage nie zweimal gleich =========================================================== */
+{
+  const nodes = [node('a', 'show'), node('ch', 'choice', { options: [{ label: 'Zajrzeć' }, { label: 'Zapytać' }, { label: 'Dalej' }] }), node('d1', 'show'), node('d2', 'show'), node('z', 'end')];
+  const edges = [edge('a', 'next', 'ch'), edge('ch', 'o0', 'd1'), edge('d1', 'next', 'ch'), edge('ch', 'o1', 'd2'), edge('d2', 'next', 'ch'), edge('ch', 'o2', 'z')];
+  const raw = (more = {}, conf = {}) => ({ name: 'W', start: 'a', ...more, graph: { nodes: nodes.map((n) => (n.id === 'ch' ? { ...n, config: { ...n.config, ...conf } } : n)), edges } });
+  const ctxOf = (flow) => ({ facts: (st) => ({ values: st.values, knowness: () => 0, answered: () => null, visited: new Set(st.visited), now: new Date(0) }), flows: (id) => (id === flow.id ? flow : undefined), members: () => [] });
+  const at = (flow, st) => { const n = flow.graph.nodes.find((x) => x.id === st.step); const ctx = ctxOf(flow); return [...M.takenOptions(flow, n, st, M.openOptions(flow, n, ctx.facts(st), ctx).map((o) => o.exit))]; };
+  const walk = (flow, picks) => {
+    const ctx = ctxOf(flow);
+    const toChoice = (st) => { let x = st; for (let g = 0; g < 20 && !x.ended && flow.graph.nodes.find((n) => n.id === x.step)?.type !== 'choice'; g++) x = M.advance(flow, x, undefined, ctx); return x; };
+    let st = toChoice(M.startFlow(flow));
+    const struck = [];
+    for (const x of picks) { struck.push(at(flow, st)); st = toChoice(M.advance(flow, st, x, ctx)); }
+    return { st, struck };
+  };
+  const ep = M.readFlow('E', raw({ use: 'episode' }));
+  const plain = M.readFlow('P', raw());
+  check('"once": default in an episode flow, off in an ordinary flow; the step key decides either way',
+    [M.choiceOnce(ep, ep.graph.nodes[1]), M.choiceOnce(plain, plain.graph.nodes[1]), M.choiceOnce(M.readFlow('E2', raw({ use: 'episode' }, { once: false })), { type: 'choice', config: { once: false } }), M.choiceOnce(plain, { type: 'choice', config: { once: true } })],
+    [true, false, false, true]);
+  const e = walk(ep, ['o0', 'o1', 'o2']);
+  check('episode flow: back at the choice the dead ends already taken are struck out (o0, then o0+o1)', [e.struck, e.st.ended], [[[], ['o0'], ['o0', 'o1']], true]);
+  const pl = walk(plain, ['o0', 'o0', 'o2']);
+  check('ordinary flow: nothing struck out, the same option can be taken again (unchanged behaviour)', [pl.struck, pl.st.ended], [[[], [], []], true]);
+  const opted = M.readFlow('P2', raw({}, { once: true }));
+  check('ordinary flow with "once": true on the step: struck out like an episode', walk(opted, ['o0', 'o2']).struck, [[], ['o0']]);
+  const off = M.readFlow('E3', raw({ use: 'episode' }, { once: false }));
+  check('episode flow with "once": false: nothing struck out', walk(off, ['o0', 'o2']).struck, [[], []]);
+  /* Alle gegangen (ein Kreis ohne Weg weiter): alle wieder offen — nie eine Sackgasse; danach beginnt die Liste neu. */
+  const loop = M.readFlow('L', { name: 'L', use: 'episode', start: 'ch', graph: { nodes: [node('ch', 'choice', { options: [{ label: 'A' }, { label: 'B' }] }), node('d1', 'show'), node('d2', 'show')], edges: [edge('ch', 'o0', 'd1'), edge('d1', 'next', 'ch'), edge('ch', 'o1', 'd2'), edge('d2', 'next', 'ch')] } });
+  const lw = walk(loop, ['o0', 'o1', 'o0', 'o1']);
+  check('every option taken: none struck (no dead end); the next pick starts the list anew', lw.struck, [[], ['o0'], [], ['o0']]);
+  /* Gemerkt: als "<schritt>:<index>", zurück in den Stand; ein Lauf von der gemerkten Stelle zeigt dieselben Sperren. */
+  const kept = M.tookKept(e.st, 'E');
+  check('kept in the place as "<step>:<index>" and read back', [kept, M.tookOf(kept)], [['ch:0', 'ch:1', 'ch:2'], { ch: [0, 1, 2] }]);
+  const resumed = M.startRun(ep, { at: 'ch', visited: ['a', 'ch'], took: ['ch:0'] }, ctxOf(ep)).state;
+  check('a run resumed from the kept place shows the taken option struck out', at(ep, resumed), ['o0']);
+  const restarted = M.startRun(ep, { at: null }, ctxOf(ep)).state;
+  check('from the start (restart, a fresh episode run): nothing taken', [restarted.took, at(ep, M.advance(ep, restarted, undefined, ctxOf(ep)))], [undefined, []]);
+  /* Zwei Geräte: derselbe Durchgang vereinigt; ein jüngerer Durchgang (von vorn) ersetzt; „vergessen" (reset) nimmt alles. */
+  const pos = (at2, took, tookFrom, more = {}) => ({ flow: 'E', step: 'ch', visited: ['a', 'ch'], at: at2, ...(took === undefined ? {} : { took }), ...(tookFrom === undefined ? {} : { tookFrom }), ...more });
+  check('merge: the same walk on two devices — the taken ways are united', M.mergePosition(pos(1, ['ch:0'], 100), pos(2, ['ch:1'], 100)).took, ['ch:0', 'ch:1']);
+  check('merge: a newer walk (restarted) replaces the list, even when the older place is newer in time', [M.mergePosition(pos(5, ['ch:0', 'ch:1'], 100), pos(3, [], 200)).took, M.mergePosition(pos(5, ['ch:0', 'ch:1'], 100), pos(3, [], 200)).tookFrom], [undefined, 200]);
+  check('merge: an older place without the fields keeps the list (backward compatible)', M.mergePosition(pos(1), pos(2, ['ch:2'], 300)).took, ['ch:2']);
+  check('merge: a reset forgets them', M.mergePosition(pos(1, ['ch:0'], 100), pos(2, undefined, undefined, { reset: true })).took, undefined);
+  /* "once" im Import und Export. */
+  const onceWorld = { format: 'recreatio.cogita.course', flows: [{ ref: '@o/f', ...raw({ use: 'episode' }, { once: false }) }, { ref: '@o/g', ...raw({}, { once: true }) }] };
+  const made = await M.memoryBase(onceWorld);
+  if ('error' in made) throw new Error(made.error);
+  const out = M.exportCourse(made.lib, 'once');
+  const onceOf = (ref) => out.flows.find((f) => f.ref === ref)?.graph.nodes.find((n) => n.id === 'ch')?.config.once;
+  check('"once" round-trips through import and export (false on an episode choice, true on an ordinary one)', [onceOf('@o/f'), onceOf('@o/g')], [false, true]);
+  /* S19 — eine andere Fassung derselben Gruppe: zuerst eine erzählte dieses Odcinek, dann eine der Basis, nie eine gezeigte, nie eine fremde. */
+  const c = (key, group, more = {}) => ({ key, group, ...more });
+  const pool = [c('q1', 'g'), c('b1', 'g'), c('b2', 'g'), c('n1', 'g', { scope: 'narrative', owner: 'ep' }), c('x1', 'g', { scope: 'narrative', owner: 'other' }), c('w1', 'g', { scope: 'worksheet', owner: 'ep' }), c('o1', 'h')];
+  check('retryVariant: the episode\'s own narrative variant first, then base variants, never a shown one, another owner\'s or another group',
+    [M.retryVariant(pool[0], pool, new Set(['q1']), 'ep')?.key, M.retryVariant(pool[0], pool, new Set(['q1', 'n1']), 'ep')?.key, M.retryVariant(pool[0], pool, new Set(['q1', 'n1', 'b1', 'b2']), 'ep'), M.retryVariant(c('o1', 'h'), pool, new Set(), 'ep'), M.retryVariant(c('solo', undefined), pool, new Set(), 'ep')],
+    ['n1', 'b1', null, null, null]);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
