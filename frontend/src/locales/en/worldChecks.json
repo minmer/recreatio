@@ -417,7 +417,8 @@
       "finding": "finding {name}",
       "resource": "material {name}",
       "method": "method {name}",
-      "deliverable": "the deliverable"
+      "deliverable": "the deliverable",
+      "brief": "the brief"
     },
     "inResource": "{doc}, material {resource}",
     "passage": {
@@ -561,6 +562,23 @@
     "teachGivesAnswer": {
       "message": "{doc}, {at}: the learning path kept out steps that would give away the task’s answer: {list}.",
       "fix": "Give these base questions another value than the task, or remove the {{finding:…}} from the slide — the path must teach the method, not the answer."
+    },
+    "inPicture": "{doc}, image in {at}",
+    "findingNoStatement": {
+      "message": "{doc}, {at}: a yes/no or choice finding has no “statement” — the notebook would only show the raw answer.",
+      "fix": "Write one self-contained, qualified sentence in “statement” ({{value}} = the checked value). If a wrong answer needs a different framing, add “statementIfRight” / “statementIfWrong” — both must state the correct conclusion."
+    },
+    "statementPlaceholder": {
+      "message": "{doc}, {at}: the statement uses {list}, which this workspace does not know.",
+      "fix": "Use only {{value}}, {{finding:<finding id>}} or {{material:<material id>}}."
+    },
+    "materialUnknown": {
+      "message": "{doc}, {at}: the material {list} does not exist.",
+      "fix": "Name a resource of this worksheet, or a shared one as “@sheet-name#resource-id” — that worksheet must be in this base and have that resource."
+    },
+    "imageNoAlt": {
+      "message": "{doc}, {at}: an image without “alt” ({list}).",
+      "fix": "Say in “alt” what the image shows — for learners who cannot see it and when it does not load."
     }
   }
 }

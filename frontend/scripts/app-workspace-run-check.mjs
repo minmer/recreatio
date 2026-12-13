@@ -364,7 +364,9 @@ const titr = byRef(D, T);
   const flows = new Map();
   const memStore = () => M.positionStore(two.id, (flow) => flows.get(flow), (pos) => flows.set(pos.flow, M.mergePosition(flows.get(pos.flow), pos)), () => 1000 + flows.size);
   const state0 = M.readWorkspaceState(undefined);
-  const list = (store, state = state0, last = null) => wrapIn(R.lib, store, h(M.TaskList, { plan: two.plan, whole: two.plan, state, progress: M.workspaceProgress(two.plan, state), keep: true, ignoreLocks: false, onOpen: () => undefined, onBrief: () => undefined, last }));
+  /* 2026-12-13 (L2) — ein neuer Raum mit Abhängigkeiten zeigt zuerst die Karte (app-workspace-lab-check.mjs); hier gilt die Liste (Gruppe "view" = list). */
+  const asList = (store) => ({ get: (g) => (g === 'view' ? { key: 'list', task: null, at: 0 } : store.get(g)), put: (g, k, t) => store.put(g, k, t) });
+  const list = (store, state = state0, last = null) => wrapIn(R.lib, asList(store), h(M.TaskList, { plan: two.plan, whole: two.plan, state, progress: M.workspaceProgress(two.plan, state), keep: true, ignoreLocks: false, onOpen: () => undefined, onBrief: () => undefined, last }));
   const openFolds = (html) => [...html.matchAll(/<details[^>]*?open=""[^>]*?data-wsp-fold="([^"]+)"/g)].map((m) => m[1]);
   const first = list(memStore());
   check('first visit: only the FIRST phase is open (the one of the next task); the brief is folded to role + one line', [okHtml(first), openFolds(first), count(first, 'data-wsp-fold="phase:'), /data-wsp-fold="brief"/.test(first)], ['ok', ['phase:p1'], 2, true]);

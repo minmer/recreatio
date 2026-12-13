@@ -417,7 +417,8 @@
       "finding": "Befund {name}",
       "resource": "Material {name}",
       "method": "Methode {name}",
-      "deliverable": "das Ergebnis"
+      "deliverable": "das Ergebnis",
+      "brief": "der Auftrag"
     },
     "inResource": "{doc}, Material {resource}",
     "passage": {
@@ -561,6 +562,23 @@
     "teachGivesAnswer": {
       "message": "{doc}, {at}: Der Lernweg ließ Schritte weg, die die Antwort der Aufgabe verraten würden: {list}.",
       "fix": "Gib diesen Basisfragen einen anderen Wert als die Aufgabe, oder nimm das {{finding:…}} aus der Folie — der Weg muss die Methode lehren, nicht die Antwort."
+    },
+    "inPicture": "{doc}, Bild in {at}",
+    "findingNoStatement": {
+      "message": "{doc}, {at}: ein Ja/Nein- oder Wahl-Befund hat keine „statement“ — im Notizbuch stünde nur die rohe Antwort.",
+      "fix": "Schreibe einen vollständigen, eingeordneten Satz in „statement“ ({{value}} = der geprüfte Wert). Braucht eine falsche Antwort eine andere Einordnung, ergänze „statementIfRight“ / „statementIfWrong“ — beide nennen den richtigen Schluss."
+    },
+    "statementPlaceholder": {
+      "message": "{doc}, {at}: die Aussage nutzt {list}, das dieser Arbeitsraum nicht kennt.",
+      "fix": "Nutze nur {{value}}, {{finding:<Kennung eines Befunds>}} oder {{material:<Kennung eines Materials>}}."
+    },
+    "materialUnknown": {
+      "message": "{doc}, {at}: das Material {list} gibt es nicht.",
+      "fix": "Nenne ein Material dieses Arkusz oder ein gemeinsames als „@name-des-arkusz#kennung-des-materials“ — der Arkusz muss in dieser Baza sein und das Material haben."
+    },
+    "imageNoAlt": {
+      "message": "{doc}, {at}: ein Bild ohne „alt“ ({list}).",
+      "fix": "Sag in „alt“, was das Bild zeigt — für Lernende, die es nicht sehen, und wenn es nicht lädt."
     }
   }
 }

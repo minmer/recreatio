@@ -18,6 +18,13 @@
  *   8  derselbe Arbeitsraum im Fluss einer Seite (eigener Weg, ohne Bühne): die Leiste klebt am unteren Rand des Fensters, nie
  *      mitten in der Seite, und am Ende steht sie unter dem Inhalt; dann über „Pełny ekran" als Spalte
  * </code>
+ * 2026-12-14 (Labore L1–L9, documentation/cogita-workspaces/SUMMARY.md) — dazu:
+ * <code>
+ *   9  beim ersten Mal die Einführung (oben ganz sichtbar), „Start" → die Karte der Aufgaben (oben, nichts abgeschnitten, eine breite
+ *      Stufe bricht um statt seitlich zu laufen); eine Aufgabe aus der Karte → oben; zurück → dieselbe Aufgabe gewählt; jeder Reiter
+ *      öffnet oben mit dem ersten Stück ganz, rollt bis zum Ende, die Leiste verdeckt nichts; nach dem Neuladen keine Einführung,
+ *      die gewählte Liste bleibt
+ * </code>
  *   node scripts/fullpage-drive.mjs [bilder-ordner]
  * Endet mit 1, wenn etwas nicht stimmt. Kein Dienst, keine Datenbank. Nicht Teil von `app:check` (braucht einen Browser).
  */
@@ -187,7 +194,21 @@ const SCROLL = (where) => `(() => {
   target.scrollTop = ${where === 'mid' ? 'max / 2' : where === 'end' ? 'max' : '0'};
   return Math.round(max);
 })()`;
-const OPEN_FOLDS = `JSON.stringify([...document.querySelectorAll('.cg-stage [data-wsp-fold], .wk-card [data-wsp-fold]')].filter((d) => d.open).map((d) => d.getAttribute('data-wsp-fold')))`;
+/* Das erste sichtbare Stück des Arbeitsraums: oben abgeschnitten (über dem Rand seines Kastens), verdeckt (etwas anderes liegt
+   an seiner Stelle) — und wie weit gerollt. */
+const FIRST = `(() => {
+  const box = document.querySelector('.cg-stage .wsp-scroll, .wk-fullframe .wsp-scroll, .wk-card .wsp-scroll');
+  if (box === null) return JSON.stringify(null);
+  const s = box.getBoundingClientRect();
+  const own = /(auto|scroll)/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight + 2;
+  const top = Math.max(own ? s.top : 0, 0);
+  const el = [...box.querySelectorAll('h1, h2, h3, p, button, summary, li, figure')].find((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.width > 0; });
+  if (el === undefined) return JSON.stringify({ none: true });
+  const r = el.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.left + Math.min(8, r.width / 2), Math.max(r.top, 0) + Math.min(4, r.height / 2));
+  return JSON.stringify({ what: el.tagName + ':' + (el.textContent || '').trim().slice(0, 24), top: Math.round(r.top), boxTop: Math.round(top), clipped: r.top < top - 1, covered: hit === null || !(el.contains(hit) || hit.contains(el)), scrolled: Math.round(own ? box.scrollTop : window.scrollY) });
+})()`;
+const OPEN_FOLDS =`JSON.stringify([...document.querySelectorAll('.cg-stage [data-wsp-fold], .wk-card [data-wsp-fold]')].filter((d) => d.open).map((d) => d.getAttribute('data-wsp-fold')))`;
 
 const browser = await Browser.launch({});
 try {
@@ -218,6 +239,49 @@ try {
     check(`${name}: the stage top is one slim row of signs (‹ ☰ ⛶? ×), no text, no overflow`, [rail.h, rail.over, rail.text, rail.buttons >= 3 && rail.buttons <= 4], [true, false, '', true]);
     check(`${name}: stage — nothing runs over the right edge`, await ev(OVERFLOW('.cg-stage')), { page: false, out: [] });
     check(`${name}: inside the stage the workspace has no own „‹ back to the page"`, await ev(`JSON.stringify(document.querySelectorAll('.cg-stage [data-wsp-back]').length)`), 0);
+    /* 9 — Labore (L1–L9): erst die Einführung, dann die Karte; jeder Reiter oben ganz zu sehen, bis zum Ende zu rollen */
+    const intro = await ev(FIRST);
+    check(`${name}: first visit — the introduction first, its top fully visible (not clipped, not covered)`, [await ev(`JSON.stringify(document.querySelector('.cg-stage [data-wsp-intro="first"]') !== null)`), intro?.clipped, intro?.covered], [true, false, false]);
+    note(`${name}: introduction — first element ${intro?.what}`);
+    await shot('lab-intro');
+    await page.evaluate(`document.querySelector('.cg-stage [data-wsp-intro-start]').click()`);
+    await wait(500);
+    const mapTop = await ev(FIRST);
+    check(`${name}: after „Start" — the task map, at the top, nothing clipped`, [await ev(`JSON.stringify(document.querySelector('.cg-stage [data-wsp-view="map"]') !== null && document.querySelector('.cg-stage [data-wsp-map-node]') !== null)`), mapTop?.clipped, mapTop?.covered, mapTop?.scrolled], [true, false, false, 0]);
+    check(`${name}: the map itself never runs over the right edge (it scrolls in its own box)`, await ev(OVERFLOW('.cg-stage .wsp-map-wrap')), { page: false, out: [] });
+    await shot('lab-map');
+    /* Kontext: eine Aufgabe aus der Karte öffnen, zurück → dieselbe Aufgabe gewählt, die Karte an derselben Stelle */
+    const firstNode = await ev(`JSON.stringify(document.querySelector('.cg-stage [data-wsp-map-node][data-wsp-task-state="available"]')?.getAttribute('data-wsp-map-node') ?? null)`);
+    await page.evaluate(`document.querySelector('.cg-stage [data-wsp-map-open]').click()`);
+    await wait(500);
+    const inTask = await ev(FIRST);
+    check(`${name}: a task opens at its top (nothing clipped)`, [inTask?.clipped, inTask?.covered, inTask?.scrolled], [false, false, 0]);
+    await shot('lab-task');
+    await page.evaluate(`document.querySelector('.cg-stage .ws-back').click()`);
+    await wait(500);
+    check(`${name}: back from the task — the map again, the same task chosen`, await ev(`JSON.stringify([document.querySelector('.cg-stage [data-wsp-view]')?.getAttribute('data-wsp-view'), document.querySelector('.cg-stage [data-wsp-map-card]')?.getAttribute('data-wsp-map-card')])`), ['map', firstNode]);
+    const tabs = await ev(`JSON.stringify([...document.querySelectorAll('.cg-stage [data-wsp-tab-btn]')].map((b) => b.getAttribute('data-wsp-tab-btn')))`);
+    const tabRows = [];
+    for (const tab of tabs) {
+      await page.evaluate(`document.querySelector('.cg-stage [data-wsp-tab-btn="${tab}"]').click()`);
+      await wait(400);
+      const f = await ev(FIRST);
+      const max = Number(await page.evaluate(SCROLL('end')));
+      await wait(150);
+      const reached = await ev(`(() => { const box = document.querySelector('.cg-stage .wsp-scroll'); const t = box !== null && box.scrollHeight > box.clientHeight + 2 ? box : document.scrollingElement; return JSON.stringify(t.scrollTop >= t.scrollHeight - t.clientHeight - 1); })()`);
+      const endBar = await ev(BAR);
+      tabRows.push([tab, f === null || f.none === true ? 'empty' : f.clipped || f.covered || f.scrolled !== 0 ? `top ${JSON.stringify(f)}` : 'ok', reached ? 'end' : 'stuck', endBar === null || endBar.covered.length === 0 ? 'free' : 'covered']);
+      note(`${name}: tab ${tab} — first ${f?.what}, scrolls ${max} px`);
+      await shot(`lab-tab-${tab}`);
+      await page.evaluate(SCROLL('top'));
+    }
+    check(`${name}: every tab — opens at its top with the first element whole, scrolls to its end, the bar covers nothing`, tabRows.filter((r) => r[1] !== 'ok' || r[2] !== 'end' || r[3] !== 'free'), []);
+    await page.evaluate(`document.querySelector('.cg-stage [data-wsp-tab-btn="zadania"]').click()`);
+    await wait(300);
+    /* die Liste — einmal gewählt, bleibt sie (Gerät) */
+    await page.evaluate(`document.querySelector('.cg-stage [data-wsp-view-btn="list"]').click()`);
+    await wait(300);
+
     /* 7 — Klappen beim ersten Mal; die Leiste */
     check(`${name}: first visit — only the first phase is open`, await ev(OPEN_FOLDS), ['phase:p1']);
     await shot('stage-worksheet');
@@ -263,7 +327,8 @@ try {
     await wait(2500);
     await page.evaluate(`document.querySelector('[data-way-go]').click()`);
     await wait(1400);
-    check(`${name}: after a reload — the LAST opened phase is open (this device, no account)`, await ev(OPEN_FOLDS), ['phase:p2']);
+    check(`${name}: after a reload — no introduction again, the list as chosen, the LAST opened phase open (this device, no account)`,
+      [await ev(`JSON.stringify(document.querySelector('.cg-stage [data-wsp-intro]') !== null)`), await ev(`JSON.stringify(document.querySelector('.cg-stage [data-wsp-view]')?.getAttribute('data-wsp-view') ?? null)`), await ev(OPEN_FOLDS)], [false, 'list', ['phase:p2']]);
     await page.evaluate(`document.querySelector('[data-stage-x]').click()`);
     await wait(800);
 

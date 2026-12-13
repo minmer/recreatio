@@ -139,8 +139,37 @@ the app's icons and is docked (a row of its own in full screen, sticky at the bo
 `WorkspaceShell`, `workspace.css`, `choose/ChooseStage.tsx`, `choose.css`, `pages/parts/chooseViews.tsx`, `ui/icons.tsx` (`trophy`),
 `EpisodePlayer` (no own „‹” in a stage). Details: COGITA.md „Choosing how to learn on a page” → „Signs instead of sentences”.
 
+## Fifth round: labs — introduction, task map, statements, shared materials, images (2026-12-14, L1–L11)
+
+The eight imported chemistry labs (one world) as test cases. What they showed: every task with the same generic text and hint,
+the same "mode" paragraph at the end of every brief, identical deliverables, yes/no findings landing in the notebook as raw
+answers, the same sources and reference tools repeated per lab, no pictures, text-only methods.
+
+| Requirement | Existed? | Done |
+|---|---|---|
+| Introduction with narrative + cover before the map | brief tab (folded on the list) | `IntroView` once per device/account (group `intro`), `brief.image/alt/caption`; tab Zlecenie = the same page |
+| Task map as interactive graph | `graphLayout` in the editor only | `TaskMap` (SVG + buttons, wraps to the width, card per task, back keeps the selection), map/list switch (group `view`) |
+| Orientation per task (known / discover / why) | "inputs" box (needed findings) | `orient` + derived known facts (as statements) and discover (finding names); `OrientBlock` in the task and the map card |
+| Findings as statements; wrong → correct qualified conclusion; show what is added; keep the original | submitted vs verified, original text kept | `statement` / `statementIfRight` / `statementIfWrong` with `{{value}}` `{{finding:}}` `{{material:}}`; notebook of statements; `AddedCard` after answering; "your answer" small, only when different; `workspace.findingNoStatement` |
+| Reusable materials across tasks and workspaces | resources per workspace, `uses` | `{{material:id}}` links in any text; `@sheet#id` from a material-library sheet of the same base (one hop, read-only); `workspace.materialUnknown` |
+| Methods: illustrated extra knowledge, towers separate | methods with text, towers, sources | `kind` / `icon`, `images`; towers stay their own line ("Teach me" unchanged) |
+| Images in intro, task, content slides, methods | only resources (media/graphic) | `image` / `alt` / `caption` on brief, task, text item (image-only allowed), `images` on methods; `MediaView` / `GraphicView` reused; printed; `workspace.imageNoAlt`, `layer.linkGone` |
+| Icons, simpler notebook, keep context, no top clipping | partly (round U) | kind icons, ⓘ details in the notebook, map card, scroll offset per view (cause of the clipping: one scroller shared by all views), no second start button on the map |
+| Import/export, validation, authoring preview, MCP guides | — | lossless round trip; 4 new codes in the editor, the import preview and `get_world_checks`; editor fields (`PictureField`, orientation, statements, method kind/images, shared materials in the pickers); format section `s25Labs`; `guide-workspaces` §17 + migration; the example has statements |
+| Domain-independent, backward-compatible | — | no new doc kind, store or migration; old sheets: no intro, no map, old notebook lines, `withMaterials` returns them unchanged |
+
+Files: `workspace/workspaceLab.ts`, `worksheet/run/LabBits.tsx` (new); `workspace.ts`, `workspaceGraph.ts`, `workspaceFormat.ts`,
+`run/{TaskRun,TaskList,Notebook,MethodsTab,ResourcesTab,WorkspaceShell}.tsx`, `workspace.css`, `layers/ContextQuestion.tsx` (`after`),
+`layers/layerChecks.ts`, the editor (`pickers`, `TaskFields`, `Sections`, `ContentItems`, `FindingsFields`, `editModel`,
+`WorksheetEditor`), print (`workspacePrint.ts`, `WorksheetPrint.tsx`, css), locales `cogitaWorkspace`, `cogitaWorkspaceEditor`,
+`cogitaWorkspacePrint`, `worldChecks`, `cogitaDataFormat`; `AiMcp.WorldChecks.cs`. Tests: `scripts/app-workspace-lab-check.mjs` +
+`scripts/fixtures/workspace-lab.json` (small, neutral), `fullpage-drive.mjs` section 9. Decisions: DECISIONS.md L1–L11.
+
 ## Open points for the owner
 
+- **L:** the eight labs themselves are unchanged — they need statements, orientation, a material library and pictures from their
+  author (re-import; `check_import` lists every yes/no or choice finding without a statement). Cover and illustration files are
+  uploaded as media.
 - **W9 kept:** a bound workspace question still needs a base question in its group (`layer.boundNoGroup` / `boundNoBase`, must).
 - **Renaming a task or finding id** in the editor orphans learner progress stored under the old id (P2-5).
 - **Saving in the editor is not blocked** by must problems (the bar counts them); the import is blocked (P2-3).

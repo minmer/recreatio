@@ -47,6 +47,7 @@ import {
 } from '../workspace/workspace';
 import { materialProblems, validateWorkspace, type WorkspaceLevel, type WorkspaceProblem } from '../workspace/workspaceGraph';
 import { contentProblems } from '../workspace/workspacePlan';
+import { labProblems, materialLookupFrom, picturesOf } from '../workspace/workspaceLab';
 import { teachBaseOf, teachFlowOf, teachProblems, type TeachBase } from '../workspace/teach';
 import { readFlow, resolveFlow, type Flow } from '../flow';
 import { fieldDependencies, prerequisiteGraph } from '../prerequisites';
@@ -584,12 +585,15 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
       if (r.graphic !== undefined && state.doc('graphic', r.graphic) === undefined) lost(what('graphic', r.graphic));
       if (r.media !== undefined && mediaDoc(r.media) === null) lost(what('media', r.media));
     }
+    /* 2026-12-13 (L5) — Bilder (Einführung, Aufgabe, Stück, Methode): ein Medium oder eine Grafik der Baza. */
+    for (const { picture } of picturesOf(ws)) if (mediaDoc(picture.ref) === null && state.doc('graphic', picture.ref) === undefined) lost(what('media', picture.ref));
   };
 
   const workspaceRules = (ws: Workspace, raw: Data) => {
     const me = state.docRef('worksheet', ws.id);
     const doc = docTitle('worksheet', ws.id);
     const place = (at: string): string => {
+      if (at === '') return t('worldChecks.workspace.at.brief');
       if (at === DELIVERABLE) return t('worldChecks.workspace.at.deliverable');
       const k = tasksOf(ws).find((x) => x.id === at);
       if (k !== undefined) return t('worldChecks.workspace.at.task', { name: quoted(k.title || k.id) });
@@ -611,6 +615,11 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
       const type = ws.findings.find((f) => f.id === p.at)?.type ?? '';
       const key = p.code === 'workspace.findingNoTask' && p.ids.length === 0 ? 'messageNone' : 'message';
       put(p.code, p.level, t(`worldChecks.${p.code}.${key}`, { doc, at: place(p.at), list, type }));
+    }
+
+    /* 2026-12-13 (L9) — Aussagen, gemeinsames Material, Bilder (`labProblems`, dieselbe Umsetzung wie im Editor); Material über alle Arkusze der Baza. */
+    for (const p of labProblems(ws, { formOf, lookup: materialLookupFrom(() => state.docs('worksheet')) })) {
+      put(p.code, p.level, t(`worldChecks.${p.code}.message`, { doc, at: place(p.at), list: listOf(p.ids.map((x) => quoted(x)), 8) }));
     }
 
     /* 2026-12-13 (T9) — der Lernweg (nur Aufgaben mit "teach"): `teachProblems`, dieselbe Umsetzung wie im Editor. Seine ids sind Namen. */
@@ -636,6 +645,14 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
     }
 
     /* Medien des Materials: wie bei einem Odcinek — erklärt, aber ohne Datei ein Hinweis; eine Datei, die sich nicht öffnet, ein must. */
+    for (const { at, picture } of picturesOf(ws)) {
+      const m = mediaDoc(picture.ref);
+      if (m === null) continue;
+      const where = t('worldChecks.workspace.inPicture', { doc, at: place(at) });
+      const st = mediaState(m);
+      if (st === 'missing') add('layer.mediaNoFile', 'info', t('worldChecks.layer.mediaNoFile.message', { where, media: quoted(m.name), path: m.package ?? '—' }), [ws.id, m.id], me);
+      if (st === 'unreadable') add('layer.mediaUnreadable', 'must', t('worldChecks.layer.mediaUnreadable.message', { where, media: quoted(m.name) }), [ws.id, m.id], me);
+    }
     for (const r of ws.resources) {
       const m = r.media === undefined ? null : mediaDoc(r.media);
       if (m === null) continue;

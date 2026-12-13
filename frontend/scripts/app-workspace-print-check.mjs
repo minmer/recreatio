@@ -173,8 +173,8 @@ for (const s of news) {
   check('guide-workspaces: layers, brief, resources, methods, graph, findings, deliverable, assessment, four disciplines, print, checks, checklist',
     ['## 1. Three layers, three jobs', '## 3. The brief', '## 4. Resources', '## 5. Methods', '## 6. Tasks and the graph', '## 7. Findings: submitted versus verified', '## 8. The deliverable',
       '## 9. Assessment', '## 10. Four disciplines, one architecture', '**Physics', '**Chemistry', '**History', '**Literature', '## 11. Print and answer key', '## 13. Checks', '## 14. Checklist',
-      'workspace.passageInvalid', 'workspace.resourceEmpty', 'example-workspace', 'guide-good-world', 'guide-layers'].filter((k) => !guide.includes(k)), []);
-  check('guide-workspaces: its JSON snippets parse', [...guide.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => { try { JSON.parse(m[1]); return true; } catch { return false; } }), [true, true, true, true]);
+      'workspace.passageInvalid', 'workspace.resourceEmpty', 'example-workspace', 'guide-good-world', 'guide-layers', '## 17. Labs', 'workspace.findingNoStatement', 'workspace.materialUnknown'].filter((k) => !guide.includes(k)), []);
+  check('guide-workspaces: its JSON snippets parse', [...guide.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => { try { JSON.parse(m[1]); return true; } catch { return false; } }), [true, true, true, true, true, true]);
   check('guide-workspaces: LF line ends like guide-layers', guide.includes('\r'), false);
   const layers = await readFile('../templates/cogita/warstwy-AI.md', 'utf8');
   check('guide-layers: worksheets can be workspaces, names guide-workspaces and keeps its old sections',

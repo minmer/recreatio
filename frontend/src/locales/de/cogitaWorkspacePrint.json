@@ -43,7 +43,8 @@
     "cardsMax": {
       "one": "höchstens {count} Karte",
       "other": "höchstens {count} Karten"
-    }
+    },
+    "valueSlot": "__________"
   },
   "key": {
     "findings": "Befunde — Werte des Schlüssels",
@@ -73,6 +74,8 @@
       "before": "„{a}“ vor „{b}“",
       "and": " und ",
       "or": " oder "
-    }
+    },
+    "statement": "Im Notizbuch: {text}",
+    "statementIfWrong": "Nach falscher Antwort: {text}"
   }
 }

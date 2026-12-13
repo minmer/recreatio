@@ -299,6 +299,10 @@ Workspaces = worksheets with brief, resources, methods, a task graph, findings a
 - **Learning path per task** (2026-12-13, „Teach me how to solve this task”): format section `s24Teach`, `guide-workspaces` §16,
   codes `workspace.teachTowerUnknown` / `teachGroupUnknown` / `teachGivesAnswer` (should), `teachNothing` / `teachCycle` (info) in
   `check_import` and `get_world_checks` (only tasks with `teach`); `get_knowledge_setup` passes `teach` as stored.
+- **Labs** (2026-12-14, cogita-workspaces L1–L11): format section `s25Labs` (intro/cover, `orient`, statements, `@sheet#id` shared
+  materials, images, method kinds), `guide-workspaces` §17 with a migration note, `example-workspace` with statements; codes
+  `workspace.findingNoStatement` / `imageNoAlt` (should), `statementPlaceholder` / `materialUnknown` (must) in `check_import` and
+  `get_world_checks` (text in `AiMcp.WorldChecks.cs`). Needs the API deploy.
 
 ## Cogita story episodes (2026-12-13)
 

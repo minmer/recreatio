@@ -103,6 +103,15 @@ function FindingFields({ ws, f, problems, i, count, onChange, onMove, onRename, 
         </label>
       </div>
       <label className="wk-field"><span>{t('cogitaWorkspaceEditor.finding.note')}</span><input value={f.note ?? ''} onChange={(e) => onChange({ note: e.target.value.trim() === '' ? undefined : e.target.value } as Partial<Finding>)} /></label>
+      {/* L3 — was im Notizbuch steht: ein ganzer, eingeordneter Satz ({{value}} = der geprüfte Wert). */}
+      <fieldset className="wse-statement" data-wse-statement="">
+        <legend>{t('cogitaWorkspaceEditor.lab.statement.heading')}</legend>
+        <small className="cg-muted">{t('cogitaWorkspaceEditor.lab.statement.says')}</small>
+        {(['statement', 'statementIfRight', 'statementIfWrong'] as const).map((k) => (
+          <label key={k} className="wk-field"><span>{t(`cogitaWorkspaceEditor.lab.statement.${k}`)}</span>
+            <textarea rows={2} value={f[k] ?? ''} onChange={(e) => onChange({ [k]: e.target.value.trim() === '' ? undefined : e.target.value } as Partial<Finding>)} data-wse-statement-field={k} /></label>
+        ))}
+      </fieldset>
       <EvidenceFields ws={ws} f={f} onChange={onChange} />
       <ProblemList ws={ws} problems={problems} />
       <RowTools i={i} count={count} onMove={onMove} onRemove={onRemove} />

@@ -261,5 +261,38 @@
     "addAlt": "Dodaj alternatywę (lub)",
     "metText": "Informacja, gdy spełnione",
     "unmetText": "Informacja, gdy niespełnione"
+  },
+  "lab": {
+    "image": {
+      "doc": "Obraz (medium lub grafika tej bazy)",
+      "media": "Media",
+      "graphic": "Grafiki",
+      "alt": "Tekst alternatywny (co pokazuje)",
+      "caption": "Podpis",
+      "cover": "Obraz tytułowy wprowadzenia",
+      "task": "Obraz do wprowadzenia zadania",
+      "item": "Obraz"
+    },
+    "orient": {
+      "heading": "Orientacja przed zadaniem",
+      "says": "Puste „Co wiemy” wypełnia się ustaleniami, których zadanie potrzebuje. Nic pustego nie jest pokazywane."
+    },
+    "method": {
+      "kind": "Rodzaj wyjaśnienia (ikona)",
+      "images": "Ilustracje",
+      "imageN": "Ilustracja {n}",
+      "addImage": "Dodaj ilustrację"
+    },
+    "statement": {
+      "heading": "W notatniku",
+      "says": "Samodzielne, odpowiednio ostrożne zdanie zamiast surowej odpowiedzi. {{value}} = sprawdzona wartość, {{finding:id}} = inne ustalenie, {{material:id}} = odnośnik do materiału. Zawsze podawaj poprawny wniosek.",
+      "statement": "Twierdzenie",
+      "statementIfRight": "Twierdzenie po dobrej odpowiedzi (opcjonalnie)",
+      "statementIfWrong": "Twierdzenie po złej odpowiedzi (opcjonalnie)"
+    },
+    "material": {
+      "shared": "Wspólne materiały innych arkuszy",
+      "option": "{name} · {sheet}"
+    }
   }
 }

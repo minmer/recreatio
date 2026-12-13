@@ -63,7 +63,9 @@ const layersSample = JSON.parse(await readFile('scripts/fixtures/layers-sample.j
 const layersBroken = JSON.parse(await readFile('scripts/fixtures/layers-broken.json', 'utf8'));
 /** Die Codes, die P3 selbst in `layerChecks.ts` rechnet (Rohdaten + Baza), dazu die des Kerns. */
 const P3_CODES = ['workspace.passageInvalid', 'workspace.resourceEmpty'];
-const ALL_CODES = [...M.WORKSPACE_CODES, ...P3_CODES].sort();
+/* 2026-12-13 (L9) — der kaputte Arkusz hat auch einen Wahl-Befund ohne Aussage (workspace-lab-check prüft die übrigen Labor-Codes). */
+const LAB_FIRED = ['workspace.findingNoStatement'];
+const ALL_CODES = [...M.WORKSPACE_CODES, ...P3_CODES, ...LAB_FIRED].sort();
 const LEVEL = { ...M.LEVEL_OF, 'workspace.passageInvalid': 'must', 'workspace.resourceEmpty': 'should' };
 
 try {

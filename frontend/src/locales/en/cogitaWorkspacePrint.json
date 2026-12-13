@@ -43,7 +43,8 @@
     "cardsMax": {
       "one": "at most {count} card",
       "other": "at most {count} cards"
-    }
+    },
+    "valueSlot": "__________"
   },
   "key": {
     "findings": "Findings — key values",
@@ -73,6 +74,8 @@
       "before": "“{a}” before “{b}”",
       "and": " and ",
       "or": " or "
-    }
+    },
+    "statement": "In the notebook: {text}",
+    "statementIfWrong": "After a wrong answer: {text}"
   }
 }

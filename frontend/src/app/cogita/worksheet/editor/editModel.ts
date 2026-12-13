@@ -289,7 +289,7 @@ export function removeId(w0: Workspace, kind: IdKind, id: string): Workspace {
 /* -- Neu ---------------------------------------------------------------------------------------------------------------- */
 
 export const emptyResource = (id: string, name: string): Resource => ({ id, name, kind: 'document', slides: [], values: [], needs: [] });
-export const emptyMethod = (id: string, name: string): Method => ({ id, name, towers: [], groups: [], slides: [], flows: [], sources: [] });
+export const emptyMethod = (id: string, name: string): Method => ({ id, name, towers: [], groups: [], slides: [], flows: [], sources: [], images: [] });
 export const emptyFinding = (id: string, name: string, task: string): Finding => ({ id, name, type: 'number', task, verify: 'key' });
 export const emptyDeliverable = (title: string): Deliverable => ({ title, needs: [], findings: [], content: [], write: false, space: 10 });
 export const emptyTask = (id: string): WsTask => ({

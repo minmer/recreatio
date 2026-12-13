@@ -315,7 +315,7 @@ try {
         const id = `t${ph}_${j}`;
         const f = `f${ph}_${j}`;
         const from = ph === 1 ? [`r${(2 * j) % 12}`] : [`f1_${j}`, `f1_${(j + 1) % 6}`];
-        findings.push({ id: f, name: `Finding ${n}`, type: DOMAIN[domain].type, task: id, question: qq(n), status: STATUS[ph - 1], from, ...(DOMAIN[domain].type === 'conclusion' ? { verify: 'own' } : {}) });
+        findings.push({ id: f, name: `Finding ${n}`, type: DOMAIN[domain].type, task: id, question: qq(n), status: STATUS[ph - 1], from, ...(DOMAIN[domain].type === 'conclusion' ? { verify: 'own' } : {}), ...(DOMAIN[domain].type === 'choice' ? { statement: `The record shows {{value}}.` } : {}) });
         return {
           id, title: `Task ${n}`, ...(ph === 1 ? { uses: [`r${(2 * j) % 12}`] } : { needs: [`f1_${j}`, `f1_${(j + 1) % 6}`], uses: [`r${(2 * j + 1) % 12}`] }),
           content: [{ text: `Step ${n}.` }, { question: `${ref}/q${n}`, finding: f }],

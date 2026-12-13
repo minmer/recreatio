@@ -16,7 +16,7 @@
  * „Alles zeigen" (Sperren aus, wie im Vortrag) und „Zurücksetzen" (der Stand des Fensters leer).
  */
 
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../../core/i18n';
 import { InFullFrame } from '../../../ui/FullFrame';
 import { Icon, type IconName } from '../../../ui/icons';
@@ -30,7 +30,9 @@ import { resourceAvailability, type Availability } from '../../workspace/workspa
 import { readWorkspaceState, workspaceProgress, WORKSPACE_POSITION } from '../../workspace/workspaceState';
 import { assemblySections } from '../../workspace/workspaceGraph';
 import { placeCard, positionAssembly, readAssembly } from '../../workspace/workspaceEvidence';
+import { materialLookupFrom, withMaterials } from '../../workspace/workspaceLab';
 import { useWorkspacePlan } from '../useSheet';
+import { hasIntro, IntroView } from './LabBits';
 import { BriefView } from './BriefView';
 import { DeliverableView } from './DeliverableView';
 import { MethodsTab } from './MethodsTab';
@@ -58,10 +60,12 @@ export interface WorkspaceShellProps {
 
 /** Der Arbeitsraum zu einem Arkusz: aus dem gespeicherten Dokument (die neuen Schlüssel liest nur `readWorkspace`). */
 export function workspaceOf(lib: Pick<CogitaLibrary, 'docs'>, sheet: Worksheet): Workspace {
-  if ('extended' in sheet) return sheet as Workspace;
+  /* 2026-12-13 (L4) — gemeinsames Material anderer Arkusze derselben Baza ("@arkusz#material") kommt dazu; ohne Verweise derselbe Raum. */
+  const lookup = materialLookupFrom(() => lib.docs('worksheet'));
+  if ('extended' in sheet) return withMaterials(sheet as Workspace, lookup);
   const doc = lib.docs('worksheet').find((d) => d.id === sheet.id);
   const ws = doc === undefined ? readWorkspace(sheet.id, worksheetJson(sheet)) : readWorkspace(doc.id, doc.data);
-  return ws.ref === undefined && sheet.ref !== undefined ? { ...ws, ref: sheet.ref } : ws;
+  return withMaterials(ws.ref === undefined && sheet.ref !== undefined ? { ...ws, ref: sheet.ref } : ws, lookup);
 }
 
 /** Welche Reiter etwas zu zeigen haben (die Aufgaben immer). */
@@ -123,7 +127,29 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
     else setLocal((had) => mergePosition(had, pos));
   }, [keep, learner]);
   const at = routed ?? localAt;
+  /*
+    2026-12-13 (L7) — die Stelle im Rollbereich je Ansicht: zurück aus einer Aufgabe steht die Karte/Liste wieder, wo sie war; eine neue
+    Ansicht beginnt oben (im eigenen Rollbereich bei 0, im Fluss einer Seite mit dem Kopf des Raums sichtbar — nie mitten im Text).
+  */
+  const shell = useRef<HTMLDivElement | null>(null);
+  const scroller = useRef<HTMLDivElement | null>(null);
+  const scrolls = useRef(new Map<string, number>());
+  const viewKey = `${routed?.tab ?? localAt.tab}/${(routed ?? localAt).tab === 'zadania' ? (routed ?? localAt).task ?? '' : ''}`;
+  const lastView = useRef(viewKey);
+  const ownScroll = (): boolean => { const el = scroller.current; return el !== null && el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY !== 'visible'; };
+  const keepScroll = () => { const el = scroller.current; if (el !== null) scrolls.current.set(lastView.current, ownScroll() ? el.scrollTop : window.scrollY); };
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el === null || lastView.current === viewKey) return;
+    lastView.current = viewKey;
+    const had = scrolls.current.get(viewKey);
+    if (ownScroll()) { el.scrollTop = had ?? 0; return; }
+    if (had !== undefined) { window.scrollTo(0, had); return; }
+    const top = shell.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0) shell.current?.scrollIntoView({ block: 'start' });
+  }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = useCallback((next: RunAt) => {
+    keepScroll();
     if (onAt !== undefined) onAt(next); else setLocalAt(next);
     store.put(undefined, next.tab, next.task ?? store.get()?.task ?? null);
     /* Eine geöffnete Aufgabe: ihre Phase ist beim nächsten Mal die aufgeklappte. */
@@ -133,6 +159,9 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
   /* 2026-12-13 (T7) — wie vorbereitet je Aufgabe (nur im Lernen mit Konto). */
   const prepared = usePrepared(mode === 'learn' ? whole : null, cards, mode === 'learn' ? learner : null);
   const tab: WsTab = tabs.includes(at.tab) ? at.tab : 'zadania';
+  /* 2026-12-13 (L1) — die Einführung: beim ersten Öffnen eines neuen Raums vor der Karte; gesehen = eine kleine Stelle (Gruppe "intro"). */
+  const [introSeen, setIntroSeen] = useState(() => store.get('intro') !== null);
+  const startIntro = () => { store.put('intro', 'seen'); setIntroSeen(true); };
   const back = onClose === undefined || framed ? null : <button type="button" className="wk-link-btn ws-back" onClick={onClose} data-wsp-back="">← {backLabel ?? t('cogitaLayers.back')}</button>;
 
   if (plan === null || whole === null) return <div className="ws-run">{back}<Loading /></div>;
@@ -144,14 +173,17 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
     openTask: (task) => go({ tab: 'zadania', task }), openTab: (next) => go({ tab: next, task: null }), toList: () => go({ tab: 'zadania', task: null })
   };
   const current = tab === 'zadania' && at.task !== null ? plan.tasks.find((p) => p.id === at.task) : undefined;
+  const intro = hasIntro(ws);
+  /* Nicht im Vortrag (der Leiter führt) und nicht, wenn nur eine Phase gezeigt wird. */
+  const showIntro = intro && !introSeen && mode !== 'present' && phase === undefined && tab === 'zadania' && current === undefined;
   const resAvail = ignoreLocks ? NONE : resourceAvailability(ws, state.done);
 
   return (
     <OpenStoreContext.Provider value={store}>
-      <div className="ws-run wsp-shell" data-worksheet-run={ws.id} data-worksheet-mode={mode} data-worksheet-finished={progress.finished || undefined}
+      <div ref={shell} className="ws-run wsp-shell" data-worksheet-run={ws.id} data-worksheet-mode={mode} data-worksheet-finished={progress.finished || undefined}
         data-wsp-tab={tab} data-wsp-tabs={tabs.join(',')} data-wsp-extended={ws.extended || undefined} data-wsp-framed={framed || undefined}>
         {/* Was rollt; die Leiste der Reiter steht darunter — sie liegt nie über dem Inhalt (workspace.css). */}
-        <div className="wsp-scroll" data-wsp-scroll="">
+        <div ref={scroller} className="wsp-scroll" data-wsp-scroll="">
           {current !== undefined
             ? <button type="button" className="wk-link-btn ws-back" onClick={ctx.toList}>← {ws.name}</button>
             : back}
@@ -159,16 +191,18 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
             <div className="wsp-preview-bar" role="group" aria-label={t('cogitaWorkspace.preview.bar')} data-wsp-preview="">
               <span>{t('cogitaWorkspace.preview.bar')}</span>
               <button type="button" className="wk-btn wk-btn-line" aria-pressed={reveal} onClick={() => setReveal((x) => !x)} data-wsp-reveal="">{reveal ? t('cogitaWorkspace.preview.locks') : t('cogitaWorkspace.preview.reveal')}</button>
-              <button type="button" className="wk-btn wk-btn-line" onClick={() => { setLocal(undefined); setLocalAt(HOME); if (onAt !== undefined) onAt(HOME); }} data-wsp-reset="">{t('cogitaWorkspace.preview.reset')}</button>
+              <button type="button" className="wk-btn wk-btn-line" onClick={() => { setLocal(undefined); setLocalAt(HOME); setIntroSeen(false); if (onAt !== undefined) onAt(HOME); }} data-wsp-reset="">{t('cogitaWorkspace.preview.reset')}</button>
             </div>
           )}
           <div className="wsp-body">
-            {tab === 'zadania' && (current !== undefined
+            {showIntro && <IntroView ws={ws} seen={false} onStart={startIntro} />}
+            {!showIntro && tab === 'zadania' && (current !== undefined
               ? <TaskRun key={current.id} ctx={ctx} task={current} />
               : <TaskList plan={plan} whole={whole} state={state} progress={progress} keep={keep} ignoreLocks={ignoreLocks} onOpen={ctx.openTask} prepared={prepared}
-                last={store.get()?.task ?? null} {...(tabs.includes('zlecenie') && ws.extended ? { onBrief: () => ctx.openTab('zlecenie') } : {})} />)}
-            {tab === 'zlecenie' && <BriefView ws={ws} onStart={ctx.toList} />}
-            {tab === 'materialy' && <ResourcesTab plan={whole} state={state} avail={resAvail} onOpenTask={ctx.openTask} />}
+                last={store.get()?.task ?? null} {...(tabs.includes('zlecenie') && ws.extended ? { onBrief: () => ctx.openTab('zlecenie') } : {})}
+                {...(tabs.includes('wynik') ? { onResult: () => ctx.openTab('wynik') } : {})} />)}
+            {tab === 'zlecenie' && (intro ? <IntroView ws={ws} seen onStart={() => { startIntro(); ctx.toList(); }} /> : <BriefView ws={ws} onStart={ctx.toList} />)}
+            {!showIntro && tab === 'materialy' && <ResourcesTab plan={whole} state={state} avail={resAvail} onOpenTask={ctx.openTask} />}
             {tab === 'metody' && <MethodsTab plan={whole} cards={cards} learner={mode === 'learn' ? learner : null} onOpenTask={ctx.openTask} />}
             {tab === 'notatnik' && (assemblySections(ws).length === 0
               ? <Notebook plan={whole} state={state} onOpenTask={ctx.openTask} />

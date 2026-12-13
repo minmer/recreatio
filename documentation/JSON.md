@@ -144,6 +144,11 @@ What each import may do, in short (the descriptions say it in full):
   `{"remove": ["@tower", "group:<name>"], "basics": false, "depth": 1, "off": true}` or `false`; refines the derived learning path of
   „Teach me how to solve this task”; `@name`s resolved and exported like the other task references; without it nothing changes.
   Fixture `frontend/scripts/fixtures/workspace-teach.json`.
+- **knowledge-base workspace labs** (2026-12-14, [cogita-workspaces/](cogita-workspaces/DECISIONS.md) L1–L11) — optional:
+  `brief.image`/`alt`/`caption`; task `orient: {known, discover, why}`, `image`/`alt`; text item `image`/`alt`/`caption` (text may be
+  empty); method `kind`, `icon`, `images: [{image, alt, caption}]`; finding `statement`, `statementIfRight`, `statementIfWrong`;
+  `{{material:id}}` in texts; `"@<sheet>#<resource>"` in `uses` / resource items = a resource of another worksheet of the base, kept
+  literally on import and export. Images as `@name` of media or graphics. Fixture `frontend/scripts/fixtures/workspace-lab.json`.
 - **page module `cogita-choose`** „Wybór nauki” (2026-12-13, COGITA.md „Choosing how to learn on a page”) — flat keys like every
   module: `title`, `library`, `answers`, `rewards` (a `reward` doc; empty: the page's or the base's), and `items` — the ways in
   order, exported as a real JSON list: `"world"`, `"world:@view"`, `"episode:@name"`, `"worksheet:@name"`, `"episode:*"`/`"worksheet:*"`,

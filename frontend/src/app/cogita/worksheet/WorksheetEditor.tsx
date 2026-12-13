@@ -23,6 +23,7 @@ import { bareGroup } from '../episode/episodeModel';
 import { useAsyncKeep, useBusy, useCtx } from '../ui';
 import { DELIVERABLE, readWorkspace, tasksOf, workspaceJson, type Workspace, type WsPhase, type WsTask } from '../workspace/workspace';
 import { materialProblems, taskAvailability, validateWorkspace, type WorkspaceProblem } from '../workspace/workspaceGraph';
+import { labProblems, materialLookupFrom } from '../workspace/workspaceLab';
 import { planProblems, planWorkspace } from '../workspace/workspacePlan';
 import { teachProblems } from '../workspace/teach';
 import { teachBaseOfLib } from '../workspace/teachLib';
@@ -108,7 +109,9 @@ export function WorksheetEditor({ worksheet, onSaved, onClose }: WorksheetEditor
     const notWork = (work: string): boolean => { const e = lib.entity(work); return e !== undefined && (e.kinds.includes('question') || !e.kinds.some(isBaseKind)); };
     /* 2026-12-13 (T9) — der Lernweg (nur Aufgaben mit "teach"): dieselben Regeln wie Import und Prüfung der Welt. */
     return [...validateWorkspace(checked), ...materialProblems(checked, raw, notWork), ...(look === null ? [] : planProblems(planWorkspace(checked, look))),
-      ...teachProblems(checked, teachBaseOfLib(lib))];
+      ...teachProblems(checked, teachBaseOfLib(lib)),
+      /* 2026-12-13 (L9) — Aussagen, gemeinsames Material, Bilder: dieselbe Umsetzung wie Import und Prüfung der Welt. */
+      ...labProblems(checked, { formOf: (ref) => { const e = lib.entity(ref.startsWith('@') ? lib.byImportRef(ref.slice(1), 'entity')?.id ?? ref : ref); return e === undefined || !e.kinds.includes('question') ? null : (typeof e.data.form === 'string' ? e.data.form : 'text'); }, lookup: materialLookupFrom(() => lib.docs('worksheet')) })];
   }, [shown, look, asJson, json, lib, lib.revision]);
   const locks = useMemo(() => taskAvailability(draft, new Set()), [draft]);
 

@@ -24,6 +24,25 @@ import { SharedData } from './sheetBits';
 import { sharedValueText } from '../worksheetModel';
 import { DoFirst, LockReasons, PassageView, SlidesView, StateGlyph } from './bits';
 import { Fold, useFolds } from './Fold';
+import { Icon, type IconName } from '../../../ui/icons';
+import type { ResourceKind } from '../../workspace/workspace';
+
+/** 2026-12-13 (L7) — die Art eines Materials als Zeichen (das Wort steht im Hinweis und für Vorleser). */
+export const KIND_ICON: Readonly<Record<ResourceKind, IconName>> = {
+  document: 'file', passage: 'book', dataset: 'table', measurement: 'table', image: 'image', diagram: 'image', reference: 'bookmark', media: 'play'
+};
+
+/** Die Art (Zeichen) und — bei gemeinsamem Material — woher es kommt. */
+function KindMark({ resource: r }: { resource: Resource }) {
+  const t = useT();
+  const word = t(`cogitaWorkspace.kind.${r.kind}`);
+  return (
+    <>
+      <span className="wsp-kind" title={word}><Icon name={KIND_ICON[r.kind]} label={word} /></span>
+      {r.shared !== undefined && <span className="wsp-kind is-shared" title={t('cogitaWorkspace.lab.material.from', { sheet: r.shared.title })} data-wsp-shared={r.shared.sheet}><Icon name="link" label={t('cogitaWorkspace.lab.material.from', { sheet: r.shared.title })} /></span>}
+    </>
+  );
+}
 
 const Live = later(() => import('../../../pages/motion/LiveDrawing').then((m) => m.LiveDrawing));
 
@@ -40,7 +59,7 @@ export function TableView({ table }: { table: DataTable }) {
 }
 
 /** Ein Medium der Baza: ein Bild gleich, Ton und Film im Spieler; fehlt die Datei, nur ihr Name. */
-function MediaView({ src: mediaRef, name }: { src: string; name: string }) {
+export function MediaView({ src: mediaRef, name }: { src: string; name: string }) {
   const t = useT();
   const { lib } = useCtx();
   const doc = useMemo(() => mediaDocOf(lib, mediaRef), [lib, lib.revision, mediaRef]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -52,7 +71,7 @@ function MediaView({ src: mediaRef, name }: { src: string; name: string }) {
 }
 
 /** Eine Grafik der Baza (Doc `graphic`). */
-function GraphicView({ src: graphicRef }: { src: string }) {
+export function GraphicView({ src: graphicRef }: { src: string }) {
   const t = useT();
   const { lib } = useCtx();
   const found = useMemo(() => graphicLookup(lib)(graphicRef), [lib, lib.revision, graphicRef]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -107,14 +126,14 @@ export function ResourceCard({ resource, avail, plan, done, open = false, onOpen
   if (avail?.state === 'locked') {
     return (
       <section className="wsp-resource is-locked" data-wsp-resource={r.id} data-wsp-locked="">
-        <h4 className="wsp-locked-head">{name} <span className="wsp-kind">{t(`cogitaWorkspace.kind.${r.kind}`)}</span></h4>
+        <h4 className="wsp-locked-head">{name} <KindMark resource={r} /></h4>
         <LockedResource resource={r} avail={avail} plan={plan} done={done} {...(onOpen === undefined ? {} : { onOpen })} />
       </section>
     );
   }
   return (
     <details className="wsp-resource" open={open} data-wsp-resource={r.id}>
-      <summary><span className="wsp-resource-name">{name}</span> <span className="wsp-kind">{t(`cogitaWorkspace.kind.${r.kind}`)}</span></summary>
+      <summary><span className="wsp-resource-name">{name}</span> <KindMark resource={r} /></summary>
       <ResourceBody resource={r} />
     </details>
   );
@@ -143,7 +162,7 @@ export function ResourcesTab({ plan, state, avail, onOpenTask }: {
             summary={<>
               {shut && <StateGlyph state="locked" label={t('cogitaWorkspace.resources.lockedSays')} />}
               <span className="wsp-fold-name wsp-resource-name">{name}</span>
-              <span className="wsp-kind">{t(`cogitaWorkspace.kind.${r.kind}`)}</span>
+              <KindMark resource={r} />
             </>}>
             {shut ? <LockedResource resource={r} avail={a} plan={plan} done={done} onOpen={onOpenTask} /> : <ResourceBody resource={r} />}
           </Fold>

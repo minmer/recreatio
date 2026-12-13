@@ -35,6 +35,7 @@ import {
 } from './taskRunModel';
 import { evaluateCriteria } from '../../workspace/workspaceEvidence';
 import { CriteriaResults } from './evidenceBits';
+import { AddedCard, noteText, OrientBlock, PictureView, WsMarkup } from './LabBits';
 
 const FlowItem = lazy(() => import('./FlowItem'));
 
@@ -100,6 +101,10 @@ export function RunEntries({ ctx, task, items, view, log, logAll, since, hints, 
     onHold(item.key);
   };
   const textOf = (c: Extract<ContentItem, { kind: 'text' }>) => withFindings(c.text, ctx.whole, ctx.state, '…');
+  const ws = ctx.whole.ws;
+  /* L5 — ein Stück darf ein Bild tragen (auch nur ein Bild). */
+  const pic = (c: Extract<ContentItem, { kind: 'text' }>) => (c.image === undefined ? null : <PictureView picture={c.image} />);
+  const body = (c: Extract<ContentItem, { kind: 'text' }>) => (c.text === '' ? null : <WsMarkup text={textOf(c)} ws={ws} avail={resAvail} />);
   return (
     <div className="wsp-items" data-wsp-items={view.entries.length} data-wsp-current={view.current ?? undefined}>
       {asked.length > 1 && (
@@ -114,9 +119,9 @@ export function RunEntries({ ctx, task, items, view, log, logAll, since, hints, 
       {view.entries.map((e) => {
         const c = e.item;
         if (c.kind === 'text') {
-          if (c.role === 'feedback') return <div key={c.key} className={`wsp-feedback${c.when === undefined ? '' : ` is-${c.when}`}`} data-wsp-feedback={c.when ?? 'any'}><Markup text={textOf(c)} /></div>;
-          if (c.role === 'conclusion') return <div key={c.key} className="wsp-conclusion" data-wsp-conclusion=""><strong>{t('cogitaWorkspace.run.conclusion')}</strong><Markup text={textOf(c)} /></div>;
-          return <div key={c.key} className="wsp-text" data-wsp-text=""><Markup text={textOf(c)} /></div>;
+          if (c.role === 'feedback') return <div key={c.key} className={`wsp-feedback${c.when === undefined ? '' : ` is-${c.when}`}`} data-wsp-feedback={c.when ?? 'any'}>{pic(c)}{body(c)}</div>;
+          if (c.role === 'conclusion') return <div key={c.key} className="wsp-conclusion" data-wsp-conclusion=""><strong>{t('cogitaWorkspace.run.conclusion')}</strong>{pic(c)}{body(c)}</div>;
+          return <div key={c.key} className="wsp-text" data-wsp-text="">{pic(c)}{body(c)}</div>;
         }
         if (c.kind === 'slide') return <SlidesView key={c.key} slides={c.slides} />;
         if (c.kind === 'resource') {
@@ -148,6 +153,7 @@ export function RunEntries({ ctx, task, items, view, log, logAll, since, hints, 
               head={<p className="ws-stage-head" data-worksheet-stage={c.role === 'question' ? 'step' : c.role}>{head}</p>}
               nextLabel={last && task.complete !== 'correct' ? t('cogitaWorksheet.run.toSummary') : t('cogitaWorksheet.run.nextStep')}
               onAnswered={(a) => { if (held !== c.key) answer(c, a); }}
+              {...(c.finding === undefined || !ws.extended ? {} : { after: () => <AddedCard plan={ctx.whole} state={ctx.state} finding={c.finding!} onOpen={() => ctx.openTab('notatnik')} /> })}
               extra={c.role === 'step' && !last ? <p className="cg-muted ws-carry">{t('cogitaWorksheet.run.carryOn')}</p> : undefined}
               onDone={onRelease} />
           </div>
@@ -216,7 +222,7 @@ export function TaskRun({ ctx, task }: { ctx: RunCtx; task: WsTaskPlan }) {
   const showSummary = summary || (view.complete && run.held === null && view.asked > 0);
   const again = () => { setSince(Date.now()); setHow(offerSelf ? null : 'steps'); setSummary(false); run.reset(); };
   const showHint = () => ctx.write(positionHint(ctx.whole, ctx.position, hintEvent(id, hints + 1), Date.now(), ws.ref));
-  const uses = w.uses.map((u) => ws.resources.find((r) => r.id === u)).filter((r) => r !== undefined);
+  const uses = w.uses.map((u) => ws.resources.find((r) => r.id === u.trim())).filter((r) => r !== undefined);
   const methods = w.methods.map((m) => ws.methods.find((x) => x.id === m)).filter((m) => m !== undefined);
   const resAvail = useMemo(() => resourceAvailability(ws, ctx.state.done), [ws, ctx.state.done]);
   const avail = useMemo(() => taskAvailability(ws, ctx.state.done), [ws, ctx.state.done]);
@@ -240,8 +246,9 @@ export function TaskRun({ ctx, task }: { ctx: RunCtx; task: WsTaskPlan }) {
         {task.phase !== null && <span className="ws-chip">{task.phase.name} · {t(`cogitaWorksheet.purpose.${task.phase.purpose}`)}</span>}
         <h3>{taskName(t, ctx.whole, id)}</h3>
       </header>
-      {w.text !== '' && <div className="ws-task-text"><Markup text={withFindings(w.text, ctx.whole, ctx.state, '…')} /></div>}
-      <Inputs ctx={ctx} task={id} />
+      {w.image !== undefined && <PictureView picture={w.image} className="wsp-task-image" />}
+      {w.text !== '' && <div className="ws-task-text"><WsMarkup text={withFindings(w.text, ctx.whole, ctx.state, '…')} ws={ws} avail={resAvail} /></div>}
+      {ws.extended ? <OrientBlock plan={ctx.whole} state={ctx.state} task={id} /> : <Inputs ctx={ctx} task={id} />}
       {!ws.extended && <SharedData data={ws.data} />}
       {uses.length > 0 && (
         <section className="wsp-uses" data-wsp-uses={uses.length}>
@@ -332,10 +339,13 @@ function TaskSummary({ ctx, task, items, log, self, next, onAgain }: {
           <ul>
             {findings.map((f) => {
               const v = verifiedValue(ctx.whole, ctx.state, f.id);
+              /* L3 — mit Aussage: der Satz, wie er im Notizbuch steht (die eigene Antwort klein darunter). */
+              const note = v === null ? null : noteText(ctx.whole, ctx.state, f.id);
               return (
                 <li key={f.id} data-wsp-verified={f.id}>
-                  <span>{f.name}</span>
-                  {v === null ? <span className="cg-muted">{t('cogitaWorkspace.notebook.pending')}</span> : <ValueText value={v.value} />}
+                  {note !== null && note.statement
+                    ? <span className="wsp-note-text is-statement" data-wsp-statement=""><WsMarkup text={note.text} ws={ctx.whole.ws} /></span>
+                    : <><span>{f.name}</span>{v === null ? <span className="cg-muted">{t('cogitaWorkspace.notebook.pending')}</span> : <ValueText value={v.value} />}</>}
                 </li>
               );
             })}

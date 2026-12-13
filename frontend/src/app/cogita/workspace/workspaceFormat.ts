@@ -93,8 +93,10 @@ export const WORKSPACE_EXAMPLE: Readonly<Record<string, unknown>> = {
     findings: [
       { id: 'f-ph', name: 'pH próbki A', type: 'number', task: 't-odczyt', question: `${P}/q/ws-ph` },
       { id: 'f-temp', name: 'Temperatura wody', type: 'measurement', unit: '°C', task: 't-odczyt', value: 18, note: 'podał ogrodnik' },
-      { id: 'f-odczyn', name: 'Odczyn próbki A', type: 'classification', task: 't-odczyn', question: `${P}/q/ws-odczyn` },
-      { id: 'f-przyczyna', name: 'Przyczyna', type: 'conclusion', task: 't-przyczyna', question: `${P}/q/ws-przyczyna`, verify: 'own' }
+      { id: 'f-odczyn', name: 'Odczyn próbki A', type: 'classification', task: 't-odczyn', question: `${P}/q/ws-odczyn`,
+        statement: 'Próbka A ma odczyn {{value}} (pH {{finding:f-ph}}).' },
+      { id: 'f-przyczyna', name: 'Przyczyna', type: 'conclusion', task: 't-przyczyna', question: `${P}/q/ws-przyczyna`, verify: 'own',
+        statement: 'Najbardziej prawdopodobna przyczyna: {{value}}.' }
     ],
     phases: [{
       id: 'p1', name: 'Badanie', purpose: 'core',
@@ -130,7 +132,7 @@ export const WORKSPACE_EXAMPLE: Readonly<Record<string, unknown>> = {
 
 const KEYS = [
   's00Title', 's01Head', 's02Layers', 's03Brief', 's04Resources', 's05Methods', 's06Tasks', 's07Content', 's08Findings', 's09Verified',
-  's10Deliverable', 's11Assessment', 's20Provenance', 's21Status', 's22Criteria', 's23Assembly', 's24Teach', 's12Graph', 's13Ids', 's14Questions', 's15Print', 's16Checks', 's17Setup', 's18Guide', 's19Example'
+  's10Deliverable', 's11Assessment', 's20Provenance', 's21Status', 's22Criteria', 's23Assembly', 's24Teach', 's25Labs', 's12Graph', 's13Ids', 's14Questions', 's15Print', 's16Checks', 's17Setup', 's18Guide', 's19Example'
 ] as const;
 
 /** Der Abschnitt „Workspaces" (in der Sprache, die beim Lesen gilt — nie beim Laden des Moduls). */

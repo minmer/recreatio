@@ -425,7 +425,8 @@
       "finding": "ustalenie {name}",
       "resource": "materiał {name}",
       "method": "metoda {name}",
-      "deliverable": "wynik"
+      "deliverable": "wynik",
+      "brief": "zlecenie"
     },
     "inResource": "{doc}, materiał {resource}",
     "passage": {
@@ -569,6 +570,23 @@
     "teachGivesAnswer": {
       "message": "{doc}, {at}: ścieżka nauki pominęła kroki, które zdradziłyby odpowiedź zadania: {list}.",
       "fix": "Daj tym pytaniom bazy inną wartość niż w zadaniu albo usuń {{finding:…}} ze slajdu — ścieżka ma uczyć metody, nie odpowiedzi."
+    },
+    "inPicture": "{doc}, obraz w: {at}",
+    "findingNoStatement": {
+      "message": "{doc}, {at}: ustalenie typu tak/nie lub wyboru nie ma „statement” — w notatniku stałaby tylko surowa odpowiedź.",
+      "fix": "Wpisz w „statement” jedno samodzielne, odpowiednio ostrożne zdanie ({{value}} = sprawdzona wartość). Jeśli po błędnej odpowiedzi wniosek trzeba ująć inaczej, dodaj „statementIfRight” / „statementIfWrong” — oba podają poprawny wniosek."
+    },
+    "statementPlaceholder": {
+      "message": "{doc}, {at}: twierdzenie używa {list}, czego ten warsztat nie zna.",
+      "fix": "Używaj tylko {{value}}, {{finding:<id ustalenia>}} lub {{material:<id materiału>}}."
+    },
+    "materialUnknown": {
+      "message": "{doc}, {at}: materiał {list} nie istnieje.",
+      "fix": "Wskaż materiał tego arkusza albo wspólny jako „@nazwa-arkusza#id-materiału” — arkusz musi być w tej bazie i mieć ten materiał."
+    },
+    "imageNoAlt": {
+      "message": "{doc}, {at}: obraz bez „alt” ({list}).",
+      "fix": "Napisz w „alt”, co pokazuje obraz — dla uczących się, którzy go nie widzą, i gdy się nie wczyta."
     }
   }
 }

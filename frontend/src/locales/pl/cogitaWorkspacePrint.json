@@ -47,7 +47,8 @@
       "few": "najwyżej {count} karty",
       "many": "najwyżej {count} kart",
       "other": "najwyżej {count} karty"
-    }
+    },
+    "valueSlot": "__________"
   },
   "key": {
     "findings": "Ustalenia — wartości z klucza",
@@ -77,6 +78,8 @@
       "before": "„{a}” przed „{b}”",
       "and": " i ",
       "or": " lub "
-    }
+    },
+    "statement": "W notatniku: {text}",
+    "statementIfWrong": "Po złej odpowiedzi: {text}"
   }
 }

@@ -21,3 +21,12 @@
 .wsp-section { break-inside: avoid; margin-top: var(--wk-space-2); }
 .wsp-status { font-style: italic; }
 .wsp-key-criteria { margin-top: var(--wk-space-2); }
+
+/* 2026-12-13 (L3, L5) — Bilder, Orientierung und Aussagen auf dem Blatt und im Schlüssel. */
+.wsp-print-picture { margin: 0.4rem 0; break-inside: avoid; }
+.wsp-print-picture img { max-width: 100%; max-height: 9cm; }
+.wsp-print-orient { margin: 0.3rem 0; display: grid; gap: 0.2rem; }
+.wsp-print-orient > div { display: grid; grid-template-columns: 9rem 1fr; gap: 0.5rem; }
+.wsp-print-orient dt { font-weight: 700; }
+.wsp-print-orient dd { margin: 0; }
+.wsp-print-statement { display: block; margin-top: 0.15rem; }

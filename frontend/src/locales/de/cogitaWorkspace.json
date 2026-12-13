@@ -206,5 +206,41 @@
     "reveal": "Alles zeigen",
     "locks": "Sperren beachten",
     "reset": "Zurücksetzen"
+  },
+  "lab": {
+    "material": {
+      "locked": "Dieses Material öffnet sich später — erledige zuerst die Aufgaben, die es braucht.",
+      "from": "Gemeinsames Material aus „{sheet}“"
+    },
+    "intro": {
+      "start": "Beginnen — Aufgabenkarte zeigen",
+      "toMap": "Zur Aufgabenkarte"
+    },
+    "orient": {
+      "label": "Orientierung",
+      "known": "Was wir wissen",
+      "discover": "Was wir herausfinden",
+      "why": "Warum es wichtig ist"
+    },
+    "added": {
+      "title": "Ins Notizbuch aufgenommen",
+      "given": "Deine Antwort: {given}"
+    },
+    "map": {
+      "label": "Aufgabenkarte",
+      "view": "Aufgaben zeigen als",
+      "asMap": "Karte",
+      "asList": "Liste",
+      "locked": "gesperrt — öffne sie, um zu sehen, was zuerst kommt",
+      "progress": "begonnen",
+      "ready": "bereit",
+      "toResult": "Ergebnis öffnen",
+      "review": "Noch einmal ansehen",
+      "continue": "Weiter",
+      "open": "Aufgabe öffnen"
+    },
+    "notebook": {
+      "details": "Details: Art, Aufgabe, deine Eingabe und der geprüfte Wert, Quellen"
+    }
   }
 }

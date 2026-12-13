@@ -19,8 +19,9 @@ import { t } from '../../../core/i18n';
 import type { Purpose, SharedValue } from '../../layers/layers';
 import {
   briefOf, DELIVERABLE, statusOf, taskItems, tasksOf, type Brief, type Condition, type Criteria, type DataTable, type FindingStatus, type FindingType, type PassageRef,
-  type ResourceKind, type Workspace
+  type Orientation, type Picture, type ResourceKind, type Workspace, resourcesOf
 } from '../../workspace/workspace';
+import { fillStatement, hasStatement, materialPlain, statementTemplate } from '../../workspace/workspaceLab';
 import { assemblyPool, assemblySections, resolveNeed } from '../../workspace/workspaceGraph';
 import type { PlannedItem, WorkspacePlan, WsTaskPlan } from '../../workspace/workspacePlan';
 import { findingText } from '../../workspace/workspaceState';
@@ -37,7 +38,7 @@ export type PrintNeed =
 
 /** Ein Stück einer Aufgabe auf dem Blatt. */
 export type PaperItem =
-  | { readonly kind: 'text'; readonly text: string }
+  | { readonly kind: 'text'; readonly text: string; readonly image?: Picture }
   | { readonly kind: 'line'; readonly role: 'question' | 'formula' | 'step' | 'final'; readonly index: number; readonly label: string; readonly prompt: string; readonly unit: string }
   | { readonly kind: 'resource'; readonly name: string }
   | { readonly kind: 'slides'; readonly names: readonly string[] }
@@ -55,6 +56,9 @@ export interface WsPrintTask {
   readonly uses: readonly string[];
   readonly methods: readonly string[];
   readonly items: readonly PaperItem[];
+  /** L5 — das Bild der Aufgabe; L2 — ihre Orientierung (verfasst; auf Papier ohne abgeleitete Werte). */
+  readonly image?: Picture;
+  readonly orient?: Orientation;
 }
 
 export interface WsPrintPhase {
@@ -88,6 +92,8 @@ export interface WsPrintMethod {
   readonly slides: readonly string[];
   readonly flows: readonly string[];
   readonly sources: readonly PassageRef[];
+  /** L6 — die Abbildungen der Methode. */
+  readonly images?: readonly Picture[];
 }
 
 /** Eine Zeile im Heft der Befunde (leer zum Ausfüllen — außer ein gegebener Wert ohne Frage). */
@@ -100,6 +106,8 @@ export interface WsPrintFinding {
   readonly task: number;
   /** Ein vom Autor gegebener Wert OHNE Frage (ein übergebener Messwert) — kein Schlüssel, steht deshalb auf dem Blatt. */
   readonly given?: string;
+  /** L3 — die Aussage zum Ergänzen ({{value}} = eine Lücke). */
+  readonly statement?: string;
   /** X8 — der Erkenntnisstand, wenn der Autor ihn gesetzt hat. */
   readonly status?: FindingStatus;
 }
@@ -169,12 +177,12 @@ function taskNumber(ws: Workspace, id: string): number {
 
 /** `{{finding:<id>}}` auf dem Blatt: eine Lücke mit dem Namen des Befunds (der Wert steht im Heft des Schülers, nie hier). */
 export function paperText(text: string, ws: Workspace): string {
-  return text.replace(/\{\{finding:([^}|]+)\}\}/g, (_, id: string) => t('cogitaWorkspacePrint.sheet.findingSlot', { name: ws.findings.find((f) => f.id === id.trim())?.name ?? id.trim() }));
+  return materialPlain(text, (id) => resourcesOf(ws).find((r) => r.id === id)?.name ?? null).replace(/\{\{finding:([^}|]+)\}\}/g, (_, id: string) => t('cogitaWorkspacePrint.sheet.findingSlot', { name: ws.findings.find((f) => f.id === id.trim())?.name ?? id.trim() }));
 }
 
 /** `{{finding:<id>}}` im Schlüssel: der Schlüsselwert. */
 function keyText(text: string, plan: WorkspacePlan): string {
-  return text.replace(/\{\{finding:([^}|]+)\}\}/g, (all, id: string) => { const k = plan.findings.get(id.trim())?.key; return k == null ? all : findingText(k); });
+  return materialPlain(text, (id) => resourcesOf(plan.ws).find((r) => r.id === id)?.name ?? null).replace(/\{\{finding:([^}|]+)\}\}/g, (all, id: string) => { const k = plan.findings.get(id.trim())?.key; return k == null ? all : findingText(k); });
 }
 
 const isExplain = (c: PlannedItem): boolean => c.kind === 'text' && c.role === 'explain' && c.when === undefined;
@@ -197,7 +205,7 @@ function paperItems(ws: Workspace, p: WsTaskPlan, space: number, nameOf: NameOf)
       if (c.role === 'final' && !spaced && space > 0) { out.push({ kind: 'space', lines: space }); spaced = true; }
       if (c.role === 'step') step += 1;
       out.push(lineOf(ws, c, c.role === 'step' ? step : 0));
-    } else if (isExplain(c) && c.kind === 'text') out.push({ kind: 'text', text: paperText(c.text, ws) });
+    } else if (isExplain(c) && c.kind === 'text') out.push({ kind: 'text', text: paperText(c.text, ws), ...(c.image === undefined ? {} : { image: c.image }) });
     else if (c.kind === 'resource') out.push({ kind: 'resource', name: ws.resources.find((r) => r.id === c.resource)?.name ?? c.resource });
     else if (c.kind === 'slide') out.push({ kind: 'slides', names: c.slides.map(nameOf) });
     else if (c.kind === 'flow') out.push({ kind: 'flow', name: nameOf(c.flow) });
@@ -228,7 +236,12 @@ export function workspacePrint(sheet: SheetPlan, plan: WorkspacePlan, nameOf: Na
           needs: needsOf(ws, plan, task.needs),
           uses: task.uses.map((id) => ws.resources.find((r) => r.id === id)?.name ?? id),
           methods: task.methods.map((id) => ws.methods.find((m) => m.id === id)?.name ?? id),
-          items: paperItems(ws, p, task.space, nameOf)
+          items: paperItems(ws, p, task.space, nameOf),
+          ...(task.image === undefined ? {} : { image: task.image }),
+          ...(task.orient === undefined ? {} : { orient: {
+            ...(task.orient.known === undefined ? {} : { known: paperText(task.orient.known, ws) }), ...(task.orient.discover === undefined ? {} : { discover: paperText(task.orient.discover, ws) }),
+            ...(task.orient.why === undefined ? {} : { why: paperText(task.orient.why, ws) })
+          } })
         };
       })
     });
@@ -245,13 +258,15 @@ export function workspacePrint(sheet: SheetPlan, plan: WorkspacePlan, nameOf: Na
     })),
     methods: ws.methods.map((m): WsPrintMethod => ({
       id: m.id, name: m.name, ...(m.text === undefined ? {} : { text: m.text }), towers: [...m.towers, ...m.groups].map(nameOf), slides: m.slides.map(nameOf),
-      flows: m.flows.map(nameOf), sources: m.sources.map((s) => ({ work: plainName(s.work), locator: s.locator }))
+      flows: m.flows.map(nameOf), sources: m.sources.map((s) => ({ work: plainName(s.work), locator: s.locator })),
+      ...(m.images.length === 0 ? {} : { images: m.images })
     })),
     phases,
     notebook: ws.findings.map((f): WsPrintFinding => ({
       id: f.id, name: f.name, type: f.type, unit: f.unit ?? '', task: numberOf(plan, f.task) || taskNumber(ws, f.task),
       ...(f.question === undefined && f.value !== undefined ? { given: findingText(f.value) } : {}),
-      ...(statusOf(f.status) === null ? {} : { status: statusOf(f.status)! })
+      ...(statusOf(f.status) === null ? {} : { status: statusOf(f.status)! }),
+      ...(hasStatement(f) ? { statement: paperText(fillStatement(statementTemplate(f, null) ?? '', t('cogitaWorkspacePrint.sheet.valueSlot'), (id) => t('cogitaWorkspacePrint.sheet.findingSlot', { name: ws.findings.find((x) => x.id === id)?.name ?? id })), ws) } : {})
     })),
     deliverable: d === null || dp === null ? null : {
       title: d.title, ...(d.text === undefined ? {} : { text: paperText(d.text, ws) }), needs: needsOf(ws, plan, d.needs),
@@ -290,6 +305,9 @@ export interface KeyFinding {
   readonly value: string;
   readonly own: boolean;
   readonly task: number;
+  /** L3 — die Aussage mit dem Schlüsselwert (und, wenn anders, die nach einer falschen Antwort). */
+  readonly statement?: string;
+  readonly statementIfWrong?: string;
 }
 
 /** X8 — ein Kriterium im Schlüssel: Name, Gewicht, Pflicht, was es prüft (in Worten), die Rückmeldungen. */
@@ -355,7 +373,14 @@ const keyFinding = (plan: WorkspacePlan, id: string): KeyFinding | null => {
   const pf = plan.findings.get(id);
   if (pf === undefined) return null;
   const f = pf.finding;
-  return { id: f.id, name: f.name, value: pf.key === null ? '' : findingText(pf.key), own: f.verify === 'own' || pf.key === null, task: numberOf(plan, f.task) || taskNumber(plan.ws, f.task) };
+  const valueOf = (x: string): string | null => { const k = plan.findings.get(x)?.key; return k == null ? null : findingText(k); };
+  const say = (tpl: string | undefined): string | undefined => (tpl === undefined ? undefined : keyText(fillStatement(tpl, valueOf(f.id), valueOf), plan));
+  const statement = hasStatement(f) ? say(statementTemplate(f, null)) : undefined;
+  const ifWrong = hasStatement(f) ? say(statementTemplate(f, 'wrong')) : undefined;
+  return {
+    id: f.id, name: f.name, value: pf.key === null ? '' : findingText(pf.key), own: f.verify === 'own' || pf.key === null, task: numberOf(plan, f.task) || taskNumber(plan.ws, f.task),
+    ...(statement === undefined ? {} : { statement }), ...(ifWrong === undefined || ifWrong === statement ? {} : { statementIfWrong: ifWrong })
+  };
 };
 
 /** Eine Bedingung in Worten (Teile mit „und", Alternativen mit „oder"). */

@@ -551,6 +551,7 @@
         {
           "id": "f-concl",
           "name": "Period and mass",
+          "statement": "Within the measuring accuracy, the period {{value}} — the mass does not change it.",
           "type": "conclusion",
           "task": "t-concl",
           "question": "@ev/q/p-concl",
@@ -743,6 +744,7 @@
         {
           "id": "f-flame",
           "name": "Flame colour",
+          "statement": "The flame turns {{value}}: an observation, not yet an identification.",
           "type": "choice",
           "task": "t-flame",
           "question": "@ev/q/c-flame",
@@ -751,6 +753,7 @@
         {
           "id": "f-ag",
           "name": "Silver nitrate",
+          "statement": "With silver nitrate: {{value}} — consistent with a chloride.",
           "type": "choice",
           "task": "t-ag",
           "question": "@ev/q/c-ag",
@@ -759,6 +762,7 @@
         {
           "id": "f-id",
           "name": "The salt",
+          "statement": "Flame test and silver nitrate together point to {{value}}; a second test would confirm it.",
           "type": "choice",
           "task": "t-id",
           "question": "@ev/q/c-id",
@@ -1045,6 +1049,7 @@
         {
           "id": "f-image",
           "name": "Figure",
+          "statement": "The lines use {{value}} as their central figure.",
           "type": "choice",
           "task": "t-image",
           "question": "@ev/q/l-image",

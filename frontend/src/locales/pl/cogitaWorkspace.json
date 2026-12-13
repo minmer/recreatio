@@ -210,5 +210,41 @@
     "reveal": "Pokaż wszystko",
     "locks": "Uwzględniaj blokady",
     "reset": "Od nowa"
+  },
+  "lab": {
+    "material": {
+      "locked": "Ten materiał otworzy się później — najpierw wykonaj zadania, których wymaga.",
+      "from": "Wspólny materiał z „{sheet}”"
+    },
+    "intro": {
+      "start": "Zaczynamy — pokaż mapę zadań",
+      "toMap": "Do mapy zadań"
+    },
+    "orient": {
+      "label": "Orientacja",
+      "known": "Co wiemy",
+      "discover": "Czego się dowiemy",
+      "why": "Dlaczego to ważne"
+    },
+    "added": {
+      "title": "Dodano do notatnika",
+      "given": "Twoja odpowiedź: {given}"
+    },
+    "map": {
+      "label": "Mapa zadań",
+      "view": "Pokaż zadania jako",
+      "asMap": "Mapa",
+      "asList": "Lista",
+      "locked": "zamknięte — otwórz, by zobaczyć, co najpierw",
+      "progress": "rozpoczęte",
+      "ready": "gotowe do pracy",
+      "toResult": "Otwórz wynik",
+      "review": "Zobacz jeszcze raz",
+      "continue": "Dalej",
+      "open": "Otwórz zadanie"
+    },
+    "notebook": {
+      "details": "Szczegóły: rodzaj, zadanie, twój wpis i sprawdzona wartość, źródła"
+    }
   }
 }

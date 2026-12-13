@@ -360,3 +360,55 @@ U9. **Back links:** the workspace's "← back" and the story player's "‹ back"
     presenter, which never passed one); kept on their own routes. Keys removed: `cogitaWorkspace.list.locked`,
     `resources.lockedCount`, `lock.opensWhen`. Added: `cogitaWorkspace.brief.context`, `list.lockedSays`, `list.doneOf`,
     `assessment.details`, `notebook.state.*`, `cogitaChoose.stage.wayItem`; `cogitaChoose.part.showsBlock/showsTall` reworded.
+
+## L — labs: introduction, task map, statements, shared materials, images (eight imported chemistry labs as test cases, 2026-12-14)
+
+L1. **Inspect first.** Already there: brief (role, context, objective, success, constraints), `needs` graph with `graphLayout`
+    (editor only), findings with submitted vs verified (`ws:s` keeps the original text and grade), resources incl. media/graphic/
+    slides, methods with towers/groups/sources, `{{finding:}}` in texts, media infrastructure (`mediaDocOf`, `MediaView`,
+    `GraphicView`). Missing: a learner view of the graph, orientation per task, statements, cross-workspace materials, images
+    outside resources, method kinds/illustrations. Everything new is optional, read by `workspace.ts`, written only when present,
+    and counted in `NEW_TASK` (`orient`, `image`) so an old sheet stays an old sheet.
+L2. **Introduction** only for an extended workspace with a brief that has something to say (`hasIntro`), shown once per device/
+    account (open-parts group `intro`, key `seen`; never in present mode, never over an opened phase/task). „Start" goes to the
+    map; the Zlecenie tab shows the same page any time. **Task map** only when tasks build on each other (`hasMap`: an edge whose
+    target is not the result — a single task feeding the result is no way); default view then, list one click away (group `view`).
+    Drawn as SVG + `foreignObject` buttons (no inline styles: style ratchet), levels top-down, a wide level wraps after as many
+    nodes as fit (measured in an effect; 4 before measuring) — the drive showed 17 independent tasks running far right, with the
+    dependent ones centred out of sight. Selecting a node shows its card (orientation, lock reasons, do-first, open). Back from a
+    task selects that task again. In map view the extra „Start worksheet" button is gone (the card opens the next task).
+L3. **Orientation** replaces the old "inputs" box for extended workspaces: authored `orient.known/discover/why`, plus derived facts —
+    the verified findings the task needs (directly or through a needed task), shown as their statements (ready) or named (not yet).
+    `discover` defaults to the names of the task's findings. Nothing to say → no box (old sheets: unchanged inputs box).
+L4. **Statements.** `statement` / `statementIfRight` / `statementIfWrong` with `{{value}}` (checked value + unit), `{{finding:id}}`,
+    `{{material:id}}`. Choice of template: right → IfRight ?? statement; wrong/partly → IfWrong ?? statement ?? IfRight; nothing
+    answered → statement ?? IfRight. The notebook always shows the correct conclusion (the value is the verified one, never the
+    wrong submission); the learner's answer is a small "your answer" line only when it differs and stays in `ws:s` for assessment.
+    After answering, `ContextQuestion` gets an optional `after` slot: the card "Added to your notebook" with exactly that sentence.
+L5. **Which findings need a statement** (`workspace.findingNoStatement`, should): type `choice`, or a finding behind a truefalse/one/
+    many question — that is where a raw answer ("No, it separates …") is not a sentence. Numbers and own texts read fine as
+    "name: value". Existing fixtures (sample, evidence, the history generator) were given statements; the checks fixture "broken"
+    expects the code.
+L6. **Shared materials** as `@<sheet lasting name>#<resource id>` — the `#` keeps the importer from resolving it, so it exports as
+    written and survives re-imports. A material library is just a worksheet with resources and no tasks (no new doc kind).
+    Resolved at open (`withMaterials`, one hop: a library's own shared links are not followed → no cycles), added as read-only
+    resources with id = the reference, open from the start, never written back. Unknown references: `workspace.materialUnknown`
+    (must) in the editor, the import preview and the world checks (lookup over the base's worksheets).
+L7. **Scroll and clipping.** Cause: one scroll box (`.wsp-scroll`, or the window in page flow) for all views — switching tab or
+    opening a task kept the previous offset, so the new view began mid-way with its head cut off; in page flow the window stayed
+    below the workspace's top. Fix: offset kept per view (tab + task); a new view starts at 0 (own box) or brings the shell's top
+    into view (page flow); returning restores the remembered offset. The drive now asserts for every tab at 1400×900 and 400×800:
+    first element whole and uncovered at scroll 0, the end reachable, the bar covering nothing; plus intro → map → task → back.
+L8. **Images**: `image` (+ `alt`, `caption`) on brief, task, text content item (text may then be empty), `images` on a method; also
+    readable as an object `{media|graphic|ref, alt, caption}`. Media or graphics by `@name` (resolved by the importer like any
+    link); drawn with the existing `MediaView`/`GraphicView`; missing target = `layer.linkGone`, missing alt = `workspace.imageNoAlt`
+    (should). Printed in sheet and key.
+L9. **Icons instead of words**: resource kinds and method kinds as icons (word in title/aria-label), map/list switch, orientation
+    rows (book / search / bulb), notebook details behind ⓘ (status, task, submitted vs checked), the in-result chip and place "+".
+    Method `kind` is free text; known kinds (technique, instrument, model, rule, …) get an icon, others a neutral one; `icon`
+    overrides with a name from `ui/icons.tsx`.
+L10. **Statements in print**: on the sheet the statement with a gap instead of the value (`{{finding:}}` → its name in brackets,
+    `{{material:}}` → the material's name); in the key the statement with the key value and, where it differs, the wrong-answer framing.
+L11. **The MCP example** got statements on its classification and conclusion findings (they are behind one/many questions); the format
+    text has a new section `s25Labs`; `guide-workspaces` §17 (with a neutral account of what the eight labs lacked and a migration
+    note) and a checklist line.

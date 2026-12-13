@@ -7,7 +7,7 @@
 import { useT } from '../../../core/i18n';
 import type { ContentItem, QuestionRole, TextRole, Workspace } from '../../workspace/workspace';
 import { moveItem, newItem, questionDataFor, replaceIn } from './editModel';
-import { DocPick, QuestionField, RefList, RowTools, useEdit } from './pickers';
+import { DocPick, PictureField, QuestionField, RefList, RowTools, useEdit, useSharedMaterials } from './pickers';
 
 const TEXT_ROLES: readonly TextRole[] = ['explain', 'feedback', 'conclusion'];
 const QUESTION_ROLES: readonly QuestionRole[] = ['question', 'formula', 'step', 'final'];
@@ -20,6 +20,7 @@ export function ContentItems({ ws, items, task, onChange }: {
   onChange: (items: ContentItem[]) => void;
 }) {
   const t = useT();
+  const shared = useSharedMaterials(ws.id);
   const { owner, makeQuestion } = useEdit();
   const put = (i: number, c: ContentItem) => onChange(replaceIn(items, i, c));
   const own = task === null ? [] : ws.findings.filter((f) => f.task === task);
@@ -62,6 +63,7 @@ export function ContentItems({ ws, items, task, onChange }: {
                   )}
                 </div>
                 {c.role === 'feedback' && !items.slice(0, i).some((x) => x.kind === 'question') && <small className="wse-bad">{t('cogitaWorkspaceEditor.content.feedbackFirst')}</small>}
+                <PictureField label={t('cogitaWorkspaceEditor.lab.image.item')} value={c.image} onChange={(image) => { const { image: _i, ...rest } = c; put(i, image === undefined ? rest : { ...rest, image }); }} />
               </>
             )}
             {c.kind === 'slide' && <RefList label={t('cogitaWorkspaceEditor.content.slides')} kinds={['slide']} values={c.slides} onChange={(slides) => put(i, { ...c, slides })} />}
@@ -70,8 +72,9 @@ export function ContentItems({ ws, items, task, onChange }: {
               <label className="wk-field"><span>{t('cogitaWorkspaceEditor.content.kind.resource')}</span>
                 <select value={c.resource} onChange={(e) => put(i, { ...c, resource: e.target.value })}>
                   <option value="">{t('common.choose')}</option>
-                  {c.resource !== '' && !ws.resources.some((r) => r.id === c.resource) && <option value={c.resource}>{t('cogitaWorkspaceEditor.missingRef', { ref: c.resource })}</option>}
-                  {ws.resources.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                  {c.resource !== '' && !ws.resources.some((r) => r.id === c.resource) && !shared.some((r) => r.id === c.resource) && <option value={c.resource}>{t('cogitaWorkspaceEditor.missingRef', { ref: c.resource })}</option>}
+                  {ws.resources.filter((r) => r.shared === undefined).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                  {shared.length > 0 && <optgroup label={t('cogitaWorkspaceEditor.lab.material.shared')}>{shared.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</optgroup>}
                 </select>
               </label>
             )}

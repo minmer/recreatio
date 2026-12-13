@@ -8,11 +8,17 @@ import { useT } from '../../../core/i18n';
 import { Loading } from '../../../ui/Loading';
 import type { Card } from '../../cardBasics';
 import type { Learner } from '../../learn';
-import { Markup, useCtx } from '../../ui';
+import { useCtx } from '../../ui';
 import type { Method } from '../../workspace/workspace';
 import type { WorkspacePlan } from '../../workspace/workspacePlan';
 import { entityOf, PassageView, SlidesView, taskName } from './bits';
 import { Fold, useFolds } from './Fold';
+import { ICON_PATHS, Icon, type IconName } from '../../../ui/icons';
+import { PictureView, WsMarkup } from './LabBits';
+
+/** 2026-12-13 (L6) — das Zeichen einer Methode: "icon" (aus der Sammlung der App), sonst nach "kind", sonst die Glühbirne. */
+const KIND_ICON: Readonly<Record<string, IconName>> = { technique: 'settings', procedure: 'flow', concept: 'bulb', tool: 'table', safety: 'shield', reference: 'book', calculation: 'hash' };
+export const methodIcon = (m: Method): IconName => (m.icon !== undefined && m.icon in ICON_PATHS ? m.icon as IconName : KIND_ICON[m.kind ?? ''] ?? 'bulb');
 
 const FlowItem = lazy(() => import('./FlowItem'));
 
@@ -23,7 +29,8 @@ function MethodCard({ method, plan, cards, learner, onOpenTask }: { method: Meth
   const usedBy = plan.ws.phases.flatMap((p) => p.tasks).filter((k) => k.methods.includes(m.id));
   return (
     <div className="wsp-method" data-wsp-method={m.id}>
-      {m.text !== undefined && <Markup text={m.text} />}
+      {m.text !== undefined && <WsMarkup text={m.text} ws={plan.ws} />}
+      {m.images.length > 0 && <div className="wsp-method-images" data-wsp-method-images={m.images.length}>{m.images.map((p, i) => <PictureView key={`${p.ref}:${i}`} picture={p} />)}</div>}
       {m.towers.length > 0 && (
         <div className="wsp-method-links" data-wsp-method-towers={m.towers.length}>
           <span className="cg-muted">{t('cogitaWorkspace.methods.towers')}</span>
@@ -67,7 +74,7 @@ export function MethodsTab({ plan, cards, learner, onOpenTask }: { plan: Workspa
     <section className="wsp-pane" data-wsp-pane="metody" data-wsp-methods={plan.ws.methods.length}>
       <h3 className="wsp-pane-title">{t('cogitaWorkspace.tabs.metody')}</h3>
       {plan.ws.methods.map((m) => (
-        <Fold key={m.id} folds={folds} id={`method:${m.id}`} className="wsp-method-fold" summary={<span className="wsp-fold-name">{m.name}</span>}>
+        <Fold key={m.id} folds={folds} id={`method:${m.id}`} className="wsp-method-fold" summary={<><Icon name={methodIcon(m)} /><span className="wsp-fold-name">{m.name}</span></>}>
           <MethodCard method={m} plan={plan} cards={cards} learner={learner} onOpenTask={onOpenTask} />
         </Fold>
       ))}

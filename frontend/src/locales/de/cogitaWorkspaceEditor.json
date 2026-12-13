@@ -253,5 +253,38 @@
     "addAlt": "Alternative hinzufügen (oder)",
     "metText": "Rückmeldung, wenn erfüllt",
     "unmetText": "Rückmeldung, wenn nicht erfüllt"
+  },
+  "lab": {
+    "image": {
+      "doc": "Bild (Medium oder Grafik dieser Baza)",
+      "media": "Medien",
+      "graphic": "Grafiken",
+      "alt": "Alternativtext (was es zeigt)",
+      "caption": "Bildunterschrift",
+      "cover": "Titelbild der Einführung",
+      "task": "Bild zur Einführung der Aufgabe",
+      "item": "Bild"
+    },
+    "orient": {
+      "heading": "Orientierung vor der Aufgabe",
+      "says": "Ein leeres „Was wir wissen“ füllt sich aus den Befunden, die die Aufgabe braucht. Leeres wird nicht gezeigt."
+    },
+    "method": {
+      "kind": "Art der Erklärung (Symbol)",
+      "images": "Abbildungen",
+      "imageN": "Abbildung {n}",
+      "addImage": "Abbildung hinzufügen"
+    },
+    "statement": {
+      "heading": "Im Notizbuch",
+      "says": "Ein vollständiger, eingeordneter Satz statt der rohen Antwort. {{value}} = der geprüfte Wert, {{finding:id}} = ein anderer Befund, {{material:id}} = ein Verweis auf ein Material. Immer den richtigen Schluss nennen.",
+      "statement": "Aussage",
+      "statementIfRight": "Aussage nach richtiger Antwort (optional)",
+      "statementIfWrong": "Aussage nach falscher Antwort (optional)"
+    },
+    "material": {
+      "shared": "Gemeinsames Material anderer Arkusze",
+      "option": "{name} · {sheet}"
+    }
   }
 }

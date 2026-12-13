@@ -22,6 +22,7 @@ import {
 } from './print/workspacePrint';
 import { PhaseHead, PurposeLegend } from './WorksheetRun';
 import { answerKey, cardLookup, planSheet, printSheet, sharedValueText, type PrintLine, type PrintTask } from './worksheetModel';
+import { PictureView } from './run/LabBits';
 import './worksheet.css';
 import './print/workspacePrint.css';
 
@@ -241,7 +242,7 @@ function PaperItems({ items }: { items: readonly PaperItem[] }) {
     <>
       {items.map((c, i) => {
         switch (c.kind) {
-          case 'text': return <Markup key={i} text={c.text} />;
+          case 'text': return <div key={i}>{c.image !== undefined && <PictureView picture={c.image} className="wsp-print-picture" />}{c.text !== '' && <Markup text={c.text} />}</div>;
           case 'line': return <PaperLine key={i} item={c} />;
           case 'resource': return <p key={i} className="wsp-pointer">{t('cogitaWorkspacePrint.sheet.resourceItem', { name: c.name })}</p>;
           case 'slides': return <p key={i} className="wsp-pointer">{t('cogitaWorkspacePrint.sheet.slideItem', { names: c.names.join(', ') })}</p>;
@@ -266,7 +267,15 @@ function WsPaperTask({ task }: { task: WsPrintTask }) {
           {task.methods.length > 0 && <span>{t('cogitaWorkspacePrint.sheet.usesMethods', { list: task.methods.join(', ') })}</span>}
         </p>
       )}
+      {task.image !== undefined && <PictureView picture={task.image} className="wsp-print-picture" />}
       {task.text !== '' && <Markup text={task.text} />}
+      {task.orient !== undefined && (
+        <dl className="wsp-print-orient" data-workspace-orient="">
+          {(['known', 'discover', 'why'] as const).filter((k) => task.orient![k] !== undefined).map((k) => (
+            <div key={k}><dt>{t(`cogitaWorkspace.lab.orient.${k}`)}</dt><dd><Markup text={task.orient![k]!} /></dd></div>
+          ))}
+        </dl>
+      )}
       {task.hints.length > 0 && (
         <p className="ws-paper-hints">{t('cogitaWorksheet.print.hints')} {task.hints.map((h, i) => <span key={i}><TexText text={h} />{i + 1 < task.hints.length ? ' · ' : ''}</span>)}</p>
       )}
@@ -289,6 +298,7 @@ function WsSheet({ paper }: { paper: ExtendedPrint }) {
       {b !== null && (
         <section className="ws-story wsp-brief" data-workspace-brief="">
           <h2>{t('cogitaWorkspacePrint.sheet.brief')}</h2>
+          {b.image !== undefined && <PictureView picture={b.image} className="wsp-print-picture wsp-cover" />}
           {b.role !== undefined && <p><strong>{t('cogitaWorkspacePrint.sheet.role')}</strong> {b.role}</p>}
           {b.objective !== undefined && <p><strong>{t('cogitaWorkspacePrint.sheet.objective')}</strong> {b.objective}</p>}
           {b.context !== undefined && <Markup text={b.context} />}
@@ -332,6 +342,7 @@ function WsSheet({ paper }: { paper: ExtendedPrint }) {
             <section key={m.id} className="wsp-method" data-workspace-method={m.id}>
               <h3>{m.name}</h3>
               {m.text !== undefined && <Markup text={m.text} />}
+              {m.images !== undefined && m.images.map((p, i) => <PictureView key={i} picture={p} className="wsp-print-picture" />)}
               {m.towers.length > 0 && <p className="wsp-pointer">{t('cogitaWorkspacePrint.sheet.towers', { names: m.towers.join(', ') })}</p>}
               {m.sources.length > 0 && <p className="wsp-pointer">{t('cogitaWorkspacePrint.sheet.sources', { list: m.sources.map((s) => (s.locator === '' ? s.work : `${s.work}, ${s.locator}`)).join('; ') })}</p>}
               {m.slides.length > 0 && <p className="wsp-pointer">{t('cogitaWorkspacePrint.sheet.slides', { names: m.slides.join(', ') })}</p>}
@@ -363,7 +374,7 @@ function WsSheet({ paper }: { paper: ExtendedPrint }) {
                 <tr key={f.id} data-workspace-finding={f.id}>
                   <td className="ws-data-value">{f.task > 0 ? f.task : ''}</td>
                   <td>{f.name}{f.status !== undefined && <small className="wsp-status" data-workspace-status={f.status}> · {t(`cogitaWorkspace.status.${f.status}`)}</small>}</td>
-                  <td className="wsp-write">{f.given ?? ''}</td>
+                  <td className="wsp-write">{f.given ?? ''}{f.statement !== undefined && <small className="wsp-print-statement" data-workspace-statement="">{f.statement}</small>}</td>
                   <td>{f.unit}</td>
                 </tr>
               ))}
@@ -454,7 +465,9 @@ function KeyFindings({ findings }: { findings: ExtendedKey['findings'] }) {
       {findings.map((f) => (
         <div key={f.id} className="ws-key-row" data-workspace-key-finding={f.id}>
           <dt>{f.name}</dt>
-          <dd><TexText text={f.value === '' ? t('cogitaWorkspacePrint.key.noKey') : f.value} />{f.own && f.value !== '' ? <small className="cg-muted"> ({t('cogitaWorkspacePrint.key.own')})</small> : null}</dd>
+          <dd><TexText text={f.value === '' ? t('cogitaWorkspacePrint.key.noKey') : f.value} />{f.own && f.value !== '' ? <small className="cg-muted"> ({t('cogitaWorkspacePrint.key.own')})</small> : null}
+            {f.statement !== undefined && <span className="wsp-print-statement" data-workspace-key-statement="">{t('cogitaWorkspacePrint.key.statement', { text: f.statement })}</span>}
+            {f.statementIfWrong !== undefined && <span className="wsp-print-statement" data-workspace-key-statement-wrong="">{t('cogitaWorkspacePrint.key.statementIfWrong', { text: f.statementIfWrong })}</span>}</dd>
         </div>
       ))}
     </dl>

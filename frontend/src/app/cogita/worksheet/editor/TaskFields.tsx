@@ -7,11 +7,11 @@
 import { useEffect, useRef } from 'react';
 import { useT } from '../../../core/i18n';
 import { mergeLinks } from '../../layers/layers';
-import type { WsTask, Workspace } from '../../workspace/workspace';
+import type { Orientation, WsTask, Workspace } from '../../workspace/workspace';
 import type { LockReason, WorkspaceProblem } from '../../workspace/workspaceGraph';
 import { ContentItems } from './ContentItems';
 import { CriteriaFields } from './CriteriaFields';
-import { GroupsField, IdField, LinesField, NeedsField, PickMany, ProblemList, QuestionField, RefList, reasonText, RowTools } from './pickers';
+import { GroupsField, IdField, LinesField, NeedsField, PickMany, PictureField, ProblemList, QuestionField, RefList, reasonText, RowTools, useSharedMaterials } from './pickers';
 import { moveItem } from './editModel';
 import { TeachFields } from './TeachFields';
 
@@ -24,6 +24,14 @@ export function TaskFields({ ws, task, n, focus, reasons, problems, onChange, on
   const box = useRef<HTMLDetailsElement | null>(null);
   useEffect(() => { if (focus && box.current !== null) { box.current.open = true; box.current.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }, [focus]);
   const bad = problems.some((p) => p.level === 'must');
+  const shared = useSharedMaterials(ws.id);
+  /* L2 — die Orientierung: was wir wissen (leer: aus den Befunden, die die Aufgabe braucht), was wir herausfinden, warum. */
+  const o: Orientation = task.orient ?? {};
+  const setOrient = (patch: Partial<Orientation>) => {
+    const next = { ...o, ...patch };
+    const clean = Object.fromEntries(Object.entries(next).filter(([, v]) => typeof v === 'string' && v.trim() !== '')) as Orientation;
+    onChange({ orient: Object.keys(clean).length === 0 ? undefined : clean } as Partial<WsTask>);
+  };
   return (
     <details ref={box} className={`ws-edit-task wse-task${bad ? ' is-bad' : ''}`} open={task.title === '' || focus} data-worksheet-edit-task={task.id}>
       <summary>
@@ -36,10 +44,18 @@ export function TaskFields({ ws, task, n, focus, reasons, problems, onChange, on
         <IdField ws={ws} kind="task" id={task.id} onRename={onRename} />
       </div>
       <label className="wk-field"><span>{t('cogitaWorksheet.edit.text')}</span><textarea rows={3} value={task.text} onChange={(e) => onChange({ text: e.target.value })} /></label>
+      <fieldset className="wse-orient" data-wse-orient="">
+        <legend>{t('cogitaWorkspaceEditor.lab.orient.heading')}</legend>
+        <small className="cg-muted">{t('cogitaWorkspaceEditor.lab.orient.says')}</small>
+        <label className="wk-field"><span>{t('cogitaWorkspace.lab.orient.known')}</span><textarea rows={2} value={o.known ?? ''} onChange={(e) => setOrient({ known: e.target.value })} /></label>
+        <label className="wk-field"><span>{t('cogitaWorkspace.lab.orient.discover')}</span><textarea rows={2} value={o.discover ?? ''} onChange={(e) => setOrient({ discover: e.target.value })} /></label>
+        <label className="wk-field"><span>{t('cogitaWorkspace.lab.orient.why')}</span><textarea rows={2} value={o.why ?? ''} onChange={(e) => setOrient({ why: e.target.value })} /></label>
+      </fieldset>
+      <PictureField label={t('cogitaWorkspaceEditor.lab.image.task')} value={task.image} caption={false} onChange={(image) => onChange({ image } as Partial<WsTask>)} />
 
       <NeedsField ws={ws} self={task.id} label={t('cogitaWorkspaceEditor.task.needs')} values={task.needs} onChange={(needs) => onChange({ needs })} />
       <PickMany label={t('cogitaWorkspaceEditor.task.uses')} at="uses" empty={t('cogitaWorkspaceEditor.task.noResources')}
-        options={ws.resources.map((r) => ({ id: r.id, label: r.name }))} values={task.uses} onChange={(uses) => onChange({ uses })} />
+        options={[...ws.resources.filter((r) => r.shared === undefined).map((r) => ({ id: r.id, label: r.name })), ...shared]} values={task.uses} onChange={(uses) => onChange({ uses })} />
       <PickMany label={t('cogitaWorkspaceEditor.task.methods')} at="methods" empty={t('cogitaWorkspaceEditor.task.noMethods')}
         options={ws.methods.map((m) => ({ id: m.id, label: m.name }))} values={task.methods} onChange={(methods) => onChange({ methods })} />
       {reasons.length > 0 && <p className="wse-locked" data-wse-locked={task.id}>{t('cogitaWorkspaceEditor.task.opensAfter', { list: reasons.map((r) => reasonText(t, ws, r)).join('; ') })}</p>}

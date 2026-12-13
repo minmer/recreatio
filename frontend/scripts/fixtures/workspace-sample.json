@@ -64,7 +64,7 @@
       "findings": [
         { "id": "f-v", "name": "Volume", "type": "quantity", "task": "t-vol", "question": "@ws/q/tit-v" },
         { "id": "f-c", "name": "Concentration", "type": "quantity", "task": "t-conc", "question": "@ws/q/tit-c" },
-        { "id": "f-kind", "name": "Sample is", "type": "classification", "task": "t-class", "question": "@ws/q/tit-kind" },
+        { "id": "f-kind", "name": "Sample is", "type": "classification", "task": "t-class", "question": "@ws/q/tit-kind", "statement": "The sample turns litmus red, so it is {{value}} — an indicator test, confirmed by the titration." },
         { "id": "f-room", "name": "Room temperature", "type": "measurement", "task": "t-vol", "value": 21.5, "unit": "°C" }
       ],
       "phases": [{ "id": "p1", "name": "Lab", "purpose": "core", "tasks": [
@@ -85,8 +85,8 @@
       "methods": [{ "id": "m-crit", "name": "Source criticism", "text": "Who wrote it, when, for whom, and why?", "sources": [{ "work": "@lib/methods-history", "locator": "rozdz. 2" }] }],
       "findings": [
         { "id": "f-date", "name": "Year", "type": "fact", "task": "t-date", "question": "@ws/q/ch-date" },
-        { "id": "f-src", "name": "Kind of source", "type": "classification", "task": "t-src", "question": "@ws/q/ch-src" },
-        { "id": "f-claim", "name": "What it shows", "type": "conclusion", "task": "t-claim", "question": "@ws/q/ch-claim" }
+        { "id": "f-src", "name": "Kind of source", "type": "classification", "task": "t-src", "question": "@ws/q/ch-src", "statement": "The charter is a {{value}} source: it was issued at the time it describes." },
+        { "id": "f-claim", "name": "What it shows", "type": "conclusion", "task": "t-claim", "question": "@ws/q/ch-claim", "statement": "The charter shows {{value}} — what it records, not yet how the town lived." }
       ],
       "phases": [{ "id": "p1", "name": "Source work", "purpose": "core", "tasks": [
         { "id": "t-date", "title": "Date it", "uses": ["r-charter"], "methods": ["m-crit"] },
@@ -100,7 +100,7 @@
       "resources": [{ "id": "r-poem", "name": "The poem", "kind": "passage", "passage": { "work": "@lib/poem", "locator": "1-8" } }],
       "findings": [
         { "id": "f-ev", "name": "Evidence", "type": "evidence", "task": "t-ev", "question": "@ws/q/poem-lines" },
-        { "id": "f-thesis", "name": "Thesis", "type": "thesis", "task": "t-thesis", "question": "@ws/q/poem-thesis", "verify": "own" }
+        { "id": "f-thesis", "name": "Thesis", "type": "thesis", "task": "t-thesis", "question": "@ws/q/poem-thesis", "verify": "own", "statement": "The lines support the reading that {{value}}; the rest of the poem has to confirm it." }
       ],
       "phases": [{ "id": "p1", "name": "Argument", "purpose": "core", "tasks": [
         { "id": "t-first", "title": "First impression", "content": [{ "question": "@ws/q/poem-feel" }, { "text": "Keep this impression in mind; the evidence may change it.", "role": "conclusion" }] },

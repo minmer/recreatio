@@ -1,0 +1,103 @@
+{
+  "format": "recreatio.cogita.course",
+  "version": 1,
+  "name": "Workspaces as labs — introduction, map, statements, shared materials, images (validation fixture)",
+  "kinds": [
+    { "ref": "@lab/k/topic", "name": "Topic", "label": "{name}", "fields": [
+      { "key": "name", "label": "Name", "type": "line" }
+    ] }
+  ],
+  "media": [
+    { "ref": "@lab/m/cover", "name": "Grey ore on a lab bench", "mime": "image/jpeg", "package": "media/cover.jpg" }
+  ],
+  "graphics": [
+    { "ref": "@lab/g/separator", "name": "Magnetic separator", "drawing": { "size": [200, 120], "elements": [{ "id": "magnet", "type": "rect", "x": 20, "y": 40, "w": 60, "h": 40, "fill": "accent" }, { "id": "grain", "type": "circle", "x": 140, "y": 60, "r": 10 }] } }
+  ],
+  "entities": [
+    { "ref": "@lab/t/separation", "kinds": ["@lab/k/topic"], "data": { "name": "Separating mixtures" } },
+    { "ref": "@lab/q/b-sep", "kinds": ["question"], "data": { "form": "truefalse", "prompt": "Does filtering change the substances it separates?", "value": false, "about": ["@lab/t/separation"], "group": "lab/separation" } },
+    { "ref": "@lab/q/b-mass", "kinds": ["question"], "data": { "form": "number", "prompt": "72 % of 50 g is …", "answers": ["36"], "unit": "g", "tolerance": 0.02, "relative": true, "about": ["@lab/t/separation"], "group": "lab/mass-share" } },
+    { "ref": "@lab/q/b-metal", "kinds": ["question"], "data": { "form": "one", "prompt": "A magnetic grey metal is most likely …", "options": ["iron", "copper", "aluminium"], "correct": [0], "about": ["@lab/t/separation"], "group": "lab/metal" } },
+    { "ref": "@lab/q/b-ph", "kinds": ["question"], "data": { "form": "number", "prompt": "Paper turns green-yellow: pH?", "answers": ["6"], "tolerance": 0.5, "about": ["@lab/t/separation"], "group": "lab/ph" } },
+
+    { "ref": "@lab/q/sep", "kinds": ["question"], "data": { "form": "truefalse", "prompt": "Does magnetic separation by itself turn the oxide into the metal?", "value": false, "explanation": "A magnet only pulls out grains that are already magnetic; no substance changes.", "group": "lab/separation", "scope": "worksheet", "owner": "@lab/ws/ore" } },
+    { "ref": "@lab/q/mass", "kinds": ["question"], "data": { "form": "number", "prompt": "The sample weighs 50 g and holds 72 % iron. How much iron?", "answers": ["36"], "unit": "g", "tolerance": 0.02, "relative": true, "group": "lab/mass-share", "scope": "worksheet", "owner": "@lab/ws/ore" } },
+    { "ref": "@lab/q/metal", "kinds": ["question"], "data": { "form": "one", "prompt": "Which metal can be won from this ore?", "options": ["iron", "copper", "aluminium"], "correct": [0], "group": "lab/metal", "scope": "worksheet", "owner": "@lab/ws/ore" } },
+    { "ref": "@lab/q/ph", "kinds": ["question"], "data": { "form": "number", "prompt": "The paper turns green-yellow. Read the pH.", "answers": ["6"], "tolerance": 0.5, "group": "lab/ph", "scope": "worksheet", "owner": "@lab/ws/river" } }
+  ],
+  "worksheets": [
+    {
+      "ref": "@lab/ws/materials", "name": "Shared references", "subject": "lab",
+      "resources": [
+        { "id": "r-table", "name": "Reference table", "kind": "reference", "table": { "columns": ["Metal", "Magnetic", "Density [g/cm³]"], "rows": [["iron", "yes", 7.87], ["copper", "no", 8.96], ["aluminium", "no", 2.7]] } },
+        { "id": "r-safety", "name": "Safety card", "kind": "document", "text": "Goggles on. Never taste a sample." }
+      ]
+    },
+    {
+      "ref": "@lab/ws/ore", "name": "The grey ore", "subject": "lab",
+      "brief": {
+        "role": "Analyst in a small assay lab",
+        "objective": "Decide which metal the ore yields and how much.",
+        "context": "A prospector brings 50 g of a heavy grey ore. Before anyone pays for it, the lab must say **what** it contains and **how much** — and why a magnet alone does not settle the question. Keep {{material:@lab/ws/materials#r-safety}} at hand.",
+        "constraints": ["Work with the given data only."],
+        "success": ["The metal is named with its mass share.", "Every conclusion rests on a finding."],
+        "image": "@lab/m/cover", "alt": "A fist-sized grey ore on a white lab bench", "caption": "The prospector's sample"
+      },
+      "resources": [
+        { "id": "r-sample", "name": "Assay data", "kind": "dataset", "table": { "columns": ["Quantity", "Value"], "rows": [["mass", "50 g"], ["iron share", "72 %"]] } }
+      ],
+      "methods": [
+        { "id": "m-sep", "name": "Magnetic separation", "kind": "technique", "text": "A magnet pulls out grains that are already magnetic. It **separates**; it never changes a substance.",
+          "images": [{ "image": "@lab/g/separator", "alt": "A magnet above a stream of grains; dark grains jump to the magnet", "caption": "Only magnetic grains move" }],
+          "towers": ["@lab/t/separation"] }
+      ],
+      "findings": [
+        { "id": "f-sep", "name": "What the magnet does", "type": "choice", "task": "t-look", "question": "@lab/q/sep", "status": "fact",
+          "statementIfRight": "Magnetic separation only separates grains that already exist; it does not turn the oxide into the metal.",
+          "statementIfWrong": "Correction: magnetic separation only separates grains that already exist — it does not turn the oxide into the metal." },
+        { "id": "f-mass", "name": "Iron in the sample", "type": "number", "task": "t-mass", "question": "@lab/q/mass", "unit": "g", "status": "fact",
+          "statement": "The 50 g sample contains about {{value}} of iron (72 % of its mass)." },
+        { "id": "f-metal", "name": "The metal", "type": "choice", "task": "t-metal", "question": "@lab/q/metal", "status": "conclusion", "from": ["f-sep", "f-mass"],
+          "statement": "The ore yields {{value}} — about {{finding:f-mass}} from this sample, see {{material:@lab/ws/materials#r-table}}." }
+      ],
+      "phases": [
+        { "id": "p1", "name": "Look and measure", "purpose": "review", "tasks": [
+          { "id": "t-look", "title": "What does a magnet show?", "image": "@lab/m/cover", "alt": "The grey ore, close up",
+            "orient": { "known": "The ore is heavy, grey and partly magnetic.", "why": "A magnet test is quick — but it must not be over-read." },
+            "uses": ["r-sample", "@lab/ws/materials#r-table"], "methods": ["m-sep"],
+            "content": [
+              { "text": "Hold the magnet above the crushed sample. Compare with {{material:@lab/ws/materials#r-table}}." },
+              { "question": "@lab/q/sep", "finding": "f-sep" }
+            ] },
+          { "id": "t-mass", "title": "How much iron?", "needs": ["f-sep"], "uses": ["r-sample"],
+            "orient": { "discover": "The mass of iron in the 50 g sample." },
+            "content": [{ "question": "@lab/q/mass", "finding": "f-mass" }] }
+        ] },
+        { "id": "p2", "name": "Decide", "purpose": "application", "tasks": [
+          { "id": "t-metal", "title": "Name the metal", "needs": ["t-mass"],
+            "orient": { "why": "The buyer pays for the metal, not for the rock." },
+            "content": [
+              { "image": "@lab/g/separator", "alt": "The separator again: only magnetic grains move" },
+              { "question": "@lab/q/metal", "finding": "f-metal" },
+              { "text": "Iron it is: magnetic, grey, and the share fits.", "role": "conclusion" }
+            ] }
+        ] }
+      ],
+      "deliverable": { "title": "Assay note", "findings": ["f-sep", "f-mass", "f-metal"], "write": true, "model": "Iron, about 36 g in 50 g." }
+    },
+    {
+      "ref": "@lab/ws/river", "name": "River water", "subject": "lab",
+      "brief": { "objective": "Measure the pH of the river sample.", "context": "A sample from the river bend, taken this morning." },
+      "findings": [
+        { "id": "f-ph", "name": "pH of the sample", "type": "number", "task": "t-ph", "question": "@lab/q/ph", "statement": "The river sample is slightly acidic: pH {{value}} (indicator paper, ±0.5)." }
+      ],
+      "phases": [
+        { "id": "p1", "name": "Measure", "purpose": "core", "tasks": [
+          { "id": "t-ph", "title": "Read the indicator", "uses": ["@lab/ws/materials#r-safety"],
+            "content": [{ "resource": "@lab/ws/materials#r-table" }, { "question": "@lab/q/ph", "finding": "f-ph" }] }
+        ] }
+      ],
+      "deliverable": { "title": "pH note", "findings": ["f-ph"], "write": true }
+    }
+  ]
+}

@@ -10,7 +10,7 @@ import { Icon } from '../../../ui/icons';
 import type { CogitaLibrary } from '../../store';
 import { EntityPicker, useCtx } from '../../ui';
 import type { DocKind } from '../../kinds';
-import { DELIVERABLE, tasksOf, type PassageRef, type Workspace } from '../../workspace/workspace';
+import { DELIVERABLE, readWorkspace, tasksOf, type PassageRef, type Picture, type Workspace } from '../../workspace/workspace';
 import { resolveNeed, type LockReason, type WorkspaceProblem } from '../../workspace/workspaceGraph';
 import type { CardLookup } from '../worksheetModel';
 import { promptOf } from '../worksheetModel';
@@ -58,6 +58,7 @@ export function problemText(t: T, w: Workspace, p: WorkspaceProblem): string {
   const quoted = (name: string) => t('worldChecks.quoted', { name });
   const doc = quoted(w.name || t('cogitaWorkspaceEditor.problems.whole'));
   const at = (id: string): string => {
+    if (id === '') return t('worldChecks.workspace.at.brief');
     if (id === DELIVERABLE) return t('worldChecks.workspace.at.deliverable');
     const k = tasksOf(w).find((x) => x.id === id);
     if (k !== undefined) return t('worldChecks.workspace.at.task', { name: quoted(k.title || k.id) });
@@ -353,4 +354,46 @@ export function RowTools({ i, count, onMove, onRemove }: { i: number; count: num
       <button type="button" className="wk-link-btn wk-danger-link" onClick={onRemove} aria-label={t('common.remove')}>×</button>
     </span>
   );
+}
+
+/**
+ * 2026-12-13 (L5) — EIN BILD: ein Medium oder eine Grafik der Baza, mit Alternativtext (Pflicht für Vorleser — sonst
+ * `workspace.imageNoAlt`) und Unterschrift.
+ */
+export function PictureField({ label, value, onChange, caption = true }: { label: string; value: Picture | undefined; onChange: (p: Picture | undefined) => void; caption?: boolean }) {
+  const t = useT();
+  const media = useDocs('media');
+  const graphics = useDocs('graphic');
+  const known = value === undefined ? undefined : docMatch(media, value.ref) ?? docMatch(graphics, value.ref);
+  const put = (patch: Partial<Picture>) => { if (value !== undefined) onChange({ ...value, ...patch }); };
+  const text = (s: string) => (s.trim() === '' ? undefined : s);
+  return (
+    <fieldset className="wse-picture" data-wse-picture={value?.ref ?? ''}>
+      <legend>{label}</legend>
+      <div className="ws-edit-row">
+        <label className="wk-field"><span>{t('cogitaWorkspaceEditor.lab.image.doc')}</span>
+          <select value={known?.value ?? value?.ref ?? ''} onChange={(e) => onChange(e.target.value === '' ? undefined : { ...(value ?? {}), ref: e.target.value })}>
+            <option value="">{t('common.none')}</option>
+            {value !== undefined && known === undefined && <option value={value.ref}>{t('cogitaWorkspaceEditor.missingRef', { ref: value.ref })}</option>}
+            {media.length > 0 && <optgroup label={t('cogitaWorkspaceEditor.lab.image.media')}>{media.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}</optgroup>}
+            {graphics.length > 0 && <optgroup label={t('cogitaWorkspaceEditor.lab.image.graphic')}>{graphics.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}</optgroup>}
+          </select>
+        </label>
+        {value !== undefined && <label className="wk-field"><span>{t('cogitaWorkspaceEditor.lab.image.alt')}</span><input value={value.alt ?? ''} onChange={(e) => put({ alt: text(e.target.value) })} data-wse-alt="" /></label>}
+      </div>
+      {value !== undefined && caption && <label className="wk-field"><span>{t('cogitaWorkspaceEditor.lab.image.caption')}</span><input value={value.caption ?? ''} onChange={(e) => put({ caption: text(e.target.value) })} /></label>}
+    </fieldset>
+  );
+}
+
+/** 2026-12-13 (L4) — gemeinsames Material: jedes Material der ANDEREN Arkusze dieser Baza mit bleibendem Namen, als "@arkusz#material". */
+export function useSharedMaterials(self: string | undefined): { id: string; label: string }[] {
+  const t = useT();
+  const { lib } = useCtx();
+  return useMemo(() => lib.docs('worksheet').flatMap((d) => {
+    const ref = typeof d.data._ref === 'string' ? d.data._ref : null;
+    if (ref === null || d.id === self) return [];
+    const ws = readWorkspace(d.id, d.data);
+    return ws.resources.map((r) => ({ id: `@${ref}#${r.id}`, label: t('cogitaWorkspaceEditor.lab.material.option', { name: r.name, sheet: ws.name }) }));
+  }), [lib, lib.revision, self, t]); // eslint-disable-line react-hooks/exhaustive-deps
 }

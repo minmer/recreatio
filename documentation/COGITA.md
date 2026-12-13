@@ -2050,6 +2050,17 @@ Spec, design, decisions and the summary: [cogita-workspaces/](cogita-workspaces/
   in the position `teach:<sheet>:<task>`, never in `worksheet:<id>`. The route never shows the task's questions, answers or findings
   (guard + `workspace.teachGivesAnswer`). Checks `workspace.teach*` only for tasks with `teach`; editor `worksheet/editor/TeachFields.tsx`;
   check `app-workspace-teach-check.mjs`, fixture `workspace-teach.json`.
+- **Labs** (2026-12-14, decisions L1–L11, the eight imported chemistry labs as test cases): an extended workspace with a brief opens
+  once with the whole brief on one page and an optional cover (`brief.image/alt/caption`; open-parts group `intro`), then the **task
+  map** (`TaskMap` in `worksheet/run/LabBits.tsx`: levels of `needs`, wraps to the width, a card per task; only when tasks build on
+  each other; list one click away, group `view`). Per task an **orientation** (`orient.known/discover/why` + the verified findings it
+  needs as statements). Findings carry **statements** (`statement`, `statementIfRight`, `statementIfWrong`; `{{value}}`,
+  `{{finding:}}`, `{{material:}}`): the notebook holds the correct conclusion, the own answer stays in `ws:s` and shows small when
+  different; after answering, „Added to your notebook” (`ContextQuestion` prop `after`). **Shared materials** `@<sheet>#<resource>`
+  from a worksheet without tasks of the same base (`withMaterials`, one hop, read-only). **Images** on brief, task, text item and
+  method (`images`), method `kind`/`icon`, kind icons for resources. Pure parts in `workspace/workspaceLab.ts`; checks
+  `workspace.findingNoStatement`/`imageNoAlt` (should), `statementPlaceholder`/`materialUnknown` (must); scroll offset kept per
+  view. Check `app-workspace-lab-check.mjs`, fixture `workspace-lab.json`, drive `fullpage-drive.mjs` §9.
 
 ## Choosing how to learn on a page (2026-12-13)
 

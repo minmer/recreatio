@@ -132,6 +132,41 @@ export function findingValueJson(v: FindingValue): unknown {
 
 /* -- Teile des Raums ---------------------------------------------------------------------------------------------------- */
 
+/**
+ * 2026-12-13 (L5) — EIN BILD im Auftrag, in einer Aufgabe, in einem Stück Inhalt oder einer Methode: ein Medium (Doc `media`) oder eine
+ * Grafik (Doc `graphic`) der Baza, als Kennung oder `@name`, mit Alternativtext und Bildunterschrift (wie das Material es zeigt).
+ */
+export interface Picture {
+  readonly ref: string;
+  readonly alt?: string;
+  readonly caption?: string;
+}
+
+/** "image": "@foto" (+ "alt"/"caption" daneben) oder {"image"|"media"|"graphic"|"ref": …, "alt", "caption"}. */
+export function readPicture(raw: unknown, alt?: unknown, caption?: unknown): Picture | undefined {
+  if (isObject(raw)) {
+    const ref = opt(raw.media) ?? opt(raw.graphic) ?? opt(raw.image) ?? opt(raw.ref);
+    if (ref === undefined) return undefined;
+    const a = opt(raw.alt) ?? opt(alt);
+    const c = opt(raw.caption) ?? opt(caption);
+    return { ref, ...(a === undefined ? {} : { alt: a }), ...(c === undefined ? {} : { caption: c }) };
+  }
+  const ref = opt(raw);
+  if (ref === undefined) return undefined;
+  const a = opt(alt);
+  const c = opt(caption);
+  return { ref, ...(a === undefined ? {} : { alt: a }), ...(c === undefined ? {} : { caption: c }) };
+}
+
+/** Wie ein Bild neben anderen Schlüsseln steht ("image", "alt", "caption"). */
+export const pictureJson = (p: Picture | undefined): Record<string, unknown> => (p === undefined ? {}
+  : { image: p.ref, ...(p.alt === undefined ? {} : { alt: p.alt }), ...(p.caption === undefined ? {} : { caption: p.caption }) });
+
+const readPictures = (raw: unknown): Picture[] => (Array.isArray(raw) ? raw : []).flatMap((x) => {
+  const p = isObject(x) ? readPicture(x) : readPicture(x);
+  return p === undefined ? [] : [p];
+});
+
 export interface Brief {
   /** Wer der Lernende in dieser Aufgabe ist (Ingenieurin, Laborant, Archivar, Kritikerin …). */
   readonly role?: string;
@@ -142,6 +177,8 @@ export interface Brief {
   readonly constraints: readonly string[];
   /** Woran man erkennt, dass es gelungen ist. */
   readonly success: readonly string[];
+  /** L5 — das Titelbild der Einführung. */
+  readonly image?: Picture;
 }
 
 export const RESOURCE_KINDS = ['document', 'passage', 'dataset', 'measurement', 'image', 'diagram', 'reference', 'media'] as const;
@@ -174,7 +211,16 @@ export interface Resource {
   readonly needs: readonly string[];
   /** Das alte "data" eines Arkusz (wird nie als Material geschrieben). */
   readonly legacy?: true;
+  /** L4 — ein Material eines anderen Arkusz (Kennung `@arkusz#material`), zur Laufzeit dazugeholt (`workspaceLab.ts` `withMaterials`; nie geschrieben). */
+  readonly shared?: { readonly sheet: string; readonly title: string };
 }
+
+/**
+ * L4 — EIN GEMEINSAMES MATERIAL: "@<dauerhafter Name des Arkusz>#<Kennung des Materials>" (auch "<Kennung des Doc>#<…>") in "uses",
+ * in einem Stück {"resource": …} und als {{material:…}} im Markup. Das "#" hält den Import davon ab, es aufzulösen — der Name bleibt.
+ */
+export const MATERIAL_REF = /^(@?[^#\s|{}]+)#([^#\s|{}]+)$/;
+export const isMaterialRef = (s: string): boolean => MATERIAL_REF.test(s.trim());
 
 export interface Method {
   readonly id: string;
@@ -186,6 +232,12 @@ export interface Method {
   readonly flows: readonly string[];
   /** Stellen in Werken der Bibliothek. */
   readonly sources: readonly PassageRef[];
+  /** L6 — Bilder der Erklärung (Abbildungen, Skizzen, Schemata). */
+  readonly images: readonly Picture[];
+  /** L6 — ein Hinweis für die Anzeige: was für eine Erklärung (frei, z. B. "technique", "concept", "tool", "safety"). */
+  readonly kind?: string;
+  /** L6 — ein Symbol aus der Symbolreihe der App (`ui/icons.tsx`), sonst eines nach "kind". */
+  readonly icon?: string;
 }
 
 /* -- 2026-12-13 (X1–X4) Herkunft, Erkenntnisstand, Kriterien ------------------------------------------------------------ */
@@ -409,6 +461,14 @@ export interface Finding {
   readonly from?: readonly Prov[];
   /** X2 — Befunde, die ihm widersprechen. */
   readonly conflicts?: readonly string[];
+  /**
+   * L3 — DIE AUSSAGE IM NOTIZBUCH: ein vollständiger, eingeordneter Satz statt der rohen Antwort (`{{value}}` = der geprüfte Wert,
+   * `{{finding:id}}` = ein anderer Befund). Mit "statementIfRight"/"statementIfWrong" je nachdem, wie die eigene Antwort ausging —
+   * es steht immer der RICHTIGE Schluss da, nur anders eingeordnet.
+   */
+  readonly statement?: string;
+  readonly statementIfRight?: string;
+  readonly statementIfWrong?: string;
 }
 
 export type TextRole = 'explain' | 'feedback' | 'conclusion';
@@ -416,7 +476,7 @@ export type QuestionRole = 'question' | 'formula' | 'step' | 'final';
 
 /** Ein Stück des Inhalts einer Aufgabe (der Reihe nach). `key`: bleibt, solange das Stück bleibt (Stelle des Lernenden). */
 export type ContentItem =
-  | { readonly kind: 'text'; readonly key: string; readonly text: string; readonly role: TextRole; readonly when?: 'right' | 'wrong' }
+  | { readonly kind: 'text'; readonly key: string; readonly text: string; readonly role: TextRole; readonly when?: 'right' | 'wrong'; readonly image?: Picture }
   | { readonly kind: 'slide'; readonly key: string; readonly slides: readonly string[] }
   | { readonly kind: 'question'; readonly key: string; readonly question: string; readonly label: string; readonly role: QuestionRole; readonly finding?: string }
   | { readonly kind: 'flow'; readonly key: string; readonly flow: string }
@@ -438,7 +498,27 @@ export interface WsTask extends WorksheetTask {
   readonly criteria?: Criteria;
   /** T1 — wie „Zeig mir, wie man das löst" verfeinert wird (`teach.ts`); fehlt es: abgeleitet, ohne Verfeinerung. */
   readonly teach?: TeachSpec;
+  /** L2 — die Orientierung vor der Aufgabe: was wir wissen, was wir herausfinden, warum (Markup; "known" fehlt: aus den Befunden abgeleitet). */
+  readonly orient?: Orientation;
+  /** L5 — ein Bild zur Einführung der Aufgabe. */
+  readonly image?: Picture;
 }
+
+export interface Orientation {
+  readonly known?: string;
+  readonly discover?: string;
+  readonly why?: string;
+}
+
+function readOrient(raw: unknown): Orientation | undefined {
+  if (!isObject(raw)) return undefined;
+  const o: Orientation = {
+    ...(opt(raw.known) === undefined ? {} : { known: text(raw.known) }), ...(opt(raw.discover) === undefined ? {} : { discover: text(raw.discover) }),
+    ...(opt(raw.why) === undefined ? {} : { why: text(raw.why) })
+  };
+  return o.known === undefined && o.discover === undefined && o.why === undefined ? undefined : o;
+}
+const orientJson = (o: Orientation) => ({ ...(o.known === undefined ? {} : { known: o.known }), ...(o.discover === undefined ? {} : { discover: o.discover }), ...(o.why === undefined ? {} : { why: o.why }) });
 
 /**
  * 2026-12-13 (T1) — DIE VERFEINERUNG DES LERNWEGS EINER AUFGABE ("teach"). Gebraucht wird, was die Aufgabe nennt (Türme und Gruppen der
@@ -527,10 +607,11 @@ export function readContent(raw: unknown): ContentItem[] {
     if (opt(o.flow) !== undefined) return [{ kind: 'flow', key, flow: opt(o.flow)! }];
     if (opt(o.resource) !== undefined) return [{ kind: 'resource', key, resource: opt(o.resource)! }];
     const body = text(o.text);
-    if (body === '') return [];
+    const image = readPicture(o.image, o.alt, o.caption);
+    if (body === '' && image === undefined) return [];
     const role = (TEXT_ROLES as readonly string[]).includes(text(o.role)) ? (text(o.role) as TextRole) : 'explain';
     const when = o.when === 'right' || o.when === 'wrong' ? o.when : undefined;
-    return [{ kind: 'text', key, text: body, role, ...(when === undefined ? {} : { when }) }];
+    return [{ kind: 'text', key, text: body, role, ...(when === undefined ? {} : { when }), ...(image === undefined ? {} : { image }) }];
   });
 }
 
@@ -541,7 +622,7 @@ export function contentJson(items: readonly ContentItem[]): Record<string, unkno
       case 'slide': return { id: c.key, slides: [...c.slides] };
       case 'flow': return { id: c.key, flow: c.flow };
       case 'resource': return { id: c.key, resource: c.resource };
-      default: return { id: c.key, text: c.text, ...(c.role === 'explain' ? {} : { role: c.role }), ...(c.when === undefined ? {} : { when: c.when }) };
+      default: return { id: c.key, ...(c.text === '' && c.image !== undefined ? {} : { text: c.text }), ...(c.role === 'explain' ? {} : { role: c.role }), ...(c.when === undefined ? {} : { when: c.when }), ...pictureJson(c.image) };
     }
   });
 }
@@ -566,11 +647,13 @@ const valuesJson = (vs: readonly SharedValue[]) => vs.map((v) => ({ symbol: v.sy
 function readBrief(raw: unknown): Brief | null {
   if (typeof raw === 'string') return text(raw) === '' ? null : { objective: text(raw), constraints: [], success: [] };
   if (!isObject(raw)) return null;
+  const image = readPicture(raw.image, raw.alt, raw.caption);
   const b: Brief = {
     ...(opt(raw.role) === undefined ? {} : { role: text(raw.role) }), ...(opt(raw.objective) === undefined ? {} : { objective: text(raw.objective) }),
-    ...(opt(raw.context) === undefined ? {} : { context: text(raw.context) }), constraints: strings(raw.constraints), success: strings(raw.success)
+    ...(opt(raw.context) === undefined ? {} : { context: text(raw.context) }), constraints: strings(raw.constraints), success: strings(raw.success),
+    ...(image === undefined ? {} : { image })
   };
-  return b.role === undefined && b.objective === undefined && b.context === undefined && b.constraints.length === 0 && b.success.length === 0 ? null : b;
+  return b.role === undefined && b.objective === undefined && b.context === undefined && b.constraints.length === 0 && b.success.length === 0 && b.image === undefined ? null : b;
 }
 
 function readResources(raw: unknown, taken: Set<string>): Resource[] {
@@ -594,7 +677,9 @@ function readMethods(raw: unknown, taken: Set<string>): Method[] {
   return items.map((o, i): Method => ({
     id: ids[i]!, name: text(o.name) || ids[i]!, ...(opt(o.text) === undefined ? {} : { text: text(o.text) }),
     towers: strings(o.towers), groups: strings(o.groups), slides: strings(o.slides), flows: strings(o.flows),
-    sources: (Array.isArray(o.sources) ? o.sources : []).map(readPassageRef).filter((p): p is PassageRef => p !== undefined)
+    sources: (Array.isArray(o.sources) ? o.sources : []).map(readPassageRef).filter((p): p is PassageRef => p !== undefined),
+    images: [...(readPicture(o.image, o.alt, o.caption) === undefined ? [] : [readPicture(o.image, o.alt, o.caption)!]), ...readPictures(o.images)],
+    ...(opt(o.kind) === undefined ? {} : { kind: opt(o.kind)! }), ...(opt(o.icon) === undefined ? {} : { icon: opt(o.icon)! })
   }));
 }
 
@@ -608,7 +693,10 @@ function readFindings(raw: unknown, taken: Set<string>): Finding[] {
     return {
       id: ids[i]!, name: text(o.name) || ids[i]!, type, task: text(o.task), ...(opt(o.question) === undefined ? {} : { question: opt(o.question)! }),
       ...(value === undefined ? {} : { value }), ...(unit === undefined ? {} : { unit }), verify: o.verify === 'own' ? 'own' : 'key', ...(opt(o.note) === undefined ? {} : { note: text(o.note) }),
-      ...evidenceKeys(o)
+      ...evidenceKeys(o),
+      ...(opt(o.statement) === undefined ? {} : { statement: text(o.statement) }),
+      ...(opt(o.statementIfRight) === undefined ? {} : { statementIfRight: text(o.statementIfRight) }),
+      ...(opt(o.statementIfWrong) === undefined ? {} : { statementIfWrong: text(o.statementIfWrong) })
     };
   });
 }
@@ -643,7 +731,7 @@ function deliverableExtras(raw: Record<string, unknown>): Partial<Pick<Deliverab
 }
 
 const NEW_TOP = ['brief', 'resources', 'methods', 'findings', 'deliverable'] as const;
-const NEW_TASK = ['needs', 'uses', 'methods', 'content', 'complete', 'weight', 'criteria'] as const;
+const NEW_TASK = ['needs', 'uses', 'methods', 'content', 'complete', 'weight', 'criteria', 'orient', 'image'] as const;
 
 /**
  * EIN ARBEITSRAUM AUS DEM GESPEICHERTEN — ein alter Arkusz genauso wie ein neuer. Was `readWorksheet` liest, bleibt Stück für Stück
@@ -665,10 +753,13 @@ export function readWorkspace(id: string, data: unknown): Workspace {
         const criteria = readCriteria(o.criteria);
         /* T1 — "teach" allein macht einen alten Arkusz nicht zum Arbeitsraum (seine Ansicht und sein Druck bleiben). */
         const teach = readTeach(o.teach);
+        const orient = readOrient(o.orient);
+        const image = readPicture(o.image, o.alt);
         return {
           ...task, needs: strings(o.needs), uses: strings(o.uses), methods: strings(o.methods), content: readContent(o.content),
           complete: o.complete === 'correct' ? 'correct' : 'answered', weight: weight === null ? 1 : Math.max(0, weight),
-          ...(criteria === undefined ? {} : { criteria }), ...(teach === undefined ? {} : { teach })
+          ...(criteria === undefined ? {} : { criteria }), ...(teach === undefined ? {} : { teach }),
+          ...(orient === undefined ? {} : { orient }), ...(image === undefined ? {} : { image })
         };
       })
     };
@@ -695,7 +786,9 @@ export function workspaceJson(w: Workspace): Record<string, unknown> {
         ...(task.methods.length === 0 ? {} : { methods: [...task.methods] }), ...(task.content.length === 0 ? {} : { content: contentJson(task.content) }),
         ...(task.complete === 'answered' ? {} : { complete: task.complete }), ...(task.weight === 1 ? {} : { weight: task.weight }),
         ...(task.criteria === undefined ? {} : { criteria: criteriaJson(task.criteria) }),
-        ...(task.teach === undefined ? {} : { teach: teachJson(task.teach) })
+        ...(task.teach === undefined ? {} : { teach: teachJson(task.teach) }),
+        ...(task.orient === undefined ? {} : { orient: orientJson(task.orient) }),
+        ...(task.image === undefined ? {} : { image: task.image.ref, ...(task.image.alt === undefined ? {} : { alt: task.image.alt }) })
       };
     })
   }));
@@ -705,9 +798,10 @@ export function workspaceJson(w: Workspace): Record<string, unknown> {
     ...base, phases,
     ...(b === null ? {} : { brief: {
       ...(b.role === undefined ? {} : { role: b.role }), ...(b.objective === undefined ? {} : { objective: b.objective }), ...(b.context === undefined ? {} : { context: b.context }),
-      ...(b.constraints.length === 0 ? {} : { constraints: [...b.constraints] }), ...(b.success.length === 0 ? {} : { success: [...b.success] })
+      ...(b.constraints.length === 0 ? {} : { constraints: [...b.constraints] }), ...(b.success.length === 0 ? {} : { success: [...b.success] }),
+      ...pictureJson(b.image)
     } }),
-    ...(w.resources.length === 0 ? {} : { resources: w.resources.filter((r) => r.legacy !== true).map((r) => ({
+    ...(w.resources.filter((r) => r.shared === undefined).length === 0 ? {} : { resources: w.resources.filter((r) => r.legacy !== true && r.shared === undefined).map((r) => ({
       id: r.id, name: r.name, kind: r.kind, ...(r.text === undefined ? {} : { text: r.text }), ...(r.passage === undefined ? {} : { passage: passageJson(r.passage) }),
       ...(r.media === undefined ? {} : { media: r.media }), ...(r.slides.length === 0 ? {} : { slides: [...r.slides] }), ...(r.graphic === undefined ? {} : { graphic: r.graphic }),
       ...(r.table === undefined ? {} : { table: { columns: [...r.table.columns], rows: r.table.rows.map((x) => [...x]) } }),
@@ -716,7 +810,8 @@ export function workspaceJson(w: Workspace): Record<string, unknown> {
     ...(w.methods.length === 0 ? {} : { methods: w.methods.map((m) => ({
       id: m.id, name: m.name, ...(m.text === undefined ? {} : { text: m.text }), ...(m.towers.length === 0 ? {} : { towers: [...m.towers] }),
       ...(m.groups.length === 0 ? {} : { groups: [...m.groups] }), ...(m.slides.length === 0 ? {} : { slides: [...m.slides] }), ...(m.flows.length === 0 ? {} : { flows: [...m.flows] }),
-      ...(m.sources.length === 0 ? {} : { sources: m.sources.map(passageJson) })
+      ...(m.sources.length === 0 ? {} : { sources: m.sources.map(passageJson) }),
+      ...(m.images.length === 0 ? {} : { images: m.images.map((p) => pictureJson(p)) }), ...(m.kind === undefined ? {} : { kind: m.kind }), ...(m.icon === undefined ? {} : { icon: m.icon })
     })) }),
     ...(w.findings.length === 0 ? {} : { findings: w.findings.map((f) => ({
       id: f.id, name: f.name, type: f.type, task: f.task, ...(f.question === undefined ? {} : { question: f.question }),
@@ -724,7 +819,9 @@ export function workspaceJson(w: Workspace): Record<string, unknown> {
       ...(f.verify === 'key' ? {} : { verify: f.verify }), ...(f.note === undefined ? {} : { note: f.note }),
       ...(f.status === undefined ? {} : { status: f.status }), ...(f.confidence === undefined ? {} : { confidence: f.confidence }),
       ...(f.uncertainty === undefined ? {} : { uncertainty: f.uncertainty }), ...(f.from === undefined ? {} : { from: f.from.map(provJson) }),
-      ...(f.conflicts === undefined ? {} : { conflicts: [...f.conflicts] })
+      ...(f.conflicts === undefined ? {} : { conflicts: [...f.conflicts] }),
+      ...(f.statement === undefined ? {} : { statement: f.statement }), ...(f.statementIfRight === undefined ? {} : { statementIfRight: f.statementIfRight }),
+      ...(f.statementIfWrong === undefined ? {} : { statementIfWrong: f.statementIfWrong })
     })) }),
     ...(d === null ? {} : { deliverable: {
       title: d.title, ...(d.text === undefined ? {} : { text: d.text }), ...(d.needs.length === 0 ? {} : { needs: [...d.needs] }),
@@ -797,7 +894,7 @@ export function questionRefsOf(w: Workspace): string[] {
 }
 
 /** Was der Raum sonst verlinkt (Türme, Gruppen, Folien, Abläufe, Medien, Grafiken, Stellen der Bibliothek). */
-export function linkRefsOf(w: Workspace): { towers: string[]; groups: string[]; slides: string[]; flows: string[]; media: string[]; graphics: string[]; passages: PassageRef[] } {
+export function linkRefsOf(w: Workspace): { towers: string[]; groups: string[]; slides: string[]; flows: string[]; media: string[]; graphics: string[]; passages: PassageRef[]; pictures: string[] } {
   const towers = new Set<string>();
   const groups = new Set<string>();
   const slides = new Set<string>();
@@ -805,11 +902,15 @@ export function linkRefsOf(w: Workspace): { towers: string[]; groups: string[]; 
   const media = new Set<string>();
   const graphics = new Set<string>();
   const passages: PassageRef[] = [];
-  const items = (cs: readonly ContentItem[]) => { for (const c of cs) { if (c.kind === 'slide') c.slides.forEach((s) => slides.add(s)); if (c.kind === 'flow') flows.add(c.flow); } };
+  const items = (cs: readonly ContentItem[]) => { for (const c of cs) { if (c.kind === 'slide') c.slides.forEach((s) => slides.add(s)); if (c.kind === 'flow') flows.add(c.flow); if (c.kind === 'text' && c.image !== undefined) pictures.add(c.image.ref); } };
+  const pictures = new Set<string>();
+  if (w.brief?.image !== undefined) pictures.add(w.brief.image.ref);
+  for (const k of tasksOf(w)) if (k.image !== undefined) pictures.add(k.image.ref);
+  for (const m of w.methods) for (const p of m.images) pictures.add(p.ref);
   for (const k of tasksOf(w)) { k.links.towers.forEach((x) => towers.add(x)); k.links.groups.forEach((x) => groups.add(x)); k.links.slides.forEach((x) => slides.add(x)); items(k.content); }
   items(deliverableItems(w));
   for (const r of w.resources) { r.slides.forEach((x) => slides.add(x)); if (r.media !== undefined) media.add(r.media); if (r.graphic !== undefined) graphics.add(r.graphic); if (r.passage !== undefined) passages.push(r.passage); }
   for (const f of w.findings) for (const p of f.from ?? []) if (p.passage !== undefined) passages.push(p.passage);
   for (const m of w.methods) { m.towers.forEach((x) => towers.add(x)); m.groups.forEach((x) => groups.add(x)); m.slides.forEach((x) => slides.add(x)); m.flows.forEach((x) => flows.add(x)); passages.push(...m.sources); }
-  return { towers: [...towers], groups: [...groups], slides: [...slides], flows: [...flows], media: [...media], graphics: [...graphics], passages };
+  return { towers: [...towers], groups: [...groups], slides: [...slides], flows: [...flows], media: [...media], graphics: [...graphics], passages, pictures: [...pictures] };
 }

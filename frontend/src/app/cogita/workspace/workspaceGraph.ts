@@ -13,7 +13,7 @@
 
 import { isObject } from '../../core/jsonKit';
 import {
-  DELIVERABLE, FINDING_STATUSES, RESERVED, deliverableItems, readPassageRef, resourcesOf, statusOf, taskItems, tasksOf,
+  DELIVERABLE, FINDING_STATUSES, RESERVED, deliverableItems, isMaterialRef, readPassageRef, resourcesOf, statusOf, taskItems, tasksOf,
   type Condition, type Criteria, type Finding, type Prov, type Resource, type Workspace, type WsTask
 } from './workspace';
 
@@ -133,7 +133,9 @@ export const EVIDENCE_CODES = [
 ] as const;
 /** 2026-12-13 (T1) — der Lernweg einer Aufgabe („Zeig mir, wie man das löst“, `teach.ts` `teachProblems`; nur Aufgaben mit "teach"). */
 export const TEACH_CODES = ['workspace.teachTowerUnknown', 'workspace.teachGroupUnknown', 'workspace.teachNothing', 'workspace.teachCycle', 'workspace.teachGivesAnswer'] as const;
-export type WorkspaceCode = (typeof WORKSPACE_CODES)[number] | (typeof MATERIAL_CODES)[number] | (typeof EVIDENCE_CODES)[number] | (typeof TEACH_CODES)[number];
+/** 2026-12-13 (L1–L9) — Aussagen im Notizbuch, gemeinsames Material, Bilder (`workspaceLab.ts` `labProblems`). */
+export const LAB_CODES = ['workspace.findingNoStatement', 'workspace.statementPlaceholder', 'workspace.materialUnknown', 'workspace.imageNoAlt'] as const;
+export type WorkspaceCode = (typeof WORKSPACE_CODES)[number] | (typeof MATERIAL_CODES)[number] | (typeof EVIDENCE_CODES)[number] | (typeof TEACH_CODES)[number] | (typeof LAB_CODES)[number];
 
 /** Ein Befund der Prüfung (die Worte macht `layers/layerChecks.ts` daraus, `worldChecks.workspace.<code>`). */
 export interface WorkspaceProblem {
@@ -155,7 +157,8 @@ export const LEVEL_OF: Readonly<Record<WorkspaceCode, WorkspaceLevel>> = {
   'workspace.statusUnknown': 'should', 'workspace.restsOnHypotheses': 'should', 'workspace.conflictOpen': 'info', 'workspace.criterionUnknown': 'must',
   'workspace.criterionInvalid': 'must', 'workspace.criteriaImpossible': 'must', 'workspace.sectionInvalid': 'should',
   'workspace.teachTowerUnknown': 'should', 'workspace.teachGroupUnknown': 'should', 'workspace.teachNothing': 'info', 'workspace.teachCycle': 'info',
-  'workspace.teachGivesAnswer': 'should'
+  'workspace.teachGivesAnswer': 'should',
+  'workspace.findingNoStatement': 'should', 'workspace.statementPlaceholder': 'must', 'workspace.materialUnknown': 'must', 'workspace.imageNoAlt': 'should'
 };
 
 /**
@@ -171,7 +174,7 @@ export function validateWorkspace(w: Workspace): WorkspaceProblem[] {
   const findings = new Map(w.findings.map((f) => [f.id, f] as const));
 
   /* Kennungen: verfasste nie mit `~` oder `|` (die Stelle des Lernenden trennt damit), und keine zweimal über alle Arten. */
-  const all = [...tasks.map((k) => k.id), ...w.findings.map((f) => f.id), ...w.resources.map((r) => r.id), ...w.methods.map((m) => m.id)];
+  const all = [...tasks.map((k) => k.id), ...w.findings.map((f) => f.id), ...w.resources.filter((r) => r.shared === undefined).map((r) => r.id), ...w.methods.map((m) => m.id)];
   const bad = all.filter((id) => id.startsWith(RESERVED) || id.includes('|'));
   if (bad.length > 0) add('workspace.reservedId', '', [...new Set(bad)]);
   const twice = all.filter((id, i) => all.indexOf(id) !== i);
@@ -188,7 +191,8 @@ export function validateWorkspace(w: Workspace): WorkspaceProblem[] {
     needsOk(k.id, k.needs);
     noteNeeds(k.needs);
     const items = taskItems(w, k);
-    const res = [...k.uses, ...items.flatMap((c) => (c.kind === 'resource' ? [c.resource] : []))].filter((r) => !resources.has(r));
+    /* L4 — "@arkusz#material" prüft `labProblems` (`workspace.materialUnknown`, mit dem Blick in die Baza). */
+    const res = [...k.uses, ...items.flatMap((c) => (c.kind === 'resource' ? [c.resource] : []))].filter((r) => !resources.has(r) && !isMaterialRef(r));
     if (res.length > 0) add('workspace.unknownResource', k.id, [...new Set(res)]);
     const meth = k.methods.filter((m) => !methods.has(m));
     if (meth.length > 0) add('workspace.unknownMethod', k.id, meth);
@@ -198,7 +202,7 @@ export function validateWorkspace(w: Workspace): WorkspaceProblem[] {
     const elsewhere = named.filter((f) => findings.has(f) && findings.get(f)!.task !== k.id);
     if (elsewhere.length > 0) add('workspace.findingElsewhere', k.id, elsewhere);
   }
-  for (const r of w.resources) { needsOk(r.id, r.needs); noteNeeds(r.needs); }
+  for (const r of w.resources) if (r.shared === undefined) { needsOk(r.id, r.needs); noteNeeds(r.needs); }
 
   for (const f of w.findings) {
     if (f.task === '' || !tasks.some((k) => k.id === f.task)) add('workspace.findingNoTask', f.id, f.task === '' ? [] : [f.task]);
@@ -212,7 +216,7 @@ export function validateWorkspace(w: Workspace): WorkspaceProblem[] {
     const unknown = d.findings.filter((f) => !findings.has(f));
     if (unknown.length > 0) add('workspace.unknownFinding', DELIVERABLE, unknown);
     d.findings.forEach((f) => usedFindings.add(f));
-    const res = deliverableItems(w).flatMap((c) => (c.kind === 'resource' && !resources.has(c.resource) ? [c.resource] : []));
+    const res = deliverableItems(w).flatMap((c) => (c.kind === 'resource' && !resources.has(c.resource) && !isMaterialRef(c.resource) ? [c.resource] : []));
     if (res.length > 0) add('workspace.unknownResource', DELIVERABLE, res);
     if (d.content.length === 0 && !d.write && d.findings.length === 0 && assemblySections(w).length === 0) add('workspace.deliverableEmpty', DELIVERABLE, []);
   }

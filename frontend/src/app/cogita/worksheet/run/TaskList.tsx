@@ -10,6 +10,7 @@
  * (`TaskRun` zeigt einer zu Aufgabe, was fehlt und was zuerst); die Legende der Farben hinter ⓘ.
  */
 
+import { useContext, useMemo, useState } from 'react';
 import { useT } from '../../../core/i18n';
 import { Icon } from '../../../ui/icons';
 import { Markup, useCtx } from '../../ui';
@@ -17,7 +18,8 @@ import { briefOf } from '../../workspace/workspace';
 import { askedItems, type WorkspacePlan, type WsTaskPlan } from '../../workspace/workspacePlan';
 import type { WorkspaceProgress, WorkspaceState } from '../../workspace/workspaceState';
 import { StateGlyph, type GlyphState } from './bits';
-import { Fold, useFolds } from './Fold';
+import { Fold, OpenStoreContext, useFolds } from './Fold';
+import { hasMap, TaskMap } from './LabBits';
 import { PurposeLegend, SharedData } from './sheetBits';
 
 export interface TaskListProps {
@@ -37,7 +39,12 @@ export interface TaskListProps {
   readonly prepared?: ReadonlyMap<string, { readonly mastered: number; readonly total: number }>;
   /** 2026-12-13 (U) — die zuletzt geöffnete Aufgabe (markiert). */
   readonly last?: string | null;
+  /** 2026-12-13 (L2) — das Ergebnis öffnen (Knoten „Ergebnis" der Karte). */
+  readonly onResult?: () => void;
 }
+
+/** 2026-12-13 (L2) — Karte oder Liste (gemerkt in der Gruppe "view"; ein neuer Raum mit Abhängigkeiten beginnt mit der Karte). */
+export type TaskView = 'map' | 'list';
 
 /** Wie viele Fragen eine Aufgabe stellt (die alten Stufen und der neue Inhalt). */
 const askedCount = (p: WsTaskPlan): number => askedItems(p).length;
@@ -45,7 +52,7 @@ const askedCount = (p: WsTaskPlan): number => askedItems(p).length;
 /** Hat der Lernende in dieser Aufgabe schon etwas getan (eine Antwort, ein Hinweis)? */
 const begun = (state: WorkspaceState, id: string): boolean => (state.hints.get(id) ?? 0) > 0 || [...state.marks.keys()].some((k) => k.startsWith(`${id}|`));
 
-export function TaskList({ plan, state, progress, keep, ignoreLocks, onOpen, onBrief, prepared, last = null }: TaskListProps) {
+export function TaskList({ plan, whole, state, progress, keep, ignoreLocks, onOpen, onBrief, prepared, last = null, onResult }: TaskListProps) {
   const t = useT();
   const { href } = useCtx();
   const ws = plan.ws;
@@ -60,6 +67,11 @@ export function TaskList({ plan, state, progress, keep, ignoreLocks, onOpen, onB
   /* Das erste Mal: die Phase der nächsten (sonst der ersten offenen) Aufgabe. */
   const startPhase = (nextPlan ?? first)?.phase?.id;
   const folds = useFolds('zadania', keys, startPhase === undefined ? null : `phase:${startPhase}`);
+  const store = useContext(OpenStoreContext);
+  const mapped = useMemo(() => hasMap(whole.ws), [whole.ws]);
+  const [view, setView] = useState<TaskView>(() => (store?.get('view')?.key === 'list' ? 'list' : 'map'));
+  const asMap = mapped && view === 'map';
+  const pick = (v: TaskView) => { setView(v); store?.put('view', v); };
 
   /* EIN Knopf: weiter mit der nächsten Aufgabe — sonst beginnen — und am Ende noch einmal. */
   const primary = nextPlan !== undefined
@@ -79,6 +91,12 @@ export function TaskList({ plan, state, progress, keep, ignoreLocks, onOpen, onB
             <div className="wsp-info-pop"><PurposeLegend /></div>
           </details>
         )}
+        {mapped && (
+          <span className="wsp-view-switch" role="group" aria-label={t('cogitaWorkspace.lab.map.view')} data-wsp-view={view}>
+            <button type="button" className="wsp-icon-btn" aria-pressed={view === 'map'} title={t('cogitaWorkspace.lab.map.asMap')} aria-label={t('cogitaWorkspace.lab.map.asMap')} onClick={() => pick('map')} data-wsp-view-btn="map"><Icon name="map" /></button>
+            <button type="button" className="wsp-icon-btn" aria-pressed={view === 'list'} title={t('cogitaWorkspace.lab.map.asList')} aria-label={t('cogitaWorkspace.lab.map.asList')} onClick={() => pick('list')} data-wsp-view-btn="list"><Icon name="list" /></button>
+          </span>
+        )}
         {ws.subject !== undefined && <p className="cg-muted ws-subject">{ws.subject}</p>}
       </header>
       {/* Ein alter Arkusz: seine Geschichte und seine Daten wie bisher. Ein neuer: der Kern des Auftrags, zugeklappt (ganz im Reiter „Zlecenie"). */}
@@ -96,10 +114,12 @@ export function TaskList({ plan, state, progress, keep, ignoreLocks, onOpen, onB
       )}
       <div className="ws-cta">
         {progress.finished && <p className="ws-finished" role="status" data-worksheet-done="">{t('cogitaWorksheet.run.finished')}</p>}
-        {primary}
+        {/* Auf der Karte öffnet die Karte der gewählten Aufgabe — kein zweiter „Beginnen" darüber. */}
+        {(!asMap || progress.finished) && primary}
         {!keep && <p className="cg-muted">{t('cogitaLayers.ask.notCounted')}</p>}
       </div>
-      {phases.map((phase) => {
+      {asMap && <TaskMap plan={plan} whole={whole} state={state} progress={progress} ignoreLocks={ignoreLocks} initial={last} onOpen={onOpen} {...(onResult === undefined ? {} : { onResult })} {...(prepared === undefined ? {} : { prepared })} />}
+      {!asMap && phases.map((phase) => {
         const tasks = plan.tasks.filter((p) => p.phase?.id === phase.id);
         const doneHere = tasks.filter((p) => done.has(p.id)).length;
         return (

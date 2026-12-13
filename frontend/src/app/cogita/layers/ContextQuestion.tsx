@@ -40,6 +40,8 @@ export interface ContextQuestionProps {
   readonly onAnswered?: (answer: ContextAnswer) => void;
   /** Was der Aufrufer nach einer falschen Antwort unter die Hilfe stellt. */
   readonly extra?: ReactNode | ((answer: ContextAnswer) => ReactNode);
+  /** 2026-12-13 (L3) — was nach JEDER Antwort darunter steht (nach einem Fehler unter der Hilfe), etwa „Ins Notizbuch: …“. */
+  readonly after?: (answer: ContextAnswer) => ReactNode;
   /** `false`: nichts merken (eine Vorhersage, die Leinwand der Zajęcia) — gesagt wird es auch. */
   readonly record?: boolean;
   readonly head?: ReactNode;
@@ -48,7 +50,7 @@ export interface ContextQuestionProps {
   readonly onSlide?: (id: string) => void;
 }
 
-export function ContextQuestion({ lib, learner, card, via, onDone, onAnswered, extra, record = true, head, nextLabel, onSlide }: ContextQuestionProps) {
+export function ContextQuestion({ lib, learner, card, via, onDone, onAnswered, extra, after, record = true, head, nextLabel, onSlide }: ContextQuestionProps) {
   const t = useT();
   const [done, setDone] = useState<ContextAnswer | null>(null);
   useEffect(() => { setDone(null); }, [card.key, card.fingerprint]);
@@ -58,6 +60,7 @@ export function ContextQuestion({ lib, learner, card, via, onDone, onAnswered, e
       {!recorded && <p className="cg-muted" data-context-not-counted="">{t('cogitaLayers.ask.notCounted')}</p>}
       {done.help !== null && <BaseHelp help={done.help} lib={lib} {...(onSlide === undefined ? {} : { onSlide })} />}
       {done.help !== null && (typeof extra === 'function' ? extra(done) : extra)}
+      {after?.(done)}
     </>
   );
   return (

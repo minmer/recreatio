@@ -11,7 +11,7 @@ import type { SharedValue } from '../../layers/layers';
 import { RESOURCE_KINDS, type Brief, type Method, type PassageRef, type Resource, type ResourceKind, type Workspace } from '../../workspace/workspace';
 import type { WorkspaceProblem } from '../../workspace/workspaceGraph';
 import { moveItem, patchById, problemsAt, replaceIn, tableFrom, tableRowsText } from './editModel';
-import { DocList, DocPick, GroupsField, IdField, LinesField, NeedsField, PassageField, ProblemList, RefList, RowTools } from './pickers';
+import { DocList, DocPick, GroupsField, IdField, LinesField, NeedsField, PassageField, PictureField, ProblemList, RefList, RowTools } from './pickers';
 
 /* -- Allgemeines und Auftrag -------------------------------------------------------------------------------------------- */
 
@@ -34,6 +34,7 @@ export function GeneralFields({ ws, onChange }: { ws: Workspace; onChange: (patc
         <label className="wk-field"><span>{t('cogitaWorkspaceEditor.brief.context')}</span><textarea rows={3} value={b.context ?? ''} placeholder={ws.story ?? ''} onChange={(e) => setBrief({ context: opt(e.target.value) })} /></label>
         <LinesField label={t('cogitaWorkspaceEditor.brief.constraints')} values={b.constraints} onChange={(constraints) => setBrief({ constraints })} />
         <LinesField label={t('cogitaWorkspaceEditor.brief.success')} values={b.success} onChange={(success) => setBrief({ success })} />
+        <PictureField label={t('cogitaWorkspaceEditor.lab.image.cover')} value={b.image} onChange={(image) => setBrief({ image })} />
       </fieldset>
       <label className="wk-field"><span>{t('cogitaWorksheet.edit.story')}</span><textarea rows={3} value={ws.story ?? ''} onChange={(e) => onChange({ story: opt(e.target.value) } as Partial<Workspace>)} /></label>
       <DataRows data={ws.data} legend={t('cogitaWorksheet.data.heading')} onChange={(data) => onChange({ data })} />
@@ -151,6 +152,19 @@ export function MethodsFields({ ws, problems, onChange, onRename, onRemove, onAd
             </div>
             <RefList label={t('cogitaWorkspaceEditor.content.slides')} kinds={['slide']} values={m.slides} onChange={(slides) => set({ slides })} />
             <DocList kind="flow" label={t('cogitaWorkspaceEditor.method.flows')} values={m.flows} onChange={(flows) => set({ flows })} />
+            <label className="wk-field"><span>{t('cogitaWorkspaceEditor.lab.method.kind')}</span><input value={m.kind ?? ''} list="wse-method-kinds" onChange={(e) => set({ kind: e.target.value.trim() === '' ? undefined : e.target.value.trim() } as Partial<Method>)} data-wse-method-kind="" /></label>
+            <datalist id="wse-method-kinds">{['technique', 'procedure', 'concept', 'tool', 'safety', 'reference', 'calculation'].map((k) => <option key={k} value={k} />)}</datalist>
+            <fieldset className="wse-method-images" data-wse-method-images={m.images.length}>
+              <legend>{t('cogitaWorkspaceEditor.lab.method.images')}</legend>
+              {m.images.map((p, j) => (
+                <div key={j} className="ws-edit-row">
+                  <PictureField label={t('cogitaWorkspaceEditor.lab.method.imageN', { n: j + 1 })} value={p}
+                    onChange={(next) => set({ images: next === undefined ? m.images.filter((_, q) => q !== j) : replaceIn(m.images, j, next) })} />
+                  <RowTools i={j} count={m.images.length} onMove={(by) => set({ images: moveItem(m.images, j, by) })} onRemove={() => set({ images: m.images.filter((_, q) => q !== j) })} />
+                </div>
+              ))}
+              <PictureField label={t('cogitaWorkspaceEditor.lab.method.addImage')} value={undefined} onChange={(p) => { if (p !== undefined) set({ images: [...m.images, p] }); }} />
+            </fieldset>
             <fieldset className="wse-sources">
               <legend>{t('cogitaWorkspaceEditor.method.sources')}</legend>
               {m.sources.map((s, j) => (

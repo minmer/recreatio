@@ -206,5 +206,41 @@
     "reveal": "Reveal all",
     "locks": "Respect locks",
     "reset": "Reset"
+  },
+  "lab": {
+    "material": {
+      "locked": "This material opens later — first finish the tasks it needs.",
+      "from": "Shared material from “{sheet}”"
+    },
+    "intro": {
+      "start": "Start — show the task map",
+      "toMap": "To the task map"
+    },
+    "orient": {
+      "label": "Orientation",
+      "known": "What we know",
+      "discover": "What we find out",
+      "why": "Why it matters"
+    },
+    "added": {
+      "title": "Added to your notebook",
+      "given": "Your answer: {given}"
+    },
+    "map": {
+      "label": "Task map",
+      "view": "Show tasks as",
+      "asMap": "Map",
+      "asList": "List",
+      "locked": "locked — open it to see what comes first",
+      "progress": "started",
+      "ready": "ready",
+      "toResult": "Open the result",
+      "review": "Look at it again",
+      "continue": "Continue",
+      "open": "Open task"
+    },
+    "notebook": {
+      "details": "Details: type, task, your entry and the checked value, sources"
+    }
   }
 }

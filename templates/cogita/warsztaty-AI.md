@@ -223,6 +223,7 @@ The `layer.*` checks of worksheets apply too (`guide-layers` 9): bound questions
 - [ ] It is solvable on paper with the printed material; `space` where the learner writes.
 - [ ] Where the discipline cares: findings carry `status`, `from` and (numbers) `uncertainty`; contradictions are `conflicts` and an interpretation or conclusion weighs them.
 - [ ] Where several solutions are valid: `criteria` that the computer can check, with a pass rule; never a hidden single answer.
+- [ ] Labs (17): the brief tells the situation once (rules not repeated per task); every task has an `orient`; every yes/no or choice finding has a `statement` (both framings); shared tables and tools come from one material library by `@sheet#id`; every picture has an `alt`.
 - [ ] `check_import`: no error; `get_world_checks` after the import: no `workspace.*` or `layer.*` must finding.
 
 ## 15. Evidence, uncertainty and several valid solutions
@@ -272,3 +273,45 @@ Per tower the learner chooses **Check if I know this** (the conquest run of the 
 | `workspace.teachCycle` | info | the prerequisites of the path go in a circle | remove one prerequisite |
 
 Look at the path in the editor (task → "Learning path": derived towers and groups, what to leave out, a preview with the steps per tower) and in the **Preview** tab.
+
+## 17. Labs: introduction, task map, statements, shared materials, images
+
+All optional and domain-independent; a workspace without these keys looks and behaves as before. Exact syntax: `get_import_format workspaces` (section LABS).
+
+**Introduction.** A workspace with a `brief` opens once with the whole brief on one page — role, context, objective, success criteria, constraints — and then shows the task map. Write the context as a short narrative: the situation, who needs the result and why, what counts as done. An optional cover: `"brief": {"image": "@media or @graphic", "alt": "what it shows", "caption": "…"}`. Put the working rules (mode, timing, what is graded) once in the brief, not in every task.
+
+**Task map and orientation.** The map is drawn from `needs` as soon as tasks build on each other (the learner can switch to a list). Give every task a short orientation instead of a repeated generic text:
+
+```json
+{ "orient": { "known": "The sample is heavy and partly magnetic.", "discover": "Whether the magnet changes the substance.", "why": "A quick test must not be over-read." } }
+```
+
+`known` is completed automatically with the verified findings the task needs (shown as their statements); `discover` defaults to the names of the task's findings. Leave out what you have nothing to say about — no empty boxes are drawn.
+
+**Findings as statements.** The notebook records *conclusions*, not raw answers. Give every finding a self-contained sentence: `"statement": "The 50 g sample contains about {{value}} of iron."` — `{{value}}` is the checked value with its unit, `{{finding:f-id}}` another finding, `{{material:id}}` a link to a material. For yes/no and choice questions write both framings:
+
+```json
+{
+"statementIfRight": "Magnetic separation only separates grains that already exist; it does not change the substance.",
+"statementIfWrong": "Correction: magnetic separation only separates existing grains — it does not change the substance."
+}
+```
+
+After a wrong answer the notebook always holds the *correct*, appropriately qualified conclusion (say what the mistake was and how sure the conclusion is); the learner's own answer is kept apart for assessment and shown small only where it differs. After answering, the task shows the card "Added to your notebook" with exactly that sentence.
+
+**Shared materials.** Data, tables, safety cards and reference tools used by many workspaces of one world live in one worksheet with `resources` and no tasks (a material library). Another worksheet uses one by `"@<sheet lasting name>#<resource id>"` — in a task's `uses`, as a content item `{"resource": "@…#r-…"}`, or in text as `{{material:@…#r-…}}`. Shared materials are read-only, open from the start and resolved when the workspace opens (one hop: a library never pulls from a third sheet). Inside one workspace, `{{material:r-id}}` links its own resources from any text.
+
+**Methods versus towers.** The methods tab explains additional disciplinary knowledge — a technique, an instrument, a model, a rule — with `"kind"` (its icon) and illustrations `"images": [{"image": "@graphic", "alt": "…", "caption": "…"}]`. The towers a method links stay the separate, contextual learning path ("Teach me how to solve this task", section 16); do not copy tower content into a method.
+
+**Images.** `image` + `alt` (+ `caption`) on the brief, on a task, on a text content item (its `text` may then be empty: a slide that is only a picture) and `images` on a method. Use media or graphics of the base by `@name`; declare media in `media` (the file comes later — `layer.mediaNoFile` is only info). Every picture gets an `alt` that says what it shows.
+
+| code | weight | what | fix |
+|---|---|---|---|
+| `workspace.findingNoStatement` | should | a yes/no or choice finding without `statement` / `statementIfRight` | write the sentence (both framings for yes/no) |
+| `workspace.statementPlaceholder` | must | a statement uses an unknown `{{…}}` | `{{value}}`, `{{finding:<id>}}` or `{{material:<id>}}` |
+| `workspace.materialUnknown` | must | `{{material:…}}` or `"@sheet#id"` names a material that does not exist | fix the id, or add the resource to the library sheet |
+| `workspace.imageNoAlt` | should | a picture without `alt` | describe what it shows |
+
+**What a pass over real labs showed** (eight imported laboratories of one world): every task carried the same generic text and hint; every brief ended with the same paragraph about the working mode; the deliverables were identical; yes/no findings landed in the notebook as raw answers ("No, it separates …"); every lab repeated its own sources list and mentioned the same reference tools; there were no pictures and the methods were text only. The remedy is the list above: one brief with the rules, `orient` per task, `statement`s, one material library with `@sheet#id`, method kinds and illustrations.
+
+**Migrating an existing workspace.** Nothing breaks: old sheets show no introduction (without `brief`), no map (without dependencies) and the old "name: value" lines. To upgrade: (1) move the repeated rules into the brief and add a cover; (2) replace the shared task text with `orient` per task; (3) add `statement`s — `check_import` lists every yes/no or choice finding still without one; (4) move repeated tables and tools into a material library sheet and refer to them by `@sheet#id`; (5) add `kind` and illustrations to methods. Re-import the whole world as usual (one save, stable ids): learner progress stays.

@@ -253,5 +253,38 @@
     "addAlt": "Add an alternative (or)",
     "metText": "Feedback when met",
     "unmetText": "Feedback when not met"
+  },
+  "lab": {
+    "image": {
+      "doc": "Image (medium or graphic of this base)",
+      "media": "Media",
+      "graphic": "Graphics",
+      "alt": "Alternative text (what it shows)",
+      "caption": "Caption",
+      "cover": "Cover image of the introduction",
+      "task": "Image for the task introduction",
+      "item": "Image"
+    },
+    "orient": {
+      "heading": "Orientation before the task",
+      "says": "Empty “What we know” is filled from the findings this task needs. Nothing empty is shown."
+    },
+    "method": {
+      "kind": "Kind of explanation (icon)",
+      "images": "Illustrations",
+      "imageN": "Illustration {n}",
+      "addImage": "Add an illustration"
+    },
+    "statement": {
+      "heading": "In the notebook",
+      "says": "A self-contained, qualified sentence instead of the raw answer. {{value}} = the checked value, {{finding:id}} = another finding, {{material:id}} = a link to a material. Always state the correct conclusion.",
+      "statement": "Statement",
+      "statementIfRight": "Statement after a right answer (optional)",
+      "statementIfWrong": "Statement after a wrong answer (optional)"
+    },
+    "material": {
+      "shared": "Shared materials of other worksheets",
+      "option": "{name} · {sheet}"
+    }
   }
 }
