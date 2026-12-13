@@ -108,7 +108,9 @@ export const ICON_PATHS = {
   minus: <path d="M5 12h14" />,
   fit: <><path d="M8 3H5a2 2 0 0 0-2 2v3" /><path d="M21 8V5a2 2 0 0 0-2-2h-3" /><path d="M3 16v3a2 2 0 0 0 2 2h3" /><path d="M16 21h3a2 2 0 0 0 2-2v-3" /></>,
   shuffle: <><path d="m18 14 4 4-4 4" /><path d="m18 2 4 4-4 4" /><path d="M2 18h2a4 4 0 0 0 3.3-1.7l5.4-8.6A4 4 0 0 1 16 6h6" /><path d="M2 6h2a4 4 0 0 1 3.6 2.2" /><path d="M22 18h-6a4 4 0 0 1-3.3-1.8l-.4-.5" /></>,
-  bolt: <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
+  bolt: <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />,
+  /* -- 2026-12-13 (Arbeitsraum, Reiter „Ergebnis") -- */
+  trophy: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /><path d="M4 22h16" /><path d="M10 14.7V17c0 .6-.5 1-1 1.2C7.9 18.8 7 20.2 7 22" /><path d="M14 14.7V17c0 .6.5 1 1 1.2 1.1.6 2 2 2 3.8" /><path d="M18 2H6v7a6 6 0 0 0 12 0z" /></>
 } as const satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICON_PATHS;

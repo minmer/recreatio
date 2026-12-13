@@ -4,17 +4,18 @@
  * (`pageLearner.tsx`) und zeigt die WEGE DES LERNENS als grosse, unterscheidbare Karten:
  *
  * <code>
- *   Karte      „Weg 1" (oder die Rolle des Besitzers) · Art (Mapa / Opowieść / Karta pracy) mit eigener Farbe und eigenem Zeichen ·
- *              Ring mit dem eigenen Stand · Sterne (★ begonnen, ★★ zu Ende, ★★★ Themen sitzen) · „Zacznij"/„Kontynuuj" · ⓘ
- *   ⓘ          was diese Art ist, was man tut, wie gross er ist, und wie er zu den ANDEREN Wegen steht (gemeinsame Türme, aus den Daten)
- *   Übersicht  Kenntnis aller Themen des Bausteins, Sterne, der nächste Weg (`nextWay`), Punkte der Baza/Seite (`RewardBoard`)
- *   Klick      der Weg im ganzen Fenster (`cogita/choose/ChooseStage.tsx`): oben schmal Name, Stand, die anderen Wege, verlassen
- *   verlassen  ein Odcinek / Arkusz bleibt offen (unten „Wróć do pełnego ekranu"; der Ton spielt weiter, der Inhalt wird nie neu
- *              gezeichnet — sein Knoten wandert zwischen Fenster und Ablage); die Karte schliesst
+ *   Karte      (2026-12-13 U: Zeichen statt Sätze) das Zeichen der Art in ihrer Farbe · die Nummer · ⓘ · der Titel · Ring und Sterne
+ *              (★ begonnen, ★★ zu Ende, ★★★ Themen sitzen) · EIN Knopf ▶ — er ist die ganze Karte; hoch: dazu der eigene Satz
+ *   ⓘ          die Art, die Rolle, der Satz, warum als Nächster, was man tut, wie gross er ist, wie er zu den ANDEREN Wegen steht
+ *              (gemeinsame Türme, aus den Daten), der eigene Stand; „Powtórka" einer gehörten Geschichte
+ *   Übersicht  Zeichen und Zahlen: Kenntnis aller Themen (Ring), ★ n/m, ✓ ganze Wege, ▶ der nächste Weg (`nextWay`), Punkte (hoch)
+ *   Klick      der Weg im ganzen Fenster (`cogita/choose/ChooseStage.tsx`): oben nur ‹ · ein Wechsel der Wege (Liste) · Bildschirm · ×
+ *   verlassen  ein Odcinek / Arkusz bleibt offen (unten ein kleiner Chip „zurück ins Fenster"; der Ton spielt weiter, der Inhalt wird
+ *              nie neu gezeichnet — sein Knoten wandert zwischen Fenster und Ablage); die Karte schliesst
  * </code>
  */
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useT, type T } from '../../core/i18n';
@@ -65,7 +66,7 @@ export function relationLines(t: T, facts: readonly WayFact[], i: number): { rea
 }
 
 /** Der Inhalt von ⓘ — ohne das Fenster drumherum (so lässt er sich ohne Browser zeichnen). */
-export function WayInfoBody({ facts, i }: { facts: readonly WayFact[]; i: number }) {
+export function WayInfoBody({ facts, i, next = null }: { facts: readonly WayFact[]; i: number; next?: NextWhy | null }) {
   const t = useT();
   const f = facts[i];
   if (f === undefined) return null;
@@ -84,7 +85,10 @@ export function WayInfoBody({ facts, i }: { facts: readonly WayFact[]; i: number
   const linked = rel.some((r) => r.shared > 0);
   return (
     <div className={`cg-way-info-body is-${kind}`} data-way-info={f.way.key}>
-      <p className="cg-way-info-kicker"><Icon name={KIND_ICON[kind]} />{t(`cogitaChoose.kind.${kind}`)} · {t('cogitaChoose.info.order', { n: i + 1, count: facts.length })}</p>
+      <p className="cg-way-info-kicker"><Icon name={KIND_ICON[kind]} />{t(`cogitaChoose.kind.${kind}`)} · {t('cogitaChoose.info.order', { n: i + 1, count: facts.length })}{f.way.setting.role !== '' && <> · {f.way.setting.role}</>}</p>
+      {/* 2026-12-13 (U) — was früher auf der Karte stand: der Satz (des Besitzers oder der Art) und warum dieser Weg als Nächster. */}
+      <p className="cg-way-info-says" data-way-info-says="">{f.way.setting.text || t(`cogitaChoose.says.${kind}`)}</p>
+      {next !== null && <p className="cg-way-why" data-way-info-next={next}><Icon name="bolt" />{t(`cogitaChoose.next.${next}`)}</p>}
       <h3 className="cg-way-info-h">{t('cogitaChoose.info.whatH')}</h3>
       <p data-way-info-what="">{t(`cogitaChoose.info.what.${kind}`)}</p>
       <h3 className="cg-way-info-h">{t('cogitaChoose.info.doH')}</h3>
@@ -102,6 +106,19 @@ export function WayInfoBody({ facts, i }: { facts: readonly WayFact[]; i: number
       <h3 className="cg-way-info-h">{t('cogitaChoose.info.youH')}</h3>
       <p className="cg-way-info-you"><Stars n={f.stars} /> {stateLine(t, f)}</p>
       <p className="wk-card-muted">{t('cogitaChoose.info.starsSay')}</p>
+    </div>
+  );
+}
+
+/** Die Knöpfe unter ⓘ: los (der eine Knopf der Karte) — und „Powtórka" einer zu Ende gehörten Geschichte (stand früher auf der Karte). */
+export function WayInfoActions({ f, onOpen }: { f: WayFact; onOpen: (key: string, revision?: boolean) => void }) {
+  const t = useT();
+  return (
+    <div className="wk-actions">
+      <button type="button" className="wk-btn" onClick={() => onOpen(f.way.key)} data-way-info-go=""><Icon name="play" />{goWord(t, f)}</button>
+      {f.way.kind === 'episode' && f.progress.done && (
+        <button type="button" className="wk-btn wk-btn-line" title={t('cogitaEpisode.revisionHint')} onClick={() => onOpen(f.way.key, true)} data-way-revision={f.way.key}>{t('cogitaEpisode.revision')}</button>
+      )}
     </div>
   );
 }
@@ -257,50 +274,50 @@ export function ChooseBody({ config, ctx, lib, cg, learner, cards, rules = null,
     </ul>
   );
 
+  /*
+   * 2026-12-13 (U, Eigentümer: „zu viel Information — ein Zeichen statt dessen") — EINE KARTE = das Zeichen der Art, die Nummer, der
+   * Titel, der Ring mit den Sterne(n) und EIN Knopf ▶ (er ist die ganze Karte); alles andere — der Satz der Art oder des Besitzers,
+   * die Grösse, „wo du stehst", die Beziehungen, warum dieser Weg als Nächster — steht hinter ⓘ. Hoch: der eigene Satz bleibt sichtbar.
+   */
   const card = (f: WayFact, i: number) => {
     const isNext = next?.index === i;
-    const compact = narrow || (facts.length > 3 && !tall && ctx.size.width !== 'full');
     const own = f.way.setting.text;
+    const name = wayTitle(f.way);
+    const go = goWord(t, f);
+    const kindWord = t(`cogitaChoose.kind.${f.way.kind}`);
     return (
-      <article key={f.way.key} className={`cg-way is-${f.way.kind}${f.progress.done ? ' is-done' : ''}${isNext ? ' is-next' : ''}${compact ? ' is-compact' : ''}`}
+      <article key={f.way.key} className={`cg-way is-${f.way.kind}${f.progress.done ? ' is-done' : ''}${isNext ? ' is-next' : ''}`}
         data-way={f.way.key} data-way-kind={f.way.kind} data-way-n={i + 1}>
-        <div className="cg-way-band">
-          <span className="cg-way-label">{wayLabel(t, f.way, i)}</span>
-          <span className="cg-way-kind"><Icon name={KIND_ICON[f.way.kind]} />{t(`cogitaChoose.kind.${f.way.kind}`)}</span>
-          <button type="button" className="cg-way-infobtn" onClick={() => setInfo(f.way.key)} aria-label={t('cogitaChoose.info.open', { name: wayTitle(f.way) })} title={t('cogitaChoose.info.open', { name: wayTitle(f.way) })} data-way-info-open={f.way.key}>
-            <Icon name="info" />
-          </button>
-        </div>
-        <div className="cg-way-main">
-          <WayRing share={f.progress.share} size={compact ? 'sm' : 'lg'} label={t('cogitaChoose.ring')} />
-          <div className="cg-way-words">
-            <strong className="cg-way-name">{wayTitle(f.way)}</strong>
-            {!compact && <span className="cg-way-says">{own || t(`cogitaChoose.says.${f.way.kind}`)}</span>}
-            <span className="cg-way-state" data-way-state="">{stateLine(t, f)}</span>
-            <Stars n={f.stars} />
-          </div>
-        </div>
-        {tall && !compact && <RelationLine facts={facts} i={i} />}
-        {isNext && next !== null && <p className="cg-way-why" data-way-next={next.why}><Icon name="bolt" />{t(`cogitaChoose.next.${next.why}`)}</p>}
-        <div className="cg-way-acts">
-          <button type="button" className={isNext ? 'wk-btn cg-way-go' : 'wk-btn wk-btn-line cg-way-go'} onClick={() => open(f.way.key)} data-way-go={f.way.key}>
-            <Icon name="play" />{goWord(t, f)}
-          </button>
-          {f.way.kind === 'episode' && f.progress.done && (
-            <button type="button" className="wk-link-btn" title={t('cogitaEpisode.revisionHint')} onClick={() => open(f.way.key, true)} data-way-revision={f.way.key}>{t('cogitaEpisode.revision')}</button>
-          )}
-        </div>
+        <span className="cg-way-icon" title={kindWord}><Icon name={KIND_ICON[f.way.kind]} label={kindWord} /></span>
+        <span className="cg-way-n" title={wayLabel(t, f.way, i)} aria-hidden="true">{i + 1}</span>
+        <button type="button" className="cg-way-infobtn" onClick={() => setInfo(f.way.key)} aria-label={t('cogitaChoose.info.open', { name })} title={t('cogitaChoose.info.open', { name })} data-way-info-open={f.way.key}>
+          <Icon name="info" />
+        </button>
+        <strong className="cg-way-name">{name}</strong>
+        {tall && own !== '' && <span className="cg-way-says">{own}</span>}
+        <span className="cg-way-foot" title={stateLine(t, f)}>
+          <WayRing share={f.progress.share} size="sm" label={t('cogitaChoose.ring')} />
+          {f.stars > 0 && <Stars n={f.stars} />}
+        </span>
+        <button type="button" className="cg-way-go" onClick={() => open(f.way.key)} aria-label={`${go}: ${name}`}
+          title={isNext && next !== null ? `${go} — ${t(`cogitaChoose.next.${next.why}`)}` : go} data-way-go={f.way.key} {...(isNext && next !== null ? { 'data-way-next': next.why } : {})}>
+          <Icon name={f.progress.done ? 'refresh' : 'play'} />
+        </button>
       </article>
     );
   };
 
   const infoIndex = info === null ? -1 : indexOf(info);
+  /* Ein offener Weg, solange das Fenster zu ist: ein kleiner Chip (Zeichen, Name, zurück ins Fenster, ×) — der Satz am Zeiger. */
   const dock = active !== null && !stage && activeWay !== null && activeWay.way.kind !== 'world' && (
     <div className={`cg-ways-dock is-${activeWay.way.kind}`} data-way-dock={activeWay.way.key}>
-      <span className="cg-ways-dock-icon" aria-hidden="true"><Icon name={KIND_ICON[activeWay.way.kind]} /></span>
-      <span className="cg-ways-dock-text"><strong>{wayTitle(activeWay.way)}</strong><span>{t('cogitaChoose.dock.says')}</span></span>
-      <button type="button" className="wk-btn" onClick={() => { setStage(true); setLeaving(false); }} data-way-dock-open="">{t('cogitaChoose.dock.back')}</button>
-      <button type="button" className="wk-btn wk-btn-line is-small" onClick={stop} aria-label={t('cogitaChoose.dock.stop')} title={t('cogitaChoose.dock.stop')} data-way-dock-stop="">×</button>
+      <button type="button" className="cg-ways-dock-open" onClick={() => { setStage(true); setLeaving(false); }} aria-label={`${t('cogitaChoose.dock.back')}: ${wayTitle(activeWay.way)}`}
+        title={`${wayTitle(activeWay.way)} — ${t('cogitaChoose.dock.says')}`} data-way-dock-open="">
+        <Icon name={KIND_ICON[activeWay.way.kind]} />
+        <span className="cg-ways-dock-name">{wayTitle(activeWay.way)}</span>
+        <Icon name="fit" />
+      </button>
+      <button type="button" className="cg-ways-dock-x" onClick={stop} aria-label={t('cogitaChoose.dock.stop')} title={t('cogitaChoose.dock.stop')} data-way-dock-stop=""><Icon name="x" /></button>
     </div>
   );
 
@@ -314,10 +331,11 @@ export function ChooseBody({ config, ctx, lib, cg, learner, cards, rules = null,
           <div className="cg-ways-chips" onPointerEnter={preload} onFocus={preload}>
             {facts.map((f, i) => (
               <button key={f.way.key} type="button" className={`cg-way-chip is-${f.way.kind}${next?.index === i ? ' is-next' : ''}`} onClick={() => open(f.way.key)}
-                title={`${wayTitle(f.way)} — ${stateLine(t, f)}`} data-way-open={f.way.key} data-way={f.way.key}>
-                <WayRing share={f.progress.share} size="sm" label={t('cogitaChoose.ring')} />
-                <span className="cg-way-chip-label">{wayLabel(t, f.way, i)}</span>
+                title={`${wayLabel(t, f.way, i)}: ${wayTitle(f.way)} — ${stateLine(t, f)}`} aria-label={`${goWord(t, f)}: ${wayTitle(f.way)}`} data-way-open={f.way.key} data-way={f.way.key}>
+                <span className="cg-way-chip-n" aria-hidden="true">{i + 1}</span>
+                <Icon name={KIND_ICON[f.way.kind]} />
                 <span className="cg-way-chip-name">{wayTitle(f.way)}</span>
+                <WayRing share={f.progress.share} size="sm" label={t('cogitaChoose.ring')} />
                 {f.stars > 0 && <Stars n={f.stars} />}
               </button>
             ))}
@@ -336,10 +354,8 @@ export function ChooseBody({ config, ctx, lib, cg, learner, cards, rules = null,
       </div>
       {info !== null && infoIndex >= 0 && (
         <Modal title={wayTitle(facts[infoIndex]!.way)} onClose={() => setInfo(null)}>
-          <WayInfoBody facts={facts} i={infoIndex} />
-          <div className="wk-actions">
-            <button type="button" className="wk-btn" onClick={() => open(facts[infoIndex]!.way.key)} data-way-info-go="">{goWord(t, facts[infoIndex]!)}</button>
-          </div>
+          <WayInfoBody facts={facts} i={infoIndex} next={next?.index === infoIndex ? next.why : null} />
+          <WayInfoActions f={facts[infoIndex]!} onOpen={open} />
         </Modal>
       )}
       {stage && activeWay !== null && (
@@ -352,38 +368,32 @@ export function ChooseBody({ config, ctx, lib, cg, learner, cards, rules = null,
   );
 }
 
-/** Eine Zeile unter der Karte (hoch): die stärkste Beziehung zu einem anderen Weg. */
-function RelationLine({ facts, i }: { facts: readonly WayFact[]; i: number }) {
-  const t = useT();
-  const best = relationLines(t, facts, i).filter((r) => r.shared > 0).sort((a, b) => b.shared - a.shared)[0];
-  return best === undefined ? null : <p className="cg-way-rel" data-way-rel-line={facts[best.other]!.way.key}><Icon name="link" />{best.text}</p>;
-}
-
-/** Die Übersicht über allen Wegen: wie gut die Themen hier sitzen, Sterne, der nächste Weg, Punkte. */
+/** Die Übersicht über allen Wegen — Zeichen und Zahlen: Kenntnis (Ring), Sterne, ganze Wege, der nächste Weg (▶), Punkte (hoch). */
 function WaysOverview({ summary, facts, next, rules, learner, full, onOpen }: {
   summary: WaysSummary; facts: readonly WayFact[]; next: { readonly index: number; readonly why: NextWhy } | null; rules: RewardRules | null; learner: Learner | null; full: boolean;
   onOpen: (key: string) => void;
 }) {
   const t = useT();
-  const id = useId();
   const share = summary.know ?? (facts.length === 0 ? 0 : facts.reduce((n, f) => n + f.progress.share, 0) / facts.length);
   const target = next === null ? null : facts[next.index]!;
+  const heading = summary.know === null ? t('cogitaChoose.sum.titleWays') : t('cogitaChoose.sum.title', { count: summary.towers });
+  const starsSay = t('cogitaChoose.sum.stars', { stars: summary.stars, count: summary.maxStars });
+  const completeSay = t('cogitaChoose.sum.complete', { done: summary.complete, count: facts.length });
   return (
-    <section className={`cg-ways-sum${full ? ' is-full' : ''}`} aria-labelledby={id} data-choose-summary={Math.round(share * 100)}>
-      <WayRing share={share} size="lg" label={t('cogitaChoose.sum.ring')} />
-      <div className="cg-ways-sum-words">
-        <strong id={id} className="cg-ways-sum-h">{summary.know === null ? t('cogitaChoose.sum.titleWays') : t('cogitaChoose.sum.title', { count: summary.towers })}</strong>
-        <span className="cg-ways-sum-line" data-choose-stars={summary.stars}>
-          <span className="cg-way-star is-on" aria-hidden="true">★</span> {t('cogitaChoose.sum.stars', { stars: summary.stars, count: summary.maxStars })}
-          {summary.complete > 0 && <> · {t('cogitaChoose.sum.complete', { done: summary.complete, count: facts.length })}</>}
-        </span>
-        {target !== null && next !== null ? (
-          <button type="button" className="cg-ways-sum-next" onClick={() => onOpen(target.way.key)} data-choose-next-go={target.way.key}>
-            <span className="cg-ways-sum-next-k">{t('cogitaChoose.sum.next')}</span>
-            <span className="cg-ways-sum-next-v"><Icon name={KIND_ICON[target.way.kind]} />{wayTitle(target.way)} — {t(`cogitaChoose.next.${next.why}`)}</span>
-          </button>
-        ) : <span className="cg-ways-sum-line" data-choose-all-done="">{t('cogitaChoose.sum.allDone')}</span>}
-      </div>
+    <section className={`cg-ways-sum${full ? ' is-full' : ''}`} aria-label={heading} title={heading} data-choose-summary={Math.round(share * 100)}>
+      <WayRing share={share} size="md" label={t('cogitaChoose.sum.ring')} />
+      <span className="cg-ways-sum-fig" title={starsSay} data-choose-stars={summary.stars}>
+        <span aria-hidden="true"><span className="cg-way-star is-on">★</span>{summary.stars}/{summary.maxStars}</span><span className="cg-sr">{starsSay}</span>
+      </span>
+      {summary.complete > 0 && (
+        <span className="cg-ways-sum-fig" title={completeSay} data-choose-complete={summary.complete}><Icon name="check" /><span aria-hidden="true">{summary.complete}/{facts.length}</span><span className="cg-sr">{completeSay}</span></span>
+      )}
+      {target !== null && next !== null ? (
+        <button type="button" className="cg-ways-sum-next" onClick={() => onOpen(target.way.key)} title={`${t('cogitaChoose.sum.next')}: ${wayTitle(target.way)} — ${t(`cogitaChoose.next.${next.why}`)}`}
+          aria-label={`${t('cogitaChoose.sum.next')}: ${wayTitle(target.way)}`} data-choose-next-go={target.way.key}>
+          <Icon name="play" /><Icon name={KIND_ICON[target.way.kind]} /><span className="cg-ways-sum-next-v">{wayTitle(target.way)}</span>
+        </button>
+      ) : <span className="cg-ways-sum-fig" title={t('cogitaChoose.sum.allDone')} data-choose-all-done=""><Icon name="star" label={t('cogitaChoose.sum.allDone')} /></span>}
       {full && rules !== null && learner !== null && (
         <div className="cg-ways-sum-rw"><RewardBoard learner={learner} rules={rules} shape="compact" hidden={NO_FEED} live={false} /></div>
       )}

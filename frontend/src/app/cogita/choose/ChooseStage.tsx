@@ -4,8 +4,9 @@
  * nimmt den ganzen Schirm, oben nur eine schmale Leiste — nachgeladen, erst wenn ein Weg geöffnet wird.
  *
  * <code>
- *   Leiste     ‹ zurück zur Seite · Art + „Weg 2 z 3" + Name · Ring und Sterne · die anderen Wege (Nummer, Zeichen, Ring — ein Klick
- *              wechselt, ohne zur Seite zu gehen) · Bildschirm/Fenster · ×
+ *   Leiste     (2026-12-13 U) eine schmale Reihe nur aus Zeichen, ohne Text: ‹ zurück zur Seite · ☰ die anderen Wege (eine Liste,
+ *              nur bei mehreren — ein Klick wechselt, ohne zur Seite zu gehen) · Bildschirm/Fenster · ×. Name, Art, Ring und Sterne
+ *              stehen nicht mehr oben: der Inhalt (Arkusz, Odcinek, Karte) trägt seinen eigenen Kopf
  *   Bühne      der Grund der App (`--wk-ground`, hell oder dunkel nach `theme.ts`), getönt mit der Farbe der Art; die Karte füllt sie
  *              ganz (ihr eigenes Spiel, eingefasst: `contain` macht die Bühne zu ihrem Fenster)
  *   Abschluss  wird der Weg hier zu Ende: eine Tafel unten — Sterne (die neuen leuchten auf), was dazukam, Punkte, der nächste Weg
@@ -18,9 +19,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-import { fmtNumber, useT } from '../../core/i18n';
+import { fmtNumber, useT, type T } from '../../core/i18n';
 import { useBackStep } from '../../chat/backStep';
 import { Icon } from '../../ui/icons';
+import { MenuButton } from '../../ui/Menu';
+import type { MenuItem } from '../../chat/ChatKit';
 import { holdFullPage } from '../../ui/fullPage';
 import { usePortal } from '../../ui/Modal';
 import { useMotion } from '../../ui/motion';
@@ -32,7 +35,7 @@ import { RewardBoard } from '../RewardViews';
 import type { RewardRules } from '../rewards';
 import type { CogitaLibrary } from '../store';
 import { WorksheetRun } from '../worksheet/WorksheetRun';
-import { goWord, Stars, stateLine, wayLabel, wayTitle, WayRing } from './WayBits';
+import { goWord, Stars, wayLabel, wayTitle } from './WayBits';
 import { WAY_ICON, type NextWhy, type Way } from './chooseModel';
 import type { WayFact } from './wayFacts';
 import '../episode/episode.css';
@@ -62,6 +65,14 @@ export function WayContent({ lib, learner, way, revision, onClose }: { lib: Cogi
         : <p className="wk-empty">{t('cogitaChoose.stage.gone')}</p>}
     </div>
   );
+}
+
+/** 2026-12-13 (U) — die Liste des Wechsels: je Weg Nummer, Zeichen der Art und Titel; der offene ist angehakt. */
+export function switchItems(t: T, facts: readonly WayFact[], index: number, onSwitch: (key: string) => void): MenuItem[] {
+  return facts.map((o, i) => ({
+    label: t('cogitaChoose.stage.wayItem', { n: i + 1, name: wayTitle(o.way) }), icon: WAY_ICON[o.way.kind], checked: i === index,
+    onSelect: () => { if (i !== index) onSwitch(o.way.key); }
+  }));
 }
 
 export interface StageFinish {
@@ -146,37 +157,28 @@ export function ChooseStage({ facts, index, leaving, bodyRef, onLeave, onSwitch,
     <div className={`cg-stage is-${kind}${leaving ? ' is-leaving' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id}
       data-choose-stage={f.way.key} data-stage-motion={motion} data-stage-screen={screen ? 'screen' : 'page'}>
       <BackStep onBack={onLeave} />
-      <header className="cg-stage-top">
-        <button type="button" className="cg-stage-back" onClick={onLeave} title={t('cogitaChoose.stage.leaveSays')} data-stage-leave="">
-          <span aria-hidden="true">‹</span><span className="cg-stage-word">{t('cogitaChoose.stage.toPage')}</span>
+      {/* 2026-12-13 (U, Eigentümer: „oben ist alles unnötig") — keine Zeile mit Text: nur ‹, der Wechsel der Wege (eine Liste, nur bei
+          mehreren), Bildschirm und ×; der Name steht für Vorleser (und den Fokus) unsichtbar da, der Inhalt trägt seinen eigenen Kopf. */}
+      <header className="cg-stage-rail" data-stage-rail="">
+        <button type="button" className="cg-stage-tool" onClick={onLeave} aria-label={t('cogitaChoose.stage.toPage')} title={t('cogitaChoose.stage.leaveSays')} data-stage-leave="">
+          <Icon name="back" />
         </button>
-        <div className="cg-stage-what">
-          <span className="cg-stage-badge"><Icon name={WAY_ICON[kind]} />{wayLabel(t, f.way, index)} · {t(`cogitaChoose.kind.${kind}`)}</span>
-          <h2 id={id} ref={headRef} tabIndex={-1} className="cg-stage-name">{wayTitle(f.way)}</h2>
-        </div>
-        <span className="cg-stage-progress" title={stateLine(t, f)} data-stage-progress={Math.round(f.progress.share * 100)}>
-          <WayRing share={f.progress.share} size="sm" label={t('cogitaChoose.ring')} />
-          <Stars n={f.stars} />
-        </span>
+        <h2 id={id} ref={headRef} tabIndex={-1} className="cg-stage-name cg-sr">{wayTitle(f.way)}</h2>
+        <span className="cg-stage-gap" />
         {facts.length > 1 && (
-          <nav className="cg-stage-ways" aria-label={t('cogitaChoose.stage.ways')} data-stage-ways={facts.length}>
-            {facts.map((o, i) => (
-              <button key={o.way.key} type="button" className={`cg-stage-way is-${o.way.kind}${i === index ? ' is-on' : ''}`} aria-current={i === index ? 'true' : undefined}
-                onClick={() => { if (i !== index) onSwitch(o.way.key); }} title={`${wayLabel(t, o.way, i)}: ${wayTitle(o.way)} — ${stateLine(t, o)}`} data-stage-way={o.way.key}>
-                <span className="cg-stage-way-n">{i + 1}</span>
-                <Icon name={WAY_ICON[o.way.kind]} />
-                <span className="cg-stage-way-name">{wayTitle(o.way)}</span>
-                {o.stars === 3 && <span className="cg-stage-way-done" aria-hidden="true">★</span>}
-              </button>
-            ))}
-          </nav>
+          <span className="cg-stage-switch" data-stage-ways={facts.length}>
+            <MenuButton label={t('cogitaChoose.stage.ways')} icon="list" className="cg-stage-tool" items={switchItems(t, facts, index, onSwitch)} />
+          </span>
         )}
         {canScreen() && (
-          <button type="button" className="cg-stage-tool" onClick={toggleScreen} title={screen ? t('ui.fullFrame.windowSays') : t('ui.fullFrame.screenSays')} data-stage-screen-toggle="">
-            <Icon name="fit" /><span className="cg-stage-word">{screen ? t('ui.fullFrame.window') : t('ui.fullFrame.screen')}</span>
+          <button type="button" className="cg-stage-tool" onClick={toggleScreen} aria-label={screen ? t('ui.fullFrame.window') : t('ui.fullFrame.screen')}
+            title={screen ? t('ui.fullFrame.windowSays') : t('ui.fullFrame.screenSays')} aria-pressed={screen} data-stage-screen-toggle="">
+            <Icon name="fit" />
           </button>
         )}
-        <button type="button" className="cg-stage-tool is-x" aria-label={t('cogitaChoose.stage.leaveSays')} onClick={onLeave} data-stage-x="">×</button>
+        <button type="button" className="cg-stage-tool is-x" aria-label={t('cogitaChoose.stage.leaveSays')} title={t('cogitaChoose.stage.leaveSays')} onClick={onLeave} data-stage-x="">
+          <Icon name="x" />
+        </button>
       </header>
       <div ref={bodyRef} className={`cg-stage-body is-${kind}`} data-stage-body="">{portal === null ? inline : null}</div>
       {finish !== null && finish.key === f.way.key && (

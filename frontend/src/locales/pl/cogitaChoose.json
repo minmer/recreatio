@@ -17,16 +17,16 @@
       "other": "Jedna linia: {count} drogi ze swoimi pierścieniami — dotknięcie otwiera jedną na pełnym ekranie."
     },
     "showsBlock": {
-      "one": "Droga jako duża karta: rodzaj, pierścień postępu, gwiazdki, Zacznij/Dalej i ⓘ — otwiera się na pełnym ekranie.",
-      "few": "{count} drogi jako duże karty (rodzaj, pierścień postępu, gwiazdki, Zacznij/Dalej, ⓘ) i proponowana następna droga — każda otwiera się na pełnym ekranie.",
-      "many": "{count} dróg jako duże karty (rodzaj, pierścień postępu, gwiazdki, Zacznij/Dalej, ⓘ) i proponowana następna droga — każda otwiera się na pełnym ekranie.",
-      "other": "{count} drogi jako duże karty (rodzaj, pierścień postępu, gwiazdki, Zacznij/Dalej, ⓘ) i proponowana następna droga — każda otwiera się na pełnym ekranie."
+      "one": "Droga jako mała karta: znak rodzaju, tytuł, pierścień postępu, gwiazdki, ▶ i ⓘ (cała reszta) — otwiera się na pełnym ekranie.",
+      "few": "{count} drogi jako małe karty (znak rodzaju, tytuł, pierścień postępu, gwiazdki, ▶, ⓘ na resztę) i proponowana następna droga — każda otwiera się na pełnym ekranie.",
+      "many": "{count} dróg jako małe karty (znak rodzaju, tytuł, pierścień postępu, gwiazdki, ▶, ⓘ na resztę) i proponowana następna droga — każda otwiera się na pełnym ekranie.",
+      "other": "{count} drogi jako małe karty (znak rodzaju, tytuł, pierścień postępu, gwiazdki, ▶, ⓘ na resztę) i proponowana następna droga — każda otwiera się na pełnym ekranie."
     },
     "showsTall": {
-      "one": "Droga jako duża karta z twoją wiedzą, punktami i tym, jako kto się uczysz — otwiera się na pełnym ekranie.",
-      "few": "{count} drogi jako duże karty, to, jak się łączą, twoja wiedza o ich tematach, gwiazdki, punkty i proponowana następna droga — każda otwiera się na pełnym ekranie.",
-      "many": "{count} dróg jako duże karty, to, jak się łączą, twoja wiedza o ich tematach, gwiazdki, punkty i proponowana następna droga — każda otwiera się na pełnym ekranie.",
-      "other": "{count} drogi jako duże karty, to, jak się łączą, twoja wiedza o ich tematach, gwiazdki, punkty i proponowana następna droga — każda otwiera się na pełnym ekranie."
+      "one": "Droga jako karta z własnym zdaniem, twoją wiedzą i punktami — otwiera się na pełnym ekranie.",
+      "few": "{count} drogi jako karty z własnym zdaniem, twoja wiedza o ich tematach, gwiazdki, punkty i proponowana następna droga — każda otwiera się na pełnym ekranie.",
+      "many": "{count} dróg jako karty z własnym zdaniem, twoja wiedza o ich tematach, gwiazdki, punkty i proponowana następna droga — każda otwiera się na pełnym ekranie.",
+      "other": "{count} drogi jako karty z własnym zdaniem, twoja wiedza o ich tematach, gwiazdki, punkty i proponowana następna droga — każda otwiera się na pełnym ekranie."
     },
     "key": {
       "items": "Drogi w kolejności (lista). Każda to \"world\" (mapa świata bazy), \"world:@widok\", \"episode:@epizod\", \"worksheet:@karta\" (trwała nazwa albo identyfikator) albo \"episode:*\" / \"worksheet:*\" — wszystkie tego rodzaju; albo obiekt z \"item\" i własnymi słowami. Puste: mapa świata, wszystkie opowieści i wszystkie karty pracy.",
@@ -306,7 +306,8 @@
     "toPage": "Wróć do strony",
     "leaveSays": "Wyjdź z pełnego ekranu (Esc) — wróć do strony",
     "ways": "Inne drogi tego modułu",
-    "gone": "Tej drogi nie ma już w bazie wiedzy."
+    "gone": "Tej drogi nie ma już w bazie wiedzy.",
+    "wayItem": "{n} · {name}"
   },
   "dock": {
     "says": "Wciąż otwarte — będzie dalej tam, gdzie skończyłeś.",

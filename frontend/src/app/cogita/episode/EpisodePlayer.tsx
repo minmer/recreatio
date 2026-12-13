@@ -12,9 +12,9 @@
  * Schliessen und Geräte hinweg. Hören gibt keine Kenntnis (D24); `present` (Zajęcia) merkt nichts.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../core/i18n';
-import { FullFrame } from '../../ui/FullFrame';
+import { FullFrame, InFullFrame } from '../../ui/FullFrame';
 import { Loading } from '../../ui/Loading';
 import type { Card } from '../cardBasics';
 import { positionFor, type Learner } from '../learn';
@@ -98,13 +98,15 @@ const keepMode = (id: string, m: StoryMode): void => { try { localStorage.setIte
 
 function FlowEpisodePlayer(props: EpisodePlayerProps) {
   const t = useT();
+  /* 2026-12-13 (U) — in einer Bühne (Wybór nauki) hat das Fenster sein „‹" schon. */
+  const framed = useContext(InFullFrame);
   const { lib } = useCtx();
   const ep = useMemo(() => resolveEpisode(lib, props.episode), [lib, lib.revision, props.episode]); // eslint-disable-line react-hooks/exhaustive-deps
   const flow = useMemo(() => episodeFlowOf(lib, ep), [lib, lib.revision, ep]); // eslint-disable-line react-hooks/exhaustive-deps
   if (flow === null) {
     return (
       <div className="cg cg-ep" data-episode-player={ep.id} data-ep-mode="flow" data-ep-flow-missing="">
-        {props.onClose !== undefined && <button type="button" className="wk-link-btn" onClick={props.onClose}>‹ {props.backLabel ?? t('cogitaLayers.back')}</button>}
+        {props.onClose !== undefined && !framed && <button type="button" className="wk-link-btn" onClick={props.onClose}>‹ {props.backLabel ?? t('cogitaLayers.back')}</button>}
         <header className="cg-ep-head"><h2>{ep.name}</h2></header>
         <p className="wk-empty">{t('cogitaEpisode.flow.missing')}</p>
       </div>
@@ -120,6 +122,7 @@ type FlowSheet =
 
 function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, backLabel, revision = false }: EpisodePlayerProps & { readonly ep: Episode; readonly flow: Flow }) {
   const t = useT();
+  const framed = useContext(InFullFrame);
   const { lib } = useCtx();
   const set = useAsync(() => lib.cards(), [lib, lib.revision]);
   const cards = useMemo(() => set?.cards ?? [], [set]);
@@ -313,7 +316,7 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
   return (
     <div className="cg cg-ep" data-episode-player={ep.id} data-ep-mode="flow" data-ep-flow={flow.id} data-ep-step={state.spot.step ?? ''} data-ep-pending={open.length}>
       <div className="cg-row-between">
-        {onClose !== undefined && <button type="button" className="wk-link-btn" onClick={onClose}>‹ {backLabel ?? t('cogitaLayers.back')}</button>}
+        {onClose !== undefined && !framed && <button type="button" className="wk-link-btn" onClick={onClose}>‹ {backLabel ?? t('cogitaLayers.back')}</button>}
         <span className="cg-muted" data-ep-heard={share}>{t('cogitaEpisode.flow.walked', { percent: share })}</span>
       </div>
       {mode === 'learn' && learner === null && <p className="cg-muted">{t('cogitaEpisode.notKept')}</p>}
@@ -367,6 +370,7 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
 
 function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose, backLabel, revision = false }: EpisodePlayerProps) {
   const t = useT();
+  const framed = useContext(InFullFrame);
   const { lib } = useCtx();
   const ep = useMemo(() => resolveEpisode(lib, episode), [lib, lib.revision, episode]); // eslint-disable-line react-hooks/exhaustive-deps
   const media = useMemo(() => mediaOf(lib), [lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -613,7 +617,7 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
   return (
     <div className="cg cg-ep" data-episode-player={ep.id} data-ep-mode={tl.mode} data-ep-seg={span.segment.id} data-ep-pending={open.length}>
       <div className="cg-row-between">
-        {onClose !== undefined && <button type="button" className="wk-link-btn" onClick={onClose}>‹ {backLabel ?? t('cogitaLayers.back')}</button>}
+        {onClose !== undefined && !framed && <button type="button" className="wk-link-btn" onClick={onClose}>‹ {backLabel ?? t('cogitaLayers.back')}</button>}
         <span className="cg-muted" data-ep-heard={Math.round(heard * 100)}>{t('cogitaEpisode.heard', { percent: Math.round(heard * 100) })}</span>
       </div>
       <header className="cg-ep-head">

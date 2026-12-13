@@ -8,6 +8,8 @@
  *   5. die Tatsachen je Weg aus einer echten Baza (`factsOf`): Türme, Gruppen, Stand je Art, Kenntnis; die Beziehungen und ihre Sätze;
  *   6. gezeichnet (Server) in jeder Grösse — mit und ohne Inhalt, ohne Zugang, fehlende Wege für Schreibende; ⓘ; die Ablage;
  *   7. das ganze Fenster (`ChooseStage`): Leiste, die anderen Wege, verlassen, Inhalt, die Tafel am Ende.
+ *   2026-12-13 (U): die Karte = Zeichen + Titel + EIN Knopf (▶), alles Weitere nur hinter ⓘ; die Leiste oben nur Zeichen (‹, ☰ als
+ *   Liste, ×), ohne Reihe der Wege, ohne Namen/Art/Ring als Text. Im echten Browser: `scripts/fullpage-drive.mjs`.
  *
  *   node scripts/app-learn-choice-check.mjs
  */
@@ -25,9 +27,9 @@ const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(entry, `
 export * from '${app}cogita/choose/chooseModel';
 export { factsOf, summaryOf } from '${app}cogita/choose/wayFacts';
-export { ChooseStage, WayContent } from '${app}cogita/choose/ChooseStage';
+export { ChooseStage, WayContent, switchItems } from '${app}cogita/choose/ChooseStage';
 export { cogitaChoosePart, chooseRead } from '${app}pages/parts/choose';
-export { ChooseBody, WayInfoBody, relationLines } from '${app}pages/parts/chooseViews';
+export { ChooseBody, WayInfoBody, WayInfoActions, relationLines } from '${app}pages/parts/chooseViews';
 export { partOf, palette } from '${app}pages/parts/registry';
 export { partSize } from '${app}pages/part';
 export { memoryBase } from '${app}cogita/memoryBase';
@@ -252,20 +254,27 @@ const body = (l, config, s, more = {}) => draw(h(M.ChooseBody, {
 {
   const block = body(lib, { items: ITEMS }, size(6, 3));
   check('block: no render error', okHtml(block), 'ok');
-  check('block: three ways in the owner’s order, as cards with kind, ring, stars, go and ⓘ', [
-    /data-choose="world,episode,worksheet"/.test(block), /data-choose-size="block"/.test(block), count(block, 'data-way-kind='), count(block, 'data-way-go='), count(block, 'data-way-info-open='), count(block, 'data-way-ring='), count(block, 'data-way-stars=')
-  ], [true, true, 3, 3, 3, 4, 3]);
-  check('block: own role, default labels, kind words, app sentences (Polish)', [block.includes('Odkrywaj'), block.includes('Droga 2'), block.includes('Karta pracy'), block.includes('Czytaj albo słuchaj')], [true, true, true, true]);
-  check('block: the next way is marked and explained; the overview above', [/data-way-next="start"/.test(block), /data-choose-next="world:/.test(block), /data-choose-summary="/.test(block)], [true, true, true]);
+  check('block: three ways in the owner’s order, each a card with the kind sign, ring, ONE go button (▶) and ⓘ; no stars before starting', [
+    /data-choose="world,episode,worksheet"/.test(block), /data-choose-size="block"/.test(block), count(block, 'data-way-kind='), count(block, 'class="cg-way-icon"'), count(block, 'data-way-go='), count(block, 'data-way-info-open='), count(block, 'data-way-ring='), count(block, 'data-way-stars=')
+  ], [true, true, 3, 3, 3, 3, 4, 0]);
+  const cardsOnly = block.slice(block.indexOf('cg-ways-grid'));
+  check('block: per card exactly two buttons (▶ and ⓘ) — the go button carries its words as label', [count(cardsOnly, '<button'), /aria-label="Zacznij: Skały wokół nas"/.test(cardsOnly)], [6, true]);
+  check('block: role, label and kind only as signs (title / label), the details NOT on the card (sentence, state, relation, „why next")', [
+    /title="Odkrywaj"/.test(block), /title="Droga 2"/.test(block), /aria-label="Karta pracy"/.test(block), block.includes('Czytaj albo słuchaj'), count(block, 'data-way-state'), count(block, 'data-way-rel-line'), count(block, 'class="cg-way-why"')
+  ], [true, true, true, false, 0, 0, 0]);
+  check('block: the next way is marked (its ▶ says why in the tooltip); the overview above as signs and numbers', [/data-way-next="start"/.test(block), /data-choose-next="world:/.test(block), /data-choose-summary="/.test(block), /data-choose-stars="0"/.test(block), /data-choose-next-go="world:/.test(block)], [true, true, true, true, true]);
   const strip = body(lib, { items: ITEMS }, size(6, 1));
-  check('strip: one line of chips (one per way), no cards, no overview', [/data-choose-size="strip"/.test(strip), count(strip, 'data-way-open='), count(strip, 'data-way-go='), count(strip, 'data-choose-summary')], [true, 3, 0, 0]);
+  check('strip: one line of chips (number, sign, title, ring — one per way), no cards, no overview, no label words', [/data-choose-size="strip"/.test(strip), count(strip, 'data-way-open='), count(strip, 'data-way-go='), count(strip, 'data-choose-summary'), count(strip, 'class="cg-way-chip-n"'), count(strip, '>Droga ')], [true, 3, 0, 0, 3, 0]);
   const narrow = body(lib, { items: ITEMS }, size(2, 3));
-  check('narrow block: compact cards without the overview', [count(narrow, 'is-compact'), count(narrow, 'data-choose-summary')], [3, 0]);
+  check('narrow block: the same small cards, without the overview', [count(narrow, 'data-way-go='), count(narrow, 'data-choose-summary')], [3, 0]);
   const learnerHtml = body(lib, { items: ITEMS }, size(6, 5), { learner: globalThis.__learner, line: h('p', { 'data-line': '' }, 'kto') });
-  check('tall: relation lines under the cards, the learner line, stars and states from the learner', [
-    /data-choose-size="tall"/.test(learnerHtml), count(learnerHtml, 'data-way-rel-line='), learnerHtml.includes('data-line'), learnerHtml.includes('Ukończona'), learnerHtml.includes('rozwiązane zadania: 1 z 2'), /data-choose-stars="6"/.test(learnerHtml)
-  ], [true, 3, true, true, true, true]);
-  check('tall with progress: the finished story offers „Powtórka”, buttons say Dalej / Jeszcze raz', [count(learnerHtml, 'data-way-revision='), learnerHtml.includes('Jeszcze raz'), learnerHtml.includes('>Dalej<') || learnerHtml.includes('Dalej</button>')], [1, true, true]);
+  check('tall: no relation lines (they are in ⓘ), the learner line, stars on the cards, states only as tooltips', [
+    /data-choose-size="tall"/.test(learnerHtml), count(learnerHtml, 'data-way-rel-line='), learnerHtml.includes('data-line'), /title="Ukończona"/.test(learnerHtml), /title="rozwiązane zadania: 1 z 2"/.test(learnerHtml), /data-choose-stars="6"/.test(learnerHtml), count(learnerHtml, 'data-way-stars=') > 0
+  ], [true, 0, true, true, true, true, true]);
+  check('tall with progress: ▶ says Dalej / Jeszcze raz (as label); „Powtórka” moved from the card into ⓘ', [count(learnerHtml, 'data-way-revision='), /aria-label="Jeszcze raz: /.test(learnerHtml), /aria-label="Dalej: /.test(learnerHtml)], [0, true, true]);
+  const own = body(lib, { items: JSON.stringify([{ item: 'worksheet:@c/ws', text: 'Krok po kroku.' }]) }, size(6, 5));
+  const ownBlock = body(lib, { items: JSON.stringify([{ item: 'worksheet:@c/ws', text: 'Krok po kroku.' }]) }, size(6, 3));
+  check('the owner’s own sentence: on the card only when tall, otherwise in ⓘ', [own.includes('Krok po kroku.'), ownBlock.includes('Krok po kroku.')], [true, false]);
   const oldOnes = body(lib, { tiles: 'worksheets, stories' }, size(6, 3));
   check('old tiles on a page: worksheets then every story, as ways', /data-choose="worksheet,episode,episode"/.test(oldOnes), true);
   const many = body(lib, {}, size(6, 3));
@@ -297,6 +306,11 @@ const body = (l, config, s, more = {}) => draw(h(M.ChooseBody, {
   ], ['ok', true, true, true, 2, true, true, true]);
   const lone = draw(h(M.WayInfoBody, { facts: [g[3]], i: 0 }));
   check('ⓘ of a single way: no relation section, no "same knowledge" sentence', [count(lone, 'data-way-rel='), count(lone, 'data-way-info-same')], [0, 0]);
+  const withNext = draw(h(M.WayInfoBody, { facts: g, i: 1, next: 'continue' }));
+  check('ⓘ holds what the card no longer says: the sentence of the kind, why it is next, the state', [info.includes('Czytaj albo słuchaj'), /data-way-info-says/.test(info), /data-way-info-next="continue"/.test(withNext), count(info, 'data-way-info-next')], [true, true, true, 0]);
+  const acts = draw(h(M.WayInfoActions, { f: g[1], onOpen: () => undefined }));
+  const actsWs = draw(h(M.WayInfoActions, { f: g[2], onOpen: () => undefined }));
+  check('ⓘ actions: go, and „Powtórka” for the finished story (only there)', [count(acts, 'data-way-info-go'), count(acts, 'data-way-revision='), count(actsWs, 'data-way-revision=')], [1, 1, 0]);
   const mapInfo = draw(h(M.WayInfoBody, { facts: g, i: 0 }));
   check('ⓘ of the map: its towers and questions', [mapInfo.includes('3 wieże'), mapInfo.includes('3 pytania')], [true, true]);
 }
@@ -310,11 +324,20 @@ const body = (l, config, s, more = {}) => draw(h(M.ChooseBody, {
   })));
   const s = stage(2);
   check('stage: no render error, a dialog for the open way', [okHtml(s), new RegExp(`data-choose-stage="worksheet:${WS}"`).test(s), /role="dialog"/.test(s)], ['ok', true, true]);
-  check('stage chrome: leave, name, kind badge, progress, ×', [count(s, 'data-stage-leave='), s.includes('Skały wokół nas'), s.includes('Droga 3 · Karta pracy'), /data-stage-progress="50"/.test(s), count(s, 'data-stage-x=')], [1, true, true, true, 1]);
-  check('stage switcher: every way of the module, the open one current', [/data-stage-ways="4"/.test(s), count(s, 'data-stage-way='), count(s, 'aria-current="true"')], [true, 4, 1]);
+  const rail = s.slice(s.indexOf('data-stage-rail'), s.indexOf('data-stage-body'));
+  check('stage top: only signs — ‹, the switcher (one button), ×; the name only for screen readers; no kind/label/ring/stars, no row of ways', [
+    count(rail, 'data-stage-leave='), count(rail, 'data-stage-x='), /<h2[^>]*class="cg-stage-name cg-sr"[^>]*>Skały wokół nas</.test(rail), rail.includes('Karta pracy'), rail.includes('Droga 3'), count(rail, 'data-way-ring'), count(rail, 'data-way-stars'), count(rail, 'data-stage-way='), count(rail, 'aria-haspopup="menu"')
+  ], [1, 1, true, false, false, 0, 0, 0, 1]);
+  const switched = [];
+  const items = M.switchItems(M.t, g, 2, (key) => switched.push(key));
+  items[2].onSelect();
+  items[0].onSelect();
+  check('stage switcher list: every way (number · title, kind sign), the open one checked; choosing another switches', [
+    /data-stage-ways="4"/.test(s), items.length, items[2].label, items.filter((x) => x.checked).length, items[2].checked, items.map((x) => x.icon), switched
+  ], [true, 4, '3 · Skały wokół nas', 1, true, ['map', 'book', 'task', 'book'], [g[0].way.key]]);
   check('stage body: the content inside, the kind as class (theme colour)', [/data-stage-body=""/.test(s), s.includes('data-inline'), /class="cg-stage is-worksheet"/.test(s)], [true, true, true]);
   const single = draw(h(M.ChooseStage, { facts: [g[0]], index: 0, leaving: false, bodyRef: () => undefined, onLeave: () => undefined, onSwitch: () => undefined, finish: null, onFinishClose: () => undefined, rules: null, learner: null, inline: null }));
-  check('stage with one way: no switcher', count(single, 'data-stage-ways'), 0);
+  check('stage with one way: no switcher', [count(single, 'data-stage-ways'), count(single, 'aria-haspopup')], [0, 0]);
   const before = { ...g[1], stars: 1, progress: { ...g[1].progress, done: false, know: 0.5 } };
   const fin = stage(1, { finish: { key: g[1].way.key, before, after: g[1], next: { key: g[2].way.key, why: 'continue' } } });
   check('finish panel: title, +2 stars (new ones marked), knowledge gained, next way, stay', [
@@ -383,8 +406,12 @@ const body = (l, config, s, more = {}) => draw(h(M.ChooseBody, {
   const hostZ = Number(personal.match(/\.wk-root\.wk-portal \{ position: relative; z-index: (\d+);/)?.[1]);
   check('CSS: portal hosts at <body>; the toast host above every other (stage, frame, dialogs)',
     [/\.wk-root\.wk-portal\.is-top \{ z-index: var\(--wk-z-toast\); \}/.test(personal), toastZ > hostZ], [true, true]);
-  check('CSS: the stage’s top bar is its own (`.cg-stage > .cg-stage-top`) — the story stage’s `.cg-stage-top` (grid) cannot stack it',
-    /\.cg-stage > \.cg-stage-top \{/.test(css('cogita/choose/choose.css')) && !/^\.cg-stage-top \{/m.test(css('cogita/choose/choose.css')), true);
+  const chooseCss = css('cogita/choose/choose.css');
+  const railRule = chooseCss.match(/\.cg-stage > \.cg-stage-rail \{([^}]*)\}/)?.[1] ?? '';
+  check('CSS: the stage’s rail is its own (`.cg-stage > .cg-stage-rail`), one row that never wraps or scrolls sideways; no old top bar / row of ways',
+    [railRule !== '', /flex-wrap|overflow-x/.test(railRule), /cg-stage-top|cg-stage-ways|cg-stage-way\b/.test(chooseCss)], [true, false, false]);
+  check('CSS: a worksheet on the stage does not scroll the stage — its own column does (the tab bar below, never over it)',
+    /\.cg-stage-body\.is-worksheet \{ padding: 0; overflow: hidden; \}/.test(chooseCss), true);
   const src = (p) => readFileSync(join(process.cwd(), 'src/app', p), 'utf8');
   check('stage and frame hold the full page and go through the portal at <body>; toasts too',
     [/holdFullPage\(\)/.test(src('cogita/choose/ChooseStage.tsx')), /createPortal\(stage, portal\)/.test(src('cogita/choose/ChooseStage.tsx')),

@@ -15,12 +15,12 @@
       "other": "Eine Zeile: die {count} Wege mit ihren Ringen — ein Tippen öffnet einen im Vollbild."
     },
     "showsBlock": {
-      "one": "Der Weg als grosse Karte: Art, Fortschrittsring, Sterne, Start/Weiter und ⓘ — öffnet im Vollbild.",
-      "other": "Die {count} Wege als grosse Karten (Art, Fortschrittsring, Sterne, Start/Weiter, ⓘ) und der vorgeschlagene nächste Weg — jeder öffnet im Vollbild."
+      "one": "Der Weg als kleine Karte: Zeichen der Art, Titel, Fortschrittsring, Sterne, ▶ und ⓘ (alles Weitere) — öffnet im Vollbild.",
+      "other": "Die {count} Wege als kleine Karten (Zeichen der Art, Titel, Fortschrittsring, Sterne, ▶, ⓘ für alles Weitere) und der vorgeschlagene nächste Weg — jeder öffnet im Vollbild."
     },
     "showsTall": {
-      "one": "Der Weg als grosse Karte mit deinem Wissen, Punkten und als wer du lernst — öffnet im Vollbild.",
-      "other": "Die {count} Wege als grosse Karten, wie sie zusammenhängen, dein Wissen über ihre Themen, Sterne, Punkte und der vorgeschlagene nächste Weg — jeder öffnet im Vollbild."
+      "one": "Der Weg als Karte mit eigenem Satz, deinem Wissen und Punkten — öffnet im Vollbild.",
+      "other": "Die {count} Wege als Karten mit eigenem Satz, dein Wissen über ihre Themen, Sterne, Punkte und der vorgeschlagene nächste Weg — jeder öffnet im Vollbild."
     },
     "key": {
       "items": "Die Wege in ihrer Reihenfolge (eine Liste). Jeder ist \"world\" (die Weltkarte der Basis), \"world:@ansicht\", \"episode:@episode\", \"worksheet:@arbeitsblatt\" (ein bleibender Name oder eine Kennung) oder \"episode:*\" / \"worksheet:*\" für alle dieser Art — oder ein Objekt mit \"item\" und eigenen Worten. Leer: die Weltkarte, alle Geschichten und alle Arbeitsblätter.",
@@ -236,7 +236,8 @@
     "toPage": "Zurück zur Seite",
     "leaveSays": "Vollbild verlassen (Esc) — zurück zur Seite",
     "ways": "Die anderen Wege dieses Moduls",
-    "gone": "Diesen Weg gibt es in der Wissensbasis nicht mehr."
+    "gone": "Diesen Weg gibt es in der Wissensbasis nicht mehr.",
+    "wayItem": "{n} · {name}"
   },
   "dock": {
     "says": "Noch offen — es geht dort weiter, wo du warst.",

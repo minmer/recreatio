@@ -9,12 +9,16 @@ import { DELIVERABLE } from '../../workspace/workspace';
 import type { WorkspacePlan } from '../../workspace/workspacePlan';
 import { assessment, type TaskResult, type WorkspaceState } from '../../workspace/workspaceState';
 import { taskName } from './bits';
+import { Fold, useFolds, type Folds } from './Fold';
 import { criteriaAssessment } from '../../workspace/workspaceEvidence';
 
 const PARTS = ['independent', 'assisted', 'partly', 'wrong', 'open'] as const;
 
-export function AssessmentView({ plan, state, onOpenTask }: { plan: WorkspacePlan; state: WorkspaceState; onOpenTask: (task: string) => void }) {
+export function AssessmentView({ plan, state, onOpenTask, folds: given }: { plan: WorkspacePlan; state: WorkspaceState; onOpenTask: (task: string) => void; folds?: Folds }) {
   const t = useT();
+  /* 2026-12-13 (U) — die Zahlen und der Balken stehen; Legende, Erklärung, Kriterien und die Liste je Aufgabe in einer Klappe. */
+  const own = useFolds('wynik', ['details']);
+  const folds = given ?? own;
   const a = assessment(plan, state);
   /* X3 — die Kriterien je Teil (erst nach dem Erledigen ausgewertet). */
   const crit = criteriaAssessment(plan, state).filter((r) => r.evaluated);
@@ -43,6 +47,7 @@ export function AssessmentView({ plan, state, onOpenTask }: { plan: WorkspacePla
       <svg className="wsp-bar" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label={t('cogitaWorkspace.assessment.bar', { independent: pct(a.independentShare), solved: pct(a.solvedShare) })}>
         {bars.map((b) => <rect key={b.k} className={`is-${b.k}`} x={b.x} y={0} width={b.w} height={6} />)}
       </svg>
+      <Fold folds={folds} id="details" className="wsp-assessment-more" summary={t('cogitaWorkspace.assessment.details')}>
       <ul className="wsp-legend">
         {PARTS.map((k) => <li key={k} className={`is-${k}`}><span className="wsp-swatch" aria-hidden="true" />{t(`cogitaWorkspace.result.${k}`)}</li>)}
       </ul>
@@ -56,6 +61,7 @@ export function AssessmentView({ plan, state, onOpenTask }: { plan: WorkspacePla
           </li>
         ))}
       </ul>
+      </Fold>
     </section>
   );
 }

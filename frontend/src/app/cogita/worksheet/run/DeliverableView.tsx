@@ -11,6 +11,7 @@ import { DELIVERABLE } from '../../workspace/workspace';
 import { taskAvailability, unlockFrontier } from '../../workspace/workspaceGraph';
 import { verifiedValue, withFindings } from '../../workspace/workspaceState';
 import { AssessmentView } from './AssessmentView';
+import { Fold, useFolds } from './Fold';
 import { DoFirst, LockReasons, ValueText } from './bits';
 import { canHandIn, handIn, itemLog, positionDraft, runItems, runView } from './taskRunModel';
 import { assemblySections } from '../../workspace/workspaceGraph';
@@ -33,6 +34,8 @@ export function DeliverableView({ ctx }: { ctx: RunCtx }) {
   const run = useRunState();
   const log = useMemo(() => itemLog(ctx.position, DELIVERABLE), [ctx.position]);
   const items = useMemo(() => (plan === null ? [] : runItems(plan, 'steps')), [plan]);
+  /* 2026-12-13 (U) — die geprüften Befunde des Ergebnisses und die Einzelheiten der Bewertung als Klappen (das erste Mal die erste). */
+  const folds = useFolds('wynik', [...((d?.findings.length ?? 0) > 0 ? ['findings'] : []), 'details']);
   if (d === null || plan === null) return <AssessmentView plan={ctx.whole} state={ctx.state} onOpenTask={ctx.openTask} />;
   const view = runView(items, log, { held: run.held, complete: plan.complete });
   const avail = taskAvailability(ws, ctx.state.done).get(DELIVERABLE);
@@ -48,7 +51,7 @@ export function DeliverableView({ ctx }: { ctx: RunCtx }) {
 
   return (
     <section className="wsp-pane" data-wsp-pane="wynik" data-wsp-deliverable={handed ? 'handed' : locked ? 'locked' : 'open'}>
-      <AssessmentView plan={ctx.whole} state={ctx.state} onOpenTask={ctx.openTask} />
+      <AssessmentView plan={ctx.whole} state={ctx.state} onOpenTask={ctx.openTask} folds={folds} />
       <article className="ws-task wsp-deliverable">
         <header className="ws-task-head">
           <span className="ws-chip">{t('cogitaWorkspace.deliverable.chip')}</span>
@@ -64,8 +67,7 @@ export function DeliverableView({ ctx }: { ctx: RunCtx }) {
         ) : (
           <>
             {d.findings.length > 0 && (
-              <section className="wsp-inputs" data-wsp-assembled={d.findings.length}>
-                <h4>{t('cogitaWorkspace.deliverable.findings')}</h4>
+              <Fold folds={folds} id="findings" className="wsp-inputs" data={{ 'data-wsp-assembled': d.findings.length }} summary={t('cogitaWorkspace.deliverable.findings')}>
                 <ul>
                   {d.findings.map((id) => {
                     const f = ws.findings.find((x) => x.id === id);
@@ -78,7 +80,7 @@ export function DeliverableView({ ctx }: { ctx: RunCtx }) {
                     );
                   })}
                 </ul>
-              </section>
+              </Fold>
             )}
             {assembling && <AssemblyBoard plan={ctx.whole} state={ctx.state} assembly={assembly} readOnly={!open} ignoreLocks={ctx.ignoreLocks} onChange={setAssembly} />}
             {items.length > 0 && (

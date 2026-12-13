@@ -16,13 +16,14 @@ import { mediaTypeOf } from '../../media/mediaStore';
 import { graphicLookup } from '../../SlideDrawing';
 import { mediaDocOf } from '../../story/storyCore';
 import { Markup, useCtx } from '../../ui';
-import { DATA_RESOURCE, resourcesOf, type DataTable, type Resource } from '../../workspace/workspace';
+import { resourcesOf, type DataTable, type Resource } from '../../workspace/workspace';
 import { unlockFrontier, type Availability } from '../../workspace/workspaceGraph';
 import type { WorkspacePlan } from '../../workspace/workspacePlan';
 import type { WorkspaceState } from '../../workspace/workspaceState';
 import { SharedData } from './sheetBits';
 import { sharedValueText } from '../worksheetModel';
-import { DoFirst, LockReasons, PassageView, SlidesView } from './bits';
+import { DoFirst, LockReasons, PassageView, SlidesView, StateGlyph } from './bits';
+import { Fold, useFolds } from './Fold';
 
 const Live = later(() => import('../../../pages/motion/LiveDrawing').then((m) => m.LiveDrawing));
 
@@ -80,6 +81,21 @@ export function ResourceBody({ resource }: { resource: Resource }) {
   );
 }
 
+/** Was einem zu Material fehlt und was zuerst zu tun ist. */
+function LockedResource({ resource: r, avail, plan, done, onOpen }: { resource: Resource; avail: Availability; plan: WorkspacePlan; done: ReadonlySet<string>; onOpen?: (task: string) => void }) {
+  const t = useT();
+  /* Material öffnet sich über seine "needs": die offenen Aufgaben dorthin sind die, deren Erledigen es näher bringt. */
+  const first = plan.ws.phases.flatMap((p) => p.tasks).filter((k) => avail.reasons.some((x) => (x.kind === 'task' && x.id === k.id) || (x.kind === 'finding' && x.task === k.id)));
+  const frontier = [...new Set(first.flatMap((k) => (unlockFrontier(plan.ws, done, k.id).length > 0 ? unlockFrontier(plan.ws, done, k.id) : [k.id])))];
+  return (
+    <div className="wsp-lock-body" data-wsp-lock-of={r.id}>
+      <p className="cg-muted">{t('cogitaWorkspace.resources.lockedSays')}</p>
+      <LockReasons reasons={avail.reasons} plan={plan} {...(onOpen === undefined ? {} : { onOpen })} />
+      {onOpen !== undefined && <DoFirst tasks={frontier.filter((id) => !done.has(id))} plan={plan} onOpen={onOpen} />}
+    </div>
+  );
+}
+
 /** EIN MATERIAL mit Kopf (Name, Art) — offen: aufklappbar; zu: sein Name, was fehlt und was zuerst zu tun ist. */
 export function ResourceCard({ resource, avail, plan, done, open = false, onOpen }: {
   resource: Resource; avail: Availability | undefined; plan: WorkspacePlan; done: ReadonlySet<string>; open?: boolean; onOpen?: (task: string) => void;
@@ -89,15 +105,10 @@ export function ResourceCard({ resource, avail, plan, done, open = false, onOpen
   const name = r.legacy === true ? t('cogitaWorkspace.resources.data') : r.name;
   if (r.legacy === true) return <SharedData data={r.values} open={open} />;
   if (avail?.state === 'locked') {
-    /* Material öffnet sich über seine "needs": die offenen Aufgaben dorthin sind die, deren Erledigen es näher bringt. */
-    const first = plan.ws.phases.flatMap((p) => p.tasks).filter((k) => avail.reasons.some((x) => (x.kind === 'task' && x.id === k.id) || (x.kind === 'finding' && x.task === k.id)));
-    const frontier = [...new Set(first.flatMap((k) => (unlockFrontier(plan.ws, done, k.id).length > 0 ? unlockFrontier(plan.ws, done, k.id) : [k.id])))];
     return (
       <section className="wsp-resource is-locked" data-wsp-resource={r.id} data-wsp-locked="">
         <h4 className="wsp-locked-head">{name} <span className="wsp-kind">{t(`cogitaWorkspace.kind.${r.kind}`)}</span></h4>
-        <p className="cg-muted">{t('cogitaWorkspace.resources.lockedSays')}</p>
-        <LockReasons reasons={avail.reasons} plan={plan} {...(onOpen === undefined ? {} : { onOpen })} />
-        {onOpen !== undefined && <DoFirst tasks={frontier.filter((id) => !done.has(id))} plan={plan} onOpen={onOpen} />}
+        <LockedResource resource={r} avail={avail} plan={plan} done={done} {...(onOpen === undefined ? {} : { onOpen })} />
       </section>
     );
   }
@@ -109,18 +120,35 @@ export function ResourceCard({ resource, avail, plan, done, open = false, onOpen
   );
 }
 
-/** DER REITER „Materiały": alles Material, offenes und noch zu. */
+/** DER REITER „Materiały": alles Material, offenes und noch zu — 2026-12-13 (U) je eine Klappe (das erste Mal das erste offene). */
 export function ResourcesTab({ plan, state, avail, onOpenTask }: {
   plan: WorkspacePlan; state: WorkspaceState; avail: ReadonlyMap<string, Availability>; onOpenTask: (task: string) => void;
 }) {
   const t = useT();
   const list = resourcesOf(plan.ws);
-  const locked = list.filter((r) => avail.get(r.id)?.state === 'locked').length;
+  const isLocked = (r: Resource) => avail.get(r.id)?.state === 'locked';
+  const locked = list.filter(isLocked).length;
+  const folds = useFolds('materialy', list.map((r) => `res:${r.id}`), (() => { const r = list.find((x) => !isLocked(x)); return r === undefined ? null : `res:${r.id}`; })());
+  const done = state.done;
   return (
     <section className="wsp-pane" data-wsp-pane="materialy" data-wsp-resources={list.length} data-wsp-resources-locked={locked}>
       <h3 className="wsp-pane-title">{t('cogitaWorkspace.tabs.materialy')}</h3>
-      {locked > 0 && <p className="cg-muted">{t('cogitaWorkspace.resources.lockedCount', { count: locked })}</p>}
-      {list.map((r) => <ResourceCard key={r.id} resource={r} avail={avail.get(r.id)} plan={plan} done={state.done} open={r.id === DATA_RESOURCE || list.length === 1} onOpen={onOpenTask} />)}
+      {list.map((r) => {
+        const a = avail.get(r.id);
+        const shut = isLocked(r) && a !== undefined;
+        const name = r.legacy === true ? t('cogitaWorkspace.resources.data') : r.name;
+        return (
+          <Fold key={r.id} folds={folds} id={`res:${r.id}`} className={`wsp-resource${shut ? ' is-locked' : ''}`}
+            data={shut ? { 'data-wsp-resource': r.id, 'data-wsp-locked': '' } : { 'data-wsp-resource': r.id }}
+            summary={<>
+              {shut && <StateGlyph state="locked" label={t('cogitaWorkspace.resources.lockedSays')} />}
+              <span className="wsp-fold-name wsp-resource-name">{name}</span>
+              <span className="wsp-kind">{t(`cogitaWorkspace.kind.${r.kind}`)}</span>
+            </>}>
+            {shut ? <LockedResource resource={r} avail={a} plan={plan} done={done} onOpen={onOpenTask} /> : <ResourceBody resource={r} />}
+          </Fold>
+        );
+      })}
     </section>
   );
 }

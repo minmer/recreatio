@@ -12,6 +12,7 @@ import { Markup, useCtx } from '../../ui';
 import type { Method } from '../../workspace/workspace';
 import type { WorkspacePlan } from '../../workspace/workspacePlan';
 import { entityOf, PassageView, SlidesView, taskName } from './bits';
+import { Fold, useFolds } from './Fold';
 
 const FlowItem = lazy(() => import('./FlowItem'));
 
@@ -21,8 +22,7 @@ function MethodCard({ method, plan, cards, learner, onOpenTask }: { method: Meth
   const m = method;
   const usedBy = plan.ws.phases.flatMap((p) => p.tasks).filter((k) => k.methods.includes(m.id));
   return (
-    <article className="cg-card wsp-method" data-wsp-method={m.id}>
-      <h4>{m.name}</h4>
+    <div className="wsp-method" data-wsp-method={m.id}>
       {m.text !== undefined && <Markup text={m.text} />}
       {m.towers.length > 0 && (
         <div className="wsp-method-links" data-wsp-method-towers={m.towers.length}>
@@ -55,16 +55,22 @@ function MethodCard({ method, plan, cards, learner, onOpenTask }: { method: Meth
           {usedBy.map((k) => <button key={k.id} type="button" className="wk-link-btn" onClick={() => onOpenTask(k.id)}>{taskName(t, plan, k.id)}</button>)}
         </p>
       )}
-    </article>
+    </div>
   );
 }
 
 export function MethodsTab({ plan, cards, learner, onOpenTask }: { plan: WorkspacePlan; cards: readonly Card[]; learner: Learner | null; onOpenTask: (task: string) => void }) {
   const t = useT();
+  /* 2026-12-13 (U) — je Methode eine Klappe (das erste Mal die erste offen). */
+  const folds = useFolds('metody', plan.ws.methods.map((m) => `method:${m.id}`));
   return (
     <section className="wsp-pane" data-wsp-pane="metody" data-wsp-methods={plan.ws.methods.length}>
       <h3 className="wsp-pane-title">{t('cogitaWorkspace.tabs.metody')}</h3>
-      {plan.ws.methods.map((m) => <MethodCard key={m.id} method={m} plan={plan} cards={cards} learner={learner} onOpenTask={onOpenTask} />)}
+      {plan.ws.methods.map((m) => (
+        <Fold key={m.id} folds={folds} id={`method:${m.id}`} className="wsp-method-fold" summary={<span className="wsp-fold-name">{m.name}</span>}>
+          <MethodCard method={m} plan={plan} cards={cards} learner={learner} onOpenTask={onOpenTask} />
+        </Fold>
+      ))}
     </section>
   );
 }

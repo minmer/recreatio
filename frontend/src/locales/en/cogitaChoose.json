@@ -15,12 +15,12 @@
       "other": "One line: the {count} ways with their rings — a tap opens one full screen."
     },
     "showsBlock": {
-      "one": "The way as a large card: kind, progress ring, stars, Start/Continue and ⓘ — opens full screen.",
-      "other": "The {count} ways as large cards (kind, progress ring, stars, Start/Continue, ⓘ) and the next suggested way — each opens full screen."
+      "one": "The way as a small card: the sign of its kind, title, progress ring, stars, ▶ and ⓘ (everything else) — opens full screen.",
+      "other": "The {count} ways as small cards (sign of the kind, title, progress ring, stars, ▶, ⓘ for everything else) and the next suggested way — each opens full screen."
     },
     "showsTall": {
-      "one": "The way as a large card with your knowledge, points and as whom you learn — opens full screen.",
-      "other": "The {count} ways as large cards, how they relate, your knowledge of their topics, stars, points and the next suggested way — each opens full screen."
+      "one": "The way as a card with its own sentence, your knowledge and points — opens full screen.",
+      "other": "The {count} ways as cards with their own sentence, your knowledge of their topics, stars, points and the next suggested way — each opens full screen."
     },
     "key": {
       "items": "The ways in order (a list). Each is \"world\" (the world map of the base), \"world:@view\", \"episode:@episode\", \"worksheet:@worksheet\" (a lasting name or an id), or \"episode:*\" / \"worksheet:*\" for all of that kind — or an object with \"item\" and its own words. Empty: the world map, all stories and all worksheets.",
@@ -236,7 +236,8 @@
     "toPage": "Back to the page",
     "leaveSays": "Leave full screen (Esc) — back to the page",
     "ways": "The other ways of this module",
-    "gone": "This way no longer exists in the knowledge base."
+    "gone": "This way no longer exists in the knowledge base.",
+    "wayItem": "{n} · {name}"
   },
   "dock": {
     "says": "Still open — it goes on where you left it.",

@@ -15,15 +15,16 @@
     "objective": "Objective",
     "constraints": "Constraints",
     "success": "You have succeeded when",
-    "toTasks": "To the tasks"
+    "toTasks": "To the tasks",
+    "context": "Situation"
   },
   "list": {
     "done": "✓ done",
-    "locked": "locked",
-    "read": "to read"
+    "read": "to read",
+    "lockedSays": "Locked — open it to see what comes first",
+    "doneOf": "{done} of {count} done"
   },
   "lock": {
-    "opensWhen": "Opens when:",
     "task": "this task is done:",
     "finding": "the finding “{name}” is checked — in",
     "resource": "the resource “{name}” is open — it opens when:",
@@ -56,7 +57,13 @@
       "own": "your answer, confirmed"
     },
     "inResult": "in the result",
-    "place": "Add to “{section}”"
+    "place": "Add to “{section}”",
+    "state": {
+      "locked": "locked",
+      "open": "open",
+      "submitted": "handed in, not checked yet",
+      "verified": "checked"
+    }
   },
   "findingType": {
     "number": "number",
@@ -91,7 +98,8 @@
     "solvedShare": "solved (on your own or with help)",
     "bar": "{independent} on your own, {solved} solved in total",
     "explain": "On your own = right at the first try, without hints, help or the model solution. Tasks count by their weight.",
-    "criteriaOf": "Criteria: {name}"
+    "criteriaOf": "Criteria: {name}",
+    "details": "Details: every task and what the colours mean"
   },
   "kind": {
     "document": "document",
@@ -105,11 +113,7 @@
   },
   "resources": {
     "data": "Given values",
-    "lockedSays": "This resource opens later.",
-    "lockedCount": {
-      "one": "{count} resource opens later.",
-      "other": "{count} resources open later."
-    }
+    "lockedSays": "This resource opens later."
   },
   "passage": {
     "loading": "Loading the passage…",

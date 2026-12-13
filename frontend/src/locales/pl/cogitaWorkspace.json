@@ -15,15 +15,16 @@
     "objective": "Cel",
     "constraints": "Warunki",
     "success": "Udało się, gdy",
-    "toTasks": "Do zadań"
+    "toTasks": "Do zadań",
+    "context": "Sytuacja"
   },
   "list": {
     "done": "✓ zrobione",
-    "locked": "zamknięte",
-    "read": "do przeczytania"
+    "read": "do przeczytania",
+    "lockedSays": "Zamknięte — otwórz, by zobaczyć, co najpierw",
+    "doneOf": "Zrobione: {done} z {count}"
   },
   "lock": {
-    "opensWhen": "Otworzy się, gdy:",
     "task": "zrobisz zadanie:",
     "finding": "ustalenie „{name}” będzie sprawdzone — w",
     "resource": "materiał „{name}” będzie otwarty — otworzy się, gdy:",
@@ -56,7 +57,13 @@
       "own": "twoja odpowiedź, potwierdzona"
     },
     "inResult": "w wyniku",
-    "place": "Dodaj do „{section}”"
+    "place": "Dodaj do „{section}”",
+    "state": {
+      "locked": "zamknięte",
+      "open": "otwarte",
+      "submitted": "oddane, jeszcze nie sprawdzone",
+      "verified": "sprawdzone"
+    }
   },
   "findingType": {
     "number": "liczba",
@@ -91,7 +98,8 @@
     "solvedShare": "rozwiązane (samodzielnie lub z pomocą)",
     "bar": "{independent} samodzielnie, {solved} rozwiązane łącznie",
     "explain": "Samodzielnie = dobrze za pierwszym razem, bez podpowiedzi, pomocy i rozwiązania wzorcowego. Zadania liczą się według swojej wagi.",
-    "criteriaOf": "Kryteria: {name}"
+    "criteriaOf": "Kryteria: {name}",
+    "details": "Szczegóły: każde zadanie i co znaczą kolory"
   },
   "kind": {
     "document": "dokument",
@@ -105,13 +113,7 @@
   },
   "resources": {
     "data": "Dane",
-    "lockedSays": "Ten materiał otworzy się później.",
-    "lockedCount": {
-      "one": "{count} materiał otworzy się później.",
-      "few": "{count} materiały otworzą się później.",
-      "many": "{count} materiałów otworzy się później.",
-      "other": "{count} materiału otworzy się później."
-    }
+    "lockedSays": "Ten materiał otworzy się później."
   },
   "passage": {
     "loading": "Wczytuję fragment…",

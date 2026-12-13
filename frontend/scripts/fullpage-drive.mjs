@@ -4,9 +4,19 @@
  * <code>
  *   1  ein nachgebauter Rahmen der App (#root: Seitenleiste, Kopfleiste, Seite) mit dem Baustein „Wybór nauki" (Baza im Speicher)
  *   2  ein Weg geöffnet → die Bühne hängt im Portal an <body>, nicht im Baustein; an der Stelle der Seitenleiste und der Kopfleiste
- *      liegt die Bühne; #root ist inert, aria-hidden und unsichtbar; ein anderer Weg über die Leiste; „‹" → alles wie vorher
+ *      liegt die Bühne; #root ist inert, aria-hidden und unsichtbar; ein anderer Weg über die Liste der Leiste; „‹" → alles wie vorher
  *   3  `FullFrame` allein (der Knopf „Pełny ekran" von Spieler und Arkusz): ebenso; ein Dialog und eine Meldung aus ihm liegen darüber
  *   4  dasselbe auf einem Telefon (400 × 800)
+ * </code>
+ * 2026-12-13 (U, Eigentümer: „zu viel Information … Klappen … der Überlauf stimmt nicht … oben ist alles unnötig") — dazu:
+ * <code>
+ *   5  zehn Wege: kleine Karten (Zeichen, Titel, EIN ▶), nichts läuft seitlich über; Bilder `*-ways.png`
+ *   6  die Bühne: oben nur eine schmale Reihe aus Zeichen ohne Überlauf; ☰ öffnet die Liste aller Wege; im Arkusz kein „‹ zurück"
+ *   7  der Arbeitsraum: die Leiste der Reiter unten angedockt, unter dem rollenden Inhalt — oben, in der Mitte und am Ende gerollt
+ *      liegt sie über NICHTS (der Inhalt endet über ihr); beim ersten Mal nur die erste Phase offen, nach dem Neuladen die zuletzt
+ *      geöffnete (Gerät, ohne Konto)
+ *   8  derselbe Arbeitsraum im Fluss einer Seite (eigener Weg, ohne Bühne): die Leiste klebt am unteren Rand des Fensters, nie
+ *      mitten in der Seite, und am Ende steht sie unter dem Inhalt; dann über „Pełny ekran" als Spalte
  * </code>
  *   node scripts/fullpage-drive.mjs [bilder-ordner]
  * Endet mit 1, wenn etwas nicht stimmt. Kein Dienst, keine Datenbank. Nicht Teil von `app:check` (braucht einen Browser).
@@ -17,12 +27,39 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { Browser } from '../mcp/cdp.mjs';
+import { readLang } from './i18n-node.mjs';
 
 const shots = process.argv[2] ?? null;
 if (shots !== null) await mkdir(shots, { recursive: true });
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 const work = await mkdtemp(join(tmpdir(), 'fullpage-drive-'));
 const out = join(work, 'out');
+
+/* Die Baza: die Beispiel-Arbeitsräume (vier Arkusze), der erste mit sechs Phasen (lang genug zum Rollen), dazu sechs Geschichten = zehn Wege. */
+const sample = JSON.parse(await readFile(join(process.cwd(), 'scripts/fixtures/workspace-sample.json'), 'utf8'));
+const extra = [];
+for (const e of sample.entities ?? []) {
+  if (e.kinds?.[0] !== 'question' && e.kind !== 'question') continue;
+  if (e.data.scope === undefined || e.data.group !== undefined) continue;
+  e.data.group = `g${e.ref}`;
+  extra.push({ ref: `${e.ref}-base`, kinds: e.kinds, kind: e.kind, data: { ...e.data, scope: undefined, owner: undefined, group: e.data.group, prompt: `${e.data.prompt} (base)` } });
+}
+sample.entities = [...sample.entities, ...extra];
+const fall = sample.worksheets[0];
+const [tRead, tG] = fall.phases[0].tasks;
+const long = 'A longer introduction to this phase, so that the list is taller than the window and has to scroll. '.repeat(3);
+fall.phases = [
+  { ...fall.phases[0], tasks: [tRead] },
+  { id: 'p2', name: 'Computation', purpose: 'application', tasks: [tG] },
+  ...[3, 4, 5, 6].map((n) => ({
+    id: `p${n}`, name: `Phase ${n}: reading`, purpose: n % 2 === 0 ? 'review' : 'core', intro: long,
+    tasks: [1, 2, 3, 4].map((k) => ({ id: `t${n}-${k}`, title: `Read part ${n}.${k} of the notes about the experiment`, content: [{ text: `Part ${n}.${k}.` }] }))
+  }))
+];
+sample.entities.push({ ref: '@c/t1', kinds: ['@ws/k/topic'], data: { name: 'Story topic' } });
+sample.episodes = [1, 2, 3, 4, 5, 6].map((n) => ({ ref: `@c/ep/${n}`, name: `0${n} · Od rudy do surowca, część ${n}`, kind: 'story', segments: [{ id: 'a', name: 'Wejście', text: 'Tekst' }] }));
+const ITEMS = [...sample.worksheets.map((w) => `worksheet:${w.ref}`), ...sample.episodes.map((e) => `episode:${e.ref}`)];
+
 await writeFile(join(work, 'entry.tsx'), `
 import { createElement as h, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -30,34 +67,41 @@ import { ChooseBody } from '${app}pages/parts/chooseViews';
 import { chooseRead } from '${app}pages/parts/choose';
 import { partSize } from '${app}pages/part';
 import { memoryBase } from '${app}cogita/memoryBase';
+import { readWorksheet } from '${app}cogita/layers/layers';
+import { CogitaContext } from '${app}cogita/ui';
+import { registerLang, setAppLang } from '${app}core/i18n';
+import { WorksheetRun } from '${app}cogita/worksheet/WorksheetRun';
 import { FullFrame } from '${app}ui/FullFrame';
 import { Modal } from '${app}ui/Modal';
 import { UiHosts, toast } from '${app}ui/dialogs';
 import '${app}app.css';
 import '${app}ui/ui.css';
-const question = (ref, prompt, about, more = {}) => ({ ref, kind: 'question', data: { form: 'one', prompt, options: ['a', 'b'], correct: [0], about, ...more } });
-const base = {
-  format: 'recreatio.cogita.course',
-  kinds: [{ ref: '@c/k/temat', name: 'Temat', label: '{nazwa}', fields: [{ key: 'nazwa', label: 'Nazwa', type: 'line' }] }],
-  entities: [{ ref: '@c/t1', kinds: ['@c/k/temat'], data: { nazwa: 'Wapień' } }, question('@c/q1', 'Z czego jest wapień?', ['@c/t1'], { group: 'wapien' })],
-  episodes: [{ ref: '@c/ep/a', name: 'Wyprawa do jaskini', kind: 'story', segments: [{ id: 'a', name: 'Wejście', text: 'Tekst', links: { groups: ['wapien'] } }] }],
-  worksheets: [{ ref: '@c/ws', name: 'Skały wokół nas', subject: 'geografia', phases: [{ id: 'p1', name: 'Rozgrzewka', purpose: 'review', tasks: [{ id: 't1', title: 'Wapień', final: '@c/q1' }] }] }]
-};
+import '${app}cogita/cogita.css';
+/* Wie beim Eigentümer: Deutsch. */
+registerLang('en', ${JSON.stringify(await readLang('en'))});
+registerLang('de', ${JSON.stringify(await readLang('de'))});
+setAppLang('de', false);
+const base = ${JSON.stringify(sample)};
 function Inner() {
   const [open, setOpen] = useState(false);
   return h('div', null, h('p', null, 'Inhalt'), h('button', { id: 'openmodal', onClick: () => setOpen(true) }, 'modal'), h('button', { id: 'toast', onClick: () => toast('Hallo') }, 'toast'),
     open ? h(Modal, { title: 'Dialog', onClose: () => setOpen(false) }, h('p', { id: 'inmodal' }, 'im Dialog')) : null);
 }
 const made = await memoryBase(base);
+if ('error' in made) { document.body.textContent = 'BASE ERROR ' + made.error; throw new Error(made.error); }
 const lib = made.lib;
 const cards = await lib.cards();
 const cg = { lib, name: 'P', writes: false, keyOf: async () => undefined, keyIn: async () => undefined, sources: [], me: null, who: null, href: () => '#' };
-const frame = new URLSearchParams(location.search).get('m') === 'frame';
-const inner = frame ? h(FullFrame, { title: 'Ramka', button: true, what: 'probe' }, h(Inner))
-  : h(ChooseBody, { config: chooseRead({ library: 'lib-1', items: JSON.stringify(['episode:@c/ep/a', 'worksheet:@c/ws']) }), ctx: { moduleId: 'm', size: partSize({ colSpan: 6, rowSpan: 3 }) }, lib, cg, learner: null, cards, line: null });
+const m = new URLSearchParams(location.search).get('m');
+const sheetDoc = lib.docs('worksheet').find((d) => d.data.name === 'Drop test');
+const inner = m === 'frame' ? h(FullFrame, { title: 'Ramka', button: true, what: 'probe' }, h(Inner))
+  : m === 'route' ? h(CogitaContext.Provider, { value: cg }, h('p', { 'data-probe-above': '' }, 'Above the workspace.'),
+      h(WorksheetRun, { worksheet: readWorksheet(sheetDoc.id, sheetDoc.data), mode: 'learn', learner: null, onClose: () => undefined, backLabel: 'Arkusze' }))
+  : h(ChooseBody, { config: chooseRead({ library: 'lib-1', items: JSON.stringify(${JSON.stringify(ITEMS)}) }), ctx: { moduleId: 'm', size: partSize({ colSpan: 6, rowSpan: 3 }) }, lib, cg, learner: null, cards, line: null });
 createRoot(document.getElementById('root')).render(h('div', { className: 'wk-root wk-app' },
   h('aside', { className: 'wk-side', 'data-probe-side': '' }, h('ul', { className: 'wk-nav' }, h('li', null, h('a', { className: 'wk-nav-item', href: '#' }, 'Menu')))),
-  h('div', { className: 'wk-frame' }, h('header', { className: 'wk-bar', 'data-app-head': '' }, 'Top'), h('main', { className: 'wk-main' }, h('div', { className: 'wk-card', 'data-probe-card': '' }, inner))),
+  h('div', { className: 'wk-frame' }, h('header', { className: 'wk-bar', 'data-app-head': '' }, 'Top'), h('main', { className: 'wk-main' }, h('div', { className: 'wk-card', 'data-probe-card': '' }, inner),
+    h('p', { 'data-probe-below': '' }, 'More of the page below the module.'))),
   h(UiHosts)));
 `);
 const files = ['woff2', 'woff', 'ttf', 'png', 'svg', 'jpg', 'gif', 'webp', 'mp3', 'ogg', 'wav', 'mp4', 'webm', 'wasm'];
@@ -79,10 +123,12 @@ const origin = `http://127.0.0.1:${server.address().port}/`;
 
 let failed = 0;
 let passed = 0;
+const seen = [];
 const check = (name, got, want) => {
   const ok = JSON.stringify(got) === JSON.stringify(want);
   if (ok) { passed += 1; console.log(`ok   ${name}`); } else { failed += 1; console.error(`FAIL ${name}\n  got  ${JSON.stringify(got)}\n  want ${JSON.stringify(want)}`); }
 };
+const note = (line) => { seen.push(line); console.log(`     ${line}`); };
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const STATE = (width) => `(() => {
   const root = document.getElementById('root');
@@ -96,29 +142,165 @@ const STATE = (width) => `(() => {
     inert: root.hasAttribute('inert'), hidden: root.getAttribute('aria-hidden'), visibility: getComputedStyle(root).visibility
   });
 })()`;
+/* Was über den rechten Rand des Fensters (oder seines Kastens) hinausragt — sichtbar, nicht in einem eigenen Roll-Kasten. */
+const OVERFLOW = (scope) => `(() => {
+  const W = document.documentElement.clientWidth;
+  const out = [];
+  for (const el of document.querySelectorAll(${JSON.stringify(scope)} + ', ' + ${JSON.stringify(scope)} + ' *')) {
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    /* im Inhalt einer zugeklappten Klappe: nicht gezeichnet */
+    const shut = el.closest('details:not([open])');
+    if (shut !== null && shut !== el && el.closest('summary')?.parentElement !== shut) continue;
+    let clipped = false;
+    for (let p = el.parentElement; p !== null; p = p.parentElement) { const o = getComputedStyle(p); if (/(auto|scroll|hidden|clip)/.test(o.overflowX) && p.getBoundingClientRect().right <= W + 1) { clipped = true; break; } }
+    if (r.right > W + 1 && !clipped) out.push((el.className?.baseVal ?? el.className ?? el.tagName) + ':' + Math.round(r.right));
+  }
+  return JSON.stringify({ page: document.documentElement.scrollWidth > W + 1, out: out.slice(0, 5) });
+})()`;
+/* Die Leiste der Reiter gegen den Inhalt: wo sie steht, und ob ein sichtbares Stück Inhalt unter ihr liegt. */
+const BAR = `(() => {
+  const bar = document.querySelector('.wsp-tabs');
+  if (bar === null) return JSON.stringify(null);
+  const b = bar.getBoundingClientRect();
+  const H = window.innerHeight;
+  const covered = [];
+  for (const el of document.querySelectorAll('.wsp-scroll button, .wsp-scroll h2, .wsp-scroll h3, .wsp-scroll p, .wsp-scroll summary, .wsp-scroll li')) {
+    const r = el.getBoundingClientRect();
+    if (r.height === 0) continue;
+    /* sichtbar = im Fenster und nicht vom eigenen Roll-Kasten abgeschnitten */
+    const box = el.closest('.wsp-scroll');
+    const s = box.getBoundingClientRect();
+    const scrolls = /(auto|scroll)/.test(getComputedStyle(box).overflowY);
+    const top = Math.max(r.top, scrolls ? s.top : -1e9), bottom = Math.min(r.bottom, scrolls ? s.bottom : 1e9, H);
+    if (bottom - top < 2) continue;
+    if (top < b.bottom - 1 && bottom > b.top + 1) { const hit = document.elementFromPoint(r.left + Math.min(10, r.width / 2), Math.max(top, b.top) + 1); if (hit !== null && bar.contains(hit)) covered.push(el.tagName + ':' + (el.textContent ?? '').slice(0, 24)); }
+  }
+  const shell = bar.closest('.wsp-shell').getBoundingClientRect();
+  return JSON.stringify({ left: Math.round(b.left), shell: [Math.round(shell.left), Math.round(shell.width)], top: Math.round(b.top), bottom: Math.round(b.bottom), H, width: Math.round(b.width), position: getComputedStyle(bar).position, covered: covered.slice(0, 4),
+    radius: getComputedStyle(bar).borderTopLeftRadius, tabs: bar.querySelectorAll('[data-wsp-tab-btn]').length, labels: bar.querySelectorAll('.wsp-tab-label').length, icons: bar.querySelectorAll('svg.ui-icon').length });
+})()`;
+const SCROLL = (where) => `(() => {
+  const box = document.querySelector('.cg-stage .wsp-scroll, .wk-fullframe .wsp-scroll');
+  const target = box !== null && box.scrollHeight > box.clientHeight + 2 ? box : document.scrollingElement;
+  const max = target.scrollHeight - target.clientHeight;
+  target.scrollTop = ${where === 'mid' ? 'max / 2' : where === 'end' ? 'max' : '0'};
+  return Math.round(max);
+})()`;
+const OPEN_FOLDS = `JSON.stringify([...document.querySelectorAll('.cg-stage [data-wsp-fold], .wk-card [data-wsp-fold]')].filter((d) => d.open).map((d) => d.getAttribute('data-wsp-fold')))`;
+
 const browser = await Browser.launch({});
 try {
   for (const [name, width, height, mobile] of [['desktop', 1400, 900, false], ['phone', 400, 800, true]]) {
     const page = await browser.newPage({ width, height, mobile });
     const state = async () => JSON.parse(await page.evaluate(STATE(width)));
+    const ev = async (x) => JSON.parse(await page.evaluate(x));
     const shot = async (n) => { if (shots !== null) await writeFile(join(shots, `${name}-${n}.png`), Buffer.from(await page.screenshot({}), 'base64')); };
     await page.navigate(`${origin}?m=choose`);
     await wait(2500);
+    await page.evaluate(`localStorage.clear()`);
     const closed = { side: mobile ? 'none' : 'sidebar', top: 'app-bar', full: null, inBody: null, inert: false, hidden: null, visibility: 'visible' };
     check(`${name}: before — the app with its menu`, await state(), closed);
+
+    /* 5 — zehn Wege als kleine Karten */
+    const cards = await ev(`JSON.stringify([...document.querySelectorAll('[data-way]')].filter((c) => c.tagName === 'ARTICLE').map((c) => ({ icon: c.querySelectorAll('.cg-way-icon svg').length, buttons: c.querySelectorAll('button').length, go: c.querySelectorAll('[data-way-go]').length, h: Math.round(c.getBoundingClientRect().height), text: (c.innerText || '').trim().split(/\\n+/).length })))`);
+    check(`${name}: ten ways as cards — each with its kind sign, ONE ▶ (and ⓘ)`, [cards.length, cards.every((c) => c.icon === 1 && c.go === 1 && c.buttons === 2)], [10, true]);
+    note(`${name}: card heights ${[...new Set(cards.map((c) => c.h))].join('/')} px, visible text lines per card ${[...new Set(cards.map((c) => c.text))].join('/')}`);
+    check(`${name}: nothing of the module runs over the right edge`, await ev(OVERFLOW('.cg-ways')), { page: false, out: [] });
+    await shot('ways');
+
+    /* 6 — die Bühne */
     await page.evaluate(`document.querySelector('[data-way-go]').click()`);
-    await wait(1200);
+    await wait(1400);
     const open = { side: mobile ? 'none' : 'full', top: 'full', full: [width, height], inBody: true, inert: true, hidden: 'true', visibility: 'hidden' };
     check(`${name}: a way opened — the stage over the whole window, in the portal at <body>, the app inert and invisible`, await state(), open);
-    await shot('stage-episode');
-    check(`${name}: the stage top bar is one slim row`, await page.evaluate(`getComputedStyle(document.querySelector('.cg-stage-top')).display + ':' + (document.querySelector('.cg-stage-top').getBoundingClientRect().height < 120)`), 'flex:true');
-    await page.evaluate(`document.querySelectorAll('[data-stage-way]')[1].click()`);
-    await wait(1000);
-    check(`${name}: another way from the bar — still only the stage`, await state(), open);
+    const rail = await ev(`(() => { const r = document.querySelector('.cg-stage-rail'); const b = r.getBoundingClientRect(); return JSON.stringify({ h: b.height <= 56, over: r.scrollWidth > r.clientWidth + 1, text: (() => { const c = r.cloneNode(true); c.querySelectorAll('.cg-sr').forEach((x) => x.remove()); return (c.textContent || '').trim(); })(), buttons: r.querySelectorAll('button').length }); })()`);
+    check(`${name}: the stage top is one slim row of signs (‹ ☰ ⛶? ×), no text, no overflow`, [rail.h, rail.over, rail.text, rail.buttons >= 3 && rail.buttons <= 4], [true, false, '', true]);
+    check(`${name}: stage — nothing runs over the right edge`, await ev(OVERFLOW('.cg-stage')), { page: false, out: [] });
+    check(`${name}: inside the stage the workspace has no own „‹ back to the page"`, await ev(`JSON.stringify(document.querySelectorAll('.cg-stage [data-wsp-back]').length)`), 0);
+    /* 7 — Klappen beim ersten Mal; die Leiste */
+    check(`${name}: first visit — only the first phase is open`, await ev(OPEN_FOLDS), ['phase:p1']);
     await shot('stage-worksheet');
+    const top = await ev(BAR);
+    check(`${name}: tab bar docked at the bottom edge, full width, square, icons with ONE label, covering nothing`, [top.bottom === top.H, top.width >= width - 2, top.radius, top.labels, top.icons === top.tabs, top.covered], [true, true, '0px', 1, true, []]);
+    note(`${name}: tab bar ${top.tabs} tabs, ${top.bottom - top.top} px high, x ${top.left}, width ${top.width}, shell ${top.shell}, position ${top.position}`);
+    await page.evaluate(`document.querySelectorAll('.cg-stage [data-wsp-fold^="phase:"] > summary').forEach((s) => { if (!s.parentElement.open) s.click(); })`);
+    await wait(300);
+    const max = Number(await page.evaluate(SCROLL('mid')));
+    note(`${name}: all phases open — the content scrolls by ${max} px inside the workspace column`);
+    await wait(200);
+    const mid = await ev(BAR);
+    check(`${name}: scrolled to the middle — the bar still at the bottom edge and over nothing`, [mid.bottom === mid.H, mid.covered], [true, []]);
+    await shot('stage-worksheet-mid');
+    await page.evaluate(SCROLL('end'));
+    await wait(200);
+    const end = await ev(BAR);
+    check(`${name}: scrolled to the end — the last content ends above the bar`, [end.bottom === end.H, end.covered], [true, []]);
+    await shot('stage-worksheet-end');
+    /* Die zweite Phase zuletzt geöffnet (alle zu, dann p2 auf) → nach dem Neuladen ist sie offen. */
+    await page.evaluate(`document.querySelectorAll('.cg-stage [data-wsp-fold] > summary').forEach((s) => { if (s.parentElement.open) s.click(); })`);
+    await wait(150);
+    await page.evaluate(`document.querySelector('.cg-stage [data-wsp-fold="phase:p2"] > summary').click()`);
+    await wait(300);
+    note(`${name}: kept on this device: ${await page.evaluate('JSON.stringify(Object.keys(localStorage).filter((k) => k.startsWith("cogita.wsopen")).map((k) => JSON.parse(localStorage.getItem(k)).map((p) => p.flow.replace(/^wsopen:/, "") + " → " + p.step)))')}`);
+    /* ☰ — die Liste der Wege */
+    await page.evaluate(`document.querySelector('.cg-stage-switch button').click()`);
+    await wait(500);
+    const menu = await ev(`JSON.stringify([...document.querySelectorAll('[role=menu] [role=menuitemcheckbox]')].map((b) => [b.getAttribute('aria-checked'), (b.innerText || '').trim().slice(0, 30)]))`);
+    check(`${name}: ☰ lists all ten ways, the open one checked`, [menu.length, menu.filter((x) => x[0] === 'true').length], [10, 1]);
+    check(`${name}: the list lies above the stage and inside the window`, await ev(`(() => { const m = document.querySelector('[role=menu]'); const r = m.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + 10); return JSON.stringify([m.contains(hit), r.right <= innerWidth + 1, r.left >= -1]); })()`), [true, true, true]);
+    await shot('stage-switcher');
+    await page.evaluate(`document.querySelectorAll('[role=menu] [role=menuitemcheckbox]')[5].click()`);
+    await wait(1200);
+    check(`${name}: another way from the list — still only the stage`, await state(), open);
+    await shot('stage-episode');
     await page.evaluate(`document.querySelector('[data-stage-leave]').click()`);
     await wait(1000);
     check(`${name}: ‹ — back to the page, the app as before`, await state(), closed);
+    check(`${name}: the way left open shows as a small chip`, await ev(`JSON.stringify((() => { const d = document.querySelector('[data-way-dock]'); return d === null ? null : Math.round(d.getBoundingClientRect().height) <= 48; })())`), true);
+    /* Neu laden → der Arkusz öffnet mit der zuletzt aufgeklappten Phase. */
+    await page.navigate(`${origin}?m=choose`);
+    await wait(2500);
+    await page.evaluate(`document.querySelector('[data-way-go]').click()`);
+    await wait(1400);
+    check(`${name}: after a reload — the LAST opened phase is open (this device, no account)`, await ev(OPEN_FOLDS), ['phase:p2']);
+    await page.evaluate(`document.querySelector('[data-stage-x]').click()`);
+    await wait(800);
+
+    /* 8 — der Arbeitsraum im Fluss einer Seite */
+    await page.navigate(`${origin}?m=route`);
+    await wait(2500);
+    check(`${name}: on its own route the workspace keeps its „‹ back"`, await ev(`JSON.stringify(document.querySelectorAll('[data-wsp-back]').length)`), 1);
+    await page.evaluate(`document.querySelectorAll('.wk-card [data-wsp-fold^="phase:"] > summary').forEach((s) => { if (!s.parentElement.open) s.click(); })`);
+    await wait(300);
+    await page.evaluate(SCROLL('top'));
+    await wait(200);
+    const flowTop = await ev(BAR);
+    check(`${name}: in the page flow the bar sticks to the bottom edge of the window (not mid-page) and covers nothing`, [flowTop.bottom <= flowTop.H, flowTop.bottom >= flowTop.H - 1, flowTop.position], [true, true, 'sticky']);
+    note(`${name}: page flow, top — elements under the sticky bar while it sticks: ${flowTop.covered.length === 0 ? 'none' : flowTop.covered.join(', ')}`);
+    await shot('route-top');
+    await page.evaluate(SCROLL('mid'));
+    await wait(200);
+    const flowMid = await ev(BAR);
+    check(`${name}: page flow, middle — the bar at the bottom edge`, flowMid.bottom >= flowMid.H - 1 && flowMid.bottom <= flowMid.H, true);
+    await page.evaluate(SCROLL('end'));
+    await wait(200);
+    const flowEnd = await ev(BAR);
+    const lastAbove = await ev(`(() => { const bar = document.querySelector('.wsp-tabs').getBoundingClientRect(); const items = [...document.querySelectorAll('.wk-card .wsp-scroll li, .wk-card .wsp-scroll p')].filter((e) => e.getBoundingClientRect().height > 0); const last = items[items.length - 1].getBoundingClientRect(); return JSON.stringify(last.bottom <= bar.top + 1); })()`);
+    check(`${name}: page flow, end — the bar stands below the last content (nothing hidden under it)`, [lastAbove, flowEnd.covered], [true, []]);
+    await shot('route-end');
+    check(`${name}: page flow — nothing runs over the right edge`, await ev(OVERFLOW('.wk-card')), { page: false, out: [] });
+    await page.evaluate(`document.querySelector('[data-fullframe-open="worksheet"]').click()`);
+    await wait(900);
+    await page.evaluate(SCROLL('end'));
+    await wait(200);
+    const framed = await ev(BAR);
+    check(`${name}: the same workspace „Pełny ekran" — a column, the bar its own row at the bottom, covering nothing`, [framed.bottom === framed.H, framed.covered, framed.position], [true, [], 'static']);
+    await shot('route-frame');
+    await page.evaluate(`document.querySelector('[data-fullframe-back]').click()`);
+    await wait(500);
+
+    /* 3 — FullFrame allein */
     await page.navigate(`${origin}?m=frame`);
     await wait(1500);
     await page.evaluate(`document.querySelector('[data-fullframe-open]').click()`);

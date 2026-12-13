@@ -7,7 +7,10 @@
  *   5. jede Antwort schreibt sofort ihre Ereignisse (Bewertung, Eingabe des Befunds); die letzte schliesst die Aufgabe;
  *   6. nach dem Neuladen (Stelle als JSON) geht es an derselben Frage weiter; Hinweise machen „mit Hilfe";
  *   7. Vortrag schreibt nichts in die Stelle des Lernenden; das Heft: falsche Eingabe bleibt, weiter geht der Schlüssel;
- *   8. die Ansichten zeichnen ohne Fehler (Aufgabenliste mit Sperrgründen, Aufgabe, Material, Heft, Bewertung, Ergebnis, Auftrag).
+ *   8. die Ansichten zeichnen ohne Fehler (Aufgabenliste mit Sperrgründen, Aufgabe, Material, Heft, Bewertung, Ergebnis, Auftrag);
+ *   9. (2026-12-13 U) Klappen: das erste Mal nur die erste, danach die zuletzt geöffnete (eigene kleine Stelle je Gruppe, zwei Geräte je
+ *      Schlüssel), EIN Knopf, ein Zeichen je Zeile, kein „‹ zurück" in einer Bühne, die Leiste angedockt (CSS). Im echten Browser:
+ *      `scripts/fullpage-drive.mjs`.
  *
  *   node scripts/app-workspace-run-check.mjs
  */
@@ -40,7 +43,9 @@ export { AssessmentView } from '${app}cogita/worksheet/run/AssessmentView';
 export { DeliverableView } from '${app}cogita/worksheet/run/DeliverableView';
 export { BriefView } from '${app}cogita/worksheet/run/BriefView';
 export { MethodsTab } from '${app}cogita/worksheet/run/MethodsTab';
-export { tabsOf, workspaceOf, WorkspaceShell } from '${app}cogita/worksheet/run/WorkspaceShell';
+export { tabsOf, workspaceOf, WorkspaceShell, TAB_ICON } from '${app}cogita/worksheet/run/WorkspaceShell';
+export * from '${app}cogita/worksheet/run/openParts';
+export { OpenStoreContext } from '${app}cogita/worksheet/run/Fold';
 export { WorksheetRun, WorkspaceRun, SharedData, PhaseHead, PurposeLegend } from '${app}cogita/worksheet/WorksheetRun';
 export { CogitaContext } from '${app}cogita/ui';
 export { InFullFrame } from '${app}ui/FullFrame';
@@ -309,7 +314,7 @@ const titr = byRef(D, T);
   const state = M.readWorkspaceState(undefined);
   const progress = M.workspaceProgress(fall.plan, state);
   const list = wrap(D.lib, h(M.TaskList, { plan: fall.plan, whole: fall.plan, state, progress, keep: true, ignoreLocks: false, onOpen: () => undefined, onBrief: () => undefined }));
-  check('task list: no error; t-g locked and visible with its reasons (finding, resource + its own) and "do first: t-read"', [okHtml(list), /data-wsp-task-state="locked"/.test(list), count(list, 'data-wsp-reason='), /data-wsp-do-first="t-read"/.test(list), /data-wsp-brief-short/.test(list)], ['ok', true, 3, true, true]);
+  check('task list: no error; t-g locked and visible (lock glyph) — its reasons and "do first" are in the task itself (below), not in the list', [okHtml(list), /data-wsp-task-state="locked"/.test(list), /data-wsp-glyph="locked"/.test(list), count(list, 'data-wsp-reason='), /data-wsp-brief-short/.test(list)], ['ok', true, true, 0, true]);
   const oldList = wrap(I.lib, h(M.TaskList, { plan: iss.plan, whole: iss.plan, state, progress: M.workspaceProgress(iss.plan, state), keep: false, ignoreLocks: false, onOpen: () => undefined }));
   check('old sheet list: story, shared data, legend, no lock', [okHtml(oldList), oldList.includes('Lecisz na stację.'), /data-worksheet-data="1"/.test(oldList), /ws-legend/.test(oldList), /data-locked/.test(oldList)], ['ok', true, true, true, false]);
   const ctx = (plan, pos, mode = 'learn') => ({
@@ -343,6 +348,77 @@ const titr = byRef(D, T);
   const shell = wrap(D.lib, h(M.WorksheetRun, { worksheet: M.readWorksheet(fall.id, D.lib.docs('worksheet').find((d) => d.id === fall.id).data), mode: 'learn', learner: null }));
   check('WorksheetRun (unchanged props) renders the shell (loading until the cards are counted)', okHtml(shell), 'ok');
   check('workspaceOf: a plain worksheet becomes the stored workspace', M.workspaceOf(D.lib, M.readWorksheet(fall.id, {})).extended, true);
+}
+
+/* == 9. Klappen, ein Knopf, Zeichen, die Leiste (2026-12-13 U) ===================================================================== */
+{
+  const ctxValue = (lib) => ({ lib, name: 'Podgląd', writes: false, keyOf: async () => undefined, keyIn: async () => undefined, sources: [], me: null, who: null, href: () => '#' });
+  const wrapIn = (lib, store, node, framed = true) => draw(h(M.InFullFrame.Provider, { value: framed }, h(M.CogitaContext.Provider, { value: ctxValue(lib) }, h(M.OpenStoreContext.Provider, { value: store }, node))));
+  /* Ein Raum mit zwei Phasen: t-read (core) und t-g (application). */
+  const raw = clone(DOMAINS);
+  const sheet = raw.worksheets.find((w) => `@${w.ref}` === F || w.ref === F || w.ref === F.slice(1)) ?? raw.worksheets[0];
+  const [read, g] = sheet.phases[0].tasks;
+  sheet.phases = [{ ...sheet.phases[0], tasks: [read] }, { id: 'p2', name: 'Druga faza', purpose: 'application', tasks: [g] }];
+  const R = await load(raw);
+  const two = R.sheets.find((s) => s.ws.phases.length === 2);
+  const flows = new Map();
+  const memStore = () => M.positionStore(two.id, (flow) => flows.get(flow), (pos) => flows.set(pos.flow, M.mergePosition(flows.get(pos.flow), pos)), () => 1000 + flows.size);
+  const state0 = M.readWorkspaceState(undefined);
+  const list = (store, state = state0, last = null) => wrapIn(R.lib, store, h(M.TaskList, { plan: two.plan, whole: two.plan, state, progress: M.workspaceProgress(two.plan, state), keep: true, ignoreLocks: false, onOpen: () => undefined, onBrief: () => undefined, last }));
+  const openFolds = (html) => [...html.matchAll(/<details[^>]*?open=""[^>]*?data-wsp-fold="([^"]+)"/g)].map((m) => m[1]);
+  const first = list(memStore());
+  check('first visit: only the FIRST phase is open (the one of the next task); the brief is folded to role + one line', [okHtml(first), openFolds(first), count(first, 'data-wsp-fold="phase:'), /data-wsp-fold="brief"/.test(first)], ['ok', ['phase:p1'], 2, true]);
+  check('one primary button (start), the colour legend behind ⓘ, rows: number + title + ONE glyph; detail only as tooltip', [
+    count(first, 'class="wk-btn ws-wide"') + count(first, 'class="wk-btn wk-btn-line ws-wide"'), /<details class="wsp-info" data-wsp-legend="">/.test(first), count(first, 'data-wsp-glyph='), count(first, 'class="ws-task-state"'), count(first, 'data-wsp-reason='), count(first, 'data-wsp-lock-note')
+  ], [1, true, 2, 0, 0, 0]);
+  check('a locked task stays visible with the lock glyph; „what is missing” is in the task itself (TaskRun), the row says so as tooltip', [
+    /data-wsp-glyph="locked"/.test(first), /data-wsp-task-state="locked"/.test(first), first.includes('title="Zamknięte — otwórz, by zobaczyć, co najpierw"')
+  ], [true, true, true]);
+  /* Der Lernende klappt die zweite Phase auf — beim nächsten Besuch ist SIE offen (und nur sie). */
+  const store = memStore();
+  store.put('zadania', 'phase:p2');
+  const again = list(store);
+  check('later visit: the LAST opened phase is open instead of the first', openFolds(again), ['phase:p2']);
+  check('the open part lives in its own small position per group (never in worksheet:<id>)', [[...flows.keys()], flows.get(M.OPEN_POSITION(two.id, 'zadania')).step], [[`wsopen:${two.id}:zadania`], 'phase:p2']);
+  store.put(undefined, 'zadania', 't-g');
+  check('the last task is marked in the list', /data-wsp-last="true"/.test(list(store, state0, 't-g')), true);
+  check('a remembered part that no longer exists falls back to the first rule', M.initialOpen(['phase:p1', 'phase:p2'], 'phase:gone', 'phase:p2'), 'phase:p2');
+  /* Zwei Geräte: je Gruppe gilt die jüngere Stelle; verschiedene Gruppen bleiben beide. */
+  const a = M.openPosition(two.id, 'zadania', 'phase:p1', 10);
+  const b = M.openPosition(two.id, 'zadania', 'phase:p2', 20);
+  check('two devices merged by key: the newer opening wins, either order', [M.readOpen(M.mergePosition(a, b)).key, M.readOpen(M.mergePosition(b, a)).key], ['phase:p2', 'phase:p2']);
+  const devA = new Map([[a.flow, a], [M.OPEN_POSITION(two.id, 'materialy'), M.openPosition(two.id, 'materialy', 'res:r-data', 15)]]);
+  const devB = new Map([[b.flow, b]]);
+  const merged = new Map(devA);
+  for (const [k, v] of devB) merged.set(k, M.mergePosition(merged.get(k), v));
+  check('…and another group of the other device is kept (per-key, never a whole set)', [M.readOpen(merged.get(a.flow)).key, M.readOpen(merged.get(M.OPEN_POSITION(two.id, 'materialy'))).key], ['phase:p2', 'res:r-data']);
+  const before = flows.size;
+  store.put('zadania', 'phase:p2');
+  check('putting the same open part again writes nothing (positions do not grow)', flows.size === before && flows.get(M.OPEN_POSITION(two.id, 'zadania')).at < 2000, true);
+  /* Die anderen Reiter: je eine Klappe, das erste Mal die erste. */
+  const st = M.readWorkspaceState(undefined);
+  const res = wrapIn(D.lib, M.positionStore('x', () => undefined, () => undefined), h(M.ResourcesTab, { plan: fall.plan, state: st, avail: M.resourceAvailability(fall.ws, st.done), onOpenTask: () => undefined }));
+  check('resources: every resource a fold, only the first open one is open; a locked one shows a lock glyph in its head', [okHtml(res), openFolds(res).length, count(res, 'data-wsp-fold="res:'), /data-wsp-glyph="locked"/.test(res)], ['ok', 1, fall.ws.resources.length, true]);
+  const brief = wrapIn(D.lib, null, h(M.BriefView, { ws: fall.ws }));
+  check('brief tab: the role stands, the parts are folds — the first open', [/data-wsp-role/.test(brief), openFolds(brief)], [true, ['objective']]);
+  const meth = wrapIn(D.lib, null, h(M.MethodsTab, { plan: fall.plan, cards: [], learner: null, onOpenTask: () => undefined }));
+  check('methods: one fold per method, the first open', [count(meth, 'data-wsp-fold="method:'), openFolds(meth).length], [fall.ws.methods.length, 1]);
+  /* Der Rückweg „‹ Wróć na stronę" nur, wo kein Fenster schon eines hat. */
+  const sheetDoc = M.readWorksheet(fall.id, D.lib.docs('worksheet').find((d) => d.id === fall.id).data);
+  const inStage = wrapIn(D.lib, null, h(M.WorkspaceShell, { worksheet: sheetDoc, mode: 'learn', learner: null, onClose: () => undefined, backLabel: 'Wróć na stronę' }), true);
+  const ownRoute = wrapIn(D.lib, null, h(M.WorkspaceShell, { worksheet: sheetDoc, mode: 'learn', learner: null, onClose: () => undefined, backLabel: 'Arkusze' }), false);
+  check('the workspace back link is hidden inside a stage/frame, kept on its own route', [count(inStage, 'data-wsp-back'), count(ownRoute, 'data-wsp-back')], [0, 1]);
+  check('tab icons come from the app’s set: brief=clipboard, tasks=list, resources=paperclip, methods=bulb, notebook=pencil, result=trophy',
+    M.WS_TABS.map((x) => M.TAB_ICON[x]), ['form', 'list', 'clip', 'bulb', 'compose', 'trophy']);
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(join(process.cwd(), 'src/app/cogita/worksheet/run/workspace.css'), 'utf8');
+  const tabsRule = css.match(/\n\.wsp-tabs \{([^}]*)\}/)?.[1] ?? '';
+  check('CSS: the tab bar is docked — sticky at the very bottom (0), full width, opaque, with the safe area; no floating offset or rounded island',
+    [/position: sticky; bottom: 0;/.test(tabsRule), /safe-area-inset-bottom/.test(tabsRule), /background: var\(--wk-surface\)/.test(tabsRule), /border-radius/.test(tabsRule), /[^-]bottom: var\(--wk-space/.test(css)], [true, true, true, false, false]);
+  check('CSS: in a full window the workspace is a column — the content scrolls, the bar is its own row below (cannot cover anything)', [
+    /:is\(\.cg-stage-body\.is-worksheet, \.wk-fullframe-body\) \.wsp-shell \{ display: grid; grid-template-rows: minmax\(0, 1fr\) auto;/.test(css),
+    /\.wsp-shell > \.wsp-scroll \{\s*overflow-y: auto;/.test(css), /\.wsp-shell > \.wsp-tabs \{ position: static;/.test(css), /\.wsp-body \{[^}]*padding-bottom: var\(--wk-space-4\)/.test(css)
+  ], [true, true, true, true]);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

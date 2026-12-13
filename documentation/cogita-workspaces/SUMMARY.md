@@ -128,6 +128,17 @@ Open (K): the guard does not see the task's numbers in another group or in a sli
 `{{finding:}}`); „Check” needs a signed-in learner; without an account „learned”/„skipped” last only while the window is open; the
 quality of „Teach me” depends on the world having a flow per tower (`unit`) with explanation slides — otherwise slides only.
 
+## Fourth round: simpler — signs, folds, a docked bar (2026-12-13, U1–U9)
+
+Owner feedback on five screenshots: too much text per way card, everything expanded in the workspace, the tab bar floating over the
+content, the stage's top bar unnecessary. Now: way cards = kind sign, number, title, ring/stars, ONE ▶ (the rest in ⓘ); the stage
+top = ‹ · ☰ (list of ways) · screen · × without text; the workspace uses folds (first visit: only the first, later the last
+opened — own positions `wsopen:…`, per key; no account: `localStorage`), one primary button, one glyph per task; the tab bar uses
+the app's icons and is docked (a row of its own in full screen, sticky at the bottom edge in page flow). Files: `run/Fold.tsx`,
+`run/openParts.ts` (new), `TaskList`, `BriefView`, `ResourcesTab`, `MethodsTab`, `Notebook`, `AssessmentView`, `DeliverableView`,
+`WorkspaceShell`, `workspace.css`, `choose/ChooseStage.tsx`, `choose.css`, `pages/parts/chooseViews.tsx`, `ui/icons.tsx` (`trophy`),
+`EpisodePlayer` (no own „‹” in a stage). Details: COGITA.md „Choosing how to learn on a page” → „Signs instead of sentences”.
+
 ## Open points for the owner
 
 - **W9 kept:** a bound workspace question still needs a base question in its group (`layer.boundNoGroup` / `boundNoBase`, must).

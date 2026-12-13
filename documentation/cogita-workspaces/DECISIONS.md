@@ -318,3 +318,45 @@ K13. **Editor.** Per task "Learning path": the derived towers and groups with wh
     a preview of the path (towers, steps per route, steps kept out by the guard). The editor's problem list includes `teachProblems`.
 K14. **MCP.** Format section `cogitaDataFormat.workspaces.s24Teach`, guide `guide-workspaces` §16 (+ one line in `guide-layers`),
     `get_world_checks` describes the five codes. `WORKSPACE_EXAMPLE` unchanged.
+
+## U — simpler: signs, folds, a docked bar (owner feedback on five screenshots, 2026-12-13)
+
+U1. **"The top is completely unnecessary"** = the stage's top bar as a text row (label · kind, title, ring + stars, the row of all
+    ways). It is now one slim row of icon buttons without any text: ‹ (back to the page), ☰ (switcher, only with more than one way),
+    screen toggle (where the Fullscreen API exists), ×. Not removed entirely: without ‹/× there is no visible way out on a phone
+    (Esc and back are invisible), and the owner asked for switching to stay possible. The title stays as a visually hidden heading
+    (focus target, `aria-labelledby` of the dialog). The map keeps the rail too (consistent exit; its own × also leaves).
+U2. **Switching ways** reuses the app's `MenuButton`/`PopMenu` (a list „n · title” with the kind sign, the open one checked) — no new
+    popover. `switchItems` is pure and tested; the drive checks the list lies above the stage and inside the window.
+U3. **Card = one primary action.** The ▶ button covers the whole card (stretched `::after`), ⓘ sits above it. The owner's `role`
+    becomes the tooltip of the number badge and a line in ⓘ; `text` is shown on the card only when the module is tall (as the task
+    said), otherwise in ⓘ. Stars are the state glyph (★ started … ★★★); before starting only the empty ring. „Powtórka” of a finished
+    story moved from the card into ⓘ (`WayInfoActions`). The relation line of tall cards is gone (ⓘ has all relations).
+U4. **The open-parts state is its own positions** `wsopen:<sheet ref, else id>` (step = last tab, visited = [last task]) and
+    `wsopen:<sheet>:<group>` (step = last opened fold of the group: `zadania`, `zlecenie`, `materialy`, `metody`, `notatnik`, `wynik`),
+    never events in `worksheet:<id>`: opening a fold must not start a way (`factsOf` counts that position) and chapters only grow.
+    One position per key → two devices merge per key with `mergePosition` (newer wins), nothing is ever written as a whole set, and
+    rewriting the same key is skipped. Keyed by the lasting name so a re-imported base finds its folds. Without an account:
+    `localStorage` `cogita.wsopen.<library>` (same position shape, at most 200); `present`/`preview`: window only.
+U5. **Fold rule:** several folds may be open; only the last OPENED one is remembered; on entering a group exactly one is open — the
+    remembered one if it still exists, else the first rule (tasks: the phase of the next/first open task; elsewhere the first).
+    The brief on the task list is a fold of the same group (closed on first visit). Opening a task records its phase. Without a
+    route (stage), the last tab is restored; the last task is marked in the list, not re-opened (a surprise jump into a task
+    would contradict "first … later the last opened part" of the folds; the route of Nauka keeps tab and task as before).
+U6. **Task rows**: number, title, ONE glyph (✓ done, half-filled begun = a mark or a hint exists, ring ready, lock locked; in
+    present mode a locked task shows "ready"). Steps, "k of n ready" and "locked — open it to see what comes first" are the row's
+    tooltip (and screen-reader text); the lock reasons and "do first" are no longer under the row — `TaskRun` of a locked task shows
+    both (unchanged), so everything stays reachable. One primary button: continue/start, or "once more" when finished.
+U7. **The tab bar never covers content.** On the stage and in an open `FullFrame` the workspace is a grid column: `.wsp-scroll`
+    scrolls, `.wsp-tabs` is its own row (static), the stage body / frame body do not scroll for a worksheet. In page flow (Nauka
+    route, Zajęcia presenter) it stays `position: sticky; bottom: 0` — full width, square, opaque, safe-area padding — the standard
+    docked bottom bar: at the end of the content it stands below the last item; while scrolling, content passes under it (the drive
+    reports it). Why it floated before: `bottom: var(--wk-space-2)` + rounded island on ≥ 48 rem and the stage body's bottom padding
+    (sticky offsets count from the scroll container's padding edge), so it hovered ~3 rem above the edge over the task rows; and
+    `.ws-run` with `margin: 0 auto` inside the stage's grid shrank to its content width.
+U8. **Icons** from `ui/icons.tsx`: brief `form` (clipboard), tasks `list`, resources `clip`, methods `bulb`, notebook `compose`,
+    result `trophy` (added to the set as a path, no library). The word shows only on the open tab; all tabs have `aria-label`/title.
+U9. **Back links:** the workspace's "← back" and the story player's "‹ back" are hidden when `InFullFrame` is set (stage, class
+    presenter, which never passed one); kept on their own routes. Keys removed: `cogitaWorkspace.list.locked`,
+    `resources.lockedCount`, `lock.opensWhen`. Added: `cogitaWorkspace.brief.context`, `list.lockedSays`, `list.doneOf`,
+    `assessment.details`, `notebook.state.*`, `cogitaChoose.stage.wayItem`; `cogitaChoose.part.showsBlock/showsTall` reworded.

@@ -1,29 +1,77 @@
 /* 2026-12-13 — Arbeitsräume (documentation/cogita-workspaces/DESIGN.md §8 P1): eine Spalte am Telefon, unten die feste Leiste der Reiter. */
 
 .wsp-shell { position: relative; }
-.wsp-body { display: grid; gap: var(--wk-space-3); min-width: 0; padding-bottom: var(--wk-space-2); }
+.wsp-body { display: grid; gap: var(--wk-space-3); min-width: 0; padding-bottom: var(--wk-space-4); }
 .wsp-pane { display: grid; gap: var(--wk-space-3); min-width: 0; }
 .wsp-pane-title { margin: 0; font-size: var(--wk-text-lg); }
 
-/* -- Die Leiste der Reiter: unten, fest, grosse Ziele -- */
+/* -- Die Leiste der Reiter (2026-12-13 U): angedockt, nie über dem Inhalt; Zeichen der App, das Wort nur am offenen Reiter --
+   Im Fluss einer Seite steht sie klebend am unteren Rand des Fensters (deckend, ganze Breite, mit dem sicheren Rand des Telefons) und
+   am Ende des Inhalts an ihrem Platz. Im ganzen Fenster (Bühne „Wybór nauki", FullFrame) ist der Arbeitsraum eine Spalte: oben rollt der
+   Inhalt (`.wsp-scroll`), darunter steht die Leiste als eigene Zeile — sie kann nichts verdecken. */
+.wsp-scroll { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--wk-space-3); min-width: 0; align-content: start; }
+/* Nichts darf die Spalte breiter machen als ihren Platz (lange Wörter, Chips): jede Spur darf schrumpfen. */
+.wsp-shell, .wsp-body, .wsp-pane, .wk-fold.wsp-fold > .wsp-fold-body { grid-template-columns: minmax(0, 1fr); }
 .wsp-tabs {
-  position: sticky; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px;
-  margin: 0 calc(-1 * var(--wk-space-2)); padding: var(--wk-space-1) var(--wk-space-1) calc(var(--wk-space-1) + env(safe-area-inset-bottom, 0px));
-  background: var(--wk-surface); border-top: 1px solid var(--wk-line); box-shadow: var(--wk-shadow-pop);
+  position: sticky; bottom: 0; display: flex; gap: 2px; margin: 0;
+  padding: var(--wk-space-1) var(--wk-space-1) calc(var(--wk-space-1) + env(safe-area-inset-bottom, 0px));
+  background: var(--wk-surface); border-top: 1px solid var(--wk-line);
 }
 .wsp-tab {
-  display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 3.2rem; padding: var(--wk-space-1) 2px;
-  border: 0; border-radius: var(--wk-radius); background: none; color: var(--wk-muted); font: inherit; font-size: var(--wk-text-xs); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--wk-space-1); flex: 1 1 0; min-width: 0; min-height: 2.75rem;
+  padding: 0 var(--wk-space-2); border: 0; border-radius: var(--wk-radius); background: none; color: var(--wk-muted); font: inherit;
+  font-size: var(--wk-text-sm); cursor: pointer;
 }
-.wsp-tab[aria-current='page'] { color: var(--wk-ink); background: var(--wk-accent-soft); font-weight: 700; }
-.wsp-tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wsp-tab-icon { display: block; width: 1.1rem; height: 1.1rem; border-radius: var(--wk-radius-sm); border: 2px solid currentColor; }
-.wsp-tab-icon.is-zlecenie { border-radius: var(--wk-radius-pill); }
-.wsp-tab-icon.is-zadania { border-style: dashed; }
-.wsp-tab-icon.is-materialy { border-width: 2px 2px 5px; }
-.wsp-tab-icon.is-metody { transform: rotate(45deg) scale(0.85); }
-.wsp-tab-icon.is-notatnik { border-left-width: 5px; }
-.wsp-tab-icon.is-wynik { background: currentColor; }
+.wsp-tab:hover { color: var(--wk-ink); background: var(--wk-sunk); }
+.wsp-tab:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--wk-ring); }
+.wsp-tab[aria-current='page'] { flex: 1 0 auto; max-width: 50%; color: var(--wk-ink); background: var(--wk-accent-soft); font-weight: 700; }
+.wsp-tab-icon.ui-icon { width: 1.3rem; height: 1.3rem; }
+.wsp-tab-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Im ganzen Fenster: eine Spalte, die Leiste eine eigene Zeile. */
+.wk-fullframe-body:has(> .wk-fullframe-host > .wsp-shell) { overflow: hidden; padding: 0; }
+.wk-fullframe-body > .wk-fullframe-host:has(> .wsp-shell) { max-width: none; height: 100%; }
+:is(.cg-stage-body.is-worksheet, .wk-fullframe-body) .wsp-shell { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0; width: 100%; height: 100%; max-width: none; margin: 0; }
+:is(.cg-stage-body.is-worksheet, .wk-fullframe-body) .wsp-shell > .wsp-scroll {
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: var(--wk-space-3) max(var(--wk-space-3), calc((100% - 46rem) / 2)) var(--wk-space-6);
+}
+:is(.cg-stage-body.is-worksheet, .wk-fullframe-body) .wsp-shell > .wsp-tabs { position: static; padding-left: max(var(--wk-space-1), calc((100% - 46rem) / 2)); padding-right: max(var(--wk-space-1), calc((100% - 46rem) / 2)); }
+
+/* -- Klappen (2026-12-13 U): Phasen, Material, Methoden, Heft, Ergebnis, Auftrag -- */
+.wk-fold.wsp-fold { display: block; margin: 0; padding: 0; min-width: 0; }
+.wk-fold.wsp-fold > .wsp-fold-head { min-height: 2.75rem; padding: var(--wk-space-2) var(--wk-space-3); gap: var(--wk-space-2); }
+.wk-fold.wsp-fold > .wsp-fold-body { display: grid; gap: var(--wk-space-2); min-width: 0; padding: var(--wk-space-2) var(--wk-space-3) var(--wk-space-3); }
+.wsp-fold-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.wsp-count { flex: none; margin-left: auto; color: var(--wk-muted); font-size: var(--wk-text-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
+.wk-fold.ws-phase { border-left: 6px solid var(--ws-purpose); }
+.wk-fold.ws-phase > .wsp-fold-head { font-size: var(--wk-text-md); }
+.wk-fold.ws-phase .ws-chip { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wsp-list-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1) var(--wk-space-2); }
+.wsp-list-head .ws-title { flex: 1 1 auto; min-width: 0; }
+.wsp-list-head .ws-subject { flex: 1 1 100%; margin: 0; }
+.wsp-info > summary {
+  display: inline-grid; place-items: center; width: var(--wk-control-h-sm); height: var(--wk-control-h-sm); border-radius: var(--wk-radius-pill);
+  color: var(--wk-ink-2); list-style: none; cursor: pointer;
+}
+.wsp-info > summary::-webkit-details-marker { display: none; }
+.wsp-info > summary:hover { background: var(--wk-sunk); color: var(--wk-ink); }
+.wsp-info[open] { flex: 1 1 100%; order: 3; }
+.wsp-info-pop { padding: var(--wk-space-2) var(--wk-space-3); border-radius: var(--wk-radius); background: var(--wk-sunk); }
+.wsp-brief-line { display: grid; flex: 1 1 auto; min-width: 0; gap: 0.1rem; }
+.wsp-objective-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--wk-ink-2); font-weight: 400; }
+.wsp-brief-short[open] .wsp-objective-line { display: none; }
+.ws-task-row.is-last { box-shadow: inset 4px 0 0 var(--wk-accent); }
+.wsp-note-fold, .wsp-method-fold { min-width: 0; }
+
+/* Ein Zeichen statt eines Satzes: erledigt (gefüllt, ✓), begonnen (halb), bereit (Ring), zu (Schloss). */
+.wsp-glyph { position: relative; display: inline-grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem; border-radius: var(--wk-radius-pill); color: var(--wk-muted); }
+.wsp-glyph .ui-icon { width: 1rem; height: 1rem; }
+.wsp-glyph.is-done { background: var(--wk-ok); color: var(--wk-surface); }
+.wsp-glyph.is-ready::before, .wsp-glyph.is-progress::before { content: ''; box-sizing: border-box; width: 0.95rem; height: 0.95rem; border: 2px solid currentColor; border-radius: var(--wk-radius-pill); }
+.wsp-glyph.is-progress { color: var(--wk-accent); }
+.wsp-glyph.is-progress::before { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.wsp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* -- Chips, Gründe, was zuerst -- */
 .wsp-chip { display: inline-flex; align-items: center; padding: 0.1rem 0.55rem; border-radius: var(--wk-radius-pill); border: 1px solid var(--wk-line); background: var(--wk-surface); color: var(--wk-ink); font: inherit; font-size: var(--wk-text-xs); text-decoration: none; }
@@ -41,7 +89,6 @@ button.wsp-chip, a.wsp-chip { cursor: pointer; min-height: 2rem; }
 .wsp-lock-note { display: grid; gap: var(--wk-space-1); padding: var(--wk-space-1) var(--wk-space-2) var(--wk-space-2); font-size: var(--wk-text-sm); }
 .wsp-lock-note.is-quiet { opacity: 0.75; }
 .ws-task-row.is-locked { border-style: dashed; color: var(--wk-muted); }
-.ws-task-row.is-locked .ws-task-title::before { content: '🔒'; margin-right: 0.3em; }
 
 /* -- Auftrag -- */
 .wsp-brief-short { display: grid; gap: var(--wk-space-1); }
@@ -132,11 +179,6 @@ button.wsp-chip, a.wsp-chip { cursor: pointer; min-height: 2rem; }
 .wsp-deliverable { border-top-color: var(--wk-accent); }
 .wsp-write { display: grid; gap: var(--wk-space-1); font-weight: 600; }
 .wsp-write textarea { width: 100%; box-sizing: border-box; font: inherit; font-weight: 400; padding: var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-bg, transparent); color: var(--wk-ink); }
-
-@media (min-width: 48rem) {
-  /* Breiter Bildschirm: die Leiste bleibt unten, aber schmaler und mittig. */
-  .wsp-tabs { margin: 0; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-lg); bottom: var(--wk-space-2); }
-}
 
 @media (max-width: 26rem) {
   .wsp-note-cols, .wsp-scores { grid-template-columns: minmax(0, 1fr); }

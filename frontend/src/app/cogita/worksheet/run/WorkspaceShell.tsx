@@ -16,8 +16,10 @@
  * „Alles zeigen" (Sperren aus, wie im Vortrag) und „Zurücksetzen" (der Stand des Fensters leer).
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../../core/i18n';
+import { InFullFrame } from '../../../ui/FullFrame';
+import { Icon, type IconName } from '../../../ui/icons';
 import { Loading } from '../../../ui/Loading';
 import { mergePosition, type FlowPosition, type Learner } from '../../learn';
 import { worksheetJson, type Worksheet } from '../../layers/layers';
@@ -35,6 +37,8 @@ import { MethodsTab } from './MethodsTab';
 import { Notebook } from './Notebook';
 import { ResourcesTab } from './ResourcesTab';
 import { TaskList } from './TaskList';
+import { OpenStoreContext } from './Fold';
+import { deviceRead, deviceWrite, positionStore, type OpenStore } from './openParts';
 import { usePrepared } from './TeachPath';
 import { TaskRun, type RunCtx } from './TaskRun';
 import { HOME, recordsTo, WS_TABS, type RunAt, type WsTab } from './taskRunModel';
@@ -76,18 +80,42 @@ export function tabsOf(ws: Workspace): WsTab[] {
 
 const NONE: ReadonlyMap<string, Availability> = new Map();
 
+/** 2026-12-13 (U) — die Zeichen der Reiter (aus der Sammlung der App): Auftrag, Aufgaben, Material, Methoden, Heft, Ergebnis. */
+export const TAB_ICON: Readonly<Record<WsTab, IconName>> = { zlecenie: 'form', zadania: 'list', materialy: 'clip', metody: 'bulb', notatnik: 'compose', wynik: 'trophy' };
+
+/**
+ * 2026-12-13 (U) — der Speicher der Klappen (`openParts.ts`): beim Lernenden mit Konto je Gruppe eine kleine Stelle, ohne Konto im
+ * Gerät, im Vortrag und in der Vorschau nur im Fenster.
+ */
+function useOpenStore(ws: string, library: string, learner: Learner | null, keep: boolean, mode: WorkspaceShellProps['mode']): OpenStore {
+  const own = useRef(new Map<string, FlowPosition>());
+  return useMemo(() => {
+    if (keep && learner !== null) return positionStore(ws, (flow) => learner.progress.positions.get(flow), (pos) => { void learner.keepPosition(pos); });
+    if (mode === 'learn') return positionStore(ws, deviceRead(library), deviceWrite(library));
+    return positionStore(ws, (flow) => own.current.get(flow), (pos) => { own.current.set(pos.flow, mergePosition(own.current.get(pos.flow), pos)); });
+  }, [ws, library, learner, keep, mode]);
+}
+
 export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose, backLabel, at: routed, onAt }: WorkspaceShellProps) {
   const t = useT();
   const { lib } = useCtx();
+  /* In einer Bühne (Wybór nauki) oder auf der Leinwand der Zajęcia hat das Fenster schon sein „‹" — hier keines mehr. */
+  const framed = useContext(InFullFrame);
   const ws = useMemo(() => workspaceOf(lib, worksheet), [lib, lib.revision, worksheet]); // eslint-disable-line react-hooks/exhaustive-deps
   const { plan, whole, cards } = useWorkspacePlan(ws, phase);
   const [, setTick] = useState(0);
   useEffect(() => (learner === null ? undefined : learner.subscribe(() => setTick((n) => n + 1))), [learner]);
   const [local, setLocal] = useState<FlowPosition | undefined>(undefined);
-  const [localAt, setLocalAt] = useState<RunAt>(HOME);
   const [reveal, setReveal] = useState(false);
   const target = recordsTo(mode, learner !== null);
   const keep = target === 'learner';
+  const store = useOpenStore(ws.ref ?? ws.id, lib.libraryId, learner, keep, mode);
+  const tabs = useMemo(() => tabsOf(ws), [ws]);
+  /* Ohne Weg: der zuletzt offene Reiter (das erste Mal die Aufgaben). */
+  const [localAt, setLocalAt] = useState<RunAt>(() => {
+    const last = store.get();
+    return last !== null && (tabs as readonly string[]).includes(last.key) && last.key !== 'zadania' ? { tab: last.key as WsTab, task: null } : HOME;
+  });
   const position = keep ? learner!.progress.positions.get(WORKSPACE_POSITION(ws.id)) : local;
   const state = useMemo(() => readWorkspaceState(position), [position]);
   const write = useCallback((pos: FlowPosition) => {
@@ -95,12 +123,17 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
     else setLocal((had) => mergePosition(had, pos));
   }, [keep, learner]);
   const at = routed ?? localAt;
-  const go = useCallback((next: RunAt) => { if (onAt !== undefined) onAt(next); else setLocalAt(next); }, [onAt]);
-  const tabs = useMemo(() => tabsOf(ws), [ws]);
+  const go = useCallback((next: RunAt) => {
+    if (onAt !== undefined) onAt(next); else setLocalAt(next);
+    store.put(undefined, next.tab, next.task ?? store.get()?.task ?? null);
+    /* Eine geöffnete Aufgabe: ihre Phase ist beim nächsten Mal die aufgeklappte. */
+    const ph = next.task === null ? undefined : ws.phases.find((p) => p.tasks.some((k) => k.id === next.task));
+    if (ph !== undefined) store.put('zadania', `phase:${ph.id}`);
+  }, [onAt, store, ws]);
   /* 2026-12-13 (T7) — wie vorbereitet je Aufgabe (nur im Lernen mit Konto). */
   const prepared = usePrepared(mode === 'learn' ? whole : null, cards, mode === 'learn' ? learner : null);
   const tab: WsTab = tabs.includes(at.tab) ? at.tab : 'zadania';
-  const back = onClose === undefined ? null : <button type="button" className="wk-link-btn ws-back" onClick={onClose}>← {backLabel ?? t('cogitaLayers.back')}</button>;
+  const back = onClose === undefined || framed ? null : <button type="button" className="wk-link-btn ws-back" onClick={onClose} data-wsp-back="">← {backLabel ?? t('cogitaLayers.back')}</button>;
 
   if (plan === null || whole === null) return <div className="ws-run">{back}<Loading /></div>;
 
@@ -114,42 +147,52 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
   const resAvail = ignoreLocks ? NONE : resourceAvailability(ws, state.done);
 
   return (
-    <div className="ws-run wsp-shell" data-worksheet-run={ws.id} data-worksheet-mode={mode} data-worksheet-finished={progress.finished || undefined}
-      data-wsp-tab={tab} data-wsp-tabs={tabs.join(',')} data-wsp-extended={ws.extended || undefined}>
-      {current !== undefined
-        ? <button type="button" className="wk-link-btn ws-back" onClick={ctx.toList}>← {ws.name}</button>
-        : back}
-      {mode === 'preview' && (
-        <div className="wsp-preview-bar" role="group" aria-label={t('cogitaWorkspace.preview.bar')} data-wsp-preview="">
-          <span>{t('cogitaWorkspace.preview.bar')}</span>
-          <button type="button" className="wk-btn wk-btn-line" aria-pressed={reveal} onClick={() => setReveal((x) => !x)} data-wsp-reveal="">{reveal ? t('cogitaWorkspace.preview.locks') : t('cogitaWorkspace.preview.reveal')}</button>
-          <button type="button" className="wk-btn wk-btn-line" onClick={() => { setLocal(undefined); setLocalAt(HOME); if (onAt !== undefined) onAt(HOME); }} data-wsp-reset="">{t('cogitaWorkspace.preview.reset')}</button>
+    <OpenStoreContext.Provider value={store}>
+      <div className="ws-run wsp-shell" data-worksheet-run={ws.id} data-worksheet-mode={mode} data-worksheet-finished={progress.finished || undefined}
+        data-wsp-tab={tab} data-wsp-tabs={tabs.join(',')} data-wsp-extended={ws.extended || undefined} data-wsp-framed={framed || undefined}>
+        {/* Was rollt; die Leiste der Reiter steht darunter — sie liegt nie über dem Inhalt (workspace.css). */}
+        <div className="wsp-scroll" data-wsp-scroll="">
+          {current !== undefined
+            ? <button type="button" className="wk-link-btn ws-back" onClick={ctx.toList}>← {ws.name}</button>
+            : back}
+          {mode === 'preview' && (
+            <div className="wsp-preview-bar" role="group" aria-label={t('cogitaWorkspace.preview.bar')} data-wsp-preview="">
+              <span>{t('cogitaWorkspace.preview.bar')}</span>
+              <button type="button" className="wk-btn wk-btn-line" aria-pressed={reveal} onClick={() => setReveal((x) => !x)} data-wsp-reveal="">{reveal ? t('cogitaWorkspace.preview.locks') : t('cogitaWorkspace.preview.reveal')}</button>
+              <button type="button" className="wk-btn wk-btn-line" onClick={() => { setLocal(undefined); setLocalAt(HOME); if (onAt !== undefined) onAt(HOME); }} data-wsp-reset="">{t('cogitaWorkspace.preview.reset')}</button>
+            </div>
+          )}
+          <div className="wsp-body">
+            {tab === 'zadania' && (current !== undefined
+              ? <TaskRun key={current.id} ctx={ctx} task={current} />
+              : <TaskList plan={plan} whole={whole} state={state} progress={progress} keep={keep} ignoreLocks={ignoreLocks} onOpen={ctx.openTask} prepared={prepared}
+                last={store.get()?.task ?? null} {...(tabs.includes('zlecenie') && ws.extended ? { onBrief: () => ctx.openTab('zlecenie') } : {})} />)}
+            {tab === 'zlecenie' && <BriefView ws={ws} onStart={ctx.toList} />}
+            {tab === 'materialy' && <ResourcesTab plan={whole} state={state} avail={resAvail} onOpenTask={ctx.openTask} />}
+            {tab === 'metody' && <MethodsTab plan={whole} cards={cards} learner={mode === 'learn' ? learner : null} onOpenTask={ctx.openTask} />}
+            {tab === 'notatnik' && (assemblySections(ws).length === 0
+              ? <Notebook plan={whole} state={state} onOpenTask={ctx.openTask} />
+              : <Notebook plan={whole} state={state} onOpenTask={ctx.openTask} assembly={readAssembly(ws, state)}
+                onPlace={(id, section) => write(positionAssembly(whole, position, placeCard(readAssembly(ws, state), section, id), Date.now(), ws.ref))} />)}
+            {tab === 'wynik' && <DeliverableView ctx={ctx} />}
+          </div>
         </div>
-      )}
-      <div className="wsp-body">
-        {tab === 'zadania' && (current !== undefined
-          ? <TaskRun key={current.id} ctx={ctx} task={current} />
-          : <TaskList plan={plan} whole={whole} state={state} progress={progress} keep={keep} ignoreLocks={ignoreLocks} onOpen={ctx.openTask} prepared={prepared}
-            {...(tabs.includes('zlecenie') && ws.extended ? { onBrief: () => ctx.openTab('zlecenie') } : {})} />)}
-        {tab === 'zlecenie' && <BriefView ws={ws} onStart={ctx.toList} />}
-        {tab === 'materialy' && <ResourcesTab plan={whole} state={state} avail={resAvail} onOpenTask={ctx.openTask} />}
-        {tab === 'metody' && <MethodsTab plan={whole} cards={cards} learner={mode === 'learn' ? learner : null} onOpenTask={ctx.openTask} />}
-        {tab === 'notatnik' && (assemblySections(ws).length === 0
-          ? <Notebook plan={whole} state={state} onOpenTask={ctx.openTask} />
-          : <Notebook plan={whole} state={state} onOpenTask={ctx.openTask} assembly={readAssembly(ws, state)}
-            onPlace={(id, section) => write(positionAssembly(whole, position, placeCard(readAssembly(ws, state), section, id), Date.now(), ws.ref))} />)}
-        {tab === 'wynik' && <DeliverableView ctx={ctx} />}
+        {tabs.length > 1 && (
+          <nav className="wsp-tabs" aria-label={t('cogitaWorkspace.tabs.label')} data-wsp-tabbar={tabs.length}>
+            {tabs.map((x) => {
+              const name = t(`cogitaWorkspace.tabs.${x}`);
+              const on = x === tab;
+              return (
+                <button key={x} type="button" className="wsp-tab" aria-current={on ? 'page' : undefined} aria-label={on ? undefined : name} title={name}
+                  onClick={() => go({ tab: x, task: null })} data-wsp-tab-btn={x}>
+                  <Icon name={TAB_ICON[x]} className="wsp-tab-icon" />
+                  {on && <span className="wsp-tab-label">{name}</span>}
+                </button>
+              );
+            })}
+          </nav>
+        )}
       </div>
-      {tabs.length > 1 && (
-        <nav className="wsp-tabs" aria-label={t('cogitaWorkspace.tabs.label')} data-wsp-tabbar={tabs.length}>
-          {tabs.map((x) => (
-            <button key={x} type="button" className="wsp-tab" aria-current={x === tab ? 'page' : undefined} onClick={() => go({ tab: x, task: null })} data-wsp-tab-btn={x}>
-              <span className={`wsp-tab-icon is-${x}`} aria-hidden="true" />
-              <span className="wsp-tab-label">{t(`cogitaWorkspace.tabs.${x}`)}</span>
-            </button>
-          ))}
-        </nav>
-      )}
-    </div>
+    </OpenStoreContext.Provider>
   );
 }

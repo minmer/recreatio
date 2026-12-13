@@ -2110,6 +2110,31 @@ full screen `ChooseStage.tsx`, CSS `choose.css`). As built (second version, same
   (`usePortal(true)`, `.wk-portal.is-top`). The stage's bar is `.cg-stage > .cg-stage-top` — the story stage's `.cg-stage-top`
   (a grid, `story/stage.css`) used to stack it into a tall column when both were loaded. The class presenter uses element
   Fullscreen (unchanged). Browser drive: `node scripts/fullpage-drive.mjs [shots]` (headless Edge, `mcp/cdp.mjs`).
+- **Signs instead of sentences (owner feedback, 2026-12-13, decisions U1–U9 in `cogita-workspaces/DECISIONS.md`).** The sizes,
+  stage and bar described above were simplified; where this differs, this holds:
+  - *Card* = kind sign (map/story/worksheet in its colour) · number badge (the label/role is its tooltip) · ⓘ · title (2 lines) · ring
+    + stars (only once started; the state sentence is the tooltip) · ONE ▶ button that covers the whole card (aria „Start: <title>”,
+    tooltip says why it is next). The sentence of the kind or the owner's `text` (visible only on tall cards), size, state, relations,
+    „why next” and „Powtórka” live in ⓘ (`WayInfoBody`, `WayInfoActions`). No relation line under cards, no compact variant. Strip
+    chips: number, sign, title, ring, stars. Overview: ring · ★ n/m · ✓ complete ways · ▶ next way (sign + title), reward board when tall.
+    The „still open” dock is a small chip (sign, title, back to full screen, ×; the sentence is its tooltip).
+  - *Stage top* = one slim row of signs without text (`.cg-stage > .cg-stage-rail`): ‹ back to the page, ☰ switcher (only with more
+    than one way; `MenuButton` list „n · title” with the kind sign, the open way checked — `switchItems`), screen toggle, ×. The name is a
+    visually hidden heading (focus target); no kind/label/ring/stars, no row of ways. The content keeps its own header; the
+    workspace's and the story player's own „‹ back” are hidden inside a stage/frame (`InFullFrame`), kept on their own routes.
+  - *Workspace inside*: folds (`worksheet/run/Fold.tsx`, the app's `wk-fold`) for the brief (role + one line), phases, resources,
+    methods, notebook entries, assessment details, deliverable findings and brief parts; first visit = only the first (tasks: the
+    phase of the next task), later = the last opened per group; the last opened tab and task too. Stored in small own positions
+    `wsopen:<sheet ref|id>[:<group>]` (learner, merged per key by `mergePosition`), without an account in `localStorage`
+    `cogita.wsopen.<library>`, present/preview only in the window (`openParts.ts`). Task rows: number, title, one glyph (✓ done,
+    ◐ begun, ○ ready, lock); steps, „k of n ready” and lock reasons in the tooltip and in the task itself. One primary button
+    (start / continue / once more). The purpose legend is behind ⓘ.
+  - *Tab bar*: icons from `ui/icons` (brief=clipboard `form`, tasks=`list`, resources=`clip`, methods=`bulb`, notebook=`compose`,
+    result=`trophy` — new in the set), the word only on the open tab. In page flow it is sticky at the window's bottom edge (full
+    width, opaque, safe area) and stands under the content at its end; on the stage and in an open `FullFrame` the workspace is a
+    column (content scrolls in `.wsp-scroll`, the bar is its own row) — the old bar floated 0.5 rem + the stage's bottom padding above
+    the edge as a rounded island, over the content. Checked in Node (`app-learn-choice-check`, `app-workspace-run-check` §9) and in
+    the browser (`fullpage-drive.mjs`: 10 ways, 1400×900 and 400×800, top/middle/end scrolled, reload keeps the last phase).
 
 ## World tags (2026-11-22, change package C2/A5)
 

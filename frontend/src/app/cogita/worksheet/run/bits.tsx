@@ -6,6 +6,7 @@
 
 import type { ReactNode } from 'react';
 import { useT, type T } from '../../../core/i18n';
+import { Icon } from '../../../ui/icons';
 import type { Entity } from '../../schema';
 import type { CogitaLibrary } from '../../store';
 import { SlideBody } from '../../SlideView';
@@ -114,5 +115,18 @@ export function SlidesView({ slides }: { slides: readonly string[] }) {
           : <article key={ref} className="cg-card wsp-slide" data-wsp-slide={e.id}><h4>{lib.label(e)}</h4><SlideBody lib={lib} entity={e} /></article>;
       })}
     </div>
+  );
+}
+
+/** 2026-12-13 (U) — der Zustand einer Zeile als EIN Zeichen (nicht nur Farbe: jedes hat seine Form, der Satz steht vorgelesen daneben). */
+export type GlyphState = 'done' | 'progress' | 'ready' | 'locked';
+
+export function StateGlyph({ state, label }: { state: GlyphState; label: string }) {
+  return (
+    <span className={`wsp-glyph is-${state}`} data-wsp-glyph={state} title={label}>
+      {state === 'done' && <Icon name="check" />}
+      {state === 'locked' && <Icon name="lock" />}
+      <span className="wsp-sr">{label}</span>
+    </span>
   );
 }
