@@ -6,17 +6,18 @@
 import { useMemo } from 'react';
 import { useT } from '../../core/i18n';
 import { readEpisode, readWorksheet } from '../layers/layers';
+import { readWorkspace } from '../workspace/workspace';
 import { useCtx } from '../ui';
 import { layerPosition, layerStepState, type PathCtx, type QPath } from '../worldmap/wmPaths';
 import { refIs, sheetTowers } from './worksheetModel';
 import './worksheet.css';
 
-/** Im Feld eines Turms: die Arkusze und Odcinki, die ihn verlinken. */
+/** Im Feld eines Turms: die Arkusze und Odcinki, die ihn verlinken (2026-12-13: auch über die Methoden eines Arbeitsraums). */
 export function TowerLayers({ place }: { place: string }) {
   const t = useT();
   const { lib, href } = useCtx();
   const found = useMemo(() => {
-    const sheets = lib.docs('worksheet').map((e) => readWorksheet(e.id, e.data)).filter((w) => sheetTowers(w).some((r) => refIs(lib, r, place)));
+    const sheets = lib.docs('worksheet').map((e) => readWorkspace(e.id, e.data)).filter((w) => sheetTowers(w).some((r) => refIs(lib, r, place)));
     const episodes = lib.docs('episode').map((e) => readEpisode(e.id, e.data))
       .filter((ep) => [...ep.towers, ...ep.segments.flatMap((s) => s.links.towers), ...ep.markers.flatMap((m) => m.links.towers)].some((r) => refIs(lib, r, place)));
     return { sheets, episodes };

@@ -1,0 +1,203 @@
+{
+  "id": "Identyfikator",
+  "idSays": {
+    "empty": "Identyfikator nie może być pusty.",
+    "reserved": "Identyfikator nie może zaczynać się od ~ ani zawierać | czy spacji.",
+    "taken": "Ten identyfikator jest już użyty w tym warsztacie."
+  },
+  "up": "W górę",
+  "down": "W dół",
+  "missingRef": "{ref} (brak)",
+  "needsNone": "Nie ma jeszcze innego zadania ani ustalenia.",
+  "newQuestion": "Nowe pytanie",
+  "questionGone": "Takiego pytania nie ma w tej bazie.",
+  "tabs": {
+    "label": "Części warsztatu",
+    "general": "Zlecenie",
+    "tasks": "Zadania",
+    "resources": "Materiały",
+    "methods": "Metody",
+    "findings": "Ustalenia",
+    "deliverable": "Wynik",
+    "graph": "Graf"
+  },
+  "brief": {
+    "heading": "Zlecenie",
+    "says": "Kim jest uczący się w tym problemie, co ma ustalić, sytuacja, ograniczenia i po czym poznać sukces. Bez zlecenia jako sytuacja pokazuje się historia.",
+    "role": "Rola",
+    "objective": "Cel",
+    "context": "Sytuacja",
+    "constraints": "Ograniczenia (jedno w wierszu)",
+    "success": "Kryteria sukcesu (jedno w wierszu)"
+  },
+  "passage": {
+    "work": "Dzieło",
+    "workSearch": "Szukaj dzieła w bibliotece…",
+    "locator": "Miejsce (strona, wiersze, rozdział)"
+  },
+  "resource": {
+    "says": "Materiał, z którym pracuje uczący się. Co się pokazuje, wynika z wypełnionych pól; materiał, który potrzebuje zadań lub ustaleń, otwiera się dopiero po nich.",
+    "add": "Dodaj materiał",
+    "newName": "Materiał {n}",
+    "kindLabel": "Pokazany jako",
+    "later": "otwiera się później",
+    "needs": "Otwiera się po",
+    "text": "Tekst (markup: tabele, wykresy, wzory)",
+    "passage": "Fragment w bibliotece",
+    "table": "Tabela",
+    "columns": "Kolumny (rozdzielone przecinkami)",
+    "rows": "Wiersze (jeden w linii, komórki rozdzielone ;)",
+    "values": "Wartości",
+    "media": "Multimedia",
+    "graphic": "Grafika",
+    "kind": {
+      "document": "Dokument",
+      "passage": "Fragment źródła",
+      "dataset": "Zbiór danych",
+      "measurement": "Pomiar",
+      "image": "Obraz",
+      "diagram": "Schemat",
+      "reference": "Dane pomocnicze",
+      "media": "Dźwięk lub film"
+    }
+  },
+  "method": {
+    "says": "Jak badać: wyjaśnienie, wieże i grupy, na których się opiera, slajdy, przebiegi i miejsca w bibliotece. Metody są zawsze otwarte.",
+    "add": "Dodaj metodę",
+    "newName": "Metoda {n}",
+    "text": "Wyjaśnienie (markup)",
+    "flows": "Przebiegi",
+    "sources": "Miejsca w bibliotece",
+    "sourceN": "Miejsce {n}",
+    "sourceAdd": "Dodaj miejsce"
+  },
+  "finding": {
+    "says": "Co ustala zadanie. Dalsze zadania i wynik widzą tylko sprawdzoną wartość — klucz albo własną odpowiedź, gdy była dobra i ustalenie na to pozwala — nigdy błędnego wpisu.",
+    "add": "Dodaj ustalenie",
+    "newName": "Ustalenie {n}",
+    "typeLabel": "Rodzaj",
+    "task": "Wynika z zadania",
+    "question": "Pytanie, które je zgłasza",
+    "value": "Wartość według autora",
+    "valueHint": "puste: poprawna odpowiedź pytania",
+    "verify": "Co obowiązuje dalej",
+    "verifyKey": "Wartość z klucza",
+    "verifyOwn": "Własna odpowiedź, gdy jest dobra",
+    "note": "Notatka",
+    "type": {
+      "number": "Liczba",
+      "text": "Tekst",
+      "choice": "Wybór",
+      "evidence": "Dowód",
+      "conclusion": "Wniosek"
+    }
+  },
+  "task": {
+    "needs": "Potrzebuje (zadań i ustaleń)",
+    "uses": "Korzysta z materiałów",
+    "noResources": "Nie ma jeszcze materiałów.",
+    "methods": "Metody",
+    "noMethods": "Nie ma jeszcze metod.",
+    "opensAfter": "Otwiera się po: {list}",
+    "locked": "na początku zamknięte",
+    "stages": "Wzór, kroki i wynik (jak w arkuszu)",
+    "completeCorrect": "Zrobione dopiero, gdy każda odpowiedź jest dobra (można poprawiać)",
+    "weight": "Waga w ocenie"
+  },
+  "content": {
+    "heading": "Treść po kolei",
+    "empty": "Nie ma jeszcze treści — pytania poniżej padają po kolei.",
+    "add": "Dodaj:",
+    "role": "Rola",
+    "when": "Pokazywane",
+    "whenAlways": "zawsze",
+    "whenRight": "po dobrej odpowiedzi",
+    "whenWrong": "po złej odpowiedzi",
+    "feedbackFirst": "Informacja zwrotna dotyczy pytania przed nią — postaw pytanie wyżej.",
+    "finding": "Zgłasza ustalenie",
+    "slides": "Slajdy",
+    "kind": {
+      "text": "Tekst",
+      "slide": "Slajdy",
+      "question": "Pytanie",
+      "flow": "Przebieg",
+      "resource": "Materiał"
+    },
+    "textRole": {
+      "explain": "Wyjaśnienie",
+      "feedback": "Informacja zwrotna",
+      "conclusion": "Wniosek"
+    },
+    "questionRole": {
+      "question": "Pytanie",
+      "formula": "Wzór",
+      "step": "Krok",
+      "final": "Wynik"
+    }
+  },
+  "deliverable": {
+    "heading": "Wynik",
+    "says": "Rozwiązanie na końcu: raport, rekonstrukcja, interpretacja albo projekt — z ustaleń, z pytaniami i własnym tekstem.",
+    "add": "Dodaj wynik",
+    "remove": "Usuń wynik",
+    "text": "Treść polecenia (markup)",
+    "findings": "Ustalenia, które zbiera (w tej kolejności)",
+    "needs": "Potrzebuje (zadań i ustaleń)",
+    "needsDefault": "Bez tego wynik otwiera się, gdy zadania jego ustaleń są zrobione.",
+    "write": "Uczący się pisze własny tekst (zapisany, nieoceniany)",
+    "model": "Wzorcowe rozwiązanie (po oddaniu i w kluczu)"
+  },
+  "reason": {
+    "task": "zadaniu „{name}”",
+    "finding": "ustaleniu „{name}” (zadanie „{task}”)",
+    "resource": "materiale „{name}”"
+  },
+  "graph": {
+    "title": "Zależności zadań",
+    "says": "Każde zadanie stoi kolumnę za najpóźniejszym zadaniem, którego potrzebuje. Zadania w tej samej kolumnie można robić w dowolnej kolejności. Kliknij zadanie, by je edytować.",
+    "legend": "Rodzaje zależności",
+    "empty": "Nie ma jeszcze zadań.",
+    "open": "otwarte od początku",
+    "needsCount": {
+      "one": "potrzebuje {count} rzeczy",
+      "few": "potrzebuje {count} rzeczy",
+      "many": "potrzebuje {count} rzeczy",
+      "other": "potrzebuje {count} rzeczy"
+    },
+    "inCycle": "w cyklu — nigdy się nie otworzy",
+    "openFromStart": "otwarte od początku",
+    "kind": {
+      "task": "potrzebuje zadania",
+      "finding": "potrzebuje ustalenia z zadania",
+      "resource": "korzysta z materiału otwieranego przez zadanie"
+    },
+    "edge": {
+      "task": "„{to}” potrzebuje „{from}”",
+      "finding": "„{to}” potrzebuje ustalenia „{via}” z „{from}”",
+      "resource": "„{to}” korzysta z „{via}”, otwartego po „{from}”"
+    }
+  },
+  "level": {
+    "must": "musi",
+    "should": "powinno",
+    "info": "uwaga"
+  },
+  "problems": {
+    "heading": "Sprawdzenie",
+    "none": "Brak problemów.",
+    "whole": "warsztat",
+    "show": "Pokaż",
+    "count": {
+      "one": "{count} problem",
+      "few": "{count} problemy",
+      "many": "{count} problemów",
+      "other": "{count} problemu"
+    },
+    "mustCount": {
+      "one": "{count} problem trzeba naprawić, zanim uczący się z tego skorzystają",
+      "few": "{count} problemy trzeba naprawić, zanim uczący się z tego skorzystają",
+      "many": "{count} problemów trzeba naprawić, zanim uczący się z tego skorzystają",
+      "other": "{count} problemu trzeba naprawić, zanim uczący się z tego skorzystają"
+    }
+  }
+}

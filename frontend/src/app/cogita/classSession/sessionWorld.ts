@@ -7,7 +7,8 @@
 import type { Card } from '../cardBasics';
 import { readFlow, resolveFlow, type Flow } from '../flow';
 import { askableIn } from '../layers/contextAsk';
-import { readEpisode, readWorksheet, type Episode, type Worksheet } from '../layers/layers';
+import { readEpisode, type Episode, type Worksheet } from '../layers/layers';
+import { readWorkspace } from '../workspace/workspace';
 import { isPredict } from '../modes';
 import { libStoryIndex, slideQuestionIds } from '../slideLib';
 import type { CogitaLibrary } from '../store';
@@ -81,7 +82,8 @@ export function sessionWorldOf(lib: CogitaLibrary, cards: readonly Card[], bound
     entity,
     flow,
     episode: (ref): Episode | null => { const d = docOf(lib, 'episode', ref); return d === undefined ? null : readEpisode(d.id, d.data); },
-    worksheet: (ref): Worksheet | null => { const d = docOf(lib, 'worksheet', ref); return d === undefined ? null : readWorksheet(d.id, d.data); },
+    /* 2026-12-13 (Arbeitsräume, P7-2) — als Arbeitsraum gelesen (ein `Worksheet` mit Methoden und Inhalt); der Arkusz-Teil ist derselbe. */
+    worksheet: (ref): Worksheet | null => { const d = docOf(lib, 'worksheet', ref); return d === undefined ? null : readWorkspace(d.id, d.data); },
     question,
     questionsOfSlide: (slide) => slideQuestionIds(lib, slide),
     towersOf

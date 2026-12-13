@@ -2,17 +2,21 @@
  * 2026-12-11 — DER REITER „Arkusze" der Nauka (`…/learn/<baza>/arkusze[/<arkusz>[/druk[/klucz]|/edytuj]]`, documentation/cogita-layers
  * DESIGN.md §4.4): die Liste der Arkusze (mit dem eigenen Stand), der Lauf (`WorksheetRun`), der Druck und der Antwortschlüssel
  * (`WorksheetPrint`), für Schreibende der Editor (`WorksheetEditor`, `nowy` = ein neuer).
+ * 2026-12-13 — im Lauf eines Arbeitsraums: `arkusze/<id>/<reiter>[/<aufgabe>]` (`run/taskRunModel.ts` `readRunAt`); `druk`, `edytuj`,
+ * `nowy` bleiben für Druck und Editor.
  */
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../core/i18n';
 import { Icon } from '../../ui/icons';
 import type { Learner } from '../learn';
-import { readWorksheet, type Worksheet } from '../layers/layers';
+import type { Worksheet } from '../layers/layers';
+import { readWorkspace } from '../workspace/workspace';
 import { useCtx } from '../ui';
 import { WorksheetEditor } from './WorksheetEditor';
 import { WorksheetPrint } from './WorksheetPrint';
-import { WorksheetRun } from './WorksheetRun';
+import { WorkspaceRun } from './WorksheetRun';
+import { readRunAt, runAtTail } from './run/taskRunModel';
 import { WORKSHEET_POSITION } from './worksheetModel';
 import './worksheet.css';
 
@@ -30,7 +34,8 @@ const EDIT = 'edytuj';
 export function WorksheetTab({ trail, learner, go }: WorksheetTabProps) {
   const t = useT();
   const { lib, writes } = useCtx();
-  const sheets = useMemo(() => lib.docs('worksheet').map((e) => readWorksheet(e.id, e.data)), [lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* 2026-12-13 (P7-3) — als Arbeitsräume gelesen: Lauf, Druck und Editor bekommen die neuen Schlüssel gleich mit (ein alter Arkusz liest sich gleich). */
+  const sheets = useMemo(() => lib.docs('worksheet').map((e) => readWorkspace(e.id, e.data)), [lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
   const [, setTick] = useState(0);
   useEffect(() => (learner === null ? undefined : learner.subscribe(() => setTick((n) => n + 1))), [learner]);
   /* Ein Arkusz auch unter seinem bleibenden Namen (`arkusze/@ws-iss`). */
@@ -40,7 +45,9 @@ export function WorksheetTab({ trail, learner, go }: WorksheetTabProps) {
   if (chosen !== undefined) {
     if (trail[1] === 'druk') return <WorksheetPrint worksheet={chosen} answers={trail[2] === 'klucz'} onBack={() => go(chosen.id)} />;
     if (trail[1] === EDIT && writes) return <WorksheetEditor key={chosen.id} worksheet={chosen} onSaved={(id) => go(id)} onClose={() => go()} />;
-    return <WorksheetRun worksheet={chosen} mode="learn" learner={learner} onClose={() => go()} backLabel={t('cogitaLayers.worksheet.title')} />;
+    /* 2026-12-13 — der Arbeitsraum: Reiter und Aufgabe im Weg (`arkusze/<id>/<reiter>/<aufgabe>`). */
+    return <WorkspaceRun worksheet={chosen} mode="learn" learner={learner} onClose={() => go()} backLabel={t('cogitaLayers.worksheet.title')}
+      at={readRunAt(trail.slice(1))} onAt={(at) => go(chosen.id, ...runAtTail(at))} />;
   }
   return (
     <div className="cg ws-list" data-layer-tab="worksheets" data-worksheets={sheets.length}>
@@ -82,7 +89,7 @@ export function WorksheetList({ sheets, learner, onOpen, acts }: {
               <strong>{w.name}</strong>
               {w.subject !== undefined && <span className="cg-muted">{w.subject}</span>}
               <span className="ws-card-meta">{t('cogitaWorksheet.list.meta', { phases: w.phases.length, count: tasks })}</span>
-              {done !== undefined && <span className="ws-card-meta">{done.done === true ? `✓ ${t('cogitaWorksheet.run.finished')}` : t('cogitaWorksheet.list.progress', { done: done.visited.length, count: tasks })}</span>}
+              {done !== undefined && <span className="ws-card-meta">{done.done === true ? `✓ ${t('cogitaWorksheet.run.finished')}` : t('cogitaWorksheet.list.progress', { done: done.visited.filter((v) => !v.startsWith('~')).length, count: tasks })}</span>}
               <span className="ws-purpose-bar" aria-hidden="true">{w.phases.map((p) => <span key={p.id} className={`ws-purpose-${p.purpose}`} />)}</span>
             </button>
             {acts !== undefined && <div className="ws-card-acts">{acts(w)}</div>}

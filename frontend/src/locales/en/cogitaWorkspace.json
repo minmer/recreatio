@@ -1,0 +1,143 @@
+{
+  "missing": "Not found in this base: {ref}",
+  "tabs": {
+    "label": "Parts of the workspace",
+    "zlecenie": "Brief",
+    "zadania": "Tasks",
+    "materialy": "Resources",
+    "metody": "Methods",
+    "notatnik": "Notebook",
+    "wynik": "Result"
+  },
+  "brief": {
+    "youAre": "Your role: {role}",
+    "readAll": "Read the whole brief",
+    "objective": "Objective",
+    "constraints": "Constraints",
+    "success": "You have succeeded when",
+    "toTasks": "To the tasks"
+  },
+  "list": {
+    "done": "✓ done",
+    "locked": "locked",
+    "read": "to read"
+  },
+  "lock": {
+    "opensWhen": "Opens when:",
+    "task": "this task is done:",
+    "finding": "the finding “{name}” is checked — in",
+    "resource": "the resource “{name}” is open — it opens when:",
+    "doFirst": "Do first:",
+    "taskSays": "This task is still locked. It builds on work you have not finished yet:",
+    "deliverableSays": "The result is still locked. It builds on work you have not finished yet:"
+  },
+  "run": {
+    "questionN": "Question {n}",
+    "conclusion": "Conclusion",
+    "retry": "Not right yet — try again. This task is done only when every answer is right.",
+    "inputs": "From earlier tasks (checked values)",
+    "uses": "Resources for this task",
+    "methods": "Methods:",
+    "readDone": "I have read it",
+    "toNotebook": "Goes into the notebook",
+    "openNotebook": "Open the notebook"
+  },
+  "notebook": {
+    "lede": "What you submitted stays here with its grade. Later tasks always work with the checked value — a mistake never carries over.",
+    "submitted": "You submitted",
+    "verified": "Checked value",
+    "nothing": "nothing yet",
+    "empty": "(empty)",
+    "pending": "not yet checked",
+    "locked": "its task is still locked",
+    "differs": "Your entry differs from the checked value. The next tasks use the checked value.",
+    "source": {
+      "key": "from the answer key",
+      "own": "your answer, confirmed"
+    }
+  },
+  "findingType": {
+    "number": "number",
+    "text": "fact",
+    "choice": "classification",
+    "evidence": "evidence",
+    "conclusion": "conclusion"
+  },
+  "grade": {
+    "right": "right",
+    "wrong": "wrong",
+    "partly": "partly right",
+    "open": "not graded"
+  },
+  "mark": {
+    "independent": "on your own",
+    "assisted": "with help",
+    "wrong": "wrong"
+  },
+  "result": {
+    "independent": "solved on your own",
+    "assisted": "solved with help",
+    "partly": "partly solved",
+    "wrong": "not solved",
+    "open": "not done yet",
+    "unrated": "done, not graded"
+  },
+  "assessment": {
+    "title": "Assessment",
+    "none": "Nothing to assess yet — answer the questions of the tasks first.",
+    "independentShare": "solved on your own",
+    "solvedShare": "solved (on your own or with help)",
+    "bar": "{independent} on your own, {solved} solved in total",
+    "explain": "On your own = right at the first try, without hints, help or the model solution. Tasks count by their weight."
+  },
+  "kind": {
+    "document": "document",
+    "passage": "source passage",
+    "dataset": "data",
+    "measurement": "measurement",
+    "image": "image",
+    "diagram": "diagram",
+    "reference": "reference",
+    "media": "recording"
+  },
+  "resources": {
+    "data": "Given values",
+    "lockedSays": "This resource opens later.",
+    "lockedCount": {
+      "one": "{count} resource opens later.",
+      "other": "{count} resources open later."
+    }
+  },
+  "passage": {
+    "loading": "Loading the passage…",
+    "missing": "The passage cannot be opened here ({work})."
+  },
+  "methods": {
+    "towers": "Knowledge:",
+    "groups": "Topics:",
+    "slides": {
+      "one": "{count} slide",
+      "other": "{count} slides"
+    },
+    "sources": {
+      "one": "{count} source",
+      "other": "{count} sources"
+    },
+    "usedBy": "Used in:"
+  },
+  "flow": {
+    "play": "Play: {name}",
+    "back": "Back to the task"
+  },
+  "deliverable": {
+    "title": "Result",
+    "chip": "Final result",
+    "findings": "Your checked findings",
+    "write": "Your own text",
+    "handIn": "Hand in",
+    "handed": "Handed in.",
+    "edit": "Change and hand in again",
+    "answerFirst": "Answer the questions above to hand in.",
+    "model": "Model answer"
+  }
+}

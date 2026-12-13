@@ -19,21 +19,34 @@
  *   layer.boundInBaseFlow   should  ein Ablauf der Basis fragt eine gebundene Frage (der Schritt wird übersprungen, D38)
  *   layer.unlinked          info    Segmente und Marken ohne Verweis (je Odcinek eine Zeile)
  *   story.*                         2026-12-13 — Abläufe eines Odcinek und Medien an Schritten (`storyChecks.ts`, hier gerufen)
+ *   workspace.*                     2026-12-13 (Arbeitsräume, P3) — die Regeln des Graphen und des Inhalts eines Arkusz
+ *                                   (`workspace/workspaceGraph.ts` `validateWorkspace`, `workspacePlan.ts` `contentProblems`; Stufe wie dort),
+ *                                   dazu hier, weil sie die Rohdaten und die Baza brauchen:
+ *   workspace.passageInvalid must   eine Stelle der Bibliothek (Material, Quelle einer Methode, Beleg) ohne Werk — oder ihr "work"
+ *                                   ist ein Eintrag dieser Baza, der kein Werk ist (eine Frage, ein Turm …)
+ *   workspace.resourceEmpty  should ein Material, das nichts zeigt
+ *   Neue Verweise eines Arbeitsraums (Methoden, Material, Inhalt, Ergebnis) melden `layer.linkGone` / `layer.otherOwner` wie die
+ *   alten; eine Frage des neuen Inhalts, die es nicht gibt, meldet `workspace.questionMissing`. Ein alter Arkusz meldet genau, was er bisher meldete.
  * </code>
  * Eine Frage ohne richtige Antwort (Abstimmung, Vorhersage) zählt nie für eine Gruppe — sie braucht keine (SPEC §2.4, D40).
  */
 
 import { t } from '../../core/i18n';
 import { isObject, trimmed as str } from '../../core/jsonKit';
-import { DOC_LABEL, type DocKind } from '../kinds';
+import { DOC_LABEL, isBaseKind, type DocKind } from '../kinds';
 import { choicesOf, rawList } from '../questionTypes';
 import type { CogitaLibrary } from '../store';
 import {
   isBoundScope, ownerKindOf, readClassSession, readEpisode, readMediaDoc, readOwner, readScope, readWorksheet, timeText,
-  type AuthoredStamp, type ClassSession, type Episode, type Links, type MediaDoc, type OwnerKind, type Scope, type Worksheet
+  type AuthoredStamp, type ClassSession, type Episode, type Links, type MediaDoc, type OwnerKind, type Scope
 } from './layers';
 import { episodeBindings, episodesOfFlow, isEpisodeFlow, isFlowEpisode } from '../story/storyCore';
 import { flowHasStory, storyIssues } from './storyChecks';
+import {
+  DELIVERABLE, deliverableItems, legacyItems, readWorkspace, taskItems, tasksOf, type ContentItem, type Workspace
+} from '../workspace/workspace';
+import { materialProblems, validateWorkspace, type WorkspaceLevel, type WorkspaceProblem } from '../workspace/workspaceGraph';
+import { contentProblems } from '../workspace/workspacePlan';
 
 export type LayerWeight = 'must' | 'should' | 'info';
 /** Ob ein Medium da ist und sich öffnen lässt — wie `media/mediaStore.ts` `MediaState`. */
@@ -75,7 +88,8 @@ export interface LayerPlan {
   readonly removals?: readonly { readonly id: string }[];
 }
 
-const LAYER_DOCS = ['media', 'episode', 'worksheet', 'classsession', 'flow', 'qpath'] as const;
+/* 2026-12-13 (Arbeitsräume, P3) — dazu die Grafiken: Material eines Arbeitsraums nennt sie (`layer.linkGone`). */
+const LAYER_DOCS = ['media', 'episode', 'worksheet', 'classsession', 'flow', 'qpath', 'graphic'] as const;
 type LayerDocKind = (typeof LAYER_DOCS)[number];
 const OWNER_KINDS: readonly OwnerKind[] = ['episode', 'worksheet', 'classsession'];
 
@@ -218,7 +232,12 @@ function linkedOf(state: State, kind: OwnerKind, data: Data, id: string): { towe
     for (const c of ep.checkpoints) for (const g of c.groups ?? []) groups.add(g);
     for (const q of ep.questions) question(q.question);
   } else if (kind === 'worksheet') {
-    for (const p of readWorksheet(id, data).phases) for (const k of p.tasks) { add(k.links); for (const s of k.steps) question(s.question); question(k.final); question(k.formula); }
+    const ws = readWorkspace(id, data);
+    for (const p of ws.phases) for (const k of p.tasks) { add(k.links); for (const s of k.steps) question(s.question); question(k.final); question(k.formula); }
+    /* 2026-12-13 (Arbeitsräume, P3) — dazu die Fragen des Inhalts, der Befunde und des Ergebnisses, die Türme und Gruppen der Methoden (alter Arkusz: nichts dazu). */
+    for (const k of tasksOf(ws)) for (const c of taskItems(ws, k)) if (c.kind === 'question') question(c.question);
+    for (const c of deliverableItems(ws)) if (c.kind === 'question') question(c.question);
+    for (const m of ws.methods) { for (const x of m.towers) towers.add(x); for (const g of m.groups) groups.add(g); }
   } else {
     for (const it of readClassSession(id, data).items) { add(it.links); if (it.kind === 'question') question(it.question); }
   }
@@ -497,10 +516,95 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
     baseChanged('episode', d.id, ep.authored);
   }
 
+  /*
+    -- Arbeitsräume (2026-12-13, P3): was ein Arkusz über die alten Schlüssel hinaus nennt ---------------------------------------
+    Ein alter Arkusz hat davon nichts: hier kommt für ihn nichts dazu (seine Befunde bleiben Wort für Wort dieselben).
+  */
+  const workspaceLinks = (ws: Workspace, docId: string, gone: string[], foreign: string[]) => {
+    const legacy = new Set(tasksOf(ws).flatMap((k) => legacyItems(k).map((c) => c.question)));
+    const items: ContentItem[] = [...tasksOf(ws).flatMap((k) => taskItems(ws, k)), ...deliverableItems(ws)];
+    /* Fragen des neuen Inhalts: an einen anderen Besitzer gebunden → otherOwner; fehlt eine, meldet es `workspace.questionMissing`. */
+    const asked = new Set<string>();
+    for (const c of items) {
+      if (c.kind !== 'question' || legacy.has(c.question) || asked.has(c.question)) continue;
+      asked.add(c.question);
+      const hit = state.question(c.question);
+      if (hit !== undefined && isBoundScope(hit.scope) && hit.owner !== undefined && hit.owner !== docId) foreign.push(quoted(state.ref(c.question).label));
+    }
+    const seen = new Set<string>();
+    const lost = (line: string) => { if (!seen.has(line)) { seen.add(line); gone.push(line); } };
+    const slide = (s: string) => { if (state.entity(s) === undefined) lost(what('slide', s)); };
+    const flow = (f: string) => { if (state.doc('flow', f) === undefined) lost(what('flow', f)); };
+    for (const c of items) { if (c.kind === 'slide') c.slides.forEach(slide); if (c.kind === 'flow') flow(c.flow); }
+    for (const m of ws.methods) {
+      for (const x of m.towers) if (state.entity(x) === undefined) lost(what('tower', x));
+      for (const g of m.groups) if (!state.groups.has(g)) lost(what('group', quoted(g)));
+      m.slides.forEach(slide);
+      m.flows.forEach(flow);
+    }
+    for (const r of ws.resources) {
+      r.slides.forEach(slide);
+      if (r.graphic !== undefined && state.doc('graphic', r.graphic) === undefined) lost(what('graphic', r.graphic));
+      if (r.media !== undefined && mediaDoc(r.media) === null) lost(what('media', r.media));
+    }
+  };
+
+  const workspaceRules = (ws: Workspace, raw: Data) => {
+    const me = state.docRef('worksheet', ws.id);
+    const doc = docTitle('worksheet', ws.id);
+    const place = (at: string): string => {
+      if (at === DELIVERABLE) return t('worldChecks.workspace.at.deliverable');
+      const k = tasksOf(ws).find((x) => x.id === at);
+      if (k !== undefined) return t('worldChecks.workspace.at.task', { name: quoted(k.title || k.id) });
+      const f = ws.findings.find((x) => x.id === at);
+      if (f !== undefined) return t('worldChecks.workspace.at.finding', { name: quoted(f.name) });
+      const r = ws.resources.find((x) => x.id === at);
+      if (r !== undefined) return t('worldChecks.workspace.at.resource', { name: quoted(r.name) });
+      const m = ws.methods.find((x) => x.id === at);
+      if (m !== undefined) return t('worldChecks.workspace.at.method', { name: quoted(m.name) });
+      return quoted(at);
+    };
+    const put = (code: string, weight: WorkspaceLevel, message: string) => add(code, weight, message, [ws.id], me);
+
+    /* Die Regeln des Graphen und des Inhalts — EINE Umsetzung (`workspace/`), hier nur in Worte gefasst. */
+    const formOf = (ref: string): string | null => { const q = state.question(ref); return q === undefined ? null : str(q.data.form) || 'text'; };
+    const problems: WorkspaceProblem[] = [...validateWorkspace(ws), ...contentProblems(ws, formOf)];
+    for (const p of problems) {
+      const list = p.code === 'workspace.cycle' ? p.ids.join(' → ') : listOf([...p.ids], 8);
+      const type = ws.findings.find((f) => f.id === p.at)?.type ?? '';
+      const key = p.code === 'workspace.findingNoTask' && p.ids.length === 0 ? 'messageNone' : 'message';
+      put(p.code, p.level, t(`worldChecks.${p.code}.${key}`, { doc, at: place(p.at), list, type }));
+    }
+
+    /* Stellen der Bibliothek und leeres Material (`materialProblems`, P7-1 — dieselbe Regel wie im Editor): ohne Werk fällt die Stelle
+       beim Lesen still weg; ein "work", das ein Eintrag dieser Baza ist, aber kein Werk, öffnet nichts. */
+    const notWork = (work: string): boolean => { const e = state.entity(work); return e !== undefined && (e.kinds.includes('question') || !e.kinds.some(isBaseKind)); };
+    const material = materialProblems(ws, raw, notWork);
+    const bad = material.filter((p) => p.code === 'workspace.passageInvalid').map((p) => (p.ids.length === 0
+      ? t('worldChecks.workspace.passage.noWork', { where: place(p.at) })
+      : t('worldChecks.workspace.passage.notWork', { where: place(p.at), name: quoted(state.ref(p.ids[0] ?? '').label) })));
+    if (bad.length > 0) put('workspace.passageInvalid', 'must', t('worldChecks.workspace.passageInvalid.message', { doc, list: bad.length > 8 ? t('worldChecks.listMore', { list: bad.slice(0, 8).join('; '), count: bad.length - 8 }) : bad.join('; ') }));
+    for (const p of material) {
+      if (p.code !== 'workspace.resourceEmpty') continue;
+      put('workspace.resourceEmpty', 'should', t('worldChecks.workspace.resourceEmpty.message', { doc, list: listOf(p.ids.map((id) => quoted(ws.resources.find((r) => r.id === id)?.name ?? id))) }));
+    }
+
+    /* Medien des Materials: wie bei einem Odcinek — erklärt, aber ohne Datei ein Hinweis; eine Datei, die sich nicht öffnet, ein must. */
+    for (const r of ws.resources) {
+      const m = r.media === undefined ? null : mediaDoc(r.media);
+      if (m === null) continue;
+      const where = t('worldChecks.workspace.inResource', { doc, resource: quoted(r.name) });
+      const st = mediaState(m);
+      if (st === 'missing') add('layer.mediaNoFile', 'info', t('worldChecks.layer.mediaNoFile.message', { where, media: quoted(m.name), path: m.package ?? '—' }), [ws.id, m.id], me);
+      if (st === 'unreadable') add('layer.mediaUnreadable', 'must', t('worldChecks.layer.mediaUnreadable.message', { where, media: quoted(m.name) }), [ws.id, m.id], me);
+    }
+  };
+
   /* -- Arkusze --------------------------------------------------------------------------------------------------------------- */
   for (const d of state.docs('worksheet')) {
     if (!state.own(d.id)) continue;
-    const ws: Worksheet = readWorksheet(d.id, d.data);
+    /* 2026-12-13 (Arbeitsräume) — gelesen als Arbeitsraum: der Teil des Arkusz ist Stück für Stück derselbe (`readWorkspace`). */
+    const ws: Workspace = readWorkspace(d.id, d.data);
     const gone: string[] = [];
     const foreign: string[] = [];
     for (const p of ws.phases) for (const k of p.tasks) {
@@ -509,8 +613,10 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
       askedQuestion(k.final, d.id, gone, foreign);
       askedQuestion(k.formula, d.id, gone, foreign);
     }
+    workspaceLinks(ws, d.id, gone, foreign);
     report('worksheet', d.id, gone, foreign);
     baseChanged('worksheet', d.id, ws.authored);
+    workspaceRules(ws, d.data);
   }
 
   /* -- Zajęcia --------------------------------------------------------------------------------------------------------------- */

@@ -313,8 +313,17 @@ export const PURPOSE_ORDER: readonly Purpose[] = ['review', 'core', 'application
 /** Nennt dieser Verweis (`@name` oder Kennung) diesen Eintrag? */
 export const refIs = (lib: RefSource, ref: string, id: string): boolean => ref === id || lib.byImportRef(ref.replace(/^@/, ''), 'entity')?.id === id;
 
-/** Die Türme, die die Aufgaben eines Arkusz verlinken (in der Reihenfolge der Aufgaben). */
-export const sheetTowers = (sheet: Worksheet): string[] => [...new Set(sheet.phases.flatMap((p) => p.tasks.flatMap((k) => k.links.towers)))];
+/**
+ * 2026-12-13 (Arbeitsräume) — die Methoden eines Arbeitsraums (`workspace/workspace.ts` `readWorkspace`) nennen auch Türme und Gruppen;
+ * ein Arkusz aus `readWorksheet` hat keine (dann wie bisher).
+ */
+const methodsOf = (sheet: Worksheet): readonly { readonly towers: readonly string[]; readonly groups: readonly string[] }[] => {
+  const m = (sheet as { readonly methods?: unknown }).methods;
+  return Array.isArray(m) ? (m as { towers: readonly string[]; groups: readonly string[] }[]) : [];
+};
 
-/** Die Gruppen, die die Aufgaben eines Arkusz verlinken. */
-export const sheetGroups = (sheet: Worksheet): string[] => [...new Set(sheet.phases.flatMap((p) => p.tasks.flatMap((k) => k.links.groups)))];
+/** Die Türme, die die Aufgaben eines Arkusz verlinken (in der Reihenfolge der Aufgaben), dann die seiner Methoden. */
+export const sheetTowers = (sheet: Worksheet): string[] => [...new Set([...sheet.phases.flatMap((p) => p.tasks.flatMap((k) => k.links.towers)), ...methodsOf(sheet).flatMap((m) => m.towers)])];
+
+/** Die Gruppen, die die Aufgaben eines Arkusz verlinken, dann die seiner Methoden. */
+export const sheetGroups = (sheet: Worksheet): string[] => [...new Set([...sheet.phases.flatMap((p) => p.tasks.flatMap((k) => k.links.groups)), ...methodsOf(sheet).flatMap((m) => m.groups)])];

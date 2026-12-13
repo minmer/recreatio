@@ -135,9 +135,10 @@ What each import may do, in short (the descriptions say it in full):
   text section in „Warstwy” (`storiesDescription`), guide `guide-stories` part 12, example `example-story` (`STORY_EXAMPLE`); the old
   story-unit example is `example-story-unit`. Fixture `frontend/scripts/fixtures/story-sample.json` (+ `story-sample/media/`).
 - **page module `cogita-choose`** „Wybór nauki” (2026-12-13, COGITA.md „Choosing how to learn on a page”) — flat keys like every
-  module: `title`, `library`, `tiles` (`"world, stories, worksheets"` — order and which; empty: all three), `view` (which world
-  map; empty: the base's), `worldTitle`/`worldText`, `storiesTitle`/`storiesText`, `worksheetsTitle`/`worksheetsText` (empty: the
-  app's words), `answers`. Described by the module itself (`page_format kind=cogita-choose`); check `app-learn-choice-check.mjs`.
+  module: `title`, `library`, `answers`, `rewards` (a `reward` doc; empty: the page's or the base's), and `items` — the ways in
+  order, exported as a real JSON list: `"world"`, `"world:@view"`, `"episode:@name"`, `"worksheet:@name"`, `"episode:*"`/`"worksheet:*"`,
+  or `{"item", "title", "text", "role"}`. The first version's keys (`tiles`, `view`, `worldTitle` … `worksheetsText`) still import
+  and are read as ways while `items` is empty. Described by the module itself (`page_format kind=cogita-choose`); check `app-learn-choice-check.mjs`.
 - **knowledge-base whole world and parts** (2026-11-22, A2) — `"wholeWorld": true` in the head of a course: everything
   of the base the file does not contain is deleted in the same save (entries and the doc kinds of `WHOLE_WORLD_DOCS`
   in `cogita/json.ts` — templates, revisions, flows, looks, rules, values, collections, views, forms, anchors, rewards,

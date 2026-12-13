@@ -242,7 +242,9 @@
       "step": "krok {name}",
       "episode": "odcinek {name}",
       "worksheet": "arkusz {name}",
-      "phase": "faza {name}"
+      "phase": "faza {name}",
+      "media": "medium {name}",
+      "graphic": "grafika {name}"
     },
     "timed": {
       "marker": "znacznik {id} w {at}",
@@ -415,6 +417,89 @@
     "mediaNoFile": {
       "message": "{where}: medium {media} jest zadeklarowane, ale jego plik nie jest jeszcze dołączony ({path}) — czytanie działa; dołącz plik później, importując ten sam JSON z plikiem.",
       "fix": "Dołącz plik przy imporcie (do każdego medium, kilka plików dopasowanych po nazwie albo ZIP) — ten sam JSON jeszcze raz uzupełni medium w tym samym miejscu."
+    }
+  },
+  "workspace": {
+    "at": {
+      "task": "zadanie {name}",
+      "finding": "ustalenie {name}",
+      "resource": "materiał {name}",
+      "method": "metoda {name}",
+      "deliverable": "wynik"
+    },
+    "inResource": "{doc}, materiał {resource}",
+    "passage": {
+      "noWork": "{where}: fragment bez dzieła",
+      "notWork": "{where}: {name} to wpis tej bazy, a nie dzieło Biblioteki"
+    },
+    "cycle": {
+      "message": "{doc}: zadania czekają na siebie w kółko ({list}) — żadne z nich nigdy się nie otworzy.",
+      "fix": "Usuń jedno „needs” w kółku (albo ustalenie lub materiał, który je zamyka), aby zadania tworzyły łańcuch."
+    },
+    "unknownNeed": {
+      "message": "{doc}, {at}: „needs” wskazuje coś, co nie jest ani zadaniem, ani ustaleniem: {list}.",
+      "fix": "Podaj identyfikator zadania lub ustalenia z tej przestrzeni („task:…” albo „finding:…”, by było jasne) albo usuń wpis."
+    },
+    "unknownResource": {
+      "message": "{doc}, {at}: materiał, którego nie ma: {list}.",
+      "fix": "Podaj identyfikator wpisu z „resources” albo dodaj ten materiał."
+    },
+    "unknownMethod": {
+      "message": "{doc}, {at}: metody, których nie ma: {list}.",
+      "fix": "Podaj identyfikator wpisu z „methods” albo dodaj tę metodę."
+    },
+    "unknownFinding": {
+      "message": "{doc}, {at}: ustalenia, których nie ma: {list}.",
+      "fix": "Podaj identyfikator wpisu z „findings” albo dodaj to ustalenie."
+    },
+    "duplicateId": {
+      "message": "{doc}: ten sam identyfikator występuje dwa razy — zadania, ustalenia, materiały i metody mają wspólną pulę identyfikatorów: {list}.",
+      "fix": "Nadaj każdemu zadaniu, ustaleniu, materiałowi i metodzie własny identyfikator."
+    },
+    "reservedId": {
+      "message": "{doc}: identyfikatory zaczynające się od „~” lub zawierające „|” są zarezerwowane dla aplikacji: {list}.",
+      "fix": "Zmień te identyfikatory (litery, cyfry, „-”)."
+    },
+    "findingNoTask": {
+      "message": "{doc}, {at}: zadanie, które je daje, nie istnieje: {list} — ustalenie nigdy nie zostanie sprawdzone.",
+      "messageNone": "{doc}, {at}: ustalenie nie wskazuje zadania, które je daje („task”) — nigdy nie zostanie sprawdzone.",
+      "fix": "Ustaw „task” na identyfikator zadania, z którego pracy wynika to ustalenie."
+    },
+    "findingNoValue": {
+      "message": "{doc}, {at}: ustalenie nie ma ani pytania, ani wartości — nic go nigdy nie sprawdza.",
+      "fix": "Podaj „question”, którego odpowiedź je zgłasza, albo „value” autora."
+    },
+    "findingElsewhere": {
+      "message": "{doc}, {at}: pytanie w tym miejscu przypisuje sobie ustalenia innego zadania: {list}.",
+      "fix": "Zadaj to pytanie w zadaniu, które daje ustalenie, albo zmień jego „task” na to zadanie."
+    },
+    "findingUnused": {
+      "message": "{doc}: ustalenia, których nie używa żadne zadanie, materiał ani wynik: {list}.",
+      "fix": "W porządku jako wpis w zeszycie; inaczej wskaż je w „needs” późniejszego zadania lub w „findings” wyniku."
+    },
+    "deliverableEmpty": {
+      "message": "{doc}: wynik o nic nie pyta, nie zbiera ustaleń i nie ma własnego tekstu — nie ma czego oddać.",
+      "fix": "Daj wynikowi „findings”, „content” z pytaniem albo „write”: true."
+    },
+    "questionMissing": {
+      "message": "{doc}, {at}: pytania, których nie ma: {list}.",
+      "fix": "Popraw @nazwę pytania albo dodaj pytanie (związane z tą przestrzenią, w grupie z wersją bazową)."
+    },
+    "findingForm": {
+      "message": "{doc}, {at}: ustalenie typu „{type}” jest zadawane pytaniem w formie „{list}” — jego sprawdzona wartość nie będzie miała tej postaci.",
+      "fix": "Zadaj je pytaniem o pasującej formie (liczba → number; wybór → one, many, prawda/fałsz, order, match; dowód → lines, label, span …), zmień typ albo podaj „value”."
+    },
+    "taskEmpty": {
+      "message": "{doc}, {at}: zadanie nie ma treści ani pytania — nie da się go nigdy wykonać.",
+      "fix": "Daj zadaniu „content” (tekst, slajdy, pytanie …) albo pytanie."
+    },
+    "passageInvalid": {
+      "message": "{doc}: fragmenty Biblioteki, których czytnik nie otworzy: {list}.",
+      "fix": "Podaj przy każdym fragmencie „work” (@nazwę lub identyfikator dzieła w Bibliotece) i „locator”; wpis tej bazy nie jest dziełem."
+    },
+    "resourceEmpty": {
+      "message": "{doc}: materiał, który niczego nie pokazuje: {list}.",
+      "fix": "Daj materiałowi tekst, fragment, tabelę, wartości, medium, grafikę lub slajdy — albo go usuń."
     }
   }
 }

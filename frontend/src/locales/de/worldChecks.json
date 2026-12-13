@@ -234,7 +234,9 @@
       "step": "Schritt {name}",
       "episode": "Folge {name}",
       "worksheet": "Arbeitsblatt {name}",
-      "phase": "Phase {name}"
+      "phase": "Phase {name}",
+      "media": "Medium {name}",
+      "graphic": "Grafik {name}"
     },
     "timed": {
       "marker": "Marke {id} bei {at}",
@@ -407,6 +409,89 @@
     "mediaNoFile": {
       "message": "{where}: das Medium {media} ist erklärt, seine Datei aber noch nicht angehängt ({path}) — Lesen geht; die Datei später mit demselben JSON importieren.",
       "fix": "Die Datei beim Import anhängen (je Medium, mehrere nach dem Namen zugeordnet, oder ein ZIP) — dasselbe JSON noch einmal füllt das Medium an derselben Stelle."
+    }
+  },
+  "workspace": {
+    "at": {
+      "task": "Aufgabe {name}",
+      "finding": "Befund {name}",
+      "resource": "Material {name}",
+      "method": "Methode {name}",
+      "deliverable": "das Ergebnis"
+    },
+    "inResource": "{doc}, Material {resource}",
+    "passage": {
+      "noWork": "{where}: eine Stelle ohne Werk",
+      "notWork": "{where}: {name} ist ein Eintrag dieser Basis, kein Werk der Bibliothek"
+    },
+    "cycle": {
+      "message": "{doc}: Aufgaben warten im Kreis aufeinander ({list}) — keine davon wird je geöffnet.",
+      "fix": "Entferne ein „needs“ im Kreis (oder den Befund bzw. das Material, das ihn schließt), damit die Aufgaben eine Kette bilden."
+    },
+    "unknownNeed": {
+      "message": "{doc}, {at}: „needs“ nennt, was weder Aufgabe noch Befund ist: {list}.",
+      "fix": "Nenne die Kennung einer Aufgabe oder eines Befunds dieses Arbeitsraums („task:…“ oder „finding:…“ zur Klarheit) oder entferne sie."
+    },
+    "unknownResource": {
+      "message": "{doc}, {at}: Material, das es nicht gibt: {list}.",
+      "fix": "Nenne die Kennung eines Eintrags von „resources“ oder füge das Material hinzu."
+    },
+    "unknownMethod": {
+      "message": "{doc}, {at}: Methoden, die es nicht gibt: {list}.",
+      "fix": "Nenne die Kennung eines Eintrags von „methods“ oder füge die Methode hinzu."
+    },
+    "unknownFinding": {
+      "message": "{doc}, {at}: Befunde, die es nicht gibt: {list}.",
+      "fix": "Nenne die Kennung eines Eintrags von „findings“ oder füge den Befund hinzu."
+    },
+    "duplicateId": {
+      "message": "{doc}: dieselbe Kennung steht zweimal — Aufgaben, Befunde, Material und Methoden teilen sich die Kennungen: {list}.",
+      "fix": "Gib jeder Aufgabe, jedem Befund, Material und jeder Methode eine eigene Kennung."
+    },
+    "reservedId": {
+      "message": "{doc}: Kennungen, die mit „~“ beginnen oder „|“ enthalten, sind der App vorbehalten: {list}.",
+      "fix": "Benenne diese Kennungen um (Buchstaben, Ziffern, „-“)."
+    },
+    "findingNoTask": {
+      "message": "{doc}, {at}: die Aufgabe, die ihn ergibt, gibt es nicht: {list} — der Befund wird nie geprüft.",
+      "messageNone": "{doc}, {at}: der Befund nennt keine Aufgabe, die ihn ergibt („task“) — er wird nie geprüft.",
+      "fix": "Setze „task“ auf die Kennung der Aufgabe, deren Arbeit diesen Befund ergibt."
+    },
+    "findingNoValue": {
+      "message": "{doc}, {at}: der Befund hat weder Frage noch Wert — nichts prüft ihn je.",
+      "fix": "Gib ihm die „question“, deren Antwort ihn einreicht, oder den „value“ des Autors."
+    },
+    "findingElsewhere": {
+      "message": "{doc}, {at}: eine Frage hier beansprucht Befunde einer anderen Aufgabe: {list}.",
+      "fix": "Stelle die Frage in der Aufgabe, die den Befund ergibt, oder ändere dessen „task“ auf diese."
+    },
+    "findingUnused": {
+      "message": "{doc}: Befunde, die keine Aufgabe, kein Material und kein Ergebnis verwendet: {list}.",
+      "fix": "Für einen Eintrag im Heft in Ordnung; sonst nenne ihn in „needs“ einer späteren Aufgabe oder in den „findings“ des Ergebnisses."
+    },
+    "deliverableEmpty": {
+      "message": "{doc}: das Ergebnis fragt nichts, sammelt keinen Befund und hat keinen eigenen Text — es gibt nichts abzugeben.",
+      "fix": "Gib dem Ergebnis „findings“, „content“ mit einer Frage oder „write“: true."
+    },
+    "questionMissing": {
+      "message": "{doc}, {at}: Fragen, die es nicht gibt: {list}.",
+      "fix": "Korrigiere den @Namen der Frage oder füge die Frage hinzu (an diesen Arbeitsraum gebunden, in einer Gruppe mit einer Basisfassung)."
+    },
+    "findingForm": {
+      "message": "{doc}, {at}: ein Befund der Art „{type}“ wird mit einer Frage der Form „{list}“ gefragt — sein geprüfter Wert hat dann nicht diese Gestalt.",
+      "fix": "Frage ihn mit einer passenden Form (Zahl → number; Wahl → one, many, wahr/falsch, order, match; Beleg → lines, label, span …), ändere die Art oder gib den „value“."
+    },
+    "taskEmpty": {
+      "message": "{doc}, {at}: die Aufgabe hat weder Inhalt noch Frage — sie lässt sich nie erledigen.",
+      "fix": "Gib der Aufgabe „content“ (einen Text, Folien, eine Frage …) oder eine Frage."
+    },
+    "passageInvalid": {
+      "message": "{doc}: Stellen der Bibliothek, die sich nicht öffnen lassen: {list}.",
+      "fix": "Gib jeder Stelle „work“ (den @Namen oder die Kennung eines Werks der Bibliothek) und „locator“; ein Eintrag dieser Basis ist kein Werk."
+    },
+    "resourceEmpty": {
+      "message": "{doc}: Material, das nichts zeigt: {list}.",
+      "fix": "Gib dem Material einen Text, eine Stelle, eine Tabelle, Werte, ein Medium, eine Grafik oder Folien — oder entferne es."
     }
   }
 }

@@ -1,0 +1,197 @@
+{
+  "id": "Kennung",
+  "idSays": {
+    "empty": "Eine Kennung darf nicht leer sein.",
+    "reserved": "Eine Kennung darf nicht mit ~ beginnen und kein | oder Leerzeichen enthalten.",
+    "taken": "Diese Kennung gibt es in diesem Arbeitsraum schon."
+  },
+  "up": "Nach oben",
+  "down": "Nach unten",
+  "missingRef": "{ref} (fehlt)",
+  "needsNone": "Noch keine andere Aufgabe und kein Befund.",
+  "newQuestion": "Neue Frage",
+  "questionGone": "Diese Frage gibt es in dieser Basis nicht.",
+  "tabs": {
+    "label": "Teile des Arbeitsraums",
+    "general": "Auftrag",
+    "tasks": "Aufgaben",
+    "resources": "Material",
+    "methods": "Methoden",
+    "findings": "Befunde",
+    "deliverable": "Ergebnis",
+    "graph": "Graph"
+  },
+  "brief": {
+    "heading": "Auftrag",
+    "says": "Wer der Lernende in dieser Aufgabe ist, was herauskommen soll, die Lage, die Grenzen und woran man den Erfolg erkennt. Ohne Auftrag wird die Geschichte als Lage gezeigt.",
+    "role": "Rolle",
+    "objective": "Ziel",
+    "context": "Lage",
+    "constraints": "Grenzen (eine je Zeile)",
+    "success": "Erfolgskriterien (eines je Zeile)"
+  },
+  "passage": {
+    "work": "Werk",
+    "workSearch": "Ein Werk der Bibliothek suchen…",
+    "locator": "Stelle (Seite, Zeilen, Kapitel)"
+  },
+  "resource": {
+    "says": "Material, mit dem der Lernende arbeitet. Was gezeigt wird, folgt aus den ausgefüllten Feldern; Material, das Aufgaben oder Befunde braucht, ist erst danach offen.",
+    "add": "Material hinzufügen",
+    "newName": "Material {n}",
+    "kindLabel": "Gezeigt als",
+    "later": "erst später offen",
+    "needs": "Offen nach",
+    "text": "Text (Markup: Tabellen, Diagramme, Formeln)",
+    "passage": "Stelle in der Bibliothek",
+    "table": "Tabelle",
+    "columns": "Spalten (durch Kommas getrennt)",
+    "rows": "Zeilen (eine je Zeile, Zellen durch ; getrennt)",
+    "values": "Werte",
+    "media": "Medium",
+    "graphic": "Grafik",
+    "kind": {
+      "document": "Dokument",
+      "passage": "Quellenstelle",
+      "dataset": "Datensatz",
+      "measurement": "Messung",
+      "image": "Bild",
+      "diagram": "Diagramm",
+      "reference": "Nachschlagewerte",
+      "media": "Ton oder Film"
+    }
+  },
+  "method": {
+    "says": "Wie man vorgeht: eine Erklärung, die Türme und Gruppen, auf denen sie aufbaut, Folien, Abläufe und Stellen in der Bibliothek. Methoden sind immer offen.",
+    "add": "Methode hinzufügen",
+    "newName": "Methode {n}",
+    "text": "Erklärung (Markup)",
+    "flows": "Abläufe",
+    "sources": "Stellen in der Bibliothek",
+    "sourceN": "Stelle {n}",
+    "sourceAdd": "Stelle hinzufügen"
+  },
+  "finding": {
+    "says": "Was eine Aufgabe feststellt. Spätere Aufgaben und das Ergebnis sehen nur den geprüften Wert — den Schlüssel oder die eigene Antwort, wenn sie richtig war und der Befund es erlaubt —, nie eine falsche Eingabe.",
+    "add": "Befund hinzufügen",
+    "newName": "Befund {n}",
+    "typeLabel": "Art",
+    "task": "Ergibt sich aus der Aufgabe",
+    "question": "Frage, die ihn einreicht",
+    "value": "Wert laut Autor",
+    "valueHint": "leer: die richtige Antwort der Frage",
+    "verify": "Was später gilt",
+    "verifyKey": "Der Wert des Schlüssels",
+    "verifyOwn": "Die eigene Antwort, wenn sie richtig ist",
+    "note": "Notiz",
+    "type": {
+      "number": "Zahl",
+      "text": "Text",
+      "choice": "Auswahl",
+      "evidence": "Beleg",
+      "conclusion": "Schluss"
+    }
+  },
+  "task": {
+    "needs": "Braucht (Aufgaben und Befunde)",
+    "uses": "Verwendet Material",
+    "noResources": "Noch kein Material.",
+    "methods": "Methoden",
+    "noMethods": "Noch keine Methoden.",
+    "opensAfter": "Offen nach: {list}",
+    "locked": "am Anfang gesperrt",
+    "stages": "Formel, Zwischenschritte und Ergebnis (wie im Arbeitsblatt)",
+    "completeCorrect": "Erst erledigt, wenn jede Antwort stimmt (Wiederholen erlaubt)",
+    "weight": "Gewicht in der Bewertung"
+  },
+  "content": {
+    "heading": "Inhalt der Reihe nach",
+    "empty": "Noch kein Inhalt — die Fragen unten werden der Reihe nach gestellt.",
+    "add": "Hinzufügen:",
+    "role": "Rolle",
+    "when": "Gezeigt",
+    "whenAlways": "immer",
+    "whenRight": "nach einer richtigen Antwort",
+    "whenWrong": "nach einer falschen Antwort",
+    "feedbackFirst": "Eine Rückmeldung bezieht sich auf die Frage davor — setzen Sie eine Frage darüber.",
+    "finding": "Reicht den Befund ein",
+    "slides": "Folien",
+    "kind": {
+      "text": "Text",
+      "slide": "Folien",
+      "question": "Frage",
+      "flow": "Ablauf",
+      "resource": "Material"
+    },
+    "textRole": {
+      "explain": "Erklärung",
+      "feedback": "Rückmeldung",
+      "conclusion": "Schluss"
+    },
+    "questionRole": {
+      "question": "Frage",
+      "formula": "Formel",
+      "step": "Schritt",
+      "final": "Ergebnis"
+    }
+  },
+  "deliverable": {
+    "heading": "Ergebnis",
+    "says": "Die Lösung am Ende: ein Bericht, eine Rekonstruktion, eine Deutung oder ein Entwurf — aus den Befunden, mit Fragen und einem eigenen Text.",
+    "add": "Ergebnis hinzufügen",
+    "remove": "Ergebnis entfernen",
+    "text": "Aufgabentext (Markup)",
+    "findings": "Befunde, die es zusammenstellt (in dieser Reihenfolge)",
+    "needs": "Braucht (Aufgaben und Befunde)",
+    "needsDefault": "Ohne Angabe ist das Ergebnis offen, wenn die Aufgaben seiner Befunde erledigt sind.",
+    "write": "Der Lernende schreibt einen eigenen Text (gespeichert, nicht bewertet)",
+    "model": "Musterlösung (nach dem Abgeben und im Schlüssel)"
+  },
+  "reason": {
+    "task": "der Aufgabe „{name}“",
+    "finding": "dem Befund „{name}“ (Aufgabe „{task}“)",
+    "resource": "dem Material „{name}“"
+  },
+  "graph": {
+    "title": "Abhängigkeiten der Aufgaben",
+    "says": "Jede Aufgabe steht eine Spalte hinter der spätesten Aufgabe, die sie braucht. Aufgaben derselben Spalte gehen in beliebiger Reihenfolge. Ein Klick öffnet die Aufgabe.",
+    "legend": "Arten der Abhängigkeit",
+    "empty": "Noch keine Aufgaben.",
+    "open": "von Anfang an offen",
+    "needsCount": {
+      "one": "braucht {count} Sache",
+      "other": "braucht {count} Sachen"
+    },
+    "inCycle": "auf einem Kreis — wird nie offen",
+    "openFromStart": "von Anfang an offen",
+    "kind": {
+      "task": "braucht die Aufgabe",
+      "finding": "braucht einen Befund der Aufgabe",
+      "resource": "verwendet Material, das die Aufgabe öffnet"
+    },
+    "edge": {
+      "task": "„{to}“ braucht „{from}“",
+      "finding": "„{to}“ braucht den Befund „{via}“ aus „{from}“",
+      "resource": "„{to}“ verwendet „{via}“, offen nach „{from}“"
+    }
+  },
+  "level": {
+    "must": "muss",
+    "should": "sollte",
+    "info": "Hinweis"
+  },
+  "problems": {
+    "heading": "Prüfung",
+    "none": "Keine Probleme.",
+    "whole": "der Arbeitsraum",
+    "show": "Zeigen",
+    "count": {
+      "one": "{count} Problem",
+      "other": "{count} Probleme"
+    },
+    "mustCount": {
+      "one": "{count} Problem muss behoben werden, bevor Lernende damit arbeiten",
+      "other": "{count} Probleme müssen behoben werden, bevor Lernende damit arbeiten"
+    }
+  }
+}

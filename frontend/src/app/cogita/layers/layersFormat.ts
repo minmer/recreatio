@@ -9,6 +9,7 @@
  */
 
 import { t } from '../../core/i18n';
+import { workspacesDescription } from '../workspace/workspaceFormat';
 
 const COURSE_FORMAT = 'recreatio.cogita.course';
 
@@ -278,6 +279,9 @@ const STORY_KEYS = [
 /** Der Abschnitt der Geschichten allein (die Prüfung liest ihn so). */
 export const storiesDescription = (): string => [...STORY_KEYS.map((key) => t(`cogitaDataFormat.stories.${key}`)), JSON.stringify(STORY_FORMAT_EXAMPLE)].join('\n');
 
-/** Der Teil „Warstwy" mit dem Abschnitt der Geschichten (in der Sprache, die beim Lesen gilt — nie beim Laden des Moduls). */
+/**
+ * Der Teil „Warstwy" mit dem Abschnitt der Geschichten und (2026-12-13, documentation/cogita-workspaces P4) dem Abschnitt der Arbeitsräume
+ * (in der Sprache, die beim Lesen gilt — nie beim Laden des Moduls).
+ */
 export const layersDescription = (): string =>
-  [...KEYS.map((key) => t(`cogitaDataFormat.layers.${key}`)), JSON.stringify(LAYERS_EXAMPLE), '', storiesDescription()].join('\n');
+  [...KEYS.map((key) => t(`cogitaDataFormat.layers.${key}`)), JSON.stringify(LAYERS_EXAMPLE), '', storiesDescription(), '', workspacesDescription()].join('\n');

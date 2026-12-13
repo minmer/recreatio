@@ -1,78 +1,96 @@
 /**
- * BAUSTEIN „WYBÓR NAUKI" (2026-12-13, `cogita-choose`; Eigentümer: „auf einer Seite wählen: die Welt erkunden, zu den
- * Geschichten oder zu den vorbereiteten Karten mit Übungen — und nach dem Klick im ganzen Fenster"). Eine Baza wiedzy, drei
- * grosse Kacheln: Odkrywaj świat (die Weltkarte, gleich als Spiel im ganzen Fenster), Opowieści (die Odcinki), Karty pracy
- * (die Arkusze). Opowieści und Karty pracy öffnen ihre Liste im ganzen Fenster, ein Eintrag spielt dort — Kachel → Liste →
- * Eintrag (`cogita/choose/chooseModel.ts`).
+ * BAUSTEIN „WYBÓR NAUKI" (2026-12-13, `cogita-choose`). Erste Fassung: drei Kacheln (Welt / Opowieści / Karty pracy). Zweite Fassung
+ * (Eigentümer, gleicher Tag): „ein Baustein, in den ich eine Karte, eine Episode und ein Arbeitsblatt setze, oder mehrere davon, in
+ * einer Reihenfolge — und es ist klar: hier der eine Weg zu lernen, hier der zweite, hier der dritte; mit einem Info-Knopf, was es
+ * ist und wie es mit den anderen zusammenhängt; so eintauchend wie möglich, in Richtung Spiel".
  *
- * <b>Der Besitzer wählt</b>, welche Kacheln in welcher Reihenfolge stehen (`tiles`), welche Weltkarte (`view`), und je Kachel
- * einen eigenen Titel und Satz. Eine Kachel, deren Inhalt in der Baza fehlt, sieht der Leser nicht.
+ * <b>Der Besitzer wählt</b> konkrete Wege in seiner Reihenfolge (`items`, `cogita/choose/chooseModel.ts`): Weltkarten, Odcinki,
+ * Arkusze — je mit eigenem Titel, Satz und Rolle. Was die erste Fassung gespeichert hat (`tiles`, `view`, `worldTitle` …), gilt beim
+ * Lesen als diese Liste; der Editor schreibt `items`, sobald man etwas ändert, und leert die alten Schlüssel.
  *
- * <b>Je Grösse:</b> im Streifen die Kacheln als Knöpfe in einer Zeile; als Block die Kacheln mit dem, was darin ist (und
- * breit die ersten Einträge); hoch die Kacheln mit den ersten Einträgen und dem eigenen Stand.
+ * <b>Je Grösse</b> (`chooseViews.tsx`): Streifen — eine Zeile Wege mit Ring; Block — die Wege als grosse Karten (Art, Ring, Sterne,
+ * „Zacznij/Kontynuuj", ⓘ) und der nächste Weg; hoch — dazu die Übersicht (Kenntnis der Themen, Sterne, Punkte) und je Weg seine
+ * Beziehung zu den anderen. Ein Weg öffnet im ganzen Fenster (`cogita/choose/ChooseStage.tsx`).
  */
 
 import { t } from '../../core/i18n';
 import { text, type RawConfig } from '../part';
 import { later } from '../../ui/later';
-import { readTiles, type Tile } from '../../cogita/choose/chooseModel';
+import { readWays, waysFromOld, type WaySetting } from '../../cogita/choose/chooseModel';
 import { defineTextPart, field, texts, withTexts } from './partTexts';
 
 export interface ChooseConfig {
   readonly title: string;
   readonly library: string;
-  /** Die Kacheln in der Reihenfolge des Besitzers (leer: alle drei). */
-  readonly tiles: readonly Tile[];
-  /** Welche Weltkarte (ein Widok) — leer: die Weltkarte der Baza. */
-  readonly view: string;
-  /** Eigene Titel und Sätze der Kacheln (leer: die der App). */
-  readonly own: Readonly<Record<Tile, { readonly title: string; readonly text: string }>>;
+  /** Die Wege in der Reihenfolge des Besitzers (leer gespeichert: alles der Baza — die Welt, alle Odcinki, alle Arkusze). */
+  readonly ways: readonly WaySetting[];
+  /** Die Wege kommen aus den Kacheln der ersten Fassung (oder aus der Vorgabe) — `items` ist leer. */
+  readonly fromOld: boolean;
   /** Wohin die Antworten gehen (wie in „Powtórka"; leer: wie die Baza). */
   readonly answers: string;
+  /** Punkte und Abzeichen: die genannte Regel (leer: die eines Bausteins „Punkty i seria" der Seite, sonst die der Baza, falls sie eine hat). */
+  readonly rewards: string;
 }
 
-export const chooseRead = (raw: RawConfig): ChooseConfig => ({
-  title: text(raw, 'title'),
-  library: text(raw, 'library'),
-  tiles: readTiles(text(raw, 'tiles')),
-  view: text(raw, 'view'),
-  own: {
-    world: { title: text(raw, 'worldTitle'), text: text(raw, 'worldText') },
-    stories: { title: text(raw, 'storiesTitle'), text: text(raw, 'storiesText') },
-    worksheets: { title: text(raw, 'worksheetsTitle'), text: text(raw, 'worksheetsText') }
-  },
-  answers: text(raw, 'answers')
-});
+export const chooseRead = (raw: RawConfig): ChooseConfig => {
+  const items = text(raw, 'items');
+  /* Leer: die erste Fassung (oder, ohne sie, alles der Baza); "[]": der Besitzer hat jeden Weg entfernt. */
+  const old = items === '';
+  const ways = old ? [] : readWays(items);
+  return {
+    title: text(raw, 'title'),
+    library: text(raw, 'library'),
+    ways: old ? waysFromOld({
+      tiles: text(raw, 'tiles'),
+      view: text(raw, 'view'),
+      own: {
+        world: { title: text(raw, 'worldTitle'), text: text(raw, 'worldText') },
+        stories: { title: text(raw, 'storiesTitle'), text: text(raw, 'storiesText') },
+        worksheets: { title: text(raw, 'worksheetsTitle'), text: text(raw, 'worksheetsText') }
+      }
+    }) : ways,
+    fromOld: old,
+    answers: text(raw, 'answers'),
+    rewards: text(raw, 'rewards')
+  };
+};
+
+/** Das Beispiel der Liste — die Rolle und der Satz in der Sprache von jetzt. */
+const exampleItems = (): string => JSON.stringify([ // i18n-ignore
+  { item: 'world:@kurs/mapa', role: t('cogitaChoose.part.exRoleWorld') }, // i18n-ignore
+  { item: 'episode:@kurs/sowa', role: t('cogitaChoose.part.exRoleStory'), text: t('cogitaChoose.part.exStoryText') }, // i18n-ignore
+  'worksheet:@kurs/iss' // i18n-ignore
+]);
 
 export const cogitaChoosePart = defineTextPart<ChooseConfig>({
   kind: 'cogita-choose',
-  example: withTexts({ tiles: 'stories, world, worksheets' }, texts({ // i18n-ignore
-    title: 'cogitaChoose.part.exTitle', library: 'moduleDataCogita.ex.base', view: 'moduleDataLearn.path.exView',
-    worldTitle: 'cogitaChoose.part.exWorldTitle', worldText: 'cogitaChoose.part.exWorldText',
-    storiesTitle: 'cogitaChoose.part.exStoriesTitle', storiesText: 'cogitaChoose.part.exStoriesText',
-    worksheetsTitle: 'cogitaChoose.part.exWorksheetsTitle', worksheetsText: 'cogitaChoose.part.exWorksheetsText', answers: 'moduleDataCogita.ex.area'
+  example: withTexts(Object.defineProperty({}, 'items', { enumerable: true, get: exampleItems }) as Record<string, string>, texts({
+    title: 'cogitaChoose.part.exTitle', library: 'moduleDataCogita.ex.base', answers: 'moduleDataCogita.ex.area', rewards: 'cogitaChoose.part.exRewards'
   })),
   box: { colSpan: 6, rowSpan: 3 },
   fields: [
     field({ key: 'title', kind: 'line' }, texts({ label: 'moduleDataCogita.f.heading', hint: 'cogitaChoose.part.titleHint' })),
     field({ key: 'library', kind: 'knowledge' }, texts({ label: 'moduleDataCogita.f.fromBase' })),
-    field({ key: 'tiles', kind: 'line' }, texts({ label: 'cogitaChoose.part.tiles', hint: 'cogitaChoose.part.tilesHint' })),
-    field({ key: 'view', kind: 'libraryEntry', of: 'library', entryKinds: ['view'], optional: true }, texts({ label: 'cogitaChoose.part.view', none: 'cogitaChoose.part.viewNone' })),
-    field({ key: 'worldTitle', kind: 'line' }, texts({ label: 'cogitaChoose.part.worldTitle', hint: 'cogitaChoose.part.ownHint' })),
-    field({ key: 'worldText', kind: 'line' }, texts({ label: 'cogitaChoose.part.worldText', hint: 'cogitaChoose.part.ownHint' })),
-    field({ key: 'storiesTitle', kind: 'line' }, texts({ label: 'cogitaChoose.part.storiesTitle', hint: 'cogitaChoose.part.ownHint' })),
-    field({ key: 'storiesText', kind: 'line' }, texts({ label: 'cogitaChoose.part.storiesText', hint: 'cogitaChoose.part.ownHint' })),
-    field({ key: 'worksheetsTitle', kind: 'line' }, texts({ label: 'cogitaChoose.part.worksheetsTitle', hint: 'cogitaChoose.part.ownHint' })),
-    field({ key: 'worksheetsText', kind: 'line' }, texts({ label: 'cogitaChoose.part.worksheetsText', hint: 'cogitaChoose.part.ownHint' })),
+    field({ key: 'rewards', kind: 'libraryEntry', of: 'library', entryKinds: ['reward'], optional: true }, texts({ label: 'cogitaChoose.part.rewards', none: 'cogitaChoose.part.rewardsNone' })),
     field({ key: 'answers', kind: 'area' }, texts({ label: 'moduleDataCogita.f.answers', hint: 'moduleDataCogita.f.answersHint' }))
+  ],
+  extra: [
+    {
+      key: 'items', shape: 'json',
+      get says() { return t('cogitaChoose.part.key.items'); },
+      get inside() {
+        return { '[].item': t('cogitaChoose.part.key.item'), '[].title': t('cogitaChoose.part.key.title'), '[].text': t('cogitaChoose.part.key.text'), '[].role': t('cogitaChoose.part.key.role') };
+      }
+    }
   ],
   read: chooseRead,
   hasContent: (c) => c.library !== '',
   missing: (c) => (c.library === '' ? t('moduleDataCogita.m.pickBase') : null),
-  /* Das ganze Fenster öffnet der Baustein selbst — je Kachel und je Eintrag. */
+  /* Das ganze Fenster öffnet der Baustein selbst — je Weg. */
   fullscreen: false,
-  shows: (_c, size) => size.height === 'strip' ? t('cogitaChoose.part.showsStrip')
-    : size.height === 'tall' ? t('cogitaChoose.part.showsTall')
-    : t('cogitaChoose.part.showsBlock'),
+  shows: (c, size) => size.height === 'strip' ? t('cogitaChoose.part.showsStrip', { count: c.ways.length })
+    : size.height === 'tall' ? t('cogitaChoose.part.showsTall', { count: c.ways.length })
+    : t('cogitaChoose.part.showsBlock', { count: c.ways.length }),
+  Editor: later(() => import('./chooseEditor').then((m) => m.ChooseEditor)),
   View: later(() => import('./chooseViews').then((m) => m.ChooseView))
 }, texts({ label: 'cogitaChoose.part.label', use: 'cogitaChoose.part.use' }));

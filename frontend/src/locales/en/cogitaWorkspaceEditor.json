@@ -1,0 +1,197 @@
+{
+  "id": "Id",
+  "idSays": {
+    "empty": "An id cannot be empty.",
+    "reserved": "An id cannot start with ~ or contain | or spaces.",
+    "taken": "This id is already used in this workspace."
+  },
+  "up": "Up",
+  "down": "Down",
+  "missingRef": "{ref} (missing)",
+  "needsNone": "No other task or finding yet.",
+  "newQuestion": "New question",
+  "questionGone": "There is no such question in this base.",
+  "tabs": {
+    "label": "Parts of the workspace",
+    "general": "Brief",
+    "tasks": "Tasks",
+    "resources": "Resources",
+    "methods": "Methods",
+    "findings": "Findings",
+    "deliverable": "Result",
+    "graph": "Graph"
+  },
+  "brief": {
+    "heading": "Brief",
+    "says": "Who the learner is in this problem, what to find, the situation, the limits and how success shows. Without a brief, the story is shown as the situation.",
+    "role": "Role",
+    "objective": "Objective",
+    "context": "Situation",
+    "constraints": "Constraints (one per line)",
+    "success": "Success criteria (one per line)"
+  },
+  "passage": {
+    "work": "Work",
+    "workSearch": "Search a work in the library…",
+    "locator": "Place (page, lines, chapter)"
+  },
+  "resource": {
+    "says": "Material the learner works with. What is shown follows from the fields filled in; a resource that needs tasks or findings opens only after them.",
+    "add": "Add a resource",
+    "newName": "Resource {n}",
+    "kindLabel": "Shown as",
+    "later": "opens later",
+    "needs": "Opens after",
+    "text": "Text (markup: tables, charts, formulas)",
+    "passage": "Passage in the library",
+    "table": "Table",
+    "columns": "Columns (separated by commas)",
+    "rows": "Rows (one per line, cells separated by ;)",
+    "values": "Values",
+    "media": "Media",
+    "graphic": "Graphic",
+    "kind": {
+      "document": "Document",
+      "passage": "Source passage",
+      "dataset": "Data set",
+      "measurement": "Measurement",
+      "image": "Image",
+      "diagram": "Diagram",
+      "reference": "Reference",
+      "media": "Audio or video"
+    }
+  },
+  "method": {
+    "says": "How to investigate: an explanation, the towers and groups it builds on, slides, flows and places in the library. Methods are always open.",
+    "add": "Add a method",
+    "newName": "Method {n}",
+    "text": "Explanation (markup)",
+    "flows": "Flows",
+    "sources": "Places in the library",
+    "sourceN": "Place {n}",
+    "sourceAdd": "Add a place"
+  },
+  "finding": {
+    "says": "What a task establishes. Later tasks and the result see only the verified value — the key, or the learner's own answer when it was right and the finding allows it — never a wrong entry.",
+    "add": "Add a finding",
+    "newName": "Finding {n}",
+    "typeLabel": "Type",
+    "task": "Produced by the task",
+    "question": "Question that submits it",
+    "value": "Value by the author",
+    "valueHint": "empty: the correct answer of the question",
+    "verify": "What counts later",
+    "verifyKey": "The key value",
+    "verifyOwn": "The learner's own answer, when right",
+    "note": "Note",
+    "type": {
+      "number": "Number",
+      "text": "Text",
+      "choice": "Choice",
+      "evidence": "Evidence",
+      "conclusion": "Conclusion"
+    }
+  },
+  "task": {
+    "needs": "Needs (tasks and findings)",
+    "uses": "Uses resources",
+    "noResources": "No resources yet.",
+    "methods": "Methods",
+    "noMethods": "No methods yet.",
+    "opensAfter": "Opens after: {list}",
+    "locked": "locked at the start",
+    "stages": "Formula, steps and result (as in a worksheet)",
+    "completeCorrect": "Done only when every answer is right (retries allowed)",
+    "weight": "Weight in the assessment"
+  },
+  "content": {
+    "heading": "Content in order",
+    "empty": "No content yet — the questions below are asked in order.",
+    "add": "Add:",
+    "role": "Role",
+    "when": "Shown",
+    "whenAlways": "always",
+    "whenRight": "after a right answer",
+    "whenWrong": "after a wrong answer",
+    "feedbackFirst": "Feedback refers to the question before it — put a question above.",
+    "finding": "Submits the finding",
+    "slides": "Slides",
+    "kind": {
+      "text": "Text",
+      "slide": "Slides",
+      "question": "Question",
+      "flow": "Flow",
+      "resource": "Resource"
+    },
+    "textRole": {
+      "explain": "Explanation",
+      "feedback": "Feedback",
+      "conclusion": "Conclusion"
+    },
+    "questionRole": {
+      "question": "Question",
+      "formula": "Formula",
+      "step": "Step",
+      "final": "Result"
+    }
+  },
+  "deliverable": {
+    "heading": "Result",
+    "says": "The final solution: a report, a reconstruction, an interpretation or a design — built from the findings, with questions and the learner's own text.",
+    "add": "Add a result",
+    "remove": "Remove the result",
+    "text": "Task text (markup)",
+    "findings": "Findings it assembles (in this order)",
+    "needs": "Needs (tasks and findings)",
+    "needsDefault": "Without needs, the result opens when the tasks of its findings are done.",
+    "write": "The learner writes an own text (kept, not graded)",
+    "model": "Model answer (shown after submitting and in the key)"
+  },
+  "reason": {
+    "task": "the task “{name}”",
+    "finding": "the finding “{name}” (task “{task}”)",
+    "resource": "the resource “{name}”"
+  },
+  "graph": {
+    "title": "Dependencies of the tasks",
+    "says": "Each task stands one column after the latest task it needs. Tasks in the same column can be done in any order. Click a task to edit it.",
+    "legend": "Kinds of dependency",
+    "empty": "No tasks yet.",
+    "open": "open from the start",
+    "needsCount": {
+      "one": "needs {count} thing",
+      "other": "needs {count} things"
+    },
+    "inCycle": "on a cycle — it can never open",
+    "openFromStart": "open from the start",
+    "kind": {
+      "task": "needs the task",
+      "finding": "needs a finding of the task",
+      "resource": "uses a resource opened by the task"
+    },
+    "edge": {
+      "task": "“{to}” needs “{from}”",
+      "finding": "“{to}” needs the finding “{via}” of “{from}”",
+      "resource": "“{to}” uses “{via}”, which opens after “{from}”"
+    }
+  },
+  "level": {
+    "must": "must",
+    "should": "should",
+    "info": "info"
+  },
+  "problems": {
+    "heading": "Checks",
+    "none": "No problems.",
+    "whole": "the workspace",
+    "show": "Show",
+    "count": {
+      "one": "{count} problem",
+      "other": "{count} problems"
+    },
+    "mustCount": {
+      "one": "{count} problem must be fixed before learners can use this",
+      "other": "{count} problems must be fixed before learners can use this"
+    }
+  }
+}

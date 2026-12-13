@@ -1,6 +1,6 @@
 # The guide: layers — base, narrative, class and worksheets
 
-*Guide `guide-layers` for every AI agent that adds episodes (audio plays, films, stories), worksheets or class sessions to a knowledge world in Recreatio/Cogita, or migrates an existing world to layers. State: 11 December 2026. Read `guide-good-world` first (what a good world is); the exact syntax of every key is in the `knowledge-base` format, section "Warstwy" — this guide says what to build and why. A complete importable example: `example-layers`. Since 13 December 2026 an episode can also be played through a flow (4a; writing such a story: `guide-stories` part 12, example `example-story`).*
+*Guide `guide-layers` for every AI agent that adds episodes (audio plays, films, stories), worksheets or class sessions to a knowledge world in Recreatio/Cogita, or migrates an existing world to layers. State: 11 December 2026. Read `guide-good-world` first (what a good world is); the exact syntax of every key is in the `knowledge-base` format, section "Warstwy" — this guide says what to build and why. A complete importable example: `example-layers`. Since 13 December 2026 an episode can also be played through a flow (4a; writing such a story: `guide-stories` part 12, example `example-story`), and a worksheet can be a problem-solving workspace (5; designing one: `guide-workspaces`, example `example-workspace`).*
 
 ## 1. One core, several ways through it
 
@@ -10,7 +10,7 @@ A world has **one shared core**: the **towers** (topics, kind "Temat nauki" or t
 |---|---|---|---|
 | **Base** | the world as it is today: towers, slides, self-study paths (flows with a story unit), questions, help after every mistake | `entities`, `flows`, `paths`, … (unchanged) | the learner |
 | **Narrative** | stories, podcasts and films that carry the learner through **many towers in one go**, with optional checks | `episodes` (+ `media`) | the story; the learner may check at checkpoints |
-| **Worksheets** | printable task sheets ("Misja ISS"); the print is the primary form, the app version is a second view of the same source | `worksheets` | the sheet; the learner solves step by step |
+| **Worksheets / workspaces** | printable task sheets ("Misja ISS"); the print is the primary form, the app version is a second view of the same source. Since 13 December 2026 a worksheet can be a **workspace**: a problem with a brief, resources, methods, tasks with prerequisites, verified findings and a deliverable (5) | `worksheets` | the sheet; the learner solves step by step — in a workspace, independent tasks in any order |
 | **Class** | a person presents items one after the other and links them to questions | `classSessions` | the presenter |
 
 **Layers never copy base content.** An episode segment points at the base slides it talks about; a worksheet task points at its towers and groups; a class session item points at slides, flows, episodes, worksheets and questions — always by lasting names (`@…`). The only new questions a layer brings are its **context-bound variants** (2).
@@ -43,6 +43,7 @@ Consequences for writing:
 | a story of slides (no audio) through several towers, read like a chapter | **narrative**, `"kind": "story"`: segments with `slides` / `text` |
 | an interactive story or audiobook: slides with narration, music, images, karaoke text, questions the learner answers as a character, paths that split and rejoin | **narrative**, an episode **played through a flow** (`"flow"`, 4a) |
 | a printable sheet for a lesson or homework, solvable also on a phone | **worksheet**: shared data, phases (`review` → `core` → `application`), tasks with intermediate steps |
+| one problem to solve with material — a lab, an engineering mission, a historical investigation, a literary analysis — where results of one task feed the next | **workspace** (a worksheet with `brief`, `resources`, `methods`, `findings`, task `needs`, `deliverable`; `guide-workspaces`) |
 | a lesson a teacher leads with a projector: slides, a piece of a story, a phase of a sheet, a vote | **class session**: items in order, class questions |
 | votes and predictions of a class | `"use": "lesson"` questions without a correct answer (no group), or `"scope": "class"` graded questions in a group with a base member |
 
@@ -86,6 +87,7 @@ The exact keys: the `knowledge-base` format, section "Episode flows and media on
 - **Tasks:** `steps` ask the intermediate values one by one (each checked on its own, help targets the failing step), then `final`; `formula` lets the learner build the formula from blocks (`build`) instead of typing it; `hints`; `solution` (prints only in the answer key and is shown after a self-check); `selfCheck: true` (the learner solves on paper, enters only the result, then compares); `space` (answer lines in print).
 - **Grading:** `number` with `unit` (equivalent units and prefixes count), `tolerance` (+ `relative`), `sigFigs` `[min, max]`.
 - Every task links its towers and groups (`towers`, `groups`). Every step question is in a group with a base member.
+- **Workspaces (2026-12-13).** Worlds organize knowledge, episodes organize events, **workspaces organize problems, actions, evidence and results**. A worksheet becomes a workspace by optional keys: `brief` (role, objective, context, constraints, success), `resources` (text, Library passages, tables, values, media — some unlocked later by `needs`), `methods` (linked to towers and Library sources), task `needs` / `uses` / `methods` / `content` / `complete` / `weight`, `findings` (verified outputs of tasks — later tasks use the verified value, never the learner's raw input) and a `deliverable`; the assessment (independent / assisted) is computed. An old worksheet is a workspace without these keys and behaves, prints and exports as before. Design: `guide-workspaces`; syntax: `knowledge-base`, section "Workspaces"; example: `example-workspace`.
 
 ## 6. Class sessions in detail (first, small version)
 
@@ -185,6 +187,7 @@ The same for a worksheet task (`"scope": "worksheet"`, owner = the sheet) and a 
 - [ ] Every segment and marker links its towers, groups and base slides; checkpoints every 5–15 minutes; no marker past the medium's end.
 - [ ] Episodes, worksheets and sessions point at base content by `@name` — nothing copied.
 - [ ] Worksheet tasks: intermediate steps, final value with unit and tolerance, formula as `build` where useful, solution for the key.
+- [ ] A workspace (a problem with material and intermediate results): brief, task `needs` with independent starts, findings with a producing task, a deliverable — checked against `guide-workspaces`.
 - [ ] Every medium a step, segment or slide names is declared in `media` with its `package` file name; the owner knows which files to attach (in the JSON import or a ZIP — optional).
 - [ ] Migration was additive: unit flows, slides, base questions and their `ref`s unchanged.
 - [ ] `get_world_checks` after the import: no `layer.*` must findings.

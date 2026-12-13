@@ -1,22 +1,119 @@
 /**
- * 2026-12-13 — „WYBÓR NAUKI" OHNE BROWSER (Seitenbaustein `cogita-choose`, `pages/parts/choose.tsx`): welche Kacheln stehen
- * da, in welcher Reihenfolge, was ein Klick öffnet. Gezeichnet wird in `pages/parts/chooseViews.tsx`.
+ * 2026-12-13 — „WYBÓR NAUKI" OHNE BROWSER (Seitenbaustein `cogita-choose`, `pages/parts/choose.tsx`): WELCHE WEGE DES LERNENS der
+ * Baustein zeigt, in welcher Reihenfolge — rein, ohne die Baza zu laden (die Zahlen je Weg rechnet `wayFacts.ts`).
+ *
+ * Eigentümer (2026-12-13, zweite Fassung): „ein Baustein, in den ich eine Karte, eine Episode und ein Arbeitsblatt setze, oder
+ * mehrere davon, in einer Reihenfolge — und dem Lernenden ist klar: hier der eine Weg zu lernen, hier der zweite, hier der dritte".
  *
  * <code>
- *   Kacheln     world (Odkrywaj świat) · stories (Opowieści = Odcinki) · worksheets (Karty pracy = Arkusze)
- *   tiles       die Wahl des Besitzers: Reihenfolge und welche — leer: alle drei in dieser Reihenfolge
- *   leer        eine Kachel ohne Inhalt in der Baza (keine Weltkarte, kein Odcinek, kein Arkusz) bleibt für Leser weg
- *   Klick       Kachel → das ganze Fenster: die Welt gleich als Spiel; Opowieści/Karty pracy die Liste — mit genau
- *               einem Eintrag gleich dieser; ein Eintrag (auch aus der Vorschau in der Kachel) gleich er selbst
+ *   Weg          world (eine Weltkarte, ein Widok) · episode (eine Opowieść/ein Odcinek) · worksheet (eine Karta pracy/ein Arkusz)
+ *   items        die Wege des Besitzers, geordnet (JSON-Liste): "world:@kurs/mapa", "episode:@kurs/sowa", "worksheet:<id>" — oder
+ *                {"item": "episode:@kurs/sowa", "title": …, "text": …, "role": …}; "world" allein = die Weltkarte der Baza,
+ *                "episode:*" / "worksheet:*" = alle dieser Art (in der Reihenfolge der Baza)
+ *   alt          die Kacheln der ersten Fassung (`tiles`, `view`, `worldTitle` …) gelten beim Lesen als diese Liste (`waysFromOld`)
+ *   fehlt        ein Weg, den es in der Baza nicht (mehr) gibt, fällt für Leser weg; wer die Baza schreibt, sieht ihn gemeldet
  * </code>
  */
+
+import type { IconName } from '../../ui/icons';
+
+/* == Die Wege, wie der Besitzer sie einstellt ======================================================================================= */
+
+export const WAY_KINDS = ['world', 'episode', 'worksheet'] as const;
+export type WayKind = (typeof WAY_KINDS)[number];
+
+/** Das Zeichen jeder Art — überall dasselbe (Karte, Fenster, Editor). */
+export const WAY_ICON: Readonly<Record<WayKind, IconName>> = { world: 'map', episode: 'book', worksheet: 'task' };
+
+/** Andere Worte für dieselbe Art (auch die der ersten Fassung: `stories`, `worksheets`). */
+const KIND_WORDS: Readonly<Record<string, WayKind>> = {
+  world: 'world', map: 'world', view: 'world',
+  episode: 'episode', episodes: 'episode', story: 'episode', stories: 'episode',
+  worksheet: 'worksheet', worksheets: 'worksheet', sheet: 'worksheet'
+};
+
+/** Ein Weg in den Einstellungen: welche Art, worauf er zeigt, und die eigenen Worte des Besitzers. */
+export interface WaySetting {
+  readonly kind: WayKind;
+  /** `@name` (bleibender Name) oder Kennung; '' = bei `world` die Weltkarte der Baza; '*' = alle dieser Art. */
+  readonly ref: string;
+  /** Eigener Titel (leer: der Name in der Baza). */
+  readonly title: string;
+  /** Eigener Satz (leer: der Satz der App zur Art). */
+  readonly text: string;
+  /** Eigene Rolle über dem Weg — „Erst hören", „Dann üben" (leer: „Weg 1", „Weg 2" …). */
+  readonly role: string;
+}
+
+const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+/** "episode:@kurs/sowa" → Art und Verweis; `null`: keine bekannte Art. */
+function parseItem(said: string): { kind: WayKind; ref: string } | null {
+  const s = said.trim();
+  if (s === '') return null;
+  const at = s.indexOf(':');
+  const word = (at < 0 ? s : s.slice(0, at)).trim().toLowerCase();
+  const kind = KIND_WORDS[word];
+  if (kind === undefined) return null;
+  return { kind, ref: at < 0 ? '' : s.slice(at + 1).trim() };
+}
+
+/** Ein Eintrag der Liste `items`: eine Zeichenkette oder ein Objekt mit `item` (duldsam; Unbrauchbares: `null`). */
+export function readWayItem(raw: unknown): WaySetting | null {
+  if (typeof raw === 'string') {
+    const p = parseItem(raw);
+    return p === null ? null : { ...p, title: '', text: '', role: '' };
+  }
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  const o = raw as Record<string, unknown>;
+  const p = parseItem(str(o.item));
+  return p === null ? null : { ...p, title: str(o.title), text: str(o.text), role: str(o.role) };
+}
+
+/** Die gespeicherte Liste (`items`, JSON) — eine Zeile je Weg geht auch (von Hand eingetippt). Doppelte fallen weg. */
+export function readWays(stored: string): WaySetting[] {
+  const s = stored.trim();
+  if (s === '') return [];
+  let list: unknown[];
+  try {
+    const parsed = JSON.parse(s) as unknown;
+    list = Array.isArray(parsed) ? parsed : [parsed];
+  } catch {
+    list = s.split(/\r?\n|,/);
+  }
+  const out: WaySetting[] = [];
+  const seen = new Set<string>();
+  for (const one of list.slice(0, 40)) {
+    const w = readWayItem(one);
+    if (w === null) continue;
+    const key = itemOf(w).toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(w);
+  }
+  return out;
+}
+
+/** Wie ein Weg in `items` heisst: "episode:@kurs/sowa", "world" (die Weltkarte der Baza). */
+export const itemOf = (w: Pick<WaySetting, 'kind' | 'ref'>): string => (w.ref === '' ? w.kind : `${w.kind}:${w.ref}`);
+
+/** Ein Weg als Eintrag der Liste: nur die Zeichenkette, wenn er keine eigenen Worte hat. */
+export function wayJson(w: WaySetting): string | Record<string, string> {
+  if (w.title === '' && w.text === '' && w.role === '') return itemOf(w);
+  return { item: itemOf(w), ...(w.title === '' ? {} : { title: w.title }), ...(w.text === '' ? {} : { text: w.text }), ...(w.role === '' ? {} : { role: w.role }) };
+}
+
+/** Die ganze Liste, wie sie gespeichert wird (`items`). */
+export const waysStored = (ways: readonly WaySetting[]): string => (ways.length === 0 ? '' : JSON.stringify(ways.map(wayJson)));
+
+/* == Die erste Fassung (drei Kacheln) ============================================================================================== */
 
 export const TILES = ['world', 'stories', 'worksheets'] as const;
 export type Tile = (typeof TILES)[number];
 
 const isTile = (v: string): v is Tile => (TILES as readonly string[]).includes(v);
 
-/** Die Reihenfolge des Besitzers aus `tiles` ("stories, world"): bekannte, ohne Doppelte; nichts Brauchbares — alle drei. */
+/** Die Reihenfolge der ersten Fassung aus `tiles` ("stories, world"): bekannte, ohne Doppelte; nichts Brauchbares — alle drei. */
 export function readTiles(said: string): readonly Tile[] {
   const out: Tile[] = [];
   for (const one of said.split(/[\s,;]+/)) {
@@ -26,13 +123,42 @@ export function readTiles(said: string): readonly Tile[] {
   return out.length === 0 ? TILES : out;
 }
 
-/** Was eine Baza für die Kacheln hat. */
-export interface TileContent {
-  /** Die Weltkarte, die die Kachel öffnet (`null`: keine). */
-  readonly world: string | null;
-  readonly stories: number;
-  readonly worksheets: number;
+/** Was die erste Fassung gespeichert hat. */
+export interface OldChoose {
+  readonly tiles: string;
+  readonly view: string;
+  readonly own: Readonly<Record<Tile, { readonly title: string; readonly text: string }>>;
 }
+
+/** Die Schlüssel der ersten Fassung — der Editor leert sie, sobald er `items` schreibt. */
+export const OLD_KEYS = ['tiles', 'view', 'worldTitle', 'worldText', 'storiesTitle', 'storiesText', 'worksheetsTitle', 'worksheetsText'] as const;
+
+/**
+ * Die Kacheln der ersten Fassung als Wege: die Welt (mit ihrem `view`, Titel und Satz) und „alle Opowieści" / „alle Karty pracy" —
+ * deren eigener Titel wird die Rolle jedes ihrer Wege, ihr Satz der Satz. Leer: alle drei, wie bisher.
+ */
+export function waysFromOld(old: OldChoose): WaySetting[] {
+  return readTiles(old.tiles).map((tile): WaySetting => tile === 'world'
+    ? { kind: 'world', ref: old.view, title: old.own.world.title, text: old.own.world.text, role: '' }
+    : { kind: tile === 'stories' ? 'episode' : 'worksheet', ref: '*', title: '', text: old.own[tile].text, role: old.own[tile].title });
+}
+
+/* == Was die Baza hat ============================================================================================================== */
+
+/** Ein Eintrag der Baza, der ein Weg sein kann. */
+export interface CatalogItem {
+  readonly kind: WayKind;
+  readonly id: string;
+  /** Der bleibende Name (ohne „@"), wenn er einen hat. */
+  readonly ref?: string;
+  readonly name: string;
+  /** Bei `world`: eine Weltkarte (sonst ein anderer Krajobraz). */
+  readonly isWorld?: boolean;
+  /** Bei `world`: die Teilwelt einer Klasse (nie von selbst gewählt). */
+  readonly forClass?: boolean;
+}
+
+export type Catalog = Readonly<Record<WayKind, readonly CatalogItem[]>>;
 
 /** Ist dieser Widok eine Weltkarte (wie `isWorldView` in `worldmap/WorldScreen.tsx`, ohne die Karte zu laden)? Keine Teilwelt einer Klasse. */
 export const isWorldData = (data: unknown): boolean => {
@@ -41,43 +167,203 @@ export const isWorldData = (data: unknown): boolean => {
   return d.landscape?.style === 'world' && (typeof d.forClass !== 'string' || d.forClass === '');
 };
 
-/** Hat diese Kachel etwas zu zeigen? */
-export const tileHas = (tile: Tile, c: TileContent): boolean =>
-  tile === 'world' ? c.world !== null : tile === 'stories' ? c.stories > 0 : c.worksheets > 0;
-
-/**
- * Die Kacheln, die ein Leser sieht: in der Reihenfolge des Besitzers, ohne leere. Wer die Seite schreibt (`writes`), sieht
- * auch die leeren — als Hinweis, was der Baza noch fehlt (`empty`).
- */
-export function visibleTiles(order: readonly Tile[], c: TileContent, writes = false): readonly { readonly tile: Tile; readonly empty: boolean }[] {
-  return order.map((tile) => ({ tile, empty: !tileHas(tile, c) })).filter((x) => writes || !x.empty);
+interface DocSource {
+  docs(kind: 'view' | 'episode' | 'worksheet'): readonly { readonly id: string; readonly data: Readonly<Record<string, unknown>> }[];
 }
 
-/** Was im ganzen Fenster offen ist. `direct`: der Eintrag kam ohne die Liste — „‹" führt dann gleich zur Seite zurück. */
-export interface Open {
-  readonly tile: Tile;
-  readonly item: string | null;
-  readonly direct: boolean;
-  /** Ein beendeter Odcinek gleich mit seiner Powtórka (aus der Liste, wie im Reiter „Odcinki"). */
+const nameOf = (d: { readonly id: string; readonly data: Readonly<Record<string, unknown>> }): string => str(d.data.name) || d.id;
+const refOfDoc = (d: { readonly data: Readonly<Record<string, unknown>> }): { ref?: string } => (str(d.data._ref) === '' ? {} : { ref: str(d.data._ref) });
+
+/** Was eine Baza an Wegen anbietet: Widoki eines Krajobrazu (Weltkarten zuerst), Odcinki, Arkusze — je in der Reihenfolge der Baza. */
+export function catalogOf(lib: DocSource): Catalog {
+  const views = lib.docs('view').filter((d) => d.data.mode === 'landscape' || isWorldData(d.data) || (typeof d.data.landscape === 'object' && d.data.landscape !== null));
+  const world = views.map((d): CatalogItem => ({
+    kind: 'world', id: d.id, ...refOfDoc(d), name: nameOf(d), isWorld: isWorldData(d.data),
+    ...(typeof d.data.forClass === 'string' && d.data.forClass !== '' ? { forClass: true } : {})
+  }));
+  return {
+    world: [...world.filter((w) => w.isWorld === true), ...world.filter((w) => w.isWorld !== true)],
+    episode: lib.docs('episode').map((d): CatalogItem => ({ kind: 'episode', id: d.id, ...refOfDoc(d), name: nameOf(d) })),
+    worksheet: lib.docs('worksheet').map((d): CatalogItem => ({ kind: 'worksheet', id: d.id, ...refOfDoc(d), name: nameOf(d) }))
+  };
+}
+
+/** Wie der Editor einen Eintrag speichert: mit bleibendem Namen, wenn er einen hat (so geht ein Export ohne Kennungen hinaus). */
+export const refFor = (item: CatalogItem): string => (item.ref === undefined ? item.id : `@${item.ref}`);
+
+/** Der Eintrag zu einem Verweis (`@name`, Kennung, auch ein Name ohne „@"); '' bei `world`: die erste Weltkarte (keine Teilwelt). */
+export function findItem(catalog: Catalog, kind: WayKind, ref: string): CatalogItem | undefined {
+  const list = catalog[kind];
+  if (ref === '') return kind === 'world' ? list.find((w) => w.isWorld === true && w.forClass !== true) : undefined;
+  const bare = ref.replace(/^@/, '').toLowerCase();
+  return list.find((x) => x.id === ref) ?? list.find((x) => x.ref !== undefined && x.ref.toLowerCase() === bare) ?? list.find((x) => x.id.toLowerCase() === bare);
+}
+
+/* == Die Wege, die ein Leser sieht ================================================================================================= */
+
+/** Ein Weg, wie er auf der Seite steht — mit dem Eintrag der Baza. */
+export interface Way {
+  /** `<art>:<kennung>` — eindeutig im Baustein. */
+  readonly key: string;
+  readonly kind: WayKind;
+  readonly id: string;
+  /** Der Name in der Baza. */
+  readonly name: string;
+  readonly setting: WaySetting;
+}
+
+/** Ein Weg der Einstellungen, der nichts findet: es gibt ihn nicht (mehr) (`gone`) oder die Baza hat keinen dieser Art (`none`). */
+export interface MissingWay {
+  readonly setting: WaySetting;
+  /** Die Stelle in den Einstellungen (ab 0). */
+  readonly at: number;
+  readonly reason: 'gone' | 'none';
+}
+
+export const wayKey = (kind: WayKind, id: string): string => `${kind}:${id}`;
+
+/**
+ * Die Wege in der Reihenfolge des Besitzers: „alle dieser Art" aufgefaltet, Doppelte (derselbe Eintrag zweimal) nur das erste Mal,
+ * was nichts findet, in `missing` (der Leser sieht es nie).
+ */
+export function resolveWays(settings: readonly WaySetting[], catalog: Catalog): { readonly ways: readonly Way[]; readonly missing: readonly MissingWay[] } {
+  const ways: Way[] = [];
+  const missing: MissingWay[] = [];
+  const taken = new Set<string>();
+  const add = (item: CatalogItem, setting: WaySetting) => {
+    const key = wayKey(item.kind, item.id);
+    if (taken.has(key)) return;
+    taken.add(key);
+    ways.push({ key, kind: item.kind, id: item.id, name: item.name, setting });
+  };
+  settings.forEach((setting, at) => {
+    if (setting.ref === '*') {
+      const all = catalog[setting.kind].filter((x) => x.forClass !== true && (setting.kind !== 'world' || x.isWorld === true));
+      if (all.length === 0) missing.push({ setting, at, reason: 'none' });
+      for (const item of all) add(item, setting);
+      return;
+    }
+    const item = findItem(catalog, setting.kind, setting.ref);
+    if (item === undefined) missing.push({ setting, at, reason: setting.ref === '' ? 'none' : 'gone' });
+    else add(item, setting);
+  });
+  return { ways, missing };
+}
+
+/* == Der Stand je Weg, die Sterne und der nächste Weg ================================================================================ */
+
+/** Was ein Weg dem Lernenden bisher gab — gerechnet in `wayFacts.ts`. */
+export interface WayProgress {
+  /** Schon begonnen (eine Stelle, eine Antwort). */
+  readonly started: boolean;
+  /** Zu Ende: der Odcinek gegangen, der Arkusz gelöst, auf der Karte jeder Turm gekonnt. */
+  readonly done: boolean;
+  /** Der Ring, 0…1: gegangen / gelöst / auf der Karte der Anteil gekonnter Fragen. */
+  readonly share: number;
+  /** Wann zuletzt (ms; 0: nie). */
+  readonly at: number;
+  /** Wie gut die Themen dieses Weges sitzen, 0…1 (`null`: der Weg nennt keine Themen mit Fragen). */
+  readonly know: number | null;
+}
+
+/**
+ * DIE STERNE EINES WEGES (0–3), nur aus dem, was schon da ist: ★ begonnen · ★★ zu Ende (die Karte: die Hälfte der Fragen gekonnt) ·
+ * ★★★ dazu sitzen seine Themen (≥ 80 % gekonnt; die Karte: jeder Turm gekonnt). Ein Weg ohne Themen mit Fragen: der dritte mit dem zweiten.
+ */
+export function starsOf(kind: WayKind, p: WayProgress): 0 | 1 | 2 | 3 {
+  if (!p.started) return 0;
+  if (kind === 'world') return p.done ? 3 : p.share >= 0.5 ? 2 : 1;
+  if (!p.done) return 1;
+  return p.know === null || p.know >= MASTERED ? 3 : 2;
+}
+
+/** Ab diesem Anteil gekonnter Fragen „sitzen" die Themen eines Weges (dritter Stern). */
+export const MASTERED = 0.8;
+/** Ab diesem Anteil ist ein Arkusz „dran": seine Themen sind gut genug bekannt, um sie anzuwenden. */
+export const READY = 0.5;
+
+/** Warum der nächste Weg vorgeschlagen wird. */
+export type NextWhy = 'continue' | 'start' | 'apply' | 'prepare' | 'review' | 'improve';
+
+/**
+ * DER NÄCHSTE WEG — ein Vorschlag, nie ein Zwang:
+ * <code>
+ *   continue   ein Odcinek oder Arkusz, der begonnen und nicht zu Ende ist (der zuletzt berührte)
+ *   start      der erste noch nicht begonnene Weg in der Reihenfolge des Besitzers (ein Arkusz nur, wenn seine Themen sitzen: apply)
+ *   prepare    ein Arkusz, dessen Themen noch nicht sitzen, und es gibt eine Karte: erst auf der Karte (der Vorschlag ist die Karte)
+ *   review     die Karte, solange nicht jeder Turm gekonnt ist (nach allem anderen)
+ *   improve    ein Weg mit weniger als drei Sternen
+ * </code>
+ * `null`: alles hat drei Sterne.
+ */
+export function nextWay(ways: readonly { readonly kind: WayKind; readonly progress: WayProgress }[], skip = -1): { readonly index: number; readonly why: NextWhy } | null {
+  const idx = ways.map((_, i) => i).filter((i) => i !== skip);
+  const open = idx.filter((i) => ways[i]!.kind !== 'world' && ways[i]!.progress.started && !ways[i]!.progress.done)
+    .sort((a, b) => ways[b]!.progress.at - ways[a]!.progress.at);
+  if (open.length > 0) return { index: open[0]!, why: 'continue' };
+  const world = idx.find((i) => ways[i]!.kind === 'world' && !ways[i]!.progress.done);
+  let waiting: number | null = null;
+  for (const i of idx) {
+    const w = ways[i]!;
+    if (w.progress.started) continue;
+    if (w.kind === 'worksheet') {
+      const ready = w.progress.know === null || w.progress.know >= READY;
+      if (ready) return { index: i, why: w.progress.know === null ? 'start' : 'apply' };
+      if (waiting === null) waiting = i;
+      continue;
+    }
+    return { index: i, why: 'start' };
+  }
+  if (waiting !== null) return world !== undefined ? { index: world, why: 'prepare' } : { index: waiting, why: 'start' };
+  if (world !== undefined) return { index: world, why: 'review' };
+  const better = idx.find((i) => starsOf(ways[i]!.kind, ways[i]!.progress) < 3);
+  return better === undefined ? null : { index: better, why: 'improve' };
+}
+
+/* == Beziehungen zwischen den Wegen ================================================================================================= */
+
+/** Was ein Weg berührt: Türme (Einträge, über die gefragt wird) und Gruppen von Fragen. */
+export interface WayTopics {
+  readonly towers: ReadonlySet<string>;
+  readonly groups: ReadonlySet<string>;
+}
+
+/** Wie ein Weg zu einem anderen steht: gemeinsame Türme (oder, wo einer keine nennt, gemeinsame Gruppen). */
+export interface Relation {
+  /** Der andere Weg (Stelle in der Liste). */
+  readonly other: number;
+  readonly by: 'towers' | 'groups';
+  readonly shared: number;
+  /** Wie viele Türme die Karte hat — bei einer Beziehung zu oder von einer Karte (sonst 0). */
+  readonly total: number;
+}
+
+const common = (a: ReadonlySet<string>, b: ReadonlySet<string>): number => { let n = 0; for (const x of a) if (b.has(x)) n += 1; return n; };
+
+/**
+ * DIE BEZIEHUNGEN EINES WEGES zu jedem anderen des Bausteins, aus den Daten: die gemeinsamen Türme — der Bezug ist die Karte (ihre Türme,
+ * `total`). Nennt einer der beiden keine Türme, die gemeinsamen Gruppen; nennt auch das einer nicht, keine Beziehung (nichts zu sagen).
+ */
+export function relationsOf(topics: readonly WayTopics[], kinds: readonly WayKind[], i: number): Relation[] {
+  const me = topics[i];
+  if (me === undefined) return [];
+  const out: Relation[] = [];
+  topics.forEach((other, j) => {
+    if (j === i) return;
+    const map = kinds[i] === 'world' ? me : kinds[j] === 'world' ? other : null;
+    if (me.towers.size > 0 && other.towers.size > 0) out.push({ other: j, by: 'towers', shared: common(me.towers, other.towers), total: map?.towers.size ?? 0 });
+    else if (me.groups.size > 0 && other.groups.size > 0) out.push({ other: j, by: 'groups', shared: common(me.groups, other.groups), total: 0 });
+  });
+  return out;
+}
+
+/* == Was im ganzen Fenster offen ist ================================================================================================ */
+
+/** Der offene Weg: welcher (`key`), ob als Powtórka (ein beendeter Odcinek), und ob er gerade das ganze Fenster hat. */
+export interface Active {
+  readonly key: string;
   readonly revision?: boolean;
 }
 
-/** Ein Klick auf eine Kachel: die Welt; sonst die Liste — oder, ist dort genau ein Eintrag, gleich dieser. */
-export function openTile(tile: Tile, items: readonly string[]): Open {
-  if (tile !== 'world' && items.length === 1) return { tile, item: items[0]!, direct: true };
-  return { tile, item: null, direct: false };
-}
-
-/** Ein Klick auf einen Eintrag — aus der Liste im Fenster (`fromList`) oder gleich aus der Kachel auf der Seite. */
-export const openItem = (tile: Exclude<Tile, 'world'>, item: string, fromList: boolean): Open => ({ tile, item, direct: !fromList });
-
-/** „‹" eines Eintrags: zur Liste — oder, kam er ohne sie, zur Seite (`null`). */
-export const closeItem = (open: Open): Open | null => (open.direct || open.tile === 'world' ? null : { tile: open.tile, item: null, direct: false });
-
-/** Der Stand eines Eintrags für den Lernenden: neu, begonnen, fertig. */
-export type Mark = 'new' | 'started' | 'done';
-export const markOf = (pos: { readonly done?: boolean } | undefined): Mark => (pos === undefined ? 'new' : pos.done === true ? 'done' : 'started');
-
-/** Wie viele Einträge eine Kachel als Vorschau zeigt — je Höhe des Bausteins (der Streifen keine). */
-export const PEEK = { strip: 0, block: 3, tall: 6 } as const;
-
+/** Wie viele Wege eine Grösse nebeneinander zeigt, bevor sie umbricht (nur für die Wahl der Gestalt). */
+export const MANY = 4;

@@ -958,7 +958,10 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     /* 2026-11-22 (Homer) — zuletzt: eine Einheit nennt Erzählungen und Fragen beim Namen. */
     ['unit', doc.units],
     /* 2026-12-11 (Schichten) — zuerst die Medien, dann Odcinki und Arkusze (sie nennen Medien, Fragen, Türme), zuletzt Zajęcia (sie nennen alles). */
-    ['media', doc.media], ['episode', doc.episodes], ['worksheet', doc.worksheets], ['classsession', doc.classSessions]
+    ['media', doc.media], ['episode', doc.episodes], ['worksheet', doc.worksheets],
+    /* 2026-12-13 (Arbeitsräume, P3) — "workspaces" ist ein anderer Name für "worksheets" (derselbe Doc `worksheet`; der Export schreibt "worksheets"). */
+    ['worksheet', doc.workspaces],
+    ['classsession', doc.classSessions]
   ];
   type Incoming = { kind: DocKind; raw: Record<string, unknown>; r: string | null; at: number; lastingRef?: string; id?: string; isNew?: boolean; byName?: true };
   const incoming: Incoming[] = [];

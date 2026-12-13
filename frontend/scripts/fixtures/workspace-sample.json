@@ -1,0 +1,113 @@
+{
+  "format": "recreatio.cogita.course",
+  "version": 1,
+  "name": "Workspaces — four domains (validation fixture)",
+  "kinds": [
+    { "ref": "@ws/k/topic", "name": "Topic", "label": "{name}", "fields": [
+      { "key": "name", "label": "Name", "type": "line" }
+    ] }
+  ],
+  "entities": [
+    { "ref": "@ws/t/kinematics", "kinds": ["@ws/k/topic"], "data": { "name": "Uniform acceleration" } },
+    { "ref": "@ws/t/titration", "kinds": ["@ws/k/topic"], "data": { "name": "Acid–base titration" } },
+    { "ref": "@ws/t/sources", "kinds": ["@ws/k/topic"], "data": { "name": "Working with sources" } },
+    { "ref": "@ws/t/reading", "kinds": ["@ws/k/topic"], "data": { "name": "Close reading" } },
+
+    { "ref": "@ws/q/b-table", "kinds": ["question"], "data": { "form": "number", "prompt": "From the table: the time for h = 1 m?", "answers": ["0.45"], "unit": "s", "tolerance": 0.02, "about": ["@ws/t/kinematics"], "group": "ws/read-table" } },
+    { "ref": "@ws/q/b-g", "kinds": ["question"], "data": { "form": "number", "prompt": "A stone falls 5 m in 1.01 s. What is g?", "answers": ["9.8"], "unit": "m/s²", "tolerance": 0.02, "relative": true, "about": ["@ws/t/kinematics"], "group": "ws/g-from-fall" } },
+    { "ref": "@ws/q/b-tol", "kinds": ["question"], "data": { "form": "truefalse", "prompt": "Is 9.70 m/s² within 2 % of 9.81 m/s²?", "value": true, "about": ["@ws/t/kinematics"], "group": "ws/tolerance" } },
+    { "ref": "@ws/q/b-burette", "kinds": ["question"], "data": { "form": "number", "prompt": "Start 2.0 mL, end 17.5 mL. Volume used?", "answers": ["15.5"], "unit": "mL", "tolerance": 0.1, "about": ["@ws/t/titration"], "group": "ws/burette" } },
+    { "ref": "@ws/q/b-conc", "kinds": ["question"], "data": { "form": "number", "prompt": "0.002 mol in 20 mL. Concentration?", "answers": ["0.1"], "unit": "mol/L", "tolerance": 0.02, "relative": true, "about": ["@ws/t/titration"], "group": "ws/concentration" } },
+    { "ref": "@ws/q/b-litmus", "kinds": ["question"], "data": { "form": "one", "prompt": "Litmus turns blue. The sample is …", "options": ["basic", "acidic", "neutral"], "correct": [0], "about": ["@ws/t/titration"], "group": "ws/indicator" } },
+    { "ref": "@ws/q/b-date", "kinds": ["question"], "data": { "form": "text", "prompt": "“Given in the year of the Lord 1301.” Which year?", "answers": ["1301"], "about": ["@ws/t/sources"], "group": "ws/dating" } },
+    { "ref": "@ws/q/b-kind", "kinds": ["question"], "data": { "form": "one", "prompt": "A textbook chapter about the charter is a …", "options": ["secondary source", "primary source"], "correct": [0], "about": ["@ws/t/sources"], "group": "ws/source-kind" } },
+    { "ref": "@ws/q/b-claim", "kinds": ["question"], "data": { "form": "one", "prompt": "A charter granting market rights shows …", "options": ["the town's economic privileges", "a royal marriage"], "correct": [0], "about": ["@ws/t/sources"], "group": "ws/charter-claim" } },
+    { "ref": "@ws/q/b-lines", "kinds": ["question"], "data": { "form": "lines", "prompt": "Mark the lines that show joy.", "passage": { "work": "@lib/poem-b", "locator": "1-6" }, "lines": "2", "about": ["@ws/t/reading"], "group": "ws/evidence-lines" } },
+    { "ref": "@ws/q/b-thesis", "kinds": ["question"], "data": { "form": "many", "prompt": "Which readings do lines 2–3 support?", "options": ["joy", "relief", "anger"], "correct": [0, 1], "about": ["@ws/t/reading"], "group": "ws/thesis" } },
+
+    { "ref": "@ws/q/fall-t", "kinds": ["question"], "data": { "form": "number", "prompt": "Read the fall time from the table for h = 2 m.", "answers": ["0.64"], "unit": "s", "tolerance": 0.02, "group": "ws/read-table", "scope": "worksheet", "owner": "@ws/fall" } },
+    { "ref": "@ws/q/fall-g", "kinds": ["question"], "data": { "form": "number", "prompt": "Compute g from h = 2 m and the verified time.", "answers": ["9.77"], "unit": "m/s²", "tolerance": 0.02, "relative": true, "group": "ws/g-from-fall", "scope": "worksheet", "owner": "@ws/fall" } },
+    { "ref": "@ws/q/fall-ok", "kinds": ["question"], "data": { "form": "truefalse", "prompt": "Is the result within 2 % of 9.81 m/s²?", "value": true, "group": "ws/tolerance", "scope": "worksheet", "owner": "@ws/fall" } },
+    { "ref": "@ws/q/tit-v", "kinds": ["question"], "data": { "form": "number", "prompt": "Burette volume used?", "answers": ["12.5"], "unit": "mL", "tolerance": 0.1, "group": "ws/burette", "scope": "worksheet", "owner": "@ws/titr" } },
+    { "ref": "@ws/q/tit-c", "kinds": ["question"], "data": { "form": "number", "prompt": "Concentration of the acid?", "answers": ["0.125"], "unit": "mol/L", "tolerance": 0.02, "relative": true, "group": "ws/concentration", "scope": "worksheet", "owner": "@ws/titr" } },
+    { "ref": "@ws/q/tit-kind", "kinds": ["question"], "data": { "form": "one", "prompt": "The sample turns litmus red. It is …", "options": ["acidic", "basic", "neutral"], "correct": [0], "group": "ws/indicator", "scope": "worksheet", "owner": "@ws/titr" } },
+    { "ref": "@ws/q/ch-date", "kinds": ["question"], "data": { "form": "text", "prompt": "In which year was the charter issued?", "answers": ["1257"], "group": "ws/dating", "scope": "worksheet", "owner": "@ws/charter" } },
+    { "ref": "@ws/q/ch-src", "kinds": ["question"], "data": { "form": "one", "prompt": "Is the charter a primary or a secondary source?", "options": ["primary", "secondary"], "correct": [0], "group": "ws/source-kind", "scope": "worksheet", "owner": "@ws/charter" } },
+    { "ref": "@ws/q/ch-claim", "kinds": ["question"], "data": { "form": "one", "prompt": "What does the charter show?", "options": ["a town founded under Magdeburg law", "a royal marriage"], "correct": [0], "group": "ws/charter-claim", "scope": "worksheet", "owner": "@ws/charter" } },
+    { "ref": "@ws/q/poem-lines", "kinds": ["question"], "data": { "form": "lines", "prompt": "Mark the lines that show the speaker's doubt.", "passage": { "work": "@lib/poem", "locator": "1-8" }, "lines": "3-4", "group": "ws/evidence-lines", "scope": "worksheet", "owner": "@ws/poem" } },
+    { "ref": "@ws/q/poem-thesis", "kinds": ["question"], "data": { "form": "many", "prompt": "Which thesis do the lines support?", "options": ["the speaker doubts", "the speaker hesitates", "the speaker rejoices"], "correct": [0, 1], "group": "ws/thesis", "scope": "worksheet", "owner": "@ws/poem" } },
+    { "ref": "@ws/q/poem-feel", "kinds": ["question"], "data": { "form": "one", "prompt": "Before the analysis: how did the poem make you feel?", "options": ["uneasy", "calm", "moved"], "scope": "worksheet", "owner": "@ws/poem" } }
+  ],
+  "worksheets": [
+    {
+      "ref": "@ws/fall", "name": "Drop test", "subject": "physics",
+      "brief": { "role": "Test engineer", "objective": "Determine g from a drop test.", "context": "A ball falls from two heights.", "constraints": ["Neglect air resistance."], "success": ["g within 2 % of 9.81 m/s²"] },
+      "resources": [
+        { "id": "r-setup", "name": "Set-up", "kind": "document", "text": "A ball is dropped from rest; a light gate measures the time." },
+        { "id": "r-data", "name": "Timing table", "kind": "dataset", "table": { "columns": ["h [m]", "t [s]"], "rows": [[1, 0.45], [2, 0.64]] }, "needs": ["t-read"] },
+        { "id": "r-const", "name": "Reference value", "kind": "reference", "values": [{ "symbol": "g₀", "name": "standard gravity", "value": 9.81, "unit": "m/s²" }] }
+      ],
+      "methods": [{ "id": "m-kin", "name": "Uniform acceleration", "text": "$h = \\frac{1}{2} g t^2$", "towers": ["@ws/t/kinematics"], "groups": ["ws/g-from-fall"], "sources": [{ "work": "@lib/physics-book", "locator": "s. 23" }] }],
+      "findings": [
+        { "id": "f-t", "name": "Fall time (2 m)", "type": "measurement", "task": "t-read", "question": "@ws/q/fall-t", "unit": "s" },
+        { "id": "f-g", "name": "g", "type": "number", "task": "t-g", "question": "@ws/q/fall-g" }
+      ],
+      "phases": [{ "id": "p1", "name": "Experiment", "purpose": "core", "tasks": [
+        { "id": "t-read", "title": "Read the timing", "uses": ["r-setup"], "methods": ["m-kin"], "content": [{ "text": "Look at the set-up first." }] },
+        { "id": "t-g", "title": "Compute g", "needs": ["f-t"], "uses": ["r-data", "r-const"], "methods": ["m-kin"],
+          "content": [{ "text": "With t = {{finding:f-t}}:" }, { "question": "@ws/q/fall-g", "finding": "f-g" }, { "text": "Close to the textbook value.", "role": "feedback", "when": "right" }, { "text": "g is constant near the surface.", "role": "conclusion" }] }
+      ] }],
+      "deliverable": { "title": "Test report", "findings": ["f-g"], "content": [{ "question": "@ws/q/fall-ok" }], "model": "g ≈ 9.77 m/s², within 0.5 %." }
+    },
+    {
+      "ref": "@ws/titr", "name": "Titration", "subject": "chemistry", "brief": { "objective": "Find the acid concentration." },
+      "findings": [
+        { "id": "f-v", "name": "Volume", "type": "quantity", "task": "t-vol", "question": "@ws/q/tit-v" },
+        { "id": "f-c", "name": "Concentration", "type": "quantity", "task": "t-conc", "question": "@ws/q/tit-c" },
+        { "id": "f-kind", "name": "Sample is", "type": "classification", "task": "t-class", "question": "@ws/q/tit-kind" },
+        { "id": "f-room", "name": "Room temperature", "type": "measurement", "task": "t-vol", "value": 21.5, "unit": "°C" }
+      ],
+      "phases": [{ "id": "p1", "name": "Lab", "purpose": "core", "tasks": [
+        { "id": "t-safety", "title": "Safety first", "content": [{ "text": "Goggles on. Acids go into water, never the other way round." }] },
+        { "id": "t-vol", "title": "Read the burette" },
+        { "id": "t-conc", "title": "Concentration", "needs": ["finding:f-v"], "hints": ["c = n / V"], "weight": 2 },
+        { "id": "t-class", "title": "Litmus", "complete": "correct" }
+      ] }],
+      "deliverable": { "title": "Lab report", "findings": ["f-c", "f-kind", "f-room"], "write": true, "model": "c = 0.125 mol/L; acidic." }
+    },
+    {
+      "ref": "@ws/charter", "name": "The town charter", "subject": "history",
+      "brief": { "role": "Archivist", "objective": "Date and classify the charter, then say what it shows." },
+      "resources": [
+        { "id": "r-charter", "name": "Charter", "kind": "passage", "passage": { "work": "@lib/charter", "locator": "s. 3" } },
+        { "id": "r-letter", "name": "A later letter", "kind": "document", "text": "A letter of 1290 mentions the town.", "needs": ["f-date"] }
+      ],
+      "methods": [{ "id": "m-crit", "name": "Source criticism", "text": "Who wrote it, when, for whom, and why?", "sources": [{ "work": "@lib/methods-history", "locator": "rozdz. 2" }] }],
+      "findings": [
+        { "id": "f-date", "name": "Year", "type": "fact", "task": "t-date", "question": "@ws/q/ch-date" },
+        { "id": "f-src", "name": "Kind of source", "type": "classification", "task": "t-src", "question": "@ws/q/ch-src" },
+        { "id": "f-claim", "name": "What it shows", "type": "conclusion", "task": "t-claim", "question": "@ws/q/ch-claim" }
+      ],
+      "phases": [{ "id": "p1", "name": "Source work", "purpose": "core", "tasks": [
+        { "id": "t-date", "title": "Date it", "uses": ["r-charter"], "methods": ["m-crit"] },
+        { "id": "t-src", "title": "Classify it", "uses": ["r-charter"], "methods": ["m-crit"] },
+        { "id": "t-claim", "title": "Conclude", "needs": ["f-date", "f-src"], "uses": ["r-letter"], "content": [{ "resource": "r-letter" }] }
+      ] }],
+      "deliverable": { "title": "Reconstruction", "findings": ["f-date", "f-src", "f-claim"], "write": true }
+    },
+    {
+      "ref": "@ws/poem", "name": "Reading a poem", "subject": "literature", "brief": "Argue what the speaker feels, with evidence.",
+      "resources": [{ "id": "r-poem", "name": "The poem", "kind": "passage", "passage": { "work": "@lib/poem", "locator": "1-8" } }],
+      "findings": [
+        { "id": "f-ev", "name": "Evidence", "type": "evidence", "task": "t-ev", "question": "@ws/q/poem-lines" },
+        { "id": "f-thesis", "name": "Thesis", "type": "thesis", "task": "t-thesis", "question": "@ws/q/poem-thesis", "verify": "own" }
+      ],
+      "phases": [{ "id": "p1", "name": "Argument", "purpose": "core", "tasks": [
+        { "id": "t-first", "title": "First impression", "content": [{ "question": "@ws/q/poem-feel" }, { "text": "Keep this impression in mind; the evidence may change it.", "role": "conclusion" }] },
+        { "id": "t-ev", "title": "Find the evidence", "uses": ["r-poem"] },
+        { "id": "t-thesis", "title": "State the thesis", "needs": ["t-ev"] }
+      ] }],
+      "deliverable": { "title": "Interpretation", "needs": ["f-thesis"], "findings": ["f-ev", "f-thesis"], "write": true, "model": "Doubt (lines 3–4) …" }
+    }
+  ]
+}

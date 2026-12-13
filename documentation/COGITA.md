@@ -2022,22 +2022,48 @@ Spec, design, decisions and the summary: [cogita-stories/](cogita-stories/SUMMAR
 
 ## Choosing how to learn on a page (2026-12-13)
 
-Page module `cogita-choose` „Wybór nauki” (`pages/parts/choose.tsx`, view `chooseViews.tsx`, model `cogita/choose/chooseModel.ts`,
-full view `cogita/choose/ChooseFull.tsx`). As built:
+Page module `cogita-choose` „Wybór nauki” / „Ways of learning” (`pages/parts/choose.tsx`, editor `chooseEditor.tsx`, view
+`chooseViews.tsx`; pure model `cogita/choose/chooseModel.ts`, facts per way `wayFacts.ts`, ring/stars/words `WayBits.tsx`, the
+full screen `ChooseStage.tsx`, CSS `choose.css`). As built (second version, same day):
 
-- **Tiles.** One base, three tiles: „Odkrywaj świat” (`world`: the base's first world-map view that is not a class sub-world, or
-  the module's `view`), „Opowieści” (`stories`: the episodes) and „Karty pracy” (`worksheets`). `tiles` gives order and choice
-  (empty: all three); each tile can carry its own title and sentence. A tile whose content the base lacks is not shown; nothing at
-  all: one sentence. Readers without access to the base see the usual „no access” sentence (`moduleDataCogita.v.closed`).
-- **Sizes.** Strip: the tiles as buttons in one line. Block: the tiles with counts (and, when not narrow, the first three items
-  with the learner's mark). Tall: up to six items per tile and the learner line. The learner is the page's (`usePageLearner`, the
-  same people who learn there: members, link holders, a seat, else this browser), answers to `answers` as in every Cogita module.
-- **Opening.** World: the map as its full game (`MapStartsFull`); leaving it (×, Esc) returns to the page (`MapFullLeave` in
-  `worldmap/mapCore.ts`). Stories/worksheets: a full view (`ui/FullFrame.tsx`, started open) with the list (`EpisodeList`,
-  `WorksheetList` — the same as the Nauka tabs), then the player / run in the same view. With exactly one item the tile opens
-  it directly; an item from the tile opens directly too. „‹” of an item: back to the list, or to the page when it came directly.
-  The browser/phone back closes the top layer (`chat/backStep.ts`): item, then the full view.
-- **Full screen everywhere.** `EpisodePlayer` and `WorksheetRun` wrap themselves in `FullFrame`: a „Pełny ekran” button above them,
+- **Ways.** The owner puts concrete ways into the module in his order — key `items`, a JSON list: `"world"` (the base's world
+  map: first world view that is not a class sub-world), `"world:@view"`, `"episode:@name"`, `"worksheet:@name"` (lasting name or
+  id), `"episode:*"` / `"worksheet:*"` (all of that kind, in the base's order), or `{"item", "title", "text", "role"}` with own
+  title, sentence and label above the way („Najpierw posłuchaj”; default „Droga 1”, „Droga 2” …). Duplicates count once; at most
+  40. The editor (`chooseEditor.tsx`, above the fields) lists the base's maps, stories and worksheets, ↑↓×, stores lasting names.
+- **Old tiles.** `items` empty: the first version's keys (`tiles`, `view`, `worldTitle` … `worksheetsText`) are read as ways
+  (`waysFromOld`: the world with its view/title/sentence; stories/worksheets → `*` with the tile title as role); nothing set at
+  all = world + all stories + all worksheets as before. The editor's first change writes `items` and clears the old keys;
+  `items: "[]"` means "no ways". No migration.
+- **Missing.** A way the base no longer has (or a kind it lacks) is never shown to readers; writers of the base get a note per
+  setting place. Readers without access see `moduleDataCogita.v.closed`.
+- **Facts per way** (`factsOf`, only stored data, no own storage): map — towers = places of `readWorld(worldInputOf(…))`, a tower
+  is "known" when its known share reaches the world's `knownShare` (not conquest: that needs runs), ring = known share of its
+  questions; story — towers it names + towers (`about`) of questions of the groups linked by segments, markers, checkpoints, flow
+  steps; ring = walked/heard (as in the Odcinki list), open checkpoint questions; worksheet — towers/groups of tasks and of their
+  questions; ring = tasks solved. Knowledge per way = known share of its units (a group once, `variants.ts`; band `known`).
+- **Stars** (`starsOf`): ★ started · ★★ finished (map: half its questions known) · ★★★ and its topics ≥ 80 % known (map: every
+  tower). **Next way** (`nextWay`, a suggestion): continue the most recent unfinished story/worksheet → first unstarted way in
+  order (a worksheet only when its topics are ≥ 50 % known: „apply”; otherwise the map first: „prepare”) → the unfinished map
+  („review”) → a way with < 3 stars („improve”).
+- **Relations** (`relationsOf`, shown in ⓘ and on tall cards): shared towers with every other way; with a map the total is the
+  map's tower count („trains 2 of the 3 topics of the map …”); ways without towers compare shared question groups; nothing in
+  common says so. When anything is shared ⓘ adds „all answers count for the same knowledge”.
+- **Sizes.** Strip: one chip per way (ring, label, name, stars). Block: cards (label, kind badge with its own colour and icon,
+  ring, stars, state line, Start/Continue/Once more, ⓘ, „Powtórka” of a finished story) plus the overview (knowledge of all the
+  module's topics, stars of all ways, the next way as a button); narrow or crowded: compact cards. Tall: also the strongest
+  relation under each card, the reward board (`RewardBoard` compact: the named `rewards` doc, else a page „Punkty i seria”, else
+  the base's own) and the learner line. The learner is the page's (`usePageLearner`), answers to `answers`.
+- **Full screen** (`ChooseStage`, loaded on first hover/focus): fixed over the page (100dvh, page scroll locked), the app's
+  ground tinted with the kind's colour; a slim top bar — ‹ back to the page, label · kind, name, ring + stars, the other ways of
+  the module as a switcher (number, icon, name), screen/window (Fullscreen API, only where it exists — phones and the Android
+  shell stay full-window), ×. Esc (not inside a field/dialog, not when the content took it) and back leave. Enter/leave slide;
+  `Animacje` reduced: fade; off or prefers-reduced-motion: instant. The content (player/run) hangs on its own DOM node that moves
+  between the stage and a hidden dock slot, so leaving keeps a story playing: the dock under the cards says „still open” with
+  „Wróć na pełny ekran” and ×. The map runs as its own game (`MapStartsFull`, `MapFullLeave` = leave) and closes on leave.
+- **Finish panel**: when the open way becomes finished, a panel in the stage — stars (new ones light up), knowledge of its
+  topics before → after, points (`RewardBoard` strip), the next way (`nextWay` skipping this one) and „stay”.
+- **Full screen elsewhere.** `EpisodePlayer` and `WorksheetRun` wrap themselves in `FullFrame`: a „Pełny ekran” button above them,
   page mode (fixed over the page, page scroll locked) or screen mode (Fullscreen API on the document, so dialogs stay visible;
   without it — phones, the Android shell — page mode). The content is not re-mounted: its DOM node moves between the slot and the
   overlay, so listening, the step and half-done answers continue. Esc (when the content does not use it) and back leave; a

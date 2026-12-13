@@ -26,7 +26,7 @@ Needs `npm install` in `frontend/` (adds `@modelcontextprotocol/sdk`, `zod`) and
 
 | tool | what it returns |
 |---|---|
-| `page_format` | the JSON format exactly as the app describes it next to its import box (`pageDescription()`, Polish), or one module kind (`kind`); the list of all kinds with their default size — new kinds appear by themselves (e.g. `cogita-choose`, 2026-12-13) |
+| `page_format` | the JSON format exactly as the app describes it next to its import box (`pageDescription()`, Polish), or one module kind (`kind`); the list of all kinds with their default size — new kinds appear by themselves (e.g. `cogita-choose`, 2026-12-13, whose `items` list of ways is described with its inside keys) |
 | `check_page` | without pictures: the import plan and warnings verbatim, every key the import ignores (`unknown`), drops (`dropped` — unknown, invalid or the default) or reads differently (`changed` — sizes that snap, clamped values) with its JSON path, the files asked for, every module M1, M2 … with its size and the editor's "shows" sentence per screen, modules hidden for visitors, slides, the presentation route (steps, scenes reached only by buttons, unreachable ones) |
 | `preview_page` | the check, plus per screen size (`viewports`, default phone + desktop; `theme` light/dark/both; `reducedMotion`): a page as one long picture, slides one by one (tall ones also at their end), a presentation scene by scene and step by step; overview sheets with M1, M2 … framed (red: something to fix), PNG files of every picture, and measured findings |
 | `preview_motion` | filmstrips (`frames` 3–8 per change): between slides, between scenes and steps of a presentation, clock-driven animations of modules on a page (paused and sampled); `only` filters by label |

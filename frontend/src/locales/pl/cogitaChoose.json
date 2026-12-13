@@ -1,61 +1,377 @@
 {
   "part": {
     "label": "Wybór nauki",
-    "use": "Duże kafelki jednej bazy wiedzy: odkrywaj świat, opowieści albo karty pracy — każdy otwiera się na pełnym ekranie.",
+    "use": "Mapy, opowieści i karty pracy jednej bazy wiedzy jako drogi nauki, w twojej kolejności — każda ze swoim postępem i gwiazdkami, przyciskiem ⓘ i pełnym ekranem.",
     "titleHint": "np. Jak chcesz się dziś uczyć? (puste: bez nagłówka)",
-    "tiles": "Kafelki i ich kolejność",
-    "tilesHint": "world, stories, worksheets — w wybranej kolejności; pomiń to, czego nie ma być widać (puste: wszystkie trzy)",
-    "view": "Która mapa świata",
-    "viewNone": "mapa świata bazy wiedzy",
-    "worldTitle": "„Odkrywaj świat”: własny tytuł",
-    "worldText": "„Odkrywaj świat”: własne zdanie",
-    "storiesTitle": "„Opowieści”: własny tytuł",
-    "storiesText": "„Opowieści”: własne zdanie",
-    "worksheetsTitle": "„Karty pracy”: własny tytuł",
-    "worksheetsText": "„Karty pracy”: własne zdanie",
-    "ownHint": "puste: słowa aplikacji",
+    "rewards": "Punkty i odznaki",
+    "rewardsNone": "te ze strony albo z bazy wiedzy",
     "exTitle": "Jak chcesz się dziś uczyć?",
-    "exStoriesTitle": "Przygody",
-    "exWorksheetsText": "Ćwiczenia na lekcję, krok po kroku.",
-    "showsStrip": "Jedna linia: kafelki jako przyciski — każdy otwiera się na pełnym ekranie.",
-    "showsBlock": "Kafelki z tym, co w nich jest (szeroko: pierwsze opowieści i karty pracy); kliknięcie otwiera pełny ekran.",
-    "showsTall": "Kafelki z pierwszymi opowieściami i kartami pracy, własnym postępem i tym, jako kto się uczysz; kliknięcie otwiera pełny ekran.",
-    "exWorldTitle": "Mapa jaskiń",
-    "exWorldText": "Schodź głębiej, wieża po wieży.",
-    "exStoriesText": "Posłuchaj, jak klasa zgubiła się pod ziemią.",
-    "exWorksheetsTitle": "Ćwiczenia"
+    "exRewards": "@kurs/punkty",
+    "exRoleWorld": "Odkrywaj",
+    "exRoleStory": "Najpierw posłuchaj",
+    "exStoryText": "Posłuchaj, jak klasa zgubiła się pod ziemią.",
+    "showsStrip": {
+      "one": "Jedna linia: {count} droga ze swoim pierścieniem — dotknięcie otwiera ją na pełnym ekranie.",
+      "few": "Jedna linia: {count} drogi ze swoimi pierścieniami — dotknięcie otwiera jedną na pełnym ekranie.",
+      "many": "Jedna linia: {count} dróg ze swoimi pierścieniami — dotknięcie otwiera jedną na pełnym ekranie.",
+      "other": "Jedna linia: {count} drogi ze swoimi pierścieniami — dotknięcie otwiera jedną na pełnym ekranie."
+    },
+    "showsBlock": {
+      "one": "Droga jako duża karta: rodzaj, pierścień postępu, gwiazdki, Zacznij/Dalej i ⓘ — otwiera się na pełnym ekranie.",
+      "few": "{count} drogi jako duże karty (rodzaj, pierścień postępu, gwiazdki, Zacznij/Dalej, ⓘ) i proponowana następna droga — każda otwiera się na pełnym ekranie.",
+      "many": "{count} dróg jako duże karty (rodzaj, pierścień postępu, gwiazdki, Zacznij/Dalej, ⓘ) i proponowana następna droga — każda otwiera się na pełnym ekranie.",
+      "other": "{count} drogi jako duże karty (rodzaj, pierścień postępu, gwiazdki, Zacznij/Dalej, ⓘ) i proponowana następna droga — każda otwiera się na pełnym ekranie."
+    },
+    "showsTall": {
+      "one": "Droga jako duża karta z twoją wiedzą, punktami i tym, jako kto się uczysz — otwiera się na pełnym ekranie.",
+      "few": "{count} drogi jako duże karty, to, jak się łączą, twoja wiedza o ich tematach, gwiazdki, punkty i proponowana następna droga — każda otwiera się na pełnym ekranie.",
+      "many": "{count} dróg jako duże karty, to, jak się łączą, twoja wiedza o ich tematach, gwiazdki, punkty i proponowana następna droga — każda otwiera się na pełnym ekranie.",
+      "other": "{count} drogi jako duże karty, to, jak się łączą, twoja wiedza o ich tematach, gwiazdki, punkty i proponowana następna droga — każda otwiera się na pełnym ekranie."
+    },
+    "key": {
+      "items": "Drogi w kolejności (lista). Każda to \"world\" (mapa świata bazy), \"world:@widok\", \"episode:@epizod\", \"worksheet:@karta\" (trwała nazwa albo identyfikator) albo \"episode:*\" / \"worksheet:*\" — wszystkie tego rodzaju; albo obiekt z \"item\" i własnymi słowami. Puste: mapa świata, wszystkie opowieści i wszystkie karty pracy.",
+      "item": "Która droga: \"world:@widok\", \"episode:@nazwa\", \"worksheet:@nazwa\" (samo \"world\": mapa świata bazy; \"*\": wszystkie tego rodzaju).",
+      "title": "Własny tytuł drogi (puste: jej nazwa w bazie).",
+      "text": "Własne zdanie pod tytułem (puste: zdanie aplikacji dla rodzaju).",
+      "role": "Własny napis nad drogą, np. „Najpierw posłuchaj” (puste: „Droga 1”, „Droga 2” …)."
+    }
   },
-  "tile": {
-    "world": "Odkrywaj świat",
-    "worldSays": "Idź po mapie, zdobywaj wieże, znajdź swoją drogę.",
-    "stories": "Opowieści",
-    "storiesSays": "Słuchaj albo czytaj — i odpowiadaj po drodze.",
-    "worksheets": "Karty pracy",
-    "worksheetsSays": "Przygotowane ćwiczenia, zadanie po zadaniu."
+  "kind": {
+    "world": "Mapa",
+    "episode": "Opowieść",
+    "worksheet": "Karta pracy"
+  },
+  "says": {
+    "world": "Odkrywaj świat wieża po wieży — ty wybierasz, dokąd iść.",
+    "episode": "Czytaj albo słuchaj — pytania przychodzą po drodze.",
+    "worksheet": "Zastosuj to, co wiesz, zadanie po zadaniu."
+  },
+  "way": {
+    "n": "Droga {n}"
+  },
+  "ring": "Twój postęp",
+  "stars": {
+    "one": "{count} z 3 gwiazdek",
+    "few": "{count} z 3 gwiazdek",
+    "many": "{count} z 3 gwiazdek",
+    "other": "{count} z 3 gwiazdek"
+  },
+  "state": {
+    "worldNew": {
+      "one": "{count} wieża do zdobycia",
+      "few": "{count} wieże do zdobycia",
+      "many": "{count} wież do zdobycia",
+      "other": "{count} wieży do zdobycia"
+    },
+    "world": {
+      "one": "znane wieże: {known} z {count}",
+      "few": "znane wieże: {known} z {count}",
+      "many": "znane wieże: {known} z {count}",
+      "other": "znane wieże: {known} z {count}"
+    },
+    "episodeNew": {
+      "one": "{count} część · jeszcze nie rozpoczęta",
+      "few": "{count} części · jeszcze nie rozpoczęta",
+      "many": "{count} części · jeszcze nie rozpoczęta",
+      "other": "{count} części · jeszcze nie rozpoczęta"
+    },
+    "episodeNewFlow": {
+      "one": "{count} krok · jeszcze nie rozpoczęta",
+      "few": "{count} kroki · jeszcze nie rozpoczęta",
+      "many": "{count} kroków · jeszcze nie rozpoczęta",
+      "other": "{count} kroku · jeszcze nie rozpoczęta"
+    },
+    "episodeDone": "Ukończona",
+    "walked": "przebyto {percent}%",
+    "heard": "wysłuchano {percent}%",
+    "withOpen": {
+      "one": "{what} · {count} pytanie czeka na ciebie",
+      "few": "{what} · {count} pytania czekają na ciebie",
+      "many": "{what} · {count} pytań czeka na ciebie",
+      "other": "{what} · {count} pytania czeka na ciebie"
+    },
+    "worksheetNew": {
+      "one": "{count} zadanie · jeszcze nie rozpoczęta",
+      "few": "{count} zadania · jeszcze nie rozpoczęta",
+      "many": "{count} zadań · jeszcze nie rozpoczęta",
+      "other": "{count} zadania · jeszcze nie rozpoczęta"
+    },
+    "worksheet": {
+      "one": "rozwiązane zadania: {done} z {count}",
+      "few": "rozwiązane zadania: {done} z {count}",
+      "many": "rozwiązane zadania: {done} z {count}",
+      "other": "rozwiązane zadania: {done} z {count}"
+    },
+    "worksheetDone": "Wszystkie zadania rozwiązane"
+  },
+  "go": {
+    "world": "Odkrywaj",
+    "worldOn": "Odkrywaj dalej",
+    "start": "Zacznij",
+    "continue": "Dalej",
+    "again": "Jeszcze raz"
+  },
+  "next": {
+    "continue": "kontynuuj tam, gdzie skończyłeś",
+    "start": "zacznij tutaj",
+    "apply": "znasz już dość dobrze jej tematy — zastosuj je",
+    "prepare": "najpierw poznaj tematy na mapie, potem karta pracy",
+    "review": "zdobądź pozostałe wieże",
+    "improve": "zbierz ostatnie gwiazdki"
+  },
+  "sum": {
+    "ring": "Wiedza o tematach tutaj",
+    "title": {
+      "one": "Twoja wiedza o {count} temacie tych dróg",
+      "few": "Twoja wiedza o {count} tematach tych dróg",
+      "many": "Twoja wiedza o {count} tematach tych dróg",
+      "other": "Twoja wiedza o {count} tematach tych dróg"
+    },
+    "titleWays": "Twój postęp na tych drogach",
+    "stars": {
+      "one": "gwiazdki: {stars} z {count}",
+      "few": "gwiazdki: {stars} z {count}",
+      "many": "gwiazdki: {stars} z {count}",
+      "other": "gwiazdki: {stars} z {count}"
+    },
+    "complete": {
+      "one": "pełne drogi: {done} z {count}",
+      "few": "pełne drogi: {done} z {count}",
+      "many": "pełne drogi: {done} z {count}",
+      "other": "pełne drogi: {done} z {count}"
+    },
+    "next": "Następnie",
+    "allDone": "Każda droga ma wszystkie trzy gwiazdki — brawo."
+  },
+  "info": {
+    "open": "Co to jest „{name}”?",
+    "order": {
+      "one": "Droga {n} z {count}",
+      "few": "Droga {n} z {count}",
+      "many": "Droga {n} z {count}",
+      "other": "Droga {n} z {count}"
+    },
+    "whatH": "Co to jest",
+    "doH": "Co robisz",
+    "relH": "Jak łączy się z innymi drogami",
+    "youH": "Twój postęp",
+    "what": {
+      "world": "Mapa tematów: każdy temat to wieża, a ścieżki między nimi pokazują, co na czym się opiera. Mapa to przegląd wszystkiego, co tu jest.",
+      "episode": "Opowieść do czytania albo słuchania. Tematy pojawiają się w niej jako część tego, co się dzieje.",
+      "worksheet": "Karta z przygotowanymi zadaniami, jak na lekcji: stosujesz tematy do prawdziwych zadań."
+    },
+    "do": {
+      "world": "Wybierasz wieżę, odpowiadasz na jej pytania i ją zdobywasz; znane wieże świecą i otwierają dalszą drogę. Wracaj kiedy chcesz — o to, co zapomnisz, mapa zapyta znowu.",
+      "episode": "Idziesz przez nią krok po kroku; pytania przychodzą po drodze i w punktach kontrolnych. Po błędnej odpowiedzi możesz posłuchać tej części jeszcze raz.",
+      "worksheet": "Rozwiązujesz zadania po kolei; wartości pośrednie są sprawdzane osobno, a podpowiedzi pomagają, gdy utkniesz."
+    },
+    "towersMap": {
+      "one": "{count} wieża",
+      "few": "{count} wieże",
+      "many": "{count} wież",
+      "other": "{count} wieży"
+    },
+    "towers": {
+      "one": "dotyka {count} tematu",
+      "few": "dotyka {count} tematów",
+      "many": "dotyka {count} tematów",
+      "other": "dotyka {count} tematu"
+    },
+    "questions": {
+      "one": "{count} pytanie",
+      "few": "{count} pytania",
+      "many": "{count} pytań",
+      "other": "{count} pytania"
+    },
+    "steps": {
+      "one": "{count} krok",
+      "few": "{count} kroki",
+      "many": "{count} kroków",
+      "other": "{count} kroku"
+    },
+    "segments": {
+      "one": "{count} część",
+      "few": "{count} części",
+      "many": "{count} części",
+      "other": "{count} części"
+    },
+    "minutes": {
+      "one": "około {count} minuty",
+      "few": "około {count} minut",
+      "many": "około {count} minut",
+      "other": "około {count} minuty"
+    },
+    "asks": {
+      "one": "{count} pytanie po drodze",
+      "few": "{count} pytania po drodze",
+      "many": "{count} pytań po drodze",
+      "other": "{count} pytania po drodze"
+    },
+    "checkpoints": {
+      "one": "{count} punkt kontrolny",
+      "few": "{count} punkty kontrolne",
+      "many": "{count} punktów kontrolnych",
+      "other": "{count} punktu kontrolnego"
+    },
+    "phases": {
+      "one": "{count} etap",
+      "few": "{count} etapy",
+      "many": "{count} etapów",
+      "other": "{count} etapu"
+    },
+    "tasks": {
+      "one": "{count} zadanie",
+      "few": "{count} zadania",
+      "many": "{count} zadań",
+      "other": "{count} zadania"
+    },
+    "noRel": "Ta droga nie wymienia tematów, które mają inne — stoi sama.",
+    "same": "Wszystkie odpowiedzi liczą się do tej samej wiedzy: to, na co odpowiesz w opowieści albo na karcie pracy, liczy się do jej tematów, a mapa to pokazuje.",
+    "starsSay": "★ rozpoczęta · ★★ ukończona (mapa: połowa jej pytań znana) · ★★★ i jej tematy są znane (mapa: każda wieża)."
+  },
+  "rel": {
+    "world": {
+      "world": {
+        "one": "Ma {count} wspólny temat z mapą „{name}”.",
+        "few": "Ma {count} wspólne tematy z mapą „{name}”.",
+        "many": "Ma {count} wspólnych tematów z mapą „{name}”.",
+        "other": "Ma {count} wspólnego tematu z mapą „{name}”."
+      },
+      "episode": {
+        "one": "Opowieść „{name}” ćwiczy {shared} z {count} tematu tej mapy.",
+        "few": "Opowieść „{name}” ćwiczy {shared} z {count} tematów tej mapy.",
+        "many": "Opowieść „{name}” ćwiczy {shared} z {count} tematów tej mapy.",
+        "other": "Opowieść „{name}” ćwiczy {shared} z {count} tematu tej mapy."
+      },
+      "worksheet": {
+        "one": "Karta pracy „{name}” stosuje {shared} z {count} tematu tej mapy.",
+        "few": "Karta pracy „{name}” stosuje {shared} z {count} tematów tej mapy.",
+        "many": "Karta pracy „{name}” stosuje {shared} z {count} tematów tej mapy.",
+        "other": "Karta pracy „{name}” stosuje {shared} z {count} tematu tej mapy."
+      }
+    },
+    "episode": {
+      "world": {
+        "one": "Ćwiczy {shared} z {count} tematu mapy „{name}”.",
+        "few": "Ćwiczy {shared} z {count} tematów mapy „{name}”.",
+        "many": "Ćwiczy {shared} z {count} tematów mapy „{name}”.",
+        "other": "Ćwiczy {shared} z {count} tematu mapy „{name}”."
+      },
+      "episode": {
+        "one": "Ma {count} wspólny temat z opowieścią „{name}”.",
+        "few": "Ma {count} wspólne tematy z opowieścią „{name}”.",
+        "many": "Ma {count} wspólnych tematów z opowieścią „{name}”.",
+        "other": "Ma {count} wspólnego tematu z opowieścią „{name}”."
+      },
+      "worksheet": {
+        "one": "Ma {count} wspólny temat z kartą pracy „{name}” — tam go stosujesz.",
+        "few": "Ma {count} wspólne tematy z kartą pracy „{name}” — tam je stosujesz.",
+        "many": "Ma {count} wspólnych tematów z kartą pracy „{name}” — tam je stosujesz.",
+        "other": "Ma {count} wspólnego tematu z kartą pracy „{name}” — tam je stosujesz."
+      }
+    },
+    "worksheet": {
+      "world": {
+        "one": "Stosuje {shared} z {count} tematu mapy „{name}”.",
+        "few": "Stosuje {shared} z {count} tematów mapy „{name}”.",
+        "many": "Stosuje {shared} z {count} tematów mapy „{name}”.",
+        "other": "Stosuje {shared} z {count} tematu mapy „{name}”."
+      },
+      "episode": {
+        "one": "Ma {count} wspólny temat z opowieścią „{name}” — tam spotykasz go w opowieści.",
+        "few": "Ma {count} wspólne tematy z opowieścią „{name}” — tam spotykasz je w opowieści.",
+        "many": "Ma {count} wspólnych tematów z opowieścią „{name}” — tam spotykasz je w opowieści.",
+        "other": "Ma {count} wspólnego tematu z opowieścią „{name}” — tam spotykasz je w opowieści."
+      },
+      "worksheet": {
+        "one": "Ma {count} wspólny temat z kartą pracy „{name}”.",
+        "few": "Ma {count} wspólne tematy z kartą pracy „{name}”.",
+        "many": "Ma {count} wspólnych tematów z kartą pracy „{name}”.",
+        "other": "Ma {count} wspólnego tematu z kartą pracy „{name}”."
+      }
+    },
+    "groups": {
+      "one": "Ma {count} wspólną grupę pytań z „{name}”.",
+      "few": "Ma {count} wspólne grupy pytań z „{name}”.",
+      "many": "Ma {count} wspólnych grup pytań z „{name}”.",
+      "other": "Ma {count} wspólnej grupy pytań z „{name}”."
+    },
+    "none": {
+      "world": "Nie ma wspólnego tematu z mapą „{name}”: wnosi coś innego.",
+      "episode": "Nie ma wspólnego tematu z opowieścią „{name}”: wnosi coś innego.",
+      "worksheet": "Nie ma wspólnego tematu z kartą pracy „{name}”: wnosi coś innego."
+    }
+  },
+  "stage": {
+    "toPage": "Wróć do strony",
+    "leaveSays": "Wyjdź z pełnego ekranu (Esc) — wróć do strony",
+    "ways": "Inne drogi tego modułu",
+    "gone": "Tej drogi nie ma już w bazie wiedzy."
+  },
+  "dock": {
+    "says": "Wciąż otwarte — będzie dalej tam, gdzie skończyłeś.",
+    "back": "Wróć na pełny ekran",
+    "stop": "Zamknij tę drogę"
+  },
+  "finish": {
+    "title": {
+      "world": "Każda wieża jest znana!",
+      "episode": "Opowieść ukończona!",
+      "worksheet": "Karta pracy rozwiązana!"
+    },
+    "stars": {
+      "one": "+{count} gwiazdka",
+      "few": "+{count} gwiazdki",
+      "many": "+{count} gwiazdek",
+      "other": "+{count} gwiazdki"
+    },
+    "know": "Wiedza o jej tematach: {from} → {to}",
+    "next": "Dalej: {label} · {name}",
+    "stay": "Zostań tutaj"
   },
   "view": {
-    "worldOpen": "Otwiera mapę jako grę",
-    "storiesCount": {
-      "one": "{count} opowieść",
-      "few": "{count} opowieści",
-      "many": "{count} opowieści",
-      "other": "{count} opowieści"
-    },
-    "worksheetsCount": {
-      "one": "{count} karta pracy",
-      "few": "{count} karty pracy",
-      "many": "{count} kart pracy",
-      "other": "{count} karty pracy"
-    },
-    "withDone": "{what} · ukończone: {done}",
-    "all": "Wszystkie ({count})",
-    "nothing": "Nie ma tu jeszcze czego wybrać: ta baza wiedzy nie ma mapy świata, opowieści ani kart pracy."
+    "nothing": "Nie ma tu jeszcze czego wybrać: ta baza wiedzy nie ma mapy świata, opowieści ani kart pracy.",
+    "noWays": "W tym module nie wybrano jeszcze żadnej drogi nauki.",
+    "gone": "Drogi {n} ({ref}) nie ma już w bazie wiedzy — czytelnicy jej nie widzą. Usuń ją albo zmień w ustawieniach modułu.",
+    "none": {
+      "world": "Droga {n}: baza wiedzy nie ma mapy świata — czytelnicy nie widzą tej drogi.",
+      "episode": "Droga {n}: baza wiedzy nie ma opowieści — czytelnicy nie widzą tej drogi.",
+      "worksheet": "Droga {n}: baza wiedzy nie ma kart pracy — czytelnicy nie widzą tej drogi."
+    }
   },
-  "mark": {
-    "started": "rozpoczęte",
-    "done": "ukończone"
-  },
-  "full": {
-    "toPage": "Wróć do strony"
+  "edit": {
+    "title": "Drogi nauki, w tej kolejności",
+    "pickBase": "Najpierw wybierz bazę wiedzy — potem jej mapy, opowieści i karty pracy.",
+    "fromOld": "Ten moduł ma jeszcze pierwsze ustawienia (trzy kafelki); widać je tu jako drogi. Pierwsza zmiana zapisze je jako tę listę.",
+    "empty": "Nie ma jeszcze drogi — dodaj mapę, opowieść albo kartę pracy.",
+    "up": "W górę",
+    "down": "W dół",
+    "remove": "Usuń tę drogę",
+    "which": {
+      "world": "Która mapa",
+      "episode": "Która opowieść",
+      "worksheet": "Która karta pracy"
+    },
+    "baseWorld": "mapa świata bazy wiedzy",
+    "landscape": "krajobraz",
+    "all": {
+      "episode": "wszystkie opowieści bazy wiedzy",
+      "worksheet": "wszystkie karty pracy bazy wiedzy"
+    },
+    "goneOption": "{ref} (nie ma już w bazie wiedzy)",
+    "gone": "Tej drogi nie ma już w bazie wiedzy; czytelnicy jej nie widzą.",
+    "none": {
+      "world": "Baza wiedzy nie ma mapy świata; czytelnicy nie widzą tej drogi.",
+      "episode": "Baza wiedzy nie ma opowieści; czytelnicy nie widzą tej drogi.",
+      "worksheet": "Baza wiedzy nie ma kart pracy; czytelnicy nie widzą tej drogi."
+    },
+    "role": "Napis nad drogą",
+    "ownTitle": "Własny tytuł",
+    "ownText": "Własne zdanie",
+    "add": {
+      "world": "Mapa",
+      "episode": "Opowieść",
+      "worksheet": "Karta pracy"
+    }
   }
 }

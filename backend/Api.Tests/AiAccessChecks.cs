@@ -354,6 +354,32 @@ internal static class AiAccessChecks
                 && setupDescription.Contains("cards.episodeMedia") && setupDescription.Contains("\"use\": \"episode\"")
                 && AiMcp.Instructions.Contains("example-story") && AiMcp.Instructions.Contains("guide-stories part 12") && AiMcp.Instructions.Contains("example-story-unit"),
                 "MCP get_knowledge_setup: an episode shows its flow, the flow \"use\": \"episode\", cards.episodeMedia (whole, with episodes/media and with flows); descriptions and instructions name episode flows, guide-stories part 12, example-story");
+            /* 2026-12-13 (Arbeitsräume, documentation/cogita-workspaces P4) — ein Arkusz als Arbeitsraum: der Abschnitt "worksheets" gibt die neuen
+               Schlüssel so, wie sie gespeichert sind; Anweisungen und Beschreibungen nennen guide-workspaces, example-workspace und die Codes workspace.*.
+               Seit P7 (ImportFormats.json neu geschrieben) muss der Leitfaden mit Teil 10 und example-workspace darin stehen. */
+            using var wsDoc = JsonDocument.Parse("""
+                { "v": 1, "library": "01a16af6-5a94-718f-b8b5-abdb3ab69200", "name": "Chemia", "entries": [],
+                  "setup": { "course": { "format": "recreatio.cogita.course", "version": 1, "name": "Chemia", "views": [],
+                      "worksheets": [ { "ref": "@lab/ws", "name": "Titration", "brief": { "role": "Lab analyst", "objective": "Find c." },
+                        "resources": [ { "id": "r-table", "name": "Readings", "kind": "dataset", "table": { "columns": ["V"], "rows": [[12.5]] }, "needs": ["t-vol"] } ],
+                        "methods": [ { "id": "m-titr", "name": "Titration", "towers": ["@lab/t/acids"] } ],
+                        "findings": [ { "id": "f-v", "name": "Volume", "type": "number", "task": "t-vol", "question": "@lab/q/v" } ],
+                        "phases": [ { "id": "p1", "name": "Lab", "tasks": [ { "id": "t-vol", "title": "Burette" }, { "id": "t-conc", "title": "c", "needs": ["f-v"], "uses": ["r-table"] } ] } ],
+                        "deliverable": { "title": "Report", "findings": ["f-v"], "write": true } } ] } } }
+                """);
+            var wsSnap = AiAccess.ReadSnapshot(Guid.Parse("01a16af6-5a94-718f-b8b5-abdb3ab69200"), "knowledge", wsDoc.RootElement)!;
+            var wsSection = AiMcpTools.SetupOf(wsSnap, "arkusze", 0);
+            var wsSheet = wsSection.Document["worksheets"]?[0];
+            var worldChecksTool = typeof(AiMcpTools).GetMethod(nameof(AiMcpTools.GetWorldChecks))!.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false).Cast<System.ComponentModel.DescriptionAttribute>().First().Description;
+            var wsGuide = ImportFormats.Find("guide-workspaces");
+            check(wsSection.Section == "worksheets" && wsSheet?["brief"]?["role"]?.GetValue<string>() == "Lab analyst" && wsSheet?["resources"]?[0]?["needs"]?[0]?.GetValue<string>() == "t-vol"
+                && wsSheet?["findings"]?[0]?["task"]?.GetValue<string>() == "t-vol" && wsSheet?["phases"]?[0]?["tasks"]?[1]?["needs"]?[0]?.GetValue<string>() == "f-v"
+                && wsSheet?["deliverable"]?["write"]?.GetValue<bool>() == true && wsSheet?["methods"]?[0]?["towers"]?[0]?.GetValue<string>() == "@lab/t/acids"
+                && AiMcp.Instructions.Contains("guide-workspaces") && AiMcp.Instructions.Contains("example-workspace") && AiMcp.Instructions.Contains("workspaces problems, actions, evidence and results")
+                && setupDescription.Contains("guide-workspaces") && setupDescription.Contains("deliverable")
+                && worldChecksTool.Contains("workspace.* codes") && worldChecksTool.Contains("guide-workspaces")
+                && wsGuide is not null && string.Join("\n", wsGuide.Parts).Contains("## 10. Four disciplines, one architecture") && ImportFormats.Find("example-workspace") is not null,
+                "MCP workspaces: get_knowledge_setup keeps brief, resources, methods, findings, needs and the deliverable of a worksheet; instructions and descriptions name guide-workspaces, example-workspace and workspace.*");
             using var oldBase = JsonDocument.Parse("""{ "v": 1, "library": "01a16af6-5a94-718f-b8b5-abdb3ab69200", "name": "Stara", "entries": [] }""");
             check(Fails(() => AiMcpTools.SetupOf(AiAccess.ReadSnapshot(Guid.Parse("01a16af6-5a94-718f-b8b5-abdb3ab69200"), "knowledge", oldBase.RootElement)!, null, 0)) == "not_ready"
                 && AiAccess.ReadSnapshot(Guid.Parse("01a16af6-5a94-718f-b8b5-abdb3ab69200"), "books", setupDoc.RootElement)!.Setup.ValueKind == JsonValueKind.Undefined,

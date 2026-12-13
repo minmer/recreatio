@@ -1,0 +1,149 @@
+{
+  "missing": "Nie ma tego w tej bazie: {ref}",
+  "tabs": {
+    "label": "Części warsztatu",
+    "zlecenie": "Zlecenie",
+    "zadania": "Zadania",
+    "materialy": "Materiały",
+    "metody": "Metody",
+    "notatnik": "Notatnik",
+    "wynik": "Wynik"
+  },
+  "brief": {
+    "youAre": "Twoja rola: {role}",
+    "readAll": "Przeczytaj całe zlecenie",
+    "objective": "Cel",
+    "constraints": "Warunki",
+    "success": "Udało się, gdy",
+    "toTasks": "Do zadań"
+  },
+  "list": {
+    "done": "✓ zrobione",
+    "locked": "zamknięte",
+    "read": "do przeczytania"
+  },
+  "lock": {
+    "opensWhen": "Otworzy się, gdy:",
+    "task": "zrobisz zadanie:",
+    "finding": "ustalenie „{name}” będzie sprawdzone — w",
+    "resource": "materiał „{name}” będzie otwarty — otworzy się, gdy:",
+    "doFirst": "Najpierw:",
+    "taskSays": "To zadanie jest jeszcze zamknięte. Opiera się na pracy, której jeszcze nie skończyłeś:",
+    "deliverableSays": "Wynik jest jeszcze zamknięty. Opiera się na pracy, której jeszcze nie skończyłeś:"
+  },
+  "run": {
+    "questionN": "Pytanie {n}",
+    "conclusion": "Wniosek",
+    "retry": "Jeszcze nie — spróbuj ponownie. To zadanie jest zrobione dopiero, gdy każda odpowiedź jest dobra.",
+    "inputs": "Z wcześniejszych zadań (sprawdzone wartości)",
+    "uses": "Materiały do tego zadania",
+    "methods": "Metody:",
+    "readDone": "Przeczytane",
+    "toNotebook": "Trafia do notatnika",
+    "openNotebook": "Otwórz notatnik"
+  },
+  "notebook": {
+    "lede": "To, co wpisałeś, zostaje tutaj z oceną. Dalsze zadania zawsze liczą na sprawdzonej wartości — błąd nigdy nie idzie dalej.",
+    "submitted": "Wpisałeś",
+    "verified": "Sprawdzona wartość",
+    "nothing": "jeszcze nic",
+    "empty": "(puste)",
+    "pending": "jeszcze niesprawdzone",
+    "locked": "jego zadanie jest jeszcze zamknięte",
+    "differs": "Twój wpis różni się od sprawdzonej wartości. Następne zadania używają sprawdzonej wartości.",
+    "source": {
+      "key": "z klucza odpowiedzi",
+      "own": "twoja odpowiedź, potwierdzona"
+    }
+  },
+  "findingType": {
+    "number": "liczba",
+    "text": "fakt",
+    "choice": "klasyfikacja",
+    "evidence": "dowód",
+    "conclusion": "wniosek"
+  },
+  "grade": {
+    "right": "dobrze",
+    "wrong": "źle",
+    "partly": "częściowo dobrze",
+    "open": "bez oceny"
+  },
+  "mark": {
+    "independent": "samodzielnie",
+    "assisted": "z pomocą",
+    "wrong": "źle"
+  },
+  "result": {
+    "independent": "rozwiązane samodzielnie",
+    "assisted": "rozwiązane z pomocą",
+    "partly": "rozwiązane częściowo",
+    "wrong": "nierozwiązane",
+    "open": "jeszcze nie zrobione",
+    "unrated": "zrobione, bez oceny"
+  },
+  "assessment": {
+    "title": "Ocena",
+    "none": "Jeszcze nie ma czego oceniać — najpierw odpowiedz na pytania zadań.",
+    "independentShare": "rozwiązane samodzielnie",
+    "solvedShare": "rozwiązane (samodzielnie lub z pomocą)",
+    "bar": "{independent} samodzielnie, {solved} rozwiązane łącznie",
+    "explain": "Samodzielnie = dobrze za pierwszym razem, bez podpowiedzi, pomocy i rozwiązania wzorcowego. Zadania liczą się według swojej wagi."
+  },
+  "kind": {
+    "document": "dokument",
+    "passage": "fragment źródła",
+    "dataset": "dane",
+    "measurement": "pomiar",
+    "image": "obraz",
+    "diagram": "schemat",
+    "reference": "ściąga",
+    "media": "nagranie"
+  },
+  "resources": {
+    "data": "Dane",
+    "lockedSays": "Ten materiał otworzy się później.",
+    "lockedCount": {
+      "one": "{count} materiał otworzy się później.",
+      "few": "{count} materiały otworzą się później.",
+      "many": "{count} materiałów otworzy się później.",
+      "other": "{count} materiału otworzy się później."
+    }
+  },
+  "passage": {
+    "loading": "Wczytuję fragment…",
+    "missing": "Tego fragmentu nie da się tu otworzyć ({work})."
+  },
+  "methods": {
+    "towers": "Wiedza:",
+    "groups": "Tematy:",
+    "slides": {
+      "one": "{count} slajd",
+      "few": "{count} slajdy",
+      "many": "{count} slajdów",
+      "other": "{count} slajdu"
+    },
+    "sources": {
+      "one": "{count} źródło",
+      "few": "{count} źródła",
+      "many": "{count} źródeł",
+      "other": "{count} źródła"
+    },
+    "usedBy": "Używana w:"
+  },
+  "flow": {
+    "play": "Odtwórz: {name}",
+    "back": "Wróć do zadania"
+  },
+  "deliverable": {
+    "title": "Wynik",
+    "chip": "Wynik końcowy",
+    "findings": "Twoje sprawdzone ustalenia",
+    "write": "Twój własny tekst",
+    "handIn": "Oddaj",
+    "handed": "Oddane.",
+    "edit": "Zmień i oddaj ponownie",
+    "answerFirst": "Odpowiedz na pytania powyżej, aby oddać.",
+    "model": "Odpowiedź wzorcowa"
+  }
+}

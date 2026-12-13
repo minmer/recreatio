@@ -1,0 +1,352 @@
+/**
+ * 2026-12-13 — EINE AUFGABE IM ARBEITSRAUM (documentation/cogita-workspaces/DESIGN.md §2 „Tasks", §5, §8 P1), zuerst fürs Telefon:
+ * <code>
+ *   Kopf        Phase, Titel, Text (mit den GEPRÜFTEN Werten `{{finding:…}}`), was die Aufgabe aus früheren bekommt, ihr Material, ihre
+ *               Methoden, die Hinweise (aufgedeckt = gezählt: die Antworten danach sind „mit Hilfe")
+ *   Inhalt      der Reihe nach (`taskRunModel.ts` `runView`): Text, Folien, Material, ein Ablauf, Fragen (`ContextQuestion`, Hilfe der
+ *               Basis nach einem Fehler), Rückmeldung je nach Antwort, Schluss; jede Antwort geht SOFORT in die Stelle
+ *   Ende        wie bisher: Ergebnis je Frage mit dem richtigen Wert, wo der Fehler begann, die Musterlösung, Selbstkontrolle; dazu,
+ *               was ins Heft geht (geprüft, nicht die Eingabe), „Noch einmal lösen"
+ *   zu          eine Aufgabe, deren Voraussetzungen fehlen: was fehlt, was zuerst
+ * </code>
+ */
+
+import { lazy, Suspense, useMemo, useState } from 'react';
+import { useT, type T } from '../../../core/i18n';
+import { Loading } from '../../../ui/Loading';
+import { TexText } from '../../../ui/tex/Tex';
+import type { Card } from '../../cardBasics';
+import type { FlowPosition, Learner } from '../../learn';
+import { contextVia } from '../../layers/layers';
+import { ContextQuestion, type ContextAnswer } from '../../layers/ContextQuestion';
+import { Markup, useCtx } from '../../ui';
+import type { ContentItem } from '../../workspace/workspace';
+import { resourceAvailability, taskAvailability, unlockFrontier, type Availability } from '../../workspace/workspaceGraph';
+import { askedItems, type PlannedItem, type WorkspacePlan, type WsTaskPlan } from '../../workspace/workspacePlan';
+import { hintEvent, inputsFor, verifiedValue, withFindings, type WorkspaceState } from '../../workspace/workspaceState';
+import { answerText } from '../worksheetModel';
+import { DoFirst, LockReasons, MarkChip, SlidesView, taskName, ValueText } from './bits';
+import { ResourceCard } from './ResourcesTab';
+import { SharedData } from './sheetBits';
+import {
+  firstWrong, itemLog, nextTaskAfter, offersSelfCheck, positionAfterAnswer, positionDone, positionHint, runItems, runVerdict, runView,
+  type ItemLog, type RunMode, type RunView, type WsTab
+} from './taskRunModel';
+
+const FlowItem = lazy(() => import('./FlowItem'));
+
+/** Was jede Ansicht des Raums braucht (vom `WorkspaceShell` gegeben). */
+export interface RunCtx {
+  /** Der ganze Raum (Stelle, Graph, Heft). */
+  readonly whole: WorkspacePlan;
+  /** Was gezeigt wird (mit `phase`: nur diese Phase). */
+  readonly shown: WorkspacePlan;
+  readonly mode: 'learn' | 'present';
+  readonly learner: Learner | null;
+  readonly position: FlowPosition | undefined;
+  readonly state: WorkspaceState;
+  /** Eine neue Stelle: beim Lernenden gemerkt oder (Vortrag, ohne Konto) nur in diesem Fenster. */
+  readonly write: (position: FlowPosition) => void;
+  readonly keep: boolean;
+  readonly ignoreLocks: boolean;
+  readonly cards: readonly Card[];
+  readonly openTask: (task: string) => void;
+  readonly openTab: (tab: WsTab) => void;
+  readonly toList: () => void;
+}
+
+type QuestionItem = Extract<PlannedItem, { kind: 'question' }>;
+
+/** Der Name einer Stufe/Frage (wie bisher: Formel, Zwischenwert mit Namen, Ergebnis; neu: die Beschriftung, sonst „Pytanie n"). */
+function itemName(item: QuestionItem, items: readonly PlannedItem[], t: T): string {
+  if (item.role === 'formula') return t('cogitaWorksheet.run.formula');
+  if (item.role === 'final') return t('cogitaWorksheet.run.final');
+  if (item.label !== '') return item.label;
+  const same = items.filter((c): c is QuestionItem => c.kind === 'question' && c.role === item.role);
+  const n = same.indexOf(item) + 1;
+  return item.role === 'step' ? t('cogitaWorksheet.run.stepN', { n }) : t('cogitaWorkspace.run.questionN', { n });
+}
+
+/** Der Stand der Fragen eines Laufs: eben beantwortet (bis „Dalej"), der wievielte Versuch (eine Wiederholung zeigt eine frische Karte). */
+export function useRunState() {
+  const [held, setHeld] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
+  return { held, round, hold: (key: string) => setHeld(key), release: () => { setHeld(null); setRound((n) => n + 1); }, reset: () => { setHeld(null); setRound((n) => n + 1); } };
+}
+
+/** DIE STÜCKE EINES LAUFS der Reihe nach (für eine Aufgabe und für das Ergebnis gleich). */
+export function RunEntries({ ctx, task, items, view, log, logAll, since, hints, round, held, self, onHold, onRelease }: {
+  ctx: RunCtx; task: WsTaskPlan; items: readonly PlannedItem[]; view: RunView; log: ReadonlyMap<string, ItemLog>; logAll: ReadonlyMap<string, ItemLog>;
+  since: number; hints: number; round: number; held: string | null; self: boolean; onHold: (key: string) => void; onRelease: () => void;
+}) {
+  const t = useT();
+  const { lib } = useCtx();
+  const via = contextVia('worksheet', ctx.whole.ws.id);
+  const asked = items.filter((c): c is QuestionItem & { card: Card } => c.kind === 'question' && c.card != null);
+  const resAvail = useMemo(() => resourceAvailability(ctx.whole.ws, ctx.state.done), [ctx.whole.ws, ctx.state.done]);
+  const answer = (item: QuestionItem, a: ContextAnswer) => {
+    const now = Date.now();
+    const open = item.finding !== undefined && ctx.whole.findings.get(item.finding)?.key === null;
+    const prior = logAll.get(item.key);
+    ctx.write(positionAfterAnswer(ctx.whole, ctx.position, {
+      task: task.id, item, outcome: a.outcome, given: a.given, now, taskHints: hints, open, items, since,
+      ...(prior === undefined ? {} : { prior }), ...(ctx.whole.ws.ref === undefined ? {} : { ref: ctx.whole.ws.ref })
+    }));
+    onHold(item.key);
+  };
+  const textOf = (c: Extract<ContentItem, { kind: 'text' }>) => withFindings(c.text, ctx.whole, ctx.state, '…');
+  return (
+    <div className="wsp-items" data-wsp-items={view.entries.length} data-wsp-current={view.current ?? undefined}>
+      {asked.length > 1 && (
+        <ol className="ws-dots" aria-hidden="true">
+          {asked.map((c) => {
+            const l = log.get(c.key);
+            const cls = l === undefined ? (c.key === view.current || c.key === held ? 'is-now' : '') : l.last === 'wrong' ? 'is-wrong' : 'is-right';
+            return <li key={c.key} className={cls} />;
+          })}
+        </ol>
+      )}
+      {view.entries.map((e) => {
+        const c = e.item;
+        if (c.kind === 'text') {
+          if (c.role === 'feedback') return <div key={c.key} className={`wsp-feedback${c.when === undefined ? '' : ` is-${c.when}`}`} data-wsp-feedback={c.when ?? 'any'}><Markup text={textOf(c)} /></div>;
+          if (c.role === 'conclusion') return <div key={c.key} className="wsp-conclusion" data-wsp-conclusion=""><strong>{t('cogitaWorkspace.run.conclusion')}</strong><Markup text={textOf(c)} /></div>;
+          return <div key={c.key} className="wsp-text" data-wsp-text=""><Markup text={textOf(c)} /></div>;
+        }
+        if (c.kind === 'slide') return <SlidesView key={c.key} slides={c.slides} />;
+        if (c.kind === 'resource') {
+          const r = ctx.whole.ws.resources.find((x) => x.id === c.resource);
+          if (r === undefined) return <p key={c.key} className="cg-muted">{t('cogitaWorkspace.missing', { ref: c.resource })}</p>;
+          return <ResourceCard key={c.key} resource={r} avail={ctx.ignoreLocks ? undefined : resAvail.get(r.id)} plan={ctx.whole} done={ctx.state.done} open onOpen={ctx.openTask} />;
+        }
+        if (c.kind === 'flow') {
+          return <Suspense key={c.key} fallback={<Loading />}><FlowItem flowRef={c.flow} owner={ctx.whole.ws.id} cards={ctx.cards} learner={ctx.mode === 'learn' ? ctx.learner : null} /></Suspense>;
+        }
+        if (c.kind !== 'question' || c.card == null) return null;
+        const name = itemName(c, items, t);
+        if (e.state === 'answered') {
+          return (
+            <div key={c.key} className="wsp-answered" data-wsp-answered={c.key} data-wsp-mark={e.log?.last}>
+              <span className="wsp-answered-name">{name}</span>
+              {e.log !== undefined && <MarkChip mark={e.log.last} />}
+            </div>
+          );
+        }
+        const n = asked.indexOf(c as QuestionItem & { card: Card }) + 1;
+        const head = self ? t('cogitaWorksheet.run.selfResult') : `${t('cogitaWorksheet.run.stageOf', { n, count: asked.length })} · ${name}`;
+        const last = n >= asked.length;
+        const retrying = e.state === 'current' && e.retry === true;
+        return (
+          <div key={`${c.key}:${round}`} className="wsp-question" data-wsp-question={c.key} data-wsp-question-state={e.state}>
+            {retrying && <p className="wsp-retry" role="status" data-wsp-retry="">{t('cogitaWorkspace.run.retry')}</p>}
+            <ContextQuestion lib={lib} learner={ctx.learner} card={c.card} via={via} record={ctx.mode === 'learn'}
+              head={<p className="ws-stage-head" data-worksheet-stage={c.role === 'question' ? 'step' : c.role}>{head}</p>}
+              nextLabel={last && task.complete !== 'correct' ? t('cogitaWorksheet.run.toSummary') : t('cogitaWorksheet.run.nextStep')}
+              onAnswered={(a) => { if (held !== c.key) answer(c, a); }}
+              extra={c.role === 'step' && !last ? <p className="cg-muted ws-carry">{t('cogitaWorksheet.run.carryOn')}</p> : undefined}
+              onDone={onRelease} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Was die Aufgabe aus früheren bekommt: die GEPRÜFTEN Werte ihrer Voraussetzungen (nie die eigene Eingabe). */
+function Inputs({ ctx, task }: { ctx: RunCtx; task: string }) {
+  const t = useT();
+  const list = inputsFor(ctx.whole, ctx.state, task);
+  if (list.length === 0) return null;
+  return (
+    <section className="wsp-inputs" data-wsp-inputs={list.length}>
+      <h4>{t('cogitaWorkspace.run.inputs')}</h4>
+      <ul>
+        {list.map(({ finding, verified }) => (
+          <li key={finding.id} data-wsp-input={finding.id} data-wsp-input-ready={verified !== null || undefined}>
+            <span>{finding.name}</span>
+            {verified === null ? <span className="cg-muted">{t('cogitaWorkspace.notebook.pending')}</span> : <ValueText value={verified.value} />}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Eine Aufgabe, die noch zu ist: was fehlt, was zuerst. */
+function LockedTask({ ctx, task, avail }: { ctx: RunCtx; task: WsTaskPlan; avail: Availability }) {
+  const t = useT();
+  return (
+    <article className={`ws-task ws-purpose-${task.phase?.purpose ?? 'core'} is-locked`} data-worksheet-task-run={task.id} data-wsp-locked="">
+      <header className="ws-task-head">
+        <h3 className="wsp-locked-head">{taskName(t, ctx.whole, task.id)}</h3>
+      </header>
+      <p>{t('cogitaWorkspace.lock.taskSays')}</p>
+      <LockReasons reasons={avail.reasons} plan={ctx.whole} onOpen={ctx.openTask} />
+      <DoFirst tasks={unlockFrontier(ctx.whole.ws, ctx.state.done, task.id)} plan={ctx.whole} onOpen={ctx.openTask} />
+      <button type="button" className="wk-btn wk-btn-line ws-wide" onClick={ctx.toList} data-worksheet-back="">{t('cogitaWorksheet.run.toSheet')}</button>
+    </article>
+  );
+}
+
+/** EINE AUFGABE: offen → ihr Lauf; erledigt → ihre Zusammenfassung (mit „Noch einmal"); zu → was fehlt. */
+export function TaskRun({ ctx, task }: { ctx: RunCtx; task: WsTaskPlan }) {
+  const t = useT();
+  const id = task.id;
+  const isDone = ctx.state.done.has(id);
+  const [since, setSince] = useState(0);
+  const logAll = useMemo(() => itemLog(ctx.position, id), [ctx.position, id]);
+  const log = useMemo(() => (since === 0 ? logAll : itemLog(ctx.position, id, since)), [ctx.position, id, since, logAll]);
+  const offerSelf = offersSelfCheck(task);
+  const [how, setHow] = useState<RunMode | null>(() => (offerSelf && logAll.size === 0 && !isDone ? null : 'steps'));
+  const [summary, setSummary] = useState(isDone);
+  const run = useRunState();
+  const items = useMemo(() => runItems(task, how ?? 'steps'), [task, how]);
+  const view = runView(items, log, { held: run.held, complete: task.complete });
+  const hints = ctx.state.hints.get(id) ?? 0;
+  const w = task.task!;
+  const ws = ctx.whole.ws;
+  const next = nextTaskAfter(ctx.whole, ctx.shown, ctx.state, id, ctx.ignoreLocks);
+  const nextAct = next === null ? null : { label: t('cogitaWorksheet.run.nextTask', { n: next.n }), go: () => ctx.openTask(next.id) };
+  const showSummary = summary || (view.complete && run.held === null && view.asked > 0);
+  const again = () => { setSince(Date.now()); setHow(offerSelf ? null : 'steps'); setSummary(false); run.reset(); };
+  const showHint = () => ctx.write(positionHint(ctx.whole, ctx.position, hintEvent(id, hints + 1), Date.now(), ws.ref));
+  const uses = w.uses.map((u) => ws.resources.find((r) => r.id === u)).filter((r) => r !== undefined);
+  const methods = w.methods.map((m) => ws.methods.find((x) => x.id === m)).filter((m) => m !== undefined);
+  const resAvail = useMemo(() => resourceAvailability(ws, ctx.state.done), [ws, ctx.state.done]);
+  const avail = useMemo(() => taskAvailability(ws, ctx.state.done), [ws, ctx.state.done]);
+
+  const lock = isDone || ctx.ignoreLocks ? undefined : avail.get(id);
+  if (lock !== undefined && lock.state === 'locked') return <LockedTask ctx={ctx} task={task} avail={lock} />;
+
+  return (
+    <article className={`ws-task ws-purpose-${task.phase?.purpose ?? 'core'}`} data-worksheet-task-run={id} data-worksheet-how={how ?? 'choose'} data-wsp-summary={showSummary || undefined}>
+      <header className="ws-task-head">
+        {task.phase !== null && <span className="ws-chip">{task.phase.name} · {t(`cogitaWorksheet.purpose.${task.phase.purpose}`)}</span>}
+        <h3>{taskName(t, ctx.whole, id)}</h3>
+      </header>
+      {w.text !== '' && <div className="ws-task-text"><Markup text={withFindings(w.text, ctx.whole, ctx.state, '…')} /></div>}
+      <Inputs ctx={ctx} task={id} />
+      {!ws.extended && <SharedData data={ws.data} />}
+      {uses.length > 0 && (
+        <section className="wsp-uses" data-wsp-uses={uses.length}>
+          <h4>{t('cogitaWorkspace.run.uses')}</h4>
+          {uses.map((r) => <ResourceCard key={r.id} resource={r} avail={ctx.ignoreLocks ? undefined : resAvail.get(r.id)} plan={ctx.whole} done={ctx.state.done} onOpen={ctx.openTask} />)}
+        </section>
+      )}
+      {methods.length > 0 && (
+        <p className="wsp-methods-line" data-wsp-task-methods={methods.length}>
+          <span className="cg-muted">{t('cogitaWorkspace.run.methods')}</span>
+          {methods.map((m) => <button key={m.id} type="button" className="wsp-chip is-method" onClick={() => ctx.openTab('metody')} data-wsp-method-link={m.id}>{m.name}</button>)}
+        </p>
+      )}
+      {w.hints.length > 0 && !showSummary && (
+        <div className="ws-hints" data-worksheet-hints={hints}>
+          {w.hints.slice(0, hints).map((h, i) => <p key={i} className="ws-hint"><strong>{t('cogitaWorksheet.run.hintN', { n: i + 1 })}</strong> <TexText text={h} /></p>)}
+          {hints < w.hints.length && <button type="button" className="wk-link-btn" onClick={showHint} data-worksheet-hint="">{t('cogitaWorksheet.run.showHint', { n: hints + 1, count: w.hints.length })}</button>}
+        </div>
+      )}
+      {how === null && !showSummary && (
+        <div className="ws-how" role="group" aria-label={t('cogitaWorksheet.run.howTitle')}>
+          <p>{t('cogitaWorksheet.run.howTitle')}</p>
+          <button type="button" className="wk-btn ws-wide" onClick={() => setHow('steps')} data-worksheet-how-steps="">{t('cogitaWorksheet.run.howSteps')}</button>
+          <button type="button" className="wk-btn wk-btn-line ws-wide" onClick={() => setHow('self')} data-worksheet-how-self="">{t('cogitaWorksheet.run.howSelf')}</button>
+        </div>
+      )}
+      {how !== null && !showSummary && (
+        <RunEntries ctx={ctx} task={task} items={items} view={view} log={log} logAll={logAll} since={since} hints={hints} round={run.round} held={run.held}
+          self={how === 'self'} onHold={run.hold} onRelease={run.release} />
+      )}
+      {how !== null && !showSummary && view.complete && run.held === null && view.asked === 0 && (
+        <div className="ws-actions">
+          {!isDone
+            ? <button type="button" className="wk-btn ws-wide" onClick={() => ctx.write(positionDone(ctx.whole, ctx.position, id, Date.now(), ws.ref))} data-wsp-read-done="">{t('cogitaWorkspace.run.readDone')}</button>
+            : <p className="ws-finished" role="status">{t('cogitaWorkspace.list.done')}</p>}
+          {isDone && nextAct !== null && <button type="button" className="wk-btn ws-wide" onClick={nextAct.go} data-worksheet-next-task="">{nextAct.label}</button>}
+          <button type="button" className="wk-btn wk-btn-line ws-wide" onClick={ctx.toList} data-worksheet-back="">{t('cogitaWorksheet.run.toSheet')}</button>
+        </div>
+      )}
+      {showSummary && <TaskSummary ctx={ctx} task={task} items={items} log={log} self={how === 'self'} next={nextAct} onAgain={again} />}
+    </article>
+  );
+}
+
+/** Nach der Aufgabe: jede Frage mit ihrem Ergebnis und dem richtigen Wert, wo der Fehler begann, was ins Heft geht, die Musterlösung. */
+function TaskSummary({ ctx, task, items, log, self, next, onAgain }: {
+  ctx: RunCtx; task: WsTaskPlan; items: readonly PlannedItem[]; log: ReadonlyMap<string, ItemLog>; self: boolean; next: { label: string; go: () => void } | null; onAgain: () => void;
+}) {
+  const t = useT();
+  const all = askedItems(task);
+  /* Selbstkontrolle: alle Werte zum Vergleich (auch die, die nicht gefragt wurden). */
+  const shown = self ? all : all.filter((c) => items.includes(c));
+  const verdict = runVerdict(shown, log);
+  const fail = self ? null : firstWrong(shown, log);
+  const failItem = fail === null ? undefined : shown.find((c) => c.key === fail);
+  const [compared, setCompared] = useState<'same' | 'differs' | null>(null);
+  const findings = ctx.whole.ws.findings.filter((f) => f.task === task.id);
+  const conclusions = task.items.filter((c): c is Extract<ContentItem, { kind: 'text' }> => c.kind === 'text' && c.role === 'conclusion');
+  const solution = task.task?.solution;
+  return (
+    <section className="ws-summary" data-worksheet-summary={verdict} data-worksheet-first-fail={fail ?? undefined}>
+      {verdict !== 'open' && <p className={`ws-verdict is-${verdict}`} role="status">{t(`cogitaWorksheet.run.verdict.${verdict}`)}</p>}
+      {failItem !== undefined && <p className="ws-fail" data-worksheet-fail-stage={failItem.role === 'question' ? 'step' : failItem.role}>{t('cogitaWorksheet.run.failedAt', { step: itemName(failItem, all, t) })}</p>}
+      {shown.length > 0 && <h4>{self ? t('cogitaWorksheet.run.compareTitle') : t('cogitaWorksheet.run.values')}</h4>}
+      {shown.length > 0 && (
+        <ul className="ws-values">
+          {shown.map((c) => {
+            const l = log.get(c.key);
+            return (
+              <li key={c.key} className={l === undefined ? '' : l.last === 'wrong' ? 'is-wrong' : 'is-right'}>
+                <span className="ws-value-label">{itemName(c, all, t)}</span>
+                <span className="ws-value"><TexText text={answerText(c.card)} /></span>
+                {l !== undefined && <span className="ws-value-mark" aria-label={l.last === 'wrong' ? t('cogitaWorksheet.run.wrong') : t('cogitaWorksheet.run.right')}>{l.last === 'wrong' ? '✗' : '✓'}</span>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {conclusions.length > 0 && !self && conclusions.map((c) => (
+        <div key={c.key} className="wsp-conclusion" data-wsp-conclusion=""><strong>{t('cogitaWorkspace.run.conclusion')}</strong><Markup text={withFindings(c.text, ctx.whole, ctx.state, '…')} /></div>
+      ))}
+      {findings.length > 0 && (
+        <section className="wsp-to-notebook" data-wsp-to-notebook={findings.length}>
+          <h4>{t('cogitaWorkspace.run.toNotebook')}</h4>
+          <ul>
+            {findings.map((f) => {
+              const v = verifiedValue(ctx.whole, ctx.state, f.id);
+              return (
+                <li key={f.id} data-wsp-verified={f.id}>
+                  <span>{f.name}</span>
+                  {v === null ? <span className="cg-muted">{t('cogitaWorkspace.notebook.pending')}</span> : <ValueText value={v.value} />}
+                </li>
+              );
+            })}
+          </ul>
+          <button type="button" className="wk-link-btn" onClick={() => ctx.openTab('notatnik')} data-wsp-to-notebook-open="">{t('cogitaWorkspace.run.openNotebook')}</button>
+        </section>
+      )}
+      {solution !== undefined && (
+        <details className="ws-solution" open={self || verdict === 'partly' || verdict === 'wrong'} data-worksheet-solution="">
+          <summary>{t('cogitaWorksheet.run.solution')}</summary>
+          <Markup text={solution} />
+        </details>
+      )}
+      {self && (
+        <div className="ws-compare" role="group" aria-label={t('cogitaWorksheet.run.compareAsk')}>
+          {compared === null ? (
+            <>
+              <p>{t('cogitaWorksheet.run.compareAsk')}</p>
+              <button type="button" className="wk-btn wk-btn-line" onClick={() => setCompared('same')} data-worksheet-compare="same">{t('cogitaWorksheet.run.compareSame')}</button>
+              <button type="button" className="wk-btn wk-btn-line" onClick={() => setCompared('differs')} data-worksheet-compare="differs">{t('cogitaWorksheet.run.compareDiffers')}</button>
+            </>
+          ) : <p className="cg-muted" role="status">{compared === 'same' ? t('cogitaWorksheet.run.compareSameSays') : t('cogitaWorksheet.run.compareDiffersSays')}</p>}
+        </div>
+      )}
+      <div className="ws-actions">
+        {next !== null && <button type="button" className="wk-btn ws-wide" onClick={next.go} data-worksheet-next-task="">{next.label}</button>}
+        <button type="button" className={next === null ? 'wk-btn ws-wide' : 'wk-btn wk-btn-line ws-wide'} onClick={ctx.toList} data-worksheet-back="">{t('cogitaWorksheet.run.toSheet')}</button>
+        {all.length > 0 && <button type="button" className="wk-link-btn" onClick={onAgain} data-wsp-again="">{t('cogitaWorksheet.run.again')}</button>}
+      </div>
+    </section>
+  );
+}
+

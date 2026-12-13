@@ -1,0 +1,210 @@
+# The guide: workspaces — problems, actions, evidence and results
+
+*Guide `guide-workspaces` for every AI agent that builds a problem-solving workspace in Recreatio/Cogita — a laboratory, an engineering mission, a historical investigation, a literary analysis, a proof, a design task. State: 13 December 2026. Read `guide-good-world` first (what a good world is) and `guide-layers` (the layers and the knowledge model); the exact syntax of every key is in the `knowledge-base` format, section "Workspaces" — this guide says what to build and why. A short importable example: `example-workspace`.*
+
+## 1. Three layers, three jobs
+
+| Layer | Organizes | Its unit | The learner … |
+|---|---|---|---|
+| **World** (towers, groups, flows) | **knowledge** and its conceptual prerequisites | a tower — one thing to understand | learns and is reviewed |
+| **Episode** (audio play, film, story) | **events** and narrative progression | a segment or a step of a story | listens, reads, decides as a character |
+| **Workspace** (a worksheet with brief, resources, findings) | **problems, actions, evidence and results** | a task that turns inputs into a finding | investigates, measures, argues, produces a result |
+
+Keep them apart. A workspace does **not** teach a tower from scratch — its **methods** point at the towers and library sources that teach what is needed, and the help after a mistake comes from the base as everywhere (`guide-layers` 1). An episode does not ask the learner to produce evidence; a world does not hand him a dataset to analyse. When a design mixes them, split it: the concepts go into towers, the story into an episode, the problem into a workspace — all three over the same towers and question groups.
+
+A workspace is the doc kind `worksheet` (list `worksheets`; `workspaces` is accepted on import). **Every old worksheet already is a workspace** — without edges, findings or a deliverable. Nothing must be converted; add the new keys only where the problem needs them.
+
+## 2. When a workspace — and when not
+
+Build a workspace when the owner wants the learner to **solve one problem with material**: determine a quantity from measurements, identify a substance, date and interpret a document, argue an interpretation with quotations, design something that meets requirements. Typical signs: there is a role ("you are the lab analyst"), material to work with, intermediate results that later steps use, and a final product.
+
+Do not build a workspace for:
+- **learning a concept** — that is a tower with its self-study path (`guide-good-world`);
+- **a sequence of unrelated exercises** — that is a plain worksheet (phases with tasks, no findings) or a revision;
+- **a story** — that is an episode (`guide-layers` 4, `guide-stories` part 12).
+
+**Ask the owner first** (one short message, in his language): who the learner is (age, level, alone or in a class), what the problem is and what counts as solved, which material exists (documents, measurements, a library work, images — the files can come later), which towers the learner should already know, how long it may take (typical: 20–60 minutes, 3–8 tasks), and whether it will be printed.
+
+## 3. The brief
+
+The brief is what the learner rereads whenever he is lost. Write it as a commission, not as a lesson.
+
+- `role` — who the learner is in this problem: *test engineer*, *lab analyst*, *archivist*, *critic*. One noun phrase.
+- `objective` — one sentence, the result that must come out: *"Determine g from the drop test."*
+- `context` — the situation in 2–5 sentences (markup). Concrete place, concrete reason.
+- `constraints` — what the learner may and may not use or assume (*"Neglect air resistance."*, *"Only the charter and the later letter."*).
+- `success` — how success is recognized, checkable: *"g within 2 % of 9.81 m/s²"*, *"a thesis supported by two marked lines"*.
+
+Never put answers, values to be found or the method into the brief.
+
+## 4. Resources
+
+Resources are the material: documents, source passages, datasets, measurements, images, diagrams, reference values. What the app shows depends only on the keys present — `text` (markup with tables, ```` ```chart ````, `$…$`), `passage` (a place in a Library work: `{"work": "@lib/…", "locator": "…"}`), `table` (columns + rows), `values` (symbol, name, value, unit), `media`, `graphic`, `slides`. `kind` is only a display hint.
+
+**Initially available or unlocked.** A resource with `needs` opens only when those tasks are done or those findings verified. Unlock material **by findings** when the material would spoil an earlier task or when getting it is part of the investigation:
+
+- the full measurement table after the learner has read one value himself;
+- the later letter after the charter has been dated;
+- the second stanza after the thesis about the first has been stated.
+
+Do not lock material only to force an order — that is what task `needs` are for. Everything a task `uses` must be open when the task should be open: a used resource that is still locked locks the task too.
+
+Rules: one resource = one thing the learner can point at; give every resource a short `name` (it appears in "needs" lines and in print); never put the solution into a resource; JSON first — declare media and name library works by `@name`, the files and texts can follow.
+
+## 5. Methods
+
+A method explains **how** to investigate — titration, uniform acceleration, external and internal source criticism, close reading — in a few sentences, and links to where it is taught: `towers` and `groups` (the base towers and question groups), base `slides`, `flows`, and Library `sources` (`{work, locator}`). Tasks name the methods they use in `methods`; methods are always open.
+
+- Keep the text short: what the method does, what it needs, its typical mistake. The full teaching lives in the tower.
+- Link the towers the learner must know before the workspace. A workspace whose methods link no tower is a sign that the knowledge it needs is not in the world yet — build those towers first.
+
+## 6. Tasks and the graph
+
+The central mechanism is a **directed acyclic graph**: tasks consume resources and previous findings and produce new findings.
+
+- `needs` — the tasks that must be done and the findings that must be verified first. Name **findings** rather than tasks when a task only needs a value: it states what really flows.
+- `uses` — the resources the task works with.
+- Tasks with no path between them are **independent** and may be done in any order — design for that. A good workspace has at least two independent starts (measure and look up; date and classify) and joins them later. A pure chain is a worksheet in disguise.
+- A locked task stays visible with what is still missing and the open tasks to do first — so every `needs` must be something the learner can understand from task names and finding names.
+- Size: one task = one action with one main question and the finding it produces. 3–8 tasks for 20–60 minutes; split a task that asks more than three questions.
+- `content` is the task in order: an explanation, the resource shown inline, the question (with `finding` when its answer submits one), `feedback` for right and wrong, a `conclusion` after the questions, a `flow` for a longer guided part, `slides`. The old `steps`/`final`/`formula` still work and are asked after the content.
+- `complete: "correct"` only where a later task cannot work without the learner having understood this one (a classification the rest builds on); retries then count as assisted.
+- `weight` — what the task counts in the assessment (default 1; 2–3 for the task that carries the problem).
+
+## 7. Findings: submitted versus verified
+
+A finding is a persistent output of a task: a number with a unit, a fact, an observation, a classification, evidence, a conclusion. Each has exactly one producing `task` and usually the `question` whose answer submits it.
+
+**Submitted ≠ verified.** What the learner typed stays in his notebook with its grade. What later tasks, `{{finding:id}}` in markup and the deliverable use is the **verified** value — once the producing task is done, the key: the finding's `value`, else the question's correct answer. A wrong burette reading never spoils the concentration task; a wrong date never misdates the interpretation. This is what makes independent work fair: an early mistake costs that task, not the whole problem.
+
+- Write `{{finding:f-v}}` in the text of the task that uses it ("With V = {{finding:f-v}} …"); before verification it shows "…". A task that shows a finding must also list it in its `needs` — otherwise the task may open before the value exists.
+- `verify: "own"` where several answers are right (a thesis, a free classification) or where the learner's own measurement should travel on — the own answer is used when it was graded right, else the key.
+- A finding with a `value` and **no question** is given when its task is done: a measurement handed over by the lab assistant, the date printed on a document. Use it sparingly.
+- Types: `number` (with `unit`), `text`, `choice`, `evidence` (a passage with lines, or a resource), `conclusion`. The question's form must fit: number → `number`; classification → `one`/`many`; evidence → `lines`/`label`/`span` on a passage; reconstruction → `order`/`text`/`date`.
+
+## 8. The deliverable
+
+The deliverable is the final solution: a report, a reconstruction, an interpretation, a design. It assembles the verified `findings` in the order you give, may ask graded questions (`content` — a final check the computer can grade), lets the learner write his own text (`write: true` — kept, not graded) and shows the `model` answer after he submits. `needs` defaults to the tasks of its findings.
+
+Write the `model` as the deliverable a good learner would write — with the findings in it — not as a list of answers.
+
+## 9. Assessment
+
+The assessment is computed, never authored: per question the first and the best attempt — **independent** (right at the first try, without hints, help or the solution), **assisted** (right otherwise), **wrong**; per task independent / assisted / partly / wrong / open; the whole by task weight. So:
+
+- grade only what the computer can grade (number + unit with `tolerance` and `sigFigs`; one/many; lines on a passage; order; date) — open writing belongs in `write`;
+- give task `hints` and per-option `feedback`: a hint makes the answer assisted, not wrong — the learner keeps going;
+- every question of the workspace is an ordinary question (`"scope": "worksheet"`, `"owner"` = the workspace) in a **group with a base member** (`layer.boundNoBase`), so the knowledge it shows counts for the towers.
+
+## 10. Four disciplines, one architecture
+
+The app knows no subject. Physics calculations, chemical measurements, historical evidence and literary arguments differ only in the question forms, the resource keys, the finding types and the words. Short illustrative snippets — patterns, not courses:
+
+**Physics — an engineering mission.** A measured value flows into a calculation; the table opens after the learner has read one value himself.
+
+```json
+{ "brief": { "role": "Test engineer", "objective": "Determine g from a drop test.", "success": ["g within 2 % of 9.81 m/s²"] },
+  "resources": [ { "id": "r-data", "name": "Timing table", "kind": "dataset",
+                   "table": { "columns": ["h [m]", "t [s]"], "rows": [[1, 0.45], [2, 0.64]] }, "needs": ["t-read"] } ],
+  "findings": [ { "id": "f-t", "name": "Fall time (2 m)", "type": "measurement", "unit": "s", "task": "t-read", "question": "@fall/q/t" },
+                { "id": "f-g", "name": "g", "type": "number", "task": "t-g", "question": "@fall/q/g" } ],
+  "phases": [ { "id": "p1", "name": "Experiment", "tasks": [
+    { "id": "t-read", "title": "Read the timing", "methods": ["m-kin"] },
+    { "id": "t-g", "title": "Compute g", "needs": ["f-t"], "uses": ["r-data"],
+      "content": [ { "text": "With t = {{finding:f-t}}:" }, { "question": "@fall/q/g", "finding": "f-g" },
+                   { "text": "g is the same for every height.", "role": "conclusion" } ] } ] } ] }
+```
+
+**Chemistry — a laboratory.** Two independent starts (the burette and the litmus test) join in the report; the concentration counts double.
+
+```json
+{ "findings": [ { "id": "f-v", "name": "Volume used", "type": "quantity", "unit": "mL", "task": "t-vol", "question": "@lab/q/v" },
+                { "id": "f-c", "name": "Concentration", "type": "quantity", "task": "t-conc", "question": "@lab/q/c" },
+                { "id": "f-kind", "name": "Sample is", "type": "classification", "task": "t-litmus", "question": "@lab/q/kind" } ],
+  "phases": [ { "id": "p1", "name": "Lab", "tasks": [
+    { "id": "t-vol", "title": "Read the burette" },
+    { "id": "t-litmus", "title": "Litmus test", "complete": "correct" },
+    { "id": "t-conc", "title": "Concentration", "needs": ["finding:f-v"], "weight": 2, "hints": ["c = n / V"] } ] } ],
+  "deliverable": { "title": "Lab report", "findings": ["f-c", "f-kind"], "write": true, "model": "c = 0.125 mol/L; the sample is acidic." } }
+```
+
+**History — an investigation of a source.** The charter is a Library passage; a later letter opens once the charter is dated; the conclusion needs both the date and the kind of source.
+
+```json
+{ "brief": { "role": "Archivist", "objective": "Date and classify the charter, then say what it shows." },
+  "resources": [ { "id": "r-charter", "name": "Charter", "kind": "passage", "passage": { "work": "@lib/charter", "locator": "s. 3" } },
+                 { "id": "r-letter", "name": "A later letter", "kind": "document", "text": "A letter of 1290 mentions the town.", "needs": ["f-date"] } ],
+  "methods": [ { "id": "m-crit", "name": "Source criticism", "towers": ["@hist/t/sources"], "sources": [ { "work": "@lib/handbook", "locator": "ch. 2" } ] } ],
+  "phases": [ { "id": "p1", "name": "Source work", "tasks": [
+    { "id": "t-date", "title": "Date it", "uses": ["r-charter"], "methods": ["m-crit"] },
+    { "id": "t-src", "title": "Classify it", "uses": ["r-charter"], "methods": ["m-crit"] },
+    { "id": "t-claim", "title": "Conclude", "needs": ["f-date", "f-src"], "content": [ { "resource": "r-letter" }, { "question": "@hist/q/claim" } ] } ] } ] }
+```
+
+**Literature — an argued interpretation.** Evidence is marked lines of the poem; the thesis may be the learner's own when it was graded right; the deliverable is his own text next to a model.
+
+```json
+{ "resources": [ { "id": "r-poem", "name": "The poem", "kind": "passage", "passage": { "work": "@lib/poem", "locator": "1-8" } } ],
+  "findings": [ { "id": "f-ev", "name": "Evidence", "type": "evidence", "task": "t-ev", "question": "@lit/q/lines" },
+                { "id": "f-thesis", "name": "Thesis", "type": "thesis", "task": "t-thesis", "question": "@lit/q/thesis", "verify": "own" } ],
+  "phases": [ { "id": "p1", "name": "Argument", "tasks": [
+    { "id": "t-ev", "title": "Find the evidence", "uses": ["r-poem"] },
+    { "id": "t-thesis", "title": "State the thesis", "needs": ["f-ev"] } ] } ],
+  "deliverable": { "title": "Interpretation", "findings": ["f-ev", "f-thesis"], "write": true, "model": "The speaker doubts (lines 3–4) …" } }
+```
+
+Mathematics works the same way: a given configuration as a resource, lemmas as findings (`conclusion`, or `number` for computed values), the proof as the deliverable with `write: true` and a model proof.
+
+## 11. Print and answer key
+
+A workspace prints (A4, the browser's print to PDF): the brief, the resources (text, values, tables; a passage as work + locator, media and graphics by name; a locked resource is marked "open after …"), the methods, every task with its explanations, prompts, answer lines and a "needs" line, an empty notebook table of the findings and lines for the deliverable. The student sheet never shows a key value, feedback, conclusion, solution or model; the separate answer key has them all. So:
+
+- every task should be solvable on paper with the printed material (a `flow` item is marked "in the app");
+- give `space` where the learner calculates or writes;
+- old worksheets print exactly as before.
+
+## 12. Process
+
+1. Ask the owner (2). Make sure the towers the methods need exist (`get_knowledge_setup`, `search_entries`); build missing ones first (`guide-good-world`).
+2. Draft the graph on one line per task — *task: needs → produces* — and show it to the owner before writing JSON. Look for independent starts and for a finding nobody uses.
+3. Write the base questions of each group first, then the workspace's bound variants (`"scope": "worksheet"`, `"owner"`, same `group`, same `about`).
+4. Write the workspace JSON (`example-workspace` shows every key). JSON first: media declared, Library works by `@name`.
+5. `check_import` (format `knowledge-base`) — zero errors; explain every warning. After the owner's import: `get_knowledge_setup` section `worksheets`, `get_world_checks` with code `workspace.` and `layer.`.
+
+## 13. Checks
+
+| Code | Weight | Means | Fix |
+|---|---|---|---|
+| `workspace.cycle` | must | tasks need each other in a circle | break the circle: one of them needs a finding the other does not produce |
+| `workspace.unknownNeed` | must | `needs` names no task and no finding | fix the id (`task:` / `finding:` to disambiguate) |
+| `workspace.unknownResource` | must | `uses` or a `resource` item names no resource | fix the id or add the resource |
+| `workspace.unknownMethod` | must | `methods` names no method | fix the id or add the method |
+| `workspace.unknownFinding` | must | a content item or the deliverable names no finding | fix the id or add the finding |
+| `workspace.duplicateId` | must | the same id twice among tasks, findings, resources, methods | rename one |
+| `workspace.reservedId` | must | an id starts with `~` or contains `\|` | rename it |
+| `workspace.findingNoTask` | must | a finding without a producing `task` (or an unknown one) | name its task |
+| `workspace.findingNoValue` | must | no question, no value and no item names it | add the question or a `value` |
+| `workspace.findingElsewhere` | must | an item of one task claims a finding of another task | move the item or change the finding's `task` |
+| `workspace.questionMissing` | must | a content question does not exist | fix the `@name` or write the question |
+| `workspace.passageInvalid` | must | a Library passage (resource, method source, evidence value) has no `work`, or its `work` is an entry of this base that is not a work | name the Library work by `@name` |
+| `workspace.deliverableEmpty` | should | a deliverable with no findings, no content items and no own text (`write`) | give it something to produce |
+| `workspace.findingForm` | should | the question's form does not fit the finding's type | change the type or the question |
+| `workspace.taskEmpty` | should | a task of a workspace with no content and no question | give it content or remove it |
+| `workspace.resourceEmpty` | should | a resource that shows nothing (no text, table, values, passage, media, graphic or slides) | give it content or remove it |
+| `workspace.findingUnused` | info | a finding no task or resource `needs` and the deliverable does not assemble | use it, or drop it |
+
+The `layer.*` checks of worksheets apply too (`guide-layers` 9): bound questions need `owner`, `group` and a base member; a link of a resource, method or content item that points nowhere is `layer.linkGone`, a question bound to another owner `layer.otherOwner`, a resource medium without its file `layer.mediaNoFile` (info) and an unreadable one `layer.mediaUnreadable` (must).
+
+## 14. Checklist
+
+- [ ] The owner was asked; the problem, the learner and "solved" are clear.
+- [ ] It is a problem (actions, evidence, result), not a concept (tower) or a story (episode).
+- [ ] The brief has role, objective, context, constraints and checkable success criteria — no answers in it.
+- [ ] Every task names what it `needs` and what it `uses`; at least two independent starts; no cycle.
+- [ ] Locked resources open by findings only where the material would spoil or is part of the investigation.
+- [ ] Methods link the towers and Library sources that teach them; those towers exist.
+- [ ] Every finding has one producing task and a question (or a given `value`); later tasks use `{{finding:…}}` and never the raw input.
+- [ ] Every question is graded by the computer, bound to the workspace, in a group with a base member.
+- [ ] The deliverable assembles the findings, has a final check and a model.
+- [ ] It is solvable on paper with the printed material; `space` where the learner writes.
+- [ ] `check_import`: no error; `get_world_checks` after the import: no `workspace.*` or `layer.*` must finding.

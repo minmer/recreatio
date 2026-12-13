@@ -1,0 +1,53 @@
+{
+  "format": "recreatio.cogita.course",
+  "version": 1,
+  "name": "Workspaces — every workspace check fires once (validation fixture)",
+  "kinds": [
+    { "ref": "@wb/k/topic", "name": "Topic", "label": "{name}", "fields": [
+      { "key": "name", "label": "Name", "type": "line" }
+    ] }
+  ],
+  "entities": [
+    { "ref": "@wb/t/topic", "kinds": ["@wb/k/topic"], "data": { "name": "Measuring" } },
+    { "ref": "@wb/q/base-num", "kinds": ["question"], "data": { "form": "number", "prompt": "3 + 4 = ?", "answers": ["7"], "about": ["@wb/t/topic"], "group": "wb/num" } },
+    { "ref": "@wb/q/base-one", "kinds": ["question"], "data": { "form": "one", "prompt": "Pick the even number.", "options": ["4", "5"], "correct": [0], "about": ["@wb/t/topic"], "group": "wb/one" } },
+    { "ref": "@wb/q/num", "kinds": ["question"], "data": { "form": "number", "prompt": "Read the scale.", "answers": ["12"], "unit": "g", "group": "wb/num", "scope": "worksheet", "owner": "@wb/ws/a" } },
+    { "ref": "@wb/q/one", "kinds": ["question"], "data": { "form": "one", "prompt": "Which sample is heavier?", "options": ["A", "B"], "correct": [0], "group": "wb/one", "scope": "worksheet", "owner": "@wb/ws/a" } }
+  ],
+  "worksheets": [
+    {
+      "ref": "@wb/ws/a", "name": "Broken lab", "subject": "any",
+      "brief": { "objective": "Every rule of the workspace checks fires once here." },
+      "resources": [
+        { "id": "r-doc", "name": "Procedure", "kind": "document", "text": "Weigh both samples." },
+        { "id": "r-empty", "name": "Nothing here", "kind": "document" },
+        { "id": "r-badpass", "name": "Lost passage", "kind": "passage", "text": "See the passage.", "passage": { "locator": "s. 3" } }
+      ],
+      "methods": [{ "id": "r-doc", "name": "Weighing (id taken by a material)", "text": "Tare the scale first." }],
+      "findings": [
+        { "id": "f-a", "name": "Mass", "type": "number", "task": "t-a", "question": "@wb/q/num", "unit": "g" },
+        { "id": "f-form", "name": "Mass again", "type": "number", "task": "t-b", "question": "@wb/q/one" },
+        { "id": "f-else", "name": "Claimed elsewhere", "type": "text", "task": "t-b", "value": "x" },
+        { "id": "f-orphan", "name": "No task", "type": "text", "task": "t-nobody", "value": "y" },
+        { "id": "f-novalue", "name": "No value", "type": "text", "task": "t-a" },
+        { "id": "~reserved", "name": "Reserved id", "type": "text", "task": "t-a", "value": "z" }
+      ],
+      "phases": [{ "id": "p1", "name": "Lab", "purpose": "core", "tasks": [
+        { "id": "t-a", "title": "Weigh", "uses": ["r-doc"], "content": [{ "text": "Read the scale." }, { "question": "@wb/q/num", "finding": "f-else" }] },
+        { "id": "t-b", "title": "Compare", "needs": ["f-a", "t-nothing"], "uses": ["r-none"], "methods": ["m-none"],
+          "content": [{ "question": "@wb/q/one", "finding": "f-ghost" }, { "question": "@wb/q/gone" }] },
+        { "id": "t-c", "title": "Empty task", "needs": [] },
+        { "id": "t-d", "title": "Waits for t-e", "needs": ["t-e"], "content": [{ "text": "Round one." }] },
+        { "id": "t-e", "title": "Waits for t-d", "needs": ["t-d"], "content": [{ "text": "Round two." }] }
+      ] }],
+      "deliverable": { "title": "Report", "findings": ["f-form"] }
+    },
+    {
+      "ref": "@wb/ws/b", "name": "Nothing to hand in", "subject": "any",
+      "phases": [{ "id": "p1", "name": "Read", "purpose": "core", "tasks": [
+        { "id": "t-read", "title": "Read", "content": [{ "text": "Only reading." }] }
+      ] }],
+      "deliverable": { "title": "Nothing" }
+    }
+  ]
+}

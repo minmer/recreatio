@@ -1,57 +1,305 @@
 {
   "part": {
-    "label": "Choose how to learn",
-    "use": "Large tiles for one knowledge base: explore the world, stories or worksheets — each opens in full screen.",
+    "label": "Ways of learning",
+    "use": "Maps, stories and worksheets of one knowledge base as ways of learning, in your order — each with its progress and stars, an info button, and full screen.",
     "titleHint": "e.g. How do you want to learn today? (empty: no heading)",
-    "tiles": "Tiles and their order",
-    "tilesHint": "world, stories, worksheets — in the order you want; leave out what should not show (empty: all three)",
-    "view": "Which world map",
-    "viewNone": "the world map of the knowledge base",
-    "worldTitle": "“Explore the world”: own title",
-    "worldText": "“Explore the world”: own sentence",
-    "storiesTitle": "“Stories”: own title",
-    "storiesText": "“Stories”: own sentence",
-    "worksheetsTitle": "“Worksheets”: own title",
-    "worksheetsText": "“Worksheets”: own sentence",
-    "ownHint": "empty: the app’s own words",
+    "rewards": "Points and badges",
+    "rewardsNone": "those of the page or of the knowledge base",
     "exTitle": "How do you want to learn today?",
-    "exStoriesTitle": "Adventures",
-    "exWorksheetsText": "Exercises for the lesson, step by step.",
-    "showsStrip": "One line: the tiles as buttons — each opens full screen.",
-    "showsBlock": "The tiles with what is in them (wide: the first stories and worksheets); a click opens full screen.",
-    "showsTall": "The tiles with the first stories and worksheets, your progress and as whom you learn; a click opens full screen.",
-    "exWorldTitle": "The map of the caves",
-    "exWorldText": "Go deeper, tower by tower.",
-    "exStoriesText": "Listen to how the class got lost underground.",
-    "exWorksheetsTitle": "Exercises"
+    "exRewards": "@kurs/punkty",
+    "exRoleWorld": "Explore",
+    "exRoleStory": "Listen first",
+    "exStoryText": "Listen to how the class got lost underground.",
+    "showsStrip": {
+      "one": "One line: the {count} way with its ring — a tap opens it full screen.",
+      "other": "One line: the {count} ways with their rings — a tap opens one full screen."
+    },
+    "showsBlock": {
+      "one": "The way as a large card: kind, progress ring, stars, Start/Continue and ⓘ — opens full screen.",
+      "other": "The {count} ways as large cards (kind, progress ring, stars, Start/Continue, ⓘ) and the next suggested way — each opens full screen."
+    },
+    "showsTall": {
+      "one": "The way as a large card with your knowledge, points and as whom you learn — opens full screen.",
+      "other": "The {count} ways as large cards, how they relate, your knowledge of their topics, stars, points and the next suggested way — each opens full screen."
+    },
+    "key": {
+      "items": "The ways in order (a list). Each is \"world\" (the world map of the base), \"world:@view\", \"episode:@episode\", \"worksheet:@worksheet\" (a lasting name or an id), or \"episode:*\" / \"worksheet:*\" for all of that kind — or an object with \"item\" and its own words. Empty: the world map, all stories and all worksheets.",
+      "item": "Which way: \"world:@view\", \"episode:@name\", \"worksheet:@name\" (\"world\" alone: the base's world map; \"*\": all of the kind).",
+      "title": "Own title of the way (empty: its name in the base).",
+      "text": "Own sentence under the title (empty: the app's sentence for the kind).",
+      "role": "Own label above the way, e.g. “Listen first” (empty: “Way 1”, “Way 2” …)."
+    }
   },
-  "tile": {
-    "world": "Explore the world",
-    "worldSays": "Walk the map, conquer towers, find your way.",
-    "stories": "Stories",
-    "storiesSays": "Listen or read — and answer along the way.",
-    "worksheets": "Worksheets",
-    "worksheetsSays": "Prepared exercises, one task after another."
+  "kind": {
+    "world": "Map",
+    "episode": "Story",
+    "worksheet": "Worksheet"
+  },
+  "says": {
+    "world": "Explore the world tower by tower — you choose where to go.",
+    "episode": "Read or listen — questions come along the way.",
+    "worksheet": "Apply what you know, one task after another."
+  },
+  "way": {
+    "n": "Way {n}"
+  },
+  "ring": "Your progress",
+  "stars": {
+    "one": "{count} of 3 stars",
+    "other": "{count} of 3 stars"
+  },
+  "state": {
+    "worldNew": {
+      "one": "{count} tower to conquer",
+      "other": "{count} towers to conquer"
+    },
+    "world": {
+      "one": "{known} of {count} tower known",
+      "other": "{known} of {count} towers known"
+    },
+    "episodeNew": {
+      "one": "{count} part · not started yet",
+      "other": "{count} parts · not started yet"
+    },
+    "episodeNewFlow": {
+      "one": "{count} step · not started yet",
+      "other": "{count} steps · not started yet"
+    },
+    "episodeDone": "Finished",
+    "walked": "{percent}% walked",
+    "heard": "{percent}% heard",
+    "withOpen": {
+      "one": "{what} · {count} question waits for you",
+      "other": "{what} · {count} questions wait for you"
+    },
+    "worksheetNew": {
+      "one": "{count} task · not started yet",
+      "other": "{count} tasks · not started yet"
+    },
+    "worksheet": {
+      "one": "{done} of {count} task solved",
+      "other": "{done} of {count} tasks solved"
+    },
+    "worksheetDone": "All tasks solved"
+  },
+  "go": {
+    "world": "Explore",
+    "worldOn": "Explore on",
+    "start": "Start",
+    "continue": "Continue",
+    "again": "Once more"
+  },
+  "next": {
+    "continue": "continue where you stopped",
+    "start": "start here",
+    "apply": "you know its topics well enough — apply them",
+    "prepare": "learn the topics on the map first, then the worksheet",
+    "review": "conquer the remaining towers",
+    "improve": "collect the last stars"
+  },
+  "sum": {
+    "ring": "Knowledge of the topics here",
+    "title": {
+      "one": "Your knowledge of the {count} topic of these ways",
+      "other": "Your knowledge of the {count} topics of these ways"
+    },
+    "titleWays": "Your progress on these ways",
+    "stars": {
+      "one": "{stars} of {count} star",
+      "other": "{stars} of {count} stars"
+    },
+    "complete": {
+      "one": "{done} of {count} way complete",
+      "other": "{done} of {count} ways complete"
+    },
+    "next": "Next",
+    "allDone": "Every way has all three stars — well done."
+  },
+  "info": {
+    "open": "What is “{name}”?",
+    "order": {
+      "one": "Way {n} of {count}",
+      "other": "Way {n} of {count}"
+    },
+    "whatH": "What it is",
+    "doH": "What you do",
+    "relH": "How it relates to the other ways",
+    "youH": "Your progress",
+    "what": {
+      "world": "A map of the topics: every topic is a tower, and the paths between them show what builds on what. The map is the overview of everything here.",
+      "episode": "A story you read or listen to. The topics come up in it as part of what happens.",
+      "worksheet": "A sheet of prepared tasks, as in class: you apply the topics to real problems."
+    },
+    "do": {
+      "world": "You choose a tower, answer its questions and conquer it; known towers light up and open the way further. Come back any time — what you forget, the map asks again.",
+      "episode": "You go through it step by step; questions come along the way and at checkpoints. If an answer is wrong, you can listen to the part again.",
+      "worksheet": "You solve the tasks one by one; intermediate values are checked one at a time, and hints help when you are stuck."
+    },
+    "towersMap": {
+      "one": "{count} tower",
+      "other": "{count} towers"
+    },
+    "towers": {
+      "one": "touches {count} topic",
+      "other": "touches {count} topics"
+    },
+    "questions": {
+      "one": "{count} question",
+      "other": "{count} questions"
+    },
+    "steps": {
+      "one": "{count} step",
+      "other": "{count} steps"
+    },
+    "segments": {
+      "one": "{count} part",
+      "other": "{count} parts"
+    },
+    "minutes": {
+      "one": "about {count} minute",
+      "other": "about {count} minutes"
+    },
+    "asks": {
+      "one": "{count} question along the way",
+      "other": "{count} questions along the way"
+    },
+    "checkpoints": {
+      "one": "{count} checkpoint",
+      "other": "{count} checkpoints"
+    },
+    "phases": {
+      "one": "{count} phase",
+      "other": "{count} phases"
+    },
+    "tasks": {
+      "one": "{count} task",
+      "other": "{count} tasks"
+    },
+    "noRel": "This way names no topics the others have — it stands on its own.",
+    "same": "All answers count for the same knowledge: what you answer in a story or on a worksheet counts for its topics, and the map shows it.",
+    "starsSay": "★ started · ★★ finished (map: half of its questions known) · ★★★ and its topics are known (map: every tower)."
+  },
+  "rel": {
+    "world": {
+      "world": {
+        "one": "Shares {count} topic with the map “{name}”.",
+        "other": "Shares {count} topics with the map “{name}”."
+      },
+      "episode": {
+        "one": "The story “{name}” trains {shared} of the {count} topic of this map.",
+        "other": "The story “{name}” trains {shared} of the {count} topics of this map."
+      },
+      "worksheet": {
+        "one": "The worksheet “{name}” applies {shared} of the {count} topic of this map.",
+        "other": "The worksheet “{name}” applies {shared} of the {count} topics of this map."
+      }
+    },
+    "episode": {
+      "world": {
+        "one": "Trains {shared} of the {count} topic of the map “{name}”.",
+        "other": "Trains {shared} of the {count} topics of the map “{name}”."
+      },
+      "episode": {
+        "one": "Shares {count} topic with the story “{name}”.",
+        "other": "Shares {count} topics with the story “{name}”."
+      },
+      "worksheet": {
+        "one": "Shares {count} topic with the worksheet “{name}” — there you apply it.",
+        "other": "Shares {count} topics with the worksheet “{name}” — there you apply them."
+      }
+    },
+    "worksheet": {
+      "world": {
+        "one": "Applies {shared} of the {count} topic of the map “{name}”.",
+        "other": "Applies {shared} of the {count} topics of the map “{name}”."
+      },
+      "episode": {
+        "one": "Shares {count} topic with the story “{name}” — there you meet it in a story.",
+        "other": "Shares {count} topics with the story “{name}” — there you meet them in a story."
+      },
+      "worksheet": {
+        "one": "Shares {count} topic with the worksheet “{name}”.",
+        "other": "Shares {count} topics with the worksheet “{name}”."
+      }
+    },
+    "groups": {
+      "one": "Shares {count} group of questions with “{name}”.",
+      "other": "Shares {count} groups of questions with “{name}”."
+    },
+    "none": {
+      "world": "Has no topic in common with the map “{name}”: it adds something different.",
+      "episode": "Has no topic in common with the story “{name}”: it adds something different.",
+      "worksheet": "Has no topic in common with the worksheet “{name}”: it adds something different."
+    }
+  },
+  "stage": {
+    "toPage": "Back to the page",
+    "leaveSays": "Leave full screen (Esc) — back to the page",
+    "ways": "The other ways of this module",
+    "gone": "This way no longer exists in the knowledge base."
+  },
+  "dock": {
+    "says": "Still open — it goes on where you left it.",
+    "back": "Back to full screen",
+    "stop": "Close this way"
+  },
+  "finish": {
+    "title": {
+      "world": "Every tower is known!",
+      "episode": "Story finished!",
+      "worksheet": "Worksheet solved!"
+    },
+    "stars": {
+      "one": "+{count} star",
+      "other": "+{count} stars"
+    },
+    "know": "Knowledge of its topics: {from} → {to}",
+    "next": "Next: {label} · {name}",
+    "stay": "Stay here"
   },
   "view": {
-    "worldOpen": "Opens the map as a game",
-    "storiesCount": {
-      "one": "{count} story",
-      "other": "{count} stories"
-    },
-    "worksheetsCount": {
-      "one": "{count} worksheet",
-      "other": "{count} worksheets"
-    },
-    "withDone": "{what} · {done} finished",
-    "all": "All ({count})",
-    "nothing": "There is nothing to choose here yet: this knowledge base has no world map, no stories and no worksheets."
+    "nothing": "There is nothing to choose here yet: this knowledge base has no world map, no stories and no worksheets.",
+    "noWays": "No way of learning is chosen in this module yet.",
+    "gone": "Way {n} ({ref}) no longer exists in the knowledge base — readers do not see it. Remove or change it in the module settings.",
+    "none": {
+      "world": "Way {n}: the knowledge base has no world map — readers do not see this way.",
+      "episode": "Way {n}: the knowledge base has no stories — readers do not see this way.",
+      "worksheet": "Way {n}: the knowledge base has no worksheets — readers do not see this way."
+    }
   },
-  "mark": {
-    "started": "started",
-    "done": "finished"
-  },
-  "full": {
-    "toPage": "Back to the page"
+  "edit": {
+    "title": "Ways of learning, in this order",
+    "pickBase": "Choose the knowledge base first — then its maps, stories and worksheets.",
+    "fromOld": "This module still has its first settings (three tiles); they are shown as ways. Your first change saves them as this list.",
+    "empty": "No way yet — add a map, a story or a worksheet.",
+    "up": "Move up",
+    "down": "Move down",
+    "remove": "Remove this way",
+    "which": {
+      "world": "Which map",
+      "episode": "Which story",
+      "worksheet": "Which worksheet"
+    },
+    "baseWorld": "the world map of the knowledge base",
+    "landscape": "landscape",
+    "all": {
+      "episode": "all stories of the knowledge base",
+      "worksheet": "all worksheets of the knowledge base"
+    },
+    "goneOption": "{ref} (no longer in the knowledge base)",
+    "gone": "This way no longer exists in the knowledge base; readers do not see it.",
+    "none": {
+      "world": "The knowledge base has no world map; readers do not see this way.",
+      "episode": "The knowledge base has no stories; readers do not see this way.",
+      "worksheet": "The knowledge base has no worksheets; readers do not see this way."
+    },
+    "role": "Label above the way",
+    "ownTitle": "Own title",
+    "ownText": "Own sentence",
+    "add": {
+      "world": "Map",
+      "episode": "Story",
+      "worksheet": "Worksheet"
+    }
   }
 }

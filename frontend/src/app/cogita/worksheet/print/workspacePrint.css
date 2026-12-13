@@ -1,0 +1,19 @@
+/* 2026-12-13 — Arbeitsräume auf Papier (documentation/cogita-workspaces P4): nur Ergänzungen zu `worksheet.css` (dort Blatt, A4, Zeilen). */
+
+.wsp-paper h3 { margin: 0.3em 0 0.1em; font-size: var(--wk-text-md); }
+.wsp-brief { display: grid; gap: 0.3em; }
+.wsp-brief p, .wsp-brief ul { margin: 0; }
+.wsp-brief ul { padding-left: 1.2em; }
+.wsp-resources, .wsp-methods, .wsp-notebook, .wsp-deliverable { display: grid; gap: 0.4em; }
+.wsp-resource, .wsp-method { display: grid; gap: 0.3em; padding: 0.4em 0.6em; border: 1px solid #ccc; border-radius: var(--wk-radius-sm); break-inside: avoid; }
+.wsp-locked { margin: 0; font-size: var(--wk-text-sm); font-style: italic; color: #555; }
+.wsp-pointer { margin: 0; font-size: var(--wk-text-sm); color: #333; }
+.wsp-meta { display: flex; flex-wrap: wrap; gap: 0.2em 1em; margin: 0; font-size: var(--wk-text-sm); color: #333; }
+.wsp-table th, .wsp-table td { white-space: nowrap; }
+.wsp-notebook-table td { height: 2.1em; }
+.wsp-notebook-table .wsp-write { width: 40%; }
+.wsp-key-note { display: grid; gap: 0.1em; padding: 0.2em 0.6em; border-left: 3px solid #ccc; font-size: var(--wk-text-sm); }
+
+@media print {
+  .wsp-resource, .wsp-method, .wsp-notebook, .wsp-deliverable { break-inside: avoid; }
+}

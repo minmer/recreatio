@@ -1,0 +1,143 @@
+{
+  "missing": "In dieser Basis nicht gefunden: {ref}",
+  "tabs": {
+    "label": "Teile des Arbeitsraums",
+    "zlecenie": "Auftrag",
+    "zadania": "Aufgaben",
+    "materialy": "Material",
+    "metody": "Methoden",
+    "notatnik": "Heft",
+    "wynik": "Ergebnis"
+  },
+  "brief": {
+    "youAre": "Deine Rolle: {role}",
+    "readAll": "Den ganzen Auftrag lesen",
+    "objective": "Ziel",
+    "constraints": "Bedingungen",
+    "success": "Gelungen ist es, wenn",
+    "toTasks": "Zu den Aufgaben"
+  },
+  "list": {
+    "done": "✓ erledigt",
+    "locked": "gesperrt",
+    "read": "zum Lesen"
+  },
+  "lock": {
+    "opensWhen": "Öffnet sich, wenn:",
+    "task": "diese Aufgabe erledigt ist:",
+    "finding": "der Befund „{name}“ geprüft ist — in",
+    "resource": "das Material „{name}“ offen ist — es öffnet sich, wenn:",
+    "doFirst": "Zuerst:",
+    "taskSays": "Diese Aufgabe ist noch gesperrt. Sie baut auf Arbeit auf, die du noch nicht abgeschlossen hast:",
+    "deliverableSays": "Das Ergebnis ist noch gesperrt. Es baut auf Arbeit auf, die du noch nicht abgeschlossen hast:"
+  },
+  "run": {
+    "questionN": "Frage {n}",
+    "conclusion": "Schluss",
+    "retry": "Noch nicht richtig — versuch es noch einmal. Diese Aufgabe ist erst erledigt, wenn jede Antwort stimmt.",
+    "inputs": "Aus früheren Aufgaben (geprüfte Werte)",
+    "uses": "Material für diese Aufgabe",
+    "methods": "Methoden:",
+    "readDone": "Gelesen",
+    "toNotebook": "Kommt ins Heft",
+    "openNotebook": "Heft öffnen"
+  },
+  "notebook": {
+    "lede": "Was du eingereicht hast, bleibt hier mit seiner Bewertung. Spätere Aufgaben rechnen immer mit dem geprüften Wert — ein Fehler läuft nie weiter.",
+    "submitted": "Eingereicht",
+    "verified": "Geprüfter Wert",
+    "nothing": "noch nichts",
+    "empty": "(leer)",
+    "pending": "noch nicht geprüft",
+    "locked": "seine Aufgabe ist noch gesperrt",
+    "differs": "Deine Eingabe weicht vom geprüften Wert ab. Die nächsten Aufgaben verwenden den geprüften Wert.",
+    "source": {
+      "key": "aus dem Lösungsschlüssel",
+      "own": "deine Antwort, bestätigt"
+    }
+  },
+  "findingType": {
+    "number": "Zahl",
+    "text": "Tatsache",
+    "choice": "Einordnung",
+    "evidence": "Beleg",
+    "conclusion": "Schluss"
+  },
+  "grade": {
+    "right": "richtig",
+    "wrong": "falsch",
+    "partly": "teilweise richtig",
+    "open": "nicht bewertet"
+  },
+  "mark": {
+    "independent": "selbständig",
+    "assisted": "mit Hilfe",
+    "wrong": "falsch"
+  },
+  "result": {
+    "independent": "selbständig gelöst",
+    "assisted": "mit Hilfe gelöst",
+    "partly": "teilweise gelöst",
+    "wrong": "nicht gelöst",
+    "open": "noch offen",
+    "unrated": "erledigt, nicht bewertet"
+  },
+  "assessment": {
+    "title": "Bewertung",
+    "none": "Noch nichts zu bewerten — beantworte zuerst die Fragen der Aufgaben.",
+    "independentShare": "selbständig gelöst",
+    "solvedShare": "gelöst (selbständig oder mit Hilfe)",
+    "bar": "{independent} selbständig, {solved} insgesamt gelöst",
+    "explain": "Selbständig = beim ersten Versuch richtig, ohne Hinweis, Hilfe oder Musterlösung. Aufgaben zählen nach ihrem Gewicht."
+  },
+  "kind": {
+    "document": "Dokument",
+    "passage": "Quellenstelle",
+    "dataset": "Daten",
+    "measurement": "Messung",
+    "image": "Bild",
+    "diagram": "Diagramm",
+    "reference": "Nachschlagen",
+    "media": "Aufnahme"
+  },
+  "resources": {
+    "data": "Gegebene Werte",
+    "lockedSays": "Dieses Material öffnet sich später.",
+    "lockedCount": {
+      "one": "{count} Material öffnet sich später.",
+      "other": "{count} Materialien öffnen sich später."
+    }
+  },
+  "passage": {
+    "loading": "Die Stelle wird geladen…",
+    "missing": "Die Stelle lässt sich hier nicht öffnen ({work})."
+  },
+  "methods": {
+    "towers": "Wissen:",
+    "groups": "Themen:",
+    "slides": {
+      "one": "{count} Folie",
+      "other": "{count} Folien"
+    },
+    "sources": {
+      "one": "{count} Quelle",
+      "other": "{count} Quellen"
+    },
+    "usedBy": "Verwendet in:"
+  },
+  "flow": {
+    "play": "Abspielen: {name}",
+    "back": "Zurück zur Aufgabe"
+  },
+  "deliverable": {
+    "title": "Ergebnis",
+    "chip": "Endergebnis",
+    "findings": "Deine geprüften Befunde",
+    "write": "Dein eigener Text",
+    "handIn": "Abgeben",
+    "handed": "Abgegeben.",
+    "edit": "Ändern und neu abgeben",
+    "answerFirst": "Beantworte die Fragen oben, um abzugeben.",
+    "model": "Musterlösung"
+  }
+}

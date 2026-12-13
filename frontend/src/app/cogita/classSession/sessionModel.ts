@@ -14,7 +14,8 @@
 
 import type { Card } from '../cardBasics';
 import type { LessonQuestionsPart } from '../lesson/lessonTally';
-import { mergeLinks, NO_LINKS, type ClassSession, type Episode, type Links, type SessionItem, type SessionItemBody, type Worksheet } from '../layers/layers';
+import { mergeLinks, NO_LINKS, worksheetJson, type ClassSession, type Episode, type Links, type SessionItem, type SessionItemBody, type Worksheet } from '../layers/layers';
+import { readWorkspace, taskItems, type Workspace } from '../workspace/workspace';
 
 /* -- Was das Modell von der Basis wissen muss ---------------------------------------------------------------------------- */
 
@@ -114,9 +115,17 @@ function episodeLinks(world: SessionWorld, ep: Episode, from?: string, to?: stri
   );
 }
 
-function worksheetLinks(world: SessionWorld, ws: Worksheet, phase?: string): Links {
+/**
+ * 2026-12-13 (Arbeitsräume, P7-2) — je Aufgabe (der Phase): ihre Verweise, die Türme und Gruppen ihrer Methoden, dann die Fragen ihres
+ * Inhalts (`taskItems`: Inhalt → alte Stufen → Fragen der Befunde). Ein alter Arkusz: Verweise + Fragen der Schritte und des Endwerts wie
+ * bisher, dazu jetzt auch die Formelfrage (sie wird in der Aufgabe gestellt).
+ */
+function worksheetLinks(world: SessionWorld, sheet: Worksheet, phase?: string): Links {
+  const ws: Workspace = 'extended' in sheet ? (sheet as Workspace) : readWorkspace(sheet.id, worksheetJson(sheet));
   const phases = phase === undefined ? ws.phases : ws.phases.filter((p) => p.id === phase);
-  return mergeLinks(...phases.flatMap((p) => p.tasks.map((k) => mergeLinks(k.links, ...[...k.steps.map((s) => s.question), ...(k.final === undefined ? [] : [k.final])].map((q) => questionLinks(world, q))))));
+  const methodLinks = (ids: readonly string[]): Links => mergeLinks(...ws.methods.filter((m) => ids.includes(m.id)).map((m) => ({ towers: [...m.towers], groups: [...m.groups], slides: [] })));
+  return mergeLinks(...phases.flatMap((p) => p.tasks.map((k) => mergeLinks(k.links, methodLinks(k.methods),
+    ...taskItems(ws, k).flatMap((c) => (c.kind === 'question' ? [questionLinks(world, c.question)] : []))))));
 }
 
 /** Was ein Punkt mitbringt (ohne seine eigenen Verweise). */

@@ -1,0 +1,210 @@
+# Decisions — Cogita problem-solving workspaces (2026-12-13)
+
+Every judgement call made while building SPEC.md. Append as W1, W2, … (P0) and P<n>-<m> (packages); re-read before writing.
+
+## P0 (2026-12-13)
+
+W1. **No new doc kind: a workspace is the doc kind `worksheet`**, JSON list `worksheets` (import also accepts `workspaces`), tab and
+    routes `arkusze`, position `worksheet:<id>`, questions `scope: "worksheet"`. Every existing reader (class sessions, question-path
+    steps, tower panels, the choose module, MCP sections, checks) keeps working on new workspaces too, and old worksheets need no
+    conversion. A second kind would have doubled all of that for one concept.
+W2. **No migration, no new service store.** Everything is doc data (sealed per entry) and the existing position batch.
+W3. **Old worksheet = workspace without edges.** `readWorkspace` wraps `readWorksheet` (same ids, order, defaults) and adds the new
+    keys; `workspaceJson` wraps `worksheetJson` and writes new keys only where set. The legacy stages (`formula` → `steps` → `final`)
+    are content items appended after `content`, keyed `formula`/`step<n>`/`final`. Proven identical (stages, cards, numbers,
+    answerability, positions, progress) on `LAYERS_EXAMPLE`, `layers-sample.json` and the ISS sheet.
+W4. **Phases stay the only container of tasks.** A top-level `tasks` list was rejected: every old consumer (print, class session
+    `phase`, checks, choose) reads `phases[].tasks[]`; a workspace that needs no stages has one phase.
+W5. **Submitted ≠ verified.** A finding becomes verified when its producing task is done (whatever the learner answered); its value
+    is the key (author `value`, else the question's correct answer). `verify: "own"` lets a RIGHT own answer stand (useful where
+    several answers are right, or for generated parameters); a question without a correct answer passes the own submission. Downstream
+    tasks, `{{finding:id}}` and the deliverable read only verified values, so a mistake never cascades. This continues P3-5 of the
+    layers build ("after a wrong step the run goes on with the correct value").
+W6. **Learner state = events in `FlowPosition.chapters`** of `worksheet:<id>` (`ws:s|…` submitted, `ws:m|…` marks, `ws:h|…` hints,
+    `ws:x|…` own texts, `ws:d|…` done). `chapters` is a set united by `mergePosition`, so devices merge without a new store; the latest
+    entry per key wins when reading. Events are written at every answer, so a task left mid-way resumes (`resumeAt`). Submissions are cut
+    at 400 characters (like `AnswerRecord.given`), own texts at 4000.
+W7. **`ws:d|<task>` besides `visited`.** Inspection showed `mergePosition` takes `visited`/`step` from the NEWER position (only
+    `done`, `goals`, `chapters`, `took` are united): two devices finishing different tasks offline would lose one. The done event is
+    united; `readWorkspaceState.done` = `visited` ∪ done events, and `nextPosition` folds both back into `visited`. Old sheets without
+    any events get no done event, so their positions stay byte-identical to `positionAfter`.
+W8. **Assessment is computed, not authored.** Per question the first and the best attempt: independent (right at the first try,
+    no question hint, no task hint, no help or solution seen), assisted (right otherwise), wrong. Per task independent / assisted /
+    partly / wrong / open / unrated (done without marks — old progress or the projector); the whole by task `weight`. Answers keep
+    being recorded to knowledge as before; the assessment adds no second grading path. Optional `complete: "correct"` makes a task
+    finish only when every question is right (retries allowed, then assisted).
+W9. **Kept: bound questions need a group with a base member** (`layer.boundNoGroup` / `boundNoBase`, must). Workspace questions
+    that only make sense in one problem ("read this burette", "the year of this charter") still need a base sibling in their group
+    (or `scope: "base"`). Relaxing it for `scope: "worksheet"` is easy (their answers now count for the workspace assessment) but
+    changes a documented rule of the layers guide and the MCP descriptions — left as a question for the owner; the fixtures follow
+    the rule.
+W10. **Locks.** A task is locked while a needed task is not done, a needed finding's task is not done, or a used resource is still
+    locked (resources unlock by their own `needs`). Locked tasks stay listed with only the MISSING reasons and the open tasks that
+    lead there (`unlockFrontier`). Tasks on a cycle are locked naming each other; the cycle is a must of the checks. Methods never lock.
+W11. **"Next task"** = the first available, not-done task in document order (Kahn order breaks ties the same way); with no edges this
+    is exactly the old "first unvisited task".
+W12. **Content without questions is answerable** (new): a task whose authored `content` has no question at all is done after
+    reading. A task with no content and no question stays unanswerable as before.
+W13. **References** in the new keys need no new import code: the existing import resolves `"@name"` strings inside layer docs and
+    keeps unknown ones; local ids (`needs`, `uses`, `methods`, `findings`, `task`) are plain strings and untouched. Authored ids must
+    not start with `~` (reserved: `~deliverable`, `~data`, `~<finding>` items) or contain `|` (event separator).
+W14. **Keys of `many` answers are sorted** — cards shuffle options per seed, so the correct-option order is not stable.
+W15. **Locale files**: P0 has no UI text. Each package owns one new locale file; `cogitaWorksheet.json` is frozen (its keys stay used).
+
+## P3 — import/export, checks, fixtures (2026-12-13)
+
+P3-1. **One implementation, three places.** The workspace rules live only in `workspace/` (`validateWorkspace`, `contentProblems`);
+    `layers/layerChecks.ts` puts them into words once (worksheet branch of `check`). That one function already feeds the import
+    preview (`importProblems` → `ImportReviewPanel`), `check_import` (`importCheck/knowledge.ts`) and the world checks
+    (`layerFindings` → `worldChecks.ts` → MCP `get_world_checks`); no second path. `must` blocks the import (`blocksImport`), the rest
+    warns. Each issue is one line per workspace and code (ids `[workspace id]`, entity = the workspace by `@name`), the place inside
+    (task / finding / material / method / deliverable) is in the text (`worldChecks.workspace.at.*`).
+P3-2. **Two codes of P3, computed in `layerChecks.ts`, not in `workspace/`**, because they need the raw doc and the base:
+    `workspace.passageInvalid` (must) — a passage of a material, a source of a method or an evidence value that is given but has no
+    `work` (the reader drops it silently), or whose `work` is an entry of THIS base that is a question or of a base-defined kind (a tower,
+    a slide …) and therefore no work; `workspace.resourceEmpty` (should) — a material that shows nothing. Library works themselves
+    cannot be checked here (they live in the Library, the browser opens them; the import keeps `@lib/…` as written) — so only what is
+    certainly wrong is reported. If P7 wants these codes in `WORKSPACE_CODES`, `resourceEmpty` can move to `validateWorkspace` as is;
+    `passageInvalid` needs the raw data and the entity lookup.
+P3-3. **New references reuse the layer codes.** Towers/groups/slides/flows of methods, slides/media/graphics of materials and slides/flows
+    of content items that point nowhere → `layer.linkGone` (new `layer.what.media` / `.graphic`); a question of the new content,
+    of a finding or of the deliverable bound to ANOTHER owner → `layer.otherOwner`; a missing question of the new content →
+    `workspace.questionMissing` only (never also `linkGone`; missing legacy stages stay `linkGone`, as P0 decided). Media of a
+    material: `layer.mediaNoFile` (info) / `layer.mediaUnreadable` (must) as for episodes. `graphic` added to the docs `layerChecks`
+    reads. The authoring stamp (`linkedOf`) also counts groups of content/finding/deliverable questions and method towers/groups.
+P3-4. **Old worksheets: proven identical.** For an old sheet the new branch adds nothing, and the old loop is untouched (same order, so
+    the same `linkGone` text and stamp key order). Checked ad hoc against the HEAD `layerChecks.ts` on `layers-sample.json`,
+    `layers-broken.json` and `LAYERS_EXAMPLE`: import issues, world findings and stamps byte-identical; the permanent check
+    asserts no `workspace.*` on them.
+P3-5. **Alias `workspaces`** is read in `planImport` as a second `worksheet` list right after `worksheets` (both may be present),
+    and `importCheck/knowledge.ts` `DOC_LISTS` has it at the same position (the `d:<kind>:<n>` ids of `restoreBase` stay aligned).
+    Export always writes `worksheets`.
+P3-6. **Fixtures.** `workspace-sample.json` = the four domains of the core check (physics drop test, chemistry titration, history
+    charter, literature poem), each bound question in a group with a base member about a tower (W9), plus intentional structures that
+    must stay silent: material opened later, independent tasks, a reading-only task, a question without correct answer, a finding
+    with an author value and no question, `verify: "own"`, `complete: "correct"`, `weight`, a brief given as a plain string.
+    `workspace-broken.json` = every `workspace.*` code (15 of P0 + 2 of P3) exactly once and nothing else.
+P3-7. **No C# change, no bundle regeneration.** The server path is tested with a freshly built in-memory bundle
+    (`import-check-bundle.mjs` `bundle()`), as `app-layers-checks-check` §6 does; `ImportCheck.js`/`ImportCheck.locales.json` are left
+    for P7, so `Api.Tests` cases for workspaces were not added (they would test the stale bundle).
+
+## P2 — authoring UI (2026-12-13)
+
+P2-1. **The editor reads the stored doc, not the `Worksheet` prop.** `WorksheetTab` (P1) still passes `readWorksheet(...)`, which drops
+    the new keys; the editor looks the doc up in `lib.docs('worksheet')` by id and reads it with `readWorkspace` (fallback:
+    `worksheetJson(prop)`). Props and export unchanged.
+P2-2. **Save = `saveData(draft)` = `workspaceJson(readWorkspace(id, workspaceJson(draft)))`.** The re-read drops empty fields (an empty
+    brief disappears, `''` → absent). Old sheet unedited → exactly `worksheetJson` (checked on LAYERS_EXAMPLE, layers-sample, ISS);
+    old sheet with an old field edited → still no new key. `_authored` is renewed on every save as before; `_`-keys survive (`saveDoc`).
+P2-3. **Saving is never blocked by problems.** Authors save drafts; the bar shows "N must problems" and the Graph tab lists all
+    (`validateWorkspace` + `planProblems` with the cards), live on every change and also on the JSON text while it parses.
+P2-4. **Problem texts live in `cogitaWorkspaceEditor.problem.<code>`**, not in P3's `worldChecks.workspace.*` — no cross-package key
+    dependency during the round. P7 may switch to the world-check texts and drop these 15 keys.
+P2-5. **Ids.** New ids `<phase>t<n>`, `f<n>`, `r<n>`, `m<n>`, unique across tasks/findings/resources/methods/phases, never `~…` or
+    with `|`/spaces (`idVerdict`, `cleanId`). Renaming is on blur and only when valid. Renaming a task or finding changes the
+    learner events keyed by it (`ws:d|…`, `ws:m|…`, `ws:s|…`) — existing learner progress for that id is orphaned; no warning shown.
+P2-6. **Rename follows every reference** (needs with/without `task:`/`finding:` prefix — prefix kept, resource needs, deliverable
+    needs/findings, finding `task`, content `finding`/`resource`, evidence `resource`, `{{finding:id}}` in all markup: task text,
+    hints, solution, content texts, brief context, story, resource/method texts, deliverable text/model). **Delete** removes the
+    references; a deleted task's findings stay with `task: ''` (the check says `findingNoTask`, the author reassigns); a deleted
+    finding's `{{finding:id}}` markup is left as written; content items showing a deleted resource are removed. Deleting a phase
+    deletes its tasks the same way.
+P2-7. **„New question" for a finding / content item** creates a bound question in the form matching the finding type (number → `number`
+    with the unit, choice → `one`, evidence → `lines` on the passage of the task's first used passage resource, else `text`,
+    text/conclusion → `text` with no answer = open). `group` = the task's first group, else its methods' first group; W9 still needs a
+    base member in that group, which the author adds (the checks say so). Needs a saved workspace (owner).
+P2-8. **Graph view** = SVG, levels left→right from `workspaceGraph().order` (level = 1 + max level of deps), document order within a
+    level, cycle nodes in an extra last column in red; edges solid (task), dashed (finding, via), dotted (resource opened by a task);
+    "locked by" = `taskAvailability(ws, ∅)` reasons. A list below repeats it for phones/screen readers. Tabs are editor state,
+    not the route (routes are P1's `WorksheetTab`).
+P2-9. **Tables are typed as text** (columns by commas, rows one per line, cells by `;`; numbers with `,` or `.` become numbers).
+
+## P1 — learner UI (2026-12-13)
+
+P1-1. **`WorksheetRun` keeps its export, props and `FullFrame`**; the route-aware variant is a second export `WorkspaceRun` (same
+    props + `at`/`onAt`), used only by `WorksheetTab`. Other hosts (Zajęcia, Wybór nauki, `ChooseStage`) keep tab/task in component
+    state. `PhaseHead`, `PurposeLegend`, `SharedData` moved to `worksheet/run/sheetBits.tsx` and are re-exported from `WorksheetRun.tsx`
+    (P4's `WorksheetPrint` imports keep working; avoids an import cycle shell ↔ tabs).
+P1-2. **Routes**: `arkusze/<id>` = tasks list, `arkusze/<id>/zadania/<task>`, `arkusze/<id>/{zlecenie|materialy|metody|notatnik|wynik}`.
+    Unknown words fall back to the task list; `druk`, `edytuj`, `nowy` stay reserved (checked).
+P1-3. **The run receives the `Worksheet` the host read** (often `readWorksheet` without the new keys): `workspaceOf(lib, sheet)` re-reads
+    the stored doc with `readWorkspace` (fallback: `readWorkspace(id, worksheetJson(sheet))`). Hosts need no change.
+P1-4. **Old worksheets now write events too** (`ws:m`, `ws:h`, `ws:d`) when a learner answers — that is what makes "leave mid-task,
+    lose nothing" true for them as well. `visited`/`step`/`done` stay exactly as before (old readers unaffected); only `chapters`
+    grows. The task is finished at its last answer (before "Dalej"), not after the last "Dalej".
+P1-5. **A done task opens on its summary** (verdict, values, notebook entries, solution) with "Solve again"; a new attempt counts answers
+    from its start time (`itemLog(…, since)`), while the assessment keeps the FIRST answer ever (honest "independent"). The attempt
+    start is component state (leaving mid re-solve returns to the summary). Before: opening a done task restarted it.
+P1-6. **Run sequence** (`runView`): everything up to the first unanswered question is shown; `feedback` items belong to the nearest
+    preceding question and appear only after it is answered and `when` matches its latest mark; the question just answered stays
+    mounted ("held") with its feedback until "Dalej", then the run continues (conclusions appear when reached). `complete: "correct"`:
+    a wrong answer is retried with a fresh card until right (best mark counts, like `resumeAt`).
+P1-7. **Marks**: `stageMark({correct, hints: question hints + task hints shown, tries: all earlier tries + 1})`; any earlier try makes it
+    assisted. Task hints shown are persisted (`ws:h`) so a reload keeps them and keeps the answers after them "assisted".
+P1-8. **Present mode ignores locks** (the teacher can show any task/resource; reasons are shown quietly) and keeps events in the
+    window only (`recordsTo`). `learn` without an account behaves the same (local), as before ("not counted").
+P1-9. **Content-only tasks** end with an explicit "I have read it" (`ws:d`), not automatically on opening.
+P1-10. **Deliverable**: assembled findings (verified only), its questions run like a task (answering never hands in), own text with a
+    draft kept on blur as `ws:x|~deliverable:draft` (a new key under the reserved `~`), "Hand in" = `ws:x|~deliverable` + done; the model
+    shows after handing in; it can be changed and handed in again. Assessment is shown on top of the `wynik` tab; the tab exists for
+    every extended workspace even without a deliverable.
+P1-11. **Tabs appear only with content**: brief (also an old story), resources (also old `data` as `~data`), methods, notebook (findings),
+    result (deliverable or extended). An old sheet keeps its old overview (story + data + legend) inside "Zadania"; with a story or data
+    it also gets the Brief/Resources tabs and therefore the bottom bar.
+P1-12. **`sheetTowers`/`sheetGroups`** add method towers/groups when the sheet object carries `methods` (a `Workspace`); with
+    `readWorksheet` input they are unchanged. `LayerLinks.TowerLayers` now reads workspaces. Towers/groups of content questions are
+    not added there (needs cards — `wayFacts` already reads question groups/towers; P7 may switch it to `questionRefsOf`).
+P1-13. **Method towers link to `wpisy/<id>`** (the entry page with "learn from here"); on a page without Nauka routes they are names only.
+
+## P4 — MCP format, guide, print (2026-12-13)
+
+P4-1. **The format section is `workspacesDescription()`** (`workspace/workspaceFormat.ts`, texts `cogitaDataFormat.workspaces.s00…s19`),
+    appended to `layersDescription()` after the stories section — so `courseDescription` / `knowledge-base` carry it. `WORKSPACE_EXAMPLE`
+    („Deszczówka w ogrodzie", Polish like the other format examples) uses every key, imports cleanly (no blocked problem; the only finding
+    is `layer.mediaNoFile` info for the declared image — JSON first), its bound questions each sit in a group with a base member (W9).
+P4-2. **Print: old sheets are not re-rendered.** `workspacePrint`/`workspaceKey` return `{extended: false}` with exactly `printSheet` /
+    `answerKey`, and `WorksheetPrint` renders them through the unchanged `Sheet` / `KeySheet` components. Only `extended` workspaces get the
+    new layout. `WorksheetPrint` reads the stored doc by id (like P2-1) because `WorksheetTab` passes the old `Worksheet`; cards are loaded
+    like `useSheetPlan` (same seed) in the print file itself — `useSheet.ts` belongs to P1.
+P4-3. **Never on the student sheet:** answers of questions, key values of findings that have a question, feedback (and any text with
+    `when`), conclusions, solutions, the model. **Printed:** explain texts, a finding with an author `value` and NO question (a given
+    measurement — it is not a key; it appears filled in the notebook), `{{finding:x}}` as a slot `[name]`. Resources are author material
+    and print fully; a locked one says "Open only after: …" (the teacher may cut it). `flow` items and media/graphics print as "in the app".
+P4-4. **Space lines** of an extended task go before its first `final` question, else after all items (old sheets: unchanged).
+P4-5. **Needs P1 to keep exporting `PhaseHead` and `PurposeLegend` from `WorksheetRun.tsx`** — the print (old and new) uses them.
+P4-6. **No change to `aiSnapshot.ts`**: the `worksheets` setup section is the generic export of the doc data, so every new key passes
+    (checked in `AiAccessChecks`: brief, resources.needs, findings, task needs, deliverable, methods via `get_knowledge_setup` "arkusze").
+P4-7. **C# test of the guide is conditional** until P7 regenerates `ImportFormats.json`: `guide-workspaces` absent → only instructions and
+    descriptions are asserted; present → its section 10 and `example-workspace` must be there.
+P4-8. **P3's extra codes** `workspace.passageInvalid` (must) and `workspace.resourceEmpty` (should) and the reuse of `layer.linkGone` /
+    `layer.otherOwner` / `layer.mediaNoFile` / `layer.mediaUnreadable` for workspaces are described in the format section, the guide table
+    and `AiMcp.WorldChecks.cs`.
+
+## P7 — integration (2026-12-13)
+
+P7-1. **One rule for materials, in `workspace/`.** P3's two codes are computed by `materialProblems(ws, raw, notWork)` in
+    `workspace/workspaceGraph.ts` (codes in `MATERIAL_CODES`, levels in `LEVEL_OF`; `WORKSPACE_CODES` stays the 15 codes of the graph and
+    the content). `passageInvalid` is one problem per broken passage (`at` = material / method / finding, `ids` = [] without a work or
+    [work] when `notWork`); `resourceEmpty` one problem with the empty materials as `ids`. `layerChecks.ts` puts them into the same words
+    as before (one line per code and workspace; checked byte-identical on every fixture); the editor passes the raw draft (in JSON mode
+    the parsed text) and `lib.entity` as `notWork`, and `problemsAt` puts `resourceEmpty` under each named material.
+P7-2. **The editor speaks the checks' words.** `editor/pickers.tsx` `problemText` fills `worldChecks.workspace.<code>.message` (and
+    `messageNone`, `passage.*`, `at.*`) like `layerChecks.ts`, with names instead of ids; the 15 keys `cogitaWorkspaceEditor.problem.*` are
+    gone in en/de/pl. `{doc}` is the workspace name.
+P7-3. **Consumers read workspaces.** `classSession/sessionWorld.ts` returns `readWorkspace` (a `Worksheet` with the new keys);
+    `sessionModel.ts` `worksheetLinks` = per task its links, the towers/groups of the methods it names, then the questions of `taskItems`
+    (content → legacy stages → finding questions). For an old sheet this adds the formula question (it is asked in the task); on every
+    fixture the links stayed identical. `choose/wayFacts.ts`: topics from `sheetTowers`/`sheetGroups` (method towers included) and
+    `questionRefsOf`; ring share over the tasks plus `~deliverable` when there is one; `done` from the position as before. `requiredOf` was
+    not used: it needs the card plan and would change the share of old sheets with unanswerable tasks. The order of groups inside the
+    topic set can differ for an old sheet with a formula (formula first now) — topics are sets (counts, shares, overlaps), nothing shows
+    their order.
+P7-4. **`WorksheetTab` passes a `Workspace`** (`readWorkspace` instead of `readWorksheet`): the run (`workspaceOf`) and the print use it
+    directly; the editor still re-reads the stored doc by id (P2-1), which gives the same object. Old sheets read the same (W3), so the
+    list, the run and the print are unchanged for them.
+P7-5. **`AiAccessChecks` asserts the guide strictly** now that `ImportFormats.json` is regenerated: `guide-workspaces` must exist with part
+    10 and `example-workspace`.
+P7-6. **Kept for the owner** (not changed by P7): W9 (bound workspace questions still need a base sibling in their group); renaming a task
+    or finding id orphans learner events keyed by it (P2-5); saving is never blocked by must problems (P2-3, the import is); P4-3 (a
+    finding with an author value and no question prints filled in on the student sheet as given data); the deliverable draft is saved on
+    blur (P1-10).
