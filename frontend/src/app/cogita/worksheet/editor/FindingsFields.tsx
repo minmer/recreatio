@@ -9,12 +9,14 @@
 import { useState } from 'react';
 import { useT } from '../../../core/i18n';
 import {
-  DELIVERABLE, FINDING_TYPES, findingValueJson, readFindingValue, tasksOf, type Deliverable, type Finding, type FindingType, type FindingValue, type Workspace
+  DELIVERABLE, FINDING_STATUSES, FINDING_TYPES, findingValueJson, readFindingValue, statusOf, tasksOf, type Confidence, type Deliverable, type DeliverableSection, type Finding,
+  type FindingType, type FindingValue, type Prov, type Workspace
 } from '../../workspace/workspace';
 import type { WorkspaceProblem } from '../../workspace/workspaceGraph';
 import { ContentItems } from './ContentItems';
+import { CriteriaFields } from './CriteriaFields';
 import { moveItem, patchById, problemsAt, questionDataFor } from './editModel';
-import { IdField, NeedsField, ProblemList, QuestionField, RowTools, useEdit } from './pickers';
+import { IdField, NeedsField, PickMany, ProblemList, QuestionField, RowTools, useEdit, type ChipOption } from './pickers';
 
 /** Der Wert, wie man ihn tippt (eine Wahl: durch Kommas). */
 const valueText = (v: FindingValue | undefined): string =>
@@ -101,9 +103,117 @@ function FindingFields({ ws, f, problems, i, count, onChange, onMove, onRename, 
         </label>
       </div>
       <label className="wk-field"><span>{t('cogitaWorkspaceEditor.finding.note')}</span><input value={f.note ?? ''} onChange={(e) => onChange({ note: e.target.value.trim() === '' ? undefined : e.target.value } as Partial<Finding>)} /></label>
+      <EvidenceFields ws={ws} f={f} onChange={onChange} />
       <ProblemList ws={ws} problems={problems} />
       <RowTools i={i} count={count} onMove={onMove} onRemove={onRemove} />
     </details>
+  );
+}
+
+/**
+ * 2026-12-13 (X1, X2) — STAND UND HERKUNFT eines Befunds: Erkenntnisstand, wie sicher, Unsicherheit einer Zahl, worauf er beruht
+ * (Befunde, Material, Aufgaben, Methoden — Stellen und Quellen von aussen bleiben, wie sie im JSON stehen), wem er widerspricht.
+ */
+function EvidenceFields({ ws, f, onChange }: { ws: Workspace; f: Finding; onChange: (patch: Partial<Finding>) => void }) {
+  const t = useT();
+  const set = (patch: Record<string, unknown>) => onChange(patch as Partial<Finding>);
+  const known = statusOf(f.status);
+  const picked = (f.from ?? []).filter((p) => p.ref !== undefined && p.note === undefined && p.passage === undefined).map((p) => p.ref!);
+  const kept = (f.from ?? []).filter((p) => !(p.ref !== undefined && p.note === undefined && p.passage === undefined));
+  const group = (k: string) => t(`cogitaWorkspace.evidence.kind.${k}`);
+  const options: ChipOption[] = [
+    ...ws.findings.filter((x) => x.id !== f.id).map((x) => ({ id: x.id, label: x.name || x.id, group: group('finding') })),
+    ...ws.resources.map((r) => ({ id: r.id, label: r.name || r.id, group: group('resource') })),
+    ...tasksOf(ws).map((k) => ({ id: k.id, label: k.title || k.id, group: group('task') })),
+    ...ws.methods.map((m) => ({ id: m.id, label: m.name || m.id, group: group('method') }))
+  ];
+  const setFrom = (refs: readonly string[]) => { const from: Prov[] = [...refs.map((ref) => ({ ref })), ...kept]; set({ from: from.length === 0 ? undefined : from }); };
+  const confidence = typeof f.confidence === 'number' ? 'share' : f.confidence ?? '';
+  return (
+    <fieldset className="wse-content" data-wse-evidence={f.id}>
+      <legend>{t('cogitaWorkspaceEditor.finding.evidence')}</legend>
+      <div className="ws-edit-row">
+        <label className="wk-field"><span>{t('cogitaWorkspaceEditor.finding.status')}</span>
+          <select value={f.status === undefined ? '' : known ?? f.status} onChange={(e) => set({ status: e.target.value === '' ? undefined : e.target.value })} data-wse-status="">
+            <option value="">{t('cogitaWorkspaceEditor.finding.statusNone')}</option>
+            {f.status !== undefined && known === null && <option value={f.status}>{t('cogitaWorkspaceEditor.missingRef', { ref: f.status })}</option>}
+            {FINDING_STATUSES.map((x) => <option key={x} value={x}>{t(`cogitaWorkspace.status.${x}`)}</option>)}
+          </select>
+        </label>
+        <label className="wk-field"><span>{t('cogitaWorkspaceEditor.finding.confidence')}</span>
+          <select value={confidence} onChange={(e) => set({ confidence: e.target.value === '' ? undefined : e.target.value === 'share' ? 0.5 : e.target.value as Confidence })} data-wse-confidence="">
+            <option value="">{t('common.none')}</option>
+            {(['low', 'medium', 'high'] as const).map((x) => <option key={x} value={x}>{t(`cogitaWorkspace.confidence.${x}`)}</option>)}
+            <option value="share">{t('cogitaWorkspaceEditor.finding.confidenceShare')}</option>
+          </select>
+        </label>
+        {typeof f.confidence === 'number' && (
+          <label className="wk-field ws-narrow"><span>%</span>
+            <input type="number" min={0} max={100} step={5} value={Math.round(f.confidence * 100)} onChange={(e) => set({ confidence: Math.max(0, Math.min(100, Number(e.target.value) || 0)) / 100 })} />
+          </label>
+        )}
+        {f.type === 'number' && (
+          <label className="wk-field ws-narrow"><span>{t('cogitaWorkspaceEditor.finding.uncertainty')}</span>
+            <input inputMode="decimal" defaultValue={f.uncertainty ?? ''} onBlur={(e) => { const n = Number(e.target.value.trim().replace(',', '.')); set({ uncertainty: e.target.value.trim() === '' || !Number.isFinite(n) ? undefined : Math.abs(n) }); }} data-wse-uncertainty="" />
+          </label>
+        )}
+      </div>
+      <PickMany label={t('cogitaWorkspaceEditor.finding.from')} at="from" options={options} values={picked} onChange={setFrom} />
+      {kept.length > 0 && <small className="cg-muted">{t('cogitaWorkspaceEditor.finding.fromKept', { count: kept.length })}</small>}
+      <PickMany label={t('cogitaWorkspaceEditor.finding.conflicts')} at="conflicts" options={ws.findings.filter((x) => x.id !== f.id).map((x) => ({ id: x.id, label: x.name || x.id }))}
+        values={f.conflicts ?? []} onChange={(ids) => set({ conflicts: ids.length === 0 ? undefined : ids })} />
+    </fieldset>
+  );
+}
+
+/** 2026-12-13 (X4) — die Abschnitte des Ergebnisses, die der Lernende aus seinen Karten zusammenlegt. */
+function SectionsFields({ ws, d, set }: { ws: Workspace; d: Deliverable; set: (patch: Partial<Deliverable>) => void }) {
+  const t = useT();
+  const list = d.sections ?? [];
+  const put = (next: readonly DeliverableSection[]) => set({ sections: next.length === 0 ? undefined : next } as Partial<Deliverable>);
+  const patchAt = (i: number, p: Partial<DeliverableSection>) => put(list.map((s, j) => { if (j !== i) return s; const n: Record<string, unknown> = { ...s, ...p }; for (const k of Object.keys(n)) if (n[k] === undefined) delete n[k]; return n as unknown as DeliverableSection; }));
+  const accepts: ChipOption[] = [
+    ...FINDING_STATUSES.map((x) => ({ id: x, label: t(`cogitaWorkspace.status.${x}`), group: t('cogitaWorkspaceEditor.finding.status') })),
+    ...FINDING_TYPES.map((x) => ({ id: x, label: t(`cogitaWorkspaceEditor.finding.type.${x}`), group: t('cogitaWorkspaceEditor.finding.typeLabel') })),
+    { id: 'resource', label: t('cogitaWorkspace.evidence.kind.resource'), group: t('cogitaWorkspaceEditor.tabs.resources') }
+  ];
+  const count = (v: string): number | undefined => { const n = Math.round(Number(v)); return v.trim() === '' || !Number.isFinite(n) || n < 0 ? undefined : n; };
+  const cards: ChipOption[] = [...ws.findings.map((f) => ({ id: f.id, label: f.name || f.id, group: t('cogitaWorkspaceEditor.tabs.findings') })), ...ws.resources.map((r) => ({ id: r.id, label: r.name || r.id, group: t('cogitaWorkspaceEditor.tabs.resources') }))];
+  return (
+    <fieldset className="wse-content" data-wse-sections="">
+      <legend>{t('cogitaWorkspaceEditor.deliverable.sections')}</legend>
+      <small className="cg-muted">{t('cogitaWorkspaceEditor.deliverable.sectionsSays')}</small>
+      <ol className="wse-items">
+        {list.map((s, i) => (
+          <li key={s.id} className="wse-item" data-wse-section-item={s.id}>
+            <div className="wse-item-head">
+              <input value={s.title} aria-label={t('common.title')} onChange={(e) => patchAt(i, { title: e.target.value })} />
+              <RowTools i={i} count={list.length} onMove={(by) => put(moveItem(list, i, by))} onRemove={() => put(list.filter((_, j) => j !== i))} />
+            </div>
+            <label className="wk-field"><span>{t('cogitaWorkspaceEditor.deliverable.sectionText')}</span><input value={s.text ?? ''} onChange={(e) => patchAt(i, { text: e.target.value === '' ? undefined : e.target.value })} /></label>
+            <PickMany label={t('cogitaWorkspaceEditor.deliverable.accepts')} at="accepts" options={accepts} values={s.accepts} onChange={(v) => patchAt(i, { accepts: v })} />
+            <div className="ws-edit-row">
+              <label className="wk-field ws-narrow"><span>{t('cogitaWorkspaceEditor.deliverable.min')}</span><input type="number" min={0} value={s.min ?? ''} onChange={(e) => patchAt(i, { min: count(e.target.value) })} /></label>
+              <label className="wk-field ws-narrow"><span>{t('cogitaWorkspaceEditor.deliverable.max')}</span><input type="number" min={0} value={s.max ?? ''} onChange={(e) => patchAt(i, { max: count(e.target.value) })} /></label>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="wk-actions">
+        <button type="button" className="wk-link-btn" data-wse-add-section="" onClick={() => {
+          const taken = new Set(list.map((s) => s.id));
+          let n = list.length + 1;
+          while (taken.has(`s${n}`)) n += 1;
+          put([...list, { id: `s${n}`, title: t('cogitaWorkspaceEditor.deliverable.sectionN', { n: list.length + 1 }), accepts: [] }]);
+        }}>{t('cogitaWorkspaceEditor.deliverable.addSection')}</button>
+      </div>
+      <label className="ws-check"><input type="checkbox" checked={d.pick === true} onChange={(e) => set({ pick: e.target.checked ? true : undefined } as Partial<Deliverable>)} data-wse-pick-toggle="" /> {t('cogitaWorkspaceEditor.deliverable.pick')}</label>
+      {(list.length > 0 || d.pick === true) && (
+        <PickMany label={t('cogitaWorkspaceEditor.deliverable.pool')} at="pool" options={cards} values={d.pool ?? []} empty={t('cogitaWorkspaceEditor.deliverable.poolAll')}
+          onChange={(v) => set({ pool: v.length === 0 ? undefined : v } as Partial<Deliverable>)} />
+      )}
+      {(list.length > 0 || d.pick === true) && (d.pool ?? []).length === 0 && <small className="cg-muted">{t('cogitaWorkspaceEditor.deliverable.poolAll')}</small>}
+    </fieldset>
   );
 }
 
@@ -150,10 +260,12 @@ export function DeliverableFields({ ws, problems, onChange }: { ws: Workspace; p
       </fieldset>
       <NeedsField ws={ws} self={null} label={t('cogitaWorkspaceEditor.deliverable.needs')} values={d.needs} onChange={(needs) => set({ needs })} />
       {d.needs.length === 0 && d.findings.length > 0 && <small className="cg-muted">{t('cogitaWorkspaceEditor.deliverable.needsDefault')}</small>}
+      <SectionsFields ws={ws} d={d} set={set} />
       <ContentItems ws={ws} items={d.content} task={null} onChange={(content) => set({ content })} />
       <label className="ws-check"><input type="checkbox" checked={d.write} onChange={(e) => set({ write: e.target.checked })} data-wse-write="" /> {t('cogitaWorkspaceEditor.deliverable.write')}</label>
       <label className="wk-field"><span>{t('cogitaWorkspaceEditor.deliverable.model')}</span><textarea rows={4} value={d.model ?? ''} onChange={(e) => set({ model: opt(e.target.value) } as Partial<Deliverable>)} /></label>
       <label className="wk-field"><span>{t('cogitaWorksheet.edit.space')}</span><input type="number" min={0} max={60} value={d.space} onChange={(e) => set({ space: Math.max(0, Math.min(60, Math.round(Number(e.target.value) || 0))) })} className="ws-narrow" /></label>
+      <CriteriaFields ws={ws} owner={DELIVERABLE} criteria={d.criteria} onChange={(criteria) => set({ criteria } as Partial<Deliverable>)} />
       <ProblemList ws={ws} problems={problemsAt(problems, DELIVERABLE)} />
       <button type="button" className="wk-link-btn wk-danger-link" onClick={() => onChange(null)} data-wse-remove="deliverable">{t('cogitaWorkspaceEditor.deliverable.remove')}</button>
     </div>

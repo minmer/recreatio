@@ -32,8 +32,11 @@ import {
   firstWrong, itemLog, nextTaskAfter, offersSelfCheck, positionAfterAnswer, positionDone, positionHint, runItems, runVerdict, runView,
   type ItemLog, type RunMode, type RunView, type WsTab
 } from './taskRunModel';
+import { evaluateCriteria } from '../../workspace/workspaceEvidence';
+import { CriteriaResults } from './evidenceBits';
 
 const FlowItem = lazy(() => import('./FlowItem'));
+
 
 /** Was jede Ansicht des Raums braucht (vom `WorkspaceShell` gegeben). */
 export interface RunCtx {
@@ -41,7 +44,8 @@ export interface RunCtx {
   readonly whole: WorkspacePlan;
   /** Was gezeigt wird (mit `phase`: nur diese Phase). */
   readonly shown: WorkspacePlan;
-  readonly mode: 'learn' | 'present';
+  /** 2026-12-13 (X6) — `preview`: der Editor spielt den Raum wie ein Lernender, nichts wird gemerkt. */
+  readonly mode: 'learn' | 'present' | 'preview';
   readonly learner: Learner | null;
   readonly position: FlowPosition | undefined;
   readonly state: WorkspaceState;
@@ -288,6 +292,7 @@ function TaskSummary({ ctx, task, items, log, self, next, onAgain }: {
   return (
     <section className="ws-summary" data-worksheet-summary={verdict} data-worksheet-first-fail={fail ?? undefined}>
       {verdict !== 'open' && <p className={`ws-verdict is-${verdict}`} role="status">{t(`cogitaWorksheet.run.verdict.${verdict}`)}</p>}
+      <CriteriaResults result={evaluateCriteria(ctx.whole, ctx.state, task.id)} />
       {failItem !== undefined && <p className="ws-fail" data-worksheet-fail-stage={failItem.role === 'question' ? 'step' : failItem.role}>{t('cogitaWorksheet.run.failedAt', { step: itemName(failItem, all, t) })}</p>}
       {shown.length > 0 && <h4>{self ? t('cogitaWorksheet.run.compareTitle') : t('cogitaWorksheet.run.values')}</h4>}
       {shown.length > 0 && (

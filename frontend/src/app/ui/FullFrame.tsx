@@ -6,7 +6,8 @@
  *
  * <code>
  *   aus      der Inhalt steht an seinem Platz, darüber ein Knopf „Pełny ekran" (nur mit `button`)
- *   page     das ganze Fenster des Browsers (fest über der Seite; die Seite darunter rollt nicht)
+ *   page     das ganze Fenster des Browsers (fest über der Seite; die Seite darunter rollt nicht; die App dahinter — Seitenleiste,
+ *            Kopfleiste, Leiste des Telefons — ist unsichtbar und `inert`, `fullPage.ts`; der Fokus steht auf „‹")
  *   screen   dazu der ganze Bildschirm (Fullscreen-Schnittstelle am Dokument — Dialoge bleiben sichtbar); ohne sie: page
  *   zurück   „‹ Wróć", ×, Esc und „zurück" des Browsers/Telefons (`backStep.ts`): Bildschirm → Fenster → aus
  * </code>
@@ -23,6 +24,7 @@ import { useT } from '../core/i18n';
 import { useBackStep } from '../chat/backStep';
 import { Icon } from './icons';
 import { usePortal } from './Modal';
+import { holdFullPage } from './fullPage';
 
 /** Liegt schon ein Fenster darum (oder eine eigene Bühne, etwa die Leinwand der Zajęcia)? Dann kein zweites. */
 export const InFullFrame = createContext(false);
@@ -76,6 +78,7 @@ function Frame({ title, children, startOpen = false, onExit, button = false, bac
   });
   const slot = useRef<HTMLDivElement | null>(null);
   const body = useRef<HTMLDivElement | null>(null);
+  const backBtn = useRef<HTMLButtonElement | null>(null);
   const portal = usePortal();
 
   useLayoutEffect(() => {
@@ -122,6 +125,9 @@ function Frame({ title, children, startOpen = false, onExit, button = false, bac
     if (mode === null) return undefined;
     const html = document.documentElement;
     html.classList.add('wk-fullframe-locked');
+    /* Die App dahinter (Seitenleiste, Kopfleiste, Leiste des Telefons) tritt zurück; der Blick geht auf „‹" (`fullPage.ts`). */
+    const release = holdFullPage();
+    backBtn.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || modeRef.current !== 'page') return;
       const el = e.target instanceof Element ? e.target : null;
@@ -130,7 +136,7 @@ function Frame({ title, children, startOpen = false, onExit, button = false, bac
       window.setTimeout(() => { if (!e.defaultPrevented && modeRef.current === 'page') leaveRef.current(); }, 0);
     };
     window.addEventListener('keydown', onKey);
-    return () => { html.classList.remove('wk-fullframe-locked'); window.removeEventListener('keydown', onKey); };
+    return () => { html.classList.remove('wk-fullframe-locked'); window.removeEventListener('keydown', onKey); release(); };
   }, [mode !== null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -150,7 +156,7 @@ function Frame({ title, children, startOpen = false, onExit, button = false, bac
         <div className="wk-full wk-fullframe" role="dialog" aria-modal="true" aria-labelledby={id} data-fullframe-open-mode={mode}>
           <BackStep onBack={() => { askedScreen.current = false; if (document.fullscreenElement != null) void document.exitFullscreen().catch(() => undefined); setMode(null); exitRef.current?.(); }} />
           <div className="wk-full-head">
-            <button type="button" className="wk-full-back" title={t('ui.fullFrame.leaveSays')} onClick={leave} data-fullframe-back="">‹ {backLabel ?? t('ui.fullFrame.back')}</button>
+            <button ref={backBtn} type="button" className="wk-full-back" title={t('ui.fullFrame.leaveSays')} onClick={leave} data-fullframe-back="">‹ {backLabel ?? t('ui.fullFrame.back')}</button>
             <h2 id={id} className="wk-full-title">{title}</h2>
             {canScreen() && (
               <button type="button" className="wk-btn wk-btn-line is-small" onClick={() => enter(mode === 'screen' ? 'page' : 'screen')}

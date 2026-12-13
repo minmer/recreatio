@@ -11,8 +11,11 @@
  * </code>
  */
 
-import { DELIVERABLE, RESERVED, readWorkspace, tasksOf, workspaceJson, type ContentItem, type Deliverable, type Finding, type Method, type Resource, type Workspace, type WsPhase, type WsTask } from '../../workspace/workspace';
-import { resolveNeed, taskAvailability, workspaceGraph, type LockReason, type WorkspaceLevel, type WorkspaceProblem } from '../../workspace/workspaceGraph';
+import {
+  DELIVERABLE, RESERVED, readWorkspace, tasksOf, workspaceJson, type Condition, type ContentItem, type Criteria, type Deliverable, type Finding, type Method, type Prov,
+  type Resource, type Workspace, type WsPhase, type WsTask
+} from '../../workspace/workspace';
+import { resolveFrom, resolveNeed, taskAvailability, workspaceGraph, type LockReason, type WorkspaceLevel, type WorkspaceProblem } from '../../workspace/workspaceGraph';
 
 export type IdKind = 'task' | 'finding' | 'resource' | 'method';
 
@@ -128,6 +131,13 @@ function mapTexts(w: Workspace, fn: (s: string) => string): Workspace {
  */
 export function renameId(w: Workspace, kind: IdKind, from: string, to: string): Workspace {
   if (from === to || to === '') return w;
+  const exists = kind === 'task' ? tasksOf(w).some((k) => k.id === from) : kind === 'finding' ? w.findings.some((f) => f.id === from) : kind === 'resource' ? w.resources.some((r) => r.id === from) : w.methods.some((m) => m.id === from);
+  if (!exists) return w;
+  /* X1–X4: Herkunft, Widerspruch, Kriterien und Auswahl zuerst (solange die alte Kennung noch auflösbar ist). */
+  return renameCore(mapEvidence(w, kind, (id) => (id === from ? to : id)), kind, from, to);
+}
+
+function renameCore(w: Workspace, kind: IdKind, from: string, to: string): Workspace {
   switch (kind) {
     case 'task': {
       if (!tasksOf(w).some((k) => k.id === from)) return w;
@@ -174,6 +184,50 @@ export function renameId(w: Workspace, kind: IdKind, from: string, to: string): 
   }
 }
 
+/* -- 2026-12-13 (X1–X4) Herkunft, Widerspruch, Kriterien, Auswahl des Ergebnisses ---------------------------------------- */
+
+/** Jede Herkunft, jeder Widerspruch, jede Bedingung, die Auswahl: `fn` bekommt eine Kennung samt Art und gibt die neue (`null`: weg). */
+function mapEvidence(w: Workspace, kind: IdKind, fn: (id: string) => string | null): Workspace {
+  const prov = (ps: readonly Prov[] | undefined): readonly Prov[] | undefined => {
+    if (ps === undefined) return undefined;
+    const out = ps.flatMap((p): Prov[] => {
+      if (p.ref === undefined) return [p];
+      const r = resolveFrom(w, p);
+      if (r.kind !== kind) return [p];
+      const to = fn(r.id);
+      if (to === null) return [];
+      const m = /^(finding|resource|task|method):/.exec(p.ref);
+      return [{ ...p, ref: m === null ? to : `${m[1]}:${to}` }];
+    });
+    return out.length === 0 ? undefined : out;
+  };
+  const ids = (xs: readonly string[]): string[] => xs.flatMap((x) => { const to = fn(x); return to === null ? [] : [to]; });
+  const isCard = kind === 'finding' || kind === 'resource';
+  const cond = (c: Condition): Condition => {
+    const out: Record<string, unknown> = { ...c };
+    if (kind === 'finding' && c.finding !== undefined) { const to = fn(c.finding); if (to === null) delete out.finding; else out.finding = to; }
+    if (isCard && c.assembled !== undefined) out.assembled = { ...c.assembled, ids: ids(c.assembled.ids) };
+    if (isCard && c.before !== undefined) { const b = ids(c.before); if (b.length === 2) out.before = [b[0], b[1]]; else delete out.before; }
+    if (c.any !== undefined) out.any = c.any.map(cond);
+    return out as Condition;
+  };
+  const crit = (c: Criteria | undefined): Criteria | undefined => (c === undefined ? undefined : { ...c, list: c.list.map((k) => ({ ...k, when: cond(k.when) })) });
+  const findings = w.findings.map((f): Finding => {
+    const from = prov(f.from);
+    const conflicts = kind === 'finding' && f.conflicts !== undefined ? ids(f.conflicts) : f.conflicts;
+    const { from: _f, conflicts: _c, ...rest } = f;
+    return { ...rest, ...(from === undefined ? {} : { from }), ...(conflicts === undefined || conflicts.length === 0 ? {} : { conflicts }) };
+  });
+  const d = w.deliverable;
+  return {
+    ...mapTasks({ ...w, findings }, (k) => (k.criteria === undefined ? k : { ...k, criteria: crit(k.criteria)! })),
+    deliverable: d === null ? null : {
+      ...d, ...(d.criteria === undefined ? {} : { criteria: crit(d.criteria)! }),
+      ...(d.pool === undefined || !isCard ? {} : { pool: ids(d.pool) })
+    }
+  };
+}
+
 /* -- Löschen ------------------------------------------------------------------------------------------------------------ */
 
 /**
@@ -182,7 +236,8 @@ export function renameId(w: Workspace, kind: IdKind, from: string, to: string): 
  * aus den "findings" des Ergebnisses, aus dem "finding" der Inhaltsstücke (die Frage bleibt). Material: aus "uses", die Stücke, die
  * es zeigen, fallen weg, der Beleg eines Werts verliert den Verweis. Eine Methode: aus "methods".
  */
-export function removeId(w: Workspace, kind: IdKind, id: string): Workspace {
+export function removeId(w0: Workspace, kind: IdKind, id: string): Workspace {
+  const w = mapEvidence(w0, kind, (x) => (x === id ? null : x));
   switch (kind) {
     case 'task': {
       const needs = (xs: readonly string[]) => xs.filter((n) => { const r = resolveNeed(w, n); return !(r.kind === 'task' && r.id === id); });
@@ -268,7 +323,7 @@ const RANK: Readonly<Record<WorkspaceLevel, number>> = { must: 0, should: 1, inf
 
 /** Die Probleme, die eine Stelle betreffen: `at` ist sie, oder sie steht unter den Kennungen (Kreis, doppelt, reserviert, unbenutzt). */
 export const problemsAt = (problems: readonly WorkspaceProblem[], id: string): WorkspaceProblem[] =>
-  problems.filter((p) => p.at === id || ((p.code === 'workspace.cycle' || p.code === 'workspace.duplicateId' || p.code === 'workspace.reservedId' || p.code === 'workspace.findingUnused' || p.code === 'workspace.resourceEmpty') && p.ids.includes(id)));
+  problems.filter((p) => p.at === id || ((p.code === 'workspace.cycle' || p.code === 'workspace.duplicateId' || p.code === 'workspace.reservedId' || p.code === 'workspace.findingUnused' || p.code === 'workspace.resourceEmpty' || p.code === 'workspace.fromCycle' || p.code === 'workspace.conflictOpen') && p.ids.includes(id)));
 
 /** Die schwerste Stufe unter Problemen (`null`: keine). */
 export const worstLevel = (problems: readonly WorkspaceProblem[]): WorkspaceLevel | null =>

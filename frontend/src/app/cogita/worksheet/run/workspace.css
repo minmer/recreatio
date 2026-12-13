@@ -141,3 +141,30 @@ button.wsp-chip, a.wsp-chip { cursor: pointer; min-height: 2rem; }
 @media (max-width: 26rem) {
   .wsp-note-cols, .wsp-scores { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* 2026-12-13 (X1–X6) — Belege, Kriterien, das zusammengestellte Ergebnis, die Vorschau im Editor. Telefon zuerst: Karten in einer
+   Spalte, Knöpfe mindestens 2.75rem hoch (≈ 44 px), ordnen mit ↑ ↓ statt Ziehen. */
+.wsp-status-line { display: inline-flex; flex-wrap: wrap; gap: var(--wk-space-1); }
+.wsp-chip.is-status-hypothesis { border-style: dashed; }
+.wsp-chip.is-status-fact { background: var(--wk-ok-soft); border-color: var(--wk-ok); }
+.wsp-chip.is-status-interpretation, .wsp-chip.is-status-conclusion { background: var(--wk-info-soft); border-color: var(--wk-info); }
+.wsp-provenance > details > summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; font-size: var(--wk-text-sm); }
+.wsp-chain { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.2rem; font-size: var(--wk-text-sm); }
+.wsp-chain .wsp-chain { border-left: 2px solid var(--wk-line); padding-left: 0.8rem; }
+.wsp-conflict { margin: 0; font-size: var(--wk-text-sm); color: var(--wk-danger); }
+.wsp-criteria { display: grid; gap: var(--wk-space-1); }
+.wsp-criteria ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--wk-space-1); }
+.wsp-criteria li.is-unmet { color: var(--wk-muted); }
+.wsp-assembly { display: grid; gap: var(--wk-space-2); }
+.wsp-section { display: grid; gap: var(--wk-space-1); padding: var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); }
+.wsp-section > h5, .wsp-pool > h5 { margin: 0; }
+.wsp-cards { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--wk-space-1); }
+.wsp-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--wk-space-1); padding: var(--wk-space-1) var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); }
+.wsp-card.is-waiting { opacity: 0.6; border-style: dashed; }
+.wsp-card-body { display: grid; gap: 0.15rem; min-width: 0; flex: 1 1 12rem; }
+.wsp-card-tools { display: inline-flex; flex-wrap: wrap; gap: var(--wk-space-1); }
+.wsp-tool { min-width: 2.75rem; min-height: 2.75rem; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); color: var(--wk-ink); font: inherit; cursor: pointer; }
+.wsp-tool:disabled { opacity: 0.4; cursor: default; }
+.wsp-place { min-height: 2.75rem; }
+.wsp-preview-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); padding: var(--wk-space-2); border: 1px dashed var(--wk-info); border-radius: var(--wk-radius); background: var(--wk-info-soft); }
+.wsp-preview-bar > span { flex: 1 1 12rem; font-size: var(--wk-text-sm); }

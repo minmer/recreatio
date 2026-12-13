@@ -33,6 +33,7 @@ export { partSize } from '${app}pages/part';
 export { memoryBase } from '${app}cogita/memoryBase';
 export { CogitaContext } from '${app}cogita/ui';
 export { InFullFrame } from '${app}ui/FullFrame';
+export { holdFullPage, fullPagesOpen, FULL_PAGE_CLASS } from '${app}ui/fullPage';
 export { t } from '${app}core/i18n';
 export { createElement } from 'react';
 export { renderToStaticMarkup } from 'react-dom/server';
@@ -327,6 +328,67 @@ const body = (l, config, s, more = {}) => draw(h(M.ChooseBody, {
     okHtml(ep), new RegExp(`data-choose-full-item="${EP_A}"`).test(ep), okHtml(ws), new RegExp(`data-choose-full-item="${WS}"`).test(ws), count(ep + ws, 'data-fullframe-open=') === 0
   ], ['ok', true, 'ok', true, true]);
   check('content: a way that is gone says so', lost.includes('Tej drogi nie ma już'), true);
+}
+
+/* == 8. Nur der Weg: die App dahinter tritt zurück (`ui/fullPage.ts`) ================================================================== */
+/* Ohne Browser ein kleines Dokument: `#root` (die App), der Fokus, die Klassen am Dokument. Im echten Browser prüft dasselbe
+   `scripts/fullpage-drive.mjs` (Seitenleiste verdeckt, Bühne im Portal an <body>, Dialog und Meldung darüber). */
+{
+  const { readFileSync } = await import('node:fs');
+  class El {
+    constructor(parent = null) { this.attrs = new Map(); this.parent = parent; this.isConnected = true; }
+    hasAttribute(k) { return this.attrs.has(k); }
+    getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
+    setAttribute(k, v) { this.attrs.set(k, String(v)); }
+    removeAttribute(k) { this.attrs.delete(k); }
+    contains(x) { for (let at = x; at !== null; at = at.parent) if (at === this) return true; return false; }
+    focus() { fakeDoc.activeElement = this; }
+  }
+  const classes = new Set();
+  const root = new El();
+  const cardButton = new El(root);
+  const fakeDoc = { activeElement: cardButton, getElementById: (id) => (id === 'root' ? root : null), documentElement: { classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) } } };
+  const hadDoc = 'document' in globalThis;
+  globalThis.document = fakeDoc;
+  globalThis.HTMLElement = El;
+  try {
+    const state = () => [M.fullPagesOpen(), root.getAttribute('inert'), root.getAttribute('aria-hidden'), classes.has(M.FULL_PAGE_CLASS)];
+    check('full page: nothing open — the app as it is', state(), [0, null, null, false]);
+    const outer = M.holdFullPage();
+    const stageHead = new El();
+    stageHead.focus();
+    check('full page open (the stage): the app is inert, hidden from screen readers, the document marked', state(), [1, '', 'true', true]);
+    const inner = M.holdFullPage();
+    check('a second full page inside (a frame in the stage): counted, the app stays back', state(), [2, '', 'true', true]);
+    inner();
+    inner();
+    check('the inner one closes (twice — once counts): the app stays back while the stage stands', state(), [1, '', 'true', true]);
+    outer();
+    check('the last one closes: the app comes back, the mark is gone', state(), [0, null, null, false]);
+    check('…and the focus returns to where it was in the app (the way’s button)', fakeDoc.activeElement === cardButton, true);
+    root.setAttribute('aria-hidden', 'false');
+    const again = M.holdFullPage();
+    again();
+    check('an own aria-hidden of the app is restored, not removed', root.getAttribute('aria-hidden'), 'false');
+  } finally {
+    if (!hadDoc) delete globalThis.document;
+    delete globalThis.HTMLElement;
+  }
+  const css = (p) => readFileSync(join(process.cwd(), 'src/app', p), 'utf8');
+  const parts = css('ui/components.css');
+  check('CSS: while a full page stands the app (#root) is invisible and the page does not scroll',
+    [/html\.wk-fullpage-open #root \{ visibility: hidden;/.test(parts), /html\.wk-fullpage-open, html\.wk-fullpage-open body \{ overflow: hidden; \}/.test(parts)], [true, true]);
+  const personal = css('styles/personal.css');
+  const toastZ = Number(css('ui/tokens.css').match(/--wk-z-toast: (\d+);/)?.[1]);
+  const hostZ = Number(personal.match(/\.wk-root\.wk-portal \{ position: relative; z-index: (\d+);/)?.[1]);
+  check('CSS: portal hosts at <body>; the toast host above every other (stage, frame, dialogs)',
+    [/\.wk-root\.wk-portal\.is-top \{ z-index: var\(--wk-z-toast\); \}/.test(personal), toastZ > hostZ], [true, true]);
+  check('CSS: the stage’s top bar is its own (`.cg-stage > .cg-stage-top`) — the story stage’s `.cg-stage-top` (grid) cannot stack it',
+    /\.cg-stage > \.cg-stage-top \{/.test(css('cogita/choose/choose.css')) && !/^\.cg-stage-top \{/m.test(css('cogita/choose/choose.css')), true);
+  const src = (p) => readFileSync(join(process.cwd(), 'src/app', p), 'utf8');
+  check('stage and frame hold the full page and go through the portal at <body>; toasts too',
+    [/holdFullPage\(\)/.test(src('cogita/choose/ChooseStage.tsx')), /createPortal\(stage, portal\)/.test(src('cogita/choose/ChooseStage.tsx')),
+      /holdFullPage\(\)/.test(src('ui/FullFrame.tsx')), /usePortal\(true\)/.test(src('ui/dialogs.tsx')), /useFullPage\(true\)/.test(src('ui/Modal.tsx'))], [true, true, true, true, true]);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

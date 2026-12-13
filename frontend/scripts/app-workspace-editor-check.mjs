@@ -271,7 +271,7 @@ check('the sample workspace has no problem', codes(M.validateWorkspace(ws)), [])
   const iss = docOf('w/iss');
   const sheetOf = (d) => ({ ...M.readWorksheet(d.id, d.data), ref: d.data._ref });
   const shell = draw(M.createElement(M.WorksheetEditor, { worksheet: sheetOf(titr), onSaved: () => {}, onClose: () => {} }), false);
-  check('the editor draws for a workspace (tabs, the brief open first)', [fine(shell) || shell.slice(0, 300), (shell.match(/data-wse-tab="/g) ?? []).length, shell.includes('data-wse-section="general"')], [true, 7, true]);
+  check('the editor draws for a workspace (tabs incl. the preview — X7, the brief open first)', [fine(shell) || shell.slice(0, 300), (shell.match(/data-wse-tab="/g) ?? []).length, shell.includes('data-wse-section="general"')], [true, 8, true]);
   const old = draw(M.createElement(M.WorksheetEditor, { worksheet: sheetOf(iss), onSaved: () => {}, onClose: () => {} }), false);
   check('the editor draws for an old worksheet, no problem badge', [fine(old) || old.slice(0, 300), old.includes('data-wse-problems-total="0"')], [true, true]);
   const wsLoaded = M.readWorkspace(titr.id, titr.data);

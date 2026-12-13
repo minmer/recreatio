@@ -10,6 +10,7 @@ import { mergeLinks } from '../../layers/layers';
 import type { WsTask, Workspace } from '../../workspace/workspace';
 import type { LockReason, WorkspaceProblem } from '../../workspace/workspaceGraph';
 import { ContentItems } from './ContentItems';
+import { CriteriaFields } from './CriteriaFields';
 import { GroupsField, IdField, LinesField, NeedsField, PickMany, ProblemList, QuestionField, RefList, reasonText, RowTools } from './pickers';
 import { moveItem } from './editModel';
 
@@ -78,6 +79,7 @@ export function TaskFields({ ws, task, n, focus, reasons, problems, onChange, on
         <label className="wk-field"><span>{t('cogitaWorksheet.edit.space')}</span><input type="number" min={0} max={30} value={task.space} onChange={(e) => onChange({ space: Math.max(0, Math.min(30, Math.round(Number(e.target.value) || 0))) })} className="ws-narrow" /></label>
         <label className="wk-field"><span>{t('cogitaWorkspaceEditor.task.weight')}</span><input type="number" min={0} step={0.5} value={task.weight} onChange={(e) => onChange({ weight: Math.max(0, Number(e.target.value) || 0) })} className="ws-narrow" data-wse-weight="" /></label>
       </div>
+      <CriteriaFields ws={ws} owner={task.id} criteria={task.criteria} onChange={(criteria) => onChange({ criteria } as Partial<WsTask>)} />
       <ProblemList ws={ws} problems={problems} />
       <div className="wk-actions">
         <button type="button" className="wk-link-btn" disabled={i === 0} onClick={() => onMove(-1)}>↑ {t('cogitaWorkspaceEditor.up')}</button>

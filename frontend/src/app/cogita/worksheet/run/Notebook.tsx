@@ -5,12 +5,25 @@
  */
 
 import { useT } from '../../../core/i18n';
+import { assemblySections } from '../../workspace/workspaceGraph';
+import { fits, type Assembly } from '../../workspace/workspaceEvidence';
 import type { WorkspacePlan } from '../../workspace/workspacePlan';
 import { notebook, type WorkspaceState } from '../../workspace/workspaceState';
 import { GradeChip, taskName, ValueText } from './bits';
+import { ProvenanceChain, StatusLine } from './evidenceBits';
 
-export function Notebook({ plan, state, onOpenTask }: { plan: WorkspacePlan; state: WorkspaceState; onOpenTask: (task: string) => void }) {
+/**
+ * 2026-12-13 (X1, X2, X4) — dazu je Befund sein Erkenntnisstand (Hypothese … Schluss, Sicherheit, ±), die Kette seiner Herkunft, was ihm
+ * widerspricht, und — wenn das Ergebnis zusammengestellt wird — „Ins Ergebnis" (in den ersten passenden Abschnitt mit Platz).
+ */
+export function Notebook({ plan, state, onOpenTask, assembly, onPlace }: {
+  plan: WorkspacePlan; state: WorkspaceState; onOpenTask: (task: string) => void; assembly?: Assembly; onPlace?: (finding: string, section: string) => void;
+}) {
   const t = useT();
+  const sections = assemblySections(plan.ws);
+  const placed = new Set(assembly === undefined ? [] : [...assembly.values()].flat());
+  const pool = new Set(plan.ws.deliverable?.pool ?? plan.ws.findings.map((f) => f.id));
+  const target = (id: string) => sections.find((s) => fits(plan.ws, s.accepts, id) && (s.max === undefined || (assembly?.get(s.id)?.length ?? 0) < s.max));
   const entries = notebook(plan, state);
   const verified = entries.filter((e) => e.state === 'verified').length;
   return (
@@ -27,6 +40,7 @@ export function Notebook({ plan, state, onOpenTask }: { plan: WorkspacePlan; sta
                 <strong>{f.name}</strong>
                 <span className="wsp-kind">{t(`cogitaWorkspace.findingType.${f.type}`)}{f.unit === undefined ? '' : ` · ${f.unit}`}</span>
                 {f.task !== '' && <button type="button" className="wk-link-btn" onClick={() => onOpenTask(f.task)} data-wsp-finding-task={f.task}>{taskName(t, plan, f.task)}</button>}
+                <StatusLine finding={f} />
               </div>
               <div className="wsp-note-cols">
                 <div className="wsp-note-col" data-wsp-submitted="">
@@ -44,6 +58,10 @@ export function Notebook({ plan, state, onOpenTask }: { plan: WorkspacePlan; sta
               </div>
               {differs && <p className="wsp-note-differs">{t('cogitaWorkspace.notebook.differs')}</p>}
               {f.note !== undefined && e.state === 'verified' && <p className="cg-muted">{f.note}</p>}
+              <ProvenanceChain finding={f} plan={plan} state={state} onOpenTask={onOpenTask} />
+              {onPlace !== undefined && sections.length > 0 && e.state === 'verified' && pool.has(f.id) && (placed.has(f.id)
+                ? <span className="wsp-chip is-right" data-wsp-in-result={f.id}>{t('cogitaWorkspace.notebook.inResult')}</span>
+                : target(f.id) !== undefined && <button type="button" className="wk-btn wk-btn-line wsp-place" onClick={() => onPlace(f.id, target(f.id)!.id)} data-wsp-note-place={f.id}>{t('cogitaWorkspace.notebook.place', { section: target(f.id)!.title || t('cogitaWorkspace.assembly.main') })}</button>)}
             </li>
           );
         })}

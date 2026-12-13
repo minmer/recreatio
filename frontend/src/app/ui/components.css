@@ -635,6 +635,9 @@ a.wk-line:hover { background: var(--wk-sunk); color: inherit; }
 
 /* 2026-12-13 — FullFrame.tsx: derselbe Inhalt im ganzen Fenster (Spieler, Arkusz, „Wybór nauki"). */
 html.wk-fullframe-locked, html.wk-fullframe-locked body { overflow: hidden; }
+/* Eine ganze Seite steht (fullPage.ts): die App dahinter ist nicht zu sehen — erst, wenn die Seite hereingeglitten ist; zurück sofort. */
+html.wk-fullpage-open, html.wk-fullpage-open body { overflow: hidden; }
+html.wk-fullpage-open #root { visibility: hidden; transition: visibility 0s linear 0.4s; }
 .wk-fullframe { height: 100dvh; }
 .wk-fullframe .wk-full-head { padding-left: max(var(--wk-space-4), env(safe-area-inset-left, 0px)); padding-right: max(var(--wk-space-4), env(safe-area-inset-right, 0px)); }
 .wk-fullframe-body { padding-bottom: calc(var(--wk-space-6) + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; }

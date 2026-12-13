@@ -492,6 +492,54 @@
     "resourceEmpty": {
       "message": "{doc}: material that shows nothing: {list}.",
       "fix": "Give the material a text, a passage, a table, values, media, a graphic or slides — or remove it."
+    },
+    "unreachable": {
+      "message": "{doc}, {at}: can never open — it waits (directly or through other tasks) for something that is never done: {list}.",
+      "fix": "Give the empty task content or a question, give the finding an existing producing task, or remove the “needs” that leads there."
+    },
+    "fromUnknown": {
+      "message": "{doc}, {at}: “from” or “conflicts” names what is neither a finding, a material, a task nor a method: {list}.",
+      "fix": "Use the id of a finding, material, task or method of this workspace (“finding:…”, “resource:…” to be explicit), an @name of a source, or a passage."
+    },
+    "fromCycle": {
+      "message": "{doc}: findings rest on each other in a circle ({list}) — the chain of evidence has no beginning.",
+      "fix": "Remove one “from” in the circle; evidence must lead back to materials, sources or observations."
+    },
+    "fromLater": {
+      "message": "{doc}, {at}: rests on what the learner can only have later (not before its producing task): {list}.",
+      "fix": "Let the producing task need these findings or tasks (“needs”), or move the finding to a later task."
+    },
+    "fromMissing": {
+      "message": "{doc}, {at}: an interpretation or conclusion without provenance — nothing says what it rests on.",
+      "fix": "Name in “from” the findings, materials, passages or tasks it is based on."
+    },
+    "statusUnknown": {
+      "message": "{doc}, {at}: unknown “status”: {list}.",
+      "fix": "Use hypothesis, observation, fact, interpretation or conclusion."
+    },
+    "restsOnHypotheses": {
+      "message": "{doc}, {at}: a conclusion that rests only on hypotheses: {list}.",
+      "fix": "Add an observation, fact, material or passage to “from” — or call it a hypothesis."
+    },
+    "conflictOpen": {
+      "message": "{doc}: contradicting findings that no interpretation or conclusion weighs: {list}.",
+      "fix": "Fine if the contradiction stays open on purpose; otherwise let an interpretation or conclusion name both in “from”."
+    },
+    "criterionUnknown": {
+      "message": "{doc}, {at}: criteria name what does not exist here: {list}.",
+      "fix": "Use findings, question items (“item”: the content id) or questions of this part, cards of the deliverable’s pool and its section ids."
+    },
+    "criterionInvalid": {
+      "message": "{doc}, {at}: criteria that cannot be assessed: {list}.",
+      "fix": "Give every criterion a condition: “finding” (with “grade”, “range” [from, to], “keywords”), “item”, “assembled”, “before” or “any”; “keywords” without a finding need “write”: true; “assembled”/“before” need deliverable sections."
+    },
+    "criteriaImpossible": {
+      "message": "{doc}, {at}: the criteria can never be passed (minimum {list} is more than there are criteria, or no criterion has a weight).",
+      "fix": "Lower “minimum” or “score”, or add criteria."
+    },
+    "sectionInvalid": {
+      "message": "{doc}: sections of the deliverable that can never be filled correctly: {list}.",
+      "fix": "Check “min”/“max”, “accepts” (statuses, finding types or “resource”) and that the pool holds enough cards that fit."
     }
   }
 }

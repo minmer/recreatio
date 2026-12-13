@@ -18,7 +18,7 @@ import { Markup, useAsyncKeep, useCtx } from '../ui';
 import { readWorkspace, type Workspace } from '../workspace/workspace';
 import { planWorkspace } from '../workspace/workspacePlan';
 import {
-  workspaceKey, workspacePrint, type KeyItem, type NameOf, type PaperItem, type PrintNeed, type WorkspaceKey, type WorkspacePrint, type WsPrintTask
+  workspaceKey, workspacePrint, type KeyCriteria, type KeyItem, type NameOf, type PaperItem, type PrintNeed, type WorkspaceKey, type WorkspacePrint, type WsPrintTask
 } from './print/workspacePrint';
 import { PhaseHead, PurposeLegend } from './WorksheetRun';
 import { answerKey, cardLookup, planSheet, printSheet, sharedValueText, type PrintLine, type PrintTask } from './worksheetModel';
@@ -362,7 +362,7 @@ function WsSheet({ paper }: { paper: ExtendedPrint }) {
               {paper.notebook.map((f) => (
                 <tr key={f.id} data-workspace-finding={f.id}>
                   <td className="ws-data-value">{f.task > 0 ? f.task : ''}</td>
-                  <td>{f.name}</td>
+                  <td>{f.name}{f.status !== undefined && <small className="wsp-status" data-workspace-status={f.status}> · {t(`cogitaWorkspace.status.${f.status}`)}</small>}</td>
                   <td className="wsp-write">{f.given ?? ''}</td>
                   <td>{f.unit}</td>
                 </tr>
@@ -378,6 +378,19 @@ function WsSheet({ paper }: { paper: ExtendedPrint }) {
           {paper.deliverable.text !== undefined && <Markup text={paper.deliverable.text} />}
           {paper.deliverable.findings.length > 0 && <p className="wsp-pointer">{t('cogitaWorkspacePrint.sheet.assemble', { list: paper.deliverable.findings.join(', ') })}</p>}
           <PaperItems items={paper.deliverable.items} />
+          {paper.deliverable.sections !== undefined && (
+            <div className="wsp-sections" data-workspace-sections="">
+              {(paper.deliverable.cards ?? []).length > 0 && <p className="wsp-pointer">{t('cogitaWorkspacePrint.sheet.cards', { list: paper.deliverable.cards!.join(', ') })}</p>}
+              {paper.deliverable.sections.map((s) => (
+                <section key={s.id} className="wsp-section" data-workspace-section={s.id}>
+                  <h3>{s.title}</h3>
+                  {s.text !== undefined && <Markup text={s.text} />}
+                  {(s.min !== undefined || s.max !== undefined) && <p className="ws-paper-hints">{s.min !== undefined && s.max !== undefined ? t('cogitaWorkspacePrint.sheet.cardsBetween', { min: s.min, max: s.max }) : s.min !== undefined ? t('cogitaWorkspacePrint.sheet.cardsMin', { count: s.min }) : t('cogitaWorkspacePrint.sheet.cardsMax', { count: s.max ?? 0 })}</p>}
+                  <Lines n={s.lines} />
+                </section>
+              ))}
+            </div>
+          )}
           {paper.deliverable.write > 0 && <><p className="ws-answer-label">{t('cogitaWorkspacePrint.sheet.ownText')}</p><Lines n={paper.deliverable.write} /></>}
         </section>
       )}
@@ -413,6 +426,27 @@ function KeyItems({ items }: { items: readonly KeyItem[] }) {
   );
 }
 
+function KeyCriteriaBlock({ criteria }: { criteria: KeyCriteria }) {
+  const t = useT();
+  return (
+    <div className="wsp-key-criteria" data-workspace-key-criteria="">
+      <strong>{t('cogitaWorkspacePrint.key.criteria')}</strong> <span className="cg-muted">{criteria.rule}</span>
+      <ul>
+        {criteria.list.map((k) => (
+          <li key={k.id} data-workspace-key-criterion={k.id}>
+            <strong>{k.name}</strong>
+            {k.required && <small> · {t('cogitaWorkspace.criteria.required')}</small>}
+            {k.weight !== 1 && <small className="cg-muted"> · {t('cogitaWorkspacePrint.key.weight', { n: k.weight })}</small>}
+            {k.says !== '' && <> — <TexText text={k.says} /></>}
+            {k.met !== undefined && <div><small>{t('cogitaWorkspacePrint.key.feedbackRight')}</small> <Markup text={k.met} /></div>}
+            {k.unmet !== undefined && <div><small>{t('cogitaWorkspacePrint.key.feedbackWrong')}</small> <Markup text={k.unmet} /></div>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function KeyFindings({ findings }: { findings: ExtendedKey['findings'] }) {
   const t = useT();
   return (
@@ -444,6 +478,7 @@ function WsKeySheet({ name, keyDoc }: { name: string; keyDoc: ExtendedKey }) {
               <KeyItems items={k.items} />
               {k.findings.length > 0 && <KeyFindings findings={k.findings} />}
               {k.solution !== undefined && <div className="ws-key-solution"><Markup text={k.solution} /></div>}
+              {k.criteria !== undefined && <KeyCriteriaBlock criteria={k.criteria} />}
             </section>
           ))}
         </section>
@@ -464,6 +499,7 @@ function WsKeySheet({ name, keyDoc }: { name: string; keyDoc: ExtendedKey }) {
               <Markup text={keyDoc.deliverable.model} />
             </div>
           )}
+          {keyDoc.deliverable.criteria !== undefined && <KeyCriteriaBlock criteria={keyDoc.deliverable.criteria} />}
         </section>
       )}
     </article>

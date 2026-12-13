@@ -17,3 +17,7 @@
 @media print {
   .wsp-resource, .wsp-method, .wsp-notebook, .wsp-deliverable { break-inside: avoid; }
 }
+/* 2026-12-13 (X8) — Abschnitte des Ergebnisses, Stand im Heft, Kriterien im Schlüssel. */
+.wsp-section { break-inside: avoid; margin-top: var(--wk-space-2); }
+.wsp-status { font-style: italic; }
+.wsp-key-criteria { margin-top: var(--wk-space-2); }

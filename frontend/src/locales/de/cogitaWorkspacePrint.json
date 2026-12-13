@@ -33,7 +33,17 @@
     "colTask": "Aufgabe",
     "deliverableTitle": "Ergebnis: {title}",
     "assemble": "Nutze deine Befunde: {list}",
-    "ownText": "Dein Text:"
+    "ownText": "Dein Text:",
+    "cards": "Karten, die du verwenden kannst: {list}",
+    "cardsBetween": "{min} bis {max} Karten",
+    "cardsMin": {
+      "one": "mindestens {count} Karte",
+      "other": "mindestens {count} Karten"
+    },
+    "cardsMax": {
+      "one": "höchstens {count} Karte",
+      "other": "höchstens {count} Karten"
+    }
   },
   "key": {
     "findings": "Befunde — Werte des Schlüssels",
@@ -44,6 +54,25 @@
     "feedbackRight": "Wenn richtig:",
     "feedbackWrong": "Wenn falsch:",
     "conclusion": "Schluss:",
-    "model": "Musterlösung"
+    "model": "Musterlösung",
+    "criteria": "Kriterien:",
+    "crit": {
+      "ruleAll": "bestanden, wenn alle erfüllt sind",
+      "ruleMinimum": "bestanden, wenn mindestens {n} von {count} erfüllt sind",
+      "ruleScore": "bestanden ab {n} % der Gewichte",
+      "finding": "„{name}“ geprüft",
+      "findingRight": "„{name}“ bei der eigenen Eingabe richtig",
+      "range": "Wert von {lo} bis {hi} {unit}",
+      "atLeast": "Wert mindestens {n} {unit}",
+      "atMost": "Wert höchstens {n} {unit}",
+      "keywords": "nennt mindestens {min} von: {list}",
+      "item": "Frage „{name}“ richtig",
+      "itemAlone": "Frage „{name}“ beim ersten Versuch richtig",
+      "assembled": "mindestens {min} dieser Karten im Ergebnis: {list}",
+      "assembledIn": "mindestens {min} dieser Karten in „{section}“: {list}",
+      "before": "„{a}“ vor „{b}“",
+      "and": " und ",
+      "or": " oder "
+    }
   }
 }

@@ -19,7 +19,8 @@
     "methods": "Methods",
     "findings": "Findings",
     "deliverable": "Result",
-    "graph": "Graph"
+    "graph": "Graph",
+    "preview": "Preview"
   },
   "brief": {
     "heading": "Brief",
@@ -90,7 +91,19 @@
       "choice": "Choice",
       "evidence": "Evidence",
       "conclusion": "Conclusion"
-    }
+    },
+    "evidence": "Status and provenance",
+    "status": "Status",
+    "statusNone": "not set",
+    "confidence": "How sure",
+    "confidenceShare": "as a share",
+    "uncertainty": "Uncertainty (±)",
+    "from": "Rests on",
+    "fromKept": {
+      "one": "plus {count} passage or source from the JSON",
+      "other": "plus {count} passages or sources from the JSON"
+    },
+    "conflicts": "Contradicts"
   },
   "task": {
     "needs": "Needs (tasks and findings)",
@@ -145,7 +158,18 @@
     "needs": "Needs (tasks and findings)",
     "needsDefault": "Without needs, the result opens when the tasks of its findings are done.",
     "write": "The learner writes an own text (kept, not graded)",
-    "model": "Model answer (shown after submitting and in the key)"
+    "model": "Model answer (shown after submitting and in the key)",
+    "sections": "Sections the learner assembles",
+    "sectionsSays": "The learner places verified findings and open materials into these sections, in an own order.",
+    "sectionText": "Hint for the section",
+    "accepts": "Fits in (empty: everything)",
+    "min": "At least",
+    "max": "At most",
+    "addSection": "Add a section",
+    "sectionN": "Section {n}",
+    "pick": "The learner chooses the findings for the result (one list)",
+    "pool": "Cards to choose from",
+    "poolAll": "None chosen: all findings."
   },
   "reason": {
     "task": "the task “{name}”",
@@ -173,7 +197,8 @@
       "task": "“{to}” needs “{from}”",
       "finding": "“{to}” needs the finding “{via}” of “{from}”",
       "resource": "“{to}” uses “{via}”, which opens after “{from}”"
-    }
+    },
+    "never": "never opens"
   },
   "level": {
     "must": "must",
@@ -193,5 +218,40 @@
       "one": "{count} problem must be fixed before learners can use this",
       "other": "{count} problems must be fixed before learners can use this"
     }
+  },
+  "preview": {
+    "says": "The draft as a learner sees it, before saving. Answers here are kept only in this window."
+  },
+  "criteria": {
+    "title": "Criteria",
+    "says": "Several solutions can be right: each criterion is checked automatically, and the part passes by the rule below.",
+    "pass": "Passes when",
+    "passAll": "all criteria are met",
+    "passMinimum": "at least a number of criteria are met",
+    "passScore": "a share of the weights is met",
+    "minimum": "Number",
+    "score": "Share (%)",
+    "required": "Required",
+    "add": "Add a criterion",
+    "newName": "Criterion {n}",
+    "finding": "Finding verified",
+    "gradeRight": "own entry was right",
+    "rangeFrom": "Value from",
+    "rangeTo": "to",
+    "keywords": "Words in the entry (comma-separated, a|b = either)",
+    "keywordsText": "Words in the own text (comma-separated, a|b = either)",
+    "atLeast": "At least",
+    "item": "Question answered right",
+    "questionN": "Question {n}",
+    "independent": "at the first try, without help",
+    "assembled": "Cards in the assembled result",
+    "inSection": "In section",
+    "anySection": "any section",
+    "before": "This card",
+    "after": "stands before",
+    "or": "or",
+    "addAlt": "Add an alternative (or)",
+    "metText": "Feedback when met",
+    "unmetText": "Feedback when not met"
   }
 }

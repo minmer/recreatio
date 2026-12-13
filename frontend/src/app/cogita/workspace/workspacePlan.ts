@@ -81,7 +81,7 @@ export function planWorkspace(ws: Workspace, look: CardLookup, phase?: string): 
   if (ws.deliverable !== null) {
     const { items, missing } = planItems(deliverableItems(ws), look);
     const d = ws.deliverable;
-    deliverable = { id: DELIVERABLE, task: null, phase: null, n: 0, items, missing, answerable: hasCard(items) || d.write || d.findings.length > 0 || (d.content.length > 0 && !items.some(isQuestion)), complete: 'answered', weight: 1 };
+    deliverable = { id: DELIVERABLE, task: null, phase: null, n: 0, items, missing, answerable: hasCard(items) || d.write || d.findings.length > 0 || (d.sections?.length ?? 0) > 0 || d.pick === true || (d.content.length > 0 && !items.some(isQuestion)), complete: 'answered', weight: 1 };
   }
   const findings = new Map<string, PlannedFinding>();
   for (const f of ws.findings) {

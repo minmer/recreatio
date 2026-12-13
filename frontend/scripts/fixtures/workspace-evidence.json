@@ -1,0 +1,1191 @@
+{
+  "format": "recreatio.cogita.course",
+  "version": 1,
+  "name": "Workspaces: evidence, criteria, assembly (validation fixture)",
+  "kinds": [
+    {
+      "ref": "@ev/k/topic",
+      "name": "Topic",
+      "label": "{name}",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Name",
+          "type": "line"
+        }
+      ]
+    }
+  ],
+  "entities": [
+    {
+      "ref": "@ev/t/inquiry",
+      "kind": "@ev/k/topic",
+      "data": {
+        "name": "Inquiry"
+      }
+    },
+    {
+      "ref": "@ev/q/p-T",
+      "kind": "question",
+      "data": {
+        "prompt": "Period of one swing?",
+        "form": "number",
+        "answers": [
+          "1,42"
+        ],
+        "unit": "s",
+        "tolerance": 0.03,
+        "scope": "worksheet",
+        "owner": "@ev/ws/pendulum",
+        "group": "ev/p-T",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/p-T-base",
+      "kind": "question",
+      "data": {
+        "prompt": "Period of one swing? (base)",
+        "form": "number",
+        "answers": [
+          "1,42"
+        ],
+        "unit": "s",
+        "tolerance": 0.03,
+        "group": "ev/p-T",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/p-hyp",
+      "kind": "question",
+      "data": {
+        "prompt": "Predict: does a heavier bob swing faster?",
+        "form": "text",
+        "answers": [
+          "no",
+          "yes"
+        ],
+        "scope": "worksheet",
+        "owner": "@ev/ws/pendulum",
+        "group": "ev/p-hyp",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/p-hyp-base",
+      "kind": "question",
+      "data": {
+        "prompt": "Predict: does a heavier bob swing faster? (base)",
+        "form": "text",
+        "answers": [
+          "no",
+          "yes"
+        ],
+        "group": "ev/p-hyp",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/p-g",
+      "kind": "question",
+      "data": {
+        "prompt": "Compute g from T and l = 0,5 m.",
+        "form": "number",
+        "answers": [
+          "9,79"
+        ],
+        "unit": "m/s²",
+        "tolerance": 0.15,
+        "scope": "worksheet",
+        "owner": "@ev/ws/pendulum",
+        "group": "ev/p-g",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/p-g-base",
+      "kind": "question",
+      "data": {
+        "prompt": "Compute g from T and l = 0,5 m. (base)",
+        "form": "number",
+        "answers": [
+          "9,79"
+        ],
+        "unit": "m/s²",
+        "tolerance": 0.15,
+        "group": "ev/p-g",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/p-concl",
+      "kind": "question",
+      "data": {
+        "prompt": "The period does not depend on the mass.",
+        "form": "truefalse",
+        "value": true,
+        "scope": "worksheet",
+        "owner": "@ev/ws/pendulum",
+        "group": "ev/p-concl",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/p-concl-base",
+      "kind": "question",
+      "data": {
+        "prompt": "The period does not depend on the mass. (base)",
+        "form": "truefalse",
+        "value": true,
+        "group": "ev/p-concl",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/c-flame",
+      "kind": "question",
+      "data": {
+        "prompt": "Flame colour?",
+        "form": "one",
+        "options": [
+          "yellow",
+          "lilac",
+          "red"
+        ],
+        "correct": [
+          0
+        ],
+        "scope": "worksheet",
+        "owner": "@ev/ws/salt",
+        "group": "ev/c-flame",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/c-flame-base",
+      "kind": "question",
+      "data": {
+        "prompt": "Flame colour? (base)",
+        "form": "one",
+        "options": [
+          "yellow",
+          "lilac",
+          "red"
+        ],
+        "correct": [
+          0
+        ],
+        "group": "ev/c-flame",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/c-ag",
+      "kind": "question",
+      "data": {
+        "prompt": "With AgNO₃ the solution …",
+        "form": "one",
+        "options": [
+          "turns white",
+          "stays clear"
+        ],
+        "correct": [
+          0
+        ],
+        "scope": "worksheet",
+        "owner": "@ev/ws/salt",
+        "group": "ev/c-ag",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/c-ag-base",
+      "kind": "question",
+      "data": {
+        "prompt": "With AgNO₃ the solution … (base)",
+        "form": "one",
+        "options": [
+          "turns white",
+          "stays clear"
+        ],
+        "correct": [
+          0
+        ],
+        "group": "ev/c-ag",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/c-id",
+      "kind": "question",
+      "data": {
+        "prompt": "The salt is …",
+        "form": "one",
+        "options": [
+          "NaCl",
+          "KCl",
+          "Na₂SO₄"
+        ],
+        "correct": [
+          0
+        ],
+        "scope": "worksheet",
+        "owner": "@ev/ws/salt",
+        "group": "ev/c-id",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/c-id-base",
+      "kind": "question",
+      "data": {
+        "prompt": "The salt is … (base)",
+        "form": "one",
+        "options": [
+          "NaCl",
+          "KCl",
+          "Na₂SO₄"
+        ],
+        "correct": [
+          0
+        ],
+        "group": "ev/c-id",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/h-a",
+      "kind": "question",
+      "data": {
+        "prompt": "Which year does chronicle A give?",
+        "form": "text",
+        "answers": [
+          "1253"
+        ],
+        "scope": "worksheet",
+        "owner": "@ev/ws/charter",
+        "group": "ev/h-a",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/h-a-base",
+      "kind": "question",
+      "data": {
+        "prompt": "Which year does chronicle A give? (base)",
+        "form": "text",
+        "answers": [
+          "1253"
+        ],
+        "group": "ev/h-a",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/h-b",
+      "kind": "question",
+      "data": {
+        "prompt": "Which year does chronicle B give?",
+        "form": "text",
+        "answers": [
+          "1257"
+        ],
+        "scope": "worksheet",
+        "owner": "@ev/ws/charter",
+        "group": "ev/h-b",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/h-b-base",
+      "kind": "question",
+      "data": {
+        "prompt": "Which year does chronicle B give? (base)",
+        "form": "text",
+        "answers": [
+          "1257"
+        ],
+        "group": "ev/h-b",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/h-why",
+      "kind": "question",
+      "data": {
+        "prompt": "Which year do you accept, and why?",
+        "form": "text",
+        "answers": [
+          "1253",
+          "1257"
+        ],
+        "scope": "worksheet",
+        "owner": "@ev/ws/charter",
+        "group": "ev/h-why",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/h-why-base",
+      "kind": "question",
+      "data": {
+        "prompt": "Which year do you accept, and why? (base)",
+        "form": "text",
+        "answers": [
+          "1253",
+          "1257"
+        ],
+        "group": "ev/h-why",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/l-image",
+      "kind": "question",
+      "data": {
+        "prompt": "“The sea is a grey wall” is …",
+        "form": "one",
+        "options": [
+          "a metaphor",
+          "a simile",
+          "alliteration"
+        ],
+        "correct": [
+          0
+        ],
+        "scope": "worksheet",
+        "owner": "@ev/ws/poem",
+        "group": "ev/l-image",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/l-image-base",
+      "kind": "question",
+      "data": {
+        "prompt": "“The sea is a grey wall” is … (base)",
+        "form": "one",
+        "options": [
+          "a metaphor",
+          "a simile",
+          "alliteration"
+        ],
+        "correct": [
+          0
+        ],
+        "group": "ev/l-image",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/l-thesis",
+      "kind": "question",
+      "data": {
+        "prompt": "Your thesis about the sea in one sentence.",
+        "form": "text",
+        "answers": [
+          "The sea is a barrier."
+        ],
+        "scope": "worksheet",
+        "owner": "@ev/ws/poem",
+        "group": "ev/l-thesis",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    },
+    {
+      "ref": "@ev/q/l-thesis-base",
+      "kind": "question",
+      "data": {
+        "prompt": "Your thesis about the sea in one sentence. (base)",
+        "form": "text",
+        "answers": [
+          "The sea is a barrier."
+        ],
+        "group": "ev/l-thesis",
+        "about": [
+          "@ev/t/inquiry"
+        ]
+      }
+    }
+  ],
+  "worksheets": [
+    {
+      "ref": "@ev/ws/pendulum",
+      "name": "Pendulum",
+      "subject": "physics",
+      "brief": {
+        "role": "Lab engineer",
+        "objective": "Determine g with a pendulum and decide whether the period depends on the mass.",
+        "success": [
+          "g between 9,6 and 10,0 m/s²"
+        ]
+      },
+      "resources": [
+        {
+          "id": "r-setup",
+          "name": "Set-up",
+          "kind": "document",
+          "text": "A 0,5 m pendulum; ten swings timed with a stopwatch."
+        },
+        {
+          "id": "r-times",
+          "name": "Timing table",
+          "kind": "dataset",
+          "table": {
+            "columns": [
+              "mass [g]",
+              "10 T [s]"
+            ],
+            "rows": [
+              [
+                50,
+                14.2
+              ],
+              [
+                100,
+                14.1
+              ]
+            ]
+          },
+          "needs": [
+            "t-time"
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "id": "f-T",
+          "name": "Period",
+          "type": "number",
+          "unit": "s",
+          "task": "t-time",
+          "question": "@ev/q/p-T",
+          "status": "observation",
+          "uncertainty": 0.02,
+          "from": [
+            "r-setup"
+          ]
+        },
+        {
+          "id": "f-mass",
+          "name": "Mass test",
+          "type": "text",
+          "task": "t-time",
+          "value": "A heavier bob swings with the same period.",
+          "status": "observation",
+          "from": [
+            "r-setup"
+          ]
+        },
+        {
+          "id": "f-hyp",
+          "name": "Prediction",
+          "type": "text",
+          "task": "t-hyp",
+          "question": "@ev/q/p-hyp",
+          "status": "hypothesis",
+          "verify": "own"
+        },
+        {
+          "id": "f-g",
+          "name": "g",
+          "type": "number",
+          "unit": "m/s²",
+          "task": "t-g",
+          "question": "@ev/q/p-g",
+          "status": "fact",
+          "confidence": "high",
+          "verify": "own",
+          "from": [
+            "f-T",
+            "r-times"
+          ]
+        },
+        {
+          "id": "f-concl",
+          "name": "Period and mass",
+          "type": "conclusion",
+          "task": "t-concl",
+          "question": "@ev/q/p-concl",
+          "status": "conclusion",
+          "from": [
+            "f-g",
+            "f-mass",
+            "f-hyp"
+          ]
+        }
+      ],
+      "phases": [
+        {
+          "id": "p1",
+          "name": "Experiment",
+          "purpose": "core",
+          "tasks": [
+            {
+              "id": "t-time",
+              "title": "Time the swings",
+              "uses": [
+                "r-setup"
+              ],
+              "content": [
+                {
+                  "text": "Time ten swings."
+                },
+                {
+                  "question": "@ev/q/p-T",
+                  "finding": "f-T"
+                }
+              ]
+            },
+            {
+              "id": "t-hyp",
+              "title": "Predict",
+              "content": [
+                {
+                  "question": "@ev/q/p-hyp",
+                  "finding": "f-hyp"
+                }
+              ]
+            },
+            {
+              "id": "t-g",
+              "title": "Compute g",
+              "needs": [
+                "f-T"
+              ],
+              "uses": [
+                "r-times"
+              ],
+              "content": [
+                {
+                  "text": "T = {{finding:f-T}}"
+                },
+                {
+                  "question": "@ev/q/p-g",
+                  "finding": "f-g"
+                }
+              ],
+              "criteria": [
+                {
+                  "id": "k-range",
+                  "name": "g in a plausible range",
+                  "finding": "f-g",
+                  "range": [
+                    9.6,
+                    10
+                  ],
+                  "met": "Any value in this range is defensible.",
+                  "unmet": "Check T² and the length."
+                }
+              ]
+            },
+            {
+              "id": "t-concl",
+              "title": "Conclude",
+              "needs": [
+                "f-g",
+                "f-mass",
+                "f-hyp"
+              ],
+              "content": [
+                {
+                  "question": "@ev/q/p-concl",
+                  "finding": "f-concl"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "deliverable": {
+        "title": "Lab report",
+        "needs": [
+          "t-concl"
+        ],
+        "sections": [
+          {
+            "id": "s-claim",
+            "title": "Claim",
+            "accepts": [
+              "conclusion"
+            ],
+            "min": 1,
+            "max": 1
+          },
+          {
+            "id": "s-ev",
+            "title": "Evidence",
+            "accepts": [
+              "observation",
+              "fact"
+            ],
+            "min": 1
+          }
+        ],
+        "criteria": {
+          "items": [
+            {
+              "id": "k-claim",
+              "name": "The claim is the conclusion",
+              "assembled": {
+                "ids": [
+                  "f-concl"
+                ],
+                "section": "s-claim"
+              },
+              "required": true
+            },
+            {
+              "id": "k-g",
+              "name": "Measured g as evidence",
+              "assembled": {
+                "ids": [
+                  "f-g"
+                ],
+                "section": "s-ev"
+              }
+            },
+            {
+              "id": "k-raw",
+              "name": "A raw observation as evidence",
+              "any": [
+                {
+                  "assembled": [
+                    "f-T"
+                  ]
+                },
+                {
+                  "assembled": [
+                    "f-mass"
+                  ]
+                }
+              ]
+            }
+          ],
+          "minimum": 2
+        }
+      }
+    },
+    {
+      "ref": "@ev/ws/salt",
+      "name": "Unknown salt",
+      "subject": "chemistry",
+      "brief": {
+        "objective": "Identify the salt."
+      },
+      "resources": [
+        {
+          "id": "r-tests",
+          "name": "Tests",
+          "kind": "reference",
+          "values": [
+            {
+              "symbol": "Na",
+              "name": "flame",
+              "value": "yellow"
+            },
+            {
+              "symbol": "K",
+              "name": "flame",
+              "value": "lilac"
+            }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "id": "f-flame",
+          "name": "Flame colour",
+          "type": "choice",
+          "task": "t-flame",
+          "question": "@ev/q/c-flame",
+          "status": "observation"
+        },
+        {
+          "id": "f-ag",
+          "name": "Silver nitrate",
+          "type": "choice",
+          "task": "t-ag",
+          "question": "@ev/q/c-ag",
+          "status": "observation"
+        },
+        {
+          "id": "f-id",
+          "name": "The salt",
+          "type": "choice",
+          "task": "t-id",
+          "question": "@ev/q/c-id",
+          "status": "interpretation",
+          "from": [
+            "f-flame",
+            "f-ag",
+            "r-tests"
+          ]
+        }
+      ],
+      "phases": [
+        {
+          "id": "p1",
+          "name": "Tests",
+          "purpose": "core",
+          "tasks": [
+            {
+              "id": "t-flame",
+              "title": "Flame test",
+              "content": [
+                {
+                  "question": "@ev/q/c-flame"
+                }
+              ]
+            },
+            {
+              "id": "t-ag",
+              "title": "Chloride test",
+              "content": [
+                {
+                  "question": "@ev/q/c-ag"
+                }
+              ]
+            },
+            {
+              "id": "t-id",
+              "title": "Identify",
+              "needs": [
+                "f-flame",
+                "f-ag"
+              ],
+              "uses": [
+                "r-tests"
+              ],
+              "content": [
+                {
+                  "question": "@ev/q/c-id"
+                }
+              ],
+              "criteria": [
+                {
+                  "id": "k-id",
+                  "name": "Identified",
+                  "finding": "f-id",
+                  "grade": "right",
+                  "required": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "deliverable": {
+        "title": "Report",
+        "findings": [
+          "f-id"
+        ],
+        "write": true,
+        "criteria": {
+          "items": [
+            {
+              "id": "k-na",
+              "name": "Names the cation",
+              "keywords": [
+                "sodium|Na"
+              ]
+            },
+            {
+              "id": "k-cl",
+              "name": "Names the anion",
+              "keywords": [
+                "chloride|Cl"
+              ]
+            }
+          ],
+          "score": 0.5
+        }
+      }
+    },
+    {
+      "ref": "@ev/ws/charter",
+      "name": "Town charter",
+      "subject": "history",
+      "brief": {
+        "objective": "When did the town receive its charter?"
+      },
+      "resources": [
+        {
+          "id": "r-a",
+          "name": "Chronicle A",
+          "kind": "passage",
+          "passage": {
+            "work": "@lib/chronicle-a",
+            "locator": "f. 12"
+          }
+        },
+        {
+          "id": "r-b",
+          "name": "Chronicle B",
+          "kind": "document",
+          "text": "Chronicle B, written a century later: the charter was granted in 1257."
+        }
+      ],
+      "findings": [
+        {
+          "id": "f-dateA",
+          "name": "Date in A",
+          "type": "text",
+          "task": "t-a",
+          "question": "@ev/q/h-a",
+          "status": "observation",
+          "from": [
+            {
+              "passage": {
+                "work": "@lib/chronicle-a",
+                "locator": "f. 12"
+              }
+            }
+          ],
+          "conflicts": [
+            "f-dateB"
+          ]
+        },
+        {
+          "id": "f-dateB",
+          "name": "Date in B",
+          "type": "text",
+          "task": "t-b",
+          "question": "@ev/q/h-b",
+          "status": "observation",
+          "from": [
+            "r-b"
+          ]
+        },
+        {
+          "id": "f-why",
+          "name": "Your dating",
+          "type": "text",
+          "task": "t-weigh",
+          "question": "@ev/q/h-why",
+          "status": "interpretation",
+          "confidence": "medium",
+          "verify": "own",
+          "from": [
+            "f-dateA",
+            "f-dateB"
+          ]
+        }
+      ],
+      "phases": [
+        {
+          "id": "p1",
+          "name": "Sources",
+          "purpose": "core",
+          "tasks": [
+            {
+              "id": "t-a",
+              "title": "Read A",
+              "uses": [
+                "r-a"
+              ],
+              "content": [
+                {
+                  "resource": "r-a"
+                },
+                {
+                  "question": "@ev/q/h-a"
+                }
+              ]
+            },
+            {
+              "id": "t-b",
+              "title": "Read B",
+              "uses": [
+                "r-b"
+              ],
+              "content": [
+                {
+                  "question": "@ev/q/h-b"
+                }
+              ]
+            },
+            {
+              "id": "t-weigh",
+              "title": "Weigh the sources",
+              "needs": [
+                "f-dateA",
+                "f-dateB"
+              ],
+              "content": [
+                {
+                  "question": "@ev/q/h-why"
+                }
+              ],
+              "criteria": [
+                {
+                  "id": "k-date",
+                  "name": "Commits to a date",
+                  "finding": "f-why",
+                  "keywords": [
+                    "1253|1257"
+                  ]
+                },
+                {
+                  "id": "k-src",
+                  "name": "Names a source",
+                  "finding": "f-why",
+                  "keywords": [
+                    "chronicle|source"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "deliverable": {
+        "title": "Dating",
+        "needs": [
+          "t-weigh"
+        ],
+        "pick": true,
+        "criteria": [
+          {
+            "id": "k-both",
+            "name": "Both sources",
+            "assembled": [
+              "f-dateA",
+              "f-dateB"
+            ]
+          },
+          {
+            "id": "k-order",
+            "name": "Evidence before the dating",
+            "before": [
+              "f-dateA",
+              "f-why"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "ref": "@ev/ws/poem",
+      "name": "Poem",
+      "subject": "literature",
+      "brief": {
+        "objective": "Interpret the image of the sea."
+      },
+      "resources": [
+        {
+          "id": "r-poem",
+          "name": "The poem",
+          "kind": "document",
+          "text": "The sea is a grey wall\nno ship can climb."
+        }
+      ],
+      "findings": [
+        {
+          "id": "f-quote",
+          "name": "Key line",
+          "type": "evidence",
+          "task": "t-quote",
+          "value": {
+            "text": "The sea is a grey wall",
+            "resource": "r-poem"
+          },
+          "status": "observation",
+          "from": [
+            "r-poem"
+          ]
+        },
+        {
+          "id": "f-image",
+          "name": "Figure",
+          "type": "choice",
+          "task": "t-image",
+          "question": "@ev/q/l-image",
+          "status": "interpretation",
+          "from": [
+            "f-quote"
+          ]
+        },
+        {
+          "id": "f-thesis",
+          "name": "Thesis",
+          "type": "conclusion",
+          "task": "t-thesis",
+          "question": "@ev/q/l-thesis",
+          "status": "conclusion",
+          "verify": "own",
+          "from": [
+            "f-image",
+            "f-quote"
+          ]
+        }
+      ],
+      "phases": [
+        {
+          "id": "p1",
+          "name": "Reading",
+          "purpose": "core",
+          "tasks": [
+            {
+              "id": "t-quote",
+              "title": "Find the line",
+              "uses": [
+                "r-poem"
+              ],
+              "content": [
+                {
+                  "resource": "r-poem"
+                },
+                {
+                  "text": "Which line carries the image?"
+                }
+              ]
+            },
+            {
+              "id": "t-image",
+              "title": "Name the figure",
+              "needs": [
+                "f-quote"
+              ],
+              "content": [
+                {
+                  "question": "@ev/q/l-image"
+                }
+              ]
+            },
+            {
+              "id": "t-thesis",
+              "title": "Thesis",
+              "needs": [
+                "f-image"
+              ],
+              "content": [
+                {
+                  "question": "@ev/q/l-thesis"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "deliverable": {
+        "title": "Interpretation",
+        "needs": [
+          "t-thesis"
+        ],
+        "write": true,
+        "sections": [
+          {
+            "id": "s-claim",
+            "title": "Thesis",
+            "accepts": [
+              "conclusion"
+            ],
+            "min": 1,
+            "max": 1
+          },
+          {
+            "id": "s-ev",
+            "title": "Evidence",
+            "accepts": [
+              "evidence",
+              "observation"
+            ],
+            "min": 1
+          },
+          {
+            "id": "s-read",
+            "title": "Reading",
+            "accepts": [
+              "interpretation"
+            ]
+          }
+        ],
+        "criteria": {
+          "items": [
+            {
+              "id": "k-thesis",
+              "name": "Thesis first",
+              "assembled": {
+                "ids": [
+                  "f-thesis"
+                ],
+                "section": "s-claim"
+              },
+              "required": true
+            },
+            {
+              "id": "k-quote",
+              "name": "Quoted evidence",
+              "assembled": {
+                "ids": [
+                  "f-quote"
+                ],
+                "section": "s-ev"
+              }
+            },
+            {
+              "id": "k-words",
+              "name": "Speaks of the sea as a barrier",
+              "keywords": {
+                "words": [
+                  "sea",
+                  "wall|barrier"
+                ],
+                "min": 2
+              }
+            }
+          ],
+          "minimum": 2
+        }
+      }
+    }
+  ]
+}

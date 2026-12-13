@@ -16,12 +16,18 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../core/i18n';
+import { useFullPage } from './fullPage';
 
-export function usePortal(): HTMLElement | null {
+/**
+ * Ein eigener Wirt am Ende von `<body>` — ausserhalb der App (`#root`), die hinter einer ganzen Seite zurücktritt (`fullPage.ts`).
+ * Wirte liegen übereinander in der Reihenfolge, in der sie kommen: was aus einer ganzen Seite geöffnet wird, liegt über ihr.
+ * `top`: über allen (die Meldungen, `dialogs.tsx`), auch über später geöffneten.
+ */
+export function usePortal(top = false): HTMLElement | null {
   const [host] = useState<HTMLElement | null>(() => {
     if (typeof document === 'undefined') return null;
     const made = document.createElement('div');
-    made.className = 'wk-root wk-portal';
+    made.className = top ? 'wk-root wk-portal is-top' : 'wk-root wk-portal';
     return made;
   });
 
@@ -97,6 +103,8 @@ export function Fullscreen({ title, onClose, children }: { title: string; onClos
   const box = useRef<HTMLDivElement | null>(null);
   const id = useId();
   useOverlay(onClose, box);
+  /* 2026-12-13 — die App dahinter (Seitenleiste, Kopfleiste) tritt zurück (`fullPage.ts`). */
+  useFullPage(true);
 
   if (host === null) return null;
 

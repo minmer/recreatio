@@ -257,7 +257,7 @@ export function canHandIn(view: RunView, write: boolean, text: string): boolean 
 /* -- Wohin die Stelle geht ---------------------------------------------------------------------------------------------- */
 
 /** `learner`: in die Stelle des Lernenden (er lernt, mit Konto); `local`: nur in diesem Fenster (Vortrag, ohne Konto). */
-export const recordsTo = (mode: 'learn' | 'present', hasLearner: boolean): 'learner' | 'local' => (mode === 'learn' && hasLearner ? 'learner' : 'local');
+export const recordsTo = (mode: 'learn' | 'present' | 'preview', hasLearner: boolean): 'learner' | 'local' => (mode === 'learn' && hasLearner ? 'learner' : 'local');
 
 /** Der Stand des Raums aus der Stelle (ein Kürzel für die Ansichten). */
 export const stateOf = (position: FlowPosition | undefined): WorkspaceState => readWorkspaceState(position);

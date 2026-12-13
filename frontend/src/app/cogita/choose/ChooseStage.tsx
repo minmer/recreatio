@@ -21,6 +21,7 @@ import { createPortal } from 'react-dom';
 import { fmtNumber, useT } from '../../core/i18n';
 import { useBackStep } from '../../chat/backStep';
 import { Icon } from '../../ui/icons';
+import { holdFullPage } from '../../ui/fullPage';
 import { usePortal } from '../../ui/Modal';
 import { useMotion } from '../../ui/motion';
 import { EpisodePlayer } from '../episode/EpisodePlayer';
@@ -109,6 +110,9 @@ export function ChooseStage({ facts, index, leaving, bodyRef, onLeave, onSwitch,
     html.classList.add('wk-fullframe-locked');
     return () => { html.classList.remove('wk-fullframe-locked'); };
   }, []);
+  /* Nur der Weg: die App dahinter (Seitenleiste, Kopfleiste, Leiste des Telefons) tritt zurück (`ui/fullPage.ts`) — beim Hinausgleiten
+     kommt sie schon wieder, damit die Seite unter der vergehenden Bühne steht. */
+  useEffect(() => (leaving ? undefined : holdFullPage()), [leaving]);
   useEffect(() => { headRef.current?.focus({ preventScroll: true }); }, [f?.way.key]);
   useEffect(() => {
     if (kind === 'world') return undefined;

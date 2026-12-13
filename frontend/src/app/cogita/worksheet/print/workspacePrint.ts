@@ -9,14 +9,19 @@
  *   Schlüssel    je Aufgabe die richtigen Antworten der Reihe nach, Rückmeldungen und Schlüsse, die Schlüsselwerte ihrer Befunde, die
  *                Lösung; alle Befunde; das Ergebnis mit seinen Antworten und der Musterlösung
  * </code>
+ * 2026-12-13 (X8) — der Erkenntnisstand steht im Heft (nur wenn gesetzt), die Abschnitte des Ergebnisses als Kästen mit Zeilen und
+ * die Karten zur Wahl auf dem Blatt; die KRITERIEN stehen NUR im Schlüssel. Ohne diese Schlüssel bleibt alles wie zuvor.
  * EIN ALTER ARKUSZ (`extended: false`) wird nicht neu gesetzt: Blatt und Schlüssel sind genau `printSheet` / `answerKey` — der Druck bleibt
  * Zeichen für Zeichen derselbe.
  */
 
 import { t } from '../../../core/i18n';
 import type { Purpose, SharedValue } from '../../layers/layers';
-import { briefOf, type Brief, type DataTable, type FindingType, type PassageRef, type ResourceKind, type Workspace } from '../../workspace/workspace';
-import { resolveNeed } from '../../workspace/workspaceGraph';
+import {
+  briefOf, DELIVERABLE, statusOf, taskItems, tasksOf, type Brief, type Condition, type Criteria, type DataTable, type FindingStatus, type FindingType, type PassageRef,
+  type ResourceKind, type Workspace
+} from '../../workspace/workspace';
+import { assemblyPool, assemblySections, resolveNeed } from '../../workspace/workspaceGraph';
 import type { PlannedItem, WorkspacePlan, WsTaskPlan } from '../../workspace/workspacePlan';
 import { findingText } from '../../workspace/workspaceState';
 import { answerKey, answerText, printSheet, promptOf, unitOf, type KeyPhase, type PrintSheet, type SheetPlan } from '../worksheetModel';
@@ -95,6 +100,18 @@ export interface WsPrintFinding {
   readonly task: number;
   /** Ein vom Autor gegebener Wert OHNE Frage (ein übergebener Messwert) — kein Schlüssel, steht deshalb auf dem Blatt. */
   readonly given?: string;
+  /** X8 — der Erkenntnisstand, wenn der Autor ihn gesetzt hat. */
+  readonly status?: FindingStatus;
+}
+
+/** X8 — ein Abschnitt des Ergebnisses auf dem Blatt: Titel, Hinweis, wie viele Karten, Zeilen. */
+export interface WsPrintSection {
+  readonly id: string;
+  readonly title: string;
+  readonly text?: string;
+  readonly min?: number;
+  readonly max?: number;
+  readonly lines: number;
 }
 
 export interface WsPrintDeliverable {
@@ -105,6 +122,9 @@ export interface WsPrintDeliverable {
   readonly items: readonly PaperItem[];
   /** Zeilen für den eigenen Text (0: keiner). */
   readonly write: number;
+  /** X8 — die Abschnitte zum Zusammenstellen und die Karten zur Wahl (nur wenn es Abschnitte gibt oder "pick"). */
+  readonly sections?: readonly WsPrintSection[];
+  readonly cards?: readonly string[];
 }
 
 export type WorkspacePrint =
@@ -230,13 +250,29 @@ export function workspacePrint(sheet: SheetPlan, plan: WorkspacePlan, nameOf: Na
     phases,
     notebook: ws.findings.map((f): WsPrintFinding => ({
       id: f.id, name: f.name, type: f.type, unit: f.unit ?? '', task: numberOf(plan, f.task) || taskNumber(ws, f.task),
-      ...(f.question === undefined && f.value !== undefined ? { given: findingText(f.value) } : {})
+      ...(f.question === undefined && f.value !== undefined ? { given: findingText(f.value) } : {}),
+      ...(statusOf(f.status) === null ? {} : { status: statusOf(f.status)! })
     })),
     deliverable: d === null || dp === null ? null : {
       title: d.title, ...(d.text === undefined ? {} : { text: paperText(d.text, ws) }), needs: needsOf(ws, plan, d.needs),
       findings: d.findings.map((id) => ws.findings.find((f) => f.id === id)?.name ?? id),
-      items: paperItems(ws, dp, 0, nameOf), write: d.write ? d.space : 0
+      items: paperItems(ws, dp, 0, nameOf), write: d.write ? d.space : 0,
+      ...paperSections(ws)
     }
+  };
+}
+
+/** X8 — Abschnitte und Karten des Ergebnisses für das Blatt (nichts, wenn der Raum sie nicht hat). */
+function paperSections(ws: Workspace): { sections?: WsPrintSection[]; cards?: string[] } {
+  const sections = assemblySections(ws);
+  if (sections.length === 0) return {};
+  const nameOfCard = (id: string) => ws.findings.find((f) => f.id === id)?.name ?? ws.resources.find((r) => r.id === id)?.name ?? id;
+  return {
+    sections: sections.map((s) => ({
+      id: s.id, title: s.id === '~main' ? t('cogitaWorkspace.assembly.main') : s.title, ...(s.text === undefined ? {} : { text: paperText(s.text, ws) }),
+      ...(s.min === undefined ? {} : { min: s.min }), ...(s.max === undefined ? {} : { max: s.max }), lines: Math.max(3, Math.min(12, (s.max ?? s.min ?? 2) * 2))
+    })),
+    cards: assemblyPool(ws).map(nameOfCard)
   };
 }
 
@@ -256,6 +292,23 @@ export interface KeyFinding {
   readonly task: number;
 }
 
+/** X8 — ein Kriterium im Schlüssel: Name, Gewicht, Pflicht, was es prüft (in Worten), die Rückmeldungen. */
+export interface KeyCriterion {
+  readonly id: string;
+  readonly name: string;
+  readonly weight: number;
+  readonly required: boolean;
+  readonly says: string;
+  readonly met?: string;
+  readonly unmet?: string;
+}
+
+export interface KeyCriteria {
+  /** Wann der Teil bestanden ist, in Worten. */
+  readonly rule: string;
+  readonly list: readonly KeyCriterion[];
+}
+
 export interface WsKeyTask {
   readonly n: number;
   readonly id: string;
@@ -264,6 +317,7 @@ export interface WsKeyTask {
   readonly items: readonly KeyItem[];
   readonly findings: readonly KeyFinding[];
   readonly solution?: string;
+  readonly criteria?: KeyCriteria;
 }
 
 export interface WsKeyPhase {
@@ -279,7 +333,7 @@ export type WorkspaceKey =
     readonly extended: true;
     readonly phases: readonly WsKeyPhase[];
     readonly findings: readonly KeyFinding[];
-    readonly deliverable: { readonly title: string; readonly items: readonly KeyItem[]; readonly findings: readonly string[]; readonly model?: string } | null;
+    readonly deliverable: { readonly title: string; readonly items: readonly KeyItem[]; readonly findings: readonly string[]; readonly model?: string; readonly criteria?: KeyCriteria } | null;
   };
 
 function keyItems(plan: WorkspacePlan, p: WsTaskPlan): KeyItem[] {
@@ -304,6 +358,49 @@ const keyFinding = (plan: WorkspacePlan, id: string): KeyFinding | null => {
   return { id: f.id, name: f.name, value: pf.key === null ? '' : findingText(pf.key), own: f.verify === 'own' || pf.key === null, task: numberOf(plan, f.task) || taskNumber(plan.ws, f.task) };
 };
 
+/** Eine Bedingung in Worten (Teile mit „und", Alternativen mit „oder"). */
+function conditionText(ws: Workspace, owner: string, c: Condition): string {
+  const name = (id: string) => ws.findings.find((f) => f.id === id)?.name ?? ws.resources.find((r) => r.id === id)?.name ?? id;
+  const parts: string[] = [];
+  if (c.finding !== undefined) parts.push(t(c.grade === 'right' ? 'cogitaWorkspacePrint.key.crit.findingRight' : 'cogitaWorkspacePrint.key.crit.finding', { name: name(c.finding) }));
+  if (c.range !== undefined) {
+    const [lo, hi] = c.range;
+    const unit = c.unit ?? (c.finding === undefined ? undefined : ws.findings.find((f) => f.id === c.finding)?.unit) ?? '';
+    parts.push(lo !== null && hi !== null ? t('cogitaWorkspacePrint.key.crit.range', { lo, hi, unit }) : lo !== null ? t('cogitaWorkspacePrint.key.crit.atLeast', { n: lo, unit }) : t('cogitaWorkspacePrint.key.crit.atMost', { n: hi ?? 0, unit }));
+  }
+  if (c.keywords !== undefined) parts.push(t('cogitaWorkspacePrint.key.crit.keywords', { min: c.keywords.min, list: c.keywords.words.map((w) => w.split('|').join(' / ')).join(', ') }));
+  if (c.item !== undefined || c.question !== undefined) {
+    const task = tasksOf(ws).find((k) => k.id === owner);
+    const items = owner === DELIVERABLE ? [] : task === undefined ? [] : taskItems(ws, task);
+    const hit = items.find((x) => x.key === c.item || (x.kind === 'question' && x.question === c.question));
+    const label = (hit?.kind === 'question' ? hit.label : undefined) || c.item || c.question || '';
+    parts.push(t(c.independent === true ? 'cogitaWorkspacePrint.key.crit.itemAlone' : 'cogitaWorkspacePrint.key.crit.item', { name: label }));
+  }
+  if (c.assembled !== undefined) {
+    const section = c.assembled.section === undefined ? undefined : assemblySections(ws).find((s) => s.id === c.assembled!.section);
+    parts.push(t(section === undefined ? 'cogitaWorkspacePrint.key.crit.assembled' : 'cogitaWorkspacePrint.key.crit.assembledIn', { min: c.assembled.min, list: c.assembled.ids.map(name).join(', '), section: section?.title ?? '' }));
+  }
+  if (c.before !== undefined) parts.push(t('cogitaWorkspacePrint.key.crit.before', { a: name(c.before[0]), b: name(c.before[1]) }));
+  const own = parts.join(t('cogitaWorkspacePrint.key.crit.and'));
+  const alts = (c.any ?? []).map((a) => conditionText(ws, owner, a)).filter((x) => x !== '');
+  if (alts.length === 0) return own;
+  const either = alts.join(t('cogitaWorkspacePrint.key.crit.or'));
+  return own === '' ? either : `${own}${t('cogitaWorkspacePrint.key.crit.and')}(${either})`;
+}
+
+function keyCriteria(ws: Workspace, owner: string, c: Criteria | undefined): KeyCriteria | undefined {
+  if (c === undefined || c.list.length === 0) return undefined;
+  const rule = c.minimum !== undefined ? t('cogitaWorkspacePrint.key.crit.ruleMinimum', { n: c.minimum, count: c.list.length })
+    : c.score !== undefined ? t('cogitaWorkspacePrint.key.crit.ruleScore', { n: Math.round(c.score * 100) }) : t('cogitaWorkspacePrint.key.crit.ruleAll');
+  return {
+    rule,
+    list: c.list.map((k) => ({
+      id: k.id, name: k.name, weight: k.weight, required: k.required, says: conditionText(ws, owner, k.when),
+      ...(k.met === undefined ? {} : { met: k.met }), ...(k.unmet === undefined ? {} : { unmet: k.unmet })
+    }))
+  };
+}
+
 /** DER SCHLÜSSEL eines Arbeitsraums (ein alter Arkusz: genau `answerKey`). */
 export function workspaceKey(sheet: SheetPlan, plan: WorkspacePlan): WorkspaceKey {
   const ws = plan.ws;
@@ -317,7 +414,8 @@ export function workspaceKey(sheet: SheetPlan, plan: WorkspacePlan): WorkspaceKe
       tasks: tasks.map((p): WsKeyTask => ({
         n: p.n, id: p.id, title: p.task!.title, weight: p.weight, items: keyItems(plan, p),
         findings: ws.findings.filter((f) => f.task === p.id).flatMap((f) => { const k = keyFinding(plan, f.id); return k === null ? [] : [k]; }),
-        ...(p.task!.solution === undefined ? {} : { solution: keyText(p.task!.solution, plan) })
+        ...(p.task!.solution === undefined ? {} : { solution: keyText(p.task!.solution, plan) }),
+        ...(keyCriteria(ws, p.id, p.task!.criteria) === undefined ? {} : { criteria: keyCriteria(ws, p.id, p.task!.criteria)! })
       }))
     });
   }
@@ -328,7 +426,8 @@ export function workspaceKey(sheet: SheetPlan, plan: WorkspacePlan): WorkspaceKe
     findings: ws.findings.flatMap((f) => { const k = keyFinding(plan, f.id); return k === null ? [] : [k]; }),
     deliverable: d === null || dp === null ? null : {
       title: d.title, items: keyItems(plan, dp), findings: d.findings.map((id) => ws.findings.find((f) => f.id === id)?.name ?? id),
-      ...(d.model === undefined ? {} : { model: keyText(d.model, plan) })
+      ...(d.model === undefined ? {} : { model: keyText(d.model, plan) }),
+      ...(keyCriteria(ws, DELIVERABLE, d.criteria) === undefined ? {} : { criteria: keyCriteria(ws, DELIVERABLE, d.criteria)! })
     }
   };
 }

@@ -69,7 +69,7 @@ export function problemText(t: T, w: Workspace, p: WorkspaceProblem): string {
     if (m !== undefined) return t('worldChecks.workspace.at.method', { name: quoted(m.name || m.id) });
     return quoted(id);
   };
-  let list = p.code === 'workspace.cycle' ? p.ids.map((id) => placeName(t, w, id)).join(' → ') : p.ids.map((id) => quoted(placeName(t, w, id))).join(', ');
+  let list = p.code === 'workspace.cycle' || p.code === 'workspace.fromCycle' ? p.ids.map((id) => placeName(t, w, id)).join(' → ') : p.code === 'workspace.criteriaImpossible' ? p.ids.join('') : p.ids.map((id) => quoted(placeName(t, w, id))).join(', ');
   if (p.code === 'workspace.passageInvalid') {
     list = p.ids.length === 0 ? t('worldChecks.workspace.passage.noWork', { where: at(p.at) }) : t('worldChecks.workspace.passage.notWork', { where: at(p.at), name: quoted(p.ids[0] ?? '') });
   }

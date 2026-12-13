@@ -492,6 +492,54 @@
     "resourceEmpty": {
       "message": "{doc}: Material, das nichts zeigt: {list}.",
       "fix": "Gib dem Material einen Text, eine Stelle, eine Tabelle, Werte, ein Medium, eine Grafik oder Folien — oder entferne es."
+    },
+    "unreachable": {
+      "message": "{doc}, {at}: öffnet sich nie — wartet (direkt oder über andere Aufgaben) auf etwas, das nie erledigt wird: {list}.",
+      "fix": "Gib der leeren Aufgabe Inhalt oder eine Frage, dem Befund eine bestehende Aufgabe, oder entferne das „needs“, das dorthin führt."
+    },
+    "fromUnknown": {
+      "message": "{doc}, {at}: „from“ oder „conflicts“ nennt weder Befund, Material, Aufgabe noch Methode: {list}.",
+      "fix": "Nimm die Kennung eines Befunds, Materials, einer Aufgabe oder Methode dieses Arbeitsraums („finding:…“, „resource:…“ zur Klarheit), den @name einer Quelle oder eine Stelle."
+    },
+    "fromCycle": {
+      "message": "{doc}: Befunde beruhen im Kreis aufeinander ({list}) — die Kette der Belege hat keinen Anfang.",
+      "fix": "Entferne ein „from“ im Kreis; Belege müssen auf Material, Quellen oder Beobachtungen zurückführen."
+    },
+    "fromLater": {
+      "message": "{doc}, {at}: beruht auf etwas, das der Lernende erst später hat (nicht vor seiner Aufgabe): {list}.",
+      "fix": "Lass die erzeugende Aufgabe diese Befunde oder Aufgaben brauchen („needs“), oder verschiebe den Befund in eine spätere Aufgabe."
+    },
+    "fromMissing": {
+      "message": "{doc}, {at}: eine Deutung oder ein Schluss ohne Herkunft — nichts sagt, worauf sie beruht.",
+      "fix": "Nenne in „from“ die Befunde, Materialien, Stellen oder Aufgaben, auf denen sie beruht."
+    },
+    "statusUnknown": {
+      "message": "{doc}, {at}: unbekannter „status“: {list}.",
+      "fix": "Nimm hypothesis, observation, fact, interpretation oder conclusion."
+    },
+    "restsOnHypotheses": {
+      "message": "{doc}, {at}: ein Schluss, der nur auf Hypothesen beruht: {list}.",
+      "fix": "Füge „from“ eine Beobachtung, Tatsache, ein Material oder eine Stelle hinzu — oder nenne ihn Hypothese."
+    },
+    "conflictOpen": {
+      "message": "{doc}: widersprüchliche Befunde, die keine Deutung und kein Schluss abwägt: {list}.",
+      "fix": "In Ordnung, wenn der Widerspruch absichtlich offen bleibt; sonst nenne beide im „from“ einer Deutung oder eines Schlusses."
+    },
+    "criterionUnknown": {
+      "message": "{doc}, {at}: Kriterien nennen, was es hier nicht gibt: {list}.",
+      "fix": "Nimm Befunde, Fragen-Stücke („item“: die Kennung im Inhalt) oder Fragen dieses Teils, Karten der Auswahl des Ergebnisses und seine Abschnitte."
+    },
+    "criterionInvalid": {
+      "message": "{doc}, {at}: Kriterien, die sich nicht auswerten lassen: {list}.",
+      "fix": "Gib jedem Kriterium eine Bedingung: „finding“ (mit „grade“, „range“ [von, bis], „keywords“), „item“, „assembled“, „before“ oder „any“; „keywords“ ohne Befund brauchen „write“: true; „assembled“/„before“ brauchen Abschnitte des Ergebnisses."
+    },
+    "criteriaImpossible": {
+      "message": "{doc}, {at}: die Kriterien sind nie zu bestehen (Minimum {list} ist mehr als es Kriterien gibt, oder kein Kriterium hat ein Gewicht).",
+      "fix": "Senke „minimum“ oder „score“, oder füge Kriterien hinzu."
+    },
+    "sectionInvalid": {
+      "message": "{doc}: Abschnitte des Ergebnisses, die sich nie richtig füllen lassen: {list}.",
+      "fix": "Prüfe „min“/„max“, „accepts“ (Stände, Arten der Befunde oder „resource“) und ob die Auswahl genug passende Karten hat."
     }
   }
 }

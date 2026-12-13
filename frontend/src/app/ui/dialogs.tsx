@@ -17,9 +17,10 @@
  */
 
 import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { t, useT } from '../core/i18n';
 
-import { Modal } from './Modal';
+import { Modal, usePortal } from './Modal';
 import { Icon } from './icons';
 
 /* -- Rückfrage ---------------------------------------------------------------------- */
@@ -145,6 +146,8 @@ export function toast(text: string, options: ToastOptions = {}): void {
 
 function ToastHost() {
   const [shown, setShown] = useState<readonly Shown[]>([]);
+  /* 2026-12-13 — ausserhalb der App (`#root`), die hinter einer ganzen Seite zurücktritt, und über ihr (`fullPage.ts`). */
+  const host = usePortal(true);
 
   useEffect(() => {
     showToast = (one) => setShown((was) => [...was.slice(-2), one]);
@@ -163,7 +166,7 @@ function ToastHost() {
 
   if (shown.length === 0) return null;
 
-  return (
+  const list = (
     <div className="ui-toasts" aria-live="polite">
       {shown.map((one) => (
         <div key={one.id} className={one.options.kind === 'error' ? 'ui-toast is-error' : 'ui-toast'} role="status">
@@ -179,6 +182,7 @@ function ToastHost() {
       ))}
     </div>
   );
+  return host === null ? list : createPortal(list, host);
 }
 
 /** Die Wirte — einmal im Rahmen. */

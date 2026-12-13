@@ -19,7 +19,8 @@
     "methods": "Methoden",
     "findings": "Befunde",
     "deliverable": "Ergebnis",
-    "graph": "Graph"
+    "graph": "Graph",
+    "preview": "Vorschau"
   },
   "brief": {
     "heading": "Auftrag",
@@ -90,7 +91,19 @@
       "choice": "Auswahl",
       "evidence": "Beleg",
       "conclusion": "Schluss"
-    }
+    },
+    "evidence": "Stand und Herkunft",
+    "status": "Erkenntnisstand",
+    "statusNone": "nicht gesetzt",
+    "confidence": "Wie sicher",
+    "confidenceShare": "als Anteil",
+    "uncertainty": "Unsicherheit (±)",
+    "from": "Beruht auf",
+    "fromKept": {
+      "one": "dazu {count} Stelle oder Quelle aus dem JSON",
+      "other": "dazu {count} Stellen oder Quellen aus dem JSON"
+    },
+    "conflicts": "Widerspricht"
   },
   "task": {
     "needs": "Braucht (Aufgaben und Befunde)",
@@ -145,7 +158,18 @@
     "needs": "Braucht (Aufgaben und Befunde)",
     "needsDefault": "Ohne Angabe ist das Ergebnis offen, wenn die Aufgaben seiner Befunde erledigt sind.",
     "write": "Der Lernende schreibt einen eigenen Text (gespeichert, nicht bewertet)",
-    "model": "Musterlösung (nach dem Abgeben und im Schlüssel)"
+    "model": "Musterlösung (nach dem Abgeben und im Schlüssel)",
+    "sections": "Abschnitte, die der Lernende zusammenstellt",
+    "sectionsSays": "Der Lernende legt geprüfte Befunde und offenes Material in diese Abschnitte, in eigener Reihenfolge.",
+    "sectionText": "Hinweis zum Abschnitt",
+    "accepts": "Passt hinein (leer: alles)",
+    "min": "Mindestens",
+    "max": "Höchstens",
+    "addSection": "Abschnitt hinzufügen",
+    "sectionN": "Abschnitt {n}",
+    "pick": "Der Lernende wählt die Befunde für das Ergebnis (eine Liste)",
+    "pool": "Karten zur Wahl",
+    "poolAll": "Keine gewählt: alle Befunde."
   },
   "reason": {
     "task": "der Aufgabe „{name}“",
@@ -173,7 +197,8 @@
       "task": "„{to}“ braucht „{from}“",
       "finding": "„{to}“ braucht den Befund „{via}“ aus „{from}“",
       "resource": "„{to}“ verwendet „{via}“, offen nach „{from}“"
-    }
+    },
+    "never": "öffnet nie"
   },
   "level": {
     "must": "muss",
@@ -193,5 +218,40 @@
       "one": "{count} Problem muss behoben werden, bevor Lernende damit arbeiten",
       "other": "{count} Probleme müssen behoben werden, bevor Lernende damit arbeiten"
     }
+  },
+  "preview": {
+    "says": "Der Entwurf, wie ein Lernender ihn sieht, noch vor dem Speichern. Antworten bleiben nur in diesem Fenster."
+  },
+  "criteria": {
+    "title": "Kriterien",
+    "says": "Mehrere Lösungen können richtig sein: jedes Kriterium wird automatisch geprüft, der Teil gilt nach der Regel unten als bestanden.",
+    "pass": "Bestanden, wenn",
+    "passAll": "alle Kriterien erfüllt sind",
+    "passMinimum": "mindestens eine Anzahl Kriterien erfüllt ist",
+    "passScore": "ein Anteil der Gewichte erfüllt ist",
+    "minimum": "Anzahl",
+    "score": "Anteil (%)",
+    "required": "Pflicht",
+    "add": "Kriterium hinzufügen",
+    "newName": "Kriterium {n}",
+    "finding": "Befund geprüft",
+    "gradeRight": "eigene Eingabe war richtig",
+    "rangeFrom": "Wert von",
+    "rangeTo": "bis",
+    "keywords": "Wörter in der Eingabe (durch Kommas, a|b = eines davon)",
+    "keywordsText": "Wörter im eigenen Text (durch Kommas, a|b = eines davon)",
+    "atLeast": "Mindestens",
+    "item": "Frage richtig beantwortet",
+    "questionN": "Frage {n}",
+    "independent": "beim ersten Versuch, ohne Hilfe",
+    "assembled": "Karten im zusammengestellten Ergebnis",
+    "inSection": "Im Abschnitt",
+    "anySection": "beliebiger Abschnitt",
+    "before": "Diese Karte",
+    "after": "steht vor",
+    "or": "oder",
+    "addAlt": "Alternative hinzufügen (oder)",
+    "metText": "Rückmeldung, wenn erfüllt",
+    "unmetText": "Rückmeldung, wenn nicht erfüllt"
   }
 }

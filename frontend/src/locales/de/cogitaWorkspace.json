@@ -54,7 +54,9 @@
     "source": {
       "key": "aus dem Lösungsschlüssel",
       "own": "deine Antwort, bestätigt"
-    }
+    },
+    "inResult": "im Ergebnis",
+    "place": "Zu „{section}“"
   },
   "findingType": {
     "number": "Zahl",
@@ -88,7 +90,8 @@
     "independentShare": "selbständig gelöst",
     "solvedShare": "gelöst (selbständig oder mit Hilfe)",
     "bar": "{independent} selbständig, {solved} insgesamt gelöst",
-    "explain": "Selbständig = beim ersten Versuch richtig, ohne Hinweis, Hilfe oder Musterlösung. Aufgaben zählen nach ihrem Gewicht."
+    "explain": "Selbständig = beim ersten Versuch richtig, ohne Hinweis, Hilfe oder Musterlösung. Aufgaben zählen nach ihrem Gewicht.",
+    "criteriaOf": "Kriterien: {name}"
   },
   "kind": {
     "document": "Dokument",
@@ -139,5 +142,65 @@
     "edit": "Ändern und neu abgeben",
     "answerFirst": "Beantworte die Fragen oben, um abzugeben.",
     "model": "Musterlösung"
+  },
+  "status": {
+    "hypothesis": "Hypothese",
+    "observation": "Beobachtung",
+    "fact": "geprüfte Tatsache",
+    "interpretation": "Deutung",
+    "conclusion": "Schluss"
+  },
+  "confidence": {
+    "low": "unsicher",
+    "medium": "ziemlich sicher",
+    "high": "sicher",
+    "share": "zu {n} % sicher"
+  },
+  "evidence": {
+    "uncertainty": "± {value} {unit}",
+    "passage": "{work}, {locator}",
+    "kind": {
+      "finding": "Befund",
+      "resource": "Material",
+      "task": "Aufgabe",
+      "method": "Methode",
+      "passage": "Stelle",
+      "source": "Quelle"
+    },
+    "loop": "(steht in dieser Kette schon weiter oben)",
+    "from": "Beruht auf ({count})",
+    "conflicts": "Widerspricht: {list}"
+  },
+  "criteria": {
+    "title": "Kriterien",
+    "passed": "Bestanden",
+    "failed": "Nicht bestanden",
+    "score": "erfüllte Kriterien: {met}/{count}",
+    "required": "Pflicht",
+    "met": "erfüllt",
+    "unmet": "nicht erfüllt"
+  },
+  "assembly": {
+    "title": "Stell dein Ergebnis zusammen",
+    "lede": "Lege deine geprüften Befunde, Argumente und Belege in die Abschnitte und bring sie in eine Reihenfolge.",
+    "main": "Dein Ergebnis",
+    "min": "{n}/{min} nötig",
+    "empty": "Noch nichts hineingelegt.",
+    "up": "„{name}“ nach oben",
+    "down": "„{name}“ nach unten",
+    "remove": "„{name}“ herausnehmen",
+    "pool": "Deine Karten",
+    "poolEmpty": "Alle Karten liegen schon.",
+    "notReady": "noch nicht geprüft",
+    "add": "Hinzufügen",
+    "addTo": "→ {section}",
+    "noFit": "passt in keinen Abschnitt",
+    "needMore": "Füll jeden Abschnitt, bevor du abgibst."
+  },
+  "preview": {
+    "bar": "Vorschau als Lernender — nichts wird gespeichert.",
+    "reveal": "Alles zeigen",
+    "locks": "Sperren beachten",
+    "reset": "Zurücksetzen"
   }
 }

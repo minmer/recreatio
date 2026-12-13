@@ -188,6 +188,204 @@ export interface Method {
   readonly sources: readonly PassageRef[];
 }
 
+/* -- 2026-12-13 (X1–X4) Herkunft, Erkenntnisstand, Kriterien ------------------------------------------------------------ */
+
+/** Der Erkenntnisstand eines Befunds (X2) — vom Autor gesetzt, unabhängig von „eingereicht / geprüft" (W5). */
+export const FINDING_STATUSES = ['hypothesis', 'observation', 'fact', 'interpretation', 'conclusion'] as const;
+export type FindingStatus = (typeof FINDING_STATUSES)[number];
+
+const STATUS_ALIAS: Readonly<Record<string, FindingStatus>> = {
+  hypothesis: 'hypothesis', assumption: 'hypothesis', conjecture: 'hypothesis',
+  observation: 'observation', measurement: 'observation', datum: 'observation',
+  fact: 'fact', verified: 'fact', established: 'fact',
+  interpretation: 'interpretation', reading: 'interpretation', analysis: 'interpretation',
+  conclusion: 'conclusion', claim: 'conclusion', thesis: 'conclusion'
+};
+
+/** Der Stand aus dem Geschriebenen (`null`: keiner oder unbekannt — unbekannt meldet `workspace.statusUnknown`). */
+export const statusOf = (raw: string | undefined): FindingStatus | null => (raw === undefined ? null : STATUS_ALIAS[raw.trim().toLowerCase()] ?? null);
+
+/** Wie sicher ein Befund ist: ein Wort oder ein Anteil 0–1. */
+export type Confidence = 'low' | 'medium' | 'high' | number;
+
+const readConfidence = (v: unknown): Confidence | undefined => {
+  if (v === 'low' || v === 'medium' || v === 'high') return v;
+  const n = finite(v);
+  return n === null || n < 0 || n > 1 ? undefined : n;
+};
+
+/**
+ * Eine HERKUNFT (X1): worauf ein Befund beruht — eine Kennung des Raums (Befund, Material, Aufgabe, Methode; "finding:"/"resource:"/
+ * "task:"/"method:" davor ist erlaubt), ein Eintrag oder Werk als `@name` (eine Quelle ausserhalb), oder eine Stelle der Bibliothek.
+ */
+export interface Prov {
+  readonly ref?: string;
+  readonly passage?: PassageRef;
+  readonly note?: string;
+}
+
+const PROV_KEYS = ['finding', 'resource', 'task', 'method'] as const;
+
+export function readProv(raw: unknown): Prov | undefined {
+  if (typeof raw === 'string') return text(raw) === '' ? undefined : { ref: text(raw) };
+  if (!isObject(raw)) return undefined;
+  const note = opt(raw.note);
+  const withNote = (p: Prov): Prov => (note === undefined ? p : { ...p, note });
+  if (raw.passage !== undefined || raw.work !== undefined) {
+    const passage = readPassageRef(raw.passage ?? raw);
+    return passage === undefined ? undefined : withNote({ passage });
+  }
+  for (const k of PROV_KEYS) if (opt(raw[k]) !== undefined) return withNote({ ref: `${k}:${opt(raw[k])!}` });
+  return opt(raw.ref) === undefined ? undefined : withNote({ ref: opt(raw.ref)! });
+}
+
+export const provJson = (p: Prov): unknown => (p.note === undefined && p.ref !== undefined ? p.ref
+  : { ...(p.ref === undefined ? {} : { ref: p.ref }), ...(p.passage === undefined ? {} : { passage: passageJson(p.passage) }), ...(p.note === undefined ? {} : { note: p.note }) });
+
+/**
+ * EINE BEDINGUNG eines Kriteriums (X3) — alles Gesetzte muss gelten, `any`: eine der Alternativen genügt.
+ * <code>
+ *   finding      der Befund ist geprüft; mit grade "right": die eigene Eingabe war richtig
+ *   range        die eigene Zahl des Befunds (sonst der geprüfte Wert) liegt in [von, bis] (mit "unit": geprüft wie eine Zahlfrage)
+ *   keywords     die eigene Eingabe des Befunds — ohne "finding": der eigene Text des Ergebnisses — nennt mindestens "min" Wörter
+ *                ("a|b" = eines von beiden; ähnliche Schreibung zählt wie bei Textfragen)
+ *   item/question  eine Frage dieses Teils richtig beantwortet ("independent": beim ersten Versuch selbständig)
+ *   assembled    im zusammengestellten Ergebnis liegen mindestens "min" dieser Karten (in "section", wenn genannt)
+ *   before       im Ergebnis steht die erste Karte vor der zweiten
+ * </code>
+ */
+export interface Condition {
+  readonly finding?: string;
+  readonly grade?: 'right';
+  readonly range?: readonly [number | null, number | null];
+  readonly unit?: string;
+  readonly keywords?: { readonly words: readonly string[]; readonly min: number };
+  readonly item?: string;
+  readonly question?: string;
+  readonly independent?: boolean;
+  readonly assembled?: { readonly ids: readonly string[]; readonly min: number; readonly section?: string };
+  readonly before?: readonly [string, string];
+  readonly any?: readonly Condition[];
+}
+
+export interface Criterion {
+  readonly id: string;
+  readonly name: string;
+  readonly weight: number;
+  /** Muss erfüllt sein, gleich wie die übrigen ausgehen. */
+  readonly required: boolean;
+  readonly when: Condition;
+  /** Rückmeldung (Markup), wenn erfüllt / nicht erfüllt. */
+  readonly met?: string;
+  readonly unmet?: string;
+}
+
+/** Die Kriterien eines Teils: bestanden, wenn alle "required" erfüllt sind und mindestens "minimum" bzw. der Anteil "score" der Gewichte (fehlen beide: alle). */
+export interface Criteria {
+  readonly list: readonly Criterion[];
+  readonly minimum?: number;
+  readonly score?: number;
+}
+
+/** Ein Abschnitt des zusammengestellten Ergebnisses (X4): was hineinpasst ("accepts": Stände, Arten, "resource"), wie viele Karten. */
+export interface DeliverableSection {
+  readonly id: string;
+  readonly title: string;
+  readonly text?: string;
+  readonly accepts: readonly string[];
+  readonly min?: number;
+  readonly max?: number;
+}
+
+const numOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : finite(v) ?? (typeof v === 'string' ? parseDecimal(v) : null));
+const count0 = (v: unknown): number | undefined => { const n = finite(v); return n === null ? undefined : Math.max(0, Math.round(n)); };
+
+export function readCondition(o: Record<string, unknown>): Condition {
+  let range: Condition['range'];
+  if (Array.isArray(o.range)) range = [numOrNull(o.range[0]), numOrNull(o.range[1])];
+  else if (isObject(o.range)) range = [numOrNull(o.range.min), numOrNull(o.range.max)];
+  let keywords: Condition['keywords'];
+  if (o.keywords !== undefined) {
+    const raw = isObject(o.keywords) ? o.keywords.words : o.keywords;
+    const words = strings(raw);
+    const min = isObject(o.keywords) ? count0(o.keywords.min) : undefined;
+    keywords = { words, min: Math.min(words.length, min ?? words.length) };
+  }
+  let assembled: Condition['assembled'];
+  if (o.assembled !== undefined) {
+    const raw = isObject(o.assembled) ? o.assembled.ids ?? o.assembled.findings : o.assembled;
+    const ids = strings(raw);
+    const min = isObject(o.assembled) ? count0(o.assembled.min) : undefined;
+    const section = isObject(o.assembled) ? opt(o.assembled.section) : undefined;
+    assembled = { ids, min: Math.min(ids.length, min ?? ids.length), ...(section === undefined ? {} : { section }) };
+  }
+  const before = Array.isArray(o.before) && o.before.length === 2 && opt(o.before[0]) !== undefined && opt(o.before[1]) !== undefined ? [opt(o.before[0])!, opt(o.before[1])!] as const : undefined;
+  const any = Array.isArray(o.any) ? list(o.any).map(readCondition) : undefined;
+  return {
+    ...(opt(o.finding) === undefined ? {} : { finding: opt(o.finding)! }), ...(o.grade === 'right' ? { grade: 'right' as const } : {}),
+    ...(range === undefined ? {} : { range }), ...(opt(o.unit) === undefined ? {} : { unit: opt(o.unit)! }), ...(keywords === undefined ? {} : { keywords }),
+    ...(opt(o.item) === undefined ? {} : { item: opt(o.item)! }), ...(opt(o.question) === undefined ? {} : { question: opt(o.question)! }),
+    ...(o.independent === true ? { independent: true } : {}), ...(assembled === undefined ? {} : { assembled }), ...(before === undefined ? {} : { before }),
+    ...(any === undefined ? {} : { any })
+  };
+}
+
+export function conditionJson(c: Condition): Record<string, unknown> {
+  const k = c.keywords;
+  const a = c.assembled;
+  return {
+    ...(c.finding === undefined ? {} : { finding: c.finding }), ...(c.grade === undefined ? {} : { grade: c.grade }), ...(c.range === undefined ? {} : { range: [...c.range] }),
+    ...(c.unit === undefined ? {} : { unit: c.unit }),
+    ...(k === undefined ? {} : { keywords: k.min === k.words.length ? [...k.words] : { words: [...k.words], min: k.min } }),
+    ...(c.item === undefined ? {} : { item: c.item }), ...(c.question === undefined ? {} : { question: c.question }), ...(c.independent === true ? { independent: true } : {}),
+    ...(a === undefined ? {} : { assembled: a.min === a.ids.length && a.section === undefined ? [...a.ids] : { ids: [...a.ids], min: a.min, ...(a.section === undefined ? {} : { section: a.section }) } }),
+    ...(c.before === undefined ? {} : { before: [...c.before] }), ...(c.any === undefined ? {} : { any: c.any.map(conditionJson) })
+  };
+}
+
+export function readCriteria(raw: unknown): Criteria | undefined {
+  const items = list(Array.isArray(raw) ? raw : isObject(raw) ? raw.items ?? raw.list ?? raw.criteria : undefined);
+  if (items.length === 0) return undefined;
+  const ids = idsFor(items, 'k');
+  const criteria: Criterion[] = items.map((o, i) => {
+    const weight = finite(o.weight);
+    return {
+      id: ids[i]!, name: text(o.name) || ids[i]!, weight: weight === null ? 1 : Math.max(0, weight), required: o.required === true, when: readCondition(o),
+      ...(opt(o.met) === undefined ? {} : { met: text(o.met) }), ...(opt(o.unmet) === undefined ? {} : { unmet: text(o.unmet) })
+    };
+  });
+  const minimum = isObject(raw) && !Array.isArray(raw) ? count0(raw.minimum) : undefined;
+  const scoreRaw = isObject(raw) && !Array.isArray(raw) ? finite(raw.score) : null;
+  return { list: criteria, ...(minimum === undefined ? {} : { minimum }), ...(scoreRaw === null ? {} : { score: Math.max(0, Math.min(1, scoreRaw)) }) };
+}
+
+export function criteriaJson(c: Criteria): unknown {
+  const items = c.list.map((k) => ({
+    id: k.id, name: k.name, ...(k.weight === 1 ? {} : { weight: k.weight }), ...(k.required ? { required: true } : {}), ...conditionJson(k.when),
+    ...(k.met === undefined ? {} : { met: k.met }), ...(k.unmet === undefined ? {} : { unmet: k.unmet })
+  }));
+  return c.minimum === undefined && c.score === undefined ? items : { items, ...(c.minimum === undefined ? {} : { minimum: c.minimum }), ...(c.score === undefined ? {} : { score: c.score }) };
+}
+
+function readSections(raw: unknown): DeliverableSection[] | undefined {
+  const items = list(raw);
+  if (items.length === 0) return undefined;
+  const ids = idsFor(items, 's');
+  return items.map((o, i) => {
+    const min = count0(o.min);
+    const max = count0(o.max);
+    return {
+      id: ids[i]!, title: text(o.title ?? o.name), ...(opt(o.text) === undefined ? {} : { text: text(o.text) }), accepts: strings(o.accepts),
+      ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max })
+    };
+  });
+}
+
+const sectionJson = (s: DeliverableSection) => ({
+  id: s.id, title: s.title, ...(s.text === undefined ? {} : { text: s.text }), ...(s.accepts.length === 0 ? {} : { accepts: [...s.accepts] }),
+  ...(s.min === undefined ? {} : { min: s.min }), ...(s.max === undefined ? {} : { max: s.max })
+});
+
 export interface Finding {
   readonly id: string;
   readonly name: string;
@@ -202,6 +400,15 @@ export interface Finding {
   /** `key` (Vorgabe): weiter gilt der Wert des Schlüssels; `own`: die eigene Antwort, wenn sie richtig war (sonst der Schlüssel). */
   readonly verify: 'key' | 'own';
   readonly note?: string;
+  /** X2 — Hypothese, Beobachtung, Tatsache, Deutung, Schluss (wie geschrieben; `statusOf` liest es). */
+  readonly status?: string;
+  readonly confidence?: Confidence;
+  /** X2 — die Unsicherheit eines Zahlwerts (±, in seiner Einheit). */
+  readonly uncertainty?: number;
+  /** X1 — worauf er beruht (Material, Stellen, Aufgaben, andere Befunde, Quellen). */
+  readonly from?: readonly Prov[];
+  /** X2 — Befunde, die ihm widersprechen. */
+  readonly conflicts?: readonly string[];
 }
 
 export type TextRole = 'explain' | 'feedback' | 'conclusion';
@@ -227,6 +434,8 @@ export interface WsTask extends WorksheetTask {
   readonly complete: 'answered' | 'correct';
   /** Gewicht in der Bewertung (Vorgabe 1). */
   readonly weight: number;
+  /** X3 — Kriterien, die mehrere richtige Lösungen zulassen (automatisch ausgewertet). */
+  readonly criteria?: Criteria;
 }
 
 export interface WsPhase extends Phase {
@@ -245,6 +454,12 @@ export interface Deliverable {
   /** Die Musterlösung (nach dem Abgeben, im Schlüssel). */
   readonly model?: string;
   readonly space: number;
+  readonly criteria?: Criteria;
+  /** X4 — Abschnitte, in die der Lernende geprüfte Befunde, Argumente und Belege legt (mit "pick": ein Abschnitt ohne Titel). */
+  readonly sections?: readonly DeliverableSection[];
+  readonly pick?: true;
+  /** X4 — welche Karten zur Wahl stehen (Befunde, Material); fehlt: alle Befunde. */
+  readonly pool?: readonly string[];
 }
 
 export interface Workspace extends Worksheet {
@@ -360,9 +575,22 @@ function readFindings(raw: unknown, taken: Set<string>): Finding[] {
     const value = readFindingValue(type, o.value, unit);
     return {
       id: ids[i]!, name: text(o.name) || ids[i]!, type, task: text(o.task), ...(opt(o.question) === undefined ? {} : { question: opt(o.question)! }),
-      ...(value === undefined ? {} : { value }), ...(unit === undefined ? {} : { unit }), verify: o.verify === 'own' ? 'own' : 'key', ...(opt(o.note) === undefined ? {} : { note: text(o.note) })
+      ...(value === undefined ? {} : { value }), ...(unit === undefined ? {} : { unit }), verify: o.verify === 'own' ? 'own' : 'key', ...(opt(o.note) === undefined ? {} : { note: text(o.note) }),
+      ...evidenceKeys(o)
     };
   });
+}
+
+/** X1/X2 — Stand, Sicherheit, Unsicherheit, Herkunft, Widerspruch (nur, was gesetzt ist). */
+function evidenceKeys(o: Record<string, unknown>): Partial<Pick<Finding, 'status' | 'confidence' | 'uncertainty' | 'from' | 'conflicts'>> {
+  const confidence = readConfidence(o.confidence);
+  const uncertainty = finite(o.uncertainty);
+  const from = (Array.isArray(o.from) ? o.from : o.from === undefined ? [] : [o.from]).map(readProv).filter((p): p is Prov => p !== undefined);
+  const conflicts = strings(o.conflicts);
+  return {
+    ...(opt(o.status) === undefined ? {} : { status: text(o.status) }), ...(confidence === undefined ? {} : { confidence }),
+    ...(uncertainty === null ? {} : { uncertainty: Math.abs(uncertainty) }), ...(from.length === 0 ? {} : { from }), ...(conflicts.length === 0 ? {} : { conflicts })
+  };
 }
 
 function readDeliverable(raw: unknown): Deliverable | null {
@@ -371,12 +599,19 @@ function readDeliverable(raw: unknown): Deliverable | null {
   return {
     title: text(raw.title ?? raw.name), ...(opt(raw.text) === undefined ? {} : { text: text(raw.text) }), needs: strings(raw.needs), findings: strings(raw.findings),
     content: readContent(raw.content), write: raw.write === true, ...(opt(raw.model) === undefined ? {} : { model: text(raw.model) }),
-    space: space === null ? 10 : Math.max(0, Math.min(60, Math.round(space)))
+    space: space === null ? 10 : Math.max(0, Math.min(60, Math.round(space))), ...deliverableExtras(raw)
   };
 }
 
+function deliverableExtras(raw: Record<string, unknown>): Partial<Pick<Deliverable, 'criteria' | 'sections' | 'pick' | 'pool'>> {
+  const criteria = readCriteria(raw.criteria);
+  const sections = readSections(raw.sections);
+  const pool = strings(raw.pool);
+  return { ...(criteria === undefined ? {} : { criteria }), ...(sections === undefined ? {} : { sections }), ...(raw.pick === true ? { pick: true as const } : {}), ...(pool.length === 0 ? {} : { pool }) };
+}
+
 const NEW_TOP = ['brief', 'resources', 'methods', 'findings', 'deliverable'] as const;
-const NEW_TASK = ['needs', 'uses', 'methods', 'content', 'complete', 'weight'] as const;
+const NEW_TASK = ['needs', 'uses', 'methods', 'content', 'complete', 'weight', 'criteria'] as const;
 
 /**
  * EIN ARBEITSRAUM AUS DEM GESPEICHERTEN — ein alter Arkusz genauso wie ein neuer. Was `readWorksheet` liest, bleibt Stück für Stück
@@ -395,9 +630,11 @@ export function readWorkspace(id: string, data: unknown): Workspace {
         const o = rawTasks[j] ?? {};
         if (NEW_TASK.some((k) => o[k] !== undefined)) extended = true;
         const weight = finite(o.weight);
+        const criteria = readCriteria(o.criteria);
         return {
           ...task, needs: strings(o.needs), uses: strings(o.uses), methods: strings(o.methods), content: readContent(o.content),
-          complete: o.complete === 'correct' ? 'correct' : 'answered', weight: weight === null ? 1 : Math.max(0, weight)
+          complete: o.complete === 'correct' ? 'correct' : 'answered', weight: weight === null ? 1 : Math.max(0, weight),
+          ...(criteria === undefined ? {} : { criteria })
         };
       })
     };
@@ -422,7 +659,8 @@ export function workspaceJson(w: Workspace): Record<string, unknown> {
       return {
         ...k, ...(task.needs.length === 0 ? {} : { needs: [...task.needs] }), ...(task.uses.length === 0 ? {} : { uses: [...task.uses] }),
         ...(task.methods.length === 0 ? {} : { methods: [...task.methods] }), ...(task.content.length === 0 ? {} : { content: contentJson(task.content) }),
-        ...(task.complete === 'answered' ? {} : { complete: task.complete }), ...(task.weight === 1 ? {} : { weight: task.weight })
+        ...(task.complete === 'answered' ? {} : { complete: task.complete }), ...(task.weight === 1 ? {} : { weight: task.weight }),
+        ...(task.criteria === undefined ? {} : { criteria: criteriaJson(task.criteria) })
       };
     })
   }));
@@ -448,12 +686,17 @@ export function workspaceJson(w: Workspace): Record<string, unknown> {
     ...(w.findings.length === 0 ? {} : { findings: w.findings.map((f) => ({
       id: f.id, name: f.name, type: f.type, task: f.task, ...(f.question === undefined ? {} : { question: f.question }),
       ...(f.value === undefined ? {} : { value: findingValueJson(f.value) }), ...(f.unit === undefined ? {} : { unit: f.unit }),
-      ...(f.verify === 'key' ? {} : { verify: f.verify }), ...(f.note === undefined ? {} : { note: f.note })
+      ...(f.verify === 'key' ? {} : { verify: f.verify }), ...(f.note === undefined ? {} : { note: f.note }),
+      ...(f.status === undefined ? {} : { status: f.status }), ...(f.confidence === undefined ? {} : { confidence: f.confidence }),
+      ...(f.uncertainty === undefined ? {} : { uncertainty: f.uncertainty }), ...(f.from === undefined ? {} : { from: f.from.map(provJson) }),
+      ...(f.conflicts === undefined ? {} : { conflicts: [...f.conflicts] })
     })) }),
     ...(d === null ? {} : { deliverable: {
       title: d.title, ...(d.text === undefined ? {} : { text: d.text }), ...(d.needs.length === 0 ? {} : { needs: [...d.needs] }),
       ...(d.findings.length === 0 ? {} : { findings: [...d.findings] }), ...(d.content.length === 0 ? {} : { content: contentJson(d.content) }),
-      ...(d.write ? { write: true } : {}), ...(d.model === undefined ? {} : { model: d.model }), ...(d.space === 10 ? {} : { space: d.space })
+      ...(d.write ? { write: true } : {}), ...(d.model === undefined ? {} : { model: d.model }), ...(d.space === 10 ? {} : { space: d.space }),
+      ...(d.criteria === undefined ? {} : { criteria: criteriaJson(d.criteria) }), ...(d.sections === undefined ? {} : { sections: d.sections.map(sectionJson) }),
+      ...(d.pick === true ? { pick: true } : {}), ...(d.pool === undefined ? {} : { pool: [...d.pool] })
     } })
   };
 }
@@ -531,6 +774,7 @@ export function linkRefsOf(w: Workspace): { towers: string[]; groups: string[]; 
   for (const k of tasksOf(w)) { k.links.towers.forEach((x) => towers.add(x)); k.links.groups.forEach((x) => groups.add(x)); k.links.slides.forEach((x) => slides.add(x)); items(k.content); }
   items(deliverableItems(w));
   for (const r of w.resources) { r.slides.forEach((x) => slides.add(x)); if (r.media !== undefined) media.add(r.media); if (r.graphic !== undefined) graphics.add(r.graphic); if (r.passage !== undefined) passages.push(r.passage); }
+  for (const f of w.findings) for (const p of f.from ?? []) if (p.passage !== undefined) passages.push(p.passage);
   for (const m of w.methods) { m.towers.forEach((x) => towers.add(x)); m.groups.forEach((x) => groups.add(x)); m.slides.forEach((x) => slides.add(x)); m.flows.forEach((x) => flows.add(x)); passages.push(...m.sources); }
   return { towers: [...towers], groups: [...groups], slides: [...slides], flows: [...flows], media: [...media], graphics: [...graphics], passages };
 }

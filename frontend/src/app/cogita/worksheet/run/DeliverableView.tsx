@@ -13,6 +13,9 @@ import { verifiedValue, withFindings } from '../../workspace/workspaceState';
 import { AssessmentView } from './AssessmentView';
 import { DoFirst, LockReasons, ValueText } from './bits';
 import { canHandIn, handIn, itemLog, positionDraft, runItems, runView } from './taskRunModel';
+import { assemblySections } from '../../workspace/workspaceGraph';
+import { assemblyReady, evaluateCriteria, positionAssembly, readAssembly, type Assembly } from '../../workspace/workspaceEvidence';
+import { AssemblyBoard, CriteriaResults } from './evidenceBits';
 import { RunEntries, useRunState, type RunCtx } from './TaskRun';
 
 const DRAFT = `${DELIVERABLE}:draft`;
@@ -35,6 +38,11 @@ export function DeliverableView({ ctx }: { ctx: RunCtx }) {
   const avail = taskAvailability(ws, ctx.state.done).get(DELIVERABLE);
   const locked = !handed && !ctx.ignoreLocks && avail?.state === 'locked';
   const open = !handed || editing;
+  /* X4 — das zusammengestellte Ergebnis: jede Änderung sofort in die Stelle; abgeben erst, wenn jeder Abschnitt sein "min" hat. */
+  const assembling = assemblySections(ws).length > 0;
+  const assembly = readAssembly(ws, ctx.state);
+  const setAssembly = (a: Assembly) => ctx.write(positionAssembly(ctx.whole, ctx.position, a, Date.now(), ws.ref));
+  const ready = !assembling || assemblyReady(ws, assembly);
   const submit = () => { ctx.write(handIn(ctx.whole, ctx.position, d.write ? text.trim() : null, Date.now(), ws.ref)); setEditing(false); };
   const keepDraft = () => { if (d.write && text !== (draft?.text ?? kept ?? '') && text.trim() !== '') ctx.write(positionDraft(ctx.whole, ctx.position, text, Date.now(), ws.ref)); };
 
@@ -72,6 +80,7 @@ export function DeliverableView({ ctx }: { ctx: RunCtx }) {
                 </ul>
               </section>
             )}
+            {assembling && <AssemblyBoard plan={ctx.whole} state={ctx.state} assembly={assembly} readOnly={!open} ignoreLocks={ctx.ignoreLocks} onChange={setAssembly} />}
             {items.length > 0 && (
               <RunEntries ctx={ctx} task={plan} items={items} view={view} log={log} logAll={log} since={0} hints={0} round={run.round} held={run.held}
                 self={false} onHold={run.hold} onRelease={run.release} />
@@ -83,7 +92,7 @@ export function DeliverableView({ ctx }: { ctx: RunCtx }) {
               </label>
             )}
             {open
-              ? <button type="button" className="wk-btn ws-wide" disabled={!canHandIn(view, d.write, text)} onClick={submit} data-wsp-hand-in="">{t('cogitaWorkspace.deliverable.handIn')}</button>
+              ? <button type="button" className="wk-btn ws-wide" disabled={!canHandIn(view, d.write, text) || !ready} onClick={submit} data-wsp-hand-in="">{t('cogitaWorkspace.deliverable.handIn')}</button>
               : (
                 <div className="ws-actions">
                   <p className="ws-finished" role="status" data-wsp-handed="">{t('cogitaWorkspace.deliverable.handed')}</p>
@@ -91,6 +100,8 @@ export function DeliverableView({ ctx }: { ctx: RunCtx }) {
                 </div>
               )}
             {!view.complete && open && <p className="cg-muted">{t('cogitaWorkspace.deliverable.answerFirst')}</p>}
+            {!ready && open && <p className="cg-muted" data-wsp-assembly-missing="">{t('cogitaWorkspace.assembly.needMore')}</p>}
+            {handed && <CriteriaResults result={evaluateCriteria(ctx.whole, ctx.state, DELIVERABLE)} />}
             {handed && d.model !== undefined && (
               <details className="ws-solution" open data-wsp-model="">
                 <summary>{t('cogitaWorkspace.deliverable.model')}</summary>

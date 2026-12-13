@@ -33,7 +33,17 @@
     "colTask": "Task",
     "deliverableTitle": "Result: {title}",
     "assemble": "Use your findings: {list}",
-    "ownText": "Your text:"
+    "ownText": "Your text:",
+    "cards": "Cards you may use: {list}",
+    "cardsBetween": "{min} to {max} cards",
+    "cardsMin": {
+      "one": "at least {count} card",
+      "other": "at least {count} cards"
+    },
+    "cardsMax": {
+      "one": "at most {count} card",
+      "other": "at most {count} cards"
+    }
   },
   "key": {
     "findings": "Findings — key values",
@@ -44,6 +54,25 @@
     "feedbackRight": "If right:",
     "feedbackWrong": "If wrong:",
     "conclusion": "Conclusion:",
-    "model": "Model answer"
+    "model": "Model answer",
+    "criteria": "Criteria:",
+    "crit": {
+      "ruleAll": "passed when all are met",
+      "ruleMinimum": "passed when at least {n} of {count} are met",
+      "ruleScore": "passed at {n} % of the weights",
+      "finding": "“{name}” verified",
+      "findingRight": "“{name}” right at the own entry",
+      "range": "value from {lo} to {hi} {unit}",
+      "atLeast": "value at least {n} {unit}",
+      "atMost": "value at most {n} {unit}",
+      "keywords": "names at least {min} of: {list}",
+      "item": "question “{name}” right",
+      "itemAlone": "question “{name}” right at the first try",
+      "assembled": "at least {min} of these cards in the result: {list}",
+      "assembledIn": "at least {min} of these cards in “{section}”: {list}",
+      "before": "“{a}” before “{b}”",
+      "and": " and ",
+      "or": " or "
+    }
   }
 }

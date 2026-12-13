@@ -2090,6 +2090,16 @@ full screen `ChooseStage.tsx`, CSS `choose.css`). As built (second version, same
   overlay, so listening, the step and half-done answers continue. Esc (when the content does not use it) and back leave; a
   frame inside a frame (the module, the class presenter via `InFullFrame`) draws nothing extra. Print links of a worksheet are
   hidden on a page (no Nauka there). Check `app-learn-choice-check.mjs`.
+- **Only the way, no app around it** (owner, 2026-12-13: „after choosing, only the map/story/laboratory — the left menu must not be
+  visible”). The stage, every `FullFrame` in page or screen mode and `Fullscreen` (Modal.tsx) render through a portal host at the
+  end of `<body>` and hold `ui/fullPage.ts` while they stand: `#root` (sidebar, top bar, phone bar, the page) gets `inert` +
+  `aria-hidden` and `html.wk-fullpage-open` makes it `visibility: hidden` (after the 0.4 s slide-in; back at once on leave) —
+  nothing of the app can show through, whatever its z-index. Counted, so a frame inside a stage keeps the app back; on the last
+  release the focus returns where it was. Everything opened from inside goes to `<body>` itself and lies above (dialogs and
+  pickers through later portal hosts, media viewer, feedback box, reward toasts); `toast()` has its own host above all
+  (`usePortal(true)`, `.wk-portal.is-top`). The stage's bar is `.cg-stage > .cg-stage-top` — the story stage's `.cg-stage-top`
+  (a grid, `story/stage.css`) used to stack it into a tall column when both were loaded. The class presenter uses element
+  Fullscreen (unchanged). Browser drive: `node scripts/fullpage-drive.mjs [shots]` (headless Edge, `mcp/cdp.mjs`).
 
 ## World tags (2026-11-22, change package C2/A5)
 

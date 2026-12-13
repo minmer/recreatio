@@ -54,7 +54,9 @@
     "source": {
       "key": "from the answer key",
       "own": "your answer, confirmed"
-    }
+    },
+    "inResult": "in the result",
+    "place": "Add to “{section}”"
   },
   "findingType": {
     "number": "number",
@@ -88,7 +90,8 @@
     "independentShare": "solved on your own",
     "solvedShare": "solved (on your own or with help)",
     "bar": "{independent} on your own, {solved} solved in total",
-    "explain": "On your own = right at the first try, without hints, help or the model solution. Tasks count by their weight."
+    "explain": "On your own = right at the first try, without hints, help or the model solution. Tasks count by their weight.",
+    "criteriaOf": "Criteria: {name}"
   },
   "kind": {
     "document": "document",
@@ -139,5 +142,65 @@
     "edit": "Change and hand in again",
     "answerFirst": "Answer the questions above to hand in.",
     "model": "Model answer"
+  },
+  "status": {
+    "hypothesis": "hypothesis",
+    "observation": "observation",
+    "fact": "verified fact",
+    "interpretation": "interpretation",
+    "conclusion": "conclusion"
+  },
+  "confidence": {
+    "low": "uncertain",
+    "medium": "fairly sure",
+    "high": "sure",
+    "share": "{n} % sure"
+  },
+  "evidence": {
+    "uncertainty": "± {value} {unit}",
+    "passage": "{work}, {locator}",
+    "kind": {
+      "finding": "finding",
+      "resource": "material",
+      "task": "task",
+      "method": "method",
+      "passage": "passage",
+      "source": "source"
+    },
+    "loop": "(already above in this chain)",
+    "from": "Rests on ({count})",
+    "conflicts": "Contradicted by: {list}"
+  },
+  "criteria": {
+    "title": "Criteria",
+    "passed": "Passed",
+    "failed": "Not passed",
+    "score": "criteria met: {met}/{count}",
+    "required": "required",
+    "met": "met",
+    "unmet": "not met"
+  },
+  "assembly": {
+    "title": "Build your result",
+    "lede": "Place your verified findings, arguments and evidence into the sections and put them in order.",
+    "main": "Your result",
+    "min": "{n}/{min} needed",
+    "empty": "Nothing placed yet.",
+    "up": "Move “{name}” up",
+    "down": "Move “{name}” down",
+    "remove": "Take “{name}” out",
+    "pool": "Your cards",
+    "poolEmpty": "Every card is placed.",
+    "notReady": "not verified yet",
+    "add": "Add",
+    "addTo": "→ {section}",
+    "noFit": "fits no section",
+    "needMore": "Fill every section before you hand in."
+  },
+  "preview": {
+    "bar": "Preview as a learner — nothing is saved.",
+    "reveal": "Reveal all",
+    "locks": "Respect locks",
+    "reset": "Reset"
   }
 }

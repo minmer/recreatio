@@ -213,11 +213,12 @@ html.wk-fullframe-locked .cg-stage { overscroll-behavior: contain; }
 @keyframes cg-stage-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes cg-stage-fade-out { from { opacity: 1; } to { opacity: 0; } }
 
-.cg-stage-top {
+.cg-stage > .cg-stage-top {
   display: flex;
   align-items: center;
   gap: var(--wk-space-2);
   min-width: 0;
+  margin: 0;
   padding: calc(var(--wk-space-1) + env(safe-area-inset-top, 0px)) max(var(--wk-space-3), env(safe-area-inset-right, 0px)) var(--wk-space-1) max(var(--wk-space-3), env(safe-area-inset-left, 0px));
   border-bottom: 1px solid color-mix(in oklab, var(--way-c) 30%, var(--wk-line));
   background: color-mix(in oklab, var(--wk-surface) 86%, transparent);
@@ -244,7 +245,7 @@ html.wk-fullframe-locked .cg-stage { overscroll-behavior: contain; }
 .cg-stage-what { display: grid; min-width: 0; flex: 1 1 auto; }
 .cg-stage-badge { display: inline-flex; align-items: center; gap: var(--wk-space-1); color: var(--way-c); font-size: var(--wk-text-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cg-stage-badge .ui-icon { width: 0.95rem; height: 0.95rem; }
-.cg-stage-name { margin: 0; font-size: var(--wk-text-md); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; }
+.cg-stage .cg-stage-name { margin: 0; font-size: var(--wk-text-md); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; }
 .cg-stage-progress { display: inline-flex; align-items: center; gap: var(--wk-space-1); flex: 0 0 auto; }
 .cg-stage-ways { display: flex; gap: 2px; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 2px; border-radius: var(--wk-radius-pill); background: var(--wk-sunk); }
 .cg-stage-way {
@@ -334,8 +335,9 @@ html.wk-fullframe-locked .cg-stage { overscroll-behavior: contain; }
   .cg-way-ring.is-lg svg { width: 3.25rem; height: 3.25rem; }
   .cg-ways-sum, .cg-ways-sum.is-full { grid-template-columns: auto minmax(0, 1fr); }
   .cg-ways-sum-rw { grid-column: 1 / -1; }
-  .cg-stage-top { flex-wrap: wrap; row-gap: var(--wk-space-1); padding-left: max(var(--wk-space-2), env(safe-area-inset-left, 0px)); padding-right: max(var(--wk-space-2), env(safe-area-inset-right, 0px)); }
+  .cg-stage > .cg-stage-top { flex-wrap: wrap; row-gap: var(--wk-space-1); padding-left: max(var(--wk-space-2), env(safe-area-inset-left, 0px)); padding-right: max(var(--wk-space-2), env(safe-area-inset-right, 0px)); }
   .cg-stage-word, .cg-stage-way-name { display: none; }
+  .cg-stage-what { flex-basis: 0; }
   .cg-stage-ways { order: 9; flex: 1 1 100%; justify-content: flex-start; }
   .cg-stage-body { padding-left: var(--wk-space-2); padding-right: var(--wk-space-2); }
   .cg-stage-finish { grid-template-columns: minmax(0, 1fr); }

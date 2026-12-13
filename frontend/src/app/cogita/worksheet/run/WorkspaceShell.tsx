@@ -12,6 +12,8 @@
  * Reiter und Aufgabe stehen im Weg (`arkusze/<id>/<reiter>/<aufgabe>`, wo der Gastgeber einen Weg hat — sonst im Fenster), der Stand
  * in der Stelle `worksheet:<id>`: Auftrag, Material, Heft lassen sich jederzeit wieder ansehen, nichts geht verloren.
  * `present` (Zajęcia): gezeigt, nichts gemerkt, nichts ist zu; `phase` zeigt nur diese Phase.
+ * 2026-12-13 (X6) — `preview` (Editor): wie ein Lernender, Sperren gelten, nichts wird gemerkt (nur im Fenster); oben eine Leiste
+ * „Alles zeigen" (Sperren aus, wie im Vortrag) und „Zurücksetzen" (der Stand des Fensters leer).
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -24,6 +26,8 @@ import { useCtx } from '../../ui';
 import { briefOf, readWorkspace, resourcesOf, type Workspace } from '../../workspace/workspace';
 import { resourceAvailability, type Availability } from '../../workspace/workspaceGraph';
 import { readWorkspaceState, workspaceProgress, WORKSPACE_POSITION } from '../../workspace/workspaceState';
+import { assemblySections } from '../../workspace/workspaceGraph';
+import { placeCard, positionAssembly, readAssembly } from '../../workspace/workspaceEvidence';
 import { useWorkspacePlan } from '../useSheet';
 import { BriefView } from './BriefView';
 import { DeliverableView } from './DeliverableView';
@@ -38,7 +42,7 @@ import './workspace.css';
 export interface WorkspaceShellProps {
   readonly worksheet: Worksheet;
   readonly phase?: string;
-  readonly mode: 'learn' | 'present';
+  readonly mode: 'learn' | 'present' | 'preview';
   readonly learner?: Learner | null;
   readonly onClose?: () => void;
   readonly backLabel?: string;
@@ -80,6 +84,7 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
   useEffect(() => (learner === null ? undefined : learner.subscribe(() => setTick((n) => n + 1))), [learner]);
   const [local, setLocal] = useState<FlowPosition | undefined>(undefined);
   const [localAt, setLocalAt] = useState<RunAt>(HOME);
+  const [reveal, setReveal] = useState(false);
   const target = recordsTo(mode, learner !== null);
   const keep = target === 'learner';
   const position = keep ? learner!.progress.positions.get(WORKSPACE_POSITION(ws.id)) : local;
@@ -96,7 +101,7 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
 
   if (plan === null || whole === null) return <div className="ws-run">{back}<Loading /></div>;
 
-  const ignoreLocks = mode === 'present';
+  const ignoreLocks = mode === 'present' || (mode === 'preview' && reveal);
   const progress = workspaceProgress(whole, state);
   const ctx: RunCtx = {
     whole, shown: plan, mode, learner, position, state, write, keep, ignoreLocks, cards,
@@ -111,6 +116,13 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
       {current !== undefined
         ? <button type="button" className="wk-link-btn ws-back" onClick={ctx.toList}>← {ws.name}</button>
         : back}
+      {mode === 'preview' && (
+        <div className="wsp-preview-bar" role="group" aria-label={t('cogitaWorkspace.preview.bar')} data-wsp-preview="">
+          <span>{t('cogitaWorkspace.preview.bar')}</span>
+          <button type="button" className="wk-btn wk-btn-line" aria-pressed={reveal} onClick={() => setReveal((x) => !x)} data-wsp-reveal="">{reveal ? t('cogitaWorkspace.preview.locks') : t('cogitaWorkspace.preview.reveal')}</button>
+          <button type="button" className="wk-btn wk-btn-line" onClick={() => { setLocal(undefined); setLocalAt(HOME); if (onAt !== undefined) onAt(HOME); }} data-wsp-reset="">{t('cogitaWorkspace.preview.reset')}</button>
+        </div>
+      )}
       <div className="wsp-body">
         {tab === 'zadania' && (current !== undefined
           ? <TaskRun key={current.id} ctx={ctx} task={current} />
@@ -119,7 +131,10 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
         {tab === 'zlecenie' && <BriefView ws={ws} onStart={ctx.toList} />}
         {tab === 'materialy' && <ResourcesTab plan={whole} state={state} avail={resAvail} onOpenTask={ctx.openTask} />}
         {tab === 'metody' && <MethodsTab plan={whole} cards={cards} learner={mode === 'learn' ? learner : null} onOpenTask={ctx.openTask} />}
-        {tab === 'notatnik' && <Notebook plan={whole} state={state} onOpenTask={ctx.openTask} />}
+        {tab === 'notatnik' && (assemblySections(ws).length === 0
+          ? <Notebook plan={whole} state={state} onOpenTask={ctx.openTask} />
+          : <Notebook plan={whole} state={state} onOpenTask={ctx.openTask} assembly={readAssembly(ws, state)}
+            onPlace={(id, section) => write(positionAssembly(whole, position, placeCard(readAssembly(ws, state), section, id), Date.now(), ws.ref))} />)}
         {tab === 'wynik' && <DeliverableView ctx={ctx} />}
       </div>
       {tabs.length > 1 && (

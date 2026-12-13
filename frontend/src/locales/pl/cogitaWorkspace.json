@@ -54,7 +54,9 @@
     "source": {
       "key": "z klucza odpowiedzi",
       "own": "twoja odpowiedź, potwierdzona"
-    }
+    },
+    "inResult": "w wyniku",
+    "place": "Dodaj do „{section}”"
   },
   "findingType": {
     "number": "liczba",
@@ -88,7 +90,8 @@
     "independentShare": "rozwiązane samodzielnie",
     "solvedShare": "rozwiązane (samodzielnie lub z pomocą)",
     "bar": "{independent} samodzielnie, {solved} rozwiązane łącznie",
-    "explain": "Samodzielnie = dobrze za pierwszym razem, bez podpowiedzi, pomocy i rozwiązania wzorcowego. Zadania liczą się według swojej wagi."
+    "explain": "Samodzielnie = dobrze za pierwszym razem, bez podpowiedzi, pomocy i rozwiązania wzorcowego. Zadania liczą się według swojej wagi.",
+    "criteriaOf": "Kryteria: {name}"
   },
   "kind": {
     "document": "dokument",
@@ -145,5 +148,65 @@
     "edit": "Zmień i oddaj ponownie",
     "answerFirst": "Odpowiedz na pytania powyżej, aby oddać.",
     "model": "Odpowiedź wzorcowa"
+  },
+  "status": {
+    "hypothesis": "hipoteza",
+    "observation": "obserwacja",
+    "fact": "sprawdzony fakt",
+    "interpretation": "interpretacja",
+    "conclusion": "wniosek"
+  },
+  "confidence": {
+    "low": "niepewne",
+    "medium": "dość pewne",
+    "high": "pewne",
+    "share": "pewność {n} %"
+  },
+  "evidence": {
+    "uncertainty": "± {value} {unit}",
+    "passage": "{work}, {locator}",
+    "kind": {
+      "finding": "ustalenie",
+      "resource": "materiał",
+      "task": "zadanie",
+      "method": "metoda",
+      "passage": "fragment",
+      "source": "źródło"
+    },
+    "loop": "(jest już wyżej w tym łańcuchu)",
+    "from": "Opiera się na ({count})",
+    "conflicts": "Przeczy temu: {list}"
+  },
+  "criteria": {
+    "title": "Kryteria",
+    "passed": "Zaliczone",
+    "failed": "Niezaliczone",
+    "score": "spełnione kryteria: {met}/{count}",
+    "required": "wymagane",
+    "met": "spełnione",
+    "unmet": "niespełnione"
+  },
+  "assembly": {
+    "title": "Złóż swój wynik",
+    "lede": "Umieść sprawdzone ustalenia, argumenty i dowody w sekcjach i ułóż je w kolejności.",
+    "main": "Twój wynik",
+    "min": "potrzeba {n}/{min}",
+    "empty": "Jeszcze nic tu nie ma.",
+    "up": "Przesuń „{name}” wyżej",
+    "down": "Przesuń „{name}” niżej",
+    "remove": "Wyjmij „{name}”",
+    "pool": "Twoje karty",
+    "poolEmpty": "Wszystkie karty są już ułożone.",
+    "notReady": "jeszcze niesprawdzone",
+    "add": "Dodaj",
+    "addTo": "→ {section}",
+    "noFit": "nie pasuje do żadnej sekcji",
+    "needMore": "Wypełnij każdą sekcję, zanim oddasz."
+  },
+  "preview": {
+    "bar": "Podgląd jako uczeń — nic nie jest zapisywane.",
+    "reveal": "Pokaż wszystko",
+    "locks": "Uwzględniaj blokady",
+    "reset": "Od nowa"
   }
 }

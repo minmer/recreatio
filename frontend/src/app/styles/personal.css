@@ -43,6 +43,8 @@
 
 /* Dialog und Vollbild (.wk-modal*, .wk-full*): ui/ui.css. Der Wirt eines Dialogs nimmt keinen Platz ein. */
 .wk-root.wk-portal { position: relative; z-index: 60; min-height: 0; background: none; }
+/* Die Meldungen: über jeder ganzen Seite und jedem Dialog (Modal.tsx `usePortal(true)`). */
+.wk-root.wk-portal.is-top { z-index: var(--wk-z-toast); }
 .wk-card.is-whole > .wk-card-title { display: none; }
 
 /* -- Der eigene Kalender -------------------------------------------------------- */

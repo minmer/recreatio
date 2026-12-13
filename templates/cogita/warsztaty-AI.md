@@ -88,6 +88,8 @@ The deliverable is the final solution: a report, a reconstruction, an interpreta
 
 Write the `model` as the deliverable a good learner would write — with the findings in it — not as a list of answers.
 
+Where the learner should **build** the result himself — choose the evidence, order the argument — give `sections` (or `pick: true`) instead of a fixed `findings` list, and where several results are valid, `criteria` instead of one answer (15).
+
 ## 9. Assessment
 
 The assessment is computed, never authored: per question the first and the best attempt — **independent** (right at the first try, without hints, help or the solution), **assisted** (right otherwise), **wrong**; per task independent / assisted / partly / wrong / open; the whole by task weight. So:
@@ -191,6 +193,18 @@ A workspace prints (A4, the browser's print to PDF): the brief, the resources (t
 | `workspace.findingForm` | should | the question's form does not fit the finding's type | change the type or the question |
 | `workspace.taskEmpty` | should | a task of a workspace with no content and no question | give it content or remove it |
 | `workspace.resourceEmpty` | should | a resource that shows nothing (no text, table, values, passage, media, graphic or slides) | give it content or remove it |
+| `workspace.unreachable` | must | a task or the deliverable can never open: it waits on a cycle, an empty task or a finding whose task does not exist | fix what it waits on |
+| `workspace.fromUnknown` | must | `from` or `conflicts` names nothing in the workspace (and is no `@name` or passage) | fix the id |
+| `workspace.fromCycle` | must | findings rest on each other in a circle through `from` | one of them must rest on something else |
+| `workspace.criterionUnknown` | must | a criterion names a finding, item, question, card or section that does not exist | fix the id |
+| `workspace.criterionInvalid` | must | a criterion the computer cannot assess: no condition, `range`/`grade` without `finding`, a `range` with from > to, `keywords` without a finding outside a deliverable with `write`, `assembled`/`before` without deliverable sections | fix the condition |
+| `workspace.criteriaImpossible` | must | the pass rule can never be met (`minimum` above the number of criteria, or `score` with all weights 0) | lower it, or add criteria |
+| `workspace.fromLater` | should | a finding rests on what the learner has only later (a finding, task or locked resource not before its producing task) | let the task `need` it, or move the finding |
+| `workspace.fromMissing` | should | an interpretation or conclusion without `from` | name what it rests on |
+| `workspace.statusUnknown` | should | `status` is not one of the five (or an alias) | use hypothesis, observation, fact, interpretation or conclusion |
+| `workspace.restsOnHypotheses` | should | a conclusion rests only on hypotheses | add an observation, fact, resource or passage — or call it a hypothesis |
+| `workspace.sectionInvalid` | should | a section no card fits into, `min` > `max`, an unknown `accepts` | widen `accepts` or the `pool` |
+| `workspace.conflictOpen` | info | contradicting findings (`conflicts`) that no interpretation or conclusion names both of | fine on purpose; else let one weigh both in `from` |
 | `workspace.findingUnused` | info | a finding no task or resource `needs` and the deliverable does not assemble | use it, or drop it |
 
 The `layer.*` checks of worksheets apply too (`guide-layers` 9): bound questions need `owner`, `group` and a base member; a link of a resource, method or content item that points nowhere is `layer.linkGone`, a question bound to another owner `layer.otherOwner`, a resource medium without its file `layer.mediaNoFile` (info) and an unreadable one `layer.mediaUnreadable` (must).
@@ -207,4 +221,28 @@ The `layer.*` checks of worksheets apply too (`guide-layers` 9): bound questions
 - [ ] Every question is graded by the computer, bound to the workspace, in a group with a base member.
 - [ ] The deliverable assembles the findings, has a final check and a model.
 - [ ] It is solvable on paper with the printed material; `space` where the learner writes.
+- [ ] Where the discipline cares: findings carry `status`, `from` and (numbers) `uncertainty`; contradictions are `conflicts` and an interpretation or conclusion weighs them.
+- [ ] Where several solutions are valid: `criteria` that the computer can check, with a pass rule; never a hidden single answer.
 - [ ] `check_import`: no error; `get_world_checks` after the import: no `workspace.*` or `layer.*` must finding.
+
+## 15. Evidence, uncertainty and several valid solutions
+
+All of this is optional and the same in every discipline — a workspace without these keys behaves exactly as before.
+
+**Provenance.** A finding says what it rests on: `"from": ["f-period", "r-protocol", "@charter-1253", {"passage": {"work": "@chronicle", "locator": "f. 12r"}}]` — other findings, resources, tasks, methods, a source by `@name` or a Library passage. The learner sees the chain in the notebook ("rests on …"), two levels deep. Use it where the *why* matters: a calculated value rests on its measurements, an interpretation on its quotations, a date on its document.
+
+**Epistemic status.** `"status": "hypothesis" | "observation" | "fact" | "interpretation" | "conclusion"` is the author's statement of what kind of knowledge the finding is — independent of submitted versus verified (7). Add `"confidence"` (`low`/`medium`/`high` or 0–1) and, for numbers, `"uncertainty"` (± in the unit). Mark contradictions explicitly with `"conflicts": ["f-other"]` — two chronicles disagreeing on a date, two readings of a line — and let an interpretation or conclusion weigh them (both in its `from`). The checks warn when an interpretation or conclusion has no `from`, when a conclusion rests only on hypotheses and (info) when no interpretation or conclusion weighs a contradiction.
+
+**Several valid solutions.** Where more than one answer is right, do not hide one answer in the key: write `criteria` on the task or the deliverable. Each criterion is one condition the computer can check:
+
+- `{"finding": "f-g", "range": [9.6, 10.0]}` — the learner's own value lies in a range (physics: any good measurement; with `"unit"`, 980 cm/s² counts);
+- `{"finding": "f-why", "keywords": {"words": ["trade|market", "river"], "min": 1}}` — the own entry names enough of the key ideas (history, literature: several interpretations, each with its evidence);
+- `{"item": "<item id>", "independent": true}` — a question of this part right at the first try;
+- `{"assembled": {"ids": ["f-a", "f-b"], "min": 1, "section": "s-evidence"}}`, `{"before": ["f-claim", "f-evidence"]}` — what the assembled result contains and in which order;
+- `{"any": [{…}, {…}]}` — either of two routes.
+
+Give each criterion a `name`, optionally `weight`, `required` and feedback `met` / `unmet`; the part passes when all required ones hold and `minimum` criteria (or the share `score` of the weights) are met — without either, all. The learner sees the results after the part is done; the criteria print only in the answer key. They describe the solution space, they never replace the graded questions — the assessment (9) still counts the questions.
+
+**Assembling the deliverable.** `"sections": [{"id": "s-claim", "title": "Claim", "accepts": ["conclusion"], "min": 1, "max": 1}, {"id": "s-ev", "title": "Evidence", "accepts": ["observation", "evidence", "resource"], "min": 2}]` lets the learner place verified findings (never an unverified entry) and open resources into sections and order them; `"pick": true` is one list; `"pool"` limits the cards. The assembly is saved with his progress on every device; he hands in when every section has its `min`. Combine it with `assembled` / `before` criteria to grade the structure of the argument.
+
+**Scale.** A three-task worksheet needs none of this. A 90-minute investigation might use statuses on the key findings, provenance on the calculated and interpreted ones, one `conflicts` pair, two sections and four criteria on the deliverable — test it in the editor's **Preview** tab before saving.

@@ -500,6 +500,54 @@
     "resourceEmpty": {
       "message": "{doc}: materiał, który niczego nie pokazuje: {list}.",
       "fix": "Daj materiałowi tekst, fragment, tabelę, wartości, medium, grafikę lub slajdy — albo go usuń."
+    },
+    "unreachable": {
+      "message": "{doc}, {at}: nigdy się nie otworzy — czeka (wprost lub przez inne zadania) na coś, czego nie da się wykonać: {list}.",
+      "fix": "Daj pustemu zadaniu treść albo pytanie, ustaleniu istniejące zadanie, albo usuń „needs”, które tam prowadzi."
+    },
+    "fromUnknown": {
+      "message": "{doc}, {at}: „from” lub „conflicts” wskazuje coś, co nie jest ustaleniem, materiałem, zadaniem ani metodą: {list}.",
+      "fix": "Użyj id ustalenia, materiału, zadania lub metody tego warsztatu („finding:…”, „resource:…” dla jasności), @name źródła albo fragmentu."
+    },
+    "fromCycle": {
+      "message": "{doc}: ustalenia opierają się na sobie w kółko ({list}) — łańcuch dowodów nie ma początku.",
+      "fix": "Usuń jedno „from” w kręgu; dowody muszą prowadzić do materiałów, źródeł lub obserwacji."
+    },
+    "fromLater": {
+      "message": "{doc}, {at}: opiera się na czymś, co uczeń ma dopiero później (nie przed swoim zadaniem): {list}.",
+      "fix": "Niech zadanie, które daje to ustalenie, wymaga tych ustaleń lub zadań („needs”), albo przenieś ustalenie do późniejszego zadania."
+    },
+    "fromMissing": {
+      "message": "{doc}, {at}: interpretacja lub wniosek bez pochodzenia — nic nie mówi, na czym się opiera.",
+      "fix": "Wymień w „from” ustalenia, materiały, fragmenty lub zadania, na których się opiera."
+    },
+    "statusUnknown": {
+      "message": "{doc}, {at}: nieznany „status”: {list}.",
+      "fix": "Użyj hypothesis, observation, fact, interpretation lub conclusion."
+    },
+    "restsOnHypotheses": {
+      "message": "{doc}, {at}: wniosek oparty wyłącznie na hipotezach: {list}.",
+      "fix": "Dodaj do „from” obserwację, fakt, materiał lub fragment — albo nazwij go hipotezą."
+    },
+    "conflictOpen": {
+      "message": "{doc}: sprzeczne ustalenia, których żadna interpretacja ani wniosek nie rozważa: {list}.",
+      "fix": "W porządku, jeśli sprzeczność ma zostać otwarta; inaczej wymień oba w „from” interpretacji lub wniosku."
+    },
+    "criterionUnknown": {
+      "message": "{doc}, {at}: kryteria wskazują coś, czego tu nie ma: {list}.",
+      "fix": "Używaj ustaleń, elementów z pytaniem („item”: id w treści) lub pytań tej części, kart z puli wyniku i id jego sekcji."
+    },
+    "criterionInvalid": {
+      "message": "{doc}, {at}: kryteria, których nie da się ocenić: {list}.",
+      "fix": "Daj każdemu kryterium warunek: „finding” (z „grade”, „range” [od, do], „keywords”), „item”, „assembled”, „before” lub „any”; „keywords” bez ustalenia wymagają „write”: true; „assembled”/„before” wymagają sekcji wyniku."
+    },
+    "criteriaImpossible": {
+      "message": "{doc}, {at}: kryteriów nie da się spełnić (minimum {list} przekracza liczbę kryteriów albo żadne nie ma wagi).",
+      "fix": "Obniż „minimum” lub „score” albo dodaj kryteria."
+    },
+    "sectionInvalid": {
+      "message": "{doc}: sekcje wyniku, których nie da się poprawnie wypełnić: {list}.",
+      "fix": "Sprawdź „min”/„max”, „accepts” (statusy, typy ustaleń lub „resource”) i czy pula ma dość pasujących kart."
     }
   }
 }

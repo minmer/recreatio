@@ -33,6 +33,7 @@ import { TaskFields } from './editor/TaskFields';
 import { GeneralFields, MethodsFields, ResourcesFields } from './editor/Sections';
 import { DeliverableFields, FindingsFields } from './editor/FindingsFields';
 import { GraphView } from './editor/GraphView';
+import { WorkspaceShell } from './run/WorkspaceShell';
 import './worksheet.css';
 import './editor/workspaceEditor.css';
 
@@ -46,7 +47,8 @@ export interface WorksheetEditorProps {
 /** Dieselbe Saat wie die Nauka (`useSheet.ts`). */
 const SEED = 'learn';
 
-const TABS = ['general', 'tasks', 'resources', 'methods', 'findings', 'deliverable', 'graph'] as const;
+/* 2026-12-13 (X7) — „Vorschau": der Entwurf, wie ein Lernender ihn sieht (Antworten nur hier, nichts gespeichert). */
+const TABS = ['general', 'tasks', 'resources', 'methods', 'findings', 'deliverable', 'graph', 'preview'] as const;
 type Tab = (typeof TABS)[number];
 
 /** In welchem Reiter eine Stelle steht. */
@@ -248,6 +250,12 @@ export function WorksheetEditor({ worksheet, onSaved, onClose }: WorksheetEditor
             )}
             {tab === 'deliverable' && <DeliverableFields ws={draft} problems={problems} onChange={(deliverable) => set({ deliverable })} />}
             {tab === 'graph' && <GraphView ws={draft} problems={problems} onOpen={open} />}
+            {tab === 'preview' && (
+              <div className="wse-section wse-preview" data-wse-section="preview">
+                <p className="cg-muted">{t('cogitaWorkspaceEditor.preview.says')}</p>
+                <WorkspaceShell worksheet={forChecks(draft)} mode="preview" />
+              </div>
+            )}
           </>
         )}
         {failed !== null && <p className="wk-error" role="alert">{failed}</p>}

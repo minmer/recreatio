@@ -208,3 +208,58 @@ P7-6. **Kept for the owner** (not changed by P7): W9 (bound workspace questions 
     or finding id orphans learner events keyed by it (P2-5); saving is never blocked by must problems (P2-3, the import is); P4-3 (a
     finding with an author value and no question prints filled in on the student sheet as given data); the deliverable draft is saved on
     blur (P1-10).
+
+## X — evidence, several solutions, assembly, reachability (2026-12-13)
+
+Second round against the owner's requirements (provenance, epistemic status, several valid solutions, assembling the result, authoring
+aids, scale). Everything is an optional key: a workspace without them reads, runs, prints and is checked exactly as before (checked
+against HEAD on every existing fixture and template — identical).
+
+X1. **Provenance is a list on the finding: `from`.** An entry is an id of this workspace (resolved finding → resource → task → method; a
+    prefix `finding:` … `method:` forces the kind), an outside source as `@name` (or a uuid), or a Library passage (`{"passage": …}`,
+    optional `note`). `resolveFrom` in `workspaceGraph.ts` is the one resolver for checks, run and editor. The learner sees the chain in
+    the notebook (`provenanceTree`, at most 4 levels, a loop marked, not followed). Checks: `fromUnknown` (must), `fromCycle` (must, only
+    finding → finding edges), `fromLater` (should: rests on a finding, task or locked resource that is not before the producing task),
+    `fromMissing` (should: an interpretation or conclusion without `from`); a passage in `from` without a work is the existing
+    `passageInvalid`. `from` counts as a use for `findingUnused`.
+X2. **The epistemic status is written, never derived.** `status` (hypothesis, observation, fact, interpretation, conclusion; aliases) is
+    the author's statement and is independent of submitted / verified (W5). It is NOT derived from the finding `type` (whose aliases
+    already fold observation/interpretation into text/conclusion): deriving would have put chips and checks on every existing workspace.
+    `confidence` (low/medium/high or 0–1), `uncertainty` (± in the unit, numbers), `conflicts` (shown on both sides). Checks:
+    `statusUnknown` (should), `restsOnHypotheses` (should, a conclusion whose `from` are only hypotheses), `conflictOpen` (info, no
+    interpretation or conclusion names both in `from`/`conflicts` — an open contradiction can be on purpose).
+X3. **Several valid solutions = criteria, graded only by the computer.** `criteria` on a task or the deliverable: each criterion one
+    condition (`finding` [+ `grade: "right"`], `range` [+ `unit`], `keywords` {words "a|b", min}, `item`/`question` [+ `independent`],
+    `assembled`, `before`, alternatives `any`), `weight`, `required`, feedback `met`/`unmet`; pass rule `minimum` or `score`, else all.
+    A range compares the learner's own submitted number (else the verified value) through `checkNumber` with the finding's unit, so
+    980 cm/s² meets [9.6, 10] m/s². Keywords match normalized words exactly, and similar spellings through `checkText` (threshold 0.8,
+    only for words of 5+ letters — short words must match). Criteria are evaluated only once the part is done (`evaluated`), shown after
+    it (task summary, result, assessment), and they do NOT change the computed assessment (W8) or `finished`: they describe the solution
+    space beside the graded questions. Checks: `criterionUnknown`, `criterionInvalid`, `criteriaImpossible` (all must).
+X4. **Assembling the result.** `sections` (`accepts` statuses / finding types / `resource`, `min`, `max`), or `pick: true` (one list
+    `~main`), `pool` (default all findings). Only verified findings and open resources can be placed (never an unverified entry, W5).
+    The assembly is one JSON text event under `~assembly` (`ws:x`, latest wins), so it follows the learner to every device like the
+    draft; hand-in waits until every section has its `min`. Reordering is ↑ / ↓ / × buttons (also across section borders), not
+    drag — the same on a phone; the notebook offers "Add to “section”" for a verified finding. A deliverable with sections or `pick` is
+    not `deliverableEmpty` and is answerable. `sectionInvalid` (should).
+X5. **`workspace.unreachable` (must).** A node that can never open: it waits (directly or through others) on a cycle node, a task with no
+    items, or a finding whose producing task does not exist. Causes that are only cycle nodes are not repeated (the cycle is already
+    reported; this kept every existing fixture's findings identical). Not covered: a task whose only questions have no card (open forms
+    without a correct answer) — that is the plan's `answerable`, which needs the cards.
+X6. **Editor.** Per finding "Status and provenance" (status, confidence, uncertainty for numbers, `from` as chips over findings /
+    resources / tasks / methods — passages and outside sources stay as written in JSON and are counted, `conflicts`); `CriteriaFields`
+    under every task and the deliverable (rule, conditions, alternatives, feedback); deliverable sections, `pick`, `pool`. Rename and
+    delete follow `from`, `conflicts`, criteria and `pool` (`mapEvidence` in `editModel.ts`). The graph draws unreachable nodes dashed
+    and says "never opens".
+X7. **Learner preview in the editor.** A tab „Preview" renders the draft with `WorkspaceShell mode="preview"`: answers only in the window
+    (`recordsTo` → local), locks apply, a bar to open everything (as the class's present mode) and to start over. Nothing is saved.
+X8. **Print.** The student sheet shows a set status next to the finding in the notebook table (no new column — old prints stay
+    identical), the sections as boxes with lines and the cards to choose from; criteria (rule and every criterion in words, with
+    feedback) appear only in the answer key.
+X9. **MCP and guide.** `cogitaDataFormat.workspaces.s20Provenance` … `s23Assembly` (after the assessment) and the new codes in
+    `s16Checks`; `guide-workspaces` §15 "Evidence, uncertainty and several valid solutions" plus check rows and two checklist lines;
+    `get_world_checks` describes the twelve codes. `WORKSPACE_EXAMPLE` is unchanged (its output stays byte-identical); the new keys are
+    shown by `frontend/scripts/fixtures/workspace-evidence.json` (physics, chemistry, history, literature).
+X10. **Scale.** `app-workspace-evidence-check` builds per discipline a 3-task worksheet and a ~90-minute investigation (24 tasks in four
+    phases, 12 resources, 24 findings with statuses, provenance, criteria and three sections): import check, load, solve, reload, two
+    devices merged (`mergePosition`), the newer assembly wins — under 8 s each.

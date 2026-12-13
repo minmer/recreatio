@@ -61,11 +61,13 @@ export function GraphView({ ws, problems, onOpen }: { ws: Workspace; problems: r
             {g.nodes.map((n) => {
               const here = problemsAt(problems, n.id);
               const level = n.cyclic ? 'must' : worstLevel(here);
+              /* X5 — eine Aufgabe, die nie aufgeht (hängt an einem Kreis, an einer leeren Aufgabe, an einem Befund ohne Aufgabe). */
+              const unreachable = here.some((p) => p.code === 'workspace.unreachable' && p.at === n.id);
               const name = placeName(t, ws, n.id);
-              const sub = n.id === DELIVERABLE ? t('cogitaWorkspaceEditor.deliverable.heading') : n.reasons.length === 0 ? t('cogitaWorkspaceEditor.graph.open') : t('cogitaWorkspaceEditor.graph.needsCount', { count: n.reasons.length });
+              const sub = unreachable ? t('cogitaWorkspaceEditor.graph.never') : n.id === DELIVERABLE ? t('cogitaWorkspaceEditor.deliverable.heading') : n.reasons.length === 0 ? t('cogitaWorkspaceEditor.graph.open') : t('cogitaWorkspaceEditor.graph.needsCount', { count: n.reasons.length });
               return (
-                <g key={n.id} className={`wse-node${level === null ? '' : ` is-${level}`}${n.id === DELIVERABLE ? ' is-deliverable' : ''}`} transform={`translate(${x(n)} ${y(n)})`}
-                  role="button" tabIndex={0} aria-label={name} data-wse-node={n.id}
+                <g key={n.id} className={`wse-node${level === null ? '' : ` is-${level}`}${unreachable ? ' is-unreachable' : ''}${n.id === DELIVERABLE ? ' is-deliverable' : ''}`} transform={`translate(${x(n)} ${y(n)})`}
+                  role="button" tabIndex={0} aria-label={name} data-wse-node={n.id} {...(unreachable ? { 'data-wse-unreachable': '' } : {})}
                   onClick={() => onOpen(n.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(n.id); } }}>
                   <title>{[name, ...n.reasons.map((r) => reasonText(t, ws, r)), ...here.map((p) => problemText(t, ws, p))].join('\n')}</title>
                   <rect width={W} height={H} rx="8" />
@@ -83,7 +85,7 @@ export function GraphView({ ws, problems, onOpen }: { ws: Workspace; problems: r
           return (
             <li key={n.id} data-wse-graph-row={n.id}>
               <button type="button" className="wk-link-btn" onClick={() => onOpen(n.id)}>{placeName(t, ws, n.id)}</button>
-              <span className="cg-muted"> — {n.cyclic ? t('cogitaWorkspaceEditor.graph.inCycle') : n.reasons.length === 0 ? t('cogitaWorkspaceEditor.graph.openFromStart') : t('cogitaWorkspaceEditor.task.opensAfter', { list: n.reasons.map((r) => reasonText(t, ws, r)).join('; ') })}</span>
+              <span className="cg-muted"> — {n.cyclic ? t('cogitaWorkspaceEditor.graph.inCycle') : here.some((p) => p.code === 'workspace.unreachable' && p.at === n.id) ? t('cogitaWorkspaceEditor.graph.never') : n.reasons.length === 0 ? t('cogitaWorkspaceEditor.graph.openFromStart') : t('cogitaWorkspaceEditor.task.opensAfter', { list: n.reasons.map((r) => reasonText(t, ws, r)).join('; ') })}</span>
               {here.length > 0 && <span className={here.some((p) => p.level === 'must') ? 'wse-bad' : 'cg-muted'}> · {t('cogitaWorkspaceEditor.problems.count', { count: here.length })}</span>}
             </li>
           );

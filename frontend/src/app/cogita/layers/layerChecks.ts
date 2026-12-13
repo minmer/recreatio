@@ -570,7 +570,7 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
     const formOf = (ref: string): string | null => { const q = state.question(ref); return q === undefined ? null : str(q.data.form) || 'text'; };
     const problems: WorkspaceProblem[] = [...validateWorkspace(ws), ...contentProblems(ws, formOf)];
     for (const p of problems) {
-      const list = p.code === 'workspace.cycle' ? p.ids.join(' → ') : listOf([...p.ids], 8);
+      const list = p.code === 'workspace.cycle' || p.code === 'workspace.fromCycle' ? p.ids.join(' → ') : p.code === 'workspace.criteriaImpossible' ? p.ids.join('') : listOf([...p.ids], 8);
       const type = ws.findings.find((f) => f.id === p.at)?.type ?? '';
       const key = p.code === 'workspace.findingNoTask' && p.ids.length === 0 ? 'messageNone' : 'message';
       put(p.code, p.level, t(`worldChecks.${p.code}.${key}`, { doc, at: place(p.at), list, type }));

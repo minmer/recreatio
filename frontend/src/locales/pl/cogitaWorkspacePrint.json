@@ -33,7 +33,21 @@
     "colTask": "Zadanie",
     "deliverableTitle": "Wynik: {title}",
     "assemble": "Wykorzystaj swoje ustalenia: {list}",
-    "ownText": "Twój tekst:"
+    "ownText": "Twój tekst:",
+    "cards": "Karty, których możesz użyć: {list}",
+    "cardsBetween": "od {min} do {max} kart",
+    "cardsMin": {
+      "one": "co najmniej {count} karta",
+      "few": "co najmniej {count} karty",
+      "many": "co najmniej {count} kart",
+      "other": "co najmniej {count} karty"
+    },
+    "cardsMax": {
+      "one": "najwyżej {count} karta",
+      "few": "najwyżej {count} karty",
+      "many": "najwyżej {count} kart",
+      "other": "najwyżej {count} karty"
+    }
   },
   "key": {
     "findings": "Ustalenia — wartości z klucza",
@@ -44,6 +58,25 @@
     "feedbackRight": "Gdy dobrze:",
     "feedbackWrong": "Gdy źle:",
     "conclusion": "Wniosek:",
-    "model": "Wzorcowa odpowiedź"
+    "model": "Wzorcowa odpowiedź",
+    "criteria": "Kryteria:",
+    "crit": {
+      "ruleAll": "zaliczone, gdy spełnione są wszystkie",
+      "ruleMinimum": "zaliczone, gdy spełnionych jest co najmniej {n} z {count}",
+      "ruleScore": "zaliczone od {n} % wag",
+      "finding": "„{name}” sprawdzone",
+      "findingRight": "„{name}” dobrze we własnym wpisie",
+      "range": "wartość od {lo} do {hi} {unit}",
+      "atLeast": "wartość co najmniej {n} {unit}",
+      "atMost": "wartość najwyżej {n} {unit}",
+      "keywords": "wymienia co najmniej {min} z: {list}",
+      "item": "pytanie „{name}” dobrze",
+      "itemAlone": "pytanie „{name}” dobrze za pierwszym razem",
+      "assembled": "co najmniej {min} z tych kart w wyniku: {list}",
+      "assembledIn": "co najmniej {min} z tych kart w „{section}”: {list}",
+      "before": "„{a}” przed „{b}”",
+      "and": " i ",
+      "or": " lub "
+    }
   }
 }

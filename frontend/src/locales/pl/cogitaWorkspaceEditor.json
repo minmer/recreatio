@@ -19,7 +19,8 @@
     "methods": "Metody",
     "findings": "Ustalenia",
     "deliverable": "Wynik",
-    "graph": "Graf"
+    "graph": "Graf",
+    "preview": "Podgląd"
   },
   "brief": {
     "heading": "Zlecenie",
@@ -90,7 +91,21 @@
       "choice": "Wybór",
       "evidence": "Dowód",
       "conclusion": "Wniosek"
-    }
+    },
+    "evidence": "Status i pochodzenie",
+    "status": "Status wiedzy",
+    "statusNone": "nie ustawiono",
+    "confidence": "Jak pewne",
+    "confidenceShare": "jako odsetek",
+    "uncertainty": "Niepewność (±)",
+    "from": "Opiera się na",
+    "fromKept": {
+      "one": "oraz {count} fragment lub źródło z JSON",
+      "few": "oraz {count} fragmenty lub źródła z JSON",
+      "many": "oraz {count} fragmentów lub źródeł z JSON",
+      "other": "oraz {count} fragmentu lub źródła z JSON"
+    },
+    "conflicts": "Przeczy"
   },
   "task": {
     "needs": "Potrzebuje (zadań i ustaleń)",
@@ -145,7 +160,18 @@
     "needs": "Potrzebuje (zadań i ustaleń)",
     "needsDefault": "Bez tego wynik otwiera się, gdy zadania jego ustaleń są zrobione.",
     "write": "Uczący się pisze własny tekst (zapisany, nieoceniany)",
-    "model": "Wzorcowe rozwiązanie (po oddaniu i w kluczu)"
+    "model": "Wzorcowe rozwiązanie (po oddaniu i w kluczu)",
+    "sections": "Sekcje, które składa uczący się",
+    "sectionsSays": "Uczący się układa w tych sekcjach sprawdzone ustalenia i dostępne materiały, we własnej kolejności.",
+    "sectionText": "Wskazówka do sekcji",
+    "accepts": "Pasuje (puste: wszystko)",
+    "min": "Co najmniej",
+    "max": "Najwyżej",
+    "addSection": "Dodaj sekcję",
+    "sectionN": "Sekcja {n}",
+    "pick": "Uczący się sam wybiera ustalenia do wyniku (jedna lista)",
+    "pool": "Karty do wyboru",
+    "poolAll": "Nic nie wybrano: wszystkie ustalenia."
   },
   "reason": {
     "task": "zadaniu „{name}”",
@@ -175,7 +201,8 @@
       "task": "„{to}” potrzebuje „{from}”",
       "finding": "„{to}” potrzebuje ustalenia „{via}” z „{from}”",
       "resource": "„{to}” korzysta z „{via}”, otwartego po „{from}”"
-    }
+    },
+    "never": "nigdy się nie otwiera"
   },
   "level": {
     "must": "musi",
@@ -199,5 +226,40 @@
       "many": "{count} problemów trzeba naprawić, zanim uczący się z tego skorzystają",
       "other": "{count} problemu trzeba naprawić, zanim uczący się z tego skorzystają"
     }
+  },
+  "preview": {
+    "says": "Szkic tak, jak widzi go uczący się, jeszcze przed zapisaniem. Odpowiedzi zostają tylko w tym oknie."
+  },
+  "criteria": {
+    "title": "Kryteria",
+    "says": "Kilka rozwiązań może być dobrych: każde kryterium sprawdza się automatycznie, a część jest zaliczona według reguły poniżej.",
+    "pass": "Zaliczone, gdy",
+    "passAll": "spełnione są wszystkie kryteria",
+    "passMinimum": "spełniona jest co najmniej pewna liczba kryteriów",
+    "passScore": "spełniony jest odsetek wag",
+    "minimum": "Liczba",
+    "score": "Odsetek (%)",
+    "required": "Obowiązkowe",
+    "add": "Dodaj kryterium",
+    "newName": "Kryterium {n}",
+    "finding": "Ustalenie sprawdzone",
+    "gradeRight": "własny wpis był dobry",
+    "rangeFrom": "Wartość od",
+    "rangeTo": "do",
+    "keywords": "Słowa we wpisie (po przecinku, a|b = jedno z nich)",
+    "keywordsText": "Słowa we własnym tekście (po przecinku, a|b = jedno z nich)",
+    "atLeast": "Co najmniej",
+    "item": "Pytanie z dobrą odpowiedzią",
+    "questionN": "Pytanie {n}",
+    "independent": "za pierwszym razem, bez pomocy",
+    "assembled": "Karty w złożonym wyniku",
+    "inSection": "W sekcji",
+    "anySection": "dowolna sekcja",
+    "before": "Ta karta",
+    "after": "stoi przed",
+    "or": "lub",
+    "addAlt": "Dodaj alternatywę (lub)",
+    "metText": "Informacja, gdy spełnione",
+    "unmetText": "Informacja, gdy niespełnione"
   }
 }
