@@ -20,7 +20,12 @@
     "diagram": "Schema",
     "tree": "Baum",
     "timeline": "Zeitleiste",
-    "map": "Karte"
+    "map": "Karte",
+    "hline": "Bezugslinie {label}: y = {at}",
+    "vline": "Bezugslinie {label}: x = {at}",
+    "axisX": "x-Achse: {name}",
+    "axisY": "y-Achse: {name}",
+    "series": "Reihen: {names}"
   },
   "warn": {
     "chartType": "Unbekannte Diagrammart „{type}“ — als Säulen gezeichnet (bar, hbar, line, stacked, share, scatter).",
@@ -73,7 +78,17 @@
       "tooMany": "Nur die ersten {max} Formen werden gezeichnet.",
       "viewOutside": "Der Blick beginnt ausserhalb des erreichbaren Bereichs („area“)."
     },
-    "badSwitch": "„{key}: {text}“ nicht verstanden — schreibe {key}: on oder {key}: off."
+    "badSwitch": "„{key}: {text}“ nicht verstanden — schreibe {key}: on oder {key}: off.",
+    "badPointer": "„pointer: {text}“ nicht verstanden — schreibe pointer: on, off oder crosshair.",
+    "badRef": "„{key}: {text}“ nicht verstanden — zuerst eine Zahl, dann die Beschriftung (Beispiel: {key}: 7 neutral).",
+    "badErrorColumn": "Spalte „±{name}“: Es gibt keine Reihe „{name}“ — die Spalte wird übersprungen.",
+    "badError": "Zeile {row}: Die Unsicherheit in „{text}“ ist keine nicht-negative Zahl (übersprungen).",
+    "errorsIgnored": "Fehlerbalken zeichnen nur Säulen-, Linien- und Punktdiagramme — nicht „{type}“ (die Datentabelle zeigt sie trotzdem).",
+    "hlineIgnored": "hline zeichnen nur bar, line, stacked und scatter — in „{type}“ übersprungen.",
+    "vlineIgnored": "vline braucht Zahlen in der ersten Spalte eines Linien- oder Punktdiagramms (eine echte x-Skala) — übersprungen.",
+    "bandIgnored": "band zeichnet nur ein Liniendiagramm — in „{type}“ übersprungen.",
+    "badBand": "„band: {text}“ nicht verstanden — drei Reihennamen: die mittlere, die untere, die obere (Beispiel: band: Mittel min max).",
+    "axisIgnored": "Achse {axis}: Bereich und Schritt wirken in diesem Diagramm nicht („{type}“; x braucht Zahlen in der ersten Spalte eines Linien- oder Punktdiagramms) — übersprungen."
   },
   "template": {
     "chartTitle": "Titel des Diagramms",

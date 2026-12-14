@@ -1055,7 +1055,9 @@
     "wrongQuantity": "„{unit}” to jednostka wielkości: {kinds} — a pytanie dotyczy wielkości: {quantity}.",
     "askYear": "Podaj rok.",
     "askMonth": "Podaj miesiąc i rok.",
-    "askDay": "Podaj dzień, miesiąc i rok."
+    "askDay": "Podaj dzień, miesiąc i rok.",
+    "withinTolerance": "Twoja wartość mieści się w niepewności odczytu (±{tol}).",
+    "outsideTolerance": "Poza dopuszczalnym zakresem ±{tol}."
   },
   "logic": {
     "compare": {

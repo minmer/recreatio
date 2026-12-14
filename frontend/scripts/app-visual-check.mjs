@@ -218,6 +218,10 @@ try {
       const r = V.readVisual('plot', info, body);
       assert.deepEqual([r.warnings, PL.plotIssues(r.visual).map((i) => `${i.key} ${JSON.stringify(i.params)}`)], [[], []], body);
     }
+    /* 2026-12-14 — auch jedes ```chart des Leitfadens liest sich ohne Warnung. */
+    const charts = [...guide.matchAll(/^```chart([^\n]*)\n([\s\S]*?)^```/gm)];
+    assert.ok(charts.length >= 6, String(charts.length));
+    for (const [, info, body] of charts) assert.deepEqual(V.readVisual('chart', info, body).warnings, [], body);
     const tpl = V.visualTemplate('plot').split('\n');
     assert.deepEqual(PL.plotIssues(V.readVisual('plot', '', tpl.slice(1, -1).join('\n')).visual), []);
     ok('every ```plot in the AI guide and the "Wstaw grafikę" example passes the geometry check');
@@ -230,6 +234,112 @@ try {
     const slide = m.slideLintOf({ kinds: [], entities: [{ id: 'e1', kinds: ['k'], data: { tytul: 'Wykres', tekst: text } }] }, () => [], 'pl');
     assert.equal(slide.filter((w) => w.includes('„Wykres”')).length, 2, slide.join('\n'));
     ok('the import lints every graphic in a text (also inside ::: details), code stays silent; generator placeholders are skipped; slideLintOf reports them per entry');
+  }
+
+  /* -- 3c. 2026-12-14 — ```chart für Messgeräte: data/pointer, Achsen, viele Zeilen, Bezugslinien, Unsicherheit, Band ------- */
+  {
+    const { PL } = m;
+    const plain = V.readVisual('chart', '', '| Rok | A |\n| 2020 | 1 |\n| 2021 | 2 |').visual;
+    assert.deepEqual([plain.data, plain.pointer, plain.markers, plain.xRange, plain.yRange, plain.xStep, plain.yStep, plain.refs, plain.bands, plain.rows[0].errors],
+      [true, 'on', null, null, null, null, null, [], [], [null]]);
+    ok('a chart without the new keys reads as before: data and pointer on, automatic markers, no ranges, no lines, no errors');
+    const sw = V.readVisual('chart', '', 'data: off\nwskaźnik: krzyżyk\nmarkers: on\n| x | a |\n| 1 | 1 |\n| 2 | 2 |');
+    assert.deepEqual([sw.warnings, sw.visual.data, sw.visual.pointer, sw.visual.markers], [[], false, 'crosshair', true]);
+    assert.equal(V.readVisual('chart', '', 'pointer: off\n| x | a |\n| 1 | 1 |').visual.pointer, 'off');
+    const swBad = V.readVisual('chart', '', 'data: może\npointer: lupa\nmarkers: chyba\n| x | a |\n| 1 | 1 |');
+    assert.equal(swBad.warnings.length, 3, swBad.warnings.join('; '));
+    assert.ok(swBad.warnings[1].includes('crosshair'), swBad.warnings[1]);
+    assert.deepEqual([swBad.visual.data, swBad.visual.pointer, swBad.visual.markers], [true, 'on', null]);
+    ok('chart switches: data on|off, pointer on|off|crosshair (also wskaźnik: krzyżyk), markers on|off; unknown words warn and keep the default');
+
+    /* Ein Massenspektrum mit 120 Punkten: Zahlen in der ersten Spalte, feste Achsen mit Schritt. */
+    const spectrum = ['type: line', 'x: 10..130 m/z step 10', 'y: 0..100 intensywność [%] step 20', '| m/z | I |', ...Array.from({ length: 120 }, (_x, i) => `| ${10 + i} | ${(Math.round(100 * Math.exp(-(((i - 60) / 8) ** 2)) * 10) / 10).toString().replace('.', ',')} |`)].join('\n');
+    const sp = V.readVisual('chart', 'Widmo', spectrum);
+    assert.deepEqual(sp.warnings, []);
+    assert.deepEqual([sp.visual.rows.length, sp.visual.xRange, sp.visual.xStep, sp.visual.x, sp.visual.yRange, sp.visual.yStep, sp.visual.y, V.chartNumericX(sp.visual)],
+      [120, [10, 130], 10, 'm/z', [0, 100], 20, 'intensywność [%]', true]);
+    assert.ok(sp.visual.rows.length > V.LINE_MARKERS_UP_TO && sp.visual.markers === null);
+    ok('a 120-point spectrum: real x scale, fixed ranges with steps and labels, no warning; above 24 rows a line has no markers unless markers: on');
+    const long = (k, type = 'line', first = (i) => String(i)) => V.readVisual('chart', '', [`type: ${type}`, '| x | a |', ...Array.from({ length: k }, (_x, i) => `| ${first(i)} | ${i} |`)].join('\n'));
+    const l400 = long(450);
+    assert.deepEqual([l400.visual.rows.length, l400.warnings.length], [400, 1]);
+    assert.deepEqual([long(300).visual.rows.length, long(300).warnings], [300, []]);
+    const bars = long(300, 'bar');
+    assert.deepEqual([bars.visual.rows.length, bars.warnings.length], [200, 1]);
+    const words = long(300, 'line', (i) => `w${i}`);
+    assert.deepEqual([words.visual.rows.length, words.warnings.length], [200, 1]);
+    ok('rows: a line over numbers up to 400 (more: first 400 + warning); other charts and lines over words keep 200');
+    const ignored = V.readVisual('chart', '', 'type: hbar\nx: 0..10\ny: 0..5\n| k | a |\n| p | 1 |');
+    assert.equal(ignored.warnings.length, 2, ignored.warnings.join('; '));
+    assert.deepEqual([ignored.visual.xRange, ignored.visual.yRange], [null, null]);
+    const fine = V.readVisual('chart', '', 'type: line\nx: 0..100 step 1\n| x | a |\n| 0 | 1 |\n| 100 | 2 |');
+    assert.deepEqual([fine.warnings.length, fine.visual.xStep], [1, null]);
+    const bad = V.readVisual('chart', '', 'x: 3..\ny: 0..10 step zero\n| x | a |\n| 1 | 1 |');
+    assert.equal(bad.warnings.length, 2, bad.warnings.join('; '));
+    ok('axis lines like ```plot: a range where it cannot work (x of columns, hbar) warns and is dropped; too fine a step and a broken range or step warn');
+
+    /* Titrationskurve: vline am Äquivalenzpunkt, hline bei pH 7 — auch unter der Tabelle. */
+    const titr = V.readVisual('chart', 'Miareczkowanie', 'type: line\nx: objętość NaOH [ml]\ny: 0..14 pH step 2\nvline: 25 punkt równoważnikowy\n| V | pH |\n| 0 | 1 |\n| 20 | 2 |\n| 24 | 3 |\n| 25 | 7 |\n| 26 | 11 |\n| 40 | 12,5 |\nhline: 7 obojętny\nhline: 8,2 fenoloftaleina');
+    assert.deepEqual(titr.warnings, []);
+    assert.deepEqual(titr.visual.refs, [{ axis: 'x', at: 25, label: 'punkt równoważnikowy' }, { axis: 'y', at: 7, label: 'obojętny' }, { axis: 'y', at: 8.2, label: 'fenoloftaleina' }]);
+    assert.equal(titr.visual.rows.length, 6);
+    const refBad = V.readVisual('chart', '', 'hline: wysoko\nvline: 3 x\n| k | a |\n| p | 1 |');
+    assert.equal(refBad.warnings.length, 2, refBad.warnings.join('; '));
+    assert.deepEqual(refBad.visual.refs, []);
+    const refShare = V.readVisual('chart', '', 'type: share\nhline: 3 x\n| k | a |\n| p | 1 |');
+    assert.deepEqual([refShare.warnings.length, refShare.visual.refs], [1, []]);
+    ok('hline/vline: number (decimal comma) then label, also below a | table; no number warns; vline needs a numeric x, hline a vertical chart');
+
+    /* Unsicherheit: Spalte ±Reihe oder Zelle „3,1 ± 0,2". */
+    const err = V.readVisual('chart', 'Gęstość', '| Próbka | ρ | ±ρ | m |\n| A | 3,1 ± 0,2 | | 5 +- 1 |\n| B | 2,8 | 0,3 | 4 |\n| C | 2,5 | | 3 +/- 0,5 |');
+    assert.deepEqual(err.warnings, []);
+    assert.deepEqual(err.visual.series, ['ρ', 'm']);
+    assert.deepEqual(err.visual.rows.map((r) => [r.values, r.errors]), [[[3.1, 5], [0.2, 1]], [[2.8, 4], [0.3, null]], [[2.5, 3], [null, 0.5]]]);
+    const errBad = V.readVisual('chart', '', '| k | a | ±b |\n| p | 1 ± x | 2 |\n| q | 2 ± -1 | |');
+    assert.equal(errBad.warnings.length, 3, errBad.warnings.join('; '));
+    assert.deepEqual(errBad.visual.rows.map((r) => [r.values[0], r.errors[0]]), [[1, null], [2, null]]);
+    const errStack = V.readVisual('chart', '', 'type: stacked\n| k | a |\n| p | 1 ± 0,1 |');
+    assert.equal(errStack.warnings.length, 1);
+    ok('uncertainty: a ±series column or "3,1 ± 0,2" / "+-" / "+/-" in a cell; an unknown ±column, a non-number or negative error warn; stacked warns (not drawn)');
+
+    const band = V.readVisual('chart', '', 'type: line\nband: średnia dolna granica górna granica\n| t | średnia | dolna granica | górna granica | inna |\n| 1 | 5 | 4 | 6 | 1 |\n| 2 | 6 | 5 | 7 | 2 |');
+    assert.deepEqual([band.warnings, band.visual.bands], [[], [{ series: 0, lower: 1, upper: 2 }]]);
+    assert.deepEqual([...V.chartBoundOnly(band.visual)], [1, 2]);
+    assert.deepEqual(V.readVisual('chart', '', 'type: line\nband: średnia; dolna granica; górna granica\n| t | średnia | dolna granica | górna granica |\n| 1 | 5 | 4 | 6 |').visual.bands, [{ series: 0, lower: 1, upper: 2 }]);
+    const bandBad = V.readVisual('chart', '', 'type: line\nband: a b zzz\n| t | a | b | c |\n| 1 | 1 | 2 | 3 |');
+    assert.deepEqual([bandBad.warnings.length, bandBad.visual.bands], [1, []]);
+    assert.equal(V.readVisual('chart', '', 'type: bar\nband: a b c\n| t | a | b | c |\n| 1 | 1 | 2 | 3 |').warnings.length, 1);
+    ok('band: three series names (with spaces, or separated by ; or |); the bounds are hidden as lines; unknown names or a non-line chart warn');
+
+    /* Das Fadenkreuz rundet auf ein Fünftel des Strichabstands. */
+    assert.deepEqual(PL.snapToTick(3.17, 1), { value: 3.2, digits: 1 });
+    assert.deepEqual(PL.snapToTick(47.3, 10), { value: 48, digits: 0 });
+    assert.deepEqual(PL.snapToTick(0.0123, 0.05), { value: 0.01, digits: 2 });
+    assert.deepEqual(PL.snapToTick(7.13, 1.25), { value: 7.25, digits: 2 });
+    assert.deepEqual(PL.snapToTick(-0.04, 1), { value: 0, digits: 1 });
+    ok('crosshair: the cursor position rounded to tick step / 5 (3.17 at step 1 → 3.2; 47.3 at step 10 → 48), with as many decimals as that fifth');
+
+    /* Klartext und Tabelle: ohne Daten nur Titel, Achsen, Reihen; Bezugslinien immer; „3,1 ± 0,2". */
+    const hidden = m.plainText(`${F}chart Widmo\ndata: off\ntype: line\nx: m/z\ny: intensywność\nhline: 50 połowa\n| m/z | I |\n| 10 | 1 |\n| 11 | 2 |\n${F}`);
+    assert.ok(hidden.includes('Widmo') && hidden.includes('oś x: m/z') && hidden.includes('oś y: intensywność') && hidden.includes('Serie: I') && hidden.includes('połowa: y = 50'), hidden);
+    assert.ok(!hidden.includes('10 | 1'), hidden);
+    const shown = m.plainText(`${F}chart\n| k | a |\n| p | 3,1 ± 0,2 |\n${F}`);
+    assert.ok(shown.includes('p | 3.1 ± 0.2'), shown);
+    const label = (s) => s;
+    const html = m.renderToStaticMarkup(m.createElement(m.Visual, { lang: 'chart', info: 'Gęstość', body: '| Próbka | ρ | ±ρ |\n| A | 3,1 ± 0,2 |  |\n| B | 2,8 | 0,3 |', label }));
+    assert.ok(html.includes('<td class="vz-num">3,1 ± 0,2</td>') && html.includes('<td class="vz-num">2,8 ± 0,3</td>') && !html.includes('±ρ'), html);
+    const noData = m.renderToStaticMarkup(m.createElement(m.Visual, { lang: 'chart', info: 'X', body: 'data: off\npointer: crosshair\n| k | a |\n| p | 1 |', label }));
+    assert.ok(!noData.includes('data-visual-data') && !noData.includes('vz-num'), noData);
+    const hbar = m.renderToStaticMarkup(m.createElement(m.Visual, { lang: 'chart', info: 'X', body: 'type: hbar\ndata: off\npointer: off\n| k | a |\n| p | 17 |', label }));
+    assert.ok(!hbar.includes('17') && !hbar.includes('title='), hbar);
+    const old = m.renderToStaticMarkup(m.createElement(m.Visual, { lang: 'chart', info: 'Owoce', body: '| Owoc | 2023 | 2024 |\n| jabłka | 2 | 3 |\n| gruszki | 1 | 2 |', label }));
+    assert.ok(old.includes('data-visual-data=""') && old.includes('<td class="vz-num">3</td>') && !old.includes('±'), old);
+    ok('drawn: the data table shows "3,1 ± 0,2" (no column ±ρ); data: off has no table; hbar with data/pointer off shows no value and no title; an old chart keeps its table');
+
+    /* Der Import meldet kaputte Bezugslinien, Unsicherheiten und Bänder. */
+    const lint = m.fencedVisualWarnings(`${F}chart Zły\ntype: line\nhline: wysoko\nband: a b\npointer: lupa\n| x | a | ±zz |\n| 1 | 1 ± x | 1 |\n| 2 | 2 | |\n${F}`);
+    assert.equal(lint.length, 5, JSON.stringify(lint));
+    ok('the import lints malformed hline, band, pointer, ±column and error cells');
   }
 
   /* -- 4. Klartext ---------------------------------------------------------------------------------------------- */

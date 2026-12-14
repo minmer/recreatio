@@ -20,7 +20,12 @@
     "diagram": "Diagram",
     "tree": "Tree",
     "timeline": "Timeline",
-    "map": "Map"
+    "map": "Map",
+    "hline": "Reference line {label}: y = {at}",
+    "vline": "Reference line {label}: x = {at}",
+    "axisX": "x axis: {name}",
+    "axisY": "y axis: {name}",
+    "series": "Series: {names}"
   },
   "warn": {
     "chartType": "Unknown chart type “{type}” — drawn as columns (bar, hbar, line, stacked, share, scatter).",
@@ -73,7 +78,17 @@
       "tooMany": "Only the first {max} shapes are drawn.",
       "viewOutside": "The view starts outside the area that may be reached (“area”)."
     },
-    "badSwitch": "„{key}: {text}“ not understood — write {key}: on or {key}: off."
+    "badSwitch": "„{key}: {text}“ not understood — write {key}: on or {key}: off.",
+    "badPointer": "“pointer: {text}” not understood — write pointer: on, off or crosshair.",
+    "badRef": "“{key}: {text}” not understood — first a number, then the label (example: {key}: 7 neutral).",
+    "badErrorColumn": "Column “±{name}”: there is no series “{name}” — the column is skipped.",
+    "badError": "Row {row}: the uncertainty in “{text}” is not a non-negative number (skipped).",
+    "errorsIgnored": "Error bars are drawn only in bar, line and scatter charts — not in “{type}” (the data table still shows them).",
+    "hlineIgnored": "hline is drawn only in bar, line, stacked and scatter charts — skipped in “{type}”.",
+    "vlineIgnored": "vline needs numbers in the first column of a line or scatter chart (a real x scale) — skipped.",
+    "bandIgnored": "band is drawn only in line charts — skipped in “{type}”.",
+    "badBand": "“band: {text}” not understood — three series names: the middle one, the lower one, the upper one (example: band: mean min max).",
+    "axisIgnored": "Axis {axis}: range and step do not work in this chart (“{type}”; x needs numbers in the first column of a line or scatter chart) — skipped."
   },
   "template": {
     "chartTitle": "Title of the chart",

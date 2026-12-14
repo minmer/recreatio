@@ -999,7 +999,9 @@
     "wrongQuantity": "“{unit}” is a unit of: {kinds} — but the question is about: {quantity}.",
     "askYear": "Give the year.",
     "askMonth": "Give the month and year.",
-    "askDay": "Give the day, month and year."
+    "askDay": "Give the day, month and year.",
+    "withinTolerance": "Your value lies within the reading uncertainty (±{tol}).",
+    "outsideTolerance": "Outside the accepted range ±{tol}."
   },
   "logic": {
     "compare": {

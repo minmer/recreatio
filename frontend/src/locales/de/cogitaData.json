@@ -999,7 +999,9 @@
     "wrongQuantity": "„{unit}“ ist eine Einheit der Größe: {kinds} — die Frage betrifft aber die Größe: {quantity}.",
     "askYear": "Gib das Jahr an.",
     "askMonth": "Gib Monat und Jahr an.",
-    "askDay": "Gib Tag, Monat und Jahr an."
+    "askDay": "Gib Tag, Monat und Jahr an.",
+    "withinTolerance": "Dein Wert liegt innerhalb der Ableseunsicherheit (±{tol}).",
+    "outsideTolerance": "Außerhalb des zulässigen Bereichs ±{tol}."
   },
   "logic": {
     "compare": {

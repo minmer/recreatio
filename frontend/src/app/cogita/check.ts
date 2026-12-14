@@ -29,7 +29,7 @@
 
 import { coarsen, dateKey, dateText, precisionOf, readDate, readNumber, type DatePrecision, type DateValue } from './schema';
 import { findUnit, kindById, kindsText, measures, parseQuantity, siUnitOf, toSI, type QuantityKind } from '../core/quantities';
-import { t, texts } from '../core/i18n';
+import { fmtDecimal, t, texts } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
 
 /* -- Formen ------------------------------------------------------------------------ */
@@ -370,6 +370,24 @@ function withSigFigs(outcome: Outcome, expected: NumberExpected, given: unknown)
   return { ...outcome, correct: false, correctness: 0.5, near: true, note: t('cogitaWorksheet.check.sigFigs', { range, given: had[0] === had[1] ? String(had[0]) : `${had[0]}–${had[1]}` }) };
 }
 
+/**
+ * 2026-12-14 (Eigentümer: „Werte aus Grafiken ablesen, mit Unsicherheit umgehen") — WIE NAH AN DER TOLERANZ. Nur mit
+ * `tolerance` > 0: angenommen, aber nicht gleich dem Schlüssel → „Twoja wartość mieści się w niepewności odczytu (±tol)";
+ * knapp daneben → „Poza dopuszczalnym zakresem ±tol". KNAPP heisst: höchstens `NEAR_TOLERANCE` (3) Toleranzen vom nächsten
+ * Schlüssel entfernt — wer so nah liegt, hat richtig gerechnet und ungenau abgelesen; weiter weg ist es ein anderer Fehler, und
+ * die Karte sagt nichts dazu. Gleich heisst: bis auf Rundungsrauschen (1e-9 relativ). `correct`: so hat die Prüfung entschieden; `pairs`: je Schlüssel der Abstand der
+ * Antwort und die erlaubte Abweichung, in derselben Einheit.
+ */
+export const NEAR_TOLERANCE = 3;
+export function toleranceNote(expected: Pick<NumberExpected, 'tolerance' | 'relative' | 'unit'>, correct: boolean, pairs: readonly { readonly diff: number; readonly allowed: number; readonly key: number }[]): string | undefined {
+  if (!(expected.tolerance > 0) || pairs.length === 0) return undefined;
+  const tol = expected.relative ? `${fmtDecimal(Number((expected.tolerance * 100).toPrecision(10)))} %` : `${fmtDecimal(expected.tolerance)}${expected.unit === undefined || expected.unit === '' ? '' : ` ${expected.unit}`}`;
+  const exact = (p: { diff: number; key: number }) => p.diff <= 1e-9 * Math.max(1, Math.abs(p.key));
+  if (correct) return pairs.some(exact) ? undefined : t('cogitaData.check.withinTolerance', { tol });
+  const near = pairs.some((p) => p.allowed > 0 && p.diff <= NEAR_TOLERANCE * p.allowed);
+  return near ? t('cogitaData.check.outsideTolerance', { tol }) : undefined;
+}
+
 export function checkNumber(expected: NumberExpected, given: unknown): Outcome {
   const kind = kindById(expected.quantity);
   if (kind !== undefined && typeof given === 'string') return withSigFigs(checkQuantity(expected, kind, given), expected, given);
@@ -380,7 +398,8 @@ export function checkNumber(expected: NumberExpected, given: unknown): Outcome {
     const allowed = expected.relative ? Math.abs(v) * Math.max(0, expected.tolerance) : Math.max(0, expected.tolerance);
     return Math.abs(v - value) <= allowed + 1e-9;
   });
-  return withSigFigs({ correct, correctness: correct ? 1 : 0, answered: true }, expected, given);
+  const note = toleranceNote(expected, correct, expected.values.map((v) => ({ diff: Math.abs(v - value), allowed: expected.relative ? Math.abs(v) * Math.max(0, expected.tolerance) : Math.max(0, expected.tolerance), key: v })));
+  return withSigFigs({ correct, correctness: correct ? 1 : 0, answered: true, ...(note === undefined ? {} : { note }) }, expected, given);
 }
 
 /**
@@ -409,7 +428,11 @@ function checkQuantity(expected: NumberExpected, kind: QuantityKind, given: stri
     const allowed = (expected.relative ? Math.abs(v) * Math.max(0, expected.tolerance) : Math.max(0, expected.tolerance)) * own.factor;
     return Math.abs(want - si) <= allowed + 1e-9 * Math.max(1, Math.abs(want));
   });
-  return { correct, correctness: correct ? 1 : 0, answered: true };
+  const note = toleranceNote(expected, correct, expected.values.map((v) => {
+    const want = toSI(v, own);
+    return { diff: Math.abs(want - si), allowed: (expected.relative ? Math.abs(v) * Math.max(0, expected.tolerance) : Math.max(0, expected.tolerance)) * own.factor, key: want };
+  }));
+  return { correct, correctness: correct ? 1 : 0, answered: true, ...(note === undefined ? {} : { note }) };
 }
 
 /* 2026-11-01 — Monate als Wort: die ersten drei Buchstaben (ohne Polnische Zeichen) jeder Form — listopad, listopada,

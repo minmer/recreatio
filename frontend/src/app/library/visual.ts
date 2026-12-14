@@ -62,7 +62,11 @@ const CHART_TYPES: Readonly<Record<string, ChartType>> = {
 /** So viele Reihen hat ein Diagramm höchstens (die geprüfte Palette); Punkte nur drei (alle Paare müssen unterscheidbar sein). */
 export const MAX_SERIES = 8;
 export const MAX_SCATTER_SERIES = 3;
-const MAX_ROWS = 200;
+export const MAX_ROWS = 200;
+/** 2026-12-14 — eine Linie über Zahlen (Spektren, Titrationskurven, Messreihen) darf bis 400 Zeilen haben. */
+export const MAX_LINE_ROWS = 400;
+/** Bis zu so vielen Zeilen trägt eine Linie ihre Punkte (ohne `markers:`); darüber ist sie eine glatte Kurve. */
+export const LINE_MARKERS_UP_TO = 24;
 const MAX_FUNCTIONS = 6;
 /** So viele Striche gibt ein eigener `step` je Achse höchstens (`plotLayout.ts`). */
 export const MAX_STEP_TICKS = 60;
@@ -79,8 +83,41 @@ export interface ChartVisual {
   readonly source: string;
   /** Die Namen der Reihen (die Spalten nach der ersten). */
   readonly series: readonly string[];
-  /** Je Zeile: ihre Bezeichnung (erste Spalte), ihre Zahl als x (wenn sie eine ist) und ein Wert je Reihe (`null`: leer). */
-  readonly rows: readonly { readonly label: string; readonly at: number | null; readonly values: readonly (number | null)[] }[];
+  /**
+   * Je Zeile: ihre Bezeichnung (erste Spalte), ihre Zahl als x (wenn sie eine ist), ein Wert je Reihe (`null`: leer) und je Reihe
+   * ihre Unsicherheit (2026-12-14: Spalte `±Reihe` oder Zelle `3,1 ± 0,2`; `null`: keine).
+   */
+  readonly rows: readonly { readonly label: string; readonly at: number | null; readonly values: readonly (number | null)[]; readonly errors: readonly (number | null)[] }[];
+  /**
+   * 2026-12-14 (Eigentümer: „Messgeräte ablesen, mit Unsicherheit umgehen") — `data: off` ohne Tabelle „Dane" (und der Text für
+   * Vorleser nennt nur Titel, Achsen, Reihen); `pointer: off` ohne Hinweis; `pointer: crosshair` ein Fadenkreuz mit der Stelle
+   * des Zeigers in Achseneinheiten (gerundet auf ein Fünftel des Strichabstands), nie dem Wert eines Punktes.
+   */
+  readonly data: boolean;
+  readonly pointer: ChartPointer;
+  /** `markers: on|off` — Punkte auf einer Linie; `null`: bis `LINE_MARKERS_UP_TO` Zeilen ja, darüber nein. */
+  readonly markers: boolean | null;
+  /** Feste Bereiche und Strichabstände wie bei ```plot (`x: 0..50 V [ml] step 5`); x nur bei Zahlen in der ersten Spalte. */
+  readonly xRange: readonly [number, number] | null;
+  readonly yRange: readonly [number, number] | null;
+  readonly xStep: number | null;
+  readonly yStep: number | null;
+  /** `hline: 7 pH obojętne`, `vline: 25 punkt równoważnikowy` — dünne gestrichelte Bezugslinien mit Beschriftung. */
+  readonly refs: readonly ChartRef[];
+  /** `band: średnia min max` — die Fläche zwischen zwei Reihen, in der Farbe der ersten (Indizes in `series`). */
+  readonly bands: readonly ChartBand[];
+}
+
+export type ChartPointer = 'on' | 'off' | 'crosshair';
+export interface ChartRef { readonly axis: 'x' | 'y'; readonly at: number; readonly label: string }
+export interface ChartBand { readonly series: number; readonly lower: number; readonly upper: number }
+
+/** Zeichnet die Linie (oder Punkte) auf einer echten Zahlenachse — die erste Spalte ist in jeder Zeile eine Zahl. */
+export const chartNumericX = (v: Pick<ChartVisual, 'type' | 'rows'>): boolean => (v.type === 'line' || v.type === 'scatter') && v.rows.length > 1 && v.rows.every((r) => r.at !== null);
+/** Die Reihen, die nur Grenze eines Bandes sind — sie stehen in der Tabelle, aber nicht als Linie und nicht in der Legende. */
+export function chartBoundOnly(v: Pick<ChartVisual, 'bands'>): ReadonlySet<number> {
+  const centers = new Set(v.bands.map((b) => b.series));
+  return new Set(v.bands.flatMap((b) => [b.lower, b.upper]).filter((j) => !centers.has(j)));
 }
 
 /** `label` die ganze Zeile („y = 40 + 10*x"), `name` nur ihr Name („y", „f(x)") — eine Frage zeigt nie die Formel (2026-12-10). */
@@ -152,8 +189,17 @@ const OPTION_KEYS: Readonly<Record<string, string>> = {
   point: 'point', punkt: 'point',
   grid: 'grid', siatka: 'grid', gitter: 'grid',
   data: 'data', dane: 'data', daten: 'data',
-  pointer: 'pointer', wskaźnik: 'pointer', wskaznik: 'pointer', zeiger: 'pointer' // i18n-ignore (Schreibweisen, keine Anzeige)
+  pointer: 'pointer', wskaźnik: 'pointer', wskaznik: 'pointer', zeiger: 'pointer', // i18n-ignore (Schreibweisen, keine Anzeige)
+  /* 2026-12-14 — ```chart: Punkte auf der Linie, Bezugslinien, Band. */
+  markers: 'markers', marker: 'markers', znaczniki: 'markers', markierungen: 'markers',
+  hline: 'hline', vline: 'vline',
+  band: 'band', pasmo: 'band'
 };
+
+/** 2026-12-14 — `pointer: crosshair` (auch polnisch und deutsch); sonst on/off wie `GRID_WORDS`. */
+const CROSSHAIR_WORDS: ReadonlySet<string> = new Set(['crosshair', 'cross', 'krzyż', 'krzyz', 'krzyżyk', 'krzyzyk', 'fadenkreuz']); // i18n-ignore (Schreibweisen, keine Anzeige)
+/** `±`, `+/-`, `+-` — vor dem Namen einer Spalte (`±pH`) oder zwischen Wert und Unsicherheit (`3,1 ± 0,2`). */
+const PLUS_MINUS = /\s*(?:±|\+\/-|\+-)\s*/;
 
 /** 2026-12-10 — `grid: on|off` (auch polnisch und deutsch); `null`: nicht verstanden. */
 const GRID_WORDS: Readonly<Record<string, boolean>> = {
@@ -212,17 +258,104 @@ function separatorOf(header: string): string {
   return ',';
 }
 
+/**
+ * Eine Achse in einer Zeile (```plot seit 2026-12-10, ```chart seit 2026-12-14): `0..10 czas [s] step 2` — Bereich, Beschriftung,
+ * Strichabstand, jedes Stück für sich (`label` `null`: keine genannt).
+ */
+function readAxis(value: string, warnings: string[]): { label: string | null; range: [number, number] | null; step: number | null } {
+  let rest = value;
+  let step: number | null = null;
+  const st = AXIS_STEP.exec(rest);
+  if (st !== null) {
+    const n = numberOf(st[1]);
+    if (n === null || !(n > 0)) warnings.push(t('visuals.warn.badStep', { text: st[1] }));
+    else step = n;
+    rest = rest.slice(0, st.index).trim();
+    if (rest === '') return { label: null, range: null, step };
+  }
+  /* `x: -3..3` ist ein Bereich; `x: czas [s]` die Beschriftung der Achse; `x: -3..3 czas [s]` beides. */
+  const m = /^(\S+\s*(?:\.\.|…)\s*\S+)(?:\s+(.*))?$/.exec(rest);
+  const r = m === null ? null : rangeOf(m[1]);
+  if (r !== null) return { label: m?.[2] ?? null, range: r, step };
+  if (/^[-\d.,\s]+(\.\.|…)/.test(rest)) { warnings.push(t('visuals.warn.badRange', { text: rest })); return { label: null, range: null, step }; }
+  return { label: rest, range: null, step };
+}
+
+/** Zu kleiner Schritt (mehr als 60 Striche) bei festem Bereich: glatte Schritte statt eines schwarzen Kamms. */
+function capStep(axis: 'x' | 'y', step: number | null, range: readonly [number, number] | null, warnings: string[]): number | null {
+  if (step === null || range === null || (range[1] - range[0]) / step <= MAX_STEP_TICKS) return step;
+  warnings.push(t('visuals.warn.stepTooSmall', { axis, step, count: MAX_STEP_TICKS }));
+  return null;
+}
+
+/** `on`/`off` (auch polnisch und deutsch); `undefined`: nicht verstanden. */
+const switchOf = (text: string): boolean | undefined => GRID_WORDS[text.trim().toLowerCase()];
+
+/** `band: średnia min max` (auch mit `;` oder `|` getrennt) — drei Namen von Reihen, auch mit Leerzeichen im Namen. */
+function bandOf(text: string, series: readonly string[]): [number, number, number] | null {
+  const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+  const idx = (s: string) => series.findIndex((x) => norm(x) === norm(s));
+  const all = (ids: number[]) => (ids.every((i) => i >= 0) && ids[1] !== ids[2] ? ids as [number, number, number] : null);
+  const parts = text.split(/\s*[;|]\s*/).filter((p) => p !== '');
+  if (parts.length === 3) return all(parts.map(idx));
+  const words = text.trim().split(/\s+/);
+  for (let a = 1; a < words.length; a += 1) {
+    for (let b = a + 1; b < words.length; b += 1) {
+      const found = all([words.slice(0, a), words.slice(a, b), words.slice(b)].map((w) => idx(w.join(' '))));
+      if (found !== null) return found;
+    }
+  }
+  return null;
+}
+
 /* -- Diagramm --------------------------------------------------------------------------------------------- */
+
+const CHART_KEYS = ['type', 'title', 'x', 'y', 'unit', 'source', 'data', 'pointer', 'markers', 'hline', 'vline', 'band'] as const;
 
 function readChart(info: string, lines: readonly string[], warnings: string[]): ChartVisual | null {
   const opts: Record<string, string> = { title: info };
+  const axes: { x: { range: [number, number] | null; step: number | null }; y: { range: [number, number] | null; step: number | null } } = { x: { range: null, step: null }, y: { range: null, step: null } };
+  let data = true;
+  let pointer: ChartPointer = 'on';
+  let markers: boolean | null = null;
+  const refs: ChartRef[] = [];
+  const bandTexts: string[] = [];
+  /* 2026-12-14 — eine Einstellung; `false`: die Zeile ist keine (dann ist sie Inhalt). */
+  const option = (line: string): boolean => {
+    const o = optionOf(line, CHART_KEYS);
+    if (o === null) return false;
+    if (o.key === 'x' || o.key === 'y') {
+      /* `x: Rok` bleibt die Beschriftung wie bisher; `x: 0..50 V [ml] step 5` dazu Bereich und Strichabstand. */
+      const a = readAxis(o.value, warnings);
+      if (a.label !== null) opts[o.key] = a.label;
+      if (a.range !== null) axes[o.key].range = a.range;
+      if (a.step !== null) axes[o.key].step = a.step;
+    } else if (o.key === 'data' || o.key === 'markers') {
+      const said = switchOf(o.value);
+      if (said === undefined) warnings.push(t('visuals.warn.badSwitch', { key: o.key, text: o.value }));
+      else if (o.key === 'data') data = said;
+      else markers = said;
+    } else if (o.key === 'pointer') {
+      const word = o.value.trim().toLowerCase();
+      const said = switchOf(word);
+      if (CROSSHAIR_WORDS.has(word)) pointer = 'crosshair';
+      else if (said === undefined) warnings.push(t('visuals.warn.badPointer', { text: o.value }));
+      else pointer = said ? 'on' : 'off';
+    } else if (o.key === 'hline' || o.key === 'vline') {
+      /* `hline: 7 pH obojętne` — zuerst die Zahl (Komma oder Punkt), dann die Beschriftung. */
+      const m = /^(\S+)\s*(.*)$/.exec(o.value);
+      const at = m === null ? null : numberOf(m[1]);
+      if (m === null || at === null) warnings.push(t('visuals.warn.badRef', { key: o.key, text: o.value }));
+      else refs.push({ axis: o.key === 'hline' ? 'y' : 'x', at, label: m[2].trim() });
+    } else if (o.key === 'band') bandTexts.push(o.value);
+    else opts[o.key] = o.value;
+    return true;
+  };
   let i = 0;
   for (; i < lines.length; i += 1) {
     const line = lines[i];
     if (line.trim() === '') continue;
-    const o = optionOf(line, ['type', 'title', 'x', 'y', 'unit', 'source']);
-    if (o === null) break;
-    opts[o.key] = o.value;
+    if (!option(line)) break;
   }
   let type: ChartType = 'bar';
   if (opts.type !== undefined) {
@@ -230,31 +363,87 @@ function readChart(info: string, lines: readonly string[], warnings: string[]): 
     if (said === undefined) warnings.push(t('visuals.warn.chartType', { type: opts.type }));
     else type = said;
   }
-  const data = lines.slice(i).filter((l) => l.trim() !== '' && !isRule(l));
-  if (data.length < 2) { warnings.push(t('visuals.warn.noData')); return null; }
-  const sep = separatorOf(data[0]);
+  let body = lines.slice(i).filter((l) => l.trim() !== '' && !isRule(l));
+  if (body.length < 2) { warnings.push(t('visuals.warn.noData')); return null; }
+  const sep = separatorOf(body[0]);
+  /* 2026-12-14 — nach einer Tabelle mit „|" darf eine Einstellung auch unter ihr stehen (`hline: …` nach den Daten). */
+  if (sep === '|') body = body.filter((l, k) => k === 0 || l.trim().startsWith('|') || !option(l));
   const comma = sep !== ',';
-  const head = cellsOf(data[0], sep);
-  let series = head.slice(1);
+  const head = cellsOf(body[0], sep);
+  /* 2026-12-14 — `±pH` ist die Spalte der Unsicherheit der Reihe „pH", keine eigene Reihe. */
+  const columns = head.slice(1).map((h) => {
+    const m = /^(?:±|\+\/-|\+-)\s*(.+)$/.exec(h.trim());
+    return m === null ? { name: h, errorOf: null } : { name: h, errorOf: m[1].trim() };
+  });
+  let series = columns.filter((c) => c.errorOf === null).map((c) => c.name);
   if (series.length === 0) { warnings.push(t('visuals.warn.noSeries')); return null; }
   const cap = type === 'scatter' ? MAX_SCATTER_SERIES : MAX_SERIES;
   if (series.length > cap) { warnings.push(t('visuals.warn.tooManySeries', { count: cap })); series = series.slice(0, cap); }
-  const rows: { label: string; at: number | null; values: (number | null)[] }[] = [];
-  for (const [n, line] of data.slice(1).entries()) {
-    if (rows.length >= MAX_ROWS) { warnings.push(t('visuals.warn.tooManyRows', { count: MAX_ROWS })); break; }
+  /* Je Spalte der Tabelle: die Reihe, deren Wert (`value`) oder deren Unsicherheit (`error`) sie trägt. */
+  let seen = 0;
+  const roles = columns.map((c) => {
+    if (c.errorOf === null) { seen += 1; return seen - 1 < series.length ? { value: seen - 1 } : null; }
+    const j = series.findIndex((s) => s.trim().toLowerCase() === c.errorOf!.toLowerCase());
+    if (j < 0) { warnings.push(t('visuals.warn.badErrorColumn', { name: c.errorOf })); return null; }
+    return { error: j };
+  });
+  const rowCap = type === 'line' ? MAX_LINE_ROWS : MAX_ROWS;
+  const rows: { label: string; at: number | null; values: (number | null)[]; errors: (number | null)[] }[] = [];
+  const badError = (row: number, text: string) => warnings.push(t('visuals.warn.badError', { row, text }));
+  for (const [n, line] of body.slice(1).entries()) {
+    if (rows.length >= rowCap) { warnings.push(t('visuals.warn.tooManyRows', { count: rowCap })); break; }
     const cells = cellsOf(line, sep);
-    const values = series.map((_s, j) => {
-      const raw = cells[j + 1] ?? '';
-      const v = numberOf(raw, comma);
-      if (v === null && raw.trim() !== '' && raw.trim() !== '-') warnings.push(t('visuals.warn.notNumber', { row: n + 2, text: raw }));
-      return v;
+    const values: (number | null)[] = series.map(() => null);
+    const errors: (number | null)[] = series.map(() => null);
+    roles.forEach((role, k) => {
+      if (role === null) return;
+      const raw = (cells[k + 1] ?? '').trim();
+      if (raw === '' || raw === '-') return;
+      if (role.error !== undefined) {
+        const e = numberOf(raw, comma);
+        if (e === null || e < 0) badError(n + 2, raw); else errors[role.error] = e;
+        return;
+      }
+      /* `3,1 ± 0,2` — der Wert und seine Unsicherheit in einer Zelle. */
+      const pm = raw.split(PLUS_MINUS);
+      const v = numberOf(pm[0] ?? '', comma);
+      if (v === null) { warnings.push(t('visuals.warn.notNumber', { row: n + 2, text: raw })); return; }
+      values[role.value!] = v;
+      if (pm.length > 1) {
+        const e = pm.length === 2 ? numberOf(pm[1] ?? '', comma) : null;
+        if (e === null || e < 0) badError(n + 2, raw); else errors[role.value!] = e;
+      }
     });
-    rows.push({ label: cells[0] ?? '', at: numberOf(cells[0] ?? '', comma), values });
+    rows.push({ label: cells[0] ?? '', at: numberOf(cells[0] ?? '', comma), values, errors });
   }
   if (rows.length === 0 || rows.every((r) => r.values.every((v) => v === null))) { warnings.push(t('visuals.warn.noData')); return null; }
   if (type === 'scatter' && rows.some((r) => r.at === null)) { warnings.push(t('visuals.warn.scatterX')); return null; }
   if ((type === 'stacked' || type === 'share') && rows.some((r) => r.values.some((v) => v !== null && v < 0))) warnings.push(t('visuals.warn.negativeParts'));
-  return { kind: 'chart', type, title: opts.title ?? '', x: opts.x ?? (head[0] ?? ''), y: opts.y ?? '', unit: opts.unit ?? '', source: opts.source ?? '', series, rows };
+  const numericX = chartNumericX({ type, rows });
+  /* Über 200 Zeilen nur eine Linie auf einer Zahlenachse. */
+  if (rows.length > MAX_ROWS && !numericX) { warnings.push(t('visuals.warn.tooManyRows', { count: MAX_ROWS })); rows.length = MAX_ROWS; }
+  /* Was dieser Art nicht passt: gewarnt und weggelassen. */
+  const vertical = type === 'bar' || type === 'line' || type === 'stacked' || type === 'scatter';
+  if (rows.some((r) => r.errors.some((e) => e !== null)) && !(type === 'bar' || type === 'line' || type === 'scatter')) warnings.push(t('visuals.warn.errorsIgnored', { type }));
+  const keptRefs = refs.filter((r) => {
+    const ok = r.axis === 'y' ? vertical : numericX;
+    if (!ok) warnings.push(t(r.axis === 'y' ? 'visuals.warn.hlineIgnored' : 'visuals.warn.vlineIgnored', { type }));
+    return ok;
+  });
+  const bands: ChartBand[] = [];
+  for (const text of bandTexts) {
+    if (type !== 'line') { warnings.push(t('visuals.warn.bandIgnored', { type })); continue; }
+    const b = bandOf(text, series);
+    if (b === null) warnings.push(t('visuals.warn.badBand', { text }));
+    else bands.push({ series: b[0], lower: b[1], upper: b[2] });
+  }
+  if ((axes.x.range !== null || axes.x.step !== null) && !numericX) { warnings.push(t('visuals.warn.axisIgnored', { axis: 'x', type })); axes.x = { range: null, step: null }; }
+  if ((axes.y.range !== null || axes.y.step !== null) && !vertical) { warnings.push(t('visuals.warn.axisIgnored', { axis: 'y', type })); axes.y = { range: null, step: null }; }
+  return {
+    kind: 'chart', type, title: opts.title ?? '', x: opts.x ?? (head[0] ?? ''), y: opts.y ?? '', unit: opts.unit ?? '', source: opts.source ?? '', series, rows,
+    data, pointer, markers, xRange: axes.x.range, yRange: axes.y.range,
+    xStep: capStep('x', axes.x.step, axes.x.range, warnings), yStep: capStep('y', axes.y.step, axes.y.range, warnings), refs: keptRefs, bands
+  };
 }
 
 /* -- Funktionen ------------------------------------------------------------------------------------------- */
@@ -274,24 +463,11 @@ function readPlot(info: string, lines: readonly string[], warnings: string[]): P
     const o = optionOf(line, ['title', 'x', 'y', 'source', 'point', 'grid', 'data', 'pointer']);
     if (o !== null) {
       if (o.key === 'x' || o.key === 'y') {
-        /* 2026-12-10 — `… step 2` am Ende: ein Strich je Vielfaches von 2. */
-        let value = o.value;
-        const st = AXIS_STEP.exec(value);
-        if (st !== null) {
-          const n = numberOf(st[1]);
-          if (n === null || !(n > 0)) warnings.push(t('visuals.warn.badStep', { text: st[1] }));
-          else steps[o.key] = n;
-          value = value.slice(0, st.index).trim();
-          if (value === '') continue;
-        }
-        /* `x: -3..3` ist ein Bereich; `x: czas [s]` die Beschriftung der Achse; `x: -3..3 czas [s]` beides. */
-        const m = /^(\S+\s*(?:\.\.|…)\s*\S+)(?:\s+(.*))?$/.exec(value);
-        const r = m === null ? null : rangeOf(m[1]);
-        if (r !== null) {
-          if (o.key === 'x') xRange = r; else yRange = r;
-          if (m?.[2] !== undefined) opts[o.key] = m[2];
-        } else if (/^[-\d.,\s]+(\.\.|…)/.test(value)) warnings.push(t('visuals.warn.badRange', { text: value }));
-        else opts[o.key] = value;
+        /* 2026-12-10 — `… step 2` am Ende: ein Strich je Vielfaches von 2 (`readAxis`, dieselbe Zeile wie bei ```chart). */
+        const a = readAxis(o.value, warnings);
+        if (a.step !== null) steps[o.key] = a.step;
+        if (a.range !== null) { if (o.key === 'x') xRange = a.range; else yRange = a.range; }
+        if (a.label !== null) opts[o.key] = a.label;
         continue;
       }
       if (o.key === 'grid') {
@@ -301,7 +477,7 @@ function readPlot(info: string, lines: readonly string[], warnings: string[]): P
         continue;
       }
       if (o.key === 'data' || o.key === 'pointer') {
-        const said = GRID_WORDS[o.value.trim().toLowerCase()];
+        const said = switchOf(o.value);
         if (said === undefined) warnings.push(t('visuals.warn.badSwitch', { key: o.key, text: o.value }));
         else shows[o.key] = said;
         continue;
@@ -328,14 +504,8 @@ function readPlot(info: string, lines: readonly string[], warnings: string[]): P
   }
   if (functions.length === 0 && points.length === 0) { warnings.push(t('visuals.warn.noFunction')); return null; }
   /* Zu kleiner Schritt (mehr als 60 Striche): glatte Schritte statt eines schwarzen Kamms. */
-  const tooFine = (axis: 'x' | 'y', range: readonly [number, number] | null) => {
-    const s = steps[axis];
-    if (s === null || range === null || (range[1] - range[0]) / s <= MAX_STEP_TICKS) return;
-    warnings.push(t('visuals.warn.stepTooSmall', { axis, step: s, count: MAX_STEP_TICKS }));
-    steps[axis] = null;
-  };
-  tooFine('x', xRange);
-  tooFine('y', yRange);
+  steps.x = capStep('x', steps.x, xRange, warnings);
+  steps.y = capStep('y', steps.y, yRange, warnings);
   return { kind: 'plot', title: opts.title ?? '', x: opts.x ?? 'x', y: opts.y ?? 'y', source: opts.source ?? '', functions, points, xRange, yRange, xStep: steps.x, yStep: steps.y, grid, data: shows.data, pointer: shows.pointer };
 }
 
@@ -465,8 +635,7 @@ export function visualPlain(lang: string, info: string, body: string): string {
   if (visual === null) return '';
   const head = (word: string, title: string) => (title === '' ? word : `${word}: ${title}`);
   switch (visual.kind) {
-    case 'chart': return [head(t('visuals.plain.chart'), visual.title), [visual.x, ...visual.series].join(' | '),
-      ...visual.rows.map((r) => [r.label, ...r.values.map((v) => (v === null ? '–' : String(v)))].join(' | '))].join('\n');
+    case 'chart': return chartPlain(visual, head(t('visuals.plain.chart'), visual.title)).join('\n');
     case 'plot': return [head(t('visuals.plain.plot'), visual.title), ...visual.functions.map((f) => f.label), ...visual.points.map((p) => `(${p.x}; ${p.y}) ${p.label}`.trim())].join('\n');
     case 'timeline': return [head(t('visuals.plain.timeline'), visual.title), ...visual.items.map((i) => `${i.when}: ${i.what}`)].join('\n');
     /* 2026-12-06 — nie Koordinaten: eine Karte als Text sind ihr Titel und ihre Beschriftungen. */
@@ -479,6 +648,21 @@ export function visualPlain(lang: string, info: string, body: string): string {
         ...visual.nodes.filter((n) => !linked.has(n.id)).map((n) => n.label)].join('\n');
     }
   }
+}
+
+/**
+ * Ein Diagramm in Worten (Suche, MCP, Vorlesen). 2026-12-14 — mit `data: off` nur Titel, Achsen und Reihen (die Werte abzulesen
+ * ist die Aufgabe); Bezugslinien immer, Unsicherheiten als „3.1 ± 0.2". `fmt`: wie eine Zahl dasteht (hier wie gespeichert).
+ */
+export function chartPlain(v: ChartVisual, head: string, fmt: (n: number) => string = String): string[] {
+  const refs = v.refs.map((r) => t(r.axis === 'y' ? 'visuals.plain.hline' : 'visuals.plain.vline', { label: r.label, at: fmt(r.at) }).replace(/\s+:/, ':').trim());
+  const hidden = chartBoundOnly(v);
+  if (!v.data) {
+    return [head, t('visuals.plain.axisX', { name: v.x }), ...(v.y === '' ? [] : [t('visuals.plain.axisY', { name: v.y })]),
+      t('visuals.plain.series', { names: v.series.filter((_s, j) => !hidden.has(j)).join(', ') }), ...refs];
+  }
+  const cell = (x: number | null, e: number | null | undefined) => (x === null ? '–' : e === null || e === undefined ? fmt(x) : `${fmt(x)} ± ${fmt(e)}`);
+  return [head, [v.x, ...v.series].join(' | '), ...v.rows.map((r) => [r.label, ...r.values.map((x, j) => cell(x, r.errors[j]))].join(' | ')), ...refs];
 }
 
 /* -- Zum Einfügen ------------------------------------------------------------------------------------------ */

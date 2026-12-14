@@ -19,9 +19,9 @@ import { useContext, useLayoutEffect, useMemo, useRef, useState, type KeyboardEv
 import { useT } from '../../core/i18n';
 import { texPlain } from '../../core/tex';
 import { isExprError, toNum } from '../../pages/motion/expr';
-import { niceTicks, plotFrame, plotSamples, pointLabel } from '../plotLayout';
+import { niceTicks, plotFrame, plotSamples, pointLabel, snapToTick, stepTicks } from '../plotLayout';
 import { VisualInQuestion } from '../visualPlace';
-import { readVisual, type ChartVisual, type DiagramVisual, type PlotVisual, type TimelineVisual } from '../visual';
+import { chartBoundOnly, chartNumericX, chartPlain, LINE_MARKERS_UP_TO, MAX_ROWS, readVisual, type ChartVisual, type DiagramVisual, type PlotVisual, type TimelineVisual } from '../visual';
 import './visuals.css';
 import { MapView } from '../../ui/geo/MapView';
 import { useWidth } from '../../ui/useWidth';
@@ -137,7 +137,8 @@ function DataTable({ v, label, fmt, share }: { v: ChartVisual; label: LabelOf; f
           return (
             <tr key={i}>
               <th scope="row">{label(r.label)}</th>
-              {r.values.map((x, j) => <td key={j} className="vz-num">{x === null ? '–' : `${fmt(x)}${v.unit === '' ? '' : ` ${v.unit}`}${share === true && sum > 0 ? ` (${fmt((100 * Math.max(0, x)) / sum)} %)` : ''}`}</td>)}
+              {/* 2026-12-14 — mit Unsicherheit „3,1 ± 0,2". */}
+              {r.values.map((x, j) => <td key={j} className="vz-num">{x === null ? '–' : `${fmt(x)}${r.errors[j] == null ? '' : ` ± ${fmt(r.errors[j]!)}`}${v.unit === '' ? '' : ` ${v.unit}`}${share === true && sum > 0 ? ` (${fmt((100 * Math.max(0, x)) / sum)} %)` : ''}`}</td>)}
             </tr>
           );
         })}
@@ -151,39 +152,76 @@ function Chart({ v, label }: { v: ChartVisual; label: LabelOf }) {
   const fmt = useNumber();
   const [ref, width] = useWidth();
   const [hover, setAt] = useState<number | null>(null);
+  /* 2026-12-14 — `pointer: crosshair`: wo der Zeiger steht, in Achseneinheiten (x: bei Säulen die Nummer der Zeile). */
+  const [cross, setCross] = useState<{ x: number; y: number } | null>(null);
+  const clip = `vz-clip-${useMemo(() => Math.random().toString(36).slice(2, 8), [])}`;
+  const fixed = (value: number, digits: number) => new Intl.NumberFormat(t.lang, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
   const valueText = (x: number | null) => (x === null ? '–' : `${fmt(x)}${v.unit === '' ? '' : ` ${v.unit}`}`);
   const n = v.rows.length;
   const at = hover !== null && hover < n ? hover : null;
   const S = v.series.length;
   const name = v.title === '' ? t(`visuals.chartName.${v.type}`) : plain(v.title);
 
-  if (v.type === 'hbar' || v.type === 'share') return <Figure kind={`chart-${v.type}`} title={v.title} source={v.source} label={label} table={<DataTable v={v} label={label} fmt={fmt} share={v.type === 'share'} />}>
+  /* 2026-12-14 — `data: off` ohne Tabelle (und ohne Werte an waagrechten Balken), `pointer: off|crosshair` ohne Hinweis mit Wert. */
+  const table = v.data ? <DataTable v={v} label={label} fmt={fmt} share={v.type === 'share'} /> : undefined;
+  if (v.type === 'hbar' || v.type === 'share') return <Figure kind={`chart-${v.type}`} title={v.title} source={v.source} label={label} table={table}>
     <Legend names={v.series} label={label} />
     {v.type === 'hbar' ? <HBars v={v} label={label} valueText={valueText} /> : <ShareBars v={v} label={label} fmt={fmt} />}
   </Figure>;
 
+  /* 2026-12-14 — die Grenzen eines Bandes sind keine eigene Linie: ohne Farbe, ohne Legende (die Farben zählen nur die sichtbaren). */
+  const hidden = chartBoundOnly(v);
+  const slots = new Map<number, number>();
+  v.series.forEach((_s, j) => { if (!hidden.has(j)) slots.set(j, (slots.size % 8) + 1); });
+  const slot = (j: number) => slots.get(j) ?? (j % 8) + 1;
+  const shownSeries = v.series.filter((_s, j) => !hidden.has(j));
+  /* Unsicherheiten zeichnen Säulen, Linien und Punkte. */
+  const drawErrors = v.type === 'bar' || v.type === 'line' || v.type === 'scatter';
+  const errOf = (r: ChartVisual['rows'][number], j: number): number | null => (drawErrors ? r.errors[j] ?? null : null);
+
   /* Senkrecht: Säulen, gestapelt, Linie, Punkte. Die Werte als Achse (eine), von 0 aus — Linien und Punkte dürfen frei. */
-  const all = v.rows.flatMap((r) => r.values.filter((x): x is number => x !== null));
+  const all = v.rows.flatMap((r) => r.values.flatMap((x, j) => { if (x === null) return []; const e = errOf(r, j); return e === null ? [x] : [x - e, x + e]; }))
+    .concat(v.refs.filter((r) => r.axis === 'y').map((r) => r.at));
   const stackedTop = v.type === 'stacked' ? Math.max(0, ...v.rows.map((r) => r.values.reduce<number>((a, b) => a + Math.max(0, b ?? 0), 0))) : 0;
   const free = v.type === 'line' || v.type === 'scatter';
   const lo0 = Math.min(...all, free ? Infinity : 0);
-  const hi0 = v.type === 'stacked' ? stackedTop : Math.max(...all, free ? -Infinity : 0);
-  const ticks = niceTicks(Number.isFinite(lo0) ? lo0 : 0, Number.isFinite(hi0) ? hi0 : 1, 4);
-  const lo = ticks[0]!;
-  const hi = ticks[ticks.length - 1]!;
+  const hi0 = v.type === 'stacked' ? Math.max(stackedTop, ...v.refs.filter((r) => r.axis === 'y').map((r) => r.at)) : Math.max(...all, free ? -Infinity : 0);
+  const autoLo = Number.isFinite(lo0) ? lo0 : 0;
+  const autoHi = Number.isFinite(hi0) ? hi0 : 1;
+  /* 2026-12-14 — `y: 0..14 pH step 2`: fester Bereich und eigener Strichabstand wie bei ```plot (`plotLayout.ts`). */
+  let ticks: number[];
+  let lo: number;
+  let hi: number;
+  if (v.yRange !== null) {
+    [lo, hi] = v.yRange;
+    ticks = (v.yStep === null ? null : stepTicks(lo, hi, v.yStep)) ?? niceTicks(lo, hi, 4).filter((x) => x >= lo - 1e-9 && x <= hi + 1e-9);
+  } else {
+    const own = v.yStep === null ? null : stepTicks(Math.floor(autoLo / v.yStep + 1e-9) * v.yStep, Math.max(Math.ceil(autoHi / v.yStep - 1e-9) * v.yStep, Math.floor(autoLo / v.yStep + 1e-9) * v.yStep + v.yStep), v.yStep);
+    ticks = own ?? niceTicks(autoLo, autoHi, 4);
+    lo = ticks[0]!;
+    hi = ticks[ticks.length - 1]!;
+  }
   const padL = Math.min(64, 14 + 7 * Math.max(...ticks.map((x) => fmt(x).length)));
   /* Bis vier Linien tragen ihren Namen am Ende — dafür rechts Platz. */
-  const ends = v.type === 'line' && S <= 4;
-  const padR = ends ? Math.min(120, 16 + 7 * Math.max(...v.series.map((s) => plain(s).length))) : PAD_R;
+  const ends = v.type === 'line' && shownSeries.length <= 4;
+  const padR = ends ? Math.min(120, 16 + 7 * Math.max(...shownSeries.map((s) => plain(s).length))) : PAD_R;
   const plotW = Math.max(0, width - padL - padR);
   const y = (x: number) => PAD_T + (PLOT_H - PAD_T) * (1 - (x - lo) / (hi - lo || 1));
-  const numericX = (v.type === 'line' || v.type === 'scatter') && v.rows.every((r) => r.at !== null) && n > 1;
-  const xs = numericX ? v.rows.map((r) => r.at!) : [];
-  const xLo = numericX ? Math.min(...xs) : 0;
-  const xHi = numericX ? Math.max(...xs) : 1;
+  const numericX = chartNumericX(v);
+  const xs = numericX ? v.rows.map((r) => r.at!).concat(v.refs.filter((r) => r.axis === 'x').map((r) => r.at)) : [];
+  const xLo = numericX ? v.xRange?.[0] ?? Math.min(...xs) : 0;
+  const xHi = numericX ? v.xRange?.[1] ?? Math.max(...xs) : 1;
   const band = n === 0 ? 0 : plotW / n;
-  const cx = (i: number) => (numericX ? padL + (plotW * (v.rows[i]!.at! - xLo)) / (xHi - xLo || 1) : padL + band * (i + 0.5));
+  const X = (at: number) => padL + (plotW * (at - xLo)) / (xHi - xLo || 1);
+  const cx = (i: number) => (numericX ? X(v.rows[i]!.at!) : padL + band * (i + 0.5));
   const nth = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(plotW / 56))));
+  /*
+   * 2026-12-14 — Striche der x-Achse als Zahlen (glatt 1-2-5 oder `step`), wo die Zeilen keine Striche sein können: mit eigenem
+   * Bereich oder Schritt, und über 200 Zeilen. Sonst wie bisher die Bezeichnungen jeder n-ten Zeile.
+   */
+  const xTicks = numericX && (v.xRange !== null || v.xStep !== null || n > MAX_ROWS)
+    ? (v.xStep === null ? null : stepTicks(xLo, xHi, v.xStep)) ?? niceTicks(xLo, xHi, Math.max(3, Math.min(10, Math.floor(plotW / 70)))).filter((x) => x >= xLo - 1e-9 && x <= xHi + 1e-9)
+    : null;
   const pick = (e: PointerEvent<SVGSVGElement>) => {
     const px = svgX(e);
     if (numericX) { let best = 0; for (let i = 1; i < n; i += 1) if (Math.abs(cx(i) - px) < Math.abs(cx(best) - px)) best = i; setAt(best); }
@@ -195,26 +233,82 @@ function Chart({ v, label }: { v: ChartVisual; label: LabelOf }) {
   const tipY = at === null ? 0 : v.type === 'stacked'
     ? y(v.rows[at]!.values.reduce<number>((a, b) => a + Math.max(0, b ?? 0), 0))
     : y(Math.max(...v.rows[at]!.values.map((x) => x ?? lo)));
+  const markers = v.type === 'scatter' || (v.type === 'line' && (v.markers ?? n <= LINE_MARKERS_UP_TO));
+  /* Mit festem Bereich wird, was hinausragt, an der Zeichenfläche abgeschnitten. */
+  const clipped = v.xRange !== null || v.yRange !== null;
+  const clipAt = clipped ? `url(#${clip})` : undefined;
+
+  /* 2026-12-14 — das Fadenkreuz: die Stelle des Zeigers in Achseneinheiten, gerundet auf ein Fünftel des Strichabstands. */
+  const yTick = v.yStep ?? (ticks.length > 1 ? ticks[1]! - ticks[0]! : (hi - lo) / 4);
+  const xTick = !numericX ? 0 : v.xStep ?? (() => { const nt = xTicks ?? niceTicks(xLo, xHi, Math.max(3, Math.min(10, Math.floor(plotW / 70)))); return nt.length > 1 ? nt[1]! - nt[0]! : (xHi - xLo) / 4; })();
+  const crossOn = v.pointer === 'crosshair' && cross !== null;
+  const cyVal = crossOn ? snapToTick(cross.y, yTick) : null;
+  const cxVal = crossOn && numericX ? snapToTick(cross.x, xTick) : null;
+  const crossPx = crossOn ? (numericX ? X(cxVal!.value) : padL + band * (Math.max(0, Math.min(n - 1, Math.round(cross.x))) + 0.5)) : 0;
+  const crossPy = cyVal === null ? 0 : y(cyVal.value);
+  const crossRow = crossOn && !numericX ? v.rows[Math.max(0, Math.min(n - 1, Math.round(cross.x)))] : undefined;
+  const moveCross = (e: PointerEvent<SVGSVGElement>) => {
+    const px = Math.max(padL, Math.min(padL + plotW, svgX(e)));
+    const py = Math.max(PAD_T, Math.min(PLOT_H, svgY(e)));
+    const yv = lo + ((PLOT_H - py) / (PLOT_H - PAD_T)) * (hi - lo);
+    const xv = numericX ? xLo + ((px - padL) / Math.max(1, plotW)) * (xHi - xLo) : Math.max(0, Math.min(n - 1, Math.floor((px - padL) / Math.max(1, band))));
+    setCross({ x: xv, y: yv });
+  };
+  const crossKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') { setCross(null); return; }
+    const start = cross ?? { x: numericX ? (xLo + xHi) / 2 : Math.floor(n / 2), y: (lo + hi) / 2 };
+    const dx = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    const dy = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
+    if (dx === 0 && dy === 0) return;
+    e.preventDefault();
+    setCross({
+      x: numericX ? Math.max(xLo, Math.min(xHi, start.x + (dx * xTick) / 5)) : Math.max(0, Math.min(n - 1, start.x + dx)),
+      y: Math.max(lo, Math.min(hi, start.y + (dy * yTick) / 5))
+    });
+  };
+  const handlers = v.pointer === 'on' ? {
+    onPointerMove: pick, onPointerLeave: () => setAt(null), onBlur: () => setAt(null),
+    onKeyDown: (e: KeyboardEvent<SVGSVGElement>) => { const next = stepKey(e, at, n); if (next !== undefined) { e.preventDefault(); setAt(next); } }
+  } : v.pointer === 'crosshair' ? {
+    onPointerMove: moveCross, onPointerDown: moveCross, onPointerLeave: () => setCross(null), onBlur: () => setCross(null), onKeyDown: crossKey
+  } : {};
+  const pointerAt = v.pointer === 'on' ? at : null;
+  /* Vorgelesen: der Name und die Bezugslinien (die Werte stehen in der Tabelle); ohne Tabelle dazu Achsen und Reihen (`chartPlain`). */
+  const spoken = !v.data ? chartPlain(v, name, fmt).join('. ') : v.refs.length === 0 ? name : [name, ...chartPlain({ ...v, data: false }, name, fmt).slice(-v.refs.length)].join('. ');
 
   return (
-    <Figure kind={`chart-${v.type}`} title={v.title} source={v.source} label={label} table={<DataTable v={v} label={label} fmt={fmt} />}>
-      <Legend names={v.series} label={label} line={v.type === 'line'} />
+    <Figure kind={`chart-${v.type}`} title={v.title} source={v.source} label={label} table={table}>
+      <Legend names={shownSeries} label={label} line={v.type === 'line'} />
       {v.y !== '' && <p className="vz-yname">{label(v.y)}</p>}
       <div className="vz-plot" ref={ref}>
         {width > 0 && (
-          <svg width={width} height={PLOT_H + AXIS_H + (v.x !== '' && numericX ? 14 : 0)} role="img" aria-label={name} tabIndex={0} className="vz-svg"
-            onPointerMove={pick} onPointerLeave={() => setAt(null)} onBlur={() => setAt(null)}
-            onKeyDown={(e) => { const next = stepKey(e, at, n); if (next !== undefined) { e.preventDefault(); setAt(next); } }}>
+          <svg width={width} height={PLOT_H + AXIS_H + (v.x !== '' && numericX ? 14 : 0)} role="img" aria-label={spoken} tabIndex={v.pointer === 'off' ? undefined : 0}
+            className={`vz-svg${v.pointer === 'crosshair' ? ' is-crosshair' : ''}`} data-visual-pointer={v.pointer} {...handlers}>
+            {clipped && <defs><clipPath id={clip}><rect x={padL} y={PAD_T - 1} width={plotW} height={PLOT_H - PAD_T + 2} /></clipPath></defs>}
             {ticks.map((tv) => (
               <g key={tv} aria-hidden>
                 <line className={tv === 0 ? 'vz-axis' : 'vz-grid'} x1={padL} x2={width - padR} y1={y(tv)} y2={y(tv)} />
                 <text className="vz-tick" x={padL - 6} y={y(tv) + 4} textAnchor="end">{fmt(tv)}</text>
               </g>
             ))}
-            {at !== null && !numericX && <rect className="vz-hover" x={padL + band * at} y={PAD_T} width={band} height={PLOT_H - PAD_T} />}
-            {at !== null && numericX && <line className="vz-cross" x1={cx(at)} x2={cx(at)} y1={PAD_T} y2={PLOT_H} />}
+            {xTicks !== null && xTicks.map((tv) => <line key={`gx${tv}`} className="vz-grid" x1={X(tv)} x2={X(tv)} y1={PAD_T} y2={PLOT_H} aria-hidden />)}
+            {pointerAt !== null && !numericX && <rect className="vz-hover" x={padL + band * pointerAt} y={PAD_T} width={band} height={PLOT_H - PAD_T} />}
+            {pointerAt !== null && numericX && <line className="vz-cross" x1={cx(pointerAt)} x2={cx(pointerAt)} y1={PAD_T} y2={PLOT_H} />}
+            <g clipPath={clipAt}>
+            {v.bands.map((b, k) => {
+              /* Das Band: oben die obere Reihe hin, unten die untere zurück; eine Lücke in einer der beiden trennt die Fläche. */
+              const parts: string[] = [];
+              let run: number[] = [];
+              const flush = () => {
+                if (run.length > 1) parts.push(`M${run.map((i) => `${cx(i)},${y(v.rows[i]!.values[b.upper]!)}`).join(' L')} L${[...run].reverse().map((i) => `${cx(i)},${y(v.rows[i]!.values[b.lower]!)}`).join(' L')} Z`);
+                run = [];
+              };
+              v.rows.forEach((r, i) => { if (r.values[b.upper] == null || r.values[b.lower] == null) flush(); else run.push(i); });
+              flush();
+              return <path key={`band${k}`} className={`vz-band vz-fill-${slot(b.series)}`} d={parts.join(' ')} />;
+            })}
             {v.type === 'bar' && v.rows.map((r, i) => r.values.map((x, j) => (x === null ? null : (
-              <path key={`${i}:${j}`} className={`vz-fill-${(j % 8) + 1}${i === at ? ' is-at' : ''}`}
+              <path key={`${i}:${j}`} className={`vz-fill-${(j % 8) + 1}${i === pointerAt ? ' is-at' : ''}`}
                 d={barPath(cx(i) - group / 2 + j * (barW + GAP), barW, zero, y(x), true)} />
             ))))}
             {v.type === 'stacked' && v.rows.map((r, i) => {
@@ -225,33 +319,86 @@ function Chart({ v, label }: { v: ChartVisual; label: LabelOf }) {
                 const y0 = y(base) - (base > 0 ? GAP / 2 : 0);
                 base += x;
                 const y1 = y(base) + (j === top ? 0 : GAP / 2);
-                return <path key={`${i}:${j}`} className={`vz-fill-${(j % 8) + 1}${i === at ? ' is-at' : ''}`} d={barPath(cx(i) - Math.min(band * 0.6, 36) / 2, Math.min(band * 0.6, 36), y0, y1, j === top)} />;
+                return <path key={`${i}:${j}`} className={`vz-fill-${(j % 8) + 1}${i === pointerAt ? ' is-at' : ''}`} d={barPath(cx(i) - Math.min(band * 0.6, 36) / 2, Math.min(band * 0.6, 36), y0, y1, j === top)} />;
               });
             })}
             {v.type === 'line' && v.series.map((s, j) => {
+              if (hidden.has(j)) return null;
               /* Eine Lücke (leer) unterbricht die Linie. */
               let d = '';
               let pen = false;
               v.rows.forEach((r, i) => { const x = r.values[j]; if (x === null || x === undefined) { pen = false; return; } d += `${pen ? 'L' : 'M'}${cx(i)},${y(x)} `; pen = true; });
-              return <path key={s + j} className={`vz-line vz-stroke-${(j % 8) + 1}`} d={d} />;
+              return <path key={s + j} className={`vz-line vz-stroke-${slot(j)}`} d={d} />;
             })}
-            {(v.type === 'scatter' || (v.type === 'line' && n <= 24)) && v.series.map((s, j) => v.rows.map((r, i) => {
+            {/* 2026-12-14 — Unsicherheit: ein senkrechter Strich mit Kappen; auf Säulen neutral, an Linien und Punkten in der Farbe der Reihe. */}
+            {drawErrors && v.rows.map((r, i) => r.values.map((x, j) => {
+              const e = errOf(r, j);
+              if (x === null || e === null || e <= 0 || hidden.has(j)) return null;
+              const px = v.type === 'bar' ? cx(i) - group / 2 + j * (barW + GAP) + barW / 2 : cx(i);
+              const w = v.type === 'bar' ? Math.max(3, Math.min(8, barW * 0.6)) : 6;
+              const top = y(x + e);
+              const bottom = y(x - e);
+              return <path key={`err${i}:${j}`} className={v.type === 'bar' ? 'vz-err is-neutral' : `vz-err vz-stroke-${slot(j)}`} data-visual-error=""
+                d={`M${px - w / 2},${top} H${px + w / 2} M${px},${top} V${bottom} M${px - w / 2},${bottom} H${px + w / 2}`} />;
+            }))}
+            {markers && v.series.map((s, j) => (hidden.has(j) ? null : v.rows.map((r, i) => {
               const x = r.values[j];
               if (x === null || x === undefined) return null;
-              return <circle key={`${s}:${i}`} className={`vz-dot vz-fill-${(j % 8) + 1}${i === at ? ' is-at' : ''}${v.type === 'line' ? ' is-small' : ''}`} cx={cx(i)} cy={y(x)} r={v.type === 'line' && i !== at ? 2.5 : 4} />;
-            }))}
+              return <circle key={`${s}:${i}`} className={`vz-dot vz-fill-${slot(j)}${i === pointerAt ? ' is-at' : ''}${v.type === 'line' ? ' is-small' : ''}`} cx={cx(i)} cy={y(x)} r={v.type === 'line' && i !== pointerAt ? 2.5 : 4} />;
+            })))}
+            </g>
+            {/* 2026-12-14 — Bezugslinien: dünn, gestrichelt, neutral, mit ihrer Beschriftung (vorgelesen in `spoken`). */}
+            {v.refs.map((r, k) => {
+              if (r.axis === 'y') {
+                if (r.at < lo - 1e-9 || r.at > hi + 1e-9) return null;
+                return (
+                  <g key={`ref${k}`} aria-hidden data-visual-ref="y">
+                    <line className="vz-ref" x1={padL} x2={padL + plotW} y1={y(r.at)} y2={y(r.at)} />
+                    {r.label !== '' && <text className="vz-ref-label" x={padL + plotW - 2} y={y(r.at) - 4} textAnchor="end">{plain(r.label)}</text>}
+                  </g>
+                );
+              }
+              if (r.at < xLo - 1e-9 || r.at > xHi + 1e-9) return null;
+              const right = X(r.at) > padL + plotW * 0.7;
+              return (
+                <g key={`ref${k}`} aria-hidden data-visual-ref="x">
+                  <line className="vz-ref" x1={X(r.at)} x2={X(r.at)} y1={PAD_T} y2={PLOT_H} />
+                  {r.label !== '' && <text className="vz-ref-label" x={X(r.at) + (right ? -4 : 4)} y={PAD_T + 10} textAnchor={right ? 'end' : 'start'}>{plain(r.label)}</text>}
+                </g>
+              );
+            })}
             {ends && v.series.map((s, j) => {
+              if (hidden.has(j)) return null;
               const last = [...v.rows.keys()].reverse().find((i) => v.rows[i]!.values[j] !== null);
               return last === undefined ? null : <text key={s + j} className="vz-end" x={cx(last) + 8} y={y(v.rows[last]!.values[j]!) + 4}>{plain(s)}</text>;
             })}
-            {v.rows.map((r, i) => ((i % nth === 0 || i === n - 1) && (i === n - 1 || n - 1 - i >= nth)
-              ? <text key={i} className="vz-tick" x={cx(i)} y={PLOT_H + 16} textAnchor={numericX && i === 0 ? 'start' : numericX && i === n - 1 ? 'end' : 'middle'}>{plain(r.label)}</text> : null))}
+            {xTicks !== null
+              ? xTicks.map((tv, k) => <text key={`x${tv}`} className="vz-tick" x={X(tv)} y={PLOT_H + 16} textAnchor={k === 0 && X(tv) - padL < 12 ? 'start' : k === xTicks.length - 1 && padL + plotW - X(tv) < 12 ? 'end' : 'middle'}>{fmt(tv)}</text>)
+              : v.rows.map((r, i) => ((i % nth === 0 || i === n - 1) && (i === n - 1 || n - 1 - i >= nth)
+                ? <text key={i} className="vz-tick" x={cx(i)} y={PLOT_H + 16} textAnchor={numericX && i === 0 ? 'start' : numericX && i === n - 1 ? 'end' : 'middle'}>{plain(r.label)}</text> : null))}
             {numericX && v.x !== '' && <text className="vz-axis-name" x={width - padR} y={PLOT_H + AXIS_H + 10} textAnchor="end">{plain(v.x)}</text>}
+            {crossOn && (
+              <g aria-hidden data-visual-crosshair="">
+                <line className="vz-cross" x1={crossPx} x2={crossPx} y1={PAD_T} y2={PLOT_H} />
+                <line className="vz-cross" x1={padL} x2={padL + plotW} y1={crossPy} y2={crossPy} />
+              </g>
+            )}
           </svg>
         )}
-        {at !== null && v.rows[at] !== undefined && (
-          <Tip x={cx(at)} y={tipY} width={width} title={label(v.rows[at]!.label)}
-            lines={v.series.map((s, j) => ({ key: String(j), slot: S > 1 ? (j % 8) + 1 : null, value: valueText(v.rows[at]!.values[j] ?? null), name: label(s) }))} />
+        {pointerAt !== null && v.rows[pointerAt] !== undefined && (
+          <Tip x={cx(pointerAt)} y={tipY} width={width} title={label(v.rows[pointerAt]!.label)}
+            lines={v.series.map((s, j) => ({ j, s })).filter(({ j }) => !hidden.has(j)).map(({ s, j }) => {
+              const r = v.rows[pointerAt]!;
+              const e = r.errors[j];
+              /* Ein Band nennt beim Wert seine Grenzen: „5 (4–6)". */
+              const b = v.bands.find((x) => x.series === j);
+              const range = b === undefined || r.values[b.lower] == null || r.values[b.upper] == null ? '' : ` (${fmt(r.values[b.lower]!)}–${fmt(r.values[b.upper]!)})`;
+              return { key: String(j), slot: shownSeries.length > 1 ? slot(j) : null, value: `${r.values[j] === null || e == null ? valueText(r.values[j] ?? null) : `${fmt(r.values[j]!)} ± ${valueText(e)}`}${range}`, name: label(s) };
+            })} />
+        )}
+        {crossOn && (
+          <Tip x={crossPx} y={crossPy} width={width} title={crossRow !== undefined ? label(crossRow.label) : <>{plain(v.x)} = {fixed(cxVal!.value, cxVal!.digits)}</>}
+            lines={[{ key: 'y', slot: null, value: `${fixed(cyVal!.value, cyVal!.digits)}${v.unit === '' ? '' : ` ${v.unit}`}`, name: v.y === '' ? '' : label(v.y) }]} />
         )}
       </div>
     </Figure>
@@ -271,11 +418,11 @@ function HBars({ v, label, valueText }: { v: ChartVisual; label: LabelOf; valueT
           <span className="vz-hbar-label">{label(r.label)}</span>
           <span className="vz-hbar-tracks">
             {r.values.map((x, j) => (
-              <span key={j} className="vz-hbar-one" title={`${plain(v.series[j] ?? '')}: ${valueText(x)}`}>
+              <span key={j} className="vz-hbar-one" title={v.pointer === 'on' ? `${plain(v.series[j] ?? '')}: ${valueText(x)}` : undefined}>
                 <svg className="vz-hbar-track" width="100%" height={10} aria-hidden>
                   {x !== null && x !== 0 && <rect className={`vz-fill-${(j % 8) + 1}`} x={`${x >= 0 ? z : z + (x / span) * 100}%`} y={1} width={`${Math.max(0.6, (Math.abs(x) / span) * 100)}%`} height={8} rx={4} />}
                 </svg>
-                <span className="vz-hbar-value">{valueText(x)}</span>
+                {v.data && <span className="vz-hbar-value">{valueText(x)}</span>}
               </span>
             ))}
           </span>
@@ -301,11 +448,11 @@ function ShareBars({ v, label, fmt }: { v: ChartVisual; label: LabelOf; fmt: (n:
           <li key={i} className="vz-share" data-visual-row={i}>
             {(v.rows.length > 1 || r.label !== '') && <span className="vz-share-label">{label(r.label)}</span>}
             {width > 0 && sum > 0 && (
-              <svg width={width} height={18} role="img" aria-label={`${plain(r.label)}: ${v.series.map((s, j) => `${plain(s)} ${fmt((100 * parts[j]!) / sum)} %`).join(', ')}`}>
+              <svg width={width} height={18} role="img" aria-label={v.data ? `${plain(r.label)}: ${v.series.map((s, j) => `${plain(s)} ${fmt((100 * parts[j]!) / sum)} %`).join(', ')}` : `${plain(r.label)}: ${v.series.map(plain).join(', ')}`}>
                 {parts.map((p, j) => {
                   if (p <= 0) return null;
                   const w = (usable * p) / sum;
-                  const rect = <rect key={j} className={`vz-fill-${(j % 8) + 1}`} x={x} y={0} width={Math.max(1, w)} height={18} rx={j === 0 || x + w >= usable - 0.5 ? 4 : 0}><title>{`${plain(v.series[j] ?? '')}: ${fmt((100 * p) / sum)} %`}</title></rect>;
+                  const rect = <rect key={j} className={`vz-fill-${(j % 8) + 1}`} x={x} y={0} width={Math.max(1, w)} height={18} rx={j === 0 || x + w >= usable - 0.5 ? 4 : 0}>{v.pointer === 'on' && <title>{`${plain(v.series[j] ?? '')}: ${fmt((100 * p) / sum)} %`}</title>}</rect>;
                   x += w + GAP;
                   return rect;
                 })}
@@ -331,6 +478,14 @@ function svgX(e: PointerEvent<SVGSVGElement>): number {
   const own = svg.width.baseVal.value;
   const scale = own > 0 && box.width > 0 ? box.width / own : 1;
   return (e.clientX - box.left) / scale;
+}
+/** Dasselbe senkrecht (das Fadenkreuz eines Diagramms). */
+function svgY(e: PointerEvent<SVGSVGElement>): number {
+  const svg = e.currentTarget;
+  const box = svg.getBoundingClientRect();
+  const own = svg.height.baseVal.value;
+  const scale = own > 0 && box.height > 0 ? box.height / own : 1;
+  return (e.clientY - box.top) / scale;
 }
 
 /* -- Funktionen ---------------------------------------------------------------------------------------------- */

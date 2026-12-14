@@ -224,6 +224,23 @@ check('spans for the card after the answer', C.spansOf('kot', C.checkText(['kot'
 check('a number within an absolute tolerance', C.checkNumber({ values: [3.14], tolerance: 0.01, relative: false }, '3,15').correct, true);
 check('a number within 5 %', [C.checkNumber({ values: [100], tolerance: 0.05, relative: true }, '104').correct, C.checkNumber({ values: [100], tolerance: 0.05, relative: true }, '106').correct], [true, false]);
 check('a number with its unit typed', C.checkNumber({ values: [20.5], tolerance: 0, relative: false }, '20,5 cm').correct, true);
+/* 2026-12-14 — wie nah an der Toleranz: angenommen, aber nicht der Schlüssel → Notiz; knapp daneben (bis 3 × tol) → Notiz; sonst nichts. */
+{
+  const abs = { values: [3.1], tolerance: 0.2, relative: false };
+  const notes = ['3,1', '3,25', '3,3', '3,45', '3,7', '2,6', '2,4'].map((g) => { const o = C.checkNumber(abs, g); return [o.correct, o.note ?? null]; });
+  check('tolerance notes (absolute ±0,2 around 3,1): exact — none; inside — reading uncertainty; up to 3 × tol outside — outside the range; further — none', notes, [
+    [true, null], [true, 'Twoja wartość mieści się w niepewności odczytu (±0,2).'], [true, 'Twoja wartość mieści się w niepewności odczytu (±0,2).'],
+    [false, 'Poza dopuszczalnym zakresem ±0,2.'], [false, 'Poza dopuszczalnym zakresem ±0,2.'], [false, 'Poza dopuszczalnym zakresem ±0,2.'], [false, null]]);
+  const rel = { values: [100], tolerance: 0.05, relative: true };
+  check('tolerance notes (relative 5 %): 104 inside, 112 near, 120 far', ['104', '112', '120'].map((g) => C.checkNumber(rel, g).note ?? null),
+    ['Twoja wartość mieści się w niepewności odczytu (±5 %).', 'Poza dopuszczalnym zakresem ±5 %.', null]);
+  check('tolerance notes: with a unit the tolerance names it; no tolerance — never a note', [C.checkNumber({ ...abs, unit: 'g/cm³' }, '3,2').note, C.checkNumber({ values: [3.1], tolerance: 0, relative: false }, '3,2').note ?? null],
+    ['Twoja wartość mieści się w niepewności odczytu (±0,2 g/cm³).', null]);
+  check('tolerance notes with several keys: the nearest decides (exact on one key — no note)', [C.checkNumber({ values: [2, 5], tolerance: 0.5, relative: false }, '5').note ?? null, C.checkNumber({ values: [2, 5], tolerance: 0.5, relative: false }, '6').note ?? null],
+    [null, 'Poza dopuszczalnym zakresem ±0,5.']);
+  check('tolerance notes for a quantity: compared in SI (785 N ± 5 N: 0,788 kN inside, 0,8 kN near)', ['0,788 kN', '0,8 kN', '785 N'].map((g) => C.checkNumber({ values: [785], tolerance: 5, relative: false, unit: 'N', quantity: 'Force' }, g).note ?? null),
+    ['Twoja wartość mieści się w niepewności odczytu (±5 N).', 'Poza dopuszczalnym zakresem ±5 N.', null]);
+}
 
 check('a Polish date', C.checkDate({ values: ['1966-04-14'], precision: 'day', tolerance: 0 }, '14.04.1966').correct, true);
 check('only the year where the day is asked is not enough', C.checkDate({ values: ['1966-04-14'], precision: 'day', tolerance: 0 }, '1966').correct, false);

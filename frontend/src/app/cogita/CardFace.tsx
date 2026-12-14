@@ -5,7 +5,7 @@
  */
 
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { rich, t, tFor, useT } from '../core/i18n';
+import { appLang, rich, t, tFor, useT } from '../core/i18n';
 
 import { checkCard } from './cards';
 import { HINT_COST, shownOrder, shuffleAway, type Card, type PromptPart } from './cardBasics';
@@ -89,7 +89,8 @@ function shownNumber(v: number, tolerance: number, relative: boolean): string {
   if (tolerance > 0 && relative) out = Number(v.toPrecision(Math.max(2, Math.min(12, Math.ceil(-Math.log10(tolerance)) + 1))));
   else if (tolerance > 0) out = Number(v.toFixed(Math.max(0, Math.min(10, Math.ceil(-Math.log10(tolerance))))));
   else out = Number(v.toPrecision(6));
-  return String(out).replace('.', ',');
+  /* 2026-12-14 — das Dezimalzeichen der Sprache (englisch der Punkt), wie die Toleranz in der Notiz (`check.ts`). */
+  return appLang() === 'en' ? String(out) : String(out).replace('.', ',');
 }
 
 /** Was als richtig galt, in Worten. */

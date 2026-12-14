@@ -53,6 +53,20 @@ export function stepTicks(lo: number, hi: number, step: number): number[] | null
   return out;
 }
 
+/**
+ * 2026-12-14 — DAS FADENKREUZ eines ```chart (`pointer: crosshair`): die Stelle des Zeigers, gerundet auf ein Fünftel des
+ * Strichabstands — so genau, wie man ein Gerät abliest, nie genauer. `digits`: Nachkommastellen, mit denen sie dasteht.
+ */
+export function snapToTick(value: number, tickStep: number): { readonly value: number; readonly digits: number } {
+  if (!(tickStep > 0) || !Number.isFinite(value)) return { value, digits: 2 };
+  const q = tickStep / 5;
+  const snapped = Number((Math.round(value / q) * q).toPrecision(12));
+  const digits = Math.max(0, Math.min(10, Math.ceil(-Math.log10(q) - 1e-9)));
+  /* 0,4 bei einem Schritt von 2 braucht eine Stelle; 0,25 bei 1,25 zwei — so viele, wie das Fünftel selbst hat. */
+  const own = Math.max(0, Math.min(10, (String(Number(q.toPrecision(12))).split('.')[1] ?? '').length));
+  return { value: Math.abs(snapped) < q * 1e-9 ? 0 : snapped, digits: Math.max(digits, own) };
+}
+
 /** Die Funktionen übersetzt (nur `x` ist bekannt) und abgetastet: je Funktion `PLOT_SAMPLES + 1` Punkte, NaN wo nicht definiert. */
 export function plotSamples(v: PlotVisual): { readonly compiled: readonly Compiled[]; readonly samples: readonly ([number, number][] | null)[] } {
   const [x0, x1] = v.xRange;

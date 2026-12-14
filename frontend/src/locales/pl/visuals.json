@@ -22,7 +22,12 @@
     "diagram": "Schemat",
     "tree": "Drzewo",
     "timeline": "Oś czasu",
-    "map": "Mapa"
+    "map": "Mapa",
+    "hline": "Linia odniesienia {label}: y = {at}",
+    "vline": "Linia odniesienia {label}: x = {at}",
+    "axisX": "oś x: {name}",
+    "axisY": "oś y: {name}",
+    "series": "Serie: {names}"
   },
   "warn": {
     "chartType": "Nieznany rodzaj wykresu „{type}” — narysowany jako kolumny (bar, hbar, line, stacked, share, scatter).",
@@ -75,7 +80,17 @@
       "tooMany": "Rysowane jest tylko pierwszych {max} kształtów.",
       "viewOutside": "Widok zaczyna się poza obszarem, do którego można dojść („area”)."
     },
-    "badSwitch": "Nie rozumiem „{key}: {text}” — napisz {key}: on albo {key}: off."
+    "badSwitch": "Nie rozumiem „{key}: {text}” — napisz {key}: on albo {key}: off.",
+    "badPointer": "Nie rozumiem „pointer: {text}” — napisz pointer: on, off albo crosshair.",
+    "badRef": "Nie rozumiem „{key}: {text}” — najpierw liczba, potem opis (przykład: {key}: 7 obojętny).",
+    "badErrorColumn": "Kolumna „±{name}”: nie ma serii „{name}” — kolumna pominięta.",
+    "badError": "Wiersz {row}: niepewność w „{text}” to nie liczba nieujemna (pominięta).",
+    "errorsIgnored": "Słupki niepewności rysują tylko wykresy bar, line i scatter — nie „{type}” (tabela danych nadal je pokazuje).",
+    "hlineIgnored": "hline rysują tylko wykresy bar, line, stacked i scatter — w „{type}” pominięta.",
+    "vlineIgnored": "vline potrzebuje liczb w pierwszej kolumnie wykresu line albo scatter (prawdziwa skala x) — pominięta.",
+    "bandIgnored": "band rysuje tylko wykres line — w „{type}” pominięte.",
+    "badBand": "Nie rozumiem „band: {text}” — trzy nazwy serii: środkowa, dolna, górna (przykład: band: średnia min max).",
+    "axisIgnored": "Oś {axis}: zakres i krok nie działają w tym wykresie („{type}”; x potrzebuje liczb w pierwszej kolumnie wykresu line albo scatter) — pominięte."
   },
   "template": {
     "chartTitle": "Tytuł wykresu",

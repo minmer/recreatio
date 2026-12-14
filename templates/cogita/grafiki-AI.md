@@ -6,7 +6,7 @@ Ten przewodnik mówi, jak w tekstach Recreatio — wpisach bazy wiedzy (Cogita),
 
 1. **Grafika tam, gdzie coś wyjaśnia.** Wykres, gdy liczby się porównuje albo zmieniają w czasie; schemat, gdy rzeczy wynikają z siebie; drzewo, gdy coś się dzieli; oś czasu, gdy liczy się kolejność dat; tabela, gdy porównuje się cechy. Nie wstawiaj grafiki, która powtarza jedno zdanie.
 2. **Dane prawdziwe albo jawnie przykładowe.** Nie wymyślasz liczb; jeśli to przykład, tytuł to mówi. Źródło liczb w `source:`.
-3. **Krótko.** Do 8 serii na wykresie (punkty: do 3), do 200 wierszy, do 6 funkcji, do 80 pól w schemacie, do 120 dat. Więcej — podziel na dwie grafiki.
+3. **Krótko.** Do 8 serii na wykresie (punkty: do 3), do 200 wierszy (linia z liczbami w pierwszej kolumnie — do 400), do 6 funkcji, do 80 pól w schemacie, do 120 dat. Więcej — podziel na dwie grafiki.
 4. **Jedna oś.** Dwie wielkości w różnych jednostkach to dwa wykresy, nigdy jeden z dwiema skalami.
 5. Grafika stoi **jako osobny akapit** (pusta linia przed i po). W JSON-ie nowa linia to `\n`, a cudzysłów w środku `\"`.
 
@@ -42,6 +42,82 @@ source: GUS
 - Dane: pierwszy wiersz to nagłówek (pierwsza kolumna — etykiety, kolejne — nazwy serii), potem wiersze wartości. Rozdzielacz: `|` (najlepiej), `;` albo tabulator — wtedy przecinek jest przecinkiem dziesiętnym (`25,0`); przy rozdzielaczu `,` ułamki z kropką. Puste pole albo `-` = brak wartości (linia ma przerwę).
 - Gdy pierwsza kolumna to liczby (lata), linia ma prawdziwą skalę — odstępy jak w danych.
 - Aplikacja sama dobiera kolory (stała kolejność, sprawdzona dla daltonistów, jasny i ciemny tryb), legendę od dwóch serii, nazwy na końcu linii, podpowiedź pod wskaźnikiem i tabelę „Dane” pod wykresem. Nie podajesz kolorów.
+
+**Odczyt z przyrządu: wartości, niepewność, linie odniesienia (2026-12-14).** Widma, krzywe miareczkowania, TGA, profile energii, korozja w czasie — uczeń ma *odczytać* wartość z wykresu, nie przepisać ją. Każdy klucz opcjonalny; bez nich wykres wygląda dokładnie jak dotąd. Ustawienia stoją przed tabelą (`hline:`/`vline:`/`band:` mogą też stać pod tabelą z `|`).
+
+- `data: on|off` — tabela „Dane” pod wykresem (domyślnie `on`). `data: off` — bez tabeli, bez wartości przy poziomych słupkach (`hbar`), a tekst dla czytnika ekranu podaje tylko tytuł, osie, nazwy serii i linie odniesienia.
+- `pointer: on|off|crosshair` — podpowiedź pod wskaźnikiem (domyślnie `on`: dokładne wartości wiersza). `off` — bez podpowiedzi. `crosshair` — krzyż podąża za myszą/palcem (też strzałki klawiatury) i pokazuje tylko **położenie kursora** w jednostkach osi, zaokrąglone do 1/5 odstępu kresek (kreska co 10 → odczyt co 2), nigdy wartości z danych. Do zadań „odczytaj z wykresu”: `data: off` + `pointer: crosshair`.
+- `x: od..do opis step N`, `y: od..do opis step N` — jak w ```` ```plot ```` (§3): stały zakres, opis osi, kreska co N; każda część osobno (`x: m/z`, `y: 0..14 pH step 2`). Zakres i krok x działają tylko, gdy pierwsza kolumna to liczby (`line`, `scatter`); wtedy kreski x to okrągłe liczby (albo co N) z pionową siatką. Co wystaje poza stały zakres, jest ucięte.
+- Linia z liczbami w pierwszej kolumnie: do **400 wierszy** (inne wykresy i linie z etykietami — do 200; więcej → pierwsze 400/200 i ostrzeżenie). Do 24 wierszy linia ma kropki, powyżej — gładka krzywa bez kropek; `markers: on|off` wymusza jedno albo drugie. Od 201 wierszy kreski osi x to zawsze okrągłe liczby.
+- `hline: <y> <opis>` i `vline: <x> <opis>` — cienka przerywana szara linia z opisem (np. pH 7, punkt równoważnikowy); dowolnie wiele; także w tekście dla czytnika ekranu. Liczba z przecinkiem albo kropką. `hline` w `bar`, `line`, `stacked`, `scatter`; `vline` tylko przy liczbach w pierwszej kolumnie. Zakres osi obejmuje linie odniesienia.
+- **Niepewność (słupki błędów)**: kolumna `±nazwa` w nagłówku to niepewność serii `nazwa` (nie jest osobną serią) — albo komórka `3,1 ± 0,2` (też `+-`, `+/-`). Rysowane w `bar` (szare, na środku słupka), `line` i `scatter` (w kolorze serii); tabela „Dane” pokazuje „3,1 ± 0,2”. Zakres osi obejmuje końce słupków błędów.
+- `band: <seria> <dolna> <górna>` — (tylko `line`) zacieniowany pas między seriami `dolna` i `górna` w kolorze serii `seria`; dolna i górna nie są rysowane jako linie ani w legendzie (zostają w tabeli). Nazwy ze spacjami rozdziel `;`.
+
+````
+```chart Widmo masowe etanolu (przykład)
+type: line
+data: off
+pointer: crosshair
+x: 10..50 m/z step 5
+y: 0..100 intensywność względna [%] step 20
+| m/z | I |
+| 14 | 4 |
+| 15 | 9 |
+| 26 | 8 |
+| 27 | 24 |
+| 29 | 23 |
+| 31 | 100 |
+| 45 | 51 |
+| 46 | 22 |
+```
+````
+
+(Prawdziwe widmo ma setki wierszy — co 0,1 m/z; do 400 wierszy linia jest gładka, bez kropek.)
+
+````
+```chart Miareczkowanie HCl roztworem NaOH (przykład)
+type: line
+x: 0..50 objętość NaOH [ml] step 5
+y: 0..14 pH step 2
+vline: 25 punkt równoważnikowy
+hline: 7 obojętny
+| V | pH |
+| 0 | 1,0 |
+| 20 | 1,9 |
+| 24 | 2,7 |
+| 25 | 7,0 |
+| 26 | 11,3 |
+| 30 | 12,0 |
+| 50 | 12,5 |
+```
+````
+
+````
+```chart Gęstość próbek (pomiary, przykład)
+type: bar
+y: gęstość [g/cm³]
+| Próbka | ρ | ±ρ |
+| A | 2,70 | 0,05 |
+| B | 7,9 | 0,2 |
+| C | 3,1 ± 0,2 | |
+```
+````
+
+````
+```chart Korozja stali w czasie (przykład)
+type: line
+x: czas [dni]
+y: ubytek masy [mg]
+band: średnia; min; max
+| dzień | średnia | min | max |
+| 0 | 0 | 0 | 0 |
+| 10 | 4,2 | 3,6 | 4,9 |
+| 20 | 8,1 | 7,0 | 9,3 |
+| 30 | 12,4 | 10,8 | 14,1 |
+```
+````
+
+Import (podgląd i `check_import`) ostrzega o: nieznanym `data`/`pointer`/`markers`, `hline`/`vline` bez liczby albo w wykresie, który ich nie rysuje, kolumnie `±nazwa` bez serii `nazwa`, niepewności, która nie jest liczbą nieujemną, `band` z nieznanymi nazwami albo poza `line`, zakresie osi tam, gdzie nie działa.
 
 ## 3. Wykres funkcji — ```plot
 
