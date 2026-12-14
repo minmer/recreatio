@@ -429,3 +429,45 @@ The stored needs are unchanged; only the drawing changed.
 ## L13 — Criteria conditions under "when" (bug fix 2026-12-14)
 
 The format text (s22Criteria) documented `{"id", "name", "required", "when": {…}}`, but `readCriteria` read the condition from the criterion itself, so every `when` criterion arrived empty and was reported as `workspace.criterionInvalid` (58 criteria in the eight Chemia labs). The reader now takes `when` (flat keys still read as a fallback, `when` wins); the export writes `when`. No data migration: old flat criteria read the same and are rewritten as `when` on the next save/export. Regression: app-workspace-evidence-check §5b (import, validation, round trip, section-specific and multi-finding assessment).
+
+## L14–L19 — review of "05 · Tajemnica pomarańczowej rzeki" on a phone (2026-12-14)
+
+L14. **{{…}} in every text.** Cause: only some views used `WsMarkup`; the brief lists (objective, constraints = „Warunki", success) went
+    through `TexText`/plain text, hints, conclusions in the summary, the solution, the deliverable text and model, criteria feedback,
+    section texts and resource texts through plain `Markup` — so `{{material:@chem/ark/materialy-wspolne#r-bhp}}` stood there raw.
+    Now one pure function `viewMarkup` (`workspaceLab.ts`) prepares every learner text: `{{material:id}}` (own or `@sheet#id`) → a
+    link with the material's title, drawn as a small chip (CSS on `a[href^="#wsp-material:"]`) that opens the same material dialog;
+    unresolvable → nothing; `{{finding:x}}` where no value can be filled in → "…"; any other leftover placeholder → nothing. Never
+    braces. `WsMarkup` uses it everywhere (also `inline` for list items), `wsPlain` for one-line summaries, and the print
+    (`paperText`/`keyText`, now also the brief) the plain mode. The validator: `markupOf` also lists criteria feedback and section
+    texts; `workspace.statementPlaceholder` now checks EVERY text — in a statement `{{value}}`/`{{finding:}}`/`{{material:}}`,
+    elsewhere `{{finding:<known>}}`/`{{material:}}` (`{{value}}` outside a statement is reported); `materialUnknown` was already
+    per field. Message reworded ("a statement or text"). The import blocks on both (must), as before.
+L15. **Start tasks on top** (owner's decision). `mapLayout.ts` step 2 no longer pulls a task without prerequisites down to just above its
+    first use: every such task has level 0, i.e. the top row(s); lanes carry the long lines. Lanes, trunks, ports, crossing
+    minimisation, the grid of unlinked tasks and highlighting are unchanged. Authored numbers stay. An open entry task — no incoming
+    line, at least one outgoing line, available, not done — carries „Start here" (play icon + word, under the title, also in the
+    selected-task card and the node's tooltip). Tasks without any link (the grid) do not get it: they are doable any time and 16 of
+    them all saying „Start here" said nothing. Note: the grid still stands above the graph (kept as decided in L12), so with many
+    unlinked tasks the marked start of the way is below them — say if the grid should move under the start row.
+L16. **Node size and phones.** `NODE_H` 64 → 88; a node is: number above the state glyph on the left, the title in up to three lines,
+    „Start here" across the bottom. Full title on tap: the selected-task card (and the list view, which never truncated). A tap now
+    also brings that card into view (under a long map on a phone it was off screen). A narrow box gets two narrower nodes (≥ 120 px)
+    instead of one; if the drawing (with its lanes) is still wider than the box, `layoutMap` is tried `compact` (each row centred on
+    its own instead of pulled to its neighbours — as wide as its widest row), then with fewer nodes per row, down to one column;
+    otherwise the narrowest. Measured at 360 px (drive section 10, 13 nodes, 4 roots): before 480 px drawing in a 294 px box,
+    now 212 px — one column, the four start tasks first. Wide screens: unchanged (the first try fits).
+L17. **Numbers in the learner's language.** `fmtDecimal` (core/i18n, next to `fmtNumber`): up to 10 decimals, decimal comma in pl/de,
+    thousands only from 10 000 and with a narrow no-break space (U+202F) in pl/de, en as `Intl`. `fmtDecimalText` gives a pure decimal
+    written as text ("0.20") the comma without touching its digits. Used for dataset cells (learner and print), shared values and
+    every finding value (`findingText` → `{{value}}`, notebook, key). Display only: stored values unchanged; `checkNumber`/`readNumber`
+    and `parseDecimal` already accept "4,5" and "4.5" (tested).
+L18. **Materials while answering.** Verified: rows in „Materiały do tego zadania" are `<details>` — open in place, several at once, close
+    again, nothing re-mounts (answers and step stay). Missing was a way in from the question: every unanswered question card of an
+    extended workspace now has a „Materiały" chip row (the task's `uses`); a chip opens the material in a dialog over the card
+    (`MaterialChips`, the same dialog as the text chips; a locked material says so). The state lives in the row, outside
+    `ContextQuestion`, so the typed answer and the step stay (drive: typed „4,5", opened and closed, still „4,5", same scroll).
+L19. **`uses` on a question item** (optional): ids from the task's `uses`; when present, only those are the card's chips. Read/written by
+    `readContent`/`contentJson` (written only when non-empty — old documents export unchanged); shared `@sheet#id` there are fetched
+    like any; an id naming nothing is `workspace.materialUnknown`. Format text `s25Labs` (3 languages), `guide-workspaces` §17,
+    regenerated `ksiazka-AI.md`, `ImportFormats.json`, `ImportCheck.js`/`.locales.json`; `AiMcp.WorldChecks.cs` wording.

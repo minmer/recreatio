@@ -25,6 +25,12 @@
  *      öffnet oben mit dem ersten Stück ganz, rollt bis zum Ende, die Leiste verdeckt nichts; nach dem Neuladen keine Einführung,
  *      die gewählte Liste bleibt
  * </code>
+ * 2026-12-14 (L14–L19) — dazu:
+ * <code>
+ *  10  ein Labor mit 12 Aufgaben und vier Einstiegen auf einem Telefon von 360 px, Polnisch: Einstiege oben mit „Zacznij tutaj",
+ *      der volle Titel in der Karte, {{material:…}} als Chip in den Warunki, Material an der Frage (Schritt und Eingabe bleiben),
+ *      Zahlen der Tabelle mit Komma; Bilder `lab360-*.png`
+ * </code>
  *   node scripts/fullpage-drive.mjs [bilder-ordner]
  * Endet mit 1, wenn etwas nicht stimmt. Kein Dienst, keine Datenbank. Nicht Teil von `app:check` (braucht einen Browser).
  */
@@ -66,6 +72,28 @@ fall.phases = [
 sample.entities.push({ ref: '@c/t1', kinds: ['@ws/k/topic'], data: { name: 'Story topic' } });
 sample.episodes = [1, 2, 3, 4, 5, 6].map((n) => ({ ref: `@c/ep/${n}`, name: `0${n} · Od rudy do surowca, część ${n}`, kind: 'story', segments: [{ id: 'a', name: 'Wejście', text: 'Tekst' }] }));
 const ITEMS = [...sample.worksheets.map((w) => `worksheet:${w.ref}`), ...sample.episodes.map((e) => `episode:${e.ref}`)];
+/* 10 (2026-12-14, L14–L19) — ein Labor mit 12 Aufgaben und vier Einstiegen (1, 2, 3, 7; 1 und 7 werden erst spät gebraucht), langen
+   polnischen Titeln, einer Datentabelle mit Dezimalzahlen, einem gemeinsamen Material im Auftrag und Material an der Frage. Nicht unter
+   den zehn Wegen (nach ITEMS angehängt), eigener Weg `?m=lab`, auf Polnisch. */
+sample.entities.push({ ref: '@ws/q/lab-ph', kinds: ['question'], data: { form: 'number', prompt: 'Jakie pH ma woda w punkcie A?', answers: ['4.5'], tolerance: 0.01, group: 'ws/g-from-fall', scope: 'worksheet', owner: '@ws/lab' } });
+const LAB_TITLES = ['Odczytaj dane z tabeli pomiarów w trzech punktach', 'Oblicz kwasowość do drugiego miejsca po przecinku', 'Sprawdź kalibrację pehametru przed pomiarem', 'Porównaj kwasowość z normą dla wód powierzchniowych',
+  'Wskaż punkt, w którym zmiana jest największa', 'Połącz wyniki z mapą zrzutów ścieków', 'Przeczytaj notatkę inspektora ochrony środowiska', 'Sformułuj hipotezę o źródle pomarańczowego koloru',
+  'Zaplanuj dodatkowy pomiar, który ją rozstrzygnie', 'Oceń niepewność swoich wniosków', 'Napisz krótki komunikat dla mieszkańców', 'Zbierz argumenty do raportu końcowego'];
+const LAB_NEEDS = { t4: ['t2', 't3'], t5: ['t4'], t6: ['t1', 't5'], t8: ['t6', 't7'], t9: ['t8'], t10: ['t9'], t11: ['t10'], t12: ['t11'] };
+sample.worksheets.push({ ref: '@ws/lab-lib', name: 'Materiały wspólne (próba)', resources: [{ id: 'r-bhp', name: 'Karta BHP', kind: 'reference', text: 'Rękawice, okulary, fartuch. Odczynniki tylko pod dygestorium.' }] });
+sample.worksheets.push({
+  ref: '@ws/lab', name: 'Tajemnica rzeki (próba)', subject: 'Chemia',
+  brief: { role: 'technik laboratorium środowiskowego', objective: 'Ustal, skąd pochodzi pomarańczowy kolor rzeki.', context: 'Mieszkańcy zgłaszają, że rzeka zmieniła kolor.',
+    constraints: ['Pracuj w rękawicach — {{material:@ws/lab-lib#r-bhp}}', 'Nie wylewaj odczynników do zlewu.'], success: ['Każdy wniosek opiera się na pomiarze.'] },
+  resources: [{ id: 'r-data', name: 'Pomiary z trzech punktów', kind: 'dataset', table: { columns: ['Punkt', 'pH', 'Przewodność'], rows: [['A', 4.5, 0.2], ['B', '6.85', 12345.5], ['C', 7, 1.25]] } }],
+  findings: [{ id: 'f-ph', name: 'Kwasowość w punkcie A', type: 'number', task: 't2', question: '@ws/q/lab-ph', statement: 'Woda w punkcie A ma pH {{value}}.' }],
+  phases: [{ id: 'p1', name: 'Śledztwo', purpose: 'core', tasks: LAB_TITLES.map((title, i) => {
+    const id = `t${i + 1}`;
+    if (id === 't2') return { id, title, uses: ['r-data', '@ws/lab-lib#r-bhp'], content: [{ text: 'Policz z tabeli {{material:r-data}}.' }, { question: '@ws/q/lab-ph', finding: 'f-ph' }] };
+    return { id, title, ...(LAB_NEEDS[id] === undefined ? {} : { needs: LAB_NEEDS[id] }), content: [{ text: `Krok ${i + 1}.` }] };
+  }) }],
+  deliverable: { title: 'Raport', needs: ['t12'], write: true }
+});
 
 await writeFile(join(work, 'entry.tsx'), `
 import { createElement as h, useState } from 'react';
@@ -87,6 +115,7 @@ import '${app}cogita/cogita.css';
 /* Wie beim Eigentümer: Deutsch. */
 registerLang('en', ${JSON.stringify(await readLang('en'))});
 registerLang('de', ${JSON.stringify(await readLang('de'))});
+registerLang('pl', ${JSON.stringify(await readLang('pl'))});
 setAppLang('de', false);
 const base = ${JSON.stringify(sample)};
 function Inner() {
@@ -100,8 +129,11 @@ const lib = made.lib;
 const cards = await lib.cards();
 const cg = { lib, name: 'P', writes: false, keyOf: async () => undefined, keyIn: async () => undefined, sources: [], me: null, who: null, href: () => '#' };
 const m = new URLSearchParams(location.search).get('m');
+if (m === 'lab') setAppLang('pl', false);
+const labDoc = lib.docs('worksheet').find((d) => d.data.name === 'Tajemnica rzeki (próba)');
 const sheetDoc = lib.docs('worksheet').find((d) => d.data.name === 'Drop test');
-const inner = m === 'frame' ? h(FullFrame, { title: 'Ramka', button: true, what: 'probe' }, h(Inner))
+const inner = m === 'lab' ? h(CogitaContext.Provider, { value: cg }, h(WorksheetRun, { worksheet: readWorksheet(labDoc.id, labDoc.data), mode: 'learn', learner: null, onClose: () => undefined, backLabel: 'Arkusze' }))
+  : m === 'frame' ? h(FullFrame, { title: 'Ramka', button: true, what: 'probe' }, h(Inner))
   : m === 'route' ? h(CogitaContext.Provider, { value: cg }, h('p', { 'data-probe-above': '' }, 'Above the workspace.'),
       h(WorksheetRun, { worksheet: readWorksheet(sheetDoc.id, sheetDoc.data), mode: 'learn', learner: null, onClose: () => undefined, backLabel: 'Arkusze' }))
   : h(ChooseBody, { config: chooseRead({ library: 'lib-1', items: JSON.stringify(${JSON.stringify(ITEMS)}) }), ctx: { moduleId: 'm', size: partSize({ colSpan: 6, rowSpan: 3 }) }, lib, cg, learner: null, cards, line: null });
@@ -383,6 +415,74 @@ try {
     await page.evaluate(`document.querySelector('[data-fullframe-back]').click()`);
     await wait(500);
     check(`${name}: FullFrame ‹ — the app as before`, await state(), closed);
+    await page.close();
+  }
+  /* 10 — L14–L19 auf einem Telefon von 360 px, auf Polnisch: Einstiege oben mit „Zacznij tutaj", Titel in bis zu drei Zeilen,
+     {{material:…}} als Chip in den Warunki, Material an der Frage (Antwort bleibt), Zahlen mit Komma. */
+  {
+    const name = 'lab360';
+    const page = await browser.newPage({ width: 360, height: 740, mobile: true });
+    const ev = async (x) => JSON.parse(await page.evaluate(x));
+    const shot = async (n) => { if (shots !== null) await writeFile(join(shots, `${name}-${n}.png`), Buffer.from(await page.screenshot({}), 'base64')); };
+    await page.navigate(`${origin}?m=lab`);
+    await wait(2500);
+    await page.evaluate(`localStorage.clear()`);
+    await page.navigate(`${origin}?m=lab`);
+    await wait(2500);
+    const introTxt = await ev(`JSON.stringify(document.querySelector('[data-wsp-intro]')?.innerText ?? null)`);
+    check(`${name}: the introduction — no braces anywhere; „Warunki" shows the shared material as a chip with its title`, [introTxt !== null && !introTxt.includes('{{'), await ev(`JSON.stringify([...document.querySelectorAll('[data-wsp-constraints] a[href^="#wsp-material:"]')].map((a) => a.textContent))`)], [true, ['Karta BHP']]);
+    await shot('intro');
+    await page.evaluate(`document.querySelector('[data-wsp-constraints] a[href^="#wsp-material:"]').click()`);
+    await wait(500);
+    check(`${name}: tapping the chip opens the material in a dialog`, await ev(`JSON.stringify(document.querySelector('[data-wsp-material-open]')?.getAttribute('data-wsp-material-open') ?? null)`), '@ws/lab-lib#r-bhp');
+    await shot('intro-material');
+    await page.evaluate(`document.querySelector('.wk-modal .wk-modal-x').click()`);
+    await wait(300);
+    await page.evaluate(`document.querySelector('[data-wsp-intro-start]').click()`);
+    await wait(800);
+    const nodes = await ev(`JSON.stringify([...document.querySelectorAll('[data-wsp-map-node]')].map((b) => { const fo = b.closest('foreignObject'); const t = b.querySelector('.wsp-map-title'); return { id: b.getAttribute('data-wsp-map-node'), y: Number(fo.getAttribute('y')), start: b.hasAttribute('data-wsp-start'), cut: t.scrollHeight > t.clientHeight + 1, lines: Math.round(t.clientHeight / parseFloat(getComputedStyle(t).lineHeight)) }; }))`);
+    const roots = ['t1', 't2', 't3', 't7'];
+    const rootY = Math.max(...nodes.filter((n) => roots.includes(n.id)).map((n) => n.y));
+    const restY = Math.min(...nodes.filter((n) => !roots.includes(n.id)).map((n) => n.y));
+    check(`${name}: 13 nodes; the four start tasks (1, 2, 3, 7) stand above every other task`, [nodes.length, rootY < restY], [13, true]);
+    check(`${name}: „Zacznij tutaj" on exactly the open start tasks`, nodes.filter((n) => n.start).map((n) => n.id).sort(), roots);
+    note(`${name}: map rows ${[...new Set(nodes.map((n) => n.y))].length}; titles still cut after 2–3 lines: ${nodes.filter((n) => n.cut).map((n) => n.id).join(', ') || 'none'}; lines ${nodes.map((n) => `${n.id}:${n.lines}`).join(' ')}`);
+    note(`${name}: map box ${await ev("JSON.stringify(document.querySelector('.wsp-map').clientWidth)")} px, drawing ${await ev("JSON.stringify(Math.round(document.querySelector('.wsp-map-canvas').getBoundingClientRect().width))")} px, node width ${await ev("JSON.stringify(Number(document.querySelector('.wsp-map-canvas foreignObject').getAttribute('width')))")} px`);
+    check(`${name}: the map never runs over the right edge (it scrolls in its own box)`, await ev(OVERFLOW('.wsp-map-wrap')), { page: false, out: [] });
+    await shot('map');
+    for (const k of [1, 2, 3]) { await page.evaluate(`(() => { const m = document.querySelector('.wsp-map'); window.scrollTo(0, m.getBoundingClientRect().top + window.scrollY - 60 + ${(k - 1) * 520}); })()`); await wait(200); await shot(`map-${k}`); }
+    await page.evaluate('window.scrollTo(0, 0)');
+    await page.evaluate(`document.querySelector('[data-wsp-map-node="t2"]').click()`);
+    await wait(400);
+    await wait(500);
+    check(`${name}: tapping a node shows its FULL title in the card, and the card comes into view under the long map`, [await ev(`JSON.stringify(document.querySelector('[data-wsp-map-card] .wsp-map-card-title')?.innerText.includes('Oblicz kwasowość do drugiego miejsca po przecinku') ?? false)`), await ev(`JSON.stringify((() => { const r = document.querySelector('[data-wsp-map-card]').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; })())`)], [true, true]);
+    await shot('map-card');
+    await page.evaluate(`document.querySelector('[data-wsp-map-open="t2"]').click()`);
+    await wait(1200);
+    check(`${name}: the question card carries a „Materiały" chip row (the task's two materials)`, await ev(`JSON.stringify([...document.querySelectorAll('[data-wsp-q-material]')].map((b) => b.textContent))`), ['Pomiary z trzech punktów', 'Karta BHP']);
+    const input = `document.querySelector('[data-wsp-question] input:not([type=hidden]), [data-wsp-question] textarea')`;
+    const hasInput = await ev(`JSON.stringify(${input} !== null)`);
+    if (hasInput) {
+      await page.evaluate(`(() => { const el = ${input}; el.focus(); const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set; set.call(el, '4,5'); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+      await wait(200);
+    }
+    await shot('task');
+    const before = await ev(`JSON.stringify([window.scrollY, document.querySelector('[data-wsp-question]')?.getAttribute('data-wsp-question-state')])`);
+    await page.evaluate(`document.querySelector('[data-wsp-q-material="r-data"]').click()`);
+    await wait(500);
+    const cells = await ev(`JSON.stringify([...document.querySelectorAll('[data-wsp-material-open] td')].map((td) => td.textContent))`);
+    check(`${name}: the material opens over the card; numbers in Polish (4,5 · 0,2 · 6,85 · 12 345,5 · 1,25), no dot`, [cells.includes('4,5'), cells.includes('0,2'), cells.includes('6,85'), cells.some((c) => /^12.345,5$/.test(c)), cells.includes('1,25'), cells.some((c) => /\d\.\d/.test(c))], [true, true, true, true, true, false]);
+    await shot('task-material');
+    await page.evaluate(`document.querySelector('.wk-modal .wk-modal-x').click()`);
+    await wait(300);
+    const after = await ev(`JSON.stringify([window.scrollY, document.querySelector('[data-wsp-question]')?.getAttribute('data-wsp-question-state')])`);
+    check(`${name}: closing it keeps the step and the scroll position${hasInput ? ' and the typed answer' : ''}`, [after, hasInput ? await ev(`JSON.stringify(${input}.value)`) : '4,5'], [before, '4,5']);
+    await page.evaluate(`document.querySelector('[data-wsp-tab-btn="materialy"]').click()`);
+    await wait(500);
+    await page.evaluate(`document.querySelectorAll('[data-wsp-pane="materialy"] [data-wsp-fold] > summary').forEach((s) => { if (!s.parentElement.open) s.click(); })`);
+    await wait(300);
+    await shot('resources');
+    check(`${name}: nothing on the resources tab runs over the right edge`, await ev(OVERFLOW('[data-wsp-pane="materialy"]')), { page: false, out: [] });
     await page.close();
   }
 } finally {

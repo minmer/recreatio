@@ -355,7 +355,7 @@ const W = ore.plan;
   const asList = list(listStore);
   check('the list stays available — chosen once, remembered (group "view")', [/data-wsp-view="list"/.test(asList), count(asList, 'data-wsp-fold="phase:'), count(asList, 'data-wsp-map-node=')], [true, 2, 0]);
   const svgW = Number(/<svg class="wsp-map-canvas" width="(\d+(?:\.\d+)?)"/.exec(map)?.[1] ?? 0);
-  check('narrow screens: the map is drawn at its own size in a scrolling box (no squeeze), nodes 84 px tall (three title lines + the start mark)', [/class="wsp-map"/.test(map), svgW > 0, /<foreignObject[^>]*height="84"/.test(map)], [true, true, true]);
+  check('narrow screens: the map is drawn at its own size in a scrolling box (no squeeze), nodes 88 px tall (three title lines + the start mark)', [/class="wsp-map"/.test(map), svgW > 0, /<foreignObject[^>]*height="88"/.test(map)], [true, true, true]);
   check('river (one task, only an edge into the result): no map, the list as before', [M.hasMap(river.ws), /data-wsp-map=/.test(wrap(h(M.TaskList, { plan: river.plan, whole: river.plan, state: st0, progress: M.workspaceProgress(river.plan, st0), keep: true, ignoreLocks: false, onOpen: () => undefined })))], [false, false]);
 
   const ctx = (plan, pos) => ({ whole: plan, shown: plan, mode: 'learn', learner: null, position: pos, state: M.readWorkspaceState(pos), write: () => undefined, keep: false, ignoreLocks: false, cards: [], openTask: () => undefined, openTab: () => undefined, toList: () => undefined });
@@ -551,6 +551,13 @@ const W = ore.plan;
   pd = M.mergePosition(pd, M.positionDone(W, pd, 't-look', 2));
   const m1 = mapS(M.readWorkspaceState(pd));
   check('"Start here" disappears once the entry task is done (t-mass is next, but it is not an entry task)', (m1.match(/data-wsp-start-mark=""/g) ?? []).length, 0);
+  const freeDoc = clone(LAB);
+  freeDoc.worksheets.find((w) => w.ref === '@lab/ws/ore').phases[0].tasks.push({ id: 't-free', title: 'Anytime reading', content: [{ text: 'Read.' }] });
+  const F = await load(freeDoc, 'lab-free');
+  const fo = F.by('lab/ws/ore');
+  const mapF = draw(h(M.InFullFrame.Provider, { value: true }, h(M.CogitaContext.Provider, { value: ctxValue(F.lib) }, h(M.OpenStoreContext.Provider, { value: store },
+    h(M.TaskList, { plan: fo.plan, whole: fo.plan, state: st0, progress: M.workspaceProgress(fo.plan, st0), keep: true, ignoreLocks: false, onOpen: () => undefined, onResult: () => undefined, last: null })))));
+  check('"Start here" not on a task without any link (it stands in the grid on top, doable any time) — only on the start of a way', [/data-wsp-map-node="t-free"/.test(mapF), [...mapF.matchAll(/data-wsp-map-node="([^"]+)"[^>]*data-wsp-start="true"/g)].map((x) => x[1])], [true, ['t-look']]);
   check('the map keeps the authored numbers (1, 2, 3 on the nodes)', [...m0.matchAll(/<span class="wsp-map-n">(\d+)<\/span>/g)].map((x) => x[1]), ['1', '2', '3']);
 }
 

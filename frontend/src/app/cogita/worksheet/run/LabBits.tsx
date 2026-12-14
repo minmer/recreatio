@@ -247,8 +247,10 @@ export function AddedCard({ plan, state, finding, onOpen }: { plan: WorkspacePla
 /* -- Die Karte der Aufgaben --------------------------------------------------------------------------------------------- */
 
 const NODE_W = 152;
+/* L16 — ein schmaler Schirm (Telefon, 360 px): lieber zwei schmalere Karten je Reihe als eine — nie schmaler als das. */
+const NODE_W_MIN = 120;
 /* L16 — Platz für einen Titel in bis zu drei Zeilen und die Marke „Hier anfangen“. */
-const NODE_H = 84;
+const NODE_H = 88;
 const GAP_X = 16;
 const GAP_Y = 44;
 const PAD = 10;
@@ -282,34 +284,67 @@ export function TaskMap({ plan, whole, state, progress, ignoreLocks, initial, on
   const nodes = layout.nodes.filter((n) => shownIds.has(n.id));
   /* Wie viele Knoten in eine Reihe passen — gemessen am Kasten (im Effekt, nie beim Zeichnen); vor dem Messen ROW_MAX. */
   const box = useRef<HTMLDivElement | null>(null);
-  const [fit, setFit] = useState<number | null>(null);
+  const [fit, setFit] = useState<{ readonly n: number; readonly w: number; readonly room: number } | null>(null);
   useEffect(() => {
     const el = box.current;
     if (el === null || typeof ResizeObserver === 'undefined') return undefined;
-    const measure = () => setFit(Math.max(1, Math.floor((el.clientWidth - PAD * 2 + GAP_X) / (NODE_W + GAP_X))));
+    const measure = () => {
+      const room = el.clientWidth - PAD * 2;
+      const full = Math.floor((room + GAP_X) / (NODE_W + GAP_X));
+      const two = Math.floor((room - GAP_X) / 2);
+      setFit(full >= 2 ? { n: full, w: NODE_W, room } : two >= NODE_W_MIN ? { n: 2, w: Math.min(NODE_W, two), room } : { n: 1, w: NODE_W, room });
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const rowMax = Math.min(ROW_MAX, fit ?? ROW_MAX);
   /* Die Zeichnung (mapLayout.ts): nur unmittelbare Abhängigkeiten, Linien in eigenen Spuren statt hinter Karten, eigene Anschlüsse je
-     Linie, wenig Kreuzungen; eine zu breite Stufe bricht nach rowMax Karten um (Fahrt L7). */
-  const drawn = useMemo(() => layoutMap(nodes.map((n) => n.id), layout.edges, { nodeW: NODE_W, nodeH: NODE_H, gapX: GAP_X, gapY: GAP_Y, pad: PAD, rowMax }),
-    [layout, rowMax, nodes.map((n) => n.id).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { width, height, pos } = drawn;
-  const pairs = drawn.edges;
+     Linie, wenig Kreuzungen; eine zu breite Stufe bricht nach rowMax Karten um (Fahrt L7). L16 — passt die Zeichnung (mit den Spuren der
+     langen Linien) nicht in den Kasten, dann dicht (jede Reihe mittig), dann weniger Karten je Reihe, bis sie passt (auf dem Telefon notfalls eine Spalte: lieber nach unten
+     rollen als quer); passt keine, die schmalste. */
+  const drawn = useMemo(() => {
+    const ids = nodes.map((n) => n.id);
+    const run = (rowMax: number, nodeW: number, compact = false) => ({ rowMax, nodeW, out: layoutMap(ids, layout.edges, { nodeW, nodeH: NODE_H, gapX: GAP_X, gapY: GAP_Y, pad: PAD, rowMax, compact }) });
+    if (fit === null) return run(ROW_MAX, NODE_W);
+    const fits = (x: ReturnType<typeof run>) => x.out.width <= fit.room + PAD * 2 + 1;
+    const tries: ReturnType<typeof run>[] = [];
+    for (let k = Math.min(ROW_MAX, fit.n); k >= 1; k -= 1) {
+      const w = k === 1 ? Math.min(NODE_W, Math.max(NODE_W_MIN, fit.room)) : fit.w;
+      for (const compact of [false, true]) {
+        const one = run(k, w, compact);
+        if (fits(one)) return one;
+        tries.push(one);
+      }
+    }
+    return tries.reduce((a, b) => (b.out.width < a.out.width ? b : a));
+  }, [layout, fit, nodes.map((n) => n.id).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { rowMax, nodeW } = drawn;
+  const { width, height, pos } = drawn.out;
+  const pairs = drawn.out.edges;
   /* Die gewählte (oder unter dem Zeiger liegende) Aufgabe hebt ihre eigenen Linien hervor: was sie braucht, wofür sie gebraucht wird. */
   const [hover, setHover] = useState<string | null>(null);
   const avail = useMemo(() => taskAvailability(ws, state.done), [ws, state.done]);
   const next = progress.next;
   const [selected, setSelected] = useState<string | null>(() => (initial !== null && pos.has(initial) ? initial : next ?? nodes[0]?.id ?? null));
+  /* L16 — ein Tipp auf eine Karte: ihre Beschreibung (voller Titel, Orientierung, Öffnen) kommt in Sicht, auch unter einer langen Karte
+     auf dem Telefon; nur nach einer Wahl, nie beim Öffnen der Karte. */
+  const card = useRef<HTMLElement | null>(null);
+  const [picked, setPicked] = useState(0);
+  const pick = (id: string) => { setSelected(id); setPicked((n) => n + 1); };
+  useEffect(() => {
+    if (picked === 0) return;
+    const el = card.current;
+    if (el === null || typeof el.scrollIntoView !== 'function') return;
+    const r = el.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > (window.innerHeight || 0)) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [picked]);
   /* Die gewählte Aufgabe steht beim Zurückkehren in der Mitte des Ausschnitts (ein schmaler Schirm rollt quer). */
   useEffect(() => {
     const el = box.current;
     const p = selected === null ? undefined : pos.get(selected);
     if (el === null || p === undefined || el.scrollWidth <= el.clientWidth) return;
-    el.scrollLeft = Math.max(0, p.x + NODE_W / 2 - el.clientWidth / 2);
+    el.scrollLeft = Math.max(0, p.x + nodeW / 2 - el.clientWidth / 2);
   }, [rowMax]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const glyphOf = (id: string): GlyphState => {
@@ -320,8 +355,10 @@ export function TaskMap({ plan, whole, state, progress, ignoreLocks, initial, on
   };
   const stateText = (g: GlyphState): string => (g === 'done' ? t('cogitaWorkspace.list.done') : g === 'locked' ? t('cogitaWorkspace.lab.map.locked')
     : g === 'progress' ? t('cogitaWorkspace.lab.map.progress') : t('cogitaWorkspace.lab.map.ready'));
-  /* L15 — offene Einstiege: ohne Voraussetzung, verfügbar, nicht erledigt → die Marke „Hier anfangen“ (Zeichen + Wort, nicht nur Farbe). */
-  const entry = useMemo(() => new Set(nodes.map((n) => n.id).filter((id) => id !== DELIVERABLE && !layout.edges.some((e) => e.to === id && shownIds.has(e.from)))),
+  /* L15 — offene Einstiege: ohne Voraussetzung, aber Anfang eines Wegs (eine Aufgabe ohne jede Linie steht im Raster oben und ist jederzeit
+     machbar — dort sagte die Marke nichts), verfügbar, nicht erledigt → „Hier anfangen“ (Zeichen + Wort, nicht nur Farbe). */
+  const entry = useMemo(() => new Set(nodes.map((n) => n.id).filter((id) => id !== DELIVERABLE && !layout.edges.some((e) => e.to === id && shownIds.has(e.from))
+    && layout.edges.some((e) => e.from === id && shownIds.has(e.to)))),
     [layout, shownIds, nodes.map((n) => n.id).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const startsHere = (id: string, g: GlyphState): boolean => entry.has(id) && (g === 'ready' || g === 'progress');
   const focus = hover ?? selected;
@@ -332,7 +369,7 @@ export function TaskMap({ plan, whole, state, progress, ignoreLocks, initial, on
 
   return (
     <div className="wsp-map-wrap" data-wsp-map={nodes.length}>
-      <div className="wsp-map" ref={box} role="group" aria-label={t('cogitaWorkspace.lab.map.label')}>
+      <div className={`wsp-map${nodeW < NODE_W ? ' is-narrow' : ''}`} ref={box} role="group" aria-label={t('cogitaWorkspace.lab.map.label')}>
         <svg className="wsp-map-canvas" width={width} height={height} viewBox={`0 0 ${width} ${height}`} data-wsp-map-edges={pairs.length}>
           <defs>
             <marker id="wsp-map-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -359,15 +396,14 @@ export function TaskMap({ plan, whole, state, progress, ignoreLocks, initial, on
             const start = startsHere(n.id, g);
             const prepText = prep === undefined ? '' : ` · ${prep.mastered >= prep.total ? t('cogitaTeach.preparedAll') : t('cogitaTeach.prepared', { n: prep.mastered, count: prep.total })}`;
             return (
-              <foreignObject key={n.id} x={p.x} y={p.y} width={NODE_W} height={NODE_H}>
+              <foreignObject key={n.id} x={p.x} y={p.y} width={nodeW} height={NODE_H}>
                 <button type="button" className={`wsp-map-node ws-purpose-${purpose} is-${g}${isResult ? ' is-result' : ''}${n.id === selected ? ' is-selected' : ''}${n.id === next ? ' is-next' : ''}${start ? ' is-start' : ''}`}
-                  aria-pressed={n.id === selected} title={`${title} — ${stateText(g)}${start ? ` · ${t('cogitaWorkspace.lab.map.startHere')}` : ''}${prepText}`} onClick={() => setSelected(n.id)}
+                  aria-pressed={n.id === selected} title={`${title} — ${stateText(g)}${start ? ` · ${t('cogitaWorkspace.lab.map.startHere')}` : ''}${prepText}`} onClick={() => pick(n.id)}
                   onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(n.id)} onBlur={() => setHover(null)}
                   {...(prep === undefined ? {} : { 'data-wsp-prepared': `${prep.mastered}/${prep.total}` })}
                   data-wsp-map-node={n.id} data-wsp-task-state={g === 'done' ? 'done' : g === 'locked' ? 'locked' : 'available'} data-wsp-start={start || undefined}>
-                  <span className="wsp-map-n">{isResult ? <Icon name="trophy" /> : tp?.n}</span>
+                  <span className="wsp-map-side"><span className="wsp-map-n">{isResult ? <Icon name="trophy" /> : tp?.n}</span><StateGlyph state={g} label={stateText(g)} /></span>
                   <span className="wsp-map-title">{title}</span>
-                  <StateGlyph state={g} label={stateText(g)} />
                   {start && <span className="wsp-map-start" data-wsp-start-mark=""><Icon name="play" />{t('cogitaWorkspace.lab.map.startHere')}</span>}
                 </button>
               </foreignObject>
@@ -376,7 +412,7 @@ export function TaskMap({ plan, whole, state, progress, ignoreLocks, initial, on
         </svg>
       </div>
       {sel !== undefined && selGlyph !== null && (
-        <article className={`wsp-map-card is-${selGlyph}`} data-wsp-map-card={sel.id} aria-live="polite">
+        <article ref={card} className={`wsp-map-card is-${selGlyph}`} data-wsp-map-card={sel.id} aria-live="polite">
           <h3 className="wsp-map-card-title">
             <StateGlyph state={selGlyph} label={stateText(selGlyph)} />
             <span className="wsp-map-card-name">{sel.id === DELIVERABLE ? (ws.deliverable?.title || t('cogitaWorkspace.tabs.wynik')) : taskName(t, whole, sel.id)}</span>
@@ -385,7 +421,7 @@ export function TaskMap({ plan, whole, state, progress, ignoreLocks, initial, on
           {selPlan !== undefined && <OrientBlock plan={whole} state={state} task={sel.id} />}
           {selGlyph === 'locked' && selLock !== undefined && (
             <>
-              <LockReasons reasons={selLock.reasons} plan={whole} onOpen={(id) => setSelected(id)} />
+              <LockReasons reasons={selLock.reasons} plan={whole} onOpen={pick} />
               <DoFirst tasks={unlockFrontier(ws, state.done, sel.id)} plan={whole} onOpen={onOpen} />
             </>
           )}

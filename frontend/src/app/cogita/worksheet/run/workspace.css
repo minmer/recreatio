@@ -298,7 +298,7 @@ button.wsp-chip, a.wsp-chip { cursor: pointer; min-height: 2rem; }
 .wsp-map-arrow { fill: var(--wk-line-strong, var(--wk-muted)); }
 .wsp-map-arrow.is-hot { fill: var(--wk-accent); }
 .wsp-map-node {
-  box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--wk-space-1);
+  box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; align-items: center; gap: var(--wk-space-1);
   width: 100%; height: 100%; padding: var(--wk-space-1) var(--wk-space-2); border: 1px solid var(--wk-line); border-left: 5px solid var(--ws-purpose, var(--wk-accent));
   border-radius: var(--wk-radius); background: var(--wk-surface); color: var(--wk-ink); font: inherit; font-size: var(--wk-text-sm); text-align: left; cursor: pointer;
 }
@@ -309,10 +309,12 @@ button.wsp-chip, a.wsp-chip { cursor: pointer; min-height: 2rem; }
 .wsp-map-node.is-next { box-shadow: 0 0 0 2px var(--wk-accent); }
 .wsp-map-node.is-selected { box-shadow: 0 0 0 3px var(--wk-accent); }
 .wsp-map-node.is-result { border-left-color: var(--wk-ok); }
+/* L16 — links die Nummer über dem Zeichen, rechts der Titel in bis zu drei Zeilen, darunter (über die ganze Breite) „Hier anfangen" */
+.wsp-map-side { display: flex; flex-direction: column; align-items: center; gap: var(--wk-space-1); align-self: center; }
+.wsp-map.is-narrow .wsp-map-node { font-size: var(--wk-text-xs); padding-inline: var(--wk-space-1); }
 .wsp-map-n { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--wk-ink-2); }
 .wsp-map-n .ui-icon { width: 1rem; height: 1rem; }
 .wsp-map-title { min-width: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.2; overflow-wrap: break-word; hyphens: auto; }
-.wsp-map-node.is-start .wsp-map-title { -webkit-line-clamp: 2; }
 .wsp-map-node.is-start { border-color: var(--wk-accent); }
 /* L15 — „Hier anfangen": Zeichen + Wort unter dem Titel (nicht nur Farbe) */
 .wsp-map-start { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: var(--wk-space-1); justify-self: start; padding: 0 var(--wk-space-2); border-radius: var(--wk-radius-pill); background: var(--wk-accent); color: var(--wk-on-accent, var(--wk-surface)); font-size: var(--wk-text-xs); font-weight: 700; line-height: 1.5; }

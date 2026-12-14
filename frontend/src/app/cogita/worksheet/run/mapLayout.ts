@@ -31,6 +31,11 @@ export interface MapLayoutOpts {
   readonly rowMax: number;
   /** Breite einer Spur für eine durchlaufende Linie. */
   readonly laneW?: number;
+  /**
+   * L16 — dicht: jede Reihe für sich mittig gesetzt statt zu ihren Nachbarn gezogen (Schritt 6 entfällt) — die Zeichnung ist dann nur so
+   * breit wie ihre breiteste Reihe (Telefon); Spuren bleiben Spuren, Linien biegen nur zwischen den Reihen.
+   */
+  readonly compact?: boolean;
 }
 
 /** Eine Kante a→b fällt weg, wenn b von a auch über einen längeren Weg erreichbar ist. */
@@ -159,7 +164,9 @@ export function layoutMap(ids: readonly string[], edgesIn: readonly MapEdgeIn[],
   const w = (id: string) => (isDummy(id) ? laneW : o.nodeW);
   const gap = (a: string, b: string) => (isDummy(a) || isDummy(b) ? o.gapX / 2 : o.gapX);
   const cx = new Map<string, number>();
-  for (const row of best) { let x = 0; row.forEach((id, i) => { if (i > 0) x += gap(row[i - 1]!, id); cx.set(id, x + w(id) / 2); x += w(id); }); }
+  const rowWidths = best.map((row) => row.reduce((s, id, i) => s + w(id) + (i > 0 ? gap(row[i - 1]!, id) : 0), 0));
+  const widest = Math.max(0, ...rowWidths);
+  best.forEach((row, l) => { let x = o.compact === true ? (widest - rowWidths[l]!) / 2 : 0; row.forEach((id, i) => { if (i > 0) x += gap(row[i - 1]!, id); cx.set(id, x + w(id) / 2); x += w(id); }); });
   const place = (row: string[], want: Map<string, number>) => {
     /* links nach rechts: so nah wie möglich am Wunsch, nie überlappend; dann die Reihe als Ganzes auf den mittleren Wunsch schieben */
     const xs: number[] = [];
@@ -174,7 +181,7 @@ export function layoutMap(ids: readonly string[], edgesIn: readonly MapEdgeIn[],
     const shift = row.reduce((s, id, i) => s + (want.get(id)! - xs[i]!), 0) / Math.max(1, row.length);
     row.forEach((id, i) => cx.set(id, xs[i]! + shift));
   };
-  for (let it = 0; it < 24; it += 1) {
+  for (let it = 0; it < (o.compact === true ? 0 : 24); it += 1) {
     const downward = it % 2 === 0;
     const seq = downward ? best.map((_, i) => i) : best.map((_, i) => best.length - 1 - i);
     for (const l of seq) {
