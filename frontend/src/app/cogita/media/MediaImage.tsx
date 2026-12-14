@@ -17,6 +17,7 @@ import type { MediaDoc } from '../layers/layers';
 import { CogitaContext } from '../ui';
 import { useMediaAccess } from './MediaPlayer';
 import { mediaSource, mediaTypeOf } from './mediaStore';
+import type { CogitaLibrary } from '../store';
 import './media.css';
 
 export interface MediaImageProps {
@@ -30,6 +31,32 @@ export interface MediaImageProps {
 export const showableImage = (media: MediaDoc | null): media is MediaDoc & { file: NonNullable<MediaDoc['file']> } =>
   media !== null && media.file !== undefined && mediaTypeOf(media.mime.trim().toLowerCase()) === 'image';
 
+/*
+  2026-12-14 — EINMAL GEÖFFNET, SOFORT DA: geöffnete Bilder bleiben für die Sitzung offen (je Datei), und der Spieler öffnet die Bilder
+  der nächsten Folien vorab (`preloadImage`) — so erscheint das Bild im selben Augenblick wie der Text der Folie, nicht danach.
+*/
+const opened = new Map<string, Promise<string>>();
+const ready = new Map<string, string>();
+const keyOf = (m: MediaDoc & { file: NonNullable<MediaDoc['file']> }) => `${m.file.library ?? ''}|${m.file.file}`;
+function imageUrl(lib: CogitaLibrary, media: MediaDoc & { file: NonNullable<MediaDoc['file']> }): Promise<string> {
+  const key = keyOf(media);
+  let p = opened.get(key);
+  if (p === undefined) {
+    p = mediaSource(lib, media).then((s) => {
+      ready.set(key, s.url);
+      if (typeof Image !== 'undefined') { const img = new Image(); img.src = s.url; void img.decode?.().catch(() => undefined); }
+      return s.url;
+    });
+    p.catch(() => opened.delete(key));
+    opened.set(key, p);
+  }
+  return p;
+}
+/** Das Bild vorab öffnen und dekodieren (die nächsten Folien einer Geschichte). */
+export function preloadImage(lib: CogitaLibrary, media: MediaDoc | null): void {
+  if (showableImage(media)) void imageUrl(lib, media).catch(() => undefined);
+}
+
 type State = { readonly kind: 'waiting' } | { readonly kind: 'shown'; readonly url: string } | { readonly kind: 'failed' };
 
 export function MediaImage({ media, alt, className }: MediaImageProps) {
@@ -38,13 +65,14 @@ export function MediaImage({ media, alt, className }: MediaImageProps) {
   const lib = ctx?.lib ?? null;
   useMediaAccess(lib);
   const box = useRef<HTMLSpanElement | null>(null);
-  const [near, setNear] = useState(false);
-  const [state, setState] = useState<State>({ kind: 'waiting' });
   const ok = showableImage(media);
   const fileId = ok ? media.file.file : '';
   const owner = ok ? media.file.library ?? '' : '';
+  const known = ok ? ready.get(keyOf(media)) : undefined;
+  const [near, setNear] = useState(known !== undefined);
+  const [state, setState] = useState<State>(known === undefined ? { kind: 'waiting' } : { kind: 'shown', url: known });
 
-  /* Erst in der Nähe des Sichtbaren öffnen (eine lange Geschichte hat viele Bilder). */
+  /* Erst in der Nähe des Sichtbaren öffnen (eine lange Geschichte hat viele Bilder) — ein schon geöffnetes gleich. */
   useEffect(() => {
     if (near || !ok) return undefined;
     const el = box.current;
@@ -55,18 +83,16 @@ export function MediaImage({ media, alt, className }: MediaImageProps) {
   }, [near, ok]);
 
   useEffect(() => {
+    if (!ok || lib === null) return undefined;
+    const have = ready.get(keyOf(media));
+    if (have !== undefined) { setState({ kind: 'shown', url: have }); return undefined; }
     setState({ kind: 'waiting' });
-    if (!ok || lib === null || !near) return undefined;
+    if (!near) return undefined;
     let alive = true;
-    let release: (() => void) | null = null;
-    mediaSource(lib, media).then((s) => {
-      if (!alive) { s.release(); return; }
-      release = () => s.release();
-      setState({ kind: 'shown', url: s.url });
-    }, () => { if (alive) setState({ kind: 'failed' }); });
-    return () => { alive = false; release?.(); };
+    imageUrl(lib, media).then((url) => { if (alive) setState({ kind: 'shown', url }); }, () => { if (alive) setState({ kind: 'failed' }); });
+    return () => { alive = false; };
     /* Dieselbe Datei (Kennung, Besitzer) wird nicht neu geöffnet, auch wenn das Doc ein neues Objekt ist. */
-  }, [lib, fileId, owner, near, ok]);
+  }, [lib, fileId, owner, near, ok]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const classes = ['cg-media-image', className].filter((c) => c !== undefined && c !== '').join(' ');
   const said = alt.trim();
