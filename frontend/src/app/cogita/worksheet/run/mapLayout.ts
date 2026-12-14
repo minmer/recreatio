@@ -74,11 +74,11 @@ export function layoutMap(ids: readonly string[], edgesIn: readonly MapEdgeIn[],
   const rank = new Map(ids.map((id, i) => [id, i] as const));
   /* 1. Kanten: bekannt, ohne Schleifen, je Paar eine, ohne Abkürzungen; Kreise heraus (Kahn). */
   const uniq = [...new Map(edgesIn.filter((e) => known.has(e.from) && known.has(e.to) && e.from !== e.to).map((e) => [`${e.from}>${e.to}`, { from: e.from, to: e.to }] as const)).values()];
-  const indeg = new Map(ids.map((id) => [id, 0] as const));
+  const indeg = new Map<string, number>(ids.map((id) => [id, 0]));
   for (const e of uniq) indeg.set(e.to, indeg.get(e.to)! + 1);
   const topo: string[] = [];
   const ready = ids.filter((id) => indeg.get(id) === 0);
-  const deg = new Map(indeg);
+  const deg = new Map<string, number>(indeg);
   while (ready.length > 0) {
     ready.sort((a, b) => rank.get(a)! - rank.get(b)!);
     const n = ready.shift()!;
@@ -111,10 +111,13 @@ export function layoutMap(ids: readonly string[], edgesIn: readonly MapEdgeIn[],
       layers.push(row);
     }
   }
-  /* 4. Spuren für lange Kanten. */
+  /* 4. Spuren für lange Kanten — Linien zum selben Ziel teilen ab der Reihe, in der sie sich treffen, eine Spur (ein Stamm statt eines Bands). */
   const up = new Map<string, string[]>();
   const down = new Map<string, string[]>();
-  const link = (a: string, b: string) => { down.set(a, [...(down.get(a) ?? []), b]); up.set(b, [...(up.get(b) ?? []), a]); };
+  const link = (a: string, b: string) => {
+    if (!(down.get(a) ?? []).includes(b)) down.set(a, [...(down.get(a) ?? []), b]);
+    if (!(up.get(b) ?? []).includes(a)) up.set(b, [...(up.get(b) ?? []), a]);
+  };
   const chains = new Map<string, string[]>(); // Kante → Platzhalter
   for (const e of edges) {
     const a = layerOf.get(e.from)!;
@@ -122,8 +125,8 @@ export function layoutMap(ids: readonly string[], edgesIn: readonly MapEdgeIn[],
     const chain: string[] = [];
     let prev = e.from;
     for (let l = a + 1; l < b; l += 1) {
-      const d = `${DUMMY}${e.from}>${e.to}:${l}`;
-      layers[l]!.push(d);
+      const d = `${DUMMY}${e.to}:${l}`;
+      if (!layers[l]!.includes(d)) layers[l]!.push(d);
       chain.push(d);
       link(prev, d);
       prev = d;
@@ -195,12 +198,13 @@ export function layoutMap(ids: readonly string[], edgesIn: readonly MapEdgeIn[],
 
   /* 7. Anschlüsse je Kante. */
   const firstStep = (e: MapEdgeIn) => chains.get(`${e.from}>${e.to}`)![0] ?? e.to;
-  const lastStep = (e: MapEdgeIn) => chains.get(`${e.from}>${e.to}`)!.at(-1) ?? e.from;
+  const lastStep = (e: MapEdgeIn) => { const c = chains.get(`${e.from}>${e.to}`)!; return c[c.length - 1] ?? e.from; };
   const ports = (list: MapEdgeIn[], other: (e: MapEdgeIn) => string, id: string) => {
-    const sorted = [...list].sort((a, b) => X(other(a)) - X(other(b)));
-    const n = sorted.length;
+    const ends = [...new Set(list.map(other))].sort((a, b) => X(a) - X(b));
+    const n = ends.length;
     const step = n <= 1 ? 0 : Math.min(16, (o.nodeW * 0.6) / (n - 1));
-    return new Map(sorted.map((e, k) => [`${e.from}>${e.to}`, X(id) + (k - (n - 1) / 2) * step] as const));
+    const at = new Map(ends.map((end, k) => [end, X(id) + (k - (n - 1) / 2) * step] as const));
+    return new Map(list.map((e) => [`${e.from}>${e.to}`, at.get(other(e))!] as const));
   };
   const outPort = new Map<string, number>();
   const inPort = new Map<string, number>();

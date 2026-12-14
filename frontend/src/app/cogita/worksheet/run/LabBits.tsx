@@ -285,6 +285,7 @@ export function TaskMap({ plan, whole, state, progress, ignoreLocks, initial, on
   };
   const stateText = (g: GlyphState): string => (g === 'done' ? t('cogitaWorkspace.list.done') : g === 'locked' ? t('cogitaWorkspace.lab.map.locked')
     : g === 'progress' ? t('cogitaWorkspace.lab.map.progress') : t('cogitaWorkspace.lab.map.ready'));
+  const focus = hover ?? selected;
   const sel = selected === null ? undefined : nodes.find((n) => n.id === selected);
   const selPlan = sel === undefined || sel.id === DELIVERABLE ? undefined : plan.tasks.find((p) => p.id === sel.id);
   const selGlyph = sel === undefined ? null : glyphOf(sel.id);
@@ -298,8 +299,11 @@ export function TaskMap({ plan, whole, state, progress, ignoreLocks, initial, on
             <marker id="wsp-map-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
               <path d="M 0 0 L 10 5 L 0 10 z" className="wsp-map-arrow" />
             </marker>
+            <marker id="wsp-map-arrow-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" className="wsp-map-arrow is-hot" />
+            </marker>
           </defs>
-          {pairs.map((e) => {
+          {[...pairs].sort((a, b) => Number(focus !== null && (a.from === focus || a.to === focus)) - Number(focus !== null && (b.from === focus || b.to === focus))).map((e) => {
             const lit = state.done.has(e.from);
             const hot = focus !== null && (e.from === focus || e.to === focus);
             const cls = `wsp-map-edge${lit ? ' is-lit' : ''}${hot ? ' is-hot' : focus !== null ? ' is-dim' : ''}`;
@@ -318,6 +322,7 @@ export function TaskMap({ plan, whole, state, progress, ignoreLocks, initial, on
               <foreignObject key={n.id} x={p.x} y={p.y} width={NODE_W} height={NODE_H}>
                 <button type="button" className={`wsp-map-node ws-purpose-${purpose} is-${g}${isResult ? ' is-result' : ''}${n.id === selected ? ' is-selected' : ''}${n.id === next ? ' is-next' : ''}`}
                   aria-pressed={n.id === selected} title={`${title} — ${stateText(g)}${prepText}`} onClick={() => setSelected(n.id)}
+                  onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(n.id)} onBlur={() => setHover(null)}
                   {...(prep === undefined ? {} : { 'data-wsp-prepared': `${prep.mastered}/${prep.total}` })}
                   data-wsp-map-node={n.id} data-wsp-task-state={g === 'done' ? 'done' : g === 'locked' ? 'locked' : 'available'}>
                   <span className="wsp-map-n">{isResult ? <Icon name="trophy" /> : tp?.n}</span>

@@ -50,6 +50,7 @@ export { Notebook } from '${app}cogita/worksheet/run/Notebook';
 export { MethodsTab } from '${app}cogita/worksheet/run/MethodsTab';
 export { ResourcesTab } from '${app}cogita/worksheet/run/ResourcesTab';
 export { IntroView, OrientBlock, AddedCard, TaskMap, WsMarkup, hasIntro, hasMap, withoutShortcuts } from '${app}cogita/worksheet/run/LabBits';
+export { layoutMap } from '${app}cogita/worksheet/run/mapLayout';
 export { workspaceOf, WorkspaceShell } from '${app}cogita/worksheet/run/WorkspaceShell';
 export { OpenStoreContext } from '${app}cogita/worksheet/run/Fold';
 export { CogitaContext } from '${app}cogita/ui';
@@ -300,6 +301,38 @@ const W = ore.plan;
     check('shortcut arrows dropped: 1→2→3, 1→4, 3+4→5 keeps 1→2 and 1→4, drops 1→5 and 2→5', keys([e('1', '2'), e('2', '3'), e('1', '4'), e('3', '5'), e('4', '5'), e('1', '5'), e('2', '5')]),
       ['1>2', '1>4', '2>3', '3>5', '4>5']);
     check('shortcut arrows: a cycle does not loop forever, independent edges stay', keys([e('a', 'b'), e('b', 'a'), e('c', 'd')]), ['a>b', 'b>a', 'c>d']);
+
+    /* Die Zeichnung (mapLayout.ts), an Formen wie in den Laboren: keine Linie hinter einer Karte, eigene Anschlüsse, Start über der ersten Verwendung. */
+    const E = (s) => s.split(' ').map((p) => { const [a, b] = p.split('>'); return e(a, b); });
+    const O = (rowMax) => ({ nodeW: 152, nodeH: 64, gapX: 16, gapY: 44, pad: 10, rowMax });
+    const labA = [['1', '2', '3', '4', '5', '6', '7', '8', '9'], E('1>8 2>8 3>8 2>4 8>4 4>5 5>6 7>6 6>9 3>5')];
+    const labC = [['1', '2', '3', '4', '5', '6', '7', '8', '9', 'R'], E('1>4 1>5 1>6 1>8 2>4 2>5 2>8 3>6 3>8 7>8 7>6 4>9 5>9 6>9 8>9 4>R 9>R 5>R')];
+    const wide = [[...Array.from({ length: 17 }, (_, i) => `t${i + 1}`), 'a', 'b', 'R'], E(`${Array.from({ length: 17 }, (_, i) => `t${i + 1}>R`).join(' ')} a>b b>R`)];
+    /* Liegt ein Stück einer Linie (zwischen ihren Punkten, als Gerade genähert) über einer Karte, die weder Anfang noch Ende ist? */
+    const behind = (L) => {
+      const hits = [];
+      for (const ed of L.edges) for (let i = 1; i < ed.points.length; i += 1) {
+        const p = ed.points[i - 1]; const q = ed.points[i];
+        for (let s = 1; s < 20; s += 1) {
+          const x = p.x + ((q.x - p.x) * s) / 20; const y = p.y + ((q.y - p.y) * s) / 20;
+          for (const [id, b] of L.pos) if (id !== ed.from && id !== ed.to && x > b.x + 2 && x < b.x + 150 && y > b.y + 2 && y < b.y + 62) hits.push(`${ed.from}>${ed.to}@${id}`);
+        }
+      }
+      return [...new Set(hits)];
+    };
+    for (const [name, [ids, edges], rowMax] of [['lab A', labA, 4], ['lab A phone', labA, 2], ['lab C', labC, 4], ['lab C phone', labC, 2], ['17 + chain', wide, 4], ['17 + chain phone', wide, 2]]) {
+      const L = M.layoutMap(ids, edges, O(rowMax));
+      check(`map drawing ${name}: every task placed, no line runs behind a card, no two cards overlap`, [L.pos.size, behind(L), [...L.pos].some(([a, p]) => [...L.pos].some(([b, q]) => a !== b && Math.abs(p.x - q.x) < 152 && Math.abs(p.y - q.y) < 64))], [ids.length, [], false]);
+    }
+    const A = M.layoutMap(...labA, O(4));
+    check('map drawing lab A: only direct steps (2→4, 3→5 are shortcuts), no crossings', [A.edges.map((x) => `${x.from}>${x.to}`).sort(), A.crossings], [['1>8', '2>8', '3>8', '4>5', '5>6', '6>9', '7>6', '8>4'], 0]);
+    check('map drawing lab A: a start task stands right above its first use (7 beside 5, not in the top row)', [A.pos.get('7').y, A.pos.get('5').y, A.pos.get('1').y < A.pos.get('7').y], [A.pos.get('5').y, A.pos.get('5').y, true]);
+    const into8 = A.edges.filter((x) => x.to === '8').map((x) => x.points.at(-1).x);
+    check('map drawing: lines into one card arrive at separate points, ordered like their sources', [new Set(into8).size, ['1', '2', '3'].map((s) => A.edges.find((x) => x.from === s && x.to === '8').points.at(-1).x).every((x, i, xs) => i === 0 || xs[i - 1] < x)], [3, true]);
+    const W = M.layoutMap(...wide, O(4));
+    const lanes = new Set(W.edges.filter((x) => x.to === 'R').flatMap((x) => x.points.slice(1, -1).map((p) => Math.round(p.x) + ':' + Math.round(p.y))));
+    const rows = new Set([...W.pos.values()].map((p) => p.y)).size;
+    check('map drawing, 17 tasks into the result: lines to the same card share one trunk per row (no ribbon)', lanes.size <= 2 * rows, true);
   }
   check('node states: first ready, the rest locked (lock glyph), the selected one’s card with orientation and "open"', [
     [...map.matchAll(/data-wsp-map-node="[^"]+" data-wsp-task-state="([^"]+)"/g)].map((m) => m[1]), /data-wsp-map-card="t-look"/.test(map), /data-wsp-orient=""/.test(map), /data-wsp-map-open="t-look"/.test(map)
