@@ -48,6 +48,11 @@
       "question": "pytanie",
       "choice": "wybór",
       "end": "koniec"
-    }
+    },
+    "menu": "Obraz i dźwięk tego slajdu",
+    "sheetHint": "Zapisuje się w opowieści dla wszystkich. Obraz lub dźwięk z samego wpisu slajdu można tu zastąpić dla tego kroku.",
+    "notStored": "Ten slajd nie należy do zapisanego przebiegu — zmień go w edytorze przebiegu.",
+    "uploadPicture": "Wgraj obraz",
+    "cover": "Obraz opowieści"
   }
 }

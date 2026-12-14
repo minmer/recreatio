@@ -38,7 +38,9 @@ export { checkKnowledge } from '${app}importCheck/knowledge';
 export { flowsOf } from '${app}cogita/worldmap/wmInput';
 export { slideSteps, handMediaOf, setStepMedia } from '${app}cogita/story/storyMediaEdit';
 export { readStepMedia } from '${app}cogita/story/storyCore';
-export { StoryMediaEditor } from '${app}cogita/story/StoryMediaEditor';
+export { StoryMediaEditor, StepMediaSheet } from '${app}cogita/story/StoryMediaEditor';
+export { readEpisode, episodeJson } from '${app}cogita/layers/layers';
+export { catalogOf, resolveWays } from '${app}cogita/choose/chooseModel';
 export { createElement } from 'react';
 export { renderToStaticMarkup } from 'react-dom/server';
 `);
@@ -334,6 +336,15 @@ const goodMedia = new Map([['media/a1.mp3', 'ok'], ['media/muzyka.mp3', 'ok'], [
   const saved = lib.docs('flow').find((d) => d.id === F.id).data.graph.nodes.find((n) => n.id === first).config;
   check('hand media: saved with the flow, the player reads the picture', [saved.image, M.readStepMedia(saved).alt], [img.id, 'A cave with a lantern']);
   check('hand media: no story.* / layer.* finding after the change', M.layerFindings(made.lib, goodMedia).map((f) => f.code), []);
+  const sheet = M.renderToStaticMarkup(M.createElement(M.StepMediaSheet, { lib, flowId: F.id, step: { id: first, config: saved }, slide: null, onSaved: () => undefined }));
+  check('the sheet in the player (⋯): this slide only, its picture shown, the description, save', [/data-step-media=/.test(sheet), /data-story-media-slot="image"/.test(sheet), /data-step-media-alt=/.test(sheet), /data-step-media-save=/.test(sheet)], [true, true, true, true]);
+
+  /* Das Bild der Geschichte selbst und eines Arbeitsraums: gelesen, geschrieben, auf der Karte im „Wybór nauki“. */
+  const ep = M.readEpisode('e1', { name: 'Sowa', kind: 'story', towers: [], flow: 'f', image: '@g/m-cover', alt: 'An owl with a crack' });
+  check('episode picture: read and written back (image, alt); none — no keys', [[ep.image, ep.alt], M.episodeJson(ep).image, M.episodeJson(ep).alt, 'image' in M.episodeJson(M.readEpisode('e2', { name: 'x', kind: 'story' }))], [['@g/m-cover', 'An owl with a crack'], '@g/m-cover', 'An owl with a crack', false]);
+  const cat = M.catalogOf({ docs: (k) => (k === 'episode' ? [{ id: 'e1', data: { name: 'Sowa', image: 'm1', alt: 'Owl' } }, { id: 'e2', data: { name: 'Plain' } }] : k === 'worksheet' ? [{ id: 'w1', data: { name: 'Lab', brief: { image: 'g1' } } }] : []) });
+  const ways = M.resolveWays([{ kind: 'episode', ref: '*', title: '', text: '', role: '' }, { kind: 'worksheet', ref: '*', title: '', text: '', role: '' }], cat).ways;
+  check('Wybór nauki: the story and the laboratory bring their own picture to their card', ways.map((w) => w.cover ?? null), [{ ref: 'm1', alt: 'Owl' }, null, { ref: 'g1' }]);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

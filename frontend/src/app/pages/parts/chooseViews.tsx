@@ -30,6 +30,7 @@ import { RewardBoard } from '../../cogita/RewardViews';
 import { rewardsFor, type RewardRules } from '../../cogita/rewards';
 import type { CardSet, CogitaLibrary } from '../../cogita/store';
 import { CogitaContext, useAsync, type CogitaCtx } from '../../cogita/ui';
+import { PictureView } from '../../cogita/worksheet/run/LabBits';
 import { MapFullLeave, MapStartsFull } from '../../cogita/worldmap/mapCore';
 import { InFullFrame } from '../../ui/FullFrame';
 import { Icon } from '../../ui/icons';
@@ -286,8 +287,9 @@ export function ChooseBody({ config, ctx, lib, cg, learner, cards, rules = null,
     const go = goWord(t, f);
     const kindWord = t(`cogitaChoose.kind.${f.way.kind}`);
     return (
-      <article key={f.way.key} className={`cg-way is-${f.way.kind}${f.progress.done ? ' is-done' : ''}${isNext ? ' is-next' : ''}`}
+      <article key={f.way.key} className={`cg-way is-${f.way.kind}${f.progress.done ? ' is-done' : ''}${isNext ? ' is-next' : ''}${f.way.cover === undefined ? '' : ' has-cover'}`}
         data-way={f.way.key} data-way-kind={f.way.kind} data-way-n={i + 1}>
+        {f.way.cover !== undefined && <PictureView picture={f.way.cover} className="cg-way-cover" />}
         <span className="cg-way-icon" title={kindWord}><Icon name={KIND_ICON[f.way.kind]} label={kindWord} /></span>
         <span className="cg-way-n" title={wayLabel(t, f.way, i)} aria-hidden="true">{i + 1}</span>
         <button type="button" className="cg-way-infobtn" onClick={() => setInfo(f.way.key)} aria-label={t('cogitaChoose.info.open', { name })} title={t('cogitaChoose.info.open', { name })} data-way-info-open={f.way.key}>

@@ -15,6 +15,7 @@ import { resolveNeed, type LockReason, type WorkspaceProblem } from '../../works
 import type { CardLookup } from '../worksheetModel';
 import { promptOf } from '../worksheetModel';
 import { cleanId, idVerdict, type IdKind } from './editModel';
+import { MediaUpload } from '../../media/MediaUpload';
 
 /* -- Was alle Felder brauchen ------------------------------------------------------------------------------------------- */
 
@@ -382,6 +383,11 @@ export function PictureField({ label, value, onChange, caption = true }: { label
         {value !== undefined && <label className="wk-field"><span>{t('cogitaWorkspaceEditor.lab.image.alt')}</span><input value={value.alt ?? ''} onChange={(e) => put({ alt: text(e.target.value) })} data-wse-alt="" /></label>}
       </div>
       {value !== undefined && caption && <label className="wk-field"><span>{t('cogitaWorkspaceEditor.lab.image.caption')}</span><input value={value.caption ?? ''} onChange={(e) => put({ caption: text(e.target.value) })} /></label>}
+      {/* 2026-12-14 — ein Bild gleich hier hochladen (versiegelt wie jedes Medium) statt erst im Import. */}
+      <details className="wse-picture-upload">
+        <summary>{t('cogitaStory.handMedia.uploadPicture')}</summary>
+        <MediaUpload accept="image" onUploaded={(m) => onChange({ ...(value ?? {}), ref: m.id })} />
+      </details>
     </fieldset>
   );
 }

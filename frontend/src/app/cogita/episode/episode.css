@@ -40,3 +40,7 @@
 .cg-ep-json { width: 100%; font-family: var(--wk-font-mono, monospace); font-size: var(--wk-text-sm); }
 .cg-ep-upload { flex: 1 1 100%; }
 .cg-ep-upload > summary { cursor: pointer; color: var(--wk-accent); font-size: var(--wk-text-sm); }
+
+/* 2026-12-14 — das Bild der Geschichte über ihrer Karte. */
+.cg-ep-cover { margin: 0 0 var(--wk-space-2); max-height: 12rem; overflow: hidden; border-radius: var(--wk-radius-sm); }
+.cg-ep-cover img, .cg-ep-cover svg { display: block; width: 100%; max-height: 12rem; object-fit: cover; }

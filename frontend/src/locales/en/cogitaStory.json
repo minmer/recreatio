@@ -48,6 +48,11 @@
       "question": "question",
       "choice": "choice",
       "end": "end"
-    }
+    },
+    "menu": "Picture and sound of this slide",
+    "sheetHint": "Saved in the story for everyone. A picture or sound from the slide entry itself can be replaced here for this step.",
+    "notStored": "This slide is not part of a stored flow — change it in the flow editor.",
+    "uploadPicture": "Upload a picture",
+    "cover": "Picture of the story"
   }
 }

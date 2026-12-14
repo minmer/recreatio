@@ -15,6 +15,7 @@ import { EpisodePlayer } from './EpisodePlayer';
 import { durationIn, episodeFlowOf, episodesOf, mediaOf, walkModelOf } from './episodeLib';
 import { groupLookup, heardShare, pending, positionRef, readState, readWalk, timelineOf, walkPending, walkShare } from './episodeModel';
 import { isFlowEpisode } from '../story/storyCore';
+import { PictureView } from '../worksheet/run/LabBits';
 import './episode.css';
 
 const EpisodeEditor = lazy(() => import('./EpisodeEditor').then((m) => ({ default: m.EpisodeEditor })));
@@ -92,6 +93,7 @@ export function EpisodeList({ episodes, learner, onOpen }: { episodes: readonly 
         const done = walk?.done ?? s.done;
         return (
           <div key={e.id} className="cg-card cg-ep-item" data-ep-item={e.id} data-ep-heard={heard} data-ep-open={open}>
+            {e.image !== undefined && <PictureView picture={{ ref: e.image, ...(e.alt === undefined ? {} : { alt: e.alt }) }} className="cg-ep-cover" />}
             <strong>{e.name}</strong>
             <span className="cg-muted">
               {t(`cogitaEpisode.kind.${e.kind}`)} · {flow !== null ? t('cogitaEpisode.flow.steps', { count: flow.graph.nodes.length }) : t('cogitaEpisode.segments', { count: e.segments.length })}{flow !== null || tl.total === null || tl.mode === 'story' ? '' : ` · ${timeText(tl.total)}`}

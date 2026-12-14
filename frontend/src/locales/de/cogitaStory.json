@@ -48,6 +48,11 @@
       "question": "Frage",
       "choice": "Wahl",
       "end": "Ende"
-    }
+    },
+    "menu": "Bild und Ton dieser Folie",
+    "sheetHint": "Wird in der Geschichte für alle gespeichert. Ein Bild oder Ton aus dem Eintrag der Folie selbst lässt sich hier für diesen Schritt ersetzen.",
+    "notStored": "Diese Folie gehört zu keinem gespeicherten Ablauf — ändere sie im Editor des Ablaufs.",
+    "uploadPicture": "Ein Bild hochladen",
+    "cover": "Bild der Geschichte"
   }
 }

@@ -22,6 +22,7 @@ import {
 } from '../layers/layers';
 import { authoredStamp } from '../layers/layerChecks';
 import { MediaUpload } from '../media/MediaUpload';
+import { PictureField } from '../worksheet/editor/pickers';
 import { EntityPicker, useAsync, useBusy, useCtx } from '../ui';
 import { durationIn, episodeFlowOf, mediaOf, resolveEpisode, walkModelOf } from './episodeLib';
 import { bareGroup, checkpointGroups, graphOrder, groupLookup, timelineOf } from './episodeModel';
@@ -125,6 +126,9 @@ export function EpisodeEditor({ id, onClose, onRemoved }: { id: string; onClose:
         </label>
         {onFlow && <p className="cg-muted" data-ep-flow-hint="">{flow === null ? t('cogitaEpisode.flow.missing') : t('cogitaEpisode.flow.editHint')}</p>}
         <label className="wk-field"><span>{t('common.description')}</span><textarea rows={3} value={e.description} onChange={(ev) => patch({ description: ev.target.value })} /></label>
+        {/* 2026-12-14 — das Bild der Geschichte selbst: auf ihrer Karte (Wybór nauki, Liste) und am Anfang. */}
+        <PictureField label={t('cogitaStory.handMedia.cover')} caption={false} value={e.image === undefined ? undefined : { ref: e.image, ...(e.alt === undefined ? {} : { alt: e.alt }) }}
+          onChange={(p) => { const { image: _i, alt: _a, ...rest } = e; setDraft(p === undefined ? rest : { ...rest, image: p.ref, ...(p.alt === undefined ? {} : { alt: p.alt }) }); }} />
         <RefList label={t('cogitaEpisode.edit.towers')} values={e.towers} onChange={(towers) => patch({ towers })} />
         <p className="cg-muted">{t('cogitaEpisode.edit.ownerHint', { id })}</p>
       </section>

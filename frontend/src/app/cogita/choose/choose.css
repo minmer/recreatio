@@ -368,3 +368,10 @@ html.wk-fullframe-locked .cg-stage { overscroll-behavior: contain; }
   .cg-stage-body { padding-left: var(--wk-space-2); padding-right: var(--wk-space-2); }
   .cg-stage-finish { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* 2026-12-14 — das Bild eines Weges (Geschichte: "image", Arbeitsraum: "brief.image") oben über die ganze Karte. */
+.cg-way.has-cover { grid-template-areas: 'cover cover cover cover' 'icon n . info' 'name name name name' 'says says says says' 'foot foot foot go'; overflow: hidden; }
+.cg-way-cover { grid-area: cover; margin: calc(-1 * var(--wk-space-3)) calc(-1 * var(--wk-space-3)) 0; aspect-ratio: 16 / 9; overflow: hidden; }
+.cg-way-cover > * { display: block; width: 100%; height: 100%; }
+.cg-way-cover img, .cg-way-cover svg { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cg-way-cover figcaption { display: none; }

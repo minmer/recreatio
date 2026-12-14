@@ -251,6 +251,9 @@ export interface Episode {
   readonly syncFile?: string;
   /** 2026-12-13 — Hören: die Pause zwischen zwei Schritten (Sekunden, 0–10; fehlt: die Vorgabe des Spielers). */
   readonly pause?: number;
+  /** 2026-12-14 — das Bild der Geschichte selbst (Titelbild auf ihrer Karte und am Anfang): ein Medium oder eine Grafik, mit Beschreibung. */
+  readonly image?: string;
+  readonly alt?: string;
 }
 
 export function readEpisode(id: string, data: unknown): Episode {
@@ -281,6 +284,7 @@ export function readEpisode(id: string, data: unknown): Episode {
     ...(sync.length === 0 ? {} : { sync }),
     ...(opt(d.syncFile) === undefined ? {} : { syncFile: opt(d.syncFile)! }),
     ...(pause === null ? {} : { pause: Math.max(0, Math.min(10, pause)) }),
+    ...(opt(d.image) === undefined ? {} : { image: opt(d.image)! }), ...(opt(d.alt) === undefined ? {} : { alt: text(d.alt) }),
     segments,
     markers: marks.map((x, i) => ({ id: markIds[i]!, at: x.at, links: readLinks(x.o.links) })),
     checkpoints: cps.map((o, i): Checkpoint => {
@@ -308,6 +312,7 @@ export const episodeJson = (e: Episode): Record<string, unknown> => ({
   ...(e.sync === undefined ? {} : { sync: syncJson(e.sync) }),
   ...(e.syncFile === undefined ? {} : { syncFile: e.syncFile }),
   ...(e.pause === undefined ? {} : { pause: e.pause }),
+  ...(e.image === undefined ? {} : { image: e.image }), ...(e.alt === undefined ? {} : { alt: e.alt }),
   segments: e.segments.map((s) => ({
     id: s.id, name: s.name, ...(s.media === undefined ? {} : { media: s.media }), ...(s.from === undefined ? {} : { from: s.from }), ...(s.to === undefined ? {} : { to: s.to }),
     ...(s.slides.length === 0 ? {} : { slides: [...s.slides] }), ...(s.text === undefined ? {} : { text: s.text }), ...(isEmptyLinks(s.links) ? {} : { links: linksJson(s.links) })

@@ -47,7 +47,7 @@ import { branchesOf, type BranchContext } from './pathBranches';
 import type { EntriesOfStep } from './flowPath';
 import { branchIds, branchParts, branchWork, chapterOfSteps, stepWorkOf, storyMarks, storyPath, type WorkOfStep } from './storyPath';
 import { chaptersKept, flowFactsOf, mergeGoals } from './flowFacts';
-import type { GraphNode } from './graph';
+import type { Graph, GraphNode } from './graph';
 import { PathMap, type PathNext } from './PathMap';
 import { mergeWords, type PathMarks } from './pathLayout';
 import { positionFor, renamer, type FlowPosition, type Learner } from './learn';
@@ -91,6 +91,9 @@ import { Loading } from '../ui/Loading';
 import { TexText } from '../ui/tex/Tex';
 import { episodeBindingsOf, episodesOfFlow, type StoryPlay } from './story/storyCore';
 import { useStoryStage } from './story/StoryStage';
+import { StepMediaSheet } from './story/StoryMediaEditor';
+import { setStepMedia, SLIDE_STEP_TYPES } from './story/storyMediaEdit';
+import { Modal } from '../ui/Modal';
 import './story.css';
 
 /* 2026-10-22 (Schritt 12) — erst geladen, wenn jemand ein Storyboard spielt (es bringt die Bausteine der Seiten mit). */
@@ -334,7 +337,13 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   const flow = useMemo(() => { const f = resolveFlow(given, content.flow); return storyPlayed && f.use !== 'episode' ? { ...f, use: 'episode' as const } : f; }, [given, content, storyPlayed]);
   const playMode: PlayMode = mode ?? (lesson !== undefined ? 'lesson' : 'self');
   /* Ein Ablauf beim Namen: der gegebene selbst (vielleicht ungespeichert), sonst der der Baza. */
-  const flowOf = (id: string): Flow | undefined => (id === flow.id ? flow : content.flow(content.flowRef?.(id) ?? id));
+  /* 2026-12-14 — Bild und Ton von Hand, gleich im Spieler gesichert: die geänderten Schritte je Ablauf, damit die Folie sie sofort zeigt. */
+  const [handEdits, setHandEdits] = useState<ReadonlyMap<string, ReadonlyMap<string, Readonly<Record<string, unknown>>>>>(() => new Map());
+  const withHand = (f: Flow | undefined): Flow | undefined => {
+    const e = f === undefined ? undefined : handEdits.get(f.id);
+    return f === undefined || e === undefined ? f : { ...f, graph: { ...f.graph, nodes: f.graph.nodes.map((n) => (e.has(n.id) ? { ...n, config: e.get(n.id)! } : n)) } };
+  };
+  const flowOf = (id: string): Flow | undefined => withHand(id === flow.id ? flow : content.flow(content.flowRef?.(id) ?? id));
   const cg = useContext(CogitaContext);
   const t = useT();
   const W = words(content.lang ?? t.lang);
@@ -892,6 +901,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     sich der Weg ausschalten") — DER PLAN ALS EIGENE ANSICHT: im Menü „⋯" geöffnet, Esc oder „Schliessen" zurück.
   */
   const [mapOpen, setMapOpen] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false);
   const [routeShown, setRouteShown] = useState(true);
   useEffect(() => {
     if (!mapOpen) return undefined;
@@ -1673,7 +1683,10 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     const SW = slideWords(W.lang);
     return { label: SW.slideQuestions(qs.size), run: () => setTopicRun({ key: `slide:${id}:${Date.now()}`, source: { plan: shortPlan(list, Math.min(20, list.length)), cards: content.cards ?? [], title: SW.practiseTitle(name(id)) } }) };
   })();
-  const menu = { fromStart: restart, ...(learner === null ? {} : { forget }), ...(slideHere === null ? {} : { slide: slideHere }), ...(pathModelNow.nodes.length < 2 ? {} : { map: () => setMapOpen(true) }) };
+  /* 2026-12-14 — wer in der Baza schreibt: im ⋯ „Obraz i dźwięk slajdu“ für die gezeigte Folie, wenn der Ablauf gespeichert ist. */
+  const mediaHere = cg !== null && cg.writes && SLIDE_STEP_TYPES.includes(current.type) && cg.lib.docs('flow').some((d) => d.id === running.id)
+    ? { label: t('cogitaStory.handMedia.menu'), run: () => setMediaOpen(true) } : null;
+  const menu = { fromStart: restart, ...(learner === null ? {} : { forget }), ...(slideHere === null ? {} : { slide: slideHere }), ...(mediaHere === null ? {} : { media: mediaHere }), ...(pathModelNow.nodes.length < 2 ? {} : { map: () => setMapOpen(true) }) };
   const partNow = state.step === null ? undefined : sp.parts[sp.partOfStep.get(state.step) ?? -1];
   const progress = (() => {
     if (partNow?.kind === 'review') {
@@ -1688,9 +1701,27 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     const count = hexNow ?? pathNow;
     return { label: W.progressOf(count.done, count.total), share: count.total === 0 ? 0 : count.done / count.total, review: false };
   })();
+  const slideData = (() => { const raw = typeof current.config.of === 'string' ? current.config.of : ''; const id = raw === '' ? null : content.resolve?.(raw) ?? raw; return id === null || cg === null ? null : cg.lib.entity(id)?.data ?? null; })();
   const head = (crumbs: readonly StoryCrumb[]) => (
-    <StoryHead W={W} back={backTarget} crumbs={crumbs} menu={menu}
-      {...(pathNow.total > 0 || progress.review ? { progress } : {})} />
+    <>
+      <StoryHead W={W} back={backTarget} crumbs={crumbs} menu={menu}
+        {...(pathNow.total > 0 || progress.review ? { progress } : {})} />
+      {mediaOpen && mediaHere !== null && cg !== null && (
+        <Modal title={t('cogitaStory.handMedia.menu')} onClose={() => setMediaOpen(false)}>
+          <StepMediaSheet key={`${running.id}:${current.id}`} lib={cg.lib} flowId={running.id} step={current} slide={slideData}
+            onSaved={(changes) => {
+              setHandEdits((m) => {
+                const per = new Map(m.get(running.id) ?? []);
+                let g: Graph = { nodes: [{ ...current, config: per.get(current.id) ?? current.config }], edges: [] };
+                for (const c of changes) g = setStepMedia(g, current.id, c.key, c.value);
+                per.set(current.id, g.nodes[0]!.config);
+                return new Map(m).set(running.id, per);
+              });
+              setMediaOpen(false);
+            }} />
+        </Modal>
+      )}
+    </>
   );
 
   /* „Wstecz" und „Dalej" — auch für Tastatur und Wischen (`keys`). */
@@ -1810,7 +1841,7 @@ function StoryHead({ W, back, crumbs, menu, progress }: {
   W: ReturnType<typeof words>;
   back: { readonly label: string; readonly run: () => void; readonly detour?: string } | null;
   crumbs: readonly StoryCrumb[];
-  menu: { readonly fromStart: () => void; readonly forget?: () => void; readonly slide?: { readonly label: string; readonly run: () => void }; readonly map?: () => void };
+  menu: { readonly fromStart: () => void; readonly forget?: () => void; readonly slide?: { readonly label: string; readonly run: () => void }; readonly media?: { readonly label: string; readonly run: () => void }; readonly map?: () => void };
   progress?: { readonly label: string; readonly share: number; readonly review: boolean };
 }) {
   const box = useRef<HTMLDetailsElement | null>(null);
@@ -1836,6 +1867,7 @@ function StoryHead({ W, back, crumbs, menu, progress }: {
           <div className="cg-story-menu-body">
             {menu.map !== undefined && <button type="button" className="wk-link-btn" onClick={() => { close(); menu.map!(); }} data-flow-story-map="">{W.storyMap}</button>}
             {menu.slide !== undefined && <button type="button" className="wk-link-btn" onClick={() => { close(); menu.slide!.run(); }} data-flow-slide-questions="">{menu.slide.label}</button>}
+            {menu.media !== undefined && <button type="button" className="wk-link-btn" onClick={() => { close(); menu.media!.run(); }} data-flow-step-media="">{menu.media.label}</button>}
             <button type="button" className="wk-link-btn" onClick={() => { close(); menu.fromStart(); }} data-flow-restart="">{W.fromStart}</button>
             {menu.forget !== undefined && <button type="button" className="wk-link-btn is-danger" onClick={() => { close(); menu.forget!(); }} data-flow-forget="">{W.forgetStory}</button>}
           </div>

@@ -333,3 +333,12 @@ Owner: images and audio must be addable to the slides of a story by hand, not on
 - Music and video stay JSON-only.
 
 **Code:** story/storyMediaEdit.ts (pure) and story/StoryMediaEditor.tsx. Tests are in app-story-checks-check §5.
+
+**Addendum (same day):**
+- The owner could not find the section from the player, so the player's ⋯ menu now has „Obraz i dźwięk tego slajdu" for people who can write in the base, on every slide of a stored flow.
+  - It opens a sheet for that one step (`StepMediaSheet`).
+  - It saves the flow document.
+  - It shows the change on the slide at once, through a per-flow override of the edited steps in the player.
+- Story cover: an episode has `image` + `alt` (a medium or graphic). It is set in the episode editor and shown on the episode list card and on its card in „Wybór nauki".
+- Lab cover: a workspace has the existing `brief.image`, now also shown on its „Wybór nauki" card.
+- `PictureField`, used by every workspace picture, can now upload an image directly.

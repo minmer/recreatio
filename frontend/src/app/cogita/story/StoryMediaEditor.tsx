@@ -115,3 +115,64 @@ function MediaSlot({ kind, value, fromSlide, all, lib, writes, onPick }: {
     </div>
   );
 }
+
+/**
+ * 2026-12-14 — DIESE FOLIE, GLEICH IM SPIELER (⋯ „Obraz i dźwięk slajdu", nur wer in der Baza schreibt): Bild, Beschreibung und Ton
+ * des gezeigten Schrittes wählen oder hochladen und im gespeicherten Ablauf sichern — dieselben Schlüssel wie oben und im Import.
+ * `onSaved` gibt die Änderungen zurück, damit der Spieler die Folie sofort neu zeigt.
+ */
+export function StepMediaSheet({ lib, flowId, step, slide, onSaved }: {
+  lib: CogitaLibrary;
+  flowId: string;
+  step: { readonly id: string; readonly config: Readonly<Record<string, unknown>> };
+  slide: Readonly<Record<string, unknown>> | null;
+  onSaved: (changes: readonly { readonly key: HandMediaKey; readonly value: string }[]) => void;
+}) {
+  const t = useT();
+  const all = useMemo(() => lib.docs('media').map((d) => readMediaDoc(d.id, d.data)), [lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
+  const start = handMediaOf(step.config, slide);
+  const [draft, setDraft] = useState<Record<HandMediaKey, string>>({ image: step.config.image === undefined ? '' : start.image.value, alt: step.config.alt === undefined ? '' : start.alt.value, audio: step.config.audio === undefined ? '' : start.audio.value });
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const own = (k: HandMediaKey) => (typeof step.config[k] === 'string' ? (step.config[k] as string) : '');
+  const shown = (k: HandMediaKey) => (draft[k] !== '' ? { value: draft[k], fromSlide: false } : { value: slide !== null && typeof slide[k] === 'string' ? (slide[k] as string) : '', fromSlide: slide !== null && typeof slide[k] === 'string' && slide[k] !== '' });
+  const changes = (['image', 'alt', 'audio'] as const).filter((k) => draft[k] !== own(k)).map((k) => ({ key: k, value: draft[k] }));
+  const save = async () => {
+    const doc = lib.docs('flow').find((d) => d.id === flowId);
+    const raw = doc?.data.graph as { nodes?: unknown; edges?: unknown } | undefined;
+    if (doc === undefined || raw === undefined || !Array.isArray(raw.nodes) || !(raw.nodes as { id?: unknown }[]).some((n) => n.id === step.id)) { setFailed(t('cogitaStory.handMedia.notStored')); return; }
+    setBusy(true);
+    setFailed(null);
+    try {
+      let g = { nodes: raw.nodes, edges: Array.isArray(raw.edges) ? raw.edges : [] } as unknown as Graph;
+      for (const c of changes) g = setStepMedia(g, step.id, c.key, c.value);
+      await lib.saveDoc('flow', { ...doc.data, graph: { ...raw, nodes: g.nodes } }, flowId);
+      onSaved(changes);
+    } catch (e) {
+      setFailed(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const img = shown('image');
+  const snd = shown('audio');
+  return (
+    <div className="cg-story-media-sheet" data-step-media={step.id}>
+      <p className="cg-muted">{t('cogitaStory.handMedia.sheetHint')}</p>
+      <div className="cg-story-media-slots">
+        <MediaSlot kind="image" value={img.value} fromSlide={img.fromSlide} all={all} lib={lib} writes onPick={(v) => setDraft((d) => ({ ...d, image: v, ...(v === '' ? { alt: '' } : {}) }))} />
+        <MediaSlot kind="audio" value={snd.value} fromSlide={snd.fromSlide} all={all} lib={lib} writes onPick={(v) => setDraft((d) => ({ ...d, audio: v }))} />
+      </div>
+      {img.value !== '' && (
+        <label className="wk-field">
+          <span>{t('cogitaStory.handMedia.alt')}</span>
+          <input value={draft.alt !== '' ? draft.alt : shown('alt').value} placeholder={t('cogitaStory.handMedia.altHint')} onChange={(e) => setDraft((d) => ({ ...d, alt: e.target.value }))} data-step-media-alt="" />
+        </label>
+      )}
+      {failed !== null && <p className="wk-error">{failed}</p>}
+      <div className="wk-actions">
+        <button type="button" className="wk-btn" disabled={busy || changes.length === 0} onClick={() => void save()} data-step-media-save="">{busy ? t('common.saving') : t('common.save')}</button>
+      </div>
+    </div>
+  );
+}

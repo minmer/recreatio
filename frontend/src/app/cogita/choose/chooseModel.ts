@@ -156,7 +156,18 @@ export interface CatalogItem {
   readonly isWorld?: boolean;
   /** Bei `world`: die Teilwelt einer Klasse (nie von selbst gewählt). */
   readonly forClass?: boolean;
+  /** 2026-12-14 — das Bild des Weges selbst: einer Geschichte ("image") oder eines Arbeitsraums ("brief.image"). */
+  readonly cover?: WayCover;
 }
+
+export interface WayCover { readonly ref: string; readonly alt?: string }
+
+const coverOf = (o: unknown): { cover?: WayCover } => {
+  if (typeof o !== 'object' || o === null) return {};
+  const d = o as Record<string, unknown>;
+  const ref = str(d.image);
+  return ref === '' ? {} : { cover: { ref, ...(str(d.alt) === '' ? {} : { alt: str(d.alt) }) } };
+};
 
 export type Catalog = Readonly<Record<WayKind, readonly CatalogItem[]>>;
 
@@ -183,8 +194,8 @@ export function catalogOf(lib: DocSource): Catalog {
   }));
   return {
     world: [...world.filter((w) => w.isWorld === true), ...world.filter((w) => w.isWorld !== true)],
-    episode: lib.docs('episode').map((d): CatalogItem => ({ kind: 'episode', id: d.id, ...refOfDoc(d), name: nameOf(d) })),
-    worksheet: lib.docs('worksheet').map((d): CatalogItem => ({ kind: 'worksheet', id: d.id, ...refOfDoc(d), name: nameOf(d) }))
+    episode: lib.docs('episode').map((d): CatalogItem => ({ kind: 'episode', id: d.id, ...refOfDoc(d), name: nameOf(d), ...coverOf(d.data) })),
+    worksheet: lib.docs('worksheet').map((d): CatalogItem => ({ kind: 'worksheet', id: d.id, ...refOfDoc(d), name: nameOf(d), ...coverOf(d.data.brief) }))
   };
 }
 
@@ -210,6 +221,8 @@ export interface Way {
   /** Der Name in der Baza. */
   readonly name: string;
   readonly setting: WaySetting;
+  /** 2026-12-14 — das Bild auf der Karte des Weges. */
+  readonly cover?: WayCover;
 }
 
 /** Ein Weg der Einstellungen, der nichts findet: es gibt ihn nicht (mehr) (`gone`) oder die Baza hat keinen dieser Art (`none`). */
@@ -234,7 +247,7 @@ export function resolveWays(settings: readonly WaySetting[], catalog: Catalog): 
     const key = wayKey(item.kind, item.id);
     if (taken.has(key)) return;
     taken.add(key);
-    ways.push({ key, kind: item.kind, id: item.id, name: item.name, setting });
+    ways.push({ key, kind: item.kind, id: item.id, name: item.name, setting, ...(item.cover === undefined ? {} : { cover: item.cover }) });
   };
   settings.forEach((setting, at) => {
     if (setting.ref === '*') {
