@@ -22,5 +22,32 @@
   "noAudio": "This step has no recording. Read it and tap Next.",
   "karaoke": {
     "playFrom": "Play from here"
+  },
+  "handMedia": {
+    "title": "Pictures and sound of the slides",
+    "count": "— {images}/{steps} with a picture, {sounds}/{steps} with sound",
+    "hint": "Add a picture and a recording to any slide of the story by hand: choose one already in this base or upload a file (it is stored sealed, like every medium). Saved with the flow, in the same keys as the JSON import (image, alt, audio).",
+    "image": "Picture",
+    "audio": "Sound",
+    "none": "none",
+    "add": "Add",
+    "change": "Change",
+    "unknown": "Medium {ref} is not in this base",
+    "noFile": "file not uploaded yet",
+    "fromSlide": "from the slide itself",
+    "listen": "Listen",
+    "fromBase": "Choose from this base ({n})",
+    "alt": "What the picture shows",
+    "altHint": "for readers who cannot see it",
+    "type": {
+      "show": "slide",
+      "line": "line",
+      "expand": "details",
+      "opening": "opening",
+      "scene": "scene",
+      "question": "question",
+      "choice": "choice",
+      "end": "end"
+    }
   }
 }

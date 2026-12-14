@@ -104,3 +104,15 @@
   font-size: var(--wk-text-sm);
   color: var(--wk-muted);
 }
+
+/* 2026-12-14 — Bilder und Ton der Folien von Hand (story/StoryMediaEditor.tsx): je Folie eine Zeile, Bild und Ton nebeneinander, auf dem Telefon untereinander. */
+.cg-story-media-list { display: flex; flex-direction: column; gap: var(--wk-space-2); margin: var(--wk-space-2) 0 0; padding-left: var(--wk-space-4); }
+.cg-story-media-step { display: flex; flex-direction: column; gap: var(--wk-space-1); padding: var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); }
+.cg-story-media-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: var(--wk-space-2); }
+.cg-story-media-slot { display: flex; flex-direction: column; gap: var(--wk-space-1); min-width: 0; }
+.cg-story-media-kind { display: inline-flex; align-items: center; gap: var(--wk-space-1); color: var(--wk-muted); }
+.cg-story-media-now { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1); min-width: 0; overflow-wrap: anywhere; }
+.cg-story-media-thumb { display: block; width: 6rem; max-height: 4.5rem; object-fit: cover; border-radius: var(--wk-radius-xs); }
+.cg-story-media-thumb img { display: block; width: 100%; max-height: 4.5rem; object-fit: cover; }
+.cg-story-media-actions { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); }
+.cg-story-media-pick { display: flex; flex-direction: column; gap: var(--wk-space-2); padding: var(--wk-space-2); border: 1px dashed var(--wk-line); border-radius: var(--wk-radius-sm); }

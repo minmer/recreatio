@@ -311,3 +311,25 @@ Every judgement call made while building SPEC.md. Append; re-read before writing
   question → right/resolve; 18 steps), `STORY_FORMAT_EXAMPLE` (wrong → help → the base question `znowu` → right/„Przewodnik
   wyjaśnia" with `music: null`), the "good story" of `app-story-checks-check` and `story-broken.json` (new flow parts that
   trigger both new codes).
+
+## S16 — Pictures and sound by hand (2026-12-14)
+
+Owner: images and audio must be addable to the slides of a story by hand, not only through the JSON import.
+
+**Where:** the flow editor has a section „Pictures and sound of the slides". It opens by itself when an episode plays the flow.
+
+**What it shows:**
+- Every slide-showing step (show, line, expand, opening, scene, question, choice, end), in story order from the start.
+- Per slide, a picture slot and a sound slot. Each slot can pick a medium already in the base (filtered by type) or upload one with the existing `MediaUpload` (sealed, like every medium).
+- A description for the picture.
+- A listen button, and a thumbnail of the picture.
+
+**How it is stored:** into the step config with the same keys as the import (`image`, `alt`, `audio`), saved with the flow. The JSON format and the player are unchanged.
+
+**Rules:**
+- What the slide entry itself carries shows as „from the slide"; setting it on the step overrides it for that step only.
+- Removing a picture removes its description.
+- A new recording drops the step's `sync`/`syncFile`, because those timed the old file.
+- Music and video stay JSON-only.
+
+**Code:** story/storyMediaEdit.ts (pure) and story/StoryMediaEditor.tsx. Tests are in app-story-checks-check §5.

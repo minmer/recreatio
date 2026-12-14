@@ -36,8 +36,13 @@ export { MemoryStore } from '${app}cogita/memoryBase';
 export { CogitaLibrary } from '${app}cogita/store';
 export { checkKnowledge } from '${app}importCheck/knowledge';
 export { flowsOf } from '${app}cogita/worldmap/wmInput';
+export { slideSteps, handMediaOf, setStepMedia } from '${app}cogita/story/storyMediaEdit';
+export { readStepMedia } from '${app}cogita/story/storyCore';
+export { StoryMediaEditor } from '${app}cogita/story/StoryMediaEditor';
+export { createElement } from 'react';
+export { renderToStaticMarkup } from 'react-dom/server';
 `);
-await build({ entryPoints: { e: entry }, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty' }, jsx: 'automatic', define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) } });
+await build({ entryPoints: { e: entry }, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty' }, jsx: 'automatic', nodePaths: [join(process.cwd(), 'node_modules')], banner: { js: "import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);" }, define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) } });
 globalThis.BroadcastChannel = undefined;
 const M = await import(pathToFileURL(join(workspace, 'e.js')).href);
 await rm(workspace, { recursive: true, force: true });
@@ -293,6 +298,42 @@ const goodMedia = new Map([['media/a1.mp3', 'ok'], ['media/muzyka.mp3', 'ok'], [
   check('check_import (MCP) of the JSON alone, without any file: no error — the media are only notes', [noFiles.errors, noFiles.warnings.some((w) => /not attached yet/.test(w))], [[], true]);
   const bad = await M.checkKnowledge(broken, undefined, ['media/a1.mp3', 'media/img.png', 'media/muzyka.mp3', 'media/dlugi.mp3', 'media/calosc.mp3']);
   check('check_import of the broken story: blocked with the story musts', [bad.errors.some((e) => /no way from the start/.test(e)), bad.errors.some((e) => /does not exist — the episode cannot start/.test(e)), bad.errors.some((e) => /leads back to it/.test(e))], [true, true, true]);
+}
+
+/* 5. Bilder und Ton von Hand (2026-12-14, story/StoryMediaEditor.tsx): dieselben Schlüssel wie der Import, der Spieler liest sie. */
+{
+  const g = { nodes: [node('z', 'end'), node('q', 'question', { of: 'Q' }), node('c', 'condition'), node('a', 'show', { of: 'S', sync: [{ from: 0, to: 1, text: 'x' }], audio: 'old' }), node('x', 'show')],
+    edges: [edge('a', 'next', 'c'), edge('c', 'yes', 'q'), edge('q', 'right', 'z')] };
+  check('hand media: the slides in the order of the story (from the start), logic steps left out, unreachable ones last', M.slideSteps(g, 'a').map((n) => n.id), ['a', 'q', 'z', 'x']);
+  check('hand media: what the slide entry carries shows as "from the slide"; the step wins', [M.handMediaOf({}, { image: 'pic' }).image, M.handMediaOf({ image: 'own' }, { image: 'pic' }).image], [{ value: 'pic', fromSlide: true }, { value: 'own', fromSlide: false }]);
+  let h = M.setStepMedia(g, 'x', 'image', 'm-img');
+  h = M.setStepMedia(h, 'x', 'alt', 'An owl on a branch');
+  const x = h.nodes.find((n) => n.id === 'x').config;
+  check('hand media: picture and its description written into the step (keys image, alt) — the player reads them', [x, M.readStepMedia(x).image, M.readStepMedia(x).alt], [{ image: 'm-img', alt: 'An owl on a branch' }, 'm-img', 'An owl on a branch']);
+  check('hand media: removing the picture takes its description along', M.setStepMedia(h, 'x', 'image', '').nodes.find((n) => n.id === 'x').config, {});
+  const a2 = M.setStepMedia(g, 'a', 'audio', 'new').nodes.find((n) => n.id === 'a').config;
+  check('hand media: a new recording drops the old text–sound spans (they timed the old file); the same one keeps them', [a2.audio, 'sync' in a2, 'sync' in M.setStepMedia(g, 'a', 'audio', 'old').nodes.find((n) => n.id === 'a').config], ['new', false, true]);
+  check('hand media: other steps and the edges untouched', [M.setStepMedia(g, 'x', 'image', 'm').nodes.filter((n) => n.id !== 'x'), M.setStepMedia(g, 'x', 'image', 'm').edges], [g.nodes.filter((n) => n.id !== 'x'), g.edges]);
+
+  const made = await M.memoryBase(good, { media: goodMedia });
+  if ('error' in made) throw new Error(made.error);
+  const lib = made.writer;
+  const F = lib.docs('flow').find((d) => d.data._ref === 'g/f');
+  const img = lib.docs('media').find((d) => /image\//.test(String(d.data.mime ?? '')));
+  const flowGraph = { nodes: F.data.graph.nodes, edges: F.data.graph.edges };
+  const html = M.renderToStaticMarkup(M.createElement(M.StoryMediaEditor, { graph: flowGraph, start: F.data.start, lib, writes: true, open: true, onChange: () => undefined }));
+  const shown = M.slideSteps(flowGraph, F.data.start).length;
+  check('hand media editor: one row per slide of the episode flow, a picture and a sound slot each, buttons to add or change', [
+    (html.match(/data-story-media-step=/g) ?? []).length, (html.match(/data-story-media-slot="image"/g) ?? []).length, (html.match(/data-story-media-slot="audio"/g) ?? []).length, /data-story-media-choose="image"/.test(html)
+  ], [shown, shown, shown, true]);
+  check('hand media editor: read-only for readers (no add/change/remove)', /data-story-media-choose|data-story-media-remove/.test(M.renderToStaticMarkup(M.createElement(M.StoryMediaEditor, { graph: flowGraph, start: F.data.start, lib, writes: false, onChange: () => undefined }))), false);
+  /* Ein Bild von Hand an die erste Folie, gespeichert wie der Editor speichert — die Prüfungen der Geschichte bleiben still. */
+  const first = M.slideSteps(flowGraph, F.data.start)[0].id;
+  const g2 = M.setStepMedia(M.setStepMedia(flowGraph, first, 'image', img.id), first, 'alt', 'A cave with a lantern');
+  await lib.saveDoc('flow', { ...F.data, graph: g2 }, F.id);
+  const saved = lib.docs('flow').find((d) => d.id === F.id).data.graph.nodes.find((n) => n.id === first).config;
+  check('hand media: saved with the flow, the player reads the picture', [saved.image, M.readStepMedia(saved).alt], [img.id, 'A cave with a lantern']);
+  check('hand media: no story.* / layer.* finding after the change', M.layerFindings(made.lib, goodMedia).map((f) => f.code), []);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

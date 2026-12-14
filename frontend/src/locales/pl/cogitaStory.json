@@ -22,5 +22,32 @@
   "noAudio": "Ten krok nie ma nagrania. Przeczytaj go i dotknij „Dalej”.",
   "karaoke": {
     "playFrom": "Odtwórz od tego miejsca"
+  },
+  "handMedia": {
+    "title": "Obrazy i dźwięk slajdów",
+    "count": "— {images}/{steps} z obrazem, {sounds}/{steps} z dźwiękiem",
+    "hint": "Dodaj ręcznie obraz i nagranie do dowolnego slajdu opowieści: wybierz plik, który już jest w tej bazie, albo wgraj nowy (zapisuje się zaszyfrowany, jak każde medium). Zapisywane razem z przebiegiem, w tych samych kluczach co import JSON (image, alt, audio).",
+    "image": "Obraz",
+    "audio": "Dźwięk",
+    "none": "brak",
+    "add": "Dodaj",
+    "change": "Zmień",
+    "unknown": "Medium {ref} nie istnieje w tej bazie",
+    "noFile": "plik jeszcze nie wgrany",
+    "fromSlide": "ze slajdu",
+    "listen": "Posłuchaj",
+    "fromBase": "Wybierz z tej bazy ({n})",
+    "alt": "Co przedstawia obraz",
+    "altHint": "dla osób, które go nie widzą",
+    "type": {
+      "show": "slajd",
+      "line": "kwestia",
+      "expand": "szczegóły",
+      "opening": "otwarcie",
+      "scene": "scena",
+      "question": "pytanie",
+      "choice": "wybór",
+      "end": "koniec"
+    }
   }
 }

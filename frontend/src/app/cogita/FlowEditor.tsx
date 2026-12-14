@@ -38,6 +38,8 @@ import { Loading } from '../ui/Loading';
 import { pageSteps, viewPath } from '../routes';
 import { statementKinds } from './statements';
 import { useT } from '../core/i18n';
+import { StoryMediaEditor } from './story/StoryMediaEditor';
+import { episodeBindingsOf, episodesOfFlow } from './story/storyCore';
 
 export function FlowEditor({ chosenId, onChoose }: { chosenId: string | null; onChoose: (id: string | null) => void }) {
   const t = useT();
@@ -190,6 +192,8 @@ function FlowForm({ id }: { id: string }) {
       {/* 2026-11-20 — „Dodaj pomoc po złej odpowiedzi" an jedem Schritt „question" (adaptive Abläufe). */}
       {flow.template === undefined && <AdaptiveEditor graph={flow.graph} lib={lib} writes={writes} onChange={(g) => set({ graph: declareExits(g) })} />}
       {/* 2026-11-22 (I3/I4) — allein oder in einer Stunde: "use" je Schritt, Vorhersagen (`modes.ts`). */}
+      {/* 2026-12-14 — Bilder und Ton der Folien von Hand (aufgeklappt, wenn eine Geschichte diesen Ablauf spielt). */}
+      {flow.template === undefined && <StoryMediaEditor graph={flow.graph} start={flow.start} lib={lib} writes={writes} open={episodesOfFlow(episodeBindingsOf(lib), id).length > 0} onChange={(g) => set({ graph: g })} />}
       {flow.template === undefined && <ModeEditor graph={flow.graph} start={flow.start} lib={lib} writes={writes} onChange={(g) => set({ graph: g })} />}
       </>)}
 

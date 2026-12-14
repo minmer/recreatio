@@ -22,5 +22,32 @@
   "noAudio": "Dieser Schritt hat keine Aufnahme. Lies ihn und tippe auf Weiter.",
   "karaoke": {
     "playFrom": "Ab hier abspielen"
+  },
+  "handMedia": {
+    "title": "Bilder und Ton der Folien",
+    "count": "— {images}/{steps} mit Bild, {sounds}/{steps} mit Ton",
+    "hint": "Füge jeder Folie der Geschichte von Hand ein Bild und eine Aufnahme hinzu: wähle eine, die schon in dieser Basis ist, oder lade eine Datei hoch (sie wird wie jedes Medium versiegelt gespeichert). Gespeichert mit dem Ablauf, in denselben Schlüsseln wie beim JSON-Import (image, alt, audio).",
+    "image": "Bild",
+    "audio": "Ton",
+    "none": "keines",
+    "add": "Hinzufügen",
+    "change": "Ändern",
+    "unknown": "Medium {ref} ist nicht in dieser Basis",
+    "noFile": "Datei noch nicht hochgeladen",
+    "fromSlide": "von der Folie selbst",
+    "listen": "Anhören",
+    "fromBase": "Aus dieser Basis wählen ({n})",
+    "alt": "Was das Bild zeigt",
+    "altHint": "für alle, die es nicht sehen können",
+    "type": {
+      "show": "Folie",
+      "line": "Satz",
+      "expand": "Details",
+      "opening": "Eröffnung",
+      "scene": "Szene",
+      "question": "Frage",
+      "choice": "Wahl",
+      "end": "Ende"
+    }
   }
 }
