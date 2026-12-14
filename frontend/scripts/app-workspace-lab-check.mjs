@@ -11,7 +11,9 @@
  *      Aufgabe (Bild, Orientierung, Verweis aufs Material), „Ins Notizbuch", Heft (Aussagen, Details hinter ⓘ), Methoden (Bilder),
  *      Material (gemeinsam gekennzeichnet); schmale Schirme: die Karte rollt quer in ihrem eigenen Kasten;
  *   8. Druck: Titelbild, Aufgabenbild, Orientierung, Bild im Inhalt, Abbildungen, Aussage mit Lücke, Schlüssel mit Aussage;
- *   9. „Einführung gesehen" und Karte/Liste: je eine kleine Stelle, zwei Geräte je Schlüssel.
+ *   9. „Einführung gesehen" und Karte/Liste: je eine kleine Stelle, zwei Geräte je Schlüssel;
+ *  11. L14–L19 (2026-12-14): {{…}} in jedem Text (Chip, nie Klammern, Prüfung je Feld), Zahlen in der Sprache, Einstiege oben + „Hier anfangen",
+ *      Material an der Frage ("uses" am Stück).
  *
  *   node scripts/app-workspace-lab-check.mjs
  */
@@ -48,8 +50,11 @@ export { TaskList } from '${app}cogita/worksheet/run/TaskList';
 export { TaskRun } from '${app}cogita/worksheet/run/TaskRun';
 export { Notebook } from '${app}cogita/worksheet/run/Notebook';
 export { MethodsTab } from '${app}cogita/worksheet/run/MethodsTab';
-export { ResourcesTab } from '${app}cogita/worksheet/run/ResourcesTab';
-export { IntroView, OrientBlock, AddedCard, TaskMap, WsMarkup, hasIntro, hasMap, withoutShortcuts } from '${app}cogita/worksheet/run/LabBits';
+export { ResourcesTab, TableView, cellText } from '${app}cogita/worksheet/run/ResourcesTab';
+export { BriefView } from '${app}cogita/worksheet/run/BriefView';
+export { fmtDecimal, fmtDecimalText, withLang } from '${app}core/i18n';
+export { checkNumber } from '${app}cogita/check';
+export { IntroView, OrientBlock, AddedCard, TaskMap, WsMarkup, MaterialChips, hasIntro, hasMap, withoutShortcuts } from '${app}cogita/worksheet/run/LabBits';
 export { layoutMap } from '${app}cogita/worksheet/run/mapLayout';
 export { workspaceOf, WorkspaceShell } from '${app}cogita/worksheet/run/WorkspaceShell';
 export { OpenStoreContext } from '${app}cogita/worksheet/run/Fold';
@@ -326,7 +331,8 @@ const W = ore.plan;
     }
     const A = M.layoutMap(...labA, O(4));
     check('map drawing lab A: only direct steps (2→4, 3→5 are shortcuts), no crossings', [A.edges.map((x) => `${x.from}>${x.to}`).sort(), A.crossings], [['1>8', '2>8', '3>8', '4>5', '5>6', '6>9', '7>6', '8>4'], 0]);
-    check('map drawing lab A: a start task stands right above its first use (7 beside 5, not in the top row)', [A.pos.get('7').y, A.pos.get('5').y, A.pos.get('1').y < A.pos.get('7').y], [A.pos.get('5').y, A.pos.get('5').y, true]);
+    /* L15 (2026-12-14) — umgekehrt: jede Aufgabe ohne Voraussetzung steht in der obersten Reihe, auch 7 (früher direkt über 5). */
+    check('map drawing lab A: every start task (1, 2, 3, 7) stands in the top row — 7 no longer pulled down beside 5', [['1', '2', '3', '7'].map((id) => A.pos.get(id).y), A.pos.get('7').y < A.pos.get('5').y], [[10, 10, 10, 10], true]);
     const into8 = A.edges.filter((x) => x.to === '8').map((x) => x.points.at(-1).x);
     check('map drawing: lines into one card arrive at separate points, ordered like their sources', [new Set(into8).size, ['1', '2', '3'].map((s) => A.edges.find((x) => x.from === s && x.to === '8').points.at(-1).x).every((x, i, xs) => i === 0 || xs[i - 1] < x)], [3, true]);
     const W = M.layoutMap(...wide, O(4));
@@ -349,7 +355,7 @@ const W = ore.plan;
   const asList = list(listStore);
   check('the list stays available — chosen once, remembered (group "view")', [/data-wsp-view="list"/.test(asList), count(asList, 'data-wsp-fold="phase:'), count(asList, 'data-wsp-map-node=')], [true, 2, 0]);
   const svgW = Number(/<svg class="wsp-map-canvas" width="(\d+(?:\.\d+)?)"/.exec(map)?.[1] ?? 0);
-  check('narrow screens: the map is drawn at its own size in a scrolling box (no squeeze), nodes ≥ 44 px tall', [/class="wsp-map"/.test(map), svgW > 0, /<foreignObject[^>]*height="64"/.test(map)], [true, true, true]);
+  check('narrow screens: the map is drawn at its own size in a scrolling box (no squeeze), nodes 84 px tall (three title lines + the start mark)', [/class="wsp-map"/.test(map), svgW > 0, /<foreignObject[^>]*height="84"/.test(map)], [true, true, true]);
   check('river (one task, only an edge into the result): no map, the list as before', [M.hasMap(river.ws), /data-wsp-map=/.test(wrap(h(M.TaskList, { plan: river.plan, whole: river.plan, state: st0, progress: M.workspaceProgress(river.plan, st0), keep: true, ignoreLocks: false, onOpen: () => undefined })))], [false, false]);
 
   const ctx = (plan, pos) => ({ whole: plan, shown: plan, mode: 'learn', learner: null, position: pos, state: M.readWorkspaceState(pos), write: () => undefined, keep: false, ignoreLocks: false, cards: [], openTask: () => undefined, openTab: () => undefined, toList: () => undefined });
@@ -409,6 +415,143 @@ const W = ore.plan;
   const C = M.positionStore('lab/ws/ore', (f) => merged.get(f), () => undefined);
   check('two devices merge per key: the other device sees the intro as seen and the list chosen', [C.get('intro')?.key, C.get('view')?.key], ['seen', 'list']);
   check('reload: the same answers from the stored positions (JSON round trip)', M.readOpen(JSON.parse(JSON.stringify(merged.get('wsopen:lab/ws/ore:intro')))).key, 'seen');
+}
+
+/* == 11. L14–L19: Platzhalter in jedem Text, Zahlen in der Sprache, Einstiege oben, Material an der Frage ======================== */
+{
+  const MAT = '{{material:@lab/ws/materials#r-safety}}';
+  const GONE = '{{material:@lab/ws/none#r-x}}';
+  const BOGUS = '{{bogus}}';
+  const all = `${MAT} ${GONE} ${BOGUS}`;
+  const doc = clone(LAB);
+  const o = doc.worksheets.find((w) => w.ref === '@lab/ws/ore');
+  o.brief.objective = `Decide the metal ${all}`;
+  o.brief.constraints = [`Wear gloves, see ${all}.`];
+  o.brief.success = [`Named with its share ${all}`];
+  const look = o.phases[0].tasks[0];
+  look.text = `Task text ${all}`;
+  look.hints = [`Hint ${all}`];
+  look.orient = { known: `Known ${all}`, discover: `Discover ${all}`, why: `Why ${all}` };
+  look.content.push({ text: `Feedback ${all}`, role: 'feedback' });
+  o.methods[0].text = `Method ${all}`;
+  o.deliverable.text = `Result ${all}`;
+  o.deliverable.model = `Model ${all}`;
+  o.phases[1].tasks[0].content[2].text = `Conclusion ${all}`;
+  o.findings[1].statement = `About {{value}} of iron, see ${MAT}.`;
+  /* Die Einfuhr hält so ein Dokument an (must) — die Ansichten bekommen den Raum darum unmittelbar (dieselben Leser wie beim Öffnen). */
+  const X = { lib: L.lib };
+  const lookup = M.materialLookupFrom(() => L.lib.docs('worksheet'));
+  const xws = M.withMaterials(M.readWorkspace(ore.id, o), lookup);
+  const xo = { ws: xws, plan: M.planWorkspace(xws, ore.look) };
+  const probs = M.labProblems(xo.ws, { lookup });
+  const where = (code) => [...new Set(probs.filter((p) => p.code === code).map((p) => p.at))].sort();
+  const methodId = xo.ws.methods[0].id;
+  check('validator: an unknown {{…}} is reported in EVERY field — brief lists, orientation, hints, content, feedback, methods, result, conclusion (statementPlaceholder, must)',
+    [where('workspace.statementPlaceholder'), probs.filter((p) => p.code === 'workspace.statementPlaceholder').every((p) => p.level === 'must' && p.ids.includes('{{bogus}}'))],
+    [['', '~deliverable', methodId, 't-look', 't-metal'].sort(), true]);
+  check('validator: an unresolvable {{material:@sheet#id}} is reported in every field (materialUnknown); the resolvable one is not', [where('workspace.materialUnknown'), probs.some((p) => p.ids.includes('@lab/ws/materials#r-safety'))],
+    [['', '~deliverable', methodId, 't-look', 't-metal'].sort(), false]);
+  check('validator: {{value}} counts only in a statement; {{finding:<known>}} anywhere', [
+    M.labProblems({ ...xo.ws, methods: [{ ...xo.ws.methods[0], text: 'See {{value}} and {{finding:f-mass}}' }] }).filter((p) => p.code === 'workspace.statementPlaceholder' && p.at === methodId).map((p) => p.ids)
+  ], [[['{{value}}']]]);
+  check('validator: the import preview (layerProblems) reports the same two codes for the brief', (() => {
+    const lp = empty('lab-ph-import');
+    const plan = M.planImport(lp, clone(doc));
+    if ('error' in plan) return plan.error;
+    const found = M.layerProblems(lp, plan).filter((i) => i.code.startsWith('workspace.'));
+    return [...new Set(found.map((i) => i.code))].sort();
+  })(), ['workspace.materialUnknown', 'workspace.statementPlaceholder']);
+
+  /* Der Renderer, an jedem Feld (markupOf zählt jedes Feld auf, das gezeigt wird): ein Chip mit dem Namen, nie Klammern. */
+  const names = (id) => M.resourcesOf(xo.ws).find((r) => r.id === id)?.name ?? null;
+  const fields = M.markupOf(xo.ws).filter((m) => m.text.includes(MAT));
+  const viewed = fields.map((m) => M.viewMarkup(m.text, names));
+  check(`renderer: ${fields.length} texts naming a shared material (with an unknown one and a typo beside it) — every one shows the material as a link with its title, the unknown one and the typo as nothing, never braces`,
+    [fields.length >= 13, viewed.every((v) => !v.includes('{{') && !v.includes('}}')), viewed.every((v) => v.includes('[Safety card](#wsp-material:%40lab%2Fws%2Fmaterials%23r-safety)'))],
+    [true, true, true]);
+  check('renderer: plain mode (a line without markup) names the material; {{finding:x}} without a value → "…"', [M.viewMarkup(`see ${MAT} ${GONE}{{bogus}}`, names, 'plain'), M.viewMarkup('{{finding:f-mass}} g', names)], ['see Safety card ', '… g']);
+  check('renderer: a text without {{ is returned unchanged (old sheets: same object)', (() => { const t = 'Plain *text* with {braces}.'; return M.viewMarkup(t, names) === t; })(), true);
+
+  const ctxValue = (lib) => ({ lib, name: 'Lab', writes: false, keyOf: async () => undefined, keyIn: async () => undefined, sources: [], me: null, who: null, href: () => '#' });
+  const wrapX = (node) => draw(h(M.InFullFrame.Provider, { value: true }, h(M.CogitaContext.Provider, { value: ctxValue(X.lib) }, h(M.OpenStoreContext.Provider, { value: null }, node))));
+  const clean = (html) => [okHtml(html), html.includes('{{'), (html.match(/href="#wsp-material:/g) ?? []).length > 0];
+  const intro = wrapX(h(M.IntroView, { ws: xo.ws, seen: true, onStart: () => undefined }));
+  check('view: the introduction — objective, constraints ("Warunki") and success show the material chip, no braces', [...clean(intro), (intro.match(/href="#wsp-material:/g) ?? []).length], ['ok', false, true, 4]);
+  const brief = wrapX(h(M.BriefView, { ws: xo.ws }));
+  check('view: the brief tab (folds) — the same', clean(brief), ['ok', false, true]);
+  const ctxX = (pos) => ({ whole: xo.plan, shown: xo.plan, mode: 'learn', learner: null, position: pos, state: M.readWorkspaceState(pos), write: () => undefined, keep: false, ignoreLocks: true, cards: [], openTask: () => undefined, openTab: () => undefined, toList: () => undefined });
+  const hinted = M.positionHint(xo.plan, undefined, M.hintEvent('t-look', 1), 1, xo.ws.ref);
+  const taskHtml = wrapX(h(M.TaskRun, { ctx: ctxX(hinted), task: M.planOf(xo.plan, 't-look') }));
+  check('view: a task — its text, the opened hint and the orientation (known · discover · why) show chips, no braces', [...clean(taskHtml), /data-worksheet-hints="1"/.test(taskHtml), /data-wsp-orient-why/.test(taskHtml)], ['ok', false, true, true, true]);
+  const meth = wrapX(h(M.MethodsTab, { plan: xo.plan, cards: [], learner: null, onOpenTask: () => undefined }));
+  check('view: methods — no braces', [okHtml(meth), meth.includes('{{')], ['ok', false]);
+  let pos = answer(xo.plan, undefined, 't-mass', 'f-mass', RIGHT, '36', 2);
+  const nbX = wrapX(h(M.Notebook, { plan: xo.plan, state: M.readWorkspaceState(pos), onOpenTask: () => undefined }));
+  check('view: notebook statement with {{value}} and a material — chip, no braces', clean(nbX), ['ok', false, true]);
+
+  /* Material an der Frage (L18/L19). */
+  const chips = wrapX(h(M.MaterialChips, { ids: ['r-sample', '@lab/ws/materials#r-table', 'r-none'], ws: xo.ws }));
+  check('question card: a "Materials" chip row — one button per known material (unknown ids skipped), each opens a dialog, nothing else changes', [okHtml(chips), (chips.match(/data-wsp-q-material=/g) ?? []).length, /aria-haspopup="dialog"/.test(chips), /data-wsp-q-materials="2"/.test(chips)], ['ok', 2, true, true]);
+  check('question card: no materials → no row', wrapX(h(M.MaterialChips, { ids: [], ws: xo.ws })), '');
+  const lookPlan = M.planOf(xo.plan, 't-look');
+  const runHtml = wrapX(h(M.TaskRun, { ctx: ctxX(undefined), task: lookPlan }));
+  check('task run: the current question carries the task\'s materials as chips (no scrolling back up)', [/data-wsp-q-materials="2"/.test(runHtml), (runHtml.match(/data-wsp-q-material=/g) ?? []).length], [true, 2]);
+  const usesDoc = clone(LAB);
+  usesDoc.worksheets.find((w) => w.ref === '@lab/ws/ore').phases[0].tasks[0].content[1].uses = ['r-sample'];
+  const U = await load(usesDoc, 'lab-uses');
+  const uo = U.by('lab/ws/ore');
+  const item = M.tasksOf(uo.ws).find((k) => k.id === 't-look').content.find((c) => c.kind === 'question');
+  check('"uses" on a question item: read, written back, round trip lossless', [item.uses, M.workspaceJson(uo.ws).phases[0].tasks[0].content[1].uses, JSON.stringify(M.readWorkspace('x', M.workspaceJson(uo.ws))) === JSON.stringify(M.readWorkspace('x', M.workspaceJson(M.readWorkspace('x', M.workspaceJson(uo.ws)))))], [['r-sample'], ['r-sample'], true]);
+  const runU = wrapX(h(M.TaskRun, { ctx: { ...ctxX(undefined), whole: uo.plan, shown: uo.plan }, task: M.planOf(uo.plan, 't-look') }));
+  check('"uses" on a question item: only those materials as chips on that card', [(runU.match(/data-wsp-q-material="([^"]+)"/g) ?? [])], [['data-wsp-q-material="r-sample"']]);
+  check('"uses" on a question item naming nothing → materialUnknown', (() => { const d = clone(usesDoc); d.worksheets.find((w) => w.ref === '@lab/ws/ore').phases[0].tasks[0].content[1].uses = ['r-nowhere']; return M.labProblems(M.readWorkspace('x', d.worksheets.find((w) => w.ref === '@lab/ws/ore'))).map((p) => [p.code, p.at, p.ids]); })(),
+    [['workspace.materialUnknown', 't-look', ['r-nowhere']]]);
+  check('without "uses" on items: the export of the original fixture has no "uses" on content items', JSON.stringify(M.workspaceJson(xo.ws).phases.flatMap((ph) => ph.tasks.flatMap((k) => (k.content ?? []).map((c) => c.uses)))).includes('"r-'), false);
+
+  /* Zahlen in der Sprache (L17) — nur die Anzeige; gespeichert und verglichen wird die Zahl. */
+  check('numbers: decimal comma in pl and de, dot in en', [M.fmtDecimal(4.5, 'pl'), M.fmtDecimal(0.2, 'de'), M.fmtDecimal(4.5, 'en'), M.fmtDecimal(-0.125, 'pl')], ['4,5', '0,2', '4.5', '-0,125']);
+  check('numbers: thousands from 10 000 with a narrow no-break space in pl/de (none below), en as Intl', [M.fmtDecimal(12345.6, 'pl'), M.fmtDecimal(1234.5, 'de'), M.fmtDecimal(1234567, 'de'), M.fmtDecimal(12345, 'en')], ['12 345,6', '1234,5', '1 234 567', '12,345']);
+  check('numbers as text in a table: a pure decimal gets the comma and keeps its digits ("0.20" → "0,20"); anything else stays', [M.fmtDecimalText('0.20', 'pl'), M.fmtDecimalText('4.5', 'de'), M.fmtDecimalText('4.5', 'en'), M.fmtDecimalText('50 g', 'pl'), M.fmtDecimalText('v1.2b', 'pl')], ['0,20', '4,5', '4.5', '50 g', 'v1.2b']);
+  check('table cells: numbers and decimal strings in the language', [M.cellText(0.2, 'pl'), M.cellText(4.5, 'pl'), M.cellText('4.5', 'pl'), M.cellText(4.5, 'en'), M.cellText('mass', 'pl')], ['0,2', '4,5', '4,5', '4.5', 'mass']);
+  const tbl = M.withLang('pl', () => draw(h(M.TableView, { table: { columns: ['c', 'n'], rows: [['a', 0.2], ['b', 4.5]] } })));
+  check('a dataset table rendered in Polish shows 0,2 and 4,5 (no dot)', [tbl.includes('<td class="ws-data-value">0,2</td>'), tbl.includes('<td class="ws-data-value">4,5</td>'), tbl.includes('4.5')], [true, true, false]);
+  check('{{value}} and finding values in the language: 4,5 g in pl, 4.5 g in en (stored value unchanged)', [
+    M.withLang('pl', () => M.findingText({ type: 'number', value: 4.5, unit: 'g', text: '4.5' })), M.findingText({ type: 'number', value: 4.5, unit: 'g', text: '4.5' }),
+    M.withLang('pl', () => M.fillStatement('About {{value}}.', M.findingText({ type: 'number', value: 4.5, unit: 'g', text: '4.5' }), () => null))
+  ], ['4,5 g', '4.5 g', 'About 4,5 g.']);
+  const exp = { values: [4.5], tolerance: 0, relative: false };
+  check('answers: "4,5" and "4.5" are both right, "4,6" is not (checkNumber)', [M.checkNumber(exp, '4,5').correct, M.checkNumber(exp, '4.5').correct, M.checkNumber(exp, '4,6').correct, M.parseDecimal('4,5'), M.parseDecimal('4.5')], [true, true, false, 4.5, 4.5]);
+
+  /* Einstiege oben (L15), viele Aufgaben, mehrere Wurzeln, Telefon (2 je Reihe). */
+  const e = (from, to) => ({ from, to });
+  const E = (str) => str.split(' ').map((p) => { const [a, b] = p.split('>'); return e(a, b); });
+  const O = (rowMax) => ({ nodeW: 152, nodeH: 84, gapX: 16, gapY: 44, pad: 10, rowMax });
+  const ids12 = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', 'R'];
+  const edges12 = E('2>4 3>4 4>5 5>6 1>9 6>9 7>10 10>11 9>11 8>12 11>12 12>R');
+  for (const rowMax of [4, 2]) {
+    const Lm = M.layoutMap(ids12, edges12, O(rowMax));
+    const roots = ['1', '2', '3', '7', '8'];
+    const rest = ids12.filter((id) => !roots.includes(id));
+    check(`map drawing, 13 nodes, 5 start tasks, ${rowMax} per row: every start task above every other task; no overlap`, [
+      Math.max(...roots.map((id) => Lm.pos.get(id).y)) < Math.min(...rest.map((id) => Lm.pos.get(id).y)),
+      [...Lm.pos].some(([a, p]) => [...Lm.pos].some(([b, q]) => a !== b && Math.abs(p.x - q.x) < 152 && Math.abs(p.y - q.y) < 84)), Lm.pos.size
+    ], [true, false, 13]);
+  }
+  /* „Hier anfangen": nur offene Einstiege, die verfügbar und nicht erledigt sind — Zeichen + Wort, nicht nur Farbe. */
+  const flowsS = new Map();
+  const store = M.positionStore('lab/ws/ore', (f) => flowsS.get(f), (p) => flowsS.set(p.flow, M.mergePosition(flowsS.get(p.flow), p)), () => 1);
+  const st0 = M.readWorkspaceState(undefined);
+  const wrapS = (node) => draw(h(M.InFullFrame.Provider, { value: true }, h(M.CogitaContext.Provider, { value: ctxValue(L.lib) }, h(M.OpenStoreContext.Provider, { value: store }, node))));
+  const mapS = (state) => wrapS(h(M.TaskList, { plan: W, whole: W, state, progress: M.workspaceProgress(W, state), keep: true, ignoreLocks: false, onOpen: () => undefined, onResult: () => undefined, last: null }));
+  const m0 = mapS(st0);
+  check('"Start here": on the open entry task only (t-look), with an icon and the word; locked tasks and the result have none', [
+    [...m0.matchAll(/data-wsp-map-node="([^"]+)"[^>]*data-wsp-start="true"/g)].map((x) => x[1]), (m0.match(/data-wsp-start-mark=""/g) ?? []).length, /data-wsp-start-mark=""><svg[^>]*>.*?<\/svg>Start here<\/span>/.test(m0), /data-wsp-start-card=""/.test(m0)
+  ], [['t-look'], 1, true, true]);
+  let pd = answer(W, undefined, 't-look', 'f-sep', RIGHT, 'false', 1);
+  pd = M.mergePosition(pd, M.positionDone(W, pd, 't-look', 2));
+  const m1 = mapS(M.readWorkspaceState(pd));
+  check('"Start here" disappears once the entry task is done (t-mass is next, but it is not an entry task)', (m1.match(/data-wsp-start-mark=""/g) ?? []).length, 0);
+  check('the map keeps the authored numbers (1, 2, 3 on the nodes)', [...m0.matchAll(/<span class="wsp-map-n">(\d+)<\/span>/g)].map((x) => x[1]), ['1', '2', '3']);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
