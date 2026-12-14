@@ -416,3 +416,7 @@ L11. **The MCP example** got statements on its classification and conclusion fin
 ## L12 — The task map draws only direct dependencies
 
 An arrow a→b is left out when b can also be reached from a by a longer way (transitive reduction, `withoutShortcuts` in LabBits.tsx). The data (`needs`) is unchanged; only the drawing is simpler.
+
+## L13 — Criteria conditions under "when" (bug fix 2026-12-14)
+
+The format text (s22Criteria) documented `{"id", "name", "required", "when": {…}}`, but `readCriteria` read the condition from the criterion itself, so every `when` criterion arrived empty and was reported as `workspace.criterionInvalid` (58 criteria in the eight Chemia labs). The reader now takes `when` (flat keys still read as a fallback, `when` wins); the export writes `when`. No data migration: old flat criteria read the same and are rewritten as `when` on the next save/export. Regression: app-workspace-evidence-check §5b (import, validation, round trip, section-specific and multi-finding assessment).

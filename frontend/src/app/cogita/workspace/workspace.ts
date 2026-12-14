@@ -401,8 +401,12 @@ export function readCriteria(raw: unknown): Criteria | undefined {
   const ids = idsFor(items, 'k');
   const criteria: Criterion[] = items.map((o, i) => {
     const weight = finite(o.weight);
+    /* Die Bedingung steht wie dokumentiert unter "when"; bis 2026-12-14 lasen und schrieben wir sie flach im Kriterium — beides wird
+       gelesen (flache Schlüssel als Vorgabe, "when" gewinnt), geschrieben wird nur "when". Ohne das kam jedes "when"-Kriterium leer an
+       und galt als `criterionInvalid`. */
+    const when = isObject(o.when) ? readCondition({ ...o, ...o.when }) : readCondition(o);
     return {
-      id: ids[i]!, name: text(o.name) || ids[i]!, weight: weight === null ? 1 : Math.max(0, weight), required: o.required === true, when: readCondition(o),
+      id: ids[i]!, name: text(o.name) || ids[i]!, weight: weight === null ? 1 : Math.max(0, weight), required: o.required === true, when,
       ...(opt(o.met) === undefined ? {} : { met: text(o.met) }), ...(opt(o.unmet) === undefined ? {} : { unmet: text(o.unmet) })
     };
   });
@@ -413,7 +417,7 @@ export function readCriteria(raw: unknown): Criteria | undefined {
 
 export function criteriaJson(c: Criteria): unknown {
   const items = c.list.map((k) => ({
-    id: k.id, name: k.name, ...(k.weight === 1 ? {} : { weight: k.weight }), ...(k.required ? { required: true } : {}), ...conditionJson(k.when),
+    id: k.id, name: k.name, ...(k.weight === 1 ? {} : { weight: k.weight }), ...(k.required ? { required: true } : {}), when: conditionJson(k.when),
     ...(k.met === undefined ? {} : { met: k.met }), ...(k.unmet === undefined ? {} : { unmet: k.unmet })
   }));
   return c.minimum === undefined && c.score === undefined ? items : { items, ...(c.minimum === undefined ? {} : { minimum: c.minimum }), ...(c.score === undefined ? {} : { score: c.score }) };

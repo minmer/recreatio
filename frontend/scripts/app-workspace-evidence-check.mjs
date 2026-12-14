@@ -281,6 +281,45 @@ try {
     check('save: the new keys survive the editor round trip', M.readWorkspace(w.id, M.saveData(w, w.id)).findings, w.findings);
   }
 
+  /* == 5b. Kriterien unter "when" (2026-12-14) — so dokumentiert (s22Criteria); vorher las der Import nur flache Bedingungen, und jedes
+         "when"-Kriterium kam leer an (`workspace.criterionInvalid`, 58 Kriterien in acht Laboren). ================================= */
+  {
+    const wrapped = clone(fixture);
+    const sheet = wrapped.worksheets.find((w) => w.name === 'Pendulum');
+    const COND = ['finding', 'grade', 'range', 'unit', 'keywords', 'item', 'question', 'independent', 'assembled', 'before', 'any'];
+    const wrap = (k) => Object.fromEntries([...Object.entries(k).filter(([key]) => !COND.includes(key)), ['when', Object.fromEntries(Object.entries(k).filter(([key]) => COND.includes(key)))]]);
+    sheet.deliverable.criteria.items = sheet.deliverable.criteria.items.map(wrap);
+    /* mehrere Pflicht-Befunde in einem Abschnitt, wie in den Laboren: { ids: [a, b], min: 2, section } */
+    sheet.deliverable.criteria.items.push({ id: 'k-both', name: 'Both measurements as evidence', required: false, when: { assembled: { ids: ['f-g', 'f-T'], min: 2, section: 's-ev' } } });
+    check('"when": the documented form is what the guide shows', sheet.deliverable.criteria.items[0], { id: 'k-claim', name: 'The claim is the conclusion', required: true, when: { assembled: { ids: ['f-concl'], section: 's-claim' } } });
+    const lib0w = empty('ev-when');
+    const planW = M.planImport(lib0w, wrapped);
+    check('"when": import preview — no criterionInvalid / criterionUnknown, nothing blocks', 'error' in planW ? planW.error : [M.layerProblems(lib0w, planW).map((i) => i.code), M.importProblems(lib0w, planW).blocked], [[], []]);
+    const LW = await load(wrapped);
+    const PW = byName(LW, 'Pendulum').plan;
+    check('"when": read as the same conditions as the flat form', PW.ws.deliverable.criteria.list.slice(0, 3).map((k) => k.when), pend.plan.ws.deliverable.criteria.list.map((k) => k.when));
+    check('"when": validateWorkspace finds no criteria problem', M.validateWorkspace(PW.ws).map((p) => p.code).filter((c) => c.startsWith('workspace.criteri')), []);
+    const out = M.workspaceJson(PW.ws);
+    check('"when": export writes "when" (documented), re-import gives the same workspace', [out.deliverable.criteria.items.every((k) => typeof k.when === 'object' && k.assembled === undefined), M.readWorkspace(PW.ws.id, out).deliverable.criteria],
+      [true, PW.ws.deliverable.criteria]);
+    check('old flat criteria still read and now export as "when"', M.workspaceJson(pend.ws).deliverable.criteria.items[0], { id: 'k-claim', name: 'The claim is the conclusion', required: true, when: { assembled: { ids: ['f-concl'], min: 1, section: 's-claim' } } });
+    /* echte Bewertung: lösen, Karten legen, abgeben */
+    let pos;
+    for (const [i, k] of ['t-time', 't-hyp', 't-g', 't-concl'].entries()) pos = solve(PW, pos, k, 10 * (i + 1));
+    const full = M.placeCard(M.placeCard(M.placeCard(M.readAssembly(PW.ws, state(pos)), 's-claim', 'f-concl'), 's-ev', 'f-g'), 's-ev', 'f-T');
+    let p1 = M.mergePosition(pos, M.positionAssembly(PW, pos, full, 100));
+    p1 = M.mergePosition(p1, M.handIn(PW, p1, null, 110));
+    const r1 = M.evaluateCriteria(PW, state(p1), '~deliverable');
+    check('"when" assessment: claim in its section, g and T as evidence — all four met, passed', [r1.evaluated, r1.results.map((x) => x.met), r1.passed], [true, [true, true, true, true], true]);
+    const wrongSection = M.placeCard(M.removeCard(full, 'f-g'), 's-claim', 'f-g');
+    const p2 = M.mergePosition(p1, M.positionAssembly(PW, p1, wrongSection, 120));
+    const r2 = M.evaluateCriteria(PW, state(p2), '~deliverable');
+    check('"when" assessment: g placed in the wrong section — "g as evidence" and "both" unmet (section counts)', r2.results.map((x) => x.met), [true, false, true, false]);
+    const required = M.placeCard(M.removeCard(full, 'f-concl'), 's-ev', 'f-concl');
+    const p3 = M.mergePosition(p1, M.positionAssembly(PW, p1, required, 130));
+    check('"when" assessment: the required claim outside its section fails the deliverable', M.evaluateCriteria(PW, state(p3), '~deliverable').passed, false);
+  }
+
   /* == 6. Massstab: drei Aufgaben und eine 90-Minuten-Untersuchung, vier Fächer ======================================================= */
   {
     const DOMAIN = {

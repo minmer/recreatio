@@ -26,6 +26,7 @@ import { findingText, type WorkspaceProgress, type WorkspaceState } from '../../
 import { graphLayout } from '../editor/editModel';
 import { DoFirst, LockReasons, StateGlyph, taskName, type GlyphState } from './bits';
 import { GraphicView, MediaView, ResourceBody } from './ResourcesTab';
+import { edgePath, layoutMap, withoutShortcuts } from './mapLayout';
 
 /* -- Bilder ------------------------------------------------------------------------------------------------------------- */
 
@@ -218,28 +219,8 @@ const GAP_Y = 44;
 const PAD = 10;
 const ROW_MAX = 4;
 
-/** Gibt es etwas zu zeichnen (ein neuer Raum mit mindestens einer Abhängigkeit)? */
-/** Eine Karte nur, wenn Aufgaben aufeinander aufbauen — Kanten nur ins Ergebnis zeigen keinen Weg (L2). */
-/* Die Karte zeigt nur unmittelbare Abhängigkeiten: eine Kante a→b fällt weg, wenn b von a auch über einen längeren Weg
-   erreichbar ist (transitive Reduktion) — „1 → Ende“ steht nicht neben „1 → 4 → Ende“. */
-export function withoutShortcuts<E extends { from: string; to: string }>(edges: E[]): E[] {
-  const out = new Map<string, string[]>();
-  for (const e of edges) out.set(e.from, [...(out.get(e.from) ?? []), e.to]);
-  const reachesAvoiding = (from: string, to: string): boolean => {
-    const seen = new Set<string>();
-    const stack = (out.get(from) ?? []).filter((n) => n !== to);
-    while (stack.length > 0) {
-      const n = stack.pop()!;
-      if (n === to) return true;
-      if (seen.has(n)) continue;
-      seen.add(n);
-      stack.push(...(out.get(n) ?? []));
-    }
-    return false;
-  };
-  return edges.filter((e) => !reachesAvoiding(e.from, e.to));
-}
-
+/** Gibt es etwas zu zeichnen? Eine Karte nur, wenn Aufgaben aufeinander aufbauen — Kanten nur ins Ergebnis zeigen keinen Weg (L2). */
+export { withoutShortcuts };
 export const hasMap = (ws: Workspace): boolean => ws.extended && graphLayout(ws).edges.some((e) => e.to !== DELIVERABLE);
 
 export interface TaskMapProps {
