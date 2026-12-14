@@ -258,22 +258,14 @@ export function TaskMap({ plan, whole, state, progress, ignoreLocks, initial, on
     return () => ro.disconnect();
   }, []);
   const rowMax = Math.min(ROW_MAX, fit ?? ROW_MAX);
-  /* Stufen von oben nach unten, je Stufe nebeneinander und mittig; eine breite Stufe (viele unabhängige Aufgaben) bricht nach
-     ROW_MAX Knoten (auf schmalen Schirmen nach so vielen, wie passen) in die nächste Reihe um — sonst stünde der Rest der Karte weit rechts außerhalb des Ausschnitts (Fahrt L7). */
-  const levels = [...new Set(nodes.map((n) => n.level))].sort((a, b) => a - b);
-  const rows = levels.flatMap((l) => {
-    const all = nodes.filter((n) => n.level === l);
-    return Array.from({ length: Math.ceil(all.length / rowMax) }, (_, i) => all.slice(i * rowMax, (i + 1) * rowMax));
-  });
-  const widest = Math.max(1, ...rows.map((x) => x.length));
-  const width = PAD * 2 + widest * NODE_W + (widest - 1) * GAP_X;
-  const height = PAD * 2 + rows.length * NODE_H + Math.max(0, rows.length - 1) * GAP_Y;
-  const pos = new Map<string, { x: number; y: number }>();
-  rows.forEach((row, ri) => {
-    const rowW = row.length * NODE_W + (row.length - 1) * GAP_X;
-    row.forEach((n, i) => pos.set(n.id, { x: (width - rowW) / 2 + i * (NODE_W + GAP_X), y: PAD + ri * (NODE_H + GAP_Y) }));
-  });
-  const pairs = withoutShortcuts([...new Map(layout.edges.filter((e) => pos.has(e.from) && pos.has(e.to)).map((e) => [`${e.from}>${e.to}`, e] as const)).values()]);
+  /* Die Zeichnung (mapLayout.ts): nur unmittelbare Abhängigkeiten, Linien in eigenen Spuren statt hinter Karten, eigene Anschlüsse je
+     Linie, wenig Kreuzungen; eine zu breite Stufe bricht nach rowMax Karten um (Fahrt L7). */
+  const drawn = useMemo(() => layoutMap(nodes.map((n) => n.id), layout.edges, { nodeW: NODE_W, nodeH: NODE_H, gapX: GAP_X, gapY: GAP_Y, pad: PAD, rowMax }),
+    [layout, rowMax, nodes.map((n) => n.id).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { width, height, pos } = drawn;
+  const pairs = drawn.edges;
+  /* Die gewählte (oder unter dem Zeiger liegende) Aufgabe hebt ihre eigenen Linien hervor: was sie braucht, wofür sie gebraucht wird. */
+  const [hover, setHover] = useState<string | null>(null);
   const avail = useMemo(() => taskAvailability(ws, state.done), [ws, state.done]);
   const next = progress.next;
   const [selected, setSelected] = useState<string | null>(() => (initial !== null && pos.has(initial) ? initial : next ?? nodes[0]?.id ?? null));
@@ -308,18 +300,10 @@ export function TaskMap({ plan, whole, state, progress, ignoreLocks, initial, on
             </marker>
           </defs>
           {pairs.map((e) => {
-            const a = pos.get(e.from)!;
-            const b = pos.get(e.to)!;
-            const x1 = a.x + NODE_W / 2;
-            const y1 = a.y + NODE_H;
-            const x2 = b.x + NODE_W / 2;
-            const y2 = b.y;
-            const back = y2 <= y1;
-            const d = back
-              ? `M ${a.x + NODE_W} ${a.y + NODE_H / 2} C ${a.x + NODE_W + GAP_X * 2} ${a.y + NODE_H / 2}, ${b.x + NODE_W + GAP_X * 2} ${b.y + NODE_H / 2}, ${b.x + NODE_W} ${b.y + NODE_H / 2}`
-              : `M ${x1} ${y1} C ${x1} ${(y1 + y2) / 2}, ${x2} ${(y1 + y2) / 2}, ${x2} ${y2 - 2}`;
             const lit = state.done.has(e.from);
-            return <path key={`${e.from}>${e.to}`} d={d} className={`wsp-map-edge is-${e.kind}${lit ? ' is-lit' : ''}`} markerEnd="url(#wsp-map-arrow)" data-wsp-map-edge={`${e.from}>${e.to}`} />;
+            const hot = focus !== null && (e.from === focus || e.to === focus);
+            const cls = `wsp-map-edge${lit ? ' is-lit' : ''}${hot ? ' is-hot' : focus !== null ? ' is-dim' : ''}`;
+            return <path key={`${e.from}>${e.to}`} d={edgePath(e.points)} className={cls} markerEnd={hot ? 'url(#wsp-map-arrow-hot)' : 'url(#wsp-map-arrow)'} data-wsp-map-edge={`${e.from}>${e.to}`} />;
           })}
           {nodes.map((n) => {
             const p = pos.get(n.id)!;
