@@ -19,7 +19,7 @@ import type { Card } from '../../cardBasics';
 import type { FlowPosition, Learner } from '../../learn';
 import { contextVia } from '../../layers/layers';
 import { ContextQuestion, type ContextAnswer } from '../../layers/ContextQuestion';
-import { Markup, useCtx } from '../../ui';
+import { useCtx } from '../../ui';
 import type { ContentItem } from '../../workspace/workspace';
 import { resourceAvailability, taskAvailability, unlockFrontier, type Availability } from '../../workspace/workspaceGraph';
 import { askedItems, type PlannedItem, type WorkspacePlan, type WsTaskPlan } from '../../workspace/workspacePlan';
@@ -35,7 +35,7 @@ import {
 } from './taskRunModel';
 import { evaluateCriteria } from '../../workspace/workspaceEvidence';
 import { CriteriaResults } from './evidenceBits';
-import { AddedCard, noteText, OrientBlock, PictureView, WsMarkup } from './LabBits';
+import { AddedCard, MaterialChips, noteText, OrientBlock, PictureView, WsMarkup } from './LabBits';
 
 const FlowItem = lazy(() => import('./FlowItem'));
 
@@ -149,6 +149,8 @@ export function RunEntries({ ctx, task, items, view, log, logAll, since, hints, 
         return (
           <div key={`${c.key}:${round}`} className="wsp-question" data-wsp-question={c.key} data-wsp-question-state={e.state}>
             {retrying && <p className="wsp-retry" role="status" data-wsp-retry="">{t('cogitaWorkspace.run.retry')}</p>}
+            {/* L18/L19 — das Material dieser Frage ("uses" am Stück, sonst das der Aufgabe) als Chips: öffnet über der Karte, nichts springt. */}
+            {ws.extended && <MaterialChips ids={c.uses ?? task.task?.uses ?? []} ws={ws} {...(ctx.ignoreLocks ? {} : { avail: resAvail })} />}
             <ContextQuestion lib={lib} learner={ctx.learner} card={c.card} via={via} record={ctx.mode === 'learn'}
               head={<p className="ws-stage-head" data-worksheet-stage={c.role === 'question' ? 'step' : c.role}>{head}</p>}
               nextLabel={last && task.complete !== 'correct' ? t('cogitaWorksheet.run.toSummary') : t('cogitaWorksheet.run.nextStep')}
@@ -265,7 +267,7 @@ export function TaskRun({ ctx, task }: { ctx: RunCtx; task: WsTaskPlan }) {
       {!showSummary && !lastWrong && <TeachButton ctx={ctx} task={w} onOpen={teach} />}
       {w.hints.length > 0 && !showSummary && (
         <div className="ws-hints" data-worksheet-hints={hints}>
-          {w.hints.slice(0, hints).map((h, i) => <p key={i} className="ws-hint"><strong>{t('cogitaWorksheet.run.hintN', { n: i + 1 })}</strong> <TexText text={h} /></p>)}
+          {w.hints.slice(0, hints).map((h, i) => <p key={i} className="ws-hint"><strong>{t('cogitaWorksheet.run.hintN', { n: i + 1 })}</strong> <WsMarkup text={withFindings(h, ctx.whole, ctx.state, '…')} ws={ws} avail={resAvail} inline /></p>)}
           {hints < w.hints.length && <button type="button" className="wk-link-btn" onClick={showHint} data-worksheet-hint="">{t('cogitaWorksheet.run.showHint', { n: hints + 1, count: w.hints.length })}</button>}
         </div>
       )}
@@ -313,7 +315,7 @@ function TaskSummary({ ctx, task, items, log, self, next, onAgain }: {
   return (
     <section className="ws-summary" data-worksheet-summary={verdict} data-worksheet-first-fail={fail ?? undefined}>
       {verdict !== 'open' && <p className={`ws-verdict is-${verdict}`} role="status">{t(`cogitaWorksheet.run.verdict.${verdict}`)}</p>}
-      <CriteriaResults result={evaluateCriteria(ctx.whole, ctx.state, task.id)} />
+      <CriteriaResults result={evaluateCriteria(ctx.whole, ctx.state, task.id)} ws={ctx.whole.ws} />
       {failItem !== undefined && <p className="ws-fail" data-worksheet-fail-stage={failItem.role === 'question' ? 'step' : failItem.role}>{t('cogitaWorksheet.run.failedAt', { step: itemName(failItem, all, t) })}</p>}
       {shown.length > 0 && <h4>{self ? t('cogitaWorksheet.run.compareTitle') : t('cogitaWorksheet.run.values')}</h4>}
       {shown.length > 0 && (
@@ -331,7 +333,7 @@ function TaskSummary({ ctx, task, items, log, self, next, onAgain }: {
         </ul>
       )}
       {conclusions.length > 0 && !self && conclusions.map((c) => (
-        <div key={c.key} className="wsp-conclusion" data-wsp-conclusion=""><strong>{t('cogitaWorkspace.run.conclusion')}</strong><Markup text={withFindings(c.text, ctx.whole, ctx.state, '…')} /></div>
+        <div key={c.key} className="wsp-conclusion" data-wsp-conclusion=""><strong>{t('cogitaWorkspace.run.conclusion')}</strong><WsMarkup text={withFindings(c.text, ctx.whole, ctx.state, '…')} ws={ctx.whole.ws} /></div>
       ))}
       {findings.length > 0 && (
         <section className="wsp-to-notebook" data-wsp-to-notebook={findings.length}>
@@ -356,7 +358,7 @@ function TaskSummary({ ctx, task, items, log, self, next, onAgain }: {
       {solution !== undefined && (
         <details className="ws-solution" open={self || verdict === 'partly' || verdict === 'wrong'} data-worksheet-solution="">
           <summary>{t('cogitaWorksheet.run.solution')}</summary>
-          <Markup text={solution} />
+          <WsMarkup text={withFindings(solution, ctx.whole, ctx.state, '…')} ws={ctx.whole.ws} />
         </details>
       )}
       {self && (

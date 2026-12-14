@@ -13,7 +13,7 @@
  * gültige Ziffern); hier steht nur, welche und in welcher Reihenfolge.
  */
 
-import { fmtNumber, t } from '../../core/i18n';
+import { fmtDecimal, t } from '../../core/i18n';
 import type { Card } from '../cardBasics';
 import type { FlowPosition } from '../learn';
 import type { Phase, Purpose, SharedValue, Worksheet, WorksheetTask } from '../layers/layers';
@@ -179,7 +179,7 @@ export function positionAfter(whole: SheetPlan, had: FlowPosition | undefined, t
 
 /* -- Was eine Frage verlangt (Schlüssel, Vergleich) --------------------------------------------------------------------- */
 
-const num = (v: number): string => fmtNumber(v, { maximumFractionDigits: 10 });
+const num = (v: number): string => fmtDecimal(v);
 
 /** Die richtige Antwort einer Stufe, wie sie im Schlüssel steht („7,6 MN (± 2 %)"); leer, wenn die Form keine hat. */
 export function answerText(card: Card | null): string {

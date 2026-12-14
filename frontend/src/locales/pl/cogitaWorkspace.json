@@ -214,7 +214,8 @@
   "lab": {
     "material": {
       "locked": "Ten materiał otworzy się później — najpierw wykonaj zadania, których wymaga.",
-      "from": "Wspólny materiał z „{sheet}”"
+      "from": "Wspólny materiał z „{sheet}”",
+      "chips": "Materiały"
     },
     "intro": {
       "start": "Zaczynamy — pokaż mapę zadań",
@@ -241,7 +242,8 @@
       "toResult": "Otwórz wynik",
       "review": "Zobacz jeszcze raz",
       "continue": "Dalej",
-      "open": "Otwórz zadanie"
+      "open": "Otwórz zadanie",
+      "startHere": "Zacznij tutaj"
     },
     "notebook": {
       "details": "Szczegóły: rodzaj, zadanie, twój wpis i sprawdzona wartość, źródła"

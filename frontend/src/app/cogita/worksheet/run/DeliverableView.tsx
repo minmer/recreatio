@@ -6,7 +6,7 @@
 
 import { useMemo, useState } from 'react';
 import { useT } from '../../../core/i18n';
-import { Markup } from '../../ui';
+import { WsMarkup } from './LabBits';
 import { DELIVERABLE } from '../../workspace/workspace';
 import { taskAvailability, unlockFrontier } from '../../workspace/workspaceGraph';
 import { verifiedValue, withFindings } from '../../workspace/workspaceState';
@@ -57,7 +57,7 @@ export function DeliverableView({ ctx }: { ctx: RunCtx }) {
           <span className="ws-chip">{t('cogitaWorkspace.deliverable.chip')}</span>
           <h3 className={locked ? 'wsp-locked-head' : undefined}>{d.title || t('cogitaWorkspace.deliverable.title')}</h3>
         </header>
-        {d.text !== undefined && <Markup text={withFindings(d.text, ctx.whole, ctx.state, '…')} />}
+        {d.text !== undefined && <WsMarkup text={withFindings(d.text, ctx.whole, ctx.state, '…')} ws={ws} />}
         {locked && avail !== undefined ? (
           <>
             <p>{t('cogitaWorkspace.lock.deliverableSays')}</p>
@@ -103,11 +103,11 @@ export function DeliverableView({ ctx }: { ctx: RunCtx }) {
               )}
             {!view.complete && open && <p className="cg-muted">{t('cogitaWorkspace.deliverable.answerFirst')}</p>}
             {!ready && open && <p className="cg-muted" data-wsp-assembly-missing="">{t('cogitaWorkspace.assembly.needMore')}</p>}
-            {handed && <CriteriaResults result={evaluateCriteria(ctx.whole, ctx.state, DELIVERABLE)} />}
+            {handed && <CriteriaResults result={evaluateCriteria(ctx.whole, ctx.state, DELIVERABLE)} ws={ws} />}
             {handed && d.model !== undefined && (
               <details className="ws-solution" open data-wsp-model="">
                 <summary>{t('cogitaWorkspace.deliverable.model')}</summary>
-                <Markup text={d.model} />
+                <WsMarkup text={withFindings(d.model, ctx.whole, ctx.state, '…')} ws={ws} />
               </details>
             )}
           </>

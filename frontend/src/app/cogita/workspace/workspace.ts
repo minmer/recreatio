@@ -482,7 +482,7 @@ export type QuestionRole = 'question' | 'formula' | 'step' | 'final';
 export type ContentItem =
   | { readonly kind: 'text'; readonly key: string; readonly text: string; readonly role: TextRole; readonly when?: 'right' | 'wrong'; readonly image?: Picture }
   | { readonly kind: 'slide'; readonly key: string; readonly slides: readonly string[] }
-  | { readonly kind: 'question'; readonly key: string; readonly question: string; readonly label: string; readonly role: QuestionRole; readonly finding?: string }
+  | { readonly kind: 'question'; readonly key: string; readonly question: string; readonly label: string; readonly role: QuestionRole; readonly finding?: string; /** L19 — Material zu dieser Frage (Kennungen aus den "uses" der Aufgabe): als Chips an der Karte. */ readonly uses?: readonly string[] }
   | { readonly kind: 'flow'; readonly key: string; readonly flow: string }
   | { readonly kind: 'resource'; readonly key: string; readonly resource: string };
 
@@ -604,7 +604,8 @@ export function readContent(raw: unknown): ContentItem[] {
     const q = opt(o.question);
     if (q !== undefined) {
       const role = (QUESTION_ROLES as readonly string[]).includes(text(o.role)) ? (text(o.role) as QuestionRole) : 'question';
-      return [{ kind: 'question', key, question: q, label: text(o.label), role, ...(opt(o.finding) === undefined ? {} : { finding: opt(o.finding)! }) }];
+      const uses = strings(o.uses);
+      return [{ kind: 'question', key, question: q, label: text(o.label), role, ...(opt(o.finding) === undefined ? {} : { finding: opt(o.finding)! }), ...(uses.length === 0 ? {} : { uses }) }];
     }
     const slides = strings(o.slides ?? o.slide);
     if (slides.length > 0) return [{ kind: 'slide', key, slides }];
@@ -622,7 +623,7 @@ export function readContent(raw: unknown): ContentItem[] {
 export function contentJson(items: readonly ContentItem[]): Record<string, unknown>[] {
   return items.map((c) => {
     switch (c.kind) {
-      case 'question': return { id: c.key, question: c.question, ...(c.label === '' ? {} : { label: c.label }), ...(c.role === 'question' ? {} : { role: c.role }), ...(c.finding === undefined ? {} : { finding: c.finding }) };
+      case 'question': return { id: c.key, question: c.question, ...(c.label === '' ? {} : { label: c.label }), ...(c.role === 'question' ? {} : { role: c.role }), ...(c.finding === undefined ? {} : { finding: c.finding }), ...(c.uses === undefined || c.uses.length === 0 ? {} : { uses: [...c.uses] }) };
       case 'slide': return { id: c.key, slides: [...c.slides] };
       case 'flow': return { id: c.key, flow: c.flow };
       case 'resource': return { id: c.key, resource: c.resource };

@@ -1,8 +1,8 @@
 /**
  * DIE ZEICHNUNG DER AUFGABENKARTE (2026-12-14) — ein geschichtetes Bild (Sugiyama in klein), rein und ohne DOM:
  *   1. nur unmittelbare Abhängigkeiten (transitive Reduktion), je Paar eine Kante, Kreise nicht gezeichnet (die Prüfung meldet sie);
- *   2. Stufe = längster Weg von oben; eine Aufgabe ohne Voraussetzung steht direkt über ihrer ersten Verwendung (sonst zöge sich
- *      ihre Linie über die ganze Karte);
+ *   2. Stufe = längster Weg von oben; JEDE Aufgabe ohne Voraussetzung steht oben (Stufe 0): dort beginnt man (L15, 2026-12-14 —
+ *      vorher stand sie direkt über ihrer ersten Verwendung, und offene Einstiege lagen unten); eine lange Linie läuft durch Spuren (4.);
  *   3. eine zu breite Stufe bricht in mehrere Reihen um (Telefon);
  *   4. eine Kante über mehrere Reihen läuft durch eine eigene freie Spur zwischen den Karten (Platzhalter je Reihe) — nie hinter einer Karte;
  *   5. Reihenfolge je Reihe nach dem Schwerpunkt der Nachbarn, auf und ab, die mit den wenigsten Kreuzungen bleibt;
@@ -95,10 +95,6 @@ export function layoutMap(ids: readonly string[], edgesIn: readonly MapEdgeIn[],
   /* 2. Stufen. */
   const level = new Map<string, number>();
   for (const id of topo) level.set(id, Math.max(-1, ...preds.get(id)!.map((p) => level.get(p)!)) + 1);
-  for (const id of [...topo].reverse()) {
-    if (preds.get(id)!.length > 0 || succs.get(id)!.length === 0) continue;
-    level.set(id, Math.min(...succs.get(id)!.map((s) => level.get(s)!)) - 1);
-  }
   /* 3. Reihen: je Stufe, zu breite umgebrochen (in der Reihenfolge der Aufgaben). */
   /* Aufgaben ohne jede Verbindung gehören nicht in die Schichten: sie stehen als ruhiges Raster oben (jederzeit machbar). */
   const linked = ids.filter((id) => preds.get(id)!.length + succs.get(id)!.length > 0);

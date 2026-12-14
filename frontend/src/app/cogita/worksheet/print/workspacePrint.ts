@@ -21,7 +21,7 @@ import {
   briefOf, DELIVERABLE, statusOf, taskItems, tasksOf, type Brief, type Condition, type Criteria, type DataTable, type FindingStatus, type FindingType, type PassageRef,
   type Orientation, type Picture, type ResourceKind, type Workspace, resourcesOf
 } from '../../workspace/workspace';
-import { fillStatement, hasStatement, materialPlain, statementTemplate } from '../../workspace/workspaceLab';
+import { fillStatement, hasStatement, statementTemplate, viewMarkup } from '../../workspace/workspaceLab';
 import { assemblyPool, assemblySections, resolveNeed } from '../../workspace/workspaceGraph';
 import type { PlannedItem, WorkspacePlan, WsTaskPlan } from '../../workspace/workspacePlan';
 import { findingText } from '../../workspace/workspaceState';
@@ -177,12 +177,20 @@ function taskNumber(ws: Workspace, id: string): number {
 
 /** `{{finding:<id>}}` auf dem Blatt: eine Lücke mit dem Namen des Befunds (der Wert steht im Heft des Schülers, nie hier). */
 export function paperText(text: string, ws: Workspace): string {
-  return materialPlain(text, (id) => resourcesOf(ws).find((r) => r.id === id)?.name ?? null).replace(/\{\{finding:([^}|]+)\}\}/g, (_, id: string) => t('cogitaWorkspacePrint.sheet.findingSlot', { name: ws.findings.find((f) => f.id === id.trim())?.name ?? id.trim() }));
+  const filled = text.replace(/\{\{finding:([^}|]+)\}\}/g, (_, id: string) => t('cogitaWorkspacePrint.sheet.findingSlot', { name: ws.findings.find((f) => f.id === id.trim())?.name ?? id.trim() }));
+  return viewMarkup(filled, (id) => resourcesOf(ws).find((r) => r.id === id)?.name ?? null, 'plain');
 }
+
+/** L14 — der Auftrag auf dem Blatt: Lage, Ziel, Grenzen und Erfolg mit dem Namen des Materials statt {{material:…}}. */
+const paperBrief = (b: Brief | null, ws: Workspace): Brief | null => (b === null ? null : {
+  ...b, ...(b.context === undefined ? {} : { context: paperText(b.context, ws) }), ...(b.objective === undefined ? {} : { objective: paperText(b.objective, ws) }),
+  constraints: b.constraints.map((c) => paperText(c, ws)), success: b.success.map((c) => paperText(c, ws))
+});
 
 /** `{{finding:<id>}}` im Schlüssel: der Schlüsselwert. */
 function keyText(text: string, plan: WorkspacePlan): string {
-  return materialPlain(text, (id) => resourcesOf(plan.ws).find((r) => r.id === id)?.name ?? null).replace(/\{\{finding:([^}|]+)\}\}/g, (all, id: string) => { const k = plan.findings.get(id.trim())?.key; return k == null ? all : findingText(k); });
+  const filled = text.replace(/\{\{finding:([^}|]+)\}\}/g, (all, id: string) => { const k = plan.findings.get(id.trim())?.key; return k == null ? all : findingText(k); });
+  return viewMarkup(filled, (id) => resourcesOf(plan.ws).find((r) => r.id === id)?.name ?? null, 'plain');
 }
 
 const isExplain = (c: PlannedItem): boolean => c.kind === 'text' && c.role === 'explain' && c.when === undefined;
@@ -249,7 +257,7 @@ export function workspacePrint(sheet: SheetPlan, plan: WorkspacePlan, nameOf: Na
   const d = ws.deliverable;
   const dp = plan.deliverable;
   return {
-    extended: true, name: ws.name, ...(ws.subject === undefined ? {} : { subject: ws.subject }), brief: briefOf(ws), data: ws.data,
+    extended: true, name: ws.name, ...(ws.subject === undefined ? {} : { subject: ws.subject }), brief: paperBrief(briefOf(ws), ws), data: ws.data,
     resources: ws.resources.map((r): WsPrintResource => ({
       id: r.id, name: r.name, kind: r.kind, ...(r.text === undefined ? {} : { text: paperText(r.text, ws) }), values: r.values,
       ...(r.table === undefined ? {} : { table: r.table }), ...(r.passage === undefined ? {} : { passage: { work: plainName(r.passage.work), locator: r.passage.locator } }),

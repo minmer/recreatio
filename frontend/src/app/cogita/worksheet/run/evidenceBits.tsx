@@ -10,7 +10,6 @@
  */
 
 import { fmtNumber, useT, type T } from '../../../core/i18n';
-import { Markup } from '../../ui';
 import { statusOf, type Finding, type Workspace } from '../../workspace/workspace';
 import { assemblySections, type FromRef } from '../../workspace/workspaceGraph';
 import {
@@ -19,6 +18,7 @@ import {
 import type { WorkspacePlan } from '../../workspace/workspacePlan';
 import { verifiedValue, type WorkspaceState } from '../../workspace/workspaceState';
 import { taskName, ValueText } from './bits';
+import { WsMarkup } from './LabBits';
 
 /** Wie ein Verweis der Herkunft heisst. */
 function refName(t: T, ws: Workspace, plan: WorkspacePlan, r: FromRef): string {
@@ -95,7 +95,7 @@ export function ProvenanceChain({ finding, plan, state, onOpenTask }: { finding:
 }
 
 /** Die Kriterien eines Teils — erst nach dem Erledigen (vorher verraten sie die Lösung). */
-export function CriteriaResults({ result }: { result: CriteriaResult | null }) {
+export function CriteriaResults({ result, ws }: { result: CriteriaResult | null; ws?: Workspace }) {
   const t = useT();
   if (result === null || !result.evaluated) return null;
   return (
@@ -110,7 +110,7 @@ export function CriteriaResults({ result }: { result: CriteriaResult | null }) {
             <span aria-hidden="true">{r.met ? '✓' : '○'}</span> <strong>{r.name}</strong>
             {r.required && <span className="cg-muted"> · {t('cogitaWorkspace.criteria.required')}</span>}
             <span className="cg-muted"> — {r.met ? t('cogitaWorkspace.criteria.met') : t('cogitaWorkspace.criteria.unmet')}</span>
-            {r.feedback !== undefined && <Markup text={r.feedback} />}
+            {r.feedback !== undefined && <WsMarkup text={r.feedback} {...(ws === undefined ? {} : { ws })} />}
           </li>
         ))}
       </ul>
@@ -152,7 +152,7 @@ export function AssemblyBoard({ plan, state, assembly, readOnly, ignoreLocks, on
         return (
           <div key={s.id} className="wsp-section" data-wsp-section={s.id} data-wsp-section-count={ids.length}>
             <h5>{s.title || t('cogitaWorkspace.assembly.main')}{s.min !== undefined && s.min > 0 && <span className="cg-muted"> · {t('cogitaWorkspace.assembly.min', { n: ids.length, min: s.min })}</span>}</h5>
-            {s.text !== undefined && <Markup text={s.text} />}
+            {s.text !== undefined && <WsMarkup text={s.text} ws={ws} />}
             {ids.length === 0 ? <p className="cg-muted">{t('cogitaWorkspace.assembly.empty')}</p> : (
               <ol className="wsp-cards">
                 {ids.map((id, i) => (

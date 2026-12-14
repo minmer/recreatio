@@ -69,6 +69,8 @@ export interface StoryAudio {
   /** Was der Sperrbildschirm zeigt. */
   metadata(m: { readonly title: string; readonly artist?: string }): void;
   actions(a: StoryActions): void;
+  /** 2026-12-14 — die Aufnahme des nächsten Schrittes schon öffnen und puffern (der Übergang ohne Ladepause); höchstens zwei. */
+  prefetch(media: MediaDoc): void;
   dispose(): void;
 }
 
@@ -188,6 +190,12 @@ export function createStoryAudio(lib: CogitaLibrary, events: StoryAudioEvents, d
   let ended = true;
   let endTimer: unknown = null;
   let lastTime = -1;
+
+  /* Vorab geöffnete Aufnahmen (2026-12-14): Schlüssel → offene Quelle; ein stilles Element puffert die neueste. */
+  const warm = new Map<string, Promise<Held | null>>();
+  const warmEl = makeAudio();
+  warmEl.volume = 0;
+  const dropWarm = (key: string) => { const w = warm.get(key); warm.delete(key); void w?.then((h) => h?.release()); };
 
   /* Musik */
   let musicOn = true;
@@ -351,7 +359,10 @@ export function createStoryAudio(lib: CogitaLibrary, events: StoryAudioEvents, d
         let got: { url: string; release(): void };
         try {
           if (next.media.file === undefined) throw new MediaSourceError('missing', '');
-          got = await source(lib, next.media);
+          const pre = warm.get(key);
+          warm.delete(key);
+          const held = pre === undefined ? null : await pre;
+          got = held ?? await source(lib, next.media);
         } catch (error) {
           if (gen === generation) { ended = true; duck(); events.onError?.(reasonOf(error)); }
           return;
@@ -478,9 +489,24 @@ export function createStoryAudio(lib: CogitaLibrary, events: StoryAudioEvents, d
       set('nexttrack', actionSet.next === undefined ? null : () => actionSet.next?.());
       set('seekto', (d) => { if (typeof d.seekTime === 'number') api.seek(d.seekTime); });
     },
+    prefetch(media: MediaDoc) {
+      if (disposed || media.file === undefined) return;
+      const key = fileKey(media);
+      if (voiceSrc?.key === key || warm.has(key)) return;
+      while (warm.size >= 2) dropWarm(warm.keys().next().value as string);
+      const p: Promise<Held | null> = source(lib, media).then((got) => ({ key, url: got.url, release: () => got.release() }), () => null);
+      warm.set(key, p);
+      void p.then((h) => {
+        if (h === null) { if (warm.get(key) === p) warm.delete(key); return; }
+        if (disposed) { h.release(); return; }
+        if (warm.get(key) === p) { warmEl.src = h.url; try { warmEl.load(); } catch { /* s. o. */ } }
+      });
+    },
     dispose() {
       if (disposed) return;
       disposed = true;
+      for (const key of [...warm.keys()]) dropWarm(key);
+      warmEl.removeAttribute('src');
       generation += 1;
       tuneGeneration += 1;
       clearEnd();

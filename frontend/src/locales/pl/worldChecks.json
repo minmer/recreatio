@@ -577,8 +577,8 @@
       "fix": "Wpisz w „statement” jedno samodzielne, odpowiednio ostrożne zdanie ({{value}} = sprawdzona wartość). Jeśli po błędnej odpowiedzi wniosek trzeba ująć inaczej, dodaj „statementIfRight” / „statementIfWrong” — oba podają poprawny wniosek."
     },
     "statementPlaceholder": {
-      "message": "{doc}, {at}: twierdzenie używa {list}, czego ten warsztat nie zna.",
-      "fix": "Używaj tylko {{value}}, {{finding:<id ustalenia>}} lub {{material:<id materiału>}}."
+      "message": "{doc}, {at}: twierdzenie lub tekst używa {list}, czego ten warsztat nie zna — uczeń nie zobaczy tam nic.",
+      "fix": "W twierdzeniu używaj tylko {{value}}, {{finding:<id ustalenia>}} lub {{material:<id materiału>}}; w każdym innym tekście (zlecenie, orientacja, metody, wskazówki, treść, informacja zwrotna, wynik) tylko {{finding:…}} lub {{material:…}}."
     },
     "materialUnknown": {
       "message": "{doc}, {at}: materiał {list} nie istnieje.",

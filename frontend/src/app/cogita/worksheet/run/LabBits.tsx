@@ -15,12 +15,11 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useT } from '../../../core/i18n';
 import { Icon } from '../../../ui/icons';
 import { Modal } from '../../../ui/Modal';
-import { TexText } from '../../../ui/tex/Tex';
 import { mediaDocOf } from '../../story/storyCore';
 import { Markup, useCtx } from '../../ui';
 import { briefOf, DELIVERABLE, resourcesOf, type Picture, type Resource, type Workspace } from '../../workspace/workspace';
 import { taskAvailability, unlockFrontier, type Availability } from '../../workspace/workspaceGraph';
-import { orientationOf, statementOf } from '../../workspace/workspaceLab';
+import { MATERIAL_HREF, orientationOf, statementOf, viewMarkup } from '../../workspace/workspaceLab';
 import type { WorkspacePlan } from '../../workspace/workspacePlan';
 import { findingText, type WorkspaceProgress, type WorkspaceState } from '../../workspace/workspaceState';
 import { graphLayout } from '../editor/editModel';
@@ -45,22 +44,33 @@ export function PictureView({ picture, className }: { picture: Picture; classNam
 
 /* -- Markup mit Material ------------------------------------------------------------------------------------------------ */
 
-const MATERIAL = /\{\{\s*material:([^}]+?)\s*\}\}/g;
-const MATERIAL_HREF = '#wsp-material:';
+/** Der Name eines Materials des Raums (`null`: gibt es nicht — dann steht im Text nichts). */
+const nameIn = (all: readonly Resource[]) => (id: string): string | null => { const r = all.find((x) => x.id === id); return r === undefined ? null : r.name || r.id; };
+
+/** EIN MATERIAL AN ORT UND STELLE (über dem Inhalt; Antworten und Stelle darunter bleiben) — für Verweise im Text und Chips an einer Frage. */
+function MaterialModal({ resource: open, ws, avail, onClose }: { resource: Resource; ws?: Workspace; avail?: ReadonlyMap<string, Availability>; onClose: () => void }) {
+  const t = useT();
+  const lock = avail?.get(open.id);
+  return (
+    <Modal title={open.name || open.id} onClose={onClose} wide>
+      <div data-wsp-material-open={open.id}>
+        {lock !== undefined && lock.state === 'locked' ? <p className="cg-muted">{t('cogitaWorkspace.lab.material.locked')}</p> : <ResourceBody resource={open} {...(ws === undefined ? {} : { ws })} />}
+        {open.shared !== undefined && <p className="cg-muted wsp-shared-from" data-wsp-shared-from={open.shared.sheet}><Icon name="link" /> {t('cogitaWorkspace.lab.material.from', { sheet: open.shared.title })}</p>}
+      </div>
+    </Modal>
+  );
+}
 
 /**
- * Markup des Raums: {{material:<id>}} (auch "@arkusz#material") wird ein Verweis mit dem Namen des Materials, ein Klick öffnet es an
- * Ort und Stelle (über dem Inhalt, die Stelle bleibt). Unbekannt: die Kennung als Text (die Prüfung meldet es).
+ * Markup des Raums — 2026-12-14 (L14) JEDER Text, der dem Lernenden gezeigt wird (Auftrag mit Grenzen und Erfolg, Orientierung, Methoden,
+ * Aussagen, Hinweise, Inhalt, Rückmeldungen, Ergebnis): {{material:<id>}} (auch "@arkusz#material") wird ein kleiner Chip mit dem Namen des
+ * Materials, ein Tipp öffnet es an Ort und Stelle. Unbekannt: nichts; ein übriger Platzhalter: nichts — nie geschweifte Klammern
+ * (`viewMarkup`, die Prüfung meldet es). `inline`: ohne Abstand um den Absatz (Listenpunkt, Zeile).
  */
-export function WsMarkup({ text, ws, avail }: { text: string; ws: Workspace; avail?: ReadonlyMap<string, Availability> }) {
-  const t = useT();
+export function WsMarkup({ text, ws, avail, inline = false }: { text: string; ws?: Workspace; avail?: ReadonlyMap<string, Availability>; inline?: boolean }) {
   const [open, setOpen] = useState<Resource | null>(null);
-  const all = useMemo(() => resourcesOf(ws), [ws]);
-  const shown = useMemo(() => text.replace(MATERIAL, (_, raw: string) => {
-    const id = raw.trim();
-    const r = all.find((x) => x.id === id);
-    return r === undefined ? id : `[${(r.name || r.id).replace(/[[\]]/g, '')}](${MATERIAL_HREF}${encodeURIComponent(r.id)})`;
-  }), [text, all]);
+  const all = useMemo(() => (ws === undefined ? [] : resourcesOf(ws)), [ws]);
+  const shown = useMemo(() => viewMarkup(text, nameIn(all)), [text, all]);
   const click = (e: MouseEvent<HTMLDivElement>) => {
     const a = (e.target as Element | null)?.closest?.(`a[href^="${MATERIAL_HREF}"]`);
     if (a === null || a === undefined) return;
@@ -68,18 +78,42 @@ export function WsMarkup({ text, ws, avail }: { text: string; ws: Workspace; ava
     const id = decodeURIComponent((a.getAttribute('href') ?? '').slice(MATERIAL_HREF.length));
     setOpen(all.find((r) => r.id === id) ?? null);
   };
-  const lock = open === null ? undefined : avail?.get(open.id);
+  const links = (shown.match(/#wsp-material:/g) ?? []).length;
   return (
-    <div className="wsp-markup" onClickCapture={click} data-wsp-material-links={shown === text ? undefined : (shown.match(/#wsp-material:/g) ?? []).length}>
+    <div className={`wsp-markup${inline ? ' is-inline' : ''}`} onClickCapture={click} data-wsp-material-links={links === 0 ? undefined : links}>
       <Markup text={shown} />
-      {open !== null && (
-        <Modal title={open.name || open.id} onClose={() => setOpen(null)} wide>
-          <div data-wsp-material-open={open.id}>
-            {lock !== undefined && lock.state === 'locked' ? <p className="cg-muted">{t('cogitaWorkspace.lab.material.locked')}</p> : <ResourceBody resource={open} />}
-            {open.shared !== undefined && <p className="cg-muted wsp-shared-from" data-wsp-shared-from={open.shared.sheet}><Icon name="link" /> {t('cogitaWorkspace.lab.material.from', { sheet: open.shared.title })}</p>}
-          </div>
-        </Modal>
-      )}
+      {open !== null && <MaterialModal resource={open} {...(ws === undefined ? {} : { ws })} {...(avail === undefined ? {} : { avail })} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+/** Eine Zeile ohne Markup (Kopf einer Klappe, Titel): {{material:…}} → der Name, übrige Platzhalter weg. */
+export const wsPlain = (text: string, ws: Workspace): string => viewMarkup(text, nameIn(resourcesOf(ws)), 'plain');
+
+/**
+ * 2026-12-14 (L18) — DAS MATERIAL AN EINER FRAGE: eine Reihe kleiner Chips („Materiały"), ein Tipp öffnet das Material über der Karte —
+ * ohne zurückzurollen; die Antwort, die Stelle und die Karte bleiben (der Zustand liegt nur hier). Mehrere nacheinander.
+ */
+export function MaterialChips({ ids, ws, avail }: { ids: readonly string[]; ws: Workspace; avail?: ReadonlyMap<string, Availability> }) {
+  const t = useT();
+  const [open, setOpen] = useState<Resource | null>(null);
+  const list = useMemo(() => {
+    const all = resourcesOf(ws);
+    return [...new Set(ids.map((id) => id.trim()))].map((id) => all.find((r) => r.id === id)).filter((r): r is Resource => r !== undefined);
+  }, [ids, ws]);
+  if (list.length === 0) return null;
+  return (
+    <div className="wsp-q-materials" role="group" aria-label={t('cogitaWorkspace.lab.material.chips')} data-wsp-q-materials={list.length}>
+      <span className="wsp-q-materials-label"><Icon name="file" />{t('cogitaWorkspace.lab.material.chips')}</span>
+      {list.map((r) => {
+        const locked = avail?.get(r.id)?.state === 'locked';
+        return (
+          <button key={r.id} type="button" className={`wsp-chip is-material${locked ? ' is-locked' : ''}`} onClick={() => setOpen(r)} aria-haspopup="dialog" data-wsp-q-material={r.id}>
+            {r.legacy === true ? t('cogitaWorkspace.resources.data') : r.name || r.id}
+          </button>
+        );
+      })}
+      {open !== null && <MaterialModal resource={open} ws={ws} {...(avail === undefined ? {} : { avail })} onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -106,19 +140,19 @@ export function IntroView({ ws, onStart, seen }: { ws: Workspace; onStart: () =>
       {b.objective !== undefined && (
         <div className="wsp-intro-part" data-wsp-objective="">
           <h3><Icon name="task" />{t('cogitaWorkspace.brief.objective')}</h3>
-          <p className="wsp-objective"><TexText text={b.objective} /></p>
+          <div className="wsp-objective"><WsMarkup text={b.objective} ws={ws} inline /></div>
         </div>
       )}
       {b.success.length > 0 && (
         <div className="wsp-intro-part" data-wsp-success={b.success.length}>
           <h3><Icon name="check" />{t('cogitaWorkspace.brief.success')}</h3>
-          <ul className="wsp-success">{b.success.map((c, i) => <li key={i}><TexText text={c} /></li>)}</ul>
+          <ul className="wsp-success">{b.success.map((c, i) => <li key={i}><WsMarkup text={c} ws={ws} inline /></li>)}</ul>
         </div>
       )}
       {b.constraints.length > 0 && (
         <div className="wsp-intro-part" data-wsp-constraints={b.constraints.length}>
           <h3><Icon name="alert" />{t('cogitaWorkspace.brief.constraints')}</h3>
-          <ul>{b.constraints.map((c, i) => <li key={i}><TexText text={c} /></li>)}</ul>
+          <ul>{b.constraints.map((c, i) => <li key={i}><WsMarkup text={c} ws={ws} inline /></li>)}</ul>
         </div>
       )}
       <button type="button" className="wk-btn ws-wide" onClick={onStart} data-wsp-intro-start=""><Icon name="map" />{seen ? t('cogitaWorkspace.lab.intro.toMap') : t('cogitaWorkspace.lab.intro.start')}</button>
@@ -213,7 +247,8 @@ export function AddedCard({ plan, state, finding, onOpen }: { plan: WorkspacePla
 /* -- Die Karte der Aufgaben --------------------------------------------------------------------------------------------- */
 
 const NODE_W = 152;
-const NODE_H = 64;
+/* L16 — Platz für einen Titel in bis zu drei Zeilen und die Marke „Hier anfangen“. */
+const NODE_H = 84;
 const GAP_X = 16;
 const GAP_Y = 44;
 const PAD = 10;
@@ -285,6 +320,10 @@ export function TaskMap({ plan, whole, state, progress, ignoreLocks, initial, on
   };
   const stateText = (g: GlyphState): string => (g === 'done' ? t('cogitaWorkspace.list.done') : g === 'locked' ? t('cogitaWorkspace.lab.map.locked')
     : g === 'progress' ? t('cogitaWorkspace.lab.map.progress') : t('cogitaWorkspace.lab.map.ready'));
+  /* L15 — offene Einstiege: ohne Voraussetzung, verfügbar, nicht erledigt → die Marke „Hier anfangen“ (Zeichen + Wort, nicht nur Farbe). */
+  const entry = useMemo(() => new Set(nodes.map((n) => n.id).filter((id) => id !== DELIVERABLE && !layout.edges.some((e) => e.to === id && shownIds.has(e.from)))),
+    [layout, shownIds, nodes.map((n) => n.id).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const startsHere = (id: string, g: GlyphState): boolean => entry.has(id) && (g === 'ready' || g === 'progress');
   const focus = hover ?? selected;
   const sel = selected === null ? undefined : nodes.find((n) => n.id === selected);
   const selPlan = sel === undefined || sel.id === DELIVERABLE ? undefined : plan.tasks.find((p) => p.id === sel.id);
@@ -317,17 +356,19 @@ export function TaskMap({ plan, whole, state, progress, ignoreLocks, initial, on
             const title = isResult ? (ws.deliverable?.title || t('cogitaWorkspace.tabs.wynik')) : (tp?.task?.title || t('cogitaWorksheet.taskN', { n: tp?.n ?? 0 }));
             const purpose = tp?.phase?.purpose ?? 'core';
             const prep = prepared?.get(n.id);
+            const start = startsHere(n.id, g);
             const prepText = prep === undefined ? '' : ` · ${prep.mastered >= prep.total ? t('cogitaTeach.preparedAll') : t('cogitaTeach.prepared', { n: prep.mastered, count: prep.total })}`;
             return (
               <foreignObject key={n.id} x={p.x} y={p.y} width={NODE_W} height={NODE_H}>
-                <button type="button" className={`wsp-map-node ws-purpose-${purpose} is-${g}${isResult ? ' is-result' : ''}${n.id === selected ? ' is-selected' : ''}${n.id === next ? ' is-next' : ''}`}
-                  aria-pressed={n.id === selected} title={`${title} — ${stateText(g)}${prepText}`} onClick={() => setSelected(n.id)}
+                <button type="button" className={`wsp-map-node ws-purpose-${purpose} is-${g}${isResult ? ' is-result' : ''}${n.id === selected ? ' is-selected' : ''}${n.id === next ? ' is-next' : ''}${start ? ' is-start' : ''}`}
+                  aria-pressed={n.id === selected} title={`${title} — ${stateText(g)}${start ? ` · ${t('cogitaWorkspace.lab.map.startHere')}` : ''}${prepText}`} onClick={() => setSelected(n.id)}
                   onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(n.id)} onBlur={() => setHover(null)}
                   {...(prep === undefined ? {} : { 'data-wsp-prepared': `${prep.mastered}/${prep.total}` })}
-                  data-wsp-map-node={n.id} data-wsp-task-state={g === 'done' ? 'done' : g === 'locked' ? 'locked' : 'available'}>
+                  data-wsp-map-node={n.id} data-wsp-task-state={g === 'done' ? 'done' : g === 'locked' ? 'locked' : 'available'} data-wsp-start={start || undefined}>
                   <span className="wsp-map-n">{isResult ? <Icon name="trophy" /> : tp?.n}</span>
                   <span className="wsp-map-title">{title}</span>
                   <StateGlyph state={g} label={stateText(g)} />
+                  {start && <span className="wsp-map-start" data-wsp-start-mark=""><Icon name="play" />{t('cogitaWorkspace.lab.map.startHere')}</span>}
                 </button>
               </foreignObject>
             );
@@ -338,8 +379,9 @@ export function TaskMap({ plan, whole, state, progress, ignoreLocks, initial, on
         <article className={`wsp-map-card is-${selGlyph}`} data-wsp-map-card={sel.id} aria-live="polite">
           <h3 className="wsp-map-card-title">
             <StateGlyph state={selGlyph} label={stateText(selGlyph)} />
-            {sel.id === DELIVERABLE ? (ws.deliverable?.title || t('cogitaWorkspace.tabs.wynik')) : taskName(t, whole, sel.id)}
+            <span className="wsp-map-card-name">{sel.id === DELIVERABLE ? (ws.deliverable?.title || t('cogitaWorkspace.tabs.wynik')) : taskName(t, whole, sel.id)}</span>
           </h3>
+          {startsHere(sel.id, selGlyph) && <p className="wsp-map-start is-card" data-wsp-start-card=""><Icon name="play" />{t('cogitaWorkspace.lab.map.startHere')}</p>}
           {selPlan !== undefined && <OrientBlock plan={whole} state={state} task={sel.id} />}
           {selGlyph === 'locked' && selLock !== undefined && (
             <>

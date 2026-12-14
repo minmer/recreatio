@@ -6,7 +6,7 @@
  */
 
 import { useMemo } from 'react';
-import { useT } from '../../../core/i18n';
+import { fmtDecimal, fmtDecimalText, useT, type Lang } from '../../../core/i18n';
 import { later } from '../../../ui/later';
 import { TexText } from '../../../ui/tex/Tex';
 import { drawingOfText } from '../../interactive';
@@ -15,8 +15,9 @@ import { MediaPlayer } from '../../media/MediaPlayer';
 import { mediaTypeOf } from '../../media/mediaStore';
 import { graphicLookup } from '../../SlideDrawing';
 import { mediaDocOf } from '../../story/storyCore';
-import { Markup, useCtx } from '../../ui';
-import { resourcesOf, type DataTable, type Resource } from '../../workspace/workspace';
+import { useCtx } from '../../ui';
+import { resourcesOf, type DataTable, type Resource, type Workspace } from '../../workspace/workspace';
+import { WsMarkup } from './LabBits';
 import { unlockFrontier, type Availability } from '../../workspace/workspaceGraph';
 import type { WorkspacePlan } from '../../workspace/workspacePlan';
 import type { WorkspaceState } from '../../workspace/workspaceState';
@@ -46,13 +47,17 @@ function KindMark({ resource: r }: { resource: Resource }) {
 
 const Live = later(() => import('../../../pages/motion/LiveDrawing').then((m) => m.LiveDrawing));
 
+/** 2026-12-14 (L17) — eine Zelle in der Sprache: eine Zahl mit Dezimalkomma (pl, de), eine reine Dezimalzahl als Text ebenso (Ziffern bleiben). */
+export const cellText = (x: string | number, lang: Lang): string => (typeof x === 'number' ? fmtDecimal(x, lang) : fmtDecimalText(x, lang));
+
 /** Eine Tabelle (Messreihe, Datensatz). */
 export function TableView({ table }: { table: DataTable }) {
+  const t = useT();
   return (
     <div className="wsp-table-box">
       <table className="ws-data wsp-table" data-wsp-table={table.rows.length}>
         {table.columns.length > 0 && <thead><tr>{table.columns.map((c, i) => <th key={i} scope="col"><TexText text={c} /></th>)}</tr></thead>}
-        <tbody>{table.rows.map((r, i) => <tr key={i}>{r.map((x, j) => <td key={j} className={typeof x === 'number' ? 'ws-data-value' : undefined}>{String(x)}</td>)}</tr>)}</tbody>
+        <tbody>{table.rows.map((r, i) => <tr key={i}>{r.map((x, j) => <td key={j} className={typeof x === 'number' ? 'ws-data-value' : undefined}>{cellText(x, t.lang)}</td>)}</tr>)}</tbody>
       </table>
     </div>
   );
@@ -81,11 +86,12 @@ export function GraphicView({ src: graphicRef }: { src: string }) {
 }
 
 /** DER INHALT EINES MATERIALS (ohne Kopf) — überall gleich: im Reiter, in einer Aufgabe, im Inhalt ("resource"). */
-export function ResourceBody({ resource }: { resource: Resource }) {
+/** `ws`: der Raum, dessen Material ein {{material:…}} im Text öffnet (ohne: der Verweis fällt weg, nie Klammern). */
+export function ResourceBody({ resource, ws }: { resource: Resource; ws?: Workspace }) {
   const r = resource;
   return (
     <div className="wsp-resource-body" data-wsp-resource-body={r.id}>
-      {r.text !== undefined && <Markup text={r.text} />}
+      {r.text !== undefined && <WsMarkup text={r.text} {...(ws === undefined ? {} : { ws })} />}
       {r.passage !== undefined && <PassageView passage={r.passage} />}
       {r.table !== undefined && <TableView table={r.table} />}
       {r.values.length > 0 && (
@@ -134,7 +140,7 @@ export function ResourceCard({ resource, avail, plan, done, open = false, onOpen
   return (
     <details className="wsp-resource" open={open} data-wsp-resource={r.id}>
       <summary><span className="wsp-resource-name">{name}</span> <KindMark resource={r} /></summary>
-      <ResourceBody resource={r} />
+      <ResourceBody resource={r} ws={plan.ws} />
     </details>
   );
 }
@@ -164,7 +170,7 @@ export function ResourcesTab({ plan, state, avail, onOpenTask }: {
               <span className="wsp-fold-name wsp-resource-name">{name}</span>
               <KindMark resource={r} />
             </>}>
-            {shut ? <LockedResource resource={r} avail={a} plan={plan} done={done} onOpen={onOpenTask} /> : <ResourceBody resource={r} />}
+            {shut ? <LockedResource resource={r} avail={a} plan={plan} done={done} onOpen={onOpenTask} /> : <ResourceBody resource={r} ws={plan.ws} />}
           </Fold>
         );
       })}

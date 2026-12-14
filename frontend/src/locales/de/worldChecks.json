@@ -569,8 +569,8 @@
       "fix": "Schreibe einen vollständigen, eingeordneten Satz in „statement“ ({{value}} = der geprüfte Wert). Braucht eine falsche Antwort eine andere Einordnung, ergänze „statementIfRight“ / „statementIfWrong“ — beide nennen den richtigen Schluss."
     },
     "statementPlaceholder": {
-      "message": "{doc}, {at}: die Aussage nutzt {list}, das dieser Arbeitsraum nicht kennt.",
-      "fix": "Nutze nur {{value}}, {{finding:<Kennung eines Befunds>}} oder {{material:<Kennung eines Materials>}}."
+      "message": "{doc}, {at}: eine Aussage oder ein Text nutzt {list}, das dieser Arbeitsraum nicht kennt — der Lernende sähe dort nichts.",
+      "fix": "In einer Aussage nur {{value}}, {{finding:<Kennung eines Befunds>}} oder {{material:<Kennung eines Materials>}}; in jedem anderen Text (Auftrag, Orientierung, Methoden, Hinweise, Inhalt, Rückmeldung, Ergebnis) nur {{finding:…}} oder {{material:…}}."
     },
     "materialUnknown": {
       "message": "{doc}, {at}: das Material {list} gibt es nicht.",

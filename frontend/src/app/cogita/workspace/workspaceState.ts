@@ -17,7 +17,7 @@
  * oder bei `verify: "own"` die eigene Antwort, wenn sie richtig war. Ein Fehler in Aufgabe 1 läuft so nie in Aufgabe 2 weiter.
  */
 
-import { fmtNumber } from '../../core/i18n';
+import { fmtDecimal } from '../../core/i18n';
 import type { FlowPosition } from '../learn';
 import { DELIVERABLE, readFindingValue, type Finding, type FindingValue } from './workspace';
 import { findingReady, resolveNeed, taskAvailability, type Availability } from './workspaceGraph';
@@ -256,7 +256,7 @@ export function inputsFor(plan: WorkspacePlan, state: WorkspaceState, taskId: st
   return [...new Set(ids)].map((id) => ({ finding: plan.findings.get(id)!.finding, verified: verifiedValue(plan, state, id) }));
 }
 
-const num = (v: number): string => fmtNumber(v, { maximumFractionDigits: 10 });
+const num = (v: number): string => fmtDecimal(v);
 
 /** Ein Wert in Worten („9,81 m/s²", „kwas, zasada", „s. 23, w. 4–6"). */
 export function findingText(v: FindingValue): string {

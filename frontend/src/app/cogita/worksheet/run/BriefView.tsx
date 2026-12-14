@@ -4,9 +4,9 @@
  */
 
 import { useT } from '../../../core/i18n';
-import { Markup } from '../../ui';
 import { briefOf, type Workspace } from '../../workspace/workspace';
 import { Fold, useFolds } from './Fold';
+import { WsMarkup } from './LabBits';
 
 /** 2026-12-13 (U) — die Rolle steht immer; Ziel, Lage, Grenzen und Erfolg sind Klappen (das erste Mal die erste offen). */
 export function BriefView({ ws, onStart }: { ws: Workspace; onStart?: () => void }) {
@@ -24,22 +24,22 @@ export function BriefView({ ws, onStart }: { ws: Workspace; onStart?: () => void
       {b.role !== undefined && <p className="wsp-role" data-wsp-role="">{t('cogitaWorkspace.brief.youAre', { role: b.role })}</p>}
       {b.objective !== undefined && (
         <Fold folds={folds} id="objective" className="wsp-brief-part" data={{ 'data-wsp-objective': '' }} summary={t('cogitaWorkspace.brief.objective')}>
-          <p className="wsp-objective">{b.objective}</p>
+          <div className="wsp-objective"><WsMarkup text={b.objective} ws={ws} inline /></div>
         </Fold>
       )}
       {b.context !== undefined && (
         <Fold folds={folds} id="context" className="wsp-brief-part" data={{ 'data-wsp-context': '' }} summary={t('cogitaWorkspace.brief.context')}>
-          <div className="ws-story"><Markup text={b.context} /></div>
+          <div className="ws-story"><WsMarkup text={b.context} ws={ws} /></div>
         </Fold>
       )}
       {b.constraints.length > 0 && (
         <Fold folds={folds} id="constraints" className="wsp-brief-part" data={{ 'data-wsp-constraints': b.constraints.length }} summary={t('cogitaWorkspace.brief.constraints')}>
-          <ul>{b.constraints.map((c, i) => <li key={i}>{c}</li>)}</ul>
+          <ul>{b.constraints.map((c, i) => <li key={i}><WsMarkup text={c} ws={ws} inline /></li>)}</ul>
         </Fold>
       )}
       {b.success.length > 0 && (
         <Fold folds={folds} id="success" className="wsp-brief-part" data={{ 'data-wsp-success': b.success.length }} summary={t('cogitaWorkspace.brief.success')}>
-          <ul className="wsp-success">{b.success.map((c, i) => <li key={i}>{c}</li>)}</ul>
+          <ul className="wsp-success">{b.success.map((c, i) => <li key={i}><WsMarkup text={c} ws={ws} inline /></li>)}</ul>
         </Fold>
       )}
       {onStart !== undefined && <button type="button" className="wk-btn ws-wide" onClick={onStart} data-wsp-brief-tasks="">{t('cogitaWorkspace.brief.toTasks')}</button>}

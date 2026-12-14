@@ -210,7 +210,8 @@
   "lab": {
     "material": {
       "locked": "This material opens later — first finish the tasks it needs.",
-      "from": "Shared material from “{sheet}”"
+      "from": "Shared material from “{sheet}”",
+      "chips": "Materials"
     },
     "intro": {
       "start": "Start — show the task map",
@@ -237,7 +238,8 @@
       "toResult": "Open the result",
       "review": "Look at it again",
       "continue": "Continue",
-      "open": "Open task"
+      "open": "Open task",
+      "startHere": "Start here"
     },
     "notebook": {
       "details": "Details: type, task, your entry and the checked value, sources"

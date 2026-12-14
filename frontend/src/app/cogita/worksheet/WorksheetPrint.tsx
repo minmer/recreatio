@@ -23,6 +23,7 @@ import {
 import { PhaseHead, PurposeLegend } from './WorksheetRun';
 import { answerKey, cardLookup, planSheet, printSheet, sharedValueText, type PrintLine, type PrintTask } from './worksheetModel';
 import { PictureView } from './run/LabBits';
+import { cellText } from './run/ResourcesTab';
 import './worksheet.css';
 import './print/workspacePrint.css';
 
@@ -324,7 +325,7 @@ function WsSheet({ paper }: { paper: ExtendedPrint }) {
               {r.table !== undefined && (
                 <table className="ws-data wsp-table">
                   {r.table.columns.length > 0 && <thead><tr>{r.table.columns.map((c, i) => <th key={i} scope="col"><TexText text={c} /></th>)}</tr></thead>}
-                  <tbody>{r.table.rows.map((row, i) => <tr key={i}>{row.map((x, j) => <td key={j} className={typeof x === 'number' ? 'ws-data-value' : undefined}>{String(x)}</td>)}</tr>)}</tbody>
+                  <tbody>{r.table.rows.map((row, i) => <tr key={i}>{row.map((x, j) => <td key={j} className={typeof x === 'number' ? 'ws-data-value' : undefined}>{cellText(x, t.lang)}</td>)}</tr>)}</tbody>
                 </table>
               )}
               {r.passage !== undefined && <p className="wsp-pointer">{r.passage.locator === '' ? t('cogitaWorkspacePrint.sheet.passageNoLocator', { work: r.passage.work }) : t('cogitaWorkspacePrint.sheet.passage', { work: r.passage.work, locator: r.passage.locator })}</p>}

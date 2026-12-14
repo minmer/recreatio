@@ -57,6 +57,9 @@ export function preloadImage(lib: CogitaLibrary, media: MediaDoc | null): void {
   if (showableImage(media)) void imageUrl(lib, media).catch(() => undefined);
 }
 
+/** 2026-12-14 — die Form eines Bildes (die Folie legt es danach: quer über dem Text, hoch/quadratisch neben dem Text). */
+export const imageShape = (w: number, h: number): 'landscape' | 'portrait' | 'square' => (w <= 0 || h <= 0 ? 'landscape' : w / h >= 1.25 ? 'landscape' : w / h <= 0.8 ? 'portrait' : 'square');
+
 type State = { readonly kind: 'waiting' } | { readonly kind: 'shown'; readonly url: string } | { readonly kind: 'failed' };
 
 export function MediaImage({ media, alt, className }: MediaImageProps) {
@@ -108,6 +111,7 @@ export function MediaImage({ media, alt, className }: MediaImageProps) {
   }
   return (
     <img className={classes} src={state.url} alt={said} loading="lazy" decoding="async" data-media-image="shown"
+      onLoad={(e) => { const i = e.currentTarget; i.dataset.shape = imageShape(i.naturalWidth, i.naturalHeight); }}
       onError={() => setState({ kind: 'failed' })} />
   );
 }

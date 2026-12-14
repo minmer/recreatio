@@ -569,8 +569,8 @@
       "fix": "Write one self-contained, qualified sentence in “statement” ({{value}} = the checked value). If a wrong answer needs a different framing, add “statementIfRight” / “statementIfWrong” — both must state the correct conclusion."
     },
     "statementPlaceholder": {
-      "message": "{doc}, {at}: the statement uses {list}, which this workspace does not know.",
-      "fix": "Use only {{value}}, {{finding:<finding id>}} or {{material:<material id>}}."
+      "message": "{doc}, {at}: a statement or text uses {list}, which this workspace does not know — the learner would see nothing there.",
+      "fix": "In a statement use only {{value}}, {{finding:<finding id>}} or {{material:<material id>}}; in any other text (brief, orientation, methods, hints, content, feedback, result) only {{finding:…}} or {{material:…}}."
     },
     "materialUnknown": {
       "message": "{doc}, {at}: the material {list} does not exist.",

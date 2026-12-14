@@ -149,6 +149,8 @@
 @media (max-width: 63.99rem) {
   .wk-root:has(.wk-phone-bar) .cg-flow-controls { bottom: calc(3.8rem + env(safe-area-inset-bottom, 0px)); }
   .wk-root:has(.wk-phone-bar) .cg-wm-fullview .cg-flow-controls { bottom: 0; }
+  /* 2026-12-14 — im Vollbild (Wybór nauki, Vollseite) deckt die Bühne die Telefonleiste: die Leiste steht ganz unten, sonst schaute der Text unter ihr hervor. */
+  .wk-root:has(.wk-phone-bar) :is(.cg-stage, .wk-full) .cg-flow-controls { bottom: 0; }
 }
 
 /* 2026-11-21 (Eigentümer: „das Zeichen auf den Folien nach rechts oben") — die Rückmeldung zu einer Folie steht oben rechts im Schritt; der Titel lässt ihr Platz. Eine Karte behält ihre eigene Stelle. */

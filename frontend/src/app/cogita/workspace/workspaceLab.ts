@@ -51,6 +51,30 @@ export function fillStatement(tpl: string, value: string | null, other: (id: str
 export const materialPlain = (text: string, nameOf: (id: string) => string | null): string =>
   text.replace(MATERIAL_LINK, (all, id: string) => nameOf(id.trim()) ?? all);
 
+/** Der Anfang eines Verweises auf ein Material im Markup der Ansicht (`WsMarkup` öffnet es an Ort und Stelle). */
+export const MATERIAL_HREF = '#wsp-material:';
+
+/**
+ * 2026-12-14 (L14) — JEDER TEXT DES RAUMS FÜR DIE ANSICHT, an einer Stelle: {{material:id}} (auch "@arkusz#material") wird ein Verweis
+ * `[Name](#wsp-material:id)` (`link`) oder nur der Name (`plain`, für eine Zeile ohne Markup); ein Material, das es nicht gibt, wird nichts.
+ * {{finding:id}} ohne Wert (dort, wo der Aufrufer `withFindings` nicht anwenden kann) → `pending`; jeder andere übrige Platzhalter
+ * ({{value}} außerhalb einer Aussage, ein Tippfehler) fällt weg — nie geschweifte Klammern vor dem Lernenden (die Prüfung meldet sie).
+ */
+export function viewMarkup(text: string, nameOf: (id: string) => string | null, mode: 'link' | 'plain' = 'link', pending = '…'): string {
+  if (!text.includes('{{')) return text;
+  return text.replace(PLACEHOLDER, (_all, name: string, arg: string | undefined) => {
+    if (name === 'material' && arg !== undefined) {
+      const id = arg.trim();
+      const title = nameOf(id);
+      if (title === null) return '';
+      const clean = title.replace(/[[\]]/g, '').trim() || id;
+      return mode === 'plain' ? clean : `[${clean}](${MATERIAL_HREF}${encodeURIComponent(id)})`;
+    }
+    if (name === 'finding' && arg !== undefined) return pending;
+    return '';
+  });
+}
+
 /** Der Wert, den die Aussage nennt: der geprüfte, sonst der Schlüssel (der richtige Schluss), sonst die eigene Eingabe. */
 function statementValue(plan: WorkspacePlan, state: WorkspaceState, id: string): FindingValue | null {
   const v = verifiedValue(plan, state, id);
@@ -165,9 +189,10 @@ export function materialLookupFrom(docs: () => readonly { readonly id: string; r
 }
 
 /** Jeder Text des Raums, der Markup trägt (wo er steht: eine Kennung oder `''`). */
-export function markupOf(ws: Workspace): { readonly at: string; readonly text: string }[] {
-  const out: { at: string; text: string }[] = [];
+export function markupOf(ws: Workspace): { readonly at: string; readonly text: string; readonly statement?: true }[] {
+  const out: { at: string; text: string; statement?: true }[] = [];
   const put = (at: string, t: string | undefined) => { if (t !== undefined && t !== '') out.push({ at, text: t }); };
+  const putStatement = (at: string, t: string | undefined) => { if (t !== undefined && t !== '') out.push({ at, text: t, statement: true }); };
   const b = ws.brief;
   if (b !== null) { put('', b.context); put('', b.objective); b.constraints.forEach((c) => put('', c)); b.success.forEach((c) => put('', c)); }
   put('', ws.story);
@@ -179,9 +204,15 @@ export function markupOf(ws: Workspace): { readonly at: string; readonly text: s
   }
   for (const r of ws.resources) if (r.shared === undefined) put(r.id, r.text);
   for (const m of ws.methods) put(m.id, m.text);
-  for (const f of ws.findings) { put(f.id, f.statement); put(f.id, f.statementIfRight); put(f.id, f.statementIfWrong); put(f.id, f.note); }
+  for (const f of ws.findings) { putStatement(f.id, f.statement); putStatement(f.id, f.statementIfRight); putStatement(f.id, f.statementIfWrong); put(f.id, f.note); }
   const d = ws.deliverable;
   if (d !== null) { put(DELIVERABLE, d.text); put(DELIVERABLE, d.model); for (const c of d.content) if (c.kind === 'text') put(DELIVERABLE, c.text); }
+  /* L14 — auch die Rückmeldungen der Kriterien und die Texte der Abschnitte des Ergebnisses. */
+  for (const k of tasksOf(ws)) for (const c of k.criteria?.list ?? []) { put(k.id, c.met); put(k.id, c.unmet); }
+  if (d !== null) {
+    for (const c of d.criteria?.list ?? []) { put(DELIVERABLE, c.met); put(DELIVERABLE, c.unmet); }
+    for (const s of d.sections ?? []) put(DELIVERABLE, s.text);
+  }
   return out;
 }
 
@@ -194,6 +225,7 @@ export function materialRefsOf(ws: Workspace): { readonly at: string; readonly r
   for (const k of tasksOf(ws)) {
     for (const u of k.uses) if (isMaterialRef(u)) out.push({ at: k.id, ref: u.trim() });
     for (const c of k.content) if (c.kind === 'resource' && isMaterialRef(c.resource)) out.push({ at: k.id, ref: c.resource.trim() });
+    for (const c of k.content) if (c.kind === 'question') for (const u of c.uses ?? []) if (isMaterialRef(u)) out.push({ at: k.id, ref: u.trim() });
   }
   for (const c of ws.deliverable?.content ?? []) if (c.kind === 'resource' && isMaterialRef(c.resource)) out.push({ at: DELIVERABLE, ref: c.resource.trim() });
   for (const m of markupOf(ws)) for (const id of materialLinksIn(m.text)) if (isMaterialRef(id)) out.push({ at: m.at, ref: id });
@@ -292,11 +324,26 @@ export function labProblems(ws: Workspace, opts: { readonly formOf?: (ref: strin
     }
     if (bad.size > 0) add('workspace.statementPlaceholder', f.id, [...bad]);
   }
+  /* L14 — jeder andere Text (Auftrag mit Grenzen und Erfolg, Orientierung, Methoden, Hinweise, Inhalt, Rückmeldungen, Ergebnis):
+     dort gibt es nur {{finding:<Befund>}} und {{material:<Material>}}; ein anderer Platzhalter fiele in der Ansicht weg. */
+  const badAt = new Map<string, Set<string>>();
+  for (const m of markupOf(ws)) {
+    if (m.statement === true) continue;
+    for (const p of m.text.matchAll(PLACEHOLDER)) {
+      const name = p[1]!;
+      const arg = p[2]?.trim();
+      const ok = (name === 'finding' && arg !== undefined && findings.has(arg)) || (name === 'material' && arg !== undefined && arg !== '');
+      if (!ok) { if (!badAt.has(m.at)) badAt.set(m.at, new Set()); badAt.get(m.at)!.add(p[0]); }
+    }
+  }
+  for (const [at, list] of badAt) add('workspace.statementPlaceholder', at, [...list]);
 
   const unknown = new Map<string, Set<string>>();
   const miss = (at: string, id: string) => { if (!unknown.has(at)) unknown.set(at, new Set()); unknown.get(at)!.add(id); };
   for (const m of markupOf(ws)) for (const id of materialLinksIn(m.text)) if (!materialOk(id)) miss(m.at, id);
   if (opts.lookup !== undefined) for (const r of materialRefsOf(ws)) if (!materialOk(r.ref)) miss(r.at, r.ref);
+  /* L19 — "uses" an einer Frage: Material, das es gibt (eigenes, sonst wie oben ein gemeinsames). */
+  for (const k of tasksOf(ws)) for (const c of k.content) if (c.kind === 'question') for (const u of c.uses ?? []) if (!isMaterialRef(u) && !local.has(u.trim())) miss(k.id, u.trim());
   for (const [at, ids] of unknown) add('workspace.materialUnknown', at, [...ids]);
 
   const noAlt = new Map<string, string[]>();

@@ -19,7 +19,7 @@ import { askedItems, type WorkspacePlan, type WsTaskPlan } from '../../workspace
 import type { WorkspaceProgress, WorkspaceState } from '../../workspace/workspaceState';
 import { StateGlyph, type GlyphState } from './bits';
 import { Fold, OpenStoreContext, useFolds } from './Fold';
-import { hasMap, TaskMap } from './LabBits';
+import { hasMap, TaskMap, WsMarkup, wsPlain } from './LabBits';
 import { PurposeLegend, SharedData } from './sheetBits';
 
 export interface TaskListProps {
@@ -106,9 +106,9 @@ export function TaskList({ plan, whole, state, progress, keep, ignoreLocks, onOp
         <Fold folds={folds} id="brief" className="wsp-brief-short" data={{ 'data-wsp-brief-short': '' }}
           summary={<span className="wsp-brief-line">
             {brief.role !== undefined && <strong className="wsp-role">{t('cogitaWorkspace.brief.youAre', { role: brief.role })}</strong>}
-            {brief.objective !== undefined && <span className="wsp-objective-line">{brief.objective}</span>}
+            {brief.objective !== undefined && <span className="wsp-objective-line">{wsPlain(brief.objective, ws)}</span>}
           </span>}>
-          {brief.objective !== undefined && <p className="wsp-objective">{brief.objective}</p>}
+          {brief.objective !== undefined && <div className="wsp-objective"><WsMarkup text={brief.objective} ws={ws} inline /></div>}
           {onBrief !== undefined && <button type="button" className="wk-link-btn" onClick={onBrief} data-wsp-to-brief="">{t('cogitaWorkspace.brief.readAll')}</button>}
         </Fold>
       )}
@@ -132,7 +132,7 @@ export function TaskList({ plan, whole, state, progress, keep, ignoreLocks, onOp
                 {doneHere === tasks.length ? <StateGlyph state="done" label={t('cogitaWorkspace.list.doneOf', { done: doneHere, count: tasks.length })} /> : `${doneHere}/${tasks.length}`}
               </span>
             </>}>
-            {phase.intro !== undefined && <div className="ws-intro"><Markup text={phase.intro} /></div>}
+            {phase.intro !== undefined && <div className="ws-intro"><WsMarkup text={phase.intro} ws={ws} /></div>}
             <ol className="ws-tasks">
               {tasks.map((tp) => {
                 const a = progress.tasks.get(tp.id);

@@ -43,6 +43,24 @@
 .cg-stage-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cg-stage-figure { margin: 0; min-width: 0; }
 .cg-stage-image, .cg-stage-figure img { display: block; max-width: 100%; max-height: 60vh; height: auto; margin: 0 auto; border-radius: var(--wk-radius-sm); }
+/*
+  2026-12-14 — DAS BILD NACH SEINER FORM (MediaImage setzt data-shape beim Laden), damit Bild und Text zusammen auf den Schirm passen:
+    quer        über dem Text, volle Breite, höchstens 42 % der Höhe (der Anfang des Textes bleibt sichtbar)
+    hoch/quadr. Telefon: mittig, höchstens 40 % der Höhe; breit (ab 48rem): NEBEN dem Text, links, der Text fliesst daneben
+                (hoch höchstens 38 % der Breite, quadratisch 45 %, je höchstens 65 % der Höhe)
+*/
+.cg-stage-figure img[data-shape="landscape"] { width: auto; max-width: 100%; max-height: 42vh; }
+.cg-stage-figure img:is([data-shape="portrait"], [data-shape="square"]) { max-height: 40vh; width: auto; }
+.cg-flow-enter { display: flow-root; }
+@media (min-width: 48rem) {
+  .cg-stage-top:has(.cg-stage-figure img:is([data-shape="portrait"], [data-shape="square"])):not(:has(.cg-stage-video)) { display: contents; }
+  .cg-stage-top:has(.cg-stage-figure img:is([data-shape="portrait"], [data-shape="square"])):not(:has(.cg-stage-video)) > .cg-stage-speaker { margin-bottom: var(--wk-space-3); }
+  .cg-stage-figure:has(img:is([data-shape="portrait"], [data-shape="square"])) { float: left; width: min(38%, 22rem); margin: 0.3rem var(--wk-space-4) var(--wk-space-3) 0; }
+  .cg-stage-figure:has(img[data-shape="square"]) { width: min(45%, 26rem); }
+  /* der Text neben dem Bild behält seine gute Zeilenlänge (sonst nähme das Bild sie ihm weg) */
+  .cg-flow-enter:has(.cg-stage-figure img:is([data-shape="portrait"], [data-shape="square"])) .cg-markup { max-width: none; }
+  .cg-stage-figure img:is([data-shape="portrait"], [data-shape="square"]) { width: 100%; height: auto; max-height: 65vh; object-fit: contain; }
+}
 .cg-stage-video { min-width: 0; }
 
 /* -- Mitlesen ---------------------------------------------------------------------------------- */

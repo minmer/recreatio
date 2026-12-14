@@ -327,3 +327,22 @@ export const fmtDate = (d: Date | number, opts: Intl.DateTimeFormatOptions, lang
 /** Eine Zahl in der Sprache. */
 export const fmtNumber = (n: number, opts?: Intl.NumberFormatOptions, lang: Lang = S.app): string =>
   new Intl.NumberFormat(localeOf(lang), opts).format(n);
+
+/**
+ * 2026-12-14 — EIN MESSWERT / DATENWERT in der Sprache: alle Stellen (bis 10), Dezimalkomma auf Deutsch und Polnisch; Tausender dort
+ * erst ab 10 000 und mit schmalem geschütztem Leerzeichen (U+202F, wie in Naturwissenschaft und SI), englisch wie `Intl` („12,345.6").
+ * Nur die Anzeige — gespeichert und verglichen wird die Zahl.
+ */
+export function fmtDecimal(n: number, lang: Lang = S.app): string {
+  if (!Number.isFinite(n)) return String(n);
+  const f = new Intl.NumberFormat(localeOf(lang), { maximumFractionDigits: 10 });
+  if (lang === 'en' || typeof f.formatToParts !== 'function') return f.format(n);
+  const big = Math.abs(n) >= 10000;
+  return f.formatToParts(n).map((p) => (p.type === 'group' ? (big ? ' ' : '') : p.value)).join('');
+}
+
+/** Ein Wert, wie ihn eine Tabelle als Text trägt („0.20", „4.5"): nur eine reine Dezimalzahl bekommt das Komma der Sprache — die Ziffern bleiben (auch Nullen am Ende). */
+export function fmtDecimalText(s: string, lang: Lang = S.app): string {
+  if (lang === 'en' || !/^\s*[-+−]?\d+\.\d+\s*$/.test(s)) return s;
+  return s.replace('.', ',');
+}

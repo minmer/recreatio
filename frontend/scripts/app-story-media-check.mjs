@@ -171,7 +171,7 @@ const [voice, tune] = els;
 const count = (kind) => log.filter((x) => x[0] === kind).length;
 const settle = () => run(M.FADE_MS + 50);
 {
-  check('two channels; the music one loops', [els.length, tune.loop], [2, true]);
+  check('two channels and a silent buffer for the next clip; the music one loops', [els.length, tune.loop, els[2].volume], [3, true, 0]);
   check('clipBounds: whole file, cut, from past the end, to past the end',
     [M.clipBounds({}, 60), M.clipBounds({ from: 10, to: 20 }, 60), M.clipBounds({ from: 70 }, 60), M.clipBounds({ from: 50, to: 90 }, 60), M.clipBounds({ from: 5, to: null }, null)],
     [{ from: 0, to: null, length: 60 }, { from: 10, to: 20, length: 10 }, { from: 60, to: null, length: 0 }, { from: 50, to: 60, length: 10 }, { from: 5, to: null, length: null }]);
@@ -305,10 +305,26 @@ const settle = () => run(M.FADE_MS + 50);
     [ms.metadata, calls, audio.playing, [...handlers.keys()].sort()], [{ title: 'Sowa z rysą', artist: 'Narrator', album: '' }, ['back', 'next'], false, ['nexttrack', 'pause', 'play', 'seekbackward', 'seekto']]);
   check('position state is set for a clip', ms.positions.length > 0 && ms.positions.every((p) => p.duration > 0 && p.position >= 0), true);
 
+  /* 2026-12-14 — die nächste Aufnahme vorab: geöffnet und gepuffert, beim Abspielen nicht noch einmal geöffnet; höchstens zwei. */
+  {
+    const warmEl = els[2];
+    const before = sources.length;
+    audio.prefetch(media('p1'));
+    await flush();
+    check('prefetch: the next clip is opened and buffered in the silent element', [sources.slice(before), warmEl.src], [['p1'], 'blob:p1']);
+    await audio.play({ media: media('p1') });
+    check('play after prefetch: no second opening, the voice plays the buffered source', [sources.filter((x) => x === 'p1').length, voice.src], [1, 'blob:p1']);
+    audio.prefetch(media('p1'));
+    audio.prefetch(media('p2')); audio.prefetch(media('p3')); audio.prefetch(media('p4'));
+    await flush(); await flush();
+    check('prefetch: the playing clip is not opened again; at most two kept, the oldest released', [sources.filter((x) => x === 'p1').length, released.includes('p2'), released.includes('p3'), released.includes('p4')], [1, true, false, false]);
+  }
+
   /* Ende. */
   audio.dispose();
+  await flush();
   check('dispose: sources released, handlers cleared, listeners off, state none',
-    [voice.src, tune.src, released.includes('s05'), handlers.size, voice.listeners(), ms.playbackState], ['', '', true, 0, 0, 'none']);
+    [voice.src, tune.src, released.includes('s05'), handlers.size, voice.listeners(), ms.playbackState, released.includes('p3') && released.includes('p4')], ['', '', true, 0, 0, 'none', true]);
   await audio.play({ media: media('s06') });
   check('after dispose nothing plays', [voice.src, sources.includes('s06')], ['', false]);
 }

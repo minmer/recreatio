@@ -210,7 +210,8 @@
   "lab": {
     "material": {
       "locked": "Dieses Material öffnet sich später — erledige zuerst die Aufgaben, die es braucht.",
-      "from": "Gemeinsames Material aus „{sheet}“"
+      "from": "Gemeinsames Material aus „{sheet}“",
+      "chips": "Materialien"
     },
     "intro": {
       "start": "Beginnen — Aufgabenkarte zeigen",
@@ -237,7 +238,8 @@
       "toResult": "Ergebnis öffnen",
       "review": "Noch einmal ansehen",
       "continue": "Weiter",
-      "open": "Aufgabe öffnen"
+      "open": "Aufgabe öffnen",
+      "startHere": "Hier anfangen"
     },
     "notebook": {
       "details": "Details: Art, Aufgabe, deine Eingabe und der geprüfte Wert, Quellen"
