@@ -413,9 +413,18 @@ L11. **The MCP example** got statements on its classification and conclusion fin
     text has a new section `s25Labs`; `guide-workspaces` §17 (with a neutral account of what the eight labs lacked and a migration
     note) and a checklist line.
 
-## L12 — The task map draws only direct dependencies
+## L12 — How the task map is drawn (2026-12-14)
 
-An arrow a→b is left out when b can also be reached from a by a longer way (transitive reduction, `withoutShortcuts` in LabBits.tsx). The data (`needs`) is unchanged; only the drawing is simpler.
+Owner: the map must show the dependencies clearly. worksheet/run/mapLayout.ts, a small layered layout, pure and tested:
+- **Direct links only:** a link a→b is dropped when b is reachable from a by a longer way (transitive reduction). One line per pair, one line style. The old dashed, dotted and solid styles (task, finding, material) meant nothing to a learner.
+- **Levels:** a task's level is its longest way from the top. A task without prerequisites stands right above its first use, not in the top row.
+- **Lanes:** a line crossing several rows runs in its own free lane between the cards, never behind a card. Lines to the same card share one trunk.
+- **Order:** cards in a row are ordered by their neighbours' positions, sweeping up and down, and the order with the fewest crossings is kept. Each card is pulled towards its neighbours without overlapping.
+- **Ports:** each line has its own start and end point on the card, sorted by side, so arrows never meet in one point.
+- **Unlinked tasks:** tasks with no link at all form a centred grid above the graph.
+- **Highlight:** the chosen or hovered task highlights its own incoming and outgoing lines; the rest fade.
+
+The stored needs are unchanged; only the drawing changed.
 
 ## L13 — Criteria conditions under "when" (bug fix 2026-12-14)
 

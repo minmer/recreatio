@@ -100,11 +100,14 @@ export function layoutMap(ids: readonly string[], edgesIn: readonly MapEdgeIn[],
     level.set(id, Math.min(...succs.get(id)!.map((s) => level.get(s)!)) - 1);
   }
   /* 3. Reihen: je Stufe, zu breite umgebrochen (in der Reihenfolge der Aufgaben). */
-  const levels = [...new Set(level.values())].sort((a, b) => a - b);
+  /* Aufgaben ohne jede Verbindung gehören nicht in die Schichten: sie stehen als ruhiges Raster oben (jederzeit machbar). */
+  const linked = ids.filter((id) => preds.get(id)!.length + succs.get(id)!.length > 0);
+  const alone = ids.filter((id) => preds.get(id)!.length + succs.get(id)!.length === 0);
+  const levels = [...new Set(linked.map((id) => level.get(id)!))].sort((a, b) => a - b);
   const layers: string[][] = [];
   const layerOf = new Map<string, number>();
   for (const l of levels) {
-    const all = ids.filter((id) => level.get(id) === l);
+    const all = linked.filter((id) => level.get(id) === l);
     for (let i = 0; i < all.length; i += Math.max(1, o.rowMax)) {
       const row = all.slice(i, i + Math.max(1, o.rowMax));
       row.forEach((id) => layerOf.set(id, layers.length));
@@ -187,13 +190,20 @@ export function layoutMap(ids: readonly string[], edgesIn: readonly MapEdgeIn[],
       place(row, want);
     }
   }
-  const left = Math.min(...[...cx].map(([id, x]) => x - w(id) / 2));
-  const right = Math.max(...[...cx].map(([id, x]) => x + w(id) / 2));
-  const width = Math.max(o.nodeW, right - left) + o.pad * 2;
-  const height = o.pad * 2 + best.length * o.nodeH + Math.max(0, best.length - 1) * o.gapY;
-  const X = (id: string) => cx.get(id)! - left + o.pad;
-  const top = (l: number) => o.pad + l * (o.nodeH + o.gapY);
+  const per = Math.max(1, o.rowMax);
+  const gridRows: string[][] = [];
+  for (let i = 0; i < alone.length; i += per) gridRows.push(alone.slice(i, i + per));
+  const rowW = (n: number) => n * o.nodeW + Math.max(0, n - 1) * o.gapX;
+  const left = cx.size === 0 ? 0 : Math.min(...[...cx].map(([id, x]) => x - w(id) / 2));
+  const right = cx.size === 0 ? 0 : Math.max(...[...cx].map(([id, x]) => x + w(id) / 2));
+  const inner = Math.max(o.nodeW, right - left, ...gridRows.map((r) => rowW(r.length)));
+  const width = inner + o.pad * 2;
+  const shown = gridRows.length + best.length;
+  const height = o.pad * 2 + shown * o.nodeH + Math.max(0, shown - 1) * o.gapY;
+  const X = (id: string) => cx.get(id)! - left + o.pad + (inner - (right - left)) / 2;
+  const top = (l: number) => o.pad + (gridRows.length + l) * (o.nodeH + o.gapY);
   const pos = new Map<string, MapPoint>();
+  gridRows.forEach((row, r) => row.forEach((id, i) => pos.set(id, { x: o.pad + (inner - rowW(row.length)) / 2 + i * (o.nodeW + o.gapX), y: o.pad + r * (o.nodeH + o.gapY) })));
   best.forEach((row, l) => row.forEach((id) => { if (!isDummy(id)) pos.set(id, { x: X(id) - o.nodeW / 2, y: top(l) }); }));
 
   /* 7. Anschlüsse je Kante. */

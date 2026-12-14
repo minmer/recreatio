@@ -333,6 +333,11 @@ const W = ore.plan;
     const lanes = new Set(W.edges.filter((x) => x.to === 'R').flatMap((x) => x.points.slice(1, -1).map((p) => Math.round(p.x) + ':' + Math.round(p.y))));
     const rows = new Set([...W.pos.values()].map((p) => p.y)).size;
     check('map drawing, 17 tasks into the result: lines to the same card share one trunk per row (no ribbon)', lanes.size <= 2 * rows, true);
+    const loose = M.layoutMap([...Array.from({ length: 15 }, (_, i) => `x${i}`), 'p', 'q'], E('p>q'), O(4));
+    const gridY = [...new Set(Array.from({ length: 15 }, (_, i) => loose.pos.get(`x${i}`).y))];
+    check('map drawing: tasks without any link stand as a centred grid above the linked ones (4 per row), the map no wider than the grid',
+      [gridY.length, Math.max(...gridY) < loose.pos.get('p').y, loose.width, Math.round(loose.pos.get('x12').x + 152 / 2 + loose.pos.get('x14').x + 152 / 2) === Math.round(loose.width)],
+      [4, true, 10 * 2 + 4 * 152 + 3 * 16, true]);
   }
   check('node states: first ready, the rest locked (lock glyph), the selected one’s card with orientation and "open"', [
     [...map.matchAll(/data-wsp-map-node="[^"]+" data-wsp-task-state="([^"]+)"/g)].map((m) => m[1]), /data-wsp-map-card="t-look"/.test(map), /data-wsp-orient=""/.test(map), /data-wsp-map-open="t-look"/.test(map)
