@@ -412,3 +412,7 @@ L10. **Statements in print**: on the sheet the statement with a gap instead of t
 L11. **The MCP example** got statements on its classification and conclusion findings (they are behind one/many questions); the format
     text has a new section `s25Labs`; `guide-workspaces` §17 (with a neutral account of what the eight labs lacked and a migration
     note) and a checklist line.
+
+## L12 — The task map draws only direct dependencies
+
+An arrow a→b is left out when b can also be reached from a by a longer way (transitive reduction, `withoutShortcuts` in LabBits.tsx). The data (`needs`) is unchanged; only the drawing is simpler.

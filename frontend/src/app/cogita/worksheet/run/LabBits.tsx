@@ -220,6 +220,26 @@ const ROW_MAX = 4;
 
 /** Gibt es etwas zu zeichnen (ein neuer Raum mit mindestens einer Abhängigkeit)? */
 /** Eine Karte nur, wenn Aufgaben aufeinander aufbauen — Kanten nur ins Ergebnis zeigen keinen Weg (L2). */
+/* Die Karte zeigt nur unmittelbare Abhängigkeiten: eine Kante a→b fällt weg, wenn b von a auch über einen längeren Weg
+   erreichbar ist (transitive Reduktion) — „1 → Ende“ steht nicht neben „1 → 4 → Ende“. */
+export function withoutShortcuts<E extends { from: string; to: string }>(edges: E[]): E[] {
+  const out = new Map<string, string[]>();
+  for (const e of edges) out.set(e.from, [...(out.get(e.from) ?? []), e.to]);
+  const reachesAvoiding = (from: string, to: string): boolean => {
+    const seen = new Set<string>();
+    const stack = (out.get(from) ?? []).filter((n) => n !== to);
+    while (stack.length > 0) {
+      const n = stack.pop()!;
+      if (n === to) return true;
+      if (seen.has(n)) continue;
+      seen.add(n);
+      stack.push(...(out.get(n) ?? []));
+    }
+    return false;
+  };
+  return edges.filter((e) => !reachesAvoiding(e.from, e.to));
+}
+
 export const hasMap = (ws: Workspace): boolean => ws.extended && graphLayout(ws).edges.some((e) => e.to !== DELIVERABLE);
 
 export interface TaskMapProps {
@@ -272,7 +292,7 @@ export function TaskMap({ plan, whole, state, progress, ignoreLocks, initial, on
     const rowW = row.length * NODE_W + (row.length - 1) * GAP_X;
     row.forEach((n, i) => pos.set(n.id, { x: (width - rowW) / 2 + i * (NODE_W + GAP_X), y: PAD + ri * (NODE_H + GAP_Y) }));
   });
-  const pairs = [...new Map(layout.edges.filter((e) => pos.has(e.from) && pos.has(e.to)).map((e) => [`${e.from}>${e.to}`, e] as const)).values()];
+  const pairs = withoutShortcuts([...new Map(layout.edges.filter((e) => pos.has(e.from) && pos.has(e.to)).map((e) => [`${e.from}>${e.to}`, e] as const)).values()]);
   const avail = useMemo(() => taskAvailability(ws, state.done), [ws, state.done]);
   const next = progress.next;
   const [selected, setSelected] = useState<string | null>(() => (initial !== null && pos.has(initial) ? initial : next ?? nodes[0]?.id ?? null));

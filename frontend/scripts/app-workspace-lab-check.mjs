@@ -49,7 +49,7 @@ export { TaskRun } from '${app}cogita/worksheet/run/TaskRun';
 export { Notebook } from '${app}cogita/worksheet/run/Notebook';
 export { MethodsTab } from '${app}cogita/worksheet/run/MethodsTab';
 export { ResourcesTab } from '${app}cogita/worksheet/run/ResourcesTab';
-export { IntroView, OrientBlock, AddedCard, TaskMap, WsMarkup, hasIntro, hasMap } from '${app}cogita/worksheet/run/LabBits';
+export { IntroView, OrientBlock, AddedCard, TaskMap, WsMarkup, hasIntro, hasMap, withoutShortcuts } from '${app}cogita/worksheet/run/LabBits';
 export { workspaceOf, WorkspaceShell } from '${app}cogita/worksheet/run/WorkspaceShell';
 export { OpenStoreContext } from '${app}cogita/worksheet/run/Fold';
 export { CogitaContext } from '${app}cogita/ui';
@@ -292,8 +292,15 @@ const W = ore.plan;
   const list = (store, last = null) => wrap(h(M.TaskList, { plan: W, whole: W, state: st0, progress, keep: true, ignoreLocks: false, onOpen: () => undefined, onResult: () => undefined, last }), store);
   const map = list(memStore(ore.ws.ref ?? ore.id));
   const nodes = [...map.matchAll(/data-wsp-map-node="([^"]+)"/g)].map((m) => m[1]);
-  check('task map first: every task and the result as nodes, edges = needs (2) + into the result (3), the switch to the list', [okHtml(map), M.hasMap(ore.ws), nodes, count(map, 'data-wsp-map-edge='), /data-wsp-view="map"/.test(map), count(map, 'data-wsp-fold="phase:')],
-    ['ok', true, ['t-look', 't-mass', 't-metal', '~deliverable'], 5, true, 0]);
+  check('task map first: every task and the result as nodes, edges = only direct steps (a chain: look → mass → metal → result, no shortcut arrows), the switch to the list', [okHtml(map), M.hasMap(ore.ws), nodes, count(map, 'data-wsp-map-edge='), /data-wsp-view="map"/.test(map), count(map, 'data-wsp-fold="phase:')],
+    ['ok', true, ['t-look', 't-mass', 't-metal', '~deliverable'], 3, true, 0]);
+  {
+    const e = (from, to) => ({ from, to });
+    const keys = (list) => M.withoutShortcuts(list).map((x) => `${x.from}>${x.to}`).sort();
+    check('shortcut arrows dropped: 1→2→3, 1→4, 3+4→5 keeps 1→2 and 1→4, drops 1→5 and 2→5', keys([e('1', '2'), e('2', '3'), e('1', '4'), e('3', '5'), e('4', '5'), e('1', '5'), e('2', '5')]),
+      ['1>2', '1>4', '2>3', '3>5', '4>5']);
+    check('shortcut arrows: a cycle does not loop forever, independent edges stay', keys([e('a', 'b'), e('b', 'a'), e('c', 'd')]), ['a>b', 'b>a', 'c>d']);
+  }
   check('node states: first ready, the rest locked (lock glyph), the selected one’s card with orientation and "open"', [
     [...map.matchAll(/data-wsp-map-node="[^"]+" data-wsp-task-state="([^"]+)"/g)].map((m) => m[1]), /data-wsp-map-card="t-look"/.test(map), /data-wsp-orient=""/.test(map), /data-wsp-map-open="t-look"/.test(map)
   ], [['available', 'locked', 'locked', 'locked'], true, true, true]);
