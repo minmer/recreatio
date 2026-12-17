@@ -1,0 +1,87 @@
+{
+  "menu": {
+    "view": "View",
+    "classic": "classic",
+    "regions": "regions (test)",
+    "debug": "Region check (for authors)"
+  },
+  "map": {
+    "label": "Map of regions",
+    "start": "Start"
+  },
+  "crumbs": {
+    "label": "Where you are",
+    "world": "World"
+  },
+  "look": {
+    "conquered": "conquered",
+    "fading": "fading — time to review",
+    "met": "started, not conquered yet",
+    "new": "not started"
+  },
+  "region": {
+    "around": "Around {name}",
+    "pct": "{pct} % conquered",
+    "open": "Region {name}",
+    "conquered": "{done} of {total} towers conquered",
+    "fading": {
+      "one": "{count} tower is fading",
+      "other": "{count} towers are fading"
+    },
+    "lab": "Lab: {name}",
+    "episode": "Episode: {name}",
+    "check": "Check the region",
+    "checkTitle": "Check: {name}",
+    "checkNone": "Checking a region needs a learner (sign in).",
+    "review": "Win back the fading",
+    "reviewTitle": "Review: {name}",
+    "reviewNone": "Nothing is fading here."
+  },
+  "station": {
+    "title": "Stopping here",
+    "nothing": "No path, episode, lab or lesson passes through this tower.",
+    "story": "Path “{name}” — from {from}",
+    "episode": "Episode “{name}”, part {part}",
+    "episodeWhole": "Episode “{name}”",
+    "qpath": "Question “{name}”, step {step}",
+    "tag": "Stage: {name}",
+    "session": "Lesson “{name}”, item {item}",
+    "level": "level {level} of {of}"
+  },
+  "lens": {
+    "label": "Lens",
+    "choose": "Choose",
+    "map": "Map",
+    "stage": "Stage",
+    "stories": "Episodes",
+    "paths": "Questions",
+    "lesson": "Lessons",
+    "says": {
+      "map": "What each tower needs, inside the region, and the crossings to its neighbours",
+      "stage": "The towers of one stage highlighted, the others faded",
+      "stories": "One episode or story as a line through its towers",
+      "paths": "One question path with its steps",
+      "lesson": "The route of one prepared lesson through the towers"
+    },
+    "none": {
+      "map": "Nothing to show.",
+      "stage": "This world has no stages (tags).",
+      "stories": "This world has no episodes or stories yet.",
+      "paths": "This world has no question paths yet.",
+      "lesson": "No lessons are prepared for this world yet."
+    }
+  },
+  "debug": {
+    "title": "Regions — check",
+    "sources": "Source: {list}",
+    "time": "Computed in {regions} + {layout} ms",
+    "region": "{name} — towers: {towers}, prerequisites inside: {pct} % ({source})",
+    "pulling": "Pulling outward: {list}",
+    "source": {
+      "hint": "world hint (mapHints)",
+      "part": "world part",
+      "area": "top-level area",
+      "proposal": "proposal from prerequisites"
+    }
+  }
+}

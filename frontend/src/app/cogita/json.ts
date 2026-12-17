@@ -57,6 +57,7 @@ import { questionDrawingImportWarnings } from './questionDrawingCheck';
 import { drawingLayoutImportWarnings } from './drawingLayoutImport';
 import { crossImportWarnings } from './worldsImport';
 import { impliedImportWarnings, impliedSettingsIn } from './impliedImport';
+import { mapHintsProblems } from './worldmap/regions/rgHints';
 import { variantImportWarnings } from './variantsImport';
 import { readGroup, refList } from './variants';
 import { blocksImport, layerProblems, stampsFor, type LayerMedia } from './layers/layerChecks';
@@ -307,7 +308,7 @@ const PRIVATE_KEYS: ReadonlySet<string> = new Set(['marks', 'correctness', 'know
 /* 2026-11-05 (Prompt 24) — dazu der bleibende Name der Baza ("handle") und die anderen Welten, auf die sie verweist ("worlds"). */
 /* 2026-11-15 — dazu "purpose": eine Baza als Wissen eines Werks (scriptorium/work/). */
 /* 2026-12-04 — dazu "implied" (Mitgewusst, `implied.ts`). */
-const SETUP_SETTINGS = ['sources', 'dependencies', 'tags', 'motivation', 'dailyGoal', 'rewards', 'offline', 'joinPage', 'language', 'handle', 'worlds', 'levelsSetup', 'purpose', 'implied', 'audience'] as const;
+const SETUP_SETTINGS = ['sources', 'dependencies', 'tags', 'motivation', 'dailyGoal', 'rewards', 'offline', 'joinPage', 'language', 'handle', 'worlds', 'levelsSetup', 'purpose', 'implied', 'audience', 'mapHints'] as const;
 
 /** Die Schlüssel eines Objekts unter „fields" sind Feldnamen eines Rodzaju (ein Formularz: „answers") — Bau, sie bleiben. */
 const withoutPrivate = (v: unknown, named = false): unknown => {
@@ -1103,6 +1104,8 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
       /* 2026-12-04 (Mitgewusst) — "implied" nur mit bekannten Schlüsseln, begrenzt; Gewichte der Kanten begrenzt; Kanten ins Leere gemeldet. */
       const plannedIds = new Set(entities.map((e) => e.id));
       data = impliedSettingsIn(rest, data, (x) => plannedIds.has(x) || lib.entity(x) !== undefined, warnings);
+      /* 2026-12-17 — "mapHints" (the regions view, `worldmap/regions/rgHints.ts`): kept as it is, unknown keys named. */
+      for (const pr of mapHintsProblems(rest.mapHints)) warnings.push(pr.kind === 'notObject' ? t('cogitaData.import.mapHints.notObject') : t('cogitaData.import.mapHints.unknownKey', { key: pr.key, where: pr.where }));
       const had = lib.settingsEntry();
       docs.push({ id: had?.id ?? id, kind, data: { ...(had?.data ?? {}), ...data }, isNew: had === undefined });
       continue;
@@ -2190,6 +2193,7 @@ ${t('cogitaDataFormat.course.head.s17')}
 ${t('cogitaDataFormat.course.head.s18')}
 ${t('cogitaDataFormat.course.head.s19')}
 ${t('cogitaDataFormat.course.head.s19Audience')}
+${t('cogitaDataFormat.course.head.s19MapHints')}
 ${t('cogitaDataFormat.course.head.s20')}
 
 ${t('cogitaDataFormat.course.head.s21')}

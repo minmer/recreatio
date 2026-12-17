@@ -76,3 +76,14 @@ All pictures in `step2/` were retaken from a fresh preview build. New: `bosko-de
 
 - No migration.
 - `backend/Api/Library/ImportFormats.json` changed (texts only: no `gapDays`, the height note). The API needs a deploy for the MCP texts, before the frontend.
+
+## 8. Regions view (test), 2026-12-17
+
+A second, display-only view of the same world: ☰ → „Widok: klasyczny / regiony (test)”. Code in `frontend/src/app/cogita/worldmap/regions/`, check `app-wm-regions-view-check.mjs`.
+
+- The choice lives in React state only; every opening shows the classic map. The view writes nothing (except „Sprawdź region”, which starts the ordinary placement step `explore` over the region's towers, and the usual review/goal buttons).
+- Regions, first source that gives at least two: `settings.mapHints.regions` → `_part` of the towers → top-level area of the block chain → a proposal (label propagation in world order: a tower joins the region holding most of its prerequisites while it has < 60 towers; groups < 30 merge into the best-connected neighbour). The debug overlay (writers only) shows the source, the share of prerequisites inside each region and warns below 80 % naming the pulling towers.
+- `regions.ts` was not reused: it regroups globally (248/250 towers moved after a small edit). With label propagation, adding 3 towers to 250 moves 68 at all, 23 by more than 4 cells, 4 change company.
+- Layout: hex cells; the foundation region (most outgoing dependencies) next to Start, each next region beside what it builds on, grown round-robin to its quota; towers placed by role: border (faces the neighbour region it links to), core (many dependents, centre), edge (nothing builds on it, outer rim), inner (by depth from the entry side). Deterministic, cached per world, never stored. 250 towers ≈ 11 ms, 600 ≈ 21 ms.
+- Short names ≤ 14 characters by whole words (`…` when words were dropped), unless `mapHints.short` gives one (≤ 24). The classic map ignores `mapHints`.
+- Lenses never move towers: Karte, Etap, Folgen (stories), Fragen (question paths), Unterricht (prepared `classsession` docs, greyed with a note when none). At most 5 labels.

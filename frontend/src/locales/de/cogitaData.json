@@ -241,6 +241,10 @@
         "time": "die Zeiten dieses Abschnitts lassen sich nicht lesen (übersprungen)",
         "empty": "ein Abschnitt ohne Text (übersprungen)"
       }
+    },
+    "mapHints": {
+      "notObject": "Kartenhinweise: „settings.mapHints“ ist kein Objekt — die Regionen-Ansicht übergeht es.",
+      "unknownKey": "Kartenhinweise: unbekannter Schlüssel „{key}“ in „{where}“ — übergangen (bekannt: regions [name, towers, areas], short [of, name], at [of, tower])."
     }
   },
   "progress": {

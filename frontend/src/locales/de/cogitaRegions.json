@@ -1,0 +1,87 @@
+{
+  "menu": {
+    "view": "Ansicht",
+    "classic": "klassisch",
+    "regions": "Regionen (Test)",
+    "debug": "Regionen prüfen (für Autoren)"
+  },
+  "map": {
+    "label": "Karte der Regionen",
+    "start": "Start"
+  },
+  "crumbs": {
+    "label": "Wo du bist",
+    "world": "Welt"
+  },
+  "look": {
+    "conquered": "erobert",
+    "fading": "verblasst — Zeit zum Wiederholen",
+    "met": "begonnen, noch nicht erobert",
+    "new": "nicht begonnen"
+  },
+  "region": {
+    "around": "Rund um {name}",
+    "pct": "{pct} % erobert",
+    "open": "Region {name}",
+    "conquered": "{done} von {total} Türmen erobert",
+    "fading": {
+      "one": "{count} Turm verblasst",
+      "other": "{count} Türme verblassen"
+    },
+    "lab": "Labor: {name}",
+    "episode": "Folge: {name}",
+    "check": "Region prüfen",
+    "checkTitle": "Prüfen: {name}",
+    "checkNone": "Zum Prüfen braucht es eine lernende Person (anmelden).",
+    "review": "Verblasstes zurückholen",
+    "reviewTitle": "Wiederholen: {name}",
+    "reviewNone": "Hier verblasst nichts."
+  },
+  "station": {
+    "title": "Hier halten",
+    "nothing": "Durch diesen Turm führt kein Weg, keine Folge, kein Labor und keine Stunde.",
+    "story": "Weg „{name}“ — von {from}",
+    "episode": "Folge „{name}“, Teil {part}",
+    "episodeWhole": "Folge „{name}“",
+    "qpath": "Frage „{name}“, Schritt {step}",
+    "tag": "Etappe: {name}",
+    "session": "Stunde „{name}“, Punkt {item}",
+    "level": "Stufe {level} von {of}"
+  },
+  "lens": {
+    "label": "Linse",
+    "choose": "Wählen",
+    "map": "Karte",
+    "stage": "Etappe",
+    "stories": "Folgen",
+    "paths": "Fragen",
+    "lesson": "Unterricht",
+    "says": {
+      "map": "Was jeder Turm braucht, in der Region, und die Übergänge zu den Nachbarn",
+      "stage": "Die Türme einer Etappe hervorgehoben, die anderen blass",
+      "stories": "Eine Folge oder Erzählung als Linie durch ihre Türme",
+      "paths": "Ein Weg zu einer Frage mit seinen Schritten",
+      "lesson": "Der Weg einer vorbereiteten Stunde durch die Türme"
+    },
+    "none": {
+      "map": "Nichts zu zeigen.",
+      "stage": "Diese Welt hat keine Etappen (Tags).",
+      "stories": "Diese Welt hat noch keine Folgen oder Erzählungen.",
+      "paths": "Diese Welt hat noch keine Wege zu Fragen.",
+      "lesson": "Für diese Welt sind noch keine Stunden vorbereitet."
+    }
+  },
+  "debug": {
+    "title": "Regionen — Prüfung",
+    "sources": "Quelle: {list}",
+    "time": "Gerechnet in {regions} + {layout} ms",
+    "region": "{name} — Türme: {towers}, Voraussetzungen innen: {pct} % ({source})",
+    "pulling": "Ziehen nach aussen: {list}",
+    "source": {
+      "hint": "Hinweis der Welt (mapHints)",
+      "part": "Teil der Welt",
+      "area": "oberster Bereich",
+      "proposal": "Vorschlag aus den Voraussetzungen"
+    }
+  }
+}

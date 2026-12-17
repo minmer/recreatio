@@ -73,6 +73,8 @@ import { reachableTags, startTag, tagCount } from '../tags';
 import { TagSlicePicker } from './WorldTags';
 import { MapMenu } from './MapMenu';
 import { useLoadedParts } from './useLoadedParts';
+import { RegionsView } from './regions/RegionsView';
+import { useRegionsData } from './regions/useRegionsData';
 import { askParts, scopeOf } from '../worldScope';
 import { partName } from '../WorldParts';
 import { useClassSelect } from './ClassSelect';
@@ -419,6 +421,12 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   /* -- Was die Felder auslösen ------------------------------------------------------------------------------------------- */
   const [running, setRunning] = useState<Running | null>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
+  /*
+    2026-12-17 (test, Eigentümer: „zum Vergleichen neben der klassischen") — WELCHE ANSICHT: die klassische Karte oder die Regionen
+    (`regions/RegionsView.tsx`). Nur in dieser Sitzung (React-Stand), nirgends gemerkt: jedes Öffnen zeigt die klassische.
+  */
+  const [mapView, setMapView] = useState<'classic' | 'regions'>('classic');
+  const [regionDebug, setRegionDebug] = useState(false);
   /* 2026-11-25 — als Verzeichnis: was gewählt ist, geht hinaus (ein Abschnitt als sein Pfad). */
   const pickRef = useRef(onPick);
   pickRef.current = onPick;
@@ -542,6 +550,12 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     setNote(null);
     checkRef.current = { path: p.id, at: Date.now(), keys: [] };
     setRunning({ kind: 'story', key: `qcheck:${Date.now()}`, flow, jump: null });
+  };
+  /* 2026-12-17 (Regionen, test) — „Sprawdź region": die vorhandene Einstufung (Schritt "explore"), auf die Türme der Region beschränkt. */
+  const startExplore = (towers: readonly string[], title: string) => {
+    const flow = readFlow(`~rgcheck:${towers[0] ?? ''}`, { name: title, start: 'x', graph: { nodes: [{ id: 'x', type: 'explore', x: 0, y: 0, config: { scope: [...towers], title } }, { id: 'e', type: 'end', x: 0, y: 0, config: {} }], edges: [{ id: 'x-e', from: 'x', out: 'done', to: 'e', in: 'in' }] } });
+    setNote(null);
+    setRunning({ kind: 'story', key: `rgcheck:${Date.now()}`, flow, jump: null });
   };
   const act: PanelActions = {
     travel,
@@ -1120,6 +1134,9 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   });
   const author = useAuthorMode({ writes, lib, world, lines, geometry, regions: look.regions, paths, pathById, flowById, findFlow, nameOf, relayout: look.relayout, t });
   /* Die Knöpfe über einem gewählten Ding — sie zeigen den Stand, den die Karte zeigt (im Rundgang den erfundenen). */
+  /* 2026-12-17 (Regionen, test) — gerechnet nur, solange die Ansicht gezeigt wird; der Rundgang gehört zur klassischen Karte. */
+  const rgData = useRegionsData({ active: mapView === 'regions', lib, world, lines, cards, paths });
+  useEffect(() => { if (mapView === 'regions') tour.stop(); }, [mapView]); // eslint-disable-line react-hooks/exhaustive-deps
   const buttons = learnerButtons({
     bs: tour.state ?? state, state, lines, t, nameOf, act, levelsCount: eff.levels, levels, pathsAt, leadPath, travel, peekRoad: setPeekRoad,
     toggleMore: () => setPlaceMore((v) => !v), conquerFully: setFullOf, homePool, repeatAt, setRepeatAt, startTour: () => { setChosen(null); tour.start(); }
@@ -1242,7 +1259,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   if (world.places.size === 0) return <p className="cg-muted" data-world-empty="">{t('cogitaWorld.map.empty')}</p>;
 
   if (full === null && runNode !== null) return host(<>{partBanner}{runNode}</>);
-  const hasSide = !mm.suppress.side && ((chosen !== null && !towerPlain) || note !== null);
+  const hasSide = !mm.suppress.side && ((chosen !== null && !towerPlain && mapView === 'classic') || note !== null);
   const modes = WORLD_MODES.filter((m) => m !== 'gaps' || learner !== null);
   const goalPath = goal !== null && isPathTarget(goal) ? pathById.get(pathOfTarget(goal)) ?? null : null;
   const goalSteps = goal === null ? 0 : goalPath !== null ? pathPlan(pctx, goalPath).steps.length : state.conquestOrder(goal).length;
@@ -1266,6 +1283,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
             onCheck={learner !== null ? checkAll : null} checkLabel={SC.check} onFull={mm.suppress.full ? null : enterFull} full={full} onExit={exitFull}
             classes={mm.menu.classes} live={mm.menu.live} contest={mm.menu.contest}
             parts={me !== null && parts.canPick ? { now: parts.label, onPick: () => askParts(lib.libraryId) } : null}
+            view={following || onPick !== null ? null : { now: mapView, onPick: (v) => { setChosen(null); setHover(null); setMapView(v); }, debug: writes ? { on: regionDebug, toggle: () => setRegionDebug((x) => !x) } : null }}
             topic={tagNet.tags.size === 0 ? null : {
               now: sliceTag === null ? null : tagNet.tags.get(sliceTag)?.label ?? sliceTag,
               /* 2026-11-22 (C2), seit 2026-11-26 im Menü — der Tag-Filter des Lernenden: nur der Ausschnitt wird gebaut und gezeichnet. */
@@ -1297,7 +1315,10 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
           </p>
         )}
         <div className="cg-wm-mapwrap">
-          {scene === null
+          {mapView === 'regions' && rgData !== null
+            ? <RegionsView data={rgData} world={world} lines={lines} state={state} t={t} nameOf={nameOf} buttons={buttons.tower} canLearn={learner !== null} act={act}
+              explore={learner === null ? null : startExplore} goal={goal} levels={eff.levels} debug={regionDebug} under={mm.draw.under ?? null} />
+            : scene === null
             ? <p className="cg-ls-busy" role="status" data-world-computing="">{t('cogitaWorld.map.computing')}</p>
             : <WorldPillars ref={pillars} scene={mm.draw.scene ?? scene} pillarWidth={pillarWidth} heightScale={heightScale} t={t} compact={compact}
               memoryKey={scope}
@@ -1358,7 +1379,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
             </button>
           )}
         </div>
-        <div className="cg-wm-sliders">
+        <div className="cg-wm-sliders" hidden={mapView === 'regions'}>
           <label className="wk-field cg-world-pillar">
             <span>{t('cogitaWorld.map.height', { pct: Math.round(heightScale * 100) })}</span>
             <input type="range" min={0} max={100} step={1} value={Math.round(heightScale * 100)} onChange={(e) => setHeightScale(Number(e.target.value) / 100)} data-world-height="" />

@@ -124,6 +124,22 @@ Warstwy (przewodnik **guide-layers**, format „knowledge-base”, część „W
 - **Jednostka opowieści zostaje linią.** Przy przenoszeniu świata („Jednostka opowieści”, „Część opowieści”, „Linia (opowieść)”) przebiegi i ich jednostki zostają; odcinek dochodzi obok i wskazuje te same slajdy. Linia nie znika z mapy, bo powstał odcinek.
 - **Drogi do pytań** mogą mieć kroki {"episode": "@odcinek"} i {"worksheet": "@arkusz"} — znak drogi stoi przy jej kotwicy jak dotąd.
 
+## 5d. Widok „regiony (test)” i wskazówki mapy (2026-12-17, opcjonalnie)
+
+Obok mapy klasycznej jest widok testowy (☰ → Widok): regiony jak kraje, wieże w nich według wymagań, soczewki (Mapa, Etap, Odcinki, Pytania, Lekcje). Położenie wynika **tylko z wymagań**. Region: najpierw wskazówka świata, potem część świata ("part"), potem dział najwyższego poziomu ("part": "up"), na końcu propozycja z wymagań (ok. 30–60 wież). Nazwa wieży na mapie: całe słowa do ok. 14 znaków. Świat może to podpowiedzieć w ustawieniach (mapa klasyczna tego nie czyta; bez tego wszystko działa):
+
+```json
+{"settings": {"mapHints": {
+  "regions": [{"name": "Budowa atomu", "towers": ["@atom", "@elektron"], "areas": ["@dzial-atom"]}],
+  "short": [{"of": "@wlasciwosci-substancji", "name": "Właściwości"}],
+  "at": [{"of": "@arkusz-ph", "tower": "@kwasy"}]
+}}}
+```
+
+- **"regions"** — region wprost: wieże ("towers") i/lub działy ("areas" — wszystkie części bloku, także zagnieżdżonych); kolejność listy = wskazówka kolejności. Region to wieże, które się nawzajem wymagają — jeśli mniej niż 80% wymagań zostaje w środku, panel autora („Sprawdzenie regionów”) wymienia wieże, które ciągną na zewnątrz.
+- **"short"** — krótka nazwa wieży na mapie (do 24 znaków), gdy całe słowa nie wystarczą („Właściwości substancji” → „Właściwości…”).
+- **"at"** — gdzie stoi arkusz (laboratorium) lub odcinek; bez tego przy pierwszej wieży, którą linkuje.
+
 ## 6. Karty bez slajdu
 
 Karta jest wprowadzona, gdy w opowieści **pada po slajdzie, który ją wyjaśnia** — jako krok "question" albo przez swoje `"explain"` wskazujące slajd, który jest pokazany. Karta, której nie wprowadza żadna opowieść, jest uczona **bezpośrednio** („Ucz się bezpośrednio”) — ale tylko taka: gdzie opowieść istnieje, droga prowadzi przez nią. Miejsce bez żadnej linii stoi wolno.

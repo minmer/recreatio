@@ -1,0 +1,89 @@
+{
+  "menu": {
+    "view": "Widok",
+    "classic": "klasyczny",
+    "regions": "regiony (test)",
+    "debug": "Sprawdzenie regionów (dla autorów)"
+  },
+  "map": {
+    "label": "Mapa regionów",
+    "start": "Start"
+  },
+  "crumbs": {
+    "label": "Gdzie jesteś",
+    "world": "Świat"
+  },
+  "look": {
+    "conquered": "zdobyta",
+    "fading": "blaknie — czas powtórzyć",
+    "met": "zaczęta, jeszcze nie zdobyta",
+    "new": "nierozpoczęta"
+  },
+  "region": {
+    "around": "Wokół: {name}",
+    "pct": "{pct}% zdobyte",
+    "open": "Region {name}",
+    "conquered": "Zdobyte wieże: {done} z {total}",
+    "fading": {
+      "one": "{count} wieża blaknie",
+      "few": "{count} wieże blakną",
+      "many": "{count} wież blaknie",
+      "other": "{count} wieży blaknie"
+    },
+    "lab": "Laboratorium: {name}",
+    "episode": "Odcinek: {name}",
+    "check": "Sprawdź region",
+    "checkTitle": "Sprawdzenie: {name}",
+    "checkNone": "Sprawdzenie regionu wymaga konta ucznia (zaloguj się).",
+    "review": "Odbij blaknące",
+    "reviewTitle": "Powtórka: {name}",
+    "reviewNone": "Nic tu nie blaknie."
+  },
+  "station": {
+    "title": "Tu się zatrzymują",
+    "nothing": "Przez tę wieżę nie przechodzi żadna ścieżka, odcinek, laboratorium ani lekcja.",
+    "story": "Ścieżka „{name}” — z: {from}",
+    "episode": "Odcinek „{name}”, część {part}",
+    "episodeWhole": "Odcinek „{name}”",
+    "qpath": "Pytanie „{name}”, krok {step}",
+    "tag": "Etap: {name}",
+    "session": "Zajęcia „{name}”, punkt {item}",
+    "level": "poziom {level} z {of}"
+  },
+  "lens": {
+    "label": "Soczewka",
+    "choose": "Wybierz",
+    "map": "Mapa",
+    "stage": "Etap",
+    "stories": "Odcinki",
+    "paths": "Pytania",
+    "lesson": "Lekcje",
+    "says": {
+      "map": "Czego wymaga każda wieża w regionie i przejścia do sąsiadów",
+      "stage": "Wieże jednego etapu wyróżnione, pozostałe wyblakłe",
+      "stories": "Jeden odcinek lub opowieść jako linia przez jej wieże",
+      "paths": "Jedna droga do pytania z jej krokami",
+      "lesson": "Trasa jednych przygotowanych zajęć przez wieże"
+    },
+    "none": {
+      "map": "Nic do pokazania.",
+      "stage": "Ten świat nie ma etapów (tagów).",
+      "stories": "Ten świat nie ma jeszcze odcinków ani opowieści.",
+      "paths": "Ten świat nie ma jeszcze dróg do pytań.",
+      "lesson": "Dla tego świata nie przygotowano jeszcze zajęć."
+    }
+  },
+  "debug": {
+    "title": "Regiony — sprawdzenie",
+    "sources": "Źródło: {list}",
+    "time": "Policzone w {regions} + {layout} ms",
+    "region": "{name} — wieże: {towers}, wymagania wewnątrz: {pct}% ({source})",
+    "pulling": "Ciągną na zewnątrz: {list}",
+    "source": {
+      "hint": "wskazówka świata (mapHints)",
+      "part": "część świata",
+      "area": "dział najwyższego poziomu",
+      "proposal": "propozycja z wymagań"
+    }
+  }
+}

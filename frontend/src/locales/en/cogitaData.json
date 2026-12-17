@@ -241,6 +241,10 @@
         "time": "the times of this cue cannot be read (the cue is skipped)",
         "empty": "a cue without text (skipped)"
       }
+    },
+    "mapHints": {
+      "notObject": "Map hints: \"settings.mapHints\" is not an object — ignored by the regions view.",
+      "unknownKey": "Map hints: unknown key \"{key}\" in \"{where}\" — ignored (known: regions [name, towers, areas], short [of, name], at [of, tower])."
     }
   },
   "progress": {
