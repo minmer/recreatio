@@ -33,7 +33,12 @@
     "reviewNone": "Nic tu nie blaknie.",
     "stageShare": "{count} z {total} wież w tym etapie",
     "through": "Przez ten region",
-    "subregions": "Jego regiony"
+    "subregions": "Jego regiony",
+    "routes": "Lekcje i odcinki",
+    "routesNone": "Przez ten region nie biegnie żadna lekcja ani odcinek.",
+    "today": "dzisiejsza lekcja",
+    "todayOn": "Dziś",
+    "todayOff": "Nie dziś"
   },
   "station": {
     "title": "Tu się zatrzymują",
@@ -103,7 +108,10 @@
     "route": "kolorowa linia — odcinek jako trasa od swojego początku; trasy przez tę samą wieżę biegną obok siebie",
     "signpost": "drogowskaz — ścieżka pytań; dotknij, by zobaczyć jej kroki jako kropkowany szlak",
     "roles": "znaki wybranego odcinka — wymagana (pierścień), uczona (pełny), przypominana (połowa), wiedza poboczna (mały pierścień); czerwony: jeszcze brakuje",
-    "labMarks": "znaki wybranego laboratorium — kwadrat: potrzebuje tej wieży (czerwony: brakuje), romb: korzysta z niej"
+    "labMarks": "znaki wybranego laboratorium — kwadrat: potrzebuje tej wieży (czerwony: brakuje), romb: korzysta z niej",
+    "badge": "odznaka — opanowane (pełne), odkryte (połowa), nieodkryte (pierścień): trzy części, razem 100%; dalej blaknące, laboratoria, trasy, ścieżki",
+    "levels": "wysokość idzie za przybliżeniem: płasko na wyspie, średnio w regionie, w pełni w regionie wież",
+    "board": "tablica — tu zaczyna się lekcja (chorągiewka: odcinek)"
   },
   "building": {
     "lab": "Laboratorium: {name}",
@@ -153,5 +161,36 @@
   },
   "viewCheck": {
     "about": "Dotyczy: {list}"
+  },
+  "badge": {
+    "pct": "{pct}%",
+    "quoted": "„{name}”",
+    "summary": "{name}: {done} z {total} opanowane.",
+    "rest": "{met} rozpoczęte, {fresh} jeszcze nieodkryte.",
+    "fading": {
+      "one": "{count} blaknie.",
+      "few": "{count} blakną.",
+      "many": "{count} blaknie.",
+      "other": "{count} blaknie."
+    },
+    "labOpen": "Laboratorium „{name}”: otwarte.",
+    "labClosed": {
+      "one": "Laboratorium „{name}”: brakuje {count} wieży.",
+      "few": "Laboratorium „{name}”: brakuje {count} wież.",
+      "many": "Laboratorium „{name}”: brakuje {count} wież.",
+      "other": "Laboratorium „{name}”: brakuje {count} wieży."
+    },
+    "routes": "Przez region biegnie {list}.",
+    "paths": "Ścieżki pytań tutaj: {list}.",
+    "stage": "{pct}% z niego należy do wybranego etapu.",
+    "actReview": "Odbij blaknące",
+    "actCheck": "Sprawdź region",
+    "actEnter": "Wejdź",
+    "open": "Region w słowach"
+  },
+  "route": {
+    "play": "Zagraj sam",
+    "lead": "Prowadź lekcję",
+    "leadNone": "Żadne zajęcia nie prowadzą jeszcze tej trasy."
   }
 }

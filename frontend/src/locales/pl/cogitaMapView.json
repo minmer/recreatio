@@ -16,7 +16,8 @@
     "towerOrArea": "wieżą ani działem",
     "episode": "odcinkiem",
     "worksheet": "arkuszem (laboratorium)",
-    "placed": "arkuszem, odcinkiem, drogą do pytania ani lekcją"
+    "placed": "arkuszem, odcinkiem, drogą do pytania ani lekcją",
+    "route": "trasą (odcinkiem ani zajęciami)"
   },
   "role": {
     "required": "wymagana",

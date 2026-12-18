@@ -25,7 +25,7 @@ import type { ViewCheckInput } from './rgChecks';
 import { readMapHints, type MapHints } from './rgHints';
 import { islandOf, type Island, type LayerAnchor } from './rgIsland';
 import { areaTowersOf, islandAnchors } from './rgView';
-import { episodeIn, labIn, layersOf, lessonIn, pathIn, type EpisodeIn, type LayersInput, type MapLayers } from './rgLayers';
+import { episodeIn, labIn, layersOf, lessonIn, pathIn, routesInput, type EpisodeIn, type LayersInput, type MapLayers } from './rgLayers';
 import { qpathLine, storyLines, type LensLine } from './rgLenses';
 
 /** What a layer item is called and of which kind (panels, legend, buildings). */
@@ -37,8 +37,13 @@ export interface RegionsData {
   readonly hints: MapHints;
   /** The self-study flows (roads), lens "stories" besides the episodes. */
   readonly stories: readonly LensLine[];
-  /** The layer model's input without learner state (the view adds `conquered` and `storyAt`). */
+  /** The layer model's input without learner state (the view adds `conquered` and `storyAt`) — round 4: lessons read as stories. */
   readonly layerInput: LayersInput;
+  /** Round 4: the class sessions among the stories (one route kind) and the input as stored (for „Sprawdzenie widoku").  */
+  readonly lessonIds: ReadonlySet<string>;
+  readonly sourceInput: LayersInput;
+  /** Round 4: per route (episode or lesson) the class session that leads it in class (a lesson leads itself). */
+  readonly leadBy: ReadonlyMap<string, string>;
   /** The layers without learner state (what the island was placed from). */
   readonly layers: MapLayers;
   /** The episodes as the layer model reads them (for the learner's position: `storyPositionOf`). */
@@ -61,22 +66,27 @@ export function layerDataOf(lib: CogitaLibrary, world: World, lines: Lines, card
   const episodes = lib.docs('episode').flatMap((d) => { try { const ep = episodeIn(readEpisode(d.id, d.data), tower); docName.set(ep.id, ep.name); return [ep]; } catch { return []; } });
   const labs = lib.docs('worksheet').flatMap((d) => { try { const lb = labIn(readWorkspace(d.id, d.data), tower); docName.set(lb.id, lb.name); return [lb]; } catch { return []; } });
   const qpaths = paths.map((p) => { docName.set(p.id, p.title); return pathIn(p, tower, qpathLine(p, lines, world).stops.map((s) => s.tower)); });
+  const leadBy = new Map<string, string>();
   const lessons = lib.docs('classsession').flatMap((d) => {
     try {
       const s = readClassSession(d.id, d.data);
       const sw = sessionWorldOf(lib, cards, [], d.id);
       docName.set(s.id, s.name);
+      leadBy.set(s.id, s.id);
+      for (const it of s.items) if (it.kind === 'episode') { const e = sw.episode(it.episode); if (e !== null && !leadBy.has(e.id)) leadBy.set(e.id, s.id); }
       return [lessonIn(s, tower, (it) => itemLinks(it, sw).towers)];
     } catch { return []; }
   });
-  const layerInput: LayersInput = {
+  const sourceInput: LayersInput = {
     hints, isTower: (id) => world.places.has(id), needs: (id) => world.places.get(id)?.needs ?? [],
     episodes, labs, paths: qpaths, lessons
   };
+  /* Round 4: lessons and episodes are one route kind in the view. */
+  const { input: layerInput, lessonIds } = routesInput(sourceInput);
   const layers = layersOf(layerInput);
   const names = new Map<string, LayerName>();
   for (const a of layers.anchors) names.set(a.id, { id: a.id, kind: a.kind, name: docName.get(a.id) ?? a.id });
-  return { stories: storyLines(lines, world), layerInput, layers, episodeIns: new Map(episodes.map((e) => [e.id, e] as const)), names, docName, tags: worldTags(world) };
+  return { stories: storyLines(lines, world), layerInput, sourceInput, lessonIds, leadBy, layers, episodeIns: new Map(episodes.map((e) => [e.id, e] as const)), names, docName, tags: worldTags(world) };
 }
 
 /** Everything the view reads, at once (pure; for checks and static renders — the hook below memoizes the same steps). */

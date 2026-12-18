@@ -133,3 +133,63 @@ Files: `regions/rgIsland.ts` (new), `regions/rgDraw.ts` (new), `regions/rgView.t
     step, tags, lessons with item), then state, level and the classic actions. Region panel: conquered/all, fading, the items
     through it, its sub-regions (tap → focus), „Sprawdź region" (explore scoped to its towers) and „Odbij blaknące".
 12. **Bug fixed in my own code only;** Part C files unchanged (no bug found in them).
+
+## Round 4 — three focus levels, badges, one route kind (2026-12-18, agent "render")
+
+Foundation kept: one island built once per input hash, fixed positions, camera-only moves. Classic map byte-identical (pixel proof
+repeated: classic and classic-with-chosen-tower PNGs identical to HEAD).
+
+1. **Detail follows the focus level, not the zoom.** `rgView.focusLevel`: island (0) · a region whose parts are regions (1) · a region
+   whose parts are towers (2). Pinch and wheel only move the camera; what is drawn and what can be tapped changes only with the focus
+   (tap, breadcrumb, sea, back). Rejected: keeping the round-3 zoom-driven level of detail (`towerScale`, `innerBelow`) — it made
+   roads, tunnels and routes tappable at the overview, the owner's biggest complaint, and "what is tappable" would change mid-pinch.
+2. **Deeper nesting:** any region with sub-regions behaves as level 1 (its children get names and badges), any region of towers as
+   level 2 — also a top region without sub-regions (island → towers in one step). Rejected: a fixed depth (level 1 = depth 1) — worlds
+   have 2–6 levels and a top region of towers would have had an empty middle step.
+3. **Heights are one animated scalar per tower:** flat 0.06 · medium 0.42 · full 1 (classic height and discs, discs only ≥ 0.98);
+   the width never changes. 420 ms ease-in-out, staggered 3 ms per tower outward from the focus centre, at most 160 ms in all
+   (whole grow 580 ms); reduced or no motion: instant. At level 2 the sibling regions' towers are medium and dimmed. Measured: 0.023 ms
+   per frame for 250 towers, 0.048 ms for 600; target heights of a focus 0.11 ms per change. Rejected: scaling pillars with the camera
+   (round 3) — the owner found the overview towers too tall and it couples detail to zoom again.
+4. **What each level draws and lets you tap** (`RegionLayer.level/heights/pickTowers/pickRoads/lanesShown/junctionsShown/nameable`):
+   0 — region tints, names and badges, Start, one connector per neighbouring top pair; no lanes, junctions, symbols, routes, Start
+   roads, tower names; only the ground (regions) is tappable. 1 — the focused region's sub-regions named with badges, its layer
+   symbols flat and tappable, routes through it one thin line each, ≤ 5 tower names (next ready, fading, goal, chosen); towers and
+   roads not tappable. 2 — the region's lanes and those leaving it, their junctions, Start roads ending there, labs as low
+   buildings, everything tappable; help loops only for the chosen tower (as before). Lead-me routes and a chosen self-study flow keep
+   their lanes at any level (`extraLanes`).
+5. **Badges without a card behind them.** Three-part bar plus symbols with numbers (conquered ● · begun ◐ · not discovered ○, shares
+   by largest remainder, always 100), then fading, labs (red when one is closed), routes, question paths, stage share. Drawn over the
+   map with halos only. Rejected: an opaque card under the badge (first try) — it hid the towers behind it ("nothing hides a tower").
+   A forced name is placed nearest its anchor among 35 offsets; if none is free it drops its badge, then (rare) its name.
+6. **Badge card in words with ONE action**, opened by tapping (or hovering) a badge: conquered of all, begun / not discovered,
+   fading, each lab open or "missing N", the routes and question paths through it, stage share; action by priority "Odbij blaknące"
+   (classic review of the region's due cards) › "Sprawdź region" (the existing explore step, when towers are undiscovered) › "Wejdź"
+   (focus). The card is an HTML overlay across the stage (not beside the badge: on a phone it would leave the screen).
+7. **Conquest animates:** badge shares count up over 600 ms to new values; a region whose conquered share rose pulses its outline
+   once (700 ms, its colour fading into the land, opaque). Rejected: re-tinting the ground raster in steps (a raster per frame).
+8. **One flat icon set** at levels 1–2, lying on the ground in a disc: house = lab, signpost = question path, flag = episode start,
+   board = lesson start; at level 2 the region's labs are small low buildings (≤ 1.1 × their width high, always lower than a tower);
+   symbols of sibling regions faded and not tappable. Nothing stands up but towers.
+9. **Lessons and episodes are one route kind in the view** (`rgLayers.routesInput`, `lessonAsEpisode`): a class session is read as
+   an episode whose parts are its items, so it gets a start symbol (board), a thin line at level 1, stations by role at level 2, the
+   same panel, colour, question and roles. `mapHints.stories[].of` may now name a class session (hint want `route`; guide §11.1/11.3,
+   s19MapHints, import check, regenerated guides and the API bundle). Stored documents unchanged; „Sprawdzenie widoku" still checks
+   the documents as stored (`sourceInput`). Consequence: a lesson's anchor is now a gate at its first tower (was a building at the
+   centre) — the island hash changes once for bases with lessons. Rejected: merging the document kinds (stored data, other screens).
+10. **Route panel:** leading question, start, progress, parts, missing required towers, towers by role, then "Zagraj sam" (episode:
+    `#/…/odcinki/<id>`; lesson: `#/…/zajecia/<id>/sam`) and "Prowadź lekcję" (the class session itself, or the first session that
+    plays this episode — `leadBy`; otherwise disabled with a note). Links, not callbacks: the existing screens handle the rest.
+11. **Region panel "Lekcje i odcinki"** lists every route through the region; writers (`writes`) can mark one "dzisiejsza lekcja"
+    — React state only, its route drawn strong while nothing else is chosen. Rejected: storing it (owner: in-memory highlight only).
+12. **Opening an item from the island** moves the focus to the top region holding most of its towers (one camera flight, not two);
+    at the island a lens draws nothing. Picking a tower from a panel moves the focus to its region of towers.
+13. **Tower names at level 2** use the short map name; a tower too narrow for a name on its top gets a small label just above it
+    (budget 12 per screen, never overlapping names, symbols or badges). Level 1: at most 5, only the important ones.
+15. **Badges sized to content and placed by collision (fix after review of r4-l1).** The bar is a fixed 72 px (its three parts are the
+    three shares); the row under it holds the conquered share and the situation symbols, measured text — never the territory width.
+    Name + badge are one box placed nearest the anchor among 35 offsets, clear of other names/badges, the layer symbols, the
+    connectors and Start (`nameObstacles`); else the compact badge (bar + conquered %); else the name alone (the card stays reachable:
+    region panel → „Region w słowach"). Begun / not discovered numbers are in the bar and the card, not the row. Rejected: one row of
+    all three shares with symbols (192 px wide; it ran over neighbouring names, symbols and connector arrows).
+14. Camera glide stays 700 ms (shared with the classic map, unchanged there); heights/badges/pulses are within 200–700 ms.

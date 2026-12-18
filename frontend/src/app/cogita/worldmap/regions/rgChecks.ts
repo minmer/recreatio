@@ -76,7 +76,7 @@ function deepestOf(nodes: readonly Node[]): Map<string, number> {
 
 const WANT_KEY: Readonly<Record<HintWant, string>> = {
   tower: 'cogitaMapView.want.tower', area: 'cogitaMapView.want.area', towerOrArea: 'cogitaMapView.want.towerOrArea',
-  episode: 'cogitaMapView.want.episode', worksheet: 'cogitaMapView.want.worksheet', placed: 'cogitaMapView.want.placed'
+  episode: 'cogitaMapView.want.episode', route: 'cogitaMapView.want.route', worksheet: 'cogitaMapView.want.worksheet', placed: 'cogitaMapView.want.placed'
 };
 
 export function viewChecks(input: ViewCheckInput): ViewWarning[] {
@@ -90,11 +90,12 @@ export function viewChecks(input: ViewCheckInput): ViewWarning[] {
   /* -- References ------------------------------------------------------------------------------------------------------------ */
   const episodes = new Set((input.episodes ?? []).map((e) => e.id));
   const labs = new Set((input.labs ?? []).map((e) => e.id));
+  const lessons = new Set((input.lessons ?? []).map((l) => l.id));
   const placed = new Set([...episodes, ...labs, ...(input.paths ?? []).map((p) => p.id), ...(input.lessons ?? []).map((l) => l.id)]);
   const isArea = (id: string) => input.areaTowers?.(id) !== undefined;
   const fits: Readonly<Record<HintWant, (id: string) => boolean>> = {
     tower: input.isTower, area: isArea, towerOrArea: (id) => input.isTower(id) || isArea(id),
-    episode: (id) => episodes.has(id), worksheet: (id) => labs.has(id), placed: (id) => placed.has(id)
+    episode: (id) => episodes.has(id), route: (id) => episodes.has(id) || lessons.has(id), worksheet: (id) => labs.has(id), placed: (id) => placed.has(id)
   };
   for (const r of hintRefs(input.rawHints)) {
     if (!fits[r.want](r.ref)) add('unknownRef', { ref: name(r.ref), want: t(WANT_KEY[r.want]) }, [r.ref], r.path);

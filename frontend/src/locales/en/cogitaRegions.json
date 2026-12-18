@@ -31,7 +31,12 @@
     "reviewNone": "Nothing is fading here.",
     "stageShare": "{count} of {total} towers in this stage",
     "through": "Through this region",
-    "subregions": "Its regions"
+    "subregions": "Its regions",
+    "routes": "Lessons and episodes",
+    "routesNone": "No lesson or episode passes through here.",
+    "today": "today’s lesson",
+    "todayOn": "Today",
+    "todayOff": "Not today"
   },
   "station": {
     "title": "Stopping here",
@@ -101,7 +106,10 @@
     "route": "coloured line — an episode as a route from its start; routes sharing a tower run side by side",
     "signpost": "signpost — a question path; tap it to see its steps as a dotted trail",
     "roles": "marks of a chosen episode — required (ring), taught (full), refreshed (half), side knowledge (small ring); red: still missing",
-    "labMarks": "marks of a chosen lab — square: it needs this tower (red: missing), diamond: it uses it"
+    "labMarks": "marks of a chosen lab — square: it needs this tower (red: missing), diamond: it uses it",
+    "badge": "badge — conquered (full), begun (half), not discovered (ring): three shares summing to 100%; then fading, labs, routes, paths",
+    "levels": "heights follow the focus: flat on the island, medium in a region, full in a region of towers",
+    "board": "board — a lesson starts here (a flag: an episode)"
   },
   "building": {
     "lab": "Lab: {name}",
@@ -149,5 +157,32 @@
   },
   "viewCheck": {
     "about": "About: {list}"
+  },
+  "badge": {
+    "pct": "{pct}%",
+    "quoted": "“{name}”",
+    "summary": "{name}: {done} of {total} conquered.",
+    "rest": "{met} begun, {fresh} not discovered yet.",
+    "fading": {
+      "one": "{count} is fading.",
+      "other": "{count} are fading."
+    },
+    "labOpen": "Lab “{name}”: open.",
+    "labClosed": {
+      "one": "Lab “{name}”: {count} tower missing.",
+      "other": "Lab “{name}”: {count} towers missing."
+    },
+    "routes": "Through the region runs {list}.",
+    "paths": "Question paths here: {list}.",
+    "stage": "{pct}% of it belongs to the chosen stage.",
+    "actReview": "Win back the fading",
+    "actCheck": "Check the region",
+    "actEnter": "Go in",
+    "open": "The region in words"
+  },
+  "route": {
+    "play": "Play on my own",
+    "lead": "Lead the lesson",
+    "leadNone": "No class session leads this route yet."
   }
 }

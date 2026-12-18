@@ -1,18 +1,18 @@
 /**
  * 2026-12-18 (round 3) — THE REGIONS VIEW ON THE CLASSIC RENDERER: what `WorldPillars` draws extra when it gets a `RegionLayer`
  * (absent on the classic map: nothing of this runs there). Everything stays where the island put it (`rgIsland.ts`); only the
- * camera moves, and the level of detail follows its distance continuously:
+ * camera moves.
+ *
+ * Round 4 — the detail follows the FOCUS LEVEL (`RegionLayer.level`), not the zoom:
  * <code>
- *   ground   tints of the deepest regions (stronger = more conquered; outside the focus or the lens greyer) — in the ground raster,
- *            under the trees, clipped to the land
+ *   ground   tints of the deepest regions (stronger = more conquered) — in the ground raster, under the trees, clipped to the land
  *   borders  the region borders: top-level always, deeper ones fade in as their parent region grows on the screen; the focused
- *            region's outline stronger
- *   names    per region its name (and % conquered) once it is large enough, as long as its parts are still too small for theirs —
- *            one level at a time, never overlapping; tower names (on the pillar tops) are limited to `nameBudget` per screen, by
- *            priority, and never under a region name or a building
- *   marks    one connector per pair of neighbouring regions at the level whose names are shown (thicker = more prerequisites
- *            cross; the arrow from the region needed to the one building on it); buildings, gates and harbours; Start's roads;
- *            the lens line through its stops
+ *            region's outline stronger; a region whose conquered share rose pulses once (`drawPulse`)
+ *   names    the regions named at this level (`force`: top regions at the island, the sub-regions of a focused region) with their
+ *            badge (three shares summing to 100 and the situation symbols); neighbouring top regions quieter when there is room
+ *   heights  per tower a target factor (flat · medium · full) that the renderer animates (`GROW_MS`, staggered)
+ *   marks    one connector per pair of neighbouring regions named at this level; the layer symbols of the focus lying flat (house,
+ *            signpost, flag, board), labs as low buildings at level 2; Start's roads at level 2; the routes and the stops
  * </code>
  * Opaque colours only (mixed with the land), like the rest of the map.
  */
@@ -41,6 +41,37 @@ export interface RegionArea {
   readonly sub: string;
   /** In the focused path (its name drawn stronger). */
   readonly on: boolean;
+  /** Round 4: named at this focus level whatever the zoom (top regions at the island, sub-regions of the focused region). */
+  readonly force: boolean;
+  /** Round 4: its badge (shown with a forced name). */
+  readonly badge: RegionBadge | null;
+}
+
+/**
+ * Round 4 — A REGION'S BADGE: three shares summing to 100 (never touched / met, not conquered / conquered at any level) and the
+ * situation symbols that apply (fading towers, labs open or closed, routes and question paths through it, the stage's share).
+ */
+export interface RegionBadge {
+  readonly shares: readonly [number, number, number];
+  readonly fading: number;
+  readonly labsOpen: number;
+  readonly labsClosed: number;
+  readonly routes: number;
+  readonly paths: number;
+  /** The share (%) of the chosen stage's towers here; null: no stage lens. */
+  readonly stage: number | null;
+}
+
+/** Three counts → three whole percentages summing to 100 (largest remainder); all zero → [0, 0, 0]. */
+export function sharesOf(counts: readonly [number, number, number]): [number, number, number] {
+  const total = counts[0] + counts[1] + counts[2];
+  if (total === 0) return [0, 0, 0];
+  const raw = counts.map((c) => (c * 100) / total);
+  const out = raw.map(Math.floor) as [number, number, number];
+  let left = 100 - out[0] - out[1] - out[2];
+  const order = [0, 1, 2].sort((a, b) => (raw[b]! - out[b]!) - (raw[a]! - out[a]!) || a - b);
+  for (const i of order) { if (left <= 0) break; out[i] += 1; left -= 1; }
+  return out;
 }
 
 export interface RegionConnectorMark {
@@ -61,28 +92,55 @@ export interface RegionLayer {
   /** Edges on the outline of the focused region (indices into `edges`). */
   readonly focusEdges: ReadonlySet<number>;
   readonly connectors: readonly RegionConnectorMark[];
-  readonly buildings: readonly (AnchorSpot & { readonly name: string; readonly dim: boolean })[];
+  /** Layer symbols shown at this focus level (`pick`: tappable here; `low3d`: a lab as a small low building, level 2 only). */
+  readonly buildings: readonly (AnchorSpot & { readonly name: string; readonly dim: boolean; readonly pick: boolean; readonly low3d: boolean })[];
   readonly roads: readonly { readonly key: string; readonly points: readonly number[] }[];
   /** Routes of the layers (stories, question paths, lessons): quiet, or strong when chosen. Each from a real thing to real towers. */
   readonly routes: readonly RouteMark[];
   /** Badges beside towers of the chosen layer item: its numbered stops or the role of each tower (required, taught, …). */
   readonly stops: readonly StopMark[];
-  /** The pillars grow in between these zooms (far: none, only the regions; middle: small; near: full, with discs). */
-  readonly towersFrom: number;
-  readonly towersFull: number;
+  /** Round 4 — the focus level (0 island, 1 a region of regions, 2 a region of towers). */
+  readonly level: 0 | 1 | 2;
+  /** Round 4 — per tower its target height factor (flat · medium · full); the renderer animates towards it. Absent: flat. */
+  readonly heights: ReadonlyMap<string, number>;
+  /** Towers that can be tapped at this level (null: none). */
+  readonly pickTowers: ReadonlySet<string> | null;
+  /** Roads (flow lanes) that can be tapped. */
+  readonly pickRoads: boolean;
+  /** Lanes (sections) and junctions drawn at this level. */
+  readonly lanesShown: ReadonlySet<string>;
+  readonly junctionsShown: ReadonlySet<string>;
+  /** Towers that may carry a name at this level. */
+  readonly nameable: ReadonlySet<string>;
+  /** Start's place (names and badges keep clear of its house); null: none. */
+  readonly start: readonly [number, number] | null;
   /** Towers drawn grey (outside the focus or the lens) — still drawn, never replaced. */
   readonly dimmed: ReadonlySet<string> | null;
   /** Lanes drawn grey and thin (outside the focus). */
   readonly dimLanes: ReadonlySet<string> | null;
-  /** Lanes inside one top region: hidden while the camera is farther than `innerBelow` (only main roads between regions far out). */
-  readonly innerLanes: ReadonlySet<string>;
-  readonly innerBelow: number;
   /** Tower name priority (lower first; absent: 3) and how many tower names one screen shows at most. */
   readonly namePrio: ReadonlyMap<string, number>;
   readonly nameBudget: number;
   readonly onGround?: (x: number, y: number) => void;
   readonly onBuilding?: (id: string) => void;
+  /** Round 4: a tower's short map name (labels above narrow towers); absent: the scene's label. */
+  readonly towerLabel?: (id: string) => string;
+  /** A region's badge tapped or hovered (null: the pointer left it); screen position for the card. */
+  readonly onBadge?: (key: string | null, at: { readonly x: number; readonly y: number } | null, how: 'tap' | 'hover') => void;
 }
+
+/** Round 4 — tower height factors: flat stubs at the island, medium in a focused region, full (classic) in a region of towers. */
+export const FLAT = 0.06;
+export const MEDIUM = 0.42;
+export const FULL = 1;
+/** Height animation: duration and stagger per tower (ms). */
+export const GROW_MS = 420;
+export const STAGGER_MS = 3;
+export const STAGGER_MAX = 160;
+/** Badges count up (ms); a region whose conquered share rose pulses once (ms). */
+export const COUNT_MS = 600;
+export const PULSE_MS = 700;
+export const ease = (k: number): number => (k <= 0 ? 0 : k >= 1 ? 1 : k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
@@ -114,8 +172,6 @@ export interface StopMark {
   readonly colour: Rgb;
 }
 
-/** How big the pillars are at zoom `s` (0: not drawn, 1: full) — continuous. */
-export const towerScale = (layer: Pick<RegionLayer, 'towersFrom' | 'towersFull'>, s: number): number => clamp01((s - layer.towersFrom) / Math.max(1e-6, layer.towersFull - layer.towersFrom));
 /** The warning colour of missing prerequisites (opaque). */
 export const WARN: Rgb = [196, 62, 48];
 
@@ -178,49 +234,150 @@ export function towerNameSet(cands: readonly { readonly id: string; readonly box
   return out;
 }
 
-export interface PlannedName { readonly key: string; readonly x: number; readonly y: number; readonly lines: readonly string[]; readonly sub: string; readonly show: number; readonly on: boolean; readonly dim: boolean; readonly box: ScreenBox }
+export interface PlannedName {
+  readonly key: string; readonly x: number; readonly y: number; readonly lines: readonly string[]; readonly sub: string; readonly show: number; readonly on: boolean; readonly dim: boolean;
+  /** The name and its badge together (what nothing else may meet). */
+  readonly box: ScreenBox;
+  /** Round 4: the badge under the name (null: none or dropped), where it stands, and whether it is the compact form. */
+  readonly badge: RegionBadge | null;
+  readonly badgeBox: ScreenBox | null;
+  readonly compact: boolean;
+  readonly hue: Rgb;
+}
 
 const NAME_PX = 13;
 const SUB_PX = 11;
+/**
+ * The badge, sized to its content (never to the territory): a three-part bar of BADGE_BAR_W px (conquered · begun · not
+ * discovered — the three shares), and one row: the conquered share and the situation symbols that apply. Compact: the bar and the
+ * conquered share only.
+ */
+export const BADGE_BAR_W = 72;
+const BADGE_BAR = 6;
+const BADGE_ROW = 13;
+export const BADGE_H = BADGE_BAR + 3 + BADGE_ROW;
+const BADGE_FONT = `600 ${SUB_PX - 1}px system-ui, sans-serif`;
+/** One symbol of the row: its icon (12 px) and its number, 5 px apart from the next. */
+type BadgeItem = { readonly kind: string; readonly text: string; readonly warn: boolean };
 
-/** The region names of this camera: which level, where, never overlapping (focused first, then the larger). */
-export function planNames(ctx: Pick<CanvasRenderingContext2D, 'measureText' | 'font'>, v: View, layer: RegionLayer, w: number, h: number): PlannedName[] {
+function badgeItems(b: RegionBadge, s: readonly [number, number, number], pct: (n: number) => string, compact: boolean): BadgeItem[] {
+  const items: BadgeItem[] = [{ kind: 'done', text: pct(Math.round(s[2])), warn: false }];
+  if (compact) return items;
+  if (b.fading > 0) items.push({ kind: 'fading', text: String(b.fading), warn: false });
+  if (b.labsOpen + b.labsClosed > 0) items.push({ kind: 'lab', text: String(b.labsOpen + b.labsClosed), warn: b.labsClosed > 0 });
+  if (b.routes > 0) items.push({ kind: 'route', text: String(b.routes), warn: false });
+  if (b.paths > 0) items.push({ kind: 'path', text: String(b.paths), warn: false });
+  if (b.stage !== null) items.push({ kind: 'stage', text: pct(b.stage), warn: false });
+  return items;
+}
+const itemW = (ctx: Pick<CanvasRenderingContext2D, 'measureText'>, it: BadgeItem): number => 12 + ctx.measureText(it.text).width + 5;
+/** The badge's width: the bar or the row, whichever is wider. */
+export function badgeWidth(ctx: Pick<CanvasRenderingContext2D, 'measureText' | 'font'>, b: RegionBadge, pct: (n: number) => string, compact: boolean): number {
+  ctx.font = BADGE_FONT;
+  return Math.max(BADGE_BAR_W, badgeItems(b, b.shares, pct, compact).reduce((sum, it) => sum + itemW(ctx, it), 0));
+}
+
+/** Where a forced name may stand, nearest its anchor first (steps of about half its width and height). */
+const FORCED_TRIES: readonly (readonly [number, number])[] = (() => {
+  const out: [number, number][] = [];
+  for (let kx = -2; kx <= 2; kx += 1) for (let ky = -3; ky <= 3; ky += 1) out.push([kx, ky]);
+  return out.sort((a, b) => Math.hypot(a[0] * 1.4, a[1]) - Math.hypot(b[0] * 1.4, b[1]) || a[1] - b[1] || a[0] - b[0]);
+})();
+
+/** The connector's half length (px) — the same in `drawMarks`. */
+const CONN_L = 15;
+/**
+ * What names and badges keep clear of: the layer symbols, the connectors' bars and arrows, Start's house (screen boxes). The same
+ * boxes the check uses.
+ */
+export function nameObstacles(v: View, layer: RegionLayer): ScreenBox[] {
+  const out: ScreenBox[] = [];
+  for (const b of layer.buildings) { const [x, y] = toScr(v, b.x, b.y, 0); out.push([x - 12, y - 14, x + 12, y + 12]); }
+  for (const c of layer.connectors) { const [x, y] = toScr(v, c.x, c.y, 0); const r = CONN_L + 4 + 1.5 * Math.sqrt(c.weight) + 4; out.push([x - r, y - r, x + r, y + r]); }
+  if (layer.start !== null) { const [x, y] = toScr(v, layer.start[0], layer.start[1], 0); out.push([x - 18, y - 30, x + 18, y + 10]); }
+  return out;
+}
+
+/**
+ * The region names of this focus level: a forced name (top regions at the island, the sub-regions of the focused region) with its
+ * badge is placed nearest its anchor where it meets no other name, badge, symbol, connector or Start; if the full badge fits
+ * nowhere, the compact one (bar + conquered share); then the name alone (the badge's card stays reachable from the region panel).
+ * Other names (neighbouring top regions) only where there is room.
+ */
+export function planNames(ctx: Pick<CanvasRenderingContext2D, 'measureText' | 'font'>, v: View, layer: RegionLayer, w: number, h: number, pct: (n: number) => string = String): PlannedName[] {
   const cand: { a: RegionArea; show: number; x: number; y: number }[] = [];
   for (const a of layer.areas) {
-    const show = nameShown(a, v.s);
+    const show = a.force ? 1 : layer.level > 0 && a.parent === null ? Math.min(0.55, nameShown(a, v.s)) : 0;
     if (show <= 0.02) continue;
     const [x, y] = toScr(v, a.at[0], a.at[1], 0);
     if (x < -200 || y < -100 || x > w + 200 || y > h + 100) continue;
     cand.push({ a, show, x, y });
   }
-  cand.sort((p, q) => Number(q.a.on) - Number(p.a.on) || q.a.radius - p.a.radius || (p.a.key < q.a.key ? -1 : 1));
+  cand.sort((p, q) => Number(q.a.force) - Number(p.a.force) || Number(q.a.on) - Number(p.a.on) || q.a.radius - p.a.radius || (p.a.key < q.a.key ? -1 : 1));
   const out: PlannedName[] = [];
-  const kept: ScreenBox[] = [];
+  const kept: ScreenBox[] = [...nameObstacles(v, layer)];
   for (const c of cand) {
     ctx.font = `700 ${NAME_PX}px system-ui, sans-serif`;
-    let wMax = 0;
-    for (const l of c.a.name) wMax = Math.max(wMax, ctx.measureText(l).width);
+    let textW = 0;
+    for (const l of c.a.name) textW = Math.max(textW, ctx.measureText(l).width);
     ctx.font = `600 ${SUB_PX}px system-ui, sans-serif`;
-    if (c.a.sub !== '') wMax = Math.max(wMax, ctx.measureText(c.a.sub).width);
-    const hgt = c.a.name.length * NAME_PX * 1.2 + (c.a.sub === '' ? 0 : SUB_PX * 1.25);
-    /* Kept inside the screen (a name never leaves its region far behind: at most the half of its box). */
-    const x = Math.max(wMax / 2 + 4, Math.min(w - wMax / 2 - 4, c.x));
-    const y = Math.max(hgt / 2 + 4, Math.min(h - hgt / 2 - 4, c.y));
-    if (Math.abs(x - c.x) > wMax / 2 + 40 || Math.abs(y - c.y) > hgt / 2 + 40) continue;
-    const box: ScreenBox = [x - wMax / 2 - 3, y - hgt / 2 - 2, x + wMax / 2 + 3, y + hgt / 2 + 2];
-    if (kept.some((b) => meetsBox(b, box))) continue;
-    kept.push(box);
-    out.push({ key: c.a.key, x, y, lines: c.a.name, sub: c.a.sub, show: c.show, on: c.a.on, dim: c.a.dim, box });
+    if (c.a.sub !== '') textW = Math.max(textW, ctx.measureText(c.a.sub).width);
+    const textH = c.a.name.length * NAME_PX * 1.2 + (c.a.sub === '' ? 0 : SUB_PX * 1.25);
+    const place = (bdg: RegionBadge | null, compact: boolean) => {
+      const bw = bdg === null ? 0 : badgeWidth(ctx, bdg, pct, compact);
+      const wd = Math.max(textW, bw);
+      const hgt = textH + (bdg === null ? 0 : BADGE_H + 3);
+      const tries = c.a.force ? FORCED_TRIES : [[0, 0] as const];
+      for (const [kx, ky] of tries) {
+        const x = Math.max(wd / 2 + 4, Math.min(w - wd / 2 - 4, c.x + kx * (wd * 0.55 + 4)));
+        const y = Math.max(hgt / 2 + 4, Math.min(h - hgt / 2 - 4, c.y + ky * (hgt * 0.6 + 4)));
+        if (!c.a.force && (Math.abs(x - c.x) > wd / 2 + 40 || Math.abs(y - c.y) > hgt / 2 + 40)) continue;
+        const box: ScreenBox = [x - wd / 2 - 3, y - hgt / 2 - 2, x + wd / 2 + 3, y + hgt / 2 + 2];
+        if (kept.some((b) => meetsBox(b, box))) continue;
+        const by = y - hgt / 2 + textH + 3;
+        return { x, y, box, badgeBox: bdg === null ? null : [x - bw / 2 - 2, by - 2, x + bw / 2 + 2, by + BADGE_H + 2] as ScreenBox };
+      }
+      return null;
+    };
+    const full = c.a.force ? c.a.badge : null;
+    let badge = full, compact = false;
+    let placed = place(badge, false);
+    if (placed === null && full !== null) { compact = true; placed = place(full, true); }
+    if (placed === null && full !== null) { badge = null; compact = false; placed = place(null, false); }
+    if (placed === null) continue;
+    kept.push(placed.box);
+    out.push({ key: c.a.key, x: placed.x, y: placed.y, lines: c.a.name, sub: c.a.sub, show: c.show, on: c.a.on, dim: c.a.dim, box: placed.box, badge, badgeBox: placed.badgeBox, compact, hue: c.a.hue });
   }
   return out;
 }
 
-export function drawNames(ctx: CanvasRenderingContext2D, names: readonly PlannedName[], pal: MapPalette): void {
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+/* The badge's symbols (line art, opaque): conquered (full disc), fading (drop), lab (house, red when one is closed), route (flag),
+   question path (signpost), stage (star). */
+function badgeSymbol(ctx: CanvasRenderingContext2D, kind: string, x: number, y: number, col: string, warn: boolean): void {
+  const r = 4;
+  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  switch (kind) {
+    case 'done': ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); break;
+    case 'fading': ctx.moveTo(x, y - r - 1); ctx.quadraticCurveTo(x + r, y + 1, x, y + r); ctx.quadraticCurveTo(x - r, y + 1, x, y - r - 1); ctx.stroke(); break;
+    case 'lab': ctx.moveTo(x - r, y + r); ctx.lineTo(x - r, y - 1); ctx.lineTo(x, y - r - 1); ctx.lineTo(x + r, y - 1); ctx.lineTo(x + r, y + r); ctx.closePath(); if (warn) { ctx.fillStyle = rgbCss(WARN); ctx.fill(); } else ctx.stroke(); break;
+    case 'route': ctx.moveTo(x - r + 1, y + r); ctx.lineTo(x - r + 1, y - r); ctx.lineTo(x + r, y - r / 2); ctx.lineTo(x - r + 1, y); ctx.stroke(); break;
+    case 'path': ctx.moveTo(x - 1, y + r); ctx.lineTo(x - 1, y - r); ctx.moveTo(x - r, y - r + 1); ctx.lineTo(x + r - 1, y - r + 1); ctx.lineTo(x + r + 1, y - 1); ctx.lineTo(x + r - 1, y + 1); ctx.lineTo(x - r, y + 1); ctx.stroke(); break;
+    default: for (let i = 0; i < 5; i += 1) { const a = -Math.PI / 2 + (i * 4 * Math.PI) / 5; const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); } ctx.closePath(); ctx.fill();
+  }
+}
+
+/**
+ * The names and, under a forced one, its badge. `shown(key, target)`: the shares as they stand now (they count up to the target
+ * after a change); `pct(n)`: a share as text (localized by the view).
+ */
+export function drawNames(ctx: CanvasRenderingContext2D, names: readonly PlannedName[], pal: MapPalette, shown: (key: string, b: RegionBadge) => readonly [number, number, number] = (_k, b) => b.shares, pct: (n: number) => string = String): void {
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.setLineDash([]);
   for (const n of names) {
     const ink = mix(pal.land, inkOn(pal), (n.dim ? 0.5 : 0.9) * Math.sqrt(n.show) + 0.1);
     const halo = rgbCss(haloOn(pal));
-    const hgt = n.lines.length * NAME_PX * 1.2 + (n.sub === '' ? 0 : SUB_PX * 1.25);
+    const textH = n.lines.length * NAME_PX * 1.2 + (n.sub === '' ? 0 : SUB_PX * 1.25);
+    const hgt = textH + (n.badge === null ? 0 : BADGE_H + 3);
     let y = n.y - hgt / 2 + NAME_PX * 0.6;
     ctx.font = `${n.on ? 800 : 700} ${NAME_PX}px system-ui, sans-serif`;
     for (const l of n.lines) {
@@ -234,6 +391,33 @@ export function drawNames(ctx: CanvasRenderingContext2D, names: readonly Planned
       ctx.lineWidth = 3; ctx.strokeStyle = halo; ctx.strokeText(n.sub, n.x, y);
       ctx.fillStyle = rgbCss(mix(pal.land, inkOn(pal), 0.7 * Math.sqrt(n.show) + 0.1)); ctx.fillText(n.sub, n.x, y);
     }
+    const b = n.badge, bb = n.badgeBox;
+    if (b === null || bb === null) continue;
+    const s = shown(n.key, b);
+    /* No card (it would hide the towers behind it): the bar with a thin halo — conquered in the region's colour, begun lighter,
+       never touched in the land — centred under the name, then the row of symbols with haloed numbers. */
+    const top = bb[1] + 2;
+    const x0 = n.x - BADGE_BAR_W / 2;
+    ctx.strokeStyle = halo; ctx.lineWidth = 3; ctx.strokeRect(x0, top, BADGE_BAR_W, BADGE_BAR);
+    const w0 = (BADGE_BAR_W * s[2]) / 100, w1 = (BADGE_BAR_W * s[1]) / 100;
+    ctx.fillStyle = rgbCss(mix(pal.land, inkOn(pal), 0.18)); ctx.fillRect(x0, top, BADGE_BAR_W, BADGE_BAR);
+    ctx.fillStyle = rgbCss(mix(pal.surface, n.hue, 0.45)); ctx.fillRect(x0 + w0, top, w1, BADGE_BAR);
+    ctx.fillStyle = rgbCss(n.hue); ctx.fillRect(x0, top, w0, BADGE_BAR);
+    ctx.font = BADGE_FONT;
+    const items = badgeItems(b, s, pct, n.compact);
+    const rowW = items.reduce((sum, it) => sum + itemW(ctx, it), 0) - 5;
+    const ry = top + BADGE_BAR + 3 + BADGE_ROW / 2;
+    ctx.textAlign = 'left';
+    const col = rgbCss(mix(pal.land, inkOn(pal), 0.85));
+    let cx = n.x - rowW / 2 + 4;
+    for (const it of items) {
+      ctx.lineWidth = 3; ctx.strokeStyle = halo; ctx.beginPath(); ctx.arc(cx, ry, 5, 0, Math.PI * 2); ctx.stroke();
+      badgeSymbol(ctx, it.kind, cx, ry, it.kind === 'done' ? rgbCss(n.hue) : col, it.warn);
+      ctx.lineWidth = 3; ctx.strokeStyle = halo; ctx.strokeText(it.text, cx + 7, ry + 0.5);
+      ctx.fillStyle = col; ctx.fillText(it.text, cx + 7, ry + 0.5);
+      cx += itemW(ctx, it);
+    }
+    ctx.textAlign = 'center';
   }
 }
 
@@ -350,7 +534,7 @@ export function drawRoutes(ctx: CanvasRenderingContext2D, v: View, layer: Region
 }
 
 /** Connectors at the shown level, buildings, gates and harbours; returns where buildings stand on the screen (for taps, names). */
-export function drawMarks(ctx: CanvasRenderingContext2D, v: View, layer: RegionLayer, shownArea: ReadonlyMap<string, number>, pal: MapPalette, w: number, h: number): { readonly id: string; readonly box: ScreenBox }[] {
+export function drawMarks(ctx: CanvasRenderingContext2D, v: View, layer: RegionLayer, shownArea: ReadonlyMap<string, number>, pal: MapPalette, w: number, h: number): { readonly id: string; readonly box: ScreenBox; readonly pick: boolean }[] {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]);
   for (const c of layer.connectors) {
     const show = Math.max(shownArea.get(c.a) ?? 0, shownArea.get(c.b) ?? 0);
@@ -359,7 +543,7 @@ export function drawMarks(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
     if (x < -30 || y < -30 || x > w + 30 || y > h + 30) continue;
     const [x2, y2] = toScr(v, c.x + Math.cos(c.angle), c.y + Math.sin(c.angle), 0);
     const an = Math.atan2(y2 - y, x2 - x), ux = Math.cos(an), uy = Math.sin(an);
-    const L = 15, wd = 2 + 1.5 * Math.sqrt(c.weight);
+    const L = CONN_L, wd = 2 + 1.5 * Math.sqrt(c.weight);
     const col = rgbCss(mix(pal.land, inkOn(pal), 0.25 + 0.4 * show));
     ctx.strokeStyle = rgbCss(haloOn(pal)); ctx.lineWidth = wd + 3;
     ctx.beginPath(); ctx.moveTo(x - ux * L, y - uy * L); ctx.lineTo(x + ux * L, y + uy * L); ctx.stroke();
@@ -371,36 +555,59 @@ export function drawMarks(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
       ctx.beginPath(); ctx.moveTo(tx + ux * d * s, ty + uy * d * s); ctx.lineTo(tx - uy * s * 0.8, ty + ux * s * 0.8); ctx.lineTo(tx + uy * s * 0.8, ty - ux * s * 0.8); ctx.closePath(); ctx.fill();
     }
   }
-  const out: { id: string; box: ScreenBox }[] = [];
+  const out: { id: string; box: ScreenBox; pick: boolean }[] = [];
   for (const b of layer.buildings) {
     const [x, y] = toScr(v, b.x, b.y, 0);
     if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
-    const s = Math.max(5, Math.min(12, 14 * v.s));
     const ink = rgbCss(b.dim ? mix(pal.land, inkOn(pal), 0.45) : inkOn(pal));
-    const fill = rgbCss(b.dim ? mix(pal.land, pal.surface, 0.4) : b.kind === 'lesson' ? mix(pal.surface, pal.goal, 0.35) : pal.surface);
+    const fill = rgbCss(b.dim ? mix(pal.land, pal.surface, 0.4) : pal.surface);
     ctx.lineWidth = 1.4; ctx.strokeStyle = ink; ctx.fillStyle = fill;
-    ctx.beginPath();
-    if (b.form === 'building') {
-      ctx.moveTo(x - s, y); ctx.lineTo(x - s, y - s * 0.9); ctx.lineTo(x, y - s * 1.7); ctx.lineTo(x + s, y - s * 0.9); ctx.lineTo(x + s, y); ctx.closePath();
+    if (b.low3d) {
+      /* Level 2: a lab as a small LOW building (always lower than a tower: at most 1.1 × its width). */
+      const s = Math.max(5, Math.min(11, 12 * v.s));
+      ctx.beginPath();
+      ctx.moveTo(x - s, y); ctx.lineTo(x - s, y - s * 0.6); ctx.lineTo(x, y - s * 1.1); ctx.lineTo(x + s, y - s * 0.6); ctx.lineTo(x + s, y); ctx.closePath();
       ctx.fill(); ctx.stroke();
-      if (b.kind === 'lab') { ctx.beginPath(); ctx.moveTo(x - s * 0.25, y); ctx.lineTo(x - s * 0.25, y - s * 0.6); ctx.lineTo(x + s * 0.25, y - s * 0.6); ctx.lineTo(x + s * 0.25, y); ctx.stroke(); }
-    } else if (b.kind === 'path') {
-      /* A signpost: a post with a pointing board. */
-      ctx.moveTo(x - 1, y); ctx.lineTo(x - 1, y - s * 2.6); ctx.lineTo(x + 1, y - s * 2.6); ctx.lineTo(x + 1, y); ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(x - s * 0.9, y - s * 2.5); ctx.lineTo(x + s * 0.9, y - s * 2.5); ctx.lineTo(x + s * 1.4, y - s * 2.05); ctx.lineTo(x + s * 0.9, y - s * 1.6); ctx.lineTo(x - s * 0.9, y - s * 1.6); ctx.closePath();
-      ctx.fillStyle = rgbCss(b.dim ? mix(pal.land, inkOn(pal), 0.3) : pal.lit); ctx.fill(); ctx.stroke();
-    } else {
-      /* A gate: an arch with a pennant (a harbour: on a small pier). */
-      ctx.moveTo(x - s, y); ctx.lineTo(x - s, y - s); ctx.arc(x, y - s, s, Math.PI, 0); ctx.lineTo(x + s, y);
-      ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(x, y - s * 2); ctx.lineTo(x, y - s * 3); ctx.lineTo(x + s * 0.9, y - s * 2.65); ctx.lineTo(x, y - s * 2.3);
-      ctx.fillStyle = rgbCss(b.dim ? mix(pal.land, inkOn(pal), 0.35) : pal.lit); ctx.fill(); ctx.stroke();
-      if (b.form === 'harbour') { ctx.beginPath(); ctx.moveTo(x - s * 1.4, y + 2); ctx.lineTo(x + s * 1.4, y + 2); ctx.lineWidth = 2.4; ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(x - s * 0.25, y); ctx.lineTo(x - s * 0.25, y - s * 0.4); ctx.lineTo(x + s * 0.25, y - s * 0.4); ctx.lineTo(x + s * 0.25, y); ctx.stroke();
+      out.push({ id: b.id, box: [x - s - 2, y - s * 1.1 - 2, x + s + 2, y + 3], pick: b.pick });
+      continue;
     }
-    out.push({ id: b.id, box: [x - s - 2, y - s * (b.form === 'building' ? 1.8 : 3.1) - 2, x + s * (b.kind === 'path' ? 1.5 : 1) + 2, y + 4] });
+    /* Levels 1–2 otherwise: a FLAT symbol lying on the ground — a disc with the icon (house = lab, signpost = question path,
+       flag = start of an episode, board = start of a lesson). Nothing stands up, nothing hides a tower. */
+    const R = 8.5;
+    ctx.beginPath(); ctx.ellipse(x, y, R + 1.5, (R + 1.5) * Math.max(0.55, v.fore), 0, 0, Math.PI * 2);
+    ctx.fillStyle = fill; ctx.fill(); ctx.stroke();
+    const q = 4.2, cy = y;
+    ctx.beginPath(); ctx.lineWidth = 1.5;
+    if (b.kind === 'lab') {
+      ctx.moveTo(x - q, cy + q * 0.8); ctx.lineTo(x - q, cy - q * 0.1); ctx.lineTo(x, cy - q); ctx.lineTo(x + q, cy - q * 0.1); ctx.lineTo(x + q, cy + q * 0.8); ctx.closePath(); ctx.stroke();
+    } else if (b.kind === 'path') {
+      ctx.moveTo(x - 1, cy + q); ctx.lineTo(x - 1, cy - q); ctx.moveTo(x - q, cy - q + 1); ctx.lineTo(x + q - 1, cy - q + 1); ctx.lineTo(x + q + 1, cy - 1); ctx.lineTo(x + q - 1, cy + 1); ctx.lineTo(x - q, cy + 1); ctx.stroke();
+    } else if (b.kind === 'lesson') {
+      ctx.rect(x - q, cy - q * 0.8, 2 * q, q * 1.3); ctx.moveTo(x - q * 0.5, cy + q * 0.5); ctx.lineTo(x - q * 0.8, cy + q); ctx.moveTo(x + q * 0.5, cy + q * 0.5); ctx.lineTo(x + q * 0.8, cy + q); ctx.stroke();
+    } else {
+      ctx.moveTo(x - q * 0.6, cy + q); ctx.lineTo(x - q * 0.6, cy - q); ctx.lineTo(x + q, cy - q * 0.5); ctx.lineTo(x - q * 0.6, cy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - q * 0.6, cy - q); ctx.lineTo(x + q, cy - q * 0.5); ctx.lineTo(x - q * 0.6, cy); ctx.closePath();
+      ctx.fillStyle = rgbCss(b.dim ? mix(pal.land, inkOn(pal), 0.35) : pal.lit); ctx.fill();
+    }
+    out.push({ id: b.id, box: [x - R - 3, y - R - 3, x + R + 3, y + R + 3], pick: b.pick });
   }
   return out;
+}
+
+/** Round 4 — a region whose conquered share just rose: its outline in its colour, widening and fading into the land once. */
+export function drawPulse(ctx: CanvasRenderingContext2D, v: View, layer: RegionLayer, pulses: ReadonlyMap<string, number>, now: number, pal: MapPalette): void {
+  const parent = new Map(layer.areas.map((a) => [a.key, a.parent] as const));
+  const inside = (key: string, top: string): boolean => { let k: string | null | undefined = key; for (let g = 0; g < 12 && k != null; g += 1) { if (k === top) return true; k = parent.get(k); } return false; };
+  ctx.lineJoin = 'round'; ctx.setLineDash([]);
+  for (const [top, t0] of pulses) {
+    const q = clamp01((now - t0) / PULSE_MS);
+    const hue = layer.areas.find((a) => a.key === top)?.hue;
+    if (hue === undefined) continue;
+    const path = new Path2D();
+    for (const a of layer.areas) if (a.leaf && inside(a.key, top)) for (const ring of a.rings) { screenPath(path, v, ring); path.closePath(); }
+    ctx.strokeStyle = rgbCss(mix(hue, pal.land, q)); ctx.lineWidth = 2 + 5 * (1 - q); ctx.stroke(path);
+  }
 }
 
 /** Badges beside the towers of the chosen item (over the pillars): numbers, or the role of each tower; returns their boxes. */

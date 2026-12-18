@@ -23,7 +23,8 @@
  *            its towers (`rgLayers.ts`): required (needed before, not explained), refreshed (re-explained briefly only when the
  *            learner lacks it), taught (the core; its questions count for the groups — the default of every linked tower), story
  *            (side knowledge, never a prerequisite). Without "required" the required towers are derived: the direct prerequisites
- *            of the taught and refreshed towers that the episode does not link.
+ *            of the taught and refreshed towers that the episode does not link. Round 4 (2026-12-18): "of" may also name a class
+ *            session (classsession) — lessons and episodes are one route kind in the regions view.
  *   labs     2026-12-18 — a worksheet as a building: the towers it needs (default: the towers of its "review" phases) versus the towers
  *            it uses (default: all other towers it links), the method or skill it trains (default: the names of its "methods"), and
  *            the rule when it is open: "all" (default) | "any" | "always" | a number n (at least n of the needed towers conquered).
@@ -178,7 +179,7 @@ export function mapHintsProblems(raw: unknown): HintProblem[] {
 }
 
 /** What a reference in `mapHints` must name. */
-export type HintWant = 'tower' | 'area' | 'towerOrArea' | 'episode' | 'worksheet' | 'placed';
+export type HintWant = 'tower' | 'area' | 'towerOrArea' | 'episode' | 'route' | 'worksheet' | 'placed';
 
 /** One reference in `mapHints`, with its path (`mapHints.regions[0].regions[2].towers[1]`) and what it must name. */
 export interface HintRef {
@@ -189,7 +190,7 @@ export interface HintRef {
 
 /**
  * Every reference in (raw or resolved) `mapHints`, at every depth: region towers / areas, `short.of` (a tower or an area — both have
- * names on the map), `at.of` (a lab, an episode, a question path or a lesson — `placed`), `at.tower`, `stories[].of` (an episode),
+ * names on the map), `at.of` (a lab, an episode, a question path or a lesson — `placed`), `at.tower`, `stories[].of` (an episode or a class session — one route kind, round 4),
  * its `start` (a tower, unless "edge") and the four role lists, `labs[].of` (a worksheet), its `needs` and `uses`.
  */
 export function hintRefs(raw: unknown): HintRef[] {
@@ -209,7 +210,7 @@ export function hintRefs(raw: unknown): HintRef[] {
   list(raw.short).forEach((o, i) => one(o.of, `mapHints.short[${i}].of`, 'towerOrArea'));
   list(raw.at).forEach((o, i) => { one(o.of, `mapHints.at[${i}].of`, 'placed'); one(o.tower, `mapHints.at[${i}].tower`, 'tower'); });
   list(raw.stories).forEach((o, i) => {
-    one(o.of, `mapHints.stories[${i}].of`, 'episode');
+    one(o.of, `mapHints.stories[${i}].of`, 'route');
     if (str(o.start).toLowerCase() !== EDGE) one(o.start, `mapHints.stories[${i}].start`, 'tower');
     for (const k of ROLE_KEYS) many(o[k], `mapHints.stories[${i}].${k}`, 'tower');
   });

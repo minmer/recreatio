@@ -9,18 +9,14 @@ import type { Rgb } from '../wmColors';
 import type { Scene } from '../wmScene';
 import type { Lines } from '../wmTypes';
 import { pathTo, type RgInput, type RgMap } from './rgBuild';
-import type { RegionLayer, RouteMark, StopMark } from './rgDraw';
+import { FLAT, FULL, MEDIUM, sharesOf, type RegionBadge, type RegionLayer, type RouteMark, type StopMark } from './rgDraw';
 import type { Island, LayerAnchor } from './rgIsland';
 import type { MapLayers } from './rgLayers';
 import type { LensLine, TowerLook } from './rgLenses';
 
-/** Below this zoom only the roads between top regions are drawn (the main roads). */
-export const INNER_BELOW = 0.2;
-/** Tower names per screen at most. */
-export const NAME_BUDGET = 5;
-/** Pillars: none below this zoom (the far view shows regions, not towers), full size from `TOWERS_FULL`, continuous in between. */
-export const TOWERS_FROM = 0.17;
-export const TOWERS_FULL = 0.55;
+/** Tower names per screen at most: a region of regions (level 1, only the important ones) and a region of towers (level 2). */
+export const NAME_BUDGET_L1 = 5;
+export const NAME_BUDGET_L2 = 12;
 
 const NO_BLOCKS: Scene['blocks'] = [];
 
@@ -205,12 +201,118 @@ export interface LayerInput {
   readonly onBuilding?: (id: string) => void;
 }
 
+/* -- Round 4: three focus levels --------------------------------------------------------------------------------------------- */
+
+/**
+ * The focus level of a region in focus: 0 the island (nothing focused), 1 a region whose parts are regions, 2 a region whose parts
+ * are towers. Deeper nesting keeps the rule: any region with sub-regions behaves as level 1 (its children get names and badges),
+ * any region of towers as level 2 — also a top region without sub-regions (the island → its towers in one step).
+ */
+export function focusLevel(map: RgMap, at: string | null): 0 | 1 | 2 {
+  if (at === null) return 0;
+  const n = map.nodes.get(at);
+  if (n === undefined) return 0;
+  return n.children.length > 0 ? 1 : 2;
+}
+
+/**
+ * Per tower its target height at this focus: level 0 all flat; level 1 the focused region medium, the rest flat; level 2 the
+ * region's towers full, its sibling regions' medium, the rest flat. The map's order is the stagger order (nearest the focus first).
+ */
+export function heightsOf(island: Island, at: string | null): Map<string, number> {
+  const map = island.map;
+  const level = focusLevel(map, at);
+  const n = at === null ? null : map.nodes.get(at) ?? null;
+  const own = new Set(n?.towers ?? []);
+  const parent = n === null || n.parent === null ? null : map.nodes.get(n.parent) ?? null;
+  const near = new Set(level === 2 ? parent?.towers ?? [] : []);
+  let cx = island.home[0], cy = island.home[1];
+  if (own.size > 0) {
+    cx = 0; cy = 0;
+    for (const id of own) { const p = island.pos.get(id); if (p !== undefined) { cx += p[0]; cy += p[1]; } }
+    cx /= own.size; cy /= own.size;
+  }
+  const ids = [...map.towers.keys()].filter((id) => island.pos.has(id));
+  const dist = new Map(ids.map((id) => { const p = island.pos.get(id)!; return [id, Math.hypot(p[0] - cx, p[1] - cy)] as const; }));
+  ids.sort((a, b) => dist.get(a)! - dist.get(b)! || (a < b ? -1 : 1));
+  const out = new Map<string, number>();
+  for (const id of ids) out.set(id, level === 0 ? FLAT : own.has(id) ? (level === 1 ? MEDIUM : FULL) : near.has(id) ? MEDIUM : FLAT);
+  return out;
+}
+
+export interface LayerInput {
+  readonly island: Island;
+  readonly lines: Lines;
+  /** The focused region (null: the whole world) and the chosen tower. */
+  readonly at: string | null;
+  readonly tower: string | null;
+  readonly lens: 'map' | 'stage' | 'stories' | 'paths' | 'lesson';
+  /** The chosen self-study flow of the lens "stories" (drawn on its own roads by the renderer's route focus) — null: none. */
+  readonly activeLine: LensLine | null;
+  readonly isFlow: boolean;
+  /** The towers of the chosen stage (lens "stage"). */
+  readonly stageSet: ReadonlySet<string> | null;
+  /** The layers (`rgLayers.ts`) and the chosen item of one of them. */
+  readonly layers: MapLayers | null;
+  readonly item: LayerItem | null;
+  /** Round 4: stories that are class sessions (one route kind; their start drawn as a board). */
+  readonly lessonIds?: ReadonlySet<string>;
+  /** Round 4: lanes drawn whatever the level (the lead-me route, the chosen self-study flow). */
+  readonly extraLanes?: ReadonlySet<string> | null;
+  readonly conquered: (tower: string) => boolean;
+  readonly topIndex: ReadonlyMap<string, number>;
+  readonly hue: (key: string) => Rgb;
+  readonly progress: (key: string) => { readonly done: number; readonly total: number };
+  readonly regionName: (key: string) => readonly string[];
+  readonly sub: (o: { readonly key: string; readonly pct: number; readonly inStage: number | null; readonly total: number }) => string;
+  readonly anchorName: (id: string) => string;
+  readonly look: (id: string) => TowerLook;
+  readonly ready: (id: string) => boolean;
+  readonly order: ReadonlyMap<string, number>;
+  /** Today's lesson (a writer marked it in the region panel): its route strong while nothing else is chosen. Never stored. */
+  readonly today?: string | null;
+  /** The learner's goal tower (named at level 1). */
+  readonly goal?: string | null;
+  readonly onGround?: (x: number, y: number) => void;
+  readonly onBuilding?: (id: string) => void;
+  readonly onBadge?: RegionLayer['onBadge'];
+  readonly towerLabel?: (id: string) => string;
+}
+
+/** A region's badge: its towers never touched / met / conquered (fading counts as met unless conquered), and what passes through. */
+export function badgeOf(o: Pick<LayerInput, 'island' | 'layers' | 'look' | 'conquered' | 'stageSet'>, key: string): RegionBadge {
+  const map = o.island.map;
+  const towers = map.nodes.get(key)?.towers ?? [];
+  const inside = new Set(towers);
+  const counts: [number, number, number] = [0, 0, 0];
+  let fading = 0;
+  for (const id of towers) {
+    const lk = o.look(id);
+    if (lk === 'fading') fading += 1;
+    if (o.conquered(id)) counts[2] += 1; else if (lk === 'new') counts[0] += 1; else counts[1] += 1;
+  }
+  const under = (leaf: string | null) => leaf !== null && !leaf.startsWith('~') && pathTo(map, leaf).includes(key);
+  let labsOpen = 0, labsClosed = 0, routes = 0, paths = 0;
+  if (o.layers !== null) {
+    for (const l of o.layers.labs) if (under(o.island.anchors.get(l.id)?.leaf ?? null)) { if (l.open) labsOpen += 1; else labsClosed += 1; }
+    for (const s of o.layers.stories) if (s.stations.some((x) => inside.has(x.tower))) routes += 1;
+    for (const l of o.layers.lessons) if (l.towers.some((x) => inside.has(x))) routes += 1;
+    for (const p of o.layers.paths) if (p.steps.some((x) => inside.has(x))) paths += 1;
+  }
+  const stage = o.stageSet === null ? null : towers.length === 0 ? 0 : Math.round((towers.filter((id) => o.stageSet!.has(id)).length * 100) / towers.length);
+  return { shares: sharesOf(counts), fading, labsOpen, labsClosed, routes, paths, stage };
+}
+
 export function regionLayerOf(o: LayerInput): RegionLayer {
   const { island, lines, at, tower, lens, activeLine, isFlow, stageSet, layers, item } = o;
   const map = island.map;
+  const level = focusLevel(map, at);
+  const node = at === null ? null : map.nodes.get(at) ?? null;
   const path = pathTo(map, at);
   const allTowers = [...map.towers.keys()];
-  const focusSet = at === null ? null : new Set(map.nodes.get(at)?.towers ?? []);
+  const focusSet = at === null ? null : new Set(node?.towers ?? []);
+  /* The region whose parts are named at this level: the island's top (0), the focused region (1), the parent of the focused one (2). */
+  const namedParent = level === 0 ? null : level === 1 ? at : node?.parent ?? null;
   const chosen = item === null ? null : new Set(itemTowers(layers, item));
   const lensTowers: ReadonlySet<string> | null = chosen ?? (activeLine !== null && isFlow ? new Set(activeLine.stops.map((s) => s.tower)) : stageSet);
   const under = (leaf: string): boolean => at === null || (!leaf.startsWith('~') && pathTo(map, leaf).includes(at));
@@ -220,46 +322,81 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
     const pr = o.progress(a.key);
     const share = pr.total === 0 ? 0 : pr.done / pr.total;
     const inStage = stageSet === null ? null : n.towers.filter((id) => stageSet.has(id)).length;
+    const force = a.parent === namedParent && !(level === 2 && a.key === at);
+    const badge = force && level < 2 ? badgeOf(o, a.key) : null;
     return {
       ...a, hue: o.hue(a.key), strength: 0.12 + 0.28 * share,
       dim: (at !== null && !under(a.key) && !path.includes(a.key)) || !lensHas(n.towers),
-      name: o.regionName(a.key), sub: o.sub({ key: a.key, pct: Math.round(share * 100), inStage, total: n.towers.length }),
-      on: path.includes(a.key)
+      name: o.regionName(a.key), sub: badge !== null ? '' : o.sub({ key: a.key, pct: Math.round(share * 100), inStage, total: n.towers.length }),
+      on: path.includes(a.key), force, badge
     };
   });
   const focusEdges = new Set<number>();
   if (at !== null) island.edges.forEach((e, i) => { if (!e.coast && under(e.a) !== under(e.b)) focusEdges.add(i); });
   const lensKind = lens === 'stories' ? 'story' : lens === 'paths' ? 'path' : lens === 'lesson' ? 'lesson' : null;
-  const buildings = [...island.anchors.values()].map((s) => ({
-    ...s, name: o.anchorName(s.id),
-    dim: item !== null ? item.id !== s.id
-      : (at !== null && s.leaf !== null && !under(s.leaf)) || (lensKind !== null && s.kind !== lensKind) || lens === 'stage'
-  }));
-  const routes = routesOf(island, layers, item);
-  const stops = stopsOf(island, layers, item, o.conquered, routes);
+  const lessonIds = o.lessonIds ?? new Set<string>();
+  /* Layer symbols: none at the island; the focused region's (flat, tappable) at level 1; at level 2 the region's own (labs as low
+     buildings, tappable) and its siblings' (flat, faded, not tappable). */
+  const siblings = level === 2 && node?.parent != null ? node.parent : null;
+  const underKey = (leaf: string | null, key: string | null) => key !== null && leaf !== null && !leaf.startsWith('~') && pathTo(map, leaf).includes(key);
+  const buildings = level === 0 ? [] : [...island.anchors.values()].flatMap((s) => {
+    const mine = underKey(s.leaf, at);
+    if (!mine && !underKey(s.leaf, siblings)) return [];
+    const kind = s.kind === 'story' && lessonIds.has(s.id) ? 'lesson' as const : s.kind;
+    const dim = !mine || (item !== null ? item.id !== s.id : (lensKind !== null && kind !== lensKind && !(lensKind === 'story' && kind === 'lesson')) || lens === 'stage');
+    return [{ ...s, kind, name: o.anchorName(s.id), dim, pick: mine, low3d: level === 2 && mine && s.kind === 'lab' }];
+  });
+  /* Routes: none at the island; through the focused region one thin line per story and lesson; the chosen one strong. */
+  const allRoutes = level === 0 ? [] : routesOf(island, layers, item);
+  const today = item === null ? o.today ?? null : null;
+  const routes = allRoutes.map((rt) => (rt.id === today ? { ...rt, strong: true } : rt)).filter((rt) => rt.strong || (focusSet !== null && itemTowers(layers, { kind: rt.kind === 'lesson' ? 'lesson' : 'story', id: rt.id }).some((t) => focusSet.has(t))));
+  const stops = level === 0 ? [] : stopsOf(island, layers, item, o.conquered, routes);
   let dimmed: Set<string> | null = null;
   if (tower === null && lensTowers !== null && (stageSet === null || chosen !== null)) dimmed = new Set(allTowers.filter((id) => !lensTowers.has(id)));
   else if (tower === null && stageSet === null && focusSet !== null) dimmed = new Set(allTowers.filter((id) => !focusSet.has(id)));
-  const topOfEnd = (id: string): number | null => { const x = endTower(lines, id); return map.towers.has(x) ? o.topIndex.get(x) ?? null : null; };
-  const inner = new Set<string>();
+  /* Roads (flow lanes) and their junctions: only at level 2, those touching the region's towers (and leaving it). */
+  const lanesShown = new Set<string>(o.extraLanes ?? []);
+  const junctionsShown = new Set<string>();
   const dimLanes = new Set<string>();
-  for (const s of lines.sections.values()) {
-    if (s.from === s.to) continue;
-    const a = topOfEnd(s.from), b = topOfEnd(s.to);
-    if (a !== null && a === b) inner.add(s.id);
-    if (focusSet !== null && !focusSet.has(endTower(lines, s.from)) && !focusSet.has(endTower(lines, s.to))) dimLanes.add(s.id);
+  if (level === 2 && focusSet !== null) {
+    for (const s of lines.sections.values()) {
+      const a = endTower(lines, s.from), b = endTower(lines, s.to);
+      if (focusSet.has(a) || focusSet.has(b)) lanesShown.add(s.id);
+      if (!focusSet.has(a) && !focusSet.has(b)) dimLanes.add(s.id);
+    }
+    for (const j of lines.junctions.values()) if (focusSet.has(endTower(lines, j.from))) junctionsShown.add(j.id);
   }
+  /* Tower names: none at the island; at level 1 the important ones (next ready, fading, goal, chosen); at level 2 the region's. */
   const namePrio = new Map<string, number>();
-  for (const id of allTowers) if (o.look(id) === 'fading') namePrio.set(id, 2);
-  const nextReady = (focusSet === null ? allTowers : [...focusSet]).filter((id) => o.ready(id)).sort((x, y) => (o.order.get(x) ?? 0) - (o.order.get(y) ?? 0))[0];
-  if (nextReady !== undefined) namePrio.set(nextReady, 1);
-  if (tower !== null) namePrio.set(tower, 0);
+  const nameable = new Set<string>();
+  if (level > 0 && focusSet !== null) {
+    const pool = [...focusSet];
+    for (const id of pool) if (o.look(id) === 'fading') namePrio.set(id, 2);
+    const nextReady = pool.filter((id) => o.ready(id)).sort((x, y) => (o.order.get(x) ?? 0) - (o.order.get(y) ?? 0))[0];
+    if (nextReady !== undefined) namePrio.set(nextReady, 1);
+    if (o.goal != null && focusSet.has(o.goal)) namePrio.set(o.goal, 1);
+    if (tower !== null) namePrio.set(tower, 0);
+    if (level === 1) for (const id of namePrio.keys()) nameable.add(id);
+    else for (const id of pool) nameable.add(id);
+  }
+  /* Selectable: regions only at the island (the ground); sub-regions and symbols at level 1; towers, roads, symbols at level 2. */
+  const pickTowers = level === 2 && focusSet !== null ? focusSet : null;
+  /* One connector per neighbouring pair among the regions named at this level. */
+  const connectors = island.connectors.filter((c) => c.parent === namedParent)
+    .map((c) => ({ key: c.key, a: c.a, b: c.b, x: c.x, y: c.y, angle: c.angle, weight: c.forward + c.back, dir: c.forward > c.back ? 1 as const : c.back > c.forward ? -1 as const : 0 as const }));
+  const roads = level < 2 || focusSet === null ? [] : island.roads.filter((r) => focusSet.has(r.to)).map((r) => ({ key: r.key, points: r.points }));
   return {
-    areas, edges: island.edges, focusEdges,
-    connectors: island.connectors.map((c) => ({ key: c.key, a: c.a, b: c.b, x: c.x, y: c.y, angle: c.angle, weight: c.forward + c.back, dir: c.forward > c.back ? 1 as const : c.back > c.forward ? -1 as const : 0 as const })),
-    buildings, roads: island.roads.map((r) => ({ key: r.key, points: r.points })), routes, stops, dimmed,
-    dimLanes: focusSet === null || tower !== null ? null : dimLanes, innerLanes: inner, innerBelow: INNER_BELOW, namePrio, nameBudget: NAME_BUDGET,
-    towersFrom: TOWERS_FROM, towersFull: TOWERS_FULL,
-    ...(o.onGround === undefined ? {} : { onGround: o.onGround }), ...(o.onBuilding === undefined ? {} : { onBuilding: o.onBuilding })
+    areas, edges: island.edges, focusEdges, connectors, buildings, roads, routes, stops, dimmed,
+    level, start: island.home, heights: heightsOf(island, at), pickTowers, pickRoads: level === 2, lanesShown, junctionsShown, nameable,
+    dimLanes: focusSet === null || tower !== null || level < 2 ? null : dimLanes, namePrio, nameBudget: level === 1 ? NAME_BUDGET_L1 : NAME_BUDGET_L2,
+    ...(o.onGround === undefined ? {} : { onGround: o.onGround }), ...(o.onBuilding === undefined ? {} : { onBuilding: o.onBuilding }),
+    ...(o.onBadge === undefined ? {} : { onBadge: o.onBadge }), ...(o.towerLabel === undefined ? {} : { towerLabel: o.towerLabel })
   };
+}
+
+/** Round 4 — the top region holding most of an item's towers (where the view moves the focus when the item is opened). */
+export function homeRegionOf(map: RgMap, layers: MapLayers | null, item: LayerItem): string | null {
+  const count = new Map<string, number>();
+  for (const id of itemTowers(layers, item)) { const r = map.regionOf.get(id); if (r !== undefined) count.set(r, (count.get(r) ?? 0) + 1); }
+  return [...count.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0] ?? null;
 }

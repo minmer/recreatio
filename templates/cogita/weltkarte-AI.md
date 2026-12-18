@@ -300,7 +300,7 @@ Odcinek ("episodes") jest w widoku trasą przez wieże — bez wskazówki też: 
   "required": ["@chem/atom"], "refreshed": ["@chem/mol"], "taught": ["@chem/stezenie"], "story": ["@chem/historia-lampy"]}]
 ```
 
-- **"of"** — odcinek (wymagane; jeden wpis na odcinek, liczy się pierwszy).
+- **"of"** — odcinek **albo zajęcia** ("classSessions"; od 2026-12-18 lekcja i odcinek to w widoku jeden rodzaj trasy — ta sama linia, ten sam znak początku, te same role wież, kolor i pytanie) (wymagane; jeden wpis na trasę, liczy się pierwszy).
 - **"question"** — pytanie prowadzące trasy (do 200 znaków).
 - **"colour"** (także "color") — kolor linii: `"#rgb"` albo `"#rrggbb"`; inna wartość jest ostrzeżeniem i nie ma koloru. To jedyny kolor w imporcie — wybór autora dla trasy; położenia i wysokości nadal liczy aplikacja (§7).
 - **"start"** — `"edge"` (trasa wchodzi z brzegu mapy) albo wieża, od której się zaczyna; bez tego — pierwszy przystanek.
@@ -330,7 +330,7 @@ Arkusz ("worksheets"/"workspaces") stoi na mapie jako budynek — bez wskazówki
 ### 11.3. Drogi do pytań i lekcje — nic nowego
 
 - **Droga do pytania** ("paths": "name" = pytanie, "promise", "steps", "anchors", "check") to drogowskaz: stoi przy "at", albo przy pierwszej kotwicy-wieży, albo przy pierwszym kroku; kroki = wieże jej kroków (przebieg — wieże jego odcinków), zamknięcie = "check".
-- **Lekcja** ("classSessions") to przygotowana trasa: jej punkty po kolei z ich wieżami ("towers" punktu, wieże odcinka i arkusza, które gra) — widoczna zawsze, także bez trwającej lekcji. Miejsce: "at".
+- **Lekcja** ("classSessions") to przygotowana trasa: jej punkty po kolei z ich wieżami ("towers" punktu, wieże odcinka i arkusza, które gra) — widoczna zawsze, także bez trwającej lekcji. Miejsce: "at". W widoku jest **tym samym rodzajem trasy co odcinek** (części = jej punkty): wpis w "stories" z "of" = zajęcia nadaje jej pytanie prowadzące, kolor, początek i role wież (§11.1).
 
 ### 11.4. Sprawdzenie widoku
 

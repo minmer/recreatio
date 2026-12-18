@@ -31,7 +31,12 @@
     "reviewNone": "Hier verblasst nichts.",
     "stageShare": "{count} von {total} Türmen in dieser Etappe",
     "through": "Durch diese Region",
-    "subregions": "Ihre Regionen"
+    "subregions": "Ihre Regionen",
+    "routes": "Stunden und Episoden",
+    "routesNone": "Keine Stunde und keine Episode führt hier durch.",
+    "today": "heutige Stunde",
+    "todayOn": "Heute",
+    "todayOff": "Nicht heute"
   },
   "station": {
     "title": "Hier halten",
@@ -101,7 +106,10 @@
     "route": "farbige Linie — eine Folge als Weg von ihrem Anfang; Wege über denselben Turm laufen nebeneinander",
     "signpost": "Wegweiser — ein Fragenpfad; antippen zeigt seine Schritte als gepunktete Spur",
     "roles": "Zeichen einer gewählten Folge — nötig (Ring), gelehrt (voll), aufgefrischt (halb), Nebenwissen (kleiner Ring); rot: fehlt noch",
-    "labMarks": "Zeichen eines gewählten Labors — Quadrat: es braucht diesen Turm (rot: fehlt), Raute: es nutzt ihn"
+    "labMarks": "Zeichen eines gewählten Labors — Quadrat: es braucht diesen Turm (rot: fehlt), Raute: es nutzt ihn",
+    "badge": "Abzeichen — erobert (voll), begonnen (halb), nicht entdeckt (Ring): drei Anteile, zusammen 100 %; dann Verblassendes, Labore, Routen, Pfade",
+    "levels": "die Höhe folgt dem Fokus: flach auf der Insel, mittel in einer Region, voll in einer Region aus Türmen",
+    "board": "Tafel — hier beginnt eine Stunde (eine Fahne: eine Episode)"
   },
   "building": {
     "lab": "Labor: {name}",
@@ -149,5 +157,32 @@
   },
   "viewCheck": {
     "about": "Betrifft: {list}"
+  },
+  "badge": {
+    "pct": "{pct} %",
+    "quoted": "„{name}“",
+    "summary": "{name}: {done} von {total} erobert.",
+    "rest": "{met} begonnen, {fresh} noch nicht entdeckt.",
+    "fading": {
+      "one": "{count} verblasst.",
+      "other": "{count} verblassen."
+    },
+    "labOpen": "Labor „{name}“: offen.",
+    "labClosed": {
+      "one": "Labor „{name}“: es fehlt {count} Turm.",
+      "other": "Labor „{name}“: es fehlen {count} Türme."
+    },
+    "routes": "Durch die Region führt {list}.",
+    "paths": "Fragenpfade hier: {list}.",
+    "stage": "{pct} % davon gehören zur gewählten Etappe.",
+    "actReview": "Verblassendes zurückholen",
+    "actCheck": "Region prüfen",
+    "actEnter": "Hineingehen",
+    "open": "Die Region in Worten"
+  },
+  "route": {
+    "play": "Allein spielen",
+    "lead": "Unterricht leiten",
+    "leadNone": "Noch keine Unterrichtsstunde leitet diese Route."
   }
 }

@@ -357,3 +357,18 @@ export function storyPositionOf(ep: Pick<EpisodeIn, 'parts'>, pos: { readonly st
   const part = ep.parts.some((p) => p.id === seg) ? seg : undefined;
   return { ...(part === undefined ? {} : { part }), ...(pos.done === true ? { done: true } : {}) };
 }
+
+/**
+ * Round 4 (2026-12-18) — ONE ROUTE KIND: a class session read as an episode (its items as the parts, in order), so lessons and
+ * episodes are drawn, hinted (`mapHints.stories[].of` may name a class session), listed and opened alike in the regions view.
+ * The stored documents stay what they are; only the view reads them as one kind.
+ */
+export function lessonAsEpisode(l: LessonIn): EpisodeIn {
+  return { id: l.id, name: l.name, parts: l.items.map((it) => ({ id: it.id, name: it.label, towers: it.towers })), checkpoints: [], towers: [] };
+}
+
+/** The layer input as the regions view reads it: lessons among the stories (`lessonAsEpisode`); `lessonIds` says which ones. */
+export function routesInput(input: LayersInput): { readonly input: LayersInput; readonly lessonIds: ReadonlySet<string> } {
+  const lessons = input.lessons ?? [];
+  return { input: { ...input, episodes: [...(input.episodes ?? []), ...lessons.map(lessonAsEpisode)], lessons: [] }, lessonIds: new Set(lessons.map((l) => l.id)) };
+}

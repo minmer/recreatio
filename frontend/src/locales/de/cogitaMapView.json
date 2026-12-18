@@ -14,7 +14,8 @@
     "towerOrArea": "weder Turm noch Bereich",
     "episode": "keine Folge",
     "worksheet": "kein Arbeitsblatt (Labor)",
-    "placed": "weder Arbeitsblatt noch Folge, Fragenweg oder Stunde"
+    "placed": "weder Arbeitsblatt noch Folge, Fragenweg oder Stunde",
+    "route": "keine Route (Episode oder Unterrichtsstunde)"
   },
   "role": {
     "required": "vorausgesetzt",

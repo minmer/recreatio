@@ -43,6 +43,14 @@
 .rg-debug .is-warn { color: #b3261e; }
 :root[data-mode='dark'] .rg-debug .is-warn { color: #f2b8b5; }
 
+/* Round 4 — the badge card over the map (opened by tapping or hovering a region's badge) and today's lesson in the region panel. */
+.rg-badgecard { position: absolute; z-index: 3; left: var(--wk-space-2); right: var(--wk-space-2); margin-inline: auto; max-width: 22rem; display: flex; flex-direction: column; gap: var(--wk-space-1); padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); font-size: var(--wk-text-sm); }
+.rg-badgecard p { margin: 0; }
+.rg-badgecard .rg-actions { align-items: center; justify-content: space-between; }
+.rg-rows li.is-today { display: flex; gap: var(--wk-space-1); }
+.rg-rows li.is-today .rg-row { border-color: var(--wk-ink); font-weight: 700; }
+.rg-rows li:has(> [data-rg-today]) { display: flex; gap: var(--wk-space-1); align-items: center; }
+
 .rg-legend { font-size: var(--wk-text-sm); }
 .rg-legend summary { cursor: pointer; color: var(--wk-muted); min-height: 2rem; display: flex; align-items: center; }
 .rg-legend ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--wk-space-1) var(--wk-space-3); }

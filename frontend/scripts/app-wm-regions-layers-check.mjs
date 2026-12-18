@@ -84,7 +84,7 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
   check('hintRefs: every reference with its exact path and what it must name ("edge" is no reference)', H.hintRefs(raw).map((r) => `${r.path}:${r.want}`), [
     'mapHints.regions[0].towers[0]:tower', 'mapHints.regions[0].regions[0].regions[0].towers[0]:tower', 'mapHints.regions[0].regions[0].regions[0].towers[1]:tower',
     'mapHints.regions[0].regions[0].regions[0].areas:area', 'mapHints.short[0].of:towerOrArea', 'mapHints.at[0].of:placed', 'mapHints.at[0].tower:tower',
-    'mapHints.stories[0].of:episode', 'mapHints.stories[0].required[0]:tower', 'mapHints.stories[0].story[0]:tower',
+    'mapHints.stories[0].of:route', 'mapHints.stories[0].required[0]:tower', 'mapHints.stories[0].story[0]:tower',
     'mapHints.labs[0].of:worksheet', 'mapHints.labs[0].needs[0]:tower', 'mapHints.labs[0].uses[0]:tower'
   ]);
   const bad = { ...raw, regions: [{ name: 'A', towers: ['a', 'zz'], regions: [{ name: 'A1', regions: [{ name: 'A1x', towers: ['b', 'EP'], areas: ['nope'] }] }] }], stories: [{ of: 'LAB', start: 'qq' }], labs: [{ of: 'EP', needs: ['yy'] }] };
@@ -209,7 +209,8 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
   const bad = await M.checkKnowledge(broken);
   const view = (bad.warnings ?? []).filter((w) => /^Map (view|hints)/.test(w));
   check('import check: an unknown "@name" deep in the regions — named with its exact path', view.some((w) => w.includes('"@rx/nie-ma" at mapHints.regions[1].regions[1].towers[4] is not a tower')), true);
-  check('import check: a story whose "of" names a worksheet — wrong kind, with its path', view.some((w) => w.includes('at mapHints.stories[0].of is not an episode')), true);
+  /* Round 4: stories[].of names a route — an episode or a class session (one route kind). */
+  check('import check: a story whose "of" names a worksheet — wrong kind, with its path', view.some((w) => w.includes('at mapHints.stories[0].of is not a route (an episode or a class session)')), true);
   check('import check: an unreadable open rule — named', view.some((w) => w.includes('the value sometimes of "open" in "mapHints.labs[0]"')), true);
   check('import check: no generic "field missing" warning for mapHints (the view warning says it)', (bad.warnings ?? []).some((w) => /mapHints/.test(w) && !/^Map (view|hints)/.test(w)), false);
 
