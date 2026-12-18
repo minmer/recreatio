@@ -1,0 +1,1855 @@
+{
+  "fixture": "circuit",
+  "openAtStart": [
+    "sandbox",
+    "meter"
+  ],
+  "note": "Zestaw obwodów (kit): bateria, opornik, żarówka, wyłącznik, cewka (jako opornik), amperomierz, woltomierz, przewód. Piaskownica, dwie baterie z gałęzią środkową oraz zadanie „Wstaw amperomierz”.",
+  "scenes": {
+    "sandbox": {
+      "size": [
+        330,
+        250
+      ],
+      "alt": "Piaskownica obwodów: bateria, wyłącznik i żarówka, obok wolne części",
+      "elements": [
+        {
+          "type": "world"
+        }
+      ],
+      "vars": [
+        {
+          "name": "ubat",
+          "value": 6,
+          "min": 0,
+          "max": 12,
+          "step": 0.5,
+          "unit": "V",
+          "label": "Napięcie baterii"
+        }
+      ],
+      "controls": [
+        {
+          "type": "slider",
+          "var": "ubat"
+        }
+      ],
+      "world": {
+        "kinds": [
+          {
+            "name": "bateria",
+            "label": "Bateria",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": true,
+              "edit": [
+                "U"
+              ]
+            },
+            "props": [
+              {
+                "name": "U",
+                "label": "U",
+                "value": 6,
+                "min": 0,
+                "max": 12,
+                "step": 0.5,
+                "unit": "V"
+              }
+            ],
+            "ports": [
+              {
+                "name": "minus",
+                "x": -38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "plus",
+                "x": 38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "net": {
+              "type": "source",
+              "value": "U",
+              "a": "minus",
+              "b": "plus"
+            }
+          },
+          {
+            "name": "opornik",
+            "label": "Opornik",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": true,
+              "edit": [
+                "R"
+              ]
+            },
+            "ports": [
+              {
+                "name": "a",
+                "x": -38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "b",
+                "x": 38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "props": [
+              {
+                "name": "R",
+                "label": "R",
+                "value": 2,
+                "min": 0.5,
+                "max": 20,
+                "step": 0.5,
+                "unit": "Ω"
+              }
+            ],
+            "net": {
+              "type": "resistor",
+              "value": "R"
+            }
+          },
+          {
+            "name": "lampa",
+            "label": "Żarówka",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": true
+            },
+            "ports": [
+              {
+                "name": "a",
+                "x": -38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "b",
+                "x": 38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "props": [
+              {
+                "name": "R",
+                "label": "R",
+                "value": 4,
+                "min": 1,
+                "max": 20,
+                "step": 0.5,
+                "unit": "Ω"
+              }
+            ],
+            "net": {
+              "type": "lamp",
+              "value": "R"
+            }
+          },
+          {
+            "name": "cewka",
+            "label": "Cewka",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": true
+            },
+            "ports": [
+              {
+                "name": "a",
+                "x": -38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "b",
+                "x": 38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "props": [
+              {
+                "name": "R",
+                "label": "R",
+                "value": 1,
+                "min": 0.5,
+                "max": 20,
+                "step": 0.5,
+                "unit": "Ω"
+              }
+            ],
+            "net": {
+              "type": "resistor",
+              "value": "R"
+            }
+          },
+          {
+            "name": "wylacznik",
+            "label": "Wyłącznik",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": true,
+              "edit": [
+                "on"
+              ]
+            },
+            "ports": [
+              {
+                "name": "a",
+                "x": -38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "b",
+                "x": 38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "props": [
+              {
+                "name": "on",
+                "label": "zamknięty",
+                "value": 1,
+                "min": 0,
+                "max": 1,
+                "step": 1
+              }
+            ],
+            "net": {
+              "type": "switch",
+              "value": "on"
+            }
+          },
+          {
+            "name": "amperomierz",
+            "label": "Amperomierz",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": true,
+              "remove": true
+            },
+            "ports": [
+              {
+                "name": "a",
+                "x": -38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "b",
+                "x": 38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "net": {
+              "type": "ammeter"
+            }
+          },
+          {
+            "name": "woltomierz",
+            "label": "Woltomierz",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": true,
+              "remove": true
+            },
+            "ports": [
+              {
+                "name": "a",
+                "x": -38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "b",
+                "x": 38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "net": {
+              "type": "voltmeter"
+            }
+          },
+          {
+            "name": "przewod",
+            "label": "Przewód",
+            "link": {
+              "sort": "wire",
+              "pairs": [
+                [
+                  "pole",
+                  "pole"
+                ]
+              ]
+            },
+            "can": {
+              "connect": true,
+              "remove": true
+            }
+          }
+        ],
+        "things": [
+          {
+            "id": "bat",
+            "kind": "bateria",
+            "text": "Bateria",
+            "x": 60,
+            "y": 45,
+            "U": "=ubat"
+          },
+          {
+            "id": "sw",
+            "kind": "wylacznik",
+            "text": "Wyłącznik",
+            "x": 165,
+            "y": 45
+          },
+          {
+            "id": "lamp",
+            "kind": "lampa",
+            "text": "Żarówka",
+            "x": 270,
+            "y": 45
+          },
+          {
+            "id": "r1",
+            "kind": "opornik",
+            "text": "Opornik",
+            "x": 60,
+            "y": 120
+          },
+          {
+            "id": "coil",
+            "kind": "cewka",
+            "text": "Cewka",
+            "x": 165,
+            "y": 120
+          },
+          {
+            "id": "a1",
+            "kind": "amperomierz",
+            "text": "Amperomierz",
+            "x": 270,
+            "y": 120
+          },
+          {
+            "id": "v1",
+            "kind": "woltomierz",
+            "text": "Woltomierz",
+            "x": 60,
+            "y": 195
+          },
+          {
+            "id": "w1",
+            "kind": "przewod",
+            "a": "bat.plus",
+            "b": "sw.a"
+          },
+          {
+            "id": "w2",
+            "kind": "przewod",
+            "a": "sw.b",
+            "b": "lamp.a"
+          }
+        ],
+        "kernel": {
+          "type": "network",
+          "units": {
+            "through": "A",
+            "across": "V",
+            "power": "W"
+          },
+          "labels": {
+            "through": "Natężenie",
+            "across": "Napięcie",
+            "reading": "Wskazanie",
+            "power": "Moc"
+          }
+        },
+        "look": {
+          "flow": {
+            "value": "through"
+          },
+          "color": {
+            "value": "power",
+            "min": 0,
+            "max": 8,
+            "on": [
+              "lampa",
+              "opornik",
+              "cewka"
+            ],
+            "legend": "Moc (W)"
+          },
+          "number": {
+            "value": "abs(through)",
+            "unit": "A",
+            "digits": 2,
+            "on": [
+              "lampa"
+            ]
+          }
+        },
+        "history": [
+          {
+            "value": "abs(lamp.through)",
+            "label": "Prąd żarówki",
+            "unit": "A"
+          }
+        ],
+        "steps": [
+          {
+            "say": "Domknij obwód: narysuj przewód od żarówki do bieguna − baterii."
+          },
+          {
+            "highlight": [
+              "lamp"
+            ],
+            "say": "Gdy obwód jest zamknięty, przez żarówkę płynie prąd."
+          }
+        ]
+      },
+      "rules": [
+        {
+          "when": "lamp.through > 0.1",
+          "say": "Żarówka świeci."
+        }
+      ]
+    },
+    "bridge": {
+      "size": [
+        330,
+        250
+      ],
+      "alt": "Dwie baterie i gałąź środkowa: suwak zmienia napięcie drugiej baterii",
+      "elements": [
+        {
+          "type": "world"
+        }
+      ],
+      "vars": [
+        {
+          "name": "u2",
+          "value": 4,
+          "min": 0,
+          "max": 12,
+          "step": 0.5,
+          "unit": "V",
+          "label": "Napięcie drugiej baterii"
+        }
+      ],
+      "controls": [
+        {
+          "type": "slider",
+          "var": "u2"
+        }
+      ],
+      "world": {
+        "kinds": [
+          {
+            "name": "bateria",
+            "label": "Bateria",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": false,
+              "edit": [
+                "U"
+              ]
+            },
+            "props": [
+              {
+                "name": "U",
+                "label": "U",
+                "value": 6,
+                "min": 0,
+                "max": 12,
+                "step": 0.5,
+                "unit": "V"
+              }
+            ],
+            "ports": [
+              {
+                "name": "minus",
+                "x": 0,
+                "y": 20,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "plus",
+                "x": 0,
+                "y": -20,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "net": {
+              "type": "source",
+              "value": "U",
+              "a": "minus",
+              "b": "plus"
+            }
+          },
+          {
+            "name": "opornik",
+            "label": "Opornik",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": false,
+              "edit": [
+                "R"
+              ]
+            },
+            "ports": [
+              {
+                "name": "a",
+                "x": 0,
+                "y": -20,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "b",
+                "x": 0,
+                "y": 20,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "props": [
+              {
+                "name": "R",
+                "label": "R",
+                "value": 2,
+                "min": 0.5,
+                "max": 20,
+                "step": 0.5,
+                "unit": "Ω"
+              }
+            ],
+            "net": {
+              "type": "resistor",
+              "value": "R"
+            }
+          },
+          {
+            "name": "lampa",
+            "label": "Żarówka",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": false
+            },
+            "ports": [
+              {
+                "name": "a",
+                "x": 0,
+                "y": -20,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "b",
+                "x": 0,
+                "y": 20,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "props": [
+              {
+                "name": "R",
+                "label": "R",
+                "value": 4,
+                "min": 1,
+                "max": 20,
+                "step": 0.5,
+                "unit": "Ω"
+              }
+            ],
+            "net": {
+              "type": "lamp",
+              "value": "R"
+            }
+          },
+          {
+            "name": "cewka",
+            "label": "Cewka",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": false
+            },
+            "ports": [
+              {
+                "name": "a",
+                "x": 0,
+                "y": -20,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "b",
+                "x": 0,
+                "y": 20,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "props": [
+              {
+                "name": "R",
+                "label": "R",
+                "value": 1,
+                "min": 0.5,
+                "max": 20,
+                "step": 0.5,
+                "unit": "Ω"
+              }
+            ],
+            "net": {
+              "type": "resistor",
+              "value": "R"
+            }
+          },
+          {
+            "name": "wylacznik",
+            "label": "Wyłącznik",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": false,
+              "edit": [
+                "on"
+              ]
+            },
+            "ports": [
+              {
+                "name": "a",
+                "x": 0,
+                "y": -20,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "b",
+                "x": 0,
+                "y": 20,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "props": [
+              {
+                "name": "on",
+                "label": "zamknięty",
+                "value": 1,
+                "min": 0,
+                "max": 1,
+                "step": 1
+              }
+            ],
+            "net": {
+              "type": "switch",
+              "value": "on"
+            }
+          },
+          {
+            "name": "amperomierz",
+            "label": "Amperomierz",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": false,
+              "remove": true
+            },
+            "ports": [
+              {
+                "name": "a",
+                "x": 0,
+                "y": -20,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "b",
+                "x": 0,
+                "y": 20,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "net": {
+              "type": "ammeter"
+            }
+          },
+          {
+            "name": "woltomierz",
+            "label": "Woltomierz",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": false,
+              "remove": true
+            },
+            "ports": [
+              {
+                "name": "a",
+                "x": 0,
+                "y": -20,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "b",
+                "x": 0,
+                "y": 20,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "net": {
+              "type": "voltmeter"
+            }
+          },
+          {
+            "name": "przewod",
+            "label": "Przewód",
+            "link": {
+              "sort": "wire",
+              "pairs": [
+                [
+                  "pole",
+                  "pole"
+                ]
+              ]
+            },
+            "can": {
+              "connect": false,
+              "remove": true
+            }
+          },
+          {
+            "name": "bateriaOdwrocona",
+            "label": "Bateria (odwrócona)",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": false,
+              "edit": [
+                "U"
+              ]
+            },
+            "props": [
+              {
+                "name": "U",
+                "label": "U",
+                "value": 6,
+                "min": 0,
+                "max": 12,
+                "step": 0.5,
+                "unit": "V"
+              }
+            ],
+            "ports": [
+              {
+                "name": "minus",
+                "x": 0,
+                "y": -20,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "plus",
+                "x": 0,
+                "y": 20,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "net": {
+              "type": "source",
+              "value": "U",
+              "a": "minus",
+              "b": "plus"
+            }
+          }
+        ],
+        "things": [
+          {
+            "id": "b1",
+            "kind": "bateria",
+            "text": "B1 6 V",
+            "x": 60,
+            "y": 75
+          },
+          {
+            "id": "r1",
+            "kind": "opornik",
+            "text": "R1 2 Ω",
+            "x": 60,
+            "y": 150,
+            "R": 2
+          },
+          {
+            "id": "rm",
+            "kind": "opornik",
+            "text": "Rm 1 Ω",
+            "x": 165,
+            "y": 115,
+            "R": 1
+          },
+          {
+            "id": "b2",
+            "kind": "bateriaOdwrocona",
+            "text": "B2",
+            "x": 270,
+            "y": 75,
+            "U": "=u2"
+          },
+          {
+            "id": "r2",
+            "kind": "opornik",
+            "text": "R2 3 Ω",
+            "x": 270,
+            "y": 150,
+            "R": 3
+          },
+          {
+            "id": "w1",
+            "kind": "przewod",
+            "a": "b1.plus",
+            "b": "rm.a"
+          },
+          {
+            "id": "w2",
+            "kind": "przewod",
+            "a": "b2.minus",
+            "b": "rm.a"
+          },
+          {
+            "id": "w3",
+            "kind": "przewod",
+            "a": "b1.minus",
+            "b": "r1.a"
+          },
+          {
+            "id": "w4",
+            "kind": "przewod",
+            "a": "b2.plus",
+            "b": "r2.a"
+          },
+          {
+            "id": "w5",
+            "kind": "przewod",
+            "a": "r1.b",
+            "b": "rm.b"
+          },
+          {
+            "id": "w6",
+            "kind": "przewod",
+            "a": "r2.b",
+            "b": "rm.b"
+          }
+        ],
+        "allow": {
+          "connect": false
+        },
+        "kernel": {
+          "type": "network",
+          "units": {
+            "through": "A",
+            "across": "V",
+            "power": "W"
+          },
+          "labels": {
+            "through": "Natężenie",
+            "across": "Napięcie",
+            "reading": "Wskazanie",
+            "power": "Moc"
+          }
+        },
+        "look": {
+          "flow": {
+            "value": "through"
+          },
+          "color": {
+            "value": "through",
+            "min": -2,
+            "max": 2,
+            "scheme": "diverging",
+            "on": [
+              "opornik"
+            ],
+            "legend": "Prąd (A) — znak = kierunek"
+          },
+          "number": {
+            "value": "through",
+            "unit": "A",
+            "digits": 2,
+            "on": [
+              "opornik"
+            ]
+          }
+        },
+        "history": [
+          {
+            "value": "rm.through",
+            "label": "Prąd w gałęzi środkowej",
+            "unit": "A"
+          }
+        ],
+        "steps": [
+          {
+            "say": "Dwie baterie napierają na gałąź środkową z przeciwnych stron."
+          },
+          {
+            "focus": "rm",
+            "zoom": 2,
+            "highlight": [
+              "rm"
+            ],
+            "say": "Prąd w środku: przesuń suwak, aż spadnie do zera."
+          },
+          {
+            "compare": {
+              "a": {
+                "label": "B2 = 6 V",
+                "set": {
+                  "u2": 6
+                }
+              },
+              "b": {
+                "label": "B2 = 12 V",
+                "set": {
+                  "u2": 12
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "meter": {
+      "size": [
+        330,
+        250
+      ],
+      "alt": "Obwód z baterią, opornikiem R1 i dwiema gałęziami R2 i R3; amperomierz leży obok",
+      "elements": [
+        {
+          "type": "world"
+        }
+      ],
+      "world": {
+        "kinds": [
+          {
+            "name": "bateria",
+            "label": "Bateria",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": true,
+              "edit": [
+                "U"
+              ]
+            },
+            "props": [
+              {
+                "name": "U",
+                "label": "U",
+                "value": 6,
+                "min": 0,
+                "max": 12,
+                "step": 0.5,
+                "unit": "V"
+              }
+            ],
+            "ports": [
+              {
+                "name": "minus",
+                "x": -38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "plus",
+                "x": 38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "net": {
+              "type": "source",
+              "value": "U",
+              "a": "minus",
+              "b": "plus"
+            }
+          },
+          {
+            "name": "opornik",
+            "label": "Opornik",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": true,
+              "edit": [
+                "R"
+              ]
+            },
+            "ports": [
+              {
+                "name": "a",
+                "x": -38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "b",
+                "x": 38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "props": [
+              {
+                "name": "R",
+                "label": "R",
+                "value": 2,
+                "min": 0.5,
+                "max": 20,
+                "step": 0.5,
+                "unit": "Ω"
+              }
+            ],
+            "net": {
+              "type": "resistor",
+              "value": "R"
+            }
+          },
+          {
+            "name": "lampa",
+            "label": "Żarówka",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": true
+            },
+            "ports": [
+              {
+                "name": "a",
+                "x": -38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "b",
+                "x": 38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "props": [
+              {
+                "name": "R",
+                "label": "R",
+                "value": 4,
+                "min": 1,
+                "max": 20,
+                "step": 0.5,
+                "unit": "Ω"
+              }
+            ],
+            "net": {
+              "type": "lamp",
+              "value": "R"
+            }
+          },
+          {
+            "name": "cewka",
+            "label": "Cewka",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": true
+            },
+            "ports": [
+              {
+                "name": "a",
+                "x": -38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "b",
+                "x": 38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "props": [
+              {
+                "name": "R",
+                "label": "R",
+                "value": 1,
+                "min": 0.5,
+                "max": 20,
+                "step": 0.5,
+                "unit": "Ω"
+              }
+            ],
+            "net": {
+              "type": "resistor",
+              "value": "R"
+            }
+          },
+          {
+            "name": "wylacznik",
+            "label": "Wyłącznik",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": true,
+              "edit": [
+                "on"
+              ]
+            },
+            "ports": [
+              {
+                "name": "a",
+                "x": -38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "b",
+                "x": 38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "props": [
+              {
+                "name": "on",
+                "label": "zamknięty",
+                "value": 1,
+                "min": 0,
+                "max": 1,
+                "step": 1
+              }
+            ],
+            "net": {
+              "type": "switch",
+              "value": "on"
+            }
+          },
+          {
+            "name": "amperomierz",
+            "label": "Amperomierz",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": true,
+              "remove": true
+            },
+            "ports": [
+              {
+                "name": "a",
+                "x": -38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "b",
+                "x": 38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "net": {
+              "type": "ammeter"
+            }
+          },
+          {
+            "name": "woltomierz",
+            "label": "Woltomierz",
+            "box": [
+              76,
+              28
+            ],
+            "can": {
+              "connect": true,
+              "remove": true
+            },
+            "ports": [
+              {
+                "name": "a",
+                "x": -38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              },
+              {
+                "name": "b",
+                "x": 38,
+                "y": 0,
+                "sort": "pole",
+                "max": 4
+              }
+            ],
+            "net": {
+              "type": "voltmeter"
+            }
+          },
+          {
+            "name": "przewod",
+            "label": "Przewód",
+            "link": {
+              "sort": "wire",
+              "pairs": [
+                [
+                  "pole",
+                  "pole"
+                ]
+              ]
+            },
+            "can": {
+              "connect": true,
+              "remove": true
+            }
+          }
+        ],
+        "things": [
+          {
+            "id": "bat",
+            "kind": "bateria",
+            "text": "Bateria",
+            "x": 60,
+            "y": 125
+          },
+          {
+            "id": "r1",
+            "kind": "opornik",
+            "text": "R1 2 Ω",
+            "x": 165,
+            "y": 40,
+            "R": 2
+          },
+          {
+            "id": "r2",
+            "kind": "opornik",
+            "text": "R2 4 Ω",
+            "x": 270,
+            "y": 110,
+            "R": 4
+          },
+          {
+            "id": "r3",
+            "kind": "opornik",
+            "text": "R3 6 Ω",
+            "x": 270,
+            "y": 180,
+            "R": 6
+          },
+          {
+            "id": "a1",
+            "kind": "amperomierz",
+            "text": "Amperomierz",
+            "x": 130,
+            "y": 215
+          },
+          {
+            "id": "w1",
+            "kind": "przewod",
+            "a": "bat.plus",
+            "b": "r1.a"
+          },
+          {
+            "id": "w2",
+            "kind": "przewod",
+            "a": "r1.b",
+            "b": "r2.a"
+          },
+          {
+            "id": "w3",
+            "kind": "przewod",
+            "a": "r1.b",
+            "b": "r3.a"
+          },
+          {
+            "id": "w4",
+            "kind": "przewod",
+            "a": "r2.b",
+            "b": "bat.minus"
+          },
+          {
+            "id": "w5",
+            "kind": "przewod",
+            "a": "r3.b",
+            "b": "bat.minus"
+          }
+        ],
+        "kernel": {
+          "type": "network",
+          "units": {
+            "through": "A",
+            "across": "V",
+            "power": "W"
+          },
+          "labels": {
+            "through": "Natężenie",
+            "across": "Napięcie",
+            "reading": "Wskazanie",
+            "power": "Moc"
+          }
+        },
+        "look": {
+          "flow": {
+            "value": "through"
+          },
+          "number": {
+            "value": "abs(through)",
+            "unit": "A",
+            "digits": 2,
+            "on": [
+              "opornik",
+              "amperomierz"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "questions": [
+    {
+      "form": "interactive",
+      "group": "amperomierz-r2",
+      "prompt": "Wstaw amperomierz tak, aby mierzył prąd płynący przez R2. Możesz usunąć przewód i narysować nowe.",
+      "drawing": {
+        "size": [
+          330,
+          250
+        ],
+        "alt": "Obwód z baterią, opornikiem R1 i dwiema gałęziami R2 i R3; amperomierz leży obok",
+        "elements": [
+          {
+            "type": "world"
+          }
+        ],
+        "world": {
+          "kinds": [
+            {
+              "name": "bateria",
+              "label": "Bateria",
+              "box": [
+                76,
+                28
+              ],
+              "can": {
+                "connect": true,
+                "edit": [
+                  "U"
+                ]
+              },
+              "props": [
+                {
+                  "name": "U",
+                  "label": "U",
+                  "value": 6,
+                  "min": 0,
+                  "max": 12,
+                  "step": 0.5,
+                  "unit": "V"
+                }
+              ],
+              "ports": [
+                {
+                  "name": "minus",
+                  "x": -38,
+                  "y": 0,
+                  "sort": "pole",
+                  "max": 4
+                },
+                {
+                  "name": "plus",
+                  "x": 38,
+                  "y": 0,
+                  "sort": "pole",
+                  "max": 4
+                }
+              ],
+              "net": {
+                "type": "source",
+                "value": "U",
+                "a": "minus",
+                "b": "plus"
+              }
+            },
+            {
+              "name": "opornik",
+              "label": "Opornik",
+              "box": [
+                76,
+                28
+              ],
+              "can": {
+                "connect": true,
+                "edit": [
+                  "R"
+                ]
+              },
+              "ports": [
+                {
+                  "name": "a",
+                  "x": -38,
+                  "y": 0,
+                  "sort": "pole",
+                  "max": 4
+                },
+                {
+                  "name": "b",
+                  "x": 38,
+                  "y": 0,
+                  "sort": "pole",
+                  "max": 4
+                }
+              ],
+              "props": [
+                {
+                  "name": "R",
+                  "label": "R",
+                  "value": 2,
+                  "min": 0.5,
+                  "max": 20,
+                  "step": 0.5,
+                  "unit": "Ω"
+                }
+              ],
+              "net": {
+                "type": "resistor",
+                "value": "R"
+              }
+            },
+            {
+              "name": "lampa",
+              "label": "Żarówka",
+              "box": [
+                76,
+                28
+              ],
+              "can": {
+                "connect": true
+              },
+              "ports": [
+                {
+                  "name": "a",
+                  "x": -38,
+                  "y": 0,
+                  "sort": "pole",
+                  "max": 4
+                },
+                {
+                  "name": "b",
+                  "x": 38,
+                  "y": 0,
+                  "sort": "pole",
+                  "max": 4
+                }
+              ],
+              "props": [
+                {
+                  "name": "R",
+                  "label": "R",
+                  "value": 4,
+                  "min": 1,
+                  "max": 20,
+                  "step": 0.5,
+                  "unit": "Ω"
+                }
+              ],
+              "net": {
+                "type": "lamp",
+                "value": "R"
+              }
+            },
+            {
+              "name": "cewka",
+              "label": "Cewka",
+              "box": [
+                76,
+                28
+              ],
+              "can": {
+                "connect": true
+              },
+              "ports": [
+                {
+                  "name": "a",
+                  "x": -38,
+                  "y": 0,
+                  "sort": "pole",
+                  "max": 4
+                },
+                {
+                  "name": "b",
+                  "x": 38,
+                  "y": 0,
+                  "sort": "pole",
+                  "max": 4
+                }
+              ],
+              "props": [
+                {
+                  "name": "R",
+                  "label": "R",
+                  "value": 1,
+                  "min": 0.5,
+                  "max": 20,
+                  "step": 0.5,
+                  "unit": "Ω"
+                }
+              ],
+              "net": {
+                "type": "resistor",
+                "value": "R"
+              }
+            },
+            {
+              "name": "wylacznik",
+              "label": "Wyłącznik",
+              "box": [
+                76,
+                28
+              ],
+              "can": {
+                "connect": true,
+                "edit": [
+                  "on"
+                ]
+              },
+              "ports": [
+                {
+                  "name": "a",
+                  "x": -38,
+                  "y": 0,
+                  "sort": "pole",
+                  "max": 4
+                },
+                {
+                  "name": "b",
+                  "x": 38,
+                  "y": 0,
+                  "sort": "pole",
+                  "max": 4
+                }
+              ],
+              "props": [
+                {
+                  "name": "on",
+                  "label": "zamknięty",
+                  "value": 1,
+                  "min": 0,
+                  "max": 1,
+                  "step": 1
+                }
+              ],
+              "net": {
+                "type": "switch",
+                "value": "on"
+              }
+            },
+            {
+              "name": "amperomierz",
+              "label": "Amperomierz",
+              "box": [
+                76,
+                28
+              ],
+              "can": {
+                "connect": true,
+                "remove": true
+              },
+              "ports": [
+                {
+                  "name": "a",
+                  "x": -38,
+                  "y": 0,
+                  "sort": "pole",
+                  "max": 4
+                },
+                {
+                  "name": "b",
+                  "x": 38,
+                  "y": 0,
+                  "sort": "pole",
+                  "max": 4
+                }
+              ],
+              "net": {
+                "type": "ammeter"
+              }
+            },
+            {
+              "name": "woltomierz",
+              "label": "Woltomierz",
+              "box": [
+                76,
+                28
+              ],
+              "can": {
+                "connect": true,
+                "remove": true
+              },
+              "ports": [
+                {
+                  "name": "a",
+                  "x": -38,
+                  "y": 0,
+                  "sort": "pole",
+                  "max": 4
+                },
+                {
+                  "name": "b",
+                  "x": 38,
+                  "y": 0,
+                  "sort": "pole",
+                  "max": 4
+                }
+              ],
+              "net": {
+                "type": "voltmeter"
+              }
+            },
+            {
+              "name": "przewod",
+              "label": "Przewód",
+              "link": {
+                "sort": "wire",
+                "pairs": [
+                  [
+                    "pole",
+                    "pole"
+                  ]
+                ]
+              },
+              "can": {
+                "connect": true,
+                "remove": true
+              }
+            }
+          ],
+          "things": [
+            {
+              "id": "bat",
+              "kind": "bateria",
+              "text": "Bateria",
+              "x": 60,
+              "y": 125
+            },
+            {
+              "id": "r1",
+              "kind": "opornik",
+              "text": "R1 2 Ω",
+              "x": 165,
+              "y": 40,
+              "R": 2
+            },
+            {
+              "id": "r2",
+              "kind": "opornik",
+              "text": "R2 4 Ω",
+              "x": 270,
+              "y": 110,
+              "R": 4
+            },
+            {
+              "id": "r3",
+              "kind": "opornik",
+              "text": "R3 6 Ω",
+              "x": 270,
+              "y": 180,
+              "R": 6
+            },
+            {
+              "id": "a1",
+              "kind": "amperomierz",
+              "text": "Amperomierz",
+              "x": 130,
+              "y": 215
+            },
+            {
+              "id": "w1",
+              "kind": "przewod",
+              "a": "bat.plus",
+              "b": "r1.a"
+            },
+            {
+              "id": "w2",
+              "kind": "przewod",
+              "a": "r1.b",
+              "b": "r2.a"
+            },
+            {
+              "id": "w3",
+              "kind": "przewod",
+              "a": "r1.b",
+              "b": "r3.a"
+            },
+            {
+              "id": "w4",
+              "kind": "przewod",
+              "a": "r2.b",
+              "b": "bat.minus"
+            },
+            {
+              "id": "w5",
+              "kind": "przewod",
+              "a": "r3.b",
+              "b": "bat.minus"
+            }
+          ],
+          "kernel": {
+            "type": "network",
+            "units": {
+              "through": "A",
+              "across": "V",
+              "power": "W"
+            },
+            "labels": {
+              "through": "Natężenie",
+              "across": "Napięcie",
+              "reading": "Wskazanie",
+              "power": "Moc"
+            }
+          },
+          "look": {
+            "flow": {
+              "value": "through"
+            },
+            "number": {
+              "value": "abs(through)",
+              "unit": "A",
+              "digits": 2,
+              "on": [
+                "opornik",
+                "amperomierz"
+              ]
+            }
+          }
+        }
+      },
+      "sceneTask": {
+        "kind": "connect",
+        "goal": "abs(abs(a1.reading) - abs(r2.through)) < 0.0001 && abs(r2.through) > 0.05",
+        "solved": {
+          "remove": [
+            "w4"
+          ],
+          "connect": [
+            {
+              "kind": "przewod",
+              "a": "r2.b",
+              "b": "a1.a"
+            },
+            {
+              "kind": "przewod",
+              "a": "a1.b",
+              "b": "bat.minus"
+            }
+          ]
+        }
+      },
+      "explanation": "Amperomierz włącza się szeregowo: prąd musi przepłynąć przez przyrząd, zanim przepłynie (albo po tym, jak przepłynie) przez R2."
+    }
+  ]
+}

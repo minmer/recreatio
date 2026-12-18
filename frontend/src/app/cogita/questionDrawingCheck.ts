@@ -164,7 +164,8 @@ export function questionPictureProblems(id: string, data: Data, layout = true): 
   for (const [k, seed] of (drawn ? SEEDS : [SEEDS[0]!]).entries()) {
     const card = sampleCard(id, data, seed);
     for (const p of picturesOf(card, data)) {
-      const report = pictureLayout(p, { devices: ['phone'], maxBoxes: 400, quick: true });
+      const solved = (data.sceneTask as { solved?: unknown } | undefined)?.solved;
+      const report = pictureLayout(p, { devices: ['phone'], maxBoxes: 400, quick: true, ...(solved == null ? {} : { solved }) });
       if (report.error !== undefined) continue;
       if (layout && k === 0) {
         /* Small texts count here (a slide leaves them to check_drawing): the picture of a question is smaller, an option's much smaller. */

@@ -64,3 +64,56 @@ the drawing. Network states show as line style/colour plus one word at the top; 
 
 The learner draws the missing wire `lamp.b → bat.minus` (drag between the two points, or tap both); the kernel
 recomputes and the goal is reached. Grading for question tasks reads `scene/task.ts` (`sceneState`, `diffShots`).
+
+## Tasks (question form `interactive`, 2026-12-18)
+
+A task on a scene is graded by the STATE of the scene — never by pixels — so every correct solution counts. It is one
+optional key of the question, `sceneTask` (additive; without it the question is graded as before). The question's group
+is the group of the evidence as for every question. Code: `frontend/src/app/cogita/sceneTask.ts`; the explanation:
+`sceneExplain.ts` + `SceneExplainView.tsx`. Fixtures with all of this: `frontend/scripts/fixtures/scenes/*.json`;
+check: `scripts/app-scene-tasks-check.mjs`.
+
+The answer carries `given.scene = { tapped, cards }` next to `vars` and `world` (built wires with ends, element order);
+grading replays `world` through the world's rules, then reads `scene/task.ts` (`sceneState`).
+
+| `kind` | The learner | Keys | Right when |
+| --- | --- | --- | --- |
+| `point` | taps a part | `"answer": "nukleoid"` (or a list: any of them) | the tapped id is in `answer` |
+| `error` | taps the wrong part | `"answer": "w3"` (or a list) | same grader, same keys |
+| `label` | puts name cards on blank callouts | `"cards": { "c_sciana": "k_sciana", "c_x": ["k_a", "k_b"] }` callout id → card id (or any of several) | every listed callout has an accepted card (share = right/all) |
+| `order` | puts elements in order (drag in ring, layers, grid) | `"order": [ids]`, `"orders": [[ids]]` more accepted orders, `"cyclic": true` (a ring: any rotation), `"of": [ids]` (only these count) | the elements named by `of` stand in an accepted order |
+| `connect` | draws or removes connections | `"goal": expr` over kernel values (any correct circuit passes), and/or `"edges": [{ "a", "b", "sort", "sign", "kind" }]` | the goal holds after the kernel ran, and/or the connections the learner ADDED equal `edges` (wires have no direction; `sort`, `sign` only when given) |
+
+Every kind accepts `"solved": { "connect": [{ "kind", "a", "b" }], "remove": [ids] }` (how the author's solution is built, for
+the explanation and the check; `connect` with `edges` that have a `kind` needs none) and `"explain": "@name"` (a named
+scene of `graphics` for the explanation; it must hold the same element ids as the question's scene).
+
+Examples (full questions in the fixtures):
+
+```json
+{ "form": "interactive", "group": "komorka-wskaz", "prompt": "Stuknij nukleoid.", "drawing": { "…": "scene with part things" },
+  "sceneTask": { "kind": "point", "answer": "nukleoid" } }
+
+{ "sceneTask": { "kind": "error", "answer": ["w3", "w4"] } }
+
+{ "sceneTask": { "kind": "label", "cards": { "c_nukleoid": "k_nukleoid", "c_wicz": "k_wicz" } } }
+
+{ "sceneTask": { "kind": "order", "order": ["rubp", "pga", "bpg", "g3p", "ru5p"], "cyclic": true } }
+
+{ "sceneTask": { "kind": "connect",
+    "goal": "abs(abs(a1.reading) - abs(r2.through)) < 0.0001 && abs(r2.through) > 0.05",
+    "solved": { "remove": ["w4"], "connect": [{ "kind": "przewod", "a": "r2.b", "b": "a1.a" }, { "kind": "przewod", "a": "a1.b", "b": "bat.minus" }] } } }
+
+{ "sceneTask": { "kind": "connect", "edges": [{ "a": "a", "b": "b", "sort": "plus", "kind": "plus" }, { "a": "b", "b": "c", "sort": "minus", "kind": "minus" }] } }
+```
+
+For an `order` task the scrambled start is the order of the things in the scene; give the elements `can: { "drag": true }`
+and `data: { "role": "station" }` in a ring. For `connect` goals write `abs(…)` where an ammeter may be turned round.
+
+### The scene in the explanation
+
+After the answer the same scene shows the solution state (the kernel runs, the dots flow). Where the learner built,
+connected, ordered or labelled something, their version and the correct one stand side by side (stacked under 480 px),
+with what differs highlighted: `point`/`error` the tapped and the right part, `label` the parts with a wrong card,
+`order` the elements out of place, `connect` `diffShots(mine, solution)`. A correct answer that differs from the author's
+(another correct circuit) is shown beside the author's; the same one shows once.

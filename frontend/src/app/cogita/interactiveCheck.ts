@@ -15,6 +15,7 @@ import { t } from '../core/i18n';
 import { layoutDrawing, layoutWarnings } from '../pages/motion/drawingLayout';
 import { problemsOf } from '../pages/motion/liveLint';
 import { Program } from '../pages/motion/liveRun';
+import { solutionGiven } from './sceneTask';
 import { checkInteractive, drawingOfText, interactiveSpec, liveWithGoals, solutionValues, solutionWorld, type InteractiveSpec } from './interactive';
 
 interface DrawingReport {
@@ -60,6 +61,13 @@ export function drawingReport(data: Readonly<Record<string, unknown>>, seed = 7)
     const world = solutionWorld(spec);
     solved = checkInteractive(spec, { vars, ...(world === null ? {} : { world }) }).correct;
   }
+  /* 2026-12-18 — a task on a scene: the author's solution (a tap, cards, order, wires) must pass its own grader. */
+  if (spec.sceneTask !== undefined && goalsCompile) {
+    const sol = solutionGiven(spec.sceneTask, drawing.live, spec.fixed);
+    if (sol === null) solved = null;
+    else solved = checkInteractive(spec, { vars: {}, ...(sol.world === null ? {} : { world: sol.world }), scene: sol.scene }).correct;
+    if (solved === false) problems.push(t('cogitaScene.notSolved'));
+  } else if (spec.sceneTask === undefined && data.sceneTask !== undefined) problems.push(t('cogitaScene.unreadable'));
   return { problems: [...new Set(problems)], solved, spec };
 }
 
@@ -111,7 +119,10 @@ export function interactiveImportWarnings(plan: { readonly entities: readonly { 
     if (r.solved === false) out.push(t('cogitaData.interactive.notSolved', { name }));
     /* 2026-12-06 — die Lage (`drawingLayout.ts`): Texte übereinander, auf einem Achsentitel, über den Rand — ohne die Masse des Telefons. */
     if (r.spec !== null) {
-      const lay = layoutWarnings(layoutDrawing(r.spec.drawing, { devices: [], maxBoxes: 0, quick: true }), { slide: false });
+      const report = layoutDrawing(r.spec.drawing, { devices: [], maxBoxes: 0, quick: true, ...(r.spec.sceneTask?.solved == null ? {} : { solved: r.spec.sceneTask.solved }) });
+      /* A "connect" task starts open and with a part lying outside — that is the task, not a mistake of the picture. */
+      const open = r.spec.sceneTask?.kind === 'connect';
+      const lay = layoutWarnings(open ? { ...report, problems: report.problems.filter((p) => p.code !== 'scene.net.open' && p.code !== 'scene.net.floating') } : report, { slide: false });
       for (const w of lay.slice(0, 4)) out.push(`${name}: ${w}`);
       if (lay.length > 4) out.push(t('pageMotion.layout.more', { name, count: lay.length - 4 }));
     }

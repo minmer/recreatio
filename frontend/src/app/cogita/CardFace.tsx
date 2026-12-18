@@ -628,7 +628,7 @@ export function Verdict({ card, outcome, given, lib, extra, showGiven = true, ma
         </span>
       )}
       {card.answer.form === 'code' && <CodeResult given={given} />}
-      {card.answer.form === 'interactive' && <InteractiveReplay card={card} given={given} />}
+      {card.answer.form === 'interactive' && <InteractiveReplay card={card} given={given} {...(lib === undefined ? {} : { lib })} />}
       {extra}
     </div>
   );

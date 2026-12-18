@@ -1,0 +1,631 @@
+{
+  "fixture": "cell",
+  "note": "Komórka bakteryjna ze znacznikami części i liniami wskazującymi (callouts). Zadania: „wskaż” (point) i „podpisz” (label).",
+  "scenes": {
+    "picture": {
+      "size": [
+        330,
+        280
+      ],
+      "alt": "Komórka bakteryjna: ściana, błona, nukleoid, rybosomy, plazmid i wić",
+      "elements": [
+        {
+          "type": "ellipse",
+          "x": 165,
+          "y": 130,
+          "w": 270,
+          "h": 156,
+          "fill": "muted/12",
+          "stroke": "ink/60",
+          "width": 3
+        },
+        {
+          "type": "ellipse",
+          "x": 165,
+          "y": 130,
+          "w": 248,
+          "h": 136,
+          "fill": "none",
+          "stroke": "muted",
+          "width": 1.5
+        },
+        {
+          "type": "path",
+          "d": "M 30 190 q -18 12 0 24 q 18 12 0 24 q -18 12 -6 22",
+          "stroke": "ink/60",
+          "width": 2,
+          "fill": "none"
+        },
+        {
+          "type": "world"
+        }
+      ],
+      "world": {
+        "kinds": [
+          {
+            "name": "czesc",
+            "label": "Część",
+            "box": [
+              26,
+              26
+            ],
+            "can": {},
+            "shapes": [
+              {
+                "type": "circle",
+                "x": "=x",
+                "y": "=y",
+                "r": 11,
+                "fill": "accent/25",
+                "stroke": "accent",
+                "width": 2
+              }
+            ]
+          }
+        ],
+        "things": [
+          {
+            "id": "sciana",
+            "kind": "czesc",
+            "text": "Ściana komórkowa",
+            "x": 165,
+            "y": 52
+          },
+          {
+            "id": "blona",
+            "kind": "czesc",
+            "text": "Błona komórkowa",
+            "x": 285,
+            "y": 130
+          },
+          {
+            "id": "nukleoid",
+            "kind": "czesc",
+            "text": "Nukleoid",
+            "x": 135,
+            "y": 125
+          },
+          {
+            "id": "rybosom",
+            "kind": "czesc",
+            "text": "Rybosomy",
+            "x": 215,
+            "y": 160
+          },
+          {
+            "id": "plazmid",
+            "kind": "czesc",
+            "text": "Plazmid",
+            "x": 205,
+            "y": 100
+          },
+          {
+            "id": "wicz",
+            "kind": "czesc",
+            "text": "Wić",
+            "x": 30,
+            "y": 238
+          }
+        ],
+        "callouts": [],
+        "cards": []
+      }
+    },
+    "labels": {
+      "size": [
+        330,
+        280
+      ],
+      "alt": "Komórka bakteryjna: ściana, błona, nukleoid, rybosomy, plazmid i wić",
+      "elements": [
+        {
+          "type": "ellipse",
+          "x": 165,
+          "y": 130,
+          "w": 270,
+          "h": 156,
+          "fill": "muted/12",
+          "stroke": "ink/60",
+          "width": 3
+        },
+        {
+          "type": "ellipse",
+          "x": 165,
+          "y": 130,
+          "w": 248,
+          "h": 136,
+          "fill": "none",
+          "stroke": "muted",
+          "width": 1.5
+        },
+        {
+          "type": "path",
+          "d": "M 30 190 q -18 12 0 24 q 18 12 0 24 q -18 12 -6 22",
+          "stroke": "ink/60",
+          "width": 2,
+          "fill": "none"
+        },
+        {
+          "type": "world"
+        }
+      ],
+      "world": {
+        "kinds": [
+          {
+            "name": "czesc",
+            "label": "Część",
+            "box": [
+              26,
+              26
+            ],
+            "can": {},
+            "shapes": [
+              {
+                "type": "circle",
+                "x": "=x",
+                "y": "=y",
+                "r": 11,
+                "fill": "accent/25",
+                "stroke": "accent",
+                "width": 2
+              }
+            ]
+          }
+        ],
+        "things": [
+          {
+            "id": "sciana",
+            "kind": "czesc",
+            "text": "Ściana komórkowa",
+            "x": 165,
+            "y": 52
+          },
+          {
+            "id": "blona",
+            "kind": "czesc",
+            "text": "Błona komórkowa",
+            "x": 285,
+            "y": 130
+          },
+          {
+            "id": "nukleoid",
+            "kind": "czesc",
+            "text": "Nukleoid",
+            "x": 135,
+            "y": 125
+          },
+          {
+            "id": "rybosom",
+            "kind": "czesc",
+            "text": "Rybosomy",
+            "x": 215,
+            "y": 160
+          },
+          {
+            "id": "plazmid",
+            "kind": "czesc",
+            "text": "Plazmid",
+            "x": 205,
+            "y": 100
+          },
+          {
+            "id": "wicz",
+            "kind": "czesc",
+            "text": "Wić",
+            "x": 30,
+            "y": 238
+          }
+        ],
+        "callouts": [
+          {
+            "id": "c_sciana",
+            "to": "sciana",
+            "at": [
+              165,
+              12
+            ],
+            "blank": true
+          },
+          {
+            "id": "c_blona",
+            "to": "blona",
+            "at": [
+              286,
+              40
+            ],
+            "blank": true
+          },
+          {
+            "id": "c_nukleoid",
+            "to": "nukleoid",
+            "at": [
+              70,
+              100
+            ],
+            "blank": true
+          },
+          {
+            "id": "c_rybosom",
+            "to": "rybosom",
+            "at": [
+              270,
+              220
+            ],
+            "blank": true
+          },
+          {
+            "id": "c_plazmid",
+            "to": "plazmid",
+            "at": [
+              250,
+              78
+            ],
+            "blank": true
+          },
+          {
+            "id": "c_wicz",
+            "to": "wicz",
+            "at": [
+              72,
+              262
+            ],
+            "blank": true
+          }
+        ],
+        "cards": [
+          {
+            "id": "k_sciana",
+            "text": "Ściana komórkowa"
+          },
+          {
+            "id": "k_blona",
+            "text": "Błona komórkowa"
+          },
+          {
+            "id": "k_nukleoid",
+            "text": "Nukleoid"
+          },
+          {
+            "id": "k_rybosom",
+            "text": "Rybosomy"
+          },
+          {
+            "id": "k_plazmid",
+            "text": "Plazmid"
+          },
+          {
+            "id": "k_wicz",
+            "text": "Wić"
+          }
+        ]
+      }
+    }
+  },
+  "questions": [
+    {
+      "form": "interactive",
+      "group": "komorka-wskaz",
+      "prompt": "Stuknij nukleoid — miejsce, w którym leży główna cząsteczka DNA bakterii.",
+      "drawing": {
+        "size": [
+          330,
+          280
+        ],
+        "alt": "Komórka bakteryjna: ściana, błona, nukleoid, rybosomy, plazmid i wić",
+        "elements": [
+          {
+            "type": "ellipse",
+            "x": 165,
+            "y": 130,
+            "w": 270,
+            "h": 156,
+            "fill": "muted/12",
+            "stroke": "ink/60",
+            "width": 3
+          },
+          {
+            "type": "ellipse",
+            "x": 165,
+            "y": 130,
+            "w": 248,
+            "h": 136,
+            "fill": "none",
+            "stroke": "muted",
+            "width": 1.5
+          },
+          {
+            "type": "path",
+            "d": "M 30 190 q -18 12 0 24 q 18 12 0 24 q -18 12 -6 22",
+            "stroke": "ink/60",
+            "width": 2,
+            "fill": "none"
+          },
+          {
+            "type": "world"
+          }
+        ],
+        "world": {
+          "kinds": [
+            {
+              "name": "czesc",
+              "label": "Część",
+              "box": [
+                26,
+                26
+              ],
+              "can": {},
+              "shapes": [
+                {
+                  "type": "circle",
+                  "x": "=x",
+                  "y": "=y",
+                  "r": 11,
+                  "fill": "accent/25",
+                  "stroke": "accent",
+                  "width": 2
+                }
+              ]
+            }
+          ],
+          "things": [
+            {
+              "id": "sciana",
+              "kind": "czesc",
+              "text": "Ściana komórkowa",
+              "x": 165,
+              "y": 52
+            },
+            {
+              "id": "blona",
+              "kind": "czesc",
+              "text": "Błona komórkowa",
+              "x": 285,
+              "y": 130
+            },
+            {
+              "id": "nukleoid",
+              "kind": "czesc",
+              "text": "Nukleoid",
+              "x": 135,
+              "y": 125
+            },
+            {
+              "id": "rybosom",
+              "kind": "czesc",
+              "text": "Rybosomy",
+              "x": 215,
+              "y": 160
+            },
+            {
+              "id": "plazmid",
+              "kind": "czesc",
+              "text": "Plazmid",
+              "x": 205,
+              "y": 100
+            },
+            {
+              "id": "wicz",
+              "kind": "czesc",
+              "text": "Wić",
+              "x": 30,
+              "y": 238
+            }
+          ],
+          "callouts": [],
+          "cards": []
+        }
+      },
+      "sceneTask": {
+        "kind": "point",
+        "answer": "nukleoid"
+      },
+      "explanation": "Bakteria nie ma jądra komórkowego: jej DNA tworzy nukleoid w cytoplazmie."
+    },
+    {
+      "form": "interactive",
+      "group": "komorka-podpisz",
+      "prompt": "Podpisz części komórki bakteryjnej: stuknij kartkę, potem puste pole przy właściwej części.",
+      "drawing": {
+        "size": [
+          330,
+          280
+        ],
+        "alt": "Komórka bakteryjna: ściana, błona, nukleoid, rybosomy, plazmid i wić",
+        "elements": [
+          {
+            "type": "ellipse",
+            "x": 165,
+            "y": 130,
+            "w": 270,
+            "h": 156,
+            "fill": "muted/12",
+            "stroke": "ink/60",
+            "width": 3
+          },
+          {
+            "type": "ellipse",
+            "x": 165,
+            "y": 130,
+            "w": 248,
+            "h": 136,
+            "fill": "none",
+            "stroke": "muted",
+            "width": 1.5
+          },
+          {
+            "type": "path",
+            "d": "M 30 190 q -18 12 0 24 q 18 12 0 24 q -18 12 -6 22",
+            "stroke": "ink/60",
+            "width": 2,
+            "fill": "none"
+          },
+          {
+            "type": "world"
+          }
+        ],
+        "world": {
+          "kinds": [
+            {
+              "name": "czesc",
+              "label": "Część",
+              "box": [
+                26,
+                26
+              ],
+              "can": {},
+              "shapes": [
+                {
+                  "type": "circle",
+                  "x": "=x",
+                  "y": "=y",
+                  "r": 11,
+                  "fill": "accent/25",
+                  "stroke": "accent",
+                  "width": 2
+                }
+              ]
+            }
+          ],
+          "things": [
+            {
+              "id": "sciana",
+              "kind": "czesc",
+              "text": "Ściana komórkowa",
+              "x": 165,
+              "y": 52
+            },
+            {
+              "id": "blona",
+              "kind": "czesc",
+              "text": "Błona komórkowa",
+              "x": 285,
+              "y": 130
+            },
+            {
+              "id": "nukleoid",
+              "kind": "czesc",
+              "text": "Nukleoid",
+              "x": 135,
+              "y": 125
+            },
+            {
+              "id": "rybosom",
+              "kind": "czesc",
+              "text": "Rybosomy",
+              "x": 215,
+              "y": 160
+            },
+            {
+              "id": "plazmid",
+              "kind": "czesc",
+              "text": "Plazmid",
+              "x": 205,
+              "y": 100
+            },
+            {
+              "id": "wicz",
+              "kind": "czesc",
+              "text": "Wić",
+              "x": 30,
+              "y": 238
+            }
+          ],
+          "callouts": [
+            {
+              "id": "c_sciana",
+              "to": "sciana",
+              "at": [
+                165,
+                12
+              ],
+              "blank": true
+            },
+            {
+              "id": "c_blona",
+              "to": "blona",
+              "at": [
+                286,
+                40
+              ],
+              "blank": true
+            },
+            {
+              "id": "c_nukleoid",
+              "to": "nukleoid",
+              "at": [
+                70,
+                100
+              ],
+              "blank": true
+            },
+            {
+              "id": "c_rybosom",
+              "to": "rybosom",
+              "at": [
+                270,
+                220
+              ],
+              "blank": true
+            },
+            {
+              "id": "c_plazmid",
+              "to": "plazmid",
+              "at": [
+                250,
+                78
+              ],
+              "blank": true
+            },
+            {
+              "id": "c_wicz",
+              "to": "wicz",
+              "at": [
+                72,
+                262
+              ],
+              "blank": true
+            }
+          ],
+          "cards": [
+            {
+              "id": "k_sciana",
+              "text": "Ściana komórkowa"
+            },
+            {
+              "id": "k_blona",
+              "text": "Błona komórkowa"
+            },
+            {
+              "id": "k_nukleoid",
+              "text": "Nukleoid"
+            },
+            {
+              "id": "k_rybosom",
+              "text": "Rybosomy"
+            },
+            {
+              "id": "k_plazmid",
+              "text": "Plazmid"
+            },
+            {
+              "id": "k_wicz",
+              "text": "Wić"
+            }
+          ]
+        }
+      },
+      "sceneTask": {
+        "kind": "label",
+        "cards": {
+          "c_sciana": "k_sciana",
+          "c_blona": "k_blona",
+          "c_nukleoid": "k_nukleoid",
+          "c_rybosom": "k_rybosom",
+          "c_plazmid": "k_plazmid",
+          "c_wicz": "k_wicz"
+        }
+      },
+      "explanation": "Ściana otacza błonę; w cytoplazmie leżą nukleoid, plazmid i rybosomy; wić służy do ruchu."
+    }
+  ]
+}

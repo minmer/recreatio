@@ -113,7 +113,7 @@ function pill(p: Paper, key: string, cls: string, x: number, y: number, words: s
   const bg = p.el(`${key}b`, 'rect', `${cls} sc-pill-bg`);
   set(bg, 'x', r2(x - w / 2)); set(bg, 'y', r2(y - h / 2)); set(bg, 'width', r2(w)); set(bg, 'height', r2(h)); set(bg, 'rx', r2(h / 2));
   const t = p.el(`${key}t`, 'text', `${cls} sc-pill-text`);
-  set(t, 'x', r2(x)); set(t, 'y', r2(y)); set(t, 'font-size', r2(fs * 0.92));
+  set(t, 'x', r2(x)); set(t, 'y', r2(y)); set(t, 'font-size', r2(fs));
   text(t, words);
 }
 
@@ -271,7 +271,7 @@ export function drawLink(g: Element, scene: SceneRun, l: Thing, place: ScenePlac
     const words = scene.textOf(l);
     if (words !== '' && words !== l.kind.spec.label) {
       const tx = p.el('rel', 'text', 'sc-rel-text');
-      set(tx, 'x', r2(m.x)); set(tx, 'y', r2(m.y - fs * 0.2)); set(tx, 'font-size', r2(fs * 0.95));
+      set(tx, 'x', r2(m.x)); set(tx, 'y', r2(m.y - fs * 0.2)); set(tx, 'font-size', r2(fs));
       text(tx, words);
     }
   }

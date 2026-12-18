@@ -18,6 +18,10 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { Card } from './cardBasics';
 import { answerWorld, drawingOfText, liveWithGoals, liveWithoutGoals, solutionValues, solutionWorld, type InteractiveSpec } from './interactive';
+import { sceneGivenOf } from './sceneTask';
+import { SceneExplain } from './SceneExplainView';
+import { graphicLookup } from './SlideDrawing';
+import type { CogitaLibrary } from './store';
 import type { Program } from '../pages/motion/liveRun';
 import { later } from '../ui/later';
 import { useT } from '../core/i18n';
@@ -47,7 +51,9 @@ export function InteractiveAnswer({ card, disabled, onSubmit }: { card: Card; di
   if (spec === null || drawing === null) return <p className="wk-error">{t('cogitaLearnRun.interactive.broken')}</p>;
   const submit = () => {
     const world = program.current?.worldSnapshot() ?? null;
-    onSubmit({ vars: program.current?.snapshot() ?? {}, ...(world === null ? {} : { world }) });
+    /* 2026-12-18 — what a scene task grades besides the world: the tapped part and the cards on callouts. */
+    const scene = spec.sceneTask === undefined ? null : sceneGivenOf(program.current);
+    onSubmit({ vars: program.current?.snapshot() ?? {}, ...(world === null ? {} : { world }), ...(scene === null ? {} : { scene }) });
   };
   return (
     <div className="cg-answer cg-live">
@@ -61,11 +67,18 @@ export function InteractiveAnswer({ card, disabled, onSubmit }: { card: Card; di
 }
 
 /** Nach der Antwort: was mit den eigenen Werten geschah — und auf Wunsch die Lösung. */
-export function InteractiveReplay({ card, given }: { card: Card; given: unknown }) {
+export function InteractiveReplay({ card, given, lib }: { card: Card; given: unknown; lib?: CogitaLibrary }) {
   const t = useT();
   const spec = specOf(card);
   const drawing = useDrawing(spec);
   const [showSolution, setShowSolution] = useState(false);
+  /* 2026-12-18 — a task on a scene: the scene itself shows the solution, side by side with the learner's version (SceneExplain). */
+  const named = useMemo(() => {
+    const ref = spec?.sceneTask?.explain ?? null;
+    const hit = ref === null || lib === undefined ? null : graphicLookup(lib)(ref);
+    return hit === null ? null : drawingOfText(JSON.stringify(hit.drawing));
+  }, [spec, lib]);
+  if (spec !== null && spec.sceneTask !== undefined) return <SceneExplain spec={spec} given={given} identity={`${card.key}|${card.fingerprint}`} named={named} />;
   const mine = typeof given === 'object' && given !== null && typeof (given as { vars?: unknown }).vars === 'object'
     ? (given as { vars: Record<string, number> }).vars : {};
   if (spec === null || drawing === null) return null;

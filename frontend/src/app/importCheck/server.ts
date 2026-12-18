@@ -115,6 +115,9 @@ export async function recreatioDrawingCheck(input: string, dicts: string): Promi
   if (typeof req.question === 'object' && req.question !== null && !Array.isArray(req.question)) {
     const option = typeof req.option === 'number' && Number.isInteger(req.option) && req.option > 0 ? req.option : null;
     const found = questionPictureFor(req.question as Record<string, unknown>, option);
+    const qd = req.question as Record<string, unknown>;
+    const taskSolved = (qd.sceneTask as { solved?: unknown } | undefined)?.solved;
+    if (found === null && qd.form === 'interactive' && qd.drawing != null) return JSON.stringify(layoutDrawing(qd.drawing, { ...(devices === undefined || devices.length === 0 ? {} : { devices }), vars, maxBoxes, ...(taskSolved == null ? {} : { solved: taskSolved }) }));
     if (found === null) return JSON.stringify(layoutDrawing(null, {}));
     const report = pictureLayout(found.picture, { ...(devices === undefined || devices.length === 0 ? {} : { devices }), vars, maxBoxes: Math.max(maxBoxes, 400) });
     const shown: LayoutProblem[] = found.shown(report).map((message) => ({ code: 'question.answerShown', message, a: '', at: t('pageMotion.layout.atStart') }));

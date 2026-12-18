@@ -1,0 +1,79 @@
+/**
+ * 2026-12-18 (Part C4.8) — THE SCENE IN THE EXPLANATION after an answer. Pure (the picture is `SceneExplain.tsx`).
+ * The same scene as in the question: the solution state replays; when the learner built, connected, ordered or labelled
+ * something, their version stands beside the correct one and what differs is highlighted (`marks`):
+ * <code>
+ *   point, error   the part the learner tapped (mine) and the right part (solution)
+ *   label          the parts whose card is wrong (both sides)
+ *   order          the elements that stand in another place than in the right order (both sides)
+ *   connect        `diffShots(mine, solution)`: connections only on one side, other values (both sides)
+ * </code>
+ * Side by side only where there is something to compare: a wrong answer, or a correct answer that differs from the author's
+ * (an alternative circuit). A correct answer equal to the solution shows the solution once.
+ */
+
+import type { Drawing } from '../pages/motion/drawing';
+import { Program } from '../pages/motion/liveRun';
+import type { WorldShot } from '../pages/motion/liveThings';
+import { diffShots } from '../pages/motion/scene/task';
+import type { InteractiveSpec } from './interactive';
+import { answerWorld, checkInteractive } from './interactive';
+import { applySceneGiven, gradeSceneTask, readSceneGiven, solutionGiven, type SceneGiven } from './sceneTask';
+
+export interface ExplainSide {
+  readonly world: WorldShot | null;
+  readonly scene: SceneGiven;
+  /** Ids to highlight (`LiveDrawing` `marks`). */
+  readonly marks: readonly string[];
+}
+
+export interface SceneExplanation {
+  readonly correct: boolean;
+  /** The learner's version (always). */
+  readonly mine: ExplainSide;
+  /** The author's solution — `null`: it cannot be built (a goal only). */
+  readonly right: ExplainSide | null;
+  /** Two pictures (mine | right) — else one. */
+  readonly sideBySide: boolean;
+  /** The ids that differ (both sides marked with them). */
+  readonly differences: readonly string[];
+}
+
+export function explainScene(spec: InteractiveSpec, given: unknown, drawing: Drawing): SceneExplanation | null {
+  const task = spec.sceneTask;
+  if (task === undefined) return null;
+  const mineWorld = answerWorld(given);
+  const mineScene = readSceneGiven(given);
+  const values = (typeof given === 'object' && given !== null && typeof (given as { vars?: unknown }).vars === 'object'
+    ? { ...((given as { vars: Record<string, number> }).vars), ...spec.fixed } : { ...spec.fixed }) as Record<string, number>;
+  const learner = new Program(drawing.live, { fixed: values, replay: mineWorld });
+  applySceneGiven(learner, mineScene);
+  const grade = gradeSceneTask(task, learner, new Program(drawing.live, { fixed: spec.fixed }), mineScene);
+  /* Right or wrong is the question's own grading (state + the goal through the kernel); `grade` says what to mark. */
+  const correct = checkInteractive(spec, given).correct;
+  const sol = solutionGiven(task, drawing.live, spec.fixed);
+  /* What the learner's built state is, as a shot: their snapshot (it keeps ends, values and order). */
+  const mineShot = learner.worldSnapshot();
+  let differences: string[] = [];
+  let mineMarks: readonly string[] = grade.wrong;
+  let rightMarks: readonly string[] = grade.wrong;
+  if (task.kind === 'point' || task.kind === 'error') {
+    mineMarks = mineScene.tapped === null ? [] : [mineScene.tapped];
+    rightMarks = task.answer;
+    differences = correct ? [] : [...new Set([...mineMarks, ...rightMarks])];
+  } else if (task.kind === 'connect' && mineShot !== null && sol?.world != null) {
+    differences = diffShots(mineShot, sol.world);
+    mineMarks = differences;
+    rightMarks = differences;
+  } else {
+    differences = [...grade.wrong];
+  }
+  const sideBySide = sol !== null && (!correct || (task.kind === 'connect' && differences.length > 0));
+  return {
+    correct,
+    mine: { world: mineWorld, scene: mineScene, marks: mineMarks },
+    right: sol === null ? null : { world: sol.world, scene: sol.scene, marks: rightMarks },
+    sideBySide,
+    differences
+  };
+}

@@ -1,0 +1,336 @@
+{
+  "fixture": "christmas",
+  "note": "Wyprowadzenie daty Bożego Narodzenia (sieć pojęć): śmierć → poczęcie (ten sam dzień) → + 9 miesięcy → narodzenie → późniejsze święto. Jądro regułowe liczy daty („+ 9 miesięcy”, „+ 12 dni”); kamera leci od węzła do węzła, a każdy krok pokazuje tylko to, co mieści się w jego widoku.",
+  "scenes": {
+    "derivation": {
+      "size": [
+        330,
+        360
+      ],
+      "alt": "Wyprowadzenie daty Bożego Narodzenia z daty śmierci Jezusa: Zachód (lewa kolumna) i Wschód (prawa kolumna)",
+      "elements": [
+        {
+          "type": "world"
+        }
+      ],
+      "world": {
+        "kinds": [
+          {
+            "name": "fakt",
+            "label": "Fakt",
+            "box": [
+              110,
+              30
+            ],
+            "port": "fakt"
+          },
+          {
+            "name": "wynika",
+            "label": "z tego wynika",
+            "link": {
+              "sort": "relation"
+            }
+          }
+        ],
+        "things": [
+          {
+            "id": "smierc_z",
+            "kind": "fakt",
+            "text": "Śmierć 25 III",
+            "x": 88,
+            "y": 45,
+            "data": {
+              "date": "0030-03-25"
+            }
+          },
+          {
+            "id": "smierc_w",
+            "kind": "fakt",
+            "text": "Śmierć 6 IV",
+            "x": 242,
+            "y": 45,
+            "data": {
+              "date": "0030-04-06"
+            }
+          },
+          {
+            "id": "poczecie_z",
+            "kind": "fakt",
+            "text": "Poczęcie 25 III",
+            "x": 88,
+            "y": 135,
+            "data": {
+              "date": ""
+            }
+          },
+          {
+            "id": "poczecie_w",
+            "kind": "fakt",
+            "text": "Poczęcie 6 IV",
+            "x": 242,
+            "y": 135,
+            "data": {
+              "date": ""
+            }
+          },
+          {
+            "id": "narodzenie_z",
+            "kind": "fakt",
+            "text": "Narodzenie 25 XII",
+            "x": 88,
+            "y": 225,
+            "data": {
+              "date": ""
+            }
+          },
+          {
+            "id": "narodzenie_w",
+            "kind": "fakt",
+            "text": "Narodzenie 6 I",
+            "x": 242,
+            "y": 225,
+            "data": {
+              "date": ""
+            }
+          },
+          {
+            "id": "objawienie",
+            "kind": "fakt",
+            "text": "Objawienie 6 I",
+            "x": 88,
+            "y": 315,
+            "data": {
+              "date": ""
+            }
+          },
+          {
+            "id": "l1",
+            "kind": "wynika",
+            "a": "smierc_z",
+            "b": "poczecie_z",
+            "text": "ten sam dzień"
+          },
+          {
+            "id": "l2",
+            "kind": "wynika",
+            "a": "smierc_w",
+            "b": "poczecie_w",
+            "text": "ten sam dzień"
+          },
+          {
+            "id": "l3",
+            "kind": "wynika",
+            "a": "poczecie_z",
+            "b": "narodzenie_z",
+            "text": "+ 9 miesięcy"
+          },
+          {
+            "id": "l4",
+            "kind": "wynika",
+            "a": "poczecie_w",
+            "b": "narodzenie_w",
+            "text": "+ 9 miesięcy"
+          },
+          {
+            "id": "l5",
+            "kind": "wynika",
+            "a": "narodzenie_z",
+            "b": "objawienie",
+            "text": "+ 12 dni"
+          }
+        ],
+        "space": {
+          "kind": "free"
+        },
+        "kernel": {
+          "type": "rules",
+          "transforms": [
+            {
+              "id": "poczecie_z",
+              "from": [
+                "smierc_z"
+              ],
+              "when": "poczecie_z.date == ''",
+              "change": [
+                {
+                  "target": "poczecie_z",
+                  "dates": {
+                    "date": {
+                      "of": "smierc_z.date"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "poczecie_w",
+              "from": [
+                "smierc_w"
+              ],
+              "when": "poczecie_w.date == ''",
+              "change": [
+                {
+                  "target": "poczecie_w",
+                  "dates": {
+                    "date": {
+                      "of": "smierc_w.date"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "narodzenie_z",
+              "from": [
+                "poczecie_z"
+              ],
+              "when": "narodzenie_z.date == '' && poczecie_z.date != ''",
+              "change": [
+                {
+                  "target": "narodzenie_z",
+                  "dates": {
+                    "date": {
+                      "of": "poczecie_z.date",
+                      "months": 9
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "narodzenie_w",
+              "from": [
+                "poczecie_w"
+              ],
+              "when": "narodzenie_w.date == '' && poczecie_w.date != ''",
+              "change": [
+                {
+                  "target": "narodzenie_w",
+                  "dates": {
+                    "date": {
+                      "of": "poczecie_w.date",
+                      "months": 9
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "objawienie",
+              "from": [
+                "narodzenie_z"
+              ],
+              "when": "objawienie.date == '' && narodzenie_z.date != ''",
+              "change": [
+                {
+                  "target": "objawienie",
+                  "dates": {
+                    "date": {
+                      "of": "narodzenie_z.date",
+                      "days": 12
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "steps": [
+          {
+            "say": "Cała wyprowadzona data: z dnia śmierci Jezusa wynika dzień Bożego Narodzenia — na Zachodzie i na Wschodzie."
+          },
+          {
+            "show": [
+              "smierc_z"
+            ],
+            "focus": [
+              "smierc_z"
+            ],
+            "zoom": 2,
+            "highlight": [
+              "smierc_z"
+            ],
+            "say": "Zachód: Jezus umarł 25 marca."
+          },
+          {
+            "show": [
+              "smierc_z",
+              "poczecie_z"
+            ],
+            "focus": [
+              "smierc_z",
+              "poczecie_z"
+            ],
+            "zoom": 1.8,
+            "say": "Poczęcie przypada w ten sam dzień co śmierć: 25 marca."
+          },
+          {
+            "show": [
+              "poczecie_z",
+              "narodzenie_z"
+            ],
+            "focus": [
+              "poczecie_z",
+              "narodzenie_z"
+            ],
+            "zoom": 1.8,
+            "highlight": [
+              "narodzenie_z"
+            ],
+            "say": "25 marca + 9 miesięcy = 25 grudnia."
+          },
+          {
+            "show": [
+              "smierc_w",
+              "poczecie_w"
+            ],
+            "focus": [
+              "smierc_w",
+              "poczecie_w"
+            ],
+            "zoom": 1.8,
+            "say": "Wschód: śmierć 6 kwietnia, poczęcie tego samego dnia."
+          },
+          {
+            "show": [
+              "poczecie_w",
+              "narodzenie_w"
+            ],
+            "focus": [
+              "poczecie_w",
+              "narodzenie_w"
+            ],
+            "zoom": 1.8,
+            "highlight": [
+              "narodzenie_w"
+            ],
+            "say": "6 kwietnia + 9 miesięcy = 6 stycznia."
+          },
+          {
+            "show": [
+              "narodzenie_z",
+              "objawienie"
+            ],
+            "focus": [
+              "narodzenie_z",
+              "objawienie"
+            ],
+            "zoom": 1.8,
+            "highlight": [
+              "objawienie"
+            ],
+            "say": "Późniejsze święto: 25 grudnia + 12 dni = 6 stycznia, Objawienie Pańskie."
+          }
+        ]
+      },
+      "rules": [
+        {
+          "when": "narodzenie_z.date == '0030-12-25' && narodzenie_w.date == '0031-01-06' && objawienie.date == '0031-01-06'",
+          "goal": true,
+          "say": "Zachód: 25 grudnia, Wschód: 6 stycznia."
+        }
+      ]
+    }
+  },
+  "questions": []
+}

@@ -1,0 +1,282 @@
+/**
+ * 2026-12-18 (Part C5 of the owner's spec) — TASKS ON A SCENE in the question form `interactive`. A task is graded by the
+ * STATE of the scene (`pages/motion/scene/task.ts`: tapped part, cards on callouts, order, connections with signs, the
+ * kernel's values), never by pixels — so every correct solution counts, not only the author's.
+ *
+ * <code>
+ *   "sceneTask": { "kind": "point",   "answer": "r2" }                              the id of the part (or a list: any of them)
+ *               { "kind": "error",   "answer": "w3" }                               find the error: the id of the wrong part
+ *               { "kind": "label",   "cards": { "c1": "k1", "c2": ["k2", "k3"] } }  callout id → the card (or any of several)
+ *               { "kind": "order",   "order": ["a", "b", "c"], "orders": [[…]], "cyclic": true, "of": ["a", "b", "c"] }
+ *               { "kind": "connect", "goal": "abs(a1.reading - r2.through) < 0.001 && abs(r2.through) > 0.01",
+ *                                    "edges": [{ "a": "x.out", "b": "y", "sort": "arrow", "sign": 1, "kind": "wynika" }],
+ *                                    "solved": { "connect": [{ "kind": "przewod", "a": "a1.b", "b": "r2.a" }], "remove": ["w3"] } }
+ *   all kinds:   "explain": "@name"   a named scene (`graphics`) for the explanation (else the question's own scene)
+ * </code>
+ * The learner's answer carries `given.scene = { tapped, cards }` next to `vars` and `world` (the built state: ends and order).
+ * Grading replays `given.world` through the world's rules (`new Program(live, { replay })`), then reads the state.
+ */
+
+import { t } from '../core/i18n';
+import { isObject } from '../core/jsonKit';
+import { Program } from '../pages/motion/liveRun';
+import type { Live } from '../pages/motion/liveModel';
+import type { ThingShot, WorldShot } from '../pages/motion/liveThings';
+import { edgeKey, placeCard, sceneState, type SceneEdge } from '../pages/motion/scene/task';
+
+export const SCENE_TASK_KINDS = ['point', 'label', 'order', 'connect', 'error'] as const;
+export type SceneTaskKind = (typeof SCENE_TASK_KINDS)[number];
+
+export interface ExpectedEdge {
+  readonly a: string;
+  readonly b: string;
+  readonly sort: string | null;
+  readonly sign: number | null;
+  /** The kind of connection to draw (for the solution shown in the explanation). */
+  readonly kind: string | null;
+}
+
+export interface SceneSolved {
+  readonly connect: readonly { readonly kind: string; readonly a: string; readonly b: string }[];
+  readonly remove: readonly string[];
+}
+
+export interface SceneTaskSpec {
+  readonly kind: SceneTaskKind;
+  /** point, error: the accepted ids. */
+  readonly answer: readonly string[];
+  /** label: callout id → accepted card ids. */
+  readonly cards: Readonly<Record<string, readonly string[]>>;
+  /** order: the accepted orders (the first is shown as the solution). */
+  readonly orders: readonly (readonly string[])[];
+  readonly cyclic: boolean;
+  /** order: which elements count (default: those of the first order). */
+  readonly of: readonly string[];
+  /** connect: the connections the learner has to add (when the goal alone is not enough). */
+  readonly edges: readonly ExpectedEdge[];
+  /** connect: a condition over the kernel's values — any correct circuit passes. */
+  readonly goal: string | null;
+  /** connect: how the author's solution is built (shown in the explanation); without it `edges` with a `kind`. */
+  readonly solved: SceneSolved | null;
+  /** The named scene of the explanation ("@name"). */
+  readonly explain: string | null;
+}
+
+/** What the learner left in the scene besides the world: the tapped part and the cards. */
+export interface SceneGiven {
+  readonly tapped: string | null;
+  readonly cards: Readonly<Record<string, string>>;
+}
+
+const str = (v: unknown, max = 80): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const strings = (v: unknown, max = 60): string[] => (Array.isArray(v) ? v : typeof v === 'string' ? [v] : []).map((x) => str(x, 40)).filter((x) => x !== '').slice(0, max);
+
+/** The task of a question (`data.sceneTask`) — `null`: none or not understood. */
+export function readSceneTask(value: unknown): SceneTaskSpec | null {
+  if (!isObject(value)) return null;
+  const kind = str(value.kind) as SceneTaskKind;
+  if (!(SCENE_TASK_KINDS as readonly string[]).includes(kind)) return null;
+  const cards: Record<string, string[]> = {};
+  if (isObject(value.cards)) for (const [k, v] of Object.entries(value.cards).slice(0, 40)) { const list = strings(v); if (list.length > 0) cards[k] = list; }
+  const orders = [Array.isArray(value.order) ? strings(value.order, 80) : [], ...(Array.isArray(value.orders) ? value.orders.map((o) => strings(o, 80)) : [])].filter((o) => o.length > 0);
+  const edges = (Array.isArray(value.edges) ? value.edges : []).slice(0, 60).flatMap((raw): ExpectedEdge[] => {
+    if (!isObject(raw) || str(raw.a) === '' || str(raw.b) === '') return [];
+    return [{ a: str(raw.a), b: str(raw.b), sort: str(raw.sort) || null, sign: typeof raw.sign === 'number' ? Math.sign(raw.sign) : null, kind: str(raw.kind) || null }];
+  });
+  const solvedRaw = isObject(value.solved) ? value.solved : null;
+  const solved: SceneSolved | null = solvedRaw === null ? null : {
+    connect: (Array.isArray(solvedRaw.connect) ? solvedRaw.connect : []).flatMap((c): SceneSolved['connect'][number][] => (isObject(c) && str(c.kind) !== '' && str(c.a) !== '' && str(c.b) !== '' ? [{ kind: str(c.kind), a: str(c.a), b: str(c.b) }] : [])),
+    remove: strings(solvedRaw.remove)
+  };
+  const goal = str(value.goal, 400).replace(/^=\s*/, '');
+  const task: SceneTaskSpec = {
+    kind, answer: strings(value.answer), cards, orders, cyclic: value.cyclic === true, of: strings(value.of, 80), edges, goal: goal === '' ? null : goal, solved,
+    explain: str(value.explain) || null
+  };
+  const usable = kind === 'point' || kind === 'error' ? task.answer.length > 0
+    : kind === 'label' ? Object.keys(cards).length > 0
+      : kind === 'order' ? orders.length > 0
+        : task.goal !== null || edges.length > 0;
+  return usable ? task : null;
+}
+
+/** The scene part of an answer (`given.scene`) — nothing tapped, no cards when missing. */
+export function readSceneGiven(given: unknown): SceneGiven {
+  const s = isObject(given) && isObject(given.scene) ? given.scene : {};
+  const cards: Record<string, string> = {};
+  if (isObject(s.cards)) for (const [k, v] of Object.entries(s.cards).slice(0, 40)) if (typeof v === 'string') cards[k] = v;
+  return { tapped: typeof s.tapped === 'string' ? s.tapped : null, cards };
+}
+
+/** What the grader found: the share right, and what to mark in the learner's version. */
+export interface TaskGrade {
+  readonly correct: boolean;
+  readonly correctness: number;
+  /** Ids (things) that are wrong in the learner's version — for the highlight in the explanation. */
+  readonly wrong: readonly string[];
+}
+
+const rotations = (list: readonly string[]): string[][] => list.map((_x, i) => [...list.slice(i), ...list.slice(0, i)]);
+
+/** Does the connection fit what the author expects (ends — wires without direction —, sort and sign where given)? */
+function edgeFits(want: ExpectedEdge, have: SceneEdge): boolean {
+  const directed = have.sort !== 'wire' && have.sort !== 'pipe' && have.sort !== 'bond';
+  const same = want.a === have.a && want.b === have.b;
+  const swapped = want.a === have.b && want.b === have.a;
+  return (same || (!directed && swapped)) && (want.sort === null || want.sort === have.sort) && (want.sign === null || want.sign === have.sign);
+}
+
+/**
+ * GRADE THE STATE. `program`: the learner's world replayed (`new Program(live, { replay })`, settled); `start`: the same
+ * drawing without the replay (the connections that were there from the beginning do not count).
+ */
+export function gradeSceneTask(task: SceneTaskSpec, program: Program, start: Program, given: SceneGiven): TaskGrade {
+  const scene = program.world?.scene ?? null;
+  if (scene === null) return { correct: false, correctness: 0, wrong: [] };
+  program.settle();
+  switch (task.kind) {
+    case 'point':
+    case 'error': {
+      const ok = given.tapped !== null && task.answer.includes(given.tapped);
+      return { correct: ok, correctness: ok ? 1 : 0, wrong: ok || given.tapped === null ? [] : [given.tapped] };
+    }
+    case 'label': {
+      const slots = Object.keys(task.cards);
+      let right = 0;
+      const wrong: string[] = [];
+      for (const slot of slots) {
+        if (task.cards[slot]!.includes(given.cards[slot] ?? '')) right += 1;
+        else { const to = scene.spec.callouts.find((c) => c.id === slot)?.to; if (to !== undefined) wrong.push(to); }
+      }
+      return { correct: right === slots.length, correctness: right / slots.length, wrong };
+    }
+    case 'order': {
+      const of = task.of.length > 0 ? task.of : task.orders[0]!;
+      const have = sceneState(program).order.filter((id) => of.includes(id));
+      let best = -1;
+      let bestOrder: readonly string[] = of;
+      for (const want of task.orders) {
+        for (const o of task.cyclic ? rotations(want) : [[...want]]) {
+          const share = o.filter((id, i) => have[i] === id).length;
+          if (share > best) { best = share; bestOrder = o; }
+        }
+      }
+      const wrong = have.filter((id, i) => bestOrder[i] !== id);
+      const ok = have.length === bestOrder.length && wrong.length === 0;
+      return { correct: ok, correctness: ok ? 1 : best / Math.max(1, bestOrder.length), wrong };
+    }
+    case 'connect': {
+      if (task.edges.length === 0) return { correct: true, correctness: 1, wrong: [] };
+      /* The connections that were not there at the start — the learner's. */
+      const left = new Map<string, number>();
+      for (const e of sceneState(start).edges) left.set(edgeKey(e), (left.get(edgeKey(e)) ?? 0) + 1);
+      const added = sceneState(program).edges.filter((e) => { const k = edgeKey(e); const n = left.get(k) ?? 0; if (n > 0) { left.set(k, n - 1); return false; } return true; });
+      const free = [...added];
+      let matched = 0;
+      for (const want of task.edges) {
+        const at = free.findIndex((h) => edgeFits(want, h));
+        if (at >= 0) { matched += 1; free.splice(at, 1); }
+      }
+      const total = Math.max(task.edges.length, added.length);
+      const ok = matched === task.edges.length && free.length === 0;
+      return { correct: ok, correctness: ok ? 1 : matched / Math.max(1, total), wrong: free.map((e) => e.id) };
+    }
+  }
+}
+
+/** The task's goal as the question's goal (a computed condition runs through the kernel like any goal of a drawing). */
+export const sceneTaskGoal = (task: SceneTaskSpec | null): string | null => task?.goal ?? null;
+
+/** Put what the learner left (tapped part, cards) into a program's scene — for grading and for showing. */
+export function applySceneGiven(program: Program, given: SceneGiven): void {
+  const scene = program.world?.scene ?? null;
+  if (scene === null) return;
+  scene.tapped = given.tapped;
+  for (const [callout, card] of Object.entries(given.cards)) placeCard(program, card, callout);
+}
+
+/** The scene state of a program as an answer's `scene` part (what the learner tapped and labelled). */
+export function sceneGivenOf(program: Program | null): SceneGiven | null {
+  if (program === null || program.world?.scene == null) return null;
+  const s = sceneState(program);
+  return { tapped: s.tapped, cards: s.cards };
+}
+
+/* -- the solution -------------------------------------------------------------------------------------------------------- */
+
+const withFixed = (live: Live | null, fixed: Readonly<Record<string, number>>): Program => new Program(live, { fixed });
+
+/**
+ * THE AUTHOR'S SOLUTION AS AN ANSWER (`vars`, `world`, `scene`): a tap, cards on callouts, the elements in order, wires
+ * drawn (`solved`, or `edges` with a `kind`). `null`: the task has no solution that can be built (a goal alone).
+ */
+export function solutionGiven(task: SceneTaskSpec, live: Live | null, fixed: Readonly<Record<string, number>>): { readonly world: WorldShot | null; readonly scene: SceneGiven } | null {
+  const none: SceneGiven = { tapped: null, cards: {} };
+  switch (task.kind) {
+    case 'point':
+    case 'error': return { world: null, scene: { tapped: task.answer[0] ?? null, cards: {} } };
+    case 'label': return { world: null, scene: { tapped: null, cards: Object.fromEntries(Object.entries(task.cards).map(([k, v]) => [k, v[0]!])) } };
+    case 'order': {
+      const p = withFixed(live, fixed);
+      const shot = p.worldSnapshot();
+      if (shot === null) return null;
+      const want = task.orders[0]!;
+      const elements = shot.things.filter((s) => s.ends === undefined);
+      const sorted: ThingShot[] = [...elements].sort((a, b) => {
+        const ia = want.indexOf(a.id);
+        const ib = want.indexOf(b.id);
+        return (ia < 0 ? 1e6 : ia) - (ib < 0 ? 1e6 : ib);
+      });
+      return { world: { things: [...sorted, ...shot.things.filter((s) => s.ends !== undefined)] }, scene: none };
+    }
+    case 'connect': {
+      const p = withFixed(live, fixed);
+      const world = p.world;
+      if (world === null) return null;
+      const plan = task.solved ?? (task.edges.every((e) => e.kind !== null)
+        ? { connect: task.edges.map((e) => ({ kind: e.kind!, a: e.a, b: e.b })), remove: [] } : null);
+      if (plan === null) return null;
+      for (const id of plan.remove) { const th = world.get(id); if (th !== undefined) p.workshop?.removeThing(th); }
+      for (const c of plan.connect) p.workshop?.connect(c.kind, c.a, c.b);
+      p.settle();
+      return { world: p.worldSnapshot(), scene: none };
+    }
+  }
+}
+
+/* -- words --------------------------------------------------------------------------------------------------------------- */
+
+/** The solution of a task in words ("Odpowiedź: …") — the names of the parts are their own words. */
+export function sceneTaskText(task: SceneTaskSpec, live: Live | null, fixed: Readonly<Record<string, number>>): string {
+  const p = withFixed(live, fixed);
+  const scene = p.world?.scene ?? null;
+  const name = (id: string): string => { const th = p.world?.get(id); return th === undefined || scene === null ? id : scene.textOf(th); };
+  const card = (id: string): string => scene?.spec.cards.find((c) => c.id === id)?.text ?? id;
+  switch (task.kind) {
+    case 'point':
+    case 'error': return task.answer.map(name).join(' / ');
+    case 'label': return Object.entries(task.cards).map(([slot, cs]) => `${name(scene?.spec.callouts.find((c) => c.id === slot)?.to ?? slot)} = ${card(cs[0]!)}`).join('; ');
+    case 'order': return task.orders[0]!.map(name).join(' → ');
+    case 'connect': {
+      if (task.edges.length > 0) return task.edges.map((e) => `${name(e.a.split('.')[0]!)} ${e.sign === null || e.sign === 0 ? '→' : e.sign > 0 ? '+' : '−'} ${name(e.b.split('.')[0]!)}`).join('; ');
+      return t('cogitaScene.connectGoal');
+    }
+  }
+}
+
+
+/** What the learner answered, in words (tapped part, cards, order) — connections are described by the world's changes. */
+export function sceneGivenText(task: SceneTaskSpec, live: Live | null, fixed: Readonly<Record<string, number>>, given: unknown, world: WorldShot | null): string {
+  const seen = readSceneGiven(given);
+  const p = new Program(live, { fixed, replay: world });
+  const scene = p.world?.scene ?? null;
+  if (scene === null) return '';
+  const name = (id: string): string => { const th = p.world?.get(id); return th === undefined ? id : scene.textOf(th); };
+  switch (task.kind) {
+    case 'point':
+    case 'error': return seen.tapped === null ? '' : name(seen.tapped);
+    case 'label': return Object.entries(seen.cards).map(([slot, c]) => `${name(scene.spec.callouts.find((x) => x.id === slot)?.to ?? slot)} = ${scene.spec.cards.find((x) => x.id === c)?.text ?? c}`).join('; ');
+    case 'order': { const of = task.of.length > 0 ? task.of : task.orders[0]!; return sceneState(p).order.filter((id) => of.includes(id)).map(name).join(' → '); }
+    case 'connect': return '';
+  }
+}

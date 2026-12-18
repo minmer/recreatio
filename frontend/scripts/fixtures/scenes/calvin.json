@@ -1,0 +1,647 @@
+{
+  "fixture": "calvin",
+  "note": "Cykl Calvina na okręgu (przestrzeń „ring”): stacje, wejścia i wyjścia na zewnątrz. Zadanie: ułóż stacje we właściwej kolejności (cykl nie ma początku — liczy się obrót).",
+  "scenes": {
+    "cycle": {
+      "size": [
+        330,
+        330
+      ],
+      "alt": "Cykl Calvina: pięć stacji na okręgu, wejścia CO₂, ATP, NADPH i wyjścia",
+      "elements": [
+        {
+          "type": "world"
+        }
+      ],
+      "world": {
+        "kinds": [
+          {
+            "name": "stacja",
+            "label": "Stacja",
+            "box": [
+              56,
+              24
+            ],
+            "port": "st",
+            "can": {
+              "drag": true
+            }
+          },
+          {
+            "name": "wejscie",
+            "label": "Wejście",
+            "box": [
+              34,
+              20
+            ],
+            "port": "in"
+          },
+          {
+            "name": "wyjscie",
+            "label": "Wyjście",
+            "box": [
+              34,
+              20
+            ],
+            "port": "out"
+          },
+          {
+            "name": "dalej",
+            "label": "dalej",
+            "link": {
+              "sort": "arrow"
+            }
+          }
+        ],
+        "things": [
+          {
+            "id": "rubp",
+            "kind": "stacja",
+            "text": "RuBP",
+            "data": {
+              "role": "station"
+            }
+          },
+          {
+            "id": "pga",
+            "kind": "stacja",
+            "text": "3-PGA",
+            "data": {
+              "role": "station"
+            }
+          },
+          {
+            "id": "bpg",
+            "kind": "stacja",
+            "text": "1,3-BPG",
+            "data": {
+              "role": "station"
+            }
+          },
+          {
+            "id": "g3p",
+            "kind": "stacja",
+            "text": "G3P",
+            "data": {
+              "role": "station"
+            }
+          },
+          {
+            "id": "ru5p",
+            "kind": "stacja",
+            "text": "Ru5P",
+            "data": {
+              "role": "station"
+            }
+          },
+          {
+            "id": "co2",
+            "kind": "wejscie",
+            "text": "CO₂",
+            "data": {
+              "role": "input"
+            }
+          },
+          {
+            "id": "atp1",
+            "kind": "wejscie",
+            "text": "ATP",
+            "data": {
+              "role": "input"
+            }
+          },
+          {
+            "id": "nadph",
+            "kind": "wejscie",
+            "text": "NADPH",
+            "data": {
+              "role": "input"
+            }
+          },
+          {
+            "id": "atp2",
+            "kind": "wejscie",
+            "text": "ATP",
+            "data": {
+              "role": "input"
+            }
+          },
+          {
+            "id": "cukier",
+            "kind": "wyjscie",
+            "text": "Cukier",
+            "data": {
+              "role": "output"
+            }
+          },
+          {
+            "id": "adp",
+            "kind": "wyjscie",
+            "text": "ADP",
+            "data": {
+              "role": "output"
+            }
+          },
+          {
+            "id": "i1",
+            "kind": "dalej",
+            "a": "co2",
+            "b": "rubp"
+          },
+          {
+            "id": "i2",
+            "kind": "dalej",
+            "a": "atp1",
+            "b": "pga"
+          },
+          {
+            "id": "i3",
+            "kind": "dalej",
+            "a": "nadph",
+            "b": "bpg"
+          },
+          {
+            "id": "i4",
+            "kind": "dalej",
+            "a": "atp2",
+            "b": "ru5p"
+          },
+          {
+            "id": "o1",
+            "kind": "dalej",
+            "a": "g3p",
+            "b": "cukier"
+          },
+          {
+            "id": "o2",
+            "kind": "dalej",
+            "a": "ru5p",
+            "b": "adp"
+          },
+          {
+            "id": "n0",
+            "kind": "dalej",
+            "a": "rubp",
+            "b": "pga"
+          },
+          {
+            "id": "n1",
+            "kind": "dalej",
+            "a": "pga",
+            "b": "bpg"
+          },
+          {
+            "id": "n2",
+            "kind": "dalej",
+            "a": "bpg",
+            "b": "g3p"
+          },
+          {
+            "id": "n3",
+            "kind": "dalej",
+            "a": "g3p",
+            "b": "ru5p"
+          },
+          {
+            "id": "n4",
+            "kind": "dalej",
+            "a": "ru5p",
+            "b": "rubp"
+          }
+        ],
+        "space": {
+          "kind": "ring",
+          "gap": 6
+        },
+        "steps": [
+          {
+            "say": "Cykl Calvina krąży zgodnie z ruchem wskazówek zegara."
+          },
+          {
+            "highlight": [
+              "rubp",
+              "co2"
+            ],
+            "say": "RuBP wiąże CO₂."
+          }
+        ]
+      }
+    },
+    "puzzle": {
+      "size": [
+        330,
+        330
+      ],
+      "alt": "Cykl Calvina: pięć stacji na okręgu, wejścia CO₂, ATP, NADPH i wyjścia",
+      "elements": [
+        {
+          "type": "world"
+        }
+      ],
+      "world": {
+        "kinds": [
+          {
+            "name": "stacja",
+            "label": "Stacja",
+            "box": [
+              56,
+              24
+            ],
+            "port": "st",
+            "can": {
+              "drag": true
+            }
+          },
+          {
+            "name": "wejscie",
+            "label": "Wejście",
+            "box": [
+              34,
+              20
+            ],
+            "port": "in"
+          },
+          {
+            "name": "wyjscie",
+            "label": "Wyjście",
+            "box": [
+              34,
+              20
+            ],
+            "port": "out"
+          },
+          {
+            "name": "dalej",
+            "label": "dalej",
+            "link": {
+              "sort": "arrow"
+            }
+          }
+        ],
+        "things": [
+          {
+            "id": "rubp",
+            "kind": "stacja",
+            "text": "RuBP",
+            "data": {
+              "role": "station"
+            }
+          },
+          {
+            "id": "g3p",
+            "kind": "stacja",
+            "text": "G3P",
+            "data": {
+              "role": "station"
+            }
+          },
+          {
+            "id": "pga",
+            "kind": "stacja",
+            "text": "3-PGA",
+            "data": {
+              "role": "station"
+            }
+          },
+          {
+            "id": "ru5p",
+            "kind": "stacja",
+            "text": "Ru5P",
+            "data": {
+              "role": "station"
+            }
+          },
+          {
+            "id": "bpg",
+            "kind": "stacja",
+            "text": "1,3-BPG",
+            "data": {
+              "role": "station"
+            }
+          },
+          {
+            "id": "co2",
+            "kind": "wejscie",
+            "text": "CO₂",
+            "data": {
+              "role": "input"
+            }
+          },
+          {
+            "id": "atp1",
+            "kind": "wejscie",
+            "text": "ATP",
+            "data": {
+              "role": "input"
+            }
+          },
+          {
+            "id": "nadph",
+            "kind": "wejscie",
+            "text": "NADPH",
+            "data": {
+              "role": "input"
+            }
+          },
+          {
+            "id": "atp2",
+            "kind": "wejscie",
+            "text": "ATP",
+            "data": {
+              "role": "input"
+            }
+          },
+          {
+            "id": "cukier",
+            "kind": "wyjscie",
+            "text": "Cukier",
+            "data": {
+              "role": "output"
+            }
+          },
+          {
+            "id": "adp",
+            "kind": "wyjscie",
+            "text": "ADP",
+            "data": {
+              "role": "output"
+            }
+          },
+          {
+            "id": "i1",
+            "kind": "dalej",
+            "a": "co2",
+            "b": "rubp"
+          },
+          {
+            "id": "i2",
+            "kind": "dalej",
+            "a": "atp1",
+            "b": "pga"
+          },
+          {
+            "id": "i3",
+            "kind": "dalej",
+            "a": "nadph",
+            "b": "bpg"
+          },
+          {
+            "id": "i4",
+            "kind": "dalej",
+            "a": "atp2",
+            "b": "ru5p"
+          },
+          {
+            "id": "o1",
+            "kind": "dalej",
+            "a": "g3p",
+            "b": "cukier"
+          },
+          {
+            "id": "o2",
+            "kind": "dalej",
+            "a": "ru5p",
+            "b": "adp"
+          }
+        ],
+        "space": {
+          "kind": "ring",
+          "gap": 6
+        },
+        "steps": [
+          {
+            "say": "Cykl Calvina krąży zgodnie z ruchem wskazówek zegara."
+          },
+          {
+            "highlight": [
+              "rubp",
+              "co2"
+            ],
+            "say": "RuBP wiąże CO₂."
+          }
+        ]
+      }
+    }
+  },
+  "questions": [
+    {
+      "form": "interactive",
+      "group": "calvin-kolejnosc",
+      "prompt": "Przeciągnij stacje cyklu Calvina tak, aby szły po kolei zgodnie z ruchem wskazówek zegara (zacznij gdzie chcesz).",
+      "drawing": {
+        "size": [
+          330,
+          330
+        ],
+        "alt": "Cykl Calvina: pięć stacji na okręgu, wejścia CO₂, ATP, NADPH i wyjścia",
+        "elements": [
+          {
+            "type": "world"
+          }
+        ],
+        "world": {
+          "kinds": [
+            {
+              "name": "stacja",
+              "label": "Stacja",
+              "box": [
+                56,
+                24
+              ],
+              "port": "st",
+              "can": {
+                "drag": true
+              }
+            },
+            {
+              "name": "wejscie",
+              "label": "Wejście",
+              "box": [
+                34,
+                20
+              ],
+              "port": "in"
+            },
+            {
+              "name": "wyjscie",
+              "label": "Wyjście",
+              "box": [
+                34,
+                20
+              ],
+              "port": "out"
+            },
+            {
+              "name": "dalej",
+              "label": "dalej",
+              "link": {
+                "sort": "arrow"
+              }
+            }
+          ],
+          "things": [
+            {
+              "id": "rubp",
+              "kind": "stacja",
+              "text": "RuBP",
+              "data": {
+                "role": "station"
+              }
+            },
+            {
+              "id": "g3p",
+              "kind": "stacja",
+              "text": "G3P",
+              "data": {
+                "role": "station"
+              }
+            },
+            {
+              "id": "pga",
+              "kind": "stacja",
+              "text": "3-PGA",
+              "data": {
+                "role": "station"
+              }
+            },
+            {
+              "id": "ru5p",
+              "kind": "stacja",
+              "text": "Ru5P",
+              "data": {
+                "role": "station"
+              }
+            },
+            {
+              "id": "bpg",
+              "kind": "stacja",
+              "text": "1,3-BPG",
+              "data": {
+                "role": "station"
+              }
+            },
+            {
+              "id": "co2",
+              "kind": "wejscie",
+              "text": "CO₂",
+              "data": {
+                "role": "input"
+              }
+            },
+            {
+              "id": "atp1",
+              "kind": "wejscie",
+              "text": "ATP",
+              "data": {
+                "role": "input"
+              }
+            },
+            {
+              "id": "nadph",
+              "kind": "wejscie",
+              "text": "NADPH",
+              "data": {
+                "role": "input"
+              }
+            },
+            {
+              "id": "atp2",
+              "kind": "wejscie",
+              "text": "ATP",
+              "data": {
+                "role": "input"
+              }
+            },
+            {
+              "id": "cukier",
+              "kind": "wyjscie",
+              "text": "Cukier",
+              "data": {
+                "role": "output"
+              }
+            },
+            {
+              "id": "adp",
+              "kind": "wyjscie",
+              "text": "ADP",
+              "data": {
+                "role": "output"
+              }
+            },
+            {
+              "id": "i1",
+              "kind": "dalej",
+              "a": "co2",
+              "b": "rubp"
+            },
+            {
+              "id": "i2",
+              "kind": "dalej",
+              "a": "atp1",
+              "b": "pga"
+            },
+            {
+              "id": "i3",
+              "kind": "dalej",
+              "a": "nadph",
+              "b": "bpg"
+            },
+            {
+              "id": "i4",
+              "kind": "dalej",
+              "a": "atp2",
+              "b": "ru5p"
+            },
+            {
+              "id": "o1",
+              "kind": "dalej",
+              "a": "g3p",
+              "b": "cukier"
+            },
+            {
+              "id": "o2",
+              "kind": "dalej",
+              "a": "ru5p",
+              "b": "adp"
+            }
+          ],
+          "space": {
+            "kind": "ring",
+            "gap": 6
+          },
+          "steps": [
+            {
+              "say": "Cykl Calvina krąży zgodnie z ruchem wskazówek zegara."
+            },
+            {
+              "highlight": [
+                "rubp",
+                "co2"
+              ],
+              "say": "RuBP wiąże CO₂."
+            }
+          ]
+        }
+      },
+      "sceneTask": {
+        "kind": "order",
+        "order": [
+          "rubp",
+          "pga",
+          "bpg",
+          "g3p",
+          "ru5p"
+        ],
+        "of": [
+          "rubp",
+          "pga",
+          "bpg",
+          "g3p",
+          "ru5p"
+        ],
+        "cyclic": true
+      },
+      "explanation": "RuBP wiąże CO₂ i rozpada się do 3-PGA; ATP daje 1,3-BPG, NADPH — G3P; z G3P odtwarza się Ru5P, a ATP zamyka cykl w RuBP."
+    }
+  ]
+}

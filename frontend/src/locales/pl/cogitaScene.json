@@ -1,0 +1,9 @@
+{
+  "mine": "Twoja wersja",
+  "right": "Poprawna wersja",
+  "solution": "Rozwiązanie",
+  "notSolved": "Rozwiązanie autora nie spełnia własnego zadania",
+  "unreadable": "Zadanie na scenie (sceneTask) jest niezrozumiałe — brakuje rodzaju, odpowiedzi albo warunku",
+  "legend": "Wyróżnione są miejsca, w których wersje się różnią.",
+  "connectGoal": "Taki układ, w którym spełniony jest warunek zadania (każdy poprawny układ się liczy)."
+}

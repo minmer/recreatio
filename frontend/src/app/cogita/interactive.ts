@@ -40,6 +40,7 @@ import { readShot, type WorldShot } from '../pages/motion/liveThings';
 import type { Outcome } from './check';
 import { t } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
+import { applySceneGiven, gradeSceneTask, readSceneGiven, readSceneTask, sceneGivenText, sceneTaskText, type SceneTaskSpec } from './sceneTask';
 
 export interface InteractiveSpec {
   readonly form: 'interactive';
@@ -61,6 +62,11 @@ export interface InteractiveSpec {
    * Treffen, gewertet wird bei „Sprawdź"; "submit" — beim Ausprobieren verrät nichts das Ziel, erst „Sprawdź" wertet.
    */
   readonly check?: 'live' | 'submit';
+  /**
+   * 2026-12-18 (Part C5) — a TASK ON A SCENE (point, label, order, connect, find the error), graded by the scene's state
+   * through the kernel (`sceneTask.ts`). Optional and additive: without it the question is graded as before.
+   */
+  readonly sceneTask?: SceneTaskSpec;
 }
 
 /** 2026-11-05 (Prompt 23, D2) — der versteckte Zähler der Ziele nacheinander (wie weit die Reihe ist). */
@@ -117,14 +123,16 @@ export function interactiveSpec(data: Readonly<Record<string, unknown>>, rng: ()
   const drawing = drawingOfText(text);
   if (drawing === null) return null;
   const fixed = new Program(drawing.live, { random: rng }).drawn();
-  const goal = typeof data.goal === 'string' && data.goal.trim() !== '' ? data.goal.trim().replace(/^=\s*/, '') : null;
+  const sceneTask = readSceneTask(data.sceneTask);
+  const goal = typeof data.goal === 'string' && data.goal.trim() !== '' ? data.goal.trim().replace(/^=\s*/, '') : sceneTask?.goal ?? null;
   const own = readSolution(data.solution);
   const solve = drawing.live?.task?.solve ?? {};
   /* 2026-11-05 (Prompt 23, D2) — Ziele nacheinander und wann gewertet wird. */
   const goals = Array.isArray(data.goals) ? data.goals.filter((g): g is string => typeof g === 'string' && g.trim() !== '').map((g) => g.trim().replace(/^=\s*/, '')) : [];
   return {
     form: 'interactive', drawing: text, goal, fixed, solution: own ?? (Object.keys(solve).length === 0 ? null : solve),
-    ...(goals.length === 0 ? {} : { goals }), ...(data.check === 'submit' ? { check: 'submit' as const } : {})
+    ...(goals.length === 0 ? {} : { goals }), ...(data.check === 'submit' ? { check: 'submit' as const } : {}),
+    ...(sceneTask === null ? {} : { sceneTask })
   };
 }
 
@@ -227,12 +235,22 @@ export function solutionWorld(spec: InteractiveSpec): WorldShot | null {
  */
 export function checkInteractive(spec: InteractiveSpec, given: unknown): Outcome {
   const values = answerValues(spec, given);
-  const expected = solutionText(spec) ?? t('cogitaData.interactive.goalReached');
-  if (values === null) return { correct: false, correctness: 0, answered: false, expected };
   const drawing = drawingOfText(spec.drawing);
+  const task = spec.sceneTask ?? null;
+  const expected = (task !== null && drawing !== null ? sceneTaskText(task, drawing.live, spec.fixed) : solutionText(spec)) ?? t('cogitaData.interactive.goalReached');
+  if (values === null) return { correct: false, correctness: 0, answered: false, expected };
   if (drawing === null) return { correct: false, correctness: 0, answered: true, expected };
   const program = new Program(liveWithGoals(drawing.live, spec), { fixed: values, replay: answerWorld(given) });
-  if (!program.hasGoal()) return { correct: true, correctness: 1, answered: true, expected };
+  /* 2026-12-18 — a task on a scene: graded by the state (tapped part, cards, order, connections), for "connect" then the goal through the kernel. */
+  let share = 1;
+  if (task !== null) {
+    const seen = readSceneGiven(given);
+    applySceneGiven(program, seen);
+    const grade = gradeSceneTask(task, program, new Program(drawing.live, { fixed: values }), seen);
+    if (!grade.correct) return { correct: false, correctness: grade.correctness, answered: true, expected };
+    share = grade.correctness;
+  }
+  if (!program.hasGoal()) return { correct: true, correctness: share, answered: true, expected };
   /* Eine Regel der Welt gebrochen (zu viele Züge): falsch, gleich, wohin es führt. */
   if (program.broken() !== null) return { correct: false, correctness: 0, answered: true, expected };
   const reached = program.runToEnd();
@@ -308,7 +326,8 @@ export function givenValuesText(spec: InteractiveSpec, given: unknown): string {
   const drawing = drawingOfText(spec.drawing);
   if (vars === null || drawing === null) return '';
   const world = answerWorld(given);
-  return [describeValues(spec.drawing, vars, adjustable(drawing, spec.fixed)), world === null ? '' : worldChangesText(spec, drawing, world)]
+  const taskText = spec.sceneTask === undefined ? '' : sceneGivenText(spec.sceneTask, drawing.live, spec.fixed, given, world);
+  return [taskText, describeValues(spec.drawing, vars, adjustable(drawing, spec.fixed)), world === null || spec.sceneTask?.kind === 'order' ? '' : worldChangesText(spec, drawing, world)]
     .filter((x) => x !== '').join('; ');
 }
 
@@ -324,8 +343,9 @@ export function stripInteractive(spec: InteractiveSpec): InteractiveSpec {
     const value = JSON.parse(spec.drawing) as Record<string, unknown>;
     if (Array.isArray(value.rules)) drawing = JSON.stringify({ ...value, rules: value.rules.filter((r) => !(isObject(r) && r.goal === true)) });
   } catch { /* bleibt, wie es ist — es zeichnet dann eben nichts */ }
-  return { ...spec, drawing, goal: null, solution: null };
+  const { sceneTask: _hidden, ...open } = spec;
+  return { ...open, drawing, goal: null, solution: null };
 }
 
 /** Was der Fingerabdruck sieht: das Bild, das Ziel, die Lösung — nicht den Zufall dieses Versuchs. */
-export const interactiveExpected = (spec: InteractiveSpec): unknown => ({ f: 'interactive', d: spec.drawing, g: spec.goal, s: spec.solution });
+export const interactiveExpected = (spec: InteractiveSpec): unknown => ({ f: 'interactive', d: spec.drawing, g: spec.goal, s: spec.solution, ...(spec.sceneTask === undefined ? {} : { k: spec.sceneTask }) });

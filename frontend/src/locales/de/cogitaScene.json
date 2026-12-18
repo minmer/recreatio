@@ -1,0 +1,9 @@
+{
+  "mine": "Deine Fassung",
+  "right": "Richtige Fassung",
+  "solution": "Lösung",
+  "notSolved": "Die Lösung der Aufgabe besteht ihre eigene Prüfung nicht",
+  "unreadable": "Die Aufgabe an der Szene (sceneTask) ist unverständlich — Art, Antwort oder Bedingung fehlt",
+  "legend": "Die Stellen, an denen sich die Fassungen unterscheiden, sind hervorgehoben.",
+  "connectGoal": "Jede Anordnung, in der die Bedingung der Aufgabe gilt (jede richtige Anordnung zählt)."
+}

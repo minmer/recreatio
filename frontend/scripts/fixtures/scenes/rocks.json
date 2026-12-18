@@ -1,0 +1,250 @@
+{
+  "fixture": "rocks",
+  "note": "Przekrój skał z uskokiem i żyłą (przestrzeń „layers”): warstwy od góry do dołu. Zadanie: ułóż zdarzenia od najmłodszego do najstarszego.",
+  "scenes": {
+    "section": {
+      "size": [
+        330,
+        300
+      ],
+      "alt": "Przekrój skał: warstwy, uskok i żyła — zdarzenia ułożone od najmłodszego (góra) do najstarszego (dół)",
+      "elements": [
+        {
+          "type": "world"
+        }
+      ],
+      "world": {
+        "kinds": [
+          {
+            "name": "zdarzenie",
+            "label": "Zdarzenie",
+            "box": [
+              180,
+              30
+            ],
+            "can": {
+              "drag": true
+            },
+            "props": [
+              {
+                "name": "value",
+                "value": 1,
+                "min": 1,
+                "max": 1
+              }
+            ]
+          }
+        ],
+        "things": [
+          {
+            "id": "gleba",
+            "kind": "zdarzenie",
+            "text": "Powstanie gleby"
+          },
+          {
+            "id": "zyla",
+            "kind": "zdarzenie",
+            "text": "Wtargnięcie żyły bazaltowej"
+          },
+          {
+            "id": "uskok",
+            "kind": "zdarzenie",
+            "text": "Uskok"
+          },
+          {
+            "id": "wapien",
+            "kind": "zdarzenie",
+            "text": "Osadzenie wapienia"
+          },
+          {
+            "id": "piaskowiec",
+            "kind": "zdarzenie",
+            "text": "Osadzenie piaskowca"
+          },
+          {
+            "id": "granit",
+            "kind": "zdarzenie",
+            "text": "Granit podłoża"
+          }
+        ],
+        "space": {
+          "kind": "layers"
+        },
+        "steps": [
+          {
+            "say": "Im wyżej, tym młodsze zdarzenie."
+          }
+        ]
+      }
+    },
+    "puzzle": {
+      "size": [
+        330,
+        300
+      ],
+      "alt": "Przekrój skał: warstwy, uskok i żyła — zdarzenia ułożone od najmłodszego (góra) do najstarszego (dół)",
+      "elements": [
+        {
+          "type": "world"
+        }
+      ],
+      "world": {
+        "kinds": [
+          {
+            "name": "zdarzenie",
+            "label": "Zdarzenie",
+            "box": [
+              180,
+              30
+            ],
+            "can": {
+              "drag": true
+            },
+            "props": [
+              {
+                "name": "value",
+                "value": 1,
+                "min": 1,
+                "max": 1
+              }
+            ]
+          }
+        ],
+        "things": [
+          {
+            "id": "wapien",
+            "kind": "zdarzenie",
+            "text": "Osadzenie wapienia"
+          },
+          {
+            "id": "gleba",
+            "kind": "zdarzenie",
+            "text": "Powstanie gleby"
+          },
+          {
+            "id": "granit",
+            "kind": "zdarzenie",
+            "text": "Granit podłoża"
+          },
+          {
+            "id": "uskok",
+            "kind": "zdarzenie",
+            "text": "Uskok"
+          },
+          {
+            "id": "piaskowiec",
+            "kind": "zdarzenie",
+            "text": "Osadzenie piaskowca"
+          },
+          {
+            "id": "zyla",
+            "kind": "zdarzenie",
+            "text": "Wtargnięcie żyły bazaltowej"
+          }
+        ],
+        "space": {
+          "kind": "layers"
+        },
+        "steps": [
+          {
+            "say": "Im wyżej, tym młodsze zdarzenie."
+          }
+        ]
+      }
+    }
+  },
+  "questions": [
+    {
+      "form": "interactive",
+      "group": "przekroj-kolejnosc",
+      "prompt": "Ułóż zdarzenia od najmłodszego (góra) do najstarszego (dół). Wskazówki: uskok przecina wapień i piaskowiec, ale nie glebę; żyła przecina uskok; granit jest pod wszystkim.",
+      "drawing": {
+        "size": [
+          330,
+          300
+        ],
+        "alt": "Przekrój skał: warstwy, uskok i żyła — zdarzenia ułożone od najmłodszego (góra) do najstarszego (dół)",
+        "elements": [
+          {
+            "type": "world"
+          }
+        ],
+        "world": {
+          "kinds": [
+            {
+              "name": "zdarzenie",
+              "label": "Zdarzenie",
+              "box": [
+                180,
+                30
+              ],
+              "can": {
+                "drag": true
+              },
+              "props": [
+                {
+                  "name": "value",
+                  "value": 1,
+                  "min": 1,
+                  "max": 1
+                }
+              ]
+            }
+          ],
+          "things": [
+            {
+              "id": "wapien",
+              "kind": "zdarzenie",
+              "text": "Osadzenie wapienia"
+            },
+            {
+              "id": "gleba",
+              "kind": "zdarzenie",
+              "text": "Powstanie gleby"
+            },
+            {
+              "id": "granit",
+              "kind": "zdarzenie",
+              "text": "Granit podłoża"
+            },
+            {
+              "id": "uskok",
+              "kind": "zdarzenie",
+              "text": "Uskok"
+            },
+            {
+              "id": "piaskowiec",
+              "kind": "zdarzenie",
+              "text": "Osadzenie piaskowca"
+            },
+            {
+              "id": "zyla",
+              "kind": "zdarzenie",
+              "text": "Wtargnięcie żyły bazaltowej"
+            }
+          ],
+          "space": {
+            "kind": "layers"
+          },
+          "steps": [
+            {
+              "say": "Im wyżej, tym młodsze zdarzenie."
+            }
+          ]
+        }
+      },
+      "sceneTask": {
+        "kind": "order",
+        "order": [
+          "gleba",
+          "zyla",
+          "uskok",
+          "wapien",
+          "piaskowiec",
+          "granit"
+        ]
+      },
+      "explanation": "Zasada przecinania: to, co przecina, jest młodsze od tego, co przecięte. Żyła przecina uskok, uskok przecina wapień i piaskowiec."
+    }
+  ]
+}
