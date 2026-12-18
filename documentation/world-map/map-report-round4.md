@@ -1,4 +1,6 @@
-# Regions view (test) — report, round 4: focus levels, growing towers, badges, one route kind
+# World map — report, round 4: focus levels, growing towers, badges, one route kind
+
+Historical: written while the map was a test view next to the classic map; since 2026-12-18 it is the only map (see ../world-model-and-scenes-report.md).
 
 Display-only, behind ☰ → "Widok: klasyczny / regiony (test)", stored nowhere. The classic map renders byte-identical
 before and after (pixel proof, plain and with a chosen tower). Learner data is unchanged. One new optional hint
@@ -78,7 +80,7 @@ and §11.3 and in the knowledge-base format (en/de/pl).
 
 ## Decision log
 
-`documentation/world-map/regions-decisions.md`, "Round 4", items 1–15, each with the rejected alternative. The main
+`documentation/world-map/map-decisions.md`, "Round 4", items 1–15, each with the rejected alternative. The main
 ones:
 - **Detail follows the focus level, not the zoom.** Mid-pinch at the overview, nothing finer than a region reacts.
 - **Nesting:** any region with sub-regions behaves as level 1, any region of towers as level 2.

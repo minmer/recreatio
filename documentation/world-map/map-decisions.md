@@ -1,4 +1,6 @@
-# Regions view ("regiony (test)") — decisions
+# World map — decisions
+
+Historical: written while the map was a test view next to the classic map; since 2026-12-18 it is the only map (see ../world-model-and-scenes-report.md).
 
 Append only; each agent adds its own section.
 

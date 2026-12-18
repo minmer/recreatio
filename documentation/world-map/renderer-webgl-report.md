@@ -1,5 +1,7 @@
 # World map renderer: WebGL (full) and Canvas 2D (simple): report
 
+Historical: the WebGL path described here (`worldmap/gl/wmGl.ts`) was replaced by the 3D model in `worldmap/map3d/` (see ../world-model-and-scenes-report.md).
+
 2026-12-18. Decisions, each with the alternative it rejected: [renderer-decisions.md](renderer-decisions.md).
 
 **Real phones were not tested.** All measurements come from headless Edge with SwiftShader (software WebGL) on a laptop, using small synthetic fixtures (`generatedWorld`). No real world was used.

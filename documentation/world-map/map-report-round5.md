@@ -1,4 +1,6 @@
-# Regions view (test) — report, round 5: terrain of effort, helpers, real growth, self-explaining map
+# World map — report, round 5: terrain of effort, helpers, real growth, self-explaining map
+
+Historical: written while the map was a test view next to the classic map; since 2026-12-18 it is the only map (see ../world-model-and-scenes-report.md).
 
 Still display-only, behind ☰ → "Widok: klasyczny / regiony (test)", and stored nowhere:
 - The classic map renders byte-identical before and after. This was proved again by comparing pixels, both plain and with a chosen tower.
@@ -6,7 +8,7 @@ Still display-only, behind ☰ → "Widok: klasyczny / regiony (test)", and stor
 - There are **no new `mapHints` keys**.
 - The island, territories, badges, flat towers that grow, labs, signposts, Start, fixed positions and the layout cache are kept.
 
-The decision log is in [regions-decisions.md](regions-decisions.md), section "Round 5". Each decision there names the alternative it replaced.
+The decision log is in [map-decisions.md](map-decisions.md), section "Round 5". Each decision there names the alternative it replaced.
 
 ## What changed
 

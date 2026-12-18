@@ -1,4 +1,6 @@
-# Regions view (test) — final report, round 3
+# World map — final report, round 3
+
+Historical: written while the map was a test view next to the classic map; since 2026-12-18 it is the only map (see ../world-model-and-scenes-report.md).
 
 Display-only alternative world map behind ☰ → "Widok: klasyczny / regiony (test)". The choice lives in memory only;
 every world opens in the classic view. The classic map is unchanged: a pixel comparison against the previous
@@ -9,7 +11,7 @@ and "Odbij blaknące" runs the normal review.
 Commits: dcb94ed98 (declarations, layer model, checks), 8a8c155da (one island, one camera), 555a85927 (layers and
 panels; committed by the owner together with other work), plus this report.
 
-Note: the task suggested `docs/regions-view-report.md`. `docs/` is the published build, so the report is here instead.
+Note: the task suggested `docs/map-report-round3.md`. `docs/` is the published build, so the report is here instead.
 
 ## What was built
 
@@ -111,7 +113,7 @@ is in `frontend/scripts/fixtures/regions-example.json`; it imports with 0 errors
 
 ## Decision log
 
-36 entries, each with the rejected alternative, in `documentation/world-map/regions-decisions.md`. The main ones:
+36 entries, each with the rejected alternative, in `documentation/world-map/map-decisions.md`. The main ones:
 - Everything goes in `mapHints`, nothing on the episode or worksheet documents. Their editors keep only the keys
   they know, so new keys would be lost on the next save.
 - The view reuses the classic renderer rather than SVG levels. That is what makes the heights and discs exactly the

@@ -90,7 +90,7 @@ Przebieg adaptacyjny (guide-stories §8g: "onWrong", "retry", "wrong:<znacznik>"
 
 ## 5b. Tagi: sieć tematów do filtrowania mapy (2026-11-22)
 
-Duży świat uczący się ogląda **po kawałku**: wybiera tag, mapa rysuje tylko wieże pod nim (wyspa i położenia te same). Tagi wybierają autorzy.
+Duży świat uczący się ogląda **po kawałku**: w soczewce „Etap” wybiera tag, mapa wyróżnia wieże pod nim, pozostałe blakną, ale zostają widoczne (wyspa i położenia te same). Tagi wybierają autorzy.
 
 - **Jak:** pole odwołania z `"tag": "up"` — to, na co wskazuje, to tagi wpisu. Tag to dowolny wpis, zwykle rodzaju „Tag”; jego pola tagu wskazują tagi **nadrzędne** (sieć z poziomami; podtag może mieć **kilku** rodziców).
 - **Wieża** nosi tagi swojego wpisu i tagi swojego bloku (`"part": "up"`).
@@ -124,11 +124,11 @@ Warstwy (przewodnik **guide-layers**, format „knowledge-base”, część „W
 - **Jednostka opowieści zostaje linią.** Przy przenoszeniu świata („Jednostka opowieści”, „Część opowieści”, „Linia (opowieść)”) przebiegi i ich jednostki zostają; odcinek dochodzi obok i wskazuje te same slajdy. Linia nie znika z mapy, bo powstał odcinek.
 - **Drogi do pytań** mogą mieć kroki {"episode": "@odcinek"} i {"worksheet": "@arkusz"} — znak drogi stoi przy jej kotwicy jak dotąd.
 
-## 5d. Widok „regiony (test)” i wskazówki mapy (2026-12-17, opcjonalnie)
+## 5d. Wyspa z regionami i wskazówki mapy (2026-12-17, opcjonalnie)
 
 **Grafika mapy (2026-12-18)**: uczeń wybiera na swoim urządzeniu (☰ → Grafika) pełną (prawdziwy model 3D) albo uproszczoną (mapa 2D); obie znaczą to samo — pokazują te same miejsca, wysokości, kolory i nazwy — import, format i dane się nie zmieniają, nic tu nie trzeba ustawiać.
 
-Obok mapy klasycznej jest widok testowy (☰ → Widok): regiony jak kraje, wieże w nich według wymagań, soczewki (Mapa, Etap, Odcinki, Pytania, Lekcje). Położenie wynika **tylko z wymagań**. Region: najpierw wskazówka świata, potem część świata ("part"), potem dział najwyższego poziomu ("part": "up"), na końcu propozycja z wymagań (ok. 30–60 wież). Nazwa wieży na mapie: całe słowa do ok. 14 znaków. Świat może to podpowiedzieć w ustawieniach (mapa klasyczna tego nie czyta; bez tego wszystko działa):
+Mapa to jedna wyspa: regiony (zagnieżdżone) jak kraje, w nich wieże ułożone według wymagań, z odznakami (udział, stopień), przyciskami Trenuj i Atakuj w panelu regionu i soczewkami (Mapa, Etap, Odcinki, Pytania, Lekcje). Położenie wynika **tylko z wymagań**. Region: najpierw wskazówka świata, potem część świata ("part"), potem dział najwyższego poziomu ("part": "up"), na końcu propozycja z wymagań (ok. 30–60 wież). Nazwa wieży na mapie: całe słowa do ok. 14 znaków. Świat może to podpowiedzieć w ustawieniach (bez tego wszystko działa):
 
 ```json
 {"settings": {"mapHints": {
@@ -270,7 +270,7 @@ Szeroka droga ze Startu:
 
 ## 9. Jak aplikacja używa tych danych
 
-Widok `"style": "world"` rysuje mapę: filary w kolorze tematu (nasycenie: nigdy nie widziane, częściowo, pełne) na krążkach brakujących wymagań, wysokość wieży = jej brakujące karty, łuki poziomów i pierścień wiedzy na zdobytych, chorągiewka przy zdobytych z kartami do powtórki; linie na torach (gruby — przebyty, cienki — nic nowego, przerywany — nowa wiedza), pierścienie węzłów, dom „Start”. Kliknięcie wieży lub toru pokazuje drogę do niej (reszta szarzeje). Panele: miejsce (poziom, brakujące wieże, kolejność zdobywania, źródła kart, linie), odcinek (bilet), rozwidlenie (drogi z celem), węzeł. „Prowadź mnie tutaj” (w tej sesji) prowadzi **łańcuchem**: do pierwszej brakującej wieży, potem do następnej (w porządku wymagań), na końcu do celu — wzdłuż torów, przez każde rozwidlenie, bez skoków; przy rozwidleniu sama wybiera gałąź, która prowadzi do celu. Autorzy (kto pisze w bazie) widzą pod mapą listę uwag do danych. Przez MCP (`get_knowledge_setup`, sekcja "landscapes") widok mapy świata ma postać `{"style": "world", "places": [[x, y, "@temat", "@blok" | null], …], "home": [x, y], "lines": [{"flow", "name", "stops", "deepening", "branches"}], "stations"}` — współrzędne w jednostkach ziemi (promień filaru 28), do wglądu, nie do importu.
+Widok `"style": "world"` rysuje jedną mapę — wyspę: regiony (zagnieżdżone, §5d), a w nich wieże w kolorze tematu (nasycenie: nigdy nie widziane, częściowo, pełne) na krążkach brakujących wymagań; wysokość wieży = jej poziom wynikający z dowodów (§12), łuki poziomów i pierścień wiedzy na zdobytych, chorągiewka przy zdobytych z kartami do powtórki; linie opowieści jako trasy przez wieże (§11), dom „Start”. Grafika pełna to model 3D (prawdziwa wyspa), uproszczona — ta sama mapa 2D z góry (☰ → Grafika). Kliknięcie wieży pokazuje drogę do niej (reszta szarzeje). Panele: wieża (poziom, brakujące wieże, kolejność zdobywania, źródła kart, odcinki i arkusze), odcinek (bilet), region (odznaka z udziałem, stopień, przyciski Trenuj i Atakuj, §12). „Prowadź mnie tutaj” (w tej sesji) prowadzi **łańcuchem**: do pierwszej brakującej wieży, potem do następnej (w porządku wymagań), na końcu do celu. Autorzy (kto pisze w bazie) mają w menu ☰ „Sprawdzenie mapy (dla autorów)” z listą uwag do danych. Przez MCP (`get_knowledge_setup`, sekcja "landscapes") widok mapy świata ma postać `{"style": "world", "places": [[x, y, "@temat", "@blok" | null], …], "home": [x, y], "lines": [{"flow", "name", "stops", "deepening", "branches"}], "stations"}` — współrzędne w jednostkach ziemi (promień filaru 28), do wglądu, nie do importu.
 
 ## 10. Lista kontrolna (to samo, co lista dla autorów)
 
@@ -289,9 +289,9 @@ Widok `"style": "world"` rysuje mapę: filary w kolorze tematu (nasycenie: nigdy
 - [ ] Poziomy: 2 zalecane (75 % "any", 90 % "one", "openAt": 1) albo inne z decyzji właściciela.
 - [ ] Tagi (jeśli są): pole z `"tag": "up"`; istniejące tagi z `get_knowledge_setup` → "tags" użyte ponownie; bez kół; podtag może mieć kilku rodziców.
 
-## 11. Widok „regiony (test)”: trasy, laboratoria, sprawdzenie, przykład (do §5d, 2026-12-18)
+## 11. Mapa: trasy, laboratoria, sprawdzenie, przykład (do §5d, 2026-12-18)
 
-Wszystko tu jest opcjonalne i dochodzi w "settings.mapHints" obok "regions", "short" i "at" (§5d); mapa klasyczna tego nie czyta, świat bez wskazówek działa jak dotąd, dane ucznia i zdobywanie się nie zmieniają.
+Wszystko tu jest opcjonalne i dochodzi w "settings.mapHints" obok "regions", "short" i "at" (§5d); świat bez wskazówek działa jak dotąd, dane ucznia i zdobywanie się nie zmieniają.
 
 ### 11.1. Opowieść jako trasa: "stories" (2026-12-18)
 
@@ -334,9 +334,9 @@ Arkusz ("worksheets"/"workspaces") stoi na mapie jako budynek — bez wskazówki
 - **Droga do pytania** ("paths": "name" = pytanie, "promise", "steps", "anchors", "check") to drogowskaz: stoi przy "at", albo przy pierwszej kotwicy-wieży, albo przy pierwszym kroku; kroki = wieże jej kroków (przebieg — wieże jego odcinków), zamknięcie = "check".
 - **Lekcja** ("classSessions") to przygotowana trasa: jej punkty po kolei z ich wieżami ("towers" punktu, wieże odcinka i arkusza, które gra) — widoczna zawsze, także bez trwającej lekcji. Miejsce: "at". W widoku jest **tym samym rodzajem trasy co odcinek** (części = jej punkty): wpis w "stories" z "of" = zajęcia nadaje jej pytanie prowadzące, kolor, początek i role wież (§11.1).
 
-### 11.4. Sprawdzenie widoku
+### 11.4. Sprawdzenie mapy
 
-Import ostrzega — a panel autora „Sprawdzenie widoku” w widoku pokazuje to samo — dlaczego coś się nie pojawi (tylko w bazie z "mapHints"; nic nie blokuje):
+Import ostrzega — a panel autora „Sprawdzenie mapy (dla autorów)” w menu ☰ pokazuje to samo — dlaczego coś się nie pojawi (tylko w bazie z "mapHints"; nic nie blokuje):
 
 - **nieznany odnośnik** w "mapHints" na każdym poziomie, z dokładną ścieżką (np. `mapHints.regions[1].regions[1].towers[4]`) — także odnośnik do złego rodzaju (wieża tam, gdzie ma być odcinek; arkusz w "stories");
 - region bez żadnej wieży mapy; ta sama wieża dwa razy na tym samym poziomie (liczy się pierwsza);
@@ -353,7 +353,7 @@ Mały świat: 13 wież w dwóch regionach z podregionami, krótkie nazwy, odcine
 {
   "format": "recreatio.cogita.course",
   "version": 1,
-  "name": "Roztwory — przykład widoku regionów",
+  "name": "Roztwory — przykład mapy z regionami",
   "kinds": [
     { "ref": "@rx/k/temat", "name": "Temat", "label": "{name}", "fields": [
       { "key": "name", "label": "Nazwa", "type": "line" },
@@ -496,4 +496,4 @@ Aplikacja liczy wszystko, co uczeń widzi na mapie — poziom wieży, blednięci
 - **Czas:** zegar bierze się z reguł konkursu, razy **`"time"` pytania** (domyślnie 1) — pytaniom z rachunkami albo długim tekstem daj 2–3; szybka dobra odpowiedź daje premię. Ścieżki wyjaśniające nie mają zegara.
 - **Twierdza = arkusz.** Każda **pieczęć** należy do wieży, której arkusz potrzebuje; każdy **obrońca** to grupa pytań sprawdzająca jedno zadanie, wysyłana przez jej wieżę (zdobyte wieże nie wysyłają). Dlatego **każde zadanie powiąż z pytaniem z poprawną odpowiedzią i "group"** (kroki, `final`, wzór; "scope": "worksheet") — bez tego komputer go nie sprawdzi (`fortress.noCheck`). Szturm wprost jest zawsze możliwy.
 - **Pomocnicy:** grupa postaci z `settings.helpers` jest związana z **odcinkami**; uwalnia ją raz `freedBy` (krótka pierwsza historia), potem wędruje po wyspie; bąbelki stoją tam, gdzie zaczyna się jej następna historia, a bez potrzebnej wiedzy czekają szare z „najpierw: …”. Odcinki muszą łączyć wieże (inaczej `helper.noTowers`).
-- **Sprawdzenia autora** (`get_world_checks`, „Sprawdzenie widoku”, `check_import`): `regionLoose`, `regionLater`, `regionCycle`; `helper.noTowers`; `fortress.noCheck`; `mistakeTag.noHelp` (znacznik błędu bez pomocy); `question.untaught` i `question.noPath` (pytanie, którego żadna ścieżka nie uczy).
+- **Sprawdzenia autora** (`get_world_checks`, „Sprawdzenie mapy”, `check_import`): `regionLoose`, `regionLater`, `regionCycle`; `helper.noTowers`; `fortress.noCheck`; `mistakeTag.noHelp` (znacznik błędu bez pomocy); `question.untaught` i `question.noPath` (pytanie, którego żadna ścieżka nie uczy).

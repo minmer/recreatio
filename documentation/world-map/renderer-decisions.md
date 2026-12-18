@@ -1,5 +1,7 @@
 # World map renderer: WebGL (full) and Canvas 2D (simple) — decision log
 
+Historical: the WebGL path described here (`worldmap/gl/wmGl.ts`) was replaced by the 3D model in `worldmap/map3d/` (see ../world-model-and-scenes-report.md).
+
 2026-12-18. Each decision lists the choice, the main alternative that was rejected, and why. Report: [renderer-webgl-report.md](renderer-webgl-report.md).
 
 | # | Decision | Rejected alternative | Why |

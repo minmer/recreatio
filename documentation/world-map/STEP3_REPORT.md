@@ -96,7 +96,7 @@ Round 2 (2026-12-18), replacing parts of the above:
 - Lines: none by default inside a part; a chosen tower shows its direct needs/dependents as arcs (optional „Pokaż drogę tutaj” chain); between parts at most one connector per adjacent pair, width by the number of crossing prerequisites; lenses outline the parts holding their stops and, at tower level, draw only their own line between consecutive stops in the part. No lines to Start.
 - Labels are planned without overlap, dropped by priority (chosen, next, fading, rest); labs/episodes stand on a free inner cell near their `at` tower, never on a name. Legend (`<details>`) explains every marker per level.
 
-Round 3, phase 1 (2026-12-18), replacing the levels of round 2 (decisions: `regions-decisions.md`, "Round 3, phase 1"):
+Round 3, phase 1 (2026-12-18), replacing the levels of round 2 (decisions: `map-decisions.md`, "Round 3, phase 1"):
 
 - ONE island (`regions/rgIsland.ts`): every tower, region, building, road and Start has one fixed place, computed once and cached by a hash of towers, prerequisites, parts/areas, flows, layer anchors and `mapHints.regions`. Scale 2.5 (towers ≈ 121 apart, as on the classic map); the flows are routed by the classic track router (`wmGeometry`, places fixed); Start gets roads to its nearest entry towers; borders are smoothed pieces shared by fills and lines; trees seeded by position, never under a tower or building.
 - ONE renderer, ONE camera: the whole island is drawn by `WorldPillars` with the new optional prop `regions` (`regions/rgDraw.ts`: tints in the ground raster, borders and names by continuous level of detail, connectors, buildings/gates/harbours, Start's roads, lens line, ≤ 5 tower names a screen). Zoom is only the camera; focusing a region, a tower, a lens or „Prowadź mnie tutaj” glides the camera (`flyTo`) and changes only strength and fading. Classic render still byte-identical (pixel compare repeated).
@@ -104,7 +104,7 @@ Round 3, phase 1 (2026-12-18), replacing the levels of round 2 (decisions: `regi
 - Layer anchors API for phase 2: `LayerAnchor {id, kind: lab|story|path|lesson, towers, at?}` → `AnchorSpot` (`placeAnchors`); fed today from worksheets, episodes, question paths, class sessions (`useRegionsData.anchorsOf`).
 - Stability: the prerequisite proposal now places towers nothing builds on after the rest — +3 towers on the check world: 5/250 move > 4 cells (round 2: 44); on five other generated worlds 28–224 (a top region changing its place in the order still moves whole).
 
-Round 3, phase 2 (2026-12-18; decisions: `regions-decisions.md`, "Round 3, phase 2"):
+Round 3, phase 2 (2026-12-18; decisions: `map-decisions.md`, "Round 3, phase 2"):
 
 - The layer model (`rgLayers.ts`) drives the map: episodes as coloured routes from a harbour or gate (side by side where they share a stretch), labs as buildings (open/closed, needed vs used towers), question paths as signposts with a dotted trail when chosen, lessons as prepared routes through their items. Each opens its own panel; the station panel starts with „Tu się zatrzymują"; the region panel lists what runs through it and its sub-regions.
 - Missing prerequisites: red badges on the map and „Uwaga: do zrozumienia potrzebujesz …" in the story panel; a closed lab says how many towers are missing.
