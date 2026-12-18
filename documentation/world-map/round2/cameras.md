@@ -19,3 +19,7 @@ focuses region -> leaf -> chosen tower). The page therefore loads once per focus
 Meta of each fixture (region/leaf/tower ids, spacing) is stored in `report-<viewport>.json` next to the images.
 Palette dark (`light=dark`), motion reduced, full graphics, real GPU. Fixtures: `chemia86` = chemiaShaped({hints:true}) (86 towers, 3 top regions,
 11 subregions); `gen600` = generatedWorld({places:600, stories:6, seed:5}) with 2 top regions and 6+1 areas as in r7/f1. Knowness: first 45 % of cards known.
+
+## Changes after round 2
+
+The definitions are unchanged. The map now re-bases a set camera onto the relief (it adds the ground height `h` and nudges y and distance slightly; asked vs got are both in report-*.json). Tower spacing is now ~151 (chemia86) / ~159 (gen600), so the "tower" camera asks for ~605-636 units; the camera ends at ~553-563 after the relief re-base (it was 485 before). Each shot waits until the frame counter stops, which includes the sharp rest frame (~180 ms after the camera stops).
