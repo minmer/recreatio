@@ -69,3 +69,20 @@
 :root[data-mode='dark'] .rg-lg-chosen { stroke: #f2b705; }
 :root[data-mode='dark'] .rg-lg-goal { fill: #6aaeff; }
 
+
+/* Round 3, phase 2 — layer items: question, missing prerequisites, parts, view-check rows. */
+.rg-choicebar { display: flex; gap: var(--wk-space-2); align-items: center; }
+.rg-choicebar .rg-choice { flex: 1 1 auto; min-width: 0; }
+.rg-question { margin: 0; font-style: italic; }
+.rg-warnbox { margin: 0; padding: var(--wk-space-1) var(--wk-space-2); border-inline-start: 3px solid #c43e30; background: color-mix(in oklab, #c43e30 10%, var(--wk-surface)); font-size: var(--wk-text-sm); }
+.rg-row.is-missing { border-color: #c43e30; color: #a32a1e; }
+:root[data-mode='dark'] .rg-row.is-missing { color: #f2b8b5; }
+.rg-parts { margin: 0; padding-inline-start: 1.4rem; font-size: var(--wk-text-sm); }
+.rg-parts .is-done { color: var(--wk-muted); text-decoration: line-through; }
+.rg-parts .is-at { font-weight: 600; }
+.rg-checks { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--wk-space-1); }
+.rg-checkrow { border: 0; background: none; padding: 0; text-align: start; font: inherit; color: var(--wk-ink); cursor: pointer; text-decoration: underline; text-underline-offset: 0.15em; }
+.rg-checkids { display: block; color: var(--wk-muted); }
+.rg-lg-route { fill: none; stroke: #c1272d; stroke-width: 2.5; }
+.rg-lg-route2 { fill: none; stroke: #0077b6; stroke-width: 2.5; }
+.rg-lg-warnfill { fill: #c43e30; }

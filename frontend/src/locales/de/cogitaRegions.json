@@ -29,20 +29,23 @@
     "review": "Verblasstes zurückholen",
     "reviewTitle": "Wiederholen: {name}",
     "reviewNone": "Hier verblasst nichts.",
-    "stageShare": "{count} von {total} Türmen in dieser Etappe"
+    "stageShare": "{count} von {total} Türmen in dieser Etappe",
+    "through": "Durch diese Region",
+    "subregions": "Ihre Regionen"
   },
   "station": {
     "title": "Hier halten",
     "nothing": "Durch diesen Turm führt kein Weg, keine Folge, kein Labor und keine Stunde.",
     "story": "Weg „{name}“ — von {from}",
-    "episode": "Folge „{name}“, Teil {part}",
-    "episodeWhole": "Folge „{name}“",
+    "episode": "Folge „{name}“, Teil {part} — {role}",
+    "episodeWhole": "Folge „{name}“ — {role}",
     "qpath": "Frage „{name}“, Schritt {step}",
     "tag": "Etappe: {name}",
     "session": "Stunde „{name}“, Punkt {item}",
     "level": "Stufe {level} von {of}",
     "lead": "Führ mich hierher",
-    "leadOff": "Nicht mehr führen"
+    "leadOff": "Nicht mehr führen",
+    "lab": "Labor „{name}“ — {role}"
   },
   "lens": {
     "label": "Linse",
@@ -65,7 +68,8 @@
       "stories": "Diese Welt hat noch keine Folgen oder Erzählungen.",
       "paths": "Diese Welt hat noch keine Wege zu Fragen.",
       "lesson": "Für diese Welt sind noch keine Stunden vorbereitet."
-    }
+    },
+    "details": "Details"
   },
   "debug": {
     "title": "Regionen — Prüfung",
@@ -93,7 +97,11 @@
     "heightDiscs": "Höhe und Scheiben — was noch fehlt, wie auf der klassischen Karte",
     "road": "Weg — ein Selbstlernpfad zwischen Türmen (vom Start zu den ersten Türmen)",
     "lead": "helle Linie — der Weg von dem, was du kannst, zum gewählten Turm",
-    "gate": "Tor oder Hafen — wo eine Episode oder ein Fragenpfad beginnt"
+    "gate": "Tor oder Hafen — wo eine Episode oder ein Fragenpfad beginnt",
+    "route": "farbige Linie — eine Folge als Weg von ihrem Anfang; Wege über denselben Turm laufen nebeneinander",
+    "signpost": "Wegweiser — ein Fragenpfad; antippen zeigt seine Schritte als gepunktete Spur",
+    "roles": "Zeichen einer gewählten Folge — nötig (Ring), gelehrt (voll), aufgefrischt (halb), Nebenwissen (kleiner Ring); rot: fehlt noch",
+    "labMarks": "Zeichen eines gewählten Labors — Quadrat: es braucht diesen Turm (rot: fehlt), Raute: es nutzt ihn"
   },
   "building": {
     "lab": "Labor: {name}",
@@ -102,5 +110,44 @@
     "lesson": "Unterricht: {name}",
     "towers": "Seine Türme",
     "none": "Keiner seiner Türme steht auf dieser Karte."
+  },
+  "labRole": {
+    "need": "braucht ihn",
+    "use": "nutzt ihn"
+  },
+  "story": {
+    "edge": "Kommt vom Rand der Karte.",
+    "startAt": "Beginnt bei {name}.",
+    "progress": "{done} von {total} Teilen geschafft",
+    "done": "Abgeschlossen",
+    "notStarted": "Noch nicht begonnen",
+    "at": "Du bist bei: {part}",
+    "parts": "Teile",
+    "towers": "Türme auf dem Weg",
+    "missing": "Achtung: Zum Verstehen brauchst du {list}.",
+    "refresh": "Unterwegs kurz wiederholt: {list}",
+    "none": "Keiner seiner Türme steht auf dieser Karte."
+  },
+  "labPanel": {
+    "needs": "Es braucht",
+    "uses": "Es nutzt und übt",
+    "method": "Methode: {name}"
+  },
+  "pathPanel": {
+    "steps": "Seine Schritte",
+    "checkQuestions": {
+      "one": "Abschlussprüfung: {count} Frage",
+      "other": "Abschlussprüfung: {count} Fragen"
+    },
+    "checkSlide": "Abschlussprüfung: eine Folie",
+    "checkNone": "Keine Abschlussprüfung."
+  },
+  "lessonPanel": {
+    "items": "Seine Punkte",
+    "note": "Ein vorbereiteter Weg — unabhängig von einer laufenden Stunde.",
+    "item": "{label} — {towers}"
+  },
+  "viewCheck": {
+    "about": "Betrifft: {list}"
   }
 }

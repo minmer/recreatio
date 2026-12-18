@@ -41,6 +41,8 @@ export interface LayerAnchor {
   readonly towers: readonly string[];
   /** Where it stands (a tower id); default: labs/lessons at the centre of their towers, stories/paths at their first tower. */
   readonly at?: string;
+  /** A story that comes in from the edge of the map: its harbour on the coast nearest its first tower, however far. */
+  readonly edge?: boolean;
 }
 
 export interface AnchorSpot {
@@ -137,7 +139,7 @@ export function islandHash(input: RgInput, lines: Lines, anchors: readonly Layer
   for (const a of [...areas].sort()) parts.push(`a:${a}=${input.areaLabel(a)}`);
   parts.push(`h:${JSON.stringify(input.hints.regions)}`);
   for (const s of [...lines.sections.values()].filter((x) => x.from !== x.to).map((x) => `${x.from}>${x.to}`).sort()) parts.push(s);
-  for (const a of anchors) parts.push(`@${a.id}|${a.kind}|${a.towers.join(',')}|${a.at ?? ''}`);
+  for (const a of anchors) parts.push(`@${a.id}|${a.kind}|${a.towers.join(',')}|${a.at ?? ''}${a.edge === true ? '|edge' : ''}`);
   return hashText(parts.join('\n'));
 }
 
@@ -310,6 +312,8 @@ export function placeAnchors(map: RgMap, anchors: readonly LayerAnchor[], towerC
   const leafOf = (id: string): string | null => { const p = cellPath.get(id); return p === undefined ? null : p[p.length - 1]!; };
   const isLand = (id: string): boolean => cellPath.has(id);
   const takenOK = (id: string): boolean => isLand(id) && id !== START_CELL && !towerCells.has(id) && !reserved.has(id) && !used.has(id);
+  /* The free ring around Start is land on the ground (Start's own island), never sea. */
+  const nearStart = (id: string): boolean => { const [q, r] = id.split(',').map(Number) as [number, number]; return Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) <= 1; };
   const nbOf = (id: string): string[] => { const [q, r] = id.split(',').map(Number) as [number, number]; return DIRS.map(([dq, dr]) => cellId(q + dq, r + dr)); };
   const sorted = [...anchors].sort((a, b) => byCode(a.kind, b.kind) || byCode(a.id, b.id));
   for (const a of sorted) {
@@ -353,13 +357,13 @@ export function placeAnchors(map: RgMap, anchors: readonly LayerAnchor[], towerC
     /* The sea within two cells: the edge between the nearest land cell and the sea, a little outside. */
     let harbour: { x: number; y: number; sea: string } | null = null;
     let bd = Infinity;
-    const near = new Set<string>([here, ...nbOf(here)]);
+    const near = a.edge === true ? new Set<string>(cellPath.keys()) : new Set<string>([here, ...nbOf(here)]);
     for (const id of near) {
-      if (!isLand(id)) continue;
+      if (!isLand(id) || id === START_CELL) continue;
       const [q, r] = id.split(',').map(Number) as [number, number];
       DIRS.forEach(([dq, dr], i) => {
         const n = cellId(q + dq, r + dr);
-        if (isLand(n) || used.has(`h:${n}`)) return;
+        if (isLand(n) || nearStart(n) || used.has(`h:${n}`)) return;
         const cs = cellCorners(q, r);
         const [c0, c1] = EDGE[i]!;
         const mx = (cs[c0]![0] + cs[c1]![0]) / 2, my = (cs[c0]![1] + cs[c1]![1]) / 2;

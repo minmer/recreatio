@@ -75,6 +75,7 @@ import { MapMenu } from './MapMenu';
 import { useLoadedParts } from './useLoadedParts';
 import { RegionsView } from './regions/RegionsView';
 import { useRegionsData } from './regions/useRegionsData';
+import { EPISODE_POSITION } from '../layers/layers';
 import { askParts, scopeOf } from '../worldScope';
 import { partName } from '../WorldParts';
 import { useClassSelect } from './ClassSelect';
@@ -1136,6 +1137,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   /* Die Knöpfe über einem gewählten Ding — sie zeigen den Stand, den die Karte zeigt (im Rundgang den erfundenen). */
   /* 2026-12-17 (Regionen, test) — gerechnet nur, solange die Ansicht gezeigt wird; der Rundgang gehört zur klassischen Karte. */
   const rgData = useRegionsData({ active: mapView === 'regions', lib, world, lines, cards, paths });
+  const rgStoryAt = useMemo(() => (learner === null ? undefined : (id: string) => positionFor(progress?.positions, { id: EPISODE_POSITION(id) })), [learner, progress]);
   useEffect(() => { if (mapView === 'regions') tour.stop(); }, [mapView]); // eslint-disable-line react-hooks/exhaustive-deps
   const buttons = learnerButtons({
     bs: tour.state ?? state, state, lines, t, nameOf, act, levelsCount: eff.levels, levels, pathsAt, leadPath, travel, peekRoad: setPeekRoad,
@@ -1317,7 +1319,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
         <div className="cg-wm-mapwrap">
           {mapView === 'regions' && rgData !== null
             ? <RegionsView data={rgData} world={world} lines={lines} state={state} t={t} nameOf={nameOf} lineColour={colours} pillarWidth={pillarWidth} heightScale={heightScale} worldName={baseName} memoryKey={scope} buttons={buttons.tower} canLearn={learner !== null} act={act}
-              explore={learner === null ? null : startExplore} goal={goal} levels={eff.levels} debug={regionDebug} under={mm.draw.under ?? null} />
+              explore={learner === null ? null : startExplore} goal={goal} levels={eff.levels} debug={regionDebug} storyAt={rgStoryAt} under={mm.draw.under ?? null} />
             : scene === null
             ? <p className="cg-ls-busy" role="status" data-world-computing="">{t('cogitaWorld.map.computing')}</p>
             : <WorldPillars ref={pillars} scene={mm.draw.scene ?? scene} pillarWidth={pillarWidth} heightScale={heightScale} t={t} compact={compact}

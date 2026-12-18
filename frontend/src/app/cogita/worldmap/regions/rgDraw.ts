@@ -63,8 +63,13 @@ export interface RegionLayer {
   readonly connectors: readonly RegionConnectorMark[];
   readonly buildings: readonly (AnchorSpot & { readonly name: string; readonly dim: boolean })[];
   readonly roads: readonly { readonly key: string; readonly points: readonly number[] }[];
-  /** A lens line through its stops (world points) with a number per stop. */
-  readonly lensLine: { readonly points: readonly number[]; readonly stops: readonly { readonly x: number; readonly y: number; readonly mark: string }[] } | null;
+  /** Routes of the layers (stories, question paths, lessons): quiet, or strong when chosen. Each from a real thing to real towers. */
+  readonly routes: readonly RouteMark[];
+  /** Badges beside towers of the chosen layer item: its numbered stops or the role of each tower (required, taught, …). */
+  readonly stops: readonly StopMark[];
+  /** The pillars grow in between these zooms (far: none, only the regions; middle: small; near: full, with discs). */
+  readonly towersFrom: number;
+  readonly towersFull: number;
   /** Towers drawn grey (outside the focus or the lens) — still drawn, never replaced. */
   readonly dimmed: ReadonlySet<string> | null;
   /** Lanes drawn grey and thin (outside the focus). */
@@ -81,6 +86,39 @@ export interface RegionLayer {
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
+/** What a tower is for the chosen layer item. */
+export type StopRole = 'required' | 'refreshed' | 'taught' | 'story' | 'need' | 'use';
+
+export interface RouteMark {
+  readonly id: string;
+  readonly kind: 'story' | 'path' | 'lesson';
+  readonly colour: Rgb;
+  /** World points: from where it starts (a harbour, gate, signpost or building) through its towers in order. */
+  readonly points: readonly number[];
+  /** Per segment its slot among the routes sharing it (0, ±1, …) — drawn side by side like metro lines. */
+  readonly offsets: readonly number[];
+  readonly strong: boolean;
+  readonly dotted: boolean;
+  /** Checkpoints of a story (between two stations). */
+  readonly checkpoints: readonly { readonly x: number; readonly y: number }[];
+}
+
+export interface StopMark {
+  readonly x: number;
+  readonly y: number;
+  /** A number (the part of a story, the step of a path, the item of a lesson) — or a role mark. */
+  readonly mark?: string;
+  readonly role?: StopRole;
+  /** A required / needed tower the learner has not conquered yet. */
+  readonly missing?: boolean;
+  readonly colour: Rgb;
+}
+
+/** How big the pillars are at zoom `s` (0: not drawn, 1: full) — continuous. */
+export const towerScale = (layer: Pick<RegionLayer, 'towersFrom' | 'towersFull'>, s: number): number => clamp01((s - layer.towersFrom) / Math.max(1e-6, layer.towersFull - layer.towersFrom));
+/** The warning colour of missing prerequisites (opaque). */
+export const WARN: Rgb = [196, 62, 48];
+
 /* Ink and halo that read on this land (at night the land is dark even in the light theme). */
 const lumOf = (c: Rgb): number => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
 const LIGHT_INK: Rgb = [244, 239, 228];
@@ -93,11 +131,14 @@ export const haloOn = (pal: Pick<MapPalette, 'land'>): Rgb => (lumOf(pal.land) <
 /** A region name is shown from NAME_FROM px (its radius on the screen) until its parts reach NAME_FROM (or, deepest, NAME_UNTIL). */
 export const NAME_FROM = 60;
 export const NAME_UNTIL = 1400;
+export const NAME_TOP = 0;
 
 /** How visible a region's name is at zoom `s` (0: not shown, 1: full) — continuous, so nothing jumps. */
-export function nameShown(a: Pick<RegionArea, 'radius' | 'kidRadius' | 'leaf'>, s: number): number {
+export function nameShown(a: Pick<RegionArea, 'radius' | 'kidRadius' | 'leaf'> & { readonly parent?: string | null }, s: number): number {
   const px = a.radius * s, kid = a.kidRadius * s;
-  const grow = clamp01((px - NAME_FROM) / 40);
+  /* A top region is named from NAME_TOP px: the whole island on a phone shows every top region's name (planNames drops collisions). */
+  const from = a.parent === null ? NAME_TOP : NAME_FROM;
+  const grow = clamp01((px - from) / 40);
   const hand = a.leaf ? clamp01((NAME_UNTIL - px) / 400) : clamp01((NAME_FROM - kid) / 25);
   return Math.min(grow, hand);
 }
@@ -112,7 +153,7 @@ export function tintOf(a: Pick<RegionArea, 'hue' | 'strength' | 'dim'>, pal: Pic
 }
 
 /** A key of every tint: a new one re-rasters the ground. */
-export const tintKey = (layer: RegionLayer): string => layer.areas.filter((a) => a.leaf).map((a) => `${a.key}:${a.hue.join(',')}:${a.strength.toFixed(2)}:${a.dim ? 1 : 0}`).join('|');
+export const tintKey = (layer: RegionLayer): string => layer.areas.filter((a) => a.leaf).map((a) => `${a.key}:${a.hue.join(',')}:${a.strength.toFixed(2)}`).join('|');
 
 /* -- Labels -------------------------------------------------------------------------------------------------------------------- */
 
@@ -206,7 +247,7 @@ export function paintTints(g: CanvasRenderingContext2D, layer: RegionLayer, pal:
   g.clip();
   for (const a of layer.areas) {
     if (!a.leaf || a.rings.length === 0) continue;
-    g.fillStyle = rgbCss(calm(tintOf(a, pal)));
+    g.fillStyle = rgbCss(calm(tintOf({ hue: a.hue, strength: a.strength, dim: false }, pal)));
     g.beginPath();
     for (const ring of a.rings) {
       for (let i = 0; i < ring.length; i += 2) { if (i === 0) g.moveTo(ring[0]!, ring[1]!); else g.lineTo(ring[i]!, ring[i + 1]!); }
@@ -262,13 +303,50 @@ export function drawRoads(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
     ctx.strokeStyle = rgbCss(haloOn(pal)); ctx.lineWidth = 4.2; ctx.stroke(p);
     ctx.strokeStyle = rgbCss(mix(pal.land, inkOn(pal), 0.5)); ctx.lineWidth = 1.8; ctx.stroke(p);
   }
-  const ll = layer.lensLine;
-  if (ll !== null && ll.points.length >= 4) {
-    const p = new Path2D();
-    screenPath(p, v, ll.points);
-    ctx.strokeStyle = rgbCss(pal.casing); ctx.lineWidth = 7; ctx.stroke(p);
-    ctx.strokeStyle = rgbCss(pal.lit); ctx.lineWidth = 4; ctx.stroke(p);
+}
+
+/**
+ * The routes of the layers, on the ground: quiet ones thin in their colour mixed with the land, the chosen one strong with a casing
+ * (a question path dotted). Routes sharing a stretch run side by side. Checkpoints of a strong story as small flags.
+ */
+export function drawRoutes(ctx: CanvasRenderingContext2D, v: View, layer: RegionLayer, pal: MapPalette): number {
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  let n = 0;
+  const order = [...layer.routes].sort((a, b) => Number(a.strong) - Number(b.strong));
+  for (const rt of order) {
+    if (rt.points.length < 4) continue;
+    const gap = rt.strong ? 5 : 3;
+    const segs: [number, number, number, number][] = [];
+    for (let i = 2; i < rt.points.length; i += 2) {
+      const [ax, ay] = toScr(v, rt.points[i - 2]!, rt.points[i - 1]!, 0);
+      const [bx, by] = toScr(v, rt.points[i]!, rt.points[i + 1]!, 0);
+      const len = Math.hypot(bx - ax, by - ay) || 1;
+      const off = (rt.offsets[i / 2 - 1] ?? 0) * gap;
+      const nx = (-(by - ay) / len) * off, ny = ((bx - ax) / len) * off;
+      segs.push([ax + nx, ay + ny, bx + nx, by + ny]);
+    }
+    const path = new Path2D();
+    segs.forEach(([ax, ay, bx, by], i) => { if (i === 0 || Math.hypot(ax - segs[i - 1]![2], ay - segs[i - 1]![3]) > 0.5) path.moveTo(ax, ay); else path.lineTo(ax, ay); path.lineTo(bx, by); });
+    ctx.setLineDash(rt.dotted ? [0.1, rt.strong ? 8 : 6] : []);
+    if (rt.strong) {
+      ctx.strokeStyle = rgbCss(haloOn(pal)); ctx.lineWidth = rt.dotted ? 8 : 7.5; ctx.stroke(path);
+      ctx.strokeStyle = rgbCss(rt.colour); ctx.lineWidth = rt.dotted ? 5 : 4; ctx.stroke(path);
+    } else {
+      ctx.strokeStyle = rgbCss(mix(pal.land, rt.colour, 0.55)); ctx.lineWidth = rt.dotted ? 2.5 : 2; ctx.stroke(path);
+    }
+    n += 1;
+    if (!rt.strong) continue;
+    ctx.setLineDash([]);
+    for (const cp of rt.checkpoints) {
+      const [x, y] = toScr(v, cp.x, cp.y, 0);
+      ctx.strokeStyle = rgbCss(inkOn(pal)); ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 14); ctx.stroke();
+      ctx.fillStyle = rgbCss(rt.colour);
+      ctx.beginPath(); ctx.moveTo(x, y - 14); ctx.lineTo(x + 9, y - 11); ctx.lineTo(x, y - 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
   }
+  ctx.setLineDash([]);
+  return n;
 }
 
 /** Connectors at the shown level, buildings, gates and harbours; returns where buildings stand on the screen (for taps, names). */
@@ -306,6 +384,12 @@ export function drawMarks(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
       ctx.moveTo(x - s, y); ctx.lineTo(x - s, y - s * 0.9); ctx.lineTo(x, y - s * 1.7); ctx.lineTo(x + s, y - s * 0.9); ctx.lineTo(x + s, y); ctx.closePath();
       ctx.fill(); ctx.stroke();
       if (b.kind === 'lab') { ctx.beginPath(); ctx.moveTo(x - s * 0.25, y); ctx.lineTo(x - s * 0.25, y - s * 0.6); ctx.lineTo(x + s * 0.25, y - s * 0.6); ctx.lineTo(x + s * 0.25, y); ctx.stroke(); }
+    } else if (b.kind === 'path') {
+      /* A signpost: a post with a pointing board. */
+      ctx.moveTo(x - 1, y); ctx.lineTo(x - 1, y - s * 2.6); ctx.lineTo(x + 1, y - s * 2.6); ctx.lineTo(x + 1, y); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - s * 0.9, y - s * 2.5); ctx.lineTo(x + s * 0.9, y - s * 2.5); ctx.lineTo(x + s * 1.4, y - s * 2.05); ctx.lineTo(x + s * 0.9, y - s * 1.6); ctx.lineTo(x - s * 0.9, y - s * 1.6); ctx.closePath();
+      ctx.fillStyle = rgbCss(b.dim ? mix(pal.land, inkOn(pal), 0.3) : pal.lit); ctx.fill(); ctx.stroke();
     } else {
       /* A gate: an arch with a pennant (a harbour: on a small pier). */
       ctx.moveTo(x - s, y); ctx.lineTo(x - s, y - s); ctx.arc(x, y - s, s, Math.PI, 0); ctx.lineTo(x + s, y);
@@ -314,21 +398,42 @@ export function drawMarks(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
       ctx.fillStyle = rgbCss(b.dim ? mix(pal.land, inkOn(pal), 0.35) : pal.lit); ctx.fill(); ctx.stroke();
       if (b.form === 'harbour') { ctx.beginPath(); ctx.moveTo(x - s * 1.4, y + 2); ctx.lineTo(x + s * 1.4, y + 2); ctx.lineWidth = 2.4; ctx.stroke(); }
     }
-    out.push({ id: b.id, box: [x - s - 2, y - s * (b.form === 'building' ? 1.8 : 3.1) - 2, x + s + 2, y + 4] });
+    out.push({ id: b.id, box: [x - s - 2, y - s * (b.form === 'building' ? 1.8 : 3.1) - 2, x + s * (b.kind === 'path' ? 1.5 : 1) + 2, y + 4] });
   }
   return out;
 }
 
-/** The numbers at the stops of the lens line (over the pillars). */
-export function drawLensStops(ctx: CanvasRenderingContext2D, v: View, layer: RegionLayer, pal: MapPalette): void {
-  const ll = layer.lensLine;
-  if (ll === null) return;
-  ctx.font = '700 10px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const st of ll.stops) {
-    if (st.mark === '') continue;
-    const [x, y] = toScr(v, st.x, st.y, 0);
-    ctx.fillStyle = rgbCss(pal.lit); ctx.strokeStyle = rgbCss(pal.casing); ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(x + 12, y + 8, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = rgbCss(DARK_INK); ctx.fillText(st.mark, x + 12, y + 8.5);
+/** Badges beside the towers of the chosen item (over the pillars): numbers, or the role of each tower; returns their boxes. */
+export function drawStops(ctx: CanvasRenderingContext2D, v: View, layer: RegionLayer, pal: MapPalette): ScreenBox[] {
+  const out: ScreenBox[] = [];
+  ctx.font = '700 10px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.setLineDash([]);
+  const ink = rgbCss(inkOn(pal)), halo = rgbCss(haloOn(pal));
+  for (const st of layer.stops) {
+    const [x0, y0] = toScr(v, st.x, st.y, 0);
+    const x = x0 + 14, y = y0 + 8, R = 7;
+    ctx.lineWidth = 1.6;
+    if (st.mark !== undefined) {
+      ctx.fillStyle = rgbCss(st.missing === true ? WARN : pal.lit); ctx.strokeStyle = halo;
+      ctx.beginPath(); ctx.arc(x, y, R + 1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = rgbCss(st.missing === true ? [255, 255, 255] : DARK_INK); ctx.fillText(st.mark, x, y + 0.5);
+    } else {
+      const col = rgbCss(st.missing === true ? WARN : st.colour);
+      ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(x, y, R + 2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = col; ctx.fillStyle = col;
+      switch (st.role) {
+        case 'required': ctx.lineWidth = 2.6; ctx.beginPath(); ctx.arc(x, y, R - 1, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill(); break;
+        case 'taught': ctx.beginPath(); ctx.arc(x, y, R - 1, 0, Math.PI * 2); ctx.fill(); break;
+        case 'refreshed': ctx.beginPath(); ctx.arc(x, y, R - 1, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y - R + 1); ctx.arc(x, y, R - 1, -Math.PI / 2, Math.PI / 2); ctx.closePath(); ctx.fill(); break;
+        case 'story': ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(x, y, R - 3, 0, Math.PI * 2); ctx.stroke(); break;
+        case 'need': ctx.lineWidth = 2.4; ctx.strokeRect(x - R + 1.5, y - R + 1.5, 2 * R - 3, 2 * R - 3); break;
+        default: ctx.beginPath(); ctx.moveTo(x, y - R + 1); ctx.lineTo(x + R - 1, y); ctx.lineTo(x, y + R - 1); ctx.lineTo(x - R + 1, y); ctx.closePath(); ctx.stroke();
+      }
+      ctx.strokeStyle = ink; ctx.lineWidth = 1;
+    }
+    out.push([x - R - 2, y - R - 2, x + R + 2, y + R + 2]);
   }
+  return out;
 }
+
+/** Where `drawStops` will put its badges (tower names keep clear of them). */
+export const stopBoxes = (v: View, layer: RegionLayer): ScreenBox[] => layer.stops.map((st) => { const [x0, y0] = toScr(v, st.x, st.y, 0); return [x0 + 5, y0 - 1, x0 + 23, y0 + 17] as const; });

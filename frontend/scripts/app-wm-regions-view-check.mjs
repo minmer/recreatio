@@ -32,7 +32,8 @@ const W = 'src/app/cogita/worldmap/';
 const entries = {
   short: `${W}regions/rgShort.ts`, hints: `${W}regions/rgHints.ts`, rg: `${W}regions/rgBuild.ts`, lens: `${W}regions/rgLenses.ts`, scene: `${W}regions/rgScene.ts`,
   graph: `${W}wmGraph.ts`, lines: `${W}wmLines.ts`, state: `${W}wmState.ts`, fx: `${W}wmFixtures.ts`,
-  island: `${W}regions/rgIsland.ts`, view: `${W}regions/rgView.ts`, draw: `${W}regions/rgDraw.ts`, sceneOf: `${W}wmScene.ts`, geom: `${W}wmGeometry.ts`, wisl: `${W}wmIsland.ts`, cam: `${W}wmCamera.ts`
+  island: `${W}regions/rgIsland.ts`, view: `${W}regions/rgView.ts`, draw: `${W}regions/rgDraw.ts`, sceneOf: `${W}wmScene.ts`, geom: `${W}wmGeometry.ts`, wisl: `${W}wmIsland.ts`, cam: `${W}wmCamera.ts`,
+  layers: `${W}regions/rgLayers.ts`, checks: `${W}regions/rgChecks.ts`
 };
 await build({
   entryPoints: entries, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty' },
@@ -40,7 +41,7 @@ await build({
 });
 globalThis.BroadcastChannel = undefined;
 const load = (n) => import(pathToFileURL(join(workspace, `${n}.js`)).href);
-const [SH, H, RG, LN, SC, G, L, S, F, IS, V, RD, SN, GE, WI, CAM] = await Promise.all(Object.keys(entries).map(load));
+const [SH, H, RG, LN, SC, G, L, S, F, IS, V, RD, SN, GE, WI, CAM, LY, CK] = await Promise.all(Object.keys(entries).map(load));
 
 let failed = 0;
 let passed = 0;
@@ -345,11 +346,32 @@ const lines250 = L.linesOf(w250, flows250);
 const learner250 = F.fakeLearner({ knowness: Object.fromEntries([...w250.cards.keys()].slice(0, 500).map((k, i) => [k, i % 5 === 0 ? 0.6 : 3])) });
 const state250 = S.stateOf(w250, lines250, learner250, { levels: 3, knownShare: 0.8 });
 const ids250 = [...w250.places.keys()];
-const anchors250 = [
-  { id: 'ws1', kind: 'lab', towers: ['p10', 'p11', 'p12'] }, { id: 'ws2', kind: 'lab', towers: ['p60', 'p90'], at: 'p90' }, { id: 'ws3', kind: 'lab', towers: ['p140'] },
-  { id: 'ep1', kind: 'story', towers: ['p3', 'p4', 'p20'] }, { id: 'ep2', kind: 'story', towers: ['p200', 'p201'] },
-  { id: 'q1', kind: 'path', towers: ['p150', 'p30'] }, { id: 'les1', kind: 'lesson', towers: ['p70', 'p71', 'p72'] }
-];
+/* The layers through the layer model (`rgLayers.ts`): two episodes sharing a stretch (one from the edge), three labs, a question
+   path, a lesson; a required tower and a needed tower the learner has not conquered. */
+const conq250 = (id) => state250.places.get(id)?.conquered === true;
+const notConq = ids250.filter((id) => !conq250(id) && !['p3', 'p4', 'p20', 'p200', 'p10', 'p11', 'p12'].includes(id));
+const layerIn250 = {
+  hints: H.readMapHints({
+    stories: [{ of: 'ep1', question: 'Dlaczego czajnik kamienieje?', colour: '#c0392b', start: 'edge', required: [notConq[0]], refreshed: ['p20'], story: ['p4'] }],
+    labs: [{ of: 'ws1', needs: [notConq[1], 'p10'], uses: ['p11', 'p12'], open: 'all', method: 'Miareczkowanie' }],
+    at: [{ of: 'ws2', tower: 'p90' }]
+  }),
+  isTower: (id) => w250.places.has(id), needs: (id) => w250.places.get(id)?.needs ?? [],
+  episodes: [
+    { id: 'ep1', name: 'Odcinek 1', parts: [{ id: 's1', name: 'Początek', towers: ['p3', 'p4'] }, { id: 's2', name: 'Dalej', towers: ['p20'] }], checkpoints: [{ id: 'c1', after: 's1' }], towers: [] },
+    { id: 'ep2', name: 'Odcinek 2', parts: [{ id: 't1', name: 'Jedyna', towers: ['p3', 'p4', 'p200', 'p201'] }], checkpoints: [], towers: [] }
+  ],
+  labs: [
+    { id: 'ws1', name: 'Lab 1', towers: ['p10', 'p11', 'p12'], review: [], methods: [] },
+    { id: 'ws2', name: 'Lab 2', towers: ['p60', 'p90'], review: ['p60'], methods: [] },
+    { id: 'ws3', name: 'Lab 3', towers: ['p140'], review: [], methods: [] }
+  ],
+  paths: [{ id: 'q1', name: 'Pytanie', promise: 'Zrozumiesz, skąd kamień.', steps: ['p150', 'p30'], anchors: [], check: { kind: 'questions', count: 3 } }],
+  lessons: [{ id: 'les1', name: 'Lekcja', items: [{ id: 'i1', label: 'Wstęp', towers: ['p70', 'p71'] }, { id: 'i2', label: 'Dalej', towers: ['p72', 'p150'] }] }]
+};
+const layers250 = LY.layersOf({ ...layerIn250, conquered: conq250 });
+const anchors250 = V.islandAnchors(LY.layersOf(layerIn250));
+const edgeIds = new Set(anchors250.filter((a) => a.edge === true).map((a) => a.id));
 const builds0 = IS.islandBuilds();
 const isl = IS.islandOf(w250, lines250, inputOf(w250), anchors250);
 {
@@ -374,16 +396,19 @@ const layerFor = (o) => V.regionLayerOf({
   island: isl, lines: lines250, at: o.at ?? null, tower: o.tower ?? null, lens: o.lens ?? 'map', activeLine: o.line ?? null, isFlow: o.flow === true, stageSet: o.stage ?? null,
   topIndex: topIx, hue, order: new Map(w250.order.map((x, i) => [x, i])),
   progress: (key) => LN.regionProgress(isl.map.nodes.get(key).towers, looksOf, (id) => state250.places.get(id)?.conquered === true),
-  regionName: (key) => SH.wrapName(isl.map.nodes.get(key).name ?? `Region ${key}`), sub: (x) => `${x.pct} %`, anchorName: (id) => id, look: looksOf, ready: () => false
+  regionName: (key) => SH.wrapName(isl.map.nodes.get(key).name ?? `Region ${key}`), sub: (x) => `${x.pct} %`, anchorName: (id) => id, look: looksOf, ready: () => false,
+  layers: o.layers === false ? null : layers250, item: o.item ?? null, conquered: conq250
 });
 const leafNodes = leaves(isl.map);
 const bigLeaf = [...leafNodes].sort((a, b) => b.towers.length - a.towers.length)[0];
-const lesson = LN.sessionLine('les1', 'Lekcja', [['p70', 'p71'], ['p72', 'p150']], w250);
 const storyLine = LN.storyLines(lines250, w250)[0];
 const choices = [
   { name: 'world' }, ...isl.map.regions.map((r) => ({ name: `region ${r.key}`, at: r.key })), { name: 'leaf', at: bigLeaf.key },
   { name: 'tower', at: bigLeaf.key, tower: bigLeaf.towers[0] }, { name: 'tower far', tower: ids250[200] },
-  { name: 'lens lesson', lens: 'lesson', line: lesson }, { name: 'lens story', lens: 'stories', line: storyLine, flow: true }, { name: 'lens stage', lens: 'stage', stage: new Set(ids250.slice(0, 40)) }
+  { name: 'lens story', lens: 'stories', line: storyLine, flow: true }, { name: 'lens stage', lens: 'stage', stage: new Set(ids250.slice(0, 40)) },
+  { name: 'item story', lens: 'stories', item: { kind: 'story', id: 'ep1' } }, { name: 'item story 2', lens: 'stories', item: { kind: 'story', id: 'ep2' } },
+  { name: 'item lab', item: { kind: 'lab', id: 'ws1' } }, { name: 'item path', lens: 'paths', item: { kind: 'path', id: 'q1' } }, { name: 'item lesson', lens: 'lesson', item: { kind: 'lesson', id: 'les1' } },
+  { name: 'item story in a region', at: isl.map.regions[0].key, item: { kind: 'story', id: 'ep1' } }
 ];
 {
   const place = (s) => JSON.stringify(s.places.map((p) => [p.id, p.x, p.y]));
@@ -400,7 +425,7 @@ const choices = [
     if (sc.places.length === w250.places.size) allTowers += 1;
     dimmedCounts.push(`${c.name}:${ly.dimmed?.size ?? 0}`);
   }
-  check(`fixed places: ${choices.length} choices (world, every top region, a leaf, towers, lenses) — tower positions identical`, samePlace, choices.length);
+  check(`fixed places: ${choices.length} choices (world, every top region, a leaf, towers, lenses, story/lab/path/lesson chosen) — tower positions identical`, samePlace, choices.length);
   check('fixed places: regions, name anchors, buildings, roads, connectors, borders identical for every choice', sameLayer, choices.length);
   check('one ground: the island\'s ground and extent for every choice (trees never move, never re-planted)', sameGround, choices.length);
   check('always towers: every choice draws all 250 towers (focus only dims, never replaces them with trees)', allTowers, choices.length);
@@ -473,9 +498,9 @@ const choices = [
     if (spots.some((o) => o !== s && Math.hypot(o.x - s.x, o.y - s.y) < 2 * IS.BUILDING_R)) bad.push(`${s.id}:building`);
     if (s.form === 'building' && names.some((n) => Math.hypot(n[0] - s.x, n[1] - s.y) < S3 * 0.9)) bad.push(`${s.id}:name`);
     if (s.form === 'building' && s.leaf !== null && !inRings(s.x, s.y, isl.areas.get(s.leaf).rings)) bad.push(`${s.id}:outside`);
-    if (s.form !== 'building' && s.tower !== null) { const p = isl.pos.get(s.tower); if (Math.hypot(p[0] - s.x, p[1] - s.y) > S3 * 3.5) bad.push(`${s.id}:far`); }
+    if (s.form !== 'building' && s.tower !== null && !edgeIds.has(s.id)) { const p = isl.pos.get(s.tower); if (Math.hypot(p[0] - s.x, p[1] - s.y) > S3 * 3.5) bad.push(`${s.id}:far`); }
   }
-  check('anchors: every layer anchor placed (7 of 7)', spots.length, anchors250.length);
+  check(`anchors: every layer anchor placed (${anchors250.length} of ${anchors250.length}, from the layer model)`, spots.length, anchors250.length);
   check('anchors: buildings inside their region, off towers, names and each other; gates/harbours next to their first tower', bad, []);
   check('anchors: "at" decides the building\'s tower; labs/lessons are buildings, stories/paths gates or harbours', [isl.anchors.get('ws2').tower, spots.every((s) => (s.kind === 'lab' || s.kind === 'lesson') === (s.form === 'building'))], ['p90', true]);
   console.log(`info anchors: ${spots.map((s) => `${s.id}=${s.form}@${s.tower}`).join(' ')}`);
@@ -487,29 +512,104 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
   const ctx = fakeCtx();
   let overlapNames = 0, overlapTower = 0, maxTower = 0, shownLevels = [];
   const leafAt = isl.areas.get(bigLeaf.key).at;
-  for (const [cx, cy] of [[ext.cx, ext.cy], leafAt]) for (const s of [0.08, 0.15, 0.3, 0.6, 1.2, 2]) {
+  const ep1At = isl.pos.get(layers250.stories[0].stations[0].tower);
+  for (const [cx, cy, item] of [[ext.cx, ext.cy, null], [...leafAt, null], [...ep1At, { kind: 'story', id: 'ep1' }], [...ep1At, { kind: 'lab', id: 'ws1' }]]) for (const s of [0.08, 0.15, 0.3, 0.6, 1.2, 2]) {
     const v = camAt(cx, cy, s);
-    const layer = layerFor({ at: s >= 0.6 ? bigLeaf.key : null });
+    const layer = layerFor({ at: s >= 0.6 && item === null ? bigLeaf.key : null, item });
     const names = RD.planNames(ctx, v, layer, 390, 520);
     const shownArea = new Map(layer.areas.map((a) => [a.key, RD.nameShown(a, v.s)]));
     const bld = RD.drawMarks(ctx, v, layer, shownArea, ink, 390, 520);
     for (let i = 0; i < names.length; i += 1) for (let j = i + 1; j < names.length; j += 1) if (meets(names[i].box, names[j].box)) overlapNames += 1;
     const cands = [];
     for (const [id, p] of isl.pos) { const [x, y] = CAM.toScr(v, p[0], p[1], 20); if (x > 0 && y > 0 && x < 390 && y < 520 && 28 * s >= 12) cands.push({ id, box: [x - 30, y - 9, x + 30, y + 9] }); }
-    const kept = RD.towerNameSet(cands, layer.namePrio, layer.nameBudget, [...names.map((n) => n.box), ...bld.map((b) => b.box)], [195, 260]);
+    const stopB = RD.stopBoxes(v, layer);
+    const kept = RD.towerNameSet(cands, layer.namePrio, layer.nameBudget, [...names.map((n) => n.box), ...bld.map((b) => b.box), ...stopB], [195, 260]);
     maxTower = Math.max(maxTower, kept.size);
     const keptBoxes = cands.filter((c) => kept.has(c.id)).map((c) => c.box);
-    for (let i = 0; i < keptBoxes.length; i += 1) { if ([...names.map((n) => n.box), ...bld.map((b) => b.box)].some((b) => meets(b, keptBoxes[i]))) overlapTower += 1; for (let j = i + 1; j < keptBoxes.length; j += 1) if (meets(keptBoxes[i], keptBoxes[j])) overlapTower += 1; }
+    for (let i = 0; i < keptBoxes.length; i += 1) { if ([...names.map((n) => n.box), ...bld.map((b) => b.box), ...stopB].some((b) => meets(b, keptBoxes[i]))) overlapTower += 1; for (let j = i + 1; j < keptBoxes.length; j += 1) if (meets(keptBoxes[i], keptBoxes[j])) overlapTower += 1; }
     shownLevels.push(`${s}:${names.length}n/${kept.size}t`);
   }
-  check('labels: region names never overlap each other (12 cameras, far to near)', overlapNames, 0);
-  check('labels: tower names never overlap each other, a region name or a building', overlapTower, 0);
+  check('labels: region names never overlap each other (24 cameras, far to near, with and without a chosen story/lab)', overlapNames, 0);
+  check('labels: tower names never overlap each other, a region name, a building, a harbour/signpost or a role badge', overlapTower, 0);
   truth('labels: at most five tower names per screen', maxTower <= 5, `max ${maxTower}`);
   console.log(`info labels per camera (zoom: region names / tower names): ${shownLevels.join(' ')}`);
   /* Level of detail is continuous: a name fades in and out, never jumps (no zoom step changes it by more than 0.35). */
   let jump = 0;
   for (const a of isl.areas.values()) for (let s = 0.05; s < 3; s *= 1.08) if (Math.abs(RD.nameShown(a, s * 1.08) - RD.nameShown(a, s)) > 0.35) jump += 1;
   check('level of detail: region names fade continuously with the zoom (no jump)', jump, 0);
+}
+
+/* -- 8b. Layers as places and routes (round 3, phase 2) ---------------------------------------------------------------------- */
+{
+  const real = (x, y) => [...isl.pos.values()].some((p) => Math.hypot(p[0] - x, p[1] - y) < 0.5) || [...isl.anchors.values()].some((s) => Math.hypot(s.x - x, s.y - y) < 0.5);
+  const all = [null, { kind: 'story', id: 'ep1' }, { kind: 'lab', id: 'ws1' }, { kind: 'path', id: 'q1' }, { kind: 'lesson', id: 'les1' }];
+  let routes = 0, badEnds = [];
+  for (const item of all) for (const rt of layerFor({ item }).routes) {
+    routes += 1;
+    const n = rt.points.length / 2;
+    if (n < 2) badEnds.push(`${rt.id}:short`);
+    for (let k = 0; k < n; k += 1) if (!real(rt.points[2 * k], rt.points[2 * k + 1])) badEnds.push(`${rt.id}:${k}`);
+    const spot = isl.anchors.get(rt.id);
+    if (spot === undefined || spot.x !== rt.points[0] || spot.y !== rt.points[1]) badEnds.push(`${rt.id}:start`);
+  }
+  check(`routes: every route (stories, the chosen path and lesson — ${routes} drawn over 5 choices) starts at its harbour/gate/signpost/building and every point is a real tower`, badEnds, []);
+  const quiet = layerFor({});
+  check('routes: at the default lens the episodes are drawn (quiet), no path or lesson route', [quiet.routes.map((r) => `${r.id}:${r.kind}:${r.strong}`)], [['ep1:story:false', 'ep2:story:false']]);
+  check('routes: choosing an item makes only its route strong; a path is a dotted trail, a lesson a full line', [
+    layerFor({ item: { kind: 'story', id: 'ep1' } }).routes.filter((r) => r.strong).map((r) => r.id),
+    layerFor({ item: { kind: 'path', id: 'q1' } }).routes.filter((r) => r.kind === 'path').map((r) => [r.strong, r.dotted]),
+    layerFor({ item: { kind: 'lesson', id: 'les1' } }).routes.filter((r) => r.kind === 'lesson').map((r) => [r.strong, r.dotted])
+  ], [['ep1'], [[true, true]], [[true, false]]]);
+  const e1 = quiet.routes.find((r) => r.id === 'ep1'), e2 = quiet.routes.find((r) => r.id === 'ep2');
+  check('routes: two episodes over the same stretch run side by side (metro lines: opposite slots)', [e1.offsets[1], e2.offsets[1]], [-0.5, 0.5]);
+  check('routes: the episode from the edge starts at a harbour (on the coast), the other at a gate', [isl.anchors.get('ep1').form, isl.anchors.get('ep2').form === 'harbour' || isl.anchors.get('ep2').form === 'gate'], ['harbour', true]);
+  const ep1L = layers250.stories.find((s) => s.id === 'ep1');
+  check('routes: the checkpoint after part 1 stands between its last station and the next', layerFor({ item: { kind: 'story', id: 'ep1' } }).routes.find((r) => r.id === 'ep1').checkpoints.length, ep1L.checkpoints.length);
+
+  /* Roles and missing prerequisites on the map (badges) — the same as in the panel. */
+  const st = layerFor({ item: { kind: 'story', id: 'ep1' } }).stops;
+  const at = (id) => { const p = isl.pos.get(id); return st.find((s) => s.x === p[0] && s.y === p[1]); };
+  check('story: towers marked by role — required (missing: red), taught, refreshed, side knowledge', [at(notConq[0])?.role, at(notConq[0])?.missing, at('p3')?.role, at('p20')?.role, at('p4')?.role], ['required', true, 'taught', 'refreshed', 'story']);
+  check('story: the model names the missing required tower (panel: "Uwaga: do zrozumienia potrzebujesz …")', ep1L.missing, [notConq[0]]);
+  const lb = layerFor({ item: { kind: 'lab', id: 'ws1' } }).stops;
+  const lAt = (id) => { const p = isl.pos.get(id); return lb.find((s) => s.x === p[0] && s.y === p[1]); };
+  const ws1 = layers250.labs.find((l) => l.id === 'ws1');
+  check('lab: needed towers (missing red) vs used ones on the map; closed while a needed tower is missing', [lAt(notConq[1])?.role, lAt(notConq[1])?.missing, lAt('p11')?.role, ws1.open, ws1.missing >= 1], ['need', true, 'use', false, true]);
+  check('path: its steps numbered in order', layerFor({ item: { kind: 'path', id: 'q1' } }).stops.map((s) => s.mark), ['1', '2']);
+  check('lesson: its items numbered (a tower of two items keeps its first)', layerFor({ item: { kind: 'lesson', id: 'les1' } }).stops.map((s) => s.mark), ['1', '1', '2', '2']);
+  const dimOf = (item) => layerFor({ item }).dimmed;
+  check('choosing an item: only its towers stay strong (the rest dimmed), buildings of other items dimmed', [dimOf({ kind: 'lab', id: 'ws1' }).has('p11'), dimOf({ kind: 'lab', id: 'ws1' }).has('p150'), layerFor({ item: { kind: 'lab', id: 'ws1' } }).buildings.filter((b) => !b.dim).map((b) => b.id)], [false, true, ['ws1']]);
+
+  /* The far zoom: regions, not towers — pillars grow in continuously. */
+  const L0 = quiet;
+  const sc = (s) => RD.towerScale(L0, s);
+  let jumps = 0;
+  for (let s = 0.05; s < 3; s *= 1.08) if (Math.abs(sc(s * 1.08) - sc(s)) > 0.35) jumps += 1;
+  check('zoom: no pillar at the far zoom (whole island), small ones in the middle, full near; continuous', [sc(0.1), sc(0.3) > 0 && sc(0.3) < 1, sc(0.6), jumps], [0, true, 1, 0]);
+  const fitS = Math.min(390, 520) / (2 * ext.radius);
+  const topNames = L0.areas.filter((a) => a.parent === null).map((a) => RD.nameShown(a, fitS));
+  check(`zoom: the whole island (zoom ${fitS.toFixed(3)}) shows no tower and every top region's name`, [sc(fitS), topNames.every((x) => x > 0.5)], [0, true]);
+
+  /* Layout inputs: the layers' anchors move things, learner state never. */
+  const b0 = IS.islandBuilds();
+  const otherLearner = S.stateOf(w250, lines250, F.fakeLearner({ knowness: {} }), { levels: 3, knownShare: 0.8 });
+  const a2 = V.islandAnchors(LY.layersOf({ ...layerIn250, conquered: (id) => otherLearner.places.get(id)?.conquered === true, storyAt: () => ({ part: 's2' }) }));
+  check('layout: another learner (conquered, story position) gives the same anchors → the cached island, no build', [IS.islandOf(w250, lines250, inputOf(w250), a2) === isl, IS.islandBuilds() - b0], [true, 0]);
+  const noEdge = V.islandAnchors(LY.layersOf({ ...layerIn250, hints: H.readMapHints({ at: [{ of: 'ws2', tower: 'p90' }] }) }));
+  const i3 = IS.islandOf(w250, lines250, inputOf(w250), noEdge);
+  check('layout: other layer hints (a story no longer from the edge) → another hash, built again; towers stay where they were', [i3.hash !== isl.hash, IS.islandBuilds() - b0, [...isl.pos].every(([id, p]) => i3.pos.get(id)[0] === p[0] && i3.pos.get(id)[1] === p[1])], [true, 1, true]);
+
+  /* Time: the layer model and the overlay of routes and badges. */
+  const t0 = performance.now();
+  for (let i = 0; i < 20; i += 1) { LY.layersOf({ ...layerIn250, conquered: conq250 }); V.routesOf(isl, layers250, { kind: 'story', id: 'ep1' }); }
+  const per = (performance.now() - t0) / 20;
+  const ctx = fakeCtx();
+  const ly = layerFor({ item: { kind: 'story', id: 'ep1' } });
+  const t1 = performance.now();
+  for (let i = 0; i < 50; i += 1) { const v = camAt(ext.cx, ext.cy, 0.3 + (i % 5) * 0.2); RD.drawRoutes(ctx, v, ly, ink); RD.drawStops(ctx, v, ly, ink); }
+  const frame = (performance.now() - t1) / 50;
+  console.log(`info layers: model + routes ${per.toFixed(2)} ms per change; routes and badges ${frame.toFixed(3)} ms per frame`);
+  truth('time: the layers (model + routes) under 20 ms per change, routes and badges under 2 ms per frame', per < 20 && frame < 2, `${per.toFixed(2)} / ${frame.toFixed(3)} ms`);
 }
 
 /* Lines in a typical screen: the roads drawn at the default lens cross little. */
@@ -584,7 +684,7 @@ for (const n of [250, 600]) {
   for (let i = 0; i < 3; i += 1) { const t0 = performance.now(); last = IS.islandFresh(w, ln, input, []); runs.push(performance.now() - t0); }
   runs.sort((a, b) => a - b);
   const st = S.stateOf(w, ln, F.fakeLearner({ knowness: {} }), { levels: 3, knownShare: 0.8 });
-  const lay = V.regionLayerOf({ island: last, lines: ln, at: null, tower: null, lens: 'map', activeLine: null, isFlow: false, stageSet: null, topIndex: V.topIndexOf(last.map), hue: () => [90, 120, 200], order: new Map(), progress: () => ({ done: 1, total: 3 }), regionName: (k) => [`Region ${k}`], sub: () => '33 %', anchorName: (id) => id, look: () => 'new', ready: () => false });
+  const lay = V.regionLayerOf({ island: last, lines: ln, at: null, tower: null, lens: 'map', activeLine: null, isFlow: false, stageSet: null, layers: null, item: null, conquered: () => false, topIndex: V.topIndexOf(last.map), hue: () => [90, 120, 200], order: new Map(), progress: () => ({ done: 1, total: 3 }), regionName: (k) => [`Region ${k}`], sub: () => '33 %', anchorName: (id) => id, look: () => 'new', ready: () => false });
   void st;
   const ctx = fakeCtx();
   const e = V.islandExtent(last);
@@ -643,6 +743,76 @@ for (const n of [250, 600]) {
   const stored = made.lib.settingsEntry()?.data.mapHints;
   const atomId = made.lib.byImportRef('rg/atom', 'entity')?.id, wlId = made.lib.byImportRef('rg/wlasciwosci', 'entity')?.id, areaId = made.lib.byImportRef('rg/dzial-atom', 'entity')?.id;
   check('import: "@name" references inside mapHints are stored as entry ids (also in nested regions)', [stored?.regions?.[0]?.areas?.[0] === areaId, stored?.regions?.[0]?.regions?.[0]?.towers?.[0] === atomId, stored?.regions?.[0]?.regions?.[1]?.towers?.[0] === wlId, stored?.short?.[0]?.of === wlId], [true, true, true, true]);
+}
+
+/* -- 10b. The documented example through the view, and the panels rendered to static markup ---------------------------------- */
+{
+  const { writeFile, readFile, rm } = await import('node:fs/promises');
+  const dir = await mkdtemp(join(tmpdir(), 'app-wm-regions-render-'));
+  const entry = join(dir, 'entry.tsx');
+  const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
+  const C = `${app}cogita/`;
+  await writeFile(entry, [
+    `export { memoryBase } from '${C}memoryBase';`, `export { worldInputOf } from '${C}worldmap/wmInput';`, `export { readWorld } from '${C}worldmap/wmGraph';`,
+    `export { linesOf } from '${C}worldmap/wmLines';`, `export { readPath } from '${C}worldmap/wmPaths';`, `export { stateOf } from '${C}worldmap/wmState';`,
+    `export { fakeLearner } from '${C}worldmap/wmFixtures';`, `export { regionsDataOf } from '${C}worldmap/regions/useRegionsData';`,
+    `export { viewChecks } from '${C}worldmap/regions/rgChecks';`, `export { RegionsView } from '${C}worldmap/regions/RegionsView';`,
+    `export { t } from '${app}core/i18n';`, `export { createElement } from 'react';`, `export { renderToStaticMarkup } from 'react-dom/server';`
+  ].join('\n'));
+  const stub = { name: 'stub-layer-links', setup(b) { b.onResolve({ filter: /LayerLinks$/ }, () => ({ path: 'layer-links', namespace: 'stub' })); b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const TowerLayers = () => null;', loader: 'js' })); } };
+  await build({ entryPoints: { e: entry }, bundle: true, format: 'esm', platform: 'node', outdir: dir, logLevel: 'error', loader: { '.css': 'empty' }, jsx: 'automatic', plugins: [stub], nodePaths: [join(process.cwd(), 'node_modules')], banner: { js: "import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);" }, define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) } });
+  const M = await import(pathToFileURL(join(dir, 'e.js')).href);
+  await rm(dir, { recursive: true, force: true });
+  const example = JSON.parse(await readFile('scripts/fixtures/regions-example.json', 'utf8'));
+  const made = await M.memoryBase(example);
+  if ('error' in made) throw new Error(made.error);
+  const lib = made.lib;
+  const cards = (await lib.cards()).cards;
+  const input = M.worldInputOf(lib, cards);
+  const world = M.readWorld(input);
+  const lines = M.linesOf(world, input.flows);
+  const paths = lib.docs('qpath').map((d) => M.readPath(d.id, d.data));
+  const data = M.regionsDataOf(lib, world, lines, cards, paths);
+  const warns = M.viewChecks({ ...data.layerInput, ...data.checkInput });
+  check('example (regions-example.json) through the layer model: 0 view warnings', warns.map((w) => w.message), []);
+  const docs = { story: lib.docs('episode').length, lab: lib.docs('worksheet').length, path: paths.length, lesson: lib.docs('classsession').length };
+  const placed = { story: data.layers.stories.length, lab: data.layers.labs.length, path: data.layers.paths.length, lesson: data.layers.lessons.length };
+  check(`example: every layer placed (episodes ${docs.story}, labs ${docs.lab}, question paths ${docs.path}, lessons ${docs.lesson}) and every anchor on the island`, [placed, data.layers.anchors.every((a) => data.island.anchors.has(a.id))], [docs, true]);
+  console.log(`info example: ${world.places.size} towers, ${data.map.regions.length} top regions (${data.map.sources.join(' › ')}), ${data.island.anchors.size} anchors: ${[...data.island.anchors.values()].map((s) => `${s.kind}=${s.form}`).join(' ')}`);
+  const state = M.stateOf(world, lines, M.fakeLearner({ knowness: {} }), { levels: 3, knownShare: 0.8 });
+  const nameOf = (id) => world.entries.get(id)?.label ?? id;
+  const html = (initial, debug = false) => M.renderToStaticMarkup(M.createElement(M.RegionsView, {
+    data, world, lines, state, t: M.t, nameOf, lineColour: new Map(), pillarWidth: 1, heightScale: 1, buttons: () => [], canLearn: true,
+    act: { review: () => undefined }, explore: () => undefined, goal: null, levels: 3, debug, under: null, initial
+  }));
+  const story = data.layers.stories[0], lab = data.layers.labs[0], qp = data.layers.paths[0], les = data.layers.lessons[0];
+  const panels = {
+    story: story === undefined ? '' : html({ item: { kind: 'story', id: story.id } }),
+    lab: lab === undefined ? '' : html({ item: { kind: 'lab', id: lab.id } }),
+    path: qp === undefined ? '' : html({ item: { kind: 'path', id: qp.id } }),
+    lesson: les === undefined ? '' : html({ item: { kind: 'lesson', id: les.id } }),
+    station: html({ tower: story?.stations[0]?.tower ?? [...world.places.keys()][0] }),
+    region: html({ at: data.map.regions.find((r) => r.children.length > 0)?.key ?? data.map.regions[0].key, regionPanel: true }),
+    check: html({}, true)
+  };
+  check('panels: story, lab, question path, lesson, station, region and the view check each render (static markup)', Object.entries(panels).map(([k, h]) => `${k}:${/data-rg-panel="|data-rg-view-checks=/.test(h)}`), Object.keys(panels).map((k) => `${k}:true`));
+  check('story panel: leading question, start, parts, towers by role; the missing-prerequisite warning when required towers are not conquered', [
+    story.question === undefined || panels.story.includes('data-rg-question'), /data-rg-missing="\d+"/.test(panels.story) === (story.missing.length > 0), panels.story.includes(M.t('cogitaMapView.role.required')) === story.required.length > 0 || story.required.length === 0
+  ], [true, true, true]);
+  check('story panel: the warning reads "Note: to understand it you need …" naming the missing towers', story.missing.length === 0 || panels.story.includes('Note: to understand it you need'), true);
+  check('lab panel: open or closed with how many towers are missing, needed vs used', [panels.lab.includes(`data-rg-lab-open="${lab.open ? 'yes' : 'no'}"`), lab.open || panels.lab.includes(M.t('cogitaMapView.lab.missing', { count: lab.missing }))], [true, true]);
+  check('path panel: promise, steps and the closing check', [panels.path.includes(qp.promise.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;')), panels.path.includes('data-rg-path-check=')], [true, true]);
+  check('station panel: "Stopping here" first, rows that switch the lens and focus the item, then state and actions', [panels.station.indexOf(M.t('cogitaRegions.station.title')) < panels.station.indexOf('data-rg-lead='), /data-rg-station-row=""/.test(panels.station)], [true, true]);
+  check('region panel: conquered/all, the items through it, its sub-regions, "Check the region" and "Win back the fading"', [/data-rg-done=/.test(panels.region), /data-rg-subregion=/.test(panels.region), /data-rg-check=""/.test(panels.region), /data-rg-review=/.test(panels.region)], [true, true, true, true]);
+  check('view check (authors): the panel lists the warnings (none for the example)', panels.check.includes('data-rg-view-checks="0"'), true);
+  /* Without any mapHints the same base still shows (proposal regions, layers at their towers). */
+  const plain = await M.memoryBase({ ...example, settings: [] });
+  if ('error' in plain) throw new Error(plain.error);
+  const pc = (await plain.lib.cards()).cards;
+  const pi = M.worldInputOf(plain.lib, pc);
+  const pw = M.readWorld(pi), pl = M.linesOf(pw, pi.flows);
+  const pd = M.regionsDataOf(plain.lib, pw, pl, pc, plain.lib.docs('qpath').map((d) => M.readPath(d.id, d.data)));
+  check('no mapHints: the example still shows — regions, every tower placed, every layer anchored', [pd.map.regions.length >= 2, pd.island.pos.size === pw.places.size, pd.layers.anchors.every((a) => pd.island.anchors.has(a.id))], [true, true, true]);
 }
 
 /* -- 11. Time ------------------------------------------------------------------------------------------------------------------- */

@@ -29,20 +29,23 @@
     "review": "Win back the fading",
     "reviewTitle": "Review: {name}",
     "reviewNone": "Nothing is fading here.",
-    "stageShare": "{count} of {total} towers in this stage"
+    "stageShare": "{count} of {total} towers in this stage",
+    "through": "Through this region",
+    "subregions": "Its regions"
   },
   "station": {
     "title": "Stopping here",
     "nothing": "No path, episode, lab or lesson passes through this tower.",
     "story": "Path “{name}” — from {from}",
-    "episode": "Episode “{name}”, part {part}",
-    "episodeWhole": "Episode “{name}”",
+    "episode": "Episode “{name}”, part {part} — {role}",
+    "episodeWhole": "Episode “{name}” — {role}",
     "qpath": "Question “{name}”, step {step}",
     "tag": "Stage: {name}",
     "session": "Lesson “{name}”, item {item}",
     "level": "level {level} of {of}",
     "lead": "Lead me here",
-    "leadOff": "Stop leading"
+    "leadOff": "Stop leading",
+    "lab": "Lab “{name}” — {role}"
   },
   "lens": {
     "label": "Lens",
@@ -65,7 +68,8 @@
       "stories": "This world has no episodes or stories yet.",
       "paths": "This world has no question paths yet.",
       "lesson": "No lessons are prepared for this world yet."
-    }
+    },
+    "details": "Details"
   },
   "debug": {
     "title": "Regions — check",
@@ -93,7 +97,11 @@
     "heightDiscs": "height and discs — what is still missing, as on the classic map",
     "road": "road — a self-study path between towers (from Start to the first towers)",
     "lead": "bright line — the way from what you know to the chosen tower",
-    "gate": "gate or harbour — where an episode or a question path starts"
+    "gate": "gate or harbour — where an episode or a question path starts",
+    "route": "coloured line — an episode as a route from its start; routes sharing a tower run side by side",
+    "signpost": "signpost — a question path; tap it to see its steps as a dotted trail",
+    "roles": "marks of a chosen episode — required (ring), taught (full), refreshed (half), side knowledge (small ring); red: still missing",
+    "labMarks": "marks of a chosen lab — square: it needs this tower (red: missing), diamond: it uses it"
   },
   "building": {
     "lab": "Lab: {name}",
@@ -102,5 +110,44 @@
     "lesson": "Lesson: {name}",
     "towers": "Its towers",
     "none": "None of its towers is on this map."
+  },
+  "labRole": {
+    "need": "needs it",
+    "use": "uses it"
+  },
+  "story": {
+    "edge": "Comes in from the edge of the map.",
+    "startAt": "Starts at {name}.",
+    "progress": "{done} of {total} parts done",
+    "done": "Finished",
+    "notStarted": "Not started yet",
+    "at": "You are in: {part}",
+    "parts": "Parts",
+    "towers": "Towers on the way",
+    "missing": "Note: to understand it you need {list}.",
+    "refresh": "Re-explained briefly on the way: {list}",
+    "none": "None of its towers is on this map."
+  },
+  "labPanel": {
+    "needs": "It needs",
+    "uses": "It uses and trains",
+    "method": "Method: {name}"
+  },
+  "pathPanel": {
+    "steps": "Its steps",
+    "checkQuestions": {
+      "one": "Closing check: {count} question",
+      "other": "Closing check: {count} questions"
+    },
+    "checkSlide": "Closing check: a slide",
+    "checkNone": "No closing check."
+  },
+  "lessonPanel": {
+    "items": "Its items",
+    "note": "A prepared route — independent of a lesson that is running.",
+    "item": "{label} — {towers}"
+  },
+  "viewCheck": {
+    "about": "About: {list}"
   }
 }

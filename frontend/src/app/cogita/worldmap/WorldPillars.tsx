@@ -37,7 +37,7 @@ import { hourOf, keepLight, keptLight, mapPalette, MAP_LIGHTS, type MapLight, ty
 import { clamp01, DOT_OF, easeInOut, FLASH_MS, PTS_MS, scheduleOf, type PlaySchedule, type WorldPlayback } from './wmViews';
 import { zoomFor, type SharedCam } from '../follow/followModel';
 import type { Ghost, Outline } from './wmParts';
-import { drawBorders, drawLensStops, drawMarks, drawNames, drawRoads, nameShown, paintTints, planNames, tintKey, towerNameSet, type PlannedName, type RegionLayer, type ScreenBox } from './regions/rgDraw';
+import { drawBorders, drawMarks, drawNames, drawRoads, drawRoutes, drawStops, nameShown, paintTints, planNames, stopBoxes, tintKey, towerNameSet, towerScale, type PlannedName, type RegionLayer, type ScreenBox } from './regions/rgDraw';
 
 const NO_GHOSTS: readonly Ghost[] = [];
 const NO_OUTLINES: readonly Outline[] = [];
@@ -810,7 +810,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     const boxes: ScreenBox[] = regions.edges.map((e) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = 0; i < e.points.length; i += 2) { x0 = Math.min(x0, e.points[i]); x1 = Math.max(x1, e.points[i]); y0 = Math.min(y0, e.points[i + 1]); y1 = Math.max(y1, e.points[i + 1]); } return [x0, y0, x1, y1]; });
     return { parentR: regions.edges.map((e) => (e.parent === null ? Infinity : radius.get(e.parent) ?? Infinity)), boxes };
   }, [regions]);
-  const groundStamp = (pal: Palette): string => `${sceneId.current}:${pal.key}:${focus === null ? 0 : 1}${regions === null ? '' : `:${rgTint}`}`;
+  const groundStamp = (pal: Palette): string => `${sceneId.current}:${pal.key}:${focus === null || regions !== null ? 0 : 1}${regions === null ? '' : `:${rgTint}`}`;
   /* Ein neuer Ausschnitt des Bodens wartet, bis die Kamera stillsteht. */
   const groundTimer = useRef(0);
   useEffect(() => () => window.clearTimeout(groundTimer.current), []);
@@ -828,7 +828,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
     const px = css;
     /* Das Wasser, der Strand, das Land (die Insel folgt der Gestalt der Welt) und die Bäume — bei gewähltem Ziel grau. */
-    const fx = focus;
+    /* 2026-12-18 — the regions view never greys its ground (a focus fades towers per frame; no new raster, no pop). */
+    const fx = regions !== null ? null : focus;
     const neutral = mix(pal.surface, pal.ink, 0.12);
     const calm = (c: Rgb, q: number): Rgb => (fx === null ? c : mix(c, neutral, q));
     const land = calm(pal.land, 0.55);
@@ -1114,6 +1115,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     let rgBuildings: { readonly id: string; readonly box: ScreenBox }[] = [];
     if (regions !== null) {
       const shownArea = new Map(regions.areas.map((a) => [a.key, nameShown(a, v.s)] as const));
+      canvas.dataset.wmRgRoutes = String(drawRoutes(ctx, v, regions, pal));
       rgBuildings = drawMarks(ctx, v, regions, shownArea, pal, size.w, size.h);
       rgNames = planNames(ctx, v, regions, size.w, size.h);
     }
@@ -1191,14 +1193,16 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     */
     const discPx = DISC_H * heightScale * v.lift * v.s;
     const vis: { readonly p: ScenePlace; readonly d: number; readonly X: number; readonly Yb: number; readonly Yt: number; readonly rx: number; readonly ry: number; readonly hWorld: number; readonly nDisc: number; readonly a: ReturnType<typeof look> }[] = [];
-    for (const p of scene.places) {
+    /* 2026-12-18 — the regions view: far out no pillars (the regions speak), growing continuously to full size (classic: 1). */
+    const kRg = regions === null ? 1 : towerScale(regions, v.s);
+    for (const p of kRg <= 0.02 ? [] : scene.places) {
       const [X, Yb] = toScr(v, p.x, p.y, 0);
-      const rx = p.r * pillarWidth * v.s, ry = rx * v.fore;
+      const rx = p.r * pillarWidth * v.s * kRg, ry = rx * v.fore;
       if (X + rx < -40 || X - rx > size.w + 40 || Yb + ry < -40) continue;
       const a = look(p);
       /* Die Scheiben (je fehlende Voraussetzung eine, alle gleich hoch), darauf der Turm. */
-      const nDisc = Math.min(p.discs.length, DISC_MAX);
-      const hWorld = a.h * heightScale + nDisc * DISC_H * heightScale;
+      const nDisc = kRg < 1 ? 0 : Math.min(p.discs.length, DISC_MAX);
+      const hWorld = (a.h * heightScale + nDisc * DISC_H * heightScale) * kRg;
       const Yt = Yb - hWorld * v.lift * v.s - (a.conquered ? 1.5 * v.lift * v.s : 0);
       if (Yt - ry > size.h + 40) continue;
       vis.push({ p, d: depth(v, p.x, p.y), X, Yb, Yt, rx, ry, hWorld, nDisc, a });
@@ -1215,7 +1219,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     if (regions !== null) {
       const cands: { id: string; box: ScreenBox }[] = [];
       vis.forEach((q, vi) => { if (nameOnTop(q.rx, q.ry) && !nameCovered(grid, vi, q.X, q.Yt, q.rx * 1.5)) cands.push({ id: q.p.id, box: [q.X - q.rx * 0.8, q.Yt - q.ry * 0.8, q.X + q.rx * 0.8, q.Yt + q.ry * 0.8] }); });
-      rgTowerNames = towerNameSet(cands, regions.namePrio, regions.nameBudget, [...rgNames.map((n) => n.box), ...rgBuildings.map((b) => b.box)], [size.w / 2, size.h / 2]);
+      rgTowerNames = towerNameSet(cands, regions.namePrio, regions.nameBudget, [...rgNames.map((n) => n.box), ...rgBuildings.map((b) => b.box), ...stopBoxes(v, regions)], [size.w / 2, size.h / 2]);
     }
     const lods = { dot: 0, plain: 0, full: 0 };
     let namesHidden = 0;
@@ -1871,7 +1875,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     }
     /* 2026-12-18 — the regions view: the lens stops' numbers and the region names, over everything. */
     if (regions !== null) {
-      drawLensStops(ctx, v, regions, pal);
+      drawStops(ctx, v, regions, pal);
       drawNames(ctx, rgNames, pal);
       canvas.dataset.wmRgNames = rgNames.map((n) => n.key).join(' ');
       canvas.dataset.wmRgTowerNames = [...(rgTowerNames ?? [])].join(' ');

@@ -3,8 +3,10 @@
  * and the documents of the base (episodes, worksheets, class sessions, `settings.mapHints`). Computed only while the view is shown;
  * the island itself (`rgIsland.ts`) is cached by the hash of everything that can move anything — never per frame, stored nowhere.
  *
- * Round 3: the layer anchors (`LayerAnchor`) come from the worksheets (lab), episodes (story), question paths (path) and class sessions
- * (lesson), placed by `mapHints.at` — phase 2 replaces this list with the layer model (`rgLayers.ts`).
+ * Round 3, phase 2: the layers come from the layer model (`rgLayers.ts`): episodes → stories, worksheets → labs, question paths →
+ * signposts, class sessions → lessons, through the adapters (`episodeIn`, `labIn`, `pathIn`, `lessonIn`). The input built here has
+ * no learner state — the view adds what is conquered and where the learner is in each story (`layersOf` again, cheap); the island
+ * takes only the anchors (`MapLayers.anchors`), so learner state never moves anything.
  */
 
 import { useMemo } from 'react';
@@ -15,72 +17,95 @@ import { itemLinks } from '../../classSession/sessionModel';
 import { sessionWorldOf } from '../../classSession/sessionWorld';
 import type { CogitaLibrary } from '../../store';
 import { readWorkspace } from '../../workspace/workspace';
-import { sheetTowers } from '../../worksheet/worksheetModel';
 import type { QPath } from '../wmPaths';
 import { worldTags } from '../wmTags';
 import type { Lines, World } from '../wmTypes';
 import { rgInputOf, type RgMap } from './rgBuild';
+import type { ViewCheckInput } from './rgChecks';
 import { readMapHints, type MapHints } from './rgHints';
 import { islandOf, type Island, type LayerAnchor } from './rgIsland';
-import { episodeLine, qpathLine, sessionLine, storyLines, type LensLine } from './rgLenses';
+import { areaTowersOf, islandAnchors } from './rgView';
+import { episodeIn, labIn, layersOf, lessonIn, pathIn, type EpisodeIn, type LayersInput, type MapLayers } from './rgLayers';
+import { qpathLine, storyLines, type LensLine } from './rgLenses';
 
-/** Anything of a layer standing on the map, with its name (for panels and the legend). */
-export interface Lab { readonly id: string; readonly kind: LayerAnchor['kind']; readonly name: string; readonly towers: readonly string[] }
+/** What a layer item is called and of which kind (panels, legend, buildings). */
+export interface LayerName { readonly id: string; readonly kind: LayerAnchor['kind']; readonly name: string }
 
 export interface RegionsData {
   readonly island: Island;
   readonly map: RgMap;
   readonly hints: MapHints;
+  /** The self-study flows (roads), lens "stories" besides the episodes. */
   readonly stories: readonly LensLine[];
-  readonly episodes: readonly LensLine[];
-  readonly qpaths: readonly LensLine[];
-  readonly sessions: readonly LensLine[];
-  /** Every layer anchor with its name (the island has where it stands: `island.anchors`). */
-  readonly labs: readonly Lab[];
+  /** The layer model's input without learner state (the view adds `conquered` and `storyAt`). */
+  readonly layerInput: LayersInput;
+  /** The layers without learner state (what the island was placed from). */
+  readonly layers: MapLayers;
+  /** The episodes as the layer model reads them (for the learner's position: `storyPositionOf`). */
+  readonly episodeIns: ReadonlyMap<string, EpisodeIn>;
+  /** Every layer item by id. */
+  readonly names: ReadonlyMap<string, LayerName>;
+  /** The rest of the input of „Sprawdzenie widoku" (`viewChecks`). */
+  readonly checkInput: Pick<ViewCheckInput, 'rawHints' | 'areaTowers' | 'label'>;
   readonly tags: ReturnType<typeof worldTags>;
 }
 
-/** The anchors of the current data (phase 1): worksheets, episodes, question paths, class sessions; `at` from `mapHints.at`. */
-export function anchorsOf(labs: readonly Lab[], at: ReadonlyMap<string, string>): LayerAnchor[] {
-  return labs.map((l) => { const a = at.get(l.id); return a === undefined ? { id: l.id, kind: l.kind, towers: l.towers } : { id: l.id, kind: l.kind, towers: l.towers, at: a }; });
+/** The layer data of a base (pure; the check calls it directly): the layer model input without learner state, the layers, names. */
+export function layerDataOf(lib: CogitaLibrary, world: World, lines: Lines, cards: readonly Card[], paths: readonly QPath[], hints: MapHints) {
+  const tower = (ref: string): string | null => {
+    const r = ref.trim();
+    const id = r.startsWith('@') ? lib.byImportRef(r.slice(1), 'entity')?.id ?? null : r;
+    return id !== null && world.places.has(id) ? id : null;
+  };
+  const docName = new Map<string, string>();
+  const episodes = lib.docs('episode').flatMap((d) => { try { const ep = episodeIn(readEpisode(d.id, d.data), tower); docName.set(ep.id, ep.name); return [ep]; } catch { return []; } });
+  const labs = lib.docs('worksheet').flatMap((d) => { try { const lb = labIn(readWorkspace(d.id, d.data), tower); docName.set(lb.id, lb.name); return [lb]; } catch { return []; } });
+  const qpaths = paths.map((p) => { docName.set(p.id, p.title); return pathIn(p, tower, qpathLine(p, lines, world).stops.map((s) => s.tower)); });
+  const lessons = lib.docs('classsession').flatMap((d) => {
+    try {
+      const s = readClassSession(d.id, d.data);
+      const sw = sessionWorldOf(lib, cards, [], d.id);
+      docName.set(s.id, s.name);
+      return [lessonIn(s, tower, (it) => itemLinks(it, sw).towers)];
+    } catch { return []; }
+  });
+  const layerInput: LayersInput = {
+    hints, isTower: (id) => world.places.has(id), needs: (id) => world.places.get(id)?.needs ?? [],
+    episodes, labs, paths: qpaths, lessons
+  };
+  const layers = layersOf(layerInput);
+  const names = new Map<string, LayerName>();
+  for (const a of layers.anchors) names.set(a.id, { id: a.id, kind: a.kind, name: docName.get(a.id) ?? a.id });
+  return { stories: storyLines(lines, world), layerInput, layers, episodeIns: new Map(episodes.map((e) => [e.id, e] as const)), names, docName, tags: worldTags(world) };
+}
+
+/** Everything the view reads, at once (pure; for checks and static renders — the hook below memoizes the same steps). */
+export function regionsDataOf(lib: CogitaLibrary, world: World, lines: Lines, cards: readonly Card[], paths: readonly QPath[]): RegionsData {
+  const rawHints = lib.settingsEntry()?.data.mapHints;
+  const hints = readMapHints(rawHints);
+  const { docName, ...shown } = layerDataOf(lib, world, lines, cards, paths, hints);
+  const partOf = (id: string): string | undefined => { const p = lib.entry(id)?.data._part; return typeof p === 'string' && p !== '' ? p : undefined; };
+  const input = rgInputOf(world, partOf, hints);
+  const island = islandOf(world, lines, input, islandAnchors(shown.layers));
+  const label = (id: string): string => docName.get(id) ?? world.entries.get(id)?.label ?? id;
+  return { island, map: island.map, hints, ...shown, checkInput: { rawHints, areaTowers: areaTowersOf(input), label } };
 }
 
 export function useRegionsData(o: { readonly active: boolean; readonly lib: CogitaLibrary; readonly world: World; readonly lines: Lines; readonly cards: readonly Card[]; readonly paths: readonly QPath[] }): RegionsData | null {
   const { active, lib, world, lines, cards, paths } = o;
   const rev = lib.revision;
-  const hintsKey = JSON.stringify(lib.settingsEntry()?.data.mapHints ?? null);
-  const hints = useMemo(() => readMapHints(lib.settingsEntry()?.data.mapHints), [hintsKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const rest = useMemo(() => {
-    if (!active) return null;
-    const tower = (ref: string): string | null => {
-      const r = ref.trim();
-      const id = r.startsWith('@') ? lib.byImportRef(r.slice(1), 'entity')?.id ?? null : r;
-      return id !== null && world.places.has(id) ? id : null;
-    };
-    const episodes = lib.docs('episode').map((d) => episodeLine(readEpisode(d.id, d.data), tower)).filter((l) => l.stops.length > 0);
-    const labs: Lab[] = lib.docs('worksheet').flatMap((d): Lab[] => {
-      const w = readWorkspace(d.id, d.data);
-      const towers = sheetTowers(w).map(tower).filter((x): x is string => x !== null);
-      return towers.length === 0 && !hints.at.has(d.id) ? [] : [{ id: d.id, kind: 'lab', name: w.name, towers }];
-    });
-    const sessions = lib.docs('classsession').flatMap((d): LensLine[] => {
-      try {
-        const s = readClassSession(d.id, d.data);
-        const sw = sessionWorldOf(lib, cards, [], d.id);
-        const line = sessionLine(s.id, s.name, s.items.map((it) => itemLinks(it, sw).towers), world);
-        return line.stops.length === 0 ? [] : [line];
-      } catch { return []; }
-    });
-    const qpaths = paths.map((p) => qpathLine(p, lines, world)).filter((l) => l.stops.length > 0);
-    for (const ep of episodes) labs.push({ id: ep.id, kind: 'story', name: ep.name, towers: ep.stops.map((x) => x.tower) });
-    for (const q of qpaths) labs.push({ id: q.id, kind: 'path', name: q.name, towers: q.stops.map((x) => x.tower) });
-    for (const s of sessions) labs.push({ id: s.id, kind: 'lesson', name: s.name, towers: s.stops.map((x) => x.tower) });
-    return { stories: storyLines(lines, world), episodes, labs, sessions, qpaths, tags: worldTags(world) };
-  }, [active, world, lines, cards, paths, hints, rev]); // eslint-disable-line react-hooks/exhaustive-deps
-  const island = useMemo(() => {
+  const rawHints = lib.settingsEntry()?.data.mapHints;
+  const hintsKey = JSON.stringify(rawHints ?? null);
+  const hints = useMemo(() => readMapHints(rawHints), [hintsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rest = useMemo(() => (active ? layerDataOf(lib, world, lines, cards, paths, hints) : null), [active, world, lines, cards, paths, hints, rev]); // eslint-disable-line react-hooks/exhaustive-deps
+  const built = useMemo(() => {
     if (!active || rest === null) return null;
     const partOf = (id: string): string | undefined => { const p = lib.entry(id)?.data._part; return typeof p === 'string' && p !== '' ? p : undefined; };
-    return islandOf(world, lines, rgInputOf(world, partOf, hints), anchorsOf(rest.labs, hints.at));
+    const input = rgInputOf(world, partOf, hints);
+    return { island: islandOf(world, lines, input, islandAnchors(rest.layers)), areaTowers: areaTowersOf(input) };
   }, [active, world, lines, hints, rest]); // eslint-disable-line react-hooks/exhaustive-deps
-  return island === null || rest === null ? null : { island, map: island.map, hints, ...rest };
+  if (built === null || rest === null) return null;
+  const { docName, ...shown } = rest;
+  const label = (id: string): string => docName.get(id) ?? world.entries.get(id)?.label ?? id;
+  return { island: built.island, map: built.island.map, hints, ...shown, checkInput: { rawHints, areaTowers: built.areaTowers, label } };
 }

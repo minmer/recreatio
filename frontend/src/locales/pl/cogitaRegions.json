@@ -31,20 +31,23 @@
     "review": "Odbij blaknące",
     "reviewTitle": "Powtórka: {name}",
     "reviewNone": "Nic tu nie blaknie.",
-    "stageShare": "{count} z {total} wież w tym etapie"
+    "stageShare": "{count} z {total} wież w tym etapie",
+    "through": "Przez ten region",
+    "subregions": "Jego regiony"
   },
   "station": {
     "title": "Tu się zatrzymują",
     "nothing": "Przez tę wieżę nie przechodzi żadna ścieżka, odcinek, laboratorium ani lekcja.",
     "story": "Ścieżka „{name}” — z: {from}",
-    "episode": "Odcinek „{name}”, część {part}",
-    "episodeWhole": "Odcinek „{name}”",
+    "episode": "Odcinek „{name}”, część {part} — {role}",
+    "episodeWhole": "Odcinek „{name}” — {role}",
     "qpath": "Pytanie „{name}”, krok {step}",
     "tag": "Etap: {name}",
     "session": "Zajęcia „{name}”, punkt {item}",
     "level": "poziom {level} z {of}",
     "lead": "Prowadź mnie tutaj",
-    "leadOff": "Przestań prowadzić"
+    "leadOff": "Przestań prowadzić",
+    "lab": "Laboratorium „{name}” — {role}"
   },
   "lens": {
     "label": "Soczewka",
@@ -67,7 +70,8 @@
       "stories": "Ten świat nie ma jeszcze odcinków ani opowieści.",
       "paths": "Ten świat nie ma jeszcze dróg do pytań.",
       "lesson": "Dla tego świata nie przygotowano jeszcze zajęć."
-    }
+    },
+    "details": "Szczegóły"
   },
   "debug": {
     "title": "Regiony — sprawdzenie",
@@ -95,7 +99,11 @@
     "heightDiscs": "wysokość i krążki — czego jeszcze brakuje, jak na mapie klasycznej",
     "road": "droga — ścieżka samodzielnej nauki między wieżami (od Startu do pierwszych wież)",
     "lead": "jasna linia — droga od tego, co umiesz, do wybranej wieży",
-    "gate": "brama lub przystań — tu zaczyna się odcinek albo ścieżka pytań"
+    "gate": "brama lub przystań — tu zaczyna się odcinek albo ścieżka pytań",
+    "route": "kolorowa linia — odcinek jako trasa od swojego początku; trasy przez tę samą wieżę biegną obok siebie",
+    "signpost": "drogowskaz — ścieżka pytań; dotknij, by zobaczyć jej kroki jako kropkowany szlak",
+    "roles": "znaki wybranego odcinka — wymagana (pierścień), uczona (pełny), przypominana (połowa), wiedza poboczna (mały pierścień); czerwony: jeszcze brakuje",
+    "labMarks": "znaki wybranego laboratorium — kwadrat: potrzebuje tej wieży (czerwony: brakuje), romb: korzysta z niej"
   },
   "building": {
     "lab": "Laboratorium: {name}",
@@ -104,5 +112,46 @@
     "lesson": "Lekcja: {name}",
     "towers": "Jego wieże",
     "none": "Żadna z jego wież nie stoi na tej mapie."
+  },
+  "labRole": {
+    "need": "potrzebuje jej",
+    "use": "korzysta z niej"
+  },
+  "story": {
+    "edge": "Przychodzi z brzegu mapy.",
+    "startAt": "Zaczyna się przy: {name}.",
+    "progress": "Ukończone części: {done} z {total}",
+    "done": "Ukończony",
+    "notStarted": "Jeszcze nie zaczęty",
+    "at": "Jesteś w: {part}",
+    "parts": "Części",
+    "towers": "Wieże po drodze",
+    "missing": "Uwaga: do zrozumienia potrzebujesz {list}.",
+    "refresh": "Po drodze krótko przypomniane: {list}",
+    "none": "Żadna z jego wież nie stoi na tej mapie."
+  },
+  "labPanel": {
+    "needs": "Potrzebuje",
+    "uses": "Korzysta i ćwiczy",
+    "method": "Metoda: {name}"
+  },
+  "pathPanel": {
+    "steps": "Jej kroki",
+    "checkQuestions": {
+      "one": "Sprawdzenie na końcu: {count} pytanie",
+      "few": "Sprawdzenie na końcu: {count} pytania",
+      "many": "Sprawdzenie na końcu: {count} pytań",
+      "other": "Sprawdzenie na końcu: {count} pytania"
+    },
+    "checkSlide": "Sprawdzenie na końcu: slajd",
+    "checkNone": "Bez sprawdzenia na końcu."
+  },
+  "lessonPanel": {
+    "items": "Jej punkty",
+    "note": "Przygotowana trasa — niezależna od trwającej lekcji.",
+    "item": "{label} — {towers}"
+  },
+  "viewCheck": {
+    "about": "Dotyczy: {list}"
   }
 }

@@ -5,15 +5,16 @@
  *
  * Round 3 — ONE ISLAND, ONE CAMERA. The whole world is one island (`rgIsland.ts`: computed once, cached by its input hash) drawn by
  * the classic renderer (`WorldPillars` with a `RegionLayer`, `rgDraw.ts`). Every tower, region, building and road keeps its place;
- * choosing a region, a tower or a lens only moves the camera (an animated glide) and changes what is strong and what is faded:
+ * choosing a region, a tower, a lens or a layer item only moves the camera (an animated glide) and changes what is strong and faded:
  * <code>
  *   far      the region territories with name and % conquered, one connector per neighbouring pair, Start with its roads, the
- *            roads between regions, buildings and gates
- *   middle   the sub-regions with names; every tower as a small pillar in its place; the focused region full colour, others greyer
+ *            roads between regions, the routes of the episodes, buildings, harbours and signposts — no towers
+ *   middle   the sub-regions with names; the towers grow in continuously as small pillars, each in its place
  *   near     the classic pillars — height and discs exactly as the classic map computes them (`sceneOf`), short names (at most
  *            five per screen), the roads (flows) of the area
- *   tower    its direct prerequisites and dependents as arcs, the rest faded; "Lead me here": the classic route (`wmPlan`) as the
- *            one bright line; its help detours only now
+ *   tower    the station: what stops here (each row switches the lens and focuses that item), its state and the classic actions
+ *   item     an episode (route with its towers by role, missing prerequisites in red), a lab (needed vs used towers, open or
+ *            closed), a question path (dotted trail of its steps), a lesson (its route through its items)
  * </code>
  * Tap / breadcrumb / the phone's back move the focus in and out (the camera glides there); pinch and wheel zoom continuously.
  */
@@ -33,10 +34,12 @@ import { dueOf, readyNow } from '../wmViews';
 import type { WorldState } from '../wmState';
 import type { Lines, World } from '../wmTypes';
 import { cellAt, leaky, pathTo, type RgRegion } from './rgBuild';
+import { viewChecks, type ViewWarning } from './rgChecks';
 import type { RegionLayer } from './rgDraw';
+import { layersOf, storyPositionOf, type MapLayers } from './rgLayers';
 import { LENSES, regionProgress, towerLook, type Lens, type LensLine, type TowerLook } from './rgLenses';
 import { towerFocus } from './rgScene';
-import { islandExtent, regionLayerOf, topIndexOf, viewScene } from './rgView';
+import { islandExtent, itemTowers, regionLayerOf, topIndexOf, viewScene, type LayerItem } from './rgView';
 import { shortName, wrapName } from './rgShort';
 import type { RegionsData } from './useRegionsData';
 import './regions.css';
@@ -65,11 +68,14 @@ export interface RegionsViewProps {
   readonly explore: ((towers: readonly string[], title: string) => void) | null;
   readonly goal: string | null;
   readonly levels: number;
+  /** Authors only: the region check and „Sprawdzenie widoku". */
   readonly debug: boolean;
+  /** Where the learner is in an episode (`positionFor(progress.positions, EPISODE_POSITION(id))`); absent: no learner. */
+  readonly storyAt?: (episode: string) => { readonly step?: string; readonly done?: boolean } | undefined;
   /** The way card of a running navigation (the classic map's own). */
   readonly under: ReactNode;
   /** Where the view opens (default: the world, lens "map") — for static renders in checks. */
-  readonly initial?: { readonly at?: string; readonly lens?: Lens; readonly choice?: string; readonly regionPanel?: boolean; readonly tower?: string; readonly lead?: boolean };
+  readonly initial?: { readonly at?: string; readonly lens?: Lens; readonly choice?: string; readonly regionPanel?: boolean; readonly tower?: string; readonly lead?: boolean; readonly item?: LayerItem };
   /** For checks: the layer handed to the renderer, each time it changes. */
   readonly onLayer?: (layer: RegionLayer, scene: Scene) => void;
 }
@@ -80,7 +86,9 @@ export const RG_COLOURS: readonly Rgb[] = ['#2a78d6', '#eb6834', '#1baf7a', '#c9
 const FALLBACK = oklch(0.5, 0.05, 250);
 const EMPTY: ReadonlySet<string> = new Set();
 
-type Pick = { readonly lens: Lens; readonly id: string };
+/** A row of a panel that leads somewhere: a lens (and its choice), optionally an item to focus. */
+type Pick = { readonly lens: Lens; readonly id: string | null; readonly item?: LayerItem };
+type Row = { readonly key: string; readonly text: string; readonly pick: Pick | null };
 
 /** While mounted, "back" (phone / browser) calls `onBack` — one per level opened. */
 function LevelBack({ onBack }: { readonly onBack: () => void }) {
@@ -88,6 +96,7 @@ function LevelBack({ onBack }: { readonly onBack: () => void }) {
   return null;
 }
 
+const LENS_OF: Readonly<Record<LayerItem['kind'], Lens>> = { story: 'stories', path: 'paths', lesson: 'lesson', lab: 'map' };
 
 export function RegionsView(p: RegionsViewProps) {
   const { data, world, lines, state, t, nameOf } = p;
@@ -98,9 +107,12 @@ export function RegionsView(p: RegionsViewProps) {
   const [tower, setTower] = useState<string | null>(p.initial?.tower ?? null);
   const [lead, setLead] = useState(p.initial?.lead === true);
   const [regionPanel, setRegionPanel] = useState(p.initial?.regionPanel === true);
-  const [building, setBuilding] = useState<string | null>(null);
-  const [lens, setLens] = useState<Lens>(p.initial?.lens ?? 'map');
-  const [choice, setChoice] = useState<Partial<Record<Lens, string>>>(p.initial?.lens !== undefined && p.initial.choice !== undefined ? { [p.initial.lens]: p.initial.choice } : {});
+  /** The layer item whose panel is open (a building, a station row, a region row, „Szczegóły"). */
+  const [panel, setPanel] = useState<LayerItem | null>(p.initial?.item ?? null);
+  const [lens, setLens] = useState<Lens>(p.initial?.lens ?? (p.initial?.item !== undefined ? LENS_OF[p.initial.item.kind] : 'map'));
+  const [choice, setChoice] = useState<Partial<Record<Lens, string>>>(
+    p.initial?.lens !== undefined && p.initial.choice !== undefined ? { [p.initial.lens]: p.initial.choice }
+      : p.initial?.item !== undefined ? { [LENS_OF[p.initial.item.kind]]: p.initial.item.id } : {});
   const node = at === null ? null : map.nodes.get(at) ?? null;
   const path = useMemo(() => pathTo(map, at), [map, at]);
 
@@ -113,36 +125,53 @@ export function RegionsView(p: RegionsViewProps) {
     return m;
   }, [map, state]);
   const lookOf = (id: string): TowerLook => looks.get(id) ?? 'new';
-  const progressOf = (r: RgRegion) => regionProgress(r.towers, lookOf, (id) => state.places.get(id)?.conquered === true);
+  const conquered = (id: string): boolean => state.places.get(id)?.conquered === true;
+  const progressOf = (r: RgRegion) => regionProgress(r.towers, lookOf, conquered);
   /* Per tower and per region: the top region (its colour). */
   const topIndex = useMemo(() => topIndexOf(map), [map]);
   const hueOf = (key: string): Rgb => RG_COLOURS[(topIndex.get(key) ?? 0) % RG_COLOURS.length]!;
-  const labName = useMemo(() => new Map(data.labs.map((l) => [l.id, l] as const)), [data.labs]);
+  const itemName = (id: string): string => data.names.get(id)?.name ?? id;
+
+  /* -- The layers with the learner's state (what is conquered, where in each story) — never moves anything ------------------ */
+  const layers: MapLayers = useMemo(() => {
+    const storyAt = p.storyAt;
+    return layersOf({
+      ...data.layerInput, conquered: (id) => state.places.get(id)?.conquered === true,
+      ...(storyAt === undefined ? {} : { storyAt: (id: string) => { const ep = data.episodeIns.get(id); return ep === undefined ? undefined : storyPositionOf(ep, storyAt(id)); } })
+    });
+  }, [data.layerInput, data.episodeIns, state, p.storyAt]);
 
   /* -- The scene: the classic one on the island's geometry (same heights, discs, roads as the classic map computes) ---------- */
   const extent = useMemo(() => islandExtent(island), [island]);
   const baseScene = useMemo(() => sceneOf(world, lines, state, island.geometry, { placeColour: hueOf, lineColour: p.lineColour, fallback: FALLBACK }), [world, lines, state, island, p.lineColour, topIndex]); // eslint-disable-line react-hooks/exhaustive-deps
   const scene = useMemo(() => viewScene(baseScene, island, extent, lines, tower), [baseScene, tower, island, extent, lines]);
 
-  /* -- Lenses ---------------------------------------------------------------------------------------------------------------- */
-  const lensLines: Readonly<Record<'stories' | 'paths' | 'lesson', readonly LensLine[]>> = { stories: [...data.episodes, ...data.stories], paths: data.qpaths, lesson: data.sessions };
+  /* -- Lenses: episodes (and the self-study flows), question paths, lessons, stages -------------------------------------------- */
+  type Listed = { readonly id: string; readonly name: string; readonly towers: readonly string[] };
+  const lensLists: Readonly<Record<'stories' | 'paths' | 'lesson', readonly Listed[]>> = useMemo(() => ({
+    stories: [...layers.stories.map((s) => ({ id: s.id, name: s.name, towers: s.stations.map((x) => x.tower) })), ...data.stories.map((f) => ({ id: f.id, name: f.name, towers: f.stops.map((x) => x.tower) }))],
+    paths: layers.paths.map((x) => ({ id: x.id, name: x.name, towers: x.steps })),
+    lesson: layers.lessons.map((x) => ({ id: x.id, name: x.name, towers: x.towers }))
+  }), [layers, data.stories]);
   const tagList = data.tags.order.filter((id) => data.tags.below(id).size > 0);
   const shownTowers = useMemo(() => new Set(node?.towers ?? map.towers.keys()), [node, map]);
   const chosenId = (l: Lens): string | null => {
     const want = choice[l];
     if (l === 'stage') return want !== undefined && data.tags.tags.has(want) ? want : tagList[0] ?? null;
     if (l === 'map') return null;
-    const list = lensLines[l];
+    const list = lensLists[l];
     const had = list.find((x) => x.id === want);
     if (had !== undefined) return had.id;
-    const score = (x: LensLine) => x.stops.filter((st) => shownTowers.has(st.tower)).length;
+    const score = (x: Listed) => x.towers.filter((id) => shownTowers.has(id)).length;
     return [...list].sort((a, b) => score(b) - score(a))[0]?.id ?? null;
   };
-  const activeLine: LensLine | null = lens === 'stories' || lens === 'paths' || lens === 'lesson' ? lensLines[lens].find((x) => x.id === chosenId(lens)) ?? null : null;
-  const isFlow = activeLine !== null && data.stories.some((x) => x.id === activeLine.id);
+  const lensId = lens === 'stories' || lens === 'paths' || lens === 'lesson' ? chosenId(lens) : null;
+  const flow: LensLine | null = lens === 'stories' ? data.stories.find((x) => x.id === lensId) ?? null : null;
+  const lensItem: LayerItem | null = lensId === null || flow !== null ? null
+    : lens === 'stories' ? { kind: 'story', id: lensId } : lens === 'paths' ? { kind: 'path', id: lensId } : lens === 'lesson' ? { kind: 'lesson', id: lensId } : null;
+  const item: LayerItem | null = tower !== null ? null : panel ?? lensItem;
   const stageId = lens === 'stage' ? chosenId('stage') : null;
   const stageSet = stageId !== null ? data.tags.below(stageId) : null;
-  const switchTo = (pk: Pick) => { setLens(pk.lens); setChoice((c) => ({ ...c, [pk.lens]: pk.id })); };
 
   /* -- Focus: the region, the chosen tower, "lead me here" ------------------------------------------------------------------ */
   const allTowers = useMemo(() => new Set(map.towers.keys()), [map]);
@@ -152,42 +181,55 @@ export function RegionsView(p: RegionsViewProps) {
     if (state.places.get(tower)?.conquered === true) return nodeFocus(state, lines, tower);
     return routeFocus(planRoute(state, tower), state, lines);
   }, [tower, lead, state, lines, world]);
-  const flowSections = useMemo(() => (activeLine === null || !isFlow ? null : new Set([...lines.sections.values()].filter((s) => s.line === activeLine.id).map((s) => s.id))), [activeLine, isFlow, lines]);
+  const flowSections = useMemo(() => (flow === null ? null : new Set([...lines.sections.values()].filter((s) => s.line === flow.id).map((s) => s.id))), [flow, lines]);
   const focus = useMemo((): RouteFocus | null => {
     if (tower !== null) return leadFocus ?? towerFocus(map, allTowers, tower, false, order);
-    if (flowSections !== null && activeLine !== null) return { missing: new Set(activeLine.stops.map((s) => s.tower)), passed: EMPTY, remaining: flowSections, done: EMPTY, nodes: EMPTY, gates: EMPTY, current: null, arcs: [] };
+    if (flowSections !== null && flow !== null) return { missing: new Set(flow.stops.map((s) => s.tower)), passed: EMPTY, remaining: flowSections, done: EMPTY, nodes: EMPTY, gates: EMPTY, current: null, arcs: [] };
     return null;
-  }, [tower, leadFocus, map, allTowers, order, flowSections, activeLine]);
+  }, [tower, leadFocus, map, allTowers, order, flowSections, flow]);
   const route = tower !== null ? (leadFocus === null ? null : [...leadFocus.remaining]) : flowSections === null ? null : [...flowSections];
   const faint = tower !== null && leadFocus !== null ? [...leadFocus.done] : null;
 
   /* -- What the renderer draws extra: the region layer ---------------------------------------------------------------------- */
   const groundTap = useRef<(x: number, y: number) => void>(() => undefined);
   const buildingTap = useRef<(id: string) => void>(() => undefined);
+  const itemKey = item === null ? '' : `${item.kind}:${item.id}`;
   const layer = useMemo(() => regionLayerOf({
-    island, lines, at, tower, lens, activeLine, isFlow, stageSet, topIndex, hue: hueOf, order,
+    island, lines, at, tower, lens, activeLine: flow, isFlow: flow !== null, stageSet, layers, item, conquered, topIndex, hue: hueOf, order,
     progress: (key) => progressOf(map.nodes.get(key)!),
     regionName: (key) => wrapName(regionName(map.nodes.get(key)!)),
     sub: (x) => (x.inStage !== null ? t('cogitaRegions.region.stageShare', { count: x.inStage, total: x.total }) : t('cogitaRegions.region.pct', { pct: x.pct })),
-    anchorName: (id) => labName.get(id)?.name ?? id, look: lookOf, ready: (id) => readyNow(state, id),
+    anchorName: itemName, look: lookOf, ready: (id) => readyNow(state, id),
     onGround: (x, y) => groundTap.current(x, y), onBuilding: (id) => buildingTap.current(id)
-  }), [island, map, at, looks, lens, activeLine, isFlow, stageSet, tower, lines, state, order, topIndex, labName, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [island, map, at, looks, lens, flow, stageSet, tower, lines, state, order, topIndex, layers, itemKey, data.names, t]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { p.onLayer?.(layer, scene); }, [layer, scene]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* -- Moving: the camera glides, nothing is rebuilt ------------------------------------------------------------------------- */
   const cellByKey = useMemo(() => new Map<string, (typeof map.cells)[number]>(map.cells.map((c) => [`${c.q},${c.r}`, c] as const)), [map]);
-  const goTo = (key: string | null, panel = false) => { setAt(key); setTower(null); setLead(false); setBuilding(null); setRegionPanel(panel && key !== null); };
+  const goTo = (key: string | null, open = false) => { setAt(key); setTower(null); setLead(false); setPanel(null); setRegionPanel(open && key !== null); };
   const boxOf = (key: string | null): readonly [number, number, number, number] => {
     const n = key === null ? null : map.nodes.get(key) ?? null;
     if (n === null) return island.box;
     const pad = 20 * S;
     return [n.box[0] * S - pad, n.box[1] * S - pad, n.box[2] * S + pad, n.box[3] * S + pad];
   };
+  const boxAround = (pts: readonly (readonly [number, number])[], R: number): readonly [number, number, number, number] =>
+    [Math.min(...pts.map((x) => x[0])) - R, Math.min(...pts.map((x) => x[1])) - R, Math.max(...pts.map((x) => x[0])) + R, Math.max(...pts.map((x) => x[1])) + R];
   /* Before the renderer knows its size, the flight waits there and starts at the target. */
   const fly = (box: readonly [number, number, number, number]) => { pillars.current?.flyTo(box); };
+  const flyItem = (it: LayerItem) => {
+    const pts: (readonly [number, number])[] = itemTowers(layers, it).flatMap((id) => { const q = island.pos.get(id); return q === undefined ? [] : [q]; });
+    const a = island.anchors.get(it.id);
+    if (a !== undefined) pts.push([a.x, a.y]);
+    if (pts.length > 0) fly(boxAround(pts, 120));
+  };
   const firstFly = useRef(true);
   useEffect(() => {
-    if (firstFly.current) { firstFly.current = false; if (at === null && tower === null) return; }
+    if (firstFly.current) {
+      firstFly.current = false;
+      if (panel !== null && tower === null) { flyItem(panel); return; }
+      if (at === null && tower === null) return;
+    }
     if (tower === null) fly(boxOf(at));
   }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -196,12 +238,24 @@ export function RegionsView(p: RegionsViewProps) {
     if (q === undefined) return;
     const pts: (readonly [number, number])[] = [q];
     if (leadFocus !== null) for (const id of [...leadFocus.missing, ...leadFocus.passed]) { const r = island.pos.get(id); if (r !== undefined) pts.push(r); }
-    const R = 150;
-    fly([Math.min(...pts.map((x) => x[0])) - R, Math.min(...pts.map((x) => x[1])) - R, Math.max(...pts.map((x) => x[0])) + R, Math.max(...pts.map((x) => x[1])) + R]);
+    fly(boxAround(pts, 150));
   }, [tower, leadFocus]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Opens an item: its lens (labs keep the map), its panel, the camera around it. */
+  const openItem = (it: LayerItem) => {
+    setTower(null); setLead(false); setRegionPanel(false); setPanel(it);
+    const l = LENS_OF[it.kind];
+    setLens(l);
+    if (l !== 'map') setChoice((c) => ({ ...c, [l]: it.id }));
+    flyItem(it);
+  };
+  const follow = (pk: Pick) => {
+    if (pk.item !== undefined) { openItem(pk.item); return; }
+    setTower(null); setLead(false); setPanel(null); setLens(pk.lens);
+    if (pk.id !== null) setChoice((c) => ({ ...c, [pk.lens]: pk.id! }));
+  };
   groundTap.current = (x, y) => {
-    if (tower !== null || building !== null) { setTower(null); setLead(false); setBuilding(null); return; }
+    if (tower !== null || panel !== null) { setTower(null); setLead(false); setPanel(null); return; }
     const c = cellByKey.get(cellAt(x / S, y / S));
     /* The sea: one level out. */
     if (c === undefined) { if (node !== null) goTo(node.parent); else setRegionPanel(false); return; }
@@ -213,38 +267,70 @@ export function RegionsView(p: RegionsViewProps) {
     goTo(c.path[j] ?? c.path[c.path.length - 1] ?? null);
   };
   buildingTap.current = (id) => {
-    const b = labName.get(id);
-    setTower(null); setLead(false); setRegionPanel(false); setBuilding(id);
-    if (b === undefined) return;
-    if (b.kind === 'story' && lensLines.stories.some((x) => x.id === id)) switchTo({ lens: 'stories', id });
-    if (b.kind === 'path') switchTo({ lens: 'paths', id });
-    if (b.kind === 'lesson') switchTo({ lens: 'lesson', id });
+    const b = data.names.get(id);
+    if (b !== undefined) openItem({ kind: b.kind, id });
   };
   const pickTower = (id: string | null) => {
     if (id === null) return;
-    setTower(id); setLead(false); setBuilding(null); setRegionPanel(false);
+    setTower(id); setLead(false); setPanel(null); setRegionPanel(false);
   };
 
   /* -- Panels --------------------------------------------------------------------------------------------------------------- */
-  function stationOf(id: string) {
-    const rows: { key: string; text: string; pick: Pick | null }[] = [];
+  const roleText = (r: string) => t(`cogitaMapView.role.${r}`);
+  function stationOf(id: string): Row[] {
+    const rows: Row[] = [];
     for (const s of lines.sections.values()) {
       if (s.to !== id || s.kind === 'return') continue;
       const name = lines.lines.get(s.line)?.name ?? nameOf(s.line);
-      rows.push({ key: `s:${s.id}`, text: t('cogitaRegions.station.story', { name, from: s.from === s.to ? '—' : nameOf(s.from) }), pick: lensLines.stories.some((x) => x.id === s.line) ? { lens: 'stories', id: s.line } : null });
+      rows.push({ key: `s:${s.id}`, text: t('cogitaRegions.station.story', { name, from: s.from === s.to ? '—' : nameOf(s.from) }), pick: data.stories.some((x) => x.id === s.line) ? { lens: 'stories', id: s.line } : null });
     }
-    for (const l of data.episodes) { const st = l.stops.find((x) => x.tower === id); if (st !== undefined) rows.push({ key: `e:${l.id}`, text: st.mark === undefined ? t('cogitaRegions.station.episodeWhole', { name: l.name }) : t('cogitaRegions.station.episode', { name: l.name, part: st.mark }), pick: { lens: 'stories', id: l.id } }); }
-    for (const l of data.qpaths) { const st = l.stops.find((x) => x.tower === id); if (st !== undefined) rows.push({ key: `q:${l.id}`, text: t('cogitaRegions.station.qpath', { name: l.name, step: st.mark ?? '' }), pick: { lens: 'paths', id: l.id } }); }
+    for (const s of layers.stories) {
+      const role = s.roles.get(id);
+      if (role === undefined) continue;
+      const st = s.stations.find((x) => x.tower === id);
+      const part = st?.part === undefined ? -1 : s.parts.findIndex((x) => x.id === st.part);
+      rows.push({
+        key: `e:${s.id}`, pick: { lens: 'stories', id: s.id, item: { kind: 'story', id: s.id } },
+        text: part < 0 ? t('cogitaRegions.station.episodeWhole', { name: s.name, role: roleText(role) }) : t('cogitaRegions.station.episode', { name: s.name, part: part + 1, role: roleText(role) })
+      });
+    }
+    for (const l of layers.labs) {
+      const role = l.needs.includes(id) ? 'need' : l.uses.includes(id) ? 'use' : null;
+      if (role !== null) rows.push({ key: `l:${l.id}`, text: t('cogitaRegions.station.lab', { name: l.name, role: t(`cogitaRegions.labRole.${role}`) }), pick: { lens: 'map', id: null, item: { kind: 'lab', id: l.id } } });
+    }
+    for (const q of layers.paths) { const k = q.steps.indexOf(id); if (k >= 0) rows.push({ key: `q:${q.id}`, text: t('cogitaRegions.station.qpath', { name: q.name, step: k + 1 }), pick: { lens: 'paths', id: q.id, item: { kind: 'path', id: q.id } } }); }
     for (const tg of data.tags.towerTags(id)) rows.push({ key: `t:${tg}`, text: t('cogitaRegions.station.tag', { name: data.tags.tags.get(tg)?.label ?? tg }), pick: { lens: 'stage', id: tg } });
-    for (const l of data.sessions) { const st = l.stops.find((x) => x.tower === id); if (st !== undefined) rows.push({ key: `c:${l.id}`, text: t('cogitaRegions.station.session', { name: l.name, item: st.mark ?? '' }), pick: { lens: 'lesson', id: l.id } }); }
+    for (const l of layers.lessons) { const k = l.items.findIndex((it) => it.towers.includes(id)); if (k >= 0) rows.push({ key: `c:${l.id}`, text: t('cogitaRegions.station.session', { name: l.name, item: k + 1 }), pick: { lens: 'lesson', id: l.id, item: { kind: 'lesson', id: l.id } } }); }
     return rows;
   }
   const station = tower === null ? null : stationOf(tower);
-  const lensItems = (l: Lens): { id: string; name: string }[] => (l === 'stage' ? tagList.map((id) => ({ id, name: data.tags.tags.get(id)?.label ?? id })) : l === 'map' ? [] : lensLines[l].map((x) => ({ id: x.id, name: x.name })));
+  const lensItems = (l: Lens): { id: string; name: string }[] => (l === 'stage' ? tagList.map((id) => ({ id, name: data.tags.tags.get(id)?.label ?? id })) : l === 'map' ? [] : lensLists[l].map((x) => ({ id: x.id, name: x.name })));
   const emptyNote = (l: Lens): string | null => (l === 'map' || lensItems(l).length > 0 ? null : t(`cogitaRegions.lens.none.${l}`));
-  const regionLabs = (r: RgRegion) => { const inside = new Set(r.towers); return data.labs.filter((lb) => island.anchors.get(lb.id)?.tower != null && inside.has(island.anchors.get(lb.id)!.tower!)); };
+  /** The items whose towers or anchor lie in a region. */
+  const regionItems = (r: RgRegion): Row[] => {
+    const inside = new Set(r.towers);
+    const hit = (towers: readonly string[], id: string) => towers.some((x) => inside.has(x)) || (island.anchors.get(id)?.tower ?? null) !== null && inside.has(island.anchors.get(id)!.tower!);
+    const rows: Row[] = [];
+    for (const s of layers.stories) if (hit(s.stations.map((x) => x.tower), s.id)) rows.push({ key: `e:${s.id}`, text: t('cogitaRegions.building.story', { name: s.name }), pick: { lens: 'stories', id: s.id, item: { kind: 'story', id: s.id } } });
+    for (const l of layers.labs) if (hit([...l.needs, ...l.uses], l.id)) rows.push({ key: `l:${l.id}`, text: t('cogitaRegions.building.lab', { name: l.name }), pick: { lens: 'map', id: null, item: { kind: 'lab', id: l.id } } });
+    for (const q of layers.paths) if (hit(q.steps, q.id)) rows.push({ key: `q:${q.id}`, text: t('cogitaRegions.building.path', { name: q.name }), pick: { lens: 'paths', id: q.id, item: { kind: 'path', id: q.id } } });
+    for (const l of layers.lessons) if (hit(l.towers, l.id)) rows.push({ key: `c:${l.id}`, text: t('cogitaRegions.building.lesson', { name: l.name }), pick: { lens: 'lesson', id: l.id, item: { kind: 'lesson', id: l.id } } });
+    return rows;
+  };
   const fadingCards = (r: RgRegion): string[] => [...new Set(progressOf(r).fading.flatMap((id) => dueOf(state, id)))];
   const towerRegion = tower === null ? null : map.nodes.get(map.leafOf.get(tower) ?? '') ?? null;
+  const list = (ids: readonly string[]) => ids.map(short).join(', ');
+
+  /* „Sprawdzenie widoku" — authors only, computed only while shown. */
+  const warnings: readonly ViewWarning[] = useMemo(() => (p.debug ? viewChecks({ ...data.layerInput, ...data.checkInput }) : []), [p.debug, data.layerInput, data.checkInput.areaTowers]); // eslint-disable-line react-hooks/exhaustive-deps
+  const focusWarning = (w: ViewWarning) => {
+    for (const id of w.ids) {
+      if (map.towers.has(id)) { pickTower(id); return; }
+      const named = data.names.get(id);
+      if (named !== undefined) { openItem({ kind: named.kind, id }); return; }
+      if (map.nodes.has(id)) { goTo(id, true); return; }
+    }
+  };
 
   const crumbs = (
     <nav className="rg-crumbs" aria-label={t('cogitaRegions.crumbs.label')} data-rg-level={tower !== null ? 'tower' : node === null ? 'world' : node.children.length > 0 ? 'region' : 'towers'} data-rg-depth={path.length}>
@@ -255,7 +341,7 @@ export function RegionsView(p: RegionsViewProps) {
         return (
           <span key={k} className="rg-crumbpart">
             <span className="rg-sep" aria-hidden="true">›</span>
-            <button type="button" className={`rg-crumb${last && tower === null ? ' is-on' : ''}`} onClick={() => (last ? (setTower(null), setLead(false), setRegionPanel(true), fly(boxOf(k))) : goTo(k))} data-rg-crumb={k}>{regionName(r)}</button>
+            <button type="button" className={`rg-crumb${last && tower === null ? ' is-on' : ''}`} onClick={() => (last ? (setTower(null), setLead(false), setPanel(null), setRegionPanel(true), fly(boxOf(k))) : goTo(k))} data-rg-crumb={k}>{regionName(r)}</button>
           </span>
         );
       })}
@@ -270,7 +356,7 @@ export function RegionsView(p: RegionsViewProps) {
     <div className="rg-lensbar" data-rg-lens={lens}>
       <div className="rg-lenses" role="group" aria-label={t('cogitaRegions.lens.label')}>
         {LENSES.map((l) => (
-          <button key={l} type="button" className={`rg-lens${lens === l ? ' is-on' : ''}${emptyNote(l) !== null ? ' is-empty' : ''}`} aria-pressed={lens === l} onClick={() => { setLens(l); setBuilding(null); }} title={emptyNote(l) ?? t(`cogitaRegions.lens.says.${l}`)} data-rg-lens-pick={l}>
+          <button key={l} type="button" className={`rg-lens${lens === l ? ' is-on' : ''}${emptyNote(l) !== null ? ' is-empty' : ''}`} aria-pressed={lens === l} onClick={() => { setLens(l); setPanel(null); }} title={emptyNote(l) ?? t(`cogitaRegions.lens.says.${l}`)} data-rg-lens-pick={l}>
             {t(`cogitaRegions.lens.${l}`)}
           </button>
         ))}
@@ -278,12 +364,15 @@ export function RegionsView(p: RegionsViewProps) {
       {emptyNote(lens) !== null
         ? <p className="rg-note" data-rg-lens-empty={lens}>{emptyNote(lens)}</p>
         : lens !== 'map' && (
-          <label className="rg-choice">
-            <span className="rg-hidden">{t('cogitaRegions.lens.choose')}</span>
-            <select value={chosenId(lens) ?? ''} onChange={(e) => setChoice((c) => ({ ...c, [lens]: e.target.value }))} data-rg-choice={lens}>
-              {lensItems(lens).map((it) => <option key={it.id} value={it.id}>{it.name}</option>)}
-            </select>
-          </label>
+          <div className="rg-choicebar">
+            <label className="rg-choice">
+              <span className="rg-hidden">{t('cogitaRegions.lens.choose')}</span>
+              <select value={chosenId(lens) ?? ''} onChange={(e) => { setChoice((c) => ({ ...c, [lens]: e.target.value })); setPanel(null); }} data-rg-choice={lens}>
+                {lensItems(lens).map((it) => <option key={it.id} value={it.id}>{it.name}</option>)}
+              </select>
+            </label>
+            {lensItem !== null && <button type="button" className="wk-btn wk-btn-line" onClick={() => openItem(lensItem)} data-rg-details={lensItem.id}>{t('cogitaRegions.lens.details')}</button>}
+          </div>
         )}
     </div>
   );
@@ -296,6 +385,10 @@ export function RegionsView(p: RegionsViewProps) {
     { key: 'connector', icon: icon(<><path d="M12 2v20" className="rg-lg-dash" /><path d="M5 12h14" className="rg-lg-conn" /></>) },
     { key: 'heightDiscs', icon: icon(<><path d="M5 20V12h5v8M14 20V5h5v15" className="rg-lg-line" /><ellipse cx="7.5" cy="21" rx="4" ry="1.6" className="rg-lg-matt" /></>) },
     { key: 'road', icon: icon(<path d="M3 18C8 6 16 18 21 6" className="rg-lg-line" />) },
+    { key: 'route', icon: icon(<><path d="M2 19L9 9l6 6 7-11" className="rg-lg-route" /><path d="M2 22L9 12l6 6 7-11" className="rg-lg-route2" /></>) },
+    { key: 'signpost', icon: icon(<><path d="M8 22V3" className="rg-lg-line" /><path d="M8 5h10l3 3-3 3H8z" className="rg-lg-house" /></>) },
+    { key: 'roles', icon: icon(<><circle cx="6" cy="12" r="4" className="rg-lg-line" /><circle cx="18" cy="12" r="4" className="rg-lg-warnfill" /></>) },
+    { key: 'labMarks', icon: icon(<><path d="M2 8h8v8H2z" className="rg-lg-warnfill" /><path d="M18 6l5 6-5 6-5-6z" className="rg-lg-house" /></>) },
     { key: 'chosen', icon: icon(<ellipse cx="12" cy="14" rx="8" ry="4" className="rg-lg-chosen" />) },
     { key: 'arcs', icon: icon(<><path d="M3 18Q12 2 21 18" className="rg-lg-arc" /><path d="M17 15l4 3 0-5" className="rg-lg-line" /></>) },
     { key: 'lead', icon: icon(<path d="M3 18C8 6 16 18 21 6" className="rg-lg-lead" />) },
@@ -312,14 +405,124 @@ export function RegionsView(p: RegionsViewProps) {
   );
 
   const towerButtons = (id: string) => p.buttons(id).filter((b) => b.key !== 'more');
-  const shownBuilding = building === null ? null : labName.get(building) ?? null;
+  const towerRow = (id: string, extra: string, cls = '') => (
+    <li key={id}><button type="button" className={`rg-row${cls}`} onClick={() => pickTower(id)} data-rg-item-tower={id}>{`${short(id)} · ${extra}`}</button></li>
+  );
+  const rowsOf = (rows: readonly Row[], attr: string) => (
+    <ul className="rg-rows">
+      {rows.map((row) => (
+        <li key={row.key}>
+          {row.pick === null ? <span>{row.text}</span>
+            : <button type="button" className="rg-row" onClick={() => follow(row.pick!)} data-rg-row={row.key} {...{ [attr]: '' }}>{row.text}</button>}
+        </li>
+      ))}
+    </ul>
+  );
+  const head = (title: string, close: () => void) => (
+    <header className="rg-ptop">
+      <h3>{title}</h3>
+      <button type="button" className="rg-close" aria-label={t('common.close')} onClick={close}>×</button>
+    </header>
+  );
+
+  /* The panel of the open item (story, lab, question path, lesson). */
+  function itemPanel(it: LayerItem): ReactNode {
+    const close = () => setPanel(null);
+    if (it.kind === 'story') {
+      const s = layers.stories.find((x) => x.id === it.id);
+      if (s === undefined) return null;
+      const pr = s.progress;
+      const atPart = pr?.at === undefined ? null : s.parts.find((x) => x.id === pr.at) ?? null;
+      const byRole = (role: string) => s.stations.filter((x) => x.role === role).map((x) => x.tower);
+      const required = [...new Set([...s.required, ...byRole('required')])];
+      return (
+        <section className="rg-panel" aria-label={s.name} data-rg-panel="story" data-rg-item={s.id}>
+          {head(t('cogitaRegions.building.story', { name: s.name }), close)}
+          {s.question !== undefined && <p className="rg-question" data-rg-question="">{s.question}</p>}
+          <p className="rg-state">{s.start.kind === 'edge' ? t('cogitaRegions.story.edge') : t('cogitaRegions.story.startAt', { name: short(s.start.tower) })}</p>
+          {pr !== undefined && (
+            <p className="rg-state" data-rg-story-done={pr.partsDone} data-rg-story-total={pr.partsTotal}>
+              {pr.done ? t('cogitaRegions.story.done') : pr.partsDone === 0 && atPart === null ? t('cogitaRegions.story.notStarted') : t('cogitaRegions.story.progress', { done: pr.partsDone, total: pr.partsTotal })}
+              {atPart !== null && !pr.done ? ` · ${t('cogitaRegions.story.at', { part: atPart.name })}` : ''}
+            </p>
+          )}
+          {s.missing.length > 0 && <p className="rg-warnbox" role="note" data-rg-missing={s.missing.length}>{t('cogitaRegions.story.missing', { list: list(s.missing) })}</p>}
+          {s.refresh.length > 0 && <p className="rg-note">{t('cogitaRegions.story.refresh', { list: list(s.refresh) })}</p>}
+          {s.parts.length > 0 && <>
+            <h4>{t('cogitaRegions.story.parts')}</h4>
+            <ol className="rg-parts">
+              {s.parts.map((x, k) => <li key={x.id} className={pr !== undefined && k < pr.partsDone ? 'is-done' : atPart?.id === x.id ? 'is-at' : ''}>{x.name}</li>)}
+            </ol>
+          </>}
+          <h4>{t('cogitaRegions.story.towers')}</h4>
+          {s.stations.length === 0 && required.length === 0 ? <p className="rg-note">{t('cogitaRegions.story.none')}</p> : (
+            <ul className="rg-rows">
+              {required.map((id) => towerRow(id, roleText('required'), s.missing.includes(id) ? ' is-missing' : ''))}
+              {s.stations.filter((x) => x.role !== 'required').map((x) => towerRow(x.tower, roleText(x.role)))}
+            </ul>
+          )}
+        </section>
+      );
+    }
+    if (it.kind === 'lab') {
+      const l = layers.labs.find((x) => x.id === it.id);
+      if (l === undefined) return null;
+      return (
+        <section className="rg-panel" aria-label={l.name} data-rg-panel="lab" data-rg-item={l.id}>
+          {head(t('cogitaRegions.building.lab', { name: l.name }), close)}
+          <p className={l.open ? 'rg-state' : 'rg-warnbox'} data-rg-lab-open={l.open ? 'yes' : 'no'}>
+            {l.open ? t('cogitaMapView.lab.open') : `${t('cogitaMapView.lab.closed')} · ${t('cogitaMapView.lab.missing', { count: l.missing })}`}
+          </p>
+          {l.method !== undefined && <p className="rg-state">{t('cogitaRegions.labPanel.method', { name: l.method })}</p>}
+          {l.needs.length > 0 && <>
+            <h4>{t('cogitaRegions.labPanel.needs')}</h4>
+            <ul className="rg-rows">{l.needs.map((id) => towerRow(id, t(`cogitaRegions.look.${lookOf(id)}`), l.missingTowers.includes(id) ? ' is-missing' : ''))}</ul>
+          </>}
+          {l.uses.length > 0 && <>
+            <h4>{t('cogitaRegions.labPanel.uses')}</h4>
+            <ul className="rg-rows">{l.uses.map((id) => towerRow(id, t(`cogitaRegions.look.${lookOf(id)}`)))}</ul>
+          </>}
+          {l.needs.length === 0 && l.uses.length === 0 && <p className="rg-note">{t('cogitaRegions.building.none')}</p>}
+        </section>
+      );
+    }
+    if (it.kind === 'path') {
+      const q = layers.paths.find((x) => x.id === it.id);
+      if (q === undefined) return null;
+      return (
+        <section className="rg-panel" aria-label={q.name} data-rg-panel="path" data-rg-item={q.id}>
+          {head(t('cogitaRegions.building.path', { name: q.name }), close)}
+          {q.promise !== '' && <p className="rg-question">{q.promise}</p>}
+          <h4>{t('cogitaRegions.pathPanel.steps')}</h4>
+          {q.steps.length === 0 ? <p className="rg-note">{t('cogitaRegions.building.none')}</p>
+            : <ol className="rg-rows">{q.steps.map((id) => towerRow(id, t(`cogitaRegions.look.${lookOf(id)}`)))}</ol>}
+          <p className="rg-state" data-rg-path-check={q.check?.kind ?? 'none'}>
+            {q.check === null ? t('cogitaRegions.pathPanel.checkNone') : q.check.kind === 'slide' ? t('cogitaRegions.pathPanel.checkSlide') : t('cogitaRegions.pathPanel.checkQuestions', { count: q.check.count })}
+          </p>
+        </section>
+      );
+    }
+    const l = layers.lessons.find((x) => x.id === it.id);
+    if (l === undefined) return null;
+    return (
+      <section className="rg-panel" aria-label={l.name} data-rg-panel="lesson" data-rg-item={l.id}>
+        {head(t('cogitaRegions.building.lesson', { name: l.name }), close)}
+        <p className="rg-note">{t('cogitaRegions.lessonPanel.note')}</p>
+        <h4>{t('cogitaRegions.lessonPanel.items')}</h4>
+        <ol className="rg-parts">
+          {l.items.map((x) => <li key={x.id}>{x.towers.length === 0 ? x.label : t('cogitaRegions.lessonPanel.item', { label: x.label, towers: list(x.towers) })}</li>)}
+        </ol>
+      </section>
+    );
+  }
 
   return (
     <div className="rg-view" data-rg-view="" data-rg-regions={map.regions.length} data-rg-sources={map.sources.join(' ')} data-rg-hash={island.hash}>
       {path.map((k) => <LevelBack key={`l:${k}`} onBack={() => goTo(map.nodes.get(k)?.parent ?? null)} />)}
       {tower !== null && <LevelBack key={`t:${tower}`} onBack={() => { setTower(null); setLead(false); fly(boxOf(at)); }} />}
+      {panel !== null && tower === null && <LevelBack key={`i:${panel.id}`} onBack={() => setPanel(null)} />}
       {crumbs}
-      <div className="rg-stage" data-rg-focus={at ?? ''}>
+      <div className="rg-stage" data-rg-focus={at ?? ''} data-rg-item={itemKey}>
         <div className="rg-pillars" data-rg-pillars="" data-rg-towers={map.towers.size}>
           <WorldPillars ref={pillars} scene={scene} pillarWidth={p.pillarWidth} heightScale={p.heightScale} t={t} memoryKey={`${p.memoryKey ?? 'world'}:rg`} keepCamera={false}
             regions={layer} chosen={tower} goal={p.goal} focus={focus} route={route} faint={faint} lit={stageSet}
@@ -339,6 +542,18 @@ export function RegionsView(p: RegionsViewProps) {
                 </li>
               ))}
             </ul>
+            <h4>{t('cogitaMapView.panel.title')}</h4>
+            <p>{t('cogitaMapView.panel.intro')}</p>
+            {warnings.length === 0 ? <p data-rg-view-checks="0">{t('cogitaMapView.panel.none')}</p> : (
+              <ul className="rg-checks" data-rg-view-checks={warnings.length}>
+                {warnings.map((w, i) => (
+                  <li key={`${w.code}:${i}`}>
+                    <button type="button" className="rg-checkrow" onClick={() => focusWarning(w)} data-rg-warning={w.code}>{w.message}</button>
+                    {w.ids.length > 0 && <span className="rg-checkids">{t('cogitaRegions.viewCheck.about', { list: w.ids.slice(0, 6).join(', ') })}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         )}
       </div>
@@ -352,10 +567,9 @@ export function RegionsView(p: RegionsViewProps) {
         const btns = p.canLearn ? towerButtons(tower) : [];
         return (
           <section className="rg-panel" aria-label={nameOf(tower)} data-rg-panel="station" data-rg-station={tower}>
-            <header className="rg-ptop">
-              <h3>{nameOf(tower)}</h3>
-              <button type="button" className="rg-close" aria-label={t('common.close')} onClick={() => { setTower(null); setLead(false); }}>×</button>
-            </header>
+            {head(nameOf(tower), () => { setTower(null); setLead(false); })}
+            <h4>{t('cogitaRegions.station.title')}</h4>
+            {station.length === 0 ? <p className="rg-note">{t('cogitaRegions.station.nothing')}</p> : rowsOf(station, 'data-rg-station-row')}
             <p className="rg-state">
               {t(`cogitaRegions.look.${look}`)}
               {p.levels > 0 && ps !== undefined ? ` · ${t('cogitaRegions.station.level', { level: ps.level, of: p.levels })}` : ''}
@@ -367,59 +581,35 @@ export function RegionsView(p: RegionsViewProps) {
               </button>
               {btns.map((b) => <button key={b.key} type="button" className={`wk-btn${b.line === true ? ' wk-btn-line' : ''}${b.small === true ? ' is-small' : ''}`} title={b.title} onClick={b.onClick} data-rg-action={b.key}>{b.label}</button>)}
             </div>
-            <h4>{t('cogitaRegions.station.title')}</h4>
-            {station.length === 0 ? <p className="rg-note">{t('cogitaRegions.station.nothing')}</p> : (
-              <ul className="rg-rows">
-                {station.map((row) => (
-                  <li key={row.key}>
-                    {row.pick === null ? <span>{row.text}</span>
-                      : <button type="button" className="rg-row" onClick={() => { switchTo(row.pick!); setTower(null); setLead(false); }} data-rg-row={row.key}>{row.text}</button>}
-                  </li>
-                ))}
-              </ul>
-            )}
             <TowerLayers place={tower} />
           </section>
         );
       })()}
 
-      {shownBuilding !== null && tower === null && (
-        <section className="rg-panel" aria-label={shownBuilding.name} data-rg-panel="building" data-rg-building={shownBuilding.id}>
-          <header className="rg-ptop">
-            <h3>{t(`cogitaRegions.building.${shownBuilding.kind}`, { name: shownBuilding.name })}</h3>
-            <button type="button" className="rg-close" aria-label={t('common.close')} onClick={() => setBuilding(null)}>×</button>
-          </header>
-          {shownBuilding.towers.length === 0 ? <p className="rg-note">{t('cogitaRegions.building.none')}</p> : (
-            <>
-              <h4>{t('cogitaRegions.building.towers')}</h4>
-              <ul className="rg-rows">
-                {[...new Set(shownBuilding.towers)].slice(0, 24).map((id) => (
-                  <li key={id}><button type="button" className="rg-row" onClick={() => pickTower(id)} data-rg-building-tower={id}>{`${short(id)} · ${t(`cogitaRegions.look.${lookOf(id)}`)}`}</button></li>
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
-      )}
+      {panel !== null && tower === null && itemPanel(panel)}
 
-      {regionPanel && node !== null && tower === null && (() => {
+      {regionPanel && node !== null && tower === null && panel === null && (() => {
         const pr = progressOf(node);
-        const labs = regionLabs(node);
+        const items = regionItems(node);
         const due = fadingCards(node);
         const name = regionName(node);
         return (
           <section className="rg-panel" aria-label={name} data-rg-panel="region" data-rg-region-panel={node.key}>
-            <header className="rg-ptop">
-              <h3>{name}</h3>
-              <button type="button" className="rg-close" aria-label={t('common.close')} onClick={() => setRegionPanel(false)}>×</button>
-            </header>
+            {head(name, () => setRegionPanel(false))}
             <p className="rg-state" data-rg-done={pr.done} data-rg-total={pr.total}>{t('cogitaRegions.region.conquered', { done: pr.done, total: pr.total })}</p>
             {pr.fading.length > 0 && <p className="rg-state" data-rg-fading={pr.fading.length}>{t('cogitaRegions.region.fading', { count: pr.fading.length })}</p>}
-            {labs.length > 0 && (
+            {items.length > 0 && <>
+              <h4>{t('cogitaRegions.region.through')}</h4>
+              {rowsOf(items, 'data-rg-region-item')}
+            </>}
+            {node.children.length > 0 && <>
+              <h4>{t('cogitaRegions.region.subregions')}</h4>
               <ul className="rg-rows">
-                {labs.map((lb) => <li key={lb.id}><button type="button" className="rg-row" onClick={() => buildingTap.current(lb.id)}>{t(`cogitaRegions.building.${lb.kind}`, { name: lb.name })}</button></li>)}
+                {node.children.map((k) => { const r = map.nodes.get(k)!; const q = progressOf(r); return (
+                  <li key={k}><button type="button" className="rg-row" onClick={() => goTo(k, true)} data-rg-subregion={k}>{`${regionName(r)} · ${t('cogitaRegions.region.pct', { pct: q.total === 0 ? 0 : Math.round((q.done / q.total) * 100) })}`}</button></li>
+                ); })}
               </ul>
-            )}
+            </>}
             <div className="rg-actions">
               <button type="button" className="wk-btn" disabled={p.explore === null} onClick={() => p.explore?.(node.towers, t('cogitaRegions.region.checkTitle', { name }))} data-rg-check="">{t('cogitaRegions.region.check')}</button>
               <button type="button" className="wk-btn wk-btn-line" disabled={due.length === 0 || !p.canLearn} onClick={() => p.act.review(due, t('cogitaRegions.region.reviewTitle', { name }))} data-rg-review={due.length}>{t('cogitaRegions.region.review')}</button>
