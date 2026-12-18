@@ -7,7 +7,7 @@
  *   they sway in the vertex shader with uTime (only while frames render: idle = no frames)
  *   `share` (0–1) shows every k-th tree first (the LOD: fewer trees far away)
  * </code>
- * Draw calls: 3. Never where a tower, fortress or building stands (`m3Model.treesOf`).
+ * Triangles (phone/desktop): fir 28, broadleaf 30/50, poplar 30. Draw calls: 3. Never where a tower, fortress or building stands (`m3Model.treesOf`).
  */
 
 import { ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Matrix4, type Object3D } from 'three';
@@ -24,17 +24,16 @@ export function createTrees(parent: Object3D, U: LightUniforms, tier: M3Tier) {
   parent.add(group);
   const seg = tier === 'phone' ? 6 : 7;
   /* Unit trees: about 1 high (sizes scale them), the crown is the instance's colour, the trunk the trunk role. */
-  const fir = merged([
-    { geo: new CylinderGeometry(0.05, 0.07, 0.25, 5), at: at().makeTranslation(0, 0.125, 0), part: 1, role: ROLE.trunk },
-    { geo: new ConeGeometry(0.34, 0.55, seg), at: at().makeTranslation(0, 0.45, 0), part: 0 },
-    { geo: new ConeGeometry(0.25, 0.42, seg), at: at().makeTranslation(0, 0.78, 0), part: 0 }
-  ]);
+  const trunk = (r0: number, r1: number, h: number) => ({ geo: new CylinderGeometry(r0, r1, h, 5, 1, true), at: at().makeTranslation(0, h / 2, 0), part: 1 as const, role: ROLE.trunk });
+  const tier2 = (r: number, h: number, y: number) => ({ geo: new ConeGeometry(r, h, seg, 1, true), at: at().makeTranslation(0, y, 0), part: 0 as const });
+  const fir = merged([trunk(0.05, 0.07, 0.25), tier2(0.36, 0.42, 0.4), tier2(0.28, 0.38, 0.65), tier2(0.19, 0.34, 0.88)]);
   const round = merged([
-    { geo: new CylinderGeometry(0.05, 0.07, 0.35, 5), at: at().makeTranslation(0, 0.175, 0), part: 1, role: ROLE.trunk },
-    { geo: new IcosahedronGeometry(0.36, 0), at: at().makeTranslation(0, 0.62, 0), part: 0 }
+    trunk(0.05, 0.07, 0.35),
+    { geo: new IcosahedronGeometry(0.36, 0), at: at().makeScale(1, 0.85, 1).premultiply(at().makeTranslation(0, 0.6, 0)), part: 0 },
+    ...(tier === 'phone' ? [] : [{ geo: new IcosahedronGeometry(0.22, 0), at: at().makeTranslation(0.14, 0.92, -0.05), part: 0 as const }])
   ]);
   const poplar = merged([
-    { geo: new CylinderGeometry(0.04, 0.06, 0.25, 5), at: at().makeTranslation(0, 0.125, 0), part: 1, role: ROLE.trunk },
+    trunk(0.04, 0.06, 0.25),
     { geo: new IcosahedronGeometry(0.3, 0), at: at().makeScale(0.75, 2.0, 0.75).premultiply(at().makeTranslation(0, 0.72, 0)), part: 0 }
   ]);
   const kinds = [fir, round, poplar].map((g) => new Inst(group, g, kitMaterial(U, { sway: true, jitter: true }), { aCol: 4 }, 256));

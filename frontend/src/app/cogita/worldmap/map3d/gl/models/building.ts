@@ -10,7 +10,7 @@
  * Sizes from `m3Model.BUILDING` (picking proxies use the same). Draw calls: one per kind present.
  */
 
-import { BoxGeometry, ConeGeometry, CylinderGeometry, Group, Matrix4, type BufferGeometry, type Object3D } from 'three';
+import { BoxGeometry, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Matrix4, type BufferGeometry, type Object3D } from 'three';
 import type { M3Building, M3Palette } from '../../m3Types';
 import { BUILDING } from '../../m3Model';
 import { Inst, ROLE, at, kitMaterial, merged, mixRgb, place, recolour, rgb01, rolesOf, type LightUniforms, type Piece } from '../m3Kit';
@@ -26,7 +26,14 @@ function pieces(kind: M3Building['kind']): Piece[] {
       { geo: new BoxGeometry(0.22, 1, 0.22), at: T(-0.75, 0.5, 0), part: 1, role: ROLE.stone },
       { geo: new BoxGeometry(0.22, 1, 0.22), at: T(0.75, 0.5, 0), part: 1, role: ROLE.stone },
       { geo: new BoxGeometry(1.8, 0.18, 0.3), at: T(0, 0.98, 0), part: 1, role: ROLE.stone },
-      { geo: new BoxGeometry(1.1, 0.34, 0.06), at: T(0, 0.72, 0.02), part: 0 }
+      { geo: new BoxGeometry(1.1, 0.34, 0.06), at: T(0, 0.72, 0.02), part: 0 },
+      /* A paved forecourt, two torches: a place, not a gate on grass. */
+      { geo: new CylinderGeometry(1.55, 1.7, 0.05, 10), at: T(0, 0.025, 0.55), part: 1, role: ROLE.sand },
+      { geo: new CylinderGeometry(1.0, 1.1, 0.07, 10), at: T(0, 0.06, 0.55), part: 1, role: ROLE.stone },
+      { geo: new BoxGeometry(0.07, 0.34, 0.07), at: T(-1.25, 0.17, 0.9), part: 1, role: ROLE.wood },
+      { geo: new BoxGeometry(0.07, 0.34, 0.07), at: T(1.25, 0.17, 0.9), part: 1, role: ROLE.wood },
+      { geo: new ConeGeometry(0.1, 0.22, 4), at: T(-1.25, 0.45, 0.9), part: 2 },
+      { geo: new ConeGeometry(0.1, 0.22, 4), at: T(1.25, 0.45, 0.9), part: 2 }
     ];
     case 'story': return [
       { geo: new BoxGeometry(1.8, 0.62, 0.9), at: T(0, 0.31, 0), part: 1, role: ROLE.wood },
@@ -46,12 +53,16 @@ function pieces(kind: M3Building['kind']): Piece[] {
     ];
     case 'station': return [
       { geo: new BoxGeometry(1.5, 0.55, 1.3), at: T(0, 0.275, 0), part: 1, role: ROLE.wood },
-      { geo: new ConeGeometry(1.2, 0.45, 4), at: at().makeRotationY(Math.PI / 4).premultiply(T(0, 0.77, 0)), part: 0 }
+      { geo: new ConeGeometry(1.2, 0.45, 4), at: at().makeRotationY(Math.PI / 4).premultiply(T(0, 0.77, 0)), part: 0 },
+      { geo: new BoxGeometry(0.34, 0.36, 0.05), at: T(0, 0.18, 0.66), part: 1, role: ROLE.dark },
+      { geo: new BoxGeometry(0.2, 0.5, 0.2), at: T(0.45, 0.85, -0.25), part: 1, role: ROLE.stone }
     ];
     case 'campfire': return [
       { geo: new BoxGeometry(1.6, 0.16, 0.2), at: at().makeRotationY(0.5).premultiply(T(0, 0.08, 0)), part: 1, role: ROLE.trunk },
       { geo: new BoxGeometry(1.6, 0.16, 0.2), at: at().makeRotationY(-0.6).premultiply(T(0, 0.12, 0)), part: 1, role: ROLE.trunk },
-      { geo: new ConeGeometry(0.45, 1, 5), at: T(0, 0.6, 0), part: 2 }
+      { geo: new ConeGeometry(0.45, 1, 5), at: T(0, 0.6, 0), part: 2 },
+      { geo: new ConeGeometry(0.26, 0.7, 4), at: T(0.1, 0.5, 0.05), part: 2 },
+      ...[0, 1, 2, 3, 4, 5].map((i) => ({ geo: new IcosahedronGeometry(0.17, 0), at: T(Math.sin(i * 1.047) * 1.05, 0.1, Math.cos(i * 1.047) * 1.05), part: 1 as const, role: ROLE.stone }))
     ];
   }
 }
@@ -77,7 +88,9 @@ export function createBuildings(parent: Object3D, U: LightUniforms) {
       for (const d of list) {
         const b = d.b, s = BUILDING[b.kind], inst = insts.get(b.kind)!, i = n.get(b.kind)!;
         inst.setMatrix(i, place(m, b.x, b.y, d.foot - 0.2, s.half, s.h, s.half * (b.kind === 'path' || b.kind === 'lesson' ? 0.6 : 1)));
-        const c = b.dim ? mixRgb(b.colour, pal.floor, 0.6) : b.colour;
+        /* The start's banner is the gold of the light (the contract's colour is the surface: white on a light map). */
+        const own = b.kind === 'start' ? pal.lit : b.colour;
+        const c = b.dim ? mixRgb(own, pal.floor, 0.6) : own;
         inst.set('aCol', i, ...rgb01(c), b.kind === 'campfire' ? 1 : 0);
         n.set(b.kind, i + 1);
       }
