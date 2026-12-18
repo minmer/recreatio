@@ -650,5 +650,22 @@
       "one": "{count} card skipped: you know what builds on it",
       "other": "{count} cards skipped: you know what builds on them"
     }
+  },
+  "graphics": {
+    "title": "Graphics",
+    "choice": {
+      "full": "full",
+      "simple": "simple",
+      "auto": "automatic"
+    },
+    "ask": "Power saving is on. Do you want full or simple graphics?",
+    "askLabel": "Graphics while saving power",
+    "answerFull": "Full",
+    "answerSimple": "Simple",
+    "notice": {
+      "nowebgl": "This device has no WebGL: simple graphics now.",
+      "lost": "The graphics stopped: simple graphics now.",
+      "blocked": "The graphics card is blocked: simple graphics now."
+    }
   }
 }

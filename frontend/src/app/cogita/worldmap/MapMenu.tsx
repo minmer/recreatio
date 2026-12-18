@@ -5,11 +5,13 @@
  * `lesson/MapClassTools.tsx`). Eine Wahl schliesst das Menü; Esc und ein Klick daneben auch.
  * 2026-11-26 (Eigentümer: „in ein kleines Hamburger-Menü") — auch der Tag-Filter („Temat", `WorldTags.tsx`) steht hier; der Knopf
  * nennt den gewählten Temat. Einen Temat zu wählen schliesst das Menü nicht (man verfeinert oft gleich weiter).
+ * 2026-12-18 — „Grafika: pełna / uproszczona / automatycznie": a device setting (`wmGraphics.ts`), read and set here directly.
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { T } from '../../core/i18n';
+import { setGraphicsChoice, useGraphicsChoice, type GraphicsChoice } from './wmGraphics';
 
 interface MapMenuMode {
   readonly key: string;
@@ -49,6 +51,7 @@ export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, ful
   t: T;
 }) {
   const [open, setOpen] = useState(false);
+  const graphics = useGraphicsChoice();
   const box = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!open) return undefined;
@@ -123,6 +126,15 @@ export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, ful
               </div>
             </section>
           )}
+          <section className="cg-wm-menusec" data-world-graphics={graphics}>
+            <h3>{t('cogitaWorld.graphics.title')}</h3>
+            <div role="group" aria-label={t('cogitaWorld.graphics.title')} className="cg-wm-menulist">
+              {(['full', 'simple', 'auto'] as const satisfies readonly GraphicsChoice[]).map((g) => (
+                <button key={g} type="button" className={`cg-wm-menuitem${graphics === g ? ' is-on' : ''}`} aria-pressed={graphics === g}
+                  onClick={pick(() => setGraphicsChoice(g))} data-world-graphics-pick={g}>{t(`cogitaWorld.graphics.choice.${g}`)}</button>
+              ))}
+            </div>
+          </section>
           {classes.length > 0 && (
             <section className="cg-wm-menusec" data-world-menu-classes={classes.length}>
               <h3>{t('cogitaClassMap.menu')}</h3>

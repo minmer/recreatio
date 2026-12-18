@@ -144,7 +144,10 @@ html.cg-wm-locked, html.cg-wm-locked body { overflow: hidden; }
 .cg-wm { position: relative; }
 .cg-wm-stage { position: relative; width: 100%; height: min(72vh, 640px); min-height: 320px; border-radius: var(--wk-radius); overflow: hidden; background: var(--wk-surface); border: 1px solid var(--wk-line); }
 .cg-wm.is-compact .cg-wm-stage { height: min(52vh, 380px); min-height: 240px; }
-.cg-wm-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; outline: none; }
+.cg-wm-canvas { display: block; position: relative; width: 100%; height: 100%; touch-action: none; cursor: grab; outline: none; }
+/* 2026-12-18 — full graphics: the GPU picture under the 2D canvas (text, symbols, input stay on the 2D canvas). */
+.cg-wm-glcanvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+.cg-wm-glcanvas.is-off { visibility: hidden; }
 .cg-wm-canvas:active { cursor: grabbing; }
 .cg-wm-canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--wk-accent); }
 
@@ -753,3 +756,20 @@ html.cg-wm-locked, html.cg-wm-locked body { overflow: hidden; }
 @media (max-width: 40rem) {
   .cg-wm-selhint { display: none; }
 }
+
+/* 2026-12-18 — graphics of the map (`wmGraphics.ts`, `GraphicsQuestion.tsx`): the power-saving question (bottom centre) and the notice (top centre, fades out). */
+.cg-wm-gfxask { position: absolute; left: 50%; bottom: var(--wk-space-3); z-index: 6; display: grid; gap: var(--wk-space-2); width: max-content; max-width: min(26rem, calc(100% - 2 * var(--wk-space-3))); box-sizing: border-box; padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); transform: translateX(-50%); animation: cg-fin-fade 200ms ease-out both; }
+.cg-wm-gfxask-text { margin: 0; font-size: var(--wk-text-sm); color: var(--wk-ink); }
+.cg-wm-gfxask-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--wk-space-1); }
+.cg-wm-gfxask-btns .wk-btn-line { background: var(--wk-surface); }
+.cg-wm-gfxnote { position: absolute; left: 50%; top: var(--wk-space-2); z-index: 6; max-width: calc(100% - 2 * var(--wk-space-3)); margin: 0; padding: 0.2rem var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-pill); background: var(--wk-surface); color: var(--wk-ink-2); font-size: var(--wk-text-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: var(--wk-shadow-pop); transform: translateX(-50%); pointer-events: none; animation: cg-wm-gfxnote-out 6.5s ease-in both; }
+@keyframes cg-wm-gfxnote-out {
+  0%, 90% { opacity: 1; visibility: visible; }
+  100% { opacity: 0; visibility: hidden; }
+}
+@keyframes cg-wm-gfxnote-cut {
+  0%, 99.9% { visibility: visible; }
+  100% { visibility: hidden; }
+}
+:root[data-motion='off'] .cg-wm-gfxnote, :root[data-motion='reduced'] .cg-wm-gfxnote { animation: cg-wm-gfxnote-cut 6s step-end both; }
+:root[data-motion='off'] .cg-wm-gfxask, :root[data-motion='reduced'] .cg-wm-gfxask { animation: none; }

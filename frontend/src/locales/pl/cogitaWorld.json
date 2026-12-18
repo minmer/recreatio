@@ -722,5 +722,22 @@
       "many": "{count} kart pominiętych: znasz to, co na nich buduje",
       "other": "{count} karty pominięte: znasz to, co na nich buduje"
     }
+  },
+  "graphics": {
+    "title": "Grafika",
+    "choice": {
+      "full": "pełna",
+      "simple": "uproszczona",
+      "auto": "automatycznie"
+    },
+    "ask": "Oszczędzanie energii jest włączone. Chcesz pełną grafikę czy uproszczoną?",
+    "askLabel": "Grafika przy oszczędzaniu energii",
+    "answerFull": "Pełna",
+    "answerSimple": "Uproszczona",
+    "notice": {
+      "nowebgl": "To urządzenie nie ma WebGL: teraz grafika uproszczona.",
+      "lost": "Grafika przestała działać: teraz grafika uproszczona.",
+      "blocked": "Karta graficzna jest zablokowana: teraz grafika uproszczona."
+    }
   }
 }
