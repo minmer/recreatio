@@ -15,7 +15,9 @@
  *      a pillar; anchors placed; labels never overlap, ≤ 5 tower names a screen; continuous level of detail; few crossings;
  *      small worlds; stability; time of the island and of one frame's region overlay;
  *  10. import: nested mapHints pass the check, "@name" resolved at every depth;
- *  11. time: ~250 and ~600 generated towers.
+ *  11. time: ~250 and ~600 generated towers;
+ *  12. round 5: growth disc by disc, battle size, one-line hints (static render), legend rows, chain + the one way + helpers,
+ *      relief per tower, ready towers, faint roads, route start signs.
  *
  *   node scripts/app-wm-regions-view-check.mjs
  */
@@ -33,7 +35,7 @@ const entries = {
   short: `${W}regions/rgShort.ts`, hints: `${W}regions/rgHints.ts`, rg: `${W}regions/rgBuild.ts`, lens: `${W}regions/rgLenses.ts`, scene: `${W}regions/rgScene.ts`,
   graph: `${W}wmGraph.ts`, lines: `${W}wmLines.ts`, state: `${W}wmState.ts`, fx: `${W}wmFixtures.ts`,
   island: `${W}regions/rgIsland.ts`, view: `${W}regions/rgView.ts`, draw: `${W}regions/rgDraw.ts`, sceneOf: `${W}wmScene.ts`, geom: `${W}wmGeometry.ts`, wisl: `${W}wmIsland.ts`, cam: `${W}wmCamera.ts`,
-  layers: `${W}regions/rgLayers.ts`, checks: `${W}regions/rgChecks.ts`
+  layers: `${W}regions/rgLayers.ts`, checks: `${W}regions/rgChecks.ts`, effort: `${W}regions/rgEffort.ts`
 };
 await build({
   entryPoints: entries, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty' },
@@ -41,7 +43,7 @@ await build({
 });
 globalThis.BroadcastChannel = undefined;
 const load = (n) => import(pathToFileURL(join(workspace, `${n}.js`)).href);
-const [SH, H, RG, LN, SC, G, L, S, F, IS, V, RD, SN, GE, WI, CAM, LY, CK] = await Promise.all(Object.keys(entries).map(load));
+const [SH, H, RG, LN, SC, G, L, S, F, IS, V, RD, SN, GE, WI, CAM, LY, CK, EF] = await Promise.all(Object.keys(entries).map(load));
 
 let failed = 0;
 let passed = 0;
@@ -346,6 +348,8 @@ const lines250 = L.linesOf(w250, flows250);
 const learner250 = F.fakeLearner({ knowness: Object.fromEntries([...w250.cards.keys()].slice(0, 500).map((k, i) => [k, i % 5 === 0 ? 0.6 : 3])) });
 const state250 = S.stateOf(w250, lines250, learner250, { levels: 3, knownShare: 0.8 });
 const ids250 = [...w250.places.keys()];
+const needs250 = (id) => w250.places.get(id)?.needs ?? [];
+const builds250 = (() => { const m = new Map(); for (const p of w250.places.values()) for (const n of p.needs) { if (!m.has(n)) m.set(n, []); m.get(n).push(p.id); } return (id) => m.get(id) ?? []; })();
 /* The layers through the layer model (`rgLayers.ts`): two episodes sharing a stretch (one from the edge), three labs, a question
    path, a lesson; a required tower and a needed tower the learner has not conquered. */
 const conq250 = (id) => state250.places.get(id)?.conquered === true;
@@ -396,7 +400,7 @@ const layerFor = (o) => V.regionLayerOf({
   island: isl, lines: lines250, at: o.at ?? null, tower: o.tower ?? null, lens: o.lens ?? 'map', activeLine: o.line ?? null, isFlow: o.flow === true, stageSet: o.stage ?? null,
   topIndex: topIx, hue, order: new Map(w250.order.map((x, i) => [x, i])),
   progress: (key) => LN.regionProgress(isl.map.nodes.get(key).towers, looksOf, (id) => state250.places.get(id)?.conquered === true),
-  regionName: (key) => SH.wrapName(isl.map.nodes.get(key).name ?? `Region ${key}`), sub: (x) => `${x.pct} %`, anchorName: (id) => id, look: looksOf, ready: () => false,
+  regionName: (key) => SH.wrapName(isl.map.nodes.get(key).name ?? `Region ${key}`), sub: (x) => `${x.pct} %`, anchorName: (id) => id, look: looksOf, ready: o.ready ?? (() => false), ...(o.chain === true ? { needsOf: needs250, buildsOf: builds250, begun: () => false } : {}),
   layers: o.layers === false ? null : layers250, item: o.item ?? null, conquered: conq250, ...(o.today === undefined ? {} : { today: o.today })
 });
 /* Round 4: the top region holding most of an item's towers (where the view moves the focus when an item is opened). */
@@ -660,9 +664,9 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
   const sib = new Set(bigLeaf.parent === null ? [] : isl.map.nodes.get(bigLeaf.parent).towers);
   const inLeaf = new Set(bigLeaf.towers);
   const laneTouches = [...L2.lanesShown].every((sid) => { const s = lines250.sections.get(sid); return inLeaf.has(V.endTower(lines250, s.from)) || inLeaf.has(V.endTower(lines250, s.to)); });
-  check(`level 2 (${bigLeaf.key}, a region of ${bigLeaf.towers.length} towers): its towers full, siblings medium, the rest flat; roads of and leaving the region shown and tappable; only its towers tappable; labs low buildings`, [
+  check(`level 2 (${bigLeaf.key}, a region of ${bigLeaf.towers.length} towers): its towers full, siblings medium, the rest flat; every road drawn faintly (none strong) and tappable; only its towers tappable; labs low buildings`, [
     L2.level, vals(L2, bigLeaf.towers), vals(L2, [...sib].filter((id) => !inLeaf.has(id))), vals(L2, ids250.filter((id) => !sib.has(id) && !inLeaf.has(id))),
-    L2.lanesShown.size > 0, laneTouches, L2.pickRoads, [...L2.pickTowers].sort(), L2.buildings.filter((b) => b.pick).every((b) => b.low3d === (b.kind === 'lab'))
+    L2.faintLanes && L2.lanesShown.size === 0, laneTouches, L2.pickRoads, [...L2.pickTowers].sort(), L2.buildings.filter((b) => b.pick).every((b) => b.low3d === (b.kind === 'lab'))
   ], [2, [RD.FULL], sib.size > inLeaf.size ? [RD.MEDIUM] : [], [RD.FLAT], true, true, true, [...bigLeaf.towers].sort(), true]);
   check('level 2: a junction shown only on the region\'s own roads; help loops only for the chosen tower', [[...L2.junctionsShown].every((j) => inLeaf.has(V.endTower(lines250, lines250.junctions.get(j).from))), V.viewScene(baseScene, isl, ext, lines250, null).loops.length], [true, 0]);
   check('levels: the stagger order runs outward from the focus (nearest first)', (() => { const ks = [...L2.heights.keys()]; const c = isl.areas.get(bigLeaf.key).at; const d = (id) => Math.hypot(isl.pos.get(id)[0] - c[0], isl.pos.get(id)[1] - c[1]); return d(ks[0]) <= d(ks[ks.length - 1]); })(), true);
@@ -684,19 +688,20 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
   /* Positions identical at every level and selection (the layer's anchors and the scene's places never move). */
   const posL = (l) => JSON.stringify([l.areas.map((a) => a.at), [...l.heights.keys()].sort().map((id) => isl.pos.get(id))]);
   check('positions: identical at every level and selection (island, region, sub-region, tower, item)', new Set([L0, L1, L2, layerFor({ at: bigLeaf.key, tower: bigLeaf.towers[0] }), layerFor({ at: hEp, item: { kind: 'story', id: 'ep1' } })].map(posL)).size, 1);
-  /* Grow animation: one eased scalar per tower per frame (the renderer's cost while towers grow). */
+  /* Grow animation (round 5): one height per tower per frame, disc by disc (rgEffort.stackHeight), staggered in one wave. */
   for (const n of [250, 600]) {
     const ids = Array.from({ length: n }, (_, i) => `t${i}`);
-    const anim = new Map(ids.map((id, k) => [id, { from: RD.FLAT, to: RD.FULL, t0: Math.min(RD.STAGGER_MAX, k * RD.STAGGER_MS) }]));
+    const st = EF.staggerMs(n);
+    const anim = new Map(ids.map((id, k) => [id, { from: 2.6, to: 40 + (k % 9) * 7, t0: k * st, ms: EF.growMs(40, 150), discs: k % 9 }]));
     const t0 = performance.now();
     let acc = 0;
-    for (let f = 0; f < 60; f += 1) { const now = f * 10; for (const id of ids) { const e = anim.get(id); acc += now <= e.t0 ? e.from : e.from + (e.to - e.from) * RD.ease((now - e.t0) / RD.GROW_MS); } }
+    for (let f = 0; f < 60; f += 1) { const now = f * 16; for (const id of ids) { const e = anim.get(id); const u = Math.max(0, Math.min(1, (now - e.t0) / e.ms)); acc += EF.stackHeight(RD.ease(u), e.from, e.to, 7, e.discs); } }
     const per = (performance.now() - t0) / 60;
     const tH = performance.now();
     for (let k = 0; k < 20; k += 1) V.heightsOf(isl, k % 2 === 0 ? bigLeaf.key : null);
     const hMs = (performance.now() - tH) / 20;
-    console.log(`info grow animation ${n} towers: ${per.toFixed(3)} ms per frame for the height scalars (sum ${acc.toFixed(0)}); heights of a focus (250 towers) ${hMs.toFixed(2)} ms per change; whole grow ${RD.STAGGER_MAX + RD.GROW_MS} ms`);
-    truth(`time: growing ${n} towers costs under 0.5 ms per frame (one eased scalar per tower)`, per < 0.5, `${per.toFixed(3)} ms`);
+    console.log(`info grow animation ${n} towers: ${per.toFixed(3)} ms per frame for the heights (sum ${acc.toFixed(0)}); heights of a focus (250 towers) ${hMs.toFixed(2)} ms per change; stagger ${st.toFixed(1)} ms, whole wave ≤ ${(st * n + 600).toFixed(0)} ms`);
+    truth(`time: growing ${n} towers costs under 0.5 ms per frame (one height per tower)`, per < 0.5, `${per.toFixed(3)} ms`);
   }
 
   /* Layout inputs: the layers' anchors move things, learner state never. */
@@ -924,9 +929,21 @@ for (const n of [250, 600]) {
   const homeR = data.map.regions.find((r) => r.towers.some((t) => les?.stations.some((x) => x.tower === t))) ?? data.map.regions[0];
   const rp = html({ at: homeR.key, regionPanel: true });
   check('region panel: "Lessons and episodes" lists every route through it (one kind), a writer can mark today\'s lesson', [rp.includes(M.t('cogitaRegions.region.routes')), /data-rg-route-kind="lesson"/.test(rp), /data-rg-today=/.test(rp)], [true, true, true]);
-  const bc = html({ badge: data.map.regions[0].key });
+  const bc = html({ at: data.map.regions[0].key, regionPanel: true });
   const shares = (/data-rg-badge-shares="(\d+),(\d+),(\d+)"/.exec(bc) ?? []).slice(1).map(Number);
-  check('badge card: the badge in words (conquered of all), shares summing to 100, ONE suggested action', [/data-rg-badge-card=/.test(bc), shares.length === 3 && shares[0] + shares[1] + shares[2] === 100, (bc.match(/data-rg-badge-action=/g) ?? []).length], [true, true, 1]);
+  check('region panel (round 5, was the badge card): the badge in words (conquered of all), shares summing to 100, ONE suggested action', [/data-rg-badge-card=/.test(bc), shares.length === 3 && shares[0] + shares[1] + shares[2] === 100, (bc.match(/data-rg-badge-action=/g) ?? []).length], [true, true, 1]);
+  /* Round 5: one line per thing (static render through initial.hint), at most HINT_MAX characters, nothing to press in it. */
+  const hintOf = (initial) => { const m = /<div class="rg-hint"[^>]*data-rg-hint="([a-z]+)"[^>]*>(.*?)<\/div>/.exec(html(initial)); return m === null ? null : { kind: m[1], text: m[2], button: /<button/.test(m[2]) }; };
+  const exTower = [...data.island.pos.keys()].find((id) => world.places.has(id));
+  const hints = [
+    hintOf({ hint: { kind: 'region', key: data.map.regions[0].key } }), hintOf({ tower: undefined, hint: { kind: 'tower', id: exTower } }),
+    ...(data.island.connectors.length > 0 ? [hintOf({ hint: { kind: 'connector', key: data.island.connectors[0].key } })] : []), hintOf({ hint: { kind: 'start' } })
+  ];
+  check('hover line: region, tower, connector and Start each explain themselves in one line of at most 60 characters, without a button', hints.map((h) => h !== null && h.text.length > 0 && h.text.length <= 60 && !h.button), hints.map(() => true));
+  check('station panel: the battle (questions, minutes, the smaller way) and "Show the whole way"', [/data-rg-battle="(none|small|medium|large)"/.test(panels.station), /data-rg-battle-minutes="\d+"/.test(panels.station), /data-rg-way=""/.test(panels.station)], [true, true, true]);
+  const lg = html({ legend: true });
+  const rows = [...lg.matchAll(/data-rg-legend-row="([a-zA-Z]+)"/g)].map((m) => m[1]);
+  check('legend: opened, every row has a text (no key shown), the new symbols listed (heights by discs, the ready dot, the connector band)', [/data-rg-legend="open"/.test(lg), rows.every((r) => !lg.includes(`cogitaRegions.legend.${r}`)), ['heightDiscs', 'ready', 'connector'].every((k) => rows.includes(k))], [true, true, true]);
   /* Without any mapHints the same base still shows (proposal regions, layers at their towers). */
   const plain = await M.memoryBase({ ...example, settings: [] });
   if ('error' in plain) throw new Error(plain.error);
@@ -935,6 +952,50 @@ for (const n of [250, 600]) {
   const pw = M.readWorld(pi), pl = M.linesOf(pw, pi.flows);
   const pd = M.regionsDataOf(plain.lib, pw, pl, pc, plain.lib.docs('qpath').map((d) => M.readPath(d.id, d.data)));
   check('no mapHints: the example still shows — regions, every tower placed, every layer anchored', [pd.map.regions.length >= 2, pd.island.pos.size === pw.places.size, pd.layers.anchors.every((a) => pd.island.anchors.has(a.id))], [true, true, true]);
+}
+
+/* -- 12. Round 5: effort, helpers, growth, the way ------------------------------------------------------------------------------- */
+{
+  /* Growth: disc by disc, no jump at the end, within the classic height. */
+  const sh = (u) => EF.stackHeight(u, 2.6, 2.6 + 0 + 7 * 5 + 12, 7, 5);
+  const us = Array.from({ length: 101 }, (_, i) => i / 100);
+  const hs = us.map(sh);
+  check('growth: from the stub to the full height — starts and ends exactly, never goes back, whole discs at their edges', [hs[0], Number(hs[100].toFixed(6)), hs.every((h, i) => i === 0 || h >= hs[i - 1] - 1e-9), EF.stackHeight(0.5, 0, 14, 7, 2) === 7], [2.6, 49.6, true, true]);
+  check('growth: a change inside one disc stays smooth (no step at the end)', [EF.stackHeight(1, 0, 2.6, 7, 3), EF.stackHeight(0.5, 0, 2.6, 7, 3)], [2.6, 1.3]);
+  check('growth: 300–600 ms each; the stagger one wave of at most 480 ms (2 ms each at least, so very many towers take longer)', [EF.growMs(0, 150), EF.growMs(1000, 150), EF.staggerMs(1), EF.staggerMs(5), EF.staggerMs(40) * 40 <= 480, EF.staggerMs(600)], [300, 600, 0, 24, true, 2]);
+  /* Battle size and the one line. */
+  const bt = EF.battleOf('a', { missing: (id) => ({ a: 10, b: 20 })[id] ?? 0, discs: ['b'], time: (id) => (id === 'b' ? 2 : 1), smaller: 1 });
+  check('battle: questions of the tower and its discs, minutes by "time" (30 s each), size', [bt.questions, bt.minutes, bt.size, bt.smaller, EF.battleOf('x', { missing: () => 0, discs: [], time: () => 1, smaller: 0 }).size], [30, 25, 'medium', 1, 'none']);
+  const long = EF.fitLine((n) => `${n}: duża bitwa, ok. 91 pytań`, 'Bardzo długa nazwa wieży o kwasach i zasadach w roztworach wodnych');
+  check('one line: shortened to 60 characters with "…", short lines untouched', [long.length <= 60, long.includes('…'), EF.fitLine((n) => n, 'Tlen')], [true, true, 'Tlen']);
+  /* The chain, the one way, the helpers. */
+  const g = { a: ['b', 'c'], b: ['d'], c: [], d: [], e: ['a'] };
+  const up = (id) => Object.keys(g).filter((k) => g[k].includes(id));
+  const ch = EF.chainOf('a', (id) => g[id] ?? [], up);
+  check('chain: the whole foundation (nearest first), the direct dependants, a helper\'s walk', [[...ch.below], [...ch.above], EF.walkOf(ch, 'd')], [['b', 'c', 'd'], ['e'], ['d', 'b', 'a']]);
+  check('the whole way: ONE line through the deepest unconquered foundation, from Start — or from what is known', [EF.wayOf('a', (id) => g[id] ?? [], () => false), EF.wayOf('a', (id) => g[id] ?? [], (id) => id === 'd')], [{ ids: ['a', 'b', 'd'], fromStart: true }, { ids: ['a', 'b', 'd'], fromStart: false }]);
+  const hf = EF.helperFigures([...Array(50).fill('hollow'), ...Array(30).fill('full'), ...Array(20).fill('half')]);
+  check('helpers: full = conquered, half = begun, hollow = untouched; at most 36 figures, full first', [EF.helperOf(true, true), EF.helperOf(false, true), EF.helperOf(false, false), hf.figures.length <= EF.HELPERS_MAX, hf.per, hf.figures[0]], ['full', 'half', 'hollow', true, 3, 'full']);
+  /* Relief: one hill per tower, as high as its classic height. */
+  const rel = EF.reliefOf([{ x: 0, y: 0, h: 150 }, { x: 400, y: 0, h: 0 }, { x: 0, y: 400, h: 75 }], [-200, -200, 600, 600], 150, 120);
+  check('relief: a hill per tower as high as its classic height (fixed reference), nothing where nothing is missing; the same input, the same key', [EF.reliefAt(rel, 0, 0) > 0.85, EF.reliefAt(rel, 400, 0) < 0.05, Math.abs(EF.reliefAt(rel, 0, 400) - 0.5) < 0.1, EF.reliefOf([{ x: 0, y: 0, h: 150 }, { x: 400, y: 0, h: 0 }, { x: 0, y: 400, h: 75 }], [-200, -200, 600, 600], 150, 120).key === rel.key], [true, true, true, true]);
+  const pts = ids250.map((id) => { const p = isl.pos.get(id); const sc = baseScene.byId.get(id); return { x: p[0], y: p[1], h: sc === undefined ? 0 : sc.discs.length * 7 + (sc.conquered ? 0 : 10) }; });
+  const tr = performance.now();
+  for (let k = 0; k < 5; k += 1) EF.reliefOf(pts, isl.box, 150);
+  const relMs = (performance.now() - tr) / 5;
+  truth('time: the relief of 250 towers under 60 ms (computed once per learner state, painted into the ground)', relMs < 60, `${relMs.toFixed(1)} ms`);
+  /* The layer: ready dots, faint roads, the chain mark, route start signs. */
+  const deep = ids250.filter((id) => !conq250(id)).sort((a, b) => (baseScene.byId.get(b)?.discs.length ?? 0) - (baseScene.byId.get(a)?.discs.length ?? 0))[0];
+  const leafOf = isl.map.regionOf.get(deep);
+  const LT = layerFor({ at: leafOf ?? null, tower: deep, chain: true, ready: (id) => id === ids250[0] });
+  const cm = LT.chain;
+  const wayIds = EF.wayOf(deep, needs250, conq250);
+  check('chosen tower: the chain mark — the whole foundation, its dependants, ONE way, helpers by state (≤ 36, counts = foundation)', [cm !== null, cm.links.filter((l) => l.up).length === builds250(deep).filter((id) => isl.pos.has(id)).length, cm.links.filter((l) => l.way).length === wayIds.ids.length - 1 + (wayIds.fromStart ? 1 : 0), cm.helpers.length <= EF.HELPERS_MAX, cm.counts.full + cm.counts.half + cm.counts.hollow === EF.chainOf(deep, needs250, builds250).below.filter((id) => isl.pos.has(id)).length], [true, true, true, true, true]);
+  check('chosen tower: everything outside its chain and dependants fades; the tower and its foundation stay', [LT.dimmed.has(deep), EF.chainOf(deep, needs250, builds250).below.some((id) => LT.dimmed.has(id))], [false, false]);
+  check('ready to attack: the layer marks exactly the ready towers', [...LT.attackable], [ids250[0]]);
+  check('roads: faint at levels 1–2, not at the island', [layerFor({}).faintLanes, layerFor({ at: isl.map.regions[0].key }).faintLanes, LT.faintLanes], [false, true, true]);
+  const LR = layerFor({ at: homeOf({ kind: 'story', id: 'ep1' }), item: { kind: 'story', id: 'ep1' } });
+  check('routes: every coloured line knows whether it carries its own start sign (none twice where a harbour already stands)', [LR.routes.length > 0, LR.routes.every((r) => typeof r.sign === 'boolean')], [true, true]);
 }
 
 /* -- 11. Time ------------------------------------------------------------------------------------------------------------------- */
