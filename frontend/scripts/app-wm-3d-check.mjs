@@ -35,6 +35,7 @@ export * as Model from './map3d/m3Model';
 export * as Gesture from './map3d/m3Gesture';
 export * as Relief from './map3d/m3Relief';
 export { map3DInputOf } from './map3d/m3FromRegions';
+export * as Tower from './map3d/gl/models/tower';
 export { PerspectiveCamera, Vector3 } from 'three';
 import { generatedWorld, fakeLearner } from './wmFixtures';
 import { readWorld } from './wmGraph';
@@ -43,6 +44,7 @@ import { stateOf } from './wmState';
 import { sceneOf } from './wmScene';
 import { oklch } from './wmColors';
 import { mapPalette } from './wmDaylight';
+export { mapPalette };
 import { dueOf, readyNow } from './wmViews';
 import { rgInputOf } from './regions/rgBuild';
 import { islandOf } from './regions/rgIsland';
@@ -651,6 +653,29 @@ for (const NP of [86, 600]) {
   let three = 0;
   for (const p of pure) if (/from 'three'/.test(await readFile(`src/app/cogita/worldmap/map3d/${p}.ts`, 'utf8'))) three += 1;
   check('the pure files never import three; Map3D imports the GL part only as a type or with import()', three === 0 && !/import \{[^}]*\} from '\.\/gl\//.test(src) && /import\('\.\/gl\/m3Gl'\)/.test(src));
+}
+
+/* -- 11. r8 Part 5: the tower's colours — bodies stand out from the ground, the crown is the body's own deeper tone, the ring reads on it ------- */
+{
+  const T = X.Tower;
+  const pals = [['dark', 12], ['light', 12], ['day', 7], ['day', 12], ['day', 19], ['day', 23]].map(([l, h]) => [`${l}@${h}`, X.mapPalette(l, h)]);
+  const ids = (c) => c.map(Math.round).join(',');
+  for (const [name, pal] of pals) {
+    const K = T.lightOn(pal), seen = (c, k) => [c[0] * k[0], c[1] * k[1], c[2] * k[2]], ground = seen(pal.land, K.top);
+    /* Every tower colour the builder makes in the 86 and the 600 world (states: region hues, washed, dimmed to grey), at the island and in a region. */
+    const colours = new Map();
+    for (const NP of [86, 600]) for (const lvl of ['island', 'leaf']) for (const t of X.map3DInputOf({ island: worlds[NP].s.island, layer: worlds[NP].s.view(lvl === 'island' ? null : worlds[NP].leafKey, null).layer, scene: worlds[NP].s.view(lvl === 'island' ? null : worlds[NP].leafKey, null).scene, palette: pal, heightScale: 1, pillarWidth: 1, focus: lvl === 'island' ? null : worlds[NP].leafKey, chosen: null, goal: null }).towers) colours.set(ids(t.colour), t.colour);
+    const tones = [...colours.values()].map((c) => [c, T.towerTones(c, pal)]);
+    const worstLit = Math.min(...tones.map(([, o]) => T.contrastOf(seen(o.body, K.lit), ground)));
+    const worstShade = Math.min(...tones.map(([, o]) => T.contrastOf(seen(o.body, K.shade), ground)));
+    const ringFaint = Math.min(...tones.map(([, o]) => T.contrastOf(seen(T.ringFaint(pal), K.ring), seen(o.crown, K.top))));
+    const ringLit = Math.min(...tones.map(([, o]) => T.contrastOf(seen(pal.lit, K.ring), seen(o.crown, K.top))));
+    const lum = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+    console.log(`     ${name}: ${tones.length} colours, body vs ground lit ${worstLit.toFixed(2)} shade ${worstShade.toFixed(2)}, ring on crown faint ${ringFaint.toFixed(2)} lit ${ringLit.toFixed(2)}`);
+    check(`tower colours ${name}: body vs ground >= ${T.CONTRAST.bodyLit}:1 on the lit wall, >= ${T.CONTRAST.bodyShade}:1 in shade (every state colour of the 86 and 600 worlds)`, worstLit >= T.CONTRAST.bodyLit - 1e-9 && worstShade >= T.CONTRAST.bodyShade - 1e-9, `${worstLit} ${worstShade}`);
+    check(`tower colours ${name}: the level ring (unlit part and lit part) reads on the crown, >= ${T.CONTRAST.ring}:1`, ringFaint >= T.CONTRAST.ring && ringLit >= T.CONTRAST.ring, `${ringFaint} ${ringLit}`);
+    check(`tower colours ${name}: the crown is the body's own deeper tone (it follows the state colours: at least 4 different ones, not one grey)`, tones.every(([, o]) => lum(o.crown) < lum(o.body)) && new Set(tones.map(([, o]) => ids(o.crown))).size >= 4);
+  }
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

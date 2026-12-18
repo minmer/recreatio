@@ -43,20 +43,27 @@ export function lightUniforms(): LightUniforms {
  * The light of a palette: the sun from the south-west (behind the camera's left at north up: the faces the camera sees are lit), high by day and low and pale at night; the sky from above,
  * the land's bounce from below.
  */
-export function setLight(U: LightUniforms, pal: M3Palette): void {
+export function lightingOf(pal: M3Palette): { sun: number[]; sunCol: number[]; skyCol: number[]; bounce: number[]; fogCol: number[] } {
   const elev = pal.dark ? 0.62 : 0.82, az = (-135 * Math.PI) / 180;
   /* Ground direction towards the sun (SW: x −, y −) → three (x, h, −y). */
   const gx = Math.sin(az), gy = Math.cos(az);
   const c = Math.cos(elev);
-  U.uSun.value = [gx * c, Math.sin(elev), -gy * c];
   const sky = rgb01(pal.sky);
   const sunK = pal.dark ? 0.34 : 0.52, skyK = pal.dark ? 0.55 : 0.6;
   const glow = rgb01(pal.glow.colour);
-  U.uSunCol.value = [0, 1, 2].map((i) => sunK * (0.75 + 0.25 * (glow[i]! * pal.glow.a + (1 - pal.glow.a))));
-  U.uSkyCol.value = [0, 1, 2].map((i) => skyK * (0.8 + 0.2 * sky[i]!));
   const land = rgb01(pal.land);
-  U.uBounce.value = [0, 1, 2].map((i) => skyK * 0.62 * (0.75 + 0.25 * land[i]!));
-  U.uFogCol.value = sky;
+  return {
+    sun: [gx * c, Math.sin(elev), -gy * c],
+    sunCol: [0, 1, 2].map((i) => sunK * (0.75 + 0.25 * (glow[i]! * pal.glow.a + (1 - pal.glow.a)))),
+    skyCol: [0, 1, 2].map((i) => skyK * (0.8 + 0.2 * sky[i]!)),
+    bounce: [0, 1, 2].map((i) => skyK * 0.62 * (0.75 + 0.25 * land[i]!)),
+    fogCol: sky
+  };
+}
+
+export function setLight(U: LightUniforms, pal: M3Palette): void {
+  const L = lightingOf(pal);
+  U.uSun.value = L.sun; U.uSunCol.value = L.sunCol; U.uSkyCol.value = L.skyCol; U.uBounce.value = L.bounce; U.uFogCol.value = L.fogCol;
 }
 
 /* -- Pieces ----------------------------------------------------------------------------------------------------------------------- */

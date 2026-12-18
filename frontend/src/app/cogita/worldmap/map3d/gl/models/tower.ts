@@ -7,9 +7,11 @@
  *   draws      plate: the LOCKED discs (missing prerequisites) — a straight stone-grey drum a little wider than the body, with a ledge on top
  *                     and a groove per disc (shader bands); its height is min(h, discs × discH), so growth runs disc by disc
  *              body:  the own part above the plates, a tapering drum in the region's colour, saturation lowered by `wash`
- *              cap:   a stone lip, a low roof in the body's colour, on desktop six merlons (kit shader)
- *              ring:  the level ring on the top (`levels` parts, `level` lit; conquered: the `share` arc in `band`)
+ *              cap:   r8 Part 5 — the CROWN: a low lathe roof (eave, a flat shoulder, a shallow dome; smooth around, shaded like the body) in a
+ *                     darker tone of the body's own colour — never one light grey; scaled by the tower's radius
+ *              ring:  the level ring on the crown's shoulder (`levels` parts, `level` lit; conquered: the `share` arc in `band`)
  *              flag:  a conquered tower's flag (colour: due few/some/many, else its band; perfect: the star colour), rising
+ *              stub:  r8 Part 5 — a non-attackable tower at its flat height (island level) is a small low stump in its region colour: no crown, no ring
  *              marker: a small glowing diamond over an attackable tower (levels ≥ 1, and the standing ones at the island)
  * </code>
  * r8 Part 4 — GEOMETRY LOD by the tower's size on the screen (radius in px from the eye's distance): far / middle / near with
@@ -18,10 +20,9 @@
  * ~860 (+ flag 28, marker 8). Draw calls: 3 × 4 + 2 whatever the number of towers (empty steps draw nothing). Heights: body top = foot + h, the cap lip up to foot + h + TOWER_CAP.
  */
 
-import { BoxGeometry, BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Group, Matrix4, OctahedronGeometry, RingGeometry, ShaderMaterial, type Object3D } from 'three';
+import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, Matrix4, OctahedronGeometry, RingGeometry, ShaderMaterial, type Object3D } from 'three';
 import type { M3Level, M3Palette, M3Tier, M3Tower, Rgb } from '../../m3Types';
-import { TOWER_CAP } from '../../m3Model';
-import { Inst, ROLE, at, kitMaterial, merged, place, recolour, rgb01, rolesOf, mixRgb, type LightUniforms, type Piece } from '../m3Kit';
+import { Inst, ROLE, at, kitMaterial, lightingOf, merged, place, recolour, rgb01, rolesOf, mixRgb, type LightUniforms } from '../m3Kit';
 import { RING_FS, RING_VS, TOWER_FS, TOWER_VS } from '../m3Shaders';
 
 export interface TowerDraw { readonly t: M3Tower; readonly foot: number; readonly h: number; readonly flag: number }
@@ -57,6 +58,76 @@ function lathe(profile: readonly (readonly [number, number])[], seg: number): Bu
   return g;
 }
 
+/* -- r8 Part 5: the crown, the colours (all of the new look lives in this block, the crown's lines in createTowers and the update loop) ---------------- */
+
+/** Height of the crown's shoulder and its apex, in tower radii (the crown is scaled uniformly by the radius, so its normals stay true). */
+export const SHOULDER = 0.12;
+export const APEX = 0.3;
+/** A stump (a flat non-attackable tower) is at most this many discs high and this wide (tower radii). */
+export const STUB_DISCS = 0.5;
+export const STUB_R = 0.62;
+/** Ring on the shoulder (tower radii). */
+const RING_IN = 0.74, RING_OUT = 0.97;
+/** The crown profiles (radius, height; tower radii) per LOD step: eave, shoulder (the ring lies on it), shallow dome. */
+const CROWN: readonly (readonly (readonly [number, number])[])[] = [
+  [[1.04, 0], [1.04, SHOULDER], [RING_IN, SHOULDER], [0, APEX]],
+  [[1.04, 0], [1.04, 0.1], [0.98, SHOULDER], [RING_IN, SHOULDER], [0.42, 0.24], [0, APEX]],
+  [[0.88, 0], [1.04, 0.04], [1.04, 0.1], [0.98, SHOULDER], [RING_IN, SHOULDER], [0.6, 0.16], [0.44, 0.23], [0.22, 0.28], [0, APEX]]
+];
+
+/** Contrast targets (WCAG relative luminance ratio, on what is seen = albedo x light): body vs ground, lit and shaded wall; ring vs crown. */
+export const CONTRAST = { bodyLit: 1.6, bodyShade: 1.25, ring: 2 } as const;
+const lin = (v: number): number => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+export function contrastOf(a: Rgb, b: Rgb): number {
+  const L = (c: Rgb): number => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+  const x = L(a), y = L(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+/** What the kit shader multiplies the albedo with (per channel): a wall facing the sun, a wall in shade, a face looking up (the ring is unlit: sky + 0.75 sun). */
+export function lightOn(pal: M3Palette): { readonly lit: Rgb; readonly shade: Rgb; readonly top: Rgb; readonly ring: Rgb } {
+  const L = lightingOf(pal), sun = L.sun;
+  const hz = Math.hypot(sun[0]!, sun[2]!), hemi = (ny: number, i: number): number => L.bounce[i]! + (L.skyCol[i]! - L.bounce[i]!) * (ny * 0.5 + 0.5);
+  const k = (ny: number, d: number): Rgb => [0, 1, 2].map((i) => hemi(ny, i) + L.sunCol[i]! * d) as unknown as Rgb;
+  return { lit: k(0, hz), shade: k(0, 0), top: k(1, sun[1]!), ring: [0, 1, 2].map((i) => L.skyCol[i]! + L.sunCol[i]! * 0.75) as unknown as Rgb };
+}
+const seenAs = (c: Rgb, k: Rgb): Rgb => [c[0] * k[0], c[1] * k[1], c[2] * k[2]];
+/** The unlit ring's faint colour (the not-yet-lit parts of the level ring). */
+export const ringFaint = (pal: M3Palette): Rgb => mixRgb(pal.floor, pal.ink, pal.dark ? 0.5 : 0.22);
+
+export interface TowerTones { readonly body: Rgb; readonly crown: Rgb }
+/**
+ * The colours of one tower from its state colour (region hue, washed when not yet / fading, grey when dimmed): the body is moved
+ * towards the palette's ink (light on the dark palette, dark on the light one) just far enough to stand out from the ground
+ * (CONTRAST.bodyLit on the lit wall, bodyShade on the wall in shade, both against the land seen from above); the crown is the same colour deepened (x 0.2–0.7
+ * of its light), so the ring on it (CONTRAST.ring) and the flag read — and it is never the one light grey of every tower.
+ */
+export function towerTones(colour: Rgb, pal: M3Palette): TowerTones {
+  const K = lightOn(pal), ground = seenAs(pal.land, K.top);
+  let body = colour;
+  for (let k = 0; k <= 0.9001; k += 0.05) {
+    body = mixRgb(colour, pal.ink, k);
+    if (contrastOf(seenAs(body, K.lit), ground) >= CONTRAST.bodyLit && contrastOf(seenAs(body, K.shade), ground) >= CONTRAST.bodyShade) break;
+  }
+  /* The crown: the body deepened (towards black) until both the unlit and the lit part of the ring read on it (CONTRAST.ring); at most x 0.2 of the body's light is kept. */
+  const rf = seenAs(ringFaint(pal), K.ring), rl = seenAs(pal.lit, K.ring);
+  let crown = body;
+  for (let k = 0.3; k <= 0.8001; k += 0.05) {
+    crown = mixRgb(body, [0, 0, 0], k);
+    const c = seenAs(crown, K.top);
+    if (contrastOf(rf, c) >= CONTRAST.ring && contrastOf(rl, c) >= CONTRAST.ring) break;
+  }
+  return { body, crown };
+}
+
+/** A surface of revolution that the kit shader takes: unit (radius) profile, one instance colour (part 0), smooth around. */
+function crownGeo(profile: readonly (readonly [number, number])[], seg: number): BufferGeometry {
+  const g = lathe(profile, seg), n = g.getAttribute('position').count;
+  g.setAttribute('aPart', new Float32BufferAttribute(new Float32Array(n), 1));
+  g.setAttribute('aRole', new Float32BufferAttribute(new Float32Array(n), 1));
+  g.setAttribute('aVCol', new Float32BufferAttribute(new Float32Array(n * 3), 3));
+  return g;
+}
+
 export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
   const group = new Group();
   group.matrixAutoUpdate = false;
@@ -67,24 +138,10 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
   const ringMat = new ShaderMaterial({ vertexShader: RING_VS, fragmentShader: RING_FS, uniforms: { ...U, ...ringU }, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   const capMat = kitMaterial(U);
 
-  /* The cap (shape unchanged; only its number of sides follows the LOD step): heights in world units, radii in tower radii. */
-  const capOf = (seg: number, merlons: boolean): BufferGeometry => {
-    const capPieces: Piece[] = [
-      { geo: new CylinderGeometry(1.04, 1.0, TOWER_CAP, seg, 1, false), at: at().makeTranslation(0, TOWER_CAP / 2, 0), part: 1 as const, role: ROLE.stone },
-      { geo: new ConeGeometry(0.86, 0.6, seg), at: at().makeTranslation(0, TOWER_CAP + 0.3, 0), part: 0 as const, role: ROLE.stone }
-    ];
-    if (merlons) {
-      for (let i = 0; i < 6; i += 1) {
-        const a = (i * Math.PI) / 3;
-        capPieces.push({ geo: new BoxGeometry(0.2, 0.9, 0.2), at: at().makeRotationY(a).premultiply(at().makeTranslation(Math.sin(a) * 0.9, TOWER_CAP + 0.1, Math.cos(a) * 0.9)), part: 1 as const, role: ROLE.stone });
-      }
-    }
-    return merged(capPieces);
-  };
   const SEGS = tier === 'phone' ? [8, 16, 32] : [10, 20, 44];
   const lods = SEGS.map((seg, step) => {
-    const capGeo = capOf(seg, tier !== 'phone' && step > 0);
-    const ringGeo = new RingGeometry(1.06, 1.46, Math.max(16, seg * 2), 1);
+    const capGeo = crownGeo(CROWN[step]!, seg);
+    const ringGeo = new RingGeometry(RING_IN + 0.01, RING_OUT, Math.max(16, seg * 2), 1);
     ringGeo.rotateX(-Math.PI / 2);
     return {
       body: new Inst(group, lathe([[1, 0], [TAPER, 1], [0, 1]], seg), bodyMat(), { aBody: 4, aTCol: 3 }, step === 0 ? 128 : 32),
@@ -107,6 +164,8 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
 
   const m = new Matrix4();
   let palKey = '';
+  const tones = new Map<string, TowerTones>();
+  const toneOf = (c: Rgb, pal: M3Palette): TowerTones => { const k = c.map((v) => Math.round(v)).join(','); let o = tones.get(k); if (o === undefined) { o = towerTones(c, pal); tones.set(k, o); } return o; };
 
   return {
     group,
@@ -114,12 +173,12 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
     update(list: readonly TowerDraw[], pal: M3Palette, level: M3Level, view?: { readonly eye: readonly number[]; readonly pxK: number }): void {
       if (pal.key !== palKey) {
         palKey = pal.key;
+        tones.clear();
         const roles = rolesOf(pal);
         recolour(flagGeo, roles);
-        for (const L of lods) recolour(L.capGeo, roles);
         own.uFloor.value = rgb01(pal.floor);
         ringU.uLit.value = rgb01(pal.lit);
-        ringU.uFaint.value = rgb01(mixRgb(pal.floor, pal.ink, pal.dark ? 0.35 : 0.22));
+        ringU.uFaint.value = rgb01(ringFaint(pal));
       }
       const stepOf = (d: TowerDraw): number => {
         if (view === undefined) return 1;
@@ -139,30 +198,35 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
         const t = d.t, L = lods[steps[di]!]!, body = L.body, plate = L.plate, cap = L.cap, ring = L.ring;
         let { nb, np, nc, nr } = L;
         const h = Math.max(0.3, d.h);
+        const tone = toneOf(t.colour, pal);
+        /* A stump: a flat, non-attackable tower (the island's rest) — small, low, in its region colour; no crown, no ring. */
+        const stub = !t.conquered && !t.attackable && t.discs === 0 && h <= STUB_DISCS * t.discH;
+        const R = stub ? t.r * STUB_R : t.r, wash = stub ? Math.min(t.wash, 0.2) : t.wash;
         /* The locked discs first (growing disc by disc), the own part on top of them. */
         const ph = Math.min(h, t.discs * t.discH);
         if (ph > 0.05) {
           plate.setMatrix(np, place(m, t.x, t.y, d.foot - 0.2, t.r, ph + 0.2, t.r));
           plate.set('aBody', np, ph, t.discs, t.discH, t.wash);
-          plate.set('aTCol', np, ...rgb01(mixRgb(t.colour, pal.floor, 0.3)));
+          plate.set('aTCol', np, ...rgb01(mixRgb(tone.body, pal.floor, 0.3)));
           np += 1;
         }
         const bh = h - ph;
         if (bh > 0.05 || ph <= 0.05) {
-          body.setMatrix(nb, place(m, t.x, t.y, d.foot + ph, t.r, Math.max(0.05, bh), t.r));
-          body.set('aBody', nb, Math.max(0.05, bh), 0, t.discH, t.wash);
-          body.set('aTCol', nb, ...rgb01(t.colour));
+          body.setMatrix(nb, place(m, t.x, t.y, d.foot + ph, R, Math.max(0.05, bh), R));
+          body.set('aBody', nb, Math.max(0.05, bh), 0, t.discH, wash);
+          body.set('aTCol', nb, ...rgb01(tone.body));
           nb += 1;
         }
-        /* The cap: the roof takes the body's colour, a little lighter, as washed as the body. */
-        cap.setMatrix(nc, place(m, t.x, t.y, d.foot + h, t.r, 1, t.r));
-        const rc = mixRgb(t.colour, [255, 255, 255], 0.2);
-        const lum = rc[0] * 0.3 + rc[1] * 0.59 + rc[2] * 0.11;
-        cap.set('aCol', nc, ...rgb01(mixRgb(rc, [lum, lum, lum], t.wash * 0.5)), 0.6);
-        nc += 1;
-        const top = d.foot + h + TOWER_CAP;
-        /* The ring: on standing towers (and at the island only on attackable or conquered ones). */
-        const ringOn = t.levels > 0 && (level > 0 || t.attackable || t.conquered) && !t.dim;
+        /* The crown: a low roof of the body's own colour, a little deeper, shaded like the body (no glow), as washed as the body. */
+        if (!stub) {
+          cap.setMatrix(nc, place(m, t.x, t.y, d.foot + h, t.r, t.r, t.r));
+          const lum = tone.crown[0] * 0.3 + tone.crown[1] * 0.59 + tone.crown[2] * 0.11;
+          cap.set('aCol', nc, ...rgb01(mixRgb(tone.crown, [lum, lum, lum], t.wash * 0.5)), 0);
+          nc += 1;
+        }
+        const top = d.foot + h + SHOULDER * t.r, apex = d.foot + h + APEX * t.r;
+        /* The ring on the shoulder: on standing towers (and at the island only on attackable or conquered ones). */
+        const ringOn = !stub && t.levels > 0 && (level > 0 || t.attackable || t.conquered) && !t.dim;
         if (ringOn) {
           ring.setMatrix(nr, place(m, t.x, t.y, top + 0.06, t.r, 1, t.r));
           ring.set('aRing', nr, t.levels, t.level, t.conquered ? t.share : 0, t.conquered ? 1 : 0);
@@ -172,12 +236,12 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
         if (t.conquered && d.flag > 0.01) {
           const c: Rgb = t.due !== null ? DUE[t.due] : t.perfect ? pal.star : t.band;
           const s = 12 * d.flag;
-          flag.setMatrix(nf, place(m, t.x, t.y, top, 12, Math.max(0.01, s), 12, 0.6));
+          flag.setMatrix(nf, place(m, t.x, t.y, apex, 12, Math.max(0.01, s), 12, 0.6));
           flag.set('aCol', nf, ...rgb01(c), 0.15);
           nf += 1;
         }
         if (t.attackable && !t.conquered && !t.dim) {
-          mark.setMatrix(nm, place(m, t.x, t.y, top + 7, 2.6, 2.6, 2.6, Math.PI / 4));
+          mark.setMatrix(nm, place(m, t.x, t.y, apex + 7, 2.6, 2.6, 2.6, Math.PI / 4));
           mark.set('aCol', nm, ...rgb01(pal.lit), 1);
           nm += 1;
         }
