@@ -466,5 +466,57 @@ function play(s, knows, ms = 4000) {
   check('met: a tower seen elsewhere (its own path travelled) is "odkryte" without an answer', [seen.towers.get('A').met, seen.regions.get(M.ROOT).met], [true, mw.towers.get('A').effort]);
 }
 
+/* == 10. Nothing done is lost by the switch (A6): placement credits and stored runs ============================================ */
+{
+  const HOUR = 60 * MIN;
+  const REC = { levels: 2, rules: [{ pct: 75, attempts: 'any' }, { pct: 90, attempts: 'one' }], openAt: 1 };
+  const mw = hand([['P', [], 4], ['Q', ['P'], 4]]);
+  const credits = M.creditsOf({ values: { '~placed.P': T0, '~placed.Q': 0, '~rank.x': 3 }, effective: REC });
+  check('credits: ~placed.<tower> > 0 is a credit at the openAt level (≥ 1); 0 (withdrawn) and other values are none', [...credits], [['P', [{ at: T0, level: 1, from: 'placed' }]]]);
+  check('credits: without openAt a credit gives all levels; with 0 levels it means conquered (the one rule)',
+    [M.creditsOf({ values: { '~placed.P': T0 }, effective: { ...REC, openAt: null } }).get('P')[0].level, M.creditsOf({ values: { '~placed.P': T0 }, effective: { levels: 0, rules: [], openAt: null } }).get('P')[0].level], [2, 1]);
+  const none = M.buildModel(mw, [], T0 + HOUR);
+  const st = M.buildModel(mw, [], T0 + HOUR, { credits });
+  const P = st.towers.get('P');
+  check('placement credit alone: the credited level while fresh (without it the model would lose it)', [none.towers.get('P').level, P.level, P.conquered, P.met, st.towers.get('Q').level], [0, 1, false, true, 0]);
+  check('placement credit: fresh like an answer at its time (at least a day), then faded — not lost', [P.validUntil, M.advance(mw, st, T0 + 2 * DAY).towers.get('P').level, M.advance(mw, st, T0 + 2 * DAY).towers.get('P').peak, M.advance(mw, st, T0 + 2 * DAY).towers.get('P').faded], [T0 + DAY, 0, 1, true]);
+  const all = M.buildModel(hand([['P', [], 4]], { rules: [{ pct: 100, attempts: 'any' }] }), [], T0 + HOUR, { credits: M.creditsOf({ values: { '~placed.P': T0 }, effective: { levels: 0, rules: [], openAt: null } }) });
+  check('placement credit with 0 levels: conquered', all.towers.get('P').conquered, true);
+  const g0 = mw.towers.get('P').groups[0];
+  const after = M.buildModel(mw, [ans(g0, T0 + MIN, 0)], T0 + HOUR, { credits });
+  const before = M.buildModel(mw, [ans(g0, T0 - MIN, 0)], T0 + HOUR, { credits });
+  check('credit: a wrong answer AFTER it voids it for that group (defend it); one BEFORE it does not', [after.towers.get('P').level, after.towers.get('P').share, before.towers.get('P').level], [0, 0.5625, 1]);
+  const plus = M.buildModel(mw, [ans(g0, T0 + MIN, 1, 'placement')], T0 + HOUR, { credits });
+  check('credit + a placement answer after it: the best per group, never counted twice', [plus.towers.get('P').share, plus.towers.get('P').level], [0.8125, 1]);
+  const applied = M.applyCredits(mw, none, credits);
+  check('applyCredits: a new credit recomputes only its tower (and the regions above)', [applied.towers.get('P').level, applied.touched.towers, applied.touched.regions], [1, ['P'], [M.ROOT]]);
+  check('applyCredits: an empty list removes the credits again', M.applyCredits(mw, applied, new Map([['P', []]])).towers.get('P').level, 0);
+}
+{
+  const HOUR = 60 * MIN;
+  const REC = { levels: 2, rules: [{ pct: 75, attempts: 'any' }, { pct: 90, attempts: 'one' }], openAt: 1 };
+  const run = (id, place, at, cards, firstTry, afterCorrection = 0) => ({ id, place, participants: [], startedAt: at - 10 * MIN, finishedAt: at, cards, firstTry, afterCorrection, attempts: cards + afterCorrection });
+  /* S: a plain run — 4 cards, all right first time, recorded as answers via run:<id>. */
+  const mw = hand([['S', [], 4], ['R', [], 9]]);
+  const sRun = run('r-s', 'S', T0, 4, 4);
+  const sAns = mw.towers.get('S').groups.map((g, i) => ans(g, T0 - 4 * MIN + i * MIN, 1, 'run:r-s'));
+  /* R: 10 cards, two of them variants of one group (the run counts cards, the model groups): 9 right first time, the second variant
+     of group 8 wrong last — the run reached level 2 (9/10 = 90 %), its answers alone give the group-latest 8/9 = level 1. */
+  const rGroups = mw.towers.get('R').groups;
+  const rRun = run('r-r', 'R', T0, 10, 9);
+  const rAns = [...rGroups.map((g, i) => ans(g, T0 - 10 * MIN + i * MIN, 1, 'run:r-r')), ans(rGroups[8], T0 - MIN / 2, 0, 'run:r-r')];
+  const credits = M.creditsOf({ values: {}, runs: [sRun, rRun, run('r-s0', 'S', T0 - DAY, 4, 3)], effective: REC });
+  check('credits from runs: only the highest level of a tower, at the moment it was reached', [credits.get('S'), credits.get('R')], [[{ at: T0, level: 2, from: 'run' }], [{ at: T0, level: 2, from: 'run' }]]);
+  const plain = M.buildModel(mw, [...sAns, ...rAns], T0 + HOUR);
+  const kept = M.buildModel(mw, [...sAns, ...rAns], T0 + HOUR, { credits });
+  check('stored runs: a plain run\'s answers alone already give its level (the credit adds nothing)', [plain.towers.get('S').level, kept.towers.get('S').level, kept.towers.get('S').share], [2, 2, 1]);
+  check('stored runs: where the answers come out lower (variants of one group), the run\'s level is kept', [plain.towers.get('R').level, kept.towers.get('R').level, kept.towers.get('R').conquered], [1, 2, true]);
+  const late = M.advance(mw, kept, T0 + 30 * DAY).towers.get('R');
+  check('stored runs: the kept level fades like any evidence (faded, peak 2) — it can be defended', [late.level, late.peak, late.faded], [0, 2, true]);
+  const wrongLater = M.buildModel(mw, [...sAns, ans(mw.towers.get('S').groups[0], T0 + 30 * MIN, 0)], T0 + HOUR, { credits });
+  check('stored runs: a wrong review after the run lowers it like any wrong answer', wrongLater.towers.get('S').level, 1);
+  check('stored runs: with 0 levels runs give no level (as before)', M.creditsOf({ values: {}, runs: [sRun], effective: { levels: 0, rules: [], openAt: null } }).size, 0);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);

@@ -8,7 +8,9 @@
  *                 derived  DERIVED_WEIGHT × the best own share (direct + sample, never derived) of a tower that DIRECTLY builds on
  *                          this one: a correct hard answer is evidence for its prerequisites, with a lower weight (one level only,
  *                          so an answer recomputes its tower and its direct prerequisites, never a chain)
- *   share       the mean of e over the tower's groups
+ *                 credit   a level reached before the model (placement credit, stored runs — `Credit`): per group the share of
+ *                          that level while fresh; it counts even for a group whose wrong answer came BEFORE the credit
+ *   share      the mean of e over the tower's groups
  *   level       the existing rules (`wmRuns.ts` RECOMMENDED_LEVELS: level 1 from 75 % any try, level 2 from 90 % with one
  *               correction), applied to the share in order; conquered = the last level (with 0 levels: one rule, knownShare)
  *   validUntil  the first moment a piece of evidence expires and the level drops (levels only fall with time: binary search)
@@ -38,10 +40,52 @@ export const FADING_SOON = 2 * 86_400_000;
 
 export const fitsAttempts = (tries: number, a: Attempts): boolean => a === 'any' || (a === 'one' ? tries <= 2 : tries === 1);
 
-/** What a tower's computation reads: its own groups and, per direct dependant, that dependant's groups. */
+/**
+ * A level the learner already reached before the world model (spec A6: nothing done is lost by the switch) — a placement credit
+ * (`~placed.<tower>`) or the level of stored runs (`wmRuns.ts` levelOf). `fromWorld.ts` `creditsOf` reads them.
+ */
+export interface Credit {
+  /** When it was given (ms). */
+  readonly at: number;
+  /** The level it stands for (1 … the world's levels). */
+  readonly level: number;
+  readonly from: 'placed' | 'run';
+}
+
+/**
+ * A credit as a tower reads it: evidence for every group at `at`, weighed `share` (just enough for its level under every rule up
+ * to it), fresh per group until `until[i]` (like an answer at `at`: the group's due, at least the fresh floor). A later wrong answer
+ * of a group voids it for that group; an earlier one does not (the credit came later). Never derived to prerequisites.
+ */
+export interface TowerCredit {
+  readonly at: number;
+  readonly share: number;
+  readonly until: readonly number[];
+}
+
+/** The share a credit of `level` gives: the highest pct of the rules up to that level (all of them pass). */
+export function creditShare(rules: readonly LevelRuleIn[], level: number): number {
+  const l = Math.max(1, Math.min(rules.length, Math.round(level)));
+  let pct = 0;
+  for (let i = 0; i < l; i += 1) pct = Math.max(pct, rules[i]!.pct);
+  return rules.length === 0 ? 1 : Math.min(1, pct / 100);
+}
+
+/** What a tower's computation reads: its own groups, per direct dependant that dependant's groups, and its credits. */
 export interface TowerInput {
   readonly groups: readonly GroupState[];
   readonly dependants: readonly (readonly GroupState[])[];
+  readonly credits?: readonly TowerCredit[];
+}
+
+/** The best credit of group `i` at `t`. */
+function creditAt(input: TowerInput, i: number, t: number, always: boolean): number {
+  const cs = input.credits;
+  if (cs === undefined || cs.length === 0) return 0;
+  const g = input.groups[i]!;
+  let best = 0;
+  for (const c of cs) if (c.share > best && !(g.wrongNow && g.wrongAt > c.at) && (always || (c.until[i] ?? 0) > t)) best = c.share;
+  return best;
 }
 
 /** The sample of a tower at `t` under one attempts rule. */
@@ -74,7 +118,11 @@ export function shareAt(input: TowerInput, t: number, a: Attempts, always = fals
   if (groups.length === 0) return 1;
   const floor = Math.max(sampleAt(groups, t, a, always), derivedAt(input, t, a, always));
   let sum = 0;
-  for (const g of groups) if (!g.wrongNow) sum += Math.max(directAt(g, t, a, always), floor);
+  for (let i = 0; i < groups.length; i += 1) {
+    const g = groups[i]!;
+    const c = creditAt(input, i, t, always);
+    sum += g.wrongNow ? c : Math.max(directAt(g, t, a, always), floor, c);
+  }
   return sum / groups.length;
 }
 
@@ -120,6 +168,7 @@ function eventsAfter(input: TowerInput, now: number): number[] {
   };
   add(input.groups);
   for (const d of input.dependants) add(d);
+  for (const c of input.credits ?? []) for (const u of c.until) if (u > now) set.add(u);
   return [...set].sort((a, b) => a - b);
 }
 

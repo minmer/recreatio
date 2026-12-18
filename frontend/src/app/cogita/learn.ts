@@ -1327,6 +1327,16 @@ export class Learner {
     await this.change(out);
   }
 
+  /**
+   * 2026-12-18 (world model, `worldmap/model/`) — its stored values: `~rank.`, `~self.`, `~attack.`, `~streak.` keys (the `write` of
+   * rankStep / selfRatingWrite / result / streakStep). Any other key is left out; like `keepPlaced`, numbers only, never below 0.
+   */
+  async keepModelValues(changes: Readonly<Record<string, number>>): Promise<void> {
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(changes)) if (Number.isFinite(v) && ['~rank.', '~self.', '~attack.', '~streak.'].some((p) => k.startsWith(p))) out[k] = Math.max(0, v);
+    if (Object.keys(out).length > 0) await this.change(out);
+  }
+
   /** 2026-11-12 (Prompt 25) — der Abschluss eines Weges zu einer Frage bestanden (`~qpath.<weg>` = Zeitpunkt; nie eine Antwort). */
   async keepPathDone(path: string, at: number): Promise<void> {
     await this.change({ [`~qpath.${path}`]: Math.max(0, at) });

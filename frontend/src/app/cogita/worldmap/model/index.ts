@@ -7,8 +7,10 @@
  *   1 once per base     const input = modelInputOf({ world, lines, cards, map: rgData?.map ?? null, suspended, core, rules: rulesOf(eff) })
  *                       const mw = buildModelWorld(input)                       (memo on world, lines, cards, map, settings)
  *                       const { value: ms } = readModelSettings(lib.settingsEntry()?.data)
- *   2 per learner       let st = buildModel(mw, progress.answers.values(), Date.now(), { isVote, classOnly, seen })
+ *   2 per learner       const credits = creditsOf({ values: progress.values, runs: progress.runs.values(), effective: eff })
+ *                       let st = buildModel(mw, progress.answers.values(), Date.now(), { isVote, classOnly, seen, credits })
  *                       then on each new answer:  st = applyAnswers(mw, st, [answer])      (st.touched says what changed)
+ *                       a new ~placed.* value or stored run: st = applyCredits(mw, st, creditsOf(...) for those towers)
  *                       on opening / every few minutes: st = advance(mw, st, Date.now())
  *   3 read              st.towers.get(id)          level, conquered, faded, validUntil, met, share
  *                       st.regions.get(key)        never / met / conquered effort, share, counts
@@ -19,7 +21,7 @@
  *                       question.via and ms) → answer(state, { correct, ms }) … → result(state) (+ result.write to store)
  *                       battleSize(mw, st, tower) before a battle; asksSelfRating / selfRatingWrite at a region's first entry
  * </code>
- * Stored additively (learner values, numbers only; `learner.keepValues` skips "~" keys — a writer like `keepPlaced` is needed):
+ * Stored additively (learner values, numbers only; write them with `learner.keepModelValues(write)`; `keepValues` skips "~" keys):
  *   ~rank.<region>, ~rank.<region>.since (wobble) · ~self.<region> (1/2/3 self-rating) · ~attack.<region|tower>{,.held,.of,.guess}
  *   (the result and the prediction of the last attack/battle — never read for any measure) · ~streak.day, ~streak.n (friendly
  *   streak) · nothing else: towers, regions, ranks and situations are computed.

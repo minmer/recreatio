@@ -16,7 +16,8 @@ import type { Card } from '../../cardBasics';
 import { unitOf } from '../../variants';
 import type { RgMap } from '../regions/rgBuild';
 import { HOME, isJunction, type Lines, type World } from '../wmTypes';
-import type { LevelRuleIn } from './towers';
+import { levelsByPlace, type LevelRule, type RunRecord } from '../wmRuns';
+import type { Credit, LevelRuleIn } from './towers';
 import type { ModelRegionIn, ModelWorldInput } from './world';
 
 /** Per flow the towers its sections end at (a section at a tower, `from === to`, counts for that tower). */
@@ -75,6 +76,44 @@ export function modelInputOf(i: FromWorldInput): ModelWorldInput {
     ...(i.core === undefined ? {} : { core: i.core }),
     ...(i.rules === undefined ? {} : { rules: i.rules })
   };
+}
+
+/** `wmPlacement.ts` PLACED_PREFIX (not imported: that module pulls the map state in). */
+export const PLACED_PREFIX = '~placed.';
+
+export interface CreditsIn {
+  /** The learner's values (`progress.values`): `~placed.<tower>` = when a placement credited it, 0 = withdrawn. */
+  readonly values: Readonly<Record<string, number>>;
+  /** Stored runs (`progress.runs.values()`). */
+  readonly runs?: Iterable<RunRecord>;
+  /** The level setting in force (`EffectiveWorld`). */
+  readonly effective: { readonly levels: number; readonly rules: readonly LevelRule[]; readonly openAt: number | null };
+}
+
+/**
+ * LEVELS REACHED BEFORE THE MODEL (spec A6), per tower, for `ModelOptions.credits`:
+ * <code>
+ *   placed   `~placed.<tower>` > 0 → the level a credit gives (`wmState.ts` creditLevel: openAt, at least 1; without openAt all
+ *            levels; with 0 levels the one rule = conquered) at the credit's time. 0 / absent: none
+ *   run      the level of the tower's stored runs under the rules in force (`wmRuns.ts` levelOf) at the moment it was reached — only
+ *            the highest (a lower, earlier one never counts more). With 0 levels runs give no level (as before)
+ * </code>
+ * The model takes the best of a credit and the answers per group, so a placement answer after the credit adds nothing twice.
+ */
+export function creditsOf(i: CreditsIn): Map<string, Credit[]> {
+  const out = new Map<string, Credit[]>();
+  const push = (t: string, c: Credit) => { const l = out.get(t) ?? []; l.push(c); out.set(t, l); };
+  const levels = Math.max(0, i.effective.levels);
+  const placedLevel = levels === 0 ? 1 : i.effective.openAt === null ? levels : Math.max(1, Math.min(i.effective.openAt, levels));
+  for (const [k, at] of Object.entries(i.values)) {
+    if (!k.startsWith(PLACED_PREFIX) || typeof at !== 'number' || !Number.isFinite(at) || at <= 0) continue;
+    const t = k.slice(PLACED_PREFIX.length);
+    if (t !== '') push(t, { at, level: placedLevel, from: 'placed' });
+  }
+  if (levels > 0 && i.runs !== undefined) {
+    for (const [t, p] of levelsByPlace(i.runs, i.effective.rules, levels)) if (p.level > 0) push(t, { at: p.reachedAt[p.level - 1]!, level: p.level, from: 'run' });
+  }
+  return out;
 }
 
 /** Cards that exist only for class votes and predictions (question entries with "use": "lesson") — never evidence. */

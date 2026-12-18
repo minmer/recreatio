@@ -14,8 +14,8 @@
  * </code>
  */
 
-import { emptyGroup, groupStateOf, sourceOf, type AnswerIn, type Classified, type EvidenceOptions, type GroupState, type SourceContext } from './evidence';
-import { DEFAULT_RULES, ownSignature, towerStateOf, type LevelRuleIn, type TowerInput, type TowerState } from './towers';
+import { DAY, emptyGroup, groupStateOf, sourceOf, type AnswerIn, type Classified, type EvidenceOptions, type GroupState, type SourceContext } from './evidence';
+import { creditShare, DEFAULT_RULES, ownSignature, towerStateOf, type Credit, type LevelRuleIn, type TowerInput, type TowerState } from './towers';
 
 /** The region that is the whole world. */
 export const ROOT = '~world';
@@ -189,6 +189,8 @@ export function buildModelWorld(input: ModelWorldInput): ModelWorld {
 export interface ModelOptions extends EvidenceOptions, Omit<SourceContext, 'pathTargets'> {
   /** Towers met elsewhere (own path travelled, a story stop) — they count as "odkryte" even without an answer. */
   readonly seen?: (tower: string) => boolean;
+  /** Levels reached before the model, per tower (`fromWorld.ts` creditsOf: placement credits, stored runs). */
+  readonly credits?: ReadonlyMap<string, readonly Credit[]>;
 }
 
 export type Category = 'never' | 'met' | 'conquered';
@@ -235,10 +237,16 @@ const ctxOf = (world: ModelWorld, o: ModelOptions): SourceContext => ({
 
 const groupOf = (groups: ReadonlyMap<string, GroupState>, g: string): GroupState => groups.get(g) ?? emptyGroup(g);
 
-export function towerInputOf(world: ModelWorld, groups: ReadonlyMap<string, GroupState>, id: string): TowerInput {
+export function towerInputOf(world: ModelWorld, groups: ReadonlyMap<string, GroupState>, id: string, options: ModelOptions = {}): TowerInput {
   const t = world.towers.get(id);
   if (t === undefined) return { groups: [], dependants: [] };
-  return { groups: t.groups.map((g) => groupOf(groups, g)), dependants: t.builds.map((b) => (world.towers.get(b)?.groups ?? []).map((g) => groupOf(groups, g))) };
+  const own = t.groups.map((g) => groupOf(groups, g));
+  const dependants = t.builds.map((b) => (world.towers.get(b)?.groups ?? []).map((g) => groupOf(groups, g)));
+  const list = (options.credits?.get(id) ?? []).filter((c) => Number.isFinite(c.at) && c.at > 0 && Number.isFinite(c.level) && c.level >= 1);
+  if (list.length === 0) return { groups: own, dependants };
+  const floor = Math.max(0, options.freshFloor ?? DAY);
+  const credits = list.map((c) => ({ at: c.at, share: creditShare(world.rules, c.level), until: own.map((g) => Math.max(g.due ?? 0, c.at + floor)) }));
+  return { groups: own, dependants, credits };
 }
 
 const regionOf = (key: string, s: { effort: number; never: number; met: number; conquered: number; towers: number; conqueredTowers: number; metTowers: number; fadedTowers: number }): RegionState => ({ key, ...s, share: s.effort > 0 ? s.conquered / s.effort : 0 });
@@ -276,7 +284,7 @@ export function buildModel(world: ModelWorld, answers: Iterable<AnswerIn>, now: 
   const groups = new Map<string, GroupState>();
   for (const [g, l] of lists) groups.set(g, groupStateOf(g, l, options));
   const towers = new Map<string, TowerState>();
-  for (const id of world.order) towers.set(id, towerStateOf(id, towerInputOf(world, groups, id), world.rules, now, options.seen?.(id) === true));
+  for (const id of world.order) towers.set(id, towerStateOf(id, towerInputOf(world, groups, id, options), world.rules, now, options.seen?.(id) === true));
   return {
     now, options, answers: lists, groups, towers, regions: regionsFrom(world, towers), version: 1,
     touched: { groups: [...lists.keys()], towers: world.order, regions: [...world.regions.keys()] }
@@ -293,7 +301,7 @@ function recompute(world: ModelWorld, state: ModelState, groups: ReadonlyMap<str
     const mt = world.towers.get(id);
     if (mt === undefined) continue;
     const before = towers.get(id)!;
-    const after = towerStateOf(id, towerInputOf(world, groups, id), world.rules, now, state.options.seen?.(id) === true);
+    const after = towerStateOf(id, towerInputOf(world, groups, id, state.options), world.rules, now, state.options.seen?.(id) === true);
     towers.set(id, after);
     for (const k of mt.path) touchedRegions.add(k);
     const cb = categoryOf(before), ca = categoryOf(after);
@@ -361,6 +369,25 @@ export function applyAnswers(world: ModelWorld, state0: ModelState, answers: rea
     ...state, now: latest, answers: lists, groups, towers: r.towers, regions: r.regions, version: state.version + 1,
     touched: { groups: [...changed], towers: [...ids], regions: r.regionKeys }
   };
+}
+
+/**
+ * Credits changed (a placement credited or withdrew a tower, a run was stored): `changes` replaces the credits of the towers it
+ * names (an empty list removes them); those towers and the regions above are recomputed at `now` (default: the state's time).
+ */
+export function applyCredits(world: ModelWorld, state0: ModelState, changes: ReadonlyMap<string, readonly Credit[]>, now?: number): ModelState {
+  const state = advance(world, state0, Math.max(state0.now, now ?? state0.now));
+  const credits = new Map(state.options.credits ?? []);
+  const ids = new Set<string>();
+  for (const [t, list] of changes) {
+    if (!world.towers.has(t)) continue;
+    if (list.length === 0) credits.delete(t); else credits.set(t, list);
+    ids.add(t);
+  }
+  if (ids.size === 0) return state;
+  const next: ModelState = { ...state, options: { ...state.options, credits } };
+  const r = recompute(world, next, next.groups, ids, next.now);
+  return { ...next, towers: r.towers, regions: r.regions, version: state.version + 1, touched: { groups: [], towers: [...ids], regions: r.regionKeys } };
 }
 
 /* -- Reading ----------------------------------------------------------------------------------------------------------------- */

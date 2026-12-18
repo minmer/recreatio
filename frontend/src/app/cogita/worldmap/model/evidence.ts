@@ -126,6 +126,8 @@ export interface GroupState {
   readonly counted: number;
   /** The latest counting answer was not correct: the group counts 0, whatever else the tower has. */
   readonly wrongNow: boolean;
+  /** When that wrong answer was given (0 unless `wrongNow`) — a credit given later still stands (`towers.ts` credits). */
+  readonly wrongAt: number;
   /** When the group is due in review (`null`: never answered). */
   readonly due: number | null;
   /** The latest counting answer, if correct. */
@@ -143,7 +145,7 @@ export interface EvidenceOptions {
   readonly freshFloor?: number;
 }
 
-export const emptyGroup = (group: string): GroupState => ({ group, answered: false, counted: 0, wrongNow: false, due: null, evidence: null, freshUntil: 0, sample: null, lastAt: 0 });
+export const emptyGroup = (group: string): GroupState => ({ group, answered: false, counted: 0, wrongNow: false, wrongAt: 0, due: null, evidence: null, freshUntil: 0, sample: null, lastAt: 0 });
 
 const byTime = (a: Classified, b: Classified): number => a.at - b.at || a.correctness - b.correctness;
 
@@ -180,8 +182,9 @@ export function groupStateOf(group: string, list: readonly Classified[], o: Evid
   }
   const last = items[items.length - 1];
   const fresh = (at: number) => Math.max(due ?? 0, at + floor);
+  const wrongNow = last !== undefined && !last.correct;
   return {
-    group, answered: true, counted: items.length, wrongNow: last !== undefined && !last.correct, due, evidence,
+    group, answered: true, counted: items.length, wrongNow, wrongAt: wrongNow ? last.at : 0, due, evidence,
     freshUntil: evidence === null ? 0 : fresh(evidence.at),
     sample: sample === null ? null : { ...sample, freshUntil: fresh(sample.at) },
     lastAt: clock[clock.length - 1]!.at
