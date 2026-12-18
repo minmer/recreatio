@@ -1320,7 +1320,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
           {mapView === 'regions' && rgData !== null
             ? <RegionsView data={rgData} world={world} lines={lines} state={state} t={t} nameOf={nameOf} lineColour={colours} pillarWidth={pillarWidth} heightScale={heightScale} worldName={baseName} memoryKey={scope} buttons={buttons.tower} canLearn={learner !== null} act={act}
               explore={learner === null ? null : startExplore} goal={goal} levels={eff.levels} debug={regionDebug} storyAt={rgStoryAt} under={mm.draw.under ?? null}
-              routeLink={(to, id, lesson) => (lesson ? (to === 'self' ? href('zajecia', id, 'sam') : href('zajecia', id)) : to === 'self' ? href('odcinki', id) : null)} teacher={writes} />
+              routeLink={(to, id, lesson) => (lesson ? (to === 'self' ? href('zajecia', id, 'sam') : href('zajecia', id)) : to === 'self' ? href('odcinki', id) : null)} teacher={writes} cardTime={(k) => cardByKey.get(k)?.time ?? 1} />
             : scene === null
             ? <p className="cg-ls-busy" role="status" data-world-computing="">{t('cogitaWorld.map.computing')}</p>
             : <WorldPillars ref={pillars} scene={mm.draw.scene ?? scene} pillarWidth={pillarWidth} heightScale={heightScale} t={t} compact={compact}

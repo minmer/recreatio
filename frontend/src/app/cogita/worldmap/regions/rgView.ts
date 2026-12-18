@@ -9,7 +9,8 @@ import type { Rgb } from '../wmColors';
 import type { Scene } from '../wmScene';
 import type { Lines } from '../wmTypes';
 import { pathTo, type RgInput, type RgMap } from './rgBuild';
-import { FLAT, FULL, MEDIUM, sharesOf, type RegionBadge, type RegionLayer, type RouteMark, type StopMark } from './rgDraw';
+import { FLAT, FULL, MEDIUM, sharesOf, type ChainMark, type RegionBadge, type RegionBuilding, type RegionLayer, type RouteMark, type StopMark } from './rgDraw';
+import { chainOf, helperFigures, helperOf, walkOf, wayOf, type HelperState } from './rgEffort';
 import type { Island, LayerAnchor } from './rgIsland';
 import type { MapLayers } from './rgLayers';
 import type { LensLine, TowerLook } from './rgLenses';
@@ -172,34 +173,6 @@ export function areaTowersOf(input: RgInput): (area: string) => readonly string[
   return (area) => by.get(area);
 }
 
-export interface LayerInput {
-  readonly island: Island;
-  readonly lines: Lines;
-  /** The focused region (null: the whole world) and the chosen tower. */
-  readonly at: string | null;
-  readonly tower: string | null;
-  readonly lens: 'map' | 'stage' | 'stories' | 'paths' | 'lesson';
-  /** The chosen self-study flow of the lens "stories" (drawn on its own roads by the renderer's route focus) — null: none. */
-  readonly activeLine: LensLine | null;
-  readonly isFlow: boolean;
-  /** The towers of the chosen stage (lens "stage"). */
-  readonly stageSet: ReadonlySet<string> | null;
-  /** The layers (`rgLayers.ts`) and the chosen item of one of them. */
-  readonly layers: MapLayers | null;
-  readonly item: LayerItem | null;
-  readonly conquered: (tower: string) => boolean;
-  readonly topIndex: ReadonlyMap<string, number>;
-  readonly hue: (key: string) => Rgb;
-  readonly progress: (key: string) => { readonly done: number; readonly total: number };
-  readonly regionName: (key: string) => readonly string[];
-  readonly sub: (o: { readonly key: string; readonly pct: number; readonly inStage: number | null; readonly total: number }) => string;
-  readonly anchorName: (id: string) => string;
-  readonly look: (id: string) => TowerLook;
-  readonly ready: (id: string) => boolean;
-  readonly order: ReadonlyMap<string, number>;
-  readonly onGround?: (x: number, y: number) => void;
-  readonly onBuilding?: (id: string) => void;
-}
 
 /* -- Round 4: three focus levels --------------------------------------------------------------------------------------------- */
 
@@ -275,18 +248,27 @@ export interface LayerInput {
   readonly goal?: string | null;
   readonly onGround?: (x: number, y: number) => void;
   readonly onBuilding?: (id: string) => void;
-  readonly onBadge?: RegionLayer['onBadge'];
   readonly towerLabel?: (id: string) => string;
+  /** Round 5: the world's prerequisites (a chosen tower's foundation) and whether a tower was begun (seen, not conquered). */
+  readonly needsOf?: (id: string) => readonly string[];
+  readonly buildsOf?: (id: string) => readonly string[];
+  readonly begun?: (id: string) => boolean;
+  /** Round 5: no road leads to the chosen tower — its whole way is drawn along its foundation. */
+  readonly wayOnGround?: boolean;
+  /** Round 5: draw the terrain of effort (default: yes). */
+  readonly relief?: boolean;
+  readonly onPoint?: RegionLayer['onPoint'];
 }
 
 /** A region's badge: its towers never touched / met / conquered (fading counts as met unless conquered), and what passes through. */
-export function badgeOf(o: Pick<LayerInput, 'island' | 'layers' | 'look' | 'conquered' | 'stageSet'>, key: string): RegionBadge {
+export function badgeOf(o: Pick<LayerInput, 'island' | 'layers' | 'look' | 'conquered' | 'stageSet'> & { readonly ready?: (id: string) => boolean }, key: string): RegionBadge {
   const map = o.island.map;
   const towers = map.nodes.get(key)?.towers ?? [];
   const inside = new Set(towers);
   const counts: [number, number, number] = [0, 0, 0];
-  let fading = 0;
+  let fading = 0, ready = 0;
   for (const id of towers) {
+    if (o.ready?.(id) === true) ready += 1;
     const lk = o.look(id);
     if (lk === 'fading') fading += 1;
     if (o.conquered(id)) counts[2] += 1; else if (lk === 'new') counts[0] += 1; else counts[1] += 1;
@@ -300,7 +282,7 @@ export function badgeOf(o: Pick<LayerInput, 'island' | 'layers' | 'look' | 'conq
     for (const p of o.layers.paths) if (p.steps.some((x) => inside.has(x))) paths += 1;
   }
   const stage = o.stageSet === null ? null : towers.length === 0 ? 0 : Math.round((towers.filter((id) => o.stageSet!.has(id)).length * 100) / towers.length);
-  return { shares: sharesOf(counts), fading, labsOpen, labsClosed, routes, paths, stage };
+  return { shares: sharesOf(counts), fading, labsOpen, labsClosed, routes, paths, stage, ready };
 }
 
 export function regionLayerOf(o: LayerInput): RegionLayer {
@@ -339,33 +321,45 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
      buildings, tappable) and its siblings' (flat, faded, not tappable). */
   const siblings = level === 2 && node?.parent != null ? node.parent : null;
   const underKey = (leaf: string | null, key: string | null) => key !== null && leaf !== null && !leaf.startsWith('~') && pathTo(map, leaf).includes(key);
-  const buildings = level === 0 ? [] : [...island.anchors.values()].flatMap((s) => {
+  const begun = o.begun ?? ((id: string) => o.look(id) !== 'new');
+  const buildings: RegionBuilding[] = level === 0 ? [] : [...island.anchors.values()].flatMap((s) => {
     const mine = underKey(s.leaf, at);
     if (!mine && !underKey(s.leaf, siblings)) return [];
     const kind = s.kind === 'story' && lessonIds.has(s.id) ? 'lesson' as const : s.kind;
     const dim = !mine || (item !== null ? item.id !== s.id : (lensKind !== null && kind !== lensKind && !(lensKind === 'story' && kind === 'lesson')) || lens === 'stage');
-    return [{ ...s, kind, name: o.anchorName(s.id), dim, pick: mine, low3d: level === 2 && mine && s.kind === 'lab' }];
+    const low3d = level === 2 && mine && s.kind === 'lab';
+    /* Round 5: a lab's state and defenders (one per tested tower not conquered), a route start in its route's colour. */
+    const lab = s.kind === 'lab' ? layers?.labs.find((l) => l.id === s.id) : undefined;
+    const extra: { state?: RegionBuilding['state']; defenders?: RegionBuilding['defenders']; colour?: RegionBuilding['colour'] } = {};
+    if (lab !== undefined) {
+      extra.state = !lab.open ? 'closed' : lab.uses.length > 0 && lab.uses.every((t) => o.conquered(t)) ? 'mastered' : 'open';
+      if (low3d) extra.defenders = lab.uses.filter((t) => !o.conquered(t)).map((t): HelperState => helperOf(false, begun(t)));
+    }
+    if (s.kind === 'story' && layers !== null && layers.stories.some((x) => x.id === s.id)) extra.colour = storyColour(layers, s.id);
+    return [{ ...s, kind, name: o.anchorName(s.id), dim, pick: mine, low3d, ...extra }];
   });
   /* Routes: none at the island; through the focused region one thin line per story and lesson; the chosen one strong. */
   const allRoutes = level === 0 ? [] : routesOf(island, layers, item);
   const today = item === null ? o.today ?? null : null;
-  const routes = allRoutes.map((rt) => (rt.id === today ? { ...rt, strong: true } : rt)).filter((rt) => rt.strong || (focusSet !== null && itemTowers(layers, { kind: rt.kind === 'lesson' ? 'lesson' : 'story', id: rt.id }).some((t) => focusSet.has(t))));
+  const drawnStarts = new Set(buildings.map((b) => b.id));
+  const routes = allRoutes.map((rt) => (rt.id === today ? { ...rt, strong: true } : rt)).filter((rt) => rt.strong || (focusSet !== null && itemTowers(layers, { kind: rt.kind === 'lesson' ? 'lesson' : 'story', id: rt.id }).some((t) => focusSet.has(t))))
+    /* Round 5: a route whose start has no symbol drawn here gets its own small flag (never a coloured line without a sign). */
+    .map((rt) => ({ ...rt, sign: !drawnStarts.has(rt.id) }));
   const stops = level === 0 ? [] : stopsOf(island, layers, item, o.conquered, routes);
+  /* Round 5: a chosen tower — its whole foundation, its dependants, the helpers walking to it; everything else fades. */
+  const chain = tower === null || o.needsOf === undefined ? null : chainMarkOf(island, tower, o.needsOf, o.buildsOf ?? (() => []), o.conquered, begun, o.wayOnGround === true);
   let dimmed: Set<string> | null = null;
-  if (tower === null && lensTowers !== null && (stageSet === null || chosen !== null)) dimmed = new Set(allTowers.filter((id) => !lensTowers.has(id)));
+  if (chain !== null) { const keep = new Set([tower!, ...chainOf(tower!, o.needsOf!, o.buildsOf ?? (() => [])).below, ...chainAbove(tower!, o.buildsOf)]); dimmed = new Set(allTowers.filter((id) => !keep.has(id))); }
+  else if (tower === null && lensTowers !== null && (stageSet === null || chosen !== null)) dimmed = new Set(allTowers.filter((id) => !lensTowers.has(id)));
   else if (tower === null && stageSet === null && focusSet !== null) dimmed = new Set(allTowers.filter((id) => !focusSet.has(id)));
-  /* Roads (flow lanes) and their junctions: only at level 2, those touching the region's towers (and leaving it). */
+  /*
+    Round 5 — ROADS: at levels 1–2 every road very lightly (background, `faintLanes`); strong only the way being shown (the whole
+    way to a chosen tower, the chosen self-study flow). Junctions of the region at level 2.
+  */
   const lanesShown = new Set<string>(o.extraLanes ?? []);
   const junctionsShown = new Set<string>();
-  const dimLanes = new Set<string>();
-  if (level === 2 && focusSet !== null) {
-    for (const s of lines.sections.values()) {
-      const a = endTower(lines, s.from), b = endTower(lines, s.to);
-      if (focusSet.has(a) || focusSet.has(b)) lanesShown.add(s.id);
-      if (!focusSet.has(a) && !focusSet.has(b)) dimLanes.add(s.id);
-    }
-    for (const j of lines.junctions.values()) if (focusSet.has(endTower(lines, j.from))) junctionsShown.add(j.id);
-  }
+  if (level === 2 && focusSet !== null) for (const j of lines.junctions.values()) if (focusSet.has(endTower(lines, j.from))) junctionsShown.add(j.id);
+  const attackable = new Set(allTowers.filter((id) => o.ready(id)));
   /* Tower names: none at the island; at level 1 the important ones (next ready, fading, goal, chosen); at level 2 the region's. */
   const namePrio = new Map<string, number>();
   const nameable = new Set<string>();
@@ -384,13 +378,14 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
   /* One connector per neighbouring pair among the regions named at this level. */
   const connectors = island.connectors.filter((c) => c.parent === namedParent)
     .map((c) => ({ key: c.key, a: c.a, b: c.b, x: c.x, y: c.y, angle: c.angle, weight: c.forward + c.back, dir: c.forward > c.back ? 1 as const : c.back > c.forward ? -1 as const : 0 as const }));
-  const roads = level < 2 || focusSet === null ? [] : island.roads.filter((r) => focusSet.has(r.to)).map((r) => ({ key: r.key, points: r.points }));
+  const roads = level === 0 ? [] : island.roads.map((r) => ({ key: r.key, points: r.points }));
   return {
     areas, edges: island.edges, focusEdges, connectors, buildings, roads, routes, stops, dimmed,
     level, start: island.home, heights: heightsOf(island, at), pickTowers, pickRoads: level === 2, lanesShown, junctionsShown, nameable,
-    dimLanes: focusSet === null || tower !== null || level < 2 ? null : dimLanes, namePrio, nameBudget: level === 1 ? NAME_BUDGET_L1 : NAME_BUDGET_L2,
+    dimLanes: null, namePrio, nameBudget: level === 1 ? NAME_BUDGET_L1 : NAME_BUDGET_L2,
+    attackable, faintLanes: level > 0, chain, relief: o.relief !== false,
     ...(o.onGround === undefined ? {} : { onGround: o.onGround }), ...(o.onBuilding === undefined ? {} : { onBuilding: o.onBuilding }),
-    ...(o.onBadge === undefined ? {} : { onBadge: o.onBadge }), ...(o.towerLabel === undefined ? {} : { towerLabel: o.towerLabel })
+    ...(o.onPoint === undefined ? {} : { onPoint: o.onPoint }), ...(o.towerLabel === undefined ? {} : { towerLabel: o.towerLabel })
   };
 }
 
@@ -399,4 +394,43 @@ export function homeRegionOf(map: RgMap, layers: MapLayers | null, item: LayerIt
   const count = new Map<string, number>();
   for (const id of itemTowers(layers, item)) { const r = map.regionOf.get(id); if (r !== undefined) count.set(r, (count.get(r) ?? 0) + 1); }
   return [...count.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0] ?? null;
+}
+
+/** A tower's direct dependants (none without `buildsOf`). */
+const chainAbove = (tower: string, buildsOf: ((id: string) => readonly string[]) | undefined): readonly string[] => (buildsOf === undefined ? [] : buildsOf(tower));
+
+/**
+ * Round 5 — the chosen tower's foundation as the renderer draws it: every prerequisite link within it (world points), the links to
+ * its dependants, and its helpers — one figure per tower below (capped, shares kept), nearest first, each with its way.
+ */
+export function chainMarkOf(island: Island, tower: string, needsOf: (id: string) => readonly string[], buildsOf: (id: string) => readonly string[], conquered: (id: string) => boolean, begun: (id: string) => boolean, wayOnGround = false): ChainMark | null {
+  const at = island.pos.get(tower);
+  if (at === undefined) return null;
+  const ch = chainOf(tower, needsOf, buildsOf);
+  const P = (id: string) => island.pos.get(id);
+  const way = wayOf(tower, needsOf, conquered);
+  const onWay = new Set<string>();
+  for (let i = 1; i < way.ids.length; i += 1) onWay.add(`${way.ids[i]}>${way.ids[i - 1]}`);
+  const links: ChainMark['links'][number][] = [];
+  for (const [a, b] of ch.links) { const pa = P(a), pb = P(b); if (pa !== undefined && pb !== undefined) links.push({ a: pa, b: pb, up: false, near: b === tower, way: onWay.has(`${a}>${b}`) }); }
+  for (const b of ch.above) { const pb = P(b); if (pb !== undefined) links.push({ a: at, b: pb, up: true, near: false, way: false }); }
+  /* The way begins at Start when its first tower stands on nothing known; otherwise it begins at that known tower (a link above). */
+  const first = way.ids[way.ids.length - 1]!;
+  if (way.fromStart && !conquered(first)) { const q = P(first); if (q !== undefined) links.push({ a: island.home, b: q, up: false, near: false, way: true }); }
+  const below = ch.below.filter((id) => island.pos.has(id));
+  const stateOf = new Map(below.map((id) => [id, helperOf(conquered(id), begun(id))] as const));
+  const all = below.map((id) => stateOf.get(id)!);
+  const { figures, per } = helperFigures(all);
+  /* Which towers walk: per state the nearest ones, every `per`-th. */
+  const pool = new Map<HelperState, string[]>([['full', []], ['half', []], ['hollow', []]]);
+  for (const id of below) pool.get(stateOf.get(id)!)!.push(id);
+  const used = new Map<HelperState, number>([['full', 0], ['half', 0], ['hollow', 0]]);
+  const helpers = figures.map((st) => {
+    const k = used.get(st)!; used.set(st, k + 1);
+    const list = pool.get(st)!;
+    const id = list[Math.min(list.length - 1, k * per)]!;
+    return { id, state: st, path: walkOf(ch, id).flatMap((t) => { const q = P(t); return q === undefined ? [] : [q[0], q[1]]; }) };
+  });
+  const counts = { full: all.filter((x) => x === 'full').length, half: all.filter((x) => x === 'half').length, hollow: all.filter((x) => x === 'hollow').length };
+  return { tower, at, links, helpers, per, counts, wayOnGround };
 }

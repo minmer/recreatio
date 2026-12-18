@@ -48,9 +48,8 @@
     "tag": "Etappe: {name}",
     "session": "Stunde „{name}“, Punkt {item}",
     "level": "Stufe {level} von {of}",
-    "lead": "Führ mich hierher",
-    "leadOff": "Nicht mehr führen",
-    "lab": "Labor „{name}“ — {role}"
+    "lab": "Labor „{name}“ — {role}",
+    "wayAll": "Den ganzen Weg zeigen"
   },
   "lens": {
     "label": "Linse",
@@ -93,23 +92,25 @@
     "title": "Legende",
     "chosen": "gewählter Turm — goldener Ring",
     "goal": "Ziel — blaue Fahne",
-    "arcs": "Bögen — was der gewählte Turm braucht und was auf ihm aufbaut (oder die Linie der Linse)",
-    "house": "Haus — ein Labor oder ein Unterricht",
     "share": "kräftigere Farbe — mehr erobert",
-    "connector": "Strich über die Grenze — Voraussetzungen zwischen Regionen (dicker = mehr)",
+    "connector": "breites Band über die Grenze — Voraussetzungen zwischen Regionen (breiter = mehr, Winkel: woher wohin)",
     "start": "Start — wo die Welt beginnt",
     "border": "Linien — Grenzen der Regionen (tiefere erscheinen beim Näherkommen)",
-    "heightDiscs": "Höhe und Scheiben — was noch fehlt, wie auf der klassischen Karte",
-    "road": "Weg — ein Selbstlernpfad zwischen Türmen (vom Start zu den ersten Türmen)",
-    "lead": "helle Linie — der Weg von dem, was du kannst, zum gewählten Turm",
-    "gate": "Tor oder Hafen — wo eine Episode oder ein Fragenpfad beginnt",
-    "route": "farbige Linie — eine Folge als Weg von ihrem Anfang; Wege über denselben Turm laufen nebeneinander",
+    "heightDiscs": "Höhe = Arbeit vor dir: zuerst die Scheiben (Türme, die darunter noch fehlen), darauf die eigenen Karten — wie auf der klassischen Karte",
+    "road": "blasse Linie — ein Selbstlernweg (Hintergrund)",
+    "lead": "helle Linie — der ganze Weg zum gewählten Turm, von dem, was du kannst (oder vom Start)",
+    "route": "farbige Linie mit Fähnchen — eine Episode oder ein Unterricht ab seinem Anfang",
     "signpost": "Wegweiser — ein Fragenpfad; antippen zeigt seine Schritte als gepunktete Spur",
     "roles": "Zeichen einer gewählten Folge — nötig (Ring), gelehrt (voll), aufgefrischt (halb), Nebenwissen (kleiner Ring); rot: fehlt noch",
-    "labMarks": "Zeichen eines gewählten Labors — Quadrat: es braucht diesen Turm (rot: fehlt), Raute: es nutzt ihn",
     "badge": "Abzeichen — erobert (voll), begonnen (halb), nicht entdeckt (Ring): drei Anteile, zusammen 100 %; dann Verblassendes, Labore, Routen, Pfade",
-    "levels": "die Höhe folgt dem Fokus: flach auf der Insel, mittel in einer Region, voll in einer Region aus Türmen",
-    "board": "Tafel — hier beginnt eine Stunde (eine Fahne: eine Episode)"
+    "board": "Tafel — hier beginnt eine Stunde (eine Fahne: eine Episode)",
+    "towerStates": "Turm — blasse Farbe: unentdeckt, volle Farbe: entdeckt, Ring oben: erobert",
+    "relief": "Hügel — hier wartet viel Arbeit; flaches, helles Land — wenig fehlt",
+    "ready": "heller Punkt — angreifbar (alles darunter erobert)",
+    "helpers": "Figuren am Fuß des gewählten Turms — Hilfe aus den Türmen darunter: voll — erobert, halb — begonnen, leer — unberührt",
+    "chain": "Linien vom gewählten Turm — worauf er steht, bis ganz unten; gestrichelt — was auf ihm aufbaut",
+    "labStates": "Labor — rot: geschlossen (Siegel), Umriss: offen, hell: gemeistert",
+    "defenders": "rote Figuren vor einem Labor — Verteidiger aus den Türmen, die es prüft (eroberte schicken keine)"
   },
   "building": {
     "lab": "Labor: {name}",
@@ -178,11 +179,74 @@
     "actReview": "Verblassendes zurückholen",
     "actCheck": "Region prüfen",
     "actEnter": "Hineingehen",
-    "open": "Die Region in Worten"
+    "ready": {
+      "one": "{count} Turm ist angreifbar.",
+      "other": "{count} Türme sind angreifbar."
+    }
   },
   "route": {
     "play": "Allein spielen",
     "lead": "Unterricht leiten",
     "leadNone": "Noch keine Unterrichtsstunde leitet diese Route."
+  },
+  "hint": {
+    "region": "{name}: {done}/{total} erobert",
+    "regionReady": {
+      "one": "{name}: {done}/{total} · {count} angreifbar",
+      "other": "{name}: {done}/{total} · {count} angreifbar"
+    },
+    "tower": {
+      "one": "{name}: {size}, etwa {count} Frage",
+      "other": "{name}: {size}, etwa {count} Fragen"
+    },
+    "towerDone": "{name}: erobert",
+    "ready": "angreifbar",
+    "minutes": "etwa {time}",
+    "smaller": {
+      "one": "oder zuerst {count} kleinerer darunter",
+      "other": "oder zuerst {count} kleinere darunter"
+    },
+    "size": {
+      "none": "erobert",
+      "small": "kleine Schlacht",
+      "medium": "mittlere Schlacht",
+      "large": "große Schlacht"
+    },
+    "lab": {
+      "closed": {
+        "one": "Labor {name}: geschlossen, {count} Siegel",
+        "other": "Labor {name}: geschlossen, {count} Siegel"
+      },
+      "open": "Labor {name}: offen",
+      "mastered": "Labor {name}: gemeistert"
+    },
+    "episode": "Episode: {name}",
+    "lesson": "Unterricht: {name}",
+    "qpath": {
+      "one": "Fragenpfad {name}: {count} Schritt",
+      "other": "Fragenpfad {name}: {count} Schritte"
+    },
+    "connector": {
+      "one": "{count} Voraussetzung führt: {from} → {to}",
+      "other": "{count} Voraussetzungen führen: {from} → {to}"
+    },
+    "road": "Weg: {name}",
+    "start": "Start — hier beginnt die Welt",
+    "time": {
+      "min": "{count} Min.",
+      "hours": "{count} Std."
+    }
+  },
+  "battle": {
+    "size": {
+      "one": "{size}: etwa {count} Frage, etwa {time}.",
+      "other": "{size}: etwa {count} Fragen, etwa {time}."
+    },
+    "smaller": {
+      "one": "Oder zuerst {count} kleinerer Turm darunter.",
+      "other": "Oder zuerst {count} kleinere Türme darunter."
+    },
+    "none": "Erobert — es fehlt nichts mehr.",
+    "helpers": "Darunter: {full} erobert · {half} begonnen · {hollow} unberührt."
   }
 }

@@ -50,9 +50,8 @@
     "tag": "Etap: {name}",
     "session": "Zajęcia „{name}”, punkt {item}",
     "level": "poziom {level} z {of}",
-    "lead": "Prowadź mnie tutaj",
-    "leadOff": "Przestań prowadzić",
-    "lab": "Laboratorium „{name}” — {role}"
+    "lab": "Laboratorium „{name}” — {role}",
+    "wayAll": "Pokaż całą drogę"
   },
   "lens": {
     "label": "Soczewka",
@@ -95,23 +94,25 @@
     "title": "Legenda",
     "chosen": "wybrana wieża — złoty pierścień",
     "goal": "cel — niebieska flaga",
-    "arcs": "łuki — czego wymaga wybrana wieża i co na niej buduje (albo linia soczewki)",
-    "house": "dom — laboratorium albo lekcja",
     "share": "mocniejszy kolor — więcej zdobyte",
-    "connector": "kreska przez granicę — wymagania między regionami (grubsza = więcej)",
+    "connector": "szeroki pas przez granicę — wymagania między regionami (szerszy = więcej, strzałki: skąd dokąd)",
     "start": "Start — tu zaczyna się świat",
     "border": "linie — granice regionów (głębsze pojawiają się z bliska)",
-    "heightDiscs": "wysokość i krążki — czego jeszcze brakuje, jak na mapie klasycznej",
-    "road": "droga — ścieżka samodzielnej nauki między wieżami (od Startu do pierwszych wież)",
-    "lead": "jasna linia — droga od tego, co umiesz, do wybranej wieży",
-    "gate": "brama lub przystań — tu zaczyna się odcinek albo ścieżka pytań",
-    "route": "kolorowa linia — odcinek jako trasa od swojego początku; trasy przez tę samą wieżę biegną obok siebie",
+    "heightDiscs": "wysokość = praca przed tobą: najpierw krążki (wieże, których jeszcze brakuje), na nich własne karty — jak na mapie klasycznej",
+    "road": "blada linia — droga samodzielnej nauki (tło)",
+    "lead": "jasna linia — cała droga do wybranej wieży, od tego, co umiesz (albo od Startu)",
+    "route": "kolorowa linia z chorągiewką — odcinek albo lekcja od swojego początku",
     "signpost": "drogowskaz — ścieżka pytań; dotknij, by zobaczyć jej kroki jako kropkowany szlak",
     "roles": "znaki wybranego odcinka — wymagana (pierścień), uczona (pełny), przypominana (połowa), wiedza poboczna (mały pierścień); czerwony: jeszcze brakuje",
-    "labMarks": "znaki wybranego laboratorium — kwadrat: potrzebuje tej wieży (czerwony: brakuje), romb: korzysta z niej",
     "badge": "odznaka — opanowane (pełne), odkryte (połowa), nieodkryte (pierścień): trzy części, razem 100%; dalej blaknące, laboratoria, trasy, ścieżki",
-    "levels": "wysokość idzie za przybliżeniem: płasko na wyspie, średnio w regionie, w pełni w regionie wież",
-    "board": "tablica — tu zaczyna się lekcja (chorągiewka: odcinek)"
+    "board": "tablica — tu zaczyna się lekcja (chorągiewka: odcinek)",
+    "towerStates": "wieża — blady kolor: nieodkryta, pełny kolor: odkryta, pierścień na szczycie: zdobyta",
+    "relief": "wzgórza — tu czeka dużo pracy; płaski, jasny teren — mało brakuje",
+    "ready": "jasna kropka — gotowa do ataku (wszystko pod spodem zdobyte)",
+    "helpers": "figury u stóp wybranej wieży — pomoc z wież pod spodem: pełna — zdobyta, połowa — zaczęta, pusta — nietknięta",
+    "chain": "linie od wybranej wieży — na czym stoi, aż do samego dołu; przerywane — co na niej buduje",
+    "labStates": "laboratorium — czerwone: zamknięte (pieczęcie), obrys: otwarte, jasne: opanowane",
+    "defenders": "czerwone figury przed laboratorium — obrońcy z wież, które sprawdza (zdobyte nie wysyłają nikogo)"
   },
   "building": {
     "lab": "Laboratorium: {name}",
@@ -186,11 +187,92 @@
     "actReview": "Odbij blaknące",
     "actCheck": "Sprawdź region",
     "actEnter": "Wejdź",
-    "open": "Region w słowach"
+    "ready": {
+      "one": "{count} wieża gotowa do ataku.",
+      "few": "{count} wieże gotowe do ataku.",
+      "many": "{count} wież gotowych do ataku.",
+      "other": "{count} wieże gotowe do ataku."
+    }
   },
   "route": {
     "play": "Zagraj sam",
     "lead": "Prowadź lekcję",
     "leadNone": "Żadne zajęcia nie prowadzą jeszcze tej trasy."
+  },
+  "hint": {
+    "region": "{name}: {done}/{total} zdobyte",
+    "regionReady": {
+      "one": "{name}: {done}/{total} · {count} gotowa do ataku",
+      "few": "{name}: {done}/{total} · {count} gotowe do ataku",
+      "many": "{name}: {done}/{total} · {count} gotowych do ataku",
+      "other": "{name}: {done}/{total} · {count} gotowe do ataku"
+    },
+    "tower": {
+      "one": "{name}: {size}, ok. {count} pytanie",
+      "few": "{name}: {size}, ok. {count} pytania",
+      "many": "{name}: {size}, ok. {count} pytań",
+      "other": "{name}: {size}, ok. {count} pytania"
+    },
+    "towerDone": "{name}: zdobyta",
+    "ready": "gotowa do ataku",
+    "minutes": "ok. {time}",
+    "smaller": {
+      "one": "albo najpierw {count} mniejsza pod spodem",
+      "few": "albo najpierw {count} mniejsze pod spodem",
+      "many": "albo najpierw {count} mniejszych pod spodem",
+      "other": "albo najpierw {count} mniejsze pod spodem"
+    },
+    "size": {
+      "none": "zdobyta",
+      "small": "mała bitwa",
+      "medium": "średnia bitwa",
+      "large": "duża bitwa"
+    },
+    "lab": {
+      "closed": {
+        "one": "Laboratorium {name}: zamknięte, {count} pieczęć",
+        "few": "Laboratorium {name}: zamknięte, {count} pieczęcie",
+        "many": "Laboratorium {name}: zamknięte, {count} pieczęci",
+        "other": "Laboratorium {name}: zamknięte, {count} pieczęcie"
+      },
+      "open": "Laboratorium {name}: otwarte",
+      "mastered": "Laboratorium {name}: opanowane"
+    },
+    "episode": "Odcinek: {name}",
+    "lesson": "Lekcja: {name}",
+    "qpath": {
+      "one": "Ścieżka pytań {name}: {count} krok",
+      "few": "Ścieżka pytań {name}: {count} kroki",
+      "many": "Ścieżka pytań {name}: {count} kroków",
+      "other": "Ścieżka pytań {name}: {count} kroki"
+    },
+    "connector": {
+      "one": "{count} wymaganie prowadzi: {from} → {to}",
+      "few": "{count} wymagania prowadzą: {from} → {to}",
+      "many": "{count} wymagań prowadzi: {from} → {to}",
+      "other": "{count} wymagania prowadzą: {from} → {to}"
+    },
+    "road": "Droga: {name}",
+    "start": "Start — tu zaczyna się świat",
+    "time": {
+      "min": "{count} min",
+      "hours": "{count} godz."
+    }
+  },
+  "battle": {
+    "size": {
+      "one": "{size}: ok. {count} pytanie, ok. {time}.",
+      "few": "{size}: ok. {count} pytania, ok. {time}.",
+      "many": "{size}: ok. {count} pytań, ok. {time}.",
+      "other": "{size}: ok. {count} pytania, ok. {time}."
+    },
+    "smaller": {
+      "one": "Albo najpierw {count} mniejsza wieża pod spodem.",
+      "few": "Albo najpierw {count} mniejsze wieże pod spodem.",
+      "many": "Albo najpierw {count} mniejszych wież pod spodem.",
+      "other": "Albo najpierw {count} mniejsze wieże pod spodem."
+    },
+    "none": "Zdobyta — nic już nie brakuje.",
+    "helpers": "Pod spodem: {full} zdobyte · {half} zaczęte · {hollow} nietknięte."
   }
 }

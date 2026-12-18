@@ -37,7 +37,8 @@ import { hourOf, keepLight, keptLight, mapPalette, MAP_LIGHTS, type MapLight, ty
 import { clamp01, DOT_OF, easeInOut, FLASH_MS, PTS_MS, scheduleOf, type PlaySchedule, type WorldPlayback } from './wmViews';
 import { zoomFor, type SharedCam } from '../follow/followModel';
 import type { Ghost, Outline } from './wmParts';
-import { COUNT_MS, drawBorders, drawMarks, drawNames, drawPulse, drawRoads, drawRoutes, drawStops, ease, FLAT, GROW_MS, haloOn, inkOn, paintTints, planNames, PULSE_MS, STAGGER_MAX, STAGGER_MS, stopBoxes, tintKey, towerNameSet, type PlannedName, type RegionLayer, type ScreenBox } from './regions/rgDraw';
+import { COUNT_MS, drawBorders, drawChain, drawHelpers, drawMarks, drawNames, drawPulse, drawRoads, drawRoutes, drawStops, ease, FLAT, haloOn, inkOn, paintRelief, paintTints, planNames, PULSE_MS, READY, stopBoxes, tintKey, towerNameSet, type PlannedName, type RegionLayer, type RgTarget, type RouteHits, type ScreenBox } from './regions/rgDraw';
+import { growMs, reliefOf, stackHeight, staggerMs, type ReliefGrid } from './regions/rgEffort';
 
 const NO_GHOSTS: readonly Ghost[] = [];
 const NO_OUTLINES: readonly Outline[] = [];
@@ -591,9 +592,19 @@ function drawFork(ctx: CanvasRenderingContext2D, x: number, y: number, pal: Pale
 
 /** 2026-12-18 (round 4) — the regions view's short tower labels (above a tower too narrow for its name on the top). */
 const RG_LABEL_FONT = '600 11px system-ui, sans-serif';
-/** 2026-12-18 (round 4) — a tower's height factor now (regions view): eased from → to after its start. */
-const rgHeightAt = (e: { readonly from: number; readonly to: number; readonly t0: number } | undefined, now: number): number =>
-  e === undefined ? FLAT : now <= e.t0 ? e.from : e.from + (e.to - e.from) * ease((now - e.t0) / GROW_MS);
+/**
+ * 2026-12-18 (round 5) — a tower's drawn height now (regions view, world units): from → to after its start, over `ms`; through its
+ * discs disc by disc (`stackHeight`), then its own part. Reduced motion: at once (the view fades instead).
+ */
+type RgGrow = { readonly from: number; readonly to: number; readonly t0: number; readonly ms: number; readonly disc: number; readonly discs: number };
+const rgHeightAt = (e: RgGrow | undefined, now: number): number =>
+  e === undefined ? 0 : now <= e.t0 ? e.from : now >= e.t0 + e.ms ? e.to : stackHeight(ease((now - e.t0) / e.ms), e.from, e.to, e.disc, e.discs);
+/** Round 5: a flat tower (island, outside the focus) — a stub this high at most (world units, before the height scale). */
+const RG_FLAT_H = 2.6;
+/** Round 5: the terrain's reference height (world units, before the height scale): a hill this high is as high as it gets. */
+const RG_RELIEF_REF = 150;
+/** Round 5: reduced motion — a changed tower fades in over this long (ms). */
+const RG_FADE_MS = 320;
 /** A badge's shares now, counting up to the new ones. */
 const rgSharesAt = (e: { readonly from: readonly [number, number, number]; readonly to: readonly [number, number, number]; readonly t0: number }, now: number): [number, number, number] => {
   const k = e.t0 === 0 ? 1 : ease((now - e.t0) / COUNT_MS);
@@ -661,11 +672,14 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     badges' shown shares counting up after a change, the regions whose conquered share just rose (a short pulse), and where the
     badges stand (taps, hover). One scalar per tower per frame; nothing else moves.
   */
-  const rgAnim = useRef<{ src: ReadonlyMap<string, number> | null; h: Map<string, { from: number; to: number; t0: number }>; until: number }>({ src: null, h: new Map(), until: 0 });
+  const rgAnim = useRef<{ first: boolean; h: Map<string, RgGrow>; fade: Map<string, number>; until: number }>({ first: true, h: new Map(), fade: new Map(), until: 0 });
+  /* Round 5: where the region view's things stand on the screen (hover and taps), the last hovered one, the helpers' start. */
+  const rgHits = useRef<{ routes: RouteHits | null; conns: { key: string; x: number; y: number; r: number }[] }>({ routes: null, conns: [] });
+  const rgHover = useRef<string>('');
+  const rgChainAt = useRef<{ key: string; t0: number }>({ key: '', t0: 0 });
   const rgCount = useRef(new Map<string, { from: readonly [number, number, number]; to: readonly [number, number, number]; t0: number }>());
   const rgPulse = useRef(new Map<string, number>());
   const badgesRef = useRef<{ readonly key: string; readonly box: ScreenBox }[]>([]);
-  const badgeHover = useRef<string | null>(null);
   const discsRef = useRef<DrawnDiscs[]>([]);
   const [hoverLane, setHoverLane] = useState<string | null>(null);
   /* 2026-12-04 — der Turm unter der Maus: nur er (und der gewählte) trägt die Namen seiner Scheiben. */
@@ -831,7 +845,18 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     const boxes: ScreenBox[] = regions.edges.map((e) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = 0; i < e.points.length; i += 2) { x0 = Math.min(x0, e.points[i]); x1 = Math.max(x1, e.points[i]); y0 = Math.min(y0, e.points[i + 1]); y1 = Math.max(y1, e.points[i + 1]); } return [x0, y0, x1, y1]; });
     return { parentR: regions.edges.map((e) => (e.parent === null ? Infinity : radius.get(e.parent) ?? Infinity)), boxes };
   }, [regions]);
-  const groundStamp = (pal: Palette): string => `${sceneId.current}:${pal.key}:${focus === null || regions !== null ? 0 : 1}${regions === null ? '' : `:${rgTint}`}`;
+  /*
+    2026-12-18 (round 5) — the regions view: THE TERRAIN OF EFFORT — per tower a hill as high as its classic height (own part +
+    discs, the same numbers the pillars grow to), in the ground; a new terrain only when a height changes (a new key).
+  */
+  const rgReliefOn = regions !== null && regions.relief;
+  const rgRelief: ReliefGrid | null = useMemo(() => {
+    if (!rgReliefOn) return null;
+    const e = scene.extent;
+    const pts = scene.places.map((p) => ({ x: p.x, y: p.y, h: (pillarHeight(p.own, p.conquered) + Math.min(p.discs.length, DISC_MAX) * DISC_H) * heightScale }));
+    return reliefOf(pts, [e.cx - e.radius - 40, e.cy - e.radius - 40, e.cx + e.radius + 40, e.cy + e.radius + 40], RG_RELIEF_REF * heightScale);
+  }, [rgReliefOn, scene, heightScale]);
+  const groundStamp = (pal: Palette): string => `${sceneId.current}:${pal.key}:${focus === null || regions !== null ? 0 : 1}${regions === null ? '' : `:${rgTint}:${rgRelief?.key ?? ''}`}`;
   /* Ein neuer Ausschnitt des Bodens wartet, bis die Kamera stillsteht. */
   const groundTimer = useRef(0);
   useEffect(() => () => window.clearTimeout(groundTimer.current), []);
@@ -871,6 +896,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     discs(island.land, 0);
     /* 2026-12-18 — the regions view: the tints of its territories, on the land, under the trees. */
     if (regions !== null) paintTints(g, regions, pal, island.land, (c) => calm(c, 0.55));
+    if (rgRelief !== null) paintRelief(g, rgRelief, pal, island.land, px);
     /* Bäume: nah stehen sie aufrecht (im Bild, mit den Säulen); auf dem Boden nur ihr Schatten — fern die flache Krone. */
     g.fillStyle = rgbCss(calm(mix(pal.treeShade, pal.land, flat ? 0 : 0.45), 0.6));
     g.beginPath();
@@ -1016,13 +1042,15 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       const l = scene.lanes[i];
       const k = laneStrokes[i];
       if (l.deep && !deepL) continue;
-      if (regions !== null && !regions.lanesShown.has(l.section)) continue;
+      /* 2026-12-18 (round 5) — the regions view: at levels 1–2 every road very lightly (background); strong only the way shown. */
+      const rgFaint = regions !== null && !regions.lanesShown.has(l.section);
+      if (rgFaint && !regions.faintLanes) continue;
       const geo = lanesIx.geo[i];
       if (!meets(geo, seenL)) continue;
       lanesShown += 1;
-      const key = strokeKeys[i];
+      const key = rgFaint ? '~rgfaint' : strokeKeys[i];
       let gr = groups.get(key);
-      if (gr === undefined) { gr = { k, path: new Path2D(), colour: rgbCss(laneColour(k.tone, pal, landL)) }; groups.set(key, gr); }
+      if (gr === undefined) { gr = rgFaint ? { k: { width: 0.9, dash: [], tone: 'grey', dots: false }, path: new Path2D(), colour: rgbCss(mix(pal.land, pal.ink, 0.16)) } : { k, path: new Path2D(), colour: rgbCss(laneColour(k.tone, pal, landL)) }; groups.set(key, gr); }
       const p = geo.lods[lvl];
       let lx = 0, ly = 0;
       for (let q = 0; q < p.length; q += 2) {
@@ -1034,7 +1062,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         lx = sx; ly = sy;
       }
       /* Der Winkel der Richtung (und am Weg ein zweiter, grösserer) — nur, wo die Spur im Bild lang genug ist. */
-      if (k.tone === 'grey' || geo.len * vs < 36) continue;
+      if (rgFaint || k.tone === 'grey' || geo.len * vs < 36) continue;
       const lead = k.tone === 'route' || k.tone === 'current';
       const cw = Math.max(1, k.width * 0.6);
       const ck = `${k.tone}|${cw}`;
@@ -1137,8 +1165,14 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     let rgBuildings: { readonly id: string; readonly box: ScreenBox; readonly pick: boolean }[] = [];
     if (regions !== null) {
       const shownArea = new Map(regions.areas.map((a) => [a.key, a.force ? 1 : 0] as const));
-      canvas.dataset.wmRgRoutes = String(drawRoutes(ctx, v, regions, pal));
-      rgBuildings = drawMarks(ctx, v, regions, shownArea, pal, size.w, size.h);
+      /* Round 5: the chosen tower's foundation on the ground (under the routes and the pillars). */
+      canvas.dataset.wmRgChain = regions.chain === null ? '' : String(drawChain(ctx, v, regions.chain, pal));
+      const rh = drawRoutes(ctx, v, regions, pal);
+      canvas.dataset.wmRgRoutes = String(rh.count);
+      canvas.dataset.wmRgRouteSigns = rh.signs.map((x) => x.id).join(' ');
+      const conns: { key: string; x: number; y: number; r: number }[] = [];
+      rgBuildings = drawMarks(ctx, v, regions, shownArea, pal, size.w, size.h, conns);
+      rgHits.current = { routes: rh, conns };
       rgNames = planNames(ctx, v, regions, size.w, size.h, rgPct);
     }
     buildingsRef.current = rgBuildings;
@@ -1221,36 +1255,59 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     */
     const nowMs = performance.now();
     let rgBusy = false;
+    /*
+      2026-12-18 (round 5) — the regions view: REAL GROWTH. Each tower's target height is the classic one (own part + discs, exactly
+      as below) times its focus factor (a flat stub at most RG_FLAT_H); whenever a target changes — focus, unfocus, a conquest, a new
+      state — the tower grows or shrinks from where it stands, disc by disc and then its own part, 300–600 ms, eased; towers changing
+      together are staggered (nearest the focus first). Reduced motion: the new height at once, faded in; off: at once.
+    */
     if (regions !== null) {
       const an = rgAnim.current;
-      if (an.src !== regions.heights) {
-        const first = an.src === null;
-        let k = 0;
-        for (const [id, to] of regions.heights) {
-          const e = an.h.get(id);
-          const cur = first || e === undefined ? to : rgHeightAt(e, nowMs);
-          if (motion !== 'full' || Math.abs(cur - to) < 1e-3) an.h.set(id, { from: to, to, t0: 0 });
-          else { an.h.set(id, { from: cur, to, t0: nowMs + Math.min(STAGGER_MAX, k * STAGGER_MS) }); k += 1; }
-        }
-        an.src = regions.heights;
-        an.until = k === 0 ? 0 : nowMs + STAGGER_MAX + GROW_MS;
+      const byId = scene.byId;
+      const changed: { id: string; from: number; to: number; disc: number; discs: number }[] = [];
+      for (const [id, f] of regions.heights) {
+        const p = byId.get(id);
+        if (p === undefined) continue;
+        const nD = Math.min(p.discs.length, DISC_MAX);
+        const full = (pillarHeight(p.own, p.conquered) + nD * DISC_H) * heightScale;
+        const to = f >= 0.999 ? full : f <= FLAT + 1e-6 ? Math.min(full, RG_FLAT_H * heightScale) : full * f;
+        const e = an.h.get(id);
+        if (e !== undefined && Math.abs(e.to - to) < 0.01) continue;
+        const cur = an.first || e === undefined ? to : rgHeightAt(e, nowMs);
+        if (an.first || e === undefined || motion !== 'full' || Math.abs(cur - to) < 0.01) {
+          an.h.set(id, { from: to, to, t0: 0, ms: 0, disc: DISC_H * heightScale, discs: nD });
+          if (!an.first && e !== undefined && motion === 'reduced' && Math.abs(cur - to) >= 0.01) { an.fade.set(id, nowMs); an.until = Math.max(an.until, nowMs + RG_FADE_MS); }
+        } else changed.push({ id, from: cur, to, disc: DISC_H * heightScale, discs: nD });
       }
+      an.first = false;
+      const gap = staggerMs(changed.length);
+      changed.forEach((c, k) => {
+        const ms = growMs(c.to - c.from, 120 * heightScale);
+        const t0 = nowMs + k * gap;
+        an.h.set(c.id, { from: c.from, to: c.to, t0, ms, disc: c.disc, discs: c.discs });
+        an.until = Math.max(an.until, t0 + ms);
+      });
+      for (const [id, t1] of an.fade) if (nowMs - t1 > RG_FADE_MS) an.fade.delete(id);
       rgBusy = nowMs < an.until;
+      canvas.dataset.wmRgGrowing = String(changed.length);
     }
     for (const p of scene.places) {
-      const kRg = regions === null ? 1 : rgHeightAt(rgAnim.current.h.get(p.id), nowMs);
       const [X, Yb] = toScr(v, p.x, p.y, 0);
       const rx = p.r * pillarWidth * v.s, ry = rx * v.fore;
       if (X + rx < -40 || X - rx > size.w + 40 || Yb + ry < -40) continue;
       const a = look(p);
       /* Die Scheiben (je fehlende Voraussetzung eine, alle gleich hoch), darauf der Turm. */
-      const nDisc = kRg < 0.98 ? 0 : Math.min(p.discs.length, DISC_MAX);
-      const hWorld = (a.h * heightScale + nDisc * DISC_H * heightScale) * kRg;
+      const rgH = regions === null ? -1 : rgHeightAt(rgAnim.current.h.get(p.id), nowMs);
+      /* Round 5 (regions): the discs grow first — as many stripes as the drawn height has passed. */
+      const nDisc = regions === null ? Math.min(p.discs.length, DISC_MAX) : Math.min(p.discs.length, DISC_MAX, Math.floor((rgH + 1e-6) / (DISC_H * heightScale)));
+      const hWorld = regions === null ? a.h * heightScale + nDisc * DISC_H * heightScale : rgH;
       const Yt = Yb - hWorld * v.lift * v.s - (a.conquered ? 1.5 * v.lift * v.s : 0);
       if (Yt - ry > size.h + 40) continue;
       vis.push({ p, d: depth(v, p.x, p.y), X, Yb, Yt, rx, ry, hWorld, nDisc, a });
     }
     vis.sort((x, y) => x.d - y.d);
+    /* 2026-12-18 (round 5) — for checks: one named tower's drawn height and disc stripes this frame (regions view only). */
+    if (regions !== null && canvas.dataset.wmRgSampleId !== undefined) { const q = vis.find((x) => x.p.id === canvas.dataset.wmRgSampleId); canvas.dataset.wmRgSample = q === undefined ? '' : `${q.hWorld.toFixed(2)}/${q.nDisc}`; }
     const drawn: DrawnPillar[] = vis.map((q) => ({ id: q.p.id, x: q.X, top: q.Yt, bottom: q.Yb, rx: q.rx, ry: q.ry }));
     /* 2026-11-12 (Eigentümer: „die Texte richtig verdeckt von dem, was davor steht") — je gezeichnete Säule ihre Tiefe (für Zeichen am Boden). */
     const drawnDepth: number[] = vis.map((q) => q.d);
@@ -1278,7 +1335,11 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     let namesHidden = 0;
     for (let vi = 0; vi < vis.length; vi += 1) {
       const { p, d: dp, X, Yb, Yt, rx, ry, hWorld, nDisc, a } = vis[vi];
+      ctx.globalAlpha = 1;
       treesUpTo(dp);
+      /* 2026-12-18 (round 5) — the regions view, reduced motion: a tower whose height changed fades in instead of growing. */
+      const rgFade = regions === null ? undefined : rgAnim.current.fade.get(p.id);
+      ctx.globalAlpha = rgFade === undefined ? 1 : 0.3 + 0.7 * clamp01((nowMs - rgFade) / RG_FADE_MS);
       /* 2026-12-04 — die Stufe nach der Grösse im Bild: fern ein flacher Stab mit Punkt (kein Verlauf, keine Stufen, keine Schrift). */
       const lod = lodOf(rx);
       lods[lod] += 1;
@@ -1396,6 +1457,17 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
           }
         }
       }
+      /*
+        2026-12-18 (round 5) — the regions view: READY TO ATTACK (every prerequisite conquered, itself not yet) — a small bright dot
+        with a soft glow on its top, at levels 1–2 (where towers are flat, too).
+      */
+      if (regions !== null && regions.level > 0 && regions.attackable.has(p.id) && !greyed) {
+        const r0 = Math.max(2.6, Math.min(6, rx * 0.42));
+        ctx.fillStyle = rgbCss(mix(READY, pal.surface, 0.55));
+        ctx.beginPath(); ctx.ellipse(X, Yt, r0 * 1.9, r0 * 1.9 * Math.max(0.45, v.fore), 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = rgbCss(READY); ctx.strokeStyle = rgbCss(pal.ink); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.ellipse(X, Yt, r0, r0 * Math.max(0.6, v.fore), 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
       /* 2026-12-04 — ein Name, den eine nähere Säule zu zwei Dritteln verdecken wird, fällt weg (halb lesbare Reste stören nur). */
       const fits = nameOnTop(rx, ry);
       const named = fits && !nameCovered(grid, vi, X, Yt, rx * 1.5) && (rgTowerNames === null || rgTowerNames.has(p.id));
@@ -1457,6 +1529,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         ctx.restore();
       }
     }
+    ctx.globalAlpha = 1;
     treesUpTo(Infinity);
     /*
       2026-11-12 (Eigentümer: „der Z-Index der Texte: richtig verdeckt von den Dingen davor") — WAS VOR EINEM ZEICHEN AM BODEN STEHT:
@@ -1929,6 +2002,21 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     }
     /* 2026-12-18 — the regions view: the lens stops' numbers and the region names, over everything. */
     if (regions !== null) {
+      /*
+        2026-12-18 (round 5) — HELPERS COME: from every tower of the chosen tower's foundation a figure walks along its links to the
+        tower's foot (full: conquered, half: begun, hollow: untouched) and stays there. Reduced motion: they simply stand there.
+      */
+      const ch = regions.chain;
+      if (ch !== null) {
+        const key = `${ch.tower}:${ch.helpers.length}`;
+        if (rgChainAt.current.key !== key) rgChainAt.current = { key, t0: nowMs };
+        const d = drawn.find((x) => x.id === ch.tower);
+        const [fx, fy] = d !== undefined ? [d.x, d.bottom] : toScr(v, ch.at[0], ch.at[1], 0);
+        const frx = d?.rx ?? 8, fry = d?.ry ?? 4;
+        const walking = drawHelpers(ctx, v, ch, motion === 'full' ? nowMs - rgChainAt.current.t0 : Infinity, [fx, fy, frx, fry], pal);
+        if (walking) rgBusy = true;
+        canvas.dataset.wmRgHelpers = `${ch.counts.full},${ch.counts.half},${ch.counts.hollow}`;
+      } else { rgChainAt.current = { key: '', t0: 0 }; canvas.dataset.wmRgHelpers = ''; }
       drawStops(ctx, v, regions, pal);
       /* Round 4: short labels above towers too narrow for their name on the top. */
       ctx.font = RG_LABEL_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
@@ -1954,7 +2042,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       if (rgPulse.current.size > 0) drawPulse(ctx, v, regions, rgPulse.current, nowMs, pal);
       for (const e of cnt.values()) if (e.t0 > 0 && nowMs - e.t0 < COUNT_MS) rgBusy = true;
       drawNames(ctx, rgNames, pal, (k, b) => { const e = cnt.get(k); return e === undefined ? b.shares : rgSharesAt(e, nowMs); }, rgPct);
-      badgesRef.current = rgNames.flatMap((n) => (n.badgeBox === null ? [] : [{ key: n.key, box: n.badgeBox }]));
+      /* Round 5: a region's name with its badge is one target (hover: one line; click: its panel). */
+      badgesRef.current = rgNames.map((n) => ({ key: n.key, box: n.box }));
       canvas.dataset.wmRgNames = rgNames.map((n) => n.key).join(' ');
       canvas.dataset.wmRgTowerNames = [...(rgTowerNames ?? [])].join(' ');
     }
@@ -2115,6 +2204,49 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     for (const g of ghosts) { const [gx, gy] = toScr(v, g.x, g.y, 0); const R = Math.max(10, g.r * c.s); if (Math.hypot((x - gx) / R, (y - gy) / (R * v.fore)) <= 1) return g.id; }
     return null;
   };
+  /**
+   * 2026-12-18 (round 5) — the regions view: WHAT IS UNDER THE POINTER, the topmost first — a region's name and badge, a route's
+   * start flag, a building, a tower (levels 1–2), a connector, a route's line, a road (level 2), Start, else the ground. Its box in
+   * the canvas's px.
+   */
+  const rgProbe = (x: number, y: number, touch: boolean): { readonly target: RgTarget; readonly box: ScreenBox } | null => {
+    if (regions === null) return null;
+    const m = touch ? 6 : 2;
+    const inBox = (b: ScreenBox, mm: number) => x >= b[0] - mm && x <= b[2] + mm && y >= b[1] - mm && y <= b[3] + mm;
+    const nm = badgesRef.current.find((b) => inBox(b.box, m));
+    if (nm !== undefined) return { target: { kind: 'region', key: nm.key }, box: nm.box };
+    const rh = rgHits.current.routes;
+    const sg = rh?.signs.find((b) => inBox(b.box, m));
+    if (sg !== undefined) return { target: { kind: 'route', id: sg.id }, box: sg.box };
+    const bd = buildingsRef.current.find((b) => inBox(b.box, m + 2));
+    if (bd !== undefined) return { target: { kind: 'building', id: bd.id }, box: bd.box };
+    if (regions.level > 0) {
+      let id = hit(x, y);
+      const g = gridRef.current;
+      if (id === null && touch && g !== null) { const k = nearSmall(g.list, x, y); if (k >= 0) id = g.list[k].id; }
+      const d = id === null ? undefined : drawnRef.current.find((q) => q.id === id);
+      if (id !== null && d !== undefined) return { target: { kind: 'tower', id }, box: [d.x - d.rx, d.top - d.ry, d.x + d.rx, d.bottom + d.ry] };
+    }
+    const cn = rgHits.current.conns.find((c) => Math.hypot(c.x - x, c.y - y) <= c.r + m);
+    if (cn !== undefined) return { target: { kind: 'connector', key: cn.key }, box: [cn.x - cn.r, cn.y - cn.r, cn.x + cn.r, cn.y + cn.r] };
+    const near: ScreenBox = [x - 6, y - 6, x + 6, y + 6];
+    if (rh !== null) {
+      for (const ln of rh.lines) for (const [ax, ay, bx, by] of ln.segs) {
+        const L2 = (bx - ax) ** 2 + (by - ay) ** 2;
+        const u = L2 === 0 ? 0 : clamp01(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2);
+        if (Math.hypot(x - (ax + (bx - ax) * u), y - (ay + (by - ay) * u)) <= 4 + m) return { target: { kind: 'route', id: ln.id }, box: near };
+      }
+    }
+    if (regions.level > 0) { const lane = hitLane(x, y); if (lane !== null) return { target: { kind: 'lane', id: lane }, box: near }; }
+    if (hitHome(x, y)) return { target: { kind: 'start' }, box: [x - 12, y - 24, x + 12, y + 6] };
+    const c = camRef.current;
+    if (c === null) return null;
+    const [gx, gy] = toGrd(viewOf(c, size.w, size.h), x, y);
+    return { target: { kind: 'ground', x: gx, y: gy }, box: [x - 2, y - 2, x + 2, y + 2] };
+  };
+  /** The probe's box in CSS px of the stage (the canvas may be drawn smaller on a phone). */
+  const rgCss = (b: ScreenBox): ScreenBox => { const k = (canvasRef.current?.clientWidth ?? size.w) / Math.max(1, size.w); return [b[0] * k, b[1] * k, b[2] * k, b[3] * k]; };
+  const rgKey = (tg: RgTarget | null): string => (tg === null ? '' : tg.kind === 'ground' ? `g:${Math.round(tg.x / 12)},${Math.round(tg.y / 12)}` : tg.kind === 'region' || tg.kind === 'connector' ? `${tg.kind}:${tg.key}` : tg.kind === 'start' ? 'start' : `${tg.kind}:${tg.id}`);
   const hitSign = (x: number, y: number): string | null => signsRef.current.find((b) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1)?.key ?? null;
   /** 2026-11-10 — eine Gabelung oder ein Tor unter dem Zeiger. */
   const hitJunction = (x: number, y: number): string | null => {
@@ -2139,7 +2271,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     /* 2026-12-04 — über das Raster der Strecken (`wmLod.ts`): nur die Spuren in Reichweite des Zeigers. */
     /* 2026-12-18 (round 4) — the regions view: roads only where they are drawn and tappable (a region of towers). */
     if (regions !== null && !regions.pickRoads) return null;
-    const i = nearestLane(lanesIx, gx, gy, 7 / v.s, (k) => (scene.lanes[k].deep && v.s < DEEP_FROM) || (regions !== null && !regions.lanesShown.has(scene.lanes[k].section)));
+    const i = nearestLane(lanesIx, gx, gy, 7 / v.s, (k) => (scene.lanes[k].deep && v.s < DEEP_FROM) || (regions !== null && !regions.faintLanes && !regions.lanesShown.has(scene.lanes[k].section)));
     return i < 0 ? null : scene.lanes[i].section;
   };
 
@@ -2210,10 +2342,11 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         if (mark !== hoverMark) setHoverMark(mark);
         const id0 = mark === null ? hit(p.x, p.y) : null;
         const id = id0 !== null && regions !== null && regions.pickTowers?.has(id0) !== true ? null : id0;
-        /* 2026-12-18 (round 4) — the regions view: a badge under the mouse explains itself (once per badge). */
-        if (regions !== null && regions.onBadge !== undefined) {
-          const bg = badgesRef.current.find((b) => p.x >= b.box[0] && p.x <= b.box[2] && p.y >= b.box[1] && p.y <= b.box[3]) ?? null;
-          if ((bg?.key ?? null) !== badgeHover.current) { badgeHover.current = bg?.key ?? null; regions.onBadge(bg?.key ?? null, bg === null ? null : { x: (bg.box[0] + bg.box[2]) / 2, y: bg.box[3] }, 'hover'); }
+        /* 2026-12-18 (round 5) — the regions view: whatever is under the mouse explains itself in one line (once per thing). */
+        if (regions !== null && regions.onPoint !== undefined) {
+          const pr = rgProbe(p.x, p.y, false);
+          const k = rgKey(pr?.target ?? null);
+          if (k !== rgHover.current) { rgHover.current = k; regions.onPoint(pr?.target ?? null, pr === null ? null : rgCss(pr.box), 'hover'); }
         }
         onHover?.(id, id === null ? null : { x: p.x, y: p.y });
         const lane = id === null && mark === null ? hitLane(p.x, p.y) : null;
@@ -2243,10 +2376,12 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     drag.current = null;
     if (dr === null || dr.id !== e.pointerId || dr.moved) return;
     const p = local(e);
-    /* 2026-12-18 (round 4) — the regions view: a badge is over everything (it explains its region and offers one action). */
-    if (regions !== null && regions.onBadge !== undefined) {
-      const bg = badgesRef.current.find((b) => p.x >= b.box[0] - 3 && p.x <= b.box[2] + 3 && p.y >= b.box[1] - 3 && p.y <= b.box[3] + 3);
-      if (bg !== undefined) { regions.onBadge(bg.key, { x: (bg.box[0] + bg.box[2]) / 2, y: bg.box[3] }, 'tap'); return; }
+    /* 2026-12-18 (round 5) — the regions view decides every tap itself: the mouse acts at once, a finger hints first, then acts. */
+    if (regions !== null && regions.onPoint !== undefined) {
+      const pr = rgProbe(p.x, p.y, e.pointerType !== 'mouse');
+      rgHover.current = rgKey(pr?.target ?? null);
+      regions.onPoint(pr?.target ?? null, pr === null ? null : rgCss(pr.box), e.pointerType === 'mouse' ? 'click' : 'touch');
+      return;
     }
     /* 2026-11-12 (Prompt 25) — ein Wegweiser steht über allem: sein Schild gewinnt. */
     const sign0 = hitSign(p.x, p.y);
@@ -2468,7 +2603,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       <div ref={boxRef} className="cg-wm-stage" style={stageH === null ? undefined : { height: stageH, minHeight: 0 }} data-world-stage-h={stageH ?? ''}>
         <canvas ref={canvasRef} className="cg-wm-canvas" tabIndex={0} aria-label={t('cogitaWorld.map.label', { count: scene.places.length })}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key}
-          onPointerLeave={() => { onHover?.(null, null); setHoverLane(null); setHoverMark(null); setHoverPlace(null); onHoverLane?.(null, null); }} onContextMenu={(e) => e.preventDefault()} data-world-canvas="" />
+          onPointerLeave={(e) => { if (regions !== null && regions.onPoint !== undefined && rgHover.current !== '' && e.pointerType === 'mouse') { /* a finger leaves on every lift: its line stays until the next tap */ rgHover.current = ''; regions.onPoint(null, null, 'hover'); } onHover?.(null, null); setHoverLane(null); setHoverMark(null); setHoverPlace(null); onHoverLane?.(null, null); }} onContextMenu={(e) => e.preventDefault()} data-world-canvas="" />
         {/* 2026-11-11 (Eigentümer: „die Leiste unter der Karte ist nicht nötig") — nur „ganze Welt" als kleines Zeichen auf der Karte (auch: Doppelklick auf freien Boden). */}
         {/* 2026-11-24 — geführt: nichts lässt sich bewegen oder anklicken (ein Schild über dem Bild). */}
         {following && <div className="cg-wm-followshield" aria-hidden="true" data-world-follow-shield="" />}

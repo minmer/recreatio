@@ -10,7 +10,7 @@
  *            region's outline stronger; a region whose conquered share rose pulses once (`drawPulse`)
  *   names    the regions named at this level (`force`: top regions at the island, the sub-regions of a focused region) with their
  *            badge (three shares summing to 100 and the situation symbols); neighbouring top regions quieter when there is room
- *   heights  per tower a target factor (flat · medium · full) that the renderer animates (`GROW_MS`, staggered)
+ *   heights  per tower a target factor (flat · medium · full) that the renderer animates (rgEffort growMs / staggerMs, disc by disc)
  *   marks    one connector per pair of neighbouring regions named at this level; the layer symbols of the focus lying flat (house,
  *            signpost, flag, board), labs as low buildings at level 2; Start's roads at level 2; the routes and the stops
  * </code>
@@ -21,6 +21,8 @@ import type { View } from '../wmCamera';
 import { toScr } from '../wmCamera';
 import { mix, rgbCss, type Rgb } from '../wmColors';
 import type { MapPalette } from '../wmDaylight';
+import type { HelperState, ReliefGrid } from './rgEffort';
+import { contoursOf, shadeAt } from './rgEffort';
 import type { AnchorSpot, IslandEdge } from './rgIsland';
 
 export interface RegionArea {
@@ -60,6 +62,8 @@ export interface RegionBadge {
   readonly paths: number;
   /** The share (%) of the chosen stage's towers here; null: no stage lens. */
   readonly stage: number | null;
+  /** Round 5: towers ready to attack now (every prerequisite conquered, itself not yet). */
+  readonly ready: number;
 }
 
 /** Three counts → three whole percentages summing to 100 (largest remainder); all zero → [0, 0, 0]. */
@@ -93,7 +97,7 @@ export interface RegionLayer {
   readonly focusEdges: ReadonlySet<number>;
   readonly connectors: readonly RegionConnectorMark[];
   /** Layer symbols shown at this focus level (`pick`: tappable here; `low3d`: a lab as a small low building, level 2 only). */
-  readonly buildings: readonly (AnchorSpot & { readonly name: string; readonly dim: boolean; readonly pick: boolean; readonly low3d: boolean })[];
+  readonly buildings: readonly RegionBuilding[];
   readonly roads: readonly { readonly key: string; readonly points: readonly number[] }[];
   /** Routes of the layers (stories, question paths, lessons): quiet, or strong when chosen. Each from a real thing to real towers. */
   readonly routes: readonly RouteMark[];
@@ -125,18 +129,76 @@ export interface RegionLayer {
   readonly onBuilding?: (id: string) => void;
   /** Round 4: a tower's short map name (labels above narrow towers); absent: the scene's label. */
   readonly towerLabel?: (id: string) => string;
-  /** A region's badge tapped or hovered (null: the pointer left it); screen position for the card. */
-  readonly onBadge?: (key: string | null, at: { readonly x: number; readonly y: number } | null, how: 'tap' | 'hover') => void;
+  /** Round 5: towers ready to attack now (a bright dot on their top at levels 1–2). */
+  readonly attackable: ReadonlySet<string>;
+  /** Round 5: every road drawn very lightly at this level (levels 1–2); `lanesShown` are the strong ones. */
+  readonly faintLanes: boolean;
+  /** Round 5: the chosen tower's foundation, its dependants and the helpers walking to it (null: no tower chosen). */
+  readonly chain: ChainMark | null;
+  /** Round 5: the terrain of effort is drawn in the ground. */
+  readonly relief: boolean;
+  /**
+   * Round 5: what is under the pointer — hovered (a one-line hint), clicked with the mouse, or tapped with a finger (the first tap
+   * hints, the second acts; the view decides). `box`: where it stands, in CSS px of the stage; null target: nothing / left.
+   */
+  readonly onPoint?: (target: RgTarget | null, box: ScreenBox | null, how: 'hover' | 'click' | 'touch') => void;
+}
+
+/** Round 5 — a thing on the map the pointer can be over. */
+export type RgTarget =
+  | { readonly kind: 'region'; readonly key: string }
+  | { readonly kind: 'tower'; readonly id: string }
+  | { readonly kind: 'building'; readonly id: string }
+  | { readonly kind: 'route'; readonly id: string }
+  | { readonly kind: 'connector'; readonly key: string }
+  | { readonly kind: 'lane'; readonly id: string }
+  | { readonly kind: 'start' }
+  | { readonly kind: 'ground'; readonly x: number; readonly y: number };
+
+/** The same thing (a hint stays while the pointer stays on it). */
+export const sameTarget = (a: RgTarget | null, b: RgTarget | null): boolean => {
+  if (a === null || b === null) return a === b;
+  if (a.kind !== b.kind) return false;
+  switch (a.kind) {
+    case 'region': return a.key === (b as typeof a).key;
+    case 'connector': return a.key === (b as typeof a).key;
+    case 'start': return true;
+    case 'ground': return false;
+    default: return a.id === (b as { readonly id: string }).id;
+  }
+};
+
+/** A layer symbol shown at this level (`pick`: tappable here; `low3d`: a lab as a small low building, level 2 only). */
+export type RegionBuilding = AnchorSpot & {
+  readonly name: string; readonly dim: boolean; readonly pick: boolean; readonly low3d: boolean;
+  /** Round 5: a lab closed (seals unbroken), open, or mastered (every tested tower conquered). */
+  readonly state?: 'closed' | 'open' | 'mastered';
+  /** Round 5: a route's start flag in the route's colour. */
+  readonly colour?: Rgb;
+  /** Round 5: a lab's defenders (one per tested tower not conquered: begun → half, untouched → hollow). */
+  readonly defenders?: readonly HelperState[];
+};
+
+/** Round 5 — a chosen tower's foundation on the map. */
+export interface ChainMark {
+  readonly tower: string;
+  readonly at: readonly [number, number];
+  /** Prerequisite links (world points): within the foundation and to the tower (`up` false), to its dependants (`up` true). */
+  readonly links: readonly { readonly a: readonly [number, number]; readonly b: readonly [number, number]; readonly up: boolean; readonly near: boolean; readonly way: boolean }[];
+  /** The whole way is drawn on these links (from what is conquered, or from Start, up to the tower) — when no road leads there. */
+  readonly wayOnGround: boolean;
+  /** The figures walking to it: their state and their way (world points, from their tower to the chosen one). */
+  readonly helpers: readonly { readonly id: string; readonly state: HelperState; readonly path: readonly number[] }[];
+  /** How many towers one figure stands for (1 unless the foundation is very large). */
+  readonly per: number;
+  /** Counts per state (all towers below). */
+  readonly counts: { readonly full: number; readonly half: number; readonly hollow: number };
 }
 
 /** Round 4 — tower height factors: flat stubs at the island, medium in a focused region, full (classic) in a region of towers. */
 export const FLAT = 0.06;
 export const MEDIUM = 0.42;
 export const FULL = 1;
-/** Height animation: duration and stagger per tower (ms). */
-export const GROW_MS = 420;
-export const STAGGER_MS = 3;
-export const STAGGER_MAX = 160;
 /** Badges count up (ms); a region whose conquered share rose pulses once (ms). */
 export const COUNT_MS = 600;
 export const PULSE_MS = 700;
@@ -159,6 +221,15 @@ export interface RouteMark {
   readonly dotted: boolean;
   /** Checkpoints of a story (between two stations). */
   readonly checkpoints: readonly { readonly x: number; readonly y: number }[];
+  /** Round 5: a small flag at its start (no symbol of its own is drawn there at this level) — never an unexplained line. */
+  readonly sign?: boolean;
+}
+
+/** Round 5 — where routes are on the screen (hover, taps): their start flags and their segments. */
+export interface RouteHits {
+  readonly count: number;
+  readonly signs: readonly { readonly id: string; readonly box: ScreenBox }[];
+  readonly lines: readonly { readonly id: string; readonly segs: readonly (readonly [number, number, number, number])[] }[];
 }
 
 export interface StopMark {
@@ -174,6 +245,8 @@ export interface StopMark {
 
 /** The warning colour of missing prerequisites (opaque). */
 export const WARN: Rgb = [196, 62, 48];
+/** Round 5: "ready to attack" — a bright dot on a tower's top, in the badge. */
+export const READY: Rgb = [255, 196, 0];
 
 /* Ink and halo that read on this land (at night the land is dark even in the light theme). */
 const lumOf = (c: Rgb): number => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
@@ -263,6 +336,7 @@ type BadgeItem = { readonly kind: string; readonly text: string; readonly warn: 
 function badgeItems(b: RegionBadge, s: readonly [number, number, number], pct: (n: number) => string, compact: boolean): BadgeItem[] {
   const items: BadgeItem[] = [{ kind: 'done', text: pct(Math.round(s[2])), warn: false }];
   if (compact) return items;
+  if (b.ready > 0) items.push({ kind: 'ready', text: String(b.ready), warn: false });
   if (b.fading > 0) items.push({ kind: 'fading', text: String(b.fading), warn: false });
   if (b.labsOpen + b.labsClosed > 0) items.push({ kind: 'lab', text: String(b.labsOpen + b.labsClosed), warn: b.labsClosed > 0 });
   if (b.routes > 0) items.push({ kind: 'route', text: String(b.routes), warn: false });
@@ -286,6 +360,8 @@ const FORCED_TRIES: readonly (readonly [number, number])[] = (() => {
 
 /** The connector's half length (px) — the same in `drawMarks`. */
 const CONN_L = 15;
+/** Round 5: a connector's width (px) by how many prerequisites cross: soft and thick, 4–16 px. */
+export const connWidth = (weight: number): number => Math.min(16, 4 + 2.2 * Math.sqrt(Math.max(0, weight)));
 /**
  * What names and badges keep clear of: the layer symbols, the connectors' bars and arrows, Start's house (screen boxes). The same
  * boxes the check uses.
@@ -293,7 +369,7 @@ const CONN_L = 15;
 export function nameObstacles(v: View, layer: RegionLayer): ScreenBox[] {
   const out: ScreenBox[] = [];
   for (const b of layer.buildings) { const [x, y] = toScr(v, b.x, b.y, 0); out.push([x - 12, y - 14, x + 12, y + 12]); }
-  for (const c of layer.connectors) { const [x, y] = toScr(v, c.x, c.y, 0); const r = CONN_L + 4 + 1.5 * Math.sqrt(c.weight) + 4; out.push([x - r, y - r, x + r, y + r]); }
+  for (const c of layer.connectors) { const [x, y] = toScr(v, c.x, c.y, 0); const r = CONN_L + 4 + connWidth(c.weight) / 2 + 2; out.push([x - r, y - r, x + r, y + r]); }
   if (layer.start !== null) { const [x, y] = toScr(v, layer.start[0], layer.start[1], 0); out.push([x - 18, y - 30, x + 18, y + 10]); }
   return out;
 }
@@ -359,6 +435,7 @@ function badgeSymbol(ctx: CanvasRenderingContext2D, kind: string, x: number, y: 
   ctx.beginPath();
   switch (kind) {
     case 'done': ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); break;
+    case 'ready': ctx.arc(x, y, r - 1, 0, Math.PI * 2); ctx.fillStyle = rgbCss(READY); ctx.fill(); ctx.lineWidth = 1.2; ctx.stroke(); break;
     case 'fading': ctx.moveTo(x, y - r - 1); ctx.quadraticCurveTo(x + r, y + 1, x, y + r); ctx.quadraticCurveTo(x - r, y + 1, x, y - r - 1); ctx.stroke(); break;
     case 'lab': ctx.moveTo(x - r, y + r); ctx.lineTo(x - r, y - 1); ctx.lineTo(x, y - r - 1); ctx.lineTo(x + r, y - 1); ctx.lineTo(x + r, y + r); ctx.closePath(); if (warn) { ctx.fillStyle = rgbCss(WARN); ctx.fill(); } else ctx.stroke(); break;
     case 'route': ctx.moveTo(x - r + 1, y + r); ctx.lineTo(x - r + 1, y - r); ctx.lineTo(x + r, y - r / 2); ctx.lineTo(x - r + 1, y); ctx.stroke(); break;
@@ -484,8 +561,8 @@ export function drawRoads(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
   if (layer.roads.length > 0) {
     const p = new Path2D();
     for (const r of layer.roads) screenPath(p, v, r.points);
-    ctx.strokeStyle = rgbCss(haloOn(pal)); ctx.lineWidth = 4.2; ctx.stroke(p);
-    ctx.strokeStyle = rgbCss(mix(pal.land, inkOn(pal), 0.5)); ctx.lineWidth = 1.8; ctx.stroke(p);
+    /* Round 5: roads are background — as faint as the self-study roads. */
+    ctx.strokeStyle = rgbCss(mix(pal.land, inkOn(pal), 0.2)); ctx.lineWidth = 1; ctx.stroke(p);
   }
 }
 
@@ -493,9 +570,11 @@ export function drawRoads(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
  * The routes of the layers, on the ground: quiet ones thin in their colour mixed with the land, the chosen one strong with a casing
  * (a question path dotted). Routes sharing a stretch run side by side. Checkpoints of a strong story as small flags.
  */
-export function drawRoutes(ctx: CanvasRenderingContext2D, v: View, layer: RegionLayer, pal: MapPalette): number {
+export function drawRoutes(ctx: CanvasRenderingContext2D, v: View, layer: RegionLayer, pal: MapPalette): RouteHits {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   let n = 0;
+  const signs: { id: string; box: ScreenBox }[] = [];
+  const lines: { id: string; segs: [number, number, number, number][] }[] = [];
   const order = [...layer.routes].sort((a, b) => Number(a.strong) - Number(b.strong));
   for (const rt of order) {
     if (rt.points.length < 4) continue;
@@ -511,6 +590,7 @@ export function drawRoutes(ctx: CanvasRenderingContext2D, v: View, layer: Region
     }
     const path = new Path2D();
     segs.forEach(([ax, ay, bx, by], i) => { if (i === 0 || Math.hypot(ax - segs[i - 1]![2], ay - segs[i - 1]![3]) > 0.5) path.moveTo(ax, ay); else path.lineTo(ax, ay); path.lineTo(bx, by); });
+    lines.push({ id: rt.id, segs });
     ctx.setLineDash(rt.dotted ? [0.1, rt.strong ? 8 : 6] : []);
     if (rt.strong) {
       ctx.strokeStyle = rgbCss(haloOn(pal)); ctx.lineWidth = rt.dotted ? 8 : 7.5; ctx.stroke(path);
@@ -519,6 +599,18 @@ export function drawRoutes(ctx: CanvasRenderingContext2D, v: View, layer: Region
       ctx.strokeStyle = rgbCss(mix(pal.land, rt.colour, 0.55)); ctx.lineWidth = rt.dotted ? 2.5 : 2; ctx.stroke(path);
     }
     n += 1;
+    if (rt.sign === true && segs.length > 0) {
+      /* Round 5: its start flag (pole and pennant in its colour) — a route is never a line without a sign. */
+      ctx.setLineDash([]);
+      const [x, y] = [segs[0]![0], segs[0]![1]];
+      ctx.strokeStyle = rgbCss(haloOn(pal)); ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 15); ctx.stroke();
+      ctx.strokeStyle = rgbCss(inkOn(pal)); ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 15); ctx.stroke();
+      ctx.fillStyle = rgbCss(rt.colour); ctx.strokeStyle = rgbCss(haloOn(pal)); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, y - 15); ctx.lineTo(x + 10, y - 11.5); ctx.lineTo(x, y - 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      signs.push({ id: rt.id, box: [x - 4, y - 18, x + 13, y + 3] });
+    }
     if (!rt.strong) continue;
     ctx.setLineDash([]);
     for (const cp of rt.checkpoints) {
@@ -530,12 +622,16 @@ export function drawRoutes(ctx: CanvasRenderingContext2D, v: View, layer: Region
     }
   }
   ctx.setLineDash([]);
-  return n;
+  return { count: n, signs, lines };
 }
 
 /** Connectors at the shown level, buildings, gates and harbours; returns where buildings stand on the screen (for taps, names). */
-export function drawMarks(ctx: CanvasRenderingContext2D, v: View, layer: RegionLayer, shownArea: ReadonlyMap<string, number>, pal: MapPalette, w: number, h: number): { readonly id: string; readonly box: ScreenBox; readonly pick: boolean }[] {
+export function drawMarks(ctx: CanvasRenderingContext2D, v: View, layer: RegionLayer, shownArea: ReadonlyMap<string, number>, pal: MapPalette, w: number, h: number, conns: { key: string; x: number; y: number; r: number }[] = []): { readonly id: string; readonly box: ScreenBox; readonly pick: boolean }[] {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]);
+  /*
+    Round 5 — A CONNECTOR: prerequisites crossing the border between two regions, as a SOFT THICK BAND across it (its width: how
+    many), with a chevron inside pointing the way the knowledge flows (from the region needed to the region that needs it).
+  */
   for (const c of layer.connectors) {
     const show = Math.max(shownArea.get(c.a) ?? 0, shownArea.get(c.b) ?? 0);
     if (show <= 0.05) continue;
@@ -543,17 +639,19 @@ export function drawMarks(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
     if (x < -30 || y < -30 || x > w + 30 || y > h + 30) continue;
     const [x2, y2] = toScr(v, c.x + Math.cos(c.angle), c.y + Math.sin(c.angle), 0);
     const an = Math.atan2(y2 - y, x2 - x), ux = Math.cos(an), uy = Math.sin(an);
-    const L = CONN_L, wd = 2 + 1.5 * Math.sqrt(c.weight);
-    const col = rgbCss(mix(pal.land, inkOn(pal), 0.25 + 0.4 * show));
-    ctx.strokeStyle = rgbCss(haloOn(pal)); ctx.lineWidth = wd + 3;
+    const L = CONN_L, wd = connWidth(c.weight);
+    ctx.strokeStyle = rgbCss(mix(pal.land, inkOn(pal), 0.1 + 0.12 * show)); ctx.lineWidth = wd + 2;
     ctx.beginPath(); ctx.moveTo(x - ux * L, y - uy * L); ctx.lineTo(x + ux * L, y + uy * L); ctx.stroke();
-    ctx.strokeStyle = col; ctx.lineWidth = wd;
+    ctx.strokeStyle = rgbCss(mix(pal.land, inkOn(pal), 0.18 + 0.14 * show)); ctx.lineWidth = wd;
     ctx.beginPath(); ctx.moveTo(x - ux * L, y - uy * L); ctx.lineTo(x + ux * L, y + uy * L); ctx.stroke();
-    if (c.dir !== 0) {
-      const d = c.dir, tx = x + ux * L * d, ty = y + uy * L * d, s = 4 + wd * 0.6;
-      ctx.fillStyle = col;
-      ctx.beginPath(); ctx.moveTo(tx + ux * d * s, ty + uy * d * s); ctx.lineTo(tx - uy * s * 0.8, ty + ux * s * 0.8); ctx.lineTo(tx + uy * s * 0.8, ty - ux * s * 0.8); ctx.closePath(); ctx.fill();
-    }
+    const col = rgbCss(mix(pal.land, inkOn(pal), 0.45 + 0.3 * show));
+    const chevron = (d: 1 | -1, off: number) => {
+      const s = Math.min(wd * 0.42, 6), cx = x + ux * off, cy = y + uy * off;
+      ctx.beginPath(); ctx.moveTo(cx - ux * d * s - uy * s, cy - uy * d * s + ux * s); ctx.lineTo(cx + ux * d * s * 0.6, cy + uy * d * s * 0.6); ctx.lineTo(cx - ux * d * s + uy * s, cy - uy * d * s - ux * s); ctx.stroke();
+    };
+    ctx.strokeStyle = col; ctx.lineWidth = 1.6;
+    if (c.dir !== 0) { chevron(c.dir, -L * 0.35); chevron(c.dir, L * 0.35); } else { chevron(1, L * 0.4); chevron(-1, -L * 0.4); }
+    conns.push({ key: c.key, x, y, r: L + 3 });
   }
   const out: { id: string; box: ScreenBox; pick: boolean }[] = [];
   for (const b of layer.buildings) {
@@ -569,6 +667,12 @@ export function drawMarks(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
       ctx.moveTo(x - s, y); ctx.lineTo(x - s, y - s * 0.6); ctx.lineTo(x, y - s * 1.1); ctx.lineTo(x + s, y - s * 0.6); ctx.lineTo(x + s, y); ctx.closePath();
       ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(x - s * 0.25, y); ctx.lineTo(x - s * 0.25, y - s * 0.4); ctx.lineTo(x + s * 0.25, y - s * 0.4); ctx.lineTo(x + s * 0.25, y); ctx.stroke();
+      /* Round 5: its seals (closed: the door in the warning colour) and its defenders in front of it (the same figures as helpers). */
+      if (b.state === 'closed') { ctx.fillStyle = rgbCss(WARN); ctx.fillRect(x - s * 0.25, y - s * 0.4, s * 0.5, s * 0.4); }
+      const def = b.defenders ?? [];
+      const shown = def.slice(0, 8);
+      shown.forEach((st, i) => drawFigure(ctx, x + (i - (shown.length - 1) / 2) * 9, y + 10, 4.2, st, WARN, pal));
+      if (def.length > shown.length) { ctx.font = '700 9px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = rgbCss(inkOn(pal)); ctx.fillText(`+${def.length - shown.length}`, x + s + 12, y + 4); }
       out.push({ id: b.id, box: [x - s - 2, y - s * 1.1 - 2, x + s + 2, y + 3], pick: b.pick });
       continue;
     }
@@ -580,7 +684,11 @@ export function drawMarks(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
     const q = 4.2, cy = y;
     ctx.beginPath(); ctx.lineWidth = 1.5;
     if (b.kind === 'lab') {
-      ctx.moveTo(x - q, cy + q * 0.8); ctx.lineTo(x - q, cy - q * 0.1); ctx.lineTo(x, cy - q); ctx.lineTo(x + q, cy - q * 0.1); ctx.lineTo(x + q, cy + q * 0.8); ctx.closePath(); ctx.stroke();
+      ctx.moveTo(x - q, cy + q * 0.8); ctx.lineTo(x - q, cy - q * 0.1); ctx.lineTo(x, cy - q); ctx.lineTo(x + q, cy - q * 0.1); ctx.lineTo(x + q, cy + q * 0.8); ctx.closePath();
+      /* Round 5: closed (seals unbroken) in the warning colour, open as an outline, mastered filled bright. */
+      if (b.state === 'closed') { ctx.fillStyle = rgbCss(b.dim ? mix(WARN, pal.land, 0.5) : WARN); ctx.fill(); }
+      else if (b.state === 'mastered') { ctx.fillStyle = rgbCss(b.dim ? mix(pal.lit, pal.land, 0.5) : pal.lit); ctx.fill(); }
+      ctx.stroke();
     } else if (b.kind === 'path') {
       ctx.moveTo(x - 1, cy + q); ctx.lineTo(x - 1, cy - q); ctx.moveTo(x - q, cy - q + 1); ctx.lineTo(x + q - 1, cy - q + 1); ctx.lineTo(x + q + 1, cy - 1); ctx.lineTo(x + q - 1, cy + 1); ctx.lineTo(x - q, cy + 1); ctx.stroke();
     } else if (b.kind === 'lesson') {
@@ -588,7 +696,7 @@ export function drawMarks(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
     } else {
       ctx.moveTo(x - q * 0.6, cy + q); ctx.lineTo(x - q * 0.6, cy - q); ctx.lineTo(x + q, cy - q * 0.5); ctx.lineTo(x - q * 0.6, cy); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(x - q * 0.6, cy - q); ctx.lineTo(x + q, cy - q * 0.5); ctx.lineTo(x - q * 0.6, cy); ctx.closePath();
-      ctx.fillStyle = rgbCss(b.dim ? mix(pal.land, inkOn(pal), 0.35) : pal.lit); ctx.fill();
+      ctx.fillStyle = rgbCss(b.dim ? mix(pal.land, inkOn(pal), 0.35) : b.colour ?? pal.lit); ctx.fill();
     }
     out.push({ id: b.id, box: [x - R - 3, y - R - 3, x + R + 3, y + R + 3], pick: b.pick });
   }
@@ -644,3 +752,164 @@ export function drawStops(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
 
 /** Where `drawStops` will put its badges (tower names keep clear of them). */
 export const stopBoxes = (v: View, layer: RegionLayer): ScreenBox[] => layer.stops.map((st) => { const [x0, y0] = toScr(v, st.x, st.y, 0); return [x0 + 5, y0 - 1, x0 + 23, y0 + 17] as const; });
+
+/* -- Round 5: figures, the foundation of a chosen tower, the terrain of effort ------------------------------------------------- */
+
+/**
+ * ONE KIND OF FIGURE for helpers (towers sending help to a chosen tower) and defenders (a lab's, from the towers it tests): a small
+ * pawn — full (conquered), half (begun) or hollow (untouched) — in `colour` (helpers bright, defenders in the warning colour).
+ */
+export function drawFigure(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, state: HelperState, colour: Rgb, pal: Pick<MapPalette, 'land' | 'surface'>, alpha = 1): void {
+  const ink = rgbCss(mix(inkOn(pal), pal.land, 1 - alpha)), fill = rgbCss(mix(colour, pal.land, 1 - alpha)), empty = rgbCss(mix(pal.surface, pal.land, 1 - alpha));
+  const body = () => {
+    ctx.beginPath();
+    ctx.moveTo(x - size * 0.62, y);
+    ctx.quadraticCurveTo(x - size * 0.5, y - size * 0.85, x, y - size * 0.9);
+    ctx.quadraticCurveTo(x + size * 0.5, y - size * 0.85, x + size * 0.62, y);
+    ctx.closePath();
+    ctx.moveTo(x + size * 0.42, y - size * 1.25);
+    ctx.arc(x, y - size * 1.25, size * 0.42, 0, Math.PI * 2);
+  };
+  ctx.setLineDash([]);
+  body(); ctx.fillStyle = state === 'full' ? fill : empty; ctx.fill();
+  if (state === 'half') { ctx.save(); ctx.beginPath(); ctx.rect(x - size, y - size * 2, size, size * 2.2); ctx.clip(); body(); ctx.fillStyle = fill; ctx.fill(); ctx.restore(); }
+  body(); ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.stroke();
+}
+
+/** The foundation of the chosen tower on the ground: its prerequisite links (direct ones stronger) and those to its dependants. */
+export function drawChain(ctx: CanvasRenderingContext2D, v: View, chain: ChainMark, pal: MapPalette): number {
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const down = new Path2D(), near = new Path2D(), up = new Path2D();
+  for (const l of chain.links) {
+    const [ax, ay] = toScr(v, l.a[0], l.a[1], 0), [bx, by] = toScr(v, l.b[0], l.b[1], 0);
+    const p = l.up ? up : l.near ? near : down;
+    p.moveTo(ax, ay); p.lineTo(bx, by);
+  }
+  ctx.setLineDash([]);
+  ctx.strokeStyle = rgbCss(mix(pal.land, inkOn(pal), 0.32)); ctx.lineWidth = 1.3; ctx.stroke(down);
+  ctx.strokeStyle = rgbCss(haloOn(pal)); ctx.lineWidth = 4; ctx.stroke(near);
+  ctx.strokeStyle = rgbCss(mix(pal.land, inkOn(pal), 0.6)); ctx.lineWidth = 2; ctx.stroke(near);
+  ctx.setLineDash([5, 4]);
+  ctx.strokeStyle = rgbCss(mix(pal.land, inkOn(pal), 0.45)); ctx.lineWidth = 1.4; ctx.stroke(up);
+  ctx.setLineDash([]);
+  if (chain.wayOnGround) {
+    /* No road leads there: the whole way along the foundation — one clear line like the classic way (casing, then the light). */
+    const way = new Path2D();
+    for (const l of chain.links) { if (!l.way) continue; const [ax, ay] = toScr(v, l.a[0], l.a[1], 0), [bx, by] = toScr(v, l.b[0], l.b[1], 0); way.moveTo(ax, ay); way.lineTo(bx, by); }
+    ctx.strokeStyle = rgbCss(pal.casing); ctx.lineWidth = 6; ctx.stroke(way);
+    ctx.strokeStyle = rgbCss(pal.lit); ctx.lineWidth = 3.2; ctx.stroke(way);
+  }
+  return chain.links.length;
+}
+
+/** Helpers: how long one walks (ms), the delay between two, the most any waits. */
+export const HELPER_WALK_MS = 1100;
+export const HELPER_STEP_MS = 28;
+export const HELPER_WAIT_MAX = 700;
+
+/** Where helper `i` of `n` stands when it has arrived: rings round the tower's foot (screen px), the front first. */
+export function helperSlot(i: number, X: number, Yb: number, rx: number, ry: number): readonly [number, number] {
+  let ring = 0, first = 0, R = rx + 8;
+  for (;;) {
+    const cap = Math.max(6, Math.floor((2 * Math.PI * R) / 11));
+    if (i < first + cap) {
+      const k = i - first;
+      const a = Math.PI / 2 + (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * ((2 * Math.PI) / cap);
+      return [X + Math.cos(a) * R, Yb + Math.sin(a) * R * Math.max(0.35, ry / Math.max(1, rx))];
+    }
+    first += cap; ring += 1; R += 10;
+    if (ring > 6) return [X, Yb];
+  }
+}
+
+/**
+ * The helpers walking (`t` ms after the tower was chosen; reduced motion: `t` = Infinity, they stand there) along their ways
+ * to the foot of the chosen tower (`foot`: X, Yb, rx, ry on the screen). Returns whether any is still walking.
+ */
+export function drawHelpers(ctx: CanvasRenderingContext2D, v: View, chain: ChainMark, t: number, foot: readonly [number, number, number, number], pal: MapPalette): boolean {
+  const [X, Yb, rx, ry] = foot;
+  let walking = false;
+  chain.helpers.forEach((hp, i) => {
+    const slot = helperSlot(i, X, Yb, rx, ry);
+    const u0 = (t - Math.min(HELPER_WAIT_MAX, i * HELPER_STEP_MS)) / HELPER_WALK_MS;
+    if (u0 < 1) walking = true;
+    if (u0 <= 0) return;
+    const u = ease(u0);
+    let x = slot[0], y = slot[1];
+    if (u < 1) {
+      /* Along the way on the screen; its last point is the slot at the foot. */
+      const pts: [number, number][] = [];
+      for (let k = 0; k + 1 < hp.path.length; k += 2) pts.push(toScr(v, hp.path[k]!, hp.path[k + 1]!, 0));
+      if (pts.length > 0) pts[pts.length - 1] = [slot[0], slot[1]];
+      else pts.push([slot[0], slot[1]]);
+      let len = 0;
+      for (let k = 1; k < pts.length; k += 1) len += Math.hypot(pts[k]![0] - pts[k - 1]![0], pts[k]![1] - pts[k - 1]![1]);
+      let go = u * len;
+      [x, y] = pts[0]!;
+      for (let k = 1; k < pts.length; k += 1) {
+        const d = Math.hypot(pts[k]![0] - pts[k - 1]![0], pts[k]![1] - pts[k - 1]![1]);
+        if (go <= d) { const q = d === 0 ? 1 : go / d; x = pts[k - 1]![0] + (pts[k]![0] - pts[k - 1]![0]) * q; y = pts[k - 1]![1] + (pts[k]![1] - pts[k - 1]![1]) * q; break; }
+        go -= d; [x, y] = pts[k]!;
+      }
+    }
+    drawFigure(ctx, x, y, 4.6, hp.state, pal.lit, pal);
+  });
+  if (chain.per > 1) {
+    ctx.font = '700 10px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    const txt = `×${chain.per}`;
+    ctx.lineWidth = 3; ctx.strokeStyle = rgbCss(haloOn(pal)); ctx.strokeText(txt, X + rx + 12, Yb + ry + 10);
+    ctx.fillStyle = rgbCss(inkOn(pal)); ctx.fillText(txt, X + rx + 12, Yb + ry + 10);
+  }
+  return walking;
+}
+
+/** The terrain's colours: shadow, light, high land (a hiking map's brown) and the contour lines. */
+const HILL: Rgb = [140, 104, 62];
+const CONTOURS: readonly number[] = [0.12, 0.24, 0.36, 0.48, 0.6, 0.72, 0.84];
+
+/**
+ * THE TERRAIN OF EFFORT in the ground raster (world units, clipped to the land): the high land browner, the hills shaded from the
+ * north-west, contour lines like a hiking map. `px`: world units per screen pixel of the raster (line widths).
+ */
+export function paintRelief(g: CanvasRenderingContext2D, grid: ReliefGrid, pal: MapPalette, land: readonly (readonly [number, number, number])[], px: number): void {
+  if (typeof document === 'undefined') return;
+  const { nx, ny } = grid;
+  const shade = document.createElement('canvas');
+  shade.width = nx; shade.height = ny;
+  const sg = shade.getContext('2d');
+  if (sg === null) return;
+  const img = sg.createImageData(nx, ny);
+  const dark = mix(pal.land, inkOn(pal), 0.85), light = mix(pal.land, [255, 255, 255], 0.85);
+  for (let j = 0; j < ny; j += 1) {
+    for (let i = 0; i < nx; i += 1) {
+      const k = j * nx + i, o = k * 4;
+      const hn = grid.h[k]!;
+      const sh = shadeAt(grid, i, j);
+      /* High land browner (alpha by height), then the shading over it — one pixel, composed here. */
+      const ah = 0.2 * Math.pow(hn, 0.85);
+      let r = HILL[0], gg = HILL[1], b = HILL[2], a = ah;
+      const as = sh < 0 ? Math.min(0.3, -sh * 0.5) : Math.min(0.22, sh * 0.35);
+      const sc = sh < 0 ? dark : light;
+      const aOut = as + a * (1 - as);
+      if (aOut > 0) { r = (sc[0] * as + r * a * (1 - as)) / aOut; gg = (sc[1] * as + gg * a * (1 - as)) / aOut; b = (sc[2] * as + b * a * (1 - as)) / aOut; a = aOut; }
+      img.data[o] = r; img.data[o + 1] = gg; img.data[o + 2] = b; img.data[o + 3] = Math.round(255 * Math.min(1, a));
+    }
+  }
+  sg.putImageData(img, 0, 0);
+  g.save();
+  g.beginPath();
+  for (const d of land) { g.moveTo(d[0] + d[2], d[1]); g.arc(d[0], d[1], d[2], 0, Math.PI * 2); }
+  g.clip();
+  g.imageSmoothingEnabled = true;
+  g.drawImage(shade, grid.x0 - grid.cell / 2, grid.y0 - grid.cell / 2, nx * grid.cell, ny * grid.cell);
+  const lines = contoursOf(grid, CONTOURS);
+  lines.forEach((segs, k) => {
+    if (segs.length === 0) return;
+    g.beginPath();
+    for (let q = 0; q < segs.length; q += 4) { g.moveTo(segs[q]!, segs[q + 1]!); g.lineTo(segs[q + 2]!, segs[q + 3]!); }
+    g.strokeStyle = rgbCss(mix(pal.land, HILL, k % 3 === 2 ? 0.5 : 0.32));
+    g.lineWidth = (k % 3 === 2 ? 1.3 : 0.8) * px;
+    g.stroke();
+  });
+  g.restore();
+}

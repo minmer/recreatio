@@ -43,16 +43,11 @@
 .rg-debug .is-warn { color: #b3261e; }
 :root[data-mode='dark'] .rg-debug .is-warn { color: #f2b8b5; }
 
-/* Round 4 — the badge card over the map (opened by tapping or hovering a region's badge) and today's lesson in the region panel. */
-.rg-badgecard { position: absolute; z-index: 3; left: var(--wk-space-2); right: var(--wk-space-2); margin-inline: auto; max-width: 22rem; display: flex; flex-direction: column; gap: var(--wk-space-1); padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); font-size: var(--wk-text-sm); }
-.rg-badgecard p { margin: 0; }
-.rg-badgecard .rg-actions { align-items: center; justify-content: space-between; }
+/* Round 4 — today's lesson in the region panel. */
 .rg-rows li.is-today { display: flex; gap: var(--wk-space-1); }
 .rg-rows li.is-today .rg-row { border-color: var(--wk-ink); font-weight: 700; }
 .rg-rows li:has(> [data-rg-today]) { display: flex; gap: var(--wk-space-1); align-items: center; }
 
-.rg-legend { font-size: var(--wk-text-sm); }
-.rg-legend summary { cursor: pointer; color: var(--wk-muted); min-height: 2rem; display: flex; align-items: center; }
 .rg-legend ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--wk-space-1) var(--wk-space-3); }
 .rg-legend li { display: flex; align-items: center; gap: var(--wk-space-2); }
 .rg-legend svg { width: 1.5rem; height: 1.5rem; flex: none; }
@@ -94,3 +89,21 @@
 .rg-lg-route { fill: none; stroke: #c1272d; stroke-width: 2.5; }
 .rg-lg-route2 { fill: none; stroke: #0077b6; stroke-width: 2.5; }
 .rg-lg-warnfill { fill: #c43e30; }
+
+/* Round 5 — the one-line hint beside a thing (never over it; no button, no ×), the legend over the map, the region in words. */
+.rg-hint { position: absolute; z-index: 4; pointer-events: none; max-width: min(24rem, calc(100% - 8px)); padding: 0.2rem 0.5rem; border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-shadow-pop); font-size: var(--wk-text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rg-legendbtn { position: absolute; z-index: 3; top: var(--wk-space-2); right: var(--wk-space-2); width: 2.5rem; height: 2.5rem; border: 1px solid var(--wk-line); border-radius: 50%; background: var(--wk-surface); color: var(--wk-ink); font: inherit; font-weight: 700; cursor: pointer; box-shadow: var(--wk-shadow-pop); }
+.rg-legendbtn.is-on { background: var(--wk-ink); color: var(--wk-surface); }
+.rg-legend { position: absolute; z-index: 3; top: calc(var(--wk-space-2) + 2.75rem); right: var(--wk-space-2); left: var(--wk-space-2); margin-inline-start: auto; max-width: 26rem; max-height: calc(100% - 4rem); overflow: auto; display: flex; flex-direction: column; gap: var(--wk-space-1); padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); font-size: var(--wk-text-xs); }
+.rg-legend h3 { margin: 0; font-size: var(--wk-text-sm); }
+.rg-legend ul { grid-template-columns: 1fr; }
+.rg-words { display: flex; flex-direction: column; gap: var(--wk-space-1); align-items: flex-start; font-size: var(--wk-text-sm); }
+.rg-words p { margin: 0; }
+.rg-lg-hill { fill: color-mix(in oklab, #8c683e 45%, var(--rg-ground)); stroke: #8c683e; stroke-width: 1; }
+.rg-lg-ready { fill: #ffc400; stroke: var(--wk-ink); stroke-width: 1; }
+.rg-lg-full { fill: #f2b705; stroke: var(--wk-ink); stroke-width: 1; }
+.rg-lg-half { fill: color-mix(in oklab, #f2b705 50%, var(--wk-surface)); stroke: var(--wk-ink); stroke-width: 1; }
+.rg-lg-warnhalf { fill: color-mix(in oklab, #c43e30 50%, var(--wk-surface)); stroke: var(--wk-ink); stroke-width: 1; }
+.rg-lg-faint { fill: none; stroke: color-mix(in oklab, var(--wk-ink) 25%, var(--rg-ground)); stroke-width: 1.4; }
+.rg-lg-flagfill { fill: #c1272d; stroke: var(--wk-ink); stroke-width: 1; }
+.rg-lg-readyhouse { fill: #f2b705; stroke: var(--wk-ink); stroke-width: 1.5; }
