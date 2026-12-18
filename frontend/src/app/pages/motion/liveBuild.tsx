@@ -30,6 +30,8 @@ import type { Program } from './liveRun';
 import type { Num } from './liveModel';
 import type { Thing } from './liveThings';
 import { imageUrl } from '../slides/slideLook';
+import { SCENE_NAMES } from './scene/model';
+import { drawElement, drawLink, drawOverlay, type OverlayView, type ScenePlace } from './scene/draw';
 
 /* -- Wo ein Teil steht: frei (Einheiten der Zeichnung) oder in einem Rahmen (Welt) ------------- */
 
@@ -143,6 +145,8 @@ interface Built {
    * Rahmens über ihren Rand hinausgehen, so viel mehr. So bleiben sie ganz zu sehen (eine Folie schneidet ab, was übersteht).
    */
   readonly box: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+  /** 2026-12-18 — the callouts the scene's step hides (the step fills it). */
+  readonly sceneHidden: Set<string>;
 }
 
 export const round = (n: number): string => String(Math.round(n * 100) / 100);
@@ -346,7 +350,42 @@ class Builder {
     const world = this.program.world;
     if (world === null || this.env !== null) return [];
     this.worldPlace = place;
-    return world.ordered().map((t) => this.thingNode(t, place, scope, `${key}~${t.id}.`));
+    const scene = world.scene;
+    if (scene === null) return world.ordered().map((t) => this.thingNode(t, place, scope, `${key}~${t.id}.`));
+    /* 2026-12-18 — a scene: its box and scale (words ≥ 11 px at 330 px), connections under the elements, callouts over them. */
+    const env = this.program.env;
+    if (!place.world) scene.frame({ x: 0, y: 0, w: this.drawing.w, h: this.drawing.h }, this.drawing.w / 330);
+    else scene.frame(scene.frameBox, this.drawing.w / 330 / Math.max(1e-6, place.scale(env)[0]));
+    const things = world.ordered();
+    const nodes = [...things.filter((t) => t.ends !== null), ...things.filter((t) => t.ends === null)]
+      .map((t) => this.thingNode(t, place, scope, `${key}~${t.id}.`));
+    const reads = this.sceneReads();
+    const over = this.add(reads, scope, (el) => drawOverlay(el, scene, this.scenePlace(place), sceneWord, this.overlayView));
+    return [...nodes, <g key={`${key}~over`} className="sc-over" data-k={over} />];
+  }
+
+  /** 2026-12-18 — the callouts the scene's step hides (LiveDrawing fills it, then touches `#scene`). */
+  readonly sceneHidden = new Set<string>();
+  private readonly overlayView: OverlayView = { visible: (id) => !this.sceneHidden.has(id) };
+
+  private sceneReadSet: string[] | null = null;
+
+  /** What a scene part reads: every name of the things, the kernel's results, the step, the cards. */
+  private sceneReads(): string[] {
+    if (this.sceneReadSet !== null) return this.sceneReadSet;
+    const out = new Set<string>([...SCENE_NAMES, '#world', '#scene', '#cards', 'step', 'state', 't', 'time']);
+    for (const k of this.program.world?.spec.kinds ?? []) {
+      for (const p of k.props) out.add(p.name);
+      for (const l of k.lets) out.add(l.name);
+    }
+    for (const v of this.program.vars) out.add(v.name);
+    this.sceneReadSet = [...out];
+    return this.sceneReadSet;
+  }
+
+  private scenePlace(place: Place): ScenePlace {
+    const env = this.program.env;
+    return { at: (x, y) => place.at(env, x, y), k: place.world ? place.scale(env)[0] : 1 };
   }
 
   private thingNode(t: Thing, place: Place, scope: readonly [number, number] | null, key: string): ReactNode {
@@ -354,7 +393,20 @@ class Builder {
     this.env = t.env;
     try {
       const kids = this.list(t.kind.spec.shapes, place, scope, key);
-      if (this.still) return <g key={key} className="lv-thing">{kids}</g>;
+      /* 2026-12-18 — a part of a scene: its default look (card, ports, number, state; a connection's path, dots, signs). */
+      const scene = this.program.world?.scene ?? null;
+      const link = t.ends !== null;
+      /* an element's scene group stands over its hit ring (its ports must be reachable); a connection's under its shapes */
+      let over: ReactNode = null;
+      if (scene !== null && (link || t.kind.spec.scene !== null)) {
+        const all = () => this.program.world?.ordered() ?? [];
+        const k = this.add(this.sceneReads(), scope, (el) => (link
+          ? drawLink(el, scene, t, this.scenePlace(place), sceneWord, all)
+          : drawElement(el, scene, t, this.scenePlace(place), sceneWord, all)));
+        if (link) kids.unshift(<g key={`${key}sc`} className="sc-link-g" data-k={k} />);
+        else over = <g key={`${key}sc`} className="sc-el" data-k={k} />;
+      }
+      if (this.still) return <g key={key} className={`lv-thing${link ? ' is-link' : ''}`} data-thing={scene === null ? undefined : t.id}>{kids}{over}</g>;
       /* Ein Ring um `x`, `y` des Dings (Welt) — mit dem Finger zu treffen, auch wenn die Belke dünn ist. */
       const ring = this.add(['x', 'y', 'hit'], scope, (el, env) => {
         const pen = penOf(el);
@@ -363,17 +415,18 @@ class Builder {
         pen.attr(el, 'r', round(Math.max(0.5, toNum(env.hit ?? 0) || 0.5)));
       });
       /* 2026-10-18 — und, wenn die Art es nicht selbst zeigt, ein gestrichelter Ring: daran darf man etwas ändern (nur wo es auch Gegebenes gibt — CSS). */
-      const mark = t.kind.spec.mark ? this.add(['x', 'y', 'hit'], scope, (el, env) => {
+      const mark = t.kind.spec.mark && !(scene !== null && (link || t.kind.spec.scene !== null)) ? this.add(['x', 'y', 'hit'], scope, (el, env) => {
         const pen = penOf(el);
         const [X, Y] = place.at(env, toNum(env.x ?? 0), toNum(env.y ?? 0));
         pen.attr(el, 'cx', round(X)); pen.attr(el, 'cy', round(Y));
         pen.attr(el, 'r', round(Math.max(4, toNum(env.hit ?? 0)) + 9));
       }) : null;
       return (
-        <g key={key} className="lv-thing" data-thing={t.id} data-pz-hold="" tabIndex={0} role="button" aria-label={this.program.world?.title(t) ?? `${t.kind.spec.label} ${t.id}`}>
+        <g key={key} className={`lv-thing${link ? ' is-link' : ''}`} data-thing={t.id} data-pz-hold="" tabIndex={0} role="button" aria-label={this.program.world?.title(t) ?? `${t.kind.spec.label} ${t.id}`}>
           {kids}
           {mark !== null && <circle className="lv-mark" data-k={mark} />}
-          <circle className="lv-hit" data-k={ring} />
+          {!link && <circle className="lv-hit" data-k={ring} />}
+          {over}
         </g>
       );
     } finally {
@@ -779,11 +832,14 @@ class Builder {
   }
 }
 
+/** 2026-12-18 — the words of a scene (`scene.json`). */
+const sceneWord = (key: string): string => tIn(appLang(), `scene.${key}`);
+
 /** Das Gerüst eines Bildes — einmal je Programm und Bau der Welt. */
 export function buildDrawing(drawing: Drawing, program: Program, prefix: string, still: boolean): Built {
   const b = new Builder(drawing, program, prefix, still);
   const nodes = b.build();
-  return { nodes, defs: b.defs, insts: b.insts, handles: b.handles, taps: b.taps, plan: b.plan, traces: b.traces, cameras: b.cameras, worldPlace: b.worldPlace, box: b.box() };
+  return { nodes, defs: b.defs, insts: b.insts, handles: b.handles, taps: b.taps, plan: b.plan, traces: b.traces, cameras: b.cameras, worldPlace: b.worldPlace, box: b.box(), sceneHidden: b.sceneHidden };
 }
 
 /* -- Achsen eines Rahmens (`axesLayout.ts` rechnet, hier wird gezeichnet) ---------------------------- */

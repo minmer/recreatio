@@ -47,6 +47,8 @@ import { World } from './liveWorld';
 import { ZERO, type Assign, type WorldShot } from './liveThings';
 import { Workshop } from './liveEdit';
 import { TaskPlan } from './liveTask';
+import { SCENE_NAMES } from './scene/model';
+import { sceneDataNames } from './scene/run';
 
 export type Status = 'ready' | 'running' | 'paused' | 'ended';
 
@@ -208,6 +210,8 @@ export class Program {
     }
     /* … und was jedes Ding von sich weiss (`count(things, !can)`, `all(belka, isroot)`). */
     if (worldSpec !== null) for (const name of THING_BUILTINS) this.known.add(name);
+    /* 2026-12-18 — a scene: what its kernel writes into every thing (`all(lamp, through > 0)`), and `state` of the whole scene. */
+    if (worldSpec?.scene != null) for (const name of [...SCENE_NAMES, ...sceneDataNames(worldSpec)]) this.known.add(name);
 
     for (const v of this.vars) {
       const given = options.fixed?.[v.name];
@@ -538,6 +542,7 @@ export class Program {
     this.world?.startWith(random, fixed);
     this.initState();
     this.world?.evalLets('all');
+    if (this.world?.scene?.compute() === true) this.world.evalLets('all');
     this.evalLets(this.lets);
   }
 
@@ -794,6 +799,8 @@ export class Program {
   /** Nach einer Eingabe oder einem Bild: Rechnungen (der Dinge, dann des Bildes) und Regeln auf den neuesten Stand. */
   settle(): void {
     this.world?.evalLets('all');
+    /* 2026-12-18 — the scene's kernel (only when its input changed), then what reads its results. */
+    if (this.world?.scene?.compute() === true) this.world.evalLets('all');
     this.evalLets(this.lets);
     this.applyRules();
   }

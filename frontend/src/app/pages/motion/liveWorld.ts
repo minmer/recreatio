@@ -32,6 +32,8 @@ import { clamp } from './motion';
 import { compile, compileText, isExprError, toNum, truth, type CompileOptions, type Env, type Expr, type Val, type WorldLinks } from './expr';
 import { THING_BUILTINS, type Mood, type PropSpec, type WorldSpec } from './liveModel';
 import { classify, compileKind, sortLets, type KindRun, type Step, type Thing, type ThingShot, type WorldProblem, type WorldShot } from './liveThings';
+import { SCENE_NAMES } from './scene/model';
+import { SceneRun, sceneDataNames } from './scene/run';
 
 const UNDO_DEPTH = 60;
 
@@ -81,6 +83,8 @@ export class World {
   /** Die Namen, die ein Ding SELBST hat (alle Arten zusammen) — sie verdecken einen gleichnamigen Wert des Bildes. */
   private readonly ownNames: ReadonlySet<string>;
   readonly kindNames: ReadonlySet<string>;
+  /** 2026-12-18 — the scene of this world (ports, connections, space, kernel — `scene/run.ts`); `null`: a world as before. */
+  readonly scene: SceneRun | null = null;
 
   constructor(
     readonly spec: WorldSpec,
@@ -96,6 +100,8 @@ export class World {
       for (const l of k.lets) own.add(l.name);
       for (const s of k.state) own.add(s.name);
     }
+    /* 2026-12-18 — a scene writes kernel results and places into every thing; elements carry words (`data`). */
+    if (spec.scene !== null) for (const name of [...SCENE_NAMES, ...sceneDataNames(spec)]) own.add(name);
     this.ownNames = own;
     this.thingNames = new Set([...globalNames, ...own]);
     this.stateNames = new Set(spec.kinds.flatMap((k) => k.state.map((x) => x.name)));
@@ -117,6 +123,7 @@ export class World {
         this.exprs.set(t.id, own);
       }
     }
+    if (spec.scene !== null) this.scene = new SceneRun(this, spec.scene, (source, where) => this.compile(source, where), global);
     this.startWith(options.random ?? Math.random, options.fixed ?? {});
   }
 
@@ -144,7 +151,7 @@ export class World {
         const dot = key.indexOf('.');
         if (dot > 0 && key.slice(0, dot) === t.id && Number.isFinite(v)) props[key.slice(dot + 1)] = v;
       }
-      return { id: t.id, kind: t.kind, parent: t.parent, props };
+      return { id: t.id, kind: t.kind, parent: t.parent, props, ...(t.ends === null ? {} : { ends: t.ends }), ...(Object.keys(t.data).length === 0 ? {} : { data: t.data }) };
     });
     this.undoStack.length = 0;
     this.redoStack.length = 0;
@@ -211,6 +218,13 @@ export class World {
     return env;
   }
 
+  /** 2026-12-18 — a thing's words into its env (under their names). */
+  private writeData(t: Thing, data: Readonly<Record<string, string>> | undefined): void {
+    for (const key of Object.keys(t.data)) if (!(data !== undefined && key in data)) t.env[key] = '';
+    t.data = { ...(data ?? {}) };
+    for (const [key, v] of Object.entries(t.data)) if (this.ownNames.has(key)) t.env[key] = v;
+  }
+
   /** Eltern, Kinder, Reihenfolgen, das Verzeichnis und was jedes Ding von sich weiss — nach jeder Änderung des Baus. */
   private relink(): void {
     this.roots = this.things.filter((t) => t.parent === null);
@@ -244,6 +258,7 @@ export class World {
     if (shape !== this.shape) { this.shape = shape; this.version += 1; }
     this.everything = true;
     this.markCan();
+    this.scene?.relinked();
   }
 
   /**
@@ -285,12 +300,23 @@ export class World {
       if (kind === undefined || ids.has(s.id) || next.length >= this.spec.limits.things) continue;
       ids.add(s.id);
       const had = keep.get(s.id);
+      /* 2026-12-18 — a connection needs its ends (and keeps them); an element has none. */
+      const ends = kind.spec.scene?.link != null ? s.ends ?? null : null;
+      if (kind.spec.scene?.link != null && ends === null) continue;
       const thing: Thing = had !== undefined && had.kind === kind ? had : {
-        id: s.id, kind, parent: null, children: [], env: this.newEnvFor(s.id, kind), lock: new Set(), armed: kind.events.map(() => true)
+        id: s.id, kind, parent: null, children: [], env: this.newEnvFor(s.id, kind), lock: new Set(), armed: kind.events.map(() => true), ends: null, data: {}
       };
       thing.lock = this.locks.get(s.id) ?? new Set();
+      thing.ends = ends;
+      this.writeData(thing, s.data);
       for (const p of kind.spec.props) thing.env[p.name] = typeof s.props[p.name] === 'number' && Number.isFinite(s.props[p.name]) ? s.props[p.name] : p.value;
       next.push(thing);
+    }
+    /* A connection whose end is gone goes too. */
+    const elementIds = new Set(next.filter((t) => t.ends === null).map((t) => t.id));
+    for (let i = next.length - 1; i >= 0; i -= 1) {
+      const ends = next[i].ends;
+      if (ends !== null && !ends.every((e) => elementIds.has(e.split('.')[0]))) next.splice(i, 1);
     }
     const byId = new Map(next.map((t) => [t.id, t]));
     for (const t of next) { t.parent = null; t.children = []; }
@@ -337,7 +363,9 @@ export class World {
     return {
       things: this.preorder.map((t) => ({
         id: t.id, kind: t.kind.spec.name, parent: t.parent?.id ?? null,
-        props: Object.fromEntries(t.kind.spec.props.map((p) => [p.name, Math.round(toNum(t.env[p.name]) * 1e6) / 1e6]))
+        props: Object.fromEntries(t.kind.spec.props.map((p) => [p.name, Math.round(toNum(t.env[p.name]) * 1e6) / 1e6])),
+        ...(t.ends === null ? {} : { ends: t.ends }),
+        ...(Object.keys(t.data).length === 0 ? {} : { data: { ...t.data } })
       }))
     };
   }
@@ -459,16 +487,18 @@ export class World {
   }
 
   canCopy(t: Thing): boolean {
-    return this.spec.allow.copy && t.kind.spec.copy && t.lock !== true && this.size(t) + this.things.length <= this.spec.limits.things
+    return t.ends === null && this.spec.allow.copy && t.kind.spec.copy && t.lock !== true && this.size(t) + this.things.length <= this.spec.limits.things
       && (t.parent === null ? this.spec.allow.roots.includes(t.kind.spec.name) : t.parent.children.length < t.parent.kind.spec.children);
   }
 
   /** Welche Arten man an dieses Ding (oder, `null`, ganz oben) hängen darf. */
   addable(t: Thing | null): string[] {
     if (!this.spec.allow.add || this.things.length >= this.spec.limits.things) return [];
-    if (t === null) return [...this.spec.allow.roots];
-    if (t.children.length >= t.kind.spec.children || toNum(t.env.depth) + 1 >= this.spec.limits.depth) return [];
-    return t.kind.spec.add.filter((k) => this.kinds.has(k));
+    /* 2026-12-18 — a connection is never hung or stood up: it is drawn between two ports (`connect`). */
+    const element = (k: string) => this.kinds.has(k) && this.kinds.get(k)!.spec.scene?.link == null;
+    if (t === null) return this.spec.allow.roots.filter(element);
+    if (t.ends !== null || t.children.length >= t.kind.spec.children || toNum(t.env.depth) + 1 >= this.spec.limits.depth) return [];
+    return t.kind.spec.add.filter(element);
   }
 
   private size(t: Thing): number {
@@ -585,6 +615,8 @@ export class World {
     t.env.py = py;
     const values = t.kind.drag.map((a) => toNum(a.expr.run(t.env)));
     let changed = false;
+    /* 2026-12-18 — an element of a scene moved by hand stands where it was put (the layout goes around it). */
+    if (this.scene !== null && t.ends === null) this.scene.pinned.add(t.id);
     t.kind.drag.forEach((a, i) => {
       if (!this.drags(t, a.name)) return;
       if (t.kind.props.has(a.name)) { if (this.setProp(t, a.name, values[i], 'drag')) changed = true; }
@@ -631,7 +663,7 @@ export class World {
     const kind = this.kinds.get(kindName);
     if (kind === undefined || !this.addable(parent).includes(kindName)) return null;
     const id = this.freshId(kindName);
-    const thing: Thing = { id, kind, parent, children: [], env: this.newEnvFor(id, kind), lock: new Set(), armed: kind.events.map(() => true) };
+    const thing: Thing = { id, kind, parent, children: [], env: this.newEnvFor(id, kind), lock: new Set(), armed: kind.events.map(() => true), ends: null, data: {} };
     if (parent !== null) parent.children.push(thing);
     this.things.push(thing);
     this.byId.set(id, thing);
@@ -652,6 +684,9 @@ export class World {
     const gone = new Set<Thing>();
     const walk = (x: Thing) => { gone.add(x); x.children.forEach(walk); };
     walk(t);
+    /* 2026-12-18 — the connections at what goes, go with it. */
+    const ids = new Set([...gone].map((x) => x.id));
+    for (const x of this.things) if (x.ends !== null && x.ends.some((e) => ids.has(e.split('.')[0]))) gone.add(x);
     if (t.parent !== null) t.parent.children = t.parent.children.filter((c) => c !== t);
     this.things = this.things.filter((x) => !gone.has(x));
     for (const x of gone) this.byId.delete(x.id);
@@ -666,7 +701,7 @@ export class World {
     if (!this.canCopy(t)) return null;
     const make = (x: Thing, parent: Thing | null): Thing => {
       const id = this.freshId(x.kind.spec.name);
-      const y: Thing = { id, kind: x.kind, parent, children: [], env: this.newEnvFor(id, x.kind), lock: new Set(), armed: x.kind.events.map(() => true) };
+      const y: Thing = { id, kind: x.kind, parent, children: [], env: this.newEnvFor(id, x.kind), lock: new Set(), armed: x.kind.events.map(() => true), ends: null, data: { ...x.data } };
       for (const p of x.kind.spec.props) y.env[p.name] = x.env[p.name];
       this.things.push(y);
       this.byId.set(id, y);
@@ -682,6 +717,88 @@ export class World {
     init(twin);
     this.afterChange();
     return twin;
+  }
+
+  /* -- 2026-12-18: the scene (connections, kernel, order) -------------------------------------------------------- */
+
+  /** A name changed outside the lets (the scene's kernel and places) — the parts that read it are written again. */
+  touch(name: string): void {
+    this.touched.add(name);
+  }
+
+  /** Something about every thing changed (the scene placed them anew) — everything is written again. */
+  touchAll(): void {
+    this.everything = true;
+  }
+
+  /**
+   * A NEW CONNECTION of kind `kindName` between two ports ("id.port" or "id") — only where the scene allows it (`via:
+   * 'hand'`: the learner; `'rule'`: replaying or the kernel, without the learner's permissions). Gives the connection.
+   */
+  connect(kindName: string, a: string, b: string, via: 'hand' | 'rule' = 'hand', id?: string): Thing | null {
+    const kind = this.kinds.get(kindName);
+    const scene = this.scene;
+    if (kind === undefined || scene === null || kind.spec.scene?.link == null) return null;
+    if (scene.cannotConnect(kindName, a, b, via) !== null || this.things.length >= this.spec.limits.things) return null;
+    const own = id !== undefined && !this.byId.has(id) ? id : this.freshId(kindName);
+    const thing: Thing = { id: own, kind, parent: null, children: [], env: this.newEnvFor(own, kind), lock: new Set(), armed: kind.events.map(() => true), ends: [a, b], data: {} };
+    for (const p of kind.spec.props) thing.env[p.name] = p.value;
+    this.things.push(thing);
+    this.byId.set(own, thing);
+    this.relink();
+    for (const [name, p] of kind.props) {
+      const start = p.made === null ? p.spec.value : toNum(p.made.run(thing.env));
+      this.fit(thing, name, Number.isFinite(start) ? start : p.spec.value, false);
+    }
+    this.initState(thing);
+    this.afterChange();
+    return thing;
+  }
+
+  /** The kernel makes an element (a rule "from A and B comes C") — no permissions, not a move of the learner. */
+  spawn(id: string, kindName: string, props: Readonly<Record<string, number>>, data: Readonly<Record<string, string>>): Thing | null {
+    const kind = this.kinds.get(kindName);
+    if (kind === undefined || kind.spec.scene?.link != null || this.byId.has(id) || this.things.length >= this.spec.limits.things) return null;
+    const thing: Thing = { id, kind, parent: null, children: [], env: this.newEnvFor(id, kind), lock: new Set(), armed: kind.events.map(() => true), ends: null, data: {} };
+    for (const p of kind.spec.props) thing.env[p.name] = typeof props[p.name] === 'number' ? props[p.name] : p.value;
+    this.writeData(thing, data);
+    this.things.push(thing);
+    this.byId.set(id, thing);
+    this.relink();
+    this.initState(thing);
+    this.evalLets('all');
+    return thing;
+  }
+
+  /** The kernel removes an element (and its connections) — no permissions. */
+  drop(t: Thing): void {
+    const ids = new Set([t.id]);
+    this.things = this.things.filter((x) => x !== t && !(x.ends !== null && x.ends.some((e) => ids.has(e.split('.')[0]))));
+    for (const id of [...this.byId.keys()]) if (!this.things.some((x) => x.id === id)) this.byId.delete(id);
+    if (this.selected !== null && !this.byId.has(this.selected)) this.selected = null;
+    this.relink();
+    this.evalLets('all');
+  }
+
+  /** The kernel changes an element's words (dates of a derivation). */
+  setData(t: Thing, data: Readonly<Record<string, string>>): void {
+    this.writeData(t, { ...t.data, ...data });
+    for (const key of Object.keys(data)) this.touched.add(key);
+  }
+
+  /** An element to another place in the order of the scene (strip, ring, levels — the learner orders them). */
+  moveTo(t: Thing, index: number): boolean {
+    const elements = this.things.filter((x) => x.ends === null && x.parent === null);
+    const from = elements.indexOf(t);
+    const to = Math.max(0, Math.min(elements.length - 1, Math.round(index)));
+    if (from < 0 || from === to) return false;
+    elements.splice(from, 1);
+    elements.splice(to, 0, t);
+    const rest = this.things.filter((x) => !(x.ends === null && x.parent === null));
+    this.things = [...elements, ...rest];
+    this.relink();
+    this.afterChange();
+    return true;
   }
 
   /** 2026-10-18 — wie ein Ding heisst: die Art und, was ihr `brief` sagt („Ciężarek 2 kg") — sonst seine Kennung. */
@@ -738,8 +855,10 @@ export class World {
   replay(shot: WorldShot): number {
     let moves = 0;
     const wanted = new Map(shot.things.map((s) => [s.id, s]));
+    /* 2026-12-18 — a connection with other ends is another connection. */
+    const sameEnds = (t: Thing) => { const w = wanted.get(t.id); return t.ends === null || (w?.ends !== undefined && w.ends[0] === t.ends[0] && w.ends[1] === t.ends[1]); };
     /* Wegnehmen, was fehlt (von unten nach oben). */
-    for (const t of [...this.preorder].reverse()) if (!wanted.has(t.id) && this.byId.has(t.id) && this.remove(t)) moves += 1;
+    for (const t of [...this.preorder].reverse()) if ((!wanted.has(t.id) || !sameEnds(t)) && this.byId.has(t.id) && this.remove(t)) moves += 1;
     /* Anhängen, was neu ist (Eltern zuerst), unter der Kennung, die die Welt vergibt — und merken, welche das ist. */
     const alias = new Map<string, string>();
     let progress = true;
@@ -747,6 +866,14 @@ export class World {
       progress = false;
       for (const s of shot.things) {
         if (alias.has(s.id) || (this.byId.has(s.id) && this.byId.get(s.id)!.kind.spec.name === s.kind)) continue;
+        if (s.ends !== undefined) {
+          /* A connection: drawn between the ports, where the scene allows the learner to draw it. */
+          const end = (e: string) => { const dot = e.indexOf('.'); const id = dot < 0 ? e : e.slice(0, dot); return `${alias.get(id) ?? id}${dot < 0 ? '' : e.slice(dot)}`; };
+          if (![s.ends[0], s.ends[1]].every((e) => this.byId.has(end(e).split('.')[0]))) continue;
+          const made = this.connect(s.kind, end(s.ends[0]), end(s.ends[1]), 'hand', s.id);
+          if (made !== null) { alias.set(s.id, made.id); progress = true; moves += 1; }
+          continue;
+        }
         const parentId = s.parent === null ? null : alias.get(s.parent) ?? s.parent;
         const parent = parentId === null ? null : this.byId.get(parentId);
         if (parentId !== null && parent === undefined) continue;
@@ -772,6 +899,11 @@ export class World {
       }
     }
     for (const id of changed) if (!alias.has(id)) moves += 1;
+    /* 2026-12-18 — the order of the elements (a strip, a ring): each element the learner put elsewhere is a move. */
+    if (this.scene !== null && this.scene.ordered()) {
+      const order = shot.things.filter((s) => s.ends === undefined && s.parent === null).map((s) => alias.get(s.id) ?? s.id);
+      order.forEach((id, i) => { const t = this.byId.get(id); if (t !== undefined && this.canDrag(t) && this.moveTo(t, i)) moves += 1; });
+    }
     this.initAllState();
     return moves;
   }

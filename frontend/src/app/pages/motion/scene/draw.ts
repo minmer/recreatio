@@ -1,0 +1,371 @@
+/**
+ * 2026-12-18 — THE SCENE, DRAWN (imperative, like the axes of a frame: the builder gives every thing of a scene one
+ * group, the loop calls these functions when a name the group reads changed; only changed attributes are written).
+ * <code>
+ *   element     a default card (when its kind has no shapes): rect + words; colour by value; ports as small circles
+ *               (`data-port`, shown while connecting); the number by value; the state as a coloured pill with a word
+ *   connection  the path (route of the layout, or straight between its ports), its sort as a class (wire, pipe, bond,
+ *               arrow, plus, minus, relation), arrow heads, a sign badge (+/−), a relation's words; width and colour by
+ *               value; moving dots (CSS animation; speed ∝ |flow|, direction = sign, still at 0) and, for reduced motion,
+ *               a static arrow (CSS decides which shows: `data-motion` on <html>, prefers-reduced-motion)
+ *   overlay     callouts with leader lines; blank callouts as slots (`data-slot`) with the card placed on them
+ * </code>
+ * Colours only by classes and theme variables (light and dark); words ≥ 11 px at 330 px drawing width.
+ */
+
+import { toNum } from '../expr';
+import type { Thing } from '../liveThings';
+import type { SceneRun } from './run';
+import { colorOf, flowLook, FLOW, numberText, rangeOf, widthOf } from './visual';
+
+/** Where the scene stands in the drawing: a point of the world → the drawing, and how long a world unit is. */
+export interface ScenePlace {
+  readonly at: (x: number, y: number) => readonly [number, number];
+  readonly k: number;
+}
+
+/** Words the drawing needs (from `scene.json`). */
+export type SceneWord = (key: string) => string;
+
+const NS = 'http://www.w3.org/2000/svg';
+const r2 = (n: number): string => String(Math.round(n * 100) / 100);
+
+/* -- writing only what changed ------------------------------------------------------------------------------------------ */
+
+class Paper {
+  private readonly kids = new Map<string, SVGElement>();
+  private used = new Set<string>();
+
+  constructor(private readonly g: Element) {}
+
+  begin(): void { this.used = new Set(); }
+
+  el(key: string, tag: string, cls: string): SVGElement {
+    let el = this.kids.get(key);
+    if (el === undefined) {
+      el = document.createElementNS(NS, tag) as SVGElement;
+      el.setAttribute('class', cls);
+      this.g.appendChild(el);
+      this.kids.set(key, el);
+    }
+    this.used.add(key);
+    if (el.getAttribute('display') === 'none') el.removeAttribute('display');
+    return el;
+  }
+
+  end(): void {
+    for (const [key, el] of this.kids) if (!this.used.has(key) && el.getAttribute('display') !== 'none') el.setAttribute('display', 'none');
+  }
+}
+
+const PAPERS = new WeakMap<Element, Paper>();
+const paperOf = (g: Element): Paper => {
+  let p = PAPERS.get(g);
+  if (p === undefined) { p = new Paper(g); PAPERS.set(g, p); }
+  return p;
+};
+
+function set(el: Element, name: string, value: string | null): void {
+  const was = el.getAttribute(name);
+  if (value === null) { if (was !== null) el.removeAttribute(name); return; }
+  if (was !== value) el.setAttribute(name, value);
+}
+
+function css(el: SVGElement, name: string, value: string | null): void {
+  const was = el.style.getPropertyValue(name);
+  if (value === null) { if (was !== '') el.style.removeProperty(name); return; }
+  if (was !== value) el.style.setProperty(name, value);
+}
+
+function text(el: Element, value: string): void {
+  if (el.textContent !== value) el.textContent = value;
+}
+
+/* -- look ------------------------------------------------------------------------------------------------------------- */
+
+/** The range of a look mapping: given, else over every thing it applies to. */
+function range(scene: SceneRun, key: 'color' | 'width', things: readonly Thing[]): readonly [number, number] {
+  const m = scene.spec.look[key];
+  if (m === null) return [0, 1];
+  if (m.min !== null && m.max !== null) return [m.min, m.max];
+  return rangeOf(things.map((t) => scene.lookValue(key, t)).filter((v): v is number => v !== null), m.min, m.max);
+}
+
+/** The network's states are shown by line style and colour (red, dashed, faint) — the whole has its word once, at the top; a rule kernel's own states stand as pills at their element. */
+const QUIET = new Set(['short', 'open', 'floating', 'singular']);
+
+/** The word and tone of a thing's state — `null`: no state. */
+export function stateOf(scene: SceneRun, value: unknown, word: SceneWord): { label: string; tone: string } | null {
+  if (typeof value !== 'string' || value === '') return null;
+  const own = scene.spec.kernel?.states[value];
+  if (own !== undefined) return { label: own.label, tone: own.tone };
+  if (value === 'short') return { label: word('state.short'), tone: 'danger' };
+  if (value === 'open') return { label: word('state.open'), tone: 'warn' };
+  if (value === 'floating') return { label: word('state.floating'), tone: 'muted' };
+  if (value === 'singular') return { label: word('state.singular'), tone: 'danger' };
+  return { label: value, tone: 'info' };
+}
+
+/** A pill with words (a state, a number): rect + text, centred at (x, y). */
+function pill(p: Paper, key: string, cls: string, x: number, y: number, words: string, fs: number): void {
+  const w = words.length * fs * 0.58 + fs * 0.9;
+  const h = fs * 1.45;
+  const bg = p.el(`${key}b`, 'rect', `${cls} sc-pill-bg`);
+  set(bg, 'x', r2(x - w / 2)); set(bg, 'y', r2(y - h / 2)); set(bg, 'width', r2(w)); set(bg, 'height', r2(h)); set(bg, 'rx', r2(h / 2));
+  const t = p.el(`${key}t`, 'text', `${cls} sc-pill-text`);
+  set(t, 'x', r2(x)); set(t, 'y', r2(y)); set(t, 'font-size', r2(fs * 0.92));
+  text(t, words);
+}
+
+/* -- an element ------------------------------------------------------------------------------------------------------- */
+
+export function drawElement(g: Element, scene: SceneRun, t: Thing, place: ScenePlace, word: SceneWord, all: () => readonly Thing[]): void {
+  const p = paperOf(g);
+  p.begin();
+  const fs = scene.fontSize() * place.k;
+  const [X, Y] = place.at(toNum(t.env.x), toNum(t.env.y));
+  const [w0, h0] = scene.sizeOf(t);
+  const w = w0 * place.k;
+  const h = h0 * place.k;
+  const card = t.kind.spec.shapes.length === 0;
+  const colour = scene.lookValue('color', t);
+  if (card) {
+    const rect = p.el('card', 'rect', 'sc-card');
+    set(rect, 'x', r2(X - w / 2)); set(rect, 'y', r2(Y - h / 2)); set(rect, 'width', r2(w)); set(rect, 'height', r2(h));
+    set(rect, 'rx', r2(Math.min(h / 2, fs * 0.6)));
+    if (colour !== null) {
+      const [lo, hi] = range(scene, 'color', all());
+      css(rect, 'fill', colorOf(colour, lo, hi, scene.spec.look.color!.scheme));
+      rect.classList.add('is-valued');
+    } else { css(rect, 'fill', null); rect.classList.remove('is-valued'); }
+    const words = scene.textOf(t);
+    const label = p.el('text', 'text', 'sc-card-text');
+    set(label, 'x', r2(X)); set(label, 'y', r2(Y)); set(label, 'font-size', r2(fs));
+    text(label, words);
+  }
+  /* the number by value — above the element */
+  const n = scene.lookValue('number', t);
+  const nm = scene.spec.look.number;
+  if (n !== null && nm !== null) pill(p, 'num', 'sc-num', X, Y - h / 2 - fs * 0.95, numberText(n, nm.digits, nm.unit), fs);
+  /* the state — below the element */
+  const st = stateOf(scene, t.env.state, word);
+  set(g, 'data-state', typeof t.env.state === 'string' && t.env.state !== '' ? t.env.state : null);
+  if (st !== null && !QUIET.has(String(t.env.state))) pill(p, 'state', `sc-state is-${st.tone}`, X, Y + h / 2 + fs * 0.95, st.label, fs);
+  /* the ports (shown while connecting, or when the element takes connections) */
+  const dock = (key: string, ref: string, sort: string, px: number, py: number, cls: string) => {
+    /* a larger invisible circle to hit with a finger, the small one to see */
+    const hit = p.el(`h:${key}`, 'circle', 'sc-port-hit');
+    set(hit, 'cx', r2(px)); set(hit, 'cy', r2(py)); set(hit, 'r', r2(fs * 0.95));
+    set(hit, 'data-port', ref);
+    const c = p.el(`p:${key}`, 'circle', cls);
+    set(c, 'cx', r2(px)); set(c, 'cy', r2(py)); set(c, 'r', r2(Math.max(3, fs * (cls === 'sc-port' ? 0.32 : 0.42))));
+    set(c, 'data-port', ref);
+    set(c, 'data-sort', sort);
+  };
+  for (const port of scene.portsOf(t)) {
+    if (port.name === '') continue;
+    const [px, py] = place.at(port.x, port.y);
+    dock(port.name, port.ref, port.sort, px, py, 'sc-port');
+  }
+  /* the element as a port (no ports of its own): a handle at its right edge to draw from; dropping anywhere on it docks */
+  if (scene.connectable(t) && scene.sceneOf(t)?.ports.length === 0) dock('', t.id, scene.sceneOf(t)?.port ?? 'node', X + w / 2, Y, 'sc-port is-whole');
+  p.end();
+}
+
+/* -- a connection ----------------------------------------------------------------------------------------------------- */
+
+function pathOf(pts: readonly (readonly [number, number])[]): string {
+  return pts.map((q, i) => `${i === 0 ? 'M' : 'L'}${r2(q[0])} ${r2(q[1])}`).join(' ');
+}
+
+/** The middle of a polyline and its direction there. */
+function middle(pts: readonly (readonly [number, number])[]): { x: number; y: number; dx: number; dy: number } {
+  let total = 0;
+  for (let i = 1; i < pts.length; i += 1) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  let left = total / 2;
+  for (let i = 1; i < pts.length; i += 1) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len >= left && len > 0) {
+      const k = left / len;
+      return { x: a[0] + (b[0] - a[0]) * k, y: a[1] + (b[1] - a[1]) * k, dx: (b[0] - a[0]) / len, dy: (b[1] - a[1]) / len };
+    }
+    left -= len;
+  }
+  const a = pts[0];
+  return { x: a[0], y: a[1], dx: 1, dy: 0 };
+}
+
+/** A small filled triangle pointing along (dx, dy), its tip at (x, y). */
+function head(x: number, y: number, dx: number, dy: number, size: number): string {
+  const bx = x - dx * size;
+  const by = y - dy * size;
+  const nx = -dy * size * 0.55;
+  const ny = dx * size * 0.55;
+  return `M${r2(x)} ${r2(y)} L${r2(bx + nx)} ${r2(by + ny)} L${r2(bx - nx)} ${r2(by - ny)} Z`;
+}
+
+export function drawLink(g: Element, scene: SceneRun, l: Thing, place: ScenePlace, word: SceneWord, all: () => readonly Thing[]): void {
+  const p = paperOf(g);
+  p.begin();
+  const sort = scene.sceneOf(l)?.link?.sort ?? 'wire';
+  const pts = scene.route(l).map(([x, y]) => place.at(x, y));
+  if (pts.length < 2) { p.end(); return; }
+  const fs = scene.fontSize() * place.k;
+  const d = pathOf(pts);
+  const st = stateOf(scene, l.env.state, word);
+  set(g, 'data-sort', sort);
+  set(g, 'data-state', typeof l.env.state === 'string' && l.env.state !== '' ? l.env.state : null);
+  /* width and colour by value */
+  const wv = scene.lookValue('width', l);
+  const wm = scene.spec.look.width;
+  const base = (sort === 'pipe' ? 5 : sort === 'bond' ? 2.2 : 2) * scene.unit * place.k;
+  let width = base;
+  if (wv !== null && wm !== null) {
+    const [lo, hi] = range(scene, 'width', all());
+    width = widthOf(Math.abs(wv), Math.max(0, lo), Math.max(Math.abs(lo), Math.abs(hi)), wm.from, wm.to) * scene.unit * place.k;
+  }
+  const cv = scene.lookValue('color', l);
+  const colour = cv === null ? null : (() => { const [lo, hi] = range(scene, 'color', all()); return colorOf(cv, lo, hi, scene.spec.look.color!.scheme); })();
+  /* the hit path: wide and invisible, under everything (tap, select, remove) */
+  const hit = p.el('hit', 'path', 'sc-link-hit');
+  set(hit, 'd', d); set(hit, 'stroke-width', r2(Math.max(22 * scene.unit * place.k, width + 10)));
+  const line = p.el('line', 'path', `sc-link sc-${sort}`);
+  set(line, 'd', d); set(line, 'stroke-width', r2(width));
+  css(line, 'stroke', colour);
+  if (sort === 'pipe') {
+    const core = p.el('core', 'path', 'sc-pipe-core');
+    set(core, 'd', d); set(core, 'stroke-width', r2(width * 0.55));
+  }
+  if (sort === 'bond') {
+    /* a double line for a bond of order 2 (prop `order`) */
+    if (toNum(l.env.order ?? 1) >= 2) {
+      const m = middle(pts);
+      const off = width * 1.6;
+      const shifted = pts.map(([x, y]) => [x - m.dy * off, y + m.dx * off] as const);
+      const second = p.el('bond2', 'path', 'sc-link sc-bond');
+      set(second, 'd', pathOf(shifted)); set(second, 'stroke-width', r2(width));
+    }
+  }
+  const m = middle(pts);
+  const last = pts[pts.length - 1];
+  const prev = pts[pts.length - 2];
+  const len = Math.hypot(last[0] - prev[0], last[1] - prev[1]) || 1;
+  const arrowSize = Math.max(fs * 0.75, width * 3);
+  if (sort === 'arrow' || sort === 'plus' || sort === 'minus' || sort === 'relation') {
+    const tip = p.el('tip', 'path', 'sc-tip');
+    set(tip, 'd', head(last[0], last[1], (last[0] - prev[0]) / len, (last[1] - prev[1]) / len, arrowSize));
+    css(tip, 'fill', colour);
+  }
+  if (sort === 'plus' || sort === 'minus') {
+    const r = fs * 0.72;
+    const badge = p.el('sign', 'circle', `sc-sign is-${sort}`);
+    set(badge, 'cx', r2(m.x)); set(badge, 'cy', r2(m.y)); set(badge, 'r', r2(r));
+    const s = p.el('signText', 'text', 'sc-sign-text');
+    set(s, 'x', r2(m.x)); set(s, 'y', r2(m.y)); set(s, 'font-size', r2(fs * 1.1));
+    text(s, sort === 'plus' ? '+' : '−');
+    set(badge, 'aria-label', word(sort === 'plus' ? 'link.plus' : 'link.minus'));
+  }
+  if (sort === 'relation') {
+    const words = scene.textOf(l);
+    if (words !== '' && words !== l.kind.spec.label) {
+      const tx = p.el('rel', 'text', 'sc-rel-text');
+      set(tx, 'x', r2(m.x)); set(tx, 'y', r2(m.y - fs * 0.2)); set(tx, 'font-size', r2(fs * 0.95));
+      text(tx, words);
+    }
+  }
+  /* moving dots (and, for reduced motion, a still arrow in the middle) */
+  const fm = scene.spec.look.flow;
+  const fv = scene.lookValue('flow', l);
+  if (fm !== null && fv !== null) {
+    const look = flowLook(fv, fm.scale, false);
+    if (look.mode !== 'still') {
+      const gap = FLOW.period * scene.unit * place.k;
+      const dots = p.el('dots', 'path', 'sc-dots');
+      set(dots, 'd', d);
+      set(dots, 'stroke-width', r2(Math.max(width * 1.9, 4.5 * scene.unit * place.k)));
+      set(dots, 'stroke-dasharray', `0 ${r2(gap)}`);
+      css(dots, '--sc-gap', `${r2(gap)}px`);
+      css(dots, 'animation-duration', `${Math.round(look.duration * 1000)}ms`);
+      css(dots, 'animation-direction', look.dir < 0 ? 'reverse' : 'normal');
+      const still = p.el('still', 'path', 'sc-still-arrow');
+      const dx = m.dx * look.dir;
+      const dy = m.dy * look.dir;
+      set(still, 'd', head(m.x + dx * arrowSize * 0.5, m.y + dy * arrowSize * 0.5, dx, dy, arrowSize));
+    }
+  }
+  /* the number by value — next to the middle, off the line */
+  const n = scene.lookValue('number', l);
+  const nm = scene.spec.look.number;
+  if (n !== null && nm !== null) {
+    const off = fs * 1.15;
+    pill(p, 'num', 'sc-num', m.x - m.dy * off, m.y + m.dx * off, numberText(n, nm.digits, nm.unit), fs);
+  }
+  if (st !== null && !QUIET.has(String(l.env.state))) {
+    const off = fs * 1.15;
+    pill(p, 'state', `sc-state is-${st.tone}`, m.x + m.dy * off, m.y - m.dx * off, st.label, fs);
+  }
+  p.end();
+}
+
+/* -- the overlay: callouts and slots ----------------------------------------------------------------------------------- */
+
+export interface OverlayView {
+  /** Is the callout shown in this step (`show`/`hide` of the step) — besides its own `show`? */
+  readonly visible: (id: string) => boolean;
+}
+
+export function drawOverlay(g: Element, scene: SceneRun, place: ScenePlace, word: SceneWord, view: OverlayView): void {
+  const p = paperOf(g);
+  p.begin();
+  const fs = scene.fontSize() * place.k;
+  const box = scene.frameBox;
+  /* the state of the whole, once, at the top left */
+  const whole = stateOf(scene, scene.overall(), word);
+  if (whole !== null) {
+    const w = whole.label.length * fs * 0.58 + fs * 0.9;
+    pill(p, 'whole', `sc-state is-${whole.tone}`, box.x + w / 2 + 3, box.y + fs * 0.75 + 3, whole.label, fs);
+  }
+  scene.spec.callouts.forEach((c, i) => {
+    if (!scene.calloutShown(i) || !view.visible(c.id)) return;
+    const target = scene.world.get(c.to);
+    if (target === undefined) return;
+    const tp = target.ends === null
+      ? place.at(toNum(target.env.x), toNum(target.env.y))
+      : (() => { const pts = scene.route(target).map(([x, y]) => place.at(x, y)); return pts.length < 2 ? place.at(toNum(target.env.x), toNum(target.env.y)) : [middle(pts).x, middle(pts).y] as const; })();
+    const card = c.blank ? scene.cards.get(c.id) ?? null : null;
+    const cardText = card === null ? null : scene.spec.cards.find((k) => k.id === card)?.text ?? null;
+    const words = c.blank ? (cardText ?? word('slot.empty')) : c.text;
+    const w = Math.max(fs * 4.5, words.length * fs * 0.56 + fs * 1.2);
+    const h = fs * 1.9;
+    /* where the label stands: given, else up and to the right of the target, inside the drawing */
+    let lx: number;
+    let ly: number;
+    if (c.at !== null) { [lx, ly] = place.at(c.at[0], c.at[1]); } else {
+      const [tw, th] = target.ends === null ? scene.sizeOf(target) : [0, 0];
+      lx = tp[0] + (tp[0] > box.x + box.w * 0.6 ? -1 : 1) * (tw * place.k / 2 + w / 2 + fs);
+      ly = tp[1] - th * place.k / 2 - h - fs * 0.8;
+    }
+    lx = Math.max(box.x + w / 2 + 2, Math.min(box.x + box.w - w / 2 - 2, lx));
+    ly = Math.max(box.y + h / 2 + 2, Math.min(box.y + box.h - h / 2 - 2, ly));
+    /* the leader line: from the label's border to the target */
+    const dx = tp[0] - lx;
+    const dy = tp[1] - ly;
+    const k = Math.min(dx === 0 ? Infinity : (w / 2) / Math.abs(dx), dy === 0 ? Infinity : (h / 2) / Math.abs(dy), 1);
+    const leader = p.el(`l${i}`, 'path', 'sc-leader');
+    set(leader, 'd', `M${r2(lx + dx * k)} ${r2(ly + dy * k)} L${r2(tp[0])} ${r2(tp[1])}`);
+    const dot = p.el(`d${i}`, 'circle', 'sc-leader-dot');
+    set(dot, 'cx', r2(tp[0])); set(dot, 'cy', r2(tp[1])); set(dot, 'r', r2(fs * 0.22));
+    const rect = p.el(`r${i}`, 'rect', c.blank ? `sc-slot${cardText === null ? '' : ' is-filled'}` : 'sc-callout');
+    set(rect, 'x', r2(lx - w / 2)); set(rect, 'y', r2(ly - h / 2)); set(rect, 'width', r2(w)); set(rect, 'height', r2(h)); set(rect, 'rx', r2(fs * 0.4));
+    set(rect, 'data-callout', c.id);
+    if (c.blank) set(rect, 'data-slot', c.id);
+    const tx = p.el(`t${i}`, 'text', c.blank && cardText === null ? 'sc-callout-text is-empty' : 'sc-callout-text');
+    set(tx, 'x', r2(lx)); set(tx, 'y', r2(ly)); set(tx, 'font-size', r2(fs));
+    set(tx, 'data-callout', c.id);
+    if (c.blank) set(tx, 'data-slot', c.id);
+    text(tx, words);
+  });
+  p.end();
+}

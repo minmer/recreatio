@@ -1,0 +1,55 @@
+{
+  "state": {
+    "short": "Zwarcie",
+    "open": "Obwód otwarty — nic nie płynie",
+    "floating": "Niepodłączone",
+    "singular": "Nie da się policzyć"
+  },
+  "connect": {
+    "hint": "Przeciągnij od jednego punktu do drugiego, aby je połączyć (albo stuknij oba). Stuknij połączenie, aby je usunąć.",
+    "kind": "Co rysujesz",
+    "noKind": "Takiego rodzaju połączenia nie ma.",
+    "notAllowed": "Tego połączenia nie wolno tu rysować.",
+    "samePort": "Połączenie potrzebuje dwóch różnych części.",
+    "unknownPort": "Tam nie ma punktu do połączenia.",
+    "pair": "Te dwa punkty do siebie nie pasują.",
+    "full": "Ten punkt nie przyjmie więcej połączeń.",
+    "twice": "Te dwa są już połączone.",
+    "locked": "Ta część jest stała — nie można do niej nic podłączyć."
+  },
+  "link": {
+    "plus": "wzmacnia",
+    "minus": "osłabia"
+  },
+  "slot": {
+    "empty": "…"
+  },
+  "cards": {
+    "hint": "Stuknij kartkę, a potem puste pole, do którego należy — albo przeciągnij ją tam.",
+    "place": "Teraz stuknij pole, do którego należy ta kartka."
+  },
+  "step": {
+    "prev": "Poprzedni krok",
+    "next": "Następny krok",
+    "of": "Krok {n} z {all}"
+  },
+  "compare": {
+    "label": "Dwa stany obok siebie",
+    "a": "Przed",
+    "b": "Po"
+  },
+  "legend": {
+    "value": "Wartość"
+  },
+  "inspect": {
+    "label": "Wartości wybranej części"
+  },
+  "value": {
+    "through": "Przepływ",
+    "across": "Różnica",
+    "reading": "Wskazanie",
+    "power": "Moc",
+    "level": "Poziom",
+    "state": "Stan"
+  }
+}

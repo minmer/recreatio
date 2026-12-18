@@ -36,6 +36,7 @@ import {
   type Axes, type DragSpec, type Live, type Num, type TapSpec
 } from './liveModel';
 import type { RawConfig } from '../part';
+import { startStepOf } from './scene/model';
 import { record } from '../../core/jsonKit';
 
 export const SHAPE_TYPES = ['rect', 'circle', 'ellipse', 'line', 'path', 'text', 'image', 'group', 'use', 'arrow', 'poly', 'plot', 'trace', 'frame', 'world'] as const;
@@ -131,6 +132,8 @@ export interface Drawing {
   readonly max: number | null;
   /** 2026-10-17 — Werte, Rechnungen, Simulation, Bedienung, Regeln — `null`: ein Bild, das nur läuft. */
   readonly live: Live | null;
+  /** 2026-12-18 — the scene step to start at (`"at"`; a show step sets it per slide) — 0 when absent. */
+  readonly at: number;
 }
 
 /** Wie viele Teile eine Zeichnung höchstens hat (mit den Teilen der Vorlagen) — und wie tief sie geschachtelt ist. */
@@ -277,7 +280,7 @@ export function readDrawing(raw: RawConfig): Drawing {
   return drawingOf({
     size: parse(raw.size), symbols: list(parse(raw.symbols)), elements: list(parse(raw.elements)), alt: raw.alt, max: parse(raw.max),
     vars: list(parse(raw.vars)), let: list(parse(raw.let)), sim: parse(raw.sim), controls: list(parse(raw.controls)), rules: list(parse(raw.rules)),
-    panel: raw.panel, world: parse(raw.world), predict: parse(raw.predict), task: parse(raw.task)
+    panel: raw.panel, world: parse(raw.world), predict: parse(raw.predict), task: parse(raw.task), at: parse(raw.at)
   });
 }
 
@@ -305,7 +308,8 @@ export function drawingOf(value: unknown): Drawing {
     symbols, elements, max,
     /* 2026-10-18 — die Teile einer Art zählen zum selben Budget wie die übrigen. */
     live: readLive({ vars: one.vars, let: one.let, sim: one.sim, controls: one.controls, rules: one.rules, panel: one.panel, predict: one.predict, task: one.task },
-      readWorld(one.world, (list) => (Array.isArray(list) ? list : []).map((c) => readShape(c, 1, budget)).filter((c): c is Shape => c !== null)))
+      readWorld(one.world, (list) => (Array.isArray(list) ? list : []).map((c) => readShape(c, 1, budget)).filter((c): c is Shape => c !== null))),
+    at: startStepOf(one.at)
   };
 }
 

@@ -145,6 +145,25 @@ export class Workshop {
   select(id: string | null): void {
     this.world.select(id);
     this.editing = null;
+    /* 2026-12-18 — a scene remembers the last tapped part (a point task). */
+    if (id !== null && this.world.scene !== null) this.world.scene.tapped = id;
+  }
+
+  /** 2026-12-18 — a new connection drawn by the learner between two ports (one move). */
+  connect(kind: string, a: string, b: string): boolean {
+    let made: Thing | null = null;
+    const done = this.mutate((w) => { made = w.connect(kind, a, b, 'hand'); return made !== null; });
+    if (made !== null) this.world.select((made as Thing).id);
+    return done;
+  }
+
+  /** 2026-12-18 — the end of dragging an element of a scene: in a ring, a grid or layers it takes its place in the order. */
+  drop(t: Thing): boolean {
+    const scene = this.world.scene;
+    if (scene === null) return false;
+    const moved = scene.dropped(t);
+    this.program.settle();
+    return moved;
   }
 
   /** Zurück und wieder vor — ohne Prüfung (der Stand war schon einmal erlaubt), `edits` mitgezählt. */

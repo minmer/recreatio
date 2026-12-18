@@ -1,0 +1,55 @@
+{
+  "state": {
+    "short": "Kurzschluss",
+    "open": "Offen — nichts fließt",
+    "floating": "Nicht verbunden",
+    "singular": "Nicht berechenbar"
+  },
+  "connect": {
+    "hint": "Von einem Punkt zum anderen ziehen, um sie zu verbinden (oder beide antippen). Eine Verbindung antippen, um sie zu entfernen.",
+    "kind": "Was gezeichnet wird",
+    "noKind": "Diese Art von Verbindung gibt es nicht.",
+    "notAllowed": "Diese Verbindung darf hier nicht gezeichnet werden.",
+    "samePort": "Eine Verbindung braucht zwei verschiedene Teile.",
+    "unknownPort": "Dort gibt es keinen Punkt zum Verbinden.",
+    "pair": "Diese beiden Punkte passen nicht zusammen.",
+    "full": "An diesem Punkt geht keine weitere Verbindung.",
+    "twice": "Diese beiden sind schon verbunden.",
+    "locked": "Dieser Teil ist fest — daran lässt sich nichts verbinden."
+  },
+  "link": {
+    "plus": "verstärkt",
+    "minus": "schwächt"
+  },
+  "slot": {
+    "empty": "…"
+  },
+  "cards": {
+    "hint": "Eine Karte antippen, dann das leere Feld, zu dem sie gehört — oder sie dorthin ziehen.",
+    "place": "Jetzt das Feld antippen, zu dem diese Karte gehört."
+  },
+  "step": {
+    "prev": "Vorheriger Schritt",
+    "next": "Nächster Schritt",
+    "of": "Schritt {n} von {all}"
+  },
+  "compare": {
+    "label": "Zwei Zustände nebeneinander",
+    "a": "Vorher",
+    "b": "Nachher"
+  },
+  "legend": {
+    "value": "Wert"
+  },
+  "inspect": {
+    "label": "Werte des gewählten Teils"
+  },
+  "value": {
+    "through": "Durchfluss",
+    "across": "Differenz",
+    "reading": "Anzeige",
+    "power": "Leistung",
+    "level": "Niveau",
+    "state": "Zustand"
+  }
+}

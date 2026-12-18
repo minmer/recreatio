@@ -22,6 +22,10 @@ export interface ThingShot {
   readonly kind: string;
   readonly parent: string | null;
   readonly props: Readonly<Record<string, number>>;
+  /** 2026-12-18 — a connection of a scene: its two ends (`id.port` or `id`). */
+  readonly ends?: readonly [string, string];
+  /** 2026-12-18 — the thing's words (scene elements made or changed by the rule kernel). */
+  readonly data?: Readonly<Record<string, string>>;
 }
 
 export interface WorldShot {
@@ -44,10 +48,18 @@ export function readShot(value: unknown): WorldShot | null {
     for (const [k, v] of Object.entries(typeof r.props === 'object' && r.props !== null ? r.props as Record<string, unknown> : {}).slice(0, 40)) {
       if (typeof v === 'number' && Number.isFinite(v)) props[k] = v;
     }
-    return [{ id: r.id.slice(0, 32), kind: r.kind.slice(0, 32), parent: typeof r.parent === 'string' ? r.parent.slice(0, 32) : null, props }];
+    const ends = Array.isArray(r.ends) && r.ends.length === 2 && r.ends.every((e) => typeof e === 'string' && e.length <= 70) ? [r.ends[0] as string, r.ends[1] as string] as const : null;
+    return [{ id: r.id.slice(0, 32), kind: r.kind.slice(0, 32), parent: typeof r.parent === 'string' ? r.parent.slice(0, 32) : null, props, ...(ends === null ? {} : { ends }), ...dataOf(r.data) }];
   });
   return things.length === 0 ? null : { things };
 }
+
+const dataOf = (v: unknown): { data?: Record<string, string> } => {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return {};
+  const data: Record<string, string> = {};
+  for (const [k, x] of Object.entries(v as Record<string, unknown>).slice(0, 12)) if (typeof x === 'string' && k.length <= 32) data[k] = x.slice(0, 120);
+  return Object.keys(data).length === 0 ? {} : { data };
+};
 
 /** Was eine Welt melden kann — wie die Fehler des Programms. */
 export interface WorldProblem {
@@ -102,6 +114,10 @@ export interface Thing {
   lock: true | ReadonlySet<string>;
   /** Je Ereignis der Art: scharf (wartet darauf, wahr zu werden)? */
   armed: boolean[];
+  /** 2026-12-18 — a connection of a scene: its two ends (`id.port` or `id`) — `null`: an element. */
+  ends: readonly [string, string] | null;
+  /** 2026-12-18 — the thing's words (`data`), also in its env under their names. */
+  data: Record<string, string>;
 }
 
 /** Eine Rechnung eines Dings, an ihrer Stelle in der Reihenfolge. */

@@ -46,6 +46,7 @@ import { t, texts } from '../../core/i18n';
 import type { Shape } from './drawing';
 import { clamp } from './motion';
 import { isObject, record } from '../../core/jsonKit';
+import { portRef, readKindScene, readWorldScene, type KindScene, type WorldScene } from './scene/model';
 
 /** Ein Name, wie er in einem Ausdruck stehen darf: Buchstaben (auch ą, ę…), Ziffern, Unterstrich — nicht vorn eine Ziffer. */
 export const NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
@@ -692,6 +693,8 @@ export interface KindSpec {
   readonly brief: string;
   /** 2026-10-18 — ein Ding, an dem man etwas ändern darf, trägt einen gestrichelten Ring (`false`: die Art zeigt es selbst, mit `can`). */
   readonly mark: boolean;
+  /** 2026-12-18 — the scene words of the kind (ports, network role, connection) — `null`: none (`scene/model.ts`). */
+  readonly scene: KindScene | null;
 }
 
 /** Ein Ding der Welt, wie es dasteht: Art, Elternteil, Eigenschaften (auch per Zufall oder als Rechnung), was gesperrt ist. */
@@ -705,6 +708,12 @@ interface ThingSpec {
   readonly exprs: Readonly<Record<string, string>>;
   /** `true`: nichts lässt sich ändern (nicht ziehen, nicht entfernen); eine Liste: diese Eigenschaften nicht. */
   readonly lock: true | readonly string[];
+  /** 2026-12-18 — the element's own words (a card, a relation's label) — `''`: none. */
+  readonly text: string;
+  /** 2026-12-18 — a connection: its two ends ("id.port" or "id") — `null`: not a connection. */
+  readonly ends: readonly [string, string] | null;
+  /** 2026-12-18 — words and dates of the element (`"data": { "date": "0030-03-25" }`) — read by the rule kernel and by expressions. */
+  readonly data: Readonly<Record<string, string>>;
 }
 
 /** Was in dieser Welt überhaupt erlaubt ist — enger als die Arten es zulassen (ein Rätsel), nie weiter. */
@@ -740,12 +749,14 @@ export interface WorldSpec {
    * nichts hinzukommt oder wegfällt und es höchstens sechs sind (ein Rätsel).
    */
   readonly list: boolean | null;
+  /** 2026-12-18 — the scene words of the world (space, kernel, look, callouts, cards, steps) — `null`: not a scene. */
+  readonly scene: WorldScene | null;
 }
 
 const ALLOW_ALL: WorldAllow = { add: true, remove: true, copy: true, edit: true, drag: true, roots: [] };
 
 /** Die Schlüssel eines Dings, die keine Eigenschaften sind. */
-const THING_KEYS = new Set(['id', 'kind', 'parent', 'lock']);
+const THING_KEYS = new Set(['id', 'kind', 'parent', 'lock', 'text', 'a', 'b', 'data']);
 
 function readProp(value: unknown): PropSpec | null {
   const one = record(value);
@@ -808,7 +819,18 @@ function readKind(value: unknown, shapesOf: (list: unknown) => Shape[]): KindSpe
     const digits = finite(r.digits);
     return v === null ? [] : [{ label: line(r.label, LIVE_LIMITS.label), value: v, unit: line(r.unit, 16), digits: digits === null ? null : Math.round(clamp(digits, 0, 6)), show: exprOf(r.show) }];
   });
-  const drag = isObject(one.drag) ? assignsOf(one.drag) : null;
+  let drag = isObject(one.drag) ? assignsOf(one.drag) : null;
+  /* 2026-12-18 — a scene element has a place (x, y: implicit props — an author pin, or the layout's); `can.drag` moves it. */
+  const scene = readKindScene(one);
+  if (scene !== null && scene.link === null) {
+    for (const axis of ['x', 'y']) {
+      if (!names.has(axis) && props.length < LIVE_LIMITS.props) {
+        names.add(axis);
+        props.push({ name: axis, value: 0, min: null, max: null, step: null, unit: '', label: '', apart: null, new: null, when: null, quiet: true });
+      }
+    }
+    if (scene.drag && (drag === null || Object.keys(drag).length === 0)) drag = { x: 'px', y: 'py' };
+  }
   return {
     name,
     label: line(one.label, LIVE_LIMITS.label) || name,
@@ -823,10 +845,21 @@ function readKind(value: unknown, shapesOf: (list: unknown) => Shape[]): KindSpe
     readouts,
     children: Math.round(clamp(finite(one.children) ?? 24, 0, LIVE_LIMITS.things)),
     brief: line(one.brief, LIVE_LIMITS.label),
-    mark: one.mark !== false
+    mark: one.mark !== false,
+    scene
   };
 }
 
+
+/** 2026-12-18 — the words of a thing: names → short texts (at most 12). */
+function dataOf(value: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(record(value)).slice(0, 12)) {
+    const name = nameOf(k);
+    if (name !== null && (typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v)))) out[name] = String(v).trim().slice(0, 120);
+  }
+  return out;
+}
 
 /** Eine Kennung eines Dings: kurz, ohne Leerzeichen, nicht wie eine Beziehung. */
 const idOf = (value: unknown): string | null => {
@@ -856,7 +889,14 @@ function readThing(value: unknown, kinds: ReadonlyMap<string, KindSpec>): ThingS
     }
   }
   const lock = one.lock === true ? true as const : Array.isArray(one.lock) ? one.lock.filter((x): x is string => typeof x === 'string' && known.has(x)) : [];
-  return { id, kind: kind.name, parent: idOf(one.parent), props, random, exprs, lock };
+  /* 2026-12-18 — a connection needs both ends; it hangs on nothing. */
+  const a = portRef(one.a);
+  const b = portRef(one.b);
+  const isLink = kind.scene?.link != null;
+  if (isLink && (a === null || b === null)) return null;
+  const end = (r: readonly [string, string]) => (r[1] === '' ? r[0] : `${r[0]}.${r[1]}`);
+  const ends = isLink && a !== null && b !== null ? [end(a), end(b)] as const : null;
+  return { id, kind: kind.name, parent: isLink ? null : idOf(one.parent), props, random, exprs, lock, text: line(one.text, 120), ends, data: dataOf(one.data) };
 }
 
 /**
@@ -890,12 +930,16 @@ export function readWorld(value: unknown, shapesOf: (list: unknown) => Shape[]):
     }
     return true;
   });
+  /* 2026-12-18 — a connection whose end names no element (or names another connection) falls away. */
+  const elementIds = new Set(kept.filter((t) => t.ends === null).map((t) => t.id));
+  const joined = kept.filter((t) => t.ends === null || t.ends.every((e) => elementIds.has(e.split('.')[0])));
+  const scene = readWorldScene(value) ?? (kinds.some((k) => k.scene !== null) ? readWorldScene({ space: { kind: 'free' }, allow: value.allow }) : null);
   const allow = record(value.allow);
   const flag = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
   const limits = record(value.limits);
   return {
     kinds,
-    things: kept,
+    things: joined,
     allow: {
       add: flag(allow.add, ALLOW_ALL.add), remove: flag(allow.remove, ALLOW_ALL.remove), copy: flag(allow.copy, ALLOW_ALL.copy),
       edit: flag(allow.edit, ALLOW_ALL.edit), drag: flag(allow.drag, ALLOW_ALL.drag),
@@ -912,6 +956,7 @@ export function readWorld(value: unknown, shapesOf: (list: unknown) => Shape[]):
     }),
     save: value.save === true,
     hint: line(value.hint, LIVE_LIMITS.say),
-    list: typeof value.list === 'boolean' ? value.list : null
+    list: typeof value.list === 'boolean' ? value.list : null,
+    scene
   };
 }

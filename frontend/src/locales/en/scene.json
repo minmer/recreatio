@@ -1,0 +1,55 @@
+{
+  "state": {
+    "short": "Short circuit",
+    "open": "Open — nothing flows",
+    "floating": "Not connected",
+    "singular": "Cannot be computed"
+  },
+  "connect": {
+    "hint": "Drag from one point to another to connect them (or tap both). Tap a connection to remove it.",
+    "kind": "What to draw",
+    "noKind": "This kind of connection does not exist.",
+    "notAllowed": "This connection may not be drawn here.",
+    "samePort": "A connection needs two different parts.",
+    "unknownPort": "There is no point to connect there.",
+    "pair": "These two points do not fit together.",
+    "full": "This point takes no more connections.",
+    "twice": "These two are already connected.",
+    "locked": "This part is fixed — nothing can be connected to it."
+  },
+  "link": {
+    "plus": "reinforces",
+    "minus": "weakens"
+  },
+  "slot": {
+    "empty": "…"
+  },
+  "cards": {
+    "hint": "Tap a card, then the empty field it belongs to — or drag it there.",
+    "place": "Now tap the field where this card belongs."
+  },
+  "step": {
+    "prev": "Previous step",
+    "next": "Next step",
+    "of": "Step {n} of {all}"
+  },
+  "compare": {
+    "label": "Two states side by side",
+    "a": "Before",
+    "b": "After"
+  },
+  "legend": {
+    "value": "Value"
+  },
+  "inspect": {
+    "label": "Values of the chosen part"
+  },
+  "value": {
+    "through": "Flow through",
+    "across": "Difference across",
+    "reading": "Reading",
+    "power": "Power",
+    "level": "Level",
+    "state": "State"
+  }
+}
