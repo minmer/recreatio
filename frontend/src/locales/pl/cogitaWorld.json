@@ -66,9 +66,7 @@
     "again": "Jeszcze raz",
     "close": "Wróć",
     "serverOld": "Przebiegi będą możliwe po aktualizacji serwera.",
-    "locked": "Najpierw niech każda karta pojawi się raz i zdobądź miejsca przed tym.",
     "saving": "Zapisywanie przebiegu…",
-    "perfect": "Mistrzowsko",
     "restart": "Zacznij od nowa",
     "restartSays": "Pomyłka? Możesz zacząć przebieg od nowa — aby zdobyć go bez żadnego błędu.",
     "lostTitle": "Ten przebieg nie da już wyższego poziomu",
@@ -96,10 +94,7 @@
     },
     "conquered": "Zdobyte",
     "conqueredNow": "Zdobyte: {names}",
-    "noRoute": "Żadna ścieżka nie prowadzi tu jeszcze ze startu",
     "empty": "Jeszcze brak miejsc: miejsce to temat, który pytania wskazują w „about”.",
-    "computing": "Układanie mapy…",
-    "relay": "Ułóż mapę od nowa",
     "places": "Wszystkie miejsca ({count})",
     "fullOn": "Pełny ekran",
     "fullOff": "Zamknij pełny ekran",
@@ -110,43 +105,7 @@
     "pageOn": "Cała strona",
     "fullSays": "Cały ekran — Esc wraca do całej strony",
     "pageSays": "Mapa wypełnia okno przeglądarki; Esc ją zamyka",
-    "forkOf": "Rozwidlenie na „{line}”",
-    "gateOf": "Brama „{line}”",
-    "junctionBefore": {
-      "one": "{count} slajd, potem",
-      "few": "{count} slajdy, potem",
-      "many": "{count} slajdów, potem",
-      "other": "{count} slajdu, potem"
-    },
-    "junctionWays": {
-      "one": "rozwidlenie: {count} droga",
-      "few": "rozwidlenie: {count} drogi",
-      "many": "rozwidlenie: {count} dróg",
-      "other": "rozwidlenie: {count} drogi"
-    },
-    "junctionGate": {
-      "one": "brama: {count} wieża",
-      "few": "brama: spotykają się {count} wieże",
-      "many": "brama: spotyka się {count} wież",
-      "other": "brama: spotyka się {count} wieży"
-    },
-    "needsFirst": {
-      "one": "Zamknięta — najpierw {count} wieża:",
-      "few": "Zamknięta — najpierw {count} wieże:",
-      "many": "Zamknięta — najpierw {count} wież:",
-      "other": "Zamknięta — najpierw {count} wieży:"
-    },
-    "reqOpen": {
-      "one": "{count} otwarta teraz",
-      "few": "{count} otwarte teraz",
-      "many": "{count} otwartych teraz",
-      "other": "{count} otwartej teraz"
-    },
     "failed": "Nie udało się ułożyć mapy tego świata.",
-    "trail": "Droga powrotna",
-    "trailClose": "Zamknij drogę powrotną",
-    "laneKnown": "nic nowego — jego karty już znasz",
-    "laneLocked": "jeszcze zamknięta",
     "lightLabel": "Kolory mapy",
     "light": {
       "day": "Pora dnia (według zegara)",
@@ -172,9 +131,6 @@
       "many": "{count} kart",
       "other": "{count} karty"
     },
-    "levelOf": "Poziom {level} z {levels}",
-    "partOf": "Część: {name}",
-    "knowledge": "Wiedza",
     "dot": {
       "green": "aktualna",
       "yellow": "wkrótce powtórka",
@@ -183,74 +139,28 @@
     "review": "Powtórz",
     "reviewN": "Powtórz ({count})",
     "conquer": "Zdobywanie",
-    "conquerFirst": "Najpierw zdobądź",
-    "orderTotal": {
-      "one": "razem {count} karta",
-      "few": "razem {count} karty",
-      "many": "razem {count} kart",
-      "other": "razem {count} karty"
-    },
-    "moreN": "i jeszcze {count}",
-    "neverSeen": {
-      "one": "{count} karta jeszcze się nie pojawiła",
-      "few": "{count} karty jeszcze się nie pojawiły",
-      "many": "{count} kart jeszcze się nie pojawiło",
-      "other": "{count} karty jeszcze się nie pojawiło"
-    },
-    "whereFrom": "skąd je wziąć:",
-    "noSlide": "bez slajdu — ucz się bezpośrednio",
-    "openNow": "otwarte teraz",
-    "needs": "wymaga: {what}",
     "learnDirectlyN": "Ucz się bezpośrednio ({count})",
-    "linesHere": "Ścieżki tutaj",
-    "station": "Rozdroże",
-    "noLines": "Żadna ścieżka tędy nie prowadzi — ucz się kart bezpośrednio.",
-    "directions": "Stąd",
     "choose": "Wybierz",
-    "details": "Szczegóły",
     "travel": "Odkryj",
     "travelAgain": "Odkryj jeszcze raz",
-    "travelled": "odkryty",
     "slides": {
       "one": "{count} slajd",
       "few": "{count} slajdy",
       "many": "{count} slajdów",
       "other": "{count} slajdu"
     },
-    "ticket": "Wstęp",
-    "ticketOk": "Wstęp otwarty",
-    "ticketMissing": "Brak wstępu",
-    "ticketUnknown": "Niespełnione — nieznany warunek",
-    "reviewOnly": "Tylko powtórka",
     "newCards": {
       "one": "{count} nowa karta",
       "few": "{count} nowe karty",
       "many": "{count} nowych kart",
       "other": "{count} nowej karty"
     },
-    "branch": "Odgałęzienie: {label}",
     "back": "powrót do: {name}",
-    "leadMe": "Prowadź mnie tutaj",
-    "mySettings": "Moje ustawienia",
-    "openEntry": "Otwórz wpis",
-    "homeSays": "Ścieżki, które tu się zaczynają",
     "backToMap": "Wróć do mapy",
     "mapShort": "Mapa",
     "nothing": "Tu nie ma teraz nic do nauki.",
-    "more": "Więcej o tym miejscu",
-    "conquerStart": "Ta ścieżka zaczyna się w: {name} — najpierw zdobądź tę wieżę.",
-    "showPlace": "Pokaż",
-    "towerFirst": "najpierw zdobądź wieżę startową",
-    "reachStart": "Ta ścieżka zaczyna się w: {name} — najpierw osiągnij poziom {level} tej wieży.",
-    "towerFirstLevel": "najpierw poziom {level} wieży startowej",
     "prepareN": "Najpierw powtórz, czego nie znam ({count})",
     "conquerSays": "Odpowiedz na wszystkie karty ({count}) — to zdobywa wieżę",
-    "requiresFirst": {
-      "one": "Najpierw zdobądź {count} wieżę:",
-      "few": "Najpierw zdobądź {count} wieże:",
-      "many": "Najpierw zdobądź {count} wież:",
-      "other": "Najpierw zdobądź {count} wieży:"
-    },
     "req": {
       "done": "zdobyta",
       "open": "otwarta",
@@ -263,38 +173,11 @@
       "many": "Padnie każde z {all} pytań — {count} z nich nie zadano ci jeszcze nigdy.",
       "other": "Padnie każde z {all} pytań — {count} z nich nie zadano ci jeszcze nigdy."
     },
-    "questionsN": {
-      "one": "{count} pytanie",
-      "few": "{count} pytania",
-      "many": "{count} pytań",
-      "other": "{count} pytania"
-    },
-    "styles": {
-      "one": "{count} sposób wyjaśnienia",
-      "few": "{count} sposoby wyjaśnienia",
-      "many": "{count} sposobów wyjaśnienia",
-      "other": "{count} sposobu wyjaśnienia"
-    },
-    "gateFrom": "Tu spotykają się drogi z: {names}.",
     "explore": "Odkryj",
     "conquerDirect": "Zdobądź od razu",
-    "statKnown": "umiem",
-    "statLearning": "w nauce",
-    "statNew": "nowe",
-    "statDue": "do powtórki",
     "askButton": "? {name}",
     "roadButton": "→ {name}",
-    "conquerFully": "Zdobądź w pełni",
-    "knowledgeShare": "Wiedza: {pct}% ({state})",
-    "remedial": {
-      "one": "{count} krok pomocy po złych odpowiedziach (nie liczy się)",
-      "few": "{count} kroki pomocy po złych odpowiedziach (nie liczą się)",
-      "many": "{count} kroków pomocy po złych odpowiedziach (nie liczą się)",
-      "other": "{count} kroku pomocy po złych odpowiedziach (nie liczą się)"
-    },
-    "travelNow": "Przejdź tę ścieżkę teraz",
-    "travelNowShort": "Idź teraz",
-    "travelNowSays": "Zacznij opowieść od razu, bez pytań przed nią — powtórzyć możesz później"
+    "conquerFully": "Zdobądź w pełni"
   },
   "nav": {
     "target": "Cel: {name}",
@@ -317,7 +200,6 @@
     "costSame": "ten sam wysiłek",
     "end": "Zakończ nawigację",
     "arrived": "Jesteś na miejscu: {name}",
-    "startHere": "Następny krok",
     "runAll": "wszystko dobrze za pierwszym razem: od razu do poziomu {upTo}",
     "review": "Powtórka przed odkrywaniem: {to}",
     "runUnseen": {
@@ -380,7 +262,6 @@
     "cardsTaughtByUnit": "Karty bez własnego slajdu ({count} w wieżach: {towers}) uczą slajdy opowieści ich wieży jako całość — zamierzone: {names}",
     "lineStartsMid": "Ścieżki zaczynające się w środku świata ({count}), przy wieży, której wymaga ich część — zamierzone, gdy część buduje na wcześniejszych wieżach: {names}",
     "noRoute": "Nie znaleziono drogi — narysowana prosto: {names}",
-    "mislabelledRegion": "Obszar koloru nazwany od tematu, który nie jest jego środkiem: „{name}” (środek: {names}) — nadaj mu nazwę w widoku",
     "unitMissing": "Część opowieści nie istnieje: {names}"
   },
   "way": {
@@ -391,12 +272,6 @@
       "run": "Zdobycie",
       "know": "Utrwalenie",
       "target": "Cel"
-    },
-    "preview": {
-      "one": "Droga tutaj: {count} część",
-      "few": "Droga tutaj: {count} części",
-      "many": "Droga tutaj: {count} części",
-      "other": "Droga tutaj: {count} części"
     },
     "title": "Droga do: {name}",
     "finish": "Zakończ drogę",
@@ -423,7 +298,6 @@
       "run": "Pokaż, co umiesz — tak zdobywa się wieżę."
     },
     "start": "Przejdź do kroku",
-    "stepButton": "Krok {n}: {kind}",
     "arrivedHead": "Cel osiągnięty — droga ukończona",
     "exit": "Zakończ",
     "goHere": "Przejdź tutaj",
@@ -488,8 +362,7 @@
       "many": "Powtórz {count} kart",
       "other": "Powtórz {count} karty"
     },
-    "repeatRun": "Powtórka: karty poniżej {pct} %",
-    "nothing": "Żadna karta poniżej {pct} %"
+    "repeatRun": "Powtórka: karty poniżej {pct} %"
   },
   "placement": {
     "title": "Sprawdź, ile już umiesz",
@@ -565,7 +438,6 @@
     "stay": "Zostaw jako część strony"
   },
   "paths": {
-    "hereTitle": "Pytania tutaj",
     "status": {
       "new": "nie zaczęte",
       "going": "w drodze",
@@ -588,87 +460,23 @@
     "back": "Wstecz",
     "close": "Zamknij przewodnik",
     "done": "Gotowe",
-    "sample": "Postęp w przewodniku jest udawany — twój własny się nie zmienia.",
-    "tapHere": "Kliknij tutaj",
-    "skipDo": "Pomiń klikanie",
-    "welcome": {
-      "title": "Mapa wiedzy",
-      "text": "Wiedza nie jest listą rozdziałów, tylko krajobrazem: tematy zależą od siebie, a żeby zrozumieć jeden, trzeba znać inne. Ta mapa pokazuje te zależności. Dzięki temu w każdej chwili widać, co już umiesz, co możesz zacząć teraz i ile drogi zostało do celu. Przewodnik prowadzi po twojej własnej mapie: klikasz to, co pokazuje, a potem czytasz, co to jest i dlaczego działa właśnie tak."
-    },
-    "home": {
-      "title": "Start",
-      "do": "Kliknij dom — to pulsujące miejsce na mapie.",
-      "text": "Dom to punkt wyjścia. Opowieści, które z niego wychodzą, niczego nie zakładają — od nich można zacząć bez żadnej wiedzy. Dom jest też miejscem powrotu. Stąd powtarzasz naraz wszystko, co już było (sam wybierasz, jak dobrze ma być znane, żeby się nie powtarzało), widzisz drogi, które dają coś nowego, i otwierasz znowu ten przewodnik."
-    },
-    "tower": {
-      "title": "Wieża = temat",
-      "do": "Kliknij wskazaną wieżę.",
-      "text": "Wieża to jeden temat: kilkanaście pytań, które razem sprawdzają, czy go rozumiesz. Kolor oznacza dziedzinę. Wysokość mówi, ile kart dzieli cię od zdobycia tej wieży — łącznie z wieżami, których ona wymaga — więc uczciwie pokazuje, ile pracy jest przed tobą. Blada wieża to temat, z którego nic jeszcze nie było. Z każdą poznaną kartą wieża nabiera koloru i maleje. Po kliknięciu nad wieżą stoją tylko te przyciski, które teraz mają sens."
-    },
-    "path": {
-      "title": "Ścieżka = opowieść",
-      "do": "Kliknij podświetloną ścieżkę (albo jej znacznik).",
-      "text": "Ścieżka to opowieść: slajdy i pytania, które wyjaśniają temat, zanim zostanie sprawdzony. Wieże i ścieżki są rozdzielone celowo. Wieża mówi, CO trzeba umieć; ścieżka — JAK można się tego nauczyć. Do jednej wieży może prowadzić kilka opowieści, a jedna opowieść może wprowadzać karty kilku wież, więc tę samą wiedzę można zdobyć różnymi drogami. Ciągła linia znaczy: możesz iść. Przerywana z kłódką: opowieść zakłada wiedzę, której jeszcze nie ma. Strzałka pokazuje kierunek, a na wybranej ścieżce kropki to slajdy (●) i pytania (◆)."
-    },
-    "started": {
-      "title": "W drodze",
-      "text": "Tak wygląda opowieść w połowie: ścieżka jest pokolorowana do ostatniego oglądanego slajdu, a wieża nabrała koloru i zmalała o karty, które już były. Naukę można przerwać w każdym miejscu — mapa pamięta, gdzie się skończyła, i stamtąd się wraca."
-    },
-    "level": {
-      "title": "Zdobywanie",
-      "text": "Poznać karty to nie to samo, co opanować temat. Dlatego wieżę zdobywa się w przebiegu: każda karta raz, w losowej kolejności, bez wyjaśnień z opowieści. Każdy z {levels} poziomów stawia wyższe wymagania i zapala kolejny łuk na górze wieży. Nie trzeba zdobywać najwyższego poziomu, żeby iść dalej: drogi z wieży otwierają się od poziomu, który ustawił autor kursu, a wyższe poziomy pokazują tylko, jak pewnie temat siedzi. Gwiazdka (wszystko dobrze za pierwszym razem) też nie jest warunkiem — to wyróżnienie, które pokazuje, co jeszcze można osiągnąć."
-    },
-    "conquered": {
-      "title": "Zdobyta",
-      "text": "Zdobyta wieża jest płaska: nie ma w niej już nic do nauczenia, więc nie zasłania dalszych tematów. Flaga oznacza zdobycie, gwiazdka — przebieg bez jednego błędu za pierwszym razem. Kropka w środku mówi, jak świeża jest wiedza: zielona — świeża, żółta — wkrótce powtórka. Dopiero zdobyta wieża otwiera drogi, które na niej budują, bo dalsze tematy zakładają, że ten jest opanowany.",
-      "text0": "Gdy znasz wszystkie karty wieży, jest zdobyta i płaska: nie ma w niej już nic do nauczenia, więc nie zasłania dalszych tematów. Kropka w środku mówi, jak świeża jest wiedza: zielona — świeża, żółta — wkrótce powtórka, pomarańczowa — czas powtórzyć (wtedy nad wieżą stoi „Powtórz”). Dopiero zdobyta wieża otwiera drogi, które na niej budują."
-    },
-    "due": {
-      "title": "Do powtórki",
-      "text": "Pamięć słabnie z czasem — to normalne, nie błąd. Powtórka daje najwięcej wtedy, gdy wiedza zaczyna się zacierać: kropka robi się wtedy pomarańczowa, a nad wieżą pojawia się „Powtórz”. Każda dobra powtórka wydłuża czas do następnej. Powtarzane są tylko zdobyte wieże, żeby powtórki nie zalewały tematów jeszcze w nauce. I jeszcze jedno: gdy wybierasz dłuższą drogę, a po drodze są karty, które według systemu mogły się już zatrzeć, droga zaczyna się od ich krótkiej powtórki — zanim zbudujesz na nich coś nowego, sprawdzasz, czy je jeszcze pamiętasz."
-    },
-    "onward": {
-      "title": "Dalsze drogi",
-      "do": "Kliknij zdobytą wieżę.",
-      "text": "Nad zdobytą wieżą stoją drogi, które z niej wychodzą i dają coś nowego — nowe karty albo wieżę, której jeszcze brakuje. Drogi już przebyte albo niczego niewnoszące są pomijane, żeby wybór był prosty. Najechanie na drogę podświetla ją na mapie. Kiedy coś jest do powtórki, obok stoi „Powtórz” w kolorze tego, jak bardzo jest potrzebne."
-    },
-    "locked": {
-      "title": "Wieża, która czeka",
-      "do": "Kliknij wysoką wieżę stojącą na krążkach.",
-      "text": "Ta wieża wymaga innych tematów. Krążki pod nią to wieże, których jeszcze brakuje — dolny jest pierwszy do zrobienia. Wymagania nie są przeszkodą dla zasady: pytania tej wieży zakładają tamtą wiedzę i bez niej byłyby zgadywaniem. „Odkryj” układa najkrótszą drogę przez brakujące tematy i prowadzi krok po kroku. „Zdobądź od razu” pozwala spróbować bez tej drogi — jeśli coś już umiesz z innych źródeł, nie musisz tego udowadniać dwa razy."
-    },
-    "fork": {
-      "title": "Rozwidlenie",
-      "do": "Kliknij wskazane rozwidlenie.",
-      "text": "Tu opowieść się dzieli: różne odgałęzienia opowiadają o tym samym inaczej albo prowadzą do różnych tematów. Wybierasz jedno; do pozostałych możesz wrócić później — nic nie przepada."
-    },
-    "sign": {
-      "title": "Drogowskaz",
-      "do": "Kliknij drogowskaz.",
-      "text": "Drogowskaz to pytanie, na które odpowiada kilka kroków mapy naraz, na przykład „Kim był…?”. Stoi tam, gdzie ta droga się zaczyna. Kliknięcie prowadzi po kolei przez wszystkie potrzebne opowieści i wieże, a na końcu można sprawdzić, czy odpowiedź jest już jasna."
-    },
-    "way": {
-      "title": "Prowadzenie",
-      "do": "Kliknij jeszcze raz wysoką wieżę, a potem „Odkryj” nad nią.",
-      "text": "„Odkryj” (albo podwójne kliknięcie wieży) wybiera wieżę jako cel i włącza prowadzenie. Teraz widzisz całą drogę do niej: jasne ścieżki to to, co jeszcze przed tobą, łuki w powietrzu pokazują, jakich tematów ona wymaga, a kamera pokazuje całą mapę, żeby nic z drogi nie było zakryte. Na dole ta sama droga pojawia się jako pasek kroków; każdy krok zapowiada, co się stanie, i daje wybór — przejść, pominąć albo przywrócić pominięty. Pomijanie jest dozwolone celowo: czasem chcesz od razu do konkretnego miejsca, a resztę uzupełnisz później. Podwójne kliknięcie w puste miejsce kończy prowadzenie; postęp zostaje."
-    },
-    "views": {
-      "title": "Widoki",
-      "text": "U góry widoki zawężają mapę: Co umiem, Do odkrycia (co można zacząć teraz), Do powtórki, Luki. „Sprawdź, co wiesz” zadaje najważniejsze pytania każdego tematu i pokazuje luki — dobry początek, jeśli coś już umiesz. Przewodnik otworzysz znowu, klikając dom."
-    },
-    "steps": {
-      "title": "Kroki drogi",
-      "do": "Kliknij jeden z kroków na pasku na dole.",
-      "text": "Każda droga jest rozpisana na kroki: opowieść (czytanie slajdów), utrwalenie (karty, których żadna opowieść nie wprowadza), powtórka i zdobycie wieży. Nad bieżącym krokiem stoi „Przejdź do kroku”. Kliknięty krok pokazuje na mapie, gdzie leży, i daje wybór: „Przejdź tutaj” zaczyna go od razu, nawet przed wcześniejszymi, a „Pomiń” go wyszarza — zostaje na swoim miejscu i można go przywrócić tym samym kliknięciem („Przywróć”). Spróbuj na pasku: pomiń krok i przywróć go. „≡” pokazuje całą drogę z jej rozwidleniami, a „Zakończ” zatrzymuje drogę bez utraty postępu."
-    },
-    "placement": {
-      "title": "Sprawdzanie tego, co już umiesz",
-      "do": "Kliknij wieżę z przerywanym pierścieniem.",
-      "text": "Nie każdy zaczyna od zera. Sprawdzanie („Sprawdź, ile już umiesz”, na początku kursu albo opowieści) zadaje prawdziwe pytania z wież, które da się teraz zaliczyć — na mapie są kolorowe, reszta szara. Wieża zaliczona w ten sposób ma przerywany pierścień: liczy się jako przejezdna, otwiera wszystko, co na niej buduje, a jej karty, o które nie zapytano, przychodzą później w powtórkach. Są dwa sposoby. Adaptacyjnie: kilka pytań na wieżę — kilka dobrych odpowiedzi z rzędu zalicza ją, kilka błędów kończy; szybko i dużo wież naraz, ale to oszacowanie. Do poziomu: każda wieża pytana jak prawdziwe zdobycie wybranego poziomu — wolniej, ale wieża jest naprawdę zdobyta i nic nie trzeba powtarzać."
-    },
-    "arcs": {
-      "title": "Łuki w powietrzu",
-      "text": "Szare łuki nad mapą to nie drogi, tylko zależności: pokazują, skąd pochodzi wiedza potrzebna tej wieży albo potrzebna, żeby wejść na jakąś ścieżkę. Łuk biegnie od wieży, którą trzeba znać, do wieży (albo bramy na ścieżce), która jej wymaga; strzałka na końcu pokazuje kierunek. Przerywany łuk znaczy, że tej wiedzy jeszcze brakuje; ciągły — że wymaganie jest spełnione. Łuki są w powietrzu celowo: po ziemi się chodzi (ścieżki), a w powietrzu widać tylko to, co trzeba umieć wcześniej. Pojawiają się, gdy klikniesz wieżę, rozwidlenie albo wybierzesz cel."
+    "step": {
+      "island": {
+        "title": "Cała wyspa",
+        "text": "To twój świat widziany z góry. Regiony grupują tematy, które do siebie należą, a w nich stoją wieże. Przeciągnij, żeby się przesunąć; przewiń lub rozsuń palce, żeby przybliżyć."
+      },
+      "region": {
+        "title": "Region",
+        "text": "Dotknij regionu, żeby wejść do środka. Jego odznaka pokazuje, ile już jest twoje, a panel wylicza, co zawiera."
+      },
+      "tower": {
+        "title": "Wieża to temat",
+        "text": "Jej wysokość to praca, która jeszcze przed tobą, a kolor wypełnia się w miarę nauki. Dotknij wieży, żeby zobaczyć, co możesz z nią zrobić: zacząć ją, powtórzyć albo pójść głębiej."
+      },
+      "legend": {
+        "title": "Objaśnienie znaków",
+        "text": "Przycisk ? objaśnia każdy znak na mapie. Otwórz go, gdy nie wiesz, na co patrzysz."
+      }
     }
   },
   "full": {
@@ -677,23 +485,6 @@
     "level": "Poziom {level}",
     "star": "Mistrzowsko — wszystkie karty dobrze za pierwszym razem (wszystkie poziomy naraz)",
     "how": "Przebieg podnosi o każdy poziom, którego regułę spełni. Jedna pomyłka nie przekreśla nauki: każda odpowiedź liczy się dla twojej wiedzy."
-  },
-  "tags": {
-    "label": "Temat",
-    "all": "Wszystkie tematy",
-    "count": "{done}/{total}",
-    "countTitle": "Zdobyte wieże: {done} z {total}",
-    "tree": "Tematy tego świata",
-    "crumbs": "Wybrany temat",
-    "start": "Zacznij od:",
-    "refine": "Zawęź:",
-    "more": {
-      "one": "+{count} kolejny",
-      "few": "+{count} kolejne",
-      "many": "+{count} kolejnych",
-      "other": "+{count} kolejnych"
-    },
-    "showAll": "Pokaż wszystkie tematy (także te, w których nic nie jest jeszcze osiągalne)"
   },
   "menu": {
     "open": "Menu mapy",
@@ -714,15 +505,6 @@
     "saveFirst": "Najpierw zapisz sposób wyświetlania; potem otworzy się jako mapa świata.",
     "open": "Otwórz mapę świata",
     "leadThere": "Prowadź na mapie świata"
-  },
-  "implied": {
-    "known": "znane przez to, co na tym buduje — nie przez własne odpowiedzi",
-    "some": {
-      "one": "{count} karta pominięta: znasz to, co na niej buduje",
-      "few": "{count} karty pominięte: znasz to, co na nich buduje",
-      "many": "{count} kart pominiętych: znasz to, co na nich buduje",
-      "other": "{count} karty pominięte: znasz to, co na nich buduje"
-    }
   },
   "graphics": {
     "title": "Grafika",

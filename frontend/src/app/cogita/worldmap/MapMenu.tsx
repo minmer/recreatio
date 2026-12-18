@@ -16,7 +16,7 @@ interface MapMenuMode {
   readonly label: string;
 }
 
-export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, full = null, onExit, classBody, teaching, classes = [], live = null, contest = null, parts = null, mapCheck = null, t }: {
+export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, full = null, onExit, classBody, teaching, classes = [], live = null, contest = null, parts = null, mapCheck = null, onTour = null, t }: {
   modes: readonly MapMenuMode[];
   shown: string;
   onMode: (key: string) => void;
@@ -41,6 +41,8 @@ export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, ful
   parts?: { readonly now: string; readonly onPick: () => void } | null;
   /** Authors only: the map check (regions, sources, the layers' warnings) shown under the map. */
   mapCheck?: { readonly on: boolean; readonly toggle: () => void } | null;
+  /** The map guide: the four-step tour on the real map (a learner, nothing else going on). */
+  onTour?: (() => void) | null;
   t: T;
 }) {
   const [open, setOpen] = useState(false);
@@ -76,6 +78,13 @@ export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, ful
               ))}
             </div>
           </section>
+          {onTour != null && (
+            <section className="cg-wm-menusec" data-world-menu-tour="">
+              <div className="cg-wm-menulist">
+                <button type="button" className="cg-wm-menuitem" onClick={pick(onTour)} data-world-map-tour="">{t('cogitaWorld.tour.start')}</button>
+              </div>
+            </section>
+          )}
           {mapCheck !== null && (
             <section className="cg-wm-menusec" data-world-menu-map="">
               <div className="cg-wm-menulist">

@@ -64,9 +64,7 @@
     "again": "Once more",
     "close": "Back",
     "serverOld": "Runs will be possible once the server is updated.",
-    "locked": "First let every card appear once and conquer the places before this one.",
     "saving": "Saving the run…",
-    "perfect": "Masterly",
     "restart": "Start over",
     "restartSays": "Made a mistake? You can start the run over — to conquer it without a single slip.",
     "lostTitle": "This run can no longer reach a higher level",
@@ -90,10 +88,7 @@
     },
     "conquered": "Conquered",
     "conqueredNow": "Conquered: {names}",
-    "noRoute": "No path leads here from the start yet",
     "empty": "No places yet: a place is a topic that questions name in „about”.",
-    "computing": "Laying out the map…",
-    "relay": "Re-lay the whole map",
     "places": "All places ({count})",
     "fullOn": "Full screen",
     "fullOff": "Close full screen",
@@ -104,33 +99,7 @@
     "pageOn": "Full page",
     "fullSays": "The whole screen — Esc goes back to the full page",
     "pageSays": "The map fills the browser window; Esc closes it",
-    "forkOf": "Fork on “{line}”",
-    "gateOf": "Gate of “{line}”",
-    "junctionBefore": {
-      "one": "{count} slide, then",
-      "other": "{count} slides, then"
-    },
-    "junctionWays": {
-      "one": "fork: {count} way",
-      "other": "fork: {count} ways"
-    },
-    "junctionGate": {
-      "one": "gate: {count} tower",
-      "other": "gate: {count} towers meet"
-    },
-    "needsFirst": {
-      "one": "Locked — first {count} tower:",
-      "other": "Locked — first {count} towers:"
-    },
-    "reqOpen": {
-      "one": "{count} open now",
-      "other": "{count} open now"
-    },
     "failed": "The map of this world could not be laid out.",
-    "trail": "Back along the way",
-    "trailClose": "Close the way back",
-    "laneKnown": "nothing new — its cards are known already",
-    "laneLocked": "not open yet",
     "lightLabel": "Map colours",
     "light": {
       "day": "Time of day (by the clock)",
@@ -154,9 +123,6 @@
       "one": "{count} card",
       "other": "{count} cards"
     },
-    "levelOf": "Level {level} of {levels}",
-    "partOf": "Part of {name}",
-    "knowledge": "Knowledge",
     "dot": {
       "green": "up to date",
       "yellow": "review soon",
@@ -165,64 +131,24 @@
     "review": "Review",
     "reviewN": "Review ({count})",
     "conquer": "Conquer",
-    "conquerFirst": "Conquer first",
-    "orderTotal": {
-      "one": "{count} card in total",
-      "other": "{count} cards in total"
-    },
-    "moreN": "and {count} more",
-    "neverSeen": {
-      "one": "{count} card has never appeared",
-      "other": "{count} cards have never appeared"
-    },
-    "whereFrom": "where they come from:",
-    "noSlide": "no slide — learn directly",
-    "openNow": "open now",
-    "needs": "needs: {what}",
     "learnDirectlyN": "Learn directly ({count})",
-    "linesHere": "Paths here",
-    "station": "Junction",
-    "noLines": "No path leads through here — learn its cards directly.",
-    "directions": "From here",
     "choose": "Choose",
-    "details": "Details",
     "travel": "Explore",
     "travelAgain": "Explore again",
-    "travelled": "explored",
     "slides": {
       "one": "{count} slide",
       "other": "{count} slides"
     },
-    "ticket": "Entry",
-    "ticketOk": "Entry open",
-    "ticketMissing": "Entry missing",
-    "ticketUnknown": "Not met — unknown condition",
-    "reviewOnly": "Review only",
     "newCards": {
       "one": "{count} new card",
       "other": "{count} new cards"
     },
-    "branch": "Branch: {label}",
     "back": "back to {name}",
-    "leadMe": "Take me there",
-    "mySettings": "My settings",
-    "openEntry": "Open entry",
-    "homeSays": "Paths that start here",
     "backToMap": "Back to the map",
     "mapShort": "Map",
     "nothing": "Nothing to learn here right now.",
-    "more": "More about this place",
-    "conquerStart": "This path starts at {name}: conquer that tower first.",
-    "showPlace": "Show",
-    "towerFirst": "conquer the start tower first",
-    "reachStart": "This path starts at {name}: reach level {level} of that tower first.",
-    "towerFirstLevel": "reach level {level} of the start tower first",
     "prepareN": "First review what I don't know ({count})",
     "conquerSays": "Answer all {count} cards — this conquers the tower",
-    "requiresFirst": {
-      "one": "First conquer {count} tower:",
-      "other": "First conquer {count} towers:"
-    },
     "req": {
       "done": "conquered",
       "open": "open",
@@ -233,32 +159,11 @@
       "one": "All {all} cards are asked — {count} of them was never asked to you.",
       "other": "All {all} cards are asked — {count} of them were never asked to you."
     },
-    "questionsN": {
-      "one": "{count} question",
-      "other": "{count} questions"
-    },
-    "styles": {
-      "one": "{count} explanation style",
-      "other": "{count} explanation styles"
-    },
-    "gateFrom": "The ways of {names} meet here.",
     "explore": "Explore",
     "conquerDirect": "Conquer directly",
-    "statKnown": "known",
-    "statLearning": "learning",
-    "statNew": "new",
-    "statDue": "due for review",
     "askButton": "? {name}",
     "roadButton": "→ {name}",
-    "conquerFully": "Conquer fully",
-    "knowledgeShare": "Knowledge: {pct} % ({state})",
-    "remedial": {
-      "one": "{count} help step after wrong answers (not counted)",
-      "other": "{count} help steps after wrong answers (not counted)"
-    },
-    "travelNow": "Go this path now",
-    "travelNowShort": "Go now",
-    "travelNowSays": "Start the story right away, without the questions first — you can review later"
+    "conquerFully": "Conquer fully"
   },
   "nav": {
     "target": "Target: {name}",
@@ -279,7 +184,6 @@
     "costSame": "same effort",
     "end": "End navigation",
     "arrived": "You are there: {name}",
-    "startHere": "Next step",
     "runAll": "all right first time: straight to level {upTo}",
     "review": "Review before exploring {to}",
     "runUnseen": {
@@ -330,7 +234,6 @@
     "cardsTaughtByUnit": "Cards without a slide of their own ({count} in {towers} towers) are taught by the slides of their tower’s story as a whole — intended: {names}",
     "lineStartsMid": "Paths starting in the middle of the world ({count}), at a tower their part requires — intended when a part builds on earlier towers: {names}",
     "noRoute": "No way found — drawn as a straight line: {names}",
-    "mislabelledRegion": "Colour area named after a topic that is not its centre: „{name}” (centre: {names}) — name it in the view",
     "unitMissing": "The story’s part does not exist: {names}"
   },
   "way": {
@@ -341,10 +244,6 @@
       "run": "Conquest",
       "know": "Master",
       "target": "Goal"
-    },
-    "preview": {
-      "one": "The way here: {count} part",
-      "other": "The way here: {count} parts"
     },
     "title": "The way to {name}",
     "finish": "Finish the way",
@@ -369,7 +268,6 @@
       "run": "Show what you know — this conquers the tower."
     },
     "start": "Go to step",
-    "stepButton": "Step {n}: {kind}",
     "arrivedHead": "Goal reached — the way is complete",
     "exit": "End",
     "goHere": "Go here",
@@ -430,8 +328,7 @@
       "one": "Review {count} card",
       "other": "Review {count} cards"
     },
-    "repeatRun": "Review: cards below {pct} %",
-    "nothing": "No card below {pct} %"
+    "repeatRun": "Review: cards below {pct} %"
   },
   "placement": {
     "title": "Check how much you already know",
@@ -497,7 +394,6 @@
     "stay": "Keep it as a part of the page"
   },
   "paths": {
-    "hereTitle": "Questions here",
     "status": {
       "new": "not started",
       "going": "on the way",
@@ -520,87 +416,23 @@
     "back": "Back",
     "close": "Close the guide",
     "done": "Done",
-    "sample": "The progress in this guide is made up — your own stays as it is.",
-    "tapHere": "Click here",
-    "skipDo": "Skip the click",
-    "welcome": {
-      "title": "The knowledge map",
-      "text": "Knowledge is not a list of chapters but a landscape: topics depend on each other, and to understand one you need others. This map shows those dependencies. So at any moment you can see what you already know, what you can start now and how far it is to your goal. The guide walks you through your own map: you click what it shows, then read what it is and why it works this way."
-    },
-    "home": {
-      "title": "Start",
-      "do": "Click the house — the pulsing spot on the map.",
-      "text": "The house is the starting point. Stories leaving it assume nothing — you can begin with them without any knowledge. The house is also where you come back. From here you review everything you have seen at once (you choose how well known something may be and still be skipped), see the ways that bring something new, and open this guide again."
-    },
-    "tower": {
-      "title": "Tower = topic",
-      "do": "Click the highlighted tower.",
-      "text": "A tower is one topic: a dozen or so questions that together check whether you understand it. The colour is the field. The height is how many cards stand between you and conquering the tower — including the towers it requires — so it honestly shows how much work is ahead. A pale tower is a topic nothing of which has come up yet. With every card you learn, it gains colour and shrinks. Once clicked, only the buttons that make sense right now stand above it."
-    },
-    "path": {
-      "title": "Path = story",
-      "do": "Click the highlighted path (or its marker).",
-      "text": "A path is a story: slides and questions that explain the topic before it is checked. Towers and paths are separate on purpose. The tower says WHAT you need to know; the path says HOW you can learn it. Several stories can lead to one tower, and one story can introduce cards of several towers, so the same knowledge can be reached in different ways. A solid line means you can go. Dashed with a lock: the story assumes knowledge you do not have yet. The arrow shows the direction, and on a chosen path the dots are slides (●) and questions (◆)."
-    },
-    "started": {
-      "title": "On the way",
-      "text": "This is a story half done: the path is coloured up to the last slide seen, and the tower has gained colour and shrunk by the cards that already came up. You can stop anywhere — the map remembers where you left off, and you come back from there."
-    },
-    "level": {
-      "title": "Conquering",
-      "text": "Having seen the cards is not the same as mastering the topic. That is why a tower is conquered in a run: each card once, in random order, without the story's explanations. Each of the {levels} levels asks more and lights another arc on top of the tower. You do not need the highest level to go on: the ways out of a tower open from the level the course author set, and higher levels only show how firmly the topic sits. The star (everything right the first time) is not a requirement either — it is a distinction that shows what else can be achieved."
-    },
-    "conquered": {
-      "title": "Conquered",
-      "text": "A conquered tower is flat: there is nothing left to learn in it, so it does not hide the topics further on. The flag marks the conquest, the star a run without a single mistake the first time. The dot in the middle says how fresh the knowledge is: green — fresh, yellow — review soon. Only a conquered tower opens the ways that build on it, because the next topics assume this one is mastered.",
-      "text0": "When you know all its cards, the tower is conquered and flat: there is nothing left to learn in it, so it does not hide the topics further on. The dot in the middle says how fresh the knowledge is: green — fresh, yellow — review soon, orange — time to review (then \"Review\" stands above the tower). Only a conquered tower opens the ways that build on it."
-    },
-    "due": {
-      "title": "Due for review",
-      "text": "Memory fades over time — that is normal, not a failure. A review helps most just when knowledge starts to blur: then the dot turns orange and \"Review\" appears above the tower. Each good review lengthens the time to the next. Only conquered towers are reviewed, so reviews do not flood topics still being learned. One more thing: when you choose a longer way and there are cards along it that the system thinks may have faded, the way starts with a short review of them — before building something new on them, you check whether you still remember them."
-    },
-    "onward": {
-      "title": "Ways on",
-      "do": "Click the conquered tower.",
-      "text": "Above a conquered tower stand the ways that leave it and bring something new — new cards or a tower still missing. Ways already travelled or bringing nothing are left out, so the choice stays simple. Pointing at a way lights it on the map. When something is due, \"Review\" stands next to them, coloured by how much it is needed."
-    },
-    "locked": {
-      "title": "A tower that waits",
-      "do": "Click the tall tower standing on discs.",
-      "text": "This tower requires other topics. The discs under it are the towers still missing — the bottom one comes first. Requirements are not there for their own sake: this tower's questions assume that knowledge, and without it they would be guesswork. \"Explore\" lays out the shortest way through the missing topics and guides you step by step. \"Conquer directly\" lets you try without that way — if you already know it from elsewhere, you do not have to prove it twice."
-    },
-    "fork": {
-      "title": "Fork",
-      "do": "Click the highlighted fork.",
-      "text": "Here the story splits: the branches tell the same thing differently or lead to different topics. You choose one; you can come back to the others later — nothing is lost."
-    },
-    "sign": {
-      "title": "Signpost",
-      "do": "Click the signpost.",
-      "text": "A signpost is a question answered by several steps of the map at once, for example \"Who was…?\". It stands where that way begins. Clicking it guides you through all the stories and towers needed, in order, and at the end you can check whether the answer is clear now."
-    },
-    "way": {
-      "title": "Guidance",
-      "do": "Click the tall tower again, then “Explore” above it.",
-      "text": "“Explore” (or a double click on a tower) chooses the tower as your goal and turns on guidance. Now you see the whole way to it: the bright paths are what is still ahead, the arcs in the air show which topics it needs, and the camera shows the whole map so nothing of the way is hidden. At the bottom the same way appears as a bar of steps; each step says what will happen and gives a choice — go, skip, or restore a skipped one. Skipping is allowed on purpose: sometimes you want to get to a particular place straight away and fill in the rest later. A double click on empty ground ends the guidance; the progress stays."
-    },
-    "views": {
-      "title": "Views",
-      "text": "At the top, views narrow the map: what I know, to discover (what you can start now), to review, gaps. \"Check what you know\" asks the key questions of every topic and shows the gaps — a good start if you already know something. Open this guide again by clicking the house."
-    },
-    "steps": {
-      "title": "Steps of a way",
-      "do": "Click one of the steps in the bar at the bottom.",
-      "text": "Every way is laid out in steps: a story (reading the slides), learning (cards no story brings), a review, and conquering a tower. \"Go to step\" stands above the current step. A clicked step shows on the map where it lies and gives a choice: \"Go here\" starts it at once, even before earlier ones, and \"Skip\" greys it out — it stays in its place and can be restored with the same click (\"Restore\"). Try it in the bar: skip a step and restore it. \"≡\" shows the whole way with its forks, and \"End\" stops the way without losing progress."
-    },
-    "placement": {
-      "title": "Checking what you already know",
-      "do": "Click the tower with the dashed ring.",
-      "text": "Not everyone starts from zero. The check (\"Check how much you already know\", at the start of a course or a story) asks real questions from the towers that can be passed right now — on the map they are in colour, the rest grey. A tower passed this way has a dashed ring: it counts as passable, opens everything built on it, and its cards that were not asked come later in reviews. There are two ways. Adaptive: a few questions per tower — a few right answers in a row pass it, a few mistakes end it; quick and many towers at once, but an estimate. Up to a level: each tower is asked like a real conquest of the chosen level — slower, but the tower is truly conquered and nothing needs redoing."
-    },
-    "arcs": {
-      "title": "Arcs in the air",
-      "text": "The grey arcs above the map are not ways but dependencies: they show where the knowledge comes from that this tower needs, or that is needed to enter a path. An arc runs from the tower you must know to the tower (or the gate on a path) that requires it; the arrow at its end shows the direction. A dashed arc means this knowledge is still missing; a solid one that the requirement is met. The arcs are in the air on purpose: you walk on the ground (the paths), and in the air you only see what you must know beforehand. They appear when you click a tower or a fork, or choose a goal."
+    "step": {
+      "island": {
+        "title": "The whole island",
+        "text": "This is your world seen from above. Regions group topics that belong together, and towers stand inside them. Drag to move, scroll or pinch to zoom."
+      },
+      "region": {
+        "title": "A region",
+        "text": "Tap a region to go inside it. Its badge shows how much of it is already yours, and its panel lists what it holds."
+      },
+      "tower": {
+        "title": "A tower is a topic",
+        "text": "Its height is the work still ahead and its colour fills as you learn. Tap a tower to see what you can do with it: start it, repeat it or go deeper."
+      },
+      "legend": {
+        "title": "The legend",
+        "text": "The ? button explains every sign on the map. Open it whenever you are not sure what you are looking at."
+      }
     }
   },
   "full": {
@@ -609,21 +441,6 @@
     "level": "Level {level}",
     "star": "Masterly — every card right the first time (all levels at once)",
     "how": "A run raises you by every level whose rule it meets. One mistake does not undo your learning: every answer counts for your knowledge."
-  },
-  "tags": {
-    "label": "Topic",
-    "all": "All topics",
-    "count": "{done}/{total}",
-    "countTitle": "{done} of {total} towers conquered",
-    "tree": "Topics of this world",
-    "crumbs": "Chosen topic",
-    "start": "Start with:",
-    "refine": "Narrow down:",
-    "more": {
-      "one": "+{count} more",
-      "other": "+{count} more"
-    },
-    "showAll": "Show all topics (also those with nothing reachable yet)"
   },
   "menu": {
     "open": "Map menu",
@@ -644,13 +461,6 @@
     "saveFirst": "Save the display first; then it opens as a world map.",
     "open": "Open the world map",
     "leadThere": "Lead on the world map"
-  },
-  "implied": {
-    "known": "known through what builds on it — not by its own answers",
-    "some": {
-      "one": "{count} card skipped: you know what builds on it",
-      "other": "{count} cards skipped: you know what builds on them"
-    }
   },
   "graphics": {
     "title": "Graphics",

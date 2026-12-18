@@ -47,6 +47,7 @@ import { towerFocus } from './rgScene';
 import { badgeOf, chainMarkOf, endTower, focusLevel, homeRegionOf, islandExtent, itemTowers, regionLayerOf, topIndexOf, viewScene, type LayerItem } from './rgView';
 import { shortName, wrapName } from './rgShort';
 import type { RegionsData } from './useRegionsData';
+import { keepTourSeen, MapTour, tourSeen, tourWanted } from './MapTour';
 import './regions.css';
 
 export interface RegionsViewProps {
@@ -68,6 +69,8 @@ export interface RegionsViewProps {
   /** The buttons over a tower in the classic map (`learnerButtons(...).tower`). */
   readonly buttons: (id: string) => readonly TowerButton[];
   readonly canLearn: boolean;
+  /** The map tour: `auto` = start by itself once per `seenKey` on this device (the host says when nothing else is going on). */
+  readonly tour?: { readonly auto: boolean; readonly seenKey: string };
   readonly act: PanelActions;
   /** The existing placement step ("explore") scoped to these towers; null: not available here. */
   readonly explore: ((towers: readonly string[], title: string) => void) | null;
@@ -127,6 +130,8 @@ export interface MapChosen { readonly kind: 'place' | 'section' | 'region' | 'st
 
 /** What the host shell asks of the map by hand. */
 export interface MapViewHandle {
+  /** Start the map tour (four steps on the real map). */
+  tour: () => void;
   /** Go to a tower / a road / a region (the flight included). */
   show(kind: 'place' | 'section' | 'region' | 'qpath', id: string): void;
   /** Glide the camera to a tower or the middle of a road (the guided way). */
@@ -204,6 +209,7 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
   }, [legendOpen]);
   /** Today's lesson (a writer marks it): a highlight in this session only. */
   const [today, setToday] = useState<string | null>(null);
+  const [tourAt, setTourAt] = useState<number | null>(null);
   /** A focus change that comes with its own flight (an item, a tower): the region's flight is skipped once. */
   const ownFlight = useRef(false);
 
@@ -455,7 +461,24 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
     else if (f.kind === 'place' && map.towers.has(f.id)) pickTower(f.id);
     else if ((f.kind === 'qpath' || f.kind === 'story' || f.kind === 'lab' || f.kind === 'lesson') && data.names.has(f.id)) openItem({ kind: f.kind === 'qpath' ? 'path' : f.kind, id: f.id });
   }, [focusAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* The tour: each step moves the map itself (the island, a region, a tower that can be started, the legend). */
+  const oneRegion = map.regions.length === 1 ? map.regions[0]!.key : null;
+  const tourStep = (n: number) => {
+    setTourAt(n);
+    if (n === 0) { setLegendOpen(null); goTo(oneRegion); }
+    else if (n === 1) { setLegendOpen(null); const r = map.regions[0]; if (r !== undefined) goTo(r.key, true); }
+    else if (n === 2) { setLegendOpen(null); const ids = [...map.towers.keys()]; const id = ids.find((x) => readyNow(state, x)) ?? ids[0]; if (id !== undefined) pickTower(id); }
+    else { setTower(null); setLead(false); setLegendOpen('open'); }
+  };
+  const tourEnd = () => { setTourAt(null); setLegendOpen(null); goTo(oneRegion); if (p.tour !== undefined) keepTourSeen(p.tour.seenKey); };
+  useEffect(() => {
+    if (p.tour === undefined || !p.tour.auto || !tourWanted() || tourSeen(p.tour.seenKey)) return undefined;
+    const key = p.tour.seenKey;
+    const tm = window.setTimeout(() => { keepTourSeen(key); tourStep(0); }, 900);
+    return () => window.clearTimeout(tm);
+  }, [p.tour?.auto, p.tour?.seenKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useImperativeHandle(handleRef, () => ({
+    tour: () => tourStep(0),
     show: (kind, id) => {
       if (kind === 'place') { if (map.towers.has(id)) pickTower(id); } else if (kind === 'region') { if (map.nodes.has(id)) goTo(id, true); } else if (kind === 'qpath') { if (data.names.has(id)) openItem({ kind: 'path', id }); } else { pickLane(id); pillars.current?.glide('section', id); }
     },
@@ -952,6 +975,7 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
         {hintEl}
         <button type="button" className={`rg-legendbtn${legendOpen !== null ? ' is-on' : ''}`} aria-label={t('cogitaRegions.legend.title')} aria-expanded={legendOpen !== null} onClick={() => setLegendOpen((x) => (x === null ? 'open' : null))} data-rg-legend-btn="">?</button>
         {legendOpen !== null && legend}
+        {tourAt !== null && <MapTour at={tourAt} t={t} onAt={tourStep} onClose={tourEnd} />}
         {p.debug && (
           <section className="rg-debug" aria-label={t('cogitaRegions.debug.title')} data-rg-debug="">
             <h4>{t('cogitaRegions.debug.title')}</h4>

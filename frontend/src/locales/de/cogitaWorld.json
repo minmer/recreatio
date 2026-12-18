@@ -64,9 +64,7 @@
     "again": "Noch einmal",
     "close": "Zurück",
     "serverOld": "Durchgänge sind möglich, sobald der Server aktualisiert ist.",
-    "locked": "Lass zuerst jede Karte einmal erscheinen und erobere die Orte davor.",
     "saving": "Der Durchgang wird gespeichert…",
-    "perfect": "Meisterhaft",
     "restart": "Von vorn beginnen",
     "restartSays": "Fehler gemacht? Du kannst den Durchgang von vorn beginnen — um ihn ganz ohne Fehler zu schaffen.",
     "lostTitle": "Dieser Durchgang erreicht keine höhere Stufe mehr",
@@ -90,10 +88,7 @@
     },
     "conquered": "Erobert",
     "conqueredNow": "Erobert: {names}",
-    "noRoute": "Noch führt kein Pfad vom Start hierher",
     "empty": "Noch keine Orte: ein Ort ist ein Thema, das Fragen in „about” nennen.",
-    "computing": "Die Karte wird gelegt…",
-    "relay": "Die ganze Karte neu legen",
     "places": "Alle Orte ({count})",
     "fullOn": "Vollbild",
     "fullOff": "Vollbild beenden",
@@ -104,33 +99,7 @@
     "pageOn": "Ganze Seite",
     "fullSays": "Der ganze Bildschirm — Esc führt zurück zur ganzen Seite",
     "pageSays": "Die Karte füllt das Fenster des Browsers; Esc schliesst sie",
-    "forkOf": "Gabelung auf „{line}“",
-    "gateOf": "Tor von „{line}“",
-    "junctionBefore": {
-      "one": "{count} Folie, dann",
-      "other": "{count} Folien, dann"
-    },
-    "junctionWays": {
-      "one": "Gabelung: {count} Weg",
-      "other": "Gabelung: {count} Wege"
-    },
-    "junctionGate": {
-      "one": "Tor: {count} Turm",
-      "other": "Tor: {count} Türme treffen sich"
-    },
-    "needsFirst": {
-      "one": "Gesperrt — erst {count} Turm:",
-      "other": "Gesperrt — erst {count} Türme:"
-    },
-    "reqOpen": {
-      "one": "{count} jetzt offen",
-      "other": "{count} jetzt offen"
-    },
     "failed": "Die Karte dieser Welt ließ sich nicht aufbauen.",
-    "trail": "Zurück auf dem Weg",
-    "trailClose": "Weg zurück schliessen",
-    "laneKnown": "nichts Neues — seine Karten sitzen schon",
-    "laneLocked": "noch nicht offen",
     "lightLabel": "Farben der Karte",
     "light": {
       "day": "Tageszeit (nach der Uhr)",
@@ -154,9 +123,6 @@
       "one": "{count} Karte",
       "other": "{count} Karten"
     },
-    "levelOf": "Stufe {level} von {levels}",
-    "partOf": "Teil von {name}",
-    "knowledge": "Kenntnis",
     "dot": {
       "green": "aktuell",
       "yellow": "bald wiederholen",
@@ -165,64 +131,24 @@
     "review": "Wiederholen",
     "reviewN": "Wiederholen ({count})",
     "conquer": "Erobern",
-    "conquerFirst": "Zuerst erobern",
-    "orderTotal": {
-      "one": "{count} Karte insgesamt",
-      "other": "{count} Karten insgesamt"
-    },
-    "moreN": "und {count} weitere",
-    "neverSeen": {
-      "one": "{count} Karte ist noch nie erschienen",
-      "other": "{count} Karten sind noch nie erschienen"
-    },
-    "whereFrom": "woher sie kommen:",
-    "noSlide": "keine Folie — direkt lernen",
-    "openNow": "jetzt offen",
-    "needs": "braucht: {what}",
     "learnDirectlyN": "Direkt lernen ({count})",
-    "linesHere": "Pfade hier",
-    "station": "Kreuzung",
-    "noLines": "Hier führt kein Pfad vorbei — die Karten direkt lernen.",
-    "directions": "Von hier",
     "choose": "Wählen",
-    "details": "Details",
     "travel": "Erkunden",
     "travelAgain": "Nochmals erkunden",
-    "travelled": "erkundet",
     "slides": {
       "one": "{count} Folie",
       "other": "{count} Folien"
     },
-    "ticket": "Eintritt",
-    "ticketOk": "Eintritt offen",
-    "ticketMissing": "Eintritt fehlt",
-    "ticketUnknown": "Nicht erfüllt — unbekannte Bedingung",
-    "reviewOnly": "Nur wiederholen",
     "newCards": {
       "one": "{count} neue Karte",
       "other": "{count} neue Karten"
     },
-    "branch": "Zweig: {label}",
     "back": "zurück nach {name}",
-    "leadMe": "Bring mich hin",
-    "mySettings": "Meine Einstellungen",
-    "openEntry": "Eintrag öffnen",
-    "homeSays": "Pfade, die hier beginnen",
     "backToMap": "Zurück zur Karte",
     "mapShort": "Karte",
     "nothing": "Hier gibt es gerade nichts zu lernen.",
-    "more": "Mehr zu diesem Ort",
-    "conquerStart": "Dieser Pfad beginnt bei {name}: erst diesen Turm erobern.",
-    "showPlace": "Zeigen",
-    "towerFirst": "erst den Startturm erobern",
-    "reachStart": "Dieser Pfad beginnt bei {name}: erst Stufe {level} dieses Turms erreichen.",
-    "towerFirstLevel": "erst Stufe {level} des Startturms erreichen",
     "prepareN": "Erst wiederholen, was ich nicht kann ({count})",
     "conquerSays": "Alle {count} Karten beantworten — das erobert den Turm",
-    "requiresFirst": {
-      "one": "Erst {count} Turm erobern:",
-      "other": "Erst {count} Türme erobern:"
-    },
     "req": {
       "done": "erobert",
       "open": "offen",
@@ -233,32 +159,11 @@
       "one": "Alle {all} Karten werden gefragt — {count} davon wurde dir nie gestellt.",
       "other": "Alle {all} Karten werden gefragt — {count} davon wurden dir nie gestellt."
     },
-    "questionsN": {
-      "one": "{count} Frage",
-      "other": "{count} Fragen"
-    },
-    "styles": {
-      "one": "{count} Erklärweise",
-      "other": "{count} Erklärweisen"
-    },
-    "gateFrom": "Hier treffen sich die Wege von {names}.",
     "explore": "Erkunden",
     "conquerDirect": "Direkt erobern",
-    "statKnown": "gekonnt",
-    "statLearning": "im Lernen",
-    "statNew": "neu",
-    "statDue": "zu wiederholen",
     "askButton": "? {name}",
     "roadButton": "→ {name}",
-    "conquerFully": "Ganz erobern",
-    "knowledgeShare": "Wissen: {pct} % ({state})",
-    "remedial": {
-      "one": "{count} Hilfsschritt nach falschen Antworten (zählt nicht)",
-      "other": "{count} Hilfsschritte nach falschen Antworten (zählen nicht)"
-    },
-    "travelNow": "Diesen Pfad jetzt gehen",
-    "travelNowShort": "Jetzt gehen",
-    "travelNowSays": "Die Erzählung sofort beginnen, ohne Fragen vorher — wiederholen kannst du später"
+    "conquerFully": "Ganz erobern"
   },
   "nav": {
     "target": "Ziel: {name}",
@@ -279,7 +184,6 @@
     "costSame": "gleicher Aufwand",
     "end": "Navigation beenden",
     "arrived": "Du bist da: {name}",
-    "startHere": "Nächster Schritt",
     "runAll": "alles beim ersten Mal richtig: gleich bis Stufe {upTo}",
     "review": "Wiederholen, bevor du {to} erkundest",
     "runUnseen": {
@@ -330,7 +234,6 @@
     "cardsTaughtByUnit": "Karten ohne eigene Folie ({count} in {towers} Türmen) lehren die Folien der Erzählung ihres Turms als Ganzes — beabsichtigt: {names}",
     "lineStartsMid": "Pfade, die mitten in der Welt beginnen ({count}), an einem Turm, den ihre Einheit verlangt — beabsichtigt, wenn eine Einheit auf früheren Türmen aufbaut: {names}",
     "noRoute": "Kein Weg gefunden — gerade gezogen: {names}",
-    "mislabelledRegion": "Farbgebiet nach einem Thema benannt, das nicht seine Mitte ist: „{name}” (Mitte: {names}) — im Widok selbst benennen",
     "unitMissing": "Der Teil der Geschichte existiert nicht: {names}"
   },
   "way": {
@@ -341,10 +244,6 @@
       "run": "Eroberung",
       "know": "Festigen",
       "target": "Ziel"
-    },
-    "preview": {
-      "one": "Der Weg hierher: {count} Teil",
-      "other": "Der Weg hierher: {count} Teile"
     },
     "title": "Der Weg nach {name}",
     "finish": "Weg beenden",
@@ -369,7 +268,6 @@
       "run": "Zeig, was du kannst — so eroberst du den Turm."
     },
     "start": "Zum Schritt",
-    "stepButton": "Schritt {n}: {kind}",
     "arrivedHead": "Ziel erreicht — der Weg ist zu Ende",
     "exit": "Beenden",
     "goHere": "Hierhin",
@@ -430,8 +328,7 @@
       "one": "{count} Karte wiederholen",
       "other": "{count} Karten wiederholen"
     },
-    "repeatRun": "Wiederholung: Karten unter {pct} %",
-    "nothing": "Keine Karte unter {pct} %"
+    "repeatRun": "Wiederholung: Karten unter {pct} %"
   },
   "placement": {
     "title": "Prüfe, wie viel du schon kannst",
@@ -497,7 +394,6 @@
     "stay": "Als Teil der Seite lassen"
   },
   "paths": {
-    "hereTitle": "Fragen hier",
     "status": {
       "new": "nicht begonnen",
       "going": "unterwegs",
@@ -520,87 +416,23 @@
     "back": "Zurück",
     "close": "Führung schliessen",
     "done": "Fertig",
-    "sample": "Der Fortschritt in dieser Führung ist erfunden — dein eigener bleibt, wie er ist.",
-    "tapHere": "Hier klicken",
-    "skipDo": "Klick überspringen",
-    "welcome": {
-      "title": "Die Wissenskarte",
-      "text": "Wissen ist keine Liste von Kapiteln, sondern eine Landschaft: Themen hängen voneinander ab, und um eines zu verstehen, braucht man andere. Diese Karte zeigt diese Abhängigkeiten. So siehst du jederzeit, was du schon kannst, was du jetzt beginnen kannst und wie weit es bis zum Ziel ist. Die Führung geht über deine eigene Karte: du klickst, was sie zeigt, und liest dann, was es ist und warum es so funktioniert."
-    },
-    "home": {
-      "title": "Start",
-      "do": "Klick auf das Haus — die pulsierende Stelle auf der Karte.",
-      "text": "Das Haus ist der Ausgangspunkt. Erzählungen, die hier beginnen, setzen nichts voraus — mit ihnen kannst du ohne Vorwissen anfangen. Das Haus ist auch der Ort der Rückkehr. Von hier wiederholst du alles Gesehene auf einmal (du wählst, wie gut etwas schon sitzen darf, um übersprungen zu werden), siehst die Wege, die Neues bringen, und öffnest diese Führung wieder."
-    },
-    "tower": {
-      "title": "Turm = Thema",
-      "do": "Klick auf den hervorgehobenen Turm.",
-      "text": "Ein Turm ist ein Thema: ein gutes Dutzend Fragen, die zusammen prüfen, ob du es verstehst. Die Farbe ist das Fachgebiet. Die Höhe zeigt, wie viele Karten dich vom Erobern trennen — samt den Türmen, die er verlangt — und sagt damit ehrlich, wie viel Arbeit vor dir liegt. Ein blasser Turm ist ein Thema, von dem noch nichts kam. Mit jeder gelernten Karte bekommt er Farbe und wird kleiner. Angeklickt stehen über ihm nur die Knöpfe, die jetzt Sinn haben."
-    },
-    "path": {
-      "title": "Pfad = Erzählung",
-      "do": "Klick auf den hervorgehobenen Pfad (oder seine Markierung).",
-      "text": "Ein Pfad ist eine Erzählung: Folien und Fragen, die das Thema erklären, bevor es geprüft wird. Türme und Pfade sind absichtlich getrennt. Der Turm sagt, WAS man können muss; der Pfad, WIE man es lernen kann. Zu einem Turm können mehrere Erzählungen führen, und eine Erzählung kann Karten mehrerer Türme einführen — dasselbe Wissen lässt sich auf verschiedenen Wegen erreichen. Durchgezogen heisst: du kannst gehen. Gestrichelt mit Schloss: die Erzählung setzt Wissen voraus, das noch fehlt. Der Pfeil zeigt die Richtung, auf einem gewählten Pfad sind die Punkte Folien (●) und Fragen (◆)."
-    },
-    "started": {
-      "title": "Unterwegs",
-      "text": "So sieht eine halb gegangene Erzählung aus: der Pfad ist bis zur zuletzt gesehenen Folie gefärbt, der Turm hat Farbe bekommen und ist um die schon gekommenen Karten kleiner. Du kannst überall unterbrechen — die Karte merkt sich, wo es aufhörte, und von dort geht es weiter."
-    },
-    "level": {
-      "title": "Erobern",
-      "text": "Karten gesehen zu haben heisst nicht, das Thema zu beherrschen. Deshalb wird ein Turm in einem Durchgang erobert: jede Karte einmal, in zufälliger Folge, ohne die Erklärungen der Erzählung. Jede der {levels} Stufen verlangt mehr und lässt einen weiteren Bogen oben am Turm leuchten. Du brauchst nicht die höchste Stufe, um weiterzugehen: die Wege aus einem Turm öffnen sich ab der Stufe, die der Autor des Kurses festgelegt hat; höhere Stufen zeigen nur, wie sicher das Thema sitzt. Auch der Stern (alles beim ersten Mal richtig) ist keine Bedingung — er ist eine Auszeichnung, die zeigt, was noch möglich ist."
-    },
-    "conquered": {
-      "title": "Erobert",
-      "text": "Ein eroberter Turm ist flach: in ihm ist nichts mehr zu lernen, also verdeckt er die weiteren Themen nicht. Die Fahne zeigt die Eroberung, der Stern einen Durchgang ohne einen Fehler beim ersten Mal. Der Punkt in der Mitte sagt, wie frisch das Wissen ist: grün — frisch, gelb — bald wiederholen. Erst ein eroberter Turm öffnet die Wege, die auf ihm aufbauen, denn die nächsten Themen setzen dieses voraus.",
-      "text0": "Kannst du alle Karten, ist der Turm erobert und flach: in ihm ist nichts mehr zu lernen, also verdeckt er die weiteren Themen nicht. Der Punkt in der Mitte sagt, wie frisch das Wissen ist: grün — frisch, gelb — bald wiederholen, orange — Zeit zu wiederholen (dann steht „Wiederholen\" über dem Turm). Erst ein eroberter Turm öffnet die Wege, die auf ihm aufbauen."
-    },
-    "due": {
-      "title": "Zu wiederholen",
-      "text": "Das Gedächtnis lässt mit der Zeit nach — das ist normal, kein Fehler. Eine Wiederholung bringt am meisten, wenn das Wissen gerade zu verblassen beginnt: dann wird der Punkt orange, und über dem Turm erscheint „Wiederholen\". Jede gute Wiederholung verlängert die Zeit bis zur nächsten. Wiederholt werden nur eroberte Türme, damit Wiederholungen die Themen im Lernen nicht überschwemmen. Und noch etwas: wählst du einen längeren Weg und liegen darauf Karten, die nach Einschätzung des Systems verblasst sein könnten, beginnt der Weg mit einer kurzen Wiederholung — bevor du auf ihnen Neues aufbaust, prüfst du, ob du sie noch weisst."
-    },
-    "onward": {
-      "title": "Weitere Wege",
-      "do": "Klick auf den eroberten Turm.",
-      "text": "Über einem eroberten Turm stehen die Wege, die von ihm ausgehen und Neues bringen — neue Karten oder einen Turm, der noch fehlt. Schon gegangene oder nichts bringende Wege fallen weg, damit die Wahl einfach bleibt. Zeigst du auf einen Weg, leuchtet er auf der Karte. Ist etwas fällig, steht daneben „Wiederholen\" in der Farbe, wie nötig es ist."
-    },
-    "locked": {
-      "title": "Ein Turm, der wartet",
-      "do": "Klick auf den hohen Turm, der auf Scheiben steht.",
-      "text": "Dieser Turm verlangt andere Themen. Die Scheiben unter ihm sind die fehlenden Türme — die unterste zuerst. Die Voraussetzungen sind kein Selbstzweck: die Fragen dieses Turms setzen jenes Wissen voraus, ohne es wären sie Raten. „Erkunden\" legt den kürzesten Weg durch die fehlenden Themen und führt Schritt für Schritt. „Direkt erobern\" lässt es ohne diesen Weg versuchen — kannst du es schon von anderswo, musst du es nicht zweimal beweisen."
-    },
-    "fork": {
-      "title": "Gabelung",
-      "do": "Klick auf die hervorgehobene Gabelung.",
-      "text": "Hier teilt sich die Erzählung: die Zweige erzählen dasselbe anders oder führen zu verschiedenen Themen. Du wählst einen; zu den anderen kannst du später zurück — nichts geht verloren."
-    },
-    "sign": {
-      "title": "Wegweiser",
-      "do": "Klick auf den Wegweiser.",
-      "text": "Ein Wegweiser ist eine Frage, die mehrere Schritte der Karte zusammen beantworten, zum Beispiel „Wer war…?\". Er steht, wo dieser Weg beginnt. Ein Klick führt der Reihe nach durch alle nötigen Erzählungen und Türme, und am Ende kannst du prüfen, ob die Antwort jetzt klar ist."
-    },
-    "way": {
-      "title": "Führung",
-      "do": "Klick noch einmal auf den hohen Turm, dann darüber auf „Erkunden“.",
-      "text": "„Erkunden“ (oder ein Doppelklick auf einen Turm) wählt den Turm als Ziel und schaltet die Führung ein. Jetzt siehst du den ganzen Weg dorthin: die hellen Pfade liegen noch vor dir, die Bögen in der Luft zeigen, welche Themen er braucht, und die Kamera zeigt die ganze Karte, damit nichts vom Weg verdeckt ist. Unten erscheint derselbe Weg als Leiste von Schritten; jeder Schritt sagt, was geschieht, und lässt die Wahl — gehen, überspringen oder einen übersprungenen zurückholen. Überspringen ist absichtlich erlaubt: manchmal willst du gleich an eine bestimmte Stelle und holst den Rest später nach. Ein Doppelklick ins Leere beendet die Führung; der Fortschritt bleibt."
-    },
-    "views": {
-      "title": "Ansichten",
-      "text": "Oben engen Ansichten die Karte ein: was ich kann, zu entdecken (was du jetzt beginnen kannst), zu wiederholen, Lücken. „Prüfe, was du weisst\" stellt die wichtigsten Fragen jedes Themas und zeigt die Lücken — ein guter Anfang, wenn du schon etwas kannst. Die Führung öffnest du wieder mit einem Klick auf das Haus."
-    },
-    "steps": {
-      "title": "Schritte eines Weges",
-      "do": "Klick auf einen der Schritte in der Leiste unten.",
-      "text": "Jeder Weg ist in Schritte gegliedert: eine Erzählung (Folien lesen), Festigen (Karten, die keine Erzählung bringt), eine Wiederholung und das Erobern eines Turms. Über dem aktuellen Schritt steht „Zum Schritt\". Ein angeklickter Schritt zeigt auf der Karte, wo er liegt, und lässt die Wahl: „Hierhin\" beginnt ihn sofort, auch vor früheren, und „Überspringen\" graut ihn aus — er bleibt an seinem Platz und lässt sich mit demselben Klick zurückholen („Zurückholen\"). Probier es in der Leiste: überspringe einen Schritt und hol ihn zurück. „≡\" zeigt den ganzen Weg mit seinen Gabelungen, „Beenden\" hält den Weg an, ohne Fortschritt zu verlieren."
-    },
-    "placement": {
-      "title": "Prüfen, was du schon kannst",
-      "do": "Klick auf den Turm mit dem gestrichelten Ring.",
-      "text": "Nicht jeder fängt bei null an. Die Prüfung („Prüfe, wie viel du schon kannst\", am Anfang eines Kurses oder einer Erzählung) stellt echte Fragen aus den Türmen, die sich jetzt bestehen lassen — auf der Karte farbig, der Rest grau. Ein so bestandener Turm hat einen gestrichelten Ring: er gilt als passierbar, öffnet alles, was auf ihm aufbaut, und seine nicht gefragten Karten kommen später in den Wiederholungen. Es gibt zwei Arten. Adaptiv: wenige Fragen je Turm — einige richtige Antworten hintereinander rechnen ihn an, einige Fehler beenden ihn; schnell und viele Türme auf einmal, aber eine Schätzung. Bis zu einer Stufe: jeder Turm wird gefragt wie eine echte Eroberung der gewählten Stufe — langsamer, aber der Turm ist wirklich erobert, nichts ist nachzuholen."
-    },
-    "arcs": {
-      "title": "Bögen in der Luft",
-      "text": "Die grauen Bögen über der Karte sind keine Wege, sondern Abhängigkeiten: sie zeigen, woher das Wissen kommt, das dieser Turm braucht oder das nötig ist, um einen Pfad zu betreten. Ein Bogen läuft vom Turm, den man können muss, zum Turm (oder zum Tor auf einem Pfad), der ihn verlangt; der Pfeil am Ende zeigt die Richtung. Gestrichelt heisst: dieses Wissen fehlt noch; durchgezogen: die Bedingung ist erfüllt. Die Bögen liegen absichtlich in der Luft: am Boden geht man (die Pfade), in der Luft sieht man nur, was man vorher können muss. Sie erscheinen, wenn du einen Turm oder eine Gabelung anklickst oder ein Ziel wählst."
+    "step": {
+      "island": {
+        "title": "Die ganze Insel",
+        "text": "Das ist deine Welt von oben. Regionen fassen zusammengehörige Themen zusammen, und in ihnen stehen die Türme. Ziehen verschiebt, Scrollen oder Zwei-Finger-Spreizen zoomt."
+      },
+      "region": {
+        "title": "Eine Region",
+        "text": "Tippe auf eine Region, um hineinzugehen. Ihr Abzeichen zeigt, wie viel schon dir gehört, und ihr Feld listet auf, was sie enthält."
+      },
+      "tower": {
+        "title": "Ein Turm ist ein Thema",
+        "text": "Seine Höhe ist die Arbeit, die noch vor dir liegt, und seine Farbe füllt sich beim Lernen. Tippe auf einen Turm, um zu sehen, was du damit tun kannst: beginnen, wiederholen oder tiefer gehen."
+      },
+      "legend": {
+        "title": "Die Zeichenerklärung",
+        "text": "Die Taste ? erklärt jedes Zeichen auf der Karte. Öffne sie, wenn du nicht sicher bist, was du siehst."
+      }
     }
   },
   "full": {
@@ -609,21 +441,6 @@
     "level": "Stufe {level}",
     "star": "Meisterhaft — jede Karte beim ersten Mal richtig (alle Stufen auf einmal)",
     "how": "Ein Durchgang hebt dich um jede Stufe, deren Regel er erfüllt. Ein Fehler macht das Lernen nicht zunichte: jede Antwort zählt für dein Wissen."
-  },
-  "tags": {
-    "label": "Thema",
-    "all": "Alle Themen",
-    "count": "{done}/{total}",
-    "countTitle": "{done} von {total} Türmen erobert",
-    "tree": "Themen dieser Welt",
-    "crumbs": "Gewähltes Thema",
-    "start": "Beginne mit:",
-    "refine": "Eingrenzen:",
-    "more": {
-      "one": "+{count} weiteres",
-      "other": "+{count} weitere"
-    },
-    "showAll": "Alle Themen zeigen (auch solche, in denen noch nichts erreichbar ist)"
   },
   "menu": {
     "open": "Menü der Karte",
@@ -644,13 +461,6 @@
     "saveFirst": "Speichere die Ansicht zuerst; dann öffnet sie sich als Weltkarte.",
     "open": "Weltkarte öffnen",
     "leadThere": "Auf der Weltkarte führen"
-  },
-  "implied": {
-    "known": "gekonnt durch das, was darauf aufbaut — nicht durch eigene Antworten",
-    "some": {
-      "one": "{count} Karte übersprungen: du kannst, was darauf aufbaut",
-      "other": "{count} Karten übersprungen: du kannst, was darauf aufbaut"
-    }
   },
   "graphics": {
     "title": "Grafik",

@@ -956,7 +956,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   }, [followRun?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   const author = useAuthorMode({ writes, lib, world, lines, geometry: rgData?.island.geometry ?? null, paths, pathById, flowById, findFlow, nameOf, t });
   /* Die Knöpfe über einem gewählten Turm und am Start. */
-  const buttons = learnerButtons({ bs: state, state, lines, t, nameOf, act, levelsCount: eff.levels, levels, pathsAt, leadPath, conquerFully: setFullOf, homePool, repeatAt, setRepeatAt });
+  const buttons = learnerButtons({ bs: state, state, lines, t, nameOf, act, levelsCount: eff.levels, levels, pathsAt, leadPath, conquerFully: setFullOf, homePool, repeatAt, setRepeatAt, startTour: () => mapRef.current?.tour() });
 
   /* Was gerade läuft (eine Erzählung, ein Durchgang, Karten): ohne Vollbild statt der Karte, im Vollbild als eigener Teil. */
   /* Mit Navigation gleich der Weg (im selben Zug, sonst blitzte die Karte einen Augenblick auf). */
@@ -1042,6 +1042,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   ]);
   /* Was ein Modus unterdrückt, endet: die Frage nach Vollbild oder Seite. */
   useEffect(() => { if (mm.suppress.invite) setInvite(false); }, [mm.suppress.invite]);
+  /* The map tour starts by itself once per world on this device, when nothing else has the map. */
+  const tourAuto = learner !== null && rgData !== null && onPick === null && !invite && !sel.active && !following && !leadingNow && pathMode !== 'lesson' && running === null && !mm.suppress.tour;
 
   const host = (body: ReactNode) => (
     <div ref={hostRef} className={`cg-ls cg-wm-host${compact ? ' is-compact' : ''}${full !== null ? ` is-full is-${full}` : ''}${mm.hostClass === '' ? '' : ` ${mm.hostClass}`}`} {...mm.hostData} data-world-full-mode={full ?? ''} data-world-view={viewKey} data-world-places={world.places.size} data-world-lines={lines.lines.size} data-world-paths={pathMode}
@@ -1108,6 +1110,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
             modes={modes.map((m) => ({ key: m, label: `${m === 'all' ? T.modeAll : m === 'known' ? T.modeKnown : m === 'discover' ? T.modeDiscover : m === 'due' ? T.modeDue : SC.gaps}${m === 'gaps' && gapsNow.gaps.size > 0 ? ` (${gapsNow.gaps.size})` : ''}` }))}
             onCheck={learner !== null ? checkAll : null} checkLabel={SC.check} onFull={mm.suppress.full ? null : enterFull} full={full} onExit={exitFull}
             classes={mm.menu.classes} live={mm.menu.live} contest={mm.menu.contest}
+            onTour={learner !== null && rgData !== null && !mm.suppress.tour && onPick === null ? () => mapRef.current?.tour() : null}
             parts={me !== null && parts.canPick ? { now: parts.label, onPick: () => askParts(lib.libraryId) } : null}
             mapCheck={following || onPick !== null || !writes ? null : { on: mapCheck, toggle: () => setMapCheck((x) => !x) }} />
           {learner !== null && rewards !== null && <RewardBoard learner={learner} rules={rewards} rename={rename} shape="strip" hidden={compact ? POINTS_HIDDEN_SMALL : POINTS_HIDDEN} live={false} hold={held} />}
@@ -1138,7 +1141,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
         <div className="cg-wm-mapwrap">
           {rgData === null
             ? <p className="cg-ls-busy" role="status" data-world-map-failed="">{t('cogitaWorld.map.failed')}</p>
-            : <RegionsView ref={mapRef} data={rgData} world={world} lines={lines} state={state} t={t} nameOf={nameOf} lineColour={colours} pillarWidth={pillarWidth} heightScale={heightScale} worldName={baseName} memoryKey={scope} buttons={towerButtons} canLearn={learner !== null} act={act}
+            : <RegionsView ref={mapRef} data={rgData} world={world} lines={lines} state={state} t={t} nameOf={nameOf} lineColour={colours} pillarWidth={pillarWidth} heightScale={heightScale} worldName={baseName} memoryKey={scope} buttons={towerButtons} tour={{ auto: tourAuto, seenKey: scope }} canLearn={learner !== null} act={act}
               explore={learner === null ? null : startExplore} goal={mm.draw.goal ?? null} levels={eff.levels} debug={mapCheck} storyAt={rgStoryAt} under={mm.draw.under ?? null}
               routeLink={(to, id, lesson) => (lesson ? (to === 'self' ? href('zajecia', id, 'sam') : href('zajecia', id)) : to === 'self' ? href('odcinki', id) : null)} teacher={writes} cardTime={(k) => cardByKey.get(k)?.time ?? 1}
               compact={compact} full={full !== null} following={mm.camera.following} follow={mm.camera.follow} {...(mm.camera.onCamera === undefined ? {} : { onCamera: mm.camera.onCamera })}
