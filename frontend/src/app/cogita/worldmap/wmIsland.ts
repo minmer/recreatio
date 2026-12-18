@@ -18,6 +18,8 @@ export interface IslandInput {
   readonly places: readonly { readonly x: number; readonly y: number; readonly r: number }[];
   readonly home: { readonly x: number; readonly y: number; readonly r: number } | null;
   readonly tracks: readonly { readonly points: readonly number[] }[];
+  /** 2026-12-18 (the regions view) — more land as given discs (no clearing around them). Absent in the classic map. */
+  readonly land?: readonly { readonly x: number; readonly y: number; readonly r: number }[];
 }
 
 interface Island {
@@ -51,6 +53,7 @@ export function islandOf(input: IslandInput): Island {
   const land: Disc[] = [];
   for (const p of input.places) land.push([p.x, p.y, p.r + SHORE]);
   if (input.home !== null) land.push([input.home.x, input.home.y, input.home.r + SHORE]);
+  if (input.land !== undefined) for (const d of input.land) land.push([d.x, d.y, d.r]);
   /* Die Gleise: Scheiben in Abständen entlang (eine Strecke zwischen fernen Säulen bleibt Land). */
   for (const t of input.tracks) {
     const p = t.points;

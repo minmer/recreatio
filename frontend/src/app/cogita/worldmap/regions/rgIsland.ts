@@ -1,0 +1,562 @@
+/**
+ * 2026-12-18 (round 3) — THE ONE ISLAND OF THE REGIONS VIEW. Pure: no DOM, no React, no texts.
+ *
+ * Every tower, region, building, road and Start has ONE fixed place on ONE island of constant size, computed once per world and
+ * cached by a hash of what can move anything (towers, prerequisites, parts and areas, flows, layer anchors, `mapHints`). The same
+ * hash gives the same picture on every device; zoom is only the camera (`WorldPillars` with a `RegionLayer`, `rgDraw.ts`).
+ * <code>
+ *   regions    `rgBuild.ts` (hierarchy, hex territories, towers by role), scaled by SCALE so towers stand as far apart as on the
+ *              classic map
+ *   geometry   the classic `Geometry` (`wmGeometry.ts`) with every tower and Start FIXED at these places: the roads (flows) are
+ *              routed by the classic track router; Start gets roads to the nearest entry towers (towers without prerequisites)
+ *   ground     the classic island (`wmIsland.ts`) around towers, roads and buildings, plus every free territory cell as land —
+ *              the trees are seeded by position, never under a tower, a building or a road, whatever is selected
+ *   borders    every edge between two deepest regions (or a region and the sea) as one smoothed piece; its depth says which level
+ *              of the hierarchy it separates. Fills (rings per deepest region) are made of the same pieces, so fill and line meet
+ *   names      one anchor per region: the free cell deepest inside it (never a tower cell)
+ *   anchors    `LayerAnchor` → a fixed `AnchorSpot`: labs and lessons as buildings on a free inner cell near `at` (or the centre of
+ *              their towers), never on a tower, a name anchor or another building; stories and question paths as a gate — a harbour
+ *              on the coast when their first tower is near it, else on a free cell next to the first tower
+ * </code>
+ */
+
+import { geometryInputOf, geometryOf, HOME_ID, type Geometry } from '../wmGeometry';
+import type { IslandInput } from '../wmIsland';
+import type { Lines, World } from '../wmTypes';
+import { CELL, DIRS, EDGE, cellCorners, cellId, cellXY, radiusOf, regionMapOf, type RgInput, type RgMap } from './rgBuild';
+
+/** World units per hex unit: neighbouring towers stand CELL·√3·SCALE ≈ 121 apart (the classic map: at least ~115). */
+export const SCALE = 2.5;
+/** The full radius of a tower (as on the classic map). */
+export const TOWER_R = 28;
+/** The radius of a building (lab, lesson) and a gate on the ground. */
+export const BUILDING_R = 12;
+
+/* -- Anchors (phase 2 plugs the layer model in here) ------------------------------------------------------------------------- */
+
+/** Anything of a layer that stands on the map: a lab, a story (episode), a question path, a lesson. */
+export interface LayerAnchor {
+  readonly id: string;
+  readonly kind: 'lab' | 'story' | 'path' | 'lesson';
+  readonly towers: readonly string[];
+  /** Where it stands (a tower id); default: labs/lessons at the centre of their towers, stories/paths at their first tower. */
+  readonly at?: string;
+}
+
+export interface AnchorSpot {
+  readonly id: string;
+  readonly kind: LayerAnchor['kind'];
+  /** A building (lab, lesson) or the gate where a route starts (story, path; `harbour`: on the coast). */
+  readonly form: 'building' | 'gate' | 'harbour';
+  readonly x: number;
+  readonly y: number;
+  /** The tower it belongs to (null: none of its towers is on the map). */
+  readonly tower: string | null;
+  /** The deepest region it stands in. */
+  readonly leaf: string | null;
+}
+
+/* -- Output --------------------------------------------------------------------------------------------------------------------- */
+
+/** One smoothed piece of border between two cells of different deepest regions (or land and sea). */
+export interface IslandEdge {
+  readonly points: readonly number[];
+  /** The level it separates: 0 top regions; k: two regions of level k under the same region of level k-1. */
+  readonly depth: number;
+  readonly coast: boolean;
+  /** The deepest regions on both sides ('~sea', '~start' for those). */
+  readonly a: string;
+  readonly b: string;
+  /** The region both sides lie in (null: the top level or the coast). */
+  readonly parent: string | null;
+}
+
+export interface IslandArea {
+  readonly key: string;
+  readonly parent: string | null;
+  readonly level: number;
+  readonly leaf: boolean;
+  /** Closed rings (x, y, …) of a deepest region — built from the same pieces as the borders. Empty for regions with parts. */
+  readonly rings: readonly (readonly number[])[];
+  /** Where its name stands (a free cell deep inside). */
+  readonly at: readonly [number, number];
+  /** About how large it is (world units) and its largest part — the drawing chooses which level's names to show. */
+  readonly radius: number;
+  readonly kidRadius: number;
+  readonly cells: number;
+}
+
+/** One connector per pair of NEIGHBOURING regions of a level: prerequisites crossing between them, on their shared border. */
+export interface IslandConnector {
+  readonly key: string;
+  readonly parent: string | null;
+  readonly a: string;
+  readonly b: string;
+  readonly x: number;
+  readonly y: number;
+  /** Direction from a's side to b's side (world radians). */
+  readonly angle: number;
+  /** Prerequisites a → b (towers in b need towers in a) and back. */
+  readonly forward: number;
+  readonly back: number;
+}
+
+export interface Island {
+  readonly hash: string;
+  readonly map: RgMap;
+  readonly scale: number;
+  /** Every tower's fixed place (world units). */
+  readonly pos: ReadonlyMap<string, readonly [number, number]>;
+  readonly home: readonly [number, number];
+  /** The classic geometry: these places fixed, the flows routed. */
+  readonly geometry: Geometry;
+  readonly ground: IslandInput;
+  readonly anchors: ReadonlyMap<string, AnchorSpot>;
+  readonly areas: ReadonlyMap<string, IslandArea>;
+  readonly edges: readonly IslandEdge[];
+  readonly connectors: readonly IslandConnector[];
+  /** Roads that are not flows: Start → entry towers, harbours → their first tower. */
+  readonly roads: readonly { readonly key: string; readonly from: string; readonly to: string; readonly points: readonly number[] }[];
+  readonly box: readonly [number, number, number, number];
+  readonly ms: { readonly regions: number; readonly layout: number; readonly geometry: number; readonly total: number };
+}
+
+/* -- Hash and cache --------------------------------------------------------------------------------------------------------------- */
+
+function hashText(text: string): string {
+  let h1 = 0x811c9dc5, h2 = 0x01000193;
+  for (let i = 0; i < text.length; i += 1) { const c = text.charCodeAt(i); h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0; h2 = Math.imul(h2 ^ c, 0x85ebca6b) >>> 0; }
+  return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
+}
+
+/** What can move anything on the island — the same text, the same island. */
+export function islandHash(input: RgInput, lines: Lines, anchors: readonly LayerAnchor[]): string {
+  const parts: string[] = ['rg-island-3', String(SCALE)];
+  const areas = new Set<string>();
+  for (const t of input.towers) { parts.push(`${t.id}|${t.needs.join(',')}|${t.part ?? ''}|${t.areas.join(',')}`); for (const a of t.areas) areas.add(a); }
+  for (const a of [...areas].sort()) parts.push(`a:${a}=${input.areaLabel(a)}`);
+  parts.push(`h:${JSON.stringify(input.hints.regions)}`);
+  for (const s of [...lines.sections.values()].filter((x) => x.from !== x.to).map((x) => `${x.from}>${x.to}`).sort()) parts.push(s);
+  for (const a of anchors) parts.push(`@${a.id}|${a.kind}|${a.towers.join(',')}|${a.at ?? ''}`);
+  return hashText(parts.join('\n'));
+}
+
+const CACHE = new Map<string, Island>();
+let builds = 0;
+/** How many islands were built (not taken from the cache) — the check counts it. */
+export const islandBuilds = (): number => builds;
+
+/** The island of a world: from the cache when nothing that moves anything changed. */
+export function islandOf(world: World, lines: Lines, input: RgInput, anchors: readonly LayerAnchor[] = []): Island {
+  const hash = islandHash(input, lines, anchors);
+  const had = CACHE.get(hash);
+  if (had !== undefined) return had;
+  builds += 1;
+  const island = buildIsland(hash, world, lines, input, anchors);
+  CACHE.set(hash, island);
+  if (CACHE.size > 4) CACHE.delete(CACHE.keys().next().value!);
+  return island;
+}
+
+/** For checks: build the island again, past the cache (and not counted). */
+export const islandFresh = (world: World, lines: Lines, input: RgInput, anchors: readonly LayerAnchor[] = []): Island => buildIsland(islandHash(input, lines, anchors), world, lines, input, anchors);
+
+/* -- Building ---------------------------------------------------------------------------------------------------------------------- */
+
+const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+const byCode = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+const r1 = (v: number): number => Math.round(v * 10) / 10;
+const START_CELL = cellId(0, 0);
+
+function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, anchors: readonly LayerAnchor[]): Island {
+  const t0 = now();
+  const map = regionMapOf(input);
+  const t1 = now();
+  const S = SCALE;
+  const xy = (q: number, r: number): [number, number] => { const [x, y] = cellXY(q, r); return [x * S, y * S]; };
+
+  /* Cells: their deepest region and path; Start's cell. */
+  const cellPath = new Map<string, readonly string[]>();
+  for (const c of map.cells) cellPath.set(cellId(c.q, c.r), c.path);
+  cellPath.set(START_CELL, ['~start']);
+  const leafOfCell = (id: string): string => { const p = cellPath.get(id); return p === undefined ? '~sea' : p[p.length - 1]!; };
+  const towerCells = new Set<string>();
+  const pos = new Map<string, readonly [number, number]>();
+  for (const t of map.towers.values()) { towerCells.add(cellId(t.q, t.r)); pos.set(t.id, xy(t.q, t.r)); }
+  const home: [number, number] = [0, 0];
+
+  /* Cells per region of every level. */
+  const nodeCells = new Map<string, [number, number][]>();
+  for (const c of map.cells) for (const k of c.path) { const l = nodeCells.get(k) ?? []; l.push([c.q, c.r]); nodeCells.set(k, l); }
+
+  /* -- Name anchors: per region the free cell deepest inside (distance to its edge), then nearest its centre ------------------- */
+  const reserved = new Set<string>();
+  const nameAt = new Map<string, [number, number]>();
+  for (const [key, cells] of [...nodeCells].sort((a, b) => byCode(a[0], b[0]))) {
+    const inside = new Set(cells.map(([q, r]) => cellId(q, r)));
+    const dist = new Map<string, number>();
+    let front: string[] = [];
+    for (const [q, r] of cells) if (DIRS.some(([dq, dr]) => !inside.has(cellId(q + dq, r + dr)))) { dist.set(cellId(q, r), 0); front.push(cellId(q, r)); }
+    while (front.length > 0) {
+      const next: string[] = [];
+      for (const id of front) {
+        const [q, r] = id.split(',').map(Number) as [number, number];
+        for (const [dq, dr] of DIRS) { const n = cellId(q + dq, r + dr); if (inside.has(n) && !dist.has(n)) { dist.set(n, dist.get(id)! + 1); next.push(n); } }
+      }
+      front = next;
+    }
+    let cx = 0, cy = 0;
+    for (const [q, r] of cells) { const [x, y] = cellXY(q, r); cx += x; cy += y; }
+    cx /= Math.max(1, cells.length); cy /= Math.max(1, cells.length);
+    let best: [number, number] | null = null, bs = -Infinity;
+    for (const [q, r] of cells) {
+      const id = cellId(q, r);
+      const [x, y] = cellXY(q, r);
+      const s = (towerCells.has(id) ? -1000 : 0) + (dist.get(id) ?? 0) * 10 - Math.hypot(x - cx, y - cy) / CELL;
+      if (s > bs + 1e-9) { bs = s; best = [q, r]; }
+    }
+    if (best !== null) { nameAt.set(key, best); for (const dq of [-1, 0, 1]) reserved.add(cellId(best[0] + dq, best[1])); }
+  }
+
+  /* -- Anchors -------------------------------------------------------------------------------------------------------------------- */
+  const anchorOut = placeAnchors(map, anchors, towerCells, reserved, cellPath);
+  const spots = new Map<string, AnchorSpot>();
+  for (const [id, a] of anchorOut) spots.set(id, { ...a, x: r1(a.x * S), y: r1(a.y * S) });
+
+  /* -- Start roads: to the nearest entry towers that no flow reaches from Start ----------------------------------------------- */
+  const fromHome = new Set<string>();
+  for (const s of lines.sections.values()) if (s.from === HOME_ID) fromHome.add(s.to);
+  const entries = [...map.towers.values()].filter((t) => (input.towers.find((x) => x.id === t.id)?.needs.filter((n) => map.towers.has(n)).length ?? 0) === 0)
+    .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y) || byCode(a.id, b.id));
+  const startTo = (entries.length === 0 ? [...map.towers.values()].sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y)) : entries)
+    .slice(0, 3).map((t) => t.id).filter((id) => !fromHome.has(id));
+
+  /* -- The classic geometry with every place fixed ------------------------------------------------------------------------------ */
+  const t2 = now();
+  const gi = geometryInputOf(world, lines);
+  const previous: Record<string, readonly [number, number]> = { [HOME_ID]: home };
+  for (const [id, p] of pos) previous[id] = p;
+  const geometry = geometryOf({
+    ...gi, places: gi.places.filter((p) => pos.has(p.id)).map((p) => ({ id: p.id })), blocks: [],
+    sections: [...gi.sections, ...startTo.map((id) => [HOME_ID, id] as const)], sectionLines: [...(gi.sectionLines ?? []), ...startTo.map(() => '~start')],
+    previous, mode: 'stable'
+  });
+  const t3 = now();
+  const trackOf = (a: string, b: string) => geometry.tracks.find((t) => (t.a === a && t.b === b) || (t.a === b && t.b === a));
+  const roads: { key: string; from: string; to: string; points: number[] }[] = [];
+  for (const id of startTo) {
+    const tr = trackOf(HOME_ID, id);
+    if (tr === undefined) continue;
+    const pts = [...tr.points];
+    if (tr.a !== HOME_ID) { const rev: number[] = []; for (let i = pts.length - 2; i >= 0; i -= 2) rev.push(pts[i]!, pts[i + 1]!); roads.push({ key: `start:${id}`, from: HOME_ID, to: id, points: rev }); }
+    else roads.push({ key: `start:${id}`, from: HOME_ID, to: id, points: pts });
+  }
+  for (const a of spots.values()) {
+    if (a.form !== 'harbour' || a.tower === null) continue;
+    const p = pos.get(a.tower)!;
+    const d = Math.hypot(p[0] - a.x, p[1] - a.y) || 1;
+    roads.push({ key: `harbour:${a.id}`, from: a.id, to: a.tower, points: [a.x, a.y, r1(p[0] - ((p[0] - a.x) / d) * TOWER_R), r1(p[1] - ((p[1] - a.y) / d) * TOWER_R)] });
+  }
+
+  /* -- Ground: the classic island, free territory cells as land, buildings kept clear of trees ---------------------------------- */
+  const free: { x: number; y: number; r: number }[] = [];
+  for (const c of map.cells) { const id = cellId(c.q, c.r); if (towerCells.has(id)) continue; const [x, y] = xy(c.q, c.r); free.push({ x, y, r: CELL * S * 1.08 }); }
+  const ground: IslandInput = {
+    places: [...[...pos.values()].map(([x, y]) => ({ x, y, r: TOWER_R })), ...[...spots.values()].map((a) => ({ x: a.x, y: a.y, r: BUILDING_R }))],
+    home: { x: home[0], y: home[1], r: geometry.radii[HOME_ID] ?? TOWER_R * 0.85 },
+    tracks: [...geometry.tracks.map((t) => ({ points: t.points })), ...roads.filter((r) => r.key.startsWith('harbour:')).map((r) => ({ points: r.points }))],
+    land: free
+  };
+
+  /* -- Borders: smoothed pieces shared by fills and lines ---------------------------------------------------------------------- */
+  const { edges, rings } = bordersOf(map, cellPath, leafOfCell, S);
+
+  /* -- Regions: name anchors, sizes, rings ---------------------------------------------------------------------------------------- */
+  const areas = new Map<string, IslandArea>();
+  for (const n of map.nodes.values()) {
+    const cells = nodeCells.get(n.key) ?? [];
+    const at = nameAt.get(n.key);
+    const kids = n.children.map((k) => nodeCells.get(k)?.length ?? 0);
+    areas.set(n.key, {
+      key: n.key, parent: n.parent, level: n.level, leaf: n.children.length === 0, rings: n.children.length === 0 ? rings.get(n.key) ?? [] : [],
+      at: at === undefined ? [n.centre[0] * S, n.centre[1] * S] : xy(at[0], at[1]),
+      radius: radiusOf(cells.length) * S, kidRadius: kids.length === 0 ? 0 : radiusOf(Math.max(...kids)) * S, cells: cells.length
+    });
+  }
+
+  /* -- Connectors: per level, per pair of neighbours ---------------------------------------------------------------------------- */
+  const connectors = connectorsOf(map, edges);
+
+  const xs: number[] = [], ys: number[] = [];
+  for (const c of map.cells) { const [x, y] = xy(c.q, c.r); xs.push(x); ys.push(y); }
+  const pad = CELL * S * 2;
+  const box: [number, number, number, number] = xs.length === 0 ? [-200, -200, 200, 200] : [Math.min(0, ...xs) - pad, Math.min(0, ...ys) - pad, Math.max(0, ...xs) + pad, Math.max(0, ...ys) + pad];
+  const t4 = now();
+  return { hash, map, scale: S, pos, home, geometry, ground, anchors: spots, areas, edges, connectors, roads, box, ms: { regions: map.ms.regions, layout: map.ms.layout + (t2 - t1), geometry: t3 - t2, total: t4 - t0 } };
+}
+
+/* -- Anchors ----------------------------------------------------------------------------------------------------------------------- */
+
+/**
+ * Fixed places for layer anchors (hex units, not scaled). Labs and lessons: a building on a free cell of the deepest region of their
+ * base tower (`at`, else the tower nearest the centre of their towers) — inner cells first, never a tower cell, a name anchor or
+ * another anchor; else the nearest such cell of its parent regions; else half-way between the tower and its region's centre.
+ * Stories and question paths: where the route starts — a harbour on the coast when the first tower is at most two cells from the
+ * sea, else a free cell next to the first tower, else beside it.
+ */
+export function placeAnchors(map: RgMap, anchors: readonly LayerAnchor[], towerCells: ReadonlySet<string>, reserved: ReadonlySet<string>, cellPath: ReadonlyMap<string, readonly string[]>): Map<string, AnchorSpot> {
+  const used = new Set<string>();
+  const out = new Map<string, AnchorSpot>();
+  const leafOf = (id: string): string | null => { const p = cellPath.get(id); return p === undefined ? null : p[p.length - 1]!; };
+  const isLand = (id: string): boolean => cellPath.has(id);
+  const takenOK = (id: string): boolean => isLand(id) && id !== START_CELL && !towerCells.has(id) && !reserved.has(id) && !used.has(id);
+  const nbOf = (id: string): string[] => { const [q, r] = id.split(',').map(Number) as [number, number]; return DIRS.map(([dq, dr]) => cellId(q + dq, r + dr)); };
+  const sorted = [...anchors].sort((a, b) => byCode(a.kind, b.kind) || byCode(a.id, b.id));
+  for (const a of sorted) {
+    const towers = a.towers.filter((t) => map.towers.has(t));
+    const atTower = a.at !== undefined && map.towers.has(a.at) ? a.at : null;
+    if (towers.length === 0 && atTower === null) { out.set(a.id, { id: a.id, kind: a.kind, form: a.kind === 'lab' || a.kind === 'lesson' ? 'building' : 'gate', x: map.start[0], y: map.start[1] + CELL * 1.2, tower: null, leaf: null }); continue; }
+    if (a.kind === 'lab' || a.kind === 'lesson') {
+      let base = atTower;
+      if (base === null) {
+        let cx = 0, cy = 0;
+        for (const t of towers) { const tw = map.towers.get(t)!; cx += tw.x; cy += tw.y; }
+        cx /= towers.length; cy /= towers.length;
+        base = [...towers].sort((p, q) => { const a1 = map.towers.get(p)!, b1 = map.towers.get(q)!; return Math.hypot(a1.x - cx, a1.y - cy) - Math.hypot(b1.x - cx, b1.y - cy) || byCode(p, q); })[0]!;
+      }
+      const tw = map.towers.get(base)!;
+      const chain: string[] = [];
+      for (let k: string | null = tw.leaf; k !== null; k = map.nodes.get(k)?.parent ?? null) chain.push(k);
+      let spot: { id: string; x: number; y: number } | null = null;
+      for (const region of chain) {
+        const cand: { id: string; x: number; y: number; d: number }[] = [];
+        for (const c of map.cells) {
+          if (!c.path.includes(region)) continue;
+          const id = cellId(c.q, c.r);
+          if (!takenOK(id)) continue;
+          const [x, y] = cellXY(c.q, c.r);
+          const rim = nbOf(id).some((n) => leafOf(n) !== leafOf(id));
+          cand.push({ id, x, y, d: Math.hypot(x - tw.x, y - tw.y) + (rim ? CELL * 6 : 0) });
+        }
+        cand.sort((p, q) => p.d - q.d || byCode(p.id, q.id));
+        if (cand.length > 0) { spot = cand[0]!; break; }
+      }
+      if (spot !== null) { used.add(spot.id); out.set(a.id, { id: a.id, kind: a.kind, form: 'building', x: spot.x, y: spot.y, tower: base, leaf: leafOf(spot.id) }); continue; }
+      const lc = map.nodes.get(tw.leaf)!.centre;
+      out.set(a.id, { id: a.id, kind: a.kind, form: 'building', x: (tw.x + lc[0]) / 2 + CELL * 0.4, y: (tw.y + lc[1]) / 2, tower: base, leaf: tw.leaf });
+      continue;
+    }
+    /* A route: its first tower. */
+    const first = atTower ?? towers[0]!;
+    const tw = map.towers.get(first)!;
+    const here = cellId(tw.q, tw.r);
+    /* The sea within two cells: the edge between the nearest land cell and the sea, a little outside. */
+    let harbour: { x: number; y: number; sea: string } | null = null;
+    let bd = Infinity;
+    const near = new Set<string>([here, ...nbOf(here)]);
+    for (const id of near) {
+      if (!isLand(id)) continue;
+      const [q, r] = id.split(',').map(Number) as [number, number];
+      DIRS.forEach(([dq, dr], i) => {
+        const n = cellId(q + dq, r + dr);
+        if (isLand(n) || used.has(`h:${n}`)) return;
+        const cs = cellCorners(q, r);
+        const [c0, c1] = EDGE[i]!;
+        const mx = (cs[c0]![0] + cs[c1]![0]) / 2, my = (cs[c0]![1] + cs[c1]![1]) / 2;
+        const [cx, cy] = cellXY(q, r);
+        const x = mx + (mx - cx) * 0.35, y = my + (my - cy) * 0.35;
+        const d = Math.hypot(x - tw.x, y - tw.y);
+        if (d < bd - 1e-6) { bd = d; harbour = { x, y, sea: n }; }
+      });
+    }
+    if (harbour !== null) { const h = harbour as { x: number; y: number; sea: string }; used.add(`h:${h.sea}`); out.set(a.id, { id: a.id, kind: a.kind, form: 'harbour', x: h.x, y: h.y, tower: first, leaf: tw.leaf }); continue; }
+    const nb = nbOf(here).filter(takenOK).sort((p, q) => {
+      const [pq, pr] = p.split(',').map(Number) as [number, number], [qq, qr] = q.split(',').map(Number) as [number, number];
+      const [px, py] = cellXY(pq, pr), [qx, qy] = cellXY(qq, qr);
+      return Math.hypot(px, py) - Math.hypot(qx, qy) || byCode(p, q);
+    })[0];
+    if (nb !== undefined) {
+      used.add(nb);
+      const [q, r] = nb.split(',').map(Number) as [number, number];
+      const [x, y] = cellXY(q, r);
+      out.set(a.id, { id: a.id, kind: a.kind, form: 'gate', x, y, tower: first, leaf: leafOf(nb) });
+      continue;
+    }
+    /* Beside the tower, towards Start. */
+    const d = Math.hypot(tw.x, tw.y) || 1;
+    out.set(a.id, { id: a.id, kind: a.kind, form: 'gate', x: tw.x - (tw.x / d) * CELL * 0.75, y: tw.y - (tw.y / d) * CELL * 0.75, tower: first, leaf: tw.leaf });
+  }
+  return out;
+}
+
+/* -- Borders --------------------------------------------------------------------------------------------------------------------------- */
+
+/**
+ * Every edge between cells of different deepest regions (or land and sea) as one smoothed piece. Corners where exactly two border
+ * edges meet are averaged once; a corner where three meet keeps the two most important ones smooth (the third ends on their curve)
+ * — or stays a sharp junction when all three are equal. Each edge: the curve from its first corner's join point through its middle
+ * to its second corner's join point; rings of the deepest regions are the same pieces in walking order.
+ */
+function bordersOf(map: RgMap, cellPath: ReadonlyMap<string, readonly string[]>, leafOfCell: (id: string) => string, S: number): { edges: IslandEdge[]; rings: Map<string, number[][]> } {
+  const cornerKey = (x: number, y: number) => `${Math.round(x * 100)},${Math.round(y * 100)}`;
+  const cornerPos = new Map<string, [number, number]>();
+  type E = { id: number; a: string; b: string; ca: string; cb: string; imp: number; coast: boolean; parent: string | null };
+  const list: E[] = [];
+  const byPair = new Map<string, number>();
+  const directed = new Map<string, { from: string; to: string; edge: number }[]>();
+  const importance = (pa: readonly string[] | undefined, pb: readonly string[] | undefined): { imp: number; coast: boolean; parent: string | null } => {
+    if (pa === undefined || pb === undefined) return { imp: -1, coast: true, parent: null };
+    let i = 0;
+    while (i < pa.length && i < pb.length && pa[i] === pb[i]) i += 1;
+    return { imp: i, coast: false, parent: i === 0 ? null : pa[i - 1]! };
+  };
+  const land = [...cellPath.keys()].sort(byCode);
+  for (const id of land) {
+    const [q, r] = id.split(',').map(Number) as [number, number];
+    const mine = leafOfCell(id);
+    const corners = cellCorners(q, r);
+    DIRS.forEach(([dq, dr], i) => {
+      const n = cellId(q + dq, r + dr);
+      const other = leafOfCell(n);
+      if (other === mine) return;
+      const [ia, ib] = EDGE[i]!;
+      const pa = corners[ia]!, pb = corners[ib]!;
+      const ka = cornerKey(pa[0], pa[1]), kb = cornerKey(pb[0], pb[1]);
+      if (!cornerPos.has(ka)) cornerPos.set(ka, [pa[0] * S, pa[1] * S]);
+      if (!cornerPos.has(kb)) cornerPos.set(kb, [pb[0] * S, pb[1] * S]);
+      const pk = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+      let e = byPair.get(pk);
+      if (e === undefined) {
+        const im = importance(cellPath.get(id), cellPath.get(n));
+        e = list.length;
+        list.push({ id: e, a: mine, b: other, ca: ka, cb: kb, imp: im.imp, coast: im.coast, parent: im.parent });
+        byPair.set(pk, e);
+      }
+      if (mine !== '~start') { const l = directed.get(mine) ?? []; l.push({ from: ka, to: kb, edge: e }); directed.set(mine, l); }
+    });
+  }
+  /* Corner → its border edges; the major pair. */
+  const at = new Map<string, number[]>();
+  for (const e of list) for (const c of [e.ca, e.cb]) { const l = at.get(c) ?? []; l.push(e.id); at.set(c, l); }
+  const major = new Map<string, readonly [number, number] | null>();
+  for (const [c, es] of at) {
+    if (es.length === 2) { major.set(c, [es[0]!, es[1]!]); continue; }
+    if (es.length !== 3) { major.set(c, null); continue; }
+    const s = [...es].sort((x, y) => list[x]!.imp - list[y]!.imp);
+    major.set(c, list[s[0]!]!.imp === list[s[1]!]!.imp && list[s[1]!]!.imp < list[s[2]!]!.imp ? [s[0]!, s[1]!] : null);
+  }
+  /* One round of averaging along the major pair. */
+  const other = (e: E, c: string): string => (e.ca === c ? e.cb : e.ca);
+  const P = new Map<string, [number, number]>();
+  for (const [c, p] of cornerPos) {
+    const m = major.get(c);
+    if (m === null || m === undefined) { P.set(c, p); continue; }
+    const a = cornerPos.get(other(list[m[0]]!, c))!, b = cornerPos.get(other(list[m[1]]!, c))!;
+    P.set(c, [p[0] * 0.5 + (a[0] + b[0]) * 0.25, p[1] * 0.5 + (a[1] + b[1]) * 0.25]);
+  }
+  const mid = (e: E): [number, number] => { const a = P.get(e.ca)!, b = P.get(e.cb)!; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+  /** From the join point at corner c to the middle of edge e. */
+  const half = (c: string, e: E): number[] => {
+    const X = P.get(c)!;
+    const me = mid(e);
+    const m = major.get(c);
+    if (m === null || m === undefined) return [X[0], X[1], me[0], me[1]];
+    const f = list[m[0] === e.id ? m[1] : m[0]]!;
+    const mf = mid(f);
+    const Q: [number, number] = [0.25 * mf[0] + 0.5 * X[0] + 0.25 * me[0], 0.25 * mf[1] + 0.5 * X[1] + 0.25 * me[1]];
+    if (m[0] !== e.id && m[1] !== e.id) return [Q[0], Q[1], me[0], me[1]];
+    const C: [number, number] = [(X[0] + me[0]) / 2, (X[1] + me[1]) / 2];
+    const out: number[] = [];
+    for (let k = 0; k <= 3; k += 1) {
+      const t = k / 3, u = 1 - t;
+      out.push(u * u * Q[0] + 2 * u * t * C[0] + t * t * me[0], u * u * Q[1] + 2 * u * t * C[1] + t * t * me[1]);
+    }
+    return out;
+  };
+  const pieces: number[][] = list.map((e) => {
+    const a = half(e.ca, e), b = half(e.cb, e);
+    const out: number[] = [];
+    for (let i = a.length - 2; i >= 0; i -= 2) out.push(r1(a[i]!), r1(a[i + 1]!));
+    for (let i = 2; i < b.length; i += 2) out.push(r1(b[i]!), r1(b[i + 1]!));
+    return out;
+  });
+  const edges: IslandEdge[] = list.map((e) => ({ points: pieces[e.id]!, depth: Math.max(0, e.imp), coast: e.coast, a: e.a, b: e.b, parent: e.parent }));
+  /* Rings of each deepest region: its directed edges walked corner to corner. */
+  const rings = new Map<string, number[][]>();
+  for (const [leaf, des] of directed) {
+    const next = new Map<string, { from: string; to: string; edge: number }>();
+    for (const d of des) next.set(d.from, d);
+    const done = new Set<string>();
+    const out: number[][] = [];
+    for (const d0 of des.slice().sort((x, y) => byCode(x.from, y.from))) {
+      if (done.has(d0.from)) continue;
+      const ring: number[] = [];
+      let d: typeof d0 | undefined = d0;
+      for (let guard = 0; d !== undefined && !done.has(d.from) && guard < 100000; guard += 1) {
+        done.add(d.from);
+        const e = list[d.edge]!;
+        const pts = pieces[d.edge]!;
+        const forward = e.ca === d.from;
+        const seq: number[] = [];
+        if (forward) seq.push(...pts); else for (let i = pts.length - 2; i >= 0; i -= 2) seq.push(pts[i]!, pts[i + 1]!);
+        const startAt = ring.length >= 2 && ring[ring.length - 2] === seq[0] && ring[ring.length - 1] === seq[1] ? 2 : 0;
+        for (let i = startAt; i < seq.length; i += 1) ring.push(seq[i]!);
+        d = next.get(d.to);
+      }
+      if (ring.length >= 6) out.push(ring);
+    }
+    rings.set(leaf, out);
+  }
+  void map;
+  return { edges, rings };
+}
+
+/* -- Connectors -------------------------------------------------------------------------------------------------------------------- */
+
+function connectorsOf(map: RgMap, edges: readonly IslandEdge[]): IslandConnector[] {
+  const pathOf = (leaf: string): string[] => { const out: string[] = []; for (let k: string | null = leaf; k !== null && out.length < 12; k = map.nodes.get(k)?.parent ?? null) out.unshift(k); return out; };
+  const paths = new Map<string, string[]>();
+  const P = (leaf: string) => { let p = paths.get(leaf); if (p === undefined) { p = pathOf(leaf); paths.set(leaf, p); } return p; };
+  /* Sibling pair of a crossing: where the two paths split. */
+  const split = (la: string, lb: string): { a: string; b: string; parent: string | null } | null => {
+    const pa = P(la), pb = P(lb);
+    let i = 0;
+    while (i < pa.length && i < pb.length && pa[i] === pb[i]) i += 1;
+    if (i >= pa.length || i >= pb.length) return null;
+    return { a: pa[i]!, b: pb[i]!, parent: i === 0 ? null : pa[i - 1]! };
+  };
+  const pk = (a: string, b: string) => (a < b ? `${a}\n${b}` : `${b}\n${a}`);
+  const weights = new Map<string, { a: string; b: string; parent: string | null; f: number; k: number }>();
+  for (const [n, t] of map.edges) {
+    const la = map.leafOf.get(n), lb = map.leafOf.get(t);
+    if (la === undefined || lb === undefined || la === lb) continue;
+    const s = split(la, lb);
+    if (s === null) continue;
+    const key = pk(s.a, s.b);
+    const w = weights.get(key) ?? { a: s.a < s.b ? s.a : s.b, b: s.a < s.b ? s.b : s.a, parent: s.parent, f: 0, k: 0 };
+    if (s.a === w.a) w.f += 1; else w.k += 1;
+    weights.set(key, w);
+  }
+  const shared = new Map<string, [number, number][]>();
+  for (const e of edges) {
+    if (e.coast || e.a.startsWith('~') || e.b.startsWith('~')) continue;
+    const s = split(e.a, e.b);
+    if (s === null) continue;
+    const key = pk(s.a, s.b);
+    const n = e.points.length / 2;
+    const i = Math.floor(n / 2) * 2;
+    const l = shared.get(key) ?? [];
+    l.push([e.points[i]!, e.points[i + 1]!]);
+    shared.set(key, l);
+  }
+  const out: IslandConnector[] = [];
+  for (const [key, w] of [...weights].sort((x, y) => byCode(x[0], y[0]))) {
+    const mids = shared.get(key);
+    if (mids === undefined || mids.length === 0) continue;
+    const mx = mids.reduce((s, p) => s + p[0], 0) / mids.length, my = mids.reduce((s, p) => s + p[1], 0) / mids.length;
+    const at = [...mids].sort((p, q) => Math.hypot(p[0] - mx, p[1] - my) - Math.hypot(q[0] - mx, q[1] - my) || p[0] - q[0] || p[1] - q[1])[0]!;
+    const ca = map.nodes.get(w.a)!.centre, cb = map.nodes.get(w.b)!.centre;
+    out.push({ key: `${w.a}|${w.b}`, parent: w.parent, a: w.a, b: w.b, x: at[0], y: at[1], angle: Math.atan2(cb[1] - ca[1], cb[0] - ca[0]), forward: w.f, back: w.k });
+  }
+  return out;
+}

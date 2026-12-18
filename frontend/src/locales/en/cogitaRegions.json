@@ -5,10 +5,6 @@
     "regions": "regions (test)",
     "debug": "Region check (for authors)"
   },
-  "map": {
-    "label": "Map of regions",
-    "start": "Start"
-  },
   "crumbs": {
     "label": "Where you are",
     "world": "World"
@@ -22,21 +18,18 @@
   "region": {
     "around": "Around {name}",
     "pct": "{pct} % conquered",
-    "open": "Region {name}",
     "conquered": "{done} of {total} towers conquered",
     "fading": {
       "one": "{count} tower is fading",
       "other": "{count} towers are fading"
     },
-    "lab": "Lab: {name}",
-    "episode": "Episode: {name}",
     "check": "Check the region",
     "checkTitle": "Check: {name}",
     "checkNone": "Checking a region needs a learner (sign in).",
     "review": "Win back the fading",
     "reviewTitle": "Review: {name}",
     "reviewNone": "Nothing is fading here.",
-    "connector": "Between “{a}” and “{b}”: prerequisites crossing the border — {count}"
+    "stageShare": "{count} of {total} towers in this stage"
   },
   "station": {
     "title": "Stopping here",
@@ -48,7 +41,8 @@
     "tag": "Stage: {name}",
     "session": "Lesson “{name}”, item {item}",
     "level": "level {level} of {of}",
-    "way": "Show the way here (from where the region is entered)"
+    "lead": "Lead me here",
+    "leadOff": "Stop leading"
   },
   "lens": {
     "label": "Lens",
@@ -71,13 +65,11 @@
       "stories": "This world has no episodes or stories yet.",
       "paths": "This world has no question paths yet.",
       "lesson": "No lessons are prepared for this world yet."
-    },
-    "notHere": "This lens has no stops in this region."
+    }
   },
   "debug": {
     "title": "Regions — check",
     "sources": "Source: {list}",
-    "time": "Computed in {regions} + {layout} ms",
     "region": "{name} — towers: {towers}, prerequisites inside: {pct} % ({source})",
     "pulling": "Pulling outward: {list}",
     "source": {
@@ -85,24 +77,30 @@
       "part": "world part",
       "area": "top-level area",
       "proposal": "proposal from prerequisites"
-    }
+    },
+    "island": "Island {hash}: regions {regions} ms, layout {layout} ms, roads {geometry} ms"
   },
   "legend": {
     "title": "Legend",
-    "conquered": "conquered — full colour and a flag",
-    "fading": "fading — matt, time to review",
-    "met": "started — matt with an outline",
-    "new": "not started — light and low",
-    "height": "height — the level reached",
     "chosen": "chosen tower — golden ring",
     "goal": "goal — blue flag",
     "arcs": "arcs — what the chosen tower needs and what builds on it (or the lens line)",
-    "side": "triangle at the foot — a link to a neighbouring region",
-    "house": "small house — a lab or an episode",
-    "outline": "dashed outline — a neighbouring region with its name",
+    "house": "house — a lab or a lesson",
     "share": "stronger colour — more conquered",
     "connector": "bar across a border — prerequisites between regions (thicker = more)",
-    "lensPart": "outline — a region the lens passes through",
-    "start": "Start — where the world begins"
+    "start": "Start — where the world begins",
+    "border": "lines — region borders (deeper ones appear as you come closer)",
+    "heightDiscs": "height and discs — what is still missing, as on the classic map",
+    "road": "road — a self-study path between towers (from Start to the first towers)",
+    "lead": "bright line — the way from what you know to the chosen tower",
+    "gate": "gate or harbour — where an episode or a question path starts"
+  },
+  "building": {
+    "lab": "Lab: {name}",
+    "story": "Episode: {name}",
+    "path": "Question path: {name}",
+    "lesson": "Lesson: {name}",
+    "towers": "Its towers",
+    "none": "None of its towers is on this map."
   }
 }

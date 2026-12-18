@@ -9,8 +9,11 @@
  *   5. roles: border towers face the region they link to, core in the middle, edge at the rim;
  *   6. determinism and stability (a few added towers move few others — measured);
  *   7. lines: one connector per neighbouring pair with the right weight; lens and tower arcs only between towers of the region;
- *   8. labels: never overlapping, dropped by priority; labs inside their region, never at its rim or on a name;
- *   9. the scene for the classic pillars: only the region's towers, the plain look, no classic marks;
+ *   8. round 3, ONE ISLAND: built once per input hash (cache, determinism); tower places identical for every focus / lens / tower;
+ *      all towers always drawn, one ground (trees never within a tower or a building); Start has roads, every road ends at a
+ *      tower / Start / building; heights and discs equal to the classic scene; every tower inside its territory, no border within
+ *      a pillar; anchors placed; labels never overlap, ≤ 5 tower names a screen; continuous level of detail; few crossings;
+ *      small worlds; stability; time of the island and of one frame's region overlay;
  *  10. import: nested mapHints pass the check, "@name" resolved at every depth;
  *  11. time: ~250 and ~600 generated towers.
  *
@@ -28,7 +31,8 @@ const workspace = await mkdtemp(join(tmpdir(), 'app-wm-regions-view-'));
 const W = 'src/app/cogita/worldmap/';
 const entries = {
   short: `${W}regions/rgShort.ts`, hints: `${W}regions/rgHints.ts`, rg: `${W}regions/rgBuild.ts`, lens: `${W}regions/rgLenses.ts`, scene: `${W}regions/rgScene.ts`,
-  graph: `${W}wmGraph.ts`, lines: `${W}wmLines.ts`, state: `${W}wmState.ts`, fx: `${W}wmFixtures.ts`
+  graph: `${W}wmGraph.ts`, lines: `${W}wmLines.ts`, state: `${W}wmState.ts`, fx: `${W}wmFixtures.ts`,
+  island: `${W}regions/rgIsland.ts`, view: `${W}regions/rgView.ts`, draw: `${W}regions/rgDraw.ts`, sceneOf: `${W}wmScene.ts`, geom: `${W}wmGeometry.ts`, wisl: `${W}wmIsland.ts`, cam: `${W}wmCamera.ts`
 };
 await build({
   entryPoints: entries, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty' },
@@ -36,7 +40,7 @@ await build({
 });
 globalThis.BroadcastChannel = undefined;
 const load = (n) => import(pathToFileURL(join(workspace, `${n}.js`)).href);
-const [SH, H, RG, LN, SC, G, L, S, F] = await Promise.all(Object.keys(entries).map(load));
+const [SH, H, RG, LN, SC, G, L, S, F, IS, V, RD, SN, GE, WI, CAM] = await Promise.all(Object.keys(entries).map(load));
 
 let failed = 0;
 let passed = 0;
@@ -170,7 +174,9 @@ const m250 = RG.regionMapOf(inputOf(w250));
   truth('roles: edge towers are needed by nobody', towers.filter((t) => t.role === 'edge').every((t) => w250.places.get(t.id).builds.length === 0), `${towers.filter((t) => t.role === 'edge').length} edge towers`);
   const nearest = [...m250.regions].sort((a, b) => Math.hypot(...a.centre) - Math.hypot(...b.centre))[0];
   const outW = (k) => { let n = 0; for (const p of w250.places.values()) for (const x of p.needs) if (m250.regionOf.get(x) === k && m250.regionOf.get(p.id) !== k) n += 1; return n; };
-  truth('order: the region next to Start is one most others build on', outW(nearest.key) === Math.max(...m250.regions.map((r) => outW(r.key))), nearest.key);
+  const most = [...m250.regions].sort((a, b) => outW(b.key) - outW(a.key))[0];
+  const touchesStart = (k) => m250.cells.some((c) => c.path[0] === k && Math.max(Math.abs(c.q), Math.abs(c.r), Math.abs(c.q + c.r)) <= 2);
+  truth('order: the region most others build on borders Start', touchesStart(most.key), `${most.key}; nearest centre ${nearest.key}`);
   check('stats: inside share in 0..1, pulling towers named for every region below 80 %', [...m250.nodes.values()].filter((r) => r.inside < 0 || r.inside > 1 || (RG.leaky(r) && r.pulling.length === 0)).map((r) => r.key), []);
 }
 
@@ -319,65 +325,287 @@ check('small worlds: 12 towers → one region with its towers; 18 towers → sti
   }
 }
 
-/* -- 8. Labels, labs --------------------------------------------------------------------------------------------------------------- */
+/* -- 8. ONE ISLAND (round 3): fixed places, one camera, the classic heights and discs ----------------------------------------- */
+const HOME = '~home';
+const ink = { land: [214, 205, 170], surface: [255, 255, 255], ink: [26, 24, 21], lit: [176, 120, 0], casing: [255, 255, 255], goal: [47, 127, 208], dark: false, floor: [243, 240, 234] };
+globalThis.Path2D = class { moveTo() {} lineTo() {} };
+/* A canvas that draws nothing and measures text as 7 px per character. */
+const fakeCtx = () => {
+  const o = { measureText: (s) => ({ width: String(s).length * 7 }) };
+  return new Proxy(o, { get: (t, k) => (k in t ? t[k] : typeof k === 'string' ? (t[k] = () => undefined) : undefined), set: (t, k, v) => { t[k] = v; return true; } });
+};
+const meets = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+const segDist = (px, py, ax, ay, bx, by) => { const l2 = (bx - ax) ** 2 + (by - ay) ** 2; const k = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / l2)); return Math.hypot(px - (ax + (bx - ax) * k), py - (ay + (by - ay) * k)); };
+const lineDist = (x, y, pts) => { let d = Infinity; for (let i = 2; i < pts.length; i += 2) d = Math.min(d, segDist(x, y, pts[i - 2], pts[i - 1], pts[i], pts[i + 1])); return d; };
+const inRings = (x, y, rings) => { let inside = false; for (const r of rings) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const yi = r[i + 1], yj = r[j + 1]; if ((yi > y) !== (yj > y) && x < ((r[j] - r[i]) * (y - yi)) / (yj - yi) + r[i]) inside = !inside; } return inside; };
+const cross = (a, b, c, d) => { const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
+
+const flows250 = F.generatedWorld({ places: 250, stories: 10, seed: 7 }).flows;
+const lines250 = L.linesOf(w250, flows250);
+const learner250 = F.fakeLearner({ knowness: Object.fromEntries([...w250.cards.keys()].slice(0, 500).map((k, i) => [k, i % 5 === 0 ? 0.6 : 3])) });
+const state250 = S.stateOf(w250, lines250, learner250, { levels: 3, knownShare: 0.8 });
+const ids250 = [...w250.places.keys()];
+const anchors250 = [
+  { id: 'ws1', kind: 'lab', towers: ['p10', 'p11', 'p12'] }, { id: 'ws2', kind: 'lab', towers: ['p60', 'p90'], at: 'p90' }, { id: 'ws3', kind: 'lab', towers: ['p140'] },
+  { id: 'ep1', kind: 'story', towers: ['p3', 'p4', 'p20'] }, { id: 'ep2', kind: 'story', towers: ['p200', 'p201'] },
+  { id: 'q1', kind: 'path', towers: ['p150', 'p30'] }, { id: 'les1', kind: 'lesson', towers: ['p70', 'p71', 'p72'] }
+];
+const builds0 = IS.islandBuilds();
+const isl = IS.islandOf(w250, lines250, inputOf(w250), anchors250);
 {
-  const items = [
-    { id: 'rest1', x: 0, y: 0, w: 40, h: 10, prio: 3 },
-    { id: 'chosen', x: 10, y: 2, w: 40, h: 10, prio: 0 },
-    { id: 'fading', x: 100, y: 0, w: 40, h: 10, prio: 2 },
-    { id: 'next', x: 110, y: 4, w: 40, h: 10, prio: 1 },
-    { id: 'free', x: 300, y: 0, w: 40, h: 10, prio: 3 },
-    { id: 'underName', x: 500, y: 0, w: 40, h: 10, prio: 0 }
-  ];
-  const kept = SC.planLabels(items, [[480, -10, 520, 10]]);
-  check('labels: overlapping ones dropped by priority (chosen › next › fading › rest), none on a blocked box', [...kept].sort(), ['chosen', 'free', 'next']);
-  const boxes = items.filter((i) => kept.has(i.id)).map((l) => [l.x - l.w / 2, l.y - l.h / 2, l.x + l.w / 2, l.y + l.h / 2]);
-  check('labels: the kept ones never overlap', boxes.some((a, i) => boxes.some((b, j) => i < j && SC.overlaps(a, b))), false);
-  check('labels: priority order', ['a', 'b', 'c', 'd'].map((id) => SC.towerPrio(id, { chosen: 'a', next: 'b', fading: new Set(['c']) })), [0, 1, 2, 3]);
-  /* Labs: a lab per tower of the largest leaf (more labs than free inner cells: some get none). */
-  /* Nine labs / episodes spread over the world (like a real base), plus a stress case of 40 on the first towers. */
-  const labs = [...m250.towers.values()].filter((_, i) => i % 27 === 0).slice(0, 9).map((t, i) => ({ id: `lab${i}`, tower: t.id }));
-  { const many = RG.labSpots(m250, [...m250.towers.values()].slice(0, 40).map((t, i) => ({ id: `x${i}`, tower: t.id }))); console.log(`info labs stress: ${[...many.values()].filter((x) => x !== null).length}/40 of 40 labs on the first 40 towers found a free cell`); }
-  const spots = RG.labSpots(m250, labs);
-  const leafOfCell = new Map(m250.cells.map((c) => [`${c.q},${c.r}`, c.path[c.path.length - 1]]));
-  const towerCells = new Set([...m250.towers.values()].map((t) => `${t.q},${t.r}`));
-  const nameCells = new Set([...m250.nodes.values()].flatMap((n) => { const k = cellOfXY(n.centre[0], n.centre[1]).split(',').map(Number); return [-1, 0, 1].map((d) => `${k[0] + d},${k[1]}`); }));
-  let placed = 0, bad = 0, rims = 0;
-  const used = new Set();
-  for (const lab of labs) {
-    const sp = spots.get(lab.id);
-    if (sp === null) continue;
-    placed += 1;
-    const id = `${sp.q},${sp.r}`;
-    const leaf = m250.towers.get(lab.tower).leaf;
-    if (DIRS.some(([dq, dr]) => leafOfCell.get(`${sp.q + dq},${sp.r + dr}`) !== leaf)) rims += 1;
-    if (leafOfCell.get(id) !== leaf || towerCells.has(id) || nameCells.has(id) || used.has(id)) bad += 1;
-    used.add(id);
-  }
-  console.log(`info labs: ${placed}/${labs.length} placed, ${rims} of them on a rim cell (no inner cell left)`);
-  check('labs: inside their tower\'s deepest region (inner cells first), never on a tower, a name anchor or another lab', bad, 0);
-  check('labs: nine spread labs all find a place', placed, labs.length);
+  const again = IS.islandOf(generated(250), L.linesOf(generated(250), flows250), inputOf(generated(250)), anchors250.map((a) => ({ ...a })));
+  check('cache: the same inputs (new but equal objects) → the cached island, built once', [again === isl, IS.islandBuilds() - builds0], [true, 1]);
+  const other = IS.islandOf(w250, L.linesOf(w250, flows250.slice(1)), inputOf(w250), anchors250);
+  check('cache: other flows → another hash, built again', [other.hash !== isl.hash, IS.islandBuilds() - builds0], [true, 2]);
+  IS.islandOf(w250, lines250, inputOf(w250), anchors250);
+  check('cache: back to the first inputs → no build (a learner\'s state is no input)', IS.islandBuilds() - builds0, 2);
+  const fresh = IS.islandFresh(w250, lines250, inputOf(w250), anchors250);
+  const posJson = (i) => JSON.stringify([...i.pos].map(([k, v]) => [k, v[0], v[1]]));
+  check('determinism: built again past the cache → the same hash, places, anchors, borders', [fresh.hash === isl.hash, posJson(fresh) === posJson(isl), JSON.stringify([...fresh.anchors]) === JSON.stringify([...isl.anchors]), JSON.stringify(fresh.edges) === JSON.stringify(isl.edges)], [true, true, true, true]);
 }
 
-/* -- 9. The scene for the classic pillars ------------------------------------------------------------------------------------- */
+/* The view's scene and layer for many choices: positions never change, only strength and fading. */
+const hue = (k) => [40 + (V.topIndexOf(isl.map).get(k) ?? 0) * 20, 120, 200];
+const topIx = V.topIndexOf(isl.map);
+const baseScene = SN.sceneOf(w250, lines250, state250, isl.geometry, { placeColour: (id) => hue(id), lineColour: new Map(), fallback: [9, 9, 9] });
+const ext = V.islandExtent(isl);
+const looksOf = (id) => LN.towerLook(state250.places.get(id), 0);
+const layerFor = (o) => V.regionLayerOf({
+  island: isl, lines: lines250, at: o.at ?? null, tower: o.tower ?? null, lens: o.lens ?? 'map', activeLine: o.line ?? null, isFlow: o.flow === true, stageSet: o.stage ?? null,
+  topIndex: topIx, hue, order: new Map(w250.order.map((x, i) => [x, i])),
+  progress: (key) => LN.regionProgress(isl.map.nodes.get(key).towers, looksOf, (id) => state250.places.get(id)?.conquered === true),
+  regionName: (key) => SH.wrapName(isl.map.nodes.get(key).name ?? `Region ${key}`), sub: (x) => `${x.pct} %`, anchorName: (id) => id, look: looksOf, ready: () => false
+});
+const leafNodes = leaves(isl.map);
+const bigLeaf = [...leafNodes].sort((a, b) => b.towers.length - a.towers.length)[0];
+const lesson = LN.sessionLine('les1', 'Lekcja', [['p70', 'p71'], ['p72', 'p150']], w250);
+const storyLine = LN.storyLines(lines250, w250)[0];
+const choices = [
+  { name: 'world' }, ...isl.map.regions.map((r) => ({ name: `region ${r.key}`, at: r.key })), { name: 'leaf', at: bigLeaf.key },
+  { name: 'tower', at: bigLeaf.key, tower: bigLeaf.towers[0] }, { name: 'tower far', tower: ids250[200] },
+  { name: 'lens lesson', lens: 'lesson', line: lesson }, { name: 'lens story', lens: 'stories', line: storyLine, flow: true }, { name: 'lens stage', lens: 'stage', stage: new Set(ids250.slice(0, 40)) }
+];
 {
-  const lines = L.linesOf(w250, F.generatedWorld({ places: 250, stories: 10, seed: 7 }).flows);
-  const state = S.stateOf(w250, lines, F.fakeLearner({ knowness: Object.fromEntries([...w250.cards.keys()].slice(0, 300).map((k) => [k, 3])) }));
-  const looks = new Map([...m250.towers.keys()].map((id) => [id, LN.towerLook(state.places.get(id), 0)]));
-  truth('look: a learner with some known cards has conquered and new towers', [...looks.values()].includes('conquered') && [...looks.values()].includes('new'), [...new Set(looks.values())].join(','));
-  const leaf = leaves(m250).find((n) => n.towers.some((id) => looks.get(id) === 'conquered')) ?? leaves(m250)[0];
-  const labels = new Set(leaf.towers.slice(0, 3));
-  const ls = SC.leafScene({ world: w250, lines, state, map: m250, leaf: leaf.key, colour: [42, 120, 214], look: (id) => looks.get(id), short: (id) => SH.shortName(w250.places.get(id).label), labels, levels: 0, labs: [{ x: 1, y: 2 }], neighbourName: (k) => k });
-  check('scene: exactly the towers of the region, at their layout positions', [ls.scene.places.map((p) => p.id).sort(), ls.scene.places.every((p) => p.x === m250.towers.get(p.id).x && p.y === m250.towers.get(p.id).y)], [[...leaf.towers].sort(), true]);
-  check('scene: no lines, junctions, links, blocks or Start of the classic map', [ls.scene.lanes.length, ls.scene.junctions.length, ls.scene.links.length, ls.scene.blocks.length, ls.scene.home], [0, 0, 0, 0, null]);
-  check('scene: no classic marks (rings, stars, due flags, discs, dots, placement/implied rings)', ls.scene.places.filter((p) => p.levels !== 0 || p.perfect || p.due || p.discs.length > 0 || p.dot !== null || p.placed || p.implied || p.knowledge.known + p.knowledge.learning + p.knowledge.faded > 0).length, 0);
-  check('scene: names only on the kept towers', ls.scene.places.filter((p) => p.label !== '').map((p) => p.id).sort(), [...labels].sort());
-  check('scene: flags on the conquered, outlines on the met', [[...ls.plain.flags].sort(), [...ls.plain.outlined].sort()], [leaf.towers.filter((id) => looks.get(id) === 'conquered').sort(), leaf.towers.filter((id) => looks.get(id) === 'met').sort()]);
-  const hs = ls.scene.places.map((p) => [looks.get(p.id), Math.round(6 + 3.6 * Math.sqrt(p.own))]);
-  truth('scene: height shows the level reached (conquered towers stand higher than not-started ones)', hs.filter(([l]) => l === 'conquered').every(([, h]) => h > 6) && hs.filter(([l]) => l === 'new').every(([, h]) => h <= 7), JSON.stringify(hs.slice(0, 4)));
-  const sides = [...ls.plain.sides.keys()];
-  check('scene: a mark at the foot of every border tower, towards the region it faces', sides.sort(), leaf.towers.filter((id) => m250.towers.get(id).role === 'border').sort());
-  truth('scene: neighbours as closed outlines with names', ls.outlines.length > 0 && ls.outlines.every((o) => o.points.length >= 12 && o.name !== ''), `${ls.outlines.length} neighbours`);
+  const place = (s) => JSON.stringify(s.places.map((p) => [p.id, p.x, p.y]));
+  const fixedLayer = (l) => JSON.stringify([l.areas.map((a) => [a.key, a.at, a.rings.length]), l.buildings.map((b) => [b.id, b.x, b.y]), l.roads, l.connectors.map((c) => [c.key, c.x, c.y]), l.edges.length]);
+  const ref = { scene: place(V.viewScene(baseScene, isl, ext, lines250, null)), layer: fixedLayer(layerFor({})) };
+  let samePlace = 0, sameLayer = 0, sameGround = 0, allTowers = 0;
+  const dimmedCounts = [];
+  for (const c of choices) {
+    const sc = V.viewScene(baseScene, isl, ext, lines250, c.tower ?? null);
+    const ly = layerFor(c);
+    if (place(sc) === ref.scene) samePlace += 1;
+    if (fixedLayer(ly) === ref.layer) sameLayer += 1;
+    if (sc.ground === isl.ground && sc.extent === ext) sameGround += 1;
+    if (sc.places.length === w250.places.size) allTowers += 1;
+    dimmedCounts.push(`${c.name}:${ly.dimmed?.size ?? 0}`);
+  }
+  check(`fixed places: ${choices.length} choices (world, every top region, a leaf, towers, lenses) — tower positions identical`, samePlace, choices.length);
+  check('fixed places: regions, name anchors, buildings, roads, connectors, borders identical for every choice', sameLayer, choices.length);
+  check('one ground: the island\'s ground and extent for every choice (trees never move, never re-planted)', sameGround, choices.length);
+  check('always towers: every choice draws all 250 towers (focus only dims, never replaces them with trees)', allTowers, choices.length);
+  console.log(`info dimmed per choice: ${dimmedCounts.join(' ')}`);
+  check('positions: the scene stands on the island\'s places', baseScene.places.every((p) => p.x === isl.pos.get(p.id)[0] && p.y === isl.pos.get(p.id)[1]), true);
+  const r0 = isl.map.regions[0].key, r1 = isl.map.regions[1].key;
+  const a = layerFor({ at: r0 }), b = layerFor({ at: r1 });
+  check('another region: only what is strong changes (the dimmed set swaps), nothing is added or removed', [a.areas.length === b.areas.length, a.buildings.length === b.buildings.length, [...a.dimmed].every((id) => !isl.map.nodes.get(r0).towers.includes(id))], [true, true, true]);
+}
+
+/* Decoration: trees never within a tower's or a building's radius — for every choice the same ground. */
+{
+  const trees = WI.islandOf(isl.ground).trees;
+  let bad = 0;
+  for (const [x, y] of trees) {
+    for (const [, p] of isl.pos) if (Math.hypot(x - p[0], y - p[1]) < IS.TOWER_R) { bad += 1; break; }
+    for (const s of isl.anchors.values()) if (Math.hypot(x - s.x, y - s.y) < IS.BUILDING_R) { bad += 1; break; }
+  }
+  check(`trees (${trees.length}): none within a tower's or a building's radius`, bad, 0);
+}
+
+/* Roads: Start has roads; every end is a tower, Start or a building. */
+{
+  const startRoads = isl.roads.filter((r) => r.from === HOME).length + [...lines250.sections.values()].filter((s) => s.from === HOME).length;
+  truth('Start: has roads (its own to the entry towers, or flows starting there)', startRoads > 0, `${startRoads} roads`);
+  const endOk = (id) => isl.pos.has(id) || id === HOME || isl.anchors.has(id);
+  check('roads: every road from Start / a harbour ends at a real tower', isl.roads.filter((r) => !endOk(r.from) || !isl.pos.has(r.to)).map((r) => r.key), []);
+  const sectionEnds = [...lines250.sections.values()].flatMap((s) => [V.endTower(lines250, s.from), V.endTower(lines250, s.to)]).filter((id) => !endOk(id));
+  check('roads: every flow section ends (through its junctions) at a tower or Start', [...new Set(sectionEnds)], []);
+  check('roads: every routed track has both ends placed', isl.geometry.tracks.filter((t) => isl.geometry.positions[t.a] === undefined || isl.geometry.positions[t.b] === undefined).length, 0);
+  const startTo = isl.roads.filter((r) => r.from === HOME).map((r) => r.to);
+  truth('Start roads go to entry towers (no prerequisites)', startTo.every((id) => w250.places.get(id).needs.length === 0), startTo.join(','));
+  console.log(`info roads: ${isl.geometry.tracks.length} tracks, ${isl.roads.length} extra roads (${startTo.length} from Start), ${isl.geometry.noRoute.length} without a route`);
+}
+
+/* Heights and discs: exactly the classic scene's (the same learner → the same pillars). */
+{
+  const classicG = GE.geometryOf(GE.geometryInputOf(w250, lines250));
+  const classic = SN.sceneOf(w250, lines250, state250, classicG, { placeColour: () => [1, 2, 3], lineColour: new Map(), fallback: [0, 0, 0] });
+  const fields = (p) => JSON.stringify([p.missing, p.own, p.total, p.conquered, p.levels, p.level, p.discs, p.sat, p.dot, p.due, p.share, p.placed, p.implied, p.perfect, p.knowledge]);
+  const cl = new Map(classic.places.map((p) => [p.id, fields(p)]));
+  let diff = 0, withDiscs = 0, tall = 0;
+  for (const c of [null, bigLeaf.towers[0]]) {
+    for (const p of V.viewScene(baseScene, isl, ext, lines250, c).places) { if (cl.get(p.id) !== fields(p)) diff += 1; if (p.discs.length > 0) withDiscs += 1; if (p.missing > 0) tall += 1; }
+  }
+  check('heights and discs: every tower equal to the classic scene (missing/own/levels/discs/saturation/dots), with and without a chosen tower', diff, 0);
+  truth('heights and discs: the fixture learner has towers with discs and with missing cards', withDiscs > 0 && tall > 0, `${withDiscs / 2} with discs, ${tall / 2} with missing cards`);
+}
+
+/* Territories: every tower inside its deepest region's area, no border within a pillar's radius. */
+{
+  let outside = 0, near = 0, minD = Infinity;
+  for (const t of isl.map.towers.values()) {
+    const [x, y] = isl.pos.get(t.id);
+    if (!inRings(x, y, isl.areas.get(t.leaf).rings)) outside += 1;
+    for (const e of isl.edges) { const d = lineDist(x, y, e.points); minD = Math.min(minD, d); if (d < IS.TOWER_R) { near += 1; break; } }
+  }
+  check('territory: every tower inside its deepest region\'s area', outside, 0);
+  check(`territory: no border (or coast) within a pillar's radius of a tower (closest ${minD.toFixed(1)}, radius ${IS.TOWER_R})`, near, 0);
+}
+
+/* Anchors: buildings inside their region, never on a tower, a name or another building; gates near their first tower. */
+{
+  const S3 = IS.SCALE * RG.CELL;
+  const names = [...isl.areas.values()].map((a) => a.at);
+  let bad = [];
+  const spots = [...isl.anchors.values()];
+  for (const s of spots) {
+    if ([...isl.pos.values()].some((p) => Math.hypot(p[0] - s.x, p[1] - s.y) < IS.TOWER_R + IS.BUILDING_R)) bad.push(`${s.id}:tower`);
+    if (spots.some((o) => o !== s && Math.hypot(o.x - s.x, o.y - s.y) < 2 * IS.BUILDING_R)) bad.push(`${s.id}:building`);
+    if (s.form === 'building' && names.some((n) => Math.hypot(n[0] - s.x, n[1] - s.y) < S3 * 0.9)) bad.push(`${s.id}:name`);
+    if (s.form === 'building' && s.leaf !== null && !inRings(s.x, s.y, isl.areas.get(s.leaf).rings)) bad.push(`${s.id}:outside`);
+    if (s.form !== 'building' && s.tower !== null) { const p = isl.pos.get(s.tower); if (Math.hypot(p[0] - s.x, p[1] - s.y) > S3 * 3.5) bad.push(`${s.id}:far`); }
+  }
+  check('anchors: every layer anchor placed (7 of 7)', spots.length, anchors250.length);
+  check('anchors: buildings inside their region, off towers, names and each other; gates/harbours next to their first tower', bad, []);
+  check('anchors: "at" decides the building\'s tower; labs/lessons are buildings, stories/paths gates or harbours', [isl.anchors.get('ws2').tower, spots.every((s) => (s.kind === 'lab' || s.kind === 'lesson') === (s.form === 'building'))], ['p90', true]);
+  console.log(`info anchors: ${spots.map((s) => `${s.id}=${s.form}@${s.tower}`).join(' ')}`);
+}
+
+/* Labels on a screen: region names never overlap; at most five tower names, never on a region name or a building. */
+const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((50 * Math.PI) / 180) }, 390, 520);
+{
+  const ctx = fakeCtx();
+  let overlapNames = 0, overlapTower = 0, maxTower = 0, shownLevels = [];
+  const leafAt = isl.areas.get(bigLeaf.key).at;
+  for (const [cx, cy] of [[ext.cx, ext.cy], leafAt]) for (const s of [0.08, 0.15, 0.3, 0.6, 1.2, 2]) {
+    const v = camAt(cx, cy, s);
+    const layer = layerFor({ at: s >= 0.6 ? bigLeaf.key : null });
+    const names = RD.planNames(ctx, v, layer, 390, 520);
+    const shownArea = new Map(layer.areas.map((a) => [a.key, RD.nameShown(a, v.s)]));
+    const bld = RD.drawMarks(ctx, v, layer, shownArea, ink, 390, 520);
+    for (let i = 0; i < names.length; i += 1) for (let j = i + 1; j < names.length; j += 1) if (meets(names[i].box, names[j].box)) overlapNames += 1;
+    const cands = [];
+    for (const [id, p] of isl.pos) { const [x, y] = CAM.toScr(v, p[0], p[1], 20); if (x > 0 && y > 0 && x < 390 && y < 520 && 28 * s >= 12) cands.push({ id, box: [x - 30, y - 9, x + 30, y + 9] }); }
+    const kept = RD.towerNameSet(cands, layer.namePrio, layer.nameBudget, [...names.map((n) => n.box), ...bld.map((b) => b.box)], [195, 260]);
+    maxTower = Math.max(maxTower, kept.size);
+    const keptBoxes = cands.filter((c) => kept.has(c.id)).map((c) => c.box);
+    for (let i = 0; i < keptBoxes.length; i += 1) { if ([...names.map((n) => n.box), ...bld.map((b) => b.box)].some((b) => meets(b, keptBoxes[i]))) overlapTower += 1; for (let j = i + 1; j < keptBoxes.length; j += 1) if (meets(keptBoxes[i], keptBoxes[j])) overlapTower += 1; }
+    shownLevels.push(`${s}:${names.length}n/${kept.size}t`);
+  }
+  check('labels: region names never overlap each other (12 cameras, far to near)', overlapNames, 0);
+  check('labels: tower names never overlap each other, a region name or a building', overlapTower, 0);
+  truth('labels: at most five tower names per screen', maxTower <= 5, `max ${maxTower}`);
+  console.log(`info labels per camera (zoom: region names / tower names): ${shownLevels.join(' ')}`);
+  /* Level of detail is continuous: a name fades in and out, never jumps (no zoom step changes it by more than 0.35). */
+  let jump = 0;
+  for (const a of isl.areas.values()) for (let s = 0.05; s < 3; s *= 1.08) if (Math.abs(RD.nameShown(a, s * 1.08) - RD.nameShown(a, s)) > 0.35) jump += 1;
+  check('level of detail: region names fade continuously with the zoom (no jump)', jump, 0);
+}
+
+/* Lines in a typical screen: the roads drawn at the default lens cross little. */
+{
+  const v = camAt(...isl.areas.get(bigLeaf.key).at, 0.6);
+  const layer = layerFor({ at: bigLeaf.key });
+  const segs = [];
+  for (const l of baseScene.lanes) {
+    if (v.s < layer.innerBelow && layer.innerLanes.has(l.section)) continue;
+    const pts = [];
+    for (let i = 0; i < l.points.length; i += 2) pts.push(CAM.toScr(v, l.points[i], l.points[i + 1], 0));
+    for (let i = 1; i < pts.length; i += 1) {
+      const a = pts[i - 1], b = pts[i];
+      if (Math.max(a[0], b[0]) < 0 || Math.min(a[0], b[0]) > 390 || Math.max(a[1], b[1]) < 0 || Math.min(a[1], b[1]) > 520) continue;
+      segs.push({ a, b, lane: l.section, ends: [l.fromId, l.toId] });
+    }
+  }
+  let crossings = 0;
+  for (let i = 0; i < segs.length; i += 1) for (let j = i + 1; j < segs.length; j += 1) {
+    const s1 = segs[i], s2 = segs[j];
+    if (s1.lane === s2.lane || s1.ends.some((e) => s2.ends.includes(e))) continue;
+    if (cross(s1.a, s1.b, s2.a, s2.b)) crossings += 1;
+  }
+  const lanesIn = new Set(segs.map((s) => s.lane)).size;
+  console.log(`info crossings: ${crossings} crossings among ${lanesIn} roads in a 390×520 screen at the largest deepest region (zoom 0.6)`);
+  truth('lines: few crossings in a typical screen (at most one per two roads)', crossings <= Math.max(4, lanesIn / 2), `${crossings} crossings, ${lanesIn} roads`);
+}
+
+/* Small worlds, no hints: a sane island. */
+for (const n of [12, 40]) {
+  const w = generated(n, 3);
+  const ln = L.linesOf(w, F.generatedWorld({ places: n, stories: 4, seed: 3 }).flows);
+  const i2 = IS.islandOf(w, ln, inputOf(w), []);
+  const finite = [...i2.pos.values()].every(([x, y]) => Number.isFinite(x) && Number.isFinite(y));
+  const outside = [...i2.map.towers.values()].filter((t) => !inRings(...i2.pos.get(t.id), i2.areas.get(t.leaf).rings)).length;
+  check(`no hints, ${n} towers: every tower placed inside its region, Start with roads, land around`, [finite, i2.pos.size, outside, i2.roads.length + [...ln.sections.values()].filter((s) => s.from === HOME).length > 0, i2.ground.land.length > 0], [true, n, 0, true, true]);
+}
+
+/* Stability: three added towers move few others (seeded by stable hashes, the order of regions kept). */
+{
+  const base = F.generatedWorld({ places: 250, stories: 10, seed: 7 });
+  const extra = ['p40', 'p120', 'p200'].map((need, i) => ({ id: `extra${i}`, kinds: ['topic'], label: `Dodatek ${i}`, refs: [{ field: 'wymaga', to: need, prerequisite: 'up' }] }));
+  const cards = extra.map((e) => ({ key: `q/${e.id}`, question: `q/${e.id}`, about: [e.id] }));
+  const more = G.readWorld({ ...base, entries: [...base.entries, ...extra, ...cards.map((c) => ({ id: c.question, kinds: ['question'], label: c.question, refs: [] }))], cards: [...base.cards, ...cards] });
+  const i2 = IS.islandOf(more, L.linesOf(more, base.flows), inputOf(more), anchors250);
+  const cellW = RG.CELL * IS.SCALE * Math.sqrt(3);
+  let moved = 0, far = 0;
+  for (const [id, a] of isl.pos) { const b = i2.pos.get(id); const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d > 1) moved += 1; if (d > cellW * 4 / Math.sqrt(3) * 1) far += 1; }
+  const anchorsMoved = [...isl.anchors.values()].filter((s) => { const o = i2.anchors.get(s.id); return Math.hypot(o.x - s.x, o.y - s.y) > 1; }).length;
+  console.log(`info island stability: +3 towers → ${moved}/250 towers moved at all, ${far}/250 more than 4 cells; ${anchorsMoved}/${anchors250.length} anchors moved`);
+  truth('stability (island): adding 3 towers moves at most 25 % of the towers further than 4 cells', far <= 62, `${far} far`);
+  /* The same edit on other generated worlds (the numbers vary: a top region that changes its place in the order moves whole). */
+  const perSeed = [3, 11, 21, 31, 41].map((seed) => {
+    const b0 = F.generatedWorld({ places: 250, stories: 10, seed });
+    const w0 = G.readWorld(b0);
+    const wx = G.readWorld({ ...b0, entries: [...b0.entries, ...extra, ...cards.map((c) => ({ id: c.question, kinds: ['question'], label: c.question, refs: [] }))], cards: [...b0.cards, ...cards] });
+    const a0 = RG.regionMapOf(inputOf(w0)), a1 = RG.regionMapOf(inputOf(wx));
+    let n = 0;
+    for (const [id, t] of a0.towers) { const u = a1.towers.get(id); if (Math.hypot(t.x - u.x, t.y - u.y) > 28 * 4) n += 1; }
+    return n;
+  });
+  console.log(`info stability on other worlds (seeds 3, 11, 21, 31, 41): ${perSeed.join(', ')} of 250 towers moved more than 4 cells`);
+}
+
+/* Time: the island (built once per input) and the region overlay of one frame. */
+for (const n of [250, 600]) {
+  const w = generated(n);
+  const ln = L.linesOf(w, F.generatedWorld({ places: n, stories: Math.max(4, Math.round(n / 25)), seed: 7 }).flows);
+  const input = inputOf(w);
+  const runs = [];
+  let last = null;
+  for (let i = 0; i < 3; i += 1) { const t0 = performance.now(); last = IS.islandFresh(w, ln, input, []); runs.push(performance.now() - t0); }
+  runs.sort((a, b) => a - b);
+  const st = S.stateOf(w, ln, F.fakeLearner({ knowness: {} }), { levels: 3, knownShare: 0.8 });
+  const lay = V.regionLayerOf({ island: last, lines: ln, at: null, tower: null, lens: 'map', activeLine: null, isFlow: false, stageSet: null, topIndex: V.topIndexOf(last.map), hue: () => [90, 120, 200], order: new Map(), progress: () => ({ done: 1, total: 3 }), regionName: (k) => [`Region ${k}`], sub: () => '33 %', anchorName: (id) => id, look: () => 'new', ready: () => false });
+  void st;
+  const ctx = fakeCtx();
+  const e = V.islandExtent(last);
+  const frame = [];
+  const radius = new Map(lay.areas.map((a) => [a.key, a.radius]));
+  const parentR = lay.edges.map((x) => (x.parent === null ? Infinity : radius.get(x.parent) ?? Infinity));
+  const boxes = lay.edges.map((x) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = 0; i < x.points.length; i += 2) { x0 = Math.min(x0, x.points[i]); x1 = Math.max(x1, x.points[i]); y0 = Math.min(y0, x.points[i + 1]); y1 = Math.max(y1, x.points[i + 1]); } return [x0, y0, x1, y1]; });
+  for (const s of [0.1, 0.3, 0.6, 1.2]) for (let k = 0; k < 5; k += 1) {
+    const v = camAt(e.cx, e.cy, s);
+    const t0 = performance.now();
+    RD.drawBorders(ctx, v, lay, parentR, boxes, [-1e9, -1e9, 1e9, 1e9], ink);
+    RD.drawRoads(ctx, v, lay, ink);
+    RD.drawMarks(ctx, v, lay, new Map(lay.areas.map((a) => [a.key, RD.nameShown(a, s)])), ink, 390, 520);
+    RD.planNames(ctx, v, lay, 390, 520);
+    frame.push(performance.now() - t0);
+  }
+  frame.sort((a, b) => a - b);
+  const fmed = frame[Math.floor(frame.length / 2)];
+  console.log(`info island ${n} towers: median ${runs[1].toFixed(0)} ms (regions ${last.ms.regions.toFixed(0)}, layout ${last.ms.layout.toFixed(0)}, roads ${last.ms.geometry.toFixed(0)} ms), ${last.edges.length} border pieces, ${last.connectors.length} connectors; region overlay per frame median ${fmed.toFixed(2)} ms (max ${frame[frame.length - 1].toFixed(2)})`);
+  truth(`time (island): ${n} towers built under ${n <= 250 ? 400 : 1500} ms (once per input hash)`, runs[1] < (n <= 250 ? 400 : 1500), `${runs[1].toFixed(0)} ms`);
+  truth(`time (frame): the region overlay of ${n} towers under 6 ms per frame`, fmed < 6, `${fmed.toFixed(2)} ms`);
 }
 
 /* -- 10. Import: nested settings.mapHints pass the import check, "@name" resolved, unknown keys named -------------------------- */

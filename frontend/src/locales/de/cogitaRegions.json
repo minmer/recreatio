@@ -5,10 +5,6 @@
     "regions": "Regionen (Test)",
     "debug": "Regionen prüfen (für Autoren)"
   },
-  "map": {
-    "label": "Karte der Regionen",
-    "start": "Start"
-  },
   "crumbs": {
     "label": "Wo du bist",
     "world": "Welt"
@@ -22,21 +18,18 @@
   "region": {
     "around": "Rund um {name}",
     "pct": "{pct} % erobert",
-    "open": "Region {name}",
     "conquered": "{done} von {total} Türmen erobert",
     "fading": {
       "one": "{count} Turm verblasst",
       "other": "{count} Türme verblassen"
     },
-    "lab": "Labor: {name}",
-    "episode": "Folge: {name}",
     "check": "Region prüfen",
     "checkTitle": "Prüfen: {name}",
     "checkNone": "Zum Prüfen braucht es eine lernende Person (anmelden).",
     "review": "Verblasstes zurückholen",
     "reviewTitle": "Wiederholen: {name}",
     "reviewNone": "Hier verblasst nichts.",
-    "connector": "Zwischen „{a}“ und „{b}“: Voraussetzungen über die Grenze — {count}"
+    "stageShare": "{count} von {total} Türmen in dieser Etappe"
   },
   "station": {
     "title": "Hier halten",
@@ -48,7 +41,8 @@
     "tag": "Etappe: {name}",
     "session": "Stunde „{name}“, Punkt {item}",
     "level": "Stufe {level} von {of}",
-    "way": "Den Weg hierher zeigen (vom Eingang der Region)"
+    "lead": "Führ mich hierher",
+    "leadOff": "Nicht mehr führen"
   },
   "lens": {
     "label": "Linse",
@@ -71,13 +65,11 @@
       "stories": "Diese Welt hat noch keine Folgen oder Erzählungen.",
       "paths": "Diese Welt hat noch keine Wege zu Fragen.",
       "lesson": "Für diese Welt sind noch keine Stunden vorbereitet."
-    },
-    "notHere": "Diese Linse hat in dieser Region keine Haltestellen."
+    }
   },
   "debug": {
     "title": "Regionen — Prüfung",
     "sources": "Quelle: {list}",
-    "time": "Gerechnet in {regions} + {layout} ms",
     "region": "{name} — Türme: {towers}, Voraussetzungen innen: {pct} % ({source})",
     "pulling": "Ziehen nach aussen: {list}",
     "source": {
@@ -85,24 +77,30 @@
       "part": "Teil der Welt",
       "area": "oberster Bereich",
       "proposal": "Vorschlag aus den Voraussetzungen"
-    }
+    },
+    "island": "Insel {hash}: Regionen {regions} ms, Lage {layout} ms, Wege {geometry} ms"
   },
   "legend": {
     "title": "Legende",
-    "conquered": "erobert — volle Farbe und ein Fähnchen",
-    "fading": "verblasst — matt, Zeit zum Wiederholen",
-    "met": "begonnen — matt mit Umriss",
-    "new": "nicht begonnen — hell und niedrig",
-    "height": "Höhe — die erreichte Stufe",
     "chosen": "gewählter Turm — goldener Ring",
     "goal": "Ziel — blaue Fahne",
     "arcs": "Bögen — was der gewählte Turm braucht und was auf ihm aufbaut (oder die Linie der Linse)",
-    "side": "Dreieck am Fuss — eine Verbindung zur Nachbarregion",
-    "house": "Häuschen — ein Labor oder eine Folge",
-    "outline": "gestrichelter Umriss — eine Nachbarregion mit ihrem Namen",
+    "house": "Haus — ein Labor oder ein Unterricht",
     "share": "kräftigere Farbe — mehr erobert",
     "connector": "Strich über die Grenze — Voraussetzungen zwischen Regionen (dicker = mehr)",
-    "lensPart": "Umriss — eine Region, durch die die Linse geht",
-    "start": "Start — hier beginnt die Welt"
+    "start": "Start — wo die Welt beginnt",
+    "border": "Linien — Grenzen der Regionen (tiefere erscheinen beim Näherkommen)",
+    "heightDiscs": "Höhe und Scheiben — was noch fehlt, wie auf der klassischen Karte",
+    "road": "Weg — ein Selbstlernpfad zwischen Türmen (vom Start zu den ersten Türmen)",
+    "lead": "helle Linie — der Weg von dem, was du kannst, zum gewählten Turm",
+    "gate": "Tor oder Hafen — wo eine Episode oder ein Fragenpfad beginnt"
+  },
+  "building": {
+    "lab": "Labor: {name}",
+    "story": "Episode: {name}",
+    "path": "Fragenpfad: {name}",
+    "lesson": "Unterricht: {name}",
+    "towers": "Seine Türme",
+    "none": "Keiner seiner Türme steht auf dieser Karte."
   }
 }

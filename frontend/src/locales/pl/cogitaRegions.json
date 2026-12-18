@@ -5,10 +5,6 @@
     "regions": "regiony (test)",
     "debug": "Sprawdzenie regionów (dla autorów)"
   },
-  "map": {
-    "label": "Mapa regionów",
-    "start": "Start"
-  },
   "crumbs": {
     "label": "Gdzie jesteś",
     "world": "Świat"
@@ -22,7 +18,6 @@
   "region": {
     "around": "Wokół: {name}",
     "pct": "{pct}% zdobyte",
-    "open": "Region {name}",
     "conquered": "Zdobyte wieże: {done} z {total}",
     "fading": {
       "one": "{count} wieża blaknie",
@@ -30,15 +25,13 @@
       "many": "{count} wież blaknie",
       "other": "{count} wieży blaknie"
     },
-    "lab": "Laboratorium: {name}",
-    "episode": "Odcinek: {name}",
     "check": "Sprawdź region",
     "checkTitle": "Sprawdzenie: {name}",
     "checkNone": "Sprawdzenie regionu wymaga konta ucznia (zaloguj się).",
     "review": "Odbij blaknące",
     "reviewTitle": "Powtórka: {name}",
     "reviewNone": "Nic tu nie blaknie.",
-    "connector": "Między „{a}” a „{b}”: wymagania przechodzące przez granicę — {count}"
+    "stageShare": "{count} z {total} wież w tym etapie"
   },
   "station": {
     "title": "Tu się zatrzymują",
@@ -50,7 +43,8 @@
     "tag": "Etap: {name}",
     "session": "Zajęcia „{name}”, punkt {item}",
     "level": "poziom {level} z {of}",
-    "way": "Pokaż drogę tutaj (od wejścia do regionu)"
+    "lead": "Prowadź mnie tutaj",
+    "leadOff": "Przestań prowadzić"
   },
   "lens": {
     "label": "Soczewka",
@@ -73,13 +67,11 @@
       "stories": "Ten świat nie ma jeszcze odcinków ani opowieści.",
       "paths": "Ten świat nie ma jeszcze dróg do pytań.",
       "lesson": "Dla tego świata nie przygotowano jeszcze zajęć."
-    },
-    "notHere": "W tym regionie ta soczewka nie ma przystanków."
+    }
   },
   "debug": {
     "title": "Regiony — sprawdzenie",
     "sources": "Źródło: {list}",
-    "time": "Policzone w {regions} + {layout} ms",
     "region": "{name} — wieże: {towers}, wymagania wewnątrz: {pct}% ({source})",
     "pulling": "Ciągną na zewnątrz: {list}",
     "source": {
@@ -87,24 +79,30 @@
       "part": "część świata",
       "area": "dział najwyższego poziomu",
       "proposal": "propozycja z wymagań"
-    }
+    },
+    "island": "Wyspa {hash}: regiony {regions} ms, układ {layout} ms, drogi {geometry} ms"
   },
   "legend": {
     "title": "Legenda",
-    "conquered": "zdobyta — pełny kolor i chorągiewka",
-    "fading": "blaknie — matowa, czas powtórzyć",
-    "met": "zaczęta — matowa z obwódką",
-    "new": "nierozpoczęta — jasna i niska",
-    "height": "wysokość — osiągnięty poziom",
     "chosen": "wybrana wieża — złoty pierścień",
     "goal": "cel — niebieska flaga",
     "arcs": "łuki — czego wymaga wybrana wieża i co na niej buduje (albo linia soczewki)",
-    "side": "trójkąt u podstawy — połączenie z sąsiednim regionem",
-    "house": "domek — laboratorium lub odcinek",
-    "outline": "przerywany kontur — sąsiedni region z nazwą",
+    "house": "dom — laboratorium albo lekcja",
     "share": "mocniejszy kolor — więcej zdobyte",
     "connector": "kreska przez granicę — wymagania między regionami (grubsza = więcej)",
-    "lensPart": "obwódka — region, przez który przechodzi soczewka",
-    "start": "Start — tu zaczyna się świat"
+    "start": "Start — tu zaczyna się świat",
+    "border": "linie — granice regionów (głębsze pojawiają się z bliska)",
+    "heightDiscs": "wysokość i krążki — czego jeszcze brakuje, jak na mapie klasycznej",
+    "road": "droga — ścieżka samodzielnej nauki między wieżami (od Startu do pierwszych wież)",
+    "lead": "jasna linia — droga od tego, co umiesz, do wybranej wieży",
+    "gate": "brama lub przystań — tu zaczyna się odcinek albo ścieżka pytań"
+  },
+  "building": {
+    "lab": "Laboratorium: {name}",
+    "story": "Odcinek: {name}",
+    "path": "Ścieżka pytań: {name}",
+    "lesson": "Lekcja: {name}",
+    "towers": "Jego wieże",
+    "none": "Żadna z jego wież nie stoi na tej mapie."
   }
 }

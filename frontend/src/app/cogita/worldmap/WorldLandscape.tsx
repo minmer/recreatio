@@ -1316,7 +1316,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
         )}
         <div className="cg-wm-mapwrap">
           {mapView === 'regions' && rgData !== null
-            ? <RegionsView data={rgData} world={world} lines={lines} state={state} t={t} nameOf={nameOf} worldName={baseName} memoryKey={scope} buttons={buttons.tower} canLearn={learner !== null} act={act}
+            ? <RegionsView data={rgData} world={world} lines={lines} state={state} t={t} nameOf={nameOf} lineColour={colours} pillarWidth={pillarWidth} heightScale={heightScale} worldName={baseName} memoryKey={scope} buttons={buttons.tower} canLearn={learner !== null} act={act}
               explore={learner === null ? null : startExplore} goal={goal} levels={eff.levels} debug={regionDebug} under={mm.draw.under ?? null} />
             : scene === null
             ? <p className="cg-ls-busy" role="status" data-world-computing="">{t('cogitaWorld.map.computing')}</p>
@@ -1379,7 +1379,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
             </button>
           )}
         </div>
-        <div className="cg-wm-sliders" hidden={mapView === 'regions'}>
+        <div className="cg-wm-sliders">
           <label className="wk-field cg-world-pillar">
             <span>{t('cogitaWorld.map.height', { pct: Math.round(heightScale * 100) })}</span>
             <input type="range" min={0} max={100} step={1} value={Math.round(heightScale * 100)} onChange={(e) => setHeightScale(Number(e.target.value) / 100)} data-world-height="" />

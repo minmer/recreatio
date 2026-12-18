@@ -14,32 +14,8 @@
 .rg-crumbpart { display: inline-flex; align-items: center; gap: var(--wk-space-1); }
 
 .rg-stage { position: relative; }
-.rg-svg { display: block; width: 100%; height: min(60vh, 32rem); background: var(--rg-ground); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); touch-action: none; user-select: none; }
 
-.rg-area { stroke: none; cursor: pointer; }
-.rg-area.is-faded { cursor: pointer; }
-.is-c0 { --rg-c: var(--rg-c0); } .is-c1 { --rg-c: var(--rg-c1); } .is-c2 { --rg-c: var(--rg-c2); } .is-c3 { --rg-c: var(--rg-c3); }
-.is-c4 { --rg-c: var(--rg-c4); } .is-c5 { --rg-c: var(--rg-c5); } .is-c6 { --rg-c: var(--rg-c6); } .is-c7 { --rg-c: var(--rg-c7); }
-.rg-area { fill: var(--rg-c); }
-.rg-borders { fill: none; stroke: color-mix(in oklab, var(--wk-ink) 30%, transparent); stroke-linecap: round; pointer-events: none; }
-
-.rg-start circle { fill: var(--wk-ink); }
-.rg-start text { fill: var(--wk-ink); font-weight: 600; paint-order: stroke; stroke: var(--rg-ground); }
-
-.rg-lab { fill: var(--wk-surface); stroke: var(--wk-ink); }
-.rg-lab.is-episode { fill: color-mix(in oklab, var(--wk-accent) 35%, var(--wk-surface)); }
-.rg-lensline { fill: none; stroke: var(--wk-ink); stroke-linejoin: round; pointer-events: none; }
-.rg-area.is-dim { fill-opacity: 0.05; }
-.rg-borders.is-faint { stroke: color-mix(in oklab, var(--wk-ink) 14%, transparent); }
-.rg-conn { stroke: color-mix(in oklab, var(--wk-ink) 70%, transparent); stroke-linecap: round; }
-.rg-svg.is-under { display: none; }
 .rg-pillars { position: relative; }
-
-.rg-rname text { fill: var(--wk-ink); paint-order: stroke; stroke: var(--rg-ground); stroke-linejoin: round; pointer-events: none; }
-.rg-rname { cursor: pointer; }
-.rg-rname text { pointer-events: auto; font-weight: 600; }
-.rg-rname .rg-pct { font-weight: 400; fill: var(--wk-muted); }
-.rg-rname.is-faded text { fill: var(--wk-muted); font-weight: 400; }
 
 .rg-lensbar { display: flex; flex-direction: column; gap: var(--wk-space-1); }
 .rg-lenses { display: flex; flex-wrap: wrap; gap: var(--wk-space-1); }
@@ -67,8 +43,6 @@
 .rg-debug .is-warn { color: #b3261e; }
 :root[data-mode='dark'] .rg-debug .is-warn { color: #f2b8b5; }
 
-.rg-way { display: flex; align-items: center; gap: var(--wk-space-2); font-size: var(--wk-text-sm); }
-
 .rg-legend { font-size: var(--wk-text-sm); }
 .rg-legend summary { cursor: pointer; color: var(--wk-muted); min-height: 2rem; display: flex; align-items: center; }
 .rg-legend ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--wk-space-1) var(--wk-space-3); }
@@ -90,9 +64,8 @@
 .rg-lg-weak { fill: color-mix(in oklab, var(--rg-c0) 20%, var(--rg-ground)); }
 .rg-lg-strong { fill: color-mix(in oklab, var(--rg-c0) 70%, var(--rg-ground)); }
 .rg-lg-conn { stroke: var(--wk-ink); stroke-width: 4; stroke-linecap: round; }
+.rg-lg-lead { fill: none; stroke: #e0a800; stroke-width: 3.5; stroke-linecap: round; }
 .rg-lg-lens { fill: none; stroke: var(--wk-ink); stroke-width: 2.5; }
 :root[data-mode='dark'] .rg-lg-chosen { stroke: #f2b705; }
 :root[data-mode='dark'] .rg-lg-goal { fill: #6aaeff; }
 
-/* The classic sliders (height, width) mean nothing in the regions view. */
-.cg-wm-sliders[hidden] { display: none; }

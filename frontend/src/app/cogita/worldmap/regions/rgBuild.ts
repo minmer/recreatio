@@ -239,7 +239,12 @@ function propose(list: readonly RgTowerIn[], min: number, max: number, prefix: s
   const of = new Map(fixedOf);
   const size = new Map<string, number>();
   const tmp = (id: string) => `${prefix}x:${id}`;
-  for (const t of list) {
+  /* Towers nothing here builds on follow their prerequisites AFTER the rest: a new tower at the frontier never reshuffles the groups. */
+  const neededHere = new Set<string>();
+  const inList = new Set(list.map((t) => t.id));
+  for (const t of list) for (const n of t.needs) if (inList.has(n)) neededHere.add(n);
+  const pendant = (t: RgTowerIn) => !neededHere.has(t.id) && t.needs.some((n) => inList.has(n));
+  for (const t of [...list.filter((x) => !pendant(x)), ...list.filter(pendant)]) {
     const votes = new Map<string, number>();
     for (const n of t.needs) { const k = of.get(n); if (k !== undefined && k.startsWith(`${prefix}x:`)) votes.set(k, (votes.get(k) ?? 0) + 1); }
     const ranked = [...votes].sort((a, b) => b[1] - a[1] || byCode(a[0], b[0]));
@@ -459,10 +464,10 @@ function nest(node: Group, level: number, ctx: Ctx): void {
 
 /* -- 2. Hex grid ---------------------------------------------------------------------------------------------------------------- */
 
-const DIRS: readonly (readonly [number, number])[] = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+export const DIRS: readonly (readonly [number, number])[] = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 /* Per direction of DIRS (pixel angles 0°, −60°, −120°, 180°, 120°, 60°): the two corners of the shared edge (corner j at 60j − 30°). */
-const EDGE: readonly (readonly [number, number])[] = [[0, 1], [5, 0], [4, 5], [3, 4], [2, 3], [1, 2]];
-const cellId = (q: number, r: number): string => `${q},${r}`;
+export const EDGE: readonly (readonly [number, number])[] = [[0, 1], [5, 0], [4, 5], [3, 4], [2, 3], [1, 2]];
+export const cellId = (q: number, r: number): string => `${q},${r}`;
 export const cellXY = (q: number, r: number): [number, number] => [CELL * SQ3 * (q + r / 2), CELL * 1.5 * r];
 function hexRound(x: number, y: number): [number, number] {
   const qf = (SQ3 / 3 * x - y / 3) / CELL, rf = (2 / 3 * y) / CELL, sf = -qf - rf;
@@ -486,7 +491,7 @@ export const cellNeighbours = (q: number, r: number): string[] => DIRS.map(([dq,
 /* -- 3. Layout ------------------------------------------------------------------------------------------------------------------ */
 
 const quotaOf = (n: number): number => Math.max(n + 2, Math.ceil((n * 1.45) / 6) * 6);
-const radiusOf = (cells: number): number => CELL * Math.sqrt(cells * 0.827);
+export const radiusOf = (cells: number): number => CELL * Math.sqrt(cells * 0.827);
 
 /** The order of sibling groups: the one most others build on first, then whatever builds most on those placed. */
 function orderGroups(groups: readonly Group[], groupOfTower: ReadonlyMap<string, string>, ctx: Ctx): { order: string[]; dep: (a: string, b: string) => number; conn: (a: string, b: string) => number } {
@@ -1010,38 +1015,6 @@ export function connectorsAt(map: RgMap, at: string | null): Connector[] {
     const at2 = [...mids].sort((p, q) => Math.hypot(p[0] - mx, p[1] - my) - Math.hypot(q[0] - mx, q[1] - my))[0]!;
     const ca = map.nodes.get(a)!.centre, cb = map.nodes.get(b)!.centre;
     out.push({ a, b, weight: w, x: at2[0], y: at2[1], angle: Math.atan2(cb[1] - ca[1], cb[0] - ca[0]) });
-  }
-  return out;
-}
-
-/**
- * Where labs (worksheets) and episodes stand: a free cell of their tower's deepest region (its centre: never on a border line;
- * inner cells first, a rim cell only when no inner one is left), never on a tower or a name anchor (the cell under a region's
- * name and its left and right neighbours, at every level), one per cell, as near the tower as possible. null: no such cell (the lab is listed in the region panel only).
- */
-export function labSpots(map: RgMap, labs: readonly { readonly id: string; readonly tower: string }[]): Map<string, { readonly x: number; readonly y: number; readonly q: number; readonly r: number } | null> {
-  const used = new Set<string>();
-  for (const t of map.towers.values()) used.add(cellId(t.q, t.r));
-  const reserved = new Set<string>();
-  for (const n of map.nodes.values()) {
-    const [q, r] = hexRound(n.centre[0], n.centre[1]);
-    for (const dq of [-1, 0, 1]) reserved.add(cellId(q + dq, r));
-  }
-  const leafCells = new Map<string, RgCell[]>();
-  for (const c of map.cells) { const lf = c.path[c.path.length - 1] ?? c.region; const l = leafCells.get(lf) ?? []; l.push(c); leafCells.set(lf, l); }
-  const leafOfCell = new Map<string, string>();
-  for (const [lf, cs] of leafCells) for (const c of cs) leafOfCell.set(cellKeyOf(c), lf);
-  const out = new Map<string, { x: number; y: number; q: number; r: number } | null>();
-  for (const lab of labs) {
-    const t = map.towers.get(lab.tower);
-    if (t === undefined) { out.set(lab.id, null); continue; }
-    const cand = (leafCells.get(t.leaf) ?? []).filter((c) => !used.has(cellKeyOf(c)) && !reserved.has(cellKeyOf(c)));
-    const rim = (c: RgCell) => !cellNeighbours(c.q, c.r).every((nb) => leafOfCell.get(nb) === t.leaf);
-    const best = cand.map((c) => { const [x, y] = cellXY(c.q, c.r); return { c, x, y, d: Math.hypot(x - t.x, y - t.y) + (rim(c) ? CELL * 6 : 0) }; })
-      .sort((a, b) => a.d - b.d || byCode(cellKeyOf(a.c), cellKeyOf(b.c)))[0];
-    if (best === undefined) { out.set(lab.id, null); continue; }
-    used.add(cellKeyOf(best.c));
-    out.set(lab.id, { x: best.x, y: best.y, q: best.c.q, r: best.c.r });
   }
   return out;
 }

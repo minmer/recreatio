@@ -8,7 +8,7 @@
  *   paths    one question path (`paths`, wmPaths.ts) as signposts and steps
  *   lesson   one prepared class session (classsession docs) — its route through the towers, independent of a running lesson
  * </code>
- * Plus the look of a tower and a region (conquered / fading / met / not started). Labels: `rgScene.ts` planLabels.
+ * Plus the look of a tower and a region (conquered / fading / met / not started).
  */
 
 import type { PlaceState } from '../wmState';
