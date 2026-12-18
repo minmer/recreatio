@@ -1,0 +1,150 @@
+/**
+ * 2026-12-18 — `useWorldModel`: THE WORLD MODEL FOR THE MAP HOST. One line in the host:
+ * <code>
+ *   const model = useWorldModel({ world, lines, cards, map: rgData?.map ?? null, settings: lib.settingsEntry()?.data, lang: L, learner,
+ *     byRef: (r) => lib.byImportRef(r.slice(1), 'entity')?.id ?? null, rules: rulesOf(eff), isVote, classOnly, fortresses, stories });
+ * </code>
+ * Builds the model world once per world load (towers, nested regions, core towers), keeps the learner's state current (`ModelKeeper`:
+ * build from all answers, apply only new ones on each learner change, `advance` on a minute tick so fading shows without an
+ * answer), reads every region (`readRegions`), and stores what the ranks need (`~rank.<region>`, `.since`) through
+ * `learner.keepModelValues` — only once the learner's progress is there (`ready`), never in a render.
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import type { Card } from '../../cardBasics';
+import type { Lines, World } from '../wmTypes';
+import type { RgMap } from '../regions/rgBuild';
+import {
+  buildModelWorld, fadingIn, modelInputOf, pathsOf, readModelSettings, situationsOf, trainingOf,
+  type FortressIn, type LevelRuleIn, type ModelState, type ModelWorld, type Situation, type StoryOffer, type Training, type WorldModelSettings
+} from '../model';
+import { fortressStates, ModelKeeper, readRegions, writesOf, type AnswerLike, type FortressStates, type RegionReading } from './playModel';
+
+/** What the hook needs of the learner: `Learner` fits (`keepModelValues` is the engine's writer for the `~rank.`/`~self.`/`~attack.`/`~streak.` values). */
+export interface ModelLearner {
+  readonly progress: { readonly answers: ReadonlyMap<string, AnswerLike>; readonly values: Readonly<Record<string, number>>; readonly suspended: ReadonlySet<string> };
+  subscribe(listener: () => void): () => void;
+  keepModelValues?(changes: Readonly<Record<string, number>>): Promise<void>;
+}
+
+export interface WorldModelInput {
+  readonly world: World;
+  readonly lines: Lines;
+  readonly cards: readonly Pick<Card, 'key' | 'group' | 'time' | 'bound'>[];
+  /** The regions view's map (`regionsData.map`); null: the world is one region. */
+  readonly map: RgMap | null;
+  /** The base's settings document data (`lib.settingsEntry()?.data`). */
+  readonly settings: unknown;
+  /** The language of the base (for the world's own rank names). */
+  readonly lang: string;
+  readonly learner: ModelLearner | null;
+  /** Resolves a `settings.ranks.core` reference ("@name" or an id) to a tower id. */
+  readonly byRef?: (ref: string) => string | null;
+  readonly rules?: readonly LevelRuleIn[];
+  readonly isVote?: (via: string) => boolean;
+  readonly isTask?: (via: string) => boolean;
+  readonly classOnly?: (card: string) => boolean;
+  readonly seen?: (tower: string) => boolean;
+  readonly fortresses?: readonly FortressIn[];
+  readonly stories?: readonly StoryOffer[];
+  /** Compute only while true (default true). */
+  readonly active?: boolean;
+}
+
+export interface WorldModel {
+  /** The model exists and the learner's answers are in (rank writes only then). */
+  readonly ready: boolean;
+  readonly world: ModelWorld | null;
+  readonly state: ModelState | null;
+  readonly settings: WorldModelSettings;
+  readonly now: number;
+  readonly learnerValues: Readonly<Record<string, number>>;
+  readonly regions: ReadonlyMap<string, RegionReading>;
+  readonly fortresses: FortressStates | null;
+  reading(region: string): RegionReading | null;
+  training(region: string): Training | null;
+  /** Faded or fading towers of a region (what a defence round refreshes). */
+  fading(region: string): string[];
+  /** At most three, about the parts of `at` (null: the whole world). */
+  situations(at: string | null): Situation[];
+  /** Store learner values (`~self.`, `~attack.`, …); never throws. */
+  keep(changes: Readonly<Record<string, number>>): Promise<void>;
+}
+
+const EMPTY_VALUES: Readonly<Record<string, number>> = {};
+const EMPTY_ANSWERS: ReadonlyMap<string, AnswerLike> = new Map();
+const MINUTE = 60_000;
+
+export function useWorldModel(i: WorldModelInput): WorldModel {
+  const active = i.active !== false;
+  const { learner } = i;
+  const ms = useMemo(() => readModelSettings(i.settings).value, [i.settings]);
+  const core = useMemo(() => ms.ranks.core.map((r) => i.byRef?.(r) ?? r), [ms, i.byRef]);
+  const suspendedSize = learner?.progress.suspended.size ?? 0;
+  const mw = useMemo(() => {
+    if (!active) return null;
+    const sus = learner?.progress.suspended;
+    return buildModelWorld(modelInputOf({
+      world: i.world, lines: i.lines, cards: i.cards, map: i.map, core, ...(i.rules === undefined ? {} : { rules: i.rules }),
+      ...(sus === undefined || sus.size === 0 ? {} : { suspended: (k: string) => sus.has(k) })
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the world is rebuilt when its inputs change, not with every learner tick
+  }, [active, i.world, i.lines, i.cards, i.map, core, i.rules, suspendedSize]);
+
+  /* A tick on every learner change, and one a minute (fading shows without an answer). */
+  const [tick, setTick] = useState(0);
+  const [minute, setMinute] = useState(0);
+  useEffect(() => (active && learner !== null ? learner.subscribe(() => setTick((n) => n + 1)) : undefined), [active, learner]);
+  useEffect(() => {
+    if (!active) return undefined;
+    const id = window.setInterval(() => { if (document.visibilityState !== 'hidden') setMinute((n) => n + 1); }, MINUTE);
+    return () => window.clearInterval(id);
+  }, [active]);
+
+  const keeper = useMemo(
+    () => (mw === null ? null : new ModelKeeper(mw, {
+      ...(i.isVote === undefined ? {} : { isVote: i.isVote }), ...(i.isTask === undefined ? {} : { isTask: i.isTask }),
+      ...(i.classOnly === undefined ? {} : { classOnly: i.classOnly }), ...(i.seen === undefined ? {} : { seen: i.seen })
+    })),
+    [mw, i.isVote, i.isTask, i.classOnly, i.seen]
+  );
+  const answers = learner?.progress.answers ?? EMPTY_ANSWERS;
+  const values = learner?.progress.values ?? EMPTY_VALUES;
+  const now = useMemo(() => Date.now(), [keeper, tick, minute]); // eslint-disable-line react-hooks/exhaustive-deps -- the clock moves with the ticks
+  const state = useMemo(() => (keeper === null ? null : keeper.sync(answers, now)), [keeper, answers, answers.size, now]);
+
+  const fort = useMemo(() => (mw === null || state === null || i.fortresses === undefined ? null : fortressStates(mw, state, i.fortresses)), [mw, state, i.fortresses]);
+  const regions = useMemo(
+    () => (mw === null || state === null ? new Map<string, RegionReading>() : readRegions({ world: mw, state, ranks: ms.ranks, values, now, lang: i.lang, ...(fort === null ? {} : { fortress: fort.byRegion }) })),
+    [mw, state, ms, values, now, i.lang, fort]
+  );
+
+  const ready = mw !== null && state !== null && learner !== null;
+  const keep = useCallback(async (changes: Readonly<Record<string, number>>): Promise<void> => {
+    if (learner?.keepModelValues === undefined || Object.keys(changes).length === 0) return;
+    try { await learner.keepModelValues(changes); } catch { /* the next change tries again */ }
+  }, [learner]);
+
+  /* Store the held rank and the start of a wobble — in an effect, once per distinct change. */
+  const wrote = useRef('');
+  useEffect(() => {
+    if (!ready) return;
+    const w = writesOf(regions);
+    if (w === null) return;
+    const sig = JSON.stringify(w);
+    if (sig === wrote.current) return;
+    wrote.current = sig;
+    void keep(w);
+  }, [ready, regions, keep]);
+
+  const paths = useMemo(() => (mw === null ? null : pathsOf(mw)), [mw]);
+  return useMemo<WorldModel>(() => ({
+    ready, world: mw, state, settings: ms, now, learnerValues: values, regions, fortresses: fort,
+    reading: (k) => regions.get(k) ?? null,
+    training: (k) => { const r = regions.get(k); return mw === null || state === null || r === undefined || paths === null ? null : trainingOf(mw, state, r.detail, paths); },
+    fading: (k) => (mw === null || state === null ? [] : fadingIn(mw, state, k, now)),
+    situations: (at) => (mw === null || state === null ? [] : situationsOf({ world: mw, state, at, now, rank: (k) => regions.get(k)?.view ?? null, ...(i.stories === undefined ? {} : { stories: i.stories }) })),
+    keep
+  }), [ready, mw, state, ms, now, values, regions, fort, paths, keep, i.stories]);
+}

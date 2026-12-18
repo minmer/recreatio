@@ -1,0 +1,106 @@
+{
+  "train": "Trainieren",
+  "attack": "Angreifen",
+  "back": "Zurück",
+  "ready": {
+    "one": "{count} Turm bereit zum Angriff",
+    "other": "{count} Türme bereit zum Angriff"
+  },
+  "readyNone": "Kein Turm wartet gerade auf einen Angriff.",
+  "share": {
+    "conquered": "gemeistert",
+    "met": "entdeckt",
+    "never": "unentdeckt",
+    "label": "{name}: {pct}% gemeistert"
+  },
+  "rank": {
+    "is": "Rang: {rank}",
+    "wobbles": "Der Rang wackelt – er sinkt etwa am {day}, wenn du ihn nicht hältst."
+  },
+  "self": {
+    "title": "{name}: wie gut kennst du das?",
+    "says": "Wähle – der Angriff beginnt auf dieser Höhe. Es gibt keinen eigenen Test.",
+    "new": "Ich bin hier neu",
+    "some": "Ich kenne etwas",
+    "good": "Ich kenne es gut"
+  },
+  "predict": {
+    "title": "Wie viele Türme hältst du?",
+    "says": "{name}: etwa {questions} Fragen. Rate zuerst – am Ende vergleichen wir, es zählt nicht.",
+    "skip": "Ohne Schätzung"
+  },
+  "battle": {
+    "title": "Kampf um den Turm: {name}",
+    "none": "Dieser Turm wurde gerade erobert – es gibt nichts zu erkämpfen.",
+    "size": {
+      "small": "kleiner Kampf, etwa {questions} Fragen · etwa {minutes} Min.",
+      "medium": "mittlerer Kampf, etwa {questions} Fragen · etwa {minutes} Min.",
+      "large": "großer Kampf, etwa {questions} Fragen · etwa {minutes} Min."
+    },
+    "orBelow": {
+      "one": "oder zuerst {count} Turm darunter",
+      "other": "oder zuerst {count} Türme darunter"
+    },
+    "fight": "Jetzt kämpfen",
+    "below": {
+      "one": "Zuerst der Turm darunter",
+      "other": "Zuerst {count} Türme darunter"
+    }
+  },
+  "run": {
+    "clock": "Zeit für diese Frage",
+    "timeUp": "Die Zeit ist um",
+    "of": "Frage {n} von {all}",
+    "noCard": "Für diese Frage gibt es gerade keine Karte.",
+    "skip": "Überspringen",
+    "next": "Weiter",
+    "late": "Zu spät – diese Antwort zählt nicht. Du verlierst nichts.",
+    "speed": "Schnell – Tempobonus {pct}%."
+  },
+  "verdict": {
+    "held": "erobert",
+    "unsure": "unsicher",
+    "notYet": "noch nicht"
+  },
+  "result": {
+    "title": "Ergebnis des Angriffs",
+    "won": "Turm erobert: {name}",
+    "notWon": "Kampf um {name}: noch nicht",
+    "summary": "{held} von {of} gehalten",
+    "tooEarly": "Den Rest trainierst du besser zuerst. Nichts ist verloren.",
+    "below": {
+      "one": "Dabei steht auch {count} Turm darunter fester.",
+      "other": "Dabei stehen auch {count} Türme darunter fester."
+    },
+    "prediction": "Deine Schätzung: {guess} · gehalten: {held}.",
+    "predictionSame": "Genau getroffen.",
+    "predictionMore": "Mehr gehalten als geschätzt.",
+    "predictionLess": "Weniger gehalten als geschätzt.",
+    "fast": {
+      "one": "{count} schnelle Antwort.",
+      "other": "{count} schnelle Antworten."
+    },
+    "late": {
+      "one": "{count} Antwort nach der Zeit.",
+      "other": "{count} Antworten nach der Zeit."
+    },
+    "train": "Trainieren, was fehlt",
+    "battle": "Kämpfen um: {name}",
+    "close": "Zurück zur Karte"
+  },
+  "situation": {
+    "title": "Was jetzt",
+    "wobble": "{name}: Rang {rank} wackelt",
+    "defence": {
+      "one": "{name}: {count} Turm verblasst",
+      "other": "{name}: {count} Türme verblassen"
+    },
+    "ready": {
+      "one": "{name}: {count} Turm bereit zum Angriff",
+      "other": "{name}: {count} Türme bereit zum Angriff"
+    },
+    "story": "Neue Folge: {name}",
+    "defendVerb": "Wiederholen",
+    "storyVerb": "Lesen"
+  }
+}
