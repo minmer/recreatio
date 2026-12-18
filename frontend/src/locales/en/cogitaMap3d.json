@@ -1,4 +1,32 @@
 {
   "map": "Map of the world in 3D",
-  "compass": "North up"
+  "compass": "North up",
+  "figures": "Figures on the map",
+  "figuresSays": "Helpers and defenders as small figures (only with full graphics and motion)",
+  "notice": {
+    "nowebgl": "This device has no WebGL: simple graphics now.",
+    "blocked": "The graphics card is blocked: simple graphics now.",
+    "lost": "The graphics stopped: simple graphics now.",
+    "compile": "The 3D map could not be prepared: simple graphics now.",
+    "draw": "The 3D map failed while drawing: simple graphics now.",
+    "blank": "The 3D map stayed empty: simple graphics now.",
+    "load": "The 3D map could not be loaded: simple graphics now.",
+    "detached": "The 3D map lost its place on the page: simple graphics now.",
+    "slow": "The map was moving slowly: simple graphics until the next start (or choose in the menu)."
+  },
+  "debug": {
+    "title": "Map diagnostics",
+    "mode": "Mode {mode} (choice {choice}), drawn by {renderer}",
+    "gl": "GPU ready {ready} · canvas in the page {connected} · backing {w}×{h} · DPR {dpr} · context lost {lost}",
+    "frame": "Frames {frames} · draw calls {calls} · triangles {triangles} · last frame {ms} ms",
+    "error": "Last error: {error}",
+    "fallback": "Last fallback: {reason}",
+    "yes": "yes",
+    "no": "no",
+    "none": "none",
+    "renderer": {
+      "gpu": "3D (GPU)",
+      "canvas": "2D canvas"
+    }
+  }
 }

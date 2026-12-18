@@ -90,10 +90,10 @@ export async function bundle() {
           b.onResolve({ filter: /^maplibre-gl($|\/)|\?url$/ }, (a) => ({ path: a.path, namespace: 'no-map' }));
           b.onLoad({ filter: /.*/, namespace: 'no-map' }, () => ({ contents: 'export const setWorkerUrl = () => {}; export class Map {} export class Marker {} export class NavigationControl {} export default "";', loader: 'js' }));
         } },
-        /* 2026-12-18 — the world map's full graphics (three.js, ~0.5 MB, imported lazily in the browser): never in the service. */
+        /* 2026-12-18 (r7) — the world map's 3D part (three.js, imported lazily by map3d/Map3D.tsx in the browser): never in the service. */
         { name: 'no-gl', setup(b) {
-          b.onResolve({ filter: /^three($|\/)|[\\/]gl[\\/]wmGl(\.ts)?$/ }, (a) => ({ path: a.path, namespace: 'no-gl' }));
-          b.onLoad({ filter: /.*/, namespace: 'no-gl' }, () => ({ contents: 'export function createGlRenderer() { return "nowebgl"; }', loader: 'js' }));
+          b.onResolve({ filter: /^three($|\/)|[\\/]gl[\\/]m3Gl(\.ts)?$/ }, (a) => ({ path: a.path, namespace: 'no-gl' }));
+          b.onLoad({ filter: /.*/, namespace: 'no-gl' }, () => ({ contents: 'export function createMap3DRenderer() { return "nowebgl"; }', loader: 'js' }));
         } }],
       define: { 'import.meta.env': JSON.stringify({ DEV: false, PROD: true, VITE_APP_API: '' }), 'process.env.NODE_ENV': '"production"' }
     });

@@ -1,0 +1,237 @@
+/**
+ * 2026-12-18 (r7, Part F phase 2 + Part E) — THE MAP'S STAGE: one place that decides how the regions view's map is drawn and keeps
+ * it drawn. Full graphics = the 3D map (`Map3D`, three.js lazily); simple = the 2D canvas (`WorldPillars`). The light (palette and
+ * its choice) lives here, shared by both. The 2D canvas is always mounted: it paints until the 3D map's first GPU frame is read back
+ * and verified, then it is paused (hidden, no frames) and takes over at once — at the same camera — whenever the 3D map gives up.
+ * <code>
+ *   hand-over      the 3D layer stays invisible (and lets the pointer through) until `onReady` (one verified GPU frame)
+ *   guards         every GPU frame is guarded in Map3D (try/catch, lost context, detached canvas, blank first frame); any failure →
+ *                  simple at once with a notice; a lost context once → a fresh 3D map a second later (simple meanwhile)
+ *   slow frames    frame times of chained frames go to `wmGraphics.reportFrame`; auto falls back and stays simple until the next load
+ *                  or a menu choice (`slowFallback`); compile time and the first frames never count
+ *   never empty    2 s after a mount or a mode change: GPU pixels (ready) or the 2D canvas has a painted frame — else it paints now
+ *   cameras        the 3D camera is reported as a cut (`SharedCam`) and the paused 2D map follows it silently; the 3D map starts at
+ *                  the 2D camera when it comes back
+ *   ?wmdebug=1     a small readout (read from the address, stored nowhere): mode, choice, renderer, ready, canvas, backing, DPR,
+ *                  lost context, draw calls, last error, last fallback reason
+ * </code>
+ */
+
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMotion } from '../../../ui/motion';
+import type { SharedCam } from '../../follow/followModel';
+import { GraphicsQuestion } from '../GraphicsQuestion';
+import { TowerButtons, WorldPillars, type PillarsHandle, type PillarsProps, type PlayEvent } from '../WorldPillars';
+import { hourOf, keepLight, keptLight, mapPalette, type MapLight, type MapPalette } from '../wmDaylight';
+import { glSupportOnce, reportFrame, useFiguresWanted, useGraphics, type GlFailure } from '../wmGraphics';
+import type { RgTarget } from '../regions/rgDraw';
+import type { Island } from '../regions/rgIsland';
+import { map3DInputOf } from './m3FromRegions';
+import type { Box, M3FailReason, M3Stats, Map3DHandle, Map3DInput } from './m3Types';
+import { Map3D } from './Map3D';
+
+export interface StageHandle {
+  fit(): void;
+  flyTo(box: Box): void;
+  replay(): void;
+  glide(kind: 'place' | 'section', id: string): void;
+  spot(kind: 'place' | 'section', id: string): { readonly x: number; readonly y: number } | null;
+}
+
+export type StageProps = Omit<PillarsProps, 'palette' | 'light' | 'onLight' | 'paused' | 'over' | 'onFit'> & {
+  /** The island (its hash and box) the 3D map is built on. */
+  readonly island: Pick<Island, 'hash' | 'box' | 'home'>;
+  /** The focused region (the view's `at`). */
+  readonly focusRegion: string | null;
+  /** A lab's seals (needed towers, conquered among them). */
+  readonly labInfo?: (id: string) => { readonly total: number; readonly broken: number } | undefined;
+  /** What the picture shows now (the legend hides the figure rows when no figures are drawn). */
+  readonly onShown?: (s: { readonly renderer: 'gpu' | 'canvas'; readonly figures: boolean }) => void;
+};
+
+/** `?wmdebug=1` anywhere in the address (search or the hash's query) — read, never stored. */
+const wmDebug = (): boolean => typeof location !== 'undefined' && /[?&]wmdebug=1(?![0-9])/.test(`${location.search}&${location.hash}`);
+
+/** How long the stage may stay without a painted picture (ms). */
+const EMPTY_MS = 2000;
+
+export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p, ref) {
+  const { t, island, focusRegion, labInfo, onShown, ...pillarProps } = p;
+  const motion = useMotion();
+
+  /* -- The light: one palette for both maps (the day's phase by the clock, repainted only when its key changes) ---------------- */
+  const [light, setLightState] = useState<MapLight>(keptLight);
+  const [palette, setPalette] = useState<MapPalette>(() => mapPalette(keptLight(), hourOf(new Date())));
+  const onLight = useCallback((l: MapLight) => { keepLight(l); setLightState(l); }, []);
+  useEffect(() => {
+    const repaint = () => setPalette((was) => { const next = mapPalette(light, hourOf(new Date())); return was.key === next.key ? was : next; });
+    repaint();
+    if (light !== 'day') return undefined;
+    const id = window.setInterval(repaint, 60_000);
+    const vis = () => { if (!document.hidden) repaint(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', vis); };
+  }, [light]);
+
+  /* -- Which map: the device, the choice, failures ------------------------------------------------------------------------- */
+  const glWhy = useMemo(() => glSupportOnce(), []);
+  const [failure, setFailure] = useState<GlFailure | null>(null);
+  const graphics = useGraphics(glWhy === null, failure ?? glWhy);
+  const full = graphics.mode === 'full';
+  const [ready, setReady] = useState(false);
+  const readyRef = useRef(false);
+  readyRef.current = ready && full;
+  const [gen, setGen] = useState(0);
+  const lostOnce = useRef(false);
+  const mounts = useRef(0);
+  const lastFallback = useRef('');
+  const lastError = useRef('');
+  const debug = useMemo(wmDebug, []);
+  const wantFigures = useFiguresWanted();
+  const figures = wantFigures && motion === 'full';
+  useEffect(() => { if (!full) setReady(false); }, [full]);
+  useEffect(() => { if (graphics.notice === 'slow') lastFallback.current = 'slow frames'; }, [graphics.notice]);
+
+  const pillars = useRef<PillarsHandle | null>(null);
+  const m3 = useRef<Map3DHandle | null>(null);
+  const lastBox = useRef<Box | null>(null);
+  const cut2d = useRef<SharedCam | null>(null);
+  const [cut3d, setCut3d] = useState<SharedCam | null>(null);
+
+  const onReady = useCallback(() => { setReady(true); }, []);
+  const onFail = useCallback((why: M3FailReason, detail?: string) => {
+    setReady(false);
+    lastError.current = detail ?? why;
+    if (why === 'lost' && !lostOnce.current) {
+      /* Lost once: the simple map at once, a fresh 3D map (a new context) a second later; lost again → simple with a notice. */
+      lostOnce.current = true;
+      lastFallback.current = 'lost: retry';
+      window.setTimeout(() => setGen((g) => g + 1), 1000);
+      return;
+    }
+    lastFallback.current = `${why}${detail === undefined ? '' : `: ${detail}`}`;
+    setFailure(why);
+  }, []);
+  const onFrameTime = useCallback((ms: number, now: number) => { reportFrame(ms, now); }, []);
+
+  /* -- Never an empty stage -------------------------------------------------------------------------------------------------- */
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      if (readyRef.current) return;
+      if (pillars.current !== null && !pillars.current.painted()) { lastFallback.current = 'empty stage: 2D painted'; pillars.current.redraw(); }
+    }, EMPTY_MS);
+    return () => window.clearTimeout(id);
+  }, [full, gen, failure]);
+
+  /* -- The playback in 3D: the changed towers glow while it plays; the 3D input holds the state before while the sheet is up ---- */
+  const [highlight, setHighlight] = useState<ReadonlySet<string> | null>(null);
+  const userPlayback = p.onPlayback;
+  const playbackNow = p.playback ?? null;
+  const onPlayback = useCallback((e: PlayEvent) => {
+    if (e.kind === 'start' && playbackNow !== null) {
+      const changed = new Set<string>([...playbackNow.fresh, ...playbackNow.before.keys()]);
+      setHighlight(changed.size > 0 ? changed : null);
+      /* Out of the picture: the camera goes there (the 2D map's own camera stays — it is paused). */
+      if (readyRef.current && changed.size > 0 && [...changed].some((id) => m3.current?.spot('place', id) == null)) {
+        const pts = [...changed].map((id) => p.scene.byId.get(id)).filter((q) => q !== undefined);
+        if (pts.length > 0) m3.current?.flyTo([Math.min(...pts.map((q) => q.x)) - 120, Math.min(...pts.map((q) => q.y)) - 120, Math.max(...pts.map((q) => q.x)) + 120, Math.max(...pts.map((q) => q.y)) + 120]);
+      }
+    }
+    if (e.kind === 'end') setHighlight(null);
+    userPlayback?.(e);
+  }, [userPlayback, playbackNow, p.scene]);
+
+  /* -- The 3D input (only while full graphics are wanted); stable under hover re-renders ---------------------------------------- */
+  const routeKey = (p.route ?? []).join(' ');
+  const fresh = useMemo((): Map3DInput | null => (!full ? null : map3DInputOf({
+    island, layer: p.regions, scene: p.scene, palette, heightScale: p.heightScale, pillarWidth: p.pillarWidth, focus: focusRegion,
+    chosen: p.chosen ?? null, goal: p.goal ?? null, route: p.route ?? null, lit: p.lit ?? null, ...(labInfo === undefined ? {} : { labInfo })
+  })), [full, island, p.regions, p.scene, palette, p.heightScale, p.pillarWidth, focusRegion, p.chosen, p.goal, routeKey, p.lit, labInfo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const held = useRef<Map3DInput | null>(null);
+  const holding = p.hold === true && playbackNow !== null && held.current !== null;
+  if (!holding) held.current = fresh;
+  const input = holding ? held.current : fresh;
+
+  /* -- What is shown (the legend) ------------------------------------------------------------------------------------------- */
+  const live = ready && full;
+  useEffect(() => { onShown?.({ renderer: live ? 'gpu' : 'canvas', figures: live && figures }); }, [live, figures]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* -- The handle: both maps move together (the paused one silently) ----------------------------------------------------------- */
+  useImperativeHandle(ref, () => ({
+    fit: () => { pillars.current?.fit(); m3.current?.fit(); },
+    flyTo: (box) => { lastBox.current = box; pillars.current?.flyTo(box); m3.current?.flyTo(box); },
+    replay: () => { pillars.current?.replay(); },
+    glide: (kind, id) => {
+      pillars.current?.glide(kind, id);
+      if (kind === 'place') { const q = p.scene.byId.get(id); if (q !== undefined) m3.current?.glideTo(q.x, q.y, 150); return; }
+      const lane = p.scene.lanes.find((l) => l.section === id);
+      if (lane === undefined || lane.points.length < 2) return;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i + 1 < lane.points.length; i += 2) { x0 = Math.min(x0, lane.points[i]!); x1 = Math.max(x1, lane.points[i]!); y0 = Math.min(y0, lane.points[i + 1]!); y1 = Math.max(y1, lane.points[i + 1]!); }
+      m3.current?.flyTo([x0 - 80, y0 - 80, x1 + 80, y1 + 80]);
+    },
+    spot: (kind, id) => (readyRef.current ? m3.current?.spot(kind, id) ?? null : pillars.current?.spot(kind, id) ?? null)
+  }), [p.scene]);
+  const fitBoth = useCallback(() => { pillars.current?.fit(); m3.current?.fit(); }, []);
+
+  /* -- The cameras: the 3D camera as a cut for the paused 2D map (and the class when leading) ------------------------------------ */
+  const userCamera = p.onCamera;
+  const on3dCamera = useCallback((k: SharedCam) => { setCut3d(k); userCamera?.(k); }, [userCamera]);
+  const on2dCamera = useCallback((k: SharedCam) => { cut2d.current = k; userCamera?.(k); }, [userCamera]);
+
+  /* -- The diagnostics readout (`?wmdebug=1`) ------------------------------------------------------------------------------- */
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!debug) return undefined;
+    const id = window.setInterval(() => setTick((x) => x + 1), 500);
+    return () => window.clearInterval(id);
+  }, [debug]);
+  const yes = (b: boolean) => t(b ? 'cogitaMap3d.debug.yes' : 'cogitaMap3d.debug.no');
+  let readout: ReactNode = null;
+  if (debug) {
+    const s: M3Stats | null = full ? m3.current?.stats() ?? null : null;
+    const canvas = typeof document === 'undefined' ? null : document.querySelector<HTMLCanvasElement>('[data-world-canvas]');
+    readout = (
+      <div className="cg-wm-debug" role="status" data-world-debug={live ? 'gpu' : 'canvas'}>
+        <strong>{t('cogitaMap3d.debug.title')}</strong>
+        <span>{t('cogitaMap3d.debug.mode', { mode: graphics.mode, choice: graphics.choice, renderer: t(`cogitaMap3d.debug.renderer.${live ? 'gpu' : 'canvas'}`) })}</span>
+        <span>{t('cogitaMap3d.debug.gl', {
+          ready: yes(live), connected: yes(s !== null ? s.connected : canvas?.isConnected === true),
+          w: s !== null ? s.backingW : canvas?.width ?? 0, h: s !== null ? s.backingH : canvas?.height ?? 0,
+          dpr: (s?.dpr ?? (typeof window === 'undefined' ? 1 : window.devicePixelRatio)).toFixed(2), lost: yes(s?.lost === true)
+        })}</span>
+        <span>{t('cogitaMap3d.debug.frame', { frames: s?.frames ?? pillars.current?.frames.count ?? 0, calls: s?.calls ?? 0, triangles: s?.triangles ?? 0, ms: (s?.ms ?? 0).toFixed(1) })}</span>
+        <span>{t('cogitaMap3d.debug.error', { error: (s?.lastError ?? '') !== '' ? s!.lastError : lastError.current !== '' ? lastError.current : t('cogitaMap3d.debug.none') })}</span>
+        <span>{t('cogitaMap3d.debug.fallback', { reason: lastFallback.current !== '' ? lastFallback.current : t('cogitaMap3d.debug.none') })}</span>
+      </div>
+    );
+  }
+
+  const towerActions = p.towerActions ?? null;
+  const towerNode = useMemo(() => (towerActions === null ? null : { place: towerActions.place, node: <TowerButtons buttons={towerActions.buttons} /> }), [towerActions]);
+  const m3Ref = useCallback((h: Map3DHandle | null) => { if (h !== null) mounts.current += 1; m3.current = h; }, []);
+  const startCut = mounts.current > 0 ? cut2d.current : null;
+
+  const over = (
+    <>
+      {full && input !== null && (
+        <Map3D key={gen} ref={m3Ref}
+          className={`cg-wm-m3${live ? '' : ' is-pending'}`} input={input} t={t} debug={debug}
+          onPoint={(tg, box, how) => { p.regions.onPoint?.(tg as RgTarget, box, how); }}
+          onReady={onReady} onFail={onFail} onFrameTime={onFrameTime}
+          figures={figures} highlight={highlight} startBox={lastBox.current} startCut={startCut}
+          follow={p.follow ?? null} following={p.following === true} onCamera={on3dCamera}
+          towerActions={towerNode} />
+      )}
+      {graphics.ask && p.following !== true && <GraphicsQuestion t={t} onAnswer={graphics.answer} />}
+      {graphics.notice !== null && graphics.choice !== 'simple' && <p className="cg-wm-gfxnote" role="status" data-world-graphics-notice={graphics.notice}>{t(`cogitaMap3d.notice.${graphics.notice}`)}</p>}
+      {readout}
+    </>
+  );
+
+  return (
+    <WorldPillars ref={pillars} {...pillarProps} t={t} palette={palette} light={light} onLight={onLight}
+      paused={live} over={over} onFit={fitBoth} onPlayback={onPlayback} onCamera={on2dCamera}
+      follow={p.follow ?? (live ? cut3d : null)} />
+  );
+});

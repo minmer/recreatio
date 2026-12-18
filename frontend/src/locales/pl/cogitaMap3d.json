@@ -1,4 +1,32 @@
 {
   "map": "Mapa świata w 3D",
-  "compass": "Północ u góry"
+  "compass": "Północ u góry",
+  "figures": "Postacie na mapie",
+  "figuresSays": "Pomocnicy i obrońcy jako małe postacie (tylko przy pełnej grafice i ruchu)",
+  "notice": {
+    "nowebgl": "To urządzenie nie ma WebGL: teraz grafika uproszczona.",
+    "blocked": "Karta graficzna jest zablokowana: teraz grafika uproszczona.",
+    "lost": "Grafika przestała działać: teraz grafika uproszczona.",
+    "compile": "Nie udało się przygotować mapy 3D: teraz grafika uproszczona.",
+    "draw": "Mapa 3D zawiodła podczas rysowania: teraz grafika uproszczona.",
+    "blank": "Mapa 3D pozostała pusta: teraz grafika uproszczona.",
+    "load": "Nie udało się wczytać mapy 3D: teraz grafika uproszczona.",
+    "detached": "Mapa 3D straciła swoje miejsce na stronie: teraz grafika uproszczona.",
+    "slow": "Mapa poruszała się wolno: grafika uproszczona do następnego uruchomienia (albo wybierz w menu)."
+  },
+  "debug": {
+    "title": "Diagnostyka mapy",
+    "mode": "Tryb {mode} (wybór {choice}), rysuje {renderer}",
+    "gl": "GPU gotowe {ready} · canvas na stronie {connected} · bufor {w}×{h} · DPR {dpr} · kontekst utracony {lost}",
+    "frame": "Klatki {frames} · wywołania rysowania {calls} · trójkąty {triangles} · ostatnia klatka {ms} ms",
+    "error": "Ostatni błąd: {error}",
+    "fallback": "Ostatni powrót: {reason}",
+    "yes": "tak",
+    "no": "nie",
+    "none": "brak",
+    "renderer": {
+      "gpu": "3D (GPU)",
+      "canvas": "canvas 2D"
+    }
+  }
 }

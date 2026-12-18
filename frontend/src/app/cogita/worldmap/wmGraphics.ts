@@ -3,16 +3,22 @@
  * („pełna / uproszczona / automatycznie", in the map menu) and the answer to the power-saving question stay in this
  * browser's localStorage only; nothing is sent anywhere.
  *
- * Automatic: no WebGL → simple; power saving on (low battery, data saver, reduced motion, the phone's saver, slow frames) →
- * the remembered answer, or ask once (simple while asking). The question comes again only when the situation went off and
- * then on again (`noteSituation`). Pattern: `ui/motion.ts`.
+ * Automatic: no WebGL → simple; power saving on (low battery, data saver, reduced motion, the phone's saver) → the remembered
+ * answer, or ask once (simple while asking). The question comes again only when the situation went off and then on again
+ * (`noteSituation`). Pattern: `ui/motion.ts`.
+ * 2026-12-18 (r7, Part E) — SLOW FRAMES are no question: when the 3D map's frames stay slow in automatic mode it falls back to the
+ * simple map at once (a notice says why) and STAYS simple until the next load or a choice in the menu (`slowFallback`, memory only).
+ * The 3D map reports only frames of a running animation or gesture — never the compile time or its first verified frame.
+ * Figures (knights, defenders, helpers): a switch in the menu, kept in memory only (`figuresWanted`).
  */
 
 import { useEffect, useSyncExternalStore } from 'react';
 
 export type GraphicsChoice = 'auto' | 'full' | 'simple';
 export type GraphicsMode = 'full' | 'simple';
-export type GlFailure = 'nowebgl' | 'lost' | 'blocked';
+/** Why the full graphics are not running: no WebGL2, a blocklisted/software GPU, the context lost twice, a shader rejected, a draw
+ *  that threw, a first frame read back blank, the lazy part failed to load, the canvas left the page, slow frames (auto only). */
+export type GlFailure = 'nowebgl' | 'lost' | 'blocked' | 'compile' | 'draw' | 'blank' | 'load' | 'detached' | 'slow';
 export interface PowerSignals { readonly battery: boolean; readonly saveData: boolean; readonly reducedMotion: boolean; readonly nativeSaver: boolean; readonly slowFrames: boolean }
 
 const CHOICE_KEY = 'cg-wm-graphics';
@@ -32,6 +38,9 @@ export function graphicsChoice(): GraphicsChoice {
 }
 
 export function setGraphicsChoice(c: GraphicsChoice): void {
+  /* A choice in the menu ends a fallback for slow frames (and the streaks behind it). */
+  slowSticky = false; slowSince = null; fastSince = null; lastFrame = null;
+  if (signals.slowFrames) setSignal('slowFrames', false);
   try { if (c === 'auto') localStorage.removeItem(CHOICE_KEY); else localStorage.setItem(CHOICE_KEY, c); } catch { /* no storage */ }
   for (const f of [...choiceListeners]) f();
 }
@@ -42,8 +51,9 @@ export function useGraphicsChoice(): GraphicsChoice {
 
 /* -- The decision ---------------------------------------------------------------------------------------------------------------- */
 
+/** Power saving (asks the question in auto). Slow frames are not part of it: they fall back at once (`slowFallback`). */
 export function powerSaving(s: PowerSignals): boolean {
-  return s.battery || s.saveData || s.reducedMotion || s.nativeSaver || s.slowFrames;
+  return s.battery || s.saveData || s.reducedMotion || s.nativeSaver;
 }
 
 /** Pure decision. choice 'full' or 'simple' wins (but 'full' without WebGL → simple). 'auto': no WebGL → simple; power saving on → the remembered answer, or ask (mode simple while asking); otherwise full. */
@@ -112,14 +122,21 @@ let started = false;
 let slowSince: number | null = null;
 let fastSince: number | null = null;
 let lastFrame: number | null = null;
+/** Set when the frames turned slow; cleared only by a menu choice (or a new page load). */
+let slowSticky = false;
 
 function setSignal<K extends keyof PowerSignals>(k: K, v: boolean): void {
   if (signals[k] === v) return;
+  if (k === 'slowFrames' && v) slowSticky = true;
   signals = { ...signals, [k]: v };
   for (const f of [...signalListeners]) f();
 }
 
-/** Frame times reported by the renderer while something moves; slowFrames becomes true when frames stayed above 40 ms for 3 s (rolling), false again after 3 s under 30 ms. */
+/**
+ * Frame times reported by the 3D map while something moves (gestures, flights, growth; never compile time or the first frame);
+ * slowFrames becomes true when frames stayed above 40 ms for 3 s (rolling), false again after 3 s under 30 ms. Its first turn to
+ * true also sets the sticky fallback (`slowFallback`).
+ */
 export function reportFrame(ms: number, now: number): void {
   if (!Number.isFinite(ms) || !Number.isFinite(now)) return;
   if (lastFrame !== null && now - lastFrame > GAP_MS) { slowSince = null; fastSince = null; }
@@ -206,7 +223,8 @@ export function usePowerSignals(): PowerSignals {
 /** React: everything together for the map. glFailure set by the renderer (then mode is simple and `notice` names why). */
 export function useGraphics(glOk: boolean, glFailure: GlFailure | null): { readonly choice: GraphicsChoice; readonly mode: GraphicsMode; readonly ask: boolean; readonly notice: GlFailure | null; readonly answer: (m: GraphicsMode) => void } {
   const choice = useGraphicsChoice();
-  const saving = powerSaving(usePowerSignals());
+  const sig = usePowerSignals();
+  const saving = powerSaving(sig);
   const answer = useSyncExternalStore(subscribePower, savingAnswer, () => null);
   /*
     Note the situation only once it held for a moment: the first render (before the battery answers) or a short blip must not count
@@ -214,6 +232,8 @@ export function useGraphics(glOk: boolean, glFailure: GlFailure | null): { reado
   */
   useEffect(() => { const id = window.setTimeout(() => noteSituation(saving), SETTLE_MS); return () => window.clearTimeout(id); }, [saving]);
   if (glFailure !== null) return { choice, mode: 'simple', ask: false, notice: glFailure, answer: answerSaving };
+  /* `sig` changes when slowFrames turns: the sticky flag is read in the same render. */
+  if (choice === 'auto' && glOk && slowFallback()) return { choice, mode: 'simple', ask: false, notice: 'slow', answer: answerSaving };
   const d = decideGraphics({ choice, glOk, saving, answer });
   return { choice, mode: d.mode, ask: d.ask, notice: null, answer: answerSaving };
 }
@@ -227,4 +247,46 @@ export function slowFramesForCheck(): boolean {
 export function resetFramesForCheck(): void {
   slowSince = null; fastSince = null; lastFrame = null;
   setSignal('slowFrames', false);
+  slowSticky = false;
+}
+
+/** Whether automatic mode fell back for slow frames (sticky until a menu choice or a new load). */
+export function slowFallback(): boolean {
+  return slowSticky;
+}
+
+/* -- Can the device draw the full map (no three.js needed to ask) ------------------------------------------------------------ */
+
+/** Test harnesses (headless browsers render WebGL in software): accept a software context there. */
+const softwareOk = (): boolean => (globalThis as { __wmGlSoftware?: boolean }).__wmGlSoftware === true;
+
+/** Can this device draw the full map? null: yes; otherwise why not (asked once per page load: it opens short-lived contexts). */
+export function glSupport(): 'nowebgl' | 'blocked' | null {
+  try {
+    const c = document.createElement('canvas');
+    const strict = c.getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+    if (strict !== null) { strict.getExtension('WEBGL_lose_context')?.loseContext(); return null; }
+    const c2 = document.createElement('canvas');
+    const any = c2.getContext('webgl2');
+    if (any === null) return 'nowebgl';
+    any.getExtension('WEBGL_lose_context')?.loseContext();
+    /* Only a software (or blocklisted) GPU: the simple map is smoother there. */
+    return softwareOk() ? null : 'blocked';
+  } catch { return 'nowebgl'; }
+}
+let glWhy: ReturnType<typeof glSupport> | undefined;
+export const glSupportOnce = (): ReturnType<typeof glSupport> => (glWhy === undefined ? (glWhy = glSupport()) : glWhy);
+
+/* -- Figures (B10): knights, defenders and helpers as figures — on by default, a menu switch kept in memory only ----------- */
+
+let figuresOn = true;
+const figureListeners = new Set<() => void>();
+export const figuresWanted = (): boolean => figuresOn;
+export function setFiguresWanted(on: boolean): void {
+  if (figuresOn === on) return;
+  figuresOn = on;
+  for (const f of [...figureListeners]) f();
+}
+export function useFiguresWanted(): boolean {
+  return useSyncExternalStore((f) => { figureListeners.add(f); return () => { figureListeners.delete(f); }; }, figuresWanted, () => true);
 }

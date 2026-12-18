@@ -11,15 +11,18 @@
  *   picking     the regions view's order: region name boxes → fortresses/buildings/towers (CPU raycast against proxies; touch: the
  *               nearest tower top within reach) → connectors → routes/lanes (projected) → the ground. Hover is announced once per
  *               thing; a tap on touch is `touch` (the host shows the hint first), a mouse click `click`
+ *   r7 phase 2  the host (`MapStage`) mounts it over the simple map: a followed camera (`follow`, no gestures), the own camera as a
+ *               cut (`onCamera`), frame times while moving (`onFrameTime`, never the first frames), figures on/off, a highlight
+ *               (the playback), `spot`/`glideTo` for the guided way; every frame guarded (detached canvas, lost context, throw)
  * </code>
  */
 
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import type { T } from '../../../core/i18n';
 import { useMotion } from '../../../ui/motion';
 import {
-  AIM_H, FOV, TILT_DEFAULT, clampCam, compassOf, fitCam, flightAt, flightMs, levelOf, limitsOf, matricesOf, orbitCam, panCam, projectGround, rayAt,
-  zoomCam, type Cam3, type CamLimits, type CamMatrices, type Flight, type Viewport
+  AIM_H, FOV, TILT_DEFAULT, camOfCut, clampCam, compassOf, cutOf, fitCam, flightAt, flightMs, levelOf, limitsOf, matricesOf, orbitCam, panCam, projectGround, rayAt,
+  zoomCam, type Cam3, type CamLimits, type CamMatrices, type CutCam, type Flight, type Viewport
 } from './m3Camera';
 import { M3Anim } from './m3Anim';
 import { PRIO, layoutLabels, type LabelCand, type PlacedLabel } from './m3Labels';
@@ -47,8 +50,23 @@ export interface Map3DProps {
   readonly onFail?: (why: M3FailReason, detail?: string) => void;
   /** The camera's level changed (after a gesture or a flight). */
   readonly onLevel?: (level: M3Level) => void;
-  /** Buttons over a tower (the chosen one). */
-  readonly towerActions?: { readonly place: string; readonly buttons: readonly M3Button[] } | null;
+  /** Buttons over a tower (the chosen one): plain buttons, or the host's own markup (`node`, the 2D map's `TowerButtons`). */
+  readonly towerActions?: { readonly place: string; readonly buttons?: readonly M3Button[]; readonly node?: ReactNode } | null;
+  /** r7 phase 2 — the camera comes from outside (a followed teacher): no gestures, no compass; flies (cuts with reduced motion) there. */
+  readonly follow?: CutCam | null;
+  readonly following?: boolean;
+  /** The own camera as a cut, once it has settled (leading a class). Not while following. */
+  readonly onCamera?: (cut: CutCam) => void;
+  /** The time between two chained frames while something moves (never compile time or the first frames): the slow-frames signal. */
+  readonly onFrameTime?: (ms: number, now: number) => void;
+  /** Figures (helpers walking to the chosen tower, a fortress's defenders); false: never drawn (B10). Default true. */
+  readonly figures?: boolean;
+  /** Towers glowing for a while (the playback of what changed). */
+  readonly highlight?: ReadonlySet<string> | null;
+  /** Where the camera opens (the box the host last flew to) instead of the focus — a remount lands where the map was. */
+  readonly startBox?: Box | null;
+  /** Or the camera of the simple map it takes over from (a cut) — wins over `startBox`. */
+  readonly startCut?: CutCam | null;
   /** Exposes `globalThis.__m3` (camera, picking, projection, stats) for checks. */
   readonly debug?: boolean;
   readonly className?: string;
@@ -61,6 +79,9 @@ const css = (c: Rgb, a = 1): string => `rgba(${Math.round(c[0])},${Math.round(c[
 
 function deviceTier(): M3Tier {
   if (typeof window === 'undefined') return 'desktop';
+  /* Test harnesses measure both tiers on one machine (like `__wmGlSoftware`, `__m3Keep`). */
+  const forced = (globalThis as { __m3Tier?: unknown }).__m3Tier;
+  if (forced === 'phone' || forced === 'desktop') return forced;
   const nav = navigator as Navigator & { deviceMemory?: number };
   return tierOf({
     coarse: window.matchMedia?.('(pointer: coarse)').matches ?? false, minSide: Math.min(window.screen?.width ?? 1200, window.screen?.height ?? 800),
@@ -79,7 +100,7 @@ interface Gesture {
 }
 
 export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, ref) {
-  const { input, t, towerActions = null, debug = false, className } = props;
+  const { input, t, towerActions = null, debug = false, className, following = false } = props;
   const appMotion = useMotion();
   const motion: M3Motion = props.motion ?? appMotion;
   const stage = useRef<HTMLDivElement | null>(null);
@@ -120,6 +141,10 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   const fontFamily = useRef('system-ui, sans-serif');
   /* Until the first gesture or flight the camera follows the stage's size (the first fit). */
   const touched = useRef(false);
+  /* r7 phase 2: frames since the hand-over (the first ones never count as slow), the last chained frame, the last cut sent. */
+  const sinceReady = useRef(0);
+  const lastTick = useRef<number | null>(null);
+  const sentCut = useRef('');
 
   const measureVp = (): void => {
     const el = stage.current;
@@ -127,7 +152,11 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     const r = el.getBoundingClientRect();
     vp.current = { w: Math.max(1, Math.round(r.width)), h: Math.max(1, Math.round(r.height)), dpr: dprOf(tierRef.current, window.devicePixelRatio || 1) };
   };
-  const firstCam = (inp: Map3DInput, now: number): Cam3 => clamp(fitCam(inp.focusBox ?? inp.box, vp.current, 0, TILT_DEFAULT, 30), now);
+  const firstCam = (inp: Map3DInput, now: number): Cam3 => {
+    const f = P.current.follow ?? P.current.startCut;
+    if (f != null) return clamp(camOfCut(f, vp.current), now);
+    return clamp(fitCam(P.current.startBox ?? inp.focusBox ?? inp.box, vp.current, 0, TILT_DEFAULT, 30), now);
+  };
 
   /* -- The loop ------------------------------------------------------------------------------------------------------------------ */
 
@@ -172,11 +201,15 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     P.current.onFail?.(why, detail);
   };
 
-  function drawFrame(now: number): void {
+  /** One frame. Before the programs are compiled only the verified first frame (`first`) draws: nothing compiles on the main thread. */
+  function drawFrame(now: number, first = false): void {
     const r = R.current, m = model.current;
-    if (r === null || m === null) return;
+    if (r === null || m === null || status.current === 'failed' || (status.current === 'loading' && !first)) return;
     let c = cam.current;
     if (c === null) return;
+    /* Part E: a canvas that left the page (a remount after async data) or a lost context never gets a frame — the host shows the simple map. */
+    if (glCanvas.current === null || !glCanvas.current.isConnected) { fail('detached'); return; }
+    if (r.lost()) { lostRef.current = true; fail('lost'); return; }
     const f = flight.current;
     if (f !== null) {
       c = flightAt(f, now);
@@ -188,9 +221,10 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     mats.current = M;
     const L = limits.current;
     const ratio = L === null ? 1 : c.dist / L.islandDist;
-    const detail = detailOf(ratio, m.input.level);
+    const d0 = detailOf(ratio, m.input.level);
+    const detail = P.current.figures === false && d0.figures ? { ...d0, figures: false } : d0;
     try {
-      r.frame({ model: m, anim: anim.current, now, cam: M, yaw: c.yaw, vp: v, detail, motion: motionRef.current, ripple: motionRef.current === 'full' });
+      r.frame({ model: m, anim: anim.current, now, cam: M, yaw: c.yaw, vp: v, detail, motion: motionRef.current, ripple: motionRef.current === 'full', highlight: P.current.highlight ?? null });
     } catch (e) {
       fail('draw', e instanceof Error ? e.message : String(e));
       return;
@@ -198,7 +232,12 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     frames.current += 1;
     const err = r.failed();
     if (err !== null) { fail('compile', err); return; }
-    drawOverlay(now, M);
+    try {
+      drawOverlay(now, M);
+    } catch (e) {
+      fail('draw', e instanceof Error ? e.message : String(e));
+      return;
+    }
     compassBtn.current?.style.setProperty('--m3-yaw', `${(-c.yaw).toFixed(4)}rad`);
     placeActions(now, M);
   }
@@ -206,8 +245,28 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   function tick(now: number): void {
     raf.current = 0;
     drawFrame(now);
-    const busy = flight.current !== null || anim.current.busy(now) || gesture.current !== null;
-    if (busy && status.current !== 'failed') kick();
+    /* Loading: no frames (the first one comes with the read-back); failed: none at all. */
+    if (status.current !== 'ready') return;
+    const busy = flight.current !== null || anim.current.busy(now) || (P.current.highlight != null && motionRef.current === 'full') || gesture.current !== null;
+    if (status.current === 'ready') {
+      sinceReady.current += 1;
+      /* Only chained frames count (one frame after a pause says nothing), and never the first frames after the hand-over. */
+      if (lastTick.current !== null && sinceReady.current > 3) P.current.onFrameTime?.(now - lastTick.current, now);
+      lastTick.current = busy ? now : null;
+      if (!busy) reportCut();
+    }
+    if (busy) kick();
+  }
+
+  /** The settled camera as a cut, once per change (leading); never while following. */
+  function reportCut(): void {
+    const c = cam.current, f = P.current.onCamera;
+    if (c === null || f === undefined || P.current.following === true || gesture.current !== null) return;
+    const k = cutOf(c, vp.current);
+    const key = [k.cx, k.cy, k.rot, k.fore, k.spanW, k.spanH].map((x) => x.toFixed(2)).join(',');
+    if (key === sentCut.current) return;
+    sentCut.current = key;
+    f(k);
   }
 
   /* -- Overlay: labels, connectors, stops ------------------------------------------------------------------------------------------ */
@@ -487,15 +546,40 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     flyToCam(fitCam(box, vp.current, yaw, tilt, 30));
   };
 
+  /** Where a tower's top or a shown lane's middle stands now (viewport px), or null. */
+  const spot = (kind: 'place' | 'section', id: string): { readonly x: number; readonly y: number } | null => {
+    const m = model.current, M = mats.current, st = stage.current;
+    if (m === null || M === null || st === null || status.current !== 'ready') return null;
+    const now = performance.now(), amp = ampNow(now), v = vp.current;
+    let p: { x: number; y: number; w: number };
+    if (kind === 'place') {
+      const tw = m.towers.get(id);
+      if (tw === undefined) return null;
+      p = projectGround(M, v, tw.x, tw.y, groundAt(m, tw.x, tw.y, amp) + heightNow(tw, now) + TOWER_CAP);
+    } else {
+      const rb = m.input.ribbons.find((r) => r.key === `lane:${id}`);
+      if (rb === undefined || rb.points.length < 2) return null;
+      const k = Math.floor(rb.points.length / 4) * 2;
+      const x = rb.points[k]!, y = rb.points[k + 1]!;
+      p = projectGround(M, v, x, y, groundAt(m, x, y, amp) + 1);
+    }
+    if (p.w <= 0 || p.x < 0 || p.y < 0 || p.x > v.w || p.y > v.h) return null;
+    const r = st.getBoundingClientRect();
+    return { x: r.left + p.x, y: r.top + p.y };
+  };
+
   useImperativeHandle(ref, () => ({
     flyTo,
+    spot,
+    glideTo: (x: number, y: number, r: number) => flyTo([x - r, y - r, x + r, y + r]),
     fit: () => { const m = model.current; if (m !== null) flyTo(m.input.box); },
     compass: () => { const c = cam.current; if (c !== null) flyToCam(compassOf(c)); },
     stats: (): M3Stats => {
       const info = R.current?.info();
       return {
         frames: frames.current, calls: info?.calls ?? 0, triangles: info?.triangles ?? 0, ms: info?.ms ?? 0, tier: tierRef.current, dpr: vp.current.dpr,
-        level: level.current, lost: lostRef.current, lastError: lastError.current
+        level: level.current, lost: lostRef.current, lastError: lastError.current, status: status.current,
+        connected: glCanvas.current?.isConnected ?? false, backingW: glCanvas.current?.width ?? 0, backingH: glCanvas.current?.height ?? 0
       };
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -551,10 +635,17 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
       if (gone) return;
       const err = r.failed();
       if (err !== null) { fail('compile', err); return; }
+      /* A stage without a size yet (a layout still settling): wait a few frames, never verify a 1×1 picture. */
+      for (let i = 0; i < 30 && (el.clientWidth < 2 || el.clientHeight < 2); i += 1) {
+        await new Promise<void>((res) => { requestAnimationFrame(() => res()); });
+        if (gone) return;
+      }
+      resize();
       /* The first frame, drawn now and read back in the same task. */
-      drawFrame(performance.now());
+      drawFrame(performance.now(), true);
       if (status.current === 'failed') return;
-      const px = r.verify();
+      let px: ReturnType<typeof r.verify>;
+      try { px = r.verify(); } catch (e) { fail('blank', e instanceof Error ? e.message : String(e)); return; }
       if (px.painted === 0 || px.distinct < 2) { fail('blank', `${px.painted}/${px.samples}`); return; }
       status.current = 'ready';
       firstAt.current = performance.now() - t0;
@@ -573,8 +664,16 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* The chosen tower's buttons move with it. */
-  useEffect(() => { kick(); }, [towerActions, kick]);
+  /* The chosen tower's buttons move with it; a highlight or the figures switch need a frame. */
+  useEffect(() => { kick(); }, [towerActions, props.highlight, props.figures, kick]);
+
+  /* A followed camera: there (a flight; a cut with reduced motion). */
+  useEffect(() => {
+    const f = props.follow;
+    if (f == null || model.current === null) return;
+    flyToCam(camOfCut(f, vp.current));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.follow]);
 
   /* Wheel: not passive (the page must not scroll under the map). */
   useEffect(() => {
@@ -582,6 +681,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     if (cv === null) return;
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
+      if (P.current.following === true) return;
       const c = cam.current, m = model.current, L = limits.current;
       if (c === null || m === null || L === null) return;
       const r = cv.getBoundingClientRect();
@@ -624,6 +724,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
       model: () => model.current,
       flyTo: (b: Box) => flyTo(b), compass: () => { const c = cam.current; if (c !== null) flyToCam(compassOf(c)); },
       busy: () => flight.current !== null || anim.current.busy(performance.now()),
+      highlight: () => [...(P.current.highlight ?? [])], following: () => P.current.following === true,
       aim: AIM_H
     };
     return () => { delete g.__m3; };
@@ -648,6 +749,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (P.current.following === true) return;
     const [x, y] = local(e);
     pointers.current.set(e.pointerId, { x, y, type: e.pointerType });
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -724,13 +826,13 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={onPointerLeave}
         onContextMenu={(e) => e.preventDefault()}
       />
-      <button ref={compassBtn} type="button" className="m3-compass" onClick={() => { const c = cam.current; if (c !== null) flyToCam(compassOf(c)); }}
+      <button ref={compassBtn} type="button" className="m3-compass" hidden={following} onClick={() => { const c = cam.current; if (c !== null) flyToCam(compassOf(c)); }}
         aria-label={t('cogitaMap3d.compass')} title={t('cogitaMap3d.compass')} data-m3-compass="">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path className="m3-needle-n" d="M12 3l3.2 9h-6.4z" /><path className="m3-needle-s" d="M12 21l-3.2-9h6.4z" /></svg>
       </button>
-      {towerActions !== null && (
+      {towerActions !== null && !following && (
         <div ref={actionsBox} className="cg-wm-towerbtns m3-actions" hidden data-m3-actions={towerActions.place}>
-          {towerActions.buttons.map((b) => (
+          {towerActions.node ?? (towerActions.buttons ?? []).map((b) => (
             <button key={b.key} type="button" className={`wk-btn${b.line === true ? ' wk-btn-line' : ''}${b.small === true ? ' is-small' : ''}`} title={b.title} onClick={b.onClick}>{b.label}</button>
           ))}
         </div>

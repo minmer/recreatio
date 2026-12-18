@@ -266,3 +266,24 @@ export function zoomCam(c: Cam3, vp: Viewport, span: number, L: CamLimits, facto
 
 /** Orbit: turn (radians) and tilt (radians, up = steeper) about the target. */
 export const orbitCam = (c: Cam3, dyaw: number, dtilt: number): Cam3 => ({ ...c, yaw: wrap(c.yaw + dyaw), tilt: clamp(c.tilt + dtilt, TILT_MIN, TILT_MAX) });
+
+/* -- The shared camera (teacher leads, class follows; the 2D map) ------------------------------------------------------------------ */
+
+/** The 2D map's camera as a cut of the ground: centre, rotation (degrees; screen up = (sin, cos)), foreshortening, ground units seen. */
+export interface CutCam { readonly cx: number; readonly cy: number; readonly rot: number; readonly fore: number; readonly spanW: number; readonly spanH: number }
+
+/** Pixels per ground unit at the target (the 2D map's zoom `s`). */
+export const zoomOf = (c: Cam3, vp: Viewport): number => vp.h / (2 * c.dist * Math.tan((FOV * DEG) / 2));
+
+/** This camera as a cut (yaw → rot, tilt → fore = sin tilt, distance → the ground seen at the target). */
+export function cutOf(c: Cam3, vp: Viewport): CutCam {
+  const s = zoomOf(c, vp);
+  return { cx: c.x, cy: c.y, rot: (c.yaw * 180) / Math.PI, fore: Math.sin(c.tilt), spanW: vp.w / s, spanH: vp.h / s };
+}
+
+/** A cut as this camera on this viewport (the zoom that shows at least the cut, as `followModel.zoomFor`). */
+export function camOfCut(k: CutCam, vp: Viewport): Cam3 {
+  const s = Math.max(1e-4, Math.min(vp.w / Math.max(1e-6, k.spanW), vp.h / Math.max(1e-6, k.spanH)));
+  const fore = clamp(k.fore, Math.sin(TILT_MIN), Math.sin(TILT_MAX));
+  return { x: k.cx, y: k.cy, dist: vp.h / (2 * s * Math.tan((FOV * DEG) / 2)), yaw: wrap((k.rot * Math.PI) / 180), tilt: Math.asin(fore) };
+}

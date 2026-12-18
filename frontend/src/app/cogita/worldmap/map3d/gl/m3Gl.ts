@@ -38,6 +38,8 @@ export interface FrameIn {
   readonly motion: M3Motion;
   /** The sea's ripples move (only while frames render anyway; off with reduced motion). */
   readonly ripple: boolean;
+  /** r7 phase 2 — towers glowing (the playback of what changed): a halo that breathes with full motion, steady otherwise. */
+  readonly highlight?: ReadonlySet<string> | null;
 }
 
 export interface M3Renderer {
@@ -49,6 +51,8 @@ export interface M3Renderer {
   info(): { readonly calls: number; readonly triangles: number; readonly programs: number; readonly ms: number; readonly trees: number; readonly tiles: number };
   /** A shader failed to compile (its log). */
   failed(): string | null;
+  /** The context is lost now (checked before every frame). */
+  lost(): boolean;
   dispose(): void;
 }
 
@@ -147,6 +151,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       if (h > 1.5) blobList.push({ x: t.x, y: t.y, foot, r: t.r * 1.6, colour: shadow, a: 0.26, halo: false });
       if (t.id === inp.chosen) blobList.push({ x: t.x, y: t.y, foot, r: t.r * 2, colour: pal.lit, a: 0.95, halo: true });
       else if (t.id === inp.goal) blobList.push({ x: t.x, y: t.y, foot, r: t.r * 2, colour: pal.star, a: 0.85, halo: true });
+      if (f.highlight?.has(t.id) === true) blobList.push({ x: t.x, y: t.y, foot, r: t.r * 2.4, colour: pal.lit, a: f.motion === 'full' ? 0.55 + 0.4 * Math.abs(Math.sin(now / 260)) : 0.85, halo: true });
     }
     towers.update(tds, pal, inp.level);
     towers.bands(f.detail.contours > 0 ? 1 : 0.4);
@@ -228,6 +233,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       return { calls: r.calls, triangles: r.triangles, programs: renderer.info.programs?.length ?? 0, ms: lastMs, trees: trees.count(), tiles: ground.tiles() };
     },
     failed: () => shaderError,
+    lost: () => { try { return renderer.getContext().isContextLost(); } catch { return true; } },
     dispose() {
       if (disposed) return;
       disposed = true;

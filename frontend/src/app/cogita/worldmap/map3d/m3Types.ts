@@ -213,12 +213,15 @@ export interface Map3DInput {
 
 /** What the host gets when the first GPU frame is verified, or why the 3D map gave up. */
 export interface M3Ready { readonly tier: M3Tier; readonly compileMs: number; readonly firstFrameMs: number; readonly pixels: number }
-export type M3FailReason = 'nowebgl' | 'blocked' | 'lost' | 'compile' | 'draw' | 'blank' | 'load';
+/** `detached`: the canvas left the page while a frame was due (a remount after async data) — the host shows the simple map. */
+export type M3FailReason = 'nowebgl' | 'blocked' | 'lost' | 'compile' | 'draw' | 'blank' | 'load' | 'detached';
 
 /** Per-frame numbers (checks, `?wmdebug=1`). */
 export interface M3Stats {
   readonly frames: number; readonly calls: number; readonly triangles: number; readonly ms: number; readonly tier: M3Tier; readonly dpr: number;
   readonly level: M3Level; readonly lost: boolean; readonly lastError: string;
+  /** r7 phase 2 (`?wmdebug=1`): loading / ready / failed, the GL canvas in the page, its backing store (device px). */
+  readonly status: 'loading' | 'ready' | 'failed'; readonly connected: boolean; readonly backingW: number; readonly backingH: number;
 }
 
 /** Buttons over the chosen tower (the regions view's tower actions). */
@@ -233,4 +236,11 @@ export interface Map3DHandle {
   /** North up and the default tilt. */
   compass(): void;
   stats(): M3Stats;
+  /**
+   * r7 phase 2 — where a tower (its top) or a lane (its middle) stands on the screen now, in viewport px (getBoundingClientRect);
+   * null when it is outside the picture or unknown.
+   */
+  spot(kind: 'place' | 'section', id: string): { readonly x: number; readonly y: number } | null;
+  /** Fly to a tower (with its neighbourhood `r` world units around it) — the guided way's glide. */
+  glideTo(x: number, y: number, r: number): void;
 }

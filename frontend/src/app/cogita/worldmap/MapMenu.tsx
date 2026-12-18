@@ -4,12 +4,13 @@
  * „Sprawdź, co wiesz", Vollbild oder Seite, und der Teil der Klasse (Textgrösse, „Prowadzę / Uczę się", die Klasse — aus
  * `lesson/MapClassTools.tsx`). Eine Wahl schliesst das Menü; Esc und ein Klick daneben auch.
  * 2026-12-18 — „Grafika: pełna / uproszczona / automatycznie": a device setting (`wmGraphics.ts`), read and set here directly.
+ * 2026-12-18 (r7, B10) — and the figures (helpers, defenders) on or off: kept in memory only (every load starts with them on).
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { T } from '../../core/i18n';
-import { setGraphicsChoice, useGraphicsChoice, type GraphicsChoice } from './wmGraphics';
+import { setFiguresWanted, setGraphicsChoice, useFiguresWanted, useGraphicsChoice, type GraphicsChoice } from './wmGraphics';
 
 interface MapMenuMode {
   readonly key: string;
@@ -47,6 +48,7 @@ export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, ful
 }) {
   const [open, setOpen] = useState(false);
   const graphics = useGraphicsChoice();
+  const figures = useFiguresWanted();
   const box = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!open) return undefined;
@@ -123,6 +125,8 @@ export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, ful
                 <button key={g} type="button" className={`cg-wm-menuitem${graphics === g ? ' is-on' : ''}`} aria-pressed={graphics === g}
                   onClick={pick(() => setGraphicsChoice(g))} data-world-graphics-pick={g}>{t(`cogitaWorld.graphics.choice.${g}`)}</button>
               ))}
+              <button type="button" className={`cg-wm-menuitem${figures ? ' is-on' : ''}`} aria-pressed={figures} onClick={pick(() => setFiguresWanted(!figures))}
+                title={t('cogitaMap3d.figuresSays')} data-world-figures={figures ? 'on' : 'off'}>{t('cogitaMap3d.figures')}</button>
             </div>
           </section>
           {classes.length > 0 && (

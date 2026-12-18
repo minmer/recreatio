@@ -1,4 +1,32 @@
 {
   "map": "Karte der Welt in 3D",
-  "compass": "Norden nach oben"
+  "compass": "Norden nach oben",
+  "figures": "Figuren auf der Karte",
+  "figuresSays": "Helfer und Verteidiger als kleine Figuren (nur mit voller Grafik und Bewegung)",
+  "notice": {
+    "nowebgl": "Dieses Gerät hat kein WebGL: jetzt einfache Grafik.",
+    "blocked": "Die Grafikkarte ist gesperrt: jetzt einfache Grafik.",
+    "lost": "Die Grafik ist ausgefallen: jetzt einfache Grafik.",
+    "compile": "Die 3D-Karte konnte nicht vorbereitet werden: jetzt einfache Grafik.",
+    "draw": "Die 3D-Karte ist beim Zeichnen ausgefallen: jetzt einfache Grafik.",
+    "blank": "Die 3D-Karte blieb leer: jetzt einfache Grafik.",
+    "load": "Die 3D-Karte konnte nicht geladen werden: jetzt einfache Grafik.",
+    "detached": "Die 3D-Karte hat ihren Platz auf der Seite verloren: jetzt einfache Grafik.",
+    "slow": "Die Karte bewegte sich langsam: einfache Grafik bis zum nächsten Start (oder im Menü wählen)."
+  },
+  "debug": {
+    "title": "Diagnose der Karte",
+    "mode": "Modus {mode} (Wahl {choice}), gezeichnet von {renderer}",
+    "gl": "GPU bereit {ready} · Canvas in der Seite {connected} · Puffer {w}×{h} · DPR {dpr} · Kontext verloren {lost}",
+    "frame": "Bilder {frames} · Draw Calls {calls} · Dreiecke {triangles} · letztes Bild {ms} ms",
+    "error": "Letzter Fehler: {error}",
+    "fallback": "Letzter Rückfall: {reason}",
+    "yes": "ja",
+    "no": "nein",
+    "none": "keiner",
+    "renderer": {
+      "gpu": "3D (GPU)",
+      "canvas": "2D-Canvas"
+    }
+  }
 }

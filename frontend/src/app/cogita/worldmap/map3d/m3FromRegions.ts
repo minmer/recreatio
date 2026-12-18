@@ -152,6 +152,11 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     const kind = b.kind === 'lesson' ? 'lesson' : b.kind === 'path' ? 'path' : 'story';
     buildings.push({ id: b.id, kind, x: b.x, y: b.y, colour: b.colour ?? pal.lit, dim: b.dim, pick: b.pick, name: b.name, target: { kind: 'building', id: b.id } });
   }
+  /* r7 phase 2 — a route whose start has no symbol at this level gets its gate there (the 2D map's start flag): never a line without a sign. */
+  for (const rt of layer.routes) {
+    if (rt.sign !== true || rt.points.length < 2) continue;
+    buildings.push({ id: `~sign:${rt.id}`, kind: 'story', x: rt.points[0]!, y: rt.points[1]!, colour: rt.colour, dim: false, pick: true, name: '', target: { kind: 'route', id: rt.id } });
+  }
   if (layer.start !== null) buildings.push({ id: '~start', kind: 'start', x: layer.start[0], y: layer.start[1], colour: pal.surface, dim: false, pick: true, name: '', target: { kind: 'start' } });
   const chain = layer.chain;
   if (chain !== null && chain.helpers.length > 0) {

@@ -19,6 +19,9 @@
  * A badge: three shares summing to 100 (never touched · met · conquered) and the situation symbols; tapped or hovered it explains
  * itself in words and offers one action. Breadcrumb, the sea and the phone's back go out the same steps. Pinch and wheel only
  * move the camera — what is shown and tappable follows the focus level alone.
+ *
+ * 2026-12-18 (r7, Part F phase 2) — the picture is the map's stage (`map3d/MapStage.tsx`): full graphics = the 3D map, simple = the 2D
+ * canvas; the light, the graphics choice, the guards and the hand-over live there. This view only says what to show.
  */
 
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -27,7 +30,8 @@ import type { T } from '../../../core/i18n';
 import { useBackStep } from '../../../chat/backStep';
 import { TowerLayers } from '../../worksheet/LayerLinks';
 import type { PanelActions } from '../WorldPanels';
-import { WorldPillars, type PillarsHandle, type PlayEvent, type TowerButton } from '../WorldPillars';
+import type { PlayEvent, TowerButton } from '../WorldPillars';
+import { MapStage, type StageHandle } from '../map3d/MapStage';
 import type { SharedCam } from '../../follow/followModel';
 import { oklch, type LineColour, type Rgb } from '../wmColors';
 import { nodeFocus, routeFocus, type RouteFocus } from '../wmFocus';
@@ -64,7 +68,7 @@ export interface RegionsViewProps {
   readonly heightScale: number;
   /** The name of the world (the first crumb). */
   readonly worldName?: string;
-  /** The classic map's camera key (the pillars here get their own and never store it). */
+  /** Unused since r7 (no map stores its camera); kept so the host shell compiles unchanged. */
   readonly memoryKey?: string;
   /** The buttons over a tower in the classic map (`learnerButtons(...).tower`). */
   readonly buttons: (id: string) => readonly TowerButton[];
@@ -174,7 +178,9 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
   const { data, world, lines, state, t, nameOf } = p;
   const { island, map } = data;
   const S = island.scale;
-  const pillars = useRef<PillarsHandle | null>(null);
+  const pillars = useRef<StageHandle | null>(null);
+  /* What the picture shows (the legend leaves out the figure rows when no figures are drawn). */
+  const [shown, setShown] = useState<{ readonly renderer: 'gpu' | 'canvas'; readonly figures: boolean }>({ renderer: 'canvas', figures: false });
   /* A world that is one region (small, no hints) opens inside it: the world is the region. */
   const [at, setAt] = useState<string | null>(p.initial?.at ?? (p.initial?.item === undefined ? (map.regions.length === 1 ? map.regions[0]!.key : null) : homeRegionOf(map, data.layers, p.initial.item)));
   const [startPanel, setStartPanel] = useState(false);
@@ -324,6 +330,11 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
     onGround: (x, y) => groundTap.current(x, y), onBuilding: (id) => buildingTap.current(id)
   }), [island, map, at, looks, lens, flow, stageSet, tower, lines, state, order, topIndex, layers, itemKey, data.names, t, lessonIds, extraLanes, p.goal, today, leadFocus]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { p.onLayer?.(layer, scene); }, [layer, scene]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* A lab's seals for the 3D fortress: the towers it needs, and how many of them are conquered. */
+  const labInfo = useMemo(() => {
+    const m = new Map(layers.labs.map((l) => [l.id, { total: l.needs.length, broken: l.needs.filter((id) => state.places.get(id)?.conquered === true).length }] as const));
+    return (id: string) => m.get(id);
+  }, [layers, state]);
 
   /* -- Moving: the camera glides, nothing is rebuilt ------------------------------------------------------------------------- */
   const cellByKey = useMemo(() => new Map<string, (typeof map.cells)[number]>(map.cells.map((c) => [`${c.q},${c.r}`, c] as const)), [map]);
@@ -793,7 +804,7 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
     { key: 'heightDiscs', icon: icon(<><path d="M7 21V6h10v15" className="rg-lg-line" /><path d="M7 17h10M7 13h10" className="rg-lg-line" /></>) },
     { key: 'relief', icon: icon(<><path d="M2 20l6-9 4 5 3-4 7 8z" className="rg-lg-hill" /><path d="M5 18q3-5 7-2" className="rg-lg-line" /></>) },
     { key: 'ready', icon: icon(<><ellipse cx="12" cy="12" rx="8" ry="4" className="rg-lg-weak" /><circle cx="12" cy="12" r="3" className="rg-lg-ready" /></>) },
-    { key: 'helpers', icon: icon(<><circle cx="5" cy="9" r="2.2" className="rg-lg-full" /><path d="M2 17q3-6 6 0z" className="rg-lg-full" /><circle cx="12" cy="9" r="2.2" className="rg-lg-half" /><path d="M9 17q3-6 6 0z" className="rg-lg-half" /><circle cx="19" cy="9" r="2.2" className="rg-lg-line" /><path d="M16 17q3-6 6 0z" className="rg-lg-line" /></>) },
+    { key: 'helpers', use: shown.figures, icon: icon(<><circle cx="5" cy="9" r="2.2" className="rg-lg-full" /><path d="M2 17q3-6 6 0z" className="rg-lg-full" /><circle cx="12" cy="9" r="2.2" className="rg-lg-half" /><path d="M9 17q3-6 6 0z" className="rg-lg-half" /><circle cx="19" cy="9" r="2.2" className="rg-lg-line" /><path d="M16 17q3-6 6 0z" className="rg-lg-line" /></>) },
     { key: 'chain', icon: icon(<><path d="M4 19L12 8l8 11" className="rg-lg-line" /><circle cx="12" cy="7" r="3" className="rg-lg-strong" /></>) },
     { key: 'chosen', icon: icon(<ellipse cx="12" cy="14" rx="8" ry="4" className="rg-lg-chosen" />) },
     { key: 'road', icon: icon(<path d="M3 18C8 6 16 18 21 6" className="rg-lg-faint" />) },
@@ -801,7 +812,7 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
     { key: 'route', icon: icon(<><path d="M6 20L12 10l9 4" className="rg-lg-route" /><path d="M6 20V8" className="rg-lg-line" /><path d="M6 8l6 2-6 2z" className="rg-lg-flagfill" /></>), use: hasRoutes },
     { key: 'board', icon: icon(<><path d="M4 5h16v10H4z" className="rg-lg-house" /><path d="M8 15l-2 5M16 15l2 5" className="rg-lg-line" /></>), use: lessonIds.size > 0 || layers.lessons.length > 0 },
     { key: 'labStates', icon: icon(<><path d="M2 20v-7l4-4 4 4v7z" className="rg-lg-warnfill" /><path d="M8 20v-7l4-4 4 4v7z" className="rg-lg-house" /><path d="M14 20v-7l4-4 4 4v7z" className="rg-lg-readyhouse" /></>), use: hasLabs },
-    { key: 'defenders', icon: icon(<><circle cx="8" cy="9" r="2.2" className="rg-lg-warnhalf" /><path d="M5 17q3-6 6 0z" className="rg-lg-warnhalf" /><circle cx="16" cy="9" r="2.2" className="rg-lg-line" /><path d="M13 17q3-6 6 0z" className="rg-lg-line" /></>), use: hasLabs },
+    { key: 'defenders', icon: icon(<><circle cx="8" cy="9" r="2.2" className="rg-lg-warnhalf" /><path d="M5 17q3-6 6 0z" className="rg-lg-warnhalf" /><circle cx="16" cy="9" r="2.2" className="rg-lg-line" /><path d="M13 17q3-6 6 0z" className="rg-lg-line" /></>), use: hasLabs && shown.figures },
     { key: 'signpost', icon: icon(<><path d="M8 22V3" className="rg-lg-line" /><path d="M8 5h10l3 3-3 3H8z" className="rg-lg-house" /></>), use: hasPaths },
     { key: 'roles', icon: icon(<><circle cx="6" cy="12" r="4" className="rg-lg-line" /><circle cx="18" cy="12" r="4" className="rg-lg-warnfill" /></>), use: hasRoutes || hasLabs },
     { key: 'connector', icon: icon(<><path d="M12 2v20" className="rg-lg-dash" /><path d="M4 12h16" className="rg-lg-conn" /><path d="M9 9l3 3-3 3M14 9l3 3-3 3" className="rg-lg-line" /></>) },
@@ -957,14 +968,16 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
 
   return (
     <div className="rg-view" data-rg-view="" data-rg-regions={map.regions.length} data-rg-sources={map.sources.join(' ')} data-rg-hash={island.hash}>
-      {path.map((k) => <LevelBack key={`l:${k}`} onBack={() => goTo(map.nodes.get(k)?.parent ?? null)} />)}
-      {tower !== null && <LevelBack key={`t:${tower}`} onBack={() => { setTower(null); setLead(false); fly(boxOf(at)); }} />}
-      {panel !== null && tower === null && <LevelBack key={`i:${panel.id}`} onBack={() => setPanel(null)} />}
+      {/* r7: one back step per DEPTH (keyed by depth, not by region or tower): moving to a sibling region or choosing another tower keeps
+          the step — a remount would drop and re-push it, and the browser's late "back" for the dropped step would close the new one. */}
+      {path.map((k, i) => <LevelBack key={`l:${i}`} onBack={() => goTo(map.nodes.get(k)?.parent ?? null)} />)}
+      {tower !== null && <LevelBack key="t" onBack={() => { setTower(null); setLead(false); fly(boxOf(at)); }} />}
+      {panel !== null && tower === null && <LevelBack key="i" onBack={() => setPanel(null)} />}
       {startPanel && <LevelBack key="start" onBack={() => setStartPanel(false)} />}
       {crumbs}
       <div className="rg-stage" data-rg-focus={at ?? ''} data-rg-item={itemKey} data-rg-focus-level={level}>
         <div className="rg-pillars" data-rg-pillars="" data-rg-towers={map.towers.size}>
-          <WorldPillars ref={pillars} scene={scene} pillarWidth={p.pillarWidth} heightScale={p.heightScale} t={t} memoryKey={`${p.memoryKey ?? 'world'}:rg`} keepCamera={false}
+          <MapStage ref={pillars} scene={scene} pillarWidth={p.pillarWidth} heightScale={p.heightScale} t={t} island={island} focusRegion={at} labInfo={labInfo} onShown={setShown}
             regions={layer} chosen={tower} goal={p.goal} focus={focus} route={route} faint={faint} lit={stageSet ?? p.modeLit ?? null}
             compact={p.compact === true} full={p.full === true} following={p.following === true} follow={p.follow ?? null} {...(p.onCamera === undefined ? {} : { onCamera: p.onCamera })}
             playback={p.playback ?? null} {...(p.onPlayback === undefined ? {} : { onPlayback: p.onPlayback })} hold={p.hold === true} playAfter={p.playAfter ?? 0}

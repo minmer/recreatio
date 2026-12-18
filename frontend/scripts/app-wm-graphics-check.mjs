@@ -1,11 +1,12 @@
 /**
  * 2026-12-18 — GRAPHICS OF THE WORLD MAP (`src/app/cogita/worldmap/wmGraphics.ts`), without a browser, on a fake localStorage:
  *   1. decideGraphics: every choice × WebGL × power saving × remembered answer;
- *   2. powerSaving: any signal on;
+ *   2. powerSaving: any power signal on (slow frames are not one: since r7 they are a sticky fallback of auto, see 5);
  *   3. the power question: answer kept while on, asked again after off → on, not after on → on;
  *   4. setGraphicsChoice: stored on this device, 'auto' removes the key, listeners hear it;
- *   5. reportFrame: slowFrames after 3 s above 40 ms, back after 3 s under 30 ms (hysteresis);
- *   6. every `cogitaWorld.graphics.*` key in en, de and pl.
+ *   5. reportFrame: slowFrames after 3 s above 40 ms, back after 3 s under 30 ms (hysteresis); the fallback stays (slowFallback)
+ *      until a menu choice; the figures switch (B10) lives in memory only;
+ *   6. every `cogitaWorld.graphics.*` key in en, de and pl, and a notice (`cogitaMap3d.notice.*`) for every failure reason.
  *
  *   node scripts/app-wm-graphics-check.mjs
  */
@@ -60,7 +61,7 @@ check('decideGraphics: auto, saving, answered full → full', G.decideGraphics({
 /* -- 2. powerSaving ------------------------------------------------------------------------------------------------------------- */
 const off = { battery: false, saveData: false, reducedMotion: false, nativeSaver: false, slowFrames: false };
 check('powerSaving: nothing on → false', G.powerSaving(off), false);
-check('powerSaving: each signal alone → true', Object.keys(off).map((k) => G.powerSaving({ ...off, [k]: true })), [true, true, true, true, true]);
+check('powerSaving: each power signal alone → true, slow frames alone → false', Object.keys(off).map((k) => G.powerSaving({ ...off, [k]: true })), [true, true, true, true, false]);
 
 /* -- 3. The power question ------------------------------------------------------------------------------------------------------ */
 store.clear();
@@ -114,6 +115,24 @@ check('frames: a fast frame breaks the slow streak', slow(), false);
 G.resetFramesForCheck();
 run(50, 0, 1500); run(50, 5000, 6000);
 check('frames: a pause (nothing moving) starts the streak anew', slow(), false);
+G.resetFramesForCheck();
+check('fallback: none before slow frames', G.slowFallback(), false);
+run(50, 0, 3100);
+check('fallback: slow frames set the sticky fallback', G.slowFallback(), true);
+run(20, 3116, 7000);
+check('fallback: stays after the frames are fast again (until the next load or a menu choice)', [slow(), G.slowFallback()], [false, true]);
+G.setGraphicsChoice('auto');
+check('fallback: a menu choice clears it (and the streaks)', [slow(), G.slowFallback()], [false, false]);
+run(50, 8000, 9000);
+check('fallback: … and counting starts anew', G.slowFallback(), false);
+store.clear();
+G.resetFramesForCheck();
+check('figures: on by default', G.figuresWanted(), true);
+
+G.setFiguresWanted(false);
+check('figures: off, kept in memory only (nothing stored)', [G.figuresWanted(), store.size], [false, 0]);
+G.setFiguresWanted(true);
+check('figures: on again', G.figuresWanted(), true);
 
 /* -- 6. Texts ------------------------------------------------------------------------------------------------------------------- */
 const keysOf = (o, p = '') => Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' && v !== null ? keysOf(v, `${p}${k}.`) : [`${p}${k}`]));
@@ -127,6 +146,13 @@ for (const lang of ['en', 'de', 'pl']) {
   check(`texts (${lang}): none empty`, empty, []);
 }
 check('texts: same keys in en, de, pl', [langs.de, langs.pl], [langs.en, langs.en]);
+const reasons = ['nowebgl', 'blocked', 'lost', 'compile', 'draw', 'blank', 'load', 'detached', 'slow'];
+const src = await readFile('src/app/cogita/worldmap/wmGraphics.ts', 'utf8');
+check('every GlFailure reason is listed here', (src.match(/export type GlFailure = ([^;]+);/)?.[1] ?? '').split('|').map((x) => x.trim().replace(/'/g, '')).sort(), [...reasons].sort());
+for (const lang of ['en', 'de', 'pl']) {
+  const m = JSON.parse(await readFile(`src/locales/${lang}/cogitaMap3d.json`, 'utf8'));
+  check(`texts (${lang}): a notice for every failure reason, the figures switch`, [reasons.filter((r) => typeof m.notice?.[r] !== 'string' || m.notice[r] === ''), typeof m.figures, typeof m.figuresSays], [[], 'string', 'string']);
+}
 const pl = JSON.parse(await readFile('src/locales/pl/cogitaWorld.json', 'utf8')).graphics;
 check('texts (pl): the question word for word', pl?.ask, 'Oszczędzanie energii jest włączone. Chcesz pełną grafikę czy uproszczoną?');
 

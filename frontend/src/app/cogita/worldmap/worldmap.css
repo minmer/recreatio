@@ -145,11 +145,11 @@ html.cg-wm-locked, html.cg-wm-locked body { overflow: hidden; }
 .cg-wm-stage { position: relative; width: 100%; height: min(72vh, 640px); min-height: 320px; border-radius: var(--wk-radius); overflow: hidden; background: var(--wk-surface); border: 1px solid var(--wk-line); }
 .cg-wm.is-compact .cg-wm-stage { height: min(52vh, 380px); min-height: 240px; }
 .cg-wm-canvas { display: block; position: relative; width: 100%; height: 100%; touch-action: none; cursor: grab; outline: none; }
-/* 2026-12-18 — full graphics: the GPU picture under the 2D canvas (text, symbols, input stay on the 2D canvas). */
-.cg-wm-glcanvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
-.cg-wm-glcanvas.is-off { visibility: hidden; }
-/* Full graphics: the 2D canvas is only a transparent layer over the GPU picture — no background (landscape.css gives one). */
-.cg-wm-canvas.is-over { background: transparent; }
+/* 2026-12-18 (r7) — the simple map paused under the 3D map: hidden (it keeps its size, so it takes over at once), no input. */
+.cg-wm-canvas.is-hidden { visibility: hidden; pointer-events: none; }
+/* The 3D map over the 2D canvas, filling the stage; until its first verified GPU frame it is invisible and lets the pointer through. */
+.cg-wm-stage > .m3-stage.cg-wm-m3 { position: absolute; inset: 0; }
+.cg-wm-m3.is-pending, .cg-wm-m3.is-pending * { visibility: hidden; pointer-events: none; }
 .cg-wm-canvas:active { cursor: grabbing; }
 .cg-wm-canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--wk-accent); }
 
@@ -714,3 +714,6 @@ html.cg-wm-locked, html.cg-wm-locked body { overflow: hidden; }
 }
 :root[data-motion='off'] .cg-wm-gfxnote, :root[data-motion='reduced'] .cg-wm-gfxnote { animation: cg-wm-gfxnote-cut 6s step-end both; }
 :root[data-motion='off'] .cg-wm-gfxask, :root[data-motion='reduced'] .cg-wm-gfxask { animation: none; }
+/* r7 — the diagnostics readout (?wmdebug=1): bottom left, small, never in the way of the pointer. */
+.cg-wm-debug { position: absolute; left: var(--wk-space-2); bottom: var(--wk-space-2); z-index: 6; display: grid; gap: 0.1rem; max-width: calc(100% - 4rem); margin: 0; padding: 0.25rem var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); color: var(--wk-ink-2); font-size: var(--wk-text-xs); line-height: 1.3; pointer-events: none; }
+.cg-wm-debug strong { color: var(--wk-ink); }
