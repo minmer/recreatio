@@ -57,7 +57,10 @@ export async function launch({ page, width = 390, height = 844, touch = false, l
     async until(expr, ms = 8000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await api.eval(expr)) return true; await sleep(100); } return false; },
     async mouse(type, x, y, extra = {}) { await send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1, pointerType: 'mouse', ...extra }); },
     async click(x, y) { await api.mouse('mouseMoved', x, y); await api.mouse('mousePressed', x, y); await api.mouse('mouseReleased', x, y); },
-    async drag(x, y0, y1) { await api.mouse('mouseMoved', x, y0); await api.mouse('mousePressed', x, y0); for (let i = 1; i <= 6; i += 1) await api.mouse('mouseMoved', x, y0 + ((y1 - y0) * i) / 6, { buttons: 1 }); await api.mouse('mouseReleased', x, y1); },
+    async drag(x, y0, y1) { await api.mouse('mouseMoved', x, y0); await api.mouse('mousePressed', x, y0); for (let i = 1; i <= 6; i += 1) await api.mouse('mouseMoved', x, y0 + ((y1 - y0) * i) / 6, { buttons: 1, button: 'left' }); await api.mouse('mouseReleased', x, y1); },
+    async wheel(x, y, deltaY, modifiers = 0) { await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY, modifiers }); },
+    async touch(type, points) { await send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], i) => ({ x, y, id: i })) }); },
+    async touchDrag(x, y0, y1) { await api.touch('touchStart', [[x, y0]]); for (let i = 1; i <= 6; i += 1) { await api.touch('touchMove', [[x, y0 + ((y1 - y0) * i) / 6]]); await sleep(16); } await api.touch('touchEnd', []); },
     async key(key) { await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key, windowsVirtualKeyCode: key === 'Escape' ? 27 : 0 }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: key === 'Escape' ? 27 : 0 }); },
     async shot(file) { const r = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(file, Buffer.from(r.result.data, 'base64')); },
     async close() { try { ws.close(); } catch { /* ignore */ } proc.kill(); await sleep(300); try { rmSync(profile, { recursive: true, force: true }); } catch { /* locked: temp dir */ } }

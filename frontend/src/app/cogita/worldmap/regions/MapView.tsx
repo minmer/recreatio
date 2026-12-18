@@ -994,10 +994,10 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
           : regionPanel && node !== null && tower === null && panel === null ? { key: `region:${node.key}`, rests: canPlay }
             : canPlay && tower === null && panel === null && !startPanel && (map.nodes.size === 0 || (regionPanel && node === null)) ? { key: 'world', rests: true }
               : null;
-  const sheetState: SheetState = focusKey === null ? 'peek' : sheetSt !== null && sheetSt.key === focusKey.key ? sheetSt.s : focusKey.rests ? 'peek' : 'open';
+  const sheetState: SheetState = focusKey === null ? 'peek' : sheetSt !== null && sheetSt.key === focusKey.key ? sheetSt.s : focusKey.rests ? 'peek' : 'half';
   const running = playMode === 'run' && focusKey !== null;
   sheetKeyRef.current = focusKey?.key ?? '';
-  sheetOpenRef.current = focusKey !== null && sheetState === 'open' && !running;
+  sheetOpenRef.current = focusKey !== null && sheetState !== 'peek' && !running;
   const setSheetState = (s: SheetState) => setSheetSt({ key: sheetKeyRef.current, s });
   const peekNow = sheetState === 'peek';
 

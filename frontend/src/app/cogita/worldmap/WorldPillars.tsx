@@ -32,7 +32,7 @@ import type { WorldCam } from '../worldView';
 import { mix, rgbCss, type Rgb } from './wmColors';
 import type { LockSymbol } from './wmConditions';
 import { nameCovered, pickAt, type DrawnPillar, type PickGrid } from './wmPick';
-import { depth, fitViewIn, FORE_HIGH, FORE_LOW, maxZoom, stageHeightFor, toGrd, toScr, viewOf, zoomAnchor } from './wmCamera';
+import { depth, fitViewIn, FORE_HIGH, FORE_LOW, holdPoint, maxZoom, stageHeightFor, toGrd, toScr, viewOf } from './wmCamera';
 import { BEACH, islandOf } from './wmIsland';
 import { greyPlace, type RouteFocus } from './wmFocus';
 import { dueLevel, laneOn, laneStroke, LANE_RANK, nameOnTop, type LaneStroke, type Scene, type ScenePlace, type SceneLane } from './wmScene';
@@ -494,6 +494,9 @@ const rgSharesAt = (e: { readonly from: readonly [number, number, number]; reado
   return [0, 1, 2].map((i) => e.from[i]! + (e.to[i]! - e.from[i]!) * k) as [number, number, number];
 };
 
+/** 2D zoom freedom relative to the old limits (the painter keeps its detail levels by scale, so both stay safe). */
+const ZOOM_IN_MORE = 1.8;
+const ZOOM_OUT_MORE = 0.5;
 const NO_INS = { top: 0, right: 0, bottom: 0, left: 0 } as const;
 
 export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function WorldPillars(props, ref) {
@@ -535,10 +538,11 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   const narrow = !full && !following && size.w > 0 && size.w < 640;
   const stageH = narrow ? stageHeightFor(disks, size.w, -20, FORE_FIRST, 260, Math.round(window.innerHeight * 0.75)) : null;
   const zoomMax = useRef(40);
-  zoomMax.current = size.w === 0 ? 40 : maxZoom(disks, pillarWidth, size.w, size.h);
+  /* r8 follow-up: more room both ways than before — closer (a tower may fill most of the picture) and further out. */
+  zoomMax.current = size.w === 0 ? 40 : maxZoom(disks, pillarWidth, size.w, size.h) * ZOOM_IN_MORE;
   /* 2026-12-04 — und höchstens so weit hinaus, dass die ganze Welt gut das halbe Bild füllt (`wmLod.ts`). */
   const zoomMin = useRef(0.01);
-  zoomMin.current = size.w === 0 ? 0.01 : Math.min(zoomMax.current, minZoom(scene.extent.radius, size.w, size.h));
+  zoomMin.current = size.w === 0 ? 0.01 : Math.min(zoomMax.current, minZoom(scene.extent.radius, size.w, size.h) * ZOOM_OUT_MORE);
   /* Wann sich die Kamera zuletzt bewegte (solange sie sich bewegt: kein neues Raster des Bodens). */
   const camAt = useRef(0);
   /* Ein Telefon (grobe Zeiger, kleiner Schirm): die Auflösung des Bildes bei grossen Welten begrenzt. */
@@ -1747,6 +1751,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     canvas.dataset.wmFrame = String(frames.current.count);
     /* 2026-11-24 — für Prüfungen: wohin die Kamera schaut (geführt: dieselbe Mitte wie bei der Lehrerin). */
     canvas.dataset.wmCam = `${c.cx.toFixed(1)},${c.cy.toFixed(1)},${c.rot.toFixed(0)}`;
+    canvas.dataset.wmCamFull = `${c.cx.toFixed(4)},${c.cy.toFixed(4)},${c.rot.toFixed(4)},${c.fore.toFixed(6)},${c.s.toFixed(6)}`;
     /* Der fliegende Knopf über dem Ort des jetzigen Schrittes: an seine Stelle (ausserhalb des Bildes: verborgen). */
     const tb = towerBox.current;
     if (tb !== null) {
@@ -1940,15 +1945,11 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   const zoomAt = (factor: number, sx: number, sy: number) => {
     const c = camRef.current;
     if (c === null) return;
-    const v = viewOf(c, size.w, size.h);
     /* §2.7 — höchstens bis eine Säule ein Drittel des Bildes ist; hinein zum nächsten Ort hin, nicht in leeren Boden. */
     const s = Math.max(zoomMin.current, Math.min(zoomMax.current, c.s * factor));
     if (Math.abs(s - c.s) < 1e-9) return;
-    const [ax, ay] = factor > 1 ? zoomAnchor(v, disks, sx, sy) : [sx, sy];
-    const [gx, gy] = toGrd(v, ax, ay);
-    const after = viewOf({ ...c, s }, size.w, size.h);
-    const [hx, hy] = toGrd(after, ax, ay);
-    setCam({ ...c, s, cx: c.cx + gx - hx, cy: c.cy + gy - hy });
+    /* r8 follow-up: about the point under the cursor / the fingers — it stays where it is on the screen (no jump to the nearest tower). */
+    setCam(holdPoint(c, { ...c, s }, size.w, size.h, sx, sy));
   };
   useEffect(() => {
     const el = canvasRef.current;
@@ -1987,7 +1988,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       const rot = two.current.cam.rot - ((ang - two.current.a) * 180) / Math.PI;
       /* 2026-11-10 — zwei Finger gemeinsam nach unten oder oben: neigen (wie Strg + Ziehen; nach unten neigt nach unten). */
       const fore = two.current.cam.fore + ((a.y + b.y) / 2 - two.current.my) * 0.004;
-      setCam({ ...two.current.cam, s, rot, fore });
+      /* About the fingers' midpoint at the start: the ground under it stays under it. */
+      setCam(holdPoint(two.current.cam, { ...two.current.cam, s, rot, fore }, size.w, size.h, two.current.mx, two.current.my));
       return;
     }
     const dr = drag.current;
@@ -2016,7 +2018,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     if (!dr.moved) return;
     if (dr.turn) {
       /* Drehen und neigen um die Mitte des Bildes (sie bleibt stehen); nach unten ziehen neigt nach unten (flacher). */
-      setCam({ ...dr.cam, rot: dr.cam.rot + dx * 0.35, fore: dr.cam.fore + dy * 0.004 });
+      /* r8 follow-up: about the point where the drag began (the ground under it stays under it), not the middle of the picture. */
+      setCam(holdPoint(dr.cam, { ...dr.cam, rot: dr.cam.rot + dx * 0.35, fore: dr.cam.fore + dy * 0.004 }, size.w, size.h, dr.x, dr.y));
       return;
     }
     const v = viewOf(dr.cam, size.w, size.h);

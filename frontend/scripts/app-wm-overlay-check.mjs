@@ -26,6 +26,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildOverlay } from './harness/build.mjs';
 import { findBrowser, launch } from './harness/cdp.mjs';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+
+/* The pure camera of the 2D map (node strips the types): the check measures the real gestures against its own ground mapping. */
+const CAM = await import(pathToFileURL(fileURLToPath(new URL('../src/app/cogita/worldmap/wmCamera.ts', import.meta.url))).href);
 
 if (findBrowser() === null) {
   if (process.env.NO_BROWSER === '1') { console.log('SKIP app-wm-overlay-check: no browser found (NO_BROWSER=1)'); process.exit(0); }
@@ -140,6 +144,9 @@ async function scenario(api, vp, m, query, tag) {
   await api.sleep(300);
   ok(await api.eval(`!!document.querySelector('.rg-sheet.is-peek')`), `${tag}: Escape folds the sheet`);
   ok((await mode(api)) === (m === 'embedded' ? '' : m), `${tag}: Escape does not leave the full view`);
+  /* 2b. the middle state (phones): tap cycle peek -> half -> (full) -> peek; drag snaps; the focus stays visible at half */
+  const narrow = await api.eval(`!!document.querySelector('.rg-sheet.is-narrow')`);
+  if (narrow) await halfSheet(api, tag);
   /* 3. a station: its action buttons are clear of everything, the tower itself is not under an overlay */
   const towers = JSON.parse(await api.eval(`JSON.stringify(window.__h.d.towers)`));
   for (const id of [towers[4], towers[Math.floor(towers.length / 2)]]) {
@@ -147,6 +154,7 @@ async function scenario(api, vp, m, query, tag) {
     await api.sleep(1400);
     ok(await api.eval(`!!document.querySelector('.rg-sheet[data-rg-panel]')`), `${tag}: station ${id} has its sheet`);
     await measure(api, `${tag} station ${id}`);
+    await api.until(`window.__h.map.current.spot('place', ${JSON.stringify(id)}) !== null`, 5000);
     const spot = JSON.parse(await api.eval(`JSON.stringify(window.__h.map.current.spot('place', ${JSON.stringify(id)}))`));
     ok(spot !== null, `${tag}: station ${id} has a screen position`);
     if (spot !== null) {
@@ -164,6 +172,117 @@ async function scenario(api, vp, m, query, tag) {
   await api.click(free.x, free.y);
   await api.sleep(400);
   ok(await api.eval(`!document.querySelector('.rg-sheet.is-open')`), `${tag}: a tap on the map folds the open sheet`);
+}
+
+/** Heights of the sheet and the stage now. */
+const heights = async (api) => JSON.parse(await api.eval(`JSON.stringify((() => { const s = document.querySelector('.rg-sheet'), g = document.querySelector('.rg-stage').getBoundingClientRect(); return { sheet: s.getBoundingClientRect().height, stage: g.height, state: s.dataset.rgSheet, half: s.classList.contains('is-half') }; })())`));
+
+async function halfSheet(api, tag) {
+  const grip = JSON.parse(await api.eval(`JSON.stringify((() => { const r = document.querySelector('[data-rg-grip]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 10 }; })())`));
+  const st = async () => (await heights(api));
+  let h = await st();
+  ok(h.state === 'peek', `${tag}: starts at peek (${h.state})`);
+  /* taps: peek -> half */
+  await api.eval(`document.querySelector('[data-rg-grip]').click()`); await api.sleep(350);
+  h = await st();
+  ok(h.state === 'half' && h.half, `${tag}: the first tap opens the half state (${h.state})`);
+  ok(h.sheet <= h.stage * 0.5 + 2, `${tag}: half is at most half the stage (${Math.round(h.sheet)} of ${Math.round(h.stage)})`);
+  ok(h.sheet >= 120, `${tag}: half is more than the peek (${Math.round(h.sheet)})`);
+  await measure(api, `${tag} region half`);
+  await shot(api, `${tag}-region-half`);
+  const longer = await api.eval(`(() => { const e = document.querySelector('.rg-sheet-scroll'); return e.scrollHeight > e.clientHeight + 2; })()`);
+  await api.eval(`document.querySelector('[data-rg-grip]').click()`); await api.sleep(350);
+  h = await st();
+  ok(longer ? h.state === 'open' : h.state === 'peek', `${tag}: the second tap goes to full only if the content is longer (longer=${longer}, state=${h.state})`);
+  if (longer) { await api.eval(`document.querySelector('[data-rg-grip]').click()`); await api.sleep(350); h = await st(); ok(h.state === 'peek', `${tag}: the third tap folds (${h.state})`); }
+  /* mouse drag: up a little -> half; up a lot -> the nearest above; down -> peek */
+  let g = JSON.parse(await api.eval(`JSON.stringify((() => { const r = document.querySelector('[data-rg-grip]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 10 }; })())`));
+  h = await st();
+  const mid = h.stage * 0.48;
+  await api.drag(g.x, g.y, g.y - (mid - h.sheet));
+  await api.sleep(450); h = await st();
+  ok(h.state === 'half', `${tag}: a mouse drag up by the half height snaps to half (${h.state})`);
+  g = JSON.parse(await api.eval(`JSON.stringify((() => { const r = document.querySelector('[data-rg-grip]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 10 }; })())`));
+  await api.drag(g.x, g.y, g.y + 400);
+  await api.sleep(450); h = await st();
+  ok(h.state === 'peek', `${tag}: a mouse drag down snaps to peek (${h.state})`);
+  /* touch drag, once per scenario on phones */
+  g = JSON.parse(await api.eval(`JSON.stringify((() => { const r = document.querySelector('[data-rg-grip]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 10 }; })())`));
+  h = await st();
+  await api.touchDrag(g.x, g.y, g.y - (mid - h.sheet));
+  await api.sleep(450); h = await st();
+  ok(h.state === 'half', `${tag}: a touch drag up snaps to half (${h.state})`);
+  g = JSON.parse(await api.eval(`JSON.stringify((() => { const r = document.querySelector('[data-rg-grip]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 10 }; })())`));
+  await api.touchDrag(g.x, g.y, g.y + 400);
+  await api.sleep(450); h = await st();
+  ok(h.state === 'peek', `${tag}: a touch drag down snaps to peek (${h.state})`);
+  /* the focus at half: a station stays visible above the sheet */
+  const towers = JSON.parse(await api.eval(`JSON.stringify(window.__h.d.towers)`));
+  for (const id of [towers[4], towers[Math.floor(towers.length / 2)]]) {
+    await place(api, 'place', id);
+    await api.until(`document.querySelector('.rg-sheet')?.dataset.rgPanel === 'station'`, 6000);
+    await api.sleep(700);
+    await api.eval(`document.querySelector('[data-rg-grip]').click()`);
+    await api.sleep(1500);
+    h = await st();
+    ok(h.state === 'half', `${tag}: station ${id} at half (${h.state})`);
+    const spot = JSON.parse(await api.eval(`JSON.stringify(window.__h.map.current.spot('place', ${JSON.stringify(id)}))`));
+    const top = await api.eval(`document.querySelector('.rg-sheet').getBoundingClientRect().top`);
+    ok(spot !== null && spot.y < top - 4, `${tag}: station ${id} stands above the half sheet (y=${spot && Math.round(spot.y)}, sheet top ${Math.round(top)})`);
+    if (spot !== null) { const under = JSON.parse(await api.eval(`JSON.stringify(${UNDER(spot.x, spot.y)})`)); ok(under.length === 0, `${tag}: station ${id} at half not under ${under.join(',')}`); }
+    await shot(api, `${tag}-station-half`);
+    await api.key('Escape'); await api.sleep(300);
+  }
+}
+
+/* The 2D map turns, tilts and zooms about the point under the cursor / the fingers: that ground point stays put (<= 1 px). */
+async function gestures2d(api, vp, tag) {
+  await api.size(vp[0], vp[1], true);
+  await api.open('gfx=simple', 800);
+  ok(await ready(api), `${tag}: page ready`);
+  const camNow = async () => {
+    await api.sleep(350);
+    const r = JSON.parse(await api.eval(`JSON.stringify((() => { const c = document.querySelector('canvas[data-world-canvas]'); const b = c.getBoundingClientRect(); return { cam: c.dataset.wmCamFull, left: b.left, top: b.top, w: b.width, h: b.height }; })())`));
+    const [cx, cy, rot, fore, s] = r.cam.split(',').map(Number);
+    return { ...r, cam: { cx, cy, rot, fore, s } };
+  };
+  const ground = (k, x, y) => CAM.toGrd(CAM.viewOf(k.cam, k.w, k.h), x - k.left, y - k.top);
+  const drift = (a, b, x, y) => { const g0 = ground(a, x, y), g1 = ground(b, x, y); return Math.hypot(g0[0] - g1[0], g0[1] - g1[1]) * b.cam.s; };
+  const k0 = await camNow();
+  const px = k0.left + k0.w * 0.35, py = k0.top + k0.h * 0.4;
+  /* wheel in at the cursor */
+  await api.mouse('mouseMoved', px, py);
+  await api.wheel(px, py, -240);
+  let k1 = await camNow();
+  ok(k1.cam.s > k0.cam.s * 1.2, `${tag}: the wheel zooms in (${k0.cam.s.toFixed(3)} -> ${k1.cam.s.toFixed(3)})`);
+  ok(drift(k0, k1, px, py) <= 1, `${tag}: wheel zoom keeps the point under the cursor (${drift(k0, k1, px, py).toFixed(2)} px)`);
+  await api.wheel(px, py, 240);
+  const k2 = await camNow();
+  ok(drift(k1, k2, px, py) <= 1, `${tag}: wheel zoom out keeps the point under the cursor (${drift(k1, k2, px, py).toFixed(2)} px)`);
+  /* Ctrl + drag turns (and tilts) about the point where it began */
+  await api.mouse('mouseMoved', px, py);
+  await api.mouse('mousePressed', px, py, { modifiers: 2 });
+  for (let i = 1; i <= 6; i += 1) await api.mouse('mouseMoved', px + 14 * i, py + 4 * i, { buttons: 1, button: 'left', modifiers: 2 });
+  await api.mouse('mouseReleased', px + 84, py + 24, { modifiers: 2 });
+  const k3 = await camNow();
+  ok(Math.abs(k3.cam.rot - k2.cam.rot) > 10, `${tag}: Ctrl + drag turns the map (${k2.cam.rot.toFixed(1)} -> ${k3.cam.rot.toFixed(1)})`);
+  ok(drift(k2, k3, px, py) <= 1, `${tag}: the turn keeps the point where the drag began (${drift(k2, k3, px, py).toFixed(2)} px)`);
+  /* two fingers: twist and spread about their midpoint */
+  const mx = k3.left + k3.w * 0.5, my = k3.top + k3.h * 0.45;
+  const pair = (d, a) => [[mx - Math.cos(a) * d, my - Math.sin(a) * d], [mx + Math.cos(a) * d, my + Math.sin(a) * d]];
+  await api.touch('touchStart', pair(50, 0));
+  for (let i = 1; i <= 8; i += 1) { await api.touch('touchMove', pair(50 + i * 5, (i * 3 * Math.PI) / 180)); await api.sleep(16); }
+  const k4 = await camNow();
+  ok(Math.abs(k4.cam.rot - k3.cam.rot) > 8 && k4.cam.s > k3.cam.s * 1.2, `${tag}: two fingers turn and zoom (rot ${k3.cam.rot.toFixed(1)} -> ${k4.cam.rot.toFixed(1)}, s x${(k4.cam.s / k3.cam.s).toFixed(2)})`);
+  ok(drift(k3, k4, mx, my) <= 1, `${tag}: the pinch keeps the point between the fingers (${drift(k3, k4, mx, my).toFixed(2)} px)`);
+  await api.touch('touchEnd', []);
+  /* the limits are wider: far in and far out still hold together */
+  for (let i = 0; i < 30; i += 1) await api.wheel(px, py, -400);
+  const kin = await camNow();
+  for (let i = 0; i < 60; i += 1) await api.wheel(px, py, 400);
+  const kout = await camNow();
+  ok(kin.cam.s / kout.cam.s > 20, `${tag}: wide zoom range (${kout.cam.s.toFixed(4)} .. ${kin.cam.s.toFixed(3)})`);
+  await shot(api, `${tag}-zoomed`);
 }
 
 async function attack(api, vp, m, query, tag) {
@@ -257,12 +376,14 @@ async function noFullscreen(api, tag) {
   ok((await mode(api)) === 'page', `${tag}: without the Fullscreen API "screen" falls back to "page" (got ${await mode(api)})`);
 }
 
+const want = (tag) => !process.env.ONLY || new RegExp(process.env.ONLY).test(tag);
 let api = null;
 try {
   api = await launch({ page: html, width: 390, height: 844 });
   for (const vp of VIEWPORTS) {
     for (const m of MODES) {
       const tag = `${vp[0]}x${vp[1]} ${m} 2D`;
+      if (!want(tag)) continue;
       console.log(tag);
       await scenario(api, vp, m, 'gfx=simple', tag);
     }
@@ -276,6 +397,7 @@ try {
   }
   for (const vp of [[360, 640], [390, 844], [1366, 768]]) {
     const tag = `${vp[0]}x${vp[1]} screen attack`;
+    if (!want(tag)) continue;
     console.log(tag);
     await attack(api, vp, 'screen', 'gfx=simple', tag);
   }
@@ -283,6 +405,7 @@ try {
   await attack(api, [1366, 768], 'embedded', 'gfx=simple', '1366x768 embedded attack');
   console.log('390x844 screen attack 3D');
   await attack(api, [390, 844], 'screen', 'tier=phone', '390x844 screen attack 3D');
+  for (const vp of [[1366, 768], [390, 844]]) { const tag = `${vp[0]}x${vp[1]} 2D gestures`; if (!want(tag)) continue; console.log(tag); await gestures2d(api, vp, tag); }
   await persistence(api, 'mode changes');
   await noFullscreen(api, 'no Fullscreen API');
   const bad = api.problems.filter((p) => !/favicon|Failed to load resource/.test(p));

@@ -159,6 +159,7 @@
   padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   max-height: min(74%, calc(100% - var(--rg-inset-t) - var(--wk-space-2))); transform: translateY(var(--rg-pull, 0px));
 }
+.rg-sheet.is-narrow.is-half { max-height: min(48%, calc(100% - var(--rg-inset-t) - var(--wk-space-2))); }
 .rg-sheet.is-card { right: var(--wk-space-3); top: max(var(--rg-inset-t), 5.4rem); width: min(24rem, 42%); max-height: calc(100% - max(var(--rg-inset-t), 5.4rem) - var(--wk-space-3)); border-radius: var(--wk-radius); }
 .rg-sheet-head { position: relative; flex: none; display: flex; align-items: flex-start; gap: var(--wk-space-2); padding: var(--wk-space-2) var(--wk-space-2) 0 var(--wk-space-3); }
 .rg-sheet.is-narrow .rg-sheet-head { padding-top: 1.35rem; }

@@ -66,6 +66,17 @@ export function fitViewIn(disks: readonly Disk[], w: number, h: number, rot: num
   return { ...cam, cx, cy };
 }
 
+/**
+ * r8 follow-up — turn, tilt or zoom ABOUT A POINT: `next` is the camera after the change (new scale, rotation, tilt); the centre is
+ * moved so that the ground point that stood under the screen point (`fromX`, `fromY`) in `was` stands under (`atX`, `atY`) now
+ * (the same point for a pure turn / zoom; the fingers' midpoint for a pinch). Exact: the ground is a plane.
+ */
+export function holdPoint(was: WorldCam, next: WorldCam, w: number, h: number, fromX: number, fromY: number, atX = fromX, atY = fromY): WorldCam {
+  const [gx, gy] = toGrd(viewOf(was, w, h), fromX, fromY);
+  const [hx, hy] = toGrd(viewOf(next, w, h), atX, atY);
+  return { ...next, cx: next.cx + gx - hx, cy: next.cy + gy - hy };
+}
+
 /** Wie hoch das Bild auf einem schmalen Schirm sein soll, damit die ganze Welt es füllt (Bildpunkte). */
 export function stageHeightFor(disks: readonly Disk[], width: number, rot: number, fore: number, min: number, max: number): number {
   const b = projectedBox(disks, rot, fore);

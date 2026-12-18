@@ -3,7 +3,7 @@
  * <code>
  *   narrow stage   a bottom sheet. At rest ("peek") it shows what the focused thing is (name, badge) and its main actions — for a
  *                  region the two big buttons Trenuj / Atakuj, for a tower its own actions. A drag up on the grip (or a tap on it, or
- *                  Enter) opens the rest; a drag down (or Escape, or a tap on the map, or the phone's back) folds it again.
+ *                  Enter) opens the rest — first to half the stage (the focus stays in view), then, if the content is longer, to full; a drag down (or Escape, or a tap on the map, or the phone's back) folds it again.
  *   wide stage     a card at the right edge with the same content and the same two states; the grip is its fold button.
  *   run            the questions of an attack or a battle take the whole stage (`is-run`, like the full screen's own run view); when
  *                  the round ends the sheet is docked again and shows the result.
@@ -15,7 +15,8 @@ import { useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEv
 
 import type { T } from '../../../core/i18n';
 
-export type SheetState = 'peek' | 'open';
+/** peek = what it is + main actions; half = about half the stage (the focus stays visible above); open = as tall as the content needs, up to 74%. */
+export type SheetState = 'peek' | 'half' | 'open';
 
 export interface MapSheetProps {
   readonly t: T;
@@ -47,11 +48,15 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
 
 export function MapSheet({ t, title, panel, attrs, badge, state, onState, onClose, narrow, run, bare = false, peek, children, flat = false }: MapSheetProps) {
   const root = useRef<HTMLElement | null>(null);
-  const drag = useRef<{ readonly y: number; moved: boolean } | null>(null);
+  const drag = useRef<{ readonly y: number; readonly h: number; moved: boolean } | null>(null);
+  /** The height of the sheet at rest, measured whenever it is at rest (the lowest snap). */
+  const peekH = useRef(0);
   const swallow = useRef(false);
-  const open = state === 'open';
+  const open = state !== 'peek';
+  const half = state === 'half';
   const stateRef = useRef(state);
   stateRef.current = state;
+  useIsoLayoutEffect(() => { if (state === 'peek' && root.current !== null) peekH.current = root.current.getBoundingClientRect().height; });
   const onStateRef = useRef(onState);
   onStateRef.current = onState;
 
@@ -59,7 +64,7 @@ export function MapSheet({ t, title, panel, attrs, badge, state, onState, onClos
   useEffect(() => {
     if (run) return undefined;
     const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || stateRef.current !== 'open' || e.defaultPrevented) return;
+      if (e.key !== 'Escape' || stateRef.current === 'peek' || e.defaultPrevented) return;
       const el = e.target instanceof Element ? e.target : null;
       if (el !== null && el.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]') !== null) return;
       e.preventDefault();
@@ -78,7 +83,7 @@ export function MapSheet({ t, title, panel, attrs, badge, state, onState, onClos
   const down = (e: ReactPointerEvent<HTMLButtonElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     swallow.current = false;
-    drag.current = { y: e.clientY, moved: false };
+    drag.current = { y: e.clientY, h: root.current?.getBoundingClientRect().height ?? 0, moved: false };
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer: no capture */ }
   };
   const move = (e: ReactPointerEvent<HTMLButtonElement>) => {
@@ -95,16 +100,29 @@ export function MapSheet({ t, title, panel, attrs, badge, state, onState, onClos
     if (d === null || !d.moved) return;
     /* A drag is not a click: the click that follows it is swallowed once. */
     swallow.current = true;
-    const dy = e.clientY - d.y;
-    if (dy < -24) onState('open');
-    else if (dy > 24) onState('peek');
+    window.setTimeout(() => { swallow.current = false; }, 60);
+    onState(snapTo(d.h - (e.clientY - d.y)));
   };
+  /** Does the content reach beyond what the sheet shows (at half)? Then there is a "full" worth going to. */
+  const longer = (): boolean => { const el = root.current?.querySelector<HTMLElement>('.rg-sheet-scroll') ?? null; return el !== null && el.scrollHeight > el.clientHeight + 2; };
+  /** The nearest of peek / half / full for a dragged height (full only when the content needs it). */
+  const snapTo = (h: number): SheetState => {
+    const stage = root.current?.closest('.rg-stage')?.getBoundingClientRect().height ?? 0;
+    if (!narrow || stage <= 0) return h > peekH.current + 24 ? 'open' : 'peek';
+    const lowest = peekH.current > 0 ? peekH.current : 160;
+    const mid = stage * 0.48, top = stage * 0.74;
+    const cands: [number, SheetState][] = [[lowest, 'peek'], [mid, 'half']];
+    if (state !== 'half' || longer()) cands.push([top, 'open']);
+    return cands.reduce((a, b) => (Math.abs(b[0] - h) < Math.abs(a[0] - h) ? b : a))[1];
+  };
+  /** A tap: peek -> half -> (full if the content is longer) -> peek. The card of a wide stage has only peek and open. */
   const click = () => {
     if (swallow.current) { swallow.current = false; return; }
-    onState(open ? 'peek' : 'open');
+    if (!narrow) onState(open ? 'peek' : 'open');
+    else onState(state === 'peek' ? 'half' : half && longer() ? 'open' : 'peek');
   };
 
-  const cls = `rg-sheet${narrow ? ' is-narrow' : ' is-card'}${open ? ' is-open' : ' is-peek'}${run ? ' is-run' : ''}${flat ? ' is-flat' : ''}`;
+  const cls = `rg-sheet${narrow ? ' is-narrow' : ' is-card'}${open ? ' is-open' : ' is-peek'}${half && narrow ? ' is-half' : ''}${run ? ' is-run' : ''}${flat ? ' is-flat' : ''}`;
   return (
     <section ref={root} className={cls} aria-label={title} data-rg-panel={panel} {...attrs} data-rg-sheet={run ? 'run' : state} data-rg-edge={run ? undefined : narrow ? 'bottom' : 'right'}>
       {!run && (
@@ -112,7 +130,7 @@ export function MapSheet({ t, title, panel, attrs, badge, state, onState, onClos
           {!flat && (
             <button type="button" className="rg-sheet-grip" aria-expanded={open} aria-label={t(open ? 'cogitaMapOverlay.sheet.fold' : 'cogitaMapOverlay.sheet.unfold')}
               onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; root.current?.style.removeProperty(PULL); }} onClick={click}
-              onKeyDown={(e) => { if (e.key === 'ArrowUp') { e.preventDefault(); onState('open'); } else if (e.key === 'ArrowDown') { e.preventDefault(); onState('peek'); } }}
+              onKeyDown={(e) => { if (e.key === 'ArrowUp') { e.preventDefault(); onState(state === 'peek' && narrow ? 'half' : 'open'); } else if (e.key === 'ArrowDown') { e.preventDefault(); onState(state === 'open' && narrow ? 'half' : 'peek'); } }}
               data-rg-grip="" />
           )}
           <div className="rg-sheet-title">
