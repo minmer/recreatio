@@ -1016,5 +1016,19 @@ for (const n of [250, 600]) {
   truth(`time: ${n} towers under ${n <= 250 ? 150 : 600} ms on this machine`, med < (n <= 250 ? 150 : 600), `${med.toFixed(1)} ms`);
 }
 
+/* -- 13. the map tour on the real map: four steps, each with text in all three languages; started by itself once per world --------------- */
+{
+  const { readFile } = await import('node:fs/promises');
+  const tourSrc = await readFile(`${W}regions/MapTour.tsx`, 'utf8');
+  const steps = /TOUR_STEPS = \[([^\]]*)\]/.exec(tourSrc)?.[1].split(',').map((x) => x.trim().replace(/'/g, '')) ?? [];
+  check('tour: four steps — island, region, tower, legend', steps.join(','), 'island,region,tower,legend');
+  const texts = {};
+  for (const l of ['en', 'de', 'pl']) texts[l] = JSON.parse(await readFile(`src/locales/${l}/cogitaWorld.json`, 'utf8')).tour;
+  truth('tour: every step has a title and a text in en, de and pl', ['en', 'de', 'pl'].every((l) => steps.every((k) => typeof texts[l].step?.[k]?.title === 'string' && typeof texts[l].step?.[k]?.text === 'string')), '');
+  truth('tour: the seen mark is kept per world on this device (cg-wm-tour:<scope>) and the card closes with Esc', /'cg-wm-tour:'/.test(tourSrc) && /Escape/.test(tourSrc) && /role="dialog"/.test(tourSrc), '');
+  const view = await readFile(`${W}regions/RegionsView.tsx`, 'utf8');
+  truth('view: one-region worlds open inside their region; the tour starts by itself only when the host says so (tour.auto) and it was not seen', /map\.regions\.length === 1 \? map\.regions\[0\]!\.key/.test(view) && /!p\.tour\.auto \|\| !tourWanted\(\) \|\| tourSeen\(/.test(view), '');
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);
