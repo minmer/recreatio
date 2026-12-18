@@ -4,7 +4,7 @@
  *   2. was geladen wird: Teile, Voraussetzungen ausserhalb (grau), die Teilwelt einer Klasse (`classTowers`, `worldScope.ts`);
  *   3. der Speicher mit nur einem Teil (`LibraryStore.setScope`): lädt nur die Wahl und Neues, gleicht gesiebt ab, ist nur zum
  *      Lesen; `peek` mit einem älteren Dienst (der `kinds` nicht kennt) ist der erste ganze Abgleich;
- *   4. das Verzeichnis aus einer echten Baza (Import mit `"part"` → `rebuildIndex`), die Karte (`loadedWorldInput`, `wmParts.ts`);
+ *   4. das Verzeichnis aus einer echten Baza (Import mit `"part"` → `rebuildIndex`), die Karte (`loadedWorldInput`);
  *   5. EINE MESSUNG: ~3 000 Türme in 20 Teilen — wie viel ein Teil lädt, wie viel alles.
  *
  *   node scripts/app-world-index-check.mjs
@@ -29,7 +29,6 @@ export { memoryBase } from '${app}cogita/memoryBase';
 export { worldInputOf } from '${app}cogita/worldmap/wmInput';
 export { readWorld } from '${app}cogita/worldmap/wmGraph';
 export { loadedWorldInput } from '${app}cogita/worldmap/mapCore';
-export { hull, outlinesOf, ghostsOf, insideOutline } from '${app}cogita/worldmap/wmParts';
 export { readOnlyStore } from '${app}library/libraryStore';
 export { sealEntry } from '${app}library/library';
 `);
@@ -284,19 +283,6 @@ for (const pid of shownWorld.places.keys()) assert.ok(second.info.inside.has(low
 assert.equal(m.loadedWorldInput(input, world, new Set([...world.places.keys()].map(low))), input);
 ok('loadedWorldInput: nur die Türme des geladenen Teils im Modell; alles geladen → dieselbe Eingabe');
 
-/* Die Karte: Umrisse und graue Türme. */
-const sq = m.hull([[0, 0], [10, 0], [10, 10], [0, 10], [5, 5], [5, 0]]);
-assert.equal(sq.length, 4);
-const places4 = [{ id: 'a', x: 0, y: 0, r: 10 }, { id: 'b', x: 100, y: 0, r: 10 }, { id: 'c', x: 500, y: 500, r: 10 }, { id: 'd', x: 900, y: 900, r: 10 }];
-const outlines = m.outlinesOf(places4, (pid) => ({ a: 'p1', b: 'p1', c: 'p2' })[pid], (k) => k.toUpperCase());
-assert.deepEqual(outlines.map((o) => o.key), ['p1', 'p2']);
-assert.ok(m.insideOutline(outlines[0], 50, 0));
-assert.ok(!m.insideOutline(outlines[0], 500, 500));
-assert.ok(m.insideOutline(outlines[1], 500, 500));
-assert.ok(outlines[0].label.y <= -10 - 26 + 1);
-const ghosts = m.ghostsOf(new Set(['x1', 'x2']), { X1: [1, 2], x3: [5, 5] }, (g) => `L${g}`, () => 'p9');
-assert.deepEqual(ghosts.map((g) => [g.id, g.x, g.y, g.part, g.label]), [['X1', 1, 2, 'p9', 'LX1']]);
-ok('wmParts: Hülle, ein Umriss je Teil (ohne Teil keiner), Punkt-im-Umriss, graue Türme nur mit gespeicherter Stelle');
 
 /* -- 5. Messung: ~3 000 Türme in 20 Teilen -------------------------------------------------------------------------------------- */
 

@@ -1,14 +1,12 @@
 /**
  * MODUS „WER DIE BAZA SCHREIBT" (`writes`): unter der Karte die Hinweise zur Karte (`wmAuthors.ts`, AuthorList) und was an den Wegen
- * zu einer Frage nicht stimmt (Prompt 25, `pathProblems` — auch ein Schritt, der nicht auf dieser Karte liegt); bei den Reglern
- * „Lage neu" (Entscheidung 11: die ganze Lage neu, sonst bleiben alte Orte stehen). Für Lesende ist er aus.
+ * zu einer Frage nicht stimmt (Prompt 25, `pathProblems` — auch ein Schritt, der nicht auf dieser Karte liegt). Für Lesende ist er aus.
  */
 
 import { useMemo } from 'react';
 
 import type { T } from '../../../core/i18n';
 import type { Flow } from '../../flow';
-import type { RegionTree } from '../../regions';
 import type { CogitaLibrary } from '../../store';
 import type { MapMode } from '../mapMode';
 import { authorIssues } from '../wmAuthors';
@@ -25,17 +23,15 @@ export function useAuthorMode(input: {
   readonly world: World;
   readonly lines: Lines;
   readonly geometry: Geometry | null;
-  readonly regions: RegionTree | null;
   readonly paths: readonly QPath[];
   readonly pathById: ReadonlyMap<string, QPath>;
   readonly flowById: ReadonlyMap<string, Flow>;
   readonly findFlow: (id: string) => Flow | undefined;
   readonly nameOf: (id: string) => string;
-  readonly relayout: () => void;
   readonly t: Tr;
 }): MapMode {
-  const { writes, lib, world, lines, geometry, regions, paths, pathById, flowById, findFlow, nameOf, relayout, t } = input;
-  const issues = useMemo(() => (writes ? authorIssues(world, lines, geometry, regions, world.order) : []), [writes, world, lines, geometry, regions]);
+  const { writes, lib, world, lines, geometry, paths, pathById, flowById, findFlow, nameOf, t } = input;
+  const issues = useMemo(() => (writes ? authorIssues(world, lines, geometry) : []), [writes, world, lines, geometry]);
   const pathIssues = useMemo(() => (!writes ? [] : paths.flatMap((p) => pathProblems(p, lib.docs('qpath').find((e) => e.id === p.id)?.data ?? {}, {
     entity: (id) => lib.entity(id) !== undefined,
     flowSteps: (id) => { const f = flowById.get(id) ?? findFlow(id); return f === undefined ? undefined : new Set(f.graph.nodes.map((n) => n.id)); },
@@ -46,7 +42,6 @@ export function useAuthorMode(input: {
   return {
     id: 'author',
     active: true,
-    tools: <button type="button" className="wk-link-btn" onClick={relayout} data-world-relay="">{t('cogitaWorld.map.relay')}</button>,
     below: (
       <>
         <AuthorList issues={issues} nameOf={nameOf} t={t} />

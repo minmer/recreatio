@@ -1,38 +1,22 @@
 /**
  * 2026-11-24 (Eigentümer: „dieselbe Karte in verschiedenen Lagen") — DER KERN DER WELTKARTE: was jede Lage braucht und keine Lage
- * kennt. Das Modell aus der Baza (Eingang → Welt → Linien, auch die Teilwelt `landscape.only`), die Farben der Themen und Linien, die
- * Gestalt (im Worker, gemerkt; Schreibende legen sie ab) und Vollbild/Seite. Was die Karte in einer Lage zeigt und was ein Klick tut,
- * sagen die Modi (`mapMode.ts`, `modes/`); gezeichnet wird mit `WorldPillars`.
+ * kennt. Das Modell aus der Baza (Eingang → Welt → Linien, auch die Teilwelt `landscape.only`) und Vollbild/Seite. Was die Karte in
+ * einer Lage zeigt und was ein Klick tut, sagen die Modi (`mapMode.ts`, `modes/`); gezeichnet wird die Insel (`regions/RegionsView.tsx`).
  */
 
 import { createContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Card } from '../cardBasics';
 import { classWorldInput } from '../classes/subWorld';
-import type { Lang } from '../lang';
-import { landscapeClient } from '../landscapeClient';
-import type { RegionTree } from '../regions';
 import type { CogitaLibrary } from '../store';
 import type { LandscapeOnly, ViewDoc } from '../views';
 import { flowFitsMode, type PlayMode } from '../modes';
-import { lineColours, type Rgb } from './wmColors';
-import { colourKeys, placeKindsOf, regionGraphOf } from './wmExport';
-import { geometryInputOf, type Geometry } from './wmGeometry';
-import { geometryFor } from './wmGeometryClient';
+import { placeKindsOf } from './wmExport';
 import { readWorld } from './wmGraph';
 import { worldInputOf } from './wmInput';
 import { linesOf } from './wmLines';
-import { layoutPass } from './wmStore';
 import { worldTags } from './wmTags';
 import type { Lines, World, WorldInput } from './wmTypes';
-
-/** Die Farben der Themen: wie im Krajobraz die acht des Bereichs, reihum (hell und dunkel). */
-const TOPIC = {
-  light: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'],
-  dark: ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#008300', '#9085e9', '#e66767']
-} as const;
-const NONE = { light: '#8d8a82', dark: '#6f6b62' } as const;
-const hex = (h: string): Rgb => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
 /** Die ganze Welt der Baza (vor jeder Teilwelt) — auch die Wahl einer Klasse braucht sie ganz. */
 export function useFullWorld(lib: CogitaLibrary, view: ViewDoc, cards: readonly Card[]): { readonly input: WorldInput; readonly world: World } {
@@ -71,63 +55,6 @@ export function loadedWorldInput(input: WorldInput, world: World, inside: Readon
   const places = [...world.places.keys()].filter((id) => inside.has(id.toLowerCase()));
   if (places.length === world.places.size) return input;
   return classWorldInput(input, world, worldTags(world), { tags: [], places, withBase: false, hidePlaces: [...world.places.keys()].filter((id) => !inside.has(id.toLowerCase())) }) ?? input;
-}
-
-interface MapLook {
-  readonly regions: RegionTree | null;
-  readonly keys: ReadonlyMap<string, string>;
-  readonly placeColour: (id: string) => Rgb;
-  readonly colours: ReturnType<typeof lineColours>;
-  readonly geometry: Geometry | null;
-  readonly geometryRuns: number;
-  /** Die ganze Lage neu (nur Schreibende; Entscheidung 11). */
-  readonly relayout: () => void;
-}
-
-/** Farben und Gestalt: die Gebiete (im Worker), die Farben reihum, die Lage (im Worker, gemerkt; Schreibende legen sie ab). */
-export function useMapLook(lib: CogitaLibrary, view: ViewDoc, world: World, lines: Lines, lang: Lang, dark: boolean, writes: boolean): MapLook {
-  /* Ohne Knoten des Widoku: die Gebiete aus den Voraussetzungen (im Worker des Krajobraz, einmal je Welt). */
-  const [regions, setRegions] = useState<RegionTree | null>(null);
-  const [regionsDone, setRegionsDone] = useState(view.landscape?.nest !== undefined);
-  useEffect(() => {
-    if (view.landscape?.nest !== undefined) { setRegionsDone(true); return undefined; }
-    setRegionsDone(false);
-    let alive = true;
-    const client = landscapeClient();
-    const graph = regionGraphOf(world);
-    void client.regions({ key: `wm:${graph.ids.length}:${graph.ids[0] ?? ''}`, graph, lang }).then((tree) => { if (alive) { setRegions(tree); setRegionsDone(true); } }, () => { if (alive) setRegionsDone(true); });
-    return () => { alive = false; client.dispose(); };
-  }, [world, view, lang]);
-  const keys = useMemo(() => colourKeys(lib, world, view, regions), [lib, world, view, regions]);
-  const placeColour = useMemo(() => {
-    const order: string[] = [];
-    for (const id of world.order) { const k = keys.get(id) ?? id; if (!order.includes(k)) order.push(k); }
-    const pal = dark ? TOPIC.dark : TOPIC.light;
-    const index = new Map(order.map((k, i) => [k, i] as const));
-    /* Wie im Krajobraz (spec §4.2 „wie heute"): die acht Farben reihum über die obersten Gebiete; grau nur ohne Gebiet. */
-    return (id: string): Rgb => { const i = index.get(keys.get(id) ?? id); return hex(i === undefined ? (dark ? NONE.dark : NONE.light) : pal[i % pal.length]); };
-  }, [world, keys, dark]);
-  const colours = useMemo(() => lineColours(lines, dark ? 'dark' : 'light'), [lines, dark]);
-
-  /* -- Die Gestalt: im Worker, gemerkt; Schreibende legen die Lage ab ------------------------------------------------- */
-  const [geometry, setGeometry] = useState<Geometry | null>(null);
-  const [geometryRuns, setGeometryRuns] = useState(0);
-  const [relay, setRelay] = useState(0);
-  useEffect(() => {
-    /* Erst, wenn die Farben feststehen (Orte ohne Verbindung stehen am Rand bei ihresgleichen). */
-    if (!regionsDone) return undefined;
-    let alive = true;
-    /* Step 3 · 8 — die Neulage gilt für diese eine Rechnung: gelegt und gespeichert, gilt wieder die gespeicherte Lage. */
-    const asked = relay;
-    void layoutPass(lib, { full: asked > 0, save: writes }, (previous, full) =>
-      geometryFor(geometryInputOf(world, lines, { ...(previous === undefined ? {} : { previous }), ...(full ? { mode: 'full' as const } : {}), color: (id) => keys.get(id) }))
-    ).then(({ geometry: g, saved }) => {
-      if (alive) { setGeometry(g); setGeometryRuns((n) => n + 1); }
-      void saved.then((done) => { if (done) setRelay((r) => (r === asked ? 0 : r)); });
-    });
-    return () => { alive = false; };
-  }, [world, lines, keys, relay, regionsDone]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { regions, keys, placeColour, colours, geometry, geometryRuns, relayout: () => setRelay((n) => n + 1) };
 }
 
 /** Die zwei Arten: der ganze Bildschirm oder die ganze Seite im Browser. */

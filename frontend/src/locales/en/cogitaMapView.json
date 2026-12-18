@@ -1,8 +1,8 @@
 {
   "panel": {
-    "title": "View check",
-    "intro": "Why something does not appear in this view (only authors see this).",
-    "none": "Nothing to report: everything declared in the map hints appears in the view."
+    "title": "Map check",
+    "intro": "Why something does not appear on this map (only authors see this).",
+    "none": "Nothing to report: everything declared in the map hints appears on the map."
   },
   "more": {
     "one": "{list} and {count} more",

@@ -94,7 +94,6 @@ const dotsMatch = (w) => w.scene.lanes.every((l) => {
   check('fork: one track from the node to each branch\'s tower', J.out.map((id) => w.lines.sections.get(id).to).sort(), ['B', 'C']);
   check('fork: every branch is a track with its dots', dotsMatch(w) && w.scene.lanes.filter((l) => l.fromId === J.id).every((l) => l.marks.length > 0), true);
   check('fork: the scene has the node with its ways and the slides before it', w.scene.junctions.map((j) => [j.kind, j.ways.length, j.before.slides]), [['fork', 2, 2]]);
-  check('fork: the node describes itself ("2 slides, then fork: 2 ways")', PN.junctionText(J.id, { t: (k, p) => `${k}:${p?.count ?? ''}`, state: w.state }), 'cogitaWorld.map.junctionBefore:2 cogitaWorld.map.junctionWays:2');
   const pl = P.plan(w.state, 'C');
   check('fork: the route passes the fork node (tower → node → branch), no jumps', [pl.route.map((id) => [w.lines.sections.get(id).from, w.lines.sections.get(id).to]), gaps(w.lines, pl.route)], [[[T.HOME, 'A'], ['A', J.id], [J.id, 'C']], 0]);
   /* Gefahrene Spuren bleiben im Weg (billiger), sind aber keine Teile mehr. */
@@ -132,7 +131,6 @@ const dotsMatch = (w) => w.scene.lanes.every((l) => {
   check('gate: the scene keeps every gate track (drawn when a goal on its way is chosen)', w.scene.links.filter((l) => l.kind === 'gate').map((l) => [l.from, l.to]).sort(), [['K', J.id], ['K', gate.id]].sort());
   check('gate: locked until the required towers are conquered', w.state.sections.get(secOf(w, gate.id, 'Z')[0].id).open, false);
   /* Z verlangt B und K (auch mittelbar A): der Turm erklärt sich selbst. */
-  check('locked tower: lists every missing tower, also indirect ones, with open / locked', PN.requiredTowers(w.state, 'Z').map((x) => [x.id, x.state]), [['A', 'open'], ['K', 'open'], ['B', 'locked']]);
   const pl = P.plan(w.state, 'Z');
   check('gate: the plan conquers what the gates need first, in the order of the prerequisites', pl.places, ['A', 'K', 'B', 'Z']);
   check('gate: the whole chain is one continuous route', gaps(w.lines, pl.route), 0);
@@ -154,7 +152,6 @@ const dotsMatch = (w) => w.scene.lanes.every((l) => {
 {
   const w = open(SH.requirement());
   check('requirement: a locked tower draws a track from its missing required tower to itself', w.scene.links.filter((l) => l.kind === 'requires').map((l) => [l.from, l.to, l.met]), [['A', 'M', false]]);
-  check('requirement: the tower panel lists it as open', PN.requiredTowers(w.state, 'M').map((x) => [x.id, x.state]), [['A', 'open']]);
   const done = open(SH.requirement(), F.fakeLearner({ levels: { A: 1 } }));
   check('requirement: once conquered, the tower is unlocked and the track goes away', done.scene.links.filter((l) => l.kind === 'requires').length, 0);
   const pl = P.plan(w.state, 'M');
@@ -272,7 +269,6 @@ const dotsMatch = (w) => w.scene.lanes.every((l) => {
   const pr = P.plan(wr.state, 'M');
   const branches = pr.route.filter((id) => T.isJunction(wr.lines.sections.get(id).from)).map((id) => wr.lines.sections.get(id).to);
   check('plan: of a fork whose branches meet again, only the branch towards the goal (M needs X)', [pr.places, [...new Set(branches)]], [['A', 'X', 'M'], ['X']]);
-  check('plan: missing prerequisites in learning order, also indirect ones', PN.requiredTowers(wr.state, 'M').map((x) => x.id), ['A', 'X']);
 
   /* Der geführte Weg endet erst am Ziel: nach jedem Teil geht er weiter, bis das Ziel erobert ist. */
   const chain = SH.chain();
@@ -403,7 +399,7 @@ const dotsMatch = (w) => w.scene.lanes.every((l) => {
   const st = (lv) => S.stateOf(world, lines, F.fakeLearner({ levels: lv }), { levels: 3, knownShare: 1, openAt: 2 });
   const half = st({ A: 2 });
   check('passable: A at level 2 of 3 (its paths open from level 2) is not conquered, but passable', [half.places.get('A').conquered, half.places.get('A').passable, st({ A: 1 }).places.get('A').passable], [false, true, false]);
-  check('passable: the towers that need A treat it as done — B can be tried, no disc for A, A not listed as missing', [R.runGate(half.ctx, 'B', R.levelOf([], R.defaultRules(3), 3), 3).kind, half.conquestOrder('Z').includes('A'), PN.requiredTowers(half, 'B').map((x) => x.id)], ['ready', false, []]);
+  check('passable: the towers that need A treat it as done — B can be tried, no disc for A, A not in the order', [R.runGate(half.ctx, 'B', R.levelOf([], R.defaultRules(3), 3), 3).kind, half.conquestOrder('Z').includes('A')], ['ready', false]);
   check('passable: the way to B does not send the learner back to finish A (only what the branch itself needs: K)', P.plan(half, 'B').places, ['K', 'B']);
   check('passable: without openAt only the full conquest counts', S.stateOf(world, lines, F.fakeLearner({ levels: { A: 2 } }), { levels: 3, knownShare: 1 }).places.get('A').passable, false);
 }

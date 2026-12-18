@@ -36,7 +36,6 @@ import { scoreColour, scoreHue } from '../scoreColour';
 import { hourOf, keepLight, keptLight, mapPalette, MAP_LIGHTS, type MapLight, type MapPalette } from './wmDaylight';
 import { clamp01, DOT_OF, easeInOut, FLASH_MS, PTS_MS, scheduleOf, type PlaySchedule, type WorldPlayback } from './wmViews';
 import { zoomFor, type SharedCam } from '../follow/followModel';
-import type { Ghost, Outline } from './wmParts';
 import { COUNT_MS, drawBorders, drawChain, drawHelpers, drawMarks, drawNames, drawPulse, drawRoads, drawRoutes, drawStops, ease, FLAT, helperSlot, HELPER_STEP_MS, HELPER_WAIT_MAX, HELPER_WALK_MS, haloOn, inkOn, paintRelief, paintTints, planNames, PULSE_MS, READY, stopBoxes, tintKey, towerNameSet, type PlannedName, type RegionLayer, type RgTarget, type RouteHits, type ScreenBox } from './regions/rgDraw';
 import { growMs, reliefOf, stackHeight, staggerMs, type ReliefGrid } from './regions/rgEffort';
 import { fullRenderer, glSupport, HeightAnimator, oklchRgb, reliefLift, simpleRenderer, type FrameGround, type FrameHelpers, type FrameLane, type FramePillar, type FrameRelief, type FrameSea, type MapRenderer, type Rgb3 } from './wmRenderer';
@@ -44,8 +43,6 @@ import { reportFrame, useGraphics, type GlFailure } from './wmGraphics';
 import { GraphicsNotice, GraphicsQuestion } from './GraphicsQuestion';
 import type { GlRenderer } from './gl/wmGl';
 
-const NO_GHOSTS: readonly Ghost[] = [];
-const NO_OUTLINES: readonly Outline[] = [];
 
 const FORE_FIRST = Math.sin((50 * Math.PI) / 180);
 /** Ab diesem Zoom (Bildpunkte je Einheit) sind Vertiefungen zu sehen. */
@@ -231,8 +228,6 @@ interface PillarsProps {
   /** Spätere Schritte nur blass (die Navigation, §8.3). */
   readonly faint?: readonly string[] | null;
   readonly chosen?: string | null;
-  /** Die Navigation auf der Karte (§8.3): ein Wimpel am jetzigen Schritt, eine Fahne am Ziel, Gabeln, wo man abbiegen kann. */
-  readonly marks?: { readonly start: string | null; readonly target: string | null; readonly forks: readonly string[] } | null;
   readonly memoryKey: string;
   readonly t: T;
   readonly onHover?: (place: string | null, at: { x: number; y: number } | null) => void;
@@ -254,11 +249,6 @@ interface PillarsProps {
    * Kamera wie `startAction`); `line`: umrandet.
    */
   readonly towerActions?: { readonly place: string; readonly kind?: 'place' | 'section' | 'sign'; readonly buttons: readonly TowerButton[] } | null;
-  /**
-   * 2026-11-14 (Eigentümer: „über dem Turm fliegt ein Knopf: Start") — ein Knopf über dem Ort des jetzigen Schrittes (`marks.start`,
-   * sonst das Ziel); er folgt der Kamera (in jedem Bild gesetzt, ohne React). null: keiner.
-   */
-  readonly startAction?: { readonly label: string; readonly onClick: () => void; /** 2026-11-14 (Eigentümer) — wo der nächste Schritt liegt: sein Turm oder die Mitte seiner Spur (nicht das Ziel). */ readonly at: { readonly kind: 'place' | 'section'; readonly id: string } } | null;
   readonly compact?: boolean;
   /** Vollbild: die Bühne nimmt das ganze Fenster (keine eigene Höhe). */
   readonly full?: boolean;
@@ -306,13 +296,6 @@ interface PillarsProps {
   readonly onCamera?: (cam: SharedCam) => void;
   readonly follow?: SharedCam | null;
   readonly following?: boolean;
-  /**
-   * 2026-12-10 (eine Welt in Teilen, `wmParts.ts`) — graue Türme ausserhalb der geladenen Teile (an ihrer gespeicherten Stelle, nur zum
-   * Sehen; ein Klick: `onPickGhost`) und die Umrisse der geladenen Teile mit ihren Namen.
-   */
-  readonly ghosts?: readonly Ghost[];
-  readonly outlines?: readonly Outline[];
-  readonly onPickGhost?: (id: string) => void;
   /**
    * 2026-12-18 (the regions view, `regions/rgScene.ts`) — a plainer look on the same pillars: a flag in the place's colour on
    * conquered towers, an ink outline on met ones, small marks at the foot towards neighbouring regions, small houses (labs) on the
@@ -542,57 +525,6 @@ function drawStar(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
   ctx.strokeStyle = edge; ctx.lineWidth = 1; ctx.stroke();
 }
 
-/** Das Gabelzeichen an einem Umsteigeort, an dem man abbiegen kann (§8.3). */
-/**
- * 2026-12-10 — EINE WELT IN TEILEN: je geladener Teil ein gestrichelter Umriss mit seinem Namen; ausserhalb graue Scheiben (die Türme
- * anderer Teile, die hier vorausgesetzt werden), ihr Name erst, wenn sie gross genug sind.
- */
-function drawParts(ctx: CanvasRenderingContext2D, v: ReturnType<typeof viewOf>, outlines: readonly Outline[], ghosts: readonly Ghost[], pal: Palette, w: number, h: number): void {
-  ctx.save();
-  ctx.setLineDash([7, 5]);
-  ctx.lineWidth = 1.6;
-  ctx.strokeStyle = rgbCss(mix(pal.ink, pal.land, 0.35));
-  ctx.font = '600 12px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  for (const o of outlines) {
-    ctx.beginPath();
-    for (let i = 0; i < o.points.length; i += 2) { const [x, y] = toScr(v, o.points[i]!, o.points[i + 1]!, 0); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-    ctx.closePath();
-    ctx.stroke();
-    const [lx, ly] = toScr(v, o.label.x, o.label.y, 0);
-    if (lx < -200 || lx > w + 200 || ly < -40 || ly > h + 40) continue;
-    const tw = ctx.measureText(o.name).width;
-    ctx.fillStyle = rgbCss(pal.surface);
-    ctx.fillRect(lx - tw / 2 - 6, ly - 18, tw + 12, 18);
-    ctx.fillStyle = rgbCss(pal.ink);
-    ctx.fillText(o.name, lx, ly - 5);
-  }
-  ctx.setLineDash([3, 3]);
-  ctx.lineWidth = 1.2;
-  for (const g of ghosts) {
-    const [x, y] = toScr(v, g.x, g.y, 0);
-    const R = Math.max(5, g.r * v.s);
-    if (x + R < 0 || x - R > w || y + R < 0 || y - R > h) continue;
-    ctx.globalAlpha = 0.55;
-    ctx.fillStyle = rgbCss(mix(pal.land, pal.ink, 0.18));
-    ctx.beginPath(); ctx.ellipse(x, y, R, R * v.fore, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.globalAlpha = 0.9;
-    ctx.strokeStyle = rgbCss(mix(pal.ink, pal.land, 0.5));
-    ctx.stroke();
-    if (R >= 14 && g.label !== '') { ctx.globalAlpha = 0.75; ctx.fillStyle = rgbCss(pal.ink); ctx.font = '500 11px system-ui, sans-serif'; ctx.fillText(g.label, x, y + R * v.fore + 13); }
-  }
-  ctx.restore();
-}
-
-function drawFork(ctx: CanvasRenderingContext2D, x: number, y: number, pal: Palette): void {
-  ctx.save();
-  ctx.fillStyle = rgbCss(pal.surface);
-  ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = rgbCss(pal.lit); ctx.lineWidth = 1.6; ctx.stroke();
-  ctx.strokeStyle = rgbCss(pal.ink); ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.moveTo(x, y + 4.5); ctx.lineTo(x, y); ctx.lineTo(x - 3.8, y - 4); ctx.moveTo(x, y); ctx.lineTo(x + 3.8, y - 4); ctx.stroke();
-  ctx.restore();
-}
 
 /** 2026-12-18 (round 4) — the regions view's short tower labels (above a tower too narrow for its name on the top). */
 const RG_LABEL_FONT = '600 11px system-ui, sans-serif';
@@ -623,8 +555,8 @@ const rgSharesAt = (e: { readonly from: readonly [number, number, number]; reado
 };
 
 export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function WorldPillars(props, ref) {
-  const { scene, pillarWidth, heightScale, route = null, faint = null, chosen = null, marks = null, memoryKey, t, onHover, onPick, onPickLane, onPickHome, onPickJunction, onHoverLane, onLead, onPlain, under = null, startAction = null, towerActions = null, compact = false, full = false, squeeze = false,
-    lit = null, portals = null, goal = null, tasks = null, playback = null, onPlayback, focus = null, hold = false, playAfter = 0, signs = [], chosenSign = null, onPickSign, hiddenLanes = null, onCamera, follow = null, following = false, ghosts = NO_GHOSTS, outlines = NO_OUTLINES, onPickGhost, plainLook = null, keepCamera = true, regions = null } = props;
+  const { scene, pillarWidth, heightScale, route = null, faint = null, chosen = null, memoryKey, t, onHover, onPick, onPickLane, onPickHome, onPickJunction, onHoverLane, onLead, onPlain, under = null, towerActions = null, compact = false, full = false, squeeze = false,
+    lit = null, portals = null, goal = null, tasks = null, playback = null, onPlayback, focus = null, hold = false, playAfter = 0, signs = [], chosenSign = null, onPickSign, hiddenLanes = null, onCamera, follow = null, following = false, plainLook = null, keepCamera = true, regions = null } = props;
   const keepCameraRef = useRef(keepCamera);
   keepCameraRef.current = keepCamera;
   const onCameraRef = useRef(onCamera);
@@ -643,9 +575,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   /* Das Raster der gezeichneten Säulen (Treffen, verdeckte Namen). */
   const gridRef = useRef<PickGrid | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const startBtn = useRef<HTMLButtonElement | null>(null);
-  const startAt = useRef<{ readonly kind: 'place' | 'section'; readonly id: string } | null>(null);
-  startAt.current = startAction?.at ?? null;
   const towerBox = useRef<HTMLDivElement | null>(null);
   const towerAt = useRef<string | null>(null);
   towerAt.current = towerActions === null ? null : `${towerActions.kind ?? 'place'}:${towerActions.place}`;
@@ -754,7 +683,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   const [hoverMark, setHoverMark] = useState<string | null>(null);
   const markStates = useMemo(() => junctionStates(scene), [scene]);
   /* 2026-11-10 — wohin ein Klick auf eine Scheibe flog: der Weg zurück (die letzten Türme). */
-  const [trail, setTrail] = useState<readonly string[]>([]);
   const frames = useRef<{ count: number; ms: number[] }>({ count: 0, ms: [] });
   const raf = useRef(0);
   const settle = useRef(0);
@@ -1215,10 +1143,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       ctx.beginPath(); ctx.ellipse(x, y, hm.r * vs, hm.r * vs * fore, 0, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = rgbCss(pal.casing); ctx.lineWidth = 2; ctx.stroke();
     }
-    /* 2026-12-10 — eine Welt in Teilen: die Umrisse der geladenen Teile und die grauen Türme ausserhalb (`wmParts.ts`). */
-    if (outlines.length > 0 || ghosts.length > 0) drawParts(ctx, v, outlines, ghosts, pal, size.w, size.h);
-    canvas.dataset.wmGhosts = String(ghosts.length);
-    canvas.dataset.wmOutlines = outlines.map((o) => o.key).join('|');
     canvas.dataset.wmLanesShown = String(lanesShown);
     canvas.dataset.wmMoving = moving ? '1' : '';
     canvas.dataset.wmLaneStyles = laneStyles.join(' ');
@@ -1852,28 +1776,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         if (at !== null && p !== undefined) drawFlag(ctx, at[0], at[1], pal, rgbCss(p.color), true);
       }
     }
-    /* Die Navigation (§8.3): Gabeln am Ring, die Fahne am Ziel, der Wimpel am jetzigen Schritt („Tu zacznij"). */
-    if (marks !== null) {
-      for (const id of marks.forks) {
-        const p = scene.byId.get(id);
-        const r = p === undefined ? (scene.home?.r ?? 0) : p.r * pillarWidth + 7;
-        const at = p ?? scene.home;
-        if (at === null || at === undefined) continue;
-        const [fx, fy] = toScr(v, at.x + r * 0.71, at.y - r * 0.71, 0);
-        drawFork(ctx, fx, fy, pal);
-      }
-      /* Ist das Ziel der Navigation auch das gesetzte Ziel, steht dort eine Fahne (die des Ziels). */
-      if (marks.target !== null && marks.target !== goal) { const at = topOf(marks.target); if (at !== null) drawFlag(ctx, at[0], at[1], pal, rgbCss(pal.lit)); }
-      if (marks.start !== null && marks.start !== marks.target && startBtn.current === null) {
-        const at = topOf(marks.start);
-        if (at !== null) {
-          drawFlag(ctx, at[0], at[1], pal, rgbCss(pal.ink), true);
-          ctx.font = '600 11px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-          ctx.lineWidth = 3; ctx.strokeStyle = rgbCss(pal.surface); ctx.strokeText(t('cogitaWorld.nav.startHere'), at[0] + 14, at[1] - 22);
-          ctx.fillStyle = rgbCss(pal.ink); ctx.fillText(t('cogitaWorld.nav.startHere'), at[0] + 14, at[1] - 22);
-        }
-      }
-    }
     /* Die Punkte steigen über ihren Orten (Abspielen nach der Rückkehr, nur mit Nagrody) — dann gehen sie in den Zähler. */
     if (play !== null && play.sched.fade === 0 && play.pb.points.size > 0 && tau >= play.sched.pts0 && tau < play.sched.pts0 + PTS_MS) {
       const q = easeInOut((tau - play.sched.pts0) / PTS_MS);
@@ -2279,17 +2181,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         if (towerSeen.current !== ref) { towerSeen.current = ref; tb.scrollTop = tb.scrollHeight; }
       }
     }
-    const sb = startBtn.current;
-    if (sb !== null) {
-      const where = startAt.current;
-      const lane = where?.kind === 'section' ? scene.lanes.find((l) => l.section === where.id) : undefined;
-      const mid = lane === undefined ? null : along(withRims(lane, pillarWidth), 0.5);
-      const at = where === null ? null : where.kind === 'place' ? topOf(where.id) : mid === null ? null : toScr(v, mid.x, mid.y, 0);
-      const k = canvas.clientWidth / Math.max(1, size.w);
-      const shown = at !== null && at[0] >= 0 && at[0] <= size.w && at[1] >= 0 && at[1] <= size.h;
-      sb.hidden = !shown;
-      if (shown) { sb.style.left = `${Math.round(at[0] * k)}px`; sb.style.top = `${Math.round(at[1] * k)}px`; }
-    }
     canvas.dataset.wmMs = (performance.now() - t0).toFixed(2);
     canvas.dataset.wmPillar = pillarWidth.toFixed(3);
     canvas.dataset.wmRadius = (scene.places.length === 0 ? 0 : scene.places[0].r * pillarWidth * v.s).toFixed(2);
@@ -2303,7 +2194,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     canvas.dataset.wmHeld = play !== null && play.t0 === Infinity ? String(play.pb.id) : '';
     canvas.dataset.wmCovered = '0';
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [palette, size, scene, pillarWidth, heightScale, route, faint, chosen, marks, t, lit, portals, goal, tasks, focus, hoverLane, signs, chosenSign, hoverMark, markStates, hiddenLanes, laneStrokes, strokeKeys, hubSets, lanesIx, loopLanes, hoverPlace, phone, ghosts, outlines, plainLook, regions, rgEdge, rgTint, motion, glLive]);
+  }, [palette, size, scene, pillarWidth, heightScale, route, faint, chosen, t, lit, portals, goal, tasks, focus, hoverLane, signs, chosenSign, hoverMark, markStates, hiddenLanes, laneStrokes, strokeKeys, hubSets, lanesIx, loopLanes, hoverPlace, phone, plainLook, regions, rgEdge, rgTint, motion, glLive]);
 
   const request = useCallback(() => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(draw); }, [draw]);
   useEffect(() => { request(); }, [request, cam]);
@@ -2378,14 +2269,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     if (scene.home === null || c === null) return false;
     const [hx, hy] = toScr(viewOf(c, size.w, size.h), scene.home.x, scene.home.y, 0);
     return Math.hypot(x - hx, y - hy) < Math.max(14, scene.home.r * c.s);
-  };
-  /** 2026-12-10 — ein grauer Turm unter dem Zeiger (eine Welt in Teilen). */
-  const hitGhost = (x: number, y: number): string | null => {
-    const c = camRef.current;
-    if (c === null || ghosts.length === 0) return null;
-    const v = viewOf(c, size.w, size.h);
-    for (const g of ghosts) { const [gx, gy] = toScr(v, g.x, g.y, 0); const R = Math.max(10, g.r * c.s); if (Math.hypot((x - gx) / R, (y - gy) / (R * v.fore)) <= 1) return g.id; }
-    return null;
   };
   /**
    * 2026-12-18 (round 5) — the regions view: WHAT IS UNDER THE POINTER, the topmost first — a region's name and badge, a route's
@@ -2572,8 +2455,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     /* Eine Gabelung oder ein Tor ist über den Säulen gezeichnet: ihr Zeichen gewinnt. */
     const jn0 = hitJunction(p.x, p.y);
     if (jn0 !== null && onPickJunction !== undefined) { onPickJunction(jn0); return; }
-    const gh0 = onPickGhost === undefined ? null : hitGhost(p.x, p.y);
-    if (gh0 !== null) { onPickGhost!(gh0); return; }
     const seenNow = seenGrid.current ?? gridRef.current;
     let id = hit(p.x, p.y, seenNow);
     /* 2026-12-04 — ein Finger neben einer fernen, schmalen Säule trifft sie trotzdem (`nearSmall`): fern sind Säulen nur Stäbe. */
@@ -2587,7 +2468,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       const to = di < 0 ? undefined : scene.byId.get(id)?.discs[di];
       if (to !== undefined) {
         lastTap.current = null;
-        setTrail((tr) => [...tr.filter((x) => x !== id && x !== to), id].slice(-4));
         glidePlace(to);
         onPick?.(to);
         return;
@@ -2612,7 +2492,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     lastTap.current = { id: '~ground', at: now };
     if (last !== null && last.id === '~ground' && now - last.at < 380) {
       lastTap.current = null;
-      setTrail([]);
       /* 2026-11-14 (Eigentümer: „ein Doppelklick ins Leere zeigt nicht die ganze Karte, er beendet nur die Navigation“) — die Kamera bleibt. */
       onPlain?.();
       return;
@@ -2782,7 +2661,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
 
   /* Erscheint der Knopf (oder ändert er sich), gleich an seine Stelle. */
   useEffect(() => { if (towerActions !== null) draw(); }, [towerActions?.place, towerActions?.kind, towerActions?.buttons.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (startAction !== null) draw(); }, [startAction !== null, startAction?.label, startAction?.at.kind, startAction?.at.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const c = cam;
   return (
     <div className={`cg-wm${compact ? ' is-compact' : ''}`} data-world-map={scene.places.length} data-world-lanes={scene.lanes.length}>
@@ -2823,16 +2701,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
                 : <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11.5h12M4.5 11.5a3.5 3.5 0 0 1 7 0M8 4v1.5M3.6 6.6l1 1M12.4 6.6l-1 1" /></svg>}
           </button>
         )}
-        {trail.length > 0 && !following && (
-          <nav className="cg-wm-trail" aria-label={t('cogitaWorld.map.trail')} data-world-trail={trail.length}>
-            {trail.map((id, i) => (
-              <button key={id} type="button" className="cg-wm-trailbtn" onClick={() => { setTrail(trail.slice(0, i)); glidePlace(id); onPick?.(id); }} data-world-trail-to={id}>
-                ‹ {scene.byId.get(id)?.label ?? id}
-              </button>
-            ))}
-            <button type="button" className="cg-wm-trailbtn is-close" onClick={() => setTrail([])} aria-label={t('cogitaWorld.map.trailClose')} title={t('cogitaWorld.map.trailClose')}>×</button>
-          </nav>
-        )}
         {towerActions !== null && !following && (
           <div ref={towerBox} className="cg-wm-towerbtns" hidden data-world-tower-actions={towerActions.place}>
             {towerActions.buttons.map((b) => (
@@ -2841,11 +2709,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
                 onClick={() => { b.peek?.(false); b.onClick(); }} onPointerEnter={() => b.peek?.(true)} onPointerLeave={() => b.peek?.(false)} onFocus={() => b.peek?.(true)} onBlur={() => b.peek?.(false)} {...Object.fromEntries(Object.entries(b.data ?? {}).map(([k, v]) => [`data-${k}`, v]))}>{b.label}</button>
             ))}
           </div>
-        )}
-        {startAction !== null && !following && (
-          <button ref={startBtn} type="button" className="cg-wm-startbtn" hidden onClick={startAction.onClick} data-world-start-btn="">
-            <span aria-hidden="true">▶</span> {startAction.label}
-          </button>
         )}
       </div>
       {under}

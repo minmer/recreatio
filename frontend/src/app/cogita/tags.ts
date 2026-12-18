@@ -179,42 +179,6 @@ export function tagSourcesOf(entities: readonly Entity[], look: Lookup): TagSour
   return out;
 }
 
-/** Wie viele Türme unter einem Tag erobert sind, von allen unter ihm. */
-export function tagCount(net: TagNetwork, tag: string, conquered: (tower: string) => boolean): { readonly done: number; readonly total: number } {
-  let done = 0, total = 0;
-  for (const tw of net.below(tag)) { total += 1; if (conquered(tw)) done += 1; }
-  return { done, total };
-}
-
-/**
- * Die Tags, die jetzt etwas bieten: mindestens ein Turm unter ihnen ist erreichbar (`reach`: verfügbar, begonnen oder erobert).
- * Ein oberer Tag ist dabei, sobald einer seiner Untertags es ist.
- */
-export function reachableTags(net: TagNetwork, reach: (tower: string) => boolean): ReadonlySet<string> {
-  const out = new Set<string>();
-  for (const id of net.order) {
-    for (const tw of net.below(id)) if (reach(tw)) { out.add(id); break; }
-  }
-  return out;
-}
-
-/**
- * Der Tag, mit dem eine sehr grosse Welt beim ersten Öffnen beginnt (statt mit allem): unter den erreichbaren Wurzeln die, unter der
- * gerade am meisten zu tun ist — zuerst begonnene Türme, dann jetzt verfügbare, dann die wenigsten Türme (der kleinste Ausschnitt).
- */
-export function startTag(net: TagNetwork, reachable: ReadonlySet<string>, started: (tower: string) => boolean, available: (tower: string) => boolean): string | null {
-  let best: { id: string; s: number; a: number; n: number } | null = null;
-  for (const id of net.roots) {
-    if (!reachable.has(id)) continue;
-    let s = 0, a = 0;
-    const all = net.below(id);
-    for (const tw of all) { if (started(tw)) s += 1; if (available(tw)) a += 1; }
-    const one = { id, s, a, n: all.size };
-    if (best === null || one.s > best.s || (one.s === best.s && (one.a > best.a || (one.a === best.a && one.n < best.n)))) best = one;
-  }
-  return best?.id ?? null;
-}
-
 /** Für die Abschrift (MCP): je Tag Name, obere Tags, Ebene, eigene Türme und alle Türme unter ihm. */
 interface TagListRow {
   readonly id: string;

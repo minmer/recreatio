@@ -3,8 +3,6 @@
  * Karte gerade zeigt, und „Prowadzę", wenn man leitet). Darin alles, was man an der Karte einstellt: was sie zeigt (die Modi),
  * „Sprawdź, co wiesz", Vollbild oder Seite, und der Teil der Klasse (Textgrösse, „Prowadzę / Uczę się", die Klasse — aus
  * `lesson/MapClassTools.tsx`). Eine Wahl schliesst das Menü; Esc und ein Klick daneben auch.
- * 2026-11-26 (Eigentümer: „in ein kleines Hamburger-Menü") — auch der Tag-Filter („Temat", `WorldTags.tsx`) steht hier; der Knopf
- * nennt den gewählten Temat. Einen Temat zu wählen schliesst das Menü nicht (man verfeinert oft gleich weiter).
  * 2026-12-18 — „Grafika: pełna / uproszczona / automatycznie": a device setting (`wmGraphics.ts`), read and set here directly.
  */
 
@@ -18,7 +16,7 @@ interface MapMenuMode {
   readonly label: string;
 }
 
-export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, full = null, onExit, classBody, teaching, classes = [], live = null, contest = null, topic = null, parts = null, view = null, t }: {
+export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, full = null, onExit, classBody, teaching, classes = [], live = null, contest = null, parts = null, mapCheck = null, t }: {
   modes: readonly MapMenuMode[];
   shown: string;
   onMode: (key: string) => void;
@@ -39,15 +37,10 @@ export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, ful
   /** Der Teil der Klasse (Textgrösse, Prowadzę / Uczę się, Klasse). */
   classBody: ReactNode;
   teaching: boolean;
-  /** 2026-11-26 — der Tag-Filter: der gewählte Temat (null: alle) und der Wähler; null: die Welt hat keine Tags. */
-  topic?: { readonly now: string | null; readonly body: ReactNode } | null;
   /** 2026-12-10 — eine Welt in Teilen (`worldScope.ts`): was geladen ist, und „Teile wählen". */
   parts?: { readonly now: string; readonly onPick: () => void } | null;
-  /**
-   * 2026-12-17 (test) — „Widok: klasyczny / regiony (test)" (`regions/RegionsView.tsx`): only for this session (React state of the map),
-   * stored nowhere; with the regions view the authors' switch for its region check.
-   */
-  view?: { readonly now: 'classic' | 'regions'; readonly onPick: (v: 'classic' | 'regions') => void; readonly debug: { readonly on: boolean; readonly toggle: () => void } | null } | null;
+  /** Authors only: the map check (regions, sources, the layers' warnings) shown under the map. */
+  mapCheck?: { readonly on: boolean; readonly toggle: () => void } | null;
   t: T;
 }) {
   const [open, setOpen] = useState(false);
@@ -70,7 +63,7 @@ export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, ful
         aria-label={t('cogitaWorld.menu.open')} title={t('cogitaWorld.menu.open')} onClick={() => setOpen((v) => !v)}
         data-world-menu={open ? 'open' : 'closed'} data-class-menu="" data-world-modes={shown}>
         <span className="cg-wm-burger" aria-hidden="true"><span /><span /><span /></span>
-        <span className="cg-wm-menunow">{current}{topic !== null && topic.now !== null ? ` · ${topic.now}` : ''}{teaching ? ` · ${t('cogitaLesson.menu.leading')}` : ''}</span>
+        <span className="cg-wm-menunow">{current}{teaching ? ` · ${t('cogitaLesson.menu.leading')}` : ''}</span>
       </button>
       {open && (
         <div className="cg-wm-menu" role="dialog" aria-label={t('cogitaWorld.menu.title')} data-class-pop="" data-world-menu-panel="">
@@ -83,23 +76,11 @@ export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, ful
               ))}
             </div>
           </section>
-          {view !== null && (
-            <section className="cg-wm-menusec" data-world-menu-view={view.now}>
-              <h3>{t('cogitaRegions.menu.view')}</h3>
-              <div role="group" aria-label={t('cogitaRegions.menu.view')} className="cg-wm-menulist">
-                {(['classic', 'regions'] as const).map((v) => (
-                  <button key={v} type="button" className={`cg-wm-menuitem${view.now === v ? ' is-on' : ''}`} aria-pressed={view.now === v} onClick={pick(() => view.onPick(v))} data-world-view-pick={v}>{t(`cogitaRegions.menu.${v}`)}</button>
-                ))}
-                {view.now === 'regions' && view.debug !== null && (
-                  <button type="button" className={`cg-wm-menuitem${view.debug.on ? ' is-on' : ''}`} aria-pressed={view.debug.on} onClick={pick(view.debug.toggle)} data-world-view-debug={view.debug.on ? 'on' : 'off'}>{t('cogitaRegions.menu.debug')}</button>
-                )}
+          {mapCheck !== null && (
+            <section className="cg-wm-menusec" data-world-menu-map="">
+              <div className="cg-wm-menulist">
+                <button type="button" className={`cg-wm-menuitem${mapCheck.on ? ' is-on' : ''}`} aria-pressed={mapCheck.on} onClick={pick(mapCheck.toggle)} data-world-map-check={mapCheck.on ? 'on' : 'off'}>{t('cogitaRegions.menu.debug')}</button>
               </div>
-            </section>
-          )}
-          {topic !== null && (
-            <section className="cg-wm-menusec" data-world-menu-topic="">
-              <h3>{t('cogitaWorld.tags.label')}</h3>
-              {topic.body}
             </section>
           )}
           {parts !== null && (

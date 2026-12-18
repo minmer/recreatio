@@ -107,12 +107,18 @@ export function useRegionsData(o: { readonly active: boolean; readonly lib: Cogi
   const rawHints = lib.settingsEntry()?.data.mapHints;
   const hintsKey = JSON.stringify(rawHints ?? null);
   const hints = useMemo(() => readMapHints(rawHints), [hintsKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const rest = useMemo(() => (active ? layerDataOf(lib, world, lines, cards, paths, hints) : null), [active, world, lines, cards, paths, hints, rev]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* A world that cannot be laid out gives null (the host says so and the list of places stays usable) — there is no other map to fall back to. */
+  const rest = useMemo(() => {
+    if (!active) return null;
+    try { return layerDataOf(lib, world, lines, cards, paths, hints); } catch { return null; }
+  }, [active, world, lines, cards, paths, hints, rev]); // eslint-disable-line react-hooks/exhaustive-deps
   const built = useMemo(() => {
     if (!active || rest === null) return null;
-    const partOf = (id: string): string | undefined => { const p = lib.entry(id)?.data._part; return typeof p === 'string' && p !== '' ? p : undefined; };
-    const input = rgInputOf(world, partOf, hints);
-    return { island: islandOf(world, lines, input, islandAnchors(rest.layers)), areaTowers: areaTowersOf(input) };
+    try {
+      const partOf = (id: string): string | undefined => { const p = lib.entry(id)?.data._part; return typeof p === 'string' && p !== '' ? p : undefined; };
+      const input = rgInputOf(world, partOf, hints);
+      return { island: islandOf(world, lines, input, islandAnchors(rest.layers)), areaTowers: areaTowersOf(input) };
+    } catch { return null; }
   }, [active, world, lines, hints, rest]); // eslint-disable-line react-hooks/exhaustive-deps
   if (built === null || rest === null) return null;
   const { docName, ...shown } = rest;

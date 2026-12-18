@@ -142,6 +142,7 @@
       "many": "{count} otwartych teraz",
       "other": "{count} otwartej teraz"
     },
+    "failed": "Nie udało się ułożyć mapy tego świata.",
     "trail": "Droga powrotna",
     "trailClose": "Zamknij drogę powrotną",
     "laneKnown": "nic nowego — jego karty już znasz",

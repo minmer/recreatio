@@ -17,14 +17,14 @@ import { pathToFileURL } from 'node:url';
 const workspace = await mkdtemp(join(tmpdir(), 'app-wm-geometry-'));
 const entries = {
   graph: 'src/app/cogita/worldmap/wmGraph.ts', lines: 'src/app/cogita/worldmap/wmLines.ts', geo: 'src/app/cogita/worldmap/wmGeometry.ts',
-  tracks: 'src/app/cogita/worldmap/wmTracks.ts', layout: 'src/app/cogita/worldmap/wmLayout.ts', store: 'src/app/cogita/worldmap/wmStore.ts', fx: 'src/app/cogita/worldmap/wmFixtures.ts',
+  tracks: 'src/app/cogita/worldmap/wmTracks.ts', layout: 'src/app/cogita/worldmap/wmLayout.ts', fx: 'src/app/cogita/worldmap/wmFixtures.ts',
   scene: 'src/app/cogita/worldmap/wmScene.ts', state: 'src/app/cogita/worldmap/wmState.ts', colors: 'src/app/cogita/worldmap/wmColors.ts'
 };
 const define = { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) };
 await build({ entryPoints: entries, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty' }, define });
 globalThis.BroadcastChannel = undefined;
 const load = (n) => import(pathToFileURL(join(workspace, `${n}.js`)).href);
-const [G, L, GEO, T, LAY, ST, F, SC, S, C] = await Promise.all(Object.keys(entries).map(load));
+const [G, L, GEO, T, LAY, F, SC, S, C] = await Promise.all(Object.keys(entries).map(load));
 
 let failed = 0;
 let passed = 0;
@@ -158,45 +158,12 @@ console.log('timings', JSON.stringify(timings));
 }
 
 /* -- Worker: keine .tsx, keine Wörterbücher (Korrektur 6) -------------------------------------------------------------------- */
-for (const entry of ['src/app/cogita/worldmap/wmGeometry.worker.ts', 'src/app/cogita/landscape.worker.ts']) {
+for (const entry of ['src/app/cogita/landscape.worker.ts']) {
   const r = await build({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'browser', write: false, metafile: true, logLevel: 'silent', loader: { '.css': 'empty' }, define });
   const inputs = Object.keys(r.metafile.inputs);
   check(`${entry.split('/').pop()}: imports no .tsx and no i18n`, inputs.filter((i) => i.endsWith('.tsx') || /core[\\/]i18n|landscapeWords/.test(i)), []);
 }
 
-/* -- Die gespeicherte Lage (Entscheidung 11) --------------------------------------------------------------------------------- */
-{
-  const g = made.bosko.g;
-  const saved = [];
-  const lib = (writes, docs = []) => ({ writes, docs: (k) => (k === 'worldmap' ? docs : []), saveDoc: async (kind, data, id) => { saved.push({ kind, id, data }); return { id: id ?? 'doc-1', data }; } });
-  check('stored layout: a learner never writes', [await ST.keepLayout(lib(false), g), saved.length], [false, 0]);
-  check('stored layout: a writer writes the new layout', [await ST.keepLayout(lib(true), g), saved[0]?.kind, Object.keys(saved[0]?.data.positions ?? {}).length], [true, 'worldmap', Object.keys(g.nodes).length]);
-  const stored = ST.storedLayout(lib(true, [{ id: 'doc-1', data: saved[0].data }]));
-  check('stored layout: read back', [stored?.id, stored?.positions.s1859?.[0] === g.nodes.s1859[0]], ['doc-1', true]);
-  check('stored layout: unchanged → nothing written', await ST.keepLayout(lib(true, [{ id: 'doc-1', data: saved[0].data }]), g), false);
-  check('stored layout: another version of the computation is ignored', ST.storedLayout(lib(true, [{ id: 'x', data: { ...saved[0].data, params: 'old' } }])), null);
-  const back = GEO.geometryOf(shapeOf(F.boskoWorld().input, { previous: stored.positions }).gi);
-  check('stored layout: a learner computes the same map from it', JSON.stringify(back.nodes) === JSON.stringify(g.nodes), true);
-
-  /* Step 3 · 8 — „Ułóż całą mapę od nowa" gilt für eine Rechnung: gelegt und gespeichert → wieder von der gespeicherten Lage. */
-  if (typeof ST.layoutPass !== 'function') check('Step 3 · 8: one layout pass (full on request, then from the stored layout)', 'layoutPass missing', 'present');
-  else {
-    const docs = [];
-    const lib2 = { writes: true, docs: (k) => (k === 'worldmap' ? docs : []), saveDoc: async (kind, data, id) => { docs.splice(0, docs.length, { id: id ?? 'doc-2', data }); return { id: id ?? 'doc-2', data }; } };
-    const asked = [];
-    const compute = async (previous, full) => { asked.push([previous === undefined ? 'none' : 'stored', full]); return g; };
-    const p1 = await ST.layoutPass(lib2, { full: true, save: true }, compute);
-    const done1 = await p1.saved;
-    const p2 = await ST.layoutPass(lib2, { full: false, save: true }, compute);
-    check('Step 3 · 8: a full pass ignores the stored layout and, once saved, fulfils the request; the next pass starts from the stored layout', [asked, done1, await p2.saved], [[['none', true], ['stored', false]], true, false]);
-    const failing = { ...lib2, docs: () => [], saveDoc: async () => { throw new Error('offline'); } };
-    check('Step 3 · 8: a full pass whose save fails keeps the request', await (await ST.layoutPass(failing, { full: true, save: true }, compute)).saved, false);
-  }
-  const { readFile } = await import('node:fs/promises');
-  /* 2026-11-24 — die Gestalt liegt im Kern der Karte (`mapCore.ts`, `useMapLook`). */
-  const src = await readFile('src/app/cogita/worldmap/mapCore.ts', 'utf8');
-  check('Step 3 · 8: the map resets the request once the pass is laid and saved', /layoutPass\(/.test(src) && /setRelay\(\(r\) => \(r === asked \? 0 : r\)\)/.test(src), true);
-}
 
 console.log(`\ntimings ${JSON.stringify(timings)}`);
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -72,7 +72,7 @@ export interface WorldInput {
 export const ISSUE_CODES = [
   'cycle', 'dangling', 'partAndPrerequisite', 'partOfSeveral', 'flowNoPlaces', 'unknownCondition', 'unreachableSteps',
   'flowStartsLate', 'membersNotDetoured', 'requiresSiblingPrerequisite', 'placesWithoutLine', 'cardsWithoutSlide', 'cardsTaughtByUnit',
-  'lineStartsMid', 'noRoute', 'mislabelledRegion', 'unitMissing'
+  'lineStartsMid', 'noRoute', 'unitMissing'
 ] as const;
 type IssueCode = (typeof ISSUE_CODES)[number];
 

@@ -1,8 +1,8 @@
 {
   "panel": {
-    "title": "Sprawdzenie widoku",
-    "intro": "Dlaczego coś nie pojawia się w tym widoku (widzą to tylko autorzy).",
-    "none": "Nic do zgłoszenia: wszystko, co podają wskazówki mapy, pojawia się w widoku."
+    "title": "Sprawdzenie mapy",
+    "intro": "Dlaczego coś nie pojawia się na tej mapie (widzą to tylko autorzy).",
+    "none": "Nic do zgłoszenia: wszystko, co podają wskazówki mapy, pojawia się na mapie."
   },
   "more": {
     "one": "{list} i jeszcze {count}",

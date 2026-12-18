@@ -126,6 +126,7 @@
       "one": "{count} jetzt offen",
       "other": "{count} jetzt offen"
     },
+    "failed": "Die Karte dieser Welt ließ sich nicht aufbauen.",
     "trail": "Zurück auf dem Weg",
     "trailClose": "Weg zurück schliessen",
     "laneKnown": "nichts Neues — seine Karten sitzen schon",

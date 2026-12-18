@@ -114,20 +114,6 @@ check('read: "title" is the question when "name" is missing; a closing slide; at
     [len.slides > 0, len.questions >= 2, len.cards === (world.places.get('s1854')?.cards.length ?? -1)], [true, true, true]);
 }
 
-/* -- Wegweiser ------------------------------------------------------------------------------------------------------------------- */
-{
-  const jn = [...lines.junctions.values()].find((j) => j.line === 'f/L4' && j.step === bosko.fork);
-  const scene = {
-    home: { x: 0, y: 0, r: 20 }, byId: new Map([['s1855', { id: 's1855', x: 100, y: 50, r: 28 }], ['becchi', { id: 'becchi', x: -50, y: 10, r: 28 }]]),
-    junctions: jn === undefined ? [] : [{ id: jn.id, x: 300, y: 300, r: 6 }], lanes: []
-  };
-  const signs = P.signsOf([WHY, WHO, P.readPath('p/off', { name: 'x', anchors: ['nowhere'], steps: [{ place: 'becchi' }] })], scene, lines);
-  const at = (k) => signs.find((s) => s.key === k);
-  check('signs: one at home with both paths, one next to 1855 (right of the pillar), one at the fork node; an anchor not on the map gets none',
-    [at('home')?.paths, at('p:s1855')?.paths, at('p:s1855').x > 100 && Math.hypot(at('p:s1855').x - 100, at('p:s1855').y - 50) < 60, jn !== undefined && at(`t:f/L4#${bosko.fork}`)?.paths.join(), signs.some((s) => s.key === 'p:nowhere')],
-    [['p/why', 'p/who'], ['p/why'], true, 'p/why', false]);
-}
-
 /* -- Prüfung -------------------------------------------------------------------------------------------------------------------- */
 {
   const flowSteps = (id) => { const f = bosko.input.flows.find((x) => x.id === id); return f === undefined ? undefined : new Set(f.graph.nodes.map((n) => n.id)); };

@@ -1,51 +1,27 @@
 /**
- * 2026-11-12 (Prompt 25) — WEGE ZU EINER FRAGE auf der Weltkarte (die Regeln: `wmPaths.ts`):
+ * 2026-11-12 (Prompt 25) — WEGE ZU EINER FRAGE auf der Weltkarte (die Regeln: `wmPaths.ts`). Seit der einen Karte steht der Weg als
+ * Feld der Karte selbst (`regions/RegionsView.tsx`, Titel, Schritte, Abschluss); hier bleiben seine Handlungen:
  * <code>
- *   PathList    die Fragen an einer Stelle (am Haus alle: „Czego chcesz się dowiedzieć?"), jede ein Knopf
- *   PathPanel   eine Frage: nur die eine Handlung — „Odkryj" (geführt wie „Prowadź mnie tutaj"; sind die Schritte gegangen, der
- *               Abschluss) oder, erledigt, „Powtórz" (umrandet); danach „Głębiej", wenn es einen tieferen Weg gibt
+ *   PathActions   nur die eine Handlung — „Odkryj" (geführt wie „Prowadź mnie tutaj"; sind die Schritte gegangen, der Abschluss)
+ *                 oder, erledigt, „Powtórz" (umrandet); danach „Głębiej", wenn es einen tieferen Weg gibt
  * </code>
- * 2026-11-12 (Eigentümer: „alles steht auf der Karte, es soll nicht ausgeschrieben werden") — keine Liste der Schritte, keine Längen,
- * kein Versprechen im Feld: der gewählte Weg leuchtet auf der Karte, seine Schritte mit ihrem Stand stehen dort.
+ * 2026-11-12 (Eigentümer: „alles steht auf der Karte, es soll nicht ausgeschrieben werden").
  */
 
 import type { T } from '../../core/i18n';
-import { PanelTop } from './WorldPanels';
 import { pathStatus, stepsDone, type PathCtx, type PathStatus, type QPath } from './wmPaths';
 import './worldmap.css';
 
-/** Das Zeichen des Standes (auch auf dem Wegweiser): leer · halb · Haken. */
+/** Das Zeichen des Standes: leer · halb · Haken. */
 function StatusMark({ status, t }: { status: PathStatus; t: T }) {
   return <span className={`cg-wm-qmark is-${status}`} title={t(`cogitaWorld.paths.status.${status}`)} aria-label={t(`cogitaWorld.paths.status.${status}`)} data-world-path-status={status} />;
 }
 
-/** Die Fragen an einer Stelle: jede ein ganzer Knopf — offene voll, erledigte umrandet. */
-export function PathList({ paths, pctx, t, onOpen, title = null }: { paths: readonly QPath[]; pctx: PathCtx; t: T; onOpen: (id: string) => void; title?: string | null }) {
-  if (paths.length === 0) return null;
-  return (
-    <section className="cg-wm-qlist" aria-label={title ?? t('cogitaWorld.paths.hereTitle')} data-world-path-list={paths.length}>
-      {title !== null && <h4 className="cg-wm-qhead">{title}</h4>}
-      <div className="cg-wm-qbtns">
-        {paths.map((p) => {
-          const status = pathStatus(pctx, p);
-          return (
-            <button key={p.id} type="button" className={status === 'done' ? 'wk-btn wk-btn-line cg-wm-qbtn' : 'wk-btn cg-wm-qbtn'} onClick={() => onOpen(p.id)}
-              title={t(`cogitaWorld.paths.status.${status}`)} data-world-path-open={p.id} data-world-path-status={status}>
-              {p.title}
-            </button>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-export function PathPanel({ path, pctx, t, canLearn, onClose, onGo, onCheck, onRepeat, deeper, onOpen }: {
+export function PathActions({ path, pctx, t, canLearn, onGo, onCheck, onRepeat, deeper, onOpen }: {
   path: QPath;
   pctx: PathCtx;
   t: T;
   canLearn: boolean;
-  onClose: () => void;
   /** „Odkryj": geführt den Weg entlang. */
   onGo: () => void;
   /** Den Abschluss beginnen (null: kein Abschluss). */
@@ -59,8 +35,8 @@ export function PathPanel({ path, pctx, t, canLearn, onClose, onGo, onCheck, onR
   const status = pathStatus(pctx, path);
   const ready = stepsDone(pctx, path);
   return (
-    <section className="cg-wm-panel cg-wm-qpanel" data-world-panel="path" data-world-path={path.id} data-world-path-state={status}>
-      <PanelTop t={t} onClose={onClose} title={<><StatusMark status={status} t={t} /> {path.title}</>} />
+    <div className="cg-wm-qpanel" data-world-panel="path" data-world-path={path.id} data-world-path-state={status}>
+      <p className="rg-state"><StatusMark status={status} t={t} /> {t(`cogitaWorld.paths.status.${status}`)}</p>
       {canLearn && (
         <div className="wk-actions cg-wm-qactions">
           {status !== 'done' && (ready && onCheck !== null
@@ -72,6 +48,6 @@ export function PathPanel({ path, pctx, t, canLearn, onClose, onGo, onCheck, onR
           )}
         </div>
       )}
-    </section>
+    </div>
   );
 }

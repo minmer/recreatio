@@ -581,7 +581,7 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   const nameOf = (id: string): string => (byId.has(id) || lib.entity(id) !== undefined ? labelOf(id) : flows.get(id)?.name ?? id);
   const mapIssue = (i: WmIssue) => {
     const names = listOf(i.ids.map(nameOf));
-    const message = t(`cogitaWorld.issue.${i.code}`, { ...(i.data ?? {}), count: typeof i.data?.count === 'number' ? i.data.count : i.ids.length, names: i.code === 'mislabelledRegion' ? nameOf(i.ids[0] ?? '') : names });
+    const message = t(`cogitaWorld.issue.${i.code}`, { ...(i.data ?? {}), count: typeof i.data?.count === 'number' ? i.data.count : i.ids.length, names });
     const first = i.ids[0];
     const what = first === undefined ? undefined : flows.has(first) ? flowRef(first) : byId.has(first) ? ref(first) : undefined;
     add({ code: `map.${i.code}`, weight: i.level === 'error' ? 'must' : i.level === 'warning' ? 'should' : 'info', message, fix: t('worldChecks.map.fix'), ...(what === undefined ? {} : { entity: what }) });

@@ -1,9 +1,6 @@
 {
   "menu": {
-    "view": "View",
-    "classic": "classic",
-    "regions": "regions (test)",
-    "debug": "Region check (for authors)"
+    "debug": "Map check (for authors)"
   },
   "crumbs": {
     "label": "Where you are",
@@ -96,7 +93,7 @@
     "connector": "wide band across a border — prerequisites between regions (wider = more, chevrons: which way)",
     "start": "Start — where the world begins",
     "border": "lines — region borders (deeper ones appear as you come closer)",
-    "heightDiscs": "height = work ahead: first the discs (towers still missing below it), on them its own cards — as on the classic map",
+    "heightDiscs": "height = work ahead: first the discs (towers still missing below it), on them its own cards",
     "road": "pale line — a self-study road (background)",
     "lead": "bright line — the whole way to the chosen tower, from what you know (or from Start)",
     "route": "coloured line with a flag — an episode or a lesson from its start",

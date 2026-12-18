@@ -1,9 +1,6 @@
 {
   "menu": {
-    "view": "Widok",
-    "classic": "klasyczny",
-    "regions": "regiony (test)",
-    "debug": "Sprawdzenie regionów (dla autorów)"
+    "debug": "Sprawdzenie mapy (dla autorów)"
   },
   "crumbs": {
     "label": "Gdzie jesteś",
@@ -98,7 +95,7 @@
     "connector": "szeroki pas przez granicę — wymagania między regionami (szerszy = więcej, strzałki: skąd dokąd)",
     "start": "Start — tu zaczyna się świat",
     "border": "linie — granice regionów (głębsze pojawiają się z bliska)",
-    "heightDiscs": "wysokość = praca przed tobą: najpierw krążki (wieże, których jeszcze brakuje), na nich własne karty — jak na mapie klasycznej",
+    "heightDiscs": "wysokość = praca przed tobą: najpierw krążki (wieże, których jeszcze brakuje), na nich własne karty",
     "road": "blada linia — droga samodzielnej nauki (tło)",
     "lead": "jasna linia — cała droga do wybranej wieży, od tego, co umiesz (albo od Startu)",
     "route": "kolorowa linia z chorągiewką — odcinek albo lekcja od swojego początku",

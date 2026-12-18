@@ -41,45 +41,41 @@ import { useWorlds, WorldsSection } from '../WorldLinks';
 import { FlagIcon } from '../WorldMap';
 import { holdStore } from '../worldPlay';
 import { crossRefsIn, resolveCross } from '../worlds';
-import { OwnWorldSettings, PillarSlider, FullConquerSheet } from './WorldLevels';
+import { PillarSlider, FullConquerSheet } from './WorldLevels';
 import { FinishShow } from './WorldFinish';
-import { PathList, PathPanel } from './WorldPaths';
-import { PathLayerSteps, TowerLayers } from '../worksheet/LayerLinks';
-import { isPathTarget, PATH_DONE, PATH_TARGET, pathOfTarget, pathPlan, pathCards, pathStatus, readPath, signsOf, stepsDone, flowSections, type PathCtx, type QPath } from './wmPaths';
+import { PathActions } from './WorldPaths';
+import { PathLayerSteps } from '../worksheet/LayerLinks';
+import { anchorKey, flowSections, isPathTarget, PATH_DONE, PATH_TARGET, pathOfTarget, pathPlan, pathCards, pathStatus, readPath, stepsDone, type PathCtx, type QPath } from './wmPaths';
 import { flightsOf, PLAY_AFTER_MS, WorldFlight, type Flight } from './WorldFlight';
 import { inviteWanted, WorldInvite } from './WorldInvite';
 import { useRunFit } from './wmRunFit';
-import { HomePanel, JunctionPanel, NavPanel, PanelTop, PlacePanel, requiredTowers, SectionPanel, stepText, type PanelActions, type PanelCtx, homeRepeatPool, keptRepeatAt } from './WorldPanels';
-import { WorldPillars, type PillarsHandle, type PlayEvent } from './WorldPillars';
+import { NavPanel, stepText, type PanelActions, type PanelCtx, homeRepeatPool, keptRepeatAt } from './WorldPanels';
+import type { PlayEvent } from './WorldPillars';
 import { WorldRun } from './WorldRun';
 import { unitMap } from '../variants';
 import { NextView, PartIcon, StepSheet } from './WorldWay';
-import { oklch } from './wmColors';
+import { lineColours } from './wmColors';
 import { outerStep } from './wmLines';
 import { finishStats, RIGHT, type FinishSnap } from './wmFinish';
-import { directAfter, followPlan, keepNav, keepQuiet, keepRefreshed, keptNav, keptQuiet, keptRefreshed, navMarks, refreshedNow, REVIEW_QUIET, stepKey, withoutSkipped, type NavSession, type Timetable } from './wmNav';
-import { nodeFocus, routeFocus, sectionFocus } from './wmFocus';
+import { directAfter, followPlan, keepNav, keepQuiet, keepRefreshed, keptNav, keptQuiet, keptRefreshed, refreshedNow, REVIEW_QUIET, stepKey, withoutSkipped, type NavSession, type Timetable } from './wmNav';
+import { routeFocus } from './wmFocus';
 import { PLACED_PREFIX } from './wmPlacement';
-import { plan as planRoute, type Plan, type PlanStep } from './wmPlan';
+import { plan as planRoute, type PlanStep } from './wmPlan';
 import { effectiveWorldFor, reportDueFor } from './wmReview';
 import { levelsByPlace, type LevelRule } from './wmRuns';
-import { sceneOf } from './wmScene';
 import { reviewable, stateOf, type LearnerInput } from './wmState';
 import { useServerRuns } from './useServerRuns';
 import { HOME } from './wmTypes';
-import { diffPlaces, dueOf, keepMode, keptMode, litPlaces, packPlace, readyNow, shownOfPlace, WORLD_MODES, type WorldMode, type WorldPlayback } from './wmViews';
-import { keepSlice, keptSlice, SLICE_FROM, validSlice, worldTags } from './wmTags';
-import { reachableTags, startTag, tagCount } from '../tags';
-import { TagSlicePicker } from './WorldTags';
+import { diffPlaces, dueOf, keepMode, keptMode, litPlaces, packPlace, shownOfPlace, WORLD_MODES, type WorldMode, type WorldPlayback } from './wmViews';
 import { MapMenu } from './MapMenu';
 import { useLoadedParts } from './useLoadedParts';
-import { RegionsView } from './regions/RegionsView';
+import { RegionsView, type MapChosen, type MapViewHandle } from './regions/RegionsView';
+import type { LayerItem } from './regions/rgView';
 import { useRegionsData } from './regions/useRegionsData';
 import { EPISODE_POSITION } from '../layers/layers';
 import { askParts, scopeOf } from '../worldScope';
-import { partName } from '../WorldParts';
 import { useClassSelect } from './ClassSelect';
-import { MapFullLeave, MapStartsFull, useFullScreen, useFullWorld, useMapLook, useShownWorld } from './mapCore';
+import { MapFullLeave, MapStartsFull, useFullScreen, useFullWorld, useShownWorld } from './mapCore';
 import { composeModes } from './mapMode';
 import { useAuthorMode } from './modes/authorMode';
 import { classSelectMode } from './modes/classSelectMode';
@@ -93,7 +89,6 @@ import { useFollowing, useFollowViewMode } from './modes/followViewMode';
 import { useFollowView } from '../follow/followView';
 import { learnerButtons, learnerMode } from './modes/learnerMode';
 import { useTeacherMode } from './modes/teacherMode';
-import { tourMode, useTour } from './modes/tourMode';
 import './worldmap.css';
 
 /* Wie im Krajobraz: was der Zähler der Punkte über der Karte nicht zeigt (gross / klein). */
@@ -109,8 +104,8 @@ type Running =
   | { readonly kind: 'run'; readonly key: string; readonly place: string };
 
 /* 2026-11-12 (Prompt 25) — dazu ein Wegweiser (mehrere Fragen an einer Stelle) und ein Weg zu einer Frage. */
-type Chosen = { readonly kind: 'place' | 'section' | 'home' | 'junction' | 'sign' | 'qpath'; readonly id: string };
-
+/** Die Karte meldet, was gewählt ist (`MapChosen`): ein Turm, ein Weg, ein Gebiet, ein Ding der Schichten, ein Weg zu einer Frage. */
+const NO_SLICE: readonly string[] = [];
 
 export interface WorldLandscapeProps {
   readonly view: ViewDoc;
@@ -307,19 +302,15 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goal, state]);
 
-  /* -- Farben und Gestalt (der Kern der Karte, `mapCore.ts`) -------------------------------------------------------------- */
-  const look = useMapLook(lib, view, world, lines, lang, dark, writes);
-  const { keys, placeColour, colours, geometry, geometryRuns } = look;
-  /* Der erste Wegweiser für den Rundgang (aus dem letzten Bild — die Wegweiser werden weiter unten gerechnet). */
-  const signKeyRef = useRef<string | null>(null);
+  /* -- Die eine Karte: die Farben der Linien und die Insel (`regions/`) ----------------------------------------------------------- */
+  const colours = useMemo(() => lineColours(lines, dark ? 'dark' : 'light'), [lines, dark]);
+  const rgData = useRegionsData({ active: true, lib, world, lines, cards, paths });
+  const rgStoryAt = useMemo(() => (learner === null ? undefined : (id: string) => positionFor(progress?.positions, { id: EPISODE_POSITION(id) })), [learner, progress]);
 
   /* -- Namen ------------------------------------------------------------------------------------------------------------- */
   const nameOf = useCallback((id: string): string => {
     if (id === HOME) return t('cogitaWorld.map.start');
     if (isPathTarget(id)) return pathById.get(pathOfTarget(id))?.title ?? id;
-    /* 2026-11-10 — eine Gabelung oder ein Tor heisst nach seiner Linie. */
-    const jn = lines.junctions.get(id);
-    if (jn !== undefined) return t(jn.kind === 'gate' ? 'cogitaWorld.map.gateOf' : 'cogitaWorld.map.forkOf', { line: lines.lines.get(jn.line)?.name ?? '' });
     return world.places.get(id)?.label ?? world.blocks.get(id)?.label ?? world.entries.get(id)?.label ?? lines.lines.get(id)?.name ?? flowById.get(id)?.name ?? id;
   }, [world, lines, flowById, t, pathById]);
 
@@ -367,36 +358,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     if (isPathTarget(nav.target)) { const p = pathById.get(pathOfTarget(nav.target)); return p === undefined ? null : pathPlan(pctx, p, nav.choices, refreshed).steps; }
     return world.places.has(nav.target) ? planRoute(state, nav.target, { choices: nav.choices, refreshed }).steps : null;
   }, [nav, state, world, pathById, pctx, refreshed]);
-  /*
-    -- 2026-11-22 (Änderungspaket C2) — DER AUSSCHNITT NACH TAG (`wmTags.ts`): der Lernende wählt einen Tag, die Karte baut und zeichnet nur
-    die Türme unter ihm (und den Weg einer laufenden Navigation); Insel und Lage bleiben die der ganzen Welt. Gemerkt je Widok auf diesem
-    Gerät. Ohne gemerkte Wahl öffnet eine sehr grosse Welt (`SLICE_FROM`) auf dem Tag, unter dem gerade am meisten zu tun ist.
-  */
-  const tagNet = useMemo(() => worldTags(world), [world]);
-  const [slicePathKept, setSlicePathKept] = useState<string[] | null>(() => keptSlice(memo));
-  const placeReach = useCallback((id: string): boolean => { const ps = state.places.get(id); return ps !== undefined && (ps.conquered || ps.saturation !== 'never' || ps.level > 0 || readyNow(state, id)); }, [state]);
-  const reachTags = useMemo(() => reachableTags(tagNet, placeReach), [tagNet, placeReach]);
-  const slicePath = useMemo((): readonly string[] => {
-    if (tagNet.tags.size === 0) return [];
-    if (slicePathKept !== null) return validSlice(tagNet, slicePathKept);
-    if (world.places.size < SLICE_FROM) return [];
-    const first = startTag(tagNet, reachTags, (id) => { const ps = state.places.get(id); return ps !== undefined && !ps.conquered && ps.saturation !== 'never'; }, (id) => readyNow(state, id));
-    return first === null ? [] : [first];
-  }, [tagNet, slicePathKept, world, reachTags, state]);
-  const setSlicePath = (path: readonly string[]) => { setSlicePathKept([...path]); keepSlice(memo, path); };
-  const sliceTag = slicePath[slicePath.length - 1] ?? null;
-  const slice = useMemo((): ReadonlySet<string> | null => {
-    if (sliceTag === null) return null;
-    const out = new Set(tagNet.below(sliceTag));
-    if (navPlan !== null) for (const id of [...navPlan.places, navPlan.target]) if (world.places.has(id)) out.add(id);
-    return out;
-  }, [sliceTag, tagNet, navPlan, world]);
-  const scene = useMemo(() => (geometry === null ? null : sceneOf(world, lines, state, geometry, { placeColour, lineColour: colours, fallback: oklch(0.5, 0.05, 250), only: slice })), [world, lines, state, geometry, placeColour, colours, slice]);
-  const parts = useLoadedParts(lib, partScope, scene, t);
-  const [ghostNote, setGhostNote] = useState<{ readonly label: string; readonly part: string } | null>(null);
-  /* Je Tag: erobert / alle Türme unter ihm. */
-  const tagCounts = useMemo(() => new Map(tagNet.order.map((id) => [id, tagCount(tagNet, id, (x) => state.places.get(x)?.conquered === true)] as const)), [tagNet, state]);
-  const countOfTag = (id: string) => tagCounts.get(id) ?? { done: 0, total: 0 };
+  const parts = useLoadedParts(lib, partScope, t);
   /* 2026-11-10 — angehalten, nicht vergessen; am Ziel ist der Weg zu Ende. */
   const pauseNav = () => setNav((n) => (n === null || (navPlan !== null && navPlan.steps.length === 0) ? null : { ...n, paused: true }));
   /*
@@ -404,10 +366,6 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     Karte; von dort gehe ich zum nächsten Teil") — der Weg ist zu sehen (nach dem Doppelklick, nach jedem Teil).
   */
   const [overview, setOverview] = useState(false);
-  /* Doppelklick auf freien Boden: die ganze Karte ohne Weg, bis wieder etwas gewählt ist. */
-  const [plain, setPlain] = useState(false);
-  /* 2026-11-10 — der Schritt des Weges, den man sich auf der Karte zeigen liess. */
-  const [peek, setPeek] = useState<string | null>(null);
   /* Der Fahrplan merkt, was erledigt ist (eine gewählte Abzweigung ist es nicht). */
   const ttRef = useRef<{ tt: Timetable | null; nav: NavSession | null }>({ tt: null, nav: null });
   const tt = useMemo((): Timetable | null => {
@@ -417,17 +375,12 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     ttRef.current = { tt: next, nav };
     return next;
   }, [navPlan, nav]);
-  const marks = useMemo(() => (tt === null ? null : navMarks(tt, lines)), [tt, lines]);
 
   /* -- Was die Felder auslösen ------------------------------------------------------------------------------------------- */
   const [running, setRunning] = useState<Running | null>(null);
-  const [chosen, setChosen] = useState<Chosen | null>(null);
-  /*
-    2026-12-17 (test, Eigentümer: „zum Vergleichen neben der klassischen") — WELCHE ANSICHT: die klassische Karte oder die Regionen
-    (`regions/RegionsView.tsx`). Nur in dieser Sitzung (React-Stand), nirgends gemerkt: jedes Öffnen zeigt die klassische.
-  */
-  const [mapView, setMapView] = useState<'classic' | 'regions'>('classic');
-  const [regionDebug, setRegionDebug] = useState(false);
+  const [chosen, setChosen] = useState<MapChosen | null>(null);
+  /* Authors only: the map check (regions, sources, the layers' warnings) under the map. */
+  const [mapCheck, setMapCheck] = useState(false);
   /* 2026-11-25 — als Verzeichnis: was gewählt ist, geht hinaus (ein Abschnitt als sein Pfad). */
   const pickRef = useRef(onPick);
   pickRef.current = onPick;
@@ -438,16 +391,20 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     else if (chosen.kind === 'section') { const line = lines.sections.get(chosen.id)?.line; if (line !== undefined) out({ kind: 'path', flow: line }); }
     else if (chosen.kind === 'qpath') out({ kind: 'qpath', id: chosen.id });
   }, [chosen]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [mine, setMine] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const pillars = useRef<PillarsHandle | null>(null);
-  /* 2026-11-22 (C2) — ein anderer Tag: die Kamera zeigt den neuen Ausschnitt ganz (nicht beim ersten Bild: dort gilt die gemerkte). */
-  const sliceSeen = useRef<string | null | undefined>(undefined);
-  useEffect(() => {
-    if (scene === null) return;
-    if (sliceSeen.current !== undefined && sliceSeen.current !== sliceTag) pillars.current?.fit();
-    sliceSeen.current = sliceTag;
-  }, [sliceTag, scene]);
+  const mapRef = useRef<MapViewHandle | null>(null);
+  /* Where the map was when it was last shown (it is not mounted while a story or cards run): it opens there again. */
+  const lastChosen = useRef<MapChosen | null>(null);
+  const onChoose = useCallback((c: MapChosen | null) => {
+    lastChosen.current = c;
+    setChosen((prev) => (prev?.kind === c?.kind && prev?.id === c?.id ? prev : c));
+  }, []);
+  /* Ask the map to go somewhere; while it is not mounted (a story runs) it goes there when it is shown again. */
+  const pendingShow = useRef<{ readonly kind: 'place' | 'section' | 'region' | 'qpath'; readonly id: string } | null>(null);
+  const showOnMap = (kind: string, id: string) => {
+    if (kind !== 'place' && kind !== 'section' && kind !== 'region' && kind !== 'qpath') return;
+    if (mapRef.current !== null) mapRef.current.show(kind, id); else pendingShow.current = { kind, id };
+  };
   const cardByKey =useMemo(() => new Map(cards.map((c) => [c.key, c] as const)), [cards]);
   const cardsOf = (keysOf: readonly string[]): Card[] => keysOf.map((k) => cardByKey.get(k)).filter((c): c is Card => c !== undefined && !(progress?.suspended.has(c.key) ?? false));
   /**
@@ -500,8 +457,6 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     setOverview(true);
     setAskNext(false);
     setLastDone(null);
-    setPlain(false);
-    setChosen(null);
     setNav({ target, choices, ...(same && nav.skipped !== undefined ? { skipped: nav.skipped } : {}) });
   };
   /* 2026-11-14 — einen Schritt überspringen (vor ihm oder mitten in ihm): er gilt als vorbei, die Kette zeigt ihn mit ↷. */
@@ -579,8 +534,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     run: (place) => { setNote(null); setRunning({ kind: 'run', key: `run:${place}:${Date.now()}`, place }); },
     /* 2026-11-14 — wer sich zu einem Turm führen lässt, hat ihn zum Ziel (wie der Doppelklick). */
     lead: (target, via) => { if (world.places.has(target)) setGoal(target); lead(target, via); },
-    show: (kind, id) => { setChosen({ kind, id }); if (kind === 'place') pillars.current?.focus(id); },
-    peek: (ids) => setPeekRoad(ids),
+    show: (kind, id) => showOnMap(kind, id),
     ...(onOpen === undefined ? {} : { open: onOpen })
   };
   /* 2026-11-22 (Part B) — die Klasse: ⚙, „Prowadzę / Uczę się", „Prowadź tutaj" / „Zadaj", die Zadania (`lesson/MapClassTools.tsx`). */
@@ -642,7 +596,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   /* 2026-12-07 — die Seite der Klasse: gleich die ganze Seite, ohne die Frage danach (einmal je Öffnen). */
   const startsFull = useContext(MapStartsFull) && !following && onPick === null;
   const startedFull = useRef(false);
-  useEffect(() => { if (startsFull && scene !== null && !startedFull.current) { startedFull.current = true; enterFull('page'); } }, [startsFull, scene !== null]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (startsFull && rgData !== null && !startedFull.current) { startedFull.current = true; enterFull('page'); } }, [startsFull, rgData !== null]); // eslint-disable-line react-hooks/exhaustive-deps
   /* 2026-12-13 — aus dem Spiel heraus (×, Esc) zurück zur Seite, wenn der Öffnende das will (`MapFullLeave`). */
   const leaveFull = useContext(MapFullLeave);
   const wasFull = useRef(false);
@@ -713,7 +667,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       const passed = ck.keys.every((k) => { const m = (learner?.marks(k) ?? []).filter((x) => x.at >= ck.at); return m.length > 0 && m[m.length - 1]!.correctness >= RIGHT; });
       if (passed && learner !== null) void learner.keepPathDone(ck.path, Date.now()).catch(() => undefined);
       setNote(t(passed ? 'cogitaWorld.paths.passed' : 'cogitaWorld.paths.notPassed'));
-      setChosen({ kind: 'qpath', id: ck.path });
+      showOnMap('qpath', ck.path);
       if (nav !== null && nav.target === `${PATH_TARGET}${ck.path}` && passed) setNav(null);
     }
     /*
@@ -725,7 +679,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     lastTravel.current = null;
     if (went !== null && ck === null && tt === null) {
       const to = lines.sections.get(went)?.to;
-      if (to !== undefined && world.places.has(to)) { setChosen({ kind: 'place', id: to }); pillars.current?.glide('place', to); }
+      if (to !== undefined && world.places.has(to)) showOnMap('place', to);
     }
     /* 2026-11-10 (Eigentümer: „eine vorbereitete Welt") — nach einem Teil im Vollbild die Karte (sie zeigt, was sich änderte), darüber die Seite des Weges. */
     setFullTab((x) => (x === 'run' ? 'map' : x));
@@ -749,8 +703,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     setNote(null);
     setRunning({ kind: 'cards', key: `check:${Date.now()}`, source: { plan: readPlan(free, { mode: 'once', order: 'general', pick: 'next' }), cards, title } });
   };
-  /* 2026-11-22 (C2) — mit einem gewählten Tag: nur die Türme unter ihm. */
-  const checkAll = () => { setMode('gaps'); runOnce(sliceTag === null ? SC.checkTitle(baseName) : SC.checkTitle(`${baseName} · ${tagNet.tags.get(sliceTag)?.label ?? ''}`), selfCheckCards(cards, slice ?? placeIds)); };
+  const checkAll = () => { setMode('gaps'); runOnce(SC.checkTitle(baseName), selfCheckCards(cards, placeIds)); };
   const fillGaps = gapsNow.gaps.size === 0 ? null : () => runOnce(SC.fillTitle(baseName), fillCards(cards, gapsNow.gaps, gapsNow.checked, Date.now().toString(36)));
   /* Die Liste aller Orte (für die Tastatur): erst beim Öffnen gebaut. */
   const [listOpen, setListOpen] = useState(false);
@@ -797,15 +750,22 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     return () => window.clearTimeout(id);
   }, [arrival]);
   const playHeld = pendingFin || finished !== null;
-  const mapShown = running === null && scene !== null && (full === null || fullTab !== 'points');
+  const mapShown = running === null && rgData !== null && (full === null || fullTab !== 'points');
   /* 2026-11-10 (Eigentümer: „die Kamera fährt zum ersten Schritt, dann zum zweiten …") — sobald die Karte zu sehen ist, gleitet sie zum jetzigen Schritt. */
   const nowStep = tt?.upcoming[0];
   const nowKey = nowStep === undefined ? null : stepKey(nowStep);
   useEffect(() => {
     if (!mapShown || nowStep === undefined) return;
-    if (nowStep.kind === 'travel') pillars.current?.glide('section', nowStep.section); else pillars.current?.glide('place', nowStep.place);
+    if (nowStep.kind === 'travel') mapRef.current?.glide('section', nowStep.section); else mapRef.current?.glide('place', nowStep.place);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nur, wenn ein anderer Schritt dran ist oder die Karte wieder zu sehen ist
   }, [nowKey, mapShown]);
+  /* Something asked for while the map was away goes through as soon as it is shown. */
+  useEffect(() => {
+    const ask = pendingShow.current;
+    if (!mapShown || ask === null) return;
+    pendingShow.current = null;
+    mapRef.current?.show(ask.kind, ask.id);
+  }, [mapShown]);
   const back = useRef(true);
   if (!mapShown) back.current = true;
   const shownStore = shownKey(lib.libraryId, `world:${viewKey}`, learner === null ? 'me' : holderKey(learner.holder));
@@ -849,8 +809,6 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   }, [finished, state, levels, tt, progress, events, learner, rewards, eff.levels, lines]);
   /* Hat sich nichts getan, gibt es keine Seite — mit einem Weg steht dann gleich er da. */
   useEffect(() => { if (finStats !== null && !finStats.worth) { setFinished(null); if (tt !== null) setAskNext(true); } }, [finStats]); // eslint-disable-line react-hooks/exhaustive-deps
-  /* Der Weg zu einem gewählten Ort, der nicht gleich erreichbar ist (im Feld des Ortes, bevor man ihn beginnt). */
-  const wayPlan = useMemo(() => (chosen?.kind === 'place' && state.places.get(chosen.id)?.conquered === false ? planRoute(state, chosen.id) : null), [chosen, state]);
   const orderIndex = useMemo(() => new Map(world.order.map((id, i) => [id, i] as const)), [world]);
   const playSeq = useRef(0);
   const playback = useMemo((): WorldPlayback | null => {
@@ -911,11 +869,10 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   useEffect(() => {
     if (!mapShown || learner === null) return undefined;
     const id = window.setTimeout(() => {
-      const areas = new Map<string, boolean>();
       let conquered = 0;
-      for (const [pid, ps] of state.places) { const k = keys.get(pid) ?? pid; areas.set(k, (areas.get(k) ?? true) && ps.conquered); if (ps.conquered) conquered += 1; }
+      for (const ps of state.places.values()) if (ps.conquered) conquered += 1;
       const m = {
-        regions: [...areas.values()].filter(Boolean).length,
+        regions: (rgData?.map.regions ?? []).filter((r) => r.towers.every((id) => state.places.get(id)?.conquered === true)).length,
         map: state.places.size === 0 ? 0 : Math.floor((100 * conquered) / state.places.size),
         clean: cleanDays(cards, (key) => learner.marks(key, fpOf.get(key), rename), Date.now(), learner.spacing)
       };
@@ -928,149 +885,19 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapShown, state, learner, rewards]);
 
-  /* 2026-11-12 (Prompt 25) — die Wegweiser neben ihren Ankern, je mit dem Stand ihrer Wege (alle erledigt · einer begonnen · keiner). */
-  /*
-    2026-11-14 (Eigentümer: „die Wegweiser nur am Anfang einer Erzählung, wenn der Turm erobert ist und noch nicht alle Türme der
-    Erzählung erobert sind") — EIN WEGWEISER STEHT NUR, WO MAN JETZT LOSGEHEN KANN: ein Anker mitten in einer Erzählung rückt an ihren
-    Anfang (den Turm, an dem ihr Abschnitt beginnt); an einem Turm nur, wenn er erobert ist (am Haus und an Gabelungen immer); ein Weg,
-    dessen Schritte alle gegangen sind, hat keinen Wegweiser mehr (er bleibt am Haus in der Liste).
-  */
-  /*
-    2026-11-14 (Eigentümer: „die Wegweiser nur am Turm, an dem es losgeht — an keinem weiteren") — JE WEG EIN WEGWEISER: dort, wo sein
-    nächster offener Schritt beginnt (eine Erzählung an ihrem Anfang, ein Turm an ihm selbst; das Haus, wenn sie dort beginnt).
-  */
-  /* 2026-11-14 (Eigentümer: „am Anfang des ganzen Weges — am Turm, an dem er wirklich beginnt, nicht am jetzigen Schritt") */
-  const signPaths = useMemo(() => paths.filter((p) => !stepsDone(pctx, p)).map((p) => {
+  /* Die Fragen an einem Ort: die Wege, die dort beginnen (am Start `home`, an einem Turm `p:<id>`), solange ihre Schritte nicht alle gegangen sind. */
+  const pathsAt = (key: string): readonly QPath[] => paths.filter((p) => {
     const first = p.steps[0];
-    const at = first === undefined ? null : first.kind === 'place' ? first.place : lines.sections.get(flowSections(lines, first.flow, first.from)[0] ?? '')?.from ?? null;
-    const anchors = at === null ? [] : at === HOME ? [{ kind: 'home' as const }] : world.places.has(at) ? [{ kind: 'place' as const, place: at }] : [];
-    return { ...p, anchors };
-  }).filter((p) => p.anchors.length > 0), [paths, pctx, lines, world]);
-  const signs = useMemo(() => (scene === null ? [] : signsOf(signPaths, scene, lines).map((sg) => {
-    const st = sg.paths.map((id) => pathById.get(id)).filter((p): p is QPath => p !== undefined).map((p) => pathStatus(pctx, p));
-    const mine = sg.paths.map((id) => pathById.get(id)).filter((p): p is QPath => p !== undefined);
-    /* 2026-11-12 (Prompt 27) — wartet auf die Wahl: alle Schritte eines Weges gegangen, sein Abschluss offen; laut: Ziel oder geführt. */
-    const ready = mine.some((p) => pathStatus(pctx, p) !== 'done' && stepsDone(pctx, p));
-    const loud = sg.paths.some((id) => goal === `${PATH_TARGET}${id}` || nav?.target === `${PATH_TARGET}${id}`);
-    return { ...sg, ready, loud, off: sel.signOff(sg.paths), status: st.length > 0 && st.every((x) => x === 'done') ? 'done' as const : st.some((x) => x !== 'new') ? 'going' as const : 'new' as const };
-  })), [scene, signPaths, lines, pathById, pctx, goal, nav, sel.signOff]); // eslint-disable-line react-hooks/exhaustive-deps
-  signKeyRef.current = signs[0]?.key ?? null;
-  const pickSign = (key: string) => {
-    const sg = signs.find((x) => x.key === key);
-    if (sg === undefined) return;
-    /* 2026-11-12 (Eigentümer) — ein Wegweiser zeigt nur die Fragen, die man hier wählen kann (auch eine einzige), jede ein Knopf. */
-    setChosen({ kind: 'sign', id: key });
-  };
-  const pathsAt = (key: string) => (signs.find((x) => x.key === key)?.paths ?? []).map((id) => pathById.get(id)).filter((p): p is QPath => p !== undefined);
-
-  /* -- Zeigen: die Blase, der Weg, die Navigation ---------------------------------------------------------------------- */
-  const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
-  /*
-    2026-11-10 (Eigentümer: „der Weg über ein Ziel sieht anders aus als direkt gewählt" — „die Zahlen in Blase und Feld stimmen
-    überein") — EIN PLAN, EINE GESTALT: ob ein Turm angeklickt, überfahren oder als Ziel der Navigation gewählt ist — gezeigt wird
-    derselbe Plan (`wmPlan`), sein ganzer Weg als eine Linie; Blase und Feld zählen aus ihm. Bei einem eroberten Turm: der
-    kürzeste Weg vom Haus.
-  */
-  const planFor = useCallback((id: string) => (state.places.get(id)?.conquered === false ? planRoute(state, id) : null), [state]);
-  const hoverPlan = useMemo(() => (hover === null ? null : planFor(hover.id)), [hover, planFor]);
-  const wayOf = useCallback((id: string, pl: Plan | null): { next: readonly string[]; later: readonly string[] } | null => {
-    if (pl !== null) return { next: [...new Set(pl.route)], later: [] };
-    const r = state.routeTo(id);
-    return r === null ? null : { next: r, later: [] };
-  }, [state]);
-  /* 2026-11-14 — der gewählte Turm unter dem Zeiger zeigt weiter, was er gewählt zeigt (seine Wege weiter), nicht den Weg vom Haus. */
-  const hoverWay = useMemo(() => (hover === null || (chosen?.kind === 'place' && chosen.id === hover.id) ? null : wayOf(hover.id, hoverPlan)), [hover, hoverPlan, wayOf, chosen]);
-  /* Ein angeklickter Turm: sein Weg bleibt sichtbar, bis etwas anderes gewählt ist; die Navigation zu ihm: derselbe Weg. */
-  const chosenWay = useMemo(() => (chosen?.kind === 'place' ? (nav?.target === chosen.id && marks !== null ? { next: marks.next, later: marks.later } : wayOf(chosen.id, wayPlan))
-    : chosen?.kind === 'section' ? { next: [chosen.id], later: [] }
-      : chosen?.kind === 'junction' ? { next: lines.junctions.get(chosen.id)?.out ?? [], later: [] } : null), [chosen, wayOf, nav, marks, wayPlan, lines]);
-  const shownWay = hoverWay ?? chosenWay;
-  /* 2026-11-14 — ein Weg weiter unter dem Zeiger (im Feld eines eroberten Turms): nur er kräftig. */
-  const [peekRoad, setPeekRoad] = useState<readonly string[] | null>(null);
-  useEffect(() => { setPeekRoad(null); }, [chosen]);
-  /*
-    2026-11-14 (Eigentümer: „einfacher — nur die zwei Möglichkeiten als Knöpfe über dem Turm; wichtiger ist Odkryj") — EIN NOCH NICHT
-    EROBERTER TURM: kein Feld, über ihm „Odkryj" (voll) und „Zdobądź od razu" (umrandet), dazu ein kleines „⋯" für das Feld mit allem
-    Weiteren (Więcej o tym miejscu, Pytania tutaj, eigene Einstellungen).
-  */
-  const [placeMore, setPlaceMore] = useState(false);
+    if (first === undefined || stepsDone(pctx, p)) return false;
+    const at = first.kind === 'place' ? first.place : lines.sections.get(flowSections(lines, first.flow, first.from)[0] ?? '')?.from ?? null;
+    if (at === null) return false;
+    return anchorKey(at === HOME ? { kind: 'home' } : { kind: 'place', place: at }) === key && (at === HOME || world.places.has(at));
+  });
+  /* The roads of the running way: shown as the route of the map while nothing else is chosen. */
+  const wayRoute = useMemo(() => (navPlan === null ? null : [...routeFocus(navPlan, state, lines).remaining]), [navPlan, state, lines]);
   const [fullOf, setFullOf] = useState<string | null>(null);
-  useEffect(() => { setPlaceMore(false); }, [chosen]);
-  /* 2026-11-14 (Eigentümer: „auch alle anderen anklickbaren Teile: kurze Knöpfe darüber") — Turm, Haus, Gabelung, Pfad, Wegweiser. */
-  const floatKind = chosen === null ? null : chosen.kind === 'place' || chosen.kind === 'home' || chosen.kind === 'junction' ? 'place' as const : chosen.kind === 'section' ? 'section' as const : chosen.kind === 'sign' ? 'sign' as const : null;
-  const towerPlain = floatKind !== null && learner !== null && !placeMore;
   const [repeatAt, setRepeatAt] = useState(keptRepeatAt);
   const homePool = useMemo(() => homeRepeatPool(state), [state]);
-  /*
-    2026-11-10 (Eigentümer: „ist ein Ziel gewählt, zeigt die Karte den Weg — alles andere grau; Erledigtes dünn und gedämpft,
-    was noch offen ist, kräftig") — DER BLICK AUF DAS ZIEL: ein angeklickter Turm, der noch fehlt, oder das Ziel der Navigation.
-    (Beim Überfahren leuchtet nur sein Weg; grau wird die Karte erst bei einer Wahl.)
-  */
-  const chosenPath = chosen?.kind === 'qpath' ? pathById.get(chosen.id) ?? null : null;
-  const chosenPathPlan = useMemo(() => (chosenPath === null ? null : pathPlan(pctx, chosenPath)), [chosenPath, pctx]);
-  const focusPlan = chosen?.kind === 'place' ? (nav?.target === chosen.id ? navPlan : wayPlan) : chosen?.kind === 'qpath' ? (nav?.target === `${PATH_TARGET}${chosen.id}` ? navPlan : chosenPathPlan) : chosen === null ? navPlan : null;
-  /* Ein gewählter Pfad: der Weg über ihn zu seinem Turm (oder nur er). */
-  const laneFocus = useMemo(() => (chosen?.kind !== 'section' ? null
-    : sectionFocus(state, lines, chosen.id, (target, via) => planRoute(state, target, { choices: new Map([[target, via]]) }))), [chosen, state, lines]);
-  useEffect(() => { if (chosen !== null) setPlain(false); }, [chosen]);
-  const focus = useMemo(() => (plain ? null : laneFocus ?? (focusPlan !== null ? routeFocus(focusPlan, state, lines)
-    : chosen?.kind === 'junction' || (chosen?.kind === 'place' && state.places.get(chosen.id)?.conquered === true) ? nodeFocus(state, lines, chosen.id) : null)),
-  [plain, laneFocus, focusPlan, state, lines, chosen]);
-  const route = peekRoad !== null ? [...peekRoad] : hoverWay !== null ? hoverWay.next : plain ? null : focus !== null ? [...focus.remaining] : shownWay?.next ?? marks?.next ?? null;
-  const faint = peekRoad !== null ? (focus === null ? null : [...focus.remaining, ...focus.done].filter((x) => !peekRoad.includes(x))) : hoverWay !== null ? hoverWay.later : plain ? null : focus !== null ? [...focus.done]
-    : shownWay !== null
-      ? [...shownWay.later, ...(marks === null || (chosen?.kind === 'place' && nav?.target === chosen.id && hoverWay === null) ? [] : [...marks.next, ...marks.later])]
-      : marks?.later ?? null;
-  /*
-    2026-11-11 (Eigentümer: „die Beschreibung eines Pfades erscheint beim Überfahren, mit einer kleinen, dezenten Hervorhebung") —
-    DIE BLASE EINES PFADES: die Erzählung, von wo nach wo, Folien und Fragen, und was er jetzt bringt.
-  */
-  const [hoverLane, setHoverLane] = useState<{ id: string; x: number; y: number } | null>(null);
-  const laneBubble = (() => {
-    if (hoverLane === null || hover !== null) return null;
-    const s = lines.sections.get(hoverLane.id);
-    const st = state.sections.get(hoverLane.id);
-    if (s === undefined || st === undefined) return null;
-    const story = lines.lines.get(s.line)?.name ?? '';
-    const fresh = s.introduces.filter((k) => state.band(k) !== 'known').length;
-    const needs = (st.ticket.parts ?? []).filter((p) => !p.result.met).length > 0 || !st.open;
-    const status = st.travelled ? t('cogitaWorld.panel.travelled') : needs ? t('cogitaWorld.map.laneLocked') : fresh > 0 ? t('cogitaWorld.panel.newCards', { count: fresh }) : t('cogitaWorld.map.laneKnown');
-    const parts = [s.slides > 0 ? t('cogitaWorld.panel.slides', { count: s.slides }) : '', s.questions.length > 0 ? t('cogitaWorld.panel.questionsN', { count: s.questions.length }) : ''].filter(Boolean).join(' · ');
-    return (
-      <div className={`cg-wm-bubble${floatKind !== null ? ' is-below' : ''}`} ref={(el) => { if (el !== null) { el.style.left = `${hoverLane.x}px`; el.style.top = `${hoverLane.y}px`; } }} role="status" data-world-lane-bubble={s.id}>
-        <strong>{story === '' ? `${nameOf(s.from)} → ${nameOf(s.to)}` : story}</strong>
-        {story !== '' && <span>{nameOf(s.from)} → {nameOf(s.to)}</span>}
-        {parts !== '' && <span className="cg-muted">{parts}</span>}
-        <span className="cg-muted">{status}</span>
-      </div>
-    );
-  })();
-  const bubble = (() => {
-    if (hover === null || scene === null) return null;
-    const p = scene.byId.get(hover.id);
-    if (p === undefined) return null;
-    /* 2026-11-10 (Eigentümer: „ein gesperrter Turm erklärt sich selbst") — was er verlangt (auch mittelbar), offen oder gesperrt. */
-    const req = p.conquered ? [] : requiredTowers(state, p.id);
-    const missing = req.filter((x) => x.state !== 'done');
-    const open = missing.filter((x) => x.state === 'open').length;
-    const done = req.length - missing.length;
-    return (
-      <div className={`cg-wm-bubble${floatKind !== null ? ' is-below' : ''}`} ref={(el) => { if (el !== null) { el.style.left = `${hover.x}px`; el.style.top = `${hover.y}px`; } }} role="status" data-world-bubble={p.id}>
-        <strong>{p.label}</strong>
-        {/* 2026-11-10 — wie im Feld: die Karten des Turms selbst (was davor fehlt, zeigen seine Scheiben und die Zeile darunter). */}
-        <span>{p.conquered ? t('cogitaWorld.map.conquered') : t('cogitaWorld.map.cardsToGo', { count: p.own })}</span>
-        {/* 2026-11-10 (Eigentümer: „nur, was nötig ist") — gesperrt: wie viele Türme fehlen (welche, zeigt das Feld); sonst die Länge des Weges. */}
-        {missing.length > 0 && (
-          <span className="cg-wm-breq" data-world-bubble-required={missing.length} data-world-bubble-open={open} data-world-bubble-done={done}>
-            {t('cogitaWorld.map.needsFirst', { count: missing.length })} {t('cogitaWorld.map.reqOpen', { count: open })}
-          </span>
-        )}
-        {hoverPlan !== null && hoverPlan.steps.length > 0
-          ? <span className="cg-muted" data-world-bubble-parts={hoverPlan.steps.length}>{t('cogitaWorld.way.preview', { count: hoverPlan.steps.length })}</span>
-          : !p.conquered && hoverPlan !== null && hoverPlan.route.length === 0 && state.routeTo(p.id) === null ? <span className="cg-muted">{t('cogitaWorld.map.noRoute')}</span> : null}
-      </div>
-    );
-  })();
 
   /*
     Nach einem Teil: zuerst die Folie mit seinen Zahlen (über der Karte, ganz); dann — von selbst oder mit einem Klick — die Karte,
@@ -1079,7 +906,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const [flights, setFlights] = useState<{ readonly id: number; readonly list: readonly Flight[] } | null>(null);
   /* Was die Tafel brachte, fliegt beim Schliessen zur Karte: gemessen, solange die Tafel noch steht. */
   const flightsNow = (): Flight[] => {
-    const pb = lastPlay.current, pl = pillars.current, h = hostRef.current;
+    const pb = lastPlay.current, pl = mapRef.current, h = hostRef.current;
     if (pb === null || pl === null || h === null || finStats === null) return [];
     const src = (key: string) => {
       const el = h.querySelector(`[data-fin-src="${CSS.escape(key)}"]`);
@@ -1101,19 +928,18 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       onShow={(kind, id) => { toMapAfter(); act.show(kind, id); }}
       paused={tt !== null && finStats.just.length === 0 && (finStats.kind === 'story' || finStats.kind === 'cards')} tower={null} />
   ) : null;
-  const inviteOn = invite && full === null && running === null && scene !== null;
+  const inviteOn = invite && full === null && running === null && rgData !== null;
   /*
     -- 2026-11-24 — DIE MODI DER KARTE (`mapMode.ts`, `modes/`): wer gerade bestimmt, was die Karte zeigt und was ein Klick tut. -----
     Der Stand des Lernenden lebt hier; was davon auf die Karte geht, sagt `learnerMode`. Jede andere Lage ist ein eigener Modus.
   */
   /* FÜHREND (Tryb prowadzony, die Lehrerin): die Klassen im Menü, der Stand der Karte geht hinaus, die Leiste „Na żywo". */
-  const followHost = useFollowHostMode({ lib, me: leadMe, following, viewKey, state: { chosen, mode: shownMode, slice: slicePath }, quiet: sel.active });
-  const leading = followHost.leading;
+  const followHost = useFollowHostMode({ lib, me: leadMe, following, viewKey, state: { chosen, mode: shownMode, slice: NO_SLICE }, quiet: sel.active });
   /* GEFÜHRT: Modus, Gewähltes und Ausschnitt von der Lehrerin (nichts davon wird hier gemerkt). */
+  const [focusOn, setFocusOn] = useState<{ readonly kind: string; readonly id: string; readonly at: number } | null>(null);
   const followViewM = useFollowViewMode((map) => {
     if ((WORLD_MODES as readonly string[]).includes(map.mode)) setModeNow(map.mode as WorldMode);
-    setChosen(map.chosen === null ? null : { kind: map.chosen.kind as Chosen['kind'], id: map.chosen.id });
-    setSlicePathKept([...map.slice]);
+    setFocusOn(map.chosen === null ? null : { kind: map.chosen.kind, id: map.chosen.id, at: map.at });
   });
   /*
     2026-12-07 (Tryb prowadzony, „ab hier selbst") — die Lehrerin hat den Weg an IHRER Folie für alle geöffnet: hier öffnet er sich
@@ -1128,21 +954,9 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     setNote(null);
     setRunning({ kind: 'story', key: `follow:${flow.id}:${followRun.at}`, flow, jump: { step: followRun.step, at: Date.now() } });
   }, [followRun?.at]); // eslint-disable-line react-hooks/exhaustive-deps
-  /* Der Rundgang (`WorldTour.tsx`): von selbst beim ersten Mal, wenn nichts anderes die Karte hat. */
-  const tour = useTour({
-    state, world, lines, levels: eff.levels, knownShare: eff.knownShare, openAt: eff.openAt, clock, geometry, placeColour, colours, signKey: signKeyRef, pillars, scope,
-    autoStart: { ready: learner !== null && scene !== null, blocked: invite || sel.active || following || leading || pathMode === 'lesson' || running !== null, wake: [learner, scene === null, invite, sel.active, running, pathMode] }
-  });
-  const author = useAuthorMode({ writes, lib, world, lines, geometry, regions: look.regions, paths, pathById, flowById, findFlow, nameOf, relayout: look.relayout, t });
-  /* Die Knöpfe über einem gewählten Ding — sie zeigen den Stand, den die Karte zeigt (im Rundgang den erfundenen). */
-  /* 2026-12-17 (Regionen, test) — gerechnet nur, solange die Ansicht gezeigt wird; der Rundgang gehört zur klassischen Karte. */
-  const rgData = useRegionsData({ active: mapView === 'regions', lib, world, lines, cards, paths });
-  const rgStoryAt = useMemo(() => (learner === null ? undefined : (id: string) => positionFor(progress?.positions, { id: EPISODE_POSITION(id) })), [learner, progress]);
-  useEffect(() => { if (mapView === 'regions') tour.stop(); }, [mapView]); // eslint-disable-line react-hooks/exhaustive-deps
-  const buttons = learnerButtons({
-    bs: tour.state ?? state, state, lines, t, nameOf, act, levelsCount: eff.levels, levels, pathsAt, leadPath, travel, peekRoad: setPeekRoad,
-    toggleMore: () => setPlaceMore((v) => !v), conquerFully: setFullOf, homePool, repeatAt, setRepeatAt, startTour: () => { setChosen(null); tour.start(); }
-  });
+  const author = useAuthorMode({ writes, lib, world, lines, geometry: rgData?.island.geometry ?? null, paths, pathById, flowById, findFlow, nameOf, t });
+  /* Die Knöpfe über einem gewählten Turm und am Start. */
+  const buttons = learnerButtons({ bs: state, state, lines, t, nameOf, act, levelsCount: eff.levels, levels, pathsAt, leadPath, conquerFully: setFullOf, homePool, repeatAt, setRepeatAt });
 
   /* Was gerade läuft (eine Erzählung, ein Durchgang, Karten): ohne Vollbild statt der Karte, im Vollbild als eigener Teil. */
   /* Mit Navigation gleich der Weg (im selben Zug, sonst blitzte die Karte einen Augenblick auf). */
@@ -1183,13 +997,13 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   );
   const doneKeys = tt === null ? [] : tt.done.map(stepKey);
   const just = new Set(lastDone === null ? [] : doneKeys.filter((k) => !lastDone.has(k)));
-  const closeWay = () => { setAskNext(false); setOverview(false); setPeek(null); };
+  const closeWay = () => { setAskNext(false); setOverview(false); };
   /* Ein Schritt in der Kette angeklickt: die Karte gleitet dorthin, sein Turm (oder seine Spur) leuchtet. */
   const showStep = (s: PlanStep) => {
-    if (s.kind === 'travel') { setPeek(s.section); pillars.current?.glide('section', s.section); } else { setPeek(s.place); pillars.current?.glide('place', s.place); }
+    if (s.kind === 'travel') mapRef.current?.glide('section', s.section); else mapRef.current?.glide('place', s.place);
   };
   const wayOpen = overview || askNext;
-  const wayCard: ReactNode = tt === null || running !== null || finished !== null || plain ? null : wayOpen ? (
+  const wayCard: ReactNode = tt === null || running !== null || finished !== null ? null : wayOpen ? (
     <div className="cg-wm-waycard" data-world-next-page="">
       <NextView tt={tt} ctx={panel} rules={rules} just={askNext ? just : new Set()} card onShow={showStep} onSkip={(s) => skipStep(stepKey(s))} onRestore={(s) => restoreStep(stepKey(s))} order={navOrder} skipped={skippedSet} onUnskip={unskip}
         onGo={(s) => setSheet(s)} onPrepare={(s) => { closeWay(); prepareStep(s); }} direct={(s) => { const d = directOf(s); return d === null ? null : { label: d.label, go: () => { closeWay(); d.go(); } }; }}
@@ -1215,45 +1029,30 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   );
 
 
-  const learnerM = learnerMode({
-    hasLearner: learner !== null, world, lines, t, chosen, peek, route, faint, focus, marks, lit, goal, signs, floatKind, buttons, wayCard,
-    next: floatKind === null && tt !== null && learner !== null && running === null && finished === null && !plain && sheet === null && tt.upcoming[0] !== undefined
-      ? { tt, step: tt.upcoming[0], open: (s) => setSheet(s) } : null,
-    pick: {
-      place: (id) => setChosen(id === null ? null : { kind: 'place', id }),
-      section: (id) => setChosen({ kind: 'section', id }),
-      home: () => setChosen({ kind: 'home', id: HOME }),
-      junction: (id) => setChosen({ kind: 'junction', id }),
-      sign: pickSign,
-      lead: (id) => { setGoal(id); lead(id); },
-      plain: () => { setChosen(null); setHover(null); setSheet(null); setOverview(false); setAskNext(false); setPeek(null); pauseNav(); }
-    }
-  });
+  const learnerM = learnerMode({ lit, goal, wayCard });
   /* Nach Vorrang (der erste zuerst): die Wahl für eine Klasse, der Rundgang, geführt, führend, die Klasse, Schreibende, der Lernende. */
   const mm = composeModes([
     contestPickMode(contest),
-    classSelectMode(sel, { signPaths: (key) => signs.find((x) => x.key === key)?.paths ?? [], beforeStart: () => { setChosen(null); setGoal(null); } }),
-    tourMode(tour, { t, panel, rules, showStep, buttons: buttons.forThing }),
+    classSelectMode(sel, { beforeStart: () => { setGoal(null); } }),
     followViewM,
     followHost.mode,
     teacher,
     author,
     learnerM
   ]);
-  /* Was ein Modus unterdrückt, endet: die Frage nach Vollbild oder Seite und ein laufender Rundgang. */
-  /* 2026-11-25 — als Verzeichnis (Przegląd): keine Einladung, keine Führung über die Karte. */
-  useEffect(() => { if (mm.suppress.invite) setInvite(false); if (mm.suppress.tour || onPick !== null || pathMode === 'lesson') tour.stop(); }, [mm.suppress.invite, mm.suppress.tour, tour.on, pathMode]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* Was ein Modus unterdrückt, endet: die Frage nach Vollbild oder Seite. */
+  useEffect(() => { if (mm.suppress.invite) setInvite(false); }, [mm.suppress.invite]);
 
   const host = (body: ReactNode) => (
     <div ref={hostRef} className={`cg-ls cg-wm-host${compact ? ' is-compact' : ''}${full !== null ? ` is-full is-${full}` : ''}${mm.hostClass === '' ? '' : ` ${mm.hostClass}`}`} {...mm.hostData} data-world-full-mode={full ?? ''} data-world-view={viewKey} data-world-places={world.places.size} data-world-lines={lines.lines.size} data-world-paths={pathMode}
-      data-world-geometry={geometry === null ? 'pending' : geometry.version} data-world-geometry-runs={geometryRuns} data-world-levels={eff.levels} data-world-nav={nav?.target ?? ''}>
+      data-world-island={rgData?.island.hash ?? ''} data-world-levels={eff.levels} data-world-nav={nav?.target ?? ''}>
       {body}
       {more}
       {finSlide}
       {finSlide === null && pendingFin && <div className="cg-wm-fin is-pending" aria-hidden="true" data-world-finish-pending="" />}
       {contest.modal}
       {inviteOn && <WorldInvite t={t} compact={compact} onScreen={() => { setInvite(false); enterFull('screen'); }} onPage={() => { setInvite(false); enterFull('page'); }} onStay={() => setInvite(false)} />}
-      {flights !== null && <WorldFlight key={flights.id} flights={flights.list} locate={(kind, id) => pillars.current?.spot(kind, id) ?? null} onDone={() => setFlights(null)} />}
+      {flights !== null && <WorldFlight key={flights.id} flights={flights.list} locate={(kind, id) => mapRef.current?.spot(kind, id) ?? null} onDone={() => setFlights(null)} />}
     </div>
   );
 
@@ -1261,13 +1060,38 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   if (world.places.size === 0) return <p className="cg-muted" data-world-empty="">{t('cogitaWorld.map.empty')}</p>;
 
   if (full === null && runNode !== null) return host(<>{partBanner}{runNode}</>);
-  const hasSide = !mm.suppress.side && ((chosen !== null && !towerPlain && mapView === 'classic') || note !== null);
+  const hasSide = note !== null;
   const modes = WORLD_MODES.filter((m) => m !== 'gaps' || learner !== null);
   const goalPath = goal !== null && isPathTarget(goal) ? pathById.get(pathOfTarget(goal)) ?? null : null;
   const goalSteps = goal === null ? 0 : goalPath !== null ? pathPlan(pctx, goalPath).steps.length : state.conquestOrder(goal).length;
   const wonNames = won === null ? '' : won.names.slice(0, 2).join(', ') + (won.names.length > 2 ? ` +${won.names.length - 2}` : '');
   /* Im Vollbild steht der Fahrplan in seinem eigenen Teil (Trasa), nicht über der Karte. */
   const sideShown = hasSide;
+  /* The buttons over a tower: the learner's, rebuilt by every mode above (the class's „Prowadź tutaj" / „Zadaj"). */
+  const towerButtons = (id: string) => (id === HOME ? buttons.tower(id) : mm.buttonsFor({ kind: 'place', id }, buttons.tower(id)));
+  /* More of a question path's panel (its actions and its layer steps) in the map's own panel. */
+  const pathExtra = (id: string): ReactNode => {
+    const qp = pathById.get(id);
+    if (qp === undefined) return null;
+    const repeatable = pathCards(state, lines, qp).filter((k) => state.band(k) !== 'unseen');
+    return (
+      <>
+        <PathActions path={qp} pctx={pctx} t={t} canLearn={learner !== null} onGo={() => leadPath(qp.id)} onCheck={qp.check === null ? null : () => startCheck(qp)}
+          onRepeat={repeatable.length === 0 ? null : () => panel.act.review(repeatable, qp.title)} deeper={qp.deeper === null ? null : pathById.get(qp.deeper) ?? null} onOpen={(pid) => showOnMap('qpath', pid)} />
+        <PathLayerSteps path={qp} pctx={pctx} />
+      </>
+    );
+  };
+  /* Where the map stood when it was left (a story or cards ran): it opens there again. */
+  const resume = ((): { readonly at?: string; readonly tower?: string; readonly regionPanel?: boolean; readonly item?: LayerItem } | undefined => {
+    const c = lastChosen.current;
+    if (rgData === null || c === null || pendingShow.current !== null) return undefined;
+    if (c.kind === 'place') { const leaf = rgData.map.leafOf.get(c.id); return rgData.map.towers.has(c.id) ? { tower: c.id, ...(leaf === undefined ? {} : { at: leaf }) } : undefined; }
+    if (c.kind === 'region') return rgData.map.nodes.has(c.id) ? { at: c.id, regionPanel: true } : undefined;
+    if (c.kind === 'story' || c.kind === 'lab' || c.kind === 'lesson') return { item: { kind: c.kind, id: c.id } };
+    if (c.kind === 'qpath') return { item: { kind: 'path', id: c.id } };
+    return undefined;
+  })();
   const mapBody = (
     <div className={`cg-wm-body${sideShown ? ' has-side' : ''}`}>
       <div className="cg-wm-main">
@@ -1285,12 +1109,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
             onCheck={learner !== null ? checkAll : null} checkLabel={SC.check} onFull={mm.suppress.full ? null : enterFull} full={full} onExit={exitFull}
             classes={mm.menu.classes} live={mm.menu.live} contest={mm.menu.contest}
             parts={me !== null && parts.canPick ? { now: parts.label, onPick: () => askParts(lib.libraryId) } : null}
-            view={following || onPick !== null ? null : { now: mapView, onPick: (v) => { setChosen(null); setHover(null); setMapView(v); }, debug: writes ? { on: regionDebug, toggle: () => setRegionDebug((x) => !x) } : null }}
-            topic={tagNet.tags.size === 0 ? null : {
-              now: sliceTag === null ? null : tagNet.tags.get(sliceTag)?.label ?? sliceTag,
-              /* 2026-11-22 (C2), seit 2026-11-26 im Menü — der Tag-Filter des Lernenden: nur der Ausschnitt wird gebaut und gezeichnet. */
-              body: <TagSlicePicker net={tagNet} path={slicePath} reachable={reachTags} count={countOfTag} onPath={setSlicePath} t={t} inMenu />
-            }} />
+            mapCheck={following || onPick !== null || !writes ? null : { on: mapCheck, toggle: () => setMapCheck((x) => !x) }} />
           {learner !== null && rewards !== null && <RewardBoard learner={learner} rules={rewards} rename={rename} shape="strip" hidden={compact ? POINTS_HIDDEN_SMALL : POINTS_HIDDEN} live={false} hold={held} />}
         </div>
         {mm.overlay}
@@ -1305,7 +1124,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
         {goal !== null && (
           <p className="cg-ls-goal" data-world-goal={goal} data-world-goal-steps={goalSteps}>
             <span>{W.goal}: <strong>{nameOf(goal)}</strong> — {T.toGoal(goalSteps)}</span>
-            <button type="button" className="wk-link-btn" onClick={() => (goalPath !== null ? setChosen({ kind: 'qpath', id: goalPath.id }) : act.show('place', goal))} data-world-goal-show="">{W.show}</button>
+            <button type="button" className="wk-link-btn" onClick={() => (goalPath !== null ? showOnMap('qpath', goalPath.id) : act.show('place', goal))} data-world-goal-show="">{W.show}</button>
             <button type="button" className="wk-link-btn" onClick={() => setGoal(null)} data-world-goal-clear="">{W.clearGoal}</button>
           </p>
         )}
@@ -1317,32 +1136,23 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
           </p>
         )}
         <div className="cg-wm-mapwrap">
-          {mapView === 'regions' && rgData !== null
-            ? <RegionsView data={rgData} world={world} lines={lines} state={state} t={t} nameOf={nameOf} lineColour={colours} pillarWidth={pillarWidth} heightScale={heightScale} worldName={baseName} memoryKey={scope} buttons={buttons.tower} canLearn={learner !== null} act={act}
-              explore={learner === null ? null : startExplore} goal={goal} levels={eff.levels} debug={regionDebug} storyAt={rgStoryAt} under={mm.draw.under ?? null}
-              routeLink={(to, id, lesson) => (lesson ? (to === 'self' ? href('zajecia', id, 'sam') : href('zajecia', id)) : to === 'self' ? href('odcinki', id) : null)} teacher={writes} cardTime={(k) => cardByKey.get(k)?.time ?? 1} />
-            : scene === null
-            ? <p className="cg-ls-busy" role="status" data-world-computing="">{t('cogitaWorld.map.computing')}</p>
-            : <WorldPillars ref={pillars} scene={mm.draw.scene ?? scene} pillarWidth={pillarWidth} heightScale={heightScale} t={t} compact={compact}
-              memoryKey={scope}
-              route={mm.draw.route ?? null} faint={mm.draw.faint ?? null} hiddenLanes={mm.draw.hiddenLanes ?? null}
-              following={mm.camera.following} follow={mm.camera.follow} {...(mm.camera.onCamera === undefined ? {} : { onCamera: mm.camera.onCamera })}
-              chosen={mm.draw.chosen ?? null} focus={mm.draw.focus ?? null} marks={mm.draw.marks ?? null}
-              lit={mm.draw.lit ?? null} portals={portals} goal={mm.draw.goal ?? null} tasks={mm.draw.tasks ?? null} playback={mm.suppress.playback ? null : lastPlay.current} onPlayback={onPlayback} hold={!mm.suppress.playback && playHeld} playAfter={PLAY_AFTER_MS}
-              signs={signs} chosenSign={mm.draw.chosenSign ?? null} onPickSign={mm.pick.sign}
-              onHover={(id, at) => setHover(mm.suppress.hover || id === null || at === null ? null : { id, x: at.x, y: at.y })}
-              onHoverLane={(id, at) => setHoverLane((was) => (mm.suppress.hover || id === null || at === null ? (was === null ? was : null) : { id, x: at.x, y: at.y }))}
-              onPick={mm.pick.place} onPickLane={mm.pick.section} onPickHome={() => mm.pick.home(HOME)} onPickJunction={mm.pick.junction} onLead={mm.pick.lead} onPlain={mm.pick.plain}
-              full={full !== null} squeeze={hasSide} under={mm.draw.under ?? null} towerActions={mm.draw.towerActions ?? null} startAction={mm.draw.startAction ?? null}
-              ghosts={parts.ghosts} outlines={parts.outlines} onPickGhost={(id) => { const g = parts.ghosts.find((x) => x.id === id); if (g !== undefined) setGhostNote({ label: g.label, part: g.part }); }} />}
-          {scene !== null && full === null && (
+          {rgData === null
+            ? <p className="cg-ls-busy" role="status" data-world-map-failed="">{t('cogitaWorld.map.failed')}</p>
+            : <RegionsView ref={mapRef} data={rgData} world={world} lines={lines} state={state} t={t} nameOf={nameOf} lineColour={colours} pillarWidth={pillarWidth} heightScale={heightScale} worldName={baseName} memoryKey={scope} buttons={towerButtons} canLearn={learner !== null} act={act}
+              explore={learner === null ? null : startExplore} goal={mm.draw.goal ?? null} levels={eff.levels} debug={mapCheck} storyAt={rgStoryAt} under={mm.draw.under ?? null}
+              routeLink={(to, id, lesson) => (lesson ? (to === 'self' ? href('zajecia', id, 'sam') : href('zajecia', id)) : to === 'self' ? href('odcinki', id) : null)} teacher={writes} cardTime={(k) => cardByKey.get(k)?.time ?? 1}
+              compact={compact} full={full !== null} following={mm.camera.following} follow={mm.camera.follow} {...(mm.camera.onCamera === undefined ? {} : { onCamera: mm.camera.onCamera })}
+              playback={mm.suppress.playback ? null : lastPlay.current} onPlayback={onPlayback} hold={!mm.suppress.playback && playHeld} playAfter={PLAY_AFTER_MS}
+              tasks={mm.draw.tasks ?? null} portals={portals} hiddenLanes={mm.draw.hiddenLanes ?? null} modeLit={mm.draw.lit ?? null}
+              intercept={mm.intercept} onChoose={onChoose} focusOn={following ? focusOn : null} wayRoute={wayRoute}
+              {...(resume === undefined ? {} : { initial: resume })}
+              pathExtra={pathExtra} towerExtra={(id) => <WorldsSection data={lib.entry(id)?.data} compact />} />}
+          {rgData !== null && full === null && (
             <div className="cg-wm-fullbtns" role="group" aria-label={t('cogitaWorld.map.fullOn')}>
               <button type="button" className="cg-wm-fullbtn" onClick={() => enterFull('screen')} title={t('cogitaWorld.map.fullSays')} data-world-full="screen">⛶ <span>{t('cogitaWorld.map.fullOn')}</span></button>
               <button type="button" className="cg-wm-fullbtn" onClick={() => enterFull('page')} title={t('cogitaWorld.map.pageSays')} data-world-full="page">▣ <span>{t('cogitaWorld.map.pageOn')}</span></button>
             </div>
           )}
-          {bubble}
-          {laneBubble}
           {fullOf !== null && (
             <FullConquerSheet name={nameOf(fullOf)} levels={eff.levels} rules={rules} reached={levels.get(fullOf)?.level ?? 0} perfect={levels.get(fullOf)?.perfect === true} t={t}
               onClose={() => setFullOf(null)} onStart={() => { const id = fullOf; setFullOf(null); act.run(id); }} />
@@ -1377,7 +1187,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
             </div>
           )}
           {replayUntil > 0 && lastPlay.current !== null && (
-            <button type="button" className="cg-wm-replay" onClick={() => pillars.current?.replay()} data-world-replay="">
+            <button type="button" className="cg-wm-replay" onClick={() => mapRef.current?.replay()} data-world-replay="">
               <svg viewBox="-8 -8 16 16" aria-hidden><path d="M5.2,-2.6 A6,6 0 1 0 6,1.4 M5.2,-2.6 L1.6,-3.2 M5.2,-2.6 L5.8,0.8" /></svg>{MW.replay}
             </button>
           )}
@@ -1396,7 +1206,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
           <summary>{t('cogitaWorld.map.places', { count: world.places.size })}</summary>
           {listOpen && (
             <ol className="cg-wm-rows">
-              {world.order.filter((id) => (slice === null || slice.has(id)) && (lit === null || lit.has(id))).map((id) => {
+              {world.order.filter((id) => lit === null || lit.has(id)).map((id) => {
                 const ps = state.places.get(id);
                 return (
                   <li key={id} className="cg-wm-row" data-world-list-place={id}>
@@ -1413,41 +1223,6 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       {sideShown && (
         <div className="cg-wm-side" data-world-side="">
           {note !== null && <p className="wk-note" role="status" data-world-note="">{note}</p>}
-          {ghostNote !== null && (
-            <p className="wk-note" role="status" data-world-ghost-note={ghostNote.part}>
-              {t('cogitaParts.map.outside', { name: ghostNote.label, part: partName(ghostNote.part, t) })}
-              {me !== null && partScope?.via === 'parts' && <button type="button" className="wk-link-btn" onClick={() => askParts(lib.libraryId)} data-world-ghost-load="">{t('cogitaParts.map.load')}</button>}
-              <button type="button" className="cg-ls-qclose" aria-label={t('common.close')} onClick={() => setGhostNote(null)}>×</button>
-            </p>
-          )}
-          {chosen?.kind === 'place' && (
-            <PlacePanel id={chosen.id} ctx={panel} levels={levels} onClose={() => setChosen(null)} onSettings={() => setMine((v) => !v)}
-              settings={mine ? <OwnWorldSettings lib={lib} learner={learner} onPillarLive={setPillarLive} /> : null}
-              goal={{ isGoal: goal === chosen.id, set: () => setGoal(chosen.id), clear: () => setGoal(null) }}
-              worlds={<WorldsSection data={lib.entry(chosen.id)?.data} compact />} />
-          )}
-          {chosen?.kind === 'section' && <SectionPanel id={chosen.id} ctx={panel} onClose={() => setChosen(null)} />}
-          {chosen?.kind === 'home' && <HomePanel ctx={panel} onClose={() => setChosen(null)} />}
-          {/* 2026-11-12 (Prompt 25) — am Haus alle Fragen („Czego chcesz się dowiedzieć?"), an einem Ort und einem Wegweiser die dort. */}
-          {chosen?.kind === 'home' && <PathList paths={paths} pctx={pctx} t={t} onOpen={(id) => setChosen({ kind: 'qpath', id })} />}
-          {chosen?.kind === 'place' && <PathList paths={pathsAt(`p:${chosen.id}`)} pctx={pctx} t={t} title={t('cogitaWorld.paths.hereTitle')} onOpen={(id) => setChosen({ kind: 'qpath', id })} />}
-          {chosen?.kind === 'sign' && (
-            <section className="cg-wm-panel" data-world-panel="sign" data-world-sign={chosen.id}>
-              <PanelTop t={t} onClose={() => setChosen(null)} title={t('cogitaWorld.paths.hereTitle')} />
-              <PathList paths={pathsAt(chosen.id)} pctx={pctx} t={t} onOpen={(id) => setChosen({ kind: 'qpath', id })} />
-            </section>
-          )}
-          {chosenPath !== null && (
-            <PathPanel path={chosenPath} pctx={pctx} t={t} canLearn={learner !== null} onClose={() => setChosen(null)}
-              onGo={() => leadPath(chosenPath.id)}
-              onCheck={chosenPath.check === null ? null : () => startCheck(chosenPath)}
-              onRepeat={(() => { const cards = pathCards(state, lines, chosenPath).filter((k) => state.band(k) !== 'unseen'); return cards.length === 0 ? null : () => panel.act.review(cards, chosenPath.title); })()}
-              deeper={chosenPath.deeper === null ? null : pathById.get(chosenPath.deeper) ?? null} onOpen={(id) => setChosen({ kind: 'qpath', id })} />
-          )}
-          {/* 2026-12-11 (Schichten, D21) — Arkusze und Odcinki: im Feld eines Turms die, die ihn verlinken; im Feld eines Weges seine Schritte. */}
-          {chosenPath !== null && <PathLayerSteps path={chosenPath} pctx={pctx} />}
-          {chosen?.kind === 'place' && <TowerLayers place={chosen.id} />}
-          {chosen?.kind === 'junction' && <JunctionPanel id={chosen.id} ctx={panel} onClose={() => setChosen(null)} />}
         </div>
       )}
     </div>

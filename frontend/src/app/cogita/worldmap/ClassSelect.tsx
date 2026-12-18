@@ -20,7 +20,7 @@ import type { Me } from '../../core/me';
 import type { CogitaLibrary } from '../store';
 import { myClasses } from '../classes/classes';
 import { classOnly, classWorldInput, hideFormOf, optInOf, removePreset, savePreset, sectionKey, sectionStep, setClassView, subWorldPlaces, worldPresets, type WorldPreset } from '../classes/subWorld';
-import type { HiddenSection, LandscapeOnly } from '../views';
+import type { LandscapeOnly } from '../views';
 import { askText } from '../../ui/dialogs';
 import { readWorld } from './wmGraph';
 import { linesOf } from './wmLines';
@@ -36,7 +36,6 @@ export const handOffSelect = (library: string, klass: { readonly areaId: string;
 interface Target { readonly areaId: string; readonly name: string }
 
 const EMPTY: LandscapeOnly = { tags: [], places: [], withBase: true };
-const sameKey = (h: HiddenSection) => `${h.flow}#${h.step}`;
 
 export interface ClassSelect {
   readonly active: boolean;
@@ -49,7 +48,6 @@ export interface ClassSelect {
   readonly signOff: (paths: readonly string[]) => boolean;
   readonly pickPlace: (id: string) => void;
   readonly pickLane: (section: string) => void;
-  readonly pickJunction: (id: string) => void;
   readonly pickSign: (paths: readonly string[]) => void;
 }
 
@@ -205,24 +203,6 @@ export function useClassSelect({ lib, me, writes, input, world, viewKey, t, sele
     change(next);
   };
 
-  const pickJunction = (id: string) => {
-    const j = fullLines?.junctions.get(id);
-    if (j === undefined || fullLines === null) return;
-    const outs = j.out.map((x) => fullLines.sections.get(x)).filter((x): x is Section => x !== undefined);
-    if (outs.length === 0) return;
-    setLastLine(j.line);
-    if (outs.some((s) => !isHidden(s))) {
-      const add: HiddenSection[] = [];
-      for (const s of outs) { const step = sectionStep(s); if (step !== null && !isHidden(s)) add.push({ flow: s.line, step }); }
-      const had = new Set((draft.hideSections ?? []).map(sameKey));
-      change({ ...draft, hideSections: [...(draft.hideSections ?? []), ...add.filter((h) => !had.has(sameKey(h)))] }, t('cogitaClassMap.forkHidden', { count: add.length }));
-      return;
-    }
-    let next = draft;
-    for (const s of outs) next = showSection(next, s);
-    change(next, t('cogitaClassMap.forkShown', { count: outs.length }));
-  };
-
   const signOff = useCallback((paths: readonly string[]) => paths.length > 0 && paths.every((p) => (draft.hideSigns ?? []).includes(p)), [draft]);
   const signOffShown = useCallback((paths: readonly string[]) => active && signOff(paths), [active, signOff]);
   const pickSign = (paths: readonly string[]) => {
@@ -354,7 +334,6 @@ export function useClassSelect({ lib, me, writes, input, world, viewKey, t, sele
     signOff: signOffShown,
     pickPlace,
     pickLane,
-    pickJunction,
     pickSign
   };
 }

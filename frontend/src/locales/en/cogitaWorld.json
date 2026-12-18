@@ -126,6 +126,7 @@
       "one": "{count} open now",
       "other": "{count} open now"
     },
+    "failed": "The map of this world could not be laid out.",
     "trail": "Back along the way",
     "trailClose": "Close the way back",
     "laneKnown": "nothing new — its cards are known already",

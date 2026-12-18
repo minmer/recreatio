@@ -173,23 +173,14 @@ const known = (places) => Object.fromEntries(places.flatMap((p) => world.places.
   const broken = F.brokenWorld();
   const bw = G.readWorld(broken);
   const bl = L.linesOf(bw, broken.flows);
-  const ids = ['x', 'y', 'z', 'q'];
-  const tree = {
-    regions: new Map([
-      ['r:x', { key: 'r:x', named: 'central', central: 1, name: 'Wokół: Y' }],
-      ['r:z', { key: 'r:z', named: 'central', central: 2, name: 'Wokół: Z' }],
-      ['r:q', { key: 'r:q', named: 'owner', central: 0, name: 'Nazwa autora' }]
-    ])
-  };
-  check('authors: a colour area named after another topic than its centre', A.mislabelledRegions(tree, ids), [{ code: 'mislabelledRegion', level: 'info', ids: ['x', 'y'], data: { name: 'Wokół: Y' } }]);
-  const list = A.authorIssues(bw, bl, { noRoute: [['a', 'b']] }, tree, ids);
+  const list = A.authorIssues(bw, bl, { noRoute: [['a', 'b']] });
   const rank = { error: 0, warning: 1, info: 2 };
   check('authors: a track without route is red and first', [list[0].code, list[0].level], ['noRoute', 'error']);
   check('authors: sorted by level', list.every((x, i) => i === 0 || rank[list[i - 1].level] <= rank[x.level]), true);
   const codes = new Set(list.map((x) => x.code));
   check('authors: the broken world shows every case of §11', ['cycle', 'dangling', 'flowNoPlaces', 'unknownCondition', 'placesWithoutLine', 'noRoute'].map((c) => codes.has(c)), [true, true, true, true, true, true]);
-  check('authors: the additions of decision 7', ['membersNotDetoured', 'requiresSiblingPrerequisite', 'flowStartsLate', 'mislabelledRegion'].map((c) => codes.has(c)), [true, true, true, true]);
-  check('authors: Bosko-shape fixture without a track error', A.authorIssues(world, lines, { noRoute: [] }, null, world.order).filter((x) => x.level === 'error').length, 0);
+  check('authors: the additions of decision 7', ['membersNotDetoured', 'requiresSiblingPrerequisite', 'flowStartsLate'].map((c) => codes.has(c)), [true, true, true]);
+  check('authors: Bosko-shape fixture without a track error', A.authorIssues(world, lines, { noRoute: [] }).filter((x) => x.level === 'error').length, 0);
 }
 
 /* -- Der Abschluss eines Teils (wmFinish): Zahlen und welche Animation ------------------------------------------------------ */

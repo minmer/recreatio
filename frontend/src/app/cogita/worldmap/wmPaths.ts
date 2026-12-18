@@ -21,7 +21,6 @@
 import { trimmed as str } from '../../core/jsonKit';
 import { stepKey } from './wmNav';
 import { plan as planRoute, type Plan, type PlanStep } from './wmPlan';
-import type { Scene } from './wmScene';
 import type { WorldState } from './wmState';
 import { HOME, type Lines } from './wmTypes';
 
@@ -240,42 +239,6 @@ export function pathCards(state: WorldState, lines: Lines, path: QPath): string[
     for (const id of flowSections(lines, step.flow, step.from)) for (const k of lines.sections.get(id)?.introduces ?? []) out.add(k);
   }
   return [...out];
-}
-
-/** Ein Wegweiser auf der Karte: wo (Boden), welche Wege dort hängen. */
-interface Sign {
-  readonly key: string;
-  readonly x: number;
-  readonly y: number;
-  readonly paths: readonly string[];
-}
-
-/**
- * Wo die Wegweiser stehen (keine Koordinaten im Import — die App stellt sie neben ihren Anker): an einem Ort vorn rechts neben der
- * Säule, am Haus daneben, an einer Gabelung neben ihrem Knoten, an einem Schritt auf einem Pfad neben der Mitte seines Abschnitts.
- * Was die Karte nicht zeigt (ein Ort ausserhalb dieses Widoku, ein Schritt ohne Abschnitt), bekommt keinen Wegweiser.
- */
-export function signsOf(paths: readonly QPath[], scene: Scene, lines: Lines): Sign[] {
-  const at = new Map<string, { x: number; y: number; paths: string[] }>();
-  const add = (key: string, x: number, y: number, id: string) => { const s = at.get(key) ?? { x, y, paths: [] }; if (!s.paths.includes(id)) s.paths.push(id); at.set(key, s); };
-  for (const p of paths) {
-    for (const a of p.anchors) {
-      const key = anchorKey(a);
-      if (a.kind === 'home') { if (scene.home !== null) add(key, scene.home.x + scene.home.r * 1.5, scene.home.y + scene.home.r * 0.4, p.id); continue; }
-      if (a.kind === 'place') { const sp = scene.byId.get(a.place); if (sp !== undefined) add(key, sp.x + sp.r * 1.05, sp.y + sp.r * 0.75, p.id); continue; }
-      const jn = [...lines.junctions.values()].find((j) => j.line === a.flow && j.step === a.step);
-      const sj = jn === undefined ? undefined : scene.junctions.find((j) => j.id === jn.id);
-      if (sj !== undefined) { add(key, sj.x + 14, sj.y + 10, p.id); continue; }
-      const sec = flowSections(lines, a.flow, a.step)[0];
-      const lane = sec === undefined ? undefined : scene.lanes.find((l) => l.section === sec);
-      if (lane === undefined || lane.points.length < 2) continue;
-      const mid = Math.floor(lane.points.length / 4) * 2;
-      const nx = lane.points[Math.min(lane.points.length - 2, mid + 2)]! - lane.points[mid]!, ny = lane.points[Math.min(lane.points.length - 1, mid + 3)]! - lane.points[mid + 1]!;
-      const len = Math.hypot(nx, ny) || 1;
-      add(key, lane.points[mid]! - (ny / len) * 12, lane.points[mid + 1]! + (nx / len) * 12, p.id);
-    }
-  }
-  return [...at].map(([key, s]) => ({ key, x: s.x, y: s.y, paths: s.paths }));
 }
 
 /** Was an einem Weg nicht stimmt (für den Import und die Liste der Schreibenden): ein Schlüssel der Übersetzung und seine Werte. */

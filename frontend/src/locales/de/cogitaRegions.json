@@ -1,9 +1,6 @@
 {
   "menu": {
-    "view": "Ansicht",
-    "classic": "klassisch",
-    "regions": "Regionen (Test)",
-    "debug": "Regionen prüfen (für Autoren)"
+    "debug": "Kartenprüfung (für Autoren)"
   },
   "crumbs": {
     "label": "Wo du bist",
@@ -96,7 +93,7 @@
     "connector": "breites Band über die Grenze — Voraussetzungen zwischen Regionen (breiter = mehr, Winkel: woher wohin)",
     "start": "Start — wo die Welt beginnt",
     "border": "Linien — Grenzen der Regionen (tiefere erscheinen beim Näherkommen)",
-    "heightDiscs": "Höhe = Arbeit vor dir: zuerst die Scheiben (Türme, die darunter noch fehlen), darauf die eigenen Karten — wie auf der klassischen Karte",
+    "heightDiscs": "Höhe = Arbeit vor dir: zuerst die Scheiben (Türme, die darunter noch fehlen), darauf die eigenen Karten",
     "road": "blasse Linie — ein Selbstlernweg (Hintergrund)",
     "lead": "helle Linie — der ganze Weg zum gewählten Turm, von dem, was du kannst (oder vom Start)",
     "route": "farbige Linie mit Fähnchen — eine Episode oder ein Unterricht ab seinem Anfang",

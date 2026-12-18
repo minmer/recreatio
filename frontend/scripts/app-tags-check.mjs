@@ -20,7 +20,7 @@ const entry = join(workspace, 'entry.ts');
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(entry, `
 export * from '${app}cogita/tags';
-export { worldTags, validSlice, SLICE_FROM } from '${app}cogita/worldmap/wmTags';
+export { worldTags } from '${app}cogita/worldmap/wmTags';
 export { readWorld } from '${app}cogita/worldmap/wmGraph';
 export { linesOf } from '${app}cogita/worldmap/wmLines';
 export { stateOf } from '${app}cogita/worldmap/wmState';
@@ -81,7 +81,6 @@ check('order: by level, then name', net.order, ['energia', 'mechanika', 'energia
 check('children of a parent', [...net.tags.get('mechanika').children].sort(), ['energia-mech', 'kinematyka']);
 check('direct towers of a tag', sorted(net.direct('energia-mech')), ['T1', 'T2']);
 check('a parent tag shows all towers below it across all levels', sorted(net.below('mechanika')), ['T1', 'T2', 'T3']);
-check('… and through every parent of a subtag (energia → energia-mech, gleboki)', sorted(net.below('energia')), ['T1', 'T2', 'T4']);
 check('descendants of a tag (DAG, each once)', sorted(net.descendants('mechanika')), ['energia-mech', 'gleboki', 'kinematyka', 'mechanika', 'ruch-jedn']);
 check('the tags a tower carries itself', [...net.towerTags('T2')].sort(), ['energia-mech', 'kinematyka']);
 check('no cuts without circles', net.cut, []);
@@ -98,15 +97,6 @@ check('a tag above itself is reported too', loop.cut.some(([a, b]) => a === 'S' 
 check('the cut network still answers below()', [...loop.below('A')].length >= 0 && loop.roots.length >= 1, true);
 
 /* -- 3. Erreichbar, Zahlen, der Anfangs-Tag ------------------------------------------------------------------------------------------- */
-const reach = new Set(['T3']);
-const reachable = M.reachableTags(net, (t) => reach.has(t));
-check('reachable tags: those with something reachable below (a parent too)', sorted(reachable), ['kinematyka', 'mechanika', 'ruch-jedn']);
-const conquered = new Set(['T1']);
-check('count: conquered / all towers below', M.tagCount(net, 'mechanika', (t) => conquered.has(t)), { done: 1, total: 3 });
-check('count of a leaf tag', M.tagCount(net, 'energia', (t) => conquered.has(t)), { done: 1, total: 3 });
-check('start tag of a large world: the reachable root where most is going on', M.startTag(net, M.reachableTags(net, () => true), (t) => t === 'T4', () => false), 'energia');
-check('… without started towers: the most available ones', M.startTag(net, M.reachableTags(net, () => true), () => false, (t) => t === 'T3' || t === 'T2'), 'mechanika');
-check('… nothing reachable: none', M.startTag(net, new Set(), () => false, () => false), null);
 check('the list for MCP: name, parents, level, towers, towers below', M.tagList(net).find((r) => r.id === 'energia-mech'), { id: 'energia-mech', name: 'Energia mechaniczna', parents: ['mechanika', 'energia'], level: 1, towers: 2, towersBelow: 2 });
 
 /* -- 4. Auf der Weltkarte: Tags von Einträgen, von Blöcken, der gültige Weg ----------------------------------------------------------- */
@@ -130,7 +120,6 @@ check('a tower carries the tags of its block ("part": "up")', [...wnet.towerTags
 check('on the map: below(Alfa) through Alfa-Beta', sorted(wnet.below('tg/a')), ['P1', 'P2']);
 check('on the map: below(Beta) = Alfa-Beta + the block', sorted(wnet.below('tg/b')), ['P2', 'P3']);
 check('the network is computed once per world', M.worldTags(world) === wnet, true);
-check('a kept path stays valid only down the network', [M.validSlice(wnet, ['tg/a', 'tg/ab']), M.validSlice(wnet, ['tg/ab', 'tg/a']), M.validSlice(wnet, ['nie-ma'])], [['tg/a', 'tg/ab'], ['tg/ab'], []]);
 check('placement limited to a tag: the towers below it', sorted(M.scopeTowers(world, M.linesOf(world, []), { scope: ['tg/b'], downTo: null })), ['P2', 'P3']);
 
 /* -- 5. Der Ausschnitt der Karte: nur seine Türme, die Wege zwischen ihnen, der Boden der ganzen Welt ---------------------------------- */
@@ -192,7 +181,6 @@ const circle = M.planImport(made.writer, { format: 'recreatio.cogita.entities', 
 check('import: a circle in the tag network is reported', 'error' in circle ? circle.error : circle.warnings.some((w) => /tag/i.test(w) && w.includes('Mechanika')), true);
 const fine = M.planImport(made.writer, course);
 check('import: a clean network has no tag warning', 'error' in fine ? fine.error : fine.warnings.filter((w) => /koło w sieci tagów/.test(w)), []);
-check('SLICE_FROM: large worlds open on a tag', M.SLICE_FROM > 100, true);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

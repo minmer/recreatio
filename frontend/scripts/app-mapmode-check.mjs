@@ -30,45 +30,40 @@ const btn = (key) => ({ key, label: key, onClick: () => undefined });
 try {
   check('draw: the first active mode that sets a key wins, null counts, inactive modes do not', () => {
     const c = composeModes([
-      { id: 'off', active: false, draw: { route: ['x'] } },
-      { id: 'top', active: true, draw: { route: null, goal: 'G' } },
-      { id: 'base', active: true, draw: { route: ['a'], faint: ['b'], goal: 'H' } }
+      { id: 'off', active: false, draw: { lit: new Set(['x']) } },
+      { id: 'top', active: true, draw: { lit: null, goal: 'G' } },
+      { id: 'base', active: true, draw: { lit: new Set(['a']), tasks: new Set(['b']), goal: 'H' } }
     ]);
-    assert.equal(c.draw.route, null);
-    assert.deepEqual(c.draw.faint, ['b']);
+    assert.equal(c.draw.lit, null);
+    assert.deepEqual([...c.draw.tasks], ['b']);
     assert.equal(c.draw.goal, 'G');
-    assert.equal('lit' in c.draw, false);
+    assert.equal('under' in c.draw, false);
     assert.deepEqual(c.active, ['top', 'base']);
   });
-  check('pick: first handler wins; an exclusive mode swallows kinds it has no handler for', () => {
+  check('intercept: the first exclusive mode takes towers, lanes and signs; without one nobody', () => {
     const got = [];
     const c = composeModes([
-      { id: 'sel', active: true, exclusive: true, pick: { place: (id) => got.push(`sel:${id}`) } },
-      { id: 'learner', active: true, pick: { place: (id) => got.push(`l:${id}`), home: (id) => got.push(`home:${id}`), plain: () => got.push('plain') } }
+      { id: 'sel', active: true, exclusive: true, pick: { place: (id) => got.push(`sel:${id}`), sign: (id) => got.push(`sign:${id}`) } },
+      { id: 'learner', active: true, pick: { place: (id) => got.push(`l:${id}`) } }
     ]);
-    c.pick.place('P'); c.pick.home('H'); c.pick.plain(); c.pick.lead('X');
-    assert.deepEqual(got, ['sel:P']);
-    const free = composeModes([{ id: 'follow', active: true }, { id: 'learner', active: true, pick: { home: (id) => got.push(`home:${id}`), plain: () => got.push('plain') } }]);
-    free.pick.home('H'); free.pick.plain();
-    assert.deepEqual(got, ['sel:P', 'home:H', 'plain']);
+    c.intercept.place('P'); c.intercept.sign('S');
+    assert.equal(c.intercept.section, undefined);
+    assert.deepEqual(got, ['sel:P', 'sign:S']);
+    assert.equal(composeModes([{ id: 'learner', active: true, pick: { place: () => undefined } }]).intercept, null);
   });
-  check('buttons: modes above the drawing mode rebuild them, the nearest first; without `of` nobody', () => {
+  check('buttons: every active mode rebuilds them, the lowest first, the top one last', () => {
     const order = [];
     const wrap = (name) => (thing, own) => { order.push(`${name}:${thing.kind}:${thing.id}`); return [btn(name), ...own]; };
     const c = composeModes([
       { id: 'a', active: true, buttons: wrap('a') },
       { id: 'teacher', active: true, buttons: wrap('teacher') },
-      { id: 'learner', active: true, draw: { towerActions: { place: 'P', kind: 'place', buttons: [btn('explore')], of: { kind: 'junction', id: 'J' } } }, buttons: wrap('below') }
+      { id: 'off', active: false, buttons: wrap('off') },
+      { id: 'learner', active: true, buttons: wrap('below') }
     ]);
-    assert.deepEqual(c.draw.towerActions.buttons.map((b) => b.key), ['a', 'teacher', 'explore']);
-    assert.deepEqual(order, ['teacher:junction:J', 'a:junction:J']);
-    const tour = composeModes([
-      { id: 'tour', active: true, draw: { towerActions: { place: 'P', buttons: [btn('tap')] } } },
-      { id: 'teacher', active: true, buttons: wrap('teacher') }
-    ]);
-    assert.deepEqual(tour.draw.towerActions.buttons.map((b) => b.key), ['tap']);
-    const none = composeModes([{ id: 'teacher', active: true, buttons: wrap('teacher') }, { id: 'sel', active: true, draw: { towerActions: null } }]);
-    assert.equal(none.draw.towerActions, null);
+    const out = c.buttonsFor({ kind: 'place', id: 'P' }, [btn('explore')]);
+    assert.deepEqual(out.map((x) => x.key), ['a', 'teacher', 'below', 'explore']);
+    assert.deepEqual(order, ['below:place:P', 'teacher:place:P', 'a:place:P']);
+    assert.deepEqual(composeModes([{ id: 'x', active: true }]).buttonsFor({ kind: 'place', id: 'P' }, [btn('own')]).map((x) => x.key), ['own']);
   });
   check('menu: entries that start a mode come from all, a locking mode keeps only its own; live from the first that sets it; the class part stays', () => {
     const pick = (key) => ({ key, label: key, onPick: () => undefined });
@@ -108,10 +103,10 @@ try {
     const c = composeModes([
       { id: 'view', active: true, camera: { follow: null }, suppress: { tour: true, invite: true }, hostClass: 'is-follow', hostData: { 'data-world-following': '1' }, banner: 'B1' },
       { id: 'host', active: true, camera: { onCamera: (x) => sent.push(['host', x]) }, banner: 'B2', bar: null },
-      { id: 'tour', active: true, suppress: { side: true }, camera: { follow: cam, onCamera: (x) => sent.push(['tour', x]) } }
+      { id: 'tour', active: true, suppress: { full: true }, camera: { follow: cam, onCamera: (x) => sent.push(['tour', x]) } }
     ]);
-    assert.equal(c.suppress.tour && c.suppress.invite && c.suppress.side, true);
-    assert.equal(c.suppress.playback || c.suppress.hover || c.suppress.full, false);
+    assert.equal(c.suppress.tour && c.suppress.invite && c.suppress.full, true);
+    assert.equal(c.suppress.playback, false);
     assert.equal(c.camera.following, true);
     assert.equal(c.camera.follow, null);
     c.camera.onCamera(cam);

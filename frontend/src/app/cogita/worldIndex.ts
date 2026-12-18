@@ -24,7 +24,7 @@ import type { WmEntry } from './worldmap/wmTypes';
 
 /** Die Art des Dokuments im Klartext (der Dienst kann danach filtern — `kinds=worldindex`). */
 export const INDEX_KIND = 'worldindex';
-/** Ab so vielen Türmen ist eine Welt gross (wie `SLICE_FROM` der Weltkarte): sie bekommt ein Verzeichnis, auch mit einem Teil. */
+/** Ab so vielen Türmen ist eine Welt gross (400): sie bekommt ein Verzeichnis, auch mit einem Teil. */
 export const INDEX_TOWERS = 400;
 /** Ab so vielen Einträgen ebenso (wenige Türme, aber sehr viele Fragen). */
 export const INDEX_ENTRIES = 5000;

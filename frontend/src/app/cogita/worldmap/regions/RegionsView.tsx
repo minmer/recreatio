@@ -111,7 +111,7 @@ export interface RegionsViewProps {
   /** The mode view (known / to discover / due / gaps): only these towers lit, unless a stage lens lights its own. */
   readonly modeLit?: ReadonlySet<string> | null;
   /** When set (class selection, contest picking): taps on towers and roads go here, no panel opens, nothing else is tappable. */
-  readonly intercept?: { readonly place?: (id: string) => void; readonly section?: (id: string) => void } | null;
+  readonly intercept?: { readonly place?: (id: string) => void; readonly section?: (id: string) => void; readonly sign?: (pathId: string) => void } | null;
   /** What is chosen now (a tower, a road, a region, an item), reported on every change; null: nothing. */
   readonly onChoose?: (chosen: MapChosen | null) => void;
   /** Applied once per `at`: the map goes where a followed teacher is (region, tower, item). Unknown kinds are ignored. */
@@ -128,7 +128,7 @@ export interface MapChosen { readonly kind: 'place' | 'section' | 'region' | 'st
 /** What the host shell asks of the map by hand. */
 export interface MapViewHandle {
   /** Go to a tower / a road / a region (the flight included). */
-  show(kind: 'place' | 'section' | 'region', id: string): void;
+  show(kind: 'place' | 'section' | 'region' | 'qpath', id: string): void;
   /** Glide the camera to a tower or the middle of a road (the guided way). */
   glide(kind: 'place' | 'section', id: string): void;
   /** Where a tower or a road stands on the screen now (viewport px) or null. */
@@ -410,6 +410,7 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
     goTo(c.path[j] ?? c.path[c.path.length - 1] ?? null);
   };
   buildingTap.current = (id) => {
+    if (p.intercept != null) { if (layers.paths.some((x) => x.id === id)) p.intercept.sign?.(id); return; }
     const b = data.names.get(id);
     if (b !== undefined) openItem({ kind: b.kind, id });
   };
@@ -456,7 +457,7 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
   }, [focusAt]); // eslint-disable-line react-hooks/exhaustive-deps
   useImperativeHandle(handleRef, () => ({
     show: (kind, id) => {
-      if (kind === 'place') { if (map.towers.has(id)) pickTower(id); } else if (kind === 'region') { if (map.nodes.has(id)) goTo(id, true); } else { pickLane(id); pillars.current?.glide('section', id); }
+      if (kind === 'place') { if (map.towers.has(id)) pickTower(id); } else if (kind === 'region') { if (map.nodes.has(id)) goTo(id, true); } else if (kind === 'qpath') { if (data.names.has(id)) openItem({ kind: 'path', id }); } else { pickLane(id); pillars.current?.glide('section', id); }
     },
     glide: (kind, id) => { pillars.current?.glide(kind, id); },
     spot: (kind, id) => pillars.current?.spot(kind, id) ?? null,
@@ -687,7 +688,7 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
     if (how === 'hover') { if (p.intercept == null) showHint(tg, box); return; }
     const r = tg === null ? null : resolve(tg);
     /* Selecting for a class or a contest: only towers and roads are tappable, and they go straight out. */
-    if (p.intercept != null) { if (r !== null && r.kind === 'tower') pickTower(r.id); else if (r !== null && r.kind === 'lane') pickLane(r.id); return; }
+    if (p.intercept != null) { if (r !== null && r.kind === 'tower') pickTower(r.id); else if (r !== null && r.kind === 'lane') pickLane(r.id); else if (r !== null && (r.kind === 'building' || r.kind === 'route') && layers.paths.some((x) => x.id === r.id)) p.intercept.sign?.(r.id); return; }
     /* A finger: the first tap on a thing shows its line, the second (on the same thing) acts. Connectors and Start only explain. */
     if (how === 'touch' && r !== null && hintText(r) !== null && (hintRef.current === null || !sameTarget(hintRef.current.target, r))) { showHint(tg, box); return; }
     if (r !== null && r.kind === 'connector') { showHint(tg, box); return; }

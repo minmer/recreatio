@@ -36,7 +36,7 @@ import { HOME, isJunction, type Lines, type World } from '../worldmap/wmTypes';
 import { plan as planRoute, type PlanStep } from '../worldmap/wmPlan';
 import { flowSections, pathPlan, type QPath } from '../worldmap/wmPaths';
 import { stateOf, type WorldSettings, type WorldState } from '../worldmap/wmState';
-import { tourInput } from '../worldmap/WorldTour';
+import { tourInput } from '../worldmap/tourInput';
 import type { LessonPart } from './lessonTally';
 import { str } from '../../core/jsonKit';
 import { draftJson, readDraft, type SessionDraft } from '../sessionDraft';
@@ -191,7 +191,7 @@ const checkItem = (path: string, cards: readonly string[], added = false): PlanI
 
 /* -- Der Stand einer Klasse am Anfang --------------------------------------------------------------------------------- */
 
-/** Wie sicher die Klasse kann, was vor dem Anfang liegt (wie „frisch gekonnt" im Rundgang, `WorldTour.tsx`). */
+/** Wie sicher die Klasse kann, was vor dem Anfang liegt (wie „frisch gekonnt" im Rundgang, `tourInput.ts`). */
 const KNOWN = 3;
 
 /** Der Turm, an dem der Abschnitt eines Schritts beginnt (`null`: am Haus oder an einer Gabelung). */

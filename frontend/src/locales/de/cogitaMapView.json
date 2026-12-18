@@ -1,8 +1,8 @@
 {
   "panel": {
-    "title": "Ansicht prüfen",
-    "intro": "Warum etwas in dieser Ansicht nicht erscheint (nur für Autoren sichtbar).",
-    "none": "Nichts zu melden: alles, was die Kartenhinweise nennen, erscheint in der Ansicht."
+    "title": "Karte prüfen",
+    "intro": "Warum etwas auf dieser Karte nicht erscheint (nur für Autoren sichtbar).",
+    "none": "Nichts zu melden: alles, was die Kartenhinweise nennen, erscheint auf der Karte."
   },
   "more": {
     "one": "{list} und {count} weiterer",

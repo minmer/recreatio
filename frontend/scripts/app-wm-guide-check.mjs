@@ -48,7 +48,7 @@ const covers = {
   cycle: /bez kół/i, dangling: /donikąd/, partAndPrerequisite: /nigdy na polu z `"prerequisite"`/, partOfSeveral: /w jednym bloku/,
   flowNoPlaces: /bez rozpoznawalnych miejsc/, unknownCondition: /znanych typów/, unreachableSteps: /nieosiągalny/, flowStartsLate: /od swojego pierwszego slajdu/,
   membersNotDetoured: /zagłębienie/, requiresSiblingPrerequisite: /etapu sąsiedniego/, placesWithoutLine: /Miejsca bez linii/, cardsWithoutSlide: /karty bez slajdu/,
-  lineStartsMid: null, noRoute: null, mislabelledRegion: /Obszary kolorów/, unitMissing: /"unit" przebiegu istnieje/
+  lineStartsMid: null, noRoute: null, unitMissing: /"unit" przebiegu istnieje/
 };
 check('guide: the checklist mirrors the author list (layout-only cases excepted)', Object.entries(covers).filter(([, re]) => re !== null && !re.test(list)).map(([c]) => c), []);
 const stories = await text('../templates/cogita/opowiesci-AI.md');
@@ -73,13 +73,10 @@ await writeFile(entryFile, `
 export { memoryBase } from '${app}cogita/memoryBase';
 export { worldLayouts } from '${app}cogita/worldmap/wmExport';
 export { landscapeLayouts } from '${app}cogita/landscapeExport';
-export { setGeometryWorker } from '${app}cogita/worldmap/wmGeometryClient';
-export { layoutDoc, storedLayout } from '${app}cogita/worldmap/wmStore';
 `);
 await build({ entryPoints: [entryFile], bundle: true, format: 'esm', platform: 'node', outdir: workspace, outExtension: { '.js': '.mjs' }, logLevel: 'error', loader: { '.css': 'empty' }, define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) } });
 globalThis.BroadcastChannel = undefined;
 const M = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
-M.setGeometryWorker(null);
 const base = await M.memoryBase(course);
 if ('error' in base) throw new Error(base.error);
 const lib = base.lib;
@@ -96,15 +93,5 @@ check('export: places stand apart (no two pillars on one spot)', minGap >= 2 * 2
 const again = (await M.worldLayouts(lib, cards))[0];
 check('export: the same every time', Object.keys(w).filter((k) => JSON.stringify(w[k]) !== JSON.stringify(again[k])), []);
 check('export: the hex export leaves the world view out ([q, r] stays for hex views)', M.landscapeLayouts(lib, cards).some((l) => l.view === '@wmfx/view/world'), false);
-/* Die abgelegte Lage gilt (Entscheidung 11): ein Schreibender hat die Karte verschoben → AI sieht dieselben Plätze. */
-const byRef = new Map(lib.entities().map((e) => [`@${lib.entry(e.id)?.data?._ref ?? ''}`, e.id]));
-const shifted = {};
-for (const p of w.places) if (p[3] === null) { const id = byRef.get(p[2]); if (id !== undefined) shifted[id] = [p[0] + 1000, p[1]]; }
-await lib.saveDoc('worldmap', M.layoutDoc({ nodes: shifted }));
-check('export: a stored layout is used', M.storedLayout(lib) !== null, true);
-const moved = (await M.worldLayouts(lib, cards))[0];
-const free = moved.places.filter((p) => p[3] === null);
-check('export: … every place where the stored layout puts it', free.every((p) => { const before = w.places.find((q) => q[2] === p[2]); return Math.abs(p[0] - (before[0] + 1000)) < 0.11 && Math.abs(p[1] - before[1]) < 0.11; }), true);
-
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
