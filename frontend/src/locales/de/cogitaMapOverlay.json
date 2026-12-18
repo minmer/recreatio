@@ -1,0 +1,15 @@
+{
+  "situations": {
+    "chip": {
+      "one": "{count} Situation",
+      "other": "{count} Situationen"
+    }
+  },
+  "sheet": {
+    "fold": "Panel einklappen",
+    "unfold": "Panel ausklappen"
+  },
+  "run": {
+    "leave": "Angriff verlassen"
+  }
+}

@@ -54,29 +54,34 @@ export interface RegionPanelProps {
   readonly canAttack?: boolean;
   /** The host already shows the name as its heading: leave it out here. */
   readonly hideName?: boolean;
+  /** r8 Part 1 (the sheet at rest): only the badge and the two buttons; the share bar and the rest come when it is pulled up. */
+  readonly peek?: boolean;
 }
 
-export function RegionPanel({ reading, name, onTrain, onAttack, canTrain = true, canAttack = true, hideName = false }: RegionPanelProps) {
+export function RegionPanel({ reading, name, onTrain, onAttack, canTrain = true, canAttack = true, hideName = false, peek = false }: RegionPanelProps) {
   const t = useT();
   const rankOf = useRankName();
   const rank = rankOf(reading.rank, reading.rankName);
   const day = reading.dropsAt === null ? '' : new Date(reading.dropsAt).toLocaleDateString(t.locale, { day: 'numeric', month: 'long' });
   const sharePct = pct(reading.share);
   return (
-    <section className="cg-play-panel" data-play-region={reading.key} data-play-rank={reading.rank} aria-label={name}>
+    <section className={`cg-play-panel${peek ? ' is-peek' : ''}`} data-play-region={reading.key} data-play-rank={reading.rank} aria-label={name}>
       {!hideName && <h3 className="cg-play-name">{name}</h3>}
       <p className="cg-play-rank" data-play-rank-line="">
         <span className="cg-play-rankno" aria-hidden="true">{reading.rank}</span>
         <span>{t('cogitaPlay.rank.is', { rank })}</span>
-      </p>
-      {reading.wobbling && <p className="cg-play-note" data-play-wobble="">{t('cogitaPlay.rank.wobbles', { day })}</p>}
-      <ShareBar parts={reading.parts} label={t('cogitaPlay.share.label', { name, pct: sharePct })} />
-      <p className="cg-play-ready" data-play-attackable={reading.attackable}>
-        {reading.attackable > 0 ? t('cogitaPlay.ready', { count: reading.attackable }) : t('cogitaPlay.readyNone')}
+        <span className="cg-play-pct" data-play-pct={sharePct}>{`${sharePct}%`}</span>
       </p>
       <div className="cg-play-buttons">
         <button type="button" className="wk-btn wk-btn-line" onClick={onTrain} disabled={!canTrain} data-play="train">{t('cogitaPlay.train')}</button>
         <button type="button" className="wk-btn" onClick={onAttack} disabled={!canAttack} data-play="attack">{t('cogitaPlay.attack')}</button>
+      </div>
+      <div className="cg-play-details" hidden={peek}>
+        {reading.wobbling && <p className="cg-play-note" data-play-wobble="">{t('cogitaPlay.rank.wobbles', { day })}</p>}
+        <ShareBar parts={reading.parts} label={t('cogitaPlay.share.label', { name, pct: sharePct })} />
+        <p className="cg-play-ready" data-play-attackable={reading.attackable}>
+          {reading.attackable > 0 ? t('cogitaPlay.ready', { count: reading.attackable }) : t('cogitaPlay.readyNone')}
+        </p>
       </div>
     </section>
   );

@@ -32,7 +32,7 @@ import type { WorldCam } from '../worldView';
 import { mix, rgbCss, type Rgb } from './wmColors';
 import type { LockSymbol } from './wmConditions';
 import { nameCovered, pickAt, type DrawnPillar, type PickGrid } from './wmPick';
-import { depth, fitView, FORE_HIGH, FORE_LOW, maxZoom, stageHeightFor, toGrd, toScr, viewOf, zoomAnchor } from './wmCamera';
+import { depth, fitViewIn, FORE_HIGH, FORE_LOW, maxZoom, stageHeightFor, toGrd, toScr, viewOf, zoomAnchor } from './wmCamera';
 import { BEACH, islandOf } from './wmIsland';
 import { greyPlace, type RouteFocus } from './wmFocus';
 import { dueLevel, laneOn, laneStroke, LANE_RANK, nameOnTop, type LaneStroke, type Scene, type ScenePlace, type SceneLane } from './wmScene';
@@ -235,6 +235,8 @@ export interface PillarsProps {
   readonly onPickLane?: (section: string) => void;
   /** 2026-11-14 — Knöpfe über dem gewählten Turm (folgen der Kamera); `line`: umrandet. */
   readonly towerActions?: { readonly place: string; readonly buttons: readonly TowerButton[] } | null;
+  /** r8 Part 1 — how far the host's controls cover the stage's edges: flights fit the free part, the tower's buttons stay clear. */
+  readonly insetRef?: { readonly current: { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number } };
   readonly compact?: boolean;
   /** Vollbild: die Bühne nimmt das ganze Fenster (keine eigene Höhe). */
   readonly full?: boolean;
@@ -492,10 +494,12 @@ const rgSharesAt = (e: { readonly from: readonly [number, number, number]; reado
   return [0, 1, 2].map((i) => e.from[i]! + (e.to[i]! - e.from[i]!) * k) as [number, number, number];
 };
 
+const NO_INS = { top: 0, right: 0, bottom: 0, left: 0 } as const;
+
 export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function WorldPillars(props, ref) {
   const { scene, pillarWidth, heightScale, route = null, faint = null, chosen = null, t, onPick, onPickLane, towerActions = null, compact = false, full = false,
     lit = null, portals = null, goal = null, tasks = null, playback = null, onPlayback, focus = null, hold = false, playAfter = 0, hiddenLanes = null, onCamera, follow = null, following = false, regions,
-    palette, light, onLight, paused = false, over = null, onFit } = props;
+    palette, light, onLight, paused = false, over = null, onFit, insetRef } = props;
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   /* B10 — figures (helpers, defenders) are off in the simple map: the layer as drawn here carries no defenders. */
@@ -525,7 +529,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   /* Die Scheiben der Welt (Säulen und Haus) — für Einpassen und Zoomgrenze. */
   const disks = useMemo(() => [...scene.places.map((p) => ({ x: p.x, y: p.y, r: p.r })), ...(scene.home === null ? [] : [scene.home])], [scene]);
   /* Step 3 §2.8 — eingepasst nach der gedrehten, geneigten Gestalt (nicht nach einem Kreis). */
-  const fitCam = useCallback((w: number, h: number, rot = -20, fore = FORE_FIRST): WorldCam => fitView(disks, w, h, rot, fore), [disks]);
+  const fitCam = useCallback((w: number, h: number, rot = -20, fore = FORE_FIRST): WorldCam => fitViewIn(disks, w, h, rot, fore, insetRef?.current ?? NO_INS), [disks, insetRef]);
   /* Auf einem schmalen Schirm folgt die Höhe des Bildes der Gestalt der Welt (sonst bliebe es halb leer). */
   /* 2026-11-24 (Tryb prowadzony) — geführt füllt das Bild die Ansicht der Klasse (follow.css). */
   const narrow = !full && !following && size.w > 0 && size.w < 640;
@@ -627,7 +631,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     const box = pendingFly.current;
     pendingFly.current = null;
     if (box === null) { setCam(fitCam(size.w, size.h)); return; }
-    const want = fitView([{ x: box[0], y: box[1], r: 0 }, { x: box[2], y: box[1], r: 0 }, { x: box[0], y: box[3], r: 0 }, { x: box[2], y: box[3], r: 0 }], size.w, size.h, -20, FORE_FIRST);
+    const want = fitViewIn([{ x: box[0], y: box[1], r: 0 }, { x: box[2], y: box[1], r: 0 }, { x: box[0], y: box[3], r: 0 }, { x: box[2], y: box[3], r: 0 }], size.w, size.h, -20, FORE_FIRST, insetRef?.current ?? NO_INS);
     setCam({ ...fitCam(size.w, size.h), cx: want.cx, cy: want.cy, s: want.s });
   }, [size, fitCam, setCam]);
 
@@ -1762,12 +1766,14 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       const shown = at !== null && at[0] >= 0 && at[0] <= size.w && at[1] >= 0 && at[1] <= size.h;
       tb.hidden = !shown;
       if (shown && at !== null) {
-        const half = Math.min(tb.offsetWidth, canvas.clientWidth) / 2 + 8;
-        const x = Math.max(half, Math.min(canvas.clientWidth - half, at[0] * k));
-        const y = at[1] * k;
+        /* r8 Part 1: the row stays inside the free part of the stage (never under the sheet, the card or the top bar). */
+        const ins = insetRef?.current ?? NO_INS;
+        const lo = ins.left + Math.min(tb.offsetWidth, canvas.clientWidth) / 2 + 8, hi = canvas.clientWidth - ins.right - Math.min(tb.offsetWidth, canvas.clientWidth) / 2 - 8;
+        const x = hi < lo ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, at[0] * k));
+        const y = Math.max(ins.top + 76, Math.min(canvas.clientHeight - ins.bottom, at[1] * k));
         tb.style.left = `${Math.round(x)}px`;
         tb.style.top = `${Math.round(y)}px`;
-        tb.style.maxHeight = `${Math.max(48, Math.round(y - 28))}px`;
+        tb.style.maxHeight = `${Math.max(48, Math.round(y - 28 - ins.top))}px`;
         if (towerSeen.current !== ref) { towerSeen.current = ref; tb.scrollTop = tb.scrollHeight; }
       }
     }
@@ -2162,7 +2168,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     flyTo: (box) => {
       const c = camRef.current;
       if (size.w === 0 || c === null) { pendingFly.current = box; return; }
-      const want = fitView([{ x: box[0], y: box[1], r: 0 }, { x: box[2], y: box[1], r: 0 }, { x: box[0], y: box[3], r: 0 }, { x: box[2], y: box[3], r: 0 }], size.w, size.h, c?.rot ?? -20, c?.fore ?? FORE_FIRST);
+      const want = fitViewIn([{ x: box[0], y: box[1], r: 0 }, { x: box[2], y: box[1], r: 0 }, { x: box[0], y: box[3], r: 0 }, { x: box[2], y: box[3], r: 0 }], size.w, size.h, c?.rot ?? -20, c?.fore ?? FORE_FIRST, insetRef?.current ?? NO_INS);
       glideTo(want.cx, want.cy, want.s);
     },
     replay: () => { if (lastPb.current !== null) start(lastPb.current); },

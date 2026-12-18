@@ -56,11 +56,20 @@ export interface AttackRunProps {
   readonly onBattle: (tower: string) => void;
   /** Leave (with the result when there is one). */
   readonly onClose: (result: AttackResult | null) => void;
+  /** r8 Part 1: which part is showing (the host gives the questions the whole stage and the result a docked sheet). */
+  readonly onPhase?: (phase: RunPhase) => void;
 }
 
-type Phase = 'size' | 'predict' | 'ask' | 'result';
+export type RunPhase = 'size' | 'predict' | 'ask' | 'result';
+type Phase = RunPhase;
 
 const mmss = (s: number): string => { const n = Math.max(0, Math.ceil(s)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
+
+/** r8 Part 1: leave the run at any time (the answers given stay recorded — each is an ordinary answer). */
+function AbortButton({ onClick }: { readonly onClick: () => void }) {
+  const t = useT();
+  return <button type="button" className="cg-play-abort" aria-label={t('cogitaMapOverlay.run.leave')} title={t('cogitaMapOverlay.run.leave')} onClick={onClick} data-play="abort">×</button>;
+}
 
 /** The clock of one question: counts down in whole seconds (no animation), stops when answered. */
 function QuestionClock({ seconds, stopped }: { readonly seconds: number; readonly stopped: boolean }) {
@@ -84,7 +93,7 @@ function QuestionClock({ seconds, stopped }: { readonly seconds: number; readonl
   );
 }
 
-export function AttackRun({ target, model, learner, cardsByGroup, nameOf, lib, lang, clock, onTrain, onBattle, onClose }: AttackRunProps) {
+export function AttackRun({ target, model, learner, cardsByGroup, nameOf, lib, lang, clock, onTrain, onBattle, onClose, onPhase }: AttackRunProps) {
   const t = useT();
   const { world, state } = model;
   const isBattle = target.kind === 'battle';
@@ -100,6 +109,9 @@ export function AttackRun({ target, model, learner, cardsByGroup, nameOf, lib, l
   const shown = useRef<{ readonly id: string; readonly keys: Set<string> }>({ id: '', keys: new Set() });
   const picked = useRef<{ readonly index: number; readonly card: Card | null } | null>(null);
   const wrote = useRef(false);
+  const onPhaseRef = useRef(onPhase);
+  onPhaseRef.current = onPhase;
+  useEffect(() => { onPhaseRef.current?.(phase); }, [phase]);
   const q = run === null ? null : nextQuestion(run);
 
   /* Store the result once, when the round ends. */
@@ -115,6 +127,7 @@ export function AttackRun({ target, model, learner, cardsByGroup, nameOf, lib, l
     return (
       <section className="cg-play-panel" data-play-run="size" aria-label={t('cogitaPlay.battle.title', { name })}>
         <h3 className="cg-play-name">{t('cogitaPlay.battle.title', { name })}</h3>
+        <AbortButton onClick={() => onClose(null)} />
         {size.size === 'none' ? <p data-play-battle-size="none">{t('cogitaPlay.battle.none')}</p>
           : <p data-play-battle-size={size.size}>{t(`cogitaPlay.battle.size.${size.size}`, { questions: size.questions, minutes: size.minutes })}{size.below.length > 0 ? ` · ${t('cogitaPlay.battle.orBelow', { count: size.below.length })}` : ''}</p>}
         <div className="cg-play-buttons">
@@ -133,6 +146,7 @@ export function AttackRun({ target, model, learner, cardsByGroup, nameOf, lib, l
     return (
       <section className="cg-play-panel" data-play-run="predict" aria-label={t('cogitaPlay.predict.title')}>
         <h3 className="cg-play-name">{t('cogitaPlay.predict.title')}</h3>
+        <AbortButton onClick={() => onClose(null)} />
         <p className="cg-play-note">{t('cogitaPlay.predict.says', { name: nameOf(run.region), questions: run.budget })}</p>
         <div className="cg-play-choices cg-play-numbers">
           {Array.from({ length: max + 1 }, (_, n) => (
@@ -164,6 +178,7 @@ export function AttackRun({ target, model, learner, cardsByGroup, nameOf, lib, l
     };
     return (
       <div className="cg-play-ask" data-play-run="ask" data-play-q={q.index} data-play-tower={q.tower} data-play-phase={q.phase}>
+        <AbortButton onClick={() => onClose(null)} />
         <p className="cg-play-progress" data-play-count="">
           {t('cogitaPlay.run.of', { n: q.index + 1, all: run.budget })}{' · '}<span className="cg-play-where">{nameOf(q.tower)}</span>
         </p>

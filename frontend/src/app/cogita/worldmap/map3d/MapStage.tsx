@@ -29,16 +29,19 @@ import type { Island } from '../regions/rgIsland';
 import { map3DInputOf } from './m3FromRegions';
 import type { Box, M3FailReason, M3Stats, Map3DHandle, Map3DInput } from './m3Types';
 import { Map3D } from './Map3D';
+import { NO_INSET, type Inset, type InsetRef } from './m3Inset';
 
 export interface StageHandle {
   fit(): void;
   flyTo(box: Box): void;
   replay(): void;
   glide(kind: 'place' | 'section', id: string): void;
+  /** r8 Part 1 — how far the host's controls cover the stage's edges (CSS px): flights fit the free part, the tower's buttons stay clear. */
+  setInset(inset: Inset): void;
   spot(kind: 'place' | 'section', id: string): { readonly x: number; readonly y: number } | null;
 }
 
-export type StageProps = Omit<PillarsProps, 'palette' | 'light' | 'onLight' | 'paused' | 'over' | 'onFit'> & {
+export type StageProps = Omit<PillarsProps, 'palette' | 'light' | 'onLight' | 'paused' | 'over' | 'onFit' | 'insetRef'> & {
   /** The island (its hash and box) the 3D map is built on. */
   readonly island: Pick<Island, 'hash' | 'box' | 'home'>;
   /** The focused region (the view's `at`). */
@@ -95,6 +98,7 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
   const pillars = useRef<PillarsHandle | null>(null);
   const m3 = useRef<Map3DHandle | null>(null);
   const lastBox = useRef<Box | null>(null);
+  const insetRef = useRef<Inset>(NO_INSET) as InsetRef;
   const cut2d = useRef<SharedCam | null>(null);
   const [cut3d, setCut3d] = useState<SharedCam | null>(null);
 
@@ -161,6 +165,7 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
     fit: () => { pillars.current?.fit(); m3.current?.fit(); },
     flyTo: (box) => { lastBox.current = box; pillars.current?.flyTo(box); m3.current?.flyTo(box); },
     replay: () => { pillars.current?.replay(); },
+    setInset: (i) => { insetRef.current = i; pillars.current?.redraw(); },
     glide: (kind, id) => {
       pillars.current?.glide(kind, id);
       if (kind === 'place') { const q = p.scene.byId.get(id); if (q !== undefined) m3.current?.glideTo(q.x, q.y, 150); return; }
@@ -221,7 +226,7 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
           onReady={onReady} onFail={onFail} onFrameTime={onFrameTime}
           figures={figures} highlight={highlight} startBox={lastBox.current} startCut={startCut}
           follow={p.follow ?? null} following={p.following === true} onCamera={on3dCamera}
-          towerActions={towerNode} />
+          towerActions={towerNode} insetRef={insetRef} />
       )}
       {graphics.ask && p.following !== true && <GraphicsQuestion t={t} onAnswer={graphics.answer} />}
       {graphics.notice !== null && graphics.choice !== 'simple' && <p className="cg-wm-gfxnote" role="status" data-world-graphics-notice={graphics.notice}>{t(`cogitaMap3d.notice.${graphics.notice}`)}</p>}
@@ -231,7 +236,7 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
 
   return (
     <WorldPillars ref={pillars} {...pillarProps} t={t} palette={palette} light={light} onLight={onLight}
-      paused={live} over={over} onFit={fitBoth} onPlayback={onPlayback} onCamera={on2dCamera}
+      paused={live} over={over} onFit={fitBoth} insetRef={insetRef} onPlayback={onPlayback} onCamera={on2dCamera}
       follow={p.follow ?? (live ? cut3d : null)} />
   );
 });

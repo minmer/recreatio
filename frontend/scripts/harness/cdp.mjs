@@ -1,0 +1,67 @@
+/**
+ * 2026-12-18 (r8) — a small DevTools-protocol driver for the browser checks: headless Edge (or Chrome), real pointer/touch events,
+ * a page of our own (file://), screenshots. Synthetic pages only. `launch({ page, width, height })` → api; `api.close()` ends it.
+ * No browser found → `findBrowser()` returns null (the check decides: FAIL, or SKIP with NO_BROWSER=1).
+ */
+import { spawn } from 'node:child_process';
+import { existsSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { pathToFileURL } from 'node:url';
+
+export function findBrowser() {
+  const list = [
+    process.env.BROWSER_EXE,
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    '/usr/bin/microsoft-edge', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+  ];
+  return list.find((p) => p && existsSync(p)) ?? null;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export async function launch({ page, width = 390, height = 844, touch = false, log = false }) {
+  const exe = findBrowser();
+  if (exe === null) throw new Error('no browser');
+  const port = 9300 + Math.floor(Math.random() * 600);
+  const profile = mkdtempSync(join(tmpdir(), 'wm-overlay-'));
+  const proc = spawn(exe, ['--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--allow-file-access-from-files', `--window-size=${width},${height}`, 'about:blank'], { stdio: 'ignore' });
+  let ver = null;
+  for (let i = 0; i < 80 && ver === null; i += 1) { try { ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch { await sleep(250); } }
+  if (ver === null) { proc.kill(); throw new Error('browser did not start'); }
+  const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const tab = list.find((x) => x.type === 'page');
+  const ws = new WebSocket(tab.webSocketDebuggerUrl);
+  await new Promise((r) => ws.addEventListener('open', r, { once: true }));
+  let id = 0;
+  const waiting = new Map();
+  const problems = [];
+  ws.addEventListener('message', (ev) => {
+    const m = JSON.parse(ev.data);
+    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') problems.push('console: ' + m.params.args.map((a) => String(a.value ?? a.description ?? '')).join(' ').slice(0, 400));
+    if (m.method === 'Runtime.exceptionThrown') problems.push('exception: ' + JSON.stringify(m.params.exceptionDetails).slice(0, 400));
+    if (log && m.method === 'Runtime.consoleAPICalled') console.log('[console]', m.params.type, m.params.args.map((a) => String(a.value ?? a.description ?? '')).join(' ').slice(0, 300));
+    if (m.id !== undefined && waiting.has(m.id)) { waiting.get(m.id)(m); waiting.delete(m.id); }
+  });
+  const send = (method, params = {}) => new Promise((resolve) => { id += 1; waiting.set(id, resolve); ws.send(JSON.stringify({ id, method, params })); });
+  await send('Page.enable');
+  await send('Runtime.enable');
+  const api = {
+    problems, sleep, send,
+    async size(w, h, mobile = false) { await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile }); await send('Emulation.setTouchEmulationEnabled', { enabled: mobile, maxTouchPoints: mobile ? 5 : 1 }); },
+    async open(query, wait = 1500) { await send('Page.navigate', { url: `${pathToFileURL(page).href}?${query}` }); await sleep(wait); },
+    async eval(expr) { const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }); if (r.result?.exceptionDetails) problems.push('eval: ' + JSON.stringify(r.result.exceptionDetails).slice(0, 300)); return r.result?.result?.value; },
+    async until(expr, ms = 8000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await api.eval(expr)) return true; await sleep(100); } return false; },
+    async mouse(type, x, y, extra = {}) { await send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1, pointerType: 'mouse', ...extra }); },
+    async click(x, y) { await api.mouse('mouseMoved', x, y); await api.mouse('mousePressed', x, y); await api.mouse('mouseReleased', x, y); },
+    async drag(x, y0, y1) { await api.mouse('mouseMoved', x, y0); await api.mouse('mousePressed', x, y0); for (let i = 1; i <= 6; i += 1) await api.mouse('mouseMoved', x, y0 + ((y1 - y0) * i) / 6, { buttons: 1 }); await api.mouse('mouseReleased', x, y1); },
+    async key(key) { await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key, windowsVirtualKeyCode: key === 'Escape' ? 27 : 0 }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: key === 'Escape' ? 27 : 0 }); },
+    async shot(file) { const r = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(file, Buffer.from(r.result.data, 'base64')); },
+    async close() { try { ws.close(); } catch { /* ignore */ } proc.kill(); await sleep(300); try { rmSync(profile, { recursive: true, force: true }); } catch { /* locked: temp dir */ } }
+  };
+  await api.size(width, height, touch);
+  return api;
+}

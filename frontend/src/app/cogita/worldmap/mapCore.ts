@@ -83,8 +83,9 @@ export function useFullScreen(): { readonly full: FullMode | null; readonly ente
     }
     setFull('screen');
     const root = document.documentElement;
-    /* Ohne die Schnittstelle (manche Telefone): das ganze Fenster, ohne den Rest der Seite. */
-    if (typeof root.requestFullscreen === 'function') void root.requestFullscreen().then(() => { askedFull.current = true; }, () => undefined);
+    /* Ohne die Schnittstelle (iPhone-Safari, manche Telefone) oder wenn sie abgelehnt wird: die ganze Seite — gleich aussehend, gleich bedienbar (2026-12-18, r8). */
+    if (typeof root.requestFullscreen !== 'function') { setFull('page'); return; }
+    void root.requestFullscreen().then(() => { askedFull.current = true; }, () => { setFull((x) => (x === 'screen' ? 'page' : x)); });
   };
   const exit = () => {
     askedFull.current = false;

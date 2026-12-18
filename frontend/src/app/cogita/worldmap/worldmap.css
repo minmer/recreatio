@@ -717,3 +717,6 @@ html.cg-wm-locked, html.cg-wm-locked body { overflow: hidden; }
 /* r7 — the diagnostics readout (?wmdebug=1): bottom left, small, never in the way of the pointer. */
 .cg-wm-debug { position: absolute; left: var(--wk-space-2); bottom: var(--wk-space-2); z-index: 6; display: grid; gap: 0.1rem; max-width: calc(100% - 4rem); margin: 0; padding: 0.25rem var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); color: var(--wk-ink-2); font-size: var(--wk-text-xs); line-height: 1.3; pointer-events: none; }
 .cg-wm-debug strong { color: var(--wk-ink); }
+
+/* r8 Part 1 — the embedded map sits in a wrapper that has the same place as the full view (so the switch keeps what is open); it adds no box. */
+.cg-wm-inline { display: contents; }

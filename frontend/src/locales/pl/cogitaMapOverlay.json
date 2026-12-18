@@ -1,0 +1,17 @@
+{
+  "situations": {
+    "chip": {
+      "one": "{count} sytuacja",
+      "few": "{count} sytuacje",
+      "many": "{count} sytuacji",
+      "other": "{count} sytuacji"
+    }
+  },
+  "sheet": {
+    "fold": "Zwiń panel",
+    "unfold": "Rozwiń panel"
+  },
+  "run": {
+    "leave": "Wyjdź z ataku"
+  }
+}

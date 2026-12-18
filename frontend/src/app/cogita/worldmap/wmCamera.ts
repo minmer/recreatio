@@ -53,6 +53,19 @@ export function fitView(disks: readonly Disk[], w: number, h: number, rot: numbe
   return { s, cx, cy, rot, fore };
 }
 
+/**
+ * r8 Part 1 — `fitView` für den freien Teil der Bühne: Steuerelemente schweben über ihr (oben, unten, rechts); der Ausschnitt wird
+ * dort eingepasst, seine Mitte liegt auf der Mitte des freien Teils. `inset`: wie weit jeder Rand verdeckt ist (CSS px).
+ */
+export function fitViewIn(disks: readonly Disk[], w: number, h: number, rot: number, fore: number, inset: { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number }, pad = 12): WorldCam {
+  const fw = Math.max(40, w - inset.left - inset.right), fh = Math.max(40, h - inset.top - inset.bottom);
+  const cam = fitView(disks, fw, fh, rot, fore, pad);
+  const dx = inset.left + fw / 2 - w / 2, dy = inset.top + fh / 2 - h / 2;
+  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return cam;
+  const [cx, cy] = toGrd(viewOf(cam, w, h), w / 2 - dx, h / 2 - dy);
+  return { ...cam, cx, cy };
+}
+
 /** Wie hoch das Bild auf einem schmalen Schirm sein soll, damit die ganze Welt es füllt (Bildpunkte). */
 export function stageHeightFor(disks: readonly Disk[], width: number, rot: number, fore: number, min: number, max: number): number {
   const b = projectedBox(disks, rot, fore);

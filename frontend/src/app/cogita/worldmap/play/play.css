@@ -51,21 +51,38 @@
 .cg-play-mark-unsure { background: linear-gradient(90deg, var(--wk-warn) 50%, transparent 50%); border-color: var(--wk-warn); }
 .cg-play-mark-notYet { background: transparent; }
 
-/* Situations: one tap each. */
-.cg-play-situations { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); }
+/* Situations (r8): one chip in the map's top bar; the list opens under it, each row one tap. */
+.cg-play-sitbar { position: relative; display: inline-block; }
+.cg-play-sitchip {
+  display: inline-flex; align-items: center; gap: var(--wk-space-2); min-height: 2.5rem; padding: 0.25rem var(--wk-space-3); box-sizing: border-box;
+  font: inherit; font-size: var(--wk-text-sm); font-weight: 600; cursor: pointer; white-space: nowrap;
+  background: var(--wk-surface); color: var(--wk-ink); border: 1px solid var(--wk-accent); border-radius: var(--wk-radius-pill); box-shadow: var(--wk-shadow-pop);
+}
+.cg-play-sitchip:focus-visible, .cg-play-situation:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
+.cg-play-sitbar.is-open .cg-play-sitchip { background: var(--wk-accent-soft); }
+.cg-play-sitdot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--wk-accent); }
+.cg-play-streak { font-weight: 400; color: var(--wk-muted); font-size: var(--wk-text-xs); }
+.cg-play-situations {
+  list-style: none; margin: 0; padding: var(--wk-space-2); display: grid; gap: var(--wk-space-2); box-sizing: border-box;
+  position: absolute; z-index: 8; top: calc(100% + 0.35rem); right: 0; width: min(24rem, 86vw); max-height: 55vh; overflow-y: auto;
+  background: var(--wk-surface); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); box-shadow: var(--wk-shadow-pop);
+}
+.cg-play-situations[hidden] { display: none; }
 .cg-play-situation {
   display: flex; align-items: center; justify-content: space-between; gap: var(--wk-space-3); width: 100%; min-height: 2.75rem; padding: var(--wk-space-2) var(--wk-space-3);
   text-align: left; font: inherit; font-size: var(--wk-text-sm); cursor: pointer; box-sizing: border-box;
   background: var(--wk-surface); color: var(--wk-ink); border: 1px solid var(--wk-line); border-radius: var(--wk-radius);
 }
 .cg-play-situation b { flex: none; color: var(--wk-accent); font-weight: 700; }
-.cg-play-situation:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
 
-/* On a phone the bar is one line (the first situation); the rest opens with the count. Wider: all of them. */
-.cg-play-sitbar { display: grid; gap: var(--wk-space-1); }
-.cg-play-sitmeta { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--wk-space-3); font-size: var(--wk-text-xs); color: var(--wk-muted); }
-.cg-play-more { display: none; }
-@media (max-width: 40rem) {
-  .cg-play-sitbar:not(.is-open) .cg-play-situations > li:nth-child(n+2) { display: none; }
-  .cg-play-more { display: inline; }
+/* r8 Part 1 — the panel at rest (the sheet's peek): badge and the two big buttons; the rest comes when pulled up. */
+.cg-play-pct { margin-inline-start: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cg-play-details { display: grid; gap: var(--wk-space-2); }
+.cg-play-details[hidden] { display: none; }
+.cg-play-panel.is-peek { border: 0; padding: 0; background: none; }
+.cg-play-panel.is-peek .cg-play-buttons > .wk-btn { min-height: 3rem; font-size: var(--wk-text-md); }
+.cg-play-abort {
+  position: sticky; top: 0; z-index: 1; justify-self: end; margin: 0 0 calc(-1 * var(--wk-space-2)); min-width: 2.5rem; min-height: 2.5rem; border: 0; border-radius: var(--wk-radius-pill);
+  background: color-mix(in oklab, var(--wk-surface) 90%, transparent); color: var(--wk-muted); font: inherit; font-size: var(--wk-text-xl, 1.5rem); line-height: 1; cursor: pointer;
 }
+.cg-play-abort:hover, .cg-play-abort:focus-visible { color: var(--wk-ink); }

@@ -2,9 +2,12 @@
  * 2026-12-18 — THE SITUATIONS (spec B4, B11.6): two or three things the learner can react to now, each one tap. All of them come from
  * the model state (`situationsOf`), so they never contradict the map: "Rang wackelt", "Sole: 2 wieże blakną", "3 gotowe do ataku",
  * "Nowy odcinek". Callbacks for what needs the host.
+ *
+ * r8 Part 1 — the bar floats on the map's stage: ONE chip ("3 sytuacje") in the top bar; a tap opens the list under it (each row one
+ * tap), another tap, Escape or a tap outside folds it. It never covers the breadcrumb: it is a member of the same top bar.
  */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useT } from '../../../core/i18n';
 import type { Situation, StoryOffer } from '../model';
@@ -30,10 +33,20 @@ export interface SituationsBarProps {
 
 export function SituationsBar({ model, at, stories, nameOf, onDefend, onAttack, onStory }: SituationsBarProps) {
   const t = useT();
-  /* A phone shows one line; the rest opens with the count. */
+  /* Folded to one chip; the list opens under it. */
   const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement | null>(null);
   const rankOf = useRankName();
   const list = model.situations(at, stories);
+  useEffect(() => {
+    if (!open) return undefined;
+    /* Capture phase: before the full page's own Escape (which would leave the page) sees the key. */
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setOpen(false); } };
+    const away = (e: PointerEvent) => { if (box.current !== null && e.target instanceof Node && !box.current.contains(e.target)) setOpen(false); };
+    window.addEventListener('keydown', key, true);
+    document.addEventListener('pointerdown', away, true);
+    return () => { window.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', away, true); };
+  }, [open]);
   if (list.length === 0) return null;
   const view = (s: Situation): { readonly key: string; readonly text: string; readonly verb: string; readonly act: () => void } => {
     switch (s.kind) {
@@ -50,25 +63,24 @@ export function SituationsBar({ model, at, stories, nameOf, onDefend, onAttack, 
     }
   };
   return (
-    <div className={`cg-play-sitbar${open ? ' is-open' : ''}`}>
-    <ul className="cg-play-situations" data-play-situations={list.length} aria-label={t('cogitaPlay.situation.title')}>
-      {list.map((s) => {
-        const v = view(s);
-        return (
-          <li key={v.key}>
-            <button type="button" className="cg-play-situation" data-play-situation={s.kind} onClick={v.act}>
-              <span>{v.text}</span><b>{v.verb}</b>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
-    {(list.length > 1 || model.streak > 0) && (
-      <p className="cg-play-sitmeta">
-        {list.length > 1 && <button type="button" className="wk-link-btn cg-play-more" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-play-more="">{open ? t('cogitaPlay.situation.less') : t('cogitaPlay.situation.more', { count: list.length - 1 })}</button>}
+    <div ref={box} className={`cg-play-sitbar${open ? ' is-open' : ''}`}>
+      <button type="button" className="cg-play-sitchip" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((v) => !v)} data-play-more="" data-play-chip={list.length}>
+        <span className="cg-play-sitdot" aria-hidden="true" />
+        <span>{t('cogitaMapOverlay.situations.chip', { count: list.length })}</span>
         {model.streak > 0 && <span className="cg-play-streak" data-play-streak={model.streak}>{t('cogitaPlay.situation.streak', { count: model.streak })}</span>}
-      </p>
-    )}
+      </button>
+      <ul className="cg-play-situations" data-play-situations={list.length} aria-label={t('cogitaPlay.situation.title')} hidden={!open}>
+        {list.map((s) => {
+          const v = view(s);
+          return (
+            <li key={v.key}>
+              <button type="button" className="cg-play-situation" data-play-situation={s.kind} onClick={() => { setOpen(false); v.act(); }}>
+                <span>{v.text}</span><b>{v.verb}</b>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

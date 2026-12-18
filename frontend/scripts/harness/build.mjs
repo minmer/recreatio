@@ -1,0 +1,44 @@
+/** Bundles harness/overlay.tsx (esbuild) into a folder and writes overlay.html — the page of app-wm-overlay-check.mjs. */
+import { createRequire } from 'node:module';
+import { writeFileSync, readdirSync, mkdirSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const FE = join(HERE, '..', '..');
+
+export async function buildOverlay(outDir) {
+  mkdirSync(outDir, { recursive: true });
+  const lit = (p) => JSON.stringify(p.replace(/\\/g, '/'));
+  let dsrc = '';
+  const parts = {};
+  for (const lang of ['pl', 'en', 'de']) {
+    parts[lang] = [];
+    for (const f of readdirSync(join(FE, 'src/locales', lang)).filter((x) => x.endsWith('.json'))) {
+      const id = `${lang}_${f.slice(0, -5).replace(/\W/g, '_')}`;
+      dsrc += `import ${id} from ${lit(join(FE, 'src/locales', lang, f))};\n`;
+      parts[lang].push(`${JSON.stringify(f.slice(0, -5))}: ${id}`);
+    }
+  }
+  dsrc += `(globalThis as any).__recreatioI18n = { app: 'pl', dicts: { ${['pl', 'en', 'de'].map((l) => `${l}: { ${parts[l].join(', ')} }`).join(', ')} }, loading: {}, loader: null, version: 1, listeners: new Set() };\n`;
+  writeFileSync(join(outDir, 'dicts.ts'), dsrc);
+  writeFileSync(join(outDir, 'entry.ts'), `import './dicts';\nimport './overlay';\n`);
+  const { build } = createRequire(join(FE, 'package.json'))('esbuild');
+  await build({
+    entryPoints: { overlay: join(outDir, 'entry.ts') }, bundle: true, format: 'iife', platform: 'browser', outdir: join(outDir, 'out'), logLevel: 'error',
+    jsx: 'automatic', nodePaths: [join(FE, 'node_modules')], loader: { '.json': 'json', '.woff2': 'empty', '.woff': 'empty', '.ttf': 'empty', '.png': 'empty', '.svg': 'empty' },
+    plugins: [{ name: 'stub', setup(b) {
+      b.onResolve({ filter: /worksheet\/LayerLinks$/ }, () => ({ path: join(HERE, 'stubLayers.ts') }));
+      b.onResolve({ filter: /^\.\/overlay$/ }, () => ({ path: join(HERE, 'overlay.tsx') }));
+    } }],
+    define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }), 'process.env.NODE_ENV': '"production"' }
+  });
+  const vars = '*{box-sizing:border-box}body{margin:0;padding:0}';
+  const pre = `(function(){var q=new URLSearchParams(location.search);try{localStorage.removeItem("cg-wm-power");var g=q.get("gfx");if(g)localStorage.setItem("cg-wm-graphics",g);else localStorage.removeItem("cg-wm-graphics");}catch(e){}
+window.__wmGlSoftware=true;if(q.get("tier"))window.__m3Tier=q.get("tier");
+if(q.get("fs")==="0"){try{Object.defineProperty(Element.prototype,"requestFullscreen",{value:undefined,configurable:true});}catch(e){}}
+else{Element.prototype.requestFullscreen=function(){return Promise.resolve()};}})()`;
+  const html = join(outDir, 'overlay.html');
+  writeFileSync(html, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>${vars}</style><link rel="stylesheet" href="out/overlay.css"></head><body><div id="root"></div><script>${pre}</script><script src="out/overlay.js"></script></body></html>`);
+  return html;
+}

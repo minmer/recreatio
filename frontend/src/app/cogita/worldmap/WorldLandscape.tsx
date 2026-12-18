@@ -1111,6 +1111,13 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     if (c.kind === 'qpath') return { item: { kind: 'path', id: c.id } };
     return undefined;
   })();
+  /* r8 Part 1: the buttons that open the full page / full screen stand in the map's own top bar (never over its breadcrumb). */
+  const fullButtons: ReactNode = full !== null ? null : (
+    <div className="cg-wm-fullbtns" role="group" aria-label={t('cogitaWorld.map.fullOn')}>
+      <button type="button" className="cg-wm-fullbtn" onClick={() => enterFull('screen')} title={t('cogitaWorld.map.fullSays')} data-world-full="screen">⛶ <span>{t('cogitaWorld.map.fullOn')}</span></button>
+      <button type="button" className="cg-wm-fullbtn" onClick={() => enterFull('page')} title={t('cogitaWorld.map.pageSays')} data-world-full="page">▣ <span>{t('cogitaWorld.map.pageOn')}</span></button>
+    </div>
+  );
   const mapBody = (
     <div className={`cg-wm-body${sideShown ? ' has-side' : ''}`}>
       <div className="cg-wm-main">
@@ -1166,13 +1173,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
               tasks={mm.draw.tasks ?? null} portals={portals} hiddenLanes={mm.draw.hiddenLanes ?? null} modeLit={mm.draw.lit ?? null}
               intercept={mm.intercept} onChoose={onChoose} focusOn={following ? focusOn : null} wayRoute={wayRoute}
               {...(resume === undefined ? {} : { initial: resume })}
-              pathExtra={pathExtra} towerExtra={(id) => <WorldsSection data={lib.entry(id)?.data} compact />} />}
-          {rgData !== null && full === null && (
-            <div className="cg-wm-fullbtns" role="group" aria-label={t('cogitaWorld.map.fullOn')}>
-              <button type="button" className="cg-wm-fullbtn" onClick={() => enterFull('screen')} title={t('cogitaWorld.map.fullSays')} data-world-full="screen">⛶ <span>{t('cogitaWorld.map.fullOn')}</span></button>
-              <button type="button" className="cg-wm-fullbtn" onClick={() => enterFull('page')} title={t('cogitaWorld.map.pageSays')} data-world-full="page">▣ <span>{t('cogitaWorld.map.pageOn')}</span></button>
-            </div>
-          )}
+              pathExtra={pathExtra} towerExtra={(id) => <WorldsSection data={lib.entry(id)?.data} compact />} corner={fullButtons} />}
           {fullOf !== null && (
             <FullConquerSheet name={nameOf(fullOf)} levels={eff.levels} rules={rules} reached={levels.get(fullOf)?.level ?? 0} perfect={levels.get(fullOf)?.perfect === true} t={t}
               onClose={() => setFullOf(null)} onStart={() => { const id = fullOf; setFullOf(null); act.run(id); }} />
@@ -1247,7 +1248,11 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       )}
     </div>
   );
-  if (full === null) return host(mapBody);
+  /*
+    2026-12-18 (r8, Part 1) — DIE KARTE BLEIBT, WENN DER MODUS WECHSELT: eingebettet, ganze Seite, Vollbild — dasselbe Element an derselben
+    Stelle (nur seine Klasse ändert sich), darum verliert der Wechsel weder ein offenes Feld noch einen laufenden Angriff.
+  */
+  if (full === null) return host(<><div key="map" className="cg-wm-inline">{mapBody}</div></>);
 
   /* -- Vollbild: jeder Teil ganz; unten die Leiste zum Wechseln ---------------------------------------------------------- */
   /* Der Weg ist EIN Teil (Dalej mit der ganzen Trasa darunter) — nicht zwei Reiter. */
@@ -1263,7 +1268,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const tabLabel = (x: FullTab) => (x === 'map' ? t('cogitaWorld.map.fullMap') : x === 'points' ? t('cogitaWorld.map.fullPoints') : t('cogitaWorld.map.fullRun'));
   return host(
     <>
-      <div className="cg-wm-fullview is-map" hidden={tab !== 'map'} data-full-view="map" data-enter={tab === 'map' ? enter : undefined}>{mapBody}</div>
+      <div key="map" className="cg-wm-fullview is-map" hidden={tab !== 'map'} data-full-view="map" data-enter={tab === 'map' ? enter : undefined}>{mapBody}</div>
       {runNode !== null && (
         <div ref={runViewRef} className="cg-wm-fullview is-page is-run" hidden={tab !== 'run'} data-full-view="run" data-enter={tab === 'run' ? enter : undefined}>
           {partBanner}

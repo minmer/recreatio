@@ -25,7 +25,7 @@ const words = args.filter((a) => !a.startsWith('--'));
 const everything = words.length === 0;
 
 /* Diese messen Zeit und laufen deshalb allein, nach den anderen. */
-const ALONE = new Set(['app-wm-geometry-check.mjs', 'app-way-check.mjs', 'app-wm-map-check.mjs']);
+const ALONE = new Set(['app-wm-geometry-check.mjs', 'app-way-check.mjs', 'app-wm-map-check.mjs', 'app-wm-overlay-check.mjs']);
 
 const names = (await readdir(join(ROOT, 'scripts')))
   .filter((name) => /^app-.*-check\.mjs$/.test(name))

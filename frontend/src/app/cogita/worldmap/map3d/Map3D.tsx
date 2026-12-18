@@ -25,6 +25,7 @@ import {
   zoomCam, type Cam3, type CamLimits, type CamMatrices, type CutCam, type Flight, type Viewport
 } from './m3Camera';
 import { M3Anim } from './m3Anim';
+import { NO_INSET, fitCamIn, type InsetRef } from './m3Inset';
 import { PRIO, layoutLabels, type LabelCand, type PlacedLabel } from './m3Labels';
 import { detailOf, dprOf, tierOf } from './m3Lod';
 import { TOWER_CAP, groundAt, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
@@ -67,12 +68,16 @@ export interface Map3DProps {
   readonly startBox?: Box | null;
   /** Or the camera of the simple map it takes over from (a cut) — wins over `startBox`. */
   readonly startCut?: CutCam | null;
+  /** r8 Part 1 — how far the host's controls cover the stage's edges (CSS px): flights fit the free part, the tower's buttons stay clear. */
+  readonly insetRef?: InsetRef;
   /** Exposes `globalThis.__m3` (camera, picking, projection, stats) for checks. */
   readonly debug?: boolean;
   readonly className?: string;
 }
 
 const NAME_PX = 13, SUB_PX = 11, TOWER_PX = 11;
+/** The row stands this far above its anchor (CSS: translate(-50%, -100% - 1.1rem)). */
+const ACTIONS_GAP = 18;
 const BADGE_W = 40, BADGE_H = 6;
 
 const css = (c: Rgb, a = 1): string => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
@@ -441,8 +446,14 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     const p = projectGround(M, vp.current, tw.x, tw.y, top);
     const on = p.w > 0 && p.x > 0 && p.y > 0 && p.x < vp.current.w && p.y < vp.current.h;
     el.hidden = !on;
-    el.style.left = `${p.x.toFixed(1)}px`;
-    el.style.top = `${(p.y - 16).toFixed(1)}px`;
+    /* r8 Part 1: the row stays inside the free part of the stage (never under the sheet, the card or the top bar). */
+    const ins = P.current.insetRef?.current ?? NO_INSET, v = vp.current;
+    const w = el.offsetWidth, h = Math.min(el.offsetHeight, Math.max(48, v.h - ins.top - ins.bottom - 40));
+    const lo = ins.left + 4 + w / 2, hi = v.w - ins.right - 4 - w / 2;
+    const x = hi < lo ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, p.x));
+    const y = Math.max(ins.top + 4 + ACTIONS_GAP + h, Math.min(v.h - ins.bottom - 4 + ACTIONS_GAP, p.y - 16));
+    el.style.left = `${x.toFixed(1)}px`;
+    el.style.top = `${y.toFixed(1)}px`;
   }
 
   /* -- Picking ----------------------------------------------------------------------------------------------------------------------- */
@@ -543,7 +554,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   const flyTo = (box: Box) => {
     const c = cam.current;
     const yaw = c?.yaw ?? 0, tilt = c?.tilt ?? TILT_DEFAULT;
-    flyToCam(fitCam(box, vp.current, yaw, tilt, 30));
+    flyToCam(fitCamIn(box, vp.current, P.current.insetRef?.current ?? NO_INSET, yaw, tilt, 30));
   };
 
   /** Where a tower's top or a shown lane's middle stands now (viewport px), or null. */
