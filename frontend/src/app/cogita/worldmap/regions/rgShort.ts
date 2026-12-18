@@ -43,3 +43,22 @@ export function shortName(label: string, hint?: string, max = SHORT_MAX): string
   const head = kept.join(' ').replace(/[,:;–—-]+$/, '').trimEnd();
   return `${head}…`;
 }
+
+/** A region name on the map: never cut — broken into lines of about `max` characters between words (a longer word gets its own line). */
+export const NAME_LINE = 16;
+export function wrapName(name: string, max = NAME_LINE): string[] {
+  const words = name.trim().replace(/\s+/g, ' ').split(' ').filter((w) => w !== '');
+  const lines: string[] = [];
+  let line = '';
+  for (const w of words) {
+    if (line === '') { line = w; continue; }
+    if (line.length + 1 + w.length <= max) { line = `${line} ${w}`; continue; }
+    /* A connector word ("i", "und", "of") never ends a line: it moves down with the next word. */
+    const words2 = line.split(' ');
+    const tail = words2.length > 1 && CONNECTORS.has(words2[words2.length - 1]!.toLowerCase()) ? words2.pop()! : null;
+    lines.push(words2.join(' '));
+    line = tail === null ? w : `${tail} ${w}`;
+  }
+  if (line !== '') lines.push(line);
+  return lines;
+}

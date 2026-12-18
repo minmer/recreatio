@@ -37,7 +37,8 @@
     "checkNone": "Sprawdzenie regionu wymaga konta ucznia (zaloguj się).",
     "review": "Odbij blaknące",
     "reviewTitle": "Powtórka: {name}",
-    "reviewNone": "Nic tu nie blaknie."
+    "reviewNone": "Nic tu nie blaknie.",
+    "connector": "Między „{a}” a „{b}”: wymagania przechodzące przez granicę — {count}"
   },
   "station": {
     "title": "Tu się zatrzymują",
@@ -48,7 +49,8 @@
     "qpath": "Pytanie „{name}”, krok {step}",
     "tag": "Etap: {name}",
     "session": "Zajęcia „{name}”, punkt {item}",
-    "level": "poziom {level} z {of}"
+    "level": "poziom {level} z {of}",
+    "way": "Pokaż drogę tutaj (od wejścia do regionu)"
   },
   "lens": {
     "label": "Soczewka",
@@ -71,7 +73,8 @@
       "stories": "Ten świat nie ma jeszcze odcinków ani opowieści.",
       "paths": "Ten świat nie ma jeszcze dróg do pytań.",
       "lesson": "Dla tego świata nie przygotowano jeszcze zajęć."
-    }
+    },
+    "notHere": "W tym regionie ta soczewka nie ma przystanków."
   },
   "debug": {
     "title": "Regiony — sprawdzenie",
@@ -85,5 +88,23 @@
       "area": "dział najwyższego poziomu",
       "proposal": "propozycja z wymagań"
     }
+  },
+  "legend": {
+    "title": "Legenda",
+    "conquered": "zdobyta — pełny kolor i chorągiewka",
+    "fading": "blaknie — matowa, czas powtórzyć",
+    "met": "zaczęta — matowa z obwódką",
+    "new": "nierozpoczęta — jasna i niska",
+    "height": "wysokość — osiągnięty poziom",
+    "chosen": "wybrana wieża — złoty pierścień",
+    "goal": "cel — niebieska flaga",
+    "arcs": "łuki — czego wymaga wybrana wieża i co na niej buduje (albo linia soczewki)",
+    "side": "trójkąt u podstawy — połączenie z sąsiednim regionem",
+    "house": "domek — laboratorium lub odcinek",
+    "outline": "przerywany kontur — sąsiedni region z nazwą",
+    "share": "mocniejszy kolor — więcej zdobyte",
+    "connector": "kreska przez granicę — wymagania między regionami (grubsza = więcej)",
+    "lensPart": "obwódka — region, przez który przechodzi soczewka",
+    "start": "Start — tu zaczyna się świat"
   }
 }

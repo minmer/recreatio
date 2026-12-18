@@ -305,6 +305,22 @@ interface PillarsProps {
   readonly ghosts?: readonly Ghost[];
   readonly outlines?: readonly Outline[];
   readonly onPickGhost?: (id: string) => void;
+  /**
+   * 2026-12-18 (the regions view, `regions/rgScene.ts`) — a plainer look on the same pillars: a flag in the place's colour on
+   * conquered towers, an ink outline on met ones, small marks at the foot towards neighbouring regions, small houses (labs) on the
+   * ground. Absent (the classic map): nothing of it is drawn.
+   */
+  readonly plainLook?: PlainLook | null;
+  /** Remember the camera between openings (localStorage, per `memoryKey`). The regions view passes false: it stores nothing. */
+  readonly keepCamera?: boolean;
+}
+
+/** See `plainLook`. Angles in world radians (0 = +x). */
+export interface PlainLook {
+  readonly flags: ReadonlySet<string>;
+  readonly outlined: ReadonlySet<string>;
+  readonly sides: ReadonlyMap<string, readonly number[]>;
+  readonly houses: readonly { readonly x: number; readonly y: number }[];
 }
 
 interface MapSign {
@@ -566,7 +582,9 @@ function drawFork(ctx: CanvasRenderingContext2D, x: number, y: number, pal: Pale
 
 export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function WorldPillars(props, ref) {
   const { scene, pillarWidth, heightScale, route = null, faint = null, chosen = null, marks = null, memoryKey, t, onHover, onPick, onPickLane, onPickHome, onPickJunction, onHoverLane, onLead, onPlain, under = null, startAction = null, towerActions = null, compact = false, full = false, squeeze = false,
-    lit = null, portals = null, goal = null, tasks = null, playback = null, onPlayback, focus = null, hold = false, playAfter = 0, signs = [], chosenSign = null, onPickSign, hiddenLanes = null, onCamera, follow = null, following = false, ghosts = NO_GHOSTS, outlines = NO_OUTLINES, onPickGhost } = props;
+    lit = null, portals = null, goal = null, tasks = null, playback = null, onPlayback, focus = null, hold = false, playAfter = 0, signs = [], chosenSign = null, onPickSign, hiddenLanes = null, onCamera, follow = null, following = false, ghosts = NO_GHOSTS, outlines = NO_OUTLINES, onPickGhost, plainLook = null, keepCamera = true } = props;
+  const keepCameraRef = useRef(keepCamera);
+  keepCameraRef.current = keepCamera;
   const onCameraRef = useRef(onCamera);
   onCameraRef.current = onCamera;
   const followingRef = useRef(following);
@@ -611,7 +629,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   const camAt = useRef(0);
   /* Ein Telefon (grobe Zeiger, kleiner Schirm): die Auflösung des Bildes bei grossen Welten begrenzt. */
   const phone = useMemo(() => { try { return window.matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) < 820; } catch { return false; } }, []);
-  const camRef = useRef<WorldCam | null>(keptCam(memoryKey));
+  const camRef = useRef<WorldCam | null>(keepCamera ? keptCam(memoryKey) : null);
   const groundRef = useRef<{ base: GroundLayer | null; detail: GroundLayer | null }>({ base: null, detail: null });
   const drawnRef = useRef<DrawnPillar[]>([]);
   /* 2026-11-12 (Prompt 25) — wo die Schilder der Wegweiser gezeichnet sind (für den Klick). */
@@ -672,7 +690,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     /* Geführt: die eigene gemerkte Kamera bleibt, wie sie war (nach der Stunde ist man, wo man war). */
     if (followingRef.current) return;
     window.clearTimeout(settle.current);
-    settle.current = window.setTimeout(() => keepCam(memoryKey, next), 300);
+    if (keepCameraRef.current) settle.current = window.setTimeout(() => keepCam(memoryKey, next), 300);
     const sz = sizeRef.current;
     if (onCameraRef.current !== undefined && sz.w > 0 && sz.h > 0) onCameraRef.current({ cx: next.cx, cy: next.cy, rot: next.rot, fore: next.fore, spanW: sz.w / next.s, spanH: sz.h / next.s });
   }, [memoryKey]);
@@ -1225,11 +1243,13 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       }
       ctx.fillStyle = cc.topCss;
       /* Fern (so klein ist die Ellipse ein Punkt): ein Rechteck, ausser sie trägt einen Rand. */
-      if (lod === 'dot' && chosen !== p.id && a.outline <= 0 && !meant) ctx.fillRect(X - rx, Yt - ry, rx * 2, ry * 2);
+      const plainOutline = plainLook !== null && plainLook.outlined.has(p.id);
+      if (lod === 'dot' && chosen !== p.id && a.outline <= 0 && !meant && !plainOutline) ctx.fillRect(X - rx, Yt - ry, rx * 2, ry * 2);
       else { ctx.beginPath(); ctx.ellipse(X, Yt, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
       if (chosen === p.id) { ctx.strokeStyle = rgbCss(pal.lit); ctx.lineWidth = 2.5; ctx.stroke(); }
       else if (a.outline > 0) { ctx.strokeStyle = rgbCss(pal.lit); ctx.lineWidth = 0.5 + 2.5 * a.outline; ctx.stroke(); }
       else if (meant) { ctx.strokeStyle = rgbCss(pal.ink); ctx.lineWidth = 1.8; ctx.stroke(); }
+      else if (plainOutline) { ctx.strokeStyle = rgbCss(pal.ink); ctx.lineWidth = 2; ctx.stroke(); }
       /*
         2026-11-10 (Eigentümer) — DER RING DER OBERSEITE (die äussere Hälfte des Radius): vor der Eroberung die Stufen als breite
         Teile (erreicht leuchtet, eben erreicht leuchtet auf); erobert zeigt er, wie ALLE Karten sitzen (gekonnt grün, im Lernen
@@ -1473,6 +1493,34 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     if (goal !== null) { const at = topOf(goal); if (at !== null) drawFlag(ctx, at[0], at[1], pal, rgbCss(pal.goal)); }
     /* 2026-11-22 (Part B) — die offenen Zadania der Klasse: ein Wimpel an ihrem Turm. */
     if (tasks !== null) for (const id of tasks) { if (id === goal) continue; const at = topOf(id); if (at !== null) drawFlag(ctx, at[0], at[1], pal, rgbCss(pal.lit), true); }
+    /* 2026-12-18 — the regions view (`plainLook`): flags of conquered towers, marks towards neighbouring regions, labs. */
+    if (plainLook !== null) {
+      for (const hs of plainLook.houses) {
+        const [hx, hy] = toScr(v, hs.x, hs.y, 0);
+        const s = Math.max(5, Math.min(11, 9 * v.s));
+        ctx.fillStyle = rgbCss(pal.surface); ctx.strokeStyle = rgbCss(pal.ink); ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(hx - s, hy); ctx.lineTo(hx - s, hy - s * 0.9); ctx.lineTo(hx, hy - s * 1.7); ctx.lineTo(hx + s, hy - s * 0.9); ctx.lineTo(hx + s, hy); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      for (const [id, angles] of plainLook.sides) {
+        const p = scene.byId.get(id);
+        if (p === undefined) continue;
+        for (const an of angles) {
+          const r0 = p.r * pillarWidth + 4 / Math.max(0.05, v.s), r1 = r0 + 10 / Math.max(0.05, v.s);
+          const ux = Math.cos(an), uy = Math.sin(an), w = 4 / Math.max(0.05, v.s);
+          const [ax, ay] = toScr(v, p.x + ux * r1, p.y + uy * r1, 0);
+          const [bx, by] = toScr(v, p.x + ux * r0 - uy * w, p.y + uy * r0 + ux * w, 0);
+          const [cx2, cy2] = toScr(v, p.x + ux * r0 + uy * w, p.y + uy * r0 - ux * w, 0);
+          ctx.fillStyle = rgbCss(pal.ink);
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(cx2, cy2); ctx.closePath(); ctx.fill();
+        }
+      }
+      for (const id of plainLook.flags) {
+        if (id === goal) continue;
+        const at = topOf(id);
+        const p = scene.byId.get(id);
+        if (at !== null && p !== undefined) drawFlag(ctx, at[0], at[1], pal, rgbCss(p.color), true);
+      }
+    }
     /* Die Navigation (§8.3): Gabeln am Ring, die Fahne am Ziel, der Wimpel am jetzigen Schritt („Tu zacznij"). */
     if (marks !== null) {
       for (const id of marks.forks) {
@@ -1835,7 +1883,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     canvas.dataset.wmHeld = play !== null && play.t0 === Infinity ? String(play.pb.id) : '';
     canvas.dataset.wmCovered = '0';
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [palette, size, scene, pillarWidth, heightScale, route, faint, chosen, marks, t, lit, portals, goal, tasks, focus, hoverLane, signs, chosenSign, hoverMark, markStates, hiddenLanes, laneStrokes, strokeKeys, hubSets, lanesIx, loopLanes, hoverPlace, phone, ghosts, outlines]);
+  }, [palette, size, scene, pillarWidth, heightScale, route, faint, chosen, marks, t, lit, portals, goal, tasks, focus, hoverLane, signs, chosenSign, hoverMark, markStates, hiddenLanes, laneStrokes, strokeKeys, hubSets, lanesIx, loopLanes, hoverPlace, phone, ghosts, outlines, plainLook]);
 
   const request = useCallback(() => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(draw); }, [draw]);
   useEffect(() => { request(); }, [request, cam]);

@@ -16,11 +16,14 @@ import { sheetTowers } from '../../worksheet/worksheetModel';
 import type { QPath } from '../wmPaths';
 import { worldTags } from '../wmTags';
 import type { Lines, World } from '../wmTypes';
-import { regionMapOf, rgInputOf, type RgMap } from './rgBuild';
+import { labSpots, regionMapOf, rgInputOf, type RgMap } from './rgBuild';
 import { readMapHints, type MapHints } from './rgHints';
 import { episodeLine, qpathLine, sessionLine, storyLines, type LensLine } from './rgLenses';
 
-export interface Lab { readonly id: string; readonly name: string; readonly tower: string; readonly towers: readonly string[] }
+/** A lab (worksheet) or an episode standing on the map: at `mapHints.at`, else at the first tower it links. */
+export interface Lab { readonly id: string; readonly kind: 'lab' | 'episode'; readonly name: string; readonly tower: string; readonly towers: readonly string[] }
+
+export type Spot = { readonly x: number; readonly y: number; readonly q: number; readonly r: number } | null;
 
 export interface RegionsData {
   readonly map: RgMap;
@@ -30,6 +33,8 @@ export interface RegionsData {
   readonly qpaths: readonly LensLine[];
   readonly sessions: readonly LensLine[];
   readonly labs: readonly Lab[];
+  /** Where each lab / episode stands (`labSpots`): inside its tower's deepest region, never on a border or a name. */
+  readonly spots: ReadonlyMap<string, Spot>;
   readonly tags: ReturnType<typeof worldTags>;
 }
 
@@ -56,8 +61,13 @@ export function useRegionsData(o: { readonly active: boolean; readonly lib: Cogi
       const towers = sheetTowers(w).map(tower).filter((x): x is string => x !== null);
       const at = hints.at.get(d.id);
       const place = at !== undefined && world.places.has(at) ? at : towers[0];
-      return place === undefined ? [] : [{ id: d.id, name: w.name, tower: place, towers }];
+      return place === undefined ? [] : [{ id: d.id, kind: 'lab' as const, name: w.name, tower: place, towers }];
     });
+    for (const ep of episodes) {
+      const at = hints.at.get(ep.id);
+      const place = at !== undefined && world.places.has(at) ? at : ep.stops[0]?.tower;
+      if (place !== undefined) labs.push({ id: ep.id, kind: 'episode', name: ep.name, tower: place, towers: ep.stops.map((x) => x.tower) });
+    }
     const sessions = lib.docs('classsession').flatMap((d): LensLine[] => {
       try {
         const s = readClassSession(d.id, d.data);
@@ -72,5 +82,6 @@ export function useRegionsData(o: { readonly active: boolean; readonly lib: Cogi
       tags: worldTags(world)
     };
   }, [active, world, lines, cards, paths, hints, rev]); // eslint-disable-line react-hooks/exhaustive-deps
-  return map === null || rest === null ? null : { map, hints, ...rest };
+  const spots = useMemo(() => (map === null || rest === null ? new Map<string, Spot>() : labSpots(map, rest.labs)), [map, rest]);
+  return map === null || rest === null ? null : { map, hints, ...rest, spots };
 }

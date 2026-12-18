@@ -35,7 +35,8 @@
     "checkNone": "Zum Prüfen braucht es eine lernende Person (anmelden).",
     "review": "Verblasstes zurückholen",
     "reviewTitle": "Wiederholen: {name}",
-    "reviewNone": "Hier verblasst nichts."
+    "reviewNone": "Hier verblasst nichts.",
+    "connector": "Zwischen „{a}“ und „{b}“: Voraussetzungen über die Grenze — {count}"
   },
   "station": {
     "title": "Hier halten",
@@ -46,7 +47,8 @@
     "qpath": "Frage „{name}“, Schritt {step}",
     "tag": "Etappe: {name}",
     "session": "Stunde „{name}“, Punkt {item}",
-    "level": "Stufe {level} von {of}"
+    "level": "Stufe {level} von {of}",
+    "way": "Den Weg hierher zeigen (vom Eingang der Region)"
   },
   "lens": {
     "label": "Linse",
@@ -69,7 +71,8 @@
       "stories": "Diese Welt hat noch keine Folgen oder Erzählungen.",
       "paths": "Diese Welt hat noch keine Wege zu Fragen.",
       "lesson": "Für diese Welt sind noch keine Stunden vorbereitet."
-    }
+    },
+    "notHere": "Diese Linse hat in dieser Region keine Haltestellen."
   },
   "debug": {
     "title": "Regionen — Prüfung",
@@ -83,5 +86,23 @@
       "area": "oberster Bereich",
       "proposal": "Vorschlag aus den Voraussetzungen"
     }
+  },
+  "legend": {
+    "title": "Legende",
+    "conquered": "erobert — volle Farbe und ein Fähnchen",
+    "fading": "verblasst — matt, Zeit zum Wiederholen",
+    "met": "begonnen — matt mit Umriss",
+    "new": "nicht begonnen — hell und niedrig",
+    "height": "Höhe — die erreichte Stufe",
+    "chosen": "gewählter Turm — goldener Ring",
+    "goal": "Ziel — blaue Fahne",
+    "arcs": "Bögen — was der gewählte Turm braucht und was auf ihm aufbaut (oder die Linie der Linse)",
+    "side": "Dreieck am Fuss — eine Verbindung zur Nachbarregion",
+    "house": "Häuschen — ein Labor oder eine Folge",
+    "outline": "gestrichelter Umriss — eine Nachbarregion mit ihrem Namen",
+    "share": "kräftigere Farbe — mehr erobert",
+    "connector": "Strich über die Grenze — Voraussetzungen zwischen Regionen (dicker = mehr)",
+    "lensPart": "Umriss — eine Region, durch die die Linse geht",
+    "start": "Start — hier beginnt die Welt"
   }
 }

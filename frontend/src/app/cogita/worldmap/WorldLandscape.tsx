@@ -1316,7 +1316,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
         )}
         <div className="cg-wm-mapwrap">
           {mapView === 'regions' && rgData !== null
-            ? <RegionsView data={rgData} world={world} lines={lines} state={state} t={t} nameOf={nameOf} buttons={buttons.tower} canLearn={learner !== null} act={act}
+            ? <RegionsView data={rgData} world={world} lines={lines} state={state} t={t} nameOf={nameOf} worldName={baseName} memoryKey={scope} buttons={buttons.tower} canLearn={learner !== null} act={act}
               explore={learner === null ? null : startExplore} goal={goal} levels={eff.levels} debug={regionDebug} under={mm.draw.under ?? null} />
             : scene === null
             ? <p className="cg-ls-busy" role="status" data-world-computing="">{t('cogitaWorld.map.computing')}</p>
