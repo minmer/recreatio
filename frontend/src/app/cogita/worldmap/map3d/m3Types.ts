@@ -1,0 +1,236 @@
+/**
+ * 2026-12-18 (r7, Part F) — THE 3D MAP'S CONTRACT, three-free (the main chunk may import it). One input (`Map3DInput`): everything
+ * the real 3D model of the world map shows, already decided (heights, colours, what stands, what is strong, what is tappable) — the
+ * 3D side never computes the model. Built from what the regions view already has by `m3FromRegions.ts`; drawn by `Map3D.tsx`
+ * (overlay, gestures, picking) and the lazy three.js part (`gl/`).
+ * <code>
+ *   ground units   the island's world units: (x, y) on the ground, heights `z` up. three.js gets (x, z, -y): +y is north (screen up
+ *                  with the compass reset), as on the 2D map at rotation 0
+ *   levels         0 island · 1 region (of regions) · 2 region of towers · 3 a chosen tower — the camera's distances follow them
+ * </code>
+ * Events are the regions view's (`RegionLayer.onPoint`): one target under the pointer, its box in CSS px of the stage, and how.
+ */
+
+export type Rgb = readonly [number, number, number];
+/** Ground box [x0, y0, x1, y1] (world units). */
+export type Box = readonly [number, number, number, number];
+/** Screen box [x0, y0, x1, y1] (CSS px of the stage). */
+export type ScreenBox = readonly [number, number, number, number];
+export type M3Level = 0 | 1 | 2 | 3;
+export type HelperState = 'full' | 'half' | 'hollow';
+export type M3Motion = 'full' | 'reduced' | 'off';
+export type M3Tier = 'phone' | 'desktop';
+
+/** A thing on the map the pointer can be over — the same shape as the regions view's `RgTarget`. */
+export type M3Target =
+  | { readonly kind: 'region'; readonly key: string }
+  | { readonly kind: 'tower'; readonly id: string }
+  | { readonly kind: 'building'; readonly id: string }
+  | { readonly kind: 'route'; readonly id: string }
+  | { readonly kind: 'connector'; readonly key: string }
+  | { readonly kind: 'lane'; readonly id: string }
+  | { readonly kind: 'start' }
+  | { readonly kind: 'ground'; readonly x: number; readonly y: number };
+
+/** The colours of the light (a subset of `wmDaylight.MapPalette`, which fits as it is). */
+export interface M3Palette {
+  readonly water: Rgb; readonly sand: Rgb; readonly land: Rgb; readonly floor: Rgb; readonly surface: Rgb; readonly ink: Rgb;
+  readonly lit: Rgb; readonly sky: Rgb; readonly tree: Rgb; readonly treeShade: Rgb; readonly treeLight: Rgb; readonly trunk: Rgb;
+  readonly star: Rgb; readonly tint: Rgb; readonly tintK: number; readonly dark: boolean;
+  readonly glow: { readonly x: number; readonly colour: Rgb; readonly a: number };
+  readonly key: string;
+}
+
+/** A region's badge (three shares summing to 100 and the situation symbols) — `rgDraw.RegionBadge`. */
+export interface M3Badge {
+  readonly shares: readonly [number, number, number];
+  readonly fading: number; readonly labsOpen: number; readonly labsClosed: number; readonly routes: number; readonly paths: number;
+  readonly stage: number | null; readonly ready: number;
+}
+
+export interface M3Region {
+  readonly key: string;
+  readonly parent: string | null;
+  /** 0 for a top region. */
+  readonly depth: number;
+  readonly leaf: boolean;
+  /** Closed rings (x, y, …) of a deepest region (empty for regions with parts). */
+  readonly rings: readonly (readonly number[])[];
+  /** Where its name stands. */
+  readonly at: readonly [number, number];
+  readonly radius: number;
+  /** Its colour, the opaque tint of its ground (already mixed with the land by conquest), dimmed outside the focus or lens. */
+  readonly hue: Rgb;
+  readonly tint: Rgb;
+  readonly dim: boolean;
+  /** Inside the focused region (the focus outline runs between inside and outside). */
+  readonly inFocus: boolean;
+  /** On the focused path (its name stronger). */
+  readonly on: boolean;
+  /** Its name in lines, the line under it, whether it is named at this level whatever the zoom, and its badge. */
+  readonly name: readonly string[];
+  readonly sub: string;
+  readonly force: boolean;
+  readonly badge: M3Badge | null;
+}
+
+export interface M3Tower {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  /** Drawn radius (world units, pillar width applied). */
+  readonly r: number;
+  /** Its short map name (overlay). */
+  readonly label: string;
+  /** Target drawn height (world units: own part + discs, height scale and the level's factor applied) — animated towards. */
+  readonly height: number;
+  /** Discs under it (missing prerequisites, at most 40) and one disc's height (world units). */
+  readonly discs: number;
+  readonly discH: number;
+  /** Its colour already lit for this light (region hue, washed by how little is known, tinted by the day). */
+  readonly colour: Rgb;
+  /** 0 full colour … 1 grey: lowers saturation (needs refreshing / never seen). */
+  readonly wash: number;
+  readonly conquered: boolean;
+  /** Level ring: `levels` parts, `level` reached; conquered: an arc as long as `share` in colour `band`. */
+  readonly levels: number;
+  readonly level: number;
+  readonly share: number;
+  readonly band: Rgb;
+  readonly perfect: boolean;
+  /** Cards due on a conquered tower: the colour step of its flag (few / some / many). */
+  readonly due: 'few' | 'some' | 'many' | null;
+  /** Outside the focus, lens or chosen chain: grey. */
+  readonly dim: boolean;
+  /** Ready to attack (every prerequisite conquered, itself not). */
+  readonly attackable: boolean;
+  /** Hit by hover and taps at this level. */
+  readonly pick: boolean;
+  /** Name priority (lower first); null: never named at this level. */
+  readonly namePrio: number | null;
+}
+
+/** A fortress (a lab): a hill, walls, a gate, corner towers, a flag and seal stones. */
+export interface M3Lab {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly name: string;
+  /** closed: seals unbroken · open: every seal broken (walls fall) · mastered: every tested tower conquered (the flag flies). */
+  readonly state: 'closed' | 'open' | 'mastered';
+  readonly seals: number;
+  readonly broken: number;
+  readonly defenders: readonly HelperState[];
+  readonly dim: boolean;
+  readonly pick: boolean;
+  /** The full kit (level 2, its own region); otherwise a small low marker. */
+  readonly big: boolean;
+}
+
+/** Small buildings: Start, the gate or harbour of a route, a lesson's board, a question path's signpost, stations, a campfire. */
+export interface M3Building {
+  readonly id: string;
+  readonly kind: 'start' | 'story' | 'path' | 'lesson' | 'station' | 'campfire';
+  readonly x: number;
+  readonly y: number;
+  readonly colour: Rgb;
+  readonly dim: boolean;
+  readonly pick: boolean;
+  readonly name: string;
+  /** What a tap on it is (a route's start: the building; Start: `start`). */
+  readonly target: M3Target | null;
+}
+
+/** A draped ribbon: roads, lanes, routes, story trails, the chosen tower's foundation and its whole way. */
+export interface M3Ribbon {
+  readonly key: string;
+  readonly kind: 'road' | 'lane' | 'route' | 'chain' | 'way' | 'focus';
+  /** Ground points (x, y, …). */
+  readonly points: readonly number[];
+  readonly colour: Rgb;
+  /** World units. */
+  readonly width: number;
+  readonly style: 'solid' | 'dash' | 'dot';
+  /** 0 faint (mixed into the land) … 1 strong. */
+  readonly strength: number;
+  /** A casing under it (the chosen way, a strong route). */
+  readonly casing: boolean;
+  /** Stack order (higher on top). */
+  readonly rank: number;
+  /** What a tap on it is; null: not tappable. */
+  readonly target: M3Target | null;
+}
+
+/** One connector per pair of neighbouring regions named at this level: a soft band across the border with a chevron. */
+export interface M3Connector { readonly key: string; readonly x: number; readonly y: number; readonly angle: number; readonly weight: number; readonly dir: 1 | -1 | 0 }
+
+/** A helper walking to the chosen tower (along `path`, ground points, after `delay` ms). */
+export interface M3Figure { readonly key: string; readonly state: HelperState; readonly path: readonly number[]; readonly delay: number }
+
+/** A badge beside a tower of the chosen layer item (number or role) — overlay. */
+export interface M3Stop {
+  readonly x: number; readonly y: number; readonly mark?: string;
+  readonly role?: 'required' | 'refreshed' | 'taught' | 'story' | 'need' | 'use';
+  readonly missing?: boolean; readonly colour: Rgb;
+}
+
+/** The terrain of effort: heights 0–1 on a grid (`rgEffort.ReliefGrid`). */
+export interface M3Relief { readonly x0: number; readonly y0: number; readonly cell: number; readonly nx: number; readonly ny: number; readonly h: Float32Array; readonly key: string }
+
+export interface Map3DInput {
+  /** The layout hash: the same hash, the same geometry (cached). */
+  readonly hash: string;
+  readonly box: Box;
+  readonly level: M3Level;
+  /** The focused region and its ground box (null: the island). */
+  readonly focus: string | null;
+  readonly focusBox: Box | null;
+  readonly palette: M3Palette;
+  /** The island's land as discs (x, y, r); the beach lies `beach` wide outside them. */
+  readonly land: readonly (readonly [number, number, number])[];
+  readonly beach: number;
+  readonly relief: M3Relief | null;
+  /** How high the relief stands (world units) — eased towards. */
+  readonly reliefAmp: number;
+  readonly regions: readonly M3Region[];
+  readonly towers: readonly M3Tower[];
+  readonly labs: readonly M3Lab[];
+  readonly buildings: readonly M3Building[];
+  readonly ribbons: readonly M3Ribbon[];
+  readonly connectors: readonly M3Connector[];
+  readonly figures: readonly M3Figure[];
+  /** The chosen tower the figures gather at. */
+  readonly gather: string | null;
+  readonly stops: readonly M3Stop[];
+  /** Trees (x, y, size), never on a tower, building or road. */
+  readonly trees: readonly (readonly [number, number, number])[];
+  readonly start: readonly [number, number] | null;
+  /** How many tower names one screen shows at most. */
+  readonly nameBudget: number;
+  readonly chosen: string | null;
+  readonly goal: string | null;
+}
+
+/** What the host gets when the first GPU frame is verified, or why the 3D map gave up. */
+export interface M3Ready { readonly tier: M3Tier; readonly compileMs: number; readonly firstFrameMs: number; readonly pixels: number }
+export type M3FailReason = 'nowebgl' | 'blocked' | 'lost' | 'compile' | 'draw' | 'blank' | 'load';
+
+/** Per-frame numbers (checks, `?wmdebug=1`). */
+export interface M3Stats {
+  readonly frames: number; readonly calls: number; readonly triangles: number; readonly ms: number; readonly tier: M3Tier; readonly dpr: number;
+  readonly level: M3Level; readonly lost: boolean; readonly lastError: string;
+}
+
+/** Buttons over the chosen tower (the regions view's tower actions). */
+export interface M3Button { readonly key: string; readonly label: string; readonly onClick: () => void; readonly line?: boolean; readonly small?: boolean; readonly title?: string }
+
+/** The imperative handle (`PillarsHandle.flyTo` and friends). */
+export interface Map3DHandle {
+  /** Fly so the ground box fills the picture (cut with reduced motion). */
+  flyTo(box: Box): void;
+  /** The whole island. */
+  fit(): void;
+  /** North up and the default tilt. */
+  compass(): void;
+  stats(): M3Stats;
+}

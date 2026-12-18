@@ -1,0 +1,740 @@
+/**
+ * 2026-12-18 (r7, Part F) — THE 3D MAP as a React component (main-chunk safe: three.js only through `import('./gl/m3Gl')`). Props are
+ * the contract (`Map3DInput`) and the regions view's events; the host keeps its simple 2D map until `onReady` (the first GPU frame,
+ * read back and verified) and falls back on `onFail`.
+ * <code>
+ *   layers      a WebGL canvas (the model) and over it a 2D canvas (labels: fixed px, never overlapping, priority order; connectors,
+ *               stops) that also takes the pointer; the compass; the chosen tower's buttons
+ *   camera      one perspective camera (`m3Camera`): flights (cut with reduced motion), gestures (1 finger / left mouse pan, wheel /
+ *               pinch zoom, right mouse / Ctrl+drag / 2-finger twist and drag: turn and tilt), always within its limits; never stored
+ *   frames      on demand: only while a flight, a gesture, an animation or the first frame needs one (idle = no frames)
+ *   picking     the regions view's order: region name boxes → fortresses/buildings/towers (CPU raycast against proxies; touch: the
+ *               nearest tower top within reach) → connectors → routes/lanes (projected) → the ground. Hover is announced once per
+ *               thing; a tap on touch is `touch` (the host shows the hint first), a mouse click `click`
+ * </code>
+ */
+
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import type { T } from '../../../core/i18n';
+import { useMotion } from '../../../ui/motion';
+import {
+  AIM_H, FOV, TILT_DEFAULT, clampCam, compassOf, fitCam, flightAt, flightMs, levelOf, limitsOf, matricesOf, orbitCam, panCam, projectGround, rayAt,
+  zoomCam, type Cam3, type CamLimits, type CamMatrices, type Flight, type Viewport
+} from './m3Camera';
+import { M3Anim } from './m3Anim';
+import { PRIO, layoutLabels, type LabelCand, type PlacedLabel } from './m3Labels';
+import { detailOf, dprOf, tierOf } from './m3Lod';
+import { TOWER_CAP, groundAt, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
+import { occluded, polyDist, raycast, targetKey, type PickIndex } from './m3Pick';
+import type {
+  Box, M3Badge, M3Button, M3FailReason, M3Level, M3Motion, M3Ready, M3Stats, M3Target, M3Tier, M3Tower, Map3DHandle, Map3DInput, Rgb, ScreenBox
+} from './m3Types';
+import type { M3Renderer } from './gl/m3Gl';
+import './map3d.css';
+
+export type M3How = 'hover' | 'click' | 'touch';
+
+export interface Map3DProps {
+  readonly input: Map3DInput;
+  readonly t: T;
+  /** Default: the app's motion setting. */
+  readonly motion?: M3Motion;
+  /** Default: by the device (`tierOf`). */
+  readonly tier?: M3Tier;
+  /** The regions view's `onPoint`: the thing under the pointer (null: nothing), its box in CSS px of the stage, and how. */
+  readonly onPoint?: (target: M3Target | null, box: ScreenBox | null, how: M3How) => void;
+  readonly onReady?: (r: M3Ready) => void;
+  readonly onFail?: (why: M3FailReason, detail?: string) => void;
+  /** The camera's level changed (after a gesture or a flight). */
+  readonly onLevel?: (level: M3Level) => void;
+  /** Buttons over a tower (the chosen one). */
+  readonly towerActions?: { readonly place: string; readonly buttons: readonly M3Button[] } | null;
+  /** Exposes `globalThis.__m3` (camera, picking, projection, stats) for checks. */
+  readonly debug?: boolean;
+  readonly className?: string;
+}
+
+const NAME_PX = 13, SUB_PX = 11, TOWER_PX = 11;
+const BADGE_W = 40, BADGE_H = 6;
+
+const css = (c: Rgb, a = 1): string => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
+
+function deviceTier(): M3Tier {
+  if (typeof window === 'undefined') return 'desktop';
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  return tierOf({
+    coarse: window.matchMedia?.('(pointer: coarse)').matches ?? false, minSide: Math.min(window.screen?.width ?? 1200, window.screen?.height ?? 800),
+    memory: nav.deviceMemory, cores: nav.hardwareConcurrency
+  });
+}
+
+interface Gesture {
+  readonly kind: 'pan' | 'orbit' | 'two';
+  readonly cam: Cam3;
+  readonly x: number; readonly y: number;
+  readonly d0: number; readonly a0: number;
+  moved: number;
+  readonly t0: number;
+  readonly touch: boolean;
+}
+
+export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, ref) {
+  const { input, t, towerActions = null, debug = false, className } = props;
+  const appMotion = useMotion();
+  const motion: M3Motion = props.motion ?? appMotion;
+  const stage = useRef<HTMLDivElement | null>(null);
+  const glCanvas = useRef<HTMLCanvasElement | null>(null);
+  const overlay = useRef<HTMLCanvasElement | null>(null);
+  const compassBtn = useRef<HTMLButtonElement | null>(null);
+  const actionsBox = useRef<HTMLDivElement | null>(null);
+
+  /* Everything the frame loop reads lives in refs (never React state: a frame must not re-render React). */
+  const P = useRef(props);
+  P.current = props;
+  const motionRef = useRef(motion);
+  motionRef.current = motion;
+  const tierRef = useRef<M3Tier>(props.tier ?? deviceTier());
+  const R = useRef<M3Renderer | null>(null);
+  const model = useRef<M3Model | null>(null);
+  const anim = useRef(new M3Anim());
+  const cam = useRef<Cam3 | null>(null);
+  const flight = useRef<Flight | null>(null);
+  const limits = useRef<CamLimits | null>(null);
+  const vp = useRef<Viewport & { dpr: number }>({ w: 360, h: 480, dpr: 1 });
+  const mats = useRef<CamMatrices | null>(null);
+  const raf = useRef(0);
+  const frames = useRef(0);
+  const status = useRef<'loading' | 'ready' | 'failed'>('loading');
+  const firstAt = useRef(0);
+  const compileMs = useRef(0);
+  const level = useRef<M3Level>(0);
+  const lostRef = useRef(false);
+  const lastError = useRef('');
+  const hoverKey = useRef('');
+  const hovered = useRef<M3Target | null>(null);
+  const placed = useRef<{ readonly label: PlacedLabel; readonly target: M3Target | null }[]>([]);
+  const proxies = useRef<{ readonly at: number; readonly index: PickIndex; readonly hMax: number } | null>(null);
+  const pointers = useRef(new Map<number, { x: number; y: number; type: string }>());
+  const gesture = useRef<Gesture | null>(null);
+  const widths = useRef(new Map<string, number>());
+  const fontFamily = useRef('system-ui, sans-serif');
+  /* Until the first gesture or flight the camera follows the stage's size (the first fit). */
+  const touched = useRef(false);
+
+  const measureVp = (): void => {
+    const el = stage.current;
+    if (el === null || typeof window === 'undefined') return;
+    const r = el.getBoundingClientRect();
+    vp.current = { w: Math.max(1, Math.round(r.width)), h: Math.max(1, Math.round(r.height)), dpr: dprOf(tierRef.current, window.devicePixelRatio || 1) };
+  };
+  const firstCam = (inp: Map3DInput, now: number): Cam3 => clamp(fitCam(inp.focusBox ?? inp.box, vp.current, 0, TILT_DEFAULT, 30), now);
+
+  /* -- The loop ------------------------------------------------------------------------------------------------------------------ */
+
+  const ampNow = (now: number): number => anim.current.ampAt(now);
+  const heightNow = (tw: M3Tower, now: number): number => anim.current.heightAt(tw.id, now);
+
+  const pickIndexNow = (now: number) => {
+    const m = model.current;
+    if (m === null) return null;
+    const p = proxies.current;
+    if (p !== null && (p.at === now || (!anim.current.busy(now) && p.at >= anim.current.until))) return p;
+    const r = proxiesOf(m, (tw) => heightNow(tw, now), ampNow(now));
+    proxies.current = { at: now, ...r };
+    return proxies.current;
+  };
+
+  const clamp = (c: Cam3, now: number): Cam3 => {
+    const m = model.current, L = limits.current;
+    if (m === null || L === null) return c;
+    const amp = ampNow(now);
+    const solids = m.input.towers.map((tw) => ({ x: tw.x, y: tw.y, r: tw.r, top: groundAt(m, tw.x, tw.y, amp) + heightNow(tw, now) + TOWER_CAP }));
+    return clampCam(c, L, (x, y) => groundAt(m, x, y, amp), solids);
+  };
+
+  const levelCheck = () => {
+    const c = cam.current, L = limits.current;
+    if (c === null || L === null) return;
+    const lv = levelOf(c.dist, L.steps);
+    if (lv !== level.current) { level.current = lv; P.current.onLevel?.(lv); }
+  };
+
+  const kick = useCallback(() => {
+    if (raf.current !== 0 || typeof requestAnimationFrame === 'undefined') return;
+    raf.current = requestAnimationFrame(tick);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const fail = (why: M3FailReason, detail?: string) => {
+    if (status.current === 'failed') return;
+    status.current = 'failed';
+    lastError.current = detail ?? why;
+    P.current.onFail?.(why, detail);
+  };
+
+  function drawFrame(now: number): void {
+    const r = R.current, m = model.current;
+    if (r === null || m === null) return;
+    let c = cam.current;
+    if (c === null) return;
+    const f = flight.current;
+    if (f !== null) {
+      c = flightAt(f, now);
+      cam.current = c;
+      if (now >= f.t0 + f.ms) { flight.current = null; cam.current = clamp(f.to, now); c = cam.current; levelCheck(); }
+    }
+    const v = vp.current;
+    const M = matricesOf(c, v, m.span);
+    mats.current = M;
+    const L = limits.current;
+    const ratio = L === null ? 1 : c.dist / L.islandDist;
+    const detail = detailOf(ratio, m.input.level);
+    try {
+      r.frame({ model: m, anim: anim.current, now, cam: M, yaw: c.yaw, vp: v, detail, motion: motionRef.current, ripple: motionRef.current === 'full' });
+    } catch (e) {
+      fail('draw', e instanceof Error ? e.message : String(e));
+      return;
+    }
+    frames.current += 1;
+    const err = r.failed();
+    if (err !== null) { fail('compile', err); return; }
+    drawOverlay(now, M);
+    compassBtn.current?.style.setProperty('--m3-yaw', `${(-c.yaw).toFixed(4)}rad`);
+    placeActions(now, M);
+  }
+
+  function tick(now: number): void {
+    raf.current = 0;
+    drawFrame(now);
+    const busy = flight.current !== null || anim.current.busy(now) || gesture.current !== null;
+    if (busy && status.current !== 'failed') kick();
+  }
+
+  /* -- Overlay: labels, connectors, stops ------------------------------------------------------------------------------------------ */
+
+  function measure(ctx: CanvasRenderingContext2D, text: string, px: number, bold: boolean): number {
+    const k = `${px}${bold ? 'b' : ''}|${text}`;
+    let w = widths.current.get(k);
+    if (w === undefined) { ctx.font = `${bold ? 600 : 500} ${px}px ${fontFamily.current}`; w = ctx.measureText(text).width; widths.current.set(k, w); if (widths.current.size > 4000) widths.current.clear(); }
+    return w;
+  }
+
+  function drawOverlay(now: number, M: CamMatrices): void {
+    const cv = overlay.current, m = model.current;
+    if (cv === null || m === null) return;
+    const v = vp.current;
+    const dpr = Math.min(2, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1);
+    const W = Math.round(v.w * dpr), H = Math.round(v.h * dpr);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const ctx = cv.getContext('2d');
+    if (ctx === null) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, v.w, v.h);
+    const inp = m.input, pal = inp.palette;
+    const amp = ampNow(now);
+    const pk = pickIndexNow(now);
+    const minSide = Math.min(v.w, v.h);
+    const cands: LabelCand[] = [];
+    const targets = new Map<string, M3Target | null>();
+    const texts = new Map<string, { lines: readonly string[]; sub: string; px: number; badge: M3Badge | null; dim: boolean }>();
+
+    /* Region names: named when forced, or when the region is big enough on the screen and its parent fills much of it. */
+    const pxRadius = new Map<string, number>();
+    for (const rg of inp.regions) {
+      const h = groundAt(m, rg.at[0], rg.at[1], amp) + 2;
+      const a = projectGround(M, v, rg.at[0], rg.at[1], h), b = projectGround(M, v, rg.at[0] + rg.radius, rg.at[1], h);
+      pxRadius.set(rg.key, a.w > 0 && b.w > 0 ? Math.hypot(b.x - a.x, b.y - a.y) : 0);
+    }
+    for (const rg of inp.regions) {
+      if (rg.name.length === 0) continue;
+      const h = groundAt(m, rg.at[0], rg.at[1], amp) + 2;
+      const p = projectGround(M, v, rg.at[0], rg.at[1], h);
+      if (p.w <= 0) continue;
+      const pr = pxRadius.get(rg.key) ?? 0, parentR = rg.parent === null ? Infinity : pxRadius.get(rg.parent) ?? 0;
+      if (!rg.force && !(pr >= 46 && parentR >= minSide * 0.45)) continue;
+      const lines = rg.name;
+      const w = Math.max(...lines.map((l) => measure(ctx, l, NAME_PX, true)), rg.sub.length > 0 ? measure(ctx, rg.sub, SUB_PX, false) : 0) + 8;
+      const hText = lines.length * (NAME_PX + 2) + (rg.sub.length > 0 ? SUB_PX + 2 : 0) + 4;
+      const key = `r:${rg.key}`;
+      const hidden = pk !== null && occluded(pk.index, m.terrain, amp, pk.hMax, M.eye, [rg.at[0], h + 3, -rg.at[1]]);
+      cands.push({
+        key, prio: PRIO.region, x: p.x, y: p.y, lift: 0,
+        variants: rg.badge !== null ? [{ w: Math.max(w, BADGE_W + 8), h: hText + BADGE_H + 4 }, { w, h: hText }] : [{ w, h: hText }],
+        roam: rg.force, hidden, dimHidden: true, budgeted: false
+      });
+      targets.set(key, { kind: 'region', key: rg.key });
+      texts.set(key, { lines, sub: rg.sub, px: NAME_PX, badge: rg.badge, dim: rg.dim });
+    }
+
+    /* Tower names (budgeted), the chosen and the hovered first. */
+    const hov = hovered.current;
+    for (const tw of inp.towers) {
+      if (tw.namePrio === null && tw.id !== inp.chosen && !(hov?.kind === 'tower' && hov.id === tw.id)) continue;
+      if (tw.label.length === 0) continue;
+      const top = groundAt(m, tw.x, tw.y, amp) + heightNow(tw, now) + TOWER_CAP;
+      const p = projectGround(M, v, tw.x, tw.y, top);
+      if (p.w <= 0 || p.x < -40 || p.y < -40 || p.x > v.w + 40 || p.y > v.h + 40) continue;
+      const isHov = hov?.kind === 'tower' && hov.id === tw.id;
+      const prio = tw.id === inp.chosen ? PRIO.chosen : isHov ? PRIO.hovered : tw.attackable ? PRIO.attackable : PRIO.rest;
+      const key = `t:${tw.id}`;
+      const hidden = pk !== null && occluded(pk.index, m.terrain, amp, pk.hMax, M.eye, [tw.x, top + 0.5, -tw.y], (q) => q.target.kind === 'tower' && q.target.id === tw.id);
+      const w = measure(ctx, tw.label, TOWER_PX, tw.id === inp.chosen) + 8;
+      cands.push({ key, prio: prio + (tw.namePrio ?? 0) * 0.01, x: p.x, y: p.y, lift: 6, variants: [{ w, h: TOWER_PX + 5 }], roam: false, hidden, dimHidden: false, budgeted: prio >= PRIO.attackable });
+      targets.set(key, { kind: 'tower', id: tw.id });
+      texts.set(key, { lines: [tw.label], sub: '', px: TOWER_PX, badge: null, dim: tw.dim });
+    }
+    /* Fortress and building names (close up). */
+    if (inp.level >= 2) {
+      for (const l of inp.labs) {
+        if (!l.big || l.name.length === 0) continue;
+        const s = labSize(l);
+        const top = groundAt(m, l.x, l.y, amp) + s.hill + s.wall * 1.6;
+        const p = projectGround(M, v, l.x, l.y, top);
+        if (p.w <= 0) continue;
+        const key = `l:${l.id}`;
+        const w = measure(ctx, l.name, TOWER_PX, false) + 8;
+        cands.push({ key, prio: PRIO.rest, x: p.x, y: p.y, lift: 6, variants: [{ w, h: TOWER_PX + 5 }], roam: false, hidden: false, dimHidden: false, budgeted: true });
+        targets.set(key, { kind: 'building', id: l.id });
+        texts.set(key, { lines: [l.name], sub: '', px: TOWER_PX, badge: null, dim: l.dim });
+      }
+    }
+    const obstacles: ScreenBox[] = [];
+    const cb = compassBtn.current?.getBoundingClientRect(), sb = stage.current?.getBoundingClientRect();
+    if (cb !== undefined && sb !== undefined && cb.width > 0) obstacles.push([cb.left - sb.left - 4, cb.top - sb.top - 4, cb.right - sb.left + 4, cb.bottom - sb.top + 4]);
+    const out = layoutLabels(cands, v.w, v.h, inp.nameBudget, obstacles);
+
+    /* Connectors (a chevron across the border) and stops (small badges at towers). */
+    const ink = pal.ink, halo = pal.surface;
+    for (const cn of inp.connectors) {
+      const h = groundAt(m, cn.x, cn.y, amp) + 1;
+      const a = projectGround(M, v, cn.x, cn.y, h), b = projectGround(M, v, cn.x + Math.cos(cn.angle) * 10, cn.y + Math.sin(cn.angle) * 10, h);
+      if (a.w <= 0) continue;
+      const ang = Math.atan2(b.y - a.y, b.x - a.x);
+      ctx.save();
+      ctx.translate(a.x, a.y);
+      ctx.rotate(ang);
+      ctx.globalAlpha = 0.35 + 0.5 * Math.min(1, cn.weight);
+      ctx.fillStyle = css(halo, 0.85);
+      ctx.beginPath(); ctx.ellipse(0, 0, 13, 8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = css(ink); ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      if (cn.dir === 0) { ctx.moveTo(-6, 0); ctx.lineTo(6, 0); }
+      else { const d = cn.dir; ctx.moveTo(-3 * d, -4.5); ctx.lineTo(3 * d, 0); ctx.lineTo(-3 * d, 4.5); }
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    for (const st of inp.stops) {
+      const p = projectGround(M, v, st.x, st.y, groundAt(m, st.x, st.y, amp) + 4);
+      if (p.w <= 0) continue;
+      ctx.fillStyle = css(st.missing === true ? [196, 62, 48] : st.colour);
+      ctx.strokeStyle = css(halo); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (st.mark !== undefined) {
+        ctx.fillStyle = css(halo); ctx.font = `700 ${SUB_PX - 1}px ${fontFamily.current}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(st.mark, p.x, p.y + 0.5);
+      }
+    }
+
+    /* Labels. */
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    const kept: { label: PlacedLabel; target: M3Target | null }[] = [];
+    for (const pl of out) {
+      const tx = texts.get(pl.key);
+      if (tx === undefined) continue;
+      kept.push({ label: pl, target: targets.get(pl.key) ?? null });
+      const alpha = (pl.dim ? 0.42 : 1) * (tx.dim ? 0.6 : 1);
+      const isRegion = pl.key.startsWith('r:');
+      const hasBadge = isRegion && tx.badge !== null && pl.variant === 0;
+      let y = pl.box[1] + 2 + tx.px / 2 + 1;
+      ctx.globalAlpha = alpha;
+      for (const line of tx.lines) {
+        ctx.font = `${isRegion || pl.key === `t:${inp.chosen}` ? 650 : 520} ${tx.px}px ${fontFamily.current}`;
+        ctx.strokeStyle = css(halo, 0.92); ctx.lineWidth = 3.2; ctx.strokeText(line, pl.x, y);
+        ctx.fillStyle = css(ink); ctx.fillText(line, pl.x, y);
+        y += tx.px + 2;
+      }
+      if (tx.sub.length > 0) {
+        ctx.font = `500 ${SUB_PX}px ${fontFamily.current}`;
+        ctx.strokeStyle = css(halo, 0.92); ctx.lineWidth = 3; ctx.strokeText(tx.sub, pl.x, y);
+        ctx.fillStyle = css(ink, 0.72); ctx.fillText(tx.sub, pl.x, y);
+        y += SUB_PX + 2;
+      }
+      if (hasBadge && tx.badge !== null) {
+        const b = tx.badge, x0 = pl.x - BADGE_W / 2, y0 = y - 1;
+        ctx.fillStyle = css(halo, 0.95); ctx.fillRect(x0 - 1.5, y0 - 1.5, BADGE_W + 3, BADGE_H + 3);
+        const cols: Rgb[] = [[47, 158, 87], [226, 170, 40], [150, 150, 150]];
+        let x = x0;
+        b.shares.forEach((s, i) => { const w = (BADGE_W * s) / 100; ctx.fillStyle = css(cols[i]!); ctx.fillRect(x, y0, w, BADGE_H); x += w; });
+      }
+    }
+    ctx.globalAlpha = 1;
+    placed.current = kept;
+    if (debug) (globalThis as { __m3Labels?: unknown }).__m3Labels = out;
+  }
+
+  function placeActions(now: number, M: CamMatrices): void {
+    const el = actionsBox.current, m = model.current, ta = P.current.towerActions;
+    if (el === null || m === null || ta == null) return;
+    const tw = m.towers.get(ta.place);
+    if (tw === undefined) { el.hidden = true; return; }
+    const top = groundAt(m, tw.x, tw.y, ampNow(now)) + heightNow(tw, now) + TOWER_CAP;
+    const p = projectGround(M, vp.current, tw.x, tw.y, top);
+    const on = p.w > 0 && p.x > 0 && p.y > 0 && p.x < vp.current.w && p.y < vp.current.h;
+    el.hidden = !on;
+    el.style.left = `${p.x.toFixed(1)}px`;
+    el.style.top = `${(p.y - 16).toFixed(1)}px`;
+  }
+
+  /* -- Picking ----------------------------------------------------------------------------------------------------------------------- */
+
+  /** The thing at a stage point (the regions view's order), with its box. */
+  function pickAt(x: number, y: number, touch: boolean): { readonly target: M3Target | null; readonly box: ScreenBox | null } {
+    const m = model.current, M = mats.current;
+    if (m === null || M === null) return { target: null, box: null };
+    const now = performance.now();
+    const v = vp.current;
+    /* 1 Region names and badges. */
+    for (const k of placed.current) {
+      if (k.target?.kind !== 'region') continue;
+      const b = k.label.box;
+      if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) return { target: k.target, box: b };
+    }
+    /* 2 Things standing on the ground (raycast). */
+    const pk = pickIndexNow(now);
+    const ray = rayAt(M, v, x, y);
+    const amp = ampNow(now);
+    const hit = pk === null ? null : raycast(pk.index, m.terrain, amp, pk.hMax, ray.o, ray.d, M.far);
+    if (hit?.kind === 'proxy' && hit.proxy !== null) return { target: hit.proxy.target, box: boxOfProxy(hit.proxy, M) };
+    /* Touch: the nearest tower top or foot within reach. */
+    if (touch && pk !== null) {
+      let best: { d: number; k: number } | null = null;
+      pk.index.items.forEach((q, k) => {
+        if (q.kind !== 'cyl') return;
+        const a = projectGround(M, v, q.x, q.y, q.h1), b = projectGround(M, v, q.x, q.y, q.h0 + 2);
+        if (a.w <= 0) return;
+        const d = polyDist([[a.x, a.y], [b.x, b.y]], x, y);
+        if (d <= 22 && (best === null || d < best.d)) best = { d, k };
+      });
+      if (best !== null) { const q = pk.index.items[(best as { k: number }).k]!; return { target: q.target, box: boxOfProxy(q, M) }; }
+    }
+    /* 3 Connectors. */
+    for (const cn of m.input.connectors) {
+      const p = projectGround(M, v, cn.x, cn.y, groundAt(m, cn.x, cn.y, amp) + 1);
+      if (p.w > 0 && Math.hypot(p.x - x, p.y - y) <= (touch ? 18 : 13)) return { target: { kind: 'connector', key: cn.key }, box: [p.x - 13, p.y - 13, p.x + 13, p.y + 13] };
+    }
+    /* 4 Routes and lanes (projected; strongest on top). */
+    const pxK = (2 * Math.tan((FOV * Math.PI) / 360)) / Math.max(1, v.h);
+    let bestR: { d: number; target: M3Target; rank: number } | null = null;
+    for (const rb of m.input.ribbons) {
+      if (rb.target === null) continue;
+      const pts: [number, number][] = [];
+      for (let i = 0; i + 1 < rb.points.length; i += 2) {
+        const p = projectGround(M, v, rb.points[i]!, rb.points[i + 1]!, groundAt(m, rb.points[i]!, rb.points[i + 1]!, amp) + 0.4);
+        if (p.w > 0) pts.push([p.x, p.y]);
+      }
+      if (pts.length < 2) continue;
+      const d = polyDist(pts, x, y);
+      const widthPx = rb.width / Math.max(1e-6, pxK * c3dist());
+      const reach = Math.max(widthPx / 2, 2) + (touch ? 10 : 4);
+      if (d <= reach && (bestR === null || rb.rank > bestR.rank || (rb.rank === bestR.rank && d < bestR.d))) bestR = { d, target: rb.target, rank: rb.rank };
+    }
+    if (bestR !== null) return { target: bestR.target, box: [x - 10, y - 10, x + 10, y + 10] };
+    /* 5 The ground. */
+    if (hit?.kind === 'ground') return { target: { kind: 'ground', x: hit.x, y: hit.y }, box: [x - 6, y - 6, x + 6, y + 6] };
+    return { target: null, box: null };
+  }
+
+  const c3dist = (): number => cam.current?.dist ?? 1;
+
+  function boxOfProxy(q: PickIndex['items'][number], M: CamMatrices): ScreenBox {
+    const v = vp.current;
+    const r = q.kind === 'cyl' ? q.r : Math.max(q.hx, q.hy);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const h of [q.h0, q.h1]) for (const [dx, dy] of [[-r, 0], [r, 0], [0, -r], [0, r]] as const) {
+      const p = projectGround(M, v, q.x + dx, q.y + dy, h);
+      if (p.w <= 0) continue;
+      x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
+    }
+    return Number.isFinite(x0) ? [x0, y0, x1, y1] : [0, 0, 0, 0];
+  }
+
+  /* -- Camera commands --------------------------------------------------------------------------------------------------------------- */
+
+  const setCam = (c: Cam3) => {
+    const now = performance.now();
+    touched.current = true;
+    flight.current = null;
+    cam.current = clamp(c, now);
+    kick();
+  };
+
+  const flyToCam = (to: Cam3) => {
+    const from = cam.current;
+    const now = performance.now();
+    touched.current = true;
+    const end = clamp(to, now);
+    if (from === null) { cam.current = end; kick(); levelCheck(); return; }
+    const ms = flightMs(from, end, motionRef.current);
+    if (ms <= 0) { flight.current = null; cam.current = end; levelCheck(); }
+    else flight.current = { from, to: end, t0: now, ms };
+    kick();
+  };
+
+  const flyTo = (box: Box) => {
+    const c = cam.current;
+    const yaw = c?.yaw ?? 0, tilt = c?.tilt ?? TILT_DEFAULT;
+    flyToCam(fitCam(box, vp.current, yaw, tilt, 30));
+  };
+
+  useImperativeHandle(ref, () => ({
+    flyTo,
+    fit: () => { const m = model.current; if (m !== null) flyTo(m.input.box); },
+    compass: () => { const c = cam.current; if (c !== null) flyToCam(compassOf(c)); },
+    stats: (): M3Stats => {
+      const info = R.current?.info();
+      return {
+        frames: frames.current, calls: info?.calls ?? 0, triangles: info?.triangles ?? 0, ms: info?.ms ?? 0, tier: tierRef.current, dpr: vp.current.dpr,
+        level: level.current, lost: lostRef.current, lastError: lastError.current
+      };
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), []);
+
+  /* -- Input → model and animation targets ------------------------------------------------------------------------------------------- */
+
+  useEffect(() => {
+    const now = performance.now();
+    if (model.current === null) measureVp();
+    const m = modelOf(input, tierRef.current, model.current);
+    model.current = m;
+    proxies.current = null;
+    const fc = input.focusBox !== null ? [(input.focusBox[0] + input.focusBox[2]) / 2, (input.focusBox[1] + input.focusBox[3]) / 2] : [(input.box[0] + input.box[2]) / 2, (input.box[1] + input.box[3]) / 2];
+    const order = [...input.towers].sort((a, b) => Math.hypot(a.x - fc[0]!, a.y - fc[1]!) - Math.hypot(b.x - fc[0]!, b.y - fc[1]!));
+    const a = anim.current;
+    a.setHeights(order.map((tw) => ({ id: tw.id, to: tw.height, disc: tw.discH, discs: tw.discs, conquered: tw.conquered })), now, motionRef.current, 120);
+    a.setLabs(input.labs, now, motionRef.current);
+    a.setAmp(input.reliefAmp, now, motionRef.current);
+    a.setFigures(input.gather, input.figures, now, motionRef.current);
+    const L = limitsOf(input.box, vp.current, m.typical);
+    limits.current = L;
+    if (cam.current === null) cam.current = firstCam(input, now);
+    kick();
+  }, [input, kick]);
+
+  /* -- Mount: size, the lazy GPU part, the first verified frame ---------------------------------------------------------------------- */
+
+  useEffect(() => {
+    const el = stage.current, cv = glCanvas.current;
+    if (el === null || cv === null) return;
+    let gone = false;
+    fontFamily.current = getComputedStyle(el).fontFamily || fontFamily.current;
+    const resize = () => {
+      const before = vp.current;
+      measureVp();
+      const m = model.current;
+      if (m !== null && (before.w !== vp.current.w || before.h !== vp.current.h || limits.current === null)) limits.current = limitsOf(m.input.box, vp.current, m.typical);
+      if (m !== null && !touched.current && flight.current === null) cam.current = firstCam(m.input, performance.now());
+      else if (cam.current !== null) cam.current = clamp(cam.current, performance.now());
+      kick();
+    };
+    resize();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
+    ro?.observe(el);
+    const t0 = performance.now();
+    import('./gl/m3Gl').then(async (mod) => {
+      if (gone) return;
+      const r = mod.createMap3DRenderer(cv, tierRef.current, () => { lostRef.current = true; fail('lost'); });
+      if (r === 'nowebgl') { fail('nowebgl'); return; }
+      R.current = r;
+      compileMs.current = await r.ready;
+      if (gone) return;
+      const err = r.failed();
+      if (err !== null) { fail('compile', err); return; }
+      /* The first frame, drawn now and read back in the same task. */
+      drawFrame(performance.now());
+      if (status.current === 'failed') return;
+      const px = r.verify();
+      if (px.painted === 0 || px.distinct < 2) { fail('blank', `${px.painted}/${px.samples}`); return; }
+      status.current = 'ready';
+      firstAt.current = performance.now() - t0;
+      levelCheck();
+      P.current.onReady?.({ tier: tierRef.current, compileMs: compileMs.current, firstFrameMs: firstAt.current, pixels: px.painted });
+      kick();
+    }, (e: unknown) => { if (!gone) fail('load', e instanceof Error ? e.message : String(e)); });
+    return () => {
+      gone = true;
+      ro?.disconnect();
+      if (raf.current !== 0) cancelAnimationFrame(raf.current);
+      raf.current = 0;
+      R.current?.dispose();
+      R.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* The chosen tower's buttons move with it. */
+  useEffect(() => { kick(); }, [towerActions, kick]);
+
+  /* Wheel: not passive (the page must not scroll under the map). */
+  useEffect(() => {
+    const cv = overlay.current;
+    if (cv === null) return;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const c = cam.current, m = model.current, L = limits.current;
+      if (c === null || m === null || L === null) return;
+      const r = cv.getBoundingClientRect();
+      const k = Math.exp(-Math.max(-120, Math.min(120, e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY)) * 0.0022);
+      setCam(zoomCam(c, vp.current, m.span, L, k, e.clientX - r.left, e.clientY - r.top));
+      levelCheck();
+    };
+    cv.addEventListener('wheel', wheel, { passive: false });
+    return () => cv.removeEventListener('wheel', wheel);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* Debug handle for checks (never in production paths unless asked). */
+  useEffect(() => {
+    if (!debug) return;
+    const g = globalThis as { __m3?: unknown };
+    g.__m3 = {
+      cam: () => cam.current, setCam: (c: Cam3) => { setCam(c); }, limits: () => limits.current, frames: () => frames.current,
+      pick: (x: number, y: number, touch = false) => pickAt(x, y, touch),
+      project: (id: string) => {
+        const m = model.current, M = mats.current;
+        const tw = m?.towers.get(id);
+        if (m === null || M === null || tw === undefined) return null;
+        const now = performance.now();
+        const foot = groundAt(m, tw.x, tw.y, ampNow(now)), h = heightNow(tw, now);
+        const mid = projectGround(M, vp.current, tw.x, tw.y, foot + (h + TOWER_CAP) * 0.6);
+        const top = projectGround(M, vp.current, tw.x, tw.y, foot + h + TOWER_CAP);
+        return { x: mid.x, y: mid.y, top: { x: top.x, y: top.y }, w: mid.w };
+      },
+      visible: (id: string) => {
+        const m = model.current, M = mats.current, pk = pickIndexNow(performance.now());
+        const tw = m?.towers.get(id);
+        if (m === null || M === null || tw === undefined || pk === null) return false;
+        const now = performance.now(), amp = ampNow(now);
+        const top = groundAt(m, tw.x, tw.y, amp) + heightNow(tw, now) * 0.6;
+        return !occluded(pk.index, m.terrain, amp, pk.hMax, M.eye, [tw.x, top, -tw.y], (q) => q.target.kind === 'tower' && q.target.id === tw.id);
+      },
+      labels: () => placed.current.map((k) => k.label),
+      stats: () => ({ ...(R.current?.info() ?? {}), frames: frames.current, level: level.current, status: status.current, tier: tierRef.current, dpr: vp.current.dpr }),
+      model: () => model.current,
+      flyTo: (b: Box) => flyTo(b), compass: () => { const c = cam.current; if (c !== null) flyToCam(compassOf(c)); },
+      busy: () => flight.current !== null || anim.current.busy(performance.now()),
+      aim: AIM_H
+    };
+    return () => { delete g.__m3; };
+  });
+
+  /* -- Pointer --------------------------------------------------------------------------------------------------------------------- */
+
+  const local = (e: { clientX: number; clientY: number }): [number, number] => {
+    const r = overlay.current?.getBoundingClientRect();
+    return r === undefined ? [0, 0] : [e.clientX - r.left, e.clientY - r.top];
+  };
+
+  const announce = (target: M3Target | null, box: ScreenBox | null, how: M3How) => {
+    if (how === 'hover') {
+      const k = targetKey(target);
+      if (k === hoverKey.current) return;
+      hoverKey.current = k;
+      hovered.current = target;
+      kick();
+    }
+    P.current.onPoint?.(target, box, how);
+  };
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const [x, y] = local(e);
+    pointers.current.set(e.pointerId, { x, y, type: e.pointerType });
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    const c = cam.current;
+    if (c === null) return;
+    flight.current = null;
+    const pts = [...pointers.current.values()];
+    if (pts.length >= 2) {
+      const a = pts[0]!, b = pts[1]!;
+      gesture.current = { kind: 'two', cam: c, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d0: Math.hypot(b.x - a.x, b.y - a.y), a0: Math.atan2(b.y - a.y, b.x - a.x), moved: 99, t0: performance.now(), touch: true };
+    } else {
+      const orbit = e.pointerType === 'mouse' && (e.button === 2 || e.ctrlKey || e.shiftKey);
+      gesture.current = { kind: orbit ? 'orbit' : 'pan', cam: c, x, y, d0: 0, a0: 0, moved: 0, t0: performance.now(), touch: e.pointerType !== 'mouse' };
+    }
+  };
+
+  const onPointerMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const [x, y] = local(e);
+    const p = pointers.current.get(e.pointerId);
+    const g = gesture.current, m = model.current, L = limits.current;
+    if (p === undefined || g === null) {
+      if (e.pointerType === 'mouse' && e.buttons === 0) { const h = pickAt(x, y, false); announce(h.target, h.box, 'hover'); }
+      return;
+    }
+    p.x = x; p.y = y;
+    if (m === null || L === null) return;
+    const v = vp.current;
+    if (g.kind === 'two') {
+      const pts = [...pointers.current.values()];
+      if (pts.length < 2) return;
+      const a = pts[0]!, b = pts[1]!;
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, d = Math.hypot(b.x - a.x, b.y - a.y), ang = Math.atan2(b.y - a.y, b.x - a.x);
+      let c = orbitCam(g.cam, -(ang - g.a0), (my - g.y) * -0.004);
+      c = zoomCam(c, v, m.span, L, d / Math.max(1, g.d0), g.x, g.y);
+      c = panCam(c, v, m.span, g.x, g.y, mx, my);
+      setCam(c);
+      return;
+    }
+    g.moved = Math.max(g.moved, Math.hypot(x - g.x, y - g.y));
+    if (g.moved < 4) return;
+    if (g.kind === 'orbit') setCam(orbitCam(g.cam, (x - g.x) * -0.006, (y - g.y) * 0.004));
+    else setCam(panCam(g.cam, v, m.span, g.x, g.y, x, y));
+  };
+
+  const onPointerUp = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const [x, y] = local(e);
+    const g = gesture.current;
+    pointers.current.delete(e.pointerId);
+    if (pointers.current.size > 0) {
+      /* One finger left of two: continue as a pan from here. */
+      const rest = [...pointers.current.values()][0]!;
+      if (cam.current !== null) gesture.current = { kind: 'pan', cam: cam.current, x: rest.x, y: rest.y, d0: 0, a0: 0, moved: 99, t0: performance.now(), touch: true };
+      return;
+    }
+    gesture.current = null;
+    levelCheck();
+    if (g === null || g.kind === 'two') return;
+    const tap = g.moved < 6 && performance.now() - g.t0 < 600 && e.button !== 2;
+    if (!tap) { kick(); return; }
+    const h = pickAt(x, y, e.pointerType !== 'mouse');
+    if (e.pointerType === 'mouse') announce(h.target, h.box, 'click');
+    else { hovered.current = h.target; hoverKey.current = targetKey(h.target); kick(); announce(h.target, h.box, 'touch'); }
+  };
+
+  const onPointerLeave = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'mouse' && gesture.current === null) announce(null, null, 'hover');
+  };
+
+  return (
+    <div ref={stage} className={`m3-stage${className === undefined ? '' : ` ${className}`}`} data-m3-tier={tierRef.current}>
+      <canvas ref={glCanvas} className="m3-gl" role="img" aria-label={t('cogitaMap3d.map')} />
+      <canvas
+        ref={overlay} className="m3-overlay" aria-hidden="true"
+        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={onPointerLeave}
+        onContextMenu={(e) => e.preventDefault()}
+      />
+      <button ref={compassBtn} type="button" className="m3-compass" onClick={() => { const c = cam.current; if (c !== null) flyToCam(compassOf(c)); }}
+        aria-label={t('cogitaMap3d.compass')} title={t('cogitaMap3d.compass')} data-m3-compass="">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path className="m3-needle-n" d="M12 3l3.2 9h-6.4z" /><path className="m3-needle-s" d="M12 21l-3.2-9h6.4z" /></svg>
+      </button>
+      {towerActions !== null && (
+        <div ref={actionsBox} className="cg-wm-towerbtns m3-actions" hidden data-m3-actions={towerActions.place}>
+          {towerActions.buttons.map((b) => (
+            <button key={b.key} type="button" className={`wk-btn${b.line === true ? ' wk-btn-line' : ''}${b.small === true ? ' is-small' : ''}`} title={b.title} onClick={b.onClick}>{b.label}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+});

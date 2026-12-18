@@ -1,0 +1,156 @@
+/**
+ * 2026-12-18 (r7, Part F) — THE CPU MODEL of one input, pure (no three.js): the terrain, the region raster, the shore raster, the
+ * sizes of every model and the picking proxies. The GL part draws FROM it and the overlay/picking read the same object, so a label's
+ * anchor, a tap and a pixel always agree.
+ * <code>
+ *   cached     the land grid and the region raster per layout hash and tier; the relief/AO per relief key; the rest per input
+ *   sizes      every model's footprint and height live here (`LAB`, `BUILDING`, `TOWER_CAP`), the GL builders read them
+ *   proxies    towers: upright cylinders (foot on the terrain at the current relief, top = foot + height + cap); fortresses and
+ *              buildings: upright boxes; only things with `pick`
+ * </code>
+ */
+
+import type { Box, M3Building, M3Lab, M3Target, M3Tier, M3Tower, Map3DInput } from './m3Types';
+import { heightAt, landGridOf, regionRaster, shoreRaster, terrainOf, type Disc, type LandGrid, type RegionRaster, type Terrain } from './m3Terrain';
+import { pickIndex, type PickIndex, type Proxy } from './m3Pick';
+import { rasterSize, terrainTarget } from './m3Lod';
+
+/** The cap over a tower's body (world units). */
+export const TOWER_CAP = 0.8;
+/** A fortress: the full kit (big) and the small marker — half-size of the footprint, wall height, hill height. */
+export const LAB = { big: { half: 26, wall: 9, hill: 5, tower: 4.2 }, small: { half: 11, wall: 5, hill: 2.5, tower: 2 } } as const;
+/** Small buildings: half-size and height. */
+export const BUILDING: Readonly<Record<M3Building['kind'], { readonly half: number; readonly h: number }>> = {
+  start: { half: 9, h: 16 }, story: { half: 8, h: 14 }, path: { half: 4, h: 13 }, lesson: { half: 8, h: 11 }, station: { half: 6, h: 9 }, campfire: { half: 4, h: 4 }
+};
+
+export interface M3Shore { readonly data: Uint8Array; readonly w: number; readonly h: number; readonly box: Box }
+
+export interface M3Model {
+  readonly input: Map3DInput;
+  readonly tier: M3Tier;
+  readonly grid: LandGrid;
+  readonly terrain: Terrain;
+  readonly raster: RegionRaster;
+  readonly shore: M3Shore;
+  /** The island's largest side (far plane, limits). */
+  readonly span: number;
+  readonly towers: ReadonlyMap<string, M3Tower>;
+  /** Trees that do not stand on a tower, fortress or building (x, y, size). */
+  readonly trees: readonly Disc[];
+  /** Highest relief value (0–1) on the grid. */
+  readonly reliefMax: number;
+  /** Ground boxes of the top regions with parts and of the deepest regions (padded as the regions view pads them) — the level steps. */
+  readonly typical: { readonly tops: readonly Box[]; readonly leaves: readonly Box[] };
+  /** Build times (ms) for the measurements. */
+  readonly ms: { readonly grid: number; readonly terrain: number; readonly raster: number };
+}
+
+const keyOfRelief = (i: Map3DInput): string => (i.relief === null ? '' : i.relief.key);
+
+/** The feet the AO darkens (towers, fortresses, buildings). */
+function feetOf(i: Map3DInput): Disc[] {
+  const out: Disc[] = [];
+  for (const t of i.towers) out.push([t.x, t.y, t.r]);
+  for (const l of i.labs) out.push([l.x, l.y, (l.big ? LAB.big.half : LAB.small.half) * 1.2]);
+  for (const b of i.buildings) out.push([b.x, b.y, BUILDING[b.kind].half]);
+  return out;
+}
+
+/** Trees clear of every footprint (towers r + 6, fortresses, buildings). */
+function treesOf(i: Map3DInput): Disc[] {
+  const feet = feetOf(i);
+  const cell = 64;
+  const grid = new Map<string, Disc[]>();
+  for (const f of feet) {
+    for (let gx = Math.floor((f[0] - f[2] - 8) / cell); gx <= Math.floor((f[0] + f[2] + 8) / cell); gx += 1)
+      for (let gy = Math.floor((f[1] - f[2] - 8) / cell); gy <= Math.floor((f[1] + f[2] + 8) / cell); gy += 1) {
+        const k = `${gx},${gy}`;
+        const l = grid.get(k);
+        if (l === undefined) grid.set(k, [f]); else l.push(f);
+      }
+  }
+  return i.trees.filter((t) => !(grid.get(`${Math.floor(t[0] / cell)},${Math.floor(t[1] / cell)}`) ?? []).some((f) => Math.hypot(t[0] - f[0], t[1] - f[1]) < f[2] + 6 + t[2] * 0.3));
+}
+
+/** The boxes of the top regions with parts and of the deepest regions (ring bounds, unioned up the tree, padded by 20). */
+export function typicalBoxes(regions: Map3DInput['regions']): { readonly tops: Box[]; readonly leaves: Box[] } {
+  const parent = new Map(regions.map((r) => [r.key, r.parent] as const));
+  const boxes = new Map<string, [number, number, number, number]>();
+  for (const r of regions) {
+    if (!r.leaf) continue;
+    const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const ring of r.rings) for (let i = 0; i + 1 < ring.length; i += 2) { b[0] = Math.min(b[0], ring[i]!); b[1] = Math.min(b[1], ring[i + 1]!); b[2] = Math.max(b[2], ring[i]!); b[3] = Math.max(b[3], ring[i + 1]!); }
+    if (!Number.isFinite(b[0])) continue;
+    for (let k: string | null | undefined = r.key, g = 0; k != null && g < 16; k = parent.get(k), g += 1) {
+      const u = boxes.get(k);
+      if (u === undefined) boxes.set(k, [...b]); else { u[0] = Math.min(u[0], b[0]); u[1] = Math.min(u[1], b[1]); u[2] = Math.max(u[2], b[2]); u[3] = Math.max(u[3], b[3]); }
+    }
+  }
+  const pad = (b: readonly number[]): Box => [b[0]! - 20, b[1]! - 20, b[2]! + 20, b[3]! + 20];
+  const tops: Box[] = [], leaves: Box[] = [];
+  for (const r of regions) {
+    const b = boxes.get(r.key);
+    if (b === undefined) continue;
+    if (r.leaf) leaves.push(pad(b)); else if (r.parent === null) tops.push(pad(b));
+  }
+  return { tops, leaves };
+}
+
+/** The model of an input (reusing `prev`'s grid, raster and terrain when the layout and relief are the same). */
+export function modelOf(input: Map3DInput, tier: M3Tier, prev: M3Model | null): M3Model {
+  const sameLayout = prev !== null && prev.tier === tier && prev.input.hash === input.hash && prev.input.land === input.land && prev.input.regions.length === input.regions.length;
+  const grid = sameLayout ? prev.grid : landGridOf({ box: input.box, land: input.land, beach: input.beach, target: terrainTarget(tier) });
+  const raster = sameLayout && prev.input.regions.every((r, k) => r.rings === input.regions[k]!.rings)
+    ? prev.raster : regionRaster(input.regions, [grid.x0, grid.y0, grid.x0 + (grid.nx - 1) * grid.step, grid.y0 + (grid.ny - 1) * grid.step], rasterSize(tier));
+  const sameRelief = sameLayout && keyOfRelief(prev.input) === keyOfRelief(input) && prev.input.towers.length === input.towers.length;
+  const terrain = sameRelief ? prev.terrain : terrainOf(grid, input.relief, feetOf(input));
+  const shore = sameLayout ? prev.shore : shoreRaster(grid, [grid.x0, grid.y0, grid.x0 + (grid.nx - 1) * grid.step, grid.y0 + (grid.ny - 1) * grid.step], tier === 'phone' ? 256 : 384);
+  let reliefMax = 0;
+  if (sameRelief) reliefMax = prev.reliefMax; else for (let k = 0; k < terrain.relief.length; k += 1) reliefMax = Math.max(reliefMax, terrain.relief[k]!);
+  const span = Math.max(input.box[2] - input.box[0], input.box[3] - input.box[1], 1);
+  return {
+    input, tier, grid, terrain, raster, shore, span, towers: new Map(input.towers.map((t) => [t.id, t] as const)),
+    trees: prev !== null && prev.input.trees === input.trees && prev.input.towers.length === input.towers.length && sameLayout ? prev.trees : treesOf(input),
+    reliefMax, typical: sameLayout ? prev.typical : typicalBoxes(input.regions), ms: { grid: sameLayout ? 0 : grid.ms, terrain: sameRelief ? 0 : terrain.reliefMs, raster: raster === prev?.raster ? 0 : raster.ms }
+  };
+}
+
+/** The ground's height at a point with the relief at `amp`. */
+export const groundAt = (m: M3Model, x: number, y: number, amp: number): number => heightAt(m.terrain, x, y, amp);
+
+/** A lab's footprint size. */
+export const labSize = (l: M3Lab) => (l.big ? LAB.big : LAB.small);
+
+/**
+ * The picking proxies at this moment: tower heights from `heightOf` (the animation), feet on the terrain at `amp`. Only what can be
+ * picked at this level (`pick`).
+ */
+export function proxiesOf(m: M3Model, heightOf: (t: M3Tower) => number, amp: number): { readonly index: PickIndex; readonly hMax: number } {
+  const items: Proxy[] = [];
+  let hMax = 0;
+  for (const t of m.input.towers) {
+    const foot = groundAt(m, t.x, t.y, amp);
+    const top = foot + heightOf(t) + TOWER_CAP;
+    hMax = Math.max(hMax, top);
+    if (!t.pick) continue;
+    items.push({ kind: 'cyl', target: { kind: 'tower', id: t.id }, x: t.x, y: t.y, r: t.r, h0: foot - 2, h1: top });
+  }
+  for (const l of m.input.labs) {
+    const s = labSize(l);
+    const foot = groundAt(m, l.x, l.y, amp);
+    hMax = Math.max(hMax, foot + s.hill + s.wall + 8);
+    if (!l.pick) continue;
+    items.push({ kind: 'box', target: { kind: 'building', id: l.id }, x: l.x, y: l.y, hx: s.half, hy: s.half, h0: foot - 2, h1: foot + s.hill + s.wall + s.tower });
+  }
+  for (const b of m.input.buildings) {
+    const s = BUILDING[b.kind];
+    const foot = groundAt(m, b.x, b.y, amp);
+    hMax = Math.max(hMax, foot + s.h);
+    if (!b.pick || b.target === null) continue;
+    items.push({ kind: 'box', target: b.target as M3Target, x: b.x, y: b.y, hx: s.half, hy: s.half, h0: foot - 2, h1: foot + s.h });
+  }
+  /* The terrain's own top (relief at amp) — rays start marching below it. */
+  hMax = Math.max(hMax, 6 + m.reliefMax * amp + 2);
+  return { index: pickIndex(items), hMax };
+}

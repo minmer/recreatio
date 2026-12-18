@@ -1,0 +1,435 @@
+/**
+ * 2026-12-18 (r7, Part F) — THE 3D MAP'S PURE PARTS (`src/app/cogita/worldmap/map3d/`), without a browser:
+ *   1. the camera's matrices are three.js's (a PerspectiveCamera at the same eye, target and fov projects every point the same);
+ *   2. camera limits: tilt 30°–65°, distance between its bounds, the target on the island, the eye above the ground and outside towers;
+ *      gestures keep the ground point under the finger / pointer; flights start and end where they should, reduced motion cuts;
+ *   3. levels: a flight to the island, a top region, a deepest region and a tower's surroundings ends at levels 0, 1, 2, 3;
+ *   4. projection and occlusion: a tower top in the open is seen, a point under the ground or behind a tower is hidden;
+ *   5. CPU raycast picking: the grid index finds what a brute force finds; the ray through a visible tower's projected middle hits it;
+ *   6. label layout: never overlapping, on the screen, the budget kept, the chosen first, hidden tower names left out;
+ *   7. LOD and tiers: trees grow with the zoom, deeper borders by level, phone/desktop tier, DPR caps, the budget numbers;
+ *   8. the terrain: CPU heights are the mesh's, continuous; the region raster finds the regions; borders exist between neighbours;
+ *   9. the builder from synthetic worlds (86 and 600 towers, regions as in the regions view): what stands at each level, colours,
+ *      ribbons, labs; the CPU model (trees never on a tower);
+ *  10. three.js stays in the lazy chunk: Map3D's own bundle has no WebGLRenderer; the GL part is a separate chunk.
+ *
+ *   node scripts/app-wm-3d-check.mjs
+ */
+globalThis.BroadcastChannel = undefined;
+import { build } from 'esbuild';
+import { mkdtemp, readdir, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const workspace = await mkdtemp(join(tmpdir(), 'app-wm-3d-'));
+const WM = resolve('src/app/cogita/worldmap');
+const entry = `
+export * as Cam from './map3d/m3Camera';
+export * as Pick from './map3d/m3Pick';
+export * as Labels from './map3d/m3Labels';
+export * as Lod from './map3d/m3Lod';
+export * as Terrain from './map3d/m3Terrain';
+export * as Anim from './map3d/m3Anim';
+export * as Model from './map3d/m3Model';
+export { map3DInputOf } from './map3d/m3FromRegions';
+export { PerspectiveCamera, Vector3 } from 'three';
+import { generatedWorld, fakeLearner } from './wmFixtures';
+import { readWorld } from './wmGraph';
+import { linesOf } from './wmLines';
+import { stateOf } from './wmState';
+import { sceneOf } from './wmScene';
+import { oklch } from './wmColors';
+import { mapPalette } from './wmDaylight';
+import { dueOf, readyNow } from './wmViews';
+import { rgInputOf } from './regions/rgBuild';
+import { islandOf } from './regions/rgIsland';
+import { islandAnchors, islandExtent, regionLayerOf, topIndexOf, viewScene } from './regions/rgView';
+import { layersOf, routesInput } from './regions/rgLayers';
+import { readMapHints } from './regions/rgHints';
+import { regionProgress, towerLook } from './regions/rgLenses';
+import { RG_COLOURS } from './regions/RegionsView';
+
+/** The regions view's world of the r6/r7 harness: generated towers in a "structure: up" area tree, labs, episodes. */
+export function synthetic(NP) {
+  const raw = generatedWorld({ places: NP, stories: 6, seed: 5 });
+  const subs = ['Gazy', 'Woda', 'Kwasy', 'Sole', 'Tlenki', 'Skały'];
+  const areas = [
+    { id: 'dz/nieorg', kinds: ['dziedzina'], label: 'Nieorganiczne', refs: [] },
+    { id: 'dz/org', kinds: ['dziedzina'], label: 'Budowa materii', refs: [] },
+    ...subs.map((name, i) => ({ id: 'dz/s' + i, kinds: ['dziedzina'], label: name, refs: [{ field: 'nad', to: 'dz/nieorg', structure: 'up' }] }))
+  ];
+  const entries = raw.entries.map((e) => {
+    if (!/^p\\d+$/.test(e.id)) return e;
+    const i = Number(e.id.slice(1));
+    const cut = Math.round(NP * 2 / 3); const to = i < cut ? 'dz/s' + Math.min(5, Math.floor(i / (cut / 6))) : 'dz/org';
+    return { ...e, label: 'Wieża ' + i, refs: [...e.refs, { field: 'dziedzina', to, structure: 'up' }] };
+  });
+  const input = { ...raw, entries: [...entries, ...areas] };
+  const world = readWorld(input);
+  const lines = linesOf(world, input.flows);
+  const known = Object.fromEntries([...world.cards.keys()].slice(0, 900).map((k, i) => [k, i % 7 === 0 ? 0.6 : 3]));
+  const state = stateOf(world, lines, fakeLearner({ knowness: known }), { levels: 3, knownShare: 0.8 });
+  const last = Math.max(3, NP - 1);
+  const layerInput = {
+    hints: readMapHints({ labs: [{ of: 'ws0', needs: ['p0', 'p' + Math.min(last, 40)], uses: ['p1'], open: 'all', method: 'M' }] }),
+    isTower: (id) => world.places.has(id), needs: (id) => world.places.get(id)?.needs ?? [],
+    episodes: [{ id: 'ep1', name: 'Odcinek 1', parts: [{ id: 'a', name: 'A', towers: ['p1', 'p2', 'p5'] }], checkpoints: [], towers: [] }],
+    labs: [0, 25, 47].map((i, n) => ({ id: 'ws' + n, name: 'Lab ' + (n + 1), towers: ['p' + Math.min(last, i), 'p' + Math.min(last, i + 1)], review: [], methods: [] })),
+    paths: [], lessons: []
+  };
+  const uni = routesInput(layerInput);
+  const layers = layersOf({ ...uni.input, conquered: (id) => state.places.get(id)?.conquered === true });
+  const island = islandOf(world, lines, rgInputOf(world, () => undefined, layerInput.hints), islandAnchors(layersOf(uni.input)));
+  const map = island.map;
+  const topIndex = topIndexOf(map);
+  const hue = (key) => RG_COLOURS[(topIndex.get(key) ?? 0) % RG_COLOURS.length];
+  const looks = new Map([...map.towers.keys()].map((id) => [id, towerLook(state.places.get(id), dueOf(state, id).length)]));
+  const look = (id) => looks.get(id) ?? 'new';
+  const conquered = (id) => state.places.get(id)?.conquered === true;
+  const extent = islandExtent(island);
+  const base = sceneOf(world, lines, state, island.geometry, { placeColour: hue, lineColour: new Map(), fallback: oklch(0.5, 0.05, 250) });
+  const order = new Map(world.order.map((id, i) => [id, i]));
+  const view = (at, tower) => {
+    const scene = viewScene(base, island, extent, lines, tower);
+    const layer = regionLayerOf({
+      island, lines, at, tower, lens: 'map', activeLine: null, isFlow: false, stageSet: null, layers, item: null, conquered, topIndex, hue, order,
+      progress: (key) => regionProgress(map.nodes.get(key).towers, look, conquered), regionName: (key) => [map.nodes.get(key).name ?? key],
+      sub: (x) => x.pct + '%', anchorName: (id) => id, look, ready: (id) => readyNow(state, id), towerLabel: (id) => id,
+      needsOf: (id) => world.places.get(id)?.needs ?? [], buildsOf: (id) => world.places.get(id)?.builds ?? [], begun: (id) => look(id) !== 'new'
+    });
+    return { scene, layer };
+  };
+  const palette = mapPalette('light', 12);
+  return { world, island, map, view, palette, state };
+}
+`;
+await build({
+  stdin: { contents: entry, resolveDir: WM, loader: 'ts', sourcefile: 'm3check-entry.ts' }, bundle: true, format: 'esm', platform: 'node',
+  outfile: join(workspace, 'm3.js'), logLevel: 'error', jsx: 'automatic',
+  loader: { '.css': 'empty', '.json': 'json', '.png': 'empty', '.svg': 'empty', '.woff2': 'empty' },
+  define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }
+});
+const X = await import(pathToFileURL(join(workspace, 'm3.js')).href);
+const { Cam, Pick, Labels, Lod, Terrain, Anim, Model } = X;
+
+let failed = 0;
+let passed = 0;
+const check = (name, ok, detail = '') => {
+  if (ok) { passed += 1; console.log(`ok   ${name}`); }
+  else { failed += 1; console.error(`FAIL ${name}${detail === '' ? '' : `\n  ${detail}`}`); }
+};
+let seed = 11;
+const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+const DEG = Math.PI / 180;
+
+/* -- 1. The camera's matrices are three.js's ------------------------------------------------------------------------------------- */
+{
+  let worst = 0, worstInv = 0;
+  for (let k = 0; k < 120; k += 1) {
+    const c = { x: 600 * rnd() - 300, y: 600 * rnd() - 300, dist: 80 + 3000 * rnd(), yaw: (rnd() * 2 - 1) * Math.PI, tilt: Cam.TILT_MIN + rnd() * (Cam.TILT_MAX - Cam.TILT_MIN) };
+    const vp = { w: 300 + Math.round(900 * rnd()), h: 300 + Math.round(700 * rnd()) };
+    const M = Cam.matricesOf(c, vp, 2000);
+    const cam = new X.PerspectiveCamera(Cam.FOV, vp.w / vp.h, M.near, M.far);
+    cam.position.set(...M.eye);
+    cam.up.set(0, 1, 0);
+    cam.lookAt(...Cam.to3(c.x, c.y, Cam.AIM_H));
+    cam.updateMatrixWorld(true);
+    cam.updateProjectionMatrix();
+    for (let i = 0; i < 6; i += 1) {
+      const p = Cam.to3(c.x + (rnd() - 0.5) * c.dist, c.y + (rnd() - 0.5) * c.dist, 80 * rnd());
+      const a = Cam.projectM(M, vp, p);
+      if (a.w <= 0) continue;
+      const v = new X.Vector3(...p).project(cam);
+      const bx = (v.x * 0.5 + 0.5) * vp.w, by = (0.5 - v.y * 0.5) * vp.h;
+      worst = Math.max(worst, Math.hypot(a.x - bx, a.y - by), Math.abs(a.z - v.z) * 1000);
+      /* The ray through the projected point passes through the point. */
+      const r = Cam.rayAt(M, vp, a.x, a.y);
+      const to = [p[0] - r.o[0], p[1] - r.o[1], p[2] - r.o[2]];
+      const L = Math.hypot(...to);
+      worstInv = Math.max(worstInv, Math.hypot(to[0] / L - r.d[0], to[1] / L - r.d[1], to[2] / L - r.d[2]));
+    }
+  }
+  check('projection = three.js PerspectiveCamera (120 cameras, px and depth)', worst < 1e-3, `worst ${worst}`);
+  check('rayAt is the inverse of the projection', worstInv < 1e-6, `worst ${worstInv}`);
+  const c0 = { x: 0, y: 0, dist: 500, yaw: 0, tilt: Cam.TILT_DEFAULT };
+  const e = Cam.eyeGround(c0);
+  check('yaw 0 looks north (the eye south of the target)', Math.abs(e[0]) < 1e-9 && e[1] < 0);
+  const M0 = Cam.matricesOf(c0, { w: 400, h: 400 }, 2000);
+  const east = Cam.projectGround(M0, { w: 400, h: 400 }, 50, 0, Cam.AIM_H), north = Cam.projectGround(M0, { w: 400, h: 400 }, 0, 50, Cam.AIM_H);
+  check('east is right, north is up on the screen at yaw 0', east.x > 200 && Math.abs(east.y - 200) < 1 && north.y < 200 && Math.abs(north.x - 200) < 1e-6);
+}
+
+/* -- 9 (first: later sections use it). The builder from synthetic worlds ------------------------------------------------------- */
+const worlds = {};
+for (const NP of [86, 600]) {
+  const s = X.synthetic(NP);
+  const t0 = performance.now();
+  const levels = {};
+  const leafKey = [...s.map.nodes.values()].find((n) => n.children.length === 0 && n.parent !== null)?.key ?? null;
+  const topKey = [...s.map.nodes.values()].find((n) => n.parent === null && n.children.length > 0)?.key ?? null;
+  for (const [name, at, tower] of [['island', null, null], ['top', topKey, null], ['leaf', leafKey, null], ['tower', leafKey, s.map.nodes.get(leafKey).towers[0]]]) {
+    const v = s.view(at, tower);
+    levels[name] = X.map3DInputOf({ island: s.island, layer: v.layer, scene: v.scene, palette: s.palette, heightScale: 1, pillarWidth: 1, focus: at, chosen: tower, goal: null });
+  }
+  const ms = (performance.now() - t0) / 4;
+  worlds[NP] = { s, levels, leafKey, topKey };
+  const isl = levels.island, leaf = levels.leaf;
+  check(`builder ${NP}: one tower per place, inside the island box`, isl.towers.length === s.island.pos.size && isl.towers.every((t) => t.x >= isl.box[0] && t.x <= isl.box[2] && t.y >= isl.box[1] && t.y <= isl.box[3]), `${isl.towers.length} vs ${s.island.pos.size}`);
+  check(`builder ${NP}: levels 0 / 1 / 2 / 3 by focus and choice`, isl.level === 0 && levels.top.level === 1 && leaf.level === 2 && levels.tower.level === 3, `${isl.level} ${levels.top.level} ${leaf.level} ${levels.tower.level}`);
+  const standing = isl.towers.filter((t) => !t.conquered && t.height > 2.6 + 1e-6);
+  check(`builder ${NP}: at the island only attackable towers stand`, standing.every((t) => t.attackable), standing.filter((t) => !t.attackable).map((t) => t.id).slice(0, 5).join(' '));
+  check(`builder ${NP}: nothing is tappable at the island, towers are in a region`, isl.towers.every((t) => !t.pick) && leaf.towers.every((t) => t.pick));
+  const focusTowers = new Set(s.map.nodes.get(worlds[NP].leafKey).towers);
+  const fullIn = leaf.towers.filter((t) => focusTowers.has(t.id) && !t.conquered);
+  check(`builder ${NP}: in the focused region towers stand at full height (own part + discs)`, fullIn.length > 0 && fullIn.every((t) => t.height >= t.discs * t.discH - 1e-6 && t.height > 2.6), `${fullIn.length}`);
+  check(`builder ${NP}: a conquered tower is a low plinth with its band, washed towers keep 0–1`, leaf.towers.every((t) => !t.conquered || t.height <= 2.6 + 1e-6) && leaf.towers.every((t) => t.wash >= 0 && t.wash <= 1 && t.band.length === 3));
+  check(`builder ${NP}: deepest regions have rings, every region a tint`, isl.regions.filter((r) => r.leaf).every((r) => r.rings.length > 0 && r.rings.every((g) => g.length >= 6 && g.length % 2 === 0)) && isl.regions.every((r) => r.tint.length === 3));
+  check(`builder ${NP}: ribbons are polylines with a width; lanes only below the island level`, [isl, leaf, levels.tower].every((i) => i.ribbons.every((r) => r.points.length >= 4 && r.points.length % 2 === 0 && r.width > 0)) && !isl.ribbons.some((r) => r.kind === 'lane'));
+  const allLabs = [isl, levels.top, leaf, levels.tower].flatMap((i) => i.labs);
+  check(`builder ${NP}: labs from the layer (seals ≥ 1, broken ≤ seals)`, allLabs.length > 0 && allLabs.every((l) => l.seals >= 1 && l.broken <= l.seals), `${allLabs.length}`);
+  check(`builder ${NP}: the relief is high at the island, lower close up`, isl.relief !== null && isl.reliefAmp > levels.tower.reliefAmp);
+  check(`builder ${NP}: the focused region's box contains its towers`, leaf.focusBox !== null && [...focusTowers].every((id) => { const t = leaf.towers.find((q) => q.id === id); return t.x >= leaf.focusBox[0] - 1 && t.x <= leaf.focusBox[2] + 1 && t.y >= leaf.focusBox[1] - 1 && t.y <= leaf.focusBox[3] + 1; }));
+  check(`builder ${NP}: fast enough (${ms.toFixed(1)} ms per input)`, ms < 400);
+  const m = Model.modelOf(leaf, 'desktop', null);
+  worlds[NP].model = m;
+  const near = m.trees.filter((tr) => leaf.towers.some((t) => Math.hypot(tr[0] - t.x, tr[1] - t.y) < t.r + 2));
+  check(`model ${NP}: no tree stands on a tower`, near.length === 0, `${near.length}`);
+  const m2 = Model.modelOf({ ...leaf, towers: leaf.towers.map((t) => ({ ...t, height: t.height + 1 })) }, 'desktop', m);
+  check(`model ${NP}: the layout's grid and raster are reused for the same hash`, m2.grid === m.grid && m2.raster === m.raster && m2.terrain === m.terrain);
+}
+
+/* -- 2. Limits, gestures, flights -------------------------------------------------------------------------------------------- */
+{
+  const { model: m } = worlds[86];
+  const vp = { w: 390, h: 640 };
+  const L = Cam.limitsOf(m.input.box, vp, m.typical);
+  const solids = m.input.towers.map((t) => ({ x: t.x, y: t.y, r: t.r, top: Model.groundAt(m, t.x, t.y, 10) + t.height + 1 }));
+  const ground = (x, y) => Model.groundAt(m, x, y, 10);
+  let bad = 0, inside = 0;
+  for (let k = 0; k < 400; k += 1) {
+    const c = { x: m.input.box[0] - 800 + rnd() * 3000, y: m.input.box[1] - 800 + rnd() * 3000, dist: rnd() * L.maxDist * 2, yaw: rnd() * 7 - 3.5, tilt: rnd() * Math.PI / 2 };
+    const o = Cam.clampCam(c, L, ground, solids);
+    const [ex, ey, eh] = Cam.eyeGround(o);
+    if (o.tilt < Cam.TILT_MIN - 1e-9 || o.tilt > Cam.TILT_MAX + 1e-9 || o.dist < L.minDist - 1e-9 || o.dist > L.maxDist + 1e-9) bad += 1;
+    if (o.x < L.box[0] || o.x > L.box[2] || o.y < L.box[1] || o.y > L.box[3]) bad += 1;
+    if (o.dist < L.maxDist - 1e-6 && eh < ground(ex, ey) + 8 - 1e-6) bad += 1;
+    if (o.dist < L.maxDist - 1e-6 && solids.some((s) => Math.hypot(ex - s.x, ey - s.y) < s.r && eh < s.top)) inside += 1;
+  }
+  check('clampCam: tilt 30°–65°, distance bounds, target on the island, eye above the ground (400 cameras)', bad === 0, `${bad}`);
+  check('clampCam: the eye never inside a tower', inside === 0, `${inside}`);
+  let panErr = 0, zoomErr = 0;
+  for (let k = 0; k < 60; k += 1) {
+    const c = Cam.clampCam({ x: rnd() * 200, y: rnd() * 200 - 400, dist: 300 + rnd() * 1500, yaw: rnd() * 6 - 3, tilt: Cam.TILT_MIN + rnd() * 0.5 }, L);
+    const fx = 100 + rnd() * 190, fy = 300 + rnd() * 300, tx = fx + rnd() * 80 - 40, ty = fy + rnd() * 80 - 40;
+    const g0 = Cam.groundUnder(Cam.matricesOf(c, vp, m.span), vp, fx, fy);
+    const p = Cam.panCam(c, vp, m.span, fx, fy, tx, ty);
+    const g1 = Cam.groundUnder(Cam.matricesOf(p, vp, m.span), vp, tx, ty);
+    if (g0 !== null && g1 !== null) panErr = Math.max(panErr, Math.hypot(g0[0] - g1[0], g0[1] - g1[1]));
+    const z = Cam.zoomCam(c, vp, m.span, L, 1.3, fx, fy);
+    const h1 = Cam.groundUnder(Cam.matricesOf(z, vp, m.span), vp, fx, fy);
+    if (g0 !== null && h1 !== null) zoomErr = Math.max(zoomErr, Math.hypot(g0[0] - h1[0], g0[1] - h1[1]));
+  }
+  check('pan keeps the ground point under the finger', panErr < 1e-6, `${panErr}`);
+  check('zoom keeps the ground point under the pointer', zoomErr < 1e-6, `${zoomErr}`);
+  const o = Cam.orbitCam({ x: 0, y: 0, dist: 500, yaw: 3, tilt: 1 }, 0.5, 2);
+  check('orbit wraps the yaw and clamps the tilt', o.tilt === Cam.TILT_MAX && o.yaw > -Math.PI && o.yaw < Math.PI);
+  const a = { x: 0, y: 0, dist: 2000, yaw: 3, tilt: 0.6 }, b = { x: 500, y: 300, dist: 200, yaw: -3, tilt: 1.0 };
+  const f = { from: a, to: b, t0: 1000, ms: Cam.flightMs(a, b, 'full') };
+  const mid = Cam.flightAt(f, 1000 + f.ms / 2);
+  check('flight: starts at the start, ends at the end, 450–1000 ms', JSON.stringify(Cam.flightAt(f, 1000)) === JSON.stringify({ ...a, yaw: a.yaw, dist: a.dist }) || Math.abs(Cam.flightAt(f, 1000).dist - a.dist) < 1e-6);
+  check('flight: ends exactly at the target', Cam.flightAt(f, 1000 + f.ms) === b && f.ms >= 450 && f.ms <= 1000, `${f.ms}`);
+  check('flight: turns the short way (3 → −3 rad passes π)', Math.abs(mid.yaw) > 3 - 1e-9 || Math.abs(Math.abs(mid.yaw) - Math.PI) < 0.4);
+  check('flight: reduced motion and off are cuts', Cam.flightMs(a, b, 'reduced') === 0 && Cam.flightMs(a, b, 'off') === 0 && Cam.flightAt({ ...f, ms: 0 }, 1000) === b);
+  check('compass: north up, default tilt', Cam.compassOf({ x: 1, y: 2, dist: 3, yaw: 2, tilt: 0.6 }).yaw === 0 && Cam.compassOf({ x: 1, y: 2, dist: 3, yaw: 2, tilt: 0.6 }).tilt === Cam.TILT_DEFAULT);
+}
+
+/* -- 3. Levels: flights end at the level of what they show ------------------------------------------------------------------- */
+for (const NP of [86, 600]) {
+  const { model: m } = worlds[NP];
+  for (const vp of [{ w: 390, h: 640 }, { w: 1280, h: 800 }]) {
+    const L = Cam.limitsOf(m.input.box, vp, m.typical);
+    const lv = (box) => Cam.levelOf(Cam.clampCam(Cam.fitCam(box, vp, 0, Cam.TILT_DEFAULT, 30), L).dist, L.steps);
+    const t = m.input.towers[0];
+    const got = [lv(m.input.box), Model.typicalBoxes(m.input.regions).tops.map(lv), Model.typicalBoxes(m.input.regions).leaves.map(lv), lv([t.x - 150, t.y - 150, t.x + 150, t.y + 150])];
+    const share = (arr, want) => arr.filter((x) => x === want).length / Math.max(1, arr.length);
+    check(`levels ${NP} ${vp.w}×${vp.h}: island 0, top regions 1, deepest regions 2, a tower's surroundings 3`, got[0] === 0 && share(got[1], 1) >= 0.5 && share(got[2], 2) >= 0.5 && got[3] === 3, JSON.stringify(got));
+  }
+}
+
+/* -- 4 + 5. Projection, occlusion, raycast picking ----------------------------------------------------------------------------- */
+for (const NP of [86, 600]) {
+  const { model: m } = worlds[NP];
+  const amp = m.input.reliefAmp;
+  const { index, hMax } = Model.proxiesOf(m, (t) => t.height, amp);
+  /* Grid vs brute force. */
+  let diff = 0, tests = 0;
+  const vp = { w: 390, h: 640 };
+  const L = Cam.limitsOf(m.input.box, vp, m.typical);
+  const fb = m.input.focusBox ?? m.input.box;
+  const cams = [];
+  for (const yaw of [0, 0.8, -2.2, 3]) for (const tilt of [30, 45, 65]) cams.push(Cam.clampCam({ ...Cam.fitCam(fb, vp, yaw, tilt * DEG, 30), yaw, tilt: tilt * DEG }, L));
+  for (const c of cams) {
+    const M = Cam.matricesOf(c, vp, m.span);
+    for (let k = 0; k < 40; k += 1) {
+      const r = Cam.rayAt(M, vp, rnd() * vp.w, rnd() * vp.h);
+      const a = Pick.rayProxies(index, r.o, r.d, M.far);
+      let best = null;
+      index.items.forEach((p, i) => { const t = p.kind === 'cyl' ? Pick.hitCyl(r.o, r.d, p) : Pick.hitBox(r.o, r.d, p); if (t !== null && (best === null || t < best.t)) best = { k: i, t }; });
+      tests += 1;
+      if ((a === null) !== (best === null) || (a !== null && best !== null && Math.abs(a.t - best.t) > 1e-6)) diff += 1;
+    }
+  }
+  check(`picking ${NP}: the grid index finds what a brute force finds (${tests} rays)`, diff === 0, `${diff}`);
+  let hits = 0, total = 0, occl = 0;
+  const miss = [];
+  for (const c of cams) {
+    const M = Cam.matricesOf(c, vp, m.span);
+    for (const t of m.input.towers) {
+      if (!t.pick) continue;
+      const foot = Model.groundAt(m, t.x, t.y, amp);
+      const pt = Cam.to3(t.x, t.y, foot + (t.height + Model.TOWER_CAP) * 0.6);
+      const p = Cam.projectM(M, vp, pt);
+      if (p.w <= 0 || p.x < 10 || p.y < 10 || p.x > vp.w - 10 || p.y > vp.h - 10) continue;
+      if (Pick.occluded(index, m.terrain, amp, hMax, M.eye, pt, (q) => q.target.kind === 'tower' && q.target.id === t.id)) { occl += 1; continue; }
+      total += 1;
+      const r = Cam.rayAt(M, vp, p.x, p.y);
+      const h = Pick.raycast(index, m.terrain, amp, hMax, r.o, r.d, M.far);
+      if (h?.kind === 'proxy' && h.proxy.target.kind === 'tower' && h.proxy.target.id === t.id) hits += 1; else miss.push(t.id);
+    }
+  }
+  check(`picking ${NP}: the ray through a visible tower's projected middle hits it (12 cameras: 4 turns × tilt 30/45/65)`, total > 50 && hits === total, `${hits}/${total} (hidden ${occl}) ${miss.slice(0, 5).join(' ')}`);
+  /* Occlusion (the last 3 % of the way are not tested: a label's anchor sits on its own surface): deep under the ground is hidden; a high point above the island is seen; a tower's foot behind another tower is hidden. */
+  const c = cams[1], M = Cam.matricesOf(c, vp, m.span);
+  const t0 = m.input.towers.find((t) => t.pick);
+  const under = Cam.to3(t0.x + t0.r * 3, t0.y, Model.groundAt(m, t0.x + t0.r * 3, t0.y, amp) - 60);
+  check(`occlusion ${NP}: a point under the ground is hidden`, Pick.occluded(index, m.terrain, amp, hMax, M.eye, under));
+  const sky = Cam.to3(c.x, c.y, hMax + 300);
+  check(`occlusion ${NP}: a point high over the target is seen`, !Pick.occluded(index, m.terrain, amp, hMax, M.eye, sky));
+  /* A point straight behind a tower (on the far side, half its height) is hidden by it. */
+  const [ex, ey] = Cam.eyeGround(c);
+  const tw = m.input.towers.filter((t) => t.height > 20).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
+  if (tw !== undefined) {
+    const d = Math.hypot(tw.x - ex, tw.y - ey), ux = (tw.x - ex) / d, uy = (tw.y - ey) / d;
+    const foot = Model.groundAt(m, tw.x, tw.y, amp);
+    const eh = M.eye[1];
+    const s = d + tw.r + 2, hb = eh + ((foot + tw.height * 0.5) - eh) * (s / d);
+    const behind = Cam.to3(ex + ux * s, ey + uy * s, hb);
+    check(`occlusion ${NP}: a point right behind a tower is hidden by it`, Pick.occluded(index, m.terrain, amp, hMax, M.eye, behind));
+  }
+}
+
+/* -- 6. Labels ---------------------------------------------------------------------------------------------------------------- */
+{
+  let overlaps = 0, outside = 0, budgetBad = 0, chosenOut = 0, hiddenShown = 0;
+  for (let round = 0; round < 200; round += 1) {
+    const W = 360 + Math.round(rnd() * 900), H = 400 + Math.round(rnd() * 500), budget = Math.round(rnd() * 12);
+    const cands = [];
+    const n = 10 + Math.round(rnd() * 80);
+    for (let i = 0; i < n; i += 1) {
+      const prio = i === 0 ? Labels.PRIO.chosen : [Labels.PRIO.region, Labels.PRIO.attackable, Labels.PRIO.rest][Math.floor(rnd() * 3)];
+      const w = 30 + rnd() * 90, h = 14 + rnd() * 20;
+      cands.push({ key: `k${i}`, prio, x: i === 0 ? W / 2 : rnd() * W, y: i === 0 ? H / 2 : rnd() * H, lift: prio === Labels.PRIO.region ? 0 : 6, variants: prio === Labels.PRIO.region ? [{ w: w + 20, h: h + 10 }, { w, h }] : [{ w, h }], roam: prio === Labels.PRIO.region && rnd() < 0.3, hidden: rnd() < 0.15, dimHidden: prio === Labels.PRIO.region, budgeted: prio >= Labels.PRIO.attackable });
+    }
+    cands[0] = { ...cands[0], hidden: false };
+    const out = Labels.layoutLabels(cands, W, H, budget);
+    if (!Labels.overlapFree(out)) overlaps += 1;
+    if (out.some((l) => l.box[0] < 0 || l.box[1] < 0 || l.box[2] > W || l.box[3] > H)) outside += 1;
+    if (out.filter((l) => cands.find((c) => c.key === l.key).budgeted).length > budget) budgetBad += 1;
+    if (!out.some((l) => l.key === 'k0')) chosenOut += 1;
+    if (out.some((l) => { const c = cands.find((q) => q.key === l.key); return c.hidden && !c.dimHidden; })) hiddenShown += 1;
+  }
+  check('labels: never overlapping (200 random screens)', overlaps === 0, `${overlaps}`);
+  check('labels: always inside the screen', outside === 0, `${outside}`);
+  check('labels: the tower-name budget is kept', budgetBad === 0, `${budgetBad}`);
+  check('labels: the chosen tower is always named', chosenOut === 0, `${chosenOut}`);
+  check('labels: hidden tower names are left out (region names dim instead)', hiddenShown === 0, `${hiddenShown}`);
+  const a = Labels.layoutLabels([{ key: 'r', prio: 2, x: 100, y: 100, lift: 0, variants: [{ w: 80, h: 30 }], roam: false, hidden: false, dimHidden: true, budgeted: false }, { key: 't', prio: 4, x: 100, y: 100, lift: 0, variants: [{ w: 40, h: 14 }], roam: false, hidden: false, dimHidden: false, budgeted: true }], 400, 400, 5);
+  check('labels: a region name wins its place over a tower name', a.length === 1 && a[0].key === 'r');
+}
+
+/* -- 7. LOD and tiers ------------------------------------------------------------------------------------------------------------ */
+{
+  const r = [1.3, 1, 0.7, 0.4, 0.2, 0.08].map((x) => Lod.detailOf(x, 1).trees);
+  check('LOD: trees grow with the zoom (never fewer closer)', r.every((v, i) => i === 0 || v >= r[i - 1]) && r[r.length - 1] === 1, r.join(' '));
+  check('LOD: deeper borders always below the island level, fading in at the island', Lod.detailOf(1, 1).subBorders === 1 && Lod.detailOf(1, 0).subBorders === 0 && Lod.detailOf(0.3, 0).subBorders === 1);
+  check('LOD: figures only close up', !Lod.detailOf(1, 0).figures && Lod.detailOf(0.2, 2).figures);
+  check('tiers: a coarse small screen is a phone, a desktop is a desktop, little memory is a phone', Lod.tierOf({ coarse: true, minSide: 390 }) === 'phone' && Lod.tierOf({ coarse: false, minSide: 900, memory: 8, cores: 8 }) === 'desktop' && Lod.tierOf({ coarse: false, minSide: 900, memory: 2 }) === 'phone');
+  check('tiers: DPR capped (phone 1.5, desktop 2)', Lod.dprOf('phone', 3) === 1.5 && Lod.dprOf('desktop', 3) === 2 && Lod.dprOf('phone', 1) === 1);
+  check('tiers: the budget is 150 draw calls and 300 000 triangles', Lod.BUDGET.calls === 150 && Lod.BUDGET.triangles === 300000);
+}
+
+/* -- 8. The terrain ------------------------------------------------------------------------------------------------------------ */
+for (const NP of [86, 600]) {
+  const { model: m } = worlds[NP];
+  const T = m.terrain;
+  let vErr = 0, jump = 0;
+  for (let k = 0; k < 400; k += 1) {
+    const i = Math.floor(rnd() * (T.nx - 1)), j = Math.floor(rnd() * (T.ny - 1)), amp = rnd() * 20;
+    const v = T.base[j * T.nx + i] + T.relief[j * T.nx + i] * amp;
+    vErr = Math.max(vErr, Math.abs(Terrain.heightAt(T, T.x0 + i * T.step, T.y0 + j * T.step, amp) - v));
+    const x = T.x0 + rnd() * (T.nx - 1) * T.step, y = T.y0 + rnd() * (T.ny - 1) * T.step;
+    jump = Math.max(jump, Math.abs(Terrain.heightAt(T, x, y, amp) - Terrain.heightAt(T, x + 0.01, y + 0.01, amp)));
+  }
+  check(`terrain ${NP}: CPU heights are the mesh's vertices`, vErr < 1e-4, `${vErr}`);
+  check(`terrain ${NP}: continuous (no jumps between triangles)`, jump < 0.2, `${jump}`);
+  const towersOnLand = m.input.towers.filter((t) => Terrain.landDepth(T, t.x, t.y) > 0).length;
+  check(`terrain ${NP}: every tower stands on land`, towersOnLand === m.input.towers.length, `${towersOnLand}/${m.input.towers.length}`);
+  const R = m.raster;
+  let found = 0, tried = 0;
+  for (const rg of m.input.regions) {
+    if (!rg.leaf) continue;
+    const ts = m.input.towers.filter((t) => { const k = Terrain.regionAt(R, t.x, t.y); return k === rg.key; });
+    tried += 1;
+    if (ts.length > 0) found += 1;
+  }
+  check(`terrain ${NP}: the region raster finds towers in (nearly) every deepest region`, found >= tried * 0.8, `${found}/${tried}`);
+  check(`terrain ${NP}: borders between neighbouring regions are found`, R.segments.sub + R.segments.top > 0, JSON.stringify(R.segments));
+  check(`terrain ${NP}: under the vertex budget`, T.nx * T.ny <= Lod.terrainTarget('desktop') * 1.15, `${T.nx * T.ny}`);
+}
+
+/* -- Animation (towers, labs, relief, figures) --------------------------------------------------------------------------------- */
+{
+  const a = new Anim.M3Anim();
+  a.setHeights([{ id: 'a', to: 50, disc: 7, discs: 3, conquered: false }], 0, 'full');
+  check('anim: the first targets stand at once', a.heightAt('a', 0) === 50 && !a.busy(0));
+  a.setHeights([{ id: 'a', to: 10, disc: 7, discs: 1, conquered: true }], 1000, 'full');
+  check('anim: a change grows from where it stands and ends at the target; a newly conquered flag rises', a.heightAt('a', 1000) === 50 && a.heightAt('a', 5000) === 10 && a.flagAt('a', 1000) === 0 && a.flagAt('a', 5000) === 1 && a.busy(1100));
+  const b = new Anim.M3Anim();
+  b.setHeights([{ id: 'a', to: 50, disc: 7, discs: 3, conquered: false }], 0, 'reduced');
+  b.setHeights([{ id: 'a', to: 10, disc: 7, discs: 1, conquered: true }], 1000, 'reduced');
+  check('anim: reduced motion shows the end at once', b.heightAt('a', 1000) === 10 && !b.busy(1000));
+  const c = new Anim.M3Anim();
+  c.settle();
+  c.setLabs([{ id: 'l', x: 0, y: 0, name: '', state: 'closed', seals: 3, broken: 0, defenders: [], dim: false, pick: true, big: true }], 0, 'full');
+  c.setLabs([{ id: 'l', x: 0, y: 0, name: '', state: 'open', seals: 3, broken: 3, defenders: [], dim: false, pick: true, big: true }], 100, 'full');
+  check('anim: a broken seal lights up and fades; the walls fall when all are broken', c.sealGlow('l', 0, 100) === 1 && c.sealGlow('l', 0, 2000) === 0 && c.wallsAt('l', 100) === 0 && c.wallsAt('l', 2000) === 1);
+  const pts = [0, 0, 100, 0, 100, 100];
+  const sp = Anim.smoothPath(pts);
+  check('figures: the walking spline keeps its ends', sp[0] === 0 && sp[1] === 0 && sp[sp.length - 2] === 100 && sp[sp.length - 1] === 100 && Anim.alongPath(sp, 1)[1] === 100);
+  const slots = Array.from({ length: 30 }, (_, i) => Anim.footSlot(i, 0, 0, 20));
+  check('figures: they stand in rings round the tower, never on it, never on each other', slots.every((p) => Math.hypot(p[0], p[1]) >= 28) && slots.every((p, i) => slots.every((q, j) => j <= i || Math.hypot(p[0] - q[0], p[1] - q[1]) > 3)));
+}
+
+/* -- 10. three.js only in the lazy chunk -------------------------------------------------------------------------------------- */
+{
+  const out = join(workspace, 'split');
+  await build({
+    entryPoints: { map3d: 'src/app/cogita/worldmap/map3d/Map3D.tsx' }, bundle: true, splitting: true, format: 'esm', platform: 'browser', outdir: out, logLevel: 'error',
+    jsx: 'automatic', external: ['react', 'react-dom', 'react/jsx-runtime'], loader: { '.css': 'css', '.json': 'json' },
+    define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }
+  });
+  const files = (await readdir(out)).filter((f) => f.endsWith('.js'));
+  const main = await readFile(join(out, 'map3d.js'), 'utf8');
+  let lazy = 0;
+  for (const f of files) if (f !== 'map3d.js' && (await readFile(join(out, f), 'utf8')).includes('WebGLRenderer')) lazy += 1;
+  check('three.js is not in the Map3D bundle, only in a lazy chunk', !main.includes('WebGLRenderer') && lazy === 1, `${files.join(' ')}`);
+  const src = await readFile('src/app/cogita/worldmap/map3d/Map3D.tsx', 'utf8');
+  const pure = ['m3Types', 'm3Camera', 'm3Pick', 'm3Labels', 'm3Lod', 'm3Terrain', 'm3Anim', 'm3Model', 'm3FromRegions'];
+  let three = 0;
+  for (const p of pure) if (/from 'three'/.test(await readFile(`src/app/cogita/worldmap/map3d/${p}.ts`, 'utf8'))) three += 1;
+  check('the pure files never import three; Map3D imports the GL part only as a type or with import()', three === 0 && !/import \{[^}]*\} from '\.\/gl\//.test(src) && /import\('\.\/gl\/m3Gl'\)/.test(src));
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);
