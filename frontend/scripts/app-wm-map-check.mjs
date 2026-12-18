@@ -5,7 +5,8 @@
  *   2. `settings.mapHints`: read (also nested regions), unknown keys named at every depth;
  *   3. regions: every tower in exactly one region per level, 3–8 parts a level, towers only where a level holds ≤ 15;
  *      sources (hint › part › area › proposal), nested hints (the deepest listing wins), the `"structure": "up"` hierarchy;
- *   4. land: every region of every level ONE contiguous set of hex cells, inside its parent; each tower on its own cell;
+ *   4. land: every region of every level ONE contiguous set of hex cells, inside its parent; each tower's slot on its own cell (r8: the
+ *      island places towers freely inside their territory — app-wm-spacing-check.mjs);
  *   5. roles: border towers face the region they link to, core in the middle, edge at the rim;
  *   6. determinism and stability (a few added towers move few others — measured);
  *   7. lines: one connector per neighbouring pair with the right weight; lens and tower arcs only between towers of the region;
@@ -153,7 +154,7 @@ const m250 = RG.regionMapOf(inputOf(w250));
     at.set(id, (at.get(id) ?? 0) + 1);
     if (cellOfXY(t.x, t.y) !== id || !m250.cells.some((c) => `${c.q},${c.r}` === id && c.path[c.path.length - 1] === t.leaf)) wrong += 1;
   }
-  check('land (250): each tower on its own cell, inside its deepest region', [[...at.values()].filter((n) => n > 1).length, wrong], [0, 0]);
+  check('land (250): each tower\'s slot on its own cell, inside its deepest region (the island places the tower itself freely: app-wm-spacing-check)', [[...at.values()].filter((n) => n > 1).length, wrong], [0, 0]);
 
   /* Roles (in the deepest regions). */
   const towers = [...m250.towers.values()];

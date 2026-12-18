@@ -24,7 +24,8 @@
  *   Land      hex cells; each top region a disc-like seed next to the regions it is connected to, then all grow together (round
  *             robin) to their quota (towers × 1.45, rounded up to a multiple of 6 so small edits rarely change it). Sub-regions cut
  *             their parent's cells by recursive bisection in that order (cells per tower count), then every part is made contiguous
- *   Towers    in their deepest region, by role: border (needs / is needed by another region) on the cells facing that region; core
+ *   Towers    a SLOT per tower in its deepest region (r8: the island places the tower itself freely inside the territory,
+ *             `rgPlace.ts`; the slot keeps the roles below for the checks), by role: border (needs / is needed by another region) on the cells facing that region; core
  *             (most towers of the region depend on it) in the middle; edge (nobody needs it) at the outer rim; the rest by depth
  *             from the entry side
  * </code>
@@ -114,6 +115,8 @@ export interface RgRegion {
   /** Regions of the same level (siblings) it builds on, most edges first. */
   readonly buildsOn: readonly string[];
   readonly centre: readonly [number, number];
+  /** r8 — the side it is entered from (hex units): the regions it builds on (weighted), else its parent's entry, else Start. */
+  readonly entry: readonly [number, number];
   /** Bounding box of its cells [x0, y0, x1, y1]. */
   readonly box: readonly [number, number, number, number];
 }
@@ -124,6 +127,7 @@ export interface RgTower {
   readonly region: string;
   /** Its deepest region (where it is drawn). */
   readonly leaf: string;
+  /** Its slot (hex units, a cell centre) — NOT where it is drawn since r8: that is `Island.pos` (`rgPlace.ts`). */
   readonly x: number;
   readonly y: number;
   readonly q: number;
@@ -901,7 +905,7 @@ export function regionMapOf(input: RgInput): RgMap {
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
     nodes.set(k, {
       key: k, parent: parentOf.get(k) ?? null, children: g.children.map((c) => c.key), level: levelOf.get(k)!, towers: list, source: g.source, name: g.name,
-      central, inside: all === 0 ? 1 : kept / all, pulling, buildsOn: siblingsBuildOn.get(k) ?? [], centre: leafCentre.get(k)!,
+      central, inside: all === 0 ? 1 : kept / all, pulling, buildsOn: siblingsBuildOn.get(k) ?? [], centre: leafCentre.get(k)!, entry: entryOf.get(k) ?? [0, 0],
       box: pts.length === 0 ? [-CELL, -CELL, CELL, CELL] : [Math.min(...xs) - CELL, Math.min(...ys) - CELL, Math.max(...xs) + CELL, Math.max(...ys) + CELL]
     });
   }
