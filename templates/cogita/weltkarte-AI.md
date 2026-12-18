@@ -126,6 +126,8 @@ Warstwy (przewodnik **guide-layers**, format „knowledge-base”, część „W
 
 ## 5d. Widok „regiony (test)” i wskazówki mapy (2026-12-17, opcjonalnie)
 
+**Grafika mapy (2026-12-18)**: uczeń wybiera na swoim urządzeniu (☰ → Grafika) pełną (WebGL) albo uproszczoną (Canvas 2D); obie pokazują te same miejsca, wysokości, kolory i nazwy — import, format i dane się nie zmieniają, nic tu nie trzeba ustawiać.
+
 Obok mapy klasycznej jest widok testowy (☰ → Widok): regiony jak kraje, wieże w nich według wymagań, soczewki (Mapa, Etap, Odcinki, Pytania, Lekcje). Położenie wynika **tylko z wymagań**. Region: najpierw wskazówka świata, potem część świata ("part"), potem dział najwyższego poziomu ("part": "up"), na końcu propozycja z wymagań (ok. 30–60 wież). Nazwa wieży na mapie: całe słowa do ok. 14 znaków. Świat może to podpowiedzieć w ustawieniach (mapa klasyczna tego nie czyta; bez tego wszystko działa):
 
 ```json
