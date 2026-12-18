@@ -193,3 +193,56 @@ repeated: classic and classic-with-chosen-tower PNGs identical to HEAD).
     region panel → „Region w słowach"). Begun / not discovered numbers are in the bar and the card, not the row. Rejected: one row of
     all three shares with symbols (192 px wide; it ran over neighbouring names, symbols and connector arrows).
 14. Camera glide stays 700 ms (shared with the classic map, unchanged there); heights/badges/pulses are within 200–700 ms.
+
+## Round 5 — terrain of effort, helpers, real growth, self-explaining map (2026-12-18)
+
+Display-only as before: no stored choice, classic map byte-identical (pixel proof repeated, plain and with a chosen tower), learner
+data unchanged, no new `mapHints` key. Each decision with the alternative it replaced.
+
+1. **Hover = one line, click = panel.** One `onPoint(target, box, how)` callback replaces the badge callbacks; the line (≤ 60
+   characters, `fitLine` shortens the name first) has no ✕ and no button. It is placed beside the thing (right › left › below/above),
+   never over it. A mouse acts on click. A finger: first tap shows the line, a second tap on the same thing acts. Connectors and Start
+   only explain. Rejected: a hover card with buttons (the round-4 badge card, which stayed and covered the map).
+2. **The badge card is gone;** its words, shares and one action moved into the region panel (`.rg-words`). A region click focuses
+   and opens the panel. Rejected: keeping the card for click (two panels for one region).
+3. **Battle size = the classic height in cards:** questions still missing for the tower and its discs; minutes = Σ missing × the
+   questions' `time` × 30 s, rounded as spoken (hours from 120 min). Size: small < 15 ≤ medium < 40 ≤ large. "The smaller way" = the
+   not-conquered direct prerequisites. Rejected: counting the whole foundation's cards again (the discs already are that set).
+4. **Growth disc by disc** (`stackHeight`): each whole disc passed eases in on its own; above the discs the shaft rises smoothly;
+   a change within one disc stays linear (no jump at the end). 300–600 ms by size of change (`growMs`). The target is recomputed
+   every frame, so any change (focus, zoom level, conquest, learner state) animates from the height drawn now. Rejected: one eased
+   factor per tower (the towers "popped": discs never showed).
+5. **Stagger: one wave of at most 480 ms, 24 ms each for few towers, at least 2 ms** (`staggerMs`). Rejected: the spec's 15–30 ms
+   each — with 120 towers changing that is 2–4 s of waiting. With 600 towers the wave is ~1.2 s.
+6. **Reduced motion: a 320 ms fade** of the changed towers (globalAlpha 0.3 → 1, regions view only), heights jump. Animations off:
+   instant. Rejected: no feedback at all.
+7. **Flat stubs 2.6 high; medium = 0.42 × full**, drawn discs first, so a medium tower shows its (scaled) discs.
+8. **Relief from the same heights:** a Gaussian hill per tower (σ = 0.45 × median nearest-neighbour spacing), summed, divided by a
+   FIXED reference (150 × heightScale) so a world where little is missing stays flat; hillshade from the north-west, brown
+   hypsometric tint, marching-squares contours; painted into the ground raster (part of its key), computed once per learner state
+   (3.6 ms for 250 towers). Mountains are seen at the island; zooming in, towers stand on them. Rejected: per-frame drawing; a
+   reference relative to the world's tallest tower (one hard tower would flatten all the others).
+9. **Ready to attack** (`readyNow`): a bright dot with a glow at the tower's foot (levels 1–2), counted in the badge ("N gotowe do
+   ataku") and the region's hover line.
+10. **Selecting a tower: the whole chain.** The tower, its whole foundation and its direct dependants stay; everything else fades.
+    Prerequisite links drawn thin (dashed upward to dependants). Air arcs and gate arcs of the classic focus are not drawn in the
+    regions view (they were the unexplained grey arrows).
+11. **Helpers:** one pawn figure per tower below (full = conquered, half = begun, hollow = untouched), walking the prerequisite links
+    to the tower's foot (1.1 s, 28 ms apart, waiting at most 700 ms), at most 36 (the rest "×N"). Lab defenders are the same figure.
+12. **The whole way = ONE line** (`wayOf`): from the tower down through the unconquered prerequisite with the deepest unconquered
+    foundation, to Start — or to the known tower it rests on. Drawn as the classic yellow line (casing + light core) when no road
+    leads there; with roads, the planned route lanes are the way. Always on while a tower is chosen; "Pokaż całą drogę" in the tower
+    panel moves the camera to fit it (selecting only flies to the tower and its neighbours). Rejected: highlighting every link of
+    the foundation (a deep tower had 170 strong lines — spaghetti, seen in a render).
+13. **Roads faint at levels 1 and 2** (1 px, 16–20 % toward the ink, no chevrons), still tappable; only the way is strong.
+14. **Connectors = soft bands** whose width shows the number of requirements (4 + 2.2 √n px, max 16) with a chevron; hover line
+    "12 wymagań prowadzi: A → B". "A → B" instead of declined region names (Polish cases of arbitrary names cannot be generated).
+15. **Every route has a start sign:** a pennant in the route's colour (from `mapHints.stories[].colour` as before) where no harbour,
+    gate or building already marks its start; its hover line names it (episode/lesson name, question path with its steps).
+16. **Legend "?"** lists only the symbols in use; it opens by itself once per page load (a module variable — nothing written) for
+    7 s and closes itself; a tap keeps it open. Rejected: once per session in sessionStorage (would write).
+17. **Labs = fortresses:** closed door in the warning colour with the number of seals (missing towers) in its line, open, or
+    mastered; at level 2 their towers stand in front as defenders (same figure as helpers, max 8 + "+N"). Stories stay routes; their
+    stations are the "helpers to be freed" (unchanged model, ready for the planned one).
+18. **Touch:** a lifted finger fires `pointerleave`; the line is cleared on leave only for a mouse (found with the touch harness —
+    on a phone the line vanished at once and the second tap never acted).
