@@ -1,0 +1,470 @@
+[
+ {
+  "fixture": "chemia86",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "island",
+  "kb": 37.7,
+  "idle": true,
+  "level": 0,
+  "dpr": 2,
+  "calls": 41,
+  "tri": 67824,
+  "camAsked": {
+   "x": 96.99484522385738,
+   "y": -346.0434174520692,
+   "dist": 12707.716691728458,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "camGot": {
+   "x": 96.99484522385738,
+   "y": -396.9612875208122,
+   "dist": 12625.012361330311,
+   "yaw": 0,
+   "tilt": 0.9075712110370514,
+   "h": 71.17190172358278
+  },
+  "blank": {
+   "mean": 33.2,
+   "sd": 17.4,
+   "darkShare": 0,
+   "colours": 94
+  },
+  "ok": true
+ },
+ {
+  "fixture": "chemia86",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "region",
+  "kb": 84.2,
+  "idle": true,
+  "level": 1,
+  "dpr": 2,
+  "calls": 38,
+  "tri": 87868,
+  "camAsked": {
+   "x": 20.95000000000002,
+   "y": -967.9694521791519,
+   "dist": 5998.754192679303,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "camGot": {
+   "x": 20.95000000000002,
+   "y": -1009.0644871979266,
+   "dist": 5932.004791156271,
+   "yaw": 0,
+   "tilt": 0.9075712110370514,
+   "h": 58.59924619696267
+  },
+  "blank": {
+   "mean": 34.5,
+   "sd": 18.8,
+   "darkShare": 0,
+   "colours": 108
+  },
+  "ok": true
+ },
+ {
+  "fixture": "chemia86",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "subregion",
+  "kb": 83,
+  "idle": true,
+  "level": 2,
+  "dpr": 2,
+  "calls": 27,
+  "tri": 94750,
+  "camAsked": {
+   "x": -373.6499999999999,
+   "y": -632.3458332480853,
+   "dist": 2817.899211748562,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "camGot": {
+   "x": -373.6499999999999,
+   "y": -661.4663184667479,
+   "dist": 2770.5997031943534,
+   "yaw": 0,
+   "tilt": 0.9075712110370514,
+   "h": 43.27252138102949
+  },
+  "blank": {
+   "mean": 33.9,
+   "sd": 19.2,
+   "darkShare": 0,
+   "colours": 99
+  },
+  "ok": true
+ },
+ {
+  "fixture": "chemia86",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "low",
+  "kb": 77.5,
+  "idle": true,
+  "level": 2,
+  "dpr": 2,
+  "calls": 43,
+  "tri": 89936,
+  "camAsked": {
+   "x": 20.950000000000056,
+   "y": -974.6550401274815,
+   "dist": 6151.150122228445,
+   "yaw": 0,
+   "tilt": 0.5235987755982988
+  },
+  "camGot": {
+   "x": 20.950000000000056,
+   "y": -1054.3746448101592,
+   "dist": 6059.097851781976,
+   "yaw": 0,
+   "tilt": 0.5235987755982988,
+   "h": 52.02613522323463
+  },
+  "blank": {
+   "mean": 36.4,
+   "sd": 18,
+   "darkShare": 0,
+   "colours": 100
+  },
+  "ok": true
+ },
+ {
+  "fixture": "chemia86",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "high",
+  "kb": 84.1,
+  "idle": true,
+  "level": 2,
+  "dpr": 2,
+  "calls": 38,
+  "tri": 85574,
+  "camAsked": {
+   "x": 20.949999999999932,
+   "y": -956.803084000077,
+   "dist": 5878.389539229176,
+   "yaw": 0,
+   "tilt": 1.1344640137963142
+  },
+  "camGot": {
+   "x": 20.949999999999932,
+   "y": -977.140114841176,
+   "dist": 5830.268024656347,
+   "yaw": 0,
+   "tilt": 1.1344640137963142,
+   "h": 49.612903381353135
+  },
+  "blank": {
+   "mean": 33.4,
+   "sd": 18.2,
+   "darkShare": 0,
+   "colours": 104
+  },
+  "ok": true
+ },
+ {
+  "fixture": "chemia86",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "tower",
+  "kb": 37.9,
+  "idle": true,
+  "level": 2,
+  "dpr": 2,
+  "calls": 20,
+  "tri": 89314,
+  "camAsked": {
+   "x": -142,
+   "y": -637.4,
+   "dist": 605.1818900132422,
+   "yaw": 0,
+   "tilt": 0.7853981633974483
+  },
+  "camGot": {
+   "x": -142,
+   "y": -674.3496491073397,
+   "dist": 552.9271951207154,
+   "yaw": 0,
+   "tilt": 0.7853981633974483,
+   "h": 42.949649107339724
+  },
+  "blank": {
+   "mean": 38.1,
+   "sd": 23.1,
+   "darkShare": 0,
+   "colours": 154
+  },
+  "ok": true
+ },
+ {
+  "fixture": "chemia86",
+  "vp": "phone",
+  "meta": {
+   "top": "h:0",
+   "topName": "Materia i jej budowa",
+   "leaf": "h:0/h:0",
+   "leafName": "Gazy",
+   "tower": "c1",
+   "towerXY": [
+    -142,
+    -637.4
+   ],
+   "spacing": 151.29547250331055,
+   "vp": {
+    "w": 390,
+    "h": 844
+   }
+  },
+  "autoTierInputs": {
+   "coarse": false,
+   "minSide": 600,
+   "memory": 32,
+   "cores": 16,
+   "dpr": 2,
+   "w": 390,
+   "h": 844
+  },
+  "autoTier": "desktop"
+ },
+ {
+  "fixture": "gen600",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "island",
+  "kb": 52.4,
+  "idle": true,
+  "level": 0,
+  "dpr": 2,
+  "calls": 32,
+  "tri": 103334,
+  "camAsked": {
+   "x": -193.9896904477139,
+   "y": -1395.8253755793994,
+   "dist": 23661.65200949124,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "camGot": {
+   "x": -193.9896904477139,
+   "y": -1479.443618676627,
+   "dist": 23525.833468867117,
+   "yaw": 0,
+   "tilt": 0.9075712110370514,
+   "h": 113.0264705509835
+  },
+  "blank": {
+   "mean": 33.4,
+   "sd": 17.2,
+   "darkShare": 0,
+   "colours": 87
+  },
+  "ok": true
+ },
+ {
+  "fixture": "gen600",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "region",
+  "kb": 98,
+  "idle": true,
+  "level": 1,
+  "dpr": 2,
+  "calls": 38,
+  "tri": 147512,
+  "camAsked": {
+   "x": 48.14999999999989,
+   "y": -2874.703768670411,
+   "dist": 20098.529401048938,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "camGot": {
+   "x": 48.14999999999989,
+   "y": -2929.752586486591,
+   "dist": 20009.115299269935,
+   "yaw": 0,
+   "tilt": 0.9075712110370514,
+   "h": 76.45927372594088
+  },
+  "blank": {
+   "mean": 36.6,
+   "sd": 22.8,
+   "darkShare": 0,
+   "colours": 104
+  },
+  "ok": true
+ },
+ {
+  "fixture": "gen600",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "subregion",
+  "kb": 92.2,
+  "idle": true,
+  "level": 2,
+  "dpr": 2,
+  "calls": 23,
+  "tri": 128568,
+  "camAsked": {
+   "x": 1746.05,
+   "y": -2998.3575725531728,
+   "dist": 2708.691504935093,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "camGot": {
+   "x": 1746.05,
+   "y": -3036.3084803752854,
+   "dist": 2647.049012521484,
+   "yaw": 0,
+   "tilt": 0.9075712110370514,
+   "h": 54.574946901044314
+  },
+  "blank": {
+   "mean": 37.1,
+   "sd": 25.2,
+   "darkShare": 0,
+   "colours": 114
+  },
+  "ok": true
+ },
+ {
+  "fixture": "gen600",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "low",
+  "kb": 90.4,
+  "idle": true,
+  "level": 2,
+  "dpr": 2,
+  "calls": 36,
+  "tri": 120308,
+  "camAsked": {
+   "x": 48.15000000000033,
+   "y": -2932.1354698875152,
+   "dist": 20620.853231401932,
+   "yaw": 0,
+   "tilt": 0.5235987755982988
+  },
+  "camGot": {
+   "x": 48.15000000000033,
+   "y": -3024.0095898611326,
+   "dist": 20514.766135605278,
+   "yaw": 0,
+   "tilt": 0.5235987755982988,
+   "h": 59.04354789832723
+  },
+  "blank": {
+   "mean": 37.1,
+   "sd": 17.6,
+   "darkShare": 0,
+   "colours": 90
+  },
+  "ok": true
+ },
+ {
+  "fixture": "gen600",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "high",
+  "kb": 97.1,
+  "idle": true,
+  "level": 2,
+  "dpr": 2,
+  "calls": 36,
+  "tri": 123116,
+  "camAsked": {
+   "x": 48.15000000000022,
+   "y": -2822.225426897379,
+   "dist": 19676.503905880596,
+   "yaw": 0,
+   "tilt": 1.1344640137963142
+  },
+  "camGot": {
+   "x": 48.15000000000022,
+   "y": -2852.304425313954,
+   "dist": 19605.330932207657,
+   "yaw": 0,
+   "tilt": 1.1344640137963142,
+   "h": 70.50462026633977
+  },
+  "blank": {
+   "mean": 35.1,
+   "sd": 19.2,
+   "darkShare": 0,
+   "colours": 96
+  },
+  "ok": true
+ },
+ {
+  "fixture": "gen600",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "tower",
+  "kb": 52.4,
+  "idle": true,
+  "level": 2,
+  "dpr": 2,
+  "calls": 24,
+  "tri": 151650,
+  "camAsked": {
+   "x": 1681.5,
+   "y": -3195.1,
+   "dist": 636.2903739645923,
+   "yaw": 0,
+   "tilt": 0.7853981633974483
+  },
+  "camGot": {
+   "x": 1681.5,
+   "y": -3246.95130343277,
+   "dist": 562.9615574232457,
+   "yaw": 0,
+   "tilt": 0.7853981633974483,
+   "h": 57.851303432770464
+  },
+  "blank": {
+   "mean": 39.3,
+   "sd": 26.3,
+   "darkShare": 0,
+   "colours": 137
+  },
+  "ok": true
+ },
+ {
+  "fixture": "gen600",
+  "vp": "phone",
+  "meta": {
+   "top": "a:dz/nieorg",
+   "topName": "Związki nieorganiczne",
+   "leaf": "a:dz/nieorg/a:dz/s1/r:p133",
+   "leafName": null,
+   "tower": "p102",
+   "towerXY": [
+    1681.5,
+    -3195.1
+   ],
+   "spacing": 159.07259349114807,
+   "vp": {
+    "w": 390,
+    "h": 844
+   }
+  },
+  "autoTierInputs": {
+   "coarse": false,
+   "minSide": 600,
+   "memory": 32,
+   "cores": 16,
+   "dpr": 2,
+   "w": 390,
+   "h": 844
+  },
+  "autoTier": "desktop"
+ }
+]
