@@ -33,7 +33,7 @@ import { calloutIn, compareDrawing, shownIn, stepCamera, thingBox } from './step
 import type { Box } from './camera';
 import { numberText } from './visual';
 import { solveNetwork } from './net';
-import type { Drawing } from '../drawing';
+import { drawingOf, type Drawing } from '../drawing';
 
 export type SceneCode =
   | 'scene.port.duplicate' | 'scene.port.unknown' | 'scene.link.endMissing' | 'scene.link.pair' | 'scene.port.full'
@@ -176,11 +176,13 @@ function openByDesign(scene: SceneRun): Set<string> {
 }
 
 /** Network and layout problems of a scene at one value set. */
-export function sceneStateProblems(scene: SceneRun, at: string): SceneProblem[] {
+export function sceneStateProblems(scene: SceneRun, at: string, unfinished = false): SceneProblem[] {
   const out: SceneProblem[] = [];
   const byDesign = openByDesign(scene);
   for (const issue of scene.issues) {
     const ids = issue.ids.join(', ');
+    /* the learner may connect: what is open or floating is unfinished on purpose (the solution state is checked instead) */
+    if (unfinished && (issue.kind === 'open' || issue.kind === 'floating')) continue;
     if (issue.kind === 'open') {
       if (issue.ids.every((id) => byDesign.has(id))) continue;
       out.push({ code: 'scene.net.open', a: ids, at, paths: [...issue.ids], message: t('pageMotion.layout.scene.netOpen', { ids, at }) });
@@ -367,6 +369,48 @@ function smallProblems(scene: SceneRun, drawing: { readonly w: number }, helpers
   return out;
 }
 
+/** May the learner draw connections here (a kind with can.connect, and the world does not forbid it)? */
+export function learnerConnects(scene: SceneRun): boolean {
+  return scene.spec.connect && scene.world.spec.kinds.some((k) => k.scene?.connect === true);
+}
+
+/** How a task's solution is built from the start (`sceneTask.solved`): connections to add, things to remove. */
+export interface SolvedSpec {
+  readonly connect: readonly { readonly kind: string; readonly a: string; readonly b: string }[];
+  readonly remove: readonly string[];
+}
+
+/** The solved spec out of a loose value (`{connect:[…], remove:[…]}`) — null when it holds nothing usable. */
+export function solvedOf(v: unknown): SolvedSpec | null {
+  if (!isObject(v)) return null;
+  const connect = (Array.isArray(v.connect) ? v.connect : []).flatMap((c) => (isObject(c) && typeof c.kind === 'string' && typeof c.a === 'string' && typeof c.b === 'string' ? [{ kind: c.kind, a: c.a, b: c.b }] : []));
+  const remove = (Array.isArray(v.remove) ? v.remove : []).filter((x): x is string => typeof x === 'string');
+  return connect.length === 0 && remove.length === 0 ? null : { connect, remove };
+}
+
+/**
+ * THE NETWORK OF THE SOLUTION STATE of a task (short, open, floating, singular): the drawing with the solution built in.
+ * Skipped (empty) when the scene has no network kernel or the solution cannot be built.
+ */
+export function sceneSolutionProblems(raw: unknown, solved: SolvedSpec, seed: () => () => number): SceneProblem[] {
+  try {
+    if (!isObject(raw) || !isObject(raw.world)) return [];
+    const copy = JSON.parse(JSON.stringify(raw)) as Record<string, unknown>;
+    const world = copy.world as Record<string, unknown>;
+    const things = (Array.isArray(world.things) ? world.things : []).filter((x) => !(isObject(x) && typeof x.id === 'string' && solved.remove.includes(x.id)));
+    solved.connect.forEach((c, i) => things.push({ id: `solved${i + 1}`, kind: c.kind, a: c.a, b: c.b }));
+    world.things = things;
+    const drawing = drawingOf(copy);
+    const p = new Program(drawing.live, { random: seed() });
+    p.settle();
+    const scene = p.world?.scene ?? null;
+    if (scene === null || scene.spec.kernel?.type !== 'network') return [];
+    scene.frame({ x: 0, y: 0, w: drawing.w, h: drawing.h }, drawing.w / 330);
+    p.settle();
+    return sceneStateProblems(scene, t('pageMotion.layout.scene.atSolution')).filter((x) => x.code.startsWith('scene.net.'));
+  } catch { return []; }
+}
+
 /**
  * All the geometry problems of the running scene of `program` at one value set: network, layout, and — when `steps` — the texts
  * in every step and camera position (and in both sides of a comparison). `seed` makes the program of a comparison side.
@@ -379,7 +423,7 @@ export function sceneRunProblems(drawing: Drawing, program: Program, at: string,
   /* what the builder does before drawing: the scene gets the drawing's box and its scale (11.5 px at 330 px) */
   scene.frame({ x: 0, y: 0, w: size.w, h: size.h }, size.w / 330);
   program.settle();
-  out.push(...sceneStateProblems(scene, at));
+  out.push(...sceneStateProblems(scene, at, learnerConnects(scene)));
   if (!options.steps) return out;
   if (options.first) { out.push(...sceneStepProblems(scene), ...smallProblems(scene, size, helpers)); }
   out.push(...textProblems(scene, size, (i, n, say) => t('pageMotion.layout.scene.atStep', { n: i + 1, count: n, say: say === '' ? '' : ` ${quote(say)}` }), helpers, ''));

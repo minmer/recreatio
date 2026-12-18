@@ -505,6 +505,7 @@
       "stepUnknown": "Krok {n} wymienia „{id}” w \"{key}\" — nie ma elementu, połączenia ani objaśnienia o tym id.",
       "atStep": "krok {n} z {count}{say}",
       "atCompare": "krok {n}, strona „{side}” porównania",
+      "atSolution": "stan rozwiązania",
       "textOverlap": "Teksty {a} i {b} nachodzą na siebie ({at}) — przesuń jeden, skróć go albo zmień ognisko kroku.",
       "textCutWhole": "Tekst {a} wychodzi {by} jednostek poza brzeg obrazu ({at}) — zostanie ucięty; przesuń element do środka albo zwiększ \"size\".",
       "textCutCamera": "Kamera kroku ({at}) ucina tekst {a} ({by} jednostek poza obrazem) — zmniejsz \"zoom\" albo dodaj sąsiadów do \"focus\".",

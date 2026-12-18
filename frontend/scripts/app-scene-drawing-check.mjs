@@ -76,6 +76,8 @@ const CLEAN = scene({
   steps: [{ say: 'Circuit' }, { focus: ['lamp'], zoom: 1.6, say: 'Lamp' }, { focus: ['bat', 'res'], say: 'Both' }]
 });
 const SEEDS = { devices: ['phone'] };
+/** the same scene, but the learner may not connect (a finished drawing: unfinished parts are errors) */
+const fixed = (world) => scene({ ...world, allow: { connect: false } });
 const run = (d, opts = SEEDS) => M.layoutDrawing(d, opts);
 const codes = (r, c) => r.problems.filter((p) => p.code === c);
 const sceneCodes = (r) => [...new Set(r.problems.filter((p) => p.code.startsWith('scene.')).map((p) => p.code))];
@@ -121,14 +123,14 @@ const withKinds = (kinds, things) => scene({ things }, { world: { kinds, kernel:
 }
 {
   /* network: a part joined to nothing (floating), a short circuit, an open branch, singular */
-  const floating = run(scene({ things: [...CLEAN_THINGS, { id: 'l2', kind: 'lampa', x: 250, y: 190 }, { id: 'l3', kind: 'lampa', x: 300, y: 190 }, wire('wf', 'l2.b', 'l3.a')] }));
+  const floating = run(fixed({ things: [...CLEAN_THINGS, { id: 'l2', kind: 'lampa', x: 250, y: 190 }, { id: 'l3', kind: 'lampa', x: 300, y: 190 }, wire('wf', 'l2.b', 'l3.a')] }));
   check('net.floating found, with the ids', codes(floating, 'scene.net.floating').some((p) => (p.paths ?? []).some((id) => id === 'l2' || id === 'l3')), show(floating));
   const short = run(scene({ things: [{ id: 'bat', kind: 'bateria', x: 70, y: 70 }, wire('w1', 'bat.plus', 'bat.minus')] }));
   check('net.short found, with the ids', codes(short, 'scene.net.short').some((p) => (p.paths ?? []).includes('w1')), show(short));
-  const open = run(scene({ things: [...CLEAN_THINGS, { id: 'l2', kind: 'lampa', x: 250, y: 190 }, wire('wo', 'lamp.a', 'l2.a')] }));
+  const open = run(fixed({ things: [...CLEAN_THINGS, { id: 'l2', kind: 'lampa', x: 250, y: 190 }, wire('wo', 'lamp.a', 'l2.a')] }));
   check('net.open found: a branch on no closed loop', codes(open, 'scene.net.open').some((p) => (p.paths ?? []).includes('wo') || (p.paths ?? []).includes('l2')), show(open));
   const sw = [{ name: 'wylacznik', label: 'Switch', box: [50, 20], can: { connect: true }, props: [{ name: 'on', value: 0 }], ports: [pole('a', -25, 0), pole('b', 25, 0)], net: { type: 'switch', value: 'on' } }];
-  const swOpen = run(scene({ kinds: [...KINDS, ...sw], things: [...CLEAN_THINGS.filter((x) => x.id !== 'w3'), { id: 'sw', kind: 'wylacznik', x: 170, y: 120 }, wire('w3', 'res.b', 'sw.a'), wire('w4', 'sw.b', 'bat.minus')] }));
+  const swOpen = run(fixed({ kinds: [...KINDS, ...sw], things: [...CLEAN_THINGS.filter((x) => x.id !== 'w3'), { id: 'sw', kind: 'wylacznik', x: 170, y: 120 }, wire('w3', 'res.b', 'sw.a'), wire('w4', 'sw.b', 'bat.minus')] }));
   check('net.open: an open switch is by design (not reported)', codes(swOpen, 'scene.net.open').length === 0 && codes(swOpen, 'scene.net.short').length === 0, show(swOpen));
   const twin = run(scene({ things: [{ id: 'b1', kind: 'bateria', x: 70, y: 70 }, { id: 'b2', kind: 'bateria', x: 70, y: 150 }, wire('w1', 'b1.plus', 'b2.minus'), wire('w2', 'b1.minus', 'b2.plus')] }));
   check('net: two ideal sources in a closed loop give a network problem (singular or short)', codes(twin, 'scene.net.singular').length + codes(twin, 'scene.net.short').length > 0, show(twin));
@@ -150,6 +152,26 @@ const withKinds = (kinds, things) => scene({ things }, { world: { kinds, kernel:
   /* a step naming an id that does not exist */
   const r = run(scene({ things: CLEAN_THINGS, steps: [{ focus: 'nope' }, { highlight: ['bat', 'ghost'] }] }));
   check('step.unknown found: focus and highlight', codes(r, 'scene.step.unknown').length === 2 && codes(r, 'scene.step.unknown').every((p) => p.message.includes('Step')), show(r));
+}
+
+{
+  /* the learner may connect: unfinished = open/floating are silent at the start; short and singular stay */
+  const unfinished = scene({ things: [...CLEAN_THINGS.filter((x) => x.id !== 'w3'), { id: 'l2', kind: 'lampa', x: 250, y: 190 }] });
+  const r = run(unfinished);
+  check('unfinished (connectable): no open, no floating', codes(r, 'scene.net.open').length === 0 && codes(r, 'scene.net.floating').length === 0, show(r));
+  const shortAt = run(scene({ things: [{ id: 'bat', kind: 'bateria', x: 70, y: 70 }, wire('w1', 'bat.plus', 'bat.minus')] }));
+  check('unfinished (connectable): a short circuit is still reported', codes(shortAt, 'scene.net.short').length > 0, show(shortAt));
+  const closedWorld = run(fixed({ things: unfinished.world.things }));
+  check('the same scene with allow.connect false: open/floating are reported', codes(closedWorld, 'scene.net.open').length + codes(closedWorld, 'scene.net.floating').length > 0, show(closedWorld));
+  /* the solution state: w3 is missing; the solution adds it (clean) — or adds a second wire across the battery (short) */
+  const good = run(unfinished, { ...SEEDS, solved: { connect: [{ kind: 'przewod', a: 'res.b', b: 'bat.minus' }, { kind: 'przewod', a: 'lamp.b', b: 'l2.a' }, { kind: 'przewod', a: 'l2.b', b: 'res.a' }], remove: ['w2'] } });
+  check('solution: a good solution has no network problem', good.problems.filter((p) => p.code.startsWith('scene.net.')).length === 0, show(good));
+  const bad = run(unfinished, { ...SEEDS, solved: { connect: [{ kind: 'przewod', a: 'bat.plus', b: 'bat.minus' }], remove: [] } });
+  check('solution: a solution with a short circuit is reported, at the solution state', codes(bad, 'scene.net.short').some((p) => p.at.includes('solution')), show(bad));
+  const open = run(unfinished, { ...SEEDS, solved: { connect: [{ kind: 'przewod', a: 'res.b', b: 'bat.minus' }], remove: [] } });
+  check('solution: a solution that stays open/floating is reported', codes(open, 'scene.net.open').length + codes(open, 'scene.net.floating').length > 0 && codes(open, 'scene.net.open').concat(codes(open, 'scene.net.floating')).every((p) => p.at.includes('solution')), show(open));
+  check('solution: none given — skipped', !run(unfinished).problems.some((p) => p.at.includes('solution')));
+  check('solution: without a network kernel — skipped', run(scene({ things: [{ id: 'a', kind: 'pojecie', x: 80, y: 100 }], kernel: undefined }), { ...SEEDS, solved: { connect: [], remove: ['a'] } }).problems.every((p) => !p.code.startsWith('scene.net.')));
 }
 
 /* == 3. Texts at every step and every camera position ====================================================================== */
@@ -245,6 +267,15 @@ const withKinds = (kinds, things) => scene({ things }, { world: { kinds, kernel:
       check(`kit ${name}: lays out`, r.error === undefined, r.error);
       const ps = r.problems.filter((p) => p.code !== 'text.small');
       console.log(`  kit ${name}: ${ps.length} problem(s) [${[...new Set(ps.map((p) => p.code))].join(', ')}]`);
+      if (verbose) for (const p of ps) console.log(`      ${p.code}: ${p.message}`);
+    }
+    for (const [qi, q] of (Array.isArray(doc.questions) ? doc.questions : []).entries()) {
+      const solved = q.sceneTask?.solved;
+      if (typeof q.drawing !== 'object' || q.drawing === null) continue;
+      const r = M.layoutDrawing(q.drawing, { solved });
+      const ps = r.problems.filter((p) => p.code !== 'text.small');
+      check(`kit ${f} question ${qi}: lays out`, r.error === undefined, r.error);
+      console.log(`  kit ${f}:question${qi} (task ${q.sceneTask?.kind ?? '-'}, solution ${solved === undefined ? 'not given' : 'checked'}): ${ps.length} problem(s) [${[...new Set(ps.map((p) => p.code))].join(', ')}]`);
       if (verbose) for (const p of ps) console.log(`      ${p.code}: ${p.message}`);
     }
   }

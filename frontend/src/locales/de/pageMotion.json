@@ -503,6 +503,7 @@
       "stepUnknown": "Schritt {n} nennt „{id}” in \"{key}\" — ein Element, eine Verbindung oder Beschriftung mit dieser Kennung gibt es nicht.",
       "atStep": "Schritt {n} von {count}{say}",
       "atCompare": "Schritt {n}, Seite „{side}” des Vergleichs",
+      "atSolution": "der Lösungszustand",
       "textOverlap": "Die Texte {a} und {b} liegen übereinander ({at}) — verschiebe einen, kürze ihn oder ändere den Fokus des Schritts.",
       "textCutWhole": "Der Text {a} geht {by} Einheiten über den Rand des Bildes ({at}) — er wird abgeschnitten; rücke das Element hinein oder mache \"size\" grösser.",
       "textCutCamera": "Die Kamera von {at} schneidet den Text {a} ab ({by} Einheiten über das Bild) — verkleinere \"zoom\" oder nimm die Nachbarn in \"focus\" auf.",

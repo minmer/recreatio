@@ -32,7 +32,7 @@ import { axesBounds, axesLayout, textBox, textWidth, type AxesRect, type AxesVie
 import { drawingOf, type Drawing, type Shape } from './drawing';
 import { Program } from './liveRun';
 import { reservedNameHits, type ControlSpec, type Num, type ReservedHit, type VarSpec } from './liveModel';
-import { sceneRunProblems, sceneStaticProblems, type SceneCode, type SceneHelpers } from './scene/sceneCheck';
+import { sceneRunProblems, sceneSolutionProblems, sceneStaticProblems, solvedOf, type SceneCode, type SceneHelpers } from './scene/sceneCheck';
 
 /* -- Geräte -------------------------------------------------------------------------------------------------------- */
 
@@ -632,6 +632,8 @@ export interface LayoutOptions {
   readonly quick?: boolean;
   /** 2026-12-10 — where the drawing stands: a slide (default), the picture above a question (`card`), the picture of an option (`option`). */
   readonly place?: 'slide' | 'card' | 'option';
+  /** 2026-12-18 — a scene task's solution (`sceneTask.solved`: `{connect:[{kind,a,b}], remove:[ids]}`; also read from the drawing's own `solved`): its network is checked. */
+  readonly solved?: unknown;
 }
 
 /** Ein fester Same (dieselben Zufallswerte bei jeder Prüfung). */
@@ -804,6 +806,8 @@ export function layoutDrawing(value: unknown, options: LayoutOptions = {}): Draw
   const cases: LayoutCase[] = [];
   const all = new Map<string, LayoutProblem>();
   for (const pr of builtinProblems) all.set(`${pr.code}|${(pr.paths ?? []).join('|')}|${pr.a}`, pr);
+  const solved = solvedOf(options.solved ?? (typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>).solved : undefined));
+  if (solved !== null) for (const pr of sceneSolutionProblems(raw, solved, () => seeded(7))) all.set(`${pr.code}|${(pr.paths ?? []).join('|')}|solution`, pr);
   for (const pr of sceneStatic) all.set(`${pr.code}|${(pr.paths ?? []).join('|')}|${pr.a}`, pr);
   let caseBoxesForSize: LayoutBox[] = [];
   for (const set of sets) {

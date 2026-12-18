@@ -503,6 +503,7 @@
       "stepUnknown": "Step {n} names „{id}” in \"{key}\" — there is no element, connection or callout with this id.",
       "atStep": "step {n} of {count}{say}",
       "atCompare": "step {n}, side „{side}” of the comparison",
+      "atSolution": "the solution state",
       "textOverlap": "The texts {a} and {b} overlap ({at}) — move one of them, shorten it, or change the step's focus.",
       "textCutWhole": "The text {a} goes {by} units beyond the edge of the picture ({at}) — it is cut off; move the element in or make \"size\" bigger.",
       "textCutCamera": "The camera of {at} cuts the text {a} ({by} units beyond the picture) — lower \"zoom\" or add the neighbours to \"focus\".",
