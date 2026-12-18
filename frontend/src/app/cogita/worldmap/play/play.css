@@ -60,3 +60,12 @@
 }
 .cg-play-situation b { flex: none; color: var(--wk-accent); font-weight: 700; }
 .cg-play-situation:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
+
+/* On a phone the bar is one line (the first situation); the rest opens with the count. Wider: all of them. */
+.cg-play-sitbar { display: grid; gap: var(--wk-space-1); }
+.cg-play-sitmeta { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--wk-space-3); font-size: var(--wk-text-xs); color: var(--wk-muted); }
+.cg-play-more { display: none; }
+@media (max-width: 40rem) {
+  .cg-play-sitbar:not(.is-open) .cg-play-situations > li:nth-child(n+2) { display: none; }
+  .cg-play-more { display: inline; }
+}

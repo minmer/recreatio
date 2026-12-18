@@ -4,8 +4,10 @@
  * "Nowy odcinek". Callbacks for what needs the host.
  */
 
+import { useState } from 'react';
+
 import { useT } from '../../../core/i18n';
-import type { Situation } from '../model';
+import type { Situation, StoryOffer } from '../model';
 import { useRankName } from './RegionPanel';
 import type { WorldModel } from './useWorldModel';
 import './play.css';
@@ -20,14 +22,18 @@ export interface SituationsBarProps {
   readonly onDefend: (region: string, towers: readonly string[]) => void;
   /** Ready: the attack of this region. */
   readonly onAttack: (region: string) => void;
+  /** The stories the learner could continue (the layers' position); absent: those the model was given. */
+  readonly stories?: readonly StoryOffer[];
   /** Story: open the episode (at the next part). */
   readonly onStory: (story: string, part?: string) => void;
 }
 
-export function SituationsBar({ model, at, nameOf, onDefend, onAttack, onStory }: SituationsBarProps) {
+export function SituationsBar({ model, at, stories, nameOf, onDefend, onAttack, onStory }: SituationsBarProps) {
   const t = useT();
+  /* A phone shows one line; the rest opens with the count. */
+  const [open, setOpen] = useState(false);
   const rankOf = useRankName();
-  const list = model.situations(at);
+  const list = model.situations(at, stories);
   if (list.length === 0) return null;
   const view = (s: Situation): { readonly key: string; readonly text: string; readonly verb: string; readonly act: () => void } => {
     switch (s.kind) {
@@ -44,6 +50,7 @@ export function SituationsBar({ model, at, nameOf, onDefend, onAttack, onStory }
     }
   };
   return (
+    <div className={`cg-play-sitbar${open ? ' is-open' : ''}`}>
     <ul className="cg-play-situations" data-play-situations={list.length} aria-label={t('cogitaPlay.situation.title')}>
       {list.map((s) => {
         const v = view(s);
@@ -56,5 +63,12 @@ export function SituationsBar({ model, at, nameOf, onDefend, onAttack, onStory }
         );
       })}
     </ul>
+    {(list.length > 1 || model.streak > 0) && (
+      <p className="cg-play-sitmeta">
+        {list.length > 1 && <button type="button" className="wk-link-btn cg-play-more" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-play-more="">{open ? t('cogitaPlay.situation.less') : t('cogitaPlay.situation.more', { count: list.length - 1 })}</button>}
+        {model.streak > 0 && <span className="cg-play-streak" data-play-streak={model.streak}>{t('cogitaPlay.situation.streak', { count: model.streak })}</span>}
+      </p>
+    )}
+    </div>
   );
 }

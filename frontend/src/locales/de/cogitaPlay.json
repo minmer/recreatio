@@ -101,6 +101,9 @@
     },
     "story": "Neue Folge: {name}",
     "defendVerb": "Wiederholen",
-    "storyVerb": "Lesen"
+    "storyVerb": "Lesen",
+    "more": "noch {count}",
+    "less": "weniger",
+    "streak": "Tage in Folge: {count}"
   }
 }

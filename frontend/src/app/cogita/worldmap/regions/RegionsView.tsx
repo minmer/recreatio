@@ -40,6 +40,13 @@ import { sceneOf, type Scene } from '../wmScene';
 import { dueOf, readyNow } from '../wmViews';
 import type { WorldState } from '../wmState';
 import { HOME, type Lines, type World } from '../wmTypes';
+import { attackableIn, isFading, rankNameKey, ROOT, type StoryOffer } from '../model';
+import { RegionPlay } from '../play/RegionPlay';
+import { SituationsBar } from '../play/SituationsBar';
+import type { RunLearner } from '../play/AttackRun';
+import type { WorldModel } from '../play/useWorldModel';
+import type { Card } from '../../cardBasics';
+import type { Lang } from '../../lang';
 import type { WorldPlayback } from '../wmViews';
 import { cellAt, leaky, pathTo, type RgRegion } from './rgBuild';
 import { viewChecks, type ViewWarning } from './rgChecks';
@@ -54,8 +61,20 @@ import type { RegionsData } from './useRegionsData';
 import { keepTourSeen, MapTour, tourSeen, tourWanted } from './MapTour';
 import './regions.css';
 
+/** What the play side (Trenuj / Atakuj, the situations) needs of the host. */
+export interface PlayHost {
+  readonly learner: RunLearner;
+  readonly cardsByGroup: ReadonlyMap<string, readonly Card[]>;
+  readonly lang?: Lang;
+  /** Trenuj: open the explanation path of the first of these towers (the host's own way: led to it). */
+  readonly onTrain: (towers: readonly string[]) => void;
+}
+
 export interface RegionsViewProps {
   readonly data: RegionsData;
+  /** The world model: the one source of what is conquered, fading, ready and of every rank (B3); absent: the classic state. */
+  readonly model?: WorldModel | null;
+  readonly play?: PlayHost | null;
   readonly world: World;
   readonly lines: Lines;
   readonly state: WorldState;
@@ -213,6 +232,8 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
     const tm = window.setTimeout(() => setLegendOpen((x) => (x === 'auto' ? null : x)), LEGEND_AUTO_MS);
     return () => window.clearTimeout(tm);
   }, [legendOpen]);
+  /** A situation "gotowe do ataku": this region's panel opens straight in the attack. */
+  const [autoAttack, setAutoAttack] = useState<string | null>(null);
   /** Today's lesson (a writer marks it): a highlight in this session only. */
   const [today, setToday] = useState<string | null>(null);
   const [tourAt, setTourAt] = useState<number | null>(null);
@@ -222,13 +243,23 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
   /* -- Names, colours, looks ------------------------------------------------------------------------------------------------ */
   const short = (id: string): string => shortName(nameOf(id), data.hints.short.get(id));
   const regionName = (r: RgRegion): string => r.name ?? t('cogitaRegions.region.around', { name: short(r.central) });
+  const mdl = p.model != null && p.model.ready ? p.model : null;
+  const mst = mdl?.state ?? null;
+  const readySet = useMemo(() => (mdl === null || mdl.world === null || mst === null ? null : new Set(attackableIn(mdl.world, mst, ROOT))), [mdl, mst]);
+  const readyOf = (id: string): boolean => (readySet !== null ? readySet.has(id) : readyNow(state, id));
+  const playName = (id: string): string => { if (id === ROOT) return p.worldName ?? ''; const r = map.nodes.get(id); return r !== undefined ? regionName(r) : nameOf(id); };
   const looks = useMemo(() => {
     const m = new Map<string, TowerLook>();
-    for (const id of map.towers.keys()) m.set(id, towerLook(state.places.get(id), dueOf(state, id).length));
+    for (const id of map.towers.keys()) {
+      const mt = mst?.towers.get(id);
+      if (mt === undefined || mdl === null) { m.set(id, towerLook(state.places.get(id), dueOf(state, id).length)); continue; }
+      /* The model's word: fading = it held once and is about to lapse or has lapsed; conquered; met (an answer or a level); new. */
+      m.set(id, mt.peak > 0 && isFading(mt, mdl.now) ? 'fading' : mt.conquered ? 'conquered' : mt.met || mt.level > 0 ? 'met' : 'new');
+    }
     return m;
-  }, [map, state]);
+  }, [map, state, mst, mdl]);
   const lookOf = (id: string): TowerLook => looks.get(id) ?? 'new';
-  const conquered = (id: string): boolean => state.places.get(id)?.conquered === true;
+  const conquered = (id: string): boolean => mst?.towers.get(id)?.conquered ?? state.places.get(id)?.conquered === true;
   const progressOf = (r: RgRegion) => regionProgress(r.towers, lookOf, conquered);
   /* Per tower and per region: the top region (its colour). */
   const topIndex = useMemo(() => topIndexOf(map), [map]);
@@ -239,10 +270,10 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
   const layers: MapLayers = useMemo(() => {
     const storyAt = p.storyAt;
     return layersOf({
-      ...data.layerInput, conquered: (id) => state.places.get(id)?.conquered === true,
+      ...data.layerInput, conquered: (id) => mst?.towers.get(id)?.conquered ?? state.places.get(id)?.conquered === true,
       ...(storyAt === undefined ? {} : { storyAt: (id: string) => { const ep = data.episodeIns.get(id); return ep === undefined ? undefined : storyPositionOf(ep, storyAt(id)); } })
     });
-  }, [data.layerInput, data.episodeIns, state, p.storyAt]);
+  }, [data.layerInput, data.episodeIns, state, mst, p.storyAt]);
 
   /* -- The scene: the classic one on the island's geometry (same heights, discs, roads as the classic map computes) ---------- */
   const extent = useMemo(() => islandExtent(island), [island]);
@@ -326,15 +357,16 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
     progress: (key) => progressOf(map.nodes.get(key)!),
     regionName: (key) => wrapName(regionName(map.nodes.get(key)!)),
     sub: (x) => (x.inStage !== null ? t('cogitaRegions.region.stageShare', { count: x.inStage, total: x.total }) : t('cogitaRegions.region.pct', { pct: x.pct })),
-    anchorName: itemName, look: lookOf, ready: (id) => readyNow(state, id),
+    anchorName: itemName, look: lookOf, ready: (id) => readyOf(id),
+    rankLabel: (key) => { const r = mdl?.reading(key); return r == null ? '' : `${r.rank} · ${r.rankName ?? t(rankNameKey(r.rank))}`; },
     onGround: (x, y) => groundTap.current(x, y), onBuilding: (id) => buildingTap.current(id)
-  }), [island, map, at, looks, lens, flow, stageSet, tower, lines, state, order, topIndex, layers, itemKey, data.names, t, lessonIds, extraLanes, p.goal, today, leadFocus]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [island, map, at, looks, mdl, lens, flow, stageSet, tower, lines, state, mst, order, topIndex, layers, itemKey, data.names, t, lessonIds, extraLanes, p.goal, today, leadFocus]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { p.onLayer?.(layer, scene); }, [layer, scene]); // eslint-disable-line react-hooks/exhaustive-deps
   /* A lab's seals for the 3D fortress: the towers it needs, and how many of them are conquered. */
   const labInfo = useMemo(() => {
-    const m = new Map(layers.labs.map((l) => [l.id, { total: l.needs.length, broken: l.needs.filter((id) => state.places.get(id)?.conquered === true).length }] as const));
+    const m = new Map(layers.labs.map((l) => [l.id, { total: l.needs.length, broken: l.needs.filter((id) => conquered(id)).length }] as const));
     return (id: string) => m.get(id);
-  }, [layers, state]);
+  }, [layers, state, mst]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* -- Moving: the camera glides, nothing is rebuilt ------------------------------------------------------------------------- */
   const cellByKey = useMemo(() => new Map<string, (typeof map.cells)[number]>(map.cells.map((c) => [`${c.q},${c.r}`, c] as const)), [map]);
@@ -478,7 +510,7 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
     setTourAt(n);
     if (n === 0) { setLegendOpen(null); goTo(oneRegion); }
     else if (n === 1) { setLegendOpen(null); const r = map.regions[0]; if (r !== undefined) goTo(r.key, true); }
-    else if (n === 2) { setLegendOpen(null); const ids = [...map.towers.keys()]; const id = ids.find((x) => readyNow(state, x)) ?? ids[0]; if (id !== undefined) pickTower(id); }
+    else if (n === 2) { setLegendOpen(null); const ids = [...map.towers.keys()]; const id = ids.find((x) => readyOf(x)) ?? ids[0]; if (id !== undefined) pickTower(id); }
     else { setTower(null); setLead(false); setLegendOpen('open'); }
   };
   const tourEnd = () => { setTourAt(null); setLegendOpen(null); goTo(oneRegion); if (p.tour !== undefined) keepTourSeen(p.tour.seenKey); };
@@ -566,7 +598,7 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
     functions): win back the fading (classic review), check the region (the existing placement step), or go in (the focus).
   */
   const regionWords = (r: RgRegion): { readonly lines: string[]; readonly action: { key: string; text: string; run: () => void } } => {
-    const b = badgeOf({ island, layers, look: lookOf, conquered, stageSet, ready: (id) => readyNow(state, id) }, r.key);
+    const b = badgeOf({ island, layers, look: lookOf, conquered, stageSet, ready: (id) => readyOf(id) }, r.key);
     const name = regionName(r);
     const pr = progressOf(r);
     const met = r.towers.filter((id) => !conquered(id) && lookOf(id) !== 'new').length;
@@ -634,7 +666,7 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
         const r = map.nodes.get(tg.key);
         if (r === undefined) return null;
         const pr = progressOf(r);
-        const ready = r.towers.filter((id) => readyNow(state, id)).length;
+        const ready = r.towers.filter((id) => readyOf(id)).length;
         return ready > 0 ? fitLine((n) => t('cogitaRegions.hint.regionReady', { name: n, done: pr.done, total: pr.total, count: ready }), regionName(r))
           : fitLine((n) => t('cogitaRegions.hint.region', { name: n, done: pr.done, total: pr.total }), regionName(r));
       }
@@ -642,7 +674,7 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
         if (conquered(tg.id)) return fitLine((n) => t('cogitaRegions.hint.towerDone', { name: n }), short(tg.id));
         const bt = battle(tg.id);
         const extras = [t('cogitaRegions.hint.minutes', { time: timeText(bt.minutes) })];
-        if (readyNow(state, tg.id)) extras.unshift(t('cogitaRegions.hint.ready'));
+        if (readyOf(tg.id)) extras.unshift(t('cogitaRegions.hint.ready'));
         else if (bt.smaller > 0) extras.push(t('cogitaRegions.hint.smaller', { count: bt.smaller }));
         return lineOf(short(tg.id), (n) => t('cogitaRegions.hint.tower', { name: n, size: t(`cogitaRegions.hint.size.${bt.size}`), count: bt.questions }), extras);
       }
@@ -752,7 +784,7 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
 
   const crumbs = (
     <nav className="rg-crumbs" aria-label={t('cogitaRegions.crumbs.label')} data-rg-level={tower !== null ? 'tower' : node === null ? 'world' : node.children.length > 0 ? 'region' : 'towers'} data-rg-depth={path.length}>
-      <button type="button" className={`rg-crumb${at === null && tower === null ? ' is-on' : ''}`} onClick={() => goTo(null)} data-rg-crumb="world">{p.worldName !== undefined && p.worldName !== '' ? p.worldName : t('cogitaRegions.crumbs.world')}</button>
+      <button type="button" className={`rg-crumb${at === null && tower === null ? ' is-on' : ''}`} onClick={() => (at === null && tower === null ? (setPanel(null), setStartPanel(false), setRegionPanel((v) => !v)) : goTo(null))} data-rg-crumb="world">{p.worldName !== undefined && p.worldName !== '' ? p.worldName : t('cogitaRegions.crumbs.world')}</button>
       {path.map((k, i) => {
         const r = map.nodes.get(k)!;
         const last = i === path.length - 1;
@@ -873,6 +905,19 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
     );
   };
 
+  /* Trenuj / Atakuj of a region (every level, ROOT included): the model's panel, the self-rating, the attack and its result. */
+  const playFor = (key: string): ReactNode => (mdl === null || p.play == null ? null : (
+    <RegionPlay key={`${key}:${autoAttack === key ? 'a' : 'p'}`} model={mdl} region={key} nameOf={playName} learner={p.play.learner} cardsByGroup={p.play.cardsByGroup}
+      {...(p.play.lang === undefined ? {} : { lang: p.play.lang })} {...(autoAttack === key ? { start: 'attack' as const } : {})}
+      onTrain={p.play.onTrain} onClose={() => setAutoAttack(null)} />
+  ));
+  const stories = useMemo((): StoryOffer[] => layers.stories.map((x) => ({ story: x.id, ...(x.progress?.at === undefined ? {} : { part: x.progress.at }), needs: x.required, done: x.progress?.done === true })), [layers]);
+  const sitBar = mdl === null || p.play == null || !p.canLearn ? null : (
+    <SituationsBar model={mdl} at={at} stories={stories} nameOf={(id) => (layers.stories.find((x) => x.id === id)?.name ?? playName(id))}
+      onDefend={(region, towers) => { const keys = towers.flatMap((id) => state.places.get(id)?.cards ?? []); p.act.review(keys, t('cogitaRegions.region.reviewTitle', { name: playName(region) })); }}
+      onAttack={(region) => { setAutoAttack(region); goTo(region, true); }} onStory={(story) => openItem({ kind: 'story', id: story })} />
+  );
+
   /* The panel of the open item (story, lab, question path, lesson). */
   function itemPanel(it: LayerItem): ReactNode {
     const close = () => setPanel(null);
@@ -975,6 +1020,7 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
       {panel !== null && tower === null && <LevelBack key="i" onBack={() => setPanel(null)} />}
       {startPanel && <LevelBack key="start" onBack={() => setStartPanel(false)} />}
       {crumbs}
+      {sitBar}
       <div className="rg-stage" data-rg-focus={at ?? ''} data-rg-item={itemKey} data-rg-focus-level={level}>
         <div className="rg-pillars" data-rg-pillars="" data-rg-towers={map.towers.size}>
           <MapStage ref={pillars} scene={scene} pillarWidth={p.pillarWidth} heightScale={p.heightScale} t={t} island={island} focusRegion={at} labInfo={labInfo} onShown={setShown}
@@ -1069,12 +1115,12 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
         const pr = progressOf(node);
         const items = regionItems(node);
         const routes = regionRoutes(node);
-        const due = fadingCards(node);
         const name = regionName(node);
         const words = regionWords(node);
         return (
           <section className="rg-panel" aria-label={name} data-rg-panel="region" data-rg-region-panel={node.key}>
             {head(name, () => setRegionPanel(false))}
+            {playFor(node.key)}
             {/* Round 5: the badge in words, with one suggested action (the hover shows one line only). */}
             <div className="rg-words" data-rg-badge-card={node.key} data-rg-badge-shares={badgeOf({ island, layers, look: lookOf, conquered, stageSet }, node.key).shares.join(',')}>
               {words.lines.map((x, i) => <p key={i}>{x}</p>)}
@@ -1111,15 +1157,14 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
                 ); })}
               </ul>
             </>}
-            <div className="rg-actions">
-              <button type="button" className="wk-btn" disabled={p.explore === null} onClick={() => p.explore?.(node.towers, t('cogitaRegions.region.checkTitle', { name }))} data-rg-check="">{t('cogitaRegions.region.check')}</button>
-              <button type="button" className="wk-btn wk-btn-line" disabled={due.length === 0 || !p.canLearn} onClick={() => p.act.review(due, t('cogitaRegions.region.reviewTitle', { name }))} data-rg-review={due.length}>{t('cogitaRegions.region.review')}</button>
-            </div>
-            {p.explore === null && <p className="rg-note">{t('cogitaRegions.region.checkNone')}</p>}
-            {due.length === 0 && <p className="rg-note">{t('cogitaRegions.region.reviewNone')}</p>}
           </section>
         );
       })()}
+      {mdl !== null && p.play != null && tower === null && panel === null && !startPanel && (map.nodes.size === 0 || (regionPanel && node === null)) && (
+        <section className="rg-panel" aria-label={playName(ROOT)} data-rg-panel="world">
+          {playFor(ROOT)}
+        </section>
+      )}
     </div>
   );
 });

@@ -237,6 +237,8 @@ export interface LayerInput {
   readonly hue: (key: string) => Rgb;
   readonly progress: (key: string) => { readonly done: number; readonly total: number };
   readonly regionName: (key: string) => readonly string[];
+  /** The region's rank in a few words ("2 · Zwiadowca"), the line under its name where it carries a badge; absent: none. */
+  readonly rankLabel?: (key: string) => string;
   readonly sub: (o: { readonly key: string; readonly pct: number; readonly inStage: number | null; readonly total: number }) => string;
   readonly anchorName: (id: string) => string;
   readonly look: (id: string) => TowerLook;
@@ -305,11 +307,11 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
     const share = pr.total === 0 ? 0 : pr.done / pr.total;
     const inStage = stageSet === null ? null : n.towers.filter((id) => stageSet.has(id)).length;
     const force = a.parent === namedParent && !(level === 2 && a.key === at);
-    const badge = force && level < 2 ? badgeOf(o, a.key) : null;
+    const badge = force ? badgeOf(o, a.key) : null;
     return {
       ...a, hue: o.hue(a.key), strength: 0.12 + 0.28 * share,
       dim: (at !== null && !under(a.key) && !path.includes(a.key)) || !lensHas(n.towers),
-      name: o.regionName(a.key), sub: badge !== null ? '' : o.sub({ key: a.key, pct: Math.round(share * 100), inStage, total: n.towers.length }),
+      name: o.regionName(a.key), sub: badge !== null ? o.rankLabel?.(a.key) ?? '' : o.sub({ key: a.key, pct: Math.round(share * 100), inStage, total: n.towers.length }),
       on: path.includes(a.key), force, badge
     };
   });

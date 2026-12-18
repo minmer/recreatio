@@ -101,6 +101,9 @@
     },
     "story": "New episode: {name}",
     "defendVerb": "Review",
-    "storyVerb": "Read"
+    "storyVerb": "Read",
+    "more": "{count} more",
+    "less": "less",
+    "streak": "Days in a row: {count}"
   }
 }

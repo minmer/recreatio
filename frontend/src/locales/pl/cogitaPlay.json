@@ -117,6 +117,9 @@
     },
     "story": "Nowy odcinek: {name}",
     "defendVerb": "Powtórz",
-    "storyVerb": "Czytaj"
+    "storyVerb": "Czytaj",
+    "more": "jeszcze {count}",
+    "less": "mniej",
+    "streak": "Dni z rzędu: {count}"
   }
 }

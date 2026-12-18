@@ -111,7 +111,9 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   const regions: M3Region[] = layer.areas.map((a) => ({
     key: a.key, parent: a.parent, depth: a.level, leaf: a.leaf, rings: a.rings, at: a.at, radius: a.radius,
     hue: a.hue, tint: tintOf(a, pal), dim: a.dim, inFocus: o.focus !== null && under(a.key, o.focus), on: a.on,
-    name: a.name, sub: a.sub, force: a.force, badge: a.badge
+    /* The bar reads conquered · begun · not yet (the 2D badge's order is the reverse); the counts that the 2D row draws as symbols stand in the line under the name. */
+    name: a.name, sub: a.badge === null ? a.sub : [a.sub, a.badge.ready > 0 ? `▲${a.badge.ready}` : '', a.badge.fading > 0 ? `◇${a.badge.fading}` : ''].filter((x) => x !== '').join(' · '),
+    force: a.force, badge: a.badge === null ? null : { ...a.badge, shares: [a.badge.shares[2], a.badge.shares[1], a.badge.shares[0]] }
   }));
 
   /* -- Towers ------------------------------------------------------------------------------------------------------------------- */

@@ -16,7 +16,7 @@ import type { Card } from '../../cardBasics';
 import type { Lines, World } from '../wmTypes';
 import type { RgMap } from '../regions/rgBuild';
 import {
-  buildModelWorld, fadingIn, modelInputOf, pathsOf, readModelSettings, situationsOf, trainingOf,
+  buildModelWorld, fadingIn, STREAK_N, streakStep, modelInputOf, pathsOf, readModelSettings, situationsOf, trainingOf,
   type FortressIn, type LevelRuleIn, type ModelState, type ModelWorld, type Situation, type StoryOffer, type Training, type WorldModelSettings
 } from '../model';
 import { fortressStates, ModelKeeper, readRegions, writesOf, type AnswerLike, type FortressStates, type RegionReading } from './playModel';
@@ -67,7 +67,9 @@ export interface WorldModel {
   /** Faded or fading towers of a region (what a defence round refreshes). */
   fading(region: string): string[];
   /** At most three, about the parts of `at` (null: the whole world). */
-  situations(at: string | null): Situation[];
+  situations(at: string | null, stories?: readonly StoryOffer[]): Situation[];
+  /** The friendly streak (days with a counted answer, rest days do not break it; 0 none). */
+  readonly streak: number;
   /** Store learner values (`~self.`, `~attack.`, …); never throws. */
   keep(changes: Readonly<Record<string, number>>): Promise<void>;
 }
@@ -138,13 +140,26 @@ export function useWorldModel(i: WorldModelInput): WorldModel {
     void keep(w);
   }, [ready, regions, keep]);
 
+  /* The friendly streak: once per day, when a new answer reached the model (not on the first build). */
+  const applied = useRef<{ readonly of: ModelKeeper | null; n: number }>({ of: null, n: 0 });
+  useEffect(() => {
+    if (!ready || keeper === null) return;
+    if (applied.current.of !== keeper) applied.current = { of: keeper, n: 0 };
+    if (keeper.applied > applied.current.n) {
+      applied.current.n = keeper.applied;
+      const step = streakStep(values, Date.now(), -new Date().getTimezoneOffset());
+      if (step.write !== null) void keep(step.write);
+    }
+  }, [ready, keeper, state, values, keep]);
+
   const paths = useMemo(() => (mw === null ? null : pathsOf(mw)), [mw]);
   return useMemo<WorldModel>(() => ({
     ready, world: mw, state, settings: ms, now, learnerValues: values, regions, fortresses: fort,
     reading: (k) => regions.get(k) ?? null,
     training: (k) => { const r = regions.get(k); return mw === null || state === null || r === undefined || paths === null ? null : trainingOf(mw, state, r.detail, paths); },
     fading: (k) => (mw === null || state === null ? [] : fadingIn(mw, state, k, now)),
-    situations: (at) => (mw === null || state === null ? [] : situationsOf({ world: mw, state, at, now, rank: (k) => regions.get(k)?.view ?? null, ...(i.stories === undefined ? {} : { stories: i.stories }) })),
+    situations: (at, stories) => (mw === null || state === null ? [] : situationsOf({ world: mw, state, at, now, rank: (k) => regions.get(k)?.view ?? null, ...(stories ?? i.stories) === undefined ? {} : { stories: (stories ?? i.stories)! } })),
+    streak: values[STREAK_N] ?? 0,
     keep
   }), [ready, mw, state, ms, now, values, regions, fort, paths, keep, i.stories]);
 }

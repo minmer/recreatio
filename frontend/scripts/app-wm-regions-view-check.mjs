@@ -873,7 +873,7 @@ for (const n of [250, 600]) {
     `export { viewChecks } from '${C}worldmap/regions/rgChecks';`, `export { RegionsView } from '${C}worldmap/regions/RegionsView';`,
     `export { t } from '${app}core/i18n';`, `export { createElement } from 'react';`, `export { renderToStaticMarkup } from 'react-dom/server';`
   ].join('\n'));
-  const stub = { name: 'stub-layer-links', setup(b) { b.onResolve({ filter: /LayerLinks$/ }, () => ({ path: 'layer-links', namespace: 'stub' })); b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const TowerLayers = () => null;', loader: 'js' })); } };
+  const stub = { name: 'stub-layer-links', setup(b) { b.onResolve({ filter: /LayerLinks$/ }, () => ({ path: 'layer-links', namespace: 'stub' })); b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const TowerLayers = () => null; export const PathLayerSteps = () => null;', loader: 'js' })); } };
   await build({ entryPoints: { e: entry }, bundle: true, format: 'esm', platform: 'node', outdir: dir, logLevel: 'error', loader: { '.css': 'empty' }, jsx: 'automatic', plugins: [stub], nodePaths: [join(process.cwd(), 'node_modules')], banner: { js: "import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);" }, define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) } });
   const M = await import(pathToFileURL(join(dir, 'e.js')).href);
   await rm(dir, { recursive: true, force: true });
@@ -919,7 +919,7 @@ for (const n of [250, 600]) {
   check('lab panel: open or closed with how many towers are missing, needed vs used', [panels.lab.includes(`data-rg-lab-open="${lab.open ? 'yes' : 'no'}"`), lab.open || panels.lab.includes(M.t('cogitaMapView.lab.missing', { count: lab.missing }))], [true, true]);
   check('path panel: promise, steps and the closing check', [panels.path.includes(qp.promise.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;')), panels.path.includes('data-rg-path-check=')], [true, true]);
   check('station panel: "Stopping here" first, rows that switch the lens and focus the item, then state and actions', [panels.station.indexOf(M.t('cogitaRegions.station.title')) < panels.station.indexOf('data-rg-lead='), /data-rg-station-row=""/.test(panels.station)], [true, true]);
-  check('region panel: conquered/all, the items through it, its sub-regions, "Check the region" and "Win back the fading"', [/data-rg-done=/.test(panels.region), /data-rg-subregion=/.test(panels.region), /data-rg-check=""/.test(panels.region), /data-rg-review=/.test(panels.region)], [true, true, true, true]);
+  check('region panel: conquered/all, the items through it, its sub-regions, and no more the old "Check the region" / "Win back the fading" buttons (Trenuj / Atakuj of RegionPlay take their place when the host gives the model)', [/data-rg-done=/.test(panels.region), /data-rg-subregion=/.test(panels.region), /data-rg-check=""/.test(panels.region), /data-rg-review=/.test(panels.region)], [true, true, false, false]);
   check('view check (authors): the panel lists the warnings (none for the example)', panels.check.includes('data-rg-view-checks="0"'), true);
   /* Round 4: one route kind — the lesson opens the same route panel; play alone / lead in class wired to the existing screens. */
   check('routes: a lesson opens the same route panel as an episode, with "Play on my own" and "Lead the lesson" (a lesson leads itself)', [

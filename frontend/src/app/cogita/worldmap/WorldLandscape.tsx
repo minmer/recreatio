@@ -69,7 +69,10 @@ import { HOME } from './wmTypes';
 import { diffPlaces, dueOf, keepMode, keptMode, litPlaces, packPlace, shownOfPlace, WORLD_MODES, type WorldMode, type WorldPlayback } from './wmViews';
 import { MapMenu } from './MapMenu';
 import { useLoadedParts } from './useLoadedParts';
-import { RegionsView, type MapChosen, type MapViewHandle } from './regions/RegionsView';
+import { RegionsView, type MapChosen, type MapViewHandle, type PlayHost } from './regions/RegionsView';
+import { useWorldModel } from './play/useWorldModel';
+import { groupCards } from './play/playModel';
+import { classOnlyCards, rulesOf } from './model';
 import type { LayerItem } from './regions/rgView';
 import { useRegionsData } from './regions/useRegionsData';
 import { EPISODE_POSITION } from '../layers/layers';
@@ -213,6 +216,17 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     const id = window.setInterval(tick, CLOCK_MS);
     return () => { document.removeEventListener('visibilitychange', tick); window.clearInterval(id); };
   }, []);
+  const paths = useMemo(() => lib.docs('qpath').map((e) => readPath(e.id, e.data)).filter((p) => (onlyNow?.optIn === true ? (onlyNow.showSigns ?? []).includes(p.id) : !(onlyNow?.hideSigns ?? []).includes(p.id))), [lib, lib.revision, onlyKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rgData = useRegionsData({ active: true, lib, world, lines, cards, paths });
+  /* The world model (B3): the one source of what is conquered, fading and ready, and of every rank — the map and the situations read it. */
+  const classOnly = useMemo(() => classOnlyCards(world), [world]);
+  const isClassOnly = useCallback((card: string) => classOnly.has(card), [classOnly]);
+  const sessionIds = useMemo(() => new Set(lib.docs('classsession').map((d) => d.id)), [lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
+  const isVote = useCallback((via: string) => sessionIds.has(via), [sessionIds]);
+  const byRef = useCallback((r: string) => lib.byImportRef(r.startsWith('@') ? r.slice(1) : r, 'entity')?.id ?? null, [lib]);
+  const modelRules = useMemo(() => rulesOf({ levels: eff.levels, rules, knownShare: eff.knownShare }), [eff.levels, rules, eff.knownShare]);
+  const model = useWorldModel({ world, lines, cards, map: rgData?.map ?? null, settings: lib.settingsEntry()?.data, lang, learner, byRef, rules: modelRules, isVote, classOnly: isClassOnly, active: rgData !== null });
+  const modelState = model.ready ? model.state : null;
   const unitByKey = useMemo(() => unitMap(cards), [cards]);
   const learnerInput = useMemo((): LearnerInput => {
     const know = (k: string) => (gauge === null ? 0 : cardKnowness(gauge, k));
@@ -234,18 +248,19 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
         const f = flowById.get(flow);
         return f !== undefined && storyStage(f, flowFacts.get(flow), flowQuestionsKnown(f, cardOfQ, (key) => know(key) >= KNOWN)) === 'passed';
       },
-      level: (place) => levels.get(place)?.level ?? 0,
+      /* B3 — with levels, the model's level (evidence, credits and runs together) is the map's level. */
+      level: (place) => { const mt = eff.levels > 0 ? modelState?.towers.get(place) : undefined; return mt !== undefined ? Math.min(eff.levels, mt.level) : levels.get(place)?.level ?? 0; },
       perfect: (place) => levels.get(place)?.perfect === true,
       /* Step 3 · 1 — ausgesetzte Karten zählen nirgends (sonst sperrte eine einzige ihren Ort für immer). */
       suspended: (card) => progress?.suspended.has(card) === true,
       /* 2026-11-12 (Einstufung) — Gutschriften (`~placed.<turm>`): der Zeitpunkt, 0 = zurückgenommen. */
-      placed: (place) => progress?.values[`${PLACED_PREFIX}${place}`] ?? 0,
+      placed: (place) => Math.max(progress?.values[`${PLACED_PREFIX}${place}`] ?? 0, eff.levels === 0 && modelState?.towers.get(place)?.conquered === true ? now : 0),
       /* 2026-12-04 (Mitgewusst, `implied.ts`) — Karten, die als gekonnt gelten, weil der Lernende kann, was darauf aufbaut. */
       impliedSkip: (card) => gauge !== null && impliedVerdict(gauge, card) === 'skip',
       /* 2026-12-06 (Fassungen, `variants.ts`) — ein Ort zählt jede Gruppe einmal. */
       ...(unitByKey === null ? {} : { unitOf: (card: string) => unitByKey.get(card) ?? card })
     };
-  }, [gauge, progress, learner, flowFacts, flowById, cardOfQ, levels, unitByKey, clock]);
+  }, [gauge, progress, learner, flowFacts, flowById, cardOfQ, levels, unitByKey, clock, modelState, eff.levels]);
   const state = useMemo(() => stateOf(world, lines, learnerInput, { levels: eff.levels, knownShare: eff.knownShare, openAt: eff.openAt }), [world, lines, learnerInput, eff.levels, eff.knownShare, eff.openAt]);
 
   /*
@@ -253,7 +268,6 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     aus dem Stand der Welt, der Abschluss als Wert `~qpath.<weg>`.
   */
   /* 2026-11-24 — Wegweiser, die die Teilwelt ausblendet (`hideSigns`), fehlen der Klasse. */
-  const paths = useMemo(() => lib.docs('qpath').map((e) => readPath(e.id, e.data)).filter((p) => (onlyNow?.optIn === true ? (onlyNow.showSigns ?? []).includes(p.id) : !(onlyNow?.hideSigns ?? []).includes(p.id))), [lib, lib.revision, onlyKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const pathById = useMemo(() => new Map(paths.map((p) => [p.id, p] as const)), [paths]);
   const pctx = useMemo((): PathCtx => ({
     state, lines,
@@ -304,8 +318,9 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
 
   /* -- Die eine Karte: die Farben der Linien und die Insel (`regions/`) ----------------------------------------------------------- */
   const colours = useMemo(() => lineColours(lines, dark ? 'dark' : 'light'), [lines, dark]);
-  const rgData = useRegionsData({ active: true, lib, world, lines, cards, paths });
   const rgStoryAt = useMemo(() => (learner === null ? undefined : (id: string) => positionFor(progress?.positions, { id: EPISODE_POSITION(id) })), [learner, progress]);
+
+  const cardsByGroup = useMemo(() => groupCards(cards), [cards]);
 
   /* -- Namen ------------------------------------------------------------------------------------------------------------- */
   const nameOf = useCallback((id: string): string => {
@@ -537,6 +552,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     show: (kind, id) => showOnMap(kind, id),
     ...(onOpen === undefined ? {} : { open: onOpen })
   };
+  /* Trenuj: led to the first training tower (the host's own way: its explanation path with the way card). */
+  const playHost: PlayHost | null = learner === null ? null : { learner, cardsByGroup, lang, onTrain: (towers) => { const first = towers[0]; if (first !== undefined) act.lead(first); } };
   /* 2026-11-22 (Part B) — die Klasse: ⚙, „Prowadzę / Uczę się", „Prowadź tutaj" / „Zadaj", die Zadania (`lesson/MapClassTools.tsx`). */
   const teacher = useTeacherMode({
     lib, me, learner, lead: hosting && leadMe !== null, lines, nameOf, href, onShow: (kind, id) => act.show(kind, id),
@@ -1141,7 +1158,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
         <div className="cg-wm-mapwrap">
           {rgData === null
             ? <p className="cg-ls-busy" role="status" data-world-map-failed="">{t('cogitaWorld.map.failed')}</p>
-            : <RegionsView ref={mapRef} data={rgData} world={world} lines={lines} state={state} t={t} nameOf={nameOf} lineColour={colours} pillarWidth={pillarWidth} heightScale={heightScale} worldName={baseName} memoryKey={scope} buttons={towerButtons} tour={{ auto: tourAuto, seenKey: scope }} canLearn={learner !== null} act={act}
+            : <RegionsView ref={mapRef} data={rgData} model={model} play={playHost} world={world} lines={lines} state={state} t={t} nameOf={nameOf} lineColour={colours} pillarWidth={pillarWidth} heightScale={heightScale} worldName={baseName} memoryKey={scope} buttons={towerButtons} tour={{ auto: tourAuto, seenKey: scope }} canLearn={learner !== null} act={act}
               explore={learner === null ? null : startExplore} goal={mm.draw.goal ?? null} levels={eff.levels} debug={mapCheck} storyAt={rgStoryAt} under={mm.draw.under ?? null}
               routeLink={(to, id, lesson) => (lesson ? (to === 'self' ? href('zajecia', id, 'sam') : href('zajecia', id)) : to === 'self' ? href('odcinki', id) : null)} teacher={writes} cardTime={(k) => cardByKey.get(k)?.time ?? 1}
               compact={compact} full={full !== null} following={mm.camera.following} follow={mm.camera.follow} {...(mm.camera.onCamera === undefined ? {} : { onCamera: mm.camera.onCamera })}
