@@ -476,3 +476,77 @@ export function fakeLearner(f: FakeLearner = {}): LearnerInput {
     ...(f.suspended === undefined ? {} : { suspended: ((set) => (card: string) => set.has(card))(new Set(f.suspended)) })
   };
 }
+
+/* -- 2026-12-18 — EINE CHEMIE-ARTIGE WELT (synthetisch, erfundene Namen; kein echter Kurs) ----------------------------------------- */
+
+/** Drei Oberregionen, elf Unterregionen (4 + 4 + 3), zusammen 86 Orte. */
+const CHEMIA_TOPS: readonly { readonly id: string; readonly name: string; readonly subs: readonly { readonly id: string; readonly name: string; readonly size: number }[] }[] = [
+  { id: 'dz/t0', name: 'Materia i jej budowa', subs: [{ id: 'dz/s0', name: 'Gazy', size: 8 }, { id: 'dz/s1', name: 'Sole', size: 8 }, { id: 'dz/s2', name: 'Tlenki', size: 8 }, { id: 'dz/s3', name: 'Kwasy', size: 8 }] },
+  { id: 'dz/t1', name: 'Reakcje i roztwory', subs: [{ id: 'dz/s4', name: 'Zasady', size: 8 }, { id: 'dz/s5', name: 'Metale', size: 8 }, { id: 'dz/s6', name: 'Węglowodory', size: 8 }, { id: 'dz/s7', name: 'Alkohole', size: 8 }] },
+  { id: 'dz/t2', name: 'Chemia życia', subs: [{ id: 'dz/s8', name: 'Estry', size: 8 }, { id: 'dz/s9', name: 'Wodorki', size: 7 }, { id: 'dz/s10', name: 'Białka', size: 7 }] }
+];
+/** The few prerequisites across top regions: [sub, position, earlier sub, its position] — the earlier sub comes first. */
+const CHEMIA_CROSS: readonly (readonly [number, number, number, number])[] = [[4, 1, 1, 3], [8, 0, 5, 2], [10, 2, 2, 5]];
+
+export interface ChemiaWorld {
+  readonly world: WorldInput;
+  /** The area entries (also inside `world.entries`: do not append them again). */
+  readonly areas: readonly WmEntry[];
+  /** The raw `settings.mapHints` as stored (`readMapHints` reads it), or null without hints. */
+  readonly mapHints: unknown | null;
+}
+
+/** A world shaped like a chemistry course: 86 towers, prerequisites mostly inside a subregion, no cycles; invented names. */
+export function chemiaShaped(o: { readonly hints: boolean; readonly seed?: number }): ChemiaWorld {
+  const r = rng(o.seed ?? 11);
+  const subs = CHEMIA_TOPS.flatMap((t) => t.subs.map((s) => ({ ...s, top: t.id })));
+  const bySub = new Map<string, string[]>(subs.map((s) => [s.id, []] as const));
+  const entries: WmEntry[] = [];
+  const cards: WmCardInput[] = [];
+  const areas: WmEntry[] = CHEMIA_TOPS.map((t) => ({ id: t.id, kinds: ['dziedzina'], label: t.name, refs: [] }));
+  let g = 0;
+  subs.forEach((s, si) => {
+    areas.push({ id: s.id, kinds: ['dziedzina'], label: s.name, refs: [ref('nad', s.top, { structure: 'up' })] });
+    const mine = bySub.get(s.id)!;
+    for (let k = 0; k < s.size; k += 1) {
+      const id = `c${g}`;
+      g += 1;
+      const needs: string[] = [];
+      const add = (p: string | undefined) => { if (p !== undefined && p !== id && !needs.includes(p)) needs.push(p); };
+      if (k > 0) add(mine[k - 1]);
+      if (k > 2 && r() < 0.3) add(mine[Math.floor(r() * (k - 1))]);
+      if (si > 0 && r() < 0.2) {
+        const earlier = subs.slice(0, si).filter((x) => x.top === s.top).flatMap((x) => bySub.get(x.id) ?? []);
+        if (earlier.length > 0) add(earlier[Math.floor(r() * earlier.length)]);
+      }
+      for (const [cs, cp, fs, fp] of CHEMIA_CROSS) if (cs === si && cp === k) add(bySub.get(subs[fs].id)?.[fp]);
+      mine.push(id);
+      entries.push({ id, kinds: ['topic'], label: `${s.name} ${k + 1}`, refs: [...needs.map(wymaga), ref('dziedzina', s.id, { structure: 'up' })] });
+      entries.push({ id: `s/${id}`, kinds: ['slide'], label: `Slajd ${id}`, refs: [ref('o_czym', id)] });
+      for (let q = 0; q < 3; q += 1) {
+        const qid = `q/${id}/${q}`;
+        entries.push({ id: qid, kinds: ['question'], label: qid, refs: [ref('about', id)] });
+        cards.push({ key: qid, question: qid, about: [id] });
+      }
+    }
+  });
+  const A = (id: string): string[] => bySub.get(id) ?? [];
+  const mapHints = {
+    regions: CHEMIA_TOPS.map((t) => ({ name: t.name, regions: t.subs.map((s) => ({ name: s.name, areas: [s.id] })) })),
+    stories: [
+      { of: 'ep/gazy', question: 'Dlaczego woda w czajniku twardnieje?', colour: '#c0392b', start: 'edge', taught: A('dz/s1').slice(0, 4), refreshed: A('dz/s0').slice(0, 2), story: [A('dz/s2')[0]] },
+      { of: 'ep/zasady', question: 'Czemu mydło słabo pieni się w twardej wodzie?', colour: '#2471a3', start: A('dz/s4')[0], required: [A('dz/s1')[3]], taught: A('dz/s4').slice(0, 4), refreshed: [A('dz/s1')[2]], story: [] },
+      { of: 'ep/estry', question: 'Skąd bierze się zapach owoców?', colour: '#1e8449', taught: A('dz/s8').slice(0, 3), refreshed: [A('dz/s6')[7]], story: [] }
+    ],
+    labs: [
+      { of: 'ws/miareczkowanie', needs: [A('dz/s3')[0], A('dz/s3')[3]], uses: [A('dz/s0')[1]], method: 'Miareczkowanie', open: 'all' },
+      { of: 'ws/synteza', needs: [A('dz/s7')[2]], uses: [A('dz/s5')[0], A('dz/s4')[1]], method: 'Synteza', open: 'any' }
+    ]
+  };
+  return { world: { entries: [...entries, ...areas], cards, flows: [] }, areas, mapHints: o.hints ? mapHints : null };
+}
+
+/** The same world, arriving later (imitates data that loads after a delay). */
+export function chemiaShapedAsync(o: { readonly hints: boolean; readonly seed?: number }, ms = 300): Promise<ChemiaWorld> {
+  return new Promise((resolve) => setTimeout(() => resolve(chemiaShaped(o)), ms));
+}
