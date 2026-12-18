@@ -516,11 +516,6 @@
     "ask": "Oszczędzanie energii jest włączone. Chcesz pełną grafikę czy uproszczoną?",
     "askLabel": "Grafika przy oszczędzaniu energii",
     "answerFull": "Pełna",
-    "answerSimple": "Uproszczona",
-    "notice": {
-      "nowebgl": "To urządzenie nie ma WebGL: teraz grafika uproszczona.",
-      "lost": "Grafika przestała działać: teraz grafika uproszczona.",
-      "blocked": "Karta graficzna jest zablokowana: teraz grafika uproszczona."
-    }
+    "answerSimple": "Uproszczona"
   }
 }

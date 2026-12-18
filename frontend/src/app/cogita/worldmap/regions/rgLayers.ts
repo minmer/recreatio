@@ -1,5 +1,5 @@
 /**
- * 2026-12-18 — THE LAYERS OF THE REGIONS VIEW, as one model the renderer consumes. Pure (no React, no store, no DOM).
+ * 2026-12-18 — THE LAYERS OF THE MAP, as one model the renderer consumes. Pure (no React, no store, no DOM).
  *
  * What stands on the map besides the towers, from what the base already has plus the optional `settings.mapHints` (`rgHints.ts`):
  * <code>
@@ -13,7 +13,7 @@
  * </code>
  * Without hints every episode is a route whose linked towers are all "taught" (the required ones derived from the prerequisites);
  * every worksheet a lab that needs the towers of its "review" phases. Learner state is optional: without it nothing is conquered.
- * Nothing here changes learner data, conquest or the classic map.
+ * Nothing here changes learner data or conquest.
  */
 
 import type { ClassSession, Episode } from '../../layers/layers';
@@ -304,7 +304,7 @@ export function layersOf(input: LayersInput): MapLayers {
   return { stories, labs, paths, lessons, anchors };
 }
 
-/* -- Adapters from the stored documents (phase 2 wires them in `useRegionsData.ts`; the import uses them too) ---------------- */
+/* -- Adapters from the stored documents (phase 2 wires them in `useMapData.ts`; the import uses them too) ---------------- */
 
 /** `tower`: a stored reference → a tower id (or `null`); the same resolver `episodeLine` takes. */
 export type TowerOf = (ref: string) => string | null;
@@ -360,14 +360,14 @@ export function storyPositionOf(ep: Pick<EpisodeIn, 'parts'>, pos: { readonly st
 
 /**
  * Round 4 (2026-12-18) — ONE ROUTE KIND: a class session read as an episode (its items as the parts, in order), so lessons and
- * episodes are drawn, hinted (`mapHints.stories[].of` may name a class session), listed and opened alike in the regions view.
+ * episodes are drawn, hinted (`mapHints.stories[].of` may name a class session), listed and opened alike in the map.
  * The stored documents stay what they are; only the view reads them as one kind.
  */
 export function lessonAsEpisode(l: LessonIn): EpisodeIn {
   return { id: l.id, name: l.name, parts: l.items.map((it) => ({ id: it.id, name: it.label, towers: it.towers })), checkpoints: [], towers: [] };
 }
 
-/** The layer input as the regions view reads it: lessons among the stories (`lessonAsEpisode`); `lessonIds` says which ones. */
+/** The layer input as the map reads it: lessons among the stories (`lessonAsEpisode`); `lessonIds` says which ones. */
 export function routesInput(input: LayersInput): { readonly input: LayersInput; readonly lessonIds: ReadonlySet<string> } {
   const lessons = input.lessons ?? [];
   return { input: { ...input, episodes: [...(input.episodes ?? []), ...lessons.map(lessonAsEpisode)], lessons: [] }, lessonIds: new Set(lessons.map((l) => l.id)) };

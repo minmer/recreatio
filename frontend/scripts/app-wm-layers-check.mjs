@@ -9,7 +9,7 @@
  *   5. checks: each fires (unknown refs with paths, region loose naming the towers, story without towers, lab without place …);
  *   6. import: the example world gives no warning at all; a broken copy gives the view warnings (with paths).
  *
- *   node scripts/app-wm-regions-layers-check.mjs
+ *   node scripts/app-wm-layers-check.mjs
  */
 import { useLocale } from './i18n-node.mjs';
 await useLocale('en');
@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const workspace = await mkdtemp(join(tmpdir(), 'app-wm-regions-layers-'));
+const workspace = await mkdtemp(join(tmpdir(), 'app-wm-layers-'));
 const R = 'src/app/cogita/worldmap/regions/';
 const entries = { hints: `${R}rgHints.ts`, layers: `${R}rgLayers.ts`, checks: `${R}rgChecks.ts` };
 await build({
@@ -94,7 +94,7 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
     'mapHints.stories[0].of', 'mapHints.stories[0].start', 'mapHints.labs[0].of', 'mapHints.labs[0].needs[0]'
   ]);
   const msg = C.viewChecks({ ...world, hints: H.readMapHints(bad), rawHints: bad, episodes: [episode], labs: [lab], label: (id) => `@${id}` }).find((w) => w.code === 'unknownRef');
-  check('checks: the message names the reference, its path and what was expected', msg.message, 'Map view: "@zz" at mapHints.regions[0].towers[1] is not a tower of this world — ignored.');
+  check('checks: the message names the reference, its path and what was expected', msg.message, 'Map: "@zz" at mapHints.regions[0].towers[1] is not a tower of this world — ignored.');
   /* Deepest wins: "b" listed in A and in A1x — counted in A1x; a duplicate at the same depth is named. */
   const twice = { regions: [{ name: 'A', towers: ['a', 'b'], regions: [{ name: 'A1', towers: ['b', 'c'] }] }, { name: 'B', towers: ['b', 'd'] }] };
   check('checks: the same tower in two regions of the same level — named (deeper listings are fine)', C.viewChecks({ ...world, hints: H.readMapHints(twice), rawHints: twice }).filter((w) => w.code === 'towerTwice').map((w) => w.path), ['mapHints.regions[1].towers[0]']);
@@ -158,13 +158,13 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
   check('regions: a prerequisite into an EARLIER sibling region (B builds on A) is no error — nothing is reported', region(build).map((x) => x.code), []);
   const later = byCode(region([build[1], build[0]]), 'regionLater');
   check('regionLater: the list in the other order — g needs c of the LATER region; region, tower and path named', [later.length, later[0]?.path, later[0]?.ids, later[0]?.message],
-    [1, 'mapHints.regions[0]', ['g'], 'Map view: in the region "B" (mapHints.regions[0]) the towers @g need towers of the later region "A" — put the regions in the order of the build, or move the prerequisite.']);
+    [1, 'mapHints.regions[0]', ['g'], 'Map: in the region "B" (mapHints.regions[0]) the towers @g need towers of the later region "A" — put the regions in the order of the build, or move the prerequisite.']);
   const ring = byCode(region(build, { needs: (id) => (id === 'a' ? ['g'] : NEEDS[id] ?? []) }), 'regionCycle');
   check('regionCycle: A needs B and B needs A — one message, and no regionLater for the pair', [ring.length, ring[0]?.path, region(build, { needs: (id) => (id === 'a' ? ['g'] : NEEDS[id] ?? []) }).map((x) => x.code)],
     [1, 'mapHints.regions[0]', ['regionCycle']]);
   const flat = byCode(region([{ name: 'Flat', towers: ['a', 'c', 'h', 'e', 'f'] }]), 'regionLoose');
   check('regionLoose: 5 towers and no prerequisite inside — named with the counts', [flat.length, flat[0]?.path, flat[0]?.message],
-    [1, 'mapHints.regions[0]', 'Map view: the towers of the region "Flat" (mapHints.regions[0]) hardly need each other — 0 prerequisites inside for 5 towers. A region is a group that is built up together: link the towers that build on each other, or split the region.']);
+    [1, 'mapHints.regions[0]', 'Map: the towers of the region "Flat" (mapHints.regions[0]) hardly need each other — 0 prerequisites inside for 5 towers. A region is a group that is built up together: link the towers that build on each other, or split the region.']);
   check('regionLoose: silent for a connected region and for fewer than 5 towers', [byCode(region([{ name: 'All', towers: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }]), 'regionLoose').length, byCode(region([{ name: 'S', towers: ['a', 'd', 'h'] }]), 'regionLoose').length], [0, 0]);
   const nested = [{ name: 'All', towers: ['h'], regions: [build[1], build[0]] }];
   check('regionLater: also between sub-regions (path of the nested region)', byCode(region(nested), 'regionLater').map((x) => x.path), ['mapHints.regions[0].regions[0]']);
@@ -172,8 +172,8 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
   const roles = H.readMapHints({ stories: [{ of: 'EP', required: ['e'], taught: ['e', 'g'], story: ['c'] }] });
   check('storyRoleTwice and storySideNeeded: a tower in two roles; side knowledge needed by a taught tower',
     C.viewChecks({ ...world, hints: roles, episodes: [episode], label: (id) => `@${id}` }).map((x) => x.message), [
-      'Map view: in the story "Episode" the tower @e is both required and taught — required wins.',
-      'Map view: in the story "Episode" the side tower @c is needed by @g — side knowledge is never a prerequisite; make it required or refreshed.'
+      'Map: in the story "Episode" the tower @e is both required and taught — required wins.',
+      'Map: in the story "Episode" the side tower @c is needed by @g — side knowledge is never a prerequisite; make it required or refreshed.'
     ]);
   check('labNoPlace: a lab with no tower and no "at"', codes({ labs: [{ ...lab, towers: [], review: [] }] }), ['labNoPlace']);
   check('labNoPlace: silent with "at"', codes({ hints: H.readMapHints({ at: [{ of: 'LAB', tower: 'a' }] }), labs: [{ ...lab, towers: [], review: [] }] }), []);
@@ -184,7 +184,7 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
 
 /* -- 6. Import: the example world, and a broken copy ---------------------------------------------------------------------------- */
 {
-  const dir = await mkdtemp(join(tmpdir(), 'app-wm-regions-layers-import-'));
+  const dir = await mkdtemp(join(tmpdir(), 'app-wm-layers-import-'));
   const entry = join(dir, 'entry.ts');
   const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
   await writeFile(entry, `export { checkKnowledge } from '${app}importCheck/knowledge';\nexport { memoryBase } from '${app}cogita/memoryBase';\n`);
@@ -214,12 +214,12 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
     labs: [{ ...base.labs[0], open: 'sometimes' }]
   });
   const bad = await M.checkKnowledge(broken);
-  const view = (bad.warnings ?? []).filter((w) => /^Map (view|hints)/.test(w));
+  const view = (bad.warnings ?? []).filter((w) => /^Map(:| hints)/.test(w));
   check('import check: an unknown "@name" deep in the regions — named with its exact path', view.some((w) => w.includes('"@rx/nie-ma" at mapHints.regions[1].regions[1].towers[4] is not a tower')), true);
   /* Round 4: stories[].of names a route — an episode or a class session (one route kind). */
   check('import check: a story whose "of" names a worksheet — wrong kind, with its path', view.some((w) => w.includes('at mapHints.stories[0].of is not a route (an episode or a class session)')), true);
   check('import check: an unreadable open rule — named', view.some((w) => w.includes('the value sometimes of "open" in "mapHints.labs[0]"')), true);
-  check('import check: no generic "field missing" warning for mapHints (the view warning says it)', (bad.warnings ?? []).some((w) => /mapHints/.test(w) && !/^Map (view|hints)/.test(w)), false);
+  check('import check: no generic "field missing" warning for mapHints (the map warning says it)', (bad.warnings ?? []).some((w) => /mapHints/.test(w) && !/^Map(:| hints)/.test(w)), false);
 
   /* A loose region, an episode without towers and a lab without a place — as import warnings. */
   const loose = hintsOf({ regions: [{ name: 'Roztwory osobno', towers: ['@rx/rozpuszczalnosc', '@rx/stezenie'] }, { name: 'Reszta', areas: ['@rx/dzial-materia'] }] });

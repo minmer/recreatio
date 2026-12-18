@@ -1,5 +1,5 @@
 /**
- * 2026-12-17/18 — WHAT THE REGIONS VIEW READS, from what the classic map already has (the shown world, its lines, the question paths)
+ * 2026-12-17/18 — WHAT THE MAP READS, from what the world already has (the shown world, its lines, the question paths)
  * and the documents of the base (episodes, worksheets, class sessions, `settings.mapHints`). Computed only while the view is shown;
  * the island itself (`rgIsland.ts`) is cached by the hash of everything that can move anything — never per frame, stored nowhere.
  *
@@ -31,7 +31,7 @@ import { qpathLine, storyLines, type LensLine } from './rgLenses';
 /** What a layer item is called and of which kind (panels, legend, buildings). */
 export interface LayerName { readonly id: string; readonly kind: LayerAnchor['kind']; readonly name: string }
 
-export interface RegionsData {
+export interface MapData {
   readonly island: Island;
   readonly map: RgMap;
   readonly hints: MapHints;
@@ -39,7 +39,7 @@ export interface RegionsData {
   readonly stories: readonly LensLine[];
   /** The layer model's input without learner state (the view adds `conquered` and `storyAt`) — round 4: lessons read as stories. */
   readonly layerInput: LayersInput;
-  /** Round 4: the class sessions among the stories (one route kind) and the input as stored (for „Sprawdzenie widoku").  */
+  /** Round 4: the class sessions among the stories (one route kind) and the input as stored (for „Sprawdzenie mapy").  */
   readonly lessonIds: ReadonlySet<string>;
   readonly sourceInput: LayersInput;
   /** Round 4: per route (episode or lesson) the class session that leads it in class (a lesson leads itself). */
@@ -50,7 +50,7 @@ export interface RegionsData {
   readonly episodeIns: ReadonlyMap<string, EpisodeIn>;
   /** Every layer item by id. */
   readonly names: ReadonlyMap<string, LayerName>;
-  /** The rest of the input of „Sprawdzenie widoku" (`viewChecks`). */
+  /** The rest of the input of „Sprawdzenie mapy" (`viewChecks`). */
   readonly checkInput: Pick<ViewCheckInput, 'rawHints' | 'areaTowers' | 'label'>;
   readonly tags: ReturnType<typeof worldTags>;
 }
@@ -90,7 +90,7 @@ export function layerDataOf(lib: CogitaLibrary, world: World, lines: Lines, card
 }
 
 /** Everything the view reads, at once (pure; for checks and static renders — the hook below memoizes the same steps). */
-export function regionsDataOf(lib: CogitaLibrary, world: World, lines: Lines, cards: readonly Card[], paths: readonly QPath[]): RegionsData {
+export function mapDataOf(lib: CogitaLibrary, world: World, lines: Lines, cards: readonly Card[], paths: readonly QPath[]): MapData {
   const rawHints = lib.settingsEntry()?.data.mapHints;
   const hints = readMapHints(rawHints);
   const { docName, ...shown } = layerDataOf(lib, world, lines, cards, paths, hints);
@@ -101,25 +101,24 @@ export function regionsDataOf(lib: CogitaLibrary, world: World, lines: Lines, ca
   return { island, map: island.map, hints, ...shown, checkInput: { rawHints, areaTowers: areaTowersOf(input), label } };
 }
 
-export function useRegionsData(o: { readonly active: boolean; readonly lib: CogitaLibrary; readonly world: World; readonly lines: Lines; readonly cards: readonly Card[]; readonly paths: readonly QPath[] }): RegionsData | null {
-  const { active, lib, world, lines, cards, paths } = o;
+export function useMapData(o: { readonly lib: CogitaLibrary; readonly world: World; readonly lines: Lines; readonly cards: readonly Card[]; readonly paths: readonly QPath[] }): MapData | null {
+  const { lib, world, lines, cards, paths } = o;
   const rev = lib.revision;
   const rawHints = lib.settingsEntry()?.data.mapHints;
   const hintsKey = JSON.stringify(rawHints ?? null);
   const hints = useMemo(() => readMapHints(rawHints), [hintsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   /* A world that cannot be laid out gives null (the host says so and the list of places stays usable) — there is no other map to fall back to. */
   const rest = useMemo(() => {
-    if (!active) return null;
     try { return layerDataOf(lib, world, lines, cards, paths, hints); } catch { return null; }
-  }, [active, world, lines, cards, paths, hints, rev]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [world, lines, cards, paths, hints, rev]); // eslint-disable-line react-hooks/exhaustive-deps
   const built = useMemo(() => {
-    if (!active || rest === null) return null;
+    if (rest === null) return null;
     try {
       const partOf = (id: string): string | undefined => { const p = lib.entry(id)?.data._part; return typeof p === 'string' && p !== '' ? p : undefined; };
       const input = rgInputOf(world, partOf, hints);
       return { island: islandOf(world, lines, input, islandAnchors(rest.layers)), areaTowers: areaTowersOf(input) };
     } catch { return null; }
-  }, [active, world, lines, hints, rest]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [world, lines, hints, rest]); // eslint-disable-line react-hooks/exhaustive-deps
   if (built === null || rest === null) return null;
   const { docName, ...shown } = rest;
   const label = (id: string): string => docName.get(id) ?? world.entries.get(id)?.label ?? id;

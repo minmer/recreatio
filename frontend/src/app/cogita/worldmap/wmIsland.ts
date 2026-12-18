@@ -18,7 +18,7 @@ export interface IslandInput {
   readonly places: readonly { readonly x: number; readonly y: number; readonly r: number }[];
   readonly home: { readonly x: number; readonly y: number; readonly r: number } | null;
   readonly tracks: readonly { readonly points: readonly number[] }[];
-  /** 2026-12-18 (the regions view) — more land as given discs (no clearing around them). Absent in the classic map. */
+  /** 2026-12-18 (the map) — more land as given discs (no clearing around them). Absent without them. */
   readonly land?: readonly { readonly x: number; readonly y: number; readonly r: number }[];
 }
 

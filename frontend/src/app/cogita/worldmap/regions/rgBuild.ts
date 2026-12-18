@@ -1,7 +1,7 @@
 /**
- * 2026-12-17 — THE REGIONS VIEW, ITS MODEL (test view "regiony (test)", next to the classic world map). Pure: no DOM, no React, no
- * texts. Computed live in the browser from the world the classic map already has, deterministic, cached per world (never per frame),
- * stored nowhere. Checked in `scripts/app-wm-regions-view-check.mjs`.
+ * 2026-12-17 — THE MAP, ITS MODEL (the regions of the world). Pure: no DOM, no React, no
+ * texts. Computed live in the browser from the world the map already has, deterministic, cached per world (never per frame),
+ * stored nowhere. Checked in `scripts/app-wm-map-check.mjs`.
  *
  * GEOGRAPHY FOLLOWS PREREQUISITES ONLY. Topics, people, stages, stories, labs and lessons never move a tower — they are lenses
  * (`rgLenses.ts`) drawn over this map.
@@ -55,7 +55,7 @@ export interface RgInput {
 }
 
 /**
- * The input from the world the classic map already built. `partOf`: the `_part` of an entry (the store has it). The area chain:
+ * The input from the world already built. `partOf`: the `_part` of an entry (the store has it). The area chain:
  * blocks (`"part": "up"` from the part, `"down"` from the block) and, where an entry has none, a `"structure": "up"` reference to
  * an entry that is not itself a tower (area kinds such as "Dziedzina"; prerequisite fields never count).
  */

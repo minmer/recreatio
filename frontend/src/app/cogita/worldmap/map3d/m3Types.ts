@@ -1,14 +1,14 @@
 /**
  * 2026-12-18 (r7, Part F) — THE 3D MAP'S CONTRACT, three-free (the main chunk may import it). One input (`Map3DInput`): everything
  * the real 3D model of the world map shows, already decided (heights, colours, what stands, what is strong, what is tappable) — the
- * 3D side never computes the model. Built from what the regions view already has by `m3FromRegions.ts`; drawn by `Map3D.tsx`
+ * 3D side never computes the model. Built from what the map already has by `m3FromRegions.ts`; drawn by `Map3D.tsx`
  * (overlay, gestures, picking) and the lazy three.js part (`gl/`).
  * <code>
  *   ground units   the island's world units: (x, y) on the ground, heights `z` up. three.js gets (x, z, -y): +y is north (screen up
  *                  with the compass reset), as on the 2D map at rotation 0
  *   levels         0 island · 1 region (of regions) · 2 region of towers · 3 a chosen tower — the camera's distances follow them
  * </code>
- * Events are the regions view's (`RegionLayer.onPoint`): one target under the pointer, its box in CSS px of the stage, and how.
+ * Events are the map's (`RegionLayer.onPoint`): one target under the pointer, its box in CSS px of the stage, and how.
  */
 
 export type Rgb = readonly [number, number, number];
@@ -21,7 +21,7 @@ export type HelperState = 'full' | 'half' | 'hollow';
 export type M3Motion = 'full' | 'reduced' | 'off';
 export type M3Tier = 'phone' | 'desktop';
 
-/** A thing on the map the pointer can be over — the same shape as the regions view's `RgTarget`. */
+/** A thing on the map the pointer can be over — the same shape as the map's `RgTarget`. */
 export type M3Target =
   | { readonly kind: 'region'; readonly key: string }
   | { readonly kind: 'tower'; readonly id: string }
@@ -224,7 +224,7 @@ export interface M3Stats {
   readonly status: 'loading' | 'ready' | 'failed'; readonly connected: boolean; readonly backingW: number; readonly backingH: number;
 }
 
-/** Buttons over the chosen tower (the regions view's tower actions). */
+/** Buttons over the chosen tower (the map's tower actions). */
 export interface M3Button { readonly key: string; readonly label: string; readonly onClick: () => void; readonly line?: boolean; readonly small?: boolean; readonly title?: string }
 
 /** The imperative handle (`PillarsHandle.flyTo` and friends). */

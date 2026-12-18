@@ -1,5 +1,5 @@
 /**
- * 2026-12-18 (round 3) — WHAT THE REGIONS VIEW HANDS THE RENDERER, as pure functions (the view only holds the choices; the check
+ * 2026-12-18 (round 3) — WHAT THE MAP HANDS THE RENDERER, as pure functions (the view only holds the choices; the check
  * runs these directly): the scene on the island (`viewScene`) and the region layer (`regionLayerOf`). Neither moves anything —
  * positions come from the island alone; a focus, a lens, a chosen tower or a chosen layer item (story, lab, question path, lesson)
  * only changes what is strong and what is faded.

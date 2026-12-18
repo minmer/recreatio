@@ -69,12 +69,12 @@ import { HOME } from './wmTypes';
 import { diffPlaces, dueOf, keepMode, keptMode, litPlaces, packPlace, shownOfPlace, WORLD_MODES, type WorldMode, type WorldPlayback } from './wmViews';
 import { MapMenu } from './MapMenu';
 import { useLoadedParts } from './useLoadedParts';
-import { RegionsView, type MapChosen, type MapViewHandle, type PlayHost } from './regions/RegionsView';
+import { MapView, type MapChosen, type MapViewHandle, type PlayHost } from './regions/MapView';
 import { useWorldModel } from './play/useWorldModel';
 import { groupCards } from './play/playModel';
 import { classOnlyCards, rulesOf } from './model';
 import type { LayerItem } from './regions/rgView';
-import { useRegionsData } from './regions/useRegionsData';
+import { useMapData } from './regions/useMapData';
 import { EPISODE_POSITION } from '../layers/layers';
 import { askParts, scopeOf } from '../worldScope';
 import { useClassSelect } from './ClassSelect';
@@ -217,7 +217,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     return () => { document.removeEventListener('visibilitychange', tick); window.clearInterval(id); };
   }, []);
   const paths = useMemo(() => lib.docs('qpath').map((e) => readPath(e.id, e.data)).filter((p) => (onlyNow?.optIn === true ? (onlyNow.showSigns ?? []).includes(p.id) : !(onlyNow?.hideSigns ?? []).includes(p.id))), [lib, lib.revision, onlyKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const rgData = useRegionsData({ active: true, lib, world, lines, cards, paths });
+  const rgData = useMapData({ lib, world, lines, cards, paths });
   /* The world model (B3): the one source of what is conquered, fading and ready, and of every rank — the map and the situations read it. */
   const classOnly = useMemo(() => classOnlyCards(world), [world]);
   const isClassOnly = useCallback((card: string) => classOnly.has(card), [classOnly]);
@@ -1158,8 +1158,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
         <div className="cg-wm-mapwrap">
           {rgData === null
             ? <p className="cg-ls-busy" role="status" data-world-map-failed="">{t('cogitaWorld.map.failed')}</p>
-            : <RegionsView ref={mapRef} data={rgData} model={model} play={playHost} world={world} lines={lines} state={state} t={t} nameOf={nameOf} lineColour={colours} pillarWidth={pillarWidth} heightScale={heightScale} worldName={baseName} memoryKey={scope} buttons={towerButtons} tour={{ auto: tourAuto, seenKey: scope }} canLearn={learner !== null} act={act}
-              explore={learner === null ? null : startExplore} goal={mm.draw.goal ?? null} levels={eff.levels} debug={mapCheck} storyAt={rgStoryAt} under={mm.draw.under ?? null}
+            : <MapView ref={mapRef} data={rgData} model={model} play={playHost} world={world} lines={lines} state={state} t={t} nameOf={nameOf} lineColour={colours} pillarWidth={pillarWidth} heightScale={heightScale} worldName={baseName} buttons={towerButtons} tour={{ auto: tourAuto, seenKey: scope }} canLearn={learner !== null} act={act}
+              explore={learner === null ? null : startExplore} goal={mm.draw.goal ?? null} levels={eff.levels} mapCheck={mapCheck} storyAt={rgStoryAt} under={mm.draw.under ?? null}
               routeLink={(to, id, lesson) => (lesson ? (to === 'self' ? href('zajecia', id, 'sam') : href('zajecia', id)) : to === 'self' ? href('odcinki', id) : null)} teacher={writes} cardTime={(k) => cardByKey.get(k)?.time ?? 1}
               compact={compact} full={full !== null} following={mm.camera.following} follow={mm.camera.follow} {...(mm.camera.onCamera === undefined ? {} : { onCamera: mm.camera.onCamera })}
               playback={mm.suppress.playback ? null : lastPlay.current} onPlayback={onPlayback} hold={!mm.suppress.playback && playHeld} playAfter={PLAY_AFTER_MS}

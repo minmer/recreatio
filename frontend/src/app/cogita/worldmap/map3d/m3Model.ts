@@ -40,7 +40,7 @@ export interface M3Model {
   readonly trees: readonly Disc[];
   /** Highest relief value (0–1) on the grid. */
   readonly reliefMax: number;
-  /** Ground boxes of the top regions with parts and of the deepest regions (padded as the regions view pads them) — the level steps. */
+  /** Ground boxes of the top regions with parts and of the deepest regions (padded as the map pads them) — the level steps. */
   readonly typical: { readonly tops: readonly Box[]; readonly leaves: readonly Box[] };
   /** Build times (ms) for the measurements. */
   readonly ms: { readonly grid: number; readonly terrain: number; readonly raster: number };

@@ -1,5 +1,5 @@
 /**
- * 2026-12-17 — SHORT MAP NAMES for the test view "regions" (`RegionsView.tsx`). Pure.
+ * 2026-12-17 — SHORT MAP NAMES for the map (`MapView.tsx`). Pure.
  *
  * A tower name on the map is at most `SHORT_MAX` characters, cut only between whole words, never inside one:
  * <code>

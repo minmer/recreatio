@@ -1,6 +1,6 @@
 /**
  * 2026-11-12 (Prompt 25) — WEGE ZU EINER FRAGE auf der Weltkarte (die Regeln: `wmPaths.ts`). Seit der einen Karte steht der Weg als
- * Feld der Karte selbst (`regions/RegionsView.tsx`, Titel, Schritte, Abschluss); hier bleiben seine Handlungen:
+ * Feld der Karte selbst (`regions/MapView.tsx`, Titel, Schritte, Abschluss); hier bleiben seine Handlungen:
  * <code>
  *   PathActions   nur die eine Handlung — „Odkryj" (geführt wie „Prowadź mnie tutaj"; sind die Schritte gegangen, der Abschluss)
  *                 oder, erledigt, „Powtórz" (umrandet); danach „Głębiej", wenn es einen tieferen Weg gibt

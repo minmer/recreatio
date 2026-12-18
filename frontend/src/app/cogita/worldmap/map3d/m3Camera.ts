@@ -158,7 +158,7 @@ export type LevelSteps = readonly [number, number, number];
 
 /**
  * The level steps of a world: the fit distances of the island, of a typical (median) top region, of a typical deepest region and of a
- * tower's surroundings (`towerSpan` wide — the regions view flies to a tower and its neighbours, about 300–400 units); every step lies
+ * tower's surroundings (`towerSpan` wide — the map flies to a tower and its neighbours, about 300–400 units); every step lies
  * halfway (geometrically) between two of them, so a flight to a region ends at that region's level whatever the world's size.
  */
 export function levelSteps(vp: Viewport, island: Box, tops: readonly Box[], leaves: readonly Box[], towerSpan = 360): LevelSteps {

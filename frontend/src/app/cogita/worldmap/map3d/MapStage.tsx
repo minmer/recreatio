@@ -1,5 +1,5 @@
 /**
- * 2026-12-18 (r7, Part F phase 2 + Part E) — THE MAP'S STAGE: one place that decides how the regions view's map is drawn and keeps
+ * 2026-12-18 (r7, Part F phase 2 + Part E) — THE MAP'S STAGE: one place that decides how the map's map is drawn and keeps
  * it drawn. Full graphics = the 3D map (`Map3D`, three.js lazily); simple = the 2D canvas (`WorldPillars`). The light (palette and
  * its choice) lives here, shared by both. The 2D canvas is always mounted: it paints until the 3D map's first GPU frame is read back
  * and verified, then it is paused (hidden, no frames) and takes over at once — at the same camera — whenever the 3D map gives up.

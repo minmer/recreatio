@@ -32,7 +32,7 @@ export interface WorldModelInput {
   readonly world: World;
   readonly lines: Lines;
   readonly cards: readonly Pick<Card, 'key' | 'group' | 'time' | 'bound'>[];
-  /** The regions view's map (`regionsData.map`); null: the world is one region. */
+  /** The map's map (`regionsData.map`); null: the world is one region. */
   readonly map: RgMap | null;
   /** The base's settings document data (`lib.settingsEntry()?.data`). */
   readonly settings: unknown;

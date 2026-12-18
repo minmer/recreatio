@@ -1,5 +1,5 @@
 /**
- * 2026-12-17/18 — THE REGIONS VIEW ("regiony (test)", `src/app/cogita/worldmap/regions/`), without a browser and on SYNTHETIC worlds
+ * 2026-12-17/18 — THE MAP (the regions of the world, `src/app/cogita/worldmap/regions/`), without a browser and on SYNTHETIC worlds
  * only (`wmFixtures.ts` generatedWorld, own blocks/areas/hints) — never a real world:
  *   1. names: tower short names (whole words), region names wrapped into lines (never cut);
  *   2. `settings.mapHints`: read (also nested regions), unknown keys named at every depth;
@@ -19,7 +19,7 @@
  *  12. round 5: growth disc by disc, battle size, one-line hints (static render), legend rows, chain + the one way + helpers,
  *      relief per tower, ready towers, faint roads, route start signs.
  *
- *   node scripts/app-wm-regions-view-check.mjs
+ *   node scripts/app-wm-map-check.mjs
  */
 import { useLocale } from './i18n-node.mjs';
 await useLocale('en');
@@ -29,7 +29,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const workspace = await mkdtemp(join(tmpdir(), 'app-wm-regions-view-'));
+const workspace = await mkdtemp(join(tmpdir(), 'app-wm-map-'));
 const W = 'src/app/cogita/worldmap/';
 const entries = {
   short: `${W}regions/rgShort.ts`, hints: `${W}regions/rgHints.ts`, rg: `${W}regions/rgBuild.ts`, lens: `${W}regions/rgLenses.ts`, scene: `${W}regions/rgScene.ts`,
@@ -869,8 +869,8 @@ for (const n of [250, 600]) {
   await writeFile(entry, [
     `export { memoryBase } from '${C}memoryBase';`, `export { worldInputOf } from '${C}worldmap/wmInput';`, `export { readWorld } from '${C}worldmap/wmGraph';`,
     `export { linesOf } from '${C}worldmap/wmLines';`, `export { readPath } from '${C}worldmap/wmPaths';`, `export { stateOf } from '${C}worldmap/wmState';`,
-    `export { fakeLearner } from '${C}worldmap/wmFixtures';`, `export { regionsDataOf } from '${C}worldmap/regions/useRegionsData';`,
-    `export { viewChecks } from '${C}worldmap/regions/rgChecks';`, `export { RegionsView } from '${C}worldmap/regions/RegionsView';`,
+    `export { fakeLearner } from '${C}worldmap/wmFixtures';`, `export { mapDataOf } from '${C}worldmap/regions/useMapData';`,
+    `export { viewChecks } from '${C}worldmap/regions/rgChecks';`, `export { MapView } from '${C}worldmap/regions/MapView';`,
     `export { t } from '${app}core/i18n';`, `export { createElement } from 'react';`, `export { renderToStaticMarkup } from 'react-dom/server';`
   ].join('\n'));
   const stub = { name: 'stub-layer-links', setup(b) { b.onResolve({ filter: /LayerLinks$/ }, () => ({ path: 'layer-links', namespace: 'stub' })); b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const TowerLayers = () => null; export const PathLayerSteps = () => null;', loader: 'js' })); } };
@@ -886,7 +886,7 @@ for (const n of [250, 600]) {
   const world = M.readWorld(input);
   const lines = M.linesOf(world, input.flows);
   const paths = lib.docs('qpath').map((d) => M.readPath(d.id, d.data));
-  const data = M.regionsDataOf(lib, world, lines, cards, paths);
+  const data = M.mapDataOf(lib, world, lines, cards, paths);
   const warns = M.viewChecks({ ...data.sourceInput, ...data.checkInput });
   check('example (regions-example.json) through the layer model: 0 view warnings', warns.map((w) => w.message), []);
   const docs = { story: lib.docs('episode').length, lab: lib.docs('worksheet').length, path: paths.length, lesson: lib.docs('classsession').length };
@@ -896,9 +896,9 @@ for (const n of [250, 600]) {
   console.log(`info example: ${world.places.size} towers, ${data.map.regions.length} top regions (${data.map.sources.join(' › ')}), ${data.island.anchors.size} anchors: ${[...data.island.anchors.values()].map((s) => `${s.kind}=${s.form}`).join(' ')}`);
   const state = M.stateOf(world, lines, M.fakeLearner({ knowness: {} }), { levels: 3, knownShare: 0.8 });
   const nameOf = (id) => world.entries.get(id)?.label ?? id;
-  const html = (initial, debug = false) => M.renderToStaticMarkup(M.createElement(M.RegionsView, {
+  const html = (initial, mapCheck = false) => M.renderToStaticMarkup(M.createElement(M.MapView, {
     data, world, lines, state, t: M.t, nameOf, lineColour: new Map(), pillarWidth: 1, heightScale: 1, buttons: () => [], canLearn: true,
-    act: { review: () => undefined }, explore: () => undefined, goal: null, levels: 3, debug, under: null, initial, teacher: true,
+    act: { review: () => undefined }, explore: () => undefined, goal: null, levels: 3, mapCheck, under: null, initial, teacher: true,
     routeLink: (to, id, lesson) => (lesson ? (to === 'self' ? `#/zajecia/${id}/sam` : `#/zajecia/${id}`) : to === 'self' ? `#/odcinki/${id}` : null)
   }));
   const story = data.layers.stories.find((s) => !data.lessonIds.has(s.id)), lab = data.layers.labs[0], qp = data.layers.paths[0], les = data.layers.stories.find((s) => data.lessonIds.has(s.id));
@@ -911,7 +911,7 @@ for (const n of [250, 600]) {
     region: html({ at: data.map.regions.find((r) => r.children.length > 0)?.key ?? data.map.regions[0].key, regionPanel: true }),
     check: html({}, true)
   };
-  check('panels: story, lab, question path, lesson, station, region and the view check each render (static markup)', Object.entries(panels).map(([k, h]) => `${k}:${/data-rg-panel="|data-rg-view-checks=/.test(h)}`), Object.keys(panels).map((k) => `${k}:true`));
+  check('panels: story, lab, question path, lesson, station, region and the view check each render (static markup)', Object.entries(panels).map(([k, h]) => `${k}:${/data-rg-panel="|data-rg-map-checks=/.test(h)}`), Object.keys(panels).map((k) => `${k}:true`));
   check('story panel: leading question, start, parts, towers by role; the missing-prerequisite warning when required towers are not conquered', [
     story.question === undefined || panels.story.includes('data-rg-question'), /data-rg-missing="\d+"/.test(panels.story) === (story.missing.length > 0), panels.story.includes(M.t('cogitaMapView.role.required')) === story.required.length > 0 || story.required.length === 0
   ], [true, true, true]);
@@ -920,7 +920,7 @@ for (const n of [250, 600]) {
   check('path panel: promise, steps and the closing check', [panels.path.includes(qp.promise.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;')), panels.path.includes('data-rg-path-check=')], [true, true]);
   check('station panel: "Stopping here" first, rows that switch the lens and focus the item, then state and actions', [panels.station.indexOf(M.t('cogitaRegions.station.title')) < panels.station.indexOf('data-rg-lead='), /data-rg-station-row=""/.test(panels.station)], [true, true]);
   check('region panel: conquered/all, the items through it, its sub-regions, and no more the old "Check the region" / "Win back the fading" buttons (Trenuj / Atakuj of RegionPlay take their place when the host gives the model)', [/data-rg-done=/.test(panels.region), /data-rg-subregion=/.test(panels.region), /data-rg-check=""/.test(panels.region), /data-rg-review=/.test(panels.region)], [true, true, false, false]);
-  check('view check (authors): the panel lists the warnings (none for the example)', panels.check.includes('data-rg-view-checks="0"'), true);
+  check('view check (authors): the panel lists the warnings (none for the example)', panels.check.includes('data-rg-map-checks="0"'), true);
   /* Round 4: one route kind — the lesson opens the same route panel; play alone / lead in class wired to the existing screens. */
   check('routes: a lesson opens the same route panel as an episode, with "Play on my own" and "Lead the lesson" (a lesson leads itself)', [
     /data-rg-panel="story"[^>]*data-rg-route-kind="lesson"/.test(panels.lesson), panels.lesson.includes(`href="#/zajecia/${les?.id}/sam"`), panels.lesson.includes(`href="#/zajecia/${les?.id}"`),
@@ -950,7 +950,7 @@ for (const n of [250, 600]) {
   const pc = (await plain.lib.cards()).cards;
   const pi = M.worldInputOf(plain.lib, pc);
   const pw = M.readWorld(pi), pl = M.linesOf(pw, pi.flows);
-  const pd = M.regionsDataOf(plain.lib, pw, pl, pc, plain.lib.docs('qpath').map((d) => M.readPath(d.id, d.data)));
+  const pd = M.mapDataOf(plain.lib, pw, pl, pc, plain.lib.docs('qpath').map((d) => M.readPath(d.id, d.data)));
   check('no mapHints: the example still shows — regions, every tower placed, every layer anchored', [pd.map.regions.length >= 2, pd.island.pos.size === pw.places.size, pd.layers.anchors.every((a) => pd.island.anchors.has(a.id))], [true, true, true]);
 }
 
@@ -1026,7 +1026,7 @@ for (const n of [250, 600]) {
   for (const l of ['en', 'de', 'pl']) texts[l] = JSON.parse(await readFile(`src/locales/${l}/cogitaWorld.json`, 'utf8')).tour;
   truth('tour: every step has a title and a text in en, de and pl', ['en', 'de', 'pl'].every((l) => steps.every((k) => typeof texts[l].step?.[k]?.title === 'string' && typeof texts[l].step?.[k]?.text === 'string')), '');
   truth('tour: the seen mark is kept per world on this device (cg-wm-tour:<scope>) and the card closes with Esc', /'cg-wm-tour:'/.test(tourSrc) && /Escape/.test(tourSrc) && /role="dialog"/.test(tourSrc), '');
-  const view = await readFile(`${W}regions/RegionsView.tsx`, 'utf8');
+  const view = await readFile(`${W}regions/MapView.tsx`, 'utf8');
   truth('view: one-region worlds open inside their region; the tour starts by itself only when the host says so (tour.auto) and it was not seen', /map\.regions\.length === 1 \? map\.regions\[0\]!\.key/.test(view) && /!p\.tour\.auto \|\| !tourWanted\(\) \|\| tourSeen\(/.test(view), '');
 }
 

@@ -1,12 +1,11 @@
 /**
- * 2026-12-18 (round 3) — THE ONE ISLAND OF THE REGIONS VIEW. Pure: no DOM, no React, no texts.
+ * 2026-12-18 (round 3) — THE ONE ISLAND OF THE MAP. Pure: no DOM, no React, no texts.
  *
  * Every tower, region, building, road and Start has ONE fixed place on ONE island of constant size, computed once per world and
  * cached by a hash of what can move anything (towers, prerequisites, parts and areas, flows, layer anchors, `mapHints`). The same
  * hash gives the same picture on every device; zoom is only the camera (`WorldPillars` with a `RegionLayer`, `rgDraw.ts`).
  * <code>
- *   regions    `rgBuild.ts` (hierarchy, hex territories, towers by role), scaled by SCALE so towers stand as far apart as on the
- *              classic map
+ *   regions    `rgBuild.ts` (hierarchy, hex territories, towers by role), scaled by SCALE so towers stand at the map's spacing
  *   geometry   the classic `Geometry` (`wmGeometry.ts`) with every tower and Start FIXED at these places: the roads (flows) are
  *              routed by the classic track router; Start gets roads to the nearest entry towers (towers without prerequisites)
  *   ground     the classic island (`wmIsland.ts`) around towers, roads and buildings, plus every free territory cell as land —
@@ -25,9 +24,9 @@ import type { IslandInput } from '../wmIsland';
 import type { Lines, World } from '../wmTypes';
 import { CELL, DIRS, EDGE, cellCorners, cellId, cellXY, radiusOf, regionMapOf, type RgInput, type RgMap } from './rgBuild';
 
-/** World units per hex unit: neighbouring towers stand CELL·√3·SCALE ≈ 121 apart (the classic map: at least ~115). */
+/** World units per hex unit: neighbouring towers stand CELL·√3·SCALE ≈ 121 apart (the map's spacing: at least ~115). */
 export const SCALE = 2.5;
-/** The full radius of a tower (as on the classic map). */
+/** The full radius of a tower (as on the map). */
 export const TOWER_R = 28;
 /** The radius of a building (lab, lesson) and a gate on the ground. */
 export const BUILDING_R = 12;

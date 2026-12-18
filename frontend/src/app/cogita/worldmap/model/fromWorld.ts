@@ -1,11 +1,11 @@
 /**
- * 2026-12-18 — THE WORLD MODEL'S INPUT FROM WHAT THE MAP ALREADY HAS (`World`, `Lines`, the cards, the regions view's `RgMap`, the
+ * 2026-12-18 — THE WORLD MODEL'S INPUT FROM WHAT THE MAP ALREADY HAS (`World`, `Lines`, the cards, the map's `RgMap`, the
  * effective level setting). Pure.
  * <code>
  *   towers       `world.order` (foundation first): needs, depth, and the question groups of their cards (suspended cards left out)
  *   groups       a card's unit (`variants.ts` unitOf: its "group", else its key); bound variants (`Card.bound`) answer for the group too
  *   time         a group's `time`: the mean of its cards' "time" (absent: 1)
- *   regions      every node of the regions view's map (`RgMap.nodes`, all levels); without a map the world is one region
+ *   regions      every node of the map's map (`RgMap.nodes`, all levels); without a map the world is one region
  *   pathTargets  per flow (also each embedded subflow) the towers its sections lead to — answers there on those towers' groups are
  *                answers on the tower's OWN explanation path
  *   rules        the effective level rules (`wmRuns.ts` EffectiveWorld): with 0 levels one rule from knownShare
@@ -32,7 +32,7 @@ export function pathTargetsOf(lines: Lines): Map<string, string[]> {
   return new Map([...out].map(([f, set]) => [f, [...set].sort()] as const));
 }
 
-/** The regions of the regions view, every level. */
+/** The regions of the map, every level. */
 export const regionsIn = (map: RgMap): ModelRegionIn[] => [...map.nodes.values()].map((n) => ({ key: n.key, parent: n.parent, towers: n.towers }));
 
 /** The level rules in force (`EffectiveWorld`): 0 levels → one rule at knownShare. */

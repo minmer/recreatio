@@ -1,5 +1,5 @@
 /**
- * 2026-12-18 — „SPRAWDZENIE WIDOKU" IN THE IMPORT (`json.ts` `planImport`): the checks of `rgChecks.ts` on the base as it will be
+ * 2026-12-18 — „SPRAWDZENIE MAPY" IN THE IMPORT (`json.ts` `planImport`): the checks of `rgChecks.ts` on the base as it will be
  * after the import — its entries and documents over what the base already has. No map is built here: a tower is any entry that is
  * not a question, its prerequisites come from the fields with "prerequisite", the towers of an area from the fields with "part".
  * Runs only when the base has `settings.mapHints` (after the import); reports everything when this import brings `mapHints`,

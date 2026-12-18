@@ -48,7 +48,7 @@ import { islandAnchors, islandExtent, regionLayerOf, topIndexOf, viewScene } fro
 import { layersOf, routesInput } from './regions/rgLayers';
 import { readMapHints } from './regions/rgHints';
 import { regionProgress, towerLook } from './regions/rgLenses';
-import { RG_COLOURS } from './regions/RegionsView';
+import { RG_COLOURS } from './regions/MapView';
 
 /** The regions view's world of the r6/r7 harness: generated towers in a "structure: up" area tree, labs, episodes. */
 export function synthetic(NP) {

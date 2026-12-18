@@ -1,6 +1,6 @@
 /**
  * 2026-12-18 — THE MAP TOUR on the real map: four short steps (the island, a region, a tower, the legend). The map itself moves to
- * each step (`RegionsView` does that, from its own state); this file is the card and the "seen" memory. Nothing is made up:
+ * each step (`MapView` does that, from its own state); this file is the card and the "seen" memory. Nothing is made up:
  * the tour shows the learner's own world as it is.
  *
  * <code>

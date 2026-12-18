@@ -1,7 +1,7 @@
 /**
- * 2026-12-17 — OPTIONAL HINTS FOR THE REGIONS VIEW (`settings.mapHints`, one key in the base's settings). Pure.
+ * 2026-12-17 — OPTIONAL HINTS FOR THE MAP (`settings.mapHints`, one key in the base's settings). Pure.
  *
- * Purely additive: a world without them renders in both views; the classic map never reads them. Imported like every other
+ * Purely additive: a world without them renders as usual; nothing else reads them. Imported like every other
  * settings key ("@name" references are resolved by the import), exported again by `get_knowledge_setup`.
  * <code>
  *   "mapHints": {
@@ -24,7 +24,7 @@
  *            learner lacks it), taught (the core; its questions count for the groups — the default of every linked tower), story
  *            (side knowledge, never a prerequisite). Without "required" the required towers are derived: the direct prerequisites
  *            of the taught and refreshed towers that the episode does not link. Round 4 (2026-12-18): "of" may also name a class
- *            session (classsession) — lessons and episodes are one route kind in the regions view.
+ *            session (classsession) — lessons and episodes are one route kind in the map.
  *   labs     2026-12-18 — a worksheet as a building: the towers it needs (default: the towers of its "review" phases) versus the towers
  *            it uses (default: all other towers it links), the method or skill it trains (default: the names of its "methods"), and
  *            the rule when it is open: "all" (default) | "any" | "always" | a number n (at least n of the needed towers conquered).

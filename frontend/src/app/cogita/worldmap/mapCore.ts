@@ -1,7 +1,7 @@
 /**
  * 2026-11-24 (Eigentümer: „dieselbe Karte in verschiedenen Lagen") — DER KERN DER WELTKARTE: was jede Lage braucht und keine Lage
  * kennt. Das Modell aus der Baza (Eingang → Welt → Linien, auch die Teilwelt `landscape.only`) und Vollbild/Seite. Was die Karte in
- * einer Lage zeigt und was ein Klick tut, sagen die Modi (`mapMode.ts`, `modes/`); gezeichnet wird die Insel (`regions/RegionsView.tsx`).
+ * einer Lage zeigt und was ein Klick tut, sagen die Modi (`mapMode.ts`, `modes/`); gezeichnet wird die Insel (`regions/MapView.tsx`).
  */
 
 import { createContext, useEffect, useMemo, useRef, useState } from 'react';

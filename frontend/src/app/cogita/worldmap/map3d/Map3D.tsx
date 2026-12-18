@@ -1,6 +1,6 @@
 /**
  * 2026-12-18 (r7, Part F) — THE 3D MAP as a React component (main-chunk safe: three.js only through `import('./gl/m3Gl')`). Props are
- * the contract (`Map3DInput`) and the regions view's events; the host keeps its simple 2D map until `onReady` (the first GPU frame,
+ * the contract (`Map3DInput`) and the map's events; the host keeps its simple 2D map until `onReady` (the first GPU frame,
  * read back and verified) and falls back on `onFail`.
  * <code>
  *   layers      a WebGL canvas (the model) and over it a 2D canvas (labels: fixed px, never overlapping, priority order; connectors,
@@ -8,7 +8,7 @@
  *   camera      one perspective camera (`m3Camera`): flights (cut with reduced motion), gestures (1 finger / left mouse pan, wheel /
  *               pinch zoom, right mouse / Ctrl+drag / 2-finger twist and drag: turn and tilt), always within its limits; never stored
  *   frames      on demand: only while a flight, a gesture, an animation or the first frame needs one (idle = no frames)
- *   picking     the regions view's order: region name boxes → fortresses/buildings/towers (CPU raycast against proxies; touch: the
+ *   picking     the map's order: region name boxes → fortresses/buildings/towers (CPU raycast against proxies; touch: the
  *               nearest tower top within reach) → connectors → routes/lanes (projected) → the ground. Hover is announced once per
  *               thing; a tap on touch is `touch` (the host shows the hint first), a mouse click `click`
  *   r7 phase 2  the host (`MapStage`) mounts it over the simple map: a followed camera (`follow`, no gestures), the own camera as a
@@ -44,7 +44,7 @@ export interface Map3DProps {
   readonly motion?: M3Motion;
   /** Default: by the device (`tierOf`). */
   readonly tier?: M3Tier;
-  /** The regions view's `onPoint`: the thing under the pointer (null: nothing), its box in CSS px of the stage, and how. */
+  /** The map's `onPoint`: the thing under the pointer (null: nothing), its box in CSS px of the stage, and how. */
   readonly onPoint?: (target: M3Target | null, box: ScreenBox | null, how: M3How) => void;
   readonly onReady?: (r: M3Ready) => void;
   readonly onFail?: (why: M3FailReason, detail?: string) => void;
@@ -447,7 +447,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
 
   /* -- Picking ----------------------------------------------------------------------------------------------------------------------- */
 
-  /** The thing at a stage point (the regions view's order), with its box. */
+  /** The thing at a stage point (the map's order), with its box. */
   function pickAt(x: number, y: number, touch: boolean): { readonly target: M3Target | null; readonly box: ScreenBox | null } {
     const m = model.current, M = mats.current;
     if (m === null || M === null) return { target: null, box: null };

@@ -1,7 +1,7 @@
 /**
  * 2026-11-24 (Eigentümer: „dieselbe Karte in verschiedenen Lagen wiederverwenden") — DER VERTRAG EINES MODUS DER WELTKARTE.
  *
- * Die Karte selbst (`mapCore.ts` + `regions/RegionsView.tsx`) zeichnet die Insel, führt die Kamera, nimmt Klicks und Überfahren an, trägt das Menü
+ * Die Karte selbst (`mapCore.ts` + `regions/MapView.tsx`) zeichnet die Insel, führt die Kamera, nimmt Klicks und Überfahren an, trägt das Menü
  * (☰), Vollbild und Seite. WAS sie in einer Lage zeigt und was ein Klick dort tut, sagt ein MODUS — je Lage eine Datei in `modes/`:
  *
  * <code>
@@ -40,7 +40,7 @@ import type { TowerButton } from './WorldPillars';
 /** Ein Ding auf der Karte, dem Knöpfe gehören (die Art wie gewählt: auch Haus und Gabelung). */
 export interface MapThing { readonly kind: string; readonly id: string }
 
-/** Was ein Modus der Zeichnung vorgibt — dieselben Namen wie die Eigenschaften der Karte (`RegionsView`). */
+/** Was ein Modus der Zeichnung vorgibt — dieselben Namen wie die Eigenschaften der Karte (`MapView`). */
 interface MapDraw {
   /** Die Ansicht (Co umiem, Do odkrycia, …) oder die Wahl: nur diese Orte farbig, die anderen grau. `null`: alle. */
   readonly lit: ReadonlySet<string> | null;

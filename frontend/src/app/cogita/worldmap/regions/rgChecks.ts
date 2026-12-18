@@ -1,5 +1,5 @@
 /**
- * 2026-12-18 — „SPRAWDZENIE WIDOKU": WHY SOMETHING DOES NOT APPEAR IN THE REGIONS VIEW. Pure; the texts come from
+ * 2026-12-18 — „SPRAWDZENIE MAPY": WHY SOMETHING DOES NOT APPEAR IN THE MAP. Pure; the texts come from
  * `locales/<lang>/cogitaMapView.json` (`check.*`). The same function feeds the author-only panel inside the view and the import
  * (`rgImport.ts` → `planImport` warnings). Nothing here blocks anything.
  * <code>

@@ -472,11 +472,6 @@
     "ask": "Der Energiesparmodus ist an. Möchtest du die volle oder die einfache Grafik?",
     "askLabel": "Grafik im Energiesparmodus",
     "answerFull": "Voll",
-    "answerSimple": "Einfach",
-    "notice": {
-      "nowebgl": "Dieses Gerät hat kein WebGL: jetzt einfache Grafik.",
-      "lost": "Die Grafik ist ausgefallen: jetzt einfache Grafik.",
-      "blocked": "Die Grafikkarte ist gesperrt: jetzt einfache Grafik."
-    }
+    "answerSimple": "Einfach"
   }
 }

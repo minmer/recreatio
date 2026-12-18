@@ -1,5 +1,5 @@
 /**
- * 2026-12-18 (r7, Part F) — THE 3D MAP'S INPUT FROM WHAT THE REGIONS VIEW ALREADY HAS, pure (main chunk): the island, the region layer
+ * 2026-12-18 (r7, Part F) — THE 3D MAP'S INPUT FROM WHAT THE MAP ALREADY HAS, pure (main chunk): the island, the region layer
  * (`regionLayerOf`), the scene (`viewScene`) and the light. The ONLY file of `map3d/` that reads the regions model — everything else
  * reads `Map3DInput`. Meaning stays as in the concept: tower height = effort (own part + one disc per missing prerequisite), level
  * ring and flag = conquest, washed colour = needs refreshing, the relief = effort.
@@ -59,7 +59,7 @@ const RELIEFS = new WeakMap<Scene, { readonly hs: number; readonly r: M3Relief }
 const grey = (c: Rgb, floor: Rgb): Rgb => { const l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; return mix([l, l, l], floor, 0.45); };
 const DUE_STEP = { few: 'few', some: 'some', many: 'many' } as const;
 
-/** The relief of a scene (as the regions view's ground computes it): per tower a hill as high as its full height. */
+/** The relief of a scene (as the map's ground computes it): per tower a hill as high as its full height. */
 export function reliefOfScene(scene: Scene, hs: number): M3Relief {
   const had = RELIEFS.get(scene);
   if (had !== undefined && had.hs === hs) return had.r;

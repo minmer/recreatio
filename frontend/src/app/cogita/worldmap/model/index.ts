@@ -2,7 +2,7 @@
  * 2026-12-18 — THE WORLD MODEL (spec Part B: documentation/cogita-world-concept.md). Pure TypeScript, no React, no texts; checked
  * in `scripts/app-world-model-check.mjs`. One measure — evidence per question group — and everything else derived from it.
  *
- * HOW TO WIRE IT (the map, e.g. WorldLandscape / the regions view):
+ * HOW TO WIRE IT (the map, e.g. WorldLandscape / the map):
  * <code>
  *   1 once per base     const input = modelInputOf({ world, lines, cards, map: rgData?.map ?? null, suspended, core, rules: rulesOf(eff) })
  *                       const mw = buildModelWorld(input)                       (memo on world, lines, cards, map, settings)

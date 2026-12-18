@@ -1,5 +1,5 @@
 /**
- * 2026-12-17 — THE LENSES OF THE REGIONS VIEW. Pure. A lens never moves a tower: it draws lines and highlights over the fixed map
+ * 2026-12-17 — THE LENSES OF THE MAP. Pure. A lens never moves a tower: it draws lines and highlights over the fixed map
  * (`rgBuild.ts`). One lens at a time.
  * <code>
  *   map      (default) no lines; a chosen tower shows its direct prerequisites and dependents (`rgScene.ts` towerFocus)
@@ -31,7 +31,7 @@ const dedupe = (stops: { tower: string; mark?: string }[]): { tower: string; mar
   return stops.filter((s) => (seen.has(s.tower) ? false : (seen.add(s.tower), true)));
 };
 
-/** The stories (flows) of the classic map as lines: their stops in order (`Lines`). Deepenings too. */
+/** The stories (flows) of the map as lines: their stops in order (`Lines`). Deepenings too. */
 export function storyLines(lines: Lines, world: World): LensLine[] {
   return [...lines.lines.values()]
     .map((l): LensLine => ({ id: l.id, name: l.name, kind: 'story', stops: dedupe(l.stops.filter((s) => world.places.has(s)).map((tower, i) => ({ tower, mark: String(i + 1) }))) }))

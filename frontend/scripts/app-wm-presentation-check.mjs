@@ -141,7 +141,7 @@ for (const theme of ['light', 'dark']) {
   const src = (await readFile('src/app/cogita/worldmap/WorldPillars.tsx', 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
   check('controls: Ctrl (or the right button) turns and tilts — not Shift', [/turn: e\.ctrlKey \|\| e\.metaKey \|\| e\.button === 2/.test(src), /shiftKey/.test(src)], [true, false]);
   check('controls: dragging down tilts down (fore grows with dy)', /fore: dr\.cam\.fore \+ dy \* 0\.004/.test(src), true);
-  /* r7 (Part F phase 2): the classic double click ("lead me there") is gone with the classic map — the regions view decides every tap. */
+  /* r7 (Part F phase 2): the double click ("lead me there") is gone — the map decides every tap. */
   check('controls: every tap goes to the regions view (it decides: a hint first on touch, the panel on a click)', /regions\.onPoint\(pr\?\.target \?\? null, pr === null \? null : rgCss\(pr\.box\), e\.pointerType === 'mouse' \? 'click' : 'touch'\)/.test(src), true);
 }
 
@@ -154,7 +154,7 @@ for (const theme of ['light', 'dark']) {
   check('top: levels as wide parts of the top (the outer half of the radius); conquered: the ring shows how all cards sit; no dot', [has(src, 'const RING_IN = 0.5;'), has(src, 'if (a.conquered && all > 0)'), has(src, 'ctx.ellipse(X, dotAt,')], [true, true, false]);
   check('trees: upright near (trunk and crown, sorted with the pillars), flat far — larger', [has(src, 'treesUpTo(dp)'), has(src, 'treesUpTo(Infinity)'), has(src, 'layer.flat !== '), has(src, 'const TREE_SIZE = 12;')], [true, true, true, true]);
   check('phone: two fingers moved up or down together tilt the map', has(src, 'const fore = two.current.cam.fore + ((a.y + b.y) / 2 - two.current.my) * 0.004;'), true);
-  /* r7: the classic narrow-screen squeeze went with the classic map (the regions view puts its panels below the stage). */
+  /* r7: the narrow-screen squeeze of the old map is gone (the map puts its panels below the stage). */
   check('narrow: a panel never covers the map (no sticky panel over the stage)', /position: sticky/.test(await readFile('src/app/cogita/worldmap/worldmap.css', 'utf8')), false);
   /* 2026-11-24 — die Karte: ein Kern und Modi (`mapCore.ts`, `mapMode.ts`, `modes/`) neben dem Wirt `WorldLandscape.tsx`. */
   const ls = (await Promise.all(['WorldLandscape.tsx', 'mapCore.ts', 'mapMode.ts', ...(await readdir('src/app/cogita/worldmap/modes')).map((f) => `modes/${f}`)].map((f) => readFile(`src/app/cogita/worldmap/${f}`, 'utf8')))).join('\n');

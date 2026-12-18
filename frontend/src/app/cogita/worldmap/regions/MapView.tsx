@@ -1,10 +1,9 @@
 /**
- * 2026-12-17/18 — THE REGIONS VIEW ("regiony (test)"): a second, display-only view of the same world, next to the classic map, so the
- * owner can compare. Chosen in the ☰ menu, kept only in React state (every opening shows the classic map), writes nothing itself —
- * its buttons are the classic map's own actions (`learnerButtons`, `PanelActions`, the existing placement step).
+ * 2026-12-17/18 — THE MAP: the regions of the world drawn as the one map. It writes nothing itself —
+ * its buttons are the map's own actions (`learnerButtons`, `PanelActions`, the existing placement step).
  *
  * Round 3 — ONE ISLAND, ONE CAMERA. The whole world is one island (`rgIsland.ts`: computed once, cached by its input hash) drawn by
- * the classic renderer (`WorldPillars` with a `RegionLayer`, `rgDraw.ts`). Every tower, region, building and road keeps its place.
+ * the renderer (`WorldPillars` with a `RegionLayer`, `rgDraw.ts`). Every tower, region, building and road keeps its place.
  *
  * Round 4 — THREE FOCUS LEVELS (`rgView.focusLevel`), one camera; each step is a camera glide plus animation, never a rebuild:
  * <code>
@@ -57,7 +56,7 @@ import { LENSES, regionProgress, towerLook, type Lens, type LensLine, type Tower
 import { towerFocus } from './rgScene';
 import { badgeOf, chainMarkOf, endTower, focusLevel, homeRegionOf, islandExtent, itemTowers, regionLayerOf, topIndexOf, viewScene, type LayerItem } from './rgView';
 import { shortName, wrapName } from './rgShort';
-import type { RegionsData } from './useRegionsData';
+import type { MapData } from './useMapData';
 import { keepTourSeen, MapTour, tourSeen, tourWanted } from './MapTour';
 import './regions.css';
 
@@ -70,8 +69,8 @@ export interface PlayHost {
   readonly onTrain: (towers: readonly string[]) => void;
 }
 
-export interface RegionsViewProps {
-  readonly data: RegionsData;
+export interface MapViewProps {
+  readonly data: MapData;
   /** The world model: the one source of what is conquered, fading, ready and of every rank (B3); absent: the classic state. */
   readonly model?: WorldModel | null;
   readonly play?: PlayHost | null;
@@ -80,16 +79,14 @@ export interface RegionsViewProps {
   readonly state: WorldState;
   readonly t: T;
   readonly nameOf: (id: string) => string;
-  /** The colours of the lines (the classic map's `useMapLook().colours`). */
+  /** The colours of the lines (the map's `useMapLook().colours`). */
   readonly lineColour: ReadonlyMap<string, LineColour>;
   /** The classic pillar width and height scale. */
   readonly pillarWidth: number;
   readonly heightScale: number;
   /** The name of the world (the first crumb). */
   readonly worldName?: string;
-  /** Unused since r7 (no map stores its camera); kept so the host shell compiles unchanged. */
-  readonly memoryKey?: string;
-  /** The buttons over a tower in the classic map (`learnerButtons(...).tower`). */
+  /** The buttons over a tower (`learnerButtons(...).tower`). */
   readonly buttons: (id: string) => readonly TowerButton[];
   readonly canLearn: boolean;
   /** The map tour: `auto` = start by itself once per `seenKey` on this device (the host says when nothing else is going on). */
@@ -99,11 +96,11 @@ export interface RegionsViewProps {
   readonly explore: ((towers: readonly string[], title: string) => void) | null;
   readonly goal: string | null;
   readonly levels: number;
-  /** Authors only: the region check and „Sprawdzenie widoku". */
-  readonly debug: boolean;
+  /** Authors only: the region check and „Sprawdzenie mapy". */
+  readonly mapCheck: boolean;
   /** Where the learner is in an episode (`positionFor(progress.positions, EPISODE_POSITION(id))`); absent: no learner. */
   readonly storyAt?: (episode: string) => { readonly step?: string; readonly done?: boolean } | undefined;
-  /** The way card of a running navigation (the classic map's own). */
+  /** The way card of a running navigation (the map's own). */
   readonly under: ReactNode;
   /** Where the view opens (default: the world, lens "map") — for static renders in checks. */
   readonly initial?: { readonly at?: string; readonly lens?: Lens; readonly choice?: string; readonly regionPanel?: boolean; readonly tower?: string; readonly lead?: boolean; readonly item?: LayerItem; readonly hint?: RgTarget; readonly legend?: boolean };
@@ -193,7 +190,7 @@ let legendShownOnce = false;
 /** How long the automatic legend stays (ms). */
 const LEGEND_AUTO_MS = 7000;
 
-export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function RegionsView(p, handleRef) {
+export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(p, handleRef) {
   const { data, world, lines, state, t, nameOf } = p;
   const { island, map } = data;
   const S = island.scale;
@@ -275,7 +272,7 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
     });
   }, [data.layerInput, data.episodeIns, state, mst, p.storyAt]);
 
-  /* -- The scene: the classic one on the island's geometry (same heights, discs, roads as the classic map computes) ---------- */
+  /* -- The scene: on the island's geometry (same heights, discs, roads as the world's own scene computes) ---------- */
   const extent = useMemo(() => islandExtent(island), [island]);
   const baseScene = useMemo(() => sceneOf(world, lines, state, island.geometry, { placeColour: hueOf, lineColour: p.lineColour, fallback: FALLBACK }), [world, lines, state, island, p.lineColour, topIndex]); // eslint-disable-line react-hooks/exhaustive-deps
   const scene = useMemo(() => viewScene(baseScene, island, extent, lines, tower), [baseScene, tower, island, extent, lines]);
@@ -582,8 +579,8 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
   const towerRegion = tower === null ? null : map.nodes.get(map.leafOf.get(tower) ?? '') ?? null;
   const list = (ids: readonly string[]) => ids.map(short).join(', ');
 
-  /* „Sprawdzenie widoku" — authors only, computed only while shown. */
-  const warnings: readonly ViewWarning[] = useMemo(() => (p.debug ? viewChecks({ ...(data.sourceInput ?? data.layerInput), ...data.checkInput }) : []), [p.debug, data.layerInput, data.checkInput.areaTowers]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* „Sprawdzenie mapy" — authors only, computed only while shown. */
+  const warnings: readonly ViewWarning[] = useMemo(() => (p.mapCheck ? viewChecks({ ...(data.sourceInput ?? data.layerInput), ...data.checkInput }) : []), [p.mapCheck, data.layerInput, data.checkInput.areaTowers]); // eslint-disable-line react-hooks/exhaustive-deps
   const focusWarning = (w: ViewWarning) => {
     for (const id of w.ids) {
       if (map.towers.has(id)) { pickTower(id); return; }
@@ -1012,7 +1009,7 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
   }
 
   return (
-    <div className="rg-view" data-rg-view="" data-rg-regions={map.regions.length} data-rg-sources={map.sources.join(' ')} data-rg-hash={island.hash}>
+    <div className="rg-map" data-rg-map="" data-rg-regions={map.regions.length} data-rg-sources={map.sources.join(' ')} data-rg-hash={island.hash}>
       {/* r7: one back step per DEPTH (keyed by depth, not by region or tower): moving to a sibling region or choosing another tower keeps
           the step — a remount would drop and re-push it, and the browser's late "back" for the dropped step would close the new one. */}
       {path.map((k, i) => <LevelBack key={`l:${i}`} onBack={() => goTo(map.nodes.get(k)?.parent ?? null)} />)}
@@ -1035,7 +1032,7 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
         <button type="button" className={`rg-legendbtn${legendOpen !== null ? ' is-on' : ''}`} aria-label={t('cogitaRegions.legend.title')} aria-expanded={legendOpen !== null} onClick={() => setLegendOpen((x) => (x === null ? 'open' : null))} data-rg-legend-btn="">?</button>
         {legendOpen !== null && legend}
         {tourAt !== null && <MapTour at={tourAt} t={t} onAt={tourStep} onClose={tourEnd} />}
-        {p.debug && (
+        {p.mapCheck && (
           <section className="rg-debug" aria-label={t('cogitaRegions.debug.title')} data-rg-debug="">
             <h4>{t('cogitaRegions.debug.title')}</h4>
             <p>{t('cogitaRegions.debug.sources', { list: map.sources.map((s) => t(`cogitaRegions.debug.source.${s}`)).join(' › ') })}</p>
@@ -1050,8 +1047,8 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
             </ul>
             <h4>{t('cogitaMapView.panel.title')}</h4>
             <p>{t('cogitaMapView.panel.intro')}</p>
-            {warnings.length === 0 ? <p data-rg-view-checks="0">{t('cogitaMapView.panel.none')}</p> : (
-              <ul className="rg-checks" data-rg-view-checks={warnings.length}>
+            {warnings.length === 0 ? <p data-rg-map-checks="0">{t('cogitaMapView.panel.none')}</p> : (
+              <ul className="rg-checks" data-rg-map-checks={warnings.length}>
                 {warnings.map((w, i) => (
                   <li key={`${w.code}:${i}`}>
                     <button type="button" className="rg-checkrow" onClick={() => focusWarning(w)} data-rg-warning={w.code}>{w.message}</button>

@@ -472,11 +472,6 @@
     "ask": "Power saving is on. Do you want full or simple graphics?",
     "askLabel": "Graphics while saving power",
     "answerFull": "Full",
-    "answerSimple": "Simple",
-    "notice": {
-      "nowebgl": "This device has no WebGL: simple graphics now.",
-      "lost": "The graphics stopped: simple graphics now.",
-      "blocked": "The graphics card is blocked: simple graphics now."
-    }
+    "answerSimple": "Simple"
   }
 }

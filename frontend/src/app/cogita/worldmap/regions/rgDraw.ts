@@ -1,6 +1,6 @@
 /**
- * 2026-12-18 (round 3) — THE REGIONS VIEW ON THE CLASSIC RENDERER: what `WorldPillars` draws extra when it gets a `RegionLayer`
- * (absent on the classic map: nothing of this runs there). Everything stays where the island put it (`rgIsland.ts`); only the
+ * 2026-12-18 (round 3) — THE MAP ON THE RENDERER: what `WorldPillars` draws extra when it gets a `RegionLayer`
+ * (absent without it: nothing of this runs there). Everything stays where the island put it (`rgIsland.ts`); only the
  * camera moves.
  *
  * Round 4 — the detail follows the FOCUS LEVEL (`RegionLayer.level`), not the zoom:

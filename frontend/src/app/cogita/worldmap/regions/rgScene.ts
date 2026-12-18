@@ -1,5 +1,5 @@
 /**
- * 2026-12-18 — WHAT A CHOSEN TOWER OR A LENS LINE LIGHTS, as the classic `RouteFocus` (the classic renderer greys the rest). Pure.
+ * 2026-12-18 — WHAT A CHOSEN TOWER OR A LENS LINE LIGHTS, as `RouteFocus` (the renderer greys the rest). Pure.
  * <code>
  *   towerFocus   a chosen tower: its direct prerequisites and dependents as arcs (optionally the chain it is entered by)
  *   lineFocus    a lens line: arcs only between CONSECUTIVE stops both inside the given set

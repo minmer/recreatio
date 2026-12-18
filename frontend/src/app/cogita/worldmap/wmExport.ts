@@ -18,7 +18,7 @@ import { anchorKey, readPath, type QAnchor, type QPath } from './wmPaths';
 import { nameIn } from '../json';
 import type { CogitaLibrary } from '../store';
 import { readView } from '../views';
-import { regionsDataOf } from './regions/useRegionsData';
+import { mapDataOf } from './regions/useMapData';
 import { readWorld } from './wmGraph';
 import { placeKindsOf, worldInputOf } from './wmInput';
 import { linesOf } from './wmLines';
@@ -107,7 +107,7 @@ export async function worldLayouts(lib: CogitaLibrary, cards: readonly Card[]): 
     const world = readWorld(input);
     if (world.places.size === 0) continue;
     const lines = linesOf(world, input.flows);
-    const island = regionsDataOf(lib, world, lines, cards, paths).island;
+    const island = mapDataOf(lib, world, lines, cards, paths).island;
     const home = island.home;
     out.push({
       view: `@${name(doc.id)}`, name: view.name, style: 'world',

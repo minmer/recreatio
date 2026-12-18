@@ -136,7 +136,7 @@ check('figures: on again', G.figuresWanted(), true);
 
 /* -- 6. Texts ------------------------------------------------------------------------------------------------------------------- */
 const keysOf = (o, p = '') => Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' && v !== null ? keysOf(v, `${p}${k}.`) : [`${p}${k}`]));
-const used = ['title', 'choice.full', 'choice.simple', 'choice.auto', 'ask', 'askLabel', 'answerFull', 'answerSimple', 'notice.nowebgl', 'notice.lost', 'notice.blocked'];
+const used = ['title', 'choice.full', 'choice.simple', 'choice.auto', 'ask', 'askLabel', 'answerFull', 'answerSimple'];
 const langs = {};
 for (const lang of ['en', 'de', 'pl']) {
   const j = JSON.parse(await readFile(`src/locales/${lang}/cogitaWorld.json`, 'utf8'));
