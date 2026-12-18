@@ -21,20 +21,22 @@
  * move the camera — what is shown and tappable follows the focus level alone.
  */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { T } from '../../../core/i18n';
 import { useBackStep } from '../../../chat/backStep';
 import { TowerLayers } from '../../worksheet/LayerLinks';
 import type { PanelActions } from '../WorldPanels';
-import { WorldPillars, type PillarsHandle, type TowerButton } from '../WorldPillars';
+import { WorldPillars, type PillarsHandle, type PlayEvent, type TowerButton } from '../WorldPillars';
+import type { SharedCam } from '../../follow/followModel';
 import { oklch, type LineColour, type Rgb } from '../wmColors';
 import { nodeFocus, routeFocus, type RouteFocus } from '../wmFocus';
 import { plan as planRoute } from '../wmPlan';
 import { sceneOf, type Scene } from '../wmScene';
 import { dueOf, readyNow } from '../wmViews';
 import type { WorldState } from '../wmState';
-import type { Lines, World } from '../wmTypes';
+import { HOME, type Lines, type World } from '../wmTypes';
+import type { WorldPlayback } from '../wmViews';
 import { cellAt, leaky, pathTo, type RgRegion } from './rgBuild';
 import { viewChecks, type ViewWarning } from './rgChecks';
 import { sameTarget, type RegionLayer, type RgTarget, type ScreenBox } from './rgDraw';
@@ -90,6 +92,49 @@ export interface RegionsViewProps {
   readonly teacher?: boolean;
   /** For checks: the layer handed to the renderer, each time it changes. */
   readonly onLayer?: (layer: RegionLayer, scene: Scene) => void;
+  /* -- Hooks of the host shell (Part A): all optional, pass-throughs to the painter or small additions --------------------------- */
+  readonly compact?: boolean;
+  readonly full?: boolean;
+  /** The camera comes from outside (a followed teacher): nothing can be operated; `onCamera` reports the own camera (leading). */
+  readonly follow?: SharedCam | null;
+  readonly following?: boolean;
+  readonly onCamera?: (cam: SharedCam) => void;
+  /** What changed since the last showing (conquest feedback), held under a finish sheet, played after `playAfter` ms. */
+  readonly playback?: WorldPlayback | null;
+  readonly onPlayback?: (e: PlayEvent) => void;
+  readonly hold?: boolean;
+  readonly playAfter?: number;
+  /** Towers with an open class task (a pennant), links to other worlds per tower, roads the class does not see. */
+  readonly tasks?: ReadonlySet<string> | null;
+  readonly portals?: ReadonlyMap<string, number> | null;
+  readonly hiddenLanes?: ReadonlySet<string> | null;
+  /** The mode view (known / to discover / due / gaps): only these towers lit, unless a stage lens lights its own. */
+  readonly modeLit?: ReadonlySet<string> | null;
+  /** When set (class selection, contest picking): taps on towers and roads go here, no panel opens, nothing else is tappable. */
+  readonly intercept?: { readonly place?: (id: string) => void; readonly section?: (id: string) => void } | null;
+  /** What is chosen now (a tower, a road, a region, an item), reported on every change; null: nothing. */
+  readonly onChoose?: (chosen: MapChosen | null) => void;
+  /** Applied once per `at`: the map goes where a followed teacher is (region, tower, item). Unknown kinds are ignored. */
+  readonly focusOn?: { readonly kind: string; readonly id: string; readonly at: number } | null;
+  /** The roads of a running guided way (shown as the route while nothing else is chosen). */
+  readonly wayRoute?: readonly string[] | null;
+  /** More of a question path's panel (its actions, its layer steps) and of a tower's station panel (links to other worlds). */
+  readonly pathExtra?: (pathId: string) => ReactNode;
+  readonly towerExtra?: (id: string) => ReactNode;
+}
+
+export interface MapChosen { readonly kind: 'place' | 'section' | 'region' | 'story' | 'lab' | 'lesson' | 'qpath'; readonly id: string }
+
+/** What the host shell asks of the map by hand. */
+export interface MapViewHandle {
+  /** Go to a tower / a road / a region (the flight included). */
+  show(kind: 'place' | 'section' | 'region', id: string): void;
+  /** Glide the camera to a tower or the middle of a road (the guided way). */
+  glide(kind: 'place' | 'section', id: string): void;
+  /** Where a tower or a road stands on the screen now (viewport px) or null. */
+  spot(kind: 'place' | 'section', id: string): { readonly x: number; readonly y: number } | null;
+  replay(): void;
+  fit(): void;
 }
 
 /** The region colours (one per top region, in order). */
@@ -120,12 +165,15 @@ let legendShownOnce = false;
 /** How long the automatic legend stays (ms). */
 const LEGEND_AUTO_MS = 7000;
 
-export function RegionsView(p: RegionsViewProps) {
+export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function RegionsView(p, handleRef) {
   const { data, world, lines, state, t, nameOf } = p;
   const { island, map } = data;
   const S = island.scale;
   const pillars = useRef<PillarsHandle | null>(null);
-  const [at, setAt] = useState<string | null>(p.initial?.at ?? (p.initial?.item === undefined ? null : homeRegionOf(map, data.layers, p.initial.item)));
+  /* A world that is one region (small, no hints) opens inside it: the world is the region. */
+  const [at, setAt] = useState<string | null>(p.initial?.at ?? (p.initial?.item === undefined ? (map.regions.length === 1 ? map.regions[0]!.key : null) : homeRegionOf(map, data.layers, p.initial.item)));
+  const [startPanel, setStartPanel] = useState(false);
+  const [lane, setLane] = useState<string | null>(null);
   const [tower, setTower] = useState<string | null>(p.initial?.tower ?? null);
   const [lead, setLead] = useState(p.initial?.lead === true);
   const [regionPanel, setRegionPanel] = useState(p.initial?.regionPanel === true);
@@ -250,7 +298,7 @@ export function RegionsView(p: RegionsViewProps) {
     if (flowSections !== null && flow !== null) return { missing: new Set(flow.stops.map((s) => s.tower)), passed: EMPTY, remaining: flowSections, done: EMPTY, nodes: EMPTY, gates: EMPTY, current: null, arcs: [] };
     return null;
   }, [tower, leadFocus, map, allTowers, order, flowSections, flow, chainKeep]);
-  const route = tower !== null ? (leadFocus === null ? null : [...leadFocus.remaining]) : flowSections === null ? null : [...flowSections];
+  const route = tower !== null ? (leadFocus === null ? null : [...leadFocus.remaining]) : flowSections === null ? (p.wayRoute == null || p.wayRoute.length === 0 ? null : [...p.wayRoute]) : [...flowSections];
   const faint = tower !== null && leadFocus !== null ? [...leadFocus.done] : null;
 
   /* -- What the renderer draws extra: the region layer ---------------------------------------------------------------------- */
@@ -273,7 +321,7 @@ export function RegionsView(p: RegionsViewProps) {
 
   /* -- Moving: the camera glides, nothing is rebuilt ------------------------------------------------------------------------- */
   const cellByKey = useMemo(() => new Map<string, (typeof map.cells)[number]>(map.cells.map((c) => [`${c.q},${c.r}`, c] as const)), [map]);
-  const goTo = (key: string | null, open = false) => { setAt(key); setTower(null); setLead(false); setPanel(null); setRegionPanel(open && key !== null); setHint(null); };
+  const goTo = (key: string | null, open = false) => { setAt(key); setTower(null); setLead(false); setPanel(null); setRegionPanel(open && key !== null); setStartPanel(false); setLane(null); setHint(null); };
   const boxOf = (key: string | null): readonly [number, number, number, number] => {
     const n = key === null ? null : map.nodes.get(key) ?? null;
     if (n === null) return island.box;
@@ -337,7 +385,7 @@ export function RegionsView(p: RegionsViewProps) {
     const towersOf = itemTowers(layers, it);
     const inside = node !== null && towersOf.some((id) => node.towers.includes(id));
     if (!inside) { const home = homeOf(it); if (home !== null && home !== at) { ownFlight.current = true; setAt(home); } }
-    setHint(null);
+    setHint(null); setStartPanel(false); setLane(null);
     setTower(null); setLead(false); setRegionPanel(false); setPanel(it);
     const l = LENS_OF[it.kind];
     setLens(l);
@@ -346,11 +394,11 @@ export function RegionsView(p: RegionsViewProps) {
   };
   const follow = (pk: Pick) => {
     if (pk.item !== undefined) { openItem(pk.item); return; }
-    setTower(null); setLead(false); setPanel(null); setLens(pk.lens);
+    setTower(null); setLead(false); setPanel(null); setStartPanel(false); setLane(null); setLens(pk.lens);
     if (pk.id !== null) setChoice((c) => ({ ...c, [pk.lens]: pk.id! }));
   };
   groundTap.current = (x, y) => {
-    if (tower !== null || panel !== null) { setTower(null); setLead(false); setPanel(null); return; }
+    if (tower !== null || panel !== null || startPanel || lane !== null) { setTower(null); setLead(false); setPanel(null); setStartPanel(false); setLane(null); return; }
     const c = cellByKey.get(cellAt(x / S, y / S));
     /* The sea: one level out. */
     if (c === undefined) { if (node !== null) goTo(node.parent); else setRegionPanel(false); return; }
@@ -368,17 +416,53 @@ export function RegionsView(p: RegionsViewProps) {
   /** A tower: the focus moves to its region of towers (level 2) when it is not there yet; the camera flies to the tower. */
   const pickTower = (id: string | null) => {
     if (id === null) return;
+    if (p.intercept != null) { p.intercept.place?.(id); return; }
     const leaf = map.leafOf.get(id) ?? null;
     if (leaf !== null && leaf !== at) { ownFlight.current = true; setAt(leaf); }
-    setHint(null);
+    setHint(null); setStartPanel(false); setLane(null);
     setTower(id); setLead(false); setPanel(null); setRegionPanel(false);
   };
   /* A road at level 2: its self-study flow as the lens line. */
   const pickLane = (sid: string) => {
+    if (p.intercept != null) { p.intercept.section?.(sid); return; }
     const line = lines.sections.get(sid)?.line;
-    if (line === undefined || !data.stories.some((x) => x.id === line)) return;
+    if (line === undefined) return;
+    setLane(sid); setStartPanel(false);
+    if (!data.stories.some((x) => x.id === line)) return;
     setTower(null); setLead(false); setPanel(null); setRegionPanel(false); setLens('stories'); setChoice((c) => ({ ...c, stories: line }));
   };
+
+  /* -- The shell's hooks: what is chosen goes out, a followed teacher's choice comes in, the shell may steer the camera ------------------ */
+  const chosenNow: MapChosen | null = tower !== null ? { kind: 'place', id: tower }
+    : panel !== null ? { kind: panel.kind === 'path' ? 'qpath' : panel.kind, id: panel.id }
+      : lane !== null ? { kind: 'section', id: lane }
+        : regionPanel && at !== null ? { kind: 'region', id: at } : null;
+  const chosenKey = chosenNow === null ? '' : `${chosenNow.kind}:${chosenNow.id}`;
+  const onChoose = useRef(p.onChoose);
+  onChoose.current = p.onChoose;
+  const chosenSent = useRef('');
+  useEffect(() => {
+    if (chosenSent.current === chosenKey) return;
+    chosenSent.current = chosenKey;
+    onChoose.current?.(chosenNow);
+  }, [chosenKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const focusAt = p.focusOn?.at ?? 0;
+  useEffect(() => {
+    const f = p.focusOn;
+    if (f == null) return;
+    if (f.kind === 'region' && map.nodes.has(f.id)) goTo(f.id, true);
+    else if (f.kind === 'place' && map.towers.has(f.id)) pickTower(f.id);
+    else if ((f.kind === 'qpath' || f.kind === 'story' || f.kind === 'lab' || f.kind === 'lesson') && data.names.has(f.id)) openItem({ kind: f.kind === 'qpath' ? 'path' : f.kind, id: f.id });
+  }, [focusAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  useImperativeHandle(handleRef, () => ({
+    show: (kind, id) => {
+      if (kind === 'place') { if (map.towers.has(id)) pickTower(id); } else if (kind === 'region') { if (map.nodes.has(id)) goTo(id, true); } else { pickLane(id); pillars.current?.glide('section', id); }
+    },
+    glide: (kind, id) => { pillars.current?.glide(kind, id); },
+    spot: (kind, id) => pillars.current?.spot(kind, id) ?? null,
+    replay: () => { pillars.current?.replay(); },
+    fit: () => { pillars.current?.fit(); }
+  }));
 
   /* -- Panels --------------------------------------------------------------------------------------------------------------- */
   const roleText = (r: string) => t(`cogitaMapView.role.${r}`);
@@ -594,16 +678,19 @@ export function RegionsView(p: RegionsViewProps) {
         return;
       }
       case 'lane': pickLane(tg.id); return;
+      case 'start': if (!p.canLearn) return; setHint(null); setTower(null); setLead(false); setPanel(null); setRegionPanel(false); setLane(null); setStartPanel(true); return;
       case 'ground': groundTap.current(tg.x, tg.y); return;
       default:
     }
   };
   pointAt.current = (tg, box, how) => {
-    if (how === 'hover') { showHint(tg, box); return; }
+    if (how === 'hover') { if (p.intercept == null) showHint(tg, box); return; }
     const r = tg === null ? null : resolve(tg);
+    /* Selecting for a class or a contest: only towers and roads are tappable, and they go straight out. */
+    if (p.intercept != null) { if (r !== null && r.kind === 'tower') pickTower(r.id); else if (r !== null && r.kind === 'lane') pickLane(r.id); return; }
     /* A finger: the first tap on a thing shows its line, the second (on the same thing) acts. Connectors and Start only explain. */
     if (how === 'touch' && r !== null && hintText(r) !== null && (hintRef.current === null || !sameTarget(hintRef.current.target, r))) { showHint(tg, box); return; }
-    if (r !== null && (r.kind === 'connector' || r.kind === 'start')) { showHint(tg, box); return; }
+    if (r !== null && r.kind === 'connector') { showHint(tg, box); return; }
     setHint(null);
     act(r ?? tg);
   };
@@ -823,6 +910,7 @@ export function RegionsView(p: RegionsViewProps) {
           <h4>{t('cogitaRegions.pathPanel.steps')}</h4>
           {q.steps.length === 0 ? <p className="rg-note">{t('cogitaRegions.building.none')}</p>
             : <ol className="rg-rows">{q.steps.map((id) => towerRow(id, t(`cogitaRegions.look.${lookOf(id)}`)))}</ol>}
+          {p.pathExtra?.(q.id)}
           <p className="rg-state" data-rg-path-check={q.check?.kind ?? 'none'}>
             {q.check === null ? t('cogitaRegions.pathPanel.checkNone') : q.check.kind === 'slide' ? t('cogitaRegions.pathPanel.checkSlide') : t('cogitaRegions.pathPanel.checkQuestions', { count: q.check.count })}
           </p>
@@ -848,13 +936,17 @@ export function RegionsView(p: RegionsViewProps) {
       {path.map((k) => <LevelBack key={`l:${k}`} onBack={() => goTo(map.nodes.get(k)?.parent ?? null)} />)}
       {tower !== null && <LevelBack key={`t:${tower}`} onBack={() => { setTower(null); setLead(false); fly(boxOf(at)); }} />}
       {panel !== null && tower === null && <LevelBack key={`i:${panel.id}`} onBack={() => setPanel(null)} />}
+      {startPanel && <LevelBack key="start" onBack={() => setStartPanel(false)} />}
       {crumbs}
       <div className="rg-stage" data-rg-focus={at ?? ''} data-rg-item={itemKey} data-rg-focus-level={level}>
         <div className="rg-pillars" data-rg-pillars="" data-rg-towers={map.towers.size}>
           <WorldPillars ref={pillars} scene={scene} pillarWidth={p.pillarWidth} heightScale={p.heightScale} t={t} memoryKey={`${p.memoryKey ?? 'world'}:rg`} keepCamera={false}
-            regions={layer} chosen={tower} goal={p.goal} focus={focus} route={route} faint={faint} lit={stageSet}
+            regions={layer} chosen={tower} goal={p.goal} focus={focus} route={route} faint={faint} lit={stageSet ?? p.modeLit ?? null}
+            compact={p.compact === true} full={p.full === true} following={p.following === true} follow={p.follow ?? null} {...(p.onCamera === undefined ? {} : { onCamera: p.onCamera })}
+            playback={p.playback ?? null} {...(p.onPlayback === undefined ? {} : { onPlayback: p.onPlayback })} hold={p.hold === true} playAfter={p.playAfter ?? 0}
+            tasks={p.tasks ?? null} portals={p.portals ?? null} hiddenLanes={p.hiddenLanes ?? null}
             onPick={pickTower} onPickLane={pickLane}
-            towerActions={tower !== null && p.canLearn ? { place: tower, buttons: towerButtons(tower) } : null} />
+            towerActions={tower !== null && p.canLearn && p.intercept == null ? { place: tower, buttons: towerButtons(tower) } : null} />
         </div>
         {hintEl}
         <button type="button" className={`rg-legendbtn${legendOpen !== null ? ' is-on' : ''}`} aria-label={t('cogitaRegions.legend.title')} aria-expanded={legendOpen !== null} onClick={() => setLegendOpen((x) => (x === null ? 'open' : null))} data-rg-legend-btn="">?</button>
@@ -919,11 +1011,21 @@ export function RegionsView(p: RegionsViewProps) {
               {btns.map((b) => <button key={b.key} type="button" className={`wk-btn${b.line === true ? ' wk-btn-line' : ''}${b.small === true ? ' is-small' : ''}`} title={b.title} onClick={b.onClick} data-rg-action={b.key}>{b.label}</button>)}
             </div>
             <TowerLayers place={tower} />
+            {p.towerExtra?.(tower)}
           </section>
         );
       })()}
 
       {panel !== null && tower === null && itemPanel(panel)}
+
+      {startPanel && tower === null && panel === null && !regionPanel && (
+        <section className="rg-panel" aria-label={t('cogitaWorld.map.start')} data-rg-panel="start">
+          {head(t('cogitaWorld.map.start'), () => setStartPanel(false))}
+          <div className="rg-actions">
+            {(p.canLearn ? towerButtons(HOME) : []).map((b) => <button key={b.key} type="button" className={`wk-btn${b.line === true ? ' wk-btn-line' : ''}${b.small === true ? ' is-small' : ''}`} title={b.title} onClick={b.onClick} data-rg-action={b.key}>{b.label}</button>)}
+          </div>
+        </section>
+      )}
 
       {regionPanel && node !== null && tower === null && panel === null && (() => {
         const pr = progressOf(node);
@@ -982,4 +1084,4 @@ export function RegionsView(p: RegionsViewProps) {
       })()}
     </div>
   );
-}
+});

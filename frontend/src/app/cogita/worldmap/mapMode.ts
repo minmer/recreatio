@@ -173,6 +173,10 @@ interface ComposedModes {
   readonly hostData: Readonly<Record<string, string>>;
   /** Die aktiven Modi (in der Reihenfolge des Vorrangs). */
   readonly active: readonly string[];
+  /** Die Knöpfe eines Dings: alle aktiven Modi bauen die eigenen um (der unterste zuerst, der oberste zuletzt) — wie bei `towerActions`. */
+  readonly buttonsFor: (thing: MapThing, own: readonly TowerButton[]) => readonly TowerButton[];
+  /** Der Griff des ersten ausschliessenden Modus (Wahl für eine Klasse, für Zawody): Türme und Wege gehen dorthin; sonst `null`. */
+  readonly intercept: { readonly place?: (id: string) => void; readonly section?: (id: string) => void } | null;
 }
 
 const DRAW_KEYS: readonly (keyof MapDraw)[] = ['scene', 'route', 'faint', 'chosen', 'focus', 'marks', 'lit', 'goal', 'tasks', 'chosenSign', 'under', 'towerActions', 'startAction', 'hiddenLanes'];
@@ -251,6 +255,13 @@ export function composeModes(list: readonly (MapMode | null | undefined)[]): Com
     suppress: { tour: any('tour'), invite: any('invite'), side: any('side'), playback: any('playback'), hover: any('hover'), full: any('full') },
     hostClass: modes.map((m) => m.hostClass).filter((c): c is string => c !== undefined && c !== '').join(' '),
     hostData: Object.assign({}, ...modes.map((m) => m.hostData ?? {})) as Record<string, string>,
-    active: modes.map((m) => m.id)
+    active: modes.map((m) => m.id),
+    buttonsFor: (thing, own) => [...modes].reverse().reduce<readonly TowerButton[]>((acc, m) => (m.buttons === undefined ? acc : m.buttons(thing, acc)), own),
+    intercept: ((): ComposedModes['intercept'] => {
+      const m = modes.find((x) => x.exclusive === true);
+      if (m === undefined) return null;
+      const place = m.pick?.place, section = m.pick?.section;
+      return { ...(place === undefined ? {} : { place: (id: string) => place(id) }), ...(section === undefined ? {} : { section }) };
+    })()
   };
 }
