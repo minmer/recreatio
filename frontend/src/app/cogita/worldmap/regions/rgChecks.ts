@@ -6,8 +6,11 @@
  *   unknownRef      a reference in mapHints (any depth, with its path) names nothing of the right kind in this world
  *   regionEmpty     a region whose towers and areas hold no tower of the map (not drawn)
  *   towerTwice      a tower listed directly in two regions at the same depth (the first listing wins)
- *   regionLoose     a region whose towers barely need each other: under 80 % of their prerequisites stay inside (≥ 3 counted);
- *                   names the towers that pull outward. A sub-region counts only prerequisites inside its parent.
+ *   regionLoose     a region (≥ 5 towers) whose towers hardly need each other: under 0.2 prerequisites per tower stay inside it
+ *                   (2026-12-18: no longer "under 80 % stay inside" — a prerequisite into an EARLIER sibling region is the normal
+ *                   build of a subject and is never reported)
+ *   regionLater     a tower that needs a tower of a LATER sibling region (the list order is the order of the build)
+ *   regionCycle     sibling regions that need each other in a circle
  *   storyNoTowers   an episode that links no tower of the map (no route)
  *   storyRoleTwice  a tower in two role lists of one story (the first role wins: required › refreshed › taught › story)
  *   storySideNeeded a "story" (side knowledge) tower that a taught or refreshed tower of the same story needs
@@ -21,7 +24,7 @@ import { t } from '../../../core/i18n';
 import { hintRefs, HINT_DEPTH, NO_HINTS, ROLE_KEYS, type HintWant, type MapHints, type RegionHint } from './rgHints';
 import { storyOf, type LayersInput } from './rgLayers';
 
-export const VIEW_CHECKS = ['unknownRef', 'regionEmpty', 'towerTwice', 'regionLoose', 'storyNoTowers', 'storyRoleTwice', 'storySideNeeded', 'labNoPlace', 'pathNoTowers', 'lessonNoTowers'] as const;
+export const VIEW_CHECKS = ['unknownRef', 'regionEmpty', 'towerTwice', 'regionLoose', 'regionLater', 'regionCycle', 'storyNoTowers', 'storyRoleTwice', 'storySideNeeded', 'labNoPlace', 'pathNoTowers', 'lessonNoTowers'] as const;
 export type ViewCheckCode = (typeof VIEW_CHECKS)[number];
 
 export interface ViewWarning {
@@ -43,10 +46,9 @@ export interface ViewCheckInput extends LayersInput {
   readonly label?: (id: string) => string;
 }
 
-/** Below this share of prerequisites inside, a region is loose. */
-export const COHESION = 0.8;
-/** Fewer counted prerequisites than this: no judgement. */
-const COHESION_MIN = 3;
+/** A region is loose when fewer than this many prerequisites per tower stay inside it (and it holds at least LOOSE_MIN_TOWERS towers). */
+export const LOOSE_PER_TOWER = 0.2;
+const LOOSE_MIN_TOWERS = 5;
 const NAMED_MAX = 6;
 
 const uniq = (xs: readonly string[]): string[] => [...new Set(xs)];
@@ -119,24 +121,55 @@ export function viewChecks(input: ViewCheckInput): ViewWarning[] {
       else add('towerTwice', { tower: name(tw), first: had.path }, [tw], `${n.path}.towers[${j}]`);
     });
   }
+  /* A region whose towers hardly need each other: under LOOSE_PER_TOWER prerequisites inside per tower (from LOOSE_MIN_TOWERS towers). */
   nodes.forEach((n, i) => {
     const inside = under[i]!;
-    const scope = n.parent < 0 ? null : under[n.parent]!;
-    let total = 0;
-    let kept = 0;
-    const pulling = new Map<string, number>();
-    for (const tower of inside) {
-      for (const p of input.needs(tower)) {
-        if (!input.isTower(p) || (scope !== null && !scope.has(p))) continue;
-        total += 1;
-        if (inside.has(p)) kept += 1;
-        else pulling.set(tower, (pulling.get(tower) ?? 0) + 1);
+    if (inside.size < LOOSE_MIN_TOWERS) return;
+    let edges = 0;
+    for (const tower of inside) for (const p of input.needs(tower)) if (inside.has(p)) edges += 1;
+    if (edges / inside.size >= LOOSE_PER_TOWER) return;
+    add('regionLoose', { name: n.hint.name, towers: inside.size, edges }, [...inside], n.path);
+  });
+  /*
+    Order between sibling regions (the order of the list is the order of the build). A prerequisite into an EARLIER sibling is the normal
+    build of a subject — never reported. Reported: a prerequisite into a LATER sibling, and regions that need each other in a circle.
+  */
+  const groups = new Map<number, number[]>();
+  nodes.forEach((n, i) => groups.set(n.parent, [...(groups.get(n.parent) ?? []), i]));
+  for (const sib of groups.values()) {
+    if (sib.length < 2) continue;
+    const towerAt = new Map<string, number>();
+    for (const s of sib) for (const tw of under[s]!) if (!towerAt.has(tw)) towerAt.set(tw, s);
+    /* needs[a][b]: the towers of sibling a that need a tower of sibling b. */
+    const needs = new Map<string, string[]>();
+    for (const a of sib) {
+      for (const tw of under[a]!) {
+        for (const p of input.needs(tw)) {
+          const b = towerAt.get(p);
+          if (b !== undefined && b !== a) needs.set(`${a}>${b}`, [...(needs.get(`${a}>${b}`) ?? []), tw]);
+        }
       }
     }
-    if (total < COHESION_MIN || kept / total >= COHESION) return;
-    const towers = [...pulling.entries()].sort((a, b) => b[1] - a[1] || (name(a[0]) < name(b[0]) ? -1 : 1)).map(([x]) => x);
-    add('regionLoose', { name: n.hint.name, pct: Math.round((kept / total) * 100), list: list(towers) }, towers, n.path);
-  });
+    if (needs.size === 0) continue;
+    const reach = new Set<string>(needs.keys());
+    for (const k of sib) for (const a of sib) for (const b of sib) if (a !== b && reach.has(`${a}>${k}`) && reach.has(`${k}>${b}`)) reach.add(`${a}>${b}`);
+    const cyclic = (a: number, b: number): boolean => reach.has(`${a}>${b}`) && reach.has(`${b}>${a}`);
+    const done = new Set<number>();
+    for (const a of sib) {
+      if (done.has(a)) continue;
+      const ring = sib.filter((b) => b === a || cyclic(a, b));
+      if (ring.length < 2) continue;
+      for (const b of ring) done.add(b);
+      add('regionCycle', { list: ring.map((b) => `"${nodes[b]!.hint.name}"`).join(', ') }, uniq(ring.flatMap((b) => [...under[b]!])), nodes[ring[0]!]!.path);
+    }
+    for (const a of sib) {
+      for (const b of sib) {
+        const pulled = needs.get(`${a}>${b}`);
+        if (pulled === undefined || sib.indexOf(b) < sib.indexOf(a) || cyclic(a, b)) continue;
+        add('regionLater', { name: nodes[a]!.hint.name, later: nodes[b]!.hint.name, list: list(uniq(pulled)) }, uniq(pulled), nodes[a]!.path);
+      }
+    }
+  }
 
   /* -- Stories ------------------------------------------------------------------------------------------------------------- */
   for (const ep of input.episodes ?? []) {

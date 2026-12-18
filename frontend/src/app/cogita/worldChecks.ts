@@ -47,7 +47,10 @@ import { RECOMMENDED_LEVELS } from './worldmap/wmRuns';
 import type { Lines, World, WmIssue } from './worldmap/wmTypes';
 import { trimmed as str } from '../core/jsonKit';
 import { unitOf } from './variants';
-import { boundQuestionIds, layerFindings, type LayerMedia } from './layers/layerChecks';
+import { boundQuestionIds, hasCorrectAnswer, layerFindings, type LayerMedia } from './layers/layerChecks';
+import { readEpisode } from './layers/layers';
+import { readWorkspace, taskItems, tasksOf } from './workspace/workspace';
+import { readModelSettings } from './worldmap/model/settings';
 
 export type CheckWeight = 'must' | 'should' | 'info';
 
@@ -524,6 +527,53 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
       }),
       fix: t('worldChecks.world.dimensions.fix')
     });
+  }
+
+  /*
+    -- 2026-12-18 (Weltmodell, spec B9) — was das Modell braucht, damit es etwas zu zeigen hat ----------------------------------------
+    helper.noTowers   eine Helfergruppe (`settings.helpers`), deren Geschichten keinen Turm der Karte verlinken (keine Route)
+    fortress.noCheck  ein Arkusz (Festung), dessen Aufgaben der Computer nicht prüft: keine Frage mit richtiger Antwort UND Gruppe
+    question.noPath   ein Turm mit Fragen, durch den kein Pfad führt (keine Erklärung — nur wo die Welt sonst Pfade hat)
+  */
+  const model = readModelSettings(lib.settingsEntry()?.data);
+  const episodeDocs = new Map(lib.docs('episode').map((d) => [d.id, d] as const));
+  model.value.helpers.forEach((h, i) => {
+    const towers = new Set<string>();
+    let found = 0;
+    for (const sid of h.stories) {
+      const id = episodeDocs.has(sid) ? sid : lib.byImportRef(sid.replace(/^@/, ''), 'episode')?.id ?? sid;
+      const d = episodeDocs.get(id);
+      if (d === undefined) continue;
+      found += 1;
+      const ep = readEpisode(d.id, d.data);
+      for (const x of [...ep.towers, ...ep.segments.flatMap((s) => s.links.towers), ...ep.markers.flatMap((m) => m.links.towers)]) if (isPlace(x)) towers.add(x);
+    }
+    if (towers.size === 0) add({ code: 'helper.noTowers', weight: 'should', message: t('worldChecks.helper.noTowers.message', { name: quoted(h.name), count: h.stories.length, found }), fix: t('worldChecks.helper.noTowers.fix'), entity: { id: `helper:${i}`, name: `settings.helpers[${i}]`, label: h.name } });
+  });
+  for (const d of lib.docs('worksheet')) {
+    if (!lib.isOwn(d.id)) continue;
+    const ws = readWorkspace(d.id, d.data);
+    const tasks = tasksOf(ws);
+    const checked = (id: string): boolean => { const q = byId.get(id) ?? lib.entity(id); return q !== undefined && q.kinds.includes('question') && hasCorrectAnswer(q.data) && str(q.data.group) !== ''; };
+    const loose = tasks.filter((k) => !taskItems(ws, k).some((c) => c.kind === 'question' && checked(c.question)));
+    if (tasks.length > 0 && loose.length === 0) continue;
+    const doc = lib.docs('worksheet').find((x) => x.id === d.id);
+    const lasting = str(doc?.data._ref);
+    add({
+      code: 'fortress.noCheck', weight: 'should',
+      message: tasks.length === 0 ? t('worldChecks.fortress.noCheck.messageNone', { name: quoted(ws.name) }) : t('worldChecks.fortress.noCheck.message', { name: quoted(ws.name), count: loose.length, total: tasks.length, list: listOf(loose.map((k) => quoted(k.title || k.id))) }),
+      fix: t('worldChecks.fortress.noCheck.fix'), entity: { id: d.id, name: `@${lasting === '' ? d.id : lasting}`, label: ws.name }
+    });
+  }
+  if (lines.lines.size > 0) {
+    const onPath = new Set<string>();
+    for (const line of lines.lines.values()) for (const s of line.stops) onPath.add(s);
+    for (const place of world.places.values()) {
+      const asked = [...new Set(place.cards.map(questionOfCard).filter((x): x is string => x !== undefined && byId.has(x) && isQuestion(x) && !bound.has(x) && readUse(byId.get(x)!.data.use) !== 'lesson'))];
+      if (asked.length === 0 || onPath.has(place.id)) continue;
+      const tower = ref(place.id);
+      add({ code: 'question.noPath', weight: scenes ? 'info' : 'should', message: t('worldChecks.question.noPath.message', { name: quoted(tower.label), count: asked.length }), fix: t('worldChecks.question.noPath.fix'), entity: tower, tower });
+    }
   }
 
   /* -- Die Stufen (I7: die Empfehlung, keine Regel) ----------------------------------------------------------------------------------- */

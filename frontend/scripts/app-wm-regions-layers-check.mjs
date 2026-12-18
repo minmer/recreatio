@@ -151,16 +151,23 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
 /* -- 5. Checks ----------------------------------------------------------------------------------------------------------------- */
 {
   const codes = (input) => C.viewChecks({ ...world, ...input }).map((w) => w.code);
-  /* B = d, e, f, g: g needs c (outside) and e → 3 of 4 inside = 75 %: loose, g pulls outward. */
-  const loose = { regions: [{ name: 'A', towers: ['a', 'b', 'c'] }, { name: 'B', towers: ['d', 'e', 'f', 'g'] }] };
-  const w = C.viewChecks({ ...world, hints: H.readMapHints(loose), rawHints: loose, label: (id) => `@${id}` }).filter((x) => x.code === 'regionLoose');
-  check('regionLoose: under 80 % inside — the region and the towers pulling outward are named', [w.length, w[0]?.path, w[0]?.ids, w[0]?.message],
-    [1, 'mapHints.regions[1]', ['g'], 'Map view: the towers of the region "B" (mapHints.regions[1]) barely need each other — only 75 % of their prerequisites stay inside (aim: 80 %). Pulling outward: @g.']);
-  const tight = { regions: [{ name: 'A', towers: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], regions: [{ name: 'A1', towers: ['a', 'b'] }, { name: 'A2', towers: ['d', 'e', 'f'] }] }, { name: 'B', towers: ['h'] }] };
-  check('regionLoose: silent when ≥ 80 % stay inside or fewer than 3 prerequisites count', codes({ hints: H.readMapHints(tight), rawHints: tight }), []);
-  const sub = { regions: [{ name: 'All', towers: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], regions: [{ name: 'Inner', towers: ['b', 'c', 'g'] }] }] };
-  check('regionLoose: a sub-region counts only prerequisites inside its parent (b←a, g←e outside it, c←b, g←c inside: 50 %)',
-    C.viewChecks({ ...world, hints: H.readMapHints(sub), rawHints: sub }).filter((x) => x.code === 'regionLoose').map((x) => [x.path, x.ids]), [['mapHints.regions[0].regions[0]', ['b', 'g']]]);
+  const region = (regions, over = {}) => { const raw = { regions }; return C.viewChecks({ ...world, ...over, hints: H.readMapHints(raw), rawHints: raw, label: (id) => '@' + id }); };
+  const byCode = (list, code) => list.filter((x) => x.code === code);
+  /* 2026-12-18 — the old rule (under 80 % of the prerequisites stay inside) is gone: g (in B) needs c (in A, the EARLIER region) — normal, silent. */
+  const build = [{ name: 'A', towers: ['a', 'b', 'c'] }, { name: 'B', towers: ['d', 'e', 'f', 'g'] }];
+  check('regions: a prerequisite into an EARLIER sibling region (B builds on A) is no error — nothing is reported', region(build).map((x) => x.code), []);
+  const later = byCode(region([build[1], build[0]]), 'regionLater');
+  check('regionLater: the list in the other order — g needs c of the LATER region; region, tower and path named', [later.length, later[0]?.path, later[0]?.ids, later[0]?.message],
+    [1, 'mapHints.regions[0]', ['g'], 'Map view: in the region "B" (mapHints.regions[0]) the towers @g need towers of the later region "A" — put the regions in the order of the build, or move the prerequisite.']);
+  const ring = byCode(region(build, { needs: (id) => (id === 'a' ? ['g'] : NEEDS[id] ?? []) }), 'regionCycle');
+  check('regionCycle: A needs B and B needs A — one message, and no regionLater for the pair', [ring.length, ring[0]?.path, region(build, { needs: (id) => (id === 'a' ? ['g'] : NEEDS[id] ?? []) }).map((x) => x.code)],
+    [1, 'mapHints.regions[0]', ['regionCycle']]);
+  const flat = byCode(region([{ name: 'Flat', towers: ['a', 'c', 'h', 'e', 'f'] }]), 'regionLoose');
+  check('regionLoose: 5 towers and no prerequisite inside — named with the counts', [flat.length, flat[0]?.path, flat[0]?.message],
+    [1, 'mapHints.regions[0]', 'Map view: the towers of the region "Flat" (mapHints.regions[0]) hardly need each other — 0 prerequisites inside for 5 towers. A region is a group that is built up together: link the towers that build on each other, or split the region.']);
+  check('regionLoose: silent for a connected region and for fewer than 5 towers', [byCode(region([{ name: 'All', towers: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }]), 'regionLoose').length, byCode(region([{ name: 'S', towers: ['a', 'd', 'h'] }]), 'regionLoose').length], [0, 0]);
+  const nested = [{ name: 'All', towers: ['h'], regions: [build[1], build[0]] }];
+  check('regionLater: also between sub-regions (path of the nested region)', byCode(region(nested), 'regionLater').map((x) => x.path), ['mapHints.regions[0].regions[0]']);
   check('storyNoTowers: an episode that links no tower', codes({ episodes: [{ id: 'E2', name: 'Empty', parts: [{ id: 's1', name: 'x', towers: ['zz'] }], checkpoints: [], towers: [] }] }), ['storyNoTowers']);
   const roles = H.readMapHints({ stories: [{ of: 'EP', required: ['e'], taught: ['e', 'g'], story: ['c'] }] });
   check('storyRoleTwice and storySideNeeded: a tower in two roles; side knowledge needed by a taught tower',
@@ -172,7 +179,7 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
   check('labNoPlace: silent with "at"', codes({ hints: H.readMapHints({ at: [{ of: 'LAB', tower: 'a' }] }), labs: [{ ...lab, towers: [], review: [] }] }), []);
   check('pathNoTowers / lessonNoTowers', codes({ paths: [{ id: 'P', name: 'P', promise: '', steps: ['zz'], anchors: [], check: null }], lessons: [{ id: 'S', name: 'S', items: [{ id: 'i', label: '', towers: [] }] }] }), ['pathNoTowers', 'lessonNoTowers']);
   check('pathNoTowers: silent when it has steps the map places elsewhere (flows, episodes)', codes({ paths: [{ id: 'P', name: 'P', promise: '', steps: [], anchors: [], otherSteps: 1, check: null }] }), []);
-  check('every check code has a text in en, de and pl', C.VIEW_CHECKS.length, 10);
+  check('every check code has a text in en, de and pl', C.VIEW_CHECKS.length, 12);
 }
 
 /* -- 6. Import: the example world, and a broken copy ---------------------------------------------------------------------------- */
@@ -215,14 +222,28 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
   check('import check: no generic "field missing" warning for mapHints (the view warning says it)', (bad.warnings ?? []).some((w) => /mapHints/.test(w) && !/^Map (view|hints)/.test(w)), false);
 
   /* A loose region, an episode without towers and a lab without a place — as import warnings. */
-  const loose = hintsOf({ regions: [{ name: 'Kwasy osobno', towers: ['@rx/ph', '@rx/kwasy', '@rx/zasady', '@rx/rozpuszczalnosc'] }, { name: 'Reszta', areas: ['@rx/dzial-materia'] }] });
+  const loose = hintsOf({ regions: [{ name: 'Roztwory osobno', towers: ['@rx/rozpuszczalnosc', '@rx/stezenie'] }, { name: 'Reszta', areas: ['@rx/dzial-materia'] }] });
   const lw = (await M.checkKnowledge({
     ...loose,
     episodes: [...example.episodes, { ref: '@rx/ep/pusty', name: 'Pusty odcinek', kind: 'story', segments: [{ id: 's1', name: 'Nic', text: 'Bez wież.' }] }],
     worksheets: [...example.worksheets, { ref: '@rx/ark/pusty', name: 'Puste laboratorium', phases: [{ id: 'p1', name: 'Nic', tasks: [{ id: 't1', title: 'Nic', text: 'Bez wież.' }] }] }]
   })).warnings ?? [];
-  check('import check: a loose region names the towers that pull outward', lw.some((w) => w.includes('region "Kwasy osobno"') && w.includes('@rx/ph')), true);
+  check('import check: a region listed BEFORE the one it builds on names the towers that need the later region', lw.some((w) => w.includes('region "Roztwory osobno"') && w.includes('@rx/rozpuszczalnosc') && w.includes('later region "Reszta"')), true);
   check('import check: an episode without towers and a lab without a place are named', [lw.some((w) => w.includes('episode "Pusty odcinek" links no tower')), lw.some((w) => w.includes('lab "Puste laboratorium" links no tower'))], [true, true]);
+  /* 2026-12-18 — the world model's settings (ranks, helpers, figures): read by `readModelSettings`, said with their path; unresolved "@name" by the generic warning. */
+  const model = {
+    ranks: { thresholds: [25, 60, 90], names: { pl: ['Rekrut', 'Łącznik', 'Żołnierz', 'Dowódca'] }, graceDays: 7, core: ['@rx/ph'] },
+    helpers: [{ name: 'Sowa', stories: ['@rx/ep/czajnik'], freedBy: '@rx/ep/czajnik' }], figures: { knights: true, defenders: false }
+  };
+  const withModel = async (m) => M.checkKnowledge({ ...example, settings: [{ mapHints: base, ...m }] });
+  const good = await withModel(model);
+  check('import check: the documented world-model settings — no error and no warning', [good.errors ?? [], good.warnings ?? []], [[], []]);
+  const wm = (await withModel({ ranks: { thresholds: [60, 25, 90], names: { pl: ['a'], xx: ['a', 'b', 'c', 'd'] }, graceDays: -1, extra: 1, core: ['@rx/nie-ma'] }, helpers: [{ name: 'X', stories: ['@rx/ep/czajnik'], freedBy: '@rx/ep/pusty' }, { stories: [] }], figures: { knights: 'yes' } })).warnings ?? [];
+  const has = (...parts) => wm.some((w) => parts.every((x) => w.includes(x)));
+  check('import check: every world-model problem is named with its path', [
+    has('settings.ranks.thresholds'), has('settings.ranks.names.pl'), has('settings.ranks.names.xx'), has('settings.ranks.graceDays'), has('settings.ranks.extra'),
+    has('settings.helpers.0.freedBy'), has('settings.helpers.1.stories'), has('settings.figures.knights'), has('rx/nie-ma')
+  ], [true, true, true, true, true, true, true, true, true]);
 }
 
 await rm(workspace, { recursive: true, force: true });

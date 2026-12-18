@@ -59,6 +59,7 @@ import { crossImportWarnings } from './worldsImport';
 import { impliedImportWarnings, impliedSettingsIn } from './impliedImport';
 import { hintRefs, mapHintsProblems } from './worldmap/regions/rgHints';
 import { mapViewImportWarnings } from './worldmap/regions/rgImport';
+import { readModelSettings } from './worldmap/model/settings';
 import { variantImportWarnings } from './variantsImport';
 import { readGroup, refList } from './variants';
 import { blocksImport, layerProblems, stampsFor, type LayerMedia } from './layers/layerChecks';
@@ -309,7 +310,7 @@ const PRIVATE_KEYS: ReadonlySet<string> = new Set(['marks', 'correctness', 'know
 /* 2026-11-05 (Prompt 24) — dazu der bleibende Name der Baza ("handle") und die anderen Welten, auf die sie verweist ("worlds"). */
 /* 2026-11-15 — dazu "purpose": eine Baza als Wissen eines Werks (scriptorium/work/). */
 /* 2026-12-04 — dazu "implied" (Mitgewusst, `implied.ts`). */
-const SETUP_SETTINGS = ['sources', 'dependencies', 'tags', 'motivation', 'dailyGoal', 'rewards', 'offline', 'joinPage', 'language', 'handle', 'worlds', 'levelsSetup', 'purpose', 'implied', 'audience', 'mapHints'] as const;
+const SETUP_SETTINGS = ['sources', 'dependencies', 'tags', 'motivation', 'dailyGoal', 'rewards', 'offline', 'joinPage', 'language', 'handle', 'worlds', 'levelsSetup', 'purpose', 'implied', 'audience', 'mapHints', 'ranks', 'helpers', 'figures'] as const;
 
 /** Die Schlüssel eines Objekts unter „fields" sind Feldnamen eines Rodzaju (ein Formularz: „answers") — Bau, sie bleiben. */
 const withoutPrivate = (v: unknown, named = false): unknown => {
@@ -1111,6 +1112,8 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
       for (const pr of mapHintsProblems(rest.mapHints)) warnings.push(pr.kind === 'notObject' ? t('cogitaData.import.mapHints.notObject') : pr.kind === 'badValue' ? t('cogitaData.import.mapHints.badValue', { key: pr.key, where: pr.where, value: pr.value }) : t('cogitaData.import.mapHints.unknownKey', { key: pr.key, where: pr.where }));
       /* 2026-12-18 — "@name" in mapHints that names nothing (at any depth, with its path); a wrong kind is said by `rgImport.ts` after the plan. */
       for (const hr of hintRefs(rest.mapHints)) if (hr.ref.startsWith('@') && resolveDocRef(hr.ref.slice(1), [hr.path.slice(hr.path.lastIndexOf('.') + 1).replace(/\[\d+\]$/, '')]) === null) warnings.push(t('cogitaMapView.check.unknownRef', { ref: hr.ref, path: hr.path, want: t(`cogitaMapView.want.${hr.want}`) }));
+      /* 2026-12-18 — the world model's keys (`worldmap/model/settings.ts`): ranks, helpers, figures. All optional; every problem is named with its path (an unresolved "@name" is said above). */
+      for (const pr of readModelSettings(rest).problems) warnings.push(t(`cogitaData.import.worldModel.${pr.code}`, { path: `settings.${pr.path}` }));
       const had = lib.settingsEntry();
       docs.push({ id: had?.id ?? id, kind, data: { ...(had?.data ?? {}), ...data }, isNew: had === undefined });
       continue;
@@ -2201,6 +2204,7 @@ ${t('cogitaDataFormat.course.head.s18')}
 ${t('cogitaDataFormat.course.head.s19')}
 ${t('cogitaDataFormat.course.head.s19Audience')}
 ${t('cogitaDataFormat.course.head.s19MapHints')}
+${t('cogitaDataFormat.course.head.s19WorldModel')}
 ${t('cogitaDataFormat.course.head.s20')}
 
 ${t('cogitaDataFormat.course.head.s21')}

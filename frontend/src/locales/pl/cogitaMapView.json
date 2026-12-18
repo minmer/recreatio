@@ -39,12 +39,14 @@
     "unknownRef": "Widok mapy: „{ref}” w {path} nie jest {want} tego świata — pominięte.",
     "regionEmpty": "Widok mapy: region „{name}” ({path}) nie zawiera żadnej wieży mapy — nie jest rysowany.",
     "towerTwice": "Widok mapy: wieża {tower} jest wymieniona ponownie w {path} na tym samym poziomie — liczy się pierwsze wymienienie ({first}).",
-    "regionLoose": "Widok mapy: wieże regionu „{name}” ({path}) prawie się nawzajem nie wymagają — tylko {pct} % ich wymagań zostaje w środku (cel: 80 %). Ciągną na zewnątrz: {list}.",
+    "regionLoose": "Widok mapy: wieże regionu „{name}” ({path}) prawie się nawzajem nie wymagają — {edges} wymagań w środku przy {towers} wieżach. Region buduje się razem: połącz wieże, które na sobie bazują, albo podziel region.",
     "storyNoTowers": "Widok mapy: odcinek „{name}” nie linkuje żadnej wieży mapy — nie pojawia się jako trasa.",
     "storyRoleTwice": "Widok mapy: w opowieści „{name}” wieża {tower} jest jednocześnie {first} i {second} — liczy się {first}.",
     "storySideNeeded": "Widok mapy: w opowieści „{name}” wieża poboczna {side} jest wymagana przez {tower} — wiedza z opowieści nigdy nie jest wymaganiem; oznacz ją jako wymaganą albo odświeżaną.",
     "labNoPlace": "Widok mapy: laboratorium „{name}” nie linkuje żadnej wieży i nie ma „at” — nie ma miejsca na mapie.",
     "pathNoTowers": "Widok mapy: droga do pytania „{name}” nie ma wieży ani w krokach, ani w kotwicach — nie ma drogowskazu na mapie.",
-    "lessonNoTowers": "Widok mapy: lekcja „{name}” nie linkuje żadnej wieży — nie pojawia się jako trasa."
+    "lessonNoTowers": "Widok mapy: lekcja „{name}” nie linkuje żadnej wieży — nie pojawia się jako trasa.",
+    "regionLater": "Widok mapy: w regionie „{name}” ({path}) wieże {list} wymagają wież późniejszego regionu „{later}” — ułóż regiony w kolejności budowy albo przenieś wymaganie.",
+    "regionCycle": "Widok mapy: regiony {list} wymagają się nawzajem w kółko (od {path}) — region może bazować tylko na wcześniejszych."
   }
 }

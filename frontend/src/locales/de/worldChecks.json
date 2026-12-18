@@ -33,6 +33,10 @@
     "noExplainSlide": {
       "message": "{name}: nicht mit der Folie verbunden, die sie erklärt.",
       "fix": "Die Folie (oder Folien), die es lehrt, in „explain“ nennen: nach der Antwort lässt sie sich von der Frage aus öffnen, auch in Wiederholungen."
+    },
+    "noPath": {
+      "message": "Turm {name}: seine {count} Fragen stehen auf keinem Erklärpfad dieser Welt — nichts lehrt sie.",
+      "fix": "Führe einen Pfad durch den Turm (ein Schritt show, dann die Frage) oder gib seinen Fragen eine erklärende Folie mit „explain“."
     }
   },
   "tower": {
@@ -579,6 +583,19 @@
     "imageNoAlt": {
       "message": "{doc}, {at}: ein Bild ohne „alt“ ({list}).",
       "fix": "Sag in „alt“, was das Bild zeigt — für Lernende, die es nicht sehen, und wenn es nicht lädt."
+    }
+  },
+  "helper": {
+    "noTowers": {
+      "message": "Helfergruppe {name}: ihre {count} Geschichten ({found} gefunden) verlinken keinen Turm der Karte — der Helfer hat keine Route und nichts zu befreien.",
+      "fix": "Verlinke Türme in den Geschichten (Segmente, Marken, „towers“ der Episode) oder nenne die richtigen Episoden in settings.helpers[].stories."
+    }
+  },
+  "fortress": {
+    "noCheck": {
+      "message": "Festung {name}: {count} von {total} Aufgaben kann der Computer nicht prüfen ({list}) — daraus kann kein Siegel und kein Verteidiger kommen.",
+      "messageNone": "Festung {name} hat keine Aufgaben — daraus kann kein Siegel und kein Verteidiger kommen.",
+      "fix": "Binde jede Aufgabe an eine Frage mit richtiger Antwort (scope „worksheet“: Schritte, final oder Formel) und gib ihr eine Gruppe — die Gruppe ist der Verteidiger, ihr Turm das Siegel."
     }
   }
 }

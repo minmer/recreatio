@@ -35,12 +35,14 @@
     "unknownRef": "Kartenansicht: „{ref}“ unter {path} ist {want} dieser Welt — übergangen.",
     "regionEmpty": "Kartenansicht: die Region „{name}“ ({path}) enthält keinen Turm der Karte — sie wird nicht gezeichnet.",
     "towerTwice": "Kartenansicht: der Turm {tower} steht unter {path} noch einmal auf derselben Ebene — die erste Nennung ({first}) gilt.",
-    "regionLoose": "Kartenansicht: die Türme der Region „{name}“ ({path}) brauchen einander kaum — nur {pct} % ihrer Voraussetzungen liegen innen (Ziel: 80 %). Nach aussen ziehen: {list}.",
+    "regionLoose": "Kartenansicht: die Türme der Region „{name}“ ({path}) brauchen einander kaum — {edges} Voraussetzungen innen bei {towers} Türmen. Eine Region wird gemeinsam aufgebaut: verbinde die Türme, die aufeinander aufbauen, oder teile die Region.",
     "storyNoTowers": "Kartenansicht: die Folge „{name}“ verlinkt keinen Turm der Karte — sie erscheint nicht als Route.",
     "storyRoleTwice": "Kartenansicht: in der Geschichte „{name}“ ist der Turm {tower} zugleich {first} und {second} — {first} gilt.",
     "storySideNeeded": "Kartenansicht: in der Geschichte „{name}“ braucht {tower} den Nebenturm {side} — Nebenwissen ist nie Voraussetzung; mach ihn vorausgesetzt oder aufgefrischt.",
     "labNoPlace": "Kartenansicht: das Labor „{name}“ verlinkt keinen Turm und hat kein „at“ — es hat keinen Platz auf der Karte.",
     "pathNoTowers": "Kartenansicht: der Fragenweg „{name}“ hat keinen Turm als Schritt oder Anker — er hat keinen Wegweiser auf der Karte.",
-    "lessonNoTowers": "Kartenansicht: die Stunde „{name}“ verlinkt keinen Turm — sie erscheint nicht als Route."
+    "lessonNoTowers": "Kartenansicht: die Stunde „{name}“ verlinkt keinen Turm — sie erscheint nicht als Route.",
+    "regionLater": "Kartenansicht: in der Region „{name}“ ({path}) brauchen die Türme {list} Türme der späteren Region „{later}“ — ordne die Regionen in der Reihenfolge des Aufbaus oder verschiebe die Voraussetzung.",
+    "regionCycle": "Kartenansicht: die Regionen {list} brauchen einander im Kreis (ab {path}) — eine Region darf nur auf frühere aufbauen."
   }
 }

@@ -348,6 +348,33 @@ Rules that keep the world good:
 - **Classes.** A class sub-world (a view with `forClass` and `landscape.only`) makes its students load only the towers given to the class plus, greyed, what those require — they get no picker. It orders what students see and load; it is not a protection.
 - **The index** (doc kind `worldindex`, sealed like every entry; the server never sees parts or tags) is built automatically by an author's browser — 45 s after a save or import, or when an author opens the whole world and it is missing or stale. Never put it into an import; it is not in exports nor in `get_knowledge_setup`. Things referenced by more than 12 towers and all tag entities count as shared (always loaded).
 
+## 1.8a The world model: one measure, ranks, attack, fortress, helpers (18 December 2026)
+
+The app computes everything the learner sees on the map — tower level, fading, region share, rank, attack, situations — from **one measure: evidence per question group**. It is never stored as a verdict; the map, the rank and the situations cannot contradict each other. You write the world as before; this section says what the model reads from it.
+
+- **What counts as evidence.** Fresh right answers on a tower's questions, per question group (variants of one question are one group). **What never counts:** answers on the tower's **own** explanation path (one can page back there; they only start the review clock), class votes and class predictions (`"use": "lesson"`, `"predict": true`). So a tower is conquered only by proof elsewhere — in an attack, a battle, a review or a fortress — never by clicking through its path. Levels keep the rules of 1.3 (level 1 from 75 %, level 2 from 90 %), now from fresh evidence; a conquered tower stores until when its level holds and then fades.
+- **Region.** Its share is weighted by effort (high towers count more): not discovered, discovered, mastered. It shows how many towers are attackable now (all prerequisites conquered). A prerequisite into an **earlier** sibling region is the normal build of a subject, not an error; `get_world_checks` and the import warn only for a prerequisite into a **later** sibling region, regions that need each other in a circle, and a region of 5 or more towers whose towers hardly need each other.
+- **Ranks** read a region: 1 under the first threshold; 2 from it and every core tower started; 3 from the second and every core tower conquered; 4 from the third and the region's fortress solved (a region without a fortress reaches 4 at the third threshold). Never awarded, computed, and a rank **wobbles** for `graceDays` before it drops. Core towers are computed (the towers most others build on); mark more with `ranks.core`. Settings, all optional:
+
+```json
+{"settings": {
+  "ranks": {"thresholds": [25, 60, 90],
+            "names": {"pl": ["Rekrut", "Łącznik", "Żołnierz", "Dowódca"]},
+            "graceDays": 7, "core": ["@kwasy"]},
+  "helpers": [{"name": "Sowa", "stories": ["@odc-1", "@odc-2"], "freedBy": "@odc-1"}],
+  "figures": {"knights": true, "defenders": false}
+}}
+```
+
+`thresholds`: three ascending shares (1–100) for ranks 2–4. `names`: four names per language `en`/`de`/`pl` (or one list of four for all) — in a history world "Rekrut, Łącznik, Żołnierz, Dowódca"; conditions never change. `graceDays` 0–60. Problems and unresolved `@refs` are reported by `check_import` with their path (`settings.ranks.thresholds`, `settings.helpers[0].freedBy`).
+- **Two buttons per region: Trenuj and Atakuj.** *Trenuj* picks the towers just above the learner's rank and leads through their explanation paths — so write good explanation paths (1.6). *Atakuj* is placement and conquest in one: **about 12–20 questions whatever the size of the region**; in big regions first one question per subregion, then deeper where it is unsure. A right answer is evidence for the tower and its prerequisites and the next question goes higher; a wrong one goes one level down. Before it starts, the learner rates himself ("jestem tu nowy / trochę znam / znam dobrze") and predicts how many towers he will hold; the result is honest per tower (conquered, unsure, not yet). The battle for one tower is the same in small and shows its size first.
+- **Time.** The clock comes from the contest rules and is multiplied by the question's **`"time"`** factor (default 1): give calculation or reading-heavy questions 2–3 so they are not disadvantaged; fast right answers earn a bonus. Explanation paths have no clock.
+- **Situations.** The map offers two or three a visit: defence (fading towers), ready to attack, the next part of a story, a wobbling rank. You provide nothing; they appear when the world has what they need (stories with towers, towers that can fade).
+- **Fortress = a worksheet.** Every **seal** belongs to a tower the worksheet needs; every **defender** is the question group that checks one task and comes from its tower — conquered towers send none. So **bind every task to a question with a correct answer and a `"group"`** (steps, `final` or formula; scope `"worksheet"`); a task without one cannot be checked (`fortress.noCheck`). Storming directly is always possible, and a win in the lab also defeats the groups.
+- **Helpers.** A helper group (`settings.helpers`) is a set of characters tied to **episodes** (`stories`); it is freed once by `freedBy` (a short first story — default the first listed — or `"any"`), then travels the island; speech bubbles stand where its next story begins and wait in grey with "najpierw: …" when prior knowledge is missing. The episodes must link towers (`helper.noTowers` otherwise).
+- **Figures.** `figures.knights` / `figures.defenders` (default on) draw the conquering knights and fortress defenders as figures; they are always off with reduced motion and the simple graphics, and the learner can switch them in the map menu.
+- **Author checks** (`get_world_checks`, "Sprawdzenie widoku"): `regionLoose`, `regionLater`, `regionCycle` (map view); `helper.noTowers`; `fortress.noCheck`; `mistakeTag.noHelp` (a mistake tag without help); `question.untaught` and `question.noPath` (a question no path teaches).
+
 ## 1.9 Process
 
 0. **Ask the owner** (1.0a) and store the answers (`settings.audience`). Do nothing else before.
@@ -400,6 +427,8 @@ Rules that keep the world good:
 - [ ] Forks describe themselves; labels ≤ 32 characters, hints ≤ 100.
 - [ ] Levels are 75 % any and 90 % one, or the owner decided to keep another setting.
 - [ ] Implied knowledge set (`settings.implied`, `alwaysAsk` on traps, `evidence: false` where a tower proves nothing below it).
+
+- [ ] World model (1.8a): slow-to-answer questions carry `time`; helpers and fortresses (if any) have towers and checkable tasks; `get_world_checks` shows none of `helper.noTowers`, `fortress.noCheck`, `question.noPath`.
 
 **Questions**
 - [ ] No `flash` unless unavoidable; everything is graded by the computer.

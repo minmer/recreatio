@@ -35,6 +35,10 @@
     "noExplainSlide": {
       "message": "{name}: niepołączone ze slajdem, który je wyjaśnia.",
       "fix": "Wskaż w „explain” slajd (lub slajdy), który tego uczy: po odpowiedzi da się go otworzyć z pytania, także w powtórkach."
+    },
+    "noPath": {
+      "message": "Wieża {name}: jej pytania ({count}) nie stoją na żadnej ścieżce wyjaśniającej tego świata — nic ich nie uczy.",
+      "fix": "Poprowadź ścieżkę przez wieżę (krok show, potem pytanie) albo dodaj pytaniom slajd wyjaśniający z „explain”."
     }
   },
   "tower": {
@@ -587,6 +591,19 @@
     "imageNoAlt": {
       "message": "{doc}, {at}: obraz bez „alt” ({list}).",
       "fix": "Napisz w „alt”, co pokazuje obraz — dla uczących się, którzy go nie widzą, i gdy się nie wczyta."
+    }
+  },
+  "helper": {
+    "noTowers": {
+      "message": "Grupa pomocników {name}: jej historie ({count}, znaleziono {found}) nie łączą żadnej wieży mapy — pomocnik nie ma trasy ani niczego do uwolnienia.",
+      "fix": "Podepnij wieże w historiach (segmenty, znaczniki, „towers” odcinka) albo wskaż właściwe odcinki w settings.helpers[].stories."
+    }
+  },
+  "fortress": {
+    "noCheck": {
+      "message": "Twierdza {name}: {count} z {total} zadań komputer nie może sprawdzić ({list}) — nie powstanie z nich pieczęć ani obrońca.",
+      "messageNone": "Twierdza {name} nie ma zadań — nie powstanie z niej pieczęć ani obrońca.",
+      "fix": "Powiąż każde zadanie z pytaniem z poprawną odpowiedzią (scope „worksheet”: kroki, final albo wzór) i nadaj mu grupę — grupa to obrońca, jej wieża to pieczęć."
     }
   }
 }

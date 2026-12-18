@@ -33,6 +33,10 @@
     "noExplainSlide": {
       "message": "{name}: not linked to the slide that explains it.",
       "fix": "Name the slide (or slides) that teach it in “explain”: after the answer it can be opened from the question, also in reviews."
+    },
+    "noPath": {
+      "message": "Tower {name}: its {count} questions are on no explanation path of this world — nothing teaches them.",
+      "fix": "Lead a path through the tower (a show step, then the question), or add an explaining slide with \"explain\" to its questions."
     }
   },
   "tower": {
@@ -579,6 +583,19 @@
     "imageNoAlt": {
       "message": "{doc}, {at}: an image without “alt” ({list}).",
       "fix": "Say in “alt” what the image shows — for learners who cannot see it and when it does not load."
+    }
+  },
+  "helper": {
+    "noTowers": {
+      "message": "Helper group {name}: its {count} stories ({found} found) link no tower of the map — the helper has no route and nothing to free.",
+      "fix": "Link towers in the stories (segments, markers, \"towers\" of the episode), or name the right episodes in settings.helpers[].stories."
+    }
+  },
+  "fortress": {
+    "noCheck": {
+      "message": "Fortress {name}: {count} of {total} tasks cannot be checked by the computer ({list}) — no seal or defender can come from them.",
+      "messageNone": "Fortress {name} has no tasks — no seal or defender can come from it.",
+      "fix": "Bind every task to a question with a correct answer (scope \"worksheet\": steps, final or formula) and give it a group — the group is the defender, its tower the seal."
     }
   }
 }

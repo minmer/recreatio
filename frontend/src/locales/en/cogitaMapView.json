@@ -35,12 +35,14 @@
     "unknownRef": "Map view: \"{ref}\" at {path} is not {want} of this world — ignored.",
     "regionEmpty": "Map view: the region \"{name}\" ({path}) holds no tower of the map — it is not drawn.",
     "towerTwice": "Map view: the tower {tower} is listed again at {path} on the same level — the first listing ({first}) wins.",
-    "regionLoose": "Map view: the towers of the region \"{name}\" ({path}) barely need each other — only {pct} % of their prerequisites stay inside (aim: 80 %). Pulling outward: {list}.",
+    "regionLoose": "Map view: the towers of the region \"{name}\" ({path}) hardly need each other — {edges} prerequisites inside for {towers} towers. A region is a group that is built up together: link the towers that build on each other, or split the region.",
     "storyNoTowers": "Map view: the episode \"{name}\" links no tower of the map — it does not appear as a route.",
     "storyRoleTwice": "Map view: in the story \"{name}\" the tower {tower} is both {first} and {second} — {first} wins.",
     "storySideNeeded": "Map view: in the story \"{name}\" the side tower {side} is needed by {tower} — side knowledge is never a prerequisite; make it required or refreshed.",
     "labNoPlace": "Map view: the lab \"{name}\" links no tower and has no \"at\" — it has no place on the map.",
     "pathNoTowers": "Map view: the question path \"{name}\" has no tower step and no tower anchor — it has no signpost on the map.",
-    "lessonNoTowers": "Map view: the lesson \"{name}\" links no tower — it does not appear as a route."
+    "lessonNoTowers": "Map view: the lesson \"{name}\" links no tower — it does not appear as a route.",
+    "regionLater": "Map view: in the region \"{name}\" ({path}) the towers {list} need towers of the later region \"{later}\" — put the regions in the order of the build, or move the prerequisite.",
+    "regionCycle": "Map view: the regions {list} need each other in a circle (from {path}) — a region may build on earlier ones only."
   }
 }

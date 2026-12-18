@@ -126,7 +126,7 @@ Warstwy (przewodnik **guide-layers**, format „knowledge-base”, część „W
 
 ## 5d. Widok „regiony (test)” i wskazówki mapy (2026-12-17, opcjonalnie)
 
-**Grafika mapy (2026-12-18)**: uczeń wybiera na swoim urządzeniu (☰ → Grafika) pełną (WebGL) albo uproszczoną (Canvas 2D); obie pokazują te same miejsca, wysokości, kolory i nazwy — import, format i dane się nie zmieniają, nic tu nie trzeba ustawiać.
+**Grafika mapy (2026-12-18)**: uczeń wybiera na swoim urządzeniu (☰ → Grafika) pełną (prawdziwy model 3D) albo uproszczoną (mapa 2D); obie znaczą to samo — pokazują te same miejsca, wysokości, kolory i nazwy — import, format i dane się nie zmieniają, nic tu nie trzeba ustawiać.
 
 Obok mapy klasycznej jest widok testowy (☰ → Widok): regiony jak kraje, wieże w nich według wymagań, soczewki (Mapa, Etap, Odcinki, Pytania, Lekcje). Położenie wynika **tylko z wymagań**. Region: najpierw wskazówka świata, potem część świata ("part"), potem dział najwyższego poziomu ("part": "up"), na końcu propozycja z wymagań (ok. 30–60 wież). Nazwa wieży na mapie: całe słowa do ok. 14 znaków. Świat może to podpowiedzieć w ustawieniach (mapa klasyczna tego nie czyta; bez tego wszystko działa):
 
@@ -138,7 +138,7 @@ Obok mapy klasycznej jest widok testowy (☰ → Widok): regiony jak kraje, wie�
 }}}
 ```
 
-- **"regions"** — region wprost: wieże ("towers") i/lub działy ("areas" — wszystkie części bloku, także zagnieżdżonych); kolejność listy = wskazówka kolejności. Region to wieże, które się nawzajem wymagają — jeśli mniej niż 80% wymagań zostaje w środku, panel autora („Sprawdzenie regionów”) wymienia wieże, które ciągną na zewnątrz.
+- **"regions"** — region wprost: wieże ("towers") i/lub działy ("areas" — wszystkie części bloku, także zagnieżdżonych); kolejność listy = wskazówka kolejności. Region to wieże budowane razem: wymaganie do **wcześniejszego** regionu z listy to normalna budowa przedmiotu, a „Sprawdzenie widoku” ostrzega tylko przed wymaganiem do **późniejszego** regionu, kołem między regionami i regionem od 5 wież, którego wieże prawie się nie wymagają (§12).
 - **Regiony w regionach (2026-12-18)**: wpis w "regions" może mieć własne "regions" (do 4 poziomów). Wieża (i dział) należy do **najgłębszego** regionu, który ją wymienia; wieże wymienione tylko wyżej tworzą własną część o nazwie rodzica. Każdy poziom ma 3–8 części, wieże stoją dopiero tam, gdzie poziom ma ok. 8–15 wież. Bez wskazówek widok bierze hierarchię świata: części ("part"), a także działy rodzaju ze `"structure": "up"` (np. „Dziedzina” → „Poddziedzina”); podział z wymagań tylko na końcu, gdy część ma ponad 20 wież. Nieznane klucze na każdym poziomie są ostrzeżeniem importu.
 
 ```json
@@ -340,7 +340,7 @@ Import ostrzega — a panel autora „Sprawdzenie widoku” w widoku pokazuje to
 
 - **nieznany odnośnik** w "mapHints" na każdym poziomie, z dokładną ścieżką (np. `mapHints.regions[1].regions[1].towers[4]`) — także odnośnik do złego rodzaju (wieża tam, gdzie ma być odcinek; arkusz w "stories");
 - region bez żadnej wieży mapy; ta sama wieża dwa razy na tym samym poziomie (liczy się pierwsza);
-- **region, którego wieże prawie się nie wymagają**: mniej niż 80% ich wymagań zostaje w środku (oceniane od 3 wymagań; podregion liczy tylko wymagania w obrębie rodzica) — z nazwami wież, które ciągną na zewnątrz;
+- **region, którego wieże prawie się nie wymagają** (od 5 wież, mniej niż 0,2 wymagania w środku na wieżę); **wieża wymagająca wieży z późniejszego regionu** tego samego poziomu (wymaganie do wcześniejszego to normalna budowa — bez ostrzeżenia); **regiony wymagające się nawzajem w kółko**;
 - **odcinek bez wież** mapy; wieża w dwóch rolach; wieża "story" wymagana przez wieżę "taught"/"refreshed";
 - **laboratorium bez miejsca**; droga do pytania bez wieży; lekcja bez wieży;
 - nieczytelne "colour" albo "open"; nieznane klucze.
@@ -472,3 +472,28 @@ Mały świat: 13 wież w dwóch regionach z podregionami, krótkie nazwy, odcine
   ]
 }
 ```
+
+## 12. Model świata: jedna miara, stopnie, atak, twierdza, pomocnicy (2026-12-18)
+
+Aplikacja liczy wszystko, co uczeń widzi na mapie — poziom wieży, blednięcie, udział regionu, stopień, atak, sytuacje — z **jednej miary: dowodów na grupę pytań**. Nic z tego nie jest zapisywane jako wyrok, więc mapa, stopień i sytuacje nigdy sobie nie przeczą. Format importu się nie zmienia; poniżej, co model czyta z bazy (angielski opis: `guide-good-world` §1.8a).
+
+- **Co się liczy:** świeże dobre odpowiedzi na pytania wieży, wg grup (warianty jednego pytania to jedna grupa). **Co nigdy się nie liczy:** odpowiedzi na **własnej** ścieżce nauki wieży (tam można cofać; startują tylko zegar powtórek), głosowania i przewidywania klasy ("use": "lesson", "predict": true). Wieża jest zdobyta dopiero dowodem gdzie indziej (atak, bitwa, powtórka, twierdza); po terminie jej poziom blednie.
+- **Region:** udział wg nakładu (wysokie wieże ważą więcej) podzielony na nieodkryte / odkryte / opanowane; pokazuje, ile wież da się teraz zaatakować (wszystkie wymagania zdobyte). Wymaganie do **wcześniejszego** regionu-rodzeństwa to normalna budowa przedmiotu — nie błąd (to zastąpiło dawną regułę „mniej niż 80% wymagań w środku”). Ostrzeżenie dostaje tylko wymaganie do **późniejszego** rodzeństwa (kolejność listy "regions" = kolejność budowy), regiony wymagające się nawzajem w kółko i region od 5 wież, którego wieże prawie się nie wymagają.
+- **Stopnie** (nigdy nie przyznawane, liczone; chwieją się przez `graceDays`, zanim spadną): 1 poniżej pierwszego progu; 2 od niego i gdy wszystkie wieże rdzenia są zaczęte; 3 od drugiego i gdy rdzeń jest zdobyty; 4 od trzeciego i gdy twierdza regionu rozwiązana (bez twierdzy: od trzeciego progu). Rdzeń liczy aplikacja (wieże, na których buduje najwięcej innych); autor dodaje własne przez `ranks.core`. Ustawienia (wszystkie klucze opcjonalne; znane klucze i błędy ze ścieżką pokazuje `check_import`, np. `settings.ranks.thresholds`, `settings.helpers[0].freedBy`):
+
+```json
+{"settings": {
+  "ranks": {"thresholds": [25, 60, 90],
+            "names": {"pl": ["Rekrut", "Łącznik", "Żołnierz", "Dowódca"]},
+            "graceDays": 7, "core": ["@kwasy"]},
+  "helpers": [{"name": "Sowa", "stories": ["@odc-1", "@odc-2"], "freedBy": "@odc-1"}],
+  "figures": {"knights": true, "defenders": false}
+}}
+```
+
+  `thresholds` — trzy rosnące udziały (1–100) dla stopni 2–4 (domyślnie 25/60/90); `names` — cztery nazwy na język `en`/`de`/`pl` albo jedna lista czterech dla wszystkich (np. historia: „Rekrut, Łącznik, Żołnierz, Dowódca”); `graceDays` 0–60 (domyślnie 7); `core` — wieże ("@nazwa"); `helpers[].stories` — odcinki ("@nazwa"), `freedBy` — jeden z nich albo `"any"` (domyślnie pierwszy); `figures.knights` / `figures.defenders` — rycerze i obrońcy jako figurki (domyślnie włączone; wyłączone zawsze przy ograniczonym ruchu i grafice uproszczonej, uczeń może też wyłączyć w menu mapy).
+- **Dwa przyciski regionu: Trenuj i Atakuj.** *Trenuj* wybiera wieże tuż nad stopniem ucznia i prowadzi przez ich ścieżki wyjaśniające. *Atakuj* to wstępny test i zdobywanie naraz: **ok. 12–20 pytań, niezależnie od wielkości regionu** (w dużym regionie najpierw jedno pytanie na podregion); dobra odpowiedź to dowód dla wieży i jej wymagań i następne pytanie idzie wyżej, zła — jeden poziom niżej. Przed atakiem uczeń ocenia siebie („jestem tu nowy / trochę znam / znam dobrze”) i przewiduje, ile wież utrzyma; wynik jest uczciwy na wieżę (zdobyta, niepewna, jeszcze nie). Bitwa o jedną wieżę to to samo w małym i pokazuje swój rozmiar przed startem.
+- **Czas:** zegar bierze się z reguł konkursu, razy **`"time"` pytania** (domyślnie 1) — pytaniom z rachunkami albo długim tekstem daj 2–3; szybka dobra odpowiedź daje premię. Ścieżki wyjaśniające nie mają zegara.
+- **Twierdza = arkusz.** Każda **pieczęć** należy do wieży, której arkusz potrzebuje; każdy **obrońca** to grupa pytań sprawdzająca jedno zadanie, wysyłana przez jej wieżę (zdobyte wieże nie wysyłają). Dlatego **każde zadanie powiąż z pytaniem z poprawną odpowiedzią i "group"** (kroki, `final`, wzór; "scope": "worksheet") — bez tego komputer go nie sprawdzi (`fortress.noCheck`). Szturm wprost jest zawsze możliwy.
+- **Pomocnicy:** grupa postaci z `settings.helpers` jest związana z **odcinkami**; uwalnia ją raz `freedBy` (krótka pierwsza historia), potem wędruje po wyspie; bąbelki stoją tam, gdzie zaczyna się jej następna historia, a bez potrzebnej wiedzy czekają szare z „najpierw: …”. Odcinki muszą łączyć wieże (inaczej `helper.noTowers`).
+- **Sprawdzenia autora** (`get_world_checks`, „Sprawdzenie widoku”, `check_import`): `regionLoose`, `regionLater`, `regionCycle`; `helper.noTowers`; `fortress.noCheck`; `mistakeTag.noHelp` (znacznik błędu bez pomocy); `question.untaught` i `question.noPath` (pytanie, którego żadna ścieżka nie uczy).

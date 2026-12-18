@@ -246,6 +246,20 @@
       "notObject": "Kartenhinweise: „settings.mapHints“ ist kein Objekt — die Regionen-Ansicht übergeht es.",
       "unknownKey": "Kartenhinweise: unbekannter Schlüssel „{key}“ in „{where}“ — übergangen (bekannt: regions [name, towers, areas, regions], short [of, name], at [of, tower], stories [of, question, colour, start, required, refreshed, taught, story], labs [of, needs, uses, method, open]).",
       "badValue": "Kartenhinweise: der Wert {value} von „{key}“ in „{where}“ ist nicht lesbar — übergangen (colour: „#rgb“ oder „#rrggbb“; open: „all“, „any“, „always“ oder eine Zahl ≥ 1)."
+    },
+    "worldModel": {
+      "notObject": "Weltmodell: „{path}“ ist kein Objekt — übergangen.",
+      "unknownKey": "Weltmodell: „{path}“ unbekannter Schlüssel — übergangen (bekannt: ranks [thresholds, names, graceDays, core], helpers [name, stories, freedBy], figures [knights, defenders]).",
+      "thresholds": "Weltmodell: „{path}“ braucht drei aufsteigende Zahlen von 1 bis 100 (z. B. [25, 60, 90]) — es gilt das Standardmaß 25 / 60 / 90.",
+      "names": "Weltmodell: „{path}“ braucht vier nicht leere Namen (Rang 1 bis 4) — es gelten die Namen der App.",
+      "namesLang": "Weltmodell: „{path}“ hat eine unbekannte Sprache (en, de, pl) — übergangen.",
+      "graceDays": "Weltmodell: „{path}“ braucht eine Zahl von Tagen von 0 bis 60 — es gilt 7.",
+      "core": "Weltmodell: „{path}“ braucht eine Liste von Türmen („@name“) — übergangen.",
+      "helpers": "Weltmodell: „{path}“ ist keine Helfergruppe (ein Objekt mit name, stories, freedBy) — übergangen.",
+      "helperName": "Weltmodell: „{path}“ braucht einen Namen — gezeigt wird eine Nummer.",
+      "helperStories": "Weltmodell: „{path}“ braucht eine Liste von Geschichten („@name“ von Episoden) — die Gruppe wird übergangen.",
+      "freedBy": "Weltmodell: „{path}“ muss eine ihrer Geschichten oder „any“ sein — die erste Geschichte befreit sie.",
+      "figures": "Weltmodell: „{path}“ braucht true oder false — es gilt der Standard (an)."
     }
   },
   "progress": {

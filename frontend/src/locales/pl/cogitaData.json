@@ -264,6 +264,20 @@
       "notObject": "Wskazówki mapy: „settings.mapHints” nie jest obiektem — widok regionów je pomija.",
       "unknownKey": "Wskazówki mapy: nieznany klucz „{key}” w „{where}” — pominięty (znane: regions [name, towers, areas, regions], short [of, name], at [of, tower], stories [of, question, colour, start, required, refreshed, taught, story], labs [of, needs, uses, method, open]).",
       "badValue": "Wskazówki mapy: wartości {value} klucza „{key}” w „{where}” nie da się odczytać — pominięta (colour: „#rgb” lub „#rrggbb”; open: „all”, „any”, „always” albo liczba ≥ 1)."
+    },
+    "worldModel": {
+      "notObject": "Model świata: „{path}” nie jest obiektem — pominięte.",
+      "unknownKey": "Model świata: „{path}” nieznany klucz — pominięty (znane: ranks [thresholds, names, graceDays, core], helpers [name, stories, freedBy], figures [knights, defenders]).",
+      "thresholds": "Model świata: „{path}” wymaga trzech rosnących liczb od 1 do 100 (np. [25, 60, 90]) — obowiązuje domyślne 25 / 60 / 90.",
+      "names": "Model świata: „{path}” wymaga czterech niepustych nazw (stopnie 1–4) — obowiązują nazwy aplikacji.",
+      "namesLang": "Model świata: „{path}” ma nieznany język (en, de, pl) — pominięte.",
+      "graceDays": "Model świata: „{path}” wymaga liczby dni od 0 do 60 — obowiązuje 7.",
+      "core": "Model świata: „{path}” wymaga listy wież („@nazwa”) — pominięte.",
+      "helpers": "Model świata: „{path}” nie jest grupą pomocników (obiekt z name, stories, freedBy) — pominięte.",
+      "helperName": "Model świata: „{path}” wymaga nazwy — pokazany będzie numer.",
+      "helperStories": "Model świata: „{path}” wymaga listy historii („@nazwa” odcinków) — grupa jest pominięta.",
+      "freedBy": "Model świata: „{path}” musi być jedną z jej historii albo „any” — uwalnia ją pierwsza historia.",
+      "figures": "Model świata: „{path}” wymaga true albo false — obowiązuje domyślne (włączone)."
     }
   },
   "progress": {
