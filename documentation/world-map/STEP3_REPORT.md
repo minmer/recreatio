@@ -103,3 +103,10 @@ Round 3, phase 1 (2026-12-18), replacing the levels of round 2 (decisions: `regi
 - Pillars are the classic scene (`sceneOf` on the island geometry): height and discs equal the classic map's for the same learner (checked). A chosen tower: arcs to its direct prerequisites and dependents; „Prowadź mnie tutaj” = the classic route (`wmPlan`) as the bright line; help detours only for the chosen tower.
 - Layer anchors API for phase 2: `LayerAnchor {id, kind: lab|story|path|lesson, towers, at?}` → `AnchorSpot` (`placeAnchors`); fed today from worksheets, episodes, question paths, class sessions (`useRegionsData.anchorsOf`).
 - Stability: the prerequisite proposal now places towers nothing builds on after the rest — +3 towers on the check world: 5/250 move > 4 cells (round 2: 44); on five other generated worlds 28–224 (a top region changing its place in the order still moves whole).
+
+Round 3, phase 2 (2026-12-18; decisions: `regions-decisions.md`, "Round 3, phase 2"):
+
+- The layer model (`rgLayers.ts`) drives the map: episodes as coloured routes from a harbour or gate (side by side where they share a stretch), labs as buildings (open/closed, needed vs used towers), question paths as signposts with a dotted trail when chosen, lessons as prepared routes through their items. Each opens its own panel; the station panel starts with „Tu się zatrzymują"; the region panel lists what runs through it and its sub-regions.
+- Missing prerequisites: red badges on the map and „Uwaga: do zrozumienia potrzebujesz …" in the story panel; a closed lab says how many towers are missing.
+- Far zoom: regions, names, roads and routes, no towers; pillars grow in continuously. Focus and lens changes no longer re-raster the ground.
+- Authors: „Sprawdzenie widoku" in the region-check overlay. The example `regions-example.json` loads with 0 view warnings and every layer placed (check).

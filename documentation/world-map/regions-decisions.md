@@ -91,3 +91,45 @@ Files: `regions/rgIsland.ts` (new), `regions/rgDraw.ts` (new), `regions/rgView.t
 15. **Night colours**: region names, borders and marks use ink and halo by the land's lightness (light ink on dark land), because the
     map's daylight palette darkens the land at night even in the light theme.
 16. **Texts**: only `cogitaRegions.json` (en/de/pl); keys of round 2 that no longer appear were removed.
+
+
+## Round 3, phase 2 — layers on the map, panels, view check (2026-12-18, agent "render")
+
+1. **The layer model is the only source of anchors.** `useRegionsData` builds `LayersInput` through the adapters (`episodeIn`, `labIn`,
+   `pathIn` with the steps of `qpathLine`, `lessonIn` with `itemLinks` towers) WITHOUT learner state; `islandAnchors(layersOf(input))`
+   goes to the island. The view calls `layersOf` again with `conquered` and `storyAt` (cheap, never moves anything; checked: another
+   learner gives the same anchors and the cached island). Rejected: anchors from `layersOf` with learner state (a lab opening would
+   be an input of the layout).
+2. **Story position:** `WorldLandscape` passes `storyAt = positionFor(progress.positions, {id: EPISODE_POSITION(id)})` as a prop;
+   `storyPositionOf` turns it into the part. Rejected: importing `learn.ts` into the view (crypto/session code in the lazy bundle and
+   in the DB-free checks).
+3. **Stories from the edge** get a harbour on the coast nearest their first tower, searched over all land cells (`LayerAnchor.edge`,
+   part of the island hash). No harbour on Start's cell or facing Start's free ring (Start's roads stay clear).
+4. **Routes are straight strokes between the route's spot and its towers in order** (`routesOf`), offset side by side where several
+   share a stretch (metro slots in a fixed order by id, so a route never jumps when another is chosen). Episodes always (quiet: land
+   mixed 55 % toward the colour, 2 px), strong when chosen (casing + colour, checkpoint flags); a question path only when chosen, as a
+   dotted trail from its signpost; a lesson only when chosen, from its building through its items. Rejected: routing them along the
+   flow tracks (episodes are not flows; many towers have no track between them) and drawing every path/lesson always (tangle).
+5. **Roles on the map are badges beside the pillar** (`drawStops`): required = ring with dot, taught = full, refreshed = half,
+   side knowledge = small ring; labs: square = needed, diamond = used; missing (not conquered) in the warning colour; paths and
+   lessons numbered. Their boxes are blocked for tower names (`stopBoxes`). Rejected: recolouring the pillars (the pillar colour is
+   the region's, heights/discs must stay classic).
+6. **Item selection is React state only** (`panel`; the lens choice also makes a story/path/lesson strong). Buildings, station rows,
+   region rows and „Szczegóły" open the item: lens switched (labs keep the map lens), panel open, camera glides around its towers.
+7. **Far zoom shows regions, not towers:** pillars scale continuously with `towerScale` (none below zoom 0.17, full from 0.55; discs
+   only at full size); top-region names from any size on screen (`NAME_TOP`), so the whole island on a phone names every top region.
+   Rejected: switching pillars on at a zoom step (the pop the owner disliked).
+8. **No raster pop on focus or lens changes:** the ground raster now holds only conquest tints (no dimming, no focus greying in the
+   regions view); focus and lens fade towers, lanes and buildings per frame. So a focus/lens change never re-rasters. Rejected:
+   cross-fading two rasters (twice the memory, still a visible blend on slow phones).
+9. **Stable top-level placement — tried, not kept.** 250 towers +3, towers moved > 4 cells per seed (3, 7, 11, 21, 31, 41):
+   current 119, 5, 46, 224, 28, 162 (sum 584); top regions in a stable order (rank, earliest tower) 209, 2, 42, 186, 32, 198 (669);
+   stable order + centres on a hash angle 161, 4, 41, 164, 33, 131 (534); hash angle with the current order 161, 5, 41, 222, 33, 151
+   (618). The big moves come from the proposal changing which towers form a top region (seed 21: one region disappears, another
+   appears), not from the order; a hash angle also throws away "next to what it builds on". Left as it was.
+10. **„Sprawdzenie widoku" lives in the authors' debug panel** (☰ → region check, writers only): `viewChecks` over the same input, each
+    warning a button that focuses the first named tower / item / region. Computed only while shown.
+11. **Panels:** station first lists what stops here (roads, episodes with part and role, labs with needs/uses, question paths with
+    step, tags, lessons with item), then state, level and the classic actions. Region panel: conquered/all, fading, the items
+    through it, its sub-regions (tap → focus), „Sprawdź region" (explore scoped to its towers) and „Odbij blaknące".
+12. **Bug fixed in my own code only;** Part C files unchanged (no bug found in them).
