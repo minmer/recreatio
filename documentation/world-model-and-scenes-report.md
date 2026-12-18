@@ -1,0 +1,507 @@
+# Cogita worlds: the one map, the world model and the scene module — report (2026-12-18)
+
+The run covered Parts A, F, B and C of the spec "Cogita worlds: the new map becomes the only map, the world model and the
+scene module". The concept texts are in [cogita-world-concept.md](cogita-world-concept.md) (Part B) and
+[scene-module.md](scene-module.md) (Part C). The exact scene format is in
+[scene-module-format.md](scene-module-format.md).
+
+All work is committed on `main`, from b3125ba6d to the last commit of the run. Nothing was pushed. The API is not deployed.
+
+## 1. What was built
+
+### A — The new map is the only map
+
+- **Shown directly.** `WorldLandscape` renders only `worldmap/regions/MapView.tsx` (formerly `RegionsView`). The switch
+  "Widok: klasyczny / regiony (test)" is gone, and so is every route to the classic view.
+- **What moved into the map.** Each of these features of the classic host now works on the new map:
+  - follow in the live room, and playback;
+  - tasks, portals and the menu modes;
+  - picking for classes and contests;
+  - Explore's `onChoose`;
+  - the teacher's buttons (`buttonsFor`);
+  - path actions, the way route and the Start panel.
+
+  `MapView` has a `forwardRef` handle `{show, glide, spot, replay, fit}`, so flights, invites and the finish screen can
+  steer it.
+- **Map tour.** The classic tour was replaced by `MapTour`: four steps on the real map (island, region, tower, legend). It
+  uses the same "seen" key, so learners who saw the old tour do not get it again.
+- **Worlds without `mapHints`.** Regions come from `_part`, areas or the proposal. If the build fails, the map shows the
+  notice `cogitaWorld.map.failed` instead of an empty stage.
+- **Classic code deleted.** The modules, panels, layout store, worker, tag slice, click paths, CSS and about 98 locale
+  keys are gone (list in §5).
+- **Learner data untouched.** Old `worldmap` documents and local keys are simply no longer read.
+- **Rename pass.** Every name that called the map a test, view or classic was renamed (§5). The word `rg` stays, because
+  it names a model concept (regions, island, layers), not a second view.
+
+### F — The map as a real 3D model (`worldmap/map3d/`)
+
+- **Engine.**
+  - three.js, loaded lazily (`gl/m3Gl.ts`, its own chunk). The main chunks are byte-identical to `docs/`.
+  - One perspective camera: fov 35°, tilt 30–65° (default 52°). Each map level is a camera distance, with adaptive level
+    steps.
+  - Rendering is on demand: idle means no frame loop.
+- **Terrain and objects.**
+  - Heightfield terrain on grid tiles with region tints. Borders and contour lines are drawn in the terrain shader.
+  - Sea with a depth tint.
+  - Instanced towers: locked-disc plates, a tapering body, a cap with a level ring.
+  - Fortress kit; helpers and knights; three tree variants; Start with a forecourt and torches; stations; campfires;
+    draped ribbons for roads and routes.
+  - Contact blobs under towers, fortresses and figures.
+- **Labels and picking.**
+  - Labels are a 2D overlay, projected each frame. Placement is greedy by priority (no overlaps), and a label is
+    dimmed when its anchor is occluded.
+  - Picking is CPU raycasting against proxies in a grid.
+- **Detail by level.** On the island only attackable towers stand; details grow with zoom.
+- **How the two modes live together.** `map3d/MapStage.tsx` hosts both. The 2D map stays mounted, paused and hidden
+  under the 3D one, so a fallback is instant and the 2D map never covers 3D. `WorldPillars` is now only the simple
+  (Canvas 2D) map.
+- **Part E guards.** All of them are in:
+  - full mode takes over only after a verified first frame (25 pixel reads);
+  - every draw is guarded;
+  - fallbacks for blank, draw, lost (one retry, then a notice), detached and no-WebGL;
+  - auto mode falls back for slow frames and stays simple (sticky); the first frames do not count;
+  - redraw when the stage is empty at 2 s;
+  - `?wmdebug=1` readout.
+- **Figures** have an in-memory switch in the map menu. They are off with reduced motion and in simple graphics.
+
+### B — The world model (`worldmap/model/`, `worldmap/play/`)
+
+- **Evidence per question group.**
+  - Sources come from `via`.
+  - Answers on a tower's own path do not count, but they start the review clock.
+  - Class votes and class predictions never count.
+  - Derived evidence counts 0.9, one level deep.
+  - Freshness follows the review due date.
+  - The old `~placed.*` credits and stored run levels count as evidence, so nothing a learner did is lost.
+- **Incremental recompute.**
+  - `applyAnswers` touches only the group, its tower, the tower's direct prerequisites (derived evidence) and the regions
+    above them, and it counts what it touched.
+  - `advance` touches only towers whose `validUntil` has passed.
+- **Towers.**
+  - Level 1 from 75 %, level 2 from 90 %, computed from fresh evidence.
+  - Each tower has `validUntil` and a fading rule.
+  - Attackable = all prerequisites conquered.
+- **Regions.**
+  - The share is weighted by effort and split into nieodkryte / odkryte / opanowane.
+  - Also per region: the attackable count, computed core towers plus author-marked ones, and a rank with wobble and a
+    grace period.
+  - Badges appear on the map at every level, with the rank on the sub-line.
+- **Trenuj / Atakuj** appear in every region panel and in the world panel.
+  - Training picks the towers just above the rank.
+  - An attack has 12–20 questions. In big regions it asks one question per subregion first. It is adaptive: right goes
+    up, wrong goes one down. The clock is the contest clock × `time`, with a speed bonus.
+  - Before an attack comes the prediction "Ile wież utrzymasz?"; after it, the honest result.
+  - On the first entry into a region, a self-rating sets the start height.
+  - A battle for a tower shows its size before it starts.
+- **Situations bar.** At most three, all derived: defence, wobble, ready to attack, next story part.
+- **Streak.** A friendly streak that counts only counting answers.
+- **Fortress and traps (engine).** Fortress seals and traps are computed by the engine (seals feed the lab info).
+- **Settings keys** `ranks`, `helpers` and `figures` are checked on import.
+- **New author checks:**
+  - `helper.noTowers`, `fortress.noCheck`, `question.noPath`;
+  - `regionLoose`, `regionLater`, `regionCycle`.
+
+  Prerequisites into an earlier subregion are no longer warned; this replaces the old 80 % rule.
+- **Guides:** `dobry-swiat-AI` §1.8a and `weltkarte-AI` §12.
+
+### C — The scene module (`pages/motion/scene/`, inside the existing drawing engine)
+
+- **Ports and connections.** Connections are things of a `link` kind; allowed pairs are declared per kit; learners can
+  draw connections where the scene allows it.
+- **Network kernel (`net.ts`).**
+  - MNA with signed currents, meters and current sources.
+  - States: floating, short, open, singular. They are reported, and the kernel never throws.
+  - Packet routes.
+- **Rule kernel (`rules.ts`).** Transitions; transforms that create, remove or change elements; date arithmetic in the
+  proleptic Gregorian calendar.
+- **Spaces and auto-layout (`layout.ts`):** ring, grid, strip (straight or circular, nested), levels, layers, tree,
+  radial and layered flow. Author pins are respected, and re-layout is stable.
+- **Visual language.**
+  - Flow dots: speed = strength, direction = sign; with reduced motion they become arrows.
+  - Colour, width and numbers by value.
+  - An inspector on tap, callouts with leader lines, history graphs.
+  - States shown as line style plus a word.
+- **Steps.** Steps can show, hide, highlight, focus and zoom (camera via `viewBox`), say text, and compare two states side
+  by side.
+- **Tasks** (`sceneTask` on interactive questions): point, error, label, order and connect.
+  - Grading is by state through the kernel, so an alternative correct circuit is accepted.
+  - After the answer, the explanation scene shows the learner's version beside the correct one, with the differences
+    marked.
+- **Named scenes in questions.** A question can point to a named scene with `drawing: "@name"`.
+- **Checks.** `check_drawing` and the import check now report:
+  - ports, links and kit pairs;
+  - network states (start state, or the solution state where the learner connects);
+  - layout;
+  - text overlap, cut text and small text at every step and camera.
+- **Five kits** in `frontend/scripts/fixtures/scenes/`, all with 0 problems:
+  - circuit: sandbox, bridge, and the ammeter task;
+  - Calvin cycle;
+  - rock section with a fault and a dyke;
+  - bacterial cell;
+  - Christmas derivation.
+
+  The guide `grafiki-AI` §10 expands the kits straight from these fixtures at build time.
+
+### Which model did which subagent job
+
+| Job | Model |
+| --- | --- |
+| Chemia-shaped fixture and its check | Haiku |
+| Part A triage (what moves, what is dropped) | Opus |
+| Part A execution (only the new map, classic deleted, MapTour) | Sonnet |
+| A3 rename pass, code part | Haiku |
+| A3 rename pass, guides and docs part | Sonnet |
+| C1 network and rule kernels | Opus |
+| C2 spaces and auto-layout | Opus |
+| C3 scene model in the drawing engine | Opus |
+| C4a tasks, explanation, five kits | Sonnet |
+| C4b scene checks (`check_drawing`, import) | Sonnet |
+| C5 guides (`guide-visuals` §10, page / knowledge-base texts) | Sonnet |
+| B1 evidence engine, ranks, attack, credits, fading rule | Opus |
+| B2 player UI (panel, self-rating, attack run, situations), then the map reading the model | Sonnet |
+| B3 author side (settings checks, world checks, guides) | Sonnet |
+| F1 3D core (terrain, camera, picking, labels, LOD) | Opus |
+| F1 integration (MapStage, guards, fallbacks, measurements) | Opus |
+| F2 3D models (towers, figures, trees, buildings) | Sonnet |
+| Orchestration, review, follow-up fixes, verification, this report | Opus (main session) |
+
+## 2. Decision log (chosen — rejected)
+
+**Part A**
+
+- The map is one component, `MapView`, with an imperative handle. Rejected: keeping two views behind a flag (the spec
+  forbids dead code).
+- **Moved into the map:**
+  - live-room follow, playback, tasks, portals, menu modes;
+  - class and contest picking, Explore choose, teacher buttons;
+  - path actions, way route, Start panel.
+- **Dropped:**
+  - signs (route signs became a "story" gate building in 3D);
+  - nav marks, the floating step button, hover bubbles, junction picks;
+  - ghost towers and part outlines, the tag slice, the trail, camera memory;
+  - side panels, "Lage neu", `mislabelledRegion`.
+
+  Reason: they belonged to the classic layout and have no place in the island model. Sign picking stays as
+  `intercept.sign`.
+- Classic tour → 4-step `MapTour` with the same seen key. Rejected: carrying the classic tour over (it pointed at classic
+  shapes).
+- `wmExport.worldLayouts` now exports the island plus a list of regions, as an additive change. Rejected: dropping the
+  export.
+- The map reopens where it was after a run. In follow mode only the canvas is blocked for viewers.
+- `rg` stays as a model word (regions, island, layers). Only view, test, classic and preview names were renamed.
+  Rejected: renaming every `rg*` file (a large diff with no meaning gained).
+
+**Part F**
+
+- Own contract types (`m3Types`). Rejected: importing `rg*` types (they were being renamed).
+- Camera matrices in pure TypeScript. Adaptive level steps. Rejected: fixed shares (they put one level too high).
+- Grid tiles with frustum culling. Rejected: region chunks (they made seams).
+- Borders are distance-field textures in the terrain shader.
+- A custom `ShaderMaterial` with sun and hemisphere light. Rejected: patching Lambert/Standard.
+- **No shadow maps in either tier.** The desktop shadow map needs its own depth pass and is left for later (§6).
+- Sun from the south-west. Rejected: north-west (towers came out dark).
+- Disc bands as real plates on the tower. Rejected: shader-only bands and per-disc instances.
+- Low caps with a flat roof. Rejected: tall roofs.
+- At island level, attackable towers stand at medium height.
+- The 2D map stays mounted, paused and hidden under 3D. Rejected: swapping canvases (the fallback is instant this way,
+  and 2D never covers 3D).
+- On a lost context: one retry after 1 s, then simple. Rejected: falling back on the first loss.
+- Follow: the 2D cut is converted to the 3D camera, and input is held.
+- Playback in 3D is halo highlights plus a flight if the tower is off-screen. Rejected: 3D height playback.
+- Figures only in 3D, only with the switch on and full motion.
+
+**Part B**
+
+- **Fresh** = until the card is due, with a floor of 1 day. Rejected: the literal "not due" (the first interval of 15 min
+  would fade a tower within minutes).
+- An attack samples the whole tower: 0.45 per group, capped at 0.9. Rejected: group-only evidence (12–20 questions could
+  never conquer a big tower).
+- Derived evidence: weight 0.9, depth 1, never upwards. Rejected: unbounded depth (unbounded recompute).
+- Class votes never count, not even for the clock. Effort = Σ card time.
+- **Core towers** are towers with ≥ max(2, 25 % of the others) dependants, at most max(1, min(8, n/10)), plus
+  author-marked ones.
+- A battle asks all announced questions. Rejected: stopping at 90 % (the size shown must hold).
+- **Credits.** Old `~placed.<tower>` gives a credit at its `openAt` level, and stored run levels give credits (the highest
+  per tower wins). A wrong answer after a credit voids it. Credits do not derive to prerequisites. Rejected: ignoring old
+  progress (A6: nothing is lost).
+- **Fading.** `isFading` = faded, OR time left < min(2 days, 0.25 · (validUntil − heldSince)). Rejected: "newest
+  evidence older than a window" and a fixed window (just-won towers showed as fading).
+- **Self-rating** is its own step on the first Atakuj. Rejected: inline in the panel (it would break the exactly-two-
+  buttons rule).
+- A late answer in an attack is recorded as 0, so the map equals the attack state.
+- The share bar is an SVG with hatching plus words, so it is not colour alone. The clock is a native `<progress>`.
+- The fortress of a region is the lowest region that holds all the towers it needs.
+- The map reads the model by overriding `learnerInput.level` and `placed`. Rejected: patching places (heights went
+  inconsistent).
+- The rank sits on the badge's sub-line ("N · name"). Rejected: a new badge row (renderer changes in both modes).
+- `regionLoose` = ≥ 5 towers and < 0.2 inside-prerequisites per tower. Rejected: a lower share threshold (too many false
+  alarms). An earlier sibling is silent; a later one warns.
+- The streak counts only counting answers (own-path and vote answers do not keep a streak).
+
+**Part C**
+
+- **Network kernel.**
+  - MNA with ideal wires and sources as extra unknowns (union-find spanning forest).
+  - Snap |x| ≤ 1e-10·max to 0. Rejected: 1e-12 (ammeter residues stayed).
+  - Floating components get their own reference = 0. Rejected: NaN.
+  - Open = bridges found by Tarjan.
+  - Singular → all 0, never a throw.
+  - Packets use Dijkstra. Rejected: Kirchhoff for packets.
+- **Rule kernel.** One transition plus each transform once per step, first binding. Rejected: fire-all.
+- **Dates** are proleptic Gregorian integers. Rejected: JS `Date` (years 0–99 map to 1900s).
+- **Layout.**
+  - DFS cycle break. Rejected: Eades.
+  - Longest-path layering that never moves a node up when a previous layout exists.
+  - Barycentric sweeps with an exact 1D isotonic solver. Rejected: Brandes–Köpf.
+  - Tidy tree. Rejected: Reingold–Tilford.
+- **All scene keys sit inside `world`.** Rejected: top-level keys (the animation editor saves an explicit key list).
+  Connections are things of a link kind. Rejected: a separate edge list.
+- Imperative SVG per thing. Dots are a CSS dash animation; reduced motion gives static arrows.
+- Network states are shown by line style plus one pill. Rejected: a pill per branch.
+- Ports are two circles (a finger target). The camera works through `viewBox`. A comparison shows two still drawings.
+- `sceneTask` is a new key. Rejected: reusing `task` (it already means "solve").
+- A ring order is cyclic: rotations count as right, reverse does not.
+- Christmas dates use change transforms. Rejected: make (links to made elements were dropped).
+- **The explanation** replays the solution. Side by side only when the learner's version is wrong or a different
+  circuit. Stacked under 30 rem.
+- Scene checks read the raw JSON (the reader drops bad connections). Texts are measured per step camera and on both
+  compare sides.
+- `net.open` and `net.floating` are not reported in connectable scenes, which are unfinished on purpose. The solution
+  state is checked instead.
+- Kits in the guide are expanded from the fixtures at build time. Rejected: pasted copies (they would drift).
+- **Forms not built as scenes:**
+  - 5 particles → the particle lab;
+  - 3 map → ```` ```map ````;
+  - 4 and 14 → shape drawings and plots;
+  - 6 mechanisms and 12 inheritance → later.
+- `"drawing": "@name"` is resolved when the card is built. In the import check, the document's own graphics come first,
+  then the library's.
+
+## 3. Part D checklist
+
+| Item | Result | How it was verified |
+| --- | --- | --- |
+| New map is the only map | done | `WorldLandscape` renders only `MapView`; the switch and the classic route are deleted. Gate grep for "(test)" / "classic map" / "widok testowy" / `RegionsView` / `rg-view` over `frontend/src` and `frontend/scripts`. `app-wm-map-check` |
+| Old model removed | done | Classic files, CSS and about 98 locale keys deleted (§5). tsc clean, vite build OK, map checks green except two failures that already existed before the run (§6) |
+| No preview naming | done | Rename pass (§5) and the gate grep above. Also run over templates, documentation and `backend/Api/Library` for the guides |
+| All links point to the new map | done in code | Every entry point (tower cards, episodes, lessons, class and live sessions, teacher view, invites, flights, tour, finish) reaches the world screen through `WorldLandscape` → `MapView` and its handle. The tour and the one-region start have a check. Live room, teacher view and invites were not clicked through in a browser |
+| Worlds without mapHints | done | `app-wm-fixture-check` 13/13: the Chemia-shaped fixture (86 towers, 3 regions, 11 subregions, stories, labs, async data) gives sensible regions with and without `mapHints` |
+| Real 3D map | done; desktop shadow map not built | `app-wm-3d-check` 88: perspective camera, heightfield, instanced towers with discs, fortress kit, figures, trees, draped ribbons. The meaning is unchanged (height = effort, discs = missing prerequisites, rings = level, faded = fading) |
+| Labels and picking in 3D | done | Picking 236/236 (86 towers) and 262/262 (600) at 4 yaws × 3 tilts. Labels: 0 overlaps over 12 cameras; occluded labels dimmed |
+| 3D performance | measured (no real phones) | Headless Edge, RTX 3070 (GPU tier): 86 towers phone tier 24–41 calls / 38–60k triangles / 16.7 ms; 600 phone 18–37 / 124–146k; 86 desktop 25–42 / 72–115k; 600 desktop 17–36 / 212–261k, p95 17.3 ms. SwiftShader (software, worst case): phone 86 ≈ 34 ms (p95 41), 600 62–65 ms. Firefox headless 41 calls / 110k / 3 ms. Idle = 0 frames. Budget is 150 calls / 300k triangles. **Real phones were not tested** |
+| Reduced motion and simple mode | done | Reduced motion turns flights into cuts, growth and walls into final states, figures stand still (wm-3d check). The simple map draws from the same region input (wm-renderer 26, wm-graphics 48) |
+| Never an empty stage | done | Guards exercised in SwiftShader: blank → notice + 2D; a throw in draw → 2D at once; lost once → retry; lost twice → notice; detached canvas; no WebGL; async remount → exactly one GL and one 2D canvas (also Firefox); empty stage at 2 s → redraw |
+| Evidence engine | done | `app-world-model-check` (135): own path does not count but starts the clock; class votes never count; derived evidence has lower weight and never flows upwards; freshness and due dates; old credits |
+| Incremental recompute | done | Same check, counted: one wrong answer touches its group, its tower and its regions; a right one adds only the direct prerequisites; `advance` touches only towers past `validUntil` (600-tower world) |
+| Ranks and wobble | done | 24 / 25 / 59 / 60 / 89 / 90 % → 1 2 2 3 3 4 without a fortress; with a fortress 90 % open → 3, solved → 4; grace period |
+| Attack | done | 12–20 questions in regions of 10, 86 and 600 towers; one per subregion first; timer × `time` with speed bonus; honest result. Harness: a 12-question attack raised a subregion from 25 % to 38 % in 3D and in 2D |
+| Placement | done | The self-rating sets the start height (world-model and world-play checks); no separate test |
+| Trenuj / Atakuj | done | In every region panel at every level and in the world panel (`app-world-play-check` 58) |
+| Situations | done | `situationsOf` gives at most 3, all derived from the same model the map draws |
+| Network kernel | done | `app-scene-kernel-check` 17: series, parallel, bridge (exact zero, sign flip at 290/310), floating node, short circuit, open; water and heat kits give the same structure of results |
+| Rule kernel | done | Same check: a transform creates and removes elements; date + months across a year boundary |
+| Layouts | done | `app-scene-layout-check` 18: ring, strip (straight, circular, nested), grid, levels, layers, tree, radial, flow; a small edit moves one neighbour, far nodes 0 |
+| Visual language | done | `app-scene-check` 11: dots follow strength and sign; reduced motion gives arrows; inspector values; text ≥ 11 px at 330 px |
+| Camera flight | done | The Christmas scene: every focus step lands on its node; no cut text at any step or camera (`app-scene-tasks-check`, layout per step) |
+| Scene in the explanation | done | `app-scene-tasks-check` 19: the solution replays; the learner's version is shown side by side with differences marked; an alternative correct circuit is shown beside the author's |
+| Tasks | done | Point, label, order (ring rotations), connect (goal and edges) and find the error, all graded by state; the alternative correct circuit is accepted |
+| Docs and checks | done | `guide-visuals` §10, `page` and `knowledge-base` texts, `dobry-swiat` §1.8a, `weltkarte` §12. `app-scene-drawing-check` 86 and `app-scene-guide-check` 3; the five kits report 0 problems |
+| Nothing broken | done (in checks) | Golden file: old drawings give identical results (30/30 drawings, 104 problems before and after). Checks still pass: drawing 93, drawing-layout 87, app-import 111, import-registry 9, wm-presentation 58, world-checks 15. Learner data is never rewritten (only `~rank.*`, `~self.*`, `~attack.*`, `~streak.*` are added) |
+
+**Final run (after the rename pass):**
+
+- tsc is clean.
+- `node scripts/check.mjs wm regions world map`: 31 of 33 pass. The two failures already existed before the run (§6).
+- Single checks:
+
+  | Check | Result |
+  | --- | --- |
+  | app-wm-map-check, app-wm-layers-check | pass (layers 52) |
+  | wm-graphics | 48 |
+  | wm-3d | 88 |
+  | world-model | 135 |
+  | world-play | 58 |
+  | wm-fixture | 13 |
+  | scene | 11 |
+  | scene-kernel | 17 |
+  | scene-layout | 18 |
+  | scene-drawing | 86 |
+  | scene-tasks | 19 |
+  | scene-guide | 3 |
+  | drawing | 93 |
+  | drawing-layout | 87 |
+  | app-import | 111 / 0 |
+  | import-registry | 9 / 0 |
+
+- `npm run app:i18n`: hard-coded text left 1 (unchanged).
+- `vite build` into the scratchpad: OK; `WebGLRenderer` appears only in the lazy `m3Gl-*.js`.
+- Regenerated `ImportCheck.js`: 6.68 MB, no three.js in it.
+
+## 4. New syntax
+
+### World model settings (knowledge-base `settings`, all optional, checked on import as warnings)
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `ranks.thresholds` | `[25, 60, 90]` | rank thresholds in % of effort |
+| `ranks.names` | the four built-in names in each language | `{ "<lang>": [four names] }` |
+| `ranks.graceDays` | `7` | days a wobbling rank waits before it drops |
+| `ranks.core` | computed | towers the author marks as core (added to the computed ones) |
+| `helpers` | none | `[{ "name", "stories": [refs], "freedBy": ref }]`: a helper group, freed once by the story `freedBy` |
+| `figures` | `{ "knights": true, "defenders": true }` | whether the 3D map shows knights and defenders |
+
+```json
+{ "settings": {
+  "ranks": { "thresholds": [25, 60, 90], "names": { "pl": ["Rekrut", "Łącznik", "Żołnierz", "Dowódca"] },
+             "graceDays": 7, "core": ["@kwasy"] },
+  "helpers": [{ "name": "Sowa", "stories": ["@odc-1", "@odc-2"], "freedBy": "@odc-1" }],
+  "figures": { "knights": true, "defenders": false } } }
+```
+
+**Learner values written by the app** (new keys, nothing old rewritten):
+
+- `~rank.<region>` and `.since`;
+- `~self.<region>` (1/2/3);
+- `~attack.<region>` with `.held`, `.of` and `.guess`;
+- `~streak.day` and `~streak.n`.
+
+### Scene format (inside a drawing's `world`; full table in [scene-module-format.md](scene-module-format.md))
+
+- **Kinds:** `ports`, `box`, `net`, `link { sort, pairs }`, `can.connect`.
+- **Things:** `a`, `b`, `text`, `data`, and `x`, `y` as a pin.
+- **World:**
+  - `space`;
+  - `kernel { type: "network" | "rules" }`;
+  - `look { flow, color, width, number }`;
+  - `callouts`, `cards`, `history`;
+  - `steps [{ show, hide, highlight, focus, zoom, say, compare }]`;
+  - `allow.connect`.
+- **Drawing:** `at`.
+- **Question:** `sceneTask { kind: point | error | label | order | connect, … , solved, explain: "@name" }`, and
+  `drawing: "@name"`.
+
+```json
+{
+  "size": [360, 260], "elements": [{ "type": "world" }],
+  "vars": [{ "name": "U", "value": 6, "min": 0, "max": 12, "step": 0.5, "unit": "V" }],
+  "controls": [{ "type": "slider", "var": "U" }],
+  "world": {
+    "kinds": [
+      { "name": "bateria", "box": [80, 30], "can": { "connect": true },
+        "ports": [{ "name": "minus", "x": -40, "y": 0, "sort": "pole" }, { "name": "plus", "x": 40, "y": 0, "sort": "pole" }],
+        "net": { "type": "source", "value": "U", "a": "minus", "b": "plus" } },
+      { "name": "lampa", "box": [80, 30], "can": { "connect": true }, "props": [{ "name": "R", "value": 4 }],
+        "ports": [{ "name": "a", "x": -40, "y": 0, "sort": "pole" }, { "name": "b", "x": 40, "y": 0, "sort": "pole" }],
+        "net": { "type": "lamp", "value": "R" } },
+      { "name": "przewod", "link": { "sort": "wire", "pairs": [["pole", "pole"]] }, "can": { "connect": true, "remove": true } }
+    ],
+    "things": [
+      { "id": "bat", "kind": "bateria", "x": 90, "y": 60 },
+      { "id": "lamp", "kind": "lampa", "x": 270, "y": 200 },
+      { "id": "w1", "kind": "przewod", "a": "bat.plus", "b": "lamp.a" }
+    ],
+    "kernel": { "type": "network", "units": { "through": "A", "across": "V" } },
+    "look": { "flow": { "value": "through" }, "number": { "value": "abs(through)", "unit": "A", "on": ["lampa"] } },
+    "steps": [{ "say": "Zamknij obwód." }, { "focus": "lamp", "zoom": 2, "highlight": ["lamp"], "say": "Płynie prąd." }]
+  },
+  "rules": [{ "when": "lamp.through > 0.1", "goal": true, "say": "Świeci." }]
+}
+```
+
+A question task on such a scene:
+
+```json
+{ "form": "interactive", "group": "amperomierz-r2", "prompt": "Wstaw amperomierz tak, aby mierzył prąd płynący przez R2.",
+  "drawing": "@obwod-r2",
+  "sceneTask": { "kind": "connect",
+    "goal": "abs(abs(a1.reading) - abs(r2.through)) < 0.0001 && abs(r2.through) > 0.05",
+    "solved": { "remove": ["w4"], "connect": [{ "kind": "przewod", "a": "r2.b", "b": "a1.a" }, { "kind": "przewod", "a": "a1.b", "b": "bat.minus" }] } } }
+```
+
+## 5. What was removed with the old model
+
+- **Files:** `WorldTour.tsx`, `modes/tourMode.tsx`, `WorldTags.tsx`, `wmParts.ts`, `wmStore.ts`, `wmGeometry.worker.ts`,
+  `wmGeometryClient.ts`, `scripts/wm-click-paths.mjs`, and the old WebGL path `gl/wmGl.ts`. `wmRenderer` keeps only
+  `HeightAnimator` and `PickedPillars`.
+- **Classic code inside kept files:**
+  - classic branches in modes, `mapMode`, `mapCore`, `ClassSelect`, `MapMenu`, `WorldPaths`, `WorldPanels`;
+  - the classic-only props and branches of `WorldPillars` (signs, `onLead`, squeeze, hover-only props, GL path);
+  - classic CSS, and about 98 orphaned `cogitaWorld` locale keys.
+- **The view switch** "Widok: klasyczny / regiony (test)" and its locale keys; the unused `GraphicsNotice` and its
+  `cogitaWorld.graphics.notice.*` texts (the 3D fallbacks use `cogitaMap3d.notice.*`).
+- **Renames** (old → new):
+
+  | Old | New |
+  | --- | --- |
+  | `RegionsView` / `RegionsViewProps` | `MapView` / `MapViewProps` |
+  | `useRegionsData` / `RegionsData` / `regionsDataOf` | `useMapData` / `MapData` / `mapDataOf` |
+  | `.rg-view`, `data-rg-view*` | `.rg-map`, `data-rg-map*` |
+  | the debug toggle | `mapCheck` ("Sprawdzenie mapy (dla autorów)") |
+  | import warnings "Widok mapy: …" / "Kartenansicht: …" / "Map view: …" | "Mapa: …" / "Karte: …" / "Map: …" |
+  | `app-wm-regions-view-check` | `app-wm-map-check` |
+  | `app-wm-regions-layers-check` | `app-wm-layers-check` |
+  | `documentation/world-map/regions-*` docs | `map-*` |
+  | `s19MapHints` and `weltkarte-AI` texts about the "test view" / "classic map" | rewritten as the one map |
+
+- **The 80 % rule** "prerequisites must stay inside the region" is replaced by `regionLoose`, `regionLater` and
+  `regionCycle`.
+
+## 6. Not finished
+
+- **Fortress defenders** are not driven by the engine. The engine computes seals and traps, but the fortress UI does not
+  yet send defenders from towers, and traps are not wired into the map. The chronicle and signposts-as-quests are not
+  built (all "should" items).
+- **No Bitwa button on a tower.** A battle starts from the attack result.
+- **Un-conquering with `levels: 0`.** In a world without conquest levels, the model cannot un-conquer a tower.
+- **Not proven:** the old rule "a credit holds only while its prerequisites are passable".
+- **3D:**
+  - no desktop shadow map;
+  - no keyboard camera;
+  - the 3D share bar has no numbers;
+  - a focused region at level 2 has no badge;
+  - building names are not shown;
+  - fortress animations were not re-viewed after the model pass;
+  - the Start building has no way ribbon;
+  - two-finger gestures were tested only through CDP, not by hand.
+- **Real phones were not tested.** All numbers are from headless Edge/Firefox on an RTX 3070 and from SwiftShader.
+- **Scenes:**
+  - real pointer drag for order and connect was not driven in a browser (grading and state are checked);
+  - no keyboard connect;
+  - ring arcs and section shapes of strips are not drawn (the positions are computed);
+  - questions built outside the library (FlowPlayer) and the picture check of non-interactive forms do not resolve
+    `"@name"`;
+  - meter and bridge wires are drawn diagonally.
+- **Later, as the spec says:** progress transfer between worlds, leaderboards, particle scenes in questions, mechanisms,
+  inheritance.
+- **Checks that failed before this run and still fail:**
+  - `app-good-world` I1 (guide-world-map in 3 parts);
+  - `app-wm-guide` (MCP text);
+  - `app:style` font-size count 13 vs limit 12 (same count at the base commit 91172b109).
+- **Not deployed.** The API is not deployed. The regenerated `ImportFormats.json`, `ImportCheck.js`, the guides and the
+  MCP drawing check reach AI authors only after an API deploy. There is no migration.
+
+## 7. Where to look first, and what to check
+
+1. **Open any world** (`#/…/learn/<base>/swiat`). The 3D island shows at once, with no view switch. With `?wmdebug=1` a
+   readout shows the mode, the renderer and the fallback reason.
+2. **Menu ☰ → graphics.** Switch full / simple / auto. Simple must show the same regions, badges and heights from above.
+   Turn reduced motion on: flights become cuts.
+3. **Tap a region.** The panel shows the share bar (nieodkryte / odkryte / opanowane), the rank on the badge, and exactly
+   two buttons, **Trenuj** and **Atakuj**. The first Atakuj asks for the self-rating, then the prediction, then 12–20
+   timed questions, then the honest result. The towers on the map change at once.
+4. **Situations bar** above the map: at most three entries (defence, wobble, ready, story).
+5. **Phone width (360 px), light and dark:** labels never overlap, and taps hit the right tower after turning the map
+   (right mouse or two fingers).
+6. **Scenes:** import one of `frontend/scripts/fixtures/scenes/*.json` into a test base. Try the circuit task (any correct
+   ammeter placement counts) and the Calvin ring order, and read the explanation after a wrong answer (two versions side
+   by side).
+7. **Authors:** the map menu's "Sprawdzenie mapy (dla autorów)" toggle shows region checks. Import a settings block with
+   `ranks` / `helpers` / `figures` and see the warnings for typos.
+
+Code entry points:
+
+- `frontend/src/app/cogita/worldmap/regions/MapView.tsx`
+- `worldmap/map3d/MapStage.tsx` (3D and fallbacks), `worldmap/map3d/Map3D.tsx`
+- `worldmap/model/world.ts` (the engine), `worldmap/play/` (the UI)
+- `frontend/src/app/pages/motion/scene/` (kernels, layout, model)
+- `frontend/src/app/cogita/sceneTask.ts`
