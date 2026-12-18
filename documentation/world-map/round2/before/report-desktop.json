@@ -1,0 +1,458 @@
+[
+ {
+  "fixture": "chemia86",
+  "vp": "desktop",
+  "tier": "desktop",
+  "cam": "island",
+  "kb": 55.5,
+  "idle": true,
+  "level": 0,
+  "dpr": 1,
+  "calls": 41,
+  "tri": 110725,
+  "camAsked": {
+   "x": 60.62177826491083,
+   "y": -359.8837217639557,
+   "dist": 2337.9043637488962,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "camGot": {
+   "x": 60.62177826491083,
+   "y": -359.8837217639557,
+   "dist": 2337.9043637488962,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "blank": {
+   "mean": 34.3,
+   "sd": 15.8,
+   "darkShare": 0,
+   "colours": 99
+  },
+  "ok": true
+ },
+ {
+  "fixture": "chemia86",
+  "vp": "desktop",
+  "tier": "desktop",
+  "cam": "region",
+  "kb": 86.3,
+  "idle": true,
+  "level": 1,
+  "dpr": 1,
+  "calls": 30,
+  "tri": 92120,
+  "camAsked": {
+   "x": 1.1051750803778317e-14,
+   "y": -675.459771041154,
+   "dist": 1252.499371302482,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "camGot": {
+   "x": 1.1051750803778317e-14,
+   "y": -675.459771041154,
+   "dist": 1252.499371302482,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "blank": {
+   "mean": 37.7,
+   "sd": 20,
+   "darkShare": 0,
+   "colours": 102
+  },
+  "ok": true
+ },
+ {
+  "fixture": "chemia86",
+  "vp": "desktop",
+  "tier": "desktop",
+  "cam": "subregion",
+  "kb": 73,
+  "idle": true,
+  "level": 2,
+  "dpr": 1,
+  "calls": 24,
+  "tri": 70452,
+  "camAsked": {
+   "x": -242.4871130596428,
+   "y": -416.2284688344152,
+   "dist": 731.1082353795483,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "camGot": {
+   "x": -242.4871130596428,
+   "y": -416.2284688344152,
+   "dist": 731.1082353795483,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "blank": {
+   "mean": 39.6,
+   "sd": 23.1,
+   "darkShare": 0,
+   "colours": 96
+  },
+  "ok": true
+ },
+ {
+  "fixture": "chemia86",
+  "vp": "desktop",
+  "tier": "desktop",
+  "cam": "low",
+  "kb": 81.3,
+  "idle": true,
+  "level": 2,
+  "dpr": 1,
+  "calls": 43,
+  "tri": 119927,
+  "camAsked": {
+   "x": 8.49851458393341e-14,
+   "y": -700.4779192817527,
+   "dist": 1319.416907899082,
+   "yaw": 0,
+   "tilt": 0.5235987755982988
+  },
+  "camGot": {
+   "x": 8.49851458393341e-14,
+   "y": -700.4779192817527,
+   "dist": 1319.416907899082,
+   "yaw": 0,
+   "tilt": 0.5235987755982988
+  },
+  "blank": {
+   "mean": 36.4,
+   "sd": 14.7,
+   "darkShare": 0,
+   "colours": 85
+  },
+  "ok": true
+ },
+ {
+  "fixture": "chemia86",
+  "vp": "desktop",
+  "tier": "desktop",
+  "cam": "high",
+  "kb": 66.8,
+  "idle": true,
+  "level": 2,
+  "dpr": 1,
+  "calls": 31,
+  "tri": 89609,
+  "camAsked": {
+   "x": 9.118975023563662e-14,
+   "y": -634.3693858066478,
+   "dist": 1466.8198218052787,
+   "yaw": 0,
+   "tilt": 1.1344640137963142
+  },
+  "camGot": {
+   "x": 9.118975023563662e-14,
+   "y": -634.3693858066478,
+   "dist": 1466.8198218052787,
+   "yaw": 0,
+   "tilt": 1.1344640137963142
+  },
+  "blank": {
+   "mean": 34.3,
+   "sd": 16.3,
+   "darkShare": 0,
+   "colours": 88
+  },
+  "ok": true
+ },
+ {
+  "fixture": "chemia86",
+  "vp": "desktop",
+  "tier": "desktop",
+  "cam": "tower",
+  "kb": 61.2,
+  "idle": true,
+  "level": 2,
+  "dpr": 1,
+  "calls": 28,
+  "tri": 74788,
+  "camAsked": {
+   "x": -60.6217782649107,
+   "y": -525,
+   "dist": 484.9742261192856,
+   "yaw": 0,
+   "tilt": 0.7853981633974483
+  },
+  "camGot": {
+   "x": -60.6217782649107,
+   "y": -525,
+   "dist": 484.9742261192856,
+   "yaw": 0,
+   "tilt": 0.7853981633974483
+  },
+  "blank": {
+   "mean": 41.3,
+   "sd": 25.1,
+   "darkShare": 0,
+   "colours": 131
+  },
+  "ok": true
+ },
+ {
+  "fixture": "chemia86",
+  "vp": "desktop",
+  "meta": {
+   "top": "h:0",
+   "topName": "Materia i jej budowa",
+   "leaf": "h:0/h:0",
+   "leafName": "Gazy",
+   "tower": "c1",
+   "towerXY": [
+    -60.6217782649107,
+    -525
+   ],
+   "spacing": 121.2435565298214,
+   "vp": {
+    "w": 1366,
+    "h": 768
+   }
+  },
+  "autoTierInputs": {
+   "coarse": false,
+   "minSide": 600,
+   "memory": 32,
+   "cores": 16,
+   "dpr": 1,
+   "w": 1366,
+   "h": 768
+  },
+  "autoTier": "desktop"
+ },
+ {
+  "fixture": "gen600",
+  "vp": "desktop",
+  "tier": "desktop",
+  "cam": "island",
+  "kb": 75.5,
+  "idle": true,
+  "level": 0,
+  "dpr": 1,
+  "calls": 32,
+  "tri": 244884,
+  "camAsked": {
+   "x": -121.24355652982149,
+   "y": -1200.5989253244343,
+   "dist": 6736.499988742339,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "camGot": {
+   "x": -121.24355652982149,
+   "y": -1200.5989253244343,
+   "dist": 6736.499988742339,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "blank": {
+   "mean": 34.9,
+   "sd": 14.5,
+   "darkShare": 0,
+   "colours": 73
+  },
+  "ok": true
+ },
+ {
+  "fixture": "gen600",
+  "vp": "desktop",
+  "tier": "desktop",
+  "cam": "region",
+  "kb": 165,
+  "idle": true,
+  "level": 1,
+  "dpr": 1,
+  "calls": 35,
+  "tri": 295687,
+  "camAsked": {
+   "x": 0,
+   "y": -2038.0567588945746,
+   "dist": 3965.5324377527754,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "camGot": {
+   "x": 0,
+   "y": -2038.0567588945746,
+   "dist": 3965.5324377527754,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "blank": {
+   "mean": 42.4,
+   "sd": 20.5,
+   "darkShare": 0,
+   "colours": 109
+  },
+  "ok": true
+ },
+ {
+  "fixture": "gen600",
+  "vp": "desktop",
+  "tier": "desktop",
+  "cam": "subregion",
+  "kb": 90.9,
+  "idle": true,
+  "level": 2,
+  "dpr": 1,
+  "calls": 20,
+  "tri": 211687,
+  "camAsked": {
+   "x": 1121.5028979008482,
+   "y": -1910.9862736875634,
+   "dist": 989.7873663853619,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "camGot": {
+   "x": 1121.5028979008482,
+   "y": -1910.9862736875634,
+   "dist": 989.7873663853619,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "blank": {
+   "mean": 42.9,
+   "sd": 22.6,
+   "darkShare": 0,
+   "colours": 118
+  },
+  "ok": true
+ },
+ {
+  "fixture": "gen600",
+  "vp": "desktop",
+  "tier": "desktop",
+  "cam": "low",
+  "kb": 112.8,
+  "idle": true,
+  "level": 2,
+  "dpr": 1,
+  "calls": 36,
+  "tri": 272517,
+  "camAsked": {
+   "x": 4.937496825124495e-13,
+   "y": -2159.481080076214,
+   "dist": 3957.170789259257,
+   "yaw": 0,
+   "tilt": 0.5235987755982988
+  },
+  "camGot": {
+   "x": 4.937496825124495e-13,
+   "y": -2159.481080076214,
+   "dist": 3957.170789259257,
+   "yaw": 0,
+   "tilt": 0.5235987755982988
+  },
+  "blank": {
+   "mean": 39.9,
+   "sd": 15.8,
+   "darkShare": 0,
+   "colours": 85
+  },
+  "ok": true
+ },
+ {
+  "fixture": "gen600",
+  "vp": "desktop",
+  "tier": "desktop",
+  "cam": "high",
+  "kb": 107,
+  "idle": true,
+  "level": 2,
+  "dpr": 1,
+  "calls": 33,
+  "tri": 251971,
+  "camAsked": {
+   "x": 0,
+   "y": -1892.1861238350298,
+   "dist": 4708.17923272639,
+   "yaw": 0,
+   "tilt": 1.1344640137963142
+  },
+  "camGot": {
+   "x": 0,
+   "y": -1892.1861238350298,
+   "dist": 4708.17923272639,
+   "yaw": 0,
+   "tilt": 1.1344640137963142
+  },
+  "blank": {
+   "mean": 38.7,
+   "sd": 17.3,
+   "darkShare": 0,
+   "colours": 90
+  },
+  "ok": true
+ },
+ {
+  "fixture": "gen600",
+  "vp": "desktop",
+  "tier": "desktop",
+  "cam": "tower",
+  "kb": 64.4,
+  "idle": true,
+  "level": 2,
+  "dpr": 1,
+  "calls": 23,
+  "tri": 213469,
+  "camAsked": {
+   "x": 1030.570230503482,
+   "y": -1785,
+   "dist": 484.9742261192852,
+   "yaw": 0,
+   "tilt": 0.7853981633974483
+  },
+  "camGot": {
+   "x": 1030.570230503482,
+   "y": -1785,
+   "dist": 484.9742261192852,
+   "yaw": 0,
+   "tilt": 0.7853981633974483
+  },
+  "blank": {
+   "mean": 40.8,
+   "sd": 24.7,
+   "darkShare": 0,
+   "colours": 146
+  },
+  "ok": true
+ },
+ {
+  "fixture": "gen600",
+  "vp": "desktop",
+  "meta": {
+   "top": "a:dz/nieorg",
+   "topName": "Związki nieorganiczne",
+   "leaf": "a:dz/nieorg/a:dz/s1/r:p133",
+   "leafName": null,
+   "tower": "p102",
+   "towerXY": [
+    1030.570230503482,
+    -1785
+   ],
+   "spacing": 121.2435565298213,
+   "vp": {
+    "w": 1366,
+    "h": 768
+   }
+  },
+  "autoTierInputs": {
+   "coarse": false,
+   "minSide": 600,
+   "memory": 32,
+   "cores": 16,
+   "dpr": 1,
+   "w": 1366,
+   "h": 768
+  },
+  "autoTier": "desktop"
+ }
+]

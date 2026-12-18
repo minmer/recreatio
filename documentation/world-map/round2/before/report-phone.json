@@ -1,0 +1,458 @@
+[
+ {
+  "fixture": "chemia86",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "island",
+  "kb": 36.6,
+  "idle": true,
+  "level": 0,
+  "dpr": 1.5,
+  "calls": 41,
+  "tri": 56304,
+  "camAsked": {
+   "x": 60.6217782649107,
+   "y": -211.6342296869725,
+   "dist": 7954.046909072689,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "camGot": {
+   "x": 60.6217782649107,
+   "y": -211.6342296869725,
+   "dist": 7954.046909072689,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "blank": {
+   "mean": 33.6,
+   "sd": 18.5,
+   "darkShare": 0,
+   "colours": 116
+  },
+  "ok": true
+ },
+ {
+  "fixture": "chemia86",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "region",
+  "kb": 71.3,
+  "idle": true,
+  "level": 1,
+  "dpr": 1.5,
+  "calls": 40,
+  "tri": 60938,
+  "camAsked": {
+   "x": 0,
+   "y": -598.4752564911882,
+   "dist": 4364.888878777466,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "camGot": {
+   "x": 0,
+   "y": -598.4752564911882,
+   "dist": 4364.888878777466,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "blank": {
+   "mean": 36.4,
+   "sd": 21.5,
+   "darkShare": 0,
+   "colours": 123
+  },
+  "ok": true
+ },
+ {
+  "fixture": "chemia86",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "subregion",
+  "kb": 78.6,
+  "idle": true,
+  "level": 2,
+  "dpr": 1.5,
+  "calls": 34,
+  "tri": 51592,
+  "camAsked": {
+   "x": -242.48711305964267,
+   "y": -374.48104075171204,
+   "dist": 2431.099990298589,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "camGot": {
+   "x": -242.48711305964267,
+   "y": -374.48104075171204,
+   "dist": 2431.099990298589,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "blank": {
+   "mean": 36.8,
+   "sd": 23,
+   "darkShare": 0,
+   "colours": 114
+  },
+  "ok": true
+ },
+ {
+  "fixture": "chemia86",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "low",
+  "kb": 57.9,
+  "idle": true,
+  "level": 2,
+  "dpr": 1.5,
+  "calls": 42,
+  "tri": 61770,
+  "camAsked": {
+   "x": 0,
+   "y": -598.6322947799847,
+   "dist": 4472.413201518925,
+   "yaw": 0,
+   "tilt": 0.5235987755982988
+  },
+  "camGot": {
+   "x": 0,
+   "y": -598.6322947799847,
+   "dist": 4472.413201518925,
+   "yaw": 0,
+   "tilt": 0.5235987755982988
+  },
+  "blank": {
+   "mean": 36.8,
+   "sd": 18.1,
+   "darkShare": 0,
+   "colours": 122
+  },
+  "ok": true
+ },
+ {
+  "fixture": "chemia86",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "high",
+  "kb": 66.8,
+  "idle": true,
+  "level": 2,
+  "dpr": 1.5,
+  "calls": 39,
+  "tri": 58000,
+  "camAsked": {
+   "x": 0,
+   "y": -592.5819131294912,
+   "dist": 4281.253748843186,
+   "yaw": 0,
+   "tilt": 1.1344640137963142
+  },
+  "camGot": {
+   "x": 0,
+   "y": -592.5819131294912,
+   "dist": 4281.253748843186,
+   "yaw": 0,
+   "tilt": 1.1344640137963142
+  },
+  "blank": {
+   "mean": 35.7,
+   "sd": 20.3,
+   "darkShare": 0,
+   "colours": 116
+  },
+  "ok": true
+ },
+ {
+  "fixture": "chemia86",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "tower",
+  "kb": 43.7,
+  "idle": true,
+  "level": 2,
+  "dpr": 1.5,
+  "calls": 22,
+  "tri": 31428,
+  "camAsked": {
+   "x": -60.6217782649107,
+   "y": -525,
+   "dist": 484.9742261192856,
+   "yaw": 0,
+   "tilt": 0.7853981633974483
+  },
+  "camGot": {
+   "x": -60.6217782649107,
+   "y": -525,
+   "dist": 484.9742261192856,
+   "yaw": 0,
+   "tilt": 0.7853981633974483
+  },
+  "blank": {
+   "mean": 41.9,
+   "sd": 28.7,
+   "darkShare": 0,
+   "colours": 170
+  },
+  "ok": true
+ },
+ {
+  "fixture": "chemia86",
+  "vp": "phone",
+  "meta": {
+   "top": "h:0",
+   "topName": "Materia i jej budowa",
+   "leaf": "h:0/h:0",
+   "leafName": "Gazy",
+   "tower": "c1",
+   "towerXY": [
+    -60.6217782649107,
+    -525
+   ],
+   "spacing": 121.2435565298214,
+   "vp": {
+    "w": 390,
+    "h": 844
+   }
+  },
+  "autoTierInputs": {
+   "coarse": false,
+   "minSide": 600,
+   "memory": 32,
+   "cores": 16,
+   "dpr": 2,
+   "w": 390,
+   "h": 844
+  },
+  "autoTier": "desktop"
+ },
+ {
+  "fixture": "gen600",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "island",
+  "kb": 64.3,
+  "idle": true,
+  "level": 0,
+  "dpr": 1.5,
+  "calls": 32,
+  "tri": 127734,
+  "camAsked": {
+   "x": -121.24355652982126,
+   "y": -867.5879477019107,
+   "dist": 14800.354676969166,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "camGot": {
+   "x": -121.24355652982126,
+   "y": -867.5879477019107,
+   "dist": 14800.354676969166,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "blank": {
+   "mean": 35.1,
+   "sd": 19.6,
+   "darkShare": 0,
+   "colours": 96
+  },
+  "ok": true
+ },
+ {
+  "fixture": "gen600",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "region",
+  "kb": 95.5,
+  "idle": true,
+  "level": 1,
+  "dpr": 1.5,
+  "calls": 38,
+  "tri": 157656,
+  "camAsked": {
+   "x": -2.1273072213435314e-13,
+   "y": -1785.299814674046,
+   "dist": 13150.761866148723,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "camGot": {
+   "x": -2.1273072213435314e-13,
+   "y": -1785.299814674046,
+   "dist": 13150.761866148723,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "blank": {
+   "mean": 38.1,
+   "sd": 24.2,
+   "darkShare": 0,
+   "colours": 128
+  },
+  "ok": true
+ },
+ {
+  "fixture": "gen600",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "subregion",
+  "kb": 105.5,
+  "idle": true,
+  "level": 3,
+  "dpr": 1.5,
+  "calls": 22,
+  "tri": 125946,
+  "camAsked": {
+   "x": 1121.5028979008482,
+   "y": -1864.3575282771776,
+   "dist": 2256.86673726496,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "camGot": {
+   "x": 1121.5028979008482,
+   "y": -1864.3575282771776,
+   "dist": 2256.86673726496,
+   "yaw": 0,
+   "tilt": 0.9075712110370514
+  },
+  "blank": {
+   "mean": 45.7,
+   "sd": 27.9,
+   "darkShare": 0,
+   "colours": 133
+  },
+  "ok": true
+ },
+ {
+  "fixture": "gen600",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "low",
+  "kb": 73.9,
+  "idle": true,
+  "level": 3,
+  "dpr": 1.5,
+  "calls": 36,
+  "tri": 133900,
+  "camAsked": {
+   "x": 3.6924277510062153e-16,
+   "y": -1816.371146795408,
+   "dist": 13486.432451645585,
+   "yaw": 0,
+   "tilt": 0.5235987755982988
+  },
+  "camGot": {
+   "x": 3.6924277510062153e-16,
+   "y": -1816.371146795408,
+   "dist": 13486.432451645585,
+   "yaw": 0,
+   "tilt": 0.5235987755982988
+  },
+  "blank": {
+   "mean": 37.8,
+   "sd": 18.7,
+   "darkShare": 0,
+   "colours": 99
+  },
+  "ok": true
+ },
+ {
+  "fixture": "gen600",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "high",
+  "kb": 83.7,
+  "idle": true,
+  "level": 3,
+  "dpr": 1.5,
+  "calls": 36,
+  "tri": 135382,
+  "camAsked": {
+   "x": 0,
+   "y": -1754.3104021769334,
+   "dist": 12881.176686459194,
+   "yaw": 0,
+   "tilt": 1.1344640137963142
+  },
+  "camGot": {
+   "x": 0,
+   "y": -1754.3104021769334,
+   "dist": 12881.176686459194,
+   "yaw": 0,
+   "tilt": 1.1344640137963142
+  },
+  "blank": {
+   "mean": 37.5,
+   "sd": 21.3,
+   "darkShare": 0,
+   "colours": 106
+  },
+  "ok": true
+ },
+ {
+  "fixture": "gen600",
+  "vp": "phone",
+  "tier": "phone",
+  "cam": "tower",
+  "kb": 46.6,
+  "idle": true,
+  "level": 3,
+  "dpr": 1.5,
+  "calls": 21,
+  "tri": 118446,
+  "camAsked": {
+   "x": 1030.570230503482,
+   "y": -1785,
+   "dist": 484.9742261192852,
+   "yaw": 0,
+   "tilt": 0.7853981633974483
+  },
+  "camGot": {
+   "x": 1030.570230503482,
+   "y": -1785,
+   "dist": 484.9742261192852,
+   "yaw": 0,
+   "tilt": 0.7853981633974483
+  },
+  "blank": {
+   "mean": 40.6,
+   "sd": 29.7,
+   "darkShare": 0,
+   "colours": 183
+  },
+  "ok": true
+ },
+ {
+  "fixture": "gen600",
+  "vp": "phone",
+  "meta": {
+   "top": "a:dz/nieorg",
+   "topName": "Związki nieorganiczne",
+   "leaf": "a:dz/nieorg/a:dz/s1/r:p133",
+   "leafName": null,
+   "tower": "p102",
+   "towerXY": [
+    1030.570230503482,
+    -1785
+   ],
+   "spacing": 121.2435565298213,
+   "vp": {
+    "w": 390,
+    "h": 844
+   }
+  },
+  "autoTierInputs": {
+   "coarse": false,
+   "minSide": 600,
+   "memory": 32,
+   "cores": 16,
+   "dpr": 2,
+   "w": 390,
+   "h": 844
+  },
+  "autoTier": "desktop"
+ }
+]
