@@ -2,25 +2,29 @@
  * 2026-12-18 (r7, Part F) — THE GROUND of the 3D map (lazy chunk): terrain tiles (one draw call each, frustum-culled, rebuilt only
  * per layout hash / relief key), the region textures (leaf ids, border distances, the tint palette per input), the sea, the draped
  * ribbons (one draw call for all) and the contact shadows/halos.
+ * r8 Part 4: close up a finer terrain patch (its own mesh and height texture; the coarse tiles under it hidden) and a finer region
+ * raster (leaf ids + border distances) around the camera's target; the border and shore textures with mipmaps + anisotropy.
  */
 
 import {
   BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, Float32BufferAttribute, Group, InstancedBufferAttribute, LinearFilter,
-  Matrix4, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, FloatType, ShaderMaterial, UnsignedByteType, Box3, Vector3, Sphere, InstancedMesh,
+  LinearMipmapLinearFilter, Matrix4, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, FloatType, ShaderMaterial, UnsignedByteType, Box3, Vector3, Sphere, InstancedMesh,
   type Object3D
 } from 'three';
 import type { M3Palette, M3Ribbon, Rgb } from '../m3Types';
-import { terrainTiles, tileQuads } from '../m3Terrain';
+import { terrainTiles, tileQuads, type RegionRaster, type Terrain } from '../m3Terrain';
 import type { M3Model } from '../m3Model';
 import { type LightUniforms, mixRgb, rgb01 } from './m3Kit';
 import { BLOB_FS, BLOB_VS, RIBBON_FS, RIBBON_VS, SEA_FS, SEA_VS, TERRAIN_FS, TERRAIN_VS } from './m3Shaders';
 
-const tex = (data: Uint8Array, w: number, h: number, linear: boolean): DataTexture => {
+/** A data texture; `aniso` > 0: linear with mipmaps and anisotropic filtering (r8 Part 4 — no shimmer far away, sharp at grazing angles). */
+const tex = (data: Uint8Array, w: number, h: number, linear: boolean, aniso = 0): DataTexture => {
   const t = new DataTexture(data, w, h, RGBAFormat, UnsignedByteType);
   t.magFilter = linear ? LinearFilter : NearestFilter;
-  t.minFilter = linear ? LinearFilter : NearestFilter;
+  t.minFilter = linear ? (aniso > 0 ? LinearMipmapLinearFilter : LinearFilter) : NearestFilter;
   t.wrapS = ClampToEdgeWrapping; t.wrapT = ClampToEdgeWrapping;
-  t.generateMipmaps = false;
+  t.generateMipmaps = linear && aniso > 0;
+  if (aniso > 0) t.anisotropy = aniso;
   t.flipY = false;
   t.needsUpdate = true;
   return t;
@@ -29,10 +33,64 @@ const tex = (data: Uint8Array, w: number, h: number, linear: boolean): DataTextu
 /* -- Terrain -------------------------------------------------------------------------------------------------------------------------- */
 
 /** r8 Part 3 — the heightfield on the GPU (`GROUND_H`): base with pads, hills, massif per grid vertex (RGBA32F, nearest), grid origin and step. */
-export interface HeightUniforms { readonly uHeight: { value: DataTexture | null }; readonly uHGrid: { value: number[] }; readonly uHN: { value: number[] } }
+export interface HeightUniforms {
+  readonly uHeight: { value: DataTexture | null }; readonly uHGrid: { value: number[] }; readonly uHN: { value: number[] };
+  /** r8 Part 4: the finer patch's heights (its grid, size and box; an empty box: none). */
+  readonly uHeightF: { value: DataTexture | null }; readonly uHGridF: { value: number[] }; readonly uHNF: { value: number[] }; readonly uHFBox: { value: number[] };
+}
 
-export function createGround(parent: Object3D, U: LightUniforms) {
-  const hU: HeightUniforms = { uHeight: { value: null }, uHGrid: { value: [0, 0, 1] }, uHN: { value: [2, 2] } };
+/** The heightfield of a terrain as an RGBA32F texture (base with pads, hills, massif), nearest. */
+function heightTex(T: Terrain): DataTexture {
+  const hd = new Float32Array(T.nx * T.ny * 4);
+  for (let k = 0; k < T.nx * T.ny; k += 1) { hd[k * 4] = T.base[k]!; hd[k * 4 + 1] = T.relief[k]!; hd[k * 4 + 2] = T.massif[k]!; }
+  const ht = new DataTexture(hd, T.nx, T.ny, RGBAFormat, FloatType);
+  ht.magFilter = NearestFilter; ht.minFilter = NearestFilter; ht.generateMipmaps = false; ht.flipY = false; ht.needsUpdate = true;
+  return ht;
+}
+
+/** One mesh over the vertex range of a terrain (one draw call; bounds with the highest relief any level gives). */
+function tileMesh(T: Terrain, tl: { readonly i0: number; readonly j0: number; readonly i1: number; readonly j1: number }, ampMax: number, mat: ShaderMaterial): Mesh {
+  const w = tl.i1 - tl.i0 + 1, h = tl.j1 - tl.j0 + 1;
+  const pos = new Float32Array(w * h * 3), rel = new Float32Array(w * h), mas = new Float32Array(w * h), ao = new Float32Array(w * h), dep = new Float32Array(w * h), grad = new Float32Array(w * h * 4), gradM = new Float32Array(w * h * 2);
+  let hi = -Infinity, lo = Infinity, rmax = 0;
+  for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) {
+    const k = (tl.j0 + j) * T.nx + (tl.i0 + i), o = j * w + i;
+    const x = T.x0 + (tl.i0 + i) * T.step, y = T.y0 + (tl.j0 + j) * T.step;
+    pos[o * 3] = x; pos[o * 3 + 1] = T.base[k]!; pos[o * 3 + 2] = -y;
+    rel[o] = T.relief[k]!; mas[o] = T.massif[k]!; ao[o] = T.ao[k]!; dep[o] = T.depth[k]!;
+    grad.set([T.grad[k * 6]!, T.grad[k * 6 + 1]!, T.grad[k * 6 + 2]!, T.grad[k * 6 + 3]!], o * 4);
+    gradM.set([T.grad[k * 6 + 4]!, T.grad[k * 6 + 5]!], o * 2);
+    hi = Math.max(hi, T.base[k]!); lo = Math.min(lo, T.base[k]!); rmax = Math.max(rmax, T.relief[k]! + T.massif[k]!);
+  }
+  const idx = new (w * h > 65535 ? Uint32Array : Uint16Array)((w - 1) * (h - 1) * 6);
+  let n = 0;
+  for (let j = 0; j + 1 < h; j += 1) for (let i = 0; i + 1 < w; i += 1) {
+    const a = j * w + i, b = a + 1, c = a + w, d = c + 1;
+    idx[n++] = a; idx[n++] = b; idx[n++] = c;
+    idx[n++] = b; idx[n++] = d; idx[n++] = c;
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(pos, 3));
+  g.setAttribute('aRel', new BufferAttribute(rel, 1));
+  g.setAttribute('aMas', new BufferAttribute(mas, 1));
+  g.setAttribute('aGradM', new BufferAttribute(gradM, 2));
+  g.setAttribute('aAo', new BufferAttribute(ao, 1));
+  g.setAttribute('aDepth', new BufferAttribute(dep, 1));
+  g.setAttribute('aGrad', new BufferAttribute(grad, 4));
+  g.setIndex(new BufferAttribute(idx, 1));
+  const x0 = T.x0 + tl.i0 * T.step, x1 = T.x0 + tl.i1 * T.step, y0 = T.y0 + tl.j0 * T.step, y1 = T.y0 + tl.j1 * T.step;
+  g.boundingBox = new Box3(new Vector3(x0, lo, -y1), new Vector3(x1, hi + rmax * ampMax, -y0));
+  g.boundingSphere = g.boundingBox.getBoundingSphere(new Sphere());
+  const mesh = new Mesh(g, mat);
+  mesh.matrixAutoUpdate = false;
+  return mesh;
+}
+
+export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
+  const hU: HeightUniforms = {
+    uHeight: { value: null }, uHGrid: { value: [0, 0, 1] }, uHN: { value: [2, 2] },
+    uHeightF: { value: null }, uHGridF: { value: [0, 0, 1] }, uHNF: { value: [2, 2] }, uHFBox: { value: [1, 1, 0, 0] }
+  };
   const group = new Group();
   group.matrixAutoUpdate = false;
   parent.add(group);
@@ -40,11 +98,14 @@ export function createGround(parent: Object3D, U: LightUniforms) {
     uIds: { value: null as DataTexture | null }, uBorders: { value: null as DataTexture | null }, uPal: { value: null as DataTexture | null },
     uRaster: { value: [0, 0, 1, 1] }, uRasterN: { value: [1, 1] }, uReach: { value: 18 }, uLand: { value: [0.5, 0.6, 0.4] }, uSand: { value: [0.9, 0.85, 0.7] },
     uBorderTop: { value: [0.2, 0.2, 0.2] }, uBorderSub: { value: [0.3, 0.3, 0.3] }, uSubK: { value: 1 }, uContourK: { value: 1 }, uContourStep: { value: 3 },
-    uBeach: { value: 14 }, uRock: { value: [0.45, 0.4, 0.35] }, uHill: { value: 0.9 }, uAoK: { value: 1 }
+    uBeach: { value: 14 }, uRock: { value: [0.45, 0.4, 0.35] }, uHill: { value: 0.9 }, uAoK: { value: 1 },
+    uBordersF: { value: null as DataTexture | null }, uIdsF: { value: null as DataTexture | null }, uRasterF: { value: [0, 0, 0, 0] }, uRasterNF: { value: [1, 1] }, uReachF: { value: 4 }
   };
   const terrainMat = new ShaderMaterial({ vertexShader: TERRAIN_VS, fragmentShader: TERRAIN_FS, uniforms: { ...U, ...tU } });
-  let tiles: Mesh[] = [];
+  let tiles: { mesh: Mesh; i0: number; j0: number; i1: number; j1: number }[] = [];
   let tileKey: object | null = null;
+  let fineMesh: Mesh | null = null, fineKey: object | null = null;
+  let fineBorderKey: object | null = null;
 
   const sU = { uShore: { value: null as DataTexture | null }, uShoreBox: { value: [0, 0, 1, 1] }, uWater: { value: [0.3, 0.5, 0.7] }, uSand: tU.uSand, uRipple: { value: 0 }, uBeach: tU.uBeach };
   const seaMat = new ShaderMaterial({ vertexShader: SEA_VS, fragmentShader: SEA_FS, uniforms: { ...U, ...sU } });
@@ -58,57 +119,43 @@ export function createGround(parent: Object3D, U: LightUniforms) {
   const setTiles = (m: M3Model) => {
     if (tileKey === m.terrain) return;
     tileKey = m.terrain;
-    for (const t of tiles) { group.remove(t); t.geometry.dispose(); }
+    fineKey = null;
+    for (const t of tiles) { group.remove(t.mesh); t.mesh.geometry.dispose(); }
     const T = m.terrain;
     /* The heightfield texture (ribbons and shadows drape on it). */
-    const hd = new Float32Array(T.nx * T.ny * 4);
-    for (let k = 0; k < T.nx * T.ny; k += 1) { hd[k * 4] = T.base[k]!; hd[k * 4 + 1] = T.relief[k]!; hd[k * 4 + 2] = T.massif[k]!; }
     hU.uHeight.value?.dispose();
-    const ht = new DataTexture(hd, T.nx, T.ny, RGBAFormat, FloatType);
-    ht.magFilter = NearestFilter; ht.minFilter = NearestFilter; ht.generateMipmaps = false; ht.flipY = false; ht.needsUpdate = true;
-    hU.uHeight.value = ht;
+    hU.uHeight.value = heightTex(T);
     hU.uHGrid.value = [T.x0, T.y0, T.step];
     hU.uHN.value = [T.nx, T.ny];
     const ampMax = m.input.relief?.ampMax ?? 200;
     const q = tileQuads(T);
     tiles = terrainTiles(T, q).map((tl) => {
-      const w = tl.i1 - tl.i0 + 1, h = tl.j1 - tl.j0 + 1;
-      const pos = new Float32Array(w * h * 3), rel = new Float32Array(w * h), mas = new Float32Array(w * h), ao = new Float32Array(w * h), dep = new Float32Array(w * h), grad = new Float32Array(w * h * 4), gradM = new Float32Array(w * h * 2);
-      let hi = -Infinity, lo = Infinity, rmax = 0;
-      for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) {
-        const k = (tl.j0 + j) * T.nx + (tl.i0 + i), o = j * w + i;
-        const x = T.x0 + (tl.i0 + i) * T.step, y = T.y0 + (tl.j0 + j) * T.step;
-        pos[o * 3] = x; pos[o * 3 + 1] = T.base[k]!; pos[o * 3 + 2] = -y;
-        rel[o] = T.relief[k]!; mas[o] = T.massif[k]!; ao[o] = T.ao[k]!; dep[o] = T.depth[k]!;
-        grad.set([T.grad[k * 6]!, T.grad[k * 6 + 1]!, T.grad[k * 6 + 2]!, T.grad[k * 6 + 3]!], o * 4);
-        gradM.set([T.grad[k * 6 + 4]!, T.grad[k * 6 + 5]!], o * 2);
-        hi = Math.max(hi, T.base[k]!); lo = Math.min(lo, T.base[k]!); rmax = Math.max(rmax, T.relief[k]! + T.massif[k]!);
-      }
-      const idx = new (w * h > 65535 ? Uint32Array : Uint16Array)((w - 1) * (h - 1) * 6);
-      let n = 0;
-      for (let j = 0; j + 1 < h; j += 1) for (let i = 0; i + 1 < w; i += 1) {
-        const a = j * w + i, b = a + 1, c = a + w, d = c + 1;
-        idx[n++] = a; idx[n++] = b; idx[n++] = c;
-        idx[n++] = b; idx[n++] = d; idx[n++] = c;
-      }
-      const g = new BufferGeometry();
-      g.setAttribute('position', new BufferAttribute(pos, 3));
-      g.setAttribute('aRel', new BufferAttribute(rel, 1));
-      g.setAttribute('aMas', new BufferAttribute(mas, 1));
-      g.setAttribute('aGradM', new BufferAttribute(gradM, 2));
-      g.setAttribute('aAo', new BufferAttribute(ao, 1));
-      g.setAttribute('aDepth', new BufferAttribute(dep, 1));
-      g.setAttribute('aGrad', new BufferAttribute(grad, 4));
-      g.setIndex(new BufferAttribute(idx, 1));
-      /* Bounds with the highest relief any level gives (culling stays right while the relief eases). */
-      const x0 = T.x0 + tl.i0 * T.step, x1 = T.x0 + tl.i1 * T.step, y0 = T.y0 + tl.j0 * T.step, y1 = T.y0 + tl.j1 * T.step;
-      g.boundingBox = new Box3(new Vector3(x0, lo, -y1), new Vector3(x1, hi + rmax * ampMax, -y0));
-      g.boundingSphere = g.boundingBox.getBoundingSphere(new Sphere());
-      const mesh = new Mesh(g, terrainMat);
-      mesh.matrixAutoUpdate = false;
+      const mesh = tileMesh(T, tl, ampMax, terrainMat);
       group.add(mesh);
-      return mesh;
+      return { mesh, ...tl };
     });
+  };
+
+  /** r8 Part 4: the finer patch near the camera — its mesh and heights in, the coarse tiles under it out (and back when it goes). */
+  const setFine = (m: M3Model) => {
+    const F = m.terrain.fine;
+    if (fineKey === (F ?? m.terrain) && fineMesh !== null === (F !== null)) return;
+    fineKey = F ?? m.terrain;
+    if (fineMesh !== null) { group.remove(fineMesh); fineMesh.geometry.dispose(); fineMesh = null; }
+    hU.uHeightF.value?.dispose(); hU.uHeightF.value = null;
+    if (F === null) {
+      hU.uHFBox.value = [1, 1, 0, 0];
+      for (const t of tiles) t.mesh.visible = true;
+      return;
+    }
+    const T = F.t;
+    hU.uHeightF.value = heightTex(T);
+    hU.uHGridF.value = [T.x0, T.y0, T.step];
+    hU.uHNF.value = [T.nx, T.ny];
+    hU.uHFBox.value = [F.box[0], F.box[1], F.box[2], F.box[3]];
+    fineMesh = tileMesh(T, { i0: 0, j0: 0, i1: T.nx - 1, j1: T.ny - 1 }, m.input.relief?.ampMax ?? 200, terrainMat);
+    group.add(fineMesh);
+    for (const t of tiles) t.mesh.visible = !(t.i0 >= F.i0 && t.i1 <= F.i1 && t.j0 >= F.j0 && t.j1 <= F.j1);
   };
 
   const setRaster = (m: M3Model) => {
@@ -117,7 +164,7 @@ export function createGround(parent: Object3D, U: LightUniforms) {
       rasterKey = R;
       tU.uIds.value?.dispose(); tU.uBorders.value?.dispose();
       tU.uIds.value = tex(R.ids, R.w, R.h, false);
-      tU.uBorders.value = tex(R.borders, R.w, R.h, true);
+      tU.uBorders.value = tex(R.borders, R.w, R.h, true, aniso);
       tU.uRaster.value = [R.x0, R.y0, R.w * R.texel, R.h * R.texel];
       tU.uRasterN.value = [R.w, R.h];
       tU.uReach.value = R.reach;
@@ -140,7 +187,7 @@ export function createGround(parent: Object3D, U: LightUniforms) {
     if (shoreKey === m.shore) return;
     shoreKey = m.shore;
     sU.uShore.value?.dispose();
-    sU.uShore.value = tex(m.shore.data, m.shore.w, m.shore.h, true);
+    sU.uShore.value = tex(m.shore.data, m.shore.w, m.shore.h, true, aniso);
     const b = m.shore.box;
     sU.uShoreBox.value = [b[0], b[1], b[2] - b[0], b[3] - b[1]];
     /* The sea: far beyond the island (fog melts its edge into the sky). */
@@ -152,7 +199,7 @@ export function createGround(parent: Object3D, U: LightUniforms) {
   return {
     group,
     update(m: M3Model, pal: M3Palette, ink: Rgb): void {
-      setTiles(m); setRaster(m); setShore(m);
+      setTiles(m); setFine(m); setRaster(m); setShore(m);
       tU.uLand.value = rgb01(pal.land); tU.uSand.value = rgb01(pal.sand);
       tU.uRock.value = rgb01(mixRgb(mixRgb(pal.land, pal.floor, 0.5), pal.trunk, 0.35)); tU.uHill.value = pal.dark ? 0.75 : 0.95;
       tU.uBorderTop.value = rgb01(mixRgb(pal.land, ink, 0.75)); tU.uBorderSub.value = rgb01(mixRgb(pal.land, ink, 0.55));
@@ -166,10 +213,26 @@ export function createGround(parent: Object3D, U: LightUniforms) {
       /* The baked light belongs to the whole relief: it fades with the hills (the island shows the massif, not a dome per tower). */
       tU.uAoK.value = ampRef > 0 ? Math.min(1, Math.max(0.25, amp / ampRef)) : 1;
     },
-    tiles(): number { return tiles.length; },
+    tiles(): number { return tiles.filter((t) => t.mesh.visible).length + (fineMesh === null ? 0 : 1); },
+    /** The finer patch changed on the terrain (cheap when it did not). */
+    syncFine(m: M3Model): void { setFine(m); },
+    /** r8 Part 4: the finer region raster close up — leaf ids and border distances (null: none). Same leaves as the island's. */
+    fineBorders(b: RegionRaster | null): void {
+      if (fineBorderKey === b) return;
+      fineBorderKey = b;
+      tU.uBordersF.value?.dispose(); tU.uBordersF.value = null; tU.uIdsF.value?.dispose(); tU.uIdsF.value = null;
+      if (b === null) { tU.uRasterF.value = [0, 0, 0, 0]; return; }
+      tU.uBordersF.value = tex(b.borders, b.w, b.h, true, aniso);
+      tU.uIdsF.value = tex(b.ids, b.w, b.h, false);
+      tU.uRasterF.value = [b.x0, b.y0, b.w * b.texel, b.h * b.texel];
+      tU.uRasterNF.value = [b.w, b.h];
+      tU.uReachF.value = b.reach;
+    },
+    fineBorderField(): RegionRaster | null { return fineBorderKey as RegionRaster | null; },
     hU,
     dispose(): void {
-      for (const t of tiles) t.geometry.dispose();
+      for (const t of tiles) t.mesh.geometry.dispose();
+      fineMesh?.geometry.dispose(); hU.uHeightF.value?.dispose(); tU.uBordersF.value?.dispose(); tU.uIdsF.value?.dispose();
       terrainMat.dispose(); seaMat.dispose(); sea.geometry.dispose();
       tU.uIds.value?.dispose(); tU.uBorders.value?.dispose(); tU.uPal.value?.dispose(); sU.uShore.value?.dispose(); hU.uHeight.value?.dispose();
       parent.remove(group);

@@ -24,6 +24,8 @@ export interface LightUniforms {
   readonly uAir: IUniform<number[]>; readonly uTime: IUniform<number>; readonly uAmp: IUniform<number>;
   /** r8 Part 3: the relief's two channels — `uAmp` the hills, `uAmpM` the massif (`m3Relief.massifAmp`). */
   readonly uAmpM: IUniform<number>;
+  /** r8 Part 4: the edge accent of models (0–1) and the device pixel ratio now (lines keep their CSS width). */
+  readonly uRim: IUniform<number>; readonly uDpr: IUniform<number>;
   readonly uSway: IUniform<number>;
 }
 
@@ -33,7 +35,7 @@ export const mixRgb = (a: Rgb, b: Rgb, k: number): Rgb => [a[0] + (b[0] - a[0]) 
 export function lightUniforms(): LightUniforms {
   return {
     uSun: { value: [0, 1, 0] }, uSunCol: { value: [0.5, 0.5, 0.5] }, uSkyCol: { value: [0.5, 0.5, 0.5] }, uBounce: { value: [0.3, 0.3, 0.3] },
-    uFogCol: { value: [1, 1, 1] }, uFog: { value: [1e6, 2e6] }, uAir: { value: [1e6, 2e6, 0] }, uTime: { value: 0 }, uAmp: { value: 0 }, uAmpM: { value: 0 }, uSway: { value: 1 }
+    uFogCol: { value: [1, 1, 1] }, uFog: { value: [1e6, 2e6] }, uAir: { value: [1e6, 2e6, 0] }, uTime: { value: 0 }, uAmp: { value: 0 }, uAmpM: { value: 0 }, uRim: { value: 0.32 }, uDpr: { value: 1 }, uSway: { value: 1 }
   };
 }
 
@@ -160,6 +162,8 @@ export class Inst {
 
   commit(n: number): void {
     this.mesh.count = n;
+    /* Nothing to draw: no draw call at all. */
+    this.mesh.visible = n > 0;
     this.mesh.instanceMatrix.needsUpdate = true;
     for (const a of Object.values(this.attrs)) a.needsUpdate = true;
   }

@@ -12,8 +12,10 @@
  *              flag:  a conquered tower's flag (colour: due few/some/many, else its band; perfect: the star colour), rising
  *              marker: a small glowing diamond over an attackable tower (levels ≥ 1, and the standing ones at the island)
  * </code>
- * Triangles per tower (phone seg 12 / desktop seg 16): plate 48/64, body 36/48, cap 72/96 (desktop +72 merlons), ring 64, flag 28, marker 8.
- * Draw calls: 6 whatever the number of towers. Heights: body top = foot + h, the cap lip up to foot + h + TOWER_CAP.
+ * r8 Part 4 — GEOMETRY LOD by the tower's size on the screen (radius in px from the eye's distance): far / middle / near with
+ * phone 8 / 16 / 32 and desktop 10 / 20 / 44 sides for the plate, body, cap and ring (merlons from the middle step on desktop), so
+ * a close tower has a round silhouette and 600 far towers stay cheap. Triangles per tower, desktop: far ~170, middle ~400, near
+ * ~860 (+ flag 28, marker 8). Draw calls: 3 × 4 + 2 whatever the number of towers (empty steps draw nothing). Heights: body top = foot + h, the cap lip up to foot + h + TOWER_CAP.
  */
 
 import { BoxGeometry, BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Group, Matrix4, OctahedronGeometry, RingGeometry, ShaderMaterial, type Object3D } from 'three';
@@ -59,31 +61,39 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
   const group = new Group();
   group.matrixAutoUpdate = false;
   parent.add(group);
-  const seg = tier === 'phone' ? 12 : 16;
   const own = { uFloor: { value: [0.9, 0.9, 0.9] }, uBands: { value: 1 } };
   const bodyMat = (): ShaderMaterial => new ShaderMaterial({ vertexShader: TOWER_VS, fragmentShader: TOWER_FS, uniforms: { ...U, ...own } });
-  const body = new Inst(group, lathe([[1, 0], [TAPER, 1], [0, 1]], seg), bodyMat(), { aBody: 4, aTCol: 3 }, 128);
-  const plate = new Inst(group, lathe([[PLATE_R, 0], [PLATE_R, 1], [1 - 0.04, 1]], seg), bodyMat(), { aBody: 4, aTCol: 3 }, 64);
-
-  /* The cap: heights in world units, radii in tower radii. */
-  const capPieces: Piece[] = [
-    { geo: new CylinderGeometry(1.04, 1.0, TOWER_CAP, seg, 1, false), at: at().makeTranslation(0, TOWER_CAP / 2, 0), part: 1 as const, role: ROLE.stone },
-    { geo: new ConeGeometry(0.86, 0.6, seg), at: at().makeTranslation(0, TOWER_CAP + 0.3, 0), part: 0 as const, role: ROLE.stone }
-  ];
-  if (tier !== 'phone') {
-    for (let i = 0; i < 6; i += 1) {
-      const a = (i * Math.PI) / 3;
-      capPieces.push({ geo: new BoxGeometry(0.2, 0.9, 0.2), at: at().makeRotationY(a).premultiply(at().makeTranslation(Math.sin(a) * 0.9, TOWER_CAP + 0.1, Math.cos(a) * 0.9)), part: 1 as const, role: ROLE.stone });
-    }
-  }
-  const capGeo = merged(capPieces);
-  const cap = new Inst(group, capGeo, kitMaterial(U), { aCol: 4 }, 128);
-
-  const ringGeo = new RingGeometry(1.06, 1.46, tier === 'phone' ? 28 : 44, 1);
-  ringGeo.rotateX(-Math.PI / 2);
   const ringU = { uLit: { value: [1, 0.8, 0] }, uFaint: { value: [0.5, 0.5, 0.5] } };
   const ringMat = new ShaderMaterial({ vertexShader: RING_VS, fragmentShader: RING_FS, uniforms: { ...U, ...ringU }, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-  const ring = new Inst(group, ringGeo, ringMat, { aRing: 4, aBand: 3 }, 128);
+  const capMat = kitMaterial(U);
+
+  /* The cap (shape unchanged; only its number of sides follows the LOD step): heights in world units, radii in tower radii. */
+  const capOf = (seg: number, merlons: boolean): BufferGeometry => {
+    const capPieces: Piece[] = [
+      { geo: new CylinderGeometry(1.04, 1.0, TOWER_CAP, seg, 1, false), at: at().makeTranslation(0, TOWER_CAP / 2, 0), part: 1 as const, role: ROLE.stone },
+      { geo: new ConeGeometry(0.86, 0.6, seg), at: at().makeTranslation(0, TOWER_CAP + 0.3, 0), part: 0 as const, role: ROLE.stone }
+    ];
+    if (merlons) {
+      for (let i = 0; i < 6; i += 1) {
+        const a = (i * Math.PI) / 3;
+        capPieces.push({ geo: new BoxGeometry(0.2, 0.9, 0.2), at: at().makeRotationY(a).premultiply(at().makeTranslation(Math.sin(a) * 0.9, TOWER_CAP + 0.1, Math.cos(a) * 0.9)), part: 1 as const, role: ROLE.stone });
+      }
+    }
+    return merged(capPieces);
+  };
+  const SEGS = tier === 'phone' ? [8, 16, 32] : [10, 20, 44];
+  const lods = SEGS.map((seg, step) => {
+    const capGeo = capOf(seg, tier !== 'phone' && step > 0);
+    const ringGeo = new RingGeometry(1.06, 1.46, Math.max(16, seg * 2), 1);
+    ringGeo.rotateX(-Math.PI / 2);
+    return {
+      body: new Inst(group, lathe([[1, 0], [TAPER, 1], [0, 1]], seg), bodyMat(), { aBody: 4, aTCol: 3 }, step === 0 ? 128 : 32),
+      plate: new Inst(group, lathe([[PLATE_R, 0], [PLATE_R, 1], [1 - 0.04, 1]], seg), bodyMat(), { aBody: 4, aTCol: 3 }, step === 0 ? 64 : 16),
+      capGeo, cap: new Inst(group, capGeo, capMat, { aCol: 4 }, step === 0 ? 128 : 32),
+      ring: new Inst(group, ringGeo, ringMat, { aRing: 4, aBand: 3 }, step === 0 ? 128 : 32),
+      nb: 0, np: 0, nc: 0, nr: 0
+    };
+  });
 
   /* The flag: a pole (ink) and a cloth (the instance's colour) — unit height 1 (scaled to 12 world units). */
   const flagGeo = merged([
@@ -100,20 +110,34 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
 
   return {
     group,
-    update(list: readonly TowerDraw[], pal: M3Palette, level: M3Level): void {
+    /** `view`: the eye (three.js space) and world units per px per unit distance — picks each tower's LOD step (none: middle). */
+    update(list: readonly TowerDraw[], pal: M3Palette, level: M3Level, view?: { readonly eye: readonly number[]; readonly pxK: number }): void {
       if (pal.key !== palKey) {
         palKey = pal.key;
         const roles = rolesOf(pal);
         recolour(flagGeo, roles);
-        recolour(capGeo, roles);
+        for (const L of lods) recolour(L.capGeo, roles);
         own.uFloor.value = rgb01(pal.floor);
         ringU.uLit.value = rgb01(pal.lit);
         ringU.uFaint.value = rgb01(mixRgb(pal.floor, pal.ink, pal.dark ? 0.35 : 0.22));
       }
-      body.ensure(list.length); plate.ensure(list.length); cap.ensure(list.length); ring.ensure(list.length); flag.ensure(list.length); mark.ensure(list.length);
-      let nb = 0, np = 0, nc = 0, nr = 0, nf = 0, nm = 0;
-      for (const d of list) {
-        const t = d.t;
+      const stepOf = (d: TowerDraw): number => {
+        if (view === undefined) return 1;
+        const e = view.eye, dist = Math.hypot(d.t.x - e[0]!, d.foot + d.h * 0.5 - e[1]!, -d.t.y - e[2]!);
+        const rpx = d.t.r / (Math.max(1, dist) * view.pxK);
+        return rpx < 5 ? 0 : rpx < 22 ? 1 : 2;
+      };
+      const steps = list.map(stepOf);
+      for (let q = 0; q < lods.length; q += 1) {
+        const n = steps.filter((x) => x === q).length, L = lods[q]!;
+        L.body.ensure(n); L.plate.ensure(n); L.cap.ensure(n); L.ring.ensure(n);
+        L.nb = 0; L.np = 0; L.nc = 0; L.nr = 0;
+      }
+      flag.ensure(list.length); mark.ensure(list.length);
+      let nf = 0, nm = 0;
+      list.forEach((d, di) => {
+        const t = d.t, L = lods[steps[di]!]!, body = L.body, plate = L.plate, cap = L.cap, ring = L.ring;
+        let { nb, np, nc, nr } = L;
         const h = Math.max(0.3, d.h);
         /* The locked discs first (growing disc by disc), the own part on top of them. */
         const ph = Math.min(h, t.discs * t.discH);
@@ -157,12 +181,14 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
           mark.set('aCol', nm, ...rgb01(pal.lit), 1);
           nm += 1;
         }
-      }
-      body.commit(nb); plate.commit(np); cap.commit(nc); ring.commit(nr); flag.commit(nf); mark.commit(nm);
+        L.nb = nb; L.np = np; L.nc = nc; L.nr = nr;
+      });
+      for (const L of lods) { L.body.commit(L.nb); L.plate.commit(L.np); L.cap.commit(L.nc); L.ring.commit(L.nr); }
+      flag.commit(nf); mark.commit(nm);
     },
     /** Disc grooves on (1) or off (0) — they fade in with the zoom. */
     bands(k: number): void { own.uBands.value = k; },
-    dispose(): void { body.dispose(); plate.dispose(); cap.dispose(); ring.dispose(); flag.dispose(); mark.dispose(); parent.remove(group); }
+    dispose(): void { for (const L of lods) { L.body.dispose(); L.plate.dispose(); L.cap.dispose(); L.ring.dispose(); } flag.dispose(); mark.dispose(); parent.remove(group); }
   };
 }
 

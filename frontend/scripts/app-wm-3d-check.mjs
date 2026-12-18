@@ -457,7 +457,8 @@ for (const NP of [86, 600]) {
   check('LOD: deeper borders always below the island level, fading in at the island', Lod.detailOf(1, 1).subBorders === 1 && Lod.detailOf(1, 0).subBorders === 0 && Lod.detailOf(0.3, 0).subBorders === 1);
   check('LOD: figures only close up', !Lod.detailOf(1, 0).figures && Lod.detailOf(0.2, 2).figures);
   check('tiers: a coarse small screen is a phone, a desktop is a desktop, little memory is a phone', Lod.tierOf({ coarse: true, minSide: 390 }) === 'phone' && Lod.tierOf({ coarse: false, minSide: 900, memory: 8, cores: 8 }) === 'desktop' && Lod.tierOf({ coarse: false, minSide: 900, memory: 2 }) === 'phone');
-  check('tiers: DPR capped (phone 1.5, desktop 2)', Lod.dprOf('phone', 3) === 1.5 && Lod.dprOf('desktop', 3) === 2 && Lod.dprOf('phone', 1) === 1);
+  check('tiers (r8 Part 4): the frame at rest at the device DPR (phone ≤ 2, desktop ≤ 3), moving frames lower (phone ≤ 1.25, desktop ≤ 1.5), never above rest', Lod.dprOf('phone', 3) === 2 && Lod.dprOf('desktop', 2.5) === 2.5 && Lod.dprOf('desktop', 4) === 3 && Lod.dprOf('phone', 1) === 1 && Lod.dprMoving('phone', 2) === 1.25 && Lod.dprMoving('desktop', 2.5) === 1.5 && Lod.dprMoving('desktop', 1) === 1);
+  check('tiers (r8 Part 4): why a tier — small touch screen, little memory, few cores with touch, else desktop', Lod.tierWhy({ coarse: true, minSide: 400 }) === 'touch' && Lod.tierWhy({ coarse: false, minSide: 1080, memory: 4 }) === 'memory' && Lod.tierWhy({ coarse: true, minSide: 1200, cores: 4 }) === 'cores' && Lod.tierWhy({ coarse: false, minSide: 1080, memory: 8, cores: 8 }) === 'default' && Lod.tierOf({ coarse: false, minSide: 1080, memory: 8, cores: 16 }) === 'desktop');
   check('tiers: the budget is 150 draw calls and 300 000 triangles', Lod.BUDGET.calls === 150 && Lod.BUDGET.triangles === 300000);
 }
 
@@ -506,7 +507,17 @@ for (const NP of [86, 600]) {
     for (let i = 0; i < n; i += 1) { sab += (ra[i] - mean) * (rb[i] - mean); saa += (ra[i] - mean) ** 2; sbb += (rb[i] - mean) ** 2; }
     const rho = sab / Math.sqrt(saa * sbb || 1);
     const spread = new Set(pairs.map((p) => p[0])).size;
-    check(`relief ${NP}: relief = effort — the ground under towers rises with their full height (Spearman ρ = ${rho.toFixed(2)})`, spread < 5 || rho > 0.3);
+    /* r8 Part 3 fix: one continuous landscape (wide normalised kernels) and still effort — ≥ 0.9 on the Chemia-shaped world, reported on 600. */
+    check(`relief ${NP}: relief = effort — the ground under towers rises with their full height (Spearman ρ = ${rho.toFixed(2)}${NP === 86 ? ', ≥ 0.9' : ', reported'})`, spread < 5 || rho >= (NP === 86 ? 0.9 : 0.3));
+    /* No dome per tower: the ground under a tower is seldom the top of its neighbourhood (towers on slopes and shoulders too). */
+    let summits = 0;
+    for (const t of m.input.towers) {
+      const c = Model.groundAt(m, t.x, t.y, amp);
+      let higher = false;
+      for (let q = 0; q < 8 && !higher; q += 1) { const an = (q / 8) * Math.PI * 2, rr = 0.6 * S; if (Model.groundAt(m, t.x + Math.cos(an) * rr, t.y + Math.sin(an) * rr, amp) > c + 0.5) higher = true; }
+      if (!higher) summits += 1;
+    }
+    check(`relief ${NP}: one landscape, not a dome per tower — ${summits} of ${m.input.towers.length} towers stand on a local top (≤ 60 %)`, summits <= m.input.towers.length * 0.6);
     /* Pads: around every tower, fortress and building the ground is flat over its flat radius at every amplitude (nothing tilts or floats). */
     let worst = 0;
     for (const p of Model.padsOf(m.input, T.step)) for (const a of [0, amp * 0.3, amp, amp * 1.3]) {
@@ -519,6 +530,83 @@ for (const NP of [86, 600]) {
     for (let k = 0; k < T.depth.length; k += 1) if (T.depth[k] > 18 && T.depth[k] < 22) bank = Math.min(bank, T.base[k] + T.massif[k] * Relief.massifAmp(amp, T.ampRef) + T.relief[k] * amp);
     check(`coast ${NP}: a bank behind the beach (lowest ground 20 inland ${bank.toFixed(1)}, sea 0)`, bank > 0.05 * T.ampRef);
     check(`relief ${NP}: built fast (${T.reliefMs.toFixed(0)} ms incl. pads, light and aim)`, T.reliefMs < 400);
+  }
+  /* r8 Part 3 fix — a natural coast: the outline (outermost land along 720 rays from the island's middle) is much smoother than the
+   * union of discs it comes from, every footprint keeps beach and margin, and it is the same every time (seeded). */
+  {
+    const raw = Terrain.landGridOf({ box: m.input.box, land: m.input.land, beach: m.input.beach, target: Lod.terrainTarget('desktop') });
+    /* Roughness: the 90th percentile of the coastline's curvature |div(∇d / |∇d|)| × the spacing, over the grid vertices within a
+     * step of the coast (cusps between discs are sharp corners; a smooth coast bends gently). */
+    const rough = (g) => {
+      const at = (i, j) => g.depth[Math.max(0, Math.min(g.ny - 1, j)) * g.nx + Math.max(0, Math.min(g.nx - 1, i))];
+      const nrm = (i, j) => { const gx = at(i + 1, j) - at(i - 1, j), gy = at(i, j + 1) - at(i, j - 1), l = Math.hypot(gx, gy) || 1; return [gx / l, gy / l]; };
+      const ks = [];
+      for (let j = 2; j < g.ny - 2; j += 1) for (let i = 2; i < g.nx - 2; i += 1) {
+        if (Math.abs(at(i, j)) > g.step) continue;
+        const k = (nrm(i + 1, j)[0] - nrm(i - 1, j)[0] + nrm(i, j + 1)[1] - nrm(i, j - 1)[1]) / (2 * g.step);
+        ks.push(Math.abs(k) * m.input.relief.spacing);
+      }
+      ks.sort((p, q) => p - q);
+      return ks[Math.floor(ks.length * 0.9)] ?? 0;
+    };
+    const before = rough(raw), after = rough(m.grid);
+    check(`coast ${NP}: a smooth outline — curvature P90 ${after.toFixed(2)} against ${before.toFixed(2)} for the union of discs (≤ 0.6 ×)`, after <= before * 0.6);
+    const kept = Model.padsOf(m.input, T.step).every((p) => Terrain.landDepth(m.grid, p[0], p[1]) >= p[4] + m.input.beach * 0.9);
+    check(`coast ${NP}: every tower, fortress and building keeps its footprint and the beach on land`, kept);
+    const opts = { box: m.input.box, land: m.input.land, beach: m.input.beach, target: Lod.terrainTarget('desktop'), smooth: 0.4 * m.input.relief.spacing, seed: Relief.seedOf(m.input.hash), keep: [] };
+    const g1 = Terrain.landGridOf(opts), g2 = Terrain.landGridOf(opts);
+    check(`coast ${NP}: the same island gives the same coast (seeded by its hash)`, g1.depth.length === g2.depth.length && g1.depth.every((v, k) => v === g2.depth[k]));
+  }
+  /* r8 Part 4 — the finer patch near the camera: its heights are its mesh's vertices, heightAt reads it, no crack at its edge,
+   * pads stay flat, and it goes away again. */
+  {
+    const amp = m.input.reliefAmp, t0 = m.input.towers[Math.floor(m.input.towers.length / 2)];
+    const want = Model.fineWant(m, t0.x, t0.y, 350, 768, Cam.FOV);
+    check(`fine ${NP}: a resting camera close up wants a finer patch (${want === null ? 'none' : `k ${want.k}, ${(want.i1 - want.i0) * want.k + 1} × ${(want.j1 - want.j0) * want.k + 1}`}), a far one none`, want !== null && Model.fineWant(m, t0.x, t0.y, 6000, 768, Cam.FOV) === null);
+    if (want !== null) {
+      const tb = performance.now();
+      Model.applyFine(m, want);
+      const ms = performance.now() - tb;
+      const F = T.fine, FT = F.t, am = Relief.massifAmp(amp, T.ampRef);
+      let vErr = 0, seam = 0, inside = 0;
+      for (let k = 0; k < 300; k += 1) {
+        const i = Math.floor(rnd() * FT.nx), j = Math.floor(rnd() * FT.ny), o = j * FT.nx + i;
+        const v = FT.base[o] + FT.relief[o] * amp + FT.massif[o] * am;
+        vErr = Math.max(vErr, Math.abs(Terrain.heightAt(T, FT.x0 + i * FT.step, FT.y0 + j * FT.step, amp) - v));
+        /* Along the edge: just inside (the patch) and just outside (the coarse mesh) meet. */
+        const u = rnd(), side = Math.floor(rnd() * 4), e = 0.02;
+        const [x, y] = side === 0 ? [F.box[0], F.box[1] + u * (F.box[3] - F.box[1])] : side === 1 ? [F.box[2], F.box[1] + u * (F.box[3] - F.box[1])] : side === 2 ? [F.box[0] + u * (F.box[2] - F.box[0]), F.box[1]] : [F.box[0] + u * (F.box[2] - F.box[0]), F.box[3]];
+        const nx = side === 0 ? -e : side === 1 ? e : 0, ny = side === 2 ? -e : side === 3 ? e : 0;
+        seam = Math.max(seam, Math.abs(Terrain.heightAt(T, x - nx, y - ny, amp) - Terrain.heightAt(T, x + nx, y + ny, amp)));
+        if (Terrain.heightAt(T, F.box[0] + rnd() * (F.box[2] - F.box[0]), F.box[1] + rnd() * (F.box[3] - F.box[1]), amp) !== undefined) inside += 1;
+      }
+      check(`fine ${NP}: its heights are its mesh's vertices (heightAt reads the patch)`, vErr < 1e-4, `${vErr}`);
+      check(`fine ${NP}: no crack or step at the patch's edge (${seam.toFixed(3)} world units)`, seam < 0.1);
+      let worst = 0;
+      for (const p of Model.padsOf(m.input, T.step)) {
+        if (p[0] < F.box[0] + p[3] || p[0] > F.box[2] - p[3] || p[1] < F.box[1] + p[3] || p[1] > F.box[3] - p[3]) continue;
+        const c = Terrain.heightAt(T, p[0], p[1], amp);
+        for (let q = 0; q < 12; q += 1) { const an = (q / 12) * Math.PI * 2; worst = Math.max(worst, Math.abs(Terrain.heightAt(T, p[0] + Math.cos(an) * p[4], p[1] + Math.sin(an) * p[4], amp) - c)); }
+      }
+      check(`fine ${NP}: pads flat inside the patch too (worst ${worst.toFixed(3)})`, worst < 0.05);
+      check(`fine ${NP}: built at rest in ${ms.toFixed(0)} ms (< 250)`, ms < 250);
+      const v0 = T.fineV;
+      Model.applyFine(m, null);
+      check(`fine ${NP}: taken away again (heightAt back on the coarse mesh)`, T.fine === null && T.fineV === v0 + 1 && inside === 300);
+    }
+    /* The finer region raster close up: the same leaves (index for index) as the island's raster. */
+    const box = [t0.x - 400, t0.y - 400, t0.x + 400, t0.y + 400];
+    const tf = performance.now();
+    const FR = Terrain.regionRaster(m.input.regions, box, 1024);
+    const fms = performance.now() - tf;
+    let same = 0, n = 0;
+    for (let k = 0; k < 400; k += 1) {
+      const x = box[0] + rnd() * 800, y = box[1] + rnd() * 800;
+      const a = Terrain.regionAt(m.raster, x, y), b2 = Terrain.regionAt(FR, x, y);
+      if (a === null || b2 === null) continue;
+      n += 1; if (a === b2) same += 1;
+    }
+    check(`fine ${NP}: the finer region raster names the same regions (${same}/${n}) with the same leaf order, built in ${fms.toFixed(0)} ms`, FR.leaves.join('|') === m.raster.leaves.join('|') && same >= n * 0.97 && fms < 400);
   }
 }
 

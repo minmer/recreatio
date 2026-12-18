@@ -27,6 +27,18 @@
     "renderer": {
       "gpu": "3D (GPU)",
       "canvas": "canvas 2D"
+    },
+    "sharp": "Poziom {tier} ({why}) · MSAA {samples}× · klatka w ruchu {moving} ms · klatka w spoczynku {rest} ms · dokładniejszy teren z bliska {fine}",
+    "tier": {
+      "phone": "telefon",
+      "desktop": "komputer"
+    },
+    "why": {
+      "touch": "mały ekran dotykowy",
+      "memory": "mało pamięci",
+      "cores": "mało rdzeni i dotyk",
+      "default": "brak cech telefonu",
+      "forced": "ustawione przez test"
     }
   }
 }

@@ -7,6 +7,9 @@
  *   scene       sea · terrain tiles · ribbons · contact shadows/halos · towers · fortresses · buildings · trees · figures
  *   light       one sun + a hemisphere from the palette (`setLight`), fog into the sky; no shadow maps (phase 1: baked AO + blobs on
  *               both tiers — see the report)
+ *   sharpness   (r8 Part 4) MSAA on both tiers (antialias: the browser's 4×); the host renders moving frames at a lower DPR and one
+ *               sharp frame at the device's DPR when the camera rests (`sharp`): then the finer border field near the target is
+ *               built; textures with mipmaps + anisotropy; tower LOD by size on the screen; lines keep their CSS width (`uDpr`)
  *   ready       every program compiled (`compileAsync`) before the first frame; `verify()` reads pixels right after a frame
  *   failures    context lost → `onLost`; a shader that does not compile → `failed()` says so
  * </code>
@@ -17,6 +20,7 @@ import type { CamMatrices } from '../m3Camera';
 import { FOV } from '../m3Camera';
 import type { Detail } from '../m3Lod';
 import { groundAt, labSize, BUILDING, type M3Model } from '../m3Model';
+import { regionRaster, type RegionRaster } from '../m3Terrain';
 import { alongPath, footSlot, smoothPath, type M3Anim } from '../m3Anim';
 import type { M3Motion, M3Palette, M3Tier, Rgb } from '../m3Types';
 import { lightUniforms, mixRgb, setLight } from './m3Kit';
@@ -41,6 +45,9 @@ export interface FrameIn {
   readonly ripple: boolean;
   /** r7 phase 2 — towers glowing (the playback of what changed): a halo that breathes with full motion, steady otherwise. */
   readonly highlight?: ReadonlySet<string> | null;
+  /** r8 Part 4: the frame at rest (device DPR): close up, the finer border field around `focus` (the camera's target and distance). */
+  readonly sharp?: boolean;
+  readonly focus?: { readonly x: number; readonly y: number; readonly dist: number };
 }
 
 export interface M3Renderer {
@@ -49,7 +56,7 @@ export interface M3Renderer {
   frame(f: FrameIn): void;
   /** Pixels read back right after the last frame: samples that are not the clear colour, and distinct colours among them. */
   verify(): { readonly samples: number; readonly painted: number; readonly distinct: number };
-  info(): { readonly calls: number; readonly triangles: number; readonly programs: number; readonly ms: number; readonly trees: number; readonly tiles: number };
+  info(): { readonly calls: number; readonly triangles: number; readonly programs: number; readonly ms: number; readonly trees: number; readonly tiles: number; readonly samples: number; readonly fine: boolean; readonly fineBorders: boolean };
   /** A shader failed to compile (its log). */
   failed(): string | null;
   /** The context is lost now (checked before every frame). */
@@ -63,7 +70,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
   let renderer: WebGLRenderer;
   try {
     renderer = new WebGLRenderer({
-      canvas, antialias: false, alpha: false, powerPreference: tier === 'phone' ? 'low-power' : 'default',
+      canvas, antialias: true, alpha: false, powerPreference: tier === 'phone' ? 'low-power' : 'default',
       preserveDrawingBuffer: (globalThis as { __m3Keep?: boolean }).__m3Keep === true
     });
   } catch { return 'nowebgl'; }
@@ -85,7 +92,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
   camera.matrixAutoUpdate = false;
   camera.matrixWorldAutoUpdate = false;
   const U = lightUniforms();
-  const ground = createGround(scene, U);
+  const ground = createGround(scene, U, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
   const ribbons = createRibbons(scene, U, ground.hU);
   const blobs = createBlobs(scene, U, ground.hU);
   const towers = createTowers(scene, U, tier);
@@ -99,6 +106,8 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
   let lastModel: M3Model | null = null;
   let lastAmp = NaN;
   let treeList: TreeDraw[] = [];
+  let lastFineV = -1;
+  let fineFrom: RegionRaster | null = null;
   let lastMs = 0;
   const smoothCache = new Map<string, number[]>();
   const t0 = performance.now();
@@ -137,12 +146,30 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     U.uAmp.value = amp;
     U.uAmpM.value = massifAmp(amp, model.terrain.ampRef);
     U.uTime.value = (now % 600000) / 1000;
+    U.uDpr.value = vp.dpr;
     U.uSway.value = f.motion === 'full' ? 1 : 0;
     const modelChanged = model !== lastModel;
     if (modelChanged) { ground.update(model, pal, inkOf(pal)); ribbons.update(model, pal); }
+    ground.syncFine(model);
+    const fineChanged = model.terrain.fineV !== lastFineV;
+    lastFineV = model.terrain.fineV;
     ground.frame(f.detail.subBorders, f.detail.contours, amp, f.ripple ? 1 : 0, model.terrain.ampRef);
     const pxK = (2 * Math.tan((FOV * Math.PI) / 360)) / Math.max(1, vp.h);
     ribbons.frame(pxK);
+    /* r8 Part 4: at rest and close (a raster texel wider than ~2.5 px at the target), the regions' raster again over the window
+     * around the target, finer: tints and borders stay smooth and sharp close up. */
+    if (f.sharp === true && f.focus !== undefined) {
+      const R = model.raster, F = f.focus, pxPerUnit = 1 / (pxK * Math.max(1, F.dist));
+      if (R.texel * pxPerUnit > 2.5) {
+        const half = Math.max(120, F.dist * 1.5), size = tier === 'phone' ? 768 : 1024;
+        const have: RegionRaster | null = fineFrom === R ? ground.fineBorderField() : null;
+        const texel = (2 * half) / size;
+        const ok = have !== null && F.x - half * 0.8 >= have.x0 && F.x + half * 0.8 <= have.x0 + have.w * have.texel && F.y - half * 0.8 >= have.y0 && F.y + half * 0.8 <= have.y0 + have.h * have.texel
+          && have.texel < texel * 1.5;
+        if (!ok) { fineFrom = R; ground.fineBorders(regionRaster(model.input.regions, [F.x - half, F.y - half, F.x + half, F.y + half], size)); }
+      } else if (ground.fineBorderField() !== null) ground.fineBorders(null);
+    }
+    if (modelChanged && fineFrom !== model.raster && ground.fineBorderField() !== null) { ground.fineBorders(null); fineFrom = null; }
 
     /* Towers (heights from the animation, feet on the terrain now). */
     const tds: TowerDraw[] = [];
@@ -157,7 +184,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       else if (t.id === inp.goal) blobList.push({ x: t.x, y: t.y, foot, r: t.r * 2, colour: pal.star, a: 0.85, halo: true });
       if (f.highlight?.has(t.id) === true) blobList.push({ x: t.x, y: t.y, foot, r: t.r * 2.4, colour: pal.lit, a: f.motion === 'full' ? 0.55 + 0.4 * Math.abs(Math.sin(now / 260)) : 0.85, halo: true });
     }
-    towers.update(tds, pal, inp.level);
+    towers.update(tds, pal, inp.level, { eye: f.cam.eye, pxK });
     towers.bands(f.detail.contours > 0 ? 1 : 0.4);
 
     /* Fortresses and their defenders. */
@@ -202,11 +229,12 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     figures.update(figs, pal, vp.h / (2 * Math.tan((FOV * Math.PI) / 360)));
     blobs.update(blobList);
 
-    /* Trees: rebuilt when the model, the relief or the share changes. */
-    if (modelChanged || Math.abs(amp - lastAmp) > 0.01) {
+    /* Trees: rebuilt when the model, the relief or the share changes; r8 Part 4: never more than 1 300 (phone 900) — the budget. */
+    const treeShare = Math.min(f.detail.trees, (tier === 'phone' ? 900 : 1300) / Math.max(1, model.trees.length));
+    if (modelChanged || fineChanged || Math.abs(amp - lastAmp) > 0.01) {
       treeList = model.trees.map((t) => ({ x: t[0], y: t[1], foot: groundAt(model, t[0], t[1], amp), size: t[2] }));
-      trees.update(treeList, f.detail.trees, pal, true);
-    } else trees.update(treeList, f.detail.trees, pal);
+      trees.update(treeList, treeShare, pal, true);
+    } else trees.update(treeList, treeShare, pal);
     lastAmp = amp;
     lastModel = model;
 
@@ -234,7 +262,10 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     },
     info() {
       const r = renderer.info.render;
-      return { calls: r.calls, triangles: r.triangles, programs: renderer.info.programs?.length ?? 0, ms: lastMs, trees: trees.count(), tiles: ground.tiles() };
+      return {
+        calls: r.calls, triangles: r.triangles, programs: renderer.info.programs?.length ?? 0, ms: lastMs, trees: trees.count(), tiles: ground.tiles(),
+        samples: renderer.getContext().getParameter(renderer.getContext().SAMPLES) as number, fine: lastModel?.terrain.fine != null, fineBorders: ground.fineBorderField() !== null
+      };
     },
     failed: () => shaderError,
     lost: () => { try { return renderer.getContext().isContextLost(); } catch { return true; } },

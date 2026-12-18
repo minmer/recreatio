@@ -27,6 +27,18 @@
     "renderer": {
       "gpu": "3D (GPU)",
       "canvas": "2D-Canvas"
+    },
+    "sharp": "Stufe {tier} ({why}) · MSAA {samples}× · Bild in Bewegung {moving} ms · Bild in Ruhe {rest} ms · feinerer Boden nah {fine}",
+    "tier": {
+      "phone": "Telefon",
+      "desktop": "Computer"
+    },
+    "why": {
+      "touch": "kleiner Touchscreen",
+      "memory": "wenig Speicher",
+      "cores": "wenige Kerne mit Touch",
+      "default": "kein Telefon-Merkmal",
+      "forced": "von einem Test gesetzt"
     }
   }
 }

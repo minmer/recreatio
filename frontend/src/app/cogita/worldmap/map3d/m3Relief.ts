@@ -4,10 +4,13 @@
  * <code>
  *   effort    e = 1 − exp(−h / H_REF) per tower (soft: a world where little is missing stays low, a huge tower never makes a spike;
  *             no hard clamp, so there are no flat-topped plateaus)
- *   massif    the smoothed effort of the neighbourhood (σ = 1.5 × the tower spacing, a weighted mean that thins out where towers
+ *   massif    the smoothed effort of the neighbourhood (σ = 2.2 × the tower spacing, a weighted mean that thins out where towers
  *             thin out) × W_MASSIF: the island's shape — a high massif where much is missing, low shores
- *   hills     one round hill per tower (σ = 0.42 × spacing: neighbours stay apart by a shallow saddle) × W_HILL: the tower stands on
- *             the summit of its own hill
+ *   hills     (r8 Part 3 fix) ONE continuous landscape, not a dome per tower: the effort of the neighbourhood again, but over σ = 0.7 ×
+ *             spacing (normalised, thinning where towers thin out) — related high-effort towers merge into ridges, groups part by
+ *             saddles and valleys, towers stand on slopes and shoulders as well as on tops — × W_HILL
+ *   shape     a low-frequency noise seeded by the island's hash (wavelength ~4 spacings) adds a little shape — never more than
+ *             ±NOISE_K of the hills, so the order of effort stays
  *   amplitude one eased number per level, `amp` = the hills' amplitude (world units); the massif's follows from it (`massifAmp`).
  *             The reference A = AMP_K × spacing × height scale. Region levels: hills A, massif A. Whole island: hills 0.45 A,
  *             massif 1.9 A — a gentle vertical exaggeration of the island's shape while the single hills calm down (no egg crate
@@ -27,6 +30,36 @@ export const HILL_K: Readonly<Record<M3Level, number>> = { 0: 0.3, 1: 0.7, 2: 1,
 const MASSIF_ISLAND = 1.9;
 /** Weights of the two channels (relief values 0 … ~0.5 each). */
 const W_MASSIF = 0.55, W_HILL = 0.5;
+
+/** How much the island's noise may shape the hills (relief units). */
+const NOISE_K = 0.06;
+
+/** A deterministic hash of a string (the island's hash → the noise's seed). */
+export function seedOf(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i += 1) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+/**
+ * Smooth value noise in −1 … 1 (two octaves) with lattice cells of `wave` world units, seeded — the same seed and point give the
+ * same value everywhere (CPU only; the GPU reads the baked heights).
+ */
+export function noiseOf(seed: number, wave: number): (x: number, y: number) => number {
+  const lat = (i: number, j: number, o: number): number => {
+    let h = (Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(seed ^ o, 2246822519)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967295 * 2 - 1;
+  };
+  const one = (x: number, y: number, w: number, o: number): number => {
+    const fx = x / w, fy = y / w, i = Math.floor(fx), j = Math.floor(fy);
+    let u = fx - i, v = fy - j;
+    u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+    const a = lat(i, j, o), b = lat(i + 1, j, o), c = lat(i, j + 1, o), d = lat(i + 1, j + 1, o);
+    return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+  };
+  return (x, y) => (one(x, y, wave, 17) * 0.7 + one(x + 911, y - 377, wave * 0.45, 91) * 0.3);
+}
 
 export interface EffortPoint { readonly x: number; readonly y: number; readonly h: number }
 
@@ -71,17 +104,23 @@ function splat(pts: readonly EffortPoint[], w: readonly number[], x0: number, y0
  * The relief grids over `box` (hills and massif, each 0 … ~0.5) from the towers' full heights (`h`, world units incl. the height scale
  * `hs`) and the tower spacing (median nearest-neighbour distance). At most MAX cells a side.
  */
-export function reliefField(pts: readonly EffortPoint[], box: Box, spacing: number, hs: number): M3Relief {
+export function reliefField(pts: readonly EffortPoint[], box: Box, spacing: number, hs: number, seed = 0): M3Relief {
   const MAX = 380;
   const S = Math.max(20, spacing);
-  const sH = 0.42 * S, sM = 1.5 * S;
+  const sH = 0.7 * S, sM = 2.2 * S;
   const W = Math.max(1, box[2] - box[0]), H = Math.max(1, box[3] - box[1]);
   const cell = Math.max(sH / 3, W / MAX, H / MAX);
   const nx = Math.max(2, Math.ceil(W / cell) + 1), ny = Math.max(2, Math.ceil(H / cell) + 1);
   const e = pts.map((p) => (p.h > 0.01 ? 1 - Math.exp(-p.h / (H_REF * Math.max(0.05, hs))) : 0));
-  /* Hills on the fine grid. */
-  const h = new Float32Array(nx * ny);
-  splat(pts, e.map((v) => v * W_HILL), box[0], box[1], cell, nx, ny, sH, h);
+  /* Hills on the fine grid: the neighbourhood's effort, normalised (a lone tower or a clearing thins out to a valley), plus the
+   * island's noise where there is land to shape. */
+  const h = new Float32Array(nx * ny), hw = new Float32Array(nx * ny);
+  splat(pts, e, box[0], box[1], cell, nx, ny, sH, h, hw);
+  const noise = noiseOf(seed, 4 * S);
+  for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
+    const k = j * nx + i, w = hw[k]!, thin = w / (w + 0.8);
+    h[k] = W_HILL * (h[k]! / (w + 0.8) + NOISE_K * noise(box[0] + i * cell, box[1] + j * cell) * thin);
+  }
   /* The massif on a coarse grid (a weighted mean of the effort around; thin where towers are few), sampled bilinearly. */
   const cM = Math.max(sM / 3, cell);
   const mx = Math.max(2, Math.ceil(W / cM) + 1), my = Math.max(2, Math.ceil(H / cM) + 1);
@@ -100,5 +139,5 @@ export function reliefField(pts: readonly EffortPoint[], box: Box, spacing: numb
   let sum = 0;
   pts.forEach((p, k) => { sum = (sum * 31 + Math.round(e[k]! * 997) * 7 + Math.round(p.x) * 13 + Math.round(p.y) * 17) % 2147483647; });
   const ampRef = ampRefOf(S, hs);
-  return { x0: box[0], y0: box[1], cell, nx, ny, h, m, spacing: S, ampRef, ampMax: ampRef * MASSIF_ISLAND, key: `p3:${nx}x${ny}:${sum.toString(36)}:${S.toFixed(1)}:${hs.toFixed(2)}` };
+  return { x0: box[0], y0: box[1], cell, nx, ny, h, m, spacing: S, ampRef, ampMax: ampRef * MASSIF_ISLAND, key: `p3b:${seed}:${nx}x${ny}:${sum.toString(36)}:${S.toFixed(1)}:${hs.toFixed(2)}` };
 }

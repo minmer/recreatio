@@ -27,6 +27,18 @@
     "renderer": {
       "gpu": "3D (GPU)",
       "canvas": "2D canvas"
+    },
+    "sharp": "Tier {tier} ({why}) · MSAA {samples}× · moving frame {moving} ms · frame at rest {rest} ms · finer ground near {fine}",
+    "tier": {
+      "phone": "phone",
+      "desktop": "desktop"
+    },
+    "why": {
+      "touch": "small touch screen",
+      "memory": "little memory",
+      "cores": "few cores with touch",
+      "default": "none of the phone signs",
+      "forced": "set by a test"
     }
   }
 }

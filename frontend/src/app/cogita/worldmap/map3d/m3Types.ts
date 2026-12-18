@@ -229,6 +229,8 @@ export interface M3Stats {
   readonly level: M3Level; readonly lost: boolean; readonly lastError: string;
   /** r7 phase 2 (`?wmdebug=1`): loading / ready / failed, the GL canvas in the page, its backing store (device px). */
   readonly status: 'loading' | 'ready' | 'failed'; readonly connected: boolean; readonly backingW: number; readonly backingH: number;
+  /** r8 Part 4: why this tier (touch / memory / cores / default / forced), MSAA samples, ms of the last moving and resting frame (CPU), the finer patch. */
+  readonly tierWhy?: string; readonly samples?: number; readonly msMoving?: number; readonly msSharp?: number; readonly fine?: boolean;
 }
 
 /** Buttons over the chosen tower (the map's tower actions). */

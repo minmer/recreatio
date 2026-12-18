@@ -19,7 +19,7 @@ import { dueLevel, type Scene } from '../wmScene';
 import { pillarHeight } from '../wmState';
 import { FLAT, MEDIUM, inkOn, tintOf, type RegionLayer } from '../regions/rgDraw';
 import { spacingOf } from '../regions/rgEffort';
-import { ampOf, reliefField } from './m3Relief';
+import { ampOf, reliefField, seedOf } from './m3Relief';
 import type { Island } from '../regions/rgIsland';
 import { BEACH } from '../wmIsland';
 import type { Box, M3Building, M3Figure, M3Lab, M3Level, M3Region, M3Relief, M3Ribbon, M3Tower, Map3DInput, Rgb } from './m3Types';
@@ -57,16 +57,16 @@ const grey = (c: Rgb, floor: Rgb): Rgb => { const l = 0.3 * c[0] + 0.59 * c[1] +
 const DUE_STEP = { few: 'few', some: 'some', many: 'many' } as const;
 
 /**
- * The relief of a scene (r8 Part 3, `m3Relief`): the effort of every tower (its full height) as a massif and a hill of its own, at
- * the island's tower spacing.
+ * The relief of a scene (r8 Part 3, `m3Relief`): the effort of every tower (its full height) as a massif and one continuous landscape
+ * of hills, at the island's tower spacing, shaped a little by the island's hash (`seed`).
  */
-export function reliefOfScene(scene: Scene, hs: number): M3Relief {
+export function reliefOfScene(scene: Scene, hs: number, seed = 0): M3Relief {
   const had = RELIEFS.get(scene);
   if (had !== undefined && had.hs === hs) return had.r;
   const e = scene.extent;
   const pts = scene.places.map((p) => ({ x: p.x, y: p.y, h: (pillarHeight(p.own, p.conquered) + Math.min(p.discs.length, DISC_MAX) * DISC_H) * hs }));
   const S = spacingOf(pts), pad = 40 + 2 * S;
-  const r = reliefField(pts, [e.cx - e.radius - pad, e.cy - e.radius - pad, e.cx + e.radius + pad, e.cy + e.radius + pad], S, hs);
+  const r = reliefField(pts, [e.cx - e.radius - pad, e.cy - e.radius - pad, e.cx + e.radius + pad, e.cy + e.radius + pad], S, hs, seed);
   RELIEFS.set(scene, { hs, r });
   return r;
 }
@@ -209,7 +209,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   const figures: M3Figure[] = chain === null ? [] : chain.helpers.map((h, i) => ({ key: `${chain.tower}:${h.id}:${i}`, state: h.state, path: h.path, delay: Math.min(700, i * 28) }));
   let g = GROUNDS.get(scene.ground);
   if (g === undefined) { g = groundOf(scene.ground); GROUNDS.set(scene.ground, g); }
-  const relief = layer.relief ? reliefOfScene(scene, hs) : null;
+  const relief = layer.relief ? reliefOfScene(scene, hs, seedOf(o.island.hash)) : null;
   const box: Box = o.island.box;
   const focusBox = o.focus === null ? null : boxes.get(o.focus) ?? null;
   return {

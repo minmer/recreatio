@@ -11,7 +11,8 @@
  */
 
 import type { Box, M3Building, M3Lab, M3Target, M3Tier, M3Tower, Map3DInput } from './m3Types';
-import { aimAt, heightAt, landGridOf, regionRaster, shoreRaster, terrainOf, type Disc, type LandGrid, type Pad, type RegionRaster, type Terrain } from './m3Terrain';
+import { seedOf } from './m3Relief';
+import { aimAt, finePatchOf, heightAt, landDepth, landGridOf, setFine, tileQuads, regionRaster, shoreRaster, terrainOf, type Disc, type LandGrid, type Pad, type RegionRaster, type Terrain } from './m3Terrain';
 import { pickIndex, type PickIndex, type Proxy } from './m3Pick';
 import { massifAmp } from './m3Relief';
 import { rasterSize, terrainTarget } from './m3Lod';
@@ -86,7 +87,7 @@ function padKey(i: Map3DInput): string {
 }
 
 /** Trees clear of every footprint (towers r + 6, fortresses, buildings). */
-function treesOf(i: Map3DInput): Disc[] {
+function treesOf(i: Map3DInput, g: LandGrid): Disc[] {
   const feet = feetOf(i);
   const cell = 64;
   const grid = new Map<string, Disc[]>();
@@ -98,7 +99,7 @@ function treesOf(i: Map3DInput): Disc[] {
         if (l === undefined) grid.set(k, [f]); else l.push(f);
       }
   }
-  return i.trees.filter((t) => !(grid.get(`${Math.floor(t[0] / cell)},${Math.floor(t[1] / cell)}`) ?? []).some((f) => Math.hypot(t[0] - f[0], t[1] - f[1]) < f[2] + 6 + t[2] * 0.3));
+  return i.trees.filter((t) => landDepth(g, t[0], t[1]) > 6 + t[2] * 0.3 && !(grid.get(`${Math.floor(t[0] / cell)},${Math.floor(t[1] / cell)}`) ?? []).some((f) => Math.hypot(t[0] - f[0], t[1] - f[1]) < f[2] + 6 + t[2] * 0.3));
 }
 
 /** The boxes of the top regions with parts and of the deepest regions (ring bounds, unioned up the tree, padded by 20). */
@@ -128,7 +129,7 @@ export function typicalBoxes(regions: Map3DInput['regions']): { readonly tops: B
 /** The model of an input (reusing `prev`'s grid, raster and terrain when the layout and relief are the same). */
 export function modelOf(input: Map3DInput, tier: M3Tier, prev: M3Model | null): M3Model {
   const sameLayout = prev !== null && prev.tier === tier && prev.input.hash === input.hash && prev.input.land === input.land && prev.input.regions.length === input.regions.length;
-  const grid = sameLayout ? prev.grid : landGridOf({ box: input.box, land: input.land, beach: input.beach, target: terrainTarget(tier) });
+  const grid = sameLayout ? prev.grid : landGridOf({ box: input.box, land: input.land, beach: input.beach, target: terrainTarget(tier), smooth: 0.4 * (input.relief?.spacing ?? 120), seed: seedOf(input.hash), keep: feetOf(input) });
   const raster = sameLayout && prev.input.regions.every((r, k) => r.rings === input.regions[k]!.rings)
     ? prev.raster : regionRaster(input.regions, [grid.x0, grid.y0, grid.x0 + (grid.nx - 1) * grid.step, grid.y0 + (grid.ny - 1) * grid.step], rasterSize(tier));
   const pk = padKey(input);
@@ -139,7 +140,7 @@ export function modelOf(input: Map3DInput, tier: M3Tier, prev: M3Model | null): 
   const span = Math.max(input.box[2] - input.box[0], input.box[3] - input.box[1], 1);
   return {
     input, tier, grid, terrain, raster, shore, span, padKey: pk, towers: new Map(input.towers.map((t) => [t.id, t] as const)),
-    trees: prev !== null && prev.input.trees === input.trees && prev.input.towers.length === input.towers.length && sameLayout ? prev.trees : treesOf(input),
+    trees: prev !== null && prev.input.trees === input.trees && prev.input.towers.length === input.towers.length && sameLayout ? prev.trees : treesOf(input, grid),
     reliefMax, typical: sameLayout ? prev.typical : typicalBoxes(input.regions), ms: { grid: sameLayout ? 0 : grid.ms, terrain: sameRelief ? 0 : terrain.reliefMs, raster: raster === prev?.raster ? 0 : raster.ms }
   };
 }
@@ -185,4 +186,40 @@ export function proxiesOf(m: M3Model, heightOf: (t: M3Tower) => number, amp: num
   /* The terrain's own top (base with pads, relief at amp) — rays start marching below it. */
   hMax = Math.max(hMax, groundTop(m, amp) + 1);
   return { index: pickIndex(items), hMax };
+}
+
+/* -- r8 Part 4: the finer terrain patch near the camera ------------------------------------------------------------------------- */
+
+/** Coarse vertex range and refinement of the patch the camera wants, or null (far: the coarse grid is fine enough). */
+export interface FineWant { readonly i0: number; readonly j0: number; readonly i1: number; readonly j1: number; readonly k: number }
+
+/**
+ * Which patch a resting camera at (x, y) and `dist` wants: when one coarse grid step is wider than ~7 px at the target, whole tiles
+ * around the target (about ± 0.9 × dist, fewer when too many), `k` = 3 or 2 (desktop) / 2 (phone) times finer, at most 20 000 / 16 000 vertices.
+ */
+export function fineWant(m: M3Model, x: number, y: number, dist: number, vpH: number, fovDeg: number): FineWant | null {
+  const T = m.terrain;
+  const pxPerUnit = vpH / (2 * Math.tan((fovDeg * Math.PI) / 360) * Math.max(1, dist));
+  if (T.step * pxPerUnit < 7) return null;
+  const cap = m.tier === 'phone' ? 16000 : 20000;
+  const q = tileQuads(T);
+  /* The tiles around the target (± half); the finest refinement that fits the cap, else a smaller window. */
+  let half = Math.max(T.step * q * 0.5, dist * 0.9);
+  for (let g = 0; g < 6; g += 1) {
+    const i0 = Math.max(0, Math.floor((x - half - T.x0) / T.step / q) * q), i1 = Math.min(T.nx - 1, Math.ceil((x + half - T.x0) / T.step / q) * q);
+    const j0 = Math.max(0, Math.floor((y - half - T.y0) / T.step / q) * q), j1 = Math.min(T.ny - 1, Math.ceil((y + half - T.y0) / T.step / q) * q);
+    if (i1 <= i0 || j1 <= j0) return null;
+    for (const k of m.tier === 'phone' ? [2] : [3, 2]) if (((i1 - i0) * k + 1) * ((j1 - j0) * k + 1) <= cap) return { i0, j0, i1, j1, k };
+    half *= 0.6;
+  }
+  return null;
+}
+
+/** Puts the wanted patch on the model's terrain (built only when it changes); true when the ground changed. */
+export function applyFine(m: M3Model, want: FineWant | null): boolean {
+  const T = m.terrain, f = T.fine;
+  if (want === null) { if (f === null) return false; setFine(T, null); return true; }
+  if (f !== null && f.i0 === want.i0 && f.j0 === want.j0 && f.i1 === want.i1 && f.j1 === want.j1 && f.k === want.k) return false;
+  setFine(T, finePatchOf(T, want, want.k, m.input.relief, feetOf(m.input), padsOf(m.input, T.step)));
+  return true;
 }

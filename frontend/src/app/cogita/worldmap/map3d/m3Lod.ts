@@ -3,8 +3,9 @@
  * <code>
  *   by level   island: tinted regions with names and badges, only attackable towers stand (the builder sets the heights); in a region
  *              all its towers; trees, figures, sub-borders and disc bands grow with the zoom (camera distance / island distance)
- *   tiers      phone: no shadow maps (baked AO + blob contact shadows), DPR ≤ 1.5, no MSAA, a smaller region raster; desktop: one
- *              shadow map for towers and fortresses (when the world is not huge), DPR ≤ 2, still no MSAA
+ *   tiers      phone: no shadow maps (baked AO + blob contact shadows), a smaller region raster; desktop: one shadow map for towers
+ *              and fortresses (when the world is not huge). r8 Part 4: MSAA on both; moving frames at DPR ≤ 1.25 (phone) / 1.5
+ *              (desktop), the frame at rest at the device DPR (≤ 2 phone, ≤ 3 desktop); why a tier was chosen: `tierWhy`
  * </code>
  */
 
@@ -35,16 +36,24 @@ export function detailOf(ratio: number, level: number): Detail {
 
 export interface DeviceInfo { readonly coarse: boolean; readonly minSide: number; readonly memory?: number; readonly cores?: number }
 
-/** Phone tier: a coarse pointer on a small screen, or little memory / few cores. */
-export function tierOf(d: DeviceInfo): M3Tier {
-  if (d.coarse && d.minSide < 820) return 'phone';
-  if (d.memory !== undefined && d.memory <= 4) return 'phone';
-  if (d.cores !== undefined && d.cores <= 4 && d.coarse) return 'phone';
-  return 'desktop';
+/** Why a device got its tier (the `?wmdebug=1` readout): small touch screen, little memory, few cores with touch, or none of these. */
+export type TierWhy = 'touch' | 'memory' | 'cores' | 'default' | 'forced';
+export function tierWhy(d: DeviceInfo): TierWhy {
+  if (d.coarse && d.minSide < 820) return 'touch';
+  if (d.memory !== undefined && d.memory <= 4) return 'memory';
+  if (d.cores !== undefined && d.cores <= 4 && d.coarse) return 'cores';
+  return 'default';
 }
 
-/** The pixel ratio the GL canvas uses (cap per tier). */
-export const dprOf = (tier: M3Tier, device: number): number => Math.max(1, Math.min(tier === 'phone' ? 1.5 : 2, device || 1));
+/** Phone tier: a coarse pointer on a small screen, or little memory / few cores. */
+export function tierOf(d: DeviceInfo): M3Tier {
+  return tierWhy(d) === 'default' ? 'desktop' : 'phone';
+}
+
+/** r8 Part 4 — the pixel ratio of the frame at rest: the device's (phone ≤ 2, desktop ≤ 3). */
+export const dprOf = (tier: M3Tier, device: number): number => Math.max(1, Math.min(tier === 'phone' ? 2 : 3, device || 1));
+/** The pixel ratio while the camera or anything moves (phone ≤ 1.25, desktop ≤ 1.5; never above the one at rest). */
+export const dprMoving = (tier: M3Tier, rest: number): number => Math.max(1, Math.min(rest, tier === 'phone' ? 1.25 : 1.5));
 /** One shadow map on desktop, when the world is not huge. */
 export const shadowsOf = (tier: M3Tier, towers: number): boolean => tier === 'desktop' && towers <= 1500;
 /** Terrain vertices and the region raster's size per tier. */

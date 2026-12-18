@@ -206,6 +206,10 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
           dpr: (s?.dpr ?? (typeof window === 'undefined' ? 1 : window.devicePixelRatio)).toFixed(2), lost: yes(s?.lost === true)
         })}</span>
         <span>{t('cogitaMap3d.debug.frame', { frames: s?.frames ?? pillars.current?.frames.count ?? 0, calls: s?.calls ?? 0, triangles: s?.triangles ?? 0, ms: (s?.ms ?? 0).toFixed(1) })}</span>
+        {s !== null && <span data-world-tier={s.tier}>{t('cogitaMap3d.debug.sharp', {
+          tier: t(`cogitaMap3d.debug.tier.${s.tier}`), why: t(`cogitaMap3d.debug.why.${s.tierWhy ?? 'default'}`), samples: s.samples ?? 0,
+          moving: (s.msMoving ?? 0).toFixed(1), rest: (s.msSharp ?? 0).toFixed(1), fine: yes(s.fine === true)
+        })}</span>}
         <span>{t('cogitaMap3d.debug.error', { error: (s?.lastError ?? '') !== '' ? s!.lastError : lastError.current !== '' ? lastError.current : t('cogitaMap3d.debug.none') })}</span>
         <span>{t('cogitaMap3d.debug.fallback', { reason: lastFallback.current !== '' ? lastFallback.current : t('cogitaMap3d.debug.none') })}</span>
       </div>

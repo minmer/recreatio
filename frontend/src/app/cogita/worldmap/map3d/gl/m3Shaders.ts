@@ -24,6 +24,13 @@ uniform vec3 uBounce;
 uniform vec3 uFogCol;
 uniform vec2 uFog;
 uniform vec3 uAir;
+uniform float uRim;
+uniform float uDpr;
+/* r8 Part 4: a subtle edge accent — surfaces turning away from the eye darken a little, so low-poly silhouettes read crisp. */
+vec3 rimmed(vec3 c, vec3 n, vec3 wp) {
+  float v = 1.0 - abs(dot(n, normalize(cameraPosition - wp)));
+  return c * (1.0 - uRim * v * v * v);
+}
 vec3 shade(vec3 c, vec3 n, float ao) {
   float d = max(dot(n, uSun), 0.0);
   vec3 hemi = mix(uBounce, uSkyCol, n.y * 0.5 + 0.5);
@@ -48,16 +55,25 @@ uniform float uAmpM;
 uniform sampler2D uHeight;
 uniform vec3 uHGrid;
 uniform vec2 uHN;
-float hOf(ivec2 p) { vec3 v = texelFetch(uHeight, p, 0).rgb; return v.x + v.y * uAmp + v.z * uAmpM; }
-float groundH(vec2 g) {
-  vec2 f = clamp((g - uHGrid.xy) / uHGrid.z, vec2(0.0), uHN - 1.001);
+uniform sampler2D uHeightF;
+uniform vec3 uHGridF;
+uniform vec2 uHNF;
+uniform vec4 uHFBox;
+float hOf(sampler2D tx, ivec2 p) { vec3 v = texelFetch(tx, p, 0).rgb; return v.x + v.y * uAmp + v.z * uAmpM; }
+float triH(sampler2D tx, vec3 grid, vec2 n, vec2 g) {
+  vec2 f = clamp((g - grid.xy) / grid.z, vec2(0.0), n - 1.001);
   vec2 ij = floor(f);
   vec2 uv = f - ij;
   ivec2 p = ivec2(ij);
-  float ha = hOf(p), hb = hOf(p + ivec2(1, 0)), hc = hOf(p + ivec2(0, 1));
+  float ha = hOf(tx, p), hb = hOf(tx, p + ivec2(1, 0)), hc = hOf(tx, p + ivec2(0, 1));
   if (uv.x + uv.y <= 1.0) return ha + uv.x * (hb - ha) + uv.y * (hc - ha);
-  float hd = hOf(p + ivec2(1, 1));
+  float hd = hOf(tx, p + ivec2(1, 1));
   return hd + (1.0 - uv.x) * (hc - hd) + (1.0 - uv.y) * (hb - hd);
+}
+/* r8 Part 4: inside the finer patch near the camera its own heights (as heightAt on the CPU). */
+float groundH(vec2 g) {
+  if (g.x >= uHFBox.x && g.y >= uHFBox.y && g.x <= uHFBox.z && g.y <= uHFBox.w) return triH(uHeightF, uHGridF, uHNF, g);
+  return triH(uHeight, uHGrid, uHN, g);
 }
 `;
 
@@ -98,6 +114,11 @@ export const TERRAIN_FS = /* glsl */ `
 ${LIGHT}
 uniform sampler2D uIds;
 uniform sampler2D uBorders;
+uniform sampler2D uBordersF;
+uniform sampler2D uIdsF;
+uniform vec4 uRasterF;
+uniform vec2 uRasterNF;
+uniform float uReachF;
 uniform sampler2D uPal;
 uniform vec4 uRaster;
 uniform vec2 uRasterN;
@@ -124,6 +145,10 @@ void main() {
   vec2 uv = (g - uRaster.xy) / uRaster.zw;
   ivec2 ti = clamp(ivec2(floor(uv * uRasterN)), ivec2(0), ivec2(uRasterN) - 1);
   vec4 id = texelFetch(uIds, ti, 0);
+  /* r8 Part 4: close up the finer raster of the same leaves (smooth tint edges). */
+  vec2 uvf = (g - uRasterF.xy) / max(uRasterF.zw, vec2(1e-3));
+  bool inFine = uvf.x > 0.002 && uvf.y > 0.002 && uvf.x < 0.998 && uvf.y < 0.998;
+  if (inFine) id = texelFetch(uIdsF, clamp(ivec2(floor(uvf * uRasterNF)), ivec2(0), ivec2(uRasterNF) - 1), 0);
   int leaf = int(id.r * 255.0 + 0.5) + 256 * int(id.g * 255.0 + 0.5);
   vec3 tint = leaf == 0 ? uLand : texelFetch(uPal, ivec2(leaf % 256, leaf / 256), 0).rgb;
   vec3 n = normalize(vN);
@@ -146,9 +171,16 @@ void main() {
     vec4 b = texture(uBorders, uv);
     float land = smoothstep(1.0, 5.0, vDepth);
     float dTop = b.r * uReach, dSub = b.g * uReach;
-    float wTop = max(2.6, px * 1.4) * 0.5;
+    /* r8 Part 4: close up the finer field of the same segments (where it sees no border: at least its reach away). */
+    if (inFine) {
+      vec4 bf = texture(uBordersF, uvf);
+      dTop = bf.r < 0.996 ? bf.r * uReachF : max(dTop, uReachF);
+      dSub = bf.g < 0.996 ? bf.g * uReachF : max(dSub, uReachF);
+    }
+    /* Constant width on the screen at every zoom (CSS px × the device ratio), a one-pixel smooth edge from fwidth. */
+    float wTop = px * 1.6 * uDpr * 0.5;
     float aTop = 1.0 - smoothstep(wTop, wTop + px, dTop);
-    float wSub = max(1.3, px * 1.0) * 0.5;
+    float wSub = px * 1.0 * uDpr * 0.5;
     float aSub = (1.0 - smoothstep(wSub, wSub + px, dSub)) * uSubK;
     col = mix(col, uBorderSub, aSub * 0.42 * land);
     col = mix(col, uBorderTop, aTop * 0.7 * land);
@@ -160,7 +192,7 @@ void main() {
     float fw = max(fwidth(h), 1e-4);
     float d = min(f, 1.0 - f) / fw;
     float major = 1.0 - step(0.5, abs(mod(floor(h + 0.5), 4.0)));
-    float w = mix(0.45, 0.95, major);
+    float w = mix(0.45, 0.95, major) * uDpr;
     float a = (1.0 - smoothstep(w, w + 1.0, d)) * uContourK * smoothstep(0.3, 3.0, vRel);
     col = mix(col, uBorderSub, a * mix(0.3, 0.5, major));
   }
@@ -326,7 +358,7 @@ varying float vPart;
 void main() {
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
-  vec3 c = shade(vC, n, 1.0);
+  vec3 c = rimmed(shade(vC, n, 1.0), n, vW);
   c = mix(c, vC * 1.15 + 0.08, clamp(vGlow, 0.0, 1.0));
   gl_FragColor = vec4(fogged(c, vW), 1.0);
 }
@@ -378,7 +410,8 @@ void main() {
   if (vTop > 0.5) col = col * 1.1 + 0.04;
   float l = dot(col, vec3(0.3, 0.59, 0.11));
   col = mix(col, vec3(l), vBody.w * 0.5);
-  vec3 c = shade(col, normalize(vN), 1.0);
+  vec3 nn = normalize(vN);
+  vec3 c = rimmed(shade(col, nn, 1.0), nn, vW);
   gl_FragColor = vec4(fogged(c, vW), 1.0);
 }
 `;

@@ -16,7 +16,7 @@
  */
 
 import type { Box, M3Region, M3Relief } from './m3Types';
-import { massifAmp } from './m3Relief';
+import { massifAmp, noiseOf } from './m3Relief';
 
 /** The plateau of the land, the beach, the sea floor (world units). */
 export const PLATEAU = 6;
@@ -92,7 +92,7 @@ export interface LandGrid {
   readonly beach: number;
   readonly depth: Float32Array;
   readonly base: Float32Array;
-  /** The land discs in buckets (land depth anywhere, `landDepth`). */
+  /** The land discs in buckets (the raw union; `landDepth` reads the smoothed grid). */
   readonly buckets: Buckets;
   readonly ms: number;
 }
@@ -118,7 +118,17 @@ export interface Terrain extends LandGrid {
   readonly reliefMax: number;
   readonly massifMax: number;
   readonly reliefMs: number;
+  /**
+   * r8 Part 4 — a FINER PATCH near the camera (or null): the same fields evaluated again on a grid `k` times finer over whole tiles,
+   * stitched to this grid at its edges; `heightAt` reads it inside its box, so picking, labels, feet and the GPU stay on one
+   * ground. Set by `setFine` (the host, when the camera rests close), counted by `fineV`.
+   */
+  fine: FinePatch | null;
+  fineV: number;
 }
+
+/** A finer patch: its terrain (a grid of its own, no patch inside) over the coarse vertex range [i0, i1] × [j0, j1]. */
+export interface FinePatch { readonly t: Terrain; readonly box: Box; readonly i0: number; readonly j0: number; readonly i1: number; readonly j1: number; readonly k: number }
 
 /** A pad: a flat round place under a tower, fortress or building (x, y, flat radius, radius where it has blended into the slope, the footprint it carries). */
 export type Pad = readonly [number, number, number, number, number];
@@ -153,8 +163,14 @@ function bilinear(t: { readonly x0: number; readonly y0: number; readonly step: 
 
 const nowMs = (): number => (typeof performance === 'undefined' ? Date.now() : performance.now());
 
-/** The grid over `box` (plus a margin of sea) with about `target` vertices: land depth and base height per vertex. */
-export function landGridOf(o: { readonly box: Box; readonly land: readonly Disc[]; readonly beach: number; readonly target: number }): LandGrid {
+/**
+ * The grid over `box` (plus a margin of sea) with about `target` vertices: land depth and base height per vertex.
+ * r8 Part 3 fix — a natural coast: the land is a union of discs (a chain of round lumps), so its depth is blurred over `smooth`
+ * world units and shaped by a low-frequency noise seeded by the island (`seed`: gentle bays and capes); the coast never retreats
+ * more than 0.6 × smooth from the discs, and everything in `keep` (towers, fortresses, buildings: x, y, r) keeps its footprint plus
+ * the beach and a margin on land. Without `smooth`: the discs as they are.
+ */
+export function landGridOf(o: { readonly box: Box; readonly land: readonly Disc[]; readonly beach: number; readonly target: number; readonly smooth?: number; readonly seed?: number; readonly keep?: readonly Disc[] }): LandGrid {
   const t0 = nowMs();
   const pad = o.beach + 60;
   const bx: Box = [o.box[0] - pad, o.box[1] - pad, o.box[2] + pad, o.box[3] + pad];
@@ -163,13 +179,29 @@ export function landGridOf(o: { readonly box: Box; readonly land: readonly Disc[
   const nx = Math.max(2, Math.ceil(W / step) + 1), ny = Math.max(2, Math.ceil(H / step) + 1);
   const n = nx * ny;
   const buckets = bucketsOf(o.land, bx, 160, pad);
-  const depth = new Float32Array(n), base = new Float32Array(n);
-  for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
-    const k = j * nx + i;
-    const d = depthIn(buckets, bx[0] + i * step, bx[1] + j * step);
-    depth[k] = d;
-    base[k] = baseHeight(d, o.beach);
+  let depth: Float32Array = new Float32Array(n);
+  const base = new Float32Array(n);
+  for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) depth[j * nx + i] = depthIn(buckets, bx[0] + i * step, bx[1] + j * step);
+  const sm = o.smooth ?? 0;
+  if (sm > 0) {
+    const raw = depth;
+    depth = blur(raw, nx, ny, Math.max(1, Math.round(sm / step / 1.6)));
+    const noise = noiseOf(o.seed ?? 0, sm * 6);
+    for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
+      const k = j * nx + i;
+      depth[k] = clamp(Math.max(depth[k]! + noise(bx[0] + i * step, bx[1] + j * step) * sm * 0.45, raw[k]! - sm * 0.6), -DEPTH_RANGE, DEPTH_RANGE);
+    }
+    for (const f of o.keep ?? []) {
+      const R = f[2] + o.beach + 24;
+      const i0 = clamp(Math.floor((f[0] - R - bx[0]) / step), 0, nx - 1), i1 = clamp(Math.ceil((f[0] + R - bx[0]) / step), 0, nx - 1);
+      const j0 = clamp(Math.floor((f[1] - R - bx[1]) / step), 0, ny - 1), j1 = clamp(Math.ceil((f[1] + R - bx[1]) / step), 0, ny - 1);
+      for (let j = j0; j <= j1; j += 1) for (let i = i0; i <= i1; i += 1) {
+        const k = j * nx + i, v = R - Math.hypot(bx[0] + i * step - f[0], bx[1] + j * step - f[1]);
+        if (v > depth[k]!) depth[k] = v;
+      }
+    }
   }
+  for (let k = 0; k < n; k += 1) base[k] = baseHeight(depth[k]!, o.beach);
   return { x0: bx[0], y0: bx[1], step, nx, ny, beach: o.beach, depth, base, buckets, ms: nowMs() - t0 };
 }
 
@@ -274,21 +306,72 @@ export function terrainOf(g: LandGrid, reliefGrid: M3Relief | null, feetDiscs: r
   const R = Math.max(1, Math.round((0.5 * S) / step / 1.6));
   return {
     ...g, base, relief, massif, ampRef: reliefGrid?.ampRef ?? 0, ao, grad, aimBase: blur(base, nx, ny, R), aimRel: blur(relief, nx, ny, R), aimMas: blur(massif, nx, ny, R),
-    baseMax, reliefMax, massifMax, reliefMs: nowMs() - t0
+    baseMax, reliefMax, massifMax, reliefMs: nowMs() - t0, fine: null, fineV: 0
   };
+}
+
+/** A grid array at (x, y) on the mesh's own triangles (like `heightAt`, one channel). */
+function triAt(t: { readonly x0: number; readonly y0: number; readonly step: number; readonly nx: number; readonly ny: number }, a: Float32Array, x: number, y: number, stride = 1, o = 0): number {
+  const fx = clamp((x - t.x0) / t.step, 0, t.nx - 1.000001), fy = clamp((y - t.y0) / t.step, 0, t.ny - 1.000001);
+  const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
+  const q = (ii: number, jj: number) => a[(jj * t.nx + ii) * stride + o]!;
+  const A = q(i, j), B = q(i + 1, j), C = q(i, j + 1);
+  if (u + v <= 1) return A + u * (B - A) + v * (C - A);
+  const D = q(i + 1, j + 1);
+  return D + (1 - u) * (C - D) + (1 - v) * (B - D);
+}
+
+/**
+ * r8 Part 4 — the finer patch over the coarse vertex range [i0, i1] × [j0, j1], `k` times finer: the land depth sampled bilinearly
+ * (it is smooth), the base height, hills, massif, bank and pads evaluated again per fine vertex (`terrainOf` on the fine grid: a
+ * round beach and crisp pad edges instead of one coarse triangle), then stitched: within 1.5 coarse steps of the patch's edge every
+ * channel slides to the coarse mesh's own value, exactly equal on the edge (no crack, no step).
+ */
+export function finePatchOf(t: Terrain, range: { readonly i0: number; readonly j0: number; readonly i1: number; readonly j1: number }, k: number, reliefGrid: M3Relief | null, feet: readonly Disc[], pads: readonly Pad[]): FinePatch {
+  const i0 = clamp(range.i0, 0, t.nx - 2), j0 = clamp(range.j0, 0, t.ny - 2), i1 = clamp(range.i1, i0 + 1, t.nx - 1), j1 = clamp(range.j1, j0 + 1, t.ny - 1);
+  const step = t.step / k, nx = (i1 - i0) * k + 1, ny = (j1 - j0) * k + 1, n = nx * ny;
+  const x0 = t.x0 + i0 * t.step, y0 = t.y0 + j0 * t.step;
+  const depth = new Float32Array(n), base = new Float32Array(n);
+  for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
+    const o = j * nx + i, d = bilinear(t, t.depth, x0 + i * step, y0 + j * step);
+    depth[o] = d; base[o] = baseHeight(d, t.beach);
+  }
+  const g: LandGrid = { x0, y0, step, nx, ny, beach: t.beach, depth, base, buckets: t.buckets, ms: 0 };
+  const ft = terrainOf(g, reliefGrid, feet, pads);
+  const X1 = x0 + (nx - 1) * step, Y1 = y0 + (ny - 1) * step, seam = t.step * 1.5;
+  const mut = ft as unknown as { base: Float32Array; relief: Float32Array; massif: Float32Array; ao: Float32Array; grad: Float32Array; depth: Float32Array };
+  for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
+    const x = x0 + i * step, y = y0 + j * step, e = Math.min(x - x0, X1 - x, y - y0, Y1 - y);
+    if (e >= seam) continue;
+    const w = smooth(0, seam, e), o = j * nx + i;
+    const mix = (a: Float32Array, c: Float32Array, stride = 1, ch = 0) => { a[o * stride + ch] = triAt(t, c, x, y, stride, ch) + (a[o * stride + ch]! - triAt(t, c, x, y, stride, ch)) * w; };
+    mix(mut.base, t.base); mix(mut.relief, t.relief); mix(mut.massif, t.massif); mix(mut.ao, t.ao); mix(mut.depth, t.depth);
+    for (let ch = 0; ch < 6; ch += 1) mix(mut.grad, t.grad, 6, ch);
+  }
+  return { t: ft, box: [x0, y0, X1, Y1], i0, j0, i1, j1, k };
+}
+
+/** Puts a finer patch on a terrain (or takes it away): `heightAt` reads it from now on. */
+export function setFine(t: Terrain, p: FinePatch | null): void {
+  if (t.fine === p) return;
+  t.fine = p;
+  t.fineV += 1;
 }
 
 /** The camera's aim height at (x, y): the ground smoothed over about half a tower spacing (no bobbing over every hill and pad). */
 export const aimAt = (t: Terrain, x: number, y: number, amp: number): number => bilinear(t, t.aimBase, x, y) + bilinear(t, t.aimRel, x, y) * amp + bilinear(t, t.aimMas, x, y) * massifAmp(amp, t.ampRef);
 
 /** Land depth at any ground point (the same discs). */
-export const landDepth = (t: LandGrid, x: number, y: number): number => depthIn(t.buckets, x, y);
+/** The land depth anywhere — from the (smoothed) grid, the same coast the mesh shows. */
+export const landDepth = (t: LandGrid, x: number, y: number): number => bilinear(t, t.depth, x, y);
 
 /**
  * The ground's height at (x, y) with the hills at `amp` (the massif at massifAmp(amp)) — interpolated on the mesh's own two triangles per quad (a, b, c) and
  * (b, d, c), so CPU and GPU agree to float precision.
  */
 export function heightAt(t: Terrain, x: number, y: number, amp: number): number {
+  const fp = t.fine;
+  if (fp !== null && x >= fp.box[0] && y >= fp.box[1] && x <= fp.box[2] && y <= fp.box[3]) return heightAt(fp.t, x, y, amp);
   const fx = clamp((x - t.x0) / t.step, 0, t.nx - 1.000001), fy = clamp((y - t.y0) / t.step, 0, t.ny - 1.000001);
   const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
   const am = massifAmp(amp, t.ampRef);

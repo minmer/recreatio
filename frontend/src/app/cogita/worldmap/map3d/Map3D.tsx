@@ -27,8 +27,8 @@ import {
 import { M3Anim } from './m3Anim';
 import { NO_INSET, fitCamIn, type InsetRef } from './m3Inset';
 import { PRIO, layoutLabels, type LabelCand, type PlacedLabel } from './m3Labels';
-import { detailOf, dprOf, tierOf } from './m3Lod';
-import { TOWER_CAP, aimHeight, groundAt, groundTop, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
+import { detailOf, dprMoving, dprOf, tierWhy, type TierWhy } from './m3Lod';
+import { TOWER_CAP, aimHeight, applyFine, fineWant, groundAt, groundTop, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
 import { occluded, polyDist, rayGround, raycast, targetKey, type PickIndex } from './m3Pick';
 import { mouseOrbit, twoFinger, twoModeOf, type Finger, type TwoMode } from './m3Gesture';
 import type {
@@ -83,16 +83,18 @@ const BADGE_W = 40, BADGE_H = 6;
 
 const css = (c: Rgb, a = 1): string => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
 
-function deviceTier(): M3Tier {
-  if (typeof window === 'undefined') return 'desktop';
+/** The device's tier and why (r8 Part 4: the `?wmdebug=1` readout shows both). */
+function deviceTier(): { readonly tier: M3Tier; readonly why: TierWhy } {
+  if (typeof window === 'undefined') return { tier: 'desktop', why: 'default' };
   /* Test harnesses measure both tiers on one machine (like `__wmGlSoftware`, `__m3Keep`). */
   const forced = (globalThis as { __m3Tier?: unknown }).__m3Tier;
-  if (forced === 'phone' || forced === 'desktop') return forced;
+  if (forced === 'phone' || forced === 'desktop') return { tier: forced, why: 'forced' };
   const nav = navigator as Navigator & { deviceMemory?: number };
-  return tierOf({
+  const why = tierWhy({
     coarse: window.matchMedia?.('(pointer: coarse)').matches ?? false, minSide: Math.min(window.screen?.width ?? 1200, window.screen?.height ?? 800),
     memory: nav.deviceMemory, cores: nav.hardwareConcurrency
   });
+  return { tier: why === 'default' ? 'desktop' : 'phone', why };
 }
 
 interface Gesture {
@@ -125,7 +127,13 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   P.current = props;
   const motionRef = useRef(motion);
   motionRef.current = motion;
-  const tierRef = useRef<M3Tier>(props.tier ?? deviceTier());
+  const device = useRef(deviceTier());
+  const tierRef = useRef<M3Tier>(props.tier ?? device.current.tier);
+  const whyRef = useRef<TierWhy>(props.tier !== undefined ? 'forced' : device.current.why);
+  /* r8 Part 4: the frame at rest is drawn at the device DPR once the camera has rested a moment (`sharpTimer`); frame times of both. */
+  const sharpTimer = useRef(0);
+  const lastDpr = useRef(0);
+  const frameMs = useRef({ moving: 0, sharp: 0 });
   const R = useRef<M3Renderer | null>(null);
   const model = useRef<M3Model | null>(null);
   const anim = useRef(new M3Anim());
@@ -228,7 +236,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   };
 
   /** One frame. Before the programs are compiled only the verified first frame (`first`) draws: nothing compiles on the main thread. */
-  function drawFrame(now: number, first = false): void {
+  function drawFrame(now: number, first = false, sharp = false): void {
     const r = R.current, m = model.current;
     if (r === null || m === null || status.current === 'failed' || (status.current === 'loading' && !first)) return;
     let c = cam.current;
@@ -242,7 +250,8 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
       cam.current = c;
       if (now >= f.t0 + f.ms) { flight.current = null; cam.current = clamp(f.to, now); c = cam.current; levelCheck(); }
     }
-    const v = vp.current;
+    /* Moving frames at a lower pixel ratio, the frame at rest at the device's (r8 Part 4). */
+    const v = sharp || first ? vp.current : { ...vp.current, dpr: dprMoving(tierRef.current, vp.current.dpr) };
     const M = matricesOf(c, v, m.span);
     mats.current = M;
     const L = limits.current;
@@ -250,7 +259,10 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     const d0 = detailOf(ratio, m.input.level);
     const detail = P.current.figures === false && d0.figures ? { ...d0, figures: false } : d0;
     try {
-      r.frame({ model: m, anim: anim.current, now, cam: M, yaw: c.yaw, vp: v, detail, motion: motionRef.current, ripple: motionRef.current === 'full', highlight: P.current.highlight ?? null });
+      const t0 = performance.now();
+      r.frame({ model: m, anim: anim.current, now, cam: M, yaw: c.yaw, vp: v, detail, motion: motionRef.current, ripple: motionRef.current === 'full', highlight: P.current.highlight ?? null, sharp: sharp || first, focus: { x: c.x, y: c.y, dist: c.dist } });
+      frameMs.current = sharp || first ? { ...frameMs.current, sharp: performance.now() - t0 } : { ...frameMs.current, moving: performance.now() - t0 };
+      lastDpr.current = v.dpr;
     } catch (e) {
       fail('draw', e instanceof Error ? e.message : String(e));
       return;
@@ -281,7 +293,27 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
       lastTick.current = busy ? now : null;
       if (!busy) reportCut();
     }
-    if (busy) kick();
+    if (busy) { kick(); return; }
+    scheduleSharp();
+  }
+
+  /**
+   * r8 Part 4 — once nothing has moved for a moment (wheel steps, a gesture's end, a flight's end), one frame at the device DPR:
+   * close up the finer terrain patch and border field are built first. It stays until the next movement (no idle frames).
+   */
+  function scheduleSharp(): void {
+    if (typeof window === 'undefined') return;
+    if (sharpTimer.current !== 0) window.clearTimeout(sharpTimer.current);
+    sharpTimer.current = window.setTimeout(() => {
+      sharpTimer.current = 0;
+      if (raf.current !== 0 || gesture.current !== null || flight.current !== null || status.current !== 'ready') return;
+      raf.current = requestAnimationFrame((now) => {
+        raf.current = 0;
+        const m = model.current, c = cam.current;
+        if (m !== null && c !== null && applyFine(m, fineWant(m, c.x, c.y, c.dist, vp.current.h, FOV))) proxies.current = null;
+        drawFrame(now, false, true);
+      });
+    }, 180);
   }
 
   /** The settled camera as a cut, once per change (leading); never while following. */
@@ -609,7 +641,8 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     stats: (): M3Stats => {
       const info = R.current?.info();
       return {
-        frames: frames.current, calls: info?.calls ?? 0, triangles: info?.triangles ?? 0, ms: info?.ms ?? 0, tier: tierRef.current, dpr: vp.current.dpr,
+        frames: frames.current, calls: info?.calls ?? 0, triangles: info?.triangles ?? 0, ms: info?.ms ?? 0, tier: tierRef.current, dpr: lastDpr.current || vp.current.dpr,
+        tierWhy: whyRef.current, samples: info?.samples ?? 0, msMoving: frameMs.current.moving, msSharp: frameMs.current.sharp, fine: info?.fine === true,
         level: level.current, lost: lostRef.current, lastError: lastError.current, status: status.current,
         connected: glCanvas.current?.isConnected ?? false, backingW: glCanvas.current?.width ?? 0, backingH: glCanvas.current?.height ?? 0
       };
@@ -690,6 +723,8 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
       ro?.disconnect();
       if (raf.current !== 0) cancelAnimationFrame(raf.current);
       raf.current = 0;
+      if (sharpTimer.current !== 0) window.clearTimeout(sharpTimer.current);
+      sharpTimer.current = 0;
       R.current?.dispose();
       R.current = null;
     };
@@ -754,7 +789,18 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
         return !occluded(pk.index, m.terrain, amp, pk.hMax, M.eye, [tw.x, top, -tw.y], (q) => q.target.kind === 'tower' && q.target.id === tw.id);
       },
       labels: () => placed.current.map((k) => k.label),
-      stats: () => ({ ...(R.current?.info() ?? {}), frames: frames.current, level: level.current, status: status.current, tier: tierRef.current, dpr: vp.current.dpr }),
+      stats: () => ({
+        ...(R.current?.info() ?? {}), frames: frames.current, level: level.current, status: status.current, tier: tierRef.current, tierWhy: whyRef.current,
+        dpr: lastDpr.current, dprRest: vp.current.dpr, msMoving: frameMs.current.moving, msSharp: frameMs.current.sharp
+      }),
+      /* r8 Part 4: n frames drawn back to back (moving or sharp), each until the GPU has finished — median ms (checks only). */
+      bench: (n: number, sharp: boolean) => {
+        const out: number[] = [];
+        const gl = glCanvas.current?.getContext('webgl2');
+        for (let i = 0; i < n; i += 1) { const t0 = performance.now(); drawFrame(performance.now(), false, sharp); gl?.finish(); out.push(performance.now() - t0); }
+        out.sort((a, b) => a - b);
+        return out[Math.floor(out.length / 2)] ?? 0;
+      },
       model: () => model.current,
       flyTo: (b: Box) => flyTo(b), compass: () => { const c = cam.current; if (c !== null) flyToCam(compassOf(c)); },
       busy: () => flight.current !== null || anim.current.busy(performance.now()),
