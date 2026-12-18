@@ -1,0 +1,36 @@
+/**
+ * 2026-12-18 — THE WORLD MODEL (spec Part B: documentation/cogita-world-concept.md). Pure TypeScript, no React, no texts; checked
+ * in `scripts/app-world-model-check.mjs`. One measure — evidence per question group — and everything else derived from it.
+ *
+ * HOW TO WIRE IT (the map, e.g. WorldLandscape / the regions view):
+ * <code>
+ *   1 once per base     const input = modelInputOf({ world, lines, cards, map: rgData?.map ?? null, suspended, core, rules: rulesOf(eff) })
+ *                       const mw = buildModelWorld(input)                       (memo on world, lines, cards, map, settings)
+ *                       const { value: ms } = readModelSettings(lib.settingsEntry()?.data)
+ *   2 per learner       let st = buildModel(mw, progress.answers.values(), Date.now(), { isVote, classOnly, seen })
+ *                       then on each new answer:  st = applyAnswers(mw, st, [answer])      (st.touched says what changed)
+ *                       on opening / every few minutes: st = advance(mw, st, Date.now())
+ *   3 read              st.towers.get(id)          level, conquered, faded, validUntil, met, share
+ *                       st.regions.get(key)        never / met / conquered effort, share, counts
+ *                       attackableIn(mw, st, key)  readRank(mw, st, key, ms.ranks, fortress) → rankStep(key, reading.rank,
+ *                       readStoredRank(values, key), now, ms.ranks.graceDays) → shown rank + `write` (learner values to store)
+ *                       trainingOf(mw, st, reading)   situationsOf({ world: mw, state: st, at, now, rank, stories })
+ *   4 rounds            startAttack / startBattle → nextQuestion → (UI asks a card of question.group, records it with
+ *                       question.via and ms) → answer(state, { correct, ms }) … → result(state) (+ result.write to store)
+ *                       battleSize(mw, st, tower) before a battle; asksSelfRating / selfRatingWrite at a region's first entry
+ * </code>
+ * Stored additively (learner values, numbers only; `learner.keepValues` skips "~" keys — a writer like `keepPlaced` is needed):
+ *   ~rank.<region>, ~rank.<region>.since (wobble) · ~self.<region> (1/2/3 self-rating) · ~attack.<region|tower>{,.held,.of,.guess}
+ *   (the result and the prediction of the last attack/battle — never read for any measure) · ~streak.day, ~streak.n (friendly
+ *   streak) · nothing else: towers, regions, ranks and situations are computed.
+ */
+
+export * from './evidence';
+export * from './towers';
+export * from './world';
+export * from './settings';
+export * from './ranks';
+export * from './attack';
+export * from './advice';
+export * from './fromWorld';
+export * from './extras';
