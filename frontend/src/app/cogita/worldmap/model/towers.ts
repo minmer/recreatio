@@ -35,8 +35,10 @@ export const DEFAULT_RULES: readonly LevelRuleIn[] = [{ pct: 75, attempts: 'any'
 export const DERIVED_WEIGHT = 0.9;
 export const SAMPLE_STEP = 0.45;
 export const SAMPLE_CAP = 0.9;
-/** A tower whose level holds for less than this is "fading" (defence). */
+/** Fading (defence) starts at most this long before the level drops … */
 export const FADING_SOON = 2 * 86_400_000;
+/** … and only in the last quarter of the time the expiring evidence was held (a tower just won is never fading). */
+export const FADING_SHARE = 0.25;
 
 export const fitsAttempts = (tries: number, a: Attempts): boolean => a === 'any' || (a === 'one' ? tries <= 2 : tries === 1);
 
@@ -155,21 +157,23 @@ export interface TowerState {
   readonly faded: boolean;
   /** The level holds until then (`null`: level 0, or nothing that can expire). */
   readonly validUntil: number | null;
+  /** When the evidence that expires at `validUntil` was given (the earliest of it; `null` with no validUntil). */
+  readonly heldSince: number | null;
 }
 
-/** Every moment a piece of evidence read by this tower expires (after `now`), ascending, unique. */
-function eventsAfter(input: TowerInput, now: number): number[] {
-  const set = new Set<number>();
+/** Every piece of evidence read by this tower that expires after `now`: [until, given at]. */
+function piecesAfter(input: TowerInput, now: number): [number, number][] {
+  const out: [number, number][] = [];
   const add = (gs: readonly GroupState[]) => {
     for (const g of gs) {
-      if (g.evidence !== null && g.freshUntil > now) set.add(g.freshUntil);
-      if (g.sample !== null && g.sample.freshUntil > now) set.add(g.sample.freshUntil);
+      if (g.evidence !== null && g.freshUntil > now) out.push([g.freshUntil, g.evidence.at]);
+      if (g.sample !== null && g.sample.freshUntil > now) out.push([g.sample.freshUntil, g.sample.at]);
     }
   };
   add(input.groups);
   for (const d of input.dependants) add(d);
-  for (const c of input.credits ?? []) for (const u of c.until) if (u > now) set.add(u);
-  return [...set].sort((a, b) => a - b);
+  for (const c of input.credits ?? []) for (const u of c.until) if (u > now) out.push([u, c.at]);
+  return out;
 }
 
 /** The whole state of a tower at `now`. `met`: also seen elsewhere (`ModelOptions.seen`). */
@@ -178,8 +182,10 @@ export function towerStateOf(id: string, input: TowerInput, rules: readonly Leve
   const level = levelAt(input, rules, now);
   const peak = Math.max(level, levelAt(input, rules, now, true));
   let validUntil: number | null = null;
+  let heldSince: number | null = null;
   if (level > 0 && input.groups.length > 0) {
-    const ev = eventsAfter(input, now);
+    const pieces = piecesAfter(input, now);
+    const ev = [...new Set(pieces.map((p) => p[0]))].sort((a, b) => a - b);
     /* The level only falls with time: the first event at which it is lower. */
     let lo = 0, hi = ev.length - 1, found = -1;
     while (lo <= hi) {
@@ -187,17 +193,35 @@ export function towerStateOf(id: string, input: TowerInput, rules: readonly Leve
       if (levelAt(input, rules, ev[mid]!) < level) { found = mid; hi = mid - 1; } else lo = mid + 1;
     }
     validUntil = found < 0 ? null : ev[found]!;
+    if (validUntil !== null) for (const [u, at] of pieces) if (u === validUntil && (heldSince === null || at < heldSince)) heldSince = at;
   }
   let fresh = 0, wrong = 0, met = seen;
   for (const g of input.groups) { if (freshAt(g, now)) fresh += 1; if (g.wrongNow) wrong += 1; if (g.answered) met = true; }
   return {
     id, level, levels, conquered: level >= levels, share: shareAt(input, now, 'any'), own: ownShareAt(input.groups, now, 'any'), derived: derivedAt(input, now, 'any'),
-    groups: input.groups.length, fresh, wrong, met: met || level > 0 || peak > 0, peak, faded: peak > level, validUntil
+    groups: input.groups.length, fresh, wrong, met: met || level > 0 || peak > 0, peak, faded: peak > level, validUntil, heldSince
   };
 }
 
-/** Fading: conquered or levelled, but its level drops within `soon` (or already faded). */
-export const isFading = (t: TowerState, now: number, soon = FADING_SOON): boolean => t.faded || (t.validUntil !== null && t.validUntil - now < soon);
+/**
+ * FADING — the one rule for the map, the regions' counts and the defence situation: already faded, or its level drops soon AND it
+ * was held for a while: less than `soon` left and less than FADING_SHARE of the time since the expiring evidence was given. A tower
+ * just won (an attack, a battle: evidence of the last minutes, fresh for a day) is not fading until the last quarter of that day.
+ */
+export function isFading(t: TowerState, now: number, soon = FADING_SOON): boolean {
+  if (t.faded) return true;
+  if (t.validUntil === null) return false;
+  const left = t.validUntil - now;
+  const span = t.heldSince === null ? Infinity : t.validUntil - t.heldSince;
+  return left < Math.min(soon, FADING_SHARE * span);
+}
+
+/** How many towers of a region are fading now (`isFading`; the map's count). */
+export const fadingCount = (towers: Iterable<TowerState | undefined>, now: number, soon = FADING_SOON): number => {
+  let n = 0;
+  for (const t of towers) if (t !== undefined && t.peak > 0 && isFading(t, now, soon)) n += 1;
+  return n;
+};
 
 /** A short signature of what a tower gives its prerequisites (derived): when it is unchanged, they need no recompute. */
 export function ownSignature(groups: readonly GroupState[]): string {

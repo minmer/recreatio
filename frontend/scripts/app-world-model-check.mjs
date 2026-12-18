@@ -121,7 +121,7 @@ const allRight = (mw, tower, at, via = 'rev') => mw.towers.get(tower).groups.map
   const tA = lit.towers.get('A');
   /* 20 answers at T0..T0+19 ms, all due at +15 min: the level holds until the 3rd expiry (18/20 still fresh at the first two). */
   check('validUntil: the level 2 (90 %) holds until the third group expires', tA.validUntil - (T0 + 15 * MIN), 2);
-  truth('fading soon: validUntil within two days', M.isFading(tA, T0 + MIN));
+  check('fading: not right after winning (15 min held), only in the last quarter of that time; heldSince = the expiring evidence', [M.isFading(tA, T0 + MIN), M.isFading(tA, T0 + 12 * MIN), tA.heldSince], [false, true, T0 + 2]);
   const adv = M.advance(mw, lit, T0 + 20 * MIN);
   check('advance past validUntil: level 0, peak 2, faded, region opanowane → odkryte', [adv.towers.get('A').level, adv.towers.get('A').peak, adv.towers.get('A').faded, adv.regions.get(M.ROOT).conquered, adv.regions.get(M.ROOT).met], [0, 2, true, 0, 20]);
   check('advance touches only the towers past validUntil', adv.touched.towers, ['A']);
@@ -464,6 +464,33 @@ function play(s, knows, ms = 4000) {
   check('variant groups: an answer in an episode (helper) on a bound variant is evidence for the group', [st.groups.get('group:x').evidence.source, st.towers.get('A').conquered], ['helper', true]);
   const seen = M.buildModel(mw, [], T0, { seen: (t) => t === 'A' });
   check('met: a tower seen elsewhere (its own path travelled) is "odkryte" without an answer', [seen.towers.get('A').met, seen.regions.get(M.ROOT).met], [true, mw.towers.get('A').effort]);
+}
+
+/* == 9b. Fading only for towers held a while, the same rule everywhere ========================================================== */
+{
+  const HOUR = 60 * MIN;
+  const mw = hand([['A', [], 4], ['B', ['A'], 4]], { regions: [{ key: 'r', parent: null, towers: ['A', 'B'] }] });
+  /* An attack just won A (default floor: fresh one day). */
+  const won = play(M.startAttack({ id: 'fade', world: mw, state: M.buildModel(mw, [], T0), region: 'r', now: T0 }), () => true);
+  const A = won.model.towers.get('A');
+  const sitNow = M.situationsOf({ world: mw, state: won.model, at: 'r', now: won.model.now });
+  check('just conquered by an attack: level kept a day, NOT fading, no defence situation, map count 0',
+    [A.conquered, A.validUntil !== null && A.validUntil - won.model.now < M.FADING_SOON, M.isFading(A, won.model.now), sitNow.some((s) => s.kind === 'defence'), M.fadingCount(won.model.towers.values(), won.model.now), M.fadingIn(mw, won.model, 'r', won.model.now)],
+    [true, true, false, false, 0, []]);
+  /* The same evidence aging: 20 hours later the day is running out → fading, defence offered for exactly these towers. */
+  const later = won.model.now + 20 * HOUR;
+  const aged = M.advance(mw, won.model, later);
+  const sitLater = M.situationsOf({ world: mw, state: aged, at: 'r', now: later });
+  const def = sitLater.find((s) => s.kind === 'defence');
+  check('evidence aging toward validUntil (last quarter): fading → defence offered; map count = defence towers',
+    [M.isFading(aged.towers.get('A'), later), def?.towers, M.fadingCount(aged.towers.values(), later)], [true, M.fadingIn(mw, aged, 'r', later), def?.towers.length]);
+  /* Review evidence with a long interval: fading only in the last two days (the soon cap), not in its last quarter. */
+  const rev = [0, 1, 2, 3].flatMap((d) => mw.towers.get('A').groups.map((g, i) => ans(g, T0 + d * 10 * DAY + i, 1)));
+  const st = M.buildModel(mw, rev, T0 + 30 * DAY + MIN);
+  const tl = st.towers.get('A');
+  const left = (x) => tl.validUntil - x;
+  truth('long-held evidence: not fading with more than two days left, fading inside the last two', !M.isFading(tl, tl.validUntil - 3 * DAY) && M.isFading(tl, tl.validUntil - DAY) && left(tl.validUntil - 3 * DAY) > M.FADING_SOON, `held ${Math.round((tl.validUntil - tl.heldSince) / DAY)} d`);
+  check('faded towers always count as fading (defence for what has run out)', M.isFading(M.advance(mw, aged, won.model.now + 3 * DAY).towers.get('A'), won.model.now + 3 * DAY), true);
 }
 
 /* == 10. Nothing done is lost by the switch (A6): placement credits and stored runs ============================================ */
