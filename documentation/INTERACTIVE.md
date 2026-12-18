@@ -292,6 +292,10 @@ panel stand side by side; in narrow panels the number field gives way to the val
 wide placement gives the drawing more width. Checked in the harness at 390×760 and 760×360: drawing and slider fully
 in view, and the drawing still in view with the piece scrolled to its end.
 
+## 13a. Scenes — schemas from textbooks (2026-12-18)
+
+A scene is the `world` of a drawing with a few more keys: ports on elements, connections as things of a `link` kind, a space (ring, grid, strip, levels, layers, tree, radial, flow), a kernel (network: a signed current on every line; rules: states, transformations, dates), a fixed visual language (moving dots, colour, numbers, callouts), steps with camera flight and comparison. In a question it carries a task graded by its state (`sceneTask`: point, error, label, order, connect); after the answer the scene shows the solution beside the learner's version. Format, keys and tasks: [scene-module-format.md](scene-module-format.md); the author guide (kits and the 17 forms) is section 10 of the `guide-visuals` guide (`templates/cogita/grafiki-AI.md`, checked by `scripts/app-scene-guide-check.mjs`).
+
 ## 14. Not done
 
 - Units in drawings are display strings (`vars[].unit`). The shared quantity list (`core/quantities.ts`, step 13) is used by Cogita fields and questions and by the labs' readouts (`labQuantity`), not yet by drawings.

@@ -236,6 +236,36 @@ const WORK_TEMPLATE_TEXT = [
   ''
 ].join('\n');
 
+/*
+ * 2026-12-18 — THE FIVE KITS IN THE GUIDE come from the fixtures (scripts/fixtures/scenes/<kit>.json), never copied by hand:
+ * the guide (grafiki-AI.md) writes `<!--scene:circuit/bridge-->` (a scene) or `<!--scene-question:circuit/0-->` (a question
+ * with its task); here the placeholder becomes a fenced JSON block, printed compactly. `app-scene-guide-check.mjs` runs every
+ * such block through the drawing and task checks.
+ */
+const SCENES = 'scripts/fixtures/scenes/';
+function compactJson(v, indent = '') {
+  const flat = JSON.stringify(v);
+  if (flat === undefined || typeof v !== 'object' || v === null || flat.length + indent.length <= 118) return flat;
+  const next = `${indent} `;
+  if (Array.isArray(v)) return `[\n${v.map((x) => next + compactJson(x, next)).join(',\n')}\n${indent}]`;
+  return `{\n${Object.entries(v).map(([k, x]) => `${next}${JSON.stringify(k)}: ${compactJson(x, next)}`).join(',\n')}\n${indent}}`;
+}
+async function expandScenes(text) {
+  const kits = new Map();
+  const kit = async (name) => {
+    if (!kits.has(name)) kits.set(name, JSON.parse(await readFile(`${SCENES}${name}.json`, 'utf8')));
+    return kits.get(name);
+  };
+  let out = text;
+  for (const m of [...text.matchAll(/<!--(scene|scene-question):([a-z]+)\/([A-Za-z0-9_]+)-->/g)]) {
+    const doc = await kit(m[2]);
+    const value = m[1] === 'scene' ? doc.scenes?.[m[3]] : doc.questions?.[Number(m[3])];
+    if (value === undefined) throw new Error(`guide-visuals: ${m[0]} names nothing in ${m[2]}.json`);
+    out = out.replace(m[0], `\`\`\`json ${m[1] === 'scene' ? 'scene' : 'question'}\n${compactJson(value)}\n\`\`\``);
+  }
+  return out;
+}
+
 export async function formats() {
   const t = await appTexts();
   const file = async (name) => (await readFile(`${TEMPLATES}${name}`, 'utf8')).replace(/\r\n/g, '\n');
@@ -291,7 +321,7 @@ export async function formats() {
     /* 2026-11-01 — wie man ein Schema baut: was die App selbst rechnet (Bänder, Stapel, Prüfung) und was ein Schema erklärt (Reihenfolge, tests, asks, Bänder in Bedingungen). */
     { id: 'guide-schemes', group: 'Przewodniki dla AI', title: 'Przewodnik: jak budować schemat wiedzy', what: 'Co aplikacja liczy sama (pamięć karty, trzy pasma, stos powtórki, sprawdzanie odpowiedzi), a co opisuje schemat: kolejność nauki, "tests" (dla jakich wpisów karta jest dowodem), "asks" (karty o tym samym fakcie dzielą odpowiedzi), warunki pasmami w widokach i powtórkach — i jak zbudować bazę pod krajobraz wiedzy (jak liczy wysokości, tylko bezpośrednie wymagania, bez kół, temat = jeden krok, oś dziedzin z hierarchią, cel i zamek „najpierw powtórz” z warunkiem "rel": "chain", moduł strony, ostrzeżenia importu) oraz pole „W innych światach” ("external": true, odwołania "@@baza:@…" do innej bazy — oferta, nigdy wymaganie).', where: 'Plik templates/cogita/schematy-AI.md; import jako schemat: Wiedza → Schematy → „Schemat jako JSON”.', text: await file('schematy-AI.md') },
     /* 2026-11-01 — Teile einer Frage als Fakten: Paare, Sätze, Lücken, "fact", "share", "#strona". */
-    { id: 'guide-visuals', group: 'Przewodniki dla AI', title: 'Przewodnik: grafiki, rysunki i kolory (tabela, wykres, wykres funkcji, schemat, drzewo, oś czasu, mapa OpenStreetMap, rysunek z kształtów "drawing" z propozycjami, kolor tekstu)', what: '2026-12-14 — ```chart do odczytu z przyrządów (§2): data: off, pointer: off|crosshair (tylko położenie kursora), stałe osie x:/y: ze step, linia do 400 wierszy bez kropek (markers), hline/vline — linie odniesienia, słupki niepewności (±kolumna albo „3,1 ± 0,2”), band — pas między seriami. 2026-12-06 — mapa ```map i klucz "map" pytania (OpenStreetMap przez OpenFreeMap): widok na początku, dostępny obszar, zakres przybliżenia, wybrane warstwy (bez nazw domyślnie), pinezki, punkty, koła, obszary, linie; pytanie "point" na takiej mapie i „Co to za miejsce?” (§6b). 2026-11-22 — rysunki z kształtów ("drawing" w kroku "show", w pytaniu "interactive" i w module „Animacja”: ramka z osiami, strzałki, wielokąty, symbole, opis słowami "alt") i 12 sprawdzonych propozycji z „kiedy użyć” (siły na równi, wektory prędkości, v(t), ogrzewanie i topnienie, obwód, soczewka i lustro, cień, dźwignia i bloczek, oś liczbowa z niepewnością, tabela ze słupkami z pomiarów, oś czasu, drzewo) — propozycje, nie szablony. Jak w każdym tekście z zapisem (wpisy bazy wiedzy, wyjaśnienia i podpowiedzi pytań, slajdy, kroki przebiegu, teksty Biblioteki i Skryptorium) pokazać strukturę: tabela z "|", płoty ```chart (bar, hbar, line, stacked, share, scatter — dane jako tabela), ```plot (funkcje y = …, zakres, punkty), ```diagram (A -> B: opis, kierunek), ```tree (wcięcia), ```timeline (data: wydarzenie); limity, jedna oś, kiedy grafika pomaga, typowe błędy; kolor tekstu [słowa]{.red} (stała paleta red, orange, yellow, green, teal, blue, purple, pink, gray, mark — zakreślacz; czytelna w jasnym i ciemnym wyglądzie; nieznany kolor — bez koloru i ostrzeżenie importu).', where: 'Plik templates/cogita/grafiki-AI.md; grafika to tekst w polu z zapisem — import jak „knowledge-base”, „page”, „scriptorium”.', text: await file('grafiki-AI.md') },
+    { id: 'guide-visuals', group: 'Przewodniki dla AI', title: 'Przewodnik: grafiki, rysunki i kolory (tabela, wykres, wykres funkcji, schemat, drzewo, oś czasu, mapa OpenStreetMap, rysunek z kształtów "drawing" z propozycjami, kolor tekstu)', what: '2026-12-14 — ```chart do odczytu z przyrządów (§2): data: off, pointer: off|crosshair (tylko położenie kursora), stałe osie x:/y: ze step, linia do 400 wierszy bez kropek (markers), hline/vline — linie odniesienia, słupki niepewności (±kolumna albo „3,1 ± 0,2”), band — pas między seriami. 2026-12-06 — mapa ```map i klucz "map" pytania (OpenStreetMap przez OpenFreeMap): widok na początku, dostępny obszar, zakres przybliżenia, wybrane warstwy (bez nazw domyślnie), pinezki, punkty, koła, obszary, linie; pytanie "point" na takiej mapie i „Co to za miejsce?” (§6b). 2026-11-22 — rysunki z kształtów ("drawing" w kroku "show", w pytaniu "interactive" i w module „Animacja”: ramka z osiami, strzałki, wielokąty, symbole, opis słowami "alt") i 12 sprawdzonych propozycji z „kiedy użyć” (siły na równi, wektory prędkości, v(t), ogrzewanie i topnienie, obwód, soczewka i lustro, cień, dźwignia i bloczek, oś liczbowa z niepewnością, tabela ze słupkami z pomiarów, oś czasu, drzewo) — propozycje, nie szablony. Jak w każdym tekście z zapisem (wpisy bazy wiedzy, wyjaśnienia i podpowiedzi pytań, slajdy, kroki przebiegu, teksty Biblioteki i Skryptorium) pokazać strukturę: tabela z "|", płoty ```chart (bar, hbar, line, stacked, share, scatter — dane jako tabela), ```plot (funkcje y = …, zakres, punkty), ```diagram (A -> B: opis, kierunek), ```tree (wcięcia), ```timeline (data: wydarzenie); limity, jedna oś, kiedy grafika pomaga, typowe błędy; kolor tekstu [słowa]{.red} (stała paleta red, orange, yellow, green, teal, blue, purple, pink, gray, mark — zakreślacz; czytelna w jasnym i ciemnym wyglądzie; nieznany kolor — bez koloru i ostrzeżenie importu).', where: 'Plik templates/cogita/grafiki-AI.md; grafika to tekst w polu z zapisem — import jak „knowledge-base”, „page”, „scriptorium”.', text: await expandScenes(await file('grafiki-AI.md')) },
     { id: 'guide-parts', group: 'Przewodniki dla AI', title: 'Przewodnik: pytania z części (wspólne fakty)', what: 'Jak pisać pytania, których części (pary, zdania, luki, nazwane fakty) liczą się osobno i dzielą odpowiedzi między pytaniami i kartami szablonów: "show", "share", "fact", "#strona".', where: 'Plik templates/cogita/czesci-AI.md; import jako „knowledge-base” (pytania w "entities").', text: await file('czesci-AI.md') },
     /* 2026-11-03 — Übungen, die bei jedem Zeigen neu entstehen: Parameter, gezogene Einträge, Bedingungen, der Knoten "generate". */
     { id: 'guide-generators', group: 'Przewodniki dla AI', title: 'Przewodnik: ćwiczenia generowane (nowe przy każdym pokazaniu)', what: 'Jak opisać ćwiczenie raz, żeby przy każdym pokazaniu powstawała nowa wersja: "params" (liczby z zakresów, wartości z listy, wylosowane wpisy "entry"/"entries"), "let", "require", wartości w tekstach i wzorach, węzeł "generate" w szablonie ("texts", "only", wejścia karty "hints" i "solution"); co zaczyna historię karty od nowa; cztery wzory (fizyka z jednostkami, chemia z listy jonów, matematyka od końca, logika na datach), dystraktory, jednostki, normalizacja tekstu, sprawdzanie podglądem, typowe błędy.', where: 'Plik templates/cogita/generatory-AI.md; import jako „knowledge-base” (pytania w "entities", szablony w "templates"); wszystkie wzory razem: „example-generators”.', text: await file('generatory-AI.md') },

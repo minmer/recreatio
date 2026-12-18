@@ -2116,6 +2116,7 @@ ${t('cogitaDataFormat.question.body.s16Reading')}
 ${t('cogitaDataFormat.question.body.s17Map')}
 ${t('cogitaDataFormat.question.body.s19Drawing')}
 ${t('cogitaDataFormat.question.body.s20Interactive')}
+${t('cogitaDataFormat.question.body.s21Scene')}
 ${t('cogitaDataFormat.question.body.s18Time')}
 ${t('cogitaDataFormat.question.body.s13Code')}
 ${t('cogitaDataFormat.question.body.s14Generate')}

@@ -712,6 +712,312 @@ Sakramenty
 ```
 ````
 
+## 10. Moduł sceny — jeden moduł dla każdego schematu (2026-12-18)
+
+Schemat z podręcznika (komórka z podpisami, obwód, cykl, przekrój skał, sieć pojęć, drzewo, skala czasu) to **scena**: `"world"` rysunku z kilkoma słowami więcej. To nie jest drugi silnik: elementy to rzeczy świata (rodzaje, własności, `can`, `lock`), połączenia to rzeczy rodzaju `link`. Scena działa w trzech miejscach: w kroku "show" i w module „Animacja”, w pytaniu `"form": "interactive"` (z zadaniem `"sceneTask"`) i w wyjaśnieniu po odpowiedzi. Wszystko jest opcjonalne; stare rysunki działają jak dawniej.
+
+**Sześć warstw.** (1) Elementy — kształty, napisy, własności i **porty** (miejsca zaczepienia). (2) Połączenia — przewód, rura, wiązanie, strzałka „z tego wynika”, strzałka + albo −; które porty wolno łączyć, mówi rodzaj. (3) Przestrzeń — co znaczy położenie: `free`, `ring`, `grid`, `strip`, `levels`, `layers`, `tree`, `radial`, `flow`. (4) Jądro (opcjonalne) — `network` (obwód, woda, ciepło: każdej linii wychodzi natężenie ze znakiem) albo `rules` (stany, przekształcenia „z A i B powstaje C”, daty). (5) Wygląd — stały język wizualny: kropki płyną z prędkością natężenia, kolor i grubość z wartości, liczba przy elemencie, napis stanu, objaśnienie po stuknięciu. (6) Sekwencja — `steps`: co widać, co podświetlone, dokąd leci kamera.
+
+**Trzy poziomy pisania.** **Zestaw** (kit): rodzaje elementów i połączeń z regułami. **Scena**: które elementy stoją gdzie, co stałe, co wolne, kroki. **Zadanie**: cel jako warunek na STANIE sceny (nie na pikselach), więc zalicza się każde poprawne rozwiązanie, nie tylko autora. Autor może przypiąć każdy element (`x`, `y`) — układ obchodzi przypięte.
+
+**Klucze** (wszystkie opcjonalne):
+
+- rodzaj (`world.kinds[]`): `ports` `[{"name","x","y","sort","max"}]` (`max`: ile połączeń bierze port; bez portów element jest jednym portem), `box` `[w,h]` (element bez `shapes` to karta z `text`), `net` `{"type": "source"|"resistor"|"lamp"|"switch"|"ammeter"|"voltmeter"|"wire"|"currentSource", "value", "r", "a", "b"}` (element jako gałąź sieci), `link` `{"sort": "wire"|"pipe"|"bond"|"arrow"|"plus"|"minus"|"relation", "pairs": [["biegun","biegun"]]}` (ten rodzaj to połączenie), `can` plus `"connect": true` (uczący się łączy) i `"drag": true` (przesuwa; w `ring`, `grid`, `layers` — zmienia kolejność);
+- rzecz (`world.things[]`): `a`, `b` — końce połączenia (`"id.port"` albo `"id"`), `text` (słowa elementu), `data` (np. `{"date": "0030-03-25"}`, `{"role": "station"}`), `x`, `y` (przypięcie), `parent` (zagnieżdżenie: odcinki skali, drzewo); własności układu `value`, `from`, `to`, `row`, `col`, `order` muszą być zadeklarowane w `props` rodzaju;
+- świat: `space` `{"kind", "box": [x,y,w,h], "gap", "rows", "cols", "axis": {"min","max"}, "circular", "direction": "down"|"right"}`, `kernel` (`{"type": "network", "units": {"through": "A", "across": "V"}}` albo `{"type": "rules", "transitions", "transforms", "states"}`), `look` (`flow`, `color` `{scheme, legend}`, `width`, `number` `{unit, digits}` — każde z `value`, `min`, `max`, `on`), `callouts` `[{"id","to","at":[x,y],"text","blank":true,"show"}]` (linie wskazujące; `blank` — puste pole na kartę), `cards` `[{"id","text"}]`, `history` `[{"value","label","unit"}]`, `allow.connect: false`, `steps` `[{"show":[ids],"hide":[ids],"highlight":[ids],"focus":id|[ids],"zoom","say","compare":{"a":{"label","set"},"b":{…}}}]`;
+- rysunek: `at` — krok, od którego scena zaczyna (w kroku "show": `"set": {"at": 2}`).
+
+Jądro zapisuje w każdej rzeczy `through` (natężenie ze znakiem), `across` (spadek a→b), `reading` (odczyt miernika), `level`, `power`, `state` (`short`, `open`, `floating` albo stan jądra regułowego); te nazwy czytają wyrażenia, reguły, cele i `look`. Zła scena nie wywraca niczego: zwarcie, element do niczego niepodłączony i rozwarcie to **stany** z napisem, a `check_drawing` i `check_import` zgłaszają je jako `scene.net.*`, a jeszcze `scene.port.*`, `scene.link.*`, `scene.layout`, `scene.step.unknown`, `scene.text.overlap` / `scene.text.cut` (przy KAŻDYM kroku i położeniu kamery, na telefonie). Scena, w której uczący się ma dołączać, nie jest za to karana za niedokończenie (otwarty obwód na starcie); z `"allow": {"connect": false}` jest.
+
+**Zadania** (pytanie `"form": "interactive"` + klucz `"sceneTask"`; ocena po STANIE przez jądro, grupa pytania jest grupą dowodu jak przy każdym pytaniu):
+
+| `kind` | Uczący się | Klucze | Dobrze, gdy |
+| --- | --- | --- | --- |
+| `point` | stuka część | `"answer": "nukleoid"` (albo lista: każda z nich) | stuknięte `id` jest w `answer` |
+| `error` | stuka błędną część | `"answer"` jak wyżej | to samo |
+| `label` | kładzie karty z nazwami na puste pola (`callouts` z `blank`) | `"cards": {"c_a": "k_a"}` (pole → karta albo lista kart) | każde wymienione pole ma dobrą kartę (część = dobre/wszystkie) |
+| `order` | układa elementy (przeciąga w `ring`, `layers`, `grid`) | `"order": [ids]`, `"orders"` (inne dobre kolejności), `"cyclic": true` (pierścień: dowolny obrót), `"of": [ids]` | wskazane elementy stoją w dobrej kolejności |
+| `connect` | rysuje albo usuwa połączenia | `"goal"`: wyrażenie na wartościach jądra (zalicza każdy poprawny obwód) i/albo `"edges": [{"a","b","sort","sign","kind"}]` | cel jest spełniony po obliczeniu jądra i/albo dodane połączenia to dokładnie `edges` |
+
+Każde zadanie przyjmuje `"solved": {"connect": [{"kind","a","b"}], "remove": [ids]}` (jak autor buduje rozwiązanie — do wyjaśnienia i sprawdzenia) i `"explain": "@nazwa"` (nazwana scena do wyjaśnienia; te same `id` co w scenie pytania). W wyjaśnieniu scena pokazuje stan z rozwiązaniem, a jeśli uczący się coś zbudował, ułożył albo podpisał — jego wersję i poprawną obok siebie, z zaznaczonymi różnicami. Przy zadaniu `connect` pisz `abs(…)` tam, gdzie amperomierz można odwrócić; przy `order` kolejność startowa to kolejność rzeczy w scenie (rozwiń ją w złej kolejności; rzeczy z `can: {"drag": true}`).
+
+**Jak pisać.** Pytanie `interactive` niesie scenę w `"drawing"` jako obiekt; nazwanej grafiki (`"drawing": "@nazwa"`) pytanie jeszcze NIE czyta — scena pytania stoi w nim w całości (do wyjaśnienia możesz wskazać `"explain": "@nazwa"`). Teksty po polsku, kolor tylko z napisem (stan to kolor i słowo), nic mniejszego niż 11 px na 330 px szerokości. Przed oddaniem: `check_drawing` z kluczem `question` (sprawdza też stan rozwiązania) albo ze sceną, a w kluczu `solved` rozwiązanie zadania.
+
+### Pięć zestawów (zapisane i sprawdzone)
+
+Każdy z poniższych bloków przeszedł `check_drawing` (telefon, każdy krok) i kontrole zadań; można je wkleić jako pytanie albo scenę i zmienić.
+
+**Zestaw 1: obwód elektryczny** (bateria, opornik, żarówka, wyłącznik, cewka jako opornik, amperomierz, woltomierz, przewód). Dwie sceny i jedno zadanie: piaskownica, w której uczący się łączy sam; mostek z dwiema bateriami i gałęzią środkową, w której suwak `u2` przeprowadza prąd przez zero i odwraca jego kierunek (przy zrównoważonych ramionach środkowy prąd to dokładnie 0); zadanie „Wstaw amperomierz tak, aby mierzył prąd płynący przez R2” (`connect` z `goal`: przechodzi każdy poprawny obwód). Ta sama sieć liczy wodę (ciśnienie i przepływ), ciepło (temperatura i strumień ciepła) i drogi danych: zmieniają się tylko `units` i słowa zestawu.
+
+<!--scene:circuit/sandbox-->
+
+<!--scene:circuit/bridge-->
+
+<!--scene-question:circuit/0-->
+
+**Zestaw 2: cykl Calvina** (przestrzeń `ring`; stacje na okręgu, wejścia i wyjścia na zewnątrz — `data.role`) i zadanie „ułóż stacje w kolejności” (`order` z `cyclic`: cykl nie ma początku, liczy się obrót).
+
+<!--scene:calvin/cycle-->
+
+<!--scene-question:calvin/0-->
+
+**Zestaw 3: przekrój skał** (przestrzeń `layers`: warstwy od góry do dołu, grubość z `value`) i zadanie „ułóż zdarzenia od najmłodszego do najstarszego” (`order`; zasada przecinania: to, co przecina, jest młodsze).
+
+<!--scene-question:rocks/0-->
+
+**Zestaw 4: komórka bakteryjna** (części jako rzeczy z kształtami, `callouts` — linie wskazujące; zadanie „wskaż” `point` i zadanie „podpisz” `label` z kartami na pustych polach).
+
+<!--scene-question:cell/0-->
+
+<!--scene-question:cell/1-->
+
+**Zestaw 5: sieć pojęć — data Bożego Narodzenia** (jądro `rules`: śmierć → poczęcie tego samego dnia → „+ 9 miesięcy” → 25 XII / 6 I → późniejsze święto; `dates` liczą daty kalendarzem, także przez granicę roku; kamera leci od węzła do węzła, a każdy krok pokazuje tylko to, co mieści się w jego widoku).
+
+<!--scene:christmas/derivation-->
+
+### Siedemnaście form
+
+Forma to **ustawienie**: stała przestrzeń, jądro i wygląd, które autor wypełnia elementami przedmiotu. Aplikacja nie zna przedmiotów. Poniżej: przestrzeń, jądro, wygląd i najmniejszy zapis (albo zestaw, który ją pokazuje).
+
+#### A. Obraz: położenie w obrazie to położenie prawdziwe
+
+### Forma 1: opisana budowa (komórka, mikroskop, przeciwciało, oko, zamek)
+
+Przestrzeń `free` (części przypięte `x`, `y`), jądra brak; części się podświetlają (`highlight`), nazwy stoją na liniach wskazujących (`callouts`). Zadania `point`, `label`, `error`. Wzór: zestaw 4.
+
+### Forma 2: przekrój i profil (warstwy skał, profil gleby, góra z cieniem opadowym)
+
+Przestrzeń `layers`, kolejność z `order`, grubość z `value`, zagnieżdżone warstwy przez `parent`; uskok i żyłę opisz jako elementy-zdarzenia (zestaw 3) albo kształtami w `shapes`. Zadania `order`, `point`, `error`.
+
+```json scene
+{"size": [330, 230], "alt": "Przekrój: gleba nad piaskowcem nad granitem", "elements": [{"type": "world"}],
+ "world": {
+  "kinds": [{"name": "warstwa", "label": "Warstwa", "box": [230, 30], "props": [{"name": "value", "value": 3, "min": 1, "max": 9}]}],
+  "things": [
+   {"id": "gleba", "kind": "warstwa", "text": "Gleba", "value": 3},
+   {"id": "piaskowiec", "kind": "warstwa", "text": "Piaskowiec", "value": 4},
+   {"id": "granit", "kind": "warstwa", "text": "Granit", "value": 5}],
+  "space": {"kind": "layers"},
+  "callouts": [{"id": "c1", "to": "granit", "at": [270, 200], "text": "najstarsza"}],
+  "steps": [{"say": "Im niżej, tym starsza warstwa."}, {"highlight": ["granit"], "say": "Najstarszy jest granit."}]}}
+```
+
+### Forma 3: mapa (pasy wiatrów, rozkład allelu, kampania, szlak handlowy)
+
+Jeszcze bez przestrzeni `geographic` w scenie. Dziś: mapa z §6b (```` ```map ````, klucz `"map"` pytania, pytanie `"point"` na mapie, OpenStreetMap przez OpenFreeMap) — położenie, obszary, linie, punkty. Nakładki na mapę (dane na mapie) i trasy liczone w scenie są później.
+
+### Forma 4: konstrukcja (siły i ich suma, promienie przy soczewce, Ziemia i Słońce)
+
+To rysunek z kształtów i symulacji, nie scena: `frame` ze skalą, strzałki, `vars` i `controls`, `sim` dla ruchu. Wzory: 9.1 (siły), 9.2 (wektory), 9.6 (soczewka), 9.8 (dźwignia). Scena nic tu nie dodaje.
+
+### Forma 5: obraz cząstek (woda i lód, sól stała i rozpuszczona, strącanie AgCl, gaz w kolbie)
+
+Jeszcze nieobsługiwana jako scena (reguły między cząstkami i ruch to później). Dziś działa: rysunek z `repeat` (wiele kopii kształtu) i `sim`, albo moduły stron `particles` i `lab2d` — tylko na stronie, nie w pytaniu. Rysunek stały („cząstki w lodzie”) ułóż kształtami; nie obiecuj ruchu ani reakcji.
+
+### Forma 6: wzór strukturalny i mechanizm (nukleotydy, aminokwasy, deaminacja cytozyny)
+
+Na razie tylko struktura: atomy jako elementy z portami (`max` = wartościowość, więc zbyt wiele wiązań zgłasza `scene.port.full`), wiązania jako połączenia `bond`, atomy przypięte. Przesuwanie par elektronowych, reguły reakcji i etapy mechanizmu — później. Kroki `steps` pokażą kolejne wzory, ale nie liczą przejść.
+
+```json scene
+{"size": [330, 200], "alt": "Cząsteczka wody: tlen z dwoma wiązaniami z wodorami", "elements": [{"type": "world"}],
+ "world": {
+  "kinds": [
+   {"name": "tlen", "label": "Tlen", "box": [44, 34], "ports": [{"name": "p", "x": 0, "y": 0, "sort": "wiazanie", "max": 2}]},
+   {"name": "wodor", "label": "Wodór", "box": [44, 34], "ports": [{"name": "p", "x": 0, "y": 0, "sort": "wiazanie", "max": 1}]},
+   {"name": "wiazanie", "label": "Wiązanie", "link": {"sort": "bond", "pairs": [["wiazanie", "wiazanie"]]}}],
+  "things": [
+   {"id": "o", "kind": "tlen", "text": "O", "x": 165, "y": 70},
+   {"id": "h1", "kind": "wodor", "text": "H", "x": 95, "y": 140},
+   {"id": "h2", "kind": "wodor", "text": "H", "x": 235, "y": 140},
+   {"id": "b1", "kind": "wiazanie", "a": "o.p", "b": "h1.p"},
+   {"id": "b2", "kind": "wiazanie", "a": "o.p", "b": "h2.p"}],
+  "space": {"kind": "free"}}}
+```
+
+#### B. Połączenie: położenie jest dowolne, znaczenie niosą linie
+
+### Forma 7: procedura (PCR, klonowanie z plazmidem, algorytm, łańcuch zdarzeń)
+
+Przestrzeń `flow` (układ warstwowy liczy aplikacja, `"direction": "down"`), połączenia `arrow` z napisem; stan po każdym kroku to `steps` z `show` (połączenie widać, gdy widać oba jego końce). Zadania `order`, `connect` (`edges`), `error`.
+
+```json scene
+{"size": [330, 330], "alt": "PCR: denaturacja, przyłączanie starterów, wydłużanie", "elements": [{"type": "world"}],
+ "world": {
+  "kinds": [
+   {"name": "krok", "label": "Krok", "box": [190, 30]},
+   {"name": "potem", "label": "potem", "link": {"sort": "arrow"}}],
+  "things": [
+   {"id": "k1", "kind": "krok", "text": "Denaturacja 95 °C"}, {"id": "k2", "kind": "krok", "text": "Przyłączanie starterów 55 °C"},
+   {"id": "k3", "kind": "krok", "text": "Wydłużanie 72 °C"},
+   {"id": "d1", "kind": "potem", "a": "k1", "b": "k2"}, {"id": "d2", "kind": "potem", "a": "k2", "b": "k3"}],
+  "space": {"kind": "flow", "direction": "down"},
+  "steps": [{"show": ["k1"], "say": "Najpierw rozdzielamy nici."}, {"show": ["k1", "k2"], "say": "Potem startery przyłączają się."}, {"say": "Polimeraza wydłuża nić."}]}}
+```
+
+### Forma 8: cykl (Calvina, glioksalanowy, obieg węgla i azotu, cykl komórkowy)
+
+Przestrzeń `ring` (stacje po okręgu zgodnie z ruchem zegara, wejścia i wyjścia poza nim; `data.role`: `station`, `input`, `output`); połączenia `arrow` z napisem (np. enzym). Zadania `order` z `cyclic`, `point`, `label`. Wzór: zestaw 2.
+
+### Forma 9: sieć przekształceń (Entnera–Doudoroffa, fermentacje, sieć pokarmowa, synteza organiczna)
+
+Przestrzeń `flow` (poziomy od substratów do produktów), połączenia `arrow` z nazwą reakcji, ilości jako własność `ilosc` pokazana liczbą przy elemencie (`look.number`); bilans (ATP, NADH) to wyrażenie na zbiorach świata: `sum(things, ilosc)` w regule, w `look` albo w celu. Zadania `connect`, `order`, `point`.
+
+```json scene
+{"size": [330, 300], "alt": "Fermentacja: glukoza, piruwat, etanol z ilościami", "elements": [{"type": "world"}],
+ "world": {
+  "kinds": [
+   {"name": "zwiazek", "label": "Związek", "box": [110, 30], "props": [{"name": "ilosc", "value": 0, "min": 0, "max": 9}]},
+   {"name": "reakcja", "label": "reakcja", "link": {"sort": "arrow"}}],
+  "things": [
+   {"id": "glukoza", "kind": "zwiazek", "text": "Glukoza", "ilosc": 1}, {"id": "piruwat", "kind": "zwiazek", "text": "Piruwat", "ilosc": 2},
+   {"id": "etanol", "kind": "zwiazek", "text": "Etanol", "ilosc": 2},
+   {"id": "r1", "kind": "reakcja", "a": "glukoza", "b": "piruwat", "text": "glikoliza"},
+   {"id": "r2", "kind": "reakcja", "a": "piruwat", "b": "etanol", "text": "fermentacja"}],
+  "space": {"kind": "flow", "direction": "down"},
+  "look": {"number": {"value": "ilosc", "digits": 0, "on": ["zwiazek"]}}},
+ "rules": [{"when": "sum(things, ilosc) >= 5", "goal": true, "say": "Bilans zgodny."}]}
+```
+
+### Forma 10: diagram wpływów (ciśnienie osmotyczne krwi, hamowanie zwrotne, operon lac, termostat, przyczyny wojny)
+
+Wielkości jako karty, połączenia `plus` i `minus` (znak widać na strzałce: + albo −, nie samym kolorem); przestrzeń `flow` (cykle się układają — pętla sprzężenia zwrotnego jest dozwolona). Proste dynamiki: `vars`, `sim` rysunku (9a), a kolor i liczba z `look`. Zadania `connect` z `edges` i `sign`, `error`.
+
+```json scene
+{"size": [330, 300], "alt": "Sprzężenie zwrotne: osmolalność krwi, ADH, zatrzymanie wody", "elements": [{"type": "world"}],
+ "world": {
+  "kinds": [
+   {"name": "wielkosc", "label": "Wielkość", "box": [120, 30]},
+   {"name": "wzrost", "label": "zwiększa", "link": {"sort": "plus"}},
+   {"name": "spadek", "label": "zmniejsza", "link": {"sort": "minus"}}],
+  "things": [
+   {"id": "osm", "kind": "wielkosc", "text": "Osmolalność krwi"}, {"id": "adh", "kind": "wielkosc", "text": "ADH"},
+   {"id": "woda", "kind": "wielkosc", "text": "Woda w organizmie"},
+   {"id": "i1", "kind": "wzrost", "a": "osm", "b": "adh"}, {"id": "i2", "kind": "wzrost", "a": "adh", "b": "woda"},
+   {"id": "i3", "kind": "spadek", "a": "woda", "b": "osm"}],
+  "space": {"kind": "flow", "direction": "down"}}}
+```
+
+### Forma 11: sieć przepływów (obwód, rury z wodą, ciepło, krwiobieg, sieć komputerowa, łańcuch transportu elektronów)
+
+Przestrzeń `free` albo `flow`, jądro `network`: elementy mają `net` (`source`, `resistor`, `lamp`, `switch`, `ammeter`, `voltmeter`, `wire`, `currentSource`), a jądro rozwiązuje całą sieć naraz (węzły) i daje każdej linii natężenie ZE ZNAKIEM; woda, ciepło i dane to ta sama sieć z innymi `units` i `labels`. Wygląd: kropki płyną z prędkością natężenia i w stronę znaku, stoją przy zerze; kolor i grubość z wartości; liczba przy elemencie; napis stanu (zwarcie, rozwarcie, niepodłączony element). Wzór: zestaw 1. Inne jednostki:
+
+```json part
+{"kernel": {"type": "network", "units": {"through": "l/s", "across": "bar"}, "labels": {"through": "Przepływ", "across": "Ciśnienie"}},
+ "look": {"flow": {"value": "through"}, "number": {"value": "abs(through)", "unit": "l/s", "digits": 1}}}
+```
+
+### Forma 12: drzewo (drzewo życia, system Linneusza, rodowód, dynastia, administracja)
+
+Przestrzeń `tree` (poziomy od korzenia; `parent` albo pierwsze połączenie do węzła; `"direction": "down"` albo `"right"`), połączenia `relation`. Sumy po gałęziach: `sum(children, ilosc)`, `sum(descendants, ilosc)` (własność o dowolnej nazwie; `n` jest zajęte) w wyrażeniach. Dziedziczenie w rodowodzie (prawdopodobieństwa przez pokolenia) — jeszcze nie; dziś rodowód jest drzewem z podpisanymi cechami. Cykl w drzewie zgłasza `scene.layout` (`tree.cycle`).
+
+```json scene
+{"size": [330, 250], "alt": "Drzewo: kręgowce, ssaki i ptaki", "elements": [{"type": "world"}],
+ "world": {
+  "kinds": [
+   {"name": "grupa", "label": "Grupa", "box": [90, 30]},
+   {"name": "zawiera", "label": "zawiera", "link": {"sort": "relation"}}],
+  "things": [
+   {"id": "kregowce", "kind": "grupa", "text": "Kręgowce"}, {"id": "ssaki", "kind": "grupa", "text": "Ssaki"}, {"id": "ptaki", "kind": "grupa", "text": "Ptaki"},
+   {"id": "r1", "kind": "zawiera", "a": "kregowce", "b": "ssaki"}, {"id": "r2", "kind": "zawiera", "a": "kregowce", "b": "ptaki"}],
+  "space": {"kind": "tree", "direction": "down"}}}
+```
+
+### Forma 17: sieć pojęć i wyprowadzenie (mapa myśli, mapa pojęć, data Bożego Narodzenia)
+
+Przestrzeń `radial` (wokół węzła `data.role: "centre"`) albo `free`, połączenia `relation` z nazwą („z tego wynika”, „jest częścią”); element bez portów jest jednym portem. Zwykle bez jądra; tam, gdzie potrzeba sprawdzenia, jądro `rules` (daty: „+ 9 miesięcy”). Kamera leci od węzła do węzła. Wzór: zestaw 5. Zadania `connect` (`edges` z `kind`), `error`, `point`.
+
+#### C. Oś: położenie jest wielkością
+
+### Forma 13: pasek z odcinkami (skala czasu geologicznego, oś czasu, eksony i introny, mapa plazmidu, profil wiercenia)
+
+Przestrzeń `strip`: jedna oś (`"axis": {"min","max"}`), prosta (`"direction": "right"` albo `"down"`) albo koło (`"circular": true`, mapa plazmidu); odcinki mają `from`–`to` (zadeklaruj je w `props`) i zagnieżdżają się przez `parent` (najbardziej zewnętrzny poziom pierwszy). Punkty (tylko `value`) stoją obok pasków. Układ liczy długości i położenia; za duży napis zgłasza `scene.layout` (`fit`). Zadania `point`, `order`, `label`.
+
+```json scene
+{"size": [330, 200], "alt": "Skala czasu: era mezozoiczna i jej okresy", "elements": [{"type": "world"}],
+ "world": {
+  "kinds": [{"name": "odcinek", "label": "Odcinek", "box": [60, 24], "props": [{"name": "from", "value": 0, "min": 0, "max": 260}, {"name": "to", "value": 0, "min": 0, "max": 260}]}],
+  "things": [
+   {"id": "mezozoik", "kind": "odcinek", "text": "Mezozoik", "from": 66, "to": 252},
+   {"id": "kreda", "kind": "odcinek", "text": "Kreda", "parent": "mezozoik", "from": 66, "to": 145},
+   {"id": "jura", "kind": "odcinek", "text": "Jura", "parent": "mezozoik", "from": 145, "to": 201},
+   {"id": "trias", "kind": "odcinek", "text": "Trias", "parent": "mezozoik", "from": 201, "to": 252}],
+  "space": {"kind": "strip", "axis": {"min": 0, "max": 260}, "direction": "right"}}}
+```
+
+### Forma 14: krzywa i obraz mierzony (krzywa tolerancji, Michaelis–Menten, profil energetyczny reakcji, żel, widmo UV)
+
+Dwie osie: ```` ```plot ````/```` ```chart ```` (§2–3) albo rysunek z `frame` i `plot` (9.3, 9.4, 9.9); odczyt wartości to pytanie liczbowe z tolerancją albo `interactive` z `goal`. Scena nic tu nie dodaje; dla paska z punktami zob. formę 13.
+
+### Forma 15: schemat poziomów (poziomy energii, schemat Z, powłoki, piramida pokarmowa, piramida stanów)
+
+Przestrzeń `levels`: jedna pionowa wielkość (`value` w górę, kolumny z `col` albo pakowane), skoki to połączenia `arrow` z napisem (foton). Odstępy między poziomami to różnice `value` (wyrażenia). Zadania `order`, `point`, `connect`.
+
+```json scene
+{"size": [330, 250], "alt": "Poziomy energii atomu wodoru i skok z poziomu 2 na 1", "elements": [{"type": "world"}],
+ "world": {
+  "kinds": [
+   {"name": "poziom", "label": "Poziom", "box": [90, 26], "props": [{"name": "value", "value": 0, "min": -14, "max": 0}]},
+   {"name": "skok", "label": "skok", "link": {"sort": "arrow"}}],
+  "things": [
+   {"id": "n1", "kind": "poziom", "text": "n = 1", "value": -13.6}, {"id": "n2", "kind": "poziom", "text": "n = 2", "value": -3.4},
+   {"id": "n3", "kind": "poziom", "text": "n = 3", "value": -1.5},
+   {"id": "s1", "kind": "skok", "a": "n2", "b": "n1", "text": "foton"}],
+  "space": {"kind": "levels"}}}
+```
+
+### Forma 16: siatka (kwadrat Punnetta, układ okresowy, tablica kodonów, tabela porównawcza)
+
+Przestrzeń `grid` (`rows`, `cols`; komórka ma `row` i `col`, bez nich następna wolna), komórki to elementy z `text`. Komórki wypisz wprost; liczenie komórek z reguły (np. krzyżówka z rodziców) to przekształcenia jądra `rules` z `make` — działa, ale nie ma jeszcze gotowego wzoru. Dwie rzeczy w jednej komórce zgłasza `scene.layout` (`grid.cellTaken`). Prostą tabelę zapisz tabelą z §1.
+
+```json scene
+{"size": [330, 230], "alt": "Kwadrat Punnetta: krzyżówka Aa × Aa", "elements": [{"type": "world"}],
+ "world": {
+  "kinds": [{"name": "komorka", "label": "Komórka", "box": [70, 34], "props": [{"name": "row", "value": 0, "min": 0, "max": 3}, {"name": "col", "value": 0, "min": 0, "max": 3}]}],
+  "things": [
+   {"id": "g00", "kind": "komorka", "text": "×", "row": 0, "col": 0}, {"id": "g01", "kind": "komorka", "text": "A", "row": 0, "col": 1}, {"id": "g02", "kind": "komorka", "text": "a", "row": 0, "col": 2},
+   {"id": "g10", "kind": "komorka", "text": "A", "row": 1, "col": 0}, {"id": "g11", "kind": "komorka", "text": "AA", "row": 1, "col": 1}, {"id": "g12", "kind": "komorka", "text": "Aa", "row": 1, "col": 2},
+   {"id": "g20", "kind": "komorka", "text": "a", "row": 2, "col": 0}, {"id": "g21", "kind": "komorka", "text": "Aa", "row": 2, "col": 1}, {"id": "g22", "kind": "komorka", "text": "aa", "row": 2, "col": 2}],
+  "space": {"kind": "grid", "rows": 3, "cols": 3}}}
+```
+
+### Zadanie „znajdź błąd” na procedurze
+
+Uczący się stuka tak jak przy `point`, ale odpowiedzią jest część błędna (`"kind": "error"`, `"answer"` — jedno `id` albo lista).
+
+```json question
+{"form": "interactive", "group": "pcr-blad", "prompt": "W opisie PCR jeden krok jest błędny. Stuknij go.",
+ "drawing": {"size": [330, 340], "alt": "Cztery kroki PCR, jeden z nich błędny", "elements": [{"type": "world"}],
+  "world": {
+   "kinds": [{"name": "krok", "label": "Krok", "box": [250, 30]}, {"name": "potem", "label": "potem", "link": {"sort": "arrow"}}],
+   "things": [
+    {"id": "k1", "kind": "krok", "text": "Denaturacja w 95 °C"}, {"id": "k2", "kind": "krok", "text": "Przyłączanie starterów w 95 °C"},
+    {"id": "k3", "kind": "krok", "text": "Wydłużanie w 72 °C"}, {"id": "k4", "kind": "krok", "text": "Powtórzenie cyklu"},
+    {"id": "d1", "kind": "potem", "a": "k1", "b": "k2"}, {"id": "d2", "kind": "potem", "a": "k2", "b": "k3"}, {"id": "d3", "kind": "potem", "a": "k3", "b": "k4"}],
+   "space": {"kind": "flow", "direction": "down"}}},
+ "sceneTask": {"kind": "error", "answer": "k2"},
+ "explanation": "Startery przyłączają się w niższej temperaturze (ok. 55 °C); w 95 °C nici jeszcze się rozdzielają."}
+```
+
+### Trzy kompozycje (działają na każdej formie)
+
+**Ciąg obrazów** — ta sama scena w krokach albo dwa stany obok siebie (mutacje a–d; operon lac bez induktora i z induktorem; ściana Gram-dodatnia i Gram-ujemna). Krok `compare` pokazuje dwa stany obok siebie (pod 480 px jeden pod drugim); `set` zmienia wartości zmiennych rysunku albo własności (`"id.własność"`):
+
+```json part
+{"steps": [{"say": "Bez induktora i z induktorem.", "compare": {"a": {"label": "Bez induktora", "set": {"ind": 0}}, "b": {"label": "Z induktorem", "set": {"ind": 1}}}}]}
+```
+
+**Przybliżenie i lot kamery** — wszystko leży na jednej powierzchni, kamera leci od elementu do elementu i wchodzi w szczegół (chromosom → włókno 30 nm → nukleosom; narząd → tkanka → komórka; wyprowadzenie daty Bożego Narodzenia, zestaw 5). Krok `focus` (jeden element albo lista) i `zoom` (krotność); w prezentacji kamera idzie za położeniem sceny (`step`), w kroku "show" — za wyborem `at`, a na stronie są przyciski ◀ ▶. Bez ruchu (ustawienie systemu) kamera skacze. Tekst, który kamera obcina, zgłasza `scene.text.cut` przy tym kroku:
+
+```json part
+{"steps": [{"say": "Cały chromosom."}, {"focus": "wlokno", "zoom": 2, "highlight": ["wlokno"], "say": "Włókno 30 nm."}, {"focus": ["nukleosom"], "zoom": 4, "say": "Nukleosom."}]}
+```
+
+**Nakładka** — warstwy nad tą samą podstawą, włączane po jednej (temperatura wewnątrz rośliny, przepływ nad profilem góry, dane nad mapą). Elementy warstwy to zwykłe rzeczy; `steps` z `show` (tylko te i połączenia między nimi) albo `hide`, `highlight` przyciemnia resztę:
+
+```json part
+{"steps": [{"hide": ["temperatura", "wiatr"], "say": "Sam profil."}, {"hide": ["wiatr"], "say": "Temperatura."}, {"hide": ["temperatura"], "say": "Przepływ powietrza."}]}
+```
+
 ## Jedna grafika na kilku slajdach (2026-11-26)
 
 Rysunek, który ma pokazać kilka slajdów po kolei (atom, który dostaje elektrony; układ sił, do którego dochodzą wektory), zapisz RAZ jako grafikę bazy (`"graphics": [{"ref": "@kurs/g/atom", "name": "Atom", "drawing": {…}}]`) i nadaj zmieniającym się częściom `"id"`. Slajdy nazywają ją w "drawing": `"@kurs/g/atom"` albo `{"graphic": "@kurs/g/atom", "add": […], "change": {"<id>": {…}}, "hide": ["<id>"], "set": {"vars": {…}}}`. Między dwoma slajdami z tą samą grafiką obraz zostaje, a zmienione części przechodzą płynnie (miejsce, rozmiar, obrót, kolor), nowe się pojawiają, usunięte znikają. Szczegóły: guide-stories §8j.
