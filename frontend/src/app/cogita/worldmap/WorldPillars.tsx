@@ -25,7 +25,7 @@ import { useMotion } from '../../ui/motion';
 import type { WorldCam } from '../worldView';
 import { mix, rgbCss, type Rgb } from './wmColors';
 import type { LockSymbol } from './wmConditions';
-import { nameCovered, pickAt, pickGrid, type DrawnPillar, type PickGrid } from './wmPick';
+import { nameCovered, pickAt, type DrawnPillar, type PickGrid } from './wmPick';
 import { depth, fitView, FORE_HIGH, FORE_LOW, maxZoom, stageHeightFor, toGrd, toScr, viewOf, zoomAnchor } from './wmCamera';
 import { BEACH, islandOf } from './wmIsland';
 import { greyPlace, type RouteFocus } from './wmFocus';
@@ -37,8 +37,12 @@ import { hourOf, keepLight, keptLight, mapPalette, MAP_LIGHTS, type MapLight, ty
 import { clamp01, DOT_OF, easeInOut, FLASH_MS, PTS_MS, scheduleOf, type PlaySchedule, type WorldPlayback } from './wmViews';
 import { zoomFor, type SharedCam } from '../follow/followModel';
 import type { Ghost, Outline } from './wmParts';
-import { COUNT_MS, drawBorders, drawChain, drawHelpers, drawMarks, drawNames, drawPulse, drawRoads, drawRoutes, drawStops, ease, FLAT, haloOn, inkOn, paintRelief, paintTints, planNames, PULSE_MS, READY, stopBoxes, tintKey, towerNameSet, type PlannedName, type RegionLayer, type RgTarget, type RouteHits, type ScreenBox } from './regions/rgDraw';
+import { COUNT_MS, drawBorders, drawChain, drawHelpers, drawMarks, drawNames, drawPulse, drawRoads, drawRoutes, drawStops, ease, FLAT, helperSlot, HELPER_STEP_MS, HELPER_WAIT_MAX, HELPER_WALK_MS, haloOn, inkOn, paintRelief, paintTints, planNames, PULSE_MS, READY, stopBoxes, tintKey, towerNameSet, type PlannedName, type RegionLayer, type RgTarget, type RouteHits, type ScreenBox } from './regions/rgDraw';
 import { growMs, reliefOf, stackHeight, staggerMs, type ReliefGrid } from './regions/rgEffort';
+import { fullRenderer, glSupport, HeightAnimator, oklchRgb, reliefLift, simpleRenderer, type FrameGround, type FrameHelpers, type FrameLane, type FramePillar, type FrameRelief, type FrameSea, type MapRenderer, type Rgb3 } from './wmRenderer';
+import { reportFrame, useGraphics, type GlFailure } from './wmGraphics';
+import { GraphicsNotice, GraphicsQuestion } from './GraphicsQuestion';
+import type { GlRenderer } from './gl/wmGl';
 
 const NO_GHOSTS: readonly Ghost[] = [];
 const NO_OUTLINES: readonly Outline[] = [];
@@ -596,15 +600,22 @@ const RG_LABEL_FONT = '600 11px system-ui, sans-serif';
  * 2026-12-18 (round 5) — a tower's drawn height now (regions view, world units): from → to after its start, over `ms`; through its
  * discs disc by disc (`stackHeight`), then its own part. Reduced motion: at once (the view fades instead).
  */
-type RgGrow = { readonly from: number; readonly to: number; readonly t0: number; readonly ms: number; readonly disc: number; readonly discs: number };
-const rgHeightAt = (e: RgGrow | undefined, now: number): number =>
-  e === undefined ? 0 : now <= e.t0 ? e.from : now >= e.t0 + e.ms ? e.to : stackHeight(ease((now - e.t0) / e.ms), e.from, e.to, e.disc, e.discs);
 /** Round 5: a flat tower (island, outside the focus) — a stub this high at most (world units, before the height scale). */
 const RG_FLAT_H = 2.6;
 /** Round 5: the terrain's reference height (world units, before the height scale): a hill this high is as high as it gets. */
 const RG_RELIEF_REF = 150;
 /** Round 5: reduced motion — a changed tower fades in over this long (ms). */
 const RG_FADE_MS = 320;
+/** Full graphics: the hills of the terrain of effort at levels 0–1 (world units, before the height scale) and how fast they rise or sink (ms). */
+const RG_HILL = 18;
+const RG_HILL_MS = 500;
+/** Whether this device can draw the full map — asked once per page load (it opens two short-lived WebGL contexts). */
+let glWhyCache: ReturnType<typeof glSupport> | undefined;
+const glSupportOnce = (): ReturnType<typeof glSupport> => (glWhyCache === undefined ? (glWhyCache = glSupport()) : glWhyCache);
+/** A stable number per object (keys of GPU buffers). */
+const objIds = new WeakMap<object, number>();
+let objNext = 1;
+const objId = (o: object | null): number => { if (o === null) return 0; let n = objIds.get(o); if (n === undefined) { n = objNext; objNext += 1; objIds.set(o, n); } return n; };
 /** A badge's shares now, counting up to the new ones. */
 const rgSharesAt = (e: { readonly from: readonly [number, number, number]; readonly to: readonly [number, number, number]; readonly t0: number }, now: number): [number, number, number] => {
   const k = e.t0 === 0 ? 1 : ease((now - e.t0) / COUNT_MS);
@@ -672,11 +683,66 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     badges' shown shares counting up after a change, the regions whose conquered share just rose (a short pulse), and where the
     badges stand (taps, hover). One scalar per tower per frame; nothing else moves.
   */
-  const rgAnim = useRef<{ first: boolean; h: Map<string, RgGrow>; fade: Map<string, number>; until: number }>({ first: true, h: new Map(), fade: new Map(), until: 0 });
+  /* 2026-12-18 (renderer interface) — the height animation shared by both renderers (round 5 rules, now in wmRenderer.ts). */
+  const growRef = useRef(120);
+  const rgAnim = useRef(new HeightAnimator(stackHeight, ease, (d) => growMs(d, growRef.current), staggerMs, RG_FADE_MS));
+  /*
+    2026-12-18 — GRAPHICS: "full" (WebGL, `gl/wmGl.ts`, imported only here and only in full mode) or "simple" (this file's Canvas 2D
+    painter). The painter always prepares the frame; the renderer behind `rendererRef` (the interface, `wmRenderer.ts`) draws it and
+    keeps picking. Context lost: simple at once, one fresh canvas a second later; lost again → simple with a notice.
+  */
+  const glWhy = useMemo(() => glSupportOnce(), []);
+  const [glFailure, setGlFailure] = useState<GlFailure | null>(null);
+  const graphics = useGraphics(glWhy === null, glFailure ?? glWhy);
+  const glCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const underRef = useRef<HTMLCanvasElement | null>(null);
+  const rendererRef = useRef<MapRenderer>(simpleRenderer(rgAnim.current));
+  const glRaw = useRef<GlRenderer | null>(null);
+  const [glLive, setGlLive] = useState(false);
+  const [glGen, setGlGen] = useState(0);
+  const glLost = useRef(0);
+  const treeData = useRef<{ key: object | null; data: Float32Array }>({ key: null, data: new Float32Array(0) });
+  const hillRef = useRef<{ from: number; to: number; t0: number }>({ from: 0, to: 0, t0: 0 });
+  useEffect(() => {
+    if (graphics.mode !== 'full') return undefined;
+    const canvas = glCanvasRef.current;
+    if (canvas === null) return undefined;
+    let alive = true;
+    let mine: MapRenderer | null = null;
+    let retry = 0;
+    const back = () => { rendererRef.current = simpleRenderer(rgAnim.current); glRaw.current = null; setGlLive(false); };
+    void import('./gl/wmGl').then((mod) => {
+      if (!alive) return;
+      const gl = mod.createGlRenderer(canvas, () => {
+        /* Lost: the simple map at once; one fresh canvas (a new context) a second later, then give up with a notice. */
+        if (!alive) return;
+        back();
+        glLost.current += 1;
+        if (glLost.current > 1) setGlFailure('lost');
+        else retry = window.setTimeout(() => setGlGen((g) => g + 1), 1000);
+      });
+      if (typeof gl === 'string') { setGlFailure(gl); return; }
+      mine = fullRenderer(gl, rgAnim.current);
+      const own = mine;
+      /* The simple map until the shaders are compiled. */
+      return gl.ready.then(() => {
+        if (!alive) return;
+        glRaw.current = gl;
+        rendererRef.current = own;
+        setGlLive(true);
+      });
+    }).catch(() => { if (alive) setGlFailure('nowebgl'); });
+    return () => {
+      alive = false;
+      window.clearTimeout(retry);
+      if (mine !== null) { mine.dispose(); if (rendererRef.current === mine) back(); }
+    };
+  }, [graphics.mode, glGen]);
   /* Round 5: where the region view's things stand on the screen (hover and taps), the last hovered one, the helpers' start. */
   const rgHits = useRef<{ routes: RouteHits | null; conns: { key: string; x: number; y: number; r: number }[] }>({ routes: null, conns: [] });
   const rgHover = useRef<string>('');
-  const rgChainAt = useRef<{ key: string; t0: number }>({ key: '', t0: 0 });
+  /* The helpers' clock: time walked so far, at most 64 ms per frame (a stalled frame — the first GPU frame compiles its shaders — does not eat the walk). */
+  const rgChainAt = useRef<{ key: string; last: number; walked: number }>({ key: '', last: 0, walked: 0 });
   const rgCount = useRef(new Map<string, { from: readonly [number, number, number]; to: readonly [number, number, number]; t0: number }>());
   const rgPulse = useRef(new Map<string, number>());
   const badgesRef = useRef<{ readonly key: string; readonly box: ScreenBox }[]>([]);
@@ -934,19 +1000,43 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     const t0 = performance.now();
     const dpr = canvasDpr(window.devicePixelRatio, phone, scene.places.length);
     if (canvas.width !== Math.round(size.w * dpr) || canvas.height !== Math.round(size.h * dpr)) { canvas.width = Math.round(size.w * dpr); canvas.height = Math.round(size.h * dpr); }
-    const ctx = canvas.getContext('2d');
-    if (ctx === null) return;
+    const octx = canvas.getContext('2d');
+    if (octx === null) return;
+    /*
+      2026-12-18 — full graphics: the GPU draws sea, ground, lanes, pillars, trees and helpers under this canvas, which keeps text,
+      symbols and flags (transparent); what the painter draws ON the ground goes to `under` (a screen-sized layer the GPU lays over
+      the lanes, under the pillars). Simple: everything here, as before.
+    */
+    const R = rendererRef.current;
+    const gpu = R.kind === 'full' ? R : null;
+    let under: HTMLCanvasElement | null = null;
+    let uctx: CanvasRenderingContext2D = octx;
+    if (gpu !== null) {
+      under = underRef.current ?? (underRef.current = document.createElement('canvas'));
+      if (under.width !== canvas.width || under.height !== canvas.height) { under.width = canvas.width; under.height = canvas.height; }
+      uctx = under.getContext('2d') ?? octx;
+      uctx.setTransform(1, 0, 0, 1, 0, 0);
+      uctx.clearRect(0, 0, under.width, under.height);
+      octx.setTransform(1, 0, 0, 1, 0, 0);
+      octx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    let ctx = uctx;
     const v = viewOf(c, size.w, size.h);
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     /* Ringsum Wasser (die Insel liegt darin) — oben spiegelt sich der Himmel, von der Seite der Sonne (des Mondes) ein Schein. */
     /* Deckend (§4.2): ein Verlauf von der Seite der Sonne oben (Himmel + Schein) zum Wasser unten auf der anderen Seite. */
     const gx = size.w * (0.04 + 0.92 * pal.glow.x);
     const sea = ctx.createLinearGradient(gx, 0, size.w - gx, size.h);
-    sea.addColorStop(0, rgbCss(mix(mix(pal.water, pal.sky, 0.55), pal.glow.colour, Math.min(0.6, pal.glow.a * 1.4))));
-    sea.addColorStop(0.5, rgbCss(pal.water));
-    sea.addColorStop(1, rgbCss(mix(pal.water, pal.ink, pal.dark ? 0.04 : 0.06)));
-    ctx.fillStyle = sea;
-    ctx.fillRect(0, 0, size.w, size.h);
+    const seaC: readonly [Rgb3, Rgb3, Rgb3] = [mix(mix(pal.water, pal.sky, 0.55), pal.glow.colour, Math.min(0.6, pal.glow.a * 1.4)), pal.water, mix(pal.water, pal.ink, pal.dark ? 0.04 : 0.06)];
+    const frameSea: FrameSea = { g0: [gx, 0], g1: [size.w - gx, size.h], c0: seaC[0], c1: seaC[1], c2: seaC[2] };
+    if (gpu === null) {
+      sea.addColorStop(0, rgbCss(seaC[0]));
+      sea.addColorStop(0.5, rgbCss(seaC[1]));
+      sea.addColorStop(1, rgbCss(seaC[2]));
+      ctx.fillStyle = sea;
+      ctx.fillRect(0, 0, size.w, size.h);
+    }
 
     /*
       2026-12-04 — DER BODEN: die Grundlage über die ganze Welt (einmal je Stand und Licht, immer da); ist sie zu grob für das Bild
@@ -990,7 +1080,9 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       const d1 = gs.detail;
       if (d1 !== null && d1.stamp === stamp && covers(d1)) { gl = d1; groundKind = fits || !moving ? 'detail' : 'stale'; }
     }
-    if (gl !== null) {
+    let frameGround: FrameGround | null = null;
+    if (gl !== null && gpu !== null) frameGround = { canvas: gl.canvas, x0: gl.x0, y0: gl.y0, x1: gl.x0 + gl.w / gl.k, y1: gl.y0 + gl.h / gl.k, w: gl.w, h: gl.h, ver: gl };
+    else if (gl !== null) {
       /* Weltpunkt (u/k + x0, v/k + y0) → Schirm: eine affine Abbildung. */
       const a = (v.s * v.ca) / gl.k, cc = (-v.s * v.sa) / gl.k;
       const b = (-v.s * v.fore * v.sa) / gl.k, d = (-v.s * v.fore * v.ca) / gl.k;
@@ -1022,6 +1114,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     const seenL = groundView(v, size.w, size.h, 24);
     const deepL = v.s >= DEEP_FROM;
     const groups = new Map<string, { readonly k: LaneStroke; readonly path: Path2D; readonly colour: string }>();
+    /* Full graphics: every lane (not only those in the picture — the GPU clips) as ground points; rebuilt only when the key changes. */
+    const glLanes: FrameLane[] = [];
     const chev = new Map<string, { readonly path: Path2D; readonly width: number; readonly colour: string; readonly rank: number }>();
     const locks: { x: number; y: number; symbol: LockSymbol; colour: string }[] = [];
     const hubs = deepL ? hubSets.near : hubSets.far;
@@ -1046,6 +1140,10 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       const rgFaint = regions !== null && !regions.lanesShown.has(l.section);
       if (rgFaint && !regions.faintLanes) continue;
       const geo = lanesIx.geo[i];
+      if (gpu !== null) {
+        const tone = rgFaint ? 'grey' : k.tone;
+        glLanes.push({ pts: geo.lods[lvl], colour: rgFaint ? mix(pal.land, pal.ink, 0.16) : laneColour(k.tone, pal, landL), width: rgFaint ? 0.9 : k.width, dash: rgFaint ? [] : k.dash, casing: !rgFaint && (k.tone === 'route' || k.tone === 'current') ? pal.casing : null, rank: LANE_RANK[tone] });
+      }
       if (!meets(geo, seenL)) continue;
       lanesShown += 1;
       const key = rgFaint ? '~rgfaint' : strokeKeys[i];
@@ -1053,7 +1151,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       if (gr === undefined) { gr = rgFaint ? { k: { width: 0.9, dash: [], tone: 'grey', dots: false }, path: new Path2D(), colour: rgbCss(mix(pal.land, pal.ink, 0.16)) } : { k, path: new Path2D(), colour: rgbCss(laneColour(k.tone, pal, landL)) }; groups.set(key, gr); }
       const p = geo.lods[lvl];
       let lx = 0, ly = 0;
-      for (let q = 0; q < p.length; q += 2) {
+      for (let q = 0; q < (gpu === null ? p.length : 0); q += 2) {
         const dx = p[q] - vcx, dy = p[q + 1] - vcy;
         const sx = ox + (dx * ca - dy * sa) * vs, sy = oy - (dx * sa + dy * ca) * fore * vs;
         if (q === 0) gr.path.moveTo(sx, sy);
@@ -1083,6 +1181,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const laneStyles: string[] = [];
     for (const gr of [...groups.values()].sort((x, y) => LANE_RANK[x.k.tone] - LANE_RANK[y.k.tone])) {
+      if (gpu !== null) { laneStyles.push(`${gr.k.tone}:${gr.k.width}:${gr.k.dash.length > 0 ? 'dash' : 'solid'}:${gr.colour}`); continue; }
       if (gr.k.tone === 'route' || gr.k.tone === 'current') { ctx.setLineDash([]); ctx.strokeStyle = rgbCss(pal.casing); ctx.lineWidth = gr.k.width + 3; ctx.stroke(gr.path); }
       ctx.setLineDash(gr.k.dash);
       ctx.strokeStyle = gr.colour;
@@ -1176,6 +1275,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       rgNames = planNames(ctx, v, regions, size.w, size.h, rgPct);
     }
     buildingsRef.current = rgBuildings;
+    /* Full graphics: from here on the overlay (text, symbols, flags over the GPU picture). */
+    ctx = octx;
     /* Säulen von hinten nach vorn (welche im Bild stehen: unten, nach `look`). */
     /* Die Bäume im Bild (nah): wie das Haus aufrecht — Stamm, Krone mit Schatten und Licht; vor und hinter den Säulen. */
     const upright = v.s * TREE_SIZE >= TREE_UPRIGHT;
@@ -1263,41 +1364,47 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     */
     if (regions !== null) {
       const an = rgAnim.current;
+      growRef.current = 120 * heightScale;
       const byId = scene.byId;
-      const changed: { id: string; from: number; to: number; disc: number; discs: number }[] = [];
+      const targets: [string, { to: number; disc: number; discs: number }][] = [];
       for (const [id, f] of regions.heights) {
         const p = byId.get(id);
         if (p === undefined) continue;
         const nD = Math.min(p.discs.length, DISC_MAX);
         const full = (pillarHeight(p.own, p.conquered) + nD * DISC_H) * heightScale;
-        const to = f >= 0.999 ? full : f <= FLAT + 1e-6 ? Math.min(full, RG_FLAT_H * heightScale) : full * f;
-        const e = an.h.get(id);
-        if (e !== undefined && Math.abs(e.to - to) < 0.01) continue;
-        const cur = an.first || e === undefined ? to : rgHeightAt(e, nowMs);
-        if (an.first || e === undefined || motion !== 'full' || Math.abs(cur - to) < 0.01) {
-          an.h.set(id, { from: to, to, t0: 0, ms: 0, disc: DISC_H * heightScale, discs: nD });
-          if (!an.first && e !== undefined && motion === 'reduced' && Math.abs(cur - to) >= 0.01) { an.fade.set(id, nowMs); an.until = Math.max(an.until, nowMs + RG_FADE_MS); }
-        } else changed.push({ id, from: cur, to, disc: DISC_H * heightScale, discs: nD });
+        targets.push([id, { to: f >= 0.999 ? full : f <= FLAT + 1e-6 ? Math.min(full, RG_FLAT_H * heightScale) : full * f, disc: DISC_H * heightScale, discs: nD }]);
       }
-      an.first = false;
-      const gap = staggerMs(changed.length);
-      changed.forEach((c, k) => {
-        const ms = growMs(c.to - c.from, 120 * heightScale);
-        const t0 = nowMs + k * gap;
-        an.h.set(c.id, { from: c.from, to: c.to, t0, ms, disc: c.disc, discs: c.discs });
-        an.until = Math.max(an.until, t0 + ms);
-      });
-      for (const [id, t1] of an.fade) if (nowMs - t1 > RG_FADE_MS) an.fade.delete(id);
-      rgBusy = nowMs < an.until;
-      canvas.dataset.wmRgGrowing = String(changed.length);
+      /* Simple graphics: growth is a short fade (as reduced motion); reduced motion and off as before in both modes. */
+      const changed = an.set(targets, nowMs, gpu === null && motion === 'full' ? 'reduced' : motion);
+      rgBusy = an.busy(nowMs);
+      canvas.dataset.wmRgGrowing = String(changed);
     }
+    /*
+      2026-12-18 (full graphics) — THE RELIEF AS HILLS: at levels 0–1 the terrain of effort rises gently under the flat towers; at
+      level 2 (towers at full height) it sinks back flat — eased, over RG_HILL_MS; reduced motion: at once. Pillars, labels and picking
+      stand on the same hill (`reliefLift` = what the GPU samples). Simple graphics: no hills (the flat relief of round 5).
+    */
+    let frameRelief: FrameRelief | null = null;
+    if (gpu !== null && rgRelief !== null && regions !== null) {
+      const want = regions.level <= 1 ? RG_HILL * heightScale : 0;
+      const hr = hillRef.current;
+      const nowAmp = hr.from + (hr.to - hr.from) * ease(clamp01((nowMs - hr.t0) / RG_HILL_MS));
+      if (Math.abs(hr.to - want) > 1e-6) hillRef.current = motion === 'full' ? { from: nowAmp, to: want, t0: nowMs } : { from: want, to: want, t0: 0 };
+      const h2 = hillRef.current;
+      const amp = h2.from + (h2.to - h2.from) * ease(clamp01((nowMs - h2.t0) / RG_HILL_MS));
+      if (nowMs - h2.t0 < RG_HILL_MS && h2.from !== h2.to) rgBusy = true;
+      frameRelief = { key: rgRelief.key, x0: rgRelief.x0, y0: rgRelief.y0, cell: rgRelief.cell, nx: rgRelief.nx, ny: rgRelief.ny, h: rgRelief.h, amp };
+      canvas.dataset.wmRgHill = amp.toFixed(2);
+    } else { hillRef.current = { from: 0, to: 0, t0: 0 }; canvas.dataset.wmRgHill = ''; }
+    const glPillars: FramePillar[] = [];
     for (const p of scene.places) {
-      const [X, Yb] = toScr(v, p.x, p.y, 0);
+      const hill = frameRelief === null ? 0 : reliefLift(frameRelief, p.x, p.y);
+      const [X, Yb] = toScr(v, p.x, p.y, hill);
       const rx = p.r * pillarWidth * v.s, ry = rx * v.fore;
       if (X + rx < -40 || X - rx > size.w + 40 || Yb + ry < -40) continue;
       const a = look(p);
       /* Die Scheiben (je fehlende Voraussetzung eine, alle gleich hoch), darauf der Turm. */
-      const rgH = regions === null ? -1 : rgHeightAt(rgAnim.current.h.get(p.id), nowMs);
+      const rgH = regions === null ? -1 : rgAnim.current.at(p.id, nowMs);
       /* Round 5 (regions): the discs grow first — as many stripes as the drawn height has passed. */
       const nDisc = regions === null ? Math.min(p.discs.length, DISC_MAX) : Math.min(p.discs.length, DISC_MAX, Math.floor((rgH + 1e-6) / (DISC_H * heightScale)));
       const hWorld = regions === null ? a.h * heightScale + nDisc * DISC_H * heightScale : rgH;
@@ -1312,8 +1419,76 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     /* 2026-11-12 (Eigentümer: „die Texte richtig verdeckt von dem, was davor steht") — je gezeichnete Säule ihre Tiefe (für Zeichen am Boden). */
     const drawnDepth: number[] = vis.map((q) => q.d);
     /* Das Raster der gezeichneten Säulen (Treffen; `wmPick.ts`). */
-    const grid = pickGrid(drawn);
+    const grid = R.keep(drawn);
     gridRef.current = grid;
+    /*
+      2026-11-12 (Eigentümer: „der Z-Index der Texte: richtig verdeckt von den Dingen davor") — WAS VOR EINEM ZEICHEN AM BODEN STEHT:
+      Säulen und Bäume, die näher sind als sein Ort auf dem Boden. Zeichen, Namen und Linien, die nach den Säulen gezeichnet werden
+      (Schlösser mit Namen, Gabelungen, Wegweiser, Punkte und Teilwege der Pfade), werden um diese Gestalten herum ausgeschnitten —
+      eine nähere Säule oder Krone deckt sie wie den Boden.
+    */
+    type Occluder = { readonly d: number; readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number; readonly kind: 0 | 1 | 2; readonly i: number };
+    /*
+      2026-12-04 — die Verdecker in einem Raster (64 Bildpunkte), erst gebaut, wenn das erste Zeichen sie braucht: ein Zeichen fragt
+      nur die Felder unter sich, nicht jede Säule und jeden Baum.
+    */
+    const OCC = 64;
+    let occGrid: Map<number, Occluder[]> | null = null;
+    const occCell = (cx: number, cy: number) => (cx + 4096) * 8192 + (cy + 4096);
+    const occluders = (): Map<number, Occluder[]> => {
+      if (occGrid !== null) return occGrid;
+      const g = new Map<number, Occluder[]>();
+      const put = (o: Occluder) => {
+        for (let cx = Math.floor(o.x0 / OCC); cx <= Math.floor(o.x1 / OCC); cx += 1) for (let cy = Math.floor(o.y0 / OCC); cy <= Math.floor(o.y1 / OCC); cy += 1) {
+          const k = occCell(cx, cy);
+          const at = g.get(k);
+          if (at === undefined) g.set(k, [o]); else at.push(o);
+        }
+      };
+      /* Ferne Säulen (Stäbe von wenigen Bildpunkten) verdecken nichts Nennenswertes: kein Ausschneiden um sie. */
+      drawn.forEach((p, i) => { if (p.rx >= LOD_DOT) put({ d: drawnDepth[i] ?? 0, x0: p.x - p.rx, y0: p.top - p.ry, x1: p.x + p.rx, y1: p.bottom + p.ry, kind: 0, i }); });
+      trees.forEach((tr, i) => {
+        const lift = tr.s * 1.25 * v.lift;
+        const cy = tr.y - lift - tr.s * 0.35 * v.lift;
+        const ery = tr.s * (0.55 + 0.25 * v.lift);
+        put({ d: tr.d, x0: tr.x - tr.s * 0.8, y0: cy - ery, x1: tr.x + tr.s * 0.8, y1: cy + ery, kind: 1, i });
+        put({ d: tr.d, x0: tr.x - tr.s * 0.14, y0: tr.y - lift, x1: tr.x + tr.s * 0.14, y1: tr.y + tr.s * 0.1, kind: 2, i });
+      });
+      occGrid = g;
+      return g;
+    };
+    const shapeOf = (o: Occluder) => {
+      if (o.kind === 0) {
+        const p = drawn[o.i];
+        ctx.moveTo(p.x - p.rx, p.top); ctx.lineTo(p.x - p.rx, p.bottom); ctx.ellipse(p.x, p.bottom, p.rx, Math.max(0.5, p.ry), 0, Math.PI, 0, true);
+        ctx.lineTo(p.x + p.rx, p.top); ctx.ellipse(p.x, p.top, p.rx, Math.max(0.5, p.ry), 0, 0, Math.PI, true); ctx.closePath();
+        return;
+      }
+      const tr = trees[o.i];
+      const lift = tr.s * 1.25 * v.lift;
+      if (o.kind === 1) { const cy = tr.y - lift - tr.s * 0.35 * v.lift; ctx.ellipse(tr.x, cy, tr.s * 0.8, tr.s * (0.55 + 0.25 * v.lift), 0, 0, Math.PI * 2); }
+      else ctx.rect(tr.x - tr.s * 0.14, tr.y - lift, tr.s * 0.28, lift + tr.s * 0.1);
+    };
+    /** Die Tiefe eines Punktes auf dem Boden (vom Schirm aus). */
+    const groundDepth = (sx: number, sy: number): number => { const [gx, gy] = toGrd(v, sx, sy); return depth(v, gx, gy); };
+    /** Zeichnet `paint` in `box` (Schirm), ausgeschnitten um alles, was näher steht als `d`. */
+    const behind = (box: { x0: number; y0: number; x1: number; y1: number }, d: number, paint: () => void) => {
+      const g = occluders();
+      const hit: Occluder[] = [];
+      for (let cx = Math.floor(box.x0 / OCC); cx <= Math.floor(box.x1 / OCC); cx += 1) for (let cy = Math.floor(box.y0 / OCC); cy <= Math.floor(box.y1 / OCC); cy += 1) {
+        for (const o of g.get(occCell(cx, cy)) ?? []) if (o.d > d + 0.5 && o.x1 > box.x0 && o.x0 < box.x1 && o.y1 > box.y0 && o.y0 < box.y1 && !hit.includes(o)) hit.push(o);
+      }
+      if (hit.length === 0) { paint(); return; }
+      ctx.save();
+      for (const o of hit) {
+        ctx.beginPath();
+        ctx.rect(box.x0 - 40, box.y0 - 40, box.x1 - box.x0 + 80, box.y1 - box.y0 + 80);
+        shapeOf(o);
+        ctx.clip('evenodd');
+      }
+      paint();
+      ctx.restore();
+    };
     /* 2026-12-18 — the regions view: which tower names this screen shows (a budget, by priority, never under a region name or a building). */
     let rgTowerNames: Set<string> | null = null;
     const rgAbove = new Map<string, ScreenBox>();
@@ -1336,7 +1511,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     for (let vi = 0; vi < vis.length; vi += 1) {
       const { p, d: dp, X, Yb, Yt, rx, ry, hWorld, nDisc, a } = vis[vi];
       ctx.globalAlpha = 1;
-      treesUpTo(dp);
+      if (gpu === null) treesUpTo(dp);
       /* 2026-12-18 (round 5) — the regions view, reduced motion: a tower whose height changed fades in instead of growing. */
       const rgFade = regions === null ? undefined : rgAnim.current.fade.get(p.id);
       ctx.globalAlpha = rgFade === undefined ? 1 : 0.3 + 0.7 * clamp01((nowMs - rgFade) / RG_FADE_MS);
@@ -1361,12 +1536,45 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         colours.current.set(p.id, cc);
       }
       const { top, side } = cc;
+      const plainOutline = plainLook !== null && plainLook.outlined.has(p.id);
+      /*
+        2026-12-18 (full graphics) — the pillar goes to the GPU as one instance (body, discs, top, ring, outline — the same numbers as
+        below); only what carries text or symbols stays on the 2D layer, cut around nearer pillars and trees (`behind`).
+      */
+      if (gpu !== null) {
+        const kn = p.knowledge;
+        const allK = kn.known + kn.learning + kn.faded;
+        const share = Math.max(0, Math.min(1, p.share));
+        const ring: 0 | 1 | 2 = a.conquered && allK > 0 ? 2 : p.levels > 0 ? 1 : 0;
+        const outline = chosen === p.id ? [pal.lit, 2.5] as const : a.outline > 0 ? [pal.lit, 0.5 + 2.5 * a.outline] as const : meant ? [pal.ink, 1.8] as const : plainOutline ? [pal.ink, 2] as const : null;
+        glPillars.push({
+          x: p.x, y: p.y, r: p.r * pillarWidth, h: hWorld, nDisc: hWorld > 0.5 && nDisc > 0 && discPx >= DISC_STRIPE_PX && rx > 5 ? nDisc : 0, lifted: a.conquered,
+          dot: lod === 'dot', plainTop: lod === 'dot' && chosen !== p.id && a.outline <= 0 && !meant && !plainOutline,
+          top, side, rest: mix(top, pal.ink, 0.16), ring, levels: p.levels, level: a.level, from: a.from, flash: a.flash, share, band: ring === 2 ? oklchRgb(scoreColour(share)) : pal.lit,
+          outline: outline === null ? null : outline[0], outlineW: outline === null ? 0 : outline[1], alpha: ctx.globalAlpha, depth: dp
+        });
+      }
       /* Eben erobert: ein Ring läuft über den Boden (hinter der Säule verdeckt, wie der Boden). */
       if (a.ring >= 0) {
-        ctx.beginPath(); ctx.ellipse(X, Yb, rx * (1 + 0.9 * a.ring), ry * (1 + 0.9 * a.ring), 0, 0, Math.PI * 2);
-        ctx.strokeStyle = rgbCss(pal.lit); ctx.lineWidth = 0.6 + 3 * (1 - a.ring); ctx.stroke();
+        const rc = gpu === null ? ctx : uctx;
+        rc.beginPath(); rc.ellipse(X, Yb, rx * (1 + 0.9 * a.ring), ry * (1 + 0.9 * a.ring), 0, 0, Math.PI * 2);
+        rc.strokeStyle = rgbCss(pal.lit); rc.lineWidth = 0.6 + 3 * (1 - a.ring); rc.stroke();
       }
-      if (hWorld > 0.5 && lod === 'dot') {
+      if (gpu !== null) {
+        if (hWorld > 0.5 && lod !== 'dot' && nDisc > 0 && discPx >= DISC_STRIPE_PX && rx > 5) {
+          discsDrawn.push({ id: p.id, x: X, base: Yb, rx, ry, step: discPx, n: nDisc });
+          stripeCount += 1;
+          const namesNow = discPx >= DISC_NAME_PX && rx >= 30 && discNamesShown(rx, chosen === p.id, hoverPlace === p.id);
+          if (namesNow && moving && chosen !== p.id) settleLater = true;
+          if (namesNow && (!moving || chosen === p.id)) {
+            const fs = Math.max(8, Math.min(11, discPx * 0.72));
+            behind({ x0: X - rx - 2, y0: Yt, x1: X + rx + 2, y1: Yb + ry + 2 }, dp, () => {
+              for (let i = 0; i < nDisc; i += 1) curvedText(ctx, scene.byId.get(p.discs[i])?.label ?? '', X, Yb - (i + 0.5) * discPx, rx, ry, `600 ${fs.toFixed(1)}px system-ui, sans-serif`, rgbCss(pal.ink), rgbCss(mix(side, pal.surface, 0.55)));
+            });
+            discNames += nDisc;
+          }
+        }
+      } else if (hWorld > 0.5 && lod === 'dot') {
         /* Fern: der Mantel als flacher Stab (so schmal sieht niemand die Rundung). */
         ctx.fillStyle = cc.sideCss;
         ctx.fillRect(X - rx, Yt, rx * 2, Yb - Yt);
@@ -1415,9 +1623,9 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
           }
         }
       }
+      if (gpu === null) {
       ctx.fillStyle = cc.topCss;
       /* Fern (so klein ist die Ellipse ein Punkt): ein Rechteck, ausser sie trägt einen Rand. */
-      const plainOutline = plainLook !== null && plainLook.outlined.has(p.id);
       if (lod === 'dot' && chosen !== p.id && a.outline <= 0 && !meant && !plainOutline) ctx.fillRect(X - rx, Yt - ry, rx * 2, ry * 2);
       else { ctx.beginPath(); ctx.ellipse(X, Yt, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
       if (chosen === p.id) { ctx.strokeStyle = rgbCss(pal.lit); ctx.lineWidth = 2.5; ctx.stroke(); }
@@ -1457,6 +1665,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
           }
         }
       }
+      }
+      const marks = () => {
       /*
         2026-12-18 (round 5) — the regions view: READY TO ATTACK (every prerequisite conquered, itself not yet) — a small bright dot
         with a soft glow on its top, at levels 1–2 (where towers are flat, too).
@@ -1528,77 +1738,12 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         });
         ctx.restore();
       }
+      };
+      if (gpu === null) marks();
+      else behind({ x0: X - rx - 34, y0: Yt - ry - 64, x1: X + rx + 34, y1: Yt + ry + 8 }, dp, marks);
     }
     ctx.globalAlpha = 1;
-    treesUpTo(Infinity);
-    /*
-      2026-11-12 (Eigentümer: „der Z-Index der Texte: richtig verdeckt von den Dingen davor") — WAS VOR EINEM ZEICHEN AM BODEN STEHT:
-      Säulen und Bäume, die näher sind als sein Ort auf dem Boden. Zeichen, Namen und Linien, die nach den Säulen gezeichnet werden
-      (Schlösser mit Namen, Gabelungen, Wegweiser, Punkte und Teilwege der Pfade), werden um diese Gestalten herum ausgeschnitten —
-      eine nähere Säule oder Krone deckt sie wie den Boden.
-    */
-    type Occluder = { readonly d: number; readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number; readonly kind: 0 | 1 | 2; readonly i: number };
-    /*
-      2026-12-04 — die Verdecker in einem Raster (64 Bildpunkte), erst gebaut, wenn das erste Zeichen sie braucht: ein Zeichen fragt
-      nur die Felder unter sich, nicht jede Säule und jeden Baum.
-    */
-    const OCC = 64;
-    let occGrid: Map<number, Occluder[]> | null = null;
-    const occCell = (cx: number, cy: number) => (cx + 4096) * 8192 + (cy + 4096);
-    const occluders = (): Map<number, Occluder[]> => {
-      if (occGrid !== null) return occGrid;
-      const g = new Map<number, Occluder[]>();
-      const put = (o: Occluder) => {
-        for (let cx = Math.floor(o.x0 / OCC); cx <= Math.floor(o.x1 / OCC); cx += 1) for (let cy = Math.floor(o.y0 / OCC); cy <= Math.floor(o.y1 / OCC); cy += 1) {
-          const k = occCell(cx, cy);
-          const at = g.get(k);
-          if (at === undefined) g.set(k, [o]); else at.push(o);
-        }
-      };
-      /* Ferne Säulen (Stäbe von wenigen Bildpunkten) verdecken nichts Nennenswertes: kein Ausschneiden um sie. */
-      drawn.forEach((p, i) => { if (p.rx >= LOD_DOT) put({ d: drawnDepth[i] ?? 0, x0: p.x - p.rx, y0: p.top - p.ry, x1: p.x + p.rx, y1: p.bottom + p.ry, kind: 0, i }); });
-      trees.forEach((tr, i) => {
-        const lift = tr.s * 1.25 * v.lift;
-        const cy = tr.y - lift - tr.s * 0.35 * v.lift;
-        const ery = tr.s * (0.55 + 0.25 * v.lift);
-        put({ d: tr.d, x0: tr.x - tr.s * 0.8, y0: cy - ery, x1: tr.x + tr.s * 0.8, y1: cy + ery, kind: 1, i });
-        put({ d: tr.d, x0: tr.x - tr.s * 0.14, y0: tr.y - lift, x1: tr.x + tr.s * 0.14, y1: tr.y + tr.s * 0.1, kind: 2, i });
-      });
-      occGrid = g;
-      return g;
-    };
-    const shapeOf = (o: Occluder) => {
-      if (o.kind === 0) {
-        const p = drawn[o.i];
-        ctx.moveTo(p.x - p.rx, p.top); ctx.lineTo(p.x - p.rx, p.bottom); ctx.ellipse(p.x, p.bottom, p.rx, Math.max(0.5, p.ry), 0, Math.PI, 0, true);
-        ctx.lineTo(p.x + p.rx, p.top); ctx.ellipse(p.x, p.top, p.rx, Math.max(0.5, p.ry), 0, 0, Math.PI, true); ctx.closePath();
-        return;
-      }
-      const tr = trees[o.i];
-      const lift = tr.s * 1.25 * v.lift;
-      if (o.kind === 1) { const cy = tr.y - lift - tr.s * 0.35 * v.lift; ctx.ellipse(tr.x, cy, tr.s * 0.8, tr.s * (0.55 + 0.25 * v.lift), 0, 0, Math.PI * 2); }
-      else ctx.rect(tr.x - tr.s * 0.14, tr.y - lift, tr.s * 0.28, lift + tr.s * 0.1);
-    };
-    /** Die Tiefe eines Punktes auf dem Boden (vom Schirm aus). */
-    const groundDepth = (sx: number, sy: number): number => { const [gx, gy] = toGrd(v, sx, sy); return depth(v, gx, gy); };
-    /** Zeichnet `paint` in `box` (Schirm), ausgeschnitten um alles, was näher steht als `d`. */
-    const behind = (box: { x0: number; y0: number; x1: number; y1: number }, d: number, paint: () => void) => {
-      const g = occluders();
-      const hit: Occluder[] = [];
-      for (let cx = Math.floor(box.x0 / OCC); cx <= Math.floor(box.x1 / OCC); cx += 1) for (let cy = Math.floor(box.y0 / OCC); cy <= Math.floor(box.y1 / OCC); cy += 1) {
-        for (const o of g.get(occCell(cx, cy)) ?? []) if (o.d > d + 0.5 && o.x1 > box.x0 && o.x0 < box.x1 && o.y1 > box.y0 && o.y0 < box.y1 && !hit.includes(o)) hit.push(o);
-      }
-      if (hit.length === 0) { paint(); return; }
-      ctx.save();
-      for (const o of hit) {
-        ctx.beginPath();
-        ctx.rect(box.x0 - 40, box.y0 - 40, box.x1 - box.x0 + 80, box.y1 - box.y0 + 80);
-        shapeOf(o);
-        ctx.clip('evenodd');
-      }
-      paint();
-      ctx.restore();
-    };
+    if (gpu === null) treesUpTo(Infinity);
     /*
       2026-11-10 (Eigentümer: „bei einem gewählten Weg graue Pfeile, woher das nötige Wissen kommt — nicht auf dem Boden, sondern als
       Bogen in der Luft: das ist kein Weg, sondern eine Abhängigkeit") — von jedem verlangten Turm (Tor oder Voraussetzung auf dem Weg)
@@ -2001,6 +2146,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       canvas.dataset.wmPathNames = '0';
     }
     /* 2026-12-18 — the regions view: the lens stops' numbers and the region names, over everything. */
+    let frameHelpers: FrameHelpers | null = null;
     if (regions !== null) {
       /*
         2026-12-18 (round 5) — HELPERS COME: from every tower of the chosen tower's foundation a figure walks along its links to the
@@ -2008,15 +2154,31 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       */
       const ch = regions.chain;
       if (ch !== null) {
-        const key = `${ch.tower}:${ch.helpers.length}`;
-        if (rgChainAt.current.key !== key) rgChainAt.current = { key, t0: nowMs };
+        /* The renderer in the key: when the full picture arrives (it loads lazily), the helpers walk from the start. */
+        const key = `${ch.tower}:${ch.helpers.length}:${R.kind}`;
+        const ca = rgChainAt.current;
+        if (ca.key !== key) rgChainAt.current = { key, last: nowMs, walked: 0 };
+        else { ca.walked += Math.max(0, Math.min(64, nowMs - ca.last)); ca.last = nowMs; }
         const d = drawn.find((x) => x.id === ch.tower);
         const [fx, fy] = d !== undefined ? [d.x, d.bottom] : toScr(v, ch.at[0], ch.at[1], 0);
         const frx = d?.rx ?? 8, fry = d?.ry ?? 4;
-        const walking = drawHelpers(ctx, v, ch, motion === 'full' ? nowMs - rgChainAt.current.t0 : Infinity, [fx, fy, frx, fry], pal);
-        if (walking) rgBusy = true;
+        /* Simple graphics: they stand at the foot at once (a still highlight); full: the GPU walks them (only the "×N" label here). */
+        const walkT = motion === 'full' && gpu !== null ? rgChainAt.current.walked : Infinity;
+        if (gpu !== null) {
+          const paths = ch.helpers.map((hp, i) => {
+            const slot = helperSlot(i, fx, fy, frx, fry);
+            const g = toGrd(v, slot[0], slot[1]);
+            const path = hp.path.length >= 2 ? [...hp.path] : [];
+            if (path.length >= 2) { path[path.length - 2] = g[0]; path[path.length - 1] = g[1]; } else path.push(g[0], g[1]);
+            return path;
+          });
+          frameHelpers = { key, paths, states: ch.helpers.map((hp) => (hp.state === 'full' ? 0 : hp.state === 'half' ? 1 : 2)), t: Number.isFinite(walkT) ? walkT : 1e9, fill: pal.lit, ink: inkOn(pal), empty: pal.surface };
+        }
+        const walking = drawHelpers(ctx, v, ch, walkT, [fx, fy, frx, fry], pal, gpu === null);
+        if (walking && Number.isFinite(walkT)) rgBusy = true;
+        void HELPER_WALK_MS; void HELPER_STEP_MS; void HELPER_WAIT_MAX;
         canvas.dataset.wmRgHelpers = `${ch.counts.full},${ch.counts.half},${ch.counts.hollow}`;
-      } else { rgChainAt.current = { key: '', t0: 0 }; canvas.dataset.wmRgHelpers = ''; }
+      } else { rgChainAt.current = { key: '', last: 0, walked: 0 }; canvas.dataset.wmRgHelpers = ''; }
       drawStops(ctx, v, regions, pal);
       /* Round 4: short labels above towers too narrow for their name on the top. */
       ctx.font = RG_LABEL_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
@@ -2053,6 +2215,27 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     /* 2026-12-18 (round 4) — the regions view: while towers grow or shrink, badges count or a region pulses, the next frame. */
     if (rgBusy) { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(() => drawRef.current()); }
     if (regions !== null) canvas.dataset.wmRgBusy = rgBusy ? '1' : '';
+    /* 2026-12-18 — full graphics: the frame to the GPU (the same numbers the painter used). */
+    if (gpu !== null) {
+      const td = treeData.current;
+      if (td.key !== island) {
+        const data = new Float32Array(island.trees.length * 3);
+        island.trees.forEach((tr, i) => { data[i * 3] = tr[0]; data[i * 3 + 1] = tr[1]; data[i * 3 + 2] = tr[2]; });
+        treeData.current = { key: island, data };
+      }
+      gpu.draw({
+        view: v, w: size.w, h: size.h, dpr, sea: frameSea, ground: frameGround, under,
+        lanes: { key: `${lvl}|${deepL ? 1 : 0}|${pal.key}|${focus === null ? 0 : 1}|${objId(laneStrokes)}|${objId(regions)}|${objId(lanesIx)}`, lanes: glLanes },
+        pillars: glPillars, discPx, trees: { data: treeData.current.data, key: island }, treesUpright: upright, helpers: frameHelpers, relief: frameRelief,
+        dmid, dspan: scene.extent.radius + 200,
+        colours: { ink: pal.ink, surface: pal.surface, lit: pal.lit, trunk: pal.trunk, tree: pal.tree, treeShade: pal.treeShade, treeLight: pal.treeLight }
+      });
+      const st = glRaw.current?.stats;
+      if (st !== undefined) canvas.dataset.wmGl = `${st.pillars},${st.lanes},${st.trees},${st.helpers}`;
+    } else canvas.dataset.wmGl = '';
+    canvas.dataset.wmGraphics = R.kind;
+    /* Frame times while something moves feed the power check ("slow frames", `wmGraphics.ts`). */
+    if (moving || rgBusy || play !== null) reportFrame(performance.now() - t0, nowMs);
     frames.current.count += 1;
     frames.current.ms.push(performance.now() - t0);
     if (frames.current.ms.length > 600) frames.current.ms.splice(0, frames.current.ms.length - 600);
@@ -2120,7 +2303,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     canvas.dataset.wmHeld = play !== null && play.t0 === Infinity ? String(play.pb.id) : '';
     canvas.dataset.wmCovered = '0';
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [palette, size, scene, pillarWidth, heightScale, route, faint, chosen, marks, t, lit, portals, goal, tasks, focus, hoverLane, signs, chosenSign, hoverMark, markStates, hiddenLanes, laneStrokes, strokeKeys, hubSets, lanesIx, loopLanes, hoverPlace, phone, ghosts, outlines, plainLook, regions, rgEdge, rgTint, motion]);
+  }, [palette, size, scene, pillarWidth, heightScale, route, faint, chosen, marks, t, lit, portals, goal, tasks, focus, hoverLane, signs, chosenSign, hoverMark, markStates, hiddenLanes, laneStrokes, strokeKeys, hubSets, lanesIx, loopLanes, hoverPlace, phone, ghosts, outlines, plainLook, regions, rgEdge, rgTint, motion, glLive]);
 
   const request = useCallback(() => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(draw); }, [draw]);
   useEffect(() => { request(); }, [request, cam]);
@@ -2470,6 +2653,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       wmDiscs?: () => { id: string; discs: readonly string[] }[];
       wmLookAt?: (place: string, zoom: number) => boolean;
       wmTurn?: (deg: number) => void;
+      wmDrawn?: () => readonly DrawnPillar[];
     };
     const el = canvasRef.current as Hooked | null;
     if (el === null) return undefined;
@@ -2478,6 +2662,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     el.wmJunctionList = () => scene.junctions.map((j) => ({ id: j.id, kind: j.kind, ways: j.ways.length, before: j.before.slides, open: j.open }));
     el.wmPlaces = () => scene.places.map((p) => p.id);
     el.wmCamNow = () => camRef.current;
+    /* 2026-12-18 — for parity checks: the pillars as drawn this frame (the renderer's label boxes, the same in both modes). */
+    el.wmDrawn = () => rendererRef.current.labelBoxes();
     el.wmDiscs = () => scene.places.filter((p) => p.discs.length > 0).map((p) => ({ id: p.id, discs: p.discs }));
     /* Für Prüfungen: die Kamera auf einen Turm, mit diesem Zoom (die Grenzen gelten wie sonst). */
     el.wmLookAt = (place, zoom) => { const p = scene.byId.get(place); const c = camRef.current; if (p === undefined || c === null) return false; setCam({ ...c, cx: p.x, cy: p.y, s: zoom }); return true; };
@@ -2601,11 +2787,15 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   return (
     <div className={`cg-wm${compact ? ' is-compact' : ''}`} data-world-map={scene.places.length} data-world-lanes={scene.lanes.length}>
       <div ref={boxRef} className="cg-wm-stage" style={stageH === null ? undefined : { height: stageH, minHeight: 0 }} data-world-stage-h={stageH ?? ''}>
+        {/* 2026-12-18 — full graphics: the GPU picture under the 2D canvas (which then carries only text and symbols). */}
+        {graphics.mode === 'full' && <canvas key={glGen} ref={glCanvasRef} className={`cg-wm-glcanvas${glLive ? '' : ' is-off'}`} aria-hidden="true" data-world-gl={glLive ? '1' : ''} />}
         <canvas ref={canvasRef} className="cg-wm-canvas" tabIndex={0} aria-label={t('cogitaWorld.map.label', { count: scene.places.length })}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key}
           onPointerLeave={(e) => { if (regions !== null && regions.onPoint !== undefined && rgHover.current !== '' && e.pointerType === 'mouse') { /* a finger leaves on every lift: its line stays until the next tap */ rgHover.current = ''; regions.onPoint(null, null, 'hover'); } onHover?.(null, null); setHoverLane(null); setHoverMark(null); setHoverPlace(null); onHoverLane?.(null, null); }} onContextMenu={(e) => e.preventDefault()} data-world-canvas="" />
         {/* 2026-11-11 (Eigentümer: „die Leiste unter der Karte ist nicht nötig") — nur „ganze Welt" als kleines Zeichen auf der Karte (auch: Doppelklick auf freien Boden). */}
         {/* 2026-11-24 — geführt: nichts lässt sich bewegen oder anklicken (ein Schild über dem Bild). */}
+        {graphics.ask && !following && <GraphicsQuestion t={t} onAnswer={graphics.answer} />}
+        {graphics.notice !== null && graphics.choice !== 'simple' && <GraphicsNotice t={t} why={graphics.notice} />}
         {following && <div className="cg-wm-followshield" aria-hidden="true" data-world-follow-shield="" />}
         {c !== null && !following && (
           <button type="button" className="cg-wm-fitbtn" onClick={() => setCam(fitCam(size.w, size.h, c.rot, c.fore))} aria-label={t('cogitaWorld.map.whole')} title={t('cogitaWorld.map.whole')} data-world-fit="">

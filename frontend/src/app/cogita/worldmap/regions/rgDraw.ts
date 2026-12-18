@@ -825,15 +825,16 @@ export function helperSlot(i: number, X: number, Yb: number, rx: number, ry: num
 /**
  * The helpers walking (`t` ms after the tower was chosen; reduced motion: `t` = Infinity, they stand there) along their ways
  * to the foot of the chosen tower (`foot`: X, Yb, rx, ry on the screen). Returns whether any is still walking.
+ * `figures` false (full graphics): the GPU walks the figures; here only the "×N" label.
  */
-export function drawHelpers(ctx: CanvasRenderingContext2D, v: View, chain: ChainMark, t: number, foot: readonly [number, number, number, number], pal: MapPalette): boolean {
+export function drawHelpers(ctx: CanvasRenderingContext2D, v: View, chain: ChainMark, t: number, foot: readonly [number, number, number, number], pal: MapPalette, figures = true): boolean {
   const [X, Yb, rx, ry] = foot;
   let walking = false;
   chain.helpers.forEach((hp, i) => {
     const slot = helperSlot(i, X, Yb, rx, ry);
     const u0 = (t - Math.min(HELPER_WAIT_MAX, i * HELPER_STEP_MS)) / HELPER_WALK_MS;
     if (u0 < 1) walking = true;
-    if (u0 <= 0) return;
+    if (u0 <= 0 || !figures) return;
     const u = ease(u0);
     let x = slot[0], y = slot[1];
     if (u < 1) {
