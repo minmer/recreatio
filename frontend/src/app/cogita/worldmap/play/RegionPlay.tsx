@@ -28,12 +28,14 @@ export interface RegionPlayProps {
   readonly onTrain: (towers: readonly string[]) => void;
   /** Start straight in the attack (a situation "gotowe do ataku"). */
   readonly start?: 'attack';
+  /** The host's panel already has the region's name as its heading. */
+  readonly hideName?: boolean;
   readonly onClose?: (result: AttackResult | null) => void;
 }
 
 type View = { readonly kind: 'panel' } | { readonly kind: 'self' } | { readonly kind: 'attack'; readonly self: Rating | null } | { readonly kind: 'battle'; readonly tower: string };
 
-export function RegionPlay({ model, region, nameOf, learner, cardsByGroup, lib, lang, clock, onTrain, start, onClose }: RegionPlayProps) {
+export function RegionPlay({ model, region, nameOf, learner, cardsByGroup, lib, lang, clock, onTrain, start, hideName, onClose }: RegionPlayProps) {
   const reading = model.reading(region);
   const [view, setView] = useState<View>(() => (start === 'attack' && reading !== null ? (reading.asksSelf ? { kind: 'self' } : { kind: 'attack', self: reading.self }) : { kind: 'panel' }));
   if (reading === null || model.world === null || model.state === null) return null;
@@ -53,7 +55,7 @@ export function RegionPlay({ model, region, nameOf, learner, cardsByGroup, lib, 
   }
   const training = model.training(region);
   return (
-    <RegionPanel reading={reading} name={nameOf(region)} canTrain={training !== null && training.towers.length > 0} canAttack={reading.conqueredTowers < reading.towers}
+    <RegionPanel reading={reading} {...(hideName === true ? { hideName: true } : {})} name={nameOf(region)} canTrain={training !== null && training.towers.length > 0} canAttack={reading.conqueredTowers < reading.towers}
       onTrain={() => { if (training !== null && training.towers.length > 0) onTrain(training.towers); }} onAttack={attack} />
   );
 }

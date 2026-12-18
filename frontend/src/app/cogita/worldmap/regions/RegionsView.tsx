@@ -907,7 +907,7 @@ export const RegionsView = forwardRef<MapViewHandle, RegionsViewProps>(function 
 
   /* Trenuj / Atakuj of a region (every level, ROOT included): the model's panel, the self-rating, the attack and its result. */
   const playFor = (key: string): ReactNode => (mdl === null || p.play == null ? null : (
-    <RegionPlay key={`${key}:${autoAttack === key ? 'a' : 'p'}`} model={mdl} region={key} nameOf={playName} learner={p.play.learner} cardsByGroup={p.play.cardsByGroup}
+    <RegionPlay key={`${key}:${autoAttack === key ? 'a' : 'p'}`} model={mdl} region={key} nameOf={playName} hideName learner={p.play.learner} cardsByGroup={p.play.cardsByGroup}
       {...(p.play.lang === undefined ? {} : { lang: p.play.lang })} {...(autoAttack === key ? { start: 'attack' as const } : {})}
       onTrain={p.play.onTrain} onClose={() => setAutoAttack(null)} />
   ));

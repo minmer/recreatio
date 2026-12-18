@@ -15,7 +15,7 @@
 import type { Card } from '../../cardBasics';
 import { unitOf } from '../../variants';
 import {
-  advance, applyAnswers, asksSelfRating, attackableIn, buildModel, fadingIn, fortressOf, rankName, rankStep, readRank, readSelfRating, readStoredRank,
+  advance, applyAnswers, COUNTING, asksSelfRating, attackableIn, buildModel, fadingIn, fortressOf, rankName, rankStep, readRank, readSelfRating, readStoredRank,
   ROOT, type AnswerIn, type FortressIn, type FortressState, type FortressView, type ModelOptions, type ModelState, type ModelWorld,
   type Rank, type RankReading, type RankSettings, type RankView, type SelfRating
 } from '../model';
@@ -36,6 +36,8 @@ export class ModelKeeper {
   /** How many full builds and incremental applications happened (for the check). */
   builds = 0;
   applied = 0;
+  /** How many applied answers have a counting source (not own path, vote or ignored): what the streak counts. */
+  counted = 0;
 
   constructor(readonly world: ModelWorld, private readonly options: ModelOptions = {}) {}
 
@@ -60,6 +62,11 @@ export class ModelKeeper {
       for (const id of ids) this.seen.add(id);
       this.st = applyAnswers(this.world, this.st, fresh.map(asIn), Math.max(now, this.st.now));
       this.applied += fresh.length;
+      for (const a of fresh) {
+        const g = this.world.cardGroup.get(a.key);
+        const c = g === undefined ? undefined : this.st.answers.get(g)?.find((x) => x.at === a.at && x.via === (a.via ?? ''));
+        if (c !== undefined && COUNTING.has(c.source)) this.counted += 1;
+      }
     }
     if (now > this.st.now) this.st = advance(this.world, this.st, now);
     return this.st;

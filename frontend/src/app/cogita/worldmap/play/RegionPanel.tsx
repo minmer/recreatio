@@ -52,9 +52,11 @@ export interface RegionPanelProps {
   readonly canTrain?: boolean;
   /** Everything conquered: the button stays, disabled. */
   readonly canAttack?: boolean;
+  /** The host already shows the name as its heading: leave it out here. */
+  readonly hideName?: boolean;
 }
 
-export function RegionPanel({ reading, name, onTrain, onAttack, canTrain = true, canAttack = true }: RegionPanelProps) {
+export function RegionPanel({ reading, name, onTrain, onAttack, canTrain = true, canAttack = true, hideName = false }: RegionPanelProps) {
   const t = useT();
   const rankOf = useRankName();
   const rank = rankOf(reading.rank, reading.rankName);
@@ -62,7 +64,7 @@ export function RegionPanel({ reading, name, onTrain, onAttack, canTrain = true,
   const sharePct = pct(reading.share);
   return (
     <section className="cg-play-panel" data-play-region={reading.key} data-play-rank={reading.rank} aria-label={name}>
-      <h3 className="cg-play-name">{name}</h3>
+      {!hideName && <h3 className="cg-play-name">{name}</h3>}
       <p className="cg-play-rank" data-play-rank-line="">
         <span className="cg-play-rankno" aria-hidden="true">{reading.rank}</span>
         <span>{t('cogitaPlay.rank.is', { rank })}</span>

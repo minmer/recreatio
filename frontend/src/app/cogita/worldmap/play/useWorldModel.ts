@@ -140,13 +140,13 @@ export function useWorldModel(i: WorldModelInput): WorldModel {
     void keep(w);
   }, [ready, regions, keep]);
 
-  /* The friendly streak: once per day, when a new answer reached the model (not on the first build). */
+  /* The friendly streak: once per day, when a new answer with a counting source reached the model (not on the first build). */
   const applied = useRef<{ readonly of: ModelKeeper | null; n: number }>({ of: null, n: 0 });
   useEffect(() => {
     if (!ready || keeper === null) return;
     if (applied.current.of !== keeper) applied.current = { of: keeper, n: 0 };
-    if (keeper.applied > applied.current.n) {
-      applied.current.n = keeper.applied;
+    if (keeper.counted > applied.current.n) {
+      applied.current.n = keeper.counted;
       const step = streakStep(values, Date.now(), -new Date().getTimezoneOffset());
       if (step.write !== null) void keep(step.write);
     }
