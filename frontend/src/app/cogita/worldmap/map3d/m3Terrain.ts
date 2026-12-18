@@ -3,9 +3,12 @@
  * label occlusion, so all three stand on the same ground.
  * <code>
  *   land depth   per grid vertex the signed distance into the island's land discs (>0 land, <0 water; the beach lies BEACH outside)
- *   height       base(depth) — sea floor, beach, a calm plateau — plus the terrain of effort (0–1) × amp where it is land; the mesh
- *                splits every quad the same way (`heightAt` interpolates on the same two triangles)
- *   AO           baked ambient occlusion per vertex: valleys of the relief and the feet of towers darker (phone tier: no shadow maps)
+ *   height       base(depth) — sea floor, beach, a calm plateau — plus (r8 Part 3) two channels of the terrain of effort: the hills
+ *                × amp and the massif (with the coast's bank) × massifAmp(amp), both masked to low shores within ~0.4 tower spacings
+ *                of the coast (the land depth is a union of discs: a wider mask would print a dome per tower); flat PADS under towers,
+ *                fortresses and buildings (mixed, neighbours sharing a terrace when too close for the grid); the mesh splits every
+ *                quad the same way (`heightAt` interpolates on the same two triangles)
+ *   AO           baked light per vertex: valleys darker, ridges lighter, the feet of towers darker (phone tier: no shadow maps)
  *   raster       the deepest region per texel (scanline fill of the smoothed rings) and per texel the distance to the nearest top-level
  *                and sub-level border (linear-filtered on the GPU: borders stay crisp lines at every zoom, in the terrain shader)
  *   shore        a small texture of the land depth for the sea shader (shallow water lighter towards the beach)
@@ -13,6 +16,7 @@
  */
 
 import type { Box, M3Region, M3Relief } from './m3Types';
+import { massifAmp } from './m3Relief';
 
 /** The plateau of the land, the beach, the sea floor (world units). */
 export const PLATEAU = 6;
@@ -26,12 +30,21 @@ export const smooth = (a: number, b: number, v: number): number => { const t = c
 
 /** The ground's base height at land depth `d` (no relief). Continuous: sea floor → beach → plateau. */
 export function baseHeight(d: number, beach: number): number {
-  if (d <= -beach) return -1 + (FLOOR + 1) * Math.min(1, (-d - beach) / 30);
+  if (d <= -beach) return -1 + (FLOOR + 1) * Math.min(1, (-d - beach) / 22);
   if (d <= 0) return -1 + (BEACH_TOP + 1) * ((d + beach) / beach);
   return BEACH_TOP + (PLATEAU - BEACH_TOP) * smooth(0, 60, d);
 }
-/** Where the relief may lift the ground (never at the coast). */
-export const reliefMask = (d: number): number => smooth(0, 40, d);
+/**
+ * r8 Part 3 — where the relief may lift the ground: nothing on the beach, full a tower spacing inland (`reach`), so the shores stay
+ * low and the massif rises behind them.
+ */
+export const reliefMask = (d: number, reach = 40): number => smooth(4, Math.max(20, reach), d);
+/**
+ * The coast's thickness, in relief units (× the amplitude, so it grows with the island's exaggeration): a low bank right behind the
+ * beach — the island is a landmass, not a sticker.
+ */
+export const BANK = 0.09;
+export const bankOf = (d: number): number => BANK * smooth(3, 15, d);
 
 /* -- Discs in buckets ---------------------------------------------------------------------------------------------------------- */
 
@@ -60,13 +73,14 @@ function depthIn(b: Buckets, x: number, y: number): number {
 /* -- Relief ---------------------------------------------------------------------------------------------------------------------- */
 
 /** The terrain of effort at a ground point (0–1, bilinear; outside: 0). */
-export function reliefSample(r: M3Relief | null, x: number, y: number): number {
+export function reliefSample(r: M3Relief | null, x: number, y: number, channel: 'h' | 'm' = 'h'): number {
   if (r === null) return 0;
+  const a = r[channel];
   const fx = (x - r.x0) / r.cell, fy = (y - r.y0) / r.cell;
   if (fx < 0 || fy < 0 || fx > r.nx - 1 || fy > r.ny - 1) return 0;
   const i0 = Math.floor(fx), j0 = Math.floor(fy), i1 = Math.min(r.nx - 1, i0 + 1), j1 = Math.min(r.ny - 1, j0 + 1);
   const u = fx - i0, v = fy - j0;
-  const q = (i: number, j: number) => r.h[j * r.nx + i]!;
+  const q = (i: number, j: number) => a[j * r.nx + i]!;
   return (q(i0, j0) * (1 - u) + q(i1, j0) * u) * (1 - v) + (q(i0, j1) * (1 - u) + q(i1, j1) * u) * v;
 }
 
@@ -84,11 +98,57 @@ export interface LandGrid {
 }
 
 export interface Terrain extends LandGrid {
-  /** Per vertex: relief (0–1, masked), baked AO (0–1), gradients (base x, base y, relief x, relief y). */
+  /**
+   * Per vertex: the hills (`relief`, × the eased amplitude) and the massif with the coast's bank (`massif`, × `massifAmp`), both
+   * masked to the land; baked light (below 1: valleys and feet darker — AO; above 1: ridges lighter); gradients (base x, base y,
+   * hills x, hills y, massif x, massif y). `base` here is the LandGrid's base with the pads flattened in.
+   */
   readonly relief: Float32Array;
+  readonly massif: Float32Array;
+  /** The relief's reference amplitude (world units; 0 without relief) — `massifAmp` needs it. */
+  readonly ampRef: number;
   readonly ao: Float32Array;
   readonly grad: Float32Array;
+  /** The camera's aim: base and relief blurred over about half a tower spacing (`aimAt`). */
+  readonly aimBase: Float32Array;
+  readonly aimRel: Float32Array;
+  readonly aimMas: Float32Array;
+  /** Highest base, hills and massif on the grid (rays start below them). */
+  readonly baseMax: number;
+  readonly reliefMax: number;
+  readonly massifMax: number;
   readonly reliefMs: number;
+}
+
+/** A pad: a flat round place under a tower, fortress or building (x, y, flat radius, radius where it has blended into the slope, the footprint it carries). */
+export type Pad = readonly [number, number, number, number, number];
+
+/** Separable box blur (radius r cells, clamped at the edges), twice: about a Gaussian of σ ≈ 0.8 r. */
+function blur(src: Float32Array, nx: number, ny: number, r: number): Float32Array {
+  if (r < 1) return src.slice();
+  let a = src.slice(), b = new Float32Array(src.length);
+  const pass = (from: Float32Array, to: Float32Array, horiz: boolean) => {
+    const n = horiz ? nx : ny, m = horiz ? ny : nx;
+    const at = (line: number, i: number) => from[horiz ? line * nx + clamp(i, 0, n - 1) : clamp(i, 0, n - 1) * nx + line]!;
+    for (let line = 0; line < m; line += 1) {
+      let s = 0;
+      for (let i = -r; i <= r; i += 1) s += at(line, i);
+      for (let i = 0; i < n; i += 1) {
+        to[horiz ? line * nx + i : i * nx + line] = s / (2 * r + 1);
+        s += at(line, i + r + 1) - at(line, i - r);
+      }
+    }
+  };
+  for (let k = 0; k < 2; k += 1) { pass(a, b, true); pass(b, a, false); }
+  return a;
+}
+
+/** Bilinear sample of a grid array (vertex grid of `t`). */
+function bilinear(t: { readonly x0: number; readonly y0: number; readonly step: number; readonly nx: number; readonly ny: number }, a: Float32Array, x: number, y: number): number {
+  const fx = clamp((x - t.x0) / t.step, 0, t.nx - 1.000001), fy = clamp((y - t.y0) / t.step, 0, t.ny - 1.000001);
+  const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
+  const q = (ii: number, jj: number) => a[jj * t.nx + ii]!;
+  return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v;
 }
 
 const nowMs = (): number => (typeof performance === 'undefined' ? Date.now() : performance.now());
@@ -114,55 +174,125 @@ export function landGridOf(o: { readonly box: Box; readonly land: readonly Disc[
 }
 
 /**
- * The heightfield: the grid with the terrain of effort (0–1, masked to the land), its gradients and baked AO — valleys of the relief
- * (the laplacian) and the feet of towers, fortresses and buildings (`feet`: x, y, r) a little darker.
+ * The heightfield (r8 Part 3): the grid with the terrain of effort (masked: low shores, the massif inland) and the coast's bank,
+ * flattened PADS under towers, fortresses and buildings (base and relief both flattened, so a pad stays flat at every amplitude and
+ * nothing tilts or floats), the gradients, the baked light — valleys darker and ridges lighter (the relief against its neighbourhood
+ * over ~0.35 tower spacings), the feet of things (`feet`: x, y, r) darker — and the camera's smoothed aim.
  */
-export function terrainOf(g: LandGrid, reliefGrid: M3Relief | null, feetDiscs: readonly Disc[]): Terrain {
+export function terrainOf(g: LandGrid, reliefGrid: M3Relief | null, feetDiscs: readonly Disc[], pads: readonly Pad[] = []): Terrain {
   const t0 = nowMs();
-  const { nx, ny, step, depth, base } = g;
+  const { nx, ny, step, depth } = g;
   const n = nx * ny;
-  const relief = new Float32Array(n), ao = new Float32Array(n), grad = new Float32Array(n * 4);
+  const S = reliefGrid?.spacing ?? 120;
+  const relief = new Float32Array(n), massif = new Float32Array(n), ao = new Float32Array(n), grad = new Float32Array(n * 6);
+  const base = g.base.slice();
   for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
     const k = j * nx + i;
-    relief[k] = reliefSample(reliefGrid, g.x0 + i * step, g.y0 + j * step) * reliefMask(depth[k]!);
+    const d = depth[k]!;
+    const x = g.x0 + i * step, y = g.y0 + j * step, mask = reliefMask(d, S * 0.4);
+    relief[k] = reliefSample(reliefGrid, x, y, 'h') * mask;
+    massif[k] = reliefGrid === null ? 0 : reliefSample(reliefGrid, x, y, 'm') * mask + bankOf(d);
   }
   const bx: Box = [g.x0, g.y0, g.x0 + (nx - 1) * step, g.y0 + (ny - 1) * step];
-  const o = { beach: g.beach };
-  /* Gradients (central differences) and AO: valleys of the relief (the laplacian) and the feet of things. */
+  /* Pads: the height at the centre (before any pad), blended out to the slope with a smoothstep. Neighbouring pads overlap (their
+   * blend rings reach into each other), so they are mixed, not applied one after the other: every cell takes the strongest weight
+   * W = max w towards a mean of the pads' centre heights weighted ω = w⁴ / (1 − w) · (foot / (d + foot))⁸ — a pad's flat disc
+   * (w = 1) wins over any neighbour's ring, two flat discs split by the nearer footprint, and the mix stays continuous where rings
+   * meet. Things standing closer than their footprints plus ~2 grid steps cannot both be flat at different heights on this grid:
+   * they share one terrace (the mean of their centre heights). */
+  if (pads.length > 0) {
+    const b0 = base.slice(), r0 = relief.slice(), m0 = massif.slice();
+    const W = new Float32Array(n), sw = new Float64Array(n), sb = new Float64Array(n), sr = new Float64Array(n), sm = new Float64Array(n);
+    const P = pads.length, up = Array.from({ length: P }, (_, i) => i);
+    const root = (i: number): number => { while (up[i] !== i) { up[i] = up[up[i]!]!; i = up[i]!; } return i; };
+    for (let a = 0; a < P; a += 1) for (let b = a + 1; b < P; b += 1) {
+      const pa = pads[a]!, pb = pads[b]!;
+      if (Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) < pa[4] + pb[4] + step * 2.1) up[root(a)] = root(b);
+    }
+    const cs = new Float64Array(P * 4);
+    pads.forEach((p, i) => {
+      const r = root(i) * 4;
+      cs[r] += 1; cs[r + 1] += bilinear(g, b0, p[0], p[1]); cs[r + 2] += bilinear(g, r0, p[0], p[1]); cs[r + 3] += bilinear(g, m0, p[0], p[1]);
+    });
+    for (let pi = 0; pi < P; pi += 1) {
+      const p = pads[pi]!, r = root(pi) * 4;
+      const cb = cs[r + 1]! / cs[r]!, cr = cs[r + 2]! / cs[r]!, cm = cs[r + 3]! / cs[r]!;
+      const R = p[3];
+      const i0 = clamp(Math.floor((p[0] - R - g.x0) / step), 0, nx - 1), i1 = clamp(Math.ceil((p[0] + R - g.x0) / step), 0, nx - 1);
+      const j0 = clamp(Math.floor((p[1] - R - g.y0) / step), 0, ny - 1), j1 = clamp(Math.ceil((p[1] + R - g.y0) / step), 0, ny - 1);
+      for (let j = j0; j <= j1; j += 1) for (let i = i0; i <= i1; i += 1) {
+        const dd = Math.hypot(g.x0 + i * step - p[0], g.y0 + j * step - p[1]);
+        if (dd >= R) continue;
+        const w = 1 - smooth(p[2], R, dd);
+        if (!(w > 0)) continue;
+        const k = j * nx + i, near = p[4] / (dd + p[4]), om = ((w * w * w * w) / (1 - w + 1e-7)) * near ** 8;
+        if (w > W[k]!) W[k] = w;
+        sw[k] += om; sb[k] += om * cb; sr[k] += om * cr; sm[k] += om * cm;
+      }
+    }
+    for (let k = 0; k < n; k += 1) {
+      const w = W[k]!;
+      if (!(w > 0)) continue;
+      const q = sw[k]!;
+      base[k] = base[k]! + (sb[k]! / q - base[k]!) * w;
+      relief[k] = relief[k]! + (sr[k]! / q - relief[k]!) * w;
+      massif[k] = massif[k]! + (sm[k]! / q - massif[k]!) * w;
+    }
+  }
+  /* Gradients (central differences); light: the relief against its blurred neighbourhood, the feet of things. */
   const at = (a: Float32Array, i: number, j: number) => a[clamp(j, 0, ny - 1) * nx + clamp(i, 0, nx - 1)]!;
+  /* The light reads the whole relief at the region levels' weights (hills + massif). */
+  const both = new Float32Array(n);
+  for (let k = 0; k < n; k += 1) both[k] = relief[k]! + massif[k]!;
+  const near = blur(both, nx, ny, Math.max(1, Math.round((0.35 * S) / step / 1.6)));
   const feet = bucketsOf(feetDiscs, bx, 160, 0);
+  let baseMax = -Infinity, reliefMax = 0, massifMax = 0;
   for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
     const k = j * nx + i;
-    grad[k * 4] = (at(base, i + 1, j) - at(base, i - 1, j)) / (2 * step);
-    grad[k * 4 + 1] = (at(base, i, j + 1) - at(base, i, j - 1)) / (2 * step);
-    grad[k * 4 + 2] = (at(relief, i + 1, j) - at(relief, i - 1, j)) / (2 * step);
-    grad[k * 4 + 3] = (at(relief, i, j + 1) - at(relief, i, j - 1)) / (2 * step);
-    const lap = at(relief, i + 1, j) + at(relief, i - 1, j) + at(relief, i, j + 1) + at(relief, i, j - 1) - 4 * relief[k]!;
-    let a = 1 - clamp(lap * 6, 0, 0.22);
+    grad[k * 6] = (at(base, i + 1, j) - at(base, i - 1, j)) / (2 * step);
+    grad[k * 6 + 1] = (at(base, i, j + 1) - at(base, i, j - 1)) / (2 * step);
+    grad[k * 6 + 2] = (at(relief, i + 1, j) - at(relief, i - 1, j)) / (2 * step);
+    grad[k * 6 + 3] = (at(relief, i, j + 1) - at(relief, i, j - 1)) / (2 * step);
+    grad[k * 6 + 4] = (at(massif, i + 1, j) - at(massif, i - 1, j)) / (2 * step);
+    grad[k * 6 + 5] = (at(massif, i, j + 1) - at(massif, i, j - 1)) / (2 * step);
+    /* > 0: lower than around (a valley), < 0: higher (a ridge, a summit). */
+    const v = near[k]! - both[k]!;
+    let a = 1 - clamp(v * 2.6, 0, 0.32);
     const x = bx[0] + i * step, y = bx[1] + j * step;
     const fi = clamp(Math.floor((x - feet.x0) / feet.size), 0, feet.nx - 1), fj = clamp(Math.floor((y - feet.y0) / feet.size), 0, feet.ny - 1);
     for (const f of feet.cells.get(fj * feet.nx + fi) ?? []) {
       const dd = Math.hypot(x - f[0], y - f[1]);
-      if (dd < f[2] * 2) a *= 1 - 0.28 * (1 - smooth(f[2] * 0.8, f[2] * 2, dd));
+      if (dd < f[2] * 2) a *= 1 - 0.24 * (1 - smooth(f[2] * 0.8, f[2] * 2, dd));
     }
     /* The beach slope a little darker under the water line. */
-    if (depth[k]! < -o.beach * 0.5) a *= 0.9;
-    ao[k] = clamp(a, 0.45, 1);
+    if (depth[k]! < -g.beach * 0.5) a *= 0.9;
+    ao[k] = clamp(a, 0.45, 1) + clamp(-v * 1.8, 0, 0.16);
+    baseMax = Math.max(baseMax, base[k]!);
+    reliefMax = Math.max(reliefMax, relief[k]!);
+    massifMax = Math.max(massifMax, massif[k]!);
   }
-  return { ...g, relief, ao, grad, reliefMs: nowMs() - t0 };
+  const R = Math.max(1, Math.round((0.5 * S) / step / 1.6));
+  return {
+    ...g, base, relief, massif, ampRef: reliefGrid?.ampRef ?? 0, ao, grad, aimBase: blur(base, nx, ny, R), aimRel: blur(relief, nx, ny, R), aimMas: blur(massif, nx, ny, R),
+    baseMax, reliefMax, massifMax, reliefMs: nowMs() - t0
+  };
 }
+
+/** The camera's aim height at (x, y): the ground smoothed over about half a tower spacing (no bobbing over every hill and pad). */
+export const aimAt = (t: Terrain, x: number, y: number, amp: number): number => bilinear(t, t.aimBase, x, y) + bilinear(t, t.aimRel, x, y) * amp + bilinear(t, t.aimMas, x, y) * massifAmp(amp, t.ampRef);
 
 /** Land depth at any ground point (the same discs). */
 export const landDepth = (t: LandGrid, x: number, y: number): number => depthIn(t.buckets, x, y);
 
 /**
- * The ground's height at (x, y) with the relief at `amp` — interpolated on the mesh's own two triangles per quad (a, b, c) and
+ * The ground's height at (x, y) with the hills at `amp` (the massif at massifAmp(amp)) — interpolated on the mesh's own two triangles per quad (a, b, c) and
  * (b, d, c), so CPU and GPU agree to float precision.
  */
 export function heightAt(t: Terrain, x: number, y: number, amp: number): number {
   const fx = clamp((x - t.x0) / t.step, 0, t.nx - 1.000001), fy = clamp((y - t.y0) / t.step, 0, t.ny - 1.000001);
   const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
-  const h = (ii: number, jj: number) => { const k = jj * t.nx + ii; return t.base[k]! + t.relief[k]! * amp; };
+  const am = massifAmp(amp, t.ampRef);
+  const h = (ii: number, jj: number) => { const k = jj * t.nx + ii; return t.base[k]! + t.relief[k]! * amp + t.massif[k]! * am; };
   const a = h(i, j), b = h(i + 1, j), c = h(i, j + 1);
   if (u + v <= 1) return a + u * (b - a) + v * (c - a);
   const d = h(i + 1, j + 1);

@@ -21,15 +21,16 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, type P
 import type { T } from '../../../core/i18n';
 import { useMotion } from '../../../ui/motion';
 import {
-  AIM_H, FOV, TILT_DEFAULT, camOfCut, clampCam, compassOf, cutOf, fitCam, flightAt, flightMs, levelOf, limitsOf, matricesOf, orbitCam, panCam, projectGround, rayAt,
-  zoomCam, type Cam3, type CamLimits, type CamMatrices, type CutCam, type Flight, type Viewport
+  AIM_H, FOV, TILT_DEFAULT, aimOf, camOfCut, clampCam, compassOf, cutOf, fitCam, flightAt, flightMs, levelOf, limitsOf, matricesOf, panCam, projectGround, rayAt,
+  zoomAbout, zoomCam, type Cam3, type CamLimits, type CamMatrices, type CutCam, type Flight, type Vec3, type Viewport
 } from './m3Camera';
 import { M3Anim } from './m3Anim';
 import { NO_INSET, fitCamIn, type InsetRef } from './m3Inset';
 import { PRIO, layoutLabels, type LabelCand, type PlacedLabel } from './m3Labels';
 import { detailOf, dprOf, tierOf } from './m3Lod';
-import { TOWER_CAP, groundAt, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
-import { occluded, polyDist, raycast, targetKey, type PickIndex } from './m3Pick';
+import { TOWER_CAP, aimHeight, groundAt, groundTop, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
+import { occluded, polyDist, rayGround, raycast, targetKey, type PickIndex } from './m3Pick';
+import { mouseOrbit, twoFinger, twoModeOf, type Finger, type TwoMode } from './m3Gesture';
 import type {
   Box, M3Badge, M3Button, M3FailReason, M3Level, M3Motion, M3Ready, M3Stats, M3Target, M3Tier, M3Tower, Map3DHandle, Map3DInput, Rgb, ScreenBox
 } from './m3Types';
@@ -102,6 +103,11 @@ interface Gesture {
   moved: number;
   readonly t0: number;
   readonly touch: boolean;
+  /** r8 Part 3: the ground point the gesture holds (x, y, height) — the pivot of a turn, the grabbed point of a pan. */
+  readonly pivot?: Vec3;
+  /** Two fingers: where they started, and the gesture's kind once decided (`m3Gesture.twoModeOf`). */
+  readonly fingers?: readonly [Finger, Finger];
+  mode?: TwoMode | null;
 }
 
 export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, ref) {
@@ -160,8 +166,22 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   const firstCam = (inp: Map3DInput, now: number): Cam3 => {
     const f = P.current.follow ?? P.current.startCut;
     if (f != null) return clamp(camOfCut(f, vp.current), now);
-    return clamp(fitCam(P.current.startBox ?? inp.focusBox ?? inp.box, vp.current, 0, TILT_DEFAULT, 30), now);
+    return clamp(fitCam(P.current.startBox ?? inp.focusBox ?? inp.box, vp.current, 0, TILT_DEFAULT, upNow(now)), now);
   };
+  /** r8 Part 3: how high above the plateau a fitted box reaches (the hills' tops stay in the picture). */
+  const upNow = (now: number): number => { const m = model.current; return m === null ? 30 : 30 + 0.6 * Math.max(0, groundTop(m, anim.current.ampAt(now)) - AIM_H); };
+  /** r8 Part 3: the ground point (x, y, height) under a screen point on a camera, or null (the sky). */
+  const groundPoint = (c: Cam3, sx: number, sy: number): Vec3 | null => {
+    const m = model.current;
+    if (m === null) return null;
+    const amp = ampNow(performance.now()), M = matricesOf(c, vp.current, m.span);
+    const r = rayAt(M, vp.current, sx, sy);
+    const t = rayGround(m.terrain, amp, r.o, r.d, M.far, groundTop(m, amp) + 1);
+    if (t === null) return null;
+    return [r.o[0] + r.d[0] * t, -(r.o[2] + r.d[2] * t), r.o[1] + r.d[1] * t];
+  };
+  /** The pivot of a turn: the ground under (sx, sy), else under the middle of the picture, else the target. */
+  const pivotAt = (c: Cam3, sx: number, sy: number): Vec3 => groundPoint(c, sx, sy) ?? groundPoint(c, vp.current.w / 2, vp.current.h / 2) ?? [c.x, c.y, aimOf(c)];
 
   /* -- The loop ------------------------------------------------------------------------------------------------------------------ */
 
@@ -183,7 +203,8 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     if (m === null || L === null) return c;
     const amp = ampNow(now);
     const solids = m.input.towers.map((tw) => ({ x: tw.x, y: tw.y, r: tw.r, top: groundAt(m, tw.x, tw.y, amp) + heightNow(tw, now) + TOWER_CAP }));
-    return clampCam(c, L, (x, y) => groundAt(m, x, y, amp), solids);
+    /* r8 Part 3: aimed at the smoothed ground (the picture does not move; turns and the compass pivot on the ground). */
+    return clampCam(c, L, (x, y) => groundAt(m, x, y, amp), solids, (x, y) => aimHeight(m, x, y, amp));
   };
 
   const levelCheck = () => {
@@ -554,7 +575,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   const flyTo = (box: Box) => {
     const c = cam.current;
     const yaw = c?.yaw ?? 0, tilt = c?.tilt ?? TILT_DEFAULT;
-    flyToCam(fitCamIn(box, vp.current, P.current.insetRef?.current ?? NO_INSET, yaw, tilt, 30));
+    flyToCam(fitCamIn(box, vp.current, P.current.insetRef?.current ?? NO_INSET, yaw, tilt, upNow(performance.now())));
   };
 
   /** Where a tower's top or a shown lane's middle stands now (viewport px), or null. */
@@ -697,7 +718,9 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
       if (c === null || m === null || L === null) return;
       const r = cv.getBoundingClientRect();
       const k = Math.exp(-Math.max(-120, Math.min(120, e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY)) * 0.0022);
-      setCam(zoomCam(c, vp.current, m.span, L, k, e.clientX - r.left, e.clientY - r.top));
+      /* r8 Part 3: towards the ground under the pointer (it stays under the pointer). */
+      const sx = e.clientX - r.left, sy = e.clientY - r.top, gp = groundPoint(c, sx, sy);
+      setCam(gp === null ? zoomCam(c, vp.current, m.span, L, k, sx, sy) : zoomAbout(c, L, gp, k));
       levelCheck();
     };
     cv.addEventListener('wheel', wheel, { passive: false });
@@ -770,10 +793,12 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     const pts = [...pointers.current.values()];
     if (pts.length >= 2) {
       const a = pts[0]!, b = pts[1]!;
-      gesture.current = { kind: 'two', cam: c, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d0: Math.hypot(b.x - a.x, b.y - a.y), a0: Math.atan2(b.y - a.y, b.x - a.x), moved: 99, t0: performance.now(), touch: true };
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      gesture.current = { kind: 'two', cam: c, x: mx, y: my, d0: Math.hypot(b.x - a.x, b.y - a.y), a0: Math.atan2(b.y - a.y, b.x - a.x), moved: 99, t0: performance.now(), touch: true, pivot: pivotAt(c, mx, my), fingers: [{ x: a.x, y: a.y }, { x: b.x, y: b.y }], mode: null };
     } else {
       const orbit = e.pointerType === 'mouse' && (e.button === 2 || e.ctrlKey || e.shiftKey);
-      gesture.current = { kind: orbit ? 'orbit' : 'pan', cam: c, x, y, d0: 0, a0: 0, moved: 0, t0: performance.now(), touch: e.pointerType !== 'mouse' };
+      /* r8 Part 3: a turn pivots on the ground under the cursor; a pan holds the ground under the finger (at its own height). */
+      gesture.current = { kind: orbit ? 'orbit' : 'pan', cam: c, x, y, d0: 0, a0: 0, moved: 0, t0: performance.now(), touch: e.pointerType !== 'mouse', pivot: orbit ? pivotAt(c, x, y) : groundPoint(c, x, y) ?? undefined };
     }
   };
 
@@ -792,17 +817,18 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
       const pts = [...pointers.current.values()];
       if (pts.length < 2) return;
       const a = pts[0]!, b = pts[1]!;
-      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, d = Math.hypot(b.x - a.x, b.y - a.y), ang = Math.atan2(b.y - a.y, b.x - a.x);
-      let c = orbitCam(g.cam, -(ang - g.a0), (my - g.y) * -0.004);
-      c = zoomCam(c, v, m.span, L, d / Math.max(1, g.d0), g.x, g.y);
-      c = panCam(c, v, m.span, g.x, g.y, mx, my);
-      setCam(c);
+      /* r8 Part 3 (m3Gesture): both fingers up or down together tilt; otherwise turn with the fingers + pinch + pan, about the ground under them. */
+      const f0 = g.fingers, P0 = g.pivot;
+      if (f0 === undefined || P0 === undefined) return;
+      if (g.mode == null) g.mode = twoModeOf(f0[0], f0[1], a, b);
+      if (g.mode == null) return;
+      setCam(twoFinger(g.cam, v, m.span, L, P0, g.mode, f0[0], f0[1], a, b));
       return;
     }
     g.moved = Math.max(g.moved, Math.hypot(x - g.x, y - g.y));
     if (g.moved < 4) return;
-    if (g.kind === 'orbit') setCam(orbitCam(g.cam, (x - g.x) * -0.006, (y - g.y) * 0.004));
-    else setCam(panCam(g.cam, v, m.span, g.x, g.y, x, y));
+    if (g.kind === 'orbit') setCam(mouseOrbit(g.cam, g.pivot ?? [g.cam.x, g.cam.y, aimOf(g.cam)], x - g.x, y - g.y));
+    else setCam(panCam(g.cam, v, m.span, g.x, g.y, x, y, g.pivot?.[2] ?? aimOf(g.cam)));
   };
 
   const onPointerUp = (e: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -812,7 +838,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     if (pointers.current.size > 0) {
       /* One finger left of two: continue as a pan from here. */
       const rest = [...pointers.current.values()][0]!;
-      if (cam.current !== null) gesture.current = { kind: 'pan', cam: cam.current, x: rest.x, y: rest.y, d0: 0, a0: 0, moved: 99, t0: performance.now(), touch: true };
+      if (cam.current !== null) gesture.current = { kind: 'pan', cam: cam.current, x: rest.x, y: rest.y, d0: 0, a0: 0, moved: 99, t0: performance.now(), touch: true, pivot: groundPoint(cam.current, rest.x, rest.y) ?? undefined };
       return;
     }
     gesture.current = null;

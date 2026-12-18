@@ -150,15 +150,15 @@ export function raycast(ix: PickIndex, tr: Terrain, amp: number, hMax: number, o
 }
 
 /**
- * Is a point (three.js space) hidden from the eye — by the terrain or a proxy other than `own`? The last 3 % of the way are not
- * tested (the point sits on its own surface).
+ * Is a point (three.js space) hidden from the eye — by the terrain or a proxy other than `own`? The last bit of the way is not tested
+ * (the point sits on its own surface): 3 % of it, at most 24 world units (far cameras: a hill just in front of a tower still hides it).
  */
 export function occluded(ix: PickIndex, tr: Terrain, amp: number, hMax: number, eye: Vec3, p: Vec3, own?: (q: Proxy) => boolean): boolean {
   const v: Vec3 = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]];
   const L = Math.hypot(v[0], v[1], v[2]);
   if (L < 1e-6) return false;
   const d: Vec3 = [v[0] / L, v[1] / L, v[2] / L];
-  const maxT = L * 0.97;
+  const maxT = L - Math.min(L * 0.03, 24);
   if (rayProxies(ix, eye, d, maxT, own) !== null) return true;
   const g = rayGround(tr, amp, eye, d, maxT, hMax);
   return g !== null && g < maxT;

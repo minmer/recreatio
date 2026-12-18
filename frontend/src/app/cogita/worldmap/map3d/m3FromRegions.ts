@@ -18,19 +18,16 @@ import { islandOf as groundOf } from '../wmIsland';
 import { dueLevel, type Scene } from '../wmScene';
 import { pillarHeight } from '../wmState';
 import { FLAT, MEDIUM, inkOn, tintOf, type RegionLayer } from '../regions/rgDraw';
-import { reliefOf } from '../regions/rgEffort';
+import { spacingOf } from '../regions/rgEffort';
+import { ampOf, reliefField } from './m3Relief';
 import type { Island } from '../regions/rgIsland';
 import { BEACH } from '../wmIsland';
 import type { Box, M3Building, M3Figure, M3Lab, M3Level, M3Region, M3Relief, M3Ribbon, M3Tower, Map3DInput, Rgb } from './m3Types';
 
-/** The classic numbers (WorldPillars): one disc's height, at most 40 discs, a flat stub, the relief's reference and hill height. */
+/** The classic numbers (WorldPillars): one disc's height, at most 40 discs, a flat stub. */
 export const DISC_H = 7;
 export const DISC_MAX = 40;
 const FLAT_H = 2.6;
-const RELIEF_REF = 150;
-/** The relief's height (world units, before the height scale): high at the island and in a region of regions, lower among towers. */
-export const RELIEF_HIGH = 18;
-export const RELIEF_LOW = 10;
 /** A conquered tower: a low plinth this high (world units). */
 const PLINTH = 2;
 
@@ -59,13 +56,17 @@ const RELIEFS = new WeakMap<Scene, { readonly hs: number; readonly r: M3Relief }
 const grey = (c: Rgb, floor: Rgb): Rgb => { const l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; return mix([l, l, l], floor, 0.45); };
 const DUE_STEP = { few: 'few', some: 'some', many: 'many' } as const;
 
-/** The relief of a scene (as the map's ground computes it): per tower a hill as high as its full height. */
+/**
+ * The relief of a scene (r8 Part 3, `m3Relief`): the effort of every tower (its full height) as a massif and a hill of its own, at
+ * the island's tower spacing.
+ */
 export function reliefOfScene(scene: Scene, hs: number): M3Relief {
   const had = RELIEFS.get(scene);
   if (had !== undefined && had.hs === hs) return had.r;
   const e = scene.extent;
   const pts = scene.places.map((p) => ({ x: p.x, y: p.y, h: (pillarHeight(p.own, p.conquered) + Math.min(p.discs.length, DISC_MAX) * DISC_H) * hs }));
-  const r = reliefOf(pts, [e.cx - e.radius - 40, e.cy - e.radius - 40, e.cx + e.radius + 40, e.cy + e.radius + 40], RELIEF_REF * hs);
+  const S = spacingOf(pts), pad = 40 + 2 * S;
+  const r = reliefField(pts, [e.cx - e.radius - pad, e.cy - e.radius - pad, e.cx + e.radius + pad, e.cy + e.radius + pad], S, hs);
   RELIEFS.set(scene, { hs, r });
   return r;
 }
@@ -213,7 +214,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   const focusBox = o.focus === null ? null : boxes.get(o.focus) ?? null;
   return {
     hash: o.island.hash, box, level, focus: o.focus, focusBox, palette: pal,
-    land: g.land, beach: BEACH, relief, reliefAmp: relief === null ? 0 : (layer.level <= 1 && o.chosen === null ? RELIEF_HIGH : RELIEF_LOW) * hs,
+    land: g.land, beach: BEACH, relief, reliefAmp: relief === null ? 0 : ampOf(relief.ampRef, level),
     regions, towers, labs, buildings, ribbons,
     connectors: layer.connectors.map((c) => ({ key: c.key, x: c.x, y: c.y, angle: c.angle, weight: c.weight, dir: c.dir })),
     figures, gather: chain?.tower ?? null, stops: layer.stops, trees: g.trees, start: layer.start, nameBudget: layer.nameBudget,

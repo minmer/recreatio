@@ -20,6 +20,7 @@ import { groundAt, labSize, BUILDING, type M3Model } from '../m3Model';
 import { alongPath, footSlot, smoothPath, type M3Anim } from '../m3Anim';
 import type { M3Motion, M3Palette, M3Tier, Rgb } from '../m3Types';
 import { lightUniforms, mixRgb, setLight } from './m3Kit';
+import { massifAmp } from '../m3Relief';
 import { createBlobs, createGround, createRibbons, type BlobDraw } from './m3Ground';
 import { createTowers, type TowerDraw } from './models/tower';
 import { createFortresses, type FortressDraw } from './models/fortress';
@@ -85,8 +86,8 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
   camera.matrixWorldAutoUpdate = false;
   const U = lightUniforms();
   const ground = createGround(scene, U);
-  const ribbons = createRibbons(scene, U);
-  const blobs = createBlobs(scene);
+  const ribbons = createRibbons(scene, U, ground.hU);
+  const blobs = createBlobs(scene, U, ground.hU);
   const towers = createTowers(scene, U, tier);
   const forts = createFortresses(scene, U, tier);
   const buildings = createBuildings(scene, U);
@@ -130,13 +131,16 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       bgRgb = [pal.sky[0], pal.sky[1], pal.sky[2]];
     }
     U.uFog.value = [f.cam.far * 0.5, f.cam.far * 0.97];
+    /* r8 Part 3: aerial perspective from a little behind the target to four target distances away. */
+    U.uAir.value = [f.cam.dist * 1.05, f.cam.dist * 4.5, pal.dark ? 0.3 : 0.4];
     const amp = anim.ampAt(now);
     U.uAmp.value = amp;
+    U.uAmpM.value = massifAmp(amp, model.terrain.ampRef);
     U.uTime.value = (now % 600000) / 1000;
     U.uSway.value = f.motion === 'full' ? 1 : 0;
     const modelChanged = model !== lastModel;
     if (modelChanged) { ground.update(model, pal, inkOf(pal)); ribbons.update(model, pal); }
-    ground.frame(f.detail.subBorders, f.detail.contours, amp, f.ripple ? 1 : 0);
+    ground.frame(f.detail.subBorders, f.detail.contours, amp, f.ripple ? 1 : 0, model.terrain.ampRef);
     const pxK = (2 * Math.tan((FOV * Math.PI) / 360)) / Math.max(1, vp.h);
     ribbons.frame(pxK);
 

@@ -23,14 +23,41 @@ uniform vec3 uSkyCol;
 uniform vec3 uBounce;
 uniform vec3 uFogCol;
 uniform vec2 uFog;
+uniform vec3 uAir;
 vec3 shade(vec3 c, vec3 n, float ao) {
   float d = max(dot(n, uSun), 0.0);
   vec3 hemi = mix(uBounce, uSkyCol, n.y * 0.5 + 0.5);
   return c * (hemi * ao + uSunCol * d * mix(0.55, 1.0, ao));
 }
 vec3 fogged(vec3 c, vec3 wp) {
-  float f = smoothstep(uFog.x, uFog.y, distance(wp, cameraPosition));
-  return mix(c, uFogCol, f);
+  float dd = distance(wp, cameraPosition);
+  float f = smoothstep(uFog.x, uFog.y, dd);
+  /* r8 Part 3: aerial perspective — what lies far behind the target fades a little towards the sky (hills stand out in layers). */
+  float a = smoothstep(uAir.x, uAir.y, dd) * uAir.z;
+  return mix(c, uFogCol, max(f, a));
+}
+`;
+
+/**
+ * r8 Part 3 — THE GROUND'S HEIGHT ON THE GPU: the heightfield as an RG32F texture (base with pads, relief), the grid's origin and
+ * step, interpolated on the mesh's own two triangles per quad (as `m3Terrain.heightAt`): ribbons and contact shadows drape on it.
+ */
+export const GROUND_H = /* glsl */ `
+uniform float uAmp;
+uniform float uAmpM;
+uniform sampler2D uHeight;
+uniform vec3 uHGrid;
+uniform vec2 uHN;
+float hOf(ivec2 p) { vec3 v = texelFetch(uHeight, p, 0).rgb; return v.x + v.y * uAmp + v.z * uAmpM; }
+float groundH(vec2 g) {
+  vec2 f = clamp((g - uHGrid.xy) / uHGrid.z, vec2(0.0), uHN - 1.001);
+  vec2 ij = floor(f);
+  vec2 uv = f - ij;
+  ivec2 p = ivec2(ij);
+  float ha = hOf(p), hb = hOf(p + ivec2(1, 0)), hc = hOf(p + ivec2(0, 1));
+  if (uv.x + uv.y <= 1.0) return ha + uv.x * (hb - ha) + uv.y * (hc - ha);
+  float hd = hOf(p + ivec2(1, 1));
+  return hd + (1.0 - uv.x) * (hc - hd) + (1.0 - uv.y) * (hb - hd);
 }
 `;
 
@@ -38,10 +65,14 @@ vec3 fogged(vec3 c, vec3 wp) {
 
 export const TERRAIN_VS = /* glsl */ `
 attribute float aRel;
+attribute float aMas;
 attribute float aAo;
 attribute float aDepth;
 attribute vec4 aGrad;
+attribute vec2 aGradM;
 uniform float uAmp;
+uniform float uAmpM;
+uniform float uAoK;
 varying vec3 vW;
 varying vec3 vN;
 varying float vRel;
@@ -49,13 +80,15 @@ varying float vAo;
 varying float vDepth;
 void main() {
   vec3 p = position;
-  p.y += aRel * uAmp;
+  /* r8 Part 3: two channels — the hills × uAmp, the massif (and the coast's bank) × uAmpM. vRel: the relief's height (world units). */
+  float rel = aRel * uAmp + aMas * uAmpM;
+  p.y += rel;
   vec4 w = modelMatrix * vec4(p, 1.0);
   vW = w.xyz;
-  float dx = aGrad.x + aGrad.z * uAmp, dy = aGrad.y + aGrad.w * uAmp;
+  float dx = aGrad.x + aGrad.z * uAmp + aGradM.x * uAmpM, dy = aGrad.y + aGrad.w * uAmp + aGradM.y * uAmpM;
   vN = normalize(vec3(-dx, 1.0, dy));
-  vRel = aRel;
-  vAo = aAo;
+  vRel = rel;
+  vAo = 1.0 + (aAo - 1.0) * uAoK;
   vDepth = aDepth;
   gl_Position = projectionMatrix * viewMatrix * w;
 }
@@ -77,7 +110,10 @@ uniform float uSubK;
 uniform float uContourK;
 uniform float uContourStep;
 uniform float uAmp;
+uniform float uAmpM;
 uniform float uBeach;
+uniform vec3 uRock;
+uniform float uHill;
 varying vec3 vW;
 varying vec3 vN;
 varying float vRel;
@@ -90,12 +126,21 @@ void main() {
   vec4 id = texelFetch(uIds, ti, 0);
   int leaf = int(id.r * 255.0 + 0.5) + 256 * int(id.g * 255.0 + 0.5);
   vec3 tint = leaf == 0 ? uLand : texelFetch(uPal, ivec2(leaf % 256, leaf / 256), 0).rgb;
+  vec3 n = normalize(vN);
+  /* r8 Part 3: steep ground (the coast's bank, the flanks of high hills) shows earth and rock. */
+  float steep = smoothstep(0.32, 0.62, 1.0 - n.y) * smoothstep(1.0, 6.0, vDepth);
+  vec3 col = mix(tint, uRock, steep * 0.55);
   /* Sand: the beach and a strip inland. */
   float sand = 1.0 - smoothstep(-2.0, 7.0, vDepth);
-  vec3 col = mix(tint, uSand, sand);
+  col = mix(col, uSand, sand);
   /* Wet sand under the water line darker. */
   col *= mix(1.0, 0.82, 1.0 - smoothstep(-uBeach, -uBeach * 0.4, vDepth));
-  col *= 1.0 + 0.07 * vRel;
+  /* Hillshade from a low sun (same azimuth as the sun, 30° high): flat ground keeps its colour, slopes towards it lighter, away darker. */
+  vec2 hz = normalize(uSun.xz + vec2(1e-5));
+  vec3 L = vec3(hz.x * 0.866, 0.5, hz.y * 0.866);
+  col *= clamp(1.0 + uHill * (dot(n, L) - L.y), 0.5, 1.4);
+  /* Baked light: valleys darker (AO), ridges and summits lighter. */
+  col *= 1.0 + max(vAo - 1.0, 0.0) * 1.3;
   float px = max(fwidth(g.x), fwidth(g.y));
   if (vDepth > 1.0) {
     vec4 b = texture(uBorders, uv);
@@ -108,15 +153,18 @@ void main() {
     col = mix(col, uBorderSub, aSub * 0.42 * land);
     col = mix(col, uBorderTop, aTop * 0.7 * land);
   }
-  /* Contour lines of the terrain of effort. */
-  if (uContourK > 0.0 && vRel > 0.01 && uAmp > 0.5) {
-    float h = vRel * uAmp / uContourStep;
+  /* Contour lines of the terrain of effort: a fixed height interval (they bunch on slopes and spread on plateaus); every 4th an index line. */
+  if (uContourK > 0.0 && vRel > 0.3 && uAmp > 0.5) {
+    float h = vRel / uContourStep;
     float f = fract(h);
-    float d = min(f, 1.0 - f) / max(fwidth(h), 1e-4);
-    float a = (1.0 - smoothstep(0.4, 1.4, d)) * uContourK * smoothstep(0.01, 0.08, vRel);
-    col = mix(col, uBorderSub, a * 0.32);
+    float fw = max(fwidth(h), 1e-4);
+    float d = min(f, 1.0 - f) / fw;
+    float major = 1.0 - step(0.5, abs(mod(floor(h + 0.5), 4.0)));
+    float w = mix(0.45, 0.95, major);
+    float a = (1.0 - smoothstep(w, w + 1.0, d)) * uContourK * smoothstep(0.3, 3.0, vRel);
+    col = mix(col, uBorderSub, a * mix(0.3, 0.5, major));
   }
-  vec3 c = shade(col, normalize(vN), vAo);
+  vec3 c = shade(col, n, min(vAo, 1.0));
   gl_FragColor = vec4(fogged(c, vW), 1.0);
 }
 `;
@@ -170,12 +218,11 @@ void main() {
 /* -- Ribbons ------------------------------------------------------------------------------------------------------------------------ */
 
 export const RIBBON_VS = /* glsl */ `
-attribute float aRel;
+${GROUND_H}
 attribute vec2 aSideDir;
 attribute vec4 aStyle;
 attribute vec4 aCol;
 attribute float aAlong;
-uniform float uAmp;
 uniform float uPxK;
 varying float vAlong;
 varying float vSide;
@@ -183,13 +230,17 @@ varying vec4 vStyle;
 varying vec4 vCol;
 varying vec3 vW;
 void main() {
-  vec3 c = position;
-  c.y += aRel * uAmp;
+  /* r8 Part 3: position = (x, lift, −y); both edges drape on the ground itself (no edge sinks into a side slope or floats). */
+  vec3 c = vec3(position.x, groundH(vec2(position.x, -position.z)) + position.y, position.z);
   vec4 vc = viewMatrix * modelMatrix * vec4(c, 1.0);
   float px = max(-vc.z, 1.0) * uPxK;
   float side = aStyle.w;
   float half_ = max(aStyle.y * 0.5, px * aCol.a);
   vec3 p = c + vec3(aSideDir.x, 0.0, -aSideDir.y) * half_ * side;
+  /* Between its vertices a strip is straight while the ground bends: a little more lift where the ground is steep. */
+  vec2 gq = vec2(p.x, -p.z);
+  float hq = groundH(gq), sx = groundH(gq + vec2(uHGrid.z, 0.0)) - hq, sy = groundH(gq + vec2(0.0, uHGrid.z)) - hq;
+  p.y = hq + position.y + 0.35 * length(vec2(sx, sy));
   vec4 w = modelMatrix * vec4(p, 1.0);
   vW = w.xyz;
   vAlong = aAlong;
@@ -381,12 +432,15 @@ void main() {
 /* -- Blob shadows and halos ------------------------------------------------------------------------------------------------------- */
 
 export const BLOB_VS = /* glsl */ `
+${GROUND_H}
 attribute vec4 aCol;
 varying vec2 vP;
 varying vec4 vCol;
 varying vec3 vW;
 void main() {
   vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
+  /* r8 Part 3: draped on the ground (a halo on a slope neither sinks nor floats). */
+  w.y = groundH(vec2(w.x, -w.z)) + 0.25;
   vW = w.xyz;
   vP = position.xz;
   vCol = aCol;

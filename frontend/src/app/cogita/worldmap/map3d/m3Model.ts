@@ -11,8 +11,9 @@
  */
 
 import type { Box, M3Building, M3Lab, M3Target, M3Tier, M3Tower, Map3DInput } from './m3Types';
-import { heightAt, landGridOf, regionRaster, shoreRaster, terrainOf, type Disc, type LandGrid, type RegionRaster, type Terrain } from './m3Terrain';
+import { aimAt, heightAt, landGridOf, regionRaster, shoreRaster, terrainOf, type Disc, type LandGrid, type Pad, type RegionRaster, type Terrain } from './m3Terrain';
 import { pickIndex, type PickIndex, type Proxy } from './m3Pick';
+import { massifAmp } from './m3Relief';
 import { rasterSize, terrainTarget } from './m3Lod';
 
 /** The cap over a tower's body (world units). */
@@ -38,8 +39,10 @@ export interface M3Model {
   readonly towers: ReadonlyMap<string, M3Tower>;
   /** Trees that do not stand on a tower, fortress or building (x, y, size). */
   readonly trees: readonly Disc[];
-  /** Highest relief value (0–1) on the grid. */
+  /** Highest relief value (0 … ~1) on the grid. */
   readonly reliefMax: number;
+  /** The pads' and feet's signature (`padsOf`): the terrain is reused while it and the relief key stay. */
+  readonly padKey: string;
   /** Ground boxes of the top regions with parts and of the deepest regions (padded as the map pads them) — the level steps. */
   readonly typical: { readonly tops: readonly Box[]; readonly leaves: readonly Box[] };
   /** Build times (ms) for the measurements. */
@@ -55,6 +58,31 @@ function feetOf(i: Map3DInput): Disc[] {
   for (const l of i.labs) out.push([l.x, l.y, (l.big ? LAB.big.half : LAB.small.half) * 1.2]);
   for (const b of i.buildings) out.push([b.x, b.y, BUILDING[b.kind].half]);
   return out;
+}
+
+/**
+ * r8 Part 3 — the pads: a footprint (a tower's plate 1.12 r, a fortress's corners, a building's corners), a flat radius that covers
+ * the footprint plus one grid triangle (every mesh triangle that touches the footprint lies wholly in the flat — so the footprint is
+ * flat on the mesh itself, at any grid step), and a radius where the pad has blended into the slope. The campfire (it moves with the
+ * chosen tower) gets none. `step`: the terrain grid's step.
+ */
+export function padsOf(i: Map3DInput, step: number): Pad[] {
+  const out: Pad[] = [];
+  const pad = (x: number, y: number, foot: number, extra: number) => { const flat = Math.max(foot + extra, foot + step * 1.42 + 1); out.push([x, y, flat, flat + Math.max(foot + 8, step * 1.5) * 1.7, foot]); };
+  for (const t of i.towers) pad(t.x, t.y, t.r * 1.12, 4);
+  for (const l of i.labs) { const s = l.big ? LAB.big : LAB.small; pad(l.x, l.y, s.half * 1.45, 3); }
+  for (const b of i.buildings) { if (b.kind === 'campfire') continue; pad(b.x, b.y, BUILDING[b.kind].half * 1.45, 2); }
+  return out;
+}
+
+/** A short signature of the pads and feet (the terrain is rebuilt only when it changes). */
+function padKey(i: Map3DInput): string {
+  let h = i.towers.length * 7919 + i.labs.length * 104729;
+  const add = (x: number, y: number, r: number) => { h = (h * 31 + Math.round(x) * 7 + Math.round(y) * 13 + Math.round(r * 10)) % 2147483647; };
+  for (const t of i.towers) add(t.x, t.y, t.r);
+  for (const l of i.labs) add(l.x, l.y, l.big ? 2 : 1);
+  for (const b of i.buildings) if (b.kind !== 'campfire') add(b.x, b.y, BUILDING[b.kind].half);
+  return h.toString(36);
 }
 
 /** Trees clear of every footprint (towers r + 6, fortresses, buildings). */
@@ -103,14 +131,14 @@ export function modelOf(input: Map3DInput, tier: M3Tier, prev: M3Model | null): 
   const grid = sameLayout ? prev.grid : landGridOf({ box: input.box, land: input.land, beach: input.beach, target: terrainTarget(tier) });
   const raster = sameLayout && prev.input.regions.every((r, k) => r.rings === input.regions[k]!.rings)
     ? prev.raster : regionRaster(input.regions, [grid.x0, grid.y0, grid.x0 + (grid.nx - 1) * grid.step, grid.y0 + (grid.ny - 1) * grid.step], rasterSize(tier));
-  const sameRelief = sameLayout && keyOfRelief(prev.input) === keyOfRelief(input) && prev.input.towers.length === input.towers.length;
-  const terrain = sameRelief ? prev.terrain : terrainOf(grid, input.relief, feetOf(input));
+  const pk = padKey(input);
+  const sameRelief = sameLayout && keyOfRelief(prev.input) === keyOfRelief(input) && prev.padKey === pk;
+  const terrain = sameRelief ? prev.terrain : terrainOf(grid, input.relief, feetOf(input), padsOf(input, grid.step));
   const shore = sameLayout ? prev.shore : shoreRaster(grid, [grid.x0, grid.y0, grid.x0 + (grid.nx - 1) * grid.step, grid.y0 + (grid.ny - 1) * grid.step], tier === 'phone' ? 256 : 384);
-  let reliefMax = 0;
-  if (sameRelief) reliefMax = prev.reliefMax; else for (let k = 0; k < terrain.relief.length; k += 1) reliefMax = Math.max(reliefMax, terrain.relief[k]!);
+  const reliefMax = terrain.reliefMax;
   const span = Math.max(input.box[2] - input.box[0], input.box[3] - input.box[1], 1);
   return {
-    input, tier, grid, terrain, raster, shore, span, towers: new Map(input.towers.map((t) => [t.id, t] as const)),
+    input, tier, grid, terrain, raster, shore, span, padKey: pk, towers: new Map(input.towers.map((t) => [t.id, t] as const)),
     trees: prev !== null && prev.input.trees === input.trees && prev.input.towers.length === input.towers.length && sameLayout ? prev.trees : treesOf(input),
     reliefMax, typical: sameLayout ? prev.typical : typicalBoxes(input.regions), ms: { grid: sameLayout ? 0 : grid.ms, terrain: sameRelief ? 0 : terrain.reliefMs, raster: raster === prev?.raster ? 0 : raster.ms }
   };
@@ -118,6 +146,10 @@ export function modelOf(input: Map3DInput, tier: M3Tier, prev: M3Model | null): 
 
 /** The ground's height at a point with the relief at `amp`. */
 export const groundAt = (m: M3Model, x: number, y: number, amp: number): number => heightAt(m.terrain, x, y, amp);
+/** The camera's aim height (the ground smoothed) at a point. */
+export const aimHeight = (m: M3Model, x: number, y: number, amp: number): number => aimAt(m.terrain, x, y, amp);
+/** The highest the ground reaches at `amp` (rays start below it). */
+export const groundTop = (m: M3Model, amp: number): number => m.terrain.baseMax + m.reliefMax * amp + m.terrain.massifMax * massifAmp(amp, m.terrain.ampRef) + 1;
 
 /** A lab's footprint size. */
 export const labSize = (l: M3Lab) => (l.big ? LAB.big : LAB.small);
@@ -150,7 +182,7 @@ export function proxiesOf(m: M3Model, heightOf: (t: M3Tower) => number, amp: num
     if (!b.pick || b.target === null) continue;
     items.push({ kind: 'box', target: b.target as M3Target, x: b.x, y: b.y, hx: s.half, hy: s.half, h0: foot - 2, h1: foot + s.h });
   }
-  /* The terrain's own top (relief at amp) — rays start marching below it. */
-  hMax = Math.max(hMax, 6 + m.reliefMax * amp + 2);
+  /* The terrain's own top (base with pads, relief at amp) — rays start marching below it. */
+  hMax = Math.max(hMax, groundTop(m, amp) + 1);
   return { index: pickIndex(items), hMax };
 }

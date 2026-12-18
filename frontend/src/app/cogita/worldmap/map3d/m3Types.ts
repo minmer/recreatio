@@ -174,8 +174,15 @@ export interface M3Stop {
   readonly missing?: boolean; readonly colour: Rgb;
 }
 
-/** The terrain of effort: heights 0–1 on a grid (`rgEffort.ReliefGrid`). */
-export interface M3Relief { readonly x0: number; readonly y0: number; readonly cell: number; readonly nx: number; readonly ny: number; readonly h: Float32Array; readonly key: string }
+/**
+ * The terrain of effort on a grid (`m3Relief.reliefField`, r8 Part 3): two channels, `h` the hills (one per tower) and `m` the massif
+ * (the smoothed effort), each 0 … ~0.5; the tower spacing it was built for, the reference amplitude (world units: the hills' and the
+ * massif's amplitude at the region levels) and the highest amplitude any level gives a channel (culling bounds).
+ */
+export interface M3Relief {
+  readonly x0: number; readonly y0: number; readonly cell: number; readonly nx: number; readonly ny: number; readonly h: Float32Array; readonly key: string;
+  readonly m: Float32Array; readonly spacing: number; readonly ampRef: number; readonly ampMax: number;
+}
 
 export interface Map3DInput {
   /** The layout hash: the same hash, the same geometry (cached). */
@@ -190,7 +197,7 @@ export interface Map3DInput {
   readonly land: readonly (readonly [number, number, number])[];
   readonly beach: number;
   readonly relief: M3Relief | null;
-  /** How high the relief stands (world units) — eased towards. */
+  /** How high the relief's hills stand (world units) — eased towards; the massif's height follows from it (`m3Relief.massifAmp`). */
   readonly reliefAmp: number;
   readonly regions: readonly M3Region[];
   readonly towers: readonly M3Tower[];

@@ -32,6 +32,8 @@ export * as Lod from './map3d/m3Lod';
 export * as Terrain from './map3d/m3Terrain';
 export * as Anim from './map3d/m3Anim';
 export * as Model from './map3d/m3Model';
+export * as Gesture from './map3d/m3Gesture';
+export * as Relief from './map3d/m3Relief';
 export { map3DInputOf } from './map3d/m3FromRegions';
 export { PerspectiveCamera, Vector3 } from 'three';
 import { generatedWorld, fakeLearner } from './wmFixtures';
@@ -111,7 +113,7 @@ await build({
   define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }
 });
 const X = await import(pathToFileURL(join(workspace, 'm3.js')).href);
-const { Cam, Pick, Labels, Lod, Terrain, Anim, Model } = X;
+const { Cam, Pick, Labels, Lod, Terrain, Anim, Model, Gesture, Relief } = X;
 
 let failed = 0;
 let passed = 0;
@@ -188,7 +190,9 @@ for (const NP of [86, 600]) {
   check(`builder ${NP}: ribbons are polylines with a width; lanes only below the island level`, [isl, leaf, levels.tower].every((i) => i.ribbons.every((r) => r.points.length >= 4 && r.points.length % 2 === 0 && r.width > 0)) && !isl.ribbons.some((r) => r.kind === 'lane'));
   const allLabs = [isl, levels.top, leaf, levels.tower].flatMap((i) => i.labs);
   check(`builder ${NP}: labs from the layer (seals ≥ 1, broken ≤ seals)`, allLabs.length > 0 && allLabs.every((l) => l.seals >= 1 && l.broken <= l.seals), `${allLabs.length}`);
-  check(`builder ${NP}: the relief is high at the island, lower close up`, isl.relief !== null && isl.reliefAmp > levels.tower.reliefAmp);
+  /* r8 Part 3: at the island the massif rises (the island's shape) while the single hills calm down; among towers both at the reference. */
+  const am = (i) => Relief.massifAmp(i.reliefAmp, i.relief.ampRef);
+  check(`builder ${NP}: the relief — island: massif ${(am(isl) / isl.relief.ampRef).toFixed(2)} × A, hills ${(isl.reliefAmp / isl.relief.ampRef).toFixed(2)} × A; close up both 1 × A (A = ${isl.relief.ampRef.toFixed(0)} = 0.75 × spacing ${isl.relief.spacing.toFixed(0)})`, isl.relief !== null && am(isl) > am(levels.tower) * 1.5 && isl.reliefAmp < levels.tower.reliefAmp && Math.abs(levels.tower.reliefAmp - isl.relief.ampRef) < 1e-6 && Math.abs(am(levels.tower) - isl.relief.ampRef) < 1e-6 && Math.abs(isl.relief.ampRef - 0.75 * isl.relief.spacing) < 1e-6);
   check(`builder ${NP}: the focused region's box contains its towers`, leaf.focusBox !== null && [...focusTowers].every((id) => { const t = leaf.towers.find((q) => q.id === id); return t.x >= leaf.focusBox[0] - 1 && t.x <= leaf.focusBox[2] + 1 && t.y >= leaf.focusBox[1] - 1 && t.y <= leaf.focusBox[3] + 1; }));
   check(`builder ${NP}: fast enough (${ms.toFixed(1)} ms per input)`, ms < 400);
   const m = Model.modelOf(leaf, 'desktop', null);
@@ -204,34 +208,127 @@ for (const NP of [86, 600]) {
   const { model: m } = worlds[86];
   const vp = { w: 390, h: 640 };
   const L = Cam.limitsOf(m.input.box, vp, m.typical);
-  const solids = m.input.towers.map((t) => ({ x: t.x, y: t.y, r: t.r, top: Model.groundAt(m, t.x, t.y, 10) + t.height + 1 }));
-  const ground = (x, y) => Model.groundAt(m, x, y, 10);
-  let bad = 0, inside = 0;
+  const amp = m.input.reliefAmp;
+  const solids = m.input.towers.map((t) => ({ x: t.x, y: t.y, r: t.r, top: Model.groundAt(m, t.x, t.y, amp) + t.height + 1 }));
+  const ground = (x, y) => Model.groundAt(m, x, y, amp);
+  const aim = (x, y) => Model.aimHeight(m, x, y, amp);
+  /* r8 (owner): more freedom — tilt 12°–88°, closer than before (22), out to 2.4 × the island, the target a little past the edge. */
+  check('limits (r8): tilt 12°–88°, distance 22 … 2.4 × the island fit, compass back to 52°', Math.abs(Cam.TILT_MIN - 12 * DEG) < 1e-9 && Math.abs(Cam.TILT_MAX - 88 * DEG) < 1e-9 && L.minDist === 22 && Math.abs(L.maxDist / L.islandDist - 2.4) < 1e-9 && Math.abs(Cam.compassOf({ x: 0, y: 0, dist: 100, yaw: 1, tilt: 0.3 }).tilt - 52 * DEG) < 1e-9);
+  let bad = 0, inside = 0, offIsland = 0;
+  const wFit = Math.max(L.box[2] - L.box[0], L.box[3] - L.box[1]);
   for (let k = 0; k < 400; k += 1) {
-    const c = { x: m.input.box[0] - 800 + rnd() * 3000, y: m.input.box[1] - 800 + rnd() * 3000, dist: rnd() * L.maxDist * 2, yaw: rnd() * 7 - 3.5, tilt: rnd() * Math.PI / 2 };
-    const o = Cam.clampCam(c, L, ground, solids);
+    const c = { x: m.input.box[0] - 800 + rnd() * 3000, y: m.input.box[1] - 800 + rnd() * 3000, dist: rnd() * L.maxDist * 2, yaw: rnd() * 7 - 3.5, tilt: rnd() * Math.PI / 2, h: rnd() * 200 - 50 };
+    const o = Cam.clampCam(c, L, ground, solids, aim);
     const [ex, ey, eh] = Cam.eyeGround(o);
+    const over = Cam.overshootOf(L, o.dist);
     if (o.tilt < Cam.TILT_MIN - 1e-9 || o.tilt > Cam.TILT_MAX + 1e-9 || o.dist < L.minDist - 1e-9 || o.dist > L.maxDist + 1e-9) bad += 1;
-    if (o.x < L.box[0] || o.x > L.box[2] || o.y < L.box[1] || o.y > L.box[3]) bad += 1;
+    if (o.x < L.box[0] - over - 1e-6 || o.x > L.box[2] + over + 1e-6 || o.y < L.box[1] - over - 1e-6 || o.y > L.box[3] + over + 1e-6) bad += 1;
+    if (over > 0.5 * wFit + 1e-6 || over > 0.3 * o.dist + 1e-6) offIsland += 1;
     if (o.dist < L.maxDist - 1e-6 && eh < ground(ex, ey) + 8 - 1e-6) bad += 1;
     if (o.dist < L.maxDist - 1e-6 && solids.some((s) => Math.hypot(ex - s.x, ey - s.y) < s.r && eh < s.top)) inside += 1;
   }
-  check('clampCam: tilt 30°–65°, distance bounds, target on the island, eye above the ground (400 cameras)', bad === 0, `${bad}`);
+  check('clampCam: tilt 12°–88°, distance bounds, target on the island or a little past it, eye above the ground (400 cameras, aimed)', bad === 0, `${bad}`);
+  check('clampCam: the target leaves the island by at most half its side and 0.3 × the distance (the island stays in the picture)', offIsland === 0, `${offIsland}`);
   check('clampCam: the eye never inside a tower', inside === 0, `${inside}`);
+  /* The new extremes: tilt 12° close to the highest hill, 88° straight down onto a tower, from the closest distance. */
+  {
+    let hx = 0, hy = 0, hh = -Infinity;
+    for (let k = 0; k < 3000; k += 1) { const x = m.input.box[0] + rnd() * (m.input.box[2] - m.input.box[0]), y = m.input.box[1] + rnd() * (m.input.box[3] - m.input.box[1]); const h = ground(x, y); if (h > hh) { hh = h; hx = x; hy = y; } }
+    let worst = Infinity, inT = 0;
+    for (const yaw of [0, 1.3, 2.6, -2]) for (const off of [-140, -70, 0, 70]) {
+      const lo = Cam.clampCam({ x: hx + Math.sin(yaw) * off, y: hy + Math.cos(yaw) * off, dist: 22, yaw, tilt: 12 * DEG }, L, ground, solids, aim);
+      const e = Cam.eyeGround(lo);
+      worst = Math.min(worst, e[2] - ground(e[0], e[1]));
+      const t = m.input.towers[Math.floor(rnd() * m.input.towers.length)];
+      const top = Cam.clampCam({ x: t.x, y: t.y, dist: 22, yaw, tilt: 88 * DEG }, L, ground, solids, aim);
+      const f = Cam.eyeGround(top);
+      if (solids.some((s) => Math.hypot(f[0] - s.x, f[1] - s.y) < s.r && f[2] < s.top)) inT += 1;
+      worst = Math.min(worst, f[2] - ground(f[0], f[1]));
+    }
+    check(`extremes: tilt 12° beside the highest hill (${hh.toFixed(0)}) and 88° over towers at the closest distance — the eye stays ≥ 8 above the ground, never inside a tower`, worst >= 8 - 1e-6 && inT === 0, `lowest ${worst.toFixed(2)}, inside ${inT}`);
+  }
+  /* reaim: the same picture with the target on the ground. */
+  {
+    let worst = 0, onGround = 0;
+    for (let k = 0; k < 60; k += 1) {
+      const c = { x: m.input.box[0] + rnd() * (m.input.box[2] - m.input.box[0]), y: m.input.box[1] + rnd() * (m.input.box[3] - m.input.box[1]), dist: 200 + rnd() * 2000, yaw: rnd() * 6 - 3, tilt: (15 + rnd() * 70) * DEG };
+      const r = Cam.reaim(c, aim);
+      const A = Cam.matricesOf(c, vp, m.span), B = Cam.matricesOf(r, vp, m.span);
+      for (let i = 0; i < 5; i += 1) {
+        const p = Cam.to3(c.x + (rnd() - 0.5) * 400, c.y + (rnd() - 0.5) * 400, rnd() * 80);
+        const a = Cam.projectM(A, vp, p), b = Cam.projectM(B, vp, p);
+        if (a.w > 0) worst = Math.max(worst, Math.hypot(a.x - b.x, a.y - b.y));
+      }
+      if (Math.abs(Cam.aimOf(r) - aim(r.x, r.y)) < 0.5) onGround += 1;
+    }
+    check('reaim: the picture does not move (60 cameras, < 1e-6 px) and the target lands on the aim height', worst < 1e-6 && onGround >= 58, `${worst} px, ${onGround}/60`);
+  }
   let panErr = 0, zoomErr = 0;
   for (let k = 0; k < 60; k += 1) {
-    const c = Cam.clampCam({ x: rnd() * 200, y: rnd() * 200 - 400, dist: 300 + rnd() * 1500, yaw: rnd() * 6 - 3, tilt: Cam.TILT_MIN + rnd() * 0.5 }, L);
+    const c = Cam.clampCam({ x: rnd() * 200, y: rnd() * 200 - 400, dist: 300 + rnd() * 1500, yaw: rnd() * 6 - 3, tilt: 30 * DEG + rnd() * 0.5 }, L, ground, solids, aim);
     const fx = 100 + rnd() * 190, fy = 300 + rnd() * 300, tx = fx + rnd() * 80 - 40, ty = fy + rnd() * 80 - 40;
-    const g0 = Cam.groundUnder(Cam.matricesOf(c, vp, m.span), vp, fx, fy);
+    const g0 = Cam.groundUnder(Cam.matricesOf(c, vp, m.span), vp, fx, fy, Cam.aimOf(c));
     const p = Cam.panCam(c, vp, m.span, fx, fy, tx, ty);
-    const g1 = Cam.groundUnder(Cam.matricesOf(p, vp, m.span), vp, tx, ty);
+    const g1 = Cam.groundUnder(Cam.matricesOf(p, vp, m.span), vp, tx, ty, Cam.aimOf(c));
     if (g0 !== null && g1 !== null) panErr = Math.max(panErr, Math.hypot(g0[0] - g1[0], g0[1] - g1[1]));
     const z = Cam.zoomCam(c, vp, m.span, L, 1.3, fx, fy);
-    const h1 = Cam.groundUnder(Cam.matricesOf(z, vp, m.span), vp, fx, fy);
+    const h1 = Cam.groundUnder(Cam.matricesOf(z, vp, m.span), vp, fx, fy, Cam.aimOf(c));
     if (g0 !== null && h1 !== null) zoomErr = Math.max(zoomErr, Math.hypot(g0[0] - h1[0], g0[1] - h1[1]));
   }
   check('pan keeps the ground point under the finger', panErr < 1e-6, `${panErr}`);
   check('zoom keeps the ground point under the pointer', zoomErr < 1e-6, `${zoomErr}`);
+  /* r8: the pivot — turning, tilting and pinching about a ground point keep it where it is on the screen (mouse and two fingers). */
+  {
+    let worst = 0, n = 0;
+    for (let k = 0; k < 80; k += 1) {
+      const c = Cam.clampCam({ x: rnd() * 400 - 200, y: rnd() * 400 - 600, dist: 150 + rnd() * 1500, yaw: rnd() * 6 - 3, tilt: (20 + rnd() * 60) * DEG }, L, ground, solids, aim);
+      const sx = 40 + rnd() * (vp.w - 80), sy = 60 + rnd() * (vp.h - 120);
+      const M0 = Cam.matricesOf(c, vp, m.span), r = Cam.rayAt(M0, vp, sx, sy);
+      const t = Pick.rayGround(m.terrain, amp, r.o, r.d, M0.far, Model.groundTop(m, amp) + 1);
+      if (t === null) continue;
+      const P = [r.o[0] + r.d[0] * t, -(r.o[2] + r.d[2] * t), r.o[1] + r.d[1] * t];
+      const dx = rnd() * 300 - 150, dy = rnd() * 200 - 100;
+      const o = Gesture.mouseOrbit(c, P, dx, dy);
+      const tilted = Math.abs(o.tilt - c.tilt - dy * Gesture.ORBIT_TILT) > 1e-9; // reached a tilt limit: still a rigid turn
+      const after = Cam.clampCam(o, { ...L, minDist: 1, maxDist: 1e9 }, () => -1e9, [], aim);
+      const q = Cam.projectM(Cam.matricesOf(after, vp, m.span), vp, Cam.to3(P[0], P[1], P[2]));
+      worst = Math.max(worst, Math.hypot(q.x - sx, q.y - sy)); n += 1;
+      void tilted;
+      const f0 = [{ x: sx - 40, y: sy }, { x: sx + 40, y: sy }], tw = rnd() - 0.5, sc = 0.7 + rnd() * 0.6;
+      const f1 = [{ x: sx - 40 * sc * Math.cos(tw), y: sy - 40 * sc * Math.sin(tw) }, { x: sx + 40 * sc * Math.cos(tw), y: sy + 40 * sc * Math.sin(tw) }];
+      const two = Cam.clampCam(Gesture.twoFinger(c, vp, m.span, { ...L, minDist: 1, maxDist: 1e9 }, P, 'free', f0[0], f0[1], f1[0], f1[1]), { ...L, minDist: 1, maxDist: 1e9 }, () => -1e9, [], aim);
+      const q2 = Cam.projectM(Cam.matricesOf(two, vp, m.span), vp, Cam.to3(P[0], P[1], P[2]));
+      worst = Math.max(worst, Math.hypot(q2.x - sx, q2.y - sy));
+    }
+    check(`pivot: a mouse orbit and a two-finger turn + pinch keep the ground point under the cursor / fingers (${n} gestures, < 1 px)`, n > 50 && worst < 1, `${worst.toFixed(4)} px`);
+  }
+  /* r8: directions — one rule for mouse and touch. */
+  {
+    const c = Cam.clampCam({ x: 0, y: -300, dist: 700, yaw: 0.4, tilt: 45 * DEG }, L, ground, solids, aim);
+    const P = [c.x, c.y, Cam.aimOf(c)];
+    const down = Gesture.mouseOrbit(c, P, 0, 60), up = Gesture.mouseOrbit(c, P, 0, -60);
+    const a0 = { x: 150, y: 300 }, b0 = { x: 250, y: 300 };
+    const mode = Gesture.twoModeOf(a0, b0, { x: 150, y: 340 }, { x: 250, y: 341 });
+    const tdown = Gesture.twoFinger(c, vp, m.span, L, P, mode ?? 'free', a0, b0, { x: 150, y: 340 }, { x: 250, y: 341 });
+    check('direction: drag DOWN looks more from above, drag UP more from the side — mouse and two fingers alike', down.tilt > c.tilt && up.tilt < c.tilt && mode === 'tilt' && tdown.tilt > c.tilt);
+    const M0 = Cam.matricesOf(c, vp, m.span);
+    const pv = Cam.projectM(M0, vp, Cam.to3(...P));
+    /* A ground point below the pivot on the screen (the near side): a drag to the right moves it to the right. */
+    const near = Cam.groundUnder(M0, vp, pv.x, pv.y + 120, P[2]);
+    const right = Gesture.mouseOrbit(c, P, 40, 0);
+    const nb = Cam.projectM(Cam.matricesOf(right, vp, m.span), vp, Cam.to3(near[0], near[1], P[2]));
+    check('direction: a mouse orbit drag to the right moves the near side of the ground to the right (grabbing a turntable at its near rim)', nb.x > pv.x + 5, `${(nb.x - pv.x).toFixed(1)} px`);
+    /* Twist clockwise on the screen (y down): a point right of the fingers' middle moves down — the picture turns with the fingers. */
+    const side = Cam.groundUnder(M0, vp, pv.x + 100, pv.y, P[2]);
+    const f0 = [{ x: pv.x - 50, y: pv.y }, { x: pv.x + 50, y: pv.y }], k = 0.3;
+    const f1 = [{ x: pv.x - 50 * Math.cos(k), y: pv.y - 50 * Math.sin(k) }, { x: pv.x + 50 * Math.cos(k), y: pv.y + 50 * Math.sin(k) }];
+    check('two fingers: a twist that is not a parallel vertical move is a free gesture', Gesture.twoModeOf(f0[0], f0[1], f1[0], f1[1]) === 'free');
+    const tw = Gesture.twoFinger(c, vp, m.span, L, P, 'free', f0[0], f0[1], f1[0], f1[1]);
+    const sb = Cam.projectM(Cam.matricesOf(tw, vp, m.span), vp, Cam.to3(side[0], side[1], P[2]));
+    check('direction: a clockwise twist turns the picture clockwise (the map follows the fingers)', sb.y > pv.y + 5, `${(sb.y - pv.y).toFixed(1)} px`);
+    const pinch = Gesture.twoFinger(c, vp, m.span, L, P, 'free', f0[0], f0[1], { x: pv.x - 80, y: pv.y }, { x: pv.x + 80, y: pv.y });
+    check('two fingers: spreading them zooms in towards the point between them', pinch.dist < c.dist * 0.7);
+  }
   const o = Cam.orbitCam({ x: 0, y: 0, dist: 500, yaw: 3, tilt: 1 }, 0.5, 2);
   check('orbit wraps the yaw and clamps the tilt', o.tilt === Cam.TILT_MAX && o.yaw > -Math.PI && o.yaw < Math.PI);
   const a = { x: 0, y: 0, dist: 2000, yaw: 3, tilt: 0.6 }, b = { x: 500, y: 300, dist: 200, yaw: -3, tilt: 1.0 };
@@ -302,7 +399,9 @@ for (const NP of [86, 600]) {
   /* Occlusion (the last 3 % of the way are not tested: a label's anchor sits on its own surface): deep under the ground is hidden; a high point above the island is seen; a tower's foot behind another tower is hidden. */
   const c = cams[1], M = Cam.matricesOf(c, vp, m.span);
   const t0 = m.input.towers.find((t) => t.pick);
-  const under = Cam.to3(t0.x + t0.r * 3, t0.y, Model.groundAt(m, t0.x + t0.r * 3, t0.y, amp) - 60);
+  /* Deeper than the untested last 3 % of the way can drop (r8: the cameras stand farther out). */
+  const gu = Model.groundAt(m, t0.x + t0.r * 3, t0.y, amp);
+  const under = Cam.to3(t0.x + t0.r * 3, t0.y, gu - Math.max(60, 0.08 * Math.hypot(M.eye[0] - t0.x, M.eye[1] - gu, M.eye[2] + t0.y)));
   check(`occlusion ${NP}: a point under the ground is hidden`, Pick.occluded(index, m.terrain, amp, hMax, M.eye, under));
   const sky = Cam.to3(c.x, c.y, hMax + 300);
   check(`occlusion ${NP}: a point high over the target is seen`, !Pick.occluded(index, m.terrain, amp, hMax, M.eye, sky));
@@ -313,9 +412,12 @@ for (const NP of [86, 600]) {
     const d = Math.hypot(tw.x - ex, tw.y - ey), ux = (tw.x - ex) / d, uy = (tw.y - ey) / d;
     const foot = Model.groundAt(m, tw.x, tw.y, amp);
     const eh = M.eye[1];
-    const s = d + tw.r + 2, hb = eh + ((foot + tw.height * 0.5) - eh) * (s / d);
+    /* Beyond the untested last 3 % of the way. */
+    const s = (d + tw.r) / 0.95 + 2, hb = eh + ((foot + tw.height * 0.5) - eh) * (s / d);
     const behind = Cam.to3(ex + ux * s, ey + uy * s, hb);
-    check(`occlusion ${NP}: a point right behind a tower is hidden by it`, Pick.occluded(index, m.terrain, amp, hMax, M.eye, behind));
+    const v = [behind[0] - M.eye[0], behind[1] - M.eye[1], behind[2] - M.eye[2]], Lb = Math.hypot(...v);
+    const hitT = Pick.rayProxies(index, M.eye, v.map((q) => q / Lb), Lb);
+    check(`occlusion ${NP}: a point right behind a tower is hidden by it (the ray meets that tower first)`, Pick.occluded(index, m.terrain, amp, hMax, M.eye, behind) && hitT !== null && index.items[hitT.k].target.id === tw.id);
   }
 }
 
@@ -361,12 +463,12 @@ for (const NP of [86, 600]) {
 
 /* -- 8. The terrain ------------------------------------------------------------------------------------------------------------ */
 for (const NP of [86, 600]) {
-  const { model: m } = worlds[NP];
+  const { model: m, s } = worlds[NP];
   const T = m.terrain;
   let vErr = 0, jump = 0;
   for (let k = 0; k < 400; k += 1) {
     const i = Math.floor(rnd() * (T.nx - 1)), j = Math.floor(rnd() * (T.ny - 1)), amp = rnd() * 20;
-    const v = T.base[j * T.nx + i] + T.relief[j * T.nx + i] * amp;
+    const v = T.base[j * T.nx + i] + T.relief[j * T.nx + i] * amp + T.massif[j * T.nx + i] * Relief.massifAmp(amp, T.ampRef);
     vErr = Math.max(vErr, Math.abs(Terrain.heightAt(T, T.x0 + i * T.step, T.y0 + j * T.step, amp) - v));
     const x = T.x0 + rnd() * (T.nx - 1) * T.step, y = T.y0 + rnd() * (T.ny - 1) * T.step;
     jump = Math.max(jump, Math.abs(Terrain.heightAt(T, x, y, amp) - Terrain.heightAt(T, x + 0.01, y + 0.01, amp)));
@@ -386,6 +488,38 @@ for (const NP of [86, 600]) {
   check(`terrain ${NP}: the region raster finds towers in (nearly) every deepest region`, found >= tried * 0.8, `${found}/${tried}`);
   check(`terrain ${NP}: borders between neighbouring regions are found`, R.segments.sub + R.segments.top > 0, JSON.stringify(R.segments));
   check(`terrain ${NP}: under the vertex budget`, T.nx * T.ny <= Lod.terrainTarget('desktop') * 1.15, `${T.nx * T.ny}`);
+  /* r8 Part 3 — the relief is real and means effort; pads; the coast. */
+  {
+    const amp = m.input.reliefAmp, S = m.input.relief.spacing;
+    const land = [];
+    for (let k = 0; k < T.relief.length; k += 1) if (T.depth[k] > 0) land.push(T.base[k] + T.relief[k] * amp + T.massif[k] * Relief.massifAmp(amp, T.ampRef));
+    land.sort((a, b) => a - b);
+    const lo = land[Math.floor(land.length * 0.05)], hi = land[Math.floor(land.length * 0.95)];
+    check(`relief ${NP}: hills are real at the region level — 5–95 % of the land spans ${(hi - lo).toFixed(0)} = ${((hi - lo) / S).toFixed(2)} × the tower spacing (0.3–1.2)`, (hi - lo) / S >= 0.3 && (hi - lo) / S <= 1.2);
+    /* Relief = effort: towers with more missing stand higher (rank correlation of full height and the ground under them). */
+    const full = new Map(s.view(null, null).scene.places.map((p) => [p.id, p.discs.length * 7 + p.own]));
+    const pairs = m.input.towers.map((t) => [full.get(t.id) ?? 0, Model.groundAt(m, t.x, t.y, amp)]);
+    const rank = (a) => { const o = a.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0]); const r = new Array(a.length); o.forEach(([, i], k) => { r[i] = k; }); return r; };
+    const ra = rank(pairs.map((p) => p[0])), rb = rank(pairs.map((p) => p[1]));
+    const n = pairs.length, mean = (n - 1) / 2;
+    let sab = 0, saa = 0, sbb = 0;
+    for (let i = 0; i < n; i += 1) { sab += (ra[i] - mean) * (rb[i] - mean); saa += (ra[i] - mean) ** 2; sbb += (rb[i] - mean) ** 2; }
+    const rho = sab / Math.sqrt(saa * sbb || 1);
+    const spread = new Set(pairs.map((p) => p[0])).size;
+    check(`relief ${NP}: relief = effort — the ground under towers rises with their full height (Spearman ρ = ${rho.toFixed(2)})`, spread < 5 || rho > 0.3);
+    /* Pads: around every tower, fortress and building the ground is flat over its flat radius at every amplitude (nothing tilts or floats). */
+    let worst = 0;
+    for (const p of Model.padsOf(m.input, T.step)) for (const a of [0, amp * 0.3, amp, amp * 1.3]) {
+      const c = Terrain.heightAt(T, p[0], p[1], a);
+      for (let q = 0; q < 12; q += 1) { const an = (q / 12) * Math.PI * 2, r = p[4]; worst = Math.max(worst, Math.abs(Terrain.heightAt(T, p[0] + Math.cos(an) * r, p[1] + Math.sin(an) * r, a) - c)); }
+    }
+    check(`pads ${NP}: flat under every footprint (plate, walls, building) at every amplitude (worst step ${worst.toFixed(2)} world units)`, worst < 0.05);
+    /* The coast has thickness: the ground rises a bank behind the beach (≥ 0.05 × A at the region level). */
+    let bank = Infinity;
+    for (let k = 0; k < T.depth.length; k += 1) if (T.depth[k] > 18 && T.depth[k] < 22) bank = Math.min(bank, T.base[k] + T.massif[k] * Relief.massifAmp(amp, T.ampRef) + T.relief[k] * amp);
+    check(`coast ${NP}: a bank behind the beach (lowest ground 20 inland ${bank.toFixed(1)}, sea 0)`, bank > 0.05 * T.ampRef);
+    check(`relief ${NP}: built fast (${T.reliefMs.toFixed(0)} ms incl. pads, light and aim)`, T.reliefMs < 400);
+  }
 }
 
 /* -- Animation (towers, labs, relief, figures) --------------------------------------------------------------------------------- */
