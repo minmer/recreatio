@@ -7,22 +7,40 @@
  *   "mapHints": {
  *     "regions": [ { "name": "Budowa atomu", "towers": ["@atom", "@elektron"], "areas": ["@dzial-atom"] } ],
  *     "short":   [ { "of": "@wlasciwosci-substancji", "name": "Właściwości" } ],
- *     "at":      [ { "of": "@arkusz-ph", "tower": "@kwasy" } ]
+ *     "at":      [ { "of": "@arkusz-ph", "tower": "@kwasy" } ],
+ *     "stories": [ { "of": "@odcinek", "question": "…?", "colour": "#c0392b", "start": "edge",
+ *                    "required": ["@a"], "refreshed": ["@b"], "taught": ["@c"], "story": ["@d"] } ],
+ *     "labs":    [ { "of": "@arkusz", "needs": ["@a"], "uses": ["@b"], "method": "Miareczkowanie", "open": "all" } ]
  *   }
  * </code>
  *   regions  (nested: a region may hold "regions" of its own; a tower or area belongs to the DEEPEST region listing it)
  *            an explicit region per tower ("towers") and/or per area ("areas": a block entry — all its parts, also of nested
  *            blocks); the order of the list is the order hint (earlier = closer to Start when prerequisites do not decide)
  *   short    a short map name per tower (wins over the derived one, `rgShort.ts`)
- *   at       where a worksheet ("lab") or an episode stands on the map: at this tower (default: the first tower it links)
+ *   at       where a lab (worksheet), an episode, a question path or a lesson (class session) stands on the map: at this tower
+ *            (default: lab / lesson — the centre of the towers it links; episode — its start; question path — its first anchor)
+ *   stories  2026-12-18 — an episode as a route: its leading question, colour, start ("edge" or a tower) and the knowledge role of
+ *            its towers (`rgLayers.ts`): required (needed before, not explained), refreshed (re-explained briefly only when the
+ *            learner lacks it), taught (the core; its questions count for the groups — the default of every linked tower), story
+ *            (side knowledge, never a prerequisite). Without "required" the required towers are derived: the direct prerequisites
+ *            of the taught and refreshed towers that the episode does not link.
+ *   labs     2026-12-18 — a worksheet as a building: the towers it needs (default: the towers of its "review" phases) versus the towers
+ *            it uses (default: all other towers it links), the method or skill it trains (default: the names of its "methods"), and
+ *            the rule when it is open: "all" (default) | "any" | "always" | a number n (at least n of the needed towers conquered).
  */
 
-export const HINT_KEYS = ['regions', 'short', 'at'] as const;
+export const HINT_KEYS = ['regions', 'short', 'at', 'stories', 'labs'] as const;
 const REGION_KEYS = ['name', 'towers', 'areas', 'regions'];
 /** How deep hints may nest (deeper lists are ignored). */
 export const HINT_DEPTH = 4;
 const SHORT_KEYS = ['of', 'name'];
 const AT_KEYS = ['of', 'tower'];
+const STORY_KEYS = ['of', 'question', 'colour', 'color', 'start', 'required', 'refreshed', 'taught', 'story'];
+const LAB_KEYS = ['of', 'needs', 'uses', 'method', 'open'];
+/** The four knowledge roles a story may give its towers, in the order a tower is looked up (the first list naming it wins). */
+export const ROLE_KEYS = ['required', 'refreshed', 'taught', 'story'] as const;
+/** The word for "the route comes in from the edge of the map" (instead of a tower). */
+export const EDGE = 'edge';
 
 export interface RegionHint {
   readonly name: string;
@@ -32,18 +50,64 @@ export interface RegionHint {
   readonly regions: readonly RegionHint[];
 }
 
+/** When a lab is open: all needed towers conquered, any one, always, or at least n of them. */
+export type OpenRule = 'all' | 'any' | 'always' | { readonly atLeast: number };
+
+export interface StoryHint {
+  readonly of: string;
+  /** The leading question of the route. */
+  readonly question?: string;
+  /** "#rgb" / "#rrggbb". */
+  readonly colour?: string;
+  /** A tower or `EDGE`; default: the first station. */
+  readonly start?: string;
+  /** `undefined`: derived (the direct prerequisites of taught / refreshed towers outside the episode). */
+  readonly required?: readonly string[];
+  readonly refreshed: readonly string[];
+  readonly taught: readonly string[];
+  readonly story: readonly string[];
+}
+
+export interface LabHint {
+  readonly of: string;
+  /** `undefined`: the towers of the worksheet's "review" phases. */
+  readonly needs?: readonly string[];
+  /** `undefined`: every other tower the worksheet links. */
+  readonly uses?: readonly string[];
+  readonly method?: string;
+  readonly open: OpenRule;
+}
+
 export interface MapHints {
   readonly regions: readonly RegionHint[];
   readonly short: ReadonlyMap<string, string>;
   readonly at: ReadonlyMap<string, string>;
+  /** Per episode id (first listing wins). */
+  readonly stories: ReadonlyMap<string, StoryHint>;
+  /** Per worksheet id (first listing wins). */
+  readonly labs: ReadonlyMap<string, LabHint>;
 }
 
-export const NO_HINTS: MapHints = { regions: [], short: new Map(), at: new Map() };
+export const NO_HINTS: MapHints = { regions: [], short: new Map(), at: new Map(), stories: new Map(), labs: new Map() };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.map(str).filter((x) => x !== '') : str(v) === '' ? [] : [str(v)]);
 const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isObject) : []);
+const uniq = (xs: readonly string[]): string[] => [...new Set(xs)];
+
+const COLOUR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+/** A colour as written ("#rgb" / "#rrggbb"), else `undefined`. */
+export const readColour = (v: unknown): string | undefined => (COLOUR.test(str(v)) ? str(v).toLowerCase() : undefined);
+
+/** "all" | "any" | "always" | n ≥ 1 (also "3") → the rule; anything else: `null` (the reader falls back to "all"). */
+export function readOpenRule(v: unknown): OpenRule | null {
+  if (v === undefined) return 'all';
+  const s = str(v).toLowerCase();
+  if (s === 'all' || s === 'any' || s === 'always') return s;
+  const n = typeof v === 'number' ? v : /^\d+$/.test(s) ? Number(s) : NaN;
+  return Number.isInteger(n) && n >= 1 ? { atLeast: n } : null;
+}
 
 /** Reads `settings.mapHints` (anything else: no hints). Limits: 60 regions, names 60 characters. */
 export function readMapHints(raw: unknown): MapHints {
@@ -58,13 +122,37 @@ export function readMapHints(raw: unknown): MapHints {
   for (const o of list(raw.short)) { const of = str(o.of), name = str(o.name); if (of !== '' && name !== '' && !short.has(of)) short.set(of, name.slice(0, 40)); }
   const at = new Map<string, string>();
   for (const o of list(raw.at)) { const of = str(o.of), tower = str(o.tower); if (of !== '' && tower !== '' && !at.has(of)) at.set(of, tower); }
-  return { regions, short, at };
+  const stories = new Map<string, StoryHint>();
+  for (const o of list(raw.stories)) {
+    const of = str(o.of);
+    if (of === '' || stories.has(of)) continue;
+    const question = str(o.question).slice(0, 200);
+    const colour = readColour(o.colour ?? o.color);
+    const start = str(o.start);
+    stories.set(of, {
+      of, ...(question === '' ? {} : { question }), ...(colour === undefined ? {} : { colour }), ...(start === '' ? {} : { start: start.toLowerCase() === EDGE ? EDGE : start }),
+      ...(o.required === undefined ? {} : { required: uniq(strs(o.required)) }),
+      refreshed: uniq(strs(o.refreshed)), taught: uniq(strs(o.taught)), story: uniq(strs(o.story))
+    });
+  }
+  const labs = new Map<string, LabHint>();
+  for (const o of list(raw.labs)) {
+    const of = str(o.of);
+    if (of === '' || labs.has(of)) continue;
+    const method = str(o.method).slice(0, 80);
+    labs.set(of, {
+      of, ...(o.needs === undefined ? {} : { needs: uniq(strs(o.needs)) }), ...(o.uses === undefined ? {} : { uses: uniq(strs(o.uses)) }),
+      ...(method === '' ? {} : { method }), open: readOpenRule(o.open) ?? 'all'
+    });
+  }
+  return { regions, short, at, stories, labs };
 }
 
-/** What the import says about `mapHints` (unknown keys, empty entries) — the caller translates (`cogitaData.import.mapHints.*`). */
+/** What the import says about `mapHints` (unknown keys, values it cannot read) — the caller translates (`cogitaData.import.mapHints.*`). */
 export type HintProblem =
   | { readonly kind: 'notObject' }
-  | { readonly kind: 'unknownKey'; readonly key: string; readonly where: string };
+  | { readonly kind: 'unknownKey'; readonly key: string; readonly where: string }
+  | { readonly kind: 'badValue'; readonly key: string; readonly where: string; readonly value: string };
 
 export function mapHintsProblems(raw: unknown): HintProblem[] {
   if (raw === undefined) return [];
@@ -79,5 +167,56 @@ export function mapHintsProblems(raw: unknown): HintProblem[] {
   nested(raw.regions, 'mapHints.regions', 1);
   each('short', SHORT_KEYS);
   each('at', AT_KEYS);
+  each('stories', STORY_KEYS);
+  each('labs', LAB_KEYS);
+  const shown = (v: unknown): string => (typeof v === 'string' ? v : JSON.stringify(v) ?? String(v)).slice(0, 40);
+  list(raw.stories).forEach((o, i) => {
+    for (const key of ['colour', 'color']) if (o[key] !== undefined && readColour(o[key]) === undefined) out.push({ kind: 'badValue', key, where: `mapHints.stories[${i}]`, value: shown(o[key]) });
+  });
+  list(raw.labs).forEach((o, i) => { if (readOpenRule(o.open) === null) out.push({ kind: 'badValue', key: 'open', where: `mapHints.labs[${i}]`, value: shown(o.open) }); });
+  return out;
+}
+
+/** What a reference in `mapHints` must name. */
+export type HintWant = 'tower' | 'area' | 'towerOrArea' | 'episode' | 'worksheet' | 'placed';
+
+/** One reference in `mapHints`, with its path (`mapHints.regions[0].regions[2].towers[1]`) and what it must name. */
+export interface HintRef {
+  readonly path: string;
+  readonly ref: string;
+  readonly want: HintWant;
+}
+
+/**
+ * Every reference in (raw or resolved) `mapHints`, at every depth: region towers / areas, `short.of` (a tower or an area — both have
+ * names on the map), `at.of` (a lab, an episode, a question path or a lesson — `placed`), `at.tower`, `stories[].of` (an episode),
+ * its `start` (a tower, unless "edge") and the four role lists, `labs[].of` (a worksheet), its `needs` and `uses`.
+ */
+export function hintRefs(raw: unknown): HintRef[] {
+  if (!isObject(raw)) return [];
+  const out: HintRef[] = [];
+  const many = (v: unknown, where: string, want: HintWant) => {
+    if (Array.isArray(v)) v.forEach((x, i) => { if (str(x) !== '') out.push({ path: `${where}[${i}]`, ref: str(x), want }); });
+    else if (str(v) !== '') out.push({ path: where, ref: str(v), want });
+  };
+  const one = (v: unknown, where: string, want: HintWant) => { if (str(v) !== '') out.push({ path: where, ref: str(v), want }); };
+  const nested = (v: unknown, where: string, depth: number): void => list(v).forEach((o, i) => {
+    many(o.towers, `${where}[${i}].towers`, 'tower');
+    many(o.areas, `${where}[${i}].areas`, 'area');
+    if (depth < HINT_DEPTH) nested(o.regions, `${where}[${i}].regions`, depth + 1);
+  });
+  nested(raw.regions, 'mapHints.regions', 1);
+  list(raw.short).forEach((o, i) => one(o.of, `mapHints.short[${i}].of`, 'towerOrArea'));
+  list(raw.at).forEach((o, i) => { one(o.of, `mapHints.at[${i}].of`, 'placed'); one(o.tower, `mapHints.at[${i}].tower`, 'tower'); });
+  list(raw.stories).forEach((o, i) => {
+    one(o.of, `mapHints.stories[${i}].of`, 'episode');
+    if (str(o.start).toLowerCase() !== EDGE) one(o.start, `mapHints.stories[${i}].start`, 'tower');
+    for (const k of ROLE_KEYS) many(o[k], `mapHints.stories[${i}].${k}`, 'tower');
+  });
+  list(raw.labs).forEach((o, i) => {
+    one(o.of, `mapHints.labs[${i}].of`, 'worksheet');
+    many(o.needs, `mapHints.labs[${i}].needs`, 'tower');
+    many(o.uses, `mapHints.labs[${i}].uses`, 'tower');
+  });
   return out;
 }

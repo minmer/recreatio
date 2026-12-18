@@ -1,0 +1,45 @@
+{
+  "panel": {
+    "title": "Ansicht prüfen",
+    "intro": "Warum etwas in dieser Ansicht nicht erscheint (nur für Autoren sichtbar).",
+    "none": "Nichts zu melden: alles, was die Kartenhinweise nennen, erscheint in der Ansicht."
+  },
+  "more": {
+    "one": "{list} und {count} weiterer",
+    "other": "{list} und {count} weitere"
+  },
+  "want": {
+    "tower": "kein Turm",
+    "area": "kein Bereich (Eintrag mit Teilen)",
+    "towerOrArea": "weder Turm noch Bereich",
+    "episode": "keine Folge",
+    "worksheet": "kein Arbeitsblatt (Labor)",
+    "placed": "weder Arbeitsblatt noch Folge, Fragenweg oder Stunde"
+  },
+  "role": {
+    "required": "vorausgesetzt",
+    "refreshed": "aufgefrischt",
+    "taught": "gelehrt",
+    "story": "aus der Geschichte"
+  },
+  "lab": {
+    "open": "offen",
+    "closed": "geschlossen",
+    "missing": {
+      "one": "es fehlt {count} Turm",
+      "other": "es fehlen {count} Türme"
+    }
+  },
+  "check": {
+    "unknownRef": "Kartenansicht: „{ref}“ unter {path} ist {want} dieser Welt — übergangen.",
+    "regionEmpty": "Kartenansicht: die Region „{name}“ ({path}) enthält keinen Turm der Karte — sie wird nicht gezeichnet.",
+    "towerTwice": "Kartenansicht: der Turm {tower} steht unter {path} noch einmal auf derselben Ebene — die erste Nennung ({first}) gilt.",
+    "regionLoose": "Kartenansicht: die Türme der Region „{name}“ ({path}) brauchen einander kaum — nur {pct} % ihrer Voraussetzungen liegen innen (Ziel: 80 %). Nach aussen ziehen: {list}.",
+    "storyNoTowers": "Kartenansicht: die Folge „{name}“ verlinkt keinen Turm der Karte — sie erscheint nicht als Route.",
+    "storyRoleTwice": "Kartenansicht: in der Geschichte „{name}“ ist der Turm {tower} zugleich {first} und {second} — {first} gilt.",
+    "storySideNeeded": "Kartenansicht: in der Geschichte „{name}“ braucht {tower} den Nebenturm {side} — Nebenwissen ist nie Voraussetzung; mach ihn vorausgesetzt oder aufgefrischt.",
+    "labNoPlace": "Kartenansicht: das Labor „{name}“ verlinkt keinen Turm und hat kein „at“ — es hat keinen Platz auf der Karte.",
+    "pathNoTowers": "Kartenansicht: der Fragenweg „{name}“ hat keinen Turm als Schritt oder Anker — er hat keinen Wegweiser auf der Karte.",
+    "lessonNoTowers": "Kartenansicht: die Stunde „{name}“ verlinkt keinen Turm — sie erscheint nicht als Route."
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "format": "recreatio.cogita.course",
+  "version": 1,
+  "name": "Roztwory — przykład widoku regionów",
+  "kinds": [
+    { "ref": "@rx/k/temat", "name": "Temat", "label": "{name}", "fields": [
+      { "key": "name", "label": "Nazwa", "type": "line" },
+      { "key": "wymaga", "label": "Wymaga", "type": "ref", "multi": true, "prerequisite": "up" },
+      { "key": "dzial", "label": "Dział", "type": "ref", "part": "up" }
+    ] },
+    { "ref": "@rx/k/dzial", "name": "Dział", "label": "{name}", "fields": [{ "key": "name", "label": "Nazwa", "type": "line" }] }
+  ],
+  "entities": [
+    { "ref": "@rx/dzial-materia", "kind": "@rx/k/dzial", "data": { "name": "Budowa materii" } },
+    { "ref": "@rx/dzial-roztwory", "kind": "@rx/k/dzial", "data": { "name": "Roztwory" } },
+
+    { "ref": "@rx/atom", "kind": "@rx/k/temat", "data": { "name": "Atom", "dzial": "@rx/dzial-materia" } },
+    { "ref": "@rx/elektron", "kind": "@rx/k/temat", "data": { "name": "Elektrony walencyjne", "wymaga": ["@rx/atom"], "dzial": "@rx/dzial-materia" } },
+    { "ref": "@rx/wiazanie", "kind": "@rx/k/temat", "data": { "name": "Wiązanie chemiczne", "wymaga": ["@rx/elektron"], "dzial": "@rx/dzial-materia" } },
+    { "ref": "@rx/czastka", "kind": "@rx/k/temat", "data": { "name": "Cząstki materii", "dzial": "@rx/dzial-materia" } },
+    { "ref": "@rx/mieszanina", "kind": "@rx/k/temat", "data": { "name": "Mieszaniny jednorodne i niejednorodne", "wymaga": ["@rx/czastka"], "dzial": "@rx/dzial-materia" } },
+    { "ref": "@rx/stan-skupienia", "kind": "@rx/k/temat", "data": { "name": "Stany skupienia", "wymaga": ["@rx/czastka"], "dzial": "@rx/dzial-materia" } },
+
+    { "ref": "@rx/rozpuszczalnosc", "kind": "@rx/k/temat", "data": { "name": "Rozpuszczalność", "wymaga": ["@rx/mieszanina"], "dzial": "@rx/dzial-roztwory" } },
+    { "ref": "@rx/stezenie", "kind": "@rx/k/temat", "data": { "name": "Stężenie procentowe", "wymaga": ["@rx/rozpuszczalnosc"], "dzial": "@rx/dzial-roztwory" } },
+    { "ref": "@rx/roztwor-nasycony", "kind": "@rx/k/temat", "data": { "name": "Roztwór nasycony i krystalizacja", "wymaga": ["@rx/stezenie", "@rx/rozpuszczalnosc"], "dzial": "@rx/dzial-roztwory" } },
+    { "ref": "@rx/ph", "kind": "@rx/k/temat", "data": { "name": "Odczyn i skala pH", "wymaga": ["@rx/stezenie"], "dzial": "@rx/dzial-roztwory" } },
+    { "ref": "@rx/kwasy", "kind": "@rx/k/temat", "data": { "name": "Kwasy", "wymaga": ["@rx/ph"], "dzial": "@rx/dzial-roztwory" } },
+    { "ref": "@rx/zasady", "kind": "@rx/k/temat", "data": { "name": "Zasady", "wymaga": ["@rx/ph"], "dzial": "@rx/dzial-roztwory" } },
+    { "ref": "@rx/zobojetnianie", "kind": "@rx/k/temat", "data": { "name": "Reakcja zobojętniania", "wymaga": ["@rx/kwasy", "@rx/zasady"], "dzial": "@rx/dzial-roztwory" } },
+
+    { "ref": "@rx/q/atom", "kind": "question", "data": { "form": "one", "prompt": "Co tworzy jądro atomu?", "options": ["protony i neutrony", "elektrony"], "correct": [0], "about": ["@rx/atom"] } },
+    { "ref": "@rx/q/elektron", "kind": "question", "data": { "form": "number", "prompt": "Ile elektronów walencyjnych ma tlen?", "answers": ["6"], "about": ["@rx/elektron"] } },
+    { "ref": "@rx/q/wiazanie", "kind": "question", "data": { "form": "one", "prompt": "Jakie wiązanie łączy atomy w cząsteczce wody?", "options": ["kowalencyjne spolaryzowane", "jonowe"], "correct": [0], "about": ["@rx/wiazanie"] } },
+    { "ref": "@rx/q/czastka", "kind": "question", "data": { "form": "one", "prompt": "Dlaczego zapach rozchodzi się po pokoju?", "options": ["cząstki są w ciągłym ruchu", "powietrze jest lżejsze od zapachu"], "correct": [0], "about": ["@rx/czastka"] } },
+    { "ref": "@rx/q/mieszanina", "kind": "question", "data": { "form": "one", "prompt": "Która mieszanina jest jednorodna?", "options": ["sól w wodzie", "piasek w wodzie"], "correct": [0], "about": ["@rx/mieszanina"] } },
+    { "ref": "@rx/q/stan", "kind": "question", "data": { "form": "one", "prompt": "Jak nazywa się przejście cieczy w gaz?", "options": ["parowanie", "krzepnięcie"], "correct": [0], "about": ["@rx/stan-skupienia"] } },
+    { "ref": "@rx/q/rozpuszczalnosc", "kind": "question", "data": { "form": "one", "prompt": "Od czego najczęściej rośnie rozpuszczalność soli w wodzie?", "options": ["od wyższej temperatury", "od mieszania"], "correct": [0], "about": ["@rx/rozpuszczalnosc"], "group": "rx/rozpuszczalnosc" } },
+    { "ref": "@rx/q/stezenie", "kind": "question", "data": { "form": "number", "prompt": "Ile procent soli ma roztwór z 10 g soli i 90 g wody?", "answers": ["10"], "about": ["@rx/stezenie"], "group": "rx/stezenie" } },
+    { "ref": "@rx/q/nasycony", "kind": "question", "data": { "form": "one", "prompt": "Co się dzieje, gdy studzimy roztwór nasycony?", "options": ["wypadają kryształy", "nic"], "correct": [0], "about": ["@rx/roztwor-nasycony"], "group": "rx/nasycony" } },
+    { "ref": "@rx/q/rozpuszczalnosc-2", "kind": "question", "data": { "form": "one", "prompt": "Jak zmienia się rozpuszczalność cukru w cieplejszej wodzie?", "options": ["rośnie", "maleje"], "correct": [0], "about": ["@rx/rozpuszczalnosc"], "group": "rx/rozpuszczalnosc" } },
+    { "ref": "@rx/q/stezenie-2", "kind": "question", "data": { "form": "number", "prompt": "Ile procent cukru ma roztwór z 25 g cukru i 75 g wody?", "answers": ["25"], "about": ["@rx/stezenie"], "group": "rx/stezenie" } },
+    { "ref": "@rx/q/nasycony-2", "kind": "question", "data": { "form": "one", "prompt": "Co zobaczysz, gdy do roztworu nasyconego dosypiesz soli?", "options": ["sól zostanie na dnie", "sól się rozpuści"], "correct": [0], "about": ["@rx/roztwor-nasycony"], "group": "rx/nasycony" } },
+    { "ref": "@rx/q/ph", "kind": "question", "data": { "form": "one", "prompt": "Jaki odczyn ma roztwór o pH 3?", "options": ["kwasowy", "zasadowy"], "correct": [0], "about": ["@rx/ph"] } },
+    { "ref": "@rx/q/kwasy", "kind": "question", "data": { "form": "one", "prompt": "Który jon odpowiada za odczyn kwasowy?", "options": ["H⁺", "OH⁻"], "correct": [0], "about": ["@rx/kwasy"] } },
+    { "ref": "@rx/q/zasady", "kind": "question", "data": { "form": "one", "prompt": "Który jon odpowiada za odczyn zasadowy?", "options": ["OH⁻", "H⁺"], "correct": [0], "about": ["@rx/zasady"] } },
+    { "ref": "@rx/q/zobojetnianie", "kind": "question", "data": { "form": "one", "prompt": "Co powstaje w reakcji kwasu z zasadą?", "options": ["sól i woda", "tylko gaz"], "correct": [0], "about": ["@rx/zobojetnianie"] } }
+  ],
+  "paths": [
+    { "ref": "@rx/p/stezenie", "name": "Jak przygotować roztwór o danym stężeniu?", "promise": "Potem policzysz, ile substancji odważyć i ile wody dolać.",
+      "steps": [
+        { "place": "@rx/rozpuszczalnosc", "why": "Najpierw: ile w ogóle się rozpuści." },
+        { "place": "@rx/stezenie", "why": "Potem: jak to policzyć." }
+      ],
+      "anchors": ["@rx/stezenie"],
+      "check": { "questions": ["@rx/q/stezenie"] } }
+  ],
+  "episodes": [
+    { "ref": "@rx/ep/czajnik", "name": "Kamień w czajniku", "kind": "story", "description": "Skąd biały osad na dnie czajnika?",
+      "segments": [
+        { "id": "s1", "name": "W kuchni", "text": "Woda się gotuje i paruje — a na dnie zostaje biały nalot.", "links": { "towers": ["@rx/stan-skupienia"] } },
+        { "id": "s2", "name": "Ile się rozpuści?", "text": "Woda z kranu niesie rozpuszczone sole; im mniej wody, tym większe stężenie.", "links": { "towers": ["@rx/rozpuszczalnosc", "@rx/stezenie"], "groups": ["rx/rozpuszczalnosc", "rx/stezenie"] } },
+        { "id": "s3", "name": "Kamień", "text": "Gdy roztwór staje się nasycony, sól wypada jako kamień.", "links": { "towers": ["@rx/roztwor-nasycony"], "groups": ["rx/nasycony"] } }
+      ],
+      "checkpoints": [
+        { "id": "c1", "after": "s2", "name": "Po stężeniu", "groups": ["rx/stezenie"] }
+      ] }
+  ],
+  "worksheets": [
+    { "ref": "@rx/ark/nasycony", "name": "Laboratorium: roztwór nasycony", "subject": "chemia", "story": "Przygotowujesz roztwór nasycony i sprawdzasz, ile soli wypadnie po ostudzeniu.",
+      "phases": [
+        { "id": "p1", "name": "Przypomnienie", "purpose": "review", "tasks": [
+          { "id": "t1", "title": "Stężenie", "text": "Policz stężenie roztworu z 36 g soli w 100 g wody.", "towers": ["@rx/stezenie"], "groups": ["rx/stezenie"] }
+        ] },
+        { "id": "p2", "name": "Doświadczenie", "purpose": "core", "tasks": [
+          { "id": "t2", "title": "Krystalizacja", "text": "Ostudź roztwór i zważ kryształy.", "towers": ["@rx/roztwor-nasycony"], "groups": ["rx/nasycony"] }
+        ] }
+      ] }
+  ],
+  "classSessions": [
+    { "ref": "@rx/zaj/roztwory", "name": "Lekcja: roztwory",
+      "items": [
+        { "id": "i1", "episode": "@rx/ep/czajnik", "from": "s1", "to": "s2", "note": "Opowieść do s2" },
+        { "id": "i2", "worksheet": "@rx/ark/nasycony", "phase": "p2", "note": "Doświadczenie" },
+        { "id": "i3", "question": "@rx/q/ph", "towers": ["@rx/ph"], "note": "Na koniec: pH" }
+      ] }
+  ],
+  "settings": [
+    { "mapHints": {
+      "regions": [
+        { "name": "Budowa materii", "areas": ["@rx/dzial-materia"], "regions": [
+          { "name": "Atomy", "towers": ["@rx/atom", "@rx/elektron", "@rx/wiazanie"] },
+          { "name": "Substancje", "towers": ["@rx/czastka", "@rx/mieszanina", "@rx/stan-skupienia"] }
+        ] },
+        { "name": "Roztwory", "areas": ["@rx/dzial-roztwory"], "regions": [
+          { "name": "Rozpuszczanie", "towers": ["@rx/rozpuszczalnosc", "@rx/stezenie", "@rx/roztwor-nasycony"] },
+          { "name": "Kwasy i zasady", "towers": ["@rx/ph", "@rx/kwasy", "@rx/zasady", "@rx/zobojetnianie"] }
+        ] }
+      ],
+      "short": [
+        { "of": "@rx/mieszanina", "name": "Mieszaniny" },
+        { "of": "@rx/roztwor-nasycony", "name": "Roztwór nasycony" }
+      ],
+      "at": [
+        { "of": "@rx/ark/nasycony", "tower": "@rx/roztwor-nasycony" },
+        { "of": "@rx/p/stezenie", "tower": "@rx/stezenie" },
+        { "of": "@rx/zaj/roztwory", "tower": "@rx/rozpuszczalnosc" }
+      ],
+      "stories": [
+        { "of": "@rx/ep/czajnik", "question": "Skąd się bierze kamień w czajniku?", "colour": "#2e86c1", "start": "edge",
+          "required": ["@rx/czastka"],
+          "refreshed": ["@rx/rozpuszczalnosc"],
+          "taught": ["@rx/stezenie", "@rx/roztwor-nasycony"],
+          "story": ["@rx/stan-skupienia"] }
+      ],
+      "labs": [
+        { "of": "@rx/ark/nasycony", "needs": ["@rx/rozpuszczalnosc", "@rx/stezenie"], "uses": ["@rx/roztwor-nasycony"], "method": "Ważenie i krystalizacja", "open": "all" }
+      ]
+    } }
+  ]
+}

@@ -57,7 +57,8 @@ import { questionDrawingImportWarnings } from './questionDrawingCheck';
 import { drawingLayoutImportWarnings } from './drawingLayoutImport';
 import { crossImportWarnings } from './worldsImport';
 import { impliedImportWarnings, impliedSettingsIn } from './impliedImport';
-import { mapHintsProblems } from './worldmap/regions/rgHints';
+import { hintRefs, mapHintsProblems } from './worldmap/regions/rgHints';
+import { mapViewImportWarnings } from './worldmap/regions/rgImport';
 import { variantImportWarnings } from './variantsImport';
 import { readGroup, refList } from './variants';
 import { blocksImport, layerProblems, stampsFor, type LayerMedia } from './layers/layerChecks';
@@ -1066,7 +1067,9 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
       data = refsIn(rest, resolveDocRef, () => 'keep', docModeAt);
       if (kind === 'media') data = mediaIn(isNew ? undefined : lib.docs('media').find((x) => x.id === id)?.data, data);
     } else {
+      /* 2026-12-18 — a reference in settings.mapHints that names nothing is reported with its exact path below (`rgHints.ts` hintRefs), not here. */
       data = refsIn(rest, resolveDocRef, (missing, path) => (kind === 'flow' && path.includes('config') && STEP_MEDIA_REF.has(path[path.length - 1] ?? '') ? 'keep'
+        : kind === 'settings' && path[0] === 'mapHints' ? undefined
         : warnings.push(t('cogitaData.import.docFieldMissing', { label, path: path.filter((p) => !/^\d+$/.test(p)).join('.') || '—', why: missingWhy(missing) }))), docModeAt);
     }
     if (kind === 'template') {
@@ -1105,7 +1108,9 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
       const plannedIds = new Set(entities.map((e) => e.id));
       data = impliedSettingsIn(rest, data, (x) => plannedIds.has(x) || lib.entity(x) !== undefined, warnings);
       /* 2026-12-17 — "mapHints" (the regions view, `worldmap/regions/rgHints.ts`): kept as it is, unknown keys named. */
-      for (const pr of mapHintsProblems(rest.mapHints)) warnings.push(pr.kind === 'notObject' ? t('cogitaData.import.mapHints.notObject') : t('cogitaData.import.mapHints.unknownKey', { key: pr.key, where: pr.where }));
+      for (const pr of mapHintsProblems(rest.mapHints)) warnings.push(pr.kind === 'notObject' ? t('cogitaData.import.mapHints.notObject') : pr.kind === 'badValue' ? t('cogitaData.import.mapHints.badValue', { key: pr.key, where: pr.where, value: pr.value }) : t('cogitaData.import.mapHints.unknownKey', { key: pr.key, where: pr.where }));
+      /* 2026-12-18 — "@name" in mapHints that names nothing (at any depth, with its path); a wrong kind is said by `rgImport.ts` after the plan. */
+      for (const hr of hintRefs(rest.mapHints)) if (hr.ref.startsWith('@') && resolveDocRef(hr.ref.slice(1), [hr.path.slice(hr.path.lastIndexOf('.') + 1).replace(/\[\d+\]$/, '')]) === null) warnings.push(t('cogitaMapView.check.unknownRef', { ref: hr.ref, path: hr.path, want: t(`cogitaMapView.want.${hr.want}`) }));
       const had = lib.settingsEntry();
       docs.push({ id: had?.id ?? id, kind, data: { ...(had?.data ?? {}), ...data }, isNew: had === undefined });
       continue;
@@ -1206,6 +1211,8 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
   warnings.push(...unitIssues(lib, docs, entities).map((p) => (p.error ? t('cogitaData.import.unitError', { text: p.text }) : p.text)));
   /* 2026-11-03 — der Krajobraz: Kreise in der Reihenfolge des Lernens, unbekannte Achsen, keine Reihenfolge (`landscapeImport.ts`). */
   warnings.push(...landscapeImportWarnings(lib, { kinds, entities, docs }));
+  /* 2026-12-18 — „Sprawdzenie widoku": why something would not appear in the regions view (`worldmap/regions/rgChecks.ts`). */
+  warnings.push(...mapViewImportWarnings(lib, { kinds, entities, docs }));
   /* 2026-11-03 — die Generatoren: übersetzen ihre Ausdrücke, gelingen Proben (mit den Einträgen nach dem Import)? */
   warnings.push(...generatorImportWarnings(lib, { kinds, entities, docs }));
   /* 2026-11-22 (Homer-Einheit) — Lektüre-Fragen: Werk und Stelle, Zeilen, Rollen, Bereiche, Tags je Zeilen (`reading/readingImport.ts`). */

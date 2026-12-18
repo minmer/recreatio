@@ -150,7 +150,9 @@ Obok mapy klasycznej jest widok testowy (☰ → Widok): regiony jak kraje, wie�
 ```
 
 - **"short"** — krótka nazwa wieży na mapie (do 24 znaków), gdy całe słowa nie wystarczą („Właściwości substancji” → „Właściwości…”).
-- **"at"** — gdzie stoi arkusz (laboratorium) lub odcinek; bez tego przy pierwszej wieży, którą linkuje.
+- **"at"** — gdzie stoi na mapie arkusz (laboratorium), odcinek, droga do pytania albo lekcja (zajęcia): przy tej wieży (`{"of": "@dokument", "tower": "@wieża"}`). Bez tego: laboratorium i lekcja w środku swoich wież, odcinek przy swoim początku, droga do pytania przy pierwszej kotwicy będącej wieżą (albo przy pierwszym kroku).
+
+Opowieści jako trasy (stories: pytanie prowadzące, kolor, początek, role wież required / refreshed / taught / story), laboratoria (labs: potrzebne i używane wieże, metoda, reguła otwarcia), drogi do pytań i lekcje, „Sprawdzenie widoku” i **kompletny przykładowy świat**: §11 na końcu tego przewodnika.
 
 ## 6. Karty bez slajdu
 
@@ -284,3 +286,187 @@ Widok `"style": "world"` rysuje mapę: filary w kolorze tematu (nasycenie: nigdy
 - [ ] Bez współrzędnych, kolorów i wysokości w imporcie.
 - [ ] Poziomy: 2 zalecane (75 % "any", 90 % "one", "openAt": 1) albo inne z decyzji właściciela.
 - [ ] Tagi (jeśli są): pole z `"tag": "up"`; istniejące tagi z `get_knowledge_setup` → "tags" użyte ponownie; bez kół; podtag może mieć kilku rodziców.
+
+## 11. Widok „regiony (test)”: trasy, laboratoria, sprawdzenie, przykład (do §5d, 2026-12-18)
+
+Wszystko tu jest opcjonalne i dochodzi w "settings.mapHints" obok "regions", "short" i "at" (§5d); mapa klasyczna tego nie czyta, świat bez wskazówek działa jak dotąd, dane ucznia i zdobywanie się nie zmieniają.
+
+### 11.1. Opowieść jako trasa: "stories" (2026-12-18)
+
+Odcinek ("episodes") jest w widoku trasą przez wieże — bez wskazówki też: **przystanki** w kolejności segmentów ("links.towers" każdego segmentu, potem "towers" odcinka i jego znaczników), **części** = segmenty, **punkty kontrolne** = "checkpoints" (stoją po ostatnim przystanku segmentu z "after"). Wskazówka dodaje to, czego odcinek sam nie mówi:
+
+```json
+"stories": [{"of": "@chem/ep/sowa", "question": "Dlaczego sowa widzi w ciemności?", "colour": "#2e86c1", "start": "edge",
+  "required": ["@chem/atom"], "refreshed": ["@chem/mol"], "taught": ["@chem/stezenie"], "story": ["@chem/historia-lampy"]}]
+```
+
+- **"of"** — odcinek (wymagane; jeden wpis na odcinek, liczy się pierwszy).
+- **"question"** — pytanie prowadzące trasy (do 200 znaków).
+- **"colour"** (także "color") — kolor linii: `"#rgb"` albo `"#rrggbb"`; inna wartość jest ostrzeżeniem i nie ma koloru. To jedyny kolor w imporcie — wybór autora dla trasy; położenia i wysokości nadal liczy aplikacja (§7).
+- **"start"** — `"edge"` (trasa wchodzi z brzegu mapy) albo wieża, od której się zaczyna; bez tego — pierwszy przystanek.
+- **Role wiedzy wież** (cztery listy wież):
+  - **"required"** — potrzebne wcześniej, **nie wyjaśniane** w odcinku. Na trasie widać, których uczniowi brakuje (niezdobytych). Bez klucza "required" lista jest **wyliczana**: bezpośrednie wymagania wież "taught" i "refreshed", których odcinek nie linkuje; `"required": []` znaczy „nic”.
+  - **"refreshed"** — przypominane krótko **tylko wtedy, gdy uczniowi brakuje tej wieży**.
+  - **"taught"** — rdzeń odcinka; jego pytania liczą się dla grup. To **domyślna rola** każdej wieży, którą odcinek linkuje.
+  - **"story"** — wiedza z opowieści, poboczna; **nigdy nie jest wymaganiem** (wieża "taught"/"refreshed" tego odcinka nie może jej wymagać — ostrzeżenie).
+  - Wieża w dwóch listach: liczy się pierwsza w kolejności required › refreshed › taught › story (ostrzeżenie). Wieża z rolą "refreshed"/"taught"/"story", której odcinek nie linkuje, dochodzi jako przystanek po linkowanych. Wieże "required" nie są przystankami (chyba że odcinek je linkuje).
+- **Postęp** ucznia (ile części za nim, gdzie jest) widok bierze z jego miejsca w odcinku — nic do zapisania.
+
+### 11.2. Laboratorium: "labs" (2026-12-18)
+
+Arkusz ("worksheets"/"workspaces") stoi na mapie jako budynek — bez wskazówki też (potrzebne = wieże faz `"purpose": "review"`, używane = pozostałe wieże zadań i metod, metoda = nazwy jego "methods", otwarte, gdy wszystkie potrzebne są zdobyte).
+
+```json
+"labs": [{"of": "@chem/ark/miareczkowanie", "needs": ["@chem/kwasy", "@chem/zasady"], "uses": ["@chem/zobojetnianie"],
+  "method": "Miareczkowanie", "open": "all"}]
+```
+
+- **"of"** — arkusz (wymagane).
+- **"needs"** — wieże **potrzebne**, by wejść; **"uses"** — wieże, z których laboratorium **korzysta** (ćwiczy je, nie wymaga).
+- **"method"** — metoda albo umiejętność, którą ćwiczy (do 80 znaków).
+- **"open"** — kiedy jest otwarte: `"all"` (domyślnie — wszystkie potrzebne zdobyte), `"any"` (choć jedna), `"always"`, albo liczba n ≥ 1 (co najmniej n potrzebnych). Zamknięte pokazuje „brakuje N wież”. Inna wartość — ostrzeżenie, liczy się "all".
+- **Miejsce**: "at" (wyżej) albo środek jego wież. Laboratorium bez żadnej wieży i bez "at" nie ma miejsca (ostrzeżenie).
+
+### 11.3. Drogi do pytań i lekcje — nic nowego
+
+- **Droga do pytania** ("paths": "name" = pytanie, "promise", "steps", "anchors", "check") to drogowskaz: stoi przy "at", albo przy pierwszej kotwicy-wieży, albo przy pierwszym kroku; kroki = wieże jej kroków (przebieg — wieże jego odcinków), zamknięcie = "check".
+- **Lekcja** ("classSessions") to przygotowana trasa: jej punkty po kolei z ich wieżami ("towers" punktu, wieże odcinka i arkusza, które gra) — widoczna zawsze, także bez trwającej lekcji. Miejsce: "at".
+
+### 11.4. Sprawdzenie widoku
+
+Import ostrzega — a panel autora „Sprawdzenie widoku” w widoku pokazuje to samo — dlaczego coś się nie pojawi (tylko w bazie z "mapHints"; nic nie blokuje):
+
+- **nieznany odnośnik** w "mapHints" na każdym poziomie, z dokładną ścieżką (np. `mapHints.regions[1].regions[1].towers[4]`) — także odnośnik do złego rodzaju (wieża tam, gdzie ma być odcinek; arkusz w "stories");
+- region bez żadnej wieży mapy; ta sama wieża dwa razy na tym samym poziomie (liczy się pierwsza);
+- **region, którego wieże prawie się nie wymagają**: mniej niż 80% ich wymagań zostaje w środku (oceniane od 3 wymagań; podregion liczy tylko wymagania w obrębie rodzica) — z nazwami wież, które ciągną na zewnątrz;
+- **odcinek bez wież** mapy; wieża w dwóch rolach; wieża "story" wymagana przez wieżę "taught"/"refreshed";
+- **laboratorium bez miejsca**; droga do pytania bez wieży; lekcja bez wieży;
+- nieczytelne "colour" albo "open"; nieznane klucze.
+
+### 11.5. Kompletny przykład
+
+Mały świat: 13 wież w dwóch regionach z podregionami, krótkie nazwy, odcinek ze wszystkimi czterema rolami, pytaniem prowadzącym, kolorem i początkiem z brzegu, laboratorium (potrzebne/używane/metoda/reguła), droga do pytania i lekcja. Przechodzi kontrolę importu **bez żadnego ostrzeżenia**:
+
+```json
+{
+  "format": "recreatio.cogita.course",
+  "version": 1,
+  "name": "Roztwory — przykład widoku regionów",
+  "kinds": [
+    { "ref": "@rx/k/temat", "name": "Temat", "label": "{name}", "fields": [
+      { "key": "name", "label": "Nazwa", "type": "line" },
+      { "key": "wymaga", "label": "Wymaga", "type": "ref", "multi": true, "prerequisite": "up" },
+      { "key": "dzial", "label": "Dział", "type": "ref", "part": "up" }
+    ] },
+    { "ref": "@rx/k/dzial", "name": "Dział", "label": "{name}", "fields": [{ "key": "name", "label": "Nazwa", "type": "line" }] }
+  ],
+  "entities": [
+    { "ref": "@rx/dzial-materia", "kind": "@rx/k/dzial", "data": { "name": "Budowa materii" } },
+    { "ref": "@rx/dzial-roztwory", "kind": "@rx/k/dzial", "data": { "name": "Roztwory" } },
+
+    { "ref": "@rx/atom", "kind": "@rx/k/temat", "data": { "name": "Atom", "dzial": "@rx/dzial-materia" } },
+    { "ref": "@rx/elektron", "kind": "@rx/k/temat", "data": { "name": "Elektrony walencyjne", "wymaga": ["@rx/atom"], "dzial": "@rx/dzial-materia" } },
+    { "ref": "@rx/wiazanie", "kind": "@rx/k/temat", "data": { "name": "Wiązanie chemiczne", "wymaga": ["@rx/elektron"], "dzial": "@rx/dzial-materia" } },
+    { "ref": "@rx/czastka", "kind": "@rx/k/temat", "data": { "name": "Cząstki materii", "dzial": "@rx/dzial-materia" } },
+    { "ref": "@rx/mieszanina", "kind": "@rx/k/temat", "data": { "name": "Mieszaniny jednorodne i niejednorodne", "wymaga": ["@rx/czastka"], "dzial": "@rx/dzial-materia" } },
+    { "ref": "@rx/stan-skupienia", "kind": "@rx/k/temat", "data": { "name": "Stany skupienia", "wymaga": ["@rx/czastka"], "dzial": "@rx/dzial-materia" } },
+
+    { "ref": "@rx/rozpuszczalnosc", "kind": "@rx/k/temat", "data": { "name": "Rozpuszczalność", "wymaga": ["@rx/mieszanina"], "dzial": "@rx/dzial-roztwory" } },
+    { "ref": "@rx/stezenie", "kind": "@rx/k/temat", "data": { "name": "Stężenie procentowe", "wymaga": ["@rx/rozpuszczalnosc"], "dzial": "@rx/dzial-roztwory" } },
+    { "ref": "@rx/roztwor-nasycony", "kind": "@rx/k/temat", "data": { "name": "Roztwór nasycony i krystalizacja", "wymaga": ["@rx/stezenie", "@rx/rozpuszczalnosc"], "dzial": "@rx/dzial-roztwory" } },
+    { "ref": "@rx/ph", "kind": "@rx/k/temat", "data": { "name": "Odczyn i skala pH", "wymaga": ["@rx/stezenie"], "dzial": "@rx/dzial-roztwory" } },
+    { "ref": "@rx/kwasy", "kind": "@rx/k/temat", "data": { "name": "Kwasy", "wymaga": ["@rx/ph"], "dzial": "@rx/dzial-roztwory" } },
+    { "ref": "@rx/zasady", "kind": "@rx/k/temat", "data": { "name": "Zasady", "wymaga": ["@rx/ph"], "dzial": "@rx/dzial-roztwory" } },
+    { "ref": "@rx/zobojetnianie", "kind": "@rx/k/temat", "data": { "name": "Reakcja zobojętniania", "wymaga": ["@rx/kwasy", "@rx/zasady"], "dzial": "@rx/dzial-roztwory" } },
+
+    { "ref": "@rx/q/atom", "kind": "question", "data": { "form": "one", "prompt": "Co tworzy jądro atomu?", "options": ["protony i neutrony", "elektrony"], "correct": [0], "about": ["@rx/atom"] } },
+    { "ref": "@rx/q/elektron", "kind": "question", "data": { "form": "number", "prompt": "Ile elektronów walencyjnych ma tlen?", "answers": ["6"], "about": ["@rx/elektron"] } },
+    { "ref": "@rx/q/wiazanie", "kind": "question", "data": { "form": "one", "prompt": "Jakie wiązanie łączy atomy w cząsteczce wody?", "options": ["kowalencyjne spolaryzowane", "jonowe"], "correct": [0], "about": ["@rx/wiazanie"] } },
+    { "ref": "@rx/q/czastka", "kind": "question", "data": { "form": "one", "prompt": "Dlaczego zapach rozchodzi się po pokoju?", "options": ["cząstki są w ciągłym ruchu", "powietrze jest lżejsze od zapachu"], "correct": [0], "about": ["@rx/czastka"] } },
+    { "ref": "@rx/q/mieszanina", "kind": "question", "data": { "form": "one", "prompt": "Która mieszanina jest jednorodna?", "options": ["sól w wodzie", "piasek w wodzie"], "correct": [0], "about": ["@rx/mieszanina"] } },
+    { "ref": "@rx/q/stan", "kind": "question", "data": { "form": "one", "prompt": "Jak nazywa się przejście cieczy w gaz?", "options": ["parowanie", "krzepnięcie"], "correct": [0], "about": ["@rx/stan-skupienia"] } },
+    { "ref": "@rx/q/rozpuszczalnosc", "kind": "question", "data": { "form": "one", "prompt": "Od czego najczęściej rośnie rozpuszczalność soli w wodzie?", "options": ["od wyższej temperatury", "od mieszania"], "correct": [0], "about": ["@rx/rozpuszczalnosc"], "group": "rx/rozpuszczalnosc" } },
+    { "ref": "@rx/q/stezenie", "kind": "question", "data": { "form": "number", "prompt": "Ile procent soli ma roztwór z 10 g soli i 90 g wody?", "answers": ["10"], "about": ["@rx/stezenie"], "group": "rx/stezenie" } },
+    { "ref": "@rx/q/nasycony", "kind": "question", "data": { "form": "one", "prompt": "Co się dzieje, gdy studzimy roztwór nasycony?", "options": ["wypadają kryształy", "nic"], "correct": [0], "about": ["@rx/roztwor-nasycony"], "group": "rx/nasycony" } },
+    { "ref": "@rx/q/rozpuszczalnosc-2", "kind": "question", "data": { "form": "one", "prompt": "Jak zmienia się rozpuszczalność cukru w cieplejszej wodzie?", "options": ["rośnie", "maleje"], "correct": [0], "about": ["@rx/rozpuszczalnosc"], "group": "rx/rozpuszczalnosc" } },
+    { "ref": "@rx/q/stezenie-2", "kind": "question", "data": { "form": "number", "prompt": "Ile procent cukru ma roztwór z 25 g cukru i 75 g wody?", "answers": ["25"], "about": ["@rx/stezenie"], "group": "rx/stezenie" } },
+    { "ref": "@rx/q/nasycony-2", "kind": "question", "data": { "form": "one", "prompt": "Co zobaczysz, gdy do roztworu nasyconego dosypiesz soli?", "options": ["sól zostanie na dnie", "sól się rozpuści"], "correct": [0], "about": ["@rx/roztwor-nasycony"], "group": "rx/nasycony" } },
+    { "ref": "@rx/q/ph", "kind": "question", "data": { "form": "one", "prompt": "Jaki odczyn ma roztwór o pH 3?", "options": ["kwasowy", "zasadowy"], "correct": [0], "about": ["@rx/ph"] } },
+    { "ref": "@rx/q/kwasy", "kind": "question", "data": { "form": "one", "prompt": "Który jon odpowiada za odczyn kwasowy?", "options": ["H⁺", "OH⁻"], "correct": [0], "about": ["@rx/kwasy"] } },
+    { "ref": "@rx/q/zasady", "kind": "question", "data": { "form": "one", "prompt": "Który jon odpowiada za odczyn zasadowy?", "options": ["OH⁻", "H⁺"], "correct": [0], "about": ["@rx/zasady"] } },
+    { "ref": "@rx/q/zobojetnianie", "kind": "question", "data": { "form": "one", "prompt": "Co powstaje w reakcji kwasu z zasadą?", "options": ["sól i woda", "tylko gaz"], "correct": [0], "about": ["@rx/zobojetnianie"] } }
+  ],
+  "paths": [
+    { "ref": "@rx/p/stezenie", "name": "Jak przygotować roztwór o danym stężeniu?", "promise": "Potem policzysz, ile substancji odważyć i ile wody dolać.",
+      "steps": [
+        { "place": "@rx/rozpuszczalnosc", "why": "Najpierw: ile w ogóle się rozpuści." },
+        { "place": "@rx/stezenie", "why": "Potem: jak to policzyć." }
+      ],
+      "anchors": ["@rx/stezenie"],
+      "check": { "questions": ["@rx/q/stezenie"] } }
+  ],
+  "episodes": [
+    { "ref": "@rx/ep/czajnik", "name": "Kamień w czajniku", "kind": "story", "description": "Skąd biały osad na dnie czajnika?",
+      "segments": [
+        { "id": "s1", "name": "W kuchni", "text": "Woda się gotuje i paruje — a na dnie zostaje biały nalot.", "links": { "towers": ["@rx/stan-skupienia"] } },
+        { "id": "s2", "name": "Ile się rozpuści?", "text": "Woda z kranu niesie rozpuszczone sole; im mniej wody, tym większe stężenie.", "links": { "towers": ["@rx/rozpuszczalnosc", "@rx/stezenie"], "groups": ["rx/rozpuszczalnosc", "rx/stezenie"] } },
+        { "id": "s3", "name": "Kamień", "text": "Gdy roztwór staje się nasycony, sól wypada jako kamień.", "links": { "towers": ["@rx/roztwor-nasycony"], "groups": ["rx/nasycony"] } }
+      ],
+      "checkpoints": [
+        { "id": "c1", "after": "s2", "name": "Po stężeniu", "groups": ["rx/stezenie"] }
+      ] }
+  ],
+  "worksheets": [
+    { "ref": "@rx/ark/nasycony", "name": "Laboratorium: roztwór nasycony", "subject": "chemia", "story": "Przygotowujesz roztwór nasycony i sprawdzasz, ile soli wypadnie po ostudzeniu.",
+      "phases": [
+        { "id": "p1", "name": "Przypomnienie", "purpose": "review", "tasks": [
+          { "id": "t1", "title": "Stężenie", "text": "Policz stężenie roztworu z 36 g soli w 100 g wody.", "towers": ["@rx/stezenie"], "groups": ["rx/stezenie"] }
+        ] },
+        { "id": "p2", "name": "Doświadczenie", "purpose": "core", "tasks": [
+          { "id": "t2", "title": "Krystalizacja", "text": "Ostudź roztwór i zważ kryształy.", "towers": ["@rx/roztwor-nasycony"], "groups": ["rx/nasycony"] }
+        ] }
+      ] }
+  ],
+  "classSessions": [
+    { "ref": "@rx/zaj/roztwory", "name": "Lekcja: roztwory",
+      "items": [
+        { "id": "i1", "episode": "@rx/ep/czajnik", "from": "s1", "to": "s2", "note": "Opowieść do s2" },
+        { "id": "i2", "worksheet": "@rx/ark/nasycony", "phase": "p2", "note": "Doświadczenie" },
+        { "id": "i3", "question": "@rx/q/ph", "towers": ["@rx/ph"], "note": "Na koniec: pH" }
+      ] }
+  ],
+  "settings": [
+    { "mapHints": {
+      "regions": [
+        { "name": "Budowa materii", "areas": ["@rx/dzial-materia"], "regions": [
+          { "name": "Atomy", "towers": ["@rx/atom", "@rx/elektron", "@rx/wiazanie"] },
+          { "name": "Substancje", "towers": ["@rx/czastka", "@rx/mieszanina", "@rx/stan-skupienia"] }
+        ] },
+        { "name": "Roztwory", "areas": ["@rx/dzial-roztwory"], "regions": [
+          { "name": "Rozpuszczanie", "towers": ["@rx/rozpuszczalnosc", "@rx/stezenie", "@rx/roztwor-nasycony"] },
+          { "name": "Kwasy i zasady", "towers": ["@rx/ph", "@rx/kwasy", "@rx/zasady", "@rx/zobojetnianie"] }
+        ] }
+      ],
+      "short": [
+        { "of": "@rx/mieszanina", "name": "Mieszaniny" },
+        { "of": "@rx/roztwor-nasycony", "name": "Roztwór nasycony" }
+      ],
+      "at": [
+        { "of": "@rx/ark/nasycony", "tower": "@rx/roztwor-nasycony" },
+        { "of": "@rx/p/stezenie", "tower": "@rx/stezenie" },
+        { "of": "@rx/zaj/roztwory", "tower": "@rx/rozpuszczalnosc" }
+      ],
+      "stories": [
+        { "of": "@rx/ep/czajnik", "question": "Skąd się bierze kamień w czajniku?", "colour": "#2e86c1", "start": "edge",
+          "required": ["@rx/czastka"],
+          "refreshed": ["@rx/rozpuszczalnosc"],
+          "taught": ["@rx/stezenie", "@rx/roztwor-nasycony"],
+          "story": ["@rx/stan-skupienia"] }
+      ],
+      "labs": [
+        { "of": "@rx/ark/nasycony", "needs": ["@rx/rozpuszczalnosc", "@rx/stezenie"], "uses": ["@rx/roztwor-nasycony"], "method": "Ważenie i krystalizacja", "open": "all" }
+      ]
+    } }
+  ]
+}
+```

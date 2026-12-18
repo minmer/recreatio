@@ -1,0 +1,45 @@
+{
+  "panel": {
+    "title": "View check",
+    "intro": "Why something does not appear in this view (only authors see this).",
+    "none": "Nothing to report: everything declared in the map hints appears in the view."
+  },
+  "more": {
+    "one": "{list} and {count} more",
+    "other": "{list} and {count} more"
+  },
+  "want": {
+    "tower": "a tower",
+    "area": "an area (an entry with parts)",
+    "towerOrArea": "a tower or an area",
+    "episode": "an episode",
+    "worksheet": "a worksheet (lab)",
+    "placed": "a worksheet, an episode, a question path or a lesson"
+  },
+  "role": {
+    "required": "required",
+    "refreshed": "refreshed",
+    "taught": "taught",
+    "story": "from the story"
+  },
+  "lab": {
+    "open": "open",
+    "closed": "closed",
+    "missing": {
+      "one": "{count} tower missing",
+      "other": "{count} towers missing"
+    }
+  },
+  "check": {
+    "unknownRef": "Map view: \"{ref}\" at {path} is not {want} of this world — ignored.",
+    "regionEmpty": "Map view: the region \"{name}\" ({path}) holds no tower of the map — it is not drawn.",
+    "towerTwice": "Map view: the tower {tower} is listed again at {path} on the same level — the first listing ({first}) wins.",
+    "regionLoose": "Map view: the towers of the region \"{name}\" ({path}) barely need each other — only {pct} % of their prerequisites stay inside (aim: 80 %). Pulling outward: {list}.",
+    "storyNoTowers": "Map view: the episode \"{name}\" links no tower of the map — it does not appear as a route.",
+    "storyRoleTwice": "Map view: in the story \"{name}\" the tower {tower} is both {first} and {second} — {first} wins.",
+    "storySideNeeded": "Map view: in the story \"{name}\" the side tower {side} is needed by {tower} — side knowledge is never a prerequisite; make it required or refreshed.",
+    "labNoPlace": "Map view: the lab \"{name}\" links no tower and has no \"at\" — it has no place on the map.",
+    "pathNoTowers": "Map view: the question path \"{name}\" has no tower step and no tower anchor — it has no signpost on the map.",
+    "lessonNoTowers": "Map view: the lesson \"{name}\" links no tower — it does not appear as a route."
+  }
+}

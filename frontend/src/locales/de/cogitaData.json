@@ -244,7 +244,8 @@
     },
     "mapHints": {
       "notObject": "Kartenhinweise: „settings.mapHints“ ist kein Objekt — die Regionen-Ansicht übergeht es.",
-      "unknownKey": "Kartenhinweise: unbekannter Schlüssel „{key}“ in „{where}“ — übergangen (bekannt: regions [name, towers, areas], short [of, name], at [of, tower])."
+      "unknownKey": "Kartenhinweise: unbekannter Schlüssel „{key}“ in „{where}“ — übergangen (bekannt: regions [name, towers, areas, regions], short [of, name], at [of, tower], stories [of, question, colour, start, required, refreshed, taught, story], labs [of, needs, uses, method, open]).",
+      "badValue": "Kartenhinweise: der Wert {value} von „{key}“ in „{where}“ ist nicht lesbar — übergangen (colour: „#rgb“ oder „#rrggbb“; open: „all“, „any“, „always“ oder eine Zahl ≥ 1)."
     }
   },
   "progress": {

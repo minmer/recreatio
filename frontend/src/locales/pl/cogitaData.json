@@ -262,7 +262,8 @@
     },
     "mapHints": {
       "notObject": "Wskazówki mapy: „settings.mapHints” nie jest obiektem — widok regionów je pomija.",
-      "unknownKey": "Wskazówki mapy: nieznany klucz „{key}” w „{where}” — pominięty (znane: regions [name, towers, areas], short [of, name], at [of, tower])."
+      "unknownKey": "Wskazówki mapy: nieznany klucz „{key}” w „{where}” — pominięty (znane: regions [name, towers, areas, regions], short [of, name], at [of, tower], stories [of, question, colour, start, required, refreshed, taught, story], labs [of, needs, uses, method, open]).",
+      "badValue": "Wskazówki mapy: wartości {value} klucza „{key}” w „{where}” nie da się odczytać — pominięta (colour: „#rgb” lub „#rrggbb”; open: „all”, „any”, „always” albo liczba ≥ 1)."
     }
   },
   "progress": {

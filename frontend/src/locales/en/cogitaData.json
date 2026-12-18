@@ -244,7 +244,8 @@
     },
     "mapHints": {
       "notObject": "Map hints: \"settings.mapHints\" is not an object — ignored by the regions view.",
-      "unknownKey": "Map hints: unknown key \"{key}\" in \"{where}\" — ignored (known: regions [name, towers, areas], short [of, name], at [of, tower])."
+      "unknownKey": "Map hints: unknown key \"{key}\" in \"{where}\" — ignored (known: regions [name, towers, areas, regions], short [of, name], at [of, tower], stories [of, question, colour, start, required, refreshed, taught, story], labs [of, needs, uses, method, open]).",
+      "badValue": "Map hints: the value {value} of \"{key}\" in \"{where}\" cannot be read — ignored (colour: \"#rgb\" or \"#rrggbb\"; open: \"all\", \"any\", \"always\" or a number ≥ 1)."
     }
   },
   "progress": {
