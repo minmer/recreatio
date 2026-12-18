@@ -137,6 +137,18 @@ Obok mapy klasycznej jest widok testowy (☰ → Widok): regiony jak kraje, wie�
 ```
 
 - **"regions"** — region wprost: wieże ("towers") i/lub działy ("areas" — wszystkie części bloku, także zagnieżdżonych); kolejność listy = wskazówka kolejności. Region to wieże, które się nawzajem wymagają — jeśli mniej niż 80% wymagań zostaje w środku, panel autora („Sprawdzenie regionów”) wymienia wieże, które ciągną na zewnątrz.
+- **Regiony w regionach (2026-12-18)**: wpis w "regions" może mieć własne "regions" (do 4 poziomów). Wieża (i dział) należy do **najgłębszego** regionu, który ją wymienia; wieże wymienione tylko wyżej tworzą własną część o nazwie rodzica. Każdy poziom ma 3–8 części, wieże stoją dopiero tam, gdzie poziom ma ok. 8–15 wież. Bez wskazówek widok bierze hierarchię świata: części ("part"), a także działy rodzaju ze `"structure": "up"` (np. „Dziedzina” → „Poddziedzina”); podział z wymagań tylko na końcu, gdy część ma ponad 20 wież. Nieznane klucze na każdym poziomie są ostrzeżeniem importu.
+
+```json
+{"settings": {"mapHints": {"regions": [
+  {"name": "Chemia nieorganiczna", "areas": ["@dziedzina-nieorganiczna"], "regions": [
+    {"name": "Związki nieorganiczne", "towers": ["@tlenki", "@kwasy", "@zasady", "@sole"]},
+    {"name": "Reakcje", "areas": ["@dzial-reakcje"]}
+  ]},
+  {"name": "Chemia organiczna", "areas": ["@dziedzina-organiczna"]}
+]}}}
+```
+
 - **"short"** — krótka nazwa wieży na mapie (do 24 znaków), gdy całe słowa nie wystarczą („Właściwości substancji” → „Właściwości…”).
 - **"at"** — gdzie stoi arkusz (laboratorium) lub odcinek; bez tego przy pierwszej wieży, którą linkuje.
 
