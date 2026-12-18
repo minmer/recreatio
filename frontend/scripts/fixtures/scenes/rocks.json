@@ -5,7 +5,7 @@
     "section": {
       "size": [
         330,
-        300
+        330
       ],
       "alt": "Przekrój skał: warstwy, uskok i żyła — zdarzenia ułożone od najmłodszego (góra) do najstarszego (dół)",
       "elements": [
@@ -39,27 +39,32 @@
           {
             "id": "gleba",
             "kind": "zdarzenie",
-            "text": "Powstanie gleby"
+            "text": "Gleba (warstwa)"
           },
           {
             "id": "zyla",
             "kind": "zdarzenie",
-            "text": "Wtargnięcie żyły bazaltowej"
+            "text": "Żyła bazaltowa (przecina uskok)"
           },
           {
             "id": "uskok",
             "kind": "zdarzenie",
-            "text": "Uskok"
+            "text": "Uskok (przecina trzy warstwy)"
           },
           {
             "id": "wapien",
             "kind": "zdarzenie",
-            "text": "Osadzenie wapienia"
+            "text": "Wapień (warstwa)"
+          },
+          {
+            "id": "lupek",
+            "kind": "zdarzenie",
+            "text": "Łupek (warstwa)"
           },
           {
             "id": "piaskowiec",
             "kind": "zdarzenie",
-            "text": "Osadzenie piaskowca"
+            "text": "Piaskowiec (warstwa)"
           },
           {
             "id": "granit",
@@ -80,7 +85,7 @@
     "puzzle": {
       "size": [
         330,
-        300
+        330
       ],
       "alt": "Przekrój skał: warstwy, uskok i żyła — zdarzenia ułożone od najmłodszego (góra) do najstarszego (dół)",
       "elements": [
@@ -112,14 +117,14 @@
         ],
         "things": [
           {
-            "id": "wapien",
+            "id": "lupek",
             "kind": "zdarzenie",
-            "text": "Osadzenie wapienia"
+            "text": "Łupek (warstwa)"
           },
           {
             "id": "gleba",
             "kind": "zdarzenie",
-            "text": "Powstanie gleby"
+            "text": "Gleba (warstwa)"
           },
           {
             "id": "granit",
@@ -129,17 +134,22 @@
           {
             "id": "uskok",
             "kind": "zdarzenie",
-            "text": "Uskok"
+            "text": "Uskok (przecina trzy warstwy)"
           },
           {
-            "id": "piaskowiec",
+            "id": "wapien",
             "kind": "zdarzenie",
-            "text": "Osadzenie piaskowca"
+            "text": "Wapień (warstwa)"
           },
           {
             "id": "zyla",
             "kind": "zdarzenie",
-            "text": "Wtargnięcie żyły bazaltowej"
+            "text": "Żyła bazaltowa (przecina uskok)"
+          },
+          {
+            "id": "piaskowiec",
+            "kind": "zdarzenie",
+            "text": "Piaskowiec (warstwa)"
           }
         ],
         "space": {
@@ -157,11 +167,11 @@
     {
       "form": "interactive",
       "group": "przekroj-kolejnosc",
-      "prompt": "Ułóż zdarzenia od najmłodszego (góra) do najstarszego (dół). Wskazówki: uskok przecina wapień i piaskowiec, ale nie glebę; żyła przecina uskok; granit jest pod wszystkim.",
+      "prompt": "Ułóż zdarzenia z przekroju od najmłodszego (góra) do najstarszego (dół): warstwy, uskok i żyłę. Wskazówki: uskok przecina wapień, łupek i piaskowiec, ale nie glebę; żyła przecina uskok; granit jest pod wszystkim.",
       "drawing": {
         "size": [
           330,
-          300
+          330
         ],
         "alt": "Przekrój skał: warstwy, uskok i żyła — zdarzenia ułożone od najmłodszego (góra) do najstarszego (dół)",
         "elements": [
@@ -193,14 +203,14 @@
           ],
           "things": [
             {
-              "id": "wapien",
+              "id": "lupek",
               "kind": "zdarzenie",
-              "text": "Osadzenie wapienia"
+              "text": "Łupek (warstwa)"
             },
             {
               "id": "gleba",
               "kind": "zdarzenie",
-              "text": "Powstanie gleby"
+              "text": "Gleba (warstwa)"
             },
             {
               "id": "granit",
@@ -210,17 +220,22 @@
             {
               "id": "uskok",
               "kind": "zdarzenie",
-              "text": "Uskok"
+              "text": "Uskok (przecina trzy warstwy)"
             },
             {
-              "id": "piaskowiec",
+              "id": "wapien",
               "kind": "zdarzenie",
-              "text": "Osadzenie piaskowca"
+              "text": "Wapień (warstwa)"
             },
             {
               "id": "zyla",
               "kind": "zdarzenie",
-              "text": "Wtargnięcie żyły bazaltowej"
+              "text": "Żyła bazaltowa (przecina uskok)"
+            },
+            {
+              "id": "piaskowiec",
+              "kind": "zdarzenie",
+              "text": "Piaskowiec (warstwa)"
             }
           ],
           "space": {
@@ -240,11 +255,12 @@
           "zyla",
           "uskok",
           "wapien",
+          "lupek",
           "piaskowiec",
           "granit"
         ]
       },
-      "explanation": "Zasada przecinania: to, co przecina, jest młodsze od tego, co przecięte. Żyła przecina uskok, uskok przecina wapień i piaskowiec."
+      "explanation": "Zasada przecinania: to, co przecina, jest młodsze od tego, co przecięte. Żyła przecina uskok, więc jest od niego młodsza; uskok przecina trzy warstwy, więc jest młodszy od nich, ale starszy od gleby, której nie przecina."
     }
   ]
 }

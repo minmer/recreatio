@@ -16,6 +16,7 @@ import { layoutDrawing, layoutWarnings } from '../pages/motion/drawingLayout';
 import { problemsOf } from '../pages/motion/liveLint';
 import { Program } from '../pages/motion/liveRun';
 import { solutionGiven } from './sceneTask';
+import { planGraphicLookup, questionGraphicRef, resolveQuestionGraphic, type GraphicLookup } from './questionGraphic';
 import { checkInteractive, drawingOfText, interactiveSpec, liveWithGoals, solutionValues, solutionWorld, type InteractiveSpec } from './interactive';
 
 interface DrawingReport {
@@ -106,14 +107,23 @@ export function drawingSamples(entities: readonly { readonly id: string; readonl
 }
 
 /** DIE WARNUNGEN der Rysunki eines geplanten Imports — leer: alles gut (oder keine). */
-export function interactiveImportWarnings(plan: { readonly entities: readonly { readonly id: string; readonly kinds: readonly string[]; readonly data: Readonly<Record<string, unknown>> }[] }): string[] {
+export function interactiveImportWarnings(plan: {
+  readonly entities: readonly { readonly id: string; readonly kinds: readonly string[]; readonly data: Readonly<Record<string, unknown>> }[];
+  /** 2026-12-18 — the imported document's own graphics (a question may point to one: "drawing": "@name"), and the library's as a fallback. */
+  readonly docs?: readonly { readonly id: string; readonly kind: string; readonly data: Readonly<Record<string, unknown>> }[];
+  readonly graphic?: GraphicLookup;
+}): string[] {
   const out: string[] = [];
+  const lookup = planGraphicLookup(plan.docs, plan.graphic);
   for (const e of plan.entities) {
     if (!e.kinds.includes('question') || e.data.form !== 'interactive') continue;
-    const r = drawingReport(e.data);
+    const ref = questionGraphicRef(e.data.drawing);
+    const data = resolveQuestionGraphic(e.data, lookup);
+    const r = drawingReport(data);
     if (r === null) continue;
     const prompt = typeof e.data.prompt === 'string' && e.data.prompt.trim() !== '' ? e.data.prompt.trim() : e.id;
     const name = t('cogitaData.interactive.question', { name: prompt.length > 60 ? `${prompt.slice(0, 59)}…` : prompt });
+    if (ref !== null && lookup(ref) === null) { out.push(`${name}: ${t('cogitaScene.unknownGraphic', { name: ref })}`); continue; }
     for (const p of r.problems.slice(0, 6)) out.push(`${name}: ${p}.`);
     if (r.problems.length > 6) out.push(t('cogitaData.interactive.moreErrors', { name, count: r.problems.length - 6 }));
     if (r.solved === false) out.push(t('cogitaData.interactive.notSolved', { name }));

@@ -4,6 +4,7 @@
   "solution": "Solution",
   "notSolved": "The task's own solution does not pass its grader",
   "unreadable": "The scene task (sceneTask) is not understood — kind, answer or condition is missing",
+  "unknownGraphic": "There is no graphic named {name} — add it to \"graphics\" or write the whole drawing",
   "legend": "The places where the versions differ are highlighted.",
   "connectGoal": "Any arrangement in which the condition of the task holds (every correct arrangement counts)."
 }

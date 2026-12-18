@@ -32,6 +32,8 @@ export * as task from '${app}pages/motion/scene/task';
 export { checkInteractive, interactiveSpec, interactiveExpected, stripInteractive, givenValuesText } from '${app}cogita/interactive';
 export { drawingReport, interactiveImportWarnings } from '${app}cogita/interactiveCheck';
 export { readSceneTask, solutionGiven, sceneGivenOf } from '${app}cogita/sceneTask';
+export { questionCard } from '${app}cogita/cards';
+export { resolveQuestionGraphic, planGraphicLookup, questionGraphicRef } from '${app}cogita/questionGraphic';
 export { explainScene } from '${app}cogita/sceneExplain';
 export { layoutDrawing, layoutWarnings } from '${app}pages/motion/drawingLayout';
 export { recreatioDrawingCheck } from '${app}importCheck/server';
@@ -163,7 +165,7 @@ try {
   {
     /* order — rock layers (a list) */
     const q = F.rocks.questions[0];
-    const want = ['gleba', 'zyla', 'uskok', 'wapien', 'piaskowiec', 'granit'];
+    const want = ['gleba', 'zyla', 'uskok', 'wapien', 'lupek', 'piaskowiec', 'granit'];
     const p = fresh(q);
     assert.equal(check(q, given(p)).correct, false, 'the scrambled start');
     const sorted = new m.Program(live(q), { replay: { things: want.map((id) => ({ id, kind: 'zdarzenie', parent: null, props: {} })) } });
@@ -171,7 +173,7 @@ try {
     assert.deepEqual(m.task.sceneState(sorted).order, want);
     const right = check(q, given(sorted));
     assert.equal(right.correct, true);
-    assert.equal(right.expected, 'Powstanie gleby → Wtargnięcie żyły bazaltowej → Uskok → Osadzenie wapienia → Osadzenie piaskowca → Granit podłoża');
+    assert.equal(right.expected, 'Gleba (warstwa) → Żyła bazaltowa (przecina uskok) → Uskok (przecina trzy warstwy) → Wapień (warstwa) → Łupek (warstwa) → Piaskowiec (warstwa) → Granit podłoża');
     /* two neighbours swapped: partial */
     const swap = [...want];
     [swap[1], swap[2]] = [swap[2], swap[1]];
@@ -179,7 +181,7 @@ try {
     wrong.settle();
     const bad = check(q, given(wrong));
     assert.equal(bad.correct, false);
-    near(bad.correctness, 4 / 6, 1e-9, 'four of six in place');
+    near(bad.correctness, 5 / 7, 1e-9, 'five of seven in place');
     ok('order (layers): the order of ids decides; swapped neighbours are partly right');
   }
   {
@@ -330,9 +332,41 @@ try {
     const op = fresh(oq);
     const oex = m.explainScene(spec(oq), given(op), m.drawingOf(oq.drawing));
     assert.equal(oex.sideBySide, true);
-    assert.ok(oex.differences.length > 0 && oex.differences.every((id) => ['gleba', 'zyla', 'uskok', 'wapien', 'piaskowiec', 'granit'].includes(id)));
-    assert.deepEqual(oex.right.world.things.map((t) => t.id), ['gleba', 'zyla', 'uskok', 'wapien', 'piaskowiec', 'granit'], 'the solution is the right order');
+    assert.ok(oex.differences.length > 0 && oex.differences.every((id) => ['gleba', 'zyla', 'uskok', 'wapien', 'lupek', 'piaskowiec', 'granit'].includes(id)));
+    assert.deepEqual(oex.right.world.things.map((t) => t.id), ['gleba', 'zyla', 'uskok', 'wapien', 'lupek', 'piaskowiec', 'granit'], 'the solution is the right order');
     ok('explanation (point, label, order): tapped vs right part, wrong cards, elements out of place; solved answers show once');
+  }
+
+  /* -- 5. a question points to a named scene ("drawing": "@name") ------------------------------------------------------------- */
+  {
+    const base = F.cell.questions[0];
+    const graphicDoc = { id: 'g1', kind: 'graphic', data: { name: 'komorka', _ref: 'komorka', drawing: base.drawing } };
+    const lookup = m.planGraphicLookup([graphicDoc]);
+    const named = { ...base, drawing: '@komorka' };
+    assert.equal(m.questionGraphicRef(named.drawing), '@komorka');
+    assert.equal(m.questionGraphicRef(base.drawing), null, 'a self-contained drawing is never a name');
+    assert.equal(m.questionGraphicRef(JSON.stringify(base.drawing)), null, 'nor its JSON text');
+    assert.equal(m.resolveQuestionGraphic(base, lookup), base, 'self-contained: untouched');
+    assert.deepEqual(m.resolveQuestionGraphic(named, lookup).drawing, base.drawing, 'the name becomes the drawing');
+    /* with changes for this question only (same words as a slide) */
+    const over = m.resolveQuestionGraphic({ ...base, drawing: { graphic: '@komorka', hide: ['wicz'] } }, lookup);
+    assert.ok(Array.isArray(over.drawing.elements));
+    /* the card is built with the scene and graded like the self-contained one */
+    const entity = { id: 'qn', kinds: ['question'], data: named };
+    assert.equal(m.questionCard(entity, 's', { look: undefined, pool: () => [] }), null, 'unknown without a library: no card');
+    const card = m.questionCard(entity, 's', { look: undefined, pool: () => [], graphic: lookup });
+    assert.ok(card !== null && card.answer.form === 'interactive' && card.answer.sceneTask?.kind === 'point', 'a card from the named scene');
+    const p = new m.Program(m.drawingOf(card.answer.drawing ? JSON.parse(card.answer.drawing) : null).live);
+    p.settle(); p.workshop.select('nukleoid');
+    assert.equal(m.checkInteractive(card.answer, given(p)).correct, true, 'graded through the named scene');
+    /* the import check: the document's own graphics, else the library's, else a warning */
+    const plan = (docs, graphic) => ({ entities: [{ id: 'qn', kinds: ['question'], data: named }], docs, ...(graphic === undefined ? {} : { graphic }) });
+    assert.deepEqual(m.interactiveImportWarnings(plan([graphicDoc])), [], 'resolved in the document');
+    assert.deepEqual(m.interactiveImportWarnings(plan([], (ref) => (ref === '@komorka' ? { id: 'lib', drawing: base.drawing } : null))), [], 'resolved in the library');
+    const unknown = m.interactiveImportWarnings(plan([]));
+    assert.equal(unknown.length, 1);
+    assert.ok(/komorka/.test(unknown[0]), `names the graphic: ${unknown[0]}`);
+    ok('named scene in a question: resolved at card build, graded, checked in the import (document, library, unknown warned); self-contained drawings untouched');
   }
 
   console.log(`\napp-scene-tasks-check: ${passed} checks passed`);

@@ -505,9 +505,21 @@ export class CogitaLibrary {
     return named?.id;
   }
 
+  /** 2026-12-18 — a named base graphic ("@name", id or name) with its drawing — for a question that points to a scene (`questionGraphic.ts`). */
+  namedGraphic(ref: string): { readonly id: string; readonly drawing: Record<string, unknown> } | null {
+    const r = ref.trim();
+    const name = r.startsWith('@') ? r.slice(1) : r;
+    const list = this.docs('graphic');
+    const hit = list.find((e) => e.id === r) ?? (r.startsWith('@') ? this.byImportRef(name, 'graphic') : undefined)
+      ?? list.find((e) => String(e.data.name ?? '').trim().toLowerCase() === name.toLowerCase());
+    let d: unknown = hit?.data.drawing;
+    if (typeof d === 'string') { try { d = JSON.parse(d) as unknown; } catch { d = null; } }
+    return hit === undefined || typeof d !== 'object' || d === null || Array.isArray(d) ? null : { id: hit.id, drawing: d as Record<string, unknown> };
+  }
+
   /** 2026-11-03 — woraus ein Generator Einträge zieht: die Einträge dieser Baza (und ihres Stoffs), ihre Arten. */
   genWorld(): GenWorld {
-    return { look: this.look, pool: (kind) => this.material(kind), kindOf: (ref) => this.kindOf(ref) };
+    return { look: this.look, pool: (kind) => this.material(kind), kindOf: (ref) => this.kindOf(ref), graphic: (ref) => this.namedGraphic(ref) };
   }
 
   /**

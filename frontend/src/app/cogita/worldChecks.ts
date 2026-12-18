@@ -623,7 +623,7 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   if (qpaths.length > 0) preview('preview.paths', pathWarnings(lib, qpaths, []));
   preview('preview.slides', slideImportWarnings(lib, { kinds: planKinds, entities: planEntities }));
   preview('preview.generators', generatorImportWarnings(lib, { kinds: planKinds, entities: planEntities, docs: planDocs }));
-  preview('preview.drawings', interactiveImportWarnings({ entities: planEntities }));
+  preview('preview.drawings', interactiveImportWarnings({ entities: planEntities, docs: planDocs, graphic: (ref) => lib.namedGraphic(ref) }));
   preview('preview.landscape', landscapeImportWarnings(lib, { kinds: planKinds, entities: planEntities, docs: planDocs }));
   preview('preview.worlds', crossImportWarnings(lib, { kinds: planKinds, entities: planEntities, docs: planDocs }));
 

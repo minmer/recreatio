@@ -178,6 +178,8 @@ export interface GenWorld {
   readonly kindOf?: (ref: string) => string | undefined;
   /** Der Eintrag der Karte eines Szablon — in Ausdrücken `this`. */
   readonly self?: Entity;
+  /** 2026-12-18 — a named base graphic ("@name") for a question that points to a scene (`questionGraphic.ts`). */
+  readonly graphic?: (ref: string) => { readonly id: string; readonly drawing: Record<string, unknown> } | null;
 }
 
 function kindIn(world: GenWorld, ref: string): string | undefined {

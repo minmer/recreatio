@@ -117,3 +117,13 @@ connected, ordered or labelled something, their version and the correct one stan
 with what differs highlighted: `point`/`error` the tapped and the right part, `label` the parts with a wrong card,
 `order` the elements out of place, `connect` `diffShots(mine, solution)`. A correct answer that differs from the author's
 (another correct circuit) is shown beside the author's; the same one shows once.
+
+### A question points to a named scene
+
+`"drawing": "@name"` (or `{ "graphic": "@name", "add", "change", "hide", "set" }`, as on a slide) in a question of any form uses the
+base graphic `name` (`graphics`) — one scene for a slide, a question and the explanation. Resolved when the card is built
+(`GenWorld.graphic`, `CogitaLibrary.namedGraphic`), graded with the resolved drawing, and in the import check first among the
+imported document's own graphics, then the library's; an unknown name is warned ("Nie ma grafiki o nazwie …") and gives no card.
+A self-contained drawing (object or JSON text) is never touched. Limits: the card carries the resolved drawing, so editing the
+graphic later changes the card's fingerprint; questions built outside the library (FlowPlayer's `questionCard(e,'flow')`) and the
+picture check of non-interactive forms (`questionDrawingCheck`) do not resolve names yet.
