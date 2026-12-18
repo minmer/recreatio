@@ -2789,7 +2789,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       <div ref={boxRef} className="cg-wm-stage" style={stageH === null ? undefined : { height: stageH, minHeight: 0 }} data-world-stage-h={stageH ?? ''}>
         {/* 2026-12-18 — full graphics: the GPU picture under the 2D canvas (which then carries only text and symbols). */}
         {graphics.mode === 'full' && <canvas key={glGen} ref={glCanvasRef} className={`cg-wm-glcanvas${glLive ? '' : ' is-off'}`} aria-hidden="true" data-world-gl={glLive ? '1' : ''} />}
-        <canvas ref={canvasRef} className="cg-wm-canvas" tabIndex={0} aria-label={t('cogitaWorld.map.label', { count: scene.places.length })}
+        <canvas ref={canvasRef} className={`cg-wm-canvas${glLive ? ' is-over' : ''}`} tabIndex={0} aria-label={t('cogitaWorld.map.label', { count: scene.places.length })}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key}
           onPointerLeave={(e) => { if (regions !== null && regions.onPoint !== undefined && rgHover.current !== '' && e.pointerType === 'mouse') { /* a finger leaves on every lift: its line stays until the next tap */ rgHover.current = ''; regions.onPoint(null, null, 'hover'); } onHover?.(null, null); setHoverLane(null); setHoverMark(null); setHoverPlace(null); onHoverLane?.(null, null); }} onContextMenu={(e) => e.preventDefault()} data-world-canvas="" />
         {/* 2026-11-11 (Eigentümer: „die Leiste unter der Karte ist nicht nötig") — nur „ganze Welt" als kleines Zeichen auf der Karte (auch: Doppelklick auf freien Boden). */}
