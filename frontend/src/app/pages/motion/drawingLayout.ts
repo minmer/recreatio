@@ -11,6 +11,7 @@
  *   text.small            ein Text ist auf dem Gerät kleiner als 11 px
  *   name.builtin          ein eigener Name (vars, let, sim.state, set …) ist ein eingebauter — die App lässt ihn fallen (2026-12-10)
  *   question.answerShown  (2026-12-10, only from `questionDrawingCheck.ts`) the picture of a question shows its answer as text
+ *   scene.*               (2026-12-18, only for drawings with a scene — `scene/sceneCheck.ts`) ports, connections, network, layout, steps and the texts at every camera position
  * </code>
  * Rein (kein DOM): läuft in node (`scripts/app-drawing-layout-check.mjs`), im Import (`interactiveCheck.ts`) und im Dienst mit
  * Jint (`importCheck/server.ts` → MCP `check_drawing`). Geprüft wird bei den Anfangswerten, bei Minimum und Maximum jedes
@@ -31,6 +32,7 @@ import { axesBounds, axesLayout, textBox, textWidth, type AxesRect, type AxesVie
 import { drawingOf, type Drawing, type Shape } from './drawing';
 import { Program } from './liveRun';
 import { reservedNameHits, type ControlSpec, type Num, type ReservedHit, type VarSpec } from './liveModel';
+import { sceneRunProblems, sceneStaticProblems, type SceneCode, type SceneHelpers } from './scene/sceneCheck';
 
 /* -- Geräte -------------------------------------------------------------------------------------------------------- */
 
@@ -128,7 +130,7 @@ export interface LayoutBox {
   readonly clip?: boolean;
 }
 
-export type ProblemCode = 'text.overlap' | 'text.axisTitle' | 'element.outsideDrawing' | 'element.outsideFrame' | 'controls.phone' | 'text.small' | 'slide.longText' | 'name.builtin' | 'question.answerShown';
+export type ProblemCode = 'text.overlap' | 'text.axisTitle' | 'element.outsideDrawing' | 'element.outsideFrame' | 'controls.phone' | 'text.small' | 'slide.longText' | 'name.builtin' | 'question.answerShown' | SceneCode;
 
 export interface LayoutProblem {
   readonly code: ProblemCode;
@@ -708,6 +710,11 @@ export function layoutDrawing(value: unknown, options: LayoutOptions = {}): Draw
 
   /* 2026-12-10 — eigene Namen, die eingebaute sind: die App lässt sie still fallen (`nameOf`). */
   const raw = typeof value === 'string' ? (() => { try { return JSON.parse(value) as unknown; } catch { return null; } })() : value;
+  const sceneStatic = sceneStaticProblems(raw);
+  const sceneHelpers: SceneHelpers = {
+    minTextPx: MIN_TEXT_PX,
+    meet: (a, b) => { const o = overlap(a, b); const s = Math.min(a.size, b.size); return o.w > Math.max(1, 0.1 * s) && o.h > 0.2 * s; }
+  };
   const builtinProblems = reservedNameHits(raw).map((hit) => builtinProblem(hit, drawing.live?.world !== null && drawing.live?.world !== undefined, base));
 
   /* Die Wertesätze. */
@@ -797,6 +804,7 @@ export function layoutDrawing(value: unknown, options: LayoutOptions = {}): Draw
   const cases: LayoutCase[] = [];
   const all = new Map<string, LayoutProblem>();
   for (const pr of builtinProblems) all.set(`${pr.code}|${(pr.paths ?? []).join('|')}|${pr.a}`, pr);
+  for (const pr of sceneStatic) all.set(`${pr.code}|${(pr.paths ?? []).join('|')}|${pr.a}`, pr);
   let caseBoxesForSize: LayoutBox[] = [];
   for (const set of sets) {
     const p = fresh(set.values);
@@ -825,8 +833,12 @@ export function layoutDrawing(value: unknown, options: LayoutOptions = {}): Draw
       : set.press !== undefined ? t('pageMotion.layout.atPress', { control: p.controls[set.press].label })
       : set.run !== undefined && starter !== null ? t('pageMotion.layout.atRun', { control: starterOf(starter), values: valuesText({ ...overrides, ...values }) })
       : t('pageMotion.layout.atValues', { values: valuesText({ ...overrides, ...values }) || set.label });
-    const problems = caseProblems(boxes, w.frames, vb, at);
-    for (const pr of problems) { const key = `${pr.code}|${(pr.paths ?? [pr.a, pr.b ?? '']).join('|')}`; if (!all.has(key)) all.set(key, pr); }
+    const problems: LayoutProblem[] = caseProblems(boxes, w.frames, vb, at);
+    /* 2026-12-18 — a scene: network, layout and the texts in every step (only drawings with a scene get anything here). */
+    if (p.world?.scene != null) {
+      problems.push(...sceneRunProblems(drawing, p, at, sceneHelpers, { steps: set.label === 'start' || options.quick !== true, seed: () => seeded(7), first: set.label === 'start' }));
+    }
+    for (const pr of problems) { const key = `${pr.code}|${(pr.paths ?? [pr.a, pr.b ?? '']).join('|')}${pr.code === 'scene.text.cut' || pr.code === 'scene.text.overlap' ? `|${pr.at}` : ''}`; if (!all.has(key)) all.set(key, pr); }
     if (set.label === 'start') caseBoxesForSize = boxes;
     cases.push({ label: set.label, values, boxes: boxes.slice(0, maxBoxes), boxesTotal: boxes.length, problems });
   }
@@ -897,7 +909,7 @@ export function layoutWarnings(report: DrawingLayoutReport, options: { readonly 
   const slideWide = (p: LayoutProblem) => (p.code === 'controls.phone' || p.code === 'slide.longText' ? 0 : 1);
   const rank = (p: LayoutProblem) => (p.code === 'name.builtin' ? -1 : slideWide(p));
   return report.problems
-    .filter((p) => p.code !== 'text.small' && (options.slide || slideWide(p) === 1))
+    .filter((p) => p.code !== 'text.small' && p.code !== 'scene.text.small' && (options.slide || slideWide(p) === 1))
     .sort((a, b) => rank(a) - rank(b))
     .map((p) => p.message);
 }

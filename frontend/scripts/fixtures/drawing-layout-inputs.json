@@ -1,0 +1,353 @@
+[
+ {
+  "key": "old:SLIDERS",
+  "drawing": {
+   "size": [
+    340,
+    250
+   ],
+   "vars": [
+    {
+     "name": "A",
+     "value": 1,
+     "min": 0.2,
+     "max": 1.5,
+     "step": 0.1,
+     "unit": "m",
+     "label": "Amplitude A"
+    },
+    {
+     "name": "lam",
+     "value": 4,
+     "min": 1,
+     "max": 8,
+     "step": 0.5,
+     "unit": "m",
+     "label": "Wavelength λ"
+    }
+   ],
+   "controls": [
+    {
+     "type": "slider",
+     "var": "A"
+    },
+    {
+     "type": "slider",
+     "var": "lam"
+    }
+   ],
+   "elements": [
+    {
+     "type": "frame",
+     "x": 40,
+     "y": 34,
+     "w": 284,
+     "h": 170,
+     "view": [
+      0,
+      -2,
+      10,
+      2
+     ],
+     "axes": {
+      "x": "x [m]",
+      "y": "y [m]"
+     },
+     "clip": true,
+     "children": [
+      {
+       "type": "plot",
+       "fn": "A*sin(2*pi*u/lam)",
+       "from": 0,
+       "to": 10,
+       "samples": 120,
+       "stroke": "accent",
+       "width": 3
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "x": 324,
+     "y": 14,
+     "anchor": "end",
+     "size": 13,
+     "text": "λ = {lam} m",
+     "fill": "muted"
+    }
+   ]
+  }
+ },
+ {
+  "key": "old:SIM_ONCE",
+  "drawing": {
+   "size": [
+    340,
+    250
+   ],
+   "vars": [
+    {
+     "name": "kat",
+     "value": 45,
+     "min": 15,
+     "max": 75,
+     "step": 5,
+     "unit": "°",
+     "label": "Angle"
+    },
+    {
+     "name": "g",
+     "value": 9.81
+    }
+   ],
+   "let": [
+    {
+     "name": "vx0",
+     "value": "8*cos(rad(kat))"
+    },
+    {
+     "name": "vy0",
+     "value": "8*sin(rad(kat))"
+    }
+   ],
+   "sim": {
+    "state": [
+     {
+      "name": "x",
+      "value": 0,
+      "rate": "vx"
+     },
+     {
+      "name": "y",
+      "value": 0,
+      "rate": "vy"
+     },
+     {
+      "name": "vx",
+      "value": "vx0",
+      "rate": 0
+     },
+     {
+      "name": "vy",
+      "value": "vy0",
+      "rate": "-g"
+     }
+    ],
+    "events": [
+     {
+      "when": "y < 0 && vy < 0",
+      "set": {
+       "y": 0,
+       "vx": 0,
+       "vy": 0
+      },
+      "stop": true,
+      "say": "Range: {x} m"
+     }
+    ],
+    "auto": true,
+    "dt": 0.005
+   },
+   "controls": [
+    {
+     "type": "slider",
+     "var": "kat"
+    },
+    {
+     "type": "button",
+     "label": "Throw",
+     "do": "run"
+    },
+    {
+     "type": "button",
+     "label": "Again",
+     "do": "reset"
+    }
+   ],
+   "elements": [
+    {
+     "type": "frame",
+     "x": 40,
+     "y": 34,
+     "w": 284,
+     "h": 170,
+     "view": [
+      0,
+      0,
+      7,
+      4.2
+     ],
+     "axes": {
+      "x": "x [m]",
+      "y": "y [m]"
+     },
+     "clip": true,
+     "children": [
+      {
+       "type": "trace",
+       "fx": "x",
+       "fy": "y",
+       "stroke": "accent",
+       "width": 2
+      },
+      {
+       "type": "circle",
+       "x": "=x",
+       "y": "=y",
+       "r": 6,
+       "fill": "accent"
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "x": 324,
+     "y": 14,
+     "anchor": "end",
+     "size": 13,
+     "text": "t = {t} s",
+     "fill": "muted"
+    }
+   ]
+  }
+ },
+ {
+  "key": "old:TIME",
+  "drawing": {
+   "size": [
+    340,
+    250
+   ],
+   "elements": [
+    {
+     "type": "frame",
+     "x": 40,
+     "y": 34,
+     "w": 284,
+     "h": 170,
+     "view": [
+      0,
+      -1.5,
+      6.3,
+      1.5
+     ],
+     "axes": {
+      "x": "x [rad]",
+      "y": "y"
+     },
+     "clip": true,
+     "children": [
+      {
+       "type": "plot",
+       "fn": "sin(u - time)",
+       "from": 0,
+       "to": 6.3,
+       "samples": 100,
+       "stroke": "accent",
+       "width": 3
+      },
+      {
+       "type": "circle",
+       "x": 3.14,
+       "y": "=sin(3.14 - time)",
+       "r": 7,
+       "fill": "ink"
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "x": 324,
+     "y": 14,
+     "anchor": "end",
+     "size": 13,
+     "text": "y = sin(x − time)",
+     "fill": "muted"
+    }
+   ]
+  }
+ },
+ {
+  "key": "old:BAD",
+  "drawing": {
+   "size": [
+    300,
+    200
+   ],
+   "vars": [
+    {
+     "name": "k",
+     "value": 0.8,
+     "min": 0,
+     "max": 5,
+     "step": 0.1
+    }
+   ],
+   "controls": [
+    {
+     "type": "slider",
+     "var": "k"
+    }
+   ],
+   "elements": [
+    {
+     "type": "frame",
+     "x": 40,
+     "y": 30,
+     "w": 250,
+     "h": 130,
+     "view": [
+      0,
+      0,
+      5,
+      5
+     ],
+     "axes": {
+      "x": "time t [s]",
+      "y": "distance s [m]"
+     },
+     "children": [
+      {
+       "type": "plot",
+       "fn": "k*u",
+       "from": 0,
+       "to": 5,
+       "stroke": "accent",
+       "width": 3
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "x": 60,
+     "y": 18,
+     "anchor": "start",
+     "size": 12,
+     "text": "Distance chart"
+    },
+    {
+     "type": "text",
+     "x": 160,
+     "y": 100,
+     "size": 14,
+     "text": "Uniform motion"
+    },
+    {
+     "type": "text",
+     "x": 160,
+     "y": 106,
+     "size": 14,
+     "text": "v = {k} m/s"
+    },
+    {
+     "type": "text",
+     "x": 290,
+     "y": 190,
+     "anchor": "start",
+     "size": 12,
+     "text": "end"
+    }
+   ]
+  }
+ }
+]

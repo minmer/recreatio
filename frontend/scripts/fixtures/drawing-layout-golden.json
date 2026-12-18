@@ -1,0 +1,155 @@
+{
+ "inputs": 15,
+ "result": {
+  "example:rzut#full": {
+   "hash": "432f2b57afb724e1",
+   "problems": 13,
+   "compact": "3aaa8660d75e779f"
+  },
+  "example:rzut#quick": {
+   "hash": "73a3d032c8844c85",
+   "problems": 12,
+   "compact": "88a01bc40a5daacb"
+  },
+  "example:wahadlo#full": {
+   "hash": "90afe25950014f46",
+   "problems": 1,
+   "compact": "93114f89526ff223"
+  },
+  "example:wahadlo#quick": {
+   "hash": "9f22ca3b53238635",
+   "problems": 1,
+   "compact": "6a7d704e20a33eb0"
+  },
+  "example:sprezyna#full": {
+   "hash": "dc32487cd8ea61e2",
+   "problems": 24,
+   "compact": "a9316c4068e30691"
+  },
+  "example:sprezyna#quick": {
+   "hash": "15569b1a29104fd3",
+   "problems": 12,
+   "compact": "5b1c0bb0db0d1881"
+  },
+  "example:rownia#full": {
+   "hash": "ccb889200fc7c9b0",
+   "problems": 12,
+   "compact": "aceb6816ea132b95"
+  },
+  "example:rownia#quick": {
+   "hash": "57539bacb2cca47f",
+   "problems": 9,
+   "compact": "3c61090d0d55d8f0"
+  },
+  "example:zderzenie#full": {
+   "hash": "4c24b1497e238d89",
+   "problems": 2,
+   "compact": "f2ccb8ee21161dd3"
+  },
+  "example:zderzenie#quick": {
+   "hash": "cb142b14d9a60fd2",
+   "problems": 2,
+   "compact": "3d13fc5c5ec48557"
+  },
+  "example:zalamanie#full": {
+   "hash": "1c8f7ae33c786aa9",
+   "problems": 4,
+   "compact": "5fd3e2c92b38d46d"
+  },
+  "example:zalamanie#quick": {
+   "hash": "06f5df9d90dc6cdf",
+   "problems": 2,
+   "compact": "01a3fa2db42ae954"
+  },
+  "example:fale#full": {
+   "hash": "1b2d6522972d5a8a",
+   "problems": 0,
+   "compact": "1d485a1f755b3c71"
+  },
+  "example:fale#quick": {
+   "hash": "bfff6cf33a44a5ec",
+   "problems": 0,
+   "compact": "1d485a1f755b3c71"
+  },
+  "example:orbita#full": {
+   "hash": "ada354516ef88996",
+   "problems": 0,
+   "compact": "28af53836333be84"
+  },
+  "example:orbita#quick": {
+   "hash": "0228a9f1940673c7",
+   "problems": 0,
+   "compact": "a45fc14167c81934"
+  },
+  "example:pilka#full": {
+   "hash": "cafc263f162883e3",
+   "problems": 0,
+   "compact": "981eadc7285d53ee"
+  },
+  "example:pilka#quick": {
+   "hash": "e27b5c7049ffb3a5",
+   "problems": 0,
+   "compact": "bdae38d9f374b3d2"
+  },
+  "example:waga#full": {
+   "hash": "8e1c2a16e6ee405b",
+   "problems": 0,
+   "compact": "5712eb3513bc53d4"
+  },
+  "example:waga#quick": {
+   "hash": "41ceefc5b1b45a0d",
+   "problems": 0,
+   "compact": "9cad48b3fe612282"
+  },
+  "example:przekladnia#full": {
+   "hash": "fa6b0cc86f795a0a",
+   "problems": 0,
+   "compact": "da80a4b35287da65"
+  },
+  "example:przekladnia#quick": {
+   "hash": "ae545fbd865d485f",
+   "problems": 0,
+   "compact": "27980aa312f6600d"
+  },
+  "old:SLIDERS#full": {
+   "hash": "9f38c9ccbf5eef1c",
+   "problems": 0,
+   "compact": "4481726377cfbb53"
+  },
+  "old:SLIDERS#quick": {
+   "hash": "a9b0877d258d0ef0",
+   "problems": 0,
+   "compact": "4481726377cfbb53"
+  },
+  "old:SIM_ONCE#full": {
+   "hash": "348aeffa6b3a590d",
+   "problems": 0,
+   "compact": "5416b53186a9b70e"
+  },
+  "old:SIM_ONCE#quick": {
+   "hash": "78c4615ad376f606",
+   "problems": 0,
+   "compact": "37765e169f27616b"
+  },
+  "old:TIME#full": {
+   "hash": "da09497c371e7973",
+   "problems": 0,
+   "compact": "da1d79e105e4bc80"
+  },
+  "old:TIME#quick": {
+   "hash": "f67ce58d25184988",
+   "problems": 0,
+   "compact": "da1d79e105e4bc80"
+  },
+  "old:BAD#full": {
+   "hash": "81173bda515f57be",
+   "problems": 5,
+   "compact": "97fc84329891b18a"
+  },
+  "old:BAD#quick": {
+   "hash": "fcc9c622a3adf579",
+   "problems": 5,
+   "compact": "97fc84329891b18a"
+  }
+ }
+}
