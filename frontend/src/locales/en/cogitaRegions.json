@@ -275,6 +275,10 @@
         "one": "Repeat {count} question",
         "other": "Repeat {count} questions"
       }
+    },
+    "towerQ": {
+      "one": "{name}: about {count} question",
+      "other": "{name}: about {count} questions"
     }
   },
   "battle": {
@@ -287,6 +291,21 @@
       "other": "Or first {count} smaller towers below it."
     },
     "none": "Conquered — nothing is missing.",
-    "helpers": "Below it: {full} conquered · {half} begun · {hollow} untouched."
+    "helpers": "Below it: {full} conquered · {half} begun · {hollow} untouched.",
+    "questions": {
+      "one": "About {count} question, about {time}.",
+      "other": "About {count} questions, about {time}."
+    }
+  },
+  "prereq": {
+    "label": "Prerequisites conquered: {done} of {total}",
+    "count": "{done}/{total}",
+    "none": "no prerequisites"
+  },
+  "walker": {
+    "label": "Story: {name}",
+    "open": "Open the story",
+    "openLesson": "Open the lesson",
+    "close": "Close"
   }
 }

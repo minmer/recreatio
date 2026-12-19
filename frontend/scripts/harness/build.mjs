@@ -42,3 +42,40 @@ else{Element.prototype.requestFullscreen=function(){return Promise.resolve()};}}
   writeFileSync(html, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>${vars}</style><link rel="stylesheet" href="out/overlay.css"></head><body><div id="root"></div><script>${pre}</script><script src="out/overlay.js"></script></body></html>`);
   return html;
 }
+
+/** 2026-12-19 — bundles harness/loading.tsx (the world screen's loading path, `app-wm-loading-check.mjs`) and writes loading.html. */
+export async function buildLoading(outDir) {
+  mkdirSync(outDir, { recursive: true });
+  const lit = (p) => JSON.stringify(p.replace(/\\/g, '/'));
+  let dsrc = '';
+  const parts = {};
+  for (const lang of ['pl', 'en', 'de']) {
+    parts[lang] = [];
+    for (const f of readdirSync(join(FE, 'src/locales', lang)).filter((x) => x.endsWith('.json'))) {
+      const id = `${lang}_${f.slice(0, -5).replace(/\W/g, '_')}`;
+      dsrc += `import ${id} from ${lit(join(FE, 'src/locales', lang, f))};\n`;
+      parts[lang].push(`${JSON.stringify(f.slice(0, -5))}: ${id}`);
+    }
+  }
+  dsrc += `(globalThis as any).__recreatioI18n = { app: 'pl', dicts: { ${['pl', 'en', 'de'].map((l) => `${l}: { ${parts[l].join(', ')} }`).join(', ')} }, loading: {}, loader: null, version: 1, listeners: new Set() };\n`;
+  writeFileSync(join(outDir, 'dicts.ts'), dsrc);
+  writeFileSync(join(outDir, 'entry.ts'), `import './dicts';\nimport './loading';\n`);
+  writeFileSync(join(outDir, 'wmInputStub.ts'), `export const worldInputOf = () => (globalThis as any).__wmInput;\n`);
+  const { build } = createRequire(join(FE, 'package.json'))('esbuild');
+  await build({
+    entryPoints: { loading: join(outDir, 'entry.ts') }, bundle: true, format: 'iife', platform: 'browser', outdir: join(outDir, 'out'), logLevel: 'error',
+    jsx: 'automatic', nodePaths: [join(FE, 'node_modules')], loader: { '.json': 'json', '.woff2': 'empty', '.woff': 'empty', '.ttf': 'empty', '.png': 'empty', '.svg': 'empty' },
+    plugins: [{ name: 'stub', setup(b) {
+      b.onResolve({ filter: /worksheet\/LayerLinks$/ }, () => ({ path: join(HERE, 'stubLayers.ts') }));
+      b.onResolve({ filter: /^\.\/loading$/ }, () => ({ path: join(HERE, 'loading.tsx') }));
+      /* The world comes from the fixture: the map's core reads it instead of the (empty) store. */
+      b.onResolve({ filter: /^\.\/wmInput$/ }, (a) => (/mapCore\.ts$/.test(a.importer) ? { path: join(outDir, 'wmInputStub.ts') } : undefined));
+    } }],
+    define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }), 'process.env.NODE_ENV': '"production"' }
+  });
+  const pre = `(function(){var q=new URLSearchParams(location.search);try{localStorage.clear();sessionStorage.clear();var g=q.get("gfx");if(g)localStorage.setItem("cg-wm-graphics",g);localStorage.setItem("cg-wm-invite","0");}catch(e){}
+window.__wmGlSoftware=true;Element.prototype.requestFullscreen=function(){return Promise.resolve()};})()`;
+  const html = join(outDir, 'loading.html');
+  writeFileSync(html, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>*{box-sizing:border-box}body{margin:0;padding:12px}</style><link rel="stylesheet" href="out/loading.css"></head><body><div id="root"></div><script>${pre}</script><script src="out/loading.js"></script></body></html>`);
+  return html;
+}

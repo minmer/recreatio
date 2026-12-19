@@ -54,10 +54,11 @@ import { leaky, pathTo, type RgRegion } from './rgBuild';
 import { fieldAt } from './rgFields';
 import { viewChecks, type ViewWarning } from './rgChecks';
 import { sameTarget, sharesOf, type RegionLayer, type RgTarget, type ScreenBox } from './rgDraw';
-import { loseItems, loseText, tipKey, tipPlace, TipSwitch } from './rgTip';
+import { loseItems, loseText, tipKey, tipPlace, tipPointer, TipSwitch } from './rgTip';
 import { outlineOf, type MapOutline } from './rgOutline';
 import { HubLegendRows, hubDepth } from './HubLegend';
-import { battleOf, fitLine, HINT_MAX, wayOf, type Battle } from './rgEffort';
+import { battleOf, fitLine, HINT_MAX, prereqOf, wayOf, type Battle, type Prereq } from './rgEffort';
+import { PrereqBar } from './PrereqBar';
 import { layersOf, storyPositionOf, type MapLayers } from './rgLayers';
 import { LENSES, regionProgress, towerLook, type Lens, type LensLine, type TowerLook } from './rgLenses';
 import { towerFocus } from './rgScene';
@@ -156,6 +157,8 @@ export interface MapViewProps {
   readonly towerExtra?: (id: string) => ReactNode;
   /** r8 Part 1: the host's own buttons for the top bar's right end (full screen / full page while the map is embedded). */
   readonly corner?: ReactNode;
+  /** 2026-12-19 — the world's loading layer: what the stage has drawn (`MapStage.onDrawn`). */
+  readonly onDrawn?: (s: { readonly canvas: boolean; readonly gpu: 'off' | 'wait' | 'ready' }) => void;
 }
 
 export interface MapChosen { readonly kind: 'place' | 'section' | 'region' | 'story' | 'lab' | 'lesson' | 'qpath'; readonly id: string }
@@ -211,7 +214,7 @@ interface SheetSpec {
 }
 
 /** Round 5 — the one-line hint: what it is about, where that stands (CSS px in the stage) and its text. */
-type Hint = { readonly target: RgTarget; readonly box: ScreenBox; readonly text: string; readonly share?: readonly [number, number, number]; readonly lose?: string };
+type Hint = { readonly target: RgTarget; readonly box: ScreenBox; readonly text: string; readonly share?: readonly [number, number, number]; readonly lose?: string; readonly prereq?: Prereq };
 
 /** The legend opens by itself once per page load (kept in memory only — the view writes nothing anywhere). */
 let legendShownOnce = false;
@@ -244,6 +247,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const lessonIds = data.lessonIds ?? NO_IDS;
   const leadBy = data.leadBy ?? NO_LEAD;
   const [hint, setHint] = useState<Hint | null>(null);
+  /** Feedback 2026-12-19 (point 9): the story walker tapped or clicked — its card (title, summary, open) beside the tap. */
+  const [walkerCard, setWalkerCard] = useState<{ readonly id: string; readonly x: number; readonly y: number } | null>(null);
   const hintRef = useRef<Hint | null>(null);
   hintRef.current = hint;
   /* 2026-12-19 (owner): the one label is a tooltip next to the pointer — where the pointer is (stage px), the element, the switch. */
@@ -439,11 +444,12 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const groundTap = useRef<(x: number, y: number) => void>(() => undefined);
   const buildingTap = useRef<(id: string) => void>(() => undefined);
   const pointAt = useRef<NonNullable<RegionLayer['onPoint']>>(() => undefined);
+  const pinAt = useRef<NonNullable<RegionLayer['onPin']>>(() => undefined);
   const itemKey = item === null ? '' : `${item.kind}:${item.id}`;
   const extraLanes = useMemo(() => (route === null ? null : new Set(route)), [route?.join(' ')]); // eslint-disable-line react-hooks/exhaustive-deps
   const layer = useMemo(() => regionLayerOf({
     island, lines, at, tower, lens, activeLine: flow, isFlow: flow !== null, stageSet, layers, item, conquered, topIndex, hue: hueOf, station: stationLook, order,
-    lessonIds, extraLanes, goal: p.goal, today, towerLabel: short, onPoint: (tg, box, how) => pointAt.current(tg, box, how),
+    lessonIds, extraLanes, goal: p.goal, today, towerLabel: short, onPoint: (tg, box, how) => pointAt.current(tg, box, how), onPin: (x, y, on) => pinAt.current(x, y, on),
     needsOf, buildsOf, begun: begunOf, wayOnGround: tower !== null && !conquered(tower) && (leadFocus?.remaining.size ?? 0) === 0,
     progress: (key) => progressOf(map.nodes.get(key)!),
     regionName: (key) => wrapName(regionName(map.nodes.get(key)!)),
@@ -781,13 +787,18 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         const pr = progressOf(r);
         return fitLine((n) => t('cogitaRegions.hint.hub', { name: n, done: pr.done, total: pr.total }), regionName(r));
       }
+      case 'walker': {
+        const st = layers.stories.find((x) => x.id === tg.id);
+        return st === undefined ? null : fitLine((n) => t('cogitaRegions.walker.label', { name: n }), st.name);
+      }
       case 'tower': {
         if (conquered(tg.id)) return fitLine((n) => t('cogitaRegions.hint.towerDone', { name: n }), short(tg.id));
         const bt = battle(tg.id);
         const extras = [t('cogitaRegions.hint.minutes', { time: timeText(bt.minutes) })];
         if (readyOf(tg.id)) extras.unshift(t('cogitaRegions.hint.ready'));
         else if (bt.smaller > 0) extras.push(t('cogitaRegions.hint.smaller', { count: bt.smaller }));
-        return lineOf(short(tg.id), (n) => t('cogitaRegions.hint.tower', { name: n, size: t(`cogitaRegions.hint.size.${bt.size}`), count: bt.questions }), extras);
+        /* Point 6: no battle-size word — the prerequisites bar under the line says how far the way in is. */
+        return lineOf(short(tg.id), (n) => t('cogitaRegions.hint.towerQ', { name: n, count: bt.questions }), extras);
       }
       case 'building': {
         const nm = data.names.get(tg.id);
@@ -845,6 +856,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     for (const id of n.towers) { if (conquered(id)) c[2] += 1; else if (lookOf(id) === 'new') c[0] += 1; else c[1] += 1; }
     return sharesOf(c);
   };
+  /** Point 6: a tower not yet conquered shows its prerequisites bar in the tooltip. */
+  const prereqHint = (r: RgTarget): Prereq | undefined => (r.kind === 'tower' && !conquered(r.id) ? prereqOf(needsOf(r.id), conquered) : undefined);
   /* The tooltip follows what is under the pointer through the switch (hysteresis TIP_HOLD_MS; a tap switches at once). */
   const showHint = (tg: RgTarget | null, box: ScreenBox | null, now = false) => {
     const r = tg === null ? null : resolve(tg);
@@ -856,8 +869,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     if (o.shown === '' || r === null || text === null || box === null) { if (hintRef.current !== null) setHint(null); return; }
     const was = hintRef.current;
     if (was !== null && sameTarget(was.target, r)) return;
-    const lose = loseOf(r);
-    setHint({ target: r, box, text, ...(shareOf(r) === undefined ? {} : { share: shareOf(r)! }), ...(lose === undefined ? {} : { lose }) });
+    const lose = loseOf(r), pq = prereqHint(r);
+    setHint({ target: r, box, text, ...(shareOf(r) === undefined ? {} : { share: shareOf(r)! }), ...(lose === undefined ? {} : { lose }), ...(pq === undefined ? {} : { prereq: pq }) });
   };
   /** Places the tooltip next to the pointer (transform only: no reflow, no jump); without a pointer (checks) beside the thing. */
   const placeTip = (el: HTMLDivElement | null, h0: Hint | null) => {
@@ -881,8 +894,17 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   /** The pointer over the stage (any map: 2D or 3D): remembered, and the tooltip follows it. */
   const onStagePointer = (e: React.PointerEvent<HTMLDivElement>) => {
     const rc = e.currentTarget.getBoundingClientRect();
-    ptr.current = { x: e.clientX - rc.left, y: e.clientY - rc.top, touch: e.pointerType !== 'mouse' };
+    /* Point 5 (rgTip.tipPointer): a finger moving (a pan) never drags the tooltip — it stays with the tapped thing. */
+    ptr.current = tipPointer(ptr.current, { kind: e.type === 'pointerdown' ? 'down' : 'move', x: e.clientX - rc.left, y: e.clientY - rc.top, touch: e.pointerType !== 'mouse' });
+    if (e.pointerType === 'mouse' || e.type === 'pointerdown') tipEl.current?.style.removeProperty('visibility');
     placeTip(tipEl.current, hintRef.current);
+  };
+  /* Point 5: the 3D map reports where the tapped thing stands now; the touch tooltip moves with it (and hides when it leaves). */
+  pinAt.current = (x, y, on) => {
+    ptr.current = tipPointer(ptr.current, { kind: 'pin', x, y, touch: true });
+    const el = tipEl.current;
+    if (el !== null) el.style.visibility = on ? '' : 'hidden';
+    placeTip(el, hintRef.current);
   };
   /*
     2026-12-19 (owner, accessibility): keyboard focus on the map shows the tooltip too — of what the keyboard stands on: the chosen
@@ -927,6 +949,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         return;
       }
       case 'lane': pickLane(tg.id); return;
+      case 'walker': { const pt = ptr.current; setWalkerCard({ id: tg.id, x: pt?.x ?? 40, y: pt?.y ?? 40 }); return; }
       case 'start': if (!p.canLearn) return; setHint(null); setTower(null); setLead(false); setPanel(null); setRegionPanel(false); setLane(null); setStartPanel(true); return;
       case 'ground': if (tg.water === true) goUp(); else groundTap.current(tg.x, tg.y); return;
       default:
@@ -940,6 +963,9 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const r = tg === null ? null : resolve(tg);
     /* Selecting for a class or a contest: only towers and roads are tappable, and they go straight out. */
     if (p.intercept != null) { if (r !== null && r.kind === 'tower') pickTower(r.id); else if (r !== null && r.kind === 'lane') pickLane(r.id); else if (r !== null && (r.kind === 'building' || r.kind === 'route') && layers.paths.some((x) => x.id === r.id)) p.intercept.sign?.(r.id); return; }
+    /* Point 9: a story walker opens its card at once (a tap or a click). */
+    if (r !== null && r.kind === 'walker') { tip.current.force(''); setHint(null); act(r); return; }
+    setWalkerCard(null);
     /* A finger: the first tap on a thing shows its line, the second (on the same thing) acts. Connectors and Start only explain. */
     if (how === 'touch' && r !== null && hintText(r) !== null && (hintRef.current === null || !sameTarget(hintRef.current.target, r))) { showHint(tg, box, true); return; }
     if (r !== null && r.kind === 'connector') { showHint(tg, box, true); return; }
@@ -948,7 +974,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     act(r ?? tg);
   };
   /* A static hint (checks): placed at the top left. */
-  const shownHint: Hint | null = hint ?? (p.initial?.hint === undefined ? null : (() => { const r = resolve(p.initial.hint); const text = r === null ? null : hintText(r); if (r === null || text === null) return null; const lose = loseOf(r); return { target: r, box: [40, 40, 60, 60] as ScreenBox, text, ...(lose === undefined ? {} : { lose }) }; })());
+  const shownHint: Hint | null = hint ?? (p.initial?.hint === undefined ? null : (() => { const r = resolve(p.initial.hint); const text = r === null ? null : hintText(r); if (r === null || text === null) return null; const lose = loseOf(r); const pq = prereqHint(r); return { target: r, box: [40, 40, 60, 60] as ScreenBox, text, ...(lose === undefined ? {} : { lose }), ...(pq === undefined ? {} : { prereq: pq }) }; })());
   /* Round 3 part B: a shield per attacked tower — as many segments as the battle has questions (at least 2); won once conquered. */
   const shields = useMemo((): M3Shield[] => [...shieldLog].map(([tw, ev]) => ({ key: `${tw}:${ev.length}`, tower: tw, segments: Math.max(2, battle(tw).questions), events: ev, won: conquered(tw) })), [shieldLog]); // eslint-disable-line react-hooks/exhaustive-deps
   /* 2026-12-19 (owner): the thing the tooltip names has its border lit (same switch, so they never disagree). */
@@ -959,11 +985,33 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       ref={(el) => { tipEl.current = el; placeTip(el, shownHint); }}>
       <span>{shownHint.text}</span>
       {shownHint.lose !== undefined && <span className="rg-hint-lose" data-rg-hint-lose="">{shownHint.lose}</span>}
+      {shownHint.prereq !== undefined && <PrereqBar prereq={shownHint.prereq} t={t} />}
       {shownHint.share !== undefined && (
         <span className="rg-hint-bar" aria-hidden="true">
           <i className="is-done" style={{ width: `${shownHint.share[2]}%` }} /><i className="is-met" style={{ width: `${shownHint.share[1]}%` }} />
         </span>
       )}
+    </div>
+  );
+
+  /* Point 9: the walker's card — the story's title and summary, one button to open it (the same way as its route), close. */
+  const walkerStory = walkerCard === null ? undefined : layers.stories.find((x) => x.id === walkerCard.id);
+  const walkerEl = walkerCard === null || walkerStory === undefined ? null : (
+    <div className="rg-hint rg-walker-card" role="dialog" aria-label={t('cogitaRegions.walker.label', { name: walkerStory.name })} data-rg-walker={walkerStory.id}
+      ref={(el) => {
+        if (el === null) return;
+        const stage = el.parentElement, W = stage?.clientWidth ?? 400, H = stage?.clientHeight ?? 400;
+        const [left, top] = tipPlace(walkerCard.x, walkerCard.y, el.offsetWidth, el.offsetHeight, W, H, true);
+        el.style.transform = `translate(${left}px, ${top}px)`;
+      }}>
+      <strong>{walkerStory.name}</strong>
+      {walkerStory.question !== undefined && walkerStory.question !== walkerStory.name && <span>{walkerStory.question}</span>}
+      <span className="rg-actions">
+        <button type="button" className="wk-btn is-small" data-rg-walker-open="" onClick={() => { setWalkerCard(null); openItem({ kind: 'story', id: walkerStory.id }); }}>
+          {t(lessonIds.has(walkerStory.id) ? 'cogitaRegions.walker.openLesson' : 'cogitaRegions.walker.open')}
+        </button>
+        <button type="button" className="wk-btn wk-btn-line is-small" data-rg-walker-close="" onClick={() => setWalkerCard(null)}>{t('cogitaRegions.walker.close')}</button>
+      </span>
     </div>
   );
 
@@ -1144,9 +1192,10 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         <>
           {/* Round 5: the size of the battle — questions, minutes, the smaller way in; who already helps. */}
           <p className="rg-state" data-rg-battle={bt.size} data-rg-battle-questions={bt.questions} data-rg-battle-minutes={bt.minutes} data-rg-battle-smaller={bt.smaller}>
-            {bt.size === 'none' ? t('cogitaRegions.battle.none') : t('cogitaRegions.battle.size', { size: t(`cogitaRegions.hint.size.${bt.size}`), count: bt.questions, time: timeText(bt.minutes) })}
+            {bt.size === 'none' ? t('cogitaRegions.battle.none') : t('cogitaRegions.battle.questions', { count: bt.questions, time: timeText(bt.minutes) })}
             {bt.size !== 'none' && bt.smaller > 0 ? ` ${t('cogitaRegions.battle.smaller', { count: bt.smaller })}` : ''}
           </p>
+          {!conquered(id) && <p className="rg-state" data-rg-prereq-row=""><PrereqBar prereq={prereqOf(needsOf(id), conquered)} t={t} /></p>}
           {ch !== null && ch.helpers.length > 0 && <p className="rg-note" data-rg-helpers={`${ch.counts.full},${ch.counts.half},${ch.counts.hollow}`}>{t('cogitaRegions.battle.helpers', { full: ch.counts.full, half: ch.counts.half, hollow: ch.counts.hollow })}</p>}
           <h4>{t('cogitaRegions.station.title')}</h4>
           {rows.length === 0 ? <p className="rg-note">{t('cogitaRegions.station.nothing')}</p> : rowsOf(rows, 'data-rg-station-row')}
@@ -1376,7 +1425,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
             compact={p.compact === true} full following={p.following === true} follow={p.follow ?? null} {...(p.onCamera === undefined ? {} : { onCamera: p.onCamera })}
             playback={p.playback ?? null} {...(p.onPlayback === undefined ? {} : { onPlayback: p.onPlayback })} hold={p.hold === true} playAfter={p.playAfter ?? 0}
             tasks={p.tasks ?? null} portals={p.portals ?? null} hiddenLanes={p.hiddenLanes ?? null}
-            onPick={pickTower} onPickLane={pickLane}
+            onPick={pickTower} onPickLane={pickLane} {...(p.onDrawn === undefined ? {} : { onDrawn: p.onDrawn })}
             towerActions={tower !== null && p.canLearn && p.intercept == null ? { place: tower, buttons: towerButtons(tower) } : null} />
         </div>
 
@@ -1408,6 +1457,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
           </div>
         </header>
         {hintEl}
+        {walkerEl}
         {legendOpen !== null && legend}
         {tourAt !== null && <MapTour at={tourAt} t={t} onAt={tourStep} onClose={tourEnd} />}
         {p.mapCheck && (

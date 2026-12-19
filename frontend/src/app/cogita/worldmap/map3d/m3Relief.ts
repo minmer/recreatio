@@ -164,6 +164,63 @@ function boxBlur(src: Float32Array, nx: number, ny: number, r: number): Float32A
   return a;
 }
 
+/**
+ * Point 11 — the slope strips on a grid of field heights `h` (labels `lab`: ≥ 0 a field, -2 Start: sources; -1 the sea: none):
+ * every cell takes min(own, best lower source q: H(q) + max(L·d, (own − H(q))·d / Wcap)) over a two-sided vector propagation of
+ * sources (twice), then the keeps lift their field's flat back (min(own, H_k − L·(d − r))), then one light blur (σ ≈ 0.8 cell).
+ */
+export function slopeStrips(h: Float32Array, lab: Int32Array, nx: number, ny: number, cell: number, S: number, keep: readonly (readonly [number, number, number])[], box: Box, ownAt: (x: number, y: number) => number): Float32Array {
+  const L = STEP_K / (RAMP_STEP * S), Wc = RAMP_CAP * S;
+  const n = nx * ny;
+  const src = new Int32Array(n).fill(-1);
+  for (let k = 0; k < n; k += 1) if (lab[k]! >= 0 || lab[k] === -2) src[k] = k;
+  const out = h.slice();
+  const val = (k: number, q: number): number => {
+    const Hq = h[q]!, own = h[k]!;
+    if (Hq >= own) return own;
+    const qi = q % nx, qj = (q - qi) / nx, ki = k % nx, kj = (k - ki) / nx;
+    const d = Math.hypot(qi - ki, qj - kj) * cell;
+    return Hq + Math.max(L * d, ((own - Hq) * d) / Wc);
+  };
+  const visit = (k: number, o: number): void => {
+    const q = src[o]!;
+    if (q < 0 || lab[k]! < 0 && lab[k] !== -2) return;
+    const v = val(k, q);
+    if (v < out[k]! - 1e-9) { out[k] = v; src[k] = q; }
+  };
+  for (let round = 0; round < 2; round += 1) {
+    for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
+      const k = j * nx + i;
+      if (i > 0) visit(k, k - 1);
+      if (j > 0) { visit(k, k - nx); if (i > 0) visit(k, k - nx - 1); if (i < nx - 1) visit(k, k - nx + 1); }
+    }
+    for (let j = ny - 1; j >= 0; j -= 1) for (let i = nx - 1; i >= 0; i -= 1) {
+      const k = j * nx + i;
+      if (i < nx - 1) visit(k, k + 1);
+      if (j < ny - 1) { visit(k, k + nx); if (i < nx - 1) visit(k, k + nx + 1); if (i > 0) visit(k, k + nx - 1); }
+    }
+  }
+  /* The keeps: their field's height on their flat, falling off at the strip's slope (never a wall at a tower). */
+  for (const [x, y, r] of keep) {
+    const Hk = ownAt(x, y);
+    const R = r + Wc;
+    const i0 = Math.max(0, Math.floor((x - R - box[0]) / cell)), i1 = Math.min(nx - 1, Math.ceil((x + R - box[0]) / cell));
+    const j0 = Math.max(0, Math.floor((y - R - box[1]) / cell)), j1 = Math.min(ny - 1, Math.ceil((y + R - box[1]) / cell));
+    for (let j = j0; j <= j1; j += 1) for (let i = i0; i <= i1; i += 1) {
+      const k = j * nx + i;
+      if (lab[k]! < 0 && lab[k] !== -2) continue;
+      const d = Math.hypot(box[0] + i * cell - x, box[1] + j * cell - y);
+      const cone = Hk - L * Math.max(0, d - r);
+      const v = Math.min(h[k]!, cone);
+      if (v > out[k]!) out[k] = v;
+    }
+  }
+  /* One light blur over the land (the sea's cells keep 0). */
+  const b = boxBlur(out, nx, ny, 1);
+  for (let k = 0; k < n; k += 1) if (lab[k]! < 0 && lab[k] !== -2) b[k] = 0;
+  return b;
+}
+
 /** The fields the relief is made of (`m3Types.M3Fields` fits). */
 export interface ReliefFields {
   readonly leaf: readonly string[];
@@ -174,6 +231,8 @@ export interface ReliefFields {
   readonly below?: readonly number[];
   readonly grid: { readonly x0: number; readonly y0: number; readonly step: number; readonly nx: number; readonly ny: number; readonly label: Int32Array };
   readonly spacing: number;
+  /** Feedback 2026-12-19 (point 11): what must stand on its own field's flat (x, y, flat radius): seats, hubs, labs, buildings. */
+  readonly keep?: readonly (readonly [number, number, number])[];
 }
 
 /** How steep a jump between two fields is: the hills' blur (× the tower spacing) — small, so a big jump is a ridge on purpose. */
@@ -187,6 +246,20 @@ export const MASSIF_BLUR = 0.6;
   (DEPTH_SOFT + 2(√(c − DEPTH_SOFT + 1) − 1)) keeps very deep worlds sensible. No massif from the region means any more (it lifted the
   foundations): only the coast's bank. Static: the same for every learner and zoom.
 */
+/** Feedback 2026-12-19 (point 10): how far past the fields their heights are continued (× the spacing; > the coastal margin). */
+export const FILL_K = 2.6;
+/*
+  Feedback 2026-12-19 (phone, points 10 + 11) — SLOPE STRIPS, ONE RULE FOR THE COAST AND THE INSIDE: the height changes only across a
+  towerless strip, at most one staircase step per RAMP_STEP spacings; a jump of n steps gets a strip n × RAMP_STEP wide, at most
+  RAMP_CAP (a bigger jump is steeper, not wider). The strip lies in the HIGHER field (its own climb: the lower field keeps its whole
+  terrace and the step reads as "the effort up to the higher topic"; the field borders, region outlines and fills stay where they
+  are, so regions still touch along one shared outline). Around everything that stands (`keep`: seats, hubs, labs, buildings) its
+  field's height holds on the flat and falls off no faster than the same slope — where the room is too small for the whole climb the
+  rest of it is a cliff AT THE BORDER, never at a tower. The coast is the same strip to the water (`m3Terrain.coastMask`: the
+  margin; soft or cliff by the coast's character). Placement leaves the room (`rgPlace.slopeGap`). Rejected: a wider blur (it ate
+  the terraces and still met the towers' pads as walls — screenshots 147/148).
+*/
+export const RAMP_STEP = 0.25, RAMP_CAP = 1;
 export const STEP_K = 0.12, BELOW_K = 0.35, DEPTH_SOFT = 8;
 export const depthUnits = (c: number): number => (c <= DEPTH_SOFT ? c : DEPTH_SOFT + 2 * (Math.sqrt(c - DEPTH_SOFT + 1) - 1));
 const RELIEFS_BY_FIELDS = new WeakMap<object, Map<string, M3Relief>>();
@@ -199,7 +272,7 @@ const RELIEFS_BY_FIELDS = new WeakMap<object, Map<string, M3Relief>>();
  * advanced topics highland. The same weights and amplitudes as the relief of effort (`reliefField`).
  */
 export function reliefFromFields(f: ReliefFields, box: Box, hs: number, seed = 0): M3Relief {
-  const key = `${box.map((v) => Math.round(v)).join(',')}:${hs.toFixed(3)}:${seed}`;
+  const key = `${box.map((v) => Math.round(v)).join(',')}:${hs.toFixed(3)}:${seed}:${f.keep?.length ?? 0}`;
   let per = RELIEFS_BY_FIELDS.get(f);
   const had = per?.get(key);
   if (had !== undefined) return had;
@@ -207,20 +280,46 @@ export function reliefFromFields(f: ReliefFields, box: Box, hs: number, seed = 0
   const S = Math.max(20, f.spacing);
   const sH = 0.7 * S;
   const W = Math.max(1, box[2] - box[0]), H = Math.max(1, box[3] - box[1]);
-  const cell = Math.max(sH / 3, W / MAX, H / MAX);
+  const stair = f.chain !== undefined && f.below !== undefined;
+  /* Point 11: the staircase needs cells finer than its strips (one step's strip is RAMP_STEP spacings). */
+  const cell = stair ? Math.max(S / 8, W / 520, H / 520) : Math.max(sH / 3, W / MAX, H / MAX);
   const nx = Math.max(2, Math.ceil(W / cell) + 1), ny = Math.max(2, Math.ceil(H / cell) + 1);
   const g = f.grid;
   const belowMax = Math.max(1, ...(f.below ?? [1]));
   const h = new Float32Array(nx * ny), m = new Float32Array(nx * ny);
+  /* Feedback 2026-12-19 (point 10): past the fields (the sea label, never Start) every cell takes its nearest field within FILL_K
+     spacings — the coastal margin continues the field's height (the terrain's coast mask brings it down to the sea), so a field ends
+     in no step of its own at the coast. */
+  const lab = new Int32Array(nx * ny);
   for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
     const x = box[0] + i * cell, y = box[1] + j * cell;
     const gi = Math.round((x - g.x0) / g.step), gj = Math.round((y - g.y0) / g.step);
-    const l = gi < 0 || gj < 0 || gi >= g.nx || gj >= g.ny ? -1 : g.label[gj * g.nx + gi]!;
+    lab[j * nx + i] = gi < 0 || gj < 0 || gi >= g.nx || gj >= g.ny ? -1 : g.label[gj * g.nx + gi]!;
+  }
+  {
+    let front: number[] = [];
+    for (let k = 0; k < lab.length; k += 1) if (lab[k]! >= 0) front.push(k);
+    const rounds = Math.ceil((FILL_K * S) / cell);
+    for (let r = 0; r < rounds && front.length > 0; r += 1) {
+      const next: number[] = [];
+      for (const k of front) {
+        const i = k % nx, j = (k - i) / nx;
+        for (const o of [i > 0 ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, j > 0 ? k - nx : -1, j < ny - 1 ? k + nx : -1]) if (o >= 0 && lab[o] === -1) { lab[o] = lab[k]! + 0; next.push(o); }
+      }
+      front = next;
+    }
+  }
+  const fieldH = (l: number): number => (stair ? STEP_K * (depthUnits(f.chain![l] ?? 0) + BELOW_K * (f.below![l] ?? 0) / belowMax) : (f.elevation[l] ?? 0) * W_HILL);
+  for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
+    const l = lab[j * nx + i]!;
     if (l < 0) continue;
-    h[j * nx + i] = f.chain !== undefined && f.below !== undefined ? STEP_K * (depthUnits(f.chain[l] ?? 0) + BELOW_K * (f.below[l] ?? 0) / belowMax) : (f.elevation[l] ?? 0) * W_HILL;
+    h[j * nx + i] = fieldH(l);
     m[j * nx + i] = f.chain !== undefined ? 0 : (f.regionElevation.get(f.leaf[l] ?? '') ?? 0);
   }
-  const hb = boxBlur(h, nx, ny, Math.max(1, Math.round((FIELD_BLUR * S) / cell / 0.8)));
+  const hb = stair ? slopeStrips(h, lab, nx, ny, cell, S, f.keep ?? [], box, (x, y) => {
+    const i = Math.round((x - box[0]) / cell), j = Math.round((y - box[1]) / cell);
+    return i < 0 || j < 0 || i >= nx || j >= ny ? 0 : h[j * nx + i]!;
+  }) : boxBlur(h, nx, ny, Math.max(1, Math.round((FIELD_BLUR * S) / cell / 0.8)));
   const mb = boxBlur(m, nx, ny, Math.max(1, Math.round((MASSIF_BLUR * S) / cell / 0.8)));
   const noise = noiseOf(seed, 4 * S);
   for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {

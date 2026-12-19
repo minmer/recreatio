@@ -33,6 +33,19 @@ export function tipPlace(px: number, py: number, w: number, h: number, W: number
   return [Math.round(clamp(x, 4, W - w - 4)), Math.round(clamp(y, 4, H - h - 4))];
 }
 
+/** Where the tooltip points from: the mouse's place, or the place of the thing a finger tapped. */
+export interface TipPointer { readonly x: number; readonly y: number; readonly touch: boolean }
+/**
+ * Feedback 2026-12-19 (phone, point 5) — what moves the tooltip's anchor: a mouse moving (it follows the mouse); a finger going DOWN
+ * (where the tap will be); the tapped thing's place on the screen as the map moves ('pin', only while the anchor is a finger's).
+ * A finger MOVING (a pan, a pinch) never moves it — before, every touch move set the anchor and the tooltip slid with the finger.
+ */
+export function tipPointer(cur: TipPointer | null, ev: { readonly kind: 'down' | 'move' | 'pin'; readonly x: number; readonly y: number; readonly touch: boolean }): TipPointer | null {
+  if (ev.kind === 'pin') return cur !== null && cur.touch ? { x: ev.x, y: ev.y, touch: true } : cur;
+  if (ev.kind === 'move' && ev.touch) return cur;
+  return { x: ev.x, y: ev.y, touch: ev.touch };
+}
+
 /**
  * Which thing the tooltip (and the outline) names: `offer(key, now)` with the thing under the pointer ('' nothing). The first
  * thing shows at once; a change waits until the new key has been offered for TIP_HOLD_MS without interruption (`wait` ms left:

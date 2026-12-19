@@ -19,8 +19,9 @@ import { dueLevel, type Scene } from '../wmScene';
 import { pillarHeight } from '../wmState';
 import { FLAT, inkOn, tintOf, type RegionLayer } from '../regions/rgDraw';
 import { REST_C } from './m3Own';
-import { reliefFromFields, seedOf } from './m3Relief';
-import { SCALE, type Island } from '../regions/rgIsland';
+import { reliefFromFields, seedOf, type ReliefFields } from './m3Relief';
+import { walkersOf } from './m3Walkers';
+import { SCALE, TOWER_R, type Island } from '../regions/rgIsland';
 import { CELL } from '../regions/rgBuild';
 import { BEACH } from '../wmIsland';
 import type { Box, M3Building, M3Fields, M3Figure, M3Hub, M3Lab, M3Level, M3Own, M3OwnState, M3PadAt, M3Region, M3Ribbon, M3Roles, M3Shield, M3Tower, M3TowerLight, Map3DInput, Rgb } from './m3Types';
@@ -43,6 +44,74 @@ export function colourOf(parent: Rgb, i: number, n: number, level: number): Rgb 
   const step = n <= 1 ? 0 : (FAM_HUE * k) / (n - 1);
   return oklch(Math.max(0.3, Math.min(0.85, L + (i % 2 === 0 ? FAM_L : -FAM_L) * k)), C, h + (i - (n - 1) / 2) * step);
 }
+/*
+  Feedback 2026-12-19 (phone, point 3) — SUB-REGION VARIANTS: once a region is chosen, its direct children are told apart by small
+  steps of the SAME family colour (OKLCh: lightness, chroma, a few degrees of hue — never another hue family), the same at every level.
+  Neighbouring children (sharing a field border) never get the same variant: greedy over the children (largest first), each taking
+  the first variant whose ground tint differs from every neighbour's already chosen by at least VARIANT_DE (OKLab ΔE) — else the
+  variant with the largest smallest difference. Deeper parts take their child's variant. The hover still lifts one (shader), the
+  palette's fade carries the change. Revises "discover the parts by hovering" (owner, phone feedback).
+*/
+/** Variant offsets: [ΔL, chroma ×, Δhue °]; the first is the family colour itself. */
+export const VARIANTS: readonly (readonly [number, number, number])[] = [
+  [0, 1, 0], [0.06, 0.85, 7], [-0.06, 1.15, -7], [0.03, 1.25, -12], [-0.035, 0.75, 12], [0.075, 1.1, -4], [-0.075, 0.9, 4]
+];
+/** The least ground-tint difference (OKLab ΔE) between two neighbouring children: distinguishable, not loud. */
+export const VARIANT_DE = 0.02;
+export const variantOf = (c: Rgb, v: readonly [number, number, number]): Rgb => {
+  const [L, C, h] = toOklch(c);
+  return oklch(Math.max(0.25, Math.min(0.9, L + v[0])), C * v[1], h + v[2]);
+};
+/** OKLab ΔE between two sRGB colours. */
+export function deltaE(a: Rgb, b: Rgb): number {
+  const [L1, C1, h1] = toOklch(a), [L2, C2, h2] = toOklch(b);
+  const r1 = (h1 * Math.PI) / 180, r2 = (h2 * Math.PI) / 180;
+  return Math.hypot(L1 - L2, C1 * Math.cos(r1) - C2 * Math.cos(r2), C1 * Math.sin(r1) - C2 * Math.sin(r2));
+}
+/**
+ * The variant index per child (see above): children in the order given (largest first), `near` their neighbour pairs, `tint` the
+ * ground tint a variant gives (what is compared).
+ */
+export function subVariants(children: readonly string[], near: ReadonlyMap<string, ReadonlySet<string>>, tint: (v: number) => Rgb): Map<string, number> {
+  const out = new Map<string, number>();
+  const tints = VARIANTS.map((_, v) => tint(v));
+  for (const c of children) {
+    const ns = [...(near.get(c) ?? [])].filter((n) => out.has(n)).map((n) => tints[out.get(n)!]!);
+    let best = 0, bestD = -1;
+    for (let v = 0; v < VARIANTS.length; v += 1) {
+      const d = ns.length === 0 ? Infinity : Math.min(...ns.map((x) => deltaE(x, tints[v]!)));
+      if (d >= VARIANT_DE) { best = v; break; }
+      if (d > bestD) { bestD = d; best = v; }
+    }
+    out.set(c, best);
+  }
+  return out;
+}
+/** Which children of `focus` touch (share a field border on the fields' grid): leaf → the child above it. */
+export function childNeighbours(F: Pick<M3Fields, 'grid' | 'leaf'>, childOfLeaf: (leaf: string) => string | null): Map<string, Set<string>> {
+  const g = F.grid, near = new Map<string, Set<string>>();
+  const cache = new Map<number, string | null>();
+  const at = (k: number): string | null => {
+    const l = g.label[k]!;
+    if (l < 0) return null;
+    if (!cache.has(l)) cache.set(l, childOfLeaf(F.leaf[l] ?? ''));
+    return cache.get(l) ?? null;
+  };
+  const link = (a: string | null, b: string | null) => {
+    if (a === null || b === null || a === b) return;
+    (near.get(a) ?? near.set(a, new Set()).get(a)!).add(b);
+    (near.get(b) ?? near.set(b, new Set()).get(b)!).add(a);
+  };
+  for (let j = 0; j < g.ny; j += 1) for (let i = 0; i < g.nx; i += 1) {
+    const k = j * g.nx + i, a = at(k);
+    if (a === null) continue;
+    if (i + 1 < g.nx) link(a, at(k + 1));
+    if (j + 1 < g.ny) link(a, at(k + g.nx));
+  }
+  return near;
+}
+/* The children's neighbour pairs per fields and focus. */
+const NEAR = new WeakMap<object, Map<string, Map<string, Set<string>>>>();
 /** A colour greyed to its rest chroma. */
 export const restOf = (c: Rgb): Rgb => { const [L, C, h] = toOklch(c); return oklch(L, C * REST_C, h); };
 /** A conquered tower: a low plinth this high (world units). */
@@ -230,17 +299,37 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     own.set(a.key, c);
     return c;
   };
+  /* Point 3: the chosen region's direct children in variants of the family colour (deeper parts: their child's variant). */
+  const focusKids = o.focus === null || station ? [] : (kids.get(o.focus) ?? []);
+  const childOf = (key: string): string | null => { let k: string | null | undefined = key; for (let g = 0; g < 16 && k != null; g += 1) { const up = parent.get(k); if (up === o.focus) return k; k = up; } return null; };
+  const restTint = (hue: Rgb, strength: number): Rgb => mix(pal.land, restOf(hue), Math.min(0.85, TINT_REST + (strength - 0.12) * 0.4));
+  const variant = new Map<string, Rgb>();
+  const FF = o.island.fields;
+  if (focusKids.length > 1 && FF !== undefined) {
+    const nk = NEAR.get(FF) ?? new Map<string, Map<string, Set<string>>>();
+    NEAR.set(FF, nk);
+    const near = nk.get(o.focus!) ?? childNeighbours(FF, (leaf) => childOf(leaf));
+    nk.set(o.focus!, near);
+    const byKey = new Map(layer.areas.map((a) => [a.key, a] as const));
+    const size = (k: string) => (near.get(k)?.size ?? 0) * 1000 + (boxes.get(k) === undefined ? 0 : (boxes.get(k)![2] - boxes.get(k)![0]) * (boxes.get(k)![3] - boxes.get(k)![1]) / 1e6);
+    const order = [...focusKids].sort((p, q) => size(q) - size(p) || (p < q ? -1 : 1));
+    const fam = hueOfArea(byKey.get(focusKids[0]!)!);
+    const strength = byKey.get(focusKids[0]!)!.strength;
+    const pick = subVariants(order, near, (v) => restTint(variantOf(fam, VARIANTS[v]!), strength));
+    for (const [k, v] of pick) variant.set(k, variantOf(fam, VARIANTS[v]!));
+  }
+  const hueShown = (a: (typeof layer.areas)[number]): Rgb => { const c = childOf(a.key); return (c === null ? undefined : variant.get(c)) ?? hueOfArea(a); };
   const tintIn = (a: (typeof layer.areas)[number], inFocus: boolean): Rgb => {
-    const hue = hueOfArea(a);
+    const hue = hueShown(a);
     /* station: strength ≤ GROUP_TINT_MAX (rgView); the focus adds a third, still capped. */
     if (station) return a.dim ? tintOf({ ...a, hue }, pal) : mix(pal.land, hue, Math.min(GROUP_TINT_MAX, inFocus ? a.strength * 1.35 : a.strength));
     /* Outside a chosen region: plain terrain. */
     if (o.focus !== null && !inFocus) return pal.land;
-    return mix(pal.land, restOf(hue), Math.min(0.85, TINT_REST + (a.strength - 0.12) * 0.4));
+    return restTint(hue, a.strength);
   };
   const regions: M3Region[] = layer.areas.map((a) => ({
     key: a.key, parent: a.parent, depth: a.level, leaf: a.leaf, rings: a.rings, at: a.at, radius: a.radius,
-    hue: hueOfArea(a), tint: tintIn(a, o.focus !== null && under(a.key, o.focus)), dim: a.dim, inFocus: o.focus !== null && under(a.key, o.focus), on: a.on,
+    hue: hueShown(a), tint: tintIn(a, o.focus !== null && under(a.key, o.focus)), dim: a.dim, inFocus: o.focus !== null && under(a.key, o.focus), on: a.on,
     /* The bar reads conquered · begun · not yet (the 2D badge's order is the reverse); the counts that the 2D row draws as symbols stand in the line under the name. */
     name: a.name, sub: a.badge === null ? a.sub : [a.sub, a.badge.ready > 0 ? `▲${a.badge.ready}` : '', a.badge.fading > 0 ? `◇${a.badge.fading}` : ''].filter((x) => x !== '').join(' · '),
     force: a.force, badge: a.badge === null ? null : { ...a.badge, shares: [a.badge.shares[2], a.badge.shares[1], a.badge.shares[0]] }
@@ -370,19 +459,21 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   /* Round 4 (§4): the relief is the prerequisites' (static, every learner the same). 2026-12-19 (owner, evening): nothing of the
      learner's progress reaches the terrain — the effort lens (the relief of tower heights) was removed; no fields: no relief. */
   const F = o.island.fields;
-  const relief0 = !layer.relief || F === undefined ? null : reliefFromFields(F, reliefBoxOf(scene, F.spacing), hs, seedOf(o.island.shape ?? o.island.hash));
+  const relief0 = !layer.relief || F === undefined ? null : reliefFromFields(keptFields(F, o.island), reliefBoxOf(scene, F.spacing), hs, seedOf(o.island.shape ?? o.island.hash));
   /* Owner 2026-12-19: ONE amplitude per world, the same for every focus and zoom (was ampOf(ampRef, level): calmer hills and a higher
      massif at the island). Station: the whole relief scaled down (reference and amplitude together: low, quiet). */
   const relief = relief0 === null || !station ? relief0 : { ...relief0, ampRef: relief0.ampRef * STATION_RELIEF };
   const ownership = F === undefined ? undefined : ownOf(F, scene, layer.owner);
   const box: Box = o.island.box;
   const focusBox = o.focus === null ? null : boxes.get(o.focus) ?? null;
+  /* Point 9: a walker per story with towers in this view (at most the desktop's number; the phone draws fewer). */
+  const walkers = station ? [] : walkersOf(layer.routes, focusBox, 'desktop');
   return {
     hash: o.island.hash, ...(o.island.shape === undefined ? {} : { shape: o.island.shape }), box, level, focus: o.focus, focusBox, palette: pal,
     land: g.land, ...(g.territory.length === 0 ? {} : { territory: g.territory }), beach: BEACH, relief, reliefAmp: relief === null ? 0 : relief.ampRef,
     regions, towers, labs, buildings, ribbons: traces,
     connectors: layer.connectors.map((c) => ({ key: c.key, x: c.x, y: c.y, angle: c.angle, weight: c.weight, dir: c.dir })),
-    figures, gather: chain?.tower ?? null, stops: layer.stops, trees: station ? [] : g.trees, start: layer.start, nameBudget: layer.nameBudget,
+    figures, ...(walkers.length === 0 ? {} : { walkers }), gather: chain?.tower ?? null, stops: layer.stops, trees: station ? [] : g.trees, start: layer.start, nameBudget: layer.nameBudget,
     chosen: o.chosen, goal: o.goal,
     ...(o.island.look === undefined ? {} : { look: o.island.look }), ...(station ? { lattice: (o.island.scale ?? SCALE) * CELL } : {}), hubs, roles,
     ...(o.shields === undefined || o.shields.length === 0 ? {} : { shields: o.shields }),
@@ -401,9 +492,23 @@ export function lightOf(conquered: boolean, fading: boolean, sat: 'never' | 'par
   return sat === 'never' ? 'unexplored' : 'discovered';
 }
 
+/* Feedback 2026-12-19 (point 11): the fields with what stands on them (the slope strips keep clear of it) — one object per fields. */
+const KEPT = new WeakMap<object, ReliefFields>();
+function keptFields(F: M3Fields, island: FromRegions['island']): ReliefFields {
+  let k = KEPT.get(F);
+  if (k === undefined) {
+    const keep: [number, number, number][] = F.seat.map((p) => [p[0], p[1], TOWER_R * 1.6]);
+    for (const h of island.hubs?.values() ?? []) keep.push([h.x, h.y, h.ring + 8]);
+    for (const a of island.anchors?.values() ?? []) keep.push([a.x, a.y, 30]);
+    k = { ...F, keep };
+    KEPT.set(F, k);
+  }
+  return k;
+}
+
 /** The box the relief grid covers: the scene's extent plus a margin (as the relief of effort). */
 function reliefBoxOf(scene: Scene, spacing: number): Box {
-  const e = scene.extent, pad = 40 + 2 * spacing;
+  const e = scene.extent, pad = 40 + 3 * spacing;
   return [e.cx - e.radius - pad, e.cy - e.radius - pad, e.cx + e.radius + pad, e.cy + e.radius + pad];
 }
 

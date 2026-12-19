@@ -12,11 +12,10 @@
  * In der Wiedza (Wpisy, Schematy → Sposoby wyświetlania) steht für eine Weltkarte nur ein Link hierher (`EntityList.tsx`).
  */
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { useT } from '../../core/i18n';
 import { Icon } from '../../ui/icons';
-import { Loading } from '../../ui/Loading';
 import type { Card } from '../cardBasics';
 import { baseWorldViewOf, classViewOf } from '../classes/subWorld';
 import { LivePanel } from '../follow/LivePanel';
@@ -26,15 +25,35 @@ import { useRunRewards } from '../RewardsEditor';
 import { useCtx } from '../ui';
 import { readView } from '../views';
 import { WorldLandscape } from './WorldLandscape';
+import { entriesOf, learnerFactsOf, useOffline, whoseOf, WorldLoading } from './WorldLoading';
+import { NO_FACTS, worldScreenLoadId, type LoadFacts } from './worldLoad';
 import '../follow/follow.css';
 
 /** Ist dieser Widok eine Weltkarte? */
 export const isWorldView = (data: unknown): boolean =>
   typeof data === 'object' && data !== null && ((data as { landscape?: { style?: unknown } }).landscape?.style === 'world');
 
-export function WorldScreen({ trail, learner, cards }: { trail: readonly string[]; learner: Learner | null; cards: readonly Card[] | null }) {
+export function WorldScreen({ trail, learner, cards, cardsFailed = false, retryCards }: { trail: readonly string[]; learner: Learner | null; cards: readonly Card[] | null; cardsFailed?: boolean; retryCards?: () => void }) {
   const t = useT();
-  const { lib, me, writes, href } = useCtx();
+  const { lib, me, writes, href, learnerStatus, learnerLoading } = useCtx();
+  const offline = useOffline();
+  const loadId = worldScreenLoadId(lib.libraryId);
+  /*
+    2026-12-19 — the map's build is one synchronous block (the island above all: ~0.1 s for 117 towers, ~0.7 s for 600): the layer
+    first says so in a painted frame („Układanie wież na wyspie"), then the map mounts and builds behind it.
+  */
+  const [mountMap, setMountMap] = useState(false);
+  useEffect(() => {
+    if (cards === null || mountMap) return undefined;
+    let tm = 0;
+    const id = window.requestAnimationFrame(() => { tm = window.setTimeout(() => setMountMap(true), 0); });
+    return () => { window.cancelAnimationFrame(id); window.clearTimeout(tm); };
+  }, [cards, mountMap]);
+  const loadingFacts = (map: 'wait' | 'busy'): LoadFacts => ({
+    ...NO_FACTS, store: { loaded: true, opening: null, failed: null, entries: entriesOf(lib.store) },
+    cards: cards !== null ? cards.length : cardsFailed ? 'failed' : 'busy', code: 'done', map, learner: learnerFactsOf(learnerStatus, learnerLoading, learner), offline
+  });
+  const loadRetry = { ...(retryCards === undefined ? {} : { world: retryCards }), ...(learnerStatus?.retry == null ? {} : { progress: learnerStatus.retry }) };
   const { live } = useFollowLive();
   const views = lib.docs('view');
   const worlds = views.filter((d) => isWorldView(d.data));
@@ -73,8 +92,11 @@ export function WorldScreen({ trail, learner, cards }: { trail: readonly string[
         <p className="wk-note" data-world-screen-not-world="">
           {t('cogitaWorld.screen.notWorld')} <a className="wk-link-btn" href={href('wpisy', 'widok', doc.id)}>{t('cogitaWorld.screen.inEntries')}</a>
         </p>
-      ) : cards === null ? <Loading label={t('cogitaViews.home.countingCards')} /> : (
-        <WorldLandscape key={doc.id} view={view} cards={cards} learner={learner} viewKey={doc.id} rewards={rewards} hosting
+      ) : cards === null || !mountMap ? (
+        /* 2026-12-19 — the questions are being made, or the map is about to be built: the world's loading layer. */
+        <WorldLoading id={loadId} mode="inline" whose={whoseOf(learner)} facts={loadingFacts(cards === null ? 'wait' : 'busy')} retry={loadRetry} />
+      ) : (
+        <WorldLandscape key={doc.id} view={view} cards={cards} learner={learner} viewKey={doc.id} rewards={rewards} hosting loadId={loadId}
           onOpen={(entry) => { window.location.hash = href('wpisy', entry); }} />
       )}
     </div>

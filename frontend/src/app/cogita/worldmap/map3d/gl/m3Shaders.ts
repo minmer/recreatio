@@ -100,6 +100,7 @@ attribute float aRel;
 attribute float aMas;
 attribute float aAo;
 attribute float aDepth;
+attribute float aWide;
 attribute vec4 aGrad;
 attribute vec2 aGradM;
 uniform float uAmp;
@@ -110,6 +111,7 @@ varying vec3 vN;
 varying float vRel;
 varying float vAo;
 varying float vDepth;
+varying float vInner;
 void main() {
   vec3 p = position;
   /* r8 Part 3: two channels — the hills × uAmp, the massif (and the coast's bank) × uAmpM. vRel: the relief's height (world units). */
@@ -122,6 +124,7 @@ void main() {
   vRel = rel;
   vAo = 1.0 + (aAo - 1.0) * uAoK;
   vDepth = aDepth;
+  vInner = aDepth - aWide;
   gl_Position = projectionMatrix * viewMatrix * w;
 }
 `;
@@ -172,14 +175,29 @@ uniform float uTime;
 uniform float uStation;
 uniform float uLatR;
 uniform vec3 uLatCol;
+uniform float uMargin;
 varying vec3 vW;
 varying vec3 vN;
 varying float vRel;
 varying float vAo;
 varying float vDepth;
+varying float vInner;
 ${HEX_EDGE}
 ${OWN_GLSL}
 ${GROUND_GLSL}
+/*
+  Feedback 2026-12-19 (phone, point 4) — PLAIN TERRAIN, clean: the land colour, a touch lighter (and a hair warmer) with height
+  (hypsometric, TERRAIN_HYPSO at the top of the staircase) and a very soft mottling in two broad world-space octaves (240 / 90 units,
+  ± TERRAIN_VAR) — no fine speckle, no colour drift (owner: "dirty, dull"). Calm, low contrast, reads as ground, not as a colour.
+*/
+vec3 plainTex(vec3 c, vec2 g) {
+  if (uStation > 0.5) return c;
+  vec2 q = mod(g, 4096.0);
+  float m = 0.65 * vnoise(q / 240.0) + 0.35 * vnoise(mat2(0.8, -0.6, 0.6, 0.8) * q / 90.0 + 17.0);
+  float hi = clamp(vRel / max(uAmp, 1.0) / 1.4, 0.0, 1.0);
+  vec3 lit = c * (1.0 + TERRAIN_HYPSO * hi) + vec3(0.006, 0.003, -0.004) * hi;
+  return clamp(lit * (1.0 + TERRAIN_VAR * 2.0 * (m - 0.5)), 0.0, 1.0);
+}
 /* 2026-12-19 (map round 4): row0 > 0 reads the fields' ownership rows (owned, plot, contested, lost); no field: owned, whole plot. */
 vec4 palOf(sampler2D ids, ivec2 t, vec2 n, int row0) {
   vec4 id = texelFetch(ids, clamp(t, ivec2(0), ivec2(n) - 1), 0);
@@ -225,15 +243,10 @@ void main() {
     (repeats, fights the tints and the palettes of day/night).
   */
   float plainW = (1.0 - uStation) * (1.0 - smoothstep(0.012, 0.05, distance(pe.rgb, uLand)));
-  if (plainW > 0.001) {
-    vec2 q = mod(g, 4096.0);
-    float m = 0.55 * vnoise(q / 150.0) + 0.3 * vnoise(mat2(0.8, -0.6, 0.6, 0.8) * q / 45.0 + 17.0) + 0.15 * vnoise(mat2(0.28, 0.96, -0.96, 0.28) * q / 11.0 + 41.0);
-    float drift = vnoise(q / 260.0 + 7.0) - 0.5;
-    /* vRel is in world units: the "lighter on higher ground" term reads it in amplitudes (0 … ~1.6 on the staircase), capped. */
-    float hi = clamp(vRel / max(uAmp, 1.0) - 0.5, -0.5, 1.0);
-    vec3 tex = tint * (1.0 + TERRAIN_VAR * 2.0 * (m - 0.5) + 0.02 * hi) + vec3(-0.010, 0.012, -0.006) * drift * 2.0;
-    tint = mix(tint, tex, plainW);
-  }
+  if (plainW > 0.001) tint = mix(tint, plainTex(tint, g), plainW);
+  /* Feedback 2026-12-19 (point 10): the towerless coastal margin (the depth from the island's own coast below 0) is plain terrain — no region colour, no
+     ownership, no border or frontier spreads onto it. */
+  float inLand = uMargin > 0.0 ? smoothstep(-6.0, 4.0, vInner) : 1.0;
   float rd = distance(g, uRevealC.xy) / uRevealC.z;
   float front = uRevealK * 1.3;
   float behind = uRevealK >= 1.0 ? 1.0 : 1.0 - smoothstep(front - 0.25, front, rd);
@@ -272,7 +285,17 @@ void main() {
     tint = mix(base, uLose, meta.b * (uPulse > 0.5 ? mix(0.28, 0.62, pulse) : 0.34));
     if (uPulse < 0.5) tint = mix(tint, uLose * 0.7, meta.b * hatchLine * 0.6);
   }
-  vec3 n = normalize(vN);
+  tint = mix(plainTex(uLand, g), tint, inLand);
+  /*
+    Feedback 2026-12-19 (phone, point 2) — the light comes from EXACTLY the drawn surface: a triangle that is flat as rasterised (its
+    own normal from the screen derivatives of the world position) is lit flat, whatever its vertex normals say — a vertex normal leaning
+    over a neighbouring step (central differences across a slope) no longer smears dark light onto a flat field. Sloped triangles keep
+    the smooth vertex normals (facet normals there showed the mesh's saw-tooth).
+  */
+  vec3 fn = normalize(cross(dFdx(vW), dFdy(vW)));
+  if (fn.y < 0.0) fn = -fn;
+  vec3 sn = normalize(vN);
+  vec3 n = normalize(mix(sn, fn, smoothstep(0.990, 0.997, fn.y)));
   /* r8 Part 3: steep ground (the coast's bank, the flanks of high hills) shows earth and rock. */
   float steep = smoothstep(0.32, 0.62, 1.0 - n.y) * smoothstep(1.0, 6.0, vDepth);
   vec3 col = mix(tint, uRock, steep * 0.55);
@@ -292,7 +315,7 @@ void main() {
     vec4 b = texture(uBorders, uv);
     /* Owner 2026-12-19 (tilt glitch): far away at grazing angles a pixel spans more than the stamped reach — every line fades out
        there instead of flooding the ground with its colour. */
-    float land = smoothstep(1.0, 5.0, vDepth) * (1.0 - smoothstep(0.3, 0.55, px * 2.0 * uDpr / max(uReach, 1e-3)));
+    float land = smoothstep(1.0, 5.0, vDepth) * (1.0 - smoothstep(0.3, 0.55, px * 2.0 * uDpr / max(uReach, 1e-3))) * inLand;
     float dTop = b.r * uReach, dSub = b.g * uReach;
     /* r8 Part 4: close up the finer field of the same segments (where it sees no border: at least its reach away). */
     if (inFine) {
@@ -322,7 +345,7 @@ void main() {
          region border, a soft glow on my side; at every zoom (never faded out at grazing angles: the width is capped below the stamped
          reach instead, so it cannot flood). */
       float dR = texture(uOwn, uv).r * uOwnReach;
-      float landF = smoothstep(1.0, 5.0, vDepth);
+      float landF = smoothstep(1.0, 5.0, vDepth) * inLand;
       float wR = min(px * FRONTIER_PX * uDpr * 0.5, uOwnReach * 0.45);
       float gw = min(max(px * uGlowPx * uDpr, wR), uOwnReach * 0.95);
       vec3 frontC = uPlayer.w >= 0.0 ? uPlayer.rgb : uKnow;
@@ -341,8 +364,10 @@ void main() {
     float d = min(f, 1.0 - f) / fw;
     float major = 1.0 - step(0.5, abs(mod(floor(h + 0.5), 4.0)));
     float w = mix(0.45, 0.95, major) * uDpr;
-    float a = (1.0 - smoothstep(w, w + 1.0, d)) * max(uContourK, uStation * 0.7) * smoothstep(0.3, 3.0, vRel);
-    col = mix(col, uBorderSub, a * mix(0.3, 0.5, major));
+    /* Feedback 2026-12-19 (point 4): clean lines — a darker shade of the ground itself (not grey ink), and where they would bunch
+       closer than ~4 px (cliffs, grazing views) they fade out instead of hatching the slope dark. */
+    float a = (1.0 - smoothstep(w, w + 1.0, d)) * max(uContourK, uStation * 0.7) * smoothstep(0.3, 3.0, vRel) * (1.0 - smoothstep(0.18, 0.4, fw));
+    col = uStation > 0.5 ? mix(col, uBorderSub, a * mix(0.3, 0.5, major)) : mix(col, col * 0.8, a * mix(0.45, 0.75, major));
   }
   /*
     Round 3 part B (§3) — THE STATION'S GROUND: a faint hex lattice on the island's own cells, its lines carrying the region's tint

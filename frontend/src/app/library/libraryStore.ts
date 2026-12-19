@@ -490,6 +490,22 @@ export class LibraryStore implements Lookup {
     return () => { this.listeners.delete(listener); };
   }
 
+  /*
+    2026-12-19 (the world screen's loading layer, `cogita/worldmap/worldLoad.ts`) — HOW FAR THE FIRST OPENING IS, while nothing is
+    loaded yet: reading the kept copy, fetching from the server, opening the entries (counted). Its own listeners: it never counts the
+    revision up (nothing changed in the entries).
+  */
+  opening: { readonly step: 'copy' | 'fetch' | 'open'; readonly done: number; readonly total: number } | null = null;
+  private readonly openingListeners = new Set<() => void>();
+  onOpening(listener: () => void): () => void {
+    this.openingListeners.add(listener);
+    return () => { this.openingListeners.delete(listener); };
+  }
+  private setOpening(o: LibraryStore['opening']): void {
+    this.opening = o;
+    for (const listener of this.openingListeners) listener();
+  }
+
   private changed(): void {
     this.revision += 1;
     this.backIndex = null;
@@ -592,7 +608,13 @@ export class LibraryStore implements Lookup {
   private async absorb(rows: readonly SealedEntry[]): Promise<void> {
     const keys = await this.keysFor(rows.filter((r) => r.sealed !== null).map((r) => r.epoch));
     let unreadable = 0;
+    /* The first opening is counted (the world's loading layer); a later sync with a few changes is not. */
+    const counted = !this.loaded && rows.length > 0;
+    let seen = 0, told = 0;
+    if (counted) this.setOpening({ step: 'open', done: 0, total: rows.length });
     for (const row of rows) {
+      seen += 1;
+      if (counted && (seen - told >= 200 || seen === rows.length)) { told = seen; this.setOpening({ step: 'open', done: seen, total: rows.length }); }
       const heavy = HEAVY_KINDS.has(row.kind);
       if (row.deletedAt !== null) this.rowIds.delete(row.entryId.toLowerCase()); else this.rowIds.add(row.entryId.toLowerCase());
       if (this.copies) {
@@ -708,6 +730,7 @@ export class LibraryStore implements Lookup {
       try {
         /* 0109 — zuerst die Abschrift, dann nur, was seither geschah. 2026-12-10 — ein Teil hat seine eigene (dieselbe Wahl). */
         if (this.since === null && this.copies) {
+          if (!this.loaded) this.setOpening({ step: 'copy', done: 0, total: 0 });
           const scope = this.scope;
           const cached = await idbGet<Cached>('library', scope === null ? cacheKey(this.libraryId) : partKey(this.libraryId));
           if (cached !== null && cached.v === 1 && Array.isArray(cached.rows) && typeof cached.since === 'string' && (cached.scope ?? null) === (scope?.key ?? null)) {
@@ -718,6 +741,7 @@ export class LibraryStore implements Lookup {
           }
         }
         let read: { now: string; entries: readonly SealedEntry[] };
+        if (!this.loaded) this.setOpening({ step: 'fetch', done: 0, total: 0 });
         if (this.since === null && this.scope !== null) {
           /*
             2026-12-10 — DER ERSTE ABGLEICH EINES TEILS: was sich seit dem Verzeichnis geändert hat (gesiebt: im Teil, oder neuer als
@@ -753,6 +777,7 @@ export class LibraryStore implements Lookup {
         }
       } finally {
         this.syncing = null;
+        if (this.opening !== null) this.setOpening(null);
       }
     })();
     return this.syncing;

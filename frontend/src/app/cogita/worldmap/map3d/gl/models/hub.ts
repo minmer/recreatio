@@ -18,7 +18,7 @@
 
 import { BoxGeometry, BufferGeometry as Geo, CylinderGeometry, Float32BufferAttribute, Group, Matrix4, OctahedronGeometry, RingGeometry, ShaderMaterial, TorusGeometry, type BufferGeometry, type Object3D } from 'three';
 import type { M3Building, M3Hub, M3Lab, M3Palette, M3Roles, M3Tier, Rgb } from '../../m3Types';
-import { LAB, SATELLITE, hubCoreH, hubPlaza } from '../../m3Model';
+import { HUB_GEM, LAB, SATELLITE, hubCoreH, hubGemBase, hubPlaza } from '../../m3Model';
 import { Inst, at, kitMaterial, merged, mixRgb, place, rgb01, type LightUniforms } from '../m3Kit';
 import { HUB_RING_FS, RING_VS } from '../m3Shaders';
 import { hubInner, hubOutline, hubShape, hubTiers, type HubShape } from '../../../regions/hubShape';
@@ -105,7 +105,9 @@ export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
     { geo: new BoxGeometry(1.6, 1.05, 0.14), at: T(0, 0.98, 0), part: 0 }
   ]), kit(), { aCol: 4 }, 16);
   const introRing = new Inst(group, kitGeo(flatRing(0.62, 24)), kit(), { aCol: 4 }, 8);
-  const all = [outer, outerH, prog, coreR, coreH, labMod, sentinel, gate, diamond, board, introRing];
+  /* Point 7: the gem over every core — an octahedron, 0 … 1 high (scaled to HUB_GEM.h), turning about its axis. */
+  const gem = new Inst(group, merged([{ geo: new OctahedronGeometry(1, 0), at: at().makeScale(0.62, 0.5, 0.62).premultiply(T(0, 0.5, 0)), part: 0 }]), kit(), { aCol: 4 }, 8);
+  const all = [outer, outerH, prog, coreR, coreH, labMod, sentinel, gate, diamond, board, introRing, gem];
   const m = new Matrix4();
 
   return {
@@ -114,7 +116,7 @@ export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
      * The hubs shown and their satellites (positions are the contract's: on the ring), `foot` the ground height under a point, the
      * station's shapes (hexagonal plaza, ring and core) when `station`.
      */
-    update(hubs: readonly HubDraw[], labs: readonly SatLabDraw[], sats: readonly SatDraw[], foot: (x: number, y: number) => number, pal: M3Palette, R: M3Roles, station: boolean): void {
+    update(hubs: readonly HubDraw[], labs: readonly SatLabDraw[], sats: readonly SatDraw[], foot: (x: number, y: number) => number, pal: M3Palette, R: M3Roles, station: boolean, spin = 0): void {
       ringU.uKnow.value = rgb01(R.knowledge); ringU.uStruct.value = rgb01(R.structure); ringU.uGround.value = rgb01(R.ground);
       const fade = (c: Rgb, dim: boolean): Rgb => (dim ? mixRgb(c, pal.floor, 0.6) : c);
       const ring = station ? outerH : outer, core = station ? coreH : coreR;
@@ -124,7 +126,7 @@ export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
       for (const s of shapes) used.set(s.key, (used.get(s.key) ?? 0) + s.rings);
       for (const [key, n] of used) { const t = tiersOf(shapes.find((s) => s.key === key)!); t.tier.ensure(n); t.band.ensure(n); }
       const filled = new Map<string, number>();
-      let nr = 0, ng = 0, nc = 0, nl = 0, ns = 0, nt = 0, nd = 0, nb = 0, ni = 0;
+      let nr = 0, ng = 0, nc = 0, nl = 0, ns = 0, nt = 0, nd = 0, nb = 0, ni = 0, ne = 0;
       hubs.forEach(({ h, foot: f }, hi) => {
         const s = shapes[hi]!, P = hubPlaza(h) * s.sizeK, inner = hubInner(s), tk = hubTiers(s), rise = plinthTop(s);
         const t = tiersOf(s);
@@ -152,6 +154,10 @@ export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
         const cr = P * inner.core, ch = hubCoreH(h);
         core.setMatrix(nc, place(m, h.x, h.y, top - 0.2, cr, ch, cr));
         core.set('aCol', nc, ...rgb01(hf(mixRgb(mixRgb(pal.land, R.structure, 0.9), R.knowledge, 0.15 + 0.85 * k))), (sel ? 0.35 : 0.15) + 0.7 * k); nc += 1;
+        /* Point 7: the gem — the choice colour on the chosen hub, else the core's (brighter with conquest); dim with the hub. */
+        const gr = Math.max(1.2, cr * 0.7);
+        gem.setMatrix(ne, place(m, h.x, h.y, f + hubGemBase(h), gr, HUB_GEM.h, gr, spin + hi * 0.7));
+        gem.set('aCol', ne, ...rgb01(hf(sel ? R.choice : mixRgb(R.structure, R.knowledge, 0.35 + 0.65 * k))), sel ? 0.6 : 0.35 + 0.4 * k); ne += 1;
         if (h.intro !== null) {
           introRing.setMatrix(ni, place(m, h.intro.x, h.intro.y, foot(h.intro.x, h.intro.y) + 0.85, 4.2, 1, 4.2));
           introRing.set('aCol', ni, ...rgb01(hf(R.knowledge)), 0.7); ni += 1;
@@ -185,7 +191,7 @@ export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
         else { gate.setMatrix(nt, place(m, b.x, b.y, f, s.half, s.h * 1.05, s.half, yaw)); gate.set('aCol', nt, ...rgb01(c), 0.6); nt += 1; }
       }
       for (const [p, n] of [[outer, station ? 0 : nr], [outerH, station ? nr : 0], [prog, ng], [coreR, station ? 0 : nc], [coreH, station ? nc : 0],
-        [labMod, nl], [sentinel, ns], [gate, nt], [diamond, nd], [board, nb], [introRing, ni]] as const) p.commit(n);
+        [labMod, nl], [sentinel, ns], [gate, nt], [diamond, nd], [board, nb], [introRing, ni], [gem, ne]] as const) p.commit(n);
     },
     dispose(): void { for (const p of all) p.dispose(); for (const t of tiers.values()) { t.tier.dispose(); t.band.dispose(); } parent.remove(group); }
   };

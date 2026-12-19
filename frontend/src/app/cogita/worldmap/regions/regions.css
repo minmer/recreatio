@@ -96,6 +96,15 @@
 .rg-hint > span { display: block; overflow: hidden; text-overflow: ellipsis; }
 /* 2026-12-19 (owner, evening): what I am losing — time left and what keeps it, in the losing red. */
 .rg-hint-lose { color: #b4232a; font-weight: 600; }
+/* Feedback 2026-12-19 (point 6): the prerequisites bar (conquered / all direct prerequisites) with its numbers. */
+.rg-prereq { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85em; font-variant-numeric: tabular-nums; }
+.rg-prereq-bar { display: inline-block; width: 64px; height: 5px; background: var(--wk-line); border-radius: 3px; overflow: hidden; }
+.rg-prereq-bar > i { display: block; height: 100%; background: var(--wk-accent, currentColor); }
+.rg-prereq.is-none { opacity: 0.75; }
+/* Feedback 2026-12-19 (point 9): a story walker's card (the tooltip's look, with buttons, taking taps). */
+.rg-walker-card { pointer-events: auto; display: flex; flex-direction: column; gap: 0.3rem; max-width: 18rem; white-space: normal; }
+.rg-walker-card .rg-actions { display: flex; gap: 0.4rem; margin: 0.2rem 0 0; }
+.rg-hint > .rg-prereq { display: flex; margin-top: 0.15rem; }
 :root[data-mode='dark'] .rg-hint-lose { color: #e5484d; }
 .rg-hint-bar { display: flex; width: 72px; height: 4px; margin: 0.15rem 0 0.05rem; background: var(--wk-line); border-radius: 2px; overflow: hidden; }
 .rg-hint-bar > i { display: block; height: 100%; }

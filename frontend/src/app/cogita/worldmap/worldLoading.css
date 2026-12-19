@@ -1,0 +1,72 @@
+/* 2026-12-19 — the world screen's loading layer (`WorldLoading.tsx`). Light and dark through the kit's colours; reduced motion: no
+   moving bar, no fade. */
+
+.cg-wl { display: grid; place-items: center; padding: var(--wk-space-4); min-width: 0; }
+.cg-wl.is-inline { min-height: min(70vh, 40rem); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-sunk); }
+/* Over the map: the map builds up behind, dimmed and blurred (it is inert until the gate opens). */
+.cg-wl.is-over { position: absolute; inset: 0; z-index: var(--wk-z-pick); background: color-mix(in srgb, var(--wk-surface) 62%, transparent); backdrop-filter: blur(6px); overflow: auto; }
+.cg-wl.is-hidden { visibility: hidden; }
+.cg-wl.is-over.is-hidden { background: transparent; backdrop-filter: none; }
+.cg-wl.is-leaving { pointer-events: none; }
+.cg-wl.is-leaving.can-fade { animation: cg-wl-out 250ms ease-out forwards; }
+@keyframes cg-wl-out { to { opacity: 0; } }
+
+.cg-wl-card {
+  width: min(100%, 30rem); display: grid; gap: var(--wk-space-3); padding: var(--wk-space-4);
+  border: 1px solid var(--wk-line); border-radius: var(--wk-radius-lg); background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-shadow-pop);
+}
+.cg-wl-title { margin: 0; font-size: var(--wk-text-lg); }
+.cg-wl-now { margin: 0; color: var(--wk-muted); font-size: var(--wk-text-sm); min-height: 1.4em; }
+.cg-wl-phases { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-3); }
+.cg-wl-phase {
+  display: grid; grid-template-columns: 1.4rem minmax(0, 1fr) auto; grid-template-areas: 'mark name ms' '. line line' '. bar bar' '. retry retry';
+  column-gap: var(--wk-space-2); row-gap: var(--wk-space-1); align-items: center;
+}
+.cg-wl-mark { grid-area: mark; width: 1.1rem; height: 1.1rem; border-radius: var(--wk-radius-pill); border: 2px solid var(--wk-line-strong); display: grid; place-items: center; font-size: var(--wk-text-xs); line-height: 1; }
+.cg-wl-phase.is-now .cg-wl-mark { border-color: var(--wk-accent); border-right-color: transparent; animation: cg-wl-spin 900ms linear infinite; }
+.cg-wl-phase.is-done .cg-wl-mark { border-color: var(--wk-accent); background: var(--wk-accent); color: var(--wk-on-accent); }
+.cg-wl-phase.is-done .cg-wl-mark::after { content: '\2713'; }
+.cg-wl-phase.is-failed .cg-wl-mark { border-color: var(--wk-danger); background: var(--wk-danger); color: var(--wk-on-accent); }
+.cg-wl-phase.is-failed .cg-wl-mark::after { content: '!'; }
+.cg-wl-phase.is-skip .cg-wl-mark { border-style: dashed; }
+.cg-wl-name { grid-area: name; font-weight: 600; }
+.cg-wl-phase.is-wait .cg-wl-name, .cg-wl-phase.is-skip .cg-wl-name { color: var(--wk-muted); font-weight: 500; }
+.cg-wl-state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cg-wl-ms { grid-area: ms; color: var(--wk-muted); font-size: var(--wk-text-xs); font-variant-numeric: tabular-nums; }
+.cg-wl-line { grid-area: line; color: var(--wk-muted); font-size: var(--wk-text-sm); overflow-wrap: anywhere; }
+.cg-wl-phase.is-failed .cg-wl-line { color: var(--wk-danger); }
+.cg-wl-retry { grid-area: retry; justify-self: start; }
+.cg-wl-bar { grid-area: bar; position: relative; display: block; height: 0.35rem; border-radius: var(--wk-radius-pill); background: var(--wk-sunk); overflow: hidden; }
+.cg-wl-bar > span { position: absolute; inset: 0; transform-origin: left center; transform: scaleX(var(--f, 0)); background: var(--wk-accent); transition: transform 200ms linear; }
+.cg-wl-bar.is-open > span { transform: none; width: 35%; animation: cg-wl-open 1.3s ease-in-out infinite; }
+@keyframes cg-wl-spin { to { transform: rotate(360deg); } }
+@keyframes cg-wl-open { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+.cg-wl-offline { margin: 0; }
+.cg-wl-actions { display: grid; gap: var(--wk-space-2); padding-top: var(--wk-space-3); border-top: 1px solid var(--wk-line); }
+.cg-wl-actions .cg-wl-main { justify-self: stretch; }
+.cg-wl-act-note { margin: 0; color: var(--wk-muted); font-size: var(--wk-text-xs); }
+.cg-wl-act-row { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); }
+
+/* During a review started while the world loads: a small status line above it (the world keeps loading behind). */
+.cg-wl-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); margin: 0 0 var(--wk-space-2); padding: var(--wk-space-1) var(--wk-space-2); border-radius: var(--wk-radius-sm); background: var(--wk-sunk); color: var(--wk-muted); font-size: var(--wk-text-sm); }
+.cg-wl-strip.is-ready { background: var(--wk-accent-soft); color: var(--wk-ink); }
+.cg-wl-strip-dot { width: 0.6rem; height: 0.6rem; border-radius: var(--wk-radius-pill); border: 2px solid var(--wk-accent); border-right-color: transparent; animation: cg-wl-spin 900ms linear infinite; }
+.cg-wl-strip.is-ready .cg-wl-strip-dot { animation: none; background: var(--wk-accent); border-color: var(--wk-accent); }
+
+/* The map kept mounted (and loading) behind a run started from the loading layer: laid out at its size, never seen or reached. */
+.cg-wm-behind { position: absolute; left: 0; top: 0; width: 100%; height: 100%; visibility: hidden; pointer-events: none; overflow: hidden; }
+.cg-wm-host.is-behind-load { position: relative; }
+.cg-wm-host.is-loading { position: relative; }
+.cg-wm-host.is-loading .cg-wm-inline, .cg-wm-host.is-loading .cg-wm-fullview.is-map { filter: saturate(0.6); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cg-wl-phase.is-now .cg-wl-mark, .cg-wl-strip-dot { animation: none; }
+  .cg-wl-bar.is-open > span { animation: none; width: 100%; opacity: 0.35; }
+  .cg-wl-bar > span { transition: none; }
+  .cg-wl.is-leaving.can-fade { animation: none; opacity: 0; }
+}
+:root[data-motion='reduced'] .cg-wl.is-leaving.can-fade, :root[data-motion='off'] .cg-wl.is-leaving.can-fade { animation: none; opacity: 0; }
+
+/* Full page / full screen: the layer leaves the bar below free (× and the mode stay reachable while the world loads). */
+.cg-wm-host.is-full > .cg-wl.is-over { inset: 0 0 calc(var(--cg-wm-bar) + env(safe-area-inset-bottom, 0px)) 0; }
+.cg-wm-fullview.is-behind { visibility: hidden; pointer-events: none; }

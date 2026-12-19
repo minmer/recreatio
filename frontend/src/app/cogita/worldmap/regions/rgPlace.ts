@@ -20,6 +20,7 @@
  */
 
 import { hash01 } from '../wmLayout';
+import { depthUnits } from '../map3d/m3Relief';
 
 /** The full radius of a tower (world units), as on the map. */
 export const PLACE_R = 28;
@@ -40,6 +41,18 @@ const W_AXIS = 0.6;
 const K_SPRING = 0.08;
 const K_TETHER = 0.08;
 const FINAL_ROUNDS = 40;
+/*
+  Feedback 2026-12-19 (phone, point 11) — ROOM FOR SLOPES: two towers whose fields differ by more than one step of the staircase
+  (depthUnits of their longest prerequisite chains) want SLOPE_GAP more centre distance per extra step, at most SLOPE_CAP — the
+  terrain lays the slope between them (`m3Relief`: towerless, in the higher field) instead of a wall. A wish, not a rule: the settle
+  and the first final rounds push for it, the last FINAL_HARD rounds keep only the hard minimum (NEAR_D / FAR_D), so no tower ever
+  stands closer to another than before; where the territory has no room the slope steepens (a cliff at the border, never at a tower).
+*/
+export const SLOPE_GAP = 0.6 * PLACE_R;
+export const SLOPE_CAP = 3 * PLACE_R;
+const FINAL_HARD = 12;
+/** The extra centre distance two towers want for a jump of `steps` (depth units) between their fields. */
+export const slopeGap = (steps: number): number => Math.min(SLOPE_CAP, Math.max(0, steps - 1) * SLOPE_GAP);
 
 export interface PlaceTower {
   readonly id: string;
@@ -72,6 +85,8 @@ export interface PlaceInput {
   readonly previous?: ReadonlyMap<string, readonly [number, number]>;
   /** 2026-12-19 (map round 3) — hub clearings (world units): no tower centre within `r` of (x, y). Absent: none (as before). */
   readonly clearings?: readonly { readonly x: number; readonly y: number; readonly r: number }[];
+  /** Feedback 2026-12-19 (point 11): room for slopes between fields of very different height (default on; false: as before). */
+  readonly slopes?: boolean;
 }
 
 export interface PlaceResult {
@@ -266,6 +281,24 @@ export function placeTowers(input: PlaceInput): PlaceResult {
   for (const l of builds) l.sort((p, q) => p - q);
   springs.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
   const minOf = (i: number, j: number): number => (related.has(Math.min(i, j) * n + Math.max(i, j)) ? NEAR_D : FAR_D);
+  /* Point 11: the longest prerequisite chain below each tower (cycles cut), in depth units as the staircase reads it. */
+  const units = new Float64Array(n);
+  if (input.slopes !== false) {
+    const chain = new Int32Array(n).fill(-1), onStack = new Uint8Array(n);
+    const walk = (v: number): number => {
+      if (chain[v]! >= 0) return chain[v]!;
+      if (onStack[v] === 1) return 0;
+      onStack[v] = 1;
+      let c = 0;
+      for (const u of needs[v]!) c = Math.max(c, walk(u) + 1);
+      onStack[v] = 0;
+      chain[v] = c;
+      return c;
+    };
+    for (let i = 0; i < n; i += 1) units[i] = depthUnits(walk(i));
+  }
+  let soft = input.slopes !== false;
+  const wantOf = (i: number, j: number): number => (soft ? minOf(i, j) + slopeGap(Math.abs(units[i]! - units[j]!)) : minOf(i, j));
   const centreOf = new Map<string, readonly [number, number]>();
   for (const k of leafKeys) {
     const cells = input.leaves.get(k)!.cells;
@@ -373,14 +406,14 @@ export function placeTowers(input: PlaceInput): PlaceResult {
   };
   const near: number[] = [];
   const separate = (relax: number): number => {
-    const grid = new PointGrid(FAR_D);
+    const grid = new PointGrid(soft ? FAR_D + SLOPE_CAP : FAR_D);
     for (let i = 0; i < n; i += 1) grid.add(i, xs[i]!, ys[i]!);
     let bad = 0;
     for (let i = 0; i < n; i += 1) {
       for (const j of grid.near(xs[i]!, ys[i]!, near)) {
         if (j <= i) continue;
         let dx = xs[j]! - xs[i]!, dy = ys[j]! - ys[i]!;
-        const min = minOf(i, j);
+        const min = wantOf(i, j);
         const d2 = dx * dx + dy * dy;
         if (d2 >= (min - 1e-6) ** 2) continue;
         let d = Math.sqrt(d2);
@@ -456,13 +489,15 @@ export function placeTowers(input: PlaceInput): PlaceResult {
   unRow();
   let closePairs = 0;
   for (let round = 0; round < FINAL_ROUNDS; round += 1) {
-    closePairs = separate(1);
+    if (round === FINAL_ROUNDS - FINAL_HARD) soft = false;
+    closePairs = separate(round < FINAL_ROUNDS - FINAL_HARD ? 0.5 : 1);
     let moved = 0;
     for (let i = 0; i < n; i += 1) {
       if (!confine(i, MARGIN + 0.5)) moved += 1;
       if (clearings.length > 0 && inClearing(xs[i]!, ys[i]!)) { leaveClearings(i); moved += 1; }
     }
-    if (closePairs === 0 && moved === 0) break;
+    if (closePairs === 0 && moved === 0 && !soft) break;
+    if (closePairs === 0 && moved === 0 && soft) { round = Math.max(round, FINAL_ROUNDS - FINAL_HARD - 1); }
   }
   /* The final rounds can line four towers up again: one more row pass (its moves keep every rule). */
   unRow();

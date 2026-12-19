@@ -47,7 +47,33 @@ export const RELIEF_REACH = 0.45;
  * beach — the island is a landmass, not a sticker.
  */
 export const BANK = 0.09;
+/**
+ * Feedback 2026-12-19 (point 10) — THE COASTAL MARGIN: a towerless strip of land (MARGIN_K tower spacings) between the outermost fields
+ * and the water. Inside the island's own land the relief stands at full height (a high field is never lowered where it nears the
+ * sea — the staircase holds everywhere); across the margin it goes down to the sea, its character varying along the coast
+ * (`coastCharacter`, seeded by the island): 0 = a soft slope over the whole margin into shallow water, 1 = a sharp cliff at the
+ * water's edge, mixed in between. Rejected: lowering the deep fields near the sea (broke the staircase; towers stood on columns).
+ */
+export const MARGIN_K = 0.55;
+/** A soft stretch runs out over SOFT_RUN x its drop (world units), at most SOFT_MAX_K spacings: a gentle slope, never a wall. */
+export const SOFT_RUN = 2.6, SOFT_MAX_K = 2.2;
+/** Where along the coast a cliff stands (0 soft … 1 cliff): seeded value noise over ~2.5 tower spacings, sharpened. */
+export function coastCharacter(seed: number, spacing: number): (x: number, y: number) => number {
+  const nz = noiseOf(seed * 7 + 13, 2.5 * Math.max(20, spacing));
+  return (x, y) => smooth(-0.12, 0.12, nz(x, y));
+}
+/** The relief's share at land depth d (from the new coast) with a margin and a coast character s (0 soft … 1 cliff). */
+export function coastMask(d: number, margin: number, s: number, reach = 40): number {
+  if (!(margin > 0)) return reliefMask(d, reach);
+  const u = d / margin;
+  if (u >= 1) return 1;
+  if (u <= 0) return 0;
+  const soft = smooth(0, 1, u), cliff = smooth(0.03, 0.17, u);
+  return soft + (cliff - soft) * s;
+}
 export const bankOf = (d: number): number => BANK * smooth(4, 40, d);
+/** Two close pads share one terrace only when their relief differs by less than this (relief units: half a staircase step). */
+export const PAD_SHARE = 0.06;
 
 /* -- Discs in buckets ---------------------------------------------------------------------------------------------------------- */
 
@@ -98,6 +124,13 @@ export interface LandGrid {
   /** The land discs in buckets (the raw union; `landDepth` reads the smoothed grid). */
   readonly buckets: Buckets;
   readonly ms: number;
+  /** Feedback 2026-12-19 (point 10): the towerless coastal margin (world units; 0 / absent: none) — the land reaches this far past the
+      island's own coast (`depth` counts from the new coast: depth − margin is the old one); the seed of the coast's character. */
+  readonly margin?: number;
+  readonly coastSeed?: number;
+  /** Per vertex: the margin there (world units, >= margin): wider where the coast is soft and high (the slope stays gentle); the old
+      coast lies at depth - wide. Absent: margin everywhere. */
+  readonly wide?: Float32Array;
 }
 
 export interface Terrain extends LandGrid {
@@ -332,11 +365,17 @@ export function landGridOf(o: {
   readonly box: Box; readonly land: readonly Disc[]; readonly beach: number; readonly target: number; readonly smooth?: number; readonly seed?: number; readonly keep?: readonly Disc[];
   /** 2026-12-19 (the natural island) — the territories (hex-cell discs) and the island's warp: a soft field joined to the discs. */
   readonly territory?: readonly Disc[]; readonly warp?: IslandWarp;
+  /** Feedback 2026-12-19 (point 10): the coastal margin (world units) added round the whole island. */
+  readonly margin?: number;
+  /** ... and the relief (static): a soft stretch of coast widens with the height it has to come down. */
+  readonly relief?: M3Relief | null;
 }): LandGrid {
   const t0 = nowMs();
   const soft = o.territory !== undefined && o.territory.length > 0 && o.warp !== undefined && (o.smooth ?? 0) > 0;
   /* The same grid as before the natural island (the fine patch's tiles and every check depend on it); islets fit where the sea has room. */
-  const pad = o.beach + 60;
+  const margin = Math.max(0, o.margin ?? 0);
+  const S = o.relief?.spacing ?? 120;
+  const pad = o.beach + 60 + (margin > 0 ? Math.max(margin, SOFT_MAX_K * S) : 0);
   const bx: Box = [o.box[0] - pad, o.box[1] - pad, o.box[2] + pad, o.box[3] + pad];
   const W = bx[2] - bx[0], H = bx[3] - bx[1];
   const step = Math.max(3, Math.sqrt((W * H) / Math.max(1000, o.target)));
@@ -366,8 +405,24 @@ export function landGridOf(o: {
       }
     }
   }
+  /* Feedback 2026-12-19 (point 10): the land grows by the margin all round (bays narrow, capes widen alike): towers, pads and lines
+     keep their places on the old land, the new strip between them and the water is towerless shore. */
+  let wide: Float32Array | undefined;
+  if (margin > 0) {
+    /* Where the coast is soft (coastCharacter) the margin widens to SOFT_RUN x the drop there (the relief continued past the fields,
+       x its amplitude), capped; smoothed over half a spacing so the coast line stays calm. Cliffs keep the plain margin. */
+    const ch = coastCharacter(o.seed ?? 0, S), amp = o.relief?.ampRef ?? 0, maxW = Math.max(margin, SOFT_MAX_K * S);
+    const w0 = new Float32Array(n);
+    for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
+      const x = bx[0] + i * step, y = bx[1] + j * step, k = j * nx + i;
+      const drop = (reliefSample(o.relief ?? null, x, y, 'h') + BANK) * amp;
+      w0[k] = margin + (1 - ch(x, y)) * clamp(SOFT_RUN * drop - margin, 0, maxW - margin);
+    }
+    wide = blur(w0, nx, ny, Math.max(1, Math.round((0.5 * S) / step / 1.6)));
+    for (let k = 0; k < n; k += 1) depth[k] = clamp(depth[k]! + wide[k]!, -DEPTH_RANGE, DEPTH_RANGE + maxW);
+  }
   for (let k = 0; k < n; k += 1) base[k] = baseHeight(depth[k]!, o.beach);
-  return { x0: bx[0], y0: bx[1], step, nx, ny, beach: o.beach, depth, base, buckets, ms: nowMs() - t0 };
+  return { x0: bx[0], y0: bx[1], step, nx, ny, beach: o.beach, depth, base, buckets, ms: nowMs() - t0, ...(margin > 0 ? { margin, coastSeed: o.seed ?? 0, wide } : {}) };
 }
 
 /**
@@ -381,12 +436,13 @@ export function terrainOf(g: LandGrid, reliefGrid: M3Relief | null, feetDiscs: r
   const { nx, ny, step, depth } = g;
   const n = nx * ny;
   const S = reliefGrid?.spacing ?? 120;
+  const coastSharp = coastCharacter(g.coastSeed ?? 0, S);
   const relief = new Float32Array(n), massif = new Float32Array(n), ao = new Float32Array(n), grad = new Float32Array(n * 6);
   const base = g.base.slice();
   for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
     const k = j * nx + i;
     const d = depth[k]!;
-    const x = g.x0 + i * step, y = g.y0 + j * step, mask = reliefMask(d, S * RELIEF_REACH);
+    const x = g.x0 + i * step, y = g.y0 + j * step, mask = coastMask(d, g.wide?.[k] ?? g.margin ?? 0, coastSharp(x, y), S * RELIEF_REACH);
     relief[k] = reliefSample(reliefGrid, x, y, 'h') * mask;
     massif[k] = reliefGrid === null ? 0 : reliefSample(reliefGrid, x, y, 'm') * mask + bankOf(d);
   }
@@ -402,9 +458,13 @@ export function terrainOf(g: LandGrid, reliefGrid: M3Relief | null, feetDiscs: r
     const W = new Float32Array(n), sw = new Float64Array(n), sb = new Float64Array(n), sr = new Float64Array(n), sm = new Float64Array(n);
     const P = pads.length, up = Array.from({ length: P }, (_, i) => i);
     const root = (i: number): number => { while (up[i] !== i) { up[i] = up[up[i]!]!; i = up[i]!; } return i; };
+    /* Feedback 2026-12-19 (point 11): only pads on about the same step share a terrace — a chain of close pads across a staircase
+       joined deep and shallow fields into one mean (a tower of depth 1 stood 10 steps high, on a column). Pads further apart in height
+       keep their own flats; placement leaves them the room of a slope (rgPlace.slopeGap). */
+    const rc = pads.map((p) => bilinear(g, r0, p[0], p[1]));
     for (let a = 0; a < P; a += 1) for (let b = a + 1; b < P; b += 1) {
       const pa = pads[a]!, pb = pads[b]!;
-      if (Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) < pa[4] + pb[4] + step * 3) up[root(a)] = root(b);
+      if (Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) < pa[4] + pb[4] + step * 3 && Math.abs(rc[a]! - rc[b]!) < PAD_SHARE) up[root(a)] = root(b);
     }
     const cs = new Float64Array(P * 4);
     pads.forEach((p, i) => {
@@ -442,10 +502,12 @@ export function terrainOf(g: LandGrid, reliefGrid: M3Relief | null, feetDiscs: r
   }
   /* Gradients (central differences); light: the relief against its blurred neighbourhood, the feet of things. */
   const at = (a: Float32Array, i: number, j: number) => a[clamp(j, 0, ny - 1) * nx + clamp(i, 0, nx - 1)]!;
-  /* The light reads the whole relief at the region levels' weights (hills + massif). */
-  const both = new Float32Array(n);
-  for (let k = 0; k < n; k += 1) both[k] = relief[k]! + massif[k]!;
-  const near = blur(both, nx, ny, Math.max(1, Math.round((0.35 * S) / step / 1.6)));
+  /*
+    Feedback 2026-12-19 (phone, point 2) — the baked light is ONLY contact shade now (the feet of things, the wet beach). The old
+    "valleys darker, ridges lighter" term compared the raw relief channels (fractions of an amplitude for the hills, world units for
+    the bank) with their blur over 0.35 spacings — not the drawn surface: every field lower than a neighbour field turned dark as a
+    whole and every staircase step left a smeared dark band at its foot. The surface's own light comes from its facet normals (shader).
+  */
   const feet = bucketsOf(feetDiscs, bx, 160, 0);
   let baseMax = -Infinity, reliefMax = 0, massifMax = 0;
   for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
@@ -456,9 +518,7 @@ export function terrainOf(g: LandGrid, reliefGrid: M3Relief | null, feetDiscs: r
     grad[k * 6 + 3] = (at(relief, i, j + 1) - at(relief, i, j - 1)) / (2 * step);
     grad[k * 6 + 4] = (at(massif, i + 1, j) - at(massif, i - 1, j)) / (2 * step);
     grad[k * 6 + 5] = (at(massif, i, j + 1) - at(massif, i, j - 1)) / (2 * step);
-    /* > 0: lower than around (a valley), < 0: higher (a ridge, a summit). */
-    const v = near[k]! - both[k]!;
-    let a = 1 - clamp(v * 2.6, 0, 0.32);
+    let a = 1;
     const x = bx[0] + i * step, y = bx[1] + j * step;
     const fi = clamp(Math.floor((x - feet.x0) / feet.size), 0, feet.nx - 1), fj = clamp(Math.floor((y - feet.y0) / feet.size), 0, feet.ny - 1);
     for (const f of feet.cells.get(fj * feet.nx + fi) ?? []) {
@@ -467,7 +527,7 @@ export function terrainOf(g: LandGrid, reliefGrid: M3Relief | null, feetDiscs: r
     }
     /* The beach slope a little darker under the water line. */
     if (depth[k]! < -g.beach * 0.5) a *= 0.9;
-    ao[k] = clamp(a, 0.45, 1) + clamp(-v * 1.8, 0, 0.16);
+    ao[k] = clamp(a, 0.45, 1);
     baseMax = Math.max(baseMax, base[k]!);
     reliefMax = Math.max(reliefMax, relief[k]!);
     massifMax = Math.max(massifMax, massif[k]!);
@@ -500,21 +560,23 @@ export function finePatchOf(t: Terrain, range: { readonly i0: number; readonly j
   const i0 = clamp(range.i0, 0, t.nx - 2), j0 = clamp(range.j0, 0, t.ny - 2), i1 = clamp(range.i1, i0 + 1, t.nx - 1), j1 = clamp(range.j1, j0 + 1, t.ny - 1);
   const step = t.step / k, nx = (i1 - i0) * k + 1, ny = (j1 - j0) * k + 1, n = nx * ny;
   const x0 = t.x0 + i0 * t.step, y0 = t.y0 + j0 * t.step;
-  const depth = new Float32Array(n), base = new Float32Array(n);
+  const depth = new Float32Array(n), base = new Float32Array(n), wide = t.wide === undefined ? undefined : new Float32Array(n);
   for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
     const o = j * nx + i, d = bilinear(t, t.depth, x0 + i * step, y0 + j * step);
     depth[o] = d; base[o] = baseHeight(d, t.beach);
+    if (wide !== undefined) wide[o] = bilinear(t, t.wide!, x0 + i * step, y0 + j * step);
   }
-  const g: LandGrid = { x0, y0, step, nx, ny, beach: t.beach, depth, base, buckets: t.buckets, ms: 0 };
+  const g: LandGrid = { x0, y0, step, nx, ny, beach: t.beach, depth, base, buckets: t.buckets, ms: 0, ...(t.margin === undefined ? {} : { margin: t.margin, coastSeed: t.coastSeed ?? 0, wide }) };
   const ft = terrainOf(g, reliefGrid, feet, pads);
   const X1 = x0 + (nx - 1) * step, Y1 = y0 + (ny - 1) * step, seam = t.step * 1.5;
-  const mut = ft as unknown as { base: Float32Array; relief: Float32Array; massif: Float32Array; ao: Float32Array; grad: Float32Array; depth: Float32Array };
+  const mut = ft as unknown as { base: Float32Array; relief: Float32Array; massif: Float32Array; ao: Float32Array; grad: Float32Array; depth: Float32Array; wide?: Float32Array };
   for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
     const x = x0 + i * step, y = y0 + j * step, e = Math.min(x - x0, X1 - x, y - y0, Y1 - y);
     if (e >= seam) continue;
     const w = smooth(0, seam, e), o = j * nx + i;
     const mix = (a: Float32Array, c: Float32Array, stride = 1, ch = 0) => { a[o * stride + ch] = triAt(t, c, x, y, stride, ch) + (a[o * stride + ch]! - triAt(t, c, x, y, stride, ch)) * w; };
     mix(mut.base, t.base); mix(mut.relief, t.relief); mix(mut.massif, t.massif); mix(mut.ao, t.ao); mix(mut.depth, t.depth);
+    if (mut.wide !== undefined && t.wide !== undefined) mix(mut.wide, t.wide);
     for (let ch = 0; ch < 6; ch += 1) mix(mut.grad, t.grad, 6, ch);
   }
   return { t: ft, box: [x0, y0, X1, Y1], i0, j0, i1, j1, k };
@@ -533,6 +595,8 @@ export const aimAt = (t: Terrain, x: number, y: number, amp: number): number => 
 /** Land depth at any ground point (the same discs). */
 /** The land depth anywhere — from the (smoothed) grid, the same coast the mesh shows. */
 export const landDepth = (t: LandGrid, x: number, y: number): number => bilinear(t, t.depth, x, y);
+/** Feedback 2026-12-19 (point 10): the depth from the island's OWN coast (inside the coastal margin: below 0 — towerless shore). */
+export const innerDepth = (t: LandGrid, x: number, y: number): number => bilinear(t, t.depth, x, y) - (t.wide !== undefined ? bilinear(t, t.wide, x, y) : t.margin ?? 0);
 
 /**
  * The ground's height at (x, y) with the hills at `amp` (the massif at massifAmp(amp)) — interpolated on the mesh's own two triangles per quad (a, b, c) and

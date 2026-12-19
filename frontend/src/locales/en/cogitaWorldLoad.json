@@ -1,0 +1,76 @@
+{
+  "title": "Loading the world",
+  "ready": "The world is ready.",
+  "failedNow": "Not loaded: {phase}",
+  "retry": "Try again",
+  "offline": "No network — the copies kept on this device are used.",
+  "took": "{s} s",
+  "phase": {
+    "world": "The world",
+    "map": "Building the map",
+    "progress": "Your progress",
+    "progressSeat": "Progress of this link",
+    "progressOf": "Progress of {name}",
+    "draw": "Drawing"
+  },
+  "status": {
+    "wait": "waiting",
+    "now": "loading now",
+    "done": "done",
+    "failed": "failed",
+    "skip": "not needed"
+  },
+  "line": {
+    "storeFailed": "The entries could not be loaded: {error}",
+    "cardsFailed": "The questions could not be prepared.",
+    "opening": "Opening entries {done} / {total}",
+    "copy": "Reading the copy kept on this device",
+    "fetch": "Fetching the entries from the server",
+    "worldDone": "Entries: {entries} · questions: {cards}",
+    "cards": "Preparing the questions from {entries} entries",
+    "codeFailed": "The map program could not be loaded.",
+    "mapFailed": "This world cannot be laid out as a map.",
+    "mapDone": "Towers: {towers} · regions: {regions}",
+    "island": "Laying out the towers on the island",
+    "code": "Loading the map program",
+    "mapWait": "Waits for the entries",
+    "noLearner": "No personal progress here",
+    "learnerFailed": "The progress could not be loaded: {error}",
+    "class": "Checking whether you learn here in a class",
+    "answersOpen": "Answers read so far: {done}",
+    "answers": "Answers {done} / {total}",
+    "progressDone": "Answers: {count}",
+    "model": "Reading your answers into the world",
+    "modelWait": "Answers: {count} — waiting for the map to read them in",
+    "drawn": "The first picture is drawn",
+    "drawWait": "Waits for the map",
+    "gpu": "Loading the 3D map and drawing its first frame",
+    "canvas": "Drawing the first picture",
+    "codeDone": "The map program is here — it waits for the questions",
+    "progressWait": "Waits for the entries"
+  },
+  "action": {
+    "review": {
+      "one": "Review {count} question while the world loads",
+      "other": "Review {count} questions while the world loads"
+    },
+    "reviewSays": "The same questions the map counts as due. The world keeps loading meanwhile.",
+    "spare": {
+      "one": "Review {count} question ahead",
+      "other": "Review {count} questions ahead"
+    },
+    "spareSays": "Nothing is due — these are the questions the map offers at the start to keep fresh.",
+    "reviewTitle": "Review",
+    "noneDue": "Nothing to review now.",
+    "continueWay": "Continue your way: {step}",
+    "simple": "Use the simple map (loads faster)",
+    "waitNote": "These work without the map. The world keeps loading meanwhile.",
+    "reviewLater": "Review is offered once your progress is read into the map.",
+    "withoutMap": "Continue without the map (the list of places stays)"
+  },
+  "strip": {
+    "loading": "The world keeps loading: {phase}",
+    "ready": "The world is ready.",
+    "go": "Go to the world"
+  }
+}

@@ -68,7 +68,7 @@ import { levelsByPlace, type LevelRule } from './wmRuns';
 import { reviewable, stateOf, type LearnerInput } from './wmState';
 import { useServerRuns } from './useServerRuns';
 import { HOME } from './wmTypes';
-import { diffPlaces, dueCount, keepMode, keptMode, litPlaces, packPlace, shownOfPlace, WORLD_MODES, type WorldMode, type WorldPlayback } from './wmViews';
+import { diffPlaces, dueCount, keepMode, keptMode, litPlaces, packPlace, shownOfPlace, worldDue, WORLD_MODES, type WorldMode, type WorldPlayback } from './wmViews';
 import { MapMenu } from './MapMenu';
 import { useLoadedParts } from './useLoadedParts';
 import { MapView, type MapChosen, type MapViewHandle, type PlayHost } from './regions/MapView';
@@ -94,6 +94,11 @@ import { useFollowing, useFollowViewMode } from './modes/followViewMode';
 import { useFollowView } from '../follow/followView';
 import { learnerButtons, learnerMode } from './modes/learnerMode';
 import { useTeacherMode } from './modes/teacherMode';
+import { entriesOf, learnerFactsOf, phaseTitle, useOffline, whoseOf, WorldLoading } from './WorldLoading';
+import { allDone, FADE_MS, phasesOf, sessionOf, type LoadFacts } from './worldLoad';
+import { setGraphicsChoice, useGraphicsChoice } from './wmGraphics';
+import { homeRepeatBelow } from './WorldPanels';
+import { useMotion } from '../../ui/motion';
 import './worldmap.css';
 
 /* Wie im Krajobraz: was der Zähler der Punkte über der Karte nicht zeigt (gross / klein). */
@@ -136,6 +141,8 @@ export interface WorldLandscapeProps {
    * von zwei Stellen aus.
    */
   readonly hosting?: boolean;
+  /** 2026-12-19 — the loading session this map belongs to (the world screen's levels share one: `worldScreenLoadId`); default per view. */
+  readonly loadId?: string;
 }
 
 export type MapPick = { readonly kind: 'tower'; readonly id: string } | { readonly kind: 'path'; readonly flow: string } | { readonly kind: 'qpath'; readonly id: string };
@@ -143,11 +150,14 @@ export type MapPick = { readonly kind: 'tower'; readonly id: string } | { readon
 /** 2026-11-12 (Einstufung) — so viele nie gefragte Karten gutgeschriebener Türme kommen höchstens in eine Wiederholung. */
 const PLACED_PER_RUN = 20;
 
+/** 2026-12-19 — how long the loading layer waits for the 3D map's first frame once the 2D map is painted (then the 2D map is used). */
+const GPU_WAIT_MS = 12_000;
+
 /** Wie oft „jetzt" neu gilt, solange die Karte offen ist. */
 const CLOCK_MS = 10 * 60 * 1000;
 
-export function WorldLandscape({ view, cards, learner, onOpen, compact = false, viewKey, more, rewards = null, selectFor = null, onPick = null, hosting = false }: WorldLandscapeProps) {
-  const { lib, writes, name: baseName, me, href } = useCtx();
+export function WorldLandscape({ view, cards, learner, onOpen, compact = false, viewKey, more, rewards = null, selectFor = null, onPick = null, hosting = false, loadId }: WorldLandscapeProps) {
+  const { lib, writes, name: baseName, me, href, learnerStatus, learnerLoading } = useCtx();
   /* 2026-11-24 (Tryb prowadzony) — auf einer Seite ohne Person im Zusammenhang (die Klassenseite der Lehrerin): das eigene Konto. */
   const ownMe = useMe(useWho());
   /* 2026-11-25 — als Schüler über dessen eigenen Link (auch im Browser der Lehrerin): nie führen — sonst schickte diese Seite ihre Kamera an die Klasse. */
@@ -163,6 +173,9 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const t = tFor(lang);
   const dark = useDark();
 
+  /* 2026-12-19 — the build of the map is timed (the first render does it all, synchronously): the loading layer's „Budowanie mapy". */
+  const firstBuild = useRef<number | null>(null);
+  const buildT0 = performance.now();
   /* -- Das Modell (einmal je Stand der Baza; der Kern der Karte, `mapCore.ts`) ------------------------------------------ */
   const fullModel = useFullWorld(lib, view, cards);
   const { input: fullInput, world: fullWorld } = fullModel;
@@ -229,6 +242,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const modelRules = useMemo(() => rulesOf({ levels: eff.levels, rules, knownShare: eff.knownShare }), [eff.levels, rules, eff.knownShare]);
   const model = useWorldModel({ world, lines, cards, map: rgData?.map ?? null, settings: lib.settingsEntry()?.data, lang, learner, byRef, rules: modelRules, isVote, classOnly: isClassOnly, active: rgData !== null });
   const modelState = model.ready ? model.state : null;
+  if (firstBuild.current === null) firstBuild.current = performance.now() - buildT0;
   const unitByKey = useMemo(() => unitMap(cards), [cards]);
   const learnerInput = useMemo((): LearnerInput => {
     const know = (k: string) => (gauge === null ? 0 : cardKnowness(gauge, k));
@@ -264,6 +278,59 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     };
   }, [gauge, progress, learner, flowFacts, flowById, cardOfQ, levels, unitByKey, clock, modelState, eff.levels]);
   const state = useMemo(() => stateOf(world, lines, learnerInput, { levels: eff.levels, knownShare: eff.knownShare, openAt: eff.openAt }), [world, lines, learnerInput, eff.levels, eff.knownShare, eff.openAt]);
+
+  /*
+    -- 2026-12-19 (owner: „nothing to enter before everything is loaded; when the world is there, it must be usable") — THE LOADING
+    LAYER AND THE GATE (`worldLoad.ts`, `WorldLoading.tsx`). Until the world, the map, the person's progress (read into the world model)
+    and the first picture are all there, the map is inert under the layer (no click, no hover, no tour, no invitation, no playback);
+    then the layer fades and the map is usable at once. A run started from the layer (the review) keeps the map mounted behind it and
+    loading (`loadRun`); coming back needs no second load. The 3D map may keep a weak device waiting: after `GPU_WAIT_MS` with a
+    painted 2D map, that map is used (the 3D map takes over at the same camera when it is there).
+  */
+  const loadKey = loadId ?? `${lib.libraryId.toLowerCase()}:${viewKey}`;
+  const offline = useOffline();
+  const motion = useMotion();
+  const gfxChoice = useGraphicsChoice();
+  const [drawn, setDrawn] = useState<LoadFacts['draw']>('wait');
+  const onDrawn = useCallback((d: { readonly canvas: boolean; readonly gpu: 'off' | 'wait' | 'ready' }) => {
+    if (d.gpu === 'ready' || (d.gpu === 'off' && d.canvas)) setDrawn('done');
+    else if (d.canvas) setDrawn((x) => (x === 'done' ? x : 'gpu'));
+  }, []);
+  useEffect(() => {
+    if (drawn !== 'gpu') return undefined;
+    const id = window.setTimeout(() => setDrawn('done'), GPU_WAIT_MS);
+    return () => window.clearTimeout(id);
+  }, [drawn]);
+  const [mapSkipped, setMapSkipped] = useState(false);
+  const loadFacts: LoadFacts = {
+    store: { loaded: true, opening: null, failed: null, entries: entriesOf(lib.store) }, cards: cards.length, code: 'done',
+    map: rgData === null ? (mapSkipped ? { towers: world.places.size, regions: 0, ms: firstBuild.current ?? 0 } : 'failed') : { towers: world.places.size, regions: rgData.map.regions.length, ms: firstBuild.current ?? 0 },
+    learner: onPick !== null || selectFor !== null ? { status: 'none' } : learnerFactsOf(learnerStatus, learnerLoading, learner),
+    model: learner === null || model.ready ? 'ready' : 'wait',
+    draw: rgData === null && mapSkipped ? 'done' : drawn, offline
+  };
+  const phases = phasesOf(loadFacts);
+  const loadedAll = allDone(phases);
+  const [gateOpen, setGateOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    if (!loadedAll || gateOpen) return undefined;
+    const session = sessionOf(loadKey);
+    const fade = session.shown && motion === 'full';
+    session.finished = true;
+    setGateOpen(true);
+    if (fade) setLeaving(true);
+    return undefined;
+  }, [loadedAll, gateOpen, loadKey, motion]);
+  useEffect(() => {
+    if (!leaving) return undefined;
+    const id = window.setTimeout(() => setLeaving(false), FADE_MS);
+    return () => window.clearTimeout(id);
+  }, [leaving]);
+  /* A run started from the loading layer: the map stays mounted (and loading) behind it until the run ends. */
+  const [loadRun, setLoadRun] = useState(false);
+  /* Everything due in the world (the review offered while the world loads; the same count stands at „Do powtórki" in the menu). */
+  const dueAll = useMemo(() => worldDue(state), [state]);
 
   /*
     -- 2026-11-12 (Prompt 25) — WEGE ZU EINER FRAGE (`wmPaths.ts`): ein Angebot, das nichts am Stand ändert. Ihr Stand: die Schritte
@@ -775,7 +842,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     return () => window.clearTimeout(id);
   }, [arrival]);
   const playHeld = pendingFin || finished !== null;
-  const mapShown = running === null && rgData !== null && (full === null || fullTab !== 'points');
+  const mapShown = running === null && rgData !== null && (full === null || fullTab !== 'points') && gateOpen;
   /* 2026-11-10 (Eigentümer: „die Kamera fährt zum ersten Schritt, dann zum zweiten …") — sobald die Karte zu sehen ist, gleitet sie zum jetzigen Schritt. */
   const nowStep = tt?.upcoming[0];
   const nowKey = nowStep === undefined ? null : stepKey(nowStep);
@@ -972,7 +1039,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       paused={tt !== null && finStats.just.length === 0 && (finStats.kind === 'story' || finStats.kind === 'cards')} tower={null}
       auto={!finHasReading} reading={finHasReading ? <ReadingList lib={lib} cards={cards} answers={finReading} learner={learner} /> : null} />
   ) : null;
-  const inviteOn = invite && full === null && running === null && rgData !== null;
+  const inviteOn = invite && full === null && running === null && rgData !== null && gateOpen;
   /*
     -- 2026-11-24 — DIE MODI DER KARTE (`mapMode.ts`, `modes/`): wer gerade bestimmt, was die Karte zeigt und was ein Klick tut. -----
     Der Stand des Lernenden lebt hier; was davon auf die Karte geht, sagt `learnerMode`. Jede andere Lage ist ein eigener Modus.
@@ -1087,12 +1154,73 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   /* Was ein Modus unterdrückt, endet: die Frage nach Vollbild oder Seite. */
   useEffect(() => { if (mm.suppress.invite) setInvite(false); }, [mm.suppress.invite]);
   /* The map tour starts by itself once per world on this device, when nothing else has the map. */
-  const tourAuto = learner !== null && rgData !== null && onPick === null && !invite && !sel.active && !following && !leadingNow && pathMode !== 'lesson' && running === null && !mm.suppress.tour;
+  const tourAuto = learner !== null && rgData !== null && onPick === null && !invite && !sel.active && !following && !leadingNow && pathMode !== 'lesson' && running === null && !mm.suppress.tour && gateOpen;
+
+  useEffect(() => { if (running === null) setLoadRun(false); }, [running]);
+  /* -- 2026-12-19 — what can be done while the world loads (only with its data there; nothing that needs the drawn map) ---------- */
+  const tl = loaded;
+  const progressIn = learner !== null && model.ready && rgData !== null;
+  const fromLoading = (start: () => void) => { setLoadRun(true); start(); };
+  const spare = progressIn && dueAll.count === 0 ? homeRepeatBelow(state, homePool, repeatAt) : [];
+  const wayNext = nav !== null && nav.paused !== true ? tt?.upcoming[0] : undefined;
+  const loadActions: ReactNode = gateOpen ? null : rgData === null ? (
+    <button type="button" className="wk-btn wk-btn-line" onClick={() => setMapSkipped(true)} data-world-loading-skip-map="">{tl('cogitaWorldLoad.action.withoutMap')}</button>
+  ) : learner === null ? (drawn === 'gpu' && gfxChoice !== 'simple' ? (
+    <button type="button" className="wk-btn wk-btn-line is-small" onClick={() => setGraphicsChoice('simple')} data-world-loading-simple="">{tl('cogitaWorldLoad.action.simple')}</button>
+  ) : null) : (
+    <>
+      {!progressIn ? <p className="cg-wl-act-note" data-world-loading-review-later="">{tl('cogitaWorldLoad.action.reviewLater')}</p>
+        : dueAll.count > 0 ? (
+          <>
+            <button type="button" className="wk-btn cg-wl-main" onClick={() => fromLoading(() => act.review(dueAll.keys, tl('cogitaWorldLoad.action.reviewTitle')))} data-world-loading-review={dueAll.count}>
+              {tl('cogitaWorldLoad.action.review', { count: dueAll.count })}
+            </button>
+            <p className="cg-wl-act-note">{tl('cogitaWorldLoad.action.reviewSays')}</p>
+          </>
+        ) : spare.length > 0 ? (
+          <>
+            <button type="button" className="wk-btn cg-wl-main" onClick={() => fromLoading(() => act.repeat(spare, tl('cogitaWorldLoad.action.reviewTitle')))} data-world-loading-spare={spare.length}>
+              {tl('cogitaWorldLoad.action.spare', { count: spare.length })}
+            </button>
+            <p className="cg-wl-act-note">{tl('cogitaWorldLoad.action.spareSays')}</p>
+          </>
+        ) : <p className="cg-wl-act-note" data-world-loading-none-due="">{tl('cogitaWorldLoad.action.noneDue')}</p>}
+      {(wayNext !== undefined && progressIn) || (drawn === 'gpu' && gfxChoice !== 'simple') ? (
+        <div className="cg-wl-act-row">
+          {wayNext !== undefined && progressIn && (
+            <button type="button" className="wk-btn wk-btn-line is-small" onClick={() => fromLoading(() => go(wayNext))} data-world-loading-way={stepKey(wayNext)}>
+              {tl('cogitaWorldLoad.action.continueWay', { step: stepText(wayNext, panel) })}
+            </button>
+          )}
+          {drawn === 'gpu' && gfxChoice !== 'simple' && (
+            <button type="button" className="wk-btn wk-btn-line is-small" onClick={() => setGraphicsChoice('simple')} data-world-loading-simple="">{tl('cogitaWorldLoad.action.simple')}</button>
+          )}
+        </div>
+      ) : null}
+    </>
+  );
+  const whose = whoseOf(learner);
+  const progressRetry = learnerStatus?.retry ?? undefined;
+  const loadLayer: ReactNode = (!gateOpen || leaving) && running === null ? (
+    <WorldLoading id={loadKey} facts={loadFacts} whose={whose} mode="over" leaving={gateOpen} actions={loadActions} {...(progressRetry === undefined ? {} : { retry: { progress: progressRetry } })} />
+  ) : null;
+  const nowPhase = phases.find((p) => p.status === 'now' || p.status === 'failed');
+  const loadStrip: ReactNode = loadRun && running !== null ? (
+    <p key="load-strip" className={`cg-wl-strip${gateOpen ? ' is-ready' : ''}`} role="status" data-world-loading-strip={gateOpen ? 'ready' : nowPhase?.id ?? ''}>
+      <span className="cg-wl-strip-dot" aria-hidden="true" />
+      <span>{gateOpen ? tl('cogitaWorldLoad.strip.ready') : tl('cogitaWorldLoad.strip.loading', { phase: nowPhase === undefined ? '' : phaseTitle(tl, nowPhase.id, whose) })}</span>
+      {gateOpen && <button type="button" className="wk-link-btn" onClick={() => backToMap()} data-world-loading-go="">{tl('cogitaWorldLoad.strip.go')}</button>}
+    </p>
+  ) : null;
+  /* The map's box: inert while the gate is closed (no pointer, no focus, no keys inside). */
+  const mapBoxRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { mapBoxRef.current?.toggleAttribute('inert', !gateOpen); });
 
   const host = (body: ReactNode) => (
-    <div ref={hostRef} className={`cg-ls cg-wm-host${compact ? ' is-compact' : ''}${full !== null ? ` is-full is-${full}` : ''}${mm.hostClass === '' ? '' : ` ${mm.hostClass}`}`} {...mm.hostData} data-world-full-mode={full ?? ''} data-world-view={viewKey} data-world-places={world.places.size} data-world-lines={lines.lines.size} data-world-paths={pathMode}
-      data-world-island={rgData?.island.hash ?? ''} data-world-levels={eff.levels} data-world-nav={nav?.target ?? ''}>
+    <div ref={hostRef} className={`cg-ls cg-wm-host${loadLayer !== null ? ' is-loading' : ''}${loadStrip !== null ? ' is-behind-load' : ''}${compact ? ' is-compact' : ''}${full !== null ? ` is-full is-${full}` : ''}${mm.hostClass === '' ? '' : ` ${mm.hostClass}`}`} {...mm.hostData} data-world-full-mode={full ?? ''} data-world-view={viewKey} data-world-places={world.places.size} data-world-lines={lines.lines.size} data-world-paths={pathMode}
+      data-world-island={rgData?.island.hash ?? ''} data-world-levels={eff.levels} data-world-nav={nav?.target ?? ''} data-world-gate={gateOpen ? 'open' : 'closed'} data-world-due={dueAll.count}>
       {body}
+      {loadLayer}
       {more}
       {finSlide}
       {finSlide === null && pendingFin && <div className="cg-wm-fin is-pending" aria-hidden="true" data-world-finish-pending="" />}
@@ -1105,7 +1233,6 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
 
   if (world.places.size === 0) return <p className="cg-muted" data-world-empty="">{t('cogitaWorld.map.empty')}</p>;
 
-  if (full === null && runNode !== null) return host(<>{partBanner}{runNode}</>);
   const hasSide = note !== null;
   const modes = WORLD_MODES.filter((m) => m !== 'gaps' || learner !== null);
   const goalPath = goal !== null && isPathTarget(goal) ? pathById.get(pathOfTarget(goal)) ?? null : null;
@@ -1158,7 +1285,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
         <div className="cg-wm-top">
           {/* 2026-11-24 (Eigentümer) — alles, was man an der Karte einstellt, in EINEM Menü: ☰ oben links. */}
           <MapMenu t={t} shown={shownMode} onMode={(m) => setMode(m as typeof shownMode)} teaching={mm.menu.teaching} classBody={mm.menu.classBody}
-            modes={modes.map((m) => ({ key: m, label: `${m === 'all' ? T.modeAll : m === 'known' ? T.modeKnown : m === 'discover' ? T.modeDiscover : m === 'due' ? T.modeDue : SC.gaps}${m === 'gaps' && gapsNow.gaps.size > 0 ? ` (${gapsNow.gaps.size})` : ''}` }))}
+            modes={modes.map((m) => ({ key: m, label: `${m === 'all' ? T.modeAll : m === 'known' ? T.modeKnown : m === 'discover' ? T.modeDiscover : m === 'due' ? T.modeDue : SC.gaps}${m === 'gaps' && gapsNow.gaps.size > 0 ? ` (${gapsNow.gaps.size})` : ''}${m === 'due' && learner !== null && dueAll.count > 0 ? ` (${dueAll.count})` : ''}` }))}
             onCheck={learner !== null ? checkAll : null} checkLabel={SC.check} onFull={mm.suppress.full ? null : enterFull} full={full} onExit={exitFull}
             classes={mm.menu.classes} live={mm.menu.live} contest={mm.menu.contest}
             onTour={learner !== null && rgData !== null && !mm.suppress.tour && onPick === null ? () => mapRef.current?.tour() : null}
@@ -1200,7 +1327,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
               tasks={mm.draw.tasks ?? null} portals={portals} hiddenLanes={mm.draw.hiddenLanes ?? null} modeLit={mm.draw.lit ?? null}
               intercept={mm.intercept} onChoose={onChoose} focusOn={following ? focusOn : null} wayRoute={wayRoute}
               {...(resume === undefined ? {} : { initial: resume })}
-              pathExtra={pathExtra} towerExtra={(id) => <WorldsSection data={lib.entry(id)?.data} compact />} corner={fullButtons} />}
+              pathExtra={pathExtra} towerExtra={(id) => <WorldsSection data={lib.entry(id)?.data} compact />} corner={fullButtons} onDrawn={onDrawn} />}
           {fullOf !== null && (
             <FullConquerSheet name={nameOf(fullOf)} levels={eff.levels} rules={rules} reached={levels.get(fullOf)?.level ?? 0} perfect={levels.get(fullOf)?.perfect === true} t={t}
               onClose={() => setFullOf(null)} onStart={() => { const id = fullOf; setFullOf(null); act.run(id); }} />
@@ -1279,7 +1406,13 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     2026-12-18 (r8, Part 1) — DIE KARTE BLEIBT, WENN DER MODUS WECHSELT: eingebettet, ganze Seite, Vollbild — dasselbe Element an derselben
     Stelle (nur seine Klasse ändert sich), darum verliert der Wechsel weder ein offenes Feld noch einen laufenden Angriff.
   */
-  if (full === null) return host(<><div key="map" className="cg-wm-inline">{mapBody}</div></>);
+  /* 2026-12-19 — a run started from the loading layer: the map stays mounted behind it (same key, same place: never remounted). */
+  if (full === null && runNode !== null) {
+    return host(loadRun
+      ? <>{loadStrip}{partBanner}{runNode}<div key="map" ref={mapBoxRef} className="cg-wm-inline cg-wm-behind" aria-hidden="true">{mapBody}</div></>
+      : <>{partBanner}{runNode}</>);
+  }
+  if (full === null) return host(<><div key="map" ref={mapBoxRef} className="cg-wm-inline">{mapBody}</div></>);
 
   /* -- Vollbild: jeder Teil ganz; unten die Leiste zum Wechseln ---------------------------------------------------------- */
   /* Der Weg ist EIN Teil (Dalej mit der ganzen Trasa darunter) — nicht zwei Reiter. */
@@ -1295,9 +1428,10 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const tabLabel = (x: FullTab) => (x === 'map' ? t('cogitaWorld.map.fullMap') : x === 'points' ? t('cogitaWorld.map.fullPoints') : t('cogitaWorld.map.fullRun'));
   return host(
     <>
-      <div key="map" className="cg-wm-fullview is-map" hidden={tab !== 'map'} data-full-view="map" data-enter={tab === 'map' ? enter : undefined}>{mapBody}</div>
+      <div key="map" ref={mapBoxRef} className={`cg-wm-fullview is-map${loadRun && tab !== 'map' ? ' is-behind' : ''}`} hidden={tab !== 'map' && !loadRun} data-full-view="map" data-enter={tab === 'map' ? enter : undefined}>{mapBody}</div>
       {runNode !== null && (
         <div ref={runViewRef} className="cg-wm-fullview is-page is-run" hidden={tab !== 'run'} data-full-view="run" data-enter={tab === 'run' ? enter : undefined}>
+          {loadStrip}
           {partBanner}
           <div className="cg-wm-runzoom">{runNode}</div>
         </div>

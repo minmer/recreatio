@@ -49,6 +49,11 @@ export interface CogitaCtx {
   readonly learner?: Learner | null;
   /** 2026-11-05 — solange dessen Fortschritte laden: wie weit (der Krajobraz zeigt einen Kreis und wartet). */
   readonly learnerLoading?: LearnerLoading | null;
+  /**
+   * 2026-12-19 (the world screen's loading layer) — where the learner stands: the class is still looked up, his progress loads, it is
+   * there, nobody learns here, or it failed (with a retry). Absent: not known here (a page, a link).
+   */
+  readonly learnerStatus?: { readonly status: 'class' | 'loading' | 'ready' | 'none' | 'failed'; readonly failed: string | null; readonly retry: (() => void) | null } | null;
   /** Der Weg zu einer Ansicht dieser Bibliothek (`#/workspace/library/<id>/cogita/...`). */
   readonly href: (...tail: readonly string[]) => string;
 }

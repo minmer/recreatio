@@ -143,6 +143,8 @@ export interface RegionLayer {
    * hints, the second acts; the view decides). `box`: where it stands, in CSS px of the stage; null target: nothing / left.
    */
   readonly onPoint?: (target: RgTarget | null, box: ScreenBox | null, how: 'hover' | 'click' | 'touch') => void;
+  /** Feedback 2026-12-19 (point 5): the tapped thing's place on the stage as the 3D map moves (the touch tooltip is pinned to it). */
+  readonly onPin?: (x: number, y: number, on: boolean) => void;
   /** 2026-12-19 (map round 3) — the hubs shown at this level (empty unless the world names a hub or a look). */
   readonly hubs?: readonly HubMark[];
   /** 2026-12-19 — the chosen lab's docking lines (world points: its spot → each tower it needs or uses); only while it is chosen. */
@@ -197,6 +199,8 @@ export type RgTarget =
   | { readonly kind: 'lane'; readonly id: string }
   | { readonly kind: 'start' }
   | { readonly kind: 'hub'; readonly key: string }
+  /** Feedback 2026-12-19 (point 9): a story's walker on the 3D map (id: the story). */
+  | { readonly kind: 'walker'; readonly id: string }
   | { readonly kind: 'ground'; readonly x: number; readonly y: number; readonly water?: true };
 
 /** The same thing (a hint stays while the pointer stays on it). */

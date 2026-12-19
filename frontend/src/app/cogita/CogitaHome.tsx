@@ -82,6 +82,8 @@ import { WorkBox } from './WorkBox';
 import { isWorkBase } from './store';
 import { consoleSlots } from './classes/consoleSlots';
 import { FollowGate } from './follow/FollowScreen';
+import { entriesOf, learnerFactsOf, useOffline, whoseOf, WorldChunkBoundary, WorldLoading } from './worldmap/WorldLoading';
+import { NO_FACTS, worldScreenLoadId, type LoadFacts, type PhaseId } from './worldmap/worldLoad';
 import { markClassMember } from './classes/classMember';
 
 const ClassesTab = lazy(() => import('./classes/ClassesTab').then((m) => ({ default: m.ClassesTab })));
@@ -89,7 +91,7 @@ const ClassesTab = lazy(() => import('./classes/ClassesTab').then((m) => ({ defa
 const Explore = lazy(() => import('./explore/Explore').then((m) => ({ default: m.Explore })));
 const GraphicsTab = lazy(() => import('./GraphicsTab').then((m) => ({ default: m.GraphicsTab })));
 const ContestTab = lazy(() => import('./contest/ContestHost').then((m) => ({ default: m.ContestTab })));
-const WorldScreen = lazy(() => import('./worldmap/WorldScreen').then((m) => ({ default: m.WorldScreen })));
+const WorldScreenLazy = lazy(() => import('./worldmap/WorldScreen').then((m) => ({ default: m.WorldScreen })));
 /* 2026-12-11 (Schichten, documentation/cogita-layers/DESIGN.md) — Odcinki, Arkusze, Zajęcia: je ein eigenes Bündel. */
 const EpisodeTab = lazy(() => import('./episode/EpisodeTab').then((m) => ({ default: m.EpisodeTab })));
 const WorksheetTab = lazy(() => import('./worksheet/WorksheetTab').then((m) => ({ default: m.WorksheetTab })));
@@ -143,10 +145,15 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
   const classArea = useClassArea(lib.libraryId, writes);
   /* 2026-12-06 — in einer Klasse: ab jetzt öffnet sich eine Sitzung der Klasse über jeder Seite (`classes/classMember.ts`). */
   useEffect(() => { if (typeof classArea === 'string' && who != null) markClassMember(who.accountId, true); }, [classArea, who]);
-  const { learner, loading } = useLearner(lib, classArea === undefined ? null : holder, classArea ?? undefined);
+  const { learner, loading, failed: learnerFailed, retry: learnerRetry } = useLearner(lib, classArea === undefined ? null : holder, classArea ?? undefined);
+  /* 2026-12-19 — where the learner stands, for the world screen's loading layer (`worldmap/WorldLoading.tsx`). */
+  const learnerStatus = useMemo<CogitaCtx['learnerStatus']>(() => ({
+    status: classArea === undefined && holder !== null ? 'class' : holder === null ? 'none' : learnerFailed !== null ? 'failed' : learner !== null ? 'ready' : 'loading',
+    failed: learnerFailed, retry: learnerRetry
+  }), [classArea, holder, learnerFailed, learner, learnerRetry]);
   /* 2026-10-30 — der Lernende auch für die Wiedza: Widoki mit „Filtr znajomości" sehen seine Kenntnis. */
   /* 2026-11-05 — und wie weit er lädt (der Krajobraz wartet mit einem Kreis). */
-  const withLearner = useMemo<CogitaCtx>(() => ({ ...ctx, learner, learnerLoading: loading }), [ctx, learner, loading]);
+  const withLearner = useMemo<CogitaCtx>(() => ({ ...ctx, learner, learnerLoading: loading, learnerStatus }), [ctx, learner, loading, learnerStatus]);
   const known = useCallback((_kind: string, entry: Parameters<typeof isOldInBase>[0]) => !isOldInBase(entry, (id) => lib.kind(id)), [lib]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const old = useMemo(() => (writes && part === 'knowledge' ? oldEntriesOf(lib.store, known).length : 0), [writes, part, lib.store, lib.revision, known]);
@@ -164,7 +171,12 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
   const go = (...tail: string[]) => { window.location.hash = tail[0] === 'ustawienia' ? viewPath(part, lib.libraryId, ...tail) : href(...tail); };
   /* Karten nur, wo gelernt wird: die Wiedza rechnet keine. */
   /* 2026-11-03 (F) — beim Nachzählen bleiben die alten Karten stehen (nichts fällt kurz auf „Liczenie kart…" zurück). */
-  const [cards] = useAsyncKeep(() => (part === 'learn' ? lib.cards('learn').then((r) => r.cards) : Promise.resolve(null)), [lib.revision, part]);
+  /* 2026-12-19 — `cardsTry`: „Spróbuj ponownie" of the world's loading layer when the questions could not be made. */
+  const [cardsTry, setCardsTry] = useState(0);
+  const [cards] = useAsyncKeep(() => (part === 'learn' ? lib.cards('learn').then((r) => r.cards) : Promise.resolve(null)), [lib.revision, part, cardsTry]);
+  /* The world screen's program, again after a failed download (`WorldChunkBoundary`). */
+  const [worldTry, setWorldTry] = useState(0);
+  const WorldScreen = useMemo(() => (worldTry === 0 ? WorldScreenLazy : lazy(() => import('./worldmap/WorldScreen').then((m) => ({ default: m.WorldScreen })))), [worldTry]);
   const other = part === 'knowledge'
     ? { href: viewPath('learn', lib.libraryId), label: t('cogitaViews.home.learnFromBase'), icon: 'cap' as const }
     : { href: viewPath('knowledge', lib.libraryId), label: t('cogitaViews.home.baseKnowledge'), icon: 'branch' as const };
@@ -203,7 +215,14 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
       {/* -- Nauka -- */}
       {tab === 'nauka' && <LearnTab trail={trail.slice(1)} learner={learner} cards={cards ?? null} go={go} />}
       {/* 2026-11-26 — die Weltkarte als eigene Seite: die Klassen, „Na żywo" (alle laufenden Stunden), das Führen. */}
-      {tab === 'swiat' && <Suspense fallback={<Loading />}><WorldScreen trail={trail.slice(1)} learner={learner} cards={cards ?? null} /></Suspense>}
+      {/* 2026-12-19 — while its program loads (and if it fails): the world's loading layer, already with the world and the progress. */}
+      {tab === 'swiat' && (
+        <WorldChunkBoundary onRetry={() => setWorldTry((n) => n + 1)} fallback={(retry) => <HubWorldLoading code="failed" cards={cards} learner={learner} retry={{ map: retry, world: () => setCardsTry((n) => n + 1) }} />}>
+          <Suspense fallback={<HubWorldLoading code="busy" cards={cards} learner={learner} retry={{ world: () => setCardsTry((n) => n + 1) }} />}>
+            <WorldScreen trail={trail.slice(1)} learner={learner} cards={cards ?? null} cardsFailed={cards === null} retryCards={() => setCardsTry((n) => n + 1)} />
+          </Suspense>
+        </WorldChunkBoundary>
+      )}
       {/* 2026-10-27 — die Reihenfolge des Lernens: Ebenen von den Grundlagen her, was sitzt und was wartet. */}
       {tab === 'sciezka' && <LearningPath learner={learner} cards={cards ?? null} go={go} />}
       {/* 2026-11-26 — Grafiken, die mehrere Folien zeigen (mit Übergang, `slideGraphics.ts`). */}
@@ -385,4 +404,18 @@ function FlowsTab({ trail, learner, cards, go }: { trail: readonly string[]; lea
     );
   }
   return <FlowEditor chosenId={trail[0] ?? null} onChoose={(id) => go('przebiegi', ...(id === null ? [] : [id]))} />;
+}
+
+/* -- 2026-12-19: the world screen's loading layer while its program loads (or failed to) ----------------------------------------- */
+
+function HubWorldLoading({ code, cards, learner, retry }: { code: 'busy' | 'failed'; cards: readonly Card[] | null | undefined; learner: Learner | null; retry: Partial<Record<PhaseId, () => void>> }) {
+  const { lib, learnerStatus, learnerLoading } = useCtx();
+  const offline = useOffline();
+  const facts: LoadFacts = {
+    ...NO_FACTS, store: { loaded: true, opening: null, failed: null, entries: entriesOf(lib.store) },
+    cards: cards === undefined ? 'busy' : cards === null ? 'failed' : cards.length, code,
+    learner: learnerFactsOf(learnerStatus, learnerLoading, learner), offline
+  };
+  const progress = learnerStatus?.retry ?? undefined;
+  return <WorldLoading id={worldScreenLoadId(lib.libraryId)} facts={facts} whose={whoseOf(learner)} retry={{ ...retry, ...(progress === undefined ? {} : { progress }) }} mode="inline" />;
 }

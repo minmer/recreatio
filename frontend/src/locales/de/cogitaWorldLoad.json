@@ -1,0 +1,76 @@
+{
+  "title": "Die Welt wird geladen",
+  "ready": "Die Welt ist bereit.",
+  "failedNow": "Nicht geladen: {phase}",
+  "retry": "Erneut versuchen",
+  "offline": "Kein Netz — die auf diesem Gerät gespeicherten Kopien werden verwendet.",
+  "took": "{s} s",
+  "phase": {
+    "world": "Die Welt",
+    "map": "Die Karte wird gebaut",
+    "progress": "Dein Fortschritt",
+    "progressSeat": "Fortschritt dieses Links",
+    "progressOf": "Fortschritt von {name}",
+    "draw": "Zeichnen"
+  },
+  "status": {
+    "wait": "wartet",
+    "now": "lädt gerade",
+    "done": "fertig",
+    "failed": "fehlgeschlagen",
+    "skip": "nicht nötig"
+  },
+  "line": {
+    "storeFailed": "Die Einträge konnten nicht geladen werden: {error}",
+    "cardsFailed": "Die Fragen konnten nicht vorbereitet werden.",
+    "opening": "Einträge werden geöffnet: {done} / {total}",
+    "copy": "Die Kopie auf diesem Gerät wird gelesen",
+    "fetch": "Die Einträge werden vom Server geholt",
+    "worldDone": "Einträge: {entries} · Fragen: {cards}",
+    "cards": "Die Fragen aus {entries} Einträgen werden vorbereitet",
+    "codeFailed": "Das Kartenprogramm konnte nicht geladen werden.",
+    "mapFailed": "Diese Welt lässt sich nicht als Karte anordnen.",
+    "mapDone": "Türme: {towers} · Regionen: {regions}",
+    "island": "Die Türme werden auf der Insel angeordnet",
+    "code": "Das Kartenprogramm wird geladen",
+    "mapWait": "Wartet auf die Einträge",
+    "noLearner": "Hier kein persönlicher Fortschritt",
+    "learnerFailed": "Der Fortschritt konnte nicht geladen werden: {error}",
+    "class": "Es wird geprüft, ob du hier in einer Klasse lernst",
+    "answersOpen": "Bisher gelesene Antworten: {done}",
+    "answers": "Antworten {done} / {total}",
+    "progressDone": "Antworten: {count}",
+    "model": "Deine Antworten werden in die Welt eingelesen",
+    "modelWait": "Antworten: {count} — warten darauf, dass die Karte sie einliest",
+    "drawn": "Das erste Bild ist gezeichnet",
+    "drawWait": "Wartet auf die Karte",
+    "gpu": "Die 3D-Karte wird geladen und ihr erstes Bild gezeichnet",
+    "canvas": "Das erste Bild wird gezeichnet",
+    "codeDone": "Das Kartenprogramm ist da — es wartet auf die Fragen",
+    "progressWait": "Wartet auf die Einträge"
+  },
+  "action": {
+    "review": {
+      "one": "{count} Frage wiederholen, während die Welt lädt",
+      "other": "{count} Fragen wiederholen, während die Welt lädt"
+    },
+    "reviewSays": "Dieselben Fragen, die die Karte als fällig zählt. Die Welt lädt währenddessen weiter.",
+    "spare": {
+      "one": "{count} Frage auf Vorrat wiederholen",
+      "other": "{count} Fragen auf Vorrat wiederholen"
+    },
+    "spareSays": "Nichts ist fällig — das sind die Fragen, die die Karte am Start zum Auffrischen anbietet.",
+    "reviewTitle": "Wiederholung",
+    "noneDue": "Jetzt gibt es nichts zu wiederholen.",
+    "continueWay": "Deinen Weg fortsetzen: {step}",
+    "simple": "Die einfache Karte verwenden (lädt schneller)",
+    "waitNote": "Das geht ohne die Karte. Die Welt lädt währenddessen weiter.",
+    "reviewLater": "Die Wiederholung kommt, sobald dein Fortschritt in die Karte eingelesen ist.",
+    "withoutMap": "Ohne die Karte weiter (die Liste der Orte bleibt)"
+  },
+  "strip": {
+    "loading": "Die Welt lädt weiter: {phase}",
+    "ready": "Die Welt ist bereit.",
+    "go": "Zur Welt"
+  }
+}

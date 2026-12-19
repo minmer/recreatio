@@ -1,53 +1,59 @@
 /**
- * 2026-12-18 (r7, Part F) — FIGURES (helpers walking to the chosen tower, knights defending a fortress). Interface:
+ * 2026-12-18 (r7, Part F) — FIGURES (helpers walking to the chosen tower, defenders of a fortress, story walkers). Interface:
  * <code>
  *   createFigures(parent, U) → { update(list, pal, pxH), dispose() }
  *   one FigureDraw per figure: ground point, foot height, facing (yaw, radians clockwise from north), state (full / half / hollow),
- *   `here` (1 … 0 while leaving: it shrinks away), whether it carries a lantern, and whether it is a defender (warning colour)
- *   draws      helper: a tunic (cone), a hood over the head, a walking staff, in the state's shade
- *              knight (a defender): legs, a tunic, a helmet with a plume, a round shield in front (the warning colour, by state), a spear
+ *   `here` (1 … 0 while leaving: it shrinks away), whether it carries a lantern, whether it is a defender (warning colour), and
+ *   (feedback 2026-12-19, points 8 + 9) the feet's step phase (absent / −1: standing), a size factor and an own colour (story walkers)
+ *   draws      feedback 2026-12-19 (phone, point 8): a small PERSON OF FOUR SPHERES — two feet stepping (each lifts and swings
+ *              forward in turn while walking), a body, a head — in the state's shade (helpers), the warning colour (defenders) or
+ *              the story's colour with a light head (story walkers). Replaces the cone-and-hood helper and the knight.
  *              lantern: an additive point sprite of the light colour in the hand (sized in px by distance), never a real light
  * </code>
- * Triangles: helper 60, knight 120 per instance. Draw calls: 3.
+ * Triangles: 4 × 80 per figure (one instanced sphere). Draw calls: 2.
  */
 
-import { BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Group, IcosahedronGeometry, Matrix4, Points, ShaderMaterial, AdditiveBlending, type Object3D } from 'three';
-import type { HelperState, M3Palette } from '../../m3Types';
+import { BufferGeometry, Float32BufferAttribute, Group, IcosahedronGeometry, Matrix4, Points, ShaderMaterial, AdditiveBlending, type Object3D } from 'three';
+import type { HelperState, M3Palette, Rgb } from '../../m3Types';
 import { figureShade } from '../../m3Anim';
-import { Inst, ROLE, at, kitMaterial, merged, mixRgb, place, recolour, rgb01, rolesOf, type LightUniforms } from '../m3Kit';
+import { Inst, kitMaterial, merged, mixRgb, place, recolour, rgb01, rolesOf, type LightUniforms } from '../m3Kit';
 import { LANTERN_FS, LANTERN_VS } from '../m3Shaders';
 
-export interface FigureDraw { readonly x: number; readonly y: number; readonly foot: number; readonly yaw: number; readonly state: HelperState; readonly here: number; readonly lantern: boolean; readonly defender: boolean }
+export interface FigureDraw {
+  readonly x: number; readonly y: number; readonly foot: number; readonly yaw: number; readonly state: HelperState; readonly here: number; readonly lantern: boolean; readonly defender: boolean;
+  /** The feet's step phase 0 … 1 while walking; absent or −1: standing. */
+  readonly step?: number;
+  /** Size factor (story walkers: taller). */
+  readonly scale?: number;
+  /** An own body colour (story walkers: the story's). */
+  readonly colour?: Rgb;
+}
 
 /** A figure's height (world units). */
 export const FIGURE_H = 7;
 const WARN = [196, 62, 48] as const;
-const T = (x: number, y: number, z: number) => at().makeTranslation(x, y, z);
+
+/**
+ * The four spheres of a person 1 high (centre height, radii x/y/z, sideways offset, forward offset) for a step phase (−1: standing):
+ * pure, so the check can see the feet move.
+ */
+export function personSpheres(step: number): readonly (readonly [number, number, number, number, number, number])[] {
+  const walking = step >= 0;
+  const a = walking ? Math.sin(step * 2 * Math.PI) : 0;
+  const footR = 0.1, swing = 0.13, lift = 0.06;
+  const left: [number, number, number, number, number, number] = [footR + (walking ? Math.max(0, a) * lift : 0), footR * 1.1, footR * 0.8, footR * 1.3, -0.11, a * swing];
+  const right: [number, number, number, number, number, number] = [footR + (walking ? Math.max(0, -a) * lift : 0), footR * 1.1, footR * 0.8, footR * 1.3, 0.11, -a * swing];
+  const bob = walking ? Math.abs(Math.cos(step * 2 * Math.PI)) * 0.02 : 0;
+  return [left, right, [0.45 + bob, 0.22, 0.27, 0.2, 0, 0], [0.84 + bob, 0.15, 0.15, 0.15, 0, 0.01]];
+}
 
 export function createFigures(parent: Object3D, U: LightUniforms) {
   const group = new Group();
   group.matrixAutoUpdate = false;
   parent.add(group);
-  /* Unit figures, 1 high, facing −z (yaw 0 = north on the map). */
-  const helperGeo = merged([
-    { geo: new ConeGeometry(0.3, 0.66, 7), at: T(0, 0.33, 0), part: 0 },
-    { geo: new IcosahedronGeometry(0.16, 0), at: T(0, 0.78, 0), part: 1, role: ROLE.sand },
-    { geo: new ConeGeometry(0.17, 0.2, 6), at: at().makeRotationX(-0.25).premultiply(T(0, 0.9, 0.03)), part: 0 },
-    { geo: new CylinderGeometry(0.018, 0.018, 0.95, 4), at: T(-0.3, 0.47, -0.14), part: 1, role: ROLE.wood }
-  ]);
-  const knightGeo = merged([
-    { geo: new CylinderGeometry(0.1, 0.1, 0.28, 5), at: T(-0.1, 0.14, 0), part: 1, role: ROLE.dark },
-    { geo: new CylinderGeometry(0.1, 0.1, 0.28, 5), at: T(0.1, 0.14, 0), part: 1, role: ROLE.dark },
-    { geo: new CylinderGeometry(0.2, 0.26, 0.42, 7), at: T(0, 0.48, 0), part: 0 },
-    { geo: new IcosahedronGeometry(0.17, 0), at: T(0, 0.82, 0), part: 1, role: ROLE.stone },
-    { geo: new ConeGeometry(0.05, 0.2, 4), at: T(0, 1.02, 0.02), part: 0 },
-    { geo: new CylinderGeometry(0.22, 0.22, 0.05, 8), at: at().makeRotationX(Math.PI / 2).premultiply(T(0, 0.5, -0.27)), part: 0 },
-    { geo: new CylinderGeometry(0.1, 0.1, 0.06, 6), at: at().makeRotationX(Math.PI / 2).premultiply(T(0, 0.5, -0.3)), part: 1, role: ROLE.stone },
-    { geo: new CylinderGeometry(0.018, 0.018, 1.2, 4), at: T(0.3, 0.6, -0.05), part: 1, role: ROLE.wood },
-    { geo: new ConeGeometry(0.05, 0.14, 4), at: T(0.3, 1.27, -0.05), part: 1, role: ROLE.stone }
-  ]);
-  const helpers = new Inst(group, helperGeo, kitMaterial(U), { aCol: 4 }, 32);
-  const knights = new Inst(group, knightGeo, kitMaterial(U), { aCol: 4 }, 16);
+  /* One unit sphere, four instances per figure. */
+  const sphereGeo = merged([{ geo: new IcosahedronGeometry(1, 1), part: 0 }]);
+  const spheres = new Inst(group, sphereGeo, kitMaterial(U), { aCol: 4 }, 64);
   let cap = 32;
   const lPos = new Float32BufferAttribute(new Float32Array(cap * 3), 3);
   const lOn = new Float32BufferAttribute(new Float32Array(cap), 1);
@@ -66,42 +72,43 @@ export function createFigures(parent: Object3D, U: LightUniforms) {
   return {
     group,
     update(list: readonly FigureDraw[], pal: M3Palette, pxH: number): void {
-      if (pal.key !== palKey) { palKey = pal.key; const roles = rolesOf(pal); recolour(helperGeo, roles); recolour(knightGeo, roles); lU.uGlow.value = rgb01(mixRgb(pal.lit, [255, 236, 170], 0.4)); }
-      helpers.ensure(list.length); knights.ensure(list.length);
+      if (pal.key !== palKey) { palKey = pal.key; recolour(sphereGeo, rolesOf(pal)); lU.uGlow.value = rgb01(mixRgb(pal.lit, [255, 236, 170], 0.4)); }
+      spheres.ensure(list.length * 4);
       if (list.length > cap) {
         while (cap < list.length) cap *= 2;
         lGeo.setAttribute('position', new Float32BufferAttribute(new Float32Array(cap * 3), 3));
         lGeo.setAttribute('aOn', new Float32BufferAttribute(new Float32Array(cap), 1));
       }
       const P = lGeo.getAttribute('position') as Float32BufferAttribute, O = lGeo.getAttribute('aOn') as Float32BufferAttribute;
-      let nh = 0, nk = 0, nl = 0;
+      let ns = 0, nl = 0;
       for (const f of list) {
         if (f.here <= 0.01) continue;
-        const s = FIGURE_H * (0.4 + 0.6 * f.here);
+        const s = FIGURE_H * (f.scale ?? 1) * (0.4 + 0.6 * f.here);
         const k = figureShade(f.state);
-        if (f.defender) {
-          knights.setMatrix(nk, place(m, f.x, f.y, f.foot, s, s, s, f.yaw));
-          knights.set('aCol', nk, ...rgb01(mixRgb(pal.floor, WARN, k)), 0);
-          nk += 1;
-        } else {
-          helpers.setMatrix(nh, place(m, f.x, f.y, f.foot, s, s, s, f.yaw));
-          helpers.set('aCol', nh, ...rgb01(mixRgb(pal.floor, pal.lit, k)), 0);
-          nh += 1;
-        }
+        const body: Rgb = f.colour ?? (f.defender ? mixRgb(pal.floor, WARN, k) : mixRgb(pal.floor, pal.lit, k));
+        const head: Rgb = f.colour !== undefined ? mixRgb(f.colour, [255, 250, 240], 0.55) : body;
+        const feet: Rgb = mixRgb(body, pal.floor, 0.35);
+        const fx = Math.sin(f.yaw), fy = Math.cos(f.yaw), rx = Math.cos(f.yaw), ry = -Math.sin(f.yaw);
+        personSpheres(f.step ?? -1).forEach(([h, ra, rb, rc, side, fwd], i) => {
+          const x = f.x + (rx * side + fx * fwd) * s, y = f.y + (ry * side + fy * fwd) * s;
+          spheres.setMatrix(ns, place(m, x, y, f.foot + h * s, ra * s, rb * s, rc * s, f.yaw));
+          spheres.set('aCol', ns, ...rgb01(i < 2 ? feet : i === 2 ? body : head), f.colour !== undefined ? 0.25 : 0);
+          ns += 1;
+        });
         if (f.lantern) {
           /* The lantern hangs in front at hand height. */
-          P.setXYZ(nl, f.x + Math.sin(f.yaw) * 2.2, f.foot + s * 0.55, -(f.y + Math.cos(f.yaw) * 2.2));
+          P.setXYZ(nl, f.x + fx * 2.2, f.foot + s * 0.55, -(f.y + fy * 2.2));
           O.setX(nl, f.here * (f.state === 'hollow' ? 0.4 : 1));
           nl += 1;
         }
       }
-      helpers.commit(nh); knights.commit(nk);
+      spheres.commit(ns);
       lGeo.setDrawRange(0, nl);
       P.needsUpdate = true; O.needsUpdate = true;
       lU.uPxH.value = pxH;
       lanterns.visible = nl > 0;
     },
-    dispose(): void { helpers.dispose(); knights.dispose(); lGeo.dispose(); lMat.dispose(); parent.remove(group); }
+    dispose(): void { spheres.dispose(); lGeo.dispose(); lMat.dispose(); parent.remove(group); }
   };
 }
 

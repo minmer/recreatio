@@ -19,7 +19,8 @@ import { Group, NoToneMapping, PerspectiveCamera, Scene, SRGBColorSpace, Color, 
 import type { CamMatrices } from '../m3Camera';
 import { FOV } from '../m3Camera';
 import type { Detail } from '../m3Lod';
-import { TOWER_CAP, buildingSize, groundAt, labSize, type M3Model } from '../m3Model';
+import { HUB_GEM, TOWER_CAP, buildingSize, groundAt, labSize, type M3Model } from '../m3Model';
+import { WALKER_SCALE, walkerAt, walkersShown } from '../m3Walkers';
 import { fieldRaster, regionRaster, type RegionRaster } from '../m3Terrain';
 import { alongPath, footSlot, smoothPath, type M3Anim } from '../m3Anim';
 import type { M3Motion, M3Palette, M3Ribbon, M3Tier, Rgb } from '../m3Types';
@@ -268,7 +269,8 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       if (station && b.kind === 'campfire') return [];
       return [{ b, foot }];
     }), pal);
-    hubKit.update(inp.hubs.map((h) => ({ h, foot: groundAt(model, h.x, h.y, amp) })), satLabs, sats, (x, y) => groundAt(model, x, y, amp), pal, inp.roles, station);
+    /* Point 7: the gems turn slowly (still with reduced motion). */
+    hubKit.update(inp.hubs.map((h) => ({ h, foot: groundAt(model, h.x, h.y, amp) })), satLabs, sats, (x, y) => groundAt(model, x, y, amp), pal, inp.roles, station, f.motion === 'full' ? (now / 1000) * HUB_GEM.spin : 0);
 
     /* Helpers walking to the chosen tower. */
     /* Round 3 part B: the station's learner, helpers and shields (no figures there). */
@@ -314,7 +316,14 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
         else if (slot !== null && w.u > 0.85) { const k = (w.u - 0.85) / 0.15; x += (slot[0] - x) * k; y += (slot[1] - y) * k; }
         const [ax, ay] = alongPath(pts, Math.min(1, w.u + 0.02));
         const yaw = w.u >= 0.999 && g !== undefined ? Math.atan2(g.x - x, g.y - y) : Math.atan2(ax - x, ay - y);
-        figs.push({ x, y, foot: groundAt(model, x, y, amp), yaw, state: w.fig.state, here: w.here, lantern: true, defender: false });
+        /* Point 8: the feet step while it walks (standing while it waits and at the foot). */
+        const walking = f.motion === 'full' && w.u > 0.001 && w.u < 0.999;
+        figs.push({ x, y, foot: groundAt(model, x, y, amp), yaw, state: w.fig.state, here: w.here, lantern: true, defender: false, step: walking ? (now / 520) % 1 : -1 });
+      }
+      /* Point 9: the story walkers (taller, in the story's colour). */
+      for (const sw of walkersShown(inp.walkers, tier)) {
+        const p = walkerAt(sw, now, f.motion);
+        figs.push({ x: p.x, y: p.y, foot: groundAt(model, p.x, p.y, amp), yaw: p.yaw, state: 'full', here: 1, lantern: false, defender: false, step: p.step, scale: WALKER_SCALE, colour: sw.colour });
       }
       if (smoothCache.size > 400) smoothCache.clear();
     }

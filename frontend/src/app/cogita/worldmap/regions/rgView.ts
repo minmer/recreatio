@@ -312,6 +312,7 @@ export interface LayerInput {
   /** Round 5: draw the terrain of effort (default: yes). */
   readonly relief?: boolean;
   readonly onPoint?: RegionLayer['onPoint'];
+  readonly onPin?: RegionLayer['onPin'];
   /** 2026-12-19 (map round 4, §5) — ownership of a tower's field (the world model's word); absent: the classic state. */
   readonly owner?: RegionLayer['owner'];
 }
@@ -479,7 +480,7 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
     dimLanes: null, namePrio, nameBudget: level === 1 ? NAME_BUDGET_L1 : NAME_BUDGET_L2,
     attackable, faintLanes: level > 0, chain, relief: o.relief !== false, hubs, docks: docksOf(island, layers, item),
     ...(o.onGround === undefined ? {} : { onGround: o.onGround }), ...(o.onBuilding === undefined ? {} : { onBuilding: o.onBuilding }),
-    ...(o.onPoint === undefined ? {} : { onPoint: o.onPoint }), ...(o.towerLabel === undefined ? {} : { towerLabel: o.towerLabel }),
+    ...(o.onPoint === undefined ? {} : { onPoint: o.onPoint }), ...(o.onPin === undefined ? {} : { onPin: o.onPin }), ...(o.towerLabel === undefined ? {} : { towerLabel: o.towerLabel }),
     ...(o.owner === undefined ? {} : { owner: o.owner })
   };
 }
@@ -526,10 +527,13 @@ export function chainMarkOf(island: Island, tower: string, needsOf: (id: string)
   const below = ch.below.filter((id) => island.pos.has(id));
   const stateOf = new Map(below.map((id) => [id, helperOf(conquered(id), begun(id))] as const));
   const all = below.map((id) => stateOf.get(id)!);
-  const { figures, per } = helperFigures(all);
+  /* Feedback 2026-12-19 (phone, point 8): figures walk only from towers NOT yet conquered (what is still to be done below); the
+     counts in the panel stay over all of them. */
+  const open = below.filter((id) => !conquered(id));
+  const { figures, per } = helperFigures(open.map((id) => stateOf.get(id)!));
   /* Which towers walk: per state the nearest ones, every `per`-th. */
   const pool = new Map<HelperState, string[]>([['full', []], ['half', []], ['hollow', []]]);
-  for (const id of below) pool.get(stateOf.get(id)!)!.push(id);
+  for (const id of open) pool.get(stateOf.get(id)!)!.push(id);
   const used = new Map<HelperState, number>([['full', 0], ['half', 0], ['hollow', 0]]);
   const helpers = figures.map((st) => {
     const k = used.get(st)!; used.set(st, k + 1);

@@ -52,6 +52,8 @@ export type StageProps = Omit<PillarsProps, 'palette' | 'light' | 'onLight' | 'p
   readonly onShown?: (s: { readonly renderer: 'gpu' | 'canvas'; readonly figures: boolean }) => void;
   /** Round 3 part B: the shields of the attack running now (the station look draws them). */
   readonly shields?: readonly M3Shield[];
+  /** 2026-12-19 (the world's loading layer) — what is drawn: the 2D canvas painted; the 3D map off, waiting or its verified first frame. */
+  readonly onDrawn?: (s: { readonly canvas: boolean; readonly gpu: 'off' | 'wait' | 'ready' }) => void;
 };
 
 /** `?wmdebug=1` anywhere in the address (search or the hash's query) — read, never stored. */
@@ -61,7 +63,7 @@ const wmDebug = (): boolean => typeof location !== 'undefined' && /[?&]wmdebug=1
 const EMPTY_MS = 2000;
 
 export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p, ref) {
-  const { t, island, focusRegion, labInfo, onShown, shields, ...pillarProps } = p;
+  const { t, island, focusRegion, labInfo, onShown, shields, onDrawn, ...pillarProps } = p;
   const motion = useMotion();
 
   /* -- The light: one palette for both maps (the day's phase by the clock, repainted only when its key changes) ---------------- */
@@ -162,6 +164,16 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
   /* -- What is shown (the legend) ------------------------------------------------------------------------------------------- */
   const live = ready && full;
   useEffect(() => { onShown?.({ renderer: live ? 'gpu' : 'canvas', figures: live && figures }); }, [live, figures]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* 2026-12-19 — the world's loading layer: once the 2D canvas has a painted frame, and whether the 3D map is off, waiting or drawn. */
+  const [canvasPainted, setCanvasPainted] = useState(false);
+  useEffect(() => {
+    if (onDrawn === undefined || canvasPainted) return undefined;
+    let id = 0;
+    const look = () => { if (pillars.current?.painted() === true) setCanvasPainted(true); else id = window.requestAnimationFrame(look); };
+    id = window.requestAnimationFrame(look);
+    return () => window.cancelAnimationFrame(id);
+  }, [onDrawn, canvasPainted]);
+  useEffect(() => { onDrawn?.({ canvas: canvasPainted || live, gpu: !full ? 'off' : live ? 'ready' : 'wait' }); }, [onDrawn, canvasPainted, full, live]);
 
   /* -- The handle: both maps move together (the paused one silently) ----------------------------------------------------------- */
   useImperativeHandle(ref, () => ({
@@ -230,6 +242,7 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
         <Map3D key={gen} ref={m3Ref}
           className={`cg-wm-m3${live ? '' : ' is-pending'}`} input={input} t={t} debug={debug}
           onPoint={(tg, box, how) => { p.regions.onPoint?.(tg as RgTarget, box, how); }}
+          onPin={(x, y, on) => { p.regions.onPin?.(x, y, on); }}
           onReady={onReady} onFail={onFail} onFrameTime={onFrameTime}
           figures={figures} highlight={highlight} startBox={lastBox.current} startCut={startCut}
           follow={p.follow ?? null} following={p.following === true} onCamera={on3dCamera}

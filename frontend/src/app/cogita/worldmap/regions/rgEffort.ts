@@ -256,6 +256,13 @@ export function battleOf(id: string, o: { readonly missing: (id: string) => numb
   return { questions, minutes: roundMinutes(seconds / 60), smaller: o.smaller, size };
 }
 
+/** Feedback 2026-12-19 (point 6): a tower's direct prerequisites — conquered (done) of all (total). */
+export interface Prereq { readonly done: number; readonly total: number }
+export function prereqOf(needs: readonly string[], conquered: (id: string) => boolean): Prereq {
+  const uniq = [...new Set(needs)];
+  return { done: uniq.filter((n) => conquered(n)).length, total: uniq.length };
+}
+
 /* -- One line ---------------------------------------------------------------------------------------------------------------------- */
 
 /** A hint of at most `max` characters: `make(name)`, the name shortened with "…" (whole words where it can) until it fits. */

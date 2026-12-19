@@ -45,6 +45,10 @@
     "below": {
       "one": "First the tower beneath",
       "other": "First {count} towers beneath"
+    },
+    "questions": {
+      "one": "about {count} question · about {minutes} min",
+      "other": "about {count} questions · about {minutes} min"
     }
   },
   "run": {

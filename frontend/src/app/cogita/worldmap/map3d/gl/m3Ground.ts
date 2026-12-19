@@ -52,13 +52,13 @@ function heightTex(T: Terrain): DataTexture {
 /** One mesh over the vertex range of a terrain (one draw call; bounds with the highest relief any level gives). */
 function tileMesh(T: Terrain, tl: { readonly i0: number; readonly j0: number; readonly i1: number; readonly j1: number }, ampMax: number, mat: ShaderMaterial): Mesh {
   const w = tl.i1 - tl.i0 + 1, h = tl.j1 - tl.j0 + 1;
-  const pos = new Float32Array(w * h * 3), rel = new Float32Array(w * h), mas = new Float32Array(w * h), ao = new Float32Array(w * h), dep = new Float32Array(w * h), grad = new Float32Array(w * h * 4), gradM = new Float32Array(w * h * 2);
+  const pos = new Float32Array(w * h * 3), rel = new Float32Array(w * h), mas = new Float32Array(w * h), ao = new Float32Array(w * h), dep = new Float32Array(w * h), wid = new Float32Array(w * h), grad = new Float32Array(w * h * 4), gradM = new Float32Array(w * h * 2);
   let hi = -Infinity, lo = Infinity, rmax = 0;
   for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) {
     const k = (tl.j0 + j) * T.nx + (tl.i0 + i), o = j * w + i;
     const x = T.x0 + (tl.i0 + i) * T.step, y = T.y0 + (tl.j0 + j) * T.step;
     pos[o * 3] = x; pos[o * 3 + 1] = T.base[k]!; pos[o * 3 + 2] = -y;
-    rel[o] = T.relief[k]!; mas[o] = T.massif[k]!; ao[o] = T.ao[k]!; dep[o] = T.depth[k]!;
+    rel[o] = T.relief[k]!; mas[o] = T.massif[k]!; ao[o] = T.ao[k]!; dep[o] = T.depth[k]!; wid[o] = T.wide?.[k] ?? T.margin ?? 0;
     grad.set([T.grad[k * 6]!, T.grad[k * 6 + 1]!, T.grad[k * 6 + 2]!, T.grad[k * 6 + 3]!], o * 4);
     gradM.set([T.grad[k * 6 + 4]!, T.grad[k * 6 + 5]!], o * 2);
     hi = Math.max(hi, T.base[k]!); lo = Math.min(lo, T.base[k]!); rmax = Math.max(rmax, T.relief[k]! + T.massif[k]!);
@@ -77,6 +77,7 @@ function tileMesh(T: Terrain, tl: { readonly i0: number; readonly j0: number; re
   g.setAttribute('aGradM', new BufferAttribute(gradM, 2));
   g.setAttribute('aAo', new BufferAttribute(ao, 1));
   g.setAttribute('aDepth', new BufferAttribute(dep, 1));
+  g.setAttribute('aWide', new BufferAttribute(wid, 1));
   g.setAttribute('aGrad', new BufferAttribute(grad, 4));
   g.setIndex(new BufferAttribute(idx, 1));
   const x0 = T.x0 + tl.i0 * T.step, x1 = T.x0 + tl.i1 * T.step, y0 = T.y0 + tl.j0 * T.step, y1 = T.y0 + tl.j1 * T.step;
@@ -109,7 +110,9 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     uOwnNot: { value: ownUniforms(OWN_CHOSEN).not }, uOwnMine: { value: ownUniforms(OWN_CHOSEN).mine }, uGlowPx: { value: OWN_CHOSEN.glowPx }, uPlayer: { value: ownUniforms(OWN_CHOSEN).player }, uLose: { value: [LOSING[0] / 255, LOSING[1] / 255, LOSING[2] / 255] }, uAttn: { value: [0.95, 0.64, 0.23] },
     uKnow: { value: [0.18, 0.84, 0.92] }, uFieldK: { value: 0 }, uPulse: { value: 1 },
     /* Round 3 part B: the station look — on, the lattice's circumradius and colour. */
-    uStation: { value: 0 }, uLatR: { value: 112 }, uLatCol: { value: [0.07, 0.1, 0.16] }
+    uStation: { value: 0 }, uLatR: { value: 112 }, uLatCol: { value: [0.07, 0.1, 0.16] },
+    /* Feedback 2026-12-19 (point 10): the coastal margin's width (land depth below it: plain shore). */
+    uMargin: { value: 0 }
   };
   const terrainMat = new ShaderMaterial({ vertexShader: TERRAIN_VS, fragmentShader: TERRAIN_FS, uniforms: { ...U, ...tU } });
   let tiles: { mesh: Mesh; i0: number; j0: number; i1: number; j1: number }[] = [];
@@ -268,6 +271,7 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
       tU.uRock.value = rgb01(mixRgb(mixRgb(pal.land, pal.floor, 0.5), pal.trunk, 0.35)); tU.uHill.value = pal.dark ? 0.75 : 0.95;
       tU.uBorderTop.value = rgb01(mixRgb(pal.land, ink, 0.75)); tU.uBorderSub.value = rgb01(mixRgb(pal.land, ink, 0.55));
       tU.uBeach.value = m.input.beach;
+      tU.uMargin.value = m.terrain.margin ?? 0;
       sU.uWater.value = rgb01(pal.water);
       /* Round 3 part B: the station — no sand, rock or strong hillshade; borders and contours in the structure roles, the lattice. */
       const st = m.input.look === 'station', R = m.input.roles;

@@ -222,7 +222,8 @@
   "session": {
     "unreachableDev": "Der Dienst antwortet nicht. Starte ihn: dotnet run --project backend/Api",
     "unreachable": "Keine Verbindung zum Dienst.",
-    "failed": "Das hat nicht geklappt."
+    "failed": "Das hat nicht geklappt.",
+    "serviceError": "Fehler des Dienstes. Bitte erneut versuchen. Meldungscode: {code}"
   },
   "json": {
     "invalid": "Ungültiges JSON."

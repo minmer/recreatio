@@ -1,0 +1,80 @@
+{
+  "title": "Wczytywanie świata",
+  "ready": "Świat jest gotowy.",
+  "failedNow": "Nie wczytano: {phase}",
+  "retry": "Spróbuj ponownie",
+  "offline": "Brak sieci — używane są kopie zachowane na tym urządzeniu.",
+  "took": "{s} s",
+  "phase": {
+    "world": "Świat",
+    "map": "Budowanie mapy",
+    "progress": "Twoje postępy",
+    "progressSeat": "Postępy tego linku",
+    "progressOf": "Postępy: {name}",
+    "draw": "Rysowanie"
+  },
+  "status": {
+    "wait": "czeka",
+    "now": "wczytuje się teraz",
+    "done": "gotowe",
+    "failed": "błąd",
+    "skip": "niepotrzebne"
+  },
+  "line": {
+    "storeFailed": "Nie udało się wczytać wpisów: {error}",
+    "cardsFailed": "Nie udało się przygotować pytań.",
+    "opening": "Otwieranie wpisów {done} / {total}",
+    "copy": "Czytanie kopii zachowanej na tym urządzeniu",
+    "fetch": "Pobieranie wpisów z serwera",
+    "worldDone": "Wpisy: {entries} · pytania: {cards}",
+    "cards": "Przygotowywanie pytań z wpisów: {entries}",
+    "codeFailed": "Nie udało się wczytać programu mapy.",
+    "mapFailed": "Tego świata nie da się ułożyć w mapę.",
+    "mapDone": "Wieże: {towers} · regiony: {regions}",
+    "island": "Układanie wież na wyspie",
+    "code": "Wczytywanie programu mapy",
+    "mapWait": "Czeka na wpisy",
+    "noLearner": "Tutaj bez osobistych postępów",
+    "learnerFailed": "Nie udało się wczytać postępów: {error}",
+    "class": "Sprawdzanie, czy uczysz się tu w klasie",
+    "answersOpen": "Wczytane dotąd odpowiedzi: {done}",
+    "answers": "Odpowiedzi {done} / {total}",
+    "progressDone": "Odpowiedzi: {count}",
+    "model": "Wczytywanie twoich odpowiedzi do świata",
+    "modelWait": "Odpowiedzi: {count} — czekają, aż mapa je wczyta",
+    "drawn": "Pierwszy obraz jest narysowany",
+    "drawWait": "Czeka na mapę",
+    "gpu": "Wczytywanie mapy 3D i rysowanie jej pierwszej klatki",
+    "canvas": "Rysowanie pierwszego obrazu",
+    "codeDone": "Program mapy jest gotowy — czeka na pytania",
+    "progressWait": "Czeka na wpisy"
+  },
+  "action": {
+    "review": {
+      "one": "Powtórz {count} pytanie, zanim świat się załaduje",
+      "few": "Powtórz {count} pytania, zanim świat się załaduje",
+      "many": "Powtórz {count} pytań, zanim świat się załaduje",
+      "other": "Powtórz {count} pytania, zanim świat się załaduje"
+    },
+    "reviewSays": "Te same pytania, które mapa liczy jako do powtórki. Świat w tym czasie dalej się wczytuje.",
+    "spare": {
+      "one": "Powtórz {count} pytanie na zapas",
+      "few": "Powtórz {count} pytania na zapas",
+      "many": "Powtórz {count} pytań na zapas",
+      "other": "Powtórz {count} pytania na zapas"
+    },
+    "spareSays": "Nic nie czeka na powtórkę — to pytania, które mapa proponuje na starcie do odświeżenia.",
+    "reviewTitle": "Powtórka",
+    "noneDue": "Teraz nie ma nic do powtórki.",
+    "continueWay": "Kontynuuj swoją drogę: {step}",
+    "simple": "Użyj prostej mapy (wczytuje się szybciej)",
+    "waitNote": "To działa bez mapy. Świat w tym czasie dalej się wczytuje.",
+    "reviewLater": "Powtórka pojawi się, gdy twoje postępy zostaną wczytane do mapy.",
+    "withoutMap": "Dalej bez mapy (lista miejsc zostaje)"
+  },
+  "strip": {
+    "loading": "Świat dalej się wczytuje: {phase}",
+    "ready": "Świat gotowy.",
+    "go": "Przejdź do świata"
+  }
+}

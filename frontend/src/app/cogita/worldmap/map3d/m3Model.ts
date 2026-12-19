@@ -13,9 +13,10 @@
 import type { Box, M3Building, M3Hub, M3Lab, M3Target, M3Tier, M3Tower, Map3DInput } from './m3Types';
 import { seedOf } from './m3Relief';
 import { warpOf, warpSeed, type IslandWarp } from '../regions/rgWarp';
-import { aimAt, fieldRaster, finePatchOf, heightAt, landDepth, landGridOf, mineKey, ownRaster, setFine, tileQuads, regionRaster, shoreRaster, terrainOf, type Disc, type LandGrid, type OwnRaster, type Pad, type RegionRaster, type Terrain } from './m3Terrain';
+import { MARGIN_K, aimAt, innerDepth, fieldRaster, finePatchOf, heightAt, landDepth, landGridOf, mineKey, ownRaster, setFine, tileQuads, regionRaster, shoreRaster, terrainOf, type Disc, type LandGrid, type OwnRaster, type Pad, type RegionRaster, type Terrain } from './m3Terrain';
 import { pickIndex, type PickIndex, type Proxy } from './m3Pick';
 import { massifAmp } from './m3Relief';
+import { hubShape } from '../regions/hubShape';
 import { rasterSize, terrainTarget } from './m3Lod';
 
 /** The cap over a tower's body (world units). */
@@ -33,6 +34,14 @@ export const SATELLITE = { half: 6, h: 10 } as const;
 export const buildingSize = (b: Pick<M3Building, 'kind' | 'hub'>): { readonly half: number; readonly h: number } => (b.hub !== undefined ? SATELLITE : BUILDING[b.kind]);
 /** Round 3 part B — a hub's core: taller for the world (Start) and a group than for a region of towers (world units). */
 export const hubCoreH = (h: Pick<M3Hub, 'level' | 'group'>): number => (h.level < 0 ? 12 : h.group ? 9 : 6.5);
+/** The rise of a hub's plinth top above the ground (the same as `gl/models/hub.plinthTop`). */
+export const hubRise = (h: Pick<M3Hub, 'rank'>): number => 0.7 + 1.6 * (hubShape(h.rank).plinthK - 1);
+/**
+ * Feedback 2026-12-19 (phone, point 7) — THE DIAMOND over every hub's core (the chosen one too): a gem `h` high, `gap` above the
+ * core, turning slowly (SPIN rad/s; still with reduced motion). Its top is the hub's pick proxy's top (the same radius: no bigger hit).
+ */
+export const HUB_GEM = { gap: 1.4, h: 4.6, spin: 0.55 } as const;
+export const hubGemBase = (h: Pick<M3Hub, 'rank' | 'level' | 'group'>): number => hubRise(h) - 0.2 + hubCoreH(h) + HUB_GEM.gap;
 /** The plaza reaches a little past the ring the satellites stand on. */
 export const hubPlaza = (h: Pick<M3Hub, 'ring'>): number => h.ring + 4;
 
@@ -159,7 +168,7 @@ export function softOf(input: Map3DInput): { territory?: Map3DInput['land']; war
 /** The model of an input (reusing `prev`'s grid, raster and terrain when the layout and relief are the same). */
 export function modelOf(input: Map3DInput, tier: M3Tier, prev: M3Model | null): M3Model {
   const sameLayout = prev !== null && prev.tier === tier && prev.input.hash === input.hash && prev.input.land === input.land && prev.input.regions.length === input.regions.length;
-  const grid = sameLayout ? prev.grid : landGridOf({ box: input.box, land: input.land, beach: input.beach, target: terrainTarget(tier), smooth: 0.4 * (input.relief?.spacing ?? 120), seed: seedOf(input.shape ?? input.hash), keep: feetOf(input), ...softOf(input) });
+  const grid = sameLayout ? prev.grid : landGridOf({ box: input.box, land: input.land, beach: input.beach, target: terrainTarget(tier), smooth: 0.4 * (input.relief?.spacing ?? 120), seed: seedOf(input.shape ?? input.hash), keep: feetOf(input), ...softOf(input), margin: MARGIN_K * (input.relief?.spacing ?? 120), relief: input.relief });
   const rBox: Box = [grid.x0, grid.y0, grid.x0 + (grid.nx - 1) * grid.step, grid.y0 + (grid.ny - 1) * grid.step];
   /* Round 4: the raster of the fields (same object for the same island) — else the regions' rings as before. */
   const raster = sameLayout && prev.input.fields === input.fields && prev.input.regions.every((r, k) => r.rings === input.regions[k]!.rings)
@@ -181,6 +190,8 @@ export function modelOf(input: Map3DInput, tier: M3Tier, prev: M3Model | null): 
 
 /** 2026-12-19 (owner, evening) — a ground point under the water line (the sea and the wet beach): picking stops there. */
 export const isWater = (m: Pick<M3Model, 'terrain'>, x: number, y: number): boolean => landDepth(m.terrain, x, y) < 0;
+/** Feedback 2026-12-19 (point 10) — a ground point in the towerless coastal margin (or the water): picked like the sea (one level up). */
+export const isShore = (m: Pick<M3Model, 'terrain'>, x: number, y: number): boolean => innerDepth(m.terrain, x, y) < 0;
 
 /** The ground's height at a point with the relief at `amp`. */
 export const groundAt = (m: M3Model, x: number, y: number, amp: number): number => heightAt(m.terrain, x, y, amp);
@@ -223,9 +234,10 @@ export function proxiesOf(m: M3Model, heightOf: (t: M3Tower) => number, amp: num
   /* Round 3 part B: a hub (its plaza and core) is tapped where its region is a unit. */
   for (const h of m.input.hubs) {
     const foot = groundAt(m, h.x, h.y, amp);
-    hMax = Math.max(hMax, foot + hubCoreH(h) + 2);
+    const top = Math.max(hubCoreH(h) + 2, hubGemBase(h) + HUB_GEM.h);
+    hMax = Math.max(hMax, foot + top);
     if (!h.pick) continue;
-    items.push({ kind: 'cyl', target: h.target, x: h.x, y: h.y, r: h.r, h0: foot - 2, h1: foot + hubCoreH(h) + 2 });
+    items.push({ kind: 'cyl', target: h.target, x: h.x, y: h.y, r: h.r, h0: foot - 2, h1: foot + top });
   }
   /* The terrain's own top (base with pads, relief at amp) — rays start marching below it. */
   hMax = Math.max(hMax, groundTop(m, amp) + 1);

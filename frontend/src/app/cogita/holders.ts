@@ -8,7 +8,7 @@
  * </code>
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { loadAreas } from '../areas/area';
 import { fromBase64Url } from '../core/crypto';
@@ -180,12 +180,15 @@ export interface LearnerLoading {
  * gewählt), ist es `null`, bis der neue geladen ist. Vorher galt so lange der alte weiter, und die ersten
  * Antworten gingen an ihn (im Browser statt an den Kurs).
  */
-export function useLearner(lib: CogitaLibrary | null, holder: Holder | null, override?: string | null): { learner: Learner | null; tick: number; failed: string | null; loading: LearnerLoading | null } {
+export function useLearner(lib: CogitaLibrary | null, holder: Holder | null, override?: string | null): { learner: Learner | null; tick: number; failed: string | null; loading: LearnerLoading | null; retry: () => void } {
   const [held, setHeld] = useState<{ key: string; learner: Learner } | null>(null);
   const [tick, setTick] = useState(0);
   const [failed, setFailed] = useState<string | null>(null);
   /* 2026-11-05 — solange die eigenen Fortschritte laden: wie weit (der Kreis über dem Krajobraz). */
   const [loading, setLoading] = useState<LearnerLoading | null>(null);
+  /* 2026-12-19 — the world's loading layer („Spróbuj ponownie"): the same load once more. */
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => { setFailed(null); setAttempt((n) => n + 1); }, []);
   const key = holder === null ? '' : holder.kind === 'role' ? holder.roleId : holder.kind === 'seat' ? holder.seatId : holder.id;
   const whose = `${lib?.libraryId ?? ''}|${key}|${override ?? ''}`;
   useEffect(() => {
@@ -211,7 +214,7 @@ export function useLearner(lib: CogitaLibrary | null, holder: Holder | null, ove
     })();
     return () => { alive = false; off(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lib?.libraryId, key, override]);
+  }, [lib?.libraryId, key, override, attempt]);
   const learner = held !== null && held.key === whose ? held.learner : null;
   /* 2026-11-04 (Prompt 15) — was die Baza für alle einstellt (die Abstände), immer der jetzige Stand ihrer Ustawienia. */
   if (learner !== null && lib !== null) learner.areaSpacing = lib.settings().spacing;
@@ -223,5 +226,5 @@ export function useLearner(lib: CogitaLibrary | null, holder: Holder | null, ove
     window.addEventListener('pagehide', leave);
     return () => { window.removeEventListener('online', online); window.removeEventListener('pagehide', leave); void learner.flush().catch(() => undefined); };
   }, [learner]);
-  return useMemo(() => ({ learner, tick, failed, loading }), [learner, tick, failed, loading]);
+  return useMemo(() => ({ learner, tick, failed, loading, retry }), [learner, tick, failed, loading, retry]);
 }

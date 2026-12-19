@@ -275,6 +275,10 @@
         "one": "Wiederhole {count} Frage",
         "other": "Wiederhole {count} Fragen"
       }
+    },
+    "towerQ": {
+      "one": "{name}: etwa {count} Frage",
+      "other": "{name}: etwa {count} Fragen"
     }
   },
   "battle": {
@@ -287,6 +291,21 @@
       "other": "Oder zuerst {count} kleinere Türme darunter."
     },
     "none": "Erobert — es fehlt nichts mehr.",
-    "helpers": "Darunter: {full} erobert · {half} begonnen · {hollow} unberührt."
+    "helpers": "Darunter: {full} erobert · {half} begonnen · {hollow} unberührt.",
+    "questions": {
+      "one": "Etwa {count} Frage, etwa {time}.",
+      "other": "Etwa {count} Fragen, etwa {time}."
+    }
+  },
+  "prereq": {
+    "label": "Voraussetzungen erobert: {done} von {total}",
+    "count": "{done}/{total}",
+    "none": "keine Voraussetzungen"
+  },
+  "walker": {
+    "label": "Geschichte: {name}",
+    "open": "Geschichte öffnen",
+    "openLesson": "Lektion öffnen",
+    "close": "Schließen"
   }
 }

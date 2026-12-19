@@ -220,6 +220,10 @@ export async function call<T>(path: string, init: RequestInit = {}, extra: Reado
 
     if (said !== null && typeof said === 'object' && 'error' in said) {
       const verdict = (said as { verdict?: unknown }).verdict;
+      /* 2026-12-19 — ein unerwarteter Fehler des Dienstes (ApiErrorMiddleware) kommt mit traceId und polnischem Text:
+         in der Sprache der App sagen, mit dem Code für die Suche im Protokoll. */
+      const trace = (said as { traceId?: unknown }).traceId;
+      if (response.status >= 500 && typeof trace === 'string' && trace !== '') throw new WorkspaceError(t('core.session.serviceError', { code: trace }), null, said);
       throw new WorkspaceError(String((said as { error: unknown }).error), typeof verdict === 'string' ? verdict : null, said);
     }
 

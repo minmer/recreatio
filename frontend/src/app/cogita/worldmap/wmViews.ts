@@ -210,3 +210,15 @@ export function scheduleOf(pb: WorldPlayback, motion: 'full' | 'reduced' | 'off'
 
 export const easeInOut = (k: number): number => (k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2);
 export const clamp01 = (k: number): number => (k <= 0 ? 0 : k >= 1 ? 1 : k);
+
+/**
+ * 2026-12-19 (the world's loading layer: „review while the world loads") — EVERYTHING DUE IN THE WORLD: the union of every place's
+ * `dueOf` (a card on two towers once), and how many questions the review asks (a variant group once, as `dueCount`). The same rule
+ * as each tower's „Powtórz (N)" and as the map's view „Do powtórki", whose menu shows this count.
+ */
+export function worldDue(state: WorldState): { readonly keys: readonly string[]; readonly count: number } {
+  const keys = new Set<string>();
+  for (const id of state.places.keys()) for (const k of dueOf(state, id)) keys.add(k);
+  const unit = state.unitOf;
+  return { keys: [...keys], count: unit === undefined ? keys.size : new Set([...keys].map(unit)).size };
+}

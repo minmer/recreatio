@@ -63,7 +63,7 @@ html.cg-wm-locked, html.cg-wm-locked body { overflow: hidden; }
   overflow: hidden;
   background: var(--wk-surface);
 }
-.cg-wm-host.is-full > :not(.cg-wm-fullview):not(.cg-wm-fullbar):not(.cg-wm-fin):not(.cg-wm-flights) { display: none; }
+.cg-wm-host.is-full > :not(.cg-wm-fullview):not(.cg-wm-fullbar):not(.cg-wm-fin):not(.cg-wm-flights):not(.cg-wl) { display: none; }
 /* Im Vollbild läuft auch eine Erzählung, eine Frage oder ein Durchgang über den ganzen Schirm (blättert für sich). */
 /* Die Teile des Vollbilds: jeder füllt den Schirm über der Leiste; Seiten (Fahrplan, Punkte, Folie/Fragen) blättern für sich. */
 .cg-wm-fullview { position: absolute; inset: 0 0 calc(var(--cg-wm-bar) + env(safe-area-inset-bottom, 0px)) 0; overflow: hidden; }

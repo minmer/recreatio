@@ -25,6 +25,8 @@ import {
   type AttackClock, type AttackResult, type AttackState, type ModelState, type ModelWorld, type Rank, type SelfRating, type Verdict
 } from '../model';
 import './play.css';
+import { PrereqBar } from '../regions/PrereqBar';
+import { prereqOf } from '../regions/rgEffort';
 
 /** What the run needs of the learner: `Learner` fits. */
 export type RunLearner = Pick<Learner, 'record' | 'marks' | 'spacing'>;
@@ -137,7 +139,9 @@ export function AttackRun({ target, model, learner, cardsByGroup, nameOf, lib, l
         <h3 className="cg-play-name">{t('cogitaPlay.battle.title', { name })}</h3>
         <AbortButton onClick={() => onClose(null)} />
         {size.size === 'none' ? <p data-play-battle-size="none">{t('cogitaPlay.battle.none')}</p>
-          : <p data-play-battle-size={size.size}>{t(`cogitaPlay.battle.size.${size.size}`, { questions: size.questions, minutes: size.minutes })}{size.below.length > 0 ? ` · ${t('cogitaPlay.battle.orBelow', { count: size.below.length })}` : ''}</p>}
+          : <p data-play-battle-size={size.size}>{t('cogitaPlay.battle.questions', { count: size.questions, minutes: size.minutes })}{size.below.length > 0 ? ` · ${t('cogitaPlay.battle.orBelow', { count: size.below.length })}` : ''}</p>}
+        {/* Feedback 2026-12-19 (point 6): the prerequisites bar instead of the battle's size word. */}
+        <p className="cg-play-prereq"><PrereqBar prereq={prereqOf(world.towers.get(target.tower)?.needs ?? [], (n) => state.towers.get(n)?.conquered === true)} t={t} /></p>
         <div className="cg-play-buttons">
           {size.size !== 'none' && <button type="button" className="wk-btn" data-play="fight" onClick={() => { setRun(startBattle({ id, world, state, tower: target.tower, now, ...(clock === undefined ? {} : { clock }) })); setPhase('ask'); }}>{t('cogitaPlay.battle.fight')}</button>}
           {size.below.length > 0 && <button type="button" className="wk-btn wk-btn-line" data-play="below" onClick={() => onBattle(size.below[0]!)}>{t('cogitaPlay.battle.below', { count: size.below.length })}</button>}

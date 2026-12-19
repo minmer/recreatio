@@ -307,6 +307,12 @@
         "many": "Powtórz {count} pytań",
         "other": "Powtórz {count} pytania"
       }
+    },
+    "towerQ": {
+      "one": "{name}: ok. {count} pytanie",
+      "few": "{name}: ok. {count} pytania",
+      "many": "{name}: ok. {count} pytań",
+      "other": "{name}: ok. {count} pytania"
     }
   },
   "battle": {
@@ -323,6 +329,23 @@
       "other": "Albo najpierw {count} mniejsze wieże pod spodem."
     },
     "none": "Zdobyta — nic już nie brakuje.",
-    "helpers": "Pod spodem: {full} zdobyte · {half} zaczęte · {hollow} nietknięte."
+    "helpers": "Pod spodem: {full} zdobyte · {half} zaczęte · {hollow} nietknięte.",
+    "questions": {
+      "one": "Ok. {count} pytanie, ok. {time}.",
+      "few": "Ok. {count} pytania, ok. {time}.",
+      "many": "Ok. {count} pytań, ok. {time}.",
+      "other": "Ok. {count} pytania, ok. {time}."
+    }
+  },
+  "prereq": {
+    "label": "Zdobyte wymagania: {done} z {total}",
+    "count": "{done}/{total}",
+    "none": "bez wymagań"
+  },
+  "walker": {
+    "label": "Opowieść: {name}",
+    "open": "Otwórz opowieść",
+    "openLesson": "Otwórz lekcję",
+    "close": "Zamknij"
   }
 }

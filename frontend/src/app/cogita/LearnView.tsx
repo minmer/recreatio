@@ -41,6 +41,7 @@ import { isDocKind } from './kinds';
 import { loadDue, type DueRow } from './learn';
 import { loadSessions, SESSION_KIND_LABEL, type SessionRow } from './live';
 import { AwayLearn } from './AwayLearn';
+import { StoreWorldLoading } from './worldmap/WorldLoading';
 import './cogita.css';
 import { Loading } from '../ui/Loading';
 import { Icon } from '../ui/icons';
@@ -129,6 +130,8 @@ function KnowledgeBase({ me, who, base, trail, part }: { me: Me; who: Who; base:
   const t = useT();
   if (store === null) return null;
   if (gate.screen !== null) return <>{gate.screen}</>;
+  /* 2026-12-19 — the world screen: its loading layer from the first entry on (counted, with a retry), not a line of text. */
+  if (!store.loaded && part === 'learn' && trail[0] === 'swiat') return <><PageHeader title={base.name} /><StoreWorldLoading store={store} failed={failed} /></>;
   if (failed !== null && !store.loaded) return <p className="wk-error">{failed}</p>;
   if (!store.loaded) return <p className="wk-lede">{t('cogitaLearnRun.learnView.opening')}</p>;
   /* 2026-10-17 — gezählt im Speicher, nicht aus der Liste beim Öffnen: die Zahl wächst mit, während man hinzufügt (Formularze dodawania). */

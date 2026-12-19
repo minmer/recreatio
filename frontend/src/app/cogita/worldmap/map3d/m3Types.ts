@@ -12,6 +12,7 @@
  */
 
 import type { HubRank } from '../regions/hubShape';
+import type { M3Walker } from './m3Walkers';
 
 export type Rgb = readonly [number, number, number];
 /** Ground box [x0, y0, x1, y1] (world units). */
@@ -33,6 +34,8 @@ export type M3Target =
   | { readonly kind: 'lane'; readonly id: string }
   | { readonly kind: 'start' }
   | { readonly kind: 'hub'; readonly key: string }
+  /** Feedback 2026-12-19 (point 9): a story's walker (id: the story). */
+  | { readonly kind: 'walker'; readonly id: string }
   | { readonly kind: 'ground'; readonly x: number; readonly y: number; readonly water?: true };
 
 /** The colours of the light (a subset of `wmDaylight.MapPalette`, which fits as it is). */
@@ -280,6 +283,8 @@ export interface Map3DInput {
   readonly ribbons: readonly M3Ribbon[];
   readonly connectors: readonly M3Connector[];
   readonly figures: readonly M3Figure[];
+  /** Feedback 2026-12-19 (point 9): one walker per story whose towers this view shows (`m3Walkers.walkersOf`). */
+  readonly walkers?: readonly M3Walker[];
   /** The chosen tower the figures gather at. */
   readonly gather: string | null;
   readonly stops: readonly M3Stop[];

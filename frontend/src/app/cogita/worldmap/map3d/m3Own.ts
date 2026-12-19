@@ -129,14 +129,17 @@ vec3 shiftO(vec3 c, float cK, float dL) { vec3 o = labOf(c); return rgbOfLab(vec
 /*
   2026-12-19 (owner, evening, revised) — the ground's region colour at rest and under the hover, and the plain terrain (`m3Shaders`).
   REST_C: the chroma of a family colour at rest (overview, the chosen region); the hover multiplies the tint's chroma by 1 + HOVER_LIFT
-  (back to full) and lightens it 5 %. TERRAIN_VAR: the plain terrain's luminance swing (± at most).
+  (back to full) and lightens it 5 %. TERRAIN_VAR: the plain terrain's luminance swing (± at most); feedback 2026-12-19 (phone, point 4):
+  ± 2.5 % in two broad octaves only (the 11-unit speckle and the green-brown drift read as dirt); TERRAIN_HYPSO: lighter with height.
 */
 export const REST_C = 0.68;
 export const HOVER_LIFT = 1 / REST_C - 1;
-export const TERRAIN_VAR = 0.05;
+export const TERRAIN_VAR = 0.025;
+export const TERRAIN_HYPSO = 0.045;
 export const GROUND_GLSL = /* glsl */ `
 const float HOVER_LIFT = ${(1 / REST_C - 1).toFixed(4)};
 const float TERRAIN_VAR = ${TERRAIN_VAR.toFixed(4)};
+const float TERRAIN_HYPSO = ${TERRAIN_HYPSO.toFixed(4)};
 float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);

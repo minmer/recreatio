@@ -51,6 +51,12 @@
       "few": "Najpierw {count} wieże pod spodem",
       "many": "Najpierw {count} wież pod spodem",
       "other": "Najpierw {count} wieży pod spodem"
+    },
+    "questions": {
+      "one": "ok. {count} pytanie · ok. {minutes} min",
+      "few": "ok. {count} pytania · ok. {minutes} min",
+      "many": "ok. {count} pytań · ok. {minutes} min",
+      "other": "ok. {count} pytania · ok. {minutes} min"
     }
   },
   "run": {

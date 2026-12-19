@@ -28,11 +28,12 @@ import { M3Anim } from './m3Anim';
 import { NO_INSET, fitCamIn, type InsetRef } from './m3Inset';
 import { PRIO, type LabelCand, type PlacedLabel } from './m3Labels';
 import { detailOf, dprMoving, dprOf, tierWhy, type TierWhy } from './m3Lod';
-import { TOWER_CAP, aimHeight, applyFine, fineWant, groundAt, groundTop, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
+import { TOWER_CAP, aimHeight, applyFine, fineWant, groundAt, groundTop, isShore, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
 import { occluded, polyDist, rayGround, raycast, SEA_Y, targetKey, waterUnder, type PickIndex } from './m3Pick';
 import { outlineAlpha, OUTLINE_FADE_MS, type MapOutline } from '../regions/rgOutline';
 
 import { mouseOrbit, twoFinger, twoModeOf, type Finger, type TwoMode } from './m3Gesture';
+import { WALKER_H, walkerAt, walkersShown } from './m3Walkers';
 import type {
   Box, M3Badge, M3Button, M3FailReason, M3Level, M3Motion, M3Ready, M3Stats, M3Target, M3Tier, M3Tower, Map3DHandle, Map3DInput, Rgb, ScreenBox
 } from './m3Types';
@@ -50,6 +51,9 @@ export interface Map3DProps {
   readonly tier?: M3Tier;
   /** The map's `onPoint`: the thing under the pointer (null: nothing), its box in CSS px of the stage, and how. */
   readonly onPoint?: (target: M3Target | null, box: ScreenBox | null, how: M3How) => void;
+  /** Feedback 2026-12-19 (phone, point 5) — where the thing last TAPPED stands on the screen now (every frame while the map moves):
+      the touch tooltip is pinned to it (moves with the map, never with the finger). on: false — it left the picture. */
+  readonly onPin?: (x: number, y: number, on: boolean) => void;
   readonly onReady?: (r: M3Ready) => void;
   readonly onFail?: (why: M3FailReason, detail?: string) => void;
   /** The camera's level changed (after a gesture or a flight). */
@@ -295,6 +299,19 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     }
     compassBtn.current?.style.setProperty('--m3-yaw', `${(-c.yaw).toFixed(4)}rad`);
     placeActions(now, M);
+    placePin(M);
+  }
+
+  /** Point 5: the tapped thing's place on the screen, sent while it changes (the tooltip follows the map, not the finger). */
+  function placePin(M: CamMatrices): void {
+    const q = pin.current, f = P.current.onPin;
+    if (q === null || f === undefined) return;
+    const p = projectGround(M, vp.current, q[0], q[1], q[2]);
+    const on = p.w > 0 && p.x >= 0 && p.y >= 0 && p.x <= vp.current.w && p.y <= vp.current.h;
+    const k = `${p.x.toFixed(1)},${p.y.toFixed(1)},${on}`;
+    if (k === pinSent.current) return;
+    pinSent.current = k;
+    f(p.x, p.y, on);
   }
 
   function tick(now: number): void {
@@ -342,14 +359,18 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     const inp = model.current?.input;
     /* Round 3 part B: the station breathes too — the learner's pulses along the way (smooth, ~30 a second), fading towers' amber (slow). */
     const travel = inp?.look === 'station' && inp.chosen !== null;
+    /* Feedback 2026-12-19 (points 7 + 9): the hubs' gems turn and the story walkers walk at rest too — frames at a calm rate (the phone
+       slower); nothing with reduced motion (they stand still then). */
+    const walkers = inp !== undefined && walkersShown(inp.walkers, tierRef.current).length > 0;
+    const gems = inp !== undefined && inp.look !== 'station' && inp.hubs.length > 0;
     const breathe = inp?.own?.state.includes('contested') === true || (inp?.look === 'station' && inp.towers.some((x) => x.light === 'fading'));
-    if (motionRef.current !== 'full' || (!travel && !breathe)) return;
+    if (motionRef.current !== 'full' || (!travel && !breathe && !walkers && !gems)) return;
     pulseTimer.current = window.setTimeout(() => {
       pulseTimer.current = 0;
       if (raf.current !== 0 || gesture.current !== null || flight.current !== null || status.current !== 'ready' || sharpTimer.current !== 0) return;
       if (typeof document !== 'undefined' && document.hidden) return;
       raf.current = requestAnimationFrame((now) => { raf.current = 0; drawFrame(now, false, true); schedulePulse(); });
-    }, travel ? 33 : 160);
+    }, travel ? 33 : walkers ? (tierRef.current === 'phone' ? 66 : 40) : gems ? (tierRef.current === 'phone' ? 100 : 66) : 160);
   }
 
   /** The settled camera as a cut, once per change (leading); never while following. */
@@ -586,6 +607,12 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
       });
       if (best !== null) { const q = pk.index.items[(best as { k: number }).k]!; return { target: q.target, box: boxOfProxy(q, M) }; }
     }
+    /* Point 9: a story walker (its body, within a finger's or a cursor's reach of its middle). */
+    for (const sw of walkersShown(m.input.walkers, tierRef.current)) {
+      const q = walkerAt(sw, now, motionRef.current);
+      const p = projectGround(M, v, q.x, q.y, groundAt(m, q.x, q.y, amp) + WALKER_H * 0.5);
+      if (p.w > 0 && Math.hypot(p.x - x, p.y - y) <= (touch ? 20 : 11)) return { target: { kind: 'walker', id: sw.id }, box: [p.x - 10, p.y - 14, p.x + 10, p.y + 14] };
+    }
     /* 3 Connectors. */
     for (const cn of m.input.connectors) {
       const p = projectGround(M, v, cn.x, cn.y, groundAt(m, cn.x, cn.y, amp) + 1);
@@ -609,7 +636,8 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     }
     if (bestR !== null) return { target: bestR.target, box: [x - 10, y - 10, x + 10, y + 10] };
     /* 5 The ground. */
-    if (hit?.kind === 'ground') return { target: { kind: 'ground', x: hit.x, y: hit.y }, box: [x - 6, y - 6, x + 6, y + 6] };
+    /* Feedback 2026-12-19 (point 10): the towerless coastal margin is shore — like the water, one level up (no region spreads onto it). */
+    if (hit?.kind === 'ground') return { target: { kind: 'ground', x: hit.x, y: hit.y, ...(isShore(m, hit.x, hit.y) ? { water: true } : {}) }, box: [x - 6, y - 6, x + 6, y + 6] };
     return { target: null, box: null };
   }
 
@@ -882,6 +910,10 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     P.current.onPoint?.(target, box, how);
   };
 
+  /** Point 5: the world point of the thing last tapped (a tower's top, else the ground under the tap); null after a mouse pointing. */
+  const pin = useRef<Vec3 | null>(null);
+  const pinSent = useRef('');
+
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     if (P.current.following === true) return;
     const [x, y] = local(e);
@@ -907,7 +939,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     const p = pointers.current.get(e.pointerId);
     const g = gesture.current, m = model.current, L = limits.current;
     if (p === undefined || g === null) {
-      if (e.pointerType === 'mouse' && e.buttons === 0) { const h = pickAt(x, y, false); announce(h.target, h.box, 'hover'); }
+      if (e.pointerType === 'mouse' && e.buttons === 0) { pin.current = null; const h = pickAt(x, y, false); announce(h.target, h.box, 'hover'); }
       return;
     }
     p.x = x; p.y = y;
@@ -950,8 +982,12 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     /* The reveal of a region chosen by this tap starts where the tap touched the ground. */
     const gp = cam.current !== null ? groundPoint(cam.current, x, y) : null;
     tapAt.current = gp !== null ? { x: gp[0], y: gp[1], t: performance.now() } : null;
-    if (e.pointerType === 'mouse') announce(h.target, h.box, 'click');
-    else { hovered.current = h.target; hoverKey.current = targetKey(h.target); kick(); announce(h.target, h.box, 'touch'); }
+    if (e.pointerType === 'mouse') { pin.current = null; announce(h.target, h.box, 'click'); }
+    else {
+      const m = model.current, tw = h.target?.kind === 'tower' && m !== null ? m.towers.get(h.target.id) : undefined;
+      pin.current = tw !== undefined && m !== null ? [tw.x, tw.y, groundAt(m, tw.x, tw.y, ampNow(performance.now())) + heightNow(tw, performance.now()) + TOWER_CAP] : gp;
+      pinSent.current = '';
+      hovered.current = h.target; hoverKey.current = targetKey(h.target); kick(); announce(h.target, h.box, 'touch'); }
   };
 
   const onPointerLeave = (e: ReactPointerEvent<HTMLCanvasElement>) => {

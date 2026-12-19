@@ -22,7 +22,8 @@ export const FLAG_MS = 700;
 export const SEAL_MS = 1200;
 export const WALL_MS = 900;
 export const AMP_MS = 500;
-export const WALK_MS = 1100;
+/** Feedback 2026-12-19 (phone, point 8): slower — a walk, not a dash (was 1 100). */
+export const WALK_MS = 3200;
 export const WALK_STEP = 28;
 export const WAIT_MAX = 700;
 export const LEAVE_MS = 700;
