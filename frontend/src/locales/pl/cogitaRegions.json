@@ -13,7 +13,7 @@
     "new": "nierozpoczęta"
   },
   "region": {
-    "around": "Wokół: {name}",
+    "around": "{name}",
     "pct": "{pct}% zdobyte",
     "conquered": "Zdobyte wieże: {done} z {total}",
     "fading": {

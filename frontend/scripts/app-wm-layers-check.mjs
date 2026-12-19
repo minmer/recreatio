@@ -156,18 +156,15 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
   /* 2026-12-18 — the old rule (under 80 % of the prerequisites stay inside) is gone: g (in B) needs c (in A, the EARLIER region) — normal, silent. */
   const build = [{ name: 'A', towers: ['a', 'b', 'c'] }, { name: 'B', towers: ['d', 'e', 'f', 'g'] }];
   check('regions: a prerequisite into an EARLIER sibling region (B builds on A) is no error — nothing is reported', region(build).map((x) => x.code), []);
-  const later = byCode(region([build[1], build[0]]), 'regionLater');
-  check('regionLater: the list in the other order — g needs c of the LATER region; region, tower and path named', [later.length, later[0]?.path, later[0]?.ids, later[0]?.message],
-    [1, 'mapHints.regions[0]', ['g'], 'Map: in the region "B" (mapHints.regions[0]) the towers @g need towers of the later region "A" — put the regions in the order of the build, or move the prerequisite.']);
-  const ring = byCode(region(build, { needs: (id) => (id === 'a' ? ['g'] : NEEDS[id] ?? []) }), 'regionCycle');
-  check('regionCycle: A needs B and B needs A — one message, and no regionLater for the pair', [ring.length, ring[0]?.path, region(build, { needs: (id) => (id === 'a' ? ['g'] : NEEDS[id] ?? []) }).map((x) => x.code)],
-    [1, 'mapHints.regions[0]', ['regionCycle']]);
+  /* 2026-12-19 — no order or acyclicity between sibling regions: thematic groups, prerequisites cross them both ways. */
+  check('regions: the list in the other order (A needs-wise later) — nothing is reported', region([build[1], build[0]]).map((x) => x.code), []);
+  check('regions: A needs B and B needs A — nothing is reported', region(build, { needs: (id) => (id === 'a' ? ['g'] : NEEDS[id] ?? []) }).map((x) => x.code), []);
   const flat = byCode(region([{ name: 'Flat', towers: ['a', 'c', 'h', 'e', 'f'] }]), 'regionLoose');
   check('regionLoose: 5 towers and no prerequisite inside — named with the counts', [flat.length, flat[0]?.path, flat[0]?.message],
     [1, 'mapHints.regions[0]', 'Map: the towers of the region "Flat" (mapHints.regions[0]) hardly need each other — 0 prerequisites inside for 5 towers. A region is a group that is built up together: link the towers that build on each other, or split the region.']);
   check('regionLoose: silent for a connected region and for fewer than 5 towers', [byCode(region([{ name: 'All', towers: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }]), 'regionLoose').length, byCode(region([{ name: 'S', towers: ['a', 'd', 'h'] }]), 'regionLoose').length], [0, 0]);
   const nested = [{ name: 'All', towers: ['h'], regions: [build[1], build[0]] }];
-  check('regionLater: also between sub-regions (path of the nested region)', byCode(region(nested), 'regionLater').map((x) => x.path), ['mapHints.regions[0].regions[0]']);
+  check('regions: sub-regions in any order — nothing is reported', region(nested).map((x) => x.code), []);
   check('storyNoTowers: an episode that links no tower', codes({ episodes: [{ id: 'E2', name: 'Empty', parts: [{ id: 's1', name: 'x', towers: ['zz'] }], checkpoints: [], towers: [] }] }), ['storyNoTowers']);
   const roles = H.readMapHints({ stories: [{ of: 'EP', required: ['e'], taught: ['e', 'g'], story: ['c'] }] });
   check('storyRoleTwice and storySideNeeded: a tower in two roles; side knowledge needed by a taught tower',
@@ -179,7 +176,7 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
   check('labNoPlace: silent with "at"', codes({ hints: H.readMapHints({ at: [{ of: 'LAB', tower: 'a' }] }), labs: [{ ...lab, towers: [], review: [] }] }), []);
   check('pathNoTowers / lessonNoTowers', codes({ paths: [{ id: 'P', name: 'P', promise: '', steps: ['zz'], anchors: [], check: null }], lessons: [{ id: 'S', name: 'S', items: [{ id: 'i', label: '', towers: [] }] }] }), ['pathNoTowers', 'lessonNoTowers']);
   check('pathNoTowers: silent when it has steps the map places elsewhere (flows, episodes)', codes({ paths: [{ id: 'P', name: 'P', promise: '', steps: [], anchors: [], otherSteps: 1, check: null }] }), []);
-  check('every check code has a text in en, de and pl', C.VIEW_CHECKS.length, 12);
+  check('every check code has a text in en, de and pl', C.VIEW_CHECKS.length, 10);
 }
 
 /* -- 6. Import: the example world, and a broken copy ---------------------------------------------------------------------------- */
@@ -228,7 +225,7 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
     episodes: [...example.episodes, { ref: '@rx/ep/pusty', name: 'Pusty odcinek', kind: 'story', segments: [{ id: 's1', name: 'Nic', text: 'Bez wież.' }] }],
     worksheets: [...example.worksheets, { ref: '@rx/ark/pusty', name: 'Puste laboratorium', phases: [{ id: 'p1', name: 'Nic', tasks: [{ id: 't1', title: 'Nic', text: 'Bez wież.' }] }] }]
   })).warnings ?? [];
-  check('import check: a region listed BEFORE the one it builds on names the towers that need the later region', lw.some((w) => w.includes('region "Roztwory osobno"') && w.includes('@rx/rozpuszczalnosc') && w.includes('later region "Reszta"')), true);
+  check('import check: a region listed BEFORE the one it builds on is not reported (2026-12-19: no region order)', lw.some((w) => /later region|in a circle/.test(w)), false);
   check('import check: an episode without towers and a lab without a place are named', [lw.some((w) => w.includes('episode "Pusty odcinek" links no tower')), lw.some((w) => w.includes('lab "Puste laboratorium" links no tower'))], [true, true]);
   /* 2026-12-18 — the world model's settings (ranks, helpers, figures): read by `readModelSettings`, said with their path; unresolved "@name" by the generic warning. */
   const model = {

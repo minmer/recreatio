@@ -443,8 +443,8 @@ A question task on such a scene:
   | `documentation/world-map/regions-*` docs | `map-*` |
   | `s19MapHints` and `weltkarte-AI` texts about the "test view" / "classic map" | rewritten as the one map |
 
-- **The 80 % rule** "prerequisites must stay inside the region" is replaced by `regionLoose`, `regionLater` and
-  `regionCycle`.
+- **The 80 % rule** "prerequisites must stay inside the region" is replaced by `regionLoose` (2026-12-19: `regionLater` and `regionCycle`
+  were removed again — see Round 2, Follow-up 2).
 
 ## 6. Not finished
 
@@ -546,6 +546,20 @@ Opus (one agent); Part 5 Sonnet; the lead and the follow-up Opus.
 - **Removed.** The connector arrows between regions are gone; the island still computes them, the map no longer shows
   them, and the legend row is gone. The outline strip around the focus is also gone: the terrain's own border lines mark
   it, and the strip broke into pieces on the terraces.
+
+### Follow-up 2 (2026-12-19)
+
+- **Reveal from the click.** The scan starts at the ground point that was clicked (when it lies in the region's box and
+  the click is under 3 s old; otherwise the box middle) and reaches the farthest corner. The colours ahead of the scan
+  quieten gradually over the first third of the reveal, never at once.
+- **No region order.** The map checks `regionLater` and `regionCycle` are removed, with their texts. Regions in
+  `mapHints` are thematic groups (for example areas of chemistry); prerequisites cross them in both directions, so
+  neither a region order nor acyclicity is something an author has to satisfy. The order of the `regions` list stays
+  only a tie-break hint for the layout (`orderGroups` in `rgBuild.ts` orders siblings by their prerequisite weights).
+  `app-wm-map-check` lays out a world whose two hint regions need each other both ways, in both list orders: every tower
+  once, land contiguous, the same members, no check reported. `regionLoose`, `regionEmpty`, `towerTwice` and the rest
+  are unchanged; `VIEW_CHECKS` holds 10 codes.
+- **Unnamed regions (pl).** An automatic region name is its central tower alone, without "Wokół:".
 
 ### Decision log (chosen — rejected)
 

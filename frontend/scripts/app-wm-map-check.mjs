@@ -231,6 +231,21 @@ check('determinism: the same world twice → the identical layout', pack(RG.regi
   const ha = RG.regionMapOf(inputOf(wa, () => undefined, H.readMapHints({ regions: [{ name: 'Przez dział', areas: ['blk/top1'] }] })));
   { const got = new Set(ha.regions.find((r) => r.name === 'Przez dział')?.towers ?? []); check('source: a hint per area takes all 70 towers below it (also of nested blocks)', [...wa.places.keys()].filter((id) => Number(id.slice(1)) < 70).every((id) => got.has(id)), true); }
   check('land: part/area/hint maps are contiguous at every level', [landBad(mp), landBad(ma), landBad(mh)], [[], [], []]);
+  /* 2026-12-19 — regions are thematic groups: prerequisites cross them both ways; the order of the list is only a tie-break hint. */
+  {
+    const ids = [...w.places.keys()];
+    const even = ids.filter((id) => Number(id.slice(1)) % 2 === 0), odd = ids.filter((id) => Number(id.slice(1)) % 2 === 1);
+    const both = (a, b) => [...w.places.values()].some((p) => a.includes(p.id) && p.needs.some((n) => b.includes(n)));
+    const mutual = (list) => RG.regionMapOf(inputOf(w, () => undefined, H.readMapHints({ regions: list })));
+    const r1 = mutual([{ name: 'Gerade', towers: even }, { name: 'Ungerade', towers: odd }]);
+    const r2 = mutual([{ name: 'Ungerade', towers: odd }, { name: 'Gerade', towers: even }]);
+    const members = (m) => m.regions.map((r) => `${r.name}:${[...r.towers].sort().join(',')}`).sort();
+    const placedOnce = (m) => { const all = m.regions.flatMap((r) => r.towers); return all.length === ids.length && new Set(all).size === ids.length && m.towers.size === ids.length; };
+    check('regions needing each other both ways: the world really has such prerequisites', [both(even, odd), both(odd, even)], [true, true]);
+    check('regions needing each other both ways: laid out in either list order — every tower once, land contiguous, same members',
+      [placedOnce(r1), placedOnce(r2), landBad(r1), landBad(r2), JSON.stringify(members(r1)) === JSON.stringify(members(r2))], [true, true, [], [], true]);
+    check('regions needing each other both ways: no map check reports it', CK.viewChecks({ isTower: (id) => w.places.has(id), needs: (id) => w.places.get(id)?.needs ?? [], hints: H.readMapHints({ regions: [{ name: 'G', towers: even }, { name: 'U', towers: odd }] }) }).map((x) => x.code).filter((c) => c.startsWith('region')), []);
+  }
 
   /* Nested hints: the deepest listing wins. */
   const nh = H.readMapHints({ regions: [

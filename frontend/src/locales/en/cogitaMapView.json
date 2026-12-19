@@ -41,8 +41,6 @@
     "storySideNeeded": "Map: in the story \"{name}\" the side tower {side} is needed by {tower} — side knowledge is never a prerequisite; make it required or refreshed.",
     "labNoPlace": "Map: the lab \"{name}\" links no tower and has no \"at\" — it has no place on the map.",
     "pathNoTowers": "Map: the question path \"{name}\" has no tower step and no tower anchor — it has no signpost on the map.",
-    "lessonNoTowers": "Map: the lesson \"{name}\" links no tower — it does not appear as a route.",
-    "regionLater": "Map: in the region \"{name}\" ({path}) the towers {list} need towers of the later region \"{later}\" — put the regions in the order of the build, or move the prerequisite.",
-    "regionCycle": "Map: the regions {list} need each other in a circle (from {path}) — a region may build on earlier ones only."
+    "lessonNoTowers": "Map: the lesson \"{name}\" links no tower — it does not appear as a route."
   }
 }

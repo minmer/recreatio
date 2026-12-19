@@ -893,7 +893,7 @@
     "todoMissing": "{n} brakuje",
     "todoDue": "{n} do powtórki",
     "conquered": "Obszar zdobyty: {name}",
-    "around": "Wokół: {label}",
+    "around": "{label}",
     "otherTopics": "Pozostałe w: {name}",
     "toGoal": "{topics} do celu",
     "inSection": "{topics} w tym rozdziale",

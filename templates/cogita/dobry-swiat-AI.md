@@ -373,7 +373,7 @@ The app computes everything the learner sees on the map — tower level, fading,
 - **Fortress = a worksheet.** Every **seal** belongs to a tower the worksheet needs; every **defender** is the question group that checks one task and comes from its tower — conquered towers send none. So **bind every task to a question with a correct answer and a `"group"`** (steps, `final` or formula; scope `"worksheet"`); a task without one cannot be checked (`fortress.noCheck`). Storming directly is always possible, and a win in the lab also defeats the groups.
 - **Helpers.** A helper group (`settings.helpers`) is a set of characters tied to **episodes** (`stories`); it is freed once by `freedBy` (a short first story — default the first listed — or `"any"`), then travels the island; speech bubbles stand where its next story begins and wait in grey with "najpierw: …" when prior knowledge is missing. The episodes must link towers (`helper.noTowers` otherwise).
 - **Figures.** `figures.knights` / `figures.defenders` (default on) draw the conquering knights and fortress defenders as figures; they are always off with reduced motion and the simple graphics, and the learner can switch them in the map menu.
-- **Author checks** (`get_world_checks`, "Sprawdzenie widoku"): `regionLoose`, `regionLater`, `regionCycle` (map view); `helper.noTowers`; `fortress.noCheck`; `mistakeTag.noHelp` (a mistake tag without help); `question.untaught` and `question.noPath` (a question no path teaches).
+- **Author checks** (`get_world_checks`, "Sprawdzenie widoku"): `regionLoose` (map view); `helper.noTowers`; `fortress.noCheck`; `mistakeTag.noHelp` (a mistake tag without help); `question.untaught` and `question.noPath` (a question no path teaches).
 
 ## 1.9 Process
 

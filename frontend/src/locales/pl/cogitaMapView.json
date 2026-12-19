@@ -45,8 +45,6 @@
     "storySideNeeded": "Mapa: w opowieści „{name}” wieża poboczna {side} jest wymagana przez {tower} — wiedza z opowieści nigdy nie jest wymaganiem; oznacz ją jako wymaganą albo odświeżaną.",
     "labNoPlace": "Mapa: laboratorium „{name}” nie linkuje żadnej wieży i nie ma „at” — nie ma miejsca na mapie.",
     "pathNoTowers": "Mapa: droga do pytania „{name}” nie ma wieży ani w krokach, ani w kotwicach — nie ma drogowskazu na mapie.",
-    "lessonNoTowers": "Mapa: lekcja „{name}” nie linkuje żadnej wieży — nie pojawia się jako trasa.",
-    "regionLater": "Mapa: w regionie „{name}” ({path}) wieże {list} wymagają wież późniejszego regionu „{later}” — ułóż regiony w kolejności budowy albo przenieś wymaganie.",
-    "regionCycle": "Mapa: regiony {list} wymagają się nawzajem w kółko (od {path}) — region może bazować tylko na wcześniejszych."
+    "lessonNoTowers": "Mapa: lekcja „{name}” nie linkuje żadnej wieży — nie pojawia się jako trasa."
   }
 }

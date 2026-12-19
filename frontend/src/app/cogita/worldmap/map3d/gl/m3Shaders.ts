@@ -170,8 +170,9 @@ void main() {
   float inF = step(0.5, pe.a);
   float rd = distance(g, uRevealC.xy) / uRevealC.z;
   float front = uRevealK * 1.3;
-  float behind = uRevealK >= 1.0 ? 1.0 : 1.0 - smoothstep(front - 0.1, front, rd);
-  tint = mix(tint, mix(uLand, tint, 0.3), inF * (1.0 - behind));
+  float behind = uRevealK >= 1.0 ? 1.0 : 1.0 - smoothstep(front - 0.25, front, rd);
+  /* 2026-12-19: the colours ahead of the scan quieten gradually (over the first third), never at once. */
+  tint = mix(tint, mix(uLand, tint, 0.45), inF * (1.0 - behind) * smoothstep(0.0, 0.35, uRevealK));
   vec3 n = normalize(vN);
   /* r8 Part 3: steep ground (the coast's bank, the flanks of high hills) shows earth and rock. */
   float steep = smoothstep(0.32, 0.62, 1.0 - n.y) * smoothstep(1.0, 6.0, vDepth);
