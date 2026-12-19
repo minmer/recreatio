@@ -505,3 +505,127 @@ Code entry points:
 - `worldmap/model/world.ts` (the engine), `worldmap/play/` (the UI)
 - `frontend/src/app/pages/motion/scene/` (kernels, layout, model)
 - `frontend/src/app/cogita/sceneTask.ts`
+
+## Round 2 (2026-12-18/19): play controls in full screen, organic placement, relief, sharpness
+
+Spec "Cogita world map, 3D round 2", plus two requests during the run: more freedom in zoom and tilt (with a checked
+rotation centre and direction), and the follow-up "paths, region colours, region switch, no arrows". Committed on `main`
+from 91210423d to 9fc63d876. Nothing pushed, API not deployed.
+
+### What was built
+
+| Part | Commit | What |
+|---|---|---|
+| Before set | 91210423d | 24 screenshots and budget numbers at fixed cameras ([round2.md](world-map/round2/round2.md), [cameras.md](world-map/round2/cameras.md)) |
+| 1 Play controls | 914c756ec, a7c5532dc | Every control is an overlay inside the stage in every mode: a bottom sheet (peek / half / open, drag and keys) when the stage is narrower than 820 px, a right-edge card on desktop, a top bar with crumbs and a situations chip. The fit is padding-aware (`m3Inset.fitCamIn`, `wmCamera.fitViewIn`). Attack and Trenuj run inside the full screen. Switching modes keeps state (same element, no remount). "screen" falls back to "page" without the Fullscreen API. The 2D map holds the point under the cursor or fingers for wheel, Ctrl-drag and pinch. |
+| 2 Placement | e949ec91e | `rgPlace.placeTowers`: blue-noise sites, sequential assignment, settle, then a de-row pass. Prerequisites sit 4.4–5 R apart. Island hash `rg-island-4`, scale 2.5 → 4. |
+| 3 Relief + camera | 9eb9af3b1, 9b3155048 | `m3Relief`: a normalised hill kernel (0.7 × spacing) with seeded shape noise, the massif, pads blended into terraces, a smooth coast. Ribbons drape on the GPU height field. Camera: tilt 12°–88°, distance from 22 to 2.4 × the island fit, the target may go past the coast. Orbit and wheel pivot on the ground point under the cursor or the finger midpoint (`m3Gesture`). One direction rule: drag down looks more from above, a mouse drag right moves the near side right, and the twist follows the fingers. |
+| 4 Sharpness | 9b3155048 | MSAA on both tiers. A lower DPR while moving (phone ≤ 1.25, desktop ≤ 1.5); one sharp frame at device DPR 180 ms after rest. Contours and borders use fwidth (constant width on screen). A finer region raster and terrain patch near a resting camera. Mipmaps and anisotropy 8, tower LOD by projected size, rim darkening. Tier and reason in `?wmdebug=1`. |
+| 5 Caps and stubs | 45c166680 | The crown is a smooth low cap in the body's deeper tone, with the ring on its shoulder and no merlons. Flat stubs are small stumps. Contrast: lit ≥ 1.6:1, shaded ≥ 1.25:1, ring ≥ 2:1 in dark, light and daylight. |
+| Follow-up | 9fc63d876 | See "Follow-up" below. |
+
+Agents and models: shots Sonnet; Part 1 and its follow-up Sonnet; Part 2 Opus; Parts 3 and 4 and the camera request
+Opus (one agent); Part 5 Sonnet; the lead and the follow-up Opus.
+
+### Follow-up (9fc63d876)
+
+- **Paths were never drawn.** The ribbon strips (Start's roads, lanes, routes, a chosen tower's whole foundation and its
+  way) were back-face culled. A strip's winding follows the direction it was drawn in, so they never reached the screen.
+  This was already true before round 2 (the before shots show no way to the chosen tower). The strips are now
+  double-sided and drape on the ground.
+- **Path visibility.** While nothing is chosen, every path is see-through (strength 0.25, about half alpha). Once a tower,
+  route or flow is chosen, the others step back (0.04). The chosen tower's whole foundation, across the whole world, is
+  drawn strong. The way to it lies on top. Its towers stand at least medium height wherever they are.
+- **Region colours.** Each sub-region (at every depth) takes its own colour: siblings spread around the parent's hue in
+  OKLCh and alternate a little in lightness. Inside the focused region the tints are stronger, and still grow with
+  conquest. Tints blend over the four nearest raster texels, so there are no stairs along the edges. Inside the focus,
+  sub-borders always show and are a little wider.
+- **Region switch.** A newly focused region is "projected": a light scan sweeps out from its centre over its reach
+  (1100 ms). Behind the scan its parts show in their own colours with their borders; ahead of it the ground stays quiet.
+  With reduced motion, the first input or the same focus, nothing animates.
+- **Removed.** The connector arrows between regions are gone; the island still computes them, the map no longer shows
+  them, and the legend row is gone. The outline strip around the focus is also gone: the terrain's own border lines mark
+  it, and the strip broke into pieces on the terraces.
+
+### Decision log (chosen — rejected)
+
+- **Placement:** sites plus assignment — pure force layout (630 ms, chaotic). No pull towards higher ground: it is
+  self-referential, because the relief comes from the towers. `previous` placement is not used: there is no stored
+  layout, and the rule is "same hash, same picture".
+- **Relief:** a normalised kernel plus noise — per-tower domes (an egg-crate look). A blurred land field for the coast —
+  disc unions (a scalloped coast).
+- **Sharpness:** MSAA on both tiers — FXAA (soft text and lines). DPR split moving/resting — a fixed lower DPR.
+- **Caps:** the crown is deeper than the body — a lighter crown (a pale lid on dark). Ring target 2:1 — 3:1 (not reachable
+  on dark). Stub as a stump — a ring in the ground.
+- **Paths:** double-sided strips — fixing the winding per strip (the side vector flips with direction, so there would
+  always be a case left). Kept as draped geometry — paths baked into the terrain texture (blurry close up, and a second
+  raster to maintain).
+- **Region colours:** hue spread per sibling in OKLCh — distinct categorical colours per leaf (they would lose the family
+  of the top region). Computed in the 3D input only (`m3FromRegions`) — in `rgView` (the 2D map keeps its colours).
+- **Region switch:** a scan reveal in the terrain shader — a camera-only effect (the user felt it as "not zoomed enough").
+
+### Measurements
+
+Budget ~150 draw calls and 300k triangles. Real GPU, frames vsync-bound at 16.7 ms, 0 idle frames everywhere. The full
+tables are in [perf-before.md](world-map/round2/perf-before.md) and [perf-after.md](world-map/round2/perf-after.md).
+
+| tier / towers / camera | calls before → after | triangles before → after | ms moving / sharp |
+|---|---|---|---|
+| phone 86 region | 40 → 38 | 60,938 → 87,868 | 0.5 / 3.0 |
+| phone 600 region | 38 → 38 | 157,656 → 147,512 | 1.7 / 3.9 |
+| desktop 86 region | 30 → 31 | 92,120 → 157,180 | 0.5 / 3.6 |
+| desktop 600 region | 35 → 38 | 295,687 → 275,575 | 1.5 / 2.1 |
+| desktop 600 tower | 23 → 26 | 213,469 → 203,357 | 1.2 / 1.2 |
+
+Placement:
+
+- The minimum gap between prerequisite pairs is 128.9 (target 130); other pairs are ≥ 140.
+- The row-histogram share fell from 0.93 to 0.20 (86 towers) and from 0.97 to 0.18 (600).
+- Collinear runs fell to 0.
+- Placement takes 5.4 ms (86) and 64.7 ms (600).
+
+Relief:
+
+- Spearman correlation of effort and height: 0.91 (86), 0.69 (600).
+
+Silhouette edge (10–90 % rise):
+
+- Before: 0.8 px (aliased). After: 1.47–1.6 px.
+
+The follow-up adds no draw call: the strips were always in one buffer, they were only culled.
+
+### Checklist (§6)
+
+| Item | Status | How it was checked |
+|---|---|---|
+| Play controls in full screen | done | `app-wm-overlay-check` (767): every control in the viewport and hit-testable at 5 sizes × 3 modes, attack and Trenuj finish inside, the focused tower is never covered by the card or the half sheet |
+| Organic placement | done | `app-wm-spacing-check` (33): row metric, towers inside territories, hash `rg-island-4`; stable on growth only as far as `rgBuild` territories allow |
+| Spacing | done | minimum gap as above, clearings visible in the after shots, picking and label checks pass |
+| Relief | done | `app-wm-3d-check` relief section, region-level and low-tilt shots; roads drape on the ground |
+| Sharpness | done | MSAA per tier, sharp frame at device DPR, fwidth contours and SDF borders, measured edge rise |
+| Caps and stubs | done | `app-wm-3d-check` §11 contrast in six palettes |
+| Budget | done | perf tables before and after, both tiers, 86 and 600 towers |
+| Screenshots | done | [round2.md](world-map/round2/round2.md); the "after" set was retaken after the follow-up |
+
+### Not finished
+
+- In the sheet's "open" state the focused tower can be covered (peek and half are checked). Popovers are not fully
+  overlap-checked.
+- Close up, the 600-tower world shows faint pad rings. The coastal bank is a single layer. The pale light palette is weak.
+  A faint seam is visible at the edge of the fine window.
+- Spearman 0.69 on 600 towers. `previous` placement is unused.
+- The crown pops in at the stub threshold. Ring contrast is computed, not measured on screen.
+- Tested on real phones: no. Firefox: headless only, and only partly. The screenshot and perf harness lives in the
+  session scratchpad, not in the repository.
+- The legend's `connector` locale keys are now unused (kept).
+- Pre-existing failures, unchanged: `app-wm-guide` (MCP text), `app-good-world` I1, `app:style` font-size count.
+
+### Where to look
+
+1. Open a world and tap a tower. The gold way and every prerequisite link, across the whole island, lie on the ground,
+   and the rest of the paths fade.
+2. Tap a top region. The scan runs from its centre and its parts appear in their own colours.
+3. Switch to full screen on a phone width. The sheet, the crumbs and Atakuj/Trenuj all stay inside.
+4. Low tilt (drag down/up), wheel over a hill: the zoom holds the point under the cursor.
+5. Code: `map3d/m3FromRegions.ts` (colours, paths), `map3d/gl/m3Ground.ts` + `m3Shaders.ts` (strips, tints, reveal),
+   `map3d/m3Anim.ts` (reveal), `regions/rgPlace.ts`, `map3d/m3Relief.ts`, `map3d/m3Gesture.ts`, `regions/MapSheet.tsx`.

@@ -4,7 +4,7 @@
   "vp": "phone",
   "tier": "phone",
   "cam": "island",
-  "kb": 37.7,
+  "kb": 38,
   "idle": true,
   "level": 0,
   "dpr": 2,
@@ -26,10 +26,10 @@
    "h": 71.17190172358278
   },
   "blank": {
-   "mean": 33.2,
+   "mean": 33.5,
    "sd": 17.4,
    "darkShare": 0,
-   "colours": 94
+   "colours": 109
   },
   "ok": true
  },
@@ -38,12 +38,12 @@
   "vp": "phone",
   "tier": "phone",
   "cam": "region",
-  "kb": 84.2,
+  "kb": 88.3,
   "idle": true,
   "level": 1,
   "dpr": 2,
   "calls": 38,
-  "tri": 87868,
+  "tri": 87772,
   "camAsked": {
    "x": 20.95000000000002,
    "y": -967.9694521791519,
@@ -60,10 +60,10 @@
    "h": 58.59924619696267
   },
   "blank": {
-   "mean": 34.5,
-   "sd": 18.8,
+   "mean": 36.5,
+   "sd": 19.4,
    "darkShare": 0,
-   "colours": 108
+   "colours": 135
   },
   "ok": true
  },
@@ -72,12 +72,12 @@
   "vp": "phone",
   "tier": "phone",
   "cam": "subregion",
-  "kb": 83,
+  "kb": 87.5,
   "idle": true,
   "level": 2,
   "dpr": 2,
   "calls": 27,
-  "tri": 94750,
+  "tri": 93922,
   "camAsked": {
    "x": -373.6499999999999,
    "y": -632.3458332480853,
@@ -94,10 +94,10 @@
    "h": 43.27252138102949
   },
   "blank": {
-   "mean": 33.9,
-   "sd": 19.2,
+   "mean": 35.8,
+   "sd": 19.5,
    "darkShare": 0,
-   "colours": 99
+   "colours": 121
   },
   "ok": true
  },
@@ -106,12 +106,12 @@
   "vp": "phone",
   "tier": "phone",
   "cam": "low",
-  "kb": 77.5,
+  "kb": 78.2,
   "idle": true,
   "level": 2,
   "dpr": 2,
   "calls": 43,
-  "tri": 89936,
+  "tri": 89108,
   "camAsked": {
    "x": 20.950000000000056,
    "y": -974.6550401274815,
@@ -128,10 +128,10 @@
    "h": 52.02613522323463
   },
   "blank": {
-   "mean": 36.4,
-   "sd": 18,
+   "mean": 36.6,
+   "sd": 17.9,
    "darkShare": 0,
-   "colours": 100
+   "colours": 115
   },
   "ok": true
  },
@@ -140,12 +140,12 @@
   "vp": "phone",
   "tier": "phone",
   "cam": "high",
-  "kb": 84.1,
+  "kb": 86.7,
   "idle": true,
   "level": 2,
   "dpr": 2,
   "calls": 38,
-  "tri": 85574,
+  "tri": 84746,
   "camAsked": {
    "x": 20.949999999999932,
    "y": -956.803084000077,
@@ -162,10 +162,10 @@
    "h": 49.612903381353135
   },
   "blank": {
-   "mean": 33.4,
+   "mean": 33.9,
    "sd": 18.2,
    "darkShare": 0,
-   "colours": 104
+   "colours": 111
   },
   "ok": true
  },
@@ -174,12 +174,12 @@
   "vp": "phone",
   "tier": "phone",
   "cam": "tower",
-  "kb": 37.9,
+  "kb": 46.9,
   "idle": true,
   "level": 2,
   "dpr": 2,
   "calls": 20,
-  "tri": 89314,
+  "tri": 88644,
   "camAsked": {
    "x": -142,
    "y": -637.4,
@@ -196,10 +196,10 @@
    "h": 42.949649107339724
   },
   "blank": {
-   "mean": 38.1,
-   "sd": 23.1,
+   "mean": 48.1,
+   "sd": 21.4,
    "darkShare": 0,
-   "colours": 154
+   "colours": 202
   },
   "ok": true
  },
@@ -238,7 +238,7 @@
   "vp": "phone",
   "tier": "phone",
   "cam": "island",
-  "kb": 52.4,
+  "kb": 53.2,
   "idle": true,
   "level": 0,
   "dpr": 2,
@@ -260,10 +260,10 @@
    "h": 113.0264705509835
   },
   "blank": {
-   "mean": 33.4,
+   "mean": 34.1,
    "sd": 17.2,
    "darkShare": 0,
-   "colours": 87
+   "colours": 104
   },
   "ok": true
  },
@@ -272,12 +272,12 @@
   "vp": "phone",
   "tier": "phone",
   "cam": "region",
-  "kb": 98,
+  "kb": 105.4,
   "idle": true,
   "level": 1,
   "dpr": 2,
   "calls": 38,
-  "tri": 147512,
+  "tri": 147488,
   "camAsked": {
    "x": 48.14999999999989,
    "y": -2874.703768670411,
@@ -294,10 +294,10 @@
    "h": 76.45927372594088
   },
   "blank": {
-   "mean": 36.6,
-   "sd": 22.8,
+   "mean": 38.7,
+   "sd": 23.5,
    "darkShare": 0,
-   "colours": 104
+   "colours": 142
   },
   "ok": true
  },
@@ -306,12 +306,12 @@
   "vp": "phone",
   "tier": "phone",
   "cam": "subregion",
-  "kb": 92.2,
+  "kb": 92.5,
   "idle": true,
   "level": 2,
   "dpr": 2,
   "calls": 23,
-  "tri": 128568,
+  "tri": 127596,
   "camAsked": {
    "x": 1746.05,
    "y": -2998.3575725531728,
@@ -328,10 +328,10 @@
    "h": 54.574946901044314
   },
   "blank": {
-   "mean": 37.1,
-   "sd": 25.2,
+   "mean": 38.5,
+   "sd": 25,
    "darkShare": 0,
-   "colours": 114
+   "colours": 125
   },
   "ok": true
  },
@@ -340,12 +340,12 @@
   "vp": "phone",
   "tier": "phone",
   "cam": "low",
-  "kb": 90.4,
+  "kb": 92.5,
   "idle": true,
   "level": 2,
   "dpr": 2,
   "calls": 36,
-  "tri": 120308,
+  "tri": 119336,
   "camAsked": {
    "x": 48.15000000000033,
    "y": -2932.1354698875152,
@@ -362,10 +362,10 @@
    "h": 59.04354789832723
   },
   "blank": {
-   "mean": 37.1,
+   "mean": 37.2,
    "sd": 17.6,
    "darkShare": 0,
-   "colours": 90
+   "colours": 104
   },
   "ok": true
  },
@@ -374,12 +374,12 @@
   "vp": "phone",
   "tier": "phone",
   "cam": "high",
-  "kb": 97.1,
+  "kb": 101.8,
   "idle": true,
   "level": 2,
   "dpr": 2,
   "calls": 36,
-  "tri": 123116,
+  "tri": 122144,
   "camAsked": {
    "x": 48.15000000000022,
    "y": -2822.225426897379,
@@ -396,10 +396,10 @@
    "h": 70.50462026633977
   },
   "blank": {
-   "mean": 35.1,
-   "sd": 19.2,
+   "mean": 35.2,
+   "sd": 19,
    "darkShare": 0,
-   "colours": 96
+   "colours": 111
   },
   "ok": true
  },
@@ -408,12 +408,12 @@
   "vp": "phone",
   "tier": "phone",
   "cam": "tower",
-  "kb": 52.4,
+  "kb": 58.8,
   "idle": true,
   "level": 2,
   "dpr": 2,
   "calls": 24,
-  "tri": 151650,
+  "tri": 151788,
   "camAsked": {
    "x": 1681.5,
    "y": -3195.1,
@@ -430,10 +430,10 @@
    "h": 57.851303432770464
   },
   "blank": {
-   "mean": 39.3,
-   "sd": 26.3,
+   "mean": 44.4,
+   "sd": 25.2,
    "darkShare": 0,
-   "colours": 137
+   "colours": 170
   },
   "ok": true
  },

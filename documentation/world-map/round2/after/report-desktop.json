@@ -4,7 +4,7 @@
   "vp": "desktop",
   "tier": "desktop",
   "cam": "island",
-  "kb": 46.3,
+  "kb": 47,
   "idle": true,
   "level": 0,
   "dpr": 1,
@@ -26,10 +26,10 @@
    "h": 69.93105106223902
   },
   "blank": {
-   "mean": 32.6,
-   "sd": 10.6,
+   "mean": 33.5,
+   "sd": 10.9,
    "darkShare": 0,
-   "colours": 85
+   "colours": 95
   },
   "ok": true
  },
@@ -38,12 +38,12 @@
   "vp": "desktop",
   "tier": "desktop",
   "cam": "region",
-  "kb": 77.6,
+  "kb": 85.4,
   "idle": true,
   "level": 1,
   "dpr": 1,
   "calls": 31,
-  "tri": 157180,
+  "tri": 157044,
   "camAsked": {
    "x": 20.949999999999935,
    "y": -1079.2921778270897,
@@ -60,10 +60,10 @@
    "h": 59.90610850133771
   },
   "blank": {
-   "mean": 34.7,
-   "sd": 12.4,
+   "mean": 40.3,
+   "sd": 14,
    "darkShare": 0,
-   "colours": 87
+   "colours": 117
   },
   "ok": true
  },
@@ -72,12 +72,12 @@
   "vp": "desktop",
   "tier": "desktop",
   "cam": "subregion",
-  "kb": 56.5,
+  "kb": 62.3,
   "idle": true,
   "level": 2,
   "dpr": 1,
   "calls": 24,
-  "tri": 149405,
+  "tri": 148267,
   "camAsked": {
    "x": -373.65,
    "y": -677.5881169722708,
@@ -94,10 +94,10 @@
    "h": 42.76145465910736
   },
   "blank": {
-   "mean": 34.9,
-   "sd": 13.8,
+   "mean": 41.5,
+   "sd": 14,
    "darkShare": 0,
-   "colours": 68
+   "colours": 87
   },
   "ok": true
  },
@@ -106,12 +106,12 @@
   "vp": "desktop",
   "tier": "desktop",
   "cam": "low",
-  "kb": 94,
+  "kb": 94.8,
   "idle": true,
   "level": 2,
   "dpr": 1,
   "calls": 44,
-  "tri": 169957,
+  "tri": 168819,
   "camAsked": {
    "x": 20.94999999999982,
    "y": -1126.284978218561,
@@ -128,10 +128,10 @@
    "h": 49.923864011729734
   },
   "blank": {
-   "mean": 35.5,
-   "sd": 12.6,
+   "mean": 35.8,
+   "sd": 12.7,
    "darkShare": 0,
-   "colours": 78
+   "colours": 88
   },
   "ok": true
  },
@@ -140,12 +140,12 @@
   "vp": "desktop",
   "tier": "desktop",
   "cam": "high",
-  "kb": 62.3,
+  "kb": 67.7,
   "idle": true,
   "level": 2,
   "dpr": 1,
   "calls": 29,
-  "tri": 149528,
+  "tri": 148390,
   "camAsked": {
    "x": 20.950000000000045,
    "y": -1017.1358652339959,
@@ -162,10 +162,10 @@
    "h": 51.636791420249665
   },
   "blank": {
-   "mean": 32.3,
-   "sd": 11.2,
+   "mean": 33.2,
+   "sd": 11.6,
    "darkShare": 0,
-   "colours": 71
+   "colours": 83
   },
   "ok": true
  },
@@ -174,12 +174,12 @@
   "vp": "desktop",
   "tier": "desktop",
   "cam": "tower",
-  "kb": 47.3,
+  "kb": 55.2,
   "idle": true,
   "level": 2,
   "dpr": 1,
   "calls": 25,
-  "tri": 143149,
+  "tri": 142235,
   "camAsked": {
    "x": -142,
    "y": -637.4,
@@ -196,10 +196,10 @@
    "h": 42.82376460236566
   },
   "blank": {
-   "mean": 35.6,
-   "sd": 16,
+   "mean": 41.8,
+   "sd": 15.6,
    "darkShare": 0,
-   "colours": 111
+   "colours": 138
   },
   "ok": true
  },
@@ -238,7 +238,7 @@
   "vp": "desktop",
   "tier": "desktop",
   "cam": "island",
-  "kb": 52.7,
+  "kb": 53.4,
   "idle": true,
   "level": 0,
   "dpr": 1,
@@ -260,10 +260,10 @@
    "h": 112.61114980644743
   },
   "blank": {
-   "mean": 32.6,
-   "sd": 10.3,
+   "mean": 33.5,
+   "sd": 10.7,
    "darkShare": 0,
-   "colours": 69
+   "colours": 81
   },
   "ok": true
  },
@@ -272,12 +272,12 @@
   "vp": "desktop",
   "tier": "desktop",
   "cam": "region",
-  "kb": 131.1,
+  "kb": 140.1,
   "idle": true,
   "level": 1,
   "dpr": 1,
   "calls": 38,
-  "tri": 275575,
+  "tri": 275543,
   "camAsked": {
    "x": 48.150000000000155,
    "y": -3269.257373130328,
@@ -294,10 +294,10 @@
    "h": 80.23700190081763
   },
   "blank": {
-   "mean": 37.3,
-   "sd": 15.7,
+   "mean": 43.1,
+   "sd": 17.3,
    "darkShare": 0,
-   "colours": 87
+   "colours": 116
   },
   "ok": true
  },
@@ -306,12 +306,12 @@
   "vp": "desktop",
   "tier": "desktop",
   "cam": "subregion",
-  "kb": 75,
+  "kb": 76.4,
   "idle": true,
   "level": 2,
   "dpr": 1,
   "calls": 25,
-  "tri": 189559,
+  "tri": 188421,
   "camAsked": {
    "x": 1746.0500000000002,
    "y": -3056.2717448837366,
@@ -328,10 +328,10 @@
    "h": 54.80860747490169
   },
   "blank": {
-   "mean": 34.2,
-   "sd": 17.7,
+   "mean": 35.7,
+   "sd": 17.8,
    "darkShare": 0,
-   "colours": 86
+   "colours": 89
   },
   "ok": true
  },
@@ -340,12 +340,12 @@
   "vp": "desktop",
   "tier": "desktop",
   "cam": "low",
-  "kb": 109.4,
+  "kb": 110,
   "idle": true,
   "level": 2,
   "dpr": 1,
   "calls": 39,
-  "tri": 226419,
+  "tri": 225281,
   "camAsked": {
    "x": 48.150000000000055,
    "y": -3479.154929585294,
@@ -362,10 +362,10 @@
    "h": 65.03663428205982
   },
   "blank": {
-   "mean": 37,
+   "mean": 37.1,
    "sd": 13.1,
    "darkShare": 0,
-   "colours": 66
+   "colours": 71
   },
   "ok": true
  },
@@ -374,12 +374,12 @@
   "vp": "desktop",
   "tier": "desktop",
   "cam": "high",
-  "kb": 96.5,
+  "kb": 99.1,
   "idle": true,
   "level": 2,
   "dpr": 1,
   "calls": 32,
-  "tri": 180145,
+  "tri": 179007,
   "camAsked": {
    "x": 48.15000000000009,
    "y": -3037.1753292974145,
@@ -396,10 +396,10 @@
    "h": 56.10591256901262
   },
   "blank": {
-   "mean": 33.9,
+   "mean": 34,
    "sd": 13.4,
    "darkShare": 0,
-   "colours": 74
+   "colours": 77
   },
   "ok": true
  },
@@ -408,12 +408,12 @@
   "vp": "desktop",
   "tier": "desktop",
   "cam": "tower",
-  "kb": 44.1,
+  "kb": 49.3,
   "idle": true,
   "level": 2,
   "dpr": 1,
   "calls": 26,
-  "tri": 203357,
+  "tri": 203765,
   "camAsked": {
    "x": 1681.5,
    "y": -3195.1,
@@ -430,10 +430,10 @@
    "h": 57.930660119845754
   },
   "blank": {
-   "mean": 34.8,
-   "sd": 16.8,
+   "mean": 39,
+   "sd": 16.2,
    "darkShare": 0,
-   "colours": 106
+   "colours": 133
   },
   "ok": true
  },
