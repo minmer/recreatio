@@ -56,7 +56,7 @@ export const BANK = 0.09;
  */
 export const MARGIN_K = 0.55;
 /** A soft stretch runs out over SOFT_RUN x its drop (world units), at most SOFT_MAX_K spacings: a gentle slope, never a wall. */
-export const SOFT_RUN = 2.6, SOFT_MAX_K = 2.2;
+export const SOFT_RUN = 2.2, SOFT_MAX_K = 1.8;
 /** Where along the coast a cliff stands (0 soft … 1 cliff): seeded value noise over ~2.5 tower spacings, sharpened. */
 export function coastCharacter(seed: number, spacing: number): (x: number, y: number) => number {
   const nz = noiseOf(seed * 7 + 13, 2.5 * Math.max(20, spacing));
@@ -442,7 +442,11 @@ export function terrainOf(g: LandGrid, reliefGrid: M3Relief | null, feetDiscs: r
   for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
     const k = j * nx + i;
     const d = depth[k]!;
-    const x = g.x0 + i * step, y = g.y0 + j * step, mask = coastMask(d, g.wide?.[k] ?? g.margin ?? 0, coastSharp(x, y), S * RELIEF_REACH);
+    /* Where the margin is wider than plain (a soft stretch, or the blurred edge of one) the slope is soft whatever the character says:
+       a wide margin never ends in a cliff at the water. */
+    const M = g.margin ?? 0, w = g.wide?.[k] ?? M;
+    const sc = coastSharp(g.x0 + i * step, g.y0 + j * step) * (1 - smooth(M * 1.02, M * 1.5, w));
+    const x = g.x0 + i * step, y = g.y0 + j * step, mask = coastMask(d, w, sc, S * RELIEF_REACH);
     relief[k] = reliefSample(reliefGrid, x, y, 'h') * mask;
     massif[k] = reliefGrid === null ? 0 : reliefSample(reliefGrid, x, y, 'm') * mask + bankOf(d);
   }

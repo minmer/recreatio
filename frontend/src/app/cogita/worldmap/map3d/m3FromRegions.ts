@@ -466,8 +466,10 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   const ownership = F === undefined ? undefined : ownOf(F, scene, layer.owner);
   const box: Box = o.island.box;
   const focusBox = o.focus === null ? null : boxes.get(o.focus) ?? null;
-  /* Point 9: a walker per story with towers in this view (at most the desktop's number; the phone draws fewer). */
-  const walkers = station ? [] : walkersOf(layer.routes, focusBox, 'desktop');
+  /* Point 9: a walker per story with towers in this view — the focused region and about half its size round it, what the camera
+     shows (at most the desktop's number; the phone draws fewer). */
+  const seen: Box | null = focusBox === null ? null : (() => { const e = 0.5 * Math.max(focusBox[2] - focusBox[0], focusBox[3] - focusBox[1]); return [focusBox[0] - e, focusBox[1] - e, focusBox[2] + e, focusBox[3] + e]; })();
+  const walkers = station ? [] : walkersOf(layer.routes, seen, 'desktop');
   return {
     hash: o.island.hash, ...(o.island.shape === undefined ? {} : { shape: o.island.shape }), box, level, focus: o.focus, focusBox, palette: pal,
     land: g.land, ...(g.territory.length === 0 ? {} : { territory: g.territory }), beach: BEACH, relief, reliefAmp: relief === null ? 0 : relief.ampRef,

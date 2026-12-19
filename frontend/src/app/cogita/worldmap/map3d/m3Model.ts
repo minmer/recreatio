@@ -40,7 +40,7 @@ export const hubRise = (h: Pick<M3Hub, 'rank'>): number => 0.7 + 1.6 * (hubShape
  * Feedback 2026-12-19 (phone, point 7) — THE DIAMOND over every hub's core (the chosen one too): a gem `h` high, `gap` above the
  * core, turning slowly (SPIN rad/s; still with reduced motion). Its top is the hub's pick proxy's top (the same radius: no bigger hit).
  */
-export const HUB_GEM = { gap: 1.4, h: 4.6, spin: 0.55 } as const;
+export const HUB_GEM = { gap: 1.2, h: 8, spin: 0.55 } as const;
 export const hubGemBase = (h: Pick<M3Hub, 'rank' | 'level' | 'group'>): number => hubRise(h) - 0.2 + hubCoreH(h) + HUB_GEM.gap;
 /** The plaza reaches a little past the ring the satellites stand on. */
 export const hubPlaza = (h: Pick<M3Hub, 'ring'>): number => h.ring + 4;

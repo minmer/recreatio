@@ -1202,7 +1202,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const whose = whoseOf(learner);
   const progressRetry = learnerStatus?.retry ?? undefined;
   const loadLayer: ReactNode = (!gateOpen || leaving) && running === null ? (
-    <WorldLoading id={loadKey} facts={loadFacts} whose={whose} mode="over" leaving={gateOpen} actions={loadActions} {...(progressRetry === undefined ? {} : { retry: { progress: progressRetry } })} />
+    <WorldLoading id={loadKey} facts={loadFacts} whose={whose} mode="over" leaving={gateOpen} actions={gateOpen ? null : loadActions} {...(progressRetry === undefined ? {} : { retry: { progress: progressRetry } })} />
   ) : null;
   const nowPhase = phases.find((p) => p.status === 'now' || p.status === 'failed');
   const loadStrip: ReactNode = loadRun && running !== null ? (

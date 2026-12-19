@@ -155,7 +155,7 @@ export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
         core.setMatrix(nc, place(m, h.x, h.y, top - 0.2, cr, ch, cr));
         core.set('aCol', nc, ...rgb01(hf(mixRgb(mixRgb(pal.land, R.structure, 0.9), R.knowledge, 0.15 + 0.85 * k))), (sel ? 0.35 : 0.15) + 0.7 * k); nc += 1;
         /* Point 7: the gem — the choice colour on the chosen hub, else the core's (brighter with conquest); dim with the hub. */
-        const gr = Math.max(1.2, cr * 0.7);
+        const gr = Math.max(2.4, cr * 1.2);
         gem.setMatrix(ne, place(m, h.x, h.y, f + hubGemBase(h), gr, HUB_GEM.h, gr, spin + hi * 0.7));
         gem.set('aCol', ne, ...rgb01(hf(sel ? R.choice : mixRgb(R.structure, R.knowledge, 0.35 + 0.65 * k))), sel ? 0.6 : 0.35 + 0.4 * k); ne += 1;
         if (h.intro !== null) {

@@ -159,7 +159,7 @@ if (findBrowser() === null) {
   check('7 second visit: no layer, or one only for what really reloads (the map, the picture)', !shownAgain || nowAgain.every((id) => id === 'draw' || id === 'map' || id === 'progress'), true);
 
   /* 7 — a fast load: no layer at all. */
-  /* (Before the 600-tower world: its software-GL compile keeps the shared GPU process busy, and a page opened right after it waits for a context.) */
+  /* (The 600-tower world comes last: its software-GL compile keeps the shared GPU process busy, and a page opened right after it waits for a context.) */
   await api.open('w=gospels&store=0&cards=0&code=0&learner=0&gfx=simple', 300);
   check('7 a fast load opens the gate', await gateOpen(), true);
   await api.sleep(600);
@@ -169,6 +169,27 @@ if (findBrowser() === null) {
   const fastOpen = at(tl3, 'gate:open'), fastLayer = at(tl3, 'layer:1');
   console.log(`     fast: gate open at ${fastOpen} ms, layer ${fastLayer === null ? 'never shown' : `shown at ${fastLayer} ms`}`);
   check('7 a fast load never shows the layer before 300 ms (under 300 ms: never at all)', fastOpen !== null && (fastLayer === null || (fastLayer >= 290 && fastOpen >= 290)), true);
+
+  /* 8 — errors and their retry. */
+  for (const [fail, phase] of [['store', 'world'], ['cards', 'world'], ['progress', 'progress'], ['code', 'map']]) {
+    await api.open(`w=gospels&store=300&cards=300&code=300&learner=300&fail=${fail}`, 100);
+    const shown = await api.until(`document.querySelector('[data-world-load-phase="${phase}"][data-world-load-status="failed"] [data-world-load-retry]') !== null`, 60000);
+    check(`8 fail=${fail}: the ${phase} phase says it failed and offers a retry`, shown, true);
+    if (fail === 'progress') await shot('8-error-progress');
+    await api.eval(`document.querySelector('[data-world-load-retry="${phase}"]').click()`);
+    check(`8 fail=${fail}: after the retry the world loads`, await gateOpen(), true);
+  }
+
+  /* Screenshots only: every phase on a slow load (SHOTS=<dir>), one in the dark look. */
+  if (SHOTS !== null) {
+    await api.open('w=gospels&store=4000&cards=1500&code=2500&learner=3000', 100);
+    for (const [phase, name] of [['world', '1-world'], ['map', '2-map'], ['progress', '3-progress'], ['draw', '4-draw']]) {
+      if (await api.until(`document.querySelector('[data-world-loading-visible="1"] [data-world-load-phase="${phase}"][data-world-load-status="now"]') !== null`, 30000)) await shot(`${name}`);
+    }
+    if (await api.until(`document.querySelector('[data-world-loading-review]') !== null`, 60000)) await shot('5-review-offered');
+    await api.open('w=gospels&store=2500&cards=300&code=200&learner=300&dark=1', 100);
+    if (await api.until(`document.querySelector('[data-world-loading="world"][data-world-loading-visible="1"] [data-world-load-fraction]') !== null`, 10000)) await shot('dark-1-world');
+  }
 
   /* 6 — the review while the world loads (a 600-tower world: the 3D map takes long). */
   await api.open('w=600&store=300&cards=300&code=200&learner=300&due=0.6', 300);
@@ -210,23 +231,13 @@ if (findBrowser() === null) {
   await api.eval(`document.querySelector('[data-world-menu]')?.click()`);
   await shot('6-back-on-map');
 
-  /* 8 — errors and their retry. */
-  for (const [fail, phase] of [['store', 'world'], ['cards', 'world'], ['progress', 'progress'], ['code', 'map']]) {
-    await api.open(`w=gospels&store=300&cards=300&code=300&learner=300&fail=${fail}`, 100);
-    const shown = await api.until(`document.querySelector('[data-world-load-phase="${phase}"][data-world-load-status="failed"] [data-world-load-retry]') !== null`, 20000);
-    check(`8 fail=${fail}: the ${phase} phase says it failed and offers a retry`, shown, true);
-    if (fail === 'progress') await shot('8-error-progress');
-    await api.eval(`document.querySelector('[data-world-load-retry="${phase}"]').click()`);
-    check(`8 fail=${fail}: after the retry the world loads`, await gateOpen(), true);
-  }
-
   /* Phone size: the layer and the review on a small screen. */
   await api.size(390, 844, true);
   await api.open('w=600&store=2500&cards=300&code=200&learner=300', 300);
   await api.until(`document.querySelector('[data-world-load-phase="world"] [data-world-load-fraction]') !== null`, 10000);
   await api.sleep(400);
   await shot('phone-1-world');
-  if (await api.until(`document.querySelector('[data-world-loading-review]') !== null`, 60000)) await shot('phone-2-review-offered');
+  if (await api.until(`document.querySelector('[data-world-gate="closed"] [data-world-loading-review]') !== null`, 60000)) await shot('phone-2-review-offered');
   await api.size(1280, 860);
   const problems = api.problems.filter((p) => !/Failed to fetch|NetworkError|ERR_|net::|api\/|404|\(harness\)/.test(p));
   check('no page errors', problems.slice(0, 5), []);
