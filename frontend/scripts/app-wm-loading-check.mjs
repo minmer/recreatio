@@ -158,6 +158,18 @@ if (findBrowser() === null) {
   const shownAgain = tl2.some((e) => e.what === 'layer:1');
   check('7 second visit: no layer, or one only for what really reloads (the map, the picture)', !shownAgain || nowAgain.every((id) => id === 'draw' || id === 'map' || id === 'progress'), true);
 
+  /* 7 — a fast load: no layer at all. */
+  /* (Before the 600-tower world: its software-GL compile keeps the shared GPU process busy, and a page opened right after it waits for a context.) */
+  await api.open('w=gospels&store=0&cards=0&code=0&learner=0&gfx=simple', 300);
+  check('7 a fast load opens the gate', await gateOpen(), true);
+  await api.sleep(600);
+  await api.sleep(300);
+  const tl3 = await timeline();
+  console.log('     fast:', tl3.map((e) => `${e.at} ${e.what}`).join(' · '));
+  const fastOpen = at(tl3, 'gate:open'), fastLayer = at(tl3, 'layer:1');
+  console.log(`     fast: gate open at ${fastOpen} ms, layer ${fastLayer === null ? 'never shown' : `shown at ${fastLayer} ms`}`);
+  check('7 a fast load never shows the layer before 300 ms (under 300 ms: never at all)', fastOpen !== null && (fastLayer === null || (fastLayer >= 290 && fastOpen >= 290)), true);
+
   /* 6 — the review while the world loads (a 600-tower world: the 3D map takes long). */
   await api.open('w=600&store=300&cards=300&code=200&learner=300&due=0.6', 300);
   const clicked = await api.until(`(() => { const b = document.querySelector('[data-world-loading-review]'); if (b === null) return false; const h = document.querySelector('[data-world-gate]'); window.__lh.offer = { n: Number(b.dataset.worldLoadingReview), due: Number(h.dataset.worldDue), gate: h.dataset.worldGate, phases: [...document.querySelectorAll('[data-world-load-phase]')].map((e) => e.dataset.worldLoadPhase + ':' + e.dataset.worldLoadStatus), canvas: !!h.querySelector('[data-world-canvas]') }; const c = h.querySelector('[data-world-canvas]'); if (c) c.__harnessMark = 1; b.click(); return true; })()`, 60000);
@@ -197,17 +209,6 @@ if (findBrowser() === null) {
   check('6 … and the menu’s „Do powtórki" shows the map’s new count', await api.until(`(document.querySelector('[data-world-mode="due"]')?.textContent ?? '').includes('(${back.due})')`, 3000), true);
   await api.eval(`document.querySelector('[data-world-menu]')?.click()`);
   await shot('6-back-on-map');
-
-  /* 7 — a fast load: no layer at all. */
-  await api.open('w=gospels&store=0&cards=0&code=0&learner=0&gfx=simple', 300);
-  check('7 a fast load opens the gate', await gateOpen(), true);
-  await api.sleep(600);
-  await api.sleep(300);
-  const tl3 = await timeline();
-  console.log('     fast:', tl3.map((e) => `${e.at} ${e.what}`).join(' · '));
-  const fastOpen = at(tl3, 'gate:open'), fastLayer = at(tl3, 'layer:1');
-  console.log(`     fast: gate open at ${fastOpen} ms, layer ${fastLayer === null ? 'never shown' : `shown at ${fastLayer} ms`}`);
-  check('7 a fast load never shows the layer before 300 ms (under 300 ms: never at all)', fastOpen !== null && (fastLayer === null || (fastLayer >= 290 && fastOpen >= 290)), true);
 
   /* 8 — errors and their retry. */
   for (const [fail, phase] of [['store', 'world'], ['cards', 'world'], ['progress', 'progress'], ['code', 'map']]) {
