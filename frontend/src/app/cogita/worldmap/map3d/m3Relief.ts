@@ -200,20 +200,29 @@ export function slopeStrips(h: Float32Array, lab: Int32Array, nx: number, ny: nu
       if (j < ny - 1) { visit(k, k + nx); if (i < nx - 1) visit(k, k + nx + 1); if (i > 0) visit(k, k + nx - 1); }
     }
   }
-  /* The keeps: their field's height on their flat, falling off at the strip's slope (never a wall at a tower). */
-  for (const [x, y, r] of keep) {
-    const Hk = ownAt(x, y);
+  /*
+    The keeps: around everything that stands (seats, hubs, buildings) the ground stays within its own field's height ± the strip's
+    slope from the edge of its flat — a higher neighbour field is cut down, a lower one lifted, near it (by exception the strip lies
+    in the lower field there). Each cell answers to its NEAREST keep (by distance past its flat), so where two things of very
+    different height stand too close for the whole climb the rest of it is a cliff half-way between them — never at either.
+  */
+  const near = new Float64Array(n).fill(Infinity), who = new Int32Array(n).fill(-1), Hks = keep.map(([x, y]) => ownAt(x, y));
+  keep.forEach(([x, y, r], q) => {
     const R = r + Wc;
     const i0 = Math.max(0, Math.floor((x - R - box[0]) / cell)), i1 = Math.min(nx - 1, Math.ceil((x + R - box[0]) / cell));
     const j0 = Math.max(0, Math.floor((y - R - box[1]) / cell)), j1 = Math.min(ny - 1, Math.ceil((y + R - box[1]) / cell));
     for (let j = j0; j <= j1; j += 1) for (let i = i0; i <= i1; i += 1) {
       const k = j * nx + i;
       if (lab[k]! < 0 && lab[k] !== -2) continue;
-      const d = Math.hypot(box[0] + i * cell - x, box[1] + j * cell - y);
-      const cone = Hk - L * Math.max(0, d - r);
-      const v = Math.min(h[k]!, cone);
-      if (v > out[k]!) out[k] = v;
+      const e = Math.hypot(box[0] + i * cell - x, box[1] + j * cell - y) - r;
+      if (e < Wc && e < near[k]!) { near[k] = e; who[k] = q; }
     }
+  });
+  for (let k = 0; k < n; k += 1) {
+    const q = who[k]!;
+    if (q < 0) continue;
+    const Hk = Hks[q]!, room = L * Math.max(0, near[k]!);
+    out[k] = Math.max(Hk - room, Math.min(Hk + room, out[k]!));
   }
   /* One light blur over the land (the sea's cells keep 0). */
   const b = boxBlur(out, nx, ny, 1);

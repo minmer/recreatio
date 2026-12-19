@@ -1,0 +1,387 @@
+/**
+ * Feedback 2026-12-19 (phone) — THE MAP'S PHONE POINTS, without a browser:
+ *   1  two-finger tilt: fingers UP tilt towards the horizon, DOWN back to top-down; a vertical parallel drag is told as tilt even
+ *      when the fingers' events come one at a time; a pinch, a twist or one finger alone are not;
+ *   3  sub-region variants: the chosen region's children differ from every neighbouring child (OKLab ΔE ≥ VARIANT_DE) and stay in
+ *      the family (hue within a few degrees);
+ *   5  the touch tooltip is pinned: a finger moving never moves its anchor, the tapped thing's place does; the mouse is followed;
+ *   6  the prerequisites bar: conquered / all direct prerequisites, the same numbers as the world;
+ *   7  a turning gem on every hub: one per hub in the drawn kit, the hub's pick proxy reaching its top with the hub's own radius;
+ *   8  tower walkers start only from towers not yet conquered; the four-sphere person moves its feet while walking;
+ *   9  story walkers: through the towers of their story, on their way at any time, standing at the first tower with reduced motion,
+ *      at most WALKER_MAX per device;
+ *  10  the coastal margin: no tower, hub, pad or line in it, a tap there is the water's (one level up), soft and cliff stretches
+ *      both present (from the island's seed), the island's growth from the margin stated;
+ *  11  slope strips: no slope steeper than 45° within a tower's footprint + 4 units (a third of the terrain grid's step); the spacing
+ *      rule (NEAR_D / FAR_D) holds as without the slope room, the mean neighbour distance within 2 %; the growth of the island's own land (gospelsShaped, 86 towers) stated.
+ *
+ *   node scripts/app-wm-feedback2-check.mjs
+ */
+globalThis.BroadcastChannel = undefined;
+import { build } from 'esbuild';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const workspace = await mkdtemp(join(tmpdir(), 'app-wm-feedback2-'));
+const entry = `
+export * as Model from './map3d/m3Model';
+export * as Cam from './map3d/m3Camera';
+export * as Gesture from './map3d/m3Gesture';
+export * as Relief from './map3d/m3Relief';
+export * as Terrain from './map3d/m3Terrain';
+export * as Walkers from './map3d/m3Walkers';
+export * as Tip from './regions/rgTip';
+export * as Effort from './regions/rgEffort';
+export * as From from './map3d/m3FromRegions';
+export * as Place from './regions/rgPlace';
+export { createHubs } from './map3d/gl/models/hub';
+export { personSpheres } from './map3d/gl/models/figure';
+export { Group } from 'three';
+import { generatedWorld, fakeLearner, gospelsShaped } from './wmFixtures';
+import { readWorld } from './wmGraph';
+import { linesOf } from './wmLines';
+import { stateOf } from './wmState';
+import { sceneOf } from './wmScene';
+import { oklch } from './wmColors';
+import { mapPalette } from './wmDaylight';
+import { dueOf, readyNow } from './wmViews';
+import { rgInputOf } from './regions/rgBuild';
+import { islandOf, islandFresh } from './regions/rgIsland';
+import { islandAnchors, islandExtent, regionLayerOf, topIndexOf, viewScene } from './regions/rgView';
+import { layersOf, routesInput } from './regions/rgLayers';
+import { readMapHints } from './regions/rgHints';
+import { regionProgress, towerLook } from './regions/rgLenses';
+import { RG_COLOURS } from './regions/MapView';
+import { map3DInputOf } from './map3d/m3FromRegions';
+
+/** The gospels-shaped fixture's island, built fresh (with or without the slope room, by globalThis.__rgSlopes). */
+export function gospelsIsland() {
+  const c = gospelsShaped();
+  const world = readWorld(c.world);
+  const lines = linesOf(world, c.world.flows);
+  return islandFresh(world, lines, rgInputOf(world, () => undefined, readMapHints(c.mapHints)), []);
+}
+
+/** The synthetic world of the 3D checks with stories (episodes) through several towers; know: 'none' | 'mixed'. */
+export function synthetic(NP, know, fresh = false) {
+  const raw = generatedWorld({ places: NP, stories: 6, seed: 5 });
+  const subs = ['Gazy', 'Woda', 'Kwasy', 'Sole', 'Tlenki', 'Skały'];
+  const areas = [
+    { id: 'dz/nieorg', kinds: ['dziedzina'], label: 'Nieorganiczne', refs: [] },
+    { id: 'dz/org', kinds: ['dziedzina'], label: 'Budowa materii', refs: [] },
+    ...subs.map((name, i) => ({ id: 'dz/s' + i, kinds: ['dziedzina'], label: name, refs: [{ field: 'nad', to: 'dz/nieorg', structure: 'up' }] }))
+  ];
+  const entries = raw.entries.map((e) => {
+    if (!/^p\\d+$/.test(e.id)) return e;
+    const i = Number(e.id.slice(1));
+    const cut = Math.round(NP * 2 / 3); const to = i < cut ? 'dz/s' + Math.min(5, Math.floor(i / (cut / 6))) : 'dz/org';
+    return { ...e, label: 'Wieża ' + i, refs: [...e.refs, { field: 'dziedzina', to, structure: 'up' }] };
+  });
+  const input = { ...raw, entries: [...entries, ...areas] };
+  const world = readWorld(input);
+  const lines = linesOf(world, input.flows);
+  /* 'mixed': every tower but each third fully known (conquered), the rest untouched. */
+  const known = {}, levels = {};
+  if (know !== 'none') [...world.places.values()].forEach((p, i) => { if (i % 3 !== 2) { levels[p.id] = 3; for (const c of p.cards ?? []) known[c] = 3; } });
+  const state = stateOf(world, lines, fakeLearner({ knowness: known, levels }), { levels: 3, knownShare: 0.8 });
+  const hints = readMapHints({});
+  const P = (i) => 'p' + Math.min(NP - 1, i);
+  const episodes = [0, 1, 2, 3, 4, 5].map((s) => ({ id: 'ep' + s, name: 'Opowieść ' + s, parts: [{ id: 'a', name: 'A', towers: [P(s * 9 + 1), P(s * 9 + 2), P(s * 9 + 4), P(s * 9 + 7)] }], checkpoints: [], towers: [] }));
+  const layerInput = { hints, isTower: (id) => world.places.has(id), needs: (id) => world.places.get(id)?.needs ?? [], episodes, labs: [], paths: [], lessons: [] };
+  const uni = routesInput(layerInput);
+  const layers = layersOf({ ...uni.input, conquered: (id) => state.places.get(id)?.conquered === true });
+  const island = (fresh ? islandFresh : islandOf)(world, lines, rgInputOf(world, () => undefined, hints), islandAnchors(layersOf(uni.input)));
+  const map = island.map;
+  const topIndex = topIndexOf(map);
+  const hue = (key) => RG_COLOURS[(topIndex.get(key) ?? 0) % RG_COLOURS.length];
+  const looks = new Map([...map.towers.keys()].map((id) => [id, towerLook(state.places.get(id), dueOf(state, id).length)]));
+  const look = (id) => looks.get(id) ?? 'new';
+  const conquered = (id) => state.places.get(id)?.conquered === true;
+  const extent = islandExtent(island);
+  const base = sceneOf(world, lines, state, island.geometry, { placeColour: hue, lineColour: new Map(), fallback: oklch(0.5, 0.05, 250) });
+  const order = new Map(world.order.map((id, i) => [id, i]));
+  const palette = mapPalette('light', 12);
+  const needsOf = (id) => world.places.get(id)?.needs ?? [];
+  const input3 = (at, tower = null) => {
+    const scene = viewScene(base, island, extent, lines, tower);
+    const layer = regionLayerOf({
+      island, lines, at, tower, lens: 'map', activeLine: null, isFlow: false, stageSet: null, layers, item: null, conquered, topIndex, hue, order,
+      progress: (key) => regionProgress(map.nodes.get(key).towers, look, conquered), regionName: (key) => [map.nodes.get(key).name ?? key],
+      sub: (x) => x.pct + '%', anchorName: (id) => id, look, ready: (id) => readyNow(state, id), towerLabel: (id) => id,
+      needsOf, buildsOf: (id) => world.places.get(id)?.builds ?? [], begun: (id) => look(id) !== 'new'
+    });
+    return { layer, inp: map3DInputOf({ island, layer, scene, palette, heightScale: 1, pillarWidth: 1, focus: at, chosen: tower, goal: null }) };
+  };
+  return { world, island, map, input3, conquered, needsOf, layers };
+}
+`;
+await build({
+  stdin: { contents: entry, resolveDir: resolve('src/app/cogita/worldmap'), loader: 'ts', sourcefile: 'feedback2-entry.ts' }, bundle: true, format: 'esm', platform: 'node',
+  outfile: join(workspace, 'fb2.js'), logLevel: 'error', jsx: 'automatic',
+  loader: { '.css': 'empty', '.json': 'json', '.png': 'empty', '.svg': 'empty', '.woff2': 'empty' },
+  define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }
+});
+const X = await import(pathToFileURL(join(workspace, 'fb2.js')).href);
+const { Model, Gesture, Terrain, Walkers, Tip, Effort, From } = X;
+
+let failed = 0, passed = 0;
+const check = (name, ok, detail = '') => { if (ok) passed += 1; else failed += 1; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? ` — ${detail}` : ''}`); };
+const info = (s) => console.log(`info ${s}`);
+const f = (x, y) => ({ x, y });
+
+/* -- 1: two-finger tilt ------------------------------------------------------------------------------------------------------- */
+{
+  const a0 = f(300, 500), b0 = f(500, 500);
+  /* Pointer events come one finger at a time: the first finger moved, the second not yet. */
+  const wait = Gesture.twoModeOf(a0, b0, f(300, 488), b0);
+  const both = Gesture.twoModeOf(a0, b0, f(300, 488), f(500, 487));
+  const slanted = Gesture.twoModeOf(a0, b0, f(303, 480), f(497, 482));
+  const pinch = Gesture.twoModeOf(a0, b0, f(285, 500), f(515, 500));
+  const twist = Gesture.twoModeOf(a0, b0, f(300, 512), f(500, 488));
+  const alone = Gesture.twoModeOf(a0, b0, f(330, 470), b0);
+  const pan = Gesture.twoModeOf(a0, b0, f(330, 500), f(530, 500));
+  check(`1 · recognition: one finger moved first → wait (${wait}); both up together → tilt (${both}); slightly slanted → tilt (${slanted}); pinch ${pinch}, twist ${twist}, one finger alone 42 px ${alone}, sideways pan ${pan} → free`,
+    wait === null && both === 'tilt' && slanted === 'tilt' && pinch === 'free' && twist === 'free' && alone === 'free' && pan === 'free');
+  const cam = { x: 0, y: 0, h: 0, dist: 800, yaw: 0, tilt: 0.9 };
+  const P = [0, 0, 0], vp = { w: 800, h: 600, dpr: 1 }, L = { minDist: 50, maxDist: 5000, islandDist: 2000, minTilt: 0.2, maxTilt: 1.5 };
+  const up = Gesture.twoFinger(cam, vp, 1000, L, P, 'tilt', a0, b0, f(300, 440), f(500, 440));
+  const down = Gesture.twoFinger(cam, vp, 1000, L, P, 'tilt', a0, b0, f(300, 560), f(500, 560));
+  check(`1 · direction (Google Maps): fingers up → towards the horizon (tilt ${cam.tilt.toFixed(2)} → ${up.tilt.toFixed(2)}), down → towards top-down (${down.tilt.toFixed(2)})`, up.tilt < cam.tilt && down.tilt > cam.tilt);
+}
+
+/* -- 5: the touch tooltip's anchor --------------------------------------------------------------------------------------------- */
+{
+  let p = Tip.tipPointer(null, { kind: 'down', x: 100, y: 100, touch: true });
+  const afterDown = p;
+  p = Tip.tipPointer(p, { kind: 'move', x: 180, y: 140, touch: true });
+  const afterPan = p;
+  p = Tip.tipPointer(p, { kind: 'pin', x: 160, y: 130, touch: true });
+  const afterPin = p;
+  let q = Tip.tipPointer(null, { kind: 'move', x: 50, y: 60, touch: false });
+  q = Tip.tipPointer(q, { kind: 'pin', x: 300, y: 300, touch: true });
+  check(`5 · tooltip anchor: a finger down sets it (${afterDown.x},${afterDown.y}); its pan leaves it (${afterPan.x},${afterPan.y}); the tapped thing's place moves it (${afterPin.x},${afterPin.y}); the mouse is followed and a pin never moves a mouse tooltip (${q.x},${q.y})`,
+    afterDown.x === 100 && afterPan.x === 100 && afterPan.y === 100 && afterPin.x === 160 && afterPin.y === 130 && q.x === 50 && q.y === 60);
+}
+
+for (const NP of [86, 600]) {
+  const S = X.synthetic(NP, 'mixed');
+  const { map, island, conquered, needsOf } = S;
+  const leafKey = [...map.nodes.values()].find((n) => n.children.length === 0 && n.parent !== null)?.key;
+
+  /* -- 3: variants ----------------------------------------------------------------------------------------------------------- */
+  {
+    let pairs = 0, bad = 0, minDE = Infinity, maxHue = 0, focuses = 0;
+    const why = [];
+    for (const n of map.nodes.values()) {
+      if (n.children.length < 2) continue;
+      focuses += 1;
+      const { inp } = S.input3(n.key);
+      const byKey = new Map(inp.regions.map((r) => [r.key, r]));
+      const childOf = (leaf) => { let k = leaf; for (let g = 0; g < 16 && k != null; g += 1) { const up = map.nodes.get(k)?.parent ?? null; if (up === n.key) return k; k = up; } return null; };
+      const near = From.childNeighbours(inp.fields, childOf);
+      const fam = From.toOklch(byKey.get(n.key).hue)[2];
+      for (const c of n.children) {
+        const h = From.toOklch(byKey.get(c).hue)[2];
+        maxHue = Math.max(maxHue, Math.abs(((h - fam + 540) % 360) - 180));
+        for (const o of near.get(c) ?? []) {
+          if (o < c) continue;
+          pairs += 1;
+          const d = From.deltaE(byKey.get(c).tint, byKey.get(o).tint);
+          minDE = Math.min(minDE, d);
+          if (d < From.VARIANT_DE - 1e-9) { bad += 1; why.push(`${c}/${o} ${d.toFixed(3)}`); }
+        }
+      }
+    }
+    check(`3 · ${NP}: chosen region → neighbouring children differ (${pairs} pairs over ${focuses} regions, min ΔE ${minDE.toFixed(3)} ≥ ${From.VARIANT_DE}); every child in its family (hue within ${maxHue.toFixed(1)}° of the region's)`, pairs > 0 && bad === 0 && maxHue <= 16, why.slice(0, 5).join('; '));
+  }
+
+  /* -- 6: prerequisites bar -------------------------------------------------------------------------------------------------- */
+  {
+    let ok = true, sample = '';
+    for (const id of [...map.towers.keys()].slice(0, 60)) {
+      const p = Effort.prereqOf(needsOf(id), conquered);
+      const want = new Set(needsOf(id));
+      const done = [...want].filter((x) => conquered(x)).length;
+      if (p.total !== want.size || p.done !== done || p.done > p.total) ok = false;
+      if (sample === '' && p.total > 1 && p.done > 0) sample = `${id}: ${p.done}/${p.total}`;
+    }
+    check(`6 · ${NP}: the prerequisites bar counts the direct prerequisites conquered / all (e.g. ${sample})`, ok && sample !== '');
+  }
+
+  /* -- 8: walkers only from towers not conquered ------------------------------------------------------------------------------ */
+  {
+    let figs = 0, bad = 0, towers = 0, withConqueredBelow = 0;
+    for (const id of [...map.towers.keys()].filter((t) => !conquered(t)).slice(0, 40)) {
+      const { inp } = S.input3(map.leafOf.get(id), id);
+      if (inp.figures.length === 0) continue;
+      towers += 1;
+      const ids = inp.figures.map((x) => x.key.split(':')[1]);
+      if (needsOf(id).some((x) => conquered(x))) withConqueredBelow += 1;
+      figs += ids.length;
+      bad += ids.filter((x) => conquered(x)).length;
+    }
+    check(`8 · ${NP}: tower walkers start only at towers not conquered (${figs} walkers to ${towers} chosen towers, ${withConqueredBelow} of them with conquered towers below; ${bad} from a conquered one)`, figs > 0 && bad === 0);
+  }
+
+  /* -- 7: a gem per hub ------------------------------------------------------------------------------------------------------- */
+  {
+    const { inp } = S.input3(null);
+    const m = Model.modelOf(inp, 'desktop', null);
+    const amp = inp.reliefAmp;
+    const ix = Model.proxiesOf(m, () => 4, amp).index;
+    let bad = 0;
+    for (const h of inp.hubs.filter((x) => x.pick)) {
+      const q = ix.items.find((it) => it.target.kind === h.target.kind && (it.target.key ?? '') === (h.target.key ?? ''));
+      const foot = Model.groundAt(m, h.x, h.y, amp);
+      if (q === undefined || q.r !== h.r || q.h1 < foot + Model.hubGemBase(h) + Model.HUB_GEM.h - 1e-6) bad += 1;
+    }
+    const g = new X.Group();
+    const kit = X.createHubs(g, { uSun: { value: [0, 1, 0] } }, 'desktop');
+    const R = inp.roles;
+    kit.update(inp.hubs.map((h) => ({ h, foot: 0 })), [], [], () => 0, inp.palette, R, false, 1.3);
+    /* The gem: the octahedron 0 … 1 high, 0.62 wide (the satellites' diamond is taller than wide on its own scale, 0.62 … 1.24). */
+    let gems = -1;
+    kit.group.traverse((o) => { if (!o.isInstancedMesh || o.geometry.attributes.position.count !== 24) return; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; if (Math.abs(b.min.y) < 1e-6 && Math.abs(b.max.y - 1) < 1e-6 && Math.abs(b.max.x - 0.62) < 1e-6) gems = o.count; });
+    check(`7 · ${NP}: a gem on every hub (${gems} drawn for ${inp.hubs.length} hubs), each hub's pick proxy reaches the gem's top with the hub's own radius (${bad} not)`, gems === inp.hubs.length && bad === 0);
+  }
+
+  /* -- 9: story walkers ------------------------------------------------------------------------------------------------------- */
+  {
+    let shown = 0, bad = 0, views = 0;
+    const why = [];
+    for (const n of [...map.nodes.values()].filter((x) => x.parent !== null)) {
+      const { inp, layer } = S.input3(n.key);
+      const ws = inp.walkers ?? [];
+      if (ws.length === 0) continue;
+      views += 1; shown += ws.length;
+      if (ws.length > Walkers.WALKER_MAX.desktop || Walkers.walkersShown(ws, 'phone').length > Walkers.WALKER_MAX.phone) { bad += 1; why.push('too many'); }
+      for (const w of ws) {
+        const st = S.layers.stories.find((x) => x.id === w.id);
+        const towers = new Set(st.stations.map((x) => x.tower));
+        const isOwn = (x, y) => [...towers].some((t) => { const p = island.pos.get(t); return p !== undefined && Math.hypot(p[0] - x, p[1] - y) < 1; });
+        const isHub = (x, y) => [...island.hubs.values()].some((h) => Math.hypot(h.x - x, h.y - y) < 1);
+        if (!isOwn(w.points[0], w.points[1]) || !isOwn(w.points.at(-2), w.points.at(-1))) { bad += 1; why.push(`${w.id} does not start and end at its towers`); }
+        for (let i = 0; i + 1 < w.points.length; i += 2) {
+          if (!isOwn(w.points[i], w.points[i + 1]) && !isHub(w.points[i], w.points[i + 1])) { bad += 1; why.push(`${w.id} point ${i / 2} neither its tower nor a hub`); break; }
+        }
+        const route = layer.routes.find((r) => r.id === w.id);
+        if (route === undefined) { bad += 1; why.push(`${w.id} has no route in this view`); }
+        const still = Walkers.walkerAt(w, 12345, 'reduced');
+        if (still.x !== w.points[0] || still.y !== w.points[1] || still.step !== -1) { bad += 1; why.push('reduced motion: not standing at its first tower'); }
+        for (const t of [0, 4000, 17000, 61000]) {
+          const p = Walkers.walkerAt(w, t, 'full');
+          let dmin = Infinity;
+          for (let i = 2; i + 1 < w.points.length; i += 2) {
+            const ax = w.points[i - 2], ay = w.points[i - 1], bx = w.points[i], by = w.points[i + 1];
+            const L2 = (bx - ax) ** 2 + (by - ay) ** 2, u = L2 < 1e-9 ? 0 : Math.max(0, Math.min(1, ((p.x - ax) * (bx - ax) + (p.y - ay) * (by - ay)) / L2));
+            dmin = Math.min(dmin, Math.hypot(p.x - (ax + u * (bx - ax)), p.y - (ay + u * (by - ay))));
+          }
+          if (dmin > 1e-6) { bad += 1; why.push(`${w.id} off its way by ${dmin.toFixed(2)}`); break; }
+        }
+      }
+    }
+    const a = Walkers.walkerAt({ key: 'k', id: 'k', colour: [0, 0, 0], points: [0, 0, 100, 0] }, 1000, 'full'), b = Walkers.walkerAt({ key: 'k', id: 'k', colour: [0, 0, 0], points: [0, 0, 100, 0] }, 2000, 'full');
+    const speed = Math.abs(b.x - a.x);
+    check(`9 · ${NP}: story walkers in ${views} views (${shown} in all), each on its story's way through its own towers, never more than ${Walkers.WALKER_MAX.desktop} (phone ${Walkers.WALKER_MAX.phone}), standing at the first tower with reduced motion; slow (${speed.toFixed(1)} units/s)`,
+      views > 0 && bad === 0 && speed <= 10, why.slice(0, 5).join('; '));
+  }
+
+  /* -- 10 + 11: margin, slopes ------------------------------------------------------------------------------------------------ */
+  {
+    const { inp } = S.input3(leafKey);
+    const m = Model.modelOf(inp, 'desktop', null);
+    const t = m.terrain, amp = inp.reliefAmp, Sp = inp.relief.spacing;
+    /* 10: nothing stands or runs in the margin. */
+    const inMargin = (x, y) => Terrain.innerDepth(t, x, y) < 0;
+    const badT = inp.towers.filter((q) => inMargin(q.x, q.y)).length;
+    const badH = inp.hubs.filter((h) => inMargin(h.x, h.y)).length;
+    const badP = (inp.padsAt ?? []).filter((p) => inMargin(p.x, p.y)).length;
+    let badL = 0;
+    for (const r of inp.ribbons) for (let i = 0; i + 1 < r.points.length; i += 2) if (Terrain.innerDepth(t, r.points[i], r.points[i + 1]) < -2) { badL += 1; break; }
+    /* A tap in the margin is the water's (Map3D.pickAt: isShore → water → one level up). */
+    let shoreN = 0, shoreOk = 0, landOk = 0, landN = 0, soft = 0, cliff = 0, coastN = 0, landCells = 0, innerCells = 0;
+    const ch = Terrain.coastCharacter(t.coastSeed ?? 0, Sp);
+    for (let j = 0; j < t.ny; j += 1) for (let i = 0; i < t.nx; i += 1) {
+      const k = j * t.nx + i, x = t.x0 + i * t.step, y = t.y0 + j * t.step, d = t.depth[k], w = t.wide?.[k] ?? t.margin ?? 0, inner = d - w;
+      if (d > 0) landCells += 1;
+      if (inner > 0) innerCells += 1;
+      if (d > 4 && inner < -4) { shoreN += 1; if (Model.isShore(m, x, y)) shoreOk += 1; }
+      if (inner > 4 && (i + j) % 7 === 0) { landN += 1; if (!Model.isShore(m, x, y)) landOk += 1; }
+      if (Math.abs(inner) < t.step * 0.6) {
+        coastN += 1;
+        const sc = ch(x, y) * (1 - Terrain.smooth((t.margin ?? 0) * 1.02, (t.margin ?? 0) * 1.5, w));
+        if (sc < 0.3) soft += 1; else if (sc > 0.7) cliff += 1;
+      }
+    }
+    check(`10 · ${NP}: the coastal margin (${(t.margin ?? 0).toFixed(0)} units, soft stretches up to ${(Terrain.SOFT_MAX_K * Sp).toFixed(0)}) holds no tower (${badT}), hub (${badH}), pad (${badP}) or line (${badL})`, badT === 0 && badH === 0 && badP === 0 && badL === 0);
+    check(`10 · ${NP}: a tap in the margin is the water's (${shoreOk}/${shoreN} shore points), on the island's own land never (${landOk}/${landN} land)`, shoreN > 0 && shoreOk === shoreN && landOk === landN);
+    check(`10 · ${NP}: the coast is varied: soft ${(100 * soft / coastN).toFixed(0)} %, cliff ${(100 * cliff / coastN).toFixed(0)} %, between ${(100 * (coastN - soft - cliff) / coastN).toFixed(0)} % of ${coastN} coast points (both ≥ 10 %)`, soft / coastN >= 0.1 && cliff / coastN >= 0.1);
+    info(`10 · ${NP}: the margin adds ${(100 * (landCells - innerCells) / innerCells).toFixed(0)} % land round the island's own (${innerCells} → ${landCells} cells)`);
+    /* Static: the same terrain for a new learner (heights never follow progress). */
+    const fresh = X.synthetic(NP, 'none').input3(leafKey).inp;
+    const m2 = Model.modelOf(fresh, 'desktop', null);
+    let diff = 0;
+    for (let k = 0; k < t.relief.length; k += 7) diff = Math.max(diff, Math.abs(t.relief[k] - m2.terrain.relief[k]), Math.abs(t.depth[k] - m2.terrain.depth[k]));
+    check(`10/11 · ${NP}: margin and slopes are static (max difference new learner vs progress ${diff.toFixed(6)})`, diff < 1e-6);
+    /* 11: no slope above 45° within a tower's footprint + 4 units. */
+    const am = X.Relief.massifAmp(amp, t.ampRef);
+    const steep = [];
+    for (let j = 0; j < t.ny; j += 1) for (let i = 0; i < t.nx; i += 1) {
+      const k = j * t.nx + i;
+      if (t.depth[k] < 2) continue;
+      const gx = t.grad[k * 6] + t.grad[k * 6 + 2] * amp + t.grad[k * 6 + 4] * am, gy = t.grad[k * 6 + 1] + t.grad[k * 6 + 3] * amp + t.grad[k * 6 + 5] * am;
+      if (Math.hypot(gx, gy) > 1) steep.push([t.x0 + i * t.step, t.y0 + j * t.step]);
+    }
+    let worst = Infinity, worstId = '', near = 0;
+    for (const q of inp.towers) {
+      let d = Infinity;
+      for (const s of steep) { const e = Math.hypot(s[0] - q.x, s[1] - q.y); if (e < d) d = e; }
+      const room = d - q.r;
+      if (room < worst) { worst = room; worstId = q.id; }
+      if (room < 4) near += 1;
+    }
+    check(`11 · ${NP}: no slope above 45° (tan > 1) within a tower's footprint + 4 units (closest: ${worst.toFixed(1)} units past ${worstId}'s footprint; ${near} towers closer; ${steep.length} steep cells in all)`, near === 0);
+  }
+}
+
+/* -- 11: the slope room's price: neighbouring towers' distance and the island's own land (with / without the room) -------------- */
+{
+  /* Nearest neighbours; a direct prerequisite pair may stand NEAR_D apart, any other pair FAR_D (rgPlace: the same rule before and after). */
+  const nearest = (island) => {
+    const ids = [...island.pos.keys()], P = ids.map((id) => island.pos.get(id));
+    const edges = new Set(island.map.edges.map(([a, b]) => a < b ? a + '|' + b : b + '|' + a));
+    const rel = (a, b) => edges.has(a < b ? a + '|' + b : b + '|' + a);
+    let minRel = Infinity, minFar = Infinity;
+    const ds = P.map((p, i) => { let d = Infinity; P.forEach((q, j) => { if (i === j) return; const e = Math.hypot(p[0] - q[0], p[1] - q[1]); d = Math.min(d, e); if (rel(ids[i], ids[j])) minRel = Math.min(minRel, e); else minFar = Math.min(minFar, e); }); return d; });
+    return { min: Math.min(...ds), mean: ds.reduce((s, x) => s + x, 0) / ds.length, minRel, minFar };
+  };
+  const area = (island) => {
+    const F = island.fields, g = F.grid;
+    let n = 0;
+    for (let k = 0; k < g.label.length; k += 1) if (g.label[k] >= 0 || g.label[k] === -2) n += 1;
+    return n * g.step * g.step;
+  };
+  for (const [name, make] of [['gospelsShaped', () => X.gospelsIsland()], ['86 towers', () => X.synthetic(86, 'none', true).island]]) {
+    globalThis.__rgSlopes = false;
+    const before = make();
+    globalThis.__rgSlopes = undefined;
+    const after = make();
+    const a = nearest(before), b = nearest(after);
+    const A0 = area(before), A1 = area(after);
+    info(`11 · ${name}: nearest-neighbour distance min ${a.min.toFixed(1)} → ${b.min.toFixed(1)}, mean ${a.mean.toFixed(1)} → ${b.mean.toFixed(1)}; closest prerequisite pair ${a.minRel.toFixed(1)} → ${b.minRel.toFixed(1)}, closest other pair ${a.minFar.toFixed(1)} → ${b.minFar.toFixed(1)}; the island's own land ${(A0 / 1e6).toFixed(2)} → ${(A1 / 1e6).toFixed(2)} M units² (${(100 * (A1 / A0 - 1)).toFixed(1)} %)`);
+    check(`11 · ${name}: the spacing rule holds as before (prerequisite pairs ≥ NEAR_D ${X.Place.NEAR_D.toFixed(1)}: ${b.minRel.toFixed(1)}, other pairs ≥ FAR_D ${X.Place.FAR_D.toFixed(1)}: ${b.minFar.toFixed(1)}; mean neighbour distance within 2 %: ${b.mean.toFixed(1)} vs ${a.mean.toFixed(1)}) and the island not much larger (${(100 * (A1 / A0 - 1)).toFixed(1)} % ≤ 25 %)`,
+      b.minRel >= X.Place.NEAR_D - 0.5 && b.minFar >= X.Place.FAR_D - 0.5 && b.mean >= 0.98 * a.mean && A1 / A0 <= 1.25);
+  }
+}
+
+/* -- 8: the person's feet step -------------------------------------------------------------------------------------------------- */
+{
+  const s0 = X.personSpheres(0.25), s1 = X.personSpheres(0.75), st = X.personSpheres(-1);
+  check(`8 · the walker is four spheres (${s0.length}); walking, its feet swing in turn (left foot forward ${s0[0][5].toFixed(2)} → ${s1[0][5].toFixed(2)}), standing they rest side by side (${st[0][5]}, ${st[1][5]})`,
+    s0.length === 4 && s0[0][5] > 0 && s1[0][5] < 0 && s0[1][5] < 0 && st[0][5] === 0 && st[1][5] === 0);
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed > 0 ? 1 : 0);

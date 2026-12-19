@@ -469,7 +469,8 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   /* Point 9: a walker per story with towers in this view — the focused region and about half its size round it, what the camera
      shows (at most the desktop's number; the phone draws fewer). */
   const seen: Box | null = focusBox === null ? null : (() => { const e = 0.5 * Math.max(focusBox[2] - focusBox[0], focusBox[3] - focusBox[1]); return [focusBox[0] - e, focusBox[1] - e, focusBox[2] + e, focusBox[3] + e]; })();
-  const walkers = station ? [] : walkersOf(layer.routes, seen, 'desktop');
+  const towerAt = new Set(scene.places.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`));
+  const walkers = station ? [] : walkersOf(layer.routes, (x, y) => towerAt.has(`${Math.round(x)},${Math.round(y)}`), seen, 'desktop');
   return {
     hash: o.island.hash, ...(o.island.shape === undefined ? {} : { shape: o.island.shape }), box, level, focus: o.focus, focusBox, palette: pal,
     land: g.land, ...(g.territory.length === 0 ? {} : { territory: g.territory }), beach: BEACH, relief, reliefAmp: relief === null ? 0 : relief.ampRef,

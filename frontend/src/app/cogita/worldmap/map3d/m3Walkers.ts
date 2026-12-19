@@ -3,9 +3,9 @@
  * taller, in the story's colour) walks slowly to and fro along the story's way between the towers it refers to. Pure (the renderer
  * draws, Map3D picks, the check tests the same positions):
  * <code>
- *   walkersOf(routes, box, tier)   the stories' ways (their tower points, without the harbour or sign they start from) with at least
- *                                  two towers inside the view's box (null: the whole island), the longest share inside first, at most
- *                                  WALKER_MAX[tier]
+ *   walkersOf(routes, isTower, box, tier)   the stories' ways from their first tower to their last (the harbour or sign they start
+ *                                  from left out; hub to hub between regions as the route runs) with at least two towers inside the
+ *                                  view's box (null: the whole island), the most towers inside first, at most WALKER_MAX[tier]
  *   walkerAt(w, now, motion)       where it is: ping-pong along its points at WALKER_SPEED units/s (each walker its own phase); with
  *                                  reduced motion it stands at its first tower (step −1: standing)
  * </code>
@@ -35,13 +35,16 @@ export const WALKER_MAX: Readonly<Record<M3Tier, number>> = { phone: 4, desktop:
 const inBox = (b: Box, x: number, y: number): boolean => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
 
 /** The walkers of a view (see above). `routes`: the layer's story routes (first point: where the story starts, then its towers). */
-export function walkersOf(routes: readonly { readonly id: string; readonly kind: string; readonly colour: Rgb; readonly points: readonly number[] }[], box: Box | null, tier: M3Tier): M3Walker[] {
+export function walkersOf(routes: readonly { readonly id: string; readonly kind: string; readonly colour: Rgb; readonly points: readonly number[] }[], isTower: (x: number, y: number) => boolean, box: Box | null, tier: M3Tier): M3Walker[] {
   const cands: { w: M3Walker; inside: number }[] = [];
   for (const r of routes) {
-    if (r.kind !== 'story' || r.points.length < 6) continue;
-    const pts = r.points.slice(2);
+    if (r.kind !== 'story') continue;
+    let first = -1, last = -1;
+    for (let i = 0; i + 1 < r.points.length; i += 2) if (isTower(r.points[i]!, r.points[i + 1]!)) { if (first < 0) first = i; last = i; }
+    if (first < 0 || last <= first) continue;
+    const pts = r.points.slice(first, last + 2);
     let inside = 0;
-    for (let i = 0; i + 1 < pts.length; i += 2) if (box === null || inBox(box, pts[i]!, pts[i + 1]!)) inside += 1;
+    for (let i = 0; i + 1 < pts.length; i += 2) if (isTower(pts[i]!, pts[i + 1]!) && (box === null || inBox(box, pts[i]!, pts[i + 1]!))) inside += 1;
     if (inside < 2) continue;
     cands.push({ w: { key: `walker:${r.id}`, id: r.id, colour: r.colour, points: pts }, inside });
   }

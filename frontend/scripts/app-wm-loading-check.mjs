@@ -237,7 +237,8 @@ if (findBrowser() === null) {
   await api.until(`document.querySelector('[data-world-load-phase="world"] [data-world-load-fraction]') !== null`, 10000);
   await api.sleep(400);
   await shot('phone-1-world');
-  if (await api.until(`document.querySelector('[data-world-gate="closed"] [data-world-loading-review]') !== null`, 60000)) await shot('phone-2-review-offered');
+  /* (A screenshot waits for a frame, and in software GL that frame waits for the 3D compile: so the review is pictured once taken, with its status strip.) */
+  if (await api.until(`(() => { const b = document.querySelector('[data-world-gate="closed"] [data-world-loading-review]'); if (b === null) return false; b.click(); return true; })()`, 60000)) { await api.until(`document.querySelector('[data-world-loading-strip]') !== null`, 5000); await shot('phone-2-review-while-loading'); }
   await api.size(1280, 860);
   const problems = api.problems.filter((p) => !/Failed to fetch|NetworkError|ERR_|net::|api\/|404|\(harness\)/.test(p));
   check('no page errors', problems.slice(0, 5), []);
