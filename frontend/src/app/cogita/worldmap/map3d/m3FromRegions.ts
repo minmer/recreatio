@@ -20,9 +20,10 @@ import { pillarHeight } from '../wmState';
 import { FLAT, MEDIUM, inkOn, tintOf, type RegionLayer } from '../regions/rgDraw';
 import { spacingOf } from '../regions/rgEffort';
 import { ampOf, reliefField, reliefFromFields, seedOf } from './m3Relief';
-import type { Island } from '../regions/rgIsland';
+import { SCALE, type Island } from '../regions/rgIsland';
+import { CELL } from '../regions/rgBuild';
 import { BEACH } from '../wmIsland';
-import type { Box, M3Building, M3Fields, M3Figure, M3Hub, M3Lab, M3Level, M3Own, M3OwnState, M3Region, M3Relief, M3Ribbon, M3Roles, M3Tower, Map3DInput, Rgb } from './m3Types';
+import type { Box, M3Building, M3Fields, M3Figure, M3Hub, M3Lab, M3Level, M3Own, M3OwnState, M3Region, M3Relief, M3Ribbon, M3Roles, M3Shield, M3Tower, M3TowerLight, Map3DInput, Rgb } from './m3Types';
 
 /** The classic numbers (WorldPillars): one disc's height, at most 40 discs, a flat stub. */
 export const DISC_H = 7;
@@ -30,9 +31,15 @@ export const DISC_MAX = 40;
 const FLAT_H = 2.6;
 /** A conquered tower: a low plinth this high (world units). */
 const PLINTH = 2;
+/** Round 3 part B: the station's relief is a low, quiet height cue (this share of the landscape's). */
+export const STATION_RELIEF = 0.35;
 
 export interface FromRegions {
-  readonly island: Pick<Island, 'hash' | 'box' | 'home'> & { readonly look?: Island['look']; readonly fields?: M3Fields; readonly shape?: string };
+  readonly island: Pick<Island, 'hash' | 'box' | 'home'> & { readonly look?: Island['look']; readonly fields?: M3Fields; readonly shape?: string; readonly scale?: number };
+  /** Round 3 part B: the "station" look is dark unless the map's light is chosen light (`MapLight` 'light': the lab mode). */
+  readonly stationDark?: boolean;
+  /** Round 3 part B: the shields of the last attack (station and landscape alike). */
+  readonly shields?: readonly M3Shield[];
   /** 2026-12-19 (map round 4, §4): the ground's relief — prerequisites (default, static) or the learner's effort (a lens). */
   readonly reliefBy?: 'prerequisites' | 'effort';
   readonly layer: RegionLayer;
@@ -105,8 +112,66 @@ function offsetLine(pts: readonly number[], slots: readonly number[], gap: numbe
   return out;
 }
 
+/**
+ * 2026-12-19 (round 3 part B, §3) — THE STATION'S LIGHT: the role table as a palette — the ground `#0B0F17`, the lattice and the
+ * surfaces `#131B28`, a void sea a step darker, gold for the light of choice, no trees, no sun glow, no evening tint. The light
+ * variant (the lab mode) inverts the lightness of every colour and keeps its hue.
+ */
+export function stationPalette(dark: boolean): MapPalette {
+  const R = (role: Role): Rgb => roleColour(role, 'dark');
+  const L = (c: Rgb): Rgb => (dark ? c : ROLE_LIGHT(c));
+  const ground = R('ground'), lattice = R('lattice'), structure = R('structure');
+  return {
+    floor: L(lattice), floorDeep: L(ground), surface: L(lattice), ink: L([214, 226, 242]), haze: L([20, 28, 40]), lit: L(R('choice')), casing: L(ground),
+    goal: L(R('knowledge')), dark, water: L([6, 9, 14]), sand: L(ground), land: L(ground), tree: L(structure), treeShade: L(structure), treeLight: L(structure),
+    trunk: L(structure), star: L(R('choice')), sky: L([4, 6, 10]), glow: { x: 0.5, colour: L([120, 160, 220]), a: 0 }, tint: [0, 0, 0], tintK: 0,
+    shadow: { dx: 0, dy: 0 }, phase: null, key: dark ? 'station-dark' : 'station-light'
+  };
+}
+
+/** Round 3 part B: a polyline simplified (Douglas–Peucker, `tol` world units) — the traces' corners come from it, not from every vertex. */
+export function simplify(pts: readonly number[], tol: number): number[] {
+  const n = pts.length / 2;
+  if (n <= 2) return [...pts];
+  const keep = new Uint8Array(n); keep[0] = 1; keep[n - 1] = 1;
+  const stack: [number, number][] = [[0, n - 1]];
+  while (stack.length > 0) {
+    const [i, j] = stack.pop()!;
+    const ax = pts[i * 2]!, ay = pts[i * 2 + 1]!, bx = pts[j * 2]!, by = pts[j * 2 + 1]!;
+    const L = Math.hypot(bx - ax, by - ay) || 1;
+    let best = -1, far = tol;
+    for (let k = i + 1; k < j; k += 1) { const d = Math.abs((bx - ax) * (ay - pts[k * 2 + 1]!) - (ax - pts[k * 2]!) * (by - ay)) / L; if (d > far) { far = d; best = k; } }
+    if (best >= 0) { keep[best] = 1; stack.push([i, best], [best, j]); }
+  }
+  const out: number[] = [];
+  for (let k = 0; k < n; k += 1) if (keep[k] === 1) out.push(pts[k * 2]!, pts[k * 2 + 1]!);
+  return out;
+}
+
+/**
+ * Round 3 part B (§3) — A CIRCUIT TRACE: every segment of the simplified polyline becomes a straight run (along x or y) and a 45° run,
+ * so every piece is at 0, 45 or 90 degrees; the end points stay where they were (towers, hubs, gates).
+ */
+export function octilinear(pts: readonly number[], tol: number): number[] {
+  const s = simplify(pts, tol);
+  const out: number[] = s.length >= 2 ? [s[0]!, s[1]!] : [];
+  for (let i = 0; i + 3 < s.length; i += 2) {
+    const ax = s[i]!, ay = s[i + 1]!, bx = s[i + 2]!, by = s[i + 3]!;
+    const dx = bx - ax, dy = by - ay, adx = Math.abs(dx), ady = Math.abs(dy), diag = Math.min(adx, ady);
+    if (diag > 1e-6 && Math.abs(adx - ady) > 1e-6) {
+      const cx = ax + Math.sign(dx) * (adx - diag), cy = ay + Math.sign(dy) * (ady - diag);
+      out.push(cx, cy);
+    }
+    out.push(bx, by);
+  }
+  return out;
+}
+
 export function map3DInputOf(o: FromRegions): Map3DInput {
-  const { layer, scene, palette: pal, heightScale: hs } = o;
+  const { layer, scene, heightScale: hs } = o;
+  /* Round 3 part B: the station look has its own light (dark by default, the lab mode inverted); every other world keeps the day's. */
+  const station = o.island.look === 'station';
+  const pal = station ? stationPalette(o.stationDark !== false) : o.palette;
   const level: M3Level = o.chosen !== null ? 3 : layer.level;
   const ink = inkOn(pal);
   /* 2026-12-19 (map round 3, §4) — the colour roles for this light: one hue = one meaning. */
@@ -134,7 +199,6 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     group varying in lightness only (`RegionArea.hue` from the view: `wmColors.groupTint`), at most GROUP_TINT_MAX into the land —
     a little more inside the focus and with conquest, never another hue. (r9 spread OKLCh hues per sub-region: replaced.)
   */
-  const station = o.island.look === 'station';
   const kids = new Map<string | null, string[]>();
   for (const a of layer.areas) { const l = kids.get(a.parent) ?? []; l.push(a.key); kids.set(a.parent, l); }
   const own = new Map<string, Rgb>();
@@ -142,7 +206,8 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     const had = own.get(a.key);
     if (had !== undefined) return had;
     const up = a.parent === null ? undefined : layer.areas.find((x) => x.key === a.parent);
-    let c: Rgb = a.hue;
+    /* The group tints are given in their dark values; the station's lab mode shows them with the lightness inverted. */
+    let c: Rgb = station && !pal.dark ? ROLE_LIGHT(a.hue) : a.hue;
     if (up !== undefined && !station) {
       /* Round 2 (every look but station): siblings spread round the parent hue in OKLCh, alternating a little in lightness. */
       const sib = kids.get(a.parent) ?? [a.key];
@@ -201,7 +266,8 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
       discs: f >= 0.999 ? nD : 0, discH: DISC_H * hs, colour: dim ? grey(lit, pal.floor) : lit, wash: satMix,
       conquered: p.conquered, levels: p.levels, level: p.level, share, band: oklch(0.7, 0.17, scoreHue(share)),
       perfect: p.perfect, due: p.due ? DUE_STEP[dueLevel(p.dueShare)] : null, dim,
-      attackable: layer.attackable.has(p.id), pick: layer.pickTowers?.has(p.id) === true, namePrio: prio
+      attackable: layer.attackable.has(p.id), pick: layer.pickTowers?.has(p.id) === true, namePrio: prio,
+      ...(station ? { light: lightOf(p.conquered, p.due || layer.owner?.(p.id) === 'contested', p.sat) } : {})
     });
   }
 
@@ -225,9 +291,12 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     if (rt.sign !== true || rt.points.length < 2) continue;
     buildings.push({ id: `~sign:${rt.id}`, kind: 'story', x: rt.points[0]!, y: rt.points[1]!, colour: onLight(rt.colour, rt.role), dim: false, pick: layer.pickRoads, name: '', target: { kind: 'route', id: rt.id } });
   }
-  if (layer.start !== null) buildings.push({ id: '~start', kind: 'start', x: layer.start[0], y: layer.start[1], colour: pal.surface, dim: false, pick: true, name: '', target: { kind: 'start' } });
+  /* Round 3 part B: with hubs the world's hub IS Start (drawn as a hub; its tap is Start's). */
+  const worldHub = (layer.hubs ?? []).some((h) => h.key === '~start');
+  if (layer.start !== null && !worldHub) buildings.push({ id: '~start', kind: 'start', x: layer.start[0], y: layer.start[1], colour: pal.surface, dim: false, pick: true, name: '', target: { kind: 'start' } });
   const chain = layer.chain;
-  if (chain !== null && chain.helpers.length > 0) {
+  /* The station look has no campfire (its helpers are orbs at the tower's foot). */
+  if (chain !== null && chain.helpers.length > 0 && !station) {
     const t = scene.byId.get(chain.tower);
     const r = (t?.r ?? 28) * o.pillarWidth;
     buildings.push({ id: `~fire:${chain.tower}`, kind: 'campfire', x: chain.at[0] + r + 16, y: chain.at[1] - r * 0.4, colour: [255, 170, 60], dim: false, pick: false, name: '', target: null });
@@ -242,7 +311,8 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   */
   const strongSet = new Set([...layer.lanesShown, ...(o.route ?? [])]);
   const chosenSome = chain !== null || strongSet.size > 0 || layer.routes.some((rt) => rt.strong);
-  const QUIET = 0.25, BACK = 0.04;
+  /* Station: the traces are very low contrast by default (§3). */
+  const QUIET = station ? 0.18 : 0.25, BACK = 0.04;
   const calm = chosenSome ? BACK : QUIET;
   const ribbons: M3Ribbon[] = [];
   /* §4: roads and lanes neutral (structure), the way to the chosen tower one gold line. */
@@ -275,6 +345,14 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
       if (chain.wayOnGround && l.way) ribbons.push({ key: `way:${i}`, kind: 'way', points: pts, colour: roles.choice, width: 6, style: 'solid', strength: 1, casing: true, rank: 7, target: null });
     });
   }
+  /*
+    Round 3 part B — the chosen lab's docking lines (to what it needs solid, to what it uses dashed): only while it is chosen (the
+    layer has none otherwise). The focused hub's spokes: thin lines to its region's towers, under the plaza.
+  */
+  (layer.docks ?? []).forEach((d, i) => ribbons.push({ key: `dock:${i}`, kind: 'chain', points: [d.a[0], d.a[1], d.b[0], d.b[1]], colour: mix(roles.chain, ink, 0.2), width: 2.2, style: d.need ? 'solid' : 'dash', strength: 0.9, casing: false, rank: 4, target: null }));
+  for (const h of layer.hubs ?? []) if (h.focused) h.spokes.forEach((p, i) => ribbons.push({ key: `spoke:${h.key}:${i}`, kind: 'chain', points: [h.x, h.y, p[0], p[1]], colour: mix(pal.land, roles.chain, 0.8), width: 1.1, style: 'solid', strength: 0.55, casing: false, rank: 0, target: null }));
+  /* Round 3 part B (§3): in the station every trace runs at 0, 45 or 90 degrees, thinner (circuit-board style). */
+  const traces = !station ? ribbons : ribbons.map((r) => ({ ...r, points: r.kind === 'chain' && r.points.length === 4 && !r.key.startsWith('spoke:') ? octilinear(r.points, 0) : r.key.startsWith('spoke:') ? r.points : octilinear(r.points, 9), width: r.width * (r.kind === 'way' ? 0.62 : 0.55) }));
   /* r9: no outline strip round the focused region — its parts' own colours and the ground's border lines (drawn in the terrain itself,
      never broken by the relief) mark it; the strip floated and broke into pieces on the terraces. */
 
@@ -297,14 +375,21 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   const focusBox = o.focus === null ? null : boxes.get(o.focus) ?? null;
   return {
     hash: o.island.hash, ...(o.island.shape === undefined ? {} : { shape: o.island.shape }), box, level, focus: o.focus, focusBox, palette: pal,
-    land: g.land, ...(g.territory.length === 0 ? {} : { territory: g.territory }), beach: BEACH, relief, reliefAmp: relief === null ? 0 : ampOf(relief.ampRef, level),
-    regions, towers, labs, buildings, ribbons,
+    land: g.land, ...(g.territory.length === 0 ? {} : { territory: g.territory }), beach: BEACH, relief, reliefAmp: relief === null ? 0 : ampOf(relief.ampRef, level) * (station ? STATION_RELIEF : 1),
+    regions, towers, labs, buildings, ribbons: traces,
     connectors: layer.connectors.map((c) => ({ key: c.key, x: c.x, y: c.y, angle: c.angle, weight: c.weight, dir: c.dir })),
-    figures, gather: chain?.tower ?? null, stops: layer.stops, trees: g.trees, start: layer.start, nameBudget: layer.nameBudget,
+    figures, gather: chain?.tower ?? null, stops: layer.stops, trees: station ? [] : g.trees, start: layer.start, nameBudget: layer.nameBudget,
     chosen: o.chosen, goal: o.goal,
-    ...(o.island.look === undefined ? {} : { look: o.island.look }), hubs, roles,
+    ...(o.island.look === undefined ? {} : { look: o.island.look }), ...(station ? { lattice: (o.island.scale ?? SCALE) * CELL } : {}), hubs, roles,
+    ...(o.shields === undefined || o.shields.length === 0 ? {} : { shields: o.shields }),
     ...(F === undefined ? {} : { fields: F }), ...(ownership === undefined ? {} : { own: ownership })
   };
+}
+
+/** Round 3 part B: a station tower's light — conquered (fading while it needs revision), else outline only until it was ever seen. */
+export function lightOf(conquered: boolean, fading: boolean, sat: 'never' | 'partly' | string): M3TowerLight {
+  if (conquered) return fading ? 'fading' : 'conquered';
+  return sat === 'never' ? 'unexplored' : 'discovered';
 }
 
 /** The box the relief grid covers: the scene's extent plus a margin (as the relief of effort). */

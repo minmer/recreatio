@@ -603,3 +603,56 @@ export function gospelsShaped(seed = 7): ChemiaWorld {
   const mapHints = { regions: GOSPEL_TOPS.map((t) => ({ name: t.name, regions: t.subs.map((s) => ({ name: s.name, areas: [s.id] })) })) };
   return { world: { entries: [...entries, ...areas], cards, flows: [] }, areas, mapHints };
 }
+
+/* -- 2026-12-19 (map round 3, part B) — THE CHEMIA-LIKE WORLD WITH HUBS (spec §6; synthetic, as in app-wm-map-check §14) ----------- */
+
+export interface HubWorld {
+  readonly world: WorldInput;
+  /** The raw `settings.mapHints` (4 groups of 14 regions, one explicit hub, the look when asked). */
+  readonly mapHints: unknown;
+  /** The layer input's things (the shape `rgLayers.LayersInput` takes). */
+  readonly labs: readonly { readonly id: string; readonly name: string; readonly towers: readonly string[]; readonly review: readonly string[]; readonly methods: readonly string[] }[];
+  readonly episodes: readonly { readonly id: string; readonly name: string; readonly parts: readonly { readonly id: string; readonly name: string; readonly towers: readonly string[] }[]; readonly checkpoints: readonly never[]; readonly towers: readonly never[] }[];
+  readonly paths: readonly { readonly id: string; readonly name: string; readonly promise: string; readonly steps: readonly string[]; readonly anchors: readonly never[]; readonly check: null }[];
+  /** Region name → its key (`h:<group>/h:<part>`). */
+  readonly keyOf: ReadonlyMap<string, string>;
+}
+
+/** 86 generated towers in 4 groups of 14 regions, 8 labs (one per region of spec §6), a shared worksheet at Start, a lab and a story across two parts, „Sowa z rysą". */
+export function chemiaHubs(o: { readonly look?: 'station' | null } = {}): HubWorld {
+  const raw = generatedWorld({ places: 86, stories: 4, seed: 19 });
+  const ids = raw.entries.filter((e) => /^p\d+$/.test(e.id)).map((e) => e.id);
+  const groups: readonly (readonly [string, readonly string[]])[] = [
+    ['Budowa i przemiany materii', ['Budowa materii', 'Substancje i mieszaniny', 'Reakcje chemiczne', 'Utlenianie i redukcja']],
+    ['Powietrze, woda i skały', ['Tlen, wodór, powietrze', 'Woda i roztwory', 'Węgiel i skały']],
+    ['Kwasy, zasady i sole', ['Wodorotlenki, kwasy, odczyn', 'Sole', 'Tlenki i amfoteryczność', 'Metale']],
+    ['Chemia organiczna', ['Węglowodory', 'Pochodne węglowodorów', 'Związki w organizmach']]
+  ];
+  const leafNames = groups.flatMap(([, l]) => l);
+  const per = Math.floor(ids.length / leafNames.length);
+  const towersOf = new Map(leafNames.map((n, i) => [n, ids.slice(i * per, i === leafNames.length - 1 ? ids.length : (i + 1) * per)] as const));
+  const keyOf = new Map<string, string>();
+  groups.forEach(([, l], g) => l.forEach((n, j) => keyOf.set(n, `h:${g}/h:${j}`)));
+  const T = (n: string, k: number): string => towersOf.get(n)![k]!;
+  const labAt: readonly (readonly [string, string, string])[] = [
+    ['lab-spektro', 'Spektrometria', 'Budowa materii'], ['lab-bilans', 'Bilans masy i rozdzielanie', 'Substancje i mieszaniny'],
+    ['lab-obieg', 'Bilans reakcji w obiegu zamkniętym', 'Tlen, wodór, powietrze'], ['lab-woda', 'Uzdatnianie wody', 'Woda i roztwory'],
+    ['lab-odczyn', 'Badanie odczynu i osadów', 'Wodorotlenki, kwasy, odczyn'], ['lab-metale', 'Odzysk metali', 'Utlenianie i redukcja'],
+    ['lab-amfo', 'Amfoteryczność', 'Tlenki i amfoteryczność'], ['lab-mineraly', 'Identyfikacja minerałów', 'Węgiel i skały']
+  ];
+  const labs = [
+    ...labAt.map(([id, name, n], i) => ({ id, name, towers: [T(n, 0), T(n, 1), T(leafNames[(i + 5) % 14]!, 2)], review: [T(n, 0), T(n, 1)], methods: [] })),
+    { id: 'ark-wspolny', name: 'Arkusz wspólny', towers: [T('Budowa materii', 2), T('Sole', 2), T('Węglowodory', 2)], review: [T('Budowa materii', 2), T('Sole', 2), T('Węglowodory', 2)], methods: [] },
+    { id: 'lab-span', name: 'Lab across two parts', towers: [T('Budowa materii', 3), T('Reakcje chemiczne', 3)], review: [T('Budowa materii', 3), T('Reakcje chemiczne', 3)], methods: [] }
+  ];
+  const sowa = towersOf.get('Węgiel i skały')!.slice(0, 5);
+  const episodes = [
+    { id: 'ep-sowa', name: 'Sowa z rysą', parts: [{ id: 's1', name: '1', towers: sowa.slice(0, 3) }, { id: 's2', name: '2', towers: sowa.slice(3) }], checkpoints: [] as never[], towers: [] as never[] },
+    { id: 'ep-span', name: 'A story across two parts', parts: [{ id: 's1', name: '1', towers: [T('Sole', 4), T('Metale', 4)] }], checkpoints: [] as never[], towers: [] as never[] }
+  ];
+  const mapHints = {
+    ...(o.look === 'station' ? { look: 'station' } : {}),
+    regions: groups.map(([name, l]) => ({ name, regions: l.map((n) => ({ name: n, towers: towersOf.get(n), ...(n === 'Woda i roztwory' ? { hub: { things: ['lab-woda'], intro: 'flow-woda' } } : {}) })) }))
+  };
+  return { world: raw, mapHints, labs, episodes, paths: [{ id: 'q-kras', name: 'Kras', promise: '', steps: sowa.slice(1, 3), anchors: [], check: null }], keyOf };
+}

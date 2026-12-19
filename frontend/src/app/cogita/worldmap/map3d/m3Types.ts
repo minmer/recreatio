@@ -109,6 +109,24 @@ export interface M3Tower {
   readonly pick: boolean;
   /** Name priority (lower first); null: never named at this level. */
   readonly namePrio: number | null;
+  /** 2026-12-19 (round 3 part B, look "station" only): the state its light shows — outline only · dim fill · bright ring · amber pulse. */
+  readonly light?: M3TowerLight;
+}
+
+/** The station's tower states, shown by light (§3): unexplored · discovered · conquered · fading. */
+export type M3TowerLight = 'unexplored' | 'discovered' | 'conquered' | 'fading';
+
+/**
+ * 2026-12-19 (round 3 part B) — AN ATTACK'S SHIELD on a tower: `segments` ring segments round it; the answers in order (a right one
+ * breaks a segment with a cyan shard burst, a wrong one flickers a segment red and it re-forms, a hint flickers amber); `won`: the
+ * tower was conquered — the last segment breaks and its top ring turns solid. Played once per `key` (a new attack, a new key).
+ */
+export interface M3Shield {
+  readonly key: string;
+  readonly tower: string;
+  readonly segments: number;
+  readonly events: readonly ('right' | 'wrong' | 'hint')[];
+  readonly won: boolean;
 }
 
 /** A fortress (a lab): a hill, walls, a gate, corner towers, a flag and seal stones. */
@@ -274,6 +292,10 @@ export interface Map3DInput {
    *   roles  the colour roles for this light (one hue = one meaning)
    */
   readonly look?: 'station';
+  /** Round 3 part B (station): the hex lattice's circumradius (world units: the island's cells, pointy-top, centred on the origin). */
+  readonly lattice?: number;
+  /** Round 3 part B: the shields of the last attack (played once per key; absent or empty: none). */
+  readonly shields?: readonly M3Shield[];
   readonly hubs: readonly M3Hub[];
   readonly roles: M3Roles;
   /**
