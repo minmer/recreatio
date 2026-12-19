@@ -77,6 +77,20 @@ float groundH(vec2 g) {
 }
 `;
 
+/** Round 3 part B: the distance (world units) to the nearest edge of the pointy-top hex lattice of circumradius R (the island's cells, `rgBuild.cellXY`). */
+export const HEX_EDGE = /* glsl */ `
+float hexEdge(vec2 p, float R) {
+  vec2 qr = vec2((0.57735027 * p.x - p.y / 3.0) / R, (2.0 / 3.0 * p.y) / R);
+  vec3 c = vec3(qr.x, qr.y, -qr.x - qr.y);
+  vec3 rc = floor(c + 0.5);
+  vec3 dd = abs(rc - c);
+  if (dd.x > dd.y && dd.x > dd.z) rc.x = -rc.y - rc.z; else if (dd.y > dd.z) rc.y = -rc.x - rc.z;
+  vec2 ctr = vec2(R * 1.7320508 * (rc.x + rc.y * 0.5), R * 1.5 * rc.y);
+  vec2 l = abs(p - ctr);
+  return R * 0.8660254 - max(l.x, dot(l, vec2(0.5, 0.8660254)));
+}
+`;
+
 /* -- Terrain ------------------------------------------------------------------------------------------------------------------------ */
 
 export const TERRAIN_VS = /* glsl */ `
@@ -147,11 +161,15 @@ uniform vec3 uKnow;
 uniform float uFieldK;
 uniform float uPulse;
 uniform float uTime;
+uniform float uStation;
+uniform float uLatR;
+uniform vec3 uLatCol;
 varying vec3 vW;
 varying vec3 vN;
 varying float vRel;
 varying float vAo;
 varying float vDepth;
+${HEX_EDGE}
 /* 2026-12-19 (map round 4): row0 > 0 reads the fields' ownership rows (owned, plot, contested, lost); no field: owned, whole plot. */
 vec4 palOf(sampler2D ids, ivec2 t, vec2 n, int row0) {
   vec4 id = texelFetch(ids, clamp(t, ivec2(0), ivec2(n) - 1), 0);
@@ -261,17 +279,29 @@ void main() {
     }
   }
   /* Contour lines of the terrain of effort: a fixed height interval (they bunch on slopes and spread on plateaus); every 4th an index line. */
-  if (uContourK > 0.0 && vRel > 0.3 && uAmp > 0.5) {
+  if ((uContourK > 0.0 || uStation > 0.5) && vRel > 0.3 && uAmp > 0.5) {
     float h = vRel / uContourStep;
     float f = fract(h);
     float fw = max(fwidth(h), 1e-4);
     float d = min(f, 1.0 - f) / fw;
     float major = 1.0 - step(0.5, abs(mod(floor(h + 0.5), 4.0)));
     float w = mix(0.45, 0.95, major) * uDpr;
-    float a = (1.0 - smoothstep(w, w + 1.0, d)) * uContourK * smoothstep(0.3, 3.0, vRel);
+    float a = (1.0 - smoothstep(w, w + 1.0, d)) * max(uContourK, uStation * 0.7) * smoothstep(0.3, 3.0, vRel);
     col = mix(col, uBorderSub, a * mix(0.3, 0.5, major));
   }
-  vec3 c = shade(col, n, min(vAo, 1.0));
+  /*
+    Round 3 part B (§3) — THE STATION'S GROUND: a faint hex lattice on the island's own cells, its lines carrying the region's tint
+    a little stronger than the fill (the fill stays within its 14 %); the contours above are its only relief texture.
+  */
+  if (uStation > 0.5 && vDepth > 0.5) {
+    float e = hexEdge(g, uLatR);
+    float wl = px * 0.7 * uDpr;
+    float far = 1.0 - smoothstep(0.03, 0.07, px / uLatR);
+    float la = (1.0 - smoothstep(wl, wl + px, e)) * far;
+    vec3 latC = uLatCol + (tint - uLand) * 3.2;
+    col = mix(col, latC, la * 0.85);
+  }
+  vec3 c = uStation > 0.5 ? col * (0.86 + 0.14 * max(dot(n, uSun), 0.0)) : shade(col, n, min(vAo, 1.0));
   /* r9: the scan line of the reveal (a light front over the focused region, fading as it reaches the edge); unlit, like a projection. */
   if (uRevealK < 1.0) {
     float ring = 1.0 - smoothstep(0.0, 0.022, abs(rd - front));
@@ -302,12 +332,21 @@ uniform vec3 uSand;
 uniform float uTime;
 uniform float uRipple;
 uniform float uBeach;
+uniform float uStation;
+uniform vec3 uCoast;
 varying vec3 vW;
 void main() {
   vec2 g = vec2(vW.x, -vW.z);
   vec2 uv = (g - uShoreBox.xy) / uShoreBox.zw;
   float d = -128.0;
   if (uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0) d = texture(uShore, uv).r * 255.0 - 128.0;
+  /* Round 3 part B: the station's sea is a still void with one thin coast line (no ripples, foam or glints). */
+  if (uStation > 0.5) {
+    float px = max(fwidth(g.x), fwidth(g.y));
+    float line = 1.0 - smoothstep(px * 0.8 * uDpr, px * 0.8 * uDpr + px, abs(d + 1.5));
+    gl_FragColor = vec4(fogged(mix(uWater, uCoast, line * 0.8), vW), 1.0);
+    return;
+  }
   float shallow = smoothstep(-95.0, -uBeach * 0.55, d);
   vec3 deep = uWater * 0.84;
   vec3 near = mix(uWater, uSand, 0.38);
@@ -605,5 +644,132 @@ void main() {
   float a = exp(-r * 3.2) * vOn;
   if (a < 0.01) discard;
   gl_FragColor = vec4(uGlow * a, a);
+}
+`;
+
+/* -- Round 3 part B: the station look and the hubs ----------------------------------------------------------------------------- */
+
+/** A station tower: a hexagonal glass prism (locked discs below as darker glass with grooves); its state by light, its edges as outline. */
+export const STATION_VS = /* glsl */ `
+attribute vec4 aBody;
+attribute vec4 aState;
+varying vec3 vN;
+varying vec3 vW;
+varying vec2 vLocal;
+varying float vY;
+varying vec4 vBody;
+varying vec4 vState;
+varying float vTop;
+void main() {
+  vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
+  vW = w.xyz;
+  vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+  vLocal = position.xz;
+  vY = position.y * aBody.x;
+  vBody = aBody;
+  vState = aState;
+  vTop = normal.y;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+
+export const STATION_FS = /* glsl */ `
+${LIGHT}
+uniform vec3 uGlass;
+uniform vec3 uKnow;
+uniform vec3 uAttn;
+uniform vec3 uStruct;
+uniform vec3 uGround;
+uniform float uTime;
+uniform float uPulse;
+varying vec3 vN;
+varying vec3 vW;
+varying vec2 vLocal;
+varying float vY;
+varying vec4 vBody;
+varying vec4 vState;
+varying float vTop;
+void main() {
+  vec3 n = normalize(vN);
+  vec3 v = normalize(cameraPosition - vW);
+  float fres = pow(1.0 - abs(dot(n, v)), 3.0);
+  int st = int(vState.x + 0.5);
+  float pulse = (0.5 + 0.5 * sin(uTime * 1.7)) * uPulse;
+  /* The fill: dark glass; discovered a dim inner light; conquered a little more; fading an amber breath. */
+  vec3 fill = uGlass;
+  vec3 edgeC = uStruct * 1.7;
+  if (st == 1) { fill += uKnow * 0.13; edgeC = uKnow * 0.55; }
+  else if (st == 2) { fill += uKnow * 0.2; edgeC = uKnow * 0.95; }
+  else if (st == 3) { fill += uAttn * (0.05 + 0.08 * pulse); edgeC = mix(uKnow * 0.4, uAttn, 0.3 + 0.5 * pulse); }
+  /* Locked discs: deeper glass with a groove per disc. */
+  float discTop = vBody.y * vBody.z;
+  if (vTop < 0.5 && vBody.y > 0.5 && vY < discTop) {
+    fill = mix(fill, uGround, 0.35);
+    float f = vY / max(vBody.z, 0.01);
+    float fr = fract(f);
+    float dg = min(fr, 1.0 - fr) / max(fwidth(f), 1e-4);
+    fill = mix(fill, uStruct * 1.4, (1.0 - smoothstep(0.5, 1.5, dg)) * 0.8);
+  }
+  vec3 col = fill * (0.7 + 0.3 * max(dot(n, uSun), 0.0)) + uKnow * fres * 0.22;
+  /* The outline: the six vertical edges and the top rim (the top face carries the emissive ring). */
+  if (vTop < 0.5) {
+    float a = atan(vLocal.x, vLocal.y) / 1.0471976;
+    float f = fract(a);
+    float de = min(f, 1.0 - f) / max(fwidth(a), 1e-4);
+    float dt = (vBody.x - vY) / max(fwidth(vY), 1e-4);
+    float e = 1.0 - smoothstep(0.6 * uDpr, 0.6 * uDpr + 1.0, min(de, dt));
+    col = mix(col, edgeC, e);
+  } else col = fill * 0.8;
+  col = mix(col, uGround * 1.2, vBody.w * 0.65);
+  gl_FragColor = vec4(fogged(col, vW), 1.0);
+}
+`;
+
+/** A station tower's emissive top ring (hexagonal): outline only · dim levels · solid · amber pulse; a white flash when a shield falls (aBand.x), dimmed (aBand.y). */
+export const STATION_RING_FS = /* glsl */ `
+${LIGHT}
+uniform vec3 uKnow;
+uniform vec3 uAttn;
+uniform vec3 uStruct;
+uniform vec3 uGround;
+uniform float uTime;
+uniform float uPulse;
+varying vec2 vP;
+varying vec4 vRing;
+varying vec3 vBand;
+varying vec3 vW;
+void main() {
+  int st = int(vRing.w + 0.5);
+  float pulse = (0.5 + 0.5 * sin(uTime * 1.7)) * uPulse;
+  vec3 col;
+  if (st == 2) col = uKnow * 1.12 + 0.04;
+  else if (st == 3) col = mix(uKnow * 0.32, uAttn, 0.3 + 0.5 * pulse);
+  else if (st == 1) {
+    float t = fract(atan(vP.x, -vP.y) / 6.2831853 + 1.0);
+    float nn = max(vRing.x, 1.0), s = t * nn, f = fract(s), edge = fwidth(s);
+    if (nn > 1.5 && (f < edge * 1.2 + 0.03 || f > 1.0 - edge * 1.2 - 0.03)) discard;
+    col = floor(s) < vRing.y ? uKnow * 0.8 : uKnow * 0.3;
+  } else col = uStruct * 1.6;
+  col = mix(col, vec3(1.0), vBand.x * 0.6);
+  col = mix(col, uGround, vBand.y * 0.6);
+  gl_FragColor = vec4(fogged(col, vW), 1.0);
+}
+`;
+
+/** A hub's progress ring: conquered (knowledge) · met (dim) · never touched (structure), from the top clockwise; unlit. aRing: (conquered, conquered + met, dim, −). */
+export const HUB_RING_FS = /* glsl */ `
+${LIGHT}
+uniform vec3 uKnow;
+uniform vec3 uStruct;
+uniform vec3 uGround;
+varying vec2 vP;
+varying vec4 vRing;
+varying vec3 vBand;
+varying vec3 vW;
+void main() {
+  float t = fract(atan(vP.x, -vP.y) / 6.2831853 + 1.0);
+  vec3 col = t < vRing.x ? uKnow * 1.05 : t < vRing.y ? mix(uStruct, uKnow, 0.42) : uStruct * 1.25;
+  col = mix(col, uGround, vRing.z * 0.6);
+  gl_FragColor = vec4(fogged(col, vW), 1.0);
 }
 `;

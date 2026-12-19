@@ -21,9 +21,14 @@
  */
 
 import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, Matrix4, OctahedronGeometry, RingGeometry, ShaderMaterial, type Object3D } from 'three';
-import type { M3Level, M3Palette, M3Tier, M3Tower, Rgb } from '../../m3Types';
+import type { M3Level, M3Palette, M3Roles, M3Tier, M3Tower, M3TowerLight, Rgb } from '../../m3Types';
 import { Inst, ROLE, at, kitMaterial, lightingOf, merged, place, recolour, rgb01, rolesOf, mixRgb, type LightUniforms } from '../m3Kit';
-import { RING_FS, RING_VS, TOWER_FS, TOWER_VS } from '../m3Shaders';
+import { RING_FS, RING_VS, STATION_FS, STATION_RING_FS, STATION_VS, TOWER_FS, TOWER_VS } from '../m3Shaders';
+
+/** Round 3 part B: what the station's towers need beyond the tower — the roles, and the towers a shield just fell from (their flash 0 … 1). */
+export interface StationTowers { readonly roles: M3Roles; readonly solid: ReadonlyMap<string, number>; readonly pulse: boolean }
+/** The station's state codes (the shaders' `aState.x` / `aRing.w`). */
+export const LIGHT_CODE: Readonly<Record<M3TowerLight, number>> = { unexplored: 0, discovered: 1, conquered: 2, fading: 3 };
 
 export interface TowerDraw { readonly t: M3Tower; readonly foot: number; readonly h: number; readonly flag: number }
 
@@ -162,6 +167,61 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
   const markGeo = merged([{ geo: new OctahedronGeometry(1, 0), at: at().makeScale(0.8, 1.25, 0.8), part: 2 }]);
   const mark = new Inst(group, markGeo, kitMaterial(U), { aCol: 4 }, 32);
 
+  /*
+    Round 3 part B (§3) — THE STATION'S TOWERS: hexagonal glass prisms (locked discs a wider, deeper prism below), an emissive hexagonal
+    ring on top, a small knowledge-coloured diamond over the attackable ones; no crown, no flag. 6 sides at every distance (cheap).
+  */
+  const sU = { uGlass: { value: [0.05, 0.07, 0.1] }, uKnow: { value: [0.18, 0.84, 0.92] }, uAttn: { value: [0.95, 0.64, 0.23] }, uStruct: { value: [0.16, 0.21, 0.28] }, uGround: { value: [0.04, 0.06, 0.09] }, uPulse: { value: 1 } };
+  const sMat = new ShaderMaterial({ vertexShader: STATION_VS, fragmentShader: STATION_FS, uniforms: { ...U, ...sU } });
+  const sRingMat = new ShaderMaterial({ vertexShader: RING_VS, fragmentShader: STATION_RING_FS, uniforms: { ...U, ...sU }, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  const sRingGeo = new RingGeometry(0.6, 0.97, 6, 1, Math.PI / 6);
+  sRingGeo.rotateX(-Math.PI / 2);
+  const sBody = new Inst(group, lathe([[1, 0], [1, 1], [0, 1]], 6), sMat, { aBody: 4, aState: 4 }, 32);
+  const sPlate = new Inst(group, lathe([[PLATE_R, 0], [PLATE_R, 1], [0.96, 1]], 6), sMat, { aBody: 4, aState: 4 }, 16);
+  const sRing = new Inst(group, sRingGeo, sRingMat, { aRing: 4, aBand: 3 }, 32);
+  const sMark = new Inst(group, merged([{ geo: new OctahedronGeometry(1, 0), at: at().makeScale(0.8, 1.25, 0.8), part: 2 }]), kitMaterial(U), { aCol: 4 }, 16);
+
+  /** The station's towers (instead of the landscape's): bodies, plates, top rings, markers. */
+  const updateStation = (list: readonly TowerDraw[], pal: M3Palette, level: M3Level, st: StationTowers): void => {
+    const R = st.roles;
+    sU.uKnow.value = rgb01(R.knowledge); sU.uAttn.value = rgb01(R.attention); sU.uStruct.value = rgb01(R.structure); sU.uGround.value = rgb01(R.ground);
+    sU.uGlass.value = rgb01(mixRgb(R.ground, R.structure, 0.45)); sU.uPulse.value = st.pulse ? 1 : 0;
+    sBody.ensure(list.length); sPlate.ensure(list.length); sRing.ensure(list.length); sMark.ensure(list.length);
+    let nb = 0, np = 0, nr = 0, nm = 0;
+    for (const d of list) {
+      const t = d.t, h = Math.max(0.3, d.h);
+      const flash = st.solid.get(t.id);
+      const code = flash !== undefined ? LIGHT_CODE.conquered : LIGHT_CODE[t.light ?? (t.conquered ? 'conquered' : 'discovered')];
+      const stub = !t.conquered && !t.attackable && t.discs === 0 && h <= STUB_DISCS * t.discH;
+      const Rr = stub ? t.r * STUB_R : t.r * 0.92, dim = t.dim ? 1 : 0;
+      const ph = Math.min(h, t.discs * t.discH);
+      if (ph > 0.05) {
+        sPlate.setMatrix(np, place(m, t.x, t.y, d.foot - 0.2, Rr, ph + 0.2, Rr));
+        sPlate.set('aBody', np, ph, t.discs, t.discH, dim); sPlate.set('aState', np, code, 0, 0, 0);
+        np += 1;
+      }
+      const bh = Math.max(0.05, h - ph);
+      sBody.setMatrix(nb, place(m, t.x, t.y, d.foot + ph, Rr, bh, Rr));
+      sBody.set('aBody', nb, bh, 0, t.discH, dim); sBody.set('aState', nb, code, 0, 0, 0);
+      nb += 1;
+      if (!stub && (level > 0 || t.attackable || t.conquered)) {
+        sRing.setMatrix(nr, place(m, t.x, t.y, d.foot + h + 0.08, Rr, 1, Rr));
+        sRing.set('aRing', nr, t.levels, t.level, t.conquered ? t.share : 0, code);
+        sRing.set('aBand', nr, flash ?? 0, dim, 0);
+        nr += 1;
+      }
+      if (t.attackable && !t.conquered && !t.dim) {
+        sMark.setMatrix(nm, place(m, t.x, t.y, d.foot + h + 7, 2.2, 2.2, 2.2, Math.PI / 4));
+        sMark.set('aCol', nm, ...rgb01(R.knowledge), 0.9);
+        nm += 1;
+      }
+    }
+    sBody.commit(nb); sPlate.commit(np); sRing.commit(nr); sMark.commit(nm);
+    for (const L of lods) { L.body.commit(0); L.plate.commit(0); L.cap.commit(0); L.ring.commit(0); }
+    flag.commit(0); mark.commit(0);
+    void pal;
+  };
+
   const m = new Matrix4();
   let palKey = '';
   const tones = new Map<string, TowerTones>();
@@ -170,7 +230,9 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
   return {
     group,
     /** `view`: the eye (three.js space) and world units per px per unit distance — picks each tower's LOD step (none: middle). */
-    update(list: readonly TowerDraw[], pal: M3Palette, level: M3Level, view?: { readonly eye: readonly number[]; readonly pxK: number }): void {
+    update(list: readonly TowerDraw[], pal: M3Palette, level: M3Level, view?: { readonly eye: readonly number[]; readonly pxK: number }, station?: StationTowers | null): void {
+      if (station != null) { updateStation(list, pal, level, station); return; }
+      sBody.commit(0); sPlate.commit(0); sRing.commit(0); sMark.commit(0);
       if (pal.key !== palKey) {
         palKey = pal.key;
         tones.clear();
@@ -252,7 +314,7 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
     },
     /** Disc grooves on (1) or off (0) — they fade in with the zoom. */
     bands(k: number): void { own.uBands.value = k; },
-    dispose(): void { for (const L of lods) { L.body.dispose(); L.plate.dispose(); L.cap.dispose(); L.ring.dispose(); } flag.dispose(); mark.dispose(); parent.remove(group); }
+    dispose(): void { for (const L of lods) { L.body.dispose(); L.plate.dispose(); L.cap.dispose(); L.ring.dispose(); } flag.dispose(); mark.dispose(); sBody.dispose(); sPlate.dispose(); sRing.dispose(); sMark.dispose(); parent.remove(group); }
   };
 }
 

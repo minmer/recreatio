@@ -30,6 +30,26 @@ import { PRIO, layoutLabels, type LabelCand, type PlacedLabel } from './m3Labels
 import { detailOf, dprMoving, dprOf, tierWhy, type TierWhy } from './m3Lod';
 import { TOWER_CAP, aimHeight, applyFine, fineWant, groundAt, groundTop, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
 import { occluded, polyDist, rayGround, raycast, targetKey, type PickIndex } from './m3Pick';
+import { regionAt } from './m3Terrain';
+
+/** Owner 2026-12-19 — a label fades in and out over this many ms (labels show only for what is hovered or touched). */
+export const LABEL_FADE_MS = 150;
+
+/**
+ * Owner 2026-12-19 — WHICH LABEL SHOWS: only the one of what the pointer is over (or the last touch): a tower its name, a hub or a region
+ * name its region, the ground the named region under it (the deepest one whose name this view offers), a lab its name. Pure.
+ */
+export function labelKeyOf(target: M3Target | null, offered: ReadonlySet<string>, parentOf: (key: string) => string | null, regionUnder: (x: number, y: number) => string | null): string | null {
+  if (target === null) return null;
+  const regionUp = (key: string | null): string | null => { for (let k = key, g = 0; k !== null && g < 16; k = parentOf(k), g += 1) if (offered.has(`r:${k}`)) return `r:${k}`; return null; };
+  switch (target.kind) {
+    case 'tower': return offered.has(`t:${target.id}`) ? `t:${target.id}` : null;
+    case 'building': return offered.has(`l:${target.id}`) ? `l:${target.id}` : null;
+    case 'hub': case 'region': return regionUp(target.key);
+    case 'ground': return regionUp(regionUnder(target.x, target.y));
+    default: return null;
+  }
+}
 import { mouseOrbit, twoFinger, twoModeOf, type Finger, type TwoMode } from './m3Gesture';
 import type {
   Box, M3Badge, M3Button, M3FailReason, M3Level, M3Motion, M3Ready, M3Stats, M3Target, M3Tier, M3Tower, Map3DHandle, Map3DInput, Rgb, ScreenBox
@@ -168,6 +188,9 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   const sinceReady = useRef(0);
   const lastTick = useRef<number | null>(null);
   const sentCut = useRef('');
+  /** Owner 2026-12-19: the label shown now and the one fading out (key and since when). */
+  const labelNow = useRef<{ key: string | null; t0: number }>({ key: null, t0: 0 });
+  const labelWas = useRef<{ key: string | null; t0: number }>({ key: null, t0: 0 });
 
   const measureVp = (): void => {
     const el = stage.current;
@@ -289,7 +312,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     drawFrame(now);
     /* Loading: no frames (the first one comes with the read-back); failed: none at all. */
     if (status.current !== 'ready') return;
-    const busy = flight.current !== null || anim.current.busy(now) || (P.current.highlight != null && motionRef.current === 'full') || gesture.current !== null;
+    const busy = flight.current !== null || anim.current.busy(now) || now - labelNow.current.t0 < LABEL_FADE_MS + 20 || (P.current.highlight != null && motionRef.current === 'full') || gesture.current !== null;
     if (status.current === 'ready') {
       sinceReady.current += 1;
       /* Only chained frames count (one frame after a pause says nothing), and never the first frames after the hand-over. */
@@ -326,13 +349,17 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     if (typeof window === 'undefined') return;
     if (pulseTimer.current !== 0) window.clearTimeout(pulseTimer.current);
     pulseTimer.current = 0;
-    if (motionRef.current !== 'full' || model.current?.input.own?.state.includes('contested') !== true) return;
+    const inp = model.current?.input;
+    /* Round 3 part B: the station breathes too — the learner's pulses along the way (smooth, ~30 a second), fading towers' amber (slow). */
+    const travel = inp?.look === 'station' && inp.chosen !== null;
+    const breathe = inp?.own?.state.includes('contested') === true || (inp?.look === 'station' && inp.towers.some((x) => x.light === 'fading'));
+    if (motionRef.current !== 'full' || (!travel && !breathe)) return;
     pulseTimer.current = window.setTimeout(() => {
       pulseTimer.current = 0;
       if (raf.current !== 0 || gesture.current !== null || flight.current !== null || status.current !== 'ready' || sharpTimer.current !== 0) return;
       if (typeof document !== 'undefined' && document.hidden) return;
       raf.current = requestAnimationFrame((now) => { raf.current = 0; drawFrame(now, false, true); schedulePulse(); });
-    }, 160);
+    }, travel ? 33 : 160);
   }
 
   /** The settled camera as a cut, once per change (leading); never while following. */
@@ -437,7 +464,21 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     const obstacles: ScreenBox[] = [];
     const cb = compassBtn.current?.getBoundingClientRect(), sb = stage.current?.getBoundingClientRect();
     if (cb !== undefined && sb !== undefined && cb.width > 0) obstacles.push([cb.left - sb.left - 4, cb.top - sb.top - 4, cb.right - sb.left + 4, cb.bottom - sb.top + 4]);
-    const out = layoutLabels(cands, v.w, v.h, inp.nameBudget, obstacles);
+    /*
+      Owner 2026-12-19 — NO PERMANENT LABELS: of everything this view could name, only what the pointer is over (or the last touch)
+      shows, fading in over LABEL_FADE_MS while the previous one fades out; each laid out alone at its own anchor (no jumps).
+    */
+    const offered = new Set(cands.map((c) => c.key));
+    const parents = new Map(inp.regions.map((r) => [r.key, r.parent] as const));
+    const want = labelKeyOf(hov, offered, (k) => parents.get(k) ?? null, (x, y) => regionAt(m.raster, x, y));
+    if (want !== labelNow.current.key) { labelWas.current = { key: labelNow.current.key, t0: now }; labelNow.current = { key: want, t0: now }; }
+    const fadeOf = (key: string): number => {
+      const k = Math.min(1, Math.max(0, (now - labelNow.current.t0) / LABEL_FADE_MS));
+      if (key === labelNow.current.key) return motionRef.current === 'full' ? k : 1;
+      if (key === labelWas.current.key) return motionRef.current === 'full' ? 1 - Math.min(1, Math.max(0, (now - labelWas.current.t0) / LABEL_FADE_MS)) : 0;
+      return 0;
+    };
+    const out = cands.filter((c) => fadeOf(c.key) > 0.001).flatMap((c) => layoutLabels([{ ...c, hidden: false, budgeted: false }], v.w, v.h, 1, obstacles));
 
     /* Connectors (a chevron across the border) and stops (small badges at towers). */
     const ink = pal.ink, halo = pal.surface;
@@ -479,7 +520,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
       const tx = texts.get(pl.key);
       if (tx === undefined) continue;
       kept.push({ label: pl, target: targets.get(pl.key) ?? null });
-      const alpha = (pl.dim ? 0.42 : 1) * (tx.dim ? 0.6 : 1);
+      const alpha = (tx.dim ? 0.6 : 1) * fadeOf(pl.key);
       const isRegion = pl.key.startsWith('r:');
       const hasBadge = isRegion && tx.badge !== null && pl.variant === 0;
       let y = pl.box[1] + 2 + tx.px / 2 + 1;
@@ -689,6 +730,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     a.setLabs(input.labs, now, motionRef.current);
     a.setAmp(input.reliefAmp, now, motionRef.current);
     a.setFigures(input.gather, input.figures, now, motionRef.current);
+    a.setShields(input.look === 'station' ? input.shields ?? [] : [], now, motionRef.current);
     const L = limitsOf(input.box, vp.current, m.typical);
     limits.current = L;
     if (cam.current === null) cam.current = firstCam(input, now);

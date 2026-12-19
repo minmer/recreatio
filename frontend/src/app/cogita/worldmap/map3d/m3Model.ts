@@ -10,7 +10,7 @@
  * </code>
  */
 
-import type { Box, M3Building, M3Lab, M3Target, M3Tier, M3Tower, Map3DInput } from './m3Types';
+import type { Box, M3Building, M3Hub, M3Lab, M3Target, M3Tier, M3Tower, Map3DInput } from './m3Types';
 import { seedOf } from './m3Relief';
 import { warpOf, warpSeed, type IslandWarp } from '../regions/rgWarp';
 import { aimAt, fieldRaster, finePatchOf, heightAt, landDepth, landGridOf, mineKey, ownRaster, setFine, tileQuads, regionRaster, shoreRaster, terrainOf, type Disc, type LandGrid, type OwnRaster, type Pad, type RegionRaster, type Terrain } from './m3Terrain';
@@ -21,11 +21,20 @@ import { rasterSize, terrainTarget } from './m3Lod';
 /** The cap over a tower's body (world units). */
 export const TOWER_CAP = 0.8;
 /** A fortress: the full kit (big) and the small marker — half-size of the footprint, wall height, hill height. */
-export const LAB = { big: { half: 26, wall: 9, hill: 5, tower: 4.2 }, small: { half: 11, wall: 5, hill: 2.5, tower: 2 } } as const;
+export const LAB = { big: { half: 26, wall: 9, hill: 5, tower: 4.2 }, small: { half: 11, wall: 5, hill: 2.5, tower: 2 }, hub: { half: 6.5, wall: 7, hill: 0.4, tower: 1.8 } } as const;
 /** Small buildings: half-size and height. */
 export const BUILDING: Readonly<Record<M3Building['kind'], { readonly half: number; readonly h: number }>> = {
   start: { half: 9, h: 16 }, story: { half: 8, h: 14 }, path: { half: 4, h: 13 }, lesson: { half: 8, h: 11 }, station: { half: 6, h: 9 }, campfire: { half: 4, h: 4 }
 };
+
+/** Round 3 part B — a satellite on a hub's ring (gate, signpost, board, intro): half-size and height. */
+export const SATELLITE = { half: 6, h: 10 } as const;
+/** A building's footprint: on a hub's ring a satellite, else its kind's. */
+export const buildingSize = (b: Pick<M3Building, 'kind' | 'hub'>): { readonly half: number; readonly h: number } => (b.hub !== undefined ? SATELLITE : BUILDING[b.kind]);
+/** Round 3 part B — a hub's core: taller for the world (Start) and a group than for a region of towers (world units). */
+export const hubCoreH = (h: Pick<M3Hub, 'level' | 'group'>): number => (h.level < 0 ? 12 : h.group ? 9 : 6.5);
+/** The plaza reaches a little past the ring the satellites stand on. */
+export const hubPlaza = (h: Pick<M3Hub, 'ring'>): number => h.ring + 4;
 
 export interface M3Shore { readonly data: Uint8Array; readonly w: number; readonly h: number; readonly box: Box }
 
@@ -59,8 +68,9 @@ const keyOfRelief = (i: Map3DInput): string => (i.relief === null ? '' : i.relie
 function feetOf(i: Map3DInput): Disc[] {
   const out: Disc[] = [];
   for (const t of i.towers) out.push([t.x, t.y, t.r]);
-  for (const l of i.labs) out.push([l.x, l.y, (l.big ? LAB.big.half : LAB.small.half) * 1.2]);
-  for (const b of i.buildings) out.push([b.x, b.y, BUILDING[b.kind].half]);
+  for (const l of i.labs) out.push([l.x, l.y, labSize(l).half * 1.2]);
+  for (const b of i.buildings) out.push([b.x, b.y, buildingSize(b).half]);
+  for (const h of i.hubs) out.push([h.x, h.y, hubPlaza(h)]);
   return out;
 }
 
@@ -74,8 +84,10 @@ export function padsOf(i: Map3DInput, step: number): Pad[] {
   const out: Pad[] = [];
   const pad = (x: number, y: number, foot: number, extra: number) => { const flat = Math.max(foot + extra, foot + step * 1.42 + 1); out.push([x, y, flat, flat + Math.max(foot + 8, step * 1.5) * 1.7, foot]); };
   for (const t of i.towers) pad(t.x, t.y, t.r * 1.12, 4);
-  for (const l of i.labs) { const s = l.big ? LAB.big : LAB.small; pad(l.x, l.y, s.half * 1.45, 3); }
-  for (const b of i.buildings) { if (b.kind === 'campfire') continue; pad(b.x, b.y, BUILDING[b.kind].half * 1.45, 2); }
+  for (const l of i.labs) { const s = labSize(l); pad(l.x, l.y, s.half * 1.45, 3); }
+  for (const b of i.buildings) { if (b.kind === 'campfire') continue; pad(b.x, b.y, buildingSize(b).half * 1.45, 2); }
+  /* Round 3 part B: a hub's plaza is flat. */
+  for (const h of i.hubs) pad(h.x, h.y, hubPlaza(h), 3);
   return out;
 }
 
@@ -85,7 +97,8 @@ function padKey(i: Map3DInput): string {
   const add = (x: number, y: number, r: number) => { h = (h * 31 + Math.round(x) * 7 + Math.round(y) * 13 + Math.round(r * 10)) % 2147483647; };
   for (const t of i.towers) add(t.x, t.y, t.r);
   for (const l of i.labs) add(l.x, l.y, l.big ? 2 : 1);
-  for (const b of i.buildings) if (b.kind !== 'campfire') add(b.x, b.y, BUILDING[b.kind].half);
+  for (const b of i.buildings) if (b.kind !== 'campfire') add(b.x, b.y, buildingSize(b).half);
+  for (const hb of i.hubs) add(hb.x, hb.y, hubPlaza(hb));
   return h.toString(36);
 }
 
@@ -167,7 +180,7 @@ export const aimHeight = (m: M3Model, x: number, y: number, amp: number): number
 export const groundTop = (m: M3Model, amp: number): number => m.terrain.baseMax + m.reliefMax * amp + m.terrain.massifMax * massifAmp(amp, m.terrain.ampRef) + 1;
 
 /** A lab's footprint size. */
-export const labSize = (l: M3Lab) => (l.big ? LAB.big : LAB.small);
+export const labSize = (l: Pick<M3Lab, 'big' | 'hub'>) => (l.hub !== undefined ? LAB.hub : l.big ? LAB.big : LAB.small);
 
 /**
  * The picking proxies at this moment: tower heights from `heightOf` (the animation), feet on the terrain at `amp`. Only what can be
@@ -191,11 +204,18 @@ export function proxiesOf(m: M3Model, heightOf: (t: M3Tower) => number, amp: num
     items.push({ kind: 'box', target: { kind: 'building', id: l.id }, x: l.x, y: l.y, hx: s.half, hy: s.half, h0: foot - 2, h1: foot + s.hill + s.wall + s.tower });
   }
   for (const b of m.input.buildings) {
-    const s = BUILDING[b.kind];
+    const s = buildingSize(b);
     const foot = groundAt(m, b.x, b.y, amp);
     hMax = Math.max(hMax, foot + s.h);
     if (!b.pick || b.target === null) continue;
     items.push({ kind: 'box', target: b.target as M3Target, x: b.x, y: b.y, hx: s.half, hy: s.half, h0: foot - 2, h1: foot + s.h });
+  }
+  /* Round 3 part B: a hub (its plaza and core) is tapped where its region is a unit. */
+  for (const h of m.input.hubs) {
+    const foot = groundAt(m, h.x, h.y, amp);
+    hMax = Math.max(hMax, foot + hubCoreH(h) + 2);
+    if (!h.pick) continue;
+    items.push({ kind: 'cyl', target: h.target, x: h.x, y: h.y, r: h.r, h0: foot - 2, h1: foot + hubCoreH(h) + 2 });
   }
   /* The terrain's own top (base with pads, relief at amp) — rays start marching below it. */
   hMax = Math.max(hMax, groundTop(m, amp) + 1);

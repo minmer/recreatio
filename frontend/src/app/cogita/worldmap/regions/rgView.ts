@@ -100,12 +100,31 @@ export function routesOf(island: Island, layers: MapLayers | null, item: LayerIt
   for (const s of layers.stories) {
     const head = spot(s.id);
     const towers = s.stations.map((x) => x.tower).filter((t) => island.pos.has(t));
-    const points = [...head, ...through(towers)];
-    const pt = (k: number): [number, number] | null => (k < 0 || 2 * k + 1 >= points.length ? null : [points[2 * k]!, points[2 * k + 1]!]);
-    const lead = head.length / 2;
+    /*
+      Round 3 part B — a story that crosses regions runs HUB TO HUB: leaving a region of towers its route passes that region's hub, then
+      the hub of the region it enters (from its gate: straight to the hub of its first tower's region when that is another hub).
+      Only with hubs; otherwise straight from tower to tower as before. `at[i]`: the point index of the i-th tower.
+    */
+    const points: number[] = [...head];
+    const at: number[] = [];
+    let prev: string | undefined = island.hubs.size > 0 ? island.anchors.get(s.id)?.hub : undefined;
+    let fromTower = false;
+    for (const t of towers) {
+      const leaf = island.hubs.size > 0 ? island.map.leafOf.get(t) : undefined;
+      if (leaf !== undefined && prev !== undefined && leaf !== prev) {
+        const a = island.hubs.get(prev), b = island.hubs.get(leaf);
+        if (fromTower && a !== undefined) points.push(a.x, a.y);
+        if (b !== undefined) points.push(b.x, b.y);
+      }
+      const p = island.pos.get(t)!;
+      at.push(points.length / 2);
+      points.push(p[0], p[1]);
+      prev = leaf; fromTower = true;
+    }
+    const pt = (k: number | undefined): [number, number] | null => (k === undefined || k < 0 || 2 * k + 1 >= points.length ? null : [points[2 * k]!, points[2 * k + 1]!]);
     const checkpoints = s.checkpoints.flatMap((cp) => {
       if (cp.station === undefined) return [];
-      const a = pt(lead + cp.station), b = pt(lead + cp.station + 1);
+      const a = pt(at[cp.station]), b = pt(at[cp.station + 1]);
       if (a === null && b === null) return [];
       if (a === null || b === null) { const q = (a ?? b)!; return [{ x: q[0], y: q[1] }]; }
       return [{ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }];

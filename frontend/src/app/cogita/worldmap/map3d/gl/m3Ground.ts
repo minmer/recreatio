@@ -104,7 +104,9 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     uRevealC: { value: [0, 0, 1] }, uRevealK: { value: 1 }, uScan: { value: [1, 1, 1] },
     /* 2026-12-19 (map round 4): ownership — the frontier/plot texture, where the palette's ownership rows start, the role colours. */
     uOwn: { value: null as DataTexture | null }, uOwnOn: { value: 0 }, uOwnReach: { value: 18 }, uMetaRow: { value: 0 }, uAttn: { value: [0.95, 0.64, 0.23] },
-    uKnow: { value: [0.18, 0.84, 0.92] }, uFieldK: { value: 0 }, uPulse: { value: 1 }
+    uKnow: { value: [0.18, 0.84, 0.92] }, uFieldK: { value: 0 }, uPulse: { value: 1 },
+    /* Round 3 part B: the station look — on, the lattice's circumradius and colour. */
+    uStation: { value: 0 }, uLatR: { value: 112 }, uLatCol: { value: [0.07, 0.1, 0.16] }
   };
   const terrainMat = new ShaderMaterial({ vertexShader: TERRAIN_VS, fragmentShader: TERRAIN_FS, uniforms: { ...U, ...tU } });
   let tiles: { mesh: Mesh; i0: number; j0: number; i1: number; j1: number }[] = [];
@@ -112,7 +114,7 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
   let fineMesh: Mesh | null = null, fineKey: object | null = null;
   let fineBorderKey: object | null = null;
 
-  const sU = { uShore: { value: null as DataTexture | null }, uShoreBox: { value: [0, 0, 1, 1] }, uWater: { value: [0.3, 0.5, 0.7] }, uSand: tU.uSand, uRipple: { value: 0 }, uBeach: tU.uBeach };
+  const sU = { uShore: { value: null as DataTexture | null }, uShoreBox: { value: [0, 0, 1, 1] }, uWater: { value: [0.3, 0.5, 0.7] }, uSand: tU.uSand, uRipple: { value: 0 }, uBeach: tU.uBeach, uStation: tU.uStation, uCoast: { value: [0.2, 0.25, 0.3] } };
   const seaMat = new ShaderMaterial({ vertexShader: SEA_VS, fragmentShader: SEA_FS, uniforms: { ...U, ...sU } });
   const sea = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), seaMat);
   sea.frustumCulled = false;
@@ -247,6 +249,14 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
       tU.uBorderTop.value = rgb01(mixRgb(pal.land, ink, 0.75)); tU.uBorderSub.value = rgb01(mixRgb(pal.land, ink, 0.55));
       tU.uBeach.value = m.input.beach;
       sU.uWater.value = rgb01(pal.water);
+      /* Round 3 part B: the station — no sand, rock or strong hillshade; borders and contours in the structure roles, the lattice. */
+      const st = m.input.look === 'station', R = m.input.roles;
+      tU.uStation.value = st ? 1 : 0;
+      if (st) {
+        tU.uRock.value = rgb01(pal.land); tU.uSand.value = rgb01(pal.land); tU.uHill.value = 0.18;
+        tU.uBorderTop.value = rgb01(mixRgb(R.chain, pal.ink, 0.12)); tU.uBorderSub.value = rgb01(R.structure);
+        tU.uLatR.value = m.input.lattice ?? 112; tU.uLatCol.value = rgb01(R.lattice); sU.uCoast.value = rgb01(R.chain);
+      }
     },
     /** Per frame: deeper borders and contour lines by zoom, the contour step (from the reference amplitude), ripples on/off. */
     /** 2026-12-19 (map round 4): field borders (0 far … 1 among the towers) and whether contested fields pulse (reduced motion: no). */
