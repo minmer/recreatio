@@ -950,3 +950,27 @@ reloading the world or the answers, failures + retry for store / questions / pro
 ### Not finished
 - A failed code chunk is retried by importing it again; some browsers keep the failed import, then only a page reload helps.
 - The map build (island) is one synchronous block: its line cannot count, and the page does not paint during it (0.1–1.7 s).
+
+## Feedback 2026-12-19 (phone)
+
+Check: `scripts/app-wm-feedback2-check.mjs`. Pictures: `documentation/world-map/round6/` (synthetic worlds only).
+
+1. **Two-finger tilt**: both fingers up = towards the horizon, down = towards top-down (Google Maps); pinch and twist stay free.
+2. **Shading** comes from the drawn surface; heights are static.
+3. **Sub-regions** of the chosen region are variants of its family colour (`m3FromRegions.VARIANTS`), neighbours always differ.
+4. **Land texture** outside the chosen region: calmer.
+5. **Touch tooltip** is pinned to the tapped thing; a pan does not drag or switch it.
+6. **Prerequisites bar** (x / y direct prerequisites conquered) instead of the battle-size word.
+7. **Gem** turning on every hub (still with reduced motion).
+8. **Tower walkers**: four spheres, slower, only from towers not conquered; no lantern (its glow was the "halo").
+9. **Story walkers** (`m3Walkers.ts`): up to 6 (phone 4), a tap opens the story's card.
+10. **Coastal margin** without towers, partly soft, partly cliff; a tap there is the water's. It adds 58 % land (86 towers), 23 % (600).
+11. **Room for height** (`m3Relief.slopeStrips`, `rgPlace.slopeGap`): no ground steeper than SLOPE_MAX between fields. Where the room
+    ends, the two neighbours share the missing height. First build: only the higher field came down; in the 600-tower world this put
+    129 of 1032 prerequisites above what needs them. Also rejected: lowering the prerequisites along with it (the island went flat).
+    Now 0 of 155 (86 towers) and 53 of 1032 (600) stand clearly too high. So not every step of depth is a full step up any more.
+12. The "fire" (camp mark) is gone.
+
+Rules of older checks changed with this: the staircase (deeper half ≥ one step higher, instead of a full step per depth), coast
+(straight runs ≤ 3 spacings, was 2), cover (the margin is not counted), sibling colours (outside the chosen region only), chroma of
+variants; placement and scene fingerprints re-taken.

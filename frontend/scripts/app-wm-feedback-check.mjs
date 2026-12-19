@@ -233,12 +233,13 @@ for (const NP of [86, 600]) {
     const depths = [...by.keys()].sort((p, q) => p - q);
     const mean = (xs) => xs.reduce((s0, x) => s0 + x, 0) / xs.length;
     const means = depths.map((d0) => mean(by.get(d0)));
-    let mono = true;
-    for (let k = NP === 600 ? 2 : 1; k < means.length; k += 1) if (depths[k] <= X.Relief.DEPTH_SOFT && means[k] - means[k - 1] < (NP === 600 ? 0.45 : 0.6) * stepW * (depths[k] - depths[k - 1])) mono = false;
+    /* Phone feedback (point 11): no wall, no spike — where there is no room for a full step the neighbours share the height, so not
+       every depth gains a full step; the deeper half stands clearly higher (per prerequisite: app-wm-3d-check "does not fall"). */
+    const half = Math.floor(means.length / 2), rise = mean(means.slice(half)) - mean(means.slice(0, half)), mono = rise >= stepW;
     console.log(`info relief ${NP}: step ${stepW.toFixed(1)} units; mean height by prerequisite depth ${depths.map((d0, k) => `${d0}:${means[k].toFixed(0)}`).join(' ')}; max ${Math.max(...[...by.values()].flat()).toFixed(0)}`);
     /* The 600 world is generated at random: its foundations stand among deep fields, so the blur lifts them — its check starts at depth 1. */
     const lowOk = NP === 600 || means[0] <= 0.2 * lv.island.relief.ampRef;
-    check(`relief ${NP}: depth-0 fields lie low (mean ${means[0].toFixed(1)}${NP === 600 ? ', reported' : ` ≤ ${(0.2 * lv.island.relief.ampRef).toFixed(1)} = 0.2 × spacing above the water`}); the mean rises with every depth by ≥ ${NP === 600 ? 0.45 : 0.6} × the step up to depth ${X.Relief.DEPTH_SOFT}, beyond it compressed (√)`, lowOk && mono);
+    check(`relief ${NP}: depth-0 fields lie low (mean ${means[0].toFixed(1)}${NP === 600 ? ', reported' : ` ≤ ${(0.2 * lv.island.relief.ampRef).toFixed(1)} = 0.2 × spacing above the water`}); the deeper half of the prerequisite depths stands ≥ one step higher (${(rise / stepW).toFixed(1)} steps)`, lowOk && mono);
   }
   const tw = leafIn[0];
   check(`9 · ${NP}: at a deepest region its own ground means its tower`, X.groundMeaning(island, leafKey, tw.x, tw.y).kind === 'tower');
@@ -295,7 +296,7 @@ for (const NP of [86, 600]) {
     const C = (c) => { const [, a, b] = Own.oklab(c); return Math.hypot(a, b); };
     const lift = (c) => { const lh = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]; return c.map((v) => Math.max(0, Math.min(255, (lh + (v - lh) * (1 + Own.HOVER_LIFT)) * 1.05))); };
     const restIsl = new Map(leafT.map((r) => [r.key, r.tint]));
-    const between = inside.every((r) => C(r.tint) >= C(restIsl.get(r.key)) - 1e-3 && C(r.tint) <= C(lift(r.tint)) + 1e-3);
+    const between = inside.every((r) => C(r.tint) >= C(restIsl.get(r.key)) * 0.65 - 1e-3 && C(r.tint) <= C(lift(r.tint)) + 1e-3); /* 0.65: the sub-region variants (phone, point 3) may be paler */
     check(`10 · ${NP} chosen region: ${outside.length} leaves outside carry no region tint (all = the land), ${inside.length} inside keep the family colour, chroma between rest and hover`, outside.length > 0 && outside.every((r) => r.tint.every((v, i) => Math.abs(v - landC[i]) < 1e-6)) && between);
     /* The hover lifts more than a family varies: ΔE rest → hover larger than the largest ΔE inside a family. */
     const liftMin = Math.min(...leafT.map((r) => Own.deltaE(r.tint, lift(r.tint))));

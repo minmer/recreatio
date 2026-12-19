@@ -166,10 +166,10 @@ function boxBlur(src: Float32Array, nx: number, ny: number, r: number): Float32A
 
 /**
  * Point 11 (the owner's second word, 2026-12-19: "avoid such differences — make there more space") — the slope strips on a grid of
- * field heights `h` (labels `lab`: ≥ 0 a field, -2 Start; -1 the sea: none). THE GROUND IS NEVER STEEPER THAN SLOPE_MAX: every cell
+ * field heights `h` (labels `lab`: ≥ 0 a field, -2 Start; -1 the sea: none). THE GROUND IS NEVER STEEPER THAN SLOPE_MAX: first every cell
  * takes the lowest of (field height q + slope × way to q), the way measured over the land with the flats of what stands (`keep`) free
  * of cost — so every flat is level, between two flats the ground climbs evenly, and a jump that has no room for its climb becomes a
- * smaller jump (the higher field comes down) instead of a wall or a spike. Solved by sweeps until nothing changes; then a light blur.
+ * smaller jump instead of a wall or a spike; then the same from above, and the mean of both (the higher field gives half, the lower half). Solved by sweeps until nothing changes; then a light blur.
  */
 export function slopeStrips(h: Float32Array, lab: Int32Array, nx: number, ny: number, cell: number, slope: number, keep: readonly (readonly [number, number, number])[], box: Box, seat: readonly (readonly [number, number])[] = []): Float32Array {
   const n = nx * ny;
@@ -210,15 +210,18 @@ export function slopeStrips(h: Float32Array, lab: Int32Array, nx: number, ny: nu
     }
   };
   solve();
-  /* A field that had to come down comes down as a whole: its terrace lies at its tower's height, so the ground does not climb on
-     behind the tower (towers in bowls, a rim of peaks along the coast). Then the strips once more. */
+  /* Where a jump has no room both sides give way: half way between the highest ground under all fields (above) and the lowest ground
+     over all of them — both no steeper than the slope, so their mean is not either. Only lowering pulled whole chains flat and put
+     prerequisites above what needs them. */
+  const low = out.slice();
+  for (let k = 0; k < n; k += 1) out[k] = -h[k]!;
+  solve();
+  for (let k = 0; k < n; k += 1) out[k] = (low[k]! - out[k]!) / 2;
+  /* The lowest fields come back down to the shore plain. */
   if (seat.length > 0) {
-    const top = seat.map(([x, y]) => {
-      const i = Math.max(0, Math.min(nx - 1, Math.round((x - box[0]) / cell))), j = Math.max(0, Math.min(ny - 1, Math.round((y - box[1]) / cell)));
-      return land[j * nx + i] === 1 ? out[j * nx + i]! : Infinity;
-    });
-    for (let k = 0; k < n; k += 1) if (lab[k]! >= 0) out[k] = Math.min(h[k]!, top[lab[k]!] ?? Infinity);
-    solve();
+    const at = seat.map(([x, y]) => out[Math.max(0, Math.min(ny - 1, Math.round((y - box[1]) / cell))) * nx + Math.max(0, Math.min(nx - 1, Math.round((x - box[0]) / cell)))]!).sort((p, q) => p - q);
+    const base = at[Math.floor(at.length * SHORE_SHARE)]!;
+    for (let k = 0; k < n; k += 1) if (land[k] === 1) out[k] = Math.max(0, out[k]! - base);
   }
   /* A light blur over the land (the sea's cells keep 0 and weigh nothing: no false step at the border). */
   const m = new Float32Array(n);
@@ -262,12 +265,14 @@ export const FILL_K = 2.6;
   strip, and nowhere faster than SLOPE_MAX (rise per way, at the reference amplitude). The strip lies in the HIGHER field (its own
   climb: the lower field keeps its whole terrace; the field borders, region outlines and fills stay where they are, so regions still
   touch along one shared outline). A bigger jump takes a wider strip; where the room ends (a tower of the higher field stands near) the
-  higher field itself stands lower — never a wall, never a spike. Placement leaves the room (`rgPlace.slopeGap`). The coast is the same
+  two fields share the missing height — never a wall, never a spike. Placement leaves the room (`rgPlace.slopeGap`). The coast is the same
   strip to the water (`m3Terrain.coastMask`: the margin; soft or cliff by the coast's character — there, and only there, a cliff may
   stand, with no tower near). Rejected: a capped strip width with cones kept around every tower, hub and satellite (the first build of
   this point): jumps of ten steps in one spacing, needle spikes where a satellite's own field was high, jagged walls (screenshot 150).
 */
-export const SLOPE_MAX = 0.5;
+export const SLOPE_MAX = 0.55;
+/** The share of the fields that lies on the shore plain, just above the water. */
+const SHORE_SHARE = 0.15;
 export const STEP_K = 0.12, BELOW_K = 0.35, DEPTH_SOFT = 8;
 export const depthUnits = (c: number): number => (c <= DEPTH_SOFT ? c : DEPTH_SOFT + 2 * (Math.sqrt(c - DEPTH_SOFT + 1) - 1));
 const RELIEFS_BY_FIELDS = new WeakMap<object, Map<string, M3Relief>>();

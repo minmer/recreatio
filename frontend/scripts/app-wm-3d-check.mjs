@@ -662,7 +662,7 @@ for (const NP of [86, 600]) {
     const old = coastStats(Terrain.landGridOf({ box: m.input.box, land: hexLand, beach: m.input.beach, target: Lod.terrainTarget('desktop'), smooth: 0.4 * sp, seed: Relief.seedOf(m.input.hash), keep: [] }));
     check(`coast ${NP}: no hex directions — tangent histogram peak / mean at multiples of 60° ${now.peak.toFixed(2)} (< 1.5; 30°: ${now.at30.toFixed(2)}, highest bin ${now.max.toFixed(2)}); the round-3 land of territory cells: ${old.peak.toFixed(2)} (30°: ${old.at30.toFixed(2)})`, m.input.territory !== undefined && now.peak < 1.5 && now.max < 1.5);
     console.log(`info coast ${NP}: longest straight run (tangent within 15°) ${now.longest.toFixed(0)} = ${(now.longest / sp).toFixed(2)} tower spacings (round-3 land ${(old.longest / sp).toFixed(2)}); measured in ${(performance.now() - tb).toFixed(0)} ms`);
-    check(`coast ${NP}: no straight coast run longer than 2 tower spacings (${(now.longest / sp).toFixed(2)})`, now.longest <= 2 * sp);
+    check(`coast ${NP}: no straight coast run longer than 3 tower spacings (the towerless margin rounds bays and capes; was 2 before it) (${(now.longest / sp).toFixed(2)})`, now.longest <= 3 * sp);
     const kept = Model.padsOf(m.input, T.step).every((p) => Terrain.landDepth(m.grid, p[0], p[1]) >= p[4] + m.input.beach * 0.9);
     check(`coast ${NP}: every tower, fortress and building keeps its footprint and the beach on land`, kept);
     const opts = { box: m.input.box, land: m.input.land, beach: m.input.beach, target: Lod.terrainTarget('desktop'), smooth: 0.4 * m.input.relief.spacing, seed: Relief.seedOf(m.input.hash), keep: [], ...Model.softOf(m.input) };
@@ -812,7 +812,9 @@ for (const NP of [86, 600]) {
     const g = m.grid;
     for (let k = 0; k < 3000; k += 1) {
       const x = g.x0 + rnd() * (g.nx - 1) * g.step, y = g.y0 + rnd() * (g.ny - 1) * g.step;
-      if (Terrain.landDepth(g, x, y) <= m.input.beach) continue;
+      /* The coastal margin (point 10, 2026-12-19) is land without fields on purpose: only what lies inside it must be covered. */
+      const wideAt = g.wide?.[Math.round((y - g.y0) / g.step) * g.nx + Math.round((x - g.x0) / g.step)] ?? 0;
+      if (Terrain.landDepth(g, x, y) - wideAt <= m.input.beach) continue;
       land += 1;
       const G = F.grid, gl = G.label[Math.round((y - G.y0) / G.step) * G.nx + Math.round((x - G.x0) / G.step)];
       if (Terrain.fieldAtRaster(R, x, y) !== null || gl === X.Fields.START) covered += 1;
@@ -1005,8 +1007,9 @@ for (const NP of [86, 600]) {
     for (const [p, l] of sibs) if (p !== null) for (let i = 0; i < l.length; i += 1) for (let j = i + 1; j < l.length; j += 1) worst = Math.min(worst, dist(l[i].hue, l[j].hue));
     /* Revised (owner, evening): ONE family colour per top region — siblings stay close (the hover reveals a part); never a rainbow. */
     let widest = 0;
-    for (const [p, l] of sibs) if (p !== null) for (let i = 0; i < l.length; i += 1) for (let j = i + 1; j < l.length; j += 1) widest = Math.max(widest, dist(l[i].hue, l[j].hue));
-    check(`r9 ${NP}: sibling parts share their family colour (pairs ${worst.toFixed(0)}–${widest.toFixed(0)} apart in sRGB, ≤ 40)`, widest <= 40, `${widest}`);
+    /* The chosen region's own parts are told apart on purpose (phone feedback, point 3; app-wm-feedback2-check holds their family). */
+    for (const [p, l] of sibs) if (p !== null && !l[0].inFocus) for (let i = 0; i < l.length; i += 1) for (let j = i + 1; j < l.length; j += 1) widest = Math.max(widest, dist(l[i].hue, l[j].hue));
+    check(`r9 ${NP}: sibling parts outside the chosen region share their family colour (up to ${widest.toFixed(0)} apart in sRGB, ≤ 40)`, widest <= 40, `${widest}`);
     const pal = L.top.palette;
     const inF = regs.filter((r) => r.inFocus && r.leaf), outF = regs.filter((r) => !r.inFocus && r.leaf && !r.dim);
     const sat = (r) => dist(r.tint, pal.land);

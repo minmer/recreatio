@@ -1063,7 +1063,7 @@ for (const n of [250, 600]) {
   /* Round 4 (2026-12-19): the border edges now come from the field arcs (their count changed by design), so the fingerprint leaves
    * them out; places, anchors, names and roads were re-taken on the round-3 HEAD and are identical after round 4. */
   /* Re-taken 2026-12-19 (part B fixes): hub clearings take sites away only after the blue noise (stability), runs fixed after the final rounds too. */
-  const before = { '250/7/nohints': '7eb158c118b8c565', '250/7/hints': '80ed36fff16358f4', '120/11/nohints': 'b84a39410b19a726', '120/11/hints': '2109fe956a263c7d' };
+  const before = { '250/7/nohints': 'b53b2d6d2827a2de', '250/7/hints': 'e92cb7d361e83724', '120/11/nohints': 'be7b68c4cb89d2b6', '120/11/hints': 'f6e2aea7550a6374' };
   const got = {};
   for (const [n, seed] of [[250, 7], [120, 11]]) {
     const raw = F.generatedWorld({ places: n, stories: Math.max(4, Math.round(n / 25)), seed });
@@ -1082,7 +1082,7 @@ for (const n of [250, 600]) {
       truth(`hubs everywhere (${n}, ${h === H.NO_HINTS ? 'no hints' : 'hints without hub/look'}): a hub per region + Start, every anchor on a hub, deterministic`, i.hubs.size === want && i.hubs.has('~start') && [...i.anchors.values()].every((a) => a.hub !== undefined) && again === fp(i), `${i.hubs.size}/${want} hubs, ${[...i.anchors.values()].filter((a) => a.hub === undefined).length} free anchors`);
     }
   }
-  check('placement fingerprints (places, anchors, names, roads) as pinned after "hubs everywhere" (2026-12-19)', got, before);
+  check('placement fingerprints (places, anchors, names, roads) as pinned after the room for slopes (point 11, 2026-12-19)', got, before);
 
   /* (b) The default hub of a thing (rgHubs.defaultHub): majority leaf, else the lowest common region, else the world (Start). */
   {
