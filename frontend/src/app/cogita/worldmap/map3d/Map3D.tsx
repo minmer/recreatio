@@ -152,6 +152,8 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   const lastError = useRef('');
   const hoverKey = useRef('');
   const hovered = useRef<M3Target | null>(null);
+  /** The ground point of the last tap (map units) — where a region chosen by it starts its reveal. */
+  const tapAt = useRef<{ x: number; y: number; t: number } | null>(null);
   const placed = useRef<{ readonly label: PlacedLabel; readonly target: M3Target | null }[]>([]);
   const proxies = useRef<{ readonly at: number; readonly index: PickIndex; readonly hMax: number } | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number; type: string }>());
@@ -662,7 +664,8 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     const order = [...input.towers].sort((a, b) => Math.hypot(a.x - fc[0]!, a.y - fc[1]!) - Math.hypot(b.x - fc[0]!, b.y - fc[1]!));
     const a = anim.current;
     /* r9: before the heights (the first input shows its focus at once). */
-    a.setReveal(input.focus, input.focusBox, now, motionRef.current);
+    const tp = tapAt.current;
+    a.setReveal(input.focus, input.focusBox, now, motionRef.current, tp !== null && performance.now() - tp.t < 3000 ? tp : null);
     a.setHeights(order.map((tw) => ({ id: tw.id, to: tw.height, disc: tw.discH, discs: tw.discs, conquered: tw.conquered })), now, motionRef.current, 120);
     a.setLabs(input.labs, now, motionRef.current);
     a.setAmp(input.reliefAmp, now, motionRef.current);
@@ -895,6 +898,9 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     const tap = g.moved < 6 && performance.now() - g.t0 < 600 && e.button !== 2;
     if (!tap) { kick(); return; }
     const h = pickAt(x, y, e.pointerType !== 'mouse');
+    /* The reveal of a region chosen by this tap starts where the tap touched the ground. */
+    const gp = cam.current !== null ? groundPoint(cam.current, x, y) : null;
+    tapAt.current = gp !== null ? { x: gp[0], y: gp[1], t: performance.now() } : null;
     if (e.pointerType === 'mouse') announce(h.target, h.box, 'click');
     else { hovered.current = h.target; hoverKey.current = targetKey(h.target); kick(); announce(h.target, h.box, 'touch'); }
   };

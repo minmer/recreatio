@@ -161,12 +161,16 @@ export class M3Anim {
    * r9 — a newly focused region is projected (`REVEAL_MS`): a scan from its centre to its reach, behind it its parts in their own
    * colours. No focus, the same focus, the first input or reduced motion: nothing runs (shown at once).
    */
-  setReveal(focus: string | null, box: readonly [number, number, number, number] | null, now: number, motion: M3Motion): void {
+  setReveal(focus: string | null, box: readonly [number, number, number, number] | null, now: number, motion: M3Motion,
+    origin: { readonly x: number; readonly y: number } | null = null): void {
     if (focus === this.revealKey) return;
     const first = this.first;
     this.revealKey = focus;
     if (focus === null || box === null) return;
-    const x = (box[0] + box[2]) / 2, y = (box[1] + box[3]) / 2, r = Math.hypot(box[2] - box[0], box[3] - box[1]) / 2;
+    /* From the tapped point when it lies in the region's box (a click), else from the middle (keyboard, list, back). */
+    const inBox = origin !== null && origin.x >= box[0] && origin.x <= box[2] && origin.y >= box[1] && origin.y <= box[3];
+    const x = inBox ? origin.x : (box[0] + box[2]) / 2, y = inBox ? origin.y : (box[1] + box[3]) / 2;
+    const r = Math.max(Math.hypot(box[0] - x, box[1] - y), Math.hypot(box[2] - x, box[1] - y), Math.hypot(box[0] - x, box[3] - y), Math.hypot(box[2] - x, box[3] - y));
     this.revealAnim = { x, y, r, t0: first || motion !== 'full' ? 0 : now };
     if (this.revealAnim.t0 > 0) this.until = Math.max(this.until, now + REVEAL_MS);
   }
