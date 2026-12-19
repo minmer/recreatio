@@ -16,7 +16,7 @@
  * </code>
  */
 
-import { OWN_GLSL } from '../m3Own';
+import { GROUND_GLSL, OWN_GLSL } from '../m3Own';
 
 export const LIGHT = /* glsl */ `
 uniform vec3 uSun;
@@ -179,6 +179,7 @@ varying float vAo;
 varying float vDepth;
 ${HEX_EDGE}
 ${OWN_GLSL}
+${GROUND_GLSL}
 /* 2026-12-19 (map round 4): row0 > 0 reads the fields' ownership rows (owned, plot, contested, lost); no field: owned, whole plot. */
 vec4 palOf(sampler2D ids, ivec2 t, vec2 n, int row0) {
   vec4 id = texelFetch(ids, clamp(t, ivec2(0), ivec2(n) - 1), 0);
@@ -212,7 +213,25 @@ void main() {
   float inF = step(0.5, pe.a);
   /* 2026-12-19 (owner, evening): the hovered region (its own palette rows, faded with the outline) shows more of its hue. */
   float hov = (inFine ? tintAt(uIdsF, uvf, uRasterNF, uHoverRow) : tintAt(uIds, uv, uRasterN, uHoverRow)).r;
-  { float lh = dot(tint, vec3(0.299, 0.587, 0.114)); tint = clamp(vec3(lh) + (tint - vec3(lh)) * (1.0 + 0.45 * hov), 0.0, 1.0); }
+  /* Revised (owner): at rest the family colour is greyed (REST_C); the hover lifts it back to full and a little lighter — in a chosen
+     region that is how its parts are discovered (they are not spread otherwise). */
+  { float lh = dot(tint, vec3(0.299, 0.587, 0.114)); tint = clamp((vec3(lh) + (tint - vec3(lh)) * (1.0 + HOVER_LIFT * hov)) * (1.0 + 0.05 * hov), 0.0, 1.0); }
+  /*
+    2026-12-19 (owner, evening, revised) — PLAIN TERRAIN: ground without a region colour (outside a chosen region, Start, the land past
+    the fields) is the land colour with a calm natural texture: soft mottling in three world-space octaves of value noise (150 / 45 /
+    11 units, each rotated: no grid, no tiling, stable while moving), luminance ± TERRAIN_VAR at most, a faint green-brown drift over
+    260 units, a touch lighter on higher ground; the hillshade, AO and contours come on top as everywhere. Not in the station look
+    (its hex lattice is its ground). Rejected: a flat grey (owner: reads as "a grey colour", not as ground); a tiled photo texture
+    (repeats, fights the tints and the palettes of day/night).
+  */
+  float plainW = (1.0 - uStation) * (1.0 - smoothstep(0.012, 0.05, distance(pe.rgb, uLand)));
+  if (plainW > 0.001) {
+    vec2 q = mod(g, 4096.0);
+    float m = 0.55 * vnoise(q / 150.0) + 0.3 * vnoise(mat2(0.8, -0.6, 0.6, 0.8) * q / 45.0 + 17.0) + 0.15 * vnoise(mat2(0.28, 0.96, -0.96, 0.28) * q / 11.0 + 41.0);
+    float drift = vnoise(q / 260.0 + 7.0) - 0.5;
+    vec3 tex = tint * (1.0 + TERRAIN_VAR * 2.0 * (m - 0.5) + 0.02 * (vRel - 0.5)) + vec3(-0.010, 0.012, -0.006) * drift * 2.0;
+    tint = mix(tint, tex, plainW);
+  }
   float rd = distance(g, uRevealC.xy) / uRevealC.z;
   float front = uRevealK * 1.3;
   float behind = uRevealK >= 1.0 ? 1.0 : 1.0 - smoothstep(front - 0.25, front, rd);

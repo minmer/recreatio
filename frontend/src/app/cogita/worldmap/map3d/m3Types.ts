@@ -33,7 +33,7 @@ export type M3Target =
   | { readonly kind: 'lane'; readonly id: string }
   | { readonly kind: 'start' }
   | { readonly kind: 'hub'; readonly key: string }
-  | { readonly kind: 'ground'; readonly x: number; readonly y: number };
+  | { readonly kind: 'ground'; readonly x: number; readonly y: number; readonly water?: true };
 
 /** The colours of the light (a subset of `wmDaylight.MapPalette`, which fits as it is). */
 export interface M3Palette {

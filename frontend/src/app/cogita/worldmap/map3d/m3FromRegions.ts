@@ -18,7 +18,7 @@ import { islandOf as groundOf } from '../wmIsland';
 import { dueLevel, type Scene } from '../wmScene';
 import { pillarHeight } from '../wmState';
 import { FLAT, inkOn, tintOf, type RegionLayer } from '../regions/rgDraw';
-import { deltaE } from './m3Own';
+import { REST_C } from './m3Own';
 import { reliefFromFields, seedOf } from './m3Relief';
 import { SCALE, type Island } from '../regions/rgIsland';
 import { CELL } from '../regions/rgBuild';
@@ -30,12 +30,21 @@ export const DISC_H = 7;
 export const DISC_MAX = 40;
 /** 2026-12-19 (owner, evening) — every tower above the deepest level (and outside the focused deepest region): small, one height. */
 export const LOW_H = 4;
-/** 2026-12-19 (owner, evening) — the region tints' share of their hue in the land outside / inside the focus (were 0.18 / 0.36). */
-export const TINT_OUT = 0.58, TINT_IN = 0.68;
-/** Siblings round their parent's hue: the hue step (°) and the lightness swing (OKLCh). Evening 2026-12-19 (owner: regions more
-    distinguishable): 26° / 0.045 → 34° / 0.075, lightness in a cycle of three (+, −, 0; was two: siblings two apart looked alike) —
-    neighbouring regions ΔE ≥ 0.06 after the land mix (app-wm-feedback-check). */
-export const SIB_HUE = 40, SIB_L = 0.11;
+/** 2026-12-19 (owner, evening, revised) — the region tints: their share of the (greyed) family colour in the land, and the grey:
+    the chroma at rest (overview and the chosen region) = REST_C × the family colour's; the hover lifts it back (shader HOVER_LIFT). */
+export const TINT_REST = 0.62;
+export { REST_C };
+/** The parts of one family: the whole run of siblings spans FAM_HUE ° and ± FAM_L lightness (OKLCh), halved per level deeper. */
+export const FAM_HUE = 6, FAM_L = 0.016;
+/** A sibling's colour in its family: the parent's colour, nudged a little (index i of n, at `level` ≥ 1). */
+export function colourOf(parent: Rgb, i: number, n: number, level: number): Rgb {
+  const [L, C, h] = toOklch(parent);
+  const k = 1 / 2 ** Math.max(0, level - 1);
+  const step = n <= 1 ? 0 : (FAM_HUE * k) / (n - 1);
+  return oklch(Math.max(0.3, Math.min(0.85, L + (i % 2 === 0 ? FAM_L : -FAM_L) * k)), C, h + (i - (n - 1) / 2) * step);
+}
+/** A colour greyed to its rest chroma. */
+export const restOf = (c: Rgb): Rgb => { const [L, C, h] = toOklch(c); return oklch(L, C * REST_C, h); };
 /** A conquered tower: a low plinth this high (world units). */
 const PLINTH = 2;
 /** Round 3 part B: the station's relief is a low, quiet height cue (this share of the landscape's). */
@@ -191,52 +200,15 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   const kids = new Map<string | null, string[]>();
   for (const a of layer.areas) { const l = kids.get(a.parent) ?? []; l.push(a.key); kids.set(a.parent, l); }
   /*
-    Evening 2026-12-19 (owner: regions more distinguishable) — the siblings' colours are a run round the parent hue; which sibling takes
-    which colour of the run is chosen so that siblings that TOUCH (an arc of the fields between them) are as far apart as the run
-    allows (greedy, most neighbours first, deterministic). The order of the list no longer decides who looks alike.
+    2026-12-19 (owner, evening, revised) — COLOUR BY FAMILY, ground by focus (`colourOf`):
+      overview      every region in its top region's family colour, a little greyed (REST_C); parts of one family very close
+                    (FAM_HUE ° and ± FAM_L lightness over a whole run of siblings, halved per level) — the hover lifts one (shader);
+      a region      chosen: it keeps its family colour, greyed the same; its parts are not spread — the hover reveals the one under the
+                    pointer (shader: fuller chroma and a little light); one level deeper the same;
+      the rest      after a choice everything outside it is plain TERRAIN: the land colour (the ground shader adds its calm texture).
+    Rejected: a rainbow of sub-region hues (owner: "you can't see which areas form one region"); spreading the chosen region's children
+    at once (owner: discover the parts by hovering).
   */
-  const chainMemo = new Map<string, string[]>();
-  const chainOf = (leaf: string): string[] => {
-    let c = chainMemo.get(leaf);
-    if (c === undefined) { c = []; for (let k: string | null | undefined = leaf, g = 0; k != null && g < 16; k = parent.get(k), g += 1) c.unshift(k); chainMemo.set(leaf, c); }
-    return c;
-  };
-  const touch = new Map<string, Set<string>>();
-  const touchOf = (k: string): Set<string> => { let t = touch.get(k); if (t === undefined) { t = new Set(); touch.set(k, t); } return t; };
-  const FI = o.island.fields;
-  for (const a of FI?.arcs ?? []) {
-    if (a.left < 0 || a.right < 0) continue;
-    const la = FI!.leaf[a.left], lb = FI!.leaf[a.right];
-    if (la === undefined || lb === undefined || la === lb) continue;
-    const pa = chainOf(la), pb = chainOf(lb);
-    let k = 0;
-    while (k < pa.length && pa[k] === pb[k]) k += 1;
-    const p = pa[k], q = pb[k];
-    if (p === undefined || q === undefined) continue;
-    touchOf(p).add(q); touchOf(q).add(p);
-  }
-  const slotOf = new Map<string, number>();
-  const runOf = (par: string | null, base: Rgb, level: number): Rgb[] => {
-    const n = (kids.get(par) ?? []).length;
-    const [L, C, h] = toOklch(base);
-    const spread = Math.min(SIB_HUE, (SIB_HUE * 3) / Math.max(1, n - 1)) / Math.max(1, level * 0.5);
-    return Array.from({ length: n }, (_, i) => oklch(Math.max(0.35, Math.min(0.82, L + [SIB_L, -SIB_L, 0][i % 3]!)), Math.max(0.08, C), h + (i - (n - 1) / 2) * spread));
-  };
-  const placeRun = (par: string | null, run: readonly Rgb[]): void => {
-    const sib = kids.get(par) ?? [];
-    const order = [...sib].sort((x, y) => (touch.get(y)?.size ?? 0) - (touch.get(x)?.size ?? 0) || sib.indexOf(x) - sib.indexOf(y));
-    const used = new Set<number>();
-    for (const key of order) {
-      const near = [...(touch.get(key) ?? [])].filter((x) => slotOf.has(x) && sib.includes(x)).map((x) => run[slotOf.get(x)!]!);
-      let best = 0, bv = -1;
-      for (let j = 0; j < run.length; j += 1) {
-        if (used.has(j)) continue;
-        const v = near.length === 0 ? 0 : Math.min(...near.map((c) => deltaE(c, run[j]!)));
-        if (v > bv + 1e-9) { bv = v; best = j; }
-      }
-      used.add(best); slotOf.set(key, best);
-    }
-  };
   const own = new Map<string, Rgb>();
   const hueOfArea = (a: (typeof layer.areas)[number]): Rgb => {
     const had = own.get(a.key);
@@ -244,13 +216,8 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     const up = a.parent === null ? undefined : layer.areas.find((x) => x.key === a.parent);
     /* The group tints are given in their dark values; the station's lab mode shows them with the lightness inverted. */
     let c: Rgb = station && !pal.dark ? ROLE_LIGHT(a.hue) : a.hue;
-    if (up !== undefined && !station) {
-      /* Round 2 (every look but station): siblings spread round the parent hue in OKLCh, in a cycle of three lightnesses; evening: the
-         touching ones apart (`placeRun`). */
-      const run = runOf(a.parent, hueOfArea(up), a.level);
-      if (!slotOf.has(a.key)) placeRun(a.parent, run);
-      c = run[slotOf.get(a.key) ?? 0]!;
-    } else if (up !== undefined) {
+    if (up !== undefined && !station) c = colourOf(hueOfArea(up), (kids.get(a.parent) ?? [a.key]).indexOf(a.key), (kids.get(a.parent) ?? [a.key]).length, a.level);
+    else if (up !== undefined) {
       /* Siblings: the parent's colour, each a step lighter or darker (hue and saturation kept), the run kept inside 6–94 % lightness. */
       const sib = kids.get(a.parent) ?? [a.key];
       const i = sib.indexOf(a.key), n = sib.length;
@@ -265,12 +232,11 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   };
   const tintIn = (a: (typeof layer.areas)[number], inFocus: boolean): Rgb => {
     const hue = hueOfArea(a);
-    if (a.dim) return tintOf({ ...a, hue }, pal);
     /* station: strength ≤ GROUP_TINT_MAX (rgView); the focus adds a third, still capped. */
-    if (station) return mix(pal.land, hue, Math.min(GROUP_TINT_MAX, inFocus ? a.strength * 1.35 : a.strength));
-    /* Round 2: strength = 0.12 + 0.28 × conquered share (rgView), stronger inside the focus. 2026-12-19 (owner, evening: "the tints are
-       pale") — clearly coloured at every level: TINT_OUT outside the focus, TINT_IN inside it (conquest adds a little). */
-    return mix(pal.land, hue, Math.min(0.85, (inFocus ? TINT_IN : TINT_OUT) + (a.strength - 0.12) * 0.6));
+    if (station) return a.dim ? tintOf({ ...a, hue }, pal) : mix(pal.land, hue, Math.min(GROUP_TINT_MAX, inFocus ? a.strength * 1.35 : a.strength));
+    /* Outside a chosen region: plain terrain. */
+    if (o.focus !== null && !inFocus) return pal.land;
+    return mix(pal.land, restOf(hue), Math.min(0.85, TINT_REST + (a.strength - 0.12) * 0.4));
   };
   const regions: M3Region[] = layer.areas.map((a) => ({
     key: a.key, parent: a.parent, depth: a.level, leaf: a.leaf, rings: a.rings, at: a.at, radius: a.radius,

@@ -224,8 +224,9 @@ export function reaim(c: Cam3, aim: (x: number, y: number) => number): Cam3 {
   const ct = Math.cos(c.tilt), st = Math.sin(c.tilt);
   const fx = Math.sin(c.yaw) * ct, fy = Math.cos(c.yaw) * ct;
   let out = c;
-  /* A fixed point along the line of sight; damped after three rounds (a steep aim under a low eye would swing). */
-  for (let round = 0; round < 10; round += 1) {
+  /* A fixed point along the line of sight; damped after three rounds (a steep aim under a low eye would swing). Evening 2026-12-19:
+     24 rounds (were 10) — the staircase of prerequisites is steeper, the damped steps need longer to settle. */
+  for (let round = 0; round < 24; round += 1) {
     const h = aim(out.x, out.y);
     const t0 = (E[2] - h) / Math.max(1e-6, st);
     const t = round < 3 ? t0 : out.dist + (t0 - out.dist) * 0.5;

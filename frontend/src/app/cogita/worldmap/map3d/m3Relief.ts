@@ -169,6 +169,9 @@ export interface ReliefFields {
   readonly leaf: readonly string[];
   readonly elevation: readonly number[];
   readonly regionElevation: ReadonlyMap<string, number>;
+  /** Per field: the longest prerequisite chain below it and how many lie below (transitive) — the staircase (absent: elevation). */
+  readonly chain?: readonly number[];
+  readonly below?: readonly number[];
   readonly grid: { readonly x0: number; readonly y0: number; readonly step: number; readonly nx: number; readonly ny: number; readonly label: Int32Array };
   readonly spacing: number;
 }
@@ -177,6 +180,15 @@ export interface ReliefFields {
 export const FIELD_BLUR = 0.16;
 /** The massif's blur (× the tower spacing): a region reads as one plateau. */
 export const MASSIF_BLUR = 0.6;
+/*
+  2026-12-19 (owner, evening) — THE STAIRCASE OF PREREQUISITES: a field stands STEP_K × (amplitude = the tower spacing) higher per step
+  of its longest prerequisite chain, plus BELOW_K of a step × its share of all transitive prerequisites; foundations (depth 0, Start)
+  lie on a low shore plain just above the water (the base plateau, PLATEAU units). Beyond DEPTH_SOFT steps a gentle compression
+  (DEPTH_SOFT + 2(√(c − DEPTH_SOFT + 1) − 1)) keeps very deep worlds sensible. No massif from the region means any more (it lifted the
+  foundations): only the coast's bank. Static: the same for every learner and zoom.
+*/
+export const STEP_K = 0.12, BELOW_K = 0.35, DEPTH_SOFT = 8;
+export const depthUnits = (c: number): number => (c <= DEPTH_SOFT ? c : DEPTH_SOFT + 2 * (Math.sqrt(c - DEPTH_SOFT + 1) - 1));
 const RELIEFS_BY_FIELDS = new WeakMap<object, Map<string, M3Relief>>();
 
 /**
@@ -198,25 +210,26 @@ export function reliefFromFields(f: ReliefFields, box: Box, hs: number, seed = 0
   const cell = Math.max(sH / 3, W / MAX, H / MAX);
   const nx = Math.max(2, Math.ceil(W / cell) + 1), ny = Math.max(2, Math.ceil(H / cell) + 1);
   const g = f.grid;
+  const belowMax = Math.max(1, ...(f.below ?? [1]));
   const h = new Float32Array(nx * ny), m = new Float32Array(nx * ny);
   for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
     const x = box[0] + i * cell, y = box[1] + j * cell;
     const gi = Math.round((x - g.x0) / g.step), gj = Math.round((y - g.y0) / g.step);
     const l = gi < 0 || gj < 0 || gi >= g.nx || gj >= g.ny ? -1 : g.label[gj * g.nx + gi]!;
     if (l < 0) continue;
-    h[j * nx + i] = f.elevation[l] ?? 0;
-    m[j * nx + i] = f.regionElevation.get(f.leaf[l] ?? '') ?? 0;
+    h[j * nx + i] = f.chain !== undefined && f.below !== undefined ? STEP_K * (depthUnits(f.chain[l] ?? 0) + BELOW_K * (f.below[l] ?? 0) / belowMax) : (f.elevation[l] ?? 0) * W_HILL;
+    m[j * nx + i] = f.chain !== undefined ? 0 : (f.regionElevation.get(f.leaf[l] ?? '') ?? 0);
   }
   const hb = boxBlur(h, nx, ny, Math.max(1, Math.round((FIELD_BLUR * S) / cell / 0.8)));
   const mb = boxBlur(m, nx, ny, Math.max(1, Math.round((MASSIF_BLUR * S) / cell / 0.8)));
   const noise = noiseOf(seed, 4 * S);
   for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
     const k = j * nx + i;
-    hb[k] = W_HILL * (hb[k]! + NOISE_K * 0.5 * noise(box[0] + i * cell, box[1] + j * cell));
+    hb[k] = hb[k]! + W_HILL * NOISE_K * 0.5 * noise(box[0] + i * cell, box[1] + j * cell);
     mb[k] = W_MASSIF * mb[k]!;
   }
   const ampRef = ampRefOf(S, hs);
-  const r: M3Relief = { x0: box[0], y0: box[1], cell, nx, ny, h: hb, m: mb, spacing: S, ampRef, ampMax: ampRef * MASSIF_ISLAND, key: `pre:${seed}:${nx}x${ny}:${S.toFixed(1)}:${hs.toFixed(2)}` };
+  const r: M3Relief = { x0: box[0], y0: box[1], cell, nx, ny, h: hb, m: mb, spacing: S, ampRef, ampMax: ampRef * MASSIF_ISLAND, key: `stair:${seed}:${nx}x${ny}:${S.toFixed(1)}:${hs.toFixed(2)}` };
   if (per === undefined) { per = new Map(); RELIEFS_BY_FIELDS.set(f, per); }
   per.set(key, r);
   return r;

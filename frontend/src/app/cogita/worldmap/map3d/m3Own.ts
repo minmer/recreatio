@@ -125,3 +125,22 @@ vec3 rgbOfLab(vec3 o) {
 }
 vec3 shiftO(vec3 c, float cK, float dL) { vec3 o = labOf(c); return rgbOfLab(vec3(clamp(o.x + dL, 0.0, 1.0), o.yz * cK)); }
 `;
+
+/*
+  2026-12-19 (owner, evening, revised) — the ground's region colour at rest and under the hover, and the plain terrain (`m3Shaders`).
+  REST_C: the chroma of a family colour at rest (overview, the chosen region); the hover multiplies the tint's chroma by 1 + HOVER_LIFT
+  (back to full) and lightens it 5 %. TERRAIN_VAR: the plain terrain's luminance swing (± at most).
+*/
+export const REST_C = 0.68;
+export const HOVER_LIFT = 1 / REST_C - 1;
+export const TERRAIN_VAR = 0.05;
+export const GROUND_GLSL = /* glsl */ `
+const float HOVER_LIFT = ${(1 / REST_C - 1).toFixed(4)};
+const float TERRAIN_VAR = ${TERRAIN_VAR.toFixed(4)};
+float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+`;

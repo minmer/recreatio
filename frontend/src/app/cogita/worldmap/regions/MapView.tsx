@@ -757,7 +757,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     if (tg.kind === 'tower' && !atLeaf) { const pth = pathTo(map, map.leafOf.get(tg.id) ?? null); const d = path.length; const k = at !== null && pth.includes(at) ? pth[d] : pth[Math.max(0, d - 1)]; return k === undefined ? null : { kind: 'region', key: k }; }
     if ((tg.kind === 'lane' || tg.kind === 'route') && !atLeaf) return null;
     if (tg.kind !== 'ground') return tg;
-    if (groundMeaning(island, at, tg.x, tg.y).kind === 'up') return null;
+    /* Point 9: the 3D stage says water from the rendered ground under the pointer (no region raster past the coast). */
+    if (tg.water === true || groundMeaning(island, at, tg.x, tg.y).kind === 'up') return null;
     /* Round 4: a field among the towers in focus stands for its tower (hover and tap as on the tower). */
     const fd = groundField(tg.x, tg.y);
     if (fd !== null && fd.leaf === at) return { kind: 'tower', id: fd.tower };
@@ -927,7 +928,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       }
       case 'lane': pickLane(tg.id); return;
       case 'start': if (!p.canLearn) return; setHint(null); setTower(null); setLead(false); setPanel(null); setRegionPanel(false); setLane(null); setStartPanel(true); return;
-      case 'ground': groundTap.current(tg.x, tg.y); return;
+      case 'ground': if (tg.water === true) goUp(); else groundTap.current(tg.x, tg.y); return;
       default:
     }
   };

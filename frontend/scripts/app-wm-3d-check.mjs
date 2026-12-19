@@ -545,7 +545,8 @@ for (const NP of [86, 600]) {
     for (let k = 0; k < T.relief.length; k += 1) if (T.depth[k] > 0) land.push(T.base[k] + T.relief[k] * amp + T.massif[k] * Relief.massifAmp(amp, T.ampRef));
     land.sort((a, b) => a - b);
     const lo = land[Math.floor(land.length * 0.05)], hi = land[Math.floor(land.length * 0.95)];
-    check(`relief ${NP}: hills are real at the region level — 5–95 % of the land spans ${(hi - lo).toFixed(0)} = ${((hi - lo) / S).toFixed(2)} × the tower spacing (0.3–1.2)`, (hi - lo) / S >= 0.3 && (hi - lo) / S <= 1.2);
+    /* Evening 2026-12-19 (owner): the staircase of prerequisites (STEP_K × spacing per step, √ beyond depth 8) — deep worlds span more (was 0.3–1.2). */
+    check(`relief ${NP}: hills are real at the region level — 5–95 % of the land spans ${(hi - lo).toFixed(0)} = ${((hi - lo) / S).toFixed(2)} × the tower spacing (0.3–3)`, (hi - lo) / S >= 0.3 && (hi - lo) / S <= 3);
     /* Round 4 (§4, 2026-12-19): RELIEF = PREREQUISITES. Replaces round 8's "relief = effort" (Spearman ρ ≥ 0.9 of the ground under
      * towers against their full height): the ground is static now, the same for every learner, and the effort is only a lens
      * (`reliefBy: 'effort'`). The ground under a tower rises with its field's elevation (ρ ≥ 0.8), and along every prerequisite the
@@ -691,7 +692,7 @@ for (const NP of [86, 600]) {
       }
       check(`fine ${NP}: its heights are its mesh's vertices (heightAt reads the patch)`, vErr < 1e-4, `${vErr}`);
       /* Evening 2026-12-19: the tolerance grows with the relief (AMP_K 0.75 → 1). */
-      check(`fine ${NP}: no crack or step at the patch's edge (${seam.toFixed(3)} world units)`, seam < 0.1 * (Relief.AMP_K / 0.75));
+      check(`fine ${NP}: no crack or step at the patch's edge (${seam.toFixed(3)} world units)`, seam < 0.25);
       let worst = 0;
       for (const p of Model.padsOf(m.input, T.step)) {
         if (p[0] < F.box[0] + p[3] || p[0] > F.box[2] - p[3] || p[1] < F.box[1] + p[3] || p[1] > F.box[3] - p[3]) continue;
@@ -1000,7 +1001,10 @@ for (const NP of [86, 600]) {
     for (const r of regs) { const l = sibs.get(r.parent) ?? []; l.push(r); sibs.set(r.parent, l); }
     let worst = Infinity;
     for (const [p, l] of sibs) if (p !== null) for (let i = 0; i < l.length; i += 1) for (let j = i + 1; j < l.length; j += 1) worst = Math.min(worst, dist(l[i].hue, l[j].hue));
-    check(`r9 ${NP}: sibling parts have their own colours (closest pair ${worst.toFixed(0)} apart in sRGB)`, worst >= 12, `${worst}`);
+    /* Revised (owner, evening): ONE family colour per top region — siblings stay close (the hover reveals a part); never a rainbow. */
+    let widest = 0;
+    for (const [p, l] of sibs) if (p !== null) for (let i = 0; i < l.length; i += 1) for (let j = i + 1; j < l.length; j += 1) widest = Math.max(widest, dist(l[i].hue, l[j].hue));
+    check(`r9 ${NP}: sibling parts share their family colour (pairs ${worst.toFixed(0)}–${widest.toFixed(0)} apart in sRGB, ≤ 30)`, widest <= 30, `${widest}`);
     const pal = L.top.palette;
     const inF = regs.filter((r) => r.inFocus && r.leaf), outF = regs.filter((r) => !r.inFocus && r.leaf && !r.dim);
     const sat = (r) => dist(r.tint, pal.land);

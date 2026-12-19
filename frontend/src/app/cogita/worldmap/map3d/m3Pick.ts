@@ -191,3 +191,17 @@ export function polyDist(pts: readonly (readonly [number, number])[], x: number,
   }
   return best;
 }
+
+/*
+  2026-12-19 (owner, evening, point 9 exactly) — WATER UNDER THE POINTER: the sea is the plane y = SEA_Y drawn over everything; a ray
+  that reaches it before any land is water. Decided by the actual ground the ray meets (the rendered terrain at its height): ground
+  below the water line, or no ground at all while the ray goes down → water; a cliff wall or the beach above the line → land. A proxy
+  (a tower, a hub) counts only if it is met before the water. No tolerance, no region raster.
+*/
+export const SEA_Y = 0;
+export function waterUnder(hit: PickHit | null, o: Vec3, d: Vec3): boolean {
+  const tSea = d[1] < -1e-9 ? (SEA_Y - o[1]) / d[1] : Infinity;
+  if (hit === null) return Number.isFinite(tSea) && tSea > 0;
+  if (hit.kind === 'ground') return hit.h < SEA_Y + 1e-3;
+  return hit.t > tSea;
+}

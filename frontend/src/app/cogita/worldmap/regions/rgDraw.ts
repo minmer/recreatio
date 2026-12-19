@@ -197,7 +197,7 @@ export type RgTarget =
   | { readonly kind: 'lane'; readonly id: string }
   | { readonly kind: 'start' }
   | { readonly kind: 'hub'; readonly key: string }
-  | { readonly kind: 'ground'; readonly x: number; readonly y: number };
+  | { readonly kind: 'ground'; readonly x: number; readonly y: number; readonly water?: true };
 
 /** The same thing (a hint stays while the pointer stays on it). */
 export const sameTarget = (a: RgTarget | null, b: RgTarget | null): boolean => {

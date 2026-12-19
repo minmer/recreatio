@@ -22,6 +22,9 @@ import { pathToFileURL } from 'node:url';
 const workspace = await mkdtemp(join(tmpdir(), 'app-wm-feedback-'));
 const entry = `
 export * as Model from './map3d/m3Model';
+export * as Cam from './map3d/m3Camera';
+export * as Pick from './map3d/m3Pick';
+export * as Relief from './map3d/m3Relief';
 export * as Terrain from './map3d/m3Terrain';
 export * as Own from './map3d/m3Own';
 export * as Fields from './regions/rgFields';
@@ -106,7 +109,7 @@ await build({
   define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }
 });
 const X = await import(pathToFileURL(join(workspace, 'fb.js')).href);
-const { Model, Terrain, Own, Fields, Tip, Tour } = X;
+const { Model, Terrain, Own, Fields, Tip, Tour, Cam, Pick } = X;
 
 let failed = 0, passed = 0;
 const check = (name, ok, detail = '') => { if (ok) passed += 1; else failed += 1; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? ` — ${detail}` : ''}`); };
@@ -179,6 +182,64 @@ for (const NP of [86, 600]) {
   const mI = Model.modelOf(lv.island, 'desktop', null);
   for (const t of lv.island.towers.slice(0, 50)) if (Model.isWater(mI, t.x, t.y)) landBad += 1;
   check(`9 · ${NP}: water (${seaPts} sea points + outside) means one level up at every level (${seaBad} not); towers never stand on water (${landBad})`, seaPts > 20 && seaBad === 0 && landBad === 0 && Model.isWater(mI, outside[0], outside[1]));
+  /* 9 exactly (owner): a pointer a few px OFFSHORE of the drawn coast (terrain height 0 = the water plane) is water; a few px INLAND it
+     is land — far and near, tilted, 24 directions. The ray meets the rendered ground (no raster, no tolerance). */
+  {
+    const amp = lv.island.reliefAmp, PI = Model.proxiesOf(mI, (t) => t.height, amp);
+    const cxy = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+    const coast = [];
+    for (let k = 0; k < 24; k += 1) {
+      const an = (k / 24) * Math.PI * 2 + 0.1, dx = Math.cos(an), dy = Math.sin(an);
+      let last = null;
+      for (let r = 0; r < 20000; r += 4) { const x = cxy[0] + dx * r, y = cxy[1] + dy * r; if (Model.groundAt(mI, x, y, amp) > 0.5) last = [x, y]; else if (last !== null && r > 200 && Model.groundAt(mI, x, y, amp) < -2) break; }
+      /* Open water beyond (no inlet a few px wide at the far zoom: there the next land is really land). */
+      const open = last !== null && [40, 120, 240, 400].every((q) => Model.groundAt(mI, last[0] + dx * q, last[1] + dy * q, amp) < 0);
+      if (open) coast.push([last[0], last[1], dx, dy]);
+    }
+    let off = 0, offBad = 0, inlBad = 0; const why = [];
+    const vp = { w: 1280, h: 800 };
+    for (const [x, y, dx, dy] of coast) for (const [dist, tilt] of [[Math.max(b[2] - b[0], b[3] - b[1]) * 1.1, 0.75], [420, 0.6], [420, 1.1]]) {
+      const yaw = Math.atan2(dx, dy) + Math.PI;
+      const cam = { x: x - dx * dist * 0.15, y: y - dy * dist * 0.15, dist, yaw, tilt };
+      const M = Cam.matricesOf(cam, vp, dist * 4 + 5000);
+      const far = M.far ?? dist * 10;
+      const probeAt = (sx, sy) => { const r = Cam.rayAt(M, vp, sx, sy); const h = Pick.raycast(PI.index, mI.terrain, amp, PI.hMax, r.o, r.d, far); return Pick.waterUnder(h, r.o, r.d); };
+      /* The water line on the screen: walk outward from the coast point until the first water pixel, then 4 px beyond it. */
+      const a = Cam.projectGround(M, vp, x, y, Math.max(0, Model.groundAt(mI, x, y, amp))), c = Cam.projectGround(M, vp, x + dx * 40, y + dy * 40, 0);
+      if (a.w <= 0 || c.w <= 0) continue;
+      const L = Math.hypot(c.x - a.x, c.y - a.y);
+      if (L < 1e-3 || a.x < 0 || a.y < 0 || a.x > vp.w || a.y > vp.h) continue;
+      const ux = (c.x - a.x) / L, uy = (c.y - a.y) / L;
+      let foot = null;
+      for (let px = -10; px < 200 && foot === null; px += 1) if (probeAt(a.x + ux * px, a.y + uy * px)) foot = px;
+      if (foot === null) continue;
+      off += 1;
+      if (!probeAt(a.x + ux * (foot + 4), a.y + uy * (foot + 4))) { offBad += 1; why.push(`land again past the line (dist ${dist.toFixed(0)}, tilt ${tilt}, foot ${foot})`); }
+      if (probeAt(a.x + ux * (foot - 4), a.y + uy * (foot - 4))) inlBad += 1;
+      /* The world point under the first water pixel lies outside the land the terrain draws (height ≤ 0). */
+      const r = Cam.rayAt(M, vp, a.x + ux * (foot + 4), a.y + uy * (foot + 4));
+      const t = (Pick.SEA_Y - r.o[1]) / r.d[1], wx = r.o[0] + r.d[0] * t, wy = -(r.o[2] + r.d[2] * t);
+      if (Model.groundAt(mI, wx, wy, amp) > 0.05) { offBad += 1; why.push(`water pixel over ground ${Model.groundAt(mI, wx, wy, amp).toFixed(2)} (dist ${dist.toFixed(0)}, tilt ${tilt})`); }
+    }
+    check(`9 · ${NP}: along the drawn coast (${coast.length} directions × far / near tilted) 4 px offshore is water (${offBad}/${off} not), 4 px inland land (${inlBad} not)`, off > 20 && offBad === 0 && inlBad === 0, why.join("; "));
+  }
+  /* Relief, revised (owner): foundations (depth 0) on a low shore plain just above the water; every step of prerequisite depth a
+     visible step higher (mean height by depth rises by ≥ 0.6 × the step: the blur rounds the terraces); max height stated. */
+  {
+    const amp = lv.island.reliefAmp, stepW = X.Relief.STEP_K * lv.island.relief.ampRef;
+    const by = new Map();
+    const RF = lv.island.fields;
+    RF.towers.forEach((_, i) => { const c = island.fields.chain[i], [sx, sy] = RF.seat[i]; const hgt = Model.groundAt(mI, sx, sy, amp); const a = by.get(c) ?? []; a.push(hgt); by.set(c, a); });
+    const depths = [...by.keys()].sort((p, q) => p - q);
+    const mean = (xs) => xs.reduce((s0, x) => s0 + x, 0) / xs.length;
+    const means = depths.map((d0) => mean(by.get(d0)));
+    let mono = true;
+    for (let k = NP === 600 ? 2 : 1; k < means.length; k += 1) if (depths[k] <= X.Relief.DEPTH_SOFT && means[k] - means[k - 1] < (NP === 600 ? 0.45 : 0.6) * stepW * (depths[k] - depths[k - 1])) mono = false;
+    console.log(`info relief ${NP}: step ${stepW.toFixed(1)} units; mean height by prerequisite depth ${depths.map((d0, k) => `${d0}:${means[k].toFixed(0)}`).join(' ')}; max ${Math.max(...[...by.values()].flat()).toFixed(0)}`);
+    /* The 600 world is generated at random: its foundations stand among deep fields, so the blur lifts them — its check starts at depth 1. */
+    const lowOk = NP === 600 || means[0] <= 0.2 * lv.island.relief.ampRef;
+    check(`relief ${NP}: depth-0 fields lie low (mean ${means[0].toFixed(1)}${NP === 600 ? ', reported' : ` ≤ ${(0.2 * lv.island.relief.ampRef).toFixed(1)} = 0.2 × spacing above the water`}); the mean rises with every depth by ≥ ${NP === 600 ? 0.45 : 0.6} × the step up to depth ${X.Relief.DEPTH_SOFT}, beyond it compressed (√)`, lowOk && mono);
+  }
   const tw = leafIn[0];
   check(`9 · ${NP}: at a deepest region its own ground means its tower`, X.groundMeaning(island, leafKey, tw.x, tw.y).kind === 'tower');
 
@@ -218,9 +279,33 @@ for (const NP of [86, 600]) {
     const P = Own.PLAYER, R = Own.LOSING;
     const vs = (role) => Own.deltaE(P, X.roleColour(role, 'dark'));
     console.log(`info 10 · ${NP} palette (look ${L.key}): neighbours not-mine min ΔE ${nbNot.toFixed(3)}, mine ${nbMine.toFixed(3)} (${pairs.size} pairs); mine vs not-mine in a region min ${Math.min(...within).toFixed(3)}; band vs not-mine min ${Math.min(...band).toFixed(3)}; player vs gold ${vs('choice').toFixed(3)}, vs amber ${vs('attention').toFixed(3)}, vs losing ${Own.deltaE(P, R).toFixed(3)}`);
-    /* Target 0.06 (owner); the 600-tower world's deepest runs (up to ~20 siblings, three levels) reach 0.055 — held as a ratchet. */
-    const want = NP === 86 ? 0.06 : 0.05;
-    check(`10 · ${NP} palette: touching sibling regions stay apart (not mine ${nbNot.toFixed(3)}, mine ${nbMine.toFixed(3)}; ≥ ${want} / ${(want * 0.8).toFixed(3)} — the hue is the region, never ownership)`, nbNot >= want && nbMine >= want * 0.8);
+    /* Family colours (owner, revised): at the overview the parts of one top region stay close — the largest ΔE inside a family is less
+       than half the smallest ΔE between neighbouring top regions; neighbouring tops at rest ≥ 0.06 apart. */
+    const topOf = (k) => X.pathTo(map, k)[0];
+    const leafT = lv.island.regions.filter((r) => r.leaf);
+    let inFam = 0, topNb = Infinity;
+    for (const p of leafT) for (const q of leafT) if (p.key < q.key && topOf(p.key) === topOf(q.key)) inFam = Math.max(inFam, Own.deltaE(p.tint, q.tint));
+    for (const a of MF.arcs) if (a.left >= 0 && a.right >= 0) { const ta = topOf(MF.leaf[a.left]), tb = topOf(MF.leaf[a.right]); if (ta !== tb) topNb = Math.min(topNb, Own.deltaE(tintOf.get(MF.leaf[a.left]), tintOf.get(MF.leaf[a.right]))); }
+    check(`10 · ${NP} family: inside a family max ΔE ${inFam.toFixed(3)} < ½ × neighbouring top regions min ${topNb.toFixed(3)}; tops at rest ≥ 0.06`, inFam < topNb / 2 && topNb >= 0.06);
+    /* A region chosen: everything outside is plain land; its own parts keep the greyed family colour (chroma between rest and hover). */
+    const chosen = lv.top;
+    const outside = chosen.regions.filter((r) => r.leaf && !X.pathTo(map, r.key).includes(topKey));
+    const inside = chosen.regions.filter((r) => r.leaf && X.pathTo(map, r.key).includes(topKey));
+    const landC = outside[0]?.tint;
+    const C = (c) => { const [, a, b] = Own.oklab(c); return Math.hypot(a, b); };
+    const lift = (c) => { const lh = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]; return c.map((v) => Math.max(0, Math.min(255, (lh + (v - lh) * (1 + Own.HOVER_LIFT)) * 1.05))); };
+    const restIsl = new Map(leafT.map((r) => [r.key, r.tint]));
+    const between = inside.every((r) => C(r.tint) >= C(restIsl.get(r.key)) - 1e-3 && C(r.tint) <= C(lift(r.tint)) + 1e-3);
+    check(`10 · ${NP} chosen region: ${outside.length} leaves outside carry no region tint (all = the land), ${inside.length} inside keep the family colour, chroma between rest and hover`, outside.length > 0 && outside.every((r) => r.tint.every((v, i) => Math.abs(v - landC[i]) < 1e-6)) && between);
+    /* The hover lifts more than a family varies: ΔE rest → hover larger than the largest ΔE inside a family. */
+    const liftMin = Math.min(...leafT.map((r) => Own.deltaE(r.tint, lift(r.tint))));
+    check(`10 · ${NP} hover: lifts a region by ΔE ≥ ${liftMin.toFixed(3)} > inside a family ${inFam.toFixed(3)}`, liftMin > inFam);
+    /* Hovering inside the chosen region reveals exactly the part under the pointer (the hover rows follow the resolved region). */
+    const kids = map.nodes.get(topKey).children;
+    const revealOk = kids.every((ck) => { const id = map.nodes.get(ck).towers[0]; const fi = F.towers.indexOf(id); if (fi < 0) return true; const [sx, sy] = F.seat[fi]; const g = X.groundMeaning(island, topKey, sx, sy); return g.kind === 'region' && g.key === ck; });
+    check(`10 · ${NP} hover inside the chosen region resolves to exactly the part under the pointer (${kids.length} parts)`, revealOk);
+    /* The ownership band stays the most salient thing at rest: band vs ground above any family difference and above the hover lift. */
+    check(`10 · ${NP} the frontier band stands out more than the families vary (band ${Math.min(...band).toFixed(3)} > ${inFam.toFixed(3)})`, Math.min(...band) > inFam);
     /* The band is told by its shape (a solid line with a band inside); on an orange region its colour is close — reported only. */
     check(`10 · ${NP} palette: the frontier band differs from every region's ground (min ΔE ${Math.min(...band).toFixed(3)} ≥ 0.07)`, Math.min(...band) >= 0.07);
     check(`10 · ${NP} palette: the player colour apart from the gold way, the amber hint and the losing red (ΔE ${vs('choice').toFixed(2)} / ${vs('attention').toFixed(2)} / ${Own.deltaE(P, R).toFixed(2)} ≥ 0.1)`, vs('choice') >= 0.1 && vs('attention') >= 0.1 && Own.deltaE(P, R) >= 0.1);
