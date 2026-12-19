@@ -9,6 +9,7 @@
  *   relief    the terrain of effort eases to its new height (500 ms)
  *   figures   helpers walk their ways to the chosen tower's foot (1100 ms each, 28 ms apart, at most 700 ms of waiting), stand in
  *             rings round it; when the tower is left they walk back and vanish (700 ms)
+ *   reveal    r9: a newly focused region is projected — a scan sweeps from its centre over it (1100 ms)
  * </code>
  */
 
@@ -25,6 +26,8 @@ export const WALK_MS = 1100;
 export const WALK_STEP = 28;
 export const WAIT_MAX = 700;
 export const LEAVE_MS = 700;
+/** r9: how long the scan of a newly focused region runs. */
+export const REVEAL_MS = 1100;
 
 /** The height at progress u (eased) from → to: disc by disc through the discs, smoothly above them (`rgEffort.stackHeight`). */
 export function stackHeight(u: number, from: number, to: number, disc: number, discs: number): number {
@@ -53,6 +56,8 @@ export class M3Anim {
   private amp = { from: 0, to: 0, t0: 0 };
   private walkers: Walker[] = [];
   private gatherKey = '';
+  private revealKey: string | null = null;
+  private revealAnim = { x: 0, y: 0, r: 1, t0: 0 };
   until = 0;
 
   /** New tower targets (in stagger order); returns how many started to move. */
@@ -150,6 +155,25 @@ export class M3Anim {
       i += 1;
       return out;
     });
+  }
+
+  /**
+   * r9 — a newly focused region is projected (`REVEAL_MS`): a scan from its centre to its reach, behind it its parts in their own
+   * colours. No focus, the same focus, the first input or reduced motion: nothing runs (shown at once).
+   */
+  setReveal(focus: string | null, box: readonly [number, number, number, number] | null, now: number, motion: M3Motion): void {
+    if (focus === this.revealKey) return;
+    const first = this.first;
+    this.revealKey = focus;
+    if (focus === null || box === null) return;
+    const x = (box[0] + box[2]) / 2, y = (box[1] + box[3]) / 2, r = Math.hypot(box[2] - box[0], box[3] - box[1]) / 2;
+    this.revealAnim = { x, y, r, t0: first || motion !== 'full' ? 0 : now };
+    if (this.revealAnim.t0 > 0) this.until = Math.max(this.until, now + REVEAL_MS);
+  }
+  /** The reveal now: centre, reach and progress (0 … 1; 1 done). */
+  revealAt(now: number): { readonly x: number; readonly y: number; readonly r: number; readonly k: number } {
+    const a = this.revealAnim;
+    return { x: a.x, y: a.y, r: a.r, k: a.t0 === 0 ? 1 : clamp01((now - a.t0) / REVEAL_MS) };
   }
 
   /** Done with the first targets (later changes animate). */

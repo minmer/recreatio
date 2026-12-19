@@ -661,6 +661,8 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     const fc = input.focusBox !== null ? [(input.focusBox[0] + input.focusBox[2]) / 2, (input.focusBox[1] + input.focusBox[3]) / 2] : [(input.box[0] + input.box[2]) / 2, (input.box[1] + input.box[3]) / 2];
     const order = [...input.towers].sort((a, b) => Math.hypot(a.x - fc[0]!, a.y - fc[1]!) - Math.hypot(b.x - fc[0]!, b.y - fc[1]!));
     const a = anim.current;
+    /* r9: before the heights (the first input shows its focus at once). */
+    a.setReveal(input.focus, input.focusBox, now, motionRef.current);
     a.setHeights(order.map((tw) => ({ id: tw.id, to: tw.height, disc: tw.discH, discs: tw.discs, conquered: tw.conquered })), now, motionRef.current, 120);
     a.setLabs(input.labs, now, motionRef.current);
     a.setAmp(input.reliefAmp, now, motionRef.current);

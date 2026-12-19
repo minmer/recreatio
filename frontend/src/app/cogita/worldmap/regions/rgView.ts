@@ -377,9 +377,9 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
   }
   /* Selectable: regions only at the island (the ground); sub-regions and symbols at level 1; towers, roads, symbols at level 2. */
   const pickTowers = level === 2 && focusSet !== null ? focusSet : null;
-  /* One connector per neighbouring pair among the regions named at this level. */
-  const connectors = island.connectors.filter((c) => c.parent === namedParent)
-    .map((c) => ({ key: c.key, a: c.a, b: c.b, x: c.x, y: c.y, angle: c.angle, weight: c.forward + c.back, dir: c.forward > c.back ? 1 as const : c.back > c.forward ? -1 as const : 0 as const }));
+  /* r9: no connectors (the arrows between neighbouring regions did nothing when tapped and only cluttered the borders); the island
+     still knows them (`island.connectors`), the map no longer draws them. */
+  const connectors: RegionLayer['connectors'] = [];
   const roads = level === 0 ? [] : island.roads.map((r) => ({ key: r.key, points: r.points }));
   return {
     areas, edges: island.edges, focusEdges, connectors, buildings, roads, routes, stops, dimmed,

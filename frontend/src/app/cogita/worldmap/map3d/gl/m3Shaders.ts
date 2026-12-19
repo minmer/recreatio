@@ -135,22 +135,43 @@ uniform float uAmpM;
 uniform float uBeach;
 uniform vec3 uRock;
 uniform float uHill;
+uniform vec3 uRevealC;
+uniform float uRevealK;
+uniform vec3 uScan;
 varying vec3 vW;
 varying vec3 vN;
 varying float vRel;
 varying float vAo;
 varying float vDepth;
+vec4 palOf(sampler2D ids, ivec2 t, vec2 n) {
+  vec4 id = texelFetch(ids, clamp(t, ivec2(0), ivec2(n) - 1), 0);
+  int leaf = int(id.r * 255.0 + 0.5) + 256 * int(id.g * 255.0 + 0.5);
+  return leaf == 0 ? vec4(uLand, 0.0) : texelFetch(uPal, ivec2(leaf % 256, leaf / 256), 0);
+}
+vec4 tintAt(sampler2D ids, vec2 uv, vec2 n) {
+  vec2 tp = uv * n - 0.5;
+  ivec2 t = ivec2(floor(tp));
+  vec2 f = tp - floor(tp);
+  vec4 a = mix(palOf(ids, t, n), palOf(ids, t + ivec2(1, 0), n), f.x);
+  vec4 b = mix(palOf(ids, t + ivec2(0, 1), n), palOf(ids, t + ivec2(1, 1), n), f.x);
+  return mix(a, b, f.y);
+}
 void main() {
   vec2 g = vec2(vW.x, -vW.z);
   vec2 uv = (g - uRaster.xy) / uRaster.zw;
-  ivec2 ti = clamp(ivec2(floor(uv * uRasterN)), ivec2(0), ivec2(uRasterN) - 1);
-  vec4 id = texelFetch(uIds, ti, 0);
-  /* r8 Part 4: close up the finer raster of the same leaves (smooth tint edges). */
+  /* r8 Part 4: close up the finer raster of the same leaves. r9: the tints blended over the four nearest texels (the leaves now
+     carry clearly different colours: no stairs along their edges). */
   vec2 uvf = (g - uRasterF.xy) / max(uRasterF.zw, vec2(1e-3));
   bool inFine = uvf.x > 0.002 && uvf.y > 0.002 && uvf.x < 0.998 && uvf.y < 0.998;
-  if (inFine) id = texelFetch(uIdsF, clamp(ivec2(floor(uvf * uRasterNF)), ivec2(0), ivec2(uRasterNF) - 1), 0);
-  int leaf = int(id.r * 255.0 + 0.5) + 256 * int(id.g * 255.0 + 0.5);
-  vec3 tint = leaf == 0 ? uLand : texelFetch(uPal, ivec2(leaf % 256, leaf / 256), 0).rgb;
+  vec4 pe = inFine ? tintAt(uIdsF, uvf, uRasterNF) : tintAt(uIds, uv, uRasterN);
+  vec3 tint = pe.rgb;
+  /* r9: a newly focused region is projected: a scan sweeps out from its centre; behind it its parts stand in their own colours with
+     their borders, ahead of it they are still the quiet ground they were. inF: this leaf lies inside the focused region. */
+  float inF = step(0.5, pe.a);
+  float rd = distance(g, uRevealC.xy) / uRevealC.z;
+  float front = uRevealK * 1.3;
+  float behind = uRevealK >= 1.0 ? 1.0 : 1.0 - smoothstep(front - 0.1, front, rd);
+  tint = mix(tint, mix(uLand, tint, 0.3), inF * (1.0 - behind));
   vec3 n = normalize(vN);
   /* r8 Part 3: steep ground (the coast's bank, the flanks of high hills) shows earth and rock. */
   float steep = smoothstep(0.32, 0.62, 1.0 - n.y) * smoothstep(1.0, 6.0, vDepth);
@@ -181,8 +202,10 @@ void main() {
     float wTop = px * 1.6 * uDpr * 0.5;
     float aTop = 1.0 - smoothstep(wTop, wTop + px, dTop);
     float wSub = px * 1.0 * uDpr * 0.5;
-    float aSub = (1.0 - smoothstep(wSub, wSub + px, dSub)) * uSubK;
-    col = mix(col, uBorderSub, aSub * 0.42 * land);
+    /* r9: inside the focused region its parts' borders always show (once the scan has passed), a little wider. */
+    wSub *= 1.0 + 0.5 * inF;
+    float aSub = (1.0 - smoothstep(wSub, wSub + px, dSub)) * max(uSubK, inF * behind);
+    col = mix(col, uBorderSub, aSub * mix(0.42, 0.62, inF) * land);
     col = mix(col, uBorderTop, aTop * 0.7 * land);
   }
   /* Contour lines of the terrain of effort: a fixed height interval (they bunch on slopes and spread on plateaus); every 4th an index line. */
@@ -197,6 +220,12 @@ void main() {
     col = mix(col, uBorderSub, a * mix(0.3, 0.5, major));
   }
   vec3 c = shade(col, n, min(vAo, 1.0));
+  /* r9: the scan line of the reveal (a light front over the focused region, fading as it reaches the edge); unlit, like a projection. */
+  if (uRevealK < 1.0) {
+    float ring = 1.0 - smoothstep(0.0, 0.022, abs(rd - front));
+    float trail = (1.0 - smoothstep(0.0, 0.2, front - rd)) * step(rd, front) * 0.16;
+    c = mix(c, uScan, max(ring * 0.6, trail) * inF * (1.0 - uRevealK * 0.7));
+  }
   gl_FragColor = vec4(fogged(c, vW), 1.0);
 }
 `;

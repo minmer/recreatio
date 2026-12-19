@@ -7,7 +7,7 @@
  */
 
 import {
-  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, Float32BufferAttribute, Group, InstancedBufferAttribute, LinearFilter,
+  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DoubleSide, Float32BufferAttribute, Group, InstancedBufferAttribute, LinearFilter,
   LinearMipmapLinearFilter, Matrix4, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, FloatType, ShaderMaterial, UnsignedByteType, Box3, Vector3, Sphere, InstancedMesh,
   type Object3D
 } from 'three';
@@ -99,7 +99,9 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     uRaster: { value: [0, 0, 1, 1] }, uRasterN: { value: [1, 1] }, uReach: { value: 18 }, uLand: { value: [0.5, 0.6, 0.4] }, uSand: { value: [0.9, 0.85, 0.7] },
     uBorderTop: { value: [0.2, 0.2, 0.2] }, uBorderSub: { value: [0.3, 0.3, 0.3] }, uSubK: { value: 1 }, uContourK: { value: 1 }, uContourStep: { value: 3 },
     uBeach: { value: 14 }, uRock: { value: [0.45, 0.4, 0.35] }, uHill: { value: 0.9 }, uAoK: { value: 1 },
-    uBordersF: { value: null as DataTexture | null }, uIdsF: { value: null as DataTexture | null }, uRasterF: { value: [0, 0, 0, 0] }, uRasterNF: { value: [1, 1] }, uReachF: { value: 4 }
+    uBordersF: { value: null as DataTexture | null }, uIdsF: { value: null as DataTexture | null }, uRasterF: { value: [0, 0, 0, 0] }, uRasterNF: { value: [1, 1] }, uReachF: { value: 4 },
+    /* r9: the focused region's reveal — its centre and reach (x, y, R), progress 0 … 1 (1: done), the scan's colour. */
+    uRevealC: { value: [0, 0, 1] }, uRevealK: { value: 1 }, uScan: { value: [1, 1, 1] }
   };
   const terrainMat = new ShaderMaterial({ vertexShader: TERRAIN_VS, fragmentShader: TERRAIN_FS, uniforms: { ...U, ...tU } });
   let tiles: { mesh: Mesh; i0: number; j0: number; i1: number; j1: number }[] = [];
@@ -175,8 +177,10 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     if (palData.length !== 256 * rows * 4) palData = new Uint8Array(256 * rows * 4);
     const byKey = new Map(m.input.regions.map((r) => [r.key, r] as const));
     for (let k = 1; k < n; k += 1) {
-      const c = byKey.get(R.leaves[k]!)?.tint ?? m.input.palette.land;
-      palData.set([Math.round(c[0]), Math.round(c[1]), Math.round(c[2]), 255], k * 4);
+      const r = byKey.get(R.leaves[k]!);
+      const c = r?.tint ?? m.input.palette.land;
+      /* r9: alpha flags a leaf inside the focused region (its sub-borders stronger, the reveal runs over it). */
+      palData.set([Math.round(c[0]), Math.round(c[1]), Math.round(c[2]), r?.inFocus === true ? 255 : 0], k * 4);
     }
     const old = tU.uPal.value;
     if (old !== null && old.image.width === 256 && old.image.height === rows) { (old.image.data as Uint8Array).set(palData); old.needsUpdate = true; }
@@ -212,6 +216,10 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
       tU.uSubK.value = subK; tU.uContourK.value = contourK; tU.uContourStep.value = Math.max(1.5, (ampRef > 0 ? ampRef : amp) / 7); sU.uRipple.value = ripple;
       /* The baked light belongs to the whole relief: it fades with the hills (the island shows the massif, not a dome per tower). */
       tU.uAoK.value = ampRef > 0 ? Math.min(1, Math.max(0.25, amp / ampRef)) : 1;
+    },
+    /** r9: the reveal of a newly focused region (centre, reach, progress 0 … 1) and the colour of its scan line. */
+    reveal(r: { readonly x: number; readonly y: number; readonly r: number; readonly k: number }, scan: Rgb): void {
+      tU.uRevealC.value = [r.x, r.y, Math.max(1, r.r)]; tU.uRevealK.value = r.k; tU.uScan.value = rgb01(scan);
     },
     tiles(): number { return tiles.filter((t) => t.mesh.visible).length + (fineMesh === null ? 0 : 1); },
     /** The finer patch changed on the terrain (cheap when it did not). */
@@ -251,6 +259,9 @@ export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUnif
   const rU = { uPxK: { value: 0.001 }, ...hU };
   const mat = new ShaderMaterial({
     vertexShader: RIBBON_VS, fragmentShader: RIBBON_FS, uniforms: { ...U, ...rU }, transparent: true, depthWrite: false,
+    /* r9: both faces — a strip's winding follows the direction it was drawn in; with back faces culled half the ways (Start's roads,
+       a chosen tower's whole foundation) never reached the screen. */
+    side: DoubleSide,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4
   });
   const geo = new BufferGeometry();

@@ -53,6 +53,19 @@ export interface FromRegions {
 const GROUNDS = new WeakMap<object, ReturnType<typeof groundOf>>();
 const RELIEFS = new WeakMap<Scene, { readonly hs: number; readonly r: M3Relief }>();
 
+/** sRGB (0–255) → OKLCh [L, C, h°] (the inverse of `wmColors.oklch`). */
+export function toOklch(c: Rgb): [number, number, number] {
+  const lin = (v: number) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+  const r = lin(c[0]), g = lin(c[1]), b = lin(c[2]);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return [L, Math.hypot(A, B), ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360];
+}
+
 const grey = (c: Rgb, floor: Rgb): Rgb => { const l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; return mix([l, l, l], floor, 0.45); };
 const DUE_STEP = { few: 'few', some: 'some', many: 'many' } as const;
 
@@ -109,9 +122,39 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
       if (u === undefined) boxes.set(k, [...b]); else { u[0] = Math.min(u[0], b[0]); u[1] = Math.min(u[1], b[1]); u[2] = Math.max(u[2], b[2]); u[3] = Math.max(u[3], b[3]); }
     }
   }
+  /*
+    r9 — every part its own colour: siblings spread round their parent's hue (and alternate a little in lightness), level by level,
+    so a region's parts are told apart when it is opened. Inside the focused region the colours stand stronger (still more with
+    conquest: the meaning of the tint stays), outside it they stay quiet.
+  */
+  const kids = new Map<string | null, string[]>();
+  for (const a of layer.areas) { const l = kids.get(a.parent) ?? []; l.push(a.key); kids.set(a.parent, l); }
+  const own = new Map<string, Rgb>();
+  const hueOfArea = (a: (typeof layer.areas)[number]): Rgb => {
+    const had = own.get(a.key);
+    if (had !== undefined) return had;
+    const up = a.parent === null ? undefined : layer.areas.find((x) => x.key === a.parent);
+    let c: Rgb = a.hue;
+    if (up !== undefined) {
+      const sib = kids.get(a.parent) ?? [a.key];
+      const i = sib.indexOf(a.key), n = sib.length;
+      const [L, C, h] = toOklch(hueOfArea(up));
+      const spread = Math.min(26, 80 / Math.max(1, n - 1)) / Math.max(1, a.level);
+      c = oklch(Math.max(0.35, Math.min(0.82, L + (i % 2 === 0 ? 0.045 : -0.045))), Math.max(0.08, C), h + (i - (n - 1) / 2) * spread);
+    }
+    own.set(a.key, c);
+    return c;
+  };
+  const tintIn = (a: (typeof layer.areas)[number], inFocus: boolean): Rgb => {
+    const hue = hueOfArea(a);
+    if (a.dim) return tintOf({ ...a, hue }, pal);
+    /* strength = 0.12 + 0.28 × conquered share (rgView). */
+    const s = inFocus ? 0.36 + (a.strength - 0.12) * 1.1 : a.strength + 0.06;
+    return mix(pal.land, hue, Math.min(0.75, s));
+  };
   const regions: M3Region[] = layer.areas.map((a) => ({
     key: a.key, parent: a.parent, depth: a.level, leaf: a.leaf, rings: a.rings, at: a.at, radius: a.radius,
-    hue: a.hue, tint: tintOf(a, pal), dim: a.dim, inFocus: o.focus !== null && under(a.key, o.focus), on: a.on,
+    hue: hueOfArea(a), tint: tintIn(a, o.focus !== null && under(a.key, o.focus)), dim: a.dim, inFocus: o.focus !== null && under(a.key, o.focus), on: a.on,
     /* The bar reads conquered · begun · not yet (the 2D badge's order is the reverse); the counts that the 2D row draws as symbols stand in the line under the name. */
     name: a.name, sub: a.badge === null ? a.sub : [a.sub, a.badge.ready > 0 ? `▲${a.badge.ready}` : '', a.badge.fading > 0 ? `◇${a.badge.fading}` : ''].filter((x) => x !== '').join(' · '),
     force: a.force, badge: a.badge === null ? null : { ...a.badge, shares: [a.badge.shares[2], a.badge.shares[1], a.badge.shares[0]] }
@@ -125,6 +168,8 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     let f = layer.heights.get(p.id) ?? FLAT;
     /* Part F: on the whole island only the attackable towers stand. */
     if (layer.level === 0 && layer.attackable.has(p.id)) f = Math.max(f, MEDIUM);
+    /* r9: a chosen tower's whole foundation stands wherever it lies in the world (the paths to it end at towers, not at stubs). */
+    if (layer.chain !== null && !(layer.dimmed?.has(p.id) ?? true)) f = Math.max(f, MEDIUM);
     const target = f >= 0.999 ? full : f <= FLAT + 1e-6 ? Math.min(full, FLAT_H * hs) : full * f;
     const height = Math.max(target, p.conquered ? PLINTH * hs : 0.8 * hs);
     const satMix = p.sat === 'never' ? 0.65 : p.sat === 'partly' ? 0.35 : 0;
@@ -169,18 +214,27 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   }
 
   /* -- Ribbons ----------------------------------------------------------------------------------------------------------------------- */
+  /*
+    r9 — the paths lie on the ground (draped strips) and are see-through while nothing is chosen (`QUIET`, about half the alpha):
+    the island's roads and lanes and the routes of the layers. Once something is chosen (a tower, a route, a flow) the paths that
+    are not part of it step back further (`BACK`) and the chosen tower's WHOLE foundation stands strong — every prerequisite link
+    of the whole world, not only of the region in view — with the way to it on top.
+  */
+  const strongSet = new Set([...layer.lanesShown, ...(o.route ?? [])]);
+  const chosenSome = chain !== null || strongSet.size > 0 || layer.routes.some((rt) => rt.strong);
+  const QUIET = 0.25, BACK = 0.04;
+  const calm = chosenSome ? BACK : QUIET;
   const ribbons: M3Ribbon[] = [];
-  const faintInk = mix(pal.land, ink, 0.22);
-  for (const r of layer.roads) ribbons.push({ key: `road:${r.key}`, kind: 'road', points: r.points, colour: faintInk, width: 3.2, style: 'solid', strength: 0.5, casing: false, rank: 0, target: null });
+  const faintInk = mix(pal.land, ink, 0.55);
+  for (const r of layer.roads) ribbons.push({ key: `road:${r.key}`, kind: 'road', points: r.points, colour: faintInk, width: 3.2, style: 'solid', strength: calm, casing: false, rank: 0, target: null });
   if (layer.level > 0) {
-    const strongSet = new Set([...layer.lanesShown, ...(o.route ?? [])]);
     for (const l of scene.lanes) {
       const strong = l.sections.some((s) => strongSet.has(s));
       if (!strong && !layer.faintLanes) continue;
       if (layer.dimLanes !== null && l.sections.every((s) => layer.dimLanes!.has(s)) && !strong) continue;
       ribbons.push({
-        key: `lane:${l.section}`, kind: 'lane', points: l.points, colour: strong ? l.color : mix(pal.land, l.color, 0.45), width: strong ? 5 : 2.2,
-        style: !strong && l.style === 'new' ? 'dash' : 'solid', strength: strong ? 1 : 0.4, casing: strong, rank: strong ? 5 : 1,
+        key: `lane:${l.section}`, kind: 'lane', points: l.points, colour: strong ? l.color : mix(pal.land, l.color, 0.8), width: strong ? 5 : 2.6,
+        style: !strong && l.style === 'new' ? 'dash' : 'solid', strength: strong ? 1 : calm, casing: strong, rank: strong ? 5 : 1,
         target: layer.pickRoads ? { kind: 'lane', id: l.section } : null
       });
     }
@@ -188,22 +242,20 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   for (const rt of layer.routes) {
     if (rt.points.length < 4) continue;
     ribbons.push({
-      key: `route:${rt.id}`, kind: 'route', points: offsetLine(rt.points, rt.offsets, rt.strong ? 7 : 4.5), colour: rt.strong ? rt.colour : mix(pal.land, rt.colour, 0.6),
-      width: rt.strong ? 6.5 : 3, style: rt.dotted ? 'dot' : 'solid', strength: rt.strong ? 1 : 0.6, casing: rt.strong, rank: rt.strong ? 6 : 2, target: { kind: 'route', id: rt.id }
+      key: `route:${rt.id}`, kind: 'route', points: offsetLine(rt.points, rt.offsets, rt.strong ? 7 : 4.5), colour: rt.strong ? rt.colour : mix(pal.land, rt.colour, 0.85),
+      width: rt.strong ? 6.5 : 3, style: rt.dotted ? 'dot' : 'solid', strength: rt.strong ? 1 : calm, casing: rt.strong, rank: rt.strong ? 6 : 2, target: { kind: 'route', id: rt.id }
     });
   }
   if (chain !== null) {
     chain.links.forEach((l, i) => {
       const pts = [l.a[0], l.a[1], l.b[0], l.b[1]];
-      if (l.up) ribbons.push({ key: `chain:${i}`, kind: 'chain', points: pts, colour: mix(pal.land, ink, 0.45), width: 2.4, style: 'dash', strength: 0.7, casing: false, rank: 3, target: null });
-      else ribbons.push({ key: `chain:${i}`, kind: 'chain', points: pts, colour: mix(pal.land, ink, l.near ? 0.6 : 0.32), width: l.near ? 3.6 : 2.2, style: 'solid', strength: l.near ? 0.9 : 0.6, casing: l.near, rank: l.near ? 4 : 3, target: null });
+      if (l.up) ribbons.push({ key: `chain:${i}`, kind: 'chain', points: pts, colour: mix(pal.land, ink, 0.6), width: 2.4, style: 'dash', strength: 0.45, casing: false, rank: 3, target: null });
+      else ribbons.push({ key: `chain:${i}`, kind: 'chain', points: pts, colour: mix(pal.land, ink, l.near ? 0.92 : 0.8), width: l.near ? 4 : 3, style: 'solid', strength: l.near ? 1 : 0.85, casing: true, rank: l.near ? 4 : 3, target: null });
       if (chain.wayOnGround && l.way) ribbons.push({ key: `way:${i}`, kind: 'way', points: pts, colour: pal.lit, width: 6, style: 'solid', strength: 1, casing: true, rank: 7, target: null });
     });
   }
-  for (const i of layer.focusEdges) {
-    const e = layer.edges[i];
-    if (e !== undefined) ribbons.push({ key: `focus:${i}`, kind: 'focus', points: e.points, colour: mix(pal.land, ink, 0.7), width: 2.6, style: 'solid', strength: 1, casing: false, rank: 4, target: null });
-  }
+  /* r9: no outline strip round the focused region — its parts' own colours and the ground's border lines (drawn in the terrain itself,
+     never broken by the relief) mark it; the strip floated and broke into pieces on the terraces. */
 
   /* -- Figures, ground, relief -------------------------------------------------------------------------------------------------- */
   const figures: M3Figure[] = chain === null ? [] : chain.helpers.map((h, i) => ({ key: `${chain.tower}:${h.id}:${i}`, state: h.state, path: h.path, delay: Math.min(700, i * 28) }));

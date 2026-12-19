@@ -920,7 +920,6 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     { key: 'defenders', icon: icon(<><circle cx="8" cy="9" r="2.2" className="rg-lg-warnhalf" /><path d="M5 17q3-6 6 0z" className="rg-lg-warnhalf" /><circle cx="16" cy="9" r="2.2" className="rg-lg-line" /><path d="M13 17q3-6 6 0z" className="rg-lg-line" /></>), use: hasLabs && shown.figures },
     { key: 'signpost', icon: icon(<><path d="M8 22V3" className="rg-lg-line" /><path d="M8 5h10l3 3-3 3H8z" className="rg-lg-house" /></>), use: hasPaths },
     { key: 'roles', icon: icon(<><circle cx="6" cy="12" r="4" className="rg-lg-line" /><circle cx="18" cy="12" r="4" className="rg-lg-warnfill" /></>), use: hasRoutes || hasLabs },
-    { key: 'connector', icon: icon(<><path d="M12 2v20" className="rg-lg-dash" /><path d="M4 12h16" className="rg-lg-conn" /><path d="M9 9l3 3-3 3M14 9l3 3-3 3" className="rg-lg-line" /></>) },
     { key: 'border', icon: icon(<path d="M4 4q8 8 0 16M14 4q8 8 0 16" className="rg-lg-line" />) },
     { key: 'share', icon: icon(<><path d="M2 6h9v12H2z" className="rg-lg-weak" /><path d="M13 6h9v12h-9z" className="rg-lg-strong" /></>) },
     { key: 'badge', icon: icon(<><path d="M2 9h9v6H2z" className="rg-lg-strong" /><path d="M11 9h6v6h-6z" className="rg-lg-weak" /><path d="M17 9h5v6h-5z" className="rg-lg-line" /></>) },

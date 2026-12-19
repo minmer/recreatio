@@ -620,7 +620,8 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
   check('level 0 (island): towers flat, no roads / junctions / symbols / routes / Start roads, nothing but regions tappable, no tower names', [
     L0.level, vals(L0, ids250), L0.lanesShown.size, L0.junctionsShown.size, L0.buildings.length, L0.routes.length, L0.roads.length, L0.pickTowers, L0.pickRoads, L0.nameable.size
   ], [0, [RD.FLAT], 0, 0, 0, 0, 0, null, false, 0]);
-  check('level 0: every top region named with a badge, one connector per neighbouring top pair', [L0.areas.filter((a) => a.force).map((a) => a.key).sort(), L0.areas.filter((a) => a.force).every((a) => a.badge !== null), L0.connectors.every((k) => isl.connectors.find((x) => x.key === k.key).parent === null), L0.connectors.length === isl.connectors.filter((x) => x.parent === null).length], [[...tops].sort(), true, true, true]);
+  /* r9: no connectors drawn (the arrows between regions did nothing); the island still computes them. */
+  check('level 0: every top region named with a badge, no connector arrows drawn (the island still knows its connectors)', [L0.areas.filter((a) => a.force).map((a) => a.key).sort(), L0.areas.filter((a) => a.force).every((a) => a.badge !== null), L0.connectors.length, isl.connectors.filter((x) => x.parent === null).length > 0], [[...tops].sort(), true, 0, true]);
   const fitS = Math.min(390, 520) / (2 * ext.radius);
   const fitNames = RD.planNames(fakeCtx(), camAt(ext.cx, ext.cy, fitS), L0, 390, 520);
   check(`level 0: the whole island (zoom ${fitS.toFixed(3)}) names every top region, names never overlap`, [fitNames.map((n) => n.key).sort(), fitNames.every((n, i) => fitNames.every((m, j) => i === j || !meets(n.box, m.box)))], [[...tops].sort(), true]);
@@ -944,7 +945,7 @@ for (const n of [250, 600]) {
   check('station panel: the battle (questions, minutes, the smaller way) and "Show the whole way"', [/data-rg-battle="(none|small|medium|large)"/.test(panels.station), /data-rg-battle-minutes="\d+"/.test(panels.station), /data-rg-way=""/.test(panels.station)], [true, true, true]);
   const lg = html({ legend: true });
   const rows = [...lg.matchAll(/data-rg-legend-row="([a-zA-Z]+)"/g)].map((m) => m[1]);
-  check('legend: opened, every row has a text (no key shown), the new symbols listed (heights by discs, the ready dot, the connector band)', [/data-rg-legend="open"/.test(lg), rows.every((r) => !lg.includes(`cogitaRegions.legend.${r}`)), ['heightDiscs', 'ready', 'connector'].every((k) => rows.includes(k))], [true, true, true]);
+  check('legend: opened, every row has a text (no key shown), the new symbols listed (heights by discs, the ready dot), no connector row (r9)', [/data-rg-legend="open"/.test(lg), rows.every((r) => !lg.includes(`cogitaRegions.legend.${r}`)), ['heightDiscs', 'ready'].every((k) => rows.includes(k)), rows.includes('connector')], [true, true, true, false]);
   /* Without any mapHints the same base still shows (proposal regions, layers at their towers). */
   const plain = await M.memoryBase({ ...example, settings: [] });
   if ('error' in plain) throw new Error(plain.error);

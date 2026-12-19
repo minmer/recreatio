@@ -678,5 +678,60 @@ for (const NP of [86, 600]) {
   }
 }
 
+/* -- 12. r9: paths on the ground, whole foundation, own colours per part, no connectors, the reveal ------------------------------ */
+{
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  for (const NP of [86, 600]) {
+    const W = worlds[NP], L = W.levels;
+    /* Nothing chosen: every path see-through (strength 0.25: about half the alpha); a tower chosen: the rest steps back. */
+    const calm = (i) => i.ribbons.filter((r) => r.kind === 'road' || (r.kind === 'lane' && r.strength < 1) || (r.kind === 'route' && r.strength < 1));
+    check(`r9 ${NP}: nothing chosen — the paths are see-through (strength 0.25), something chosen — they step back (0.04)`,
+      calm(L.top).length > 0 && calm(L.top).every((r) => Math.abs(r.strength - 0.25) < 1e-9) && calm(L.tower).every((r) => Math.abs(r.strength - 0.04) < 1e-9), `${calm(L.top).length} ${calm(L.tower).length}`);
+    check(`r9 ${NP}: no connectors and no outline strip round the focus`, [L.island, L.top, L.leaf, L.tower].every((i) => i.connectors.length === 0 && !i.ribbons.some((r) => r.kind === 'focus')));
+    /* The whole foundation of a chosen tower whose prerequisites reach beyond its region: every link drawn, and its towers stand. */
+    const s = W.s, needs = (id) => s.world.places.get(id)?.needs ?? [];
+    const below = (t) => { const seen = new Set(), st = [t]; while (st.length > 0) { const a = st.pop(); for (const n of needs(a)) if (!seen.has(n)) { seen.add(n); st.push(n); } } return seen; };
+    const leafOf = (id) => s.map.regionOf.get(id);
+    const pick = [...s.map.towers.keys()].map((id) => [id, below(id)]).filter(([id, b]) => [...b].some((n) => leafOf(n) !== leafOf(id))).sort((a, b) => b[1].size - a[1].size)[0];
+    if (pick !== undefined) {
+      const [tid, bl] = pick;
+      const v = s.view(leafOf(tid), tid);
+      const inp = X.map3DInputOf({ island: s.island, layer: v.layer, scene: v.scene, palette: s.palette, heightScale: 1, pillarWidth: 1, focus: leafOf(tid), chosen: tid, goal: null });
+      const links = new Set();
+      for (const a of [tid, ...bl]) for (const n of needs(a)) links.add(`${n}>${a}`);
+      /* (the way's first step from Start, when it begins there, is one more link) */
+      const home = s.island.home;
+      const solid = inp.ribbons.filter((r) => r.kind === 'chain' && r.style === 'solid' && !(r.points[0] === home[0] && r.points[1] === home[1]));
+      const outside = [...bl].filter((id) => leafOf(id) !== leafOf(tid));
+      const stand = outside.every((id) => inp.towers.find((t) => t.id === id).height > 2.6 * 1.5);
+      check(`r9 ${NP}: a chosen tower shows its WHOLE foundation (${links.size} links, ${outside.length} towers outside its region) — strong, and those towers stand`,
+        solid.length === links.size && solid.every((r) => r.strength >= 0.85) && stand, `${solid.length} vs ${links.size}, stand ${stand}`);
+    }
+    /* Own colours: siblings told apart (OKLab distance between their hues), inside the focus the tints stronger than outside it. */
+    const regs = L.top.regions;
+    const sibs = new Map();
+    for (const r of regs) { const l = sibs.get(r.parent) ?? []; l.push(r); sibs.set(r.parent, l); }
+    let worst = Infinity;
+    for (const [p, l] of sibs) if (p !== null) for (let i = 0; i < l.length; i += 1) for (let j = i + 1; j < l.length; j += 1) worst = Math.min(worst, dist(l[i].hue, l[j].hue));
+    check(`r9 ${NP}: sibling parts have their own colours (closest pair ${worst.toFixed(0)} apart in sRGB)`, worst >= 12, `${worst}`);
+    const pal = L.top.palette;
+    const inF = regs.filter((r) => r.inFocus && r.leaf), outF = regs.filter((r) => !r.inFocus && r.leaf && !r.dim);
+    const sat = (r) => dist(r.tint, pal.land);
+    check(`r9 ${NP}: inside the focused region the parts stand out (tint further from the land than outside)`, inF.length > 0 && Math.min(...inF.map(sat)) > (outF.length === 0 ? 0 : Math.max(...outF.map(sat)) * 0.9), `${inF.length} ${outF.length}`);
+  }
+  /* The reveal: a new focus runs a scan (motion full), none at the first input, reduced motion or the same focus. */
+  const a = new Anim.M3Anim();
+  a.setReveal('x', [0, 0, 100, 100], 1000, 'full');
+  const first = a.revealAt(1000).k;
+  a.settle();
+  a.setReveal('y', [0, 0, 200, 100], 2000, 'full');
+  const mid = a.revealAt(2000 + Anim.REVEAL_MS / 2), end = a.revealAt(2000 + Anim.REVEAL_MS), at = a.revealAt(2000);
+  a.setReveal('y', [0, 0, 200, 100], 2500, 'full');
+  const same = a.revealAt(2500).k;
+  const b = new Anim.M3Anim(); b.settle(); b.setReveal('z', [0, 0, 10, 10], 10, 'reduced');
+  check('r9 reveal: a newly focused region is scanned from its centre over its reach; none at the first input, with reduced motion or for the same focus',
+    first === 1 && Math.abs(mid.k - 0.5) < 1e-9 && end.k === 1 && at.x === 100 && at.y === 50 && Math.abs(at.r - Math.hypot(200, 100) / 2) < 1e-9 && a.busy(2000 + Anim.REVEAL_MS - 1) && same > 0.4 && b.revealAt(10).k === 1);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
