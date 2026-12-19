@@ -89,6 +89,12 @@ export interface FieldsInput {
   /** The island's own warp (the one that bends the 3D coast: land at p where the discs hold p − warp(p)) and how far it reaches —
    *  so the fields follow the visible coast instead of the discs; absent: the discs alone. */
   readonly coast?: { readonly at: (x: number, y: number) => readonly [number, number]; readonly reach: number; readonly pad: number };
+  /**
+   * 2026-12-19 (owner, evening) — the hubs' own areas: a disc (x, y, r) of a region that no border crosses. It belongs to ONE deepest
+   * region (the region's own, or for a group the part its centre falls in) and inside it to that region's fields only; the pads of
+   * other regions' towers yield to it (their seats stand outside every hub clearing).
+   */
+  readonly clearings?: readonly { readonly x: number; readonly y: number; readonly r: number; readonly region: string }[];
 }
 
 const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -204,14 +210,6 @@ export function fieldsOf(o: FieldsInput): IslandFields {
     }
     return best;
   };
-  const labelAt = (x: number, y: number): number => {
-    if (landAt(x, y) <= 0) return SEA;
-    const p = padOf(x, y);
-    if (p !== null) return p.label;
-    const [qx, qy] = warped(x, y);
-    return bestOf(qx, qy)?.label ?? SEA;
-  };
-
   /* The grid over the land's box (a margin of sea all round). */
   let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
   const reach = cw === undefined ? 0 : cw.reach + cw.pad;
@@ -219,6 +217,37 @@ export function fieldsOf(o: FieldsInput): IslandFields {
   let step = Math.max(4, sp / 8);
   const area = (bx1 - bx0) * (by1 - by0);
   if (area / (step * step) > 900_000) step = Math.sqrt(area / 900_000);
+  /* The hubs' discs: each with the sites of its one deepest region. Evening 2026-12-19: one grid step wider than asked (the
+     grid's borders and `fieldAt` are as fine as a step), and the deeper region's disc first (a parent's disc never takes a child's hub). */
+  const leafOfLabel = (l: number): string | null => (l >= 0 ? o.towers[l]!.leaf : null);
+  const hubDiscs = (o.clearings ?? []).flatMap((c) => {
+    const inRegion = sites.filter((st) => st.label >= 0 && o.pathOf(o.towers[st.label]!.leaf).includes(c.region));
+    if (inRegion.length === 0) return [];
+    const [qx, qy] = warped(c.x, c.y);
+    let best = inRegion[0]!, bs = Infinity;
+    for (const st of inRegion) { const v = scoreOf(st, qx, qy); if (v < bs) { bs = v; best = st; } }
+    const leaf = leafOfLabel(best.label)!;
+    return [{ x: c.x, y: c.y, r: c.r + step, leaf, depth: o.pathOf(leaf).indexOf(c.region), sites: inRegion.filter((st) => leafOfLabel(st.label) === leaf) }];
+  }).sort((a, b) => b.depth - a.depth);
+  const discAtHub = (x: number, y: number): number => { for (let k = 0; k < hubDiscs.length; k += 1) { const d = hubDiscs[k]!; if ((x - d.x) ** 2 + (y - d.y) ** 2 < d.r * d.r) return k; } return -1; };
+  const labelAt = (x: number, y: number): number => {
+    if (landAt(x, y) <= 0) return SEA;
+    const p = padOf(x, y);
+    const hk = hubDiscs.length === 0 ? -1 : discAtHub(x, y);
+    if (hk >= 0) {
+      const d = hubDiscs[hk]!;
+      /* A pad of the disc's own region, or a seat that stands inside the disc (never cut off from its field), keeps its cell. */
+      if (p !== null && (p.label < 0 || leafOfLabel(p.label) === d.leaf || Math.hypot(p.x - d.x, p.y - d.y) < d.r)) return p.label;
+      const [qx, qy] = warped(x, y);
+      let best = d.sites[0]!, bs = Infinity;
+      for (const st of d.sites) { const v = scoreOf(st, qx, qy); if (v < bs || (v === bs && st.label < best.label)) { bs = v; best = st; } }
+      return best.label;
+    }
+    if (p !== null) return p.label;
+    const [qx, qy] = warped(x, y);
+    return bestOf(qx, qy)?.label ?? SEA;
+  };
+
   const x0 = bx0 - 2 * step, y0 = by0 - 2 * step;
   const nx = Math.ceil((bx1 - bx0) / step) + 5, ny = Math.ceil((by1 - by0) / step) + 5;
   const label = new Int32Array(nx * ny);
@@ -270,7 +299,12 @@ export function fieldsOf(o: FieldsInput): IslandFields {
   const crossT = (ax: number, ay: number, bx: number, by: number, la: number, lb: number): number => {
     let f: (x: number, y: number) => number;
     const sa = siteOf(la), sb = siteOf(lb);
-    if (sa === undefined || sb === undefined) f = sa === undefined ? (x, y) => -landAt(x, y) : (x, y) => landAt(x, y);
+    const ha = hubDiscs.length === 0 ? -1 : discAtHub(ax, ay), hb = hubDiscs.length === 0 ? -1 : discAtHub(bx, by);
+    if (ha !== hb && sa !== undefined && sb !== undefined) {
+      /* Where a hub's disc decides: its edge (f < 0 on a's side). */
+      const d = hubDiscs[ha >= 0 ? ha : hb]!, sgn = ha >= 0 ? 1 : -1;
+      f = (x, y) => sgn * (Math.hypot(x - d.x, y - d.y) - d.r);
+    } else if (sa === undefined || sb === undefined) f = sa === undefined ? (x, y) => -landAt(x, y) : (x, y) => landAt(x, y);
     else {
       const ina = Math.hypot(ax - sa.x, ay - sa.y) < sa.pad, inb = Math.hypot(bx - sb.x, by - sb.y) < sb.pad;
       if (ina) f = (x, y) => Math.hypot(x - sa.x, y - sa.y) - sa.pad;
@@ -482,6 +516,14 @@ export function ringsOf(arcs: readonly FieldArc[], ids: readonly number[], inSet
     if (ring.length >= 6) out.push(ring);
   }
   return out;
+}
+
+/** 2026-12-19 (owner, evening) — the sea at a ground point (outside the grid too): a tap there goes one level up, never picks. */
+export function seaAt(f: IslandFields, x: number, y: number): boolean {
+  const g = f.grid;
+  const i = Math.round((x - g.x0) / g.step), j = Math.round((y - g.y0) / g.step);
+  if (i < 0 || j < 0 || i >= g.nx || j >= g.ny) return true;
+  return g.label[j * g.nx + i] === SEA;
 }
 
 /** The field (tower id) at a ground point, null: the sea or Start. */

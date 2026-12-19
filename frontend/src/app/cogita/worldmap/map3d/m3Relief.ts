@@ -1,7 +1,7 @@
 /**
  * 2026-12-19 (map round 4, §4): the ground now rises with the PREREQUISITES (`reliefFromFields` at the end: hills = each field's
  * elevation, massif = its deepest region's mean, same weights and amplitudes) — static, the same for every learner; the relief of
- * effort below stays as a lens (`map3DInputOf({ reliefBy: 'effort' })`).
+ * effort below is no longer used by the map (2026-12-19 evening: no progress in the terrain; `reliefField` kept for the checks).
  * 2026-12-18 (r8, Part 3) — THE RELIEF OF EFFORT for the 3D map, pure (main chunk). Relief = effort, as before: every tower's full
  * height (own part + one disc per missing prerequisite) raises the ground around it — now in two channels so it reads at every zoom.
  * <code>
@@ -25,8 +25,8 @@ import type { Box, M3Level, M3Relief } from './m3Types';
 
 /** Effort reference (world units of tower height at height scale 1). */
 const H_REF = 130;
-/** The reference amplitude: AMP_K × the tower spacing (× the height scale). */
-export const AMP_K = 0.75;
+/** The reference amplitude: AMP_K × the tower spacing (× the height scale). 2026-12-19 (owner, evening: "a little higher"): 0.75 → 1. */
+export const AMP_K = 1;
 /** The hills' share of the reference amplitude per level (island · region of regions · region · tower). */
 export const HILL_K: Readonly<Record<M3Level, number>> = { 0: 0.3, 1: 0.7, 2: 1, 3: 1 };
 /** The massif at the island (× the reference amplitude) — reached when the hills are at HILL_K[0]. */
@@ -184,7 +184,7 @@ const RELIEFS_BY_FIELDS = new WeakMap<object, Map<string, M3Relief>>();
  * elevation (`rgFields`: longest chain below + all transitive prerequisites, normalised) — flat inside a field, a slope where two
  * fields meet (blur FIELD_BLUR spacings: a big jump between neighbours is a steep ridge); massif = the mean elevation of its
  * deepest region (blur MASSIF_BLUR spacings): the far view shows the regions as massifs. Foundations are lowland near Start,
- * advanced topics highland. The same weights and amplitudes as the relief of effort (`reliefField`), which stays as a lens.
+ * advanced topics highland. The same weights and amplitudes as the relief of effort (`reliefField`).
  */
 export function reliefFromFields(f: ReliefFields, box: Box, hs: number, seed = 0): M3Relief {
   const key = `${box.map((v) => Math.round(v)).join(',')}:${hs.toFixed(3)}:${seed}`;

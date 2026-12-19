@@ -178,6 +178,11 @@ export interface HubMark {
   readonly dim: boolean;
   readonly pick: boolean;
   readonly focused: boolean;
+  /**
+   * 2026-12-19 (owner, evening) — how strongly the hub shows; every hub is shown at every level: 2 the hub of the selected region
+   * (the world's hub when nothing is selected), 1 its sub-regions' and the regions above it, 0 every other one (quiet, never hidden).
+   */
+  readonly emph?: 0 | 1 | 2;
   /** World points of the region's towers (spokes; only while focused). */
   readonly spokes: readonly (readonly [number, number])[];
 }
@@ -1004,6 +1009,8 @@ export function drawHubs(ctx: CanvasRenderingContext2D, v: View, layer: RegionLa
     const P = Math.max(R + 6, (hb.ring + 4) * v.s) * shape.sizeK;
     ctx.beginPath(); ctx.ellipse(x, y, Rr, Rr * sq, 0, 0, Math.PI * 2);
     ctx.strokeStyle = rgbCss(fade(mix(pal.land, struct, 0.7))); ctx.lineWidth = 1; ctx.stroke();
+    /* 2026-12-19 (owner, evening): the selected region's hub carries the choice colour round its ring. */
+    if (hb.emph === 2) { ctx.beginPath(); ctx.ellipse(x, y, Rr + 2, (Rr + 2) * sq, 0, 0, Math.PI * 2); ctx.strokeStyle = rgbCss(roleOn('choice', pal)); ctx.lineWidth = 2.2; ctx.stroke(); }
     hubTiers(shape).forEach((tk, i) => {
       ctx.beginPath();
       for (let j = 0; j < outline.length; j += 2) { const px = x + outline[j]! * P * tk, py = y + outline[j + 1]! * P * tk * sq; if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }

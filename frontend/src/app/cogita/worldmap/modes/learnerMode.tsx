@@ -15,7 +15,7 @@ import type { TowerButton } from '../WorldPillars';
 import { freshRoads } from '../wmFocus';
 import { isPathTarget, type QPath } from '../wmPaths';
 import type { LevelProgress } from '../wmRuns';
-import { dueOf } from '../wmViews';
+import { dueCount, dueOf } from '../wmViews';
 import type { WorldState } from '../wmState';
 import { HOME, type Lines } from '../wmTypes';
 
@@ -98,7 +98,8 @@ export function learnerButtons(c: {
     /* 2026-11-14 (Eigentümer) — erobert, aber nicht „Mistrzowsko": „Zdobądź w pełni" (erst die Stufen mit Erklärung, dann Start). */
     if (c.levelsCount > 0 && c.levels.get(id)?.perfect !== true) out.push({ key: 'full', label: t('cogitaWorld.panel.conquerFully'), line: true, onClick: () => c.conquerFully(id), data: { 'world-conquer-full': id } });
     const due = dueOf(bs, id);
-    if (due.length > 0) out.push({ key: 'review', label: t('cogitaWorld.panel.reviewN', { count: due.length }), score: ps.share, onClick: () => act.review(due, nameOf(id)), data: { 'world-review': String(due.length) } });
+    const asks = dueCount(bs, id);
+    if (due.length > 0) out.push({ key: 'review', label: t('cogitaWorld.panel.reviewN', { count: asks }), score: ps.share, onClick: () => act.review(due, nameOf(id)), data: { 'world-review': String(asks) } });
     return out;
   };
   return { tower };

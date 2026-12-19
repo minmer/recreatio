@@ -20,7 +20,7 @@ import type { Card } from '../../cogita/cardBasics';
 import { LOOK_LABEL } from '../../cogita/flow';
 import { contentOfLibrary, EntityView, FlowPlayer } from '../../cogita/FlowPlayer';
 import { fogOf, ringsOf } from '../../cogita/game';
-import { average, dueAt, knownessOf, LEVEL_LABEL, shareOf } from '../../cogita/knowness';
+import { average, dueAt, knownessOf, shareOf } from '../../cogita/knowness';
 import { dueUnits, fpOf } from '../../cogita/variants';
 import { joinByCode, loadSession, openTitle, participantId, ticketFromAddress, ticketOf, type Credentials, type SessionRow, type Ticket } from '../../cogita/live';
 import { publicEntity } from '../../cogita/publish';
@@ -184,7 +184,7 @@ export function RevisionView({ config, ctx }: { config: RevisionConfig; ctx: Par
   return (
     <>
       <Head title={title} />
-      <p className="wk-card-muted">{planned === undefined ? t('moduleDataCogita.v.counting') : t('moduleDataCogita.v.cards', { count: total })}{levels !== null && levels.known + levels.learning > 0 ? t('moduleDataCogita.v.levels', { known: LEVEL_LABEL.known, nKnown: levels.known, learning: LEVEL_LABEL.learning, nLearning: levels.learning }) : ''}</p>
+      <p className="wk-card-muted">{planned === undefined ? t('moduleDataCogita.v.counting') : t('moduleDataCogita.v.cards', { count: total })}{levels !== null && levels.known + levels.learning > 0 ? t('moduleDataCogita.v.levels', { known: t('cogitaLearnLogic.level.known'), nKnown: levels.known, learning: t('cogitaLearnLogic.level.learning'), nLearning: levels.learning }) : ''}</p>
       {levels !== null && levels.known > 0 && <Bar value={levels.known / Math.max(1, total)} label={t('moduleDataCogita.v.howMuchKnown')} />}
       {/* 2026-11-02 — eigens genannte Nagrody: die Zeile schon vor dem Start. */}
       {config.rewards !== '' && rewards !== null && learner !== null && <RewardBoard learner={learner} rules={rewards} {...(rename === undefined ? {} : { rename })} shape="compact" hidden={NO_FEED} />}
@@ -613,7 +613,7 @@ function SeatLearn({ seat, config, tall }: { seat: SeatView; config: SeatLearnCo
       {tall && levels !== null && cards != null && cards.length > 0 && (
         <>
           <Bar value={levels.known / Math.max(1, cards.length)} label={t('moduleDataCogita.v.howMuchKnown')} />
-          <p className="wk-card-muted">{(['known', 'learning', 'unseen'] as const).map((l) => `${LEVEL_LABEL[l]}: ${levels[l]}`).join(' · ')}</p>
+          <p className="wk-card-muted">{(['known', 'learning', 'unseen'] as const).map((l) => `${t(`cogitaLearnLogic.level.${l}`)}: ${levels[l]}`).join(' · ')}</p>
         </>
       )}
       {/* 2026-11-01 (2.11) — wer über den Link lernt, hat keine Nauka: das Tagesziel steht hier (nur mit „Serie dni nauki"). */}

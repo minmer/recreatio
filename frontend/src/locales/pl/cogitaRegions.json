@@ -109,8 +109,10 @@
     "roleChain": "jaśniejszy szaroniebieski — na czym stoi wybrana wieża (ciągła), co na niej buduje (przerywana)",
     "roleKnowledge": "cyjan — wiedza: zdobyte jasno, odkryte przygaszone; pierścienie postępu",
     "roleChoice": "złoty — twój wybór: wybrana wieża, jedna droga do niej, twój znacznik",
-    "roleAttention": "bursztynowy — uwaga: blednie, podpowiedź, brakująca wymagana wieża",
+    "roleAttention": "bursztynowy — uwaga: podpowiedź, brakująca wymagana wieża",
     "roleObstacle": "czerwony — przeszkoda: pieczęcie laboratorium, strażnicy, zła odpowiedź",
+    "roleMine": "pomarańczowoczerwony — twoje: granica twojego terytorium, pas wewnątrz niej i lekka poświata",
+    "roleLosing": "czerwony, migający — tracisz to: powtórz, zanim upadnie",
     "roleClass": "fioletowy — klasa: lekcje i zajęcia (kwadratowe tablice)",
     "roleStory": "magenta, potem limonka — trasa opowieści od jej bramy",
     "rolePath": "blady lodowy, kropkowany — ścieżka pytań (drogowskaz-romb)",
@@ -118,11 +120,11 @@
     "hub": "centrum — środek regionu: pierścień postępu, wokół jego laboratoria (sześciokąty), bramy opowieści, drogowskazy i tablice",
     "hubRank": "Środek regionu, poziom {n} (licząc od najmniejszych)",
     "hubWorld": "Start — środek świata",
-    "ownHeld": "twoje pole — kolor regionu, wyraźny: zdobyte i utrzymane",
-    "ownContested": "bursztyn na polu, powoli pulsuje — wciąż twoje, ale trzeba powtórzyć",
-    "ownLost": "przygaszone z bursztynowym obrysem — było twoje, już nie jest: odbij je",
-    "ownNew": "blade i lekko zamglone — jeszcze niezdobyte; plama koloru wokół wieży rośnie z opanowanymi pytaniami",
-    "frontier": "cienka turkusowa linia — granica twojego terytorium; gotowe pola przy niej mają jasną kropkę",
+    "ownHeld": "twoje pole — kolor regionu z lekką pomarańczowoczerwoną poświatą, wewnątrz twojej granicy",
+    "ownContested": "czerwień na polu, powoli miga — wciąż twoje, ale je tracisz: powtórz",
+    "ownLost": "przygaszone z czerwonym obrysem — było twoje, już nie jest: odbij je",
+    "ownNew": "kolor regionu, zwykły — jeszcze niezdobyte; plama koloru wokół wieży rośnie z opanowanymi pytaniami",
+    "frontier": "gruba pomarańczowoczerwona linia z pasem wewnątrz — granica twojego terytorium (Start jest zawsze twój)",
     "borderGroup": "mocna linia — granica między grupami",
     "borderRegion": "cieńsza linia — granica między regionami i ich częściami",
     "borderField": "delikatna linia z bliska — granica między polami dwóch wież"
@@ -271,7 +273,41 @@
       "min": "{count} min",
       "hours": "{count} godz."
     },
-    "hub": "Centrum: {name} — zdobyte {done} z {total}"
+    "hub": "Centrum: {name} — zdobyte {done} z {total}",
+    "lose": {
+      "left": {
+        "one": "jeszcze {count} dzień",
+        "few": "jeszcze {count} dni",
+        "many": "jeszcze {count} dni",
+        "other": "jeszcze {count} dnia"
+      },
+      "today": "upada dziś",
+      "keep": {
+        "one": "Powtórz {count} pytanie, aby ją utrzymać",
+        "few": "Powtórz {count} pytania, aby ją utrzymać",
+        "many": "Powtórz {count} pytań, aby ją utrzymać",
+        "other": "Powtórz {count} pytania, aby ją utrzymać"
+      },
+      "towers": {
+        "one": "{count} wieża słabnie",
+        "few": "{count} wieże słabną",
+        "many": "{count} wież słabnie",
+        "other": "{count} wieży słabnie"
+      },
+      "nearest": {
+        "one": "najbliższa za {count} dzień",
+        "few": "najbliższa za {count} dni",
+        "many": "najbliższa za {count} dni",
+        "other": "najbliższa za {count} dnia"
+      },
+      "nearestToday": "najbliższa upada dziś",
+      "repeat": {
+        "one": "Powtórz {count} pytanie",
+        "few": "Powtórz {count} pytania",
+        "many": "Powtórz {count} pytań",
+        "other": "Powtórz {count} pytania"
+      }
+    }
   },
   "battle": {
     "size": {

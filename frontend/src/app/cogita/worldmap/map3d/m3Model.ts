@@ -179,6 +179,9 @@ export function modelOf(input: Map3DInput, tier: M3Tier, prev: M3Model | null): 
   };
 }
 
+/** 2026-12-19 (owner, evening) — a ground point under the water line (the sea and the wet beach): picking stops there. */
+export const isWater = (m: Pick<M3Model, 'terrain'>, x: number, y: number): boolean => landDepth(m.terrain, x, y) < 0;
+
 /** The ground's height at a point with the relief at `amp`. */
 export const groundAt = (m: M3Model, x: number, y: number, amp: number): number => heightAt(m.terrain, x, y, amp);
 /** The camera's aim height (the ground smoothed) at a point. */

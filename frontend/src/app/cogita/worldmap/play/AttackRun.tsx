@@ -21,7 +21,7 @@ import { ReadingList } from '../../ReadingList';
 import type { ReadAnswer } from '../../toReadList';
 import type { Lang } from '../../../core/i18n';
 import {
-  answer, attackableIn, attackBudget, battleSize, nextQuestion, predict, result, startAttack, startBattle,
+  answer, attackableIn, attackBudget, battleSize, nextQuestion, predict, result, skipQuestion, startAttack, startBattle,
   type AttackClock, type AttackResult, type AttackState, type ModelState, type ModelWorld, type Rank, type SelfRating, type Verdict
 } from '../model';
 import './play.css';
@@ -177,6 +177,13 @@ export function AttackRun({ target, model, learner, cardsByGroup, nameOf, lib, l
     }
     const card = picked.current.card;
     const answered = pending !== null;
+    /* 2026-12-19 (owner: "skip a question without any bad consequences") — „Pomiń”: the next question; nothing recorded, no shield damage (`skipQuestion`). */
+    const skipNow = () => {
+      if (pending !== null) return;
+      const next = skipQuestion(run);
+      setRun(next);
+      if (nextQuestion(next) === null) setPhase('result');
+    };
     const advance = () => {
       if (pending === null) return;
       const next = pending.next;
@@ -188,12 +195,12 @@ export function AttackRun({ target, model, learner, cardsByGroup, nameOf, lib, l
       <div className="cg-play-ask" data-play-run="ask" data-play-q={q.index} data-play-tower={q.tower} data-play-phase={q.phase}>
         <AbortButton onClick={() => onClose(null)} />
         <p className="cg-play-progress" data-play-count="">
-          {t('cogitaPlay.run.of', { n: q.index + 1, all: run.budget })}{' · '}<span className="cg-play-where">{nameOf(q.tower)}</span>
+          {t('cogitaPlay.run.of', { n: Math.min(run.budget, run.log.length + 1), all: run.budget })}{' · '}<span className="cg-play-where">{nameOf(q.tower)}</span>
         </p>
         <QuestionClock key={q.index} seconds={q.seconds} stopped={answered} />
         {card === null ? (
           <div className="wk-note"><p>{t('cogitaPlay.run.noCard')}</p>
-            <button type="button" className="wk-btn wk-btn-line" data-play="skip" onClick={() => { onAnswer?.(q.tower, false); const next = answer(run, { correct: false, ms: q.seconds * 1000 + 1 }); setRun(next); if (nextQuestion(next) === null) setPhase('result'); }}>{t('cogitaPlay.run.skip')}</button></div>
+            <button type="button" className="wk-btn wk-btn-line" data-play="skip" onClick={skipNow}>{t('cogitaPlay.run.skip')}</button></div>
         ) : (
           <CardFace key={`${id}:${q.index}:${card.key}`} card={card} {...(lib === undefined ? {} : { lib })} {...(lang === undefined ? {} : { lang })}
             stats={{ marks: () => learner.marks(card.key, card.fingerprint), spacing: learner.spacing }}
@@ -208,7 +215,7 @@ export function AttackRun({ target, model, learner, cardsByGroup, nameOf, lib, l
               const rec = next.log[next.log.length - 1];
               setPending({ next, late, speed: rec?.speed ?? 0 });
             }}
-            onNext={advance} nextLabel={t('cogitaPlay.run.next')} />
+            onNext={advance} nextLabel={t('cogitaPlay.run.next')} onSkip={skipNow} />
         )}
         {pending !== null && pending.late && <p className="cg-play-note" data-play-late="">{t('cogitaPlay.run.late')}</p>}
         {pending !== null && !pending.late && pending.speed > 0 && <p className="cg-play-note" data-play-speed={Math.round(100 * pending.speed)}>{t('cogitaPlay.run.speed', { pct: Math.round(100 * pending.speed) })}</p>}
@@ -240,6 +247,7 @@ export function AttackRun({ target, model, learner, cardsByGroup, nameOf, lib, l
       )}
       {res.fast > 0 && <p className="cg-play-note" data-play-fast={res.fast}>{t('cogitaPlay.result.fast', { count: res.fast })}</p>}
       {res.late > 0 && <p className="cg-play-note">{t('cogitaPlay.result.late', { count: res.late })}</p>}
+      {(run.skipped?.length ?? 0) > 0 && <p className="cg-play-note" data-play-skipped={run.skipped!.length}>{t('cogitaLearnRun.run.skipped', { count: run.skipped!.length })}</p>}
       {lib !== undefined && <ReadingList lib={lib} cards={allCards} answers={answersGiven.current} learner={learner} />}
       <div className="cg-play-buttons">
         {toLearn.length > 0 && <button type="button" className={res.tooEarly ? 'wk-btn' : 'wk-btn wk-btn-line'} data-play="train-result" onClick={() => onTrain(toLearn)}>{t('cogitaPlay.result.train')}</button>}

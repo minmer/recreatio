@@ -103,12 +103,21 @@ export function reviewScopeFor(lib: CogitaLibrary | null | undefined, cards: rea
   const key = JSON.stringify([eff.levels, eff.rules]);
   const had = SCOPES.get(learner.progress.runs);
   if (had !== undefined && had.world === world && had.key === key) return had.scope;
-  const levels = levelsByPlace(learner.progress.runs.values(), eff.rules, eff.levels);
-  const places = new Map<string, { conquered: boolean }>();
-  for (const p of world.places) places.set(p, { conquered: (levels.get(p)?.level ?? 0) >= eff.levels });
-  const scope: ReviewScope = { world: { cardPlaces: world.cardPlaces }, settings: { levels: eff.levels }, places };
+  const scope = scopeFromRuns(world, learner.progress.runs.values(), eff);
   SCOPES.set(learner.progress.runs, { world, key, scope });
   return scope;
+}
+
+/**
+ * The scope from STORED RUNS only (pure). 2026-12-19 — this is not the map's conquest: the map conquers by the world model (evidence,
+ * credits and runs, B3), so a review started from the map passes the map's own state as its scope (`WorldLandscape.startCards`);
+ * this one stays for places without the map (home counts, reminders, revisions of the base).
+ */
+export function scopeFromRuns(world: ReviewWorld, runs: Iterable<RunRecord>, eff: Pick<EffectiveWorld, 'levels' | 'rules'>): ReviewScope {
+  const levels = levelsByPlace(runs, eff.rules, eff.levels);
+  const places = new Map<string, { conquered: boolean }>();
+  for (const p of world.places) places.set(p, { conquered: (levels.get(p)?.level ?? 0) >= eff.levels });
+  return { world: { cardPlaces: world.cardPlaces }, settings: { levels: eff.levels }, places };
 }
 
 /** Was `reportDueFor` vom Lernenden braucht. */

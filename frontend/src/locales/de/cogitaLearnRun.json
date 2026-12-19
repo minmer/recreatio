@@ -7,6 +7,12 @@
     "keptHere": "Auf diesem Gerät gespeichert — diese Wiederholung geht auch ohne Internet (Lernen → Ohne Internet auf diesem Gerät).",
     "noPlan": "Die Wiederholung hat keinen Plan ergeben.",
     "nothing": "Es gibt nichts zu wiederholen.",
+    "empty": {
+      "notReviewable": "Keine Karte wurde gefragt: Die Karten, die hier warten, gehören zu Türmen, die für Wiederholungen noch nicht als erobert gelten.",
+      "implied": "Keine Karte wurde gefragt: Die Karten, die hier warten, gelten als gekonnt durch das, was darauf aufbaut.",
+      "waiting": "Keine Karte wurde gefragt: Die Karten, die hier warten, sind zurückgehalten, bis ihre Bedingung gilt.",
+      "skipped": "Keine Karte wurde gefragt: Die Karten, die hier warten, wurden in diesem Durchgang zweimal übersprungen."
+    },
     "noCards": "Diese Wiederholung hat noch keine Karte.",
     "prepareFailed": "Die Wiederholung konnte nicht vorbereitet werden.",
     "back": "Zurück",
@@ -49,7 +55,8 @@
     "suspended": "Diese Karte wird nicht mehr gefragt (du kannst das im Fortschritt rückgängig machen).",
     "suspend": "Nicht mehr fragen",
     "flag": "Problem melden",
-    "flagAsk": "Was stimmt mit dieser Karte nicht? Die Autoren sehen die Karte, die Frage und deine Antwort — ohne deinen Namen."
+    "flagAsk": "Was stimmt mit dieser Karte nicht? Die Autoren sehen die Karte, die Frage und deine Antwort — ohne deinen Namen.",
+    "skipped": "Übersprungen: {count}"
   },
   "learnView": {
     "loadFailed": "Die Wissensbasen konnten nicht geladen werden.",
@@ -168,7 +175,9 @@
     "hintN": "Hinweis {n}",
     "hintCost": "Jeder Hinweis senkt das Ergebnis dieser Antwort um {pct} %.",
     "hintOf": "Hinweis {n}/{all}",
-    "stats": "Statistik dieser Karte"
+    "stats": "Statistik dieser Karte",
+    "skip": "Überspringen",
+    "skipSays": "Diese Frage überspringen — nichts wird gespeichert, nichts geht verloren; sie kommt am Ende noch einmal"
   },
   "code": {
     "loading": "Python wird gestartet… (beim ersten Mal werden etwa 10 MB geladen)",

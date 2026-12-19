@@ -28,7 +28,7 @@ import { M3Anim } from './m3Anim';
 import { NO_INSET, fitCamIn, type InsetRef } from './m3Inset';
 import { PRIO, type LabelCand, type PlacedLabel } from './m3Labels';
 import { detailOf, dprMoving, dprOf, tierWhy, type TierWhy } from './m3Lod';
-import { TOWER_CAP, aimHeight, applyFine, fineWant, groundAt, groundTop, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
+import { TOWER_CAP, aimHeight, applyFine, fineWant, groundAt, groundTop, isWater, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
 import { occluded, polyDist, rayGround, raycast, targetKey, type PickIndex } from './m3Pick';
 import { outlineAlpha, OUTLINE_FADE_MS, type MapOutline } from '../regions/rgOutline';
 
@@ -568,6 +568,9 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     const amp = ampNow(now);
     const hit = pk === null ? null : raycast(pk.index, m.terrain, amp, pk.hMax, ray.o, ray.d, M.far);
     if (hit?.kind === 'proxy' && hit.proxy !== null) return { target: hit.proxy.target, box: boxOfProxy(hit.proxy, M) };
+    /* 2026-12-19 (owner, evening): over the water nothing is picked through a tolerance (no tower, hub, line, connector) — the ground
+       point goes out as it is and the map takes it as one level up. */
+    if (hit?.kind === 'ground' && isWater(m, hit.x, hit.y)) return { target: { kind: 'ground', x: hit.x, y: hit.y }, box: [x - 6, y - 6, x + 6, y + 6] };
     /* Touch: the nearest tower top or foot within reach. */
     if (touch && pk !== null) {
       let best: { d: number; k: number } | null = null;

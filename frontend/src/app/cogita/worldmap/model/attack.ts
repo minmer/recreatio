@@ -130,6 +130,8 @@ export interface AttackState {
   readonly model: ModelState;
   readonly time: number;
   readonly done: boolean;
+  /** 2026-12-19 (Pomiń) — the questions skipped in this round (never answers: no tally, no model change, no budget). */
+  readonly skipped?: readonly AttackQuestion[];
 }
 
 /* -- Heights ------------------------------------------------------------------------------------------------------------------- */
@@ -230,7 +232,7 @@ function question(s: AttackState, tower: string, bucket: string, phase: AttackQu
   if (group === null) return null;
   const time = s.world.groups.get(group)?.time ?? 1;
   const via = s.kind === 'battle' ? VIA.battle(s.target ?? tower, s.id) : VIA.attack(s.region, s.id);
-  return { index: s.log.length, tower, group, bucket, phase, seconds: s.clock.seconds * time, bonusSeconds: s.clock.bonusSeconds * time, via };
+  return { index: s.log.length + (s.skipped?.length ?? 0), tower, group, bucket, phase, seconds: s.clock.seconds * time, bonusSeconds: s.clock.bonusSeconds * time, via };
 }
 
 const bucketOf = (s: AttackState, tower: string): string => (s.buckets.length === 0 ? s.region : childHolding(s.world, s.region, tower) ?? s.region);
@@ -351,6 +353,19 @@ export function answer(s: AttackState, a: AttackAnswer): AttackState {
     cursors[q.bucket] = right ? (held || was.right === 0 ? { lo: Math.max(c.lo, h), hi: Math.max(c.hi, h + 1e-6) } : c) : { lo: Math.min(c.lo, h - 1e-6), hi: Math.min(c.hi, h) };
   }
   return withNext({ ...s, model, tally, cursors, log: [...s.log, record], time: at, current: null });
+}
+
+/**
+ * 2026-12-19 (owner: "skip a question without any bad consequences") — „POMIŃ” in an attack or a battle: the next question, nothing
+ * else. Not an answer: no tally (no shield segment breaks or holds), no model change, no cursor move, no budget used. Its group is
+ * set aside for this round (so the round asks another group of the tower, or another tower; groups are finite, so it ends).
+ */
+export function skipQuestion(s: AttackState): AttackState {
+  const q = s.current;
+  if (q === null || s.done) return s;
+  const was = s.tally[q.tower] ?? { right: 0, wrong: 0, groups: [] };
+  const tally = { ...s.tally, [q.tower]: { ...was, groups: [...was.groups, q.group] } };
+  return withNext({ ...s, tally, skipped: [...(s.skipped ?? []), q], current: null });
 }
 
 /* -- Result -------------------------------------------------------------------------------------------------------------------- */

@@ -8,8 +8,9 @@
 import { GROUP_TINT_MAX, roleColour, storyPalette, type Rgb } from '../wmColors';
 import type { Scene } from '../wmScene';
 import type { Lines } from '../wmTypes';
-import { pathTo, type RgInput, type RgMap } from './rgBuild';
-import { FULL, sharesOf, type ChainMark, type HubMark, type RegionBadge, type RegionBuilding, type RegionLayer, type RouteMark, type StopMark } from './rgDraw';
+import { cellAt, pathTo, type RgCell, type RgInput, type RgMap } from './rgBuild';
+import { fieldAt, seaAt } from './rgFields';
+import { FLAT, FULL, sharesOf, type ChainMark, type HubMark, type RegionBadge, type RegionBuilding, type RegionLayer, type RouteMark, type StopMark } from './rgDraw';
 import { chainOf, helperFigures, helperOf, walkOf, wayOf, type HelperState } from './rgEffort';
 import type { Island, LayerAnchor } from './rgIsland';
 import type { MapLayers } from './rgLayers';
@@ -76,6 +77,34 @@ export function viewScene(base: Scene, island: Island, extent: Scene['extent'], 
   const loops = tower === null ? [] : base.loops.filter((lp) => lp.target === tower || near(lp.section));
   const places = base.places.map((x) => (x.remedial === 0 || x.id === tower ? x : { ...x, remedial: 0 }));
   return { ...base, places, byId: new Map(places.map((x) => [x.id, x] as const)), loops, blocks: NO_BLOCKS, ground: island.ground, extent };
+}
+
+/** What a tap on the ground means at this focus. */
+export type GroundMeaning = { readonly kind: 'up' } | { readonly kind: 'tower'; readonly id: string } | { readonly kind: 'region'; readonly key: string } | { readonly kind: 'open' };
+const CELLS = new WeakMap<RgMap, Map<string, RgCell>>();
+
+/**
+ * 2026-12-19 (owner, evening) — A TAP ON THE GROUND, pure: the sea (and beyond the land) is ALWAYS one level up — never a field, a
+ * region or a hex cell (the cells reach past the coast); a field among the focused deepest region's towers is its tower; elsewhere
+ * the region one below where the paths part, inside the focus its next part ('open': the focused region itself, its panel).
+ */
+export function groundMeaning(island: Island, at: string | null, x: number, y: number): GroundMeaning {
+  if (seaAt(island.fields, x, y)) return { kind: 'up' };
+  const map = island.map;
+  const id = fieldAt(island.fields, x, y);
+  const leaf = id === null ? undefined : map.leafOf.get(id);
+  if (id !== null && leaf !== undefined && leaf === at) return { kind: 'tower', id };
+  let cells = CELLS.get(map);
+  if (cells === undefined) { cells = new Map(map.cells.map((c) => [`${c.q},${c.r}`, c] as const)); CELLS.set(map, cells); }
+  const cp = leaf !== undefined ? pathTo(map, leaf) : cells.get(cellAt(x / island.scale, y / island.scale))?.path;
+  if (cp === undefined || cp.length === 0) return { kind: 'up' };
+  const path = pathTo(map, at);
+  const i = at === null ? -1 : cp.indexOf(at);
+  if (i >= 0) { const next = cp[i + 1]; return next === undefined ? { kind: 'open' } : { kind: 'region', key: next }; }
+  let j = 0;
+  while (j < path.length && j < cp.length && path[j] === cp[j]) j += 1;
+  const k = cp[j] ?? cp[cp.length - 1];
+  return k === undefined ? { kind: 'up' } : { kind: 'region', key: k };
 }
 
 /** The towers an item stands for (what stays strong when it is chosen). */
@@ -210,15 +239,16 @@ export function focusLevel(map: RgMap, at: string | null): 0 | 1 | 2 {
 }
 
 /**
- * Per tower its height: owner 2026-12-19 — the world's heights are CONSTANT, the same for every focus and zoom (round 4: elevation is
- * static and the same for every learner; now also for every level). Every tower stands at its full height (was: level 0 all flat,
- * level 1 the focused region medium, level 2 the region full and its siblings medium). The map's order is still the stagger order
- * (nearest the focus first) for a tower whose own height changes (a conquest).
+ * Per tower its height factor. Owner 2026-12-19 (evening, revising "full height at every level"): the TERRAIN stays the same at every
+ * level, the towers do not — above the deepest level every tower is small and of one height (FLAT: the region is what matters, the
+ * towers stay in the background); inside a focused deepest region its own towers stand at their work height (FULL), every other
+ * tower stays small. The map's order is the stagger order (nearest the focus first) of the animated change.
  */
 export function heightsOf(island: Island, at: string | null): Map<string, number> {
   const map = island.map;
   const n = at === null ? null : map.nodes.get(at) ?? null;
   const own = new Set(n?.towers ?? []);
+  const work = n !== null && n.children.length === 0 ? own : new Set<string>();
   let cx = island.home[0], cy = island.home[1];
   if (own.size > 0) {
     cx = 0; cy = 0;
@@ -229,7 +259,7 @@ export function heightsOf(island: Island, at: string | null): Map<string, number
   const dist = new Map(ids.map((id) => { const p = island.pos.get(id)!; return [id, Math.hypot(p[0] - cx, p[1] - cy)] as const; }));
   ids.sort((a, b) => dist.get(a)! - dist.get(b)! || (a < b ? -1 : 1));
   const out = new Map<string, number>();
-  for (const id of ids) out.set(id, FULL);
+  for (const id of ids) out.set(id, work.has(id) ? FULL : FLAT);
   return out;
 }
 
@@ -359,7 +389,15 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
     for (const n of map.nodes.values()) if (n.parent === namedParent) hubKeys.add(n.key);
     if (at !== null) hubKeys.add(at);
   }
-  const hubs: HubMark[] = [...hubKeys].sort().flatMap((key) => {
+  /*
+    2026-12-19 (owner, evening) — EVERY hub is drawn at every level (the satellites stay with the hubs named above): the selected
+    region's hub strongest (the world's when nothing is selected), its sub-regions' and the regions above it visible, the rest quiet.
+  */
+  const near = new Set<string>([...path, ...(at === null ? map.regions.map((r) => r.key) : node?.children ?? [])]);
+  if (at !== null) near.add(WORLD_HUB);
+  const emphOf = (key: string): 0 | 1 | 2 => (key === (at ?? WORLD_HUB) ? 2 : near.has(key) ? 1 : 0);
+  const allHubs = island.hubs.size > 0 ? [WORLD_HUB, ...map.nodes.keys()] : [];
+  const hubs: HubMark[] = [...new Set(allHubs)].sort().flatMap((key) => {
     const hb = island.hubs.get(key);
     if (hb === undefined) return [];
     const towers = key === WORLD_HUB ? allTowers : map.nodes.get(key)?.towers ?? [];
@@ -370,7 +408,7 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
     return [{
       key, x: hb.x, y: hb.y, r: hb.r, ring: hb.ring, level: hb.level, rank: hb.rank, group: hb.group, name: key === WORLD_HUB ? '' : o.regionName(key).join(' '),
       shares: sharesOf(counts), done: counts[2], total: towers.length, ...(intro === undefined ? {} : { intro: { id: intro.id, x: intro.x, y: intro.y } }),
-      dim: key !== WORLD_HUB && at !== null && !under(key) && !path.includes(key), pick: true, focused,
+      dim: emphOf(key) === 0, emph: emphOf(key), pick: true, focused,
       spokes: focused ? towers.flatMap((t) => { const p = island.pos.get(t); return p === undefined ? [] : [p]; }) : []
     }];
   });
@@ -427,8 +465,10 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
     if (level === 1) for (const id of namePrio.keys()) nameable.add(id);
     else for (const id of pool) nameable.add(id);
   }
-  /* Selectable: regions only at the island (the ground); sub-regions and symbols at level 1; towers, roads, symbols at level 2. */
-  const pickTowers = level === 2 && focusSet !== null ? focusSet : null;
+  /* Selectable: regions only at the island (the ground); sub-regions and symbols at level 1; towers, roads, symbols at level 2.
+     2026-12-19 (owner, evening): at the deepest level EVERY tower answers — a tower of another region switches region and tower in
+     one click (MapView `pickTower`); above it none does. */
+  const pickTowers = level === 2 && focusSet !== null ? new Set(allTowers) : null;
   /* r9: no connectors (the arrows between neighbouring regions did nothing when tapped and only cluttered the borders); the island
      still knows them (`island.connectors`), the map no longer draws them. */
   const connectors: RegionLayer['connectors'] = [];

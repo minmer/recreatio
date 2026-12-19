@@ -128,30 +128,33 @@ export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
       hubs.forEach(({ h, foot: f }, hi) => {
         const s = shapes[hi]!, P = hubPlaza(h) * s.sizeK, inner = hubInner(s), tk = hubTiers(s), rise = plinthTop(s);
         const t = tiersOf(s);
+        /* 2026-12-19 (owner, evening): every hub is drawn; the selected region's in the choice colour, the others by emphasis. */
+        const hf = (c: Rgb): Rgb => (h.emph === 0 ? mixRgb(c, pal.floor, 0.5) : c);
+        const sel = h.emph === 2;
         let n = filled.get(s.key) ?? 0;
         tk.forEach((k, i) => {
           const tTop = f + 0.7 + (tk.length === 1 ? 0 : ((rise - 0.7) * i) / (tk.length - 1));
           t.tier.setMatrix(n, place(m, h.x, h.y, f - 0.4, P * k, tTop - f + 0.4, P * k));
-          t.tier.set('aCol', n, ...rgb01(fade(mixRgb(pal.land, R.structure, (station ? 0.32 : 0.28) + 0.08 * i), h.dim)), 0);
+          t.tier.set('aCol', n, ...rgb01(hf(mixRgb(pal.land, sel ? R.choice : R.structure, (station ? 0.32 : 0.28) + 0.08 * i))), 0);
           t.band.setMatrix(n, place(m, h.x, h.y, tTop + 0.03, P * k, 1, P * k));
-          t.band.set('aCol', n, ...rgb01(fade(R.structure, h.dim)), station ? 0.5 : 0.25);
+          t.band.set('aCol', n, ...rgb01(hf(sel ? R.choice : R.structure)), sel ? 0.7 : station ? 0.5 : 0.25);
           n += 1;
         });
         filled.set(s.key, n);
         const top = f + rise;
         ring.setMatrix(nr, place(m, h.x, h.y, f + 0.75, h.ring, 1, h.ring));
-        ring.set('aCol', nr, ...rgb01(fade(R.structure, h.dim)), station ? 0.5 : 0.2); nr += 1;
+        ring.set('aCol', nr, ...rgb01(hf(sel ? R.choice : R.structure)), sel ? 0.8 : station ? 0.5 : 0.2); nr += 1;
         prog.setMatrix(ng, place(m, h.x, h.y, top + 0.08, P * inner.progress, 1, P * inner.progress));
         const c1 = h.total === 0 ? 0 : h.shares[0] / 100, c2 = h.total === 0 ? 0 : (h.shares[0] + h.shares[1]) / 100;
-        prog.set('aRing', ng, c1, c2, h.dim ? 1 : 0, 0); prog.set('aBand', ng, 0, 0, 0); ng += 1;
+        prog.set('aRing', ng, c1, c2, h.emph === 0 ? 1 : 0, 0); prog.set('aBand', ng, 0, 0, 0); ng += 1;
         /* The core: brighter with conquest (structure → knowledge, its glow rising). */
         const k = h.total === 0 ? 0 : h.done / h.total;
         const cr = P * inner.core, ch = hubCoreH(h);
         core.setMatrix(nc, place(m, h.x, h.y, top - 0.2, cr, ch, cr));
-        core.set('aCol', nc, ...rgb01(fade(mixRgb(mixRgb(pal.land, R.structure, 0.9), R.knowledge, 0.15 + 0.85 * k), h.dim)), 0.15 + 0.7 * k); nc += 1;
+        core.set('aCol', nc, ...rgb01(hf(mixRgb(mixRgb(pal.land, R.structure, 0.9), R.knowledge, 0.15 + 0.85 * k))), (sel ? 0.35 : 0.15) + 0.7 * k); nc += 1;
         if (h.intro !== null) {
           introRing.setMatrix(ni, place(m, h.intro.x, h.intro.y, foot(h.intro.x, h.intro.y) + 0.85, 4.2, 1, 4.2));
-          introRing.set('aCol', ni, ...rgb01(fade(R.knowledge, h.dim)), 0.7); ni += 1;
+          introRing.set('aCol', ni, ...rgb01(hf(R.knowledge)), 0.7); ni += 1;
         }
       });
       for (const [key, t] of tiers) { const n = filled.get(key) ?? 0; t.tier.commit(n); t.band.commit(n); }

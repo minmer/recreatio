@@ -1,0 +1,127 @@
+/**
+ * 2026-12-19 (owner, evening, point 10: "my territory is not distinguishable") — HOW OWNERSHIP SHOWS ON THE GROUND, pure (main chunk).
+ * Two channels that do not fight: the REGION is the hue (and the region borders); OWNERSHIP is what colour does not carry — a fine
+ * texture (hatch) and a haze on what is not mine yet, moderate lightness and chroma, a glow band on my side of the frontier and the
+ * frontier line itself. Hue never encodes ownership. The terrain shader (`gl/m3Shaders.ts`) reads `OwnLook` as uniforms; the
+ * study and the check (`app-wm-3d-check`, documentation/world-map/round5/ownership-study/) measure the same functions in OKLab.
+ * <code>
+ *   A  chroma only            not mine C × 0.4
+ *   B  lightness + chroma     not mine L − 0.06, C × 0.55
+ *   C  texture                not mine C × 0.8, a fine diagonal hatch (screen-stable, low contrast) and a slight haze
+ *   D  C + glow               plus a soft band (≈ 8 px) along the frontier on my side
+ *   E  sheen                  mine lit a little (a gentle sheen), not mine as C without the hatch
+ *   chosen: D (see OWN_CHOSEN): the regions stay as readable in both states as without ownership, and mine / not mine separate by
+ *   texture even in grey; rejected A and B (they take the region colours away again — the owner's complaint of round 3).
+ * </code>
+ */
+
+import { roleColour } from '../wmColors';
+import type { Rgb } from './m3Types';
+
+export interface OwnLook {
+  readonly key: string;
+  /** Not mine: chroma factor, lightness shift (OKLab L), hatch contrast (0 none), haze towards the land's grey (0 … 1). */
+  readonly notC: number; readonly notL: number; readonly hatch: number; readonly haze: number;
+  /** Mine: chroma factor and lightness shift; a sheen (0 none). */
+  readonly mineC: number; readonly mineL: number; readonly sheen: number;
+  /** The glow band on my side of the frontier: its strength and width (CSS px). */
+  readonly glow: number; readonly glowPx: number;
+  /** F (the owner's idea): one player colour for what is mine — the frontier, the band along it and a light wash over the interior. */
+  readonly player?: Rgb; readonly wash?: number;
+}
+
+export type OwnKey = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+/** F's player colour (orange-red, OKLCh h ≈ 42°) and the colour of what I am losing (red, darker). */
+export const PLAYER: Rgb = roleColour('mine', 'dark');
+export const LOSING: Rgb = roleColour('losing', 'dark');
+export const OWN_LOOKS: Readonly<Record<OwnKey, OwnLook>> = {
+  A: { key: 'A', notC: 0.4, notL: 0, hatch: 0, haze: 0, mineC: 1, mineL: 0, sheen: 0, glow: 0, glowPx: 0 },
+  B: { key: 'B', notC: 0.55, notL: -0.06, hatch: 0, haze: 0, mineC: 1, mineL: 0, sheen: 0, glow: 0, glowPx: 0 },
+  C: { key: 'C', notC: 0.8, notL: -0.02, hatch: 0.14, haze: 0.06, mineC: 1.08, mineL: 0.02, sheen: 0, glow: 0, glowPx: 0 },
+  D: { key: 'D', notC: 0.8, notL: -0.02, hatch: 0.14, haze: 0.06, mineC: 1.08, mineL: 0.02, sheen: 0, glow: 0.32, glowPx: 9 },
+  E: { key: 'E', notC: 0.8, notL: -0.02, hatch: 0, haze: 0.06, mineC: 1.08, mineL: 0.03, sheen: 0.12, glow: 0, glowPx: 0 },
+  F: { key: 'F', notC: 1, notL: 0, hatch: 0, haze: 0.04, mineC: 1, mineL: 0, sheen: 0, glow: 0.7, glowPx: 16, player: PLAYER, wash: 0.16 }
+};
+/** The look the map uses (the study's winner). */
+export const OWN_CHOSEN: OwnLook = OWN_LOOKS.F;
+/** The frontier line: CSS px (thicker than every region border: top 1.6, deeper 1–1.5). */
+export const FRONTIER_PX = 3.2;
+
+/* -- OKLab (the same numbers as the shader) -------------------------------------------------------------------------------------- */
+
+const toLin = (v: number): number => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+const toEnc = (v: number): number => { const x = Math.max(0, Math.min(1, v)); return (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055) * 255; };
+
+export function oklab(c: Rgb): [number, number, number] {
+  const r = toLin(c[0]), g = toLin(c[1]), b = toLin(c[2]);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+
+export function fromOklab(L: number, A: number, B: number): Rgb {
+  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3, m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3, s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+  return [toEnc(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), toEnc(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), toEnc(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s)];
+}
+
+export const deltaE = (a: Rgb, b: Rgb): number => { const p = oklab(a), q = oklab(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+
+/** A tint with its chroma scaled and its lightness shifted (OKLab; the hue kept). */
+export function shiftTint(tint: Rgb, cK: number, dL: number): Rgb {
+  const [L, A, B] = oklab(tint);
+  return fromOklab(Math.max(0, Math.min(1, L + dL)), A * cK, B * cK);
+}
+
+/** Not mine: the base colour (without the hatch), its haze towards the grey of its own lightness. */
+export function notMineColour(tint: Rgb, look: OwnLook = OWN_CHOSEN): Rgb {
+  const c = shiftTint(tint, look.notC, look.notL);
+  const L = oklab(c)[0], grey = fromOklab(L, 0, 0);
+  return [0, 1, 2].map((i) => c[i]! + (grey[i]! - c[i]!) * look.haze) as unknown as Rgb;
+}
+
+/** Not mine as the eye averages it (the hatch darkens a share of the pixels by `hatch`). */
+export const HATCH_COVER = 0.3;
+export function notMineMean(tint: Rgb, look: OwnLook = OWN_CHOSEN): Rgb {
+  const c = notMineColour(tint, look), k = 1 - look.hatch * HATCH_COVER;
+  return [c[0] * k, c[1] * k, c[2] * k];
+}
+
+/** Mine. */
+export function mineColour(tint: Rgb, look: OwnLook = OWN_CHOSEN): Rgb {
+  const c0 = shiftTint(tint, look.mineC, look.mineL);
+  const w = look.player === undefined ? 0 : look.wash ?? 0, P = look.player ?? c0;
+  const c = [0, 1, 2].map((i) => c0[i]! + (P[i]! - c0[i]!) * w);
+  const k = 1 + look.sheen;
+  return [Math.min(255, c[0]! * k), Math.min(255, c[1]! * k), Math.min(255, c[2]! * k)];
+}
+
+/** Mine right at the frontier (the band at its strongest): F's band in the player colour, else the glow in the knowledge colour. */
+export function bandColour(tint: Rgb, know: Rgb, look: OwnLook = OWN_CHOSEN): Rgb {
+  const m = mineColour(tint, look), P = look.player ?? know;
+  return [0, 1, 2].map((i) => m[i]! + (P[i]! - m[i]!) * look.glow) as unknown as Rgb;
+}
+
+/** The shader's uniforms of a look: [notC, notL, hatch, haze], [mineC, mineL, sheen, glow], glowPx. */
+export const ownUniforms = (l: OwnLook): { readonly not: number[]; readonly mine: number[]; readonly glowPx: number; readonly player: number[] } =>
+  ({ not: [l.notC, l.notL, l.hatch, l.haze], mine: [l.mineC, l.mineL, l.sheen, l.glow], glowPx: l.glowPx, player: l.player === undefined ? [0, 0, 0, -1] : [l.player[0] / 255, l.player[1] / 255, l.player[2] / 255, l.wash ?? 0] });
+
+/** The shader's OKLab helpers (the same matrices as above) and the frontier width. */
+export const OWN_GLSL = /* glsl */ `
+const float FRONTIER_PX = ${FRONTIER_PX.toFixed(3)};
+const float HATCH_COVER = ${HATCH_COVER.toFixed(3)};
+vec3 toLinO(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+vec3 toEncO(vec3 c) { c = clamp(c, 0.0, 1.0); return mix(12.92 * c, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+vec3 labOf(vec3 c) {
+  vec3 x = toLinO(c);
+  vec3 lms = vec3(0.4122214708 * x.r + 0.5363325363 * x.g + 0.0514459929 * x.b, 0.2119034982 * x.r + 0.6806995451 * x.g + 0.1073969566 * x.b, 0.0883024619 * x.r + 0.2817188376 * x.g + 0.6299787005 * x.b);
+  lms = pow(max(lms, vec3(0.0)), vec3(1.0 / 3.0));
+  return vec3(0.2104542553 * lms.x + 0.793617785 * lms.y - 0.0040720468 * lms.z, 1.9779984951 * lms.x - 2.428592205 * lms.y + 0.4505937099 * lms.z, 0.0259040371 * lms.x + 0.7827717662 * lms.y - 0.808675766 * lms.z);
+}
+vec3 rgbOfLab(vec3 o) {
+  vec3 lms = vec3(o.x + 0.3963377774 * o.y + 0.2158037573 * o.z, o.x - 0.1055613458 * o.y - 0.0638541728 * o.z, o.x - 0.0894841775 * o.y - 1.291485548 * o.z);
+  lms = lms * lms * lms;
+  return toEncO(vec3(4.0767416621 * lms.x - 3.3077115913 * lms.y + 0.2309699292 * lms.z, -1.2684380046 * lms.x + 2.6097574011 * lms.y - 0.3413193965 * lms.z, -0.0041960863 * lms.x - 0.7034186147 * lms.y + 1.707614701 * lms.z));
+}
+vec3 shiftO(vec3 c, float cK, float dL) { vec3 o = labOf(c); return rgbOfLab(vec3(clamp(o.x + dL, 0.0, 1.0), o.yz * cK)); }
+`;

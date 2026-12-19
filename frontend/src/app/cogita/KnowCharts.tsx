@@ -13,7 +13,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, 
 
 import type { Card } from './cardBasics';
 import { BAND_LABEL, BAND_SAYS, BANDS, cardHistory, classStats, HISTORY_FLOOR, knowStats, type Band, type GroupStat, type HardCard, type KnowStats } from './knowStats';
-import { DEFAULT_SPACING, FORGOTTEN, KNOWN, LEVEL_LABEL, levelOfKnowness, type Mark, type Spacing } from './knowness';
+import { DEFAULT_SPACING, FORGOTTEN, KNOWN, levelOfKnowness, type Mark, type Spacing } from './knowness';
 import { spacingFor } from './spacing';
 import type { AnswerRecord } from './learn';
 import { spanText } from './measures';
@@ -709,14 +709,14 @@ export function CardHistoryChart({ marks, spacing = DEFAULT_SPACING }: { marks: 
   };
   const level = h.total === 0 ? 'unseen' : levelOfKnowness(h.k);
   const says = [
-    t('cogitaViewsStats.chart.hist.now', { k: kText(h.k), level: LEVEL_LABEL[level] }),
+    t('cogitaViewsStats.chart.hist.now', { k: kText(h.k), level: t(`cogitaLearnLogic.level.${level}`) }),
     h.dueAt !== null ? t('cogitaViewsStats.chart.hist.dueIn', { span: spanText(h.dueAt - now) }) : h.forgottenAt !== null ? t('cogitaViewsStats.chart.hist.forgottenIn', { span: spanText(h.forgottenAt - now) }) : null
   ].filter((s): s is string => s !== null).join(' · ');
   const answer = at === null ? null : h.answers[at]!;
   const bands = [
-    { key: 'known', top: 4, bottom: KNOWN, label: LEVEL_LABEL.known },
-    { key: 'fading', top: KNOWN, bottom: FORGOTTEN, label: LEVEL_LABEL.learning },
-    { key: 'unseen', top: FORGOTTEN, bottom: HISTORY_FLOOR, label: LEVEL_LABEL.unseen }
+    { key: 'known', top: 4, bottom: KNOWN, label: t('cogitaLearnLogic.level.known') },
+    { key: 'fading', top: KNOWN, bottom: FORGOTTEN, label: t('cogitaLearnLogic.level.learning') },
+    { key: 'unseen', top: FORGOTTEN, bottom: HISTORY_FLOOR, label: t('cogitaLearnLogic.level.unseen') }
   ] as const;
   return (
     <Figure id="card-history" title={t('cogitaViewsStats.chart.hist.title')} says={says}

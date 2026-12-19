@@ -122,9 +122,11 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
     /* seed: the first share of the towers known an hour ago */
     const ids = d.world.order.slice(0, Math.round(d.world.order.length * Number(q.get('seed') ?? 0.35)));
     const at = Date.now() - 3600_000;
+    /* 2026-12-19 (evening): ?fade=<share>&ago=<days> — that share of the known towers (every 1/share-th) was answered `ago` days back (losing areas). */
+    const fade = Number(q.get('fade') ?? 0), ago = Number(q.get('ago') ?? 6) * 86_400_000;
     let i = 0;
     const m = new Map(learner.answers);
-    for (const id of ids) for (const key of d.world.places.get(id)!.cards) m.set('s' + i, { key, at: at + (i++), correctness: 1, via: 'rev' });
+    ids.forEach((id, n) => { const old = fade > 0 && n % Math.max(1, Math.round(1 / fade)) === 0; for (const key of d.world.places.get(id)!.cards) m.set('s' + i, { key, at: (old ? at - ago : at) + (i++), correctness: 1, via: 'rev' }); });
     learner.answers = m;
   }, [d]);
   const model = useWorldModel({ world: d.world, lines: d.lines, cards, map: d.data.map, settings: null, lang: 'pl', learner: learner as never, rules: RULES });

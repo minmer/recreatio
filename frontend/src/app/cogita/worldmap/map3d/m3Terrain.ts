@@ -874,12 +874,16 @@ export const ownRasterBuilds = (): number => ownBuilds;
 /** Mine = held or contested (contested still is; lost is no longer). */
 export const isMine = (s: M3OwnState | undefined): boolean => s === 'held' || s === 'contested';
 
+/** The label of Start's own area in the fields (`rgFields.START`). */
+export const START_LABEL = -2;
+
 /**
- * The frontier: every arc with exactly one side mine (the sea and Start are never mine) — closed curves round my territory (the
- * coast parts included; the shader draws it on land only).
+ * The frontier: every arc with exactly one side mine — closed curves round my territory (the coast parts included; the shader draws
+ * it on land only). 2026-12-19 (owner, evening): START'S AREA IS MINE from the beginning (a new learner sees a small home round
+ * Start); the sea is never mine.
  */
 export function frontierArcs(F: M3Fields, own: M3Own): number[] {
-  const mine = (l: number) => l >= 0 && isMine(own.state[l]);
+  const mine = (l: number) => l === START_LABEL || (l >= 0 && isMine(own.state[l]));
   const out: number[] = [];
   F.arcs.forEach((a, i) => { if (mine(a.left) !== mine(a.right)) out.push(i); });
   return out;

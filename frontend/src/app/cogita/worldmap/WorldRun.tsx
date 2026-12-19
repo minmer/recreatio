@@ -18,7 +18,7 @@ import type { CogitaLibrary } from '../store';
 import { attemptsText } from './WorldLevels';
 import { effectiveWorldFor, reportDueFor } from './wmReview';
 import { oneEach, ownLast, pickVariant, unitOf } from '../variants';
-import { finishRun, levelOf, runAnswer, runCard, runDone, factsOfCard, startRun, type RunRecord, type RunSession } from './wmRuns';
+import { counted, finishRun, levelOf, runAnswer, runCard, runDone, runSkip, runSkips, factsOfCard, startRun, type RunRecord, type RunSession } from './wmRuns';
 import './worldmap.css';
 
 interface RunOutcome {
@@ -99,7 +99,7 @@ export function WorldRun({ lib, learner, place, name, cards, onClose }: {
 
   const key = runCard(session);
   /* Die gezeigte Fassung — fest für diesen Versuch (ein neues Zeichnen wählt nicht neu). */
-  const tag = `${session.id}:${key}:${session.attempts}`;
+  const tag = `${session.id}:${key}:${session.attempts}:${runSkips(session)}`;
   if (key !== null && shownRef.current?.tag !== tag) {
     const members = membersOf.get(key) ?? [key];
     const rename = renamer(lib.merges());
@@ -137,7 +137,8 @@ export function WorldRun({ lib, learner, place, name, cards, onClose }: {
     beim ersten Versuch; „mit einer Korrektur", was auch beim zweiten nicht sass; „beliebig" geht nie verloren. Ist schon die letzte Stufe
     erreicht, ist das Ziel der Stern: ein einziger Fehler beim ersten Versuch genügt.
   */
-  const total = session.order.length;
+  /* 2026-12-19 (Pomiń) — a card that left the run unanswered (two skips) is not counted (`counted`). */
+  const total = counted(session).length;
   const aimStar = before.level >= eff.levels;
   const firstWrong = Object.values(session.first).filter((c) => c < 0.999).length;
   const secondWrong = Object.keys(session.second).filter((k) => (session.second[k] ?? 1) < 0.999).length;
@@ -168,7 +169,7 @@ export function WorldRun({ lib, learner, place, name, cards, onClose }: {
         aria-label={t('cogitaWorld.run.of', { n: Math.min(n, session.order.length), all: session.order.length })} data-world-run-progress={session.order.length - session.queue.length}>
         <i ref={(el) => { if (el !== null) el.style.width = `${session.order.length === 0 ? 0 : Math.round((100 * (session.order.length - session.queue.length)) / session.order.length)}%`; }} />
       </span>
-      <CardFace key={`${session.id}:${card.key}:${session.attempts}`} card={card} lib={lib} lang={L}
+      <CardFace key={`${session.id}:${card.key}:${session.attempts}:${runSkips(session)}`} card={card} lib={lib} lang={L}
         stats={{ marks: () => learner.marks(card.key, card.fingerprint, renamer(lib.merges())), spacing: learner.spacing }}
         onAnswered={(o, given, ms) => {
           if (last.current !== null) return;
@@ -186,7 +187,19 @@ export function WorldRun({ lib, learner, place, name, cards, onClose }: {
           for (const p of answerEvidence(card, given, o, cards).slice(1).filter((x) => card.group === undefined || x.card.group !== card.group))
             learner.record(p.card, p.correctness, { via, ...(p.given === '' ? {} : { given: p.given }), ...(main === undefined ? {} : { lead: main.answer.id }) });
         }}
-        onNext={next} />
+        onNext={next}
+        /*
+          2026-12-19 (owner: "skip a question without any bad consequences") — „Pomiń”: nothing recorded, never a failure; first skip →
+          end of the run, second → it leaves the run and the denominator (`wmRuns.runSkip`). Only skips left: nothing is stored.
+        */
+        onSkip={() => {
+          if (key === null || last.current !== null) return;
+          const s = runSkip(session, key);
+          if (!runDone(s)) { setSession(s); return; }
+          setSession(s);
+          if (counted(s).length === 0 || s.attempts === 0) { onClose(null); return; }
+          finish(s);
+        }} />
       {mistaken ? (
         <div className="wk-note cg-wm-restart" data-world-run-restart-hint="">
           <span>{t('cogitaWorld.run.restartSays')}</span>

@@ -7,6 +7,12 @@
     "keptHere": "Zapisano na tym urządzeniu — tę powtórkę przejdziesz też bez internetu (Nauka → Bez internetu na tym urządzeniu).",
     "noPlan": "Powtórka nie dała planu.",
     "nothing": "Nie ma czego powtarzać.",
+    "empty": {
+      "notReviewable": "Nie zadano żadnej karty: karty, które tu czekają, należą do wież, które dla powtórek nie liczą się jeszcze jako zdobyte.",
+      "implied": "Nie zadano żadnej karty: karty, które tu czekają, uznano za znane dzięki temu, co na nich się opiera.",
+      "waiting": "Nie zadano żadnej karty: karty, które tu czekają, są wstrzymane, dopóki nie spełni się ich warunek.",
+      "skipped": "Nie zadano żadnej karty: karty, które tu czekają, zostały w tym przejściu dwa razy pominięte."
+    },
     "noCards": "W tej powtórce nie ma jeszcze żadnej karty.",
     "prepareFailed": "Nie udało się przygotować powtórki.",
     "back": "Wróć",
@@ -55,7 +61,8 @@
     "suspended": "Ta karta nie będzie już pytana (możesz to cofnąć w Postępach).",
     "suspend": "Nie pytaj o to",
     "flag": "Zgłoś problem",
-    "flagAsk": "Co jest nie tak z tą kartą? Autorzy zobaczą kartę, pytanie i Twoją odpowiedź — bez Twojego imienia."
+    "flagAsk": "Co jest nie tak z tą kartą? Autorzy zobaczą kartę, pytanie i Twoją odpowiedź — bez Twojego imienia.",
+    "skipped": "Pominięte: {count}"
   },
   "learnView": {
     "loadFailed": "Nie udało się wczytać baz wiedzy.",
@@ -188,7 +195,9 @@
     "hintN": "Podpowiedź {n}",
     "hintCost": "Każda podpowiedź obniża wynik tej odpowiedzi o {pct}%.",
     "hintOf": "Podpowiedź {n}/{all}",
-    "stats": "Statystyka tej karty"
+    "stats": "Statystyka tej karty",
+    "skip": "Pomiń",
+    "skipSays": "Pomiń to pytanie — nic się nie zapisuje i nic nie tracisz; wróci raz na końcu"
   },
   "code": {
     "loading": "Uruchamianie Pythona… (za pierwszym razem pobiera się ok. 10 MB)",

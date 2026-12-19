@@ -322,6 +322,10 @@ export interface RunSession {
   readonly attempts: number;
   /** Ab hier kommen die Wiederholungen der falschen Karten. */
   readonly retrying: boolean;
+  /** 2026-12-19 (Pomiń) — how often each card was skipped in this run. */
+  readonly skipped?: Readonly<Record<string, number>>;
+  /** 2026-12-19 (Pomiń) — cards skipped twice before any answer: they left the run and do not count (`counted`). */
+  readonly left?: readonly string[];
 }
 
 /** Gemischt mit Samen (dieselbe Kennung, dieselbe Reihenfolge — nach Neuladen geht es gleich weiter). */
@@ -397,11 +401,36 @@ export function runAnswer(s: RunSession, card: string, correctness: number, fact
 
 export const runDone = (s: RunSession): boolean => s.queue.length === 0;
 
+/**
+ * 2026-12-19 (owner: "skip a question without any bad consequences") — „POMIŃ” in a conquest run: never an answer, never a failure.
+ * First skip: the card goes to the end of the queue (no ask counted, no first answer). Second skip: it leaves the run — a card never
+ * answered in this run then leaves the denominator (`counted`), so neither the level share nor the star is hurt; a card that was
+ * already answered keeps its result (the skip only ends its corrections — a wrong answer cannot be skipped away).
+ */
+export function runSkip(s: RunSession, card: string): RunSession {
+  if (s.queue[0] !== card) return s;
+  const before = s.skipped?.[card] ?? 0;
+  const skipped = { ...(s.skipped ?? {}), [card]: before + 1 };
+  const rest = s.queue.slice(1);
+  const leave = before >= 1;
+  const queue = leave ? rest : [...rest, card];
+  const left = leave && s.first[card] === undefined ? [...(s.left ?? []), card] : s.left ?? [];
+  const retrying = queue.length > 0 && queue.every((k) => s.first[k] !== undefined);
+  return { ...s, skipped, queue, left, retrying };
+}
+
+/** 2026-12-19 — the cards that count in this run: all, without those that left unanswered after two skips. */
+export const counted = (s: RunSession): readonly string[] => (s.left === undefined || s.left.length === 0 ? s.order : s.order.filter((k) => !s.left!.includes(k) || s.first[k] !== undefined));
+
+/** 2026-12-19 — how many skips this run had (each press of „Pomiń”). */
+export const runSkips = (s: RunSession): number => Object.values(s.skipped ?? {}).reduce((a, b) => a + b, 0);
+
 /** Der Durchgang als Stapel (`kind: "run"`). */
 export function finishRun(s: RunSession, now: number, participants: readonly string[]): RunRecord {
-  const cards = s.order.length;
-  const firstTry = s.order.filter((k) => (s.first[k] ?? 0) >= 0.999).length;
-  const afterCorrection = s.order.filter((k) => (s.first[k] ?? 0) < 0.999 && (s.second[k] ?? 0) >= 0.999).length;
-  const laterRight = s.order.filter((k) => (s.first[k] ?? 0) < 0.999 && (s.second[k] ?? 0) < 0.999 && (s.later[k] ?? 0) >= 0.999).length;
+  const order = counted(s);
+  const cards = order.length;
+  const firstTry = order.filter((k) => (s.first[k] ?? 0) >= 0.999).length;
+  const afterCorrection = order.filter((k) => (s.first[k] ?? 0) < 0.999 && (s.second[k] ?? 0) >= 0.999).length;
+  const laterRight = order.filter((k) => (s.first[k] ?? 0) < 0.999 && (s.second[k] ?? 0) < 0.999 && (s.later[k] ?? 0) >= 0.999).length;
   return { id: s.id, place: s.place, participants, startedAt: s.startedAt, finishedAt: Math.max(s.startedAt, now), cards, firstTry, afterCorrection, ...(laterRight > 0 ? { laterRight } : {}), attempts: s.attempts };
 }

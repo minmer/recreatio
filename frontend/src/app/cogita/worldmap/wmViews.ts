@@ -38,7 +38,18 @@ export function dueOf(state: WorldState, id: string): string[] {
   /* Step 3 §2.2 — auf einem eroberten Ort alles, was den Punkt orange macht (auch eine Karte, die unter 0,1 verfiel). */
   const ps = state.places.get(id);
   const due = (k: string) => (ps?.conquered === true ? state.band(k) !== 'known' : state.band(k) === 'learning');
-  return (ps?.cards ?? []).filter((k) => due(k) && reviewable(k, state));
+  /*
+    2026-12-19 — the same rule as the run (`revision.ts` eligible): a card known through what builds on it (Mitgewusst, 'skip') is
+    not reviewed, so it is not counted here either — implied knowledge keeps its meaning, the button never promises it.
+  */
+  return (ps?.cards ?? []).filter((k) => due(k) && reviewable(k, state) && !state.implied(k));
+}
+
+/** 2026-12-19 — how many questions „Powtórz (N)" will ask: a variant group is one unit in the run (`variants.ts`), so it counts once. */
+export function dueCount(state: WorldState, id: string): number {
+  const unit = state.unitOf;
+  const due = dueOf(state, id);
+  return unit === undefined ? due.length : new Set(due.map(unit)).size;
 }
 
 /** Welche Orte in einer Ansicht farbig stehen (`null`: alle). */

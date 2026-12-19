@@ -663,7 +663,7 @@ export function EntityGlance({ lib, entity, onEntity }: { lib: CogitaLibrary; en
 
 /* -- Frage, Antwort, Urteil ------------------------------------------------------------------- */
 
-export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head, foot, autoFocus = true, lang, stats }: {
+export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head, foot, autoFocus = true, lang, stats, onSkip }: {
   card: Card;
   /**
    * 2026-11-10 (Eigentümer: „jede Kartenansicht bietet ‚Statistik dieser Karte‘, immer an derselben Stelle mit demselben Zeichen") —
@@ -682,6 +682,11 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
   foot?: ReactNode;
   /** 2026-10-21 — das Antwortfeld gleich fokussieren (nicht auf einer Szene, die gerade nicht dran ist). */
   autoFocus?: boolean;
+  /**
+   * 2026-12-19 (owner: "skip a question without any bad consequences") — a quiet „Pomiń” under the answer, only before answering.
+   * The run decides what a skip means (`revision.skip`, `wmRuns.runSkip`, `attack.skipQuestion`); CardFace records nothing. Without it: no button.
+   */
+  onSkip?: () => void;
 }) {
   const [done, setDone] = useState<{ outcome: Outcome; given: unknown } | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
@@ -758,6 +763,11 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
         setDone({ outcome, given });
         onAnswered(outcome, given, Date.now() - started);
       }} />
+      {onSkip !== undefined && done === null && (
+        <div className="cg-skip-row">
+          <button type="button" className="wk-link-btn cg-skip" title={t('cogitaLearnRun.card.skipSays')} data-card-skip="" onClick={onSkip}>{t('cogitaLearnRun.card.skip')} ↷</button>
+        </div>
+      )}
       </div>
       <div className="cg-face-after">
       {done !== null && <Verdict card={card} outcome={done.outcome} given={done.given} lib={lib} showGiven={false} marked />}

@@ -7,6 +7,12 @@
     "keptHere": "Saved on this device — you can do this review offline too (Learning → Offline on this device).",
     "noPlan": "The review produced no plan.",
     "nothing": "There is nothing to review.",
+    "empty": {
+      "notReviewable": "No card was asked: the cards waiting here belong to towers that do not count as conquered for reviews yet.",
+      "implied": "No card was asked: the cards waiting here count as known through what builds on them.",
+      "waiting": "No card was asked: the cards waiting here are held back until their condition holds.",
+      "skipped": "No card was asked: the cards waiting here were skipped twice in this run."
+    },
     "noCards": "This review has no cards yet.",
     "prepareFailed": "Could not prepare the review.",
     "back": "Back",
@@ -49,7 +55,8 @@
     "suspended": "This card will not be asked any more (you can undo this in Progress).",
     "suspend": "Don't ask this",
     "flag": "Report a problem",
-    "flagAsk": "What is wrong with this card? The authors will see the card, the question and your answer — without your name."
+    "flagAsk": "What is wrong with this card? The authors will see the card, the question and your answer — without your name.",
+    "skipped": "Skipped: {count}"
   },
   "learnView": {
     "loadFailed": "Could not load the knowledge bases.",
@@ -168,7 +175,9 @@
     "hintN": "Hint {n}",
     "hintCost": "Each hint lowers the score of this answer by {pct}%.",
     "hintOf": "Hint {n}/{all}",
-    "stats": "Statistics of this card"
+    "stats": "Statistics of this card",
+    "skip": "Skip",
+    "skipSays": "Skip this question — nothing is recorded and nothing is lost; it comes back once at the end"
   },
   "code": {
     "loading": "Starting Python… (the first time about 10 MB are downloaded)",

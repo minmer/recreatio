@@ -14,7 +14,7 @@ import { loadIntake, openIntakeKey } from '../forms/intake';
 import { loadVirtualAreas, loadVirtualPlan } from '../forms/virtualAreas';
 import { loadSeats } from '../seats/seat';
 import type { Card } from './cardBasics';
-import { average, DEFAULT_SPACING, knownessOf, KNOWN, levelOf, LEVEL_LABEL, shareOf, type Level, type Spacing } from './knowness';
+import { average, DEFAULT_SPACING, knownessOf, KNOWN, levelOf, shareOf, type Level, type Spacing } from './knowness';
 import { spacingFor } from './spacing';
 import { gaugeFromMarks, itemDue, itemKnowness, ownKnowness } from './knowing';
 import { adoptLocal, areaProgress, loadAnswerAreas, localProgress, marksOf, renamer, type AnswerArea, type Learner, type LearnerProgress, type Progress as Answers } from './learn';
@@ -152,7 +152,7 @@ export function OwnProgress({ learner, cards }: { learner: Learner | null; cards
       <div className="cg-card" data-own-overall="">
         <strong>{t('cogitaViewsStats.progress.overall', { pct: percent(all.knowness) })}</strong>
         <Bar value={all.knowness} />
-        <span className="cg-muted">{(['known', 'learning', 'unseen'] as const).map((l) => t('cogitaViewsStats.progress.levelCount', { level: LEVEL_LABEL[l], count: all.levels[l] })).join(' · ')} · {t('cogitaViewsStats.progress.answersCount', { count: learner.progress.answers.size })}</span>
+        <span className="cg-muted">{(['known', 'learning', 'unseen'] as const).map((l) => t('cogitaViewsStats.progress.levelCount', { level: t(`cogitaLearnLogic.level.${l}`), count: all.levels[l] })).join(' · ')} · {t('cogitaViewsStats.progress.answersCount', { count: learner.progress.answers.size })}</span>
         {learner.waiting > 0 && <span className="wk-note">{t('cogitaViewsStats.progress.waiting', { count: learner.waiting })}</span>}
       </div>
       <Sections mark="own" now={section} onPick={setSection} options={sections.map((s) => ({ value: s, label: label(s) }))} />

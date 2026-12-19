@@ -16,6 +16,8 @@
  * </code>
  */
 
+import { OWN_GLSL } from '../m3Own';
+
 export const LIGHT = /* glsl */ `
 uniform vec3 uSun;
 uniform vec3 uSunCol;
@@ -156,6 +158,12 @@ uniform sampler2D uOwn;
 uniform float uOwnOn;
 uniform float uOwnReach;
 uniform int uMetaRow;
+uniform int uHoverRow;
+uniform vec4 uOwnNot;
+uniform vec4 uOwnMine;
+uniform float uGlowPx;
+uniform vec4 uPlayer;
+uniform vec3 uLose;
 uniform vec3 uAttn;
 uniform vec3 uKnow;
 uniform float uFieldK;
@@ -170,11 +178,12 @@ varying float vRel;
 varying float vAo;
 varying float vDepth;
 ${HEX_EDGE}
+${OWN_GLSL}
 /* 2026-12-19 (map round 4): row0 > 0 reads the fields' ownership rows (owned, plot, contested, lost); no field: owned, whole plot. */
 vec4 palOf(sampler2D ids, ivec2 t, vec2 n, int row0) {
   vec4 id = texelFetch(ids, clamp(t, ivec2(0), ivec2(n) - 1), 0);
   int leaf = int(id.r * 255.0 + 0.5) + 256 * int(id.g * 255.0 + 0.5);
-  if (leaf == 0) return row0 == 0 ? vec4(uLand, 0.0) : vec4(1.0, 1.0, 0.0, 0.0);
+  if (leaf == 0) return row0 == 0 ? vec4(uLand, 0.0) : row0 == uHoverRow ? vec4(0.0) : vec4(1.0, 1.0, 0.0, 0.0);
   return texelFetch(uPal, ivec2(leaf % 256, row0 + leaf / 256), 0);
 }
 vec4 tintAt(sampler2D ids, vec2 uv, vec2 n, int row0) {
@@ -201,6 +210,9 @@ void main() {
   /* r9: a newly focused region is projected: a scan sweeps out from its centre; behind it its parts stand in their own colours with
      their borders, ahead of it they are still the quiet ground they were. inF: this leaf lies inside the focused region. */
   float inF = step(0.5, pe.a);
+  /* 2026-12-19 (owner, evening): the hovered region (its own palette rows, faded with the outline) shows more of its hue. */
+  float hov = (inFine ? tintAt(uIdsF, uvf, uRasterNF, uHoverRow) : tintAt(uIds, uv, uRasterN, uHoverRow)).r;
+  { float lh = dot(tint, vec3(0.299, 0.587, 0.114)); tint = clamp(vec3(lh) + (tint - vec3(lh)) * (1.0 + 0.45 * hov), 0.0, 1.0); }
   float rd = distance(g, uRevealC.xy) / uRevealC.z;
   float front = uRevealK * 1.3;
   float behind = uRevealK >= 1.0 ? 1.0 : 1.0 - smoothstep(front - 0.25, front, rd);
@@ -217,15 +229,27 @@ void main() {
     meta = inFine ? tintAt(uIdsF, uvf, uRasterNF, uMetaRow) : tintAt(uIds, uv, uRasterN, uMetaRow);
     float tP = texture(uOwn, uv).g;
     float plotIn = meta.g < 0.01 ? 0.0 : 1.0 - smoothstep(meta.g - 0.04, meta.g + 0.004, tP);
-    float mine = max(meta.r, plotIn);
-    float lum = dot(tint, vec3(0.299, 0.587, 0.114));
-    /* Owner 2026-12-19: not won keeps its region's hue (desaturated, a light veil) — never white. */
-    vec3 grey = mix(vec3(lum), tint, 0.6);
-    vec3 notWon = mix(grey, uFogCol, 0.08);
-    vec3 lostC = mix(grey, uLand, 0.2) * 0.86;
-    vec3 base = mix(mix(notWon, lostC, meta.a), tint, mine);
-    float pulse = 0.5 + 0.5 * sin(uTime * 2.6);
-    tint = mix(base, uAttn, meta.b * mix(0.22, 0.36, pulse * uPulse));
+    /* The plot before conquest is a promise, not territory: half way only. */
+    float mine = max(meta.r, plotIn * 0.5);
+    /* 2026-12-19 (owner, evening; m3Own.ts — the study's winner): the region is the hue, ownership is texture and clarity. NOT MINE:
+       a little less chroma and light, a slight haze, a fine diagonal hatch (screen-stable, low contrast) — a hovered region shows more
+       of its hue and no hatch; MINE: clean, a little more chroma and light, a sheen if the look has one. */
+    vec3 nw = shiftO(tint, mix(uOwnNot.x, 1.0, hov * 0.6), uOwnNot.y * (1.0 - hov));
+    float nl = labOf(nw).x;
+    vec3 notWon = mix(nw, rgbOfLab(vec3(nl, 0.0, 0.0)), uOwnNot.w);
+    float ht = abs(fract((gl_FragCoord.x + gl_FragCoord.y) / (7.0 * uDpr)) - 0.5) * 2.0;
+    float hatchLine = 1.0 - smoothstep(HATCH_COVER - 0.1, HATCH_COVER + 0.02, ht);
+    notWon *= 1.0 - uOwnNot.z * hatchLine * (1.0 - hov);
+    vec3 mineC = shiftO(tint, uOwnMine.x, uOwnMine.y);
+    /* F (owner): one player colour — a light wash of it over what is mine (the region's hue still reads through). */
+    if (uPlayer.w >= 0.0) mineC = mix(mineC, uPlayer.rgb, uPlayer.w);
+    mineC = clamp(mineC * (1.0 + uOwnMine.z), 0.0, 1.0);
+    vec3 lostC = shiftO(tint, 0.25, -0.12);
+    vec3 base = mix(mix(notWon, lostC, meta.a), mineC, mine);
+    /* 2026-12-19 (owner, evening): what I am LOSING turns red and blinks softly (~1 Hz); without motion a static red hatch instead. */
+    float pulse = 0.5 + 0.5 * sin(uTime * 6.2832);
+    tint = mix(base, uLose, meta.b * (uPulse > 0.5 ? mix(0.28, 0.62, pulse) : 0.34));
+    if (uPulse < 0.5) tint = mix(tint, uLose * 0.7, meta.b * hatchLine * 0.6);
   }
   vec3 n = normalize(vN);
   /* r8 Part 3: steep ground (the coast's bank, the flanks of high hills) shows earth and rock. */
@@ -272,10 +296,20 @@ void main() {
       float aF = (1.0 - smoothstep(wF, wF + px, dF)) * uFieldK;
       col = mix(col, uBorderSub, aF * 0.32 * land);
       float wL = px * 2.2 * uDpr * 0.5;
-      col = mix(col, uAttn, meta.a * (1.0 - smoothstep(wL, wL + px, dF)) * 0.85 * land);
+      col = mix(col, uLose, meta.a * (1.0 - smoothstep(wL, wL + px, dF)) * 0.85 * land);
+      /* 2026-12-19 (owner, evening): the frontier — ONE solid line round my whole territory (Start included), thicker than every
+         region border, a soft glow on my side; at every zoom (never faded out at grazing angles: the width is capped below the stamped
+         reach instead, so it cannot flood). */
       float dR = texture(uOwn, uv).r * uOwnReach;
-      float wR = px * 1.5 * uDpr * 0.5;
-      col = mix(col, uKnow, (1.0 - smoothstep(wR, wR + px, dR)) * 0.9 * land * (1.0 - smoothstep(0.3, 0.55, px * 2.0 * uDpr / max(uOwnReach, 1e-3))));
+      float landF = smoothstep(1.0, 5.0, vDepth);
+      float wR = min(px * FRONTIER_PX * uDpr * 0.5, uOwnReach * 0.45);
+      float gw = min(max(px * uGlowPx * uDpr, wR), uOwnReach * 0.95);
+      vec3 frontC = uPlayer.w >= 0.0 ? uPlayer.rgb : uKnow;
+      col = mix(col, frontC, meta.r * (1.0 - smoothstep(0.0, gw, dR)) * uOwnMine.w * landF);
+      /* Evening (study): a thin dark casing on the outer side of the player's line — told apart in greyscale and with colour blindness
+         (deutan: orange-red vs an orange region or the amber hint) by lightness and shape, not by hue alone. */
+      if (uPlayer.w >= 0.0) { float wC = wR + px * 1.4 * uDpr; col = mix(col, frontC * 0.28, (1.0 - meta.r) * (1.0 - smoothstep(wC, wC + px, dR)) * 0.8 * landF); }
+      col = mix(col, frontC, (1.0 - smoothstep(wR, wR + px, dR)) * 0.95 * landF);
     }
   }
   /* Contour lines of the terrain of effort: a fixed height interval (they bunch on slopes and spread on plateaus); every 4th an index line. */

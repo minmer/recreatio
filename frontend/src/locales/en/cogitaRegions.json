@@ -107,8 +107,10 @@
     "roleChain": "lighter grey-blue — what the chosen tower rests on (solid), what builds on it (dashed)",
     "roleKnowledge": "cyan — knowledge: conquered bright, discovered dim; progress rings",
     "roleChoice": "gold — your choice: the chosen tower, the one way to it, your marker",
-    "roleAttention": "amber — attention: fading, a hint, a missing required tower",
+    "roleAttention": "amber — attention: a hint, a missing required tower",
     "roleObstacle": "red — obstacle: lab seals, sentinels, a wrong answer",
+    "roleMine": "orange-red — yours: the frontier of your territory, the band inside it and a light wash",
+    "roleLosing": "red, blinking — you are losing it: revise before it falls",
     "roleClass": "violet — class: lessons and sessions (square boards)",
     "roleStory": "magenta, then lime — a story's route from its gate",
     "rolePath": "pale ice, dotted — a question path (diamond signpost)",
@@ -116,11 +118,11 @@
     "hub": "hub — the centre of a region: progress ring, its labs (hexagons), story gates, signposts and boards around it",
     "hubRank": "Centre of a region, level {n} (counted from the smallest)",
     "hubWorld": "Start — centre of the world",
-    "ownHeld": "your field — the region's colour, clear: conquered and holding",
-    "ownContested": "amber over a field, pulsing slowly — still yours, but it needs revision",
-    "ownLost": "dim with an amber outline — was yours, no longer: win it back",
-    "ownNew": "pale and a little foggy — not won yet; the patch of colour round the tower grows with the questions you master",
-    "frontier": "thin cyan line — the frontier of your territory; ready fields on it carry the bright dot",
+    "ownHeld": "your field — the region's colour with a light orange-red wash, inside your frontier",
+    "ownContested": "red over a field, blinking slowly — still yours, but you are losing it: revise",
+    "ownLost": "dim with a red outline — was yours, no longer: win it back",
+    "ownNew": "the region's colour, plain — not won yet; the patch of colour round the tower grows with the questions you master",
+    "frontier": "thick orange-red line with a band inside — the frontier of your territory (Start is always yours)",
     "borderGroup": "strong line — the border between groups",
     "borderRegion": "thinner line — the border between regions and their parts",
     "borderField": "faint line, close up — the border between two towers' fields"
@@ -249,7 +251,31 @@
       "min": "{count} min",
       "hours": "{count} h"
     },
-    "hub": "Hub of {name}: {done} of {total} conquered"
+    "hub": "Hub of {name}: {done} of {total} conquered",
+    "lose": {
+      "left": {
+        "one": "{count} day left",
+        "other": "{count} days left"
+      },
+      "today": "falls today",
+      "keep": {
+        "one": "Repeat {count} question to keep it",
+        "other": "Repeat {count} questions to keep it"
+      },
+      "towers": {
+        "one": "{count} tower fading",
+        "other": "{count} towers fading"
+      },
+      "nearest": {
+        "one": "nearest in {count} day",
+        "other": "nearest in {count} days"
+      },
+      "nearestToday": "nearest falls today",
+      "repeat": {
+        "one": "Repeat {count} question",
+        "other": "Repeat {count} questions"
+      }
+    }
   },
   "battle": {
     "size": {

@@ -16,16 +16,14 @@ import type { T } from '../../../core/i18n';
 export const TOUR_STEPS = ['island', 'region', 'tower', 'legend'] as const;
 export type TourStep = (typeof TOUR_STEPS)[number];
 
-const SEEN = 'cg-wm-tour:';
-
 /** In a preview (checks, agents) the tour starts by itself only with `?tour=1` — like the question on loading (`inviteWanted`). */
 export function tourWanted(): boolean {
   if (typeof window === 'undefined') return false;
   const preview = (window as { recreatioPreview?: unknown }).recreatioPreview !== undefined || window.location.pathname.endsWith('/preview.html');
   return !preview || new URLSearchParams(window.location.search).get('tour') === '1';
 }
-export const tourSeen = (scope: string): boolean => { try { return localStorage.getItem(SEEN + scope) === '1'; } catch { return true; } };
-export const keepTourSeen = (scope: string): void => { try { localStorage.setItem(SEEN + scope, '1'); } catch { /* no storage: every time */ } };
+/* 2026-12-19 (owner, evening): the seen mark lives in `tourSeen.ts` (storage + cookie + memory; a full storage showed it every time). */
+export { keepTourSeen, tourSeen } from './tourSeen';
 
 export function MapTour({ at, t, onAt, onClose }: { at: number; t: T; onAt: (next: number) => void; onClose: () => void }) {
   const step = TOUR_STEPS[at] ?? TOUR_STEPS[0];

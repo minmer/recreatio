@@ -107,8 +107,10 @@
     "roleChain": "helleres Graublau — worauf der gewählte Turm steht (durchgezogen), was auf ihm aufbaut (gestrichelt)",
     "roleKnowledge": "Cyan — Wissen: erobert hell, entdeckt matt; Fortschrittsringe",
     "roleChoice": "Gold — deine Wahl: der gewählte Turm, der eine Weg dorthin, deine Marke",
-    "roleAttention": "Bernstein — Achtung: verblassend, ein Hinweis, ein fehlender nötiger Turm",
+    "roleAttention": "Bernstein — Achtung: ein Hinweis, ein fehlender nötiger Turm",
     "roleObstacle": "Rot — Hindernis: Siegel eines Labors, Wächter, eine falsche Antwort",
+    "roleMine": "Orangerot — deins: die Grenze deines Gebiets, das Band innen und ein leichter Schleier",
+    "roleLosing": "Rot, blinkend — du verlierst es: wiederhole, bevor es fällt",
     "roleClass": "Violett — Klasse: Stunden und Sitzungen (quadratische Tafeln)",
     "roleStory": "Magenta, dann Limette — die Route einer Geschichte ab ihrem Tor",
     "rolePath": "Eisblau, gepunktet — ein Fragenpfad (Rauten-Wegweiser)",
@@ -116,11 +118,11 @@
     "hub": "Zentrum — die Mitte einer Region: Fortschrittsring, ringsum ihre Labore (Sechsecke), Tore der Geschichten, Wegweiser und Tafeln",
     "hubRank": "Zentrum einer Region, Ebene {n} (von den kleinsten an gezählt)",
     "hubWorld": "Start — Zentrum der Welt",
-    "ownHeld": "dein Feld — die Farbe der Region, klar: erobert und gehalten",
-    "ownContested": "Bernstein über einem Feld, langsam pulsierend — noch deins, braucht aber eine Wiederholung",
-    "ownLost": "matt mit bernsteinfarbenem Rand — war deins, jetzt nicht mehr: hol es zurück",
-    "ownNew": "blass und etwas neblig — noch nicht gewonnen; der Farbfleck um den Turm wächst mit den Fragen, die du beherrschst",
-    "frontier": "dünne cyanfarbene Linie — die Grenze deines Gebiets; bereite Felder daran tragen den hellen Punkt",
+    "ownHeld": "dein Feld — die Farbe der Region mit leichtem orangerotem Schleier, innerhalb deiner Grenze",
+    "ownContested": "Rot über einem Feld, langsam blinkend — noch deins, aber du verlierst es: wiederhole",
+    "ownLost": "matt mit rotem Rand — war deins, jetzt nicht mehr: hol es zurück",
+    "ownNew": "die Farbe der Region, schlicht — noch nicht gewonnen; der Farbfleck um den Turm wächst mit den Fragen, die du beherrschst",
+    "frontier": "dicke orangerote Linie mit Band innen — die Grenze deines Gebiets (der Start gehört immer dir)",
     "borderGroup": "kräftige Linie — die Grenze zwischen Gruppen",
     "borderRegion": "dünnere Linie — die Grenze zwischen Regionen und ihren Teilen",
     "borderField": "zarte Linie, aus der Nähe — die Grenze zwischen den Feldern zweier Türme"
@@ -249,7 +251,31 @@
       "min": "{count} Min.",
       "hours": "{count} Std."
     },
-    "hub": "Zentrum von {name}: {done} von {total} erobert"
+    "hub": "Zentrum von {name}: {done} von {total} erobert",
+    "lose": {
+      "left": {
+        "one": "noch {count} Tag",
+        "other": "noch {count} Tage"
+      },
+      "today": "fällt heute",
+      "keep": {
+        "one": "Wiederhole {count} Frage, um ihn zu halten",
+        "other": "Wiederhole {count} Fragen, um ihn zu halten"
+      },
+      "towers": {
+        "one": "{count} Turm verblasst",
+        "other": "{count} Türme verblassen"
+      },
+      "nearest": {
+        "one": "der nächste in {count} Tag",
+        "other": "der nächste in {count} Tagen"
+      },
+      "nearestToday": "der nächste fällt heute",
+      "repeat": {
+        "one": "Wiederhole {count} Frage",
+        "other": "Wiederhole {count} Fragen"
+      }
+    }
   },
   "battle": {
     "size": {

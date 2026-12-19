@@ -9,6 +9,8 @@
  * Rejected: labels placed at the region on the map (owner: doubled with the 2D map under the 3D stage, jumping between levels).
  */
 
+import { isFading, type TowerState } from '../model/towers';
+
 export const TIP_OFFSET = 14;
 /** Above the finger on touch (px between the finger and the tooltip's bottom). */
 export const TIP_FINGER = 18;
@@ -55,3 +57,34 @@ export class TipSwitch {
 
 /** The key of a target (`kind:id`); '' none. */
 export const tipKey = (tg: { readonly kind: string; readonly key?: string; readonly id?: string } | null): string => (tg === null ? '' : `${tg.kind}:${tg.key ?? tg.id ?? ''}`);
+
+/*
+  2026-12-19 (owner, evening) — WHAT I AM LOSING, in the tooltip. Over a losing (contested) tower or area the one tooltip gets a
+  second line: how long it still holds (the tower's `validUntil` from the world model — the first moment its level drops) and what
+  keeps it (the questions not fresh: `groups - fresh`). One tower: "3 days left · Repeat 4 questions to keep it"; an area: "3 towers
+  fading · nearest in 2 days · Repeat 9 questions". Under 24 h: "today". No deadline (already dropped): only the action.
+*/
+export interface LoseItem { readonly until: number | null; readonly due: number }
+/** The losing towers among `ids` (conquered and fading by the world model at `now`): their deadline and the questions not fresh. */
+export function loseItems(ids: readonly string[], get: (id: string) => TowerState | undefined, now: number): LoseItem[] {
+  const out: LoseItem[] = [];
+  for (const id of ids) { const mt = get(id); if (mt !== undefined && mt.conquered && isFading(mt, now)) out.push({ until: mt.validUntil, due: mt.groups - mt.fresh }); }
+  return out;
+}
+const DAY_MS = 86_400_000;
+export function loseText(items: readonly LoseItem[], now: number, t: (key: string, vars?: Record<string, string | number>) => string, one: boolean): string | null {
+  if (items.length === 0) return null;
+  const due = items.reduce((s, x) => s + Math.max(1, x.due), 0);
+  const untils = items.map((x) => x.until).filter((u): u is number => u !== null && u > now);
+  const near = untils.length === 0 ? null : Math.min(...untils);
+  const days = near === null ? null : Math.floor((near - now) / DAY_MS);
+  if (one) {
+    const when = days === null ? null : days < 1 ? t('cogitaRegions.hint.lose.today') : t('cogitaRegions.hint.lose.left', { count: days });
+    const act = t('cogitaRegions.hint.lose.keep', { count: due });
+    return when === null ? act : `${when} · ${act}`;
+  }
+  const parts = [t('cogitaRegions.hint.lose.towers', { count: items.length })];
+  if (days !== null) parts.push(days < 1 ? t('cogitaRegions.hint.lose.nearestToday') : t('cogitaRegions.hint.lose.nearest', { count: days }));
+  parts.push(t('cogitaRegions.hint.lose.repeat', { count: due }));
+  return parts.join(' · ');
+}

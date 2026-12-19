@@ -23,7 +23,8 @@ import { TOWER_CAP, buildingSize, groundAt, labSize, type M3Model } from '../m3M
 import { fieldRaster, regionRaster, type RegionRaster } from '../m3Terrain';
 import { alongPath, footSlot, smoothPath, type M3Anim } from '../m3Anim';
 import type { M3Motion, M3Palette, M3Ribbon, M3Tier, Rgb } from '../m3Types';
-import type { MapOutline } from '../../regions/rgOutline';
+import { outlineUnit, type MapOutline } from '../../regions/rgOutline';
+import { OWN_CHOSEN, type OwnLook } from '../m3Own';
 import { lightUniforms, mixRgb, setLight } from './m3Kit';
 import { massifAmp } from '../m3Relief';
 import { createBlobs, createGround, createRibbons, type BlobDraw } from './m3Ground';
@@ -170,8 +171,14 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     lastFineV = model.terrain.fineV;
     ground.frame(f.detail.subBorders, f.detail.contours, amp, f.ripple ? 1 : 0, model.terrain.ampRef);
     /* Round 4: field borders among the towers (a region of towers, a chosen tower), faint one level up, none at the island. */
-    ground.owners(inp.level >= 2 ? 1 : inp.level === 1 ? 0.3 : 0, f.motion === 'full', inp.roles.attention, inp.roles.knowledge);
+    ground.owners(inp.level >= 2 ? 1 : inp.level === 1 ? 0.3 : 0, f.motion === 'full', inp.roles.losing, inp.roles.knowledge);
     ground.tint(anim.tintAt(now));
+    ground.ownLook((globalThis as { __m3OwnLook?: OwnLook }).__m3OwnLook ?? OWN_CHOSEN);
+    {
+      /* 2026-12-19 (owner, evening): a hovered region (or hub) is much stronger — its fields' hue, with the outline's fade. */
+      const reg = (ol: MapOutline | null | undefined): string | null => { const u = ol == null ? null : outlineUnit(ol.key); return u !== null && 'region' in u ? u.region : null; };
+      ground.hover(reg(f.outline?.now), f.outline?.nowA ?? 0, reg(f.outline?.was), f.outline?.wasA ?? 0);
+    }
     ground.reveal(anim.revealAt(now), mixRgb(pal.lit, [255, 255, 255], 0.45));
     const pxK = (2 * Math.tan((FOV * Math.PI) / 360)) / Math.max(1, vp.h);
     ribbons.frame(pxK);

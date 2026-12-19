@@ -647,10 +647,11 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
   const vals = (l, ids) => [...new Set(ids.map((id) => l.heights.get(id)))];
   const tops = isl.map.regions.filter((r) => r.parent === null).map((r) => r.key);
   /* Owner 2026-12-19: hubs in every world — the only symbols at the island are the satellites of the shown hubs (Start's, the top regions'). */
-  /* Owner 2026-12-19: heights are constant — every tower full at every level (was: flat at the island, medium/full by focus). */
-  check('level 0 (island): towers full (heights constant), no roads / junctions / free symbols (only hub satellites) / routes / Start roads, nothing but regions and hubs tappable, no tower names', [
+  /* Owner 2026-12-19 (evening, point 3): above a deepest region every tower is small and equal (FLAT); the work heights only inside the
+     focused deepest region (was: every tower full at every level). The terrain stays constant (app-wm-3d-check). */
+  check('level 0 (island): towers small and equal, no roads / junctions / free symbols (only hub satellites) / routes / Start roads, nothing but regions and hubs tappable, no tower names', [
     L0.level, vals(L0, ids250), L0.lanesShown.size, L0.junctionsShown.size, L0.buildings.filter((b) => b.hub === undefined).length, L0.routes.length, L0.roads.length, L0.pickTowers, L0.pickRoads, L0.nameable.size
-  ], [0, [RD.FULL], 0, 0, 0, 0, 0, null, false, 0]);
+  ], [0, [RD.FLAT], 0, 0, 0, 0, 0, null, false, 0]);
   /* r9: no connectors drawn (the arrows between regions did nothing); the island still computes them. */
   check('level 0: every top region named with a badge, no connector arrows drawn (the island still knows its connectors)', [L0.areas.filter((a) => a.force).map((a) => a.key).sort(), L0.areas.filter((a) => a.force).every((a) => a.badge !== null), L0.connectors.length, isl.connectors.filter((x) => x.parent === null).length > 0], [[...tops].sort(), true, 0, true]);
   const fitS = Math.min(390, 520) / (2 * ext.radius);
@@ -689,18 +690,18 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
   const rParent = isl.map.regions.find((r) => r.children.length > 0);
   const L1 = layerFor({ at: rParent.key });
   const inR = new Set(rParent.towers);
-  check(`level 1 (${rParent.key}, a region of regions): every tower full (heights constant); its sub-regions named with badges; symbols flat and tappable; towers and roads not`, [
+  check(`level 1 (${rParent.key}, a region of regions): every tower small and equal; its sub-regions named with badges; symbols flat and tappable; towers and roads not`, [
     L1.level, vals(L1, rParent.towers), vals(L1, ids250.filter((id) => !inR.has(id))), L1.areas.filter((a) => a.force).map((a) => a.key).sort(), L1.areas.filter((a) => a.force).every((a) => a.badge !== null),
     L1.buildings.every((b) => b.pick && !b.low3d), L1.pickTowers, L1.pickRoads, L1.lanesShown.size, L1.nameable.size <= 5
-  ], [1, [RD.FULL], [RD.FULL], [...rParent.children].sort(), true, true, null, false, 0, true]);
+  ], [1, [RD.FLAT], [RD.FLAT], [...rParent.children].sort(), true, true, null, false, 0, true]);
   const L2 = layerFor({ at: bigLeaf.key });
   const sib = new Set(bigLeaf.parent === null ? [] : isl.map.nodes.get(bigLeaf.parent).towers);
   const inLeaf = new Set(bigLeaf.towers);
   const laneTouches = [...L2.lanesShown].every((sid) => { const s = lines250.sections.get(sid); return inLeaf.has(V.endTower(lines250, s.from)) || inLeaf.has(V.endTower(lines250, s.to)); });
-  check(`level 2 (${bigLeaf.key}, a region of ${bigLeaf.towers.length} towers): every tower full (heights constant); every road drawn faintly (none strong) and tappable; only its towers tappable; free labs low buildings (labs on hubs are satellites)`, [
+  check(`level 2 (${bigLeaf.key}, a region of ${bigLeaf.towers.length} towers): its towers full, all others small; every road drawn faintly (none strong) and tappable; every tower tappable (evening: another region's tower switches in one click); free labs low buildings (labs on hubs are satellites)`, [
     L2.level, vals(L2, bigLeaf.towers), vals(L2, [...sib].filter((id) => !inLeaf.has(id))), vals(L2, ids250.filter((id) => !sib.has(id) && !inLeaf.has(id))),
     L2.faintLanes && L2.lanesShown.size === 0, laneTouches, L2.pickRoads, [...L2.pickTowers].sort(), L2.buildings.filter((b) => b.pick && b.hub === undefined).every((b) => b.low3d === (b.kind === 'lab'))
-  ], [2, [RD.FULL], sib.size > inLeaf.size ? [RD.FULL] : [], [RD.FULL], true, true, true, [...bigLeaf.towers].sort(), true]);
+  ], [2, [RD.FULL], sib.size > inLeaf.size ? [RD.FLAT] : [], [RD.FLAT], true, true, true, [...ids250].sort(), true]);
   check('level 2: a junction shown only on the region\'s own roads; help loops only for the chosen tower', [[...L2.junctionsShown].every((j) => inLeaf.has(V.endTower(lines250, lines250.junctions.get(j).from))), V.viewScene(baseScene, isl, ext, lines250, null).loops.length], [true, 0]);
   check('levels: the stagger order runs outward from the focus (nearest first)', (() => { const ks = [...L2.heights.keys()]; const c = isl.areas.get(bigLeaf.key).at; const d = (id) => Math.hypot(isl.pos.get(id)[0] - c[0], isl.pos.get(id)[1] - c[1]); return d(ks[0]) <= d(ks[ks.length - 1]); })(), true);
   check('levels: a top region without sub-regions is level 2 at once; deeper nesting keeps the rule (children regions → 1, towers → 2)', [...isl.map.nodes.values()].every((n) => V.focusLevel(isl.map, n.key) === (n.children.length > 0 ? 1 : 2)), true);
@@ -1156,9 +1157,12 @@ for (const n of [250, 600]) {
   /* The layer: hubs shown by level, satellites drawn at their hub, docking lines only for a chosen lab. */
   const L0 = (at, item = null) => V.regionLayerOf({ island: isl, lines: ln, at, tower: null, lens: 'map', activeLine: null, isFlow: false, stageSet: null, layers: layC, item, conquered: conqC, topIndex: V.topIndexOf(map), hue: () => [27, 42, 68], order: new Map(), progress: () => ({ done: 0, total: 1 }), regionName: (k) => [`R ${k}`], sub: () => '', anchorName: (id) => id, look: () => 'new', ready: () => false });
   const l0 = L0(null), l1 = L0('h:1'), l2 = L0(keyOf.get('Węgiel i skały'));
-  check('layer: hubs shown — the island: Start + 4 group hubs; a group: Start, the group, its 3 parts; a region of towers: Start and its group\'s parts, itself among them (focused, spokes to its towers)', [
-    l0.hubs.length, l1.hubs.map((h) => h.key).sort(), l2.hubs.length, l2.hubs.filter((h) => h.focused).map((h) => [h.key, h.spokes.length])
-  ], [5, [HB.WORLD_HUB, 'h:1', 'h:1/h:0', 'h:1/h:1', 'h:1/h:2'].sort(), 4, [[keyOf.get('Węgiel i skały'), towersOf.get('Węgiel i skały').length]]]);
+  /* Evening 2026-12-19 (owner, point 4): every hub at every level — the focused one most (emph 2), its path and children less (1), the
+     rest quiet (0, dim); never hidden. */
+  const emphOf = (l) => Object.fromEntries(l.hubs.map((h) => [h.key, h.emph]));
+  check('layer: hubs shown — every hub at every level (never hidden); the island: Start most, the group hubs second; a group: itself most, Start and its 3 parts second; a region of towers: itself most (focused, spokes to its towers)', [
+    l0.hubs.length === isl.hubs.size && l1.hubs.length === isl.hubs.size && l2.hubs.length === isl.hubs.size, emphOf(l0)[HB.WORLD_HUB], Object.entries(emphOf(l1)).filter(([, e]) => e >= 1).map(([k, e]) => k + ':' + e).sort(), emphOf(l2)[keyOf.get('Węgiel i skały')], l2.hubs.filter((h) => h.focused).map((h) => [h.key, h.spokes.length])
+  ], [true, 2, [HB.WORLD_HUB + ':1', 'h:1:2', 'h:1/h:0:1', 'h:1/h:1:1', 'h:1/h:2:1'].sort(), 2, [[keyOf.get('Węgiel i skały'), towersOf.get('Węgiel i skały').length]]]);
   check('layer: things at a shown hub are satellites at every level (the island: Start\'s and the group hubs\' things)', [l0.buildings.filter((b) => b.hub !== undefined).map((b) => b.id).sort(), l1.buildings.some((b) => b.id === 'lab-woda' && b.hub !== undefined && b.low3d === false)], [['ark-wspolny', 'ep-span', 'lab-span'], true]);
   check('layer: docking lines only for the chosen lab (needs solid, uses dashed)', [l2.docks.length, L0(keyOf.get('Węgiel i skały'), { kind: 'lab', id: 'lab-mineraly' }).docks.map((d) => d.need)], [0, [true, true, false]]);
   check('layer: region tints at most 14 % (GROUP_TINT_MAX), whatever the conquest', l0.areas.every((a) => a.strength <= CO.GROUP_TINT_MAX + 1e-9), true);
@@ -1186,7 +1190,8 @@ for (const n of [250, 600]) {
 /* -- 13. the map tour on the real map: four steps, each with text in all three languages; started by itself once per world --------------- */
 {
   const { readFile } = await import('node:fs/promises');
-  const tourSrc = await readFile(`${W}regions/MapTour.tsx`, 'utf8');
+  /* Evening 2026-12-19: the seen mark lives in tourSeen.ts (storage + cookie + memory). */
+  const tourSrc = (await readFile(`${W}regions/MapTour.tsx`, 'utf8')) + (await readFile(`${W}regions/tourSeen.ts`, 'utf8'));
   const steps = /TOUR_STEPS = \[([^\]]*)\]/.exec(tourSrc)?.[1].split(',').map((x) => x.trim().replace(/'/g, '')) ?? [];
   check('tour: four steps — island, region, tower, legend', steps.join(','), 'island,region,tower,legend');
   const texts = {};

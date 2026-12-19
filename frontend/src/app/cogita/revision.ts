@@ -664,6 +664,14 @@ interface Internal extends Session {
   readonly ownMarks: (key: string) => readonly Mark[];
   /** 2026-12-06 (Fassungen) — die letzte eigene Antwort je Fassung aus DIESEM Lauf. */
   readonly own: ReadonlyMap<string, OwnLast>;
+  /** 2026-12-19 (Pomiń) — how often each unit was skipped in this run (`skip`). */
+  readonly skipped?: ReadonlyMap<string, number>;
+  /** 2026-12-19 (Pomiń) — skipped once: comes back only when nothing else is left in the stack/queue. */
+  readonly later?: ReadonlySet<string>;
+  /** 2026-12-19 (Pomiń) — skipped twice: left this run (not asked, not counted). */
+  readonly dropped?: ReadonlySet<string>;
+  /** 2026-12-19 (Pomiń) — the shown variants that were skipped (another variant of the group comes first when the unit returns). */
+  readonly passed?: ReadonlySet<string>;
 }
 
 interface Fixed {
@@ -704,7 +712,7 @@ function shownOf(s: Internal, key: string | null): string | null {
   if (key === null) return null;
   const members = s.fixed.members.get(key);
   if (members === undefined || members.length < 2) return key;
-  return pickVariant(members, (k) => s.own.get(k) ?? ownLast(s.ownMarks(k)), (k) => s.fixed.tie(`${k}#${s.step}`), new Set(s.own.keys())) ?? key;
+  return pickVariant(members, (k) => s.own.get(k) ?? ownLast(s.ownMarks(k)), (k) => s.fixed.tie(`${k}#${s.step}`), new Set([...s.own.keys(), ...(s.passed ?? [])])) ?? key;
 }
 
 /** Der Zustand einer Karte jetzt: aus diesem Lauf — sonst aus den gespeicherten Antworten. In einer Gruppe: der der Gruppe. */
@@ -732,7 +740,8 @@ function impliedIn(s: Internal, key: string, now: number): ImpliedVerdict | null
 /** Was jetzt in Frage kommt: die Karten des Plans, deren Bedingungen gelten (und die wiederholt werden dürfen, `reviewable`). */
 function eligible(s: Internal, now: number): Card[] {
   const when = s.plan.when;
-  const open = (c: Card) => !s.fixed.blocked.has(c.key);
+  /* 2026-12-19 (Pomiń) — a unit skipped twice has left this run. */
+  const open = (c: Card) => !s.fixed.blocked.has(c.key) && s.dropped?.has(c.key) !== true;
   /* 2026-12-04 (Mitgewusst) — was der Lernende durch das kennt, was darauf aufbaut, kommt nicht (eine Stichprobe doch). */
   const asked = (c: Card) => open(c) && impliedIn(s, c.key, now) !== 'skip';
   if (when === undefined) return s.fixed.unique.filter(asked);
@@ -776,6 +785,8 @@ function fillTemporal(s: Internal, active: readonly string[], now: number): stri
   const due: Ranked[] = [];
   const unknown: string[] = [];
   const known: Ranked[] = [];
+  /* 2026-12-19 (Pomiń) — skipped once: after everything due or unknown, before „na zapas”. */
+  const deferred: string[] = [];
   for (const card of eligible(s, now)) {
     if (taken.has(card.key)) continue;
     const st = stateIn(s, card.key);
@@ -783,7 +794,8 @@ function fillTemporal(s: Internal, active: readonly string[], now: number): stri
     const when = s.plan.horizon !== undefined && !s.asked.has(card.key) ? now + s.plan.horizon : now;
     const k = st === null ? 0 : knownessAt(st, when);
     const level = st === null ? 'unseen' : levelOfKnowness(k);
-    if (level === 'unseen') unknown.push(card.key);
+    if (level !== 'known' && s.later?.has(card.key) === true) deferred.push(card.key);
+    else if (level === 'unseen') unknown.push(card.key);
     else (level === 'learning' ? due : known).push({ key: card.key, k, r: rankOf(s, card.key, now) });
   }
   const weakest = (a: Ranked, b: Ranked) => a.k - b.k || cmp(a.r[0], b.r[0]) || cmp(a.r[1], b.r[1]);
@@ -795,6 +807,7 @@ function fillTemporal(s: Internal, active: readonly string[], now: number): stri
   };
   fill(due.sort(weakest).map((d) => d.key));
   fill(ordered(s, unknown, now));
+  if (out.length === 0) fill(ordered(s, deferred, now));
   /* Ist noch Platz, war beides aufgebraucht. */
   if (s.plan.ahead) fill(known.sort(weakest).map((d) => d.key));
   return out;
@@ -811,7 +824,9 @@ function fillLevels(s: Internal, active: readonly string[], levels: ReadonlyMap<
   const ranked = pool
     .map((c) => ({ key: c.key, level: levels.get(c.key) ?? 1, asked: asked.has(c.key) ? 1 : 0, r: rankOf(s, c.key, now) }))
     .sort((a, b) => a.level - b.level || a.asked - b.asked || cmp(a.r[0], b.r[0]) || cmp(a.r[1], b.r[1]));
-  for (const one of ranked) {
+  /* 2026-12-19 (Pomiń) — skipped once: only when the stack would otherwise be empty. */
+  const now0 = ranked.filter((x) => s.later?.has(x.key) !== true);
+  for (const one of out.length === 0 && now0.length === 0 ? ranked : now0) {
     if (out.length >= s.plan.stackSize) break;
     out.push(one.key);
   }
@@ -836,7 +851,7 @@ function spacerFor(s: Internal, previous: string, now: number): string | null {
   const prev = s.fixed.byKey.get(previous);
   const topics = new Set(prev === undefined ? [] : cardEntities(prev).filter((e) => e !== (prev.entity ?? prev.question)));
   /* 2026-11-09 (Weltkarte) — ein Przerywnik ist eine Wiederholung: nur, was wiederholt werden darf. */
-  const known = (k: string) => k !== previous && !s.fixed.blocked.has(k) && !s.wrongSinceCorrect.has(k) && levelOfState(stateIn(s, k), now) === 'known';
+  const known = (k: string) => k !== previous && !s.fixed.blocked.has(k) && s.dropped?.has(k) !== true && !s.wrongSinceCorrect.has(k) && levelOfState(stateIn(s, k), now) === 'known';
   const all = [...s.fixed.byKey.values()];
   return all.find((c) => known(c.key) && cardEntities(c).some((e) => topics.has(e)))?.key
     ?? s.fixed.unique.find((c) => known(c.key))?.key
@@ -1068,7 +1083,7 @@ export function answer(session: Session, correctness: number, at: number, also: 
   const checkCard = good || s.implied === null || card === undefined ? null
     : checkCardFor(card, [...s.fixed.byKey.values()], (k) => (canonOf(s, k) === key ? state : stateIn(s, k)), s.graph, at, (k) => canonOf(s, k) === key || s.fixed.blocked.has(canonOf(s, k)) || pending.has(canonOf(s, k)));
   const check = checkCard === null ? null : { key: canonOf(s, checkCard.key) };
-  const next: Internal = { ...s, step: stepNo, states, asked, wrongSinceCorrect: wrong, checking: check?.key };
+  const next: Internal = { ...s, step: stepNo, states, asked, wrongSinceCorrect: wrong, checking: check?.key, ...(s.later?.has(key) === true ? { later: new Set([...s.later].filter((k) => k !== key)) } : {}) };
 
   if (s.plan.mode === 'random') {
     const queue = [...(check === null ? [] : [check.key]), ...s.queue.filter((k) => !settled.has(k))];
@@ -1105,6 +1120,52 @@ export function answer(session: Session, correctness: number, at: number, also: 
   const chosen = check === null ? pickFrom(next, active, key, at, rng) : { key: check.key, among: 1 };
   return { session: seal({ ...next, active, current: shownOf(next, chosen.key), why: whyOf(next, chosen.key, chosen.among, at, false, chosen.spacer === true) }), snapshot };
 }
+
+/**
+ * 2026-12-19 (owner: "skip a question without any bad consequences") — WHAT A SKIP DOES TO A UNIT, the one rule for every run:
+ * <code>
+ *   first skip   → 'later': the question goes to the end of the run (queue: last; stack: only when nothing else is left)
+ *   second skip  → 'leave': it leaves this run — not asked again, not counted (the run's total shrinks, its share is not hurt)
+ * </code>
+ * A skip is never an answer: nothing is recorded, no state, no level, no "wrong", no streak change.
+ */
+export const skipFate = (timesBefore: number): 'later' | 'leave' => (timesBefore < 1 ? 'later' : 'leave');
+
+/**
+ * 2026-12-19 — „POMIŃ” on the current card (before answering). `step` does not grow (it counts answers). A spacer that is skipped
+ * simply leaves (it is a known card that only stood in between). When the unit comes back, another variant of its group comes
+ * first (`passed`, `shownOf`).
+ */
+export function skip(session: Session, at: number): Session {
+  const s0 = session as Internal;
+  const shown = s0.current;
+  if (shown === null) return session;
+  const key = canonOf(s0, shown);
+  const before = s0.skipped?.get(key) ?? 0;
+  const skipped = new Map(s0.skipped ?? []);
+  skipped.set(key, before + 1);
+  const passed = new Set(s0.passed ?? []);
+  passed.add(shown);
+  const spacer = s0.why?.reason === 'spacer';
+  const leave = spacer || skipFate(before) === 'leave';
+  const later = new Set(s0.later ?? []);
+  const dropped = new Set(s0.dropped ?? []);
+  if (leave) { later.delete(key); if (!spacer) dropped.add(key); } else later.add(key);
+  const s: Internal = { ...s0, skipped, passed, later, dropped, checking: s0.checking === key ? undefined : s0.checking };
+  if (s.plan.mode === 'random' || s.plan.mode === 'once') {
+    const rest = s.queue.filter((k) => k !== key);
+    const queue = leave ? rest : [...rest, key];
+    const first = queue[0] ?? null;
+    return seal({ ...s, current: shownOf(s, first), queue: queue.slice(1), why: whyOf(s, first, queue.length, at, true) });
+  }
+  const kept = s.active.filter((k) => k !== key);
+  const active = s.plan.mode === 'levels' ? fillLevels(s, kept, s.levels, s.asked, at) : fillTemporal(s, kept, at);
+  const chosen = pickFrom(s, active, key, at, rngAt(s.seed, s.step + 0.25 + 0.01 * (before + skipped.size)));
+  return seal({ ...s, active, current: shownOf(s, chosen.key), why: whyOf(s, chosen.key, chosen.among, at, false, chosen.spacer === true) });
+}
+
+/** 2026-12-19 — how many questions this run skipped (each press of „Pomiń”). */
+export const skippedIn = (session: Session): number => { let n = 0; for (const v of (session as Internal).skipped?.values() ?? []) n += v; return n; };
 
 /** Eine Dauer, kurz: „5 min", „3 h", „2 dni". */
 function span(ms: number): string {
@@ -1179,7 +1240,7 @@ export function waiting(session: Session, now: number): { readonly cards: number
   const g = gaugeIn(s, now);
   const count = new Map<string, number>();
   const conditions = new Map<string, Condition>();
-  const shown = new Set([...s.active, ...s.queue, ...(s.current === null ? [] : [canonOf(s, s.current)])]);
+  const shown = new Set([...s.active, ...s.queue, ...(s.current === null ? [] : [canonOf(s, s.current)]), ...(s.dropped ?? [])]);
   let cards = 0;
   for (const card of s.fixed.unique) {
     const gate = when[card.key];
@@ -1242,6 +1303,8 @@ export function lessonProgress(session: Session, now: number): LessonProgress | 
   let held = 0;
   let total = 0;
   for (const card of s.fixed.unique) {
+    /* 2026-12-19 (Pomiń) — a unit that left the run is not counted at all (the share is not hurt). */
+    if (s.dropped?.has(card.key) === true) continue;
     const inStack = stack.has(card.key);
     const settled = !inStack && (levels
       ? s.asked.has(card.key) && (s.levels.get(card.key) ?? 1) >= s.plan.levels
@@ -1272,4 +1335,30 @@ export function levelsOf(plan: Plan, marks: (key: string) => readonly Mark[], no
   const m = groupMarks(plan.cards, marks);
   for (const card of oneEach(plan.cards)) out[levelOf(m(card.key), now, spacing)] += 1;
   return out;
+}
+
+/**
+ * 2026-12-19 (owner: „Powtórz (13)" opened a review that ended at once with „0 cards, all at 100 %") — WHY A RUN ASKED NOTHING
+ * although some of its units still wait (below 100 %): left out as not reviewable (`blocked`, a tower that is not conquered for
+ * the run's scope), known through what builds on them (`implied`), held by a condition (`waiting`) or skipped twice (`skipped`).
+ * The reason with the most units wins. `null`: the run asked something, or nothing waits (then „all at 100 %" is true).
+ */
+export type EmptyReason = 'notReviewable' | 'implied' | 'waiting' | 'skipped';
+export function emptyReason(session: Session, now: number): EmptyReason | null {
+  const s = session as Internal;
+  if (s.current !== null || s.asked.size > 0) return null;
+  const n: Record<EmptyReason, number> = { notReviewable: 0, implied: 0, waiting: 0, skipped: 0 };
+  const when = s.plan.when;
+  const g = when === undefined ? null : gaugeIn(s, now);
+  for (const c of s.fixed.unique) {
+    const st = stateIn(s, c.key);
+    if (st !== null && levelOfKnowness(knownessAt(st, now)) === 'known') continue;
+    const gate = when?.[c.key];
+    if (s.fixed.blocked.has(c.key)) n.notReviewable += 1;
+    else if (s.dropped?.has(c.key) === true) n.skipped += 1;
+    else if (impliedIn(s, c.key, now) === 'skip') n.implied += 1;
+    else if (g !== null && gate !== undefined && !gateHolds(gate, g)) n.waiting += 1;
+  }
+  const best = (Object.keys(n) as EmptyReason[]).sort((a, b) => n[b] - n[a])[0];
+  return n[best] > 0 ? best : null;
 }

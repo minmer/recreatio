@@ -35,7 +35,7 @@ export * as Anim from './map3d/m3Anim';
 export * as Model from './map3d/m3Model';
 export * as Gesture from './map3d/m3Gesture';
 export * as Relief from './map3d/m3Relief';
-export { map3DInputOf, ownOf } from './map3d/m3FromRegions';
+export { map3DInputOf, ownOf, LOW_H } from './map3d/m3FromRegions';
 export * as Fields from './regions/rgFields';
 export { pathTo } from './regions/rgBuild';
 export * as Tower from './map3d/gl/models/tower';
@@ -193,12 +193,13 @@ for (const NP of [86, 600]) {
   const isl = levels.island, leaf = levels.leaf;
   check(`builder ${NP}: one tower per place, inside the island box`, isl.towers.length === s.island.pos.size && isl.towers.every((t) => t.x >= isl.box[0] && t.x <= isl.box[2] && t.y >= isl.box[1] && t.y <= isl.box[3]), `${isl.towers.length} vs ${s.island.pos.size}`);
   check(`builder ${NP}: levels 0 / 1 / 2 / 3 by focus and choice`, isl.level === 0 && levels.top.level === 1 && leaf.level === 2 && levels.tower.level === 3, `${isl.level} ${levels.top.level} ${leaf.level} ${levels.tower.level}`);
-  /* Owner 2026-12-19: the world's heights are constant — every tower at its full height at every level (was: only attackable ones
-     stood at the island). */
-  const standing = isl.towers.filter((t) => !t.conquered && t.height > 2.6 + 1e-6);
-  check(`builder ${NP}: at the island every tower not conquered stands (heights do not depend on the focus)`, standing.length === isl.towers.filter((t) => !t.conquered).length, `${standing.length}`);
-  /* Owner 2026-12-19: towers are tappable only inside the focused deepest region (not its siblings, not at a region of regions). */
-  check(`builder ${NP}: nothing is tappable at the island or a region of regions; in a deepest region exactly its own towers`, isl.towers.every((t) => !t.pick) && levels.top.towers.every((t) => !t.pick) && leaf.towers.every((t) => t.pick === s.map.nodes.get(worlds[NP].leafKey).towers.includes(t.id)) && leaf.towers.some((t) => t.pick));
+  /* Owner 2026-12-19 (evening, point 3): above a deepest region every tower is small and all equal (LOW_H); the work heights stand only
+     inside the focused deepest region (the terrain stays the same at every level — `heights` below). */
+  const lowAll = (i) => i.towers.every((t) => Math.abs(t.height - X.LOW_H) < 1e-6 && t.discs === 0);
+  check(`builder ${NP}: at the island and a region of regions every tower is small and equal (${X.LOW_H})`, lowAll(isl) && lowAll(levels.top));
+  /* Owner 2026-12-19: nothing tappable above a deepest region; evening (point 5): in a deepest region EVERY tower answers (a tower of
+     another region switches region and tower in one click). */
+  check(`builder ${NP}: nothing is tappable at the island or a region of regions; in a deepest region every tower`, isl.towers.every((t) => !t.pick) && levels.top.towers.every((t) => !t.pick) && leaf.towers.every((t) => t.pick));
   const focusTowers = new Set(s.map.nodes.get(worlds[NP].leafKey).towers);
   const fullIn = leaf.towers.filter((t) => focusTowers.has(t.id) && !t.conquered);
   check(`builder ${NP}: in the focused region towers stand at full height (own part + discs)`, fullIn.length > 0 && fullIn.every((t) => t.height >= t.discs * t.discH - 1e-6 && t.height > 2.6), `${fullIn.length}`);
@@ -220,8 +221,9 @@ for (const NP of [86, 600]) {
   /* Owner 2026-12-19: ONE amplitude per world (was r8 Part 3: a higher massif and calmer hills at the island) — hills and massif at the
      reference A for every focus. */
   const am = (i) => Relief.massifAmp(i.reliefAmp, i.relief.ampRef);
-  check(`builder ${NP}: the relief — one amplitude for every focus: hills and massif 1 × A (A = ${isl.relief.ampRef.toFixed(0)} = 0.75 × spacing ${isl.relief.spacing.toFixed(0)})`, isl.relief !== null && [isl, levels.top, leaf, levels.tower].every((i) => Math.abs(i.reliefAmp - isl.relief.ampRef) < 1e-6 && Math.abs(am(i) - isl.relief.ampRef) < 1e-6) && Math.abs(isl.relief.ampRef - 0.75 * isl.relief.spacing) < 1e-6);
-  /* Owner 2026-12-19: the height at fixed world points and of every tower is identical for focus = null, a group, a region, a leaf. */
+  check(`builder ${NP}: the relief — one amplitude for every focus: hills and massif 1 × A (A = ${isl.relief.ampRef.toFixed(0)} = ${Relief.AMP_K} × spacing ${isl.relief.spacing.toFixed(0)}; evening: a little higher, was 0.75)`, isl.relief !== null && [isl, levels.top, leaf, levels.tower].every((i) => Math.abs(i.reliefAmp - isl.relief.ampRef) < 1e-6 && Math.abs(am(i) - isl.relief.ampRef) < 1e-6) && Math.abs(isl.relief.ampRef - Relief.AMP_K * isl.relief.spacing) < 1e-6 && Relief.AMP_K > 0.75);
+  /* Owner 2026-12-19: the ground at fixed world points is identical for focus = null, a group, a region, a leaf; evening (point 3): the
+     towers are small and equal above a deepest region, so their heights are compared between the non-leaf levels only. */
   {
     const focusInputs = [['island', isl], ['group', levels.top], ['leaf', leaf]];
     const reg = s.map.regions.find((r) => r.parent !== null && r.children.length > 0) ?? s.map.regions.find((r) => r.parent !== null);
@@ -229,14 +231,16 @@ for (const NP of [86, 600]) {
     const b = isl.box, pts = [];
     for (let i = 1; i < 6; i += 1) for (let j = 1; j < 6; j += 1) pts.push([b[0] + ((b[2] - b[0]) * i) / 6, b[1] + ((b[3] - b[1]) * j) / 6]);
     const sig = (inp) => { const mm = Model.modelOf(inp, 'desktop', null); return { g: pts.map(([x, y]) => Model.groundAt(mm, x, y, inp.reliefAmp)), h: new Map(inp.towers.map((t) => [t.id, t.height])) }; };
-    const sigs = focusInputs.map(([k, inp]) => [k, sig(inp)]);
+    const sigs = focusInputs.filter(([k]) => k !== 'leaf').map(([k, inp]) => [k, sig(inp)]);
+    const leafG = sig(leaf).g;
     const [, s0] = sigs[0];
     let worstG = 0, towerDiff = 0;
     for (const [, si] of sigs.slice(1)) {
       si.g.forEach((g, k) => { worstG = Math.max(worstG, Math.abs(g - s0.g[k])); });
       for (const [id, h] of si.h) if (Math.abs(h - (s0.h.get(id) ?? -1)) > 1e-6) towerDiff += 1;
     }
-    check(`heights ${NP}: constant for focus ${sigs.map(([k]) => k).join(' / ')} — ground at ${pts.length} fixed points (worst Δ ${worstG.toFixed(3)}) and every tower's height (${towerDiff} differ)`, worstG < 1e-3 && towerDiff === 0);
+    leafG.forEach((g, k) => { worstG = Math.max(worstG, Math.abs(g - s0.g[k])); });
+    check(`heights ${NP}: ground constant for focus ${sigs.map(([k]) => k).join(' / ')} / leaf at ${pts.length} fixed points (worst Δ ${worstG.toFixed(3)}); towers equal above a deepest region (${towerDiff} differ)`, worstG < 1e-3 && towerDiff === 0);
   }
   check(`builder ${NP}: the focused region's box contains its towers`, leaf.focusBox !== null && [...focusTowers].every((id) => { const t = leaf.towers.find((q) => q.id === id); return t.x >= leaf.focusBox[0] - 1 && t.x <= leaf.focusBox[2] + 1 && t.y >= leaf.focusBox[1] - 1 && t.y <= leaf.focusBox[3] + 1; }));
   check(`builder ${NP}: fast enough (${ms.toFixed(1)} ms per input)`, ms < 400);
@@ -587,7 +591,8 @@ for (const NP of [86, 600]) {
     /* The coast has thickness: the ground rises a bank behind the beach (≥ 0.05 × A at the region level). */
     let bank = Infinity;
     for (let k = 0; k < T.depth.length; k += 1) if (T.depth[k] > 18 && T.depth[k] < 22) bank = Math.min(bank, T.base[k] + T.massif[k] * Relief.massifAmp(amp, T.ampRef) + T.relief[k] * amp);
-    check(`coast ${NP}: a bank behind the beach (lowest ground 20 inland ${bank.toFixed(1)}, sea 0)`, bank > 0.05 * T.ampRef);
+    /* Evening 2026-12-19: the relief grew (AMP_K 0.75 → 1), the bank did not need to — measured against the old amplitude. */
+    check(`coast ${NP}: a bank behind the beach (lowest ground 20 inland ${bank.toFixed(1)}, sea 0)`, bank > 0.05 * (0.75 / Relief.AMP_K) * T.ampRef);
     check(`relief ${NP}: built fast (${T.reliefMs.toFixed(0)} ms incl. pads, light and aim)`, T.reliefMs < 400);
   }
   /* 2026-12-19 (the natural island) — the coast of the land grid (marching squares → polylines resampled at 0.75 grid steps, the
@@ -685,7 +690,8 @@ for (const NP of [86, 600]) {
         if (Terrain.heightAt(T, F.box[0] + rnd() * (F.box[2] - F.box[0]), F.box[1] + rnd() * (F.box[3] - F.box[1]), amp) !== undefined) inside += 1;
       }
       check(`fine ${NP}: its heights are its mesh's vertices (heightAt reads the patch)`, vErr < 1e-4, `${vErr}`);
-      check(`fine ${NP}: no crack or step at the patch's edge (${seam.toFixed(3)} world units)`, seam < 0.1);
+      /* Evening 2026-12-19: the tolerance grows with the relief (AMP_K 0.75 → 1). */
+      check(`fine ${NP}: no crack or step at the patch's edge (${seam.toFixed(3)} world units)`, seam < 0.1 * (Relief.AMP_K / 0.75));
       let worst = 0;
       for (const p of Model.padsOf(m.input, T.step)) {
         if (p[0] < F.box[0] + p[3] || p[0] > F.box[2] - p[3] || p[1] < F.box[1] + p[3] || p[1] > F.box[3] - p[3]) continue;
@@ -842,7 +848,9 @@ for (const NP of [86, 600]) {
     }
     const sum = Object.entries(res).map(([k, v]) => `${k}: ${v.arcs} arcs, ${v.odd} odd`).join('; ');
     check(`own ${NP}: the frontier is closed curves in every fixture (${sum})`, Object.values(res).every((v) => v.odd === 0));
-    check(`own ${NP}: all new and all lost — no frontier; half and mixed — one; all contested — round the whole land (still mine)`, res['all new'].arcs === 0 && res['all new'].marked === 0 && res['all lost'].arcs === 0 && res.half.arcs > 0 && res.half.marked > 0 && res.lost.arcs > 0 && res.contested.arcs > 0 && F.arcs.filter((a, i) => Terrain.frontierArcs(F, { key: '', state: fixtures.contested, share: [] }).includes(i)).every((a) => a.left < 0 || a.right < 0));
+    /* Evening 2026-12-19 (point 10): Start is always mine — all new / all lost: the frontier is exactly round Start. */
+    const startOnly = (fx) => Terrain.frontierArcs(F, { key: fx, state: fixtures[fx], share: [] }).every((i) => F.arcs[i].left === Terrain.START_LABEL || F.arcs[i].right === Terrain.START_LABEL);
+    check(`own ${NP}: all new and all lost — the frontier only round Start; half and mixed — more; all contested — round the whole land (still mine)`, res['all new'].arcs > 0 && startOnly('all new') && res['all lost'].arcs > 0 && startOnly('all lost') && res.half.arcs > 0 && res.half.marked > 0 && res.lost.arcs > 0 && res.contested.arcs > 0 && F.arcs.filter((a, i) => Terrain.frontierArcs(F, { key: '', state: fixtures.contested, share: [] }).includes(i)).every((a) => a.left < 0 || a.right < 0));
     /* The view's word: RegionLayer.owner decides each field's state (from the world model), else the classic state. */
     const v = s.view(worlds[NP].leafKey, null);
     const own4 = ['held', 'contested', 'lost', 'new'];
@@ -879,8 +887,10 @@ for (const NP of [86, 600]) {
     const leafT = targets(levels.leaf);
     const leafKey = worlds[NP].leafKey, leafTowers = new Set(worlds[NP].s.map.nodes.get(leafKey).towers);
     const leafTowersT = leafT.filter((t) => t.kind === 'tower');
-    check(`pick ${NP}: at the island and a region of regions no tower and no line can be picked (${bad.join(' / ')}); in a deepest region its towers (${leafTowersT.length}, none outside it) and its lines (${leafT.filter(lineT).length})`,
-      bad.every((x) => x === 0) && leafTowersT.length > 0 && leafTowersT.every((t) => leafTowers.has(t.id)) && (levels.leaf.ribbons.every((r) => r.kind !== 'lane' && r.kind !== 'route') || leafT.some(lineT)));
+    /* Evening 2026-12-19 (point 5): in a deepest region also the towers of other regions (one click switches region and tower). */
+    const others = leafTowersT.filter((t) => !leafTowers.has(t.id)).length;
+    check(`pick ${NP}: at the island and a region of regions no tower and no line can be picked (${bad.join(' / ')}); in a deepest region every tower (${leafTowersT.length}, ${others} of other regions) and its lines (${leafT.filter(lineT).length})`,
+      bad.every((x) => x === 0) && leafTowersT.length === levels.leaf.towers.length && others > 0 && (levels.leaf.ribbons.every((r) => r.kind !== 'lane' && r.kind !== 'route') || leafT.some(lineT)));
   }
   /* The legend explains ownership and the three border levels, in all three languages. */
   const legendKeys = ['ownHeld', 'ownContested', 'ownLost', 'ownNew', 'frontier', 'borderGroup', 'borderRegion', 'borderField', 'relief'];

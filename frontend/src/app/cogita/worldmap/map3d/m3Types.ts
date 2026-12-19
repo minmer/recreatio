@@ -195,6 +195,8 @@ export interface M3Hub {
   readonly pick: boolean;
   /** Focused (a region of towers in focus): thin spokes to `spokes` (its towers, ground points). */
   readonly focused: boolean;
+  /** 2026-12-19 (owner, evening): every hub shows — 2 the selected region's, 1 its sub-regions' and those above it, 0 the rest (quiet). */
+  readonly emph: 0 | 1 | 2;
   readonly spokes: readonly (readonly [number, number])[];
   readonly target: M3Target;
 }
@@ -203,6 +205,7 @@ export interface M3Hub {
 export interface M3Roles {
   readonly ground: Rgb; readonly lattice: Rgb; readonly structure: Rgb; readonly chain: Rgb; readonly knowledge: Rgb; readonly choice: Rgb;
   readonly attention: Rgb; readonly obstacle: Rgb; readonly klass: Rgb; readonly story: Rgb; readonly story2: Rgb; readonly path: Rgb;
+  readonly mine: Rgb; readonly losing: Rgb;
 }
 
 /** A draped ribbon: roads, lanes, routes, story trails, the chosen tower's foundation and its whole way. */

@@ -50,18 +50,18 @@ import type { WorldModel } from '../play/useWorldModel';
 import type { Card } from '../../cardBasics';
 import type { Lang } from '../../lang';
 import type { WorldPlayback } from '../wmViews';
-import { cellAt, leaky, pathTo, type RgRegion } from './rgBuild';
+import { leaky, pathTo, type RgRegion } from './rgBuild';
 import { fieldAt } from './rgFields';
 import { viewChecks, type ViewWarning } from './rgChecks';
 import { sameTarget, sharesOf, type RegionLayer, type RgTarget, type ScreenBox } from './rgDraw';
-import { tipKey, tipPlace, TipSwitch } from './rgTip';
+import { loseItems, loseText, tipKey, tipPlace, TipSwitch } from './rgTip';
 import { outlineOf, type MapOutline } from './rgOutline';
 import { HubLegendRows, hubDepth } from './HubLegend';
 import { battleOf, fitLine, HINT_MAX, wayOf, type Battle } from './rgEffort';
 import { layersOf, storyPositionOf, type MapLayers } from './rgLayers';
 import { LENSES, regionProgress, towerLook, type Lens, type LensLine, type TowerLook } from './rgLenses';
 import { towerFocus } from './rgScene';
-import { badgeOf, chainMarkOf, endTower, focusLevel, homeRegionOf, islandExtent, itemTowers, regionLayerOf, topIndexOf, viewScene, type LayerItem } from './rgView';
+import { badgeOf, chainMarkOf, endTower, focusLevel, groundMeaning, homeRegionOf, islandExtent, itemTowers, regionLayerOf, topIndexOf, viewScene, type LayerItem } from './rgView';
 import { shortName, wrapName } from './rgShort';
 import type { MapData } from './useMapData';
 import { keepTourSeen, MapTour, tourSeen, tourWanted } from './MapTour';
@@ -211,7 +211,7 @@ interface SheetSpec {
 }
 
 /** Round 5 — the one-line hint: what it is about, where that stands (CSS px in the stage) and its text. */
-type Hint = { readonly target: RgTarget; readonly box: ScreenBox; readonly text: string; readonly share?: readonly [number, number, number] };
+type Hint = { readonly target: RgTarget; readonly box: ScreenBox; readonly text: string; readonly share?: readonly [number, number, number]; readonly lose?: string };
 
 /** The legend opens by itself once per page load (kept in memory only — the view writes nothing anywhere). */
 let legendShownOnce = false;
@@ -462,7 +462,6 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   }, [layers, state, mst]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* -- Moving: the camera glides, nothing is rebuilt ------------------------------------------------------------------------- */
-  const cellByKey = useMemo(() => new Map<string, (typeof map.cells)[number]>(map.cells.map((c) => [`${c.q},${c.r}`, c] as const)), [map]);
   const goTo = (key: string | null, open = false) => { setAt(key); setTower(null); setLead(false); setPanel(null); setRegionPanel(open && key !== null); setStartPanel(false); setLane(null); setHint(null); };
   const boxOf = (key: string | null): readonly [number, number, number, number] => {
     const n = key === null ? null : map.nodes.get(key) ?? null;
@@ -545,20 +544,19 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const leaf = id === null ? undefined : map.leafOf.get(id);
     return id === null || leaf === undefined ? null : { tower: id, leaf, path: pathTo(map, leaf) };
   };
+  /** 2026-12-19 (owner, evening): the sea is never a field, a region or a cell — a tap there is the breadcrumb's step back. */
+  const goUp = () => {
+    if (tower !== null || panel !== null || startPanel || lane !== null) { setTower(null); setLead(false); setPanel(null); setStartPanel(false); setLane(null); return; }
+    if (node !== null) goTo(node.parent); else setRegionPanel(false);
+  };
   groundTap.current = (x, y) => {
+    const g = groundMeaning(island, at, x, y);
+    if (g.kind === 'up') { goUp(); return; }
     if (tower !== null || panel !== null || startPanel || lane !== null) { setTower(null); setLead(false); setPanel(null); setStartPanel(false); setLane(null); return; }
     /* Round 4: the ground is fields — a tap on a field among the towers in focus is a tap on its tower. */
-    const fd = groundField(x, y);
-    if (fd !== null && fd.leaf === at) { pickTower(fd.tower); return; }
-    const c = fd !== null ? { path: fd.path } : cellByKey.get(cellAt(x / S, y / S));
-    /* The sea: one level out. */
-    if (c === undefined) { if (node !== null) goTo(node.parent); else setRegionPanel(false); return; }
-    const i = at === null ? -1 : c.path.indexOf(at);
-    if (i >= 0) { const next = c.path[i + 1]; if (next !== undefined) goTo(next); else setRegionPanel(true); return; }
-    /* Outside the focus: the region on the tapped side, one below where both paths part. */
-    let j = 0;
-    while (j < path.length && j < c.path.length && path[j] === c.path[j]) j += 1;
-    goTo(c.path[j] ?? c.path[c.path.length - 1] ?? null);
+    if (g.kind === 'tower') pickTower(g.id);
+    else if (g.kind === 'open') setRegionPanel(true);
+    else goTo(g.key);
   };
   buildingTap.current = (id) => {
     if (p.intercept != null) { if (layers.paths.some((x) => x.id === id)) p.intercept.sign?.(id); return; }
@@ -748,23 +746,18 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   };
   /** The region a point on the ground stands for at this level (what a tap there would open); null: the sea, or towers here. */
   const groundRegion = (x: number, y: number): string | null => {
-    const fd = groundField(x, y);
-    const c = fd !== null ? { path: fd.path } : cellByKey.get(cellAt(x / S, y / S));
-    if (c === undefined) return null;
-    const i = at === null ? -1 : c.path.indexOf(at);
-    if (at === null) return c.path[0] ?? null;
-    if (i >= 0) return c.path[i + 1] ?? null;
-    let j = 0;
-    while (j < path.length && j < c.path.length && path[j] === c.path[j]) j += 1;
-    return c.path[j] ?? null;
+    const g = groundMeaning(island, at, x, y);
+    return g.kind === 'region' ? g.key : null;
   };
   /* 2026-12-19 (owner): towers and lines (lanes, routes, path signs) answer only inside a focused deepest region; above it a tap on
-     one drills into the child region it stands in (a line: nothing — the ground under it decides). */
+     one drills into the child region it stands in (a line: nothing — the ground under it decides). Evening: at the deepest level a
+     tower of ANOTHER region answers too (one click switches region and tower: `pickTower`). */
   const atLeaf = at !== null && (map.nodes.get(at)?.children.length ?? 1) === 0;
   const resolve = (tg: RgTarget): RgTarget | null => {
-    if (tg.kind === 'tower' && !(atLeaf && map.leafOf.get(tg.id) === at)) { const pth = pathTo(map, map.leafOf.get(tg.id) ?? null); const d = path.length; const k = at !== null && pth.includes(at) ? pth[d] : pth[Math.max(0, d - 1)]; return k === undefined ? null : { kind: 'region', key: k }; }
+    if (tg.kind === 'tower' && !atLeaf) { const pth = pathTo(map, map.leafOf.get(tg.id) ?? null); const d = path.length; const k = at !== null && pth.includes(at) ? pth[d] : pth[Math.max(0, d - 1)]; return k === undefined ? null : { kind: 'region', key: k }; }
     if ((tg.kind === 'lane' || tg.kind === 'route') && !atLeaf) return null;
     if (tg.kind !== 'ground') return tg;
+    if (groundMeaning(island, at, tg.x, tg.y).kind === 'up') return null;
     /* Round 4: a field among the towers in focus stands for its tower (hover and tap as on the tower). */
     const fd = groundField(tg.x, tg.y);
     if (fd !== null && fd.leaf === at) return { kind: 'tower', id: fd.tower };
@@ -836,6 +829,12 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       default: return null;
     }
   };
+  /* 2026-12-19 (owner, evening): over a losing tower or area, the second line — time left and what keeps it (`loseText`). */
+  const loseOf = (r: RgTarget): string | undefined => {
+    if (mst === null || mdl === null) return undefined;
+    const ids = r.kind === 'tower' ? [r.id] : r.kind === 'region' || r.kind === 'hub' ? map.nodes.get(r.key)?.towers ?? [] : [];
+    return loseText(loseItems(ids, (id) => mst.towers.get(id), mdl.now), mdl.now, t, r.kind === 'tower') ?? undefined;
+  };
   /** A region's (or hub's) shares for the tooltip's bar: never touched · met · conquered. */
   const shareOf = (r: RgTarget): readonly [number, number, number] | undefined => {
     if (r.kind !== 'region' && r.kind !== 'hub') return undefined;
@@ -856,7 +855,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     if (o.shown === '' || r === null || text === null || box === null) { if (hintRef.current !== null) setHint(null); return; }
     const was = hintRef.current;
     if (was !== null && sameTarget(was.target, r)) return;
-    setHint({ target: r, box, text, ...(shareOf(r) === undefined ? {} : { share: shareOf(r)! }) });
+    const lose = loseOf(r);
+    setHint({ target: r, box, text, ...(shareOf(r) === undefined ? {} : { share: shareOf(r)! }), ...(lose === undefined ? {} : { lose }) });
   };
   /** Places the tooltip next to the pointer (transform only: no reflow, no jump); without a pointer (checks) beside the thing. */
   const placeTip = (el: HTMLDivElement | null, h0: Hint | null) => {
@@ -947,7 +947,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     act(r ?? tg);
   };
   /* A static hint (checks): placed at the top left. */
-  const shownHint: Hint | null = hint ?? (p.initial?.hint === undefined ? null : (() => { const r = resolve(p.initial.hint); const text = r === null ? null : hintText(r); return r === null || text === null ? null : { target: r, box: [40, 40, 60, 60] as ScreenBox, text }; })());
+  const shownHint: Hint | null = hint ?? (p.initial?.hint === undefined ? null : (() => { const r = resolve(p.initial.hint); const text = r === null ? null : hintText(r); if (r === null || text === null) return null; const lose = loseOf(r); return { target: r, box: [40, 40, 60, 60] as ScreenBox, text, ...(lose === undefined ? {} : { lose }) }; })());
   /* Round 3 part B: a shield per attacked tower — as many segments as the battle has questions (at least 2); won once conquered. */
   const shields = useMemo((): M3Shield[] => [...shieldLog].map(([tw, ev]) => ({ key: `${tw}:${ev.length}`, tower: tw, segments: Math.max(2, battle(tw).questions), events: ev, won: conquered(tw) })), [shieldLog]); // eslint-disable-line react-hooks/exhaustive-deps
   /* 2026-12-19 (owner): the thing the tooltip names has its border lit (same switch, so they never disagree). */
@@ -957,6 +957,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     <div className="rg-hint" role="status" data-rg-hint={shownHint.target.kind} data-rg-hint-key={tipKey(shownHint.target)} data-rg-hint-len={shownHint.text.length}
       ref={(el) => { tipEl.current = el; placeTip(el, shownHint); }}>
       <span>{shownHint.text}</span>
+      {shownHint.lose !== undefined && <span className="rg-hint-lose" data-rg-hint-lose="">{shownHint.lose}</span>}
       {shownHint.share !== undefined && (
         <span className="rg-hint-bar" aria-hidden="true">
           <i className="is-done" style={{ width: `${shownHint.share[2]}%` }} /><i className="is-met" style={{ width: `${shownHint.share[1]}%` }} />
@@ -1023,17 +1024,20 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     { key: 'roleChoice', icon: swatch('choice') },
     { key: 'roleAttention', icon: swatch('attention') },
     { key: 'roleObstacle', icon: swatch('obstacle') },
+    /* 2026-12-19 (owner, evening): ownership has its own colours — mine orange-red, losing red; a region's hue never says whose it is. */
+    { key: 'roleMine', icon: swatch('mine') },
+    { key: 'roleLosing', icon: swatch('losing', '6 3') },
     { key: 'roleClass', icon: swatch('klass'), use: lessonIds.size > 0 || layers.lessons.length > 0 },
     { key: 'roleStory', icon: icon(<><path d="M3 9h18" style={{ stroke: rgbCss(roleColour('story', 'dark')), strokeWidth: 4 }} /><path d="M3 16h18" style={{ stroke: rgbCss(roleColour('story2', 'dark')), strokeWidth: 4 }} /></>), use: hasRoutes },
     { key: 'rolePath', icon: swatch('path', '0.1 5'), use: hasPaths },
     { key: 'roleRegion', icon: icon(<><path d="M2 6h10v12H2z" style={{ fill: rgbCss(groupTint(0, 0, 'dark')) }} /><path d="M12 6h10v12H12z" style={{ fill: rgbCss(groupTint(1, 0, 'dark')) }} /></>) },
     { key: 'hub', icon: icon(<><circle cx="12" cy="12" r="8" className="rg-lg-line" /><circle cx="12" cy="12" r="3" style={{ fill: rgbCss(roleColour('knowledge', 'dark')) }} /></>), use: island.hubs.size > 0 },
     /* 2026-12-19 (map round 4): the ground is territory — four states of a field, the frontier, three levels of border. */
-    { key: 'ownHeld', icon: icon(<path d="M3 6h18v12H3z" style={{ fill: rgbCss(hueOf(map.regions[0]?.key ?? '')) }} />) },
-    { key: 'ownContested', icon: icon(<path d="M3 6h18v12H3z" style={{ fill: rgbCss(mixRgb(hueOf(map.regions[0]?.key ?? ''), roleColour('attention', 'dark'), 0.45)) }} />) },
-    { key: 'ownLost', icon: icon(<path d="M4 7h16v10H4z" style={{ fill: rgbCss(mixRgb(hueOf(map.regions[0]?.key ?? ''), [128, 128, 128], 0.7)), stroke: rgbCss(roleColour('attention', 'dark')), strokeWidth: 2 }} />) },
-    { key: 'ownNew', icon: icon(<><path d="M3 6h18v12H3z" style={{ fill: rgbCss(mixRgb(hueOf(map.regions[0]?.key ?? ''), [190, 190, 190], 0.75)) }} /><circle cx="12" cy="12" r="4" style={{ fill: rgbCss(hueOf(map.regions[0]?.key ?? '')) }} /></>) },
-    { key: 'frontier', icon: icon(<path d="M2 16q5-9 10-4t10-6" style={{ stroke: rgbCss(roleColour('knowledge', 'dark')), strokeWidth: 2, fill: 'none' }} />) },
+    { key: 'ownHeld', icon: icon(<><path d="M3 6h18v12H3z" style={{ fill: rgbCss(mixRgb(hueOf(map.regions[0]?.key ?? ''), roleColour('mine', 'dark'), 0.16)) }} /><path d="M4.5 7.5h15v9h-15z" style={{ fill: 'none', stroke: rgbCss(roleColour('mine', 'dark')), strokeWidth: 3 }} /></>) },
+    { key: 'ownContested', icon: icon(<path d="M3 6h18v12H3z" style={{ fill: rgbCss(mixRgb(hueOf(map.regions[0]?.key ?? ''), roleColour('losing', 'dark'), 0.45)) }} />) },
+    { key: 'ownLost', icon: icon(<path d="M4 7h16v10H4z" style={{ fill: rgbCss(mixRgb(hueOf(map.regions[0]?.key ?? ''), [128, 128, 128], 0.7)), stroke: rgbCss(roleColour('losing', 'dark')), strokeWidth: 2 }} />) },
+    { key: 'ownNew', icon: icon(<path d="M3 6h18v12H3z" style={{ fill: rgbCss(hueOf(map.regions[0]?.key ?? '')) }} />) },
+    { key: 'frontier', icon: icon(<path d="M2 16q5-9 10-4t10-6" style={{ stroke: rgbCss(roleColour('mine', 'dark')), strokeWidth: 3.5, fill: 'none' }} />) },
     { key: 'borderGroup', icon: icon(<path d="M3 12h18" className="rg-lg-line" style={{ strokeWidth: 3 }} />) },
     { key: 'borderRegion', icon: icon(<path d="M3 12h18" className="rg-lg-line" style={{ strokeWidth: 1.8 }} />) },
     { key: 'borderField', icon: icon(<path d="M3 12h18" className="rg-lg-line" style={{ strokeWidth: 0.9, opacity: 0.6 }} />) },

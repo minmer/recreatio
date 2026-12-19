@@ -68,7 +68,7 @@ import { levelsByPlace, type LevelRule } from './wmRuns';
 import { reviewable, stateOf, type LearnerInput } from './wmState';
 import { useServerRuns } from './useServerRuns';
 import { HOME } from './wmTypes';
-import { diffPlaces, dueOf, keepMode, keptMode, litPlaces, packPlace, shownOfPlace, WORLD_MODES, type WorldMode, type WorldPlayback } from './wmViews';
+import { diffPlaces, dueCount, keepMode, keptMode, litPlaces, packPlace, shownOfPlace, WORLD_MODES, type WorldMode, type WorldPlayback } from './wmViews';
 import { MapMenu } from './MapMenu';
 import { useLoadedParts } from './useLoadedParts';
 import { MapView, type MapChosen, type MapViewHandle, type PlayHost } from './regions/MapView';
@@ -436,7 +436,13 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     setNote(null);
     /* 2026-11-10 (Eigentümer) — die nächste Karte zufällig aus dem Stapel (gewogen: Schwaches öfter), nicht immer gleich die eben falsche. */
     const plan = readPlan(list, { mode: 'temporal', order: 'general', pick: 'weighted', stackSize: stackFor(lib, learner), endWhenDone: true, horizon: REVIEW_QUIET });
-    setRunning({ kind: 'cards', key: `${review ? 'review' : 'learn'}:${Date.now()}`, source: { plan, cards, title, ...(review ? { review: true } : {}) } });
+    /*
+      2026-12-19 (owner: „Powtórz (13)" asked nothing) — a review from the map runs in the MAP'S scope: the map conquers towers by the
+      world model (evidence, credits and runs together), while `reviewScopeFor` reads stored runs only — the run blocked every
+      answered card of a tower conquered by evidence and ended at once with „0 cards". `scope: state` makes `reviewable` the same
+      rule on both sides (`scripts/app-wm-review-empty-check.mjs`).
+    */
+    setRunning({ kind: 'cards', key: `${review ? 'review' : 'learn'}:${Date.now()}`, source: { plan, cards, title, ...(review ? { review: true, scope: state } : {}) } });
   };
   const findFlow = (id: string): Flow | undefined => { const d = lib.docs('flow').find((one) => one.id === id); return d === undefined ? undefined : readFlow(d.id, d.data); };
   /* Einen Abschnitt fahren: die Erzählung an seinem Anfang — an einer Wahl gleich im Zweig (`jumpTo.exit`). */
@@ -562,7 +568,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     facts: {
       conquered: (id) => state.places.get(id)?.conquered === true,
       flowDone: (f) => learnerInput.progress(f)?.done === true,
-      due: (id) => dueOf(state, id).length,
+      due: (id) => dueCount(state, id),
       answeredSince: (id, at) => (state.places.get(id)?.cards ?? []).some((k) => (learner?.marks(k) ?? []).some((m) => m.at >= at))
     }
   });

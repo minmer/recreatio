@@ -87,7 +87,7 @@ const SITE_RULE = /\breviewable\b|\bmayReview\b|\breviewScope\b|\bscope\b|\brevi
 const SITE_OK = {
   /* Datei → Muster der Zeile mit dem Aufruf → [Grund, Beleg: ein Muster, das in der Datei stehen muss]. */
   'cogita/revision.ts': {
-    '\\beligible\\(': ['eligible() leaves out s.fixed.blocked, which is built from reviewable() when the session starts', /const open = \(c: Card\) => !s\.fixed\.blocked\.has\(c\.key\);[\s\S]*if \(input\.review != null\) for \(const k of byKey\.keys\(\)\) if \(!reviewable\(k, input\.review\)/],
+    '\\beligible\\(': ['eligible() leaves out s.fixed.blocked, which is built from reviewable() when the session starts', /const open = \(c: Card\) => !s\.fixed\.blocked\.has\(c\.key\)[^;]*;[\s\S]*if \(input\.review != null\) for \(const k of byKey\.keys\(\)\) if \(!reviewable\(k, input\.review\)/],
     '\\bspacerFor\\(': ['spacerFor() skips s.fixed.blocked (built from reviewable())', /function spacerFor[\s\S]{0,400}!s\.fixed\.blocked\.has\(k\)/]
   },
   'cogita/LandscapeView.tsx': {

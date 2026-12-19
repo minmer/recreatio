@@ -19,7 +19,7 @@ import type { Outcome } from './check';
 import { TopicIntro } from './EntityReading';
 import { readGraph } from './graph';
 import { learnerFlows } from './flowFacts';
-import { LEVEL_LABEL, type Dependency } from './knowness';
+import { type Dependency } from './knowness';
 import { spacingFor } from './spacing';
 import { reviewScopeFor } from './worldmap/wmReview';
 import { reviewable, type ReviewScope } from './worldmap/wmState';
@@ -32,7 +32,7 @@ import { AWAY_HERE } from '../core/away';
 import { keepsKey, type Who } from '../core/session';
 import { toast } from '../ui/dialogs';
 import { impliedOfBase } from './implied';
-import { answer, lessonProgress, levelsOf, planOf, practicePlan, progress, readPlan, start, waiting, whyDetail, whyText, type Plan, type Session } from './revision';
+import { answer, emptyReason, lessonProgress, levelsOf, planOf, practicePlan, progress, readPlan, skip, skippedIn, start, waiting, whyDetail, whyText, type EmptyReason, type Plan, type Session } from './revision';
 import { cardsAbout } from './prerequisites';
 import { conditionText } from './logic';
 import type { CogitaLibrary } from './store';
@@ -56,6 +56,13 @@ import type { ReadAnswer } from './toReadList';
 const RunStats = later(() => import('./KnowCharts').then((m) => m.KnowledgeStats));
 /* 2026-11-01 — nach jeder Antwort: wie sich die Kenntnis DIESER Karte entwickelt hat (dieselbe Datei, erst nach der ersten Antwort geladen). */
 const CardHistory = later(() => import('./KnowCharts').then((m) => m.CardHistoryChart));
+/** 2026-12-19 — why a run asked nothing although cards wait (`emptyReason`). */
+const EMPTY_TITLE: Readonly<Record<EmptyReason, () => string>> = {
+  notReviewable: () => t('cogitaLearnRun.run.empty.notReviewable'),
+  implied: () => t('cogitaLearnRun.run.empty.implied'),
+  waiting: () => t('cogitaLearnRun.run.empty.waiting'),
+  skipped: () => t('cogitaLearnRun.run.empty.skipped')
+};
 
 export interface RunSource {
   /** Aus der Bibliothek: die Wiederholung (ihr Graph wählt). */
@@ -447,11 +454,13 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
       .map(([key, why]) => ({ card: askedLast.current.get(key) ?? state.all.find((c) => c.key === key) ?? session.plan.cards.find((c) => c.key === key), why }))
       .filter((x): x is { card: Card; why: Missed } => x.card !== undefined);
     const summary = logSummary(log);
+    /* 2026-12-19 — nothing asked although cards wait: say why, never „0 cards, all at 100 %". */
+    const empty = ownEnd && askedKeys.current.size === 0 && stats.answered === 0 ? emptyReason(session, Date.now()) : null;
     /* In einer Sitzung entscheidet die Leitung, was als Nächstes kommt — dort keine „Następna lekcja". */
     const next = lib === null || source.revisionId === undefined || onAnswer !== undefined ? null : nextLesson(lib.docs('revision'), source.revisionId);
     return (
       <section className="cg-face" data-run-end={ownEnd ? 'complete' : 'stopped'}>
-        <h2 data-run-end-title="">{ownEnd ? W.runDone(askedKeys.current.size) : W.runStopped}</h2>
+        <h2 data-run-end-title="" {...(empty === null ? {} : { 'data-run-empty': empty })}>{empty !== null ? EMPTY_TITLE[empty]() : ownEnd ? W.runDone(askedKeys.current.size) : W.runStopped}</h2>
         {/* 2026-11-05 (Prompt 17) — das Ende in einer Karte: Karten, richtig, Punkte, Themen, Wiederholungen, Tagesziel — und zur Karte. */}
         {stats.answered > 0 && (
           <SessionSummary learner={learner} cards={state.all} asked={[...askedKeys.current]} startedAt={startedAt.current} answered={stats.answered} correct={stats.correct}
@@ -462,6 +471,8 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
             onPractise={(id) => setPractice({ plan: readPlan(cardsAbout(state.all, id), { mode: 'temporal', order: 'general', pick: 'next', stackSize: 20, endWhenDone: true }), title: lib.label(lib.entity(id)!) })}
             onOnward={complete ? () => setOnward(true) : null} onBack={onClose ?? null} />
         )}
+        {/* 2026-12-19 (Pomiń) — skips are only said, never counted against anything. */}
+        {skippedIn(session) > 0 && <p className="cg-muted" data-run-skipped={skippedIn(session)}>{t('cogitaLearnRun.run.skipped', { count: skippedIn(session) })}</p>}
         <p>{stats.answered > 0 ? t('cogitaLearnRun.run.answersPct', { answered: stats.answered, correct: stats.correct, pct: Math.round((stats.correct / stats.answered) * 100) }) : t('cogitaLearnRun.run.answers', { answered: stats.answered, correct: stats.correct })}</p>
         <LessonSummary answers={log.answers} cards={summary.cards} firstTry={summary.firstTry} activeMs={log.activeMs} done={lessonNow} />
         {/* 2026-11-05 (Prompt 23, C1/C6) — nach einem Lauf „każda raz“ (z. B. „Sprawdź, co wiesz“): je Thema „umiesz“ oder „luka“. */}
@@ -470,7 +481,7 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
             {...(onTopic === undefined ? {} : { onTopic })}
             onFill={(list) => setPractice({ plan: readPlan(list, { mode: 'once', order: 'general', pick: 'next' }), title: SC.fillTitle(source.title ?? '') })} />
         )}
-        <p className="cg-muted">{(['known', 'learning', 'unseen'] as const).map((l) => `${LEVEL_LABEL[l]}: ${levels[l]}`).join(' · ')}</p>
+        <p className="cg-muted">{(['known', 'learning', 'unseen'] as const).map((l) => `${t(`cogitaLearnLogic.level.${l}`)}: ${levels[l]}`).join(' · ')}</p>
         {due !== null && <p className="cg-muted">{due.next === null ? t('cogitaLearnRun.run.nothingWaits') : t('cogitaLearnRun.run.nextReview', { date: new Date(due.next).toLocaleString(t.locale, { dateStyle: 'medium', timeStyle: 'short' }) })}</p>}
         {held.cards > 0 && (
           <p className="wk-note" data-held-back={held.cards}>
@@ -574,7 +585,7 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
       </div>
       <CardFace
         /* 2026-10-30 — jede Frage neu: kommt dieselbe Karte gleich wieder (allein im Stapel), steht sonst noch die alte Antwort da. */
-        key={`${card.key}#${session.step}`}
+        key={`${card.key}#${session.step}#${skippedIn(session)}`}
         card={asked}
         rule={session.plan.rule}
         lib={lib ?? undefined}
@@ -622,6 +633,16 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
           setLog((l) => logAnswer(l, card.key, outcome, Date.now()));
           setPending(answer(session, q, Date.now(), others.map((p) => ({ key: p.card.key, correctness: p.correctness }))).session);
         }}
+        /*
+          2026-12-19 (owner: "skip a question without any bad consequences") — „Pomiń”: no record, no tally, no log, no stats, the streak
+          stays; the run moves the card to its end once, a second skip lets it leave the run (`revision.skip`). Not in a class session
+          (`onAnswer`: the host follows every answer).
+        */
+        {...(onAnswer !== undefined ? {} : { onSkip: () => {
+          setNote(null); setLast(null); setFlag(null);
+          if (fresh.length > 0) setIntroduced((was) => new Set([...was, ...fresh]));
+          setState((was) => (was === null ? was : { ...was, session: skip(was.session, Date.now()) }));
+        } })}
         onNext={() => {
           const advance = () => {
             if (pending !== null) setState((was) => (was === null ? was : { ...was, session: pending }));

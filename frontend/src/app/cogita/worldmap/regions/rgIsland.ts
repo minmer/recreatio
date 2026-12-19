@@ -444,7 +444,9 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
     towers: input.towers.filter((t) => map.towers.has(t.id) && pos.has(t.id)).map((t) => ({ id: t.id, leaf: map.towers.get(t.id)!.leaf, x: pos.get(t.id)![0], y: pos.get(t.id)![1], weight: qOf.get(t.id) ?? 1, needs: t.needs })),
     home, land: territory.map((c) => [c.x, c.y, c.r * 1.25] as const), pathOf, seed: warpSeed(shape), towerR: TOWER_R,
     /* The 3D coast's own warp (m3Model.softOf: the same seed, the cell spacing): the fields reach the land it draws. */
-    coast: { at: coastWarp.at, reach: 1.4 * coastWarp.spacing, pad: 0.6 * coastWarp.spacing }
+    coast: { at: coastWarp.at, reach: 1.4 * coastWarp.spacing, pad: 0.6 * coastWarp.spacing },
+    /* 2026-12-19 (owner, evening): every region's hub has its own area inside its region, no border within a margin of it. */
+    clearings: [...hubs.values()].filter((h) => h.key !== WORLD_HUB).map((h) => ({ x: h.x, y: h.y, r: hubArea(h) + HUB_AREA_MARGIN, region: h.key }))
   });
   const sideKey = (l: number): string => (l === SEA ? '~sea' : l === START ? '~start' : fields.leaf[l]!);
   const edges: IslandEdge[] = [];
@@ -502,6 +504,9 @@ export const HUB_R = 1.5 * TOWER_R;
 const HUB_GROUP = 1.35;
 /** A satellite's radius on the ring (world units). */
 export const HUB_SAT = 9;
+/** 2026-12-19 (owner, evening) — a hub's own area (its plaza, ring and satellites) and the margin every border keeps from it. */
+export const hubArea = (h: Pick<IslandHub, 'ring'>): number => h.ring + HUB_SAT + 4;
+export const HUB_AREA_MARGIN = 8;
 
 /**
  * Every region's hub: a region of towers at its cell deepest inside (then nearest its centre); a group where its parts meet (the

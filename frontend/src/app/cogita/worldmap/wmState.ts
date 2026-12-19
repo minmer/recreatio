@@ -163,6 +163,8 @@ export interface WorldState {
   readonly band: (card: string) => CardBand;
   /** 2026-12-04 (Mitgewusst) — gilt die Karte als mitgewusst? (ohne Eingabe: nie) */
   readonly implied: (card: string) => boolean;
+  /** 2026-12-19 — the unit of a card (a variant group counts once; without groups: absent). */
+  readonly unitOf?: (card: string) => string;
   readonly places: ReadonlyMap<string, PlaceState>;
   readonly sections: ReadonlyMap<string, SectionState>;
   /** Der günstigste Weg vom Haus (Abschnitte), `null`: keiner. */
@@ -438,7 +440,7 @@ export function stateOf(world: World, lines: Lines, learner: LearnerInput, setti
     .map((id) => { const st = sections.get(id)!; return { section: id, met: st.ticket.met, travelled: st.travelled, cost: st.cost }; })
     .sort((a, b) => (a.cost - b.cost) || (a.section < b.section ? -1 : 1));
 
-  return { world, lines, settings: { levels, knownShare: share, openAt: settings.openAt ?? null }, ctx, band, implied: impliedSkip, places, sections, routeTo, summary, conquestOrder, sources };
+  return { world, lines, settings: { levels, knownShare: share, openAt: settings.openAt ?? null }, ctx, band, implied: impliedSkip, ...(learner.unitOf === undefined ? {} : { unitOf: learner.unitOf }), places, sections, routeTo, summary, conquestOrder, sources };
 }
 
 /**

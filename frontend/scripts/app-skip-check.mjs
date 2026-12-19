@@ -1,16 +1,16 @@
 /**
- * 2026-11-10 (Eigentümer: „keine leeren Entscheidungsfolien") — EIN SCHRITT, DER SICH ERÜBRIGT (`cogita/flow.ts`, `cogita/logic.ts`):
- *
- *   1. „in den letzten N Tagen beantwortet" (`answered` + `within`): gilt nur mit bekanntem Zeitpunkt, der nicht länger her ist.
- *   2. `skipWhen` an einem Schritt „dalej" (show, opening, line, scene ohne Frage): gilt die Bedingung, geht es gleich weiter.
- *   3. Eine Wahl, von der nur EINE Möglichkeit gilt, nimmt sie selbst; zwei gelten: sie hält an; `"hold": true`: sie hält an.
- *   4. Ketten: übersprungener Schritt → Wahl mit einer Möglichkeit → der Schritt dahinter, in einem Zug.
- *   5. Der Rand: eine Szene mit Frage überspringt nie; ein unbekanntes `skipWhen` (kein gültiger Typ) hält nicht auf.
+ * 2026-12-19 (owner: "give the possibility to skip a question without any bad consequences") — „POMIŃ”, pure logic, DB-free:
+ *   1. revision (`revision.skip`): the queue rule in every mode — first skip → end of the run, second skip → it leaves the run;
+ *      a skip records nothing (step, asked, states, levels, wrong unchanged); the lesson total shrinks; a variant group comes back
+ *      as another variant
+ *   2. conquest run (`wmRuns.runSkip`): never a first answer, never a failure; skipped twice unanswered → out of the denominator;
+ *      an answered card keeps its result; a run of only first-try answers plus skips is still „Mistrzowsko"
+ *   3. attack / battle (`attack.skipQuestion`): next question, no log, no tally right/wrong, model untouched, budget not used
  *
  *   node scripts/app-skip-check.mjs
  */
-import { readLang, useLocale } from './i18n-node.mjs';
-(await useLocale('pl')).dicts.de = await readLang('de');
+import { useLocale } from './i18n-node.mjs';
+await useLocale('pl');
 import { build } from 'esbuild';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -18,14 +18,14 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const workspace = await mkdtemp(join(tmpdir(), 'app-skip-'));
+const entries = { revision: 'src/app/cogita/revision.ts', runs: 'src/app/cogita/worldmap/wmRuns.ts', model: 'src/app/cogita/worldmap/model/index.ts' };
 await build({
-  entryPoints: { logic: 'src/app/cogita/logic.ts', flow: 'src/app/cogita/flow.ts' },
-  bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty' },
-  define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }
+  entryPoints: entries, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty' },
+  jsx: 'automatic', define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }
 });
 globalThis.BroadcastChannel = undefined;
 const load = (n) => import(pathToFileURL(join(workspace, `${n}.js`)).href);
-const [L, F] = await Promise.all(['logic', 'flow'].map(load));
+const [R, W, M] = await Promise.all(Object.keys(entries).map(load));
 await rm(workspace, { recursive: true, force: true });
 
 let failed = 0;
@@ -36,77 +36,151 @@ const check = (name, got, want) => {
   else { failed += 1; console.error(`FAIL ${name}\n  got  ${JSON.stringify(got)}\n  want ${JSON.stringify(want)}`); }
 };
 
-const NOW = Date.parse('2026-11-10T12:00:00Z');
 const DAY = 86_400_000;
-const facts = (o = {}) => ({
-  values: {}, knowness: (id) => o.knowness?.[id] ?? 0, answered: (id) => o.answered?.[id] ?? null,
-  ...(o.answeredAt === undefined ? {} : { answeredAt: (id) => o.answeredAt[id] ?? null }),
-  visited: new Set(), now: new Date(NOW)
-});
+const T0 = Date.UTC(2026, 11, 19, 9);
+const card = (id, extra = {}) => ({ question: id, direction: '', key: `k-${id}`, entity: id, about: [id], prompt: [{ text: id }], answer: { form: 'truefalse', value: true }, explain: [], fingerprint: 'f', varies: false, requires: [], ...extra });
+const nothing = () => [];
+const begin = (cards, config, seed = 'skip') => R.start({ plan: R.readPlan(cards, config), all: cards, marks: nothing, deps: [], now: T0, seed });
+/** What a skip must never touch. */
+const untouched = (s) => ({ step: s.step, asked: [...s.asked].sort(), states: s.states.size, levels: [...s.levels].sort(), wrong: [...s.wrongSinceCorrect].sort() });
 
-/* -- 1 · „in den letzten N Tagen" ------------------------------------------------------------------------------------------ */
-const recent = { type: 'answered', of: 'q', correct: true, within: 7 };
-check('1: answered 3 days ago, right → holds', L.holds(recent, facts({ answered: { q: 1 }, answeredAt: { q: NOW - 3 * DAY } })), true);
-check('1: answered 10 days ago → does not hold', L.holds(recent, facts({ answered: { q: 1 }, answeredAt: { q: NOW - 10 * DAY } })), false);
-check('1: no known time → does not hold', L.holds(recent, facts({ answered: { q: 1 } })), false);
-check('1: never answered → does not hold', L.holds(recent, facts({ answeredAt: {} })), false);
-check('1: recent but wrong → does not hold', L.holds(recent, facts({ answered: { q: 0 }, answeredAt: { q: NOW - DAY } })), false);
-check('1: without "within" the time does not matter', L.holds({ type: 'answered', of: 'q', correct: true }, facts({ answered: { q: 1 }, answeredAt: { q: NOW - 400 * DAY } })), true);
-check('1: read keeps within; rubbish dropped', [L.readCondition({ type: 'answered', of: 'q', within: 7 }).within, L.readCondition({ type: 'answered', of: 'q', within: -3 }).within, L.readCondition({ type: 'knowness', of: 'q', within: 7 }).within], [7, undefined, undefined]);
-check('1: in words', L.conditionText(recent, (x) => x).includes('7'), true);
+/* == 0. The rule itself ======================================================================================================= */
+check('rule: first skip → later, second → leave', [R.skipFate(0), R.skipFate(1), R.skipFate(2)], ['later', 'leave', 'leave']);
 
-/* -- Ein kleiner Ablauf: s → k (skipWhen) → c (Wahl) → a | b -------------------------------------------------------------- */
-const node = (id, type, config = {}) => ({ id, type, x: 0, y: 0, config });
-const edge = (from, out, to) => ({ id: `${from}-${out}`, from, out, to, in: 'in' });
-const flowOf = (k = {}, c = {}) => F.readFlow('f', {
-  start: 's',
-  graph: {
-    nodes: [
-      node('s', 'show'),
-      node('k', 'show', { skipWhen: recent, ...k }),
-      node('c', 'choice', { options: [{ label: 'A', condition: { type: 'knowness', of: 'x', op: 'ge', than: 1 } }, { label: 'B', condition: { type: 'not', items: [{ type: 'knowness', of: 'x', op: 'ge', than: 1 }] } }], ...c }),
-      node('a', 'show'), node('b', 'show')
-    ],
-    edges: [edge('s', 'next', 'k'), edge('k', 'next', 'c'), edge('c', 'o0', 'a'), edge('c', 'o1', 'b')]
-  }
-});
-const ctxOf = (o) => ({ facts: () => facts(o), flows: () => undefined, members: () => [] });
-const play = (flow, o) => { const ctx = ctxOf(o); return F.advance(flow, F.startFlow(flow), 'next', ctx).step; };
+/* == 1. Revision ============================================================================================================== */
+{
+  const cards = ['a', 'b', 'c'].map((id) => card(id));
+  let s = begin(cards, { mode: 'once', order: 'given', pick: 'next' });
+  const order0 = [s.current, ...s.queue];
+  check('once: the given order', order0, ['k-a', 'k-b', 'k-c']);
+  const before = untouched(s);
+  s = R.skip(s, T0 + 1000);
+  check('once: skipped „a" goes to the end', [s.current, ...s.queue], ['k-b', 'k-c', 'k-a']);
+  check('once: a skip records nothing (step, asked, states, levels, wrong)', untouched(s), before);
+  check('once: the total stays 3 after the first skip', R.progress(s).total, 3);
+  s = R.answer(s, 1, T0 + 2000).session;
+  s = R.answer(s, 1, T0 + 3000).session;
+  check('once: „a" comes back at the end', s.current, 'k-a');
+  s = R.skip(s, T0 + 4000);
+  check('once: skipped again → it leaves, the run ends', [s.current, R.progress(s).answered, R.progress(s).total, R.progress(s).done], [null, 2, 2, true]);
+  check('once: skips counted for the result', R.skippedIn(s), 2);
+}
+{
+  /* Temporal (the screenshot: „Powtórka: karty poniżej 100 %"), ending when nothing waits. */
+  const cards = ['a', 'b', 'c'].map((id) => card(id));
+  let s = begin(cards, { mode: 'temporal', order: 'given', pick: 'next', stackSize: 20, endWhenDone: true });
+  const first = s.current;
+  const lp0 = R.lessonProgress(s, T0);
+  const before = untouched(s);
+  s = R.skip(s, T0 + 1000);
+  check('temporal: a skip records nothing', untouched(s), before);
+  check('temporal: another card comes first', s.current !== first && s.current !== null, true);
+  check('temporal: lesson total unchanged by a first skip', R.lessonProgress(s, T0 + 31_000).total, lp0.total);
+  const seen = [];
+  for (let i = 0; i < 10 && s.current !== null && s.current !== first; i += 1) { seen.push(s.current); s = R.answer(s, 1, T0 + 2000 + i * 1000).session; }
+  check('temporal: the skipped card comes back only after the others', [seen.length, s.current], [2, first]);
+  s = R.skip(s, T0 + 20_000);
+  check('temporal: skipped twice → it leaves, the run ends', s.current, null);
+  const lp = R.lessonProgress(s, T0 + 60_000);
+  check('temporal: the lesson share is not hurt (done = total)', [lp.done, lp.total], [2, 2]);
+}
+{
+  /* Levels (practice „Ćwicz te jeszcze raz"): the skipped card waits until the stack would be empty. */
+  const cards = ['a', 'b'].map((id) => card(id));
+  let s = R.start({ plan: R.practicePlan(cards), all: cards, marks: nothing, deps: [], now: T0, seed: 'lv' });
+  const first = s.current;
+  s = R.skip(s, T0 + 1000);
+  check('levels: after a skip the other card', s.current !== first, true);
+  for (let i = 0; i < 6 && s.current !== null && s.current !== first; i += 1) s = R.answer(s, 1, T0 + 2000 + i * 1000).session;
+  check('levels: then the skipped one', s.current, first);
+  s = R.answer(s, 1, T0 + 9000).session;
+  check('levels: answered → the run ends normally', s.current, null);
+}
+{
+  /* Variant groups: the unit comes back as another variant. */
+  const cards = [card('v1', { group: 'G' }), card('v2', { group: 'G' }), card('x')];
+  let s = begin(cards, { mode: 'once', order: 'given', pick: 'next' });
+  const shown = s.current;
+  check('variants: one unit per group in the run', R.progress(s).total, 2);
+  s = R.skip(s, T0 + 1000);
+  s = R.answer(s, 1, T0 + 2000).session;
+  check('variants: the skipped unit comes back as the other variant', [shown.startsWith('k-v'), s.current !== shown, s.current?.startsWith('k-v')], [true, true, true]);
+}
+{
+  /* A spacer that is skipped simply leaves (the wrong card comes back, nothing dropped). */
+  const cards = [card('a')];
+  const known = [-60, -30, -14, -6, -2].map((d) => ({ at: T0 + d * DAY, correctness: 1 }));
+  const all = [card('a'), card('k')];
+  let s = R.start({ plan: R.readPlan(cards, { mode: 'temporal', order: 'given', pick: 'next', stackSize: 5, endWhenDone: true }), all, marks: (key) => (key === 'k-k' ? known : []), deps: [], now: T0, seed: 'sp' });
+  s = R.answer(s, 0, T0 + 1000).session;
+  check('spacer: after a wrong answer, a known card in between', [s.current, s.why?.reason], ['k-k', 'spacer']);
+  s = R.skip(s, T0 + 2000);
+  check('spacer: skipped → the wrong card again, nothing left the run', [s.current, R.skippedIn(s)], ['k-a', 1]);
+}
 
-const knows = { knowness: { x: 1 } };
-const knowsNot = { knowness: { x: 0 } };
-const fresh = { answered: { q: 1 }, answeredAt: { q: NOW - DAY } };
-const old = { answered: { q: 1 }, answeredAt: { q: NOW - 30 * DAY } };
+/* == 2. Conquest run ========================================================================================================== */
+{
+  let s = W.startRun('r1', 'P', ['a', 'b', 'c'], T0);
+  const order = s.order.slice();
+  const [x, y, z] = order;
+  s = W.runSkip(s, x);
+  check('run: first skip → end of the queue, no answer, no attempt', [s.queue, s.first, s.asked, s.attempts], [[y, z, x], {}, {}, 0]);
+  s = W.runAnswer(s, y, 1);
+  s = W.runAnswer(s, z, 1);
+  check('run: the skipped card comes back last', W.runCard(s), x);
+  s = W.runSkip(s, x);
+  check('run: second skip → it leaves; the run is done', [W.runDone(s), s.left, W.counted(s)], [true, [x], order.filter((k) => k !== x)]);
+  const rec = W.finishRun(s, T0 + 60_000, ['me']);
+  check('run: the denominator shrinks — 2 of 2 first try, „Mistrzowsko"', [rec.cards, rec.firstTry, W.perfectRun(rec)], [2, 2, true]);
+  check('run: skips counted for the screen', W.runSkips(s), 2);
+}
+{
+  /* A wrong answer cannot be skipped away: the card keeps its result. */
+  let s = W.startRun('r2', 'P', ['a', 'b'], T0);
+  const [x, y] = s.order;
+  s = W.runAnswer(s, x, 0);
+  s = W.runAnswer(s, y, 1);
+  check('run: the wrong card comes again', W.runCard(s), x);
+  s = W.runSkip(s, x);
+  s = W.runSkip(s, x);
+  const rec = W.finishRun(s, T0 + 60_000, ['me']);
+  check('run: skipping its correction keeps it counted (1 of 2 first try)', [W.runDone(s), rec.cards, rec.firstTry, W.perfectRun(rec)], [true, 2, 1, false]);
+}
+{
+  /* The level rule after skips: 3 of 4 right first time, one card skipped away → 3/3 = 100 %. */
+  let s = W.startRun('r3', 'P', ['a', 'b', 'c', 'd'], T0);
+  const [x] = s.order;
+  s = W.runSkip(s, x);
+  for (const k of s.queue.slice(0, 3)) s = W.runAnswer(s, k, 1);
+  s = W.runSkip(s, x);
+  const rec = W.finishRun(s, T0 + 60_000, ['me']);
+  check('run: level score from the counted cards only', [rec.cards, W.runScore(rec, 'first')], [3, 1]);
+}
 
-/* -- 2 · skipWhen ------------------------------------------------------------------------------------------------------------ */
-check('2: not answered lately → the slide k is shown', play(flowOf(), { ...old, ...knows }), 'k');
-check('4: answered lately + knows x → k skipped, the choice takes A by itself → a', play(flowOf(), { ...fresh, ...knows }), 'a');
-check('4: answered lately + does not know x → k skipped, only B is valid → b', play(flowOf(), { ...fresh, ...knowsNot }), 'b');
+/* == 3. Attack / battle ======================================================================================================= */
+{
+  const towers = [{ id: 'A', needs: [], groups: ['g/A/0', 'g/A/1', 'g/A/2'] }, { id: 'B', needs: ['A'], groups: ['g/B/0', 'g/B/1'] }, { id: 'C', needs: ['A'], groups: ['g/C/0', 'g/C/1'] }];
+  const cardGroup = new Map(towers.flatMap((t) => t.groups.map((g) => [`c/${g}`, g])));
+  const mw = M.buildModelWorld({ towers, cardGroup });
+  const st = M.buildModel(mw, [], T0);
+  let a = M.startAttack({ id: 'sk', world: mw, state: st, region: M.ROOT, now: T0 });
+  const q0 = M.nextQuestion(a);
+  const b = M.skipQuestion(a);
+  const q1 = M.nextQuestion(b);
+  check('attack: skip → the next question (another group or tower), a new index', [q1 !== null, q1.group !== q0.group, q1.index], [true, true, 1]);
+  check('attack: nothing counted — no log, no right/wrong, the model untouched', [b.log.length, b.tally[q0.tower].right, b.tally[q0.tower].wrong, b.model === a.model, b.skipped.length], [0, 0, 0, true, 1]);
+  check('attack: the budget is not used by a skip', b.budget - b.log.length, a.budget);
+  /* Skipping everything ends the round with nothing held and nothing lost. */
+  let c = a;
+  for (let i = 0; i < 50 && !c.done; i += 1) c = M.skipQuestion(c);
+  const res = M.result(c);
+  check('attack: skipping everything ends; the result is empty, not a defeat', [c.done, res.questions, res.summary, res.tooEarly], [true, 0, { held: 0, of: 0 }, false]);
+  /* Battle: a skip never pushes one level down (that is what a wrong answer does). */
+  let bt = M.startBattle({ id: 'bt', world: mw, state: st, tower: 'B', now: T0 });
+  const top = M.nextQuestion(bt).tower;
+  bt = M.skipQuestion(bt);
+  check('battle: a skip stays on the same tower (no step down)', [M.nextQuestion(bt)?.tower, bt.stack], [top, [top]]);
+}
 
-/* -- 3 · die Wahl --------------------------------------------------------------------------------------------------------- */
-const twoValid = F.readFlow('f', { start: 's', graph: { nodes: [node('s', 'show'), node('c', 'choice', { options: [{ label: 'A' }, { label: 'B' }] }), node('a', 'show'), node('b', 'show')], edges: [edge('s', 'next', 'c'), edge('c', 'o0', 'a'), edge('c', 'o1', 'b')] } });
-check('3: two valid options → the choice stops', play(twoValid, {}), 'c');
-const oneOnly = F.readFlow('f', { start: 's', graph: { nodes: [node('s', 'show'), node('c', 'choice', { options: [{ label: 'Dalej' }] }), node('a', 'show')], edges: [edge('s', 'next', 'c'), edge('c', 'o0', 'a')] } });
-check('3: a choice with one option goes on by itself', play(oneOnly, {}), 'a');
-const held = F.readFlow('f', { start: 's', graph: { nodes: [node('s', 'show'), node('c', 'choice', { hold: true, options: [{ label: 'Dalej' }] }), node('a', 'show')], edges: [edge('s', 'next', 'c'), edge('c', 'o0', 'a')] } });
-check('3: "hold": true keeps the choice', play(held, {}), 'c');
-/* 2026-11-11 — eine Wahl mit eigener Folie ("of") wird immer gelesen: sie wählt nie selbst, auch mit einer einzigen Möglichkeit. */
-const withOf = F.readFlow('f', { start: 's', graph: { nodes: [node('s', 'show'), node('c', 'choice', { of: 'slajd', title: 'Którędy?', options: [{ label: 'Dalej', hint: 'Krótko o drodze.' }] }), node('a', 'show')], edges: [edge('s', 'next', 'c'), edge('c', 'o0', 'a')] } });
-check('3: a choice with "of" never chooses by itself (as if "hold": true)', play(withOf, {}), 'c');
-check('3: "of" and "hint" are kept as written', [withOf.graph.nodes.find((n) => n.id === 'c').config.of, withOf.graph.nodes.find((n) => n.id === 'c').config.options[0].hint], ['slajd', 'Krótko o drodze.']);
-const actions = F.readFlow('f', { start: 's', graph: { nodes: [node('s', 'show'), node('c', 'choice', { options: [{ label: 'Dalej', actions: [{ type: 'set', value: 'punkty', to: 5 }] }] }), node('a', 'show')], edges: [edge('s', 'next', 'c'), edge('c', 'o0', 'a')] } });
-check('3: the actions of the taken option still run', (() => { const ctx = ctxOf({}); const st = F.advance(actions, F.startFlow(actions), 'next', ctx); return [st.step, st.values.punkty]; })(), ['a', 5]);
-check('3: no option valid → the choice stops (nothing to take)', play(flowOf({}, { options: [{ label: 'A', condition: { type: 'knowness', of: 'zz', op: 'ge', than: 9 } }] }), { ...fresh }), 'c');
-
-/* -- 5 · der Rand --------------------------------------------------------------------------------------------------------- */
-const sceneQ = F.readFlow('f', { start: 's', graph: { nodes: [node('s', 'show'), node('k', 'scene', { question: true, skipWhen: recent }), node('a', 'show')], edges: [edge('s', 'next', 'k'), edge('k', 'next', 'a'), edge('k', 'right', 'a'), edge('k', 'wrong', 'a')] } });
-check('5: a scene with a question is never skipped', play(sceneQ, fresh), 'k');
-const sceneNo = F.readFlow('f', { start: 's', graph: { nodes: [node('s', 'show'), node('k', 'scene', { skipWhen: recent }), node('a', 'show')], edges: [edge('s', 'next', 'k'), edge('k', 'next', 'a')] } });
-check('5: a scene without a question is skipped', play(sceneNo, fresh), 'a');
-const bad = F.readFlow('f', { start: 's', graph: { nodes: [node('s', 'show'), node('k', 'show', { skipWhen: { type: 'nonsense' } }), node('a', 'show')], edges: [edge('s', 'next', 'k'), edge('k', 'next', 'a')] } });
-check('5: an unreadable skipWhen does not skip (a missing condition would hold!)', play(bad, fresh), 'k');
-const loop = F.readFlow('f', { start: 's', graph: { nodes: [node('s', 'show'), node('c', 'choice', { options: [{ label: 'x' }] })], edges: [edge('s', 'next', 'c'), edge('c', 'o0', 'c')] } });
-check('5: a choice that leads back to itself ends instead of looping for ever', typeof play(loop, {}) !== 'undefined', true);
-
-if (failed > 0) { console.error(`app-skip-check: ${failed} failed, ${passed} passed`); process.exit(1); }
-console.log(`app-skip-check: ${passed} checks passed`);
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed > 0 ? 1 : 0);

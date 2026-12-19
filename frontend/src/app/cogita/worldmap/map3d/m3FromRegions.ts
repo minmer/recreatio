@@ -1,11 +1,11 @@
 /**
  * 2026-12-18 (r7, Part F) — THE 3D MAP'S INPUT FROM WHAT THE MAP ALREADY HAS, pure (main chunk): the island, the region layer
  * (`regionLayerOf`), the scene (`viewScene`) and the light. The ONLY file of `map3d/` that reads the regions model — everything else
- * reads `Map3DInput`. Meaning stays as in the concept: tower height = effort (own part + one disc per missing prerequisite), level
- * ring and flag = conquest, washed colour = needs refreshing, the relief = effort.
+ * reads `Map3DInput`. Meaning stays as in the concept: tower height = effort (own part + one disc per missing prerequisite) inside
+ * the focused deepest region, level ring and flag = conquest, washed colour = needs refreshing; the relief = prerequisites (static).
  * <code>
- *   heights   the layer's factor per tower × the classic full height; at the island only attackable towers stand (medium), the rest
- *             are flat stubs; a conquered tower is a low plinth with its flag
+ *   heights   the layer's factor per tower × the classic full height inside the focused deepest region; every other tower LOW_H
+ *             (2026-12-19 evening); a conquered tower in focus is a low plinth with its flag
  *   ribbons   Start's roads, the flow lanes (faint at levels 1–2, strong on the shown way), the routes of the layers (side by side
  *             where they share a stretch), the chosen tower's foundation and its whole way, the focused region's outline
  * </code>
@@ -17,18 +17,25 @@ import type { MapPalette } from '../wmDaylight';
 import { islandOf as groundOf } from '../wmIsland';
 import { dueLevel, type Scene } from '../wmScene';
 import { pillarHeight } from '../wmState';
-import { FLAT, MEDIUM, inkOn, tintOf, type RegionLayer } from '../regions/rgDraw';
-import { spacingOf } from '../regions/rgEffort';
-import { reliefField, reliefFromFields, seedOf } from './m3Relief';
+import { FLAT, inkOn, tintOf, type RegionLayer } from '../regions/rgDraw';
+import { deltaE } from './m3Own';
+import { reliefFromFields, seedOf } from './m3Relief';
 import { SCALE, type Island } from '../regions/rgIsland';
 import { CELL } from '../regions/rgBuild';
 import { BEACH } from '../wmIsland';
-import type { Box, M3Building, M3Fields, M3Figure, M3Hub, M3Lab, M3Level, M3Own, M3OwnState, M3PadAt, M3Region, M3Relief, M3Ribbon, M3Roles, M3Shield, M3Tower, M3TowerLight, Map3DInput, Rgb } from './m3Types';
+import type { Box, M3Building, M3Fields, M3Figure, M3Hub, M3Lab, M3Level, M3Own, M3OwnState, M3PadAt, M3Region, M3Ribbon, M3Roles, M3Shield, M3Tower, M3TowerLight, Map3DInput, Rgb } from './m3Types';
 
 /** The classic numbers (WorldPillars): one disc's height, at most 40 discs, a flat stub. */
 export const DISC_H = 7;
 export const DISC_MAX = 40;
-const FLAT_H = 2.6;
+/** 2026-12-19 (owner, evening) — every tower above the deepest level (and outside the focused deepest region): small, one height. */
+export const LOW_H = 4;
+/** 2026-12-19 (owner, evening) — the region tints' share of their hue in the land outside / inside the focus (were 0.18 / 0.36). */
+export const TINT_OUT = 0.58, TINT_IN = 0.68;
+/** Siblings round their parent's hue: the hue step (°) and the lightness swing (OKLCh). Evening 2026-12-19 (owner: regions more
+    distinguishable): 26° / 0.045 → 34° / 0.075, lightness in a cycle of three (+, −, 0; was two: siblings two apart looked alike) —
+    neighbouring regions ΔE ≥ 0.06 after the land mix (app-wm-feedback-check). */
+export const SIB_HUE = 40, SIB_L = 0.11;
 /** A conquered tower: a low plinth this high (world units). */
 const PLINTH = 2;
 /** Round 3 part B: the station's relief is a low, quiet height cue (this share of the landscape's). */
@@ -40,8 +47,6 @@ export interface FromRegions {
   readonly stationDark?: boolean;
   /** Round 3 part B: the shields of the last attack (station and landscape alike). */
   readonly shields?: readonly M3Shield[];
-  /** 2026-12-19 (map round 4, §4): the ground's relief — prerequisites (default, static) or the learner's effort (a lens). */
-  readonly reliefBy?: 'prerequisites' | 'effort';
   readonly layer: RegionLayer;
   readonly scene: Scene;
   readonly palette: MapPalette;
@@ -58,9 +63,8 @@ export interface FromRegions {
   readonly labInfo?: (id: string) => { readonly total: number; readonly broken: number } | undefined;
 }
 
-/* Cached per object: the ground's discs and trees, the relief of a scene. */
+/* Cached per object: the ground's discs and trees. */
 const GROUNDS = new WeakMap<object, ReturnType<typeof groundOf>>();
-const RELIEFS = new WeakMap<Scene, { readonly hs: number; readonly r: M3Relief }>();
 
 /** sRGB (0–255) → OKLCh [L, C, h°] (the inverse of `wmColors.oklch`). */
 export function toOklch(c: Rgb): [number, number, number] {
@@ -77,21 +81,6 @@ export function toOklch(c: Rgb): [number, number, number] {
 
 const grey = (c: Rgb, floor: Rgb): Rgb => { const l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; return mix([l, l, l], floor, 0.45); };
 const DUE_STEP = { few: 'few', some: 'some', many: 'many' } as const;
-
-/**
- * The relief of a scene (r8 Part 3, `m3Relief`): the effort of every tower (its full height) as a massif and one continuous landscape
- * of hills, at the island's tower spacing, shaped a little by the island's hash (`seed`).
- */
-export function reliefOfScene(scene: Scene, hs: number, seed = 0): M3Relief {
-  const had = RELIEFS.get(scene);
-  if (had !== undefined && had.hs === hs) return had.r;
-  const e = scene.extent;
-  const pts = scene.places.map((p) => ({ x: p.x, y: p.y, h: (pillarHeight(p.own, p.conquered) + Math.min(p.discs.length, DISC_MAX) * DISC_H) * hs }));
-  const S = spacingOf(pts), pad = 40 + 2 * S;
-  const r = reliefField(pts, [e.cx - e.radius - pad, e.cy - e.radius - pad, e.cx + e.radius + pad, e.cy + e.radius + pad], S, hs, seed);
-  RELIEFS.set(scene, { hs, r });
-  return r;
-}
 
 /** Offsets polyline vertices sideways (world units per vertex = slot × gap of the segments around it). */
 function offsetLine(pts: readonly number[], slots: readonly number[], gap: number): number[] {
@@ -201,6 +190,53 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   */
   const kids = new Map<string | null, string[]>();
   for (const a of layer.areas) { const l = kids.get(a.parent) ?? []; l.push(a.key); kids.set(a.parent, l); }
+  /*
+    Evening 2026-12-19 (owner: regions more distinguishable) — the siblings' colours are a run round the parent hue; which sibling takes
+    which colour of the run is chosen so that siblings that TOUCH (an arc of the fields between them) are as far apart as the run
+    allows (greedy, most neighbours first, deterministic). The order of the list no longer decides who looks alike.
+  */
+  const chainMemo = new Map<string, string[]>();
+  const chainOf = (leaf: string): string[] => {
+    let c = chainMemo.get(leaf);
+    if (c === undefined) { c = []; for (let k: string | null | undefined = leaf, g = 0; k != null && g < 16; k = parent.get(k), g += 1) c.unshift(k); chainMemo.set(leaf, c); }
+    return c;
+  };
+  const touch = new Map<string, Set<string>>();
+  const touchOf = (k: string): Set<string> => { let t = touch.get(k); if (t === undefined) { t = new Set(); touch.set(k, t); } return t; };
+  const FI = o.island.fields;
+  for (const a of FI?.arcs ?? []) {
+    if (a.left < 0 || a.right < 0) continue;
+    const la = FI!.leaf[a.left], lb = FI!.leaf[a.right];
+    if (la === undefined || lb === undefined || la === lb) continue;
+    const pa = chainOf(la), pb = chainOf(lb);
+    let k = 0;
+    while (k < pa.length && pa[k] === pb[k]) k += 1;
+    const p = pa[k], q = pb[k];
+    if (p === undefined || q === undefined) continue;
+    touchOf(p).add(q); touchOf(q).add(p);
+  }
+  const slotOf = new Map<string, number>();
+  const runOf = (par: string | null, base: Rgb, level: number): Rgb[] => {
+    const n = (kids.get(par) ?? []).length;
+    const [L, C, h] = toOklch(base);
+    const spread = Math.min(SIB_HUE, (SIB_HUE * 3) / Math.max(1, n - 1)) / Math.max(1, level * 0.5);
+    return Array.from({ length: n }, (_, i) => oklch(Math.max(0.35, Math.min(0.82, L + [SIB_L, -SIB_L, 0][i % 3]!)), Math.max(0.08, C), h + (i - (n - 1) / 2) * spread));
+  };
+  const placeRun = (par: string | null, run: readonly Rgb[]): void => {
+    const sib = kids.get(par) ?? [];
+    const order = [...sib].sort((x, y) => (touch.get(y)?.size ?? 0) - (touch.get(x)?.size ?? 0) || sib.indexOf(x) - sib.indexOf(y));
+    const used = new Set<number>();
+    for (const key of order) {
+      const near = [...(touch.get(key) ?? [])].filter((x) => slotOf.has(x) && sib.includes(x)).map((x) => run[slotOf.get(x)!]!);
+      let best = 0, bv = -1;
+      for (let j = 0; j < run.length; j += 1) {
+        if (used.has(j)) continue;
+        const v = near.length === 0 ? 0 : Math.min(...near.map((c) => deltaE(c, run[j]!)));
+        if (v > bv + 1e-9) { bv = v; best = j; }
+      }
+      used.add(best); slotOf.set(key, best);
+    }
+  };
   const own = new Map<string, Rgb>();
   const hueOfArea = (a: (typeof layer.areas)[number]): Rgb => {
     const had = own.get(a.key);
@@ -209,12 +245,11 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     /* The group tints are given in their dark values; the station's lab mode shows them with the lightness inverted. */
     let c: Rgb = station && !pal.dark ? ROLE_LIGHT(a.hue) : a.hue;
     if (up !== undefined && !station) {
-      /* Round 2 (every look but station): siblings spread round the parent hue in OKLCh, alternating a little in lightness. */
-      const sib = kids.get(a.parent) ?? [a.key];
-      const i = sib.indexOf(a.key), n = sib.length;
-      const [L, C, h] = toOklch(hueOfArea(up));
-      const spread = Math.min(26, 80 / Math.max(1, n - 1)) / Math.max(1, a.level);
-      c = oklch(Math.max(0.35, Math.min(0.82, L + (i % 2 === 0 ? 0.045 : -0.045))), Math.max(0.08, C), h + (i - (n - 1) / 2) * spread);
+      /* Round 2 (every look but station): siblings spread round the parent hue in OKLCh, in a cycle of three lightnesses; evening: the
+         touching ones apart (`placeRun`). */
+      const run = runOf(a.parent, hueOfArea(up), a.level);
+      if (!slotOf.has(a.key)) placeRun(a.parent, run);
+      c = run[slotOf.get(a.key) ?? 0]!;
     } else if (up !== undefined) {
       /* Siblings: the parent's colour, each a step lighter or darker (hue and saturation kept), the run kept inside 6–94 % lightness. */
       const sib = kids.get(a.parent) ?? [a.key];
@@ -233,8 +268,9 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     if (a.dim) return tintOf({ ...a, hue }, pal);
     /* station: strength ≤ GROUP_TINT_MAX (rgView); the focus adds a third, still capped. */
     if (station) return mix(pal.land, hue, Math.min(GROUP_TINT_MAX, inFocus ? a.strength * 1.35 : a.strength));
-    /* Round 2: strength = 0.12 + 0.28 × conquered share (rgView), stronger inside the focus. */
-    return mix(pal.land, hue, Math.min(0.75, inFocus ? 0.36 + (a.strength - 0.12) * 1.1 : a.strength + 0.06));
+    /* Round 2: strength = 0.12 + 0.28 × conquered share (rgView), stronger inside the focus. 2026-12-19 (owner, evening: "the tints are
+       pale") — clearly coloured at every level: TINT_OUT outside the focus, TINT_IN inside it (conquest adds a little). */
+    return mix(pal.land, hue, Math.min(0.85, (inFocus ? TINT_IN : TINT_OUT) + (a.strength - 0.12) * 0.6));
   };
   const regions: M3Region[] = layer.areas.map((a) => ({
     key: a.key, parent: a.parent, depth: a.level, leaf: a.leaf, rings: a.rings, at: a.at, radius: a.radius,
@@ -249,13 +285,11 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   for (const p of scene.places) {
     const nD = Math.min(p.discs.length, DISC_MAX);
     const full = (pillarHeight(p.own, p.conquered) + nD * DISC_H) * hs;
-    let f = layer.heights.get(p.id) ?? FLAT;
-    /* Part F: on the whole island only the attackable towers stand. */
-    if (layer.level === 0 && layer.attackable.has(p.id)) f = Math.max(f, MEDIUM);
-    /* r9: a chosen tower's whole foundation stands wherever it lies in the world (the paths to it end at towers, not at stubs). */
-    if (layer.chain !== null && !(layer.dimmed?.has(p.id) ?? true)) f = Math.max(f, MEDIUM);
-    const target = f >= 0.999 ? full : f <= FLAT + 1e-6 ? Math.min(full, FLAT_H * hs) : full * f;
-    const height = Math.max(target, p.conquered ? PLINTH * hs : 0.8 * hs);
+    /* 2026-12-19 (owner, evening): work heights only inside the focused deepest region (`rgView.heightsOf`); every other tower is
+       small and of one height (LOW_H), whatever its progress — the regions are what matters above the deepest level. */
+    const f = layer.heights.get(p.id) ?? FLAT;
+    const low = f <= FLAT + 1e-6;
+    const height = low ? LOW_H * hs : Math.max(f >= 0.999 ? full : full * f, p.conquered ? PLINTH * hs : 0.8 * hs);
     const satMix = p.sat === 'never' ? 0.65 : p.sat === 'partly' ? 0.35 : 0;
     const dim = (layer.dimmed?.has(p.id) ?? false) || (o.lit != null && !o.lit.has(p.id));
     const lit = mix(mix(p.color, pal.floor, satMix), pal.tint, pal.tintK);
@@ -263,7 +297,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     const prio = !layer.nameable.has(p.id) && p.id !== o.chosen ? null : p.id === o.chosen ? 0 : layer.namePrio.get(p.id) ?? 3;
     towers.push({
       id: p.id, x: p.x, y: p.y, r: p.r * o.pillarWidth, label: layer.towerLabel?.(p.id) ?? p.label, height,
-      discs: f >= 0.999 ? nD : 0, discH: DISC_H * hs, colour: dim ? grey(lit, pal.floor) : lit, wash: satMix,
+      discs: !low && f >= 0.999 ? nD : 0, discH: DISC_H * hs, colour: dim ? grey(lit, pal.floor) : lit, wash: satMix,
       conquered: p.conquered, levels: p.levels, level: p.level, share, band: oklch(0.7, 0.17, scoreHue(share)),
       perfect: p.perfect, due: p.due ? DUE_STEP[dueLevel(p.dueShare)] : null, dim,
       attackable: layer.attackable.has(p.id), pick: layer.pickTowers?.has(p.id) === true, namePrio: prio,
@@ -360,16 +394,17 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   const hubs: M3Hub[] = (layer.hubs ?? []).map((h) => ({
     key: h.key, x: h.x, y: h.y, r: h.r, ring: h.ring, level: h.level, rank: h.rank, group: h.group, name: h.name,
     shares: [h.shares[2], h.shares[1], h.shares[0]], done: h.done, total: h.total, intro: h.intro ?? null, dim: h.dim, pick: h.pick,
-    focused: h.focused, spokes: h.spokes, target: h.key === '~start' ? { kind: 'start' } : { kind: 'hub', key: h.key }
+    focused: h.focused, emph: h.emph ?? (h.dim ? 0 : 1), spokes: h.spokes, target: h.key === '~start' ? { kind: 'start' } : { kind: 'hub', key: h.key }
   }));
 
   /* -- Figures, ground, relief -------------------------------------------------------------------------------------------------- */
   const figures: M3Figure[] = chain === null ? [] : chain.helpers.map((h, i) => ({ key: `${chain.tower}:${h.id}:${i}`, state: h.state, path: h.path, delay: Math.min(700, i * 28) }));
   let g = GROUNDS.get(scene.ground);
   if (g === undefined) { g = groundOf(scene.ground); GROUNDS.set(scene.ground, g); }
-  /* Round 4 (§4): the relief is the prerequisites' (static, every learner the same); the effort only as a lens. */
+  /* Round 4 (§4): the relief is the prerequisites' (static, every learner the same). 2026-12-19 (owner, evening): nothing of the
+     learner's progress reaches the terrain — the effort lens (the relief of tower heights) was removed; no fields: no relief. */
   const F = o.island.fields;
-  const relief0 = !layer.relief ? null : F !== undefined && o.reliefBy !== 'effort' ? reliefFromFields(F, reliefBoxOf(scene, F.spacing), hs, seedOf(o.island.shape ?? o.island.hash)) : reliefOfScene(scene, hs, seedOf(o.island.shape ?? o.island.hash));
+  const relief0 = !layer.relief || F === undefined ? null : reliefFromFields(F, reliefBoxOf(scene, F.spacing), hs, seedOf(o.island.shape ?? o.island.hash));
   /* Owner 2026-12-19: ONE amplitude per world, the same for every focus and zoom (was ampOf(ampRef, level): calmer hills and a higher
      massif at the island). Station: the whole relief scaled down (reference and amplitude together: low, quiet). */
   const relief = relief0 === null || !station ? relief0 : { ...relief0, ampRef: relief0.ampRef * STATION_RELIEF };

@@ -6,6 +6,7 @@
  * raster (leaf ids + border distances) around the camera's target; the border and shore textures with mipmaps + anisotropy.
  */
 
+import { LOSING, OWN_CHOSEN, ownUniforms, type OwnLook } from '../m3Own';
 import {
   BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DoubleSide, Float32BufferAttribute, Group, InstancedBufferAttribute, LinearFilter,
   LinearMipmapLinearFilter, Matrix4, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, FloatType, ShaderMaterial, UnsignedByteType, Box3, Vector3, Sphere, InstancedMesh,
@@ -103,7 +104,9 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     /* r9: the focused region's reveal — its centre and reach (x, y, R), progress 0 … 1 (1: done), the scan's colour. */
     uRevealC: { value: [0, 0, 1] }, uRevealK: { value: 1 }, uScan: { value: [1, 1, 1] },
     /* 2026-12-19 (map round 4): ownership — the frontier/plot texture, where the palette's ownership rows start, the role colours. */
-    uOwn: { value: null as DataTexture | null }, uOwnOn: { value: 0 }, uOwnReach: { value: 18 }, uMetaRow: { value: 0 }, uAttn: { value: [0.95, 0.64, 0.23] },
+    uOwn: { value: null as DataTexture | null }, uOwnOn: { value: 0 }, uOwnReach: { value: 18 }, uMetaRow: { value: 0 }, uHoverRow: { value: 1 },
+    /* 2026-12-19 (owner, evening): how ownership shows (`m3Own.ts`). */
+    uOwnNot: { value: ownUniforms(OWN_CHOSEN).not }, uOwnMine: { value: ownUniforms(OWN_CHOSEN).mine }, uGlowPx: { value: OWN_CHOSEN.glowPx }, uPlayer: { value: ownUniforms(OWN_CHOSEN).player }, uLose: { value: [LOSING[0] / 255, LOSING[1] / 255, LOSING[2] / 255] }, uAttn: { value: [0.95, 0.64, 0.23] },
     uKnow: { value: [0.18, 0.84, 0.92] }, uFieldK: { value: 0 }, uPulse: { value: 1 },
     /* Round 3 part B: the station look — on, the lattice's circumradius and colour. */
     uStation: { value: 0 }, uLatR: { value: 112 }, uLatCol: { value: [0.07, 0.1, 0.16] }
@@ -124,6 +127,9 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
   let palData = new Uint8Array(4);
   /* 2026-12-19: the tint fade — from (on screen when the input changed), to (this input), shown (this frame) and its k. */
   let palFrom: Uint8Array | null = null, palTo: Uint8Array | null = null, palShown: Uint8Array | null = null, palK = -1, palTintBytes = 0;
+  /* 2026-12-19 (owner, evening): the hovered region — per palette entry its hover weight (0–255, its own rows), the entries under each region. */
+  let hoverW = new Uint8Array(0), hoverAt = 0, hoverSig = '';
+  let entriesOf = new Map<string, number[]>();
 
   const setTiles = (m: M3Model) => {
     if (tileKey === m.terrain) return;
@@ -190,7 +196,7 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     const n = R.leaves.length;
     const rows = Math.max(1, Math.ceil(n / 256));
     const own = m.own !== null && R.fields !== undefined ? m.input.own : undefined;
-    const total = own === undefined ? rows : rows * 2;
+    const total = own === undefined ? rows * 2 : rows * 3;
     if (palData.length !== 256 * total * 4) palData = new Uint8Array(256 * total * 4);
     const byKey = new Map(m.input.regions.map((r) => [r.key, r] as const));
     for (let k = 1; k < n; k += 1) {
@@ -207,7 +213,20 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     }
     tU.uOwnOn.value = own === undefined ? 0 : 1;
     tU.uMetaRow.value = rows;
+    tU.uHoverRow.value = own === undefined ? rows : rows * 2;
+    hoverAt = (own === undefined ? rows : rows * 2) * 256 * 4;
     palTintBytes = rows * 256 * 4;
+    /* The entries under every region (a hovered region of any level lights all its fields). */
+    {
+      const parentOf = new Map(m.input.regions.map((r) => [r.key, r.parent] as const));
+      entriesOf = new Map();
+      for (let k = 1; k < n; k += 1) {
+        for (let key: string | null | undefined = R.fields !== undefined ? R.fields.region[k] : R.leaves[k], g = 0; key != null && g < 16; key = parentOf.get(key), g += 1) {
+          const l = entriesOf.get(key); if (l === undefined) entriesOf.set(key, [k]); else l.push(k);
+        }
+      }
+      hoverW = new Uint8Array(n); hoverSig = '';
+    }
     /* The fade starts from what is on screen now (also mid-way through an earlier one); a new raster starts at once. */
     palFrom = palShown !== null && palShown.length === palData.length && !newRaster ? palShown.slice() : palData.slice();
     palTo = palData.slice();
@@ -221,6 +240,7 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     if (palShown === null || palShown.length !== palTo.length) palShown = new Uint8Array(palTo.length);
     /* The focus flag (a tint entry's alpha) follows at once; the ownership rows fade with the tints (no instant switch). */
     for (let i = 0; i < palTo.length; i += 1) palShown[i] = (i & 3) === 3 && i < palTintBytes ? palTo[i]! : Math.round(palFrom[i]! + (palTo[i]! - palFrom[i]!) * k);
+    for (let e = 0; e < hoverW.length; e += 1) palShown[hoverAt + e * 4] = hoverW[e]!;
     const rows = palTo.length / 1024;
     const old = tU.uPal.value;
     if (old !== null && old.image.width === 256 && old.image.height === rows) { (old.image.data as Uint8Array).set(palShown); old.needsUpdate = true; }
@@ -270,6 +290,21 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     /** r9: the reveal of a newly focused region (centre, reach, progress 0 … 1) and the colour of its scan line. */
     /** 2026-12-19: the region tints this frame (0 … 1 from the previous focus to the current one). */
     tint(k: number): void { showPal(k); },
+    /** 2026-12-19 (owner, evening): the ownership look (the chosen one; the study harness sets others through `__m3OwnLook`). */
+    ownLook(l: OwnLook): void { const u = ownUniforms(l); tU.uOwnNot.value = u.not; tU.uOwnMine.value = u.mine; tU.uGlowPx.value = u.glowPx; tU.uPlayer.value = u.player; },
+    /** 2026-12-19 (owner, evening): the hovered region (and the one fading out), each with its opacity — its fields show more of their hue. */
+    hover(now: string | null, nowA: number, was: string | null, wasA: number): void {
+      const qa = Math.round(nowA * 20), qw = Math.round(wasA * 20);
+      const sig = `${now ?? ''}:${qa}|${was ?? ''}:${qw}`;
+      if (sig === hoverSig || palTo === null) return;
+      hoverSig = sig;
+      hoverW.fill(0);
+      for (const [key, a] of [[was, qw / 20], [now, qa / 20]] as const) {
+        if (key === null || a <= 0) continue;
+        for (const e of entriesOf.get(key) ?? []) hoverW[e] = Math.max(hoverW[e]!, Math.round(a * 255));
+      }
+      const kk = palK; palK = -2; showPal(kk < 0 ? 1 : kk);
+    },
     reveal(r: { readonly x: number; readonly y: number; readonly r: number; readonly k: number }, scan: Rgb): void {
       tU.uRevealC.value = [r.x, r.y, Math.max(1, r.r)]; tU.uRevealK.value = r.k; tU.uScan.value = rgb01(scan);
     },
