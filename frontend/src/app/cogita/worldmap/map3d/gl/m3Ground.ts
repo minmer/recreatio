@@ -181,7 +181,8 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     if (ownKey !== m.own) {
       ownKey = m.own;
       tU.uOwn.value?.dispose(); tU.uOwn.value = null;
-      if (m.own !== null) { tU.uOwn.value = tex(m.own.data, m.own.w, m.own.h, true, aniso); tU.uOwnReach.value = m.own.reach; }
+      if (m.own !== null) { /* No mipmaps: averaged distances far away (grazing angles) would read as a frontier everywhere. */
+        tU.uOwn.value = tex(m.own.data, m.own.w, m.own.h, true); tU.uOwnReach.value = m.own.reach; }
     }
     /* The tints per input (dim, focus, conquest); round 4: one entry per field (its region's tint), then the ownership rows. */
     const n = R.leaves.length;

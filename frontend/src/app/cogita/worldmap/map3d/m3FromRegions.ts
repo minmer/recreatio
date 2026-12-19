@@ -201,7 +201,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
       discs: f >= 0.999 ? nD : 0, discH: DISC_H * hs, colour: dim ? grey(lit, pal.floor) : lit, wash: satMix,
       conquered: p.conquered, levels: p.levels, level: p.level, share, band: oklch(0.7, 0.17, scoreHue(share)),
       perfect: p.perfect, due: p.due ? DUE_STEP[dueLevel(p.dueShare)] : null, dim,
-      attackable: layer.attackable.has(p.id), pick: layer.level > 0, namePrio: prio
+      attackable: layer.attackable.has(p.id), pick: layer.pickTowers?.has(p.id) === true, namePrio: prio
     });
   }
 
@@ -223,7 +223,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   /* r7 phase 2 — a route whose start has no symbol at this level gets its gate there (the 2D map's start flag): never a line without a sign. */
   for (const rt of layer.routes) {
     if (rt.sign !== true || rt.points.length < 2) continue;
-    buildings.push({ id: `~sign:${rt.id}`, kind: 'story', x: rt.points[0]!, y: rt.points[1]!, colour: onLight(rt.colour, rt.role), dim: false, pick: true, name: '', target: { kind: 'route', id: rt.id } });
+    buildings.push({ id: `~sign:${rt.id}`, kind: 'story', x: rt.points[0]!, y: rt.points[1]!, colour: onLight(rt.colour, rt.role), dim: false, pick: layer.pickRoads, name: '', target: { kind: 'route', id: rt.id } });
   }
   if (layer.start !== null) buildings.push({ id: '~start', kind: 'start', x: layer.start[0], y: layer.start[1], colour: pal.surface, dim: false, pick: true, name: '', target: { kind: 'start' } });
   const chain = layer.chain;
@@ -264,7 +264,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     if (rt.points.length < 4) continue;
     ribbons.push({
       key: `route:${rt.id}`, kind: 'route', points: offsetLine(rt.points, rt.offsets, rt.strong ? 7 : 4.5), colour: rt.strong ? onLight(rt.colour, rt.role) : mix(pal.land, onLight(rt.colour, rt.role), 0.85),
-      width: rt.strong ? 6.5 : 3, style: rt.dotted ? 'dot' : 'solid', strength: rt.strong ? 1 : calm, casing: rt.strong, rank: rt.strong ? 6 : 2, target: { kind: 'route', id: rt.id }
+      width: rt.strong ? 6.5 : 3, style: rt.dotted ? 'dot' : 'solid', strength: rt.strong ? 1 : calm, casing: rt.strong, rank: rt.strong ? 6 : 2, target: layer.pickRoads ? { kind: 'route', id: rt.id } : null
     });
   }
   if (chain !== null) {

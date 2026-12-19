@@ -195,7 +195,8 @@ for (const NP of [86, 600]) {
   check(`builder ${NP}: levels 0 / 1 / 2 / 3 by focus and choice`, isl.level === 0 && levels.top.level === 1 && leaf.level === 2 && levels.tower.level === 3, `${isl.level} ${levels.top.level} ${leaf.level} ${levels.tower.level}`);
   const standing = isl.towers.filter((t) => !t.conquered && t.height > 2.6 + 1e-6);
   check(`builder ${NP}: at the island only attackable towers stand`, standing.every((t) => t.attackable), standing.filter((t) => !t.attackable).map((t) => t.id).slice(0, 5).join(' '));
-  check(`builder ${NP}: nothing is tappable at the island, towers are in a region`, isl.towers.every((t) => !t.pick) && leaf.towers.every((t) => t.pick));
+  /* Owner 2026-12-19: towers are tappable only inside the focused deepest region (not its siblings, not at a region of regions). */
+  check(`builder ${NP}: nothing is tappable at the island or a region of regions; in a deepest region exactly its own towers`, isl.towers.every((t) => !t.pick) && levels.top.towers.every((t) => !t.pick) && leaf.towers.every((t) => t.pick === s.map.nodes.get(worlds[NP].leafKey).towers.includes(t.id)) && leaf.towers.some((t) => t.pick));
   const focusTowers = new Set(s.map.nodes.get(worlds[NP].leafKey).towers);
   const fullIn = leaf.towers.filter((t) => focusTowers.has(t.id) && !t.conquered);
   check(`builder ${NP}: in the focused region towers stand at full height (own part + discs)`, fullIn.length > 0 && fullIn.every((t) => t.height >= t.discs * t.discH - 1e-6 && t.height > 2.6), `${fullIn.length}`);
@@ -771,7 +772,8 @@ for (const NP of [86, 600]) {
   const again = X.shapedIsland('gospels').island.fields;
   check('fields: the same world gives the same arcs (Gospels-shaped, built twice)', JSON.stringify(again.arcs) === JSON.stringify(shaped[1][1].island.fields.arcs) && JSON.stringify(again.elevation) === JSON.stringify(shaped[1][1].island.fields.elevation));
   console.log(`info fields: built in ${times.join(', ')}`);
-  check('fields: built fast (< 150 ms up to 120 towers, < 600 ms for 600)', r4.every(([name, island]) => island.fields.ms < (name === '600' ? 600 : 150)), times.join(', '));
+  /* Alone about 50–90 ms (≤ 120 towers) and 220–300 ms (600); the bounds leave room for the parallel suite (about 2× slower). */
+  check('fields: built fast (< 400 ms up to 120 towers, < 1500 ms for 600)', r4.every(([name, island]) => island.fields.ms < (name === '600' ? 1500 : 400)), times.join(', '));
 
   for (const NP of [86, 600]) {
     const { model: m, s, levels } = worlds[NP];
@@ -842,6 +844,23 @@ for (const NP of [86, 600]) {
     const b4 = Terrain.ownRasterBuilds();
     check(`own ${NP}: the ownership texture is built only when what is mine changes (first ${b1 - b0}, 31 more models of the same ${b2 - b1}, only plots changed ${b3 - b2}, a field won ${b4 - b3})`, b1 - b0 <= 1 && b2 - b1 === 0 && b3 - b2 === 0 && b4 - b3 === 1 && mC.own !== mB.own && mB.own === mA.own);
     console.log(`info own ${NP}: the ownership texture ${mA.own.w} × ${mA.own.h} built in ${mA.own.ms.toFixed(1)} ms (${mA.own.frontier} frontier arcs); the field raster in ${m.raster.ms.toFixed(0)} ms`);
+  }
+  /* Owner 2026-12-19: towers and lines (lanes, routes, path signs) are picked on the map only inside a focused deepest region; above it
+   * a tap drills into the child region (the ground decides). At every non-leaf level no pick target is a tower or a line. */
+  for (const NP of [86, 600]) {
+    const { levels } = worlds[NP];
+    const lineT = (t) => t !== null && (t.kind === 'lane' || t.kind === 'route');
+    const targets = (inp) => {
+      const m = Model.modelOf(inp, 'desktop', null);
+      const ix = Model.proxiesOf(m, (t) => t.height, inp.reliefAmp).index;
+      return [...ix.items.map((q) => q.target), ...inp.ribbons.map((r) => r.target).filter((t) => t !== null)];
+    };
+    const bad = ['island', 'top'].map((k) => targets(levels[k]).filter((t) => t.kind === 'tower' || lineT(t)).length);
+    const leafT = targets(levels.leaf);
+    const leafKey = worlds[NP].leafKey, leafTowers = new Set(worlds[NP].s.map.nodes.get(leafKey).towers);
+    const leafTowersT = leafT.filter((t) => t.kind === 'tower');
+    check(`pick ${NP}: at the island and a region of regions no tower and no line can be picked (${bad.join(' / ')}); in a deepest region its towers (${leafTowersT.length}, none outside it) and its lines (${leafT.filter(lineT).length})`,
+      bad.every((x) => x === 0) && leafTowersT.length > 0 && leafTowersT.every((t) => leafTowers.has(t.id)) && (levels.leaf.ribbons.every((r) => r.kind !== 'lane' && r.kind !== 'route') || leafT.some(lineT)));
   }
   /* The legend explains ownership and the three border levels, in all three languages. */
   const legendKeys = ['ownHeld', 'ownContested', 'ownLost', 'ownNew', 'frontier', 'borderGroup', 'borderRegion', 'borderField', 'relief'];

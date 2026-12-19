@@ -747,7 +747,12 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     while (j < path.length && j < c.path.length && path[j] === c.path[j]) j += 1;
     return c.path[j] ?? null;
   };
+  /* 2026-12-19 (owner): towers and lines (lanes, routes, path signs) answer only inside a focused deepest region; above it a tap on
+     one drills into the child region it stands in (a line: nothing — the ground under it decides). */
+  const atLeaf = at !== null && (map.nodes.get(at)?.children.length ?? 1) === 0;
   const resolve = (tg: RgTarget): RgTarget | null => {
+    if (tg.kind === 'tower' && !(atLeaf && map.leafOf.get(tg.id) === at)) { const pth = pathTo(map, map.leafOf.get(tg.id) ?? null); const d = path.length; const k = at !== null && pth.includes(at) ? pth[d] : pth[Math.max(0, d - 1)]; return k === undefined ? null : { kind: 'region', key: k }; }
+    if ((tg.kind === 'lane' || tg.kind === 'route') && !atLeaf) return null;
     if (tg.kind !== 'ground') return tg;
     /* Round 4: a field among the towers in focus stands for its tower (hover and tap as on the tower). */
     const fd = groundField(tg.x, tg.y);

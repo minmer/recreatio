@@ -201,9 +201,10 @@ void main() {
     float plotIn = meta.g < 0.01 ? 0.0 : 1.0 - smoothstep(meta.g - 0.04, meta.g + 0.004, tP);
     float mine = max(meta.r, plotIn);
     float lum = dot(tint, vec3(0.299, 0.587, 0.114));
-    vec3 grey = mix(vec3(lum), tint, 0.3);
-    vec3 notWon = mix(mix(grey, uLand, 0.4), uFogCol, 0.16);
-    vec3 lostC = mix(grey, uLand, 0.45) * 0.8;
+    /* Owner 2026-12-19: not won keeps its region's hue (desaturated, a light veil) — never white. */
+    vec3 grey = mix(vec3(lum), tint, 0.6);
+    vec3 notWon = mix(grey, uFogCol, 0.08);
+    vec3 lostC = mix(grey, uLand, 0.2) * 0.86;
     vec3 base = mix(mix(notWon, lostC, meta.a), tint, mine);
     float pulse = 0.5 + 0.5 * sin(uTime * 2.6);
     tint = mix(base, uAttn, meta.b * mix(0.22, 0.36, pulse * uPulse));
@@ -226,7 +227,9 @@ void main() {
   float px = max(fwidth(g.x), fwidth(g.y));
   if (vDepth > 1.0) {
     vec4 b = texture(uBorders, uv);
-    float land = smoothstep(1.0, 5.0, vDepth);
+    /* Owner 2026-12-19 (tilt glitch): far away at grazing angles a pixel spans more than the stamped reach — every line fades out
+       there instead of flooding the ground with its colour. */
+    float land = smoothstep(1.0, 5.0, vDepth) * (1.0 - smoothstep(0.3, 0.55, px * 2.0 * uDpr / max(uReach, 1e-3)));
     float dTop = b.r * uReach, dSub = b.g * uReach;
     /* r8 Part 4: close up the finer field of the same segments (where it sees no border: at least its reach away). */
     if (inFine) {
@@ -254,7 +257,7 @@ void main() {
       col = mix(col, uAttn, meta.a * (1.0 - smoothstep(wL, wL + px, dF)) * 0.85 * land);
       float dR = texture(uOwn, uv).r * uOwnReach;
       float wR = px * 1.5 * uDpr * 0.5;
-      col = mix(col, uKnow, (1.0 - smoothstep(wR, wR + px, dR)) * 0.9 * land);
+      col = mix(col, uKnow, (1.0 - smoothstep(wR, wR + px, dR)) * 0.9 * land * (1.0 - smoothstep(0.3, 0.55, px * 2.0 * uDpr / max(uOwnReach, 1e-3))));
     }
   }
   /* Contour lines of the terrain of effort: a fixed height interval (they bunch on slopes and spread on plateaus); every 4th an index line. */

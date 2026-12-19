@@ -1,4 +1,7 @@
 /**
+ * 2026-12-19 (map round 4, §4): the ground now rises with the PREREQUISITES (`reliefFromFields` at the end: hills = each field's
+ * elevation, massif = its deepest region's mean, same weights and amplitudes) — static, the same for every learner; the relief of
+ * effort below stays as a lens (`map3DInputOf({ reliefBy: 'effort' })`).
  * 2026-12-18 (r8, Part 3) — THE RELIEF OF EFFORT for the 3D map, pure (main chunk). Relief = effort, as before: every tower's full
  * height (own part + one disc per missing prerequisite) raises the ground around it — now in two channels so it reads at every zoom.
  * <code>

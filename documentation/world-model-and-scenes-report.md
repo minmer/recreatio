@@ -643,3 +643,103 @@ The follow-up adds no draw call: the strips were always in one buffer, they were
 4. Low tilt (drag down/up), wheel over a hill: the zoom holds the point under the cursor.
 5. Code: `map3d/m3FromRegions.ts` (colours, paths), `map3d/gl/m3Ground.ts` + `m3Shaders.ts` (strips, tints, reveal),
    `map3d/m3Anim.ts` (reveal), `regions/rgPlace.ts`, `map3d/m3Relief.ts`, `map3d/m3Gesture.ts`, `regions/MapSheet.tsx`.
+
+## Round 4 (2026-12-19): the map as territory
+
+### Built
+
+- **Fields** (`regions/rgFields.ts`, cached in the island under hash `rg-island-5`). Every tower owns a field: a power diagram
+  of the seats, weighted by the tower's number of questions, evaluated at a lightly warped point, with a pad disc round each
+  seat. Fields are clipped to the land the 3D coast draws (the same warp and seed as `m3Model.softOf`), and lakes are filled.
+  A region's territory is the union of its fields.
+- **One planar arc graph.** Marching squares with bisected crossings give the arcs. Each arc exists once and knows its left
+  and right field and its kind: coast, start, region (by depth) or field. Fills (`ringsOf`) are walked from the same arcs.
+  The island's `areas.rings` and `edges` come from them; `placeRings` keeps the hex rings that the placement uses.
+- **Height from prerequisites**: elevation = ½ · longest chain + ½ · transitive prerequisites, with cycles cut. A region's
+  height is the mean of its fields. The relief is static (`reliefFromFields`). Effort survives as the lens
+  `map3DInputOf({ reliefBy: 'effort' })`, which has no UI toggle yet.
+- **Ownership on the ground** (`m3FromRegions.ownOf`, `m3Terrain.ownRaster`, the terrain shader):
+  - held: the full region tint;
+  - contested: amber with a slow pulse;
+  - lost: dimmed, with an amber outline;
+  - not won yet: the region's hue, desaturated, under a light veil;
+  - a plot round the seat grows with √(share of mastered questions);
+  - the frontier is drawn in the knowledge colour at every zoom.
+  The states come from the world model in `MapView`. They fade through the same palette path as the tints (700 ms,
+  `M3Anim.setOwn`). The ownership texture is rebuilt only when the set of mine fields changes.
+- **Taps**: a field stands for its tower. Towers and lines (lanes, routes, path signs) can be picked only inside a focused
+  deepest region. Above that level, a tap drills into the child region (owner, 2026-12-19). The legend has eight new rows
+  in en/de/pl.
+- **Owner fixes during the round**:
+  - not-won fields keep their region's colour (they were white);
+  - at grazing tilt, lines fade out instead of flooding the ground in cyan (the ownership texture has no mipmaps, and line
+    alpha falls once a pixel spans the stamped reach);
+  - tower picking is now leaf-only (`M3Tower.pick` follows `pickTowers`).
+
+### Decisions
+
+- **Power diagram on a warped grid, not Voronoi polygons smoothed afterwards.** The rejected alternative (exact Voronoi plus
+  Chaikin smoothing per region) gives straight edges and 120° corners, and smoothing each ring separately makes neighbours'
+  lines drift apart. One labelled grid traced once gives shared arcs by construction.
+- **The coast stays the terrain's.** The fields overreach it and are clipped visually, because lines are drawn on land only.
+- **The coast seed ignores question counts** (`Island.shape`, which equals the round-3 hash). A new question reshapes fields
+  but never the coastline, and the coast metrics stay exactly as in round 3 (longest straight run 1.63 / 1.67 spacings).
+- **"Conquer" is the existing RegionPlay „Atakuj”.** No new backend.
+
+### Measurements
+
+Field build time, measured alone (under the parallel suite, about 2× slower):
+
+| World | Towers | Fields build |
+| --- | --- | --- |
+| Chemia-like | 86 | 52–85 ms |
+| Gospels-like | 117 | 48–83 ms |
+| Generated | 600 | 218–296 ms |
+
+- Field raster, built once per layout: 141 ms for 86 towers, 242 ms for 600.
+- Ownership texture, built per ownership change: 18–27 ms for 86 towers, 64 ms for 600.
+- Fields cover 99.2 % (86) and 99.7 % (600) of the land the terrain draws.
+- Relief against elevation: Spearman 0.96 (86) and 0.93 (600).
+
+### Checks
+
+`app-wm-3d-check` (213) replaces round 8's "relief = effort" Spearman ≥ 0.9 with these:
+
+- relief = prerequisites (ρ ≥ 0.8), and the ground rarely falls along a prerequisite;
+- per world (86, 600, Chemia-like, Gospels-like):
+  - one ring per field, with the seat inside;
+  - more questions give a larger field;
+  - every arc once, and arcs = touching pairs + coast;
+  - fills and lines share their vertices;
+  - no field lower than its prerequisites;
+  - a region's height is the mean of its fields;
+- the same arcs on a rebuild;
+- build times;
+- land coverage;
+- buildings inside their region;
+- ownership fixtures (all new, half, contested, lost, all lost), each with closed frontiers;
+- ownership states coming from the view;
+- the texture is built only on a change of what is mine;
+- no tower or line can be picked above a deepest region;
+- the legend in three languages.
+
+The other suites:
+
+- `app-wm-map-check` (198): the "additive" fingerprint drops the border-edge count. Places, anchors, names and roads were
+  re-taken on the round-3 HEAD and are identical.
+- `app-wm-spacing-check` (33): uses `placeRings`; the hash check reads `rg-island-5`.
+- `app-wm-layers-check` (59).
+
+### Screenshots
+
+[world-map/round4/](world-map/round4/) holds the synthetic Chemia-like and Gospels-like worlds, before (the round-3 HEAD)
+and after, at four zooms: `-1-far`, `-2-group`, `-3-region` and `-4-field`. The after set also has `-5-tilt18` (low tilt,
+no flooding).
+
+### Not finished
+
+- The 2D map (simplified graphics) draws neither field arcs nor ownership. Its region fills use the new rings.
+- There is no UI toggle for the effort lens.
+- Keyboard tower stepping does not exist, so there was nothing to restrict.
+- Out-of-focus regions stay quiet, as in round 2. Not-won fields are pale but keep their hue.
+- Far away at grazing angles, lines fade out by design.
