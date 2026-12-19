@@ -197,9 +197,12 @@ function hashText(text: string): string {
 }
 
 /** What can move anything on the island — the same text, the same island. */
+/** Checks only: placement without the slope room of feedback 2026-12-19 point 11. */
+const noSlopes = (): boolean => (globalThis as { __rgSlopes?: boolean }).__rgSlopes === false;
+
 export function islandHash(input: RgInput, lines: Lines, anchors: readonly LayerAnchor[], weights = true): string {
   /* Round 4: the number of questions weighs a tower's field (`w`); without them (`weights` false) the shape hash of round 3. */
-  const parts: string[] = [weights ? 'rg-island-5' : 'rg-island-4', String(SCALE)];
+  const parts: string[] = [weights ? 'rg-island-5' : 'rg-island-4', String(SCALE), ...(noSlopes() ? ['no-slopes'] : [])];
   const areas = new Set<string>();
   for (const t of input.towers) { parts.push(`${t.id}|${t.needs.join(',')}|${t.part ?? ''}|${t.areas.join(',')}${weights ? `|w${t.questions ?? 1}` : ''}`); for (const a of t.areas) areas.add(a); }
   for (const a of [...areas].sort()) parts.push(`a:${a}=${input.areaLabel(a)}`);
@@ -330,7 +333,9 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
   const depthOf = new Map(input.towers.map((t) => [t.id, t.depth] as const));
   const placed = placeTowers({
     towers: [...map.towers.values()].map((t) => ({ id: t.id, leaf: t.leaf, depth: depthOf.get(t.id) ?? 0 })),
-    edges: map.edges, leaves, cellR: CELL * S * 0.95, ...(previous === undefined ? {} : { previous }), ...(clearings.length === 0 ? {} : { clearings })
+    edges: map.edges, leaves, cellR: CELL * S * 0.95, ...(previous === undefined ? {} : { previous }), ...(clearings.length === 0 ? {} : { clearings }),
+    /* Checks measure the slope room against the old placement (`globalThis.__rgSlopes = false`, its own cache key). */
+    ...(noSlopes() ? { slopes: false } : {})
   });
   const pos: Map<string, readonly [number, number]> = placed.pos;
   const clear = clearanceOf(pos);
