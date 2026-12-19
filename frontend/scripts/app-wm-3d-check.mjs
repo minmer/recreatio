@@ -228,7 +228,7 @@ for (const NP of [86, 600]) {
     if (reg !== undefined) { const v = s.view(reg.key, null); focusInputs.push(['region', X.map3DInputOf({ island: s.island, layer: v.layer, scene: v.scene, palette: s.palette, heightScale: 1, pillarWidth: 1, focus: reg.key, chosen: null, goal: null })]); }
     const b = isl.box, pts = [];
     for (let i = 1; i < 6; i += 1) for (let j = 1; j < 6; j += 1) pts.push([b[0] + ((b[2] - b[0]) * i) / 6, b[1] + ((b[3] - b[1]) * j) / 6]);
-    const sig = (inp) => { const mm = Model.modelOf({ ...inp, hubs: isl.hubs, labs: isl.labs, buildings: isl.buildings }, 'desktop', null); return { g: pts.map(([x, y]) => Model.groundAt(mm, x, y, inp.reliefAmp)), h: new Map(inp.towers.map((t) => [t.id, t.height])) }; };
+    const sig = (inp) => { const mm = Model.modelOf(inp, 'desktop', null); return { g: pts.map(([x, y]) => Model.groundAt(mm, x, y, inp.reliefAmp)), h: new Map(inp.towers.map((t) => [t.id, t.height])) }; };
     const sigs = focusInputs.map(([k, inp]) => [k, sig(inp)]);
     const [, s0] = sigs[0];
     let worstG = 0, towerDiff = 0;
@@ -581,7 +581,7 @@ for (const NP of [86, 600]) {
     let worst = 0;
     for (const p of Model.padsOf(m.input, T.step)) for (const a of [0, amp * 0.3, amp, amp * 1.3]) {
       const c = Terrain.heightAt(T, p[0], p[1], a);
-      for (let q = 0; q < 12; q += 1) { const an = (q / 12) * Math.PI * 2, r = p[4]; worst = Math.max(worst, Math.abs(Terrain.heightAt(T, p[0] + Math.cos(an) * r, p[1] + Math.sin(an) * r, a) - c)); }
+      for (let q = 0; q < 12; q += 1) { const an = (q / 12) * Math.PI * 2, r = p[4]; const dv = Math.abs(Terrain.heightAt(T, p[0] + Math.cos(an) * r, p[1] + Math.sin(an) * r, a) - c); if (process.env.PADS_DIAG === '1' && dv > 0.05 && a === amp) console.log('diag pad', p.map((v) => Math.round(v)).join(','), 'a', a.toFixed(1), 'q', q, 'dv', dv.toFixed(2), 'box', T.x0, T.y0, T.x0 + (T.nx - 1) * T.step, T.y0 + (T.ny - 1) * T.step, 'step', T.step); worst = Math.max(worst, dv); }
     }
     check(`pads ${NP}: flat under every footprint (plate, walls, building) at every amplitude (worst step ${worst.toFixed(2)} world units)`, worst < 0.05);
     /* The coast has thickness: the ground rises a bank behind the beach (≥ 0.05 × A at the region level). */

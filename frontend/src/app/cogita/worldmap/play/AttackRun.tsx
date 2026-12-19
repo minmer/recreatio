@@ -61,7 +61,8 @@ export interface AttackRunProps {
   /** r8 Part 1: which part is showing (the host gives the questions the whole stage and the result a docked sheet). */
   readonly onPhase?: (phase: RunPhase) => void;
   /** Round 3 part B: every answer as it is given (the map's shield over the tower breaks a segment or flickers). */
-  readonly onAnswer?: (tower: string, right: boolean) => void;
+  /** Each answer of an attack (2026-12-19: `hinted` — a hint was used; the map's shield flickers amber). */
+  readonly onAnswer?: (tower: string, right: boolean, hinted?: boolean) => void;
 }
 
 export type RunPhase = 'size' | 'predict' | 'ask' | 'result';
@@ -202,7 +203,7 @@ export function AttackRun({ target, model, learner, cardsByGroup, nameOf, lib, l
               const correctness = late ? 0 : o.correctness;
               learner.record(card, correctness, { via: q.via, ms, given: storedGiven(card, given), ...(o.hints === undefined ? {} : { hints: o.hints }) });
               answersGiven.current = [...answersGiven.current, { key: card.key, at: Date.now(), correctness, ...(o.hints === undefined ? {} : { hints: o.hints }) }];
-              onAnswer?.(q.tower, correctness >= 0.5);
+              onAnswer?.(q.tower, correctness >= 0.5, (o.hints ?? 0) > 0);
               const next = answer(run, { correct: correctness, ms });
               const rec = next.log[next.log.length - 1];
               setPending({ next, late, speed: rec?.speed ?? 0 });

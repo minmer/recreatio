@@ -1086,37 +1086,6 @@ export function drawDocks(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
   return docks.length;
 }
 
-/* -- Labels on demand (2026-12-19, owner) ------------------------------------------------------------------------------------------
-   No name stands on the map all the time: a region's name (with its rank line and share bar), a tower's name show only while the
-   mouse is over the thing (or after the first tap; keyboard focus too), fading in and out over LABEL_FADE_MS. A hub shows its
-   region's name. The focused region is named in the breadcrumb. */
-export const LABEL_FADE_MS = 150;
-export interface LabelFade { readonly now: string; readonly t0: number; readonly was: string; readonly t1: number }
-export const NO_LABEL: LabelFade = { now: '', t0: -1e9, was: '', t1: -1e9 };
-
-/** The label a target shows: `r:<region>` (a region, a hub: its region), `t:<tower>`, or '' (none). */
-export function labelOfTarget(tg: RgTarget | null): string {
-  if (tg === null) return '';
-  if (tg.kind === 'region' || (tg.kind === 'hub' && tg.key !== '~start')) return `r:${tg.key}`;
-  if (tg.kind === 'tower') return `t:${tg.id}`;
-  return '';
-}
-
-/** The label moves to `key` at `t` (the old one fades out). */
-export const labelMove = (f: LabelFade, key: string, t: number): LabelFade => (key === f.now ? f : { now: key, t0: t, was: f.now, t1: t });
-
-/** How visible the label `key` is at `t` (0..1); `fade` false: at once. */
-export function labelAlpha(f: LabelFade, key: string, t: number, fade = true): number {
-  if (key === '') return 0;
-  const k = (t0: number): number => (fade ? clamp01((t - t0) / LABEL_FADE_MS) : 1);
-  if (key === f.now) return k(f.t0);
-  if (key === f.was) return 1 - k(f.t1);
-  return 0;
-}
-
-/** Whether a label is still fading at `t` (one more frame). */
-export const labelFading = (f: LabelFade, t: number): boolean => t - Math.max(f.t0, f.t1) < LABEL_FADE_MS;
-
 /** 2026-12-19 (owner): the hovered unit's border, lit — the same arcs as the borders, brighter and wider, faded by `alpha`. */
 export function drawOutline(ctx: CanvasRenderingContext2D, v: View, lines: readonly (readonly number[])[], alpha: number, pal: MapPalette): void {
   if (alpha <= 0.01 || lines.length === 0) return;

@@ -225,7 +225,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     const shieldsNow = station ? anim.shieldAt(now) : [];
     const solid = new Map<string, number>();
     for (const sh of shieldsNow) if (sh.solid) solid.set(sh.tower, sh.flash);
-    towers.update(tds, pal, inp.level, { eye: f.cam.eye, pxK }, station ? { roles: inp.roles, solid, pulse: f.motion === 'full' } : null);
+    towers.update(tds, pal, inp.level, { eye: f.cam.eye, pxK, viewProj: f.cam.viewProj }, station ? { roles: inp.roles, solid, pulse: f.motion === 'full' } : null);
     towers.bands(f.detail.contours > 0 ? 1 : 0.4);
 
     /* Fortresses and their defenders. */

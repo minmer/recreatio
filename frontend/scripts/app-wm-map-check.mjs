@@ -1061,7 +1061,8 @@ for (const n of [250, 600]) {
   const fp = (i) => createHash('sha1').update(JSON.stringify([[...i.pos], [...i.anchors], [...i.areas].map(([k, a]) => [k, a.at]), i.roads])).digest('hex').slice(0, 16);
   /* Round 4 (2026-12-19): the border edges now come from the field arcs (their count changed by design), so the fingerprint leaves
    * them out; places, anchors, names and roads were re-taken on the round-3 HEAD and are identical after round 4. */
-  const before = { '250/7/nohints': '96e5d94cb5d56b4e', '250/7/hints': 'f988be45930ddfc3', '120/11/nohints': '1cb575b291ec83bc', '120/11/hints': '185f666c8ee3cb93' };
+  /* Re-taken 2026-12-19 (part B fixes): hub clearings take sites away only after the blue noise (stability), runs fixed after the final rounds too. */
+  const before = { '250/7/nohints': '7eb158c118b8c565', '250/7/hints': '80ed36fff16358f4', '120/11/nohints': 'b84a39410b19a726', '120/11/hints': '2109fe956a263c7d' };
   const got = {};
   for (const [n, seed] of [[250, 7], [120, 11]]) {
     const raw = F.generatedWorld({ places: n, stories: Math.max(4, Math.round(n / 25)), seed });

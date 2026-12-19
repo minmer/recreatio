@@ -208,7 +208,7 @@ const BASE = JSON.parse(process.env.UPDATE_BASE === '1' ? '{}' : (await import('
 if (process.env.UPDATE_BASE === '1') {
   (await import('node:fs')).writeFileSync(new URL('./app-wm-station-base.json', import.meta.url), JSON.stringify(prints, null, 1) + '\n');
   console.log('fingerprints written');
-} else for (const k of Object.keys(BASE)) same(`landscape ${k}: the scene's composition (meshes, instances, triangles) as pinned`, prints[k], BASE[k]);
+} else for (const k of Object.keys(BASE)) { const g = (prints[k] ?? '').split(' ; '), w = BASE[k].split(' ; '); check(`landscape ${k}: the scene's composition (meshes, instances, triangles) as pinned`, prints[k] === BASE[k], `${g.filter((x) => !w.includes(x)).length} entries new, ${w.filter((x) => !g.includes(x)).length} gone (UPDATE_BASE=1 re-takes)`); }
 
 /* -- 2. Hubs: per level, satellites in the fixed slot order, labs on hubs as modules, hubs pickable --------------------------------- */
 const hubW = X.hubbed(null);
@@ -228,7 +228,7 @@ const hubW = X.hubbed(null);
   for (const [name, inp] of Object.entries(lv)) {
     const c = compose(inp);
     const m = Model.modelOf(inp, 'desktop', null);
-    const px = Model.proxiesOf(m, (t) => t.height, inp.reliefAmp).index.items.filter((p) => p.target.kind === 'hub').map((p) => p.target.key).sort();
+    const px = Model.proxiesOf(m, (t) => t.height, inp.reliefAmp).index.items.filter((p) => p.target.kind === 'hub' || p.target.kind === 'start').map((p) => (p.target.kind === 'start' ? '~start' : p.target.key)).sort();
     const want = inp.hubs.filter((h) => h.pick).map((h) => h.key).sort();
     check(`hubs ${name}: ${inp.hubs.length} shown, drawn (${kitTotal(c, 'hubs')} instances), every shown hub pickable (${px.length})`, inp.hubs.length > 0 && kitTotal(c, 'hubs') > 0 && JSON.stringify(px) === JSON.stringify(want));
     const onHub = inp.labs.filter((l) => l.hub !== undefined).length, free = inp.labs.length - onHub;
@@ -278,7 +278,7 @@ for (const [name, inp] of Object.entries(stLv)) {
     check(`budget ${name}/${lv}/${tier}: ${c.triangles} triangles in ${c.calls} meshes (≤ 300 000), hubs ${kitTotal(c, 'hubs')} instances`, c.triangles <= 300000);
   }
   console.log(`info triangles: ${rows.join(' · ')}`);
-  if (process.env.BUDGET_DETAIL === '1') { const c = compose(levelsOf(plain.s600).leaf); const by = {}; for (const x of c.meshes) by[x.kit + ' ' + x.tris + 'x' + x.count] = x.total; console.log(Object.entries(by).sort((p, q) => q[1] - p[1]).slice(0, 12)); }
+  if (process.env.BUDGET_DETAIL === '1') { const c = compose(levelsOf(plain.s600).leaf); const by = {}; for (const x of c.meshes) by[x.kit] = (by[x.kit] ?? 0) + x.total; console.log(Object.entries(by).sort((p, q) => q[1] - p[1]).slice(0, 12)); }
 }
 
 /* -- 5. The shield of an attack ------------------------------------------------------------------------------------------------ */

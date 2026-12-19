@@ -126,7 +126,7 @@ function rowRuns(pts) {
     const c = ext(a, b, dab, ang(a, b));
     if (c === undefined) continue;
     const d = ext(b, c, dab, ang(a, b));
-    if (d !== undefined) runs += 1;
+    if (d !== undefined) { runs += 1; if (process.env.SPACING_DIAG === '1') console.log('diag run', [a, b, c, d].map((k) => pts[k].map(Math.round).join(',')).join(' → '), 'step', dab.toFixed(1)); }
   }
   return runs;
 }
@@ -207,8 +207,10 @@ check('determinism: two fresh builds → the same places (86 and 600)', [pack(IS
   const depth = new Map(cH.rin.towers.map((t) => [t.id, t.depth]));
   const towers = [...iH.map.towers.values()].map((t) => ({ id: t.id, leaf: t.leaf, depth: depth.get(t.id) }));
   const cellR = RG.CELL * S * 0.95;
-  const a = PL.placeTowers({ towers, edges: iH.map.edges, leaves: leafOf(leafList), cellR });
-  const b = PL.placeTowers({ towers: [...towers].reverse(), edges: [...iH.map.edges].reverse(), leaves: leafOf([...leafList].reverse()), cellR });
+  /* Round 3: the island passes its hub clearings (every world has hubs); the same clearings here, in both orders. */
+  const clearings = [...iH.hubs.values()].map((h) => ({ x: h.x, y: h.y, r: h.clear }));
+  const a = PL.placeTowers({ towers, edges: iH.map.edges, leaves: leafOf(leafList), cellR, clearings });
+  const b = PL.placeTowers({ towers: [...towers].reverse(), edges: [...iH.map.edges].reverse(), leaves: leafOf([...leafList].reverse()), cellR, clearings: [...clearings].reverse() });
   const packP = (r) => JSON.stringify([...r.pos].sort((x, y) => (x[0] < y[0] ? -1 : 1)));
   check('determinism: the placement does not depend on the order of its input (and equals the island\'s)', [packP(a) === packP(b), packP(a) === pack(iH)], [true, true]);
 }
@@ -228,6 +230,22 @@ check('hash: bumped (rg-island-5 since round 4: fields; old caches never return 
   const cellsA = new Map(iH.map.cells.map((c) => [`${c.q},${c.r}`, c.path.join('/')]));
   const cellsChanged = plain.map.cells.filter((c) => cellsA.get(`${c.q},${c.r}`) !== c.path.join('/')).length;
   console.log(`info stability (86 + 5): territory cells changed ${cellsChanged}/${plain.map.cells.length}; hash only — median move ${median(m1).toFixed(1)}, max ${Math.max(...m1).toFixed(1)}, unmoved ${still(m1)}/${m1.length}, more than 4 cells ${farOf(m1)}; with previous — median ${median(m2).toFixed(1)}, max ${Math.max(...m2).toFixed(1)}, unmoved ${still(m2)}/${m2.length}, more than 4 cells ${farOf(m2)}`);
+  if (process.env.SPACING_DIAG === '1') {
+    const S = IS.SCALE, cellR = RG.CELL * S * 0.95;
+    const inputOf = (isl, w, clear) => {
+      const leaves = new Map([...isl.map.nodes.values()].filter((nd) => nd.children.length === 0).map((nd) => [nd.key, { key: nd.key, rings: isl.areas.get(nd.key).placeRings, entry: [nd.entry[0] * S, nd.entry[1] * S], deep: isl.areas.get(nd.key).at,
+        cells: isl.map.cells.filter((c) => c.path[c.path.length - 1] === nd.key).map((c) => { const [x, y] = RG.cellXY(c.q, c.r); return [x * S, y * S]; }) }]));
+      const depth = new Map(w.rin.towers.map((t) => [t.id, t.depth]));
+      return { towers: [...isl.map.towers.values()].map((t) => ({ id: t.id, leaf: t.leaf, depth: depth.get(t.id) })), edges: isl.map.edges, leaves, cellR, ...(clear ? { clearings: [...isl.hubs.values()].map((h) => ({ x: h.x, y: h.y, r: h.clear })) } : {}) };
+    };
+    for (const clear of [false, true]) {
+      const p0 = PL.placeTowers(inputOf(iH, cH, clear)), p1 = PL.placeTowers(inputOf(plain, grown, clear));
+      const mm = [...iH.pos.keys()].map((id) => Math.hypot(p0.pos.get(id)[0] - p1.pos.get(id)[0], p0.pos.get(id)[1] - p1.pos.get(id)[1]));
+      console.log(`diag clearings=${clear}: far ${farOf(mm)}/${mm.length}`);
+    }
+    const hm = [...iH.hubs].map(([k, h]) => { const u = plain.hubs.get(k); return u === undefined ? -1 : Math.hypot(h.x - u.x, h.y - u.y); });
+    console.log('diag hubs moved > 4 cells', hm.filter((d) => d > far).length, '/', hm.length, 'missing', hm.filter((d) => d < 0).length, 'clear r', [...iH.hubs.values()].map((h) => Math.round(h.clear)).join(','));
+  }
   const slotFar = [...iH.map.towers].filter(([id, t]) => { const u = plain.map.towers.get(id); return Math.hypot(t.x - u.x, t.y - u.y) * IS.SCALE > far; }).length;
   truth('stability (island, hash only): five towers added — the placement adds little to the territories\' own change (towers moved more than 4 cells ≤ the hex slots\' + 10 %)',
     farOf(m1) <= slotFar + Math.ceil(m1.length / 10), `${farOf(m1)}/${m1.length} placed, ${slotFar}/${m1.length} hex slots (rgBuild, unchanged)`);

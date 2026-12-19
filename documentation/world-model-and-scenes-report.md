@@ -743,3 +743,106 @@ no flooding).
 - Keyboard tower stepping does not exist, so there was nothing to restrict.
 - Out-of-focus regions stay quiet, as in round 2. Not-won fields are pale but keep their hue.
 - Far away at grazing angles, lines fade out by design.
+
+## Round 3 part B (2026-12-19): hubs, the station look, labels, outline, constant heights
+
+### What was built
+- **Hubs in every world with regions.** Every region and sub-region gets a hub, plus the world hub (Start). The assignment is deterministic; `rgHints.hubsWanted` was removed and `rgIsland` makes the hub plan whenever the map has nodes. A hub is drawn as a plaza with rings, a progress ring, and a core that brightens as the region is won.
+  - Satellites stand in fixed slots: lab, story, path, lesson, intro.
+  - Spokes to the region's towers appear only while the hub is focused.
+  - A hub is pickable at its own level; tapping it opens the RegionPanel.
+  - A story that crosses regions routes hub to hub.
+  - A pinned building that does not fit gets a relaxed second try inside its own leaf.
+- **Hub shape per rank** (`regions/hubShape.ts`, `HubLegend.tsx`): the rank is counted from the bottom, with leaf = 0.
+  - Ranks 0–5 are triangle … octagon; ranks 6–9 are a circle with 5–8 rings; the world hub is an 8-point star.
+  - The same shapes are used in 2D (`drawHubs`) and 3D (hub tiers).
+  - A legend shows the shapes with t() texts.
+- **Station look** (`mapHints.look === "station"`):
+  - Dark ground with a hex lattice, contours and low relief.
+  - No trees, figures, fortresses or campfires.
+  - Hex glass towers whose light shows their state; thin octilinear traces; a gold diamond for the learner.
+  - Orbs for helpers and red hex sentinels for defenders.
+  - A light variant (inverted lightness).
+  - Region tints of at most 14 %.
+  - An attack shield of N segments, wired from `AttackRun`/`RegionPlay` `onAnswer` through `MapView.shieldLog` to `MapStage shields`: a right answer breaks a segment with cyan shards, a wrong one flickers red, and the ring turns solid when the tower is won.
+- **One label, next to the pointer** (`regions/rgTip.ts`):
+  - All canvas and 3D placed names were removed; the only label is `.rg-hint`.
+  - It sits at the pointer + 14 px, flipped inside the viewport; on touch it sits 18 px above the finger.
+  - It moves by transform (no reflow) and fades in over 150 ms.
+  - A target switches only after 80 ms (`TipSwitch`); a tap forces the switch.
+  - First tap = label, second tap = select.
+- **Hover outline** (`regions/rgOutline.ts`): the border is built from the round-4 arcs with exactly one side inside the hovered unit.
+  - The unit is the region, the hub's region, or the tower's field.
+  - It is drawn once (2D `drawOutline`; 3D one ribbon set, rank 30, 1.2 width + casing) and fades in and out over 120 ms.
+  - It uses the same switch as the tooltip.
+- **Constant heights:** one relief amplitude per world; every tower is at FULL height at every focus level; pads come from the island (`padsAt`), not from the focus.
+- **Budget:** off-screen tower instances are culled with viewProj, and the tower LOD thresholds moved from 5/22 px to 9/26 px. Kits sit in named groups (blobs, towers, …, station).
+
+### Decisions (rejected alternative)
+- **Pointer tooltip** instead of placed labels with fade (built first, then dropped by the owner's rule "exactly one label"). Its fade helpers were removed from rgDraw.
+- **Hubs in every world, deterministic** instead of hubs only on request (part A). The fingerprints changed for that reason: the pinned values in `app-wm-map-check`, and `app-wm-station-base.json` was re-taken. Changed expectations:
+  - Anchors stand on hub slots.
+  - Route points may be hubs.
+  - ep1 is a gate on `~start`.
+  - Level 0 shows only hub satellites.
+  - Free labs at level 2 are low buildings.
+- **Constant heights and static pads** instead of per-level amplitude, massif and tower heights. Full towers everywhere pushed the 600-tower budget to 422k triangles; this was fixed with frustum culling plus the LOD change, instead of lowering the far towers again.
+- **Hub shape keyed to the rank from the bottom** instead of fixed shapes per named level from the top: a leaf hub looks the same in every world. Rejected as well: wider polygons, and more than 9 ranks of rings. The plaza scales only inside today's plaza (sizeK ≤ 1), so clearings are unchanged.
+- **Outline from the arc graph** instead of a stencil or a blurred region mask: there is no double line where two cells of one unit meet.
+
+### Measurements (Node fake renderer; frame times from the harness `wmdebug`, Edge swiftshader, 1280×800)
+
+| World | Triangles | Frame |
+|---|---|---|
+| s600, desktop | island 219k, top 259k, leaf 210k, tower 211k (< 300k) | |
+| s600, phone | 122–163k | |
+| Station s600 | ~117–130k desktop, ~62–71k phone | |
+| Chemia, far | before 135k / after 133k | 1.2 / 2.0 ms moving |
+| Chemia, group | before 134k / after 136k | |
+| Chemia, region | before 149k / after 146k | |
+| Station, far | 116k | 1.5 ms moving |
+| Station, region | 127k | |
+
+- Draw calls in Chemia went from 43 to 50 (hubs and outline).
+
+### Checks
+- tsc: clean.
+- Passing:
+
+| Check | Result |
+|---|---|
+| `app-wm-station-check` | 79/79 |
+| `app-wm-tip-check` (new) | 17/17 |
+| `app-wm-hubshape-check` (new) | 25/25 |
+| `app-wm-map-check` | 200/200 |
+| `app-wm-layers-check` | passes |
+
+- `app-wm-station-check` covers no station meshes in normal worlds, pinned fingerprints, hubs per level, slot order, pickable hubs, no tree/figure meshes in station, light states, octilinear traces, the light variant, the budget with hubs, shields, and hub→hub routes.
+- `app-wm-3d-check`: 215/215. It includes the new check that heights are the same for focus island/group/leaf: worst Δ 0.
+- `app-wm-spacing-check`: 33/33 (600-tower placement median ~75 ms, was 110–126 ms).
+- `npm run app:i18n`: hard-coded text left 1.
+- `check.mjs --no-types wm regions world map`: 36/38; only `app-wm-guide` and `app-good-world` fail (pre-existing).
+
+### Screenshots (`documentation/world-map/round3/station/`, synthetic harness only)
+- `before-/after-chemia-{far,group,region-hub}.png`
+- `station-far.png`, `station-region-hub.png`, `station-light.png`, `station-attack.png`
+- `hover-label.png`: one tooltip, key `region:h:2`, at 552,375 for the pointer at 538,361, with the region outline lit.
+- `gospels-hubs-{far,group}-{2d,3d}.png`: a world without hub hints. Far shows 5 hubs; inside h:0 it shows 6 (its 4 parts, itself, and Start).
+
+### Fixes after the first hand-back (same day)
+- **Determinism.** `app-wm-spacing-check` rebuilt the placement without the hub clearings that the island passes, so it compared two different inputs; nothing in the placement depended on order. The check now passes the island's clearings, in both orders.
+- **Stability.** A site rejected inside a clearing while the blue noise was drawn freed room for its neighbours, so a hub that moved changed the sites all around it. Clearings now remove sites only after the blue noise is drawn.
+  - With and without clearings the far moves are now 30/86 and 25/86 (before: 35/86). The limit is 21 hex slots + 9 = 30, kept as it was.
+  - The row fixer misses neighbours up to 2.2 site spacings away (was 1.7), and one more row pass runs after the final rounds. If both side moves of the third tower are blocked, the fourth tower moves instead.
+- **Time.** Clearings sit in a point grid, so a point checks only the clearings near it (600 towers: ~75 ms, limit 100 ms kept).
+- **Pads (`m3Terrain.terrainOf`).** Two pads whose flat discs overlapped while their footprints were apart kept a few percent of each other's height, a step of up to 4.6 units on slopes. Two changes fix it:
+  - Footprints closer than 3 grid steps (was 2.1) share one terrace.
+  - Within its footprint plus 1–1.5 steps a pad alone decides the height.
+  - Worst step is now < 0.05, and the fine patch is flat too. The threshold is unchanged.
+- **Keyboard.** Keyboard focus on the map (2D canvas; the 3D canvas is now `tabIndex=0`) shows the one tooltip for the chosen tower, else the focused region's hub, else Start. Leaving the map or using the pointer hides it.
+  - Checked in the harness: one `.rg-hint` with key `start:` in both 2D and 3D, and none after blur.
+- **Hints.** `AttackRun` reports `onAnswer(tower, right, hinted)` from the answer's `hints`, and `MapView` logs a `hint` event before the result, so the shield flickers amber.
+- **Fingerprints re-taken** for these placement and terrain changes: `app-wm-map-check` (pinned values) and `app-wm-station-base.json`.
+
+### Not finished
+- Keyboard focus shows the tooltip but does not step from tower to tower; arrows still pan the map.

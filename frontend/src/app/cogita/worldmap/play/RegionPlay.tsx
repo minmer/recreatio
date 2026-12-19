@@ -36,7 +36,8 @@ export interface RegionPlayProps {
   /** r8 Part 1: what is showing — the panel, the self-rating, the questions (the whole stage), the result (a docked sheet). */
   readonly onMode?: (mode: PlayMode) => void;
   /** Round 3 part B: every answer of an attack or battle (the map's shield). */
-  readonly onAnswer?: (tower: string, right: boolean) => void;
+  /** Each answer of an attack (2026-12-19: `hinted` — a hint was used; the map's shield flickers amber). */
+  readonly onAnswer?: (tower: string, right: boolean, hinted?: boolean) => void;
 }
 
 export type PlayMode = 'panel' | 'self' | 'run' | 'result';

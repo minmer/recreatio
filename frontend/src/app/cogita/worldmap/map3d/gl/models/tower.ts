@@ -230,7 +230,7 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
   return {
     group,
     /** `view`: the eye (three.js space) and world units per px per unit distance — picks each tower's LOD step (none: middle). */
-    update(list: readonly TowerDraw[], pal: M3Palette, level: M3Level, view?: { readonly eye: readonly number[]; readonly pxK: number }, station?: StationTowers | null): void {
+    update(list: readonly TowerDraw[], pal: M3Palette, level: M3Level, view?: { readonly eye: readonly number[]; readonly pxK: number; readonly viewProj?: ArrayLike<number> }, station?: StationTowers | null): void {
       if (station != null) { updateStation(list, pal, level, station); return; }
       sBody.commit(0); sPlate.commit(0); sRing.commit(0); sMark.commit(0);
       if (pal.key !== palKey) {
@@ -242,11 +242,23 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
         ringU.uLit.value = rgb01(pal.lit);
         ringU.uFaint.value = rgb01(ringFaint(pal));
       }
+      /* 2026-12-19: every tower stands at full height at every focus (owner) — towers outside the view are not drawn at all (-1). */
+      const offScreen = (d: TowerDraw): boolean => {
+        const P = view?.viewProj;
+        if (P === undefined) return false;
+        const x = d.t.x, y = d.foot + d.h * 0.5, z = -d.t.y;
+        const cx = P[0]! * x + P[4]! * y + P[8]! * z + P[12]!, cy = P[1]! * x + P[5]! * y + P[9]! * z + P[13]!, cw = P[3]! * x + P[7]! * y + P[11]! * z + P[15]!;
+        if (cw <= 0) return true;
+        const m = 1.15 + (d.t.r + d.h) / Math.max(1, cw) * 1.2;
+        return Math.abs(cx / cw) > m || Math.abs(cy / cw) > m;
+      };
       const stepOf = (d: TowerDraw): number => {
+        if (offScreen(d)) return -1;
         if (view === undefined) return 1;
         const e = view.eye, dist = Math.hypot(d.t.x - e[0]!, d.foot + d.h * 0.5 - e[1]!, -d.t.y - e[2]!);
         const rpx = d.t.r / (Math.max(1, dist) * view.pxK);
-        return rpx < 5 ? 0 : rpx < 22 ? 1 : 2;
+        /* 2026-12-19: every tower stands at full height at every focus (owner) — the far step holds longer (was 5 / 22 px). */
+        return rpx < 9 ? 0 : rpx < 26 ? 1 : 2;
       };
       const steps = list.map(stepOf);
       for (let q = 0; q < lods.length; q += 1) {
@@ -257,6 +269,7 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
       flag.ensure(list.length); mark.ensure(list.length);
       let nf = 0, nm = 0;
       list.forEach((d, di) => {
+        if (steps[di]! < 0) return;
         const t = d.t, L = lods[steps[di]!]!, body = L.body, plate = L.plate, cap = L.cap, ring = L.ring;
         let { nb, np, nc, nr } = L;
         const h = Math.max(0.3, d.h);

@@ -4,7 +4,9 @@
  * the embedded, the full page and the full screen is the real one. Bundled by esbuild into a temp folder by the check; never shipped.
  * Synthetic worlds only (`wmFixtures.ts`: chemiaShaped or a generated 600-tower world) — no real data, no network.
  *
- * Query: n=86|600 (w=gospels: the Gospels-shaped world, 117 towers), mode=embedded|page|screen, fs=0 (no Fullscreen API: "screen" must fall back to "page"), seed=<share known>.
+ * Query: n=86|600 (w=gospels: the Gospels-shaped world, 117 towers; w=hubs / w=station: the round-3 hub world, 4 groups of 14 regions,
+ * labs, stories and a path — station: its look), mode=embedded|page|screen, fs=0 (no Fullscreen API: "screen" must fall back to "page"),
+ * seed=<share known>, light=day|light|dark (the map's light), at=<region key> (focus at start), shield=<tower> (an attack's answers there).
  * `window.__h` is the check's hand: the map's handle, the learner, and `ready()`.
  */
 import { createRoot } from 'react-dom/client';
@@ -26,7 +28,7 @@ import { layersOf, routesInput } from '../../src/app/cogita/worldmap/regions/rgL
 import { lineColours } from '../../src/app/cogita/worldmap/wmColors';
 import { readMapHints } from '../../src/app/cogita/worldmap/regions/rgHints';
 import { storyLines } from '../../src/app/cogita/worldmap/regions/rgLenses';
-import { chemiaShaped, fakeLearner, generatedWorld, gospelsShaped, type ChemiaWorld } from '../../src/app/cogita/worldmap/wmFixtures';
+import { chemiaHubs, chemiaShaped, fakeLearner, generatedWorld, gospelsShaped, type ChemiaWorld } from '../../src/app/cogita/worldmap/wmFixtures';
 import { readWorld } from '../../src/app/cogita/worldmap/wmGraph';
 import { linesOf } from '../../src/app/cogita/worldmap/wmLines';
 import { stateOf } from '../../src/app/cogita/worldmap/wmState';
@@ -40,6 +42,7 @@ class Catch extends Component<{ children: ReactNode }, { e: string | null }> {
 
 const q = new URLSearchParams(location.search);
 const NP = Number(q.get('n') ?? 86);
+try { if (q.get('light') !== null) localStorage.setItem('cg-wm-light', q.get('light')!); else localStorage.removeItem('cg-wm-light'); } catch { /* no storage */ }
 
 /** A generated world with an area hierarchy (for 600 towers). */
 function generated(n: number): ChemiaWorld {
@@ -58,13 +61,14 @@ function generated(n: number): ChemiaWorld {
   return { world: { ...raw, entries: [...entries, ...areas] } as never, areas: areas as never, mapHints: null };
 }
 
-function dataOf(chem: ChemiaWorld) {
+type Things = { labs?: unknown; episodes?: unknown; paths?: unknown };
+function dataOf(chem: ChemiaWorld, things: Things = {}) {
   const input = chem.world;
   const world = readWorld(input);
   const lines = linesOf(world, input.flows);
   const known = Object.fromEntries([...world.cards.keys()].slice(0, Math.round(world.cards.size * 0.45)).map((k, i) => [k, i % 7 === 0 ? 0.6 : 3]));
   const state = stateOf(world, lines, fakeLearner({ knowness: known }), { levels: 3, knownShare: 0.8 });
-  const layerInput = { hints: readMapHints(chem.mapHints), isTower: (id: string) => world.places.has(id), needs: (id: string) => world.places.get(id)?.needs ?? [], episodes: [], labs: [], paths: [], lessons: [] };
+  const layerInput = { hints: readMapHints(chem.mapHints), isTower: (id: string) => world.places.has(id), needs: (id: string) => world.places.get(id)?.needs ?? [], episodes: [], labs: [], paths: [], lessons: [], ...things };
   const uni = routesInput(layerInput as never);
   const layers = layersOf(uni.input);
   const island = islandOf(world, lines, rgInputOf(world, () => undefined, layerInput.hints), islandAnchors(layers));
@@ -133,7 +137,8 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
   const mapView = createElement(MapView, {
     ref: mapRef, key: 'mv', model, play, data: d.data as never, world: d.world, lines: d.lines, state, t, nameOf: (id: string) => d.labels.get(id) ?? id,
     lineColour: lineColours(d.lines, 'light'), pillarWidth: 1, heightScale: 1, worldName: 'Chemia (syntetyczna)', buttons, canLearn: true, act, explore: null, goal: null, levels: 2,
-    mapCheck: q.get('check') === '1', under: null, initial: { legend: false }, corner: full === null ? createElement(FullButtons, { enter, t }) : null,
+    mapCheck: q.get('check') === '1', under: null,
+    initial: { legend: false, ...(q.get('at') === null ? {} : { at: q.get('at') }), ...(q.get('shield') === null ? {} : { shields: [{ tower: q.get('shield'), events: ['right', 'wrong', 'right', 'right'] }] }) }, corner: full === null ? createElement(FullButtons, { enter, t }) : null,
     onLayer: (l: unknown) => { (H.__h as { layer?: unknown }).layer = l; }
   } as never);
   /* The host's structure (WorldLandscape.tsx): one wrapper in every mode, so the map is never remounted by a mode change. */
@@ -166,7 +171,11 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
 }
 
 function App() {
-  const [d] = useState(() => dataOf(q.get('w') === 'gospels' ? gospelsShaped() : NP === 86 ? chemiaShaped({ hints: q.get('hints') !== '0' }) : generated(NP)));
+  const [d] = useState(() => {
+    const w = q.get('w');
+    if (w === 'hubs' || w === 'station') { const c = chemiaHubs({ look: w === 'station' ? 'station' : null }); return dataOf({ world: c.world, areas: [] as never, mapHints: c.mapHints } as never, { labs: c.labs, episodes: c.episodes, paths: c.paths }); }
+    return dataOf(w === 'gospels' ? gospelsShaped() : NP === 86 ? chemiaShaped({ hints: q.get('hints') !== '0' }) : generated(NP));
+  });
   useEffect(() => { document.documentElement.dataset.mode = q.get('dark') === '1' ? 'dark' : 'light'; }, []);
   return createElement(Host, { d });
 }

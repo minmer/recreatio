@@ -113,7 +113,7 @@ export interface MapViewProps {
   /** The way card of a running navigation (the map's own). */
   readonly under: ReactNode;
   /** Where the view opens (default: the world, lens "map") — for static renders in checks. */
-  readonly initial?: { readonly at?: string; readonly lens?: Lens; readonly choice?: string; readonly regionPanel?: boolean; readonly tower?: string; readonly lead?: boolean; readonly item?: LayerItem; readonly hint?: RgTarget; readonly legend?: boolean };
+  readonly initial?: { readonly at?: string; readonly lens?: Lens; readonly choice?: string; readonly regionPanel?: boolean; readonly tower?: string; readonly lead?: boolean; readonly item?: LayerItem; readonly hint?: RgTarget; readonly legend?: boolean; readonly shields?: readonly { readonly tower: string; readonly events: readonly ('right' | 'wrong' | 'hint')[] }[] };
   /** Round 5: a question's "time" (1 by default) by card key — the minutes of a battle. */
   readonly cardTime?: (card: string) => number;
   /**
@@ -252,7 +252,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const tip = useRef(new TipSwitch());
   const tipWait = useRef(0);
   /* Round 3 part B: the answers of the attack running now, per tower (the station look draws them as a shield on the map). */
-  const [shieldLog, setShieldLog] = useState<ReadonlyMap<string, readonly ('right' | 'wrong')[]>>(() => new Map());
+  const [shieldLog, setShieldLog] = useState<ReadonlyMap<string, readonly ('right' | 'wrong' | 'hint')[]>>(() => new Map((p.initial?.shields ?? []).map((x) => [x.tower, x.events] as const)));
   const [legendOpen, setLegendOpen] = useState<'auto' | 'open' | null>(() => {
     if (p.initial?.legend !== undefined) return p.initial.legend ? 'open' : null;
     if (legendShownOnce) return null;
@@ -883,6 +883,33 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     ptr.current = { x: e.clientX - rc.left, y: e.clientY - rc.top, touch: e.pointerType !== 'mouse' };
     placeTip(tipEl.current, hintRef.current);
   };
+  /*
+    2026-12-19 (owner, accessibility): keyboard focus on the map shows the tooltip too — of what the keyboard stands on: the chosen
+    tower, else the focused region's hub, else Start — beside the middle of the map (the same one label; leaving the map hides it).
+  */
+  const kbdTip = useRef(false);
+  const kbdTarget = (): RgTarget => (tower !== null ? { kind: 'tower', id: tower } : at !== null ? { kind: 'hub', key: at } : { kind: 'start' });
+  const showKbdTip = (stage: HTMLElement, el: HTMLElement) => {
+    const rc = stage.getBoundingClientRect(), ec = el.getBoundingClientRect();
+    const x = ec.left - rc.left + ec.width / 2, y = ec.top - rc.top + ec.height / 2;
+    ptr.current = { x, y, touch: false };
+    kbdTip.current = true;
+    showHint(kbdTarget(), [x - 1, y - 1, x + 1, y + 1], true);
+  };
+  const onStageFocus = (e: React.FocusEvent<HTMLDivElement>) => {
+    const el = e.target as HTMLElement;
+    if (el.tagName !== 'CANVAS' || !el.matches(':focus-visible')) return;
+    showKbdTip(e.currentTarget, el);
+  };
+  const onStageBlur = (e: React.FocusEvent<HTMLDivElement>) => {
+    if (!kbdTip.current || e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    kbdTip.current = false;
+    showHint(null, null, true);
+  };
+  useEffect(() => {
+    const el = document.activeElement as HTMLElement | null, stage = stageRef.current;
+    if (kbdTip.current && el !== null && stage !== null && el.tagName === 'CANVAS' && stage.contains(el)) showKbdTip(stage, el);
+  }, [at, tower]); // eslint-disable-line react-hooks/exhaustive-deps
   /** What a click (or a second tap) does: the panel of the thing — the same functions as before. */
   const act = (tg: RgTarget | null) => {
     if (tg === null) return;
@@ -1067,7 +1094,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     <RegionPlay key={`${key}:${autoAttack === key ? 'a' : 'p'}`} model={mdl} region={key} nameOf={playName} hideName peek={peek} onMode={onPlayMode} learner={p.play.learner} cardsByGroup={p.play.cardsByGroup}
       {...(p.play.lang === undefined ? {} : { lang: p.play.lang })} {...(autoAttack === key ? { start: 'attack' as const } : {})}
       onTrain={p.play.onTrain} onClose={() => { setAutoAttack(null); setShieldLog(new Map()); }}
-      onAnswer={(tw, right) => setShieldLog((m) => new Map(m).set(tw, [...(m.get(tw) ?? []), right ? 'right' : 'wrong'])) } />
+      onAnswer={(tw, right, hinted) => setShieldLog((m) => new Map(m).set(tw, [...(m.get(tw) ?? []), ...(hinted === true ? ['hint' as const] : []), right ? 'right' as const : 'wrong' as const])) } />
   ));
   const stories = useMemo((): StoryOffer[] => layers.stories.map((x) => ({ story: x.id, ...(x.progress?.at === undefined ? {} : { part: x.progress.at }), needs: x.required, done: x.progress?.done === true })), [layers]);
   const sitBar = mdl === null || p.play == null || !p.canLearn ? null : (
@@ -1337,7 +1364,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
 
   return (
     <div className="rg-map" data-rg-map="" data-rg-regions={map.regions.length} data-rg-sources={map.sources.join(' ')} data-rg-hash={island.hash}>
-      <div ref={stageRef} onPointerMove={onStagePointer} onPointerDown={onStagePointer} className={`rg-stage${narrow ? ' is-narrow' : ' is-wide'}${p.compact === true ? ' is-compact' : ''}`} data-rg-focus={at ?? ''} data-rg-item={itemKey} data-rg-focus-level={level} data-rg-layout={narrow ? 'narrow' : 'wide'}>
+      <div ref={stageRef} onPointerMove={onStagePointer} onPointerDown={(e) => { kbdTip.current = false; onStagePointer(e); }} onFocus={onStageFocus} onBlur={onStageBlur} className={`rg-stage${narrow ? ' is-narrow' : ' is-wide'}${p.compact === true ? ' is-compact' : ''}`} data-rg-focus={at ?? ''} data-rg-item={itemKey} data-rg-focus-level={level} data-rg-layout={narrow ? 'narrow' : 'wide'}>
         <div className="rg-pillars" data-rg-pillars="" data-rg-towers={map.towers.size}>
           <MapStage ref={pillars} scene={scene} pillarWidth={p.pillarWidth} heightScale={p.heightScale} t={t} island={island} focusRegion={at} labInfo={labInfo} onShown={setShown}
             regions={layer} outline={outline} shields={shields} chosen={tower} goal={p.goal} focus={focus} route={route} faint={faint} lit={stageSet ?? p.modeLit ?? null}

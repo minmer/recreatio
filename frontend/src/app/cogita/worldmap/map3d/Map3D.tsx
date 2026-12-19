@@ -954,7 +954,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
 
   return (
     <div ref={stage} className={`m3-stage${className === undefined ? '' : ` ${className}`}`} data-m3-tier={tierRef.current}>
-      <canvas ref={glCanvas} className="m3-gl" role="img" aria-label={t('cogitaMap3d.map')} />
+      <canvas ref={glCanvas} className="m3-gl" role="img" tabIndex={0} aria-label={t('cogitaMap3d.map')} />
       <canvas
         ref={overlay} className="m3-overlay" aria-hidden="true"
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={onPointerLeave}

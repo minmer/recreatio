@@ -395,8 +395,8 @@ export function terrainOf(g: LandGrid, reliefGrid: M3Relief | null, feetDiscs: r
    * blend rings reach into each other), so they are mixed, not applied one after the other: every cell takes the strongest weight
    * W = max w towards a mean of the pads' centre heights weighted ω = w⁴ / (1 − w) · (foot / (d + foot))⁸ — a pad's flat disc
    * (w = 1) wins over any neighbour's ring, two flat discs split by the nearer footprint, and the mix stays continuous where rings
-   * meet. Things standing closer than their footprints plus ~2 grid steps cannot both be flat at different heights on this grid:
-   * they share one terrace (the mean of their centre heights). */
+   * meet. Things standing closer than their footprints plus ~3 grid steps cannot both be flat at different heights on this grid:
+   * they share one terrace (the mean of their centre heights); 2026-12-19: closer than footprints + 3 steps. */
   if (pads.length > 0) {
     const b0 = base.slice(), r0 = relief.slice(), m0 = massif.slice();
     const W = new Float32Array(n), sw = new Float64Array(n), sb = new Float64Array(n), sr = new Float64Array(n), sm = new Float64Array(n);
@@ -404,7 +404,7 @@ export function terrainOf(g: LandGrid, reliefGrid: M3Relief | null, feetDiscs: r
     const root = (i: number): number => { while (up[i] !== i) { up[i] = up[up[i]!]!; i = up[i]!; } return i; };
     for (let a = 0; a < P; a += 1) for (let b = a + 1; b < P; b += 1) {
       const pa = pads[a]!, pb = pads[b]!;
-      if (Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) < pa[4] + pb[4] + step * 2.1) up[root(a)] = root(b);
+      if (Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) < pa[4] + pb[4] + step * 3) up[root(a)] = root(b);
     }
     const cs = new Float64Array(P * 4);
     pads.forEach((p, i) => {
@@ -422,7 +422,11 @@ export function terrainOf(g: LandGrid, reliefGrid: M3Relief | null, feetDiscs: r
         if (dd >= R) continue;
         const w = 1 - smooth(p[2], R, dd);
         if (!(w > 0)) continue;
-        const k = j * nx + i, near = p[4] / (dd + p[4]), om = ((w * w * w * w) / (1 - w + 1e-7)) * near ** 8;
+        /* 2026-12-19: within its footprint (+ 1–1.5 grid steps, smoothly) a pad alone decides — two pads whose flat discs overlap but
+         * whose footprints are apart kept a few % of each other there, a step of several units on steep ground. Footprints closer than
+         * 3 steps share one terrace (above), so these zones never overlap. */
+        const own = 1 + 1e6 * (1 - smooth(p[4] + step, p[4] + 1.5 * step, dd));
+        const k = j * nx + i, near = p[4] / (dd + p[4]), om = ((w * w * w * w) / (1 - w + 1e-7)) * near ** 8 * own;
         if (w > W[k]!) W[k] = w;
         sw[k] += om; sb[k] += om * cb; sr[k] += om * cr; sm[k] += om * cm;
       }

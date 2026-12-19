@@ -193,10 +193,16 @@ export function placeTowers(input: PlaceInput): PlaceResult {
   for (const k of leafKeys) terr.set(k, new Territory(input.leaves.get(k)!.rings));
 
   const clearings = input.clearings ?? [];
-  const inClearing = (x: number, y: number): boolean => clearings.some((c) => (x - c.x) ** 2 + (y - c.y) ** 2 < c.r * c.r);
+  /* Clearings in a grid (sized by the widest one): a point asks only the clearings around it, in their input order. */
+  const clearGrid = new PointGrid(Math.max(1, ...clearings.map((c) => c.r)));
+  clearings.forEach((c, k) => clearGrid.add(k, c.x, c.y));
+  const clearBuf: number[] = [];
+  const clearNear = (x: number, y: number): number[] => clearGrid.near(x, y, clearBuf).sort((p, q) => p - q);
+  const inClearing = (x: number, y: number): boolean => { for (const k of clearNear(x, y)) { const c = clearings[k]!; if ((x - c.x) ** 2 + (y - c.y) ** 2 < c.r * c.r) return true; } return false; };
   /** Pushes a tower out of every clearing it stands in (along the line from the clearing's centre). */
   const leaveClearings = (i: number): void => {
-    for (const c of clearings) {
+    for (const k of [...clearNear(xs[i]!, ys[i]!)]) {
+      const c = clearings[k]!;
       const dx = xs[i]! - c.x, dy = ys[i]! - c.y, d = Math.hypot(dx, dy);
       if (d >= c.r) continue;
       const a = d < 1e-6 ? hash01(`rg-clear|${list[i]!.id}`) * Math.PI * 2 : Math.atan2(dy, dx);
@@ -221,13 +227,22 @@ export function placeTowers(input: PlaceInput): PlaceResult {
   for (const c of cand) {
     let ok = true;
     for (const j of siteGrid.near(c.x, c.y, buf)) if ((sx[j]! - c.x) ** 2 + (sy[j]! - c.y) ** 2 < SITE_D * SITE_D) { ok = false; break; }
-    if (!ok || inClearing(c.x, c.y) || !terr.get(c.leaf)!.holds(c.x, c.y, SITE_MARGIN)) continue;
+    if (!ok || !terr.get(c.leaf)!.holds(c.x, c.y, SITE_MARGIN)) continue;
     const i = sx.length;
     sx.push(c.x); sy.push(c.y); sleaf.push(c.leaf);
     siteGrid.add(i, c.x, c.y);
   }
+  /*
+    Hub clearings only take sites away AFTER the blue noise (never while it is drawn): a site rejected inside a clearing would free
+    room for its neighbours and change the sites all around, so a hub that moves would move towers far from it (spacing check §5).
+  */
   const sitesOf = new Map<string, number[]>();
-  for (let i = 0; i < sx.length; i += 1) { const l = sitesOf.get(sleaf[i]!); if (l === undefined) sitesOf.set(sleaf[i]!, [i]); else l.push(i); }
+  let freeSites = 0;
+  for (let i = 0; i < sx.length; i += 1) {
+    if (clearings.length > 0 && inClearing(sx[i]!, sy[i]!)) continue;
+    freeSites += 1;
+    const l = sitesOf.get(sleaf[i]!); if (l === undefined) sitesOf.set(sleaf[i]!, [i]); else l.push(i);
+  }
 
   /* -- 2. Towers: per region in prerequisite order, the free site nearest what its neighbours ask for ----------------------------- */
   const list = [...input.towers].sort((a, b) => byCode(a.id, b.id));
@@ -400,8 +415,9 @@ export function placeTowers(input: PlaceInput): PlaceResult {
     8 nearest, turning ≤ 8°, length within ±8 %) gets its third tower moved sideways (the side from a hash) when that keeps every rule.
   */
   const turn = (a: number, b: number) => { let d = Math.abs(a - b) % (2 * Math.PI); if (d > Math.PI) d = 2 * Math.PI - d; return d; };
+  const unRow = (): void => {
   for (let pass = 0; pass < 3; pass += 1) {
-    const grid = new PointGrid(SITE_D * 1.7);
+    const grid = new PointGrid(SITE_D * 2.2);
     for (let i = 0; i < n; i += 1) grid.add(i, xs[i]!, ys[i]!);
     const nb: [number, number][][] = [];
     for (let i = 0; i < n; i += 1) {
@@ -416,20 +432,28 @@ export function placeTowers(input: PlaceInput): PlaceResult {
     for (let a = 0; a < n; a += 1) for (const [b, dab] of nb[a]!) {
       const dir = ang(a, b);
       const c = ext(a, b, dab, dir);
-      if (c === undefined || ext(b, c, dab, dir) === undefined) continue;
+      const d4 = c === undefined ? undefined : ext(b, c, dab, dir);
+      if (c === undefined || d4 === undefined) continue;
       const side = mix(a, c, 7) < 0.5 ? 1 : -1;
-      for (const s of [side, -side]) {
-        const ox = xs[c]!, oy = ys[c]!;
-        xs[c] = ox - Math.sin(dir) * dab * 0.2 * s; ys[c] = oy + Math.cos(dir) * dab * 0.2 * s;
-        const T = terr.get(leafOf[c]!);
-        let ok = (T === undefined || T.empty || T.holds(xs[c]!, ys[c]!, MARGIN + 1)) && !inClearing(xs[c]!, ys[c]!);
-        if (ok) for (const j of grid.near(xs[c]!, ys[c]!, near)) if (j !== c && Math.hypot(xs[j]! - xs[c]!, ys[j]! - ys[c]!) < minOf(c, j)) { ok = false; break; }
-        if (ok) { fixed += 1; break; }
-        xs[c] = ox; ys[c] = oy;
+      /* The third tower sideways by a fifth of the step, then by a third; when every move is blocked (e.g. by a hub clearing), the fourth. */
+      let done = false;
+      for (const t of [c, d4]) {
+        for (const s of [side, -side, side * 1.65, -side * 1.65]) {
+          const ox = xs[t]!, oy = ys[t]!;
+          xs[t] = ox - Math.sin(dir) * dab * 0.2 * s; ys[t] = oy + Math.cos(dir) * dab * 0.2 * s;
+          const T = terr.get(leafOf[t]!);
+          let ok = (T === undefined || T.empty || T.holds(xs[t]!, ys[t]!, MARGIN + 1)) && !inClearing(xs[t]!, ys[t]!);
+          if (ok) for (const j of grid.near(xs[t]!, ys[t]!, near)) if (j !== t && Math.hypot(xs[j]! - xs[t]!, ys[j]! - ys[t]!) < minOf(t, j)) { ok = false; break; }
+          if (ok) { fixed += 1; done = true; break; }
+          xs[t] = ox; ys[t] = oy;
+        }
+        if (done) break;
       }
     }
     if (fixed === 0) break;
   }
+  };
+  unRow();
   let closePairs = 0;
   for (let round = 0; round < FINAL_ROUNDS; round += 1) {
     closePairs = separate(1);
@@ -440,6 +464,8 @@ export function placeTowers(input: PlaceInput): PlaceResult {
     }
     if (closePairs === 0 && moved === 0) break;
   }
+  /* The final rounds can line four towers up again: one more row pass (its moves keep every rule). */
+  unRow();
   const pos = new Map<string, [number, number]>();
   for (let i = 0; i < n; i += 1) pos.set(list[i]!.id, [Math.round(xs[i]! * 10) / 10, Math.round(ys[i]! * 10) / 10]);
   /* The residue, measured on the rounded places. */
@@ -455,5 +481,5 @@ export function placeTowers(input: PlaceInput): PlaceResult {
   }
   let inClearings = 0;
   for (let i = 0; i < n; i += 1) if (inClearing(xs[i]!, ys[i]!)) inClearings += 1;
-  return { pos, sites: sx.length, fallback, closePairs, outside, inClearings, ms: now() - t0 };
+  return { pos, sites: freeSites, fallback, closePairs, outside, inClearings, ms: now() - t0 };
 }
