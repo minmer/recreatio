@@ -899,3 +899,53 @@ and amber is kept for hints only. The metrics were taken before the family colou
 - Deep fields that touch the sea end in cliffs; towers right at such a coast stand on column-like pads. A wider shoulder (tried:
   × 1 + 0.5…1.5 × height) lowers those fields below their prerequisites and breaks the staircase, so it was not kept.
 - The 2D map has family colours and dims outside the focus but no plain-terrain texture.
+
+## World loading (2026-12-19)
+
+The world screen (`learn/<base>/swiat`) shows what loads instead of a blank wait. Code: `worldmap/worldLoad.ts` (pure: phases,
+gate, sessions), `worldmap/WorldLoading.tsx` + `worldLoading.css` (the layer, the store and code stand-ins), the gate in
+`WorldLandscape.tsx`. Texts: `locales/*/cogitaWorldLoad.json`.
+
+### Phases (in this order)
+1. **World** — the entries (copy on this device → fetch → opening, counted per 200 rows: `LibraryStore.opening`), then the questions.
+2. **Building the map** — the map's program (lazy chunk), then the world model, regions and island in one synchronous build.
+3. **Your progress** — the answers (counted), then read into the map's model. Says whose: own, a class, or a seat's person.
+4. **Drawing** — the first 2D picture, then the first verified 3D frame (`onDrawn` from MapStage; the only edit in map3d/regions).
+Each phase: waiting / now / done ✓ (with its time) / failed + retry. A bar only with a real fraction; otherwise an indeterminate bar.
+
+### The gate
+The map is mounted behind the layer (inert, dimmed) and is usable at once when all four are done. Before that: no clicks, tooltips,
+tour, invitation or way strip. The layer appears only after 300 ms (one session across the levels that hand over — store, code
+chunk, questions, map — so it never flashes twice); it fades in 250 ms (none with reduced motion). If the 2D map is painted and the
+3D one is still not ready after 12 s, the gate opens with the 2D map (`GPU_WAIT_MS`). A second visit keeps entries, questions and
+answers in memory; only the map is rebuilt and drawn again.
+
+### While waiting
+- **Main: „Powtórz N pytań, zanim świat się załaduje"** — as soon as the map is built and the progress read in (it needs the world
+  model). N = `worldDue(state)`, the union of every tower's `dueOf`, the same number as „Do powtórki (N)" in the menu and
+  `data-world-due`; the run gets exactly these keys with the map's state as scope. The map stays mounted and keeps loading behind the
+  run; a strip says „Świat gotowy" with „Przejdź do świata". Leaving shows the same map at once with the new answers (no reload).
+- Nothing due: „na zapas" review (the map's home repeat, `homeRepeatBelow`), or a note.
+- Continue the way (next step), switch to the simple map, and — if the map failed — continue without it.
+- Not offered: anything on a tower, the tour, goals, leading a class — they need the drawn map.
+
+### Measured
+Node (`readWorld · linesOf · island · modelWorld · progress · stateOf`, ms): Gospels-shaped 117 towers / 545 questions: 2 · 0 · 122 ·
+2 · 4 · 1; 600 towers / 6527 questions: 18 · 6 · 670 · 13 · 18 · 7; 1500 towers / 16475 questions: 41 · 11 · 1679 · 32 · 31 · 25.
+The island dominates. Browser harness (headless Edge, software GL — slow), Gospels with simulated delays (store 900, questions 600,
+code 400, answers 900 ms): world done ~1.8 s, map ~2.8 s, first 3D frame ~8–11 s, gate ~9–12 s. Without delays: world 0.09 s, map
+0.5–0.6 s; the rest is software GL.
+
+### Checks
+`scripts/app-wm-loading-check.mjs` (pure + browser on `scripts/harness/loading.tsx`, synthetic worlds only): phase order, gate closed
+(inert, no invitation) until all done, actions only with their data, review count = map count = questions asked, loading goes on
+during the review, back at once on the same canvas with fewer due, the menu count, no layer before 300 ms, second visit without
+reloading the world or the answers, failures + retry for store / questions / progress / map program.
+
+### Screenshots (`documentation/world-map/loading/`, synthetic harness only)
+`1-world`, `2-map`, `3-progress`, `4-draw`, `5-open`, `6-review-while-loading`, `6-review-world-ready`, `6-back-on-map`,
+`8-error-progress`, `dark-1-world`, `phone-1-world`, `phone-2-review-offered`.
+
+### Not finished
+- A failed code chunk is retried by importing it again; some browsers keep the failed import, then only a page reload helps.
+- The map build (island) is one synchronous block: its line cannot count, and the page does not paint during it (0.1–1.7 s).
