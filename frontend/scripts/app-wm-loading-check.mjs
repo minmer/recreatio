@@ -183,10 +183,9 @@ if (findBrowser() === null) {
   /* Screenshots only: every phase on a slow load (SHOTS=<dir>), one in the dark look. */
   if (SHOTS !== null) {
     await api.open('w=gospels&store=4000&cards=1500&code=2500&learner=3000', 100);
-    for (const [phase, name] of [['world', '1-world'], ['map', '2-map'], ['progress', '3-progress'], ['draw', '4-draw']]) {
+    for (const [phase, name] of [['world', '1-world'], ['map', '2-map'], ['progress', '3-progress']]) {
       if (await api.until(`document.querySelector('[data-world-loading-visible="1"] [data-world-load-phase="${phase}"][data-world-load-status="now"]') !== null`, 30000)) await shot(`${name}`);
     }
-    if (await api.until(`document.querySelector('[data-world-loading-review]') !== null`, 60000)) await shot('5-review-offered');
     await api.open('w=gospels&store=2500&cards=300&code=200&learner=300&dark=1', 100);
     if (await api.until(`document.querySelector('[data-world-loading="world"][data-world-loading-visible="1"] [data-world-load-fraction]') !== null`, 10000)) await shot('dark-1-world');
   }
@@ -204,7 +203,6 @@ if (findBrowser() === null) {
   const left = await api.eval(`document.querySelector('.cg-ls-run')?.innerText.match(/Zostało (\\d+)/)?.[1] ?? ''`);
   check('6 the run asks exactly that many', Number(left), offer?.n);
   check('6 a small status says the world still loads', await api.eval(`document.querySelector('[data-world-loading-strip]')?.dataset.worldLoadingStrip ?? 'none'`) !== 'none', true);
-  await shot('6-review-while-loading');
   const answersBefore = await api.eval('window.__lh.learner.progress.answers.size');
   /* Answer five questions right (the right option says so in the synthetic cards). */
   let answered = 0;
@@ -222,14 +220,39 @@ if (findBrowser() === null) {
   await shot('6-review-world-ready');
   await api.eval(`document.querySelector('[data-world-loading-go]').click()`);
   await api.sleep(150);
-  const back = JSON.parse(await api.eval(`JSON.stringify((() => { const h = document.querySelector('[data-world-gate]'); const c = h.querySelector('[data-world-canvas]'); return { running: !!document.querySelector('[data-world-running]'), layer: !!document.querySelector('.cg-wl'), behind: !!document.querySelector('.cg-wm-behind'), same: c?.__harnessMark === 1, due: Number(h.dataset.worldDue), inert: h.querySelector('.cg-wm-inline')?.hasAttribute('inert') }; })())`));
+  const back = JSON.parse(await api.eval(`JSON.stringify((() => { const h = document.querySelector('[data-world-gate]'); const c = h.querySelector('[data-world-canvas]'); return { running: !!document.querySelector('[data-world-running]'), layer: !!document.querySelector('.cg-wl'), behind: !!document.querySelector('.cg-wm-behind'), same: c?.__harnessMark === 1, due: Number(h.dataset.worldDue), inert: h.querySelector('.cg-wm-inline')?.hasAttribute('inert'), invite: !!document.querySelector('[data-world-invite]') }; })())`));
   console.log('     back:', JSON.stringify(back));
-  check('6 leaving the review: the map at once, no layer, no second load (the same canvas)', [back.running, back.layer, back.behind, back.same, back.inert], [false, false, false, true, false]);
+  check('6 leaving the review: the map at once, no layer, no question before it, no second load (the same canvas)', [back.running, back.layer, back.behind, back.same, back.inert, back.invite], [false, false, false, true, false, false]);
   check('6 … with the answers in it (fewer due than offered)', back.due < offer.n && back.due >= offer.n - answered - 2, true);
   await api.eval(`document.querySelector('[data-world-menu]')?.click()`);
   check('6 … and the menu’s „Do powtórki" shows the map’s new count', await api.until(`(document.querySelector('[data-world-mode="due"]')?.textContent ?? '').includes('(${back.due})')`, 3000), true);
   await api.eval(`document.querySelector('[data-world-menu]')?.click()`);
   await shot('6-back-on-map');
+
+  /* 6b — the same with the drawing held (`hold=1`, as on a slow graphics card): the offer stands, the status names the phase, then „ready". */
+  const offerShown = `document.querySelector('[data-world-gate="closed"] [data-world-loading-review]') !== null`;
+  const strip = () => api.eval(`document.querySelector('[data-world-loading-strip]')?.dataset.worldLoadingStrip ?? 'none'`);
+  const clickEl = (sel) => api.eval(`document.querySelector('${sel}').click()`);
+  await api.open('w=gospels&store=300&cards=300&code=200&learner=300&gfx=simple&hold=1', 300);
+  check('6b drawing held: the review is offered and the gate stays closed', await api.until(offerShown, 60000), true);
+  await api.sleep(1500);
+  check('6b … still offered later (nothing opens the gate by itself), as the first action of the layer', await api.eval(`[${offerShown}, document.querySelector('[data-world-loading-actions] button')?.hasAttribute('data-world-loading-review')]`), [true, true]);
+  await shot('5-review-offered');
+  await clickEl('[data-world-loading-review]');
+  await api.sleep(400);
+  check('6b during the review the status names the phase that still loads', await strip(), 'draw');
+  await shot('6-review-while-loading');
+  await clickEl('.cg-wm-host .wk-link-btn, [data-world-running] .wk-link-btn');
+  check('6b leaving early: back at the loading layer, the gate still closed, the review offered again', await api.until(offerShown, 5000), true);
+  await clickEl('[data-world-loading-review]');
+  await api.sleep(300);
+  await api.eval('window.__release()');
+  check('6b drawn during the review: the status turns to „ready"', await api.until(`document.querySelector('[data-world-loading-strip="ready"]') !== null`, 5000), true);
+  await clickEl('[data-world-loading-go]');
+  check('6b … and leaving shows the map without the layer', await api.until(`document.querySelector('.cg-wl') === null && document.querySelector('.cg-wm-inline:not([inert]) [data-world-canvas]') !== null`, 5000), true);
+  await api.open('w=gospels&store=300&cards=300&code=200&learner=300&gfx=simple&hold=1&due=0', 300);
+  const spareShown = await api.until(`document.querySelector('[data-world-loading-spare], [data-world-loading-none-due]') !== null`, 60000);
+  check('6b nothing due: no review offered, „na zapas" or a note instead', [spareShown, await api.eval(`document.querySelector('[data-world-loading-review]') === null && document.querySelector('[data-world-gate]').dataset.worldDue === '0'`)], [true, true]);
 
   /* Phone size: the layer and the review on a small screen. */
   await api.size(390, 844, true);
@@ -237,8 +260,8 @@ if (findBrowser() === null) {
   await api.until(`document.querySelector('[data-world-load-phase="world"] [data-world-load-fraction]') !== null`, 10000);
   await api.sleep(400);
   await shot('phone-1-world');
-  /* (A screenshot waits for a frame, and in software GL that frame waits for the 3D compile: so the review is pictured once taken, with its status strip.) */
-  if (await api.until(`(() => { const b = document.querySelector('[data-world-gate="closed"] [data-world-loading-review]'); if (b === null) return false; b.click(); return true; })()`, 60000)) { await api.until(`document.querySelector('[data-world-loading-strip]') !== null`, 5000); await shot('phone-2-review-while-loading'); }
+  await api.open('w=gospels&store=300&cards=300&code=200&learner=300&gfx=simple&hold=1', 300);
+  if (await api.until(offerShown, 60000)) { await api.sleep(400); await shot('phone-2-review-offered'); await clickEl('[data-world-loading-review]'); await api.sleep(400); await shot('phone-3-review-while-loading'); }
   await api.size(1280, 860);
   const problems = api.problems.filter((p) => !/Failed to fetch|NetworkError|ERR_|net::|api\/|404|\(harness\)/.test(p));
   check('no page errors', problems.slice(0, 5), []);

@@ -1,6 +1,6 @@
 /** Bundles harness/overlay.tsx (esbuild) into a folder and writes overlay.html — the page of app-wm-overlay-check.mjs. */
 import { createRequire } from 'node:module';
-import { writeFileSync, readdirSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -70,10 +70,18 @@ export async function buildLoading(outDir) {
       b.onResolve({ filter: /^\.\/loading$/ }, () => ({ path: join(HERE, 'loading.tsx') }));
       /* The world comes from the fixture: the map's core reads it instead of the (empty) store. */
       b.onResolve({ filter: /^\.\/wmInput$/ }, (a) => (/mapCore\.ts$/.test(a.importer) ? { path: join(outDir, 'wmInputStub.ts') } : undefined));
+      /* `hold=1`: the stage's "drawn" report waits for `window.__release()`, so the gate stays closed as on a slow graphics card (only in this bundle). */
+      b.onLoad({ filter: /[\\/]worldmap[\\/]WorldLandscape\.tsx$/ }, (a) => {
+        const src = readFileSync(a.path, 'utf8');
+        if (!src.includes('onDrawn={onDrawn}')) throw new Error('harness: WorldLandscape no longer passes onDrawn={onDrawn}');
+        return { contents: src.replace('onDrawn={onDrawn}', 'onDrawn={(globalThis as any).__holdDrawn(onDrawn)}'), loader: 'tsx', resolveDir: dirname(a.path) };
+      });
     } }],
     define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }), 'process.env.NODE_ENV': '"production"' }
   });
   const pre = `(function(){var q=new URLSearchParams(location.search);try{localStorage.clear();sessionStorage.clear();var g=q.get("gfx");if(g)localStorage.setItem("cg-wm-graphics",g);localStorage.setItem("cg-wm-invite","0");}catch(e){}
+var hold=q.get("hold")==="1",kept=[],wraps=new WeakMap();window.__release=function(){hold=false;kept.splice(0).forEach(function(f){f()})};
+window.__holdDrawn=function(cb){if(!wraps.has(cb))wraps.set(cb,function(d){if(hold)kept.push(function(){cb(d)});else cb(d)});return wraps.get(cb)};
 window.__wmGlSoftware=true;Element.prototype.requestFullscreen=function(){return Promise.resolve()};})()`;
   const html = join(outDir, 'loading.html');
   writeFileSync(html, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>*{box-sizing:border-box}body{margin:0;padding:12px}</style><link rel="stylesheet" href="out/loading.css"></head><body><div id="root"></div><script>${pre}</script><script src="out/loading.js"></script></body></html>`);

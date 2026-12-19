@@ -6,7 +6,7 @@
  *      after the owner reversed "hubs only when asked" and made heights constant — both change every world by design);
  *   2. hubs: per level the hubs the layer shows, each with its plaza, rings and core; satellites in the fixed slot order (labs, stories,
  *      paths, lessons, intro last) on the ring, labs on a hub as hexagon modules (no fortress); hubs are picked where their region is a unit;
- *   3. station: no tree, figure, campfire, flag or fortress mesh at any level; hexagonal towers; sentinels and orbs instead of figures;
+ *   3. station: no tree, figure, flag or fortress mesh at any level; hexagonal towers; sentinels and orbs instead of figures;
  *      traces only at 0 / 45 / 90 degrees; the light variant inverts the lightness of the ground;
  *   4. the triangle budget (300 000) holds with hubs at every level, desktop and phone, and the 600-tower world;
  *   5. the shield of an attack: N segments, a right answer breaks one (cyan shards), a wrong one flickers red and re-forms, a hint amber;
@@ -236,7 +236,7 @@ const hubW = X.hubbed(null);
   }
 }
 
-/* -- 3. Station: no trees, figures, campfires, fortresses; hexagonal glass towers; circuit traces; the light variant -------------- */
+/* -- 3. Station: no trees, figures, fortresses; hexagonal glass towers; circuit traces; the light variant -------------- */
 const stW = X.hubbed('station');
 const stAt = (focus, tower = null, dark = true) => { const v = stW.view(focus, tower, null); return X.map3DInputOf({ island: stW.island, layer: v.layer, scene: v.scene, palette: X.mapPalette('light', 12), heightScale: 1, pillarWidth: 1, focus, chosen: tower, goal: null, stationDark: dark }); };
 const stLv = (() => {
@@ -247,7 +247,7 @@ const stLv = (() => {
 })();
 for (const [name, inp] of Object.entries(stLv)) {
   const c = compose(inp);
-  check(`station ${name}: no tree, figure or fortress mesh drawn, no trees or campfire in the input`, inp.look === 'station' && kitTotal(c, 'trees') === 0 && kitTotal(c, 'figures') === 0 && kitTotal(c, 'fortresses') === 0 && inp.trees.length === 0 && inp.buildings.every((b) => b.kind !== 'campfire'),
+  check(`station ${name}: no tree, figure or fortress mesh drawn, no trees in the input`, inp.look === 'station' && kitTotal(c, 'trees') === 0 && kitTotal(c, 'figures') === 0 && kitTotal(c, 'fortresses') === 0 && inp.trees.length === 0,
     `trees ${kitTotal(c, 'trees')} figures ${kitTotal(c, 'figures')} forts ${kitTotal(c, 'fortresses')} input trees ${inp.trees.length}`);
   check(`station ${name}: every tower carries its light state (unexplored · discovered · conquered · fading)`, inp.towers.every((t) => ['unexplored', 'discovered', 'conquered', 'fading'].includes(t.light)));
   let off = 0, segs = 0;

@@ -255,7 +255,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
         const n = l.defenders.length;
         l.defenders.forEach((st, i) => {
           const fx = l.x + (i - (n - 1) / 2) * 6.5, fy = l.y - s.half * 0.88 - 17;
-          figs.push({ x: fx, y: fy, foot: groundAt(model, fx, fy, amp), yaw: Math.PI, state: st, here: 1, lantern: false, defender: true });
+          figs.push({ x: fx, y: fy, foot: groundAt(model, fx, fy, amp), yaw: Math.PI, state: st, here: 1, defender: true });
         });
       }
     }
@@ -266,7 +266,6 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       const foot = groundAt(model, b.x, b.y, amp);
       blobList.push({ x: b.x, y: b.y, foot, r: buildingSize(b).half * 1.5, colour: shadow, a: 0.2, halo: false });
       if (b.hub !== undefined || (station && (b.kind === 'story' || b.kind === 'path' || b.kind === 'lesson'))) { sats.push({ b, foot }); return []; }
-      if (station && b.kind === 'campfire') return [];
       return [{ b, foot }];
     }), pal);
     /* Point 7: the gems turn slowly (still with reduced motion). */
@@ -318,12 +317,12 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
         const yaw = w.u >= 0.999 && g !== undefined ? Math.atan2(g.x - x, g.y - y) : Math.atan2(ax - x, ay - y);
         /* Point 8: the feet step while it walks (standing while it waits and at the foot). */
         const walking = f.motion === 'full' && w.u > 0.001 && w.u < 0.999;
-        figs.push({ x, y, foot: groundAt(model, x, y, amp), yaw, state: w.fig.state, here: w.here, lantern: true, defender: false, step: walking ? (now / 520) % 1 : -1 });
+        figs.push({ x, y, foot: groundAt(model, x, y, amp), yaw, state: w.fig.state, here: w.here, defender: false, step: walking ? (now / 520) % 1 : -1 });
       }
       /* Point 9: the story walkers (taller, in the story's colour). */
       for (const sw of walkersShown(inp.walkers, tier)) {
         const p = walkerAt(sw, now, f.motion);
-        figs.push({ x: p.x, y: p.y, foot: groundAt(model, p.x, p.y, amp), yaw: p.yaw, state: 'full', here: 1, lantern: false, defender: false, step: p.step, scale: WALKER_SCALE, colour: sw.colour });
+        figs.push({ x: p.x, y: p.y, foot: groundAt(model, p.x, p.y, amp), yaw: p.yaw, state: 'full', here: 1, defender: false, step: p.step, scale: WALKER_SCALE, colour: sw.colour });
       }
       if (smoothCache.size > 400) smoothCache.clear();
     }

@@ -153,10 +153,10 @@ export interface M3Lab {
   readonly hub?: string;
 }
 
-/** Small buildings: Start, the gate or harbour of a route, a lesson's board, a question path's signpost, stations, a campfire. */
+/** Small buildings: Start, the gate or harbour of a route, a lesson's board, a question path's signpost, stations. */
 export interface M3Building {
   readonly id: string;
-  readonly kind: 'start' | 'story' | 'path' | 'lesson' | 'station' | 'campfire';
+  readonly kind: 'start' | 'story' | 'path' | 'lesson' | 'station';
   readonly x: number;
   readonly y: number;
   readonly colour: Rgb;
@@ -298,7 +298,7 @@ export interface Map3DInput {
   /**
    * 2026-12-19 (map round 3) — NEW, drawn by the 3D side later:
    *   look   'station' (the abstract research-station look of §3: dark blue-grey ground with a faint hex lattice and contours, hex glass
-   *          towers with an emissive top ring, circuit-style traces, no trees / campfire / figures) or undefined (today's landscape)
+   *          towers with an emissive top ring, circuit-style traces, no trees / figures) or undefined (today's landscape)
    *   hubs   the hubs shown at this level (every world with regions); their satellites are `labs` /
    *          `buildings` with `hub` set
    *   roles  the colour roles for this light (one hue = one meaning)

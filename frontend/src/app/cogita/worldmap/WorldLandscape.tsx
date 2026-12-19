@@ -1160,7 +1160,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   /* -- 2026-12-19 — what can be done while the world loads (only with its data there; nothing that needs the drawn map) ---------- */
   const tl = loaded;
   const progressIn = learner !== null && model.ready && rgData !== null;
-  const fromLoading = (start: () => void) => { setLoadRun(true); start(); };
+  /* Coming back from such a run shows the map at once: the question how to open it (full screen / page) is not asked then — the menu has both. */
+  const fromLoading = (start: () => void) => { setLoadRun(true); setInvite(false); start(); };
   const spare = progressIn && dueAll.count === 0 ? homeRepeatBelow(state, homePool, repeatAt) : [];
   const wayNext = nav !== null && nav.paused !== true ? tt?.upcoming[0] : undefined;
   const loadActions: ReactNode = gateOpen ? null : rgData === null ? (

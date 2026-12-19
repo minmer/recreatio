@@ -6,7 +6,7 @@
  * page only). The world itself comes from `wmFixtures` (`worldInputOf` is stubbed to it by the bundler); no network, no real data.
  *
  * Query: w=gospels|chemia|600 · store, cards, code, learner = simulated ms of each step (0: at once) · fail=store|cards|progress|code
- * (the first attempt fails; „Spróbuj ponownie" succeeds) · due=<share of the seeded towers answered long ago> · gfx=simple|full ·
+ * (the first attempt fails; „Spróbuj ponownie" succeeds) · due=<share of the seeded towers answered long ago> · gfx=simple|full · hold=1 (the gate waits for window.__release()) ·
  * offline=1 (navigator.onLine false). `window.__lh`: the learner, the timeline of phase changes, the gate, helpers.
  */
 import { createRoot } from 'react-dom/client';

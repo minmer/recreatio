@@ -384,12 +384,6 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   const worldHub = (layer.hubs ?? []).some((h) => h.key === '~start');
   if (layer.start !== null && !worldHub) buildings.push({ id: '~start', kind: 'start', x: layer.start[0], y: layer.start[1], colour: pal.surface, dim: false, pick: true, name: '', target: { kind: 'start' } });
   const chain = layer.chain;
-  /* The station look has no campfire (its helpers are orbs at the tower's foot). */
-  if (chain !== null && chain.helpers.length > 0 && !station) {
-    const t = scene.byId.get(chain.tower);
-    const r = (t?.r ?? 28) * o.pillarWidth;
-    buildings.push({ id: `~fire:${chain.tower}`, kind: 'campfire', x: chain.at[0] + r + 16, y: chain.at[1] - r * 0.4, colour: [255, 170, 60], dim: false, pick: false, name: '', target: null });
-  }
 
   /* -- Ribbons ----------------------------------------------------------------------------------------------------------------------- */
   /*
@@ -500,9 +494,9 @@ const KEPT = new WeakMap<object, ReliefFields>();
 function keptFields(F: M3Fields, island: FromRegions['island']): ReliefFields {
   let k = KEPT.get(F);
   if (k === undefined) {
-    const keep: [number, number, number][] = F.seat.map((p) => [p[0], p[1], TOWER_R * 1.6]);
-    for (const h of island.hubs?.values() ?? []) keep.push([h.x, h.y, h.ring + 8]);
-    for (const a of island.anchors?.values() ?? []) keep.push([a.x, a.y, 30]);
+    const keep: [number, number, number][] = F.seat.map((p) => [p[0], p[1], TOWER_R * 1.9]);
+    for (const h of island.hubs?.values() ?? []) keep.push([h.x, h.y, h.ring + 26]);
+    for (const a of island.anchors?.values() ?? []) keep.push([a.x, a.y, 34]);
     k = { ...F, keep };
     KEPT.set(F, k);
   }

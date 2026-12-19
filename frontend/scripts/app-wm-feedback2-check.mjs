@@ -343,6 +343,26 @@ for (const NP of [86, 600]) {
       if (room < 4) near += 1;
     }
     check(`11 · ${NP}: no slope above 45° (tan > 1) within a tower's footprint + 4 units (closest: ${worst.toFixed(1)} units past ${worstId}'s footprint; ${near} towers closer; ${steep.length} steep cells in all)`, near === 0);
+    /* The owner's second word (screenshot 150): no spikes. Near every tower, hub, satellite and Start no vertex differs from a neighbour
+       by more than 45°; nowhere on land does a vertex stand above all its neighbours by more than 0.3 of a grid step. */
+    const H = new Float32Array(t.nx * t.ny);
+    for (let k = 0; k < H.length; k += 1) H[k] = t.base[k] + t.relief[k] * amp + t.massif[k] * am;
+    const things = [...inp.towers.map((q) => [q.id, q.x, q.y, q.r]), ...inp.hubs.map((h) => ['hub ' + h.key, h.x, h.y, 20]), ...(inp.padsAt ?? []).map((p) => [p.kind, p.x, p.y, p.r ?? 10]), ['Start', 0, 0, 20]];
+    let peaks = 0, peakMax = 0, tooSteep = 0, steepMax = 0, steepAt = '', inland = 0;
+    for (let j = 1; j < t.ny - 1; j += 1) for (let i = 1; i < t.nx - 1; i += 1) {
+      const k = j * t.nx + i, x = t.x0 + i * t.step, y = t.y0 + j * t.step;
+      if (t.depth[k] < 2) continue;
+      let hi = -Infinity, sl = 0;
+      for (let dj = -1; dj <= 1; dj += 1) for (let di = -1; di <= 1; di += 1) if (di !== 0 || dj !== 0) { const q = H[k + dj * t.nx + di]; hi = Math.max(hi, q); sl = Math.max(sl, Math.abs(H[k] - q) / (Math.hypot(di, dj) * t.step)); }
+      peakMax = Math.max(peakMax, H[k] - hi);
+      if (H[k] - hi > 0.3 * t.step) peaks += 1;
+      if (t.depth[k] - (t.wide?.[k] ?? 0) > 0) inland = Math.max(inland, sl);
+      if (sl <= steepMax && sl <= 1) continue;
+      for (const th of things) if (Math.hypot(x - th[1], y - th[2]) - th[3] < Sp * 0.25) { if (sl > 1) tooSteep += 1; if (sl > steepMax) { steepMax = sl; steepAt = th[0]; } break; }
+    }
+    check(`11 · ${NP}: no vertex near a tower, hub, satellite or Start differs from a neighbour by more than 45° (steepest ${steepMax.toFixed(2)} near ${steepAt}; ${tooSteep} over; steepest anywhere inland ${inland.toFixed(2)})`, tooSteep === 0 && steepMax > 0);
+    check(`11 · ${NP}: no isolated peak on the island (highest vertex above all its neighbours: ${peakMax.toFixed(1)} units, grid step ${t.step.toFixed(1)})`, peaks === 0);
+    check(`149 · ${NP}: no fire mark in the map (${inp.buildings.length} buildings)`, inp.buildings.every((b) => b.kind !== 'campfire' && !b.id.startsWith('~fire')));
   }
 }
 

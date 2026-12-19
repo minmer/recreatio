@@ -943,9 +943,9 @@ during the review, back at once on the same canvas with fewer due, the menu coun
 reloading the world or the answers, failures + retry for store / questions / progress / map program.
 
 ### Screenshots (`documentation/world-map/loading/`, synthetic harness only)
-`1-world`, `2-map`, `3-progress`, `4-draw`, `5-open`, `6-review-while-loading`, `6-review-world-ready`, `6-back-on-map`,
-`8-error-progress`, `dark-1-world`, `phone-1-world`, `phone-2-review-while-loading`. The offer button itself is not pictured: in software GL a
-  screenshot waits for the 3D compile, and by then the gate is open.
+`1-world`, `2-map`, `3-progress`, `5-review-offered` (the drawing phase with the waiting action), `5-open`, `6-review-while-loading`,
+`6-review-world-ready`, `6-back-on-map`, `8-error-progress`, `dark-1-world`, `phone-1-world`, `phone-2-review-offered`,
+`phone-3-review-while-loading`. The offer is pictured with the drawing held (`hold=1` in the harness).
 
 ### Not finished
 - A failed code chunk is retried by importing it again; some browsers keep the failed import, then only a page reload helps.

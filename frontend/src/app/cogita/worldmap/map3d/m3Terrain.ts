@@ -72,6 +72,11 @@ export function coastMask(d: number, margin: number, s: number, reach = 40): num
   return soft + (cliff - soft) * s;
 }
 export const bankOf = (d: number): number => BANK * smooth(4, 40, d);
+/**
+ * A coast cliff is steep but never a needle: the hills rise at most this much per unit of way from the water (a narrow cape stays low;
+ * owner 2026-12-19, screenshot 150).
+ */
+export const CLIFF_MAX = 3;
 /** Two close pads share one terrace only when their relief differs by less than this (relief units: half a staircase step). */
 export const PAD_SHARE = 0.06;
 
@@ -447,8 +452,19 @@ export function terrainOf(g: LandGrid, reliefGrid: M3Relief | null, feetDiscs: r
     const M = g.margin ?? 0, w = g.wide?.[k] ?? M;
     const sc = coastSharp(g.x0 + i * step, g.y0 + j * step) * (1 - smooth(M * 1.02, M * 1.5, w));
     const x = g.x0 + i * step, y = g.y0 + j * step, mask = coastMask(d, w, sc, S * RELIEF_REACH);
-    relief[k] = reliefSample(reliefGrid, x, y, 'h') * mask;
+    relief[k] = Math.min(reliefSample(reliefGrid, x, y, 'h') * mask, (CLIFF_MAX * Math.max(0, d)) / Math.max(1, reliefGrid?.ampRef ?? 1));
     massif[k] = reliefGrid === null ? 0 : reliefSample(reliefGrid, x, y, 'm') * mask + bankOf(d);
+  }
+  /* No needles: a vertex never stands above (or below) all eight of its neighbours — a cape, an islet or a crest one grid step wide. */
+  if (reliefGrid !== null) {
+    const src = relief.slice();
+    for (let j = 1; j < ny - 1; j += 1) for (let i = 1; i < nx - 1; i += 1) {
+      const k = j * nx + i;
+      if (!(depth[k]! > 0)) continue;
+      let lo = Infinity, hi = -Infinity;
+      for (let dj = -nx; dj <= nx; dj += nx) for (let di = -1; di <= 1; di += 1) if (di !== 0 || dj !== 0) { const v = src[k + dj + di]!; if (v < lo) lo = v; if (v > hi) hi = v; }
+      relief[k] = clamp(src[k]!, lo, hi);
+    }
   }
   const bx: Box = [g.x0, g.y0, g.x0 + (nx - 1) * step, g.y0 + (ny - 1) * step];
   /* Pads: the height at the centre (before any pad), blended out to the slope with a smoothstep. Neighbouring pads overlap (their

@@ -25,7 +25,7 @@ export const TOWER_CAP = 0.8;
 export const LAB = { big: { half: 26, wall: 9, hill: 5, tower: 4.2 }, small: { half: 11, wall: 5, hill: 2.5, tower: 2 }, hub: { half: 6.5, wall: 7, hill: 0.4, tower: 1.8 } } as const;
 /** Small buildings: half-size and height. */
 export const BUILDING: Readonly<Record<M3Building['kind'], { readonly half: number; readonly h: number }>> = {
-  start: { half: 9, h: 16 }, story: { half: 8, h: 14 }, path: { half: 4, h: 13 }, lesson: { half: 8, h: 11 }, station: { half: 6, h: 9 }, campfire: { half: 4, h: 4 }
+  start: { half: 9, h: 16 }, story: { half: 8, h: 14 }, path: { half: 4, h: 13 }, lesson: { half: 8, h: 11 }, station: { half: 6, h: 9 }
 };
 
 /** Round 3 part B — a satellite on a hub's ring (gate, signpost, board, intro): half-size and height. */
@@ -86,8 +86,7 @@ function feetOf(i: Map3DInput): Disc[] {
 /**
  * r8 Part 3 — the pads: a footprint (a tower's plate 1.12 r, a fortress's corners, a building's corners), a flat radius that covers
  * the footprint plus one grid triangle (every mesh triangle that touches the footprint lies wholly in the flat — so the footprint is
- * flat on the mesh itself, at any grid step), and a radius where the pad has blended into the slope. The campfire (it moves with the
- * chosen tower) gets none. `step`: the terrain grid's step.
+ * flat on the mesh itself, at any grid step), and a radius where the pad has blended into the slope. `step`: the terrain grid's step.
  */
 export function padsOf(i: Map3DInput, step: number): Pad[] {
   const out: Pad[] = [];
@@ -100,7 +99,7 @@ export function padsOf(i: Map3DInput, step: number): Pad[] {
     return out;
   }
   for (const l of i.labs) { const s = labSize(l); pad(l.x, l.y, s.half * 1.45, 3); }
-  for (const b of i.buildings) { if (b.kind === 'campfire') continue; pad(b.x, b.y, buildingSize(b).half * 1.45, 2); }
+  for (const b of i.buildings) { pad(b.x, b.y, buildingSize(b).half * 1.45, 2); }
   /* Round 3 part B: a hub's plaza is flat. */
   for (const h of i.hubs) pad(h.x, h.y, hubPlaza(h), 3);
   return out;
@@ -112,7 +111,7 @@ function padKey(i: Map3DInput): string {
   const add = (x: number, y: number, r: number) => { h = (h * 31 + Math.round(x) * 7 + Math.round(y) * 13 + Math.round(r * 10)) % 2147483647; };
   for (const t of i.towers) add(t.x, t.y, t.r);
   for (const l of i.labs) add(l.x, l.y, l.big ? 2 : 1);
-  for (const b of i.buildings) if (b.kind !== 'campfire') add(b.x, b.y, buildingSize(b).half);
+  for (const b of i.buildings) add(b.x, b.y, buildingSize(b).half);
   for (const hb of i.hubs) add(hb.x, hb.y, hubPlaza(hb));
   for (const p of i.padsAt ?? []) add(p.x, p.y, p.kind.length + (p.r ?? 0));
   return h.toString(36);

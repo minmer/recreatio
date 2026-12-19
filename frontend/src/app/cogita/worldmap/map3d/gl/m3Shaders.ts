@@ -12,7 +12,6 @@
  *   tower     the instanced body: disc bands below, the own part above, a lighter cap, desaturation by the wash
  *   ring      the instanced level ring on the top: segments (levels reached lit) or the share arc of a conquered tower
  *   blob      contact shadows (and the chosen/goal halo): radial alpha on a ground quad
- *   lantern   point sprites (additive)
  * </code>
  */
 
@@ -698,33 +697,6 @@ void main() {
   }
   if (a < 0.004) discard;
   gl_FragColor = vec4(vCol.rgb, a);
-}
-`;
-
-/* -- Lanterns --------------------------------------------------------------------------------------------------------------------- */
-
-export const LANTERN_VS = /* glsl */ `
-attribute float aOn;
-uniform float uSize;
-uniform float uPxH;
-varying float vOn;
-void main() {
-  vec4 vc = viewMatrix * modelMatrix * vec4(position, 1.0);
-  vOn = aOn;
-  gl_PointSize = clamp(uSize * uPxH / max(-vc.z, 1.0), 2.0, 48.0) * step(0.01, aOn);
-  gl_Position = projectionMatrix * vc;
-}
-`;
-
-export const LANTERN_FS = /* glsl */ `
-uniform vec3 uGlow;
-varying float vOn;
-void main() {
-  vec2 q = gl_PointCoord * 2.0 - 1.0;
-  float r = dot(q, q);
-  float a = exp(-r * 3.2) * vOn;
-  if (a < 0.01) discard;
-  gl_FragColor = vec4(uGlow * a, a);
 }
 `;
 
