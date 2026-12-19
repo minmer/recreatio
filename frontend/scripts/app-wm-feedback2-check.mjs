@@ -414,6 +414,11 @@ for (const NP of [86, 600]) {
     const W = Walkers, px = (u, tier) => W.walkerHeight(u, tier) / u;
     check(`9 · size: close up ${W.walkerHeight(0.1, 'desktop')} units (tower walkers 7), from afar at least ${px(1, 'desktop')} px (phone ${px(1, 'phone')} px), capped at ${W.walkerHeight(9, 'phone')} units`, W.walkerHeight(0.1, 'desktop') >= 21 && px(1, 'desktop') >= 36 && px(1, 'phone') >= 44 && W.walkerHeight(9, 'phone') === W.WALKER_H_MAX);
     const foot = { x: 100, y: 100 }, head = { x: 100, y: 60 };
+    const v = { w: 800, h: 600 }, no = { left: 0, right: 0, top: 0, bottom: 0 }, cw = 200, ch = 90;
+    const card = (x, y) => W.cardOverWalker({ x, y: y + 40 }, { x, y }, cw, ch, v, no);
+    const path = [...Array(41)].map((_, i) => [200 + i * 10, 300 + i * 5]);
+    check('9 · card: it goes with the walking man, centred over his head and clear of the arrow; under him at the top edge; always inside the map', path.every(([x, y]) => { const [l, t] = card(x, y); return l + cw / 2 === x && t + ch === y - W.WALKER_CARD_GAP; })
+      && card(400, 60)[1] > 100 && [[-900, 300], [2000, 300], [400, -500], [400, 1500]].every(([x, y]) => { const [l, t] = card(x, y); return l >= 0 && t >= 0 && l + cw <= v.w && t + ch <= v.h; }));
     check('9 · click: the whole body counts (feet, middle, head: 0 px away; 10 px beside: 10)', [100, 80, 60].every((y) => W.walkerPxDistance(foot, head, 100, y) === 0) && W.walkerPxDistance(foot, head, 110, 80) === 10);
     check('9 · arrow: none far away or without a mouse, full when near, always on touch', W.arrowAt(200, false) === 0 && W.arrowAt(null, false) === 0 && W.arrowAt(60, false) === 1 && W.arrowAt(null, true) === 1);
   }

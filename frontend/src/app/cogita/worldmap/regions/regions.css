@@ -102,7 +102,7 @@
 .rg-prereq-bar > i { display: block; height: 100%; background: var(--wk-accent, currentColor); }
 .rg-prereq.is-none { opacity: 0.75; }
 /* Feedback 2026-12-19 (point 9): a story walker's card (the tooltip's look, with buttons, taking taps). */
-.rg-walker-card { pointer-events: auto; display: flex; flex-direction: column; gap: 0.3rem; max-width: 18rem; white-space: normal; }
+.rg-walker-card { visibility: hidden; pointer-events: auto; display: flex; flex-direction: column; gap: 0.3rem; max-width: 18rem; white-space: normal; }
 .rg-walker-card .rg-actions { display: flex; gap: 0.4rem; margin: 0.2rem 0 0; }
 .rg-hint > .rg-prereq { display: flex; margin-top: 0.15rem; }
 :root[data-mode='dark'] .rg-hint-lose { color: #e5484d; }

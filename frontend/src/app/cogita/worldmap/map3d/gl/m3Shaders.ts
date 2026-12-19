@@ -217,7 +217,7 @@ vec2 grassAt(vec2 g) {
 vec4 palOf(sampler2D ids, ivec2 t, vec2 n, int row0) {
   vec4 id = texelFetch(ids, clamp(t, ivec2(0), ivec2(n) - 1), 0);
   int leaf = int(id.r * 255.0 + 0.5) + 256 * int(id.g * 255.0 + 0.5);
-  if (leaf == 0) return row0 == 0 ? vec4(uLand, 0.0) : row0 == uHoverRow ? vec4(0.0) : vec4(1.0, 1.0, 0.0, 0.0);
+  if (leaf == 0) return row0 == 0 ? vec4(uStation > 0.5 ? uLand : uGrassC, 0.0) : row0 == uHoverRow ? vec4(0.0) : vec4(1.0, 1.0, 0.0, 0.0);
   return texelFetch(uPal, ivec2(leaf % 256, row0 + leaf / 256), 0);
 }
 vec4 tintAt(sampler2D ids, vec2 uv, vec2 n, int row0) {
@@ -239,8 +239,8 @@ void main() {
   vec3 tint = pe.rgb;
   /* 2026-12-20: what lies under and beside the region colours is grass (the station keeps its own ground). */
   vec3 landC = uStation > 0.5 ? uLand : uGrassC;
-  float plainW = (1.0 - uStation) * (1.0 - smoothstep(0.012, 0.05, distance(pe.rgb, uLand)));
-  tint = mix(tint, landC, plainW);
+  /* How much this is plain ground: the palette carries the grass colour there, so this grows softly while a region fades into it. */
+  float plainW = (1.0 - uStation) * (1.0 - smoothstep(0.02, 0.2, distance(pe.rgb, uGrassC)));
   /* 2026-12-19 (the natural island): the tints fade out towards every edge of their region (the raster's A: the distance to it), so
      where the land runs on past the rings, or two regions meet, no hard outline is left — the border lines draw the edge. */
   float fa = inFine ? texture(uBordersF, uvf).a : texture(uBorders, uv).a;
@@ -324,7 +324,7 @@ void main() {
     vec2 gr = grassAt(g);
     float k = mix(0.34, 0.62, plainW) * (1.0 - steep * 0.7);
     tint *= mix(1.0, gr.x, k);
-    tint *= mix(vec3(1.0), mix(vec3(0.94, 1.0, 1.02), vec3(1.07, 1.03, 0.9), gr.y), 0.7 * plainW);
+    tint *= mix(vec3(1.0), mix(vec3(0.955, 1.0, 1.015), vec3(1.055, 1.023, 0.923), gr.y), 0.7 * plainW);
   }
   vec3 col = mix(tint, uRock, steep * 0.25);
   /* Sand: the beach and a strip inland. */

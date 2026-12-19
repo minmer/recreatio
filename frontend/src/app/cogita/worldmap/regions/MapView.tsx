@@ -248,7 +248,9 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const leadBy = data.leadBy ?? NO_LEAD;
   const [hint, setHint] = useState<Hint | null>(null);
   /** Feedback 2026-12-19 (point 9): the story walker tapped or clicked — its card (title, summary, open) beside the tap. */
-  const [walkerCard, setWalkerCard] = useState<{ readonly id: string; readonly x: number; readonly y: number } | null>(null);
+  const [walkerCard, setWalkerCard] = useState<{ readonly id: string } | null>(null);
+  const walkerCardEl = useRef<HTMLDivElement | null>(null);
+  const walkerAt = useMemo(() => (walkerCard === null ? null : { id: walkerCard.id, el: walkerCardEl }), [walkerCard]);
   const hintRef = useRef<Hint | null>(null);
   hintRef.current = hint;
   /* 2026-12-19 (owner): the one label is a tooltip next to the pointer — where the pointer is (stage px), the element, the switch. */
@@ -933,8 +935,9 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const el = document.activeElement as HTMLElement | null, stage = stageRef.current;
     if (kbdTip.current && el !== null && stage !== null && el.tagName === 'CANVAS' && stage.contains(el)) showKbdTip(stage, el);
   }, [at, tower]); // eslint-disable-line react-hooks/exhaustive-deps
-  /* Point 9: a walker's card closes when the view changes. */
-  useEffect(() => { setWalkerCard(null); }, [at, tower]);
+  /* Owner 2026-12-20: a walker's card stays over him while the map moves and regions are opened; it closes by its button, when its story
+     opens, or when another thing (a tower, a story, a building) takes over. */
+  useEffect(() => { if (tower !== null || item !== null) setWalkerCard(null); }, [tower, itemKey]); // eslint-disable-line react-hooks/exhaustive-deps
   /** What a click (or a second tap) does: the panel of the thing — the same functions as before. */
   const act = (tg: RgTarget | null) => {
     if (tg === null) return;
@@ -951,7 +954,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         return;
       }
       case 'lane': pickLane(tg.id); return;
-      case 'walker': { const pt = ptr.current; setWalkerCard({ id: tg.id, x: pt?.x ?? 40, y: pt?.y ?? 40 }); return; }
+      case 'walker': setWalkerCard({ id: tg.id }); return;
       case 'start': if (!p.canLearn) return; setHint(null); setTower(null); setLead(false); setPanel(null); setRegionPanel(false); setLane(null); setStartPanel(true); return;
       case 'ground': if (tg.water === true) goUp(); else groundTap.current(tg.x, tg.y); return;
       default:
@@ -967,7 +970,6 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     if (p.intercept != null) { if (r !== null && r.kind === 'tower') pickTower(r.id); else if (r !== null && r.kind === 'lane') pickLane(r.id); else if (r !== null && (r.kind === 'building' || r.kind === 'route') && layers.paths.some((x) => x.id === r.id)) p.intercept.sign?.(r.id); return; }
     /* Point 9: a story walker opens its card at once (a tap or a click). */
     if (r !== null && r.kind === 'walker') { tip.current.force(''); setHint(null); act(r); return; }
-    setWalkerCard(null);
     /* A finger: the first tap on a thing shows its line, the second (on the same thing) acts. Connectors and Start only explain. */
     if (how === 'touch' && r !== null && hintText(r) !== null && (hintRef.current === null || !sameTarget(hintRef.current.target, r))) { showHint(tg, box, true); return; }
     if (r !== null && r.kind === 'connector') { showHint(tg, box, true); return; }
@@ -996,16 +998,11 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     </div>
   );
 
-  /* Point 9: the walker's card — the story's title and summary, one button to open it (the same way as its route), close. */
+  /* Point 9: the walker's card — the story's title and summary, one button to open it (the same way as its route), close. Map3D places it
+     over the walking man in every frame. */
   const walkerStory = walkerCard === null ? undefined : layers.stories.find((x) => x.id === walkerCard.id);
   const walkerEl = walkerCard === null || walkerStory === undefined ? null : (
-    <div className="rg-hint rg-walker-card" role="dialog" aria-label={t('cogitaRegions.walker.label', { name: walkerStory.name })} data-rg-walker={walkerStory.id}
-      ref={(el) => {
-        if (el === null) return;
-        const stage = el.parentElement, W = stage?.clientWidth ?? 400, H = stage?.clientHeight ?? 400;
-        const [left, top] = tipPlace(walkerCard.x, walkerCard.y, el.offsetWidth, el.offsetHeight, W, H, true);
-        el.style.transform = `translate(${left}px, ${top}px)`;
-      }}>
+    <div className="rg-hint rg-walker-card" role="dialog" aria-label={t('cogitaRegions.walker.label', { name: walkerStory.name })} data-rg-walker={walkerStory.id} ref={walkerCardEl}>
       <strong>{walkerStory.name}</strong>
       {walkerStory.question !== undefined && walkerStory.question !== walkerStory.name && <span>{walkerStory.question}</span>}
       <span className="rg-actions">
@@ -1423,7 +1420,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       <div ref={stageRef} onPointerMove={onStagePointer} onPointerDown={(e) => { kbdTip.current = false; onStagePointer(e); }} onFocus={onStageFocus} onBlur={onStageBlur} className={`rg-stage${narrow ? ' is-narrow' : ' is-wide'}${p.compact === true ? ' is-compact' : ''}`} data-rg-focus={at ?? ''} data-rg-item={itemKey} data-rg-focus-level={level} data-rg-layout={narrow ? 'narrow' : 'wide'}>
         <div className="rg-pillars" data-rg-pillars="" data-rg-towers={map.towers.size}>
           <MapStage ref={pillars} scene={scene} pillarWidth={p.pillarWidth} heightScale={p.heightScale} t={t} island={island} focusRegion={at} labInfo={labInfo} onShown={setShown}
-            regions={layer} outline={outline} shields={shields} chosen={tower} goal={p.goal} focus={focus} route={route} faint={faint} lit={stageSet ?? p.modeLit ?? null}
+            regions={layer} outline={outline} walkerCard={walkerAt} shields={shields} chosen={tower} goal={p.goal} focus={focus} route={route} faint={faint} lit={stageSet ?? p.modeLit ?? null}
             compact={p.compact === true} full following={p.following === true} follow={p.follow ?? null} {...(p.onCamera === undefined ? {} : { onCamera: p.onCamera })}
             playback={p.playback ?? null} {...(p.onPlayback === undefined ? {} : { onPlayback: p.onPlayback })} hold={p.hold === true} playAfter={p.playAfter ?? 0}
             tasks={p.tasks ?? null} portals={p.portals ?? null} hiddenLanes={p.hiddenLanes ?? null}

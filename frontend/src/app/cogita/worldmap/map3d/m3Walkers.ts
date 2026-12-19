@@ -134,3 +134,18 @@ export function walkerAt(w: M3Walker, now: number, motion: M3Motion): { readonly
   const [x, y] = clearOf(w.points, a.x + b[0], a.y + b[1]);
   return { x, y, yaw: Math.atan2(dx, dy), step: (s / WALKER_STRIDE) % 1 };
 }
+
+/** The open card of a story walker: whose it is and the element the map moves. */
+export interface WalkerCardAt { readonly id: string; readonly el: { readonly current: HTMLElement | null } }
+
+/** Px between the head and the card: the arrow (24 px high, 7 px over the head, 3 px of bob) stays visible under it. */
+export const WALKER_CARD_GAP = 38;
+
+/** Left and top of the card: centred over the head, under the feet when there is no room above, always inside the free part. */
+export function cardOverWalker(foot: { readonly x: number; readonly y: number }, head: { readonly x: number; readonly y: number }, w: number, h: number,
+  v: { readonly w: number; readonly h: number }, ins: { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }): readonly [number, number] {
+  const keep = (x: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, x));
+  const top = ins.top + 4, low = v.h - ins.bottom - 4 - h, above = head.y - WALKER_CARD_GAP - h;
+  const y = above < top && foot.y + 10 <= low && foot.y >= top ? foot.y + 10 : above;
+  return [keep(head.x - w / 2, ins.left + 4, Math.max(ins.left + 4, v.w - ins.right - 4 - w)), keep(y, top, Math.max(top, low))];
+}

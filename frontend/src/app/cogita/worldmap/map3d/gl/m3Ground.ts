@@ -6,7 +6,7 @@
  * raster (leaf ids + border distances) around the camera's target; the border and shore textures with mipmaps + anisotropy.
  */
 
-import { GRASS_DARK, GRASS_DAY, GRASS_PX, grassTile } from '../m3Grass';
+import { grassColour, GRASS_PX, grassTile } from '../m3Grass';
 import { LOSING, OWN_CHOSEN, ownUniforms, type OwnLook } from '../m3Own';
 import {
   BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DoubleSide, Float32BufferAttribute, Group, InstancedBufferAttribute, LinearFilter,
@@ -210,9 +210,13 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     const total = own === undefined ? rows * 2 : rows * 3;
     if (palData.length !== 256 * total * 4) palData = new Uint8Array(256 * total * 4);
     const byKey = new Map(m.input.regions.map((r) => [r.key, r] as const));
+    /* 2026-12-20 (owner: "it blinks white before the grass"): plain ground stands in the palette as the GRASS itself, so a region fades
+       straight into it — before, it faded to the pale land colour and only the last step turned that into grass. */
+    const land = m.input.palette.land, plain = m.input.look === 'station' ? land : grassColour(land, m.input.palette.dark);
+    const isLand = (c: Rgb) => c[0] === land[0] && c[1] === land[1] && c[2] === land[2];
     for (let k = 1; k < n; k += 1) {
       const r = byKey.get(R.fields !== undefined ? R.fields.region[k]! : R.leaves[k]!);
-      const c = r?.tint ?? m.input.palette.land;
+      const c = r === undefined || isLand(r.tint) ? plain : r.tint;
       /* r9: alpha flags a leaf inside the focused region (its sub-borders stronger, the reveal runs over it). */
       palData.set([Math.round(c[0]), Math.round(c[1]), Math.round(c[2]), r?.inFocus === true ? 255 : 0], k * 4);
       if (own !== undefined) {
@@ -277,7 +281,7 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
       setTiles(m); setFine(m); setRaster(m); setShore(m);
       tU.uLand.value = rgb01(pal.land); tU.uSand.value = rgb01(pal.sand);
       tU.uRock.value = rgb01(mixRgb(mixRgb(pal.land, pal.floor, 0.5), pal.trunk, 0.35)); tU.uHill.value = pal.dark ? 0.5 : 0.6;
-      tU.uGrassC.value = rgb01(mixRgb(pal.land, pal.dark ? GRASS_DARK : GRASS_DAY, 0.86));
+      tU.uGrassC.value = rgb01(grassColour(pal.land, pal.dark));
       tU.uBorderTop.value = rgb01(mixRgb(pal.land, ink, 0.75)); tU.uBorderSub.value = rgb01(mixRgb(pal.land, ink, 0.55));
       tU.uBeach.value = m.input.beach;
       tU.uMargin.value = m.terrain.margin ?? 0;

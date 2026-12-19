@@ -30,6 +30,7 @@ import { map3DInputOf } from './m3FromRegions';
 import type { Box, M3FailReason, M3Shield, M3Stats, Map3DHandle, Map3DInput } from './m3Types';
 import { Map3D } from './Map3D';
 import { NO_INSET, type Inset, type InsetRef } from './m3Inset';
+import type { WalkerCardAt } from './m3Walkers';
 
 export interface StageHandle {
   fit(): void;
@@ -46,6 +47,8 @@ export type StageProps = Omit<PillarsProps, 'palette' | 'light' | 'onLight' | 'p
   readonly island: Pick<Island, 'hash' | 'box' | 'home'>;
   /** The focused region (the view's `at`). */
   readonly focusRegion: string | null;
+  /** The open card of a story walker (3D only): kept over the walker's head. */
+  readonly walkerCard?: WalkerCardAt | null;
   /** A lab's seals (needed towers, conquered among them). */
   readonly labInfo?: (id: string) => { readonly total: number; readonly broken: number } | undefined;
   /** What the picture shows now (the legend hides the figure rows when no figures are drawn). */
@@ -246,7 +249,7 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
           onReady={onReady} onFail={onFail} onFrameTime={onFrameTime}
           figures={figures} highlight={highlight} startBox={lastBox.current} startCut={startCut}
           follow={p.follow ?? null} following={p.following === true} onCamera={on3dCamera}
-          towerActions={towerNode} insetRef={insetRef} outline={p.outline ?? null} />
+          towerActions={towerNode} insetRef={insetRef} outline={p.outline ?? null} walkerCard={p.walkerCard ?? null} />
       )}
       {graphics.ask && p.following !== true && <GraphicsQuestion t={t} onAnswer={graphics.answer} />}
       {graphics.notice !== null && graphics.choice !== 'simple' && <p className="cg-wm-gfxnote" role="status" data-world-graphics-notice={graphics.notice}>{t(`cogitaMap3d.notice.${graphics.notice}`)}</p>}

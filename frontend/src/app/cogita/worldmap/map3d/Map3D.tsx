@@ -33,7 +33,7 @@ import { occluded, polyDist, rayGround, raycast, SEA_Y, targetKey, waterUnder, t
 import { outlineAlpha, OUTLINE_FADE_MS, type MapOutline } from '../regions/rgOutline';
 
 import { mouseOrbit, twoFinger, twoModeOf, type Finger, type TwoMode } from './m3Gesture';
-import { arrowAt, WALKER_REACH, walkerAt, walkerHeight, walkerPxDistance, walkersShown, type M3Walker } from './m3Walkers';
+import { arrowAt, cardOverWalker, WALKER_REACH, walkerAt, walkerHeight, walkerPxDistance, walkersShown, type M3Walker, type WalkerCardAt } from './m3Walkers';
 import type {
   Box, M3Badge, M3Button, M3FailReason, M3Level, M3Motion, M3Ready, M3Stats, M3Target, M3Tier, M3Tower, Map3DHandle, Map3DInput, Rgb, ScreenBox
 } from './m3Types';
@@ -79,6 +79,8 @@ export interface Map3DProps {
   readonly insetRef?: InsetRef;
   /** 2026-12-19 (owner): the hovered unit's border, lit with a fade (MapView's tooltip switch decides it). */
   readonly outline?: MapOutline | null;
+  /** Owner 2026-12-20: the open card of a story walker — the map keeps it over the walker's head in every frame. */
+  readonly walkerCard?: WalkerCardAt | null;
   /** Exposes `globalThis.__m3` (camera, picking, projection, stats) for checks. */
   readonly debug?: boolean;
   readonly className?: string;
@@ -306,6 +308,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     }
     compassBtn.current?.style.setProperty('--m3-yaw', `${(-c.yaw).toFixed(4)}rad`);
     placeActions(now, M);
+    placeWalkerCard(now, M);
     placePin(M);
   }
 
@@ -594,6 +597,19 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     el.style.top = `${y.toFixed(1)}px`;
   }
 
+  /** The card goes with its walker (no React state per frame); beyond the edge it waits at that edge, behind the camera it hides. */
+  function placeWalkerCard(now: number, M: CamMatrices): void {
+    const card = P.current.walkerCard ?? null, el = card?.el.current ?? null, m = model.current;
+    if (card === null || el === null || m === null) return;
+    const sw = walkersShown(m.input.walkers, tierRef.current).find((x) => x.id === card.id);
+    const at = sw === undefined ? null : walkerOnScreen(sw, now, M);
+    const on = at !== null && at.head.w > 0 && at.foot.w > 0;
+    el.style.visibility = on ? 'visible' : 'hidden';
+    if (!on) return;
+    const [x, y] = cardOverWalker(at.foot, at.head, el.offsetWidth, el.offsetHeight, vp.current, P.current.insetRef?.current ?? NO_INSET);
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  }
+
   /** A story walker on the screen: its feet and the top of its head. */
   function walkerOnScreen(sw: M3Walker, now: number, M: CamMatrices) {
     const m = model.current!, v = vp.current, q = walkerAt(sw, now, motionRef.current), g = groundAt(m, q.x, q.y, ampNow(now));
@@ -852,7 +868,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   }, []);
 
   /* The chosen tower's buttons move with it; a highlight or the figures switch need a frame. */
-  useEffect(() => { kick(); }, [towerActions, props.highlight, props.figures, kick]);
+  useEffect(() => { kick(); }, [towerActions, props.walkerCard, props.highlight, props.figures, kick]);
   useEffect(() => { kick(); }, [props.outline?.key, kick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* A followed camera: there (a flight; a cut with reduced motion). */

@@ -9,6 +9,8 @@
  * </code>
  */
 
+import type { Rgb } from './m3Types';
+
 export const GRASS_PX = 512;
 /** World units of one tile (a blade is then about 10 units long: half a walker). */
 export const GRASS_TILE = 96;
@@ -16,6 +18,15 @@ export const GRASS_MEAN = 0.5;
 /** The plain ground's green by day and in the dark look (mixed into the palette's land by `grassColour`). */
 export const GRASS_DAY = [112, 152, 74] as const;
 export const GRASS_DARK = [46, 72, 44] as const;
+/** 2026-12-20 (owner): the grass 23 % less saturated than first drawn. */
+export const GRASS_SAT = 0.77;
+/** The plain ground's colour under this light: the palette's land taken most of the way to the green, its saturation held back. */
+export function grassColour(land: Rgb, dark: boolean): Rgb {
+  const to = dark ? GRASS_DARK : GRASS_DAY;
+  const c = [0, 1, 2].map((i) => land[i]! + (to[i]! - land[i]!) * 0.86);
+  const grey = 0.299 * c[0]! + 0.587 * c[1]! + 0.114 * c[2]!;
+  return c.map((x) => Math.round(grey + (x - grey) * GRASS_SAT)) as unknown as Rgb;
+}
 
 export function grassTile(size = GRASS_PX, blades = 5200, seed = 7): Uint8Array {
   let s = seed >>> 0;
